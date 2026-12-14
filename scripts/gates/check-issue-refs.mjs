@@ -40,7 +40,7 @@ import path from "node:path";
 
 import { readStagedPaths, readForScan } from "./gate-scan-read.cjs";
 import { resolveGitDir } from "../lib/git-dir.mjs";
-import { changedFilesForBaseRef, resolveBaseRef } from "../lib/changed-scope.mjs";
+import { resolveBaseRef } from "../lib/changed-scope.mjs";
 import { cnbJson, makeRunner } from "../ship/ship-exec.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
@@ -137,6 +137,52 @@ export function sitesInLine(line) {
 }
 
 /**
+ * 「把知识寄存在 tracker 里」那一族的载体词（ISSUE #6680）。
+ *
+ * 只收**要求读者去别处取内容**的形态，不收溯源锚点：`（ISSUE #2231 的现场）`、
+ * `见 §13.5.5.1`、`实测见 #2551` 都不在这里 —— 本仓有上万处历史锚点，把锚点一起判红
+ * 就等于制造噪音（同 #6661 里「裸号判红被实测否掉」那条教训）。
+ */
+const CARRIER_NOUNS =
+  "修法|改法|修复方法|处理办法|处置办法|方案|做法|结论|详情|细节|全文|说明|记录|验收|依据";
+/** 载体词与「见」之间容 0~10 字（中文行文里常有「记录」「的验收」一类插入）。 */
+const CARRIER_RE = new RegExp(
+  `(?:${CARRIER_NOUNS})[^。\\n]{0,10}?见\\s*(?:ISSUE\\s*)?#\\d{3,6}`,
+  "g",
+);
+
+/**
+ * 历史面：一份份「当时说了什么」的记录，不承载现行修法 ⇒ 不受载体判据约束。
+ *
+ * @param {string} rel 仓库相对路径
+ * @returns {boolean} true ⇒ 这一份只判引用类型，不判「修法见 #N」
+ */
+export function isHistorySurface(rel) {
+  const p = rel.replaceAll("\\", "/");
+  return p.startsWith("changelog.d/") || p === "CHANGELOG-archive.md";
+}
+
+/**
+ * 取一行里的「载体形态」命中：修法 / 结论 / 详情被写成「见 ISSUE #N」。
+ *
+ * @param {string} line 一行文本
+ * @returns {Array<string>} 命中的原文片段（已去重）
+ */
+export function carriersInLine(line) {
+  if (line.includes("issue-refs:allow")) {
+    return [];
+  }
+  CARRIER_RE.lastIndex = 0;
+  const hits = new Set();
+  let m = CARRIER_RE.exec(line);
+  while (m !== null) {
+    hits.add(m[0]);
+    m = CARRIER_RE.exec(line);
+  }
+  return [...hits];
+}
+
+/**
  * 收集一份文件里的引用站点。
  *
  * `#!/usr/bin/env node` 这类 shebang 与 `#001` 锚点在 `MIN_NUMBER` 与下界位数上一起被剔掉。
@@ -219,6 +265,62 @@ export function lookupNumber(run, repo, num) {
 }
 
 /**
+ * 取数上限（**这一枚是代价闸，不是正确性闸**）。
+ *
+ * 立案过程（本单第一次拿真实暂存改动扫）：改动面含 `docs/**` 时，整文件扫描会凑出几百个
+ * 独立号，每个号要两次同步 `cnb` 调用（CLI 冷启动），本机实测**超过 25 分钟没跑完** ——
+ * 而每日档那一格给的预算是 10 分钟。判据再正确，跑不完就是没有判据。
+ * 所以：① 改动面档只看**本次新增的行**（下面的 `addedLinesFromDiff`），一屏改动通常只有几个号；
+ * ② `--all` 档保留整文件扫描，但取数到此封顶，并把「未查完」如实念出来 ——
+ *    绝不悄悄截断后报「都对」（§13.6.4：取不到 ≠ 够得着，同理「没查完」≠「没有」）。
+ */
+const MAX_LOOKUPS = 300;
+
+/**
+ * 只取**本次新增的行**（`git diff -U0` 的 `+` 行）。
+ *
+ * 为什么按行不按文件：判据的对象是「这次带进来的引用」，不是被碰到那份文件里的全部历史引用
+ * —— 后者既慢（见 `MAX_LOOKUPS`）又把账算错人（我没改那行，却被我的提交判红）。
+ *
+ * @param {(cmd: string, args: string[]) => any} run
+ * @param {Array<string>} diffArgs `["--cached"]` 或 `[`${ref}...`]`
+ * @returns {Map<string, Array<{line: number, text: string}>> | null} 落点 → 新增行；git 失败时 `null`
+ */
+export function addedLinesFromDiff(run, diffArgs) {
+  const r = run("git", ["diff", ...diffArgs, "-U0", "--no-color"]);
+  // `r?.status !== 0` 一并吃掉「执行者整个缺席」与「git 非零」两形（不是 repo ⇒ null，调用方退 2）。
+  if (r?.status !== 0 || typeof r.stdout !== "string") {
+    return null;
+  }
+  /** @type {Map<string, Array<{line: number, text: string}>>} */
+  const map = new Map();
+  let rel = null;
+  let cur = 0;
+  for (const raw of r.stdout.split(/\r?\n/)) {
+    if (raw.startsWith("+++ b/")) {
+      rel = raw.slice(6);
+      continue;
+    }
+    const hunk = /^@@ -\d+(?:,\d+)? \+(?<a>\d+)/.exec(raw);
+    if (hunk !== null) {
+      cur = Number(hunk.groups?.a ?? 1);
+      continue;
+    }
+    if (rel === null || !raw.startsWith("+")) {
+      continue;
+    }
+    const bucket = map.get(rel);
+    if (bucket === undefined) {
+      map.set(rel, [{ line: cur, text: raw.slice(1) }]);
+    } else {
+      bucket.push({ line: cur, text: raw.slice(1) });
+    }
+    cur += 1;
+  }
+  return map;
+}
+
+/**
  * 主流程。
  *
  * @param {{argv?: Array<string>, run?: ((cmd: string, args: string[]) => any) | null, cwd?: string, log?: (line: string) => void, env?: Record<string, string | undefined>, files?: Array<string>}} [io]
@@ -233,50 +335,118 @@ export function main(io = {}) {
   /** @type {((cmd: string, args: string[]) => any) | null} */
   const run = io.run ?? makeRunner(cwd);
 
-  /** @type {{ok: boolean, files?: Array<string>, reason?: string, code?: number}} */
+  /**
+   * 扫描面有两种形状，代价差一个量级：
+   *  · `rows` = 按**新增行**（改动面档：`--staged` / 默认 `--base`）；
+   *  · `files` = 按**整文件**（`--all` 档与用例面）。
+   * @type {{mode: "rows" | "files", rows?: Map<string, Array<{line: number, text: string}>>, files?: Array<string>, reason?: string}}
+   */
   let scope;
   if (Array.isArray(io.files)) {
     // 用例面：直接给落点清单，省掉一次 git（真实档从不走这一支）。
-    scope = { ok: true, files: io.files };
+    scope = { mode: "files", files: io.files };
   } else if (argv.includes("--all")) {
-    scope = { ok: true, files: allTrackedTextFiles(cwd) };
-  } else if (argv.includes("--staged")) {
-    const staged = readStagedPaths(cwd);
-    scope =
-      staged === null
-        ? { ok: false, reason: "读不到暂存清单（git diff --cached 失败）", code: 2 }
-        : { ok: true, files: staged };
+    scope = { mode: "files", files: allTrackedTextFiles(cwd) };
   } else {
-    const base = resolveBaseRef({ cwd, env });
-    scope = base.ok
-      ? changedFilesForBaseRef(base.ref, { cwd }, base.dots)
-      : { ok: false, reason: `基线取不到（${base.reason}）`, code: 2 };
+    /** @type {Array<string>} */
+    let diffArgs;
+    if (argv.includes("--staged")) {
+      // 暂存档仍先读一次清单：读不到要 fail-closed 退 2，而不是悄悄扫了个空面。
+      if (readStagedPaths(cwd) === null) {
+        scope = { mode: "files", files: [], reason: "读不到暂存清单（git diff --cached 失败）" };
+      } else {
+        diffArgs = ["--cached"];
+        const rows = addedLinesFromDiff(run, diffArgs);
+        scope =
+          rows === null
+            ? { mode: "files", files: [], reason: "读不到暂存改动的行级差异" }
+            : { mode: "rows", rows };
+      }
+    } else {
+      const base = resolveBaseRef({ cwd, env });
+      if (base.ok) {
+        const rows = addedLinesFromDiff(run, [`${base.ref}${base.dots === ".." ? "" : "..."}`]);
+        scope =
+          rows === null
+            ? { mode: "files", files: [], reason: "读不到与基线的行级差异" }
+            : { mode: "rows", rows };
+      } else {
+        scope = { mode: "files", files: [], reason: `基线取不到（${base.reason}）` };
+      }
+    }
   }
-  if (!scope.ok) {
+  if (scope.reason !== undefined) {
     // 与 `gate-scan-read.cjs` 的 `skipUnlessStagedTouches()` 同一条口径：**读不到输入不是「没违规」**，
     // 而是「这一条判据没跑成」⇒ 退 2 fail-closed，不冒充绿（也不静默，见 §13.5.12 那一族）。
-    log(`${TAG} 改动面取不到（${scope.reason ?? "?"}）⇒ 判据没跑成，退 2（不读成「引用都对」）`);
+    log(`${TAG} 改动面取不到（${scope.reason}）⇒ 判据没跑成，退 2（不读成「引用都对」）`);
     return { code: 2, problems: [], unknown: 0, checked: 0, sites: 0, barePullOnly: 0 };
   }
 
   /** @type {Array<{kind: string, num: string, line: number, rel: string}>} */
   const sites = [];
+  /** 载体形态命中（ISSUE #6680）：`文件:行 — 片段`，不需要问平台，本地文本即判。 */
+  /** @type {Array<string>} */
+  const carriers = [];
+
+  /**
+   * 一行文本 → 该行的站点与载体命中（两种面共用同一份判读，差别只在行号从哪来）。
+   *
+   * @param {string} rel 仓库相对路径
+   * @param {string} text 行文本
+   * @param {number} [lineNo] 行号（行级档来自 diff，整文件档来自序号）
+   */
+  const scanText = (rel, text, lineNo) => {
+    for (const s of collectSites(rel, text)) {
+      sites.push({ ...s, line: lineNo ?? s.line });
+    }
+    // **历史面不受载体判据约束**（`changelog.d/**` 与 `CHANGELOG-archive.md`）：那是一份份
+    // 「当时说了什么」的记录，改它等于伪造历史（同 #6661 拒绝改那 3 份碎片里的 `#3446`）。
+    // 承载现行修法的只有两处 —— 代码注释与文档，判据就只管它们。
+    if (isHistorySurface(rel)) {
+      return;
+    }
+    for (const hit of carriersInLine(text)) {
+      carriers.push(`${rel}:${lineNo ?? 0} — 把${hit}（要记录就写进文档 / 本文件，单号只作溯源）`);
+    }
+  };
+
   let vanished = 0;
-  for (const rel of scope.files ?? []) {
-    if (SKIP_NAMES.has(path.basename(rel)) || !SCAN_EXT_RE.test(rel)) {
-      continue;
+  if (scope.mode === "rows") {
+    // 改动面档：只看新增行 ⇒ 一次改动通常只带进几个号（代价见 MAX_LOOKUPS 那段现场）。
+    for (const [rel, rows] of scope.rows ?? new Map()) {
+      if (SKIP_NAMES.has(path.basename(rel)) || !SCAN_EXT_RE.test(rel)) {
+        continue;
+      }
+      for (const row of rows) {
+        scanText(rel, row.text, row.line);
+      }
     }
-    const text = readForScan(path.join(cwd, rel));
-    if (text === null) {
-      vanished += 1;
-      continue;
+  } else {
+    for (const rel of scope.files ?? []) {
+      if (SKIP_NAMES.has(path.basename(rel)) || !SCAN_EXT_RE.test(rel)) {
+        continue;
+      }
+      const text = readForScan(path.join(cwd, rel));
+      if (text === null) {
+        vanished += 1;
+        continue;
+      }
+      const lines = text.split(/\r?\n/);
+      for (let i = 0; i < lines.length; i += 1) {
+        scanText(rel, lines[i] ?? "", i + 1);
+      }
     }
-    sites.push(...collectSites(rel, text));
   }
 
   /** @type {Map<string, Lookup>} */
   const cache = new Map();
-  const nums = [...new Set(sites.map((s) => s.num))];
+  let nums = [...new Set(sites.map((s) => s.num))];
+  let capped = 0;
+  if (nums.length > MAX_LOOKUPS) {
+    // 截断必须说出来：不说的「查完了」是一句假话（§13.6.4 同源口径）。
+    capped = nums.length - MAX_LOOKUPS;
+    nums = nums.slice(0, MAX_LOOKUPS);
+  }
   let unknown = 0;
   for (let i = 0; i < nums.length; i += CONCURRENCY) {
     const batch = nums.slice(i, i + CONCURRENCY);
@@ -340,6 +510,14 @@ export function main(io = {}) {
     );
   }
 
+  // 载体形态与语境/类型两类问题一起交出去：前者不依赖平台读数，改一个字就消掉一类病灶。
+  const all = [...problems, ...carriers];
+  if (capped > 0) {
+    log(
+      `${TAG} 独立号超过取数上限 ${MAX_LOOKUPS} 个 ⇒ 还有 ${capped} 个**没查**（这是代价闸，` +
+        `不是「剩下的都对」；理由见文件头 MAX_LOOKUPS 那段现场）`,
+    );
+  }
   if (barePullOnly > 0) {
     // 读数不是判决：本仓裸 `#N` 常指 PR（`（#6365 现场）` 那一族），判红只会把真违规埋进噪音里。
     // 但它要看得见 —— 一处「写着实测却指向同号 PR」的引用，靠这一行才不会被完全静默。
@@ -357,23 +535,30 @@ export function main(io = {}) {
   if (vanished > 0) {
     log(`${TAG} ${vanished} 个文件在列举后消失（并发清理，不是本次改动）`);
   }
-  for (const p of problems) {
+  for (const p of all) {
     log(`${TAG} ${p}`);
   }
   // 恒打一条结论：静默通过与「一条都没查到」在日志里必须分得开（§13.6.4 的读数口径）。
   log(
-    `${TAG} ${problems.length === 0 ? "✓" : "✕"} 核了 ${sites.length} 处引用 / ${nums.length} 个号` +
-      `（对不上 ${problems.length} 处 · 没问到 ${unknown} 个）`,
+    `${TAG} ${all.length === 0 ? "✓" : "✕"} 核了 ${sites.length} 处引用 / ${nums.length} 个号` +
+      `（对不上 ${problems.length} 处 · 载体形态 ${carriers.length} 处 · 没问到 ${unknown} 个）`,
   );
-  if (argv.includes("--report") && problems.length > 0) {
+  if (argv.includes("--report") && all.length > 0) {
     // **读数档**：列出来但不判红。全仓档必须走这一形 —— 抽样实测历史违规率约 5%
     // （1,788 个独立号里约 90 处），判红等于让每日档天天红，而那些账不是这一次的改动带来的。
     log(`${TAG} —— 以上走的是 --report：读数列出不判红（历史账按 §11.25 逐笔烧，别整体抬基线）`);
-    return { code: 0, problems, unknown, checked: nums.length, sites: sites.length, barePullOnly };
+    return {
+      code: 0,
+      problems: all,
+      unknown,
+      checked: nums.length,
+      sites: sites.length,
+      barePullOnly,
+    };
   }
   return {
-    code: problems.length > 0 ? 1 : 0,
-    problems,
+    code: all.length > 0 ? 1 : 0,
+    problems: all,
     unknown,
     checked: nums.length,
     sites: sites.length,

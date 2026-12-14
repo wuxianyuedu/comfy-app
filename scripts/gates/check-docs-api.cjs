@@ -356,7 +356,10 @@ function judgeTypedocTail(log) {
     if (errors > 0 || warnings > 0) {
       return {
         problems: [
-          `typedoc 报了 ${errors} errors / ${warnings} warnings —— JSDoc 漂移、死链与收不进文档的符号不许静默漂（修法见 ISSUE #2444）`,
+          `typedoc 报了 ${errors} errors / ${warnings} warnings —— JSDoc 漂移、死链与收不进文档的符号不许静默漂。` +
+            `三类各自的处置见规范 13 §13.5.5.2（@param 漂移改注释形状；未收录符号逐个定性：` +
+            `该导出的导出 / 该移出入口的移出 / 刻意不收的用 typedoc 口径收口；` +
+            `死链分「跨模块看不见（拆文件带过去的）」与「resolved but not included」两种，前者改成无链接表述）`,
         ],
       };
     }

@@ -53,7 +53,7 @@ function readText(rel: string): string {
   return readFileSync(path.join(ROOT, rel), "utf8");
 }
 
-/** 真件的 `/system_stats` 形状（实测自 2026-10-11 的现场记录，见 ISSUE #1756）。 */
+/** 真件的 `/system_stats` 形状（取自 2026-10-11 的真件现场，出处 ISSUE #1756）。 */
 const REAL_PAYLOAD = {
   system: {
     os: "win32",
