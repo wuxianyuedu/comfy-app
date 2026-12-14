@@ -35,7 +35,6 @@ export const stock = {
   "src/lib/llm/video-task-util.ts": 3,
   "src/lib/production/prompt-lint.ts": 4,
   "src/lib/workflow/workflow-file-diff.ts": 2,
-  "src/lib/workflow/workflow-param-mapping.ts": 1,
   "src/lib/workshop/generation-client.ts": 1,
   "src/lib/workshop/generation-log.server.ts": 3,
   "src/lib/workshop/media-source.server.ts": 3,

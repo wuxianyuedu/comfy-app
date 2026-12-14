@@ -1838,6 +1838,22 @@ host 时必须显式交出 `st` 与 `clearComfyStopping` —— 它们不再是�
 挂账：`max-lines` 1 → 0；`no-shadow` **2 → 0**；`no-unnecessary-condition` **2 → 0**（两处
 `table[scene]?.[…]` 是「用户可编辑的表可能缺场景键」的运行期事实，留守卫 + 行内理由）。
 
+**清账进度（2026-12-14，拆文件第十三刀：`workflow/workflow-param-mapping.ts` 791 → 三份 + barrel）**：
+
+- `workflow-param-mapping-entries.ts`（221 行）：从 `workflowIO` + 模式契约构建条目、
+  历史 entryId 的读回。
+- `workflow-param-mapping-model.ts`（281 行）：映射的存储形状 / 解析 / 序列化、
+  默认连线判定、handle ↔ ioKey 换算。
+- `workflow-param-mapping-apply.ts`（266 行）：运行期落值（`workflowInputs` 三元组、
+  尺寸复合口、`blocked` 上报）。
+- `workflow-param-mapping.ts`（97 行）：barrel + 四张卡片布局常量。
+
+五条挂账**全部归零**：`max-lines` 1、`max-depth` 1（`size-aspect` 的候选缺失上报抽成
+`reportBlockedAspectPin`，主循环少一层）、`no-shadow` 1（`for (const target of targets)` 遮蔽
+外层 `target`，改 `pin`）、`no-dynamic-delete` 1（`delete manualByMode[mode]` 改
+`Reflect.deleteProperty`）、`no-unnecessary-condition` 3（`paramMap` 是 JSON 列，两处 `??`
+与一处怪值判断都留守卫 + 行内理由）。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。

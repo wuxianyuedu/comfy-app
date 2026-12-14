@@ -60,7 +60,6 @@ export const stock = {
   "src/lib/project-canvas/canvas-store.ts": 2,
   "src/lib/workflow/workflow-exposed-params.test.ts": 1,
   "src/lib/workflow/workflow-local-diff.ts": 1,
-  "src/lib/workflow/workflow-param-mapping.ts": 1,
   "src/lib/workflow/workflow-run-store.ts": 1,
   "src/lib/workflow/workflow-types.ts": 3,
   "src/lib/workshop/api-channel-core.test.ts": 1,
