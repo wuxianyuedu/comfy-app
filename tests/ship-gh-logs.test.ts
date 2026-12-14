@@ -863,7 +863,19 @@ describe("⑦ 按 sha 读 GA 日志（ISSUE #5890 / #6189）", () => {
             stdout: `status: 200\n${JSON.stringify({ data: relayB64(RELAY_LOG) })}`,
           };
         }
-        /* ISSUE #6189：`pr:` 形态的认领目标取平台 PR 的**预合并 sha**（`data.head.sha`）。 */
+        /* ISSUE #6660：认领/派发的目标只认那条 `pull_request` build 绑的**预合并 sha**。
+         * `get-pull` 的 `data.head.sha` 是源分支头，已退出这条链（这里仍给一份，
+         * 是为了让"它被读了没有"可判 —— 读它就会在断言里露出来）。 */
+        if (key.includes("get-build-logs")) {
+          return {
+            error: null,
+            status: 0,
+            stderr: "",
+            stdout: key.includes("--event pull_request")
+              ? `status: 200\n${JSON.stringify({ data: [{ event: "pull_request", number: 5868, sha: MERGE_SHA }] })}`
+              : `status: 200\n${JSON.stringify({ data: [] })}`,
+          };
+        }
         if (key.includes("get-pull")) {
           return {
             error: null,
@@ -931,6 +943,29 @@ describe("⑦ 按 sha 读 GA 日志（ISSUE #5890 / #6189）", () => {
           status: 0,
           stderr: "",
           stdout: `status: 200\n${JSON.stringify({ data: { sn: "cnb-test-1k90abc" } })}`,
+        };
+      }
+      if (key.includes("get-build-logs")) {
+        /* ISSUE #6660：认领/派发只认那条 `pull_request` build 的预合并 sha；
+         * 去重那一读（`api_trigger_ga_logs`）照旧回空表。 */
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: key.includes("--event pull_request")
+            ? `status: 200\n${JSON.stringify({ data: [{ event: "pull_request", number: 5868, sha: MERGE_SHA }] })}`
+            : `status: 200\n${JSON.stringify({ data: [] })}`,
+        };
+      }
+      if (key.includes("get-build-logs")) {
+        /* ISSUE #6660：认领/派发的目标只认那条 `pull_request` build 的预合并 sha。 */
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: key.includes("--event pull_request")
+            ? `status: 200\n${JSON.stringify({ data: [{ event: "pull_request", number: 5868, sha: MERGE_SHA }] })}`
+            : `status: 200\n${JSON.stringify({ data: [] })}`,
         };
       }
       if (key.includes("get-pull")) {
@@ -1063,8 +1098,8 @@ describe("⑦ 按 sha 读 GA 日志（ISSUE #5890 / #6189）", () => {
       input: "pr:5868",
     });
     expect(r.code).toBe(CODE.GREEN);
-    /* 念出了改按 build 认领这一跳（读者要知道「认的是哪一枚」）。 */
-    expect(r.text).toContain("认领改按那条 `pull_request` build 的 sha");
+    /* 念出了认的是哪一枚（读者要知道「这条日志归到哪一笔」）。 */
+    expect(r.text).toContain("认领 sha：那条 `pull_request` build 绑的预合并 sha");
     expect(r.text).toContain(MERGE_SHA.slice(0, 8));
     expect(r.text).toContain(`与目标 sha ${MERGE_SHA.slice(0, 8)} 一致`);
     expect(r.text).toContain("##[error]Process completed with exit code 1.");
@@ -1084,6 +1119,17 @@ describe("⑦ 按 sha 读 GA 日志（ISSUE #5890 / #6189）", () => {
           status: 0,
           stderr: "",
           stdout: `status: 200\n${JSON.stringify({ data: { sn: "cnb-test-1k91abc" } })}`,
+        };
+      }
+      if (key.includes("get-build-logs")) {
+        /* ISSUE #6660：认领/派发的目标只认那条 `pull_request` build 的预合并 sha。 */
+        return {
+          error: null,
+          status: 0,
+          stderr: "",
+          stdout: key.includes("--event pull_request")
+            ? `status: 200\n${JSON.stringify({ data: [{ event: "pull_request", number: 5868, sha: MERGE_SHA }] })}`
+            : `status: 200\n${JSON.stringify({ data: [] })}`,
         };
       }
       if (key.includes("get-pull")) {

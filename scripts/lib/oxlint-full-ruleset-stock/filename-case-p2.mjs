@@ -11,6 +11,8 @@
  * @type {Record<string, number>}
  */
 export const stock = {
+  "src/components/studio/codefilm/CodeFilmShotCard.tsx": 1,
+  "src/components/studio/codefilm/CodeFilmWorkspace.tsx": 1,
   "src/components/studio/queue/QueueMonitorParts.tsx": 1,
   "src/components/studio/queue/QueueMonitorView.tsx": 1,
   "src/components/studio/queue/QueueRowVirtualList.test.tsx": 1,

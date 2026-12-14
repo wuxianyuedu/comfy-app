@@ -91,6 +91,8 @@ export const settingRouter = createTRPCRouter({
         comfyuiExtraArgs: z.string().optional(),
         /** comfy-cli 的 Python 解释器（桌包不随包 Python，用户自备后在这里指路径）。 */
         comfyCliPython: z.string().optional(),
+        /** 代码成片的 Blender 可执行文件（同上：桌包不随包 Blender，用户自备后指路径）。 */
+        blenderPath: z.string().optional(),
         /** 出图进程的 CPU 档位（ISSUE #1959）：off / yield / throttle。
          *  取值集合由 `~/lib/comfyui/cpu-limit` 的 `CPU_LIMIT_MODES` 单点持有，
          *  这里用 `z.enum` 跟着它 —— 别在路由里手抄一份字面量清单。 */

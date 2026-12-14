@@ -60,6 +60,11 @@ function lazyView<P extends object>(
   );
 }
 
+/* 代码成片（P4-C）：合同编辑 / 逐镜渲染与历史 / 程序化资产目录 / 成片合成。 */
+export const CodeFilmWorkspaceView = lazyView("codefilm", () =>
+  import("~/components/studio/codefilm/CodeFilmWorkspace").then((m) => m.CodeFilmWorkspace),
+);
+
 /* ── 全局配置/观测视图（与项目无关） ── */
 /* 设置：只在进入该视图时才拉 —— 它带着全部配置查询与 Ollama 探测，不该摊到别的视图首屏。 */
 export const SettingsView = lazyView("settings", () =>

@@ -66,6 +66,8 @@ function fakeRun(opts: {
   /** `get-build-logs --event api_trigger_ga_logs` 的回话（去重那一读，ISSUE #6520）。 */
   builds?: Array<unknown>;
   comments: () => Array<unknown>;
+  /** `get-build-logs --event pull_request` 的回话（缺省给本 PR 那一条，sha = 预合并 sha）。 */
+  prBuilds?: Array<unknown>;
   /** `get-pull` 的回话（缺省给一份带 `data.head.sha` 的详情）。 */
   pull?: unknown;
   startBuild?: ExecResult;
@@ -75,6 +77,18 @@ function fakeRun(opts: {
     const key = args.join(" ");
     calls.push(key);
     if (key.includes("get-build-logs")) {
+      /* 两条读共用一个命令名，靠 `--event` 分开（ISSUE #6660）：派发/认领的取数只认
+       * `--event pull_request` 那一笔预合并 build；去重那一读认 `api_trigger_ga_logs`。 */
+      if (key.includes("--event pull_request")) {
+        return {
+          error: null,
+          stderr: "",
+          stdout: envelope(
+            opts.prBuilds ?? [{ event: "pull_request", number: PR, sha: PR_MERGE_SHA }],
+          ),
+          status: 0,
+        };
+      }
       /* 缺省给一份空列表：老用例（去重那一读之前写的）里这一条命令从来没被发过，
        * 「没有在跑的」是它们隐含的前提 —— 保持它，不悄悄改那些用例的语义。 */
       return { error: null, stderr: "", stdout: envelope(opts.builds ?? []), status: 0 };
@@ -552,14 +566,19 @@ describe("⑥ 命中判据要认得出「这一跑」（ISSUE #6091）", () => {
   /* ── ISSUE #6138：目标 sha 的**取数**在派发链上，不在调用方手里 ────────────
    * 现场：`--gh-logs pr:6137` 派发时不带 `GA_LOG_MERGE_SHA`（调用方只有本地 HEAD），
    * GA 侧 marker 写成 `sha=` 空串，读者侧（#6091「空 sha 一律不认」）等满预算后失败。
-   * 修法：派发链自己按 PR 号取**预合并 sha**（平台 `get-pull` 的 `data.head.sha`）。 */
+   * 修法：派发链自己按 PR 号取**预合并 sha** —— 取数口是那条 `pull_request` build 绑的
+   * sha（ISSUE #6660 起只剩这一跳；`data.head.sha` 是源分支头，已退出）。 */
 
-  it("没有目标 sha 时自己按 PR 号取平台 `data.head.sha`（预合并 sha）", () => {
+  it("没有目标 sha 时自己取那条 `pull_request` build 的 sha（预合并 sha）", () => {
     const lines: Array<string> = [];
     const { calls, run } = fakeRun({ attachment: "", comments: () => [] });
     const got = resolveOnDemandTargetSha({ log: (l) => lines.push(l), pr: PR, run, slug: SLUG });
     expect(got).toBe(PR_MERGE_SHA);
-    expect(calls.some((c) => c.includes("get-pull") && c.includes(String(PR)))).toBe(true);
+    /* ISSUE #6660：这条链**不再打** `get-pull` —— 那个 `data.head.sha` 是源分支头。 */
+    expect(calls.some((c) => c.includes("get-pull"))).toBe(false);
+    expect(
+      calls.some((c) => c.includes("get-build-logs") && c.includes("--event pull_request")),
+    ).toBe(true);
     /* 取到了就不许念「认不出」那一行 —— 那一行只在真取不到时出现。 */
     expect(lines.join("\n")).not.toContain("不会归属任何一笔");
   });
@@ -580,11 +599,11 @@ describe("⑥ 命中判据要认得出「这一跑」（ISSUE #6091）", () => {
     expect(lines.join("\n")).toContain(`带的目标提交：${PR_MERGE_SHA.slice(0, 8)}`);
   });
 
-  it("取不到 PR 详情 ⇒ 照旧发起但念「这条日志不会归属任何一笔」（不许静默）", () => {
+  it("取不到那条 `pull_request` build ⇒ 照旧发起但念「这条日志不会归属任何一笔」（不许静默）", () => {
     const lines: Array<string> = [];
     const run = (_cmd: string, args: Array<string>): ExecResult => {
       const key = args.join(" ");
-      /* ISSUE #6189：两跳都取不到才算「带不出来」——`get-pull` 与那条 build 都空。 */
+      /* 取数口只有一个：那条 build 读不到（平台 500）就是「带不出来」。 */
       if (key.includes("get-build-logs")) {
         return { error: null, stderr: "", stdout: "status: 500\n{}", status: 0 };
       }
@@ -616,11 +635,13 @@ describe("⑥ 命中判据要认得出「这一跑」（ISSUE #6091）", () => {
     expect(text).toContain("按需触发已派发");
   });
 
-  it("`data.head.sha` 认不出 ⇒ 退到那条 pull_request build 的 sha（ISSUE #6189）", () => {
+  it("PR 详情给什么都不影响：认的只是那条 `pull_request` build 的 sha（#6660）", () => {
     const lines: Array<string> = [];
     const { calls, run: inner } = fakeRun({
       attachment: "",
       comments: () => [],
+      /* `get-pull` 给一份**读不出 head.sha** 的详情：过去这一格会因此退到第二跳，
+       * 今天它压根不参与 —— 取数只看 build。 */
       pull: { number: PR },
     });
     const MERGE = "d".repeat(40);
@@ -681,9 +702,9 @@ describe("⑥ 命中判据要认得出「这一跑」（ISSUE #6091）", () => {
     expect(calls.some((c) => c.includes("list-builds"))).toBe(false);
   });
 
-  it("`data.head.sha` 认不出（缺键 / 非十六进制）⇒ 同样不猜", () => {
+  it("那条 build 里没有本 PR 的 sha（列表空）⇒ 不猜", () => {
     const lines: Array<string> = [];
-    const base = fakeRun({ attachment: "", comments: () => [], pull: { number: PR } });
+    const base = fakeRun({ attachment: "", comments: () => [], prBuilds: [] });
     const run = (cmd: string, args: Array<string>): ExecResult =>
       args.join(" ").includes("get-build-logs")
         ? { error: null, stderr: "", stdout: envelope([]), status: 0 }
