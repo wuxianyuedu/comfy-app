@@ -29,7 +29,6 @@ export const stock = {
   "src/lib/comfyui/client.ts": 4,
   "src/lib/comfyui/clone-json-graph.ts": 1,
   "src/lib/comfyui/executor-cli-cancel.test.ts": 2,
-  "src/lib/comfyui/executor-finalize.ts": 10,
   "src/lib/comfyui/executor-ws.ts": 1,
   "src/lib/comfyui/instance-port.ts": 1,
   "src/lib/comfyui/lifecycle-exit.ts": 4,
