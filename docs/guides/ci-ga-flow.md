@@ -81,7 +81,7 @@ flowchart TD
 | 3 | GA 四格判据 | `.github/workflows/pr-gate.yml` | `static-gates`（静态结构判据：分支守卫 / 提交声明 / 文件结构 / 跨平台动作 / 函数长度 / 循环依赖 / 主题色 / UI 与逻辑分离 / `@ts-nocheck` 台账等十余项）/ `typecheck-db-format`（类型 / oxfmt / ESLint 零警告 / lib Node-only）/ `test-gates`（固定结构用例 + 受影响用例）/ `heavy-gates`（重档静态判据 + Tauri 壳门禁） |
 | 4 | 收尾回调 | 同文件 `ga-verdict-callback` | `needs` 四格 + `if: always()`：**总要在**，否则判红时反而没有结论 |
 | 5 | 送结论回 CNB | `scripts/ci/ci-ga-verdict-callback.mjs` | `event=api_trigger_ga_verdict`、`sha=<预合并 sha>`、`env.GA_VERDICT`、`env.GA_CALLBACK_SHA`、`env.GA_PR_NUMBER`、`env.GA_ROLE` |
-| 6 | 折三态 | `.cnb.yml` 的 `GA 结论判定`（内联 sh） | 六态归属读数（`no-sha` / `unbound` / `merge-env-absent` / `other-sha` / `bound`）+ `GA_VERDICT` 绿词⇒0、红词或缺席⇒1、不同源或角色不对⇒2 |
+| 6 | 折三态 | `.cnb.yml` 的 `GA 结论判定`（内联 sh） | 归属读数五档（`no-sha` / `unbound` / `merge-env-absent` / `bound` / `other-sha`）+ `GA_VERDICT` 绿词⇒0、红词或缺席⇒1、不同源或角色不对⇒2 |
 | 7 | 终态进 `commit-statuses` | 平台 | context 前缀 `cnb/api_trigger_ga_verdict/`，挂在 PR 的预合并 sha 上 |
 | 8 | 读回来 | `scripts/ci/ci-ga-verdict-readout.mjs --sha --pr` | 站内轮询，预算 70m（外框 75m = GA 最重 job 60m + 回调 5m + 余量） |
 | 9 | 开跑前取证 | `scripts/ci/ci-ga-verdict-evidence.mjs` | 轮询之前先看本 PR 的构建历史：上游若念得出失败形状（egress / 令牌 / LFS / 派发被拒）⇒ **一秒不轮询**，直接 exit 2 并把上游原因念出来 |
