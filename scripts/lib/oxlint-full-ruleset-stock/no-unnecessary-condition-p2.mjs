@@ -65,7 +65,6 @@ export const stock = {
   "src/lib/log/capture-streams.server.ts": 1,
   "src/lib/log/event-loop-watch.server.ts": 1,
   "src/lib/media/media-url.ts": 2,
-  "src/lib/media/size-presets.ts": 2,
   "src/lib/media/task-images-client.ts": 1,
   "src/lib/network/read-bounded-buffer.ts": 2,
   "src/lib/ordered-set.test.ts": 1,

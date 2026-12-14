@@ -179,7 +179,6 @@ export const stock = {
   "src/lib/llm/server.test.ts": 1,
   "src/lib/llm/server.ts": 1,
   "src/lib/llm/usage-test.server.test.ts": 1,
-  "src/lib/media/size-presets.ts": 1,
   "src/lib/process/executable-resolve.test.ts": 1,
   "src/lib/process/process-launch.test.ts": 1,
   "src/lib/production/review-types.test.ts": 1,
