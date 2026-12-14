@@ -5,6 +5,7 @@ import { BUILTIN_CHARACTERS } from "~/lib/codefilm/builtin-characters";
 import { compileBlenderJob } from "~/lib/codefilm/blender-job";
 import { codeFilmContractSchema } from "~/lib/codefilm/contract-schema";
 import { checkContract } from "~/lib/codefilm/qa-rules";
+import { checkSeason, seasonContractSchema } from "~/lib/codefilm/season-contract";
 import { starterCodeFilmContractRaw } from "~/lib/codefilm/starter-contract";
 
 function contractWith(characters: Array<Record<string, unknown>>, characterIds = ["a"]) {
@@ -81,5 +82,44 @@ describe("codefilm / 合同 v3 角色", () => {
   it("内置角色表自洽：唯一 id 且都能过 schema", () => {
     expect(new Set(BUILTIN_CHARACTERS.map((c) => c.id)).size).toBe(BUILTIN_CHARACTERS.length);
     expect(BUILTIN_CHARACTERS.every((c) => c.hair.color.startsWith("#"))).toBe(true);
+  });
+});
+
+describe("codefilm / 跨集角色一致性", () => {
+  it("同一角色的外观签名跨集必须一致；改名不算换人", () => {
+    const base = starterCodeFilmContractRaw();
+    const episode = (n: number, name: string, hair: string) => {
+      const shift = (n - 1) * base.timeline.totalFrames;
+      return {
+        episodeNumber: n,
+        title: `第${n}集`,
+        contract: {
+          ...base,
+          characters: [{ id: "a", hair: { color: hair }, name }],
+          timeline: {
+            shots: base.timeline.shots.map((slice) => ({
+              ...slice,
+              endFrame: slice.endFrame + shift,
+              startFrame: slice.startFrame + shift,
+            })),
+            totalFrames: base.timeline.totalFrames * n,
+          },
+        },
+      };
+    };
+    const season = seasonContractSchema.parse({
+      episodes: [episode(1, "甲", "#2b1d18"), episode(2, "乙", "#2b1d18")],
+      layout: [],
+      meta: { title: "季" },
+    });
+    expect(checkSeason(season)).toEqual([]);
+
+    const mismatch = seasonContractSchema.parse({
+      episodes: [episode(1, "甲", "#2b1d18"), episode(2, "甲", "#ff0000")],
+      layout: [],
+      meta: { title: "季" },
+    });
+    const paths = checkSeason(mismatch).map((issue) => issue.path);
+    expect(paths).toContain("episodes[1].contract.characters[0].id");
   });
 });
