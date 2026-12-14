@@ -4,6 +4,17 @@ import { describe, expect, it } from "vitest";
 import { compileBlenderJob } from "~/lib/codefilm/blender-job";
 import { codeFilmContractSchema } from "~/lib/codefilm/contract-schema";
 import { starterCodeFilmContractRaw } from "~/lib/codefilm/starter-contract";
+import { isRecord } from "~/lib/is-record";
+
+/** 在首镜 cameraSpec 上打补丁（cameraSpec 是 unknown，逐层收窄）。 */
+function rawWithComposition(composition: string) {
+  const raw = starterCodeFilmContractRaw();
+  const spec: unknown = raw.shots[0]?.cameraSpec;
+  raw.shots = raw.shots.map((shot, i) =>
+    i === 0 ? { ...shot, cameraSpec: { ...(isRecord(spec) ? spec : {}), composition } } : shot,
+  );
+  return raw;
+}
 
 describe("codefilm / 构图模板", () => {
   it("缺省为 null；给了模板进作业", () => {
