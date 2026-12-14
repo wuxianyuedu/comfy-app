@@ -9173,8 +9173,10 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
       expect(all).toContain("标题取自 branch-first");
       const merge = base.calls.find((c) => c.includes("merge-pull")) ?? "";
       expect(merge, "回读失败时退回 branch-first 那一行").toContain(
-        "--commit-title fix(x): 主体的那一笔 (#777)",
+        "--commit-title fix(x): 主体的那一笔",
       );
+      // 主干那一行不许带 tracker 编号（规范 §13.13）：尾数与 issue 号共用编号空间。
+      expect(merge).not.toContain("(#");
       expect(code).toBe(CODE.GREEN);
     } finally {
       fs.rmSync(tmpRoot, { recursive: true, force: true });
@@ -9795,8 +9797,9 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
       const all = heard.join("\n");
       const merge = base.calls.find((c) => c.includes("merge-pull")) ?? "";
       expect(merge, "标题取了别人的提交（区间跟的是本地 upstream）").toContain(
-        "--commit-title fix(x): 我这一笔 (#777)",
+        "--commit-title fix(x): 我这一笔",
       );
+      expect(merge).not.toContain("(#");
       expect(all).toContain("比对区间跟 PR 的目标分支：cnb/feat/parent");
       expect(all).toContain("本地 upstream 是 cnb/master，不是目标分支");
       expect(all).not.toContain("别人的一笔 (#2955)");
@@ -10164,8 +10167,9 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
       });
       const merge = base.calls.find((c) => c.includes("merge-pull")) ?? "";
       expect(merge, "squash 标题没用平台上那条现标题").toContain(
-        "--commit-title feat(ship): 评审在平台上改过的标题 (#777)",
+        "--commit-title feat(ship): 评审在平台上改过的标题",
       );
+      expect(merge).not.toContain("(#");
       expect(heard.join("\n")).toContain("标题取自 platform");
       expect(code).toBe(CODE.GREEN);
     } finally {

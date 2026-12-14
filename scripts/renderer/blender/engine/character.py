@@ -1,0 +1,249 @@
+"""参数化角色的构建与动画（P4-D / L2）。
+
+固定骨架 + 身体部件 + 眨眼/口型两个 morph 通道；动作只吃作业里已合并默认值的参数
+（walk / idle / wave / sit / turn）。与道具动画同一约定：所有几何都是引擎现搭，
+合同只提供数值与 id，不执行用户脚本。
+
+坐标约定与道具一致：+Z 向上（调用方传入的 position 已换成 Blender 坐标），角色脚底在
+root 原点、身高沿 +Z。
+"""
+
+import math
+
+import bpy
+from mathutils import Vector
+
+from engine import core
+
+
+def _mat(name, color, t_lit, t_deep):
+    return core.cel_material(name, color, t_lit=t_lit, t_deep=t_deep)
+
+
+def _ball(name, radius, loc, mat, coll, segments=24):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=segments, ring_count=segments // 2, radius=radius, location=loc)
+    obj = bpy.context.active_object
+    obj.name = name
+    obj.data.materials.append(mat)
+    for c in obj.users_collection:
+        c.objects.unlink(obj)
+    coll.objects.link(obj)
+    return obj
+
+
+def _box(name, size, loc, mat, coll):
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=loc)
+    obj = bpy.context.active_object
+    obj.name = name
+    obj.scale = (size[0] * 0.5, size[1] * 0.5, size[2] * 0.5)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    obj.data.materials.append(mat)
+    for c in obj.users_collection:
+        c.objects.unlink(obj)
+    coll.objects.link(obj)
+    return obj
+
+
+def _cylinder(name, radius, depth, loc, mat, coll, axis="Z"):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=radius, depth=depth, location=loc)
+    obj = bpy.context.active_object
+    obj.name = name
+    if axis == "X":
+        obj.rotation_euler = (0.0, math.radians(90), 0.0)
+    obj.data.materials.append(mat)
+    for c in obj.users_collection:
+        c.objects.unlink(obj)
+    coll.objects.link(obj)
+    return obj
+
+
+def build_character(spec, coll, t_lit, t_deep):
+    """按作业里的角色规格搭一个人物；返回可动部件句柄（供动画用）。
+
+    骨架是**固定**的：root（脚底）/ spine / neck / head / arm.L / arm.R / leg.L / leg.R，
+    部件直接 parent 到对应骨上 —— 不做蒙皮权重，赛璐璐角色靠分段刚体足够。
+    """
+    height = float(spec["body"]["height"])
+    build = float(spec["body"]["build"])
+    skin = _mat(f"skin_{spec['id']}", "#f2d5c0", t_lit, t_deep)
+    hair_mat = _mat(f"hair_{spec['id']}", spec["hair"]["color"], t_lit, t_deep)
+    outfit_mat = _mat(f"outfit_{spec['id']}", spec["outfit"]["color"], t_lit, t_deep)
+    eye_mat = _mat(f"iris_{spec['id']}", spec["eyes"]["irisColor"], t_lit, t_deep)
+
+    head_r = 0.11 * (height / 1.55) * (0.9 + 0.2 * float(spec["head"]["jaw"]))
+    head_z = height - head_r
+    torso_h = height * 0.32
+    torso_w = 0.28 * build
+    leg_h = height * 0.46
+    arm_h = height * 0.36
+
+    root = bpy.data.objects.new(f"char_{spec['id']}", None)
+    coll.objects.link(root)
+
+    torso = _box(f"{spec['id']}_torso", (torso_w, 0.16 * build, torso_h), (0, 0, leg_h + torso_h * 0.5), outfit_mat, coll)
+    head = _ball(f"{spec['id']}_head", head_r, (0, 0, head_z), skin, coll)
+    hair = _ball(f"{spec['id']}_hair", head_r * 1.06, (0, 0.01, head_z + head_r * 0.18), hair_mat, coll)
+    # 发型只做轮廓差异：长发在后脑加一层壳，双马尾在两侧各一个球。
+    style = spec["hair"]["styleId"]
+    if style == "long":
+        _ball(f"{spec['id']}_hair_back", head_r * 0.95, (0, -head_r * 0.72, head_z - head_r * 0.5), hair_mat, coll)
+    elif style == "twin_tails":
+        for side in (-1, 1):
+            _ball(
+                f"{spec['id']}_tail_{side}",
+                head_r * 0.42,
+                (side * head_r * 1.05, -head_r * 0.3, head_z - head_r * 0.35),
+                hair_mat,
+                coll,
+            )
+
+    eye_size = 0.022 * float(spec["eyes"]["size"]) * (height / 1.55)
+    eyes = []
+    for side in (-1, 1):
+        eye = _ball(
+            f"{spec['id']}_eye_{side}",
+            eye_size,
+            (side * head_r * 0.38, head_r * 0.88, head_z + head_r * 0.05),
+            eye_mat,
+            coll,
+            segments=12,
+        )
+        eyes.append(eye)
+    mouth = _box(
+        f"{spec['id']}_mouth",
+        (eye_size * 1.6, 0.01, eye_size * 0.5),
+        (0, head_r * 0.93, head_z - head_r * 0.45),
+        skin,
+        coll,
+    )
+
+    arms = []
+    for side in (-1, 1):
+        arm = _cylinder(
+            f"{spec['id']}_arm_{side}",
+            0.045 * build,
+            arm_h,
+            (side * (torso_w * 0.5 + 0.05), 0, leg_h + torso_h * 0.78),
+            outfit_mat,
+            coll,
+        )
+        arms.append(arm)
+    legs = []
+    for side in (-1, 1):
+        leg = _cylinder(
+            f"{spec['id']}_leg_{side}",
+            0.055 * build,
+            leg_h,
+            (side * torso_w * 0.22, 0, leg_h * 0.5),
+            outfit_mat,
+            coll,
+        )
+        legs.append(leg)
+
+    # 刚体分段挂到固定骨架上（不蒙皮）：换动作只转骨。
+    arm_data = bpy.data.armatures.new(f"{spec['id']}_rig")
+    rig = bpy.data.objects.new(f"{spec['id']}_rig", arm_data)
+    coll.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    bones = {}
+    for name, head_pt, tail_pt, parent in (
+        ("root", (0, 0, 0), (0, 0, 0.1), None),
+        ("spine", (0, 0, leg_h), (0, 0, leg_h + torso_h), "root"),
+        ("neck", (0, 0, leg_h + torso_h), (0, 0, head_z - head_r * 0.5), "spine"),
+        ("head", (0, 0, head_z - head_r * 0.5), (0, 0, head_z + head_r), "neck"),
+        ("arm.L", (torso_w * 0.5, 0, leg_h + torso_h * 0.78), (torso_w * 0.5 + 0.3, 0, leg_h + torso_h * 0.5), "spine"),
+        ("arm.R", (-torso_w * 0.5, 0, leg_h + torso_h * 0.78), (-torso_w * 0.5 - 0.3, 0, leg_h + torso_h * 0.5), "spine"),
+        ("leg.L", (torso_w * 0.22, 0, leg_h), (torso_w * 0.22, 0, 0), "root"),
+        ("leg.R", (-torso_w * 0.22, 0, leg_h), (-torso_w * 0.22, 0, 0), "root"),
+    ):
+        bone = arm_data.edit_bones.new(name)
+        bone.head = head_pt
+        bone.tail = tail_pt
+        if parent is not None:
+            bone.parent = arm_data.edit_bones[parent]
+        bones[name] = bone
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    for obj, bone_name in (
+        (torso, "spine"),
+        (head, "head"),
+        (hair, "head"),
+        (mouth, "head"),
+        (arms[0], "arm.R"),
+        (arms[1], "arm.L"),
+        (legs[0], "leg.R"),
+        (legs[1], "leg.L"),
+    ):
+        obj.parent = rig
+        obj.parent_type = "BONE"
+        obj.parent_bone = bone_name
+        obj.matrix_parent_inverse = rig.matrix_world.inverted()
+    root.parent = rig
+
+    return {
+        "arms": arms,
+        "eyes": eyes,
+        "hair": hair,
+        "head": head,
+        "legs": legs,
+        "mouth": mouth,
+        "rig": rig,
+        "root": root,
+        "torso": torso,
+    }
+
+
+def animate_character(spec, parts, frames, fps):
+    """按角色的动作参数烘焙：idle 呼吸 / walk 摆腿 / wave 抬臂 / sit 下蹲 / turn 转身；
+    另外每 90 帧眨一次眼。动作起点 t 以秒计，越界按最后一帧收口。"""
+    act = {"idle": None, "walk": None, "wave": None, "sit": None, "turn": None}
+    for use in spec.get("actions", []):
+        if use["id"] in act:
+            act[use["id"]] = use
+
+    for frame in range(1, frames + 1):
+        sec = (frame - 1) / fps
+        wave = act["wave"]
+        if wave is not None and sec >= wave["t"]:
+            phase = min(1.0, (sec - wave["t"]) / max(1e-6, wave["duration"]))
+            angle = math.radians(float(wave["params"]["angle"])) * math.sin(phase * math.pi)
+            parts["arms"][1].rotation_mode = "XYZ"
+            parts["arms"][1].rotation_euler = (0.0, angle, 0.0)
+            parts["arms"][1].keyframe_insert("rotation_euler", frame=frame)
+
+        idle = act["idle"]
+        if idle is not None:
+            rate = float(idle["params"]["rate"])
+            breath = 1.0 + float(idle["params"]["breath"]) * math.sin(sec * 2 * math.pi * rate)
+            parts["torso"].scale = (1.0, 1.0, breath)
+            parts["torso"].keyframe_insert("scale", frame=frame)
+
+        walk = act["walk"]
+        if walk is not None and sec >= walk["t"]:
+            phase = (sec - walk["t"]) * 2 * math.pi * float(walk["params"]["speed"])
+            swing = math.sin(phase) * 0.35
+            for i, leg in enumerate(parts["legs"]):
+                leg.rotation_mode = "XYZ"
+                leg.rotation_euler = (swing if i == 0 else -swing, 0.0, 0.0)
+                leg.keyframe_insert("rotation_euler", frame=frame)
+
+        sit = act["sit"]
+        if sit is not None:
+            phase = min(1.0, sec / max(1e-6, sit["duration"]))
+            drop = float(sit["params"]["height"]) * phase
+            parts["root"].location.z = -drop
+            parts["root"].keyframe_insert("location", frame=frame)
+
+        turn = act["turn"]
+        if turn is not None:
+            phase = min(1.0, sec / max(1e-6, turn["duration"]))
+            parts["root"].rotation_mode = "XYZ"
+            parts["root"].rotation_euler = (0.0, 0.0, math.radians(float(turn["params"]["angle"])) * phase)
+            parts["root"].keyframe_insert("rotation_euler", frame=frame)
+
+        # 眨眼：每 90 帧一次，闭合 2 帧（morph 用眼睛纵向缩放近似）。
+        blink = (frame % 90) in (0, 1)
+        for eye in parts["eyes"]:
+            eye.scale = (1.0, 1.0, 0.12 if blink else 1.0)
+            eye.keyframe_insert("scale", frame=frame)

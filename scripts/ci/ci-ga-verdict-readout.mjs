@@ -102,7 +102,9 @@ import { handleStall } from "./ci-ga-verdict-rerun.mjs";
  * **策略**，每多一种「这一读没认出来」的成因长的都是它，轮询链一个字都不用动。 */
 import { makeIdentityReader } from "./ci-ga-verdict-identity-reader.mjs";
 import { readOption, sendCallback } from "./ci-ga-verdict-callback.mjs";
-import { makeRunner } from "../ship/ship-exec.mjs";
+/* 归属链每一跳的「谁去执行、准它挂多久」（ISSUE #6685）住在独立一份里：它治的是
+ * `spawnSync` 的同步阻塞把 `--budget-ms` 变成摆设，与本文件的轮询判据无关。 */
+import { makeBudgetedExecutor } from "./ci-ga-verdict-hop-runner.mjs";
 
 /* 读数与归属那一层住在 `ci-ga-verdict-status.mjs`；这里原样再导出，既有 import 逐字
  * 不变（一份实现、多个出口，§12.18）。 */
@@ -370,17 +372,10 @@ export async function main(io = {}) {
    *  同一个集合里还挂着 {@link ABSENT_MARK}（ISSUE #6461）—— 那是**比 403 更前一层**
    *  的缺席（这台机器上根本没有 `cnb`），两档的下一动作完全不同，所以分开念。 */
   const ownerDenied = new Set();
-  /* 归属链的执行者（`cnb`）：与开跑前取证共用同一份注入面 —— 用例给假执行者就
-   * 不碰平台，显式给 `null` 就整条链不取（归属表为空 ⇒ 照旧入账）。 */
-  /** @type {((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult) | null} */
-  const resolvedRun =
-    "run" in io && io.run !== undefined
-      ? io.run
-      : makeRunner(path.resolve(import.meta.dirname, "../.."));
-  /** 同上，但类型收窄成「一定有执行者」——`callbackBuildClockOf()` 的入参要它。 */
-  /** @type {((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult)} */
-  const ownersRun =
-    resolvedRun ?? (() => ({ error: "ENOENT", status: -1, stdout: "", stderr: "" }));
+  /* 归属链的执行者：**谁去执行、准它挂多久**都在 `ci-ga-verdict-hop-runner.mjs`
+   * （ISSUE #6685）—— `ownersRun` 被三处消费（身份读取 / 归属链 / 回调时钟），
+   * 漏一处就等于没压预算，所以装配只留这一行。 */
+  const ownersRun = makeBudgetedExecutor({ deadline, injection: io, now });
   /* 「同一笔回调 build 连续几眼一动不动」的累计（ISSUE #6506）：连了几眼 / 上一眼那份签名 /
    * 这一轮重送了几次 / 距上一次重送过了几眼。四枚只由 `handleStall()` 改 —— 计数与准入的
    * 先后本身就是判据的一半（现场：`Pending` 12 次后转 `State=Failed`、`updateTime` 不动）。 */

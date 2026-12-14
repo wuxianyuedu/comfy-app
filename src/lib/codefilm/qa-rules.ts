@@ -61,7 +61,10 @@ function checkActionUse(
     }
   }
   if (!propIds.has(use.actorId)) {
-    issues.push({ path: `${path}.actorId`, message: `动作主体 ${use.actorId} 不在 props 中` });
+    issues.push({
+      path: `${path}.actorId`,
+      message: `动作主体 ${use.actorId} 不在 props / characters 中`,
+    });
   }
   if (use.t >= duration) {
     issues.push({ path: `${path}.t`, message: `动作起点 ${use.t}s 不早于镜头时长 ${duration}s` });
@@ -159,6 +162,9 @@ function checkRenderSpec(contract: CodeFilmContract): Array<QaIssue> {
     setIds.add(piece.id);
   }
   const propIds = new Set<string>();
+  for (const character of contract.characters) {
+    propIds.add(character.id);
+  }
   for (const [i, prop] of contract.props.entries()) {
     if (propIds.has(prop.id)) {
       issues.push({ path: `props[${i}].id`, message: `道具 id 重复：${prop.id}` });

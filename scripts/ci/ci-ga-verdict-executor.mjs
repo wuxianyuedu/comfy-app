@@ -25,7 +25,8 @@
  *
  * 只认 spawn 层的那两个形状（`error === "ENOENT"` / `status === -1`），与
  * `cnbJson()` 里「`ENOENT` ⇒ 没跑起来」同一口径。平台答了（哪怕答的是 403）
- * 说明命令起起来了，**不算**缺席。
+ * 说明命令起起来了，**不算**缺席；**超时**（`timedOut` / `ETIMEDOUT`）同样是
+ * 「起起来了但没答上」，也不算缺席（ISSUE #6685）。
  *
  * ⚠️ 本模块**不改任何判决**：执行者缺席在三个调用点上都是「证据缺席」，退码仍是
  * `2`（fail-closed 拦合）。它只让日志说得清是哪一种缺席。
@@ -43,7 +44,17 @@ export function executorAbsent(result) {
   if (result === null || typeof result !== "object") {
     return false;
   }
-  const { error, status } = /** @type {{error?: unknown, status?: unknown}} */ (result);
+  const { error, status, timedOut } =
+    /** @type {{error?: unknown, status?: unknown,
+     *   timedOut?: unknown}} */ (result);
+  /* 超时**不是**缺席（ISSUE #6685）：`spawnSync` 到了 `timeout` 会把子进程杀掉 ⇒
+   * `status` 变 `null` / `-1`、`error.code` 是 `ETIMEDOUT`。命令**已经起起来了**，
+   * 只是没答上 —— 折成缺席会把「这一跳超时 / 预算用尽」念成「这台机器上没有 `cnb`」，
+   * 而两者的下一动作正相反（等预算 vs 装工具）。归属链每一跳的超时现在会压到剩余预算
+   * 以内，这一档从「几乎不可能」变成常态，认错了代价很实在。 */
+  if (timedOut === true || String(error ?? "") === "ETIMEDOUT") {
+    return false;
+  }
   return String(error ?? "") === "ENOENT" || status === -1;
 }
 

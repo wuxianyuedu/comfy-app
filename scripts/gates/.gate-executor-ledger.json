@@ -417,6 +417,10 @@
       "what": "GA 回调回读格收尾时的下一动作话术（补读权 / 立案 / 复跑各自怎么说），由 ci-ga-verdict-readout.mjs 调用",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "ci-ga-verdict-hop-runner.mjs": {
+      "what": "归属链每一跳的执行者那一层：`who`（`io.run` 注入优先 / 按检出根起 `cnb`）与 `how long`（`max(1, min(单跳上限, 剩余预算))`）收成一处判据，由 ci-ga-verdict-readout.mjs 装配后交给身份读取 / 归属链 / 回调时钟三处消费（ISSUE #6685）",
+      "why": "模块件：只导出两个装配函数（`makeBudgetedRunner` / `makeBudgetedExecutor`），被判据 import 后调用，本身没有判决（不判任何东西的成败、没有退码）—— 它治的是 `spawnSync` 的同步阻塞把 `--budget-ms` 变成摆设，判据仍在 ci-ga-verdict-readout.mjs，所以不占判据表那一格。"
+    },
     "ci-ga-verdict-identity-hints.mjs": {
       "what": "CI 编排零件（平台档某一格的实现或在台/GA 两侧共用的判定链），入口是 .cnb.yml 的格表与 ci-*.mjs 顶层的运行入口",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"

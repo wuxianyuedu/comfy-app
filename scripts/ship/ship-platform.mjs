@@ -687,7 +687,10 @@ export function mergeAndVerify(ctx) {
     "--merge-style",
     "squash",
     "--commit-title",
-    `${title} (#${number})`,
+    /* 标题**原样**落进主干，不追加编号尾数（规范 §13.13）：那枚尾数与 issue 号共用编号空间，
+     * 而 squash 那一行是主干上读者的第一眼。剥历史尾数与推定关单两处判据保留不动 ——
+     * 主干上大量旧提交仍带着它，读者仍需保护（只停新增，不改历史）。 */
+    title,
     "-v",
   ]);
   /** @type {{merged?:boolean,sha?:string} | null} */
