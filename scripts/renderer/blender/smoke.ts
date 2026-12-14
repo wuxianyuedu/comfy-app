@@ -36,7 +36,14 @@ async function main() {
   const contract = codeFilmContractSchema.parse({
     meta: { fps: 24, title: "Blender 冒烟" },
     /* P4-D / L2：角色与行走动作进冒烟夹具（引擎侧 character.py 真搭一次）。 */
-    characters: [{ id: "hero", name: "主角" }],
+    characters: [
+      { id: "hero", name: "主角" },
+      {
+        id: "guest",
+        hair: { styleId: "twin_tails", color: "#4a3326" },
+        outfit: { presetId: "traveler_coat", color: "#6b5a3a" },
+      },
+    ],
     props: [
       // 离台面留出浮沉的下限：纸最低也只能到 0.13 m（台面在 0），避免与台面共面 z-fighting
       {

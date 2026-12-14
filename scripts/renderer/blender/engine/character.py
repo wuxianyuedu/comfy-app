@@ -109,7 +109,17 @@ def build_character(spec, coll, t_lit, t_deep):
             coll,
             segments=12,
         )
+        # 眼睛高光（赛璐璐角色的「活」感）：眼珠前上方一颗小白球。
+        highlight = _ball(
+            f"{spec['id']}_eye_hi_{side}",
+            eye_size * 0.28,
+            (side * head_r * 0.33, -head_r * 0.95, head_z + head_r * 0.12),
+            cel.flat_material(f"eye_hi_{spec['id']}", "#ffffff", strength=1.6),
+            coll,
+            segments=8,
+        )
         eyes.append(eye)
+        _ = highlight
     mouth = _box(
         f"{spec['id']}_mouth",
         (eye_size * 1.6, 0.01, eye_size * 0.5),
