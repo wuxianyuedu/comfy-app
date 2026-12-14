@@ -189,16 +189,15 @@ jobs:
         timeout-minutes: 30 # CNB `每日 API 文档生成与自检` 走平台默认 30m
         run: node scripts/gates/check-docs-api.cjs
 
-      - name: 引用单号类型核对（裸 #N 须是单、PR #N 须是 PR）
-        # 立案现场（ISSUE #6661）：本仓 27 处把「`repo-cnb-history:r` 在 PR 事件上没有开关可改」
-        # 的出处写成 **PR #3446 那个号**（裸写成单号形态），而它不是单 —— 只验「号在不在」抓不到，
-        # 因为那个号确实存在。判据是语境 ⇄ 类型匹配。
-        # 为什么在每日档而不是 pre-commit：这一条要上网问平台（`cnb issues get-issue` /
-        # `cnb pulls get-pull`），而 D 组那几档的口径是「纯文本、零网络、实测 <1s」。
-        # 取不到（本机没有 cnb / 403 / 断网）⇒ 念「没问到 N 个」并退 0，不冒充核过；
-        # 改动面读不到 ⇒ 退 2（与其它判据同一条 fail-closed 口径）。
-        timeout-minutes: 10
-        run: node scripts/gates/check-issue-refs.mjs --all --report
+      - name: 仓库内容的 tracker 引用核对（新增行不留号）
+        # 政策（AGENTS 第 34 条 / 规范 §13.13）：仓库内容不留 tracker 引用 —— 结论、取舍、修法
+        # 一律写进文档或就地写清，单只作临时存放。动因不是文风：本仓 issue 与 PR 共用一条编号序列，
+        # 写在仓库里的号经常指不准是哪一类、甚至翻不到，那句话于是变成无法复核的断言。
+        # 这一格走 --all 读数档：存量约 2.7 万处是既成事实，只列数不判红（审计是一次动作，
+        # 不是常驻判据）；真正判红的是改动面档（只看本次新增的行），跑在提交前与人工档。
+        # 纯文本判定、零网络、零子进程 ⇒ 归读数格，预算同其他读数步 5m（卡死要早报）。
+        timeout-minutes: 5
+        run: node scripts/gates/check-issue-refs.mjs --all
 
       - name: 单元测试（排最后：唯一会因机器负载而红的一档，同 CNB 口径）
         timeout-minutes: 45 # 对位 CNB `每日单元测试` 45m（内部墙钟预算 30m）
