@@ -772,7 +772,7 @@ export function planCommands(st) {
   p.push(`cnb pulls get-pull --repo ${st.slug} --number <n> -v`);
   if (st.merge) {
     p.push(
-      `cnb pulls merge-pull --repo ${st.slug} --number <n> --merge-style squash --commit-title "… (#<n>)" -v`,
+      `cnb pulls merge-pull --repo ${st.slug} --number <n> --merge-style squash --commit-title "<PR 标题原样，不追加编号>" -v`,
     );
   }
   /* 阶段 7 也是**伸手改世界**的那一类，所以它在计划里必须看得见 —— 与合并同一档：

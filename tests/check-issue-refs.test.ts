@@ -73,6 +73,11 @@ describe("引用形态：都不留，前缀写得多正式也不豁免", () => {
     expect(refsInLine("#12 与 #99 是列表编号")).toEqual([]);
     expect(refsInLine("颜色写 #fff 与 #0a0b0c")).toEqual([]);
     expect(refsInLine("这一节见 §13.13")).toEqual([]);
+    // 文档锚点 slug 也是「# + 数字」开头，但不是 tracker 引用 —— 不排掉它，每次动文档都一片假红。
+    expect(
+      refsInLine("见 [13.10.5](#13105-碎片化落地改-changelogd不改-changelogmd) 那一节"),
+    ).toEqual([]);
+    expect(refsInLine("锚点 #13109-改缺陷前先立案 不算号")).toEqual([]);
   });
 
   it("豁免标记逐行生效（规范正文要能引用反例原文）", () => {
