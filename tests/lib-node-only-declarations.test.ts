@@ -53,11 +53,14 @@ const PURE_NODE_HOSTS = [
   // 纯 Node 下那条 dynamic 边会撞 server-only throw、被 `.catch` 咽下。trace() 保持同步，ref 未 ready 时静默 skip
   // （硬约束「诊断通道不得把生成带崩」，旧行为写盘失败也是 catch 掉不抛）。
   "src/lib/comfyui/trace.ts",
-  // executor-finalize.ts：P3 第 1 期·第三步·收口批。摘掉 server-only 后**自身**静态边已解 —— taskRepository /
-  // getView / createAppRuntimeLogger 三条改成首次调用时 dynamic import + `configureExecutorFinalize` 注入。
+  // executor-finalize.ts 一族：P3 第 1 期·第三步·收口批。摘掉 server-only 后**自身**静态边已解 ——
+  // taskRepository / getView / createAppRuntimeLogger 三条改成首次调用时 dynamic import +
+  // `configureExecutorFinalize` 注入。拆成四份后，顶层 `node:fs` / `node:path` 落在**落盘与归档件**两件上
+  // （`-complete` 下载产物、`-manifest` 写 manifest/workflow.json），入口本身已无 Node 内建 import。
   // ⚠️ 传递闭包里 `./client`、`./executor-history`、`./executor-continuation` 仍静态引 server-only 侧，
   // 故登记**不是**「现在就能在纯 Node 里 import 本模块」的承诺，只是标迁移方向 + 消化 scanner 的 unguarded。
-  "src/lib/comfyui/executor-finalize.ts",
+  "src/lib/comfyui/executor-finalize-complete.ts",
+  "src/lib/comfyui/executor-finalize-manifest.ts",
   // outbound-url-core.ts（#4452）：出网 SSRF 判据的唯一实现，须同时被 Next 服务端
   // （经 `outbound-url.server.ts` 薄再导出）与**纯 Node 宿主**（MCP/stdio 通道的
   // `api-channel.ts`）加载——server-only 入口会在宿主侧 throw，把宿主侧约束逼成
