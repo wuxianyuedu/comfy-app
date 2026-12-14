@@ -87,3 +87,21 @@ export const BUILTIN_CHARACTERS: ReadonlyArray<CharacterSpec> = z.array(characte
     outfit: { color: "#6b5a3a", presetId: "traveler_coat" },
   },
 ]);
+
+/** 外观签名：跨镜/跨集一致性 QA 的比对键（名字与 id 不进签名 —— 改名不算换人）。 */
+export function characterSignature(spec: CharacterSpec): string {
+  return JSON.stringify([
+    spec.body.height,
+    spec.body.build,
+    spec.head.jaw,
+    spec.head.cheek,
+    spec.head.chin,
+    spec.eyes.size,
+    spec.eyes.shape,
+    spec.eyes.irisColor,
+    spec.hair.styleId,
+    spec.hair.color,
+    spec.outfit.presetId,
+    spec.outfit.color,
+  ]);
+}

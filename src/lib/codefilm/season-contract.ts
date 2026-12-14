@@ -7,6 +7,7 @@
  * 这一层是纯函数（无 IO、无 server-only）：拆集与衔接都可在编译器 / QA 前验证。 */
 import { z } from "zod";
 
+import { characterSignature } from "./builtin-characters";
 import { codeFilmContractSchema, type CodeFilmContract } from "./contract-schema";
 
 /** 一集在季合同里的形态：集号 + 该集自己的合同。 */
@@ -51,6 +52,21 @@ export function checkSeason(season: SeasonContract): Array<SeasonIssue> {
   }
 
   const ordered = [...season.episodes].sort((a, b) => a.episodeNumber - b.episodeNumber);
+  /* v3：跨集角色一致性 —— 同一 id 在各集的外观签名必须逐字相同（改发型/发色/服装色即换人）。 */
+  const signatures = new Map<string, { episode: number; signature: string }>();
+  ordered.forEach((ep, i) => {
+    for (const [ci, character] of ep.contract.characters.entries()) {
+      const prev = signatures.get(character.id);
+      if (prev === undefined) {
+        signatures.set(character.id, { episode: i, signature: characterSignature(character) });
+      } else if (prev.signature !== characterSignature(character)) {
+        issues.push({
+          path: `episodes[${i}].contract.characters[${ci}].id`,
+          message: `角色 ${character.id} 的外观与第 ${prev.episode + 1} 集不一致（跨集必须同一签名）`,
+        });
+      }
+    }
+  });
   ordered.forEach((ep, i) => {
     if (ep.episodeNumber !== i + 1) {
       issues.push({
@@ -58,9 +74,13 @@ export function checkSeason(season: SeasonContract): Array<SeasonIssue> {
         message: `集号必须从 1 连续递增（期望 ${i + 1}，实际 ${ep.episodeNumber}）`,
       });
     }
+    const episodeCharacterIds =
+      ep.contract.characters.length > 0
+        ? new Set(ep.contract.characters.map((character) => character.id))
+        : layoutIds;
     for (const [si, shot] of ep.contract.shots.entries()) {
       for (const [ci, id] of shot.characterIds.entries()) {
-        if (!layoutIds.has(id)) {
+        if (!episodeCharacterIds.has(id)) {
           issues.push({
             path: `episodes[${i}].contract.shots[${si}].characterIds[${ci}]`,
             message: `角色 ${id} 不在季级共享地图中`,
