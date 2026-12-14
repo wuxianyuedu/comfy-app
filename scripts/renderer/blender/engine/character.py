@@ -200,7 +200,16 @@ def build_character(spec, coll, t_lit, t_deep):
 def animate_character(spec, parts, frames, fps):
     """按角色的动作参数烘焙：idle 呼吸 / walk 摆腿 / wave 抬臂 / sit 下蹲 / turn 转身；
     另外每 90 帧眨一次眼。动作起点 t 以秒计，越界按最后一帧收口。"""
-    act = {"idle": None, "walk": None, "wave": None, "sit": None, "turn": None}
+    act = {
+        "idle": None,
+        "walk": None,
+        "wave": None,
+        "sit": None,
+        "turn": None,
+        "run": None,
+        "jump": None,
+        "look_down": None,
+    }
     for use in spec.get("actions", []):
         if use["id"] in act:
             act[use["id"]] = use
@@ -237,6 +246,34 @@ def animate_character(spec, parts, frames, fps):
             drop = float(sit["params"]["height"]) * phase
             parts["root"].location.z = -drop
             parts["root"].keyframe_insert("location", frame=frame)
+
+        run = act["run"]
+        if run is not None and sec >= run["t"]:
+            phase = (sec - run["t"]) * 2 * math.pi * float(run["params"]["speed"])
+            swing = math.sin(phase) * 0.6
+            for i, leg in enumerate(parts["legs"]):
+                leg.rotation_mode = "XYZ"
+                leg.rotation_euler = (swing if i == 0 else -swing, 0.0, 0.0)
+                leg.keyframe_insert("rotation_euler", frame=frame)
+            parts["root"].location.z = abs(math.sin(phase)) * 0.04
+            parts["root"].keyframe_insert("location", frame=frame)
+
+        jump = act["jump"]
+        if jump is not None:
+            phase = min(1.0, sec / max(1e-6, jump["duration"]))
+            parts["root"].location.z = float(jump["params"]["height"]) * math.sin(phase * math.pi)
+            parts["root"].keyframe_insert("location", frame=frame)
+
+        look = act["look_down"]
+        if look is not None:
+            phase = min(1.0, sec / max(1e-6, look["duration"]))
+            parts["head"].rotation_mode = "XYZ"
+            parts["head"].rotation_euler = (
+                math.radians(float(look["params"]["angle"])) * phase,
+                0.0,
+                0.0,
+            )
+            parts["head"].keyframe_insert("rotation_euler", frame=frame)
 
         turn = act["turn"]
         if turn is not None:

@@ -78,6 +78,8 @@ async function main() {
       {
         actions: [
           { actionRef: "walk", actorId: "hero", t: 0 },
+          { actionRef: "run", actorId: "hero", t: 0.3 },
+          { actionRef: "jump", actorId: "guest", t: 0.2 },
           { actionRef: "fold", actorId: "sheet", t: 0 },
           { actionRef: "hover", actorId: "sheet", t: Math.min(2, FRAMES / 24 / 3) },
         ],

@@ -27,6 +27,9 @@ export const PROCEDURAL_ACTION_IDS = [
   "wave",
   "sit",
   "turn",
+  "run",
+  "jump",
+  "look_down",
 ] as const;
 export type ProceduralActionId = (typeof PROCEDURAL_ACTION_IDS)[number];
 
@@ -87,6 +90,24 @@ export const PROCEDURAL_ACTIONS: ReadonlyArray<{
     label: "转身",
     duration: 2,
     params: { angle: 90 },
+  },
+  {
+    id: "run",
+    label: "奔跑",
+    duration: 3,
+    params: { distance: 4, speed: 2 },
+  },
+  {
+    id: "jump",
+    label: "跳跃",
+    duration: 2,
+    params: { height: 0.4 },
+  },
+  {
+    id: "look_down",
+    label: "低头",
+    duration: 3,
+    params: { angle: 30 },
   },
 ];
 
