@@ -7,3 +7,8 @@
   从 121 行删到 13 行，处数按实测重写。
 - `scripts/ci/ci-ga-logs-relay.mjs`：加花括号后撞 `max-lines` 400，`resolveRelayContext` 的六条前提
   收成 `REQUIREMENTS` 表、末段 `if/return` 收成三元，回到 400 行内。
+
+## Note
+
+- `scripts/ship/ship-platform.mjs` 的 2 处花括号**本批不清**：898 → 902 行会撞 infra 的 900 行硬闸，
+  而主线同一文件也在增长（合并态已贴线）。该行留在 `curly.mjs` 名单里，随它的拆件一起清。

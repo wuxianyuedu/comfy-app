@@ -1937,7 +1937,9 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
   `AdapterViewChrome`(7) / `AdapterEditorPanels`(6) / `use-workflow-actions`(5) /
   `repository-task`(4) / `use-workflow-library`(4) / `status.ts`(2) + 四份各 1 处。
   出口只有一个：随这些文件的**拆件**一起清（拆完每份都掉到 500 行以下，R5 不再管）。
-- 名单：`curly.mjs` 从 121 行删到 13 行（处数按回退后的实测重写）。
+- 名单：`curly.mjs` 从 121 行删到 **14 行**（处数按回退后的实测重写）。第 14 份是
+  `scripts/ship/ship-platform.mjs`：它本可清（2 处），但加花括号 898 → 902 行撞 infra 900 行硬闸；
+  且 main 上同一文件也在长，合并态已经贴线 —— 留给它的拆件一起清。
 - 顺带：`scripts/ci/ci-ga-logs-relay.mjs` 加花括号后 366 → 406 行，撞 `max-lines` 400 ——
   把 `resolveRelayContext` 的六条前提收成 `REQUIREMENTS` 表（省 10 行）+ 末段 `if/return`
   收成三元，回到 400 行以内。
