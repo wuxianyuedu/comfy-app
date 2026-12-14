@@ -56,7 +56,6 @@ export const stock = {
   "src/lib/core/repository-task-impl.ts": 3,
   "src/lib/core/repository-task.ts": 1,
   "src/lib/llm/video-task-util.ts": 1,
-  "src/lib/media/size-presets.ts": 2,
   "src/lib/production/run-types.ts": 1,
   "src/lib/project-canvas/canvas-store.ts": 2,
   "src/lib/workflow/workflow-exposed-params.test.ts": 1,

@@ -1827,6 +1827,17 @@ host 时必须显式交出 `st` 与 `clearComfyStopping` —— 它们不再是�
 两处**跟着代码走的登记**：`theme-colors` 的豁免表里「自定义节点类别色兜底 `#3b3b3b`」按旧路径登记，
 代码搬进 `workflow-detail-json.ts` 后要改路径，否则判据报「豁免一处都没命中（负债）」。
 
+**清账进度（2026-12-14，拆文件第十二刀：`media/size-presets.ts` 821 → 两份（barrel 化））**：
+
+- `size-presets-core.ts`（394 行）：场景 / 比例档 / 分辨率表的类型与默认值、
+  「比例 · 像素 · 倍数」纯换算、以及预设表的校验 / 合并 / 默认值解析。
+- `size-presets-spec.ts`（436 行）：`SizeSpec` 这条尺寸表达自身的规范化、派生与边界翻译。
+- `size-presets.ts`（37 行）：只剩 `export *` 的两行 barrel + 已有的 `size-presets-clarity` 转出
+  （**先例就是本文件上一轮拆 clarity 时立的规矩**：拆出去的那份原样 re-export，调用点不改）。
+
+挂账：`max-lines` 1 → 0；`no-shadow` **2 → 0**；`no-unnecessary-condition` **2 → 0**（两处
+`table[scene]?.[…]` 是「用户可编辑的表可能缺场景键」的运行期事实，留守卫 + 行内理由）。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。
