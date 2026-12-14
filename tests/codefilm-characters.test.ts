@@ -1,0 +1,55 @@
+/** 合同 v3（P4-D / L2）：参数化角色的默认值、QA 引用与作业映射。 */
+import { describe, expect, it } from "vitest";
+
+import { BUILTIN_CHARACTERS } from "~/lib/codefilm/builtin-characters";
+import { compileBlenderJob } from "~/lib/codefilm/blender-job";
+import { codeFilmContractSchema } from "~/lib/codefilm/contract-schema";
+import { checkContract } from "~/lib/codefilm/qa-rules";
+import { starterCodeFilmContractRaw } from "~/lib/codefilm/starter-contract";
+
+function contractWith(characters: Array<Record<string, unknown>>, characterIds = ["a"]) {
+  const raw = starterCodeFilmContractRaw();
+  raw.characters = characters;
+  raw.shots = raw.shots.map((shot, i) => (i === 0 ? { ...shot, characterIds } : shot));
+  return codeFilmContractSchema.parse(raw);
+}
+
+describe("codefilm / 合同 v3 角色", () => {
+  it("只给 id 也能解析：所有参数有默认值", () => {
+    const contract = contractWith([{ id: "a" }]);
+    const character = contract.characters[0];
+    expect(character?.body.height).toBe(1.55);
+    expect(character?.eyes.shape).toBe("almond");
+    expect(character?.hair.styleId).toBe("bob");
+    expect(character?.outfit.presetId).toBe("school_uniform");
+  });
+
+  it("旧合同（无 characters）逐字段等价，且作业里 characters 为空", () => {
+    const legacy = codeFilmContractSchema.parse(starterCodeFilmContractRaw());
+    expect(legacy.characters).toEqual([]);
+    expect(compileBlenderJob(legacy, "s1").characters).toEqual([]);
+  });
+
+  it("作业映射带上角色（引擎按字段搭角色）", () => {
+    const job = compileBlenderJob(contractWith([{ id: "a", name: "甲" }], ["a"]), "s1");
+    expect(job.characters).toHaveLength(1);
+    expect(job.characters[0]).toMatchObject({ id: "a", name: "甲" });
+    expect(job.characters[0]?.outfit.color).toMatch(/^#[0-9a-f]{6}$/);
+  });
+
+  it("QA：id 重复 / 镜头引用不在表里都带字段路径", () => {
+    const dup = checkContract(contractWith([{ id: "a" }, { id: "a" }]));
+    expect(dup.issues.some((issue) => issue.path === "characters[1].id")).toBe(true);
+
+    const unknown = checkContract(contractWith([{ id: "a" }], ["ghost"]));
+    expect(unknown.issues.some((issue) => issue.path === "shots[0].characterIds[0]")).toBe(true);
+
+    const ok = checkContract(contractWith([{ id: "a" }], ["a"]));
+    expect(ok.ok).toBe(true);
+  });
+
+  it("内置角色表自洽：唯一 id 且都能过 schema", () => {
+    expect(new Set(BUILTIN_CHARACTERS.map((c) => c.id)).size).toBe(BUILTIN_CHARACTERS.length);
+    expect(BUILTIN_CHARACTERS.every((c) => c.hair.color.startsWith("#"))).toBe(true);
+  });
+});

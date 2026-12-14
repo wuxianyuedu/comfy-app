@@ -69,6 +69,13 @@ const EXEMPT_TABLES = [
       "换色 = 换合同里的美术预设，与明暗主题无关；整文件就是一张渲染侧色表",
   },
   {
+    file: "src/lib/codefilm/builtin-characters.ts",
+    exports: [],
+    reason:
+      "参数化角色的美术色表（瞳色 / 发色 / 服装色）：由 Blender 渲染引擎消费的 sRGB，" +
+      "不生成 CSS、不画 UI 表面；与 builtins.ts 同一族",
+  },
+  {
     file: "src/lib/codefilm/starter-contract.ts",
     exports: ["starterCodeFilmContractRaw"],
     reason:

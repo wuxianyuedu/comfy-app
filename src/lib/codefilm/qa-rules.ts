@@ -28,6 +28,7 @@ export function checkContract(contract: CodeFilmContract): QaReport {
     ...checkActionRefs(contract),
     ...checkCrossShotContinuity(contract),
     ...checkRenderSpec(contract),
+    ...checkCharacters(contract),
     /* 几何 QA 只在代码渲染路径跑（P3）：comfy 路径不消费 layout.bounds，
      * 对它启用会把「构图重叠」误判成穿模，属行为回归。 */
     ...(contract.renderBackend === "code" ? checkGeometry(contract) : []),
@@ -65,6 +66,36 @@ function checkActionUse(
   if (use.t >= duration) {
     issues.push({ path: `${path}.t`, message: `动作起点 ${use.t}s 不早于镜头时长 ${duration}s` });
   }
+}
+
+/** 参数化角色（v3）：只在合同声明了 `characters[]` 时判；空数组 = 旧合同，一条不判。
+ *
+ *  三条：角色 id 唯一；镜头 `characterIds` 必须能在 `characters[]` 里解析（声明了角色
+ *  就不再回看 layout —— 两套实体表混用会让「这镜是谁」没有唯一答案）；动作主体不查
+ *  （节目拍仍走 layout 的 `actionBeats`）。 */
+function checkCharacters(contract: CodeFilmContract): Array<QaIssue> {
+  if (contract.characters.length === 0) {
+    return [];
+  }
+  const issues: Array<QaIssue> = [];
+  const ids = new Set<string>();
+  for (const [i, character] of contract.characters.entries()) {
+    if (ids.has(character.id)) {
+      issues.push({ path: `characters[${i}].id`, message: `角色 id 重复：${character.id}` });
+    }
+    ids.add(character.id);
+  }
+  for (const [si, shot] of contract.shots.entries()) {
+    for (const [ci, id] of shot.characterIds.entries()) {
+      if (!ids.has(id)) {
+        issues.push({
+          path: `shots[${si}].characterIds[${ci}]`,
+          message: `角色 ${id} 不在 characters 中（声明了角色表就只认这里）`,
+        });
+      }
+    }
+  }
+  return issues;
 }
 
 /** 程序化渲染规格（v2）：只在合同带 `render` 块时校验；省略整块 = 旧合同，一条不判。 */
@@ -247,8 +278,14 @@ function checkReferences(contract: CodeFilmContract): Array<QaIssue> {
     return issues;
   }
   const entityIds = new Set(contract.layout.map((entity) => entity.id));
+  /* v3：声明了 characters[] 的合同，镜头出场的角色只认那张表（checkCharacters 判），
+   * 不再回看 layout —— 两套实体表混用会让「这镜是谁」没有唯一答案。 */
+  const hasCharacters = contract.characters.length > 0;
   for (const [si, shot] of contract.shots.entries()) {
     for (const [ci, id] of shot.characterIds.entries()) {
+      if (hasCharacters) {
+        break;
+      }
       if (!entityIds.has(id)) {
         issues.push({
           path: `shots[${si}].characterIds[${ci}]`,

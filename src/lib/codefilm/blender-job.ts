@@ -89,6 +89,25 @@ export const jobPropSchema = z
   .strict();
 
 /** 渲染作业：驱动唯一输入。 */
+/** 作业里的角色（合同 v3 展开后的形状：默认值已补齐，引擎按字段搭角色）。 */
+const jobCharacterSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string(),
+    body: z.object({ height: z.number(), build: z.number() }).strict(),
+    head: z.object({ jaw: z.number(), cheek: z.number(), chin: z.number() }).strict(),
+    eyes: z
+      .object({
+        size: z.number(),
+        shape: z.enum(["round", "almond", "narrow"]),
+        irisColor: z.string(),
+      })
+      .strict(),
+    hair: z.object({ styleId: z.string(), color: z.string() }).strict(),
+    outfit: z.object({ presetId: z.string(), color: z.string() }).strict(),
+  })
+  .strict();
+
 export const blenderJobSchema = z
   .object({
     bloom: z
@@ -123,6 +142,7 @@ export const blenderJobSchema = z
       })
       .strict(),
     props: z.array(jobPropSchema),
+    characters: z.array(jobCharacterSchema).default([]),
     samples: z.number().int().positive(),
     sets: z.array(jobSetSchema),
     shotId: z.string().min(1),
@@ -317,6 +337,15 @@ export function compileBlenderJob(contract: CodeFilmContract, shotId: string): B
       rotation: rad(prop.rotationDeg),
       shadowColor: prop.shadowColor,
       size: prop.size,
+    })),
+    characters: contract.characters.map((character) => ({
+      id: character.id,
+      name: character.name,
+      body: character.body,
+      head: character.head,
+      eyes: character.eyes,
+      hair: character.hair,
+      outfit: character.outfit,
     })),
     samples: render.samples,
     sets: sets.map((piece) => ({
