@@ -223,6 +223,16 @@ export const CodeFilmWorkspace = () => {
               <Button
                 disabled={c.busy}
                 onClick={() => {
+                  void c.quickPreview();
+                }}
+                size="sm"
+                variant="outline"
+              >
+                快速预览
+              </Button>
+              <Button
+                disabled={c.busy}
+                onClick={() => {
                   void c.compose();
                 }}
                 size="sm"
@@ -285,6 +295,16 @@ export const CodeFilmWorkspace = () => {
                 <AssetPalette onPatch={c.applyPatch} />
                 <section className="border-border-subtle rounded-xl border p-3">
                   <h3 className="text-ink text-sm font-medium">成片</h3>
+                  {c.preview !== null && (
+                    <MediaThumbnail
+                      alt="快速预览（three）"
+                      as="video"
+                      className="mt-2 max-h-56 w-full rounded-lg"
+                      controls
+                      fallback="placeholder"
+                      src={c.preview}
+                    />
+                  )}
                   {c.composed === null ? (
                     c.detail.film.finalVideo === null ? (
                       <EmptyState

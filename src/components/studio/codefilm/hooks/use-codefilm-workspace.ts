@@ -17,6 +17,7 @@ import {
   cancelCodeFilmRender,
   composeCodeFilm,
   renderCodeFilmShot,
+  renderCodeVideo,
   saveCodeFilm,
   validateContract,
 } from "~/lib/codefilm/codefilm-client";
@@ -47,6 +48,9 @@ export type CodeFilmWorkspaceController = {
   filmsLoading: boolean;
   issues: Array<{ message: string; path: string }>;
   notice: string | null;
+  /** three 后端首帧预览（不需要 Blender）。 */
+  preview: string | null;
+  quickPreview: () => Promise<void>;
   renderShot: (shotId: string) => Promise<void>;
   saveDraft: () => Promise<void>;
   select: (id: string) => void;
@@ -72,6 +76,7 @@ export function useCodeFilmWorkspace(): CodeFilmWorkspaceController {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [composed, setComposed] = useState<ComposeResult | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
   const streams = useCodeFilmRenderStreams();
 
   const filmsQ = useQuery(trpc.codeFilm.listFilms.queryOptions());
@@ -227,6 +232,31 @@ export function useCodeFilmWorkspace(): CodeFilmWorkspaceController {
     }
   }, [refresh, selectedId]);
 
+  const quickPreview = useCallback(async () => {
+    if (selectedId === null) {
+      return;
+    }
+    const parsed = parseDraft();
+    if (!parsed.ok) {
+      return;
+    }
+    setBusy(true);
+    setNotice(null);
+    try {
+      const result = await renderCodeVideo({
+        backend: "three",
+        contract: parsed.value,
+        frameStep: 12,
+        renderId: `${selectedId}-preview`,
+      });
+      setPreview(result.clipUrl);
+    } catch (error) {
+      setNotice(errorMessage(error, "快速预览失败"));
+    } finally {
+      setBusy(false);
+    }
+  }, [parseDraft, selectedId]);
+
   const setDraft = useCallback(
     (text: string) => {
       setEdit({ key: editKey, text, title });
@@ -260,6 +290,8 @@ export function useCodeFilmWorkspace(): CodeFilmWorkspaceController {
     compose,
     composed,
     createFilm,
+    preview,
+    quickPreview,
     detail,
     detailLoading: detailQ.isLoading,
     draft,
