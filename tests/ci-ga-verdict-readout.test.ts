@@ -609,7 +609,7 @@ describe("归属链的执行者：每一跳的超时压到剩余预算以内（I
     spent: Array<number | undefined>,
     elapsed: (ms: number) => number = (ms) => ms,
   ) => {
-    return (_cmd: string, _args: string[], opts?: { timeoutMs?: number }) => {
+    return (_cmd: string, _args: Array<string>, opts?: { timeoutMs?: number }) => {
       const given = opts?.timeoutMs;
       spent.push(given);
       clock.at += elapsed(given ?? 0);
@@ -636,7 +636,7 @@ describe("归属链的执行者：每一跳的超时压到剩余预算以内（I
     const BUDGET = 60_000;
     const clock = { at: 0 };
     const spent: Array<number | undefined> = [];
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: [...baseArgv, "--budget-ms", String(BUDGET), "--poll-ms", "100", "--skip-evidence"],
       env: baseEnv,
