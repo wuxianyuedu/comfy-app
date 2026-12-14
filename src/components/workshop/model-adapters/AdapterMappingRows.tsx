@@ -119,18 +119,32 @@ function toConstantKind(value: string): ConstantKind {
 }
 
 export function constantKindOf(value: AdapterConstantValue): ConstantKind {
-  if (value === null) return "null";
-  if (typeof value === "boolean") return "boolean";
-  if (typeof value === "number") return "number";
-  if (typeof value === "string") return "string";
+  if (value === null) {
+    return "null";
+  }
+  if (typeof value === "boolean") {
+    return "boolean";
+  }
+  if (typeof value === "number") {
+    return "number";
+  }
+  if (typeof value === "string") {
+    return "string";
+  }
   return "json";
 }
 
 export function constantValueText(value: AdapterConstantValue, kind: ConstantKind): string {
-  if (kind === "null") return "null";
+  if (kind === "null") {
+    return "null";
+  }
   /* 标量与字符串走逐类型分支（不是 `String(value)`：那会把复合值写成 `[object Object]`）。 */
-  if (typeof value === "string") return value;
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  if (typeof value === "string") {
+    return value;
+  }
+  if (typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
   return JSON.stringify(value);
 }
 
@@ -147,9 +161,15 @@ function isAdapterConstantValue(value: unknown): value is AdapterConstantValue {
 }
 
 export function parseConstantValue(text: string, kind: ConstantKind): AdapterConstantValue {
-  if (kind === "string") return text;
-  if (kind === "null") return null;
-  if (kind === "boolean") return text === "true";
+  if (kind === "string") {
+    return text;
+  }
+  if (kind === "null") {
+    return null;
+  }
+  if (kind === "boolean") {
+    return text === "true";
+  }
   if (kind === "number") {
     const n = Number(text);
     return Number.isFinite(n) ? n : 0;
@@ -171,13 +191,18 @@ export function validateAdapterConstants(
   const counts = new Map<string, number>();
   for (const row of rows) {
     const f = row.field.trim();
-    if (f) counts.set(f, (counts.get(f) ?? 0) + 1);
+    if (f) {
+      counts.set(f, (counts.get(f) ?? 0) + 1);
+    }
   }
   return rows.map((row) => {
     const err: ConstantRowError = {};
     const f = row.field.trim();
-    if (!f) err.field = "字段名不能为空";
-    else if ((counts.get(f) ?? 0) > 1) err.field = "字段名重复";
+    if (!f) {
+      err.field = "字段名不能为空";
+    } else if ((counts.get(f) ?? 0) > 1) {
+      err.field = "字段名重复";
+    }
     return Object.keys(err).length > 0 ? err : undefined;
   });
 }
@@ -298,14 +323,21 @@ export function validateAdapterInputs(adapter: RemoteModeAdapter): Array<InputRo
   for (const row of adapter.inputs) {
     typeCounts.set(row.type, (typeCounts.get(row.type) ?? 0) + 1);
     const f = row.field.trim();
-    if (f) fieldCounts.set(f, (fieldCounts.get(f) ?? 0) + 1);
+    if (f) {
+      fieldCounts.set(f, (fieldCounts.get(f) ?? 0) + 1);
+    }
   }
   return adapter.inputs.map((row) => {
     const err: InputRowError = {};
     const f = row.field.trim();
-    if (!f) err.field = "请求体字段名不能为空";
-    else if ((fieldCounts.get(f) ?? 0) > 1) err.field = "请求体字段名重复";
-    if ((typeCounts.get(row.type) ?? 0) > 1) err.type = "该统一输入已映射";
+    if (!f) {
+      err.field = "请求体字段名不能为空";
+    } else if ((fieldCounts.get(f) ?? 0) > 1) {
+      err.field = "请求体字段名重复";
+    }
+    if ((typeCounts.get(row.type) ?? 0) > 1) {
+      err.type = "该统一输入已映射";
+    }
     return err;
   });
 }

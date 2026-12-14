@@ -77,17 +77,31 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 }
 
 function asString(value: unknown): string {
-  if (typeof value === "string") return value;
-  if (value === null || value === undefined) return "";
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  if (typeof value === "string") {
+    return value;
+  }
+  if (value === null || value === undefined) {
+    return "";
+  }
+  if (typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
   return "";
 }
 
 function readable(value: unknown): string {
-  if (value === undefined) return "（未提供）";
-  if (value === null) return "（null）";
-  if (typeof value === "string") return value === "" ? "（空）" : value;
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  if (value === undefined) {
+    return "（未提供）";
+  }
+  if (value === null) {
+    return "（null）";
+  }
+  if (typeof value === "string") {
+    return value === "" ? "（空）" : value;
+  }
+  if (typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
   try {
     const text = JSON.stringify(value);
     return clampText(text, { maxLength: 120 });
@@ -97,19 +111,27 @@ function readable(value: unknown): string {
 }
 
 function stringList(value: unknown): Array<string> {
-  if (!Array.isArray(value)) return [];
+  if (!Array.isArray(value)) {
+    return [];
+  }
   return value.filter((item): item is string => typeof item === "string").sort();
 }
 
 function ioEntries(value: unknown): Map<string, IoEntry> {
   const out = new Map<string, IoEntry>();
   const rec = asRecord(value);
-  if (rec === null) return out;
+  if (rec === null) {
+    return out;
+  }
   for (const [key, raw] of Object.entries(rec)) {
     const entry = asRecord(raw);
-    if (entry === null) continue;
+    if (entry === null) {
+      continue;
+    }
     // 用原始 Map key 作稳定身份：节点绑定变化不会变成「删+增」
-    if (!out.has(key)) out.set(key, entry);
+    if (!out.has(key)) {
+      out.set(key, entry);
+    }
   }
   return out;
 }
@@ -170,8 +192,16 @@ function diffIo(
   out: Array<WorkflowDiffEntry>,
 ): void {
   const keys = new Set<string>();
-  for (const [key, entry] of left) if (filter(entry)) keys.add(key);
-  for (const [key, entry] of right) if (filter(entry)) keys.add(key);
+  for (const [key, entry] of left) {
+    if (filter(entry)) {
+      keys.add(key);
+    }
+  }
+  for (const [key, entry] of right) {
+    if (filter(entry)) {
+      keys.add(key);
+    }
+  }
   for (const key of [...keys].sort()) {
     const l = left.get(key);
     const r = right.get(key);
@@ -213,9 +243,13 @@ function rawSummary(value: unknown): { classes: Map<string, number>; nodeCount: 
     nodeCount = nodes.length;
     for (const node of nodes) {
       const n = asRecord(node);
-      if (n === null) continue;
+      if (n === null) {
+        continue;
+      }
       const cls = asString(n.type ?? n.class_type);
-      if (cls === "") continue;
+      if (cls === "") {
+        continue;
+      }
       classes.set(cls, (classes.get(cls) ?? 0) + 1);
     }
   }
@@ -282,11 +316,16 @@ function diffModes(
   const r = stringList(right.modes);
   const lSet = new Set(l);
   const rSet = new Set(r);
-  for (const m of r)
-    if (!lSet.has(m)) out.push({ category: "modes", change: "added", key: `modes:${m}`, right: m });
-  for (const m of l)
-    if (!rSet.has(m))
+  for (const m of r) {
+    if (!lSet.has(m)) {
+      out.push({ category: "modes", change: "added", key: `modes:${m}`, right: m });
+    }
+  }
+  for (const m of l) {
+    if (!rSet.has(m)) {
       out.push({ category: "modes", change: "removed", key: `modes:${m}`, left: m });
+    }
+  }
   const ld = asString(left.defaultMode);
   const rd = asString(right.defaultMode);
   if (ld !== rd) {
@@ -332,9 +371,13 @@ export function workflowLocalDiff(
   diffIo(lIo, rIo, (e) => ioDirection(e) === "output", "io-wiring", differences);
   // 输入侧的连线绑定差异（节点 id / 类型）也算连线差异
   for (const [key, entry] of lIo) {
-    if (ioDirection(entry) !== "input") continue;
+    if (ioDirection(entry) !== "input") {
+      continue;
+    }
     const r = rIo.get(key);
-    if (r === undefined) continue;
+    if (r === undefined) {
+      continue;
+    }
     const lb = ioNodeBinding(entry);
     const rb = ioNodeBinding(r);
     if (lb !== rb) {
@@ -352,6 +395,8 @@ export function workflowLocalDiff(
   diffRaw(l.rawJson, r.rawJson, differences);
 
   const summary = { ...EMPTY_SUMMARY };
-  for (const d of differences) summary[d.category] += 1;
+  for (const d of differences) {
+    summary[d.category] += 1;
+  }
   return { differences, hasDifferences: differences.length > 0, summary };
 }

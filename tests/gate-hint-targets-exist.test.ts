@@ -63,7 +63,9 @@ function gateScripts(): Array<string> {
      * 按引用方所在目录解析，与 `tests/helpers/gate-repo.ts` 的 `copyGateDeps` 同口径。 */
     for (const m of src.matchAll(/require\(\s*"(?<spec>\.{1,2}\/[\w./-]+\.cjs)"\s*\)/g)) {
       const spec = m.groups?.spec ?? "";
-      if (!spec) continue;
+      if (!spec) {
+        continue;
+      }
       const dep = path
         .normalize(path.join(path.dirname(rel), spec))
         .split(path.sep)

@@ -245,7 +245,9 @@ describe("updateState 带变更基线（#4730）", () => {
   it("慢 IO 期间界面改的剧本列保留，会话改的镜头列照常落库", async () => {
     const sessionId = await repo.createSession({ title: "并发" });
     const before = await repo.getSession(sessionId);
-    if (!before) throw new Error("会话不存在");
+    if (!before) {
+      throw new Error("会话不存在");
+    }
     const baseline = structuredClone(before);
     const prodId = await prodIdOf(sessionId);
 
@@ -268,7 +270,9 @@ describe("updateState 带变更基线（#4730）", () => {
   it("shots 按 shotId 叠加：会话覆盖同 id 镜头，界面新增的镜头保留", async () => {
     const sessionId = await repo.createSession({ title: "镜头合并" });
     const before = await repo.getSession(sessionId);
-    if (!before) throw new Error("会话不存在");
+    if (!before) {
+      throw new Error("会话不存在");
+    }
     const baseline = structuredClone(before);
     baseline.shots = [mkShot("s1", "基线镜头")];
     const prodId = await prodIdOf(sessionId);
@@ -294,7 +298,9 @@ describe("updateState 带变更基线（#4730）", () => {
   it("相对基线无变化 → 不写 production，界面并发改动完整保留", async () => {
     const sessionId = await repo.createSession({ title: "无变化" });
     const before = await repo.getSession(sessionId);
-    if (!before) throw new Error("会话不存在");
+    if (!before) {
+      throw new Error("会话不存在");
+    }
     const baseline = structuredClone(before);
     const prodId = await prodIdOf(sessionId);
     await workshopDb
@@ -312,7 +318,9 @@ describe("updateState 带变更基线（#4730）", () => {
   it("会话在慢 IO 期间被删 → 在途变更不再写 production（行检查在事务内）", async () => {
     const sessionId = await repo.createSession({ title: "被删" });
     const before = await repo.getSession(sessionId);
-    if (!before) throw new Error("会话不存在");
+    if (!before) {
+      throw new Error("会话不存在");
+    }
     const baseline = structuredClone(before);
     const prodId = await prodIdOf(sessionId);
     await workshopDb.delete(workshopSession).where(eq(workshopSession.id, sessionId));

@@ -500,10 +500,14 @@ describe("工作流库视图页签：全部 / 最近使用 / 收藏（#6471）",
   const MODE_KEY = "workflow-library-view-mode:v1";
   const KEYS = [VIEW_KEY, FAV_KEY, PIN_KEY, REC_KEY, LAYOUT_KEY, MODE_KEY];
   beforeEach(() => {
-    for (const key of KEYS) localStorage.removeItem(key);
+    for (const key of KEYS) {
+      localStorage.removeItem(key);
+    }
   });
   afterEach(() => {
-    for (const key of KEYS) localStorage.removeItem(key);
+    for (const key of KEYS) {
+      localStorage.removeItem(key);
+    }
   });
   const a = () => row({ id: "wf-a", name: "工作流甲" });
   const b = () => row({ id: "wf-b", name: "工作流乙" });
@@ -760,7 +764,9 @@ describe("批量选择（#5733）", () => {
       workflows: [row()],
     });
     const batchRow = screen.getAllByText("演示工作流")[0];
-    if (batchRow === undefined) throw new Error("找不到工作流行");
+    if (batchRow === undefined) {
+      throw new Error("找不到工作流行");
+    }
     fireEvent.click(batchRow);
     expect(toggleSelected).toHaveBeenCalledWith("wf-1");
     expect(onSelect).not.toHaveBeenCalled();
@@ -768,7 +774,9 @@ describe("批量选择（#5733）", () => {
 
     renderList({ onSelect, selectionMode: false, workflows: [row()] });
     const normalRow = screen.getAllByText("演示工作流")[0];
-    if (normalRow === undefined) throw new Error("找不到工作流行");
+    if (normalRow === undefined) {
+      throw new Error("找不到工作流行");
+    }
     fireEvent.click(normalRow);
     expect(onSelect).toHaveBeenCalledWith("wf-1");
   });

@@ -146,9 +146,15 @@ export function resolveDesktopRelayContext(env) {
   const targetCommitish = String(env.CNB_RELEASE_TARGET ?? "").trim() || MASTER_REF;
   /** @type {string[]} */
   const reasons = [];
-  if (!token) reasons.push("`CNB_RELEASE_TOKEN` 缺席（写 CNB Release 要 repo-release:rw）");
-  if (!repo) reasons.push("`CNB_REPO_SLUG` 缺席");
-  if (reasons.length > 0) return { ok: false, reasons };
+  if (!token) {
+    reasons.push("`CNB_RELEASE_TOKEN` 缺席（写 CNB Release 要 repo-release:rw）");
+  }
+  if (!repo) {
+    reasons.push("`CNB_REPO_SLUG` 缺席");
+  }
+  if (reasons.length > 0) {
+    return { ok: false, reasons };
+  }
   return {
     bundleDir,
     endpoint,
@@ -173,7 +179,9 @@ export function resolveDesktopRelayContext(env) {
  */
 export function redact(text, token) {
   let out = text;
-  if (token) out = out.split(token).join("<redacted>");
+  if (token) {
+    out = out.split(token).join("<redacted>");
+  }
   return out
     .replaceAll(/gh[pousr]_[A-Za-z0-9_]{20,}/gu, "<redacted>")
     .replaceAll(/github_pat_[A-Za-z0-9_]{20,}/gu, "<redacted>")
@@ -274,7 +282,9 @@ export function buildShellInfo(shell, meta) {
  * @returns {{uploadToken: string, assetPath: string} | null}
  */
 export function parseVerifyUrl(verifyUrl) {
-  if (typeof verifyUrl !== "string" || verifyUrl === "") return null;
+  if (typeof verifyUrl !== "string" || verifyUrl === "") {
+    return null;
+  }
   let pathname = verifyUrl;
   try {
     pathname = new URL(verifyUrl).pathname;
@@ -283,10 +293,14 @@ export function parseVerifyUrl(verifyUrl) {
   }
   const marker = "/asset-upload-confirmation/";
   const at = pathname.indexOf(marker);
-  if (at === -1) return null;
+  if (at === -1) {
+    return null;
+  }
   const tail = pathname.slice(at + marker.length);
   const slash = tail.indexOf("/");
-  if (slash <= 0 || slash === tail.length - 1) return null;
+  if (slash <= 0 || slash === tail.length - 1) {
+    return null;
+  }
   return {
     assetPath: decodeURIComponent(tail.slice(slash + 1)),
     uploadToken: decodeURIComponent(tail.slice(0, slash)),
@@ -327,7 +341,9 @@ function isRecord(v) {
  * @returns {Record<string, unknown> | null}
  */
 function unwrap(json) {
-  if (!isRecord(json)) return null;
+  if (!isRecord(json)) {
+    return null;
+  }
   return isRecord(json.data) ? json.data : json;
 }
 
@@ -343,7 +359,9 @@ export async function ensureRelease(io, meta) {
   const byTag = await jsonRequest(io, "GET", `${api}/-/releases/tags/${RELEASE_TAG}`);
   if (byTag.ok) {
     const id = String(unwrap(byTag.json)?.id ?? "");
-    if (id) return { created: false, id, ok: true };
+    if (id) {
+      return { created: false, id, ok: true };
+    }
     return { detail: "按 tag 读到了 Release 但没有 id 字段", ok: false };
   }
   /* 404 = 还没有 nightly，建一份；其余（401/403/5xx/网络）不能当「没有」接着建。 */
@@ -377,7 +395,9 @@ export async function ensureRelease(io, meta) {
     };
   }
   const id = String(unwrap(created.json)?.id ?? "");
-  if (!id) return { detail: "创建 Release 成功但回话没有 id 字段", ok: false };
+  if (!id) {
+    return { detail: "创建 Release 成功但回话没有 id 字段", ok: false };
+  }
   io.log("[ga-desktop-relay] 滚动 nightly Release 已创建");
   return { created: true, id, ok: true };
 }
@@ -485,7 +505,9 @@ export async function uploadAsset(io, releaseId, file) {
     bytes: file.bytes,
     uploadUrl,
   });
-  if (!put.ok) return { detail: `[${file.assetName}] ${put.detail}`, ok: false };
+  if (!put.ok) {
+    return { detail: `[${file.assetName}] ${put.detail}`, ok: false };
+  }
   const confirm = await jsonRequest(
     io,
     "POST",
@@ -520,7 +542,9 @@ export async function main(io = {}) {
   const dryRun = argv.includes("--dry-run");
   const ctx = resolveDesktopRelayContext(env);
   if (!ctx.ok) {
-    for (const r of ctx.reasons) log(`[ga-desktop-relay] 没判过：${r}`);
+    for (const r of ctx.reasons) {
+      log(`[ga-desktop-relay] 没判过：${r}`);
+    }
     return CODE.NO_FACT;
   }
   const files = collectBundles(

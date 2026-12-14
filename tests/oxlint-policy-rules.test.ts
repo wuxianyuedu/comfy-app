@@ -57,14 +57,18 @@ function overrides(): Array<Override> {
 
 function filesOf(one: Override): Array<string> {
   const files = one.files;
-  if (files === undefined) return [];
+  if (files === undefined) {
+    return [];
+  }
   return Array.isArray(files) ? files : [files];
 }
 
 /** 某条规则在**某一份作用面**上的条目（`files` 命中给定 glob 的那一档）。 */
 function ruleEntries(rule: string, fileGlob: string): Array<unknown> {
   const block = overrides().find((one) => filesOf(one).includes(fileGlob));
-  if (block === undefined) throw new Error(`判决配置里没有 ${fileGlob} 这一档`);
+  if (block === undefined) {
+    throw new Error(`判决配置里没有 ${fileGlob} 这一档`);
+  }
   const setting: unknown = block.rules?.[rule];
   expect(isUnknownArray(setting), `${fileGlob} 那一档没有 ${rule}`).toBe(true);
   return isUnknownArray(setting) ? setting.slice(1) : [];
@@ -76,7 +80,9 @@ function syntaxEntries(): Array<Record<string, unknown>> {
   const seen = new Map<string, Record<string, unknown>>();
   for (const one of overrides()) {
     const setting: unknown = one.rules?.["eslint-js/no-restricted-syntax"];
-    if (!isUnknownArray(setting)) continue;
+    if (!isUnknownArray(setting)) {
+      continue;
+    }
     /* 整条 entry 原样保留（selector + message）——探针少一个字段 oxlint 的
        options 校验就拒（实测 "Options validation failed"）。 */
     for (const entry of setting.slice(1)) {
@@ -164,7 +170,9 @@ describe("① oxlint 侧真的会响：store selector / router / drizzle 三条�
       expect(hits.has("import-core.ts")).toBe(false);
     } finally {
       rmSync(dir, { recursive: true, force: true });
-      if (existsSync(probeConfig)) rmSync(probeConfig, { force: true });
+      if (existsSync(probeConfig)) {
+        rmSync(probeConfig, { force: true });
+      }
     }
   });
 });

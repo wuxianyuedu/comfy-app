@@ -90,7 +90,9 @@ export async function verifyComfyUiAtBase(base: string, timeoutMs = 1500): Promi
     const response = await fetch(`${base}/system_stats`, {
       signal: AbortSignal.timeout(timeoutMs),
     });
-    if (!response.ok) return false;
+    if (!response.ok) {
+      return false;
+    }
     const payload: unknown = await response.json();
     return isComfyUiSystemStatsPayload(payload);
   } catch {

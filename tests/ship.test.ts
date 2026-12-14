@@ -5144,7 +5144,9 @@ describe("#3620：门禁本体在 GA 的那一跑，读数要说明「绿是谁�
       },
     };
     const run = (_cmd: string, args: Array<string>): FakeResult => {
-      if (args[1] === "get-build-status") return ok(JSON.stringify(GA_STAGE_STATUS));
+      if (args[1] === "get-build-status") {
+        return ok(JSON.stringify(GA_STAGE_STATUS));
+      }
       if (args[1] === "get-build-stage") {
         /* 两格都要取：内容按格 id 分流。 */
         return ok(JSON.stringify(args.includes("stage-0") ? stageBody : { status: 200, data: {} }));
@@ -5169,7 +5171,9 @@ describe("#3620：门禁本体在 GA 的那一跑，读数要说明「绿是谁�
   it("--diagnose：回读格正文里没有那句收工读数 ⇒ 念「更可能是自己跑挂了」", () => {
     const log: Array<string> = [];
     const run = (_cmd: string, args: Array<string>): FakeResult => {
-      if (args[1] === "get-build-status") return ok(JSON.stringify(GA_STAGE_STATUS));
+      if (args[1] === "get-build-status") {
+        return ok(JSON.stringify(GA_STAGE_STATUS));
+      }
       if (args[1] === "get-build-stage") {
         return ok(
           JSON.stringify(
@@ -12372,11 +12376,13 @@ describe("ship --status：本地上一次跑那格的自指面（#3206 write-ahe
     const ok = (stdout: string): FakeResult => ({ status: 0, stdout, stderr: "", error: null });
     const run = (cmd: string, args: Array<string>): FakeResult => {
       const key = args.join(" ");
-      if (cmd === "cnb" && args[0] === "--version") return ok("1.15.25");
+      if (cmd === "cnb" && args[0] === "--version") {
+        return ok("1.15.25");
+      }
       if (cmd === "git") {
         return ok(key.includes("get-url") ? "https://cnb.cool/moon-read/comfy-app-t3\n" : "master");
       }
-      if (cmd === "cnb" && args[0] === "pulls" && args[1] === "get-pull")
+      if (cmd === "cnb" && args[0] === "pulls" && args[1] === "get-pull") {
         return ok(
           JSON.stringify({
             status: 200,
@@ -12391,6 +12397,7 @@ describe("ship --status：本地上一次跑那格的自指面（#3206 write-ahe
             },
           }),
         );
+      }
       return ok("");
     };
     const code = runStatus({

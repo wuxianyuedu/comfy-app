@@ -254,8 +254,11 @@ export function fontGroupsOf(stack: string, tier: FontTier): Array<FontPartGroup
   for (const part of splitFontStack(stack)) {
     const slot = SLOT_OF_CATEGORY[fontCategoryForTier(part)] ?? "primary";
     const list = groups.get(slot);
-    if (list) list.push(part);
-    else groups.set(slot, [part]);
+    if (list) {
+      list.push(part);
+    } else {
+      groups.set(slot, [part]);
+    }
   }
   return FONT_SLOTS[tier].map((slot) => {
     const items = groups.get(slot.key) ?? [];

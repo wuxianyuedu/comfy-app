@@ -36,7 +36,9 @@ function fakeCnb(opts: { fail?: "upload" | "put"; path?: string } = {}) {
     const method = init?.method ?? "GET";
     calls.push({ body: typeof init?.body === "string" ? init.body : undefined, method, url });
     if (method === "POST" && url.endsWith("/-/upload/files")) {
-      if (opts.fail === "upload") return res(403, { message: "forbidden" });
+      if (opts.fail === "upload") {
+        return res(403, { message: "forbidden" });
+      }
       return res(200, {
         assets: { path: opts.path ?? "/moon-read/comfy-app-t3/-/files/u/key/ga-daily.log" },
         token: "tk",
@@ -44,7 +46,9 @@ function fakeCnb(opts: { fail?: "upload" | "put"; path?: string } = {}) {
       });
     }
     if (method === "PUT") {
-      if (opts.fail === "put") return res(500, "boom");
+      if (opts.fail === "put") {
+        return res(500, "boom");
+      }
       return res(200, "");
     }
     return res(404, { message: `unexpected ${method} ${url}` });

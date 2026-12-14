@@ -86,7 +86,9 @@ export function MediaViewerFrame({
   return (
     <Dialog
       onOpenChange={(next) => {
-        if (!next) onClose();
+        if (!next) {
+          onClose();
+        }
       }}
       open
     >

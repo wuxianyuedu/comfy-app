@@ -57,7 +57,9 @@ export function ProjectOutputsMetadataSheet({
  收在`dialogBackdropClass()` 里。 */}
       <Sheet
         onOpenChange={(next) => {
-          if (!next) onClose();
+          if (!next) {
+            onClose();
+          }
         }}
         open={selected !== null}
       >

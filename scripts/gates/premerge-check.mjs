@@ -742,10 +742,18 @@ export function lastSummary(output) {
     return null;
   }
   const word = line.slice(line.indexOf("结论：") + "结论：".length).trim();
-  if (word.startsWith("current-green")) return "current-green";
-  if (word.startsWith("inconclusive")) return "inconclusive";
-  if (word.startsWith("baseline-red")) return "baseline-red";
-  if (word.startsWith("yours")) return "yours";
+  if (word.startsWith("current-green")) {
+    return "current-green";
+  }
+  if (word.startsWith("inconclusive")) {
+    return "inconclusive";
+  }
+  if (word.startsWith("baseline-red")) {
+    return "baseline-red";
+  }
+  if (word.startsWith("yours")) {
+    return "yours";
+  }
   return null;
 }
 

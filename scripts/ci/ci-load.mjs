@@ -164,8 +164,12 @@ export function isGitHubActions(env = process.env) {
  * @returns {boolean}
  */
 export function isCiEnvironment(env = process.env) {
-  if (String(env.CNB_CPUS ?? "").trim() !== "") return true;
-  if (isGitHubActions(env)) return true;
+  if (String(env.CNB_CPUS ?? "").trim() !== "") {
+    return true;
+  }
+  if (isGitHubActions(env)) {
+    return true;
+  }
   const ci = String(env.CI ?? "").trim();
   return ci !== "" && ci !== "false" && ci !== "0";
 }
@@ -182,8 +186,12 @@ export function isCiEnvironment(env = process.env) {
  * @returns {number}
  */
 export function platformCpusPerWorker(env = process.env) {
-  if (isGitHubActions(env)) return GA_CORES_PER_WORKER;
-  if (!isCiEnvironment(env)) return LOCAL_CORES_PER_WORKER;
+  if (isGitHubActions(env)) {
+    return GA_CORES_PER_WORKER;
+  }
+  if (!isCiEnvironment(env)) {
+    return LOCAL_CORES_PER_WORKER;
+  }
   return CORES_PER_WORKER;
 }
 

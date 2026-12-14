@@ -170,7 +170,9 @@ test.describe("锚定浮层让出窗口标题行 @critical", () => {
     await hoverHint(page, trigger);
     const probe = await page.evaluate(() => {
       const popup = document.querySelector('[data-slot="tooltip-content"][data-open]');
-      if (!popup) return null;
+      if (!popup) {
+        return null;
+      }
       const titleBar = document.querySelector('[data-slot="title-bar"]')!;
       const r = popup.getBoundingClientRect();
       const t = titleBar.getBoundingClientRect();

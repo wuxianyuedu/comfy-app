@@ -72,7 +72,9 @@ function isOutcome(v: unknown): v is { state: string } {
  * 把「挑到 / 挑不到」的返回读成那三格：读不出的字段就是没有，不替它猜。
  */
 const readPicked = (p: unknown): PickedLike => {
-  if (!isRecordOf(p)) return {};
+  if (!isRecordOf(p)) {
+    return {};
+  }
   const none = p.none;
   const sn = p.sn;
   const outcome = p.outcome;

@@ -179,7 +179,9 @@ function discoveredBaselines(): Array<{ baseline: string; script: string }> {
     for (const e of readdirSync(d, { withFileTypes: true })) {
       const relPath = rel ? `${rel}/${e.name}` : e.name;
       if (e.isDirectory()) {
-        if (e.name === "__pycache__") continue;
+        if (e.name === "__pycache__") {
+          continue;
+        }
         walk(join(d, e.name), relPath);
       } else if (/\.(?:cjs|mjs)$/.test(e.name)) {
         scripts.push(relPath);
@@ -538,7 +540,9 @@ describe("棘轮的 --update 拒涨（台账 E5 的横切判据）", () => {
       const resolveScript = (name: string): string => {
         for (const rel of ["gates", "tw4", "ci", "."]) {
           const candidate = join(dir, rel === "." ? name : rel, name);
-          if (existsSync(candidate)) return candidate;
+          if (existsSync(candidate)) {
+            return candidate;
+          }
         }
         return join(dir, name);
       };
@@ -578,7 +582,9 @@ describe("棘轮的 --update 拒涨（台账 E5 的横切判据）", () => {
       const indexScripts = (dir: string): void => {
         for (const e of readdirSync(dir, { withFileTypes: true })) {
           if (e.isDirectory()) {
-            if (e.name === "__pycache__") continue;
+            if (e.name === "__pycache__") {
+              continue;
+            }
             indexScripts(join(dir, e.name));
           } else if (/\.(?:c|m)js$/.test(e.name) && !byBasename.has(e.name)) {
             byBasename.set(e.name, join(dir, e.name));

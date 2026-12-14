@@ -140,14 +140,18 @@ export function renderRelayLogs(text, meta, io, helpers) {
     `# run ${meta.run} / sha ${meta.sha} / pr ${meta.pr} / jobs ${String(meta.jobs)} / scope ${scope}`,
   ];
   for (const sec of sections) {
-    if (!sec.trim()) continue;
+    if (!sec.trim()) {
+      continue;
+    }
     const head = /^(?<id>[^\s]+)\s*\/\s*job「(?<name>[^」]*)」/u.exec(sec);
     const label = head?.groups?.name ?? "job";
     const clean = sec.replace(/^[^\n]*\n/u, "");
     const raw = extractFailureWindow(clean);
     if (raw.errors.length > 0) {
       log(`[ship] ✗ job「${label}」失败注解（共 ${String(raw.errors.length)} 条）：`);
-      for (const line of raw.errors) log(`[ship]     ${line}`);
+      for (const line of raw.errors) {
+        log(`[ship]     ${line}`);
+      }
     } else {
       log(
         scope === "all"
@@ -156,7 +160,9 @@ export function renderRelayLogs(text, meta, io, helpers) {
       );
     }
     const win = shipFailureWindow(raw.lines, io.windowMaxBytes ?? SHIP_WINDOW_MAX_BYTES);
-    for (const line of renderFailureWindow(`job「${label}」`, win)) log(line);
+    for (const line of renderFailureWindow(`job「${label}」`, win)) {
+      log(line);
+    }
     readings.push({ kind: classifyFailureName(label), name: label });
     archive.push("", `== ${sec.split("\n")[0]}`, clean);
   }
@@ -362,7 +368,9 @@ async function readRunJobLogs(ctx) {
   /** @type {Array<{name: string, kind: "content" | "environment" | "unknown"}>} */
   const failureReadings = [];
   for (const job of failed) {
-    if (!isRecord(job)) continue;
+    if (!isRecord(job)) {
+      continue;
+    }
     const jobName = String(job.name ?? "(未命名 job)");
     log(`[ship] ✗ job「${jobName}」（${String(job.conclusion)}）`);
     failureReadings.push({ kind: classifyFailureName(jobName), name: jobName });
@@ -390,10 +398,14 @@ async function readRunJobLogs(ctx) {
       log("[ship]   失败注解：没有 ##[error] 行（日志里没有注解）");
     } else {
       log(`[ship]   失败注解（共 ${String(raw.errors.length)} 条）：`);
-      for (const line of raw.errors) log(`[ship]     ${line}`);
+      for (const line of raw.errors) {
+        log(`[ship]     ${line}`);
+      }
     }
     const win = shipFailureWindow(raw.lines, io.windowMaxBytes ?? SHIP_WINDOW_MAX_BYTES);
-    for (const line of renderFailureWindow(`job「${jobName}」`, win)) log(line);
+    for (const line of renderFailureWindow(`job「${jobName}」`, win)) {
+      log(line);
+    }
     const cut = truncateJobLog(clean, JOB_LOG_FILE_MAX_BYTES);
     archiveFiles += 1;
     archive.push(

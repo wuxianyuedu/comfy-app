@@ -66,7 +66,9 @@ describe("workflowLocalDiff", () => {
     const io = cloneIo();
     delete io["1:positive"];
     const ckpt = io["1:ckpt_name"];
-    if (ckpt !== undefined) ckpt.type = "STRING";
+    if (ckpt !== undefined) {
+      ckpt.type = "STRING";
+    }
     io["1:seed"] = { direction: "input", kind: "widget", name: "seed", nodeId: "1" };
     const diff = workflowLocalDiff(base, { ...base, workflowIO: io });
     expect(
@@ -89,7 +91,9 @@ describe("workflowLocalDiff", () => {
   it("连线差异：输出增删 + 节点绑定变化", () => {
     const io = cloneIo();
     const ckpt = io["1:ckpt_name"];
-    if (ckpt !== undefined) ckpt.nodeId = "9";
+    if (ckpt !== undefined) {
+      ckpt.nodeId = "9";
+    }
     io["out:latent"] = { direction: "output", kind: "output", name: "latent", nodeId: "1" };
     const diff = workflowLocalDiff(base, { ...base, workflowIO: io });
     expect(diff.differences.some((d) => d.category === "io-wiring" && d.change === "added")).toBe(

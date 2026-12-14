@@ -62,7 +62,9 @@ export function LocalConflictDialog({
   return (
     <Dialog
       onOpenChange={(next) => {
-        if (!next) onCancel();
+        if (!next) {
+          onCancel();
+        }
       }}
       open={open}
     >

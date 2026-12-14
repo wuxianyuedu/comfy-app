@@ -263,7 +263,9 @@ describe("gates:which —— 用例那一半不重算 import 图", () => {
       spawn: fakeSpawn(() => ({ status: 2, stdout: "", stderr: "基线取不到\n" })),
     });
     expect(got.ok).toBe(false);
-    if (got.ok) throw new Error("unreachable：ok=false 已由上一行断言");
+    if (got.ok) {
+      throw new Error("unreachable：ok=false 已由上一行断言");
+    }
     expect(got.stderr).toContain("基线取不到");
     expect(got.reason).toContain("2");
   });
@@ -392,7 +394,9 @@ describe("gates:which —— 入口本身", () => {
     });
     expect(seenDeps).toMatchObject({ includeWorkingTree: true });
     expect(got.ok).toBe(true);
-    if (!got.ok) throw new Error("unreachable：ok=true 已由上一行断言");
+    if (!got.ok) {
+      throw new Error("unreachable：ok=true 已由上一行断言");
+    }
     expect(got.files).toEqual(["src/lib/tracked-but-uncommitted.ts"]);
     expect(got.via).toContain("+ 工作区");
   });
@@ -407,7 +411,9 @@ describe("gates:which —— 入口本身", () => {
     });
     expect(called).toBe(false);
     expect(got).toMatchObject({ ok: true, files: ["a.ts"], renamedFrom: [] });
-    if (!got.ok) throw new Error("unreachable");
+    if (!got.ok) {
+      throw new Error("unreachable");
+    }
     expect(got.via).toContain("--changed");
   });
 

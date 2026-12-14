@@ -32,7 +32,9 @@ vi.mock("~/lib/workflow/workflow-run-store", () => ({
     results?: Array<{ kind: string; url: string }>;
     resultUrl?: string;
   }) => {
-    if (Array.isArray(meta.results) && meta.results.length > 0) return meta.results;
+    if (Array.isArray(meta.results) && meta.results.length > 0) {
+      return meta.results;
+    }
     if (typeof meta.resultUrl === "string" && meta.resultUrl.trim() !== "") {
       return [{ kind: "image", url: meta.resultUrl }];
     }

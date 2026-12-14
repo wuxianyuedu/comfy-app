@@ -373,7 +373,9 @@ export function shortTaskId(id: string): string {
 /** #5777：提示词摘要，用于行头快速区分同工作流任务。 */
 export function promptSummary(prompt: string | null | undefined, limit = 24): string | null {
   const text = (prompt ?? "").replaceAll(/\s+/g, " ").trim();
-  if (text === "") return null;
+  if (text === "") {
+    return null;
+  }
   return text.length <= limit ? text : `${text.slice(0, limit)}…`;
 }
 
@@ -390,7 +392,9 @@ export function averageTerminalDurationMs(
     .filter((row) => row.status === "SUCCEEDED")
     .map((row) => queueTaskDurationMs(row))
     .filter((ms): ms is number => ms !== null && ms > 0);
-  if (durations.length === 0) return null;
+  if (durations.length === 0) {
+    return null;
+  }
   const total = durations.reduce((sum, ms) => sum + ms, 0);
   return Math.round(total / durations.length);
 }
@@ -401,7 +405,9 @@ export function estimateQueuedWaitMs(
   averageMs: number | null,
   runningRemainingMs: number | null,
 ): number | null {
-  if (position === null || averageMs === null) return null;
+  if (position === null || averageMs === null) {
+    return null;
+  }
   const ahead = Math.max(0, position - 1);
   return ahead * averageMs + Math.max(0, runningRemainingMs ?? averageMs);
 }

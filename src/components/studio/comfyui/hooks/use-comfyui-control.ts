@@ -328,7 +328,9 @@ export function useComfyuiControl() {
   }, [status?.up]);
 
   const retryLastAction = useCallback(async () => {
-    if (!lastActionError) return;
+    if (!lastActionError) {
+      return;
+    }
     if (lastActionError.action === "start") {
       await startComfy();
       return;

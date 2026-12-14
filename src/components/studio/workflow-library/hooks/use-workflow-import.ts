@@ -221,12 +221,16 @@ export function useWorkflowImport({ createMut, load, existingNames = [] }: UseWo
             }
             if (batchStrategy === "rename") {
               let i = 2;
-              while (known.has(`${baseName} (${i})`.toLowerCase())) i += 1;
+              while (known.has(`${baseName} (${i})`.toLowerCase())) {
+                i += 1;
+              }
               finalName = `${baseName} (${i})`;
             } else {
               // overwrite: 安全起见创建为新副本并标记，避免静默覆盖。
               let i = 2;
-              while (known.has(`${baseName}（导入 ${i}）`.toLowerCase())) i += 1;
+              while (known.has(`${baseName}（导入 ${i}）`.toLowerCase())) {
+                i += 1;
+              }
               finalName = `${baseName}（导入 ${i}）`;
             }
           }
@@ -314,7 +318,9 @@ export function useWorkflowImport({ createMut, load, existingNames = [] }: UseWo
     (files: Array<File>) => {
       if (files.length === 1) {
         const [file] = files;
-        if (file) void handlePickedFile(file);
+        if (file) {
+          void handlePickedFile(file);
+        }
         return;
       }
       void handlePickedFiles(files);

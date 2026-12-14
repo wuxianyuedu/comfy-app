@@ -41,7 +41,9 @@ function gateChainScripts() {
     // 判据在 scripts/gates/（#3930）：命令里的路径可带域子目录，归一到 basename 再入集合。
     for (const m of text.matchAll(/scripts[\\/]+(?<script>[A-Za-z0-9_./-]+\.(?:cjs|mjs))/g)) {
       const base = (m.groups?.script ?? "").split(/[\\/]/).pop();
-      if (base) out.add(base);
+      if (base) {
+        out.add(base);
+      }
     }
   };
 

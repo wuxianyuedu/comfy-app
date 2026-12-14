@@ -185,9 +185,13 @@ describe("app-port 四语言共享校验向量", () => {
   function isVectorFixture(v: unknown): v is {
     vectors: Array<{ fnv1a32: number; input: string; normalized: string; port: number }>;
   } {
-    if (!isPlainObject(v)) return false;
+    if (!isPlainObject(v)) {
+      return false;
+    }
     const vectors: unknown = v.vectors;
-    if (!isUnknownArray(vectors)) return false;
+    if (!isUnknownArray(vectors)) {
+      return false;
+    }
     return vectors.every(
       (row) =>
         isPlainObject(row) &&

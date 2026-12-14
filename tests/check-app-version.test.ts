@@ -122,7 +122,9 @@ describe("产品版本号三处同步（D7）", () => {
   test("④ `package.json` 有 `check:app-version` 入口（判据有执行者）", () => {
     /** package.json 的只读形状：外来 JSON 先落 unknown，再校验 scripts 是对象。 */
     function isPackageJson(v: unknown): v is { scripts: Record<string, unknown> } {
-      if (typeof v !== "object" || v === null || !("scripts" in v)) return false;
+      if (typeof v !== "object" || v === null || !("scripts" in v)) {
+        return false;
+      }
       const scripts: unknown = v.scripts;
       return typeof scripts === "object" && scripts !== null && !Array.isArray(scripts);
     }

@@ -129,7 +129,9 @@ export function readOnDemandRunTitle(io) {
     String(io.pr),
     "-v",
   ]);
-  if (!got) return { label: "", title: "" };
+  if (!got) {
+    return { label: "", title: "" };
+  }
   const { number, title } = readPullVerdict(got.json);
   const n = number === null ? String(io.pr).trim() : String(number);
   /* 标题归一成单行：run 标题是展示面，换行 / 制表符落进去只会把同一句读成好几行
@@ -180,7 +182,9 @@ export function readPullMergeBuildSha(io) {
    * #6499 现场：这一跳除了命令名写错，`data` 套了一层之后 `Array.isArray` 也不成立，
    * 于是即使命令名改对了它照样恒 `null`。 */
   const list = got ? asArray(got.json) : null;
-  if (list === null) return null;
+  if (list === null) {
+    return null;
+  }
   const want = String(io.pr);
   /* 给列表里每一条归一好的 sha，两跳共用同一份口径（`normalizeSha` 是唯一判据）。 */
   /** @type {Array<{prOf: string, sha: string | null}>} */
@@ -193,7 +197,9 @@ export function readPullMergeBuildSha(io) {
   for (const row of rows) {
     /* 带 PR 号的那几条先比：`pull_request` 回话里的编号字段不同场景拼写不同，
      * 三种拼写都收。 */
-    if (row.prOf !== want || row.sha === null) continue;
+    if (row.prOf !== want || row.sha === null) {
+      continue;
+    }
     return row.sha;
   }
   /* 一条都对不上 PR 号时，取列表里**最新**那一条 `pull_request` build 的 sha：这个列表
@@ -231,7 +237,9 @@ export function readPullMergeBuildSha(io) {
  */
 export function resolveOnDemandTargetSha(io) {
   const want = readPullMergeBuildSha(io);
-  if (want !== null) return want;
+  if (want !== null) {
+    return want;
+  }
   io.log(
     `[ship] PR #${String(io.pr)} 的**预合并 sha 带不出来**（那条 \`pull_request\` build 没给 sha）；` +
       "照旧发起按需搬运，但这条日志不会归属任何一笔（要归因就改用 `--gh-logs sha:<sha>`）。",
@@ -255,7 +263,9 @@ export function resolveOnDemandTargetSha(io) {
  */
 export function pickOnDemandTargetSha(io) {
   const explicit = normalizeSha(io.explicitSha ?? null);
-  if (explicit !== null) return explicit;
+  if (explicit !== null) {
+    return explicit;
+  }
   return resolveOnDemandTargetSha({ log: io.log, pr: io.pr, run: io.run, slug: io.slug });
 }
 
@@ -284,20 +294,28 @@ export function onDemandTriggerArgs(slug, pr, targetSha = null, runTitle = {}, h
   /** @type {string[]} */
   const env = [`GA_LOG_PR_NUMBER=${String(pr)}`];
   const want = normalizeSha(targetSha);
-  if (want !== null) env.push(`GA_LOG_MERGE_SHA=${want}`);
+  if (want !== null) {
+    env.push(`GA_LOG_MERGE_SHA=${want}`);
+  }
   /* 空串**不带**：`start-build --env` 传一枚空值等于让 GA 那一侧读到空串，
    * 与「没有这一枚」在 run 标题上长得一样，但会让人以为派发侧填过它。 */
   const label = String(runTitle.label ?? "").trim();
   const title = String(runTitle.title ?? "").trim();
-  if (label !== "") env.push(`GA_LOG_PR_LABEL=${label}`);
-  if (title !== "") env.push(`GA_LOG_PR_TITLE=${title}`);
+  if (label !== "") {
+    env.push(`GA_LOG_PR_LABEL=${label}`);
+  }
+  if (title !== "") {
+    env.push(`GA_LOG_PR_TITLE=${title}`);
+  }
   /* ISSUE #6358：镜像仓 checkout 哪一笔也必须送进来。`ci-ga-logs-on-demand.mjs` 的
    * `resolveOnDemandContext` 读的是 `GA_LOG_HEAD_SHA || CNB_COMMIT || merge_sha`，而这一跳
    * 过去一枚都不传 ⇒ 平台池那一边只能落到 `CNB_COMMIT`（**默认分支 HEAD**），搬回来的
    * 日志与要核的那笔提交无关。这里给的是目标提交：镜像仓里检得出来，且与 marker 的
    * `sha=` 同源，不会造出「检的是 A、标的是 B」。 */
   const head = normalizeSha(headSha);
-  if (head !== null) env.push(`GA_LOG_HEAD_SHA=${head}`);
+  if (head !== null) {
+    env.push(`GA_LOG_HEAD_SHA=${head}`);
+  }
   return [
     "build",
     "start-build",
@@ -512,8 +530,12 @@ export function triggerOnDemandLogs(io) {
   const r = io.run("cnb", args);
   const raw = `${r.stdout ?? ""}${r.stderr ?? ""}`;
   /* 效应完整转述：平台把 403 / scope 不足写在 stderr，只接 stdout 会念不出理由。 */
-  if (r.stdout?.trim()) io.log(r.stdout.trimEnd());
-  if (r.stderr?.trim()) io.log(r.stderr.trimEnd());
+  if (r.stdout?.trim()) {
+    io.log(r.stdout.trimEnd());
+  }
+  if (r.stderr?.trim()) {
+    io.log(r.stderr.trimEnd());
+  }
   const sn = buildSnFromOutput(raw);
   if (sn === null) {
     io.log("[ship] 按需触发没读到 sn ⇒ 这一跳没有结论（不是「发出去了」）；平台原文见上面两行。");
@@ -549,13 +571,23 @@ export function triggerOnDemandLogs(io) {
  * @returns {boolean} 是不是这一跑按需搬运写回来的那条
  */
 export function isOnDemandHit(meta, ctx) {
-  if (!meta) return false;
-  if (relayScopeOf(meta) !== "all") return false;
-  if (meta.assetPath === ctx.baselineAssetPath) return false;
+  if (!meta) {
+    return false;
+  }
+  if (relayScopeOf(meta) !== "all") {
+    return false;
+  }
+  if (meta.assetPath === ctx.baselineAssetPath) {
+    return false;
+  }
   const got = normalizeSha(meta.sha);
-  if (got === null) return false;
+  if (got === null) {
+    return false;
+  }
   const want = normalizeSha(ctx.targetSha);
-  if (want === null) return true;
+  if (want === null) {
+    return true;
+  }
   const n = Math.min(got.length, want.length);
   return got.slice(0, n) === want.slice(0, n);
 }
@@ -685,7 +717,9 @@ export async function ensureOnDemandLogs(io) {
     );
     return { relay: null, source: "dry-run" };
   }
-  if (!trig.ok) return { relay: null, source: "trigger-failed" };
+  if (!trig.ok) {
+    return { relay: null, source: "trigger-failed" };
+  }
   /* 等的是**派发时真带出去的那一枚**（ISSUE #6138）：这里若还用调用方传进来的
    * `io.targetSha`，那条「没人在这一层解析」的旧路会让「派发不带 sha / 轮询却在等某个
    * sha」同时成立 —— 一条永远等不到的等待。 */

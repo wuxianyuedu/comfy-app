@@ -687,7 +687,9 @@ export async function runMirrorEntry(io = {}) {
   const clearTimer =
     io.clearTimer ??
     ((handle) => {
-      if (isTimeoutHandle(handle)) clearTimeout(handle);
+      if (isTimeoutHandle(handle)) {
+        clearTimeout(handle);
+      }
     });
   /* `--master` 那一档的执行面在另一份文件（#3148 为回到 900 行闸切出去的）。动态取它：
    * 那一份反过来要 import 本文件的判据与话术，静态互相 import 会成环。 */

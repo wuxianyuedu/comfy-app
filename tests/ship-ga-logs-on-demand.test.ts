@@ -294,7 +294,9 @@ describe("③ 等回读：只认新写出来的 scope=all 评论", () => {
       attachment: "== run 4242 / job「static-gates」（success）==\nlint ok\n",
       comments: () => {
         eyes += 1;
-        if (eyes === 1) return [{ body: markerBody(OLD), id: "1" }];
+        if (eyes === 1) {
+          return [{ body: markerBody(OLD), id: "1" }];
+        }
         return [
           { body: markerBody(OLD), id: "1" },
           { body: markerBody(NEW, "all"), id: "2" },

@@ -87,14 +87,18 @@ const RULER = rulerParsed;
 
 function filesOf(block: ConfigBlock): Array<string> {
   const files = block.files;
-  if (files === undefined) return [];
+  if (files === undefined) {
+    return [];
+  }
   return Array.isArray(files) ? files : [files];
 }
 
 /** 取某份配置里承接这 2 条规则的档（判决配置与评估尺都按 `TS_GLOB` 定位）。 */
 function tsBlockOf(config: ConfigBlock): ConfigBlock {
   const block = (config.overrides ?? []).find((one) => filesOf(one).includes(TS_GLOB));
-  if (block === undefined) throw new Error(`配置里没有 ${TS_GLOB} 这一档`);
+  if (block === undefined) {
+    throw new Error(`配置里没有 ${TS_GLOB} 这一档`);
+  }
   return block;
 }
 
@@ -103,7 +107,9 @@ function packageReactVersion(): string {
   const match = /"react"\s*:\s*"[^\d]*(?<version>[\d.]+)"/.exec(
     readFileSync(path.join(ROOT, "package.json"), "utf8"),
   );
-  if (match?.groups?.version === undefined) throw new Error("package.json 里读不到 react 版本");
+  if (match?.groups?.version === undefined) {
+    throw new Error("package.json 里读不到 react 版本");
+  }
   return match.groups.version;
 }
 
@@ -184,7 +190,9 @@ describe("① oxlint 侧真的会响：no-deprecated / no-location 两条全在"
       expect(hits.has("location-router.ts")).toBe(false);
     } finally {
       rmSync(dir, { recursive: true, force: true });
-      if (existsSync(probeConfig)) rmSync(probeConfig, { force: true });
+      if (existsSync(probeConfig)) {
+        rmSync(probeConfig, { force: true });
+      }
     }
   });
 });
@@ -257,7 +265,9 @@ describe("③ react-doctor 零命中批真的会响（#6444 插件面）", () =>
     const doctorBlock = (PARITY.overrides ?? []).find((one) =>
       Object.keys(one.rules ?? {}).includes(RULE),
     );
-    if (doctorBlock === undefined) throw new Error(`判决面里没有一块 override 带 ${RULE}`);
+    if (doctorBlock === undefined) {
+      throw new Error(`判决面里没有一块 override 带 ${RULE}`);
+    }
     expect(filesOf(doctorBlock)).toEqual([SRC_GLOB]);
     expect(doctorBlock.rules?.[RULE]).toBe("warn");
 
@@ -310,7 +320,9 @@ export default {
      * 那样存量会被整片豁免掉，判决面等于没开。 */
     const LEDGER_RULE = "react-doctor/js-combine-iterations";
     const ledgerBlock = (PARITY.overrides ?? []).find((one) => one.rules?.[LEDGER_RULE] === "off");
-    if (ledgerBlock === undefined) throw new Error(`判决面里没有 ${LEDGER_RULE} 的挂账块`);
+    if (ledgerBlock === undefined) {
+      throw new Error(`判决面里没有 ${LEDGER_RULE} 的挂账块`);
+    }
     const files = filesOf(ledgerBlock);
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {

@@ -131,9 +131,13 @@ function dispatchedState(written: Array<string>): {
 } {
   const last = written.at(-1) ?? "";
   const json = last.slice(last.indexOf("\n") + 1).trim();
-  if (json === "") return {};
+  if (json === "") {
+    return {};
+  }
   const parsed: unknown = JSON.parse(json);
-  if (!isRecord(parsed)) return {};
+  if (!isRecord(parsed)) {
+    return {};
+  }
   const dispatched = parsed.dispatched;
   const reason = parsed.reason;
   const sha = parsed.sha;
@@ -152,7 +156,9 @@ function readDispatchBody(bodyText: string): {
   event_type?: string;
 } {
   const parsed: unknown = JSON.parse(bodyText);
-  if (!isRecord(parsed)) return {};
+  if (!isRecord(parsed)) {
+    return {};
+  }
   const payload = parsed.client_payload;
   const client = isRecord(payload) ? payload : undefined;
   const headSha = client?.head_sha;
@@ -1150,7 +1156,9 @@ describe("resolveContext（fail-closed 的读数半边）", () => {
   it("令牌缺席 ⇒ 不通过，并点名缺什么", () => {
     const got = resolveContext({ env: { CNB_PULL_REQUEST_IID: "2649" }, runGit: gitOk });
     expect(got.ok).toBe(false);
-    if (got.ok) throw new Error("unreachable：ok=false 已由上一行断言");
+    if (got.ok) {
+      throw new Error("unreachable：ok=false 已由上一行断言");
+    }
     expect(got.reasons.join("\n")).toContain("GITHUB_MIRROR_TOKEN");
   });
 
@@ -1189,7 +1197,9 @@ describe("resolveContext（fail-closed 的读数半边）", () => {
     /* gitOk 对任何 rev-parse 都回 SHA ⇒ 树指纹就是它（假件不分 HEAD 与 HEAD^{tree}）。 */
     const got = resolveContext({ env: okEnv, runGit: gitOk });
     expect(got.ok).toBe(true);
-    if (!got.ok) throw new Error("unreachable：ok=true 已由上一行断言");
+    if (!got.ok) {
+      throw new Error("unreachable：ok=true 已由上一行断言");
+    }
     expect(got.mergeTree).toBe(SHA);
     /* rev-parse HEAD^{tree} 失败 ⇒ 指纹留空，不阻断本格（与 base sha 缺席同一档）。 */
     const noTree = resolveContext({
@@ -2562,7 +2572,9 @@ describe("resolveMasterContext（push 档：没有 IID，ref 恒为 master）", 
   it("令牌缺席 ⇒ 不通过，并点名缺什么", () => {
     const got = resolveMasterContext({ env: {}, runGit: gitOk });
     expect(got.ok).toBe(false);
-    if (got.ok) throw new Error("unreachable：ok=false 已由上一行断言");
+    if (got.ok) {
+      throw new Error("unreachable：ok=false 已由上一行断言");
+    }
     expect(got.reasons.join("\n")).toContain("GITHUB_MIRROR_TOKEN");
   });
 

@@ -239,7 +239,9 @@ export function useCustomNodesSettings(): CustomNodesSettingsController {
             throw new Error(`读取配置失败（HTTP ${res.status}）`);
           }
           const parsed = parseSettingsBlob(data, res.status);
-          if (signal?.aborted) return;
+          if (signal?.aborted) {
+            return;
+          }
           setSavedPaths(parsed.paths);
           setSummary(parsed.summary);
           setReport(parsed.lastReport);
@@ -251,7 +253,9 @@ export function useCustomNodesSettings(): CustomNodesSettingsController {
 
         // 冷路径：读取 ndjson 进度事件流（消费器拆到模块级，见其说明）。
         const acc = await consumeSettingsStream(res, { setProgress, setSaveErr });
-        if (signal?.aborted) return;
+        if (signal?.aborted) {
+          return;
+        }
         setSavedPaths(acc.paths);
         setSummary(acc.summary);
         setReport(acc.lastReport);
@@ -259,7 +263,9 @@ export function useCustomNodesSettings(): CustomNodesSettingsController {
         setByPath(acc.byPath);
         seedParentDefaults(acc.paths);
       } catch (error) {
-        if (!signal?.aborted) setSaveErr(errorText(error, "读取配置失败"));
+        if (!signal?.aborted) {
+          setSaveErr(errorText(error, "读取配置失败"));
+        }
       } finally {
         /* 卸载后不再碰任何 state。原写法在 finally 里 `return` —— 那会吞掉
          * try/catch 抛出的任何异常（no-unsafe-finally 拦的正是这个形态）。 */
@@ -270,7 +276,9 @@ export function useCustomNodesSettings(): CustomNodesSettingsController {
             clearTimeout(progressHideTimerRef.current);
           }
           progressHideTimerRef.current = setTimeout(() => {
-            if (signal?.aborted) return;
+            if (signal?.aborted) {
+              return;
+            }
             setProgress({
               phase: "",
               done: 0,

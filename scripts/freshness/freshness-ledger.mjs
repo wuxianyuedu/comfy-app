@@ -509,7 +509,9 @@ function staleEntryLine({ at, dirtySince, key, now, track, waiver }) {
 export function readFreshnessLedgerAt(root, rel) {
   try {
     const parsed = JSON.parse(readFileSync(path.join(root, rel), "utf8"));
-    if (!isRecord(parsed)) return {};
+    if (!isRecord(parsed)) {
+      return {};
+    }
     return parsed;
   } catch {
     return {};

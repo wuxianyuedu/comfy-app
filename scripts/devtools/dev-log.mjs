@@ -55,7 +55,9 @@ const USAGE = [
  * @returns {{code:number, message:string} | null}
  */
 export function usageFor(argv) {
-  if (argv.includes("--help")) return { code: 2, message: USAGE };
+  if (argv.includes("--help")) {
+    return { code: 2, message: USAGE };
+  }
   if (argv.length > 0) {
     return {
       code: 2,

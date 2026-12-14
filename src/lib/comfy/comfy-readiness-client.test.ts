@@ -90,7 +90,9 @@ describe("waitForComfyReady", () => {
 
     const r = await waitForComfyReady({ timeoutMs: 20, pollMs: 5 });
     expect(r.ok).toBe(false);
-    if (r.ok) throw new Error("unreachable：ok=false 已由上一行断言");
+    if (r.ok) {
+      throw new Error("unreachable：ok=false 已由上一行断言");
+    }
     expect(r.pending).toBe(true);
     expect(r.message).toContain("正在启动 ComfyUI");
     expect(r.message).toContain("手动启动");
@@ -101,7 +103,9 @@ describe("waitForComfyReady", () => {
 
     const r = await waitForComfyReady({ timeoutMs: 20, pollMs: 5 });
     expect(r.ok).toBe(false);
-    if (r.ok) throw new Error("unreachable：ok=false 已由上一行断言");
+    if (r.ok) {
+      throw new Error("unreachable：ok=false 已由上一行断言");
+    }
     expect(r.pending).toBe(true);
   });
 });

@@ -76,7 +76,9 @@ export function upstreamName(res) {
     .trim()
     .replace(/^\*/, "")
     .trim();
-  if ((res.status ?? 1) !== 0 || !name || name.startsWith("--")) return "";
+  if ((res.status ?? 1) !== 0 || !name || name.startsWith("--")) {
+    return "";
+  }
   return name;
 }
 
