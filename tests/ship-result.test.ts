@@ -56,7 +56,7 @@ describe("write-ahead 落盘", () => {
   });
 
   it("每笔 log 同步追加，身份 / 阶段 / PR / 结论都取自原文", () => {
-    const seen: string[] = [];
+    const seen: Array<string> = [];
     const sink = createShipResultSink({
       root: ROOT,
       resolve,
@@ -264,14 +264,14 @@ describe("状态与事件（ISSUE #3923）", () => {
   });
 
   it("runResultQuery：human / json / 退码（没有上一次 = 合法读数 0）", () => {
-    const out: string[] = [];
+    const out: Array<string> = [];
     expect(runResultQuery({ log: (s) => out.push(s), root: ROOT, resolve })).toBe(0);
     expect(out.join("\n")).toContain("没有上一次 ship 的落盘读数");
 
     const sink = createShipResultSink({ root: ROOT, resolve });
     sink.append("[ship] ▶ 预检通过 | branch=feat/x | sha=abc1234");
     sink.finish(0);
-    const json: string[] = [];
+    const json: Array<string> = [];
     expect(runResultQuery({ log: (s) => json.push(s), root: ROOT, json: true, resolve })).toBe(0);
     /* 字符串断言代替 JSON.parse：`parsed.found` 那一族 any 扩散是 lint 的硬红。 */
     const jsonText = json.join("");

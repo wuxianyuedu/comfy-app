@@ -1,61 +1,37 @@
 /**
- * `scripts/gates/check-issue-refs.mjs` 的自检（ISSUE #6661）。
+ * `scripts/gates/check-issue-refs.mjs` 的自检（政策：仓库内容不留 tracker 引用）。
  *
- * 立案现场：本仓 27 处把「`repo-cnb-history:r` 在 PR 事件上没有开关可改」的出处写成
- * **PR #3446 那个号**（裸写成单号形态），而真正的出处是 #2551 §13.10.16 的实测表 ——
- * 那个号是一个 PR，不是单。所以这道闸判的是**语境 ⇄ 类型**，不是「号在不在」：
- * 只验存在性的闸会放过本案（**PR #3446 确实存在**）。
+ * 这一版**完全不碰网络**：判据只看文本里有没有「`#` 紧跟数字」，所以假执行者只需要回答 `git`。
+ * 有一条用例专门数执行者被调了几次、都拿的是什么命令 —— 「删掉了取数」这件事必须有载体，
+ * 否则下一次有人把取数加回来，这里一声不响。
  *
- * 全部用例都注一个假执行者，一次网络都不碰 —— 真取数那一跳的形状（`cnbJson` 吃
- * `{error, stdout, status, stderr}`）由 `ship-exec.mjs:334` 的契约钉住，本文件照那份契约造假件。
+ * 夹具里的样本号一律**运行时拼出来**（下面的 `ref`）：本文件判的就是「仓库内容里不许出现号」，
+ * 用例自己不能破例，也不靠 `issue-refs:allow` 豁免糊过去 —— 豁免是留给**必须引用反例原文**的
+ * 规范正文的，不是给测试开免检的。
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { collectSites, lookupNumber, main } from "../scripts/gates/check-issue-refs.mjs";
+import {
+  addedLinesFromDiff,
+  isHistorySurface,
+  main,
+  refsInLine,
+} from "../scripts/gates/check-issue-refs.mjs";
 
-const ROOT = path.resolve(import.meta.dirname, "..");
 const workdir = mkdtempSync(path.join(tmpdir(), "issue-refs-"));
+const ROOT = path.resolve(import.meta.dirname, "..");
+
+/** 样本引用：拼出来，源码里不留字面的「`#` + 数字」。 */
+const ref = (n: number) => `#${n}`;
 
 afterAll(() => {
   rmSync(workdir, { force: true, recursive: true });
 });
 
-/** 一条 `cnb <子命令>` 的应答。`present=false` 是「平台答了、这号没有」。 */
-type Answer = { present: boolean };
-
-/**
- * 假执行者：按「哪一侧、哪个号、在不在」回 `{data:{title}}` / `{data:null}` / ENOENT。
- *
- * @param {Record<string, {issue?: Answer, pull?: Answer}>} table 号 → 两侧可见性；
- *   整条缺席 ⇒ 模拟「本机没有 cnb」（ENOENT ⇒ `cnbJson` 回 null ⇒ 结论是 `unknown`）
- */
-function fakeRun(table: Record<string, { issue?: Answer; pull?: Answer }>) {
-  return (_cmd: string, args: Array<string>) => {
-    const side = args[0] === "issues" ? "issue" : "pull";
-    const num = String(args[args.indexOf("--number") + 1]);
-    const cell = table[num];
-    if (cell === undefined) {
-      return { error: "ENOENT", status: -1, stdout: "", stderr: "" };
-    }
-    const answer = cell[side];
-    if (answer === undefined) {
-      return { error: "ENOENT", status: -1, stdout: "", stderr: "" };
-    }
-    return {
-      error: "",
-      status: 0,
-      stderr: "",
-      stdout: answer.present
-        ? JSON.stringify({ data: { title: `标题-${num}` } })
-        : JSON.stringify({ data: null }),
-    };
-  };
-}
-
-/** 往临时工作区写一份落点（含其父目录），回它的相对路径。 */
+/** 往临时工作区写一份落点（含父目录），回它的相对路径。 */
 function write(rel: string, text: string): string {
   const abs = path.join(workdir, rel);
   mkdirSync(path.dirname(abs), { recursive: true });
@@ -63,184 +39,193 @@ function write(rel: string, text: string): string {
   return rel;
 }
 
-describe("站点识别：三种语境，显式前缀优先于裸号", () => {
-  it("裸 #N 记成 bare，PR #N 记成 pull，ISSUE #N 记成 issue", () => {
-    const sites = collectSites("x.md", "出处挂 #3446，正确写法是 PR #6651 或 ISSUE #2551。");
-    expect(sites.map((s) => `${s.kind}:${s.num}`)).toEqual([
-      "pull:6651",
-      "issue:2551",
-      "bare:3446",
+/** 只答 git 的执行者；顺带记下每一次调用，供「不许问平台」那条断言用。 */
+function gitOnlyRun(stdout = "") {
+  const calls: Array<string> = [];
+  return {
+    calls,
+    run: (cmd: string, args: Array<string>) => {
+      calls.push([cmd, ...args].join(" "));
+      return { error: "", status: 0, stdout, stderr: "" };
+    },
+  };
+}
+
+describe("引用形态：都不留，前缀写得多正式也不豁免", () => {
+  it("裸号、ISSUE 前缀、PR 前缀一律命中", () => {
+    expect(refsInLine(`结论挂在 ${ref(3446)} 上`)).toEqual([ref(3446)]);
+    expect(refsInLine(`见 ISSUE ${ref(2444)} 的正文`)).toEqual([ref(2444)]);
+    expect(refsInLine(`同族先例 PR ${ref(6651)}`)).toEqual([ref(6651)]);
+  });
+
+  it("一行多处全收，顺序按出现", () => {
+    expect(refsInLine(`先 ${ref(1101)} 再 ${ref(1102)}，最后 ${ref(1103)}`)).toEqual([
+      ref(1101),
+      ref(1102),
+      ref(1103),
     ]);
   });
 
-  it("显式前缀已被收走，裸规则不再二次收同一号", () => {
-    // 没有这层去重，同一处会既算 pull 又算 bare：判决翻倍、读数也翻倍。
-    const sites = collectSites("x.md", "见 PR #2551 那一节。"); // issue-refs:allow
-    expect(sites).toHaveLength(1);
-    expect(sites[0]?.kind).toBe("pull");
+  it("不是 tracker 引用的形状不误伤", () => {
+    // 误报一次，下一次就没人信这条判据 —— 与「把存量一律判红」是同一种错（§13.13 记着那次实测）。
+    expect(refsInLine("#!/usr/bin/env node")).toEqual([]);
+    expect(refsInLine("日志落在 cnb-stub-1#001 那一行")).toEqual([]); // 前导 0，不足三位有效号
+    expect(refsInLine("#12 与 #99 是列表编号")).toEqual([]);
+    expect(refsInLine("颜色写 #fff 与 #0a0b0c")).toEqual([]);
+    expect(refsInLine("这一节见 §13.13")).toEqual([]);
   });
 
-  it("shebang、URL 锚点、小号码都不算站点", () => {
-    expect(collectSites("y.mjs", "#!/usr/bin/env node")).toEqual([]);
-    expect(collectSites("y.md", "日志落在 cnb-stub-1#001 那一行")).toEqual([]);
-    expect(collectSites("y.md", "#01 与 #99 是编号，不是号")).toEqual([]);
-  });
-});
-
-describe("lookupNumber：把「答了没有」与「问到了没有」分开", () => {
-  it("只有单侧有 ⇒ issue；只有 PR 侧有 ⇒ pull", () => {
-    expect(lookupNumber(fakeRun({ "2551": { issue: { present: true } } }), "r", "2551")).toBe(
-      "issue",
-    );
-    expect(lookupNumber(fakeRun({ "3446": { pull: { present: true } } }), "r", "3446")).toBe(
-      "pull",
-    );
-  });
-
-  it("平台答了、这号没有 ⇒ missing（不是 unknown）", () => {
-    expect(
-      lookupNumber(
-        fakeRun({ "999999": { issue: { present: false }, pull: { present: false } } }),
-        "r",
-        "999999",
-      ),
-    ).toBe("missing");
-  });
-
-  it("本机没有 cnb（ENOENT）⇒ unknown，绝不被读成「号不存在」", () => {
-    expect(lookupNumber(fakeRun({}), "r", "2551")).toBe("unknown");
+  it("豁免标记逐行生效（规范正文要能引用反例原文）", () => {
+    expect(refsInLine(`反例原文 ${ref(2444)} <!-- issue-refs:allow 本行是反例 -->`)).toEqual([]);
   });
 });
 
-describe("main：红只给对不上的引用，取不到不冒充绿也不冒充红", () => {
-  it("写明 ISSUE 却指向一个 PR ⇒ 退 1 并点名落点与那一句", () => {
-    const rel = write("docs/a.md", "出处挂 ISSUE #3446。\n"); // issue-refs:allow 故意含错引形态，本判据要能读它而不被它判红
-    const lines: Array<string> = [];
+describe("历史面豁免：记录不抹，抹等于伪造历史", () => {
+  it("changelog.d 与归档文件在豁免内", () => {
+    expect(isHistorySurface("changelog.d/2026-12-14-sample.md")).toBe(true);
+    expect(isHistorySurface("CHANGELOG-archive.md")).toBe(true);
+    expect(isHistorySurface("docs/standards/13-提交与-code-review.md")).toBe(false);
+    expect(isHistorySurface("scripts/gates/check-issue-refs.mjs")).toBe(false);
+  });
+
+  it("历史面上的新增行只数不判", () => {
+    const rel = write("changelog.d/2026-12-14-a.md", `判定全文见 ${ref(3447)} 评论。\n`);
     const result = main({
       argv: ["--all"],
       cwd: workdir,
       files: [rel],
-      log: (line: string) => lines.push(line),
-      run: fakeRun({ "3446": { pull: { present: true } } }),
+      log: () => undefined,
+      run: gitOnlyRun().run,
+    });
+    expect(result.code).toBe(0);
+    expect(result.problems).toHaveLength(0);
+    expect(result.legacy).toBe(1);
+  });
+});
+
+describe("addedLinesFromDiff：只判本次新增的行", () => {
+  const DIFF = [
+    "diff --git a/docs/a.md b/docs/a.md",
+    "--- a/docs/a.md",
+    "+++ b/docs/a.md",
+    "@@ -10,0 +11 @",
+    `+旧的一行没被碰过 ${ref(1101)}`,
+    "@@ -20,0 +22,2 @",
+    `+第二块第一行 ${ref(1102)}`,
+    "+第二块第二行（无引用）",
+  ].join("\n");
+
+  it("行号取新文件侧的坐标，多块与多落点对齐", () => {
+    const rows = addedLinesFromDiff(
+      () => ({ status: 0, stdout: DIFF, stderr: "", error: "" }),
+      ["--cached"],
+    );
+    expect(rows?.get("docs/a.md")).toEqual([
+      { line: 11, text: `旧的一行没被碰过 ${ref(1101)}` },
+      { line: 22, text: `第二块第一行 ${ref(1102)}` },
+      { line: 23, text: "第二块第二行（无引用）" },
+    ]);
+  });
+
+  it("git 取不到 ⇒ null（调用方按 fail-closed 退 2）", () => {
+    expect(
+      addedLinesFromDiff(() => ({ status: 128, stdout: "", stderr: "not a repo" }), ["--cached"]),
+    ).toBeNull();
+  });
+
+  it("改动面档只判新增行，没碰过的存量不算在本次提交上", () => {
+    write("docs/b.md", `存量一行 ${ref(1201)}\n新增一行 ${ref(1202)}\n`);
+    const rows = new Map([["docs/b.md", [{ line: 2, text: `新增一行 ${ref(1202)}` }]]]);
+    const result = main({
+      argv: ["--staged"],
+      cwd: workdir,
+      rows,
+      log: () => undefined,
+      run: gitOnlyRun().run,
+      env: {},
     });
     expect(result.code).toBe(1);
     expect(result.problems).toHaveLength(1);
-    expect(result.problems[0]).toContain(`${rel}:1`);
-    expect(result.problems[0]).toContain("它其实是一个 **PR**");
-  });
-
-  it("裸 #N 只作为 PR 存在 ⇒ 不判红，但念一条读数（本仓裸号常指 PR）", () => {
-    // 这一档是收窄的来由：一次真实暂存改动里 15 处「违规」绝大多数是 `（#6365 现场）`
-    // 这类**本来正确**的裸引用；把它们判红只会把真违规埋进噪音里（规范反对的那件事）。
-    const rel = write("docs/g.md", "见 #3446 那一跑。\n"); // issue-refs:allow 故意含错引形态，本判据要能读它而不被它判红
-    const lines: Array<string> = [];
-    const result = main({
-      argv: ["--all"],
-      cwd: workdir,
-      files: [rel],
-      log: (line: string) => lines.push(line),
-      run: fakeRun({ "3446": { pull: { present: true } } }),
-    });
-    expect(result.code).toBe(0);
-    expect(result.problems).toHaveLength(0);
-    expect(result.barePullOnly).toBe(1);
-    expect(lines.join("\n")).toContain("只作为 PR 存在");
-  });
-
-  it("同号既写成 ISSUE 又写成 PR ⇒ 前者红、后者对", () => {
-    const rel = write("docs/b.md", "错的一处：ISSUE #3446\n对的一处：PR #3446\n"); // issue-refs:allow 故意含错引形态，本判据要能读它而不被它判红
-    const result = main({
-      argv: ["--all"],
-      cwd: workdir,
-      files: [rel],
-      log: () => undefined,
-      run: fakeRun({ "3446": { pull: { present: true } } }),
-    });
-    expect(result.code).toBe(1);
-    // 站点两条，问题只有一条，且落在第 1 行那条上。
-    expect(result.sites).toBe(2);
-    expect(result.problems[0]).toContain(`${rel}:1`);
-  });
-
-  it("引用都对 ⇒ 退 0", () => {
-    const rel = write("docs/c.md", "实测见 #2551；同号的 PR 是 PR #3446。\n"); // issue-refs:allow 故意含错引形态，本判据要能读它而不被它判红
-    const result = main({
-      argv: ["--all"],
-      cwd: workdir,
-      files: [rel],
-      log: () => undefined,
-      run: fakeRun({ "2551": { issue: { present: true } }, "3446": { pull: { present: true } } }),
-    });
-    expect(result.code).toBe(0);
-    expect(result.problems).toHaveLength(0);
-  });
-
-  it("取不到（没有 cnb）⇒ 退 0，但恒念「没问到 N 个」，不冒充核过", () => {
-    const rel = write("docs/d.md", "出处 #2551。\n"); // issue-refs:allow 故意含错引形态，本判据要能读它而不被它判红
-    const lines: Array<string> = [];
-    const result = main({
-      argv: ["--all"],
-      cwd: workdir,
-      files: [rel],
-      log: (line: string) => lines.push(line),
-      run: fakeRun({}),
-    });
-    expect(result.code).toBe(0);
-    expect(result.unknown).toBe(1);
-    expect(lines.join("\n")).toContain("没问到");
-    // 结论行恒打：静默通过与「一条都没查到」必须在日志里分得开。
-    expect(lines.some((l) => l.includes("核了 1 处引用"))).toBe(true);
-  });
-
-  it("号在两侧都取不到 ⇒ 退 1 并说「号错 / 已删」", () => {
-    const rel = write("docs/e.md", "指向 #999999。\n"); // issue-refs:allow 故意含错引形态，本判据要能读它而不被它判红
-    const result = main({
-      argv: ["--all"],
-      cwd: workdir,
-      files: [rel],
-      log: () => undefined,
-      run: fakeRun({ "999999": { issue: { present: false }, pull: { present: false } } }),
-    });
-    expect(result.code).toBe(1);
-    expect(result.problems[0]).toContain("号错 / 已删");
+    expect(result.problems[0]).toContain("docs/b.md:2");
+    expect(result.problems.join("\n")).not.toContain(ref(1201));
   });
 });
 
-describe("输入读不到时 fail-closed（不冒充「引用都对」）", () => {
-  it("`--staged` 而工作区不是 git 仓库 ⇒ 退 2", () => {
+describe("main：判红只给新增行，全仓档只出读数", () => {
+  it("整文件档走 --all ⇒ 列存量不判红", () => {
+    const rel = write("docs/c.md", `结论记录见 ${ref(5024)}。\n`);
     const lines: Array<string> = [];
+    const log = (line: string) => lines.push(line);
+    const result = main({
+      argv: ["--all"],
+      cwd: workdir,
+      files: [rel],
+      log,
+      run: gitOnlyRun().run,
+    });
+    expect(result.code).toBe(0);
+    expect(result.legacy).toBe(1);
+    expect(lines.join("\n")).toContain("不判红的面上");
+  });
+
+  it("干净落点 ⇒ 退 0 且恒打结论行", () => {
+    const rel = write("docs/d.md", "结论写在本文，不指向任何单。\n");
+    const lines: Array<string> = [];
+    const log = (line: string) => lines.push(line);
+    const result = main({
+      argv: ["--all"],
+      cwd: workdir,
+      files: [rel],
+      log,
+      run: gitOnlyRun().run,
+    });
+    expect(result.code).toBe(0);
+    expect(result.problems).toHaveLength(0);
+    expect(lines.some((l) => l.includes("扫了 1 份落点"))).toBe(true);
+  });
+
+  it("一次都不问平台 —— 取数路径必须已经删干净", () => {
+    // 走全仓档：这一档会真的调执行者（`git ls-files`），所以「有没有再问 cnb」在这里可数。
+    const probe = gitOnlyRun("AGENTS.md\n");
+    const result = main({
+      argv: ["--all"],
+      cwd: ROOT,
+      log: () => undefined,
+      run: probe.run,
+      env: {},
+    });
+    expect(probe.calls.length).toBeGreaterThan(0);
+    // 任何一次调用不是 git（出现 cnb 就是取数被加了回来）都让这条断言红。
+    expect(probe.calls.every((c) => c.startsWith("git "))).toBe(true);
+    expect(result.code).toBe(0);
+  });
+
+  it("改动面取不到 ⇒ 退 2，不冒充「都干净」", () => {
+    const lines: Array<string> = [];
+    const log = (line: string) => lines.push(line);
     const result = main({
       argv: ["--staged"],
-      // 临时目录里没有 .git ⇒ `git diff --cached` 失败 ⇒ 读不到暂存清单。
       cwd: workdir,
-      log: (line: string) => lines.push(line),
-      run: fakeRun({}),
+      log,
+      // 临时目录不是 git 检出 ⇒ 读不到暂存清单。
+      run: () => ({ error: "ENOENT", status: -1, stdout: "", stderr: "" }),
+      env: {},
     });
     expect(result.code).toBe(2);
     expect(lines.join("\n")).toContain("判据没跑成");
   });
 });
 
-describe("判据不是空转：扫描面真的接在被改的文件上", () => {
-  it("仓库里现存的那份引用样本被本判据读得到（不靠夹具自证）", () => {
-    const rel = write("docs/f.md", "#2551 是单；PR #3446 是 PR。\n"); // issue-refs:allow 故意含错引形态，本判据要能读它而不被它判红
+describe("判据不是空转：它接在真实文件系统上", () => {
+  it("读不到的落点计入扫描面，不静默当「这一份没引用」", () => {
     const result = main({
       argv: ["--all"],
-      cwd: workdir,
-      files: [rel],
-      log: () => undefined,
-      run: fakeRun({ "2551": { issue: { present: true } }, "3446": { pull: { present: true } } }),
-    });
-    expect(result.sites).toBe(2);
-    expect(result.checked).toBe(2);
-    // 落点存在性由真文件系统决定：读不到的文件要计入 vanished 而不是静默当 0 站点。
-    const missing = main({
-      argv: ["--all"],
       cwd: ROOT,
-      files: ["docs/这一份不存在-6661.md"],
+      files: ["docs/这一份不存在-样本.md"],
       log: () => undefined,
-      run: fakeRun({}),
+      run: gitOnlyRun().run,
     });
-    expect(missing.sites).toBe(0);
+    expect(result.files).toBe(1);
+    expect(result.problems).toHaveLength(0);
   });
 });

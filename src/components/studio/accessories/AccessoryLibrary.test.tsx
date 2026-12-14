@@ -12,7 +12,7 @@ vi.mock("~/components/studio/research/ResearchLibraryView", () => ({
     config,
   }: {
     config: {
-      groupOf?: (preset: { tags: string[] }) => string;
+      groupOf?: (preset: { tags: Array<string> }) => string;
       groups?: Array<{ key: string }>;
     };
   }) => (

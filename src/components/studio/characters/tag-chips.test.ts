@@ -47,7 +47,7 @@ describe("buildTagChips 标签筛选行派生计算（ISSUE #5203）", () => {
   });
 
   it("同计数按 compareText 字典序排，且降序优先", () => {
-    const facets: TagFacet[] = [
+    const facets: Array<TagFacet> = [
       { count: 2, tag: "Zebra" },
       { count: 5, tag: "apple" },
       { count: 2, tag: "Apple" },
@@ -56,7 +56,7 @@ describe("buildTagChips 标签筛选行派生计算（ISSUE #5203）", () => {
   });
 
   it("大规模 facet 下输出与旧线性实现逐字一致（Map 命中不丢计数）", () => {
-    const facets: TagFacet[] = Array.from({ length: 500 }, (_, index) => ({
+    const facets: Array<TagFacet> = Array.from({ length: 500 }, (_, index) => ({
       count: index % 17,
       tag: `tag-${index}`,
     }));

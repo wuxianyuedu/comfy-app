@@ -318,7 +318,7 @@ test("--update 只做加法：把**有理由**的新增收进台账，光秃的�
    * （2 处里第 2 处，ISSUE #5551）。改走 `asRecord()` 收窄 + 逐元素取 `path`：
    * 台账形状变了就是 `undefined[]`，下面两条断言当场红，归因留在本用例。 */
   const ledger = asRecord(JSON.parse(repo.read("scripts/gates/.ts-nocheck-baseline.json")));
-  const ledgerFiles: unknown[] = Array.isArray(ledger?.files) ? ledger.files : [];
+  const ledgerFiles: Array<unknown> = Array.isArray(ledger?.files) ? ledger.files : [];
   const ledgerPaths = ledgerFiles.map((entry) => asRecord(entry)?.path);
   repoExpect(ledgerPaths).toContain("scripts/ok.mjs");
   repoExpect(ledgerPaths).not.toContain("scripts/bare.mjs");

@@ -108,6 +108,7 @@ export function seasonToEpisodes(season: SeasonContract): Array<CodeFilmContract
       timeline: ep.contract.timeline,
       /* 季合同目前只承载镜头层：程序化场景件与道具（P4-A 的 sets / props）还没有季级形态，
        * 先给空数组让逐集合同保持完整形状；要做「一部剧共用一个程序化场景」时在这里注入。 */
+      characters: [],
       props: [],
       sets: [],
     }));

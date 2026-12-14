@@ -551,7 +551,7 @@ const GATE_TIER_LEDGER: Array<LedgerEntry> = [
   { name: "浏览器安装（cnb 同款入口；npmmirror 镜像源同 CNB）", tier: "daily" },
   { name: "全量E2E（cnb 同款判据一字不改）", tier: "daily" },
   { name: "API 文档生成与自检（cnb 同款判据一字不改）", tier: "daily" },
-  { name: "引用单号类型核对（裸 #N 须是单、PR #N 须是 PR）", tier: "daily" },
+  { name: "仓库内容的 tracker 引用核对（新增行不留号）", tier: "daily" },
   {
     name: "单元测试（排最后：唯一会因机器负载而红的一档，同 CNB 口径）",
     tier: "daily",

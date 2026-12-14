@@ -94,8 +94,11 @@ describe("renderPullLine", () => {
 });
 
 /** 带调用记录的假 fetch：回话 = JSON；记录命中的 URL（断言「打了哪个端点」用）。 */
-function fakeJsonFetch(body: unknown, status = 200): { calls: string[]; fetchImpl: typeof fetch } {
-  const calls: string[] = [];
+function fakeJsonFetch(
+  body: unknown,
+  status = 200,
+): { calls: Array<string>; fetchImpl: typeof fetch } {
+  const calls: Array<string> = [];
   const fetchImpl = (input: RequestInfo | URL): Promise<Response> => {
     /* RequestInfo 可能是 Request 对象 —— 按形态取 URL 串，不走默认 toString。 */
     calls.push(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
@@ -114,7 +117,7 @@ function forbidFetch(): typeof fetch {
 describe("runGhPrs", () => {
   /** 无令牌：只念一行、一次网络都不发、退码绿。 */
   it("无令牌 ⇒ 只念一行跳过，一次网络都不发", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await runGhPrs({
       filterRaw: "",
       repo: REPO,
@@ -127,7 +130,7 @@ describe("runGhPrs", () => {
   });
 
   it("dry-run ⇒ 只念一句，一条网络都不发", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await runGhPrs({
       filterRaw: "",
       repo: REPO,
@@ -142,7 +145,7 @@ describe("runGhPrs", () => {
 
   it("清单：逐条渲染行读数（号 / 标题 / 作者 / 分支 / mergeable）", async () => {
     const { fetchImpl, calls } = fakeJsonFetch([OPEN_PULL]);
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await runGhPrs({
       filterRaw: "open",
       repo: REPO,
@@ -161,7 +164,7 @@ describe("runGhPrs", () => {
 
   it("单条详情：URL / 标签 / 正文摘要在场", async () => {
     const { fetchImpl, calls } = fakeJsonFetch(OPEN_PULL);
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await runGhPrs({
       filterRaw: "42",
       repo: REPO,
@@ -179,7 +182,7 @@ describe("runGhPrs", () => {
 
   it("空清单 ⇒ 念一行「没有」，退码绿", async () => {
     const { fetchImpl } = fakeJsonFetch([]);
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await runGhPrs({
       filterRaw: "open",
       repo: REPO,
@@ -193,7 +196,7 @@ describe("runGhPrs", () => {
 
   it("取数失败（HTTP 404）⇒ 只多一行缺因，退码照旧绿", async () => {
     const { fetchImpl } = fakeJsonFetch({ message: "Not Found" }, 404);
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await runGhPrs({
       filterRaw: "all",
       repo: REPO,
@@ -206,7 +209,7 @@ describe("runGhPrs", () => {
   });
 
   it("输入认不出 ⇒ 退 2（用法错）", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await runGhPrs({
       filterRaw: "sync-dependabot",
       repo: REPO,

@@ -49,9 +49,9 @@ const RELAY_TIMEOUT_MS = 10 * 60 * 1000;
 
 /** 请求读数回调（ISSUE #3791）：响应（成功或失败）里带了 debug 读数就逐批上抛。
  *  类型从 api-channel-core 只引形状（type-only，不进运行时图）。 */
-export type RelayDebugSink = (rows: ApiRelayDebugRow[]) => void;
+export type RelayDebugSink = (rows: Array<ApiRelayDebugRow>) => void;
 
-function relayDebugRows(data: RelayResponse): ApiRelayDebugRow[] {
+function relayDebugRows(data: RelayResponse): Array<ApiRelayDebugRow> {
   const raw = data?.debug;
   if (!Array.isArray(raw)) {
     return [];
@@ -455,7 +455,7 @@ export async function fetchApiChannels(): Promise<ApiChannelsView | null> {
 export async function apiPreviewRequest(
   body: Record<string, unknown>,
   kind: "image" | "video",
-): Promise<ApiRelayDebugRow[]> {
+): Promise<Array<ApiRelayDebugRow>> {
   /* kind 必须显式带上（ISSUE #3985）：中转按 kind 分流 image / video，预览体
    * 本身不含这格（assemble* 只组模式相关的字段），漏了会被中转 400 掉。 */
   const data = await postRelay({ ...body, kind, dryRun: true });

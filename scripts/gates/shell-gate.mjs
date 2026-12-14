@@ -309,7 +309,7 @@ export function materializeCargoTestInputs({
  * 逐个读 build.rs ⇒ 17 个碰 pkg-config；编译期**硬失败**的（缺了必编译不过）正是这
  * 15 个。另有四处**软失败**不进这一列：`x11` 按 feature 逐个探、而依赖它时一个 feature
  * 都没开；`x11-dl` 与 `gtk` / `gdk-sys` 各自的 `get_variable` 把错误吞掉了。
- * 逐项裁定与依据见 ISSUE #3580 正文。
+ * 逐包裁定落在 ISSUE #3580（本列就是那一次穷尽扫描的结论面，读者不必再去翻）。
  */
 export const TAURI_LINUX_PC_MODULES = [
   "glib-2.0",

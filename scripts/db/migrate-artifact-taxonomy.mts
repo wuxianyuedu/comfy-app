@@ -145,7 +145,7 @@ function buildJobs(db: DatabaseSync): { jobs: Array<Job>; skipped: number } {
     `select defaultMode, taskType from workflowTemplate where id = ? limit 1`,
   );
 
-  const byTask = new Map<string, (typeof tasks)[number][]>();
+  const byTask = new Map<string, Array<(typeof tasks)[number]>>();
   for (const row of tasks) {
     const list = byTask.get(row.id) ?? [];
     list.push(row);

@@ -33,6 +33,7 @@ import { WorkflowListHeader } from "./WorkflowListHeader";
 import { WorkflowListStates } from "./WorkflowListStates";
 import type { WorkflowBatchController } from "./hooks/use-workflow-batch";
 import { cn } from "~/lib/utils";
+import { omitKey } from "~/lib/omit-key";
 import {
   buildWorkflowTree,
   leafCount,
@@ -356,22 +357,14 @@ function useWorkflowListUiState() {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
   const toggleFavorite = (id: string) => {
-    const next = { ...favorites };
-    if (next[id]) {
-      delete next[id];
-    } else {
-      next[id] = true;
-    }
+    const next: Record<string, true> = favorites[id]
+      ? omitKey(favorites, id)
+      : { ...favorites, [id]: true };
     writeStorageItem(FAVORITES_KEY, JSON.stringify(Object.keys(next)));
     setFavorites(next);
   };
   const togglePin = (id: string) => {
-    const next = { ...pinned };
-    if (next[id]) {
-      delete next[id];
-    } else {
-      next[id] = true;
-    }
+    const next: Record<string, true> = pinned[id] ? omitKey(pinned, id) : { ...pinned, [id]: true };
     writeStorageItem(PINNED_KEY, JSON.stringify(Object.keys(next)));
     setPinned(next);
   };

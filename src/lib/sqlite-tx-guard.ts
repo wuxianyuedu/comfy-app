@@ -108,7 +108,7 @@ export function guardStatement(sql: string): void {
 }
 
 /** Run a transaction callback inside its statement scope. */
-export function runTxCallback<T>(callback: () => Promise<T>): Promise<T> {
+export async function runTxCallback<T>(callback: () => Promise<T>): Promise<T> {
   return globalTxGuard.txScope.run({ token: globalTxGuard.openTxToken ?? 0 }, callback);
 }
 

@@ -92,7 +92,7 @@ export function splitDomProps<T extends object, const Keys extends ReadonlyArray
  */
 function assertOwnProps<T extends object, K extends string>(
   value: Record<string, unknown>,
-  keys: readonly K[],
+  keys: ReadonlyArray<K>,
 ): asserts value is Pick<T, Extract<K, keyof T>> {
   const allowed = new Set<string>(keys);
   for (const key of Object.keys(value)) {

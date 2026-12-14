@@ -7,6 +7,7 @@ import { codeFilmContractSchema, type CodeFilmContract } from "./contract-schema
 
 /** 起始合同的原始 JSON 形状（各字段本身就是 Record，便于调用方就地打补丁再 parse）。 */
 export type CodeFilmContractRawDraft = {
+  characters: Array<Record<string, unknown>>;
   meta: Record<string, unknown>;
   props: Array<Record<string, unknown>>;
   qaRules: Record<string, unknown>;
@@ -20,6 +21,7 @@ export type CodeFilmContractRawDraft = {
 /** 起始合同的原始 JSON（每次调用返回新对象，调用方可就地打补丁）。 */
 export function starterCodeFilmContractRaw(): CodeFilmContractRawDraft {
   return {
+    characters: [],
     meta: { fps: 24, title: "未命名代码成片" },
     props: [
       {

@@ -122,7 +122,7 @@ describe("useRuntimeLogSource — 增量口径（ISSUE #4558）", () => {
   it("自定义 parse（Ollama logrus）：无变化复用引用；变化全量解析", async () => {
     /* logrus 行上色走 parseOllamaLogText（挂载点传参形态）；这里以等价的
      * 自定义解析器代表「不参与流式增量」的那一档。 */
-    const customParse = vi.fn((text: string) => [{ text }] satisfies AnsiSegment[]);
+    const customParse = vi.fn((text: string) => [{ text }] satisfies Array<AnsiSegment>);
     const view = renderHook(() =>
       useRuntimeLogSource({ source: "ollama-runtime", active: false, parse: customParse }),
     );

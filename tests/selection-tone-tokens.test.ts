@@ -50,7 +50,7 @@ function token(t: ThemeTokens, name: string): string {
   return v!;
 }
 
-function channels(value: string): number[] {
+function channels(value: string): Array<number> {
   const m = /^#(?<hex>[0-9a-f]{6})$/i.exec(value.trim());
   expect(m, `期望 6 位 hex，实际是 ${JSON.stringify(value)}`).not.toBeNull();
   const n = Number.parseInt(m?.groups?.hex ?? "", 16);
@@ -58,13 +58,13 @@ function channels(value: string): number[] {
 }
 
 /** `color-mix()` 的两色按比例逐通道插值。 */
-function mix(a: string, b: string, ratio: number): number[] {
+function mix(a: string, b: string, ratio: number): Array<number> {
   const ca = channels(a);
   const cb = channels(b);
   return ca.map((v, i) => v * ratio + cb[i]! * (1 - ratio));
 }
 
-function toHex(rgb: number[]): string {
+function toHex(rgb: Array<number>): string {
   return `#${rgb.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
 }
 

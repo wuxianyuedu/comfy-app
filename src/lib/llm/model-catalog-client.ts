@@ -62,10 +62,10 @@ async function getModels(
   }
 }
 
-export function fetchLocalModels(): Promise<RemoteModelCatalog> {
+export async function fetchLocalModels(): Promise<RemoteModelCatalog> {
   return getModels("local");
 }
 
-export function fetchRemoteModels(model?: string): Promise<RemoteModelCatalog> {
+export async function fetchRemoteModels(model?: string): Promise<RemoteModelCatalog> {
   return getModels("remote", model);
 }

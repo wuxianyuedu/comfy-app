@@ -1871,6 +1871,62 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 **一处必须处理的环**：`completeInner` 的紧急收口要调 `finalizeFailure`，而主文件又要 import
 `completeInner` —— 把 `fail` / `finalizeFailure` 单独成 `-failure` 件，两边都指向它，环即消失。
 
+**清账进度（2026-12-14，B 批：`typescript/array-type` 整件清零）**：
+
+- 口径 `default: "generic"`（预设原值）：全仓 **577 处 / 116 份** `T[]` → `Array<T>`。
+- 机械改写用 `oxlint --fix`（只开这一条规则的探针配置）：一轮修平 563 处；嵌套二维会先
+  只改内层（`string[][]` → `Array<string>[]`），第二轮收敛到 `Array<Array<string>>`。
+- 改写后 `tsc --noEmit` 零报错，全量 lint 零警告；`oxfmt` 跟上长行重排。
+- 名单：删 `scripts/lib/oxlint-full-ruleset-stock/array-type.mjs`（117 份逐字路径）与
+  `fullRulesetStock` 那一行；`LEDGERED_RULES` 16 → 15；`ZERO_RULES` 补一条。
+- 台账：`.gate-executor-ledger.json` 的 `notGates` 摘掉 `array-type.mjs`（数据件已不存在）。
+
+**同批顺带修的三处既有红**（都是前几刀拆文件的跨文件登记漏项，master 上就红、与本次改动无关）：
+
+1. `tests/build-fresh-checkout.test.ts` 原来只读 `reaper.ts` 找两条 sweeper 的 catch 文案 ——
+   RUNNING 侧已搬到 `reaper-running.ts`；判据改为读**这一族文件**。
+2. `tests/keepalive-watch-singleton.test.ts` 原来只读 `lifecycle-launch.ts` 找
+   `__comfyKeepAliveWatch_v1` —— 单例已搬到 `lifecycle-keepalive-watch.ts`；同样改成读整族。
+3. `scripts/gates/check-issue-refs.mjs` 的 `git ls-files` 缺 `-c core.quotePath=false`
+   （读的是路径，中文/emoji 文件名会被转义 ⇒ 假报「不在检出里」，ISSUE #2272 同一口径）。
+
+**清账进度（2026-12-14，B 批：`typescript/promise-function-async` 整件清零）**：
+
+- 实测 **117 处 / 80 份**。口径沿用预设 `checkArrowFunctions: false`（只查函数声明 /
+  函数表达式 / 方法），`oxlint --fix` 一轮平掉 113 处，剩 4 处逐个处理。
+- **剩的 4 处都不该补 `async`**：
+  - 三个 `layout.tsx` 的 `SettingsLayout` / `WorkshopLayout` / `WorkspaceLayout` 返回
+    `ReactNode`——React 19 里 `ReactNode` 含 `Promise<ReactNode>` 一支，`async` 会把
+    同步布局组件变成异步组件。改法：显式收窄返回类型 `: ReactNode`。
+  - `ErrorBoundary.render()` 同理，但类方法的 `async` 直接破类组件契约 —— 同样显式
+    `render(): React.ReactNode`。
+- **一处不能机械补 `async`**：`comfy-queue-store.ts` 的 `refreshComfyQueue` 靠**对象身份**
+  复用并发请求（用例 `toBe` 钉的就是这个），`async` 每次调用另包一层新 Promise ⇒ 复用断。
+  改成箭头形态（`export const refreshComfyQueue = (): Promise<void> => {…}`）：身份保住，
+  且箭头不在该规则检查面内。
+- 名单：删 `promise-function-async.mjs` 数据件（`fullRulesetStock` 同步摘行），
+  `LEDGERED_RULES` 15 → 14，`ZERO_RULES` 补一条，`.gate-executor-ledger.json` 摘登记。
+
+**同批顺带修的两处既有红（前几刀拆件的形状判据漏项，master 上就红）**：
+
+1. `src/components/workshop/model-cascade-wiring.test.ts` 读 `CharacterDesigner.tsx` 找「角色描述」——
+   该字符串第 7 刀搬到了 `CharacterCardEditor.tsx`；判据改成读角色卡一族。
+2. `src/components/studio/workflow-editor/workflow-canvas-io-isolation-guard.test.ts` 读
+   `workflow-param-mapping.ts` 找 `exposedParamsForMode` —— 第 13 刀拆件后入口只剩转出；
+   判据改成读 `workflow-param-mapping*` 一族。
+
+**清账进度（2026-12-14，B 批：`no-dynamic-delete` 9 处 + `use-unknown-in-catch-callback-variable` 1 处清底）**：
+
+- `no-dynamic-delete` 9 处分两类：
+  - **在 setState 函数式 updater 里**（6 处）：`const next = { …prev }; delete next[k]; return next;`
+    → `omitKey(prev, k)`。不能直接用 `Reflect.deleteProperty` —— updater 里的裸调用语句会被
+    `check-react-updater-purity`（ISSUE #141）判红，`omitKey` 就是为这两条判据的交集立的出口。
+  - **局部对象**（`raw-overrides.ts` 1 处）：直接 `Reflect.deleteProperty(inputs, key)`。
+  - `WorkflowLibraryList` 的 toggle 两处顺手把 `if/else` 收成三元（顺带减 4 行）。
+- `use-unknown-in-catch-callback-variable` 只剩 `scripts/dev-launcher.mjs` 一处：`.mjs` 里没法给
+  `.catch(cb)` 的参数注解 `unknown`（规则要求的就是那个注解），改 `try/catch` —— catch 绑定天然是
+  `unknown`，收尾逻辑（log + reapAll + exit 1）逐字照搬。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。

@@ -64,14 +64,14 @@ describe("汇总：三种信封形状 + 聚合", () => {
 });
 
 describe("主流程：只读、前提不全不静默", () => {
-  const collect = (into: string[]) => (line: string) => {
+  const collect = (into: Array<string>) => (line: string) => {
     into.push(line);
   };
   const fakeFetch = (status: number) => (_url: string, _init: unknown) =>
     Promise.resolve({ json: () => Promise.resolve({}), ok: false, status });
 
   it("dry-run 不发起请求", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     expect(
       await main({
         argv: ["--dry-run", "--pr", "3378", "--repo", "moon-read/comfy-app-t3"],

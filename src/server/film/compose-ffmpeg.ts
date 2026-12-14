@@ -67,7 +67,7 @@ export function createStderrTailSink(maxChars = 256 * 1024): {
   };
 }
 
-export function runFFmpeg(
+export async function runFFmpeg(
   args: Array<string>,
   cwd?: string,
   timeout = 120_000,

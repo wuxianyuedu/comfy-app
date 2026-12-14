@@ -135,7 +135,7 @@ function tarShim(): string {
   return dir;
 }
 
-function withTarStub<T>(
+async function withTarStub<T>(
   run: () => Promise<T>,
   files: Record<string, string>,
   blobs: Record<string, string>,

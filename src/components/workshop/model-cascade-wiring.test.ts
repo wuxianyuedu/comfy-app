@@ -13,6 +13,13 @@ function readSource(rel: string): string {
   return stripComments(readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8"));
 }
 
+/** 角色卡一族（入口 + 卡片编辑 + 拼装件，`#6444` 拆件结果）。 */
+const CHARACTER_DESIGNER_FAMILY = [
+  "CharacterDesigner.tsx",
+  "CharacterCardEditor.tsx",
+  "CharacterDesignerParts.tsx",
+];
+
 describe("模型选择统一级联的接线（#4834）", () => {
   const aside = readSource("WorkshopAside.tsx");
 
@@ -38,7 +45,8 @@ describe("模型选择统一级联的接线（#4834）", () => {
   });
 
   it("角色卡两块各有小节标题（角色描述 / 定妆照）", () => {
-    const designer = readSource("CharacterDesigner.tsx");
+    /* 拆件后（#6444）角色卡分三份，入口只剩壳 —— 判据读**这一族**。 */
+    const designer = CHARACTER_DESIGNER_FAMILY.map(readSource).join("\n");
     expect(designer).toContain("角色描述");
     expect(designer).toContain("CharacterPortraitStudio");
     expect(readSource("CharacterPortraitStudio.tsx")).toContain("定妆照");

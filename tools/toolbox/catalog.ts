@@ -40,25 +40,30 @@ export type ToolEntry = {
   /** 相对仓库根的来源（`tools/start/doctor.ps1` / `package.json#scripts.design:audit`）。 */
   source: string;
   /** 会写入 / 影响的目录、文件、数据库或注册表（只读工具为空）。 */
-  targets: string[];
+  targets: Array<string>;
 };
 
 export type ToolGroup = {
   hint: string;
   id: string;
-  items: ToolEntry[];
+  items: Array<ToolEntry>;
   label: string;
 };
 
 export type ToolCatalog = {
   generatedAt: string;
-  groups: ToolGroup[];
+  groups: Array<ToolGroup>;
   platform: NodeJS.Platform;
 };
 
 type ScriptSpec = { description?: string; fallback: string; name: string };
 
-const SCRIPT_GROUPS: Array<{ hint: string; id: string; label: string; scripts: ScriptSpec[] }> = [
+const SCRIPT_GROUPS: Array<{
+  hint: string;
+  id: string;
+  label: string;
+  scripts: Array<ScriptSpec>;
+}> = [
   {
     id: "design",
     label: "设计审计",
@@ -273,7 +278,7 @@ const LONG_PS1 = new Set([
  * 只登记 danger 工具；键与 `SCRIPT_GROUPS` 的 `name` / `.ps1` 文件名（去后缀）一致。
  * 用例会守住「每个 danger 工具至少有一条」—— 新增危险工具却漏写会在单测里红。
  */
-const SCRIPT_TARGETS: Record<string, string[]> = {
+const SCRIPT_TARGETS: Record<string, Array<string>> = {
   "agent:index": [".codegraph/（codegraph 索引目录）", ".zvec-grep/（zvec 语义索引目录）"],
   build: [".next/（Next 构建产物）"],
   "db:backup": ["db-backup-<时间>.sqlite（仓库根，按次命名）"],
@@ -293,7 +298,7 @@ const SCRIPT_TARGETS: Record<string, string[]> = {
   "version:set": ["package.json", "src-tauri/tauri.conf.json", "src-tauri/Cargo.toml"],
 };
 
-const PS1_TARGETS: Record<string, string[]> = {
+const PS1_TARGETS: Record<string, Array<string>> = {
   "Create-AppShortcut": ["Comfy APP.lnk（项目根）"],
   "agent-index": [".codegraph/（codegraph 索引目录）", ".zvec-grep/（zvec 语义索引目录）"],
   "build-all": [
@@ -333,7 +338,7 @@ function ps1CommentBlock(source: string): string {
     }
   }
   const lines = source.split("\n");
-  const out: string[] = [];
+  const out: Array<string> = [];
   let seen = false;
   for (const line of lines) {
     const trimmed = line.trim();
@@ -401,7 +406,7 @@ export function firstCommentParagraph(source: string): string {
     break;
   }
   const first = (lines[index] ?? "").trim();
-  let raw: string[] = [];
+  let raw: Array<string> = [];
   if (first.startsWith("//")) {
     /* 文件头是连续 `//`：只收到第一行代码为止，别把后面函数上的 JSDoc 拼进来。 */
     for (let i = index; i < lines.length; i += 1) {
@@ -424,7 +429,7 @@ export function firstCommentParagraph(source: string): string {
         .map((line) => line.replace(/^\s*\*\s?/u, "").trimEnd());
     }
   }
-  const paragraph: string[] = [];
+  const paragraph: Array<string> = [];
   for (const line of raw) {
     const trimmed = line.trim();
     if (trimmed === "") {
@@ -457,9 +462,9 @@ function scriptDescription(root: string, command: string): string | null {
 }
 
 /** 递归列 `.ps1`（跳过 `tools/scripts/**` 与 `*.logic.ps1`）。 */
-function listPs1(root: string): string[] {
+function listPs1(root: string): Array<string> {
   const base = path.join(root, "tools");
-  const out: string[] = [];
+  const out: Array<string> = [];
   /** @type {string[]} */
   const stack = [base];
   while (stack.length > 0) {
@@ -521,10 +526,10 @@ export function buildToolCatalog(
   const powershell =
     options.powershellPath === undefined ? powershellHost({ platform }) : options.powershellPath;
   const scripts = readPackageScripts(root);
-  const groups: ToolGroup[] = [];
+  const groups: Array<ToolGroup> = [];
 
   for (const group of SCRIPT_GROUPS) {
-    const items: ToolEntry[] = [];
+    const items: Array<ToolEntry> = [];
     for (const spec of group.scripts) {
       const scriptCommand = scripts[spec.name];
       if (!scriptCommand) {
@@ -551,7 +556,7 @@ export function buildToolCatalog(
     }
   }
 
-  const ps1ByGroup = new Map<string, ToolEntry[]>();
+  const ps1ByGroup = new Map<string, Array<ToolEntry>>();
   for (const rel of listPs1(root)) {
     const baseName = path.basename(rel, ".ps1");
     const dir = rel.split("/")[1] ?? "start";
@@ -578,7 +583,7 @@ export function buildToolCatalog(
       source: rel,
       targets: PS1_TARGETS[baseName] ?? [],
     };
-    const list: ToolEntry[] = ps1ByGroup.get(dir) ?? [];
+    const list: Array<ToolEntry> = ps1ByGroup.get(dir) ?? [];
     list.push(entry);
     ps1ByGroup.set(dir, list);
   }

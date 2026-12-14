@@ -388,7 +388,7 @@ describe("BrowserStatusBar 运行目录（ISSUE #5683）", () => {
    * 哪份代码」：显示目录名、悬停给完整路径、点击复制。standalone 分发整格不画。 */
   it("开发检出：显示目录名，点击把完整路径写进剪贴板", async () => {
     const user = userEvent.setup();
-    const written: string[] = [];
+    const written: Array<string> = [];
     Object.defineProperty(window.navigator, "clipboard", {
       value: {
         writeText: vi.fn((text: string) => {

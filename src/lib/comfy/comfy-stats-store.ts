@@ -394,7 +394,7 @@ export function getComfyStatsServerSnapshot(): ComfyStatsSnapshot {
 }
 
 /** 主动补一次（如页面回前台、用户点刷新）。 */
-export function refreshComfyStats(): Promise<void> {
+export async function refreshComfyStats(): Promise<void> {
   return pollOnce();
 }
 

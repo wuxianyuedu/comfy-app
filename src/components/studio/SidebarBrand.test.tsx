@@ -108,7 +108,7 @@ describe("侧栏品牌图", () => {
 /** app-events 两端成对的判据按源码认字面量，这里只验证事件本身能派发/订阅（运行时）。 */
 describe("品牌图广播（lib 层），", () => {
   it("saveBrandLogo / restoreBrandLogo 写本机并各发一条广播", () => {
-    const seen: string[] = [];
+    const seen: Array<string> = [];
     const off = subscribeAppEvent("comfyapp:brand-logo-changed", () => {
       seen.push("changed");
     });

@@ -34,7 +34,7 @@ afterEach(() => {
 function writeSnapshot(
   status: string,
   exitCode: number | null = null,
-  stages: string[] = [],
+  stages: Array<string> = [],
   startedAt = "T0",
 ) {
   fs.writeFileSync(
@@ -95,7 +95,7 @@ describe("waitForShip：终止条件（ISSUE #4118）", () => {
 
   it("还在跑 ⇒ 按节奏轮询；出终态的那一眼停下（短间隔 + 确定终止）", async () => {
     writeSnapshot("running", null, []);
-    const sleeps: number[] = [];
+    const sleeps: Array<number> = [];
     const { code, timedOut } = await waitForShip({
       root: ROOT,
       resolve,
@@ -141,7 +141,7 @@ describe("waitForShip：终止条件（ISSUE #4118）", () => {
   it("等的是哪一跑要念出来：running 的 startedAt 进输出（ISSUE #4510）", async () => {
     writeSnapshot("running", null, ["预检通过"]);
     const lines: Array<string> = [];
-    const sleeps: number[] = [];
+    const sleeps: Array<number> = [];
     const { code } = await waitForShip({
       root: ROOT,
       resolve,
@@ -162,7 +162,7 @@ describe("waitForShip：终止条件（ISSUE #4118）", () => {
 
   it("别的跑的结论不冒充等的那一跑的终态（#4510 现场：并发跑互相覆盖单文件）", async () => {
     writeSnapshot("running", null, ["预检通过"]);
-    const sleeps: number[] = [];
+    const sleeps: Array<number> = [];
     const { code, timedOut } = await waitForShip({
       root: ROOT,
       resolve,

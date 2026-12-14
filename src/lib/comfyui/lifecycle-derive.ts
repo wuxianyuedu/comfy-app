@@ -222,7 +222,7 @@ export type StopFacts = {
   /** 依据句柄或进程表定位到的 PID。 */
   pid: number | null;
   /** 按实际监听端口反查到的 PID（仅 force 路径填）。 */
-  portPids?: number[];
+  portPids?: Array<number>;
   /** 目标是否仍在响应探测。 */
   stillUp: boolean;
 };

@@ -39,7 +39,7 @@ type PlaceFlowFn = Parameters<typeof placeCanvasNode>[0]["flow"]["screenToFlowPo
 export type UseCanvasHydrationDeps = {
   requestFitView: () => void;
   screenToFlowPosition: PlaceFlowFn;
-  setEdges: (edges: Edge[]) => void;
+  setEdges: (edges: Array<Edge>) => void;
   setNodes: (nodes: Array<CanvasNodeType>) => void;
   setProgress: (progress: ProductionProgress | null) => void;
   setProjectId: (id: string | null) => void;

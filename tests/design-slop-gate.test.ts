@@ -20,12 +20,12 @@ type SlopGate = {
   compareBaseline: (
     registered: Record<string, number>,
     counts: Map<string, number>,
-  ) => { dead: string[]; fresh: string[]; over: string[] };
+  ) => { dead: Array<string>; fresh: Array<string>; over: Array<string> };
   mergeBaseline: (
     previous: Record<string, number>,
     counts: Map<string, number>,
-  ) => { next: Record<string, number>; raised: string[] };
-  scanSlop: (code: string) => { gradientText: SlopHit[]; palette: SlopHit[] };
+  ) => { next: Record<string, number>; raised: Array<string> };
+  scanSlop: (code: string) => { gradientText: Array<SlopHit>; palette: Array<SlopHit> };
 };
 
 /** `require` 的返回值天然是 `any`，先落成 `unknown`，再用形状守卫收窄（不做类型断言）。 */

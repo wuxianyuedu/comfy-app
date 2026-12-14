@@ -31,6 +31,7 @@ import {
   withModeOverride,
 } from "~/lib/workflow/workflow-io-edit";
 import { reportStaleStoreAction } from "~/lib/shell/stale-store-notify";
+import { omitKey } from "~/lib/omit-key";
 
 /* ─── IOEdit store ─── 原先在 wf-editor-inner 用 useState + useCallback 声明、
  * 经 IOEditContext.Provider 下发 ioEditMode / workflowIO / toggleIO 等；现把「状态 +
@@ -108,9 +109,7 @@ export function createIOEditStore(workflowId: string): StoreApi<IOEditStore> {
           : { direction: "input", kind: ref.kind };
       set((state) => {
         if (state.workflowIO[key]) {
-          const next = { ...state.workflowIO };
-          delete next[key];
-          return { workflowIO: next };
+          return { workflowIO: omitKey(state.workflowIO, key) };
         }
         /* 只记身份字段：画布勾选那一刻透传的显示名**不进库**（它本来就是画布
          *  从同一个 raw 槽位读出来的名字，由富化链一处算）。`label` 从此只由
@@ -362,11 +361,7 @@ export function createRgthreeGroupsStore(
         /* 写失败撤回本地 override（#4024）：留着会与落库值会话内分歧
          * （刷新才回正）；撤掉后 getBypass 回落 detail 值，开关当场弹回。 */
         () => {
-          set((state) => {
-            const next = { ...state.overrides };
-            delete next[groupId];
-            return { overrides: next };
-          });
+          set((state) => ({ overrides: omitKey(state.overrides, groupId) }));
         },
       );
     },

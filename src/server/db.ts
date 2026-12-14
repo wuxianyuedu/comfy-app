@@ -121,6 +121,6 @@ export function closeDb(): void {
  *  It **returns the promise** and callers must await it: the async facade would otherwise report "db: up" for
  *  a broken database (route answers 200 while the rejection floats unserved). Kept ASCII: code-frame byte slicing
  *  panics on multibyte chars (AGENTS hard rule 16 / standards 12 sec.12.4.6). */
-export function pingDatabase(): Promise<unknown> {
+export async function pingDatabase(): Promise<unknown> {
   return db.run(sql`select 1`);
 }

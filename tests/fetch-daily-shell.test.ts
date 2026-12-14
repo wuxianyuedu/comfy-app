@@ -50,9 +50,9 @@ function respond(status: number, body: string): Response {
 
 /** 捕获 main() 两路输出，避免用例把日志打进 vitest 自己的输出。 */
 async function captureMain(io: {
-  argv?: string[];
+  argv?: Array<string>;
   /** 建于临时目录下的令牌文件候选（不传即用真实 homedir，本机可能已有真令牌）。 */
-  configPaths?: string[];
+  configPaths?: Array<string>;
   cwd?: string;
   env?: NodeJS.ProcessEnv;
   fetchImpl?: typeof fetch;
@@ -521,7 +521,7 @@ describe("落盘被占用：退避重试与可执行提示（ISSUE #4484）", ()
       }
       realRename(from, to);
     });
-    const delays: number[] = [];
+    const delays: Array<number> = [];
     await writeFileAtomic(out, Buffer.from("new-shell"), {
       sleep: (ms) => {
         delays.push(ms);
@@ -541,7 +541,7 @@ describe("落盘被占用：退避重试与可执行提示（ISSUE #4484）", ()
     const renameSpy = vi.spyOn(fs, "renameSync").mockImplementation(() => {
       throw renameError("EPERM");
     });
-    const sleeps: number[] = [];
+    const sleeps: Array<number> = [];
     const spawnStub = () => ({
       status: 0,
       stdout: '"app.exe","4242","Console","1","4096"\r\n',

@@ -30,7 +30,7 @@ afterEach(() => {
   }
 });
 
-function runHost(args: Array<string>, logPath: string) {
+async function runHost(args: Array<string>, logPath: string) {
   return new Promise<{ code: number | null; stderr: string }>((resolve) => {
     const child = spawn(process.execPath, [HOST_SCRIPT, ...args], {
       cwd: REPO_ROOT,
@@ -254,7 +254,7 @@ describe("scripts/executor-host.mjs 运行时注入链（Phase 3-B0/3-B1）", ()
   }, 90_000);
 
   /** 用指定 args/env 跑一次 host 子进程，回 exit code（stderr 一并带回防哑）。 */
-  function runHostWith(
+  async function runHostWith(
     args: Array<string>,
     extraEnv: Record<string, string>,
     logPath: string,

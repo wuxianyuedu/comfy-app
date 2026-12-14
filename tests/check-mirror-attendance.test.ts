@@ -156,7 +156,7 @@ describe("judgeMirrorAttendance：三态、覆盖与「没这一格不算缺勤�
  * 坏的是「有没有机器说得出这几跑是环境红」。信号单列一档，退码一个字不改。 */
 describe("egressWindowSignal：出勤照旧，环境红单独可读（ISSUE #3278）", () => {
   const build = (sn: string) => ({ createTime: IN_WINDOW, eventUrl: "x/pull/1", sn });
-  const judge = (shapes: string[]) =>
+  const judge = (shapes: Array<string>) =>
     judgeMirrorAttendance({
       builds: shapes.map((_, i) => build(`cnb-${String(i)}`)),
       now: NOW,

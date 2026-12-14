@@ -179,7 +179,7 @@ test.describe("外观字体拖拽加载 #3513 @critical", () => {
     await context.addInitScript(() => {
       // eslint-disable-next-line typescript/no-unsafe-type-assertion -- 在浏览器全局上挂测试桩（非仓库代码责任范围）
       const w = globalThis as unknown as {
-        __registeredFonts: string[];
+        __registeredFonts: Array<string>;
         FontFace?: unknown;
         fonts?: unknown;
       };
@@ -189,7 +189,7 @@ test.describe("外观字体拖拽加载 #3513 @critical", () => {
         constructor(family: string) {
           this.family = family;
         }
-        load() {
+        async load() {
           return Promise.resolve(this);
         }
       }
@@ -212,7 +212,7 @@ test.describe("外观字体拖拽加载 #3513 @critical", () => {
     page.evaluate(
       () =>
         // eslint-disable-next-line typescript/no-unsafe-type-assertion -- 读取测试桩记录的 family
-        (globalThis as unknown as { __registeredFonts?: string[] }).__registeredFonts ?? [],
+        (globalThis as unknown as { __registeredFonts?: Array<string> }).__registeredFonts ?? [],
     );
 
   const fontInput = (page: Page, name: string) => page.getByRole("textbox", { name });

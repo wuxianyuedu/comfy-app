@@ -39,6 +39,7 @@ import { ShotInspector } from "./ShotInspector";
 import { errorMessage } from "~/lib/error-message";
 import { paramString } from "~/lib/workshop/param-coerce";
 import { ShotReviewDialog } from "~/components/agent-run/ShotReviewDialog";
+import { omitKey } from "~/lib/omit-key";
 import { ShotStudioToolbar } from "./ShotStudioToolbar";
 
 type Props = {
@@ -234,13 +235,10 @@ export function ShotStudio({
 
   function setShotError(id: string, message: string | undefined) {
     setErrors((prev) => {
-      const next = { ...prev };
       if (message !== undefined && message !== "") {
-        next[id] = message;
-      } else {
-        delete next[id];
+        return { ...prev, [id]: message };
       }
-      return next;
+      return omitKey(prev, id);
     });
   }
 
@@ -248,7 +246,7 @@ export function ShotStudio({
    *
    * 安全阀走 `observeTaskUntilSettled` 的无响应看门狗（#4597）：进展帧续期，
    * 连续 30 分钟静默才触发；触发时先查任务真值对账——其实已成功就采纳产物。 */
-  function runLocalTask(shotId: string, taskId: string): Promise<void> {
+  async function runLocalTask(shotId: string, taskId: string): Promise<void> {
     return new Promise<void>((resolve) => {
       observeTaskUntilSettled({
         taskId,

@@ -200,7 +200,7 @@ export async function listSessions() {
   return repo.listSessions();
 }
 
-export function getSession(id: string) {
+export async function getSession(id: string) {
   return repo.getSession(id);
 }
 
@@ -259,7 +259,7 @@ async function setMetaImpl(
   return state.meta;
 }
 
-export function setMeta(
+export async function setMeta(
   id: string,
   patch: Partial<Pick<ProjectMeta, "title" | "type" | "tone" | "logline">>,
 ) {
@@ -273,7 +273,7 @@ async function setIdeaImpl(id: string, idea: string) {
   return { idea: state.idea };
 }
 
-export function setIdea(id: string, idea: string) {
+export async function setIdea(id: string, idea: string) {
   return sessionMutationMutex.run(id, () => setIdeaImpl(id, idea));
 }
 
@@ -313,7 +313,7 @@ async function generateScriptImpl(id: string, force = false) {
   return { script, sceneCount: scenes.length, scenes };
 }
 
-export function generateScript(id: string, force = false) {
+export async function generateScript(id: string, force = false) {
   return sessionMutationMutex.run(id, () => generateScriptImpl(id, force));
 }
 
@@ -337,7 +337,7 @@ async function setScriptImpl(id: string, markdown: string, parse = true) {
   };
 }
 
-export function setScript(id: string, markdown: string, parse = true) {
+export async function setScript(id: string, markdown: string, parse = true) {
   return sessionMutationMutex.run(id, () => setScriptImpl(id, markdown, parse));
 }
 
@@ -407,7 +407,7 @@ async function applyScriptImpactImpl(id: string, newMarkdown: string) {
 }
 
 /** 落地影响面：受影响镜标 stale + 重指向新场景，未受影响镜不动。返回影响面结论。 */
-export function applyScriptImpact(id: string, newMarkdown: string) {
+export async function applyScriptImpact(id: string, newMarkdown: string) {
   return sessionMutationMutex.run(id, () => applyScriptImpactImpl(id, newMarkdown));
 }
 
@@ -441,7 +441,7 @@ async function extractCharactersImpl(id: string, force = false) {
   return { added, skipped, total: list.length, characters: list };
 }
 
-export function extractCharacters(id: string, force = false) {
+export async function extractCharacters(id: string, force = false) {
   return sessionMutationMutex.run(id, () => extractCharactersImpl(id, force));
 }
 
@@ -453,7 +453,7 @@ async function setCharactersImpl(id: string, characters: Array<Character>) {
   return state.characters;
 }
 
-export function setCharacters(id: string, characters: Array<Character>) {
+export async function setCharacters(id: string, characters: Array<Character>) {
   return sessionMutationMutex.run(id, () => setCharactersImpl(id, characters));
 }
 
@@ -486,7 +486,7 @@ async function buildStoryboardImpl(id: string, force = false) {
   return { shotCount: shots.length, shots };
 }
 
-export function buildStoryboard(id: string, force = false) {
+export async function buildStoryboard(id: string, force = false) {
   return sessionMutationMutex.run(id, () => buildStoryboardImpl(id, force));
 }
 
@@ -498,7 +498,7 @@ async function setStoryboardImpl(id: string, shots: Array<Shot>) {
   return state.shots;
 }
 
-export function setStoryboard(id: string, shots: Array<Shot>) {
+export async function setStoryboard(id: string, shots: Array<Shot>) {
   return sessionMutationMutex.run(id, () => setStoryboardImpl(id, shots));
 }
 
@@ -579,7 +579,7 @@ async function generateImageImpl(id: string, input: GenerateImageInput) {
   return { url };
 }
 
-export function generateImage(id: string, input: GenerateImageInput) {
+export async function generateImage(id: string, input: GenerateImageInput) {
   return sessionMutationMutex.run(id, () => generateImageImpl(id, input));
 }
 
@@ -684,7 +684,7 @@ async function submitVideoImpl(id: string, input: SubmitVideoInput) {
   return result;
 }
 
-export function submitVideo(id: string, input: SubmitVideoInput) {
+export async function submitVideo(id: string, input: SubmitVideoInput) {
   return sessionMutationMutex.run(id, () => submitVideoImpl(id, input));
 }
 
@@ -711,7 +711,7 @@ async function pollVideoImpl(id: string, shotId: string) {
   return { pending: r.pending, url: r.url };
 }
 
-export function pollVideo(id: string, shotId: string) {
+export async function pollVideo(id: string, shotId: string) {
   return sessionMutationMutex.run(id, () => pollVideoImpl(id, shotId));
 }
 
@@ -730,7 +730,7 @@ export type ComposeFinalResult = {
 };
 
 /** 把分镜按序合成为成片：写出合成清单（JSON），可选 ffmpeg 渲染成 mp4。 */
-export function composeFinal(
+export async function composeFinal(
   id: string,
   input: ComposeFinalInput = {},
 ): Promise<ComposeFinalResult> {

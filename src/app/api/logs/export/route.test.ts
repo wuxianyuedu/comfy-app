@@ -53,7 +53,7 @@ afterEach(() => {
   fs.rmSync(exportDir, { recursive: true, force: true });
 });
 
-function post(body: unknown) {
+async function post(body: unknown) {
   return POST(
     new Request("http://localhost/api/logs/export", {
       method: "POST",

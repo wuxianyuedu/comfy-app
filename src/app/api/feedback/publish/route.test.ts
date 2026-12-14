@@ -60,7 +60,7 @@ function errorOf(value: unknown): string {
   return isPlainRecord(value) && typeof value.error === "string" ? value.error : "";
 }
 
-function post(body: unknown) {
+async function post(body: unknown) {
   return POST(
     new Request("http://localhost/api/feedback/publish", {
       method: "POST",

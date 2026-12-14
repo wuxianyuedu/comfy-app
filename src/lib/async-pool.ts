@@ -33,7 +33,7 @@ export async function runWithConcurrency<T>(
   let next = 0;
   /* 失败后不再取新任务；已开始的那条 await 照常落定。 */
   let failed = false;
-  const errors: unknown[] = [];
+  const errors: Array<unknown> = [];
   const runners = Array.from({ length: width }, async () => {
     while (!failed && next < items.length) {
       const index = next;

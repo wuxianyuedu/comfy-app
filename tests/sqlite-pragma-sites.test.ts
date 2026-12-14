@@ -58,7 +58,7 @@ db.exec("COMMIT");
 db.close();
 `;
 
-function runHolder(holdMs: number): Promise<void> {
+async function runHolder(holdMs: number): Promise<void> {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [holderScript, dbFile, String(holdMs)], {
       stdio: ["ignore", "pipe", "inherit"],
@@ -195,7 +195,7 @@ describe("库级 PRAGMA 清单只有一份定义", () => {
  */
 describe("gateProxyWithPragmas：同步导出 + 查询前 PRAGMA 就位", () => {
   it("调用同步返回 RemoteCallback，PRAGMA 已排上但不阻塞模块求值", () => {
-    const executed: string[] = [];
+    const executed: Array<string> = [];
     const proxy = gateProxyWithPragmas({
       execute: (sql: string) => {
         executed.push(sql);
@@ -209,7 +209,7 @@ describe("gateProxyWithPragmas：同步导出 + 查询前 PRAGMA 就位", () => 
 
   it("首次查询会等 PRAGMA 应用完，且查询落到原 proxy", async () => {
     let pragmaDone = false;
-    const calls: string[] = [];
+    const calls: Array<string> = [];
     const proxy = gateProxyWithPragmas({
       execute: () => {
         /* 模拟 PRAGMA 是异步完成的一段工作：查询必须排在它之后。 */
@@ -359,7 +359,7 @@ function scriptedTarget(
 ): { calls: Array<string>; execute(sql: string): Promise<unknown> } {
   const target: { calls: Array<string>; execute(sql: string): Promise<unknown> } = {
     calls: [],
-    execute(sql: string): Promise<unknown> {
+    async execute(sql: string): Promise<unknown> {
       target.calls.push(sql);
       if (target.calls.length <= failures) {
         throw Object.assign(
@@ -545,7 +545,7 @@ async function waitForArrivals(startFile: string, expectCount: number): Promise<
 const TSX_CLI = createRequire(import.meta.url).resolve("tsx/cli");
 
 /** 起一个进程跑 worker，取它 stdout 的第一行；非零退出也算一条结论。 */
-function runOnce(
+async function runOnce(
   worker: string,
   moduleUrl: string,
   startFile: string,

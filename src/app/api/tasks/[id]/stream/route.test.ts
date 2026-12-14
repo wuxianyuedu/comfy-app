@@ -53,7 +53,7 @@ function req(id: string): NextRequest {
   return new NextRequest(`http://127.0.0.1:3000/api/tasks/${id}/stream`);
 }
 
-function call(id: string): Promise<{ request: NextRequest; res: Response }> {
+async function call(id: string): Promise<{ request: NextRequest; res: Response }> {
   const request = req(id);
   return import("./route").then(async ({ GET }) => ({
     request,
@@ -64,7 +64,7 @@ function call(id: string): Promise<{ request: NextRequest; res: Response }> {
 type Frame = Record<string, unknown>;
 
 /** 把 SSE 字节流拆成 data 帧（`data: {json}\n\n`；心跳行 `: hb` 不带 data，跳过）。 */
-function collectFrames(res: Response, sink: Array<Frame>): Promise<void> {
+async function collectFrames(res: Response, sink: Array<Frame>): Promise<void> {
   const reader = res.body?.getReader();
   if (!reader) {
     return Promise.reject(new Error("响应没有可读流"));

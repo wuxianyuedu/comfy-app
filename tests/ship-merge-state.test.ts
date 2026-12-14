@@ -172,14 +172,14 @@ describe("mergeStateTree / runMergeStateGates：结论只来自判据自己的�
     if (!ranThisCase()) {
       return;
     }
-    const calls: string[] = [];
-    const relayed: string[] = [];
-    const logs: string[] = [];
+    const calls: Array<string> = [];
+    const relayed: Array<string> = [];
+    const logs: Array<string> = [];
     const statuses: Record<string, number> = {
       "scripts/gates/check-ts-nocheck-ledger.cjs": 1,
       "scripts/gates/check-gate-thresholds.cjs": 1,
     };
-    const run = (cmd: string, args: string[]): FakeResult => {
+    const run = (cmd: string, args: Array<string>): FakeResult => {
       const key = [cmd, ...args].join(" ");
       calls.push(key);
       const script = args[0] ?? "";
@@ -216,7 +216,7 @@ describe("mergeStateTree / runMergeStateGates：结论只来自判据自己的�
     if (!ranThisCase()) {
       return;
     }
-    const relayed: string[] = [];
+    const relayed: Array<string> = [];
     const out = runMergeStateGates({
       gates: MERGE_STATE_GATES,
       dir: "/tmp/whatever",

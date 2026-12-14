@@ -55,7 +55,7 @@ function firstLine(text: string): string {
  * `resolveCommandInvocation` 解析，超时由 `killProcessTree` 收整棵树。
  * 日志只记命令名与状态码，绝不回显 stdout 里的 token 之类内容。
  */
-function runCnb(args: Array<string>): Promise<CliRun> {
+async function runCnb(args: Array<string>): Promise<CliRun> {
   const invocation = resolveCommandInvocation("cnb", [...args, "-v"]);
   return new Promise<CliRun>((resolve) => {
     let child: ReturnType<typeof spawn>;

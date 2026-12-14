@@ -31,9 +31,9 @@ const ARG_TOKEN = /^[\w./:=@-]+$/u;
  * 从输出文本里抽 `→ <命令>  # <说明>` 行（只解析，不判安全性）。
  * 去重按命令原文；最多 `MAX_SUGGESTIONS` 条。
  */
-export function parseCommandSuggestions(output: string): CommandSuggestion[] {
+export function parseCommandSuggestions(output: string): Array<CommandSuggestion> {
   const seen = new Set<string>();
-  const items: CommandSuggestion[] = [];
+  const items: Array<CommandSuggestion> = [];
   for (const line of output.split(/\r?\n/u)) {
     const arrow = line.indexOf("→");
     if (arrow === -1) {
@@ -105,7 +105,7 @@ export function isAllowedSuggestedCommand(
 export function collectSuggestions(
   output: string,
   options: { root: string; scripts: ReadonlySet<string> },
-): CommandSuggestion[] {
+): Array<CommandSuggestion> {
   return parseCommandSuggestions(output).filter((item) =>
     isAllowedSuggestedCommand(item.command, options),
   );

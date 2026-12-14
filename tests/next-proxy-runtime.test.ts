@@ -14,8 +14,8 @@ const ROOT = path.resolve(__dirname, "..");
 const SRC_DIR = path.join(ROOT, "src");
 
 /** 递归收集 src 下的 .ts / .tsx（测试自己数，不借 git / shell）。 */
-function sourceFiles(dir: string): string[] {
-  const out: string[] = [];
+function sourceFiles(dir: string): Array<string> {
+  const out: Array<string> = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const abs = path.join(dir, entry.name);
     if (entry.isDirectory()) {

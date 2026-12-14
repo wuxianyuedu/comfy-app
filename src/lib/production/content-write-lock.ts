@@ -22,7 +22,7 @@ import { KeyedAsyncMutex } from "~/lib/async-mutex";
 const locks = new KeyedAsyncMutex();
 
 /** 在 `projectId` 的内容写锁内执行 `fn`；返回值 / 异常原样透传。 */
-export function withProductionContentLock<T>(
+export async function withProductionContentLock<T>(
   projectId: string,
   fn: () => T | Promise<T>,
 ): Promise<T> {

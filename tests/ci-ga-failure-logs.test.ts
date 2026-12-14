@@ -28,7 +28,7 @@ const RUN_ID = "43014176820";
 const JOB = { conclusion: "failure", id: 130_501_000_674, name: "daily" };
 
 /** 一份贴 GA 真实形状的日志：group / error 注解 / 尾部。 */
-function gaLog(extra: string[] = []) {
+function gaLog(extra: Array<string> = []) {
   return [
     "2026-11-11T11:00:00.000Z ##[group]Run node scripts/affected-tests/full-suite-run.mjs",
     "node scripts/affected-tests/full-suite-run.mjs",
@@ -49,10 +49,10 @@ function res(status: number, body: unknown): Response {
 
 /** 假 fetch：jobs 端点给清单，/actions/jobs/{id}/logs 给正文，其余 404。 */
 function gaFetch(opts: { jobs?: unknown; log?: string; logStatus?: number } = {}): {
-  calls: string[];
+  calls: Array<string>;
   fetchImpl: typeof fetch;
 } {
-  const calls: string[] = [];
+  const calls: Array<string> = [];
   const fetchImpl: typeof fetch = async (input) => {
     await Promise.resolve();
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;

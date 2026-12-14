@@ -42,6 +42,7 @@ import { Button } from "~/components/ui/button";
 import { FieldLabel } from "~/components/ui/field";
 import { SelectMenu } from "~/components/ui/select-menu";
 import { Icon } from "~/components/ui/icon";
+import { omitKey } from "~/lib/omit-key";
 
 type Props = {
   /** 本入口的模型选择（#4834 统一级联）：先模式（文生视频 / 图生视频…）再选
@@ -362,13 +363,10 @@ export function VideoStudio({
 
   function setShotError(id: string, message: string | undefined) {
     setErrors((prev) => {
-      const next = { ...prev };
       if (message !== undefined && message !== "") {
-        next[id] = message;
-      } else {
-        delete next[id];
+        return { ...prev, [id]: message };
       }
-      return next;
+      return omitKey(prev, id);
     });
   }
 
@@ -376,7 +374,7 @@ export function VideoStudio({
    *
    * 安全阀走 `observeTaskUntilSettled` 的无响应看门狗（#4597）：进展帧续期，
    * 连续 30 分钟静默才触发；触发时先查任务真值对账——其实已成功就采纳产物。 */
-  function runLocalTask(shotId: string, taskId: string): Promise<GenerateClipResult> {
+  async function runLocalTask(shotId: string, taskId: string): Promise<GenerateClipResult> {
     return new Promise<GenerateClipResult>((resolve) => {
       let outputUrl: string | null = null;
       observeTaskUntilSettled({

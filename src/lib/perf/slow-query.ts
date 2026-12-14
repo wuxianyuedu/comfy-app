@@ -132,9 +132,9 @@ export function callerFromStack(stack: string | undefined): string {
 /** Minimal drizzle proxy shape (structurally matches `RemoteCallback`). */
 export type TimedProxy = (
   sql: string,
-  params: unknown[],
+  params: Array<unknown>,
   method: "run" | "all" | "values" | "get",
-) => Promise<{ rows: unknown[] }>;
+) => Promise<{ rows: Array<unknown> }>;
 
 /**
  * Wrap a DB proxy so each query is timed and slow ones emit a record.

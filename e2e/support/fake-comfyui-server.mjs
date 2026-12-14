@@ -84,7 +84,7 @@ const PNG_BYTES = Buffer.concat([
 
 /** 收完请求体（替身只看 JSON，不判长度上限）。
  * @param {import("node:http").IncomingMessage} req @returns {Promise<string>} */
-function readBody(req) {
+async function readBody(req) {
   return new Promise((resolve) => {
     /** @type {Buffer[]} */
     const chunks = [];

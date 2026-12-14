@@ -17,7 +17,7 @@ afterEach(() => {
   resetEventLoopWatchForTests();
 });
 
-async function get(): Promise<{ blocks: unknown[]; running: unknown }> {
+async function get(): Promise<{ blocks: Array<unknown>; running: unknown }> {
   const res = await GET();
   expect(res.headers.get("Cache-Control")).toBe("no-store");
   const raw: unknown = await res.json();

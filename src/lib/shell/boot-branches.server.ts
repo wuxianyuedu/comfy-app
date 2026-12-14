@@ -58,12 +58,12 @@ export function recordBootBranch(name: string, ok: boolean, detail: string): Boo
 }
 
 /** 本进程记过的全部分支结果（时间序）。 */
-export function bootBranchOutcomes(): BootBranchOutcome[] {
+export function bootBranchOutcomes(): Array<BootBranchOutcome> {
   return [...registry().outcomes.values()];
 }
 
 /** 仍处失败状态的功能分支（消息中心只提示这些）。 */
-export function failedFunctionalBootBranches(): BootBranchOutcome[] {
+export function failedFunctionalBootBranches(): Array<BootBranchOutcome> {
   return bootBranchOutcomes().filter((o) => !o.ok && FUNCTIONAL_BRANCHES.has(o.name));
 }
 
@@ -76,7 +76,7 @@ let writeChain: Promise<void> = Promise.resolve();
 /** 落盘（`run/boot-branches.json`，gitignore 的运行期目录）。返回的 promise 在
  *  **这一笔**写完（或失败）时结算；生产里是 fire-and-forget，测试要确定性
  *  就显式 await（它排在队列里，之前欠的写入也会一并完成）。 */
-export function persistBootBranches(): Promise<void> {
+export async function persistBootBranches(): Promise<void> {
   const next = writeChain.then(persistNow, persistNow);
   writeChain = next;
   return next;
@@ -92,11 +92,11 @@ async function persistNow(): Promise<void> {
 }
 
 /** 读取落盘的分支结果；文件不存在 / 坏了 = 还没记过或不可读，返回空。 */
-export async function readPersistedBootBranches(): Promise<BootBranchOutcome[]> {
+export async function readPersistedBootBranches(): Promise<Array<BootBranchOutcome>> {
   try {
     const raw: unknown = JSON.parse(await fs.readFile(BOOT_BRANCHES_FILE, "utf8"));
     const record = isRecord(raw) ? raw : {};
-    const list: unknown[] = Array.isArray(record.branches) ? record.branches : [];
+    const list: Array<unknown> = Array.isArray(record.branches) ? record.branches : [];
     return list.filter(isOutcome);
   } catch {
     return [];

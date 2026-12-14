@@ -48,7 +48,7 @@ export function decodePng(buf: Uint8Array): DecodedPng | null {
   if (channels === 0) {
     return null;
   }
-  const idat: Uint8Array[] = [];
+  const idat: Array<Uint8Array> = [];
   let pos = 8;
   while (pos + 8 <= buf.length) {
     const len = view.getUint32(pos);

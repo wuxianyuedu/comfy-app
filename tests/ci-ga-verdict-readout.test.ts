@@ -264,7 +264,7 @@ describe("上一跑的终态行不作本跑判决（ISSUE #6624）", () => {
 });
 
 describe("主流程：站内短轮询，前提不全不静默", () => {
-  const collect = (into: string[]) => (line: string) => {
+  const collect = (into: Array<string>) => (line: string) => {
     into.push(line);
   };
   const fakeFetch =
@@ -294,7 +294,7 @@ describe("主流程：站内短轮询，前提不全不静默", () => {
    * 这与「读权 403」「平台没答」同形（现场为这个绕了两跑）。先把「slug 缺席」念出来。
    * **不是前提门禁**：平台的 status GET 与 slug 无关，照样跑，退码一个字不改。 */
   it("仓库 slug 缺席 ⇒ 先把成因念出来（不拿 404 冒充读权 / 平台没答）", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: ["--pr", "3378", "--budget-ms", "1"],
       env: { ...baseEnv },
@@ -309,7 +309,7 @@ describe("主流程：站内短轮询，前提不全不静默", () => {
   });
 
   it("dry-run 不发起请求，也不冒充绿", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     expect(
       await main({
         argv: [...baseArgv, "--dry-run"],
@@ -353,7 +353,7 @@ describe("主流程：站内短轮询，前提不全不静默", () => {
   });
 
   it("pending 到预算仍没终态 ⇒ 2（GA 永不送回结论不放行）", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: [...baseArgv, ...shortBudget, "--poll-ms", "1"],
       env: baseEnv,
@@ -372,7 +372,7 @@ describe("主流程：站内短轮询，前提不全不静默", () => {
   });
 
   it("status 缺席到预算 ⇒ 2，且把「没送回」念出来", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: [...baseArgv, ...shortBudget],
       env: baseEnv,
@@ -390,7 +390,7 @@ describe("主流程：站内短轮询，前提不全不静默", () => {
     /* 现场（cnb-gri-1k8o7ekf2）：同一句「尚未跑到结论判定」连打几十行，
      * 看的人分不出自己走到 70m 预算的哪一段。未终态那一行因此与终态共用
      * 同一个读数函数 waitedLabel()，一眼就能读出「已等 Nm / 预算 Mm」。 */
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     let ticks = 0;
     const code = await main({
       argv: [...baseArgv, ...shortBudget, "--poll-ms", "1"],
@@ -419,7 +419,7 @@ describe("主流程：站内短轮询，前提不全不静默", () => {
    * 实测那 5 分半全是 GA 判据本体（GA run 执行 138–308s；收尾 job 完成→回调建档 2–8s；
    * 回调 p50 3.9s），「平台 runner 排队」是个被这句假话喂出来的结论。 */
   it("未终态·一族都还没有 ⇒ 念「回调尚未派发」，不许说「已建档 / 排队」（ISSUE #6617）", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     let ticks = 0;
     const code = await main({
       argv: [...baseArgv, ...shortBudget, "--poll-ms", "1"],
@@ -446,7 +446,7 @@ describe("主流程：站内短轮询，前提不全不静默", () => {
   });
 
   it("未终态·行在场而 state 为空 ⇒ 这一形才念「已建档」（ISSUE #6617）", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     let ticks = 0;
     await main({
       argv: [...baseArgv, ...shortBudget, "--poll-ms", "1"],
@@ -472,7 +472,7 @@ describe("主流程：站内短轮询，前提不全不静默", () => {
    * 33s 就收工，而 GA 那跑还在跑。本单**不摘行**（会改掉 #6477 那一族契约），改为把这件事
    * 说出来并给出唯一有效的动作（换 tip）。判决与退码一个字不改。 */
   it("未终态·行比本跑还老 ⇒ 说一次「可能是上一跑的结论」，退码不变（ISSUE #6624）", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const start = Date.parse("2026-12-12T13:46:40Z");
     let ticks = 0;
     const code = await main({
@@ -499,7 +499,7 @@ describe("主流程：站内短轮询，前提不全不静默", () => {
    * 行」，L26 起 pending、L40 落 error，而归属两枚证据在 PR 档都读不到（记录 403、日志骨架）⇒
    * 旧处置是退 2「绿红未知」，可 GA 早判了红（run 48996997293 / test-gates 固定结构用例）。 */
   it("第一眼的确没有行、后来才落终态 ⇒ 认定本跑、折红退 1（ISSUE #6627）", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const sn = "cnb-0op-1k9l00000";
     const rowAt = {
       context: CTX,
@@ -533,7 +533,7 @@ describe("主流程：站内短轮询，前提不全不静默", () => {
   });
 
   it("--json 给机器可读的一行结论", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     await main({
       argv: [...baseArgv, "--json"],
       env: baseEnv,
@@ -712,7 +712,7 @@ describe("开跑前取证：推送镜像失败就别再等 GA 结论（ISSUE #58
   /** 假执行者只吃第二个入参（参数表）；`_cmd` 显式占位，签名与 `ExecResult` 那族对齐。 */
   const fakeRunner =
     (text: string, stageStatus = "error") =>
-    (_cmd: string, args: string[]) => {
+    (_cmd: string, args: Array<string>) => {
       const joined = args.join(" ");
       const out = (payload: unknown) => ({
         error: null,
@@ -754,7 +754,7 @@ describe("开跑前取证：推送镜像失败就别再等 GA 结论（ISSUE #58
     };
 
   it("镜像格念得出失败形状（egress）⇒ 一秒不轮询，exit 2 并把上游原因念出来", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: baseArgv,
       env: baseEnv,
@@ -771,7 +771,7 @@ describe("开跑前取证：推送镜像失败就别再等 GA 结论（ISSUE #58
   });
 
   it("镜像格明确念过「已推 + 已派发」⇒ 照旧轮询，不提前收工", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: baseArgv,
       env: baseEnv,
@@ -794,7 +794,7 @@ describe("开跑前取证：推送镜像失败就别再等 GA 结论（ISSUE #58
   });
 
   it("取证读不到（列表没答 / 没有本 PR 的构建）⇒ 照旧等，不退化成红", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: baseArgv,
       env: baseEnv,
@@ -816,8 +816,11 @@ describe("开跑前取证：推送镜像失败就别再等 GA 结论（ISSUE #58
 
   it("显式给 run=null / 带 --skip-evidence ⇒ 不取证（本地自查与老行为）", async () => {
     /** 两档都跑一遍：`Promise.all` 而不是 for-await —— 轮询本就与并行无关，两档互不依赖。 */
-    const runOne = async (io: { argv: string[]; run: ReturnType<typeof fakeRunner> | null }) => {
-      const lines: string[] = [];
+    const runOne = async (io: {
+      argv: Array<string>;
+      run: ReturnType<typeof fakeRunner> | null;
+    }) => {
+      const lines: Array<string> = [];
       const code = await main({
         env: baseEnv,
         fetchImpl: (_url: string, _init: unknown) =>
@@ -846,7 +849,7 @@ describe("开跑前取证：推送镜像失败就别再等 GA 结论（ISSUE #58
 });
 
 describe("判红时补「错误日志怎么取」的指针（只读，不改退码）", () => {
-  const collect = (into: string[]) => (line: string) => {
+  const collect = (into: Array<string>) => (line: string) => {
     into.push(line);
   };
   const fakeFetch =
@@ -883,7 +886,7 @@ describe("判红时补「错误日志怎么取」的指针（只读，不改退�
   });
 
   it("明确判红 ⇒ 退 1 且把提示念出来", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: baseArgv,
       env: baseEnv,
@@ -896,7 +899,7 @@ describe("判红时补「错误日志怎么取」的指针（只读，不改退�
   });
 
   it("绿 / 没判过都不给提示（不把「没判过」读成「有日志可取」）", async () => {
-    const greenLines: string[] = [];
+    const greenLines: Array<string> = [];
     expect(
       await main({
         argv: baseArgv,
@@ -906,7 +909,7 @@ describe("判红时补「错误日志怎么取」的指针（只读，不改退�
       }),
     ).toBe(0);
     expect(greenLines.join("\n")).not.toContain("错误日志怎么取");
-    const pendingLines: string[] = [];
+    const pendingLines: Array<string> = [];
     expect(
       await main({
         argv: [...baseArgv, ...shortBudget, "--poll-ms", "1"],
@@ -921,7 +924,7 @@ describe("判红时补「错误日志怎么取」的指针（只读，不改退�
   });
 
   it("--json 仍只给一行机器读数，判红也不夹提示", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: [...baseArgv, "--json"],
       env: baseEnv,
@@ -935,7 +938,7 @@ describe("判红时补「错误日志怎么取」的指针（只读，不改退�
   });
 
   it("前提不全也不刷提示（连 PR 号都没有，不拼半条命令）", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     expect(await main({ argv: [], env: {}, log: collect(lines) })).toBe(2);
     expect(lines.join("\n")).not.toContain("错误日志怎么取");
   });
@@ -957,17 +960,18 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
     ...over,
   });
   /** 假执行者：`get-build-logs --event api_trigger_ga_verdict` 回 sn → sha 的表。 */
-  const ownersRunner = (owners: Record<string, string>) => (_cmd: string, _args: string[]) => ({
-    error: null,
-    status: 0,
-    stderr: "",
-    stdout: JSON.stringify({
-      data: {
-        data: Object.entries(owners).map(([sn, sha]) => ({ sha, sn })),
-        hasMore: false,
-      },
-    }),
-  });
+  const ownersRunner =
+    (owners: Record<string, string>) => (_cmd: string, _args: Array<string>) => ({
+      error: null,
+      status: 0,
+      stderr: "",
+      stdout: JSON.stringify({
+        data: {
+          data: Object.entries(owners).map(([sn, sha]) => ({ sha, sn })),
+          hasMore: false,
+        },
+      }),
+    });
 
   it("解析器：从 target_url 认构建号", () => {
     expect(snOfTargetUrl(`https://cnb.cool/o/r/-/build/logs/${snOf(1)}#001`)).toBe(snOf(1));
@@ -1004,9 +1008,9 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
    * 别人的旧判决记成本跑的结论。平台支持按构建号定向查，主路换成它。 */
   it("归属主路：按构建号定向查（--sn）拿得到 sha，且不再翻列表", () => {
     /** 记下每一次调用，用来证明定向查那一环真的走了 `--sn`。 */
-    const calls: string[][] = [];
-    const onlySn = (args: string[]) => args.includes("--sn") && args.includes(snOf(1));
-    const exec = (_cmd: string, args: string[]) => {
+    const calls: Array<Array<string>> = [];
+    const onlySn = (args: Array<string>) => args.includes("--sn") && args.includes(snOf(1));
+    const exec = (_cmd: string, args: Array<string>) => {
       calls.push(args);
       return {
         error: null,
@@ -1029,9 +1033,9 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
   });
 
   it("定向查没答才退回翻页（老路径逐字保留）", () => {
-    const calls: string[][] = [];
+    const calls: Array<Array<string>> = [];
     /* 定向查（带 `--sn`）一律空答 —— 模拟平台不认这个口径 / 那一刻没这条记录。 */
-    const listOnly = (_cmd: string, args: string[]) => {
+    const listOnly = (_cmd: string, args: Array<string>) => {
       calls.push(args);
       const hit = args.includes("--sn") ? [] : [{ sha: MERGE_SHA, sn: snOf(1) }];
       return {
@@ -1198,7 +1202,7 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
   });
 
   it("主流程：#6237 现场 —— 平台只有别人 sha 那笔 failure，到预算 ⇒ 2（不是 1）", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     let n = 0;
     const code = await main({
       argv: ["--pr", "6237", "--repo", "moon-read/comfy-app-t3", "--budget-ms", "1"],
@@ -1220,7 +1224,7 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
   });
 
   it("主流程：本跑那笔在 ⇒ 照常折退码（--sha 大小写不敏感）", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: ["--pr", "6241", "--repo", "moon-read/comfy-app-t3", "--sha", MERGE_SHA.toUpperCase()],
       env: { CNB_TOKEN: "t" },
@@ -1245,7 +1249,7 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
    * 不再念「补读权」（PR 事件上没有开关可改，#2551）。
    * 「照旧入账」那条安全边际没有消失，它退到本跑 sha 也取不到的那一形（见下一组）。 */
   it("归属表读不到（cnb 不可用）⇒ 认不出是谁的，退 2 而不是折红", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     let polls = 0;
     const code = await main({
       argv: ["--pr", "6237", "--repo", "moon-read/comfy-app-t3", "--sha", OTHER_SHA],
@@ -1329,14 +1333,14 @@ describe("判红时念得出「这条红是谁的」（ISSUE #6369）", () => {
   });
 
   it("主流程判红 ⇒ 归属读数与取日志指针一起念出来", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: ["--pr", "6365", "--repo", "moon-read/comfy-app-t3", "--sha", MERGE_SHA],
       env: { CNB_TOKEN: "t" },
       fetchImpl: fakeFetch({ data: [row()] }),
       /* 归户**认得出**（#6372 第三跑起：认不出的那一档退 2，不再折红）——
        * 这条 build 的 `target_url` 里那串 sn 必须能从平台读回它绑的 sha。 */
-      run: (_cmd: string, args: string[]) => ({
+      run: (_cmd: string, args: Array<string>) => ({
         error: null,
         status: 0,
         stderr: "",
@@ -1358,7 +1362,7 @@ describe("判红时念得出「这条红是谁的」（ISSUE #6369）", () => {
   it("--json 仍只给一行机器读数：归属散文不掺进去", async () => {
     /* 归属链自己的读数是**日志**、不是结论行：`--json` 的契约（一行机器读数）由上面
      * 那组老用例守着，这里只判「新加的归属散文没有被塞进机器读数那一行」。 */
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     await main({
       argv: [
         "--pr",
@@ -1400,14 +1404,15 @@ describe("看见的回调一笔都不是本跑 ⇒ 提前收工，不是红（IS
     ...over,
   });
   /** 归属链的假执行者：按 sn 回那笔 build 绑的 sha（形状照平台的 `-v` 信封）。 */
-  const ownersRunner = (owners: Record<string, string>) => (_cmd: string, _args: string[]) => ({
-    error: null,
-    status: 0,
-    stderr: "",
-    stdout: JSON.stringify({
-      data: { data: Object.entries(owners).map(([sn, sha]) => ({ sha, sn })), hasMore: false },
-    }),
-  });
+  const ownersRunner =
+    (owners: Record<string, string>) => (_cmd: string, _args: Array<string>) => ({
+      error: null,
+      status: 0,
+      stderr: "",
+      stdout: JSON.stringify({
+        data: { data: Object.entries(owners).map(([sn, sha]) => ({ sha, sn })), hasMore: false },
+      }),
+    });
 
   it("onlyOthersRun：一笔都认不出 sha ⇒ 不算「只属于别人」（证据不全不作恶）", () => {
     expect(onlyOthersRun({ present: false, others: [] })).toBe(false);
@@ -1440,7 +1445,7 @@ describe("看见的回调一笔都不是本跑 ⇒ 提前收工，不是红（IS
   });
 
   it("主流程：#6365 现场 —— 只有别人 sha 那笔 failure ⇒ 一秒不轮询，exit 2 并念出是哪一笔", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     let fetched = 0;
     const code = await main({
       argv: ["--pr", "6365", "--repo", "moon-read/comfy-app-t3", "--sha", MERGE_SHA],
@@ -1467,7 +1472,7 @@ describe("看见的回调一笔都不是本跑 ⇒ 提前收工，不是红（IS
   });
 
   it("主流程：别人那笔 + 本跑那笔并存 ⇒ 照常折本跑的退码", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: ["--pr", "6372", "--repo", "moon-read/comfy-app-t3", "--sha", MERGE_SHA],
       env: { CNB_TOKEN: "t" },
@@ -1485,7 +1490,7 @@ describe("看见的回调一笔都不是本跑 ⇒ 提前收工，不是红（IS
   });
 
   it("--json 仍只给一行机器读数（第四档读数不掺散文）", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     await main({
       argv: [
         "--pr",
@@ -1535,13 +1540,13 @@ describe("预合并 sha 取自应答信封（#6372：--sha 与平台注入都取
     Promise.resolve({ json: () => Promise.resolve(payload), ok: true, status: 200 });
 
   it("本跑那笔（归户认得出绑的就是信封 sha）⇒ 照常判红，不被当成别人", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       /* 不给 `--sha`、env 里也没有 —— 与 CI 那一格逐字同形。 */
       argv: ["--pr", "6372", "--repo", "moon-read/comfy-app-t3"],
       env: { CNB_TOKEN: "t" },
       fetchImpl: fakeFetch(envelope(1)),
-      run: (_cmd: string, args: string[]) => ({
+      run: (_cmd: string, args: Array<string>) => ({
         error: null,
         status: 0,
         stderr: "",
@@ -1560,7 +1565,7 @@ describe("预合并 sha 取自应答信封（#6372：--sha 与平台注入都取
   });
 
   it("归户认得出、但那笔绑的是别人的 sha ⇒ 提前收工 exit 2", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     let polls = 0;
     const code = await main({
       argv: ["--pr", "6372", "--repo", "moon-read/comfy-app-t3"],
@@ -1569,7 +1574,7 @@ describe("预合并 sha 取自应答信封（#6372：--sha 与平台注入都取
         polls += 1;
         return fakeFetch(envelope(1))(url, init);
       },
-      run: (_cmd: string, args: string[]) => ({
+      run: (_cmd: string, args: Array<string>) => ({
         error: null,
         status: 0,
         stderr: "",
@@ -1623,7 +1628,7 @@ describe("归属链两环都读不到时，读不出来 ≠ 它是本跑的（#6
      *   · #6477：可那一改把**终态**那一档也拖住了（现场 PR #6466 的 `error` 读了 70m）。
      *     本笔已是终态 ⇒ 等的只可能是归属读数，而 403 下那一份**结构性**到不了
      *     ⇒ 回到一眼收工。退码一个字没变（2），「不许折红」那三条断言也一字未动。 */
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     let polls = 0;
     const code = await main({
       argv: [
@@ -1661,7 +1666,7 @@ describe("归属链两环都读不到时，读不出来 ≠ 它是本跑的（#6
     /* `cnb-m8e-1k9ba2upc` 现场：`state=pending`（回调 build 还在跑、GA 结论在路上），
      * 而这一档当时一看认不出就收工退 2 —— 等于用「我没读权」替 GA 抢答，而它随后
      * 就把 `success` 送回来了（`cnb-aag-1k9baanci`）。没终态 = 还有得等。 */
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     let polls = 0;
     const code = await main({
       argv: ["--pr", "6372", "--repo", "moon-read/comfy-app-t3", "--budget-ms", "1200"],
@@ -1716,7 +1721,7 @@ describe("归属链两环都读不到时，读不出来 ≠ 它是本跑的（#6
   });
 
   it("--json 仍只给一行机器读数，这一档也不掺散文", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: [
         "--pr",
@@ -1749,7 +1754,7 @@ describe("归属链两环都读不到时，读不出来 ≠ 它是本跑的（#6
     /* 现场读数：`回调 build=cnb-aag-1k9baanci · state=pending · 绑 sha=(未标)` ⇒ 4m 收工，
      * 而那一笔三秒后就 `success`。归属读权等不来，结论等得来 —— 所以这里等到的
      * 终态必须被读出来（退 0 / 日志写「绿」），而不是继续退 2。 */
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const states = ["pending", "pending", "success"];
     let polls = 0;
     const code = await main({
@@ -1797,7 +1802,7 @@ describe("归属链两环都读不到时，读不出来 ≠ 它是本跑的（#6
 
   it("终态 success + 认不出归属 ⇒ 仍判绿，不拿读不到的读权拦已到的结论", async () => {
     /* GA 自己把绿送到了；归属只说明「查不到这条 status 属于哪一跑」，不说明绿不成立。 */
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: ["--pr", "6372", "--repo", "moon-read/comfy-app-t3"],
       env: { CNB_TOKEN: "t" },
@@ -1829,7 +1834,7 @@ describe("归属链两环都读不到时，读不出来 ≠ 它是本跑的（#6
      *     （PR #6466 · `cnb-tvv-1k9fpk6im`）本笔从第一眼就是 `error`，却按「还没判完」
      *     读了 70m。本笔已是终态时，等的只可能是归属读数，而 403 下那一份结构性到不了。
      * ⇒ 现在收工，话术说清成因（`ownersDeniedLines` 末行也同步改掉了「走满预算」）。 */
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     let polls = 0;
     const code = await main({
       argv: [
@@ -1888,7 +1893,7 @@ describe("「认不出归属」只对问过平台、且本笔已报终态的那�
   const fakeFetch = (payload: unknown) => (_url: string, _init: unknown) =>
     Promise.resolve({ json: () => Promise.resolve(payload), ok: true, status: 200 });
   /** 归属链两环**都答了空**：这才是现场那一形（没答 ≠ 没问）。 */
-  const emptyAnswer = (_cmd: string, _args: string[]) => ({
+  const emptyAnswer = (_cmd: string, _args: Array<string>) => ({
     error: null,
     status: 0,
     stderr: "",
@@ -1896,7 +1901,7 @@ describe("「认不出归属」只对问过平台、且本笔已报终态的那�
   });
 
   it("本跑那笔是 pending、归属链问过没答 ⇒ 继续等（不再一秒收工、不念「认不出」）", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     let polls = 0;
     const code = await main({
       argv: [
@@ -1952,7 +1957,7 @@ describe("「认不出归属」只对问过平台、且本笔已报终态的那�
   });
 
   it("--json 仍只给一行机器读数（这一档不掺散文）", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: [
         "--pr",
@@ -2000,7 +2005,7 @@ describe("回调自己带的 sha 就能认亲：不必绕道 target_url（ISSUE 
   const fakeFetch = (payload: unknown) => (_url: string, _init: unknown) =>
     Promise.resolve({ json: () => Promise.resolve(payload), ok: true, status: 200 });
   /** 假执行者：只认 `--sha <本跑预合并 sha>` 那一次枚举，其余（定向查 / 翻页）答空。 */
-  const byShaRunner = (record: Record<string, unknown>) => (_cmd: string, args: string[]) => {
+  const byShaRunner = (record: Record<string, unknown>) => (_cmd: string, args: Array<string>) => {
     const narrowed = args.includes("--sha");
     return {
       error: null,
@@ -2037,7 +2042,7 @@ describe("回调自己带的 sha 就能认亲：不必绕道 target_url（ISSUE 
   });
 
   it("没给本跑 sha ⇒ 这一环不发请求（不缺证据也不编证据）", () => {
-    const seen: string[][] = [];
+    const seen: Array<Array<string>> = [];
     const owners = readCallbackOwners({
       run: (_cmd, args) => {
         seen.push(args);
@@ -2056,7 +2061,7 @@ describe("回调自己带的 sha 就能认亲：不必绕道 target_url（ISSUE 
   });
 
   it("主流程：#6436 现场 —— 没有 target_url 也读得出本跑那笔 failure ⇒ 退 1，不再念「没判过」", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     let polls = 0;
     const code = await main({
       argv: ["--pr", "6436", "--repo", "moon-read/comfy-app-t3", "--skip-evidence"],
@@ -2087,7 +2092,7 @@ describe("回调自己带的 sha 就能认亲：不必绕道 target_url（ISSUE 
    * 因此把它踢出归属表 —— 踢出去就退回「证据缺席 ⇒ 照旧入账」，一串别人的号反而
    * 变成折红的理由。收窄在前、认亲在后。 */
   it("主流程：枚举命中的那笔自报了别的号 ⇒ 仍按「本跑」入账（收窄在前、认亲在后）", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     let polls = 0;
     const code = await main({
       argv: [
@@ -2150,7 +2155,7 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
     ...over,
   });
   /** 回调 build 自己的日志那一格（现场原话，ANSI 上色照抄）。 */
-  const callbackLog = (pr: string, sha: string) => (cmd: string, args: string[]) => {
+  const callbackLog = (pr: string, sha: string) => (cmd: string, args: Array<string>) => {
     if (cmd !== "cnb" || !args.includes("get-build-stage")) {
       return { error: null, status: 1, stderr: "403 Forbidden", stdout: "" };
     }
@@ -2178,10 +2183,14 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
    * @param {{lookupStatus?: number, named: string[], stage0: string[]}} io 两格各回什么
    * @returns {{calls: string[], run: (cmd: string, args: string[]) => unknown}} 执行者与调用记录
    */
-  const twoStages = (io: { lookupStatus?: number; named: string[]; stage0: string[] }) => {
-    const calls: string[] = [];
+  const twoStages = (io: {
+    lookupStatus?: number;
+    named: Array<string>;
+    stage0: Array<string>;
+  }) => {
+    const calls: Array<string> = [];
     const lookupStatus = io.lookupStatus ?? 200;
-    const run = (cmd: string, args: string[]) => {
+    const run = (cmd: string, args: Array<string>) => {
       calls.push(`${cmd} ${args.join(" ")}`);
       if (args.includes("get-build-status")) {
         return lookupStatus === 403
@@ -2211,7 +2220,7 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
   };
 
   /** 三环全被读权挡回来（403）—— 现场那一形。 */
-  const forbidden = (_cmd: string, _args: string[]) => ({
+  const forbidden = (_cmd: string, _args: Array<string>) => ({
     error: null,
     status: 1,
     stderr: "errcode 10025 / status: 403 Forbidden: missing scope repo-cnb-history:r",
@@ -2241,8 +2250,8 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
      * `cnb-p79-1k9gb2o1o` 那一跑就是读到了 `Prepare` 的回显）。
      *
      * 这一条钉住的是「回落之后照旧读得到」：403 不是结论，判据一个字没松。 */
-    const seen: string[] = [];
-    const spy = (cmd: string, args: string[]) => {
+    const seen: Array<string> = [];
+    const spy = (cmd: string, args: Array<string>) => {
       seen.push(args[1] ?? "");
       return cmd === "cnb" && args[1] === "get-build-status"
         ? { error: null, status: 1, stderr: "403 Forbidden", stdout: "" }
@@ -2436,7 +2445,7 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
   });
 
   it("主流程：终态 error + 三环 403 + status 没自报身份 ⇒ 收工退 2（ISSUE #6477：终态不再走满预算）", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     let polls = 0;
     const code = await main({
       argv: [
@@ -2486,7 +2495,7 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
    * 归属证据被永久判死。缓存只该缓存**认出来了的那一份**：没认出来就下一眼重读。
    * 退码一个字不改（认不出仍是 `2`）。 */
   it("自报身份第一眼没认出来 ⇒ 下一眼重读，认出来就认得出本跑（#6493 现场）", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     let reads = 0;
     let polls = 0;
     const code = await main({
@@ -2515,7 +2524,7 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
       log: (line) => lines.push(line),
       /* 第一眼（含它内部的两次探测）：那条格还是骨架；**第二眼**才写上去 —— 就是现场
        * 「读的时候回调还在排队、读完它才落盘」那一刻。 */
-      run: (cmd: string, args: string[]) => {
+      run: (cmd: string, args: Array<string>) => {
         if (!args.includes("get-build-stage")) {
           return forbidden(cmd, args);
         }
@@ -2542,7 +2551,7 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
    * 的 L19/L22/L25/L29 与 `cnb-e0q-1k9lgth8r` 的 L17/L20/L23/L27/L30/L33）。修的是**说**，
    * 不是**读** —— #6490 / #6500 的缓存规则（骨架不落缓存、下一眼重读）必须一字不动。 */
   it("同形态的自报身份读数只念一次，但每眼照样重读（ISSUE #6636）", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     let reads = 0;
     const code = await main({
       argv: [
@@ -2563,7 +2572,7 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
       fetchImpl: (url: string, init: unknown) =>
         fakeFetch({ statuses: [described("pending")] })(url, init),
       log: (line) => lines.push(line),
-      run: (cmd: string, args: string[]) => {
+      run: (cmd: string, args: Array<string>) => {
         if (!args.includes("get-build-stage")) {
           return forbidden(cmd, args);
         }
@@ -2587,7 +2596,7 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
   });
 
   it("形态变了要说第二次（骨架 → 认出身份，读者看得见那次转折）（ISSUE #6636）", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     let polls = 0;
     const code = await main({
       argv: [
@@ -2609,7 +2618,7 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
         return fakeFetch({ statuses: [described(polls === 1 ? "pending" : "failure")] })(url, init);
       },
       log: (line) => lines.push(line),
-      run: (cmd: string, args: string[]) => {
+      run: (cmd: string, args: Array<string>) => {
         if (!args.includes("get-build-stage")) {
           return forbidden(cmd, args);
         }
@@ -2634,7 +2643,7 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
   });
 
   it("主流程：status 自报了本跑身份 ⇒ 三环全 403 也照样读出本跑的判决", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: ["--pr", "6432", "--repo", "moon-read/comfy-app-t3", "--skip-evidence"],
       env: { CNB_TOKEN: "t" },
@@ -2642,7 +2651,7 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
         fakeFetch({ statuses: [described("failure")] })(url, init),
       log: (line) => lines.push(line),
       /* 三环全 403，但回调 build 自己的日志读得到（`repo-cnb-trigger:r` 那一枚）。 */
-      run: (cmd: string, args: string[]) =>
+      run: (cmd: string, args: Array<string>) =>
         args.includes("get-build-stage")
           ? callbackLog("6432", MERGE_SHA)(cmd, args)
           : forbidden(cmd, args),
@@ -2657,7 +2666,7 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
   });
 
   it("--json 仍只给一行机器读数（这一档不掺散文）", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: [
         "--pr",
@@ -2780,7 +2789,7 @@ describe("执行者不在场 ≠ 平台没答：这一格根本没有 `cnb` CLI�
       deniedOut: out,
       log: () => undefined,
       mergeSha: MERGE_SHA,
-      run: (_cmd: string, _args: string[]) => ({
+      run: (_cmd: string, _args: Array<string>) => ({
         error: null,
         status: 1,
         stderr: "status: 403 Forbidden: missing scope repo-cnb-history:r",
@@ -2808,7 +2817,7 @@ describe("执行者不在场 ≠ 平台没答：这一格根本没有 `cnb` CLI�
   });
 
   it("主流程：执行者缺席 + 终态认不出 ⇒ 话术指向装工具，退码仍是 2", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: [
         "--pr",
@@ -2838,7 +2847,7 @@ describe("执行者不在场 ≠ 平台没答：这一格根本没有 `cnb` CLI�
   });
 
   it("主流程：开跑前取证念出执行者缺席（不是「平台没答」）", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: [
         "--pr",
@@ -2910,7 +2919,7 @@ describe("执行者不在场时，回读格不能拿「没钱 / 没答」冒充�
   it("主流程：归属表非空也确实认不出时，话术仍落「没有 cnb」而不是「补读权」", async () => {
     /* 现场那一形：归属链在环 1 / 环 3 上先认出了一笔（表非空），才在环 2 上撞到
      * `ENOENT`。旧的 `ownerDenied.has(ABSENT_MARK) && owners.size === 0` 于是整条落空。 */
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: [
         "--pr",
@@ -2970,7 +2979,7 @@ describe("终态却读不出归属 ⇒ 提前收工，别把 70m 预算走满（
   });
 
   it("403 全程挡回来 + 终态 ⇒ 一眼收工（不退化成 70m 空转），退码仍是 2", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: [
         "--pr",
@@ -2997,7 +3006,7 @@ describe("终态却读不出归属 ⇒ 提前收工，别把 70m 预算走满（
   });
 
   it("执行者缺席 + 终态 ⇒ 同样收工（结构性读不到不是「还没等到」）", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: [
         "--pr",
@@ -3021,7 +3030,7 @@ describe("终态却读不出归属 ⇒ 提前收工，别把 70m 预算走满（
   });
 
   it("本笔仍是 pending ⇒ 照旧等（收工只管终态，不拿「读不出来」替 GA 抢答）", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: [
         "--pr",
@@ -3153,7 +3162,7 @@ describe("认出了归属、只是记录里没有 sha ⇒ 不念「来路不明�
   });
 
   it("回读格现场：认得出缺 sha ⇒ 一眼收工、念对成因，不念「认不出归属」", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: [
         "--pr",
@@ -3277,7 +3286,7 @@ describe("看见的那一笔认得出是别的跑的 ⇒ 不念「认不出归�
   });
 
   it("回读格现场：认得出是别的跑的 ⇒ 一眼收工、念对成因", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: [
         "--pr",
@@ -3368,7 +3377,7 @@ describe("终态读数不许被念成「未终态」（ISSUE #6477 线上复核�
   });
 
   it("终态 + 403 ⇒ 收工，且终局那句念「已是终态」而不是「还没判完」", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: [
         "--pr",
@@ -3399,9 +3408,9 @@ describe("终态读数不许被念成「未终态」（ISSUE #6477 线上复核�
   it("终态 + 归属表非空（认出了别的笔）⇒ 同样收工（收工口不挂在「表全空」上）", async () => {
     /* 现场那一跑正是这一形：环 1 / 环 3 先认出了一笔 → `unverified` 与
      * `unrecognizedTerminal` 都恒假 → 上一版的收工口一条都接不上。 */
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const ownerSn = "cnb-other-1k9fuu000";
-    const exec = (_cmd: string, args: string[]) => {
+    const exec = (_cmd: string, args: Array<string>) => {
       if (args[1] === "get-build-logs" && args.includes("--sn") && args.includes(ownerSn)) {
         return {
           error: null,
@@ -3554,9 +3563,13 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
      * @param {{lookupStatus?: number, selfLine?: string, stage0?: string[]}} io 两格的读数
      * @returns {(cmd: string, args: string[]) => unknown} 假执行者
      */
-    const twoStages = (io: { lookupStatus?: number; selfLine?: string; stage0?: string[] }) => {
+    const twoStages = (io: {
+      lookupStatus?: number;
+      selfLine?: string;
+      stage0?: Array<string>;
+    }) => {
       const lookupStatus = io.lookupStatus ?? 200;
-      return (_cmd: string, args: string[]) => {
+      return (_cmd: string, args: Array<string>) => {
         if (args.includes("get-build-status")) {
           return lookupStatus === 403
             ? { error: null, status: 1, stderr: "403 Forbidden", stdout: "" }
@@ -3623,7 +3636,7 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
    * 判据只该认「认出身份」这一件事：两份都认不出时留行数多的那一份。 */
   it("第一格认得出、第二格只是带了空 content ⇒ 认第一格（#6492 现场）", () => {
     const selfLine = `[ga-verdict] callback self sha=${MERGE_SHA} pr=6492`;
-    const run = (_cmd: string, args: string[]) => {
+    const run = (_cmd: string, args: Array<string>) => {
       if (args.includes("get-build-status")) {
         return {
           error: null,
@@ -3677,7 +3690,7 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
   it("两读同一格、第一次有正文 ⇒ 认第一次（#6499 现场）", () => {
     const selfLine = `[ga-verdict] callback self sha=${MERGE_SHA} pr=6499`;
     let stageReads = 0;
-    const run = (_cmd: string, args: string[]) => {
+    const run = (_cmd: string, args: Array<string>) => {
       if (args.includes("get-build-status")) {
         return { error: null, status: 1, stderr: "403 Forbidden", stdout: "" };
       }
@@ -3715,8 +3728,8 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
    * （`GA_CALLBACK_SHA`），在「还没跑到」这一档下一步是再等一眼。
    */
   it("判定格还没跑到（骨架 + 格名 GA 结论判定）⇒ 不再问一遍结构（#6500）", () => {
-    const calls: string[][] = [];
-    const run = (_cmd: string, args: string[]) => {
+    const calls: Array<Array<string>> = [];
+    const run = (_cmd: string, args: Array<string>) => {
       calls.push(args);
       /* 平台答了这一格、也答了它的名字，只是还没写正文。 */
       return {
@@ -3726,7 +3739,7 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
         stdout: JSON.stringify({ data: { duration: 0, id: "stage-0", name: CALLBACK_STAGE_NAME } }),
       };
     };
-    const seen: { stageName?: string }[] = [];
+    const seen: Array<{ stageName?: string }> = [];
     const reading = identityReadingOfCallbackLog(run, "moon-read/x", sn, {
       probe: (one) => seen.push(one),
     });
@@ -3749,7 +3762,7 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
   it("判定格先回骨架、后回正文 ⇒ 第二眼要认得出（骨架不落缓存，#6500）", async () => {
     const mergeSha = `6396d538${"c".repeat(32)}`;
     let stageReads = 0;
-    const run = (_cmd: string, args: string[]) => {
+    const run = (_cmd: string, args: Array<string>) => {
       if (args.includes("get-build-status")) {
         return {
           error: null,
@@ -3780,7 +3793,7 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
       return { error: null, status: 0, stderr: "", stdout: JSON.stringify({ data }) };
     };
     let eyes = 0;
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     /* 时钟：前两眼在预算内，第三眼到顶 —— 轮询链跑三眼就收工，退码仍是 2（fail-closed）。 */
     const now = () => {
       eyes += 1;
@@ -3845,7 +3858,7 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
   it("回调已经落终态、那一格还是骨架 ⇒ 收工之前再读一眼（#6510 / #6499 现场）", async () => {
     const mergeSha = `6396d538${"c".repeat(32)}`;
     let skels = 0;
-    const run = (_cmd: string, args: string[]) => {
+    const run = (_cmd: string, args: Array<string>) => {
       if (!args.includes("get-build-stage")) {
         return { error: null, status: 1, stderr: "403 Forbidden", stdout: "" };
       }
@@ -3862,7 +3875,7 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
             };
       return { error: null, status: 0, stderr: "", stdout: JSON.stringify({ data }) };
     };
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: [
         "--pr",
@@ -3909,7 +3922,7 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
   it("终态之后那一读**只读一次**：仍是骨架也不反复读（#6510）", async () => {
     const mergeSha = `6396d538${"c".repeat(32)}`;
     let stageReads = 0;
-    const run = (_cmd: string, args: string[]) => {
+    const run = (_cmd: string, args: Array<string>) => {
       if (!args.includes("get-build-stage")) {
         return { error: null, status: 1, stderr: "403 Forbidden", stdout: "" };
       }
@@ -3961,7 +3974,7 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
   it("认得出身份时不再重读（收益为零的那一读不做，#6510）", async () => {
     const mergeSha = `6396d538${"c".repeat(32)}`;
     let stageReads = 0;
-    const run = (_cmd: string, args: string[]) => {
+    const run = (_cmd: string, args: Array<string>) => {
       if (!args.includes("get-build-stage")) {
         return { error: null, status: 1, stderr: "403 Forbidden", stdout: "" };
       }
@@ -4037,9 +4050,9 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
   it("终态后那一读先等一拍（pollMs）再读，并把等了几秒念出来（#6519）", async () => {
     const mergeSha = `6396d538${"d".repeat(32)}`;
     /** 这一跑里每一次「等」的毫秒数（收工那一格也要看得见）。 */
-    const slept: number[] = [];
+    const slept: Array<number> = [];
     let stageReads = 0;
-    const run = (_cmd: string, args: string[]) => {
+    const run = (_cmd: string, args: Array<string>) => {
       if (!args.includes("get-build-stage")) {
         return { error: null, status: 1, stderr: "403 Forbidden", stdout: "" };
       }
@@ -4055,7 +4068,7 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
             };
       return { error: null, status: 0, stderr: "", stdout: JSON.stringify({ data }) };
     };
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: [
         "--pr",
@@ -4108,7 +4121,7 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
 
   it("终态后那一读等 0 毫秒时也念出来（预算余量不够这一档，#6519）", async () => {
     const mergeSha = `6396d538${"e".repeat(32)}`;
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: [
         "--pr",
@@ -4135,7 +4148,7 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
       }),
       log: (line) => lines.push(line),
       sleep: () => undefined,
-      run: (_cmd: string, args: string[]) => {
+      run: (_cmd: string, args: Array<string>) => {
         if (!args.includes("get-build-stage")) {
           return { error: null, status: 1, stderr: "403 Forbidden", stdout: "" };
         }
@@ -4207,7 +4220,7 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
     /* 老出口一个字不改：认不出仍是空读数（既有调用方的契约）。 */
     expect(identityOfCallbackLog(denied, "moon-read/x", sn)).toEqual({ pr: "", sha: "" });
     /* 认出来了就报 (read) —— 这一档不进任何「缺席」话术。 */
-    const replied = (_cmd: string, args: string[]) => {
+    const replied = (_cmd: string, args: Array<string>) => {
       if (!args.includes("get-build-stage")) {
         return { error: null, status: 1, stderr: "403 Forbidden", stdout: "" };
       }
@@ -4321,7 +4334,7 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
    * 被缓存了，于是后面几眼（那一笔已经跑完、日志已落地）拿到的还是第一眼那份骨架 ——
    * 那一笔的正确自报行永远读不到。骨架是**暂时**读数，不是这一笔的结论。 */
   it("identityReadingOf：`(no-content)` 不进缓存，下一眼能读到就不再是骨架（ISSUE #6490）", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     let stageReads = 0;
     const code = await main({
       argv: [
@@ -4341,7 +4354,7 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
       fetchImpl: (url: string, init: unknown) => fakeFetch({ data: [row()] })(url, init),
       log: (line) => lines.push(line),
       /* 归属链三环 403；`get-build-stage` 第一眼回骨架，之后回真正的自报行。 */
-      run: (_cmd: string, args: string[]) => {
+      run: (_cmd: string, args: Array<string>) => {
         if (!args.includes("get-build-stage")) {
           return { error: null, status: 1, stderr: "403 Forbidden", stdout: "" };
         }
@@ -4377,14 +4390,14 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
    * 它。两条都空才落 `(no-content)` —— 退码仍是 2。
    */
   it("骨架之后换构建记录认身份：`get-build-logs --sn` 答得出绑的 sha（ISSUE #6550）", () => {
-    const calls: string[][] = [];
+    const calls: Array<Array<string>> = [];
     /**
      * 假执行者：两格都是骨架（平台那一侧只回 `duration`），构建记录那一侧答得出 sha。
      *
      * @param {boolean} recordHasSha 构建记录里有没有 sha（负控：没有 ⇒ 仍是 `(no-content)`）
      * @returns {(cmd: string, args: string[]) => unknown} 假执行者
      */
-    const run = (recordHasSha: boolean) => (_cmd: string, args: string[]) => {
+    const run = (recordHasSha: boolean) => (_cmd: string, args: Array<string>) => {
       calls.push(args);
       if (args.includes("get-build-logs")) {
         return {
@@ -4554,7 +4567,7 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
   });
 
   it("回读格现场：identity 403 ⇒ 退 2（判据未松），且念出「那条路也走不通」", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: [
         "--pr",
@@ -4585,7 +4598,7 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
   });
 
   it("回读格现场：日志里没有那一行 ⇒ 指向「换通路」，不是「换证据」", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: [
         "--pr",
@@ -4604,7 +4617,7 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
       fetchImpl: (url: string, init: unknown) => fakeFetch({ data: [row()] })(url, init),
       log: (line) => lines.push(line),
       /* 归属链三环 403、而「读日志」这一环答了日志但没有那一行：两条路都断，但成因不同。 */
-      run: (_cmd: string, args: string[]) =>
+      run: (_cmd: string, args: Array<string>) =>
         args.includes("get-build-stage")
           ? {
               error: null,
@@ -4638,7 +4651,7 @@ describe("自报身份那条读数的两处自相矛盾（ISSUE #6487）", () =>
   const fakeFetch = (payload: unknown) => (_url: string, _init: unknown) =>
     Promise.resolve({ json: () => Promise.resolve(payload), ok: true, status: 200 });
   /** 平台对已过清理期的跑只回骨架：`data` 在、`content` 不在（现场那一笔就是这个形状）。 */
-  const skeletonOnly = (_cmd: string, args: string[]) =>
+  const skeletonOnly = (_cmd: string, args: Array<string>) =>
     args.includes("get-build-stage")
       ? {
           error: null,
@@ -4674,7 +4687,7 @@ describe("自报身份那条读数的两处自相矛盾（ISSUE #6487）", () =>
   });
 
   it("回读格现场：骨架日志⇒「没有那一行」，与「缺 pr=」不再同时出现", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: [
         "--pr",
@@ -4791,7 +4804,7 @@ describe("status 项不带 target_url 时也去认自报身份（ISSUE #6486）"
   });
 
   it("回读格现场：不带 target_url + 自报身份认得出 ⇒ 不再念「认不出归属」", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: [
         "--pr",
@@ -4815,7 +4828,7 @@ describe("status 项不带 target_url 时也去认自报身份（ISSUE #6486）"
         }),
       log: (line) => lines.push(line),
       /* 归属链：按本跑 sha 枚举出的那一笔认得出，按 sn 定向查读不到。 */
-      run: (_cmd: string, args: string[]) => {
+      run: (_cmd: string, args: Array<string>) => {
         if (args.includes("--sha")) {
           return {
             error: null,
@@ -4862,8 +4875,8 @@ describe("status 项不带 target_url 时也去认自报身份（ISSUE #6486）"
    * 判据一个字不改：退 2 仍是退 2（fail-closed 拦合）。这里验的是「本来问得到的证据，
    * 这一跑真的去问了」。 */
   it("枚举出来的那一笔也要被问自报身份：不再念「没认出来」（#6491 现场）", async () => {
-    const lines: string[] = [];
-    const asked: string[] = [];
+    const lines: Array<string> = [];
+    const asked: Array<string> = [];
     const code = await main({
       argv: [
         "--pr",
@@ -4886,7 +4899,7 @@ describe("status 项不带 target_url 时也去认自报身份（ISSUE #6486）"
           status: 200,
         }),
       log: (line) => lines.push(line),
-      run: (_cmd: string, args: string[]) => {
+      run: (_cmd: string, args: Array<string>) => {
         /* 读那一格日志：自报身份就在里面（现场原话，ANSI 上色照抄）。这一支必须排在最前 ——
          * `get-build-stage` 的命令行里也带 `--sn`，先撞上下面那支就会把它当成「定向查」。 */
         if (args.includes("get-build-stage")) {
@@ -4957,7 +4970,7 @@ describe("绿档念得出「凭什么是绿的」（ISSUE #6478）", () => {
   const fakeFetch = (payload: unknown) => (_url: string, _init: unknown) =>
     Promise.resolve({ json: () => Promise.resolve(payload), ok: true, status: 200 });
   /** 归属链的假执行者：`--sn` 定向查得出这一笔绑的 sha，别的形状一律空表。 */
-  const ownerRun = (sha: string) => (_cmd: string, args: string[]) => ({
+  const ownerRun = (sha: string) => (_cmd: string, args: Array<string>) => ({
     error: null,
     status: 0,
     stderr: "",
@@ -4999,7 +5012,7 @@ describe("绿档念得出「凭什么是绿的」（ISSUE #6478）", () => {
   });
 
   it("主流程判绿 ⇒ 凭据那一行在，退码仍是 0（读数不改三态）", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: ["--pr", "6478", "--repo", "moon-read/comfy-app-t3", "--sha", MERGE_SHA],
       env: { CNB_TOKEN: "t" },
@@ -5014,7 +5027,7 @@ describe("绿档念得出「凭什么是绿的」（ISSUE #6478）", () => {
   });
 
   it("归属读不出来时绿照样是绿：退码 0，但凭据念「归属未认出」", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: ["--pr", "6478", "--repo", "moon-read/comfy-app-t3", "--sha", MERGE_SHA],
       env: { CNB_TOKEN: "t" },
@@ -5030,7 +5043,7 @@ describe("绿档念得出「凭什么是绿的」（ISSUE #6478）", () => {
   });
 
   it("--json 不掺这条凭据（机器读数仍只有一行）", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     await main({
       argv: [
         "--pr",
@@ -5093,7 +5106,7 @@ describe("收工口的读数（ISSUE #6491 / #6494 / #6496）", () => {
     const selfLine = `[ga-verdict] callback self sha=${MERGE_SHA} pr=6499`;
     const content = [selfLine, ...Array.from({ length: 74 }, () => "[noise]")];
     /** @param {string} _cmd 命令名 @param {string[]} args 参数 @returns {unknown} 假回执 */
-    const run = (_cmd: string, args: string[]) => {
+    const run = (_cmd: string, args: Array<string>) => {
       if (args.includes("get-build-status")) {
         /* PR 档令牌没有 `repo-cnb-history:r` ⇒ 这一跳恒 403，`callbackStageId()`
          * 回落 `stage-0` —— 现场就是这一形。 */
@@ -5166,13 +5179,13 @@ describe("收工口的读数（ISSUE #6491 / #6494 / #6496）", () => {
   });
 
   it("骨架那一档补执行者版本，退码不变（ISSUE #6494 / #6493）", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const code = await main({
       argv: ["--pr", "6493", "--repo", "moon-read/comfy-app-t3", "--sha", MERGE_SHA],
       env: { CNB_TOKEN: "t" },
       fetchImpl: fakeFetch({ data: [okRow()] }),
       /* 日志那一格只回骨架（有 `data`、没有 `content`）—— 线上那一形。 */
-      run: (_cmd: string, args: string[]) => {
+      run: (_cmd: string, args: Array<string>) => {
         if (args.includes("--version")) {
           return { error: null, status: 0, stderr: "", stdout: "1.24.0\n" };
         }
@@ -5301,7 +5314,7 @@ describe("回调 build 连续不动 ⇒ 重送一次（ISSUE #6506）", () => {
    */
   const runner =
     ({ status, updateTime }: { status: string; updateTime: string }) =>
-    (_cmd: string, args: string[]) => {
+    (_cmd: string, args: Array<string>) => {
       if (args.includes("get-build-logs")) {
         return {
           error: null,
@@ -5327,8 +5340,8 @@ describe("回调 build 连续不动 ⇒ 重送一次（ISSUE #6506）", () => {
     };
 
   it("同一笔一动不动 ⇒ 重送，且隔满一轮才送第二次（预算到点仍是 2）", async () => {
-    const lines: string[] = [];
-    const sent: unknown[] = [];
+    const lines: Array<string> = [];
+    const sent: Array<unknown> = [];
     let n = 0;
     const code = await main({
       argv: [
@@ -5370,7 +5383,7 @@ describe("回调 build 连续不动 ⇒ 重送一次（ISSUE #6506）", () => {
   });
 
   it("那一笔还在跑（Running）⇒ 一次都不重送（慢不等于坏）", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     let sent = 0;
     let n = 0;
     const code = await main({
@@ -5420,7 +5433,7 @@ describe("回调 build 连续不动 ⇒ 重送一次（ISSUE #6506）", () => {
         Promise.resolve({ json: () => Promise.resolve({ data: [row(0)] }), ok: true, status: 200 }),
       now: () => n++ * 1000,
       /* 逐格状态串每眼都在变（`stage-0` 从 `pending` 走到 `running`）⇒ 它还在推进。 */
-      run: (_cmd: string, args: string[]) =>
+      run: (_cmd: string, args: Array<string>) =>
         args.includes("get-build-status")
           ? {
               error: null,
@@ -5469,19 +5482,19 @@ describe("PR 档不发构建列表查询（ISSUE #6606）", () => {
   const buildSn = (i: number) => `cnb-9zz-1k9test${i}`;
 
   /** 列表查询的形状：带 `--event` 而不带 `--sn`（环 1 / 探针那条是定向查，另一片域）。 */
-  const isListCall = (args: string[]) => args.includes("--event") && !args.includes("--sn");
+  const isListCall = (args: Array<string>) => args.includes("--event") && !args.includes("--sn");
 
   /** 一条「平台答了、但什么都没给」的执行者：既让 `--version` 探得出在场，也让列表读落到空表。 */
-  const emptyRunner = (seen: string[][]) => (_cmd: string, args: string[]) => {
+  const emptyRunner = (seen: Array<Array<string>>) => (_cmd: string, args: Array<string>) => {
     seen.push(args);
     return { error: null, status: 0, stderr: "", stdout: '{"data":{"data":[]}}' };
   };
 
   it("readCallbackOwners：PR 档 ⇒ 列表请求零发、`--sn` 照发、仍记 denied 与「问过没答」", () => {
-    const seen: string[][] = [];
+    const seen: Array<Array<string>> = [];
     const deniedOut = new Set<string>();
     const unanswered = new Set<string>();
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const owners = readCallbackOwners({
       deniedOut,
       env: PR_ENV,
@@ -5508,7 +5521,7 @@ describe("PR 档不发构建列表查询（ISSUE #6606）", () => {
   it("同一 deniedOut 连调两轮（轮询形态）⇒ 那句缺席只念一次，判决面每轮一致", () => {
     const deniedOut = new Set<string>();
     const unanswered = new Set<string>();
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const oneRound = () =>
       readCallbackOwners({
         deniedOut,
@@ -5531,7 +5544,7 @@ describe("PR 档不发构建列表查询（ISSUE #6606）", () => {
   });
 
   it("非 PR 档（本机 / GA）⇒ 列表查询照发，能力不被关掉", () => {
-    const seen: string[][] = [];
+    const seen: Array<Array<string>> = [];
     readCallbackOwners({
       env: {},
       log: () => undefined,
@@ -5545,7 +5558,7 @@ describe("PR 档不发构建列表查询（ISSUE #6606）", () => {
   });
 
   it("readDispatchEvidence：PR 档 ⇒ 取证一跳都不发（含那记「是不是 403」的再探）", () => {
-    const seen: string[][] = [];
+    const seen: Array<Array<string>> = [];
     const evidence = readDispatchEvidence({
       env: PR_ENV,
       log: () => undefined,
@@ -5560,7 +5573,7 @@ describe("PR 档不发构建列表查询（ISSUE #6606）", () => {
   });
 
   it("readDispatchEvidence：非 PR 档 ⇒ 仍发候选查询，且「读不成」那两档读数留着", () => {
-    const seen: string[][] = [];
+    const seen: Array<Array<string>> = [];
     const evidence = readDispatchEvidence({
       env: {},
       log: () => undefined,
@@ -5573,7 +5586,7 @@ describe("PR 档不发构建列表查询（ISSUE #6606）", () => {
   });
 
   it("主流程：PR 档那一跑里列表请求一次都没发，且那条缺口只念一次", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     let tick = 0;
     const code = await main({
       argv: [
@@ -5597,7 +5610,7 @@ describe("PR 档不发构建列表查询（ISSUE #6606）", () => {
       log: (line: string) => {
         lines.push(line);
       },
-      run: (_cmd: string, args: string[]) => {
+      run: (_cmd: string, args: Array<string>) => {
         if (isListCall(args)) {
           throw new Error("PR 档不该发构建列表查询（ISSUE #6606）");
         }

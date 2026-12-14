@@ -71,7 +71,7 @@ function timeoutMessage(ms: number, label?: string): string {
  * settle（此时已被 race 丢掉，不会影响结果）。要真的停掉工作请用
  * `onTimeout` 去中断它持有的事物（子进程 / socket / AbortController）。
  */
-export function withTimeout<T>(
+export async function withTimeout<T>(
   promise: Promise<T>,
   ms: number,
   opts: WithTimeoutOptions = {},
@@ -106,7 +106,7 @@ export function withTimeout<T>(
  * （`withTimeoutResult(p, ms, null).then((r) => r ?? computeFallback())`）——
  * 出口不猜兜底值依赖什么。
  */
-export function withTimeoutResult<T>(
+export async function withTimeoutResult<T>(
   promise: Promise<T>,
   ms: number,
   fallback: T,
@@ -137,6 +137,6 @@ export function withTimeoutResult<T>(
  * 收在同一文件里免得各域再写一份 `new Promise((r) => setTimeout(r, ms))`
  *（收口前有 15 处，其中 8 处逐字相同）。
  */
-export function sleep(ms: number): Promise<void> {
+export async function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }

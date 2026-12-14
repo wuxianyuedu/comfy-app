@@ -284,13 +284,13 @@ const portReapCtx = {
 };
 
 /** 回收本次会话拉起的整棵进程树（实现见 `launcher-core/port-reap.mjs`）。 */
-export function reapAll() {
+export async function reapAll() {
   return portReapReapAll(portReapCtx);
 }
 
 /** 回收上一次运行遗留的进程树（实现见 `launcher-core/port-reap.mjs`）。 */
 /** @param {string} [root] @returns {Promise<number[] | null>} */
-export function reapStaleSession(root = ROOT) {
+export async function reapStaleSession(root = ROOT) {
   return portReapReapStale(root);
 }
 
@@ -299,7 +299,7 @@ export { processCommandLine, isAppDevServerCmdline } from "./launcher-core/port-
 /** 端口归属与残留回收（实现见 `launcher-core/port-reap.mjs`）。
  * @param {number} port @param {string} [root]
  * @param {{ explicit?: boolean }} [options] @returns {Promise<string>} */
-export function reconcilePort(port, root = ROOT, options = {}) {
+export async function reconcilePort(port, root = ROOT, options = {}) {
   return portReapReconcilePort(portReapCtx, port, root, options);
 }
 
@@ -336,7 +336,7 @@ export { resetShellPidFile } from "./launcher-core/shell-ops.mjs";
 
 /** 按 PID 文件兜底回收壳（实现见 `launcher-core/shell-ops.mjs`）。 */
 /** @param {string} [root] @returns {Promise<boolean>} */
-export function killShellFromPidFile(root = ROOT) {
+export async function killShellFromPidFile(root = ROOT) {
   return shellOpsKillShell(shellOpsCtx, root);
 }
 
@@ -381,7 +381,7 @@ const downstreamCtx = {
 /** 补装依赖（实现见 `launcher-core/downstream.mjs`）。
  * @param {string} root
  * @param {{ status?: ((phase: string, progress: number, message: string, extra?: object) => void) | null, staleShell?: string | null }} [deps] */
-export function syncDependencies(root, deps = {}) {
+export async function syncDependencies(root, deps = {}) {
   return downstreamSyncDependencies(downstreamCtx, root, deps);
 }
 
@@ -888,12 +888,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   if (process.env.COMFYAPP_LAUNCHER_DRY_RUN === "1") {
     process.stdout.write("dry-run：未启动任何进程\n");
   } else {
-    run()
-      .then((code) => process.exit(code))
-      .catch(async (error) => {
-        log(`启动编排异常：${error?.stack ?? error}`, "ERROR");
-        await reapAll();
-        process.exit(1);
-      });
+    try {
+      process.exit(await run());
+    } catch (error) {
+      log(`启动编排异常：${error instanceof Error ? error.stack : String(error)}`, "ERROR");
+      await reapAll();
+      process.exit(1);
+    }
   }
 }

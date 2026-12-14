@@ -187,7 +187,7 @@ function Choice<T extends string>({
   labels: Record<T, string>;
   onChange: (mode: T) => void;
   value: T;
-  values: readonly T[];
+  values: ReadonlyArray<T>;
 }) {
   return (
     <RadioGroup

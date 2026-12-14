@@ -133,9 +133,9 @@ describe("build-desktop 与 daily 生产构建同用一份 pnpm 形态判据（I
       USERPROFILE: join("C:", "Users", "runneradmin"),
     };
     /** 按仓里判据的读法模拟真盘：`ensurePnpmOnPath` 在 win32 下用 path.join 拼候选。 */
-    const probe = (pathEntries: string[], present: string[], works: string) => {
+    const probe = (pathEntries: Array<string>, present: Array<string>, works: string) => {
       const env: NodeJS.ProcessEnv = { ...baseEnv, PATH: pathEntries.join(";") };
-      const logs: string[] = [];
+      const logs: Array<string> = [];
       const cli = pnpmCli({
         platform: "win32",
         env,

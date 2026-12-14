@@ -160,7 +160,7 @@ export function getSettingsSync(): AppSettings {
   return cache;
 }
 
-export function getSettings(): Promise<AppSettings> {
+export async function getSettings(): Promise<AppSettings> {
   return Promise.resolve(getSettingsSync());
 }
 
@@ -171,7 +171,7 @@ export function getSettings(): Promise<AppSettings> {
 let saveChain: Promise<unknown> = Promise.resolve();
 
 /** 合并一次局部更新并落盘，返回合并后的完整设置。 */
-export function saveSettings(partial: Partial<AppSettings>): Promise<AppSettings> {
+export async function saveSettings(partial: Partial<AppSettings>): Promise<AppSettings> {
   const run = saveChain.then(() => saveSettingsUnlocked(partial));
   saveChain = run.catch(() => undefined);
   return run;

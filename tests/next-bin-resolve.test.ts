@@ -30,7 +30,7 @@ const makeNextPackage = (root: string, binField: unknown, writeBinFile: boolean)
 };
 
 describe("resolveNextBin —— server 链的 bin 入口解析（ISSUE #4155）", () => {
-  const tmps: string[] = [];
+  const tmps: Array<string> = [];
   afterEach(() => {
     for (const dir of tmps.splice(0)) {
       fs.rmSync(dir, { recursive: true, force: true });
