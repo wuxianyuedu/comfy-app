@@ -5736,6 +5736,54 @@ CI 往返，且红话指着那个人根本没碰过的文件 —— 与 §13.6.2
 只 import `scripts/docs/typedoc-run.mjs` 与 `scripts/docs/docs-api-input-closure.mjs` ——
 这两个（连同它们的传递依赖）都是类型干净的。
 
+##### 13.5.5.2 这一格怎么修：warning 三类各自的处置（原 #2444 的修法，搬进规范）
+
+上一节定了「判什么」，这一节定「**红了怎么办**」<!-- issue-refs:allow 本节引用反例原文 -->
+—— 原来这段只写在一个单里
+（`check-docs-api.cjs` 的判红那句一度写「修法见 ISSUE #2444」），而判红的人站在现场， <!-- issue-refs:allow 本行引用反例原文，不是真引用 -->
+开不了 tracker 就等于没有修法（ISSUE #6680 治的正是这个形态）。
+
+**为什么 warning 也算红**：这一格最初只按 typedoc 的**退出码**判，而 typedoc 在
+`Found 0 errors and 61 warnings` 时**退 0** ⇒ 61 条坏链、61 页「产物里说的是不存在的入参」
+既不入账也不拦路。warning 是产物质量的唯一读数，却不承载任何后果 —— 这就是静默漂。
+现在按**产物 + warning 计数**判（见 `scripts/docs/typedoc-run.mjs`），有一条就算红。
+
+三类 warning 的处置各不相同，**别混成一种**：
+
+1. **`@param` 与签名漂移**（形如 `The compiler ... parameter "io" is not found` / 参数页讲的是不存在的入参）。
+   成因几乎都是**重构后注释没跟着改**：函数从「多个独立入参」改成「一个解构对象」之后，
+   JSDoc 里那批 `@param io` / `@param paramMap` 还留着旧形状。
+   ⇒ **改注释，不改签名**；顺手把注释语义对回现行参数（不是删光了事 —— 删掉就没有文档了）。
+2. **被引用但收不进文档的符号**（形如 `X, defined in …, is referenced by … but is not included in the documentation`）。
+   这一类要**逐个定性**，三条出路，按符号的真实身份选：
+   - 它本就是公开契约面（被导出的类型/常量的签名引用它）⇒ **导出它**（同 #6542 里 `ReaperGlobal` 那一刀）；
+   - 它是内部件、不该出现在文档面上 ⇒ 引用它的那句注释改成不带链接的表述，或把它移出被文档收录的入口；
+   - 刻意不进文档 ⇒ 用 typedoc 自己的口径（`ignoreCompilerErrors` 之外的显式排除面）收口，
+     **别留一条永久红**。
+3. **死链 `{@link X}`**，两种形态，修法不同：
+   - `Failed to resolve link to "X"` ⇒ 目标**在解析范围内看不见**。最常见的是**拆文件把注释带过去了**
+     （符号留在父模块、注释随代码搬进子模块 ⇒ 子模块看不见它，正是 #6542 里
+     `SIZE_RATIO_PRESETS` 那一刀）。⇒ 改成无链接的同形表述；
+     **不要为了让链接解析而反向 import 父模块** —— 那会把死链换成模块环。
+   - `resolved but not included` ⇒ 目标存在但不在产物面内。补 `externalSymbolLinkMappings`
+     或按第 2 类导出，二选一。
+
+**门槛策略与它的取舍**（为什么现在是「有一条就红」而不是记基线数）：本仓对「只降不升」的
+存量面有成熟做法（`scripts/gates/.gate-thresholds.json` 那一族，如主题色扫描记基线数），
+但这一格的存量在 #6542 之后**已经归零** —— 归零的面用「不许新增」判，比再造一份基线账
+少一层腐化面（基线表本身会过期，见 §11.25 对「抬基线」的口径）。**若将来出现必须保留的
+存量**，再按 §11.25 建基线条目并写明理由，而不是就地放宽判据。
+
+**本地怎么验**（不必等每日档暴露，窗口 ≤24h 是平台侧的代价，不是你的）：
+
+```text
+pnpm docs:check          # = node scripts/gates/check-docs-api.cjs，生成 + 自检（分钟级，全量 typedoc）
+pnpm run docs            # 只生成一份到本机 docs/api/（已 gitignore，只在本机）
+```
+
+⚠️ 两个已知代价，别误判成「我的改动坏了」：① 全量 typedoc 是分钟级，本机跑要留时间；
+② 本机若没有 Linux 侧那套工具链不影响这一格 —— 它只跑 Node。
+
 #### 13.5.6 src 非空断言 `!` 硬闸（`node scripts/gates/check-non-null-assertions.cjs`）
 
 **须为 0**。判据走 TypeScript AST 的 `ts.isNonNullExpression`（不用正则——

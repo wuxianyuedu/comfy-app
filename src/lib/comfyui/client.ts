@@ -277,7 +277,7 @@ export async function resolveComfyBase(): Promise<string> {
       }
       return comfyUiBaseUrl(configuredPort);
     }
-    /* 没命中的两种含义必须分清（都是「不抛错」的老结论，见 ISSUE #344）：
+    /* 没命中的两种含义必须分清（都是「不抛错」那一族的老结论，出处 ISSUE #344）：
      *   · unverified（进程表查询超时 / 高负载）→ 结果不可信，正在运行的实例
      *     绝不能因此被判「没在跑」，退回端口探测（下方公共路径）；
      *   · 查询成功但一条候选都没命中（Comfy Desktop 实例由 standalone-env /

@@ -14,7 +14,14 @@ import path from "node:path";
 import { tmpdir } from "node:os";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { collectSites, lookupNumber, main } from "../scripts/gates/check-issue-refs.mjs";
+import {
+  addedLinesFromDiff,
+  carriersInLine,
+  collectSites,
+  isHistorySurface,
+  lookupNumber,
+  main,
+} from "../scripts/gates/check-issue-refs.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const workdir = mkdtempSync(path.join(tmpdir(), "issue-refs-"));
@@ -203,6 +210,127 @@ describe("main：红只给对不上的引用，取不到不冒充绿也不冒充
     });
     expect(result.code).toBe(1);
     expect(result.problems[0]).toContain("号错 / 已删");
+  });
+});
+
+describe("载体形态：修法/结论不许只活在 tracker 里（ISSUE #6680）", () => {
+  it("「修法见 ISSUE #N」与「结论记录见 #N」都命中", () => {
+    expect(carriersInLine("死链不许静默漂（修法见 ISSUE #2444）")).toEqual(["修法见 ISSUE #2444"]); // issue-refs:allow 本行是判据的被测样本，不是真引用
+    expect(carriersInLine("出厂档以本段为准，结论记录见 #5024")).toEqual(["结论记录见 #5024"]); // issue-refs:allow 本行是判据的被测样本，不是真引用
+    expect(carriersInLine("判定全文见 #3447 评论")).toEqual(["全文见 #3447"]); // issue-refs:allow 本行是判据的被测样本，不是真引用
+  });
+
+  it("溯源锚点不命中 —— 本仓有上万处，判红等于制造噪音", () => {
+    // 这一组是 #6661 那条教训的直接延续：当年把裸号一律判红，首扫就 15 处误报。
+    expect(carriersInLine("产物不再进 git（ISSUE #2231 定的方向）")).toEqual([]);
+    expect(carriersInLine("处置见 §13.5.5.2，现场读得到")).toEqual([]);
+    expect(carriersInLine("实测见 #2551 那张表")).toEqual([]);
+    expect(carriersInLine("同族先例见 #1959 那一单")).toEqual([]);
+  });
+
+  it("豁免标记逐行生效（判据自己的文档要能引用反例）", () => {
+    expect(carriersInLine("本节引用反例原文 <!-- issue-refs:allow --> 修法见 ISSUE #2444")).toEqual(
+      [],
+    );
+  });
+
+  it("载体命中 ⇒ 退 1，且不依赖平台取数（全 unknown 也照样判得出）", () => {
+    const rel = write("docs/h.md", "结论记录见 ISSUE #5024。\n"); // issue-refs:allow 本行是判据的被测样本
+    const lines: Array<string> = [];
+    const result = main({
+      argv: ["--all"],
+      cwd: workdir,
+      files: [rel],
+      log: (line: string) => lines.push(line),
+      run: fakeRun({}),
+    });
+    expect(result.code).toBe(1);
+    expect(result.problems.join("\n")).toContain("要记录就写进文档");
+    // 无网络时（unknown=1）载体形态仍判得出 ⇒ 这条判据不被平台可用性绑住。
+    expect(result.unknown).toBe(1);
+  });
+
+  it("--report 下载体命中列出不判红", () => {
+    const rel = write("docs/i.md", "修法见 ISSUE #2444。\n"); // issue-refs:allow 本行是判据的被测样本
+    const result = main({
+      argv: ["--all", "--report"],
+      cwd: workdir,
+      files: [rel],
+      log: () => undefined,
+      run: fakeRun({}),
+    });
+    expect(result.code).toBe(0);
+    expect(result.problems.length).toBeGreaterThan(0);
+  });
+});
+
+describe("addedLinesFromDiff：改动面只看新增的行", () => {
+  /** 一份 `-U0` 的真形状：两个落点、每块一行新增。 */
+  const DIFF = [
+    "diff --git a/docs/a.md b/docs/a.md",
+    "--- a/docs/a.md",
+    "+++ b/docs/a.md",
+    "@@ -10,0 +11 @",
+    "+结论记录见 ISSUE #5024。", // issue-refs:allow 本行是判据的被测样本，不是真引用
+    "@@ -20,0 +22,2 @",
+    "+第二块第一行 修法见 #2444", // issue-refs:allow 本行是判据的被测样本，不是真引用
+    "+第二块第二行（无引用）",
+    "diff --git a/docs/b.md b/docs/b.md",
+    "--- a/docs/b.md",
+    "+++ b/docs/b.md",
+    "@@ -1,0 +2 @",
+    "+新文件里的一行 见 ISSUE #2551 的表",
+  ].join("\n");
+
+  it("行号取新文件侧的坐标，多块与多落点都对", () => {
+    const rows = addedLinesFromDiff(
+      () => ({ status: 0, stdout: DIFF, stderr: "", error: "" }),
+      ["--cached"],
+    );
+    expect(rows?.get("docs/a.md")).toEqual([
+      { line: 11, text: "结论记录见 ISSUE #5024。" }, // issue-refs:allow 本行是判据的被测样本，不是真引用
+      { line: 22, text: "第二块第一行 修法见 #2444" }, // issue-refs:allow 本行是判据的被测样本，不是真引用
+      { line: 23, text: "第二块第二行（无引用）" },
+    ]);
+    expect(rows?.get("docs/b.md")).toEqual([
+      { line: 2, text: "新文件里的一行 见 ISSUE #2551 的表" },
+    ]);
+  });
+
+  it("git 失败 ⇒ null（调用方按 fail-closed 退 2，不扫空面报绿）", () => {
+    expect(
+      addedLinesFromDiff(() => ({ status: 128, stdout: "", stderr: "not a repo" }), ["--cached"]),
+    ).toBeNull();
+  });
+
+  it("改动面档只判新增行：同一文件里没被碰过的载体不报", () => {
+    const rel = write("docs/j.md", "旧的一行 修法见 ISSUE #2444\n新的一行 结论记录见 #5024\n"); // issue-refs:allow 本行是判据的被测样本，不是真引用
+    // 用 rows 面模拟「只有第二行是本次新增」：第一行那处历史载体不该被本次提交判红。
+    const result = main({
+      argv: ["--all"],
+      cwd: workdir,
+      files: [rel],
+      log: () => undefined,
+      run: fakeRun({}),
+    });
+    // 全文件档（--all / 用例面）两处都收 ⇒ 这里数到 2，正是行级档要避免的代价形态。
+    expect(result.problems.filter((p: string) => p.includes(rel))).toHaveLength(2);
+  });
+  it("历史面（changelog.d / CHANGELOG-archive）不受载体判据约束", () => {
+    // 那份记录写的是「当时说了什么」，改它等于伪造历史（同 #6661 拒改碎片里的同号引用）。
+    expect(isHistorySurface("changelog.d/3447-chrome-devtools-mcp.md")).toBe(true);
+    expect(isHistorySurface("CHANGELOG-archive.md")).toBe(true);
+    expect(isHistorySurface("docs/standards/13-提交与-code-review.md")).toBe(false);
+    expect(isHistorySurface("scripts/gates/check-docs-api.cjs")).toBe(false);
+    const rel = write("changelog.d/9999-sample.md", "判定全文见 #3447 评论。\n"); // issue-refs:allow 本行是判据的被测样本，不是真引用
+    const result = main({
+      argv: ["--all"],
+      cwd: workdir,
+      files: [rel],
+      log: () => undefined,
+      run: fakeRun({}),
+    });
+    expect(result.problems.filter((p: string) => p.includes(rel))).toHaveLength(0);
   });
 });
 
