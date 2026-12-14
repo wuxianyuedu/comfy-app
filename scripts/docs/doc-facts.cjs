@@ -47,6 +47,10 @@ const SCOPED_DOCS = [
   // 功能流程图：与规范同样纳入，保证图里引用的路径 / 值不会随源码静默过期。
   "docs/guides/feature-workshop-flow.md",
   "docs/guides/feature-workflow-library-flow.md",
+  /* CI 判决链流程图（ISSUE #6672）：图里点名的每条路径都是**执行者**（`.cnb.yml` 的格、
+   * `.github/workflows/*` 的 job、`scripts/ci/**` 与 `scripts/ship/**` 的入口），
+   * 纳入校验才保证「图上说有人跑」不会在脚本搬走之后继续成立。 */
+  "docs/guides/ci-ga-flow.md",
   "docs/guides/DEV-QUERIES.md",
   "docs/guides/PRODUCTION-GAPS.md",
   /* 页面级 a11y 审计指南（ISSUE #5390）：里面的命令（`pnpm a11y:pages`）、落点
