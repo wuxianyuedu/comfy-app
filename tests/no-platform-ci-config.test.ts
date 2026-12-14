@@ -551,6 +551,7 @@ const GATE_TIER_LEDGER: Array<LedgerEntry> = [
   { name: "浏览器安装（cnb 同款入口；npmmirror 镜像源同 CNB）", tier: "daily" },
   { name: "全量E2E（cnb 同款判据一字不改）", tier: "daily" },
   { name: "API 文档生成与自检（cnb 同款判据一字不改）", tier: "daily" },
+  { name: "引用单号类型核对（裸 #N 须是单、PR #N 须是 PR）", tier: "daily" },
   {
     name: "单元测试（排最后：唯一会因机器负载而红的一档，同 CNB 口径）",
     tier: "daily",
@@ -1167,7 +1168,7 @@ export function resolveAnchoredRunner(
 
 /**
  * `.cnb.yml` 的 stage 级 `timeout` 预算（stage 名 → 原文写法）：每个 stage 默认能跑满 2 小时（平台 Job 上限），而自托管节点只有一台。
- * 实测（ISSUE #1961）`ESLint 零警告` 与 `单元测试` 各挂到 8640s 才被掐断、只剩 `timeout of 8640000ms exceeded` ⇒ 漏掉预算，红法就从「20 分钟可读超时」退化成「两小时看不懂的超时」，且增删 stage 时最容易忘。
+ * 实测（PR #1961）`ESLint 零警告` 与 `单元测试` 各挂到 8640s 才被掐断、只剩 `timeout of 8640000ms exceeded` ⇒ 漏掉预算，红法就从「20 分钟可读超时」退化成「两小时看不懂的超时」，且增删 stage 时最容易忘。
  * 只认 stage 列表项自己那层（到下一个同级项），env 不被误当预算；没写的 stage 不出现在结果里。
  */
 /**
@@ -2395,7 +2396,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
      * （见本文件末尾那两条断言）：形状**不是**字面「只读 `inputs.*`」，而是「先按事件
      * 分形态、自动档读 payload 那一侧」—— 只写 `inputs.*` 在 #6133 的现场同样整份
      * 不合法（`inputs` 上下文在 `repository_dispatch` 上不存在）。 */
-    /* ISSUE #3998：`github.event.inputs.* || github.event.client_payload.*` 这条形状
+    /* PR #3998：`github.event.inputs.* || github.event.client_payload.*` 这条形状
      * **在自动档上恒取空串** —— `inputs` 这个键在 repository_dispatch 上也存在
      * （值是空串），而 `||` 只在 null / false 时才短路。所以这里钉的是「先按事件
      * 分形态」：自动档读 payload、按需档读 inputs，两边各自才真是「会空」。 */

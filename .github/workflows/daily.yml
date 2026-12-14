@@ -189,6 +189,17 @@ jobs:
         timeout-minutes: 30 # CNB `每日 API 文档生成与自检` 走平台默认 30m
         run: node scripts/gates/check-docs-api.cjs
 
+      - name: 引用单号类型核对（裸 #N 须是单、PR #N 须是 PR）
+        # 立案现场（ISSUE #6661）：本仓 27 处把「`repo-cnb-history:r` 在 PR 事件上没有开关可改」
+        # 的出处写成 **PR #3446 那个号**（裸写成单号形态），而它不是单 —— 只验「号在不在」抓不到，
+        # 因为那个号确实存在。判据是语境 ⇄ 类型匹配。
+        # 为什么在每日档而不是 pre-commit：这一条要上网问平台（`cnb issues get-issue` /
+        # `cnb pulls get-pull`），而 D 组那几档的口径是「纯文本、零网络、实测 <1s」。
+        # 取不到（本机没有 cnb / 403 / 断网）⇒ 念「没问到 N 个」并退 0，不冒充核过；
+        # 改动面读不到 ⇒ 退 2（与其它判据同一条 fail-closed 口径）。
+        timeout-minutes: 10
+        run: node scripts/gates/check-issue-refs.mjs --all --report
+
       - name: 单元测试（排最后：唯一会因机器负载而红的一档，同 CNB 口径）
         timeout-minutes: 45 # 对位 CNB `每日单元测试` 45m（内部墙钟预算 30m）
         # `--enforce-coverage`：**目录级 / 文件级覆盖率棘轮在这一档判**（ISSUE #5444）。
