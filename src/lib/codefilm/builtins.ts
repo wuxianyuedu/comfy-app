@@ -17,7 +17,17 @@ export const hexColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, "颜色必�
 export const vec3Schema = z.object({ x: z.number(), y: z.number(), z: z.number() }).strict();
 
 /** 程序化动作 id（合同 `actionRef` 的白名单）。 */
-export const PROCEDURAL_ACTION_IDS = ["fold", "hover", "drift"] as const;
+export const PROCEDURAL_ACTION_IDS = [
+  "fold",
+  "hover",
+  "drift",
+  /* 角色动作（P4-D / L2）：骨架侧固定实现，合同只引用 id 与参数。 */
+  "walk",
+  "idle",
+  "wave",
+  "sit",
+  "turn",
+] as const;
 export type ProceduralActionId = (typeof PROCEDURAL_ACTION_IDS)[number];
 
 /** 一个程序化动作的默认参数。合同可覆盖其中任意数值项，但**不能新增键**（QA 校验）。 */
@@ -47,6 +57,36 @@ export const PROCEDURAL_ACTIONS: ReadonlyArray<{
     label: "平移漂移",
     // 沿 +X 漂 distance 米，同时抬升 lift 米（纸鹤滑翔/纸片飘走的通用动作）
     params: { distance: 2, lift: 0.35 },
+  },
+  {
+    id: "walk",
+    label: "行走",
+    duration: 4,
+    params: { distance: 2, speed: 1 },
+  },
+  {
+    id: "idle",
+    label: "待机呼吸",
+    duration: 6,
+    params: { breath: 0.02, rate: 0.25 },
+  },
+  {
+    id: "wave",
+    label: "挥手",
+    duration: 3,
+    params: { angle: 45, hand: 0 },
+  },
+  {
+    id: "sit",
+    label: "坐下",
+    duration: 3,
+    params: { height: 0.45 },
+  },
+  {
+    id: "turn",
+    label: "转身",
+    duration: 2,
+    params: { angle: 90 },
   },
 ];
 

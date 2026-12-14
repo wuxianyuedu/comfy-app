@@ -92,6 +92,16 @@ export const jobPropSchema = z
 /** 作业里的角色（合同 v3 展开后的形状：默认值已补齐，引擎按字段搭角色）。 */
 const jobCharacterSchema = z
   .object({
+    actions: z.array(
+      z
+        .object({
+          duration: z.number().positive(),
+          id: z.string().min(1),
+          params: z.record(z.string(), z.number()),
+          t: z.number().nonnegative(),
+        })
+        .strict(),
+    ),
     id: z.string().min(1),
     name: z.string(),
     body: z.object({ height: z.number(), build: z.number() }).strict(),
@@ -339,6 +349,7 @@ export function compileBlenderJob(contract: CodeFilmContract, shotId: string): B
       size: prop.size,
     })),
     characters: contract.characters.map((character) => ({
+      actions: shot.actions.filter((use) => use.actorId === character.id).map(resolveAction),
       id: character.id,
       name: character.name,
       body: character.body,

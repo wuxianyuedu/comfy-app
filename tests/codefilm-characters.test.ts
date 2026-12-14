@@ -48,6 +48,36 @@ describe("codefilm / 合同 v3 角色", () => {
     expect(ok.ok).toBe(true);
   });
 
+  it("角色可以当动作主体：walk 进作业、未知参数键带路径拒绝", () => {
+    const raw = starterCodeFilmContractRaw();
+    raw.characters = [{ id: "a" }];
+    raw.shots = raw.shots.map((shot, i) =>
+      i === 0
+        ? { ...shot, characterIds: ["a"], actions: [{ actionRef: "walk", actorId: "a", t: 0 }] }
+        : shot,
+    );
+    const contract = codeFilmContractSchema.parse(raw);
+    expect(checkContract(contract).ok).toBe(true);
+    const job = compileBlenderJob(contract, "s1");
+    expect(job.characters[0]?.actions[0]).toMatchObject({ id: "walk", params: { distance: 2 } });
+
+    const bad = starterCodeFilmContractRaw();
+    bad.characters = [{ id: "a" }];
+    bad.shots = bad.shots.map((shot, i) =>
+      i === 0
+        ? {
+            ...shot,
+            characterIds: ["a"],
+            actions: [{ actionRef: "walk", actorId: "a", t: 0, params: { speedX: 1 } }],
+          }
+        : shot,
+    );
+    const issues = checkContract(codeFilmContractSchema.parse(bad)).issues.map(
+      (issue) => issue.path,
+    );
+    expect(issues).toContain("shots[0].actions[0].params.speedX");
+  });
+
   it("内置角色表自洽：唯一 id 且都能过 schema", () => {
     expect(new Set(BUILTIN_CHARACTERS.map((c) => c.id)).size).toBe(BUILTIN_CHARACTERS.length);
     expect(BUILTIN_CHARACTERS.every((c) => c.hair.color.startsWith("#"))).toBe(true);
