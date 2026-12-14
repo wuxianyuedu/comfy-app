@@ -54,13 +54,26 @@ describe("codefilm / 合同 v3 角色", () => {
     raw.characters = [{ id: "a" }];
     raw.shots = raw.shots.map((shot, i) =>
       i === 0
-        ? { ...shot, characterIds: ["a"], actions: [{ actionRef: "walk", actorId: "a", t: 0 }] }
+        ? {
+            ...shot,
+            characterIds: ["a"],
+            actions: [
+              { actionRef: "walk", actorId: "a", t: 0 },
+              { actionRef: "run", actorId: "a", t: 0.4 },
+              { actionRef: "look_down", actorId: "a", t: 0.8 },
+            ],
+          }
         : shot,
     );
     const contract = codeFilmContractSchema.parse(raw);
     expect(checkContract(contract).ok).toBe(true);
     const job = compileBlenderJob(contract, "s1");
     expect(job.characters[0]?.actions[0]).toMatchObject({ id: "walk", params: { distance: 2 } });
+    expect(job.characters[0]?.actions.map((action) => action.id)).toEqual([
+      "walk",
+      "run",
+      "look_down",
+    ]);
 
     const bad = starterCodeFilmContractRaw();
     bad.characters = [{ id: "a" }];
