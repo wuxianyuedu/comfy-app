@@ -110,7 +110,6 @@ export const stock = {
   "src/server/api/routers/character-library.ts": 5,
   "src/server/api/routers/film.test.ts": 1,
   "src/server/api/routers/llm.test.ts": 1,
-  "src/server/api/routers/llm.ts": 3,
   "src/server/api/routers/project.test.ts": 2,
   "src/server/api/routers/series-character.ts": 2,
   "src/server/api/routers/skill.test.ts": 1,

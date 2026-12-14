@@ -1797,6 +1797,20 @@ async —— 它把 spawn 的 close 事件包成 Promise，写 async 反而要�
 本刀的一处结构性注意：`LaunchHost` 是**宿主注入契约**，拆出状态簿后 `ensureComfyUiReady` 组装
 host 时必须显式交出 `st` 与 `clearComfyStopping` —— 它们不再是同文件内的闭包变量。
 
+**清账进度（2026-12-14，拆文件第十刀：`server/api/routers/llm.ts` 887 → 一份契约 + 三块过程 + 装配）**：
+
+- `llm-schemas.ts`（254 行）：zod 入参契约（供应商 / 模型 / 模式契约 / 适配器）、两个视图投影
+  （`providerView` / `modelView`）、供应商与模型全量清单读取（`readProviderState`），以及
+  「读整份 → 合并 → 整份写回」的按模型名互斥。
+- `llm-router-config.ts`（132 行）：`configGet` / `chatTest` / `configSave`。
+- `llm-router-providers.ts`（206 行）：`providersGet` / `provider*` / `model*` 八个过程。
+- `llm-router-workshop.ts`（355 行）：`modeContracts*` 三过程 + `workshopAdapters*` 七个过程。
+- `llm.ts`（19 行）：只剩 `createTRPCRouter({ ...三块 })` 的装配。
+
+挂账：`max-lines` 1 → 0；`no-unnecessary-condition` **3 → 0**（其中两处是三表达式写成
+`(x.trim() ?? "")` —— `trim()` 不可能返回 null，真正需要的是 `(x ?? "").trim()`；
+第三处是旧模型行缺 `capabilities` 键的读侧兜底，留守卫 + 理由）。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。
