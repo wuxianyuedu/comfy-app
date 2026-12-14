@@ -18,37 +18,20 @@ function rawWithComposition(composition: string) {
 
 describe("codefilm / 构图模板", () => {
   it("缺省为 null；给了模板进作业", () => {
-    expect(
-      compileBlenderJob(codeFilmContractSchema.parse(starterCodeFilmContractRaw()), "s1").camera
-        .composition,
-    ).toBeNull();
-
-    const raw = starterCodeFilmContractRaw();
-    raw.shots = raw.shots.map((shot, i) =>
-      i === 0
-        ? {
-            ...shot,
-            cameraSpec: {
-              ...(shot.cameraSpec as Record<string, unknown>),
-              composition: "rule_of_thirds",
-            },
-          }
-        : shot,
+    const plain = compileBlenderJob(
+      codeFilmContractSchema.parse(starterCodeFilmContractRaw()),
+      "s1",
     );
-    const job = compileBlenderJob(codeFilmContractSchema.parse(raw), "s1");
+    expect(plain.camera.composition).toBeNull();
+
+    const job = compileBlenderJob(
+      codeFilmContractSchema.parse(rawWithComposition("rule_of_thirds")),
+      "s1",
+    );
     expect(job.camera.composition).toBe("rule_of_thirds");
   });
 
   it("未知构图在 schema 层拒绝", () => {
-    const raw = starterCodeFilmContractRaw();
-    raw.shots = raw.shots.map((shot, i) =>
-      i === 0
-        ? {
-            ...shot,
-            cameraSpec: { ...(shot.cameraSpec as Record<string, unknown>), composition: "golden" },
-          }
-        : shot,
-    );
-    expect(codeFilmContractSchema.safeParse(raw).success).toBe(false);
+    expect(codeFilmContractSchema.safeParse(rawWithComposition("golden")).success).toBe(false);
   });
 });
