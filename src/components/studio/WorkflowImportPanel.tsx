@@ -86,7 +86,9 @@ export function WorkflowImportPanel({ state, onClose, onImport }: WorkflowImport
       const all = [...files];
       if (all.length === 1) {
         const [file] = all;
-        if (file) void handlePickedFile(file);
+        if (file) {
+          void handlePickedFile(file);
+        }
         return;
       }
       void handlePickedFiles(all);
@@ -97,7 +99,9 @@ export function WorkflowImportPanel({ state, onClose, onImport }: WorkflowImport
   return (
     <Dialog
       onOpenChange={(next) => {
-        if (!next) onClose();
+        if (!next) {
+          onClose();
+        }
       }}
       open
     >

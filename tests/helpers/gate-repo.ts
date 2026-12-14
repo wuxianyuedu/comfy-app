@@ -65,7 +65,9 @@ export function buildRuntimeSourceIndex(scriptsDir: string, srcDir: string): Run
   const indexScripts = (dir: string): void => {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
       if (e.isDirectory()) {
-        if (e.name === "__pycache__") continue;
+        if (e.name === "__pycache__") {
+          continue;
+        }
         indexScripts(path.join(dir, e.name));
       } else if (/\.(?:c|m)js$/.test(e.name) && !sources.has(e.name)) {
         sources.set(e.name, path.join(dir, e.name));
@@ -76,7 +78,9 @@ export function buildRuntimeSourceIndex(scriptsDir: string, srcDir: string): Run
   const indexTsDeps = (dir: string): void => {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
       if (e.isDirectory()) {
-        if (e.name === "node_modules" || e.name === "__pycache__") continue;
+        if (e.name === "node_modules" || e.name === "__pycache__") {
+          continue;
+        }
         indexTsDeps(path.join(dir, e.name));
       } else if (
         e.name.endsWith(".ts") &&

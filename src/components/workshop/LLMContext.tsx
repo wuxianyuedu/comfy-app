@@ -214,7 +214,9 @@ function LLMSettingsModal({
     /* SAFETY: 类型断言已复核 */
     <Dialog
       onOpenChange={(next) => {
-        if (!next) onClose();
+        if (!next) {
+          onClose();
+        }
       }}
       open
     >

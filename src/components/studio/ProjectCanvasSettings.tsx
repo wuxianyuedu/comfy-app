@@ -60,7 +60,9 @@ export function ProjectSettingsDrawer({ onClose }: { onClose: () => void }) {
   return (
     <Sheet
       onOpenChange={(next) => {
-        if (!next) onClose();
+        if (!next) {
+          onClose();
+        }
       }}
       open
     >

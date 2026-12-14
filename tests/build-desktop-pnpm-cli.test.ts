@@ -83,7 +83,9 @@ describe("build-desktop 与 daily 生产构建同用一份 pnpm 形态判据（I
         p === store ? readdirSync(versionRoot, { withFileTypes: true }) : [],
       spawn: (cmd: string) => {
         const hit = files[cmd];
-        if (!hit) return { status: null, stdout: "", stderr: "", error: "ENOENT" };
+        if (!hit) {
+          return { status: null, stdout: "", stderr: "", error: "ENOENT" };
+        }
         return hit.ok
           ? { status: 0, stdout: "12.4.1\n", stderr: "", error: null }
           : { status: 1, stdout: "", stderr: "usage", error: null };

@@ -60,7 +60,9 @@ describe("SizePresetSection 的分区", () => {
     const defaults = controller.section.defaults;
     const image = structuredClone(defaults.image);
     const row = image["1:1 正方"];
-    if (row === undefined) throw new Error("默认表缺少 1:1 正方");
+    if (row === undefined) {
+      throw new Error("默认表缺少 1:1 正方");
+    }
     row["1k"] = { width: 512, height: 512 };
     controller.section.table = { ...defaults, image };
     controller.section.isModified.mockReturnValue(true);

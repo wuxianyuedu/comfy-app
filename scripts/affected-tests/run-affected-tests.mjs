@@ -248,7 +248,9 @@ export { SAFE_ARGV_BUDGET };
 async function main(argv) {
   /* 旗标面与载体判决住 `affected-launch-carrier-flags.mjs`（ISSUE #2869）。 */
   const carrierCode = applyLaunchCarrier(argv);
-  if (carrierCode !== null) return carrierCode;
+  if (carrierCode !== null) {
+    return carrierCode;
+  }
   const dryRun = argv.includes("--dry-run");
   /* 把本跑的逐份用时并进入库台账（人为跑；CI 不自动写 —— 平台工作区的改动进不了库）。 */
   const updateTiming = argv.includes("--update-timing");

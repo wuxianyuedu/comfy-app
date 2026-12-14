@@ -244,14 +244,23 @@ export function resolveRelayContext(env) {
   const scope = relayScopeFromEnv(env);
   /** @type {string[]} */
   const reasons = [];
-  if (!token) reasons.push("`CNB_ISSUE_TOKEN` / `CNB_TOKEN` 缺席（写 CNB 要 repo-notes:rw）");
-  if (!repo) reasons.push("`CNB_REPO_SLUG` 缺席");
-  if (!/^\d+$/u.test(pr)) reasons.push("`CNB_PULL_REQUEST_IID` 缺席或不是纯数字");
-  if (!runId) reasons.push("`GITHUB_RUN_ID` 缺席（没有 run 就没有 job 日志对象）");
-  if (!ghToken) reasons.push("`GITHUB_TOKEN` 缺席（要 actions: read 读 job logs）");
-  if (!ghRepo) reasons.push("`GITHUB_REPOSITORY` 缺席（镜像仓 owner/repo）");
-  if (reasons.length > 0) return { ok: false, reasons };
-  return { endpoint, ghRepo, ghToken, ok: true, pr, prToken, repo, runId, scope, sha, token };
+  /** @type {Array<[boolean, string]>} */
+  const REQUIREMENTS = [
+    [Boolean(token), "`CNB_ISSUE_TOKEN` / `CNB_TOKEN` 缺席（写 CNB 要 repo-notes:rw）"],
+    [Boolean(repo), "`CNB_REPO_SLUG` 缺席"],
+    [/^\d+$/u.test(pr), "`CNB_PULL_REQUEST_IID` 缺席或不是纯数字"],
+    [Boolean(runId), "`GITHUB_RUN_ID` 缺席（没有 run 就没有 job 日志对象）"],
+    [Boolean(ghToken), "`GITHUB_TOKEN` 缺席（要 actions: read 读 job logs）"],
+    [Boolean(ghRepo), "`GITHUB_REPOSITORY` 缺席（镜像仓 owner/repo）"],
+  ];
+  for (const [present, text] of REQUIREMENTS) {
+    if (!present) {
+      reasons.push(text);
+    }
+  }
+  return reasons.length > 0
+    ? { ok: false, reasons }
+    : { endpoint, ghRepo, ghToken, ok: true, pr, prToken, repo, runId, scope, sha, token };
 }
 
 /**
@@ -402,17 +411,25 @@ export function relayCommentBody(c) {
  */
 export function parseRelayComment(body) {
   const text = String(body ?? "");
-  if (!text.includes(RELAY_MARKER)) return null;
+  if (!text.includes(RELAY_MARKER)) {
+    return null;
+  }
   /** @type {Record<string, string>} */
   const kv = {};
   for (const m of text.matchAll(/(?<key>[a-z]+)=(?<val>[^\s>]+)/gu)) {
     const key = m.groups?.key ?? "";
-    if (key !== "") kv[key] = m.groups?.val ?? "";
+    if (key !== "") {
+      kv[key] = m.groups?.val ?? "";
+    }
   }
   const link = /\]\((?<url>[^)]*\/-\/files\/[^)]+)\)/u.exec(text);
-  if (!link) return null;
+  if (!link) {
+    return null;
+  }
   const hit = /\/-\/files\/(?<tail>.+)$/u.exec(link.groups?.url ?? "");
-  if (!hit) return null;
+  if (!hit) {
+    return null;
+  }
   return {
     assetPath: hit.groups?.tail ?? "",
     bytes: Number(kv.bytes ?? 0),
@@ -473,7 +490,9 @@ export async function collectFailedJobLogs(io) {
   const parts = [];
   let count = 0;
   for (const job of target) {
-    if (!isRecord(job)) continue;
+    if (!isRecord(job)) {
+      continue;
+    }
     const name = String(job.name ?? "(未命名 job)");
     const id = job.id;
     if (id === undefined || id === null) {
@@ -490,7 +509,9 @@ export async function collectFailedJobLogs(io) {
     parts.push("", `== run ${ctx.runId} / job「${name}」（${String(job.conclusion)}）==`, clean);
     count += 1;
   }
-  if (count === 0) return null;
+  if (count === 0) {
+    return null;
+  }
   const title =
     scope === RELAY_SCOPE.ALL
       ? `# GA 日志正文·按需全量（run ${ctx.runId} · 已脱敏 · ISSUE #3667）`
@@ -653,7 +674,9 @@ export async function main(io = {}) {
   const sleep = io.sleep ?? (() => Promise.resolve());
   const ctx = resolveRelayContext(env);
   if (!ctx.ok) {
-    for (const reason of ctx.reasons) log(`[ga-logs-relay] 前提不成立：${reason}`);
+    for (const reason of ctx.reasons) {
+      log(`[ga-logs-relay] 前提不成立：${reason}`);
+    }
     return CODE.NO_FACT;
   }
   if (argv.includes("--dry-run")) {
@@ -670,7 +693,9 @@ export async function main(io = {}) {
   log(relayIdentityReadout(ctx));
   try {
     const collected = await collectFailedJobLogs({ ctx, fetchImpl, log, sleep });
-    if (!collected) return CODE.OK;
+    if (!collected) {
+      return CODE.OK;
+    }
     return await relayLogs(
       {
         ctx: { ...ctx, verdictReadout: renderVerdictReadout(env.GA_JOB_RESULTS ?? "") },
@@ -690,7 +715,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.met
   main().then(
     (code) => {
       process.exitCode = code;
-    },
+    }, // main 的收尾：单行块省一行（本文件贴着 max-lines 400）
     /** @param {unknown} error */ (error) => {
       console.error(`[ga-logs-relay] 没判过：${String(error)}`);
       process.exitCode = CODE.NO_FACT;

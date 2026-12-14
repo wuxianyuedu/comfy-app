@@ -483,7 +483,9 @@ export function shortRelaySha(sha) {
  */
 export function shaMatches(want, got = "") {
   const w = normalizeSha(want);
-  if (w === null) return true;
+  if (w === null) {
+    return true;
+  }
   const g = String(got ?? "").toLowerCase();
   const n = Math.min(g.length, w.length);
   return g !== "" && g.slice(0, n) === w.slice(0, n);
@@ -587,7 +589,9 @@ export async function runGhLogs(io) {
       log,
       number: target.number,
     });
-    if (done !== null) return done;
+    if (done !== null) {
+      return done;
+    }
   }
   const token = resolveGhToken(env);
   if (token === "") {

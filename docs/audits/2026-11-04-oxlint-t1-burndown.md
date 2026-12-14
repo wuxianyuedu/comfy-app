@@ -1927,6 +1927,23 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
   `.catch(cb)` 的参数注解 `unknown`（规则要求的就是那个注解），改 `try/catch` —— catch 绑定天然是
   `unknown`，收尾逻辑（log + reapAll + exit 1）逐字照搬。
 
+**清账进度（2026-12-14，B 批第一段：`curly` 386 处 / 108 份）**：
+
+- 实测 452 处 / 121 份 → 本批清 **386 处 / 108 份**（`oxlint --fix`，`--fix` 的
+  `for (…) if (…) …` 形态有两处产出畸形块，`workflow-local-diff.ts` 手工整理）。
+- **剩下 13 份不能在本批清**：它们都落在 >500 行的文件上，加花括号**必然增长行数**，
+  而 R5 收缩棘轮是「改过的超限文件不得增长」。实测这 13 份共 68 处：
+  `use-queue-monitor`(15) / `WorkflowLibraryList`(11) / `workflow-library-config`(10) /
+  `AdapterViewChrome`(7) / `AdapterEditorPanels`(6) / `use-workflow-actions`(5) /
+  `repository-task`(4) / `use-workflow-library`(4) / `status.ts`(2) + 四份各 1 处。
+  出口只有一个：随这些文件的**拆件**一起清（拆完每份都掉到 500 行以下，R5 不再管）。
+- 名单：`curly.mjs` 从 121 行删到 **14 行**（处数按回退后的实测重写）。第 14 份是
+  `scripts/ship/ship-platform.mjs`：它本可清（2 处），但加花括号 898 → 902 行撞 infra 900 行硬闸；
+  且 main 上同一文件也在长，合并态已经贴线 —— 留给它的拆件一起清。
+- 顺带：`scripts/ci/ci-ga-logs-relay.mjs` 加花括号后 366 → 406 行，撞 `max-lines` 400 ——
+  把 `resolveRelayContext` 的六条前提收成 `REQUIREMENTS` 表（省 10 行）+ 末段 `if/return`
+  收成三元，回到 400 行以内。
+
 同批顺带修的：`oxlint.config.ts` 里那条 `oxlint-disable-next-line oxc/no-map-spread` 是**死豁免**
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。

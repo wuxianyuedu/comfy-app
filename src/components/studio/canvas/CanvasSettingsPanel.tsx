@@ -43,7 +43,9 @@ export function CanvasSettingsPanel({ settings, update, reset, onClose }: PanelP
   return (
     <Sheet
       onOpenChange={(next) => {
-        if (!next) onClose();
+        if (!next) {
+          onClose();
+        }
       }}
       open
     >

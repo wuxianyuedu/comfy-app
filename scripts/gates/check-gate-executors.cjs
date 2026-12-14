@@ -648,7 +648,9 @@ const gateFileRels = (function collectGateFiles(dir, prefix = "") {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const rel = prefix ? `${prefix}/${e.name}` : e.name;
     if (e.isDirectory()) {
-      if (e.name === "__pycache__") continue;
+      if (e.name === "__pycache__") {
+        continue;
+      }
       out.push(...collectGateFiles(path.join(dir, e.name), rel));
     } else if (e.isFile() && isGateScript(e.name, chainScripts)) {
       out.push([e.name, rel]);
@@ -692,7 +694,9 @@ const allScriptRels = (function collectAll(dir, prefix = "") {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const rel = prefix ? `${prefix}/${e.name}` : e.name;
     if (e.isDirectory()) {
-      if (e.name === "__pycache__" || e.name === "node_modules" || e.name.startsWith(".")) continue;
+      if (e.name === "__pycache__" || e.name === "node_modules" || e.name.startsWith(".")) {
+        continue;
+      }
       out.push(...collectAll(path.join(dir, e.name), rel));
     } else if (e.isFile() && /\.(?:cjs|mjs)$/.test(e.name)) {
       out.push([e.name, rel]);

@@ -226,7 +226,9 @@ export function DebugChainFooter({ modules }: { modules: Array<RenderChainModule
 
       <Dialog
         onOpenChange={(next) => {
-          if (!next) closeModal();
+          if (!next) {
+            closeModal();
+          }
         }}
         open={openFile !== null}
       >
@@ -266,7 +268,9 @@ export function DebugChainFooter({ modules }: { modules: Array<RenderChainModule
                   className="h-auto rounded-md px-2.5 py-1"
                   disabled={!source}
                   onClick={() => {
-                    if (source) openInVscode(source.absolutePath);
+                    if (source) {
+                      openInVscode(source.absolutePath);
+                    }
                   }}
                   size="xs"
                   variant="info"
@@ -295,7 +299,9 @@ export function DebugChainFooter({ modules }: { modules: Array<RenderChainModule
                   className="h-auto rounded-md px-2.5 py-1"
                   disabled={!source}
                   onClick={() => {
-                    if (source) onCopyText(source.content);
+                    if (source) {
+                      onCopyText(source.content);
+                    }
                   }}
                   size="xs"
                   variant="warning"

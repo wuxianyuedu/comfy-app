@@ -98,8 +98,11 @@ function putFile(bytes: Uint8Array | string) {
       createdStreams.push(stream);
       if (opts.signal) {
         const onAbort = () => stream.destroy(new Error("aborted"));
-        if (opts.signal.aborted) onAbort();
-        else opts.signal.addEventListener("abort", onAbort, { once: true });
+        if (opts.signal.aborted) {
+          onAbort();
+        } else {
+          opts.signal.addEventListener("abort", onAbort, { once: true });
+        }
       }
       return stream;
     },
@@ -266,7 +269,9 @@ describe("整份读（没有 Range）", () => {
     // GET 只用到 headers.signal 两处；NextRequest 会另造 signal，这里用最小
     // 请求桩把外部 signal 原样送进去，才能验「断开信号传到干活的流」。
     const stub: unknown = { headers: new Headers(), signal: ac.signal };
-    if (!isRequestStub(stub)) throw new Error("最小请求桩缺少 headers / signal");
+    if (!isRequestStub(stub)) {
+      throw new Error("最小请求桩缺少 headers / signal");
+    }
     const { GET } = await import("./route");
     const res = await GET(stub, paramsOf(["t1", "a.png"]));
     expect(res.status).toBe(200);

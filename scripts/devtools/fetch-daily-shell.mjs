@@ -336,11 +336,17 @@ export function describeBuildInfo(infoBytes, actual) {
   };
   const parts = [];
   const builtAt = text(rec, "built_at");
-  if (builtAt) parts.push(`构建时间 ${describeBuiltAt(builtAt)}`);
+  if (builtAt) {
+    parts.push(`构建时间 ${describeBuiltAt(builtAt)}`);
+  }
   const commit = text(rec, "commit");
-  if (commit) parts.push(`commit ${commit.slice(0, 12)}`);
+  if (commit) {
+    parts.push(`commit ${commit.slice(0, 12)}`);
+  }
   const runId = text(rec, "run_id");
-  if (runId) parts.push(`run ${runId}`);
+  if (runId) {
+    parts.push(`run ${runId}`);
+  }
   const head =
     parts.length > 0
       ? `[fetch-daily-shell] 构建信息：${parts.join(" · ")}\n`

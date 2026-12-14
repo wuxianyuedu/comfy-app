@@ -77,7 +77,9 @@ async function geometry(page: Page) {
   return page.evaluate(() => {
     const rect = (selector: string): Rect | null => {
       const el = document.querySelector(selector);
-      if (!el) return null;
+      if (!el) {
+        return null;
+      }
       const r = el.getBoundingClientRect();
       return {
         height: Math.round(r.height),
@@ -88,7 +90,9 @@ async function geometry(page: Page) {
     };
     const style = (selector: string) => {
       const el = document.querySelector(selector);
-      if (!el) return null;
+      if (!el) {
+        return null;
+      }
       const cs = getComputedStyle(el);
       return {
         backgroundColor: cs.backgroundColor,

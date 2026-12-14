@@ -80,7 +80,9 @@ describe("前提：缺一件就是没判过", () => {
       env: BASE_ENV,
     });
     expect(ctx.ok).toBe(true);
-    if (!ctx.ok) throw new Error("unreachable：ok=true 已由上一行断言");
+    if (!ctx.ok) {
+      throw new Error("unreachable：ok=true 已由上一行断言");
+    }
     expect(ctx.sha).toBe(SHA);
     expect(ctx.verdict).toBe("success");
   });
@@ -91,7 +93,9 @@ describe("前提：缺一件就是没判过", () => {
       env: { ...BASE_ENV, CNB_TRIGGER_TOKEN: "" },
     });
     expect(noToken.ok).toBe(false);
-    if (noToken.ok) throw new Error("unreachable：ok=false 已由上一行断言");
+    if (noToken.ok) {
+      throw new Error("unreachable：ok=false 已由上一行断言");
+    }
     expect(noToken.reasons.join(" ")).toContain("CNB_TRIGGER_TOKEN");
     const badSha = resolveCallbackContext({
       argv: ["--conclusion", "success"],
@@ -118,7 +122,9 @@ describe("前提取值口：payload 优先于环境变量（ISSUE #3998 现场�
       readPayload,
     });
     expect(ctx.ok).toBe(true);
-    if (!ctx.ok) throw new Error("unreachable：ok=true 已由上一行断言");
+    if (!ctx.ok) {
+      throw new Error("unreachable：ok=true 已由上一行断言");
+    }
     expect(ctx.sha).toBe(SHA);
     expect(ctx.pr).toBe("3998");
   });
@@ -131,7 +137,9 @@ describe("前提取值口：payload 优先于环境变量（ISSUE #3998 现场�
       readPayload,
     });
     expect(ctx.ok).toBe(true);
-    if (!ctx.ok) throw new Error("unreachable：ok=true 已由上一行断言");
+    if (!ctx.ok) {
+      throw new Error("unreachable：ok=true 已由上一行断言");
+    }
     expect(ctx.sha).toBe(other);
     expect(ctx.pr).toBe("1111");
   });

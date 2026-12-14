@@ -422,7 +422,9 @@ describe("premerge-check —— 带锚点的那两段真的在跑（不许恒退
         CNB_PULL_REQUEST_TARGET_SHA: "f".repeat(40),
       });
       expect(bogus.ok).toBe(false);
-      if (bogus.ok) throw new Error("unreachable：ok=false 已由上一行断言");
+      if (bogus.ok) {
+        throw new Error("unreachable：ok=false 已由上一行断言");
+      }
       expect(bogus.reason).toContain("CNB_PULL_REQUEST_TARGET_SHA");
     } finally {
       rmSync(repo, { recursive: true, force: true });
@@ -451,7 +453,9 @@ describe("premerge-check —— 带锚点的那两段真的在跑（不许恒退
         await import("../scripts/gates/premerge-check.mjs");
       const got = resolveForkBaseline(repo);
       expect(got.ok).toBe(false);
-      if (got.ok) throw new Error("unreachable：ok=false 已由上一行断言");
+      if (got.ok) {
+        throw new Error("unreachable：ok=false 已由上一行断言");
+      }
       {
         expect(got.reason).toContain("取不到要并进去的那条");
         /* **编排那一半也要判**：这一段此前把 `ok:false` 折成 `code: 0` —— 函数契约

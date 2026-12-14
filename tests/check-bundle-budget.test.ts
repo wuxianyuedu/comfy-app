@@ -78,7 +78,9 @@ function isUnknownArray(v: unknown): v is Array<unknown> {
 
 /** 带 metric.gzip / metric.raw 数字的基线（两条总量读数都在这一层）。 */
 function isMetricBaseline(v: unknown): v is { metric: { gzip: number; raw: number } } {
-  if (!isBaselineObject(v)) return false;
+  if (!isBaselineObject(v)) {
+    return false;
+  }
   const metric: unknown = v.metric;
   return (
     isBaselineObject(metric) && typeof metric.gzip === "number" && typeof metric.raw === "number"
@@ -87,7 +89,9 @@ function isMetricBaseline(v: unknown): v is { metric: { gzip: number; raw: numbe
 
 /** 带逐文件指纹数组的基线（诊断要对齐那一档）。 */
 function isEntriesBaseline(v: unknown): v is { entries: Array<{ name: string; sha: string }> } {
-  if (!isBaselineObject(v)) return false;
+  if (!isBaselineObject(v)) {
+    return false;
+  }
   const entries: unknown = v.entries;
   return (
     isUnknownArray(entries) &&

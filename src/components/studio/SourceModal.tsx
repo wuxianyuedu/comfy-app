@@ -64,7 +64,9 @@ export function SourceModal({ data, loading, error, onClose }: SourceModalProps)
   return (
     <Dialog
       onOpenChange={(next) => {
-        if (!next) onClose();
+        if (!next) {
+          onClose();
+        }
       }}
       open={data !== null}
     >

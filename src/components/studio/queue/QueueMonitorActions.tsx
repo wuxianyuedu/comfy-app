@@ -180,7 +180,9 @@ export function QueueBatchBar({ c }: { c: QueueMonitorController }) {
   /* 「批量取消」的确认弹窗（替换 hook 里的 `window.confirm`，ISSUE #6444）。
    * 选中条数在弹窗里点名：它既是「要取消几条」的读数，也是「选错了没有」的核对面。 */
   const [confirmBatchCancel, setConfirmBatchCancel] = useState(false);
-  if (c.selectedIds.size === 0) return null;
+  if (c.selectedIds.size === 0) {
+    return null;
+  }
   const selectedQueuedCount = c.queued.filter((entry) => c.selectedIds.has(entry.row.id)).length;
   return (
     <div className="border-border bg-card mb-3 flex flex-wrap items-center gap-2 rounded-xl border p-2 text-xs">

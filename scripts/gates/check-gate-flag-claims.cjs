@@ -347,7 +347,9 @@ function scriptFiles() {
       for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
         const relPath = rel ? `${rel}/${e.name}` : e.name;
         if (e.isDirectory()) {
-          if (e.name === "__pycache__") continue;
+          if (e.name === "__pycache__") {
+            continue;
+          }
           walk(path.join(dir, e.name), relPath);
         } else if (/\.(?:cjs|mjs)$/.test(e.name)) {
           out.push(relPath);

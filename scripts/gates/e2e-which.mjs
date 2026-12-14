@@ -92,7 +92,9 @@ export function mapE2eSelection(changed) {
      nav-auto-collapse）自改时同样该被建议跑自己，而不是落进「无登记、自行判断」。
      已被登记面命中的 spec 保持原说明，不在这里覆盖。 */
   for (const f of files) {
-    if (!f.startsWith("e2e/") || !f.endsWith(".spec.ts") || specs.includes(f)) continue;
+    if (!f.startsWith("e2e/") || !f.endsWith(".spec.ts") || specs.includes(f)) {
+      continue;
+    }
     specs.push(f);
     reasons[f] = "改了这条 spec 本身 ⇒ 它就是该跑的那条";
   }
@@ -138,7 +140,9 @@ export function e2eSection(changed, precomputed) {
   } else {
     lines.push("  · 相关 spec：无登记（改动面没有命中任何 spec 的判据面）");
   }
-  for (const b of sel.broad) lines.push(`  · ${b}`);
+  for (const b of sel.broad) {
+    lines.push(`  · ${b}`);
+  }
   if (sel.execution) {
     lines.push(
       "  · 执行链路改动：若改的是生产构建形态，用 `PNPM_START=1 pnpm test:e2e e2e/main-journey.spec.ts` 复跑那条档",
@@ -154,14 +158,19 @@ export function parseArgs(argv) {
   const out = { changed: null, json: false, help: false, unknown: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] ?? "";
-    if (a === "--help" || a === "-h") out.help = true;
-    else if (a === "--json") out.json = true;
-    else if (a === "--changed") {
+    if (a === "--help" || a === "-h") {
+      out.help = true;
+    } else if (a === "--json") {
+      out.json = true;
+    } else if (a === "--changed") {
       const list = [];
-      while (i + 1 < argv.length && !String(argv[i + 1]).startsWith("--"))
+      while (i + 1 < argv.length && !String(argv[i + 1]).startsWith("--")) {
         list.push(String(argv[++i]));
+      }
       out.changed = list;
-    } else out.unknown.push(a);
+    } else {
+      out.unknown.push(a);
+    }
   }
   return out;
 }
@@ -184,13 +193,16 @@ export function main(argv = process.argv.slice(2)) {
     return 2;
   }
   let face;
-  if (changed === null) face = resolveChangedFiles();
-  else if (changed.length === 0) {
+  if (changed === null) {
+    face = resolveChangedFiles();
+  } else if (changed.length === 0) {
     process.stderr.write(
       "[e2e:which] `--changed` 后没有路径 —— 这不是改动面为空，是没给名单（退 2）\n",
     );
     return 2;
-  } else face = { ok: true, files: changed, renamedFrom: [], via: "--changed" };
+  } else {
+    face = { ok: true, files: changed, renamedFrom: [], via: "--changed" };
+  }
   if (!face.ok) {
     process.stderr.write(`[e2e:which] 没有结论：取不到改动面（${face.reason}）（退 2）\n`);
     return 2;
@@ -207,7 +219,9 @@ export function main(argv = process.argv.slice(2)) {
     process.stdout.write(`${JSON.stringify({ files, ...sel }, null, 2)}\n`);
   } else {
     process.stdout.write(`[e2e:which] 改动面：${files.length} 个路径\n`);
-    for (const line of e2eSection(files, sel)) process.stdout.write(`${line}\n`);
+    for (const line of e2eSection(files, sel)) {
+      process.stdout.write(`${line}\n`);
+    }
   }
   return 0;
 }

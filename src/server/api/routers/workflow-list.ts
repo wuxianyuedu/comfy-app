@@ -406,12 +406,24 @@ export const workflowListProcedures = {
           : enrichedWithRoot.filter((row) => {
               const ioHay: Array<string> = [];
               for (const entry of Object.values(row.workflowIO ?? {})) {
-                if (entry.label) ioHay.push(entry.label);
-                if (entry.name) ioHay.push(entry.name);
-                if (entry.nodeTitle) ioHay.push(entry.nodeTitle);
-                if (entry.classType) ioHay.push(entry.classType);
-                if (entry.type) ioHay.push(entry.type);
-                for (const opt of entry.options ?? []) ioHay.push(opt);
+                if (entry.label) {
+                  ioHay.push(entry.label);
+                }
+                if (entry.name) {
+                  ioHay.push(entry.name);
+                }
+                if (entry.nodeTitle) {
+                  ioHay.push(entry.nodeTitle);
+                }
+                if (entry.classType) {
+                  ioHay.push(entry.classType);
+                }
+                if (entry.type) {
+                  ioHay.push(entry.type);
+                }
+                for (const opt of entry.options ?? []) {
+                  ioHay.push(opt);
+                }
               }
               const haystacks = [
                 row.name,
@@ -438,11 +450,15 @@ export const workflowListProcedures = {
       const dir = sortDir === "asc" ? 1 : -1;
       const sortedWorkflows = [...filteredWorkflows].sort((a, b) => {
         const cmpText = (x: string, y: string) => x.localeCompare(y, "zh-CN");
-        if (sortBy === "name") return dir * cmpText(a.name, b.name) || a.id.localeCompare(b.id);
-        if (sortBy === "source")
+        if (sortBy === "name") {
+          return dir * cmpText(a.name, b.name) || a.id.localeCompare(b.id);
+        }
+        if (sortBy === "source") {
           return dir * cmpText(a.source, b.source) || a.id.localeCompare(b.id);
-        if (sortBy === "taskType")
+        }
+        if (sortBy === "taskType") {
           return dir * cmpText(a.taskType ?? "", b.taskType ?? "") || a.id.localeCompare(b.id);
+        }
         if (sortBy === "updatedAt") {
           const av =
             a.diskMtimeSec ??

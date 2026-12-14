@@ -85,14 +85,22 @@ export function WorkflowDiffTab({
     }
     const set = new Set<string>();
     for (const node of diff.added) {
-      if (node.type) set.add(node.type);
+      if (node.type) {
+        set.add(node.type);
+      }
     }
     for (const node of diff.removed) {
-      if (node.type) set.add(node.type);
+      if (node.type) {
+        set.add(node.type);
+      }
     }
     for (const node of diff.changed) {
-      if (node.beforeType) set.add(node.beforeType);
-      if (node.afterType) set.add(node.afterType);
+      if (node.beforeType) {
+        set.add(node.beforeType);
+      }
+      if (node.afterType) {
+        set.add(node.afterType);
+      }
     }
     return uniqueSorted([...set]);
   }, [diff]);
@@ -102,7 +110,9 @@ export function WorkflowDiffTab({
       return null;
     }
     const typeMatch = (type?: string, beforeType?: string, afterType?: string) => {
-      if (nodeTypeFilter === "all") return true;
+      if (nodeTypeFilter === "all") {
+        return true;
+      }
       return (
         type === nodeTypeFilter || beforeType === nodeTypeFilter || afterType === nodeTypeFilter
       );
