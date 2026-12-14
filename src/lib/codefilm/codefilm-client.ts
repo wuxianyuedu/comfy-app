@@ -3,6 +3,12 @@
  * 这是 `codeFilm.*` 各 procedure 的真实消费方（E3′）：合同编辑器、Agent 面板与
  * 季编排都从这里取数，避免各处直接拼 tRPC 路径。只做薄封装，不含业务编排。 */
 import { vanillaApi } from "~/trpc/vanilla";
+import {
+  isTerminalRenderStatus,
+  parseRenderStreamFrame,
+  RENDER_STREAM_STATUS_NOT_FOUND,
+  type CodeFilmRenderFrame,
+} from "./render-status";
 import type { CodeFilm, CodeFilmRender } from "~/server/db/schema";
 import type { CodeFilmContract } from "./contract-schema";
 import type { QaReport } from "./qa-rules";
@@ -139,4 +145,45 @@ export async function composeCodeFilm(filmId: string): Promise<{
   path: string;
 }> {
   return vanillaApi.codeFilm.compose.mutate({ filmId });
+}
+
+/** 订阅一次渲染的进度流（`GET /api/codefilm/renders/[id]/stream`）。
+ *
+ *  返回退订函数；终态（DONE / FAILED / CANCELLED）或 NOT_FOUND 帧到达后自动关流。
+ *  与 `generation-client.ts::watchTask` 同一形态：传输在 lib、状态在 hook。 */
+export function watchCodeFilmRender(
+  renderId: string,
+  onFrame: (frame: CodeFilmRenderFrame) => void,
+): () => void {
+  const es = new EventSource(`/api/codefilm/renders/${renderId}/stream`);
+  let closed = false;
+  const close = (): void => {
+    if (closed) {
+      return;
+    }
+    closed = true;
+    es.close();
+  };
+  es.onmessage = (event: MessageEvent<string>) => {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(event.data);
+    } catch {
+      return;
+    }
+    const frame = parseRenderStreamFrame(raw);
+    if (frame === null) {
+      return;
+    }
+    onFrame(frame);
+    if (isTerminalRenderStatus(frame.status) || frame.status === RENDER_STREAM_STATUS_NOT_FOUND) {
+      close();
+    }
+  };
+  es.onerror = () => {
+    if (es.readyState === EventSource.CLOSED) {
+      closed = true;
+    }
+  };
+  return close;
 }

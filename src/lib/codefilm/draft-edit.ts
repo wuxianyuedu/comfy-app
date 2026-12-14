@@ -1,0 +1,48 @@
+/** 合同草稿（界面里的 JSON 文本）的结构化小编辑（纯函数，无 IO）。
+ *
+ *  工作台的「资产目录」只改三个位置：配色引用 `render.paletteRef`、天穹引用
+ *  `render.skyRef`、场景预设追加 `render.setPresetRefs`。这些改动走同一份实现，
+ *  避免每个按钮各写一遍 `JSON.parse` / 拼装（§12.12）。
+ */
+import { isRecord } from "~/lib/is-record";
+
+export type DraftPatch = {
+  addSetRef?: string;
+  paletteRef?: string;
+  skyRef?: string;
+};
+
+export type DraftPatchResult = { error: string | null; text: string };
+
+/** 在草稿 JSON 上打这批补丁；解析失败 / 顶层不是对象都只报错、不改文本。 */
+export function patchContractDraft(text: string, patch: DraftPatch): DraftPatchResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { error: "合同不是合法 JSON，先修好再插入预设", text };
+  }
+  if (!isRecord(parsed)) {
+    return { error: "合同顶层必须是对象", text };
+  }
+  const next: Record<string, unknown> = { ...parsed };
+  const render = isRecord(parsed.render) ? { ...parsed.render } : {};
+  if (patch.paletteRef !== undefined) {
+    render.paletteRef = patch.paletteRef;
+    delete render.palette;
+  }
+  if (patch.skyRef !== undefined) {
+    render.skyRef = patch.skyRef;
+    delete render.sky;
+  }
+  if (patch.addSetRef !== undefined) {
+    const current = Array.isArray(render.setPresetRefs)
+      ? render.setPresetRefs.filter((ref): ref is string => typeof ref === "string")
+      : [];
+    if (!current.includes(patch.addSetRef)) {
+      render.setPresetRefs = [...current, patch.addSetRef];
+    }
+  }
+  next.render = render;
+  return { error: null, text: JSON.stringify(next, null, 2) };
+}

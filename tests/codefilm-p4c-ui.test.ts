@@ -1,0 +1,84 @@
+/** P4-C 的纯逻辑：合同草稿小编辑、渲染流帧归一、起始合同（工作台与测试共用）。 */
+import { describe, expect, it } from "vitest";
+
+import { patchContractDraft } from "~/lib/codefilm/draft-edit";
+import { parseRenderStreamFrame } from "~/lib/codefilm/render-status";
+import {
+  starterCodeFilmContract,
+  starterCodeFilmContractRaw,
+} from "~/lib/codefilm/starter-contract";
+import { isRecord } from "~/lib/is-record";
+
+/** 从草稿文本里取 render 块（断言只读这一块；坏形状当空对象）。 */
+function renderOf(text: string): Record<string, unknown> {
+  const parsed: unknown = JSON.parse(text);
+  return isRecord(parsed) && isRecord(parsed.render) ? parsed.render : {};
+}
+
+describe("codefilm / 合同草稿编辑", () => {
+  it("换配色 / 天穹会清掉内联块（同一决定只许一处出口）", () => {
+    const raw = starterCodeFilmContractRaw();
+    raw.render = {
+      ...raw.render,
+      palette: { base: "#000000", id: "inline" },
+      sky: { id: "inline-sky" },
+    };
+    const withInline = patchContractDraft(JSON.stringify(raw), { skyRef: "night" });
+    expect(withInline.error).toBeNull();
+    const parsed = renderOf(withInline.text);
+    expect(parsed.skyRef).toBe("night");
+    expect(parsed.sky).toBeUndefined();
+
+    const palette = patchContractDraft(withInline.text, { paletteRef: "cloud_white" });
+    const parsed2 = renderOf(palette.text);
+    expect(parsed2.paletteRef).toBe("cloud_white");
+    expect(parsed2.palette).toBeUndefined();
+  });
+
+  it("场景预设追加去重；非法 JSON 只报错不改文本", () => {
+    const raw = starterCodeFilmContractRaw();
+    raw.render = { ...raw.render, setPresetRefs: ["window_room"] };
+    const once = patchContractDraft(JSON.stringify(raw), { addSetRef: "cloud_floor" });
+    const twice = patchContractDraft(once.text, { addSetRef: "cloud_floor" });
+    expect(renderOf(twice.text).setPresetRefs).toEqual(["window_room", "cloud_floor"]);
+
+    const bad = patchContractDraft("{oops", { paletteRef: "paper_red" });
+    expect(bad.error).toContain("JSON");
+    expect(bad.text).toBe("{oops");
+  });
+});
+
+describe("codefilm / 渲染流帧", () => {
+  it("合法帧逐字段收窄；坏帧返回 null（客户端不崩）", () => {
+    expect(
+      parseRenderStreamFrame({
+        error: null,
+        outputUrl: "/api/generated/films/x.mp4",
+        progress: 42,
+        status: "RUNNING",
+      }),
+    ).toEqual({
+      error: null,
+      outputUrl: "/api/generated/films/x.mp4",
+      progress: 42,
+      status: "RUNNING",
+    });
+    expect(parseRenderStreamFrame({ progress: 1 })).toBeNull();
+    expect(parseRenderStreamFrame("nope")).toBeNull();
+    expect(parseRenderStreamFrame({ progress: "1", status: "DONE" })).toEqual({
+      error: null,
+      outputUrl: null,
+      progress: 0,
+      status: "DONE",
+    });
+  });
+});
+
+describe("codefilm / 起始合同", () => {
+  it("过 schema 且两镜时间轴自洽（工作台「新建」用它）", () => {
+    const contract = starterCodeFilmContract();
+    expect(contract.shots.map((shot) => shot.id)).toEqual(["s1", "s2"]);
+    expect(contract.timeline.totalFrames).toBe(48);
+    expect(contract.render?.paletteRef).toBe("paper_red");
+  });
+});

@@ -18,6 +18,8 @@ import type { CpuLimitMode } from "~/lib/comfyui/cpu-limit";
 export type Settings = {
   /** 查看绑定到本地文件的工作流时，是否自动把磁盘最新内容同步回库（默认 false=手动，更新入口是「同步」按钮）。 */
   autoSyncLocalWorkflow: boolean;
+  /** 代码成片的 Blender 可执行文件（用户自备；留空退回环境变量 COMFYAPP_BLENDER）。 */
+  blenderPath?: string;
   /** comfy-cli 的 Python 解释器（桌包不随包 Python，用户自备后在这里指路径）。 */
   /** 关闭主窗后保留后台运行（托盘图标保留；默认 false=关窗即退出）。 */
   closeKeepTray: boolean;

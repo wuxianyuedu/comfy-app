@@ -6,73 +6,14 @@
  */
 
 import { codeFilmContractSchema, type CodeFilmContract } from "~/lib/codefilm/contract-schema";
+import {
+  starterCodeFilmContractRaw,
+  type CodeFilmContractRawDraft,
+} from "~/lib/codefilm/starter-contract";
 
 /** 两镜合同（原始 JSON 形状；需要打补丁的用例直接改它再 parse）。 */
-export function twoShotBlenderContractRaw(): {
-  meta: Record<string, unknown>;
-  props: Array<Record<string, unknown>>;
-  qaRules: Record<string, unknown>;
-  render: Record<string, unknown>;
-  renderBackend: string;
-  sets: Array<Record<string, unknown>>;
-  shots: Array<Record<string, unknown>>;
-  timeline: { shots: Array<Record<string, unknown>>; totalFrames: number };
-} {
-  return {
-    meta: { fps: 24, title: "两镜夹具" },
-    props: [
-      {
-        color: "#d7263d",
-        id: "sheet",
-        kind: "sheet",
-        position: { x: 0, y: 1.6, z: 0.05 },
-        size: 0.7,
-      },
-    ],
-    qaRules: { maxFrames: 500, maxShots: 8 },
-    render: {
-      backend: "blender",
-      outlineWidth: 2,
-      paletteRef: "paper_red",
-      setPresetRefs: ["window_room"],
-      size: "320x180",
-      samples: 4,
-      skyRef: "dusk",
-    },
-    renderBackend: "code",
-    sets: [],
-    shots: [
-      {
-        actions: [{ actionRef: "fold", actorId: "sheet", t: 0 }],
-        cameraSpec: {
-          lens: 40,
-          position: { x: 1, y: 0.2, z: 0.6 },
-          target: { x: 0, y: 1.6, z: 0.1 },
-        },
-        duration: 1,
-        id: "s1",
-        index: 0,
-      },
-      {
-        actions: [{ actionRef: "hover", actorId: "sheet", t: 0 }],
-        cameraSpec: {
-          lens: 50,
-          position: { x: 0.8, y: 0.1, z: 0.5 },
-          target: { x: 0, y: 1.6, z: 0.1 },
-        },
-        duration: 1,
-        id: "s2",
-        index: 1,
-      },
-    ],
-    timeline: {
-      shots: [
-        { endFrame: 24, shotId: "s1", startFrame: 0 },
-        { endFrame: 48, shotId: "s2", startFrame: 24 },
-      ],
-      totalFrames: 48,
-    },
-  };
+export function twoShotBlenderContractRaw(): CodeFilmContractRawDraft {
+  return starterCodeFilmContractRaw();
 }
 
 /** 两镜合同（已 parse，默认值补齐）。 */

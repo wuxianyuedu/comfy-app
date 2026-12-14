@@ -73,8 +73,8 @@ describe("SidebarTabSection 的配置面", () => {
   it("配置面里的每一项都给出两档选择，且当前生效值落在选中态上", () => {
     seedController();
     render(<SidebarTabSection />);
-    // 十九项全局视图（首页是固定页签，不在配置面内）+ 启动耗时入口落点一档（ISSUE #5420）
-    expect(screen.getAllByRole("radiogroup")).toHaveLength(20);
+    // 二十项全局视图（首页是固定页签，不在配置面内；代码成片 P4-C 新增）+ 启动耗时入口落点一档（ISSUE #5420）
+    expect(screen.getAllByRole("radiogroup")).toHaveLength(21);
     expect(checkedMode("模型适配")).toBe("切走保留");
     expect(checkedMode("模型")).toBe("切走即关");
     /* ISSUE #3798：非侧栏的两屏出现在配置面里；出厂默认两屏都是共享档。 */

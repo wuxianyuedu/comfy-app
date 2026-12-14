@@ -25,6 +25,7 @@ import type { ModelTestRetryPayload } from "~/components/studio/history/history-
 import {
   AccessoryLibraryView,
   AssetLibraryView,
+  CodeFilmWorkspaceView,
   CharacterLibraryView,
   ComfyuiControl,
   CostumeLibraryView,
@@ -230,6 +231,9 @@ function renderView(deps: ViewRenderDeps, tab: ViewTab) {
 
     case "effects": {
       return <EffectsLibraryView />;
+    }
+    case "codefilm": {
+      return <CodeFilmWorkspaceView />;
     }
 
     case "comfyui": {

@@ -11,6 +11,8 @@
  * 与完成之间的赛跑不会把 `CANCELLED` 改成 `DONE`）。
  */
 
+import { isRecord } from "~/lib/is-record";
+
 export const RENDER_STATUSES = ["PENDING", "RUNNING", "DONE", "FAILED", "CANCELLED"] as const;
 
 export type RenderStatus = (typeof RENDER_STATUSES)[number];
@@ -27,3 +29,24 @@ export function isTerminalRenderStatus(status: string): boolean {
 
 /** SSE 轮询遇到「行被删」时的帧值：与 task 侧 `TASK_STREAM_STATUS_NOT_FOUND` 同形态。 */
 export const RENDER_STREAM_STATUS_NOT_FOUND = "NOT_FOUND";
+
+/** SSE 帧（`GET /api/codefilm/renders/[id]/stream` 的 `data:`）归一后的形状。 */
+export type CodeFilmRenderFrame = {
+  error?: string | null;
+  outputUrl?: string | null;
+  progress: number;
+  status: string;
+};
+
+/** 任意 JSON → 渲染帧；形状不对返回 null（客户端不因坏帧崩溃）。 */
+export function parseRenderStreamFrame(raw: unknown): CodeFilmRenderFrame | null {
+  if (!isRecord(raw) || typeof raw.status !== "string") {
+    return null;
+  }
+  return {
+    error: typeof raw.error === "string" ? raw.error : null,
+    outputUrl: typeof raw.outputUrl === "string" ? raw.outputUrl : null,
+    progress: typeof raw.progress === "number" ? raw.progress : 0,
+    status: raw.status,
+  };
+}
