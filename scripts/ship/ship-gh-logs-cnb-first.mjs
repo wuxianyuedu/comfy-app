@@ -21,7 +21,6 @@
 import {
   ensureOnDemandLogs,
   readPullMergeBuildSha,
-  readPullMergeSha,
   triggerOnDemandLogs,
 } from "./ship-ga-logs-on-demand.mjs";
 import { findRelayComment, resolveRelayLogs } from "./ship-ga-logs-cnb.mjs";
@@ -49,36 +48,35 @@ import { CODE } from "./ship-core.mjs";
  */
 
 /**
- * `pr:` 形态该认领哪一笔的 relay（ISSUE #6189）。
+ * `pr:` 形态该认领哪一笔的 relay（ISSUE #6189 / #6660）。
  *
- * 三条路，按可信度排：
+ * 两条路 + 一条兜底：
  *
  *   ① 显式 `--gh-logs sha:<sha>` —— 用户点名了，说了算；
- *   ② 平台 PR 的**预合并 sha**（`pulls get-pull` 的 `data.head.sha`，口径见
- *      `readPullMergeSha`）—— GA 侧 marker 里那个 `sha=` 写的就是它；
- *   ③ 那一条 `pull_request` build 绑的 sha（`readPullMergeBuildSha`）—— 预合并 build
- *      恒绑在预合并 sha 上，这一跳补的是 #6189 现场（②那一口在本机读回的可能不是它）。
+ *   ② 那一条 `pull_request` build 绑的 sha（`readPullMergeBuildSha`）—— 预合并 build
+ *      恒绑在预合并 sha 上，GA 侧 marker 里那个 `sha=` 写的就是它；
+ *   ③ 都取不到 ⇒ 回 `null`，退回「PR 上最新一笔 relay」并念出「本次没有 sha 判据」。
  *
- * 本地 HEAD（`io.headSha`，源分支头）**不进这条链**：它与预合并 sha「同树不同 sha」，
- * 拿它当认领条件会让第一笔判红 relay 恒判成 sha-mismatch —— 那正是本单的现场。
+ * ⚠️ `pulls get-pull` 的 `data.head.sha` **不进这条链**（ISSUE #6660 实测）：它是
+ * **源分支头**，与预合并 sha「同树不同 sha」。它过去排在②之前，于是认领侧拿
+ * `e7cc7002…` 去比 marker 的 `6ea2e03b…`，**恒 sha-mismatch** —— 而那份 relay 就挂在
+ * 同一张 PR 里（PR #6595 现场：真取不到，绕一大圈手工才拿到失败行）。
  *
- * 三跳都取不到才退回「最新一条」（`null`），由调用方念出「本次没有 sha 判据」。
+ * 本地 HEAD（`io.headSha`，源分支头）**同样不进**：与上面同一枚值、同一个死因。
  *
  * @param {CnbFirstCtx} ctx 上下文（要 `io.cnbIo` 与 `number`）
  * @param {string | null} explicit 显式 `sha:<sha>`（null = 没点名）
  * @returns {string | null} 目标 sha；取不到时 null
  */
-function pickPrClaimSha(ctx, explicit) {
+export function pickPrClaimSha(ctx, explicit) {
   const { io, log, number } = ctx;
   if (explicit !== null) return explicit;
   if (!io.cnbIo) return null;
   const cnb = { run: io.cnbIo.run, slug: io.cnbIo.slug };
-  const sure = readPullMergeSha({ ...cnb, pr: number });
-  if (sure !== null) return sure;
   const fromBuild = readPullMergeBuildSha({ ...cnb, pr: number });
   if (fromBuild !== null) {
     log(
-      `[ship] PR #${String(number)} 的 \`data.head.sha\` 读不出 ⇒ 认领改按那条 \`pull_request\` build 的 sha ${shortOf(fromBuild)}`,
+      `[ship] PR #${String(number)} 的认领 sha：那条 \`pull_request\` build 绑的预合并 sha ${shortOf(fromBuild)}`,
     );
     return fromBuild;
   }
