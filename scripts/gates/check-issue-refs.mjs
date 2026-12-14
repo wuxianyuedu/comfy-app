@@ -318,7 +318,11 @@ function allTrackedTextFiles(cwd, run) {
   if (resolveGitDir(cwd) === null) {
     return [];
   }
-  const r = run("git", ["ls-files"]);
+  /* 读路径必须关掉 git 的路径引号（`core.quotePath`）：默认档会把非 ASCII 路径转成
+   * `"\346\226\207..."` 这种八进制转义，下面的 `SCAN_EXT_RE` 与 `path.basename` 于是对着
+   * 一串转义判扩展名、判 skip 名 —— 全仓档会静默漏掉每一份中文路径（ISSUE #6709；
+   * 判据是 `tests/git-path-quoting.test.ts` 的静态扫描）。 */
+  const r = run("git", ["-c", "core.quotePath=false", "ls-files"]);
   /** @type {string} */
   const out = typeof r?.stdout === "string" ? String(r.stdout) : "";
   return out
