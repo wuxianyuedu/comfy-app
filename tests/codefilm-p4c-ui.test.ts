@@ -42,6 +42,18 @@ describe("codefilm / 合同草稿编辑", () => {
     const twice = patchContractDraft(once.text, { addSetRef: "cloud_floor" });
     expect(renderOf(twice.text).setPresetRefs).toEqual(["window_room", "cloud_floor"]);
 
+    const withCharacter = patchContractDraft(JSON.stringify(raw), {
+      addCharacterId: "student_girl",
+    });
+    const twiceCharacter = patchContractDraft(withCharacter.text, {
+      addCharacterId: "student_girl",
+    });
+    const chars: unknown = JSON.parse(twiceCharacter.text);
+    expect(isRecord(chars) && Array.isArray(chars.characters) ? chars.characters.length : 0).toBe(
+      1,
+    );
+    expect(patchContractDraft(once.text, { addCharacterId: "nope" }).error).toContain("未知");
+
     const bad = patchContractDraft("{oops", { paletteRef: "paper_red" });
     expect(bad.error).toContain("JSON");
     expect(bad.text).toBe("{oops");

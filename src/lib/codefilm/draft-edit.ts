@@ -5,8 +5,11 @@
  *  避免每个按钮各写一遍 `JSON.parse` / 拼装（§12.12）。
  */
 import { isRecord } from "~/lib/is-record";
+import { BUILTIN_CHARACTERS } from "./builtin-characters";
 
 export type DraftPatch = {
+  /** 追加一个内置角色（已存在同 id 则不重复）。 */
+  addCharacterId?: string;
   addSetRef?: string;
   paletteRef?: string;
   skyRef?: string;
@@ -42,6 +45,16 @@ export function patchContractDraft(text: string, patch: DraftPatch): DraftPatchR
     if (!current.includes(patch.addSetRef)) {
       render.setPresetRefs = [...current, patch.addSetRef];
     }
+  }
+  if (patch.addCharacterId !== undefined) {
+    const preset = BUILTIN_CHARACTERS.find((character) => character.id === patch.addCharacterId);
+    if (preset === undefined) {
+      return { error: `未知内置角色 ${patch.addCharacterId}`, text };
+    }
+    const rawCharacters: unknown = parsed.characters;
+    const existing: Array<unknown> = Array.isArray(rawCharacters) ? rawCharacters : [];
+    const has = existing.some((character) => isRecord(character) && character.id === preset.id);
+    next.characters = has ? existing : [...existing, preset];
   }
   next.render = render;
   return { error: null, text: JSON.stringify(next, null, 2) };
