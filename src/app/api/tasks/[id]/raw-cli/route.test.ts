@@ -28,7 +28,7 @@ function req(id: string): NextRequest {
   return new NextRequest(`http://127.0.0.1:3000/api/tasks/${id}/raw-cli`);
 }
 
-function call(id: string): Promise<Response> {
+async function call(id: string): Promise<Response> {
   return import("./route").then(({ GET }) => GET(req(id), { params: Promise.resolve({ id }) }));
 }
 

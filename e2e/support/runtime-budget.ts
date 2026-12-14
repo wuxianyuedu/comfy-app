@@ -64,7 +64,7 @@ export type NavigationSample = {
  * 缓存上一轮等于把「第一次导航」当基线用）。拿不到给 `null` 不给默认值 —— `loading` 未完成时
  * `loadEventEnd` 是 0，会被 `min` 当成「最快」静默放行；FCP 缺失同样必须能表达「没有」。
  */
-export function readNavigationSample(page: Page): Promise<{
+export async function readNavigationSample(page: Page): Promise<{
   firstContentfulPaint: number | null;
   loadEventEnd: number | null;
 }> {

@@ -203,8 +203,15 @@ async function pollOnce(): Promise<"failed" | "published" | "stale"> {
   }
 }
 
-/** 主动刷新共享快照；并发点击复用同一次请求，不重复打端点。 */
-export function refreshComfyQueue(): Promise<void> {
+/**
+ * 主动刷新共享快照；并发点击复用同一次请求，不重复打端点。
+ *
+ * 用**箭头形态**而不是 `async function`：并发调用必须拿到**同一个 Promise 对象**
+ * （调用方按身份去重，见 `comfy-queue-store.test.ts` 的 `toBe` 断言），而 `async`
+ * 每次调用都会另包一层新 Promise —— 复用就断了。箭头形态同时不落在
+ * `promise-function-async` 的检查面（该规则口径只查函数声明 / 表达式 / 方法）。
+ */
+export const refreshComfyQueue = (): Promise<void> => {
   if (refreshInFlight !== null) {
     return refreshInFlight;
   }
@@ -223,7 +230,7 @@ export function refreshComfyQueue(): Promise<void> {
    * 这条悬空 Promise 走统一出口 fireAndForget，不用裸 void（§18 / void-floats）。 */
   fireAndForget(pending.then(clearInFlight, clearInFlight), ignorePollError);
   return pending;
-}
+};
 
 /* 本地秒表：只让「已运行」连续（不发请求），每秒刷一次 elapsedMs。 */
 function tickElapsed(): void {

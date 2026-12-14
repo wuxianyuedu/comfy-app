@@ -8,6 +8,6 @@ import type { ReactNode } from "react";
  */
 export const metadata: Metadata = { title: "工坊" };
 
-export default function WorkshopLayout({ children }: { children: ReactNode }) {
+export default function WorkshopLayout({ children }: { children: ReactNode }): ReactNode {
   return children;
 }

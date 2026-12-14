@@ -156,7 +156,7 @@ export function killCloseDispatch(
  * 派发 taskkill 并**等到它退出**（#4332：退出码参与结果判定，不再只派发）。
  * spawn 同步抛错 / `error` 事件都收成 `ok:false`（模块承诺：回收失败不抛错）。
  */
-function dispatchTaskkillAwait(
+async function dispatchTaskkillAwait(
   args: Array<string>,
 ): Promise<{ code: number | null; ok: boolean; via: string }> {
   const exe = windowsTaskkillPath();
@@ -192,7 +192,7 @@ export function isWindowsPlatform(platform: NodeJS.Platform = process.platform):
  * 用 `ps -o pgid= -p <pid>`：`=` 去掉表头，输出只剩一个数字。
  * 这是 POSIX 必备命令，不像 `lsof` / `pstree` 属于发行版可选。
  */
-export function readPgid(pid: number, timeoutMs = 2000): Promise<number | null> {
+export async function readPgid(pid: number, timeoutMs = 2000): Promise<number | null> {
   return new Promise((resolve) => {
     execFile("ps", ["-o", "pgid=", "-p", String(pid)], { timeout: timeoutMs }, (err, stdout) => {
       if (err) {
@@ -210,7 +210,7 @@ export function readPgid(pid: number, timeoutMs = 2000): Promise<number | null> 
  *  用途：**防止 `kill(-pgid)` 打到调用者自己**（bound 模式子进程与调用者同组，
  *  见文件头）。读不到时保守起见按「视同为自身组」处理，即禁用组路径 ——
  *  宁可退化成单杀，也不冒把应用整组杀掉的风险。 */
-export function readOwnPgid(timeoutMs = 2000): Promise<number | null> {
+export async function readOwnPgid(timeoutMs = 2000): Promise<number | null> {
   return readPgid(process.pid, timeoutMs);
 }
 

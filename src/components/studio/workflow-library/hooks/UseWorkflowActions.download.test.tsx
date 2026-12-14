@@ -55,7 +55,7 @@ afterEach(() => {
 });
 
 /** `useItemAction` 的 `run` 形状（同 id 防重入 + 忙标记）；这一组只借它的「直接执行」。 */
-function runDirect<T>(_id: string, action: () => Promise<T>): Promise<T | undefined> {
+async function runDirect<T>(_id: string, action: () => Promise<T>): Promise<T | undefined> {
   return action();
 }
 

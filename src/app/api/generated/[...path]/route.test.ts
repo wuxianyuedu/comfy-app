@@ -51,7 +51,7 @@ function isRequestStub(value: unknown): value is NextRequest {
   return typeof value === "object" && value !== null && "headers" in value && "signal" in value;
 }
 
-function get(path: Array<string> | undefined, range?: string) {
+async function get(path: Array<string> | undefined, range?: string) {
   return import("./route").then(({ GET }) =>
     GET(
       new NextRequest("http://x/api/generated", {

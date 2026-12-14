@@ -150,7 +150,7 @@ export function withPinnedSources(cssText: string): string {
  * （`LazyResult.sync()` 会抛 `Use process(css).then(cb)`），所以这里返回
  * Promise；调用方通常在 `beforeAll` 里 `await` 一次。
  */
-export function compiledGlobalsCss(): Promise<string> {
+export async function compiledGlobalsCss(): Promise<string> {
   if (compiled === null) {
     const source = withPinnedSources(readFileSync(GLOBALS_CSS, "utf8"));
     compiled = postcss([tailwind()])
@@ -165,7 +165,7 @@ export function compiledGlobalsCss(): Promise<string> {
  * 收成 4 条 utility，结构上看不见「某枚 arbitrary 是否被引擎解出来」）。保留 `source(none)`（自动全扫 13–19.5s、满载 70s+）
  * 先剥掉自带的 `@source` 根；不加 `@theme static`、不钉 utility 名。目录按 CSS 所在目录 `src/app` 解析，仓库根写 `../../<dir>`。
  */
-export function compiledCssPinnedTo(
+export async function compiledCssPinnedTo(
   dirs: ReadonlyArray<string>,
   inlineClasses: ReadonlyArray<string> = [],
 ): Promise<string> {

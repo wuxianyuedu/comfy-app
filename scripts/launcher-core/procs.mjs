@@ -42,7 +42,7 @@ export class ProbeUnavailableError extends Error {
  *  @param {number} [timeoutMs]
  *  @returns {Promise<string>}
  */
-export function runCapture(command, args, timeoutMs = 10_000) {
+export async function runCapture(command, args, timeoutMs = 10_000) {
   echoCommandLine(command, args);
   return new Promise((resolve) => {
     execFile(
@@ -69,7 +69,7 @@ export function runCapture(command, args, timeoutMs = 10_000) {
  *  @param {number} [timeoutMs]
  *  @returns {Promise<string>}
  */
-export function runCaptureStrict(command, args, timeoutMs = 10_000) {
+export async function runCaptureStrict(command, args, timeoutMs = 10_000) {
   echoCommandLine(command, args);
   return new Promise((resolve, reject) => {
     execFile(
@@ -131,7 +131,7 @@ let netstatInFlight = null;
 /** netstat 全量快照。**恒返回 Promise**：命中缓存也包成已决 Promise，
  *  否则返回值随冷 / 热在 string 与 Promise 之间摇摆，调用方永远写不对。
  *  @returns {Promise<string>} */
-function netstatTcpSnapshot() {
+async function netstatTcpSnapshot() {
   if (Date.now() - netstatSnapshot.at < NETSTAT_SNAPSHOT_TTL_MS) {
     return Promise.resolve(netstatSnapshot.text);
   }

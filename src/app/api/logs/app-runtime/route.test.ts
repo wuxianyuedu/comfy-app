@@ -33,7 +33,7 @@ const { POST } = await import("./route");
 const { resetRateLimitBuckets } = await import("~/server/api/middleware/rate-limit");
 const { RUNTIME_LOG_FIELDS_MAX, RUNTIME_LOG_MESSAGE_MAX } = await import("~/lib/text-clamp");
 
-function post(body: unknown): Promise<Response> {
+async function post(body: unknown): Promise<Response> {
   return POST(
     new Request("http://localhost/api/logs/app-runtime", {
       method: "POST",

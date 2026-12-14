@@ -625,7 +625,7 @@ export async function pruneRuns(root, { now = Date.now(), delete: del } = {}) {
  * @param {string} outFile
  * @returns {Promise<string>}
  */
-export function zipDirectory(dir, outFile) {
+export async function zipDirectory(dir, outFile) {
   return zipSources([{ dir, prefix: "" }], outFile);
 }
 

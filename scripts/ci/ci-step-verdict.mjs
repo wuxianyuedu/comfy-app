@@ -294,7 +294,7 @@ export function appendSummary(markdown, env = process.env) {
  * @param {string[]} cmd
  * @returns {Promise<{code: number | null, lines: string[]}>}
  */
-function runChild(cmd) {
+async function runChild(cmd) {
   return new Promise((resolve, reject) => {
     /** @type {import("node:child_process").StdioOptions} */
     const stdio = ["inherit", "pipe", "pipe"];

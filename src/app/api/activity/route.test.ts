@@ -21,7 +21,7 @@ beforeEach(() => {
   auth.user = { id: "u1" };
 });
 
-function get(project: string | null) {
+async function get(project: string | null) {
   const url =
     project === null
       ? "http://localhost/api/activity"

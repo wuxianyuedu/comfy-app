@@ -110,7 +110,7 @@ const A11Y_PLUGIN_SPEC = "eslint-plugin-jsx-a11y";
 let configPromise;
 
 /** 读一次真正的 oxlint 判决配置（`defineConfig` 的返回对象，含 `overrides`）。 */
-function loadOxlintConfig() {
+async function loadOxlintConfig() {
   configPromise ??= import(pathToFileURL(OXLINT_CONFIG).href).then((mod) => mod.default);
   return configPromise;
 }

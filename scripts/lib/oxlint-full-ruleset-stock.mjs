@@ -92,7 +92,6 @@ import { stock as maxLines } from "./oxlint-full-ruleset-stock/max-lines.mjs";
 import { stock as noShadow } from "./oxlint-full-ruleset-stock/no-shadow.mjs";
 import { stock as noUnderscoreDangle } from "./oxlint-full-ruleset-stock/no-underscore-dangle.mjs";
 import { stock as maxDepth } from "./oxlint-full-ruleset-stock/max-depth.mjs";
-import { stock as promiseFunctionAsync } from "./oxlint-full-ruleset-stock/promise-function-async.mjs";
 
 /**
  * 35 条规则本体（判决面 `rules:`）：值照抄预设、severity 一律 error。
@@ -194,7 +193,6 @@ export const fullRulesetStock = [
     rule: "typescript/use-unknown-in-catch-callback-variable",
     files: useUnknownInCatchCallbackVariable,
   },
-  { rule: "typescript/promise-function-async", files: promiseFunctionAsync },
 ];
 
 /**

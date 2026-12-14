@@ -14,7 +14,7 @@
 /** 未显式给 `signal` / `timeoutMs` 时的默认超时预算（毫秒）。 */
 export const DEFAULT_FETCH_TIMEOUT_MS = 15_000;
 
-export function fetchWithTimeout(
+export async function fetchWithTimeout(
   input: string | URL | Request,
   init: RequestInit = {},
   timeoutMs: number = DEFAULT_FETCH_TIMEOUT_MS,

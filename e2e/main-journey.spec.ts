@@ -103,12 +103,12 @@ async function trpcCall(
 }
 
 /** query 的薄封装（多数调用是它）。 */
-function trpcQuery(page: Page, procedure: string, input?: unknown) {
+async function trpcQuery(page: Page, procedure: string, input?: unknown) {
   return trpcCall(page, procedure, input, "query");
 }
 
 /** mutation 的薄封装。 */
-function trpcMutation(page: Page, procedure: string, input: unknown) {
+async function trpcMutation(page: Page, procedure: string, input: unknown) {
   return trpcCall(page, procedure, input, "mutation");
 }
 
