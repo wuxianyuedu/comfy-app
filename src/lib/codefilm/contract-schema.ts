@@ -16,6 +16,7 @@ import {
   skySchema,
   vec3Schema,
 } from "./builtins";
+import { characterSpecSchema } from "./builtin-characters";
 
 /** 世界里的一个实体（场景 / 道具 / 角色）：共享地图的条目。
  *  id 在镜头动作节拍里被引用，静态 QA 据此判引用可解析。 */
@@ -203,6 +204,8 @@ export const codeFilmContractSchema = z
     sets: z.array(setPieceSchema).default([]),
     /** v2：镜头里可动的道具（纸张 / 盒子）。 */
     props: z.array(propSpecSchema).default([]),
+    /** v3（P4-D / L2）：参数化角色；旧合同为空数组（逐字节等价）。 */
+    characters: z.array(characterSpecSchema).default([]),
     /** v2：程序化渲染规格；省略 = 不启用程序化后端（旧合同逐字节等价）。 */
     render: renderSpecSchema.optional(),
     timeline: z
@@ -225,6 +228,7 @@ export type LayoutEntity = z.output<typeof layoutEntitySchema>;
 export type ActionBeat = z.output<typeof actionBeatSchema>;
 export type CameraSpec = z.output<typeof cameraSpecSchema>;
 export type ProceduralActionUse = z.output<typeof proceduralActionUseSchema>;
+export type Character = z.output<typeof characterSpecSchema>;
 export type PropSpec = z.output<typeof propSpecSchema>;
 export type RenderSpec = z.output<typeof renderSpecSchema>;
 export type ShotSpec = z.output<typeof shotSpecSchema>;
