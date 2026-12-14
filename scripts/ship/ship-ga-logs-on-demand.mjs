@@ -43,9 +43,13 @@
  * **不是** PR 的预合并 sha —— GA 侧 marker 里那个 `sha=` 写的是后者。于是按需派发恒不带
  * 这一枚，搬回来的 relay 恒是 `sha=` 空串，读者侧（#6091 起「空 sha 一律不认」）永远等
  * 不到，等满预算后失败。本模块补的就是那一跳的取数：{@link resolveOnDemandTargetSha}
- * 认平台 `get-pull` 的 `data.head.sha`（与 `readPullVerdict` 同一字段、同一来源，
- * 不另立判定），取不到就**照旧发起但念一行**「这条日志不会归属任何一笔」——
- * 悄悄退化成「等满预算」才是本单要消掉的那一形。
+ * 认那条 `pull_request` build 绑的**预合并 sha**（{@link readPullMergeBuildSha}，
+ * 与 `--status` 认归属用的是同一条），取不到就**照旧发起但念一行**「这条日志不会归属
+ * 任何一笔」—— 悄悄退化成「等满预算」才是本单要消掉的那一形。
+ *
+ * ⚠️ 这个取数口换过一次（ISSUE #6660）：原先第一跳读 `pulls get-pull` 的
+ * `data.head.sha`，实测那是**源分支头**（同树不同 sha），于是派发写进去的身份与
+ * 认领侧要的恒不等。今天只剩 `pull_request` build 这一跳。
  *
  * ## 认领也按那一枚（ISSUE #6189）
  *
@@ -102,32 +106,6 @@ export const ON_DEMAND_TERMINAL_STATUS = new Set([
 ]);
 
 /**
- * 读平台 PR 详情里那一枚**预合并 sha**（`data.head.sha`）。
- *
- * 两条路共用这一口（{@link resolveOnDemandTargetSha} 与 `--gh-logs pr:<号>` 的认领
- * 判据），字段口径统一交给 `readPullVerdict` —— 不在这里另写一套解析。
- *
- * @param {{
- *   run: (cmd: string, args: string[]) => {stdout:string,stderr:string,status:number,error:string|null},
- *   slug: string, pr: number,
- * }} io 注入面（执行者与坐标）
- * @returns {string | null} 归一后的 sha；取不到 / 认不出时 null
- */
-export function readPullMergeSha(io) {
-  const got = cnbJson(io.run, [
-    "pulls",
-    "get-pull",
-    "--repo",
-    io.slug,
-    "--number",
-    String(io.pr),
-    "-v",
-  ]);
-  if (!got) return null;
-  return normalizeSha(readPullVerdict(got.json).headSha);
-}
-
-/**
  * 读平台 PR 的标题与单号（ISSUE #6497）—— 只服务 run 标题那一格，不参与任何判定。
  *
  * 现场：按需派发（`workflow_dispatch`）没有 PR 号，`pr-gate.yml` 的 `run-name` 于是
@@ -167,10 +145,11 @@ export function readOnDemandRunTitle(io) {
 /**
  * 平台那条 `pull_request` build 绑在哪一笔提交上（ISSUE #6189）。
  *
- * 为什么这条兜底必须有：`pulls get-pull` 在本机读到的 `data.head.sha` 有时不是 PR
- * 的**预合并 sha**（平台把源分支头与它分开存，回话形状随场景变），而预合并 build 一定
- * 绑在预合并 sha 上 —— `--status` 认 `pull_request` build 用的就是这一条。于是它成了
- * 跨 PR 最稳的一个取数口：**同一个字段、同一份执行者**，不另立判定。
+ * 这是**唯一**的取数口（ISSUE #6660 起）：`pulls get-pull` 在本机读到的
+ * `data.head.sha` 是**源分支头**、不是 PR 的**预合并 sha**，拿它当身份会让派发写进
+ * marker 的那一枚与认领侧恒不相等。而预合并 build 一定绑在预合并 sha 上 ——
+ * `--status` 认 `pull_request` build 用的就是这一条。于是它成了跨 PR 最稳的一个取数口：
+ * **同一个字段、同一份执行者**，不另立判定。
  *
  * 只认 `pull_request` 事件那一笔的 `sha`（平台回话里的 `data.sha`）；认不出回 null。
  *
@@ -232,12 +211,15 @@ export function readPullMergeBuildSha(io) {
  * （CNB 平台合成的 merge 提交），它与源分支头「同树不同 sha」。本地 `git rev-parse HEAD`
  * 给的是后者，拿去当目标 sha 会造出一条恒不命中的日志（#6138 现场就是这么空转的）。
  *
- * 取数两跳（#6189：第一跳在这一格上不一定有值，于是补第二跳）：
- *   ① 平台 `get-pull -v` 的 `data.head.sha`（字段口径交给 `readPullVerdict`）；
- *   ② 平台那条 `pull_request` build 的 `sha`（{@link readPullMergeBuildSha}）——
- *      预合并 build 恒绑在预合并 sha 上，这一跳正是 #6189 现场缺的那一格。
+ * 取数只认**一跳**：平台那条 `pull_request` build 的 `sha`（{@link readPullMergeBuildSha}）
+ * —— 预合并 build 恒绑在预合并 sha 上。
  *
- * 两跳都取不到就回 `null` 并念一行：**照旧发起**，但把「这条日志不会归属任何一笔」
+ * ⚠️ `pulls get-pull` 的 `data.head.sha` **不再是取数口**（ISSUE #6660 的实测）：
+ * 那一路读出来的是**源分支头**，与预合并 sha「同树不同 sha」。它过去排在第一跳，
+ * 于是按需派发把源分支头写进 marker 的 `sha=`、认领侧又拿另一枚去比 —— 两条链各自
+ * 都"有值"，合起来却造出一条永远命中不了的日志（PR #6595 现场：等满 914s）。
+ *
+ * 取不到就回 `null` 并念一行：**照旧发起**，但把「这条日志不会归属任何一笔」
  * 说在派发之前 —— 不说的话，读者侧会把它读成「还没搬回来」，等满 15 分钟再给一句
  * 「没有结论」。
  *
@@ -248,10 +230,10 @@ export function readPullMergeBuildSha(io) {
  * @returns {string | null} 归一后的目标 sha；取不到时 null
  */
 export function resolveOnDemandTargetSha(io) {
-  const want = readPullMergeSha(io) ?? readPullMergeBuildSha(io);
+  const want = readPullMergeBuildSha(io);
   if (want !== null) return want;
   io.log(
-    `[ship] PR #${String(io.pr)} 的**预合并 sha 带不出来**（\`data.head.sha\` 与那条 \`pull_request\` build 都没给）；` +
+    `[ship] PR #${String(io.pr)} 的**预合并 sha 带不出来**（那条 \`pull_request\` build 没给 sha）；` +
       "照旧发起按需搬运，但这条日志不会归属任何一笔（要归因就改用 `--gh-logs sha:<sha>`）。",
   );
   return null;
@@ -261,11 +243,12 @@ export function resolveOnDemandTargetSha(io) {
  * 按需这一次要等的目标 sha（ISSUE #6138）。三条路，按可信度排：
  *
  *   ① 调用方显式点名的 `sha:<sha>` —— 用户说了算；
- *   ② 平台 PR 详情里的 `data.head.sha`（{@link resolveOnDemandTargetSha}）；
+ *   ② 那条 `pull_request` build 绑的预合并 sha（{@link resolveOnDemandTargetSha}）；
  *   ③ 都没有 —— 回 null，由调用方念「认不出身份」，不拿别的 sha 顶上。
  *
  * 本地 HEAD（`io.headSha`）**刻意不进这条链**：它是源分支头，与 marker 里那个预合并
  * sha 「同树不同 sha」，拿它当目标 sha 只会造出一条恒不命中的日志 —— 那正是 #6138。
+ * `data.head.sha` 与它同源（实测就是源分支头），于是**同样不进**（ISSUE #6660）。
  *
  * @param {{explicitSha?: string | null, run: (cmd:string,args:string[])=>{stdout:string,stderr:string,status:number,error:string|null}, slug: string, pr: number, log: (l:string)=>void}} io 注入面
  * @returns {string | null} 目标 sha；认不出时 null
@@ -472,7 +455,7 @@ export function reuseReadoutLines({ sn, status, pr, targetSha }) {
  * 发一次按需触发。**写动作**，只在显式 `--gh-logs` 那条路上够得着。
  *
  * 目标 sha 缺省时自己取一次（ISSUE #6138：`--gh-logs pr:<n>` 那条路上没人能把它递进来）——
- * 取数只认平台 `get-pull` 的 `data.head.sha`，见 {@link pickOnDemandTargetSha}。dry-run 也
+ * 取数只认那条 `pull_request` build 绑的预合并 sha，见 {@link pickOnDemandTargetSha}。dry-run 也
  * 只读不写，所以那一档照样取，计划里念出来的就是真会发出去的那一枚。
  *
  * @param {{
