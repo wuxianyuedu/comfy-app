@@ -191,7 +191,6 @@ export const stock = {
   "src/lib/skills-seed-anime-world.ts": 1,
   "src/lib/workflow/workflow-file-diff.ts": 1,
   "src/lib/workflow/workflow-param-mapping.test.ts": 1,
-  "src/lib/workflow/workflow-param-mapping.ts": 1,
   "src/lib/workflow/workflow-types.ts": 1,
   "src/lib/workshop/api-channel-core.test.ts": 1,
   "src/lib/workshop/api-channel-core.ts": 1,

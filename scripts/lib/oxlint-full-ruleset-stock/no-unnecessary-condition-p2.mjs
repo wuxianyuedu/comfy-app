@@ -87,7 +87,6 @@ export const stock = {
   "src/lib/workflow/workflow-io-edit.test.ts": 1,
   "src/lib/workflow/workflow-io-types.ts": 1,
   "src/lib/workflow/workflow-local-diff.ts": 2,
-  "src/lib/workflow/workflow-param-mapping.ts": 3,
   "src/lib/workflow/workflow-update-remap.ts": 1,
   "src/lib/workshop/api-channel-core.test.ts": 1,
   "src/lib/workshop/api-channel.server.ts": 3,
