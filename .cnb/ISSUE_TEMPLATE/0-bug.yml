@@ -1,0 +1,78 @@
+name: 缺陷报告
+description: 现象、复现读数、根因、判据 —— 让下一个人不必重跑一遍就知道证据够不够
+title: "fix: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        本仓的单**只作临时存放**：结论、取舍、修法最终要落进文档（规范 §13.13 / AGENTS 第 34 条）。
+        所以请填「结论落点」那一格 —— 修完把结论写进哪份文档的哪一节。
+
+        填写约定：正文里不要写 tracker 引用（井号加数字）。要指规范就写节号（如 §13.13），
+        要溯源就写日期加标题。本仓 issue 与 PR 共用一条编号序列，写在仓库里的号说不清指哪一类。
+  - type: textarea
+    id: symptom
+    attributes:
+      label: 现象
+      description: 什么在什么现场坏了，一句话可复述。写观察到的，不写猜测的原因。
+      placeholder: |
+        例：每日档「API 文档生成与自检」连续两跑红，同一步；PR 门禁不受影响。
+    validations:
+      required: true
+  - type: textarea
+    id: readings
+    attributes:
+      label: 复现读数
+      description: |
+        **原样贴命令与输出**。不要写「我本地跑过是好的」——那是结论，不是读数。
+        跑不出来也要贴：贴报错、贴没跑起来的那一句（规范 §13.6.4：取不到不等于够得着）。
+      render: yaml
+      placeholder: |
+        $ node scripts/gates/check-docs-api.cjs
+        [warning] Found 0 errors and 2 warnings
+        [红] API 文档生成与自检 …
+        exit=1
+    validations:
+      required: true
+  - type: textarea
+    id: ruled-out
+    attributes:
+      label: 已排除的可能
+      description: |
+        哪些解释已经被读数否掉（环境、负载、旧残留、平台抖动）。本仓多次「红」最后定性为
+        非代码问题，写下否据比写下结论更有用。
+      placeholder: |
+        - 不是平台抖动：同一步连续三跑同一条 warning，稳定复现。
+        - 不是我的改动引入：在未含本改动的基线上复跑，读数一致。
+  - type: textarea
+    id: root-cause
+    attributes:
+      label: 根因
+      description: 说到机制，不要停在症状。写清楚「为什么会这样」而不是「它表现为这样」。
+    validations:
+      required: true
+  - type: textarea
+    id: done-criteria
+    attributes:
+      label: 判据
+      description: 怎么算修好了，逐条可判（能跑的命令、能看的读数），不要写「验证一下」。
+      placeholder: |
+        - 复跑同一命令退 0，且结论行念出实际产物数（不是静默通过）。
+        - 新增用例覆盖这次坏掉的那一形。
+    validations:
+      required: true
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: 不做
+      description: 明确划界。本仓最常见的越界是「顺手把旁边也改一下」，写清楚边界省一轮评审。
+  - type: input
+    id: landing-doc
+    attributes:
+      label: 结论落点
+      description: |
+        修完把结论写进哪份文档的哪一节（§ 号或文件路径）。
+        政策：结论与取舍不进单，进文档 —— 这一格填不出，通常说明这件事还没有可复用的结论。
+      placeholder: docs/standards/13-提交与-code-review.md §13.5.5.2
+    validations:
+      required: true
