@@ -17,6 +17,7 @@ import { ProgressBar } from "~/components/ui/progress-bar";
 import { Spinner } from "~/components/ui/spinner";
 import { formatDurationMs } from "~/lib/time-format";
 import { cn } from "~/lib/utils";
+import { CollapsiblePanel } from "./CollapsiblePanel";
 import type { TaskLogEntry } from "~/lib/workshop/generation-client";
 import {
   parseTaskLogProgress,
@@ -125,17 +126,13 @@ export function TaskProgressPanel({ logs }: { logs: ReadonlyArray<TaskLogEntry> 
       ? formatDurationMs(snapshot.lastAt - snapshot.firstAt)
       : null;
   return (
-    <div
-      className="border-border bg-surface-1 rounded-lg border px-4 py-3"
-      data-testid="task-progress-panel"
+    <CollapsiblePanel
+      dataTestId="task-progress-panel"
+      hint={`解析自执行日志${elapsed === null ? "" : ` · 已运行 ${elapsed}`}`}
       role="status"
+      storageKey="workshop:model-test-progress-collapse:v1"
+      title="生成进度（分节点）"
     >
-      <div className="mb-2 flex items-center justify-between text-xs">
-        <span className="font-medium">生成进度（分节点）</span>
-        <span className="text-ink-muted text-2xs tabular-nums">
-          解析自执行日志{elapsed === null ? "" : ` · 已运行 ${elapsed}`}
-        </span>
-      </div>
       <div className="flex flex-col gap-2.5">
         {rows.map((stage) => (
           <StageRow
@@ -149,6 +146,6 @@ export function TaskProgressPanel({ logs }: { logs: ReadonlyArray<TaskLogEntry> 
           />
         ))}
       </div>
-    </div>
+    </CollapsiblePanel>
   );
 }
