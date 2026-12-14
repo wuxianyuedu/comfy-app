@@ -372,7 +372,8 @@ export const FIXED_STRUCTURAL_TESTS = [
   // 而它与某一次具体改动无关 —— 只在被改到时才跑等于专挑它不在的时机跑。
   // 同因：改 `.githooks/**` 会让本层放弃收窄、只跑固定清单。
   "tests/test-environment-gate.test.ts",
-  // 「全量 e2e 也有主」（ISSUE #1545 / #1547）：`pnpm test:e2e` 此前是「人记得就跑」——
+  // 「全量 e2e 也有主」（PR #1545 / PR #1547；#6661 核过这两个号只在 PR 侧取到）：
+  // `pnpm test:e2e` 此前是「人记得就跑」——
   // 实测的形态是没人在跑。现在它走 `scripts/e2e/e2e-run.mjs`，跑绿即记一条账；这条判据钉的是
   // 记账语义、几条账不接错、以及钩子那一步真判了它。
   // 它读的是 `scripts/e2e/e2e-run.mjs` / `scripts/freshness/freshness-ledger.mjs` 与两处接线文本，
@@ -529,6 +530,14 @@ export const FIXED_STRUCTURAL_TESTS = [
   // 这些都是「下一次有人想加一种句式」时才走得进的路径，跟着改动走等于专挑它不在的
   // 时机跑；它读的是真 git 历史，import 图追不到，故进固定清单。
   "tests/check-commit-claims.test.ts",
+  // 引用单号类型核对（ISSUE #6661）：本仓 27 处把「`repo-cnb-history:r` 在 PR 事件上没有开关可改」
+  // 的出处挂成了同号 PR —— 那个号存在，所以「号在不在」抓不到，判的是**语境 ⇄ 类型**。
+  // 它的执行者是 GA 每日档那一格（要上网问平台，不进 pre-commit 的零网络层），
+  // 而这条用例守的是判据本体：站点识别（`PR #N` 不被裸规则二次收走 / shebang / URL 锚点 /
+  // 小号码都不算站点）、「答了没有」与「问到了没有」分开（ENOENT ⇒ unknown 而不是 missing）、
+  // 以及**取不到时不冒充核过**与**改动面读不到退 2** 那两条 fail-closed 口径。
+  // 全程注假执行者、零网络，故它不依赖每日档那条真取数 —— 跟着改动走才守得住这些写法。
+  "tests/check-issue-refs.test.ts",
   // 棘轮的 `--update` 拒涨（规范 §11.25 / 台账 E5）：24 个「带 --update 且把基线写回去」
   // 的判据脚本里，实测有**七家的拒涨那一支从来没生效**，且失效写法有三种 ——
   // UPDATE 分支无条件写基线（dead-exports / circular-deps / comment-language /
@@ -601,7 +610,7 @@ export const FIXED_STRUCTURAL_TESTS = [
   // 两者都不在 import 图上（改台账不会把它拉进受影响清单），跟改动走等于专挑它不在的
   // 时机跑，所以与本次暂存改动无关也照跑。
   "tests/audits-doc-references.test.ts",
-  // 「跨宿主 import 的扩展名形态」（ISSUE #1961）。它判的是「`.mjs` 静态 import 一份
+  // 「跨宿主 import 的扩展名形态」（PR #1961；#6661 核过该号只在 PR 侧取到）。它判的是「`.mjs` 静态 import 一份
   // `.ts` 时说明符必须是带 `.ts` 的形态」，而**回潮形态**是「有人给那条链上的模块
   // 加一个新依赖」—— 那种改动住在 `src/lib/process/` 下、判据自己住在 `tests/`，
   // 改动的 import 图追不到它；而且它红的那一格本地**跑不出来**（`tsc` 与 Vite 都会
@@ -621,7 +630,7 @@ export const FIXED_STRUCTURAL_TESTS = [
   // 起真 Node，因为本判据的立案前提就是「vitest 内的 `import()` 与真 Node 不是同一条路」。
   // 回潮形态住在 `src/lib/process/**` 与宿主文件上，改动的 import 图追不到，故进固定清单。
   "tests/host-ts-loads-in-node.test.ts",
-  // 「是不是被直接执行」的守卫形态（ISSUE #1961 的最后一格：CI 红在 E2E，真因在第一步）。
+  // 「是不是被直接执行」的守卫形态（PR #1961 的最后一格：CI 红在 E2E，真因在第一步）。
   // `scripts/ci/ci-toolchain-selfcheck.mjs` 与 `scripts/lib/python-probe.mjs` 曾用
   // `import.meta.url === \`file://${path.resolve(process.argv[1])}\`` 判「自己有没有被
   // 直接执行」—— 拼出来的是 `file://F:\…\x.mjs`（两斜杠 + 反斜杠），而 `import.meta.url`
