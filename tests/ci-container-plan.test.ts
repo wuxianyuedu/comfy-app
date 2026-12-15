@@ -1,5 +1,5 @@
 /**
- * 「永远不用平台池，只用自托管节点上的容器」（ISSUE #1993）是三件合取：`runner.namespace: group`（漏掉就
+ * 【历史决定，主列/触发口/判决回调三次迁移后已显式推翻】「永远不用平台池，只用自托管节点上的容器」曾是三件合取：`runner.namespace: group`（漏掉就
  * 静默回落计费平台池）、`runner.tags` 非空且不是平台池标签（节点离线会改派，`.cnb.yml` 头注第 5 条）、
  * 容器在 Job 级 `image:`（stage 级答 `Runner does not enable Docker.`）；每格须挂同一份浏览器落点，反向控制靠改坏夹具复算。
  */
@@ -14,7 +14,7 @@ import {
   parseVolume,
   plan,
   PLATFORM_POOL_TAG_PREFIX,
-  runnerShape,
+  pipelineRunnerShapes,
   SELF_HOSTED_TAG,
   stageLevelImages,
   stripYamlComments,
@@ -47,45 +47,100 @@ const fixture = (over: { namespace?: string; tags?: Array<string> } = {}) =>
     "",
   ].join("\n");
 
-describe("runner 形态：自托管与平台池只差一行，而那一行会静默花钱", () => {
-  it("现役 `.cnb.yml` 是自托管（`namespace: group` + 非空 tags + 不含平台池标签）", () => {
-    expect(runnerShape(CNB)).toEqual({
-      namespace: "group",
-      tags: [SELF_HOSTED_TAG],
-      verdict: "self-hosted",
+describe("runner 形态：逐条读，不给「全仓一份 runner」留字形", () => {
+  /**
+   * 现役 `.cnb.yml` 的真实形态：**每一条流水线都在平台池，自托管用户为零**。
+   *
+   * ⚠️ 这一档过去钉的是 `runnerShape(CNB) = self-hosted`，而那是**假读数**：旧实现只认文件里
+   * 第一个 `runner:`，而那一份住在 `.common: &common` 锚点内 —— 该锚点今天零引用
+   * （`<<: *common` 在非注释行 0 处），每条流水线都自带平台池 runner（主列先迁、触发口整批迁、
+   * 判决回调最后迁，编号与理由记在规范里）。于是「自托管节点离线会改派到平台池」这一族话在盘上已经没有对象，
+   * 而判据照旧念 `self-hosted`。逐条化之后，读数的来源只能是那一格自己声明的形态。
+   */
+  it("现役配置逐条读完：全部平台池，没有一条自托管，也没有一条漏写", () => {
+    const rows = pipelineRunnerShapes(CNB);
+    expect(rows.length).toBe(15);
+    expect(rows.filter((r) => r.verdict !== "platform-pool")).toEqual([]);
+    /* 来源分两族，且必须读得出来 —— 「平台池」这个结论在两种形状上的修法不同：
+     * 自身声明的改那一格，锚点展开的改锚点（一处改 11 条）。 */
+    expect(rows.filter((r) => r.declaredBy === "自身声明").length).toBe(4);
+    expect(rows.filter((r) => r.declaredBy === "锚点 &ga_dispatch").length).toBe(11);
+  });
+
+  it("主列那一格点名可读（不是靠计数蒙对）", () => {
+    const gate = pipelineRunnerShapes(CNB).find((r) => r.pipeline === "质量门禁");
+    expect(gate).toMatchObject({
+      declaredBy: "自身声明",
+      event: "pull_request",
+      namespace: null,
+      tags: ["cnb:arch:amd64"],
+      verdict: "platform-pool",
     });
   });
 
-  it("漏掉 `namespace: group` ⇒ 平台池（那正是静默回落的那一形态）", () => {
-    expect(runnerShape(fixture({ namespace: "public" })).verdict).toBe("platform-pool");
+  /* 反向复算：改坏真文件里那一格的形态，读数必须跟着翻 —— 否则「全部平台池」这句
+   * 可能只是硬编码或者解析器根本没读到 runner（两种都会一路绿）。 */
+  it("把主列改成自托管形态 ⇒ 只有那一条翻红，其余不动（逐条不是聚合）", () => {
+    /* 按段切再替换，不拿逐字邻接的整块去 match：`runner:` 与 `tags:` 之间夹着解释性注释，
+     * 整块字面量一改注释就失效（第一版就是这么静默没换到，靠下面那句卫兵才被抓出来）。 */
+    const at = CNB.indexOf("    - name: 质量门禁");
+    const next = CNB.indexOf("\n    - name: ", at + 1);
+    expect(at !== -1 && next > at).toBe(true);
+    const head = CNB.slice(0, at);
+    const seg = CNB.slice(at, next).replace(
+      /(?<head> {6}runner:\n)(?: {8}.*\n)*?(?<tagsKey> {8}tags:\n)(?<poolTag> {10}- cnb:arch:amd64)/u,
+      "$<head>        namespace: group\n$<tagsKey>          - win",
+    );
+    const mutated = head + seg + CNB.slice(next);
+    expect(mutated).not.toBe(CNB); // 夹具没对上就等于这条用例没跑
+    const rows = pipelineRunnerShapes(mutated);
+    expect(rows.find((r) => r.pipeline === "质量门禁")?.verdict).toBe("self-hosted");
+    expect(rows.filter((r) => r.verdict === "self-hosted").length).toBe(1);
+    expect(rows.filter((r) => r.verdict === "platform-pool").length).toBe(14);
   });
 
-  it("`runner:` 整块缺掉 ⇒ missing（「没写」与「写明平台池」是两件事）", () => {
-    /* 两档分开的理由：`missing` 是**配置里没有这一格**（下一动作 = 补上），
-     * `platform-pool` 是**写明去了池子**（下一动作 = 这是用户的禁止项，要改回来）。
-     * 判据对两者的处置不同（见下一条「现役配置」），混成一档就分不出该改哪边。 */
-    expect(runnerShape("master:\n  push:\n    - stages: []\n")).toEqual({
-      namespace: null,
-      tags: [],
+  it("漏写 `runner:` ⇒ 该条念 missing（「没写」与「写明平台池」是两件事）", () => {
+    /* 分档的理由：`missing` 的下一动作是「补上」，`platform-pool` 的下一动作是「这是显式
+     * 选择，要改就改形态」—— 混成一档就分不出该改哪边。 */
+    const rows = pipelineRunnerShapes("master:\n  push:\n    - stages: []\n");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      declaredBy: "没写",
+      pipeline: "(未命名条目)",
       verdict: "missing",
     });
   });
 
-  it("带上平台池标签 ⇒ 平台池，哪怕 namespace 还写着 group", () => {
+  it("夹具：`- runner:` 写在列表项那一行也读得到（换个写法读数不能变）", () => {
+    expect(pipelineRunnerShapes(fixture()).map((r) => r.verdict)).toEqual(["self-hosted"]);
+  });
+
+  it("夹具：漏掉 `namespace: group` ⇒ 平台池（那正是静默回落的那一形态）", () => {
+    expect(pipelineRunnerShapes(fixture({ namespace: "public" })).map((r) => r.verdict)).toEqual([
+      "platform-pool",
+    ]);
+  });
+
+  it("夹具：带上平台池标签 ⇒ 平台池，哪怕 namespace 还写着 group", () => {
     /* 自托管节点离线/满载时平台会自动改派，而「其他可用节点」就是平台池 ——
      * 所以只写 namespace 不够，标签必须**排除**池子那一族。 */
     expect(
-      runnerShape(
-        fixture({
-          tags: [SELF_HOSTED_TAG, `${PLATFORM_POOL_TAG_PREFIX}amd64`],
-        }),
-      ).verdict,
-    ).toBe("platform-pool");
+      pipelineRunnerShapes(
+        fixture({ tags: [SELF_HOSTED_TAG, `${PLATFORM_POOL_TAG_PREFIX}amd64`] }),
+      ).map((r) => r.verdict),
+    ).toEqual(["platform-pool"]);
   });
 
-  it("注释里的 `namespace:` 不算（本仓注释量极大，一段注释里出现这个键是常态）", () => {
+  it("夹具：注释里的 `namespace:` 不算（本仓注释量极大，一段注释里出现这个键是常态）", () => {
     const text = ["# 以下是反例，别照抄：", "#        namespace: public", fixture()].join("\n");
-    expect(runnerShape(text).verdict).toBe("self-hosted");
+    expect(pipelineRunnerShapes(text).map((r) => r.verdict)).toEqual(["self-hosted"]);
+  });
+
+  it("`imports:` 那种同缩进的列表不当流水线（否则凭空念出一条「没写 runner」）", () => {
+    const rows = pipelineRunnerShapes(
+      "master:\n  imports:\n    - nodejs: 20\n  push:\n    - stages: []\n",
+    );
+    expect(rows.map((r) => r.event)).toEqual(["push"]);
   });
 });
 
@@ -391,7 +446,7 @@ describe("解析器的两处细节：注释与卷写法", () => {
 
   it("读数是人读的三行，且断桥那一档**点名**（不是一句「有问题」）", () => {
     const lines = describePlan(CNB);
-    expect(lines[0]).toContain("self-hosted");
+    expect(lines[0]).toContain("runner 逐条");
     /* 有容器格才读得到卷名 —— 条件收进合取式（无容器格即恒真），
      * 断言本体无条件跑（no-conditional-expect）。 */
     expect(plan(CNB).containers.length === 0 || lines.join("\n").includes(BROWSERS_VOLUME)).toBe(

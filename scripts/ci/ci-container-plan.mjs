@@ -1,16 +1,21 @@
 /**
- * 「哪几格进容器、为什么」—— 从 `.cnb.yml` 里**读出来**，并把它变成会红的判据（ISSUE #1993）。
+ * 「哪几格进容器、跑在哪一档」—— 从 `.cnb.yml` 里**逐条读出来**，并把它变成会红的判据。
+ *
+ * 【这一档的射程随决定变过】那句旧决定「永远不用平台池，使用自托管节点上的容器」在
+ * 三次迁移（主列、触发口、判决回调）之后**已被显式推翻**：今天 15 条流水线全部跑平台池，
+ * 自托管节点零用户（`namespace: group` 一条都没有）。所以这个模块现在读的是**真形态**，
+ * 而不是替那句旧决定站岗 —— 见下面 `pipelineRunnerShapes()` 那条注释里记的假读数教训。
  *
  * ## 它要回答的那一格
  *
- * 用户的决定只有一句：**「永远不用平台池，使用自托管节点上的容器」**。这句话在配置里
- * 不是一个键，而是三件事的合取 —— 而三件里任一件写错，症状都是「看起来对、其实跑在
- * 别处」：
+ * 无论跑在哪一档，「容器用对了没有」在配置里都不是一个键，而是三件事的合取 —— 三件里
+ * 任一件写错，症状都是「看起来对、其实跑在别处」：
  *
- * 1. `runner.namespace: group`（自托管）与 `runner.tags` 非空 —— 漏掉 namespace 会
- *    **静默回落计费的平台池**，配置一模一样；
+ * 1. `runner.namespace: group`（自托管）与 `runner.tags` 非空 —— 当年漏掉 namespace 会
+ *    **静默回落计费的平台池**，配置一模一样；今天反过来：没写 `runner:` 的那一条会静默
+ *    落平台池，所以逐条读数必须把 `missing` 单独念出来；
  * 2. 自托管节点离线 / 满载时平台会**自动改派到其他可用节点**，而「其他可用节点」
- *    在这条路径上就是平台池（`.cnb.yml` 头注第 5 条）。所以只写 namespace 不够，
+ *    在那条路径上就是平台池（`.cnb.yml` 头注第 5 条）。所以只写 namespace 不够，
  *    还必须写 **`runner.tags` 里那个只有自托管节点才有的标签**；
  * 3. 「用容器」落在 **Job 级 `image:`**（`pipeline.docker.image` 在自托管上不生效，
  *    而 **stage 级 `image:`** 也不生效 —— 它不是「被忽略」，是整格 99ms 就答
@@ -42,7 +47,7 @@ const CNB_CONFIG = ".cnb.yml";
 /** 自托管节点的标签 —— **仓里唯一一处**（判据与文档都从这里取）。 */
 export const SELF_HOSTED_TAG = "win";
 
-/** 平台池的标签前缀：出现它 = 这一格跑在计费节点上（用户明令禁止的那一档）。 */
+/** 平台池的标签前缀：出现它 = 这一格跑在**计费**节点上（旧决定时代是禁止项；主列迁平台池之后是本仓现役形态）。 */
 export const PLATFORM_POOL_TAG_PREFIX = "cnb:arch:";
 
 /** 浏览器落点：容器格共享的那份卷挂在这里，跨容器存活。 */
@@ -94,28 +99,19 @@ export function stripYamlComments(text) {
 const blankComments = (text) => stripYamlComments(text).join("\n");
 
 /**
- * `runner:` 那一块的读数：自托管 / 平台池 / 没写。
+ * 读**一个** `runner:` 块。`start` 指向那一行 `runner:`，`runnerIndent` 是它的缩进。
  *
- * **只认第一个 `runner:`**，且**按任意缩进**认 —— 本仓的 `runner` 挂在 `.common: &common`
- * 锚点下（不是顶层键），锚点被 `<<: *common` 引用时平台读的就是那一份。写成「顶层」
- * 会一个都匹配不到，于是「配置明明写了自托管」与「一个字没写」在读数里逐字同形。
- * 其余同名键只可能是注释（已剥）。这也顺手钉死了「只有一份 runner 配置」：第二份会漂。
+ * 这不是一条「全仓 runner 形态」的读数 —— 全仓只有一份 runner 这件事**并不成立**，
+ * 曾经这样读是因为本仓所有 `runner:` 都住在 `.common: &common` 锚点里，而那个锚点今天
+ * 零引用（`<<: *common` 在非注释行里 0 处）：照第一份 `runner:` 读，读到的是那份**没人继承**
+ * 的自托管模板，于是每条真流水线都在平台池时它仍念 `self-hosted`。逐条化就是为了堵这个。
  *
- * @param {string} text
- * @returns {{ namespace: string | null, tags: string[], verdict: "self-hosted" | "platform-pool" | "missing" }}
+ * @param {string[]} lines 已剥注释的行
+ * @param {number} start `runner:` 所在行下标
+ * @param {number} runnerIndent 该行的缩进
+ * @returns {{ namespace: string | null, tags: string[], verdict: "self-hosted" | "platform-pool" }}
  */
-export function runnerShape(text) {
-  const lines = blankComments(text).split("\n");
-  const start = lines.findIndex((l) => {
-    const body = l.trim();
-    /* `- runner:` 也算（列表项里的键）；只认键本身，不认 `something-runner:`。 */
-    return body === "runner:" || body === "- runner:";
-  });
-  if (start === -1) {
-    return { namespace: null, tags: [], verdict: "missing" };
-  }
-  const first = lines[start] ?? "";
-  const runnerIndent = first.length - first.trimStart().length;
+function readRunnerBlock(lines, start, runnerIndent) {
   let namespace = null;
   /** @type {string[]} */
   const tags = [];
@@ -159,6 +155,144 @@ export function runnerShape(text) {
     tags,
     verdict: selfHosted && !pooled ? "self-hosted" : "platform-pool",
   };
+}
+
+/**
+ * 顶层锚点（`.ga-dispatch: &ga_dispatch` 那一族）各自的 `runner:` 读数。
+ *
+ * 为什么要单独读它：`- <<: *ga_dispatch` 那一批触发口**自己没写** `runner:`，平台展开锚点
+ * 才是它们的形态。逐条判据若不看锚点，就会把 11 条派发口念成「没写 runner」——
+ * 那是把「继承」读成「缺席」，与旧版把「零引用的锚点」读成「全仓形态」是同一类错。
+ *
+ * @param {string} text
+ * @returns {Map<string, { namespace: string | null, tags: string[], verdict: string }>} 锚点名 → 读数
+ */
+export function anchorRunnerShapes(text) {
+  const lines = blankComments(text).split("\n");
+  /** @type {Map<string, { namespace: string | null, tags: string[], verdict: string }>} */
+  const out = new Map();
+  lines.forEach((line, i) => {
+    const m = /^[.\w][\w-]*:\s*&(?<anchor>[\w-]+)\s*$/u.exec(line.trim());
+    if (!m || line.length - line.trimStart().length !== 0) {
+      return;
+    }
+    /* 这个顶层块里的 `runner:`（缩进 2）。 */
+    for (let k = i + 1; k < lines.length; k += 1) {
+      const body = lines[k] ?? "";
+      if (body.trim() === "") {
+        continue;
+      }
+      if (body.length - body.trimStart().length === 0) {
+        break; // 出了这一块
+      }
+      if (body.trim() === "runner:") {
+        out.set(m.groups?.anchor ?? "", readRunnerBlock(lines, k, 2));
+        return;
+      }
+    }
+  });
+  return out;
+}
+
+/**
+ * **逐条流水线**的 runner 读数 —— 自托管 / 平台池 / 没写，一条一档。
+ *
+ * 形状来源是盘上真实的三种写法，不猜：
+ *
+ *   ① `- name: X` + 自己的 `runner:`（质量门禁与两条镜像出口、GA 判决回调）；
+ *   ② `- <<: *anchor` + 下一行 `name: X`，`runner:` 在锚点里（11 条 GA 派发口）；
+ *   ③ 两者都没有 ⇒ `missing`（下一动作 = 补上，而不是替它猜一个）。
+ *
+ * `declaredBy` 说清这份形态**从哪来**，因为「平台池」这个结论在 ① 与 ② 上的修法不同：
+ * ① 改那一格，② 改锚点（一处改全部）。
+ *
+ * @param {string} text `.cnb.yml` 原文
+ * @returns {Array<{ event: string, pipeline: string, declaredBy: string, namespace: string | null, tags: string[], verdict: "self-hosted" | "platform-pool" | "missing" }>}
+ */
+export function pipelineRunnerShapes(text) {
+  const lines = blankComments(text).split("\n");
+  const anchors = anchorRunnerShapes(text);
+  /** @type {Array<any>} */
+  const out = [];
+  let event = null;
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i] ?? "";
+    const body = line.trim();
+    const indent = line.length - line.trimStart().length;
+    if (body === "") {
+      i += 1;
+      continue;
+    }
+    if (indent === 0) {
+      event = null; // 顶层键：事件段随之结束
+      i += 1;
+      continue;
+    }
+    if (indent === 2 && !body.startsWith("-")) {
+      event = body.replace(/:.*$/u, "");
+      i += 1;
+      continue;
+    }
+    if (indent !== 4 || !body.startsWith("-")) {
+      i += 1;
+      continue;
+    }
+    /* 一条流水线项：吃下它整块（下一个 indent≤4 的 `- ` 或更浅的键为止）。 */
+    const block = [];
+    for (let k = i; k < lines.length; k += 1) {
+      const b = lines[k] ?? "";
+      const t = b.trim();
+      if (t === "") {
+        continue; // 空行不终止这一块（块内本来就有空行；把它的缩进算成 0 会误判出块）
+      }
+      const ind = b.length - b.trimStart().length;
+      if (k > i && ind <= 4) {
+        break;
+      }
+      block.push({ line: t, indent: ind, at: k });
+    }
+    const nameItem = block.find((b) => /^(?:-\s+)?name:/u.test(b.line));
+    /* 只有带 `stages:` 的列表项才是**流水线**。`master:` 下还有 `imports:` 这种同缩进的
+     * 列表（`- nodejs: 20` 那一族），把它当流水线就会念出一条根本不存在的「没写 runner」。
+     * ⚠️ 认前缀而不是整串：主列那一格写的是 `stages: *gates`（阶段清单住在锚点里），
+     *    逐字比 `stages:` 会把**最要紧的那条**整条滤掉。 */
+    const hasStages = block.some(
+      (b) => (b.indent === 6 && b.line.startsWith("stages:")) || /^-\s+stages:/u.test(b.line),
+    );
+    if (!hasStages) {
+      i = (block.at(-1)?.at ?? i) + 1;
+      continue;
+    }
+    const merge = /^-\s*<<:\s*\*(?<anchor>\w+)/u.exec(block[0]?.line ?? "");
+    /* runner 的两种落点：写在列表项那一行上（`- runner:`，键缩进 4），或写在项内
+     * `runner:`（缩进 6）。旧实现只认「文件里第一个 `runner:`」，两种都靠它撞运气；
+     * 逐条判据必须都认，否则同一份形态换个写法读数就变。 */
+    const runnerAt = block.find((b) => b.indent === 6 && b.line === "runner:");
+    const onItemLine = (block[0]?.line ?? "") === "- runner:";
+    let shape = null;
+    let declaredBy = "没写";
+    if (onItemLine) {
+      shape = readRunnerBlock(lines, i, 4);
+      declaredBy = "自身声明";
+    } else if (runnerAt) {
+      shape = readRunnerBlock(lines, runnerAt.at, 6);
+      declaredBy = "自身声明";
+    } else if (merge && anchors.has(merge.groups?.anchor ?? "")) {
+      shape = anchors.get(merge.groups?.anchor ?? "") ?? null;
+      declaredBy = `锚点 &${merge.groups?.anchor}`;
+    }
+    out.push({
+      event: event ?? "(无事件段)",
+      pipeline: nameItem ? nameItem.line.replace(/^(?:-\s+)?name:\s*/u, "") : "(未命名条目)",
+      declaredBy,
+      namespace: shape?.namespace ?? null,
+      tags: shape?.tags ?? [],
+      verdict: shape?.verdict ?? "missing",
+    });
+    i = (block.at(-1)?.at ?? i) + 1;
+  }
+  return out;
 }
 
 /**
@@ -340,17 +474,17 @@ export function stageLevelImages(text) {
  *   （不报错，只是慢 —— 那正是最贵的失效形态）。
  *
  * @param {string} text
- * @returns {{ runner: ReturnType<typeof runnerShape>, hosts: string[], containers: Array<{name: string, image: string, volumes: string[]}>, bridge: "none" | "complete" | "broken", missing: string[], stageLevel: Array<{name: string, image: string}> }}
+ * @returns {{ runners: ReturnType<typeof pipelineRunnerShapes>, hosts: string[], containers: Array<{name: string, image: string, volumes: string[]}>, bridge: "none" | "complete" | "broken", missing: string[], stageLevel: Array<{name: string, image: string}> }}
  */
 export function plan(text) {
-  const runner = runnerShape(text);
+  const runners = pipelineRunnerShapes(text);
   const containers = containerStages(text);
   const missing = containers
     .filter((s) => !s.volumes.some((v) => parseVolume(v)?.target === BROWSERS_VOLUME))
     .map((s) => s.name);
   const bridge = containers.length === 0 ? "none" : missing.length === 0 ? "complete" : "broken";
   return {
-    runner,
+    runners,
     hosts: [],
     containers,
     bridge,
@@ -370,9 +504,26 @@ export function plan(text) {
 export function describePlan(text) {
   const p = plan(text);
   const lines = [];
+  /* 逐条念，不给「全仓一个 runner 形态」留任何字形：条数、各档计数、以及**没写的那几条**
+   * 都要单独可见 —— 漏写 runner 是静默落平台池的那一形，混在计数里就看不见。 */
+  /** @param {string} verdict @returns {number} */
+  const count = (verdict) => p.runners.filter((r) => r.verdict === verdict).length;
+  const parts = [];
+  for (const verdict of ["self-hosted", "platform-pool", "missing"]) {
+    const n = count(verdict);
+    if (n > 0) {
+      parts.push(`${verdict} ${n}`);
+    }
+  }
   lines.push(
-    `容器计划：runner ${p.runner.verdict}（namespace=${p.runner.namespace ?? "（没写）"}，tags=[${p.runner.tags.join(", ")}]）`,
+    `容器计划：runner 逐条共 ${p.runners.length} 条 —— ${parts.join(" / ") || "一条都没扫到"}`,
   );
+  const absent = p.runners.filter((r) => r.verdict === "missing");
+  if (absent.length > 0) {
+    lines.push(
+      `容器计划：⚠️ 这些流水线没写 \`runner:\`（会静默落平台池）：${absent.map((r) => `${r.event}/${r.pipeline}`).join(" / ")}`,
+    );
+  }
   if (p.stageLevel.length > 0) {
     /* 这一行必须排在最前：写错层时整格起不来，此时再报「几格进容器」是把
      * 一个更重的结论排在更轻的那个后面。 */
