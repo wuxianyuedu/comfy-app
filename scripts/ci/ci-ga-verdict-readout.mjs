@@ -69,6 +69,7 @@ import path from "node:path";
 import process from "node:process";
 
 import { shapeOf } from "./ci-ga-verdict-owner.mjs";
+import { bindChannel } from "./ci-ga-verdict-annotation.mjs";
 import { executorVersionOf } from "./ci-ga-verdict-executor.mjs";
 import { CODE } from "./ci-github-mirror-push.mjs";
 
@@ -423,6 +424,11 @@ export async function main(io = {}) {
   const identityOf = (sn) =>
     io.identityOf instanceof Function ? io.identityOf(sn) : identityReadingOf(sn).identity;
   /* 网络类失败连续计数（#4446）：预算内按退避阶梯续轮，连续超限才放弃。 */
+  /* 绑定注解通道（只在「认不出归属」那一档调用；按 sn 只问一次，缓存住在通道里）。
+   * 拆成 `target` + `run` 两枚是为了贴住本文件那条 `max-lines` 余量口径：一枚九字段
+   * 字面量在 printWidth 100 下会被拆成 11 行，而通道要的只是「怎么问」和「窗口多宽」。 */
+  const target = { endpoint, fetch: fetchImpl, log, repo, sha: mergeSha, token };
+  const bind = bindChannel(target, { now, start: deadline - budgetMs });
   let requestFailures = 0;
   for (;;) {
     let response;
@@ -589,8 +595,16 @@ export async function main(io = {}) {
       );
     }
     /* 「认不出是谁的那一笔」不许判红（#6372）：三态仍只由 `verdictFromStatus` 折，这里只把
-     * 「证据不足以判它属于本跑」那一档降回 `NO_FACT`（`2`，fail-closed 拦合）。 */
-    const code = unverifiedStatus(status) ? CODE.NO_FACT : verdictFromStatus(status);
+     * 「证据不足以判它属于本跑」那一档降回 `NO_FACT`（`2`，fail-closed 拦合）。
+     *
+     * 绑定注解是这一档的**升级出口**（规范 §13.5.33.15）：回调 build 在判定之前把本次派发的
+     * 原始事实写进预合并 sha 的 commit 元数据，而那条读路径不要 `repo-cnb-history:r`。
+     * 命中要同时满足「`ga-build` 等于这行的构建号」与「`ga-at` 不早于本跑开跑」——
+     * 后者是防假权威：重建不改分支 tip ⇒ 复用同一枚预合并 sha，上一跑的键名完全相同。
+     * 只在**已经认不出**时才读（正常路径一次网络都不多花）；读不到 / 读失败 ⇒ 判决与改动前逐字相同。 */
+    const fold = verdictFromStatus(status);
+    // oxlint-disable-next-line no-await-in-loop -- 这一问只在「认不出归属」那一档发、按 sn 只发一次；轮询本就串行，与上面 status 那一问同一口径。
+    const code = unverifiedStatus(status) ? await bind.resolve(status, fold, CODE.NO_FACT) : fold;
     const notOurs = onlyOthersRun(status);
     const stop = stopDecision({ status, code, deadline, at: now() });
     const {
@@ -601,8 +615,10 @@ export async function main(io = {}) {
       ownerIdentifiedBySelfReport,
       otherRun,
     } = stop;
-    /* `notVerifiable` 是 `finishHints` 的入参名（`unverifiedStatus()` 那一档）。 */
-    const notVerifiable = unverifiedStatus(status);
+    /* `notVerifiable` 是 `finishHints` 的入参名（`unverifiedStatus()` 那一档）。绑定认下之后
+     * 这个前提就不成立了 —— 话术必须跟着判决走，否则同一份日志里会同时出现「判红」与
+     * 「绿红未知」两句打架的话。 */
+    const notVerifiable = unverifiedStatus(status) && code === CODE.NO_FACT;
     /* 终态之后那一眼（#6510 / #6499 现场）：`stopDecision()` 只看这一眼，而回调刚落终态时
      * 「自报身份」那一格可能正好在这之后才写完。读完再走同一条收工判定（认不出仍是 `2`）。 */
     if (terminalLookPending({ status, stop, at: finalLook, done: finalLookDone })) {

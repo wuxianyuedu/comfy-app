@@ -1,0 +1,230 @@
+/**
+ * `scripts/ci/ci-ga-verdict-annotation.mjs` —— 归属绑定注解那一格的判据。
+ *
+ * 钉住五件最容易静默失效的事：
+ *   ① 只认那四枚键，形状不对（不是数组 / 元素缺 `key`）一律当「没有」，不猜；
+ *   ② 命中要求**两个**条件同时成立（同一笔回调 build + 时刻不早于本跑开跑）——
+ *      只认「键存在」会把上一跑的绑定当成本跑的，那比没有证据更坏（假权威）；
+ *   ③ `sn` 缺席不构成证据：只认严格相等，别拿「有人写过绑定」翻本跑的判决；
+ *   ④ 问法：`Authorization: token …`（不是 Bearer）且必须带 `accept: application/json`
+ *      —— 少后者平台回 406，而 406 是问法不对、不是读不到（规范 §13.5.33.15）；
+ *   ⑤ 读不到 / 读失败 ⇒ 退回现状（不改判决），且**传输失败不落缓存**（一次抖动不能
+ *      关掉整跑的升级出口），答了但没键 ⇒ 落缓存（那是稳定事实，反复问也不会变）。
+ */
+import { describe, expect, it } from "vitest";
+
+import {
+  annotationsToMap,
+  bindChannel,
+  BIND_KEYS,
+  classifyBind,
+  readBind,
+} from "../scripts/ci/ci-ga-verdict-annotation.mjs";
+
+const SN = "cnb-7m3-1k9s35ftd";
+const START_MS = 1_797_000_000_000;
+const START_SEC = START_MS / 1000;
+
+/** 一枚「本跑自己的」绑定键表（默认命中形）。 */
+const bindMap = (over: Record<string, string> = {}) => ({
+  "ga-at": String(START_SEC + 5),
+  "ga-build": SN,
+  ...over,
+});
+
+describe("annotationsToMap 只认那四枚键", () => {
+  it("数组形状直接收；未知键与非绑定键丢掉", () => {
+    const map = annotationsToMap([
+      { key: "ga-build", value: SN },
+      { key: "ci-github-mirror", value: "noise" },
+    ]);
+    expect(map).toEqual({ "ga-build": SN });
+    expect(Object.keys(map)).not.toContain("ci-github-mirror");
+  });
+
+  it("信封形 `{data: [...]}` 也收（平台两种回法都见过）", () => {
+    expect(annotationsToMap({ data: [{ key: "ga-pr", value: "6730" }] })).toEqual({
+      "ga-pr": "6730",
+    });
+  });
+
+  it("元素缺 value ⇒ 记空串而不是抛；缺 key ⇒ 丢条目", () => {
+    const map = annotationsToMap([{ key: "ga-at" }, { value: SN }, null, 7]);
+    expect(map).toEqual({ "ga-at": "" });
+  });
+
+  it("不是数组 / 干脆不是对象 ⇒ 空表（认不出形状不当成有绑定）", () => {
+    expect(annotationsToMap("nope")).toEqual({});
+    expect(annotationsToMap(null)).toEqual({});
+    expect(annotationsToMap({ msg: "not an array" })).toEqual({});
+    expect(BIND_KEYS).toEqual(["ga-build", "ga-at", "ga-raw", "ga-pr"]);
+  });
+});
+
+describe("classifyBind 四形：命中要同时比 build 与时刻", () => {
+  it("同一笔回调 + 时刻不早于开跑 ⇒ hit", () => {
+    expect(classifyBind(bindMap(), { nowMs: START_MS, runStartMs: START_MS, sn: SN })).toEqual({
+      at: START_SEC + 5,
+      build: SN,
+      cls: "hit",
+    });
+  });
+
+  it("时刻早于本跑开跑 ⇒ stale（重建复用同一枚预合并 sha 那一形）", () => {
+    const got = classifyBind(bindMap({ "ga-at": String(START_SEC - 60) }), {
+      nowMs: START_MS,
+      runStartMs: START_MS,
+      sn: SN,
+    });
+    expect(got.cls).toBe("stale");
+    expect(got.at).toBe(START_SEC - 60);
+  });
+
+  it("键在但是别的回调 build ⇒ other-build，不许拿来折本跑", () => {
+    expect(classifyBind(bindMap({ "ga-build": "cnb-9zz-000000000" }), { sn: SN }).cls).toBe(
+      "other-build",
+    );
+  });
+
+  it("`sn` 缺席不构成证据：只认严格相等，不升级", () => {
+    /* 这一形历史上写的是「sn 空 ⇒ 跳过 build 比对」⇒ 只要有人写过绑定就判命中，
+     * 等于把假权威的门开着。现在没有可比对象 ⇒ other-build。 */
+    expect(classifyBind(bindMap(), { sn: "" }).cls).toBe("other-build");
+    expect(classifyBind({}, { sn: SN }).cls).toBe("absent");
+  });
+
+  it("缺 `ga-build` 或 `ga-at` 不是数 ⇒ absent（时刻缺读数记 0）", () => {
+    expect(classifyBind({}, { sn: SN })).toEqual({ at: 0, build: "", cls: "absent" });
+    expect(classifyBind({ "ga-build": SN, "ga-at": "not-a-number" }, { sn: SN }).cls).toBe(
+      "absent",
+    );
+  });
+});
+
+describe("readBind 的问法与失败形状", () => {
+  const base = {
+    endpoint: "https://api.cnb.moon-read.local",
+    repo: "moon-read/comfy-app-t3",
+    sha: "abc123",
+    token: "tk",
+  };
+
+  it("用 `token …` 而不是 Bearer，且一定带 accept: application/json", async () => {
+    let seen: Record<string, unknown> = {};
+    let url = "";
+    const got = await readBind({
+      ...base,
+      fetchImpl: (u: string, init: { headers?: Record<string, string> }) => {
+        url = u;
+        seen = init.headers ?? {};
+        return Promise.resolve({ json: () => Promise.resolve([]), status: 200 });
+      },
+    });
+    expect(url).toContain("/-/git/commit-annotations/abc123");
+    expect(seen.Authorization).toBe("token tk");
+    expect(seen.Accept).toBe("application/json");
+    expect(got).toEqual({ map: {}, status: 200 });
+  });
+
+  it("非 200 ⇒ 空表 + 状态码，并念一行「按没问到处理」", async () => {
+    const lines: Array<string> = [];
+    const got = await readBind({
+      ...base,
+      fetchImpl: () => Promise.resolve({ json: () => Promise.reject(new Error("x")), status: 406 }),
+      log: (line: string) => lines.push(line),
+    });
+    expect(got.map).toEqual({});
+    expect(got.status).toBe(406);
+    expect(lines.join("\n")).toContain("HTTP 406");
+    expect(lines.join("\n")).toContain("不改判决");
+  });
+
+  it("抛异常 ⇒ 状态 `error:<名字>`，不冒泡打断回读格", async () => {
+    const lines: Array<string> = [];
+    const got = await readBind({
+      ...base,
+      fetchImpl: () => Promise.reject(new Error("boom")),
+      log: (line: string) => lines.push(line),
+    });
+    expect(got.status).toBe("error:Error");
+    expect(got.map).toEqual({});
+    expect(lines.join("\n")).toContain("读失败");
+  });
+
+  it("没 sha 或没令牌 ⇒ 一次网络都不发（status `skipped`）", async () => {
+    let calls = 0;
+    const fetchImpl = () => {
+      calls += 1;
+      return Promise.resolve({ json: () => Promise.resolve([]), status: 200 });
+    };
+    expect((await readBind({ ...base, fetchImpl, token: "" })).status).toBe("skipped");
+    expect((await readBind({ ...base, fetchImpl, sha: "" })).status).toBe("skipped");
+    expect(calls).toBe(0);
+  });
+});
+
+describe("bindChannel：只在认不出时才问，且缓存按「答没答」分档", () => {
+  /** 造一枚通道：`fetch` 只回答 status 那一问以外的绑定注解。 */
+  const channel = (payload: unknown, over: { http?: number; nowMs?: number } = {}) => {
+    const lines: Array<string> = [];
+    let calls = 0;
+    const target = {
+      endpoint: "https://api.cnb.moon-read.local",
+      fetch: (_url: string, _init: unknown) => {
+        calls += 1;
+        return Promise.resolve({ json: () => Promise.resolve(payload), status: over.http ?? 200 });
+      },
+      log: (line: string) => lines.push(line),
+      repo: "moon-read/comfy-app-t3",
+      sha: "abc123",
+      token: "tk",
+    };
+    const run = { now: () => over.nowMs ?? START_MS + 60_000, start: START_MS };
+    return { calls: () => calls, lines, target, binding: bindChannel(target, run) };
+  };
+
+  it("命中 ⇒ 交回调用方给的 verdict，并念出「归属由绑定注解认下」", async () => {
+    const c = channel([
+      { key: "ga-build", value: SN },
+      { key: "ga-at", value: String(START_SEC + 5) },
+    ]);
+    expect(await c.binding.resolve({ sn: SN }, 1, 2)).toBe(1);
+    expect(c.lines.join("\n")).toContain("归属由绑定注解认下");
+  });
+
+  it("旧绑定 ⇒ 退回 noFact，话术点名「上一跑」", async () => {
+    const c = channel([
+      { key: "ga-build", value: SN },
+      { key: "ga-at", value: String(START_SEC - 3600) },
+    ]);
+    expect(await c.binding.resolve({ sn: SN }, 1, 2)).toBe(2);
+    expect(c.lines.join("\n")).toContain("上一跑");
+  });
+
+  it("没绑定键 ⇒ noFact 且**不念**话术（「没问到」不混进归属读数）", async () => {
+    const c = channel([]);
+    expect(await c.binding.resolve({ sn: SN }, 1, 2)).toBe(2);
+    expect(c.lines.join("\n")).toBe("");
+  });
+
+  it("同一 sn 只问一次：答过之后反复 resolve 不再发网络", async () => {
+    const c = channel([]);
+    await c.binding.resolve({ sn: SN }, 1, 2);
+    await c.binding.resolve({ sn: SN }, 1, 2);
+    await c.binding.resolve({ sn: SN }, 1, 2);
+    expect(c.calls()).toBe(1);
+  });
+
+  it("传输失败不落缓存：下一拍再问一次（一次抖动不关掉整跑的出口）", async () => {
+    const c = channel({}, { http: 503 });
+    expect(await c.binding.resolve({ sn: SN }, 1, 2)).toBe(2);
+    expect(await c.binding.resolve({ sn: SN }, 1, 2)).toBe(2);
+    expect(c.calls()).toBe(2);
+  });
+
+  it("这行 status 连构建号都没有 ⇒ 一次都不问（没有可比的东西）", async () => {
+    const c = channel([]);
+    expect(await c.binding.resolve({ sn: "" }, 1, 2)).toBe(2);
+    expect(c.calls()).toBe(0);
+  });
+});
