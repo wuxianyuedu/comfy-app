@@ -517,6 +517,7 @@ const GATE_TIER_LEDGER: Array<LedgerEntry> = [
    * 它排在 `环境前提` 之后、`格式化提交分离` / `零消费导出`（两条无 stage 的登记）之前 ——
    * 与 `.gates` 的实际执行序同处。 */
   { name: "GA 回调结论回读", tier: "PR" },
+  { name: "元数据探针（只读数，不判定）", tier: "PR" },
   /* 这两条**没有自己的 stage**（登记在 `COMFYAPP_CI_GATES_ELSEWHERE`）：原本由 PR 档的
    * `重档静态判据` 那一格跑，2026-11-05 整格搬到 GA 的同名 job —— 名字仍在 PR 清单里，
    * 因为它们在 PR 上仍然被判，只是换了一台 runner。 */
