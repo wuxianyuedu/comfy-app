@@ -1958,6 +1958,18 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 （该 perf 规则不在判决面，`reportUnusedDisableDirectives` 把它报成 warn ⇒ 全仓 lint 退 1，master 已红）；
 改成 `for` 循环写浅拷贝，两个面都干净，指令与理由一起删掉。
 
+**清账进度（2026-12-14，第十五刀：拆 `comfyui/raw-overrides.ts` 807 → 三份 + 入口）**：
+
+- `raw-overrides-shapes.ts`（129 行）：形状契约 + 子图定义查表（`subgraphDefs`）；
+  `raw-overrides-node.ts`（250 行）：`resolveRawNode` / 槽位换算 / 读侧默认值；
+  `raw-overrides-subgraph.ts`（294 行）：wrapper 覆盖同步 + 宿主数组漂移抵消；
+  `raw-overrides.ts`（215 行）：两个 `apply*` 出口，其余面原样转出。
+- 形状契约必须单独立一份：入口要按宿主链下钻子图（`resolveRawNode` 读 `subgraphDefs`），
+  子图同步那一份也读同一张定义表 —— 留在任何一侧都会成环（§12.7 只认 AST 的 import 边）。
+- 清账：`max-lines` 1 份、`typescript/no-unnecessary-condition` 9 处。判据本体一字未动，
+  只去掉 TS 已证明恒真的 `?.` / `null` 判；`mapInputSlotToWidgetSlot` 里的
+  `inputs[i]?.widget` **保留** —— `noUncheckedIndexedAccess` 下索引访问确实可能是 `undefined`。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
