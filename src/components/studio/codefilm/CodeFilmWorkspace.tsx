@@ -12,6 +12,8 @@ import { useMemo } from "react";
 
 import { BUILTIN_PALETTES, BUILTIN_SETS, BUILTIN_SKIES } from "~/lib/codefilm/builtins";
 import { BUILTIN_CHARACTERS } from "~/lib/codefilm/builtin-characters";
+import { BUILTIN_CAMERA_MOVES } from "~/lib/codefilm/builtin-camera-moves";
+import { COMPOSITION_IDS } from "~/lib/codefilm/builtin-compositions";
 import { codeFilmContractSchema } from "~/lib/codefilm/contract-schema";
 import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { Badge } from "~/components/ui/badge";
@@ -43,6 +45,40 @@ const AssetPalette = ({ onPatch }: { onPatch: (patch: DraftPatch) => void }) => 
                 variant="outline"
               >
                 {character.name || character.id}
+              </Button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <p className="text-ink-muted text-2xs mb-1">运镜（全部镜头）</p>
+          <div className="flex flex-wrap gap-1">
+            {BUILTIN_CAMERA_MOVES.map((move) => (
+              <Button
+                key={move.id}
+                onClick={() => {
+                  onPatch({ cameraMoveRef: move.id });
+                }}
+                size="xs"
+                variant="outline"
+              >
+                {move.label}
+              </Button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <p className="text-ink-muted text-2xs mb-1">构图（全部镜头）</p>
+          <div className="flex flex-wrap gap-1">
+            {COMPOSITION_IDS.map((id) => (
+              <Button
+                key={id}
+                onClick={() => {
+                  onPatch({ composition: id });
+                }}
+                size="xs"
+                variant="outline"
+              >
+                {id}
               </Button>
             ))}
           </div>
