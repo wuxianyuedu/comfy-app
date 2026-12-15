@@ -2038,6 +2038,16 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 - 清账：`max-lines` 1 份、`no-unnecessary-condition` 10 处（`while (true)` → `for (;;)`；
   七处 `nodes ?? []` 一族是旧存档的缺键防御，留守卫 + 行内理由）。
 
+**清账进度（2026-12-15，第二十三刀：拆 `studio/queue/QueueMonitorParts.tsx` 737 → 四份）**：
+
+- `QueueOverviewParts.tsx`（280 行）：总览区（分区标题 / 四张瓦片 / 状态 chips / 搜索框）；
+  `QueueRowParts.tsx`（369 行）：行与参数表（含 `QueueRowLine`）；`QueueRunningDetails.tsx`
+  （104 行）：运行详情四块读数；主文件（8 行）：只做转出。
+- 清账：`max-lines` 1 份、`function-component-definition` 6 处（含 `memo` 那一处改成
+  「先命名箭头、再 memo 包」——两头规则同时成立）、`curly` 1 处、`no-unnecessary-condition` 2 处
+  （`title ? <Hint> : card` 恒真分支收掉、`onToggleParams?.()` 已在守卫内收窄）。
+- `filename-case` 3 处按既有裁决登记（新拆的组件文件同样是 PascalCase）。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
