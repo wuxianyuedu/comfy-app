@@ -13,6 +13,7 @@ import {
 } from "./builtins";
 import type { CodeFilmContract, ProceduralActionUse } from "./contract-schema";
 import { checkGeometry } from "./geometry-qa";
+import { checkCuts } from "./qa-cuts";
 import { expandKeyframesInOrder, keyframesForActor } from "./keyframe-expander";
 /* QA 结果类型下沉到 qa-types（叶子模块，断 qa-rules ⇄ geometry-qa 的环，§12.7）。 */
 import type { QaIssue, QaReport } from "./qa-types";
@@ -30,6 +31,7 @@ export function checkContract(contract: CodeFilmContract): QaReport {
     ...checkCrossShotContinuity(contract),
     ...checkRenderSpec(contract),
     ...checkCharacters(contract),
+    ...checkCuts(contract),
     /* 几何 QA 只在代码渲染路径跑（P3）：comfy 路径不消费 layout.bounds，
      * 对它启用会把「构图重叠」误判成穿模，属行为回归。 */
     ...(contract.renderBackend === "code" ? checkGeometry(contract) : []),

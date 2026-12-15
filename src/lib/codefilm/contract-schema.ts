@@ -19,6 +19,7 @@ import {
 import { characterSpecSchema } from "./builtin-characters";
 import { cameraMoveSpecSchema } from "./builtin-camera-moves";
 import { compositionIdSchema } from "./builtin-compositions";
+import { cutSpecSchema } from "./builtin-cuts";
 
 /** 世界里的一个实体（场景 / 道具 / 角色）：共享地图的条目。
  *  id 在镜头动作节拍里被引用，静态 QA 据此判引用可解析。 */
@@ -218,6 +219,8 @@ export const codeFilmContractSchema = z
       .object({
         totalFrames: z.number().int().positive(),
         shots: z.array(timelineSliceSchema),
+        /** v4（L3）：切点；省略 = 全硬切。 */
+        cuts: z.array(cutSpecSchema).default([]),
       })
       .strict(),
     qaRules: qaRulesSchema.default({
