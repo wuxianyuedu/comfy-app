@@ -10,10 +10,10 @@
   - `pnpm ship --release <号>`：先评论「开发者 <短名> 开发结束。」、再撤标签
     （评论没落地就保留标签）；
   - `pnpm ship --claims`：列 `state=open` 且在自己名下的单子（分页到顶会念出来）。
-  三条命令一次只做一件、不与 `--merge` / `--close-issue` / 提交面同跑；标签**不是锁**
-  （平台没有 compare-and-set）：别人名下的单不领取，两个处理人同时挂上 ⇒ 当场落 `1` 让人裁定；
-  评论不受限。所有写操作都**独立回读**（`get-issue` / `list-issue-comments`），回执不算结论；
-  读不到列表落 `2`（没拿到结论 ≠ 没有）。关单验真后若处理人是你，同一套收尾会补结束评论并撤标签。
-  为了让 `ship.mjs` 不撞 900 行硬闸，阶段 0 拆到 `ship-preflight.mjs`（装配层只留阶段顺序与退码记账）。
-  规范 §13.10.10 / §13.10.11、`ship` Skill 与 `.env.example` 同步；回归见
-  `tests/ship.test.ts` 的 `ship-claim` 组与 `main()` 单子动作组。
+    三条命令一次只做一件、不与 `--merge` / `--close-issue` / 提交面同跑；标签**不是锁**
+    （平台没有 compare-and-set）：别人名下的单不领取，两个处理人同时挂上 ⇒ 当场落 `1` 让人裁定；
+    评论不受限。所有写操作都**独立回读**（`get-issue` / `list-issue-comments`），回执不算结论；
+    读不到列表落 `2`（没拿到结论 ≠ 没有）。关单验真后若处理人是你，同一套收尾会补结束评论并撤标签。
+    为了让 `ship.mjs` 不撞 900 行硬闸，阶段 0 拆到 `ship-preflight.mjs`（装配层只留阶段顺序与退码记账）。
+    规范 §13.10.10 / §13.10.11、`ship` Skill 与 `.env.example` 同步；回归见
+    `tests/ship.test.ts` 的 `ship-claim` 组与 `main()` 单子动作组。

@@ -222,7 +222,10 @@ describe("壳自编排：启动期的可见性（ISSUE #784 手验反馈）", ()
     // standalone 下必坏：sidecar 听的是 pick_free_port 挑出来的空闲端口，而它写进
     // 壳状态的时机**晚于**首帧轮询 —— 页面于是永远探测一个没人听的端口，
     // 表现是服务早就 200 了而启动页停在 0%（ISSUE #1216 实测的第七层）。
-    expect(tickBody).toContain("invoke('get_app_url')");
+    /* 引号形态不参与判定（ISSUE #6706 实测）：这一句写在 `splash-assets/index.html`
+     * 的内联脚本里，`oxfmt` 把那里的单引号统一成双引号之后，写死 `invoke('get_app_url')`
+     * 的断言就只判「排版是不是我记忆里那一种」，不再判「每轮向壳重取」这件事本身。 */
+    expect(tickBody).toMatch(/invoke\(["']get_app_url["']\)/);
     expect(tickBody).toMatch(/if \(shellUrl\) appUrl = shellUrl/);
     // 兜底链（launch-status.json / 写死的 3000）只在壳答不上来时才走，
     // 且仍然只走一次——它给不出权威地址，每轮问只会多刷 get_launch_status。

@@ -103,16 +103,16 @@
 
 ## 改钩子时必须一起动的元判据（它们看着钩子本身，漏一条就红）
 
-| 元判据                                    | 它拦什么                                                | 你会在什么时候撞上它                                             |
-| ----------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------- |
-| `check-gate-executors.cjs`                | 判定型入口必须有执行者                                  | 新增/删除一个 `check-*`，或把某步从钩子里摘掉却没交代新的执行者  |
-| `check-gate-flag-claims.cjs`              | 散文里承诺的 `--update` / `--strict` 必须与脚本实际一致 | 翻闸、删旗标通道、或把「曾带 `--update`」写成现在时              |
-| `check-gate-hint-targets-exist.test.ts`   | 红话术里点名的章节/脚本必须存在                         | 改判据输出文案、搬脚本路径                                       |
-| `check-gate-repo-boilerplate.cjs`         | 门禁自测不许手搓临时仓库夹具                            | 重构时新写判据用例（走 `tests/helpers/gate-repo.ts`）            |
-| D 组步数计数陈述                          | 钩子散文里**不写** D 档判据个数（ISSUE #5473）           | 那个数只留钩子 `run` 步骤行一个主人；新增判据只在 `declared-hook-steps.mjs` 登记 |
-| `tests/ratchet-update-guards.test.ts`     | 棘轮的「拒涨」那一支必须真生效                          | 给任何带基线的判据加/改 `--update` 分支                          |
-| `tests/conditional-skip-registry.test.ts` | 条件 skip 必须登记档位+理由                             | 新判据要按平台/产物/环境跳过时                                   |
-| `check-ps1-consistency.mjs`               | 跨平台动作两侧登记                                      | 新增 `.mjs`/`.ps1` 入口或改 `package.json` 脚本名                |
+| 元判据                                    | 它拦什么                                                | 你会在什么时候撞上它                                                             |
+| ----------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `check-gate-executors.cjs`                | 判定型入口必须有执行者                                  | 新增/删除一个 `check-*`，或把某步从钩子里摘掉却没交代新的执行者                  |
+| `check-gate-flag-claims.cjs`              | 散文里承诺的 `--update` / `--strict` 必须与脚本实际一致 | 翻闸、删旗标通道、或把「曾带 `--update`」写成现在时                              |
+| `check-gate-hint-targets-exist.test.ts`   | 红话术里点名的章节/脚本必须存在                         | 改判据输出文案、搬脚本路径                                                       |
+| `check-gate-repo-boilerplate.cjs`         | 门禁自测不许手搓临时仓库夹具                            | 重构时新写判据用例（走 `tests/helpers/gate-repo.ts`）                            |
+| D 组步数计数陈述                          | 钩子散文里**不写** D 档判据个数（ISSUE #5473）          | 那个数只留钩子 `run` 步骤行一个主人；新增判据只在 `declared-hook-steps.mjs` 登记 |
+| `tests/ratchet-update-guards.test.ts`     | 棘轮的「拒涨」那一支必须真生效                          | 给任何带基线的判据加/改 `--update` 分支                                          |
+| `tests/conditional-skip-registry.test.ts` | 条件 skip 必须登记档位+理由                             | 新判据要按平台/产物/环境跳过时                                                   |
+| `check-ps1-consistency.mjs`               | 跨平台动作两侧登记                                      | 新增 `.mjs`/`.ps1` 入口或改 `package.json` 脚本名                                |
 
 ## 账实核对：#1975 挪走的三条（差集为证，不是听说的）
 

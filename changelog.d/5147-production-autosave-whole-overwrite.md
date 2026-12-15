@@ -21,7 +21,7 @@
     （`modelSelections` / `workflowId` / `videoWorkflowId`）不随采纳被换掉。
   - **应答带 `updatedAt`**（ISO 串，`production.updatedAt` 原值）：客户端据此推进写入
     基线，下一次的 `ifUpdatedAt` 才指向最新那一版。
-  拆分：写穿与挂载对账收进 `use-workshop-production-sync`（§12.13 的函数长度闸）。
-  用例：`payload.test.ts` 21 条（窄写入 / 采纳判据 / 内容转草稿）、`route.test.ts` 8 条
-  （含「只带剧本的窄写入不许动那三列」这条现场复现）、端到端 4 条
-  （自动保存 / 卸载兜底 / 无编辑不发 / 挂载可见）、`production-client.test.ts` 5 条三态。
+    拆分：写穿与挂载对账收进 `use-workshop-production-sync`（§12.13 的函数长度闸）。
+    用例：`payload.test.ts` 21 条（窄写入 / 采纳判据 / 内容转草稿）、`route.test.ts` 8 条
+    （含「只带剧本的窄写入不许动那三列」这条现场复现）、端到端 4 条
+    （自动保存 / 卸载兜底 / 无编辑不发 / 挂载可见）、`production-client.test.ts` 5 条三态。

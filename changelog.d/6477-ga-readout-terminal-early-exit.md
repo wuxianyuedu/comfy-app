@@ -15,10 +15,10 @@
   同批三处，判据一个字没松（退码仍是 `2`，fail-closed 拦合）：
 
   ① **收工条件**：新增 `unverifiedUnreachable`（`notVerifiable && (absent || denied)`）
-     与读数自带的 `unrecognizedTerminal`（终态 + 本跑 sha 三个来源全空）—— 两者都只在
-     **本笔已报终态**时成立，`pending` 那档照旧等满预算（不拿「读不出来」替 GA 抢答）。
+  与读数自带的 `unrecognizedTerminal`（终态 + 本跑 sha 三个来源全空）—— 两者都只在
+  **本笔已报终态**时成立，`pending` 那档照旧等满预算（不拿「读不出来」替 GA 抢答）。
   ② **话术**：新增 `unrecognizedTerminalLines()`，把「已经是终态、而本跑 sha 一个都没
-     读到」的成因与下一动作（派发侧送 `GA_CALLBACK_SHA` / 把 `cnb` 装上）念出来；
-     `ownersDeniedLines()` 末行「照旧把预算走满」改成与行为一致的表述。
+  读到」的成因与下一动作（派发侧送 `GA_CALLBACK_SHA` / 把 `cnb` 装上）念出来；
+  `ownersDeniedLines()` 末行「照旧把预算走满」改成与行为一致的表述。
   ③ **不叠两段同义话术**：`terminalUnknown` 与 `notVerifiable` 同时成立时只念前者 ——
-     否则「该装工具」与「该补读权」并列，读者只能二选一。
+  否则「该装工具」与「该补读权」并列，读者只能二选一。

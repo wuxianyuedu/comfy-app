@@ -11,7 +11,7 @@
   - **C 档（棘轮）**：`setTimeout` 自递归既没有具名预算常数、也没有 `clearTimeout` 可停入口。
   - **D 档（棘轮）**：`<Button>` / 确认弹窗上挂的动作处理器没有 `pending` 门（#6060 的形状）。
   - **E 档（棘轮）**：追加型日志（append-only）—— 语义可接受，只挡新增，不进 A 档硬闸。
-  B/C/D/E 走棘轮基线（`scripts/gates/.idempotency-baseline.json`，落地时 11 处），只挡新增、允许下降。
+    B/C/D/E 走棘轮基线（`scripts/gates/.idempotency-baseline.json`，落地时 11 处），只挡新增、允许下降。
 
 - **A 档落地时修掉的两处真实缺陷**（都是同一形：两个写方 + 一个读方，读方可能读到半个文件）：
   `src/lib/comfyui/lifecycle-session-log.ts` 的会话标记与 `src/lib/shell/launch-diagnostics.ts` 的

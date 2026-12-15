@@ -55,7 +55,6 @@
   还原后 `sha1sum` 与快照逐字相同（`be386008…`）。
 
   ### 三、切片的**终点**原先不验，而这一族的三个接收者原先没有"不许是空文"
-
   - `launcherSrc.slice(start, launcherSrc.indexOf("\n}", start))`：起点那条早就有
     `toBeGreaterThan(-1)`，**终点没有**。取不到时给 -1，`slice(start, -1)` 就是
     "从实现起点到倒数第二个字符"—— 比整个函数宽得多，而那两条 `toContain` 照样成立。

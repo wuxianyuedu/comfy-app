@@ -7,6 +7,6 @@
   ErrnoException **或**串）—— 两份现成实现都满足。
 - **「起 pnpm 失败（…）」的原因翻译收成一份**：`describeSpawnFailure()`（串用串、
   对象取 `.code`、都没有才 UNKNOWN）—— 此前串形状读 `.code` 双双兜底成 `UNKNOWN`，
-  命令压根没起来的原因被丢掉（#576 的形态）。两个消费点（`db-push.mjs` / 
+  命令压根没起来的原因被丢掉（#576 的形态）。两个消费点（`db-push.mjs` /
   `db-schema-state.mjs`）同批改用。回归：两种 error 形状的注入档用例各一条，
   断言渲染行出现 `ENOENT` 且无 `UNKNOWN`。

@@ -14,25 +14,25 @@
 生成次数多不等于乱抽卡。**先建资产库 → 立视觉圣经 → 像拍电影一样写每个镜头 → 上一镜交给下一镜**。
 本仓库已有对应地基，不需要新造一套：
 
-| 五步 | 仓库落点 | 当前状态 |
-| --- | --- | --- |
-| ① 资产库 | `character` / `seriesAsset` / `episodeAsset` / `asset` 表与 tRPC（`series-character`、`series-assets`、`asset`） | 表与 API 齐；本项目此前 0 行，需录入 |
-| ② 视觉圣经 | `seriesAsset(kind="style").data`；`film.create` 的 `visualBible` / `negativeExtra`（ISSUE #5283） | 参数已接通，无需新列 |
-| ③ 结构化镜头提示词 | `filmShot.prompt` / `negative` / `params.dialogue`；`prompt-builder.ts` 的景别与风格插槽 | 已有拼装链，按本文件模板写 |
-| ④ 连续性接力 | `Shot.continuityFromShotId` → `filmShot.params.tailFrameFrom` → `tail-frame.ts` 抽尾帧 | 机制在，默认关闭，需逐镜录入 |
-| ⑤ 废片留档 | `generated/` 产物树 + `asset` 表；不要删失败/废片文件 | 按次产物天然留档 |
+| 五步               | 仓库落点                                                                                                         | 当前状态                             |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| ① 资产库           | `character` / `seriesAsset` / `episodeAsset` / `asset` 表与 tRPC（`series-character`、`series-assets`、`asset`） | 表与 API 齐；本项目此前 0 行，需录入 |
+| ② 视觉圣经         | `seriesAsset(kind="style").data`；`film.create` 的 `visualBible` / `negativeExtra`（ISSUE #5283）                | 参数已接通，无需新列                 |
+| ③ 结构化镜头提示词 | `filmShot.prompt` / `negative` / `params.dialogue`；`prompt-builder.ts` 的景别与风格插槽                         | 已有拼装链，按本文件模板写           |
+| ④ 连续性接力       | `Shot.continuityFromShotId` → `filmShot.params.tailFrameFrom` → `tail-frame.ts` 抽尾帧                           | 机制在，默认关闭，需逐镜录入         |
+| ⑤ 废片留档         | `generated/` 产物树 + `asset` 表；不要删失败/废片文件                                                            | 按次产物天然留档                     |
 
 ## 1. 资产库（先建，后拍）
 
 资产只生成一次，之后每镜从库里调用。目录/表对应：
 
-| 资产类 | 库位置 | 登记方式 |
-| --- | --- | --- |
-| 角色（三视图 / 面部特写 / 每套造型） | `character` 表：`appearance` / `costume` / `styleTags` / `portraitUrl` / `portraits` | 系列角色库 UI 的「提升 / 注入」，或 tRPC `series.createCharacter` |
-| 场景 | `seriesAsset(kind="scene")`：`data.locations[]` 放场景名 + 参考图路径 + 光线口径 | `series.createSeriesAsset` → `linkSeriesAsset` 到集 |
-| 道具 | 同 `kind="scene"` 的 `data.props[]`（本仓没有独立 prop kind，不新造枚举） | 同上 |
-| 风格锚 / 镜头模板 | `kind="style"` / `kind="shot"`：`data` 放色板、提示词模板、禁止清单 | 同上 |
-| 跨项目参考图 | `asset` 表（`asset.createFromTask` / `createFromUrl`），`localPath` 指向 `/api/generated/...` | 资产库 UI |
+| 资产类                               | 库位置                                                                                        | 登记方式                                                          |
+| ------------------------------------ | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| 角色（三视图 / 面部特写 / 每套造型） | `character` 表：`appearance` / `costume` / `styleTags` / `portraitUrl` / `portraits`          | 系列角色库 UI 的「提升 / 注入」，或 tRPC `series.createCharacter` |
+| 场景                                 | `seriesAsset(kind="scene")`：`data.locations[]` 放场景名 + 参考图路径 + 光线口径              | `series.createSeriesAsset` → `linkSeriesAsset` 到集               |
+| 道具                                 | 同 `kind="scene"` 的 `data.props[]`（本仓没有独立 prop kind，不新造枚举）                     | 同上                                                              |
+| 风格锚 / 镜头模板                    | `kind="style"` / `kind="shot"`：`data` 放色板、提示词模板、禁止清单                           | 同上                                                              |
+| 跨项目参考图                         | `asset` 表（`asset.createFromTask` / `createFromUrl`），`localPath` 指向 `/api/generated/...` | 资产库 UI                                                         |
 
 **命名约定**：`角色/造型`（如 `炼-Look1-道服`）、`场景/时段`（如 `道场-夕` / `道场-夜`）、
 `道具/状态`（如 `竹刀-裂纹`）。测试素材与废片单独放，不与正式资产混放。
@@ -41,13 +41,13 @@
 
 ### 2.1 色板与主色
 
-| 用途 | 色 | 规则 |
-| --- | --- | --- |
-| 夜景基底 | 深蓝 `#1B2A4A` | 夜景街道、雨、校门一切外景的底色 |
-| 道场暖光 | 琥珀 `#D9A24B` | 室内顶灯、木地板反光；暖光只属于道场 |
+| 用途      | 色             | 规则                                       |
+| --------- | -------------- | ------------------------------------------ |
+| 夜景基底  | 深蓝 `#1B2A4A` | 夜景街道、雨、校门一切外景的底色           |
+| 道场暖光  | 琥珀 `#D9A24B` | 室内顶灯、木地板反光；暖光只属于道场       |
 | 出端·危险 | 朱红 `#C8483A` | 只用于出端面命中瞬间、创可贴与红袖章的点睛 |
-| 高光/纸面 | 米白 `#F2EFE6` | 胜者榜、道服、雪/雨的亮部 |
-| 阴影 | 炭黑 `#202428` | 护具暗部、雨夜暗部；禁止纯黑死黑 |
+| 高光/纸面 | 米白 `#F2EFE6` | 胜者榜、道服、雪/雨的亮部                  |
+| 阴影      | 炭黑 `#202428` | 护具暗部、雨夜暗部；禁止纯黑死黑           |
 
 ### 2.2 材质与光线规则
 
@@ -71,8 +71,10 @@ film.create.mutate({
   title: "出端之刃 · 第二集",
   script,
   type: "animation",
-  visualBible: "深蓝夜景底、道场琥珀顶灯、朱红仅用于出端面命中；2D 手绘赛璐璐、干净线稿、轻微胶片颗粒；人物识别色固定",
-  negativeExtra: "no photorealistic, no neon, no text/watermark, no teal-orange grade, no lens flare, no overexposed highlights",
+  visualBible:
+    "深蓝夜景底、道场琥珀顶灯、朱红仅用于出端面命中；2D 手绘赛璐璐、干净线稿、轻微胶片颗粒；人物识别色固定",
+  negativeExtra:
+    "no photorealistic, no neon, no text/watermark, no teal-orange grade, no lens flare, no overexposed highlights",
   // ... 工作流 id / 画幅 / 帧率
 });
 ```
@@ -112,12 +114,12 @@ film.create.mutate({
 
 ## 5. 避坑与复盘
 
-| 坑 | 表现 | 处置 |
-| --- | --- | --- |
-| 模型脑补 | 写「少一根手指」被补回来 | 从零「一根一根搭出来」，不描述缺什么 |
-| 参考串戏 | 道具出现在不该出现的镜头 | 把该参考从这次生成拿掉，单独生成后期合成 |
-| 渐变穿帮 | 状态突变在慢推镜里糊成一团 | 改用甩镜头/快切 |
-| 废片 | 失败或不要的生成 | **不删**：`generated/` 按次产物留档，复盘时对照提示词 |
+| 坑       | 表现                       | 处置                                                  |
+| -------- | -------------------------- | ----------------------------------------------------- |
+| 模型脑补 | 写「少一根手指」被补回来   | 从零「一根一根搭出来」，不描述缺什么                  |
+| 参考串戏 | 道具出现在不该出现的镜头   | 把该参考从这次生成拿掉，单独生成后期合成              |
+| 渐变穿帮 | 状态突变在慢推镜里糊成一团 | 改用甩镜头/快切                                       |
+| 废片     | 失败或不要的生成           | **不删**：`generated/` 按次产物留档，复盘时对照提示词 |
 
 做完只是一半：成片导出后还要有宣发素材（海报 / 短预告）与交付清单，见
 [多检出协同操作指南](../guides/multi-checkout-collaboration.md) 与集级交付清单功能。

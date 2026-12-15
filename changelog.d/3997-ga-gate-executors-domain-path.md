@@ -15,6 +15,3 @@
   `gates/` + `base-check/` 相对布局摆（#3997）。
 - 顺手清掉一处分隔符假定：`check-allow-builds.cjs` 的「内容不可信」清单按平台分隔符
   出口，Windows 上与 POSIX 断言对不上；统一成 `a/b/c` 形状（#3997）。
-
-
-

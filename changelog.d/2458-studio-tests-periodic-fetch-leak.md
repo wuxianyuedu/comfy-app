@@ -11,13 +11,13 @@
   **数组形参** `[options, cb]`，只看第一参会把端口读成 `undefined`，第一版量具就漏在这里。
 - 根因是四份用例各挂了一个真实周期源 / 数据入口没换桩：
   · `BrowserStatusBar.test.tsx`：`useSchemaSyncStatus`（每挂载一次 `GET /api/schema`）与
-    `useComfyQueue`（订阅即拉起 `GET /api/comfy/queue` 轮询），10 条用例 × 2 条请求；
+  `useComfyQueue`（订阅即拉起 `GET /api/comfy/queue` 轮询），10 条用例 × 2 条请求；
   · `WorkflowIOPreviewPanel.test.tsx`：「选递增值」走 `workflow-mutations` 真发
-    `POST /api/trpc/workflow.update`；
+  `POST /api/trpc/workflow.update`；
   · `WorkflowEditorInner.test.tsx`：`~/trpc/vanilla` 的 `workflow.detailFull.query` 与
-    `refreshCustomNodes()` 的 `GET /api/custom-nodes/manifest`（`~/trpc/react` 的桩覆盖不到）；
+  `refreshCustomNodes()` 的 `GET /api/custom-nodes/manifest`（`~/trpc/react` 的桩覆盖不到）；
   · `use-workflow-library.test.ts`：卡住用例的列表请求在 fake timers 下没落地，
-    happy-dom 拆窗时 abort。
+  happy-dom 拆窗时 abort。
 - 修法都在用例侧：前三份把数据入口换成已有约定的桩（`~/trpc/react`、`~/trpc/vanilla`、
   `~/config/custom-nodes` 的部分替换），第四份在断言后用 `advanceTimersByTimeAsync`
   把延迟推完、再恢复真实时钟并让出一个宏任务，让请求在拆除前落地。

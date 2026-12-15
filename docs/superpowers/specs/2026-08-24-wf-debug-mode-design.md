@@ -24,16 +24,16 @@
 
 ## 架构
 
-| 文件 | 变更 | 职责 |
-|---|---|---|
-| `src/components/updream/debug-store.ts` | 新增 | 顶层 Zustand 单例：`debugMode: boolean` + `toggleDebugMode()`。两个画布共用同一开关（同一时刻仅一个画布打开）。 |
-| `src/components/updream/DebugChainFooter.tsx` | 新增 | 通用标签组 UI：小 pill 横向 wrap，点击复制完整相对路径，`title` 显示完整路径。两个画布共用。 |
-| `src/components/updream/wf-render-chain.ts` | 新增 | 工作流画布链路计算：`getRenderChainModules(classType): RenderChainModule[]`。`RenderChainModule = { file: string(相对路径), label: string(短名) }`。 |
-| `src/components/updream/wf-editor-topbar.tsx` | 修改 | 工作流画布 header 右侧加"调试"toggle 按钮，读写 `debug-store`。 |
-| `src/components/updream/wf-node.tsx` | 修改 | 订阅 `debugMode`，开启且非折叠时在 `PackageFooter` 下方渲染 `<DebugChainFooter />`。 |
-| `src/components/updream/canvas/canvas-render-chain.ts` | 新增 | 项目画布链路计算：`getCanvasRenderChainModules(kind: NodeKind): RenderChainModule[]`。 |
-| `src/components/updream/ProjectCanvas.tsx` | 修改 | 顶栏（内部 header 按钮区）加"调试"toggle 按钮，读写 `debug-store`。 |
-| `src/components/updream/canvas/CanvasNode.tsx` | 修改 | 订阅 `debugMode`，开启时在节点卡片底部渲染 `<DebugChainFooter />`。 |
+| 文件                                                   | 变更 | 职责                                                                                                                                                 |
+| ------------------------------------------------------ | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/components/updream/debug-store.ts`                | 新增 | 顶层 Zustand 单例：`debugMode: boolean` + `toggleDebugMode()`。两个画布共用同一开关（同一时刻仅一个画布打开）。                                      |
+| `src/components/updream/DebugChainFooter.tsx`          | 新增 | 通用标签组 UI：小 pill 横向 wrap，点击复制完整相对路径，`title` 显示完整路径。两个画布共用。                                                         |
+| `src/components/updream/wf-render-chain.ts`            | 新增 | 工作流画布链路计算：`getRenderChainModules(classType): RenderChainModule[]`。`RenderChainModule = { file: string(相对路径), label: string(短名) }`。 |
+| `src/components/updream/wf-editor-topbar.tsx`          | 修改 | 工作流画布 header 右侧加"调试"toggle 按钮，读写 `debug-store`。                                                                                      |
+| `src/components/updream/wf-node.tsx`                   | 修改 | 订阅 `debugMode`，开启且非折叠时在 `PackageFooter` 下方渲染 `<DebugChainFooter />`。                                                                 |
+| `src/components/updream/canvas/canvas-render-chain.ts` | 新增 | 项目画布链路计算：`getCanvasRenderChainModules(kind: NodeKind): RenderChainModule[]`。                                                               |
+| `src/components/updream/ProjectCanvas.tsx`             | 修改 | 顶栏（内部 header 按钮区）加"调试"toggle 按钮，读写 `debug-store`。                                                                                  |
+| `src/components/updream/canvas/CanvasNode.tsx`         | 修改 | 订阅 `debugMode`，开启时在节点卡片底部渲染 `<DebugChainFooter />`。                                                                                  |
 
 ## 项目画布渲染链路计算规则
 

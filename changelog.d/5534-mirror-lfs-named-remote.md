@@ -1,4 +1,5 @@
 ## Fixed
+
 - CI（CNB 镜像格 · push 档）：`GitHub master 镜像` 那一格的 LFS 跳不再拿**裸 URL** 当目标（ISSUE #5534）。现场 `cnb-qtc-1k8o156vd` 的读数一直是这两行 —— `Remote "<url>" does not support the Git LFS locking API.` + `missing protocol: ""`（或 `EOF`），而 refs 早推通了。根因不在 GitHub：`git lfs push <url> HEAD` 里那个裸 URL 让 git-lfs 派生不出 remote 名（它自己打出来的键是 `lfs..locksverify`，remote 段是空串），于是它回退去匹配本地 remote、匹配不上就**一次 batch 请求都发不出去** —— 那两行说的是「不知道往哪发」，不是「GitHub 不支持锁」。本地逐条复现过：同一个仓库、同一批对象，裸 URL 重试多少次都同形，换成具名 remote 一次就通、对象确实落到远端。
   - `scripts/ci-mirror-lfs-push.mjs`：新增 `MIRROR_REMOTE_NAME`（`comfy-mirror`，专属名不撞 `origin`）、`attachMirrorRemote()` / `detachMirrorRemote()`。`pushLfsObjects` 先「拆同名残留 → `remote add <名> <带凭据 url>`」再按**名字**推，收尾在 `finally` 里必拆（成功失败都拆，别把带凭据的 remote 配置留给同一工作区的下一段）。主路径与 `--object-id` 回退都换成了 remote 名？回退换的只是「推哪些对象」，不换「往哪发」，所以也一并换。挂不上时**不静默回退裸 URL**：直接交账，并给这一形专属的类别 `REMOTE_ATTACH` 与下一动作（上面那行 `git remote add` 的原话就是线索）。
   - 同批把 `lfs.locksverify=false` 显式关掉（`lfsLockVerifyOff()`，键按 remote 名收口 `lfs.<remote>.locksverify`，跟着同一条 `-c` 走、不落盘）。git-lfs 自己就打这句提醒，混在真失败里读起来像根因；关掉之后真失败那一行才看得见。

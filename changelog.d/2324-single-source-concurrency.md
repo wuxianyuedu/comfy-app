@@ -3,11 +3,11 @@
 **「这一跑开几个并发」从三份副本收成一处**（ISSUE #2324）。#2317 那一档当时只压住了平台的
 两格，而本地那一跳照旧铺开 —— 因为同一个判断在三处各有一份数字：
 
-| 出处（改前） | 值 | 谁吃它 |
-| --- | --- | --- |
-| `vitest.config.ts` `maxWorkers: 8` | 8（字面） | 所有**没带 `--maxWorkers`** 的 vitest：`pnpm test`、`run-tests.mjs`、`quality-gate.mjs` 的 `["exec","vitest","run","--coverage"]`（= `pnpm check:all` 那一跳） |
-| `run-affected-tests.mjs` `DEFAULT_MAX_WORKERS = 4` | 4（字面） | 钩子档没给 / 给错 `COMFY_PRECOMMIT_MAX_WORKERS` 时那一支 |
-| `ci-load.mjs` `CORES_PER_WORKER = 8` | 16 核 ⇒ 2 | `ci-affected-tests.mjs`（PR `受影响用例`）、`full-suite-run.mjs`（每日 `单元测试`） |
+| 出处（改前）                                       | 值        | 谁吃它                                                                                                                                                         |
+| -------------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vitest.config.ts` `maxWorkers: 8`                 | 8（字面） | 所有**没带 `--maxWorkers`** 的 vitest：`pnpm test`、`run-tests.mjs`、`quality-gate.mjs` 的 `["exec","vitest","run","--coverage"]`（= `pnpm check:all` 那一跳） |
+| `run-affected-tests.mjs` `DEFAULT_MAX_WORKERS = 4` | 4（字面） | 钩子档没给 / 给错 `COMFY_PRECOMMIT_MAX_WORKERS` 时那一支                                                                                                       |
+| `ci-load.mjs` `CORES_PER_WORKER = 8`               | 16 核 ⇒ 2 | `ci-affected-tests.mjs`（PR `受影响用例`）、`full-suite-run.mjs`（每日 `单元测试`）                                                                            |
 
 - `vitest.config.ts` 的根 `maxWorkers` 改成 `resolveCiWorkers().workers` ⇒ **本地那一跳
   与平台同一档**（16 核 ⇒ 2）。临时要快跑：`COMFY_CI_MAX_WORKERS=8 pnpm test`（一处旋钮管全部）。

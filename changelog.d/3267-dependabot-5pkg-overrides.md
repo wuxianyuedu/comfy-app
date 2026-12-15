@@ -2,13 +2,13 @@
 
 - **`pnpm audit` 命中 10 条 → 2 条**（ISSUE #3267，GitHub 镜像仓 Dependabot 页面点名的 5 个包）：改动前 `low 4 / moderate 6 / high 0 / critical 0`，改动后 `low 2 / moderate 0 / high 0 / critical 0`。走的是 §13.5.9 出路 ① —— 全部按 registry 给的 `patched_versions` 取**最小可达修复版**，仍写 `pnpm-workspace.yaml` 的 `overrides`，不升顶层依赖（这 5 个包全无一处是我们直接 import 的）。
 
-  | 包 | 旧 → 新 | advisory | 落点 |
-  | --- | --- | --- | --- |
-  | `fast-uri@3` | `3.1.8` → **`3.1.9`** | `#1243098` / `#1243104` / `#1243101` / `#1243107` | `ajv@8.20.0` 的 20 条路径 |
-  | `ip-address@10` | `10.7.1` → **`10.7.4`** | `#1242883` | `express-rate-limit` / `socks` |
-  | `hono@4` | `4.13.7` → **`4.13.11`** | `#1242595` | `@hono/node-server` / MCP SDK |
-  | `minimatch@10` | `10.2.6` → **`11.0.1`** | `#1244623` | `@eslint/config-array` / `@ts-morph/common` / typedoc |
-  | `glob@13` | `13.0.6` → **`14.0.2`** | `#1244013` | `@sentry/bundler-plugins` |
+  | 包              | 旧 → 新                  | advisory                                          | 落点                                                  |
+  | --------------- | ------------------------ | ------------------------------------------------- | ----------------------------------------------------- |
+  | `fast-uri@3`    | `3.1.8` → **`3.1.9`**    | `#1243098` / `#1243104` / `#1243101` / `#1243107` | `ajv@8.20.0` 的 20 条路径                             |
+  | `ip-address@10` | `10.7.1` → **`10.7.4`**  | `#1242883`                                        | `express-rate-limit` / `socks`                        |
+  | `hono@4`        | `4.13.7` → **`4.13.11`** | `#1242595`                                        | `@hono/node-server` / MCP SDK                         |
+  | `minimatch@10`  | `10.2.6` → **`11.0.1`**  | `#1244623`                                        | `@eslint/config-array` / `@ts-morph/common` / typedoc |
+  | `glob@13`       | `13.0.6` → **`14.0.2`**  | `#1244013`                                        | `@sentry/bundler-plugins`                             |
 
   前三条是**抬高已经存在的 override 键**（又一次「旧 override 被新 advisory 追上」，§13.5.9 已记过两次）；后两条是新增，且是 `webpack-dev-middleware@6 → 7.4.5` 之后第二批**跨 major** —— 受影响区间 `>=7.0.0 <11.0.1` / `>=9.0.0 <=14.0.1` 里没有同 major 的修复版，不跨就消不掉。
 

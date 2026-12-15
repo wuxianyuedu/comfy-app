@@ -121,12 +121,9 @@ ensureEnv(); // 缺 DATABASE_URL / BETTER_AUTH_* 直接抛，与 dev.mjs 同一�
 
 // 2. 加载执行链 + 按序 configure（每条都提供 host 版实现；Next 侧那条 dynamic import 永不 fire）
 const { configureRunner } = await import("../src/lib/comfyui/runner-state.ts");
-const { configureExecutorCli } =
-  await import("../src/lib/comfyui/executor-cli.ts");
-const { configureExecutorFinalize } =
-  await import("../src/lib/comfyui/executor-finalize.ts");
-const { configureExecutorWs } =
-  await import("../src/lib/comfyui/executor-ws.ts");
+const { configureExecutorCli } = await import("../src/lib/comfyui/executor-cli.ts");
+const { configureExecutorFinalize } = await import("../src/lib/comfyui/executor-finalize.ts");
+const { configureExecutorWs } = await import("../src/lib/comfyui/executor-ws.ts");
 const { configureEnqueue } = await import("../src/lib/comfyui/enqueue.ts");
 const { configureReaper } = await import("../src/lib/comfyui/reaper.ts");
 const { configureTraceLogPath } = await import("../src/lib/comfyui/trace.ts");
@@ -148,9 +145,7 @@ configureExecutorFinalize({
 configureExecutorWs({ taskRepo: hostRepo });
 configureEnqueue({ taskRepo: hostRepo });
 configureReaper({ taskRepo: hostRepo });
-configureTraceLogPath(
-  process.env.COMFYAPP_HOST_TRACE ?? "log/comfyui/comfyui-trace-host.log",
-);
+configureTraceLogPath(process.env.COMFYAPP_HOST_TRACE ?? "log/comfyui/comfyui-trace-host.log");
 
 // 3. 首次扫表恢复（Q2）
 await reapStaleQueuedTasks();
@@ -311,16 +306,7 @@ Phase 2-A 只抽这 12 个方法；等 Phase 3-B 真需要 `findExecutionProgres
 ```ts
 // 类型只从 schema 拿、不引 lib/db 与 server/db（那是 server-only 链）
 import { task, taskImage } from "~/server/db/schema";
-import {
-  and,
-  desc,
-  eq,
-  inArray,
-  isNotNull,
-  isNull,
-  lt,
-  notInArray,
-} from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, lt, notInArray } from "drizzle-orm";
 import { TERMINAL_TASK_STATUSES } from "../task-state";
 import type { DrizzleSqliteClient } from "./repository-task-impl-types";
 
@@ -358,28 +344,20 @@ export class TaskRepository extends DrizzleRepository<Task> {
   //     findExecutionProgress(Many) / findSseSnapshot / attachImages）留原样
 
   // 12 个 exec 方法各 delegate 一行；SQL 从 repository-task.ts 整体搬走、不重复
-  findExecutionMeta: TaskRepoImpl["findExecutionMeta"] = (id) =>
-    impl.findExecutionMeta(id);
-  updateProgress: TaskRepoImpl["updateProgress"] = (id, pct) =>
-    impl.updateProgress(id, pct);
-  markRunning: TaskRepoImpl["markRunning"] = (id, pid) =>
-    impl.markRunning(id, pid);
-  finalizeSuccess: TaskRepoImpl["finalizeSuccess"] = (id, d) =>
-    impl.finalizeSuccess(id, d);
-  finalizeFailure: TaskRepoImpl["finalizeFailure"] = (id, e, v) =>
-    impl.finalizeFailure(id, e, v);
+  findExecutionMeta: TaskRepoImpl["findExecutionMeta"] = (id) => impl.findExecutionMeta(id);
+  updateProgress: TaskRepoImpl["updateProgress"] = (id, pct) => impl.updateProgress(id, pct);
+  markRunning: TaskRepoImpl["markRunning"] = (id, pid) => impl.markRunning(id, pid);
+  finalizeSuccess: TaskRepoImpl["finalizeSuccess"] = (id, d) => impl.finalizeSuccess(id, d);
+  finalizeFailure: TaskRepoImpl["finalizeFailure"] = (id, e, v) => impl.finalizeFailure(id, e, v);
   cancel: TaskRepoImpl["cancel"] = (id) => impl.cancel(id);
   finalizeFromReaper: TaskRepoImpl["finalizeFromReaper"] = (id, s, e) =>
     impl.finalizeFromReaper(id, s, e);
   findStatusAndPromptById: TaskRepoImpl["findStatusAndPromptById"] = (id) =>
     impl.findStatusAndPromptById(id);
   replaceLogs: TaskRepoImpl["replaceLogs"] = (id, l) => impl.replaceLogs(id, l);
-  listStaleQueued: TaskRepoImpl["listStaleQueued"] = (c, t) =>
-    impl.listStaleQueued(c, t);
-  listStaleRunning: TaskRepoImpl["listStaleRunning"] = (c, t) =>
-    impl.listStaleRunning(c, t);
-  createImages: TaskRepoImpl["createImages"] = (id, imgs) =>
-    impl.createImages(id, imgs);
+  listStaleQueued: TaskRepoImpl["listStaleQueued"] = (c, t) => impl.listStaleQueued(c, t);
+  listStaleRunning: TaskRepoImpl["listStaleRunning"] = (c, t) => impl.listStaleRunning(c, t);
+  createImages: TaskRepoImpl["createImages"] = (id, imgs) => impl.createImages(id, imgs);
 }
 
 export const taskRepository = new TaskRepository();
@@ -396,8 +374,7 @@ import { createClient } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
 const url = process.env.DATABASE_URL ?? "file:./db.sqlite";
 const db = drizzle(createClient({ url }));
-const { createTaskRepoImpl } =
-  await import("../src/lib/core/repository-task-impl.ts");
+const { createTaskRepoImpl } = await import("../src/lib/core/repository-task-impl.ts");
 const hostTaskRepo = createTaskRepoImpl(db);
 configureRunner({ taskRepo: hostTaskRepo, log: hostLog });
 configureExecutorCli({
@@ -589,7 +566,7 @@ D4 落地后按「跑真任务找出口」的口径继续做 4-A3 端到端，�
   `check-standalone-contents.cjs` 的 `REQUIRED_HOST_FILES`（`server.js` 在场才查，standalone 与
   static 两层）；`build-desktop.mjs` 剥离后的缺件断言；`pnpm build` 收尾冒烟。
 - **实测**：一次干净 `pnpm build` 走完四步，冒烟输出 `externals ok (6 recorded, 306 bundled
-inputs, 1436 KB)`、队列扫描那行报 `schema-not-ready`（临时空库里没有表，正是 §18.4 纯
+  inputs, 1436 KB)`、队列扫描那行报 `schema-not-ready`（临时空库里没有表，正是 §18.4 纯
   Node 宿主该有的行为），宿主进程 `runtime inject-ok` 后 `--once` 正常退出 0。
 - **明确没做**（别把本刀读成「桌包能用 host」）：standalone 形态下的拉起者（#1216，还
   含 `src-tauri/static → resource_dir()` 那层资源装配的定性——要先真跑一次
@@ -779,12 +756,12 @@ pre-commit 跑的是非 strict（R5 只提醒）、`check:all` 也不调这条�
 
 **签字四问**（动手前问的，四条都按推荐签）：
 
-| #   | 决定             | 签的口径                                                                                      |
-| --- | ---------------- | --------------------------------------------------------------------------------------------- |
-| 1   | 下一刀做哪条     | **#1250：收口写失败不许被吞**（Phase 5 之后的执行链最后一格静默失效）                          |
-| 2   | 穷尽之后怎么办   | **有限次退避重试 + 归还槽位交给回收器接管** —— 前提是不再依赖「再写一行库」作为接管信号        |
-| 3   | 并发写这条根因   | **本刀顺手给库连接设 `busy_timeout`**                                                          |
-| 4   | 验收强度         | **单测/判据 + 桌包双进程写复演**                                                               |
+| #   | 决定           | 签的口径                                                                                |
+| --- | -------------- | --------------------------------------------------------------------------------------- |
+| 1   | 下一刀做哪条   | **#1250：收口写失败不许被吞**（Phase 5 之后的执行链最后一格静默失效）                   |
+| 2   | 穷尽之后怎么办 | **有限次退避重试 + 归还槽位交给回收器接管** —— 前提是不再依赖「再写一行库」作为接管信号 |
+| 3   | 并发写这条根因 | **本刀顺手给库连接设 `busy_timeout`**                                                   |
+| 4   | 验收强度       | **单测/判据 + 桌包双进程写复演**                                                        |
 
 这一刀的实际产出与签字时的心智模型有两处不同，两处都是**复演与量具**推翻的，不是读代码读出来的 ——
 按第 4 问签的口径，这两处只能靠真进程看到。
@@ -824,14 +801,14 @@ pre-commit 跑的是非 strict（R5 只提醒）、`check:all` 也不调这条�
 如果预算真在，每次应该等满 2 秒。量具（`temp/measure-*.mjs`，两个进程 + 真驱动，
 每档都重复可跑）给出的因果是：
 
-| 形状                                       | 争用方读回的预算 | 结果                                   |
-| ------------------------------------------ | ---------------- | -------------------------------------- |
-| 不设（本刀之前的现状）                     | 驱动默认 `0`     | `SQLITE_BUSY`，**4ms**                 |
+| 形状                                       | 争用方读回的预算 | 结果                                     |
+| ------------------------------------------ | ---------------- | ---------------------------------------- |
+| 不设（本刀之前的现状）                     | 驱动默认 `0`     | `SQLITE_BUSY`，**4ms**                   |
 | 开机 `PRAGMA busy_timeout = 2000` 一处设好 | 读回 `2000`      | 单连接形状：等到 **1123ms** 后**写成功** |
-| 同上，但池里另有一条连接被占用             | 读回 `2000`      | **11ms** 秒抛（= 没设）                |
-| `createClient({ timeout: 2000 })`          | 建连接时设好     | **2221ms** 后抛（等满了）              |
-| 同上，池里另有一条连接被占用               | —                | **2135ms** 后抛（照样覆盖得到）        |
-| `createClient({ timeout: 500 })`、持锁 4s  | —                | **669ms** 后抛                         |
+| 同上，但池里另有一条连接被占用             | 读回 `2000`      | **11ms** 秒抛（= 没设）                  |
+| `createClient({ timeout: 2000 })`          | 建连接时设好     | **2221ms** 后抛（等满了）                |
+| 同上，池里另有一条连接被占用               | —                | **2135ms** 后抛（照样覆盖得到）          |
+| `createClient({ timeout: 500 })`、持锁 4s  | —                | **669ms** 后抛                           |
 
 机制读法：`@libsql/client` 的 `file:` 客户端是**连接池**，`maxConnections = Math.max(1, config.concurrency)`
 而 `concurrency` 未配时是 `undefined` ⇒ `NaN` ⇒「永远没到上限」⇒ 池随时新开一条
@@ -882,14 +859,14 @@ pre-commit 跑的是非 strict（R5 只提醒）、`check:all` 也不调这条�
 造行用「克隆一条已知能跑通的行 + 把 `comfyCliPython` 置空」⇒ 领取后 ~2–4.6s 必落终态，
 抢锁窗口的位置因此可复现（真出图要几十秒，窗口能不能盖住终态写全看运气）。
 
-| 阶段 | 现场（时间戳取自 `static/db.sqlite` 与 `static/log/services/executor-host-stdout-2026-09-30-09-11-56.log`） |
-| --- | --- |
-| 上一轮遗留行（**只归还槽位**那版代码留下的） | 本次启动后 stdout 在 `09:12:01` 与 `09:12:31` 各打一句 `reaper(running): checked 1 stale RUNNING task(s)`，行的 `finishedAt=09:12:31.103` ⇒ 两轮节拍（第一轮登记、第二轮判定）就是这两拍，`error=任务被领取后 37310s 仍未回传 prompt_id，且连续两轮都无人认领它（执行宿主可能已崩溃）— 请重新执行`。⇒ 回收器那句判据本身是好的，坏在**同进程内**足迹没摘 |
-| 对照组（不抢锁） | `claimedAt 01:15:03.651` → `finishedAt 01:15:05.677` = **2.03s** 领取→终态，`FAILED` |
+| 阶段                                                               | 现场（时间戳取自 `static/db.sqlite` 与 `static/log/services/executor-host-stdout-2026-09-30-09-11-56.log`）                                                                                                                                                                                                                                                |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 上一轮遗留行（**只归还槽位**那版代码留下的）                       | 本次启动后 stdout 在 `09:12:01` 与 `09:12:31` 各打一句 `reaper(running): checked 1 stale RUNNING task(s)`，行的 `finishedAt=09:12:31.103` ⇒ 两轮节拍（第一轮登记、第二轮判定）就是这两拍，`error=任务被领取后 37310s 仍未回传 prompt_id，且连续两轮都无人认领它（执行宿主可能已崩溃）— 请重新执行`。⇒ 回收器那句判据本身是好的，坏在**同进程内**足迹没摘   |
+| 对照组（不抢锁）                                                   | `claimedAt 01:15:03.651` → `finishedAt 01:15:05.677` = **2.03s** 领取→终态，`FAILED`                                                                                                                                                                                                                                                                       |
 | 目标行（外部进程从 `RUNNING` 起每 4s 按住写位，共 6 周期 / 41.5s） | `09:15:09` 行日志 `warn 终态失败收口写库撞锁，按预算重试（最多 4 次）` → `09:15:11` `error 终态失败收口写库失败（已试 4 次）：Failed query: … host（SQLite: SQLITE_BUSY / SQLITE_BUSY: database is locked / database is locked）；本进程不再认领这一行，队列继续推进，未收口的行由回收器下一轮对账判定。` ⇒ **原因可见 + 4 次退避 + 穷尽留痕三条同场成立** |
-| 穷尽之后 | 抢锁方自己散掉之后（窗口散掉于 09:15:11 + 4s 那一拍），`09:16:30` 回收器 `checked 2` 并给目标行登记 `warn 任务处于 RUNNING 但还没有 prompt_id 回传，本轮先登记；下一轮仍无人认领才判孤儿`；`09:17:01.113` 判 `FAILED`（**穷尽后 110s**：60s 年龄门槛 + 30s 两轮节拍 + 余量） |
-| 队列有没有被卡住 | 见证行 `claimedAt 09:15:24.517` —— 目标行穷尽（09:15:11）后 **13 秒**就被领走，而不是等那一行收口才往前走 |
-| 留痕落库的时机 | 目标行 `logs` 列在抢锁期间是 NULL（写库正是失败的那件事），到回收器接管那一次的 `persistLogs` 才把上面三行一起刷进去 —— 复演把这一格也读出来了，文档里因此不写「穷尽当场就能在行日志里看到」 |
+| 穷尽之后                                                           | 抢锁方自己散掉之后（窗口散掉于 09:15:11 + 4s 那一拍），`09:16:30` 回收器 `checked 2` 并给目标行登记 `warn 任务处于 RUNNING 但还没有 prompt_id 回传，本轮先登记；下一轮仍无人认领才判孤儿`；`09:17:01.113` 判 `FAILED`（**穷尽后 110s**：60s 年龄门槛 + 30s 两轮节拍 + 余量）                                                                               |
+| 队列有没有被卡住                                                   | 见证行 `claimedAt 09:15:24.517` —— 目标行穷尽（09:15:11）后 **13 秒**就被领走，而不是等那一行收口才往前走                                                                                                                                                                                                                                                  |
+| 留痕落库的时机                                                     | 目标行 `logs` 列在抢锁期间是 NULL（写库正是失败的那件事），到回收器接管那一次的 `persistLogs` 才把上面三行一起刷进去 —— 复演把这一格也读出来了，文档里因此不写「穷尽当场就能在行日志里看到」                                                                                                                                                               |
 
 **dev（inline 形态）那一条当时没跑完，本刀末尾补跑通了** —— 顺带把「Next 自己扣住写位」那句读数降级成**未复现**：
 
@@ -912,7 +889,6 @@ pre-commit 跑的是非 strict（R5 只提醒）、`check:all` 也不调这条�
 （穷尽那条现在断言的是回收器那句 `isTaskClaimedInProcess`，不再是「槽位归还」）、
 `sqlite-pragma-sites.test.ts` 7 条（含把「开机 PRAGMA 覆盖不到池里新开的连接 = 11ms 秒抛」与
 「`timeout` 选项覆盖得到 = 等到并写成功」当场量出来的那两条）、`retry-policy.test.ts` +1 条。
-
 
 ## 21. #1262 第一步：把「谁扣的锁」变成可归因的现场（库写失败的原因在所有捕获点可见）
 
@@ -948,7 +924,6 @@ issue 不关，改写成「等一次可归因的现场」，并把它需要的�
 **留下的账**：#1262 仍开，判据已就位；真实现场出现时，先读那句 warn 的 `(SQLite: …)` 再决定
 是「池里一条连接带着未提交事务回池」还是「外部持锁」。
 
-
 ## 22. #1257（`orchestrator.ts` 越线之后的下沉：合成那半段搬出去）——落地记录
 
 这不是新决策，是 §19 末尾那笔记账的兑现：5-A 的 +136 行把 `src/server/film/orchestrator.ts`
@@ -958,11 +933,11 @@ issue 不关，改写成「等一次可归因的现场」，并把它需要的�
 
 **切法照 issue 里已经验过的那条**（两条走不通的路也写在里面，这次没再试）：
 
-| 新文件 | 装什么 | 为什么是它 |
-| --- | --- | --- |
-| `src/server/film/film-log.ts` | `appendFilmLog` | 编排侧与合成侧都要往 `filmProject.logs` 追加行；它留在任何一侧，另一侧就得反向 import 它 |
-| `src/server/film/compose-film.ts` | `isFFmpegAvailable` + `_ffmpegOk` 闩锁、`runFFmpeg`、`composeFilm`，**以及 `syncFilmToProject` + `FilmShotClip`** | 回写只被合成调用（出片之后才谈得上回写）。只搬 `composeFilm` 不搬回写 ⇒ 新模块反向引 `./orchestrator`、编排又引合成 ⇒ 环。`check-circular-deps` 判的是 AST 上的 import，`import type` 也不算安全 |
-| `src/lib/film/film-status.ts` | `FilmStatus` / `ShotStatus` 一份定义 | 这两条联合原本在 `orchestrator.ts` 与 `src/components/studio/film-studio-config.ts` **各抄一份**（§12.12 的形态：两边都是同一组字面量，改一处另一处连编译期都不报错）。放 `src/lib` 是因为视图层与服务端都要用，而 lib 是两侧共同的地基（放 server 就会让 components 为了一行类型去引服务端，`eslint boundaries` 拦的就是那个）。config 侧改成 re-export，对外 API 一字不变 |
+| 新文件                            | 装什么                                                                                                            | 为什么是它                                                                                                                                                                                                                                                                                                                                                                  |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/server/film/film-log.ts`     | `appendFilmLog`                                                                                                   | 编排侧与合成侧都要往 `filmProject.logs` 追加行；它留在任何一侧，另一侧就得反向 import 它                                                                                                                                                                                                                                                                                    |
+| `src/server/film/compose-film.ts` | `isFFmpegAvailable` + `_ffmpegOk` 闩锁、`runFFmpeg`、`composeFilm`，**以及 `syncFilmToProject` + `FilmShotClip`** | 回写只被合成调用（出片之后才谈得上回写）。只搬 `composeFilm` 不搬回写 ⇒ 新模块反向引 `./orchestrator`、编排又引合成 ⇒ 环。`check-circular-deps` 判的是 AST 上的 import，`import type` 也不算安全                                                                                                                                                                            |
+| `src/lib/film/film-status.ts`     | `FilmStatus` / `ShotStatus` 一份定义                                                                              | 这两条联合原本在 `orchestrator.ts` 与 `src/components/studio/film-studio-config.ts` **各抄一份**（§12.12 的形态：两边都是同一组字面量，改一处另一处连编译期都不报错）。放 `src/lib` 是因为视图层与服务端都要用，而 lib 是两侧共同的地基（放 server 就会让 components 为了一行类型去引服务端，`eslint boundaries` 拦的就是那个）。config 侧改成 re-export，对外 API 一字不变 |
 
 编排文件只留「剧本 → 分镜 → 建片 → 逐镜提交 → 监看」，**1034 → 707 行**（合成 341 行、行日志 20 行、状态族 21 行各自成文件）；方向变成单向一条链：
 `orchestrator` → `compose-film` → `film-log` / `compose-steps`。
@@ -1121,13 +1096,13 @@ server 已经是退出态 —— 那条判据的作用就是不让每条正常�
 
 ### 改法（两条执行路径都要接，只接一条等于没修）
 
-| 落点 | 改了什么 |
-| --- | --- |
-| `src/lib/comfyui/graph-node-class.ts`（新） | `classTypeForNode(graph, nodeId)`：API 形状走 `graph[id].class_type`，RAW（UI 原件）形状走 `nodes[].type`；`nodeLabel()` 也从 `executor-ws.ts` 搬进来（两条路共用一份中文名表，留两份就是 §12.12 的孪生对） |
-| `raw-overrides.ts` | 新出口 `rawUiNodeType()`，**只做一件事**：让「WS/cli 帧的节点 id → 类名」与「画布覆盖注入找那个节点」共用 `resolveRawNode` 那一条下钻（含子图链 `76:67`）。两处各算各的迟早给出不同节点 |
-| `executor-ws.ts` | 两个读者从 `promptByTask` 改读 `executedWorkflow`（提交那一刻真正交出去的图，画布覆盖已注入、纯 UI 节点已剔除，所以与帧里的 id 对得上） |
-| `executor-cli-stream.ts` | **这才是 raw 任务的实际来源**：raw 进度走 comfy-cli 的 stdout，不走 WS。`progress` 事件把 `deps.patched` 那份图认出的类名一起透出；`executing` 那两行日志带上「中文名（ClassType）」 |
-| `runner-state-shape.ts` / `runner-state.ts` / `enqueue.ts` | 删掉 `promptByTask`（字段 + 三处 delete + 两处用例清零），单例键随之 `comfyRunner_v2 → v3`（加/减字段都要升版号，`??=` 只认键名） |
+| 落点                                                       | 改了什么                                                                                                                                                                                                    |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/lib/comfyui/graph-node-class.ts`（新）                | `classTypeForNode(graph, nodeId)`：API 形状走 `graph[id].class_type`，RAW（UI 原件）形状走 `nodes[].type`；`nodeLabel()` 也从 `executor-ws.ts` 搬进来（两条路共用一份中文名表，留两份就是 §12.12 的孪生对） |
+| `raw-overrides.ts`                                         | 新出口 `rawUiNodeType()`，**只做一件事**：让「WS/cli 帧的节点 id → 类名」与「画布覆盖注入找那个节点」共用 `resolveRawNode` 那一条下钻（含子图链 `76:67`）。两处各算各的迟早给出不同节点                     |
+| `executor-ws.ts`                                           | 两个读者从 `promptByTask` 改读 `executedWorkflow`（提交那一刻真正交出去的图，画布覆盖已注入、纯 UI 节点已剔除，所以与帧里的 id 对得上）                                                                     |
+| `executor-cli-stream.ts`                                   | **这才是 raw 任务的实际来源**：raw 进度走 comfy-cli 的 stdout，不走 WS。`progress` 事件把 `deps.patched` 那份图认出的类名一起透出；`executing` 那两行日志带上「中文名（ClassType）」                        |
+| `runner-state-shape.ts` / `runner-state.ts` / `enqueue.ts` | 删掉 `promptByTask`（字段 + 三处 delete + 两处用例清零），单例键随之 `comfyRunner_v2 → v3`（加/减字段都要升版号，`??=` 只认键名）                                                                           |
 
 ### 被实测否掉的一条「正解」
 
@@ -1208,11 +1183,11 @@ Python 在非 ASCII locale 下 `sys.stdout` 与 `open()` 都跟着 locale 走。
 
 用 comfy-cli 那份解释器（`python-venv/comfy-cli/Scripts/python.exe`）在本机量了三态：
 
-| 注入 | `sys.stdout.encoding` | stdio 按 UTF-8(fatal) 解 | 读我们写的 UTF-8 工作流文件 |
-| --- | --- | --- | --- |
-| 什么都不给（今天的生产形态） | `gbk` | **解不动** ⇒ 面板乱码 | `UnicodeDecodeError`、exit 1 |
-| 只给 `PYTHONIOENCODING=utf-8` | `utf-8` | 解得动、中文复原 | **仍然 `UnicodeDecodeError`**（`open()` 不看这个变量） |
-| 给 `PYTHONUTF8=1` | `utf-8` | 解得动 | `MATCH=True`（UTF-8 模式管全局，含 `open()`） |
+| 注入                          | `sys.stdout.encoding` | stdio 按 UTF-8(fatal) 解 | 读我们写的 UTF-8 工作流文件                            |
+| ----------------------------- | --------------------- | ------------------------ | ------------------------------------------------------ |
+| 什么都不给（今天的生产形态）  | `gbk`                 | **解不动** ⇒ 面板乱码    | `UnicodeDecodeError`、exit 1                           |
+| 只给 `PYTHONIOENCODING=utf-8` | `utf-8`               | 解得动、中文复原         | **仍然 `UnicodeDecodeError`**（`open()` 不看这个变量） |
+| 给 `PYTHONUTF8=1`             | `utf-8`               | 解得动                   | `MATCH=True`（UTF-8 模式管全局，含 `open()`）          |
 
 ⇒ **issue 里「倾向候选 1（`PYTHONIOENCODING` 最小、跨平台安全）」这一手被实测否掉**：它只是半个修复，
 而且留下的是更坏的那一半（显示好了，读文件照样崩）。落地给两个键：
@@ -1227,10 +1202,10 @@ Python 在非 ASCII locale 下 `sys.stdout` 与 `open()` 都跟着 locale 走。
 种进去的提示词带一个唯一标记（`戴宇航员头盔的柴犬·before` / `·after`），判据就是
 「这串中文在 comfy-cli 回传的 `rawCli` 里是否原样活着」：
 
-| | 终态 | 标记在 `rawCli` 里活着 | 标记在我们自己的面板日志里活着 | U+FFFD |
-| --- | --- | --- | --- | --- |
-| 修前 | SUCCEEDED | **否** | 是 | **16** |
-| 修后 | SUCCEEDED | 是 | 是 | 0 |
+|      | 终态      | 标记在 `rawCli` 里活着 | 标记在我们自己的面板日志里活着 | U+FFFD |
+| ---- | --------- | ---------------------- | ------------------------------ | ------ |
+| 修前 | SUCCEEDED | **否**                 | 是                             | **16** |
+| 修后 | SUCCEEDED | 是                     | 是                             | 0      |
 
 （两跑的终态都是 SUCCEEDED，所以这不是「任务失败」那一类可见故障 —— 是**取证现场被写坏**：
 出图成功了，但 `rawCli` / `prompt_preview` 这些本该能复现「ComfyUI 到底收到了什么」的原文，
@@ -1366,11 +1341,11 @@ SIGKILL 落在写文件窗口那半行），`pnpm exec tsc --noEmit --incrementa
 
 ### 三种形状的真机读数（同一张图、独立宿主进程、副本库）
 
-| 轮次 | comfy-cli 事件 | 面板里的按节点行 | `progressNode` | 汇总行 |
-| --- | --- | --- | --- | --- |
-| 冷轮（改动前取证） | `executing`×11 + `progress`×25 | 11 行「▶ … 开始执行」 | `{"id":"76:69",…,"classType":"KSampler"}` | 无 |
-| 整轮缓存 | `execution_cached`×11，**0 条** `executing`/`progress` | 11 行「≡ … 命中缓存，跳过」 | **NULL（刻意）** | 1 行「≡ 本轮 11 个节点全部命中…」 |
-| 混合轮（只打掉一句提示词） | `execution_cached`×7 + `executing`×4 + `progress`×25，`converted.node_count=11` | 7 行「≡」+ 4 行「▶」 | KSampler 25/25 | **无（正确沉默）** |
+| 轮次                       | comfy-cli 事件                                                                  | 面板里的按节点行            | `progressNode`                            | 汇总行                            |
+| -------------------------- | ------------------------------------------------------------------------------- | --------------------------- | ----------------------------------------- | --------------------------------- |
+| 冷轮（改动前取证）         | `executing`×11 + `progress`×25                                                  | 11 行「▶ … 开始执行」       | `{"id":"76:69",…,"classType":"KSampler"}` | 无                                |
+| 整轮缓存                   | `execution_cached`×11，**0 条** `executing`/`progress`                          | 11 行「≡ … 命中缓存，跳过」 | **NULL（刻意）**                          | 1 行「≡ 本轮 11 个节点全部命中…」 |
+| 混合轮（只打掉一句提示词） | `execution_cached`×7 + `executing`×4 + `progress`×25，`converted.node_count=11` | 7 行「≡」+ 4 行「▶」        | KSampler 25/25                            | **无（正确沉默）**                |
 
 `execution_cached` 与 `executing` 一样**自带** `class_type` 与 `title`（真机原文，别再按
 §13-3C 那句「cli 拿不到类名」推理 —— 那句在 §24 已经被推翻过一次），所以名字不需要回查图；
@@ -1430,9 +1405,9 @@ SIGKILL 落在写文件窗口那半行），`pnpm exec tsc --noEmit --incrementa
 
 **第 1 步：两种形态各数一轮 trace 的 kind 分布。**
 
-| 形态 | 怎么起的 | 那一轮 | 新增 trace 按 kind |
-| --- | --- | --- | --- |
-| host | `scripts/executor-host.mjs` + 副本库（§27 那批复演） | 混合轮 | `cli`=80 / `history`=1 / **`ws`=0** |
+| 形态   | 怎么起的                                                                                                           | 那一轮                                                                                                | 新增 trace 按 kind                  |
+| ------ | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| host   | `scripts/executor-host.mjs` + 副本库（§27 那批复演）                                                               | 混合轮                                                                                                | `cli`=80 / `history`=1 / **`ws`=0** |
 | inline | 独立端口 `next dev -p 3999` + 副本库 + 子进程 env 给 `COMFY_EXECUTOR=inline`（进程 env 优先于 `.env` 那份 `host`） | 混合轮（`execution_cached`×7 + `executing`×4 + `progress`×25，SUCCEEDED，`progressNode` 落 KSampler） | `cli`=80 / `history`=1 / **`ws`=0** |
 
 到这里只能得到一句**有限**的话：带 `prompt_id` 的执行帧没落到 `handleMessage`。分不开的是另一半——

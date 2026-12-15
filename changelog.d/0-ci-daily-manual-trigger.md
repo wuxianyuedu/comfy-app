@@ -4,7 +4,7 @@
   全部理由是**延迟**：撤掉 PR 那一条之后，「master 的 HEAD 今天行不行」最晚要等到第二天
   04:00 才有答案，而「刚合完一笔碰构建链的改动，想现在就验一次」这个动作此前只能等。
   新增官方形态：`.cnb/web_trigger.yml` 里定义按钮（`branch: [{reg: ^master$, buttons:
-[{name, description, event: web_trigger_daily}]}]`），`.cnb.yml` 里多一条
+  [{name, description, event: web_trigger_daily}]}]`），`.cnb.yml` 里多一条
   `master.web_trigger_daily` 流水线（官方 `zh/build/web-trigger.html`）。
 
 - **两个触发口共用同一份清单**：那七格从 crontab 流水线里搬出来，做成顶层锚点
