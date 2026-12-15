@@ -4,11 +4,13 @@
  * （§13.6.2）；基线文件已删、`--update` / `--strict` 已不存在。价值须两个方向都成立：真拦脏文件，也放过干净
  * 文件（永远返回非空的扫描器会让一切都红）。用「临时工作区 + 只放被测文件」跑真脚本；走子进程而非 import，因为 pre-commit 以 `node scripts/xxx.cjs` 调用且用 `process.cwd()` 定位扫描根 —— 同方式才等价于真实门禁。 */
 import { createRequire } from "node:module";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { defineGateRepo, describe } from "./helpers/gate-repo";
+import { defineGateRepo, describe, SANDBOX_PACKAGE_MARKER } from "./helpers/gate-repo";
 import { gitSandboxEnv } from "./helpers/git-sandbox-env";
-import { vi } from "vitest";
+import { it, vi } from "vitest";
 
 /**
  * 外来值（`require` 的模块 / `execFileSync` 抛出的对象）先落 `unknown`，
@@ -77,6 +79,50 @@ function gitSha(dir: string): string {
     encoding: "utf8",
   }).trim();
 }
+
+/**
+ * **夹具的边界标记自身必须过 oxfmt**（ISSUE #6737）。`.json` 进判面之后，`defineGateRepo`
+ * 写进每个沙箱的那份 `package.json` 就是「沙箱里唯一的 json」—— 它不合规，全库档那两条
+ * 用例就会被**夹具自己**绊倒（CI 实测两次红，报错只有 `expected 1 to be 0` + 点名
+ * `package.json`，读不出「是夹具脏了」）。这两条用 vitest 原生 `it` 而不是 `defineGateRepo`
+ * 给的 `test`：那批沙箱用例整块被 `SANDBOX_POSIX_ONLY` 跳过，把守卫放进那一块等于
+ * **win32 上永远看不到它红**（本机复跑也就验不了这次修的形态）。
+ * 判面与沙箱同形：`mkdtemp` 落在 os.tmpdir() 下、没有 `.oxfmtrc.json`，oxfmt 走默认配置；
+ * 两种配置对 `.json` 的规范形态一致（多行、两空格、冒号后带空格，本文件同一批次实测）。
+ *
+ * 下面这个跑一次的助手把「沙箱同形」收在一处：`mkdtemp` 目录、`cwd` 就是它、
+ * `--check .`（与 `defineGateRepo` 沙箱里判据自己的调用同形）。`out` 是两条流合并后的
+ * 正文 —— 红时它就是「哪一份没过」的清单。
+ */
+function oxfmtCheckPackageJson(content: string): { out: string; status: number | null } {
+  const dir = mkdtempSync(join(tmpdir(), "gate-marker-"));
+  writeFileSync(join(dir, "package.json"), content);
+  const r = spawnSync(process.execPath, [OXFMT_ENTRY, "--check", "."], {
+    cwd: dir,
+    encoding: "utf8",
+  });
+  rmSync(dir, { force: true, recursive: true });
+  return { out: `${r.stdout ?? ""}${r.stderr ?? ""}`.trim(), status: r.status };
+}
+
+it("夹具边界标记 package.json 自身合规（否则全库档被夹具绊倒）", () => {
+  const { out, status } = oxfmtCheckPackageJson(SANDBOX_PACKAGE_MARKER);
+  expect(
+    status,
+    `边界标记没过 oxfmt（改的是 tests/helpers/gate-repo.ts 的 SANDBOX_PACKAGE_MARKER）：\n` +
+      `${out}\n--- 标记原文 ---\n${SANDBOX_PACKAGE_MARKER}`,
+  ).toBe(0);
+});
+
+it("同一份边界标记压成紧凑形态必须判红（负控：上一条不能是「0 个文件」上的假绿）", () => {
+  /* 守卫的唯一失效形态是**空转**：oxfmt 若在 mkdtemp 目录里一份都没扫到，它同样退 0，
+   * 上一条就成了永远绿。压实形态必然被判脏（#6737 实测 exit 1），于是这条同时证明
+   * 「那次调用真的在看这份文件」。 */
+  const { out, status } = oxfmtCheckPackageJson(
+    '{"name":"gate-sandbox","private":true,"type":"module"}\n',
+  );
+  expect(status, `紧凑形态竟然判绿 ⇒ 上一条守卫是空转的：\n${out}`).not.toBe(0);
+});
 
 describe("oxfmt 格式判据（硬闸）", () => {
   test("全库格式干净 → 通过", ({ repo }) => {
