@@ -1253,11 +1253,19 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
   it("归属表读不到（cnb 不可用）⇒ 认不出是谁的，退 2 而不是折红", async () => {
     const lines: Array<string> = [];
     let polls = 0;
+    let bindReads = 0;
     const code = await main({
       argv: ["--pr", "6237", "--repo", "moon-read/comfy-app-t3", "--sha", OTHER_SHA],
       env: { CNB_TOKEN: "t" },
-      fetchImpl: (_url: string, _init: unknown) => {
-        polls += 1;
+      fetchImpl: (url: string, _init: unknown) => {
+        /* `polls` 只计 status 那一问：这条断言判的是「一眼收工、不把预算花在同一个空表上」，
+         * 而绑定注解是**另一个端点**（`commit-annotations`）。混在一起会把「认不出时多问了一格」
+         * 误读成「多轮了一次 status」—— 那是两件事，必须分开数。 */
+        if (url.includes("commit-annotations")) {
+          bindReads += 1;
+        } else {
+          polls += 1;
+        }
         return Promise.resolve({
           json: () => Promise.resolve({ data: [row(1, { state: "failure" })] }),
           ok: true,
@@ -1270,11 +1278,88 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
     expect(code).toBe(2);
     /* 证据读不到不是「再等等就变出来」：一眼收工，不把 70m 预算花在同一个空表上。 */
     expect(polls).toBe(1);
+    /* 认不出这一档确实去问了绑定注解一次（那是它的升级出口）；但这份应答里没有绑定键
+     * ⇒ 判决照旧 `2`，没有被「多问了一格」偷偷翻成红或绿。 */
+    expect(bindReads).toBe(1);
     const all = lines.join("\n");
     expect(all).toContain("归属：回调构建列表读不成");
     expect(all).not.toContain("不入账");
     expect(all).toContain("认不出归属");
     /* 本跑绿红未知 ≠ 本跑判红（ISSUE #6545）：话术分档锁在这条结论行上。 */
+    expect(all).toContain("绿红未知");
+  });
+
+  /* 绑定注解是上面那一档的**升级出口**（规范 §13.5.33.15）：
+   * 归属表读不成（PR 档令牌结构性没有 `repo-cnb-history:r`），但预合并 sha 的元数据里
+   * 躺着本次派发的 `ga-build` + `ga-at`，而那条读路径不要构建历史读权 ⇒ 归属认得下，
+   * 这一跑的结论按 status 自己折（红就是红），不再念「绿红未知」。 */
+  it("归属表读不成、但绑定注解认下同一笔回调 ⇒ 按 status 折红（不再折 2）", async () => {
+    const lines: Array<string> = [];
+    const atSec = Math.floor(Date.now() / 1000) + 5; // 派发发生在本次回读开窗之后
+    const code = await main({
+      argv: ["--pr", "6722", "--repo", "moon-read/comfy-app-t3", "--sha", OTHER_SHA],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (url: string, _init: unknown) =>
+        Promise.resolve(
+          url.includes("commit-annotations")
+            ? {
+                json: () =>
+                  Promise.resolve([
+                    { key: "ga-at", value: String(atSec) },
+                    { key: "ga-build", value: snOf(1) },
+                  ]),
+                ok: true,
+                status: 200,
+              }
+            : {
+                json: () => Promise.resolve({ data: [row(1, { state: "failure" })] }),
+                ok: true,
+                status: 200,
+              },
+        ),
+      run: () => ({ error: null, status: 1, stderr: "boom", stdout: "" }),
+      log: (line) => lines.push(line),
+    });
+    const all = lines.join("\n");
+    expect(code).toBe(1);
+    expect(all).toContain("归属由绑定注解认下");
+    /* 钉的是**结论行**：不再念「exit 2 —— 绿红未知」。（不能直接 not.toContain(绿红未知) ——
+     * 认下那一行的解释里就带着这几个字，那是在说「不再折它」，不是还在折它。） */
+    expect(all).not.toContain("结论：exit 2");
+    expect(all).toContain("state=failure ⇒ 红");
+  });
+
+  /* 反过来也要钉住：绑定注解**不是**新承重锚。键躺着但属于上一跑（时刻早于本跑开窗）
+   * ⇒ 判决退回现状折 2，且要说清为什么没拿它翻案（假权威比没证据更坏）。 */
+  it("绑定注解是上一跑留下的 ⇒ 不翻本跑判决，照旧折 2", async () => {
+    const lines: Array<string> = [];
+    const code = await main({
+      argv: ["--pr", "6722", "--repo", "moon-read/comfy-app-t3", "--sha", OTHER_SHA],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (url: string, _init: unknown) =>
+        Promise.resolve(
+          url.includes("commit-annotations")
+            ? {
+                json: () =>
+                  Promise.resolve([
+                    { key: "ga-at", value: String(Math.floor(Date.now() / 1000) - 7200) },
+                    { key: "ga-build", value: snOf(1) },
+                  ]),
+                ok: true,
+                status: 200,
+              }
+            : {
+                json: () => Promise.resolve({ data: [row(1, { state: "failure" })] }),
+                ok: true,
+                status: 200,
+              },
+        ),
+      run: () => ({ error: null, status: 1, stderr: "boom", stdout: "" }),
+      log: (line) => lines.push(line),
+    });
+    const all = lines.join("\n");
+    expect(code).toBe(2);
+    expect(all).toContain("上一跑");
     expect(all).toContain("绿红未知");
   });
 });
@@ -1573,7 +1658,11 @@ describe("预合并 sha 取自应答信封（#6372：--sha 与平台注入都取
       argv: ["--pr", "6372", "--repo", "moon-read/comfy-app-t3"],
       env: { CNB_TOKEN: "t" },
       fetchImpl: (url: string, init: unknown) => {
-        polls += 1;
+        // `polls` 只计 status 那一问：绑定注解是另一个端点（`commit-annotations`），
+        // 混计会把「认不出时多问了一格」读成「多轮了一次 status」——两件事必须分开数。
+        if (!url.includes("commit-annotations")) {
+          polls += 1;
+        }
         return fakeFetch(envelope(1))(url, init);
       },
       run: (_cmd: string, args: Array<string>) => ({
@@ -1645,7 +1734,11 @@ describe("归属链两环都读不到时，读不出来 ≠ 它是本跑的（#6
       ],
       env: { CNB_TOKEN: "t" },
       fetchImpl: (url: string, init: unknown) => {
-        polls += 1;
+        // `polls` 只计 status 那一问：绑定注解是另一个端点（`commit-annotations`），
+        // 混计会把「认不出时多问了一格」读成「多轮了一次 status」——两件事必须分开数。
+        if (!url.includes("commit-annotations")) {
+          polls += 1;
+        }
         return fakeFetch(envelope)(url, init);
       },
       run: denied,
@@ -1674,7 +1767,11 @@ describe("归属链两环都读不到时，读不出来 ≠ 它是本跑的（#6
       argv: ["--pr", "6372", "--repo", "moon-read/comfy-app-t3", "--budget-ms", "1200"],
       env: { CNB_TOKEN: "t" },
       fetchImpl: (url: string, init: unknown) => {
-        polls += 1;
+        // `polls` 只计 status 那一问：绑定注解是另一个端点（`commit-annotations`），
+        // 混计会把「认不出时多问了一格」读成「多轮了一次 status」——两件事必须分开数。
+        if (!url.includes("commit-annotations")) {
+          polls += 1;
+        }
         return fakeFetch({
           ...envelope,
           statuses: [{ ...envelope.statuses[0], state: "pending" }],
@@ -1851,7 +1948,11 @@ describe("归属链两环都读不到时，读不出来 ≠ 它是本跑的（#6
       ],
       env: { CNB_TOKEN: "t" },
       fetchImpl: (url: string, init: unknown) => {
-        polls += 1;
+        // `polls` 只计 status 那一问：绑定注解是另一个端点（`commit-annotations`），
+        // 混计会把「认不出时多问了一格」读成「多轮了一次 status」——两件事必须分开数。
+        if (!url.includes("commit-annotations")) {
+          polls += 1;
+        }
         return fakeFetch(envelope)(url, init);
       },
       run: denied,
@@ -1921,7 +2022,11 @@ describe("「认不出归属」只对问过平台、且本笔已报终态的那�
       ],
       env: { CNB_TOKEN: "t" },
       fetchImpl: (url: string, init: unknown) => {
-        polls += 1;
+        // `polls` 只计 status 那一问：绑定注解是另一个端点（`commit-annotations`），
+        // 混计会把「认不出时多问了一格」读成「多轮了一次 status」——两件事必须分开数。
+        if (!url.includes("commit-annotations")) {
+          polls += 1;
+        }
         return fakeFetch(envelope("pending"))(url, init);
       },
       run: emptyAnswer,
@@ -2069,7 +2174,11 @@ describe("回调自己带的 sha 就能认亲：不必绕道 target_url（ISSUE 
       argv: ["--pr", "6436", "--repo", "moon-read/comfy-app-t3", "--skip-evidence"],
       env: { CNB_TOKEN: "t" },
       fetchImpl: (url: string, init: unknown) => {
-        polls += 1;
+        // `polls` 只计 status 那一问：绑定注解是另一个端点（`commit-annotations`），
+        // 混计会把「认不出时多问了一格」读成「多轮了一次 status」——两件事必须分开数。
+        if (!url.includes("commit-annotations")) {
+          polls += 1;
+        }
         return fakeFetch(envelope)(url, init);
       },
       run: byShaRunner({
@@ -2110,7 +2219,11 @@ describe("回调自己带的 sha 就能认亲：不必绕道 target_url（ISSUE 
       ],
       env: { CNB_TOKEN: "t" },
       fetchImpl: (url: string, init: unknown) => {
-        polls += 1;
+        // `polls` 只计 status 那一问：绑定注解是另一个端点（`commit-annotations`），
+        // 混计会把「认不出时多问了一格」读成「多轮了一次 status」——两件事必须分开数。
+        if (!url.includes("commit-annotations")) {
+          polls += 1;
+        }
         return fakeFetch(envelope)(url, init);
       },
       run: byShaRunner({
@@ -2465,7 +2578,11 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
       ],
       env: { CNB_TOKEN: "t" },
       fetchImpl: (url: string, init: unknown) => {
-        polls += 1;
+        // `polls` 只计 status 那一问：绑定注解是另一个端点（`commit-annotations`），
+        // 混计会把「认不出时多问了一格」读成「多轮了一次 status」——两件事必须分开数。
+        if (!url.includes("commit-annotations")) {
+          polls += 1;
+        }
         return fakeFetch({
           /* 旧形态：`description` 只有状态与耗时，没有自报身份 ⇒ 归属靠读权。 */
           statuses: [described("error", { description: "error [4s]" })],
@@ -2519,7 +2636,11 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
        * 也是**第二眼**才写上去的。收工判定若把「这一刻读不到」当成「永远读不到」，
        * 这一跑就再也拿不到那条证据。 */
       fetchImpl: (url: string, init: unknown) => {
-        polls += 1;
+        // `polls` 只计 status 那一问：绑定注解是另一个端点（`commit-annotations`），
+        // 混计会把「认不出时多问了一格」读成「多轮了一次 status」——两件事必须分开数。
+        if (!url.includes("commit-annotations")) {
+          polls += 1;
+        }
         const state = polls === 1 ? "pending" : "failure";
         return fakeFetch({ statuses: [described(state)] })(url, init);
       },
@@ -2616,7 +2737,11 @@ describe("读权被拒不是「问过没答」：不提前收工、话术不再�
       ],
       env: { CNB_TOKEN: "t" },
       fetchImpl: (url: string, init: unknown) => {
-        polls += 1;
+        // `polls` 只计 status 那一问：绑定注解是另一个端点（`commit-annotations`），
+        // 混计会把「认不出时多问了一格」读成「多轮了一次 status」——两件事必须分开数。
+        if (!url.includes("commit-annotations")) {
+          polls += 1;
+        }
         return fakeFetch({ statuses: [described(polls === 1 ? "pending" : "failure")] })(url, init);
       },
       log: (line) => lines.push(line),
