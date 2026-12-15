@@ -10,6 +10,8 @@
  * 与恒真的 `!inp`、`flags !== null` 判据；`flags` 用 `?? {}` 兜空）。
  * 2026-12-15：拆 `comfyui/raw.ts` 时清掉 4 处（`inp?.widget` 的 `?.` 去掉；`nodes[]` / 子图内层
  * 三处 `n &&` / `!wrapper` / `inner &&` 是**外部 JSON 的 null 元素防御**，按既有口径留守卫 + 行内理由）。
+ * 2026-12-15：拆 `comfyui/client.ts` 时清掉 4 处（`found.port !== undefined` 与两处 `smi?.usedMiB ===
+ * null` 这类类型上恒真的分支收掉；`settings.comfyuiPath?.trim()` 是设置文件的 null 防御，留守卫 + 行内理由）。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -34,7 +36,6 @@ export const stock = {
   "src/lib/browser-storage.ts": 1,
   "src/lib/character/tag-extract.ts": 1,
   "src/lib/codefilm/season-contract.ts": 1,
-  "src/lib/comfyui/client.ts": 4,
   "src/lib/comfyui/clone-json-graph.ts": 1,
   "src/lib/comfyui/executor-cli-cancel.test.ts": 2,
   "src/lib/comfyui/executor-ws.ts": 1,

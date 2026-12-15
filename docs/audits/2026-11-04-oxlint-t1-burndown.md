@@ -2011,6 +2011,15 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
   `no-unnecessary-condition` 4 处（`inp?.widget` 的 `?.`；另三处 `n &&` 一族是外部 JSON 的
   null 元素防御，留守卫 + 行内理由）。
 
+**清账进度（2026-12-15，第二十刀：拆 `comfyui/client.ts` 731 → 三份）**：
+
+- `client-log-throttle.ts`（110 行）：两族日志节流器（探测全落空静默 60s、启动中进度按场次聚合）；
+  `client-base.ts`（315 行）：地址解析与探测（三跳 + 会话粘性 + `comfyBase` / `toWsBase`）；
+  主文件（339 行）：REST 动作 + `/system_stats` + 队列。
+- 清账：`max-lines` 1 份、`no-underscore-dangle` 5 处（`_resolvedBase` 与两个 `globalThis` 槽
+  去前导下划线）、`no-unnecessary-condition` 4 处（`found.port !== undefined`、两处
+  `smi?.usedMiB === null`；`settings.comfyuiPath?.trim()` 是设置文件的 null 防御，留守卫 + 行内理由）。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
