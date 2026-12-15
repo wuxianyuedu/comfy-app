@@ -9,6 +9,7 @@
  * 2026-12-15：拆 `studio/workflow-library/WorkflowLibraryList.tsx`（776 → 425 / 254 / 136 行）
  * 再清 1 份，余 277 份。
  * 2026-12-15：拆 `comfyui/raw.ts`（768 → 362 / 209 / 234 行）再清 1 份，余 276 份。
+ * 2026-12-15：拆 `comfyui/client.ts`（731 → 339 / 315 / 110 行）再清 1 份，余 275 份。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -157,7 +158,6 @@ export const stock = {
   "src/lib/character/roster-seed.ts": 1,
   "src/lib/comfy/comfy-queue-store.test.ts": 1,
   "src/lib/comfy/comfy-stats-store.test.ts": 1,
-  "src/lib/comfyui/client.ts": 1,
   "src/lib/comfyui/executor-cli-stream.test.ts": 1,
   "src/lib/comfyui/executor-cli-stream.ts": 1,
   "src/lib/comfyui/executor-cli.test.ts": 1,
