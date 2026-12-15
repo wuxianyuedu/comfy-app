@@ -327,10 +327,12 @@ def main():
         apply_composition(job, sc.camera)
         animate_camera_move(job, sc.camera, int(job["frames"]), int(job["fps"]))
         bloom = job["bloom"]
-        post.setup_post(
+        post_ctl = post.setup_post(
             bloom=None if bloom is None else (bloom["threshold"], bloom["strength"], bloom["size"], bloom["quality"]),
             outline=dict(width_px=float(job["outline"]["width"]), color=job["outline"]["color"]),
         )
+        # 画面表现：墨线深浅逐帧极轻呼吸（确定性、可复现）。
+        post.boil_lines(post_ctl, int(job["frames"]))
         total, elapsed = render_frames(job, frames_dir, out_marker)
         with open(os.path.join(out_marker, "done.json"), "w", encoding="utf-8") as fh:
             json.dump({"frames": total, "seconds": round(elapsed, 2), "shotId": job["shotId"]}, fh)

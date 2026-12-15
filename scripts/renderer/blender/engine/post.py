@@ -5,6 +5,8 @@
 那几样改起来频繁，放在编码阶段改完几秒就能看，不必重渲。
 """
 
+import math
+
 import bpy
 
 from . import cel, core
@@ -76,6 +78,14 @@ def setup_post(name="anime_post", bloom=None, outline=None):
         if opacity < 1.0:
             atten = cel.math_node(tree, "MULTIPLY", fac, opacity, loc=(-100, -300))
             fac = (atten, "Value")
+        # 线条强度「呼吸」（L3 画面表现）：线宽插座是 IntPixel（只能整数），
+        # 所以手绘感做在**强度的浮点通道**上：每帧给遮罩乘一个 0.88~1.0 的确定性抖动。
+        boil = tree.nodes.new("ShaderNodeMath")
+        boil.operation = "MULTIPLY"
+        boil.inputs[1].default_value = 1.0
+        cel.feed(tree, fac[0], fac[1], boil, 0)
+        fac = (boil, "Value")
+        ctl["boil"] = boil.inputs[1]
         paint = tree.nodes.new("ShaderNodeMix")
         paint.data_type = "RGBA"
         cel.feed(tree, fac[0], fac[1], paint, 0)
@@ -98,6 +108,18 @@ def setup_post(name="anime_post", bloom=None, outline=None):
 
     tree.links.new(image, out.inputs[0])
     sc.render.use_compositing = True
+    return ctl
+
+
+def boil_lines(ctl, frames, amount=0.12, seed=1):
+    """线条深浅的逐帧确定性呼吸（L3）：幅度 0.88~1.0，避免整数线宽的逐帧跳变闪烁。
+    同一作业每次渲染结果一致（帧号正弦，无随机数）。"""
+    if ctl.get("boil") is None:
+        return ctl
+    for frame in range(1, frames + 1):
+        wobble = 0.5 * math.sin((frame + seed) * 1.7) + 0.5 * math.sin((frame + seed) * 0.37)
+        core.key_socket(ctl["boil"], frame, 1.0 - abs(wobble) * amount)
+    ctl["boil"].default_value = 1.0
     return ctl
 
 
