@@ -13,6 +13,7 @@ oxlint `typescript/prefer-optional-chain` 清零第二批（#2775）：`src/**` 
 按「未判定」退 2（build `cnb-pl9-1k6b45aqm` / stage-9）。
 
 `src/**` 4 份按 oxfmt 收口；`scripts/**` 不在格式判据面（`check-format.cjs` 只判 `src/**`
-+ `.storybook/**`）。
+
+- `.storybook/**`）。
 
 回归：`tsc --noEmit` 0 错、相关用例（layout-budget / llm-server / premerge-push-trigger）72 条全绿。

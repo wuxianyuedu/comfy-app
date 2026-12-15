@@ -4,10 +4,10 @@
 
 ## 1. 拓扑
 
-| 角色 | 进程 | 职责 |
-| --- | --- | --- |
-| 主控（唯一） | UI + executor-host + ComfyUI | 领取并执行生图 / 生视频 / 成片任务、监看、合成 |
-| UI-only（可多个） | 仅 Next UI | 编辑剧集 / 镜头、看板、评审、查看产物 |
+| 角色              | 进程                         | 职责                                           |
+| ----------------- | ---------------------------- | ---------------------------------------------- |
+| 主控（唯一）      | UI + executor-host + ComfyUI | 领取并执行生图 / 生视频 / 成片任务、监看、合成 |
+| UI-only（可多个） | 仅 Next UI                   | 编辑剧集 / 镜头、看板、评审、查看产物          |
 
 主控必须只有一个：执行分片只有 `inline` / `host` 两片，reaper 以「本进程没有在飞账 ⇒ 真孤儿」判死，前提是同一分片只有一个宿主。
 
@@ -15,14 +15,14 @@
 
 以共享目录 `<共享根>` 为例（放 `db.sqlite`、WAL/SHM、产物与心跳）：
 
-| 变量 | 主控 | UI-only | 备注 |
-| --- | --- | --- | --- |
-| `DATABASE_URL` | `file:<共享根>/db.sqlite` | 同左 | **必须绝对 `file:` 形态**；Windows 裸盘符会被 libsql 当 scheme |
-| `COMFY_EXECUTOR` | `host` | `host` | 任务写 host 归属，UI 进程不自己执行 |
-| `COMFYAPP_SKIP_EXECUTOR_HOST` | 不设 | `1` | **进程环境变量**，写 `.env` 无效 |
-| `COMFYAPP_HOST_HEARTBEAT` | `<共享根>/executor-host-heartbeat.json` | 同左 | 不同步会导致 reaper 误判主控在飞任务为孤儿 |
-| `COMFYAPP_GENERATED_ROOT` | `<共享根>/generated` | 同左 | 产物根；URL 前缀 `/api/generated` 不变 |
-| 应用端口 | 按检出推导链独立 | 同左 | 不同端口即不同浏览器源，偏好互不污染 |
+| 变量                          | 主控                                    | UI-only | 备注                                                           |
+| ----------------------------- | --------------------------------------- | ------- | -------------------------------------------------------------- |
+| `DATABASE_URL`                | `file:<共享根>/db.sqlite`               | 同左    | **必须绝对 `file:` 形态**；Windows 裸盘符会被 libsql 当 scheme |
+| `COMFY_EXECUTOR`              | `host`                                  | `host`  | 任务写 host 归属，UI 进程不自己执行                            |
+| `COMFYAPP_SKIP_EXECUTOR_HOST` | 不设                                    | `1`     | **进程环境变量**，写 `.env` 无效                               |
+| `COMFYAPP_HOST_HEARTBEAT`     | `<共享根>/executor-host-heartbeat.json` | 同左    | 不同步会导致 reaper 误判主控在飞任务为孤儿                     |
+| `COMFYAPP_GENERATED_ROOT`     | `<共享根>/generated`                    | 同左    | 产物根；URL 前缀 `/api/generated` 不变                         |
+| 应用端口                      | 按检出推导链独立                        | 同左    | 不同端口即不同浏览器源，偏好互不污染                           |
 
 启动示例（Windows PowerShell，UI-only）：
 
@@ -45,13 +45,13 @@ pnpm dev
 
 ## 4. 常见故障与读数
 
-| 现象 | 原因 | 处置 |
-| --- | --- | --- |
-| 看得到任务、看不到图 | 只共享了 DB，没共享产物根 | 各检出设同一个 `COMFYAPP_GENERATED_ROOT` |
-| 主控正在跑的任务被判 FAILED、日志有「没有该任务的在飞执行」 | UI-only 检出读不到主控心跳，reaper 误判孤儿 | 各检出设同一个绝对 `COMFYAPP_HOST_HEARTBEAT` |
-| 出现多个宿主、任务被互相撤 | UI-only 设了 `COMFY_EXECUTOR=host` 但没设 SKIP，或把 SKIP 写进了 `.env` | SKIP 必须作为进程环境变量给出 |
-| DB 启动报 scheme / 打不开 | `DATABASE_URL` 用了 Windows 裸盘符 | 改成 `file:<绝对路径>` |
-| 两个检出改同一镜头后互相覆盖 | 缺少编辑锁（P2 未落地） | 暂按集 / 镜头分工，避免同时编辑同一对象 |
+| 现象                                                        | 原因                                                                    | 处置                                         |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------- | -------------------------------------------- |
+| 看得到任务、看不到图                                        | 只共享了 DB，没共享产物根                                               | 各检出设同一个 `COMFYAPP_GENERATED_ROOT`     |
+| 主控正在跑的任务被判 FAILED、日志有「没有该任务的在飞执行」 | UI-only 检出读不到主控心跳，reaper 误判孤儿                             | 各检出设同一个绝对 `COMFYAPP_HOST_HEARTBEAT` |
+| 出现多个宿主、任务被互相撤                                  | UI-only 设了 `COMFY_EXECUTOR=host` 但没设 SKIP，或把 SKIP 写进了 `.env` | SKIP 必须作为进程环境变量给出                |
+| DB 启动报 scheme / 打不开                                   | `DATABASE_URL` 用了 Windows 裸盘符                                      | 改成 `file:<绝对路径>`                       |
+| 两个检出改同一镜头后互相覆盖                                | 缺少编辑锁（P2 未落地）                                                 | 暂按集 / 镜头分工，避免同时编辑同一对象      |
 
 ## 5. 明确不支持
 

@@ -26,7 +26,7 @@
   唯一执行者只剩每天那一跑，从落地到被看见要隔一次派发（这正是本单的成因）。
   变异验证：把那一位放回代码行 ⇒ 判据当场红并报 `src/env.js:30 · import.meta.dirname`。
 - 规范同步：`launch-and-build.md` §9.2 第 6 条补这一族的两条口径（打包面只有 `url` 是活的
-  + 旗标短路必须排在干活之前，含产物原文读数与 `scripts/**` 的边界语义）。
+  - 旗标短路必须排在干活之前，含产物原文读数与 `scripts/**` 的边界语义）。
 - **验证读数**：本地 `pnpm build` 现在过 collect（`Collecting page data using 15 workers`）
   并装配完 `.next/standalone`，`[standalone] ✓ 产物干净（共 3103 个文件）`。构建最后仍退 1，
   红在另一条**与本单无关**的判据上（`[static] 顶层出现白名单外的条目

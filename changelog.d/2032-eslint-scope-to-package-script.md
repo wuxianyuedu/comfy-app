@@ -3,7 +3,7 @@
 - **平台侧 `ESLint 零警告` 与本地那份 `lint` 口径不一致，20m 预算被全仓扫描吃满**
   （ISSUE #2022 的收尾；现场 `cnb-hpl-1k5a0s6ss`）：那一格写的是 `eslint .`，
   而本仓的扫描范围**唯一出处**是 `package.json` 的 `lint` 脚本（`eslint src tests scripts e2e tools
-.storybook *.config.{js,mjs,cjs,ts} --cache --cache-strategy content`，白名单口径见
+  .storybook *.config.{js,mjs,cjs,ts} --cache --cache-strategy content`，白名单口径见
   `eslint.config.js` 顶部那节）。两处口径差的两半都在现场量得出来：
   - `eslint .` 比 `lint` 多扫 `docs/**`（含这次 PR 改的 4 份 `.md`）与仓库里其它
     `.ts/.js` 面；少掉 `--cache` ⇒ 每个文件都按类型感知规则**从头算**一遍；

@@ -405,9 +405,13 @@ describe("入口清单（README 的「双击入口速查」⇄ tools/README.md �
   it("表里列了逻辑脚本（同名不同层的实现）→ 失败", () => {
     const readme = fs.readFileSync(path.join(process.cwd(), README), "utf8");
     // `tools/database-studio/start-database-studio.logic.ps1` 是入口背后的实现，双开它不是任何人的用法。
+    /* 只换**单元格里那个路径**，不连表格的对齐填充一起写死（ISSUE #6706 实测）：
+     * 原先这里把整行（含两格之间的空格数）当字面量，`oxfmt` 一重排表格这一行就再也不是
+     * 原文，`replace` 静默变成空操作 —— 于是 `not.toBe(readme)` 先红，判的却不是它
+     * 声称要判的那件事（「表里列了逻辑脚本」）。路径本身游离于排版之外，认它就够了。 */
     const broken = readme.replace(
-      "| 构建发行包（release 壳）                          | `tools/build/*.ps1`（见 `tools/README.md`）                                    |",
-      "| 构建发行包（release 壳）                          | `tools/database-studio/start-database-studio.logic.ps1`                        |",
+      "`tools/build/*.ps1`",
+      "`tools/database-studio/start-database-studio.logic.ps1`",
     );
     expect(broken).not.toBe(readme);
     const out = runGuard({ [README]: broken });

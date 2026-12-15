@@ -22,10 +22,10 @@
   - 用户报的那三行 stderr 全部消失：`Received NaN for the value attribute`（`ui/slider`
     的受控 `value` 由 `render` 用 `defaultValue` 补，裸渲时 `clamp(undefined,0,100)` 出 NaN）、
     以及两条 `Not implemented`。
-  渲染口径按 Storybook 自己的 `prepareStory`：`story.render ?? meta.render`，
-  args 是 `{...meta.args, ...story.args}` 的浅合并；`argTypes[x].defaultValue` 那一档
-  本仓为空，并**有判据正面盯着**（出现即红，不靠假设）。副作用式 / 空 `render` 现在记成
-  渲不出来，而不是渲一棵空树让 axe 判「零违规」。
+    渲染口径按 Storybook 自己的 `prepareStory`：`story.render ?? meta.render`，
+    args 是 `{...meta.args, ...story.args}` 的浅合并；`argTypes[x].defaultValue` 那一档
+    本仓为空，并**有判据正面盯着**（出现即红，不靠假设）。副作用式 / 空 `render` 现在记成
+    渲不出来，而不是渲一棵空树让 axe 判「零违规」。
 - **四份 ui 故事里为重抄 `args` 写的理由已经不成立**（`select-chip` / `section-label`
   / `display-density-toggle` / `service-status-row`）：那些注释写着「a11y 那一档不跑
   `render`、只喂 `story.args`」，判据改掉之后它们描述的是一个不存在的执行者。

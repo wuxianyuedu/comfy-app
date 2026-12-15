@@ -17,7 +17,7 @@
   - ⚠️ **「**开发端口**：dev server `localhost:3100`」这一行**不能删**，我先按
     AGENTS 那句「文档里不要写死 3100」把它改成不写数字，`tests/check-doc-references.test.ts`
     的「主规范『开发端口』行（comfyui.port 第二引用点）」当场红 —— 它逐字要求
-    `dev server \`localhost:3100\`` 与 `:{{comfyui.port}}` 两个串都在。所以这是一处
+    `dev server \`localhost:3100\``与`:{{comfyui.port}}` 两个串都在。所以这是一处
     **刻意的例外**（保留静态链直观值 + 用占位符引第二处 ComfyUI 口），已恢复原句并在其后
     写清「这一行钉在哪条用例、`pnpm dev` 真正听的是推导口」。**口径**：AGENTS 的通则与
     一条钉死具体写法的用例同时存在时，改文前先跑那条用例，别按通则去删它钉的内容。

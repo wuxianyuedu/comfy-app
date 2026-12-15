@@ -31,7 +31,7 @@
   上的每一拍都落空；② 文案一出现，`.first()` 指到的是**跨元素**分布的那个节点
   （`ComfyUI 运行中（<base>）·<via>`，地址那段可能单独成盒），「匹配到」与「整体可见」之间
   隔着一次补间，实测会读到 `visible=false`，再取句柄时撞上 `Protocol error:
-Runtime.callFunctionOn: … session closed`。于是红成「等文案超时」，而现场里那句文案好端端地
+  Runtime.callFunctionOn: … session closed`。于是红成「等文案超时」，而现场里那句文案好端端地
   在屏幕上（CI 日志里 `x 21 / x 29 / x 30` 三条、三跑全红）。
   修法是给它一个**不读文案分布**的锚点，而不是加预算：状态那句补上活区语义
   （`role="status"` + `aria-live="polite"` —— 状态变了自己会刷，读屏本来就该跟着播报），

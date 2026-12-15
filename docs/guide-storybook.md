@@ -64,9 +64,7 @@ export const Default: Story = {};
 const variants = Object.keys(buttonVariants.variants.variant);
 
 // ✅ 从 props 派生，新增一档变体时这里跟着类型报错
-type ButtonVariant = NonNullable<
-  React.ComponentProps<typeof Button>["variant"]
->;
+type ButtonVariant = NonNullable<React.ComponentProps<typeof Button>["variant"]>;
 const VARIANTS: ButtonVariant[] = ["default", "outline" /* … */];
 ```
 

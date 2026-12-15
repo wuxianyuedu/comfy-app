@@ -6,12 +6,12 @@
 
 ## 它聚合哪四个出处
 
-| 来源        | 原处（唯一出处）                                              | 这一格读的是                       |
-| ----------- | ------------------------------------------------------------- | ---------------------------------- |
-| 需求侧未做  | `docs/product/feature-catalog.md` §2 分域总表（状态列）        | 状态为 `灰度 / 部分实现 / 计划中` 的行 |
-| 生产级缺口  | `docs/guides/PRODUCTION-GAPS.md`                               | 台账里仍未勾的 `- [ ]` 项，按 P0–P3 分节 |
-| 路线阶段    | `docs/product/team-architecture-roadmap.md` §3                 | 阶段化迁移路径表（先质量 → 团队 → 规模） |
-| 开放工单    | CNB issues（`cnb issues list-issues --state open`）            | 未关闭的 Issue，按优先级再按号排   |
+| 来源       | 原处（唯一出处）                                        | 这一格读的是                             |
+| ---------- | ------------------------------------------------------- | ---------------------------------------- |
+| 需求侧未做 | `docs/product/feature-catalog.md` §2 分域总表（状态列） | 状态为 `灰度 / 部分实现 / 计划中` 的行   |
+| 生产级缺口 | `docs/guides/PRODUCTION-GAPS.md`                        | 台账里仍未勾的 `- [ ]` 项，按 P0–P3 分节 |
+| 路线阶段   | `docs/product/team-architecture-roadmap.md` §3          | 阶段化迁移路径表（先质量 → 团队 → 规模） |
+| 开放工单   | CNB issues（`cnb issues list-issues --state open`）     | 未关闭的 Issue，按优先级再按号排         |
 
 各出处仍是各自事实的唯一权威；本工具**不把它们的条目抄进任何文档**（`feature-catalog.md` §3 明写「生产级缺口
 以 PRODUCTION-GAPS 为准，本目录不复制它的清单」，本工具同守这条）。它只做「把四处摆到一起」这一步，

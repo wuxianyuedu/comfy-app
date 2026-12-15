@@ -1,4 +1,5 @@
 ## Fixed
+
 - 资产详情弹窗的读取失败不再是「停在读取中…」（#5982 P0）：`use-asset-library` 新增 `detailError`（`detailQ.isError && !isFetching` 时用 `errorText` 给出原因）与 `retryDetail`（透传 `detailQ.refetch`），`AssetDetailModal` 接这两件按「错误 / 加载 / 内容」三态互斥渲染，错误条就地给「为什么 + 重试」出口（形状照 HistoryDetailModal），不再让网络失败或 404 冒充加载态。
 - 资产详情的两枚复制按钮不再静默（#5982 P1-a）：`useCopyResult` 换成 `useCopyFeedback`，成功切「已复制」，失败在按钮下方补一行 `role="alert"` 的 `copyFailureText("参数 JSON" / "参考提示词")` —— 打包后的 http:// 环境剪贴板被拒时，用户看得到「请手动选中后复制」的替代出口。
 - 「参数是否完整」只走一个口径（#5982 P1-b）：徽标、右侧表格 / 空文案、下方尾注、复制按钮显示都改看 `hasParams = paramRows.length > 0`（此前徽标看 `asset.params !== null`，`{}` 或只含空串的对象会被判「完整」，与右侧「没有保存生成参数」同时出现给出相反结论）；无参数时尾注换成「没有保存生成参数，无法 1:1 复现。」，同时隐藏「复制参数 JSON」。

@@ -5,8 +5,8 @@
   Turbopack 对 `next build` 硬拒（`Symlink … is invalid, it points out of the filesystem root`，
   见 `changelog.d/2081-*`）。#2081 当年判定官方 `turbopackAdditionalRoots`「在 Next 16.3.8
   不存在」而作罢；本仓已锁定 `next@^16.4.3`，该选项现为 `config-shared.d.ts:382` 里的
-  `Record<string, { path; ignoreIfMissing? }>`，字段 doc-comment 即 *"symlinked dependencies
-  may resolve into"* —— 正是为 pnpm 符号链准备的。
+  `Record<string, { path; ignoreIfMissing? }>`，字段 doc-comment 即 _"symlinked dependencies
+  may resolve into"_ —— 正是为 pnpm 符号链准备的。
   - 仅当 `COMFY_CI_SLOT === "1"`（CI 接槽）时登记，把槽根
     `<store 卷>/ci-cache/<包名小写>`（与 `ci-cache-slot.mjs` 的 `resolveCacheRoot` 同源）
     登记为附加根，Turbopack 即顺着链解析而不再拒；

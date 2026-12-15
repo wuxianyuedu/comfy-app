@@ -48,4 +48,3 @@
   `scripts/gates/.tsc-diagnostic-executors.json` 的 `gate-executor-claim.baseline` 从 57 改成 63
   （结论行回到「9 条声明的执行者都在场（零增量）」）。**这不是放宽**：那条问题被回答了，
   而账上留的是回答之后的数。
-

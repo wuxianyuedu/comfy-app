@@ -14,4 +14,4 @@
   - **~15 处箭头体改块体**：`onClick={() => void X()}` → `onClick={() => { void X(); }}`
     ——语句位合法、零语义变化，不用落台账；多行 JSX 元素里的属性位上下文
     oxlint 不认禁用注释，只有这条路过。
-  规则按预设同款选项启用（`allowAsStatement: true`）。
+    规则按预设同款选项启用（`allowAsStatement: true`）。

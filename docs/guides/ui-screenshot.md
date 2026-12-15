@@ -15,12 +15,12 @@ pnpm screenshot /settings      # 起应用 → 无头 chromium 打开 /settings 
 第一个位置参数只认**应用内路由**。本仓多数「屏」是 `/workspace` 上切 view
 （`WorkspaceViewStack` 按 `NavItems` 的 view id 切组件），**没有自己的 URL**：
 
-| 想拍的屏             | 侧栏 view 名        | 照它写会怎样                       | 正确形状                                          |
-| -------------------- | ------------------- | ---------------------------------- | ------------------------------------------------- |
-| 所有项目             | `works`             | `/works` 是 404 空态               | `pnpm screenshot /workspace --click "button:has-text('项目')"` |
+| 想拍的屏             | 侧栏 view 名                    | 照它写会怎样                 | 正确形状                                                                                     |
+| -------------------- | ------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------- |
+| 所有项目             | `works`                         | `/works` 是 404 空态         | `pnpm screenshot /workspace --click "button:has-text('项目')"`                               |
 | 历史 / 队列 / 控制台 | `history` / `queue` / `console` | 同上，404 看起来「渲染正常」 | `pnpm screenshot /workspace --click "button:has-text('<侧栏项名>')"`（历史 / 队列 / 控制台） |
-| 设置                 | `settings`          | 被拒并念出真路由                   | `pnpm screenshot /settings`（它是真路由）         |
-| 工作区首页           | `home`              | `/home` 同样是 404                 | `pnpm screenshot /workspace`                      |
+| 设置                 | `settings`                      | 被拒并念出真路由             | `pnpm screenshot /settings`（它是真路由）                                                    |
+| 工作区首页           | `home`                          | `/home` 同样是 404           | `pnpm screenshot /workspace`                                                                 |
 
 `pnpm screenshot works` 这类写法**不会静默拍一张 404**：脚本在起应用之前就拒绝
 （退 2），并把它认出的可复跑命令打出来。名字表与点击选择器只有一处出处：
@@ -46,11 +46,11 @@ pnpm env:init                                              # ① 生成 .env（�
 pnpm exec playwright install chromium chromium-headless-shell   # ② 两个下载物都要装
 ```
 
-| 需要什么                 | 怎么装                                                          | 缺了会怎样                                                                   |
-| ------------------------ | --------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Node + pnpm + 依赖       | `pnpm install`                                                  | 脚本起不来                                                                   |
-| 本地 `.env`              | `pnpm env:init`                                                 | **应用起不来**（dev server 的环境预检会直接退出，不会「先打印 Ready 再崩」） |
-| 浏览器二进制（两件）     | `pnpm exec playwright install chromium chromium-headless-shell` | 脚本会把这条命令原样打出来（它不自动下载）                                   |
+| 需要什么             | 怎么装                                                          | 缺了会怎样                                                                   |
+| -------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Node + pnpm + 依赖   | `pnpm install`                                                  | 脚本起不来                                                                   |
+| 本地 `.env`          | `pnpm env:init`                                                 | **应用起不来**（dev server 的环境预检会直接退出，不会「先打印 Ready 再崩」） |
+| 浏览器二进制（两件） | `pnpm exec playwright install chromium chromium-headless-shell` | 脚本会把这条命令原样打出来（它不自动下载）                                   |
 
 两道前置**各报各的、都指得到出口**（脚本按「`.env` → 浏览器」的顺序各问一次，缺哪个就
 只报哪个，不让你起完服务再撞第二道）：
@@ -201,7 +201,7 @@ pnpm exec cnb issues comment --number <诉求单号> --body "改后截图：<ass
 1. `pnpm screenshot`（本仓自己的无头截图，**首选**）；
 2. 应用已经在跑 ⇒ `pnpm screenshot /路由 --no-server`；
 3. 浏览器没装 ⇒ 脚本会打出安装命令（两件都要装），装完再试；
-3.1 缺 `.env` ⇒ 脚本会提示 `pnpm env:init`，补完再试（干净容器里这一步最先撞到）；
+   3.1 缺 `.env` ⇒ 脚本会提示 `pnpm env:init`，补完再试（干净容器里这一步最先撞到）；
 4. 本机根本没有可运行环境（容器 / 无头 CI / 缺 `.env`）⇒ **如实写明「本次截不了图 + 原因 + 建议怎么人工复核」**，
    不拿文字描述冒充截图、不跳过这一格。
 

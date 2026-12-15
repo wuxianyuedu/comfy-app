@@ -28,4 +28,4 @@
   `scripts/ci/`，workflow、用例、规范与文件内路径注释同批对齐；顺带修好该文件内两处仍
   指向顶层 `scripts/ci-mirror-payload.mjs` 的过期注释路径。
 - `src-tauri/src/single_instance.rs` 测试模块里的一行路径注释留待下次重编壳时顺带更新
- （为一行注释触发整壳重编不值当；截图脚本双 BOM 同批由 #3974 在 master 修复，#3946 登记为重复）。
+  （为一行注释触发整壳重编不值当；截图脚本双 BOM 同批由 #3974 在 master 修复，#3946 登记为重复）。

@@ -44,12 +44,12 @@
   **双向变异证明**（都打在真实读面上：改的是被扫的那份源文件，不是用例里的夹具；每步 `sha1sum`
   与快照逐字核对后还原）：
 
-  | 接收者 | 注入的被禁写法（藏在同一行 URL 之后） | 旧剥法 | 换成 helper 后 |
-  | --- | --- | --- | --- |
-  | `src/app/api/console/run/route.ts` | `const MAX_COMMAND_CHARS = 99;` | 7 passed（假绿） | 1 failed |
-  | `WorkflowEditorInner.tsx` | `setState({ ioPreviewOpen: true })` | 41 passed（假绿） | 1 failed |
-  | `src/lib/drizzle-studio/lifecycle.ts` | `noteSession("session-banner")` | 1 passed（假绿） | 1 failed |
-  | `scripts/dev.mjs` | 把 `maybeSpawnExecutorHost(…)` 整块移到起 Next 的 `spawnSync` 之后 | 4 passed（假绿） | 1 failed |
+  | 接收者                                | 注入的被禁写法（藏在同一行 URL 之后）                              | 旧剥法            | 换成 helper 后 |
+  | ------------------------------------- | ------------------------------------------------------------------ | ----------------- | -------------- |
+  | `src/app/api/console/run/route.ts`    | `const MAX_COMMAND_CHARS = 99;`                                    | 7 passed（假绿）  | 1 failed       |
+  | `WorkflowEditorInner.tsx`             | `setState({ ioPreviewOpen: true })`                                | 41 passed（假绿） | 1 failed       |
+  | `src/lib/drizzle-studio/lifecycle.ts` | `noteSession("session-banner")`                                    | 1 passed（假绿）  | 1 failed       |
+  | `scripts/dev.mjs`                     | 把 `maybeSpawnExecutorHost(…)` 整块移到起 Next 的 `spawnSync` 之后 | 4 passed（假绿）  | 1 failed       |
 
 - **`tests/executor-host-spawn.test.ts` 那份"掩成等长空格以保偏移"的语义查清了，并且它守的判据原来是坏的**：
   读它偏移的是同文件里那两条「宿主调用排在起 Next 之前」——拿 `topLevelCallAt()` 在**剥后文本**里
