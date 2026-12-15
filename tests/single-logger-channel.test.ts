@@ -55,7 +55,7 @@ const codeOf = (src: string): string => stripComments(src, { trailing: true });
  * ③ 按**文件**点名，豁免由末尾正向断言锁住。`sync-notice.ts` 不能用 pino 门面（会点着 node-builtins）。
  */
 const CLIENT_ONLY = [
-  "src/lib/workshop/generation-client.ts",
+  "src/lib/workshop/generation-client-stream.ts",
   "src/lib/project-canvas/sync-notice.ts",
   // 尺寸预设表 store：浏览器侧存取（localStorage + /api/size-presets），保存
   // 失败的诊断走 console（LogProvider 拦进应用日志面板）—— 与 sync-notice 同款。

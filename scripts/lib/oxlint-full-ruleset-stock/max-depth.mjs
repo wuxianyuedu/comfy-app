@@ -4,6 +4,8 @@
  * 读数：2026-12-10 探针实测 127 处 / 45 份；2026-12-12 清掉 12 处 / 12 份
  *（深度 5 的简单形态：抽内层函数或合并条件），余 114 处 / 32 份；
  * 2026-12-12 拆 `reaper.ts`（837 行 → 三份）时把它的 13 处一并清完，余 **101 处 / 31 份**。
+ * 2026-12-15：拆 `workshop/generation-client.ts` 三份时清掉它最后 1 处（`progress` 帧的节点级
+ * 读数抽出 `progressNodeOf`），余 **100 处 / 30 份**。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -35,7 +37,6 @@ export const stock = {
   "src/lib/llm/video-task-util.ts": 3,
   "src/lib/production/prompt-lint.ts": 4,
   "src/lib/workflow/workflow-file-diff.ts": 2,
-  "src/lib/workshop/generation-client.ts": 1,
   "src/lib/workshop/generation-log.server.ts": 3,
   "src/lib/workshop/media-source.server.ts": 3,
   "src/server/agent/run-engine.ts": 1,
