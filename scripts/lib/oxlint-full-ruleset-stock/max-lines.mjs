@@ -14,6 +14,8 @@
  * 再清 1 份，余 274 份。
  * 2026-12-15：拆 `project-canvas/canvas-store.ts`（812 → 336 / 322 / 134 / 81 行）再清 1 份，
  * 余 273 份。
+ * 2026-12-15：拆 `studio/queue/QueueMonitorParts.tsx`（737 → 369 / 280 / 104 / 8 行）
+ * 再清 1 份，余 272 份。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -114,7 +116,6 @@ export const stock = {
   "src/components/studio/project-canvas/ImageGenerationPanel.tsx": 1,
   "src/components/studio/project-home/hooks/use-series-organizer.ts": 1,
   "src/components/studio/queue/QueueMonitor.test.tsx": 1,
-  "src/components/studio/queue/QueueMonitorParts.tsx": 1,
   "src/components/studio/queue/QueueMonitorView.tsx": 1,
   "src/components/studio/queue/hooks/use-queue-monitor.test.ts": 1,
   "src/components/studio/research/ResearchLibraryView.tsx": 1,

@@ -9,6 +9,7 @@
  * 花括号不再撞棘轮），余 **59 处 / 13 份**。
  * 2026-12-15：拆 `studio/queue/hooks/use-queue-monitor.ts` 四份时清掉 15 处（拆后最大一份 424 行，
  * `--fix` 加花括号不再撞 R5），余 **44 处 / 12 份**。
+ * 2026-12-15：拆 `studio/queue/QueueMonitorParts.tsx` 四份时清掉 1 处，余 **43 处 / 11 份**。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -27,6 +28,5 @@ export const stock = {
   "src/lib/comfyui/status.ts": 2,
   "src/components/studio/history/HistoryDetailModal.tsx": 1,
   "src/components/studio/logs/LogPanel.tsx": 1,
-  "src/components/studio/queue/QueueMonitorParts.tsx": 1,
   "src/components/workshop/ModelAdaptersView.tsx": 1,
 };
