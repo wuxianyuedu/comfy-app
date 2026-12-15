@@ -12,6 +12,8 @@
  * 2026-12-15：拆 `comfyui/client.ts`（731 → 339 / 315 / 110 行）再清 1 份，余 275 份。
  * 2026-12-15：拆 `studio/queue/hooks/use-queue-monitor.ts`（800 → 424 / 184 / 138 / 113 行）
  * 再清 1 份，余 274 份。
+ * 2026-12-15：拆 `project-canvas/canvas-store.ts`（812 → 336 / 322 / 134 / 81 行）再清 1 份，
+ * 余 273 份。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -188,7 +190,6 @@ export const stock = {
   "src/lib/production/run-types.test.ts": 1,
   "src/lib/production/run-types.ts": 1,
   "src/lib/project-canvas/canvas-store.test.ts": 1,
-  "src/lib/project-canvas/canvas-store.ts": 1,
   "src/lib/skills-seed-anime-manga.ts": 1,
   "src/lib/skills-seed-anime-studio.ts": 1,
   "src/lib/skills-seed-anime-world.ts": 1,
