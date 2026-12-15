@@ -215,21 +215,49 @@ describe("glob 白名单判定（纯函数，不跑 prettier）", () => {
  * `--staged` 的输入面跳过（ISSUE #1747）。⚠️ 自 ISSUE #2010 起它**不再是钩子里的那一条**（钩子那步整体挪到
  * 平台侧跑全量档），留下是因为 `--staged` 仍是**人的动作**：提交前自查「这批改动有没有带脏文件」，不想扫全库；
  * 判据本体与前一档一字不差（这些用例判的是 flag 语义，与谁在何时敲它无关）。扫描面由 `GLOBS` + `IGNORE_GLOBS`
- * 现算（`src/**`、`.storybook/**`，以及 ISSUE #3251 起纳入的 `scripts/**`、`tools/**`、`e2e/**`）：面外 ⇒ 跳过（省全库扫描），面内 ⇒ **照旧真扫**（跳过不是松闸后门）。断言 `code === 0` 之外还看输出：「跳过」与「扫过之后没有脏文件」同码，只看码则「永远跳过」能全绿。 */
+ * 现算（`src/**`、`.storybook/**`，ISSUE #3251 起纳入的 `scripts/**`、`tools/**`、`e2e/**`，
+ * ISSUE #6737 起再纳入 `.md` / `.json` 与整仓扫）：面外 ⇒ 跳过（省全库扫描），面内 ⇒ **照旧真扫**（跳过不是松闸后门）。断言 `code === 0` 之外还看输出：「跳过」与「扫过之后没有脏文件」同码，只看码则「永远跳过」能全绿。 */
 describe("oxfmt 格式判据 --staged 输入面跳过（ISSUE #1747）", () => {
   test("暂存文件全在扫描面外 → 跳过（不起 prettier）", ({ repo }) => {
     repo.write("src/lib/dirty.ts", DIRTY);
     repo.git("add", "-A");
     repo.commit("clean-baseline");
-    // 改一个不在 `GLOBS` 靶子里的文件：`.md` 不在扩展名表里（ISSUE #2979 起
-    // 改动面两档只看 `GLOBS`、不过 `IGNORE_GLOBS`，所以这里要挑 GLOBS 本身
-    // 不认的形状 —— `scripts/*.cjs` 已经**在**面内，见下一条）。
-    repo.write("docs/README.md", "# 随手写的说明\n");
-    repo.git("add", "docs/README.md");
+    /* 改一个不在 `GLOBS` 靶子里的文件。面外的样本自 ISSUE #6737 起是 `.txt`：
+     * `.md` 已经**进**了 `GLOBS`，从前那种「用 `docs/*.md` 当样本」的写法会把
+     * 「面外 ⇒ 跳过」这条用例变成「面内 ⇒ 真扫」。 */
+    repo.write("docs/probe.txt", "随手写的说明\n");
+    repo.git("add", "docs/probe.txt");
     const r = repo.run(["--staged"]);
     expect(r.code).toBe(0);
     expect(r.output).toContain("未触及扫描面");
     expect(r.output).not.toContain("运行 oxfmt");
+  });
+
+  test("暂存脏 `docs/*.md` → 面内，点名阻断（ISSUE #6737）", ({ repo }) => {
+    /* #6737 的钉子：`.md` 从前不在 `GLOBS` 里 ⇒ 改文档从来不判，全库重排落地后
+     * 主干新进的 changelog 碎片 / 章节正文立刻把全库带脏（实测 7 份）。 */
+    repo.write("src/lib/keep.ts", CLEAN);
+    repo.git("add", "-A");
+    repo.commit("clean-baseline");
+    repo.write("docs/guide.md", "#   标题前有多余空格\n");
+    repo.git("add", "docs/guide.md");
+    const r = repo.run(["--staged"]);
+    expect(r.code, r.output).toBe(1);
+    expect(r.output).toContain("docs/guide.md");
+    expect(r.output).not.toContain("未触及扫描面");
+  });
+
+  test("暂存脏 `changelog.d/*.json` → 面内，点名阻断（ISSUE #6737）", ({ repo }) => {
+    /* `json` 同批进的：台账（`scripts/gates/*.json`）就是手改件，不判它等于
+     * 「重排完就漂」留着一条稳定通道。 */
+    repo.write("src/lib/keep.ts", CLEAN);
+    repo.git("add", "-A");
+    repo.commit("clean-baseline");
+    repo.write("changelog.d/probe.json", '{ "a": 1,   "b": 2 }\n');
+    repo.git("add", "changelog.d/probe.json");
+    const r = repo.run(["--staged"]);
+    expect(r.code, r.output).toBe(1);
+    expect(r.output).toContain("changelog.d/probe.json");
   });
 
   test("暂存 scripts/*.cjs → 改动面判它自己（不再被 IGNORE_GLOBS 豁免，ISSUE #2979）", ({
@@ -289,7 +317,8 @@ describe("oxfmt 格式判据 --staged 输入面跳过（ISSUE #1747）", () => {
  * 删除不进判面（ISSUE #4145）：`git diff`（暂存 / 改动两档都一样）会把**删除**的
  * 路径列进改动面，而 oxfmt 按路径读工作区 —— 删除项已无字节可判，靶子全剩不下时
  * 它以「Expected at least one target file」退出 2。现场：#4142 一次只删 14 份垫片
- * + 一份 `.md` 碎片（`.md` 不在 GLOBS 里）⇒ 靶子恰好全是删除，提交被格式门误拦。
+ * + 一份 `.md` 碎片（`.md` 当时不在 GLOBS 里；ISSUE #6737 起在）⇒ 靶子恰好全是删除，
+ * 提交被格式门误拦。
  */
 describe("oxfmt 格式判据 删除不进判面（ISSUE #4145）", () => {
   test("暂存面靶子全是删除 → 剔除后放行（纯删除提交不再被误拦）", ({ repo }) => {
@@ -560,9 +589,9 @@ describe("oxfmt 格式判据 --changed 改动面档", () => {
     repo.git("add", "-A");
     repo.commit("clean-baseline");
     const base = gitSha(repo.dir);
-    /* `scripts/**` 自 ISSUE #2979 起**在**改动面里（见上一条），所以「面外」要用
-     * `GLOBS` 本身不认的形状 —— `docs/*.md`。 */
-    repo.write("docs/probe.md", "随手写的说明\n");
+    /* `scripts/**` 自 ISSUE #2979 起**在**改动面里（见上一条）；`.md` / `.json` 自
+     * ISSUE #6737 起也在。所以「面外」要用 oxfmt 不认的形状 —— `.txt`。 */
+    repo.write("docs/probe.txt", "随手写的说明\n");
     repo.git("add", "-A");
     repo.commit("docs-only");
     const r = repo.run(["--changed"], {
@@ -579,9 +608,9 @@ describe("oxfmt 格式判据 --changed 改动面档", () => {
     repo.commit("clean-baseline");
     const base = gitSha(repo.dir);
     repo.write("src/lib/fresh.ts", CLEAN);
-    /* 面外的脏文件不进 oxfmt 的目标集（`docs/**` 不在 GLOBS 里）；
-     * 面内那份是干净的 ⇒ 结论仍是 0。 */
-    repo.write("docs/fresh.md", "随手写的说明\n");
+    /* 面外的脏文件不进 oxfmt 的目标集（`.txt` 不在 `GLOBS` 里，`.md` / `.json` 自
+     * ISSUE #6737 起已进）；面内那份是干净的 ⇒ 结论仍是 0。 */
+    repo.write("docs/fresh.txt", "随手写的说明\n");
     repo.git("add", "-A");
     repo.commit("mixed");
     const r = repo.run(["--changed"], {

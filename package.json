@@ -40,7 +40,7 @@
     "format:check": "node scripts/gates/check-format.cjs --changed",
     "format:files": "node scripts/gates/format-files.mjs",
     "format:report": "node scripts/gates/check-format.cjs --report",
-    "format:write": "oxfmt \"**/*.{ts,tsx,js,jsx,mjs,cjs,mdx}\"",
+    "format:write": "oxfmt \"**/*.{ts,tsx,js,jsx,mjs,cjs,mdx}\" \"**/*.md\" \"**/*.json\"",
     "format:ratchet": "node scripts/gates/check-format.cjs",
     "format:reformat-guard": "node scripts/gates/check-reformat-only.cjs",
     "lint": "pnpm run lint:oxlint",
