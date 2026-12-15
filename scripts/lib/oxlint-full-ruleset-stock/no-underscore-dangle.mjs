@@ -6,6 +6,8 @@
  * `_meta` 改用常量键写入 + 本地 `titleByNode` 读回，两处都不再出现带下划线的标识符）。
  * 2026-12-15：拆 `comfyui/raw.ts` 时清掉 6 处（三个 `/object_info` 缓存槽原本带前导下划线，
  * 拆进 `raw-object-info.ts` 后是模块私有，直接改成无下划线名；注释里的引用同步改）。
+ * 2026-12-15：拆 `comfyui/client.ts` 时清掉 5 处（`_resolvedBase` 与两个 `globalThis` 槽
+ * `__comfySilentProbeV1` / `__comfyStartingLogV1` 一并去掉前导下划线，`status.ts` 里的注释引用同步改）。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -28,7 +30,6 @@ export const stock = {
   "src/lib/comfy/comfy-busy-store.ts": 2,
   "src/lib/comfy/comfy-liveness-client.ts": 2,
   "src/lib/comfy/comfy-state-client.ts": 2,
-  "src/lib/comfyui/client.ts": 5,
   "src/lib/comfyui/execution-graph.ts": 1,
   "src/lib/comfyui/executor-cli.ts": 3,
   "src/lib/comfyui/executor-dispatch.test.ts": 4,

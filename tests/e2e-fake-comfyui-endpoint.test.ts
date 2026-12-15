@@ -70,6 +70,12 @@ const FAKE_PAYLOAD = {
   devices: [],
 };
 
+/* 地址解析与探测拆成两件（#6471：`client.ts` + `client-base.ts`）—— 本文件判的是
+ * 「真源数值互相一致」，所以读的是**client 一族**，而不是某一份的确切行。 */
+const CLIENT_FAMILY_SRC = ["src/lib/comfyui/client.ts", "src/lib/comfyui/client-base.ts"]
+  .map(readText)
+  .join("\n");
+
 describe("替身与真件分居两个端口（ISSUE #1756 的修复取向）", () => {
   it("替身端口不等于 ComfyUI 默认端口，也不在它的探测窗口里", () => {
     /* 窗口宽度与 `client.ts` 的 `probeTargets`（`PROBE_RANGE = 5`）同口径：
@@ -84,9 +90,8 @@ describe("替身与真件分居两个端口（ISSUE #1756 的修复取向）", (
   it("登记的窗口与真源一致：默认端口 + PROBE_RANGE 都从源码复算", () => {
     /* 这条是「别写死两处」的机器形态：窗口数值登记在 `.mjs`（假服务器是纯 Node
      * 入口，不引 TS），真源在 `endpoints.ts` / `client.ts`。两边对不上就红。 */
-    const clientSrc = readText("src/lib/comfyui/client.ts");
-    const rangeMatch = /const PROBE_RANGE = (?<range>\d+);/.exec(clientSrc);
-    expect(rangeMatch, "client.ts 里找不到 PROBE_RANGE").not.toBeNull();
+    const rangeMatch = /const PROBE_RANGE = (?<range>\d+);/.exec(CLIENT_FAMILY_SRC);
+    expect(rangeMatch, "client 一族里找不到 PROBE_RANGE").not.toBeNull();
     const probeRange = Number(rangeMatch?.groups?.range);
 
     const ports = comfyProbeWindowPorts();
@@ -128,7 +133,7 @@ describe("替身与真件分居两个端口（ISSUE #1756 的修复取向）", (
     );
     // 应用侧那个键是 `comfyui/client.ts` 的最高优先级覆盖（也是
     // `baseForLocalPort()` 见到就放弃进程表反查的那个）—— 名字不能写错。
-    expect(readText("src/lib/comfyui/client.ts")).toContain("process.env.COMFYUI_BASE");
+    expect(CLIENT_FAMILY_SRC).toContain("process.env.COMFYUI_BASE");
   });
 });
 
