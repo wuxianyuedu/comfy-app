@@ -66,6 +66,14 @@ describe("codefilm / 合同草稿编辑", () => {
     expect(spec.move).toEqual({ moveRef: "push" });
     expect(spec.composition).toBe("low_angle");
 
+    const inked = patchContractDraft(JSON.stringify(raw), { lineStylePreset: "manga_ink" });
+    const inkedDoc: unknown = JSON.parse(inked.text);
+    expect(
+      isRecord(inkedDoc) && isRecord(inkedDoc.render) && isRecord(inkedDoc.render.lineStyle)
+        ? inkedDoc.render.lineStyle.presetRef
+        : null,
+    ).toBe("manga_ink");
+
     const bad = patchContractDraft("{oops", { paletteRef: "paper_red" });
     expect(bad.error).toContain("JSON");
     expect(bad.text).toBe("{oops");

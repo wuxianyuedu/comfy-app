@@ -14,6 +14,7 @@ import { BUILTIN_PALETTES, BUILTIN_SETS, BUILTIN_SKIES } from "~/lib/codefilm/bu
 import { BUILTIN_CHARACTERS } from "~/lib/codefilm/builtin-characters";
 import { BUILTIN_CAMERA_MOVES } from "~/lib/codefilm/builtin-camera-moves";
 import { COMPOSITION_IDS } from "~/lib/codefilm/builtin-compositions";
+import { LINE_STYLE_IDS } from "~/lib/codefilm/builtin-line-styles";
 import { codeFilmContractSchema } from "~/lib/codefilm/contract-schema";
 import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { Badge } from "~/components/ui/badge";
@@ -26,6 +27,12 @@ import { useCodeFilmWorkspace } from "./hooks/use-codefilm-workspace";
 import type { DraftPatch } from "~/lib/codefilm/draft-edit";
 
 /** 资产目录：内置注册表（合同只准引用这些 id），点一下把引用写进合同草稿。 */
+const LINE_STYLE_IDS_LABEL = {
+  clean_anime: "干净动画",
+  manga_ink: "漫画墨线",
+  sketch: "速写",
+} as const;
+
 const AssetPalette = ({ onPatch }: { onPatch: (patch: DraftPatch) => void }) => {
   return (
     <section className="border-border-subtle rounded-xl border p-3">
@@ -45,6 +52,23 @@ const AssetPalette = ({ onPatch }: { onPatch: (patch: DraftPatch) => void }) => 
                 variant="outline"
               >
                 {character.name || character.id}
+              </Button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <p className="text-ink-muted text-2xs mb-1">线稿样式</p>
+          <div className="flex flex-wrap gap-1">
+            {LINE_STYLE_IDS.map((id) => (
+              <Button
+                key={id}
+                onClick={() => {
+                  onPatch({ lineStylePreset: id });
+                }}
+                size="xs"
+                variant="outline"
+              >
+                {LINE_STYLE_IDS_LABEL[id]}
               </Button>
             ))}
           </div>
