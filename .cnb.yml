@@ -1884,6 +1884,40 @@ master:
       git:
         enable: false
       stages:
+        # ── 归属绑定：把本次派发的原始事实写进预合并 sha 的 commit 元数据 ──────────
+        # 为什么放判定格**之前**：判定格那段内联 sh 与 `ci-ga-verdict-judge.mjs` 有逐行对拍
+        # （`tests/ci-ga-verdict-judge.test.ts` 比的是两份执行者的输出行），在里面加任何一行
+        # 读数都会破对拍；而这里要交的只是**原始派发事实**（本 build 的 sn、派发时刻、GA 送来的
+        # 原始结论词），折叠后的判决仍由判定格算 —— 两件事分开，对拍一字不动。
+        # 为什么要这几枚：回读格拿到 status 行后，比「这行 target_url 里的 sn」与注解里的
+        # `ga-build` 就能**直接认定是不是本跑**，不必再靠自报身份行 / 标题 / 出现时机去猜。
+        # `ga-at` 是必需的：网页点「重新构建」不改分支 tip ⇒ 复用同一枚预合并 sha，上一跑留下的
+        # 注解会冒充本跑（比没证据更坏 —— 假权威）。回读侧用它跟自己那跑的时间窗比。
+        # ⚠️ 两条实测来的硬条件：`accept: application/json` 不能省（否则拿 406，会被误读成没权限）；
+        # 鉴权前缀是 `token` 不是 `Bearer`。见规范 §13.5.33.15。
+        # 恒退 0：写不进去只是少一条主证据，回读侧照旧走旁证链 —— 这一格不许成为新的承重锚。
+        - name: 归属绑定写入（元数据·非承重）
+          script: |
+            sha=${GA_CALLBACK_SHA:-}
+            tok=${CNB_TOKEN:-}
+            slug=${CNB_REPO_SLUG:-moon-read/comfy-app-t3}
+            bid=${CNB_BUILD_ID:-}
+            raw=$(printf '%s' "${GA_VERDICT:-}" | tr '[:upper:]' '[:lower:]')
+            prn=${GA_PR_NUMBER:-}
+            now=$(date +%s)
+            if [ -z "$sha" ] || [ -z "$tok" ] || [ -z "$bid" ]; then
+              echo "[ann-bind] skipped: sha_len=${#sha} token_len=${#tok} build_id_len=${#bid}"
+              exit 0
+            fi
+            url="https://api.cnb.cool/$slug/-/git/commit-annotations/$sha"
+            pc=$(curl -s -o /tmp/ann.out -w '%{http_code}' -X PUT -H "Authorization: token $tok" -H 'accept: application/json' -H 'content-type: application/json' -d "{\"annotations\":[{\"key\":\"ga-build\",\"value\":\"$bid\"},{\"key\":\"ga-at\",\"value\":\"$now\"},{\"key\":\"ga-raw\",\"value\":\"$raw\"},{\"key\":\"ga-pr\",\"value\":\"$prn\"}]}" "$url" 2>/dev/null || echo curl-fail)
+            if [ "$pc" = "200" ]; then
+              echo "[ann-bind] ok build=$bid at=$now raw=$raw pr=$prn"
+            else
+              echo "[ann-bind] not-written status=$pc body=$(cut -c1-140 /tmp/ann.out 2>/dev/null) ⇒ 回读侧仍走旁证链（这一格不承重）"
+            fi
+            exit 0
+          timeout: 2m
         - name: GA 结论判定
           # 全 ASCII 日志：`git.enable: false` 时工作区没有代码，判定逻辑
           # 必须内联（调不了 `scripts/` 下任何入口）。平台池是 Linux 容器、
