@@ -349,6 +349,9 @@ export async function renderBlender(
       String(job.fps),
       "-i",
       path.join(framesDir, "f_%04d.png"),
+      /* 画面表现（L3）：极轻暗角 —— 编码一步做（改起来不用重渲，与 post 文件头的分工一致）。 */
+      "-vf",
+      "vignette=angle=PI/5",
       "-c:v",
       "libx264",
       "-preset",
