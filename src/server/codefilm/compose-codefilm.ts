@@ -20,7 +20,11 @@ import path from "node:path";
 
 import { TRPCError } from "@trpc/server";
 
-import { planCodeFilmCompose, type ReadyShotRender } from "~/lib/codefilm/compose-plan";
+import {
+  planCodeFilmCompose,
+  planComposeTransitions,
+  type ReadyShotRender,
+} from "~/lib/codefilm/compose-plan";
 import { codeFilmContractSchema } from "~/lib/codefilm/contract-schema";
 import { codeFilmRepository, codeFilmRenderRepository } from "~/lib/core/repository-codefilm";
 import { artifactDiskPath, artifactUrl, filmsRoot, generatedRoot } from "~/lib/media/output-paths";
@@ -153,11 +157,53 @@ export async function composeCodeFilm(
   const filmsDir = filmsRoot(root);
   await fs.mkdir(filmsDir, { recursive: true });
   const outputPath = path.join(filmsDir, `codefilm_${safeId(film.id)}.mp4`);
-  const encoded = await (deps.run ?? runFFmpeg)(
-    ["-y", "-f", "concat", "-safe", "0", "-i", listPath, "-c", "copy", outputPath],
-    undefined,
-    300_000,
-  );
+
+  /* 剪辑节奏（L3）：cuts 全硬切 ⇒ concat 直接拼接；有转场 ⇒ xfade 链。
+   * 暂不支持「硬切与转场混用」（xfade 不接受 0 时长，混用要拆段），遇到时明确拒绝。 */
+  const transitions = planComposeTransitions(plan, contract.timeline.cuts, contract.meta.fps);
+  const soft = transitions.filter((transition) => transition.kind !== "hard");
+  if (soft.length > 0 && soft.length !== transitions.length) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "混用硬切与转场暂不支持：每条切片边界都要给 dissolve / fade_black 转场",
+    });
+  }
+  let args: Array<string>;
+  let expectedDurationSec = plan.expectedDurationSec;
+  if (soft.length === 0) {
+    args = ["-y", "-f", "concat", "-safe", "0", "-i", listPath, "-c", "copy", outputPath];
+  } else {
+    const inputs = diskFiles.flatMap((file) => ["-i", file]);
+    const filters: Array<string> = [];
+    let last = "0:v";
+    for (const [i, transition] of transitions.entries()) {
+      const out = i === transitions.length - 1 ? "vout" : `v${i}`;
+      const kind = transition.kind === "fade_black" ? "fadeblack" : "fade";
+      filters.push(
+        `[${last}][${i + 1}:v]xfade=transition=${kind}:duration=${transition.duration}:offset=${transition.offset}[${out}]`,
+      );
+      last = out;
+    }
+    expectedDurationSec = plan.expectedDurationSec - soft.reduce((sum, t) => sum + t.duration, 0);
+    args = [
+      "-y",
+      ...inputs,
+      "-filter_complex",
+      filters.join(";"),
+      "-map",
+      "[vout]",
+      "-c:v",
+      "libx264",
+      "-preset",
+      "slow",
+      "-crf",
+      "16",
+      "-pix_fmt",
+      "yuv420p",
+      outputPath,
+    ];
+  }
+  const encoded = await (deps.run ?? runFFmpeg)(args, undefined, 300_000);
   if (encoded.code !== 0) {
     throw new TRPCError({
       code: "INTERNAL_SERVER_ERROR",
@@ -177,12 +223,12 @@ export async function composeCodeFilm(
       message: `成片拼接成功但时长探针没跑起来（没量到，不等于通过）：${outputPath}`,
     });
   }
-  if (Math.abs(durationSec - plan.expectedDurationSec) > 0.35) {
+  if (Math.abs(durationSec - expectedDurationSec) > 0.35) {
     throw new TRPCError({
       code: "INTERNAL_SERVER_ERROR",
       message:
         `成片时长不符：实测 ${trimFixed(durationSec, 3) ?? "?"}s，期望 ` +
-        `${trimFixed(plan.expectedDurationSec, 3) ?? "?"}s（各切片之和；清单 ${listPath}）`,
+        `${trimFixed(expectedDurationSec, 3) ?? "?"}s（各切片之和 − 转场；清单 ${listPath}）`,
     });
   }
 

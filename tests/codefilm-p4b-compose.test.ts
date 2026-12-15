@@ -17,9 +17,13 @@ vi.mock("~/server/db", async () => {
 
 import { planCodeFilmCompose } from "~/lib/codefilm/compose-plan";
 import { codeFilmRenderRepository, codeFilmRepository } from "~/lib/core/repository-codefilm";
+import { codeFilmContractSchema } from "~/lib/codefilm/contract-schema";
 import { composeCodeFilm } from "~/server/codefilm/compose-codefilm";
 import type { CodeFilm } from "~/server/db/schema";
-import { twoShotBlenderContract } from "./helpers/codefilm-contract-fixture";
+import {
+  twoShotBlenderContract,
+  twoShotBlenderContractRaw,
+} from "./helpers/codefilm-contract-fixture";
 
 const USER = "user-a";
 
@@ -130,6 +134,30 @@ describe("codefilm / compose 执行器", () => {
     expect((await codeFilmRepository.findById(film.id))?.finalVideo).toBe(result.outputUrl);
     expect(s1New).not.toBe(s1Old);
     expect(s2.length).toBeGreaterThan(0);
+  });
+
+  it("有叠化切点：走 xfade 链，期望时长扣掉转场", async () => {
+    const raw = twoShotBlenderContractRaw();
+    raw.timeline = { ...raw.timeline, cuts: [{ atFrame: 24, duration: 0.2, kind: "dissolve" }] };
+    const film = await codeFilmRepository.createForUser(USER, {
+      contract: codeFilmContractSchema.parse(raw),
+      title: "叠化",
+    });
+    await doneRender(film.id, "s1");
+    await doneRender(film.id, "s2");
+    const calls: Array<Array<string>> = [];
+    const result = await composeCodeFilm(film, {
+      probeDuration: () => Promise.resolve(1.8),
+      root: () => mkdtempSync(path.join(os.tmpdir(), "codefilm-compose-")),
+      run: (args) => {
+        calls.push(args);
+        return Promise.resolve({ code: 0, stderr: "" });
+      },
+    });
+    const args = calls[0] ?? [];
+    expect(args).toContain("-filter_complex");
+    expect(args.join(" ")).toContain("xfade=transition=fade:duration=0.2");
+    expect(result.durationSec).toBe(1.8);
   });
 
   it("缺镜：没有可用片段时拒绝合成（带镜头路径）", async () => {
