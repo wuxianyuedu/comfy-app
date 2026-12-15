@@ -1980,6 +1980,16 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 - 客户端日志口（`console.info`）随 `watchTask` 搬进 `-stream.ts`：`no-console` 台账与
   `tests/single-logger-channel.test.ts` 的 `CLIENT_ONLY` 都按新路径登记，处数不变。
 
+**清账进度（2026-12-15，第十七刀：拆 `comfyui/workflow-subgraph-parse-graph.ts` 678 → 两份）**：
+
+- `workflow-subgraph-parse-graph.ts`（223 行）：边界事实采集；`-graph-build.ts`（570 行）：
+  `buildSubgraphGraph` 与结果形状。子图侧最大的函数与它读的事实分开，方向单一无环。
+- 清账：`max-lines` 1 份、`max-depth` 10 处、`no-underscore-dangle` 1 处、
+  `no-unnecessary-condition` 9 处。`max-depth` 靠四步抽出（`collectProxyAuthorLabels` /
+  `foldInputLink` / `foldOutputLinks` / `loadImagePreviewEntry`）+ 两处嵌套 `if` 并成单条判据。
+- `_meta` 这一处不留豁免：写侧用常量键 `Object.assign`、读侧走本地 `titleByNode` 表 ——
+  官方 wire 键照写，规则面也不留带下划线的标识符。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
