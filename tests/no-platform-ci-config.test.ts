@@ -18,6 +18,10 @@ import {
   registeredDisabledGates as disabledGatesImpl,
   registeredGateOrder as gateOrderImpl,
 } from "../scripts/ci/ci-gate-names.mjs";
+/* runner 形态的解析**只有一份**：住在 `scripts/ci/ci-container-plan.mjs`。本文件以前自己按
+ * `.common` 锚点解析（`resolveAnchoredRunner`），而那份锚点零引用 —— 于是「解析得出 group」
+ * 与「盘上有没有流水线用 group」是两件事，判据在前一件上出绿。这里 import 那一份，不再写第二个解析器。 */
+import { pipelineRunnerShapes } from "../scripts/ci/ci-container-plan.mjs";
 /* 触发口 ⇄ GA workflow 的配对注册表与「每日格 ⇄ GA step」对照是**数据**，一份出处在
  * `scripts/ci/ci-ga-trigger-map.mjs`（#3504：CNB 侧不再执行任何构建，旧注册表
  * `ci-oneshot-gates.mjs` 随 `*oneshot_*` 锚点一并退役）。这里 import 它而不是在
@@ -1143,27 +1147,22 @@ export function stageKeptAsComment(text: string, name: string): boolean {
 }
 
 /**
- * **合并键解析**（`<<: *anchor`）：`runner` 挂在锚点里、两个事件各引用一次。文本判据答不了它 —— YAML 1.2 把 `<<` 移出核心，
- * 不认合并键的解析器会静默丢掉 `<<: *common`，得到「有 runner 键的文本、却解析不出 runner」⇒ 回落到计费平台池，文本层面完全看不出。
- * 判法：自己按合并键语义解析，断言这两条流水线都解析出 `runner.namespace === "group"` 与非空 `tags`；不引第三方解析器（每次提交都跑，加依赖不划算）。
+ * **合并键解析**（`<<: *anchor`）下的逐条流水线 runner 读数。
+ *
+ * 这个名字过去指的是「从 `.common` 锚点里解出那一份 runner」，而锚点今天零引用
+ * （`<<: *common` 非注释行 0 处）：解出来永远是模板自己，与任何一条流水线跑在哪一档
+ * **没有因果** —— YAML 1.2 把 `<<` 移出核心，不认合并键的解析器会静默丢掉它，而这里
+ * 连丢的对象都不存在。现在它只是转发到唯一那份解析器（`ci-container-plan.mjs`），
+ * 保留这个名字与返回形状给既有消费方。
  */
 export function resolveAnchoredRunner(
   text: string,
-): Array<{ namespace?: string; tags?: Array<string> }> {
-  // 抽出 `.common` 锚点块里的 runner（缩进两层：`  runner:` 下跟两键）。
-  const anchor = /^\.common:\s*&\w+\s*$(?<body>[\s\S]*?)(?=^\S)/m.exec(text);
-  const body = anchor?.groups?.body;
-  if (body === undefined) {
-    return [];
-  }
-  const runnerNS = /^\s+namespace:\s*(?<namespace>\S+)\s*$/m.exec(body);
-  const tagLines = body.match(/^\s+-\s*(?:\S+)\s*$/gm) ?? [];
-  return [
-    {
-      namespace: runnerNS?.groups?.namespace,
-      tags: tagLines.map((l) => l.replace(/^\s*-\s*/, "").trim()),
-    },
-  ];
+): Array<{ namespace?: string | null; tags?: Array<string>; verdict?: string }> {
+  return pipelineRunnerShapes(text).map((row) => ({
+    namespace: row.namespace,
+    tags: row.tags,
+    verdict: row.verdict,
+  }));
 }
 
 /**
@@ -1298,41 +1297,45 @@ export function stageTimeouts(text: string): Map<string, string> {
 }
 
 /**
- * `.cnb.yml` 的**流水线级 `lock`** 是否声明 `cancel-in-progress: true`：自托管只有一台机，一次 PR 连推几个提交就起多条全量流水线、全落到同一台（实测三条并行各自冻结）。
+ * **每一条**流水线的锁是否都声明了 `cancel-in-progress: true`：一台节点上多条全量流水线并行时，
  * 这个开关是唯一能把重复运行收成一条的，而它**漏掉时配置看起来与有它时一模一样**。
- * 判法用锚点展开后的形态（同 `resolveAnchoredRunner`）：`.common` 里必须出现 `lock:` 与其下的 `cancel-in-progress: true`。
+ *
+ * 判法是**逐条**的（每条自己的 `lock: *xxx` 解到定义）—— 旧版读的是 `.common: &common` 那个
+ * 锚点，而它今天零引用：照它判等于给一条没人继承的模板出绿。改成逐条之后，「没写锁的那一条」
+ * 才第一次真的会被这条判据抓住。
  */
 export function hasPipelineLockCancelInProgress(text: string): boolean {
-  /* 收口到「下一个更浅缩进的键」或**文本末尾** —— 少了后半句，末尾没跟别的键的
-   * 夹具会解析不出来（真 `.cnb.yml` 里 `.common` 后面还有 `.gates`，看不出来）。 */
-  const anchor = /^\.common:\s*&\w+\s*$(?<body>[\s\S]*?)(?=^\S|$(?![\s\S]))/m.exec(text);
-  const body = anchor?.groups?.body;
-  if (body === undefined) {
+  const defs = lockAnchorDefinitions(text);
+  const rows = pipelineLockAssignments(text);
+  if (rows.length === 0) {
     return false;
   }
-  // `lock:` 块内出现 `cancel-in-progress: true`（同一块里的 `timeout`/`key` 不算）。
-  return /^\s+lock:\s*$[\s\S]*?^\s+cancel-in-progress:\s*true\s*$/m.test(body);
+  return rows.every(
+    (row) => row.lockRef !== null && defs.get(row.lockRef)?.cancelInProgress === true,
+  );
 }
 
 /**
- * `.cnb.yml` 的流水线级 `lock.key` 原文（`null` = 没写，吃平台默认值）。⚠️ 不是风格：默认 key 是 `分支名-流水线名`，而 `pull_request` 下 `CNB_BRANCH` 取**目标分支**（官方 `build-in-env.md`）。
- * 于是「分支名」在 PR 上恒等于 `master`、全仓 PR 共用一把锁，`cancel-in-progress: true` 退化成「全仓只留最新一跑」：任意两条并行 PR 互相掐停（现场 PR #1980 掐了 #1982），代价是白跑一整条。
- * 判法同 `hasPipelineLockCancelInProgress`（锚点展开后）。@returns key 原文（未做变量替换），没写时 `null`
+ * PR 那一条流水线**自己声明的** `lock.key` 原文（`null` = 没有任何 PR 档锁带这个变量）。⚠️ 不是风格：默认 key 是 `分支名-流水线名`，而 `pull_request` 下 `CNB_BRANCH` 取**目标分支**（官方 `build-in-env.md`）。
+ * 于是「分支名」在 PR 上恒等于 `master`、全仓 PR 共用一把锁，`cancel-in-progress: true` 退化成「全仓只留最新一跑」：任意两条并行 PR 互相掐停（现场一条掐了另一条），代价是白跑一整条。
+ * 判法逐条：从 `pipelineLockAssignments()` 里取主列那一条（`pull_request` 事件、
+ * `PR_GATE_PIPELINE` 那个名字），解到它自己引用的锁定义 —— 旧版是从 `.common` 锚点读的，
+ * 而那条模板今天没人继承，读到的值与任何一条流水线的实际形态都没有因果。
+ * @returns key 原文（未做变量替换），取不到时 `null`
  */
 export function pipelineLockKeyTemplate(text: string): string | null {
-  const anchor = /^\.common:\s*&\w+\s*$(?<body>[\s\S]*?)(?=^\S|$(?![\s\S]))/m.exec(text);
-  const body = anchor?.groups?.body;
-  if (body === undefined) {
+  const defs = lockAnchorDefinitions(text);
+  /* 认**主列那一条自己声明的锁**，而不是「文本里第一个带变量的 key」：R4 / R5 要比的是
+   * 「别的流水线不许与 `pr-<iid>` 撞」，那份基准必须来自真正承担 PR 的那条流水线。
+   * 取不到（没写锁 / 引用了不存在的锚点）才回 null —— 形状怪（如 `$CNB_BRANCH-x`）时
+   * 照样把原文交出去，由调用方判它违规，不靠「解析不出来」蒙过去。 */
+  const lockRef = pipelineLockAssignments(text).find(
+    (r) => r.event === "pull_request" && r.name === PR_GATE_PIPELINE,
+  )?.lockRef;
+  if (lockRef === undefined || lockRef === null) {
     return null;
   }
-  const lock =
-    /^(?<indent>\s+)lock:[ \t]*\r?\n(?<body>[\s\S]*?)(?=^\k<indent>\S|\s*$(?![\s\S]))/m.exec(body);
-  const block = lock?.groups?.body;
-  if (block === undefined) {
-    return null;
-  }
-  const key = /^\s+key:[ \t]*(?<value>\S.*?)[ \t]*$/m.exec(block);
-  return key?.groups?.value ?? null;
+  return defs.get(lockRef)?.key ?? null;
 }
 
 /**
@@ -1411,7 +1414,7 @@ export function lockAnchorDefinitions(
 /**
  * `master:` 块里每条流水线的**锁归属**与它引用的 stage 清单：按文本解析而非 `js-yaml`（本文件其余判据全用文本形状，且它不是本仓直接依赖）。
  * 形状前提同 `resolveAnchoredRunner`：分支键 2 空格，项内 `name:` / `lock:` / `stages:` 在 6 空格那层。
- * @returns 每条流水线一项（`lockRef === null` = 吃 `.common` 那条 = 要么真是 PR，要么忘写覆盖）
+ * @returns 每条流水线一项（`lockRef === null` = 这一条**没写**锁 = 落平台默认 key，判据 R1 的那一形）
  */
 export function pipelineLockAssignments(text: string): Array<{
   event: string;
@@ -1458,6 +1461,13 @@ export function pipelineLockAssignments(text: string): Array<{
     if (itemStart) {
       name = "";
       lockRef = null;
+      /* 名字写在**项那一行**上的形状也要收（`- name: 质量门禁` 这四条自声明流水线就是它）。
+       * 以前只收缩进 6 的那行 `name:`，于是这四条在表里是空名字 —— 它们过去恰好都走
+       * `lockRef === null` 那一支，没人拿名字去过判，所以这个洞一直没响。 */
+      const inlineName = /^ {4}-\s+name:[ \t]*(?<name>.+?)[ \t]*$/.exec(raw);
+      if (inlineName?.groups?.name !== undefined) {
+        name = inlineName.groups.name;
+      }
       continue;
     }
     const nameKey = /^ {6}name:[ \t]*(?<name>.+?)[ \t]*$/.exec(raw);
@@ -1485,20 +1495,48 @@ export function pipelineLockAssignments(text: string): Array<{
 }
 
 /**
+ * 某条流水线**实际生效**的 `lock.key` 原文（按引用解到锚点定义；内联块退化读文本）。
+ *
+ * 为什么要这一枚而不是 `chunk.toContain("key: pr-…")`：后者钉的是文本里那行字，而锁 key
+ * 现在统一走 `lock: *lock_xxx` 引用 —— 文本里没有 ≠ 没这把锁，反过来文本里有也 ≠ 解得出。
+ * 判「哪一条用哪把钥匙」必须按引用展开（与平台实际读到的一致）。
+ */
+function effectiveLockKey(text: string, pipelineName: string): string | null {
+  const defs = lockAnchorDefinitions(text);
+  const rows = pipelineLockAssignments(text);
+  const row = rows.find((r) => r.name === pipelineName);
+  if (row === undefined) {
+    return null;
+  }
+  if (row.lockRef !== null) {
+    return defs.get(row.lockRef)?.key ?? null;
+  }
+  const at = text.indexOf(`- name: ${pipelineName}`);
+  if (at === -1) {
+    return null;
+  }
+  const next = text.indexOf("\n    - name:", at + 1);
+  const chunk = next === -1 ? text.slice(at) : text.slice(at, next);
+  return /^\s+key:[ \t]*(?<key>\S.*?)[ \t]*$/mu.exec(chunk)?.groups?.key ?? null;
+}
+
+/**
  * 锁按触发类分开后的六条规则（返回违规清单，空 = 都成立）。ISSUE #2114 第二条死因「非 PR 共用退化成 `pr-` 的锁」，现场 `cnb-5j9-1k5bc4p4u` 差 3 秒被 cancel、`cnb-lm1-1k5h1otqt` 244.06s 被无关 push 掐掉（差 0.2 秒）。
- * R1 非 PR 每条显式写 `lock:`（继承 `*common` 即退化入口）；R2 类锁在场、显式写 `cancel-in-progress`、key 为字面量（#1981；与「值为 true」是两件事，#2396）；R3 一把锁只给同一份清单（三条每日口允许共用 `*daily_gates`）；R4 非 PR key 不许等于 `pr-` / `pr-<iid>`。
+ * R1 每条显式写 `lock:`（没写 = 落平台默认 key，即当年那次退化的入口）；R2 类锁在场、显式写 `cancel-in-progress`、key 为字面量（与「值为 true」是两件事）；R3 一把锁只给同一份清单（三条每日口允许共用 `*daily_gates`）；R4 非 PR key 不许等于 `pr-` / `pr-<iid>`。
  * R5 PR 仍用带 `CNB_PULL_REQUEST_IID` 的模板（不许回退「全仓一把」）；R6 `push` 锁必须 `cancel-in-progress: false` **且** `wait: true`（#2396 + #3207）—— 逐提交给读数，两笔都得有结论：「不终止旧跑」与「后到的那跑会排队」是两件事，只写前者时后到者照样在 Prepare 里被判 error。
  */
 export function lockClassViolations(text: string, prIid = "1982"): Array<string> {
   const bad: Array<string> = [];
   const defs = lockAnchorDefinitions(text);
-  const commonTemplate = pipelineLockKeyTemplate(text);
-  if (commonTemplate === null) {
-    return ["`.common` 锚点里没有 `lock.key` —— 全部流水线回落到平台默认 key"];
-  }
   const rows = pipelineLockAssignments(text);
   if (rows.length === 0) {
     return ["解析不出 `master:` 块里的任何流水线 —— 判据在这一份配置上恒转（要修解析器）"];
+  }
+  const commonTemplate = pipelineLockKeyTemplate(text);
+  if (commonTemplate === null) {
+    return [
+      "主列那条 `pull_request` 流水线没有声明可用的 `lock.key` —— 全部流水线回落到平台默认 key",
+    ];
   }
   const prKey = resolveLockKey(commonTemplate, {
     CNB_PULL_REQUEST_IID: prIid,
@@ -1526,10 +1564,11 @@ export function lockClassViolations(text: string, prIid = "1982"): Array<string>
       }
       continue;
     }
-    /* R1：非 PR 的一条都不许靠继承拿锁 —— 那次退化就是从继承进来的。 */
+    /* R1：每一条都必须自己声明锁 —— 那次退化就是从「靠默认值」进来的。 */
     if (row.lockRef === null) {
       bad.push(
-        `非 PR 流水线「${row.name}」（事件 ${row.event}）没有显式的 lock 覆盖 —— 它会继承 .common 那条模板，而该模板在非 PR 事件上退化成一把共用锁`,
+        `流水线「${row.name}」（事件 ${row.event}）没有显式的 lock 覆盖 —— 它会落平台默认 key（分支名-流水线名），而 ` +
+          "`pull_request` 事件上分支名恒等于目标分支，等于全仓 PR 共用一把锁、并行时互相掐停",
       );
       continue;
     }
@@ -1694,38 +1733,39 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     expect(missing.map((c) => c.why)).toEqual([]);
   });
 
-  it("runner 是**锚点展开后**真的落在流水线上的（文本里有 ≠ 解析得到）", () => {
+  it("runner 是**逐条解析得到**的（文本里有 ≠ 读得到，而「读得到」不等于「有人在用」）", () => {
     const text = readRegisteredConfig();
-    const runners = resolveAnchoredRunner(text);
-    expect(runners.length, "没解析出 .common 锚点里的 runner —— 锚点被删了或换了形状").toBe(1);
-    const runner = runners[0];
-    if (runner === undefined) {
-      throw new Error("锚点里的 runner 解析不出来");
-    }
-    expect(runner.namespace).toBe("group");
-    expect(runner.tags?.length ?? 0).toBeGreaterThan(0);
-    // 每条流水线都必须引用那个锚点：少引用一条 = 悄悄回落到计费的平台池（`runner.namespace: group` + `tags` 在锚点里）。
-    // 引用形态 = 分支键、事件键下那层 `- <<: *anchor`；两个锚点合在一个合并键里也算，而 `<<:` 同层写两次是非法 YAML，所以只有流式这一种合法写法。
-    // ⚠️ 不钉写死条数（过去钉 5 = 把「今天有几条流水线」当判据）：基准从文本现推，一条流水线必然带且只带一个 6 空格 `stages:`，引用数与它对齐；删某条 `stages:` 同样红。
-    const refs = text.match(/^\s+-\s*<<:\s*(?:\[\s*)?\*\w+/gm) ?? [];
+    const runners = pipelineRunnerShapes(text);
+    /* 基准从文本现推，不写死条数（写死就把「今天有几条流水线」当成了判据）：
+     * 一条流水线必然带且只带一个 `stages:`，两者必须对齐。 */
     const stageLists = text.match(/^ {6}stages:/gm) ?? [];
-    /* 平台池流水线（ISSUE #3346 实验转正 / #3418；push 出口 #3426；主列 #3478）是常驻例外：
-     * 它们**刻意**不吃 `*common`（runner / docker / lock 全自带 —— 镜像出口去 platform pool
-     * 正是「自托管出网不稳、换一条出网路径」这件事本身；主列只剩一格站内回读，
-     * 自托管的算力与缓存对它没有对象）。 */
+    expect(
+      runners.length,
+      `逐条解析出 ${runners.length} 条 runner 读数，而带 \`stages:\` 的流水线有 ${stageLists.length} 条 ⇒ 有一条被漏读或重读`,
+    ).toBe(stageLists.length);
+    /* 每一条都要真读得到形态：`missing` 那一档就是「这条流水线没写 runner，会静默落
+     * 平台池」—— 过去这一档被锚点遮住了（模板里永远有一份 runner 可读）。 */
+    expect(
+      runners
+        .filter((row) => row.verdict === "missing")
+        .map((row) => `${row.event}/${row.pipeline}`),
+      "有流水线没声明 runner（会静默落到平台默认节点池）",
+    ).toEqual([]);
+    /* 形态来自哪一处也要读得出来：自身声明与锚点展开的修法不同（改一处 vs 改一条）。 */
+    expect(runners.every((row) => row.declaredBy !== "没写")).toBe(true);
+    // 引用形态 = 分支键、事件键下那层 `- <<: *anchor`；`<<:` 同层写两次是非法 YAML，所以只有流式这一种合法写法。
+    const refs = text.match(/^\s+-\s*<<:\s*(?:\[\s*)?\*\w+/gm) ?? [];
+    /* 平台池流水线（镜像出口转正 / push 出口 / 主列迁平台池）是常驻例外：它们**刻意**
+     * 不吃任何共享模板（runner / docker / lock 全自带）—— 主列只剩一格站内回读，
+     * 自托管的算力与缓存对它没有对象。 */
     const poolPipelines = [...HOSTED_MIRROR_PIPELINES, PR_GATE_PIPELINE, VERDICT_PIPELINE].filter(
       (name) => text.includes(`- name: ${name}`),
     );
     expect(
       refs.length + poolPipelines.length,
-      `锚点引用数（${refs.length}）+ 平台池例外流水线数（${String(poolPipelines.length)}）` +
-        `与带 \`stages:\` 的流水线数（${stageLists.length}）对不上 —— 有一条流水线既没接上 ` +
-        "`*common` 又没登记为例外，它会静默回落到计费的平台池（或反向：例外登记了却还在吃锚点）",
+      `合并键引用数（${refs.length}）+ 平台池例外流水线数（${String(poolPipelines.length)}）` +
+        `与带 \`stages:\` 的流水线数（${stageLists.length}）对不上 ⇒ 有一条流水线的形态来路没登记`,
     ).toBe(stageLists.length);
-    expect(
-      refs.length,
-      "一条流水线都没引用锚点（`.common` 被删了或换了形状）",
-    ).toBeGreaterThanOrEqual(5);
   });
 
   it("质量门禁（ISSUE #3478 迁平台池）：只剩站内回读一格，形态与镜像出口同族", () => {
@@ -1791,9 +1831,11 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     expect(chunk, "立案格 script 不是直跑形态").toContain(
       "node scripts/ci/ci-pr-failure-issue.mjs --no-block",
     );
-    expect(chunk, "质量门禁的锁不是 pr-$CNB_PULL_REQUEST_IID —— 这把钥匙的唯一用户变了").toContain(
-      "key: pr-$CNB_PULL_REQUEST_IID",
-    );
+    /* 锁按**解出来的 key** 判，不按文本里那行字判（key 现在走 `lock: *lock_pr` 引用）。 */
+    expect(
+      effectiveLockKey(text, PR_GATE_PIPELINE),
+      "质量门禁的锁不是 pr-$CNB_PULL_REQUEST_IID —— 这把钥匙的唯一用户变了",
+    ).toBe("pr-$CNB_PULL_REQUEST_IID");
   });
 
   it("平台池镜像出口（ISSUE #3418 转正）：刻意平台池、真实推送与派发、自带锁", () => {
@@ -1857,10 +1899,12 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
         ).not.toContain("ci-cp936-exit.mjs");
       }
       const isPushMirror = name === "GitHub master 镜像（平台池）";
+      /* 同上：按解出来的 key 判。push 出口用 `mirror-push`（不按 PR 分），PR 侧镜像出口用
+       * `mirror-pr-$CNB_PULL_REQUEST_IID` —— 两把钥匙不共用。 */
       expect(
-        chunk,
+        effectiveLockKey(text, name),
         `「${name}」的锁不是自带 key —— 共用 PR 主列那把会掐停并行的质量门禁`,
-      ).toContain(isPushMirror ? "lock_push_mirror" : "mirror-pr-$CNB_PULL_REQUEST_IID");
+      ).toBe(isPushMirror ? "mirror-push" : "mirror-pr-$CNB_PULL_REQUEST_IID");
       expect(chunk, `「${name}」没 import 镜像令牌 —— 推送格读不到它`).toContain(
         "GITHUB_MIRROR_TOKEN",
       );
@@ -2968,10 +3012,9 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
    */
   it("锁按类分开那五条判据不是空转：五种坏形状各被点名，而现役配置一条都不被抓", () => {
     const fixture = [
-      ".common: &common",
-      "  lock:",
-      "    key: pr-$CNB_PULL_REQUEST_IID",
-      "    cancel-in-progress: true",
+      ".lock-pr: &lock_pr",
+      "  key: pr-$CNB_PULL_REQUEST_IID",
+      "  cancel-in-progress: true",
       ".lock-push: &lock_push",
       "  key: push",
       "  cancel-in-progress: false",
@@ -2981,41 +3024,43 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
       "  cancel-in-progress: true",
       "master:",
       "  pull_request:",
-      "    - <<: *common",
-      "      name: 质量门禁",
+      "    - name: 质量门禁",
+      "      lock: *lock_pr",
       "      stages: *gates",
       "  push:",
-      "    - <<: *common",
-      "      name: master 合并复核",
+      "    - name: master 合并复核",
       "      lock: *lock_push",
       "      stages: *push_stages",
       "  web_trigger_daily:",
-      "    - <<: *common",
-      "      name: 每日档（手动触发）",
+      "    - name: 每日档（手动触发）",
       "      lock: *lock_daily",
       "      stages: *daily_gates",
       "  api_trigger_daily:",
-      "    - <<: *common",
-      "      name: 每日档（API 触发）",
+      "    - name: 每日档（API 触发）",
       "      lock: *lock_daily",
       "      stages: *daily_gates",
       "",
     ].join("\n");
 
-    /* 活体证据：解析器在这一份上收得出那 4 条流水线、锁锚点收得出 2 把。
+    /* 活体证据：解析器在这一份上收得出那 4 条流水线、锁锚点收得出 3 把。
      * 名单逐条列出来（只数条数的话，「漏了一条又把另一条错认成事件键」这类坏
-     * 解析仍然看不出来）。 */
+     * 解析仍然看不出来）。夹具形状与**现役配置一致**：每条各自引用一把类锁，
+     * 不再存在「靠继承拿锁」这一形 —— 所以 `lockRef` 那一格四条都有值。 */
     expect(
       pipelineLockAssignments(fixture).map(
-        (r) => `${r.event}|${r.name}|${r.lockRef ?? "(继承)"}|${r.stagesRef}`,
+        (r) => `${r.event}|${r.name}|${r.lockRef ?? "(没写)"}|${r.stagesRef}`,
       ),
     ).toEqual([
-      "pull_request|质量门禁|(继承)|*gates",
+      "pull_request|质量门禁|lock_pr|*gates",
       "push|master 合并复核|lock_push|*push_stages",
       "web_trigger_daily|每日档（手动触发）|lock_daily|*daily_gates",
       "api_trigger_daily|每日档（API 触发）|lock_daily|*daily_gates",
     ]);
-    expect([...lockAnchorDefinitions(fixture).keys()]).toEqual(["lock_push", "lock_daily"]);
+    expect([...lockAnchorDefinitions(fixture).keys()]).toEqual([
+      "lock_pr",
+      "lock_push",
+      "lock_daily",
+    ]);
     expect(lockClassViolations(fixture)).toEqual([]);
 
     // ① R1：有人**忘了写覆盖** ⇒ 那条流水线静默回落到 `pr-`，正是被修掉的那个形态。
@@ -3079,27 +3124,24 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     );
     expect(lockClassViolations(degenerate).join("\n")).toContain("与非 PR 退化 / PR 那把逐字相同");
     const prCollapses = fixture.replace(
-      "    key: pr-$CNB_PULL_REQUEST_IID\n",
-      "    key: pr-$CNB_DEFAULT_BRANCH\n",
+      "  key: pr-$CNB_PULL_REQUEST_IID\n",
+      "  key: pr-$CNB_DEFAULT_BRANCH\n",
     );
+    expect(prCollapses, "夹具没命中：那一行 key 换形状了，这条反向判据已经空转").not.toBe(fixture);
     expect(lockClassViolations(prCollapses).join("\n")).toContain("与 PR 编号无关");
 
     /* ⑥ 解析器不许假装通过。两种「没有对象」是两件不同的事，都必须出声：
-     *    · 没有 `.common.lock.key` ⇒ 全档回落到平台默认 key（#1981 那个 bug 的形状）；
-     *    · 有 `.common` 但 `master:` 下一条流水线都收不出来 ⇒ 判据在空转。 */
-    expect(lockClassViolations("master:\n").join("\n")).toContain("没有 `lock.key`");
+     *    · 一条流水线都收不出来 ⇒ 判据在空转（这一档优先，否则下面那一档会把「解析器坏了」
+     *      误报成「配置没写锁」，修的人会被指错方向）；
+     *    · 收得出流水线、但主列没声明锁 ⇒ 全档回落到平台默认 key（当年那次撞锁 bug 的形状）。 */
+    expect(lockClassViolations("master:\n").join("\n")).toContain("解析不出");
     expect(
       lockClassViolations(
-        [
-          ".common: &common",
-          "  lock:",
-          "    key: pr-$CNB_PULL_REQUEST_IID",
-          "    cancel-in-progress: true",
-          "master:",
-          "",
-        ].join("\n"),
+        ["master:", "  pull_request:", "    - name: 质量门禁", "      stages: *gates", ""].join(
+          "\n",
+        ),
       ).join("\n"),
-    ).toContain("解析不出");
+    ).toContain("回落到平台默认 key");
   });
 
   it("覆盖率上报那一档接回了上报链，且**没报告时不判红**（ISSUE #1990）", () => {
@@ -4058,35 +4100,43 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
         "x:\n  stages:\n  - name: a\n    timeout: 20m\n  - name: b\n    script: x\n",
       ).has("b"),
     ).toBe(false);
+    /* 逐条形状的最小夹具：一条主列流水线 + 它引用的锁锚点。三档差的是**那把锁写了什么**，
+     * 与旧版差「锚点里有没有那两行」是同一件事，但这一次判据读的是真会生效的那一份。 */
+    const prRows = (lockDef: string) =>
+      [
+        ".lock-a: &lock_a",
+        ...lockDef.split("\n").map((l) => l.trimEnd()),
+        "master:",
+        "  pull_request:",
+        "    - name: 质量门禁",
+        "      lock: *lock_a",
+        "      stages: *gates",
+        "",
+      ].join("\n");
+    // 引用的锚点根本不存在（= 解不出任何锁定义）⇒ 没有。
+    expect(hasPipelineLockCancelInProgress(prRows("  key: something"))).toBe(false);
     expect(
-      hasPipelineLockCancelInProgress(".common: &common\n  runner:\n    namespace: group\n"),
-    ).toBe(false);
-    expect(
-      hasPipelineLockCancelInProgress(
-        ".common: &common\n  lock:\n    cancel-in-progress: true\n  runner:\n    namespace: group\n",
-      ),
+      hasPipelineLockCancelInProgress(prRows("  key: something\n  cancel-in-progress: true")),
     ).toBe(true);
-    // 只有 `lock:`、没有那一个键 ⇒ 仍判「没有」（漏掉它正是要拦的形态）。
+    // 流水线自己没写 `lock:` ⇒ 没有（这一形以前被锚点遮着：模板里永远有一份可读）。
     expect(
       hasPipelineLockCancelInProgress(
-        ".common: &common\n  lock:\n    key: something\n  runner:\n    namespace: group\n",
+        "master:\n  pull_request:\n    - name: 质量门禁\n      stages: *gates\n",
       ),
     ).toBe(false);
     /* ⑨ `lock.key` 这一族：解析器认得出原文、没写时回 null、`lock` 块内
      * `key` 不会从别的键里误收；而替换语义要能真把「两条 PR 撞锁」照出来。 */
+    expect(pipelineLockKeyTemplate(prRows("  cancel-in-progress: true"))).toBeNull();
     expect(
       pipelineLockKeyTemplate(
-        ".common: &common\n  lock:\n    cancel-in-progress: true\n  runner:\n    namespace: group\n",
+        prRows("  key: pr-$CNB_PULL_REQUEST_IID\n  cancel-in-progress: true"),
       ),
-    ).toBeNull();
-    const keyFixture =
-      ".common: &common\n  lock:\n    key: pr-$CNB_PULL_REQUEST_IID\n    cancel-in-progress: true\n";
-    expect(pipelineLockKeyTemplate(keyFixture)).toBe("pr-$CNB_PULL_REQUEST_IID");
+    ).toBe("pr-$CNB_PULL_REQUEST_IID");
     // 默认口径的那种写法（`$CNB_BRANCH`）也能被解析出来 —— 由调用方判它违规，
     // 不是靠「解析不出来」蒙过去。
-    expect(
-      pipelineLockKeyTemplate(".common: &common\n  lock:\n    key: $CNB_BRANCH-质量门禁\n"),
-    ).toBe("$CNB_BRANCH-质量门禁");
+    expect(pipelineLockKeyTemplate(prRows("  key: $CNB_BRANCH-质量门禁"))).toBe(
+      "$CNB_BRANCH-质量门禁",
+    );
     // 替换：两种花括号都认、无值替换成空串、不认识的变量按空串算。
     expect(resolveLockKey("a-$X-${Y}-$Z", { X: "1", Y: "2" })).toBe("a-1-2-");
     // 撞锁的形态必须能被照出来：只按目标分支写的 key，两条 PR 代入后逐字相同。

@@ -135,322 +135,39 @@
 # 那正是「push 也跑整套门禁」的来源。覆盖根键时锚点里的键会被整体替换，
 # 故每个事件都写出完整形态。
 
-.common: &common
-  runner:
-    # group = 当前仓库所属根组织下的自托管构建节点（不是平台公共池）。
-    # 漏掉这一行会退化成平台池 —— 那时核时重新开始计费，而配置看起来完全一样。
-    #
-    # ⚠️ **锚点只服务还留在自托管上的那一条**（GA 判决回调；#3504 起每日 / 单跑 /
-    # 打包三族触发口整批迁到平台池的「GA 派发」形态，不再引用本锚点）。
-    # 「永远不用平台池」（ISSUE #1993）的原始射程是**门禁主列** —— 那时主列三十七格
-    # 重判据都在这台机上，核时计费与并发挤占是当时的理由。主列此后逐格薄化、判据迁 GA
-    # （#3378 一族），到 #3478 整条迁平台池：那条流水线不再引用本锚点，这一决定对它
-    # 不再有对象。#3504 又把手动 / API 触发口整批迁走（构建执行全在 GA），剩下的
-    # 只有 GA 判决回调这一条短 build，所以这一段只剩它是门（两道缺一不可）：
-    #   ① `namespace: group` —— 派到根组织的自托管节点，而不是公共池；
-    #   ② `tags` 非空、且**不含** `cnb:arch:*` 那一族 —— 节点离线 / 满载时平台会
-    #      **自动改派到其他可用节点**，而在这一档上「其他可用节点」就是平台池
-    #      （头注第 5 条）。只写 ① 不够，改派发生时配置一个字都不会变。
-    # 「用容器」的那一半落在**任务级 `image:`**（`pipeline.docker.image` 在这条路径上
-    # 不生效，头注第 1 条）—— 池子是「跑在哪台机器」，容器是「这一格跑在什么环境里」，
-    # 两件事，别混。判据：`tests/ci-container-plan.test.ts` 把这段形态与容器计划一起钉住。
-    namespace: group
-    # 「与」关系：列出的每个 tag 都必须出现在节点标签上。当前节点声明的标签是 win。
-    tags:
-      - win
-  # 同一分支上并发只留一条：**这条是节点侧的止血，不是省时间**。
-  #
-  # 实测自托管节点只有一台，同一轮里连着推好几个提交时，每个 `pull_request`
-  # 事件都起一条**全量**流水线、全落到同一台机：几条流水线线性叠满 16 核，
-  # **最先被挤掉的恰好是排队早的那条** —— 它拿不到 CPU，既不推进也不报错，
-  # 直到撞上 2h 的 Job 上限。
-  #
-  # ⚠️ **`key` 必须显式写**，不能吃默认值。默认 key 是
-  # `分支名-流水线名`，而 `pull_request` 事件下 `CNB_BRANCH` 取的是**目标分支名**
-  # （官方 `build-in-env.md` §CNB_BRANCH：「合并类事件 → 目标分支名」）—— 于是
-  # 「分支名」这一半在这个事件上恒等于 `master`，两件事同时坏了：
-  #
-  #   · **全仓 PR 共用一把锁** ⇒ 任意两条并行 PR 互相掐停。代价不是「慢」，是**白跑一整条**；
-  #   · 于是「同一分支只留最新那一跑」这条**想要的**语义在这里根本没被实现 ——
-  #     留下的是「全仓只留最新那一跑」，而节点总共只有一台，等于把并行 PR 变成
-  #     互斥排队（先跑的那条被终止，白跑）。
-  #
-  # 所以这里给一条**没有 `CNB_BRANCH` 的 key**，只用 `CNB_PULL_REQUEST_IID`
-  # （PR 的仓库内编号，非 PR 事件上为空 ⇒ 那一刻它等于「不带这一半」）：
-  #
-  #   · `pull_request` ⇒ `pr-<PR 编号>` —— **每个 PR 互不相同**，不同 PR 之间再不相干；
-  #     同一个 PR 里连着推几个提交仍然落回同一把锁（后一跑终止前一跑，这才是想要的粒度）；
-  #   · 非 PR 事件 ⇒ `pr-`（变量无值 ⇒ 等于「不带这一半」）—— 这一档**当年**只有一条
-  #     流水线（`master 合并复核`），所以那句「不带分支名也不丢语义」在当时是真的。
-  #
-  # ⚠️ 那半句今天**不再成立**，而且是有害的：每日档三条触发口与单跑口六条都是
-  # `<<: *common`，共用一把 `pr-` ⇒ 「一次无关的 master push 掐掉正在跑的按需复验」
-  # 被当场验到过（逐秒对账见下面 `.lock-daily` 那一段）。修法不是改这句，
-  # 而是**按触发类各写一把**：
-  #
-  # 为什么不按「事件」分两档写（`pull_request` 用 `$CNB_PULL_REQUEST_IID`、`push` 用
-  # `$CNB_DEFAULT_BRANCH`）：那要么靠平台侧的变量缺省为空来兜（没实据，而这次坏的正是它），
-  # 要么把 `lock` 在两档各写一份字面量 —— 两份锁配置漂了之后「哪一份是真的」没有判据能回答。
-  # 现在的形状避开这两半：**定义各一份**（`.lock-push` / `.lock-daily` / `.lock-oneshot-*`，
-  # 全是字面量 key、不带变量），流水线只**引用**；判据同时钉「每类一把、异类不相撞」
-  # 与「非 PR 流水线不许靠继承兜底」。
-  #
-  # 依据：`lock.key` 是官方点名**支持变量替换**的属性（`build/env.md` §支持变量替换
-  # 那张表里有 `lock.key`）；`CNB_PULL_REQUEST_IID` 见 `build-in-env.md`（PR 仓库编号，
-  # 非合并类事件触发时自然没有值）。⚠️ **刻意不用** `CNB_BRANCH`（正是它会退化成
-  # 目标分支），也**不用** `CNB_PULL_REQUEST_ID`（PR 的**全局** ID，跨仓库才需要那个粒度）。
-  #
-  # 判据：`tests/no-platform-ci-config.test.ts` 的 `resolveLockKey()` 与
-  # `pipelineLockAssignments()` 一族 —— 它要求 `lock.key` 存在、里头的 `${…}` 全在白名单内、
-  # `CNB_BRANCH` 不在其中，并把上面这份原文表达式**喂进一个自带的模拟替换器**跑出两种事件下的实际 key，
-  # 断言「两条不同 PR 的 key 不同」「两条同 PR 的 key 相同」「九条非 PR 流水线分属四把类锁、
-  # 且没有一条落回 `pr-`」。口径见规范 §13.5.3.10。
-  #
-  # ── 「同时最多跑几条」在这里**配不出来**────────────────────
-  #
-  # 问过一遍官方文档，答案分三层，别在这三处之间找第四个旋钮：
-  #
-  #   ① `lock` 的参数面是 `key` / `expires` / `timeout` / `cancel-in-progress` /
-  #      `wait` / `cancel-in-wait`（`grammar.md#pipeline-lock`）。同一把 key 上只有
-  #      「终止旧跑」与「排队等待」两种语义 —— **没有「最多 N 个并发」**，而且 `wait`
-  #      只对**同一把 key** 生效，不同 PR 之间不会互相排队。
-  #   ② `runner.cpus` 在自托管上无效（`build-node.md`「限制」节：宿主机直跑，资源限额
-  #      由 Docker cgroups 实现）⇒ 它控制不了「一台机上同时几条」，只控制「一条想占几核」，
-  #      在这条路径上一样是空的（头注第 2 条）。
-  #   ③ 唯一真正的「同时运行流水线数上限」是**节点侧的配置**（`build-node.md`：节点
-  #      「资源使用达到管理员为该节点配置的上限，如 CPU/内存、同时运行流水线数」才会改派），
-  #      不在仓库的声明面里，也不是这里能改的。而且溢出的流水线会被**改派到其他可用节点**
-  #      —— 在本仓这一档上那就是计费的平台池（头注第 5 条）。
-  #
-  # ⇒ 仓库侧实际能调的只有两件，且都已落地：**锁的粒度**（上面这一把 + 下面 `.lock-*`
-  #   那一族：「谁挡谁」）与**单条流水线内部的宽度**（`scripts/ci/ci-load.mjs` 按现场核数
-  #   折算 `--maxWorkers`，§13.5.21：「一条别把整台机占满」）。「整机同时最多 3 条、
-  #   其余排队」差的那一格仍然空着 —— 要补就得在仓库侧自建一条全局车道
-  # （平台不给队列原语），那是另一个决定，别在这一行偷偷实现。
-  lock:
-    key: pr-$CNB_PULL_REQUEST_IID
-    cancel-in-progress: true
-  retries: 0
+# ── CI 门禁台账（**不是流水线模板**，也没有任何东西引用它）────────────────
+#
+# ⚠️ 这个块**没有任何 `<<:` 引用它，也不该有**。它留在这里只有一个原因：下面那三张名单是
+#   「PR 档现役哪几格 / 哪几格临时停了 / 哪几格换了执行者」的唯一出处，由
+#   `scripts/ci/ci-gate-names.mjs` 按**键名从文件文本**解析（registeredGateOrder /
+#   registeredDisabledGates / registeredElsewhereGates），再交
+#   `scripts/gates/check-gate-name-executors.mjs` 与执行者台账逐条对账。
+#
+#   它的前身是 `.common: &common` —— 自托管时代的流水线模板（runner / lock / retries 加九个
+#   env）。主列、触发口、判决回调三次迁移之后每条流水线都自带形态，那份模板的 runner / lock /
+#   retries 与其余六个 env 键**在盘上从未生效**（`<<: *common` 非注释行 0 处）。留在配置里
+#   只剩一种作用：让读配置的人以为自托管形态还在用，而判据照着它出假读数（教训记在
+#   规范「容器计划」那一节）。惰性的那几件已删：锁改为显式的 `.lock-pr` / `.lock-mirror-pr`，
+#   runner 形态改由逐条判据读（`scripts/ci/ci-container-plan.mjs` 的 pipelineRunnerShapes）。
+.ci-gate-registry:
   env:
-    # 与旧版对齐：构建机上没有真实密钥，用占位值过 src/env.js 的校验。
-    # BETTER_AUTH_SECRET 必须一并注入 —— SKIP_ENV_VALIDATION 只绕过 src/env.js，
-    # 绕过不了 better-auth 自己的生产校验（缺失 → 退回 DEFAULT_SECRET 抛错 →
-    # createTRPCContext() 抛错 → 所有 authedProcedure 全灭，设置页整页读不出来）。
-    # 该值只用于构建期冒烟，不参与任何真实部署。
-    SKIP_ENV_VALIDATION: "1"
-    BETTER_AUTH_SECRET: "ci-placeholder-secret-not-for-production-use"
-    # 避免 corepack 在非交互环境下为拉取 pnpm 版本而等待输入。
-    CI: "true"
-    # ── 判据预算（vitest 的 testTimeout / hookTimeout）临时放宽 ×2 ──
-    #
-    # 业主口径：「把 CI 里测试的超时时长临时改长，避免负载红」。
-    # 它与 §11.13 / §13.6.4 那两条「不许抬预算」直接对撞，所以这一行只买一件事：
-    # **共享节点上并发跑时，一条用例不再因为「等子进程」而被判成 30s 超时**。
-    #
-    # 覆盖率 reporter 的安静档：`vitest` 的 `text` reporter 会把报告里
-    # **每一个文件**打一行，450+ 行的表本身就有 ~90KB，而平台对单次构建日志的硬上限是
-    # 102400 字节 —— 超了就只留一句 `The log length exceeds the limit(102400)`、
-    # 后面全部截断，于是这一步看起来「跑完了」而失败原因一个字都看不到。
-    # 置位后由 `vitest.config.ts` 切成 `text-summary`（几行汇总）：
-    # **逐文件明细一份没少**（它本来就在落盘的 `lcov` / `json-summary` 里）。
-    # ⚠️ 这一行是本档唯一的执行者 —— 不在任何 `script` 里（见规范 11 §11.7）。
-    COMFYAPP_QUIET_COVERAGE: "1"
-    # 本题解析器要用 `steps` 里**没有**的那几个东西（`steps` 会内联进工作区、
-    # 被 checkout 抹掉，而 `env` 是 HEAD 的事）。判据按本键解析 `.cnb.yml`：
-    #   · `PYTHON_PROBE` —— `scripts/lib/python-probe.mjs`：逐个候选打印「这个命令起不起
-    #     得来」。缺件时那几条用例走 `env` 档跳过（不会红），跳过的是哪几条只有它答得出。
-    #   · `GATES` —— 本档的 stage 名有序清单。两条被判的约束都是实测出来的：
-    #     ① `单元测试` 必须排在 `Python 可用性` 之后 —— 实测它跑到 **2h24m** 被 8640s
-    #        墙钟掐断（只留下 `timeout of 8640000ms exceeded`），而那一步**照旧会往下跑**
-    #       （缺 Python 只让它少判几格）；
-    #     ② `环境前提` 必须排在 `GitHub 判决回读` 之前 —— 它答的是「这台节点此刻能力
-    #        够不够」，排在 45m 的判决等待后面等于把结论推到最后一刻（PR 档已不装依赖，
-    #        原先「排在 Install dependencies 之前」的对象随之消失）。
-    #   · `DISABLED_GATES` —— **临时停用**的 stage 名清单（此刻是 `单元测试` /
-    #     `ESLint 零警告`，理由逐条写在那个键旁边。两者在每日档上都有同名执行者：
-    #     `每日单元测试` / `每日 ESLint 零警告`）。
-    #
-    # **`COMFYAPP_CI_DISABLED_GATES` 是「停用」这件事的执行者，不是备注。**
-    # 屏蔽一个 stage 的两半（注释掉 `.gates` 里的条目 + 从 `GATES` 摘名）**都不报错**：
-    # 前者是 YAML 注释、后者只是数组少一项，于是「暂时屏蔽」与「永久删除」在配置里
-    # 长得一模一样。这一键把它变回一句读得出来的事实，判据据此把两件事分开：
-    #   · 不在 `GATES` 里、**也**不在本清单里 ⇒ 那是删除，判据当场点名；
-    #   · 不在 `GATES` 里、但在本清单里 ⇒ 停用，判据放行、并要求条目仍在 `.gates`
-    #     里以**注释形态**留着（可 grep 回原文），否则「加回来」就没有原文可依。
-    # 恢复动作：`.gates` 里取消注释 → 把名字挪回 `GATES` → 从本清单删掉。
-    # 判据见 `tests/no-platform-ci-config.test.ts` 的「停用登记」那两条。
-    COMFYAPP_CI_PYTHON_PROBE: scripts/lib/python-probe.mjs
-    # 这一项**留在停用清单里，但理由换了**（与每日档那条决定同批核对过）：
-    #   · 当初停 `单元测试` 的理由是「宿主侧够不着 Python」—— 那条**已不成立**
-    #     （同一台节点的 `每日单元测试` 长期跑绿，`Python 可用性` / `Python 探针读数` 有读数），
-    #     本批一度把它恢复成 PR 档；
-    #   · 恢复之后撞上的是另一条**仍然成立**的决定：会自己起一堆子进程的那两档（全量单测、
-    #     `next build`）只在每天 01:37 那一跑（§13.5.21）—— 同一台机上并行 PR 会把
-    #     带超时的读数弄成不可信的红，而 `full-suite-run.mjs` 跑绿还要刷 `整档凭证`
-    #     （`.full-suite-freshness.json`）：拿一次并发下的绿去刷那张账，比不刷更坏。
-    #   · **增量那一档**曾临时安在本地推送那一跳（`check:premerge` 的
-    #     `unitTests` 段）当过渡，后来也撤了 —— 本地这一跳在共享机上的失效
-    #     形态是 forks worker 调度超时而不是用例红（实测拦下一次、隔离复跑 1116 条全绿）。
-    #     增量档一度改成 PR 上的 `受影响用例` 一格（跑增量面、不刷整档凭证、并发按
-    #     `ci-load.mjs` 收敛）；那一格连同 `固定结构用例` 现在也撤到了每日全量单测
-    #     （增量面是全量子集）。**全量**仍归 `每日单元测试`，这一格停用的理由没变。
-    # ⇒ 所以「全量单测在 PR 这一跳的执行者」不是平台，是**每日那一跑**（见上面那条）；
-    #   增量面（受影响用例）也没有 **CNB 侧**的 PR 级执行者了，由每日全量单测接住。
-    #   ⚠️ **但 GA 的 PR 侧仍跑这两格**（`.github/workflows/pr-gate.yml` 的
-    #   `affected-tests` / `fixed-structural-tests` 两个 job，每个 PR 都跑、且在判决的
-    #   `needs:` 里）—— 2026-11-02 那一撤只针对 CNB 的 stage 与本地那两个执行者，
-    #   撤档理由在 GA 的 4 核托管 runner 上**不成立**（逐条读数见规范 §13.5.41；
-    #   ISSUE #3662 出口 B）。账面上它们在门格总账的 **ga-pr 段**。
-    #   这一格在 `.gates` 里以注释形态留着（可 grep 回原文）—— 判据把「停用」与「删除」分开判。
-    # ⚠️ 这个键**保留而不删除**：它是「停用」这件事的执行者（判据见
-    # `tests/no-platform-ci-config.test.ts` 的「停用登记」那两条）。
-    # 后五格随「老轮询主列」一起退场的：执行者换成站内的
-    # `GA 回调结论回读`，原文按注释形态留在 `.gates`，要回退照旧「取消注释 → 挪回
-    # `COMFYAPP_CI_GATES` → 从本清单删」。停用 ≠ 删除，判据同上面那两条。
-    # 再停 `GitHub 镜像同步`：推送与派发
-    # 整个挪到平台池那条「GitHub 镜像同步」流水线，自托管机不再碰 github.com；
-    # 原文按注释形态留在 `.gates`，恢复动作与这五格同形。
+    # PR 档**现役** stage 的有序清单（顺序 = 配置里的执行顺序）。
+    COMFYAPP_CI_GATES: >-
+      GA 回调结论回读, 格式化提交分离, 零消费导出, schema⇄迁移等价
+    # 临时停用：登记在这里而不是删掉 —— 删了就没人回来捞那一格。
     COMFYAPP_CI_DISABLED_GATES: >-
       单元测试, ESLint 零警告, 新鲜度账, GitHub 镜像同步, GitHub 判决回读, 日志分块 1/3,
       日志分块 2/3, 日志分块 3/3, GitHub 判决判定
-    # 「换了执行者」的登记：清单里那几个**以注释形态留在 `.gates` 里**的名字
-    # （停用形态与换执行者形态在配置里长得一模一样 ⇒ 机器分不出两者），它们的执行者在这里
-    # **机器可读**地登记一次。
-    #
-    # 登记的值是**入口路径**（`scripts/xxx.cjs` / `tests/xxx.test.ts`），不是执行者自己的
-    # 定义 —— 判据 `scripts/gates/check-gate-name-executors.mjs` 去执行面（复合档条目 / 固定清单
-    # 用例 / 钩子步骤）核「这个路径真的会被跑」，**不抄第二份**（§12.12 / §12.18）。
-    # 多个入口用 `|` 分隔；每一项形如 `名字=路径`。
-    #
-    # ⚠️ 这一格**必须**与 `COMFYAPP_CI_GATES` 双向对账：清单里的每个名字要么有自己的 stage、
-    # 要么在这儿登记；而这儿登记的每个名字都要在清单里 —— 否则「执行者没了」与「换了执行者」
-    # 在配置里分不开，账面全绿 —— 这正是这一登记要堵的那一格。
-    #
-    # `格式化提交分离` / `零消费导出` 的**执行者**随 `重档静态判据` 那一格
-    # 搬到了 GA（`pr-gate.yml` 的同名 job），而它们的入口路径没有变（`ci-heavy-gates.mjs`
-    # 的 `HEAVY_GATES` 条目 → 钩子步骤）。所以这两行照旧留在这里：这里的键是**入口路径**，
-    # 不是「哪条流水线在跑它」；名字继续留在 `COMFYAPP_CI_GATES`，因为它们仍然在 PR 上
-    # 被判，只是换了一台 runner（档位注释见 `GATE_TIER_LEDGER` 的同名条目）。
-    #
-    # `schema⇄迁移等价` 是**第四行**，形状与前两行**不同**：它的执行者**不在**复合格里，
-    # 而是 GA `pr-gate.yml` 的 `typecheck-db-format` job 里那一步
-    # （`node scripts/ci/ci-run-tool.mjs vitest run tests/db-migrate-equivalence.test.ts`）。
-    # ⇒ 判据 `scripts/gates/check-gate-name-executors.mjs` 的**第四处执行面**（GA PR 门禁的
-    # `run:` 行）就是为它补的（ISSUE #3599）：另三面（复合档条目 / 固定清单用例 /
-    # 钩子步骤）一处都不在 GA，指向 GA step 的入口路径会被误判成「没有执行者」。
-    # 登记的**仍是入口路径**（那份用例文件），不是执行者自己的定义 —— 判据去执行面
-    # 核那个指针，不抄第二份（§12.12 / §12.18）。
+    # 探测入口的路径。留在这里的理由与上面三张同类：它是**判据从文本读**的登记项
+    # （`tests/no-platform-ci-config.test.ts` 取出这个值，再核它指向的文件真的在盘上 ——
+    # 缺 Python 时「跳过的是哪几条」必须点得出那一格）。⚠️ 它**不会**注入任何流水线：
+    # 本块没有引用者，运行时那侧走的是各脚本自己的默认值。
+    COMFYAPP_CI_PYTHON_PROBE: scripts/lib/python-probe.mjs
+    # 「这一格不再由本仓这条流水线判，执行者搬去了别处」那张表：值 = 执行者的入口路径。
     COMFYAPP_CI_GATES_ELSEWHERE: >-
       格式化提交分离=scripts/gates/check-reformat-only.cjs,
       零消费导出=scripts/gates/check-dead-exports.cjs,
       schema⇄迁移等价=tests/db-migrate-equivalence.test.ts
-    # 恢复动作照旧三步：`.gates` 里取消注释 → 名字挪回 `GATES` → 从本清单删掉。
-    # `ESLint 零警告` 现在的落点：它是台上唯一真的会挂满预算的静态判据
-    # （eslint 时代起一堆子进程，并行 PR 下墙钟读数不可信，§13.5.21），执行者换成
-    # GA `daily.yml` 里的 `每日 ESLint 零警告`，判据一字未改（`pnpm run lint`，同一个脚本）。
-    # ⚠️ **ISSUE #5551：全量 lint 又回到 PR 档了**（GA `pr-gate.yml` 的
-    # `typecheck-db-format` job，那一格叫 `ESLint 零警告（cnb 同款判据一字不改：…）`）。
-    # 上面「挂满预算」那句话的前提是 **eslint + `eslint-plugin-boundaries`**（按
-    # elements 表给每个文件建整棵依赖图，占规则执行时间 ~90%，#4904 的诊断读数）；
-    # `#3157` 起 lint 是 oxlint 单档，2026-12-01 本机实测 `pnpm run lint` **20s**
-    # （`18.8s on 3375 files / 8 threads`）⇒ 撤档的因果没有了，档位跟着回来。
-    # 每日档那一格**不动**：PR 档判「这个 PR 能不能合」，每日档判「今天的 master 全量健康」。
-    # 所以本清单里它仍然在（停用登记说的是「CNB 这条 PR 主列没有它」，那件事没变）。
-    # 当初给恢复动作立的**两条条件**，到这一批都成立，逐条给出处：
-    #
-    # 当初给恢复动作立的**两条条件**均已成立，机制照旧有效：CP936 转码层
-    # （`scripts/ci/ci-cp936-exit.mjs`）解决了平台日志中文不可读的那一跳；带这层的格
-    # （`ESLint 零警告` / `单元测试`）`script` 都带这层。`重档静态判据` 整格搬到 GA
-    # （Linux runner，没有 CP936 这一层的问题），不再是这里的例子。
-    # 后又随薄化整格搬到 GA `pr-gate.yml`（见 `.gates` 顶部归属表）。
-    # 同一族的事实在 §13.5.25 又出现一次：本地钩子的 A/B/C/D 四档这一批整体
-    # 挪到平台，走的也不是「停用/恢复」那套，而是「步骤留在钩子里当注册表、由档位决定
-    # 谁执行」—— 因为 `check-gate-executors.cjs` 不认 `.cnb.yml` 是执行者。
-    #
-    # ⚠️ `浏览器安装` / `E2E 关键流程` 也曾在这份清单里（节点一次取不回那 120 MiB），
-    # 后按恢复动作加回来了 —— 恢复的依据不是「节点网络修好了」，而是**取法换掉了**
-    # （分片自取：片长自适应、断了从已落盘的字节接着来），读数与判读见规范
-    # §13.5.3.5 ⑩ 与 `.gates` 里那两段注释。
-    # `GitHub 判决回读` / `日志分块 ×3` / `GitHub 判决判定` 五格停用（原文按注释形态
-    # 留在 `.gates`，恢复动作见那一段），换成 `GA 回调结论回读` —— 站内读 GA 送回
-    # commit-statuses 的结论，双写消失、承重仍在 `pull_request` build 的退码上
-    # （§13.6「PR 跑绿才合并」）。
-    # 同日再撤 `GitHub 镜像同步`：自托管节点到 github.com 的出网不稳，推送与派发
-    # 整个挪到平台池那条同名流水线（另一条出网路径），本档此后只剩
-    # 「平台读数 + 站内回读判决」两类。自托管机一台都不碰 github.com；
-    # 「后续流程走不通」由 `GA 回调结论回读` 的 fail-closed（没终态 / 超时 ⇒ 判红）兜住。
-    # `schema⇄迁移等价`（ISSUE #3599）：版本化迁移（`drizzle/`）与 `schema.ts` 必须是
-    # 同一份形状（表集合 / 逐表逐列 / 索引集合）。漂开了不报错，只在某处业务写入时炸；
-    # #3565 的现场是 migrate 侧少一张表 / 十列 / 一个索引，在 master 上活了两周，
-    # 暴露通道只剩次日 01:37 的全量单测（#3052 之后增量面也撤到了每日档）。
-    # ⇒ 这一类红是**确定性**的（结论只由这份树决定，与负载无关），三条门槛评过 ⇒ 进 PR 档
-    # （§13.5.30 的裁决与逐条读数见 `docs/standards/13-提交与-code-review.md` §13.5.40）。
-    # 执行者是 GA `pr-gate.yml` 的 `typecheck-db-format` job 里那一步（落在**已经装好
-    # 依赖**的那一格里，不新增一次 `pnpm install`，也不新增一个 job ⇒ PR 关键路径不变）。
-    # 判据本体是 `tests/db-migrate-equivalence.test.ts`（这件事的**唯一**判据）。
-    # 恢复动作：名字从这份清单摘掉 → 从 `COMFYAPP_CI_GATES_ELSEWHERE` 删掉那一行 →
-    # 删掉 GA 那一步 → 从 `GATE_TIER_LEDGER` 的 PR 段删掉同名条目。
-    #
-    # ⚠️ **`ESLint 零警告` 不在上面这份清单、也不在下面的 `ELSEWHERE` 里**（ISSUE #5551）：
-    # 它的执行者是 GA `pr-gate.yml` 的 `typecheck-db-format` job 里那一格，
-    # 而这份 `COMFYAPP_CI_GATES` 登记的是**这一条 pull_request build 自己的 stage** ——
-    # 本站 PR 主列自 #3378 起只剩「站内回读 GA 结论 + 红了立案」。
-    # 它的档位归属（`ga-pr`）与「每日档仍有一格」两条一起登记在
-    # `tests/no-platform-ci-config.test.ts` 的 `GATE_TIER_LEDGER`，那里是唯一出处。
-    COMFYAPP_CI_GATES: >-
-      GA 回调结论回读, 格式化提交分离, 零消费导出, schema⇄迁移等价
-    # master 合并复核那条流水线（push 档）自己的 stage 清单 —— 第三份，按档登记。
-    # master 合并复核那条流水线（push 档）自己的 stage 清单 —— 第三份，按档登记。
-    # 这一档是「树级校验档」：判的是**合并后的树**一致不一致、这次运行的事实是什么，
-    # 不是「这次改动能不能过」（那由 PR 档判），也不是「今天的 master 全量健康」
-    # （那由每日档判）。撤进来的那几格入口与旗标一字未改，只是换了档位；
-    # `API 文档生成与自检` / `覆盖率上报` 的执行者自 #3504 起也迁到了 GA
-    # （`.github/workflows/daily.yml` 的同名 step）；CNB 不再登记「每日清单」，
-    # 「每天跑什么」的全部账都在 GA 侧那份文件里（见下面那段）。
-    # 名字在这儿 = 那一格必须一字不差地出现在 `master 合并复核` 流水线里（判据
-    # `tests/no-platform-ci-config.test.ts` 双向核对：缺一格红、多一格红）。
-    #
-    # `GitHub master 镜像` 原是这一档的出口动作（把 master 推到 GitHub 镜像仓，那边
-    # schedule 才跑得到新树）。现在它按 PR 出口同形挪成 `push` 事件下的第二条平台池
-    # 流水线（另一条出网路径、退码生效），不再占 `master 合并复核` 主列的格 ——
-    # 这份清单只登记主列，逐格判据双向核对（§13.5.33.3）。
-    # `push 失败立案` 不在这一份里：它是 `endStages`（红也要跑的段），不是 `stages`
-    # 里的一格 —— 内联在下面 `GitHub master 镜像（平台池）` 那条流水线的 `endStages`。
-    # ── 「每天跑什么」的执行者自 #3504 起全部在 GA ──────────────────────────
-    #
-    # 定时档的执行者已从这台机迁到 GitHub Actions，且**连构建执行一并迁了**（#3504）：
-    # CNB 侧不再登记每日清单（`COMFYAPP_CI_DAILY_GATES` 随构建执行一并退役）：
-    # 全量单测 / 生产构建 / 全量E2E / ESLint / 浏览器 / API 文档 / 新鲜度账 / 覆盖率
-    # 的执行者是 `.github/workflows/daily.yml`（schedule 每天 01:37 北京时间 +
-    # `workflow_dispatch` 手动口）；单跑三档是 `oneshot-build.yml` / `oneshot-e2e.yml` /
-    # `oneshot-unit.yml`，桌包是 `package-desktop.yml`。CNB 的手动 / API 触发口
-    # 只把按下那一刻的 master HEAD 派发过去（本文件末尾那批「GA 派发」触发口）。
-    #
-    # `FRESHNESS_TRACKS` 三档的 `ciStage` 豁免随之换锚：执行者核对面从这份清单
-    # 改为 GA `daily.yml` 的 step 名（判据 `tests/daily-tracks.test.ts`）——
-    # 「本地不拦 ⇄ 平台真有人跑」的等式不变，只是执行面的落点换了仓库与文件。
-    #
-    # `TEMP` / `TMP` / `PLAYWRIGHT_BROWSERS_PATH` 三行随之退役：它们是给自托管节点的
-    # 构建落点（判据 `tests/ci-dev-drive-root.test.ts` 的对象），构建不在本机跑之后
-    # 没有消费者，判据同步退役。
-
-    # ── 判决行的颜色：平台日志页那一屏也要带色──────────────────────
-    #
-    # 为什么**不是** `FORCE_COLOR`：那枚是全生态共识旗标，chalk / picocolors / oxfmt 的
-    # anstyle 都读它 —— 挂上之后被聚合档**捕获后解析**的那份子进程输出会开始带色号，
-    # 而 `lastLine()` / `looksSkipped()` / 90 字压缩三处都会把色号算进内容
-    # （§13.5.29.1 那条边界写明的后果）。所以这枚只被本仓那一层认
-    # （`scripts/ci/ci-log.mjs` 的 `colorEnabled()`），第三方读不到它 ⇒ 子进程那一路
-    # 天然仍是干净文本。
-    #
-    # 为什么写在这**一级**：它说的是「这台节点的日志页会渲染色号」，那是宿主的属性、
-    # 不是某一格的属性 —— 写在某一格里，其余各格的判决行照旧全灰（同一族坑见上面
-    # 「落点」那段：作用面跨格却写在格内 = 装好了，探不到）。
-    #
-    # ⚠️ 它压不过 `NO_COLOR`：`colorEnabled()` 里 `NO_COLOR` 仍是一票否决；`0` 按关算。
-    # 当场读数：绿跑的 stage 正文里只有平台自己的 `Runner` / `Finished` 前缀带 ANSI，
-    # 我们的 `[ok]` / `[skip]` 无色。
-    COMFYAPP_CI_COLOR: "1"
 
 # 门禁清单。
 # ⚠️ 它**没有**「清单逐条核对」那类判据捧着 —— 那类判据随旧版 `.cnb.yml` 一并删除
@@ -499,14 +216,14 @@
 # 的文件头；口径与边界见规范 §13.5.18。
 # ── 锁按**触发类**分：`push` / `daily` / 单跑三档各一把 ────────────────────────
 #
-# `.common` 那条 `lock.key: pr-$CNB_PULL_REQUEST_IID` 的理由写在它自己的头注里：
+# 主列那把 `.lock-pr`（`lock.key: pr-$CNB_PULL_REQUEST_IID`）的理由写在它自己的头注里：
 # 平台默认 key 含 `CNB_BRANCH`，而合并类事件上它是**目标分支** ⇒ 全仓 PR 共用一把锁、
 # 并行 PR 互相掐停）。PR 那一半今天照旧成立，这里一字未动。坏下来的是它**多出来的那半句**：
 # `CNB_PULL_REQUEST_IID` 在非 PR 事件上没有值 ⇒ 所有非 PR 流水线落回同一把字面 `pr-`，
 # 而写下那句前提时全档只有**一条**非 PR 流水线（`master 合并复核`），
 # 所以「不带分支名也不丢语义」当时是真的。
 #
-# 后来加的两批都用了 `<<: *common`，那句前提就没人回来改了：每日档三条触发口
+# 后来加的两批都吃了同一份流水线模板，那句前提就没人回来改了：每日档三条触发口
 # （定时 / 手点 / API）+ 单跑口六条 ⇒ **九条**非 PR 流水线共用一把 `pr-`。
 # 后果是当场取到的读数，不是推演：一次 master push 掐掉了前 9 格全绿的每日档
 # 最后一格（cancel，与 push 的 `createTime` 仅差 3 秒）；一次按需复验跑到第 244 秒
@@ -543,6 +260,16 @@
 # `resolveLockKey()` 一族 —— 按事件把每条流水线的**有效 key** 代出来，判
 # 「同类的 key 相同、异类的 key 相异、任何一条都不与 `pr-<iid>` 撞」，
 # 并逐条带坏形态的反向复算（含「有人忘了写覆盖 ⇒ 退回 `pr-`」那一种）。
+# ⚠️ 这两把 **PR 档的锁原先住在 `.common: &common` 锚点里**，而那份模板今天零引用
+#   （`<<: *common` 非注释行 0 处）—— 主列迁平台池后每条流水线都自带形态，模板只剩惰性的
+#   key 定义。把它们显式开成锚点，是为了让「哪一条用哪把锁」在盘上只有**引用**这一种读法：
+#   不再存在「没写 lock 就退回某个模板」这条静默通路（判据 R1 的那一形）。
+.lock-pr: &lock_pr
+  key: pr-$CNB_PULL_REQUEST_IID
+  cancel-in-progress: true
+.lock-mirror-pr: &lock_mirror_pr
+  key: mirror-pr-$CNB_PULL_REQUEST_IID
+  cancel-in-progress: true
 .lock-push-mirror: &lock_push_mirror
   key: mirror-push
   cancel-in-progress: true
@@ -1439,10 +1166,10 @@
   #
   # ── 形态：能机械导出的就与 PR 那条共用，不导出的一字不差地写清楚 ─────────
   #
-  # · `<<: *common` —— runner / lock / env 与另外两条流水线**同一份锚点**。
-  #   尤其 `runner.namespace: group` + `tags`：漏掉它这条会静默回落到计费的平台池，
-  #   而定时任务是一天一条、**不会有人盯着**的那一类（形态判据见
-  #   `tests/no-platform-ci-config.test.ts`：三条流水线的 `<<: *anchor` 引用数必须是 3）。
+  # · `<<: *ga_dispatch` —— runner / docker / imports 与其余派发口**同一份锚点**；锁各条自己引用
+  #   （`*lock_daily` 等）。尤其锁：漏写 `lock:` 就落平台默认 key（分支名-流水线名），
+  #   而定时任务是一天一条、**不会有人盯着**的那一类（锁形态与每条的引用关系由
+  #   `tests/no-platform-ci-config.test.ts` 的 `pipelineLockAssignments()` 逐条判，不写死条数）。
   # · 定时重档不在本机：定时档的执行者已从这台机迁到 GitHub Actions。
   #   本机 `master:` 只有 `pull_request` / `push` 与 GA 派发触发口，**不挂 `crontab:`**；
   #   每日定时档在镜像仓 `.github/workflows/daily.yml`（`schedule` + `workflow_dispatch`）。
@@ -1506,9 +1233,7 @@ master:
         build:
           dockerfile: .cnb/ci-image/Dockerfile
           versionBy: .cnb/ci-image/Dockerfile
-      lock:
-        key: pr-$CNB_PULL_REQUEST_IID
-        cancel-in-progress: true
+      lock: *lock_pr
       stages: *gates
       endStages:
         - name: PR 失败立案
@@ -1543,7 +1268,7 @@ master:
       # 出勤读数才不断档。
       runner:
         # 平台池 = 云托管 Linux 节点（不写 namespace: group 就是它；主列的 runnerShape
-        # 判据仍按 `.common` 锚点读，不受这一条影响）。
+        # 形态判据逐条读每一条自己声明的 runner，不再看任何共享模板）。
         tags:
           - cnb:arch:amd64
         # 这一格是网络 IO 动作（git 探活 / 推送 / LFS / 派发），CPU 密集部分只有
@@ -1558,9 +1283,7 @@ master:
         build:
           dockerfile: .cnb/ci-image/Dockerfile
           versionBy: .cnb/ci-image/Dockerfile
-      lock:
-        key: mirror-pr-$CNB_PULL_REQUEST_IID
-        cancel-in-progress: true
+      lock: *lock_mirror_pr
       imports:
         - https://cnb.cool/moon-read/GITHUB_MIRROR_TOKEN/-/blob/main/envs.yml
       stages:

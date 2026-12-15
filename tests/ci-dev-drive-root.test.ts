@@ -46,21 +46,27 @@ function unquote(raw: string): string {
 }
 
 /**
- * `.cnb.yml` 的**流水线级** env（`.common` 锚点里那个 `env:`）的键值表。认「流水线级」而不是「第一个
- * `env:`」：文件里有两种 —— 流水线级（缩进 2 层，键在第 4 列）与**格级**（缩进 4 层，键在第 6 列），
- * 格级只对那一格可见，而这一组变量要的是**每一格都看到**；认错层就等于给格级 env 背书。
+ * `.cnb.yml` 里那份**门禁台账**的 `env:` 键值表。
+ *
+ * 前身是 `.common: &common`（自托管时代的流水线模板）。那个锚点今天零引用，模板里的
+ * `runner` / `lock` / `retries` 与六个 env 键**从未落到任何流水线上**，于是它只剩下一个
+ * 真实作用：那几张名单是判据从文件文本里读的登记项。配置因此被改写成 `.ci-gate-registry`
+ * （一条明确的「不是流水线模板、也没有引用者」的台账块），这里跟着换定位。
+ *
+ * 认「块内 `env:`」而不是「第一个 `env:`」：文件里还有**格级** env（缩进更深，只对那一格
+ * 可见），认错层就等于给格级 env 背书。
  */
 function pipelineEnv(text: string): Record<string, string> {
   const lines = text.split(/\r?\n/);
-  const start = lines.findIndex((l) => /^\.common:\s*&common\s*$/.test(l));
+  const start = lines.findIndex((l) => l.startsWith(".ci-gate-registry:"));
   if (start === -1) {
     return {};
   }
   const out: Record<string, string> = {};
   let inEnv = false;
   for (const line of lines.slice(start + 1)) {
-    /* 出了 `.common` 块（顶层键）就收工。 */
-    if (/^\S/.test(line)) {
+    /* 出了台账块（下一个顶层键）就收工。 */
+    if (/^\S/.test(line) && line.trim() !== "") {
       break;
     }
     if (/^ {2}env:\s*$/.test(line)) {
