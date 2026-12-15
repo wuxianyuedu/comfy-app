@@ -4,6 +4,8 @@
  * 读数：2026-12-10 根目录 `--type-aware` 探针实测 **1509 处 / 550 份**，不是估读。
  * 2026-12-14：拆 `comfyui/raw-overrides.ts` 四份时清掉 9 处 / 1 份（`inp?.widget` 那一族在
  * `RawUiNode.inputs` 上恒非空 —— 索引访问的 `?.` 留在用到 `inputs[i]` 的那一处）。
+ * 2026-12-15：拆 `workshop/generation-client.ts` 时清掉 14 处（`detail?.` 那一族 —— tRPC 的
+ * 详情查询按类型恒非空，`?? null` 的兜底与 `?.` 一并去掉；`taskType` 的空串回落改成显式判空）。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -93,7 +95,6 @@ export const stock = {
   "src/lib/workshop/draft-store.ts": 4,
   "src/lib/workshop/draft-sync-shared.ts": 1,
   "src/lib/workshop/generation-api-client.ts": 1,
-  "src/lib/workshop/generation-client.ts": 14,
   "src/lib/workshop/localization-state.ts": 1,
   "src/lib/workshop/media-source.server.ts": 1,
   "src/lib/workshop/reference-loader-plan.ts": 1,

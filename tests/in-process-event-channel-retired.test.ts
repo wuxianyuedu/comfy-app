@@ -31,7 +31,7 @@ const CHAIN = CHANNEL_RETIRE_FACE;
 const READ_FILES = [
   ...CHAIN,
   "src/lib/core/repository-task.ts",
-  "src/lib/workshop/generation-client.ts",
+  "src/lib/workshop/generation-client-stream.ts",
   "src/app/api/tasks/[id]/stream/route.ts",
 ];
 
@@ -110,7 +110,9 @@ describe("首帧这一跳改读 DB（进程内订阅的最后一个消费者）"
 });
 
 describe("客户端解析器不留只有一半宿主能收到的帧", () => {
-  const client = src("src/lib/workshop/generation-client.ts");
+  /* 帧解析在 `generation-client-stream.ts`（`watchTask` 随 #6444 的拆件搬过去；入口只剩转出）。
+   * 读的是**持有解析代码的那一份**，不是旧路径 —— 反向断言读空文件会恒真。 */
+  const client = src("src/lib/workshop/generation-client-stream.ts");
 
   it("没有 done / error / progress 帧分支：流路由只发 log 与 state", () => {
     expect(client).not.toMatch(/type === "done"/);

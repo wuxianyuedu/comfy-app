@@ -1970,6 +1970,16 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
   只去掉 TS 已证明恒真的 `?.` / `null` 判；`mapInputSlotToWidgetSlot` 里的
   `inputs[i]?.widget` **保留** —— `noUncheckedIndexedAccess` 下索引访问确实可能是 `undefined`。
 
+**清账进度（2026-12-15，第十六刀：拆 `workshop/generation-client.ts` 638 → 三份 + 入口）**：
+
+- `generation-client-task.ts`（109 行）：本地任务的提交 / 取消 / 快照；`-workflow-input.ts`
+  （232 行）：封装载荷组装；`-stream.ts`（322 行）：SSE 观察与看门狗；入口 53 行只留转出。
+- 清账：`max-lines` 1 份、`max-depth` 1 处（`progressNodeOf`）、`no-unnecessary-condition` 14 处
+  （详情查询按类型恒非空，`detail?.x ?? null` 的 `?.` 与 `??` 一起删；`taskType` 的空串回落
+  改显式 `=== ""`）。判据文案未改。
+- 客户端日志口（`console.info`）随 `watchTask` 搬进 `-stream.ts`：`no-console` 台账与
+  `tests/single-logger-channel.test.ts` 的 `CLIENT_ONLY` 都按新路径登记，处数不变。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
