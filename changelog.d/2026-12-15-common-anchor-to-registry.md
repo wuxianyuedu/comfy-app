@@ -3,8 +3,8 @@
 `.cnb.yml` 的 `.common` 流水线模板降级为明确的门禁台账；锁改为逐条显式引用。
 
 - 那个锚点今天**零引用**（`<<: *common` 非注释行 0 处），它里面的 `runner`（自托管 `namespace: group`
-  + `tags: [win]`）、`lock`、`retries` 与六个 env 键**从未落到任何流水线上**。继续留在配置里的
-  唯一效果是骗读配置的人 —— 而已经有判据被它骗了（容器计划的 runner 读数，见同日另一碎片）。
+  - `tags: [win]`）、`lock`、`retries` 与六个 env 键**从未落到任何流水线上**。继续留在配置里的
+    唯一效果是骗读配置的人 —— 而已经有判据被它骗了（容器计划的 runner 读数，见同日另一碎片）。
 - 块名改为 `.ci-gate-registry`，只保留**确实被判据从文本读取**的登记项（`COMFYAPP_CI_GATES` /
   `COMFYAPP_CI_DISABLED_GATES` / `COMFYAPP_CI_GATES_ELSEWHERE` / `COMFYAPP_CI_PYTHON_PROBE`），
   并在头注写明「没有任何 `<<:` 引用它，也不该有」。惰性的那几件删除。
