@@ -584,6 +584,9 @@
 .lock-ga-logs: &lock_ga_logs
   key: ga-logs-on-demand
   cancel-in-progress: true
+.lock-ann-probe: &lock_ann_probe
+  key: ann-probe-on-demand
+  cancel-in-progress: true
 .ga-dispatch: &ga_dispatch
   # 「GA 派发」触发口共用的平台池形态（runner / docker / imports），#3504 起。
   # 平台池 = 云托管 Linux 节点（不写 namespace: group 就是它）；派发是网络 IO 动作，
