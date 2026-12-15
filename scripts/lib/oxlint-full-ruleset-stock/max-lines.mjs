@@ -6,6 +6,8 @@
  * 2026-12-15：拆 `workshop/generation-client.ts`（638 → 53 行）再清 1 份，余 279 份。
  * 2026-12-15：拆 `comfyui/workflow-subgraph-parse-graph.ts`（678 → 边界事实 223 行 + 图构建
  * 570 行）再清 1 份，余 278 份。
+ * 2026-12-15：拆 `studio/workflow-library/WorkflowLibraryList.tsx`（776 → 425 / 254 / 136 行）
+ * 再清 1 份，余 277 份。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -124,7 +126,6 @@ export const stock = {
   "src/components/studio/workflow-library/CustomNodesSettings/hooks/use-custom-nodes-settings.test.ts": 1,
   "src/components/studio/workflow-library/WorkflowLibraryLayout.test.tsx": 1,
   "src/components/studio/workflow-library/WorkflowLibraryList.test.tsx": 1,
-  "src/components/studio/workflow-library/WorkflowLibraryList.tsx": 1,
   "src/components/studio/workflow-library/hooks/use-workflow-actions.ts": 1,
   "src/components/studio/workflow-library/hooks/use-workflow-library-detail.ts": 1,
   "src/components/studio/workflow-library/hooks/use-workflow-library.ts": 1,

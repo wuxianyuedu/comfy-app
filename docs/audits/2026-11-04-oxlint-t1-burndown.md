@@ -1990,6 +1990,18 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 - `_meta` 这一处不留豁免：写侧用常量键 `Object.assign`、读侧走本地 `titleByNode` 表 ——
   官方 wire 键照写，规则面也不留带下划线的标识符。
 
+**清账进度（2026-12-15，第十八刀：拆 `studio/workflow-library/WorkflowLibraryList.tsx` 776 → 三份）**：
+
+- `workflow-library-list-state.ts`（136 行）：storage 键与读回纯函数 + `useWorkflowListUiState`
+  controller；`WorkflowLibraryListParts.tsx`（254 行）：工具栏 / 网格 / 树行 / 树键盘导航四个
+  呈现件；主文件（425 行）：入口组件本身（行数据装配、虚拟滚动、拖拽、两种排布取舍）。
+- 清账：`max-lines` 1 份、`curly` 11 处（拆后三份都 ≤400 行，加花括号不再撞 R5 收缩棘轮）、
+  `no-unnecessary-condition` 3 处（`taskType` 恒为 `string` 的两处 `??` 兜底、`fileErr` 有
+  `= null` 默认值后多余的那处 `!== undefined`）。
+- 顺带：`function-component-definition` 4 处改成 `const X = ({…}) => {…}`（与先拆出的呈现件同形）；
+  `filename-case` 1 处按既有裁决登记（`WorkflowLibraryListParts.tsx` 的 R1 要 PascalCase、
+  `filename-case` 要 kebab，两条在组件文件上互斥）。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
