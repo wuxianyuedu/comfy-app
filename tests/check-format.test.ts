@@ -102,7 +102,9 @@ function oxfmtCheckPackageJson(content: string): { out: string; status: number |
     encoding: "utf8",
   });
   rmSync(dir, { force: true, recursive: true });
-  return { out: `${r.stdout ?? ""}${r.stderr ?? ""}`.trim(), status: r.status };
+  /* `encoding: "utf8"` ⇒ 两条流按类型就是 `string`（`?? ""` 会被
+   * `typescript/no-unnecessary-condition` 判多余，CI 的 `--type-aware` 那一档会红）。 */
+  return { out: `${r.stdout}${r.stderr}`.trim(), status: r.status };
 }
 
 it("夹具边界标记 package.json 自身合规（否则全库档被夹具绊倒）", () => {
