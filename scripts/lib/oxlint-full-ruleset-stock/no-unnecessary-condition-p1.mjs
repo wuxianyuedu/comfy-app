@@ -5,6 +5,8 @@
  * 2026-12-15：拆 `workflow-library/WorkflowLibraryList.tsx` 三份时清掉 3 处（`taskType` 恒为
  * `string` 的两处 `??` 兜底、`fileErr` 有 `= null` 默认值后多余的一处 `!== undefined`），
  * 余 **1001 处 / 376 份**。
+ * 2026-12-15：拆 `studio/queue/hooks/use-queue-monitor.ts` 四份时清掉 2 处（两份 React Query 的
+ * `dataUpdatedAt ?? 0` —— v5 的类型已是非空 `number`，`??` 是死分支），余 **999 处 / 375 份**。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -330,7 +332,6 @@ export const stock = {
   "src/components/studio/queue/QueueMonitorParts.tsx": 2,
   "src/components/studio/queue/hooks/use-queue-model-tree.ts": 2,
   "src/components/studio/queue/hooks/use-queue-monitor.test.ts": 3,
-  "src/components/studio/queue/hooks/use-queue-monitor.ts": 2,
   "src/components/studio/reference-library/hooks/use-reference-library.ts": 2,
   "src/components/studio/research/ResearchLibraryView.tsx": 2,
   "src/components/studio/styles/StyleLibrary.test.tsx": 2,

@@ -2020,6 +2020,14 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
   去前导下划线）、`no-unnecessary-condition` 4 处（`found.port !== undefined`、两处
   `smi?.usedMiB === null`；`settings.comfyuiPath?.trim()` 是设置文件的 null 防御，留守卫 + 行内理由）。
 
+**清账进度（2026-12-15，第二十一刀：拆 `studio/queue/hooks/use-queue-monitor.ts` 800 → 四份）**：
+
+- `use-queue-monitor-types.ts`（113 行）：契约层（分页常量 / 状态筛选映射 / 两份形状）；
+  `use-queue-batch-actions.ts`（138 行）：勾选与三条批量通道；`use-queue-aux-actions.ts`
+  （184 行）：单条辅助动作；主文件（424 行）：列表查询 + 统计 + controller 拼装。
+- 清账：`max-lines` 1 份、`curly` 15 处（拆后最大一份 424 行，`--fix` 加花括号不再撞 R5）、
+  `no-unnecessary-condition` 2 处（两份 `dataUpdatedAt ?? 0` —— v5 类型已是非空 `number`）。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
