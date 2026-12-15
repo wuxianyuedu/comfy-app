@@ -8,6 +8,7 @@ import { isRecord } from "~/lib/is-record";
 import { BUILTIN_CHARACTERS } from "./builtin-characters";
 import type { CAMERA_MOVE_IDS } from "./builtin-camera-moves";
 import type { COMPOSITION_IDS } from "./builtin-compositions";
+import type { LINE_STYLE_IDS } from "./builtin-line-styles";
 
 export type DraftPatch = {
   /** 追加一个内置角色（已存在同 id 则不重复）。 */
@@ -17,6 +18,8 @@ export type DraftPatch = {
   cameraMoveRef?: (typeof CAMERA_MOVE_IDS)[number];
   /** 给所有已有机位的镜头套构图模板（L3）。 */
   composition?: (typeof COMPOSITION_IDS)[number];
+  /** 线稿样式预设（L3）：写进 render.lineStyle.presetRef。 */
+  lineStylePreset?: (typeof LINE_STYLE_IDS)[number];
   paletteRef?: string;
   skyRef?: string;
 };
@@ -86,6 +89,9 @@ export function patchContractDraft(text: string, patch: DraftPatch): DraftPatchR
     if (applied === 0) {
       return { error: "没有带机位的镜头可套模板（先给镜头补 cameraSpec）", text };
     }
+  }
+  if (patch.lineStylePreset !== undefined) {
+    render.lineStyle = { presetRef: patch.lineStylePreset };
   }
   next.render = render;
   return { error: null, text: JSON.stringify(next, null, 2) };
