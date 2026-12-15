@@ -119,3 +119,48 @@ export function planCodeFilmCompose(
       : slices.reduce((sum, slice) => sum + slice.durationSec, 0);
   return { issues: [], plan: { expectedDurationSec, slices } };
 }
+
+/** 合成转场计划（L3 剪辑节奏）：把 `timeline.cuts` 换算成 xfade 可用的参数。
+ *
+ *  offset = 前面各切片时长之和 - 前面各转场时长之和（xfade 的 offset 是**转场开始时刻**）。
+ *  `hard` 的 duration 记 0（执行侧对 0 时长边界保持硬切/直接拼接）。
+ */
+export type ComposeTransition = {
+  /** 时长（秒）；hard = 0。 */
+  duration: number;
+  kind: "hard" | "dissolve" | "fade_black";
+  /** 转场开始时刻（秒，相对成片）。 */
+  offset: number;
+};
+
+export function planComposeTransitions(
+  plan: ComposePlan,
+  cuts: ReadonlyArray<{
+    atFrame: number;
+    duration?: number;
+    kind: "hard" | "dissolve" | "fade_black";
+  }>,
+  fps: number,
+): Array<ComposeTransition> {
+  const transitions: Array<ComposeTransition> = [];
+  let elapsed = 0;
+  let priorTransitions = 0;
+  for (let i = 0; i < plan.slices.length - 1; i += 1) {
+    const slice = plan.slices[i];
+    if (slice === undefined) {
+      break;
+    }
+    elapsed += slice.durationSec;
+    const boundary = Math.round(elapsed * fps);
+    const cut = cuts.find((item) => item.atFrame === boundary);
+    const kind = cut?.kind ?? "hard";
+    const duration = kind === "hard" ? 0 : (cut?.duration ?? 0);
+    transitions.push({
+      duration,
+      kind,
+      offset: Math.max(0, elapsed - priorTransitions - duration),
+    });
+    priorTransitions += duration;
+  }
+  return transitions;
+}
