@@ -21,6 +21,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 
+import { SidebarRowClose } from "~/components/studio/SidebarRowClose";
 import {
   Sidebar,
   SidebarContent,
@@ -73,6 +74,34 @@ function renderRail() {
   };
 }
 
+/** 渲染「一行 + 它自己的 ✕」：`group` 决定挂哪个行级悬停组（普通行 / 项目分组行）。 */
+function renderRowWithClose(group: "menu-item" | "row"): HTMLElement | null {
+  render(
+    <SidebarProvider>
+      <Sidebar collapsible="icon">
+        <SidebarContent data-rail-overflow="visible">
+          <SidebarGroup>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <span>行一</span>
+                  <SidebarRowClose
+                    group={group === "row" ? "row" : undefined}
+                    label="行一"
+                    onClose={() => undefined}
+                  />
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        </SidebarContent>
+        <SidebarRail />
+      </Sidebar>
+    </SidebarProvider>,
+  );
+  return document.querySelector<HTMLElement>('[data-sidebar="menu-action"]');
+}
+
 describe("图标轨的轨外关闭钮可达（ISSUE #6282）", () => {
   it("① 声明了 data-rail-overflow=visible 的列在图标档不裁切（否则 ✕ 整块被裁掉）", () => {
     const { content } = renderRail();
@@ -120,5 +149,28 @@ describe("图标轨的轨外关闭钮可达（ISSUE #6282）", () => {
     expect(li?.className).toContain("group/menu-item");
     expect(container?.className).not.toContain("group/menu-item");
     expect(container?.className).toContain("group/menu-column");
+  });
+
+  /**
+   * ⑤ ✕ 的浮现**只认本行**（ISSUE #6753）。
+   *
+   * 现场：折叠轨上悬停 `工作流` 那一行，`工作流` 与 `工作流库` 两行的 ✕ 同时亮 ——
+   * 因为 ✕ 上挂着列级组 `group-hover/menu-column`（#6282 为解决「指针从行移向 ✕ 时
+   * 行级悬停断了」加的），它表达的是「指针在这一列里」，于是整列一起亮。
+   * 撤掉之后靠「✕ 是本行 li 的后代 ⇒ 祖先悬停成立」+「✕ 自己的 `hover:` 兜底」两件事
+   * 撑住 #6282 那一档，所以这里两个方向都要钉：本行组在、列级组不在。
+   */
+  it("⑤ ✕ 的浮现只认本行：行级组在、列级组不在（否则整列一起亮）", () => {
+    for (const group of ["menu-item", "row"] as const) {
+      const close = renderRowWithClose(group);
+      expect(close, `group=${group} 没渲染出关闭钮`).not.toBeNull();
+      expect(close?.className).toContain(`group-hover/${group}:opacity-100`);
+      /* 兜底那一半：`opacity-0` 不影响命中测试（`pointer-events` 一直开着），
+         所以指针落到 ✕ 自己身上也能把它留住 —— #6282 的「刚亮就被自己关掉」。 */
+      expect(close?.className).toContain("hover:opacity-100");
+      /* 反向：列级组就是 #6753 的现场，不许加回来。 */
+      expect(close?.className).not.toContain("group-hover/menu-column");
+      cleanup();
+    }
   });
 });
