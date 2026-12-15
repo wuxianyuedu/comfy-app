@@ -1,66 +1,34 @@
 "use client";
 
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type DragEventHandler,
-  type KeyboardEvent,
-} from "react";
+import { useEffect, useMemo, useRef, type DragEventHandler, type KeyboardEvent } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 
-import { LayoutGrid, List } from "lucide-react";
 import {
-  deriveFormatFlags,
-  sourceOf,
   storageUsageByLocation,
   type PendingRow,
   type WorkflowRow,
 } from "./workflow-library-config";
 
-import { Button } from "~/components/ui/button";
-
-import { SelectChip } from "~/components/ui/select-chip";
-import { TruncatedText } from "~/components/ui/truncated-text";
-import { stickyTreeHeaderClass } from "~/components/ui/tree-rows";
-
-import { readStorageItem, writeStorageItem } from "~/lib/browser-storage";
-import { isKeyIn } from "~/lib/keyboard";
 import { WorkflowListItem } from "./WorkflowListItem";
 import { WorkflowBatchBar } from "./WorkflowBatchBar";
 import { WorkflowListHeader } from "./WorkflowListHeader";
 import { WorkflowListStates } from "./WorkflowListStates";
+import {
+  handleTreeKeyDown,
+  WorkflowGridView,
+  WorkflowListToolbar,
+  WorkflowTreeBranchRow,
+} from "./WorkflowLibraryListParts";
+import { useWorkflowListUiState } from "./workflow-library-list-state";
 import type { WorkflowBatchController } from "./hooks/use-workflow-batch";
-import { cn } from "~/lib/utils";
-import { omitKey } from "~/lib/omit-key";
-import {
-  buildWorkflowTree,
-  leafCount,
-  WORKFLOW_TREE_LAYOUTS,
-  type WorkflowTreeLayoutId,
-  type WorkflowTreeNode,
-} from "./workflow-tree";
-import {
-  pickWorkflowItem,
-  readStoredView,
-  VIEW_TAB_STORAGE_KEY,
-  type WorkflowTreeViewId,
-} from "./workflow-library-views";
+import { buildWorkflowTree, type WorkflowTreeNode } from "./workflow-tree";
+import { pickWorkflowItem, type WorkflowTreeViewId } from "./workflow-library-views";
 import {
   WorkflowPendingPane,
   WorkflowRowSection,
   WorkflowViewPane,
   WorkflowViewTabs,
 } from "./WorkflowQuickAccess";
-
-/** 布局偏好的本地持久化键（写不进就退化为会话内记忆，不致命）。 */
-const LAYOUT_STORAGE_KEY = "comfyapp:workflow-library:tree-layout";
-
-function readStoredLayout(): WorkflowTreeLayoutId {
-  const raw = readStorageItem(LAYOUT_STORAGE_KEY);
-  return WORKFLOW_TREE_LAYOUTS.find((layout) => layout.id === raw)?.id ?? "source";
-}
 
 type WorkflowLibraryListProps = {
   batch?: WorkflowBatchController;
@@ -90,339 +58,12 @@ type WorkflowLibraryListProps = {
   workflows: Array<WorkflowRow>;
 };
 
-const FAVORITES_KEY = "workflow-library-favorites:v1";
-const PINNED_KEY = "workflow-library-pinned:v1";
-const RECENTS_KEY = "workflow-library-recents:v1";
-const VIEW_MODE_KEY = "workflow-library-view-mode:v1";
-
-function readIdMap(key: string): Record<string, true> {
-  try {
-    const raw = readStorageItem(key);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return {};
-    const out: Record<string, true> = {};
-    for (const id of parsed) {
-      if (typeof id === "string" && id) out[id] = true;
-    }
-    return out;
-  } catch {
-    return {};
-  }
-}
-
-function readRecents(): Array<string> {
-  try {
-    const raw = readStorageItem(RECENTS_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
-function WorkflowListToolbar({
-  layout,
-  setLayout,
-  setViewMode,
-  view,
-  viewMode,
-}: {
-  layout: WorkflowTreeLayoutId;
-  setLayout: (layout: WorkflowTreeLayoutId) => void;
-  setViewMode: (mode: "list" | "grid") => void;
-  view: WorkflowTreeViewId;
-  viewMode: "list" | "grid";
-}) {
-  return (
-    <div className="border-border-subtle flex shrink-0 items-center justify-between gap-2 border-b px-2 py-2">
-      {viewMode === "list" && view === "all" ? (
-        <div
-          aria-label="切换工作流树布局"
-          className="flex min-w-0 flex-wrap gap-1.5"
-          role="radiogroup"
-        >
-          {WORKFLOW_TREE_LAYOUTS.map((option) => (
-            <SelectChip
-              key={option.id}
-              onClick={() => {
-                setLayout(option.id);
-              }}
-              selected={layout === option.id}
-              shape="pill"
-            >
-              {option.label}
-            </SelectChip>
-          ))}
-        </div>
-      ) : (
-        <span className="text-ink-faint text-xs">
-          {viewMode === "grid" ? "网格视图" : "平铺视图"}
-        </span>
-      )}
-      <div className="flex shrink-0 items-center gap-1">
-        <Button
-          aria-label="列表视图"
-          onClick={() => {
-            setViewMode("list");
-          }}
-          size="icon-sm"
-          variant={viewMode === "list" ? "secondary" : "ghost"}
-        >
-          <List className="size-3.5" data-icon="inline-start" size={14} />
-        </Button>
-        <Button
-          aria-label="网格视图"
-          onClick={() => {
-            setViewMode("grid");
-          }}
-          size="icon-sm"
-          variant={viewMode === "grid" ? "secondary" : "ghost"}
-        >
-          <LayoutGrid className="size-3.5" data-icon="inline-start" size={14} />
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function WorkflowGridView({
-  onSelect,
-  markRecent,
-  selectedId,
-  workflows,
-}: {
-  markRecent: (id: string) => void;
-  onSelect: (id: string) => void;
-  selectedId?: string | null;
-  selectionMode?: boolean;
-  workflows: Array<WorkflowRow>;
-}) {
-  return (
-    <div className="grid grid-cols-2 gap-2">
-      {workflows.map((workflow) => {
-        const { usable } = deriveFormatFlags(workflow);
-        return (
-          <Button
-            className={cn(
-              "border-border bg-subtle hover:bg-subtle-hover flex h-auto flex-col items-stretch gap-1.5 rounded-lg border p-2 text-left font-normal",
-              selectedId === workflow.id && "border-selection-edge bg-selection-tone",
-            )}
-            key={workflow.id}
-            onClick={() => {
-              markRecent(workflow.id);
-              onSelect(workflow.id);
-            }}
-            type="button"
-            variant="ghost"
-          >
-            <div className="bg-panel-deep text-ink-faint text-2xs flex h-20 items-center justify-center rounded-md">
-              {workflow.taskType ?? "工作流"}
-            </div>
-            <div className="flex min-w-0 items-center gap-1">
-              <TruncatedText className="min-w-0 flex-1 truncate text-xs font-medium">
-                {workflow.name}
-              </TruncatedText>
-            </div>
-            <div className="text-ink-faint text-2xs flex flex-wrap items-center gap-1">
-              <span>{sourceOf(workflow)}</span>
-              <span>·</span>
-              <span>{workflow.taskType ?? "未分类"}</span>
-              {!usable && <span className="text-destructive">· 无可执行内容</span>}
-            </div>
-          </Button>
-        );
-      })}
-    </div>
-  );
-}
-
-function WorkflowTreeBranchRow({
-  depth,
-  expanded,
-  node,
-  onToggle,
-}: {
-  depth: number;
-  expanded: boolean;
-  node: WorkflowTreeNode;
-  onToggle: () => void;
-}) {
-  /* 一级是「分区头」、二级是「子分类」，两级的**层级关系只由缩进表达**
-   * （#6221）：字号、行内 padding、行右侧那颗计数（底色 + 内距 + 字号）
-   * 两级完全一致 —— 此前二级少了背景、字号小一档、左右内距各自一套，
-   * 于是同一棵树里「一级有胶囊计数、二级只有一个裸数字」，而且两级数字的
-   * 右侧落点差 4px（一级 `px-2` = 8px、二级 `pr-1` = 4px），看着像没对齐。
-   * 计数要不要胶囊应该跟「它是不是这一组的数量」走，不跟层级走。
-   * 剩下的差别只有三样：字色（同名 token 的强弱两档）、字重（semibold /
-   * medium）、以及二级多一档左内距。仍不引入品牌色当背景面（§3.6.1）。 */
-  const isTop = depth === 0;
-  return (
-    <Button
-      aria-expanded={expanded}
-      aria-level={depth + 1}
-      className={cn(
-        stickyTreeHeaderClass(depth, "bg-panel-deep"),
-        "flex h-auto w-full items-center justify-start gap-2 rounded-md px-2 py-1.5 text-left font-normal hover:bg-subtle",
-        isTop
-          ? "border-border-subtle text-ink-bright border text-xs font-semibold"
-          : /* 二级的右移用 **padding 表达**，不能用 `ml-*`：这颗按钮是 `w-full`
-               （= width:100%），外边距不计入其中，`ml-2` 会让它的右边界比父容器
-               多出 8px —— 行尾被推出可视区、滚动区多出一条横向滚动条（#6221）。
-               缩进仍要读得出来，所以左内距加一档、右内距与一级同档。 */
-            "text-ink-muted pl-4 text-xs font-medium",
-      )}
-      data-slot="disclosure-trigger"
-      onClick={onToggle}
-      role="treeitem"
-      tabIndex={-1}
-      type="button"
-      variant="ghost"
-    >
-      <span
-        aria-hidden="true"
-        className={cn(
-          "inline-block transition-transform",
-          isTop ? "text-ink-soft" : "text-ink-muted",
-          expanded ? "rotate-90" : "",
-        )}
-      >
-        ›
-      </span>
-      <TruncatedText className="min-w-0 flex-1 truncate text-left">{node.label}</TruncatedText>
-      {/* 计数两级同形（#6221）：它是「这一组里有多少个工作流」，与层级无关 ——
-          一级给胶囊、二级给裸数字会让同一列数字有两种读法。字色仍分层级。 */}
-      <span
-        className={cn(
-          "text-2xs shrink-0 rounded-full px-1.5 py-px tabular-nums",
-          isTop ? "bg-surface-2 text-ink-soft" : "bg-surface-2/60 text-ink-muted",
-        )}
-      >
-        {leafCount(node)}
-      </span>
-    </Button>
-  );
-}
-
-function handleTreeKeyDown(event: KeyboardEvent<HTMLDivElement>, root: HTMLDivElement | null) {
-  if (!root) return;
-  const items = [...root.querySelectorAll<HTMLElement>('[role="treeitem"], button[aria-expanded]')];
-  const current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  const index = current ? items.indexOf(current) : -1;
-  if (isKeyIn(event.key, ["ArrowDown", "ArrowUp"])) {
-    event.preventDefault();
-    if (items.length === 0) return;
-    const nextIndex = isKeyIn(event.key, ["ArrowDown"])
-      ? index < 0
-        ? 0
-        : Math.min(items.length - 1, index + 1)
-      : index < 0
-        ? items.length - 1
-        : Math.max(0, index - 1);
-    items[nextIndex]?.focus();
-    return;
-  }
-  if (isKeyIn(event.key, ["Home"])) {
-    event.preventDefault();
-    items.at(0)?.focus();
-    return;
-  }
-  if (isKeyIn(event.key, ["End"])) {
-    event.preventDefault();
-    items.at(-1)?.focus();
-    return;
-  }
-  if (isKeyIn(event.key, ["ArrowRight", "ArrowLeft"]) && current) {
-    const expandedAttr = current.getAttribute("aria-expanded");
-    if (expandedAttr !== null) {
-      event.preventDefault();
-      const shouldOpen = isKeyIn(event.key, ["ArrowRight"]);
-      const isOpen = expandedAttr === "true";
-      if (shouldOpen !== isOpen) current.click();
-    }
-  }
-}
-
-function useWorkflowListUiState() {
-  const [layout, setLayoutState] = useState<WorkflowTreeLayoutId>(readStoredLayout);
-  const [viewMode, setViewMode] = useState<"list" | "grid">(() => {
-    const raw = readStorageItem(VIEW_MODE_KEY);
-    return raw === "grid" ? "grid" : "list";
-  });
-  const [favorites, setFavorites] = useState<Record<string, true>>(() => readIdMap(FAVORITES_KEY));
-  const [pinned, setPinned] = useState<Record<string, true>>(() => readIdMap(PINNED_KEY));
-  const [recents, setRecents] = useState<Array<string>>(readRecents);
-  const [view, setViewState] = useState<WorkflowTreeViewId>(readStoredView);
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-
-  const toggleFavorite = (id: string) => {
-    const next: Record<string, true> = favorites[id]
-      ? omitKey(favorites, id)
-      : { ...favorites, [id]: true };
-    writeStorageItem(FAVORITES_KEY, JSON.stringify(Object.keys(next)));
-    setFavorites(next);
-  };
-  const togglePin = (id: string) => {
-    const next: Record<string, true> = pinned[id] ? omitKey(pinned, id) : { ...pinned, [id]: true };
-    writeStorageItem(PINNED_KEY, JSON.stringify(Object.keys(next)));
-    setPinned(next);
-  };
-  const markRecent = (id: string) => {
-    const next = [id, ...recents.filter((x) => x !== id)].slice(0, 20);
-    writeStorageItem(RECENTS_KEY, JSON.stringify(next));
-    setRecents(next);
-  };
-  const setLayout = (next: WorkflowTreeLayoutId) => {
-    setLayoutState(next);
-    setExpanded({});
-    writeStorageItem(LAYOUT_STORAGE_KEY, next);
-  };
-  const setView = (next: WorkflowTreeViewId) => {
-    setViewState(next);
-    writeStorageItem(VIEW_TAB_STORAGE_KEY, next);
-  };
-  const clearRecent = () => {
-    writeStorageItem(RECENTS_KEY, "[]");
-    setRecents([]);
-  };
-  const toggleViewMode = () => {
-    const next = viewMode === "list" ? "grid" : "list";
-    setViewMode(next);
-    writeStorageItem(VIEW_MODE_KEY, next);
-  };
-
-  const setViewModeAndStore = (next: "list" | "grid") => {
-    setViewMode(next);
-    writeStorageItem(VIEW_MODE_KEY, next);
-  };
-
-  return {
-    clearRecent,
-    expanded,
-    favorites,
-    layout,
-    markRecent,
-    pinned,
-    recents,
-    setExpanded,
-    setLayout,
-    setView,
-    setViewMode: setViewModeAndStore,
-    toggleFavorite,
-    togglePin,
-    toggleViewMode,
-    view,
-    viewMode,
-  };
-}
-
 /**
  * 左侧工作流列表（#5394）：搜索 + **树形清单**（按来源 / 按用途 / 按模型，与
  * 测试模型页同款交互），选中项高亮，右侧详情联动。三态必须可区分（规范 10.5）：
  * 加载中 → 骨架；拉取超时 → 提示「仍在加载」；确实没有 → 引导导入或配置目录。
  */
-export function WorkflowLibraryList({
+export const WorkflowLibraryList = ({
   workflows,
   pendingRows = [],
   batch,
@@ -447,7 +88,7 @@ export function WorkflowLibraryList({
   onImport,
   fileErr = null,
   pendingLoading = {},
-}: WorkflowLibraryListProps) {
+}: WorkflowLibraryListProps) => {
   const empty = workflows.length === 0 && pendingRows.length === 0;
   const {
     clearRecent,
@@ -538,11 +179,17 @@ export function WorkflowLibraryList({
   });
   const treeRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    if (!search) return;
+    if (!search) {
+      return;
+    }
     const root = treeRef.current;
-    if (!root) return;
+    if (!root) {
+      return;
+    }
     const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    if (!active || !root.contains(active)) return;
+    if (!active || !root.contains(active)) {
+      return;
+    }
     const first = root.querySelector<HTMLElement>('[role="treeitem"]');
     first?.focus();
   }, [search]);
@@ -621,7 +268,7 @@ export function WorkflowLibraryList({
           松开即可读取该工作流 JSON
         </p>
       )}
-      {fileErr !== null && fileErr !== undefined && fileErr !== "" && (
+      {fileErr !== null && fileErr !== "" && (
         <p
           className="border-destructive/25 bg-destructive/8 text-destructive text-2xs border-b px-3 py-1.5"
           role="alert"
@@ -747,7 +394,9 @@ export function WorkflowLibraryList({
                 >
                   {virtualizer.getVirtualItems().map((virtualRow) => {
                     const row = flatRows[virtualRow.index];
-                    if (!row) return null;
+                    if (!row) {
+                      return null;
+                    }
                     return (
                       <div
                         className="absolute top-0 left-0 w-full pb-0.5"
@@ -773,4 +422,4 @@ export function WorkflowLibraryList({
       </div>
     </div>
   );
-}
+};
