@@ -128,7 +128,7 @@ flowchart LR
   end
 
   R4 --> READ["本地读者<br/>scripts/ship/ship-ga-logs-cnb.mjs"]
-  R5 -.->|"当前没有读者，见 §7-1"| MANUAL["手工：cnb assets get-files -v<br/>剥 BOM → base64 → gunzip"]
+  R5 -.->|"兜底手工路径，见 §8"| MANUAL["手工：cnb assets get-files -v<br/>剥 BOM → base64 → gunzip"]
   O1 --> READ
   READ --> OUT["逐格失败行"]
 ```
@@ -146,25 +146,15 @@ flowchart LR
 | ------------------------------ | ------------------------------------------------------------------------ | ----------------------------------------------------------------- |
 | `pnpm ship --status`           | PR 态、CI 跑态、`mergeable_state`                                        | GA 侧逐格读数                                                     |
 | `pnpm ship --diagnose <sn>`    | 某一格的日志正文 + 成因分型（fail-closed / crashed / unknown）+ 下一动作 | 别的格；GA 侧任何一格（CNB 侧根本没有那些格）                     |
-| `pnpm ship --gh-logs pr:N`     | GA 失败 job 的日志正文（走 CNB 站内 relay；缺席则按需搬运）              | 一次 20s×N 的等待（上限 15m）；认领 sha 不匹配时读不到（见 §7-1） |
+| `pnpm ship --gh-logs pr:N`     | GA 失败 job 的日志正文（走 CNB 站内 relay；缺席则按需搬运）              | 一次 20s×N 的等待（上限 15m）；旧 sha 的 relay 不会冒充当前失败（取不到就念「没有这一笔」，见 §8） |
 | `pnpm ship --stage-log <格名>` | **绿跑**里某一格的日志正文                                               | 红跑（红跑走 `--diagnose`）                                       |
 | `pnpm ship --rerun-ci`         | 推空提交重派整条 PR 流水线                                               | 不改任何结论；重派后仍要从头等 GA                                 |
 
 ---
 
-## 7. 已知断点（每条带单号或实测读数）
+## 7. 已知断点（每条带实测读数或盘上落点）
 
-### 7-1 `--gh-logs` 的认领 key 用错字段（#6660，open）
-
-`pickPrClaimSha()` 的第二跳读 `pulls get-pull` 的 `data.head.sha`，名字叫「预合并 sha」，
-**实测那是分支头**（就是本地推上去的那一笔）。GA relay marker 里写的是**预合并 sha**，
-两者恒不等 ⇒ `resolveRelayLogs()` 恒 `sha-mismatch`，**即使那份 relay 就挂在同一个 PR 的正文里**。
-
-实测代价（PR #6595）：`--gh-logs pr:6595` 念「没有目标 sha 那一笔」后自动发起按需搬运，
-**等满 914s / 900s** 才放弃；真失败行要手工 `cnb assets get-files -v` → 剥 BOM → base64 → gunzip 才拿到。
-同一单还记着两个附带坑：`--fetch-issue` 在 `list-comments` 没答时只落正文；`assets get-files` 应答带 BOM。
-
-### 7-2 `.common` 锚点在册而无人引用（#6674）
+### 7-1 `.common` 锚点在册而无人引用
 
 `.cnb.yml` 里 `<<: *common` 现在是 **0 处**（只有散文在讲它）；PR 主列 / 镜像出口 / 判决回调 / 派发口
 全部自带 runner 形态。而 `tests/no-platform-ci-config.test.ts` 仍按 `.common` 的 runner 与 `lock` 断言
@@ -173,26 +163,32 @@ flowchart LR
 这不是「配置写错了」，是台账那一族的老问题：**在册而无人出勤**。留着的代价是它继续骗过读配置的人
 （顶注至今描述着自托管形态）与读用例的人（以为还有人守它）。
 
-### 7-3 `--diagnose` 的「下一动作」曾指向两条走不通的路（#6675）
-
-旧话术在「回读格 fail-closed 且同一跑里没有别的失败格」这一档写：
-
-> 同一跑里没有别的失败格 ⇒ 没有代码红；下一动作是补读权（`repo-cnb-history:r`）或把 `GA_CALLBACK_SHA` 送进来
-
-三半都站不住：① 门禁本体在 GA，CNB 侧没别的红格**不说明** GA 没判红（PR #6626 就是反例：
-CNB 侧除了回读格全绿，GA 侧真红在 `R1 组件文件须 PascalCase`）；② 那枚读权在 PR 事件上**结构性拿不到**，
-把它印成下一动作等于指路走不通；③ `GA_CALLBACK_SHA` **早就在送**（`ci-ga-verdict-callback.mjs` 的 `SHA_ENV_KEY`），
-而且它换不来读权。同口径本仓已在 `ci-ga-verdict-hints.mjs` 的 `ownersDeniedLines()` 写过（#6538），这一档漏了。
-
-### 7-4 设计取舍：70m 预算与「陪 GA 挂」
+### 7-2 设计取舍：70m 预算与「陪 GA 挂」
 
 回读格预算 70m / 外框 75m 是**刻意**长于 GA 最坏路径（60m + 5m）：压到 30m 会让「GA 真跑过 30m」被读成
-「没等到」，红的是「没等到」而不是 GA 的判决（#5807 的往返）。真正治「陪着挂」的不是预算长度，
-是 §3 第 9 跳的**开跑前取证**：派发没发生时一秒都不轮询。
+「没等到」，红的是「没等到」而不是 GA 的判决（那次「压到 30m 又退回」的往返记在规范 §13.5.33 那一族）。
+真正治「陪着挂」的不是预算长度，是 §3 第 9 跳的**开跑前取证**：派发没发生时一秒都不轮询。
 
 ---
 
-## 8. 改这条链之前先自问三句
+## 8. 断过、已修好的两处（别再当成活断点）
+
+- **`--gh-logs` 的认领 key 曾读错字段**：`pickPrClaimSha()` 一度拿 `pulls get-pull` 的 `data.head.sha`
+  当「预合并 sha」，而实测那是**分支头**（本地推上去的那一笔）；relay marker 写的是预合并 sha，
+  两者恒不等 ⇒ `resolveRelayLogs()` 恒 `sha-mismatch`，**哪怕那份 relay 就挂在同一个 PR 的正文里**。
+  现在它只认**那条 `pull_request` build 绑的预合并 sha**，取不到就念「没有这一笔」。有一条行为是
+  刻意留下的、不要当 bug 修：HEAD 换过而 relay 还没跟上时，旧 sha 那份属于**上一笔**，拿它归因当前
+  失败会把两件事混成一件 ⇒ 宁可念「读不到」。
+- **`--diagnose` 的「下一动作」曾指两条走不通的路**：旧话术写「补读权（`repo-cnb-history:r`）或把
+  `GA_CALLBACK_SHA` 送进来」，三半都站不住 —— 门禁本体在 GA，CNB 侧没别的红格**不说明** GA 没判红；
+  那枚读权在 PR 事件上结构性拿不到、且没有开关可改；`GA_CALLBACK_SHA` 早就在送
+  （`ci-ga-verdict-callback.mjs` 的 `SHA_ENV_KEY`），而且它换不来读权。现行口径由
+  `ci-ga-verdict-hints.mjs` 的 `ownersDeniedLines()` 与 `ci-build-ga-readout.mjs` 那两处话术一起守：
+  「补读权」与「送 `GA_CALLBACK_SHA`」都**不是**下一动作。
+
+---
+
+## 9. 改这条链之前先自问三句
 
 1. **这一跳是「判据」还是「搬运」？** 判据在 GA，搬运在 CNB —— 把判据塞回 CNB 就等于同时存在两个判决源。
 2. **失败时念的那句「下一动作」走得通吗？** 走不通的那两条已经被修过两次（#6452 / #6538），还会再犯。
