@@ -58,6 +58,7 @@ async function main() {
     render: {
       backend: "blender",
       bloom: { quality: "High", size: 0.4, strength: 0.25, threshold: 1 },
+      lineStyle: { presetRef: "sketch" },
       outlineWidth: 2,
       paletteRef: "paper_red",
       samples: 16,

@@ -329,7 +329,7 @@ def main():
         bloom = job["bloom"]
         post_ctl = post.setup_post(
             bloom=None if bloom is None else (bloom["threshold"], bloom["strength"], bloom["size"], bloom["quality"]),
-            outline=dict(width_px=float(job["outline"]["width"]), color=job["outline"]["color"]),
+            outline=dict(width_px=float(job["outline"]["width"]), color=job["outline"]["color"], opacity=float(job["outline"].get("opacity", 1.0))),
         )
         # 画面表现：墨线深浅逐帧极轻呼吸（确定性、可复现）。
         post.boil_lines(post_ctl, int(job["frames"]))

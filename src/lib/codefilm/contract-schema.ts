@@ -20,6 +20,7 @@ import { characterSpecSchema } from "./builtin-characters";
 import { cameraMoveSpecSchema } from "./builtin-camera-moves";
 import { compositionIdSchema } from "./builtin-compositions";
 import { cutSpecSchema } from "./builtin-cuts";
+import { lineStyleSchema } from "./builtin-line-styles";
 
 /** 世界里的一个实体（场景 / 道具 / 角色）：共享地图的条目。
  *  id 在镜头动作节拍里被引用，静态 QA 据此判引用可解析。 */
@@ -171,6 +172,8 @@ export const renderSpecSchema = z
     outlineColor: hexColorSchema.default("#3a1620"),
     /** 墨线宽度（像素）。 */
     outlineWidth: z.number().positive().max(12).default(2),
+    /** v5（L3）：线稿样式；省略 = 沿用 outlineWidth 的干净墨线。 */
+    lineStyle: lineStyleSchema.optional(),
     /** 内联配色（与 paletteRef 二选一）。 */
     palette: paletteSchema.optional(),
     /** 引用内置配色 id（`builtins.BUILTIN_PALETTES`）。 */

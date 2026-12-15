@@ -2002,6 +2002,15 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
   `filename-case` 1 处按既有裁决登记（`WorkflowLibraryListParts.tsx` 的 R1 要 PascalCase、
   `filename-case` 要 kebab，两条在组件文件上互斥）。
 
+**清账进度（2026-12-15，第十九刀：拆 `comfyui/raw.ts` 768 → 三份）**：
+
+- `raw-shapes.ts`（209 行）：raw 工作流的形状契约与收窄守卫（含子图定义的两张 zod schema）；
+  `raw-object-info.ts`（234 行）：`/object_info` 的类型契约与两级缓存（全量 / 按类 / 状态读数）；
+  主文件（362 行）：入口 —— 转出前两份 + `extractPositions` + 控件名顺序那一族。
+- 清账：`max-lines` 1 份、`no-underscore-dangle` 6 处（三个缓存槽拆成模块私有后直接去前导下划线）、
+  `no-unnecessary-condition` 4 处（`inp?.widget` 的 `?.`；另三处 `n &&` 一族是外部 JSON 的
+  null 元素防御，留守卫 + 行内理由）。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 

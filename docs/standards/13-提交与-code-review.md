@@ -1102,18 +1102,28 @@ volumes:
 
 ###### 实现落点与判据
 
-`scripts/ci/ci-container-plan.mjs` 从 `.cnb.yml` 读出三件（`runnerShape()` /
-`containerStages()` / `plan()`），`describePlan()` 把「几格进容器、桥通不通」打成三行人读的
+`scripts/ci/ci-container-plan.mjs` 从 `.cnb.yml` 读出三件（`pipelineRunnerShapes()` /
+`containerStages()` / `plan()`），`describePlan()` 把「几格进容器、桥通不通」打成几行人读的
 话，由 `镜像身份` 那一档每跑打一遍 —— 让「这一次跑在什么环境上」不必翻 1000 行 YAML。
+
+⚠️ **runner 必须逐条读，不能读「文件里第一份」**（这一格刚踩过）：本仓 `.common: &common` 锚点里
+存着自托管时代的 `runner` / `lock` / 九个流水线级 `env` 键，而该锚点今天**零引用**
+（`<<: *common` 在非注释行 0 处）—— 15 条流水线全部自带平台池 `runner`。旧实现「只认第一个
+`runner:`」正好读到那份没人继承的模板，于是 `容器计划：runner self-hosted` 这句读数与那句
+「自托管上整格会答 `Runner does not enable Docker.`」的警告**射程为零**，而用例还把
+`self-hosted` 钉成了期望值。教训与「在册而无人出勤」那一族同源：**判据的输入必须是活引用，
+不是"看起来像规格的那一段"**。
 
 它**不碰 docker、不出网**，与 `ci-image-plan.mjs` / `ci-image-identity.mjs` 同一条分工：
 能判的只有「声明对不对」，「那台机拉不拉得下来」只有平台侧日志答得出（§13.5.3.4.1.1 第 3 条）。
 
 判据在 `tests/ci-container-plan.test.ts`，正向四条 + **反向复算**（这是这一层最容易退化的地方）：
 
-- 现役 `.cnb.yml` 是 `self-hosted`；漏掉 `namespace` / 带 `cnb:arch:*` 标签 / 整块缺掉
-  三档各自判出不同的读数（`platform-pool` 与 `missing` 刻意分开 —— 前者的下一动作是
-  「这是禁止项，改回来」，后者是「补上」）；
+- 现役 `.cnb.yml` 逐条读完 **15 条全是 `platform-pool`**（4 条自身声明 + 11 条经 `&ga_dispatch`
+  展开），且主列那一格点名可读；把主列单独改成自托管形态 ⇒ **只有那一条翻**、其余 14 条不动
+  （证明读的是逐条真形态，不是硬编码或整块没读到）；漏掉 `namespace` / 带 `cnb:arch:*` 标签 /
+  整块缺掉 三档各自判出不同的读数（`platform-pool` 与 `missing` 刻意分开 —— 前者是显式选择，
+  后者的下一动作是「补上」）；
 - 现役每一格容器格都挂同一份浏览器落点；删掉卷 / 只给一格挂 ⇒ 判 `broken` 并**点名**；
 - `containerStages()` 与 `platformImageStages()` 是同一批格（两个出口，一份事实）；
 - 注释里的 `namespace:` / `env:` 里的同名键**不算**声明（本仓注释量极大，一段注释里
