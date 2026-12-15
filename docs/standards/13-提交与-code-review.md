@@ -10637,8 +10637,10 @@ tag  同理，把 commit 换成 /-/git/tag-annotations/{tag}
 
 **复测怎么走（不必重新摸索）**
 
-- PR 档留了可复用探针 `scripts/ci/probe-cnb-annotations.mjs`：恒退 0、从不输出令牌值、
-  取不到一律念「没问到」而不是「读不到」；它在 `notGates` 台账里登记为读数件，不是判据。
+- 可复用探针在 `scripts/ci/probe-cnb-annotations.mjs`：恒退 0、从不输出令牌值、取不到一律念
+  「没问到」而不是「读不到」；它在 `notGates` 台账里登记为读数件，不是判据。
+  **它不接任何流水线**（spike 期间临时挂过的那两格随探针分支一起撤了，不留常驻读数格），
+  复测靠本地手跑或下面那条内联触发。
 - 回调档**不在流水线里留格子**（理由见上面第 1 条），复测用 `start-build --config` 内联触发。
 
 **未证实 / 未做**
