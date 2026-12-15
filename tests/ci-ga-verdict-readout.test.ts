@@ -4568,6 +4568,17 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
     expect(text).toContain("也被读权挡回来了");
   });
 
+  it("absentLines：取数命令不许写死格 id（回调流水线已不止判定那一格）", () => {
+    /* 现场：那句建议原本硬编码 `--stageId stage-0`。而规范里那条现场早就记过 `stage-0` 常常是
+     * `Prepare`（它把整段 sh 回显一遍，读起来「有正文」却不是判定格）；此后回调流水线又加了
+     * 「归属绑定写入」那一格，判定格更不再固定是 `stage-0`。一条指向错格子的命令比没有命令
+     * 更坏 —— 读者会拿 `Prepare` 的回显当成判定格的读数。 */
+    const text = absentLines({ context: CTX, sha: "", sn, state: "error" }, MERGE_SHA).join("\n");
+    expect(text).toContain("GA 结论判定");
+    expect(text).toContain("stages[]");
+    expect(text).not.toContain("--stageId stage-0");
+  });
+
   it("回读格现场：identity 403 ⇒ 退 2（判据未松），且念出「那条路也走不通」", async () => {
     const lines: Array<string> = [];
     const code = await main({

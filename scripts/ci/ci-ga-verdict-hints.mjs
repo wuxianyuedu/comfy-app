@@ -284,7 +284,11 @@ export function absentLines(status, mergeSha, why = /** @type {Why} */ ({})) {
     ...(sn
       ? [
           `[ga-readout]   回调 build 的构建号已在手上：\`${sn}\` —— 装上 \`cnb\` 之后，`,
-          `  \`cnb build get-build-stage --sn ${sn} --pipelineId ${sn}-001 --stageId stage-0 -v\``,
+          // 格 id **不写死**：那条流水线不止一格，而 `stage-0` 通常是 `Prepare`（它把整段 sh
+          // 回显一遍，读起来「有正文」却不是判定格 —— 规范里那条现场记过这件事）。加进归属绑定格
+          // 之后判定格更不再固定是 `stage-0`，所以这里只给命令形状 + 按名字找 id 的方法。
+          `  \`cnb build get-build-status --sn ${sn} -v\` 在 \`stages[]\` 里按格名 \`GA 结论判定\` 取它的 id，`,
+          `  再 \`cnb build get-build-stage --sn ${sn} --pipelineId ${sn}-001 --stageId <那一格的 id> -v\`，`,
           "  读得到它自己日志里那句 `[ga-verdict] callback sha=… pr=…`（`repo-cnb-trigger:r`，",
           "  PR 档就有），归属链断掉时那条路走得通。",
         ]
