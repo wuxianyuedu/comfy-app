@@ -217,7 +217,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 ✅ node scripts/gates/check-function-length.cjs --staged # 函数长度硬闸 TS/TSX（见 12 §12.13）；`--staged` 见下 13.5.8.2
 ✅ node scripts/gates/check-rust-function-length.cjs # 函数长度硬闸 Rust 壳（见 12 §12.13.1）
 ✅ node scripts/gates/check-infra-file-size.cjs --staged # 基础设施层文件长度**硬闸**：`scripts/**` 的 .cjs/.mjs 与 `tools/**` 的 .ps1，与 R5 同阈值同口径、另立一档（见 12 §12.8 R5 姊妹档）；`--staged` 见下 13.5.8.2
-✅ node scripts/gates/check-format.cjs --staged   # oxfmt 格式**硬闸**（无基线、无 `--update`）：2026-10-29 起回到 D0（见 13.5.1.1，ISSUE #2610）。红了当场 `pnpm exec oxfmt <它点名的文件>` —— **只点本次改的**，全库 `--write` 违 §13.7；平台侧「oxfmt 格式」那一格 2026-11-05 起由 GA `pr-gate.yml` 跑 `--changed`（改动面 ∩ `GLOBS`，ISSUE #2979 起 `GLOBS` 含 mjs/cjs、不过 `IGNORE_GLOBS`）作第二层，`--staged` 见下 13.5.8.2
+✅ node scripts/gates/check-format.cjs --staged   # oxfmt 格式**硬闸**（无基线、无 `--update`）：2026-10-29 起回到 D0（见 13.5.1.1，ISSUE #2610）。红了当场 `pnpm exec oxfmt <它点名的文件>` —— **只点本次改的**，全库 `--write` 违 §13.7；平台侧「oxfmt 格式」那一格 2026-11-05 起由 GA `pr-gate.yml` 跑 `--changed`（改动面 ∩ `GLOBS`，ISSUE #2979 起 `GLOBS` 含 mjs/cjs、不过 `IGNORE_GLOBS`；ISSUE #6737 起再含 `md`/`json`，见 13.5.1.0）作第二层，`--staged` 见下 13.5.8.2
 ✅ node scripts/gates/shell-gate.mjs               # 桌面壳门禁：**只在暂存命中 src-tauri 四类壳输入时**
    # 才做事 —— 有 .rs 改动就跑 `cargo test`（壳内全部 #[test] 唯一的执行者；条数随源码
    # 变动，不在文档里记账），并复用
@@ -424,6 +424,33 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 **为什么清零后必须翻闸**：棘轮的两个动作这时候都无事可做（`--update` 无余地、
 `--strict` 恒绿），留下的却是一条「手改那份 JSON 就能把新违规登记成已知存量」的通道
 —— 硬闸类本来没有那个中间态（§13.6.2 的两类对照）。
+
+##### 13.5.1.0 判面含 `.md` / `.json`，全量档整仓一次扫（ISSUE #6737）
+
+判据面（`check-format.cjs` 的 `GLOBS`）从 `.ts/.tsx/.js/.jsx/.mjs/.cjs/.mdx`
+扩到**再含 `**/*.md` 与 `**/*.json`**，全量档的枚举从「逐 `SCAN_ROOTS` 五个目录」
+改成**整仓一次扫**（`oxfmt --check .`，oxfmt 自己认 `.gitignore`），判决面照旧由
+同一份 `GLOBS` ∖ `IGNORE_GLOBS` 收口。
+
+这么改的现场是「重排撑不过一次别人的提交」：全库重排（#6706 / `3f01d123c`）落地后，
+主干又进了几笔，git 自动合并把没格式化的新内容（5 个 changelog 碎片 + 13 章正文 +
+执行者台账 JSON）带了进来，`oxfmt --check .` 立刻回到 7 份；而两档判面都不含 `.md`，
+`--staged` 甚至念「未触及扫描面，跳过」—— 于是「全库 0 命中」这个承诺只由那一次重排
+背书，下一次别人改文档就作废。
+
+同时收紧的还有两处**面外原因**：全量档从前只逐 `src` / `.storybook` / `scripts` /
+`tools` / `e2e` 五个目录跑，`docs/**`、`changelog.d/**`、`drizzle/**`、`src-tauri/**`
+与**根级文件**根本不在任何根下（扩展名进了 `GLOBS` 也判不到）；`package.json` 的
+`format:write` 同步换成同一份扩展名面（两处逐字一致，`tests/check-format.test.ts` 判）。
+
+**代价要说清**：此后任何 PR 只要碰 `.md` / `.json`（**包括手写的 changelog 碎片**），
+就必须过 oxfmt。这是「全库随时干净」的前提，不是意外。
+
+**没进面的三类**（各有消费者，不与本单混）：`src-tauri/splash-assets/*.html` 与内联
+脚本的排版耦合着硬规则 5（改了壳资产要重编 release 壳）；`pnpm-workspace.yaml`（`.yaml`）
+与 `.gitleaks.toml`（`.toml`）是钉死项所在；`drizzle/**` 是 `drizzle-kit` 写的快照
+（外部生成器，样式不由本仓决定，见 `IGNORE_GLOBS` 那一条）。这四类在 #6706 里已
+一次性排好、当时是干净的，单独跟进。
 
 ##### 13.5.1.1 执行者有两层：本地 D0 判 + 平台侧只判（ISSUE #2010 → #2342 → #2610）
 
@@ -6526,6 +6553,9 @@ COMFY_PRECOMMIT_MAX_WORKERS=1 git commit …   # 机器被别的东西占着时
 `public/` `docs/{api,generated}` `src-tauri/target/**` 与根级 `*.js` / `*.config.*`
 （`git ls-files` 跟踪 5940 份，落在面内的只有 1596 份）。于是「只加 changelog 碎片 /
 只改文档 / 只动 `scripts/` 或 `tests/`」这一大类高频提交，在这两步上**白付 6.5s**。
+⚠️ 这段是 2026-11 的读数与立论；`GLOBS` 自 ISSUE #6737 起**含 `.md` / `.json`**
+（全量档也改成整仓一次扫，「只改文档」不再是白付），见 §13.5.1.0 —— 成本读数按
+当时的 5940/1596 记，不要拿它当今天的面。
 
 **改动面两档的扫描面在 ISSUE #2979 撒开了 `IGNORE_GLOBS`**：`--staged` / `--changed`
 的扫描面 = **改动面 ∩ `GLOBS`**（`GLOBS` 扩到含 `mjs` / `cjs`），`IGNORE_GLOBS`
@@ -10640,12 +10670,12 @@ spike 的实测结论：**还有第二条** —— CNB 的 commit 元数据（�
 
 **四条实测读数**
 
-| 测什么 | 现场 | 读数 | 结论 |
-| --- | --- | --- | --- |
-| PR 档能否**读**元数据 | PR build 里对 `CNB_PULL_REQUEST_MERGE_SHA` 发 GET | `200 · []` | **能读**，且**不需要** `repo-cnb-history:r`（那枚读权 PR 事件结构性没有，实测表见 §13.10.16） |
-| 预合并合成 commit 能否挂 | 对一枚真实预合并 sha（不在任何分支上）发 PUT → GET → DELETE | `200 / 200（键读得回）/ 200` | **能挂、能读回、能删** |
-| PR 档能否**写** | 同一 PUT | `403 · Missing required scopes: repo-code:rw` | 不能写 —— 与插件文档「PR 事件只支持 GET」一致 |
-| 回调档能否**写** | `api_trigger*` 事件注入的令牌 | `200 / 200 / 200` | **能写** |
+| 测什么                   | 现场                                                        | 读数                                          | 结论                                                                                          |
+| ------------------------ | ----------------------------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| PR 档能否**读**元数据    | PR build 里对 `CNB_PULL_REQUEST_MERGE_SHA` 发 GET           | `200 · []`                                    | **能读**，且**不需要** `repo-cnb-history:r`（那枚读权 PR 事件结构性没有，实测表见 §13.10.16） |
+| 预合并合成 commit 能否挂 | 对一枚真实预合并 sha（不在任何分支上）发 PUT → GET → DELETE | `200 / 200（键读得回）/ 200`                  | **能挂、能读回、能删**                                                                        |
+| PR 档能否**写**          | 同一 PUT                                                    | `403 · Missing required scopes: repo-code:rw` | 不能写 —— 与插件文档「PR 事件只支持 GET」一致                                                 |
+| 回调档能否**写**         | `api_trigger*` 事件注入的令牌                               | `200 / 200 / 200`                             | **能写**                                                                                      |
 
 ⇒ **闭环成立：回调侧写、回读侧读，载体是双方本来就共识的那枚预合并 sha，不需要新令牌、
 不需要给任何旧令牌扩权。** 若将来采用，上一节那条自报身份旁证链与 `absent` / `denied` 两档

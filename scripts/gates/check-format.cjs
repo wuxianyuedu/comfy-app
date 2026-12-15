@@ -91,9 +91,10 @@
  * 文件时自动落在白名单里(不误报)。豁免不进棘轮计数。
  *
  * 白名单里的第二类是**非源码产物**:`src-tauri/target/` 下是 `cargo build` 的输出
- * (Rust 壳)。**现在谁在忽略它**（ISSUE #2602）:本门禁与 `format:check` / `format:write`
- * 的扫描面收口在 `SCAN_ROOTS` 五个目录（`src`、`.storybook`、`scripts`、`tools`、`e2e`）
- * ——`target/` 天然不在面内,不存在「生成脚本被格式化工具折行 ⇒ serde_json 读到尾随逗号 ⇒ 整壳编译失败」
+ * (Rust 壳)。**现在谁在忽略它**（ISSUE #2602）:它是**未被跟踪**的目录(`src-tauri/.gitignore`
+ * 收着它),而本门禁与 `format:check` / `format:write` 的扫描面都是「oxfmt 认的 `.gitignore`
+ * 之内的整仓」(ISSUE #6737 起;此前是 `SCAN_ROOTS` 五个目录) —— 未被跟踪的目录天然不在面内,
+ * 不存在「生成脚本被格式化工具折行 ⇒ serde_json 读到尾随逗号 ⇒ 整壳编译失败」
  * 那一条(那是 prettier 时代的现场,当年的执行者是根级 `.prettierignore`,#2541 删
  * prettier 时一并删了;这条历史上的根因与取证见 ISSUE #730 / #638)。产物既不该被
  * 格式化 —— 下一次构建会覆盖它,也不该进棘轮计数。
@@ -120,21 +121,21 @@
  * **单项最贵**的一步 —— 旧注释记的 17.6s 是当时的量级,与今天差一个量级;引用成本时
  * 按现读数,不要再拿那笔旧账当今天的依据。
  *
- * 全量档的扫描面由既有配置算出来(`git ls-files` 跟踪的全库,落在 `SCAN_ROOTS` 五个
- * 目录里、又被 `GLOBS` 收口的那些):
- *   · `GLOBS` 收 `.ts/.tsx/.js/.jsx/.mjs/.cjs/.mdx` —— 连 `.md` 都不在其内,所以
- *     `docs/**` `changelog.d/**` `README.md` **本来就一份都不扫**;
- *   · `IGNORE_GLOBS` 在全量档上把 `tests/` `public/` `docs/api/**`
- *     `docs/generated/**` `src-tauri/target/**` 与根级 `*.js` / `*.config.*` 整类剔掉
+ * 全量档的扫描面（ISSUE #6737 起）= **oxfmt 认的 `.gitignore` 之内、`GLOBS` 收口、
+ * 再减去 `IGNORE_GLOBS` 的那些**（整仓一次扫，不再逐目录列举）：
+ *   · `GLOBS` 收 `.ts/.tsx/.js/.jsx/.mjs/.cjs/.mdx` 与 `.md` / `.json` ——
+ *     后两类是 ISSUE #6737 加的：此前连 `.md` 都不在其内，`docs/**` `changelog.d/**`
+ *     `README.md` **本来就一份都不扫**，于是「重排完就漂」成了必然（实测 #6706 落地后
+ *     立刻回潮 7 份）；
+ *   · `IGNORE_GLOBS` 在全量档上把 `tests/` `public/` `docs/api/**` `docs/generated/**`
+ *     `drizzle/**` `src-tauri/target/**` 与根级 `*.js` / `*.config.*` 整类剔掉
  *     （`scripts/` `tools/` `e2e/` 原本也在此列，2026-11-06 清完存量后移出，ISSUE #3251）;
- *   · 剩下的是 `src/**`、`.storybook/**`、`scripts/**`、`tools/**`、`e2e/**` 里
- *     上述扩展名的那批。
+ *   · 剩下的是 `src/**`、`.storybook/**`、`scripts/**`、`tools/**`、`e2e/**`、`docs/**`、
+ *     `changelog.d/**`、`tools/**`、`.qoder/**`、`.cnb/**` 与根级文件里上述扩展名的那批。
  *
- * 「只加了 changelog 碎片 / 只改文档 / 只碰 `tests/`」
- * 这一大类提交,在**全量档**上是白付:那些文件根本不在 oxfmt 的靶子里,扫多少遍
- * 结论都一样(这一层收窄是 ISSUE #1747 加的,手法与 `check-docs-api.cjs --staged`
- * 逐字同源)。改动面两档(`--staged` / `--changed`)进一步把「判面」收窄到
- * 「这次改动带来的那批」—— 收窄后判**点名的那个批次**,不回落全库。
+ * 「只加了 changelog 碎片 / 只改文档」这类提交，全量档**不再**是白付（#6737 之前是：
+ * 那些文件根本不在 oxfmt 的靶子里）。改动面两档（`--staged` / `--changed`）进一步把
+ * 「判面」收窄到「这次改动带来的那批」—— 收窄后判**点名的那个批次**，不回落全库。
  *
  * ⚠️ **`IGNORE_GLOBS` 不进改动面两档**（ISSUE #2979）：它的立论是「高频 churn 路径
  * 纳入棘轮会让每次排障都产生格式 diff」—— 那是**棘轮时代**的话；翻成硬闸之后
@@ -202,18 +203,27 @@ const CHANGED = ARGS.has("--changed");
 
 /** 扫描范围与 package.json 的 format:write（以及 .oxfmtrc.json 的纳入面）逐字一致。
  * `mjs` / `cjs` 是 ISSUE #2979 加的：`scripts/**` 的入口与判据本来就是这两个扩展名，
- * 它们不进面 = 「这一仓自己的脚本从来没被格式判据看过」。 */
-const GLOBS = ["**/*.{ts,tsx,js,jsx,mjs,cjs,mdx}"];
+ * 它们不进面 = 「这一仓自己的脚本从来没被格式判据看过」。
+ * `md` / `json` 是 ISSUE #6737 加的：全库重排（#6706）落地后，主干新进的文档与台账
+ * 立刻把这批扩展名重新带脏（实测 7 份），而两档判面都不含它们 ⇒ 「重排只能撑到
+ * 下一次别人改文档」。台账 JSON（`scripts/gates/*.json`）是手改件（`--update` 现在
+ * 会写丢 `notGates`，另见 #6740），跟进面之后它与生成者那一侧的分歧会当场红，不再静默。 */
+const GLOBS = ["**/*.{ts,tsx,js,jsx,mjs,cjs,mdx}", "**/*.md", "**/*.json"];
 
-/** oxfmt 的扫描根：`GLOBS` 减白名单后收口出的面是 `src/**` + `.storybook/**` +
- * `scripts/**` + `tools/**` + `e2e/**`（根上的 `*.config.*` / `*.js`、`tests/**`、
- * `public/**` 等仍在 IGNORE_GLOBS 里）。
- * ⚠️ 这一半**只管全量档**（默认 / `--report`，ISSUE #2979）：它是「存量迁移」的白名单，
- * 不是「这些文件不用管格式」的白名单 —— 改动面两档（`--staged` / `--changed`）的
- * 扫描面是**改动面 ∩ `GLOBS`**，不过 `IGNORE_GLOBS`（见 `isChangedFaceFile()`）。
- * 传目录而非 glob：oxfmt 认 glob，但 glob 形态会把白名单里的目录也带进来，
- * 交给下面的 `isScanned()` 收口更直白（同一份真源，不另抄一份名单）。 */
-const SCAN_ROOTS = ["src", ".storybook", "scripts", "tools", "e2e"];
+/** 全量档的扫描根：**整仓一次扫**（ISSUE #6737）。
+ *
+ * 从前这里是五个目录（`src` / `.storybook` / `scripts` / `tools` / `e2e`），于是
+ * `docs/**`、`changelog.d/**`、`drizzle/**`、`src-tauri/**` 与**根级文件**（`README.md`、
+ * `AGENTS.md`、`knip.json` …）根本不在任何一个根下 —— 即使扩展名进了 `GLOBS` 也判不到，
+ * 那正是「声明在哪判」与「实际判到哪」分家的形态（文件头 §13.5.12 那一族）。
+ *
+ * 改成 `.` 之后，扫描面由 oxfmt 自己认的 `.gitignore` 决定（实测扫 6971 份 / 跟踪 7152 份，
+ * `.tmp` 之类未被跟踪的目录不进面），判决面照旧由下面同一份 `GLOBS` ∖ `IGNORE_GLOBS`
+ * 收口（`isScanned()`）—— 只有一份真源，不再有「根没列进去 ⇒ 整类文件没人判」这个洞。
+ * ⚠️ 这一半**只管全量档**（默认 / `--report`，ISSUE #2979）：`IGNORE_GLOBS` 是「存量迁移」
+ * 的白名单，不是「这些文件不用管格式」的白名单 —— 改动面两档（`--staged` / `--changed`）
+ * 的扫描面是**改动面 ∩ `GLOBS`**，不过 `IGNORE_GLOBS`（见 `isChangedFaceFile()`）。 */
+const SCAN_ROOTS = ["."];
 
 /** 白名单(glob,相对仓库根):① 高频 churn 路径;② 非源码产物(构建输出)。见文件头注释。
  * ⚠️ 它**只对全量档生效**（默认 / `--report`，ISSUE #2979）：改这两档立论的时候
@@ -228,13 +238,18 @@ const IGNORE_GLOBS = [
   "public/**",
   "docs/api/**",
   "docs/generated/**",
+  /* `drizzle/**` 是 `drizzle-kit generate` 写的快照（外部生成器，样式不由本仓决定）：
+   * 纳入判面等于「谁跑一次 generate 谁就得再跑一次 oxfmt」，而那批文件的内容本身
+   * 也不接受人手改。ISSUE #6737 加 `json` 时实测这批现在是干净的，先豁免以免
+   * 与外部工具互掐；要收的话得先确认旧版 drizzle-kit 的输出风格。 */
+  "drizzle/**",
   /* ② 非源码产物:Rust 壳的构建输出(被嵌套的 src-tauri/.gitignore 忽略)。 */
   "src-tauri/target/**",
-  /* 根级配置（ISSUE #3293）：全量档只逐 `SCAN_ROOTS` 跑，根级文件不在任何扫描根
-   * ⇒ 这一条**移不移出都不改变全量档的判决面**（移出是假动作，只会把 `isScanned()`
-   * 的声明面变宽）。两份存量（`drizzle.config.ts` / `oxlint.config.ts`）已在本批迁到
-   * oxfmt 100 列；它们的实际判决面是 `--changed` / `--staged`（被碰时才判），
-   * 与全量档无关。留着的意义是「声明 ⇄ 事实」对齐。 */
+  /* 根级配置（ISSUE #3293）：`*.config.*` / `*.js` 是高频 churn 的一类，全量档整仓扫
+   * 之后**这一条真的改变判决面**了（#6737 之前逐五个目录跑，根级文件本就不在面内，
+   * 那条注释写的是「移不移出都不改变判决面」；整仓扫之后不再成立）。两份存量
+   * （`drizzle.config.ts` / `oxlint.config.ts`）已迁到 oxfmt 100 列；它们的实际判决面是
+   * `--changed` / `--staged`（被碰时才判），与全量档无关。 */
   "*.config.{js,ts,mjs,cjs}",
   "*.js",
 ];
@@ -539,8 +554,8 @@ function oxfmtCheckTargets(entry, targets, subject) {
 /** 相对路径归一 + 白名单收口（两条收集器同一段，收在这里）。 */
 function keepScanned(f, found) {
   const rel = toPosix(path.relative(ROOT, path.resolve(ROOT, f)));
-  // 传目录给 oxfmt 会把它认识的语言（含 md / json / css）一并扫到，
-  // 本格的面仍是 ts/tsx/js/jsx/mdx 减白名单 —— 用 isScanned 收口。
+  // 传 `.` 给 oxfmt 会把它认识的语言（md / json / css / yaml / toml …）一并扫到，
+  // 本格的面仍是 `GLOBS` ∖ `IGNORE_GLOBS` —— 用 isScanned 收口。
   if (!isScanned(rel)) {
     return;
   }
@@ -548,7 +563,8 @@ function keepScanned(f, found) {
 }
 
 /**
- * 全库档：逐扫描根跑（`SCAN_ROOTS`）。判据不变 —— 「未过 oxfmt 的文件一个都不许有」。
+ * 全库档：**整仓一次扫**（`SCAN_ROOTS`，ISSUE #6737），判决面由 `isScanned()` 收口。
+ * 判据不变 —— 「未过 oxfmt 的文件一个都不许有」。
  */
 function collectUnformatted(entry) {
   const found = new Set();
