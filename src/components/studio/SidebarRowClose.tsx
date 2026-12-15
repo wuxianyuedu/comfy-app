@@ -31,15 +31,23 @@ export function SidebarRowClose({
   onClose: () => void;
 }) {
   /* 悬停组类名必须写字面量（Tailwind 按字面扫描，动态拼串不会被编译进去）。
-   * 行级组之外再挂一条**列级** `menu-column`（仅折叠图标轨那一档）：✕ 在折叠档落在
-   * 本行 li 之外（`translate-x-full`），指针移到 ✕ 或 rail 带上时行组不成立，✕ 会在
-   * 指针下淡出（ISSUE #6282 的现场）。列级组名由 `ui/sidebar` 的容器提供，
-   * **不能**复用行级组名 —— 那会让整列的行内反馈一起串色（ISSUE #6392）。 */
-  const columnKeepVisible = "group-hover/menu-column:group-data-[collapsible=icon]:opacity-100";
+   *
+   * **只认本行**（ISSUE #6753）：`group-hover/menu-item` 是行级组，指针落在行上才成立。
+   * 曾经还挂过一条**列级** `group-hover/menu-column:opacity-100`（ISSUE #6282 的修法），
+   * 它表达的是「指针在这一列里」⇒ 悬停任意一行会让**整列**每行的 ✕ 一起亮，用户看到
+   * 两三个 ✕ 同时出现。撤掉它之后「指针从行移向 ✕」那一段靠两件事撑住：
+   *   ① ✕ 落在行右缘外（`translate-x-full`），但仍是本行 `li` 的**后代** ⇒ 指针在 ✕ 上时
+   *      祖先 `:hover` 成立，行级组不会断；
+   *   ② ✕ 自己的 `hover:opacity-100` 兜底（`opacity-0` 不影响命中测试，`pointer-events`
+   *      一直开着），即使将来 ✕ 被挪出行、或那一档改成 portal，指针落在它上面也不会
+   *      「刚亮就被自己关掉」。
+   * 层级那一半（轨右缘热区 `z-0` < ✕ `z-base`）由 `ui/sidebar` 负责，所以指针落在 ✕
+   * 命中区里命中的是 ✕ 本身，不会被热区抢走（#6282 ③，见 `tests/sidebar-icon-rail-close-reachability.test.tsx`）。
+   * **不能**为了「不断悬停」把列级组加回来 —— 那正是 #6753 的现场。 */
   const hover =
     group === "row"
-      ? `group-hover/row:opacity-100 group-focus-within/row:opacity-100 ${columnKeepVisible}`
-      : `group-hover/menu-item:opacity-100 group-focus-within/menu-item:opacity-100 ${columnKeepVisible}`;
+      ? "group-hover/row:opacity-100 group-focus-within/row:opacity-100 hover:opacity-100"
+      : "group-hover/menu-item:opacity-100 group-focus-within/menu-item:opacity-100 hover:opacity-100";
   return (
     <Button
       aria-label={`关闭 ${label} 页签`}
