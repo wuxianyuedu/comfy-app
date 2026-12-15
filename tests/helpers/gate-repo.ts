@@ -41,8 +41,13 @@ export const SANDBOX_POSIX_ONLY = process.platform === "win32";
  * `"type":"module"` 与**真仓库的 package.json 同形**：沙箱里的 `.ts` 依赖（executable-resolve.ts 一族）按 ESM 直载，
  * 不再触发 Node 26 的 `MODULE_TYPELESS_PACKAGE_JSON`「先按 CJS 解析、再重析为 ESM」警告 —— 那几行走 stderr，而
  * `run()` 在退码非 0 时合并两路流，JSON 报告后面多出警告正文会让 `JSON.parse` 直接炸（deps-freshness 契约组 CI 红的现场）。
+ *
+ * ⚠️ **间距不是审美**（ISSUE #6737）：`.json` 进了格式硬闸的判面之后，这份标记是
+ * 「沙箱里唯一的 json」，它若写成紧凑形态（`{"name":"gate-sandbox",…}`），格式判据
+ * 在沙箱里跑全量档就会**点名它自己**，把「全库干净 ⇒ 通过」那条用例判成 1 个脏文件。
+ * 下面这行是 oxfmt 的规范形态（单行、冒号后带空格），改动它等于给所有 gate 自测埋雷。
  */
-const SANDBOX_PACKAGE_MARKER = '{"name":"gate-sandbox","private":true,"type":"module"}\n';
+const SANDBOX_PACKAGE_MARKER = '{ "name": "gate-sandbox", "private": true, "type": "module" }\n';
 
 /** 真仓库运行时源的 basename 索引（`copyGateDeps` 解析依赖说明符的依据）。 */
 export type RuntimeSourceIndex = {
