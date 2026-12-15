@@ -2028,6 +2028,16 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 - 清账：`max-lines` 1 份、`curly` 15 处（拆后最大一份 424 行，`--fix` 加花括号不再撞 R5）、
   `no-unnecessary-condition` 2 处（两份 `dataUpdatedAt ?? 0` —— v5 类型已是非空 `number`）。
 
+**清账进度（2026-12-15，第二十二刀：拆 `project-canvas/canvas-store.ts` 812 → 四份）**：
+
+- `canvas-store-internal.ts`（134 行）：索引读写原语（两个 storage 键 / 缓存 / 变更广播 /
+  三条守卫 / `listProjects` · `getProject` · `readMap` · `sortByUpdated`）；
+  `canvas-store-server.ts`（322 行）：与服务端的同步（拉取 / 对账 / 推送 / 删除 / 按 id 打开）；
+  `canvas-store-names.ts`（81 行）：默认名哨兵与取名族；主文件（336 行）：新建 / 回收 / 活跃 id /
+  「所有项目」屏 / 删除与改名。
+- 清账：`max-lines` 1 份、`no-unnecessary-condition` 10 处（`while (true)` → `for (;;)`；
+  七处 `nodes ?? []` 一族是旧存档的缺键防御，留守卫 + 行内理由）。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 

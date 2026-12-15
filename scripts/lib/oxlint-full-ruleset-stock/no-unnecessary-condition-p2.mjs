@@ -10,6 +10,9 @@
  * 与恒真的 `!inp`、`flags !== null` 判据；`flags` 用 `?? {}` 兜空）。
  * 2026-12-15：拆 `comfyui/raw.ts` 时清掉 4 处（`inp?.widget` 的 `?.` 去掉；`nodes[]` / 子图内层
  * 三处 `n &&` / `!wrapper` / `inner &&` 是**外部 JSON 的 null 元素防御**，按既有口径留守卫 + 行内理由）。
+ * 2026-12-15：拆 `project-canvas/canvas-store.ts` 四份时清掉 10 处（`while (true)` 改 `for (;;)`；
+ * `nodes ?? []` / `edges ?? []` / `nodes?.length ?? 0` 那七处是旧存档的缺键防御，按既有口径
+ * 留守卫 + 行内理由）。
  * 2026-12-15：拆 `comfyui/client.ts` 时清掉 4 处（`found.port !== undefined` 与两处 `smi?.usedMiB ===
  * null` 这类类型上恒真的分支收掉；`settings.comfyuiPath?.trim()` 是设置文件的 null 防御，留守卫 + 行内理由）。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
@@ -81,7 +84,6 @@ export const stock = {
   "src/lib/production/sync.ts": 3,
   "src/lib/project-canvas/canvas-api.ts": 8,
   "src/lib/project-canvas/canvas-helpers.ts": 7,
-  "src/lib/project-canvas/canvas-store.ts": 10,
   "src/lib/project-canvas/history-panel-types.ts": 1,
   "src/lib/shell/sidebar-tab-behavior.test.ts": 1,
   "src/lib/task-cancel-client.ts": 3,
