@@ -603,6 +603,7 @@ export async function main(io = {}) {
      * 后者是防假权威：重建不改分支 tip ⇒ 复用同一枚预合并 sha，上一跑的键名完全相同。
      * 只在**已经认不出**时才读（正常路径一次网络都不多花）；读不到 / 读失败 ⇒ 判决与改动前逐字相同。 */
     const fold = verdictFromStatus(status);
+    // oxlint-disable-next-line no-await-in-loop -- 这一问只在「认不出归属」那一档发、按 sn 只发一次；轮询本就串行，与上面 status 那一问同一口径。
     const code = unverifiedStatus(status) ? await bind.resolve(status, fold, CODE.NO_FACT) : fold;
     const notOurs = onlyOthersRun(status);
     const stop = stopDecision({ status, code, deadline, at: now() });

@@ -114,9 +114,9 @@ describe("readBind 的问法与失败形状", () => {
     let url = "";
     const got = await readBind({
       ...base,
-      fetchImpl: (u: string, init: any) => {
+      fetchImpl: (u: string, init: { headers?: Record<string, string> }) => {
         url = u;
-        seen = init.headers;
+        seen = init.headers ?? {};
         return Promise.resolve({ json: () => Promise.resolve([]), status: 200 });
       },
     });
@@ -165,7 +165,7 @@ describe("readBind 的问法与失败形状", () => {
 
 describe("bindChannel：只在认不出时才问，且缓存按「答没答」分档", () => {
   /** 造一枚通道：`fetch` 只回答 status 那一问以外的绑定注解。 */
-  const channel = (payload: unknown, over: Record<string, unknown> = {}) => {
+  const channel = (payload: unknown, over: { http?: number; nowMs?: number } = {}) => {
     const lines: Array<string> = [];
     let calls = 0;
     const target = {
@@ -179,7 +179,7 @@ describe("bindChannel：只在认不出时才问，且缓存按「答没答」�
       sha: "abc123",
       token: "tk",
     };
-    const run = { now: () => (over.nowMs as number) ?? START_MS + 60_000, start: START_MS };
+    const run = { now: () => over.nowMs ?? START_MS + 60_000, start: START_MS };
     return { calls: () => calls, lines, target, binding: bindChannel(target, run) };
   };
 

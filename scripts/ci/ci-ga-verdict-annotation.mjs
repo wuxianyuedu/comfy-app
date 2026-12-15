@@ -53,18 +53,27 @@ export const BIND_KEYS = ["ga-build", "ga-at", "ga-raw", "ga-pr"];
  * @returns {Record<string, string>} 键值表（无有效条目时为空对象）
  */
 export function annotationsToMap(body) {
-  let arr;
+  /* 候选条目数组：走 `Array.isArray` 收窄 + `Reflect.get` 取值，不做类型断言 ——
+   * 在 `any` 上断言成员，平台那道零警告档是要计数的，而这里本来不必说服编译器。 */
+  /** @type {unknown[]} */
+  const list = [];
+  let shaped = false;
   if (Array.isArray(body)) {
-    arr = body;
+    shaped = true;
+    list.push(...body);
   } else if (body && typeof body === "object") {
-    arr = /** @type {{data?: unknown}} */ (body).data;
+    const wrapped = Reflect.get(body, "data");
+    if (Array.isArray(wrapped)) {
+      shaped = true;
+      list.push(...wrapped);
+    }
   }
-  if (!Array.isArray(arr)) {
+  if (!shaped) {
     return {};
   }
   /** @type {Record<string, string>} */
   const map = {};
-  for (const item of arr) {
+  for (const item of list) {
     if (!item || typeof item !== "object") {
       continue;
     }
