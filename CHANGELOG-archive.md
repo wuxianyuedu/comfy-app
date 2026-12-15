@@ -32,10 +32,10 @@
 
 分工因此是：
 
-| 载体 | 收什么 |
-| ---- | ------ |
-| `CHANGELOG.md` | 用户可见的功能、行为变更、破坏性变更、影响升级的修复（§13.10.1）|
-| 本文件 | 其余历史条目（治理 / 重构 / 文档修订 / 测试），即 §13.10.2 明写「一律归 git log」的那一类 |
+| 载体           | 收什么                                                                                    |
+| -------------- | ----------------------------------------------------------------------------------------- |
+| `CHANGELOG.md` | 用户可见的功能、行为变更、破坏性变更、影响升级的修复（§13.10.1）                          |
+| 本文件         | 其余历史条目（治理 / 重构 / 文档修订 / 测试），即 §13.10.2 明写「一律归 git log」的那一类 |
 
 > **这是分类，不是丢弃**。本轮的整理**没有替这 1292 份碎片做「哪条用户可见」的逐条判定**
 > —— 那是主观的、也是不可核的。它们**全部**留在本文件里（一字未改），
@@ -51,1300 +51,1300 @@
 `Fixed` …）是 §13.10 的发布日志段落，反引号里的（`` `Tests` `` / `` `Docs` `` / `` `验证` ``）
 是作者自己加的过程小节，**不**属于发布日志。
 
-| 碎片 | 段落 |
-| ---- | ---- |
-| [`0-5a-film-resume-sweep.md`](#0-5a-film-resume-sweepmd) | Fixed / `Tests` / `Docs` |
-| [`0-a-class-comments-chinese.md`](#0-a-class-comments-chinesemd) | Fixed |
-| [`0-a11y-load-budget-and-identity.md`](#0-a11y-load-budget-and-identitymd) | Fixed |
-| [`0-a5-ssrf-url-scheme.md`](#0-a5-ssrf-url-schememd) | Fixed |
-| [`0-adapter-inputs-exhaustive-record.md`](#0-adapter-inputs-exhaustive-recordmd) | Fixed |
-| [`0-adapter-modal-show-ids.md`](#0-adapter-modal-show-idsmd) | Changed |
-| [`0-affected-launch-waitedms-zero.md`](#0-affected-launch-waitedms-zeromd) | Fixed |
-| [`0-affected-tests-closure.md`](#0-affected-tests-closuremd) | Changed |
-| [`0-affected-tests-known-failed.md`](#0-affected-tests-known-failedmd) | Changed |
-| [`0-affected-tests-tier.md`](#0-affected-tests-tiermd) | Added |
-| [`0-agent-json-to-llm-parse.md`](#0-agent-json-to-llm-parsemd) | Fixed |
-| [`0-agent-nav-toolset-boundary.md`](#0-agent-nav-toolset-boundarymd) | Changed |
-| [`0-agent-review-text-foundation-phase8a.md`](#0-agent-review-text-foundation-phase8amd) | Added |
-| [`0-agents-enforcer-citations.md`](#0-agents-enforcer-citationsmd) | Changed |
-| [`0-agents-md-drift-check.md`](#0-agents-md-drift-checkmd) | Added / Fixed |
-| [`0-agents-md-mcp-single-owner.md`](#0-agents-md-mcp-single-ownermd) | Changed |
-| [`0-agents-md-product-hygiene-single-source.md`](#0-agents-md-product-hygiene-single-sourcemd) | Changed |
-| [`0-agents-md-slim.md`](#0-agents-md-slimmd) | Changed |
-| [`0-agents-rule19-citation.md`](#0-agents-rule19-citationmd) | Fixed / `刻意没做的事（写清楚，别当成已完成）` / `验证` |
-| [`0-allow-builds-gate.md`](#0-allow-builds-gatemd) | Added |
-| [`0-annotate-gate-vanished-file.md`](#0-annotate-gate-vanished-filemd) | Fixed |
-| [`0-ansi-regex-reuse.md`](#0-ansi-regex-reusemd) | Fixed |
-| [`0-app-port-vectors-timeout-not-mismatch.md`](#0-app-port-vectors-timeout-not-mismatchmd) | Fixed |
-| [`0-app-port-vectors-unverified-pass.md`](#0-app-port-vectors-unverified-passmd) | Fixed |
-| [`0-app-runtime-log-drop-server-only.md`](#0-app-runtime-log-drop-server-onlymd) | Changed |
-| [`0-app-service-disconnect-truth.md`](#0-app-service-disconnect-truthmd) | Fixed |
-| [`0-app-service-message-log.md`](#0-app-service-message-logmd) | Fixed / Added |
-| [`0-appshell-remove-logo.md`](#0-appshell-remove-logomd) | Changed |
-| [`0-aria-pressed-p77-gate.md`](#0-aria-pressed-p77-gatemd) | Added |
-| [`0-artifact-layout-single-source-a8b.md`](#0-artifact-layout-single-source-a8bmd) | Fixed / Added / Changed |
-| [`0-artifact-root-out-of-public.md`](#0-artifact-root-out-of-publicmd) | Changed / Added / `已知窗口（写清，不当缺陷藏起来）` |
-| [`0-artifact-route-range.md`](#0-artifact-route-rangemd) | Added / `Tests` / `Docs` / `实测（本机 `next dev` 起服务，打一份真实产物）` |
-| [`0-audit-logpanel-timeout-back-to-20s.md`](#0-audit-logpanel-timeout-back-to-20smd) | Fixed |
-| [`0-audit-stats-online-consistency.md`](#0-audit-stats-online-consistencymd) | Fixed |
-| [`0-audit-workflow-router-split.md`](#0-audit-workflow-router-splitmd) | Changed / Fixed |
-| [`0-audits-doc-refs-no-path-assertion.md`](#0-audits-doc-refs-no-path-assertionmd) | Fixed |
-| [`0-aurora-blur-cost.md`](#0-aurora-blur-costmd) | Fixed |
-| [`0-auto-review-run-loop.md`](#0-auto-review-run-loopmd) | Added / `Tests` |
-| [`0-badge-family-collapse.md`](#0-badge-family-collapsemd) | Added / Changed / Fixed / `明确排除（分诊实测，别当漏改清掉）` |
-| [`0-baseline-red-click-keyboard-executor.md`](#0-baseline-red-click-keyboard-executormd) | Fixed / `Tests` |
-| [`0-batch-concurrency.md`](#0-batch-concurrencymd) | Added |
-| [`0-brand-gradient-token.md`](#0-brand-gradient-tokenmd) | Added |
-| [`0-brand-violet-deepened-aa.md`](#0-brand-violet-deepened-aamd) | Changed / `为什么是「深化同族」而不是「换个色相」` / `刻意没动的` / `验证` / `代价与边界（改到当前事实为止）` |
-| [`0-brand-violet-follow-split.md`](#0-brand-violet-follow-splitmd) | Changed |
-| [`0-browser-mode-no-inapp-tabstrip.md`](#0-browser-mode-no-inapp-tabstripmd) | Changed / Added / `Notes` |
-| [`0-build-app-shortcut.md`](#0-build-app-shortcutmd) | Added |
-| [`0-build-desktop-copy-filter.md`](#0-build-desktop-copy-filtermd) | Fixed |
-| [`0-build-guard-holder-detail.md`](#0-build-guard-holder-detailmd) | Changed |
-| [`0-build-log-multiline-arg.md`](#0-build-log-multiline-argmd) | Fixed |
-| [`0-build-script-command-echo.md`](#0-build-script-command-echomd) | Fixed |
-| [`0-build-splash-copy-mtime.md`](#0-build-splash-copy-mtimemd) | Fixed |
-| [`0-build-tauri-release-node-sidecar.md`](#0-build-tauri-release-node-sidecarmd) | Fixed |
-| [`0-c-class-final-round.md`](#0-c-class-final-roundmd) | Changed |
-| [`0-canvas-edge-options-module-const.md`](#0-canvas-edge-options-module-constmd) | Changed |
-| [`0-canvas-grid-line-token.md`](#0-canvas-grid-line-tokenmd) | Changed / Fixed / Added |
-| [`0-canvas-grid-scalar-selector.md`](#0-canvas-grid-scalar-selectormd) | Fixed |
-| [`0-canvas-node-seq-selector.md`](#0-canvas-node-seq-selectormd) | Fixed |
-| [`0-canvas-pan-steals-node-gestures.md`](#0-canvas-pan-steals-node-gesturesmd) | Fixed |
-| [`0-canvas-server-film-size-spec.md`](#0-canvas-server-film-size-specmd) | Changed |
-| [`0-canvas-sync-refusal.md`](#0-canvas-sync-refusalmd) | Fixed / Added / Changed / `Tests` / `Docs` |
-| [`0-capture-streams-buffered-flush.md`](#0-capture-streams-buffered-flushmd) | Fixed |
-| [`0-capture-streams-flush-wait.md`](#0-capture-streams-flush-waitmd) | Fixed |
-| [`0-changelog-section-anchors.md`](#0-changelog-section-anchorsmd) | Added / Changed / Fixed / `Docs` |
-| [`0-character-portrait-generation.md`](#0-character-portrait-generationmd) | Added |
-| [`0-character-review-ui.md`](#0-character-review-uimd) | Added / `Tests` |
-| [`0-check-all-windows-hermetic.md`](#0-check-all-windows-hermeticmd) | Fixed |
-| [`0-check-format-ignore-rust-target.md`](#0-check-format-ignore-rust-targetmd) | Fixed |
-| [`0-chore-badge-size-sm-migration.md`](#0-chore-badge-size-sm-migrationmd) | Changed |
-| [`0-cli-ui-only-nodes-bookmark-label.md`](#0-cli-ui-only-nodes-bookmark-labelmd) | Fixed |
-| [`0-cli-workflow-unknown-nodes-translate.md`](#0-cli-workflow-unknown-nodes-translatemd) | Fixed |
-| [`0-cn-governance-no-criterion.md`](#0-cn-governance-no-criterionmd) | Changed |
-| [`0-comfy-cli-promoted-drift.md`](#0-comfy-cli-promoted-driftmd) | Fixed |
-| [`0-comfy-extra-model-paths-classic.md`](#0-comfy-extra-model-paths-classicmd) | Fixed |
-| [`0-comfy-fetch-timeouts.md`](#0-comfy-fetch-timeoutsmd) | Fixed |
-| [`0-comfy-instance-fast-path.md`](#0-comfy-instance-fast-pathmd) | Fixed |
-| [`0-comfy-starting-window-self-renew.md`](#0-comfy-starting-window-self-renewmd) | Fixed |
-| [`0-comfy-startup-failure-diagnosis.md`](#0-comfy-startup-failure-diagnosismd) | Fixed |
-| [`0-comfyui-exec-chain-lazy-repository.md`](#0-comfyui-exec-chain-lazy-repositorymd) | Changed |
-| [`0-comfyui-exit-reason.md`](#0-comfyui-exit-reasonmd) | Fixed |
-| [`0-comfyui-hub-drop-server-only.md`](#0-comfyui-hub-drop-server-onlymd) | Changed |
-| [`0-comfyui-leaf-drop-server-only.md`](#0-comfyui-leaf-drop-server-onlymd) | Changed |
-| [`0-comfyui-port-conflict-adopt.md`](#0-comfyui-port-conflict-adoptmd) | Fixed |
-| [`0-comfyui-probe-single-policy.md`](#0-comfyui-probe-single-policymd) | Fixed |
-| [`0-comfyui-session-mark-test-pollution.md`](#0-comfyui-session-mark-test-pollutionmd) | Fixed |
-| [`0-comfyui-shell-leaf-batch2-drop-server-only.md`](#0-comfyui-shell-leaf-batch2-drop-server-onlymd) | Changed |
-| [`0-comfyui-tab-viewport.md`](#0-comfyui-tab-viewportmd) | Fixed |
-| [`0-comfyui-timer-hygiene.md`](#0-comfyui-timer-hygienemd) | Fixed |
-| [`0-command-dialog-subscribe.md`](#0-command-dialog-subscribemd) | Fixed |
-| [`0-comment-language-and-dead-config-cleanup.md`](#0-comment-language-and-dead-config-cleanupmd) | Changed / Removed |
-| [`0-comment-language-prose-rule.md`](#0-comment-language-prose-rulemd) | Changed |
-| [`0-composed-token-name-gate.md`](#0-composed-token-name-gatemd) | Added / Fixed / `顺带量清的一件事（为什么门禁里不跑编译）` |
-| [`0-confirm-dialog-empty-black-box.md`](#0-confirm-dialog-empty-black-boxmd) | Fixed |
-| [`0-consolidate-12px-to-text-xs.md`](#0-consolidate-12px-to-text-xsmd) | Changed / Added / `验证（真浏览器 A/B，含覆盖边界）` |
-| [`0-consolidate-seed-sleep-readfile.md`](#0-consolidate-seed-sleep-readfilemd) | Fixed |
-| [`0-content-sizes-vocabulary.md`](#0-content-sizes-vocabularymd) | Added / Fixed |
-| [`0-contract-ref-slots-and-duration.md`](#0-contract-ref-slots-and-durationmd) | Changed |
-| [`0-coverage-targets-exist.md`](#0-coverage-targets-existmd) | Added |
-| [`0-csp-tauri-ipc-connect-src.md`](#0-csp-tauri-ipc-connect-srcmd) | Fixed |
-| [`0-custom-nodes-async-discover.md`](#0-custom-nodes-async-discovermd) | Fixed |
-| [`0-custom-nodes-discovery-fields.md`](#0-custom-nodes-discovery-fieldsmd) | Fixed |
-| [`0-custom-nodes-server-send-typing.md`](#0-custom-nodes-server-send-typingmd) | Fixed / Added |
-| [`0-custom-nodes-sse-union.md`](#0-custom-nodes-sse-unionmd) | Fixed |
-| [`0-custom-nodes-stream-protocol.md`](#0-custom-nodes-stream-protocolmd) | Added |
-| [`0-custom-nodes-stream-wire-fields.md`](#0-custom-nodes-stream-wire-fieldsmd) | Fixed |
-| [`0-daily-ledger-passthrough-hole.md`](#0-daily-ledger-passthrough-holemd) | Fixed / `刻意没做的事（写清楚，别当成已完成）` / `验证` |
-| [`0-daily-track-staged-evidence.md`](#0-daily-track-staged-evidencemd) | Fixed / `Tests` |
-| [`0-daily-waiver-expires.md`](#0-daily-waiver-expiresmd) | Fixed / Changed / `Tests` / `Known issues` |
-| [`0-database-backup-migration-guide.md`](#0-database-backup-migration-guidemd) | Added |
-| [`0-db-add-missing-indexes.md`](#0-db-add-missing-indexesmd) | Changed |
-| [`0-db-ascii-invariant.md`](#0-db-ascii-invariantmd) | Fixed |
-| [`0-db-push-schema-converge-check.md`](#0-db-push-schema-converge-checkmd) | Fixed |
-| [`0-db-schema-ready-drop-server-only.md`](#0-db-schema-ready-drop-server-onlymd) | Changed |
-| [`0-db-schema-ready-temp-sweep.md`](#0-db-schema-ready-temp-sweepmd) | Fixed |
-| [`0-db-schema-ready-windows-eperm.md`](#0-db-schema-ready-windows-epermmd) | Fixed |
-| [`0-db-url-keeps-scheme.md`](#0-db-url-keeps-schememd) | Fixed / Added |
-| [`0-dead-exports-indexed.md`](#0-dead-exports-indexedmd) | Changed |
-| [`0-dep-drift-fixture-derives-version.md`](#0-dep-drift-fixture-derives-versionmd) | Fixed / `Tests` |
-| [`0-dependency-audit-braces-baseline.md`](#0-dependency-audit-braces-baselinemd) | Security / `Tests` |
-| [`0-deps-freshness-remote-name.md`](#0-deps-freshness-remote-namemd) | Fixed |
-| [`0-deps-guard-advice-sync.md`](#0-deps-guard-advice-syncmd) | Fixed / `刻意没做的事（写清楚，别当成已完成）` / `验证` |
-| [`0-deps-minor-bumps.md`](#0-deps-minor-bumpsmd) | Changed |
-| [`0-deps-patch-bumps.md`](#0-deps-patch-bumpsmd) | Changed |
-| [`0-deps-rust-tauri.md`](#0-deps-rust-taurimd) | Changed |
-| [`0-deps-types-node-24.md`](#0-deps-types-node-24md) | Changed |
-| [`0-design-contract-post-merge-drift.md`](#0-design-contract-post-merge-driftmd) | Fixed / `为什么这批漂移没人拦（记下来，别再当「跑过门禁就没事」）` / `复算入口（下次改色/退役档位先跑这两条）` / `顺带查出的一条（已开 ISSUE #1717 交出去，本笔不改代码）` / `验证` |
-| [`0-design-debt-callsites.md`](#0-design-debt-callsitesmd) | Changed / Added / Fixed / `刻意没做` |
-| [`0-design-md-badge-rows-and-pointer.md`](#0-design-md-badge-rows-and-pointermd) | Fixed / Removed |
-| [`0-design-md-contract-executor.md`](#0-design-md-contract-executormd) | Added |
-| [`0-design-md-contract.md`](#0-design-md-contractmd) | Added |
-| [`0-design-md-p86-and-win32-state.md`](#0-design-md-p86-and-win32-statemd) | Fixed / `记下的现场（本轮不修，属像素档那条线）` / `验证` |
-| [`0-design-md-page-header-contract.md`](#0-design-md-page-header-contractmd) | Changed / Added / `Known Gaps（如实记下，本轮不修）` / `验证` |
-| [`0-design-md-readings-recheck.md`](#0-design-md-readings-recheckmd) | Fixed / `附带订正（同一把尺往前挪的第二轮扫出来的）` / `验证` |
-| [`0-desktop-instance-storage-paths.md`](#0-desktop-instance-storage-pathsmd) | Added |
-| [`0-dev-hmr-loopback-origins.md`](#0-dev-hmr-loopback-originsmd) | Fixed |
-| [`0-dev-launcher-install-guard.md`](#0-dev-launcher-install-guardmd) | Added / Fixed / `刻意没做的事（写清楚，别当成已完成）` |
-| [`0-dialog-a11y-name-p72.md`](#0-dialog-a11y-name-p72md) | Fixed / Added |
-| [`0-disclosure-row-layout-and-nested-button.md`](#0-disclosure-row-layout-and-nested-buttonmd) | Fixed |
-| [`0-discover-cache-cap.md`](#0-discover-cache-capmd) | Fixed |
-| [`0-doc-data-slot-assertion.md`](#0-doc-data-slot-assertionmd) | Added |
-| [`0-doc-render-sync-gate.md`](#0-doc-render-sync-gatemd) | Changed |
-| [`0-doc-secret-placeholder.md`](#0-doc-secret-placeholdermd) | Fixed |
-| [`0-docs-candidate-hygiene-gate.md`](#0-docs-candidate-hygiene-gatemd) | Fixed / Added |
-| [`0-docs-testing-guide-recalibration.md`](#0-docs-testing-guide-recalibrationmd) | Fixed |
-| [`0-document-frame-h-padding.md`](#0-document-frame-h-paddingmd) | Fixed |
-| [`0-drizzle-dir-lock.md`](#0-drizzle-dir-lockmd) | Fixed |
-| [`0-drop-classic-trpc-dep.md`](#0-drop-classic-trpc-depmd) | Removed |
-| [`0-drop-in-process-event-channel-4b1.md`](#0-drop-in-process-event-channel-4b1md) | Removed |
-| [`0-drop-legacy-size-key-roundtrip.md`](#0-drop-legacy-size-key-roundtripmd) | Changed |
-| [`0-drop-legacy-size-key.md`](#0-drop-legacy-size-keymd) | Changed |
-| [`0-dropdown-align-item-with-trigger.md`](#0-dropdown-align-item-with-triggermd) | Fixed / Changed |
-| [`0-dropdown-menu-label-group.md`](#0-dropdown-menu-label-groupmd) | Fixed |
-| [`0-duration-combo-candidates.md`](#0-duration-combo-candidatesmd) | Changed |
-| [`0-duration-to-local-and-card-ids.md`](#0-duration-to-local-and-card-idsmd) | Changed |
-| [`0-e16-mock-twin-import-original.md`](#0-e16-mock-twin-import-originalmd) | Fixed |
-| [`0-e2e-comfy-runtime-tab-stale-reds.md`](#0-e2e-comfy-runtime-tab-stale-redsmd) | Fixed / `刻意没做的事（写清楚，别当成已完成）` / `验证` |
-| [`0-e2e-stable-reds-batch.md`](#0-e2e-stable-reds-batchmd) | Fixed / `Changed（让位：本批一度加上的「性能档隔离」已撤回）` / `相关但独立的两件事` / `刻意没做的事（写清楚，别当成已完成）` / `验证` |
-| [`0-e3prime-consumer-dimension.md`](#0-e3prime-consumer-dimensionmd) | Fixed / Removed / `Tests` / `Docs` |
-| [`0-e5-ratchet-guards-widened.md`](#0-e5-ratchet-guards-widenedmd) | Fixed / Added / `Tests` |
-| [`0-e5-ratchet-update-refusal.md`](#0-e5-ratchet-update-refusalmd) | Fixed / Added / Changed |
-| [`0-e5-rise-message-exit-judgment.md`](#0-e5-rise-message-exit-judgmentmd) | Added |
-| [`0-e6-a11y-axe-executor.md`](#0-e6-a11y-axe-executormd) | Added / Fixed / `实测` |
-| [`0-e7-custom-nodes-get-cleared.md`](#0-e7-custom-nodes-get-clearedmd) | Fixed / Added |
-| [`0-e7-executors-and-wire-contract.md`](#0-e7-executors-and-wire-contractmd) | Fixed |
-| [`0-e7-process-decisions.md`](#0-e7-process-decisionsmd) | Fixed / `Tests` |
-| [`0-e9-registry-manifest-channel.md`](#0-e9-registry-manifest-channelmd) | Fixed / Changed / `Tests` |
-| [`0-editor-canvas-no-param-cards.md`](#0-editor-canvas-no-param-cardsmd) | Removed / Changed |
-| [`0-editor-drop-reset-wiring-and-lib-narrow.md`](#0-editor-drop-reset-wiring-and-lib-narrowmd) | Removed / Fixed |
-| [`0-editor-param-cards-edit-mode-only.md`](#0-editor-param-cards-edit-mode-onlymd) | Changed |
-| [`0-embed-title-font.md`](#0-embed-title-fontmd) | Added |
-| [`0-empty-state-p75-gate.md`](#0-empty-state-p75-gatemd) | Added / `Tests` |
-| [`0-empty-state-panel-variant.md`](#0-empty-state-panel-variantmd) | Added / Changed / `验证` |
-| [`0-empty-state-studio-batch.md`](#0-empty-state-studio-batchmd) | Fixed |
-| [`0-empty-state-workshop-batch.md`](#0-empty-state-workshop-batchmd) | Fixed |
-| [`0-encapsulation-panel-show-ids.md`](#0-encapsulation-panel-show-idsmd) | Changed |
-| [`0-error-message-network.md`](#0-error-message-networkmd) | Changed |
-| [`0-error-message-view-consolidation.md`](#0-error-message-view-consolidationmd) | Fixed / `Known（后续专项，非本 PR）` |
-| [`0-eslint-10-compat.md`](#0-eslint-10-compatmd) | Changed / Fixed |
-| [`0-eslint-whitelist-scope.md`](#0-eslint-whitelist-scopemd) | Changed / Fixed |
-| [`0-executable-resolve-host-probe.md`](#0-executable-resolve-host-probemd) | Fixed / `Tests` |
-| [`0-executor-cli-drop-server-only.md`](#0-executor-cli-drop-server-onlymd) | Changed |
-| [`0-executor-finalize-drop-server-only.md`](#0-executor-finalize-drop-server-onlymd) | Changed |
-| [`0-executor-host-cancel-unified-4a3.md`](#0-executor-host-cancel-unified-4a3md) | Changed / Fixed |
-| [`0-executor-host-cas-terminal-owner-4a1.md`](#0-executor-host-cas-terminal-owner-4a1md) | Added / Fixed |
-| [`0-executor-host-claim-traffic-3b1.md`](#0-executor-host-claim-traffic-3b1md) | Added / Fixed / Fixed / `测试（新增/改动）` |
-| [`0-executor-host-claimed-by-phase3a.md`](#0-executor-host-claimed-by-phase3amd) | Added |
-| [`0-executor-host-firstframe-db-4b1.md`](#0-executor-host-firstframe-db-4b1md) | Fixed |
-| [`0-executor-host-gray-docs-3d.md`](#0-executor-host-gray-docs-3dmd) | Added / Fixed |
-| [`0-executor-host-launcher-integration.md`](#0-executor-host-launcher-integrationmd) | Added / Changed / `Verification` |
-| [`0-executor-host-phase4-signoff.md`](#0-executor-host-phase4-signoffmd) | Added / Fixed |
-| [`0-executor-host-reaper-explicit-start-4a2.md`](#0-executor-host-reaper-explicit-start-4a2md) | Changed / Added |
-| [`0-executor-host-runtime-boot-3b0.md`](#0-executor-host-runtime-boot-3b0md) | Added / Changed |
-| [`0-executor-host-scaffold.md`](#0-executor-host-scaffoldmd) | Added |
-| [`0-executor-mode-consistency-4a4.md`](#0-executor-mode-consistency-4a4md) | Added / Fixed |
-| [`0-exit-keep-comfyui-by-default.md`](#0-exit-keep-comfyui-by-defaultmd) | Changed |
-| [`0-exposed-param-type-and-contract-source.md`](#0-exposed-param-type-and-contract-sourcemd) | Fixed |
-| [`0-extract-repository-task-impl.md`](#0-extract-repository-task-implmd) | Changed |
-| [`0-f13-draft-element-integrity.md`](#0-f13-draft-element-integritymd) | Fixed / Added / `Tests` |
-| [`0-f13-projection-shapes.md`](#0-f13-projection-shapesmd) | Added / Fixed / `Tests` / `Docs` |
-| [`0-fallback-var-must-declare.md`](#0-fallback-var-must-declaremd) | Added / Fixed / `存量与验证` |
-| [`0-field-label-batch1.md`](#0-field-label-batch1md) | Fixed |
-| [`0-field-label-batch2.md`](#0-field-label-batch2md) | Fixed |
-| [`0-field-label-batch3.md`](#0-field-label-batch3md) | Fixed |
-| [`0-field-label-batch4.md`](#0-field-label-batch4md) | Fixed |
-| [`0-field-label-batch5.md`](#0-field-label-batch5md) | Fixed |
-| [`0-field-label-batch6.md`](#0-field-label-batch6md) | Fixed |
-| [`0-film-compose-assertions-and-steps.md`](#0-film-compose-assertions-and-stepsmd) | Fixed / Added |
-| [`0-film-watch-batch-progress.md`](#0-film-watch-batch-progressmd) | Fixed |
-| [`0-fire-and-forget-helper-and-persistlogs-catch.md`](#0-fire-and-forget-helper-and-persistlogs-catchmd) | Fixed / Added |
-| [`0-fix-comfy-stats-degradation-shape.md`](#0-fix-comfy-stats-degradation-shapemd) | Fixed / Added |
-| [`0-fix-debug-log-filter-tab.md`](#0-fix-debug-log-filter-tabmd) | Fixed |
-| [`0-fix-gate-credibility-static-reds.md`](#0-fix-gate-credibility-static-redsmd) | Fixed |
-| [`0-fix-generated-artifact-ownership.md`](#0-fix-generated-artifact-ownershipmd) | Fixed / Added |
-| [`0-fix-material-scope-ownership.md`](#0-fix-material-scope-ownershipmd) | Fixed / Added |
-| [`0-fix-project-upsert-ownership.md`](#0-fix-project-upsert-ownershipmd) | Fixed |
-| [`0-fix-remote-apikey-three-state.md`](#0-fix-remote-apikey-three-statemd) | Fixed |
-| [`0-fix-self-launch-double-splash.md`](#0-fix-self-launch-double-splashmd) | Fixed / `Tests` / `Docs` |
-| [`0-fix-self-launch-port-reap.md`](#0-fix-self-launch-port-reapmd) | Fixed / `Tests` / `Docs` |
-| [`0-fix-task-output-dir-single-source.md`](#0-fix-task-output-dir-single-sourcemd) | Fixed |
-| [`0-fix-url-scheme-single-source.md`](#0-fix-url-scheme-single-sourcemd) | Fixed |
-| [`0-fix-workflow-library-panel-px-vs-pct.md`](#0-fix-workflow-library-panel-px-vs-pctmd) | Fixed / `Tests` / `Notes` |
-| [`0-fold-13px-into-text-sm.md`](#0-fold-13px-into-text-smmd) | Changed / Added / `这条为什么签了两次（过程如实记）` / `未做的验证（别当成已达成）` / `验证` |
-| [`0-font-sans-token-chain.md`](#0-font-sans-token-chainmd) | Fixed / Changed / `Tests` |
-| [`0-form-props-text-handler-overload.md`](#0-form-props-text-handler-overloadmd) | Fixed |
-| [`0-form-rhf-rename.md`](#0-form-rhf-renamemd) | Changed / `Docs` / `文件头注释` |
-| [`0-format-drift-text-4xs.md`](#0-format-drift-text-4xsmd) | Fixed |
-| [`0-format-gate-fail-open.md`](#0-format-gate-fail-openmd) | Fixed / `Tests` / `Docs` |
-| [`0-freshness-ledger-stale-types.md`](#0-freshness-ledger-stale-typesmd) | Fixed |
-| [`0-full-page-own-title-bar.md`](#0-full-page-own-title-barmd) | Fixed |
-| [`0-gacha-random-seed-phase8c.md`](#0-gacha-random-seed-phase8cmd) | Changed / Fixed / `Tests` |
-| [`0-gate-cgroup-launcher.md`](#0-gate-cgroup-launchermd) | Fixed / Added / `Docs` |
-| [`0-gate-clear-stale-known-failed.md`](#0-gate-clear-stale-known-failedmd) | Fixed |
-| [`0-gate-hint-product-root-namespace.md`](#0-gate-hint-product-root-namespacemd) | Fixed / `归属` |
-| [`0-gate-path-literals-must-exist.md`](#0-gate-path-literals-must-existmd) | Fixed / Added |
-| [`0-gate-scan-read-shared.md`](#0-gate-scan-read-sharedmd) | Changed / `一条订正：我此前报的这个数是错的` / `门禁自测的夹具：依赖不再靠每份用例自己记` / `回潮判据（`tests/gate-scan-read.test.ts`，已进 C 组固定清单）` / `验证` |
-| [`0-gate-scan-vanished-file.md`](#0-gate-scan-vanished-filemd) | Fixed / `口径` / `验证` |
-| [`0-gate-todo-vanished-file.md`](#0-gate-todo-vanished-filemd) | Fixed / `口径` / `验证` |
-| [`0-gate-ui-logic-strict.md`](#0-gate-ui-logic-strictmd) | Changed |
-| [`0-gates-conditional-skip-registry.md`](#0-gates-conditional-skip-registrymd) | Added |
-| [`0-gates-coverage-ratchet-live.md`](#0-gates-coverage-ratchet-livemd) | Fixed |
-| [`0-gates-no-platform-ci-config.md`](#0-gates-no-platform-ci-configmd) | Fixed |
-| [`0-gates-shell-gate.md`](#0-gates-shell-gatemd) | Added |
-| [`0-gates-skip-registry-strip-comments.md`](#0-gates-skip-registry-strip-commentsmd) | Fixed |
-| [`0-generate-button-single-source.md`](#0-generate-button-single-sourcemd) | Changed |
-| [`0-git-sandbox-env.md`](#0-git-sandbox-envmd) | Fixed / `刻意没做的事（写清楚，别当成已完成）` / `验证` |
-| [`0-global-singleton-declarations.md`](#0-global-singleton-declarationsmd) | Changed |
-| [`0-glow-color-tokens.md`](#0-glow-color-tokensmd) | Added / Changed / Added / `Known Gaps（收窄，不是新增）` |
-| [`0-grid-line-double-substitution-e2e.md`](#0-grid-line-double-substitution-e2emd) | Added / Fixed |
-| [`0-halo-two-state-family.md`](#0-halo-two-state-familymd) | Changed / Fixed / `视觉影响（如实记下，不含没跑的）` / `验证` |
-| [`0-harness-agents-md-drift.md`](#0-harness-agents-md-driftmd) | Fixed |
-| [`0-health-probe-await.md`](#0-health-probe-awaitmd) | Fixed |
-| [`0-hide-run-result-edit-tab.md`](#0-hide-run-result-edit-tabmd) | Changed |
-| [`0-hint-slot-and-name-followup.md`](#0-hint-slot-and-name-followupmd) | Fixed |
-| [`0-history-detail-params-by-origin.md`](#0-history-detail-params-by-originmd) | Fixed |
-| [`0-history-workshop-params-contract-driven.md`](#0-history-workshop-params-contract-drivenmd) | Fixed |
-| [`0-home-drop-aurora.md`](#0-home-drop-auroramd) | Changed / `Tests` |
-| [`0-home-hide-project-scoped-nav.md`](#0-home-hide-project-scoped-navmd) | Changed / `说明` |
-| [`0-home-local-compute-card.md`](#0-home-local-compute-cardmd) | Added / Changed / `Tests` |
-| [`0-home-model-overview-and-resume.md`](#0-home-model-overview-and-resumemd) | Added / Changed / `Tests` |
-| [`0-image-preview-encapsulated.md`](#0-image-preview-encapsulatedmd) | Fixed |
-| [`0-image-upload-local-preview.md`](#0-image-upload-local-previewmd) | Fixed / `Tests` |
-| [`0-image-viewer-drag-perf-and-history.md`](#0-image-viewer-drag-perf-and-historymd) | Added / Fixed |
-| [`0-image-viewer-fit-scrollbar-loop.md`](#0-image-viewer-fit-scrollbar-loopmd) | Fixed |
-| [`0-infra-file-size-ratchet.md`](#0-infra-file-size-ratchetmd) | Added |
-| [`0-input-width-mechanism.md`](#0-input-width-mechanismmd) | Fixed / Changed / `验证` |
-| [`0-interval-webview2-blur.md`](#0-interval-webview2-blurmd) | Added |
-| [`0-io-drag-editable-guard.md`](#0-io-drag-editable-guardmd) | Fixed |
-| [`0-io-label-author-only.md`](#0-io-label-author-onlymd) | Changed |
-| [`0-io-preview-modes-empty-despite-configured.md`](#0-io-preview-modes-empty-despite-configuredmd) | Fixed |
-| [`0-json-viewer-usehotkey-p20-narrow.md`](#0-json-viewer-usehotkey-p20-narrowmd) | Fixed / Changed |
-| [`0-keepalive-escape-job.md`](#0-keepalive-escape-jobmd) | Fixed |
-| [`0-keepalive-exit-diagnostics.md`](#0-keepalive-exit-diagnosticsmd) | Fixed |
-| [`0-keepalive-fallback-warning.md`](#0-keepalive-fallback-warningmd) | Fixed |
-| [`0-keepalive-log-retention.md`](#0-keepalive-log-retentionmd) | Fixed |
-| [`0-keepalive-stale-session-false-alarm.md`](#0-keepalive-stale-session-false-alarmmd) | Fixed |
-| [`0-known-failed-artifact-attribution.md`](#0-known-failed-artifact-attributionmd) | Fixed |
-| [`0-known-failed-list-drift.md`](#0-known-failed-list-driftmd) | Fixed / Added |
-| [`0-known-failed-theme-token-stale.md`](#0-known-failed-theme-token-stalemd) | Fixed |
-| [`0-launch-foreground-only-when-user-yielded.md`](#0-launch-foreground-only-when-user-yieldedmd) | Fixed |
-| [`0-launch-no-foreground-grab.md`](#0-launch-no-foreground-grabmd) | Fixed |
-| [`0-launcher-cancel-is-not-failure.md`](#0-launcher-cancel-is-not-failuremd) | Fixed |
-| [`0-launcher-detach-dev-launcher.md`](#0-launcher-detach-dev-launchermd) | Fixed |
-| [`0-launcher-empty-db-readiness.md`](#0-launcher-empty-db-readinessmd) | Fixed |
-| [`0-launcher-log-buffer.md`](#0-launcher-log-buffermd) | Fixed |
-| [`0-launcher-session-anchor-noise.md`](#0-launcher-session-anchor-noisemd) | Fixed / `Verified` |
-| [`0-launcher-stale-route-table-self-heal.md`](#0-launcher-stale-route-table-self-healmd) | Added / Fixed |
-| [`0-legacy-writing-cleanup.md`](#0-legacy-writing-cleanupmd) | Changed / `验证` |
-| [`0-lib-collections-bucket-helpers.md`](#0-lib-collections-bucket-helpersmd) | Added / Fixed |
-| [`0-lib-eliminate-remaining-non-null.md`](#0-lib-eliminate-remaining-non-nullmd) | Fixed |
-| [`0-lib-fetch-return-types.md`](#0-lib-fetch-return-typesmd) | Fixed |
-| [`0-lib-filter-type-predicates.md`](#0-lib-filter-type-predicatesmd) | Fixed |
-| [`0-library-canvas-stale-handle-bounds.md`](#0-library-canvas-stale-handle-boundsmd) | Fixed |
-| [`0-lifecycle-drop-server-only.md`](#0-lifecycle-drop-server-onlymd) | Changed |
-| [`0-lifecycle-test-hermetic.md`](#0-lifecycle-test-hermeticmd) | Fixed |
-| [`0-light-palette-p79-gate.md`](#0-light-palette-p79-gatemd) | Added |
-| [`0-llm-context-memo.md`](#0-llm-context-memomd) | Fixed |
-| [`0-local-run-lockfile-drift.md`](#0-local-run-lockfile-driftmd) | Fixed |
-| [`0-local-workflows-roots-and-empty-reason.md`](#0-local-workflows-roots-and-empty-reasonmd) | Fixed |
-| [`0-lockfile-drift-stamp-shortcircuit.md`](#0-lockfile-drift-stamp-shortcircuitmd) | Fixed |
-| [`0-log-category-toggle.md`](#0-log-category-togglemd) | Added |
-| [`0-log-export-filename-local-stamp.md`](#0-log-export-filename-local-stampmd) | Fixed |
-| [`0-log-level-selected-contrast.md`](#0-log-level-selected-contrastmd) | Fixed |
-| [`0-log-panel-close-gate.md`](#0-log-panel-close-gatemd) | Changed |
-| [`0-log-panel-nonmodal-tabstrip-a11y.md`](#0-log-panel-nonmodal-tabstrip-a11ymd) | Fixed |
-| [`0-log-panel-pagination-direction.md`](#0-log-panel-pagination-directionmd) | Fixed |
-| [`0-log-panel-shell-sources.md`](#0-log-panel-shell-sourcesmd) | Added |
-| [`0-log-panel-spaced-path-token.md`](#0-log-panel-spaced-path-tokenmd) | Fixed |
-| [`0-log-panel-test-timeout-budget.md`](#0-log-panel-test-timeout-budgetmd) | Fixed |
-| [`0-log-paths-drop-server-only.md`](#0-log-paths-drop-server-onlymd) | Changed |
-| [`0-log-poll-parallel-and-idle.md`](#0-log-poll-parallel-and-idlemd) | Changed |
-| [`0-log-store-cap-5000.md`](#0-log-store-cap-5000md) | Added |
-| [`0-log-time-beijing.md`](#0-log-time-beijingmd) | Fixed |
-| [`0-login-field-rename.md`](#0-login-field-renamemd) | Fixed / `关联的下一步` |
-| [`0-main-window-unminimize-on-activate.md`](#0-main-window-unminimize-on-activatemd) | Fixed |
-| [`0-manifest-summary-cache.md`](#0-manifest-summary-cachemd) | Fixed |
-| [`0-markdown-unsafe-lint-restore.md`](#0-markdown-unsafe-lint-restoremd) | Fixed |
-| [`0-master-leftover-reds.md`](#0-master-leftover-redsmd) | Fixed |
-| [`0-master-red-baseline-repair.md`](#0-master-red-baseline-repairmd) | Fixed |
-| [`0-mcp-http-loopback-only.md`](#0-mcp-http-loopback-onlymd) | Security |
-| [`0-mcp-owner-skill.md`](#0-mcp-owner-skillmd) | Added |
-| [`0-mcp-write-contract.md`](#0-mcp-write-contractmd) | Fixed / Added / `Tests` / `Docs` |
-| [`0-md-scan-boundary.md`](#0-md-scan-boundarymd) | Changed / `决定：那几条死规则**不消除**` / `验证` |
-| [`0-media-source-mime-and-executors.md`](#0-media-source-mime-and-executorsmd) | Fixed |
-| [`0-megapixel-free-value-stepper.md`](#0-megapixel-free-value-steppermd) | Added / Fixed |
-| [`0-memo-displayname-and-stale-comments.md`](#0-memo-displayname-and-stale-commentsmd) | Fixed |
-| [`0-message-center-group-by-launch.md`](#0-message-center-group-by-launchmd) | Changed |
-| [`0-message-center-text-3xs.md`](#0-message-center-text-3xsmd) | Fixed |
-| [`0-migrate-to-libsql.md`](#0-migrate-to-libsqlmd) | Changed |
-| [`0-mode-contract-custom-inputs-and-reorder.md`](#0-mode-contract-custom-inputs-and-reordermd) | Added / Changed |
-| [`0-mode-contract-seed-base-port.md`](#0-mode-contract-seed-base-portmd) | Fixed |
-| [`0-mode-contract-seed-duplicate-key.md`](#0-mode-contract-seed-duplicate-keymd) | Fixed |
-| [`0-mode-contract-unified-size.md`](#0-mode-contract-unified-sizemd) | Changed |
-| [`0-mode-contracts-save-id-mismatch.md`](#0-mode-contracts-save-id-mismatchmd) | Fixed |
-| [`0-model-library-detail-and-filters.md`](#0-model-library-detail-and-filtersmd) | Fixed / Added / `Tests` |
-| [`0-model-library-first-paint.md`](#0-model-library-first-paintmd) | Changed |
-| [`0-model-library-typo-and-combobox-comment.md`](#0-model-library-typo-and-combobox-commentmd) | Fixed |
-| [`0-model-library-virtualize.md`](#0-model-library-virtualizemd) | Changed |
-| [`0-model-scan-batch-upsert.md`](#0-model-scan-batch-upsertmd) | Fixed |
-| [`0-multi-checkout-parallel-dev.md`](#0-multi-checkout-parallel-devmd) | Added |
-| [`0-multiline-by-type-declaration.md`](#0-multiline-by-type-declarationmd) | Changed |
-| [`0-named-micro-type-steps.md`](#0-named-micro-type-stepsmd) | Added / Changed / Fixed |
-| [`0-native-select-p76-gate.md`](#0-native-select-p76-gatemd) | Added |
-| [`0-nav-auto-collapse.md`](#0-nav-auto-collapsemd) | Added |
-| [`0-netstat-snapshot-cache.md`](#0-netstat-snapshot-cachemd) | Fixed |
-| [`0-node-floor-msw-entrypoints.md`](#0-node-floor-msw-entrypointsmd) | Changed |
-| [`0-node-param-comfyui-style.md`](#0-node-param-comfyui-stylemd) | Changed |
-| [`0-node-pill-single-source.md`](#0-node-pill-single-sourcemd) | Changed / Added |
-| [`0-non-null-baseline-gate.md`](#0-non-null-baseline-gatemd) | Added |
-| [`0-non-null-gate-widen-scope.md`](#0-non-null-gate-widen-scopemd) | Changed / Added |
-| [`0-ollama-start-error-flow.md`](#0-ollama-start-error-flowmd) | Changed |
-| [`0-overlay-entries-as-views.md`](#0-overlay-entries-as-viewsmd) | Changed / Removed / `Tests` / `连带后果：改侧栏 = 让**另一档**基线过期，而这件事此前没人能发现` |
-| [`0-overlay-max-height-and-inline-icon-align.md`](#0-overlay-max-height-and-inline-icon-alignmd) | Changed / Fixed |
-| [`0-p-ratchets-all-hard-gate.md`](#0-p-ratchets-all-hard-gatemd) | Changed |
-| [`0-p67-uninstalled-premise.md`](#0-p67-uninstalled-premisemd) | Fixed |
-| [`0-p68-p69-input-checkbox-gates.md`](#0-p68-p69-input-checkbox-gatesmd) | Added / Changed |
-| [`0-p68-p69-studio-domain.md`](#0-p68-p69-studio-domainmd) | Changed |
-| [`0-p68-p69-workshop-domain.md`](#0-p68-p69-workshop-domainmd) | Changed |
-| [`0-p70-space-to-gap.md`](#0-p70-space-to-gapmd) | Added / Changed |
-| [`0-p70-space-y-leftover.md`](#0-p70-space-y-leftovermd) | Fixed |
-| [`0-p71-allow-supports-jsx-comment.md`](#0-p71-allow-supports-jsx-commentmd) | Changed / `Tests` |
-| [`0-p71-ansi-exemption-logs-fold.md`](#0-p71-ansi-exemption-logs-foldmd) | Added / Changed / `Notes` |
-| [`0-p71-dark-palette-loglevel.md`](#0-p71-dark-palette-loglevelmd) | Added / Changed / Fixed / `Notes` |
-| [`0-p71-fully-zeroed.md`](#0-p71-fully-zeroedmd) | Changed / `Notes` |
-| [`0-p71-hard-gate.md`](#0-p71-hard-gatemd) | Changed |
-| [`0-p71-history-domain-zeroed.md`](#0-p71-history-domain-zeroedmd) | Changed / `Notes` |
-| [`0-p71-project-canvas-zeroed.md`](#0-p71-project-canvas-zeroedmd) | Changed / Added / `Changed（token 化 24 处）` / `Notes` |
-| [`0-p71-workflow-library-zeroed.md`](#0-p71-workflow-library-zeroedmd) | Changed / `Notes` |
-| [`0-p71-workshop-zeroed.md`](#0-p71-workshop-zeroedmd) | Changed / `Notes` |
-| [`0-p75-hard-gate.md`](#0-p75-hard-gatemd) | Changed |
-| [`0-p77-p78-hardgate-all-clear.md`](#0-p77-p78-hardgate-all-clearmd) | Fixed / Changed / `基线` |
-| [`0-p78-attribute-multi-select-final.md`](#0-p78-attribute-multi-select-finalmd) | Fixed |
-| [`0-p78-workshop-aside-final.md`](#0-p78-workshop-aside-finalmd) | Fixed / `剩 3 处 · 各需不同前置` |
-| [`0-p79-hardgate.md`](#0-p79-hardgatemd) | Changed / `自查` |
-| [`0-p7x-test-align.md`](#0-p7x-test-alignmd) | Fixed |
-| [`0-p80-anchor-fix-and-batch6.md`](#0-p80-anchor-fix-and-batch6md) | Fixed / `累计进度` |
-| [`0-p80-master-baseline-red.md`](#0-p80-master-baseline-redmd) | Fixed |
-| [`0-p81-batch-clear.md`](#0-p81-batch-clearmd) | Fixed |
-| [`0-p81-gate.md`](#0-p81-gatemd) | Added |
-| [`0-p81-hard-gate.md`](#0-p81-hard-gatemd) | Changed |
-| [`0-p82-gate.md`](#0-p82-gatemd) | Added |
-| [`0-p82-hard-gate.md`](#0-p82-hard-gatemd) | Changed / Added |
-| [`0-p82-hint-clear.md`](#0-p82-hint-clearmd) | Added / Changed / Fixed |
-| [`0-page-header-help-icon.md`](#0-page-header-help-iconmd) | Changed |
-| [`0-page-title-scale.md`](#0-page-title-scalemd) | Changed / Added |
-| [`0-palette-batch1-history-status.md`](#0-palette-batch1-history-statusmd) | Fixed |
-| [`0-palette-batch2-history-task-card.md`](#0-palette-batch2-history-task-cardmd) | Fixed |
-| [`0-palette-batch3-brand-allow.md`](#0-palette-batch3-brand-allowmd) | Fixed / `依赖` |
-| [`0-palette-batch4-filmstudio.md`](#0-palette-batch4-filmstudiomd) | Fixed |
-| [`0-palette-batch5-wire-widget-content.md`](#0-palette-batch5-wire-widget-contentmd) | Fixed |
-| [`0-palette-batch6-six-files.md`](#0-palette-batch6-six-filesmd) | Fixed |
-| [`0-palette-batch7.md`](#0-palette-batch7md) | Fixed |
-| [`0-palette-batch8.md`](#0-palette-batch8md) | Fixed / `剩余 4 处分布` |
-| [`0-param-card-row-shows-own-name.md`](#0-param-card-row-shows-own-namemd) | Changed |
-| [`0-param-classes-by-type.md`](#0-param-classes-by-typemd) | Changed |
-| [`0-param-wire-drag-preview-offset.md`](#0-param-wire-drag-preview-offsetmd) | Fixed |
-| [`0-pending-workflow-load-only-by-button.md`](#0-pending-workflow-load-only-by-buttonmd) | Fixed |
-| [`0-perf-bounded-arrays.md`](#0-perf-bounded-arraysmd) | Fixed |
-| [`0-perf-canvas-node-memo.md`](#0-perf-canvas-node-memomd) | Fixed |
-| [`0-perf-layout-animation.md`](#0-perf-layout-animationmd) | Fixed |
-| [`0-perf-log-virtualization.md`](#0-perf-log-virtualizationmd) | Fixed |
-| [`0-perf-p2-backend.md`](#0-perf-p2-backendmd) | Fixed |
-| [`0-perf-p2-frontend.md`](#0-perf-p2-frontendmd) | Fixed |
-| [`0-perf-render-phase-state.md`](#0-perf-render-phase-statemd) | Fixed |
-| [`0-perf-timer-listener-cleanup.md`](#0-perf-timer-listener-cleanupmd) | Fixed |
-| [`0-phase1-project-first-gate.md`](#0-phase1-project-first-gatemd) | Added |
-| [`0-phase2-workshop-on-project.md`](#0-phase2-workshop-on-projectmd) | Changed |
-| [`0-phase2b-remove-canvas-switcher.md`](#0-phase2b-remove-canvas-switchermd) | Changed |
-| [`0-phase3a-production-sync-foundation.md`](#0-phase3a-production-sync-foundationmd) | Added |
-| [`0-phase3b1-production-table-repo.md`](#0-phase3b1-production-table-repomd) | Added |
-| [`0-phase3b2-workshop-writes-production.md`](#0-phase3b2-workshop-writes-productionmd) | Added |
-| [`0-phase3c1-production-read.md`](#0-phase3c1-production-readmd) | Added |
-| [`0-phase3c2a-canvas-materialize-shots.md`](#0-phase3c2a-canvas-materialize-shotsmd) | Added |
-| [`0-phase3c2b-canvas-shot-writeback.md`](#0-phase3c2b-canvas-shot-writebackmd) | Added |
-| [`0-phase4-production-progress-single-source.md`](#0-phase4-production-progress-single-sourcemd) | Added / Fixed / `范围说明` |
-| [`0-phase4b-canvas-production-progress.md`](#0-phase4b-canvas-production-progressmd) | Added / `说明` |
-| [`0-phase5-film-create-from-project.md`](#0-phase5-film-create-from-projectmd) | Added / `说明` |
-| [`0-phase5b-compose-writeback-progress.md`](#0-phase5b-compose-writeback-progressmd) | Added / `闭环说明` |
-| [`0-phase5c-film-shot-clip-writeback.md`](#0-phase5c-film-shot-clip-writebackmd) | Added / `闭环说明` |
-| [`0-phase5d-filmstudio-project-source.md`](#0-phase5d-filmstudio-project-sourcemd) | Added / `说明` |
-| [`0-phase5e-agent-render-film-tool.md`](#0-phase5e-agent-render-film-toolmd) | Added |
-| [`0-phase6-agent-run-foundation.md`](#0-phase6-agent-run-foundationmd) | Added / `说明` |
-| [`0-phase6b-run-execution-engine.md`](#0-phase6b-run-execution-enginemd) | Added / `说明` |
-| [`0-phase6c-run-control-bar.md`](#0-phase6c-run-control-barmd) | Added / `说明` |
-| [`0-phase6d-shot-redo.md`](#0-phase6d-shot-redomd) | Added / `说明` |
-| [`0-phase6e-filmstudio-real-shot-list.md`](#0-phase6e-filmstudio-real-shot-listmd) | Added / `说明` |
-| [`0-phase7-agent-film-cli.md`](#0-phase7-agent-film-climd) | Added / `说明` |
-| [`0-phase7b-agent-run-execution-log.md`](#0-phase7b-agent-run-execution-logmd) | Added / `说明` |
-| [`0-phase7c-agent-film-cli-run-log.md`](#0-phase7c-agent-film-cli-run-logmd) | Added / `验证` |
-| [`0-phase7d-runcontrolbar-execution-log.md`](#0-phase7d-runcontrolbar-execution-logmd) | Added / `验证` |
-| [`0-portrait-images-endpoint-dup.md`](#0-portrait-images-endpoint-dupmd) | Fixed |
-| [`0-portrait-local-workflow-models.md`](#0-portrait-local-workflow-modelsmd) | Added |
-| [`0-portrait-progress-indeterminate.md`](#0-portrait-progress-indeterminatemd) | Changed |
-| [`0-portrait-remote-model-reuse.md`](#0-portrait-remote-model-reusemd) | Changed |
-| [`0-portrait-session-hardening.md`](#0-portrait-session-hardeningmd) | Fixed |
-| [`0-pr1-badge-chip-tag.md`](#0-pr1-badge-chip-tagmd) | Changed |
-| [`0-pr2-empty-spinner-field-primitives.md`](#0-pr2-empty-spinner-field-primitivesmd) | Added / Changed |
-| [`0-pr3-progress-bar-basemap.md`](#0-pr3-progress-bar-basemapmd) | Changed |
-| [`0-pr4-badge-family.md`](#0-pr4-badge-familymd) | Changed / `Notes` |
-| [`0-pr5-range-slider-basemap.md`](#0-pr5-range-slider-basemapmd) | Changed |
-| [`0-precommit-parallel-gate.md`](#0-precommit-parallel-gatemd) | Changed |
-| [`0-premerge-proof-remote-name.md`](#0-premerge-proof-remote-namemd) | Fixed |
-| [`0-premerge-push-trigger.md`](#0-premerge-push-triggermd) | Added |
-| [`0-prettier-baseline-text-4xs-order.md`](#0-prettier-baseline-text-4xs-ordermd) | Fixed |
-| [`0-prettierignore-rust-target.md`](#0-prettierignore-rust-targetmd) | Fixed |
-| [`0-project-view-container.md`](#0-project-view-containermd) | Changed / `Tests` |
-| [`0-python-interpreter-exhaustion.md`](#0-python-interpreter-exhaustionmd) | Fixed |
-| [`0-query-refetch-on-focus-off.md`](#0-query-refetch-on-focus-offmd) | Changed |
-| [`0-queue-monitor-e2e.md`](#0-queue-monitor-e2emd) | Added / `Notes` / `Tests` |
-| [`0-queue-monitor-view.md`](#0-queue-monitor-viewmd) | Added |
-| [`0-queue-offline-visibility-and-task-logs.md`](#0-queue-offline-visibility-and-task-logsmd) | Fixed / Added |
-| [`0-queue-status-raw-cli-db-4b2.md`](#0-queue-status-raw-cli-db-4b2md) | Fixed |
-| [`0-radio-group-item-drops-children.md`](#0-radio-group-item-drops-childrenmd) | Fixed |
-| [`0-radius-ladder-single-source.md`](#0-radius-ladder-single-sourcemd) | Changed / Fixed / Added |
-| [`0-radius-per-role.md`](#0-radius-per-rolemd) | Changed / `一条撞上的既有规则（以及一次没查到底的支线）` / `验证` |
-| [`0-raw-cli-viewer-perf.md`](#0-raw-cli-viewer-perfmd) | Fixed |
-| [`0-raw-label-p78-gate-and-baseline-intro-fix.md`](#0-raw-label-p78-gate-and-baseline-intro-fixmd) | Added / Fixed / `未做` |
-| [`0-ready-poll-backoff.md`](#0-ready-poll-backoffmd) | Fixed |
-| [`0-reaper-running-without-promptid-1184.md`](#0-reaper-running-without-promptid-1184md) | Fixed / Added |
-| [`0-rebuild-static-ordering-row.md`](#0-rebuild-static-ordering-rowmd) | Added |
-| [`0-record-key-total-accessors.md`](#0-record-key-total-accessorsmd) | Fixed |
-| [`0-reduced-motion-tiers.md`](#0-reduced-motion-tiersmd) | Added |
-| [`0-refactor-workflow-detail-loader.md`](#0-refactor-workflow-detail-loadermd) | Fixed |
-| [`0-refresh-checkbox-radio-group.md`](#0-refresh-checkbox-radio-groupmd) | Changed / `Notes` |
-| [`0-refresh-workfloweditor-loading-snapshot.md`](#0-refresh-workfloweditor-loading-snapshotmd) | Fixed |
-| [`0-relay-timeout-account-button.md`](#0-relay-timeout-account-buttonmd) | Fixed |
-| [`0-remove-dead-combobox-and-doc-sync.md`](#0-remove-dead-combobox-and-doc-syncmd) | Removed / Fixed / `决策记录（不做的事）` / `自查` |
-| [`0-remove-my-works-page.md`](#0-remove-my-works-pagemd) | Removed / Fixed |
-| [`0-remove-tool-extract-channel.md`](#0-remove-tool-extract-channelmd) | Removed |
-| [`0-remove-training-feature.md`](#0-remove-training-featuremd) | Removed |
-| [`0-requeue-after-restart-4b3.md`](#0-requeue-after-restart-4b3md) | Fixed |
-| [`0-required-runtime-check-both-layers.md`](#0-required-runtime-check-both-layersmd) | Fixed / Added / `存量与验证` |
-| [`0-resizable-workflow-library.md`](#0-resizable-workflow-librarymd) | Added |
-| [`0-rest-endpoint-targets-e3ttt.md`](#0-rest-endpoint-targets-e3tttmd) | Fixed / Added / `Tests` / `Docs` |
-| [`0-rest-write-routes-auth-guard.md`](#0-rest-write-routes-auth-guardmd) | Fixed |
-| [`0-result-image-viewer-and-use-tab-scroll.md`](#0-result-image-viewer-and-use-tab-scrollmd) | Added / Fixed |
-| [`0-reuse-first-apierrorbody.md`](#0-reuse-first-apierrorbodymd) | Changed |
-| [`0-reuse-first-errormessage.md`](#0-reuse-first-errormessagemd) | Changed |
-| [`0-reuse-first-norm.md`](#0-reuse-first-normmd) | Added |
-| [`0-reuse-first-wiring.md`](#0-reuse-first-wiringmd) | Changed |
-| [`0-reverse-drag-preview-direction.md`](#0-reverse-drag-preview-directionmd) | Fixed |
-| [`0-reverse-wire-drag-from-host-dots.md`](#0-reverse-wire-drag-from-host-dotsmd) | Added |
-| [`0-router-error-envelope-e8.md`](#0-router-error-envelope-e8md) | Fixed / Added / `已知没在本批做的` |
-| [`0-router-gates-tranche2.md`](#0-router-gates-tranche2md) | Fixed / Added |
-| [`0-run-async-action-hooks.md`](#0-run-async-action-hooksmd) | Changed |
-| [`0-run-local-comfy-cli-venv.md`](#0-run-local-comfy-cli-venvmd) | Added |
-| [`0-runcontrolbar-auto-review-toggle.md`](#0-runcontrolbar-auto-review-togglemd) | Added / `Tests` |
-| [`0-runner-emitter-max-listeners.md`](#0-runner-emitter-max-listenersmd) | Fixed |
-| [`0-runner-state-deps-seam.md`](#0-runner-state-deps-seammd) | Added |
-| [`0-runner-state-drop-server-only.md`](#0-runner-state-drop-server-onlymd) | Changed |
-| [`0-runner-state-log-cap.md`](#0-runner-state-log-capmd) | Fixed |
-| [`0-runner-state-shape-split.md`](#0-runner-state-shape-splitmd) | Changed |
-| [`0-runtime-log-fullscreen-follow-fixes.md`](#0-runtime-log-fullscreen-follow-fixesmd) | Fixed |
-| [`0-runtime-logbox-popup-await.md`](#0-runtime-logbox-popup-awaitmd) | Fixed |
-| [`0-runtime-multi-ksampler.md`](#0-runtime-multi-ksamplermd) | Fixed |
-| [`0-runtime-scripts-closure.md`](#0-runtime-scripts-closuremd) | Fixed |
-| [`0-scanner-secret-false-positives.md`](#0-scanner-secret-false-positivesmd) | Fixed |
-| [`0-schema-stale-risk-list.md`](#0-schema-stale-risk-listmd) | Added |
-| [`0-schema-sync-push-button.md`](#0-schema-sync-push-buttonmd) | Added |
-| [`0-script-command-echo.md`](#0-script-command-echomd) | Added |
-| [`0-script-parser-typed-templates.md`](#0-script-parser-typed-templatesmd) | Fixed |
-| [`0-secrets-drop-null-assert.md`](#0-secrets-drop-null-assertmd) | Fixed |
-| [`0-section-header-single-source.md`](#0-section-header-single-sourcemd) | Removed / Added / Changed |
-| [`0-security-batch1-stale-assertions.md`](#0-security-batch1-stale-assertionsmd) | Fixed |
-| [`0-seed-advanced-field.md`](#0-seed-advanced-fieldmd) | Added / `Tests` |
-| [`0-seed-always-random-phase8c.md`](#0-seed-always-random-phase8cmd) | Changed / `Tests` |
-| [`0-seed-icon-ghost-tokens.md`](#0-seed-icon-ghost-tokensmd) | Fixed |
-| [`0-seed-io-stale-assertions.md`](#0-seed-io-stale-assertionsmd) | Fixed |
-| [`0-select-item-group-and-dropdown-group.md`](#0-select-item-group-and-dropdown-groupmd) | Fixed |
-| [`0-select-menu-a11y-and-p76-hardgate.md`](#0-select-menu-a11y-and-p76-hardgatemd) | Added / Fixed / Changed / `自查` |
-| [`0-select-menu-batch1.md`](#0-select-menu-batch1md) | Fixed |
-| [`0-select-menu-batch2.md`](#0-select-menu-batch2md) | Fixed / `剩余 5 处留下一批` |
-| [`0-select-menu-batch3.md`](#0-select-menu-batch3md) | Fixed / `剩余 3 处留下一批` |
-| [`0-select-menu-batch4.md`](#0-select-menu-batch4md) | Fixed / `剩余 1 处留下一批` |
-| [`0-select-menu-to-base-ui.md`](#0-select-menu-to-base-uimd) | Changed |
-| [`0-separator-p73-hardgate.md`](#0-separator-p73-hardgatemd) | Added / Fixed |
-| [`0-setting-reveal-root-failclosed.md`](#0-setting-reveal-root-failclosedmd) | Fixed / `Tests` |
-| [`0-settings-appearance-layout-fix.md`](#0-settings-appearance-layout-fixmd) | Fixed / `Affected` |
-| [`0-settings-appearance-steps.md`](#0-settings-appearance-stepsmd) | Added / `Notes` / `Tests` |
-| [`0-settings-as-view.md`](#0-settings-as-viewmd) | Changed / Removed / `Tests` / `本刀顺带处理的、与「设置是不是浮层」无关的两件事` / `Notes` |
-| [`0-settings-card-to-ui.md`](#0-settings-card-to-uimd) | Added / Changed / `自查` |
-| [`0-settings-startup-log-sessions.md`](#0-settings-startup-log-sessionsmd) | Added |
-| [`0-sheet-portal-missing.md`](#0-sheet-portal-missingmd) | Fixed |
-| [`0-shell-devtools-launcher.md`](#0-shell-devtools-launchermd) | Added / `Docs` |
-| [`0-shell-sidebar-title-bar-clearance.md`](#0-shell-sidebar-title-bar-clearancemd) | Fixed / `Notes` |
-| [`0-shell-splash-webview-fallback.md`](#0-shell-splash-webview-fallbackmd) | Fixed |
-| [`0-shot-review-ui-phase8b.md`](#0-shot-review-ui-phase8bmd) | Added / `Tests` |
-| [`0-shot-studio-effect-deps.md`](#0-shot-studio-effect-depsmd) | Fixed |
-| [`0-sidebar-footer-statusbar-clearance.md`](#0-sidebar-footer-statusbar-clearancemd) | Fixed |
-| [`0-sidebar-primitive.md`](#0-sidebar-primitivemd) | Added / Changed |
-| [`0-sidebar-projects-inline.md`](#0-sidebar-projects-inlinemd) | Fixed |
-| [`0-sidebar-projects-nav-restructure.md`](#0-sidebar-projects-nav-restructuremd) | Changed / `Tests` |
-| [`0-single-dispatch-pull-4b3.md`](#0-single-dispatch-pull-4b3md) | Changed |
-| [`0-single-schema-sync.md`](#0-single-schema-syncmd) | Fixed |
-| [`0-size-card-single.md`](#0-size-card-singlemd) | Changed |
-| [`0-size-picker-selected-state-pressed.md`](#0-size-picker-selected-state-pressedmd) | Fixed |
-| [`0-size-scene-table-and-multiple.md`](#0-size-scene-table-and-multiplemd) | Changed / Added |
-| [`0-size-spec-unified-and-drop-legacy-size.md`](#0-size-spec-unified-and-drop-legacy-sizemd) | Changed / Removed / `遗留（有意保留）` |
-| [`0-size-subports-by-author-wiring.md`](#0-size-subports-by-author-wiringmd) | Changed |
-| [`0-sleep-dedup-remaining.md`](#0-sleep-dedup-remainingmd) | Changed |
-| [`0-spinner-reexport-removal.md`](#0-spinner-reexport-removalmd) | Changed / `未做（留作后续 PR）` |
-| [`0-splash-assets-single-copy-list.md`](#0-splash-assets-single-copy-listmd) | Fixed / Changed |
-| [`0-splash-close-exits-app.md`](#0-splash-close-exits-appmd) | Fixed |
-| [`0-splash-flicker-and-text-copy.md`](#0-splash-flicker-and-text-copymd) | Fixed |
-| [`0-splash-log-current-session.md`](#0-splash-log-current-sessionmd) | Fixed |
-| [`0-splash-page-auto-minimize.md`](#0-splash-page-auto-minimizemd) | Fixed |
-| [`0-splash-window-nudge-and-main-window-flash.md`](#0-splash-window-nudge-and-main-window-flashmd) | Fixed |
-| [`0-split-log-panel.md`](#0-split-log-panelmd) | Changed |
-| [`0-split-log-store.md`](#0-split-log-storemd) | Changed |
-| [`0-split-use-settings-page-ollama.md`](#0-split-use-settings-page-ollamamd) | Changed / Added |
-| [`0-split-use-settings-page-sub-hooks.md`](#0-split-use-settings-page-sub-hooksmd) | Changed |
-| [`0-split-use-settings-page-types.md`](#0-split-use-settings-page-typesmd) | Changed / Fixed |
-| [`0-split-workflow-detail-raw.md`](#0-split-workflow-detail-rawmd) | Changed |
-| [`0-split-workflow-io.md`](#0-split-workflow-iomd) | Changed |
-| [`0-split-workflow-param-mapping.md`](#0-split-workflow-param-mappingmd) | Changed |
-| [`0-split-workflow-subgraph-parse.md`](#0-split-workflow-subgraph-parsemd) | Changed |
-| [`0-sse-db-polling-3c.md`](#0-sse-db-polling-3cmd) | Changed / `测试` |
-| [`0-sse-poll-projection.md`](#0-sse-poll-projectionmd) | Fixed |
-| [`0-sse-stream-timer-cleanup.md`](#0-sse-stream-timer-cleanupmd) | Fixed |
-| [`0-stale-primitive-assertions.md`](#0-stale-primitive-assertionsmd) | Fixed |
-| [`0-standalone-link-repair.md`](#0-standalone-link-repairmd) | Fixed |
-| [`0-standalone-shape-strip.md`](#0-standalone-shape-stripmd) | Fixed / Added / `存量与验证` |
-| [`0-startup-schema-drift-autosync.md`](#0-startup-schema-drift-autosyncmd) | Added / Changed / Fixed |
-| [`0-status-bar-comfy-offline-hysteresis.md`](#0-status-bar-comfy-offline-hysteresismd) | Fixed |
-| [`0-status-bar-fixed-width-layout.md`](#0-status-bar-fixed-width-layoutmd) | Changed |
-| [`0-statusbar-comfy-queue.md`](#0-statusbar-comfy-queuemd) | Added |
-| [`0-statusbar-logpanel-accessible-name.md`](#0-statusbar-logpanel-accessible-namemd) | Fixed |
-| [`0-step-log-dedupe-window.md`](#0-step-log-dedupe-windowmd) | Fixed |
-| [`0-step-log-panel-nodes-subscription.md`](#0-step-log-panel-nodes-subscriptionmd) | Fixed |
-| [`0-step-log-panel-row-memo.md`](#0-step-log-panel-row-memomd) | Fixed |
-| [`0-step-log-stream-hook.md`](#0-step-log-stream-hookmd) | Fixed |
-| [`0-storybook-check-junction-and-wdm.md`](#0-storybook-check-junction-and-wdmmd) | Fixed / `Tests` |
-| [`0-storybook-relative-import-extensions.md`](#0-storybook-relative-import-extensionsmd) | Fixed |
-| [`0-storybook-tsc-input-postinstall.md`](#0-storybook-tsc-input-postinstallmd) | Fixed / Changed / `Tests` |
-| [`0-storybook-tsc-narrow-compile.md`](#0-storybook-tsc-narrow-compilemd) | Fixed |
-| [`0-storybook-tsc-stash-same-volume.md`](#0-storybook-tsc-stash-same-volumemd) | Fixed / `Tests` |
-| [`0-studio-shell.md`](#0-studio-shellmd) | Added / Changed |
-| [`0-studio-type-chip.md`](#0-studio-type-chipmd) | Added / Changed / Added |
-| [`0-subgraph-widget-value-box.md`](#0-subgraph-widget-value-boxmd) | Changed |
-| [`0-tab-active-visible-state.md`](#0-tab-active-visible-statemd) | Fixed / Changed / `Tests` / `Notes` |
-| [`0-tailwind-source-roots-default-deny.md`](#0-tailwind-source-roots-default-denymd) | Changed / Added / `Docs` |
-| [`0-task-claimed-at-raw-cli-columns-4b2.md`](#0-task-claimed-at-raw-cli-columns-4b2md) | Added |
-| [`0-task-list-column-projection.md`](#0-task-list-column-projectionmd) | Fixed |
-| [`0-task-list-media-iterative.md`](#0-task-list-media-iterativemd) | Fixed |
-| [`0-task-shot-attribution.md`](#0-task-shot-attributionmd) | Changed / Added |
-| [`0-tauri-crate-align-2-12.md`](#0-tauri-crate-align-2-12md) | Changed |
-| [`0-test-executor-cli-neutralize.md`](#0-test-executor-cli-neutralizemd) | Fixed / `Notes` |
-| [`0-tests-a-series-gates-batch2.md`](#0-tests-a-series-gates-batch2md) | Added |
-| [`0-tests-api-route-gates.md`](#0-tests-api-route-gatesmd) | Added |
-| [`0-tests-setting-gates-batch3.md`](#0-tests-setting-gates-batch3md) | Added |
-| [`0-text-4xs-tier.md`](#0-text-4xs-tiermd) | Added / Changed |
-| [`0-text-line-height-pairing.md`](#0-text-line-height-pairingmd) | Fixed / Added |
-| [`0-theme-color-reverse-gates.md`](#0-theme-color-reverse-gatesmd) | Added |
-| [`0-theme-colors-candidate-shadow-rgba.md`](#0-theme-colors-candidate-shadow-rgbamd) | Fixed / Changed |
-| [`0-theme-inline-var-and-fallback-gates.md`](#0-theme-inline-var-and-fallback-gatesmd) | Added / Changed |
-| [`0-theme-token-product-side-e2e.md`](#0-theme-token-product-side-e2emd) | Added / Fixed / `已知缺口（本次只记录、未改）` |
-| [`0-tighten-r5-baselines.md`](#0-tighten-r5-baselinesmd) | Changed |
-| [`0-title-bar-chrome-z-index.md`](#0-title-bar-chrome-z-indexmd) | Fixed |
-| [`0-title-tokens-not-utilities.md`](#0-title-tokens-not-utilitiesmd) | Changed / Removed / Fixed / Added |
-| [`0-toggle-group-batch2.md`](#0-toggle-group-batch2md) | Fixed |
-| [`0-toggle-group-batch3.md`](#0-toggle-group-batch3md) | Fixed / `剩余 1 处留下一批` |
-| [`0-toggle-group-pressed-layers.md`](#0-toggle-group-pressed-layersmd) | Added / Changed / Fixed |
-| [`0-toggle-p77-batch1.md`](#0-toggle-p77-batch1md) | Fixed |
-| [`0-topbar-theme-toggle.md`](#0-topbar-theme-togglemd) | Added / `Tests` |
-| [`0-trace-drop-server-only.md`](#0-trace-drop-server-onlymd) | Changed |
-| [`0-trpc-drop-dev-sleep.md`](#0-trpc-drop-dev-sleepmd) | Changed |
-| [`0-trpc-login-required-parity.md`](#0-trpc-login-required-paritymd) | Fixed |
-| [`0-trpc-surface-executors-e3.md`](#0-trpc-surface-executors-e3md) | Fixed / Added / Changed |
-| [`0-trpc-tanstack-integration.md`](#0-trpc-tanstack-integrationmd) | Changed / Fixed |
-| [`0-ts-no-fallthrough.md`](#0-ts-no-fallthroughmd) | Added |
-| [`0-ts7-pairing-guard.md`](#0-ts7-pairing-guardmd) | Added |
-| [`0-tsc-annotations-after-squash-merge.md`](#0-tsc-annotations-after-squash-mergemd) | Fixed |
-| [`0-tsconfig-strictness.md`](#0-tsconfig-strictnessmd) | Added / Fixed |
-| [`0-tw4-canonical-important-suffix.md`](#0-tw4-canonical-important-suffixmd) | Fixed / Changed / `Verified` |
-| [`0-tw4-hardgate-path-separator.md`](#0-tw4-hardgate-path-separatormd) | Fixed |
-| [`0-typedoc-silent-failure.md`](#0-typedoc-silent-failuremd) | Fixed / Added / `Tests` / `Chore` |
-| [`0-typography-10-5px-into-2xs.md`](#0-typography-10-5px-into-2xsmd) | Changed |
-| [`0-typography-tier-name-parity.md`](#0-typography-tier-name-paritymd) | Changed |
-| [`0-ui-a11y-status-colors.md`](#0-ui-a11y-status-colorsmd) | Fixed / Changed |
-| [`0-ui-customization-ledger.md`](#0-ui-customization-ledgermd) | Added / Changed |
-| [`0-ui-interaction-tests.md`](#0-ui-interaction-testsmd) | Added / Fixed / `契约同步` / `验证` |
-| [`0-ui-primitives-catch-up.md`](#0-ui-primitives-catch-upmd) | Added / Fixed |
-| [`0-ui-primitives-p67-shadcn-baseline.md`](#0-ui-primitives-p67-shadcn-baselinemd) | Added |
-| [`0-ui-space-y-to-gap.md`](#0-ui-space-y-to-gapmd) | Fixed |
-| [`0-untrack-workbuddy-memory.md`](#0-untrack-workbuddy-memorymd) | Changed |
-| [`0-video-default-random-seed-phase8c.md`](#0-video-default-random-seed-phase8cmd) | Changed / Added / `Tests` |
-| [`0-video-queue-download-entry.md`](#0-video-queue-download-entrymd) | Fixed |
-| [`0-view-container-roster-after-shell-swap.md`](#0-view-container-roster-after-shell-swapmd) | Fixed |
-| [`0-view-tabstrip-to-top.md`](#0-view-tabstrip-to-topmd) | Changed |
-| [`0-visual-baseline-win32-pairing.md`](#0-visual-baseline-win32-pairingmd) | Fixed |
-| [`0-vitest-budget-449-files.md`](#0-vitest-budget-449-filesmd) | Fixed |
-| [`0-vitest-full-suite-green-on-windows.md`](#0-vitest-full-suite-green-on-windowsmd) | Fixed |
-| [`0-vitest-timeout-budget.md`](#0-vitest-timeout-budgetmd) | Changed |
-| [`0-void-call-site-audit.md`](#0-void-call-site-auditmd) | Fixed |
-| [`0-void-floats-gate.md`](#0-void-floats-gatemd) | Added / Changed |
-| [`0-wflib-comfy-cli-raw-output.md`](#0-wflib-comfy-cli-raw-outputmd) | Added |
-| [`0-wflib-run-log-per-tab.md`](#0-wflib-run-log-per-tabmd) | Changed |
-| [`0-wflib-use-tab-modes-and-uploads.md`](#0-wflib-use-tab-modes-and-uploadsmd) | Fixed |
-| [`0-wh-to-size-batch2.md`](#0-wh-to-size-batch2md) | Fixed |
-| [`0-wh-to-size-batch3.md`](#0-wh-to-size-batch3md) | Fixed |
-| [`0-wh-to-size-batch4.md`](#0-wh-to-size-batch4md) | Fixed |
-| [`0-wh-to-size-batch5.md`](#0-wh-to-size-batch5md) | Fixed |
-| [`0-wh-to-size-batch7-and-p80-hardgate.md`](#0-wh-to-size-batch7-and-p80-hardgatemd) | Fixed / Changed |
-| [`0-wh-to-size-first-batch.md`](#0-wh-to-size-first-batchmd) | Fixed |
-| [`0-wh-to-size-p80-gate.md`](#0-wh-to-size-p80-gatemd) | Added |
-| [`0-which-command-memo.md`](#0-which-command-memomd) | Fixed |
-| [`0-win-job-orphan-reap.md`](#0-win-job-orphan-reapmd) | Fixed |
-| [`0-win-job-shell-inline.md`](#0-win-job-shell-inlinemd) | Fixed |
-| [`0-win32-gate-fixture-and-pixel-pending.md`](#0-win32-gate-fixture-and-pixel-pendingmd) | Fixed |
-| [`0-win32-shell-gate-cargo-fixture.md`](#0-win32-shell-gate-cargo-fixturemd) | Fixed |
-| [`0-windows-only-test-failures.md`](#0-windows-only-test-failuresmd) | Fixed |
-| [`0-wire-drop-failure-reason.md`](#0-wire-drop-failure-reasonmd) | Added |
-| [`0-wire-drop-type-gate.md`](#0-wire-drop-type-gatemd) | Fixed |
-| [`0-wmtt-tag-index.md`](#0-wmtt-tag-indexmd) | Fixed |
-| [`0-workflow-autosync-setting.md`](#0-workflow-autosync-settingmd) | Added |
-| [`0-workflow-canvas-io-isolation-guard-rename.md`](#0-workflow-canvas-io-isolation-guard-renamemd) | Changed |
-| [`0-workflow-detail-modes-rename.md`](#0-workflow-detail-modes-renamemd) | Changed |
-| [`0-workflow-detail-tabs-and-runlog.md`](#0-workflow-detail-tabs-and-runlogmd) | Added / Fixed |
-| [`0-workflow-disk-sync-manual-only.md`](#0-workflow-disk-sync-manual-onlymd) | Fixed |
-| [`0-workflow-editor-commercial-hardening.md`](#0-workflow-editor-commercial-hardeningmd) | Changed |
-| [`0-workflow-encapsulation-view.md`](#0-workflow-encapsulation-viewmd) | Changed |
-| [`0-workflow-header-title-assertion.md`](#0-workflow-header-title-assertionmd) | Fixed |
-| [`0-workflow-import-file-picker.md`](#0-workflow-import-file-pickermd) | Added |
-| [`0-workflow-io-param-union.md`](#0-workflow-io-param-unionmd) | Changed |
-| [`0-workflow-io-typeless-fallback.md`](#0-workflow-io-typeless-fallbackmd) | Changed |
-| [`0-workflow-json-modal-double-close.md`](#0-workflow-json-modal-double-closemd) | Fixed |
-| [`0-workflow-library-header-buttons-unify.md`](#0-workflow-library-header-buttons-unifymd) | Changed |
-| [`0-workflow-library-tab-isolation-and-dual-mode.md`](#0-workflow-library-tab-isolation-and-dual-modemd) | Added / Fixed |
-| [`0-workflow-list-scan-timeout.md`](#0-workflow-list-scan-timeoutmd) | Fixed |
-| [`0-workflow-persistence-hardening.md`](#0-workflow-persistence-hardeningmd) | Fixed |
-| [`0-workflow-preview-failure-ux.md`](#0-workflow-preview-failure-uxmd) | Fixed |
-| [`0-workflow-scan-async.md`](#0-workflow-scan-asyncmd) | Fixed |
-| [`0-workflow-stores-api-hook-naming.md`](#0-workflow-stores-api-hook-namingmd) | Fixed |
-| [`0-workflow-types-hygiene.md`](#0-workflow-types-hygienemd) | Changed |
-| [`0-workshop-cancel-generation.md`](#0-workshop-cancel-generationmd) | Added |
-| [`0-workshop-generation-logs-persist.md`](#0-workshop-generation-logs-persistmd) | Added |
-| [`0-workshop-header-ssr-document.md`](#0-workshop-header-ssr-documentmd) | Fixed |
-| [`0-workshop-heading-tiers.md`](#0-workshop-heading-tiersmd) | Changed / Added |
-| [`0-workshop-health-segments.md`](#0-workshop-health-segmentsmd) | Changed |
-| [`0-workshop-health-single-source.md`](#0-workshop-health-single-sourcemd) | Changed |
-| [`0-workshop-index-dot.md`](#0-workshop-index-dotmd) | Added / Changed / Added |
-| [`0-workshop-mode-contract-registry.md`](#0-workshop-mode-contract-registrymd) | Added |
-| [`0-workshop-model-mode-adapters.md`](#0-workshop-model-mode-adaptersmd) | Added |
-| [`0-workshop-ollama-local-model.md`](#0-workshop-ollama-local-modelmd) | Fixed |
-| [`0-workshop-pipeline-flow-gaps.md`](#0-workshop-pipeline-flow-gapsmd) | Fixed |
-| [`0-workshop-pipeline-stale-guard.md`](#0-workshop-pipeline-stale-guardmd) | Fixed |
-| [`0-workshop-portrait-reference-clip-resume.md`](#0-workshop-portrait-reference-clip-resumemd) | Added / Fixed |
-| [`0-workshop-real-counts.md`](#0-workshop-real-countsmd) | Fixed |
-| [`0-workshop-script-model-channel.md`](#0-workshop-script-model-channelmd) | Added |
-| [`0-workshop-shot-filmstrip.md`](#0-workshop-shot-filmstripmd) | Added / Changed / `Tests` |
-| [`0-workshop-stage-rail.md`](#0-workshop-stage-railmd) | Changed |
-| [`0-workspace-view-frame.md`](#0-workspace-view-framemd) | Changed / `刻意没做的两处（不是漏了）` / `Tests` |
-| [`0-workspace-view-tabs-strip.md`](#0-workspace-view-tabs-stripmd) | Added / Changed / `Tests` |
-| [`1136-p82-attr-parser.md`](#1136-p82-attr-parsermd) | Fixed / Added |
-| [`1164-comfy-cli-utf8.md`](#1164-comfy-cli-utf8md) | Fixed / `Tests` / `Docs` |
-| [`1169-dead-exports-mjs-consumers.md`](#1169-dead-exports-mjs-consumersmd) | Fixed |
-| [`1169-executor-host-runtime-bundled.md`](#1169-executor-host-runtime-bundledmd) | Added |
-| [`1169-standalone-host-scope-wording.md`](#1169-standalone-host-scope-wordingmd) | Changed |
-| [`1172-merge-master-conflict-resolution.md`](#1172-merge-master-conflict-resolutionmd) | Fixed |
-| [`1182-second-instance-discipline.md`](#1182-second-instance-disciplinemd) | Fixed / Changed |
-| [`1182-tsc-artifact-hint.md`](#1182-tsc-artifact-hintmd) | Added |
-| [`1192-strip-comments-single-source.md`](#1192-strip-comments-single-sourcemd) | Added / `Tests` / `Docs` |
-| [`1202-node-class-name.md`](#1202-node-class-namemd) | Fixed / Changed / `Docs` / `Tests` |
-| [`1204-reaper-queued-only-dead-letter.md`](#1204-reaper-queued-only-dead-lettermd) | Fixed / Changed |
-| [`1206-wait-hint-survives-claim.md`](#1206-wait-hint-survives-claimmd) | Fixed |
-| [`1216-host-node-env-production.md`](#1216-host-node-env-productionmd) | Fixed |
-| [`1216-payload-secret-leak.md`](#1216-payload-secret-leakmd) | Security |
-| [`1216-standalone-host-half.md`](#1216-standalone-host-halfmd) | Added |
-| [`1216-standalone-payload-wired.md`](#1216-standalone-payload-wiredmd) | Fixed |
-| [`1216-standalone-runtime-entry.md`](#1216-standalone-runtime-entrymd) | Added |
-| [`1217-standalone-toplevel-default-deny.md`](#1217-standalone-toplevel-default-denymd) | Fixed |
-| [`1229-doc-check-gitignored-runtime-artifact.md`](#1229-doc-check-gitignored-runtime-artifactmd) | Fixed |
-| [`1229-remove-dead-cnb-yml.md`](#1229-remove-dead-cnb-ymlmd) | Removed / Changed |
-| [`1239-comfy-cli-python-setting.md`](#1239-comfy-cli-python-settingmd) | Added / Fixed |
-| [`1244-shell-tabs-jsdom-contracts.md`](#1244-shell-tabs-jsdom-contractsmd) | Changed |
-| [`1247-resources-static-placeholder.md`](#1247-resources-static-placeholdermd) | Fixed / `Tests` |
-| [`1250-terminal-write-retry.md`](#1250-terminal-write-retrymd) | Fixed / Changed / `Tests` / `Docs` |
-| [`1255-film-stays-in-next.md`](#1255-film-stays-in-nextmd) | Changed / `Docs` |
-| [`1257-film-compose-split.md`](#1257-film-compose-splitmd) | Changed / `Docs` / `Tests` |
-| [`1262-write-failure-cause-visibility.md`](#1262-write-failure-cause-visibilitymd) | Fixed / `Tests` / `Docs` |
-| [`1267-log-panel-e2e-races.md`](#1267-log-panel-e2e-racesmd) | Fixed |
-| [`1267-nav-first-frame-reconcile.md`](#1267-nav-first-frame-reconcilemd) | Fixed |
-| [`1267-visual-linux-baseline.md`](#1267-visual-linux-baselinemd) | Added / Fixed |
-| [`1278-cached-round-visibility.md`](#1278-cached-round-visibilitymd) | Added |
-| [`1282-daily-tracks-full-coverage-artifact.md`](#1282-daily-tracks-full-coverage-artifactmd) | Added / `Fixed（顺手接出来的两处静默失效）` / `Added（接线）` / `Tests` / `Docs` / `说明` |
-| [`1282-dep-audit-new-advisories.md`](#1282-dep-audit-new-advisoriesmd) | Fixed |
-| [`1282-e2e-daily-self-cert.md`](#1282-e2e-daily-self-certmd) | Added |
-| [`1282-global-setup-cleanup-and-stale-gates.md`](#1282-global-setup-cleanup-and-stale-gatesmd) | Fixed / `Docs` |
-| [`1282-known-failed-registration-stale.md`](#1282-known-failed-registration-stalemd) | Fixed / Added / `Tests` / `Docs` |
-| [`1282-known-failed-selftest-executor.md`](#1282-known-failed-selftest-executormd) | Fixed |
-| [`1282-local-baseline-preflight.md`](#1282-local-baseline-preflightmd) | Fixed / Added / Changed |
-| [`1282-log-origin-count-reconcile.md`](#1282-log-origin-count-reconcilemd) | Fixed / `Tests` / `Docs` |
-| [`1282-pragma-race-spawn-einval.md`](#1282-pragma-race-spawn-einvalmd) | Fixed / `Tests` |
-| [`1282-sqlite-pragma-boot-retry.md`](#1282-sqlite-pragma-boot-retrymd) | Fixed / Changed / `Tests` / `Docs` |
-| [`1282-stale-linux-baselines.md`](#1282-stale-linux-baselinesmd) | Fixed |
-| [`1282-visual-baseline-freshness.md`](#1282-visual-baseline-freshnessmd) | Fixed / Added / Removed / `Tests` / `Docs` |
-| [`1282-visual-layer-commit-gate.md`](#1282-visual-layer-commit-gatemd) | Added / Fixed / `Docs` |
-| [`1282-visual-on-demand-channel.md`](#1282-visual-on-demand-channelmd) | Added / Fixed / `Tests` |
-| [`1283-drop-sidebar-app-name.md`](#1283-drop-sidebar-app-namemd) | Changed |
-| [`1288-workshop-script-tool-cleanup.md`](#1288-workshop-script-tool-cleanupmd) | Removed / Changed |
-| [`1290-splash-log-scroll-follow.md`](#1290-splash-log-scroll-followmd) | Fixed |
-| [`1291-sidebar-state-contrast.md`](#1291-sidebar-state-contrastmd) | Fixed / `Tests` / `Docs` |
-| [`1293-project-home.md`](#1293-project-homemd) | Added / Changed |
-| [`1295-agent-fab-draggable.md`](#1295-agent-fab-draggablemd) | Added |
-| [`1295-tooltip-edge-padding.md`](#1295-tooltip-edge-paddingmd) | Fixed |
-| [`1296-global-model-adapter-mode-contract-entries.md`](#1296-global-model-adapter-mode-contract-entriesmd) | Changed |
-| [`1299-resource-library-tab.md`](#1299-resource-library-tabmd) | Added / `Tests` |
-| [`1302-merge-master-conflict-resolution.md`](#1302-merge-master-conflict-resolutionmd) | Fixed / Changed |
-| [`1315-ws-frame-observability.md`](#1315-ws-frame-observabilitymd) | Added |
-| [`1319-deps-batch-1-patch-minor.md`](#1319-deps-batch-1-patch-minormd) | Changed / Fixed |
-| [`1319-deps-batch-2-esbuild-prettier.md`](#1319-deps-batch-2-esbuild-prettiermd) | Changed / Security / Fixed |
-| [`1326-comment-language-run-mjs.md`](#1326-comment-language-run-mjsmd) | Fixed |
-| [`1326-log-diagnostics-package.md`](#1326-log-diagnostics-packagemd) | Added / `Notes` / `Tests` |
-| [`1326-log-remove-legacy-archive.md`](#1326-log-remove-legacy-archivemd) | Removed / `Notes` |
-| [`1326-log-run-layout-foundation.md`](#1326-log-run-layout-foundationmd) | Added / `Tests` / `Docs` |
-| [`1326-log-spec-section4-rewrite.md`](#1326-log-spec-section4-rewritemd) | Changed |
-| [`1326-log-writers-current.md`](#1326-log-writers-currentmd) | Changed / `Tests` / `Docs` |
-| [`1326-run-packs-cross-archive.md`](#1326-run-packs-cross-archivemd) | Added / Fixed / `Tests` / `Notes` |
-| [`1326-run-scoped-startup-log.md`](#1326-run-scoped-startup-logmd) | Fixed / Removed / `Notes` / `Tests` |
-| [`1326-runtime-log-per-session-files.md`](#1326-runtime-log-per-session-filesmd) | Changed / Removed / Fixed / `Tests` / `Notes` |
-| [`1327-console-as-view.md`](#1327-console-as-viewmd) | Changed / Fixed |
-| [`1327-console-panel.md`](#1327-console-panelmd) | Added / `Docs` / `Tests` / `Gates` |
-| [`1327-console-spawn-resolve.md`](#1327-console-spawn-resolvemd) | Fixed / `Tests` / `Docs` / `Gates` |
-| [`1327-nav-overlay-console-list.md`](#1327-nav-overlay-console-listmd) | Fixed |
-| [`1329-docs-api-freshness-gate.md`](#1329-docs-api-freshness-gatemd) | Fixed / Added / `Tests` / `Chore` |
-| [`1329-markdown-to-marked-dompurify.md`](#1329-markdown-to-marked-dompurifymd) | Changed / `Tests` / `Chore` |
-| [`1331-dependency-audit-gate.md`](#1331-dependency-audit-gatemd) | Added / Fixed / Changed |
-| [`1336-theme-compile-pinned-sources.md`](#1336-theme-compile-pinned-sourcesmd) | Fixed / Changed / Added / `Verified` |
-| [`1337-pragma-race-control-shape.md`](#1337-pragma-race-control-shapemd) | Fixed / Added / Changed |
-| [`1338-ps-dependency-precheck-single-source.md`](#1338-ps-dependency-precheck-single-sourcemd) | Fixed / Added / `Verified` |
-| [`1345-ps-gate-noexec.md`](#1345-ps-gate-noexecmd) | Fixed / Changed / `Verified` |
-| [`1348-artifact-layout-ps1-path-posix.md`](#1348-artifact-layout-ps1-path-posixmd) | Fixed |
-| [`1350-invoke-logged-verdict.md`](#1350-invoke-logged-verdictmd) | Fixed / Added / `Verified` |
-| [`1351-comfyui-liveness-event-driven.md`](#1351-comfyui-liveness-event-drivenmd) | Changed / Added / Fixed |
-| [`1356-shell-gate-verdict-executor.md`](#1356-shell-gate-verdict-executormd) | Added / Fixed / `Verified` |
-| [`1358-artifact-layout-ps1-root-segments.md`](#1358-artifact-layout-ps1-root-segmentsmd) | Fixed |
-| [`1359-ui-logic-update-backdoor.md`](#1359-ui-logic-update-backdoormd) | Fixed / Added / `Verified` |
-| [`1364-session-marker-self-explaining.md`](#1364-session-marker-self-explainingmd) | Fixed |
-| [`1365-app-service-transcript-latest.md`](#1365-app-service-transcript-latestmd) | Fixed / `Tests` / `Docs` |
-| [`1365-log-path-click-to-reveal.md`](#1365-log-path-click-to-revealmd) | Added / `Tests` / `Docs` |
-| [`1365-orchestrator-log-single-prefix.md`](#1365-orchestrator-log-single-prefixmd) | Fixed / `Tests` / `Docs` |
-| [`1371-doccheck-in-hook.md`](#1371-doccheck-in-hookmd) | Changed / Added / `Verified` |
-| [`1374-step-index-to-labels.md`](#1374-step-index-to-labelsmd) | Changed / Added / Fixed / `Verified` |
-| [`1376-merge-master-conflict-resolution.md`](#1376-merge-master-conflict-resolutionmd) | Fixed |
-| [`1377-anchored-overlay-title-bar.md`](#1377-anchored-overlay-title-barmd) | Fixed |
-| [`1381-canvas-frame-fit.md`](#1381-canvas-frame-fitmd) | Fixed / `Tests` / `Docs` |
-| [`1381-dep-audit-handlebars-critical.md`](#1381-dep-audit-handlebars-criticalmd) | Fixed |
-| [`1381-flow-canvas-handle-ids.md`](#1381-flow-canvas-handle-idsmd) | Fixed / Changed |
-| [`1381-gate-hint-conditional-paths.md`](#1381-gate-hint-conditional-pathsmd) | Fixed |
-| [`1381-gate-readouts-and-deferred-ledger.md`](#1381-gate-readouts-and-deferred-ledgermd) | Fixed / `Docs` / `Fixed（story 场景：两处只有摆到画布上才看得出的错）` |
-| [`1381-pixel-gate-stays-on-demand.md`](#1381-pixel-gate-stays-on-demandmd) | Fixed |
-| [`1381-restore-ad81a912-11-and-entry-list.md`](#1381-restore-ad81a912-11-and-entry-listmd) | Fixed / `Docs` |
-| [`1381-storybook-coverage.md`](#1381-storybook-coveragemd) | Changed / Added / Fixed / `Documentation` |
-| [`1381-storybook-data-sources.md`](#1381-storybook-data-sourcesmd) | Added / Fixed / `Tests` / `Docs` |
-| [`1381-storybook-full-coverage.md`](#1381-storybook-full-coveragemd) | Added / Changed / Fixed / `Documentation` |
-| [`1381-storybook-message-center-layer.md`](#1381-storybook-message-center-layermd) | Added / Fixed / `Docs` |
-| [`1381-storybook-scene-density.md`](#1381-storybook-scene-densitymd) | Added |
-| [`1381-storybook-story-enum-source.md`](#1381-storybook-story-enum-sourcemd) | Added / Fixed |
-| [`1381-storybook-surface.md`](#1381-storybook-surfacemd) | Added / Fixed / `Documentation` |
-| [`1381-storybook-three-injections.md`](#1381-storybook-three-injectionsmd) | Added / Fixed / `Tests` / `Docs` |
-| [`1381-storybook.md`](#1381-storybookmd) | Added / `Tests` / `Docs` |
-| [`1381-studio-logs-story-batch.md`](#1381-studio-logs-story-batchmd) | Added / Fixed / `Tests` |
-| [`1381-studio-workshop-stories.md`](#1381-studio-workshop-storiesmd) | Added / Fixed / `Docs` |
-| [`1381-theme-token-snapshot-gradient-brand.md`](#1381-theme-token-snapshot-gradient-brandmd) | Fixed |
-| [`1381-visual-canvas-overlay-baselines.md`](#1381-visual-canvas-overlay-baselinesmd) | Added / Fixed / `Docs` |
-| [`1381-visual-division.md`](#1381-visual-divisionmd) | Added / Fixed / `Docs` |
-| [`1381-win32-baseline-recording-flow.md`](#1381-win32-baseline-recording-flowmd) | Added / `Docs` |
-| [`1384-topbar-app-menu-trigger-swallowed.md`](#1384-topbar-app-menu-trigger-swallowedmd) | Fixed |
-| [`1393-wide-fallback-premise.md`](#1393-wide-fallback-premisemd) | Fixed / Changed / Added / `Verified` |
-| [`1399-eslint-cache-fingerprint.md`](#1399-eslint-cache-fingerprintmd) | Fixed / Added / `Verified` |
-| [`1404-r5-strict-in-hook.md`](#1404-r5-strict-in-hookmd) | Changed / Added / Fixed |
-| [`1407-no-step-count-or-copy.md`](#1407-no-step-count-or-copymd) | Changed / Added |
-| [`1409-storybook-tsc-generated-input.md`](#1409-storybook-tsc-generated-inputmd) | Fixed / `Tests` |
-| [`1421-comment-history-and-stale-use-client.md`](#1421-comment-history-and-stale-use-clientmd) | Removed |
-| [`1423-page-name-single-source.md`](#1423-page-name-single-sourcemd) | Changed / `Tests` / `Docs` |
-| [`1423-redesign-adapters-contract.md`](#1423-redesign-adapters-contractmd) | Changed / Fixed / `Tests` / `Docs` |
-| [`1423-settings-page-shell-redesign.md`](#1423-settings-page-shell-redesignmd) | Changed / `Tests` |
-| [`1436-doc-numbers-without-judge.md`](#1436-doc-numbers-without-judgemd) | Fixed / Fixed |
-| [`1436-exhaustive-deps-reason-comments.md`](#1436-exhaustive-deps-reason-commentsmd) | Fixed |
-| [`1436-master-baseline-red-fixes.md`](#1436-master-baseline-red-fixesmd) | Fixed |
-| [`1436-model-row-dead-field-and-cast.md`](#1436-model-row-dead-field-and-castmd) | Fixed |
-| [`1436-outdated-practices-sweep.md`](#1436-outdated-practices-sweepmd) | Fixed / Changed |
-| [`1436-stale-dev-toolbox-and-migration-script.md`](#1436-stale-dev-toolbox-and-migration-scriptmd) | Removed / Fixed |
-| [`1436-zod4-deprecated-format-aliases.md`](#1436-zod4-deprecated-format-aliasesmd) | Changed |
-| [`1437-animation-beyond-the-eight.md`](#1437-animation-beyond-the-eightmd) | Added / Changed |
-| [`1437-animation-layout-adjudication.md`](#1437-animation-layout-adjudicationmd) | Changed |
-| [`1442-e2e-trpc-jsonl-stub.md`](#1442-e2e-trpc-jsonl-stubmd) | Fixed / Added / Changed |
-| [`1444-gate-executors-stale-count.md`](#1444-gate-executors-stale-countmd) | Fixed / `Docs` |
-| [`1444-gate-scan-surface-and-doc-numbers.md`](#1444-gate-scan-surface-and-doc-numbersmd) | Fixed / `Docs` / `Tests` |
-| [`1444-storybook-surface-false-positives.md`](#1444-storybook-surface-false-positivesmd) | Fixed / Changed / `Docs` |
-| [`1445-deps-better-sqlite3-13.md`](#1445-deps-better-sqlite3-13md) | Changed / Fixed |
-| [`1445-deps-eslint.md`](#1445-deps-eslintmd) | Changed |
-| [`1445-deps-msw-3.md`](#1445-deps-msw-3md) | Changed / Fixed |
-| [`1445-deps-sentry-11.md`](#1445-deps-sentry-11md) | Changed |
-| [`1445-deps-vitest-5.md`](#1445-deps-vitest-5md) | Changed / Fixed |
-| [`1445-process-launch-platform-injection.md`](#1445-process-launch-platform-injectionmd) | Fixed |
-| [`1450-remove-alchemy-residue.md`](#1450-remove-alchemy-residuemd) | Removed / Fixed |
-| [`1451-comment-language-hook-wiring.md`](#1451-comment-language-hook-wiringmd) | Fixed / `Test` / `Docs` |
-| [`1451-gate-executor-ledger.md`](#1451-gate-executor-ledgermd) | Fixed / Changed / `Tests` / `Docs` |
-| [`1459-deprecated-api-sweep.md`](#1459-deprecated-api-sweepmd) | Fixed / Changed / `Notes` |
-| [`1460-workflow-row-shape.md`](#1460-workflow-row-shapemd) | Fixed / `Tests` |
-| [`1465-move-next-env-instance-to-launch-line.md`](#1465-move-next-env-instance-to-launch-linemd) | Changed / `Docs` |
-| [`1465-storybook-tsc-next-env-input.md`](#1465-storybook-tsc-next-env-inputmd) | Fixed / `Tests` |
-| [`1485-annotate-verdict.md`](#1485-annotate-verdictmd) | Changed |
-| [`1485-declaration-readers.md`](#1485-declaration-readersmd) | Added |
-| [`1485-expect-poll-adoption.md`](#1485-expect-poll-adoptionmd) | Changed |
-| [`1485-expect-type-of-verdict.md`](#1485-expect-type-of-verdictmd) | Added |
-| [`1485-file-snapshot-adoption.md`](#1485-file-snapshot-adoptionmd) | Changed |
-| [`1485-gate-repo-fixture.md`](#1485-gate-repo-fixturemd) | Changed / Fixed / `Tests` / `Docs` |
-| [`1485-ledger-must-exist.md`](#1485-ledger-must-existmd) | Fixed / Changed |
-| [`1485-project-inherits-root-test.md`](#1485-project-inherits-root-testmd) | Fixed / Changed / `Tests` / `Docs` |
-| [`1485-soft-assertion-batch.md`](#1485-soft-assertion-batchmd) | Changed / `Docs` / `Tests` |
-| [`1485-task-meta-verdict.md`](#1485-task-meta-verdictmd) | Changed |
-| [`1485-test-concurrent-verdict.md`](#1485-test-concurrent-verdictmd) | Changed / Fixed / `Docs` / `Tests` |
-| [`1485-test-env-projects-verdict.md`](#1485-test-env-projects-verdictmd) | Added |
-| [`1485-test-env-redundant-file-headers.md`](#1485-test-env-redundant-file-headersmd) | Changed / Fixed / `Docs` |
-| [`1485-test-env-redundant-header-gate.md`](#1485-test-env-redundant-header-gatemd) | Added / Fixed / `Docs` |
-| [`1485-test-extend-adoption.md`](#1485-test-extend-adoptionmd) | Changed |
-| [`1485-test-for-adoption.md`](#1485-test-for-adoptionmd) | Changed |
-| [`1485-test-per-directory-env.md`](#1485-test-per-directory-envmd) | Fixed / Changed / Added |
-| [`1485-test-todo-consumer.md`](#1485-test-todo-consumermd) | Added / Fixed |
-| [`1485-waitfor-vs-poll-verdict.md`](#1485-waitfor-vs-poll-verdictmd) | Fixed / Changed |
-| [`1498-a11y-recommended-alignment.md`](#1498-a11y-recommended-alignmentmd) | Fixed |
-| [`1498-a11y-remaining-rules.md`](#1498-a11y-remaining-rulesmd) | Fixed / Added |
-| [`1498-click-keyboard.md`](#1498-click-keyboardmd) | Fixed |
-| [`1498-form-field-wiring.md`](#1498-form-field-wiringmd) | Fixed |
-| [`1498-restore-reverted-master-content.md`](#1498-restore-reverted-master-contentmd) | Fixed |
-| [`1498-test-it-each-gate.md`](#1498-test-it-each-gatemd) | Changed / Added / `Docs` |
-| [`1498-test-sleep-gate.md`](#1498-test-sleep-gatemd) | Fixed / `Docs` / `Tests` |
-| [`1498-test-waitfor-boundary.md`](#1498-test-waitfor-boundarymd) | Changed / Added / `Docs` |
-| [`1498-tw4-spacing-canonical-stories.md`](#1498-tw4-spacing-canonical-storiesmd) | Fixed |
-| [`1501-active-project-reap.md`](#1501-active-project-reapmd) | Fixed / `Tests` |
-| [`1501-cleanup-prisma-era.md`](#1501-cleanup-prisma-eramd) | Removed / Added |
-| [`1501-e2e-refresh-keys.md`](#1501-e2e-refresh-keysmd) | Fixed |
-| [`1516-single-pnpm-probe.md`](#1516-single-pnpm-probemd) | Changed / `Tests` |
-| [`1522-all-projects-server-source-of-truth.md`](#1522-all-projects-server-source-of-truthmd) | Changed / Added / `Tests` |
-| [`1522-works-gallery-markdown-literal.md`](#1522-works-gallery-markdown-literalmd) | Fixed |
-| [`1522-works-gallery-render-coverage.md`](#1522-works-gallery-render-coveragemd) | Changed |
-| [`1545-e2e-freshness-ledger.md`](#1545-e2e-freshness-ledgermd) | Added / Changed / `Docs` / `Tests` |
-| [`1552-merge-master-conflict-resolution.md`](#1552-merge-master-conflict-resolutionmd) | Fixed |
-| [`1555-shell-gate-cargo-not-on-path.md`](#1555-shell-gate-cargo-not-on-pathmd) | Fixed |
-| [`1555-tsc-baseline-19-errors.md`](#1555-tsc-baseline-19-errorsmd) | Fixed |
-| [`1568-no-deps-is-not-cant-run-gates.md`](#1568-no-deps-is-not-cant-run-gatesmd) | Fixed |
-| [`1569-base-check.md`](#1569-base-checkmd) | Added / Added |
-| [`1569-deps-freshness-gate.md`](#1569-deps-freshness-gatemd) | Added / Changed |
-| [`1569-manual-duties-stale.md`](#1569-manual-duties-stalemd) | Fixed / Fixed |
-| [`1575-readme-entry-list-gate.md`](#1575-readme-entry-list-gatemd) | Added / Fixed / `Tests` |
-| [`1586-restore-regressed-a11y-and-types.md`](#1586-restore-regressed-a11y-and-typesmd) | Fixed / `验证` |
-| [`1586-root-merge-msg-residue.md`](#1586-root-merge-msg-residuemd) | Removed / Added / `Docs` |
-| [`1587-archived-log-entry.md`](#1587-archived-log-entrymd) | Fixed / `Tests` |
-| [`1591-merge-precheck-base-batch.md`](#1591-merge-precheck-base-batchmd) | Added / `Tests` / `Docs` |
-| [`1591-tsc-diagnostic-executors.md`](#1591-tsc-diagnostic-executorsmd) | Fixed |
-| [`1593-win32-baselines-and-dev-chrome.md`](#1593-win32-baselines-and-dev-chromemd) | Fixed / Added / Changed / `Docs` / `Tests` |
-| [`1593-win32-pending-closed.md`](#1593-win32-pending-closedmd) | Fixed |
-| [`1594-merge-parents-hook.md`](#1594-merge-parents-hookmd) | Added / `Tests` / `Docs` |
-| [`1595-a11y-gate-test-ledger-param.md`](#1595-a11y-gate-test-ledger-parammd) | Changed / `Docs` |
-| [`1597-shell-gate-hook-wiring.md`](#1597-shell-gate-hook-wiringmd) | Fixed / `Test` |
-| [`1598-second-generation-rollback-restore.md`](#1598-second-generation-rollback-restoremd) | Fixed |
-| [`1605-commit-message-claims-vs-facts.md`](#1605-commit-message-claims-vs-factsmd) | Added / Fixed / `Docs` |
-| [`1605-commit-message-claims.md`](#1605-commit-message-claimsmd) | Added / `Tests` / `Docs` |
-| [`1610-reformat-only-batch-per-file-list.md`](#1610-reformat-only-batch-per-file-listmd) | Changed / `Docs` |
-| [`1611-d-segment-d1-d5.md`](#1611-d-segment-d1-d5md) | Fixed / Security / `Docs` / `Tests` |
-| [`1611-d6-backup-decision.md`](#1611-d6-backup-decisionmd) | Changed |
-| [`1611-d6-backup-implemented.md`](#1611-d6-backup-implementedmd) | Added / Changed |
-| [`1611-d7-version-sync-guard.md`](#1611-d7-version-sync-guardmd) | Added / Changed / `Tests` |
-| [`1611-docs-api-stale-union-order.md`](#1611-docs-api-stale-union-ordermd) | Fixed |
-| [`1611-p0-external-inputs.md`](#1611-p0-external-inputsmd) | Changed |
-| [`1611-premerge-fixed-action.md`](#1611-premerge-fixed-actionmd) | Added / Fixed / `Tests` / `Docs` |
-| [`1617-commit-claims-tsc-baseline.md`](#1617-commit-claims-tsc-baselinemd) | Fixed |
-| [`1617-merged-side-loss-gate.md`](#1617-merged-side-loss-gatemd) | Added |
-| [`1617-side-loss-git-batch.md`](#1617-side-loss-git-batchmd) | Fixed |
-| [`1618-pending-merge-loss-gate.md`](#1618-pending-merge-loss-gatemd) | Added / Changed |
-| [`1619-writable-paths-and-stale-count.md`](#1619-writable-paths-and-stale-countmd) | Fixed / Changed |
-| [`1620-home-model-overview-pin.md`](#1620-home-model-overview-pinmd) | Fixed |
-| [`1620-pixel-daily-self-proof.md`](#1620-pixel-daily-self-proofmd) | Changed / `Docs` / `Tests` |
-| [`1620-pixel-run-workers.md`](#1620-pixel-run-workersmd) | Added / Fixed |
-| [`1620-recording-font-capability.md`](#1620-recording-font-capabilitymd) | Added |
-| [`1620-recording-input-contract.md`](#1620-recording-input-contractmd) | Added / Fixed / `Docs` |
-| [`1620-retire-pixel-track.md`](#1620-retire-pixel-trackmd) | Removed / Changed / `Docs` / `Tests` |
-| [`1621-e2e-main-journey.md`](#1621-e2e-main-journeymd) | Added / `Tests` / `Docs` |
-| [`1622-types-runtime-align.md`](#1622-types-runtime-alignmd) | Changed |
-| [`1623-a11y-gate-cold-load.md`](#1623-a11y-gate-cold-loadmd) | Fixed / Added / `Docs` |
-| [`1623-audit-fixable-batch.md`](#1623-audit-fixable-batchmd) | Fixed |
-| [`1624-versioned-db-migrate.md`](#1624-versioned-db-migratemd) | Fixed |
-| [`1628-a11y-gate-merge.md`](#1628-a11y-gate-mergemd) | Fixed |
-| [`1641-load-flake-fifth-verdict.md`](#1641-load-flake-fifth-verdictmd) | Added |
-| [`1648-precommit-c-group-load.md`](#1648-precommit-c-group-loadmd) | Fixed / `Tests` / `Docs` |
-| [`1652-base-check-no-tests-did-not-run.md`](#1652-base-check-no-tests-did-not-runmd) | Fixed |
-| [`1654-a11y-warmup-conflict.md`](#1654-a11y-warmup-conflictmd) | Fixed |
-| [`1657-hook-load-adaptive-retry.md`](#1657-hook-load-adaptive-retrymd) | Fixed |
-| [`1668-p86-page-header-gate.md`](#1668-p86-page-header-gatemd) | Fixed / `Tests` / `Docs` |
-| [`1673-studio-model-library-pageheader-single-source.md`](#1673-studio-model-library-pageheader-single-sourcemd) | Fixed / `Docs` |
-| [`1679-explicit-full-channel.md`](#1679-explicit-full-channelmd) | Added |
-| [`1679-ratchet-tw4-cost-ledger.md`](#1679-ratchet-tw4-cost-ledgermd) | Fixed |
-| [`1679-win-test-failures-and-suite-perf.md`](#1679-win-test-failures-and-suite-perfmd) | Fixed / Changed |
-| [`1681-enum-window-vanished.md`](#1681-enum-window-vanishedmd) | Fixed / `口径` / `Docs` |
-| [`1681-queue-open-folder-reveal.md`](#1681-queue-open-folder-revealmd) | Fixed |
-| [`1687-shell-child-skips-single-instance.md`](#1687-shell-child-skips-single-instancemd) | Fixed / `Tests` / `Docs` |
-| [`1691-home-hero-and-sidebar-highlight.md`](#1691-home-hero-and-sidebar-highlightmd) | Changed / Fixed |
-| [`1691-sidebar-project-names.md`](#1691-sidebar-project-namesmd) | Fixed |
-| [`1692-app-service-exit-reason.md`](#1692-app-service-exit-reasonmd) | Fixed / `Tests` |
-| [`1692-sidecar-exit-writer.md`](#1692-sidecar-exit-writermd) | Fixed / `Tests` |
-| [`1693-page-header-drop-redundant-title.md`](#1693-page-header-drop-redundant-titlemd) | Changed / Fixed |
-| [`1694-settings-nav-tree.md`](#1694-settings-nav-treemd) | Changed / `Tests` |
-| [`1695-log-path-url-and-filter-overlap.md`](#1695-log-path-url-and-filter-overlapmd) | Fixed |
-| [`1696-mirror-ns-must-not-swallow-message.md`](#1696-mirror-ns-must-not-swallow-messagemd) | Fixed |
-| [`1703-log-callsite-and-console-placeholders.md`](#1703-log-callsite-and-console-placeholdersmd) | Fixed |
-| [`1709-test-happy-dom-dom-tier.md`](#1709-test-happy-dom-dom-tiermd) | Changed / Fixed / Added |
-| [`1721-deps-resolve-drift.md`](#1721-deps-resolve-driftmd) | Fixed / Added / `Docs` / `实测` |
-| [`1722-settings-single-page-scroll-spy.md`](#1722-settings-single-page-scroll-spymd) | Changed / `Tests` |
-| [`1727-artifact-freshness-verified.md`](#1727-artifact-freshness-verifiedmd) | Fixed |
-| [`1727-e2e-critical-failures.md`](#1727-e2e-critical-failuresmd) | Fixed / `Tests` |
-| [`1727-e2e-ledger-certificate.md`](#1727-e2e-ledger-certificatemd) | Fixed |
-| [`1728-lib-core-log-coverage.md`](#1728-lib-core-log-coveragemd) | Added |
-| [`1733-coverage-thresholds-recompute.md`](#1733-coverage-thresholds-recomputemd) | Changed |
-| [`1738-descriptive-tools-names.md`](#1738-descriptive-tools-namesmd) | Changed / `Docs` / `Tests` |
-| [`1742-dialog-scrim-unified.md`](#1742-dialog-scrim-unifiedmd) | Fixed |
-| [`1746-console-preset-hint.md`](#1746-console-preset-hintmd) | Fixed / Added / `Docs` |
-| [`1747-c-group-wall-clock.md`](#1747-c-group-wall-clockmd) | Changed / `Docs` |
-| [`1747-cgroup-sixth-ledger.md`](#1747-cgroup-sixth-ledgermd) | Changed |
-| [`1747-commit-scope-advice.md`](#1747-commit-scope-advicemd) | Added / Fixed |
-| [`1747-precommit-no-load-red.md`](#1747-precommit-no-load-redmd) | Fixed / `Docs` |
-| [`1747-precommit-staged-scan-face.md`](#1747-precommit-staged-scan-facemd) | Changed / `Tests` / `Docs` |
-| [`1747-precommit-staged-tier2.md`](#1747-precommit-staged-tier2md) | Changed / `Tests` / `Docs` |
-| [`1747-precommit-timing-ledger.md`](#1747-precommit-timing-ledgermd) | Added / Fixed |
-| [`1747-shared-ast-parse.md`](#1747-shared-ast-parsemd) | Changed / Fixed / `Tests` / `Docs` |
-| [`1747-ui-primitives-layered.md`](#1747-ui-primitives-layeredmd) | Changed |
-| [`1751-help-form-screens-and-double-padding.md`](#1751-help-form-screens-and-double-paddingmd) | Fixed / Changed |
-| [`1751-subtitle-tier-and-section-label.md`](#1751-subtitle-tier-and-section-labelmd) | Fixed / Added / `Tests` / `Docs` |
-| [`1754-fs-walk-enoent.md`](#1754-fs-walk-enoentmd) | Fixed / Changed |
-| [`1756-e2e-fake-comfyui-port.md`](#1756-e2e-fake-comfyui-portmd) | Fixed |
-| [`1766-e2e-preflight-timing.md`](#1766-e2e-preflight-timingmd) | Fixed |
-| [`1767-dev-mjs-executor-host.md`](#1767-dev-mjs-executor-hostmd) | Fixed |
-| [`1767-e2e-host-mode-start.md`](#1767-e2e-host-mode-startmd) | Fixed |
-| [`1767-fake-executor-env-platform-path.md`](#1767-fake-executor-env-platform-pathmd) | Fixed |
-| [`1769-e2e-wide-panel-settle.md`](#1769-e2e-wide-panel-settlemd) | Fixed / `Tests` |
-| [`1771-repo-root-single-source.md`](#1771-repo-root-single-sourcemd) | Fixed |
-| [`1777-barrel-heavy-deps-static-graph.md`](#1777-barrel-heavy-deps-static-graphmd) | Fixed / Added |
-| [`1780-store-selector-shape.md`](#1780-store-selector-shapemd) | Added / `Docs` |
-| [`1781-bundle-size-budget.md`](#1781-bundle-size-budgetmd) | Added / Fixed / Fixed / `Tests` / `Docs` / `Tests` |
-| [`1781-runtime-budget.md`](#1781-runtime-budgetmd) | Added / `Tests` / `Docs` |
-| [`1782-log-store-derive-once.md`](#1782-log-store-derive-oncemd) | Changed / Added / `Docs` |
-| [`1784-tabs-keep-alive-and-transient.md`](#1784-tabs-keep-alive-and-transientmd) | Changed / `Tests` |
-| [`1794-error-page-title-bar-clearance.md`](#1794-error-page-title-bar-clearancemd) | Fixed |
-| [`1803-effect-unstable-deps-loop.md`](#1803-effect-unstable-deps-loopmd) | Fixed |
-| [`1803-shadcn-dev-dependency.md`](#1803-shadcn-dev-dependencymd) | Changed |
-| [`1811-audits-doc-reference-drift.md`](#1811-audits-doc-reference-driftmd) | Added / Fixed |
-| [`1811-flip-flag-claims-gate.md`](#1811-flip-flag-claims-gatemd) | Added |
-| [`1811-flip-landing-point.md`](#1811-flip-landing-pointmd) | Added |
-| [`1811-flip-leftover-flag-refs.md`](#1811-flip-leftover-flag-refsmd) | Fixed |
-| [`1811-gate-repo-boilerplate-hardgate.md`](#1811-gate-repo-boilerplate-hardgatemd) | Changed / Fixed / `Tests` / `Docs` |
-| [`1811-infra-file-size-hardgate.md`](#1811-infra-file-size-hardgatemd) | Changed / Fixed |
-| [`1811-message-center-font-tier.md`](#1811-message-center-font-tiermd) | Fixed |
-| [`1811-non-null-hardgate.md`](#1811-non-null-hardgatemd) | Changed / Fixed / Added / `Fixed（顺带清掉的三处「假定的环境」）` / `Changed（判据与车道）` / `Verified` |
-| [`1811-r5-ratchet-hardgate.md`](#1811-r5-ratchet-hardgatemd) | Changed / Removed / Added |
-| [`1811-ratchet-hardgate-batch3.md`](#1811-ratchet-hardgate-batch3md) | Changed / Fixed / `Tests` / `Docs` |
-| [`1811-ratchet-hardgate-inventory-closeout.md`](#1811-ratchet-hardgate-inventory-closeoutmd) | Fixed / `Docs` |
-| [`1811-ratchet-pending-cleared.md`](#1811-ratchet-pending-clearedmd) | Changed / Fixed / Added / `Docs` |
-| [`1811-ratchets-to-hardgate-batch2.md`](#1811-ratchets-to-hardgate-batch2md) | Changed |
-| [`1811-ratchets-to-hardgate.md`](#1811-ratchets-to-hardgatemd) | Changed |
-| [`1811-retired-ratchet-form-clarified.md`](#1811-retired-ratchet-form-clarifiedmd) | Fixed |
-| [`1811-short-hex-dead-constant.md`](#1811-short-hex-dead-constantmd) | Fixed |
-| [`1811-split-infra-oversize-files.md`](#1811-split-infra-oversize-filesmd) | Changed / Fixed / `Tests` / `Docs` |
-| [`1811-tw4-ratchet-hardgate.md`](#1811-tw4-ratchet-hardgatemd) | Changed / Fixed / Added |
-| [`1825-merge-master-tick-typography.md`](#1825-merge-master-tick-typographymd) | Fixed |
-| [`1831-baseline-red-cleared.md`](#1831-baseline-red-clearedmd) | Fixed / `Verified` |
-| [`1834-e2e-schema-preflight-and-per-platform-budget.md`](#1834-e2e-schema-preflight-and-per-platform-budgetmd) | Fixed / Changed |
-| [`1834-e2e-workers-tier2.md`](#1834-e2e-workers-tier2md) | Fixed |
-| [`1834-freshness-budget-two-cells.md`](#1834-freshness-budget-two-cellsmd) | Fixed / Added / `订正` |
-| [`1847-workflow-library-single-title.md`](#1847-workflow-library-single-titlemd) | Changed / Fixed |
-| [`1850-context7-version-docs-mcp.md`](#1850-context7-version-docs-mcpmd) | Added |
-| [`1853-workflow-library-local-loading-and-tab-order.md`](#1853-workflow-library-local-loading-and-tab-ordermd) | Fixed / Changed / Added |
-| [`1869-comfy-status-event-driven.md`](#1869-comfy-status-event-drivenmd) | Changed / Added |
-| [`1869-log-timeline-index-reuse.md`](#1869-log-timeline-index-reusemd) | Changed / `Tests` |
-| [`1869-log-window-append-and-snapshot-inflight.md`](#1869-log-window-append-and-snapshot-inflightmd) | Changed |
-| [`1869-workflow-run-persist-coalesce.md`](#1869-workflow-run-persist-coalescemd) | Changed |
-| [`1870-mode-contract-collapsible-groups.md`](#1870-mode-contract-collapsible-groupsmd) | Changed / `Tests` |
-| [`1870-mode-contract-tree-nav.md`](#1870-mode-contract-tree-navmd) | Changed / `Tests` |
-| [`1871-view-top-blank.md`](#1871-view-top-blankmd) | Fixed |
-| [`1872-settings-double-title.md`](#1872-settings-double-titlemd) | Changed |
-| [`1874-open-server-only-project.md`](#1874-open-server-only-projectmd) | Fixed |
-| [`1874-sidebar-projects-server-union.md`](#1874-sidebar-projects-server-unionmd) | Fixed |
-| [`1876-works-card-title-truncate-overlaps-delete.md`](#1876-works-card-title-truncate-overlaps-deletemd) | Fixed |
-| [`1889-app-metadata-and-csp-constants.md`](#1889-app-metadata-and-csp-constantsmd) | Changed / `Tests` / `验证记录` |
-| [`1889-embed-all-three-faces.md`](#1889-embed-all-three-facesmd) | Changed |
-| [`1889-title-font-woff2.md`](#1889-title-font-woff2md) | Changed / Fixed / `验证` |
-| [`1899-comfy-no-path-not-starting.md`](#1899-comfy-no-path-not-startingmd) | Fixed / `Docs` |
-| [`1900-comfy-no-path-stuck-probing.md`](#1900-comfy-no-path-stuck-probingmd) | Fixed |
-| [`1900-comfyui-runtime-tab.md`](#1900-comfyui-runtime-tabmd) | Changed / Fixed / `Tests` |
-| [`1901-mode-contracts-project-config.md`](#1901-mode-contracts-project-configmd) | Changed |
-| [`1902-console-full-width.md`](#1902-console-full-widthmd) | Changed |
-| [`1902-console-preset-collapsible-groups.md`](#1902-console-preset-collapsible-groupsmd) | Changed / `Tests` / `Docs` |
-| [`1915-disconnect-reason-shown-at-disconnect.md`](#1915-disconnect-reason-shown-at-disconnectmd) | Fixed / `Tests` |
-| [`1916-bundle-budget-baseline-bump.md`](#1916-bundle-budget-baseline-bumpmd) | Changed |
-| [`1918-window-buttons-and-route-stale.md`](#1918-window-buttons-and-route-stalemd) | Fixed |
-| [`1920-alchemy-residue-round2.md`](#1920-alchemy-residue-round2md) | Removed |
-| [`1924-stale-path-refs-sweep.md`](#1924-stale-path-refs-sweepmd) | Fixed |
-| [`1925-history-filter-segments.md`](#1925-history-filter-segmentsmd) | Fixed / Changed / Added |
-| [`262-launcher-log-line-forms.md`](#262-launcher-log-line-formsmd) | Fixed |
-| [`262-log-console-origin-and-row-copy.md`](#262-log-console-origin-and-row-copymd) | Added / Fixed |
-| [`262-log-panel-header-and-launcher-logs.md`](#262-log-panel-header-and-launcher-logsmd) | Fixed |
-| [`262-log-panel-level-colors.md`](#262-log-panel-level-colorsmd) | Fixed |
-| [`262-log-panel-unbounded-history-and-self-polling.md`](#262-log-panel-unbounded-history-and-self-pollingmd) | Fixed |
-| [`310-comfyui-embed-frame-src.md`](#310-comfyui-embed-frame-srcmd) | Fixed |
-| [`310-comfyui-webview2-embed.md`](#310-comfyui-webview2-embedmd) | Fixed |
-| [`349-drag-reorder-params.md`](#349-drag-reorder-paramsmd) | Fixed |
-| [`349-mode-override-copy-self-collision.md`](#349-mode-override-copy-self-collisionmd) | Fixed |
-| [`349-seed-mode-popover-viewport-flip.md`](#349-seed-mode-popover-viewport-flipmd) | Fixed |
-| [`355-card-output-port-and-wire-anchors.md`](#355-card-output-port-and-wire-anchorsmd) | Fixed |
-| [`355-contract-param-host-node-and-ports.md`](#355-contract-param-host-node-and-portsmd) | Fixed |
-| [`355-grouped-box-right-params-outside.md`](#355-grouped-box-right-params-outsidemd) | Fixed |
-| [`355-grouped-card-visible-wires-editable.md`](#355-grouped-card-visible-wires-editablemd) | Fixed |
-| [`355-grouped-control-narrowed.md`](#355-grouped-control-narrowedmd) | Fixed |
-| [`355-library-canvas-multi-wire-and-zoom-geometry.md`](#355-library-canvas-multi-wire-and-zoom-geometrymd) | Fixed |
-| [`355-library-canvas-wire-geometry.md`](#355-library-canvas-wire-geometrymd) | Fixed |
-| [`355-library-only-author-wires.md`](#355-library-only-author-wiresmd) | Changed |
-| [`355-one-dot-per-card.md`](#355-one-dot-per-cardmd) | Changed |
-| [`355-output-param-draggable.md`](#355-output-param-draggablemd) | Added |
-| [`355-param-card-output-port-dot.md`](#355-param-card-output-port-dotmd) | Fixed |
-| [`355-param-card-typed-output-ports.md`](#355-param-card-typed-output-portsmd) | Fixed |
-| [`355-param-card-wiring-not-clickable.md`](#355-param-card-wiring-not-clickablemd) | Fixed |
-| [`355-param-cards-spacing-ports-and-folded-groups.md`](#355-param-cards-spacing-ports-and-folded-groupsmd) | Fixed |
-| [`355-param-dot-gap-multi-wire-and-output-column.md`](#355-param-dot-gap-multi-wire-and-output-columnmd) | Fixed / Added |
-| [`355-size-card-row-types-and-edge-sync.md`](#355-size-card-row-types-and-edge-syncmd) | Fixed |
-| [`355-workflow-lib-canvas-pan-and-size-external-values.md`](#355-workflow-lib-canvas-pan-and-size-external-valuesmd) | Fixed |
-| [`355-workshop-size-aspect-pixels-no-multiple.md`](#355-workshop-size-aspect-pixels-no-multiplemd) | Changed / Fixed |
-| [`394-subgraph-open-focus-not-applied.md`](#394-subgraph-open-focus-not-appliedmd) | Fixed |
-| [`400-canvas-blackout-at-extreme-zoom.md`](#400-canvas-blackout-at-extreme-zoommd) | Fixed |
-| [`400-close-preview-closes-edit-io.md`](#400-close-preview-closes-edit-iomd) | Fixed |
-| [`400-hover-node-above-wires.md`](#400-hover-node-above-wiresmd) | Fixed |
-| [`400-reset-layout-clears-overrides.md`](#400-reset-layout-clears-overridesmd) | Fixed |
-| [`400-reset-layout-cross-namespace.md`](#400-reset-layout-cross-namespacemd) | Fixed |
-| [`400-reset-layout-subgraph-id-namespace.md`](#400-reset-layout-subgraph-id-namespacemd) | Fixed |
-| [`408-changelog-fragment-files.md`](#408-changelog-fragment-filesmd) | Changed |
-| [`410-pnpm-12-upgrade.md`](#410-pnpm-12-upgrademd) | Changed |
-| [`411-port-row-focus-on-node-select.md`](#411-port-row-focus-on-node-selectmd) | Added |
-| [`411-selected-node-edge-highlight.md`](#411-selected-node-edge-highlightmd) | Added |
-| [`412-build-guard-reclaim-stale-shell.md`](#412-build-guard-reclaim-stale-shellmd) | Fixed |
-| [`412-splash-compact-window.md`](#412-splash-compact-windowmd) | Changed |
-| [`412-splash-window-buttons-dead.md`](#412-splash-window-buttons-deadmd) | Fixed |
-| [`419-remove-legacy-canvas.md`](#419-remove-legacy-canvasmd) | Changed |
-| [`423-settings-button-no-wrap.md`](#423-settings-button-no-wrapmd) | Fixed |
-| [`436-logs-route-test-not-env-dependent.md`](#436-logs-route-test-not-env-dependentmd) | Fixed |
-| [`440-server-error-message-lost.md`](#440-server-error-message-lostmd) | Fixed |
-| [`441-subgraph-boundary-wire-handle.md`](#441-subgraph-boundary-wire-handlemd) | Fixed |
-| [`442-comfyui-status-no-flicker.md`](#442-comfyui-status-no-flickermd) | Fixed |
-| [`449-comfy-instance-port-discovery.md`](#449-comfy-instance-port-discoverymd) | Fixed |
-| [`449-comfyui-probe-miss-log.md`](#449-comfyui-probe-miss-logmd) | Changed |
-| [`489-build-db-schema-ready-guard.md`](#489-build-db-schema-ready-guardmd) | Fixed / Security / `备注` |
-| [`489-cross-platform-startup-and-shell.md`](#489-cross-platform-startup-and-shellmd) | Added / Fixed |
-| [`489-dev-port-doc-contract.md`](#489-dev-port-doc-contractmd) | Fixed |
-| [`489-dist-artifact-hygiene-and-log-redaction.md`](#489-dist-artifact-hygiene-and-log-redactionmd) | Fixed / Security / Added |
-| [`489-e2e-auth-secret-and-standalone-contents.md`](#489-e2e-auth-secret-and-standalone-contentsmd) | Fixed / Changed |
-| [`489-linux-env-bootstrap.md`](#489-linux-env-bootstrapmd) | Fixed |
-| [`489-linux-onboarding-silent-failures.md`](#489-linux-onboarding-silent-failuresmd) | Fixed |
-| [`489-pgid-proc-and-port-vectors.md`](#489-pgid-proc-and-port-vectorsmd) | Fixed / Added / Changed |
-| [`489-proxy-convention-and-tracing-guidance.md`](#489-proxy-convention-and-tracing-guidancemd) | Changed / Fixed |
-| [`489-python-port-normalize-py313.md`](#489-python-port-normalize-py313md) | Fixed |
-| [`489-readme-dev-port-and-linux-quickstart.md`](#489-readme-dev-port-and-linux-quickstartmd) | Changed |
-| [`489-standalone-guard-skip-when-no-artifacts.md`](#489-standalone-guard-skip-when-no-artifactsmd) | Fixed |
-| [`489-standalone-runtime-and-dev-artifact-hygiene.md`](#489-standalone-runtime-and-dev-artifact-hygienemd) | Fixed |
-| [`489-tracing-includes-not-the-fix.md`](#489-tracing-includes-not-the-fixmd) | Changed |
-| [`489-tracing-keys-mechanism-correction.md`](#489-tracing-keys-mechanism-correctionmd) | Fixed |
-| [`489-web-only-linux-mode.md`](#489-web-only-linux-modemd) | Fixed |
-| [`489-windows-uses-cross-platform-launcher.md`](#489-windows-uses-cross-platform-launchermd) | Changed / Added / Fixed |
-| [`490-app-port-cross-platform.md`](#490-app-port-cross-platformmd) | Fixed / Changed / `合并说明` |
-| [`490-run-tests-entry.md`](#490-run-tests-entrymd) | Added |
-| [`492-master-branch-guard.md`](#492-master-branch-guardmd) | Changed / Fixed |
-| [`529-library-canvas-reactflow.md`](#529-library-canvas-reactflowmd) | Changed / Removed / Added |
-| [`529-wflib-reactflow-theme-scope.md`](#529-wflib-reactflow-theme-scopemd) | Changed / Fixed |
-| [`534-codeblock-static-css.md`](#534-codeblock-static-cssmd) | Changed / Added |
-| [`534-comfyui-port-contract.md`](#534-comfyui-port-contractmd) | Fixed / Added |
-| [`535-converge-error-message.md`](#535-converge-error-messagemd) | Fixed / Changed |
-| [`535-converge-param-coerce.md`](#535-converge-param-coercemd) | Fixed / Changed |
-| [`535-r5-scan-app-dir.md`](#535-r5-scan-app-dirmd) | Fixed |
-| [`535-split-settings-page-view.md`](#535-split-settings-page-viewmd) | Changed / Fixed |
-| [`536-p2-p3-duplication-and-length-gates.md`](#536-p2-p3-duplication-and-length-gatesmd) | Changed / Added |
-| [`536-rust-run-split-and-gate.md`](#536-rust-run-split-and-gatemd) | Changed / Added |
-| [`536-source-no-nul-sentinel.md`](#536-source-no-nul-sentinelmd) | Fixed |
-| [`544-merge-master-conflict-resolution.md`](#544-merge-master-conflict-resolutionmd) | Fixed |
-| [`546-merge-master-conflict-resolution.md`](#546-merge-master-conflict-resolutionmd) | Fixed |
-| [`547-merge-master-conflict-resolution.md`](#547-merge-master-conflict-resolutionmd) | Fixed |
-| [`550-lockfile-drift-diff.md`](#550-lockfile-drift-diffmd) | Fixed |
-| [`551-build-all-shows-elapsed.md`](#551-build-all-shows-elapsedmd) | Added |
-| [`553-abandoned-requires-shell-marker.md`](#553-abandoned-requires-shell-markermd) | Fixed |
-| [`553-dev-server-early-exit-diagnosis.md`](#553-dev-server-early-exit-diagnosismd) | Fixed |
-| [`553-shell-exit-reason-and-port-fastpath.md`](#553-shell-exit-reason-and-port-fastpathmd) | Fixed / Changed |
-| [`562-cross-platform-actions-and-tools-cleanup.md`](#562-cross-platform-actions-and-tools-cleanupmd) | Added / Changed / Removed |
-| [`564-entry-common-strict-mode.md`](#564-entry-common-strict-modemd) | Fixed |
-| [`565-569-572-lib-coverage-and-boundary.md`](#565-569-572-lib-coverage-and-boundarymd) | Changed / Fixed / Added |
-| [`565-auth-server-boundary.md`](#565-auth-server-boundarymd) | Changed / Fixed / `Docs` |
-| [`565-core-barrel-and-repository-base-discipline.md`](#565-core-barrel-and-repository-base-disciplinemd) | Changed / Fixed / Added / `Docs` |
-| [`565-dead-exports-adjudication.md`](#565-dead-exports-adjudicationmd) | Changed / Removed / Fixed / Added |
-| [`565-drop-unused-rsc-trpc-entry.md`](#565-drop-unused-rsc-trpc-entrymd) | Removed / Changed |
-| [`565-format-existing-576-files.md`](#565-format-existing-576-filesmd) | Changed |
-| [`565-lib-domain-layout.md`](#565-lib-domain-layoutmd) | Changed / Added |
-| [`565-llm-core-coverage-climb-round2.md`](#565-llm-core-coverage-climb-round2md) | Added / Fixed |
-| [`565-llm-core-coverage-climb.md`](#565-llm-core-coverage-climbmd) | Added |
-| [`565-reformat-gate-staged-scope.md`](#565-reformat-gate-staged-scopemd) | Fixed |
-| [`568-logger-and-core-spine.md`](#568-logger-and-core-spinemd) | Changed / Fixed |
-| [`569-lib-server-import-gate-edge-granularity.md`](#569-lib-server-import-gate-edge-granularitymd) | Fixed |
-| [`569-lib-server-import-gate.md`](#569-lib-server-import-gatemd) | Added / Changed / `说明` |
-| [`570-function-length-iife-callbacks.md`](#570-function-length-iife-callbacksmd) | Changed / Added |
-| [`570-split-giant-functions.md`](#570-split-giant-functionsmd) | Changed / Added |
-| [`571-media-kind-single-source.md`](#571-media-kind-single-sourcemd) | Fixed |
-| [`572-lib-node-declarations-coverage.md`](#572-lib-node-declarations-coveragemd) | Changed / Added |
-| [`572-logger-single-implementation-and-test-ramp.md`](#572-logger-single-implementation-and-test-rampmd) | Changed / Added / Fixed |
-| [`573-dead-code-adjudication.md`](#573-dead-code-adjudicationmd) | Changed / Removed / Fixed |
-| [`573-dead-export-gate-and-pinned-defects.md`](#573-dead-export-gate-and-pinned-defectsmd) | Added / Fixed / Removed / Fixed |
-| [`574-circular-deps-and-log-closure.md`](#574-circular-deps-and-log-closuremd) | Added / Changed / Fixed |
-| [`575-lib-layer-gates.md`](#575-lib-layer-gatesmd) | Added / Changed / `说明` |
-| [`575-prettier-format-ratchet.md`](#575-prettier-format-ratchetmd) | Changed |
-| [`576-batch-shim-fallback.md`](#576-batch-shim-fallbackmd) | Fixed |
-| [`576-launcher-inner-pnpm-and-splash-foreground.md`](#576-launcher-inner-pnpm-and-splash-foregroundmd) | Fixed |
-| [`576-pnpm-shim-selection.md`](#576-pnpm-shim-selectionmd) | Fixed / Added |
-| [`576-toolchain-selfcheck-aligns.md`](#576-toolchain-selfcheck-alignsmd) | Fixed |
-| [`576-toolchain-selfcheck-identity.md`](#576-toolchain-selfcheck-identitymd) | Changed |
-| [`592-session-banner-blank-line.md`](#592-session-banner-blank-linemd) | Fixed |
-| [`596-exposed-param-labels-single-source.md`](#596-exposed-param-labels-single-sourcemd) | Fixed |
-| [`596-library-canvas-fills-panel.md`](#596-library-canvas-fills-panelmd) | Fixed |
-| [`597-split-model-adapter-and-mode-contract.md`](#597-split-model-adapter-and-mode-contractmd) | Changed |
-| [`599-remove-builtin-workflow-templates.md`](#599-remove-builtin-workflow-templatesmd) | Removed / Changed |
-| [`601-merge-master-mode-contract-split.md`](#601-merge-master-mode-contract-splitmd) | Fixed |
-| [`608-splash-window-drag.md`](#608-splash-window-dragmd) | Fixed |
-| [`609-log-panel-review-seven.md`](#609-log-panel-review-sevenmd) | Fixed / Added |
-| [`609-log-panel-virtual-scroll.md`](#609-log-panel-virtual-scrollmd) | Changed |
-| [`609-theme-dark-token-cascade-and-chip-contrast.md`](#609-theme-dark-token-cascade-and-chip-contrastmd) | Fixed |
-| [`611-drop-duplicate-flf2v-mode.md`](#611-drop-duplicate-flf2v-modemd) | Removed |
-| [`611-negative-prompt-and-shared-run-log.md`](#611-negative-prompt-and-shared-run-logmd) | Fixed |
-| [`611-run-log-entry-in-detail-header.md`](#611-run-log-entry-in-detail-headermd) | Changed |
-| [`611-run-log-entry-single-door.md`](#611-run-log-entry-single-doormd) | Fixed |
-| [`611-shared-run-log-entry.md`](#611-shared-run-log-entrymd) | Changed |
-| [`616-comfyui-tab-file-drag.md`](#616-comfyui-tab-file-dragmd) | Fixed |
-| [`619-merge-master-and-reformat-gate-merge-exemption.md`](#619-merge-master-and-reformat-gate-merge-exemptionmd) | Fixed |
-| [`620-negative-prompt-slot-independent.md`](#620-negative-prompt-slot-independentmd) | Fixed |
-| [`620-negative-slot-no-legacy-key.md`](#620-negative-slot-no-legacy-keymd) | Changed |
-| [`621-build-launcher-locked-by-running-launcher.md`](#621-build-launcher-locked-by-running-launchermd) | Fixed |
-| [`621-port-occupied-by-own-residual.md`](#621-port-occupied-by-own-residualmd) | Fixed |
-| [`623-ci-merge-rerun-and-credit-budget.md`](#623-ci-merge-rerun-and-credit-budgetmd) | Changed |
-| [`623-cnb-pipeline.md`](#623-cnb-pipelinemd) | Changed / Fixed |
-| [`623-migrate-to-cn-package.md`](#623-migrate-to-cn-packagemd) | Changed |
-| [`623-regenerate-generated-docs.md`](#623-regenerate-generated-docsmd) | Fixed |
-| [`623-remove-cnb-pipeline.md`](#623-remove-cnb-pipelinemd) | Removed / Changed |
-| [`632-feature-flow-docs.md`](#632-feature-flow-docsmd) | Added |
-| [`632-io-drop-legacy-value.md`](#632-io-drop-legacy-valuemd) | Changed |
-| [`632-raw-json-executable.md`](#632-raw-json-executablemd) | Fixed |
-| [`632-raw-only-import-format.md`](#632-raw-only-import-formatmd) | Fixed |
-| [`632-unify-execution-via-comfy-cli.md`](#632-unify-execution-via-comfy-climd) | Changed / Removed / Fixed |
-| [`632-workshop-only-author-wires.md`](#632-workshop-only-author-wiresmd) | Changed |
-| [`635-log-panel-pin-bottom-offset.md`](#635-log-panel-pin-bottom-offsetmd) | Fixed |
-| [`635-r5-baseline-reconcile.md`](#635-r5-baseline-reconcilemd) | Fixed |
-| [`635-reformat-gate-batch-prettier.md`](#635-reformat-gate-batch-prettiermd) | Fixed |
-| [`636-postinstall-cross-platform.md`](#636-postinstall-cross-platformmd) | Fixed |
-| [`637-format-gate-test-timeout.md`](#637-format-gate-test-timeoutmd) | Fixed |
-| [`637-log-panel-scroll-to-bottom.md`](#637-log-panel-scroll-to-bottommd) | Fixed |
-| [`637-r5-line-count-baseline-rev.md`](#637-r5-line-count-baseline-revmd) | Fixed |
-| [`638-pnpm-executable-form-single-exit.md`](#638-pnpm-executable-form-single-exitmd) | Fixed |
-| [`640-cn-spec-refresh.md`](#640-cn-spec-refreshmd) | Fixed |
-| [`640-import-alias-unify.md`](#640-import-alias-unifymd) | Changed |
-| [`641-coverage-reporter-lcov.md`](#641-coverage-reporter-lcovmd) | Fixed |
-| [`646-merge-master-conflict-resolution.md`](#646-merge-master-conflict-resolutionmd) | Fixed |
-| [`646-push-merge-gate-squash-aware.md`](#646-push-merge-gate-squash-awaremd) | Fixed |
-| [`653-coverage-step-guard-reconcile.md`](#653-coverage-step-guard-reconcilemd) | Fixed |
-| [`653-r5-baseline-rev-unreachable.md`](#653-r5-baseline-rev-unreachablemd) | Fixed |
-| [`656-npc-review-on-demand.md`](#656-npc-review-on-demandmd) | Changed |
-| [`659-merge-master-conflict-resolution.md`](#659-merge-master-conflict-resolutionmd) | Fixed |
-| [`672-async-action-media-size-query-string.md`](#672-async-action-media-size-query-stringmd) | Changed |
-| [`672-async-progress-and-kv-rows.md`](#672-async-progress-and-kv-rowsmd) | Changed / `Docs` |
-| [`672-breadcrumb-table-primitives.md`](#672-breadcrumb-table-primitivesmd) | Changed / Added |
-| [`672-button-batch-p1-p3-zero.md`](#672-button-batch-p1-p3-zeromd) | Changed / Fixed / `Docs` |
-| [`672-button-batch-project-canvas.md`](#672-button-batch-project-canvasmd) | Changed / Fixed |
-| [`672-button-batch-settings.md`](#672-button-batch-settingsmd) | Changed / Fixed |
-| [`672-button-batch-workflow-editor.md`](#672-button-batch-workflow-editormd) | Changed / Fixed |
-| [`672-button-semantic-variants.md`](#672-button-semantic-variantsmd) | Changed |
-| [`672-clamp-upper-token-app-events.md`](#672-clamp-upper-token-app-eventsmd) | Changed / Fixed / Added |
-| [`672-collapse-scroll-cancel-single-home.md`](#672-collapse-scroll-cancel-single-homemd) | Changed |
-| [`672-comment-baseline-must-match-tree.md`](#672-comment-baseline-must-match-treemd) | Fixed / `Docs` |
-| [`672-error-prefix-copy-hint-list-key.md`](#672-error-prefix-copy-hint-list-keymd) | Changed |
-| [`672-error-scope-stale-run-api-envelope.md`](#672-error-scope-stale-run-api-envelopemd) | Changed |
-| [`672-file-io-browser-storage-enter-commit.md`](#672-file-io-browser-storage-enter-commitmd) | Changed / `Docs` |
-| [`672-form-props-page-window-progress-throttle.md`](#672-form-props-page-window-progress-throttlemd) | Changed |
-| [`672-interaction-boilerplate-and-display-value.md`](#672-interaction-boilerplate-and-display-valuemd) | Fixed |
-| [`672-list-filter-expansion-wide-panel.md`](#672-list-filter-expansion-wide-panelmd) | Changed / Added / Fixed |
-| [`672-media-render-drag-hotkey.md`](#672-media-render-drag-hotkeymd) | Changed / `Docs` |
-| [`672-mime-ext-record-narrow-filename.md`](#672-mime-ext-record-narrow-filenamemd) | Changed |
-| [`672-modal-overlay-single-home.md`](#672-modal-overlay-single-homemd) | Changed / Fixed / Added |
-| [`672-next-frame-copy-feedback-request-body.md`](#672-next-frame-copy-feedback-request-bodymd) | Changed / Fixed |
-| [`672-number-precision-ordered-set-data-url.md`](#672-number-precision-ordered-set-data-urlmd) | Changed |
-| [`672-p2-merge-duplicate-ui-primitives.md`](#672-p2-merge-duplicate-ui-primitivesmd) | Changed |
-| [`672-p53-p54-p55-keyboard-sgr-case-token.md`](#672-p53-p54-p55-keyboard-sgr-case-tokenmd) | Changed / Added |
-| [`672-p56-p57-p58-path-display-props-timeout.md`](#672-p56-p57-p58-path-display-props-timeoutmd) | Changed |
-| [`672-p65-p66-busy-lock-refresh.md`](#672-p65-p66-busy-lock-refreshmd) | Fixed / Added |
-| [`672-same-thing-by-shape.md`](#672-same-thing-by-shapemd) | Fixed / Added / Changed |
-| [`672-scroll-follow-external-action-form-field.md`](#672-scroll-follow-external-action-form-fieldmd) | Changed / Fixed |
-| [`672-semantic-color-tokens.md`](#672-semantic-color-tokensmd) | Fixed / Changed |
-| [`672-status-badge-and-theme-ledger.md`](#672-status-badge-and-theme-ledgermd) | Changed / Added / `Docs` |
-| [`672-text-clamp-retry-policy-date-format.md`](#672-text-clamp-retry-policy-date-formatmd) | Changed |
-| [`672-theme-token-single-source.md`](#672-theme-token-single-sourcemd) | Fixed / Changed / Added / Changed |
-| [`672-tier1-primitives-tabs-alert-menu.md`](#672-tier1-primitives-tabs-alert-menumd) | Changed / Fixed / `Docs` |
-| [`672-tier2-3-form-decision-and-scrollbar.md`](#672-tier2-3-form-decision-and-scrollbarmd) | Changed / Added / Fixed |
-| [`672-tree-rows-item-action-dom-rect.md`](#672-tree-rows-item-action-dom-rectmd) | Changed / Fixed |
-| [`672-ui-kit-single-home.md`](#672-ui-kit-single-homemd) | Changed / Fixed / Removed |
-| [`672-ui-overlay-z-scale.md`](#672-ui-overlay-z-scalemd) | Changed / Fixed / Added |
-| [`672-ui-primitives-coverage-and-theme-sweep.md`](#672-ui-primitives-coverage-and-theme-sweepmd) | Changed / Fixed / Added / Changed |
-| [`672-ui-primitives-ratchet.md`](#672-ui-primitives-ratchetmd) | Added |
-| [`672-unique-id-error-advice-canvas-node.md`](#672-unique-id-error-advice-canvas-nodemd) | Changed |
-| [`672-zero-usage-primitives-audit.md`](#672-zero-usage-primitives-auditmd) | Fixed / Changed |
-| [`673-delete-single-wire.md`](#673-delete-single-wiremd) | Added |
-| [`678-comment-language-chinese.md`](#678-comment-language-chinesemd) | Added / Changed / Fixed |
-| [`678-comment-language-jsx-and-zero.md`](#678-comment-language-jsx-and-zeromd) | Added / Changed / Fixed |
-| [`679-merge-master-conflict-resolution.md`](#679-merge-master-conflict-resolutionmd) | Fixed |
-| [`681-canvas-fitview-log-wire.md`](#681-canvas-fitview-log-wiremd) | Fixed |
-| [`683-merge-master-conflict-resolution.md`](#683-merge-master-conflict-resolutionmd) | Fixed |
-| [`684-merge-master-conflict-resolution.md`](#684-merge-master-conflict-resolutionmd) | Fixed |
-| [`684-r5-baseline-path-after-lib-domain-move.md`](#684-r5-baseline-path-after-lib-domain-movemd) | Fixed |
-| [`685-comfyui-status-probe-oom.md`](#685-comfyui-status-probe-oommd) | Fixed |
-| [`689-wflib-output-wire-immediate.md`](#689-wflib-output-wire-immediatemd) | Fixed |
-| [`692-guard-tests-stale-cleanup.md`](#692-guard-tests-stale-cleanupmd) | Changed |
-| [`692-launcher-kill-tree-and-dir-holder.md`](#692-launcher-kill-tree-and-dir-holdermd) | Fixed |
-| [`715-drop-api-json-support.md`](#715-drop-api-json-supportmd) | Removed |
-| [`716-workflow-library-header-and-list-condense.md`](#716-workflow-library-header-and-list-condensemd) | Fixed / Changed / Added |
-| [`717-editor-fit-and-json-popover-anchor.md`](#717-editor-fit-and-json-popover-anchormd) | Fixed |
-| [`719-comfyui-query-and-workflow-list-cost.md`](#719-comfyui-query-and-workflow-list-costmd) | Changed / Fixed |
-| [`720-encapsulation-modes-required-and-canvas-flicker.md`](#720-encapsulation-modes-required-and-canvas-flickermd) | Fixed / Changed / Removed |
-| [`720-encapsulation-test-form-all-params.md`](#720-encapsulation-test-form-all-paramsmd) | Fixed |
-| [`720-log-modal-width-and-spinner.md`](#720-log-modal-width-and-spinnermd) | Fixed / Added / `Test` |
-| [`730-release-shell-build-breakage.md`](#730-release-shell-build-breakagemd) | Fixed |
-| [`730-startup-loading-stub.md`](#730-startup-loading-stubmd) | Fixed |
-| [`733-reaper-terminal-not-overwritable.md`](#733-reaper-terminal-not-overwritablemd) | Fixed |
-| [`75-bright-text-on-light-surface.md`](#75-bright-text-on-light-surfacemd) | Fixed |
-| [`75-canvas-hardcoded-surface-colors.md`](#75-canvas-hardcoded-surface-colorsmd) | Fixed / Added |
-| [`75-canvas-surfaces-light-theme.md`](#75-canvas-surfaces-light-thememd) | Fixed |
-| [`75-canvas-toolbar-ardot-jsonpopover-tokens.md`](#75-canvas-toolbar-ardot-jsonpopover-tokensmd) | Fixed |
-| [`75-light-theme-remaining-surfaces.md`](#75-light-theme-remaining-surfacesmd) | Fixed |
-| [`75-login-error-pages-light-theme.md`](#75-login-error-pages-light-thememd) | Changed |
-| [`75-outputs-history-messages-light-theme.md`](#75-outputs-history-messages-light-thememd) | Fixed |
-| [`75-overlay-accent-token-and-type-color-clause.md`](#75-overlay-accent-token-and-type-color-clausemd) | Fixed / Changed |
-| [`75-overlay-controls-light-theme.md`](#75-overlay-controls-light-thememd) | Fixed |
-| [`75-remaining-surfaces-light-theme.md`](#75-remaining-surfaces-light-thememd) | Fixed |
-| [`75-semantic-color-classes.md`](#75-semantic-color-classesmd) | Fixed |
-| [`75-settings-page-light-theme.md`](#75-settings-page-light-thememd) | Fixed |
-| [`75-status-bar-and-log-panel-light-theme.md`](#75-status-bar-and-log-panel-light-thememd) | Fixed |
-| [`75-theme-color-scan-exemption.md`](#75-theme-color-scan-exemptionmd) | Added / Changed |
-| [`75-workshop-studios-light-theme.md`](#75-workshop-studios-light-thememd) | Fixed |
-| [`750-watchtask-client-subscription-logging.md`](#750-watchtask-client-subscription-loggingmd) | Added |
-| [`764-r5-baseline-rev-reachable.md`](#764-r5-baseline-rev-reachablemd) | Fixed |
-| [`767-ignore-qoder-dir.md`](#767-ignore-qoder-dirmd) | Changed |
-| [`784-project-root-walk-up.md`](#784-project-root-walk-upmd) | Fixed |
-| [`784-shell-launch-visibility.md`](#784-shell-launch-visibilitymd) | Fixed / Added / Changed |
-| [`784-shell-self-launch.md`](#784-shell-self-launchmd) | Added / Changed |
-| [`784-single-exe-drop-launcher.md`](#784-single-exe-drop-launchermd) | Removed / Changed |
-| [`784-splash-fallback-clobber.md`](#784-splash-fallback-clobbermd) | Fixed / Changed |
-| [`821-shell-reads-dotenv-port.md`](#821-shell-reads-dotenv-portmd) | Fixed |
-| [`876-merge-master-conflict-resolution.md`](#876-merge-master-conflict-resolutionmd) | Fixed |
+| 碎片                                                                                                                 | 段落                                                                                                                                                                                |
+| -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`0-5a-film-resume-sweep.md`](#0-5a-film-resume-sweepmd)                                                             | Fixed / `Tests` / `Docs`                                                                                                                                                            |
+| [`0-a-class-comments-chinese.md`](#0-a-class-comments-chinesemd)                                                     | Fixed                                                                                                                                                                               |
+| [`0-a11y-load-budget-and-identity.md`](#0-a11y-load-budget-and-identitymd)                                           | Fixed                                                                                                                                                                               |
+| [`0-a5-ssrf-url-scheme.md`](#0-a5-ssrf-url-schememd)                                                                 | Fixed                                                                                                                                                                               |
+| [`0-adapter-inputs-exhaustive-record.md`](#0-adapter-inputs-exhaustive-recordmd)                                     | Fixed                                                                                                                                                                               |
+| [`0-adapter-modal-show-ids.md`](#0-adapter-modal-show-idsmd)                                                         | Changed                                                                                                                                                                             |
+| [`0-affected-launch-waitedms-zero.md`](#0-affected-launch-waitedms-zeromd)                                           | Fixed                                                                                                                                                                               |
+| [`0-affected-tests-closure.md`](#0-affected-tests-closuremd)                                                         | Changed                                                                                                                                                                             |
+| [`0-affected-tests-known-failed.md`](#0-affected-tests-known-failedmd)                                               | Changed                                                                                                                                                                             |
+| [`0-affected-tests-tier.md`](#0-affected-tests-tiermd)                                                               | Added                                                                                                                                                                               |
+| [`0-agent-json-to-llm-parse.md`](#0-agent-json-to-llm-parsemd)                                                       | Fixed                                                                                                                                                                               |
+| [`0-agent-nav-toolset-boundary.md`](#0-agent-nav-toolset-boundarymd)                                                 | Changed                                                                                                                                                                             |
+| [`0-agent-review-text-foundation-phase8a.md`](#0-agent-review-text-foundation-phase8amd)                             | Added                                                                                                                                                                               |
+| [`0-agents-enforcer-citations.md`](#0-agents-enforcer-citationsmd)                                                   | Changed                                                                                                                                                                             |
+| [`0-agents-md-drift-check.md`](#0-agents-md-drift-checkmd)                                                           | Added / Fixed                                                                                                                                                                       |
+| [`0-agents-md-mcp-single-owner.md`](#0-agents-md-mcp-single-ownermd)                                                 | Changed                                                                                                                                                                             |
+| [`0-agents-md-product-hygiene-single-source.md`](#0-agents-md-product-hygiene-single-sourcemd)                       | Changed                                                                                                                                                                             |
+| [`0-agents-md-slim.md`](#0-agents-md-slimmd)                                                                         | Changed                                                                                                                                                                             |
+| [`0-agents-rule19-citation.md`](#0-agents-rule19-citationmd)                                                         | Fixed / `刻意没做的事（写清楚，别当成已完成）` / `验证`                                                                                                                             |
+| [`0-allow-builds-gate.md`](#0-allow-builds-gatemd)                                                                   | Added                                                                                                                                                                               |
+| [`0-annotate-gate-vanished-file.md`](#0-annotate-gate-vanished-filemd)                                               | Fixed                                                                                                                                                                               |
+| [`0-ansi-regex-reuse.md`](#0-ansi-regex-reusemd)                                                                     | Fixed                                                                                                                                                                               |
+| [`0-app-port-vectors-timeout-not-mismatch.md`](#0-app-port-vectors-timeout-not-mismatchmd)                           | Fixed                                                                                                                                                                               |
+| [`0-app-port-vectors-unverified-pass.md`](#0-app-port-vectors-unverified-passmd)                                     | Fixed                                                                                                                                                                               |
+| [`0-app-runtime-log-drop-server-only.md`](#0-app-runtime-log-drop-server-onlymd)                                     | Changed                                                                                                                                                                             |
+| [`0-app-service-disconnect-truth.md`](#0-app-service-disconnect-truthmd)                                             | Fixed                                                                                                                                                                               |
+| [`0-app-service-message-log.md`](#0-app-service-message-logmd)                                                       | Fixed / Added                                                                                                                                                                       |
+| [`0-appshell-remove-logo.md`](#0-appshell-remove-logomd)                                                             | Changed                                                                                                                                                                             |
+| [`0-aria-pressed-p77-gate.md`](#0-aria-pressed-p77-gatemd)                                                           | Added                                                                                                                                                                               |
+| [`0-artifact-layout-single-source-a8b.md`](#0-artifact-layout-single-source-a8bmd)                                   | Fixed / Added / Changed                                                                                                                                                             |
+| [`0-artifact-root-out-of-public.md`](#0-artifact-root-out-of-publicmd)                                               | Changed / Added / `已知窗口（写清，不当缺陷藏起来）`                                                                                                                                |
+| [`0-artifact-route-range.md`](#0-artifact-route-rangemd)                                                             | Added / `Tests` / `Docs` / `实测（本机 `next dev` 起服务，打一份真实产物）`                                                                                                         |
+| [`0-audit-logpanel-timeout-back-to-20s.md`](#0-audit-logpanel-timeout-back-to-20smd)                                 | Fixed                                                                                                                                                                               |
+| [`0-audit-stats-online-consistency.md`](#0-audit-stats-online-consistencymd)                                         | Fixed                                                                                                                                                                               |
+| [`0-audit-workflow-router-split.md`](#0-audit-workflow-router-splitmd)                                               | Changed / Fixed                                                                                                                                                                     |
+| [`0-audits-doc-refs-no-path-assertion.md`](#0-audits-doc-refs-no-path-assertionmd)                                   | Fixed                                                                                                                                                                               |
+| [`0-aurora-blur-cost.md`](#0-aurora-blur-costmd)                                                                     | Fixed                                                                                                                                                                               |
+| [`0-auto-review-run-loop.md`](#0-auto-review-run-loopmd)                                                             | Added / `Tests`                                                                                                                                                                     |
+| [`0-badge-family-collapse.md`](#0-badge-family-collapsemd)                                                           | Added / Changed / Fixed / `明确排除（分诊实测，别当漏改清掉）`                                                                                                                      |
+| [`0-baseline-red-click-keyboard-executor.md`](#0-baseline-red-click-keyboard-executormd)                             | Fixed / `Tests`                                                                                                                                                                     |
+| [`0-batch-concurrency.md`](#0-batch-concurrencymd)                                                                   | Added                                                                                                                                                                               |
+| [`0-brand-gradient-token.md`](#0-brand-gradient-tokenmd)                                                             | Added                                                                                                                                                                               |
+| [`0-brand-violet-deepened-aa.md`](#0-brand-violet-deepened-aamd)                                                     | Changed / `为什么是「深化同族」而不是「换个色相」` / `刻意没动的` / `验证` / `代价与边界（改到当前事实为止）`                                                                       |
+| [`0-brand-violet-follow-split.md`](#0-brand-violet-follow-splitmd)                                                   | Changed                                                                                                                                                                             |
+| [`0-browser-mode-no-inapp-tabstrip.md`](#0-browser-mode-no-inapp-tabstripmd)                                         | Changed / Added / `Notes`                                                                                                                                                           |
+| [`0-build-app-shortcut.md`](#0-build-app-shortcutmd)                                                                 | Added                                                                                                                                                                               |
+| [`0-build-desktop-copy-filter.md`](#0-build-desktop-copy-filtermd)                                                   | Fixed                                                                                                                                                                               |
+| [`0-build-guard-holder-detail.md`](#0-build-guard-holder-detailmd)                                                   | Changed                                                                                                                                                                             |
+| [`0-build-log-multiline-arg.md`](#0-build-log-multiline-argmd)                                                       | Fixed                                                                                                                                                                               |
+| [`0-build-script-command-echo.md`](#0-build-script-command-echomd)                                                   | Fixed                                                                                                                                                                               |
+| [`0-build-splash-copy-mtime.md`](#0-build-splash-copy-mtimemd)                                                       | Fixed                                                                                                                                                                               |
+| [`0-build-tauri-release-node-sidecar.md`](#0-build-tauri-release-node-sidecarmd)                                     | Fixed                                                                                                                                                                               |
+| [`0-c-class-final-round.md`](#0-c-class-final-roundmd)                                                               | Changed                                                                                                                                                                             |
+| [`0-canvas-edge-options-module-const.md`](#0-canvas-edge-options-module-constmd)                                     | Changed                                                                                                                                                                             |
+| [`0-canvas-grid-line-token.md`](#0-canvas-grid-line-tokenmd)                                                         | Changed / Fixed / Added                                                                                                                                                             |
+| [`0-canvas-grid-scalar-selector.md`](#0-canvas-grid-scalar-selectormd)                                               | Fixed                                                                                                                                                                               |
+| [`0-canvas-node-seq-selector.md`](#0-canvas-node-seq-selectormd)                                                     | Fixed                                                                                                                                                                               |
+| [`0-canvas-pan-steals-node-gestures.md`](#0-canvas-pan-steals-node-gesturesmd)                                       | Fixed                                                                                                                                                                               |
+| [`0-canvas-server-film-size-spec.md`](#0-canvas-server-film-size-specmd)                                             | Changed                                                                                                                                                                             |
+| [`0-canvas-sync-refusal.md`](#0-canvas-sync-refusalmd)                                                               | Fixed / Added / Changed / `Tests` / `Docs`                                                                                                                                          |
+| [`0-capture-streams-buffered-flush.md`](#0-capture-streams-buffered-flushmd)                                         | Fixed                                                                                                                                                                               |
+| [`0-capture-streams-flush-wait.md`](#0-capture-streams-flush-waitmd)                                                 | Fixed                                                                                                                                                                               |
+| [`0-changelog-section-anchors.md`](#0-changelog-section-anchorsmd)                                                   | Added / Changed / Fixed / `Docs`                                                                                                                                                    |
+| [`0-character-portrait-generation.md`](#0-character-portrait-generationmd)                                           | Added                                                                                                                                                                               |
+| [`0-character-review-ui.md`](#0-character-review-uimd)                                                               | Added / `Tests`                                                                                                                                                                     |
+| [`0-check-all-windows-hermetic.md`](#0-check-all-windows-hermeticmd)                                                 | Fixed                                                                                                                                                                               |
+| [`0-check-format-ignore-rust-target.md`](#0-check-format-ignore-rust-targetmd)                                       | Fixed                                                                                                                                                                               |
+| [`0-chore-badge-size-sm-migration.md`](#0-chore-badge-size-sm-migrationmd)                                           | Changed                                                                                                                                                                             |
+| [`0-cli-ui-only-nodes-bookmark-label.md`](#0-cli-ui-only-nodes-bookmark-labelmd)                                     | Fixed                                                                                                                                                                               |
+| [`0-cli-workflow-unknown-nodes-translate.md`](#0-cli-workflow-unknown-nodes-translatemd)                             | Fixed                                                                                                                                                                               |
+| [`0-cn-governance-no-criterion.md`](#0-cn-governance-no-criterionmd)                                                 | Changed                                                                                                                                                                             |
+| [`0-comfy-cli-promoted-drift.md`](#0-comfy-cli-promoted-driftmd)                                                     | Fixed                                                                                                                                                                               |
+| [`0-comfy-extra-model-paths-classic.md`](#0-comfy-extra-model-paths-classicmd)                                       | Fixed                                                                                                                                                                               |
+| [`0-comfy-fetch-timeouts.md`](#0-comfy-fetch-timeoutsmd)                                                             | Fixed                                                                                                                                                                               |
+| [`0-comfy-instance-fast-path.md`](#0-comfy-instance-fast-pathmd)                                                     | Fixed                                                                                                                                                                               |
+| [`0-comfy-starting-window-self-renew.md`](#0-comfy-starting-window-self-renewmd)                                     | Fixed                                                                                                                                                                               |
+| [`0-comfy-startup-failure-diagnosis.md`](#0-comfy-startup-failure-diagnosismd)                                       | Fixed                                                                                                                                                                               |
+| [`0-comfyui-exec-chain-lazy-repository.md`](#0-comfyui-exec-chain-lazy-repositorymd)                                 | Changed                                                                                                                                                                             |
+| [`0-comfyui-exit-reason.md`](#0-comfyui-exit-reasonmd)                                                               | Fixed                                                                                                                                                                               |
+| [`0-comfyui-hub-drop-server-only.md`](#0-comfyui-hub-drop-server-onlymd)                                             | Changed                                                                                                                                                                             |
+| [`0-comfyui-leaf-drop-server-only.md`](#0-comfyui-leaf-drop-server-onlymd)                                           | Changed                                                                                                                                                                             |
+| [`0-comfyui-port-conflict-adopt.md`](#0-comfyui-port-conflict-adoptmd)                                               | Fixed                                                                                                                                                                               |
+| [`0-comfyui-probe-single-policy.md`](#0-comfyui-probe-single-policymd)                                               | Fixed                                                                                                                                                                               |
+| [`0-comfyui-session-mark-test-pollution.md`](#0-comfyui-session-mark-test-pollutionmd)                               | Fixed                                                                                                                                                                               |
+| [`0-comfyui-shell-leaf-batch2-drop-server-only.md`](#0-comfyui-shell-leaf-batch2-drop-server-onlymd)                 | Changed                                                                                                                                                                             |
+| [`0-comfyui-tab-viewport.md`](#0-comfyui-tab-viewportmd)                                                             | Fixed                                                                                                                                                                               |
+| [`0-comfyui-timer-hygiene.md`](#0-comfyui-timer-hygienemd)                                                           | Fixed                                                                                                                                                                               |
+| [`0-command-dialog-subscribe.md`](#0-command-dialog-subscribemd)                                                     | Fixed                                                                                                                                                                               |
+| [`0-comment-language-and-dead-config-cleanup.md`](#0-comment-language-and-dead-config-cleanupmd)                     | Changed / Removed                                                                                                                                                                   |
+| [`0-comment-language-prose-rule.md`](#0-comment-language-prose-rulemd)                                               | Changed                                                                                                                                                                             |
+| [`0-composed-token-name-gate.md`](#0-composed-token-name-gatemd)                                                     | Added / Fixed / `顺带量清的一件事（为什么门禁里不跑编译）`                                                                                                                          |
+| [`0-confirm-dialog-empty-black-box.md`](#0-confirm-dialog-empty-black-boxmd)                                         | Fixed                                                                                                                                                                               |
+| [`0-consolidate-12px-to-text-xs.md`](#0-consolidate-12px-to-text-xsmd)                                               | Changed / Added / `验证（真浏览器 A/B，含覆盖边界）`                                                                                                                                |
+| [`0-consolidate-seed-sleep-readfile.md`](#0-consolidate-seed-sleep-readfilemd)                                       | Fixed                                                                                                                                                                               |
+| [`0-content-sizes-vocabulary.md`](#0-content-sizes-vocabularymd)                                                     | Added / Fixed                                                                                                                                                                       |
+| [`0-contract-ref-slots-and-duration.md`](#0-contract-ref-slots-and-durationmd)                                       | Changed                                                                                                                                                                             |
+| [`0-coverage-targets-exist.md`](#0-coverage-targets-existmd)                                                         | Added                                                                                                                                                                               |
+| [`0-csp-tauri-ipc-connect-src.md`](#0-csp-tauri-ipc-connect-srcmd)                                                   | Fixed                                                                                                                                                                               |
+| [`0-custom-nodes-async-discover.md`](#0-custom-nodes-async-discovermd)                                               | Fixed                                                                                                                                                                               |
+| [`0-custom-nodes-discovery-fields.md`](#0-custom-nodes-discovery-fieldsmd)                                           | Fixed                                                                                                                                                                               |
+| [`0-custom-nodes-server-send-typing.md`](#0-custom-nodes-server-send-typingmd)                                       | Fixed / Added                                                                                                                                                                       |
+| [`0-custom-nodes-sse-union.md`](#0-custom-nodes-sse-unionmd)                                                         | Fixed                                                                                                                                                                               |
+| [`0-custom-nodes-stream-protocol.md`](#0-custom-nodes-stream-protocolmd)                                             | Added                                                                                                                                                                               |
+| [`0-custom-nodes-stream-wire-fields.md`](#0-custom-nodes-stream-wire-fieldsmd)                                       | Fixed                                                                                                                                                                               |
+| [`0-daily-ledger-passthrough-hole.md`](#0-daily-ledger-passthrough-holemd)                                           | Fixed / `刻意没做的事（写清楚，别当成已完成）` / `验证`                                                                                                                             |
+| [`0-daily-track-staged-evidence.md`](#0-daily-track-staged-evidencemd)                                               | Fixed / `Tests`                                                                                                                                                                     |
+| [`0-daily-waiver-expires.md`](#0-daily-waiver-expiresmd)                                                             | Fixed / Changed / `Tests` / `Known issues`                                                                                                                                          |
+| [`0-database-backup-migration-guide.md`](#0-database-backup-migration-guidemd)                                       | Added                                                                                                                                                                               |
+| [`0-db-add-missing-indexes.md`](#0-db-add-missing-indexesmd)                                                         | Changed                                                                                                                                                                             |
+| [`0-db-ascii-invariant.md`](#0-db-ascii-invariantmd)                                                                 | Fixed                                                                                                                                                                               |
+| [`0-db-push-schema-converge-check.md`](#0-db-push-schema-converge-checkmd)                                           | Fixed                                                                                                                                                                               |
+| [`0-db-schema-ready-drop-server-only.md`](#0-db-schema-ready-drop-server-onlymd)                                     | Changed                                                                                                                                                                             |
+| [`0-db-schema-ready-temp-sweep.md`](#0-db-schema-ready-temp-sweepmd)                                                 | Fixed                                                                                                                                                                               |
+| [`0-db-schema-ready-windows-eperm.md`](#0-db-schema-ready-windows-epermmd)                                           | Fixed                                                                                                                                                                               |
+| [`0-db-url-keeps-scheme.md`](#0-db-url-keeps-schememd)                                                               | Fixed / Added                                                                                                                                                                       |
+| [`0-dead-exports-indexed.md`](#0-dead-exports-indexedmd)                                                             | Changed                                                                                                                                                                             |
+| [`0-dep-drift-fixture-derives-version.md`](#0-dep-drift-fixture-derives-versionmd)                                   | Fixed / `Tests`                                                                                                                                                                     |
+| [`0-dependency-audit-braces-baseline.md`](#0-dependency-audit-braces-baselinemd)                                     | Security / `Tests`                                                                                                                                                                  |
+| [`0-deps-freshness-remote-name.md`](#0-deps-freshness-remote-namemd)                                                 | Fixed                                                                                                                                                                               |
+| [`0-deps-guard-advice-sync.md`](#0-deps-guard-advice-syncmd)                                                         | Fixed / `刻意没做的事（写清楚，别当成已完成）` / `验证`                                                                                                                             |
+| [`0-deps-minor-bumps.md`](#0-deps-minor-bumpsmd)                                                                     | Changed                                                                                                                                                                             |
+| [`0-deps-patch-bumps.md`](#0-deps-patch-bumpsmd)                                                                     | Changed                                                                                                                                                                             |
+| [`0-deps-rust-tauri.md`](#0-deps-rust-taurimd)                                                                       | Changed                                                                                                                                                                             |
+| [`0-deps-types-node-24.md`](#0-deps-types-node-24md)                                                                 | Changed                                                                                                                                                                             |
+| [`0-design-contract-post-merge-drift.md`](#0-design-contract-post-merge-driftmd)                                     | Fixed / `为什么这批漂移没人拦（记下来，别再当「跑过门禁就没事」）` / `复算入口（下次改色/退役档位先跑这两条）` / `顺带查出的一条（已开 ISSUE #1717 交出去，本笔不改代码）` / `验证` |
+| [`0-design-debt-callsites.md`](#0-design-debt-callsitesmd)                                                           | Changed / Added / Fixed / `刻意没做`                                                                                                                                                |
+| [`0-design-md-badge-rows-and-pointer.md`](#0-design-md-badge-rows-and-pointermd)                                     | Fixed / Removed                                                                                                                                                                     |
+| [`0-design-md-contract-executor.md`](#0-design-md-contract-executormd)                                               | Added                                                                                                                                                                               |
+| [`0-design-md-contract.md`](#0-design-md-contractmd)                                                                 | Added                                                                                                                                                                               |
+| [`0-design-md-p86-and-win32-state.md`](#0-design-md-p86-and-win32-statemd)                                           | Fixed / `记下的现场（本轮不修，属像素档那条线）` / `验证`                                                                                                                           |
+| [`0-design-md-page-header-contract.md`](#0-design-md-page-header-contractmd)                                         | Changed / Added / `Known Gaps（如实记下，本轮不修）` / `验证`                                                                                                                       |
+| [`0-design-md-readings-recheck.md`](#0-design-md-readings-recheckmd)                                                 | Fixed / `附带订正（同一把尺往前挪的第二轮扫出来的）` / `验证`                                                                                                                       |
+| [`0-desktop-instance-storage-paths.md`](#0-desktop-instance-storage-pathsmd)                                         | Added                                                                                                                                                                               |
+| [`0-dev-hmr-loopback-origins.md`](#0-dev-hmr-loopback-originsmd)                                                     | Fixed                                                                                                                                                                               |
+| [`0-dev-launcher-install-guard.md`](#0-dev-launcher-install-guardmd)                                                 | Added / Fixed / `刻意没做的事（写清楚，别当成已完成）`                                                                                                                              |
+| [`0-dialog-a11y-name-p72.md`](#0-dialog-a11y-name-p72md)                                                             | Fixed / Added                                                                                                                                                                       |
+| [`0-disclosure-row-layout-and-nested-button.md`](#0-disclosure-row-layout-and-nested-buttonmd)                       | Fixed                                                                                                                                                                               |
+| [`0-discover-cache-cap.md`](#0-discover-cache-capmd)                                                                 | Fixed                                                                                                                                                                               |
+| [`0-doc-data-slot-assertion.md`](#0-doc-data-slot-assertionmd)                                                       | Added                                                                                                                                                                               |
+| [`0-doc-render-sync-gate.md`](#0-doc-render-sync-gatemd)                                                             | Changed                                                                                                                                                                             |
+| [`0-doc-secret-placeholder.md`](#0-doc-secret-placeholdermd)                                                         | Fixed                                                                                                                                                                               |
+| [`0-docs-candidate-hygiene-gate.md`](#0-docs-candidate-hygiene-gatemd)                                               | Fixed / Added                                                                                                                                                                       |
+| [`0-docs-testing-guide-recalibration.md`](#0-docs-testing-guide-recalibrationmd)                                     | Fixed                                                                                                                                                                               |
+| [`0-document-frame-h-padding.md`](#0-document-frame-h-paddingmd)                                                     | Fixed                                                                                                                                                                               |
+| [`0-drizzle-dir-lock.md`](#0-drizzle-dir-lockmd)                                                                     | Fixed                                                                                                                                                                               |
+| [`0-drop-classic-trpc-dep.md`](#0-drop-classic-trpc-depmd)                                                           | Removed                                                                                                                                                                             |
+| [`0-drop-in-process-event-channel-4b1.md`](#0-drop-in-process-event-channel-4b1md)                                   | Removed                                                                                                                                                                             |
+| [`0-drop-legacy-size-key-roundtrip.md`](#0-drop-legacy-size-key-roundtripmd)                                         | Changed                                                                                                                                                                             |
+| [`0-drop-legacy-size-key.md`](#0-drop-legacy-size-keymd)                                                             | Changed                                                                                                                                                                             |
+| [`0-dropdown-align-item-with-trigger.md`](#0-dropdown-align-item-with-triggermd)                                     | Fixed / Changed                                                                                                                                                                     |
+| [`0-dropdown-menu-label-group.md`](#0-dropdown-menu-label-groupmd)                                                   | Fixed                                                                                                                                                                               |
+| [`0-duration-combo-candidates.md`](#0-duration-combo-candidatesmd)                                                   | Changed                                                                                                                                                                             |
+| [`0-duration-to-local-and-card-ids.md`](#0-duration-to-local-and-card-idsmd)                                         | Changed                                                                                                                                                                             |
+| [`0-e16-mock-twin-import-original.md`](#0-e16-mock-twin-import-originalmd)                                           | Fixed                                                                                                                                                                               |
+| [`0-e2e-comfy-runtime-tab-stale-reds.md`](#0-e2e-comfy-runtime-tab-stale-redsmd)                                     | Fixed / `刻意没做的事（写清楚，别当成已完成）` / `验证`                                                                                                                             |
+| [`0-e2e-stable-reds-batch.md`](#0-e2e-stable-reds-batchmd)                                                           | Fixed / `Changed（让位：本批一度加上的「性能档隔离」已撤回）` / `相关但独立的两件事` / `刻意没做的事（写清楚，别当成已完成）` / `验证`                                              |
+| [`0-e3prime-consumer-dimension.md`](#0-e3prime-consumer-dimensionmd)                                                 | Fixed / Removed / `Tests` / `Docs`                                                                                                                                                  |
+| [`0-e5-ratchet-guards-widened.md`](#0-e5-ratchet-guards-widenedmd)                                                   | Fixed / Added / `Tests`                                                                                                                                                             |
+| [`0-e5-ratchet-update-refusal.md`](#0-e5-ratchet-update-refusalmd)                                                   | Fixed / Added / Changed                                                                                                                                                             |
+| [`0-e5-rise-message-exit-judgment.md`](#0-e5-rise-message-exit-judgmentmd)                                           | Added                                                                                                                                                                               |
+| [`0-e6-a11y-axe-executor.md`](#0-e6-a11y-axe-executormd)                                                             | Added / Fixed / `实测`                                                                                                                                                              |
+| [`0-e7-custom-nodes-get-cleared.md`](#0-e7-custom-nodes-get-clearedmd)                                               | Fixed / Added                                                                                                                                                                       |
+| [`0-e7-executors-and-wire-contract.md`](#0-e7-executors-and-wire-contractmd)                                         | Fixed                                                                                                                                                                               |
+| [`0-e7-process-decisions.md`](#0-e7-process-decisionsmd)                                                             | Fixed / `Tests`                                                                                                                                                                     |
+| [`0-e9-registry-manifest-channel.md`](#0-e9-registry-manifest-channelmd)                                             | Fixed / Changed / `Tests`                                                                                                                                                           |
+| [`0-editor-canvas-no-param-cards.md`](#0-editor-canvas-no-param-cardsmd)                                             | Removed / Changed                                                                                                                                                                   |
+| [`0-editor-drop-reset-wiring-and-lib-narrow.md`](#0-editor-drop-reset-wiring-and-lib-narrowmd)                       | Removed / Fixed                                                                                                                                                                     |
+| [`0-editor-param-cards-edit-mode-only.md`](#0-editor-param-cards-edit-mode-onlymd)                                   | Changed                                                                                                                                                                             |
+| [`0-embed-title-font.md`](#0-embed-title-fontmd)                                                                     | Added                                                                                                                                                                               |
+| [`0-empty-state-p75-gate.md`](#0-empty-state-p75-gatemd)                                                             | Added / `Tests`                                                                                                                                                                     |
+| [`0-empty-state-panel-variant.md`](#0-empty-state-panel-variantmd)                                                   | Added / Changed / `验证`                                                                                                                                                            |
+| [`0-empty-state-studio-batch.md`](#0-empty-state-studio-batchmd)                                                     | Fixed                                                                                                                                                                               |
+| [`0-empty-state-workshop-batch.md`](#0-empty-state-workshop-batchmd)                                                 | Fixed                                                                                                                                                                               |
+| [`0-encapsulation-panel-show-ids.md`](#0-encapsulation-panel-show-idsmd)                                             | Changed                                                                                                                                                                             |
+| [`0-error-message-network.md`](#0-error-message-networkmd)                                                           | Changed                                                                                                                                                                             |
+| [`0-error-message-view-consolidation.md`](#0-error-message-view-consolidationmd)                                     | Fixed / `Known（后续专项，非本 PR）`                                                                                                                                                |
+| [`0-eslint-10-compat.md`](#0-eslint-10-compatmd)                                                                     | Changed / Fixed                                                                                                                                                                     |
+| [`0-eslint-whitelist-scope.md`](#0-eslint-whitelist-scopemd)                                                         | Changed / Fixed                                                                                                                                                                     |
+| [`0-executable-resolve-host-probe.md`](#0-executable-resolve-host-probemd)                                           | Fixed / `Tests`                                                                                                                                                                     |
+| [`0-executor-cli-drop-server-only.md`](#0-executor-cli-drop-server-onlymd)                                           | Changed                                                                                                                                                                             |
+| [`0-executor-finalize-drop-server-only.md`](#0-executor-finalize-drop-server-onlymd)                                 | Changed                                                                                                                                                                             |
+| [`0-executor-host-cancel-unified-4a3.md`](#0-executor-host-cancel-unified-4a3md)                                     | Changed / Fixed                                                                                                                                                                     |
+| [`0-executor-host-cas-terminal-owner-4a1.md`](#0-executor-host-cas-terminal-owner-4a1md)                             | Added / Fixed                                                                                                                                                                       |
+| [`0-executor-host-claim-traffic-3b1.md`](#0-executor-host-claim-traffic-3b1md)                                       | Added / Fixed / Fixed / `测试（新增/改动）`                                                                                                                                         |
+| [`0-executor-host-claimed-by-phase3a.md`](#0-executor-host-claimed-by-phase3amd)                                     | Added                                                                                                                                                                               |
+| [`0-executor-host-firstframe-db-4b1.md`](#0-executor-host-firstframe-db-4b1md)                                       | Fixed                                                                                                                                                                               |
+| [`0-executor-host-gray-docs-3d.md`](#0-executor-host-gray-docs-3dmd)                                                 | Added / Fixed                                                                                                                                                                       |
+| [`0-executor-host-launcher-integration.md`](#0-executor-host-launcher-integrationmd)                                 | Added / Changed / `Verification`                                                                                                                                                    |
+| [`0-executor-host-phase4-signoff.md`](#0-executor-host-phase4-signoffmd)                                             | Added / Fixed                                                                                                                                                                       |
+| [`0-executor-host-reaper-explicit-start-4a2.md`](#0-executor-host-reaper-explicit-start-4a2md)                       | Changed / Added                                                                                                                                                                     |
+| [`0-executor-host-runtime-boot-3b0.md`](#0-executor-host-runtime-boot-3b0md)                                         | Added / Changed                                                                                                                                                                     |
+| [`0-executor-host-scaffold.md`](#0-executor-host-scaffoldmd)                                                         | Added                                                                                                                                                                               |
+| [`0-executor-mode-consistency-4a4.md`](#0-executor-mode-consistency-4a4md)                                           | Added / Fixed                                                                                                                                                                       |
+| [`0-exit-keep-comfyui-by-default.md`](#0-exit-keep-comfyui-by-defaultmd)                                             | Changed                                                                                                                                                                             |
+| [`0-exposed-param-type-and-contract-source.md`](#0-exposed-param-type-and-contract-sourcemd)                         | Fixed                                                                                                                                                                               |
+| [`0-extract-repository-task-impl.md`](#0-extract-repository-task-implmd)                                             | Changed                                                                                                                                                                             |
+| [`0-f13-draft-element-integrity.md`](#0-f13-draft-element-integritymd)                                               | Fixed / Added / `Tests`                                                                                                                                                             |
+| [`0-f13-projection-shapes.md`](#0-f13-projection-shapesmd)                                                           | Added / Fixed / `Tests` / `Docs`                                                                                                                                                    |
+| [`0-fallback-var-must-declare.md`](#0-fallback-var-must-declaremd)                                                   | Added / Fixed / `存量与验证`                                                                                                                                                        |
+| [`0-field-label-batch1.md`](#0-field-label-batch1md)                                                                 | Fixed                                                                                                                                                                               |
+| [`0-field-label-batch2.md`](#0-field-label-batch2md)                                                                 | Fixed                                                                                                                                                                               |
+| [`0-field-label-batch3.md`](#0-field-label-batch3md)                                                                 | Fixed                                                                                                                                                                               |
+| [`0-field-label-batch4.md`](#0-field-label-batch4md)                                                                 | Fixed                                                                                                                                                                               |
+| [`0-field-label-batch5.md`](#0-field-label-batch5md)                                                                 | Fixed                                                                                                                                                                               |
+| [`0-field-label-batch6.md`](#0-field-label-batch6md)                                                                 | Fixed                                                                                                                                                                               |
+| [`0-film-compose-assertions-and-steps.md`](#0-film-compose-assertions-and-stepsmd)                                   | Fixed / Added                                                                                                                                                                       |
+| [`0-film-watch-batch-progress.md`](#0-film-watch-batch-progressmd)                                                   | Fixed                                                                                                                                                                               |
+| [`0-fire-and-forget-helper-and-persistlogs-catch.md`](#0-fire-and-forget-helper-and-persistlogs-catchmd)             | Fixed / Added                                                                                                                                                                       |
+| [`0-fix-comfy-stats-degradation-shape.md`](#0-fix-comfy-stats-degradation-shapemd)                                   | Fixed / Added                                                                                                                                                                       |
+| [`0-fix-debug-log-filter-tab.md`](#0-fix-debug-log-filter-tabmd)                                                     | Fixed                                                                                                                                                                               |
+| [`0-fix-gate-credibility-static-reds.md`](#0-fix-gate-credibility-static-redsmd)                                     | Fixed                                                                                                                                                                               |
+| [`0-fix-generated-artifact-ownership.md`](#0-fix-generated-artifact-ownershipmd)                                     | Fixed / Added                                                                                                                                                                       |
+| [`0-fix-material-scope-ownership.md`](#0-fix-material-scope-ownershipmd)                                             | Fixed / Added                                                                                                                                                                       |
+| [`0-fix-project-upsert-ownership.md`](#0-fix-project-upsert-ownershipmd)                                             | Fixed                                                                                                                                                                               |
+| [`0-fix-remote-apikey-three-state.md`](#0-fix-remote-apikey-three-statemd)                                           | Fixed                                                                                                                                                                               |
+| [`0-fix-self-launch-double-splash.md`](#0-fix-self-launch-double-splashmd)                                           | Fixed / `Tests` / `Docs`                                                                                                                                                            |
+| [`0-fix-self-launch-port-reap.md`](#0-fix-self-launch-port-reapmd)                                                   | Fixed / `Tests` / `Docs`                                                                                                                                                            |
+| [`0-fix-task-output-dir-single-source.md`](#0-fix-task-output-dir-single-sourcemd)                                   | Fixed                                                                                                                                                                               |
+| [`0-fix-url-scheme-single-source.md`](#0-fix-url-scheme-single-sourcemd)                                             | Fixed                                                                                                                                                                               |
+| [`0-fix-workflow-library-panel-px-vs-pct.md`](#0-fix-workflow-library-panel-px-vs-pctmd)                             | Fixed / `Tests` / `Notes`                                                                                                                                                           |
+| [`0-fold-13px-into-text-sm.md`](#0-fold-13px-into-text-smmd)                                                         | Changed / Added / `这条为什么签了两次（过程如实记）` / `未做的验证（别当成已达成）` / `验证`                                                                                        |
+| [`0-font-sans-token-chain.md`](#0-font-sans-token-chainmd)                                                           | Fixed / Changed / `Tests`                                                                                                                                                           |
+| [`0-form-props-text-handler-overload.md`](#0-form-props-text-handler-overloadmd)                                     | Fixed                                                                                                                                                                               |
+| [`0-form-rhf-rename.md`](#0-form-rhf-renamemd)                                                                       | Changed / `Docs` / `文件头注释`                                                                                                                                                     |
+| [`0-format-drift-text-4xs.md`](#0-format-drift-text-4xsmd)                                                           | Fixed                                                                                                                                                                               |
+| [`0-format-gate-fail-open.md`](#0-format-gate-fail-openmd)                                                           | Fixed / `Tests` / `Docs`                                                                                                                                                            |
+| [`0-freshness-ledger-stale-types.md`](#0-freshness-ledger-stale-typesmd)                                             | Fixed                                                                                                                                                                               |
+| [`0-full-page-own-title-bar.md`](#0-full-page-own-title-barmd)                                                       | Fixed                                                                                                                                                                               |
+| [`0-gacha-random-seed-phase8c.md`](#0-gacha-random-seed-phase8cmd)                                                   | Changed / Fixed / `Tests`                                                                                                                                                           |
+| [`0-gate-cgroup-launcher.md`](#0-gate-cgroup-launchermd)                                                             | Fixed / Added / `Docs`                                                                                                                                                              |
+| [`0-gate-clear-stale-known-failed.md`](#0-gate-clear-stale-known-failedmd)                                           | Fixed                                                                                                                                                                               |
+| [`0-gate-hint-product-root-namespace.md`](#0-gate-hint-product-root-namespacemd)                                     | Fixed / `归属`                                                                                                                                                                      |
+| [`0-gate-path-literals-must-exist.md`](#0-gate-path-literals-must-existmd)                                           | Fixed / Added                                                                                                                                                                       |
+| [`0-gate-scan-read-shared.md`](#0-gate-scan-read-sharedmd)                                                           | Changed / `一条订正：我此前报的这个数是错的` / `门禁自测的夹具：依赖不再靠每份用例自己记` / `回潮判据（`tests/gate-scan-read.test.ts`，已进 C 组固定清单）` / `验证`                |
+| [`0-gate-scan-vanished-file.md`](#0-gate-scan-vanished-filemd)                                                       | Fixed / `口径` / `验证`                                                                                                                                                             |
+| [`0-gate-todo-vanished-file.md`](#0-gate-todo-vanished-filemd)                                                       | Fixed / `口径` / `验证`                                                                                                                                                             |
+| [`0-gate-ui-logic-strict.md`](#0-gate-ui-logic-strictmd)                                                             | Changed                                                                                                                                                                             |
+| [`0-gates-conditional-skip-registry.md`](#0-gates-conditional-skip-registrymd)                                       | Added                                                                                                                                                                               |
+| [`0-gates-coverage-ratchet-live.md`](#0-gates-coverage-ratchet-livemd)                                               | Fixed                                                                                                                                                                               |
+| [`0-gates-no-platform-ci-config.md`](#0-gates-no-platform-ci-configmd)                                               | Fixed                                                                                                                                                                               |
+| [`0-gates-shell-gate.md`](#0-gates-shell-gatemd)                                                                     | Added                                                                                                                                                                               |
+| [`0-gates-skip-registry-strip-comments.md`](#0-gates-skip-registry-strip-commentsmd)                                 | Fixed                                                                                                                                                                               |
+| [`0-generate-button-single-source.md`](#0-generate-button-single-sourcemd)                                           | Changed                                                                                                                                                                             |
+| [`0-git-sandbox-env.md`](#0-git-sandbox-envmd)                                                                       | Fixed / `刻意没做的事（写清楚，别当成已完成）` / `验证`                                                                                                                             |
+| [`0-global-singleton-declarations.md`](#0-global-singleton-declarationsmd)                                           | Changed                                                                                                                                                                             |
+| [`0-glow-color-tokens.md`](#0-glow-color-tokensmd)                                                                   | Added / Changed / Added / `Known Gaps（收窄，不是新增）`                                                                                                                            |
+| [`0-grid-line-double-substitution-e2e.md`](#0-grid-line-double-substitution-e2emd)                                   | Added / Fixed                                                                                                                                                                       |
+| [`0-halo-two-state-family.md`](#0-halo-two-state-familymd)                                                           | Changed / Fixed / `视觉影响（如实记下，不含没跑的）` / `验证`                                                                                                                       |
+| [`0-harness-agents-md-drift.md`](#0-harness-agents-md-driftmd)                                                       | Fixed                                                                                                                                                                               |
+| [`0-health-probe-await.md`](#0-health-probe-awaitmd)                                                                 | Fixed                                                                                                                                                                               |
+| [`0-hide-run-result-edit-tab.md`](#0-hide-run-result-edit-tabmd)                                                     | Changed                                                                                                                                                                             |
+| [`0-hint-slot-and-name-followup.md`](#0-hint-slot-and-name-followupmd)                                               | Fixed                                                                                                                                                                               |
+| [`0-history-detail-params-by-origin.md`](#0-history-detail-params-by-originmd)                                       | Fixed                                                                                                                                                                               |
+| [`0-history-workshop-params-contract-driven.md`](#0-history-workshop-params-contract-drivenmd)                       | Fixed                                                                                                                                                                               |
+| [`0-home-drop-aurora.md`](#0-home-drop-auroramd)                                                                     | Changed / `Tests`                                                                                                                                                                   |
+| [`0-home-hide-project-scoped-nav.md`](#0-home-hide-project-scoped-navmd)                                             | Changed / `说明`                                                                                                                                                                    |
+| [`0-home-local-compute-card.md`](#0-home-local-compute-cardmd)                                                       | Added / Changed / `Tests`                                                                                                                                                           |
+| [`0-home-model-overview-and-resume.md`](#0-home-model-overview-and-resumemd)                                         | Added / Changed / `Tests`                                                                                                                                                           |
+| [`0-image-preview-encapsulated.md`](#0-image-preview-encapsulatedmd)                                                 | Fixed                                                                                                                                                                               |
+| [`0-image-upload-local-preview.md`](#0-image-upload-local-previewmd)                                                 | Fixed / `Tests`                                                                                                                                                                     |
+| [`0-image-viewer-drag-perf-and-history.md`](#0-image-viewer-drag-perf-and-historymd)                                 | Added / Fixed                                                                                                                                                                       |
+| [`0-image-viewer-fit-scrollbar-loop.md`](#0-image-viewer-fit-scrollbar-loopmd)                                       | Fixed                                                                                                                                                                               |
+| [`0-infra-file-size-ratchet.md`](#0-infra-file-size-ratchetmd)                                                       | Added                                                                                                                                                                               |
+| [`0-input-width-mechanism.md`](#0-input-width-mechanismmd)                                                           | Fixed / Changed / `验证`                                                                                                                                                            |
+| [`0-interval-webview2-blur.md`](#0-interval-webview2-blurmd)                                                         | Added                                                                                                                                                                               |
+| [`0-io-drag-editable-guard.md`](#0-io-drag-editable-guardmd)                                                         | Fixed                                                                                                                                                                               |
+| [`0-io-label-author-only.md`](#0-io-label-author-onlymd)                                                             | Changed                                                                                                                                                                             |
+| [`0-io-preview-modes-empty-despite-configured.md`](#0-io-preview-modes-empty-despite-configuredmd)                   | Fixed                                                                                                                                                                               |
+| [`0-json-viewer-usehotkey-p20-narrow.md`](#0-json-viewer-usehotkey-p20-narrowmd)                                     | Fixed / Changed                                                                                                                                                                     |
+| [`0-keepalive-escape-job.md`](#0-keepalive-escape-jobmd)                                                             | Fixed                                                                                                                                                                               |
+| [`0-keepalive-exit-diagnostics.md`](#0-keepalive-exit-diagnosticsmd)                                                 | Fixed                                                                                                                                                                               |
+| [`0-keepalive-fallback-warning.md`](#0-keepalive-fallback-warningmd)                                                 | Fixed                                                                                                                                                                               |
+| [`0-keepalive-log-retention.md`](#0-keepalive-log-retentionmd)                                                       | Fixed                                                                                                                                                                               |
+| [`0-keepalive-stale-session-false-alarm.md`](#0-keepalive-stale-session-false-alarmmd)                               | Fixed                                                                                                                                                                               |
+| [`0-known-failed-artifact-attribution.md`](#0-known-failed-artifact-attributionmd)                                   | Fixed                                                                                                                                                                               |
+| [`0-known-failed-list-drift.md`](#0-known-failed-list-driftmd)                                                       | Fixed / Added                                                                                                                                                                       |
+| [`0-known-failed-theme-token-stale.md`](#0-known-failed-theme-token-stalemd)                                         | Fixed                                                                                                                                                                               |
+| [`0-launch-foreground-only-when-user-yielded.md`](#0-launch-foreground-only-when-user-yieldedmd)                     | Fixed                                                                                                                                                                               |
+| [`0-launch-no-foreground-grab.md`](#0-launch-no-foreground-grabmd)                                                   | Fixed                                                                                                                                                                               |
+| [`0-launcher-cancel-is-not-failure.md`](#0-launcher-cancel-is-not-failuremd)                                         | Fixed                                                                                                                                                                               |
+| [`0-launcher-detach-dev-launcher.md`](#0-launcher-detach-dev-launchermd)                                             | Fixed                                                                                                                                                                               |
+| [`0-launcher-empty-db-readiness.md`](#0-launcher-empty-db-readinessmd)                                               | Fixed                                                                                                                                                                               |
+| [`0-launcher-log-buffer.md`](#0-launcher-log-buffermd)                                                               | Fixed                                                                                                                                                                               |
+| [`0-launcher-session-anchor-noise.md`](#0-launcher-session-anchor-noisemd)                                           | Fixed / `Verified`                                                                                                                                                                  |
+| [`0-launcher-stale-route-table-self-heal.md`](#0-launcher-stale-route-table-self-healmd)                             | Added / Fixed                                                                                                                                                                       |
+| [`0-legacy-writing-cleanup.md`](#0-legacy-writing-cleanupmd)                                                         | Changed / `验证`                                                                                                                                                                    |
+| [`0-lib-collections-bucket-helpers.md`](#0-lib-collections-bucket-helpersmd)                                         | Added / Fixed                                                                                                                                                                       |
+| [`0-lib-eliminate-remaining-non-null.md`](#0-lib-eliminate-remaining-non-nullmd)                                     | Fixed                                                                                                                                                                               |
+| [`0-lib-fetch-return-types.md`](#0-lib-fetch-return-typesmd)                                                         | Fixed                                                                                                                                                                               |
+| [`0-lib-filter-type-predicates.md`](#0-lib-filter-type-predicatesmd)                                                 | Fixed                                                                                                                                                                               |
+| [`0-library-canvas-stale-handle-bounds.md`](#0-library-canvas-stale-handle-boundsmd)                                 | Fixed                                                                                                                                                                               |
+| [`0-lifecycle-drop-server-only.md`](#0-lifecycle-drop-server-onlymd)                                                 | Changed                                                                                                                                                                             |
+| [`0-lifecycle-test-hermetic.md`](#0-lifecycle-test-hermeticmd)                                                       | Fixed                                                                                                                                                                               |
+| [`0-light-palette-p79-gate.md`](#0-light-palette-p79-gatemd)                                                         | Added                                                                                                                                                                               |
+| [`0-llm-context-memo.md`](#0-llm-context-memomd)                                                                     | Fixed                                                                                                                                                                               |
+| [`0-local-run-lockfile-drift.md`](#0-local-run-lockfile-driftmd)                                                     | Fixed                                                                                                                                                                               |
+| [`0-local-workflows-roots-and-empty-reason.md`](#0-local-workflows-roots-and-empty-reasonmd)                         | Fixed                                                                                                                                                                               |
+| [`0-lockfile-drift-stamp-shortcircuit.md`](#0-lockfile-drift-stamp-shortcircuitmd)                                   | Fixed                                                                                                                                                                               |
+| [`0-log-category-toggle.md`](#0-log-category-togglemd)                                                               | Added                                                                                                                                                                               |
+| [`0-log-export-filename-local-stamp.md`](#0-log-export-filename-local-stampmd)                                       | Fixed                                                                                                                                                                               |
+| [`0-log-level-selected-contrast.md`](#0-log-level-selected-contrastmd)                                               | Fixed                                                                                                                                                                               |
+| [`0-log-panel-close-gate.md`](#0-log-panel-close-gatemd)                                                             | Changed                                                                                                                                                                             |
+| [`0-log-panel-nonmodal-tabstrip-a11y.md`](#0-log-panel-nonmodal-tabstrip-a11ymd)                                     | Fixed                                                                                                                                                                               |
+| [`0-log-panel-pagination-direction.md`](#0-log-panel-pagination-directionmd)                                         | Fixed                                                                                                                                                                               |
+| [`0-log-panel-shell-sources.md`](#0-log-panel-shell-sourcesmd)                                                       | Added                                                                                                                                                                               |
+| [`0-log-panel-spaced-path-token.md`](#0-log-panel-spaced-path-tokenmd)                                               | Fixed                                                                                                                                                                               |
+| [`0-log-panel-test-timeout-budget.md`](#0-log-panel-test-timeout-budgetmd)                                           | Fixed                                                                                                                                                                               |
+| [`0-log-paths-drop-server-only.md`](#0-log-paths-drop-server-onlymd)                                                 | Changed                                                                                                                                                                             |
+| [`0-log-poll-parallel-and-idle.md`](#0-log-poll-parallel-and-idlemd)                                                 | Changed                                                                                                                                                                             |
+| [`0-log-store-cap-5000.md`](#0-log-store-cap-5000md)                                                                 | Added                                                                                                                                                                               |
+| [`0-log-time-beijing.md`](#0-log-time-beijingmd)                                                                     | Fixed                                                                                                                                                                               |
+| [`0-login-field-rename.md`](#0-login-field-renamemd)                                                                 | Fixed / `关联的下一步`                                                                                                                                                              |
+| [`0-main-window-unminimize-on-activate.md`](#0-main-window-unminimize-on-activatemd)                                 | Fixed                                                                                                                                                                               |
+| [`0-manifest-summary-cache.md`](#0-manifest-summary-cachemd)                                                         | Fixed                                                                                                                                                                               |
+| [`0-markdown-unsafe-lint-restore.md`](#0-markdown-unsafe-lint-restoremd)                                             | Fixed                                                                                                                                                                               |
+| [`0-master-leftover-reds.md`](#0-master-leftover-redsmd)                                                             | Fixed                                                                                                                                                                               |
+| [`0-master-red-baseline-repair.md`](#0-master-red-baseline-repairmd)                                                 | Fixed                                                                                                                                                                               |
+| [`0-mcp-http-loopback-only.md`](#0-mcp-http-loopback-onlymd)                                                         | Security                                                                                                                                                                            |
+| [`0-mcp-owner-skill.md`](#0-mcp-owner-skillmd)                                                                       | Added                                                                                                                                                                               |
+| [`0-mcp-write-contract.md`](#0-mcp-write-contractmd)                                                                 | Fixed / Added / `Tests` / `Docs`                                                                                                                                                    |
+| [`0-md-scan-boundary.md`](#0-md-scan-boundarymd)                                                                     | Changed / `决定：那几条死规则**不消除**` / `验证`                                                                                                                                   |
+| [`0-media-source-mime-and-executors.md`](#0-media-source-mime-and-executorsmd)                                       | Fixed                                                                                                                                                                               |
+| [`0-megapixel-free-value-stepper.md`](#0-megapixel-free-value-steppermd)                                             | Added / Fixed                                                                                                                                                                       |
+| [`0-memo-displayname-and-stale-comments.md`](#0-memo-displayname-and-stale-commentsmd)                               | Fixed                                                                                                                                                                               |
+| [`0-message-center-group-by-launch.md`](#0-message-center-group-by-launchmd)                                         | Changed                                                                                                                                                                             |
+| [`0-message-center-text-3xs.md`](#0-message-center-text-3xsmd)                                                       | Fixed                                                                                                                                                                               |
+| [`0-migrate-to-libsql.md`](#0-migrate-to-libsqlmd)                                                                   | Changed                                                                                                                                                                             |
+| [`0-mode-contract-custom-inputs-and-reorder.md`](#0-mode-contract-custom-inputs-and-reordermd)                       | Added / Changed                                                                                                                                                                     |
+| [`0-mode-contract-seed-base-port.md`](#0-mode-contract-seed-base-portmd)                                             | Fixed                                                                                                                                                                               |
+| [`0-mode-contract-seed-duplicate-key.md`](#0-mode-contract-seed-duplicate-keymd)                                     | Fixed                                                                                                                                                                               |
+| [`0-mode-contract-unified-size.md`](#0-mode-contract-unified-sizemd)                                                 | Changed                                                                                                                                                                             |
+| [`0-mode-contracts-save-id-mismatch.md`](#0-mode-contracts-save-id-mismatchmd)                                       | Fixed                                                                                                                                                                               |
+| [`0-model-library-detail-and-filters.md`](#0-model-library-detail-and-filtersmd)                                     | Fixed / Added / `Tests`                                                                                                                                                             |
+| [`0-model-library-first-paint.md`](#0-model-library-first-paintmd)                                                   | Changed                                                                                                                                                                             |
+| [`0-model-library-typo-and-combobox-comment.md`](#0-model-library-typo-and-combobox-commentmd)                       | Fixed                                                                                                                                                                               |
+| [`0-model-library-virtualize.md`](#0-model-library-virtualizemd)                                                     | Changed                                                                                                                                                                             |
+| [`0-model-scan-batch-upsert.md`](#0-model-scan-batch-upsertmd)                                                       | Fixed                                                                                                                                                                               |
+| [`0-multi-checkout-parallel-dev.md`](#0-multi-checkout-parallel-devmd)                                               | Added                                                                                                                                                                               |
+| [`0-multiline-by-type-declaration.md`](#0-multiline-by-type-declarationmd)                                           | Changed                                                                                                                                                                             |
+| [`0-named-micro-type-steps.md`](#0-named-micro-type-stepsmd)                                                         | Added / Changed / Fixed                                                                                                                                                             |
+| [`0-native-select-p76-gate.md`](#0-native-select-p76-gatemd)                                                         | Added                                                                                                                                                                               |
+| [`0-nav-auto-collapse.md`](#0-nav-auto-collapsemd)                                                                   | Added                                                                                                                                                                               |
+| [`0-netstat-snapshot-cache.md`](#0-netstat-snapshot-cachemd)                                                         | Fixed                                                                                                                                                                               |
+| [`0-node-floor-msw-entrypoints.md`](#0-node-floor-msw-entrypointsmd)                                                 | Changed                                                                                                                                                                             |
+| [`0-node-param-comfyui-style.md`](#0-node-param-comfyui-stylemd)                                                     | Changed                                                                                                                                                                             |
+| [`0-node-pill-single-source.md`](#0-node-pill-single-sourcemd)                                                       | Changed / Added                                                                                                                                                                     |
+| [`0-non-null-baseline-gate.md`](#0-non-null-baseline-gatemd)                                                         | Added                                                                                                                                                                               |
+| [`0-non-null-gate-widen-scope.md`](#0-non-null-gate-widen-scopemd)                                                   | Changed / Added                                                                                                                                                                     |
+| [`0-ollama-start-error-flow.md`](#0-ollama-start-error-flowmd)                                                       | Changed                                                                                                                                                                             |
+| [`0-overlay-entries-as-views.md`](#0-overlay-entries-as-viewsmd)                                                     | Changed / Removed / `Tests` / `连带后果：改侧栏 = 让**另一档**基线过期，而这件事此前没人能发现`                                                                                     |
+| [`0-overlay-max-height-and-inline-icon-align.md`](#0-overlay-max-height-and-inline-icon-alignmd)                     | Changed / Fixed                                                                                                                                                                     |
+| [`0-p-ratchets-all-hard-gate.md`](#0-p-ratchets-all-hard-gatemd)                                                     | Changed                                                                                                                                                                             |
+| [`0-p67-uninstalled-premise.md`](#0-p67-uninstalled-premisemd)                                                       | Fixed                                                                                                                                                                               |
+| [`0-p68-p69-input-checkbox-gates.md`](#0-p68-p69-input-checkbox-gatesmd)                                             | Added / Changed                                                                                                                                                                     |
+| [`0-p68-p69-studio-domain.md`](#0-p68-p69-studio-domainmd)                                                           | Changed                                                                                                                                                                             |
+| [`0-p68-p69-workshop-domain.md`](#0-p68-p69-workshop-domainmd)                                                       | Changed                                                                                                                                                                             |
+| [`0-p70-space-to-gap.md`](#0-p70-space-to-gapmd)                                                                     | Added / Changed                                                                                                                                                                     |
+| [`0-p70-space-y-leftover.md`](#0-p70-space-y-leftovermd)                                                             | Fixed                                                                                                                                                                               |
+| [`0-p71-allow-supports-jsx-comment.md`](#0-p71-allow-supports-jsx-commentmd)                                         | Changed / `Tests`                                                                                                                                                                   |
+| [`0-p71-ansi-exemption-logs-fold.md`](#0-p71-ansi-exemption-logs-foldmd)                                             | Added / Changed / `Notes`                                                                                                                                                           |
+| [`0-p71-dark-palette-loglevel.md`](#0-p71-dark-palette-loglevelmd)                                                   | Added / Changed / Fixed / `Notes`                                                                                                                                                   |
+| [`0-p71-fully-zeroed.md`](#0-p71-fully-zeroedmd)                                                                     | Changed / `Notes`                                                                                                                                                                   |
+| [`0-p71-hard-gate.md`](#0-p71-hard-gatemd)                                                                           | Changed                                                                                                                                                                             |
+| [`0-p71-history-domain-zeroed.md`](#0-p71-history-domain-zeroedmd)                                                   | Changed / `Notes`                                                                                                                                                                   |
+| [`0-p71-project-canvas-zeroed.md`](#0-p71-project-canvas-zeroedmd)                                                   | Changed / Added / `Changed（token 化 24 处）` / `Notes`                                                                                                                             |
+| [`0-p71-workflow-library-zeroed.md`](#0-p71-workflow-library-zeroedmd)                                               | Changed / `Notes`                                                                                                                                                                   |
+| [`0-p71-workshop-zeroed.md`](#0-p71-workshop-zeroedmd)                                                               | Changed / `Notes`                                                                                                                                                                   |
+| [`0-p75-hard-gate.md`](#0-p75-hard-gatemd)                                                                           | Changed                                                                                                                                                                             |
+| [`0-p77-p78-hardgate-all-clear.md`](#0-p77-p78-hardgate-all-clearmd)                                                 | Fixed / Changed / `基线`                                                                                                                                                            |
+| [`0-p78-attribute-multi-select-final.md`](#0-p78-attribute-multi-select-finalmd)                                     | Fixed                                                                                                                                                                               |
+| [`0-p78-workshop-aside-final.md`](#0-p78-workshop-aside-finalmd)                                                     | Fixed / `剩 3 处 · 各需不同前置`                                                                                                                                                    |
+| [`0-p79-hardgate.md`](#0-p79-hardgatemd)                                                                             | Changed / `自查`                                                                                                                                                                    |
+| [`0-p7x-test-align.md`](#0-p7x-test-alignmd)                                                                         | Fixed                                                                                                                                                                               |
+| [`0-p80-anchor-fix-and-batch6.md`](#0-p80-anchor-fix-and-batch6md)                                                   | Fixed / `累计进度`                                                                                                                                                                  |
+| [`0-p80-master-baseline-red.md`](#0-p80-master-baseline-redmd)                                                       | Fixed                                                                                                                                                                               |
+| [`0-p81-batch-clear.md`](#0-p81-batch-clearmd)                                                                       | Fixed                                                                                                                                                                               |
+| [`0-p81-gate.md`](#0-p81-gatemd)                                                                                     | Added                                                                                                                                                                               |
+| [`0-p81-hard-gate.md`](#0-p81-hard-gatemd)                                                                           | Changed                                                                                                                                                                             |
+| [`0-p82-gate.md`](#0-p82-gatemd)                                                                                     | Added                                                                                                                                                                               |
+| [`0-p82-hard-gate.md`](#0-p82-hard-gatemd)                                                                           | Changed / Added                                                                                                                                                                     |
+| [`0-p82-hint-clear.md`](#0-p82-hint-clearmd)                                                                         | Added / Changed / Fixed                                                                                                                                                             |
+| [`0-page-header-help-icon.md`](#0-page-header-help-iconmd)                                                           | Changed                                                                                                                                                                             |
+| [`0-page-title-scale.md`](#0-page-title-scalemd)                                                                     | Changed / Added                                                                                                                                                                     |
+| [`0-palette-batch1-history-status.md`](#0-palette-batch1-history-statusmd)                                           | Fixed                                                                                                                                                                               |
+| [`0-palette-batch2-history-task-card.md`](#0-palette-batch2-history-task-cardmd)                                     | Fixed                                                                                                                                                                               |
+| [`0-palette-batch3-brand-allow.md`](#0-palette-batch3-brand-allowmd)                                                 | Fixed / `依赖`                                                                                                                                                                      |
+| [`0-palette-batch4-filmstudio.md`](#0-palette-batch4-filmstudiomd)                                                   | Fixed                                                                                                                                                                               |
+| [`0-palette-batch5-wire-widget-content.md`](#0-palette-batch5-wire-widget-contentmd)                                 | Fixed                                                                                                                                                                               |
+| [`0-palette-batch6-six-files.md`](#0-palette-batch6-six-filesmd)                                                     | Fixed                                                                                                                                                                               |
+| [`0-palette-batch7.md`](#0-palette-batch7md)                                                                         | Fixed                                                                                                                                                                               |
+| [`0-palette-batch8.md`](#0-palette-batch8md)                                                                         | Fixed / `剩余 4 处分布`                                                                                                                                                             |
+| [`0-param-card-row-shows-own-name.md`](#0-param-card-row-shows-own-namemd)                                           | Changed                                                                                                                                                                             |
+| [`0-param-classes-by-type.md`](#0-param-classes-by-typemd)                                                           | Changed                                                                                                                                                                             |
+| [`0-param-wire-drag-preview-offset.md`](#0-param-wire-drag-preview-offsetmd)                                         | Fixed                                                                                                                                                                               |
+| [`0-pending-workflow-load-only-by-button.md`](#0-pending-workflow-load-only-by-buttonmd)                             | Fixed                                                                                                                                                                               |
+| [`0-perf-bounded-arrays.md`](#0-perf-bounded-arraysmd)                                                               | Fixed                                                                                                                                                                               |
+| [`0-perf-canvas-node-memo.md`](#0-perf-canvas-node-memomd)                                                           | Fixed                                                                                                                                                                               |
+| [`0-perf-layout-animation.md`](#0-perf-layout-animationmd)                                                           | Fixed                                                                                                                                                                               |
+| [`0-perf-log-virtualization.md`](#0-perf-log-virtualizationmd)                                                       | Fixed                                                                                                                                                                               |
+| [`0-perf-p2-backend.md`](#0-perf-p2-backendmd)                                                                       | Fixed                                                                                                                                                                               |
+| [`0-perf-p2-frontend.md`](#0-perf-p2-frontendmd)                                                                     | Fixed                                                                                                                                                                               |
+| [`0-perf-render-phase-state.md`](#0-perf-render-phase-statemd)                                                       | Fixed                                                                                                                                                                               |
+| [`0-perf-timer-listener-cleanup.md`](#0-perf-timer-listener-cleanupmd)                                               | Fixed                                                                                                                                                                               |
+| [`0-phase1-project-first-gate.md`](#0-phase1-project-first-gatemd)                                                   | Added                                                                                                                                                                               |
+| [`0-phase2-workshop-on-project.md`](#0-phase2-workshop-on-projectmd)                                                 | Changed                                                                                                                                                                             |
+| [`0-phase2b-remove-canvas-switcher.md`](#0-phase2b-remove-canvas-switchermd)                                         | Changed                                                                                                                                                                             |
+| [`0-phase3a-production-sync-foundation.md`](#0-phase3a-production-sync-foundationmd)                                 | Added                                                                                                                                                                               |
+| [`0-phase3b1-production-table-repo.md`](#0-phase3b1-production-table-repomd)                                         | Added                                                                                                                                                                               |
+| [`0-phase3b2-workshop-writes-production.md`](#0-phase3b2-workshop-writes-productionmd)                               | Added                                                                                                                                                                               |
+| [`0-phase3c1-production-read.md`](#0-phase3c1-production-readmd)                                                     | Added                                                                                                                                                                               |
+| [`0-phase3c2a-canvas-materialize-shots.md`](#0-phase3c2a-canvas-materialize-shotsmd)                                 | Added                                                                                                                                                                               |
+| [`0-phase3c2b-canvas-shot-writeback.md`](#0-phase3c2b-canvas-shot-writebackmd)                                       | Added                                                                                                                                                                               |
+| [`0-phase4-production-progress-single-source.md`](#0-phase4-production-progress-single-sourcemd)                     | Added / Fixed / `范围说明`                                                                                                                                                          |
+| [`0-phase4b-canvas-production-progress.md`](#0-phase4b-canvas-production-progressmd)                                 | Added / `说明`                                                                                                                                                                      |
+| [`0-phase5-film-create-from-project.md`](#0-phase5-film-create-from-projectmd)                                       | Added / `说明`                                                                                                                                                                      |
+| [`0-phase5b-compose-writeback-progress.md`](#0-phase5b-compose-writeback-progressmd)                                 | Added / `闭环说明`                                                                                                                                                                  |
+| [`0-phase5c-film-shot-clip-writeback.md`](#0-phase5c-film-shot-clip-writebackmd)                                     | Added / `闭环说明`                                                                                                                                                                  |
+| [`0-phase5d-filmstudio-project-source.md`](#0-phase5d-filmstudio-project-sourcemd)                                   | Added / `说明`                                                                                                                                                                      |
+| [`0-phase5e-agent-render-film-tool.md`](#0-phase5e-agent-render-film-toolmd)                                         | Added                                                                                                                                                                               |
+| [`0-phase6-agent-run-foundation.md`](#0-phase6-agent-run-foundationmd)                                               | Added / `说明`                                                                                                                                                                      |
+| [`0-phase6b-run-execution-engine.md`](#0-phase6b-run-execution-enginemd)                                             | Added / `说明`                                                                                                                                                                      |
+| [`0-phase6c-run-control-bar.md`](#0-phase6c-run-control-barmd)                                                       | Added / `说明`                                                                                                                                                                      |
+| [`0-phase6d-shot-redo.md`](#0-phase6d-shot-redomd)                                                                   | Added / `说明`                                                                                                                                                                      |
+| [`0-phase6e-filmstudio-real-shot-list.md`](#0-phase6e-filmstudio-real-shot-listmd)                                   | Added / `说明`                                                                                                                                                                      |
+| [`0-phase7-agent-film-cli.md`](#0-phase7-agent-film-climd)                                                           | Added / `说明`                                                                                                                                                                      |
+| [`0-phase7b-agent-run-execution-log.md`](#0-phase7b-agent-run-execution-logmd)                                       | Added / `说明`                                                                                                                                                                      |
+| [`0-phase7c-agent-film-cli-run-log.md`](#0-phase7c-agent-film-cli-run-logmd)                                         | Added / `验证`                                                                                                                                                                      |
+| [`0-phase7d-runcontrolbar-execution-log.md`](#0-phase7d-runcontrolbar-execution-logmd)                               | Added / `验证`                                                                                                                                                                      |
+| [`0-portrait-images-endpoint-dup.md`](#0-portrait-images-endpoint-dupmd)                                             | Fixed                                                                                                                                                                               |
+| [`0-portrait-local-workflow-models.md`](#0-portrait-local-workflow-modelsmd)                                         | Added                                                                                                                                                                               |
+| [`0-portrait-progress-indeterminate.md`](#0-portrait-progress-indeterminatemd)                                       | Changed                                                                                                                                                                             |
+| [`0-portrait-remote-model-reuse.md`](#0-portrait-remote-model-reusemd)                                               | Changed                                                                                                                                                                             |
+| [`0-portrait-session-hardening.md`](#0-portrait-session-hardeningmd)                                                 | Fixed                                                                                                                                                                               |
+| [`0-pr1-badge-chip-tag.md`](#0-pr1-badge-chip-tagmd)                                                                 | Changed                                                                                                                                                                             |
+| [`0-pr2-empty-spinner-field-primitives.md`](#0-pr2-empty-spinner-field-primitivesmd)                                 | Added / Changed                                                                                                                                                                     |
+| [`0-pr3-progress-bar-basemap.md`](#0-pr3-progress-bar-basemapmd)                                                     | Changed                                                                                                                                                                             |
+| [`0-pr4-badge-family.md`](#0-pr4-badge-familymd)                                                                     | Changed / `Notes`                                                                                                                                                                   |
+| [`0-pr5-range-slider-basemap.md`](#0-pr5-range-slider-basemapmd)                                                     | Changed                                                                                                                                                                             |
+| [`0-precommit-parallel-gate.md`](#0-precommit-parallel-gatemd)                                                       | Changed                                                                                                                                                                             |
+| [`0-premerge-proof-remote-name.md`](#0-premerge-proof-remote-namemd)                                                 | Fixed                                                                                                                                                                               |
+| [`0-premerge-push-trigger.md`](#0-premerge-push-triggermd)                                                           | Added                                                                                                                                                                               |
+| [`0-prettier-baseline-text-4xs-order.md`](#0-prettier-baseline-text-4xs-ordermd)                                     | Fixed                                                                                                                                                                               |
+| [`0-prettierignore-rust-target.md`](#0-prettierignore-rust-targetmd)                                                 | Fixed                                                                                                                                                                               |
+| [`0-project-view-container.md`](#0-project-view-containermd)                                                         | Changed / `Tests`                                                                                                                                                                   |
+| [`0-python-interpreter-exhaustion.md`](#0-python-interpreter-exhaustionmd)                                           | Fixed                                                                                                                                                                               |
+| [`0-query-refetch-on-focus-off.md`](#0-query-refetch-on-focus-offmd)                                                 | Changed                                                                                                                                                                             |
+| [`0-queue-monitor-e2e.md`](#0-queue-monitor-e2emd)                                                                   | Added / `Notes` / `Tests`                                                                                                                                                           |
+| [`0-queue-monitor-view.md`](#0-queue-monitor-viewmd)                                                                 | Added                                                                                                                                                                               |
+| [`0-queue-offline-visibility-and-task-logs.md`](#0-queue-offline-visibility-and-task-logsmd)                         | Fixed / Added                                                                                                                                                                       |
+| [`0-queue-status-raw-cli-db-4b2.md`](#0-queue-status-raw-cli-db-4b2md)                                               | Fixed                                                                                                                                                                               |
+| [`0-radio-group-item-drops-children.md`](#0-radio-group-item-drops-childrenmd)                                       | Fixed                                                                                                                                                                               |
+| [`0-radius-ladder-single-source.md`](#0-radius-ladder-single-sourcemd)                                               | Changed / Fixed / Added                                                                                                                                                             |
+| [`0-radius-per-role.md`](#0-radius-per-rolemd)                                                                       | Changed / `一条撞上的既有规则（以及一次没查到底的支线）` / `验证`                                                                                                                   |
+| [`0-raw-cli-viewer-perf.md`](#0-raw-cli-viewer-perfmd)                                                               | Fixed                                                                                                                                                                               |
+| [`0-raw-label-p78-gate-and-baseline-intro-fix.md`](#0-raw-label-p78-gate-and-baseline-intro-fixmd)                   | Added / Fixed / `未做`                                                                                                                                                              |
+| [`0-ready-poll-backoff.md`](#0-ready-poll-backoffmd)                                                                 | Fixed                                                                                                                                                                               |
+| [`0-reaper-running-without-promptid-1184.md`](#0-reaper-running-without-promptid-1184md)                             | Fixed / Added                                                                                                                                                                       |
+| [`0-rebuild-static-ordering-row.md`](#0-rebuild-static-ordering-rowmd)                                               | Added                                                                                                                                                                               |
+| [`0-record-key-total-accessors.md`](#0-record-key-total-accessorsmd)                                                 | Fixed                                                                                                                                                                               |
+| [`0-reduced-motion-tiers.md`](#0-reduced-motion-tiersmd)                                                             | Added                                                                                                                                                                               |
+| [`0-refactor-workflow-detail-loader.md`](#0-refactor-workflow-detail-loadermd)                                       | Fixed                                                                                                                                                                               |
+| [`0-refresh-checkbox-radio-group.md`](#0-refresh-checkbox-radio-groupmd)                                             | Changed / `Notes`                                                                                                                                                                   |
+| [`0-refresh-workfloweditor-loading-snapshot.md`](#0-refresh-workfloweditor-loading-snapshotmd)                       | Fixed                                                                                                                                                                               |
+| [`0-relay-timeout-account-button.md`](#0-relay-timeout-account-buttonmd)                                             | Fixed                                                                                                                                                                               |
+| [`0-remove-dead-combobox-and-doc-sync.md`](#0-remove-dead-combobox-and-doc-syncmd)                                   | Removed / Fixed / `决策记录（不做的事）` / `自查`                                                                                                                                   |
+| [`0-remove-my-works-page.md`](#0-remove-my-works-pagemd)                                                             | Removed / Fixed                                                                                                                                                                     |
+| [`0-remove-tool-extract-channel.md`](#0-remove-tool-extract-channelmd)                                               | Removed                                                                                                                                                                             |
+| [`0-remove-training-feature.md`](#0-remove-training-featuremd)                                                       | Removed                                                                                                                                                                             |
+| [`0-requeue-after-restart-4b3.md`](#0-requeue-after-restart-4b3md)                                                   | Fixed                                                                                                                                                                               |
+| [`0-required-runtime-check-both-layers.md`](#0-required-runtime-check-both-layersmd)                                 | Fixed / Added / `存量与验证`                                                                                                                                                        |
+| [`0-resizable-workflow-library.md`](#0-resizable-workflow-librarymd)                                                 | Added                                                                                                                                                                               |
+| [`0-rest-endpoint-targets-e3ttt.md`](#0-rest-endpoint-targets-e3tttmd)                                               | Fixed / Added / `Tests` / `Docs`                                                                                                                                                    |
+| [`0-rest-write-routes-auth-guard.md`](#0-rest-write-routes-auth-guardmd)                                             | Fixed                                                                                                                                                                               |
+| [`0-result-image-viewer-and-use-tab-scroll.md`](#0-result-image-viewer-and-use-tab-scrollmd)                         | Added / Fixed                                                                                                                                                                       |
+| [`0-reuse-first-apierrorbody.md`](#0-reuse-first-apierrorbodymd)                                                     | Changed                                                                                                                                                                             |
+| [`0-reuse-first-errormessage.md`](#0-reuse-first-errormessagemd)                                                     | Changed                                                                                                                                                                             |
+| [`0-reuse-first-norm.md`](#0-reuse-first-normmd)                                                                     | Added                                                                                                                                                                               |
+| [`0-reuse-first-wiring.md`](#0-reuse-first-wiringmd)                                                                 | Changed                                                                                                                                                                             |
+| [`0-reverse-drag-preview-direction.md`](#0-reverse-drag-preview-directionmd)                                         | Fixed                                                                                                                                                                               |
+| [`0-reverse-wire-drag-from-host-dots.md`](#0-reverse-wire-drag-from-host-dotsmd)                                     | Added                                                                                                                                                                               |
+| [`0-router-error-envelope-e8.md`](#0-router-error-envelope-e8md)                                                     | Fixed / Added / `已知没在本批做的`                                                                                                                                                  |
+| [`0-router-gates-tranche2.md`](#0-router-gates-tranche2md)                                                           | Fixed / Added                                                                                                                                                                       |
+| [`0-run-async-action-hooks.md`](#0-run-async-action-hooksmd)                                                         | Changed                                                                                                                                                                             |
+| [`0-run-local-comfy-cli-venv.md`](#0-run-local-comfy-cli-venvmd)                                                     | Added                                                                                                                                                                               |
+| [`0-runcontrolbar-auto-review-toggle.md`](#0-runcontrolbar-auto-review-togglemd)                                     | Added / `Tests`                                                                                                                                                                     |
+| [`0-runner-emitter-max-listeners.md`](#0-runner-emitter-max-listenersmd)                                             | Fixed                                                                                                                                                                               |
+| [`0-runner-state-deps-seam.md`](#0-runner-state-deps-seammd)                                                         | Added                                                                                                                                                                               |
+| [`0-runner-state-drop-server-only.md`](#0-runner-state-drop-server-onlymd)                                           | Changed                                                                                                                                                                             |
+| [`0-runner-state-log-cap.md`](#0-runner-state-log-capmd)                                                             | Fixed                                                                                                                                                                               |
+| [`0-runner-state-shape-split.md`](#0-runner-state-shape-splitmd)                                                     | Changed                                                                                                                                                                             |
+| [`0-runtime-log-fullscreen-follow-fixes.md`](#0-runtime-log-fullscreen-follow-fixesmd)                               | Fixed                                                                                                                                                                               |
+| [`0-runtime-logbox-popup-await.md`](#0-runtime-logbox-popup-awaitmd)                                                 | Fixed                                                                                                                                                                               |
+| [`0-runtime-multi-ksampler.md`](#0-runtime-multi-ksamplermd)                                                         | Fixed                                                                                                                                                                               |
+| [`0-runtime-scripts-closure.md`](#0-runtime-scripts-closuremd)                                                       | Fixed                                                                                                                                                                               |
+| [`0-scanner-secret-false-positives.md`](#0-scanner-secret-false-positivesmd)                                         | Fixed                                                                                                                                                                               |
+| [`0-schema-stale-risk-list.md`](#0-schema-stale-risk-listmd)                                                         | Added                                                                                                                                                                               |
+| [`0-schema-sync-push-button.md`](#0-schema-sync-push-buttonmd)                                                       | Added                                                                                                                                                                               |
+| [`0-script-command-echo.md`](#0-script-command-echomd)                                                               | Added                                                                                                                                                                               |
+| [`0-script-parser-typed-templates.md`](#0-script-parser-typed-templatesmd)                                           | Fixed                                                                                                                                                                               |
+| [`0-secrets-drop-null-assert.md`](#0-secrets-drop-null-assertmd)                                                     | Fixed                                                                                                                                                                               |
+| [`0-section-header-single-source.md`](#0-section-header-single-sourcemd)                                             | Removed / Added / Changed                                                                                                                                                           |
+| [`0-security-batch1-stale-assertions.md`](#0-security-batch1-stale-assertionsmd)                                     | Fixed                                                                                                                                                                               |
+| [`0-seed-advanced-field.md`](#0-seed-advanced-fieldmd)                                                               | Added / `Tests`                                                                                                                                                                     |
+| [`0-seed-always-random-phase8c.md`](#0-seed-always-random-phase8cmd)                                                 | Changed / `Tests`                                                                                                                                                                   |
+| [`0-seed-icon-ghost-tokens.md`](#0-seed-icon-ghost-tokensmd)                                                         | Fixed                                                                                                                                                                               |
+| [`0-seed-io-stale-assertions.md`](#0-seed-io-stale-assertionsmd)                                                     | Fixed                                                                                                                                                                               |
+| [`0-select-item-group-and-dropdown-group.md`](#0-select-item-group-and-dropdown-groupmd)                             | Fixed                                                                                                                                                                               |
+| [`0-select-menu-a11y-and-p76-hardgate.md`](#0-select-menu-a11y-and-p76-hardgatemd)                                   | Added / Fixed / Changed / `自查`                                                                                                                                                    |
+| [`0-select-menu-batch1.md`](#0-select-menu-batch1md)                                                                 | Fixed                                                                                                                                                                               |
+| [`0-select-menu-batch2.md`](#0-select-menu-batch2md)                                                                 | Fixed / `剩余 5 处留下一批`                                                                                                                                                         |
+| [`0-select-menu-batch3.md`](#0-select-menu-batch3md)                                                                 | Fixed / `剩余 3 处留下一批`                                                                                                                                                         |
+| [`0-select-menu-batch4.md`](#0-select-menu-batch4md)                                                                 | Fixed / `剩余 1 处留下一批`                                                                                                                                                         |
+| [`0-select-menu-to-base-ui.md`](#0-select-menu-to-base-uimd)                                                         | Changed                                                                                                                                                                             |
+| [`0-separator-p73-hardgate.md`](#0-separator-p73-hardgatemd)                                                         | Added / Fixed                                                                                                                                                                       |
+| [`0-setting-reveal-root-failclosed.md`](#0-setting-reveal-root-failclosedmd)                                         | Fixed / `Tests`                                                                                                                                                                     |
+| [`0-settings-appearance-layout-fix.md`](#0-settings-appearance-layout-fixmd)                                         | Fixed / `Affected`                                                                                                                                                                  |
+| [`0-settings-appearance-steps.md`](#0-settings-appearance-stepsmd)                                                   | Added / `Notes` / `Tests`                                                                                                                                                           |
+| [`0-settings-as-view.md`](#0-settings-as-viewmd)                                                                     | Changed / Removed / `Tests` / `本刀顺带处理的、与「设置是不是浮层」无关的两件事` / `Notes`                                                                                          |
+| [`0-settings-card-to-ui.md`](#0-settings-card-to-uimd)                                                               | Added / Changed / `自查`                                                                                                                                                            |
+| [`0-settings-startup-log-sessions.md`](#0-settings-startup-log-sessionsmd)                                           | Added                                                                                                                                                                               |
+| [`0-sheet-portal-missing.md`](#0-sheet-portal-missingmd)                                                             | Fixed                                                                                                                                                                               |
+| [`0-shell-devtools-launcher.md`](#0-shell-devtools-launchermd)                                                       | Added / `Docs`                                                                                                                                                                      |
+| [`0-shell-sidebar-title-bar-clearance.md`](#0-shell-sidebar-title-bar-clearancemd)                                   | Fixed / `Notes`                                                                                                                                                                     |
+| [`0-shell-splash-webview-fallback.md`](#0-shell-splash-webview-fallbackmd)                                           | Fixed                                                                                                                                                                               |
+| [`0-shot-review-ui-phase8b.md`](#0-shot-review-ui-phase8bmd)                                                         | Added / `Tests`                                                                                                                                                                     |
+| [`0-shot-studio-effect-deps.md`](#0-shot-studio-effect-depsmd)                                                       | Fixed                                                                                                                                                                               |
+| [`0-sidebar-footer-statusbar-clearance.md`](#0-sidebar-footer-statusbar-clearancemd)                                 | Fixed                                                                                                                                                                               |
+| [`0-sidebar-primitive.md`](#0-sidebar-primitivemd)                                                                   | Added / Changed                                                                                                                                                                     |
+| [`0-sidebar-projects-inline.md`](#0-sidebar-projects-inlinemd)                                                       | Fixed                                                                                                                                                                               |
+| [`0-sidebar-projects-nav-restructure.md`](#0-sidebar-projects-nav-restructuremd)                                     | Changed / `Tests`                                                                                                                                                                   |
+| [`0-single-dispatch-pull-4b3.md`](#0-single-dispatch-pull-4b3md)                                                     | Changed                                                                                                                                                                             |
+| [`0-single-schema-sync.md`](#0-single-schema-syncmd)                                                                 | Fixed                                                                                                                                                                               |
+| [`0-size-card-single.md`](#0-size-card-singlemd)                                                                     | Changed                                                                                                                                                                             |
+| [`0-size-picker-selected-state-pressed.md`](#0-size-picker-selected-state-pressedmd)                                 | Fixed                                                                                                                                                                               |
+| [`0-size-scene-table-and-multiple.md`](#0-size-scene-table-and-multiplemd)                                           | Changed / Added                                                                                                                                                                     |
+| [`0-size-spec-unified-and-drop-legacy-size.md`](#0-size-spec-unified-and-drop-legacy-sizemd)                         | Changed / Removed / `遗留（有意保留）`                                                                                                                                              |
+| [`0-size-subports-by-author-wiring.md`](#0-size-subports-by-author-wiringmd)                                         | Changed                                                                                                                                                                             |
+| [`0-sleep-dedup-remaining.md`](#0-sleep-dedup-remainingmd)                                                           | Changed                                                                                                                                                                             |
+| [`0-spinner-reexport-removal.md`](#0-spinner-reexport-removalmd)                                                     | Changed / `未做（留作后续 PR）`                                                                                                                                                     |
+| [`0-splash-assets-single-copy-list.md`](#0-splash-assets-single-copy-listmd)                                         | Fixed / Changed                                                                                                                                                                     |
+| [`0-splash-close-exits-app.md`](#0-splash-close-exits-appmd)                                                         | Fixed                                                                                                                                                                               |
+| [`0-splash-flicker-and-text-copy.md`](#0-splash-flicker-and-text-copymd)                                             | Fixed                                                                                                                                                                               |
+| [`0-splash-log-current-session.md`](#0-splash-log-current-sessionmd)                                                 | Fixed                                                                                                                                                                               |
+| [`0-splash-page-auto-minimize.md`](#0-splash-page-auto-minimizemd)                                                   | Fixed                                                                                                                                                                               |
+| [`0-splash-window-nudge-and-main-window-flash.md`](#0-splash-window-nudge-and-main-window-flashmd)                   | Fixed                                                                                                                                                                               |
+| [`0-split-log-panel.md`](#0-split-log-panelmd)                                                                       | Changed                                                                                                                                                                             |
+| [`0-split-log-store.md`](#0-split-log-storemd)                                                                       | Changed                                                                                                                                                                             |
+| [`0-split-use-settings-page-ollama.md`](#0-split-use-settings-page-ollamamd)                                         | Changed / Added                                                                                                                                                                     |
+| [`0-split-use-settings-page-sub-hooks.md`](#0-split-use-settings-page-sub-hooksmd)                                   | Changed                                                                                                                                                                             |
+| [`0-split-use-settings-page-types.md`](#0-split-use-settings-page-typesmd)                                           | Changed / Fixed                                                                                                                                                                     |
+| [`0-split-workflow-detail-raw.md`](#0-split-workflow-detail-rawmd)                                                   | Changed                                                                                                                                                                             |
+| [`0-split-workflow-io.md`](#0-split-workflow-iomd)                                                                   | Changed                                                                                                                                                                             |
+| [`0-split-workflow-param-mapping.md`](#0-split-workflow-param-mappingmd)                                             | Changed                                                                                                                                                                             |
+| [`0-split-workflow-subgraph-parse.md`](#0-split-workflow-subgraph-parsemd)                                           | Changed                                                                                                                                                                             |
+| [`0-sse-db-polling-3c.md`](#0-sse-db-polling-3cmd)                                                                   | Changed / `测试`                                                                                                                                                                    |
+| [`0-sse-poll-projection.md`](#0-sse-poll-projectionmd)                                                               | Fixed                                                                                                                                                                               |
+| [`0-sse-stream-timer-cleanup.md`](#0-sse-stream-timer-cleanupmd)                                                     | Fixed                                                                                                                                                                               |
+| [`0-stale-primitive-assertions.md`](#0-stale-primitive-assertionsmd)                                                 | Fixed                                                                                                                                                                               |
+| [`0-standalone-link-repair.md`](#0-standalone-link-repairmd)                                                         | Fixed                                                                                                                                                                               |
+| [`0-standalone-shape-strip.md`](#0-standalone-shape-stripmd)                                                         | Fixed / Added / `存量与验证`                                                                                                                                                        |
+| [`0-startup-schema-drift-autosync.md`](#0-startup-schema-drift-autosyncmd)                                           | Added / Changed / Fixed                                                                                                                                                             |
+| [`0-status-bar-comfy-offline-hysteresis.md`](#0-status-bar-comfy-offline-hysteresismd)                               | Fixed                                                                                                                                                                               |
+| [`0-status-bar-fixed-width-layout.md`](#0-status-bar-fixed-width-layoutmd)                                           | Changed                                                                                                                                                                             |
+| [`0-statusbar-comfy-queue.md`](#0-statusbar-comfy-queuemd)                                                           | Added                                                                                                                                                                               |
+| [`0-statusbar-logpanel-accessible-name.md`](#0-statusbar-logpanel-accessible-namemd)                                 | Fixed                                                                                                                                                                               |
+| [`0-step-log-dedupe-window.md`](#0-step-log-dedupe-windowmd)                                                         | Fixed                                                                                                                                                                               |
+| [`0-step-log-panel-nodes-subscription.md`](#0-step-log-panel-nodes-subscriptionmd)                                   | Fixed                                                                                                                                                                               |
+| [`0-step-log-panel-row-memo.md`](#0-step-log-panel-row-memomd)                                                       | Fixed                                                                                                                                                                               |
+| [`0-step-log-stream-hook.md`](#0-step-log-stream-hookmd)                                                             | Fixed                                                                                                                                                                               |
+| [`0-storybook-check-junction-and-wdm.md`](#0-storybook-check-junction-and-wdmmd)                                     | Fixed / `Tests`                                                                                                                                                                     |
+| [`0-storybook-relative-import-extensions.md`](#0-storybook-relative-import-extensionsmd)                             | Fixed                                                                                                                                                                               |
+| [`0-storybook-tsc-input-postinstall.md`](#0-storybook-tsc-input-postinstallmd)                                       | Fixed / Changed / `Tests`                                                                                                                                                           |
+| [`0-storybook-tsc-narrow-compile.md`](#0-storybook-tsc-narrow-compilemd)                                             | Fixed                                                                                                                                                                               |
+| [`0-storybook-tsc-stash-same-volume.md`](#0-storybook-tsc-stash-same-volumemd)                                       | Fixed / `Tests`                                                                                                                                                                     |
+| [`0-studio-shell.md`](#0-studio-shellmd)                                                                             | Added / Changed                                                                                                                                                                     |
+| [`0-studio-type-chip.md`](#0-studio-type-chipmd)                                                                     | Added / Changed / Added                                                                                                                                                             |
+| [`0-subgraph-widget-value-box.md`](#0-subgraph-widget-value-boxmd)                                                   | Changed                                                                                                                                                                             |
+| [`0-tab-active-visible-state.md`](#0-tab-active-visible-statemd)                                                     | Fixed / Changed / `Tests` / `Notes`                                                                                                                                                 |
+| [`0-tailwind-source-roots-default-deny.md`](#0-tailwind-source-roots-default-denymd)                                 | Changed / Added / `Docs`                                                                                                                                                            |
+| [`0-task-claimed-at-raw-cli-columns-4b2.md`](#0-task-claimed-at-raw-cli-columns-4b2md)                               | Added                                                                                                                                                                               |
+| [`0-task-list-column-projection.md`](#0-task-list-column-projectionmd)                                               | Fixed                                                                                                                                                                               |
+| [`0-task-list-media-iterative.md`](#0-task-list-media-iterativemd)                                                   | Fixed                                                                                                                                                                               |
+| [`0-task-shot-attribution.md`](#0-task-shot-attributionmd)                                                           | Changed / Added                                                                                                                                                                     |
+| [`0-tauri-crate-align-2-12.md`](#0-tauri-crate-align-2-12md)                                                         | Changed                                                                                                                                                                             |
+| [`0-test-executor-cli-neutralize.md`](#0-test-executor-cli-neutralizemd)                                             | Fixed / `Notes`                                                                                                                                                                     |
+| [`0-tests-a-series-gates-batch2.md`](#0-tests-a-series-gates-batch2md)                                               | Added                                                                                                                                                                               |
+| [`0-tests-api-route-gates.md`](#0-tests-api-route-gatesmd)                                                           | Added                                                                                                                                                                               |
+| [`0-tests-setting-gates-batch3.md`](#0-tests-setting-gates-batch3md)                                                 | Added                                                                                                                                                                               |
+| [`0-text-4xs-tier.md`](#0-text-4xs-tiermd)                                                                           | Added / Changed                                                                                                                                                                     |
+| [`0-text-line-height-pairing.md`](#0-text-line-height-pairingmd)                                                     | Fixed / Added                                                                                                                                                                       |
+| [`0-theme-color-reverse-gates.md`](#0-theme-color-reverse-gatesmd)                                                   | Added                                                                                                                                                                               |
+| [`0-theme-colors-candidate-shadow-rgba.md`](#0-theme-colors-candidate-shadow-rgbamd)                                 | Fixed / Changed                                                                                                                                                                     |
+| [`0-theme-inline-var-and-fallback-gates.md`](#0-theme-inline-var-and-fallback-gatesmd)                               | Added / Changed                                                                                                                                                                     |
+| [`0-theme-token-product-side-e2e.md`](#0-theme-token-product-side-e2emd)                                             | Added / Fixed / `已知缺口（本次只记录、未改）`                                                                                                                                      |
+| [`0-tighten-r5-baselines.md`](#0-tighten-r5-baselinesmd)                                                             | Changed                                                                                                                                                                             |
+| [`0-title-bar-chrome-z-index.md`](#0-title-bar-chrome-z-indexmd)                                                     | Fixed                                                                                                                                                                               |
+| [`0-title-tokens-not-utilities.md`](#0-title-tokens-not-utilitiesmd)                                                 | Changed / Removed / Fixed / Added                                                                                                                                                   |
+| [`0-toggle-group-batch2.md`](#0-toggle-group-batch2md)                                                               | Fixed                                                                                                                                                                               |
+| [`0-toggle-group-batch3.md`](#0-toggle-group-batch3md)                                                               | Fixed / `剩余 1 处留下一批`                                                                                                                                                         |
+| [`0-toggle-group-pressed-layers.md`](#0-toggle-group-pressed-layersmd)                                               | Added / Changed / Fixed                                                                                                                                                             |
+| [`0-toggle-p77-batch1.md`](#0-toggle-p77-batch1md)                                                                   | Fixed                                                                                                                                                                               |
+| [`0-topbar-theme-toggle.md`](#0-topbar-theme-togglemd)                                                               | Added / `Tests`                                                                                                                                                                     |
+| [`0-trace-drop-server-only.md`](#0-trace-drop-server-onlymd)                                                         | Changed                                                                                                                                                                             |
+| [`0-trpc-drop-dev-sleep.md`](#0-trpc-drop-dev-sleepmd)                                                               | Changed                                                                                                                                                                             |
+| [`0-trpc-login-required-parity.md`](#0-trpc-login-required-paritymd)                                                 | Fixed                                                                                                                                                                               |
+| [`0-trpc-surface-executors-e3.md`](#0-trpc-surface-executors-e3md)                                                   | Fixed / Added / Changed                                                                                                                                                             |
+| [`0-trpc-tanstack-integration.md`](#0-trpc-tanstack-integrationmd)                                                   | Changed / Fixed                                                                                                                                                                     |
+| [`0-ts-no-fallthrough.md`](#0-ts-no-fallthroughmd)                                                                   | Added                                                                                                                                                                               |
+| [`0-ts7-pairing-guard.md`](#0-ts7-pairing-guardmd)                                                                   | Added                                                                                                                                                                               |
+| [`0-tsc-annotations-after-squash-merge.md`](#0-tsc-annotations-after-squash-mergemd)                                 | Fixed                                                                                                                                                                               |
+| [`0-tsconfig-strictness.md`](#0-tsconfig-strictnessmd)                                                               | Added / Fixed                                                                                                                                                                       |
+| [`0-tw4-canonical-important-suffix.md`](#0-tw4-canonical-important-suffixmd)                                         | Fixed / Changed / `Verified`                                                                                                                                                        |
+| [`0-tw4-hardgate-path-separator.md`](#0-tw4-hardgate-path-separatormd)                                               | Fixed                                                                                                                                                                               |
+| [`0-typedoc-silent-failure.md`](#0-typedoc-silent-failuremd)                                                         | Fixed / Added / `Tests` / `Chore`                                                                                                                                                   |
+| [`0-typography-10-5px-into-2xs.md`](#0-typography-10-5px-into-2xsmd)                                                 | Changed                                                                                                                                                                             |
+| [`0-typography-tier-name-parity.md`](#0-typography-tier-name-paritymd)                                               | Changed                                                                                                                                                                             |
+| [`0-ui-a11y-status-colors.md`](#0-ui-a11y-status-colorsmd)                                                           | Fixed / Changed                                                                                                                                                                     |
+| [`0-ui-customization-ledger.md`](#0-ui-customization-ledgermd)                                                       | Added / Changed                                                                                                                                                                     |
+| [`0-ui-interaction-tests.md`](#0-ui-interaction-testsmd)                                                             | Added / Fixed / `契约同步` / `验证`                                                                                                                                                 |
+| [`0-ui-primitives-catch-up.md`](#0-ui-primitives-catch-upmd)                                                         | Added / Fixed                                                                                                                                                                       |
+| [`0-ui-primitives-p67-shadcn-baseline.md`](#0-ui-primitives-p67-shadcn-baselinemd)                                   | Added                                                                                                                                                                               |
+| [`0-ui-space-y-to-gap.md`](#0-ui-space-y-to-gapmd)                                                                   | Fixed                                                                                                                                                                               |
+| [`0-untrack-workbuddy-memory.md`](#0-untrack-workbuddy-memorymd)                                                     | Changed                                                                                                                                                                             |
+| [`0-video-default-random-seed-phase8c.md`](#0-video-default-random-seed-phase8cmd)                                   | Changed / Added / `Tests`                                                                                                                                                           |
+| [`0-video-queue-download-entry.md`](#0-video-queue-download-entrymd)                                                 | Fixed                                                                                                                                                                               |
+| [`0-view-container-roster-after-shell-swap.md`](#0-view-container-roster-after-shell-swapmd)                         | Fixed                                                                                                                                                                               |
+| [`0-view-tabstrip-to-top.md`](#0-view-tabstrip-to-topmd)                                                             | Changed                                                                                                                                                                             |
+| [`0-visual-baseline-win32-pairing.md`](#0-visual-baseline-win32-pairingmd)                                           | Fixed                                                                                                                                                                               |
+| [`0-vitest-budget-449-files.md`](#0-vitest-budget-449-filesmd)                                                       | Fixed                                                                                                                                                                               |
+| [`0-vitest-full-suite-green-on-windows.md`](#0-vitest-full-suite-green-on-windowsmd)                                 | Fixed                                                                                                                                                                               |
+| [`0-vitest-timeout-budget.md`](#0-vitest-timeout-budgetmd)                                                           | Changed                                                                                                                                                                             |
+| [`0-void-call-site-audit.md`](#0-void-call-site-auditmd)                                                             | Fixed                                                                                                                                                                               |
+| [`0-void-floats-gate.md`](#0-void-floats-gatemd)                                                                     | Added / Changed                                                                                                                                                                     |
+| [`0-wflib-comfy-cli-raw-output.md`](#0-wflib-comfy-cli-raw-outputmd)                                                 | Added                                                                                                                                                                               |
+| [`0-wflib-run-log-per-tab.md`](#0-wflib-run-log-per-tabmd)                                                           | Changed                                                                                                                                                                             |
+| [`0-wflib-use-tab-modes-and-uploads.md`](#0-wflib-use-tab-modes-and-uploadsmd)                                       | Fixed                                                                                                                                                                               |
+| [`0-wh-to-size-batch2.md`](#0-wh-to-size-batch2md)                                                                   | Fixed                                                                                                                                                                               |
+| [`0-wh-to-size-batch3.md`](#0-wh-to-size-batch3md)                                                                   | Fixed                                                                                                                                                                               |
+| [`0-wh-to-size-batch4.md`](#0-wh-to-size-batch4md)                                                                   | Fixed                                                                                                                                                                               |
+| [`0-wh-to-size-batch5.md`](#0-wh-to-size-batch5md)                                                                   | Fixed                                                                                                                                                                               |
+| [`0-wh-to-size-batch7-and-p80-hardgate.md`](#0-wh-to-size-batch7-and-p80-hardgatemd)                                 | Fixed / Changed                                                                                                                                                                     |
+| [`0-wh-to-size-first-batch.md`](#0-wh-to-size-first-batchmd)                                                         | Fixed                                                                                                                                                                               |
+| [`0-wh-to-size-p80-gate.md`](#0-wh-to-size-p80-gatemd)                                                               | Added                                                                                                                                                                               |
+| [`0-which-command-memo.md`](#0-which-command-memomd)                                                                 | Fixed                                                                                                                                                                               |
+| [`0-win-job-orphan-reap.md`](#0-win-job-orphan-reapmd)                                                               | Fixed                                                                                                                                                                               |
+| [`0-win-job-shell-inline.md`](#0-win-job-shell-inlinemd)                                                             | Fixed                                                                                                                                                                               |
+| [`0-win32-gate-fixture-and-pixel-pending.md`](#0-win32-gate-fixture-and-pixel-pendingmd)                             | Fixed                                                                                                                                                                               |
+| [`0-win32-shell-gate-cargo-fixture.md`](#0-win32-shell-gate-cargo-fixturemd)                                         | Fixed                                                                                                                                                                               |
+| [`0-windows-only-test-failures.md`](#0-windows-only-test-failuresmd)                                                 | Fixed                                                                                                                                                                               |
+| [`0-wire-drop-failure-reason.md`](#0-wire-drop-failure-reasonmd)                                                     | Added                                                                                                                                                                               |
+| [`0-wire-drop-type-gate.md`](#0-wire-drop-type-gatemd)                                                               | Fixed                                                                                                                                                                               |
+| [`0-wmtt-tag-index.md`](#0-wmtt-tag-indexmd)                                                                         | Fixed                                                                                                                                                                               |
+| [`0-workflow-autosync-setting.md`](#0-workflow-autosync-settingmd)                                                   | Added                                                                                                                                                                               |
+| [`0-workflow-canvas-io-isolation-guard-rename.md`](#0-workflow-canvas-io-isolation-guard-renamemd)                   | Changed                                                                                                                                                                             |
+| [`0-workflow-detail-modes-rename.md`](#0-workflow-detail-modes-renamemd)                                             | Changed                                                                                                                                                                             |
+| [`0-workflow-detail-tabs-and-runlog.md`](#0-workflow-detail-tabs-and-runlogmd)                                       | Added / Fixed                                                                                                                                                                       |
+| [`0-workflow-disk-sync-manual-only.md`](#0-workflow-disk-sync-manual-onlymd)                                         | Fixed                                                                                                                                                                               |
+| [`0-workflow-editor-commercial-hardening.md`](#0-workflow-editor-commercial-hardeningmd)                             | Changed                                                                                                                                                                             |
+| [`0-workflow-encapsulation-view.md`](#0-workflow-encapsulation-viewmd)                                               | Changed                                                                                                                                                                             |
+| [`0-workflow-header-title-assertion.md`](#0-workflow-header-title-assertionmd)                                       | Fixed                                                                                                                                                                               |
+| [`0-workflow-import-file-picker.md`](#0-workflow-import-file-pickermd)                                               | Added                                                                                                                                                                               |
+| [`0-workflow-io-param-union.md`](#0-workflow-io-param-unionmd)                                                       | Changed                                                                                                                                                                             |
+| [`0-workflow-io-typeless-fallback.md`](#0-workflow-io-typeless-fallbackmd)                                           | Changed                                                                                                                                                                             |
+| [`0-workflow-json-modal-double-close.md`](#0-workflow-json-modal-double-closemd)                                     | Fixed                                                                                                                                                                               |
+| [`0-workflow-library-header-buttons-unify.md`](#0-workflow-library-header-buttons-unifymd)                           | Changed                                                                                                                                                                             |
+| [`0-workflow-library-tab-isolation-and-dual-mode.md`](#0-workflow-library-tab-isolation-and-dual-modemd)             | Added / Fixed                                                                                                                                                                       |
+| [`0-workflow-list-scan-timeout.md`](#0-workflow-list-scan-timeoutmd)                                                 | Fixed                                                                                                                                                                               |
+| [`0-workflow-persistence-hardening.md`](#0-workflow-persistence-hardeningmd)                                         | Fixed                                                                                                                                                                               |
+| [`0-workflow-preview-failure-ux.md`](#0-workflow-preview-failure-uxmd)                                               | Fixed                                                                                                                                                                               |
+| [`0-workflow-scan-async.md`](#0-workflow-scan-asyncmd)                                                               | Fixed                                                                                                                                                                               |
+| [`0-workflow-stores-api-hook-naming.md`](#0-workflow-stores-api-hook-namingmd)                                       | Fixed                                                                                                                                                                               |
+| [`0-workflow-types-hygiene.md`](#0-workflow-types-hygienemd)                                                         | Changed                                                                                                                                                                             |
+| [`0-workshop-cancel-generation.md`](#0-workshop-cancel-generationmd)                                                 | Added                                                                                                                                                                               |
+| [`0-workshop-generation-logs-persist.md`](#0-workshop-generation-logs-persistmd)                                     | Added                                                                                                                                                                               |
+| [`0-workshop-header-ssr-document.md`](#0-workshop-header-ssr-documentmd)                                             | Fixed                                                                                                                                                                               |
+| [`0-workshop-heading-tiers.md`](#0-workshop-heading-tiersmd)                                                         | Changed / Added                                                                                                                                                                     |
+| [`0-workshop-health-segments.md`](#0-workshop-health-segmentsmd)                                                     | Changed                                                                                                                                                                             |
+| [`0-workshop-health-single-source.md`](#0-workshop-health-single-sourcemd)                                           | Changed                                                                                                                                                                             |
+| [`0-workshop-index-dot.md`](#0-workshop-index-dotmd)                                                                 | Added / Changed / Added                                                                                                                                                             |
+| [`0-workshop-mode-contract-registry.md`](#0-workshop-mode-contract-registrymd)                                       | Added                                                                                                                                                                               |
+| [`0-workshop-model-mode-adapters.md`](#0-workshop-model-mode-adaptersmd)                                             | Added                                                                                                                                                                               |
+| [`0-workshop-ollama-local-model.md`](#0-workshop-ollama-local-modelmd)                                               | Fixed                                                                                                                                                                               |
+| [`0-workshop-pipeline-flow-gaps.md`](#0-workshop-pipeline-flow-gapsmd)                                               | Fixed                                                                                                                                                                               |
+| [`0-workshop-pipeline-stale-guard.md`](#0-workshop-pipeline-stale-guardmd)                                           | Fixed                                                                                                                                                                               |
+| [`0-workshop-portrait-reference-clip-resume.md`](#0-workshop-portrait-reference-clip-resumemd)                       | Added / Fixed                                                                                                                                                                       |
+| [`0-workshop-real-counts.md`](#0-workshop-real-countsmd)                                                             | Fixed                                                                                                                                                                               |
+| [`0-workshop-script-model-channel.md`](#0-workshop-script-model-channelmd)                                           | Added                                                                                                                                                                               |
+| [`0-workshop-shot-filmstrip.md`](#0-workshop-shot-filmstripmd)                                                       | Added / Changed / `Tests`                                                                                                                                                           |
+| [`0-workshop-stage-rail.md`](#0-workshop-stage-railmd)                                                               | Changed                                                                                                                                                                             |
+| [`0-workspace-view-frame.md`](#0-workspace-view-framemd)                                                             | Changed / `刻意没做的两处（不是漏了）` / `Tests`                                                                                                                                    |
+| [`0-workspace-view-tabs-strip.md`](#0-workspace-view-tabs-stripmd)                                                   | Added / Changed / `Tests`                                                                                                                                                           |
+| [`1136-p82-attr-parser.md`](#1136-p82-attr-parsermd)                                                                 | Fixed / Added                                                                                                                                                                       |
+| [`1164-comfy-cli-utf8.md`](#1164-comfy-cli-utf8md)                                                                   | Fixed / `Tests` / `Docs`                                                                                                                                                            |
+| [`1169-dead-exports-mjs-consumers.md`](#1169-dead-exports-mjs-consumersmd)                                           | Fixed                                                                                                                                                                               |
+| [`1169-executor-host-runtime-bundled.md`](#1169-executor-host-runtime-bundledmd)                                     | Added                                                                                                                                                                               |
+| [`1169-standalone-host-scope-wording.md`](#1169-standalone-host-scope-wordingmd)                                     | Changed                                                                                                                                                                             |
+| [`1172-merge-master-conflict-resolution.md`](#1172-merge-master-conflict-resolutionmd)                               | Fixed                                                                                                                                                                               |
+| [`1182-second-instance-discipline.md`](#1182-second-instance-disciplinemd)                                           | Fixed / Changed                                                                                                                                                                     |
+| [`1182-tsc-artifact-hint.md`](#1182-tsc-artifact-hintmd)                                                             | Added                                                                                                                                                                               |
+| [`1192-strip-comments-single-source.md`](#1192-strip-comments-single-sourcemd)                                       | Added / `Tests` / `Docs`                                                                                                                                                            |
+| [`1202-node-class-name.md`](#1202-node-class-namemd)                                                                 | Fixed / Changed / `Docs` / `Tests`                                                                                                                                                  |
+| [`1204-reaper-queued-only-dead-letter.md`](#1204-reaper-queued-only-dead-lettermd)                                   | Fixed / Changed                                                                                                                                                                     |
+| [`1206-wait-hint-survives-claim.md`](#1206-wait-hint-survives-claimmd)                                               | Fixed                                                                                                                                                                               |
+| [`1216-host-node-env-production.md`](#1216-host-node-env-productionmd)                                               | Fixed                                                                                                                                                                               |
+| [`1216-payload-secret-leak.md`](#1216-payload-secret-leakmd)                                                         | Security                                                                                                                                                                            |
+| [`1216-standalone-host-half.md`](#1216-standalone-host-halfmd)                                                       | Added                                                                                                                                                                               |
+| [`1216-standalone-payload-wired.md`](#1216-standalone-payload-wiredmd)                                               | Fixed                                                                                                                                                                               |
+| [`1216-standalone-runtime-entry.md`](#1216-standalone-runtime-entrymd)                                               | Added                                                                                                                                                                               |
+| [`1217-standalone-toplevel-default-deny.md`](#1217-standalone-toplevel-default-denymd)                               | Fixed                                                                                                                                                                               |
+| [`1229-doc-check-gitignored-runtime-artifact.md`](#1229-doc-check-gitignored-runtime-artifactmd)                     | Fixed                                                                                                                                                                               |
+| [`1229-remove-dead-cnb-yml.md`](#1229-remove-dead-cnb-ymlmd)                                                         | Removed / Changed                                                                                                                                                                   |
+| [`1239-comfy-cli-python-setting.md`](#1239-comfy-cli-python-settingmd)                                               | Added / Fixed                                                                                                                                                                       |
+| [`1244-shell-tabs-jsdom-contracts.md`](#1244-shell-tabs-jsdom-contractsmd)                                           | Changed                                                                                                                                                                             |
+| [`1247-resources-static-placeholder.md`](#1247-resources-static-placeholdermd)                                       | Fixed / `Tests`                                                                                                                                                                     |
+| [`1250-terminal-write-retry.md`](#1250-terminal-write-retrymd)                                                       | Fixed / Changed / `Tests` / `Docs`                                                                                                                                                  |
+| [`1255-film-stays-in-next.md`](#1255-film-stays-in-nextmd)                                                           | Changed / `Docs`                                                                                                                                                                    |
+| [`1257-film-compose-split.md`](#1257-film-compose-splitmd)                                                           | Changed / `Docs` / `Tests`                                                                                                                                                          |
+| [`1262-write-failure-cause-visibility.md`](#1262-write-failure-cause-visibilitymd)                                   | Fixed / `Tests` / `Docs`                                                                                                                                                            |
+| [`1267-log-panel-e2e-races.md`](#1267-log-panel-e2e-racesmd)                                                         | Fixed                                                                                                                                                                               |
+| [`1267-nav-first-frame-reconcile.md`](#1267-nav-first-frame-reconcilemd)                                             | Fixed                                                                                                                                                                               |
+| [`1267-visual-linux-baseline.md`](#1267-visual-linux-baselinemd)                                                     | Added / Fixed                                                                                                                                                                       |
+| [`1278-cached-round-visibility.md`](#1278-cached-round-visibilitymd)                                                 | Added                                                                                                                                                                               |
+| [`1282-daily-tracks-full-coverage-artifact.md`](#1282-daily-tracks-full-coverage-artifactmd)                         | Added / `Fixed（顺手接出来的两处静默失效）` / `Added（接线）` / `Tests` / `Docs` / `说明`                                                                                           |
+| [`1282-dep-audit-new-advisories.md`](#1282-dep-audit-new-advisoriesmd)                                               | Fixed                                                                                                                                                                               |
+| [`1282-e2e-daily-self-cert.md`](#1282-e2e-daily-self-certmd)                                                         | Added                                                                                                                                                                               |
+| [`1282-global-setup-cleanup-and-stale-gates.md`](#1282-global-setup-cleanup-and-stale-gatesmd)                       | Fixed / `Docs`                                                                                                                                                                      |
+| [`1282-known-failed-registration-stale.md`](#1282-known-failed-registration-stalemd)                                 | Fixed / Added / `Tests` / `Docs`                                                                                                                                                    |
+| [`1282-known-failed-selftest-executor.md`](#1282-known-failed-selftest-executormd)                                   | Fixed                                                                                                                                                                               |
+| [`1282-local-baseline-preflight.md`](#1282-local-baseline-preflightmd)                                               | Fixed / Added / Changed                                                                                                                                                             |
+| [`1282-log-origin-count-reconcile.md`](#1282-log-origin-count-reconcilemd)                                           | Fixed / `Tests` / `Docs`                                                                                                                                                            |
+| [`1282-pragma-race-spawn-einval.md`](#1282-pragma-race-spawn-einvalmd)                                               | Fixed / `Tests`                                                                                                                                                                     |
+| [`1282-sqlite-pragma-boot-retry.md`](#1282-sqlite-pragma-boot-retrymd)                                               | Fixed / Changed / `Tests` / `Docs`                                                                                                                                                  |
+| [`1282-stale-linux-baselines.md`](#1282-stale-linux-baselinesmd)                                                     | Fixed                                                                                                                                                                               |
+| [`1282-visual-baseline-freshness.md`](#1282-visual-baseline-freshnessmd)                                             | Fixed / Added / Removed / `Tests` / `Docs`                                                                                                                                          |
+| [`1282-visual-layer-commit-gate.md`](#1282-visual-layer-commit-gatemd)                                               | Added / Fixed / `Docs`                                                                                                                                                              |
+| [`1282-visual-on-demand-channel.md`](#1282-visual-on-demand-channelmd)                                               | Added / Fixed / `Tests`                                                                                                                                                             |
+| [`1283-drop-sidebar-app-name.md`](#1283-drop-sidebar-app-namemd)                                                     | Changed                                                                                                                                                                             |
+| [`1288-workshop-script-tool-cleanup.md`](#1288-workshop-script-tool-cleanupmd)                                       | Removed / Changed                                                                                                                                                                   |
+| [`1290-splash-log-scroll-follow.md`](#1290-splash-log-scroll-followmd)                                               | Fixed                                                                                                                                                                               |
+| [`1291-sidebar-state-contrast.md`](#1291-sidebar-state-contrastmd)                                                   | Fixed / `Tests` / `Docs`                                                                                                                                                            |
+| [`1293-project-home.md`](#1293-project-homemd)                                                                       | Added / Changed                                                                                                                                                                     |
+| [`1295-agent-fab-draggable.md`](#1295-agent-fab-draggablemd)                                                         | Added                                                                                                                                                                               |
+| [`1295-tooltip-edge-padding.md`](#1295-tooltip-edge-paddingmd)                                                       | Fixed                                                                                                                                                                               |
+| [`1296-global-model-adapter-mode-contract-entries.md`](#1296-global-model-adapter-mode-contract-entriesmd)           | Changed                                                                                                                                                                             |
+| [`1299-resource-library-tab.md`](#1299-resource-library-tabmd)                                                       | Added / `Tests`                                                                                                                                                                     |
+| [`1302-merge-master-conflict-resolution.md`](#1302-merge-master-conflict-resolutionmd)                               | Fixed / Changed                                                                                                                                                                     |
+| [`1315-ws-frame-observability.md`](#1315-ws-frame-observabilitymd)                                                   | Added                                                                                                                                                                               |
+| [`1319-deps-batch-1-patch-minor.md`](#1319-deps-batch-1-patch-minormd)                                               | Changed / Fixed                                                                                                                                                                     |
+| [`1319-deps-batch-2-esbuild-prettier.md`](#1319-deps-batch-2-esbuild-prettiermd)                                     | Changed / Security / Fixed                                                                                                                                                          |
+| [`1326-comment-language-run-mjs.md`](#1326-comment-language-run-mjsmd)                                               | Fixed                                                                                                                                                                               |
+| [`1326-log-diagnostics-package.md`](#1326-log-diagnostics-packagemd)                                                 | Added / `Notes` / `Tests`                                                                                                                                                           |
+| [`1326-log-remove-legacy-archive.md`](#1326-log-remove-legacy-archivemd)                                             | Removed / `Notes`                                                                                                                                                                   |
+| [`1326-log-run-layout-foundation.md`](#1326-log-run-layout-foundationmd)                                             | Added / `Tests` / `Docs`                                                                                                                                                            |
+| [`1326-log-spec-section4-rewrite.md`](#1326-log-spec-section4-rewritemd)                                             | Changed                                                                                                                                                                             |
+| [`1326-log-writers-current.md`](#1326-log-writers-currentmd)                                                         | Changed / `Tests` / `Docs`                                                                                                                                                          |
+| [`1326-run-packs-cross-archive.md`](#1326-run-packs-cross-archivemd)                                                 | Added / Fixed / `Tests` / `Notes`                                                                                                                                                   |
+| [`1326-run-scoped-startup-log.md`](#1326-run-scoped-startup-logmd)                                                   | Fixed / Removed / `Notes` / `Tests`                                                                                                                                                 |
+| [`1326-runtime-log-per-session-files.md`](#1326-runtime-log-per-session-filesmd)                                     | Changed / Removed / Fixed / `Tests` / `Notes`                                                                                                                                       |
+| [`1327-console-as-view.md`](#1327-console-as-viewmd)                                                                 | Changed / Fixed                                                                                                                                                                     |
+| [`1327-console-panel.md`](#1327-console-panelmd)                                                                     | Added / `Docs` / `Tests` / `Gates`                                                                                                                                                  |
+| [`1327-console-spawn-resolve.md`](#1327-console-spawn-resolvemd)                                                     | Fixed / `Tests` / `Docs` / `Gates`                                                                                                                                                  |
+| [`1327-nav-overlay-console-list.md`](#1327-nav-overlay-console-listmd)                                               | Fixed                                                                                                                                                                               |
+| [`1329-docs-api-freshness-gate.md`](#1329-docs-api-freshness-gatemd)                                                 | Fixed / Added / `Tests` / `Chore`                                                                                                                                                   |
+| [`1329-markdown-to-marked-dompurify.md`](#1329-markdown-to-marked-dompurifymd)                                       | Changed / `Tests` / `Chore`                                                                                                                                                         |
+| [`1331-dependency-audit-gate.md`](#1331-dependency-audit-gatemd)                                                     | Added / Fixed / Changed                                                                                                                                                             |
+| [`1336-theme-compile-pinned-sources.md`](#1336-theme-compile-pinned-sourcesmd)                                       | Fixed / Changed / Added / `Verified`                                                                                                                                                |
+| [`1337-pragma-race-control-shape.md`](#1337-pragma-race-control-shapemd)                                             | Fixed / Added / Changed                                                                                                                                                             |
+| [`1338-ps-dependency-precheck-single-source.md`](#1338-ps-dependency-precheck-single-sourcemd)                       | Fixed / Added / `Verified`                                                                                                                                                          |
+| [`1345-ps-gate-noexec.md`](#1345-ps-gate-noexecmd)                                                                   | Fixed / Changed / `Verified`                                                                                                                                                        |
+| [`1348-artifact-layout-ps1-path-posix.md`](#1348-artifact-layout-ps1-path-posixmd)                                   | Fixed                                                                                                                                                                               |
+| [`1350-invoke-logged-verdict.md`](#1350-invoke-logged-verdictmd)                                                     | Fixed / Added / `Verified`                                                                                                                                                          |
+| [`1351-comfyui-liveness-event-driven.md`](#1351-comfyui-liveness-event-drivenmd)                                     | Changed / Added / Fixed                                                                                                                                                             |
+| [`1356-shell-gate-verdict-executor.md`](#1356-shell-gate-verdict-executormd)                                         | Added / Fixed / `Verified`                                                                                                                                                          |
+| [`1358-artifact-layout-ps1-root-segments.md`](#1358-artifact-layout-ps1-root-segmentsmd)                             | Fixed                                                                                                                                                                               |
+| [`1359-ui-logic-update-backdoor.md`](#1359-ui-logic-update-backdoormd)                                               | Fixed / Added / `Verified`                                                                                                                                                          |
+| [`1364-session-marker-self-explaining.md`](#1364-session-marker-self-explainingmd)                                   | Fixed                                                                                                                                                                               |
+| [`1365-app-service-transcript-latest.md`](#1365-app-service-transcript-latestmd)                                     | Fixed / `Tests` / `Docs`                                                                                                                                                            |
+| [`1365-log-path-click-to-reveal.md`](#1365-log-path-click-to-revealmd)                                               | Added / `Tests` / `Docs`                                                                                                                                                            |
+| [`1365-orchestrator-log-single-prefix.md`](#1365-orchestrator-log-single-prefixmd)                                   | Fixed / `Tests` / `Docs`                                                                                                                                                            |
+| [`1371-doccheck-in-hook.md`](#1371-doccheck-in-hookmd)                                                               | Changed / Added / `Verified`                                                                                                                                                        |
+| [`1374-step-index-to-labels.md`](#1374-step-index-to-labelsmd)                                                       | Changed / Added / Fixed / `Verified`                                                                                                                                                |
+| [`1376-merge-master-conflict-resolution.md`](#1376-merge-master-conflict-resolutionmd)                               | Fixed                                                                                                                                                                               |
+| [`1377-anchored-overlay-title-bar.md`](#1377-anchored-overlay-title-barmd)                                           | Fixed                                                                                                                                                                               |
+| [`1381-canvas-frame-fit.md`](#1381-canvas-frame-fitmd)                                                               | Fixed / `Tests` / `Docs`                                                                                                                                                            |
+| [`1381-dep-audit-handlebars-critical.md`](#1381-dep-audit-handlebars-criticalmd)                                     | Fixed                                                                                                                                                                               |
+| [`1381-flow-canvas-handle-ids.md`](#1381-flow-canvas-handle-idsmd)                                                   | Fixed / Changed                                                                                                                                                                     |
+| [`1381-gate-hint-conditional-paths.md`](#1381-gate-hint-conditional-pathsmd)                                         | Fixed                                                                                                                                                                               |
+| [`1381-gate-readouts-and-deferred-ledger.md`](#1381-gate-readouts-and-deferred-ledgermd)                             | Fixed / `Docs` / `Fixed（story 场景：两处只有摆到画布上才看得出的错）`                                                                                                              |
+| [`1381-pixel-gate-stays-on-demand.md`](#1381-pixel-gate-stays-on-demandmd)                                           | Fixed                                                                                                                                                                               |
+| [`1381-restore-ad81a912-11-and-entry-list.md`](#1381-restore-ad81a912-11-and-entry-listmd)                           | Fixed / `Docs`                                                                                                                                                                      |
+| [`1381-storybook-coverage.md`](#1381-storybook-coveragemd)                                                           | Changed / Added / Fixed / `Documentation`                                                                                                                                           |
+| [`1381-storybook-data-sources.md`](#1381-storybook-data-sourcesmd)                                                   | Added / Fixed / `Tests` / `Docs`                                                                                                                                                    |
+| [`1381-storybook-full-coverage.md`](#1381-storybook-full-coveragemd)                                                 | Added / Changed / Fixed / `Documentation`                                                                                                                                           |
+| [`1381-storybook-message-center-layer.md`](#1381-storybook-message-center-layermd)                                   | Added / Fixed / `Docs`                                                                                                                                                              |
+| [`1381-storybook-scene-density.md`](#1381-storybook-scene-densitymd)                                                 | Added                                                                                                                                                                               |
+| [`1381-storybook-story-enum-source.md`](#1381-storybook-story-enum-sourcemd)                                         | Added / Fixed                                                                                                                                                                       |
+| [`1381-storybook-surface.md`](#1381-storybook-surfacemd)                                                             | Added / Fixed / `Documentation`                                                                                                                                                     |
+| [`1381-storybook-three-injections.md`](#1381-storybook-three-injectionsmd)                                           | Added / Fixed / `Tests` / `Docs`                                                                                                                                                    |
+| [`1381-storybook.md`](#1381-storybookmd)                                                                             | Added / `Tests` / `Docs`                                                                                                                                                            |
+| [`1381-studio-logs-story-batch.md`](#1381-studio-logs-story-batchmd)                                                 | Added / Fixed / `Tests`                                                                                                                                                             |
+| [`1381-studio-workshop-stories.md`](#1381-studio-workshop-storiesmd)                                                 | Added / Fixed / `Docs`                                                                                                                                                              |
+| [`1381-theme-token-snapshot-gradient-brand.md`](#1381-theme-token-snapshot-gradient-brandmd)                         | Fixed                                                                                                                                                                               |
+| [`1381-visual-canvas-overlay-baselines.md`](#1381-visual-canvas-overlay-baselinesmd)                                 | Added / Fixed / `Docs`                                                                                                                                                              |
+| [`1381-visual-division.md`](#1381-visual-divisionmd)                                                                 | Added / Fixed / `Docs`                                                                                                                                                              |
+| [`1381-win32-baseline-recording-flow.md`](#1381-win32-baseline-recording-flowmd)                                     | Added / `Docs`                                                                                                                                                                      |
+| [`1384-topbar-app-menu-trigger-swallowed.md`](#1384-topbar-app-menu-trigger-swallowedmd)                             | Fixed                                                                                                                                                                               |
+| [`1393-wide-fallback-premise.md`](#1393-wide-fallback-premisemd)                                                     | Fixed / Changed / Added / `Verified`                                                                                                                                                |
+| [`1399-eslint-cache-fingerprint.md`](#1399-eslint-cache-fingerprintmd)                                               | Fixed / Added / `Verified`                                                                                                                                                          |
+| [`1404-r5-strict-in-hook.md`](#1404-r5-strict-in-hookmd)                                                             | Changed / Added / Fixed                                                                                                                                                             |
+| [`1407-no-step-count-or-copy.md`](#1407-no-step-count-or-copymd)                                                     | Changed / Added                                                                                                                                                                     |
+| [`1409-storybook-tsc-generated-input.md`](#1409-storybook-tsc-generated-inputmd)                                     | Fixed / `Tests`                                                                                                                                                                     |
+| [`1421-comment-history-and-stale-use-client.md`](#1421-comment-history-and-stale-use-clientmd)                       | Removed                                                                                                                                                                             |
+| [`1423-page-name-single-source.md`](#1423-page-name-single-sourcemd)                                                 | Changed / `Tests` / `Docs`                                                                                                                                                          |
+| [`1423-redesign-adapters-contract.md`](#1423-redesign-adapters-contractmd)                                           | Changed / Fixed / `Tests` / `Docs`                                                                                                                                                  |
+| [`1423-settings-page-shell-redesign.md`](#1423-settings-page-shell-redesignmd)                                       | Changed / `Tests`                                                                                                                                                                   |
+| [`1436-doc-numbers-without-judge.md`](#1436-doc-numbers-without-judgemd)                                             | Fixed / Fixed                                                                                                                                                                       |
+| [`1436-exhaustive-deps-reason-comments.md`](#1436-exhaustive-deps-reason-commentsmd)                                 | Fixed                                                                                                                                                                               |
+| [`1436-master-baseline-red-fixes.md`](#1436-master-baseline-red-fixesmd)                                             | Fixed                                                                                                                                                                               |
+| [`1436-model-row-dead-field-and-cast.md`](#1436-model-row-dead-field-and-castmd)                                     | Fixed                                                                                                                                                                               |
+| [`1436-outdated-practices-sweep.md`](#1436-outdated-practices-sweepmd)                                               | Fixed / Changed                                                                                                                                                                     |
+| [`1436-stale-dev-toolbox-and-migration-script.md`](#1436-stale-dev-toolbox-and-migration-scriptmd)                   | Removed / Fixed                                                                                                                                                                     |
+| [`1436-zod4-deprecated-format-aliases.md`](#1436-zod4-deprecated-format-aliasesmd)                                   | Changed                                                                                                                                                                             |
+| [`1437-animation-beyond-the-eight.md`](#1437-animation-beyond-the-eightmd)                                           | Added / Changed                                                                                                                                                                     |
+| [`1437-animation-layout-adjudication.md`](#1437-animation-layout-adjudicationmd)                                     | Changed                                                                                                                                                                             |
+| [`1442-e2e-trpc-jsonl-stub.md`](#1442-e2e-trpc-jsonl-stubmd)                                                         | Fixed / Added / Changed                                                                                                                                                             |
+| [`1444-gate-executors-stale-count.md`](#1444-gate-executors-stale-countmd)                                           | Fixed / `Docs`                                                                                                                                                                      |
+| [`1444-gate-scan-surface-and-doc-numbers.md`](#1444-gate-scan-surface-and-doc-numbersmd)                             | Fixed / `Docs` / `Tests`                                                                                                                                                            |
+| [`1444-storybook-surface-false-positives.md`](#1444-storybook-surface-false-positivesmd)                             | Fixed / Changed / `Docs`                                                                                                                                                            |
+| [`1445-deps-better-sqlite3-13.md`](#1445-deps-better-sqlite3-13md)                                                   | Changed / Fixed                                                                                                                                                                     |
+| [`1445-deps-eslint.md`](#1445-deps-eslintmd)                                                                         | Changed                                                                                                                                                                             |
+| [`1445-deps-msw-3.md`](#1445-deps-msw-3md)                                                                           | Changed / Fixed                                                                                                                                                                     |
+| [`1445-deps-sentry-11.md`](#1445-deps-sentry-11md)                                                                   | Changed                                                                                                                                                                             |
+| [`1445-deps-vitest-5.md`](#1445-deps-vitest-5md)                                                                     | Changed / Fixed                                                                                                                                                                     |
+| [`1445-process-launch-platform-injection.md`](#1445-process-launch-platform-injectionmd)                             | Fixed                                                                                                                                                                               |
+| [`1450-remove-alchemy-residue.md`](#1450-remove-alchemy-residuemd)                                                   | Removed / Fixed                                                                                                                                                                     |
+| [`1451-comment-language-hook-wiring.md`](#1451-comment-language-hook-wiringmd)                                       | Fixed / `Test` / `Docs`                                                                                                                                                             |
+| [`1451-gate-executor-ledger.md`](#1451-gate-executor-ledgermd)                                                       | Fixed / Changed / `Tests` / `Docs`                                                                                                                                                  |
+| [`1459-deprecated-api-sweep.md`](#1459-deprecated-api-sweepmd)                                                       | Fixed / Changed / `Notes`                                                                                                                                                           |
+| [`1460-workflow-row-shape.md`](#1460-workflow-row-shapemd)                                                           | Fixed / `Tests`                                                                                                                                                                     |
+| [`1465-move-next-env-instance-to-launch-line.md`](#1465-move-next-env-instance-to-launch-linemd)                     | Changed / `Docs`                                                                                                                                                                    |
+| [`1465-storybook-tsc-next-env-input.md`](#1465-storybook-tsc-next-env-inputmd)                                       | Fixed / `Tests`                                                                                                                                                                     |
+| [`1485-annotate-verdict.md`](#1485-annotate-verdictmd)                                                               | Changed                                                                                                                                                                             |
+| [`1485-declaration-readers.md`](#1485-declaration-readersmd)                                                         | Added                                                                                                                                                                               |
+| [`1485-expect-poll-adoption.md`](#1485-expect-poll-adoptionmd)                                                       | Changed                                                                                                                                                                             |
+| [`1485-expect-type-of-verdict.md`](#1485-expect-type-of-verdictmd)                                                   | Added                                                                                                                                                                               |
+| [`1485-file-snapshot-adoption.md`](#1485-file-snapshot-adoptionmd)                                                   | Changed                                                                                                                                                                             |
+| [`1485-gate-repo-fixture.md`](#1485-gate-repo-fixturemd)                                                             | Changed / Fixed / `Tests` / `Docs`                                                                                                                                                  |
+| [`1485-ledger-must-exist.md`](#1485-ledger-must-existmd)                                                             | Fixed / Changed                                                                                                                                                                     |
+| [`1485-project-inherits-root-test.md`](#1485-project-inherits-root-testmd)                                           | Fixed / Changed / `Tests` / `Docs`                                                                                                                                                  |
+| [`1485-soft-assertion-batch.md`](#1485-soft-assertion-batchmd)                                                       | Changed / `Docs` / `Tests`                                                                                                                                                          |
+| [`1485-task-meta-verdict.md`](#1485-task-meta-verdictmd)                                                             | Changed                                                                                                                                                                             |
+| [`1485-test-concurrent-verdict.md`](#1485-test-concurrent-verdictmd)                                                 | Changed / Fixed / `Docs` / `Tests`                                                                                                                                                  |
+| [`1485-test-env-projects-verdict.md`](#1485-test-env-projects-verdictmd)                                             | Added                                                                                                                                                                               |
+| [`1485-test-env-redundant-file-headers.md`](#1485-test-env-redundant-file-headersmd)                                 | Changed / Fixed / `Docs`                                                                                                                                                            |
+| [`1485-test-env-redundant-header-gate.md`](#1485-test-env-redundant-header-gatemd)                                   | Added / Fixed / `Docs`                                                                                                                                                              |
+| [`1485-test-extend-adoption.md`](#1485-test-extend-adoptionmd)                                                       | Changed                                                                                                                                                                             |
+| [`1485-test-for-adoption.md`](#1485-test-for-adoptionmd)                                                             | Changed                                                                                                                                                                             |
+| [`1485-test-per-directory-env.md`](#1485-test-per-directory-envmd)                                                   | Fixed / Changed / Added                                                                                                                                                             |
+| [`1485-test-todo-consumer.md`](#1485-test-todo-consumermd)                                                           | Added / Fixed                                                                                                                                                                       |
+| [`1485-waitfor-vs-poll-verdict.md`](#1485-waitfor-vs-poll-verdictmd)                                                 | Fixed / Changed                                                                                                                                                                     |
+| [`1498-a11y-recommended-alignment.md`](#1498-a11y-recommended-alignmentmd)                                           | Fixed                                                                                                                                                                               |
+| [`1498-a11y-remaining-rules.md`](#1498-a11y-remaining-rulesmd)                                                       | Fixed / Added                                                                                                                                                                       |
+| [`1498-click-keyboard.md`](#1498-click-keyboardmd)                                                                   | Fixed                                                                                                                                                                               |
+| [`1498-form-field-wiring.md`](#1498-form-field-wiringmd)                                                             | Fixed                                                                                                                                                                               |
+| [`1498-restore-reverted-master-content.md`](#1498-restore-reverted-master-contentmd)                                 | Fixed                                                                                                                                                                               |
+| [`1498-test-it-each-gate.md`](#1498-test-it-each-gatemd)                                                             | Changed / Added / `Docs`                                                                                                                                                            |
+| [`1498-test-sleep-gate.md`](#1498-test-sleep-gatemd)                                                                 | Fixed / `Docs` / `Tests`                                                                                                                                                            |
+| [`1498-test-waitfor-boundary.md`](#1498-test-waitfor-boundarymd)                                                     | Changed / Added / `Docs`                                                                                                                                                            |
+| [`1498-tw4-spacing-canonical-stories.md`](#1498-tw4-spacing-canonical-storiesmd)                                     | Fixed                                                                                                                                                                               |
+| [`1501-active-project-reap.md`](#1501-active-project-reapmd)                                                         | Fixed / `Tests`                                                                                                                                                                     |
+| [`1501-cleanup-prisma-era.md`](#1501-cleanup-prisma-eramd)                                                           | Removed / Added                                                                                                                                                                     |
+| [`1501-e2e-refresh-keys.md`](#1501-e2e-refresh-keysmd)                                                               | Fixed                                                                                                                                                                               |
+| [`1516-single-pnpm-probe.md`](#1516-single-pnpm-probemd)                                                             | Changed / `Tests`                                                                                                                                                                   |
+| [`1522-all-projects-server-source-of-truth.md`](#1522-all-projects-server-source-of-truthmd)                         | Changed / Added / `Tests`                                                                                                                                                           |
+| [`1522-works-gallery-markdown-literal.md`](#1522-works-gallery-markdown-literalmd)                                   | Fixed                                                                                                                                                                               |
+| [`1522-works-gallery-render-coverage.md`](#1522-works-gallery-render-coveragemd)                                     | Changed                                                                                                                                                                             |
+| [`1545-e2e-freshness-ledger.md`](#1545-e2e-freshness-ledgermd)                                                       | Added / Changed / `Docs` / `Tests`                                                                                                                                                  |
+| [`1552-merge-master-conflict-resolution.md`](#1552-merge-master-conflict-resolutionmd)                               | Fixed                                                                                                                                                                               |
+| [`1555-shell-gate-cargo-not-on-path.md`](#1555-shell-gate-cargo-not-on-pathmd)                                       | Fixed                                                                                                                                                                               |
+| [`1555-tsc-baseline-19-errors.md`](#1555-tsc-baseline-19-errorsmd)                                                   | Fixed                                                                                                                                                                               |
+| [`1568-no-deps-is-not-cant-run-gates.md`](#1568-no-deps-is-not-cant-run-gatesmd)                                     | Fixed                                                                                                                                                                               |
+| [`1569-base-check.md`](#1569-base-checkmd)                                                                           | Added / Added                                                                                                                                                                       |
+| [`1569-deps-freshness-gate.md`](#1569-deps-freshness-gatemd)                                                         | Added / Changed                                                                                                                                                                     |
+| [`1569-manual-duties-stale.md`](#1569-manual-duties-stalemd)                                                         | Fixed / Fixed                                                                                                                                                                       |
+| [`1575-readme-entry-list-gate.md`](#1575-readme-entry-list-gatemd)                                                   | Added / Fixed / `Tests`                                                                                                                                                             |
+| [`1586-restore-regressed-a11y-and-types.md`](#1586-restore-regressed-a11y-and-typesmd)                               | Fixed / `验证`                                                                                                                                                                      |
+| [`1586-root-merge-msg-residue.md`](#1586-root-merge-msg-residuemd)                                                   | Removed / Added / `Docs`                                                                                                                                                            |
+| [`1587-archived-log-entry.md`](#1587-archived-log-entrymd)                                                           | Fixed / `Tests`                                                                                                                                                                     |
+| [`1591-merge-precheck-base-batch.md`](#1591-merge-precheck-base-batchmd)                                             | Added / `Tests` / `Docs`                                                                                                                                                            |
+| [`1591-tsc-diagnostic-executors.md`](#1591-tsc-diagnostic-executorsmd)                                               | Fixed                                                                                                                                                                               |
+| [`1593-win32-baselines-and-dev-chrome.md`](#1593-win32-baselines-and-dev-chromemd)                                   | Fixed / Added / Changed / `Docs` / `Tests`                                                                                                                                          |
+| [`1593-win32-pending-closed.md`](#1593-win32-pending-closedmd)                                                       | Fixed                                                                                                                                                                               |
+| [`1594-merge-parents-hook.md`](#1594-merge-parents-hookmd)                                                           | Added / `Tests` / `Docs`                                                                                                                                                            |
+| [`1595-a11y-gate-test-ledger-param.md`](#1595-a11y-gate-test-ledger-parammd)                                         | Changed / `Docs`                                                                                                                                                                    |
+| [`1597-shell-gate-hook-wiring.md`](#1597-shell-gate-hook-wiringmd)                                                   | Fixed / `Test`                                                                                                                                                                      |
+| [`1598-second-generation-rollback-restore.md`](#1598-second-generation-rollback-restoremd)                           | Fixed                                                                                                                                                                               |
+| [`1605-commit-message-claims-vs-facts.md`](#1605-commit-message-claims-vs-factsmd)                                   | Added / Fixed / `Docs`                                                                                                                                                              |
+| [`1605-commit-message-claims.md`](#1605-commit-message-claimsmd)                                                     | Added / `Tests` / `Docs`                                                                                                                                                            |
+| [`1610-reformat-only-batch-per-file-list.md`](#1610-reformat-only-batch-per-file-listmd)                             | Changed / `Docs`                                                                                                                                                                    |
+| [`1611-d-segment-d1-d5.md`](#1611-d-segment-d1-d5md)                                                                 | Fixed / Security / `Docs` / `Tests`                                                                                                                                                 |
+| [`1611-d6-backup-decision.md`](#1611-d6-backup-decisionmd)                                                           | Changed                                                                                                                                                                             |
+| [`1611-d6-backup-implemented.md`](#1611-d6-backup-implementedmd)                                                     | Added / Changed                                                                                                                                                                     |
+| [`1611-d7-version-sync-guard.md`](#1611-d7-version-sync-guardmd)                                                     | Added / Changed / `Tests`                                                                                                                                                           |
+| [`1611-docs-api-stale-union-order.md`](#1611-docs-api-stale-union-ordermd)                                           | Fixed                                                                                                                                                                               |
+| [`1611-p0-external-inputs.md`](#1611-p0-external-inputsmd)                                                           | Changed                                                                                                                                                                             |
+| [`1611-premerge-fixed-action.md`](#1611-premerge-fixed-actionmd)                                                     | Added / Fixed / `Tests` / `Docs`                                                                                                                                                    |
+| [`1617-commit-claims-tsc-baseline.md`](#1617-commit-claims-tsc-baselinemd)                                           | Fixed                                                                                                                                                                               |
+| [`1617-merged-side-loss-gate.md`](#1617-merged-side-loss-gatemd)                                                     | Added                                                                                                                                                                               |
+| [`1617-side-loss-git-batch.md`](#1617-side-loss-git-batchmd)                                                         | Fixed                                                                                                                                                                               |
+| [`1618-pending-merge-loss-gate.md`](#1618-pending-merge-loss-gatemd)                                                 | Added / Changed                                                                                                                                                                     |
+| [`1619-writable-paths-and-stale-count.md`](#1619-writable-paths-and-stale-countmd)                                   | Fixed / Changed                                                                                                                                                                     |
+| [`1620-home-model-overview-pin.md`](#1620-home-model-overview-pinmd)                                                 | Fixed                                                                                                                                                                               |
+| [`1620-pixel-daily-self-proof.md`](#1620-pixel-daily-self-proofmd)                                                   | Changed / `Docs` / `Tests`                                                                                                                                                          |
+| [`1620-pixel-run-workers.md`](#1620-pixel-run-workersmd)                                                             | Added / Fixed                                                                                                                                                                       |
+| [`1620-recording-font-capability.md`](#1620-recording-font-capabilitymd)                                             | Added                                                                                                                                                                               |
+| [`1620-recording-input-contract.md`](#1620-recording-input-contractmd)                                               | Added / Fixed / `Docs`                                                                                                                                                              |
+| [`1620-retire-pixel-track.md`](#1620-retire-pixel-trackmd)                                                           | Removed / Changed / `Docs` / `Tests`                                                                                                                                                |
+| [`1621-e2e-main-journey.md`](#1621-e2e-main-journeymd)                                                               | Added / `Tests` / `Docs`                                                                                                                                                            |
+| [`1622-types-runtime-align.md`](#1622-types-runtime-alignmd)                                                         | Changed                                                                                                                                                                             |
+| [`1623-a11y-gate-cold-load.md`](#1623-a11y-gate-cold-loadmd)                                                         | Fixed / Added / `Docs`                                                                                                                                                              |
+| [`1623-audit-fixable-batch.md`](#1623-audit-fixable-batchmd)                                                         | Fixed                                                                                                                                                                               |
+| [`1624-versioned-db-migrate.md`](#1624-versioned-db-migratemd)                                                       | Fixed                                                                                                                                                                               |
+| [`1628-a11y-gate-merge.md`](#1628-a11y-gate-mergemd)                                                                 | Fixed                                                                                                                                                                               |
+| [`1641-load-flake-fifth-verdict.md`](#1641-load-flake-fifth-verdictmd)                                               | Added                                                                                                                                                                               |
+| [`1648-precommit-c-group-load.md`](#1648-precommit-c-group-loadmd)                                                   | Fixed / `Tests` / `Docs`                                                                                                                                                            |
+| [`1652-base-check-no-tests-did-not-run.md`](#1652-base-check-no-tests-did-not-runmd)                                 | Fixed                                                                                                                                                                               |
+| [`1654-a11y-warmup-conflict.md`](#1654-a11y-warmup-conflictmd)                                                       | Fixed                                                                                                                                                                               |
+| [`1657-hook-load-adaptive-retry.md`](#1657-hook-load-adaptive-retrymd)                                               | Fixed                                                                                                                                                                               |
+| [`1668-p86-page-header-gate.md`](#1668-p86-page-header-gatemd)                                                       | Fixed / `Tests` / `Docs`                                                                                                                                                            |
+| [`1673-studio-model-library-pageheader-single-source.md`](#1673-studio-model-library-pageheader-single-sourcemd)     | Fixed / `Docs`                                                                                                                                                                      |
+| [`1679-explicit-full-channel.md`](#1679-explicit-full-channelmd)                                                     | Added                                                                                                                                                                               |
+| [`1679-ratchet-tw4-cost-ledger.md`](#1679-ratchet-tw4-cost-ledgermd)                                                 | Fixed                                                                                                                                                                               |
+| [`1679-win-test-failures-and-suite-perf.md`](#1679-win-test-failures-and-suite-perfmd)                               | Fixed / Changed                                                                                                                                                                     |
+| [`1681-enum-window-vanished.md`](#1681-enum-window-vanishedmd)                                                       | Fixed / `口径` / `Docs`                                                                                                                                                             |
+| [`1681-queue-open-folder-reveal.md`](#1681-queue-open-folder-revealmd)                                               | Fixed                                                                                                                                                                               |
+| [`1687-shell-child-skips-single-instance.md`](#1687-shell-child-skips-single-instancemd)                             | Fixed / `Tests` / `Docs`                                                                                                                                                            |
+| [`1691-home-hero-and-sidebar-highlight.md`](#1691-home-hero-and-sidebar-highlightmd)                                 | Changed / Fixed                                                                                                                                                                     |
+| [`1691-sidebar-project-names.md`](#1691-sidebar-project-namesmd)                                                     | Fixed                                                                                                                                                                               |
+| [`1692-app-service-exit-reason.md`](#1692-app-service-exit-reasonmd)                                                 | Fixed / `Tests`                                                                                                                                                                     |
+| [`1692-sidecar-exit-writer.md`](#1692-sidecar-exit-writermd)                                                         | Fixed / `Tests`                                                                                                                                                                     |
+| [`1693-page-header-drop-redundant-title.md`](#1693-page-header-drop-redundant-titlemd)                               | Changed / Fixed                                                                                                                                                                     |
+| [`1694-settings-nav-tree.md`](#1694-settings-nav-treemd)                                                             | Changed / `Tests`                                                                                                                                                                   |
+| [`1695-log-path-url-and-filter-overlap.md`](#1695-log-path-url-and-filter-overlapmd)                                 | Fixed                                                                                                                                                                               |
+| [`1696-mirror-ns-must-not-swallow-message.md`](#1696-mirror-ns-must-not-swallow-messagemd)                           | Fixed                                                                                                                                                                               |
+| [`1703-log-callsite-and-console-placeholders.md`](#1703-log-callsite-and-console-placeholdersmd)                     | Fixed                                                                                                                                                                               |
+| [`1709-test-happy-dom-dom-tier.md`](#1709-test-happy-dom-dom-tiermd)                                                 | Changed / Fixed / Added                                                                                                                                                             |
+| [`1721-deps-resolve-drift.md`](#1721-deps-resolve-driftmd)                                                           | Fixed / Added / `Docs` / `实测`                                                                                                                                                     |
+| [`1722-settings-single-page-scroll-spy.md`](#1722-settings-single-page-scroll-spymd)                                 | Changed / `Tests`                                                                                                                                                                   |
+| [`1727-artifact-freshness-verified.md`](#1727-artifact-freshness-verifiedmd)                                         | Fixed                                                                                                                                                                               |
+| [`1727-e2e-critical-failures.md`](#1727-e2e-critical-failuresmd)                                                     | Fixed / `Tests`                                                                                                                                                                     |
+| [`1727-e2e-ledger-certificate.md`](#1727-e2e-ledger-certificatemd)                                                   | Fixed                                                                                                                                                                               |
+| [`1728-lib-core-log-coverage.md`](#1728-lib-core-log-coveragemd)                                                     | Added                                                                                                                                                                               |
+| [`1733-coverage-thresholds-recompute.md`](#1733-coverage-thresholds-recomputemd)                                     | Changed                                                                                                                                                                             |
+| [`1738-descriptive-tools-names.md`](#1738-descriptive-tools-namesmd)                                                 | Changed / `Docs` / `Tests`                                                                                                                                                          |
+| [`1742-dialog-scrim-unified.md`](#1742-dialog-scrim-unifiedmd)                                                       | Fixed                                                                                                                                                                               |
+| [`1746-console-preset-hint.md`](#1746-console-preset-hintmd)                                                         | Fixed / Added / `Docs`                                                                                                                                                              |
+| [`1747-c-group-wall-clock.md`](#1747-c-group-wall-clockmd)                                                           | Changed / `Docs`                                                                                                                                                                    |
+| [`1747-cgroup-sixth-ledger.md`](#1747-cgroup-sixth-ledgermd)                                                         | Changed                                                                                                                                                                             |
+| [`1747-commit-scope-advice.md`](#1747-commit-scope-advicemd)                                                         | Added / Fixed                                                                                                                                                                       |
+| [`1747-precommit-no-load-red.md`](#1747-precommit-no-load-redmd)                                                     | Fixed / `Docs`                                                                                                                                                                      |
+| [`1747-precommit-staged-scan-face.md`](#1747-precommit-staged-scan-facemd)                                           | Changed / `Tests` / `Docs`                                                                                                                                                          |
+| [`1747-precommit-staged-tier2.md`](#1747-precommit-staged-tier2md)                                                   | Changed / `Tests` / `Docs`                                                                                                                                                          |
+| [`1747-precommit-timing-ledger.md`](#1747-precommit-timing-ledgermd)                                                 | Added / Fixed                                                                                                                                                                       |
+| [`1747-shared-ast-parse.md`](#1747-shared-ast-parsemd)                                                               | Changed / Fixed / `Tests` / `Docs`                                                                                                                                                  |
+| [`1747-ui-primitives-layered.md`](#1747-ui-primitives-layeredmd)                                                     | Changed                                                                                                                                                                             |
+| [`1751-help-form-screens-and-double-padding.md`](#1751-help-form-screens-and-double-paddingmd)                       | Fixed / Changed                                                                                                                                                                     |
+| [`1751-subtitle-tier-and-section-label.md`](#1751-subtitle-tier-and-section-labelmd)                                 | Fixed / Added / `Tests` / `Docs`                                                                                                                                                    |
+| [`1754-fs-walk-enoent.md`](#1754-fs-walk-enoentmd)                                                                   | Fixed / Changed                                                                                                                                                                     |
+| [`1756-e2e-fake-comfyui-port.md`](#1756-e2e-fake-comfyui-portmd)                                                     | Fixed                                                                                                                                                                               |
+| [`1766-e2e-preflight-timing.md`](#1766-e2e-preflight-timingmd)                                                       | Fixed                                                                                                                                                                               |
+| [`1767-dev-mjs-executor-host.md`](#1767-dev-mjs-executor-hostmd)                                                     | Fixed                                                                                                                                                                               |
+| [`1767-e2e-host-mode-start.md`](#1767-e2e-host-mode-startmd)                                                         | Fixed                                                                                                                                                                               |
+| [`1767-fake-executor-env-platform-path.md`](#1767-fake-executor-env-platform-pathmd)                                 | Fixed                                                                                                                                                                               |
+| [`1769-e2e-wide-panel-settle.md`](#1769-e2e-wide-panel-settlemd)                                                     | Fixed / `Tests`                                                                                                                                                                     |
+| [`1771-repo-root-single-source.md`](#1771-repo-root-single-sourcemd)                                                 | Fixed                                                                                                                                                                               |
+| [`1777-barrel-heavy-deps-static-graph.md`](#1777-barrel-heavy-deps-static-graphmd)                                   | Fixed / Added                                                                                                                                                                       |
+| [`1780-store-selector-shape.md`](#1780-store-selector-shapemd)                                                       | Added / `Docs`                                                                                                                                                                      |
+| [`1781-bundle-size-budget.md`](#1781-bundle-size-budgetmd)                                                           | Added / Fixed / Fixed / `Tests` / `Docs` / `Tests`                                                                                                                                  |
+| [`1781-runtime-budget.md`](#1781-runtime-budgetmd)                                                                   | Added / `Tests` / `Docs`                                                                                                                                                            |
+| [`1782-log-store-derive-once.md`](#1782-log-store-derive-oncemd)                                                     | Changed / Added / `Docs`                                                                                                                                                            |
+| [`1784-tabs-keep-alive-and-transient.md`](#1784-tabs-keep-alive-and-transientmd)                                     | Changed / `Tests`                                                                                                                                                                   |
+| [`1794-error-page-title-bar-clearance.md`](#1794-error-page-title-bar-clearancemd)                                   | Fixed                                                                                                                                                                               |
+| [`1803-effect-unstable-deps-loop.md`](#1803-effect-unstable-deps-loopmd)                                             | Fixed                                                                                                                                                                               |
+| [`1803-shadcn-dev-dependency.md`](#1803-shadcn-dev-dependencymd)                                                     | Changed                                                                                                                                                                             |
+| [`1811-audits-doc-reference-drift.md`](#1811-audits-doc-reference-driftmd)                                           | Added / Fixed                                                                                                                                                                       |
+| [`1811-flip-flag-claims-gate.md`](#1811-flip-flag-claims-gatemd)                                                     | Added                                                                                                                                                                               |
+| [`1811-flip-landing-point.md`](#1811-flip-landing-pointmd)                                                           | Added                                                                                                                                                                               |
+| [`1811-flip-leftover-flag-refs.md`](#1811-flip-leftover-flag-refsmd)                                                 | Fixed                                                                                                                                                                               |
+| [`1811-gate-repo-boilerplate-hardgate.md`](#1811-gate-repo-boilerplate-hardgatemd)                                   | Changed / Fixed / `Tests` / `Docs`                                                                                                                                                  |
+| [`1811-infra-file-size-hardgate.md`](#1811-infra-file-size-hardgatemd)                                               | Changed / Fixed                                                                                                                                                                     |
+| [`1811-message-center-font-tier.md`](#1811-message-center-font-tiermd)                                               | Fixed                                                                                                                                                                               |
+| [`1811-non-null-hardgate.md`](#1811-non-null-hardgatemd)                                                             | Changed / Fixed / Added / `Fixed（顺带清掉的三处「假定的环境」）` / `Changed（判据与车道）` / `Verified`                                                                            |
+| [`1811-r5-ratchet-hardgate.md`](#1811-r5-ratchet-hardgatemd)                                                         | Changed / Removed / Added                                                                                                                                                           |
+| [`1811-ratchet-hardgate-batch3.md`](#1811-ratchet-hardgate-batch3md)                                                 | Changed / Fixed / `Tests` / `Docs`                                                                                                                                                  |
+| [`1811-ratchet-hardgate-inventory-closeout.md`](#1811-ratchet-hardgate-inventory-closeoutmd)                         | Fixed / `Docs`                                                                                                                                                                      |
+| [`1811-ratchet-pending-cleared.md`](#1811-ratchet-pending-clearedmd)                                                 | Changed / Fixed / Added / `Docs`                                                                                                                                                    |
+| [`1811-ratchets-to-hardgate-batch2.md`](#1811-ratchets-to-hardgate-batch2md)                                         | Changed                                                                                                                                                                             |
+| [`1811-ratchets-to-hardgate.md`](#1811-ratchets-to-hardgatemd)                                                       | Changed                                                                                                                                                                             |
+| [`1811-retired-ratchet-form-clarified.md`](#1811-retired-ratchet-form-clarifiedmd)                                   | Fixed                                                                                                                                                                               |
+| [`1811-short-hex-dead-constant.md`](#1811-short-hex-dead-constantmd)                                                 | Fixed                                                                                                                                                                               |
+| [`1811-split-infra-oversize-files.md`](#1811-split-infra-oversize-filesmd)                                           | Changed / Fixed / `Tests` / `Docs`                                                                                                                                                  |
+| [`1811-tw4-ratchet-hardgate.md`](#1811-tw4-ratchet-hardgatemd)                                                       | Changed / Fixed / Added                                                                                                                                                             |
+| [`1825-merge-master-tick-typography.md`](#1825-merge-master-tick-typographymd)                                       | Fixed                                                                                                                                                                               |
+| [`1831-baseline-red-cleared.md`](#1831-baseline-red-clearedmd)                                                       | Fixed / `Verified`                                                                                                                                                                  |
+| [`1834-e2e-schema-preflight-and-per-platform-budget.md`](#1834-e2e-schema-preflight-and-per-platform-budgetmd)       | Fixed / Changed                                                                                                                                                                     |
+| [`1834-e2e-workers-tier2.md`](#1834-e2e-workers-tier2md)                                                             | Fixed                                                                                                                                                                               |
+| [`1834-freshness-budget-two-cells.md`](#1834-freshness-budget-two-cellsmd)                                           | Fixed / Added / `订正`                                                                                                                                                              |
+| [`1847-workflow-library-single-title.md`](#1847-workflow-library-single-titlemd)                                     | Changed / Fixed                                                                                                                                                                     |
+| [`1850-context7-version-docs-mcp.md`](#1850-context7-version-docs-mcpmd)                                             | Added                                                                                                                                                                               |
+| [`1853-workflow-library-local-loading-and-tab-order.md`](#1853-workflow-library-local-loading-and-tab-ordermd)       | Fixed / Changed / Added                                                                                                                                                             |
+| [`1869-comfy-status-event-driven.md`](#1869-comfy-status-event-drivenmd)                                             | Changed / Added                                                                                                                                                                     |
+| [`1869-log-timeline-index-reuse.md`](#1869-log-timeline-index-reusemd)                                               | Changed / `Tests`                                                                                                                                                                   |
+| [`1869-log-window-append-and-snapshot-inflight.md`](#1869-log-window-append-and-snapshot-inflightmd)                 | Changed                                                                                                                                                                             |
+| [`1869-workflow-run-persist-coalesce.md`](#1869-workflow-run-persist-coalescemd)                                     | Changed                                                                                                                                                                             |
+| [`1870-mode-contract-collapsible-groups.md`](#1870-mode-contract-collapsible-groupsmd)                               | Changed / `Tests`                                                                                                                                                                   |
+| [`1870-mode-contract-tree-nav.md`](#1870-mode-contract-tree-navmd)                                                   | Changed / `Tests`                                                                                                                                                                   |
+| [`1871-view-top-blank.md`](#1871-view-top-blankmd)                                                                   | Fixed                                                                                                                                                                               |
+| [`1872-settings-double-title.md`](#1872-settings-double-titlemd)                                                     | Changed                                                                                                                                                                             |
+| [`1874-open-server-only-project.md`](#1874-open-server-only-projectmd)                                               | Fixed                                                                                                                                                                               |
+| [`1874-sidebar-projects-server-union.md`](#1874-sidebar-projects-server-unionmd)                                     | Fixed                                                                                                                                                                               |
+| [`1876-works-card-title-truncate-overlaps-delete.md`](#1876-works-card-title-truncate-overlaps-deletemd)             | Fixed                                                                                                                                                                               |
+| [`1889-app-metadata-and-csp-constants.md`](#1889-app-metadata-and-csp-constantsmd)                                   | Changed / `Tests` / `验证记录`                                                                                                                                                      |
+| [`1889-embed-all-three-faces.md`](#1889-embed-all-three-facesmd)                                                     | Changed                                                                                                                                                                             |
+| [`1889-title-font-woff2.md`](#1889-title-font-woff2md)                                                               | Changed / Fixed / `验证`                                                                                                                                                            |
+| [`1899-comfy-no-path-not-starting.md`](#1899-comfy-no-path-not-startingmd)                                           | Fixed / `Docs`                                                                                                                                                                      |
+| [`1900-comfy-no-path-stuck-probing.md`](#1900-comfy-no-path-stuck-probingmd)                                         | Fixed                                                                                                                                                                               |
+| [`1900-comfyui-runtime-tab.md`](#1900-comfyui-runtime-tabmd)                                                         | Changed / Fixed / `Tests`                                                                                                                                                           |
+| [`1901-mode-contracts-project-config.md`](#1901-mode-contracts-project-configmd)                                     | Changed                                                                                                                                                                             |
+| [`1902-console-full-width.md`](#1902-console-full-widthmd)                                                           | Changed                                                                                                                                                                             |
+| [`1902-console-preset-collapsible-groups.md`](#1902-console-preset-collapsible-groupsmd)                             | Changed / `Tests` / `Docs`                                                                                                                                                          |
+| [`1915-disconnect-reason-shown-at-disconnect.md`](#1915-disconnect-reason-shown-at-disconnectmd)                     | Fixed / `Tests`                                                                                                                                                                     |
+| [`1916-bundle-budget-baseline-bump.md`](#1916-bundle-budget-baseline-bumpmd)                                         | Changed                                                                                                                                                                             |
+| [`1918-window-buttons-and-route-stale.md`](#1918-window-buttons-and-route-stalemd)                                   | Fixed                                                                                                                                                                               |
+| [`1920-alchemy-residue-round2.md`](#1920-alchemy-residue-round2md)                                                   | Removed                                                                                                                                                                             |
+| [`1924-stale-path-refs-sweep.md`](#1924-stale-path-refs-sweepmd)                                                     | Fixed                                                                                                                                                                               |
+| [`1925-history-filter-segments.md`](#1925-history-filter-segmentsmd)                                                 | Fixed / Changed / Added                                                                                                                                                             |
+| [`262-launcher-log-line-forms.md`](#262-launcher-log-line-formsmd)                                                   | Fixed                                                                                                                                                                               |
+| [`262-log-console-origin-and-row-copy.md`](#262-log-console-origin-and-row-copymd)                                   | Added / Fixed                                                                                                                                                                       |
+| [`262-log-panel-header-and-launcher-logs.md`](#262-log-panel-header-and-launcher-logsmd)                             | Fixed                                                                                                                                                                               |
+| [`262-log-panel-level-colors.md`](#262-log-panel-level-colorsmd)                                                     | Fixed                                                                                                                                                                               |
+| [`262-log-panel-unbounded-history-and-self-polling.md`](#262-log-panel-unbounded-history-and-self-pollingmd)         | Fixed                                                                                                                                                                               |
+| [`310-comfyui-embed-frame-src.md`](#310-comfyui-embed-frame-srcmd)                                                   | Fixed                                                                                                                                                                               |
+| [`310-comfyui-webview2-embed.md`](#310-comfyui-webview2-embedmd)                                                     | Fixed                                                                                                                                                                               |
+| [`349-drag-reorder-params.md`](#349-drag-reorder-paramsmd)                                                           | Fixed                                                                                                                                                                               |
+| [`349-mode-override-copy-self-collision.md`](#349-mode-override-copy-self-collisionmd)                               | Fixed                                                                                                                                                                               |
+| [`349-seed-mode-popover-viewport-flip.md`](#349-seed-mode-popover-viewport-flipmd)                                   | Fixed                                                                                                                                                                               |
+| [`355-card-output-port-and-wire-anchors.md`](#355-card-output-port-and-wire-anchorsmd)                               | Fixed                                                                                                                                                                               |
+| [`355-contract-param-host-node-and-ports.md`](#355-contract-param-host-node-and-portsmd)                             | Fixed                                                                                                                                                                               |
+| [`355-grouped-box-right-params-outside.md`](#355-grouped-box-right-params-outsidemd)                                 | Fixed                                                                                                                                                                               |
+| [`355-grouped-card-visible-wires-editable.md`](#355-grouped-card-visible-wires-editablemd)                           | Fixed                                                                                                                                                                               |
+| [`355-grouped-control-narrowed.md`](#355-grouped-control-narrowedmd)                                                 | Fixed                                                                                                                                                                               |
+| [`355-library-canvas-multi-wire-and-zoom-geometry.md`](#355-library-canvas-multi-wire-and-zoom-geometrymd)           | Fixed                                                                                                                                                                               |
+| [`355-library-canvas-wire-geometry.md`](#355-library-canvas-wire-geometrymd)                                         | Fixed                                                                                                                                                                               |
+| [`355-library-only-author-wires.md`](#355-library-only-author-wiresmd)                                               | Changed                                                                                                                                                                             |
+| [`355-one-dot-per-card.md`](#355-one-dot-per-cardmd)                                                                 | Changed                                                                                                                                                                             |
+| [`355-output-param-draggable.md`](#355-output-param-draggablemd)                                                     | Added                                                                                                                                                                               |
+| [`355-param-card-output-port-dot.md`](#355-param-card-output-port-dotmd)                                             | Fixed                                                                                                                                                                               |
+| [`355-param-card-typed-output-ports.md`](#355-param-card-typed-output-portsmd)                                       | Fixed                                                                                                                                                                               |
+| [`355-param-card-wiring-not-clickable.md`](#355-param-card-wiring-not-clickablemd)                                   | Fixed                                                                                                                                                                               |
+| [`355-param-cards-spacing-ports-and-folded-groups.md`](#355-param-cards-spacing-ports-and-folded-groupsmd)           | Fixed                                                                                                                                                                               |
+| [`355-param-dot-gap-multi-wire-and-output-column.md`](#355-param-dot-gap-multi-wire-and-output-columnmd)             | Fixed / Added                                                                                                                                                                       |
+| [`355-size-card-row-types-and-edge-sync.md`](#355-size-card-row-types-and-edge-syncmd)                               | Fixed                                                                                                                                                                               |
+| [`355-workflow-lib-canvas-pan-and-size-external-values.md`](#355-workflow-lib-canvas-pan-and-size-external-valuesmd) | Fixed                                                                                                                                                                               |
+| [`355-workshop-size-aspect-pixels-no-multiple.md`](#355-workshop-size-aspect-pixels-no-multiplemd)                   | Changed / Fixed                                                                                                                                                                     |
+| [`394-subgraph-open-focus-not-applied.md`](#394-subgraph-open-focus-not-appliedmd)                                   | Fixed                                                                                                                                                                               |
+| [`400-canvas-blackout-at-extreme-zoom.md`](#400-canvas-blackout-at-extreme-zoommd)                                   | Fixed                                                                                                                                                                               |
+| [`400-close-preview-closes-edit-io.md`](#400-close-preview-closes-edit-iomd)                                         | Fixed                                                                                                                                                                               |
+| [`400-hover-node-above-wires.md`](#400-hover-node-above-wiresmd)                                                     | Fixed                                                                                                                                                                               |
+| [`400-reset-layout-clears-overrides.md`](#400-reset-layout-clears-overridesmd)                                       | Fixed                                                                                                                                                                               |
+| [`400-reset-layout-cross-namespace.md`](#400-reset-layout-cross-namespacemd)                                         | Fixed                                                                                                                                                                               |
+| [`400-reset-layout-subgraph-id-namespace.md`](#400-reset-layout-subgraph-id-namespacemd)                             | Fixed                                                                                                                                                                               |
+| [`408-changelog-fragment-files.md`](#408-changelog-fragment-filesmd)                                                 | Changed                                                                                                                                                                             |
+| [`410-pnpm-12-upgrade.md`](#410-pnpm-12-upgrademd)                                                                   | Changed                                                                                                                                                                             |
+| [`411-port-row-focus-on-node-select.md`](#411-port-row-focus-on-node-selectmd)                                       | Added                                                                                                                                                                               |
+| [`411-selected-node-edge-highlight.md`](#411-selected-node-edge-highlightmd)                                         | Added                                                                                                                                                                               |
+| [`412-build-guard-reclaim-stale-shell.md`](#412-build-guard-reclaim-stale-shellmd)                                   | Fixed                                                                                                                                                                               |
+| [`412-splash-compact-window.md`](#412-splash-compact-windowmd)                                                       | Changed                                                                                                                                                                             |
+| [`412-splash-window-buttons-dead.md`](#412-splash-window-buttons-deadmd)                                             | Fixed                                                                                                                                                                               |
+| [`419-remove-legacy-canvas.md`](#419-remove-legacy-canvasmd)                                                         | Changed                                                                                                                                                                             |
+| [`423-settings-button-no-wrap.md`](#423-settings-button-no-wrapmd)                                                   | Fixed                                                                                                                                                                               |
+| [`436-logs-route-test-not-env-dependent.md`](#436-logs-route-test-not-env-dependentmd)                               | Fixed                                                                                                                                                                               |
+| [`440-server-error-message-lost.md`](#440-server-error-message-lostmd)                                               | Fixed                                                                                                                                                                               |
+| [`441-subgraph-boundary-wire-handle.md`](#441-subgraph-boundary-wire-handlemd)                                       | Fixed                                                                                                                                                                               |
+| [`442-comfyui-status-no-flicker.md`](#442-comfyui-status-no-flickermd)                                               | Fixed                                                                                                                                                                               |
+| [`449-comfy-instance-port-discovery.md`](#449-comfy-instance-port-discoverymd)                                       | Fixed                                                                                                                                                                               |
+| [`449-comfyui-probe-miss-log.md`](#449-comfyui-probe-miss-logmd)                                                     | Changed                                                                                                                                                                             |
+| [`489-build-db-schema-ready-guard.md`](#489-build-db-schema-ready-guardmd)                                           | Fixed / Security / `备注`                                                                                                                                                           |
+| [`489-cross-platform-startup-and-shell.md`](#489-cross-platform-startup-and-shellmd)                                 | Added / Fixed                                                                                                                                                                       |
+| [`489-dev-port-doc-contract.md`](#489-dev-port-doc-contractmd)                                                       | Fixed                                                                                                                                                                               |
+| [`489-dist-artifact-hygiene-and-log-redaction.md`](#489-dist-artifact-hygiene-and-log-redactionmd)                   | Fixed / Security / Added                                                                                                                                                            |
+| [`489-e2e-auth-secret-and-standalone-contents.md`](#489-e2e-auth-secret-and-standalone-contentsmd)                   | Fixed / Changed                                                                                                                                                                     |
+| [`489-linux-env-bootstrap.md`](#489-linux-env-bootstrapmd)                                                           | Fixed                                                                                                                                                                               |
+| [`489-linux-onboarding-silent-failures.md`](#489-linux-onboarding-silent-failuresmd)                                 | Fixed                                                                                                                                                                               |
+| [`489-pgid-proc-and-port-vectors.md`](#489-pgid-proc-and-port-vectorsmd)                                             | Fixed / Added / Changed                                                                                                                                                             |
+| [`489-proxy-convention-and-tracing-guidance.md`](#489-proxy-convention-and-tracing-guidancemd)                       | Changed / Fixed                                                                                                                                                                     |
+| [`489-python-port-normalize-py313.md`](#489-python-port-normalize-py313md)                                           | Fixed                                                                                                                                                                               |
+| [`489-readme-dev-port-and-linux-quickstart.md`](#489-readme-dev-port-and-linux-quickstartmd)                         | Changed                                                                                                                                                                             |
+| [`489-standalone-guard-skip-when-no-artifacts.md`](#489-standalone-guard-skip-when-no-artifactsmd)                   | Fixed                                                                                                                                                                               |
+| [`489-standalone-runtime-and-dev-artifact-hygiene.md`](#489-standalone-runtime-and-dev-artifact-hygienemd)           | Fixed                                                                                                                                                                               |
+| [`489-tracing-includes-not-the-fix.md`](#489-tracing-includes-not-the-fixmd)                                         | Changed                                                                                                                                                                             |
+| [`489-tracing-keys-mechanism-correction.md`](#489-tracing-keys-mechanism-correctionmd)                               | Fixed                                                                                                                                                                               |
+| [`489-web-only-linux-mode.md`](#489-web-only-linux-modemd)                                                           | Fixed                                                                                                                                                                               |
+| [`489-windows-uses-cross-platform-launcher.md`](#489-windows-uses-cross-platform-launchermd)                         | Changed / Added / Fixed                                                                                                                                                             |
+| [`490-app-port-cross-platform.md`](#490-app-port-cross-platformmd)                                                   | Fixed / Changed / `合并说明`                                                                                                                                                        |
+| [`490-run-tests-entry.md`](#490-run-tests-entrymd)                                                                   | Added                                                                                                                                                                               |
+| [`492-master-branch-guard.md`](#492-master-branch-guardmd)                                                           | Changed / Fixed                                                                                                                                                                     |
+| [`529-library-canvas-reactflow.md`](#529-library-canvas-reactflowmd)                                                 | Changed / Removed / Added                                                                                                                                                           |
+| [`529-wflib-reactflow-theme-scope.md`](#529-wflib-reactflow-theme-scopemd)                                           | Changed / Fixed                                                                                                                                                                     |
+| [`534-codeblock-static-css.md`](#534-codeblock-static-cssmd)                                                         | Changed / Added                                                                                                                                                                     |
+| [`534-comfyui-port-contract.md`](#534-comfyui-port-contractmd)                                                       | Fixed / Added                                                                                                                                                                       |
+| [`535-converge-error-message.md`](#535-converge-error-messagemd)                                                     | Fixed / Changed                                                                                                                                                                     |
+| [`535-converge-param-coerce.md`](#535-converge-param-coercemd)                                                       | Fixed / Changed                                                                                                                                                                     |
+| [`535-r5-scan-app-dir.md`](#535-r5-scan-app-dirmd)                                                                   | Fixed                                                                                                                                                                               |
+| [`535-split-settings-page-view.md`](#535-split-settings-page-viewmd)                                                 | Changed / Fixed                                                                                                                                                                     |
+| [`536-p2-p3-duplication-and-length-gates.md`](#536-p2-p3-duplication-and-length-gatesmd)                             | Changed / Added                                                                                                                                                                     |
+| [`536-rust-run-split-and-gate.md`](#536-rust-run-split-and-gatemd)                                                   | Changed / Added                                                                                                                                                                     |
+| [`536-source-no-nul-sentinel.md`](#536-source-no-nul-sentinelmd)                                                     | Fixed                                                                                                                                                                               |
+| [`544-merge-master-conflict-resolution.md`](#544-merge-master-conflict-resolutionmd)                                 | Fixed                                                                                                                                                                               |
+| [`546-merge-master-conflict-resolution.md`](#546-merge-master-conflict-resolutionmd)                                 | Fixed                                                                                                                                                                               |
+| [`547-merge-master-conflict-resolution.md`](#547-merge-master-conflict-resolutionmd)                                 | Fixed                                                                                                                                                                               |
+| [`550-lockfile-drift-diff.md`](#550-lockfile-drift-diffmd)                                                           | Fixed                                                                                                                                                                               |
+| [`551-build-all-shows-elapsed.md`](#551-build-all-shows-elapsedmd)                                                   | Added                                                                                                                                                                               |
+| [`553-abandoned-requires-shell-marker.md`](#553-abandoned-requires-shell-markermd)                                   | Fixed                                                                                                                                                                               |
+| [`553-dev-server-early-exit-diagnosis.md`](#553-dev-server-early-exit-diagnosismd)                                   | Fixed                                                                                                                                                                               |
+| [`553-shell-exit-reason-and-port-fastpath.md`](#553-shell-exit-reason-and-port-fastpathmd)                           | Fixed / Changed                                                                                                                                                                     |
+| [`562-cross-platform-actions-and-tools-cleanup.md`](#562-cross-platform-actions-and-tools-cleanupmd)                 | Added / Changed / Removed                                                                                                                                                           |
+| [`564-entry-common-strict-mode.md`](#564-entry-common-strict-modemd)                                                 | Fixed                                                                                                                                                                               |
+| [`565-569-572-lib-coverage-and-boundary.md`](#565-569-572-lib-coverage-and-boundarymd)                               | Changed / Fixed / Added                                                                                                                                                             |
+| [`565-auth-server-boundary.md`](#565-auth-server-boundarymd)                                                         | Changed / Fixed / `Docs`                                                                                                                                                            |
+| [`565-core-barrel-and-repository-base-discipline.md`](#565-core-barrel-and-repository-base-disciplinemd)             | Changed / Fixed / Added / `Docs`                                                                                                                                                    |
+| [`565-dead-exports-adjudication.md`](#565-dead-exports-adjudicationmd)                                               | Changed / Removed / Fixed / Added                                                                                                                                                   |
+| [`565-drop-unused-rsc-trpc-entry.md`](#565-drop-unused-rsc-trpc-entrymd)                                             | Removed / Changed                                                                                                                                                                   |
+| [`565-format-existing-576-files.md`](#565-format-existing-576-filesmd)                                               | Changed                                                                                                                                                                             |
+| [`565-lib-domain-layout.md`](#565-lib-domain-layoutmd)                                                               | Changed / Added                                                                                                                                                                     |
+| [`565-llm-core-coverage-climb-round2.md`](#565-llm-core-coverage-climb-round2md)                                     | Added / Fixed                                                                                                                                                                       |
+| [`565-llm-core-coverage-climb.md`](#565-llm-core-coverage-climbmd)                                                   | Added                                                                                                                                                                               |
+| [`565-reformat-gate-staged-scope.md`](#565-reformat-gate-staged-scopemd)                                             | Fixed                                                                                                                                                                               |
+| [`568-logger-and-core-spine.md`](#568-logger-and-core-spinemd)                                                       | Changed / Fixed                                                                                                                                                                     |
+| [`569-lib-server-import-gate-edge-granularity.md`](#569-lib-server-import-gate-edge-granularitymd)                   | Fixed                                                                                                                                                                               |
+| [`569-lib-server-import-gate.md`](#569-lib-server-import-gatemd)                                                     | Added / Changed / `说明`                                                                                                                                                            |
+| [`570-function-length-iife-callbacks.md`](#570-function-length-iife-callbacksmd)                                     | Changed / Added                                                                                                                                                                     |
+| [`570-split-giant-functions.md`](#570-split-giant-functionsmd)                                                       | Changed / Added                                                                                                                                                                     |
+| [`571-media-kind-single-source.md`](#571-media-kind-single-sourcemd)                                                 | Fixed                                                                                                                                                                               |
+| [`572-lib-node-declarations-coverage.md`](#572-lib-node-declarations-coveragemd)                                     | Changed / Added                                                                                                                                                                     |
+| [`572-logger-single-implementation-and-test-ramp.md`](#572-logger-single-implementation-and-test-rampmd)             | Changed / Added / Fixed                                                                                                                                                             |
+| [`573-dead-code-adjudication.md`](#573-dead-code-adjudicationmd)                                                     | Changed / Removed / Fixed                                                                                                                                                           |
+| [`573-dead-export-gate-and-pinned-defects.md`](#573-dead-export-gate-and-pinned-defectsmd)                           | Added / Fixed / Removed / Fixed                                                                                                                                                     |
+| [`574-circular-deps-and-log-closure.md`](#574-circular-deps-and-log-closuremd)                                       | Added / Changed / Fixed                                                                                                                                                             |
+| [`575-lib-layer-gates.md`](#575-lib-layer-gatesmd)                                                                   | Added / Changed / `说明`                                                                                                                                                            |
+| [`575-prettier-format-ratchet.md`](#575-prettier-format-ratchetmd)                                                   | Changed                                                                                                                                                                             |
+| [`576-batch-shim-fallback.md`](#576-batch-shim-fallbackmd)                                                           | Fixed                                                                                                                                                                               |
+| [`576-launcher-inner-pnpm-and-splash-foreground.md`](#576-launcher-inner-pnpm-and-splash-foregroundmd)               | Fixed                                                                                                                                                                               |
+| [`576-pnpm-shim-selection.md`](#576-pnpm-shim-selectionmd)                                                           | Fixed / Added                                                                                                                                                                       |
+| [`576-toolchain-selfcheck-aligns.md`](#576-toolchain-selfcheck-alignsmd)                                             | Fixed                                                                                                                                                                               |
+| [`576-toolchain-selfcheck-identity.md`](#576-toolchain-selfcheck-identitymd)                                         | Changed                                                                                                                                                                             |
+| [`592-session-banner-blank-line.md`](#592-session-banner-blank-linemd)                                               | Fixed                                                                                                                                                                               |
+| [`596-exposed-param-labels-single-source.md`](#596-exposed-param-labels-single-sourcemd)                             | Fixed                                                                                                                                                                               |
+| [`596-library-canvas-fills-panel.md`](#596-library-canvas-fills-panelmd)                                             | Fixed                                                                                                                                                                               |
+| [`597-split-model-adapter-and-mode-contract.md`](#597-split-model-adapter-and-mode-contractmd)                       | Changed                                                                                                                                                                             |
+| [`599-remove-builtin-workflow-templates.md`](#599-remove-builtin-workflow-templatesmd)                               | Removed / Changed                                                                                                                                                                   |
+| [`601-merge-master-mode-contract-split.md`](#601-merge-master-mode-contract-splitmd)                                 | Fixed                                                                                                                                                                               |
+| [`608-splash-window-drag.md`](#608-splash-window-dragmd)                                                             | Fixed                                                                                                                                                                               |
+| [`609-log-panel-review-seven.md`](#609-log-panel-review-sevenmd)                                                     | Fixed / Added                                                                                                                                                                       |
+| [`609-log-panel-virtual-scroll.md`](#609-log-panel-virtual-scrollmd)                                                 | Changed                                                                                                                                                                             |
+| [`609-theme-dark-token-cascade-and-chip-contrast.md`](#609-theme-dark-token-cascade-and-chip-contrastmd)             | Fixed                                                                                                                                                                               |
+| [`611-drop-duplicate-flf2v-mode.md`](#611-drop-duplicate-flf2v-modemd)                                               | Removed                                                                                                                                                                             |
+| [`611-negative-prompt-and-shared-run-log.md`](#611-negative-prompt-and-shared-run-logmd)                             | Fixed                                                                                                                                                                               |
+| [`611-run-log-entry-in-detail-header.md`](#611-run-log-entry-in-detail-headermd)                                     | Changed                                                                                                                                                                             |
+| [`611-run-log-entry-single-door.md`](#611-run-log-entry-single-doormd)                                               | Fixed                                                                                                                                                                               |
+| [`611-shared-run-log-entry.md`](#611-shared-run-log-entrymd)                                                         | Changed                                                                                                                                                                             |
+| [`616-comfyui-tab-file-drag.md`](#616-comfyui-tab-file-dragmd)                                                       | Fixed                                                                                                                                                                               |
+| [`619-merge-master-and-reformat-gate-merge-exemption.md`](#619-merge-master-and-reformat-gate-merge-exemptionmd)     | Fixed                                                                                                                                                                               |
+| [`620-negative-prompt-slot-independent.md`](#620-negative-prompt-slot-independentmd)                                 | Fixed                                                                                                                                                                               |
+| [`620-negative-slot-no-legacy-key.md`](#620-negative-slot-no-legacy-keymd)                                           | Changed                                                                                                                                                                             |
+| [`621-build-launcher-locked-by-running-launcher.md`](#621-build-launcher-locked-by-running-launchermd)               | Fixed                                                                                                                                                                               |
+| [`621-port-occupied-by-own-residual.md`](#621-port-occupied-by-own-residualmd)                                       | Fixed                                                                                                                                                                               |
+| [`623-ci-merge-rerun-and-credit-budget.md`](#623-ci-merge-rerun-and-credit-budgetmd)                                 | Changed                                                                                                                                                                             |
+| [`623-cnb-pipeline.md`](#623-cnb-pipelinemd)                                                                         | Changed / Fixed                                                                                                                                                                     |
+| [`623-migrate-to-cn-package.md`](#623-migrate-to-cn-packagemd)                                                       | Changed                                                                                                                                                                             |
+| [`623-regenerate-generated-docs.md`](#623-regenerate-generated-docsmd)                                               | Fixed                                                                                                                                                                               |
+| [`623-remove-cnb-pipeline.md`](#623-remove-cnb-pipelinemd)                                                           | Removed / Changed                                                                                                                                                                   |
+| [`632-feature-flow-docs.md`](#632-feature-flow-docsmd)                                                               | Added                                                                                                                                                                               |
+| [`632-io-drop-legacy-value.md`](#632-io-drop-legacy-valuemd)                                                         | Changed                                                                                                                                                                             |
+| [`632-raw-json-executable.md`](#632-raw-json-executablemd)                                                           | Fixed                                                                                                                                                                               |
+| [`632-raw-only-import-format.md`](#632-raw-only-import-formatmd)                                                     | Fixed                                                                                                                                                                               |
+| [`632-unify-execution-via-comfy-cli.md`](#632-unify-execution-via-comfy-climd)                                       | Changed / Removed / Fixed                                                                                                                                                           |
+| [`632-workshop-only-author-wires.md`](#632-workshop-only-author-wiresmd)                                             | Changed                                                                                                                                                                             |
+| [`635-log-panel-pin-bottom-offset.md`](#635-log-panel-pin-bottom-offsetmd)                                           | Fixed                                                                                                                                                                               |
+| [`635-r5-baseline-reconcile.md`](#635-r5-baseline-reconcilemd)                                                       | Fixed                                                                                                                                                                               |
+| [`635-reformat-gate-batch-prettier.md`](#635-reformat-gate-batch-prettiermd)                                         | Fixed                                                                                                                                                                               |
+| [`636-postinstall-cross-platform.md`](#636-postinstall-cross-platformmd)                                             | Fixed                                                                                                                                                                               |
+| [`637-format-gate-test-timeout.md`](#637-format-gate-test-timeoutmd)                                                 | Fixed                                                                                                                                                                               |
+| [`637-log-panel-scroll-to-bottom.md`](#637-log-panel-scroll-to-bottommd)                                             | Fixed                                                                                                                                                                               |
+| [`637-r5-line-count-baseline-rev.md`](#637-r5-line-count-baseline-revmd)                                             | Fixed                                                                                                                                                                               |
+| [`638-pnpm-executable-form-single-exit.md`](#638-pnpm-executable-form-single-exitmd)                                 | Fixed                                                                                                                                                                               |
+| [`640-cn-spec-refresh.md`](#640-cn-spec-refreshmd)                                                                   | Fixed                                                                                                                                                                               |
+| [`640-import-alias-unify.md`](#640-import-alias-unifymd)                                                             | Changed                                                                                                                                                                             |
+| [`641-coverage-reporter-lcov.md`](#641-coverage-reporter-lcovmd)                                                     | Fixed                                                                                                                                                                               |
+| [`646-merge-master-conflict-resolution.md`](#646-merge-master-conflict-resolutionmd)                                 | Fixed                                                                                                                                                                               |
+| [`646-push-merge-gate-squash-aware.md`](#646-push-merge-gate-squash-awaremd)                                         | Fixed                                                                                                                                                                               |
+| [`653-coverage-step-guard-reconcile.md`](#653-coverage-step-guard-reconcilemd)                                       | Fixed                                                                                                                                                                               |
+| [`653-r5-baseline-rev-unreachable.md`](#653-r5-baseline-rev-unreachablemd)                                           | Fixed                                                                                                                                                                               |
+| [`656-npc-review-on-demand.md`](#656-npc-review-on-demandmd)                                                         | Changed                                                                                                                                                                             |
+| [`659-merge-master-conflict-resolution.md`](#659-merge-master-conflict-resolutionmd)                                 | Fixed                                                                                                                                                                               |
+| [`672-async-action-media-size-query-string.md`](#672-async-action-media-size-query-stringmd)                         | Changed                                                                                                                                                                             |
+| [`672-async-progress-and-kv-rows.md`](#672-async-progress-and-kv-rowsmd)                                             | Changed / `Docs`                                                                                                                                                                    |
+| [`672-breadcrumb-table-primitives.md`](#672-breadcrumb-table-primitivesmd)                                           | Changed / Added                                                                                                                                                                     |
+| [`672-button-batch-p1-p3-zero.md`](#672-button-batch-p1-p3-zeromd)                                                   | Changed / Fixed / `Docs`                                                                                                                                                            |
+| [`672-button-batch-project-canvas.md`](#672-button-batch-project-canvasmd)                                           | Changed / Fixed                                                                                                                                                                     |
+| [`672-button-batch-settings.md`](#672-button-batch-settingsmd)                                                       | Changed / Fixed                                                                                                                                                                     |
+| [`672-button-batch-workflow-editor.md`](#672-button-batch-workflow-editormd)                                         | Changed / Fixed                                                                                                                                                                     |
+| [`672-button-semantic-variants.md`](#672-button-semantic-variantsmd)                                                 | Changed                                                                                                                                                                             |
+| [`672-clamp-upper-token-app-events.md`](#672-clamp-upper-token-app-eventsmd)                                         | Changed / Fixed / Added                                                                                                                                                             |
+| [`672-collapse-scroll-cancel-single-home.md`](#672-collapse-scroll-cancel-single-homemd)                             | Changed                                                                                                                                                                             |
+| [`672-comment-baseline-must-match-tree.md`](#672-comment-baseline-must-match-treemd)                                 | Fixed / `Docs`                                                                                                                                                                      |
+| [`672-error-prefix-copy-hint-list-key.md`](#672-error-prefix-copy-hint-list-keymd)                                   | Changed                                                                                                                                                                             |
+| [`672-error-scope-stale-run-api-envelope.md`](#672-error-scope-stale-run-api-envelopemd)                             | Changed                                                                                                                                                                             |
+| [`672-file-io-browser-storage-enter-commit.md`](#672-file-io-browser-storage-enter-commitmd)                         | Changed / `Docs`                                                                                                                                                                    |
+| [`672-form-props-page-window-progress-throttle.md`](#672-form-props-page-window-progress-throttlemd)                 | Changed                                                                                                                                                                             |
+| [`672-interaction-boilerplate-and-display-value.md`](#672-interaction-boilerplate-and-display-valuemd)               | Fixed                                                                                                                                                                               |
+| [`672-list-filter-expansion-wide-panel.md`](#672-list-filter-expansion-wide-panelmd)                                 | Changed / Added / Fixed                                                                                                                                                             |
+| [`672-media-render-drag-hotkey.md`](#672-media-render-drag-hotkeymd)                                                 | Changed / `Docs`                                                                                                                                                                    |
+| [`672-mime-ext-record-narrow-filename.md`](#672-mime-ext-record-narrow-filenamemd)                                   | Changed                                                                                                                                                                             |
+| [`672-modal-overlay-single-home.md`](#672-modal-overlay-single-homemd)                                               | Changed / Fixed / Added                                                                                                                                                             |
+| [`672-next-frame-copy-feedback-request-body.md`](#672-next-frame-copy-feedback-request-bodymd)                       | Changed / Fixed                                                                                                                                                                     |
+| [`672-number-precision-ordered-set-data-url.md`](#672-number-precision-ordered-set-data-urlmd)                       | Changed                                                                                                                                                                             |
+| [`672-p2-merge-duplicate-ui-primitives.md`](#672-p2-merge-duplicate-ui-primitivesmd)                                 | Changed                                                                                                                                                                             |
+| [`672-p53-p54-p55-keyboard-sgr-case-token.md`](#672-p53-p54-p55-keyboard-sgr-case-tokenmd)                           | Changed / Added                                                                                                                                                                     |
+| [`672-p56-p57-p58-path-display-props-timeout.md`](#672-p56-p57-p58-path-display-props-timeoutmd)                     | Changed                                                                                                                                                                             |
+| [`672-p65-p66-busy-lock-refresh.md`](#672-p65-p66-busy-lock-refreshmd)                                               | Fixed / Added                                                                                                                                                                       |
+| [`672-same-thing-by-shape.md`](#672-same-thing-by-shapemd)                                                           | Fixed / Added / Changed                                                                                                                                                             |
+| [`672-scroll-follow-external-action-form-field.md`](#672-scroll-follow-external-action-form-fieldmd)                 | Changed / Fixed                                                                                                                                                                     |
+| [`672-semantic-color-tokens.md`](#672-semantic-color-tokensmd)                                                       | Fixed / Changed                                                                                                                                                                     |
+| [`672-status-badge-and-theme-ledger.md`](#672-status-badge-and-theme-ledgermd)                                       | Changed / Added / `Docs`                                                                                                                                                            |
+| [`672-text-clamp-retry-policy-date-format.md`](#672-text-clamp-retry-policy-date-formatmd)                           | Changed                                                                                                                                                                             |
+| [`672-theme-token-single-source.md`](#672-theme-token-single-sourcemd)                                               | Fixed / Changed / Added / Changed                                                                                                                                                   |
+| [`672-tier1-primitives-tabs-alert-menu.md`](#672-tier1-primitives-tabs-alert-menumd)                                 | Changed / Fixed / `Docs`                                                                                                                                                            |
+| [`672-tier2-3-form-decision-and-scrollbar.md`](#672-tier2-3-form-decision-and-scrollbarmd)                           | Changed / Added / Fixed                                                                                                                                                             |
+| [`672-tree-rows-item-action-dom-rect.md`](#672-tree-rows-item-action-dom-rectmd)                                     | Changed / Fixed                                                                                                                                                                     |
+| [`672-ui-kit-single-home.md`](#672-ui-kit-single-homemd)                                                             | Changed / Fixed / Removed                                                                                                                                                           |
+| [`672-ui-overlay-z-scale.md`](#672-ui-overlay-z-scalemd)                                                             | Changed / Fixed / Added                                                                                                                                                             |
+| [`672-ui-primitives-coverage-and-theme-sweep.md`](#672-ui-primitives-coverage-and-theme-sweepmd)                     | Changed / Fixed / Added / Changed                                                                                                                                                   |
+| [`672-ui-primitives-ratchet.md`](#672-ui-primitives-ratchetmd)                                                       | Added                                                                                                                                                                               |
+| [`672-unique-id-error-advice-canvas-node.md`](#672-unique-id-error-advice-canvas-nodemd)                             | Changed                                                                                                                                                                             |
+| [`672-zero-usage-primitives-audit.md`](#672-zero-usage-primitives-auditmd)                                           | Fixed / Changed                                                                                                                                                                     |
+| [`673-delete-single-wire.md`](#673-delete-single-wiremd)                                                             | Added                                                                                                                                                                               |
+| [`678-comment-language-chinese.md`](#678-comment-language-chinesemd)                                                 | Added / Changed / Fixed                                                                                                                                                             |
+| [`678-comment-language-jsx-and-zero.md`](#678-comment-language-jsx-and-zeromd)                                       | Added / Changed / Fixed                                                                                                                                                             |
+| [`679-merge-master-conflict-resolution.md`](#679-merge-master-conflict-resolutionmd)                                 | Fixed                                                                                                                                                                               |
+| [`681-canvas-fitview-log-wire.md`](#681-canvas-fitview-log-wiremd)                                                   | Fixed                                                                                                                                                                               |
+| [`683-merge-master-conflict-resolution.md`](#683-merge-master-conflict-resolutionmd)                                 | Fixed                                                                                                                                                                               |
+| [`684-merge-master-conflict-resolution.md`](#684-merge-master-conflict-resolutionmd)                                 | Fixed                                                                                                                                                                               |
+| [`684-r5-baseline-path-after-lib-domain-move.md`](#684-r5-baseline-path-after-lib-domain-movemd)                     | Fixed                                                                                                                                                                               |
+| [`685-comfyui-status-probe-oom.md`](#685-comfyui-status-probe-oommd)                                                 | Fixed                                                                                                                                                                               |
+| [`689-wflib-output-wire-immediate.md`](#689-wflib-output-wire-immediatemd)                                           | Fixed                                                                                                                                                                               |
+| [`692-guard-tests-stale-cleanup.md`](#692-guard-tests-stale-cleanupmd)                                               | Changed                                                                                                                                                                             |
+| [`692-launcher-kill-tree-and-dir-holder.md`](#692-launcher-kill-tree-and-dir-holdermd)                               | Fixed                                                                                                                                                                               |
+| [`715-drop-api-json-support.md`](#715-drop-api-json-supportmd)                                                       | Removed                                                                                                                                                                             |
+| [`716-workflow-library-header-and-list-condense.md`](#716-workflow-library-header-and-list-condensemd)               | Fixed / Changed / Added                                                                                                                                                             |
+| [`717-editor-fit-and-json-popover-anchor.md`](#717-editor-fit-and-json-popover-anchormd)                             | Fixed                                                                                                                                                                               |
+| [`719-comfyui-query-and-workflow-list-cost.md`](#719-comfyui-query-and-workflow-list-costmd)                         | Changed / Fixed                                                                                                                                                                     |
+| [`720-encapsulation-modes-required-and-canvas-flicker.md`](#720-encapsulation-modes-required-and-canvas-flickermd)   | Fixed / Changed / Removed                                                                                                                                                           |
+| [`720-encapsulation-test-form-all-params.md`](#720-encapsulation-test-form-all-paramsmd)                             | Fixed                                                                                                                                                                               |
+| [`720-log-modal-width-and-spinner.md`](#720-log-modal-width-and-spinnermd)                                           | Fixed / Added / `Test`                                                                                                                                                              |
+| [`730-release-shell-build-breakage.md`](#730-release-shell-build-breakagemd)                                         | Fixed                                                                                                                                                                               |
+| [`730-startup-loading-stub.md`](#730-startup-loading-stubmd)                                                         | Fixed                                                                                                                                                                               |
+| [`733-reaper-terminal-not-overwritable.md`](#733-reaper-terminal-not-overwritablemd)                                 | Fixed                                                                                                                                                                               |
+| [`75-bright-text-on-light-surface.md`](#75-bright-text-on-light-surfacemd)                                           | Fixed                                                                                                                                                                               |
+| [`75-canvas-hardcoded-surface-colors.md`](#75-canvas-hardcoded-surface-colorsmd)                                     | Fixed / Added                                                                                                                                                                       |
+| [`75-canvas-surfaces-light-theme.md`](#75-canvas-surfaces-light-thememd)                                             | Fixed                                                                                                                                                                               |
+| [`75-canvas-toolbar-ardot-jsonpopover-tokens.md`](#75-canvas-toolbar-ardot-jsonpopover-tokensmd)                     | Fixed                                                                                                                                                                               |
+| [`75-light-theme-remaining-surfaces.md`](#75-light-theme-remaining-surfacesmd)                                       | Fixed                                                                                                                                                                               |
+| [`75-login-error-pages-light-theme.md`](#75-login-error-pages-light-thememd)                                         | Changed                                                                                                                                                                             |
+| [`75-outputs-history-messages-light-theme.md`](#75-outputs-history-messages-light-thememd)                           | Fixed                                                                                                                                                                               |
+| [`75-overlay-accent-token-and-type-color-clause.md`](#75-overlay-accent-token-and-type-color-clausemd)               | Fixed / Changed                                                                                                                                                                     |
+| [`75-overlay-controls-light-theme.md`](#75-overlay-controls-light-thememd)                                           | Fixed                                                                                                                                                                               |
+| [`75-remaining-surfaces-light-theme.md`](#75-remaining-surfaces-light-thememd)                                       | Fixed                                                                                                                                                                               |
+| [`75-semantic-color-classes.md`](#75-semantic-color-classesmd)                                                       | Fixed                                                                                                                                                                               |
+| [`75-settings-page-light-theme.md`](#75-settings-page-light-thememd)                                                 | Fixed                                                                                                                                                                               |
+| [`75-status-bar-and-log-panel-light-theme.md`](#75-status-bar-and-log-panel-light-thememd)                           | Fixed                                                                                                                                                                               |
+| [`75-theme-color-scan-exemption.md`](#75-theme-color-scan-exemptionmd)                                               | Added / Changed                                                                                                                                                                     |
+| [`75-workshop-studios-light-theme.md`](#75-workshop-studios-light-thememd)                                           | Fixed                                                                                                                                                                               |
+| [`750-watchtask-client-subscription-logging.md`](#750-watchtask-client-subscription-loggingmd)                       | Added                                                                                                                                                                               |
+| [`764-r5-baseline-rev-reachable.md`](#764-r5-baseline-rev-reachablemd)                                               | Fixed                                                                                                                                                                               |
+| [`767-ignore-qoder-dir.md`](#767-ignore-qoder-dirmd)                                                                 | Changed                                                                                                                                                                             |
+| [`784-project-root-walk-up.md`](#784-project-root-walk-upmd)                                                         | Fixed                                                                                                                                                                               |
+| [`784-shell-launch-visibility.md`](#784-shell-launch-visibilitymd)                                                   | Fixed / Added / Changed                                                                                                                                                             |
+| [`784-shell-self-launch.md`](#784-shell-self-launchmd)                                                               | Added / Changed                                                                                                                                                                     |
+| [`784-single-exe-drop-launcher.md`](#784-single-exe-drop-launchermd)                                                 | Removed / Changed                                                                                                                                                                   |
+| [`784-splash-fallback-clobber.md`](#784-splash-fallback-clobbermd)                                                   | Fixed / Changed                                                                                                                                                                     |
+| [`821-shell-reads-dotenv-port.md`](#821-shell-reads-dotenv-portmd)                                                   | Fixed                                                                                                                                                                               |
+| [`876-merge-master-conflict-resolution.md`](#876-merge-master-conflict-resolutionmd)                                 | Fixed                                                                                                                                                                               |
 
 ---
 
@@ -1529,7 +1529,7 @@
   不合格可「抽卡」或「改提示词重新生成」**：统一生产流水线跑完后，内容好不好此前只能靠人看，
   AI 无法自我把关，也就谈不上「跑完→质检→自动返工」。这一片补上「评审 + 重生成」的**后端地基**：
   - `src/lib/production/review-types.ts`（纯逻辑）：`ReviewVerdict { pass, issues[], suggestion,
-scoredAt }` 判定模型 + `ReviewMode = "gacha" | "reprompt"` + 宽容解析 `normalizeReviewVerdict`
+    scoredAt }` 判定模型 + `ReviewMode = "gacha" | "reprompt"` + 宽容解析 `normalizeReviewVerdict`
     / `getRecordReview` + 通用写回 `applyReview`（按记录 id 命中，镜头与角色卡共用一个 reducer，
     与 `applyShotRedo` 同口径）。判定挂在实体记录上（`shot.review` / `character.review`），随
     `production` 的 JSON 列持久化，新增字段无需迁移。
@@ -1844,8 +1844,7 @@ scoredAt }` 判定模型 + `ReviewMode = "gacha" | "reprompt"` + 宽容解析 `n
   "按下"但拿不到组内互斥关系（`role="group"` 与 `aria-labelledby` 都得手写）、
   视觉的 active 态也得每处 `className={\`${cond ? A : B}\`}` 重抄。
   锚点按形态取（`aria-pressed\s*=` 字面量）。`ui/toggle-group.tsx` 是这条账
-  要收口的唯一实现、`ui/` 走 `EXEMPT_DIRS` 天然豁免；`ui/image-viewer.tsx`
-  里的两处 `aria-pressed` 是**项目自定义基元**内部的形态（视图模式切换器），
+  要收口的唯一实现、`ui/`走`EXEMPT_DIRS` 天然豁免；`ui/image-viewer.tsx`里的两处`aria-pressed` 是**项目自定义基元**内部的形态（视图模式切换器），
   也在豁免范围内、视图层不该学它。
 
   走棘轮（非硬闸）：本批评据上线时视图层实测 **6 文件 7 处** 存量（
@@ -2271,30 +2270,30 @@ scoredAt }` 判定模型 + `ReviewMode = "gacha" | "reprompt"` + 宽容解析 `n
 
 - **品牌色整套深化一档**（`src/app/globals.css` 的 `@theme` + `.dark`，11 行）。**动机不是审美，是实测的 AA 缺口**：旧 `--color-primary: #7c5cfc` 白字压它 **4.38**、`--color-primary-500: #8b5cf6` **4.23** —— 都低于 WCAG AA 正文要求的 4.5，也就是说**实心 CTA 按钮上的白字一直在及格线下**（`.btn-gradient` 的起点档 `#7c3aed` 是 5.70，所以只有渐变那条路是够的，纯色实心档不够）。
 
-  | 角色 | 旧值 | 新值 | 白字压它（新） | 它当字·白底（新） |
-  | --- | --- | --- | --- | --- |
-  | `--color-primary`（当底 / 焦点环） | `#7c5cfc` | `#8557de` | **4.76** | 4.76 |
-  | `--color-primary-hover` | `#6a47e8` | `#7445c6` | 6.16 | 6.16 |
-  | `--color-primary-strong`（浅·当字） | `#6d28d9` | `#6230cc` | — | **7.46** |
-  | `--color-primary-strong`（深·当字） | `#a78bfa` | `#b79bff` | — | 压 `#14141a` **7.99**（旧 6.74） |
-  | `--color-primary-500`（实心 CTA） | `#8b5cf6` | `#8d50e2` | **4.80** | 4.80 |
-  | `--color-primary-600`（渐变起点） | `#7c3aed` | `#7a3fd0` | 6.09 | 6.09 |
-  | `--color-primary-soft`（浅 / 深） | `#f1ecff` / `#221c3a` | `#f2ecff` / `#251d40` | 正文压上去 15.00 / 13.55 | — |
-  | `--color-glow-brand`（浅 / 深） | `var(--color-primary)` / `#a78bfa` | 自动跟手 / `#b79bff` | — | 深底可见度 7.99 |
-  | `--color-aurora-violet` | `#8b5cf6` | `#8d50e2` | 装饰层，随实心档 | — |
+  | 角色                                | 旧值                               | 新值                  | 白字压它（新）           | 它当字·白底（新）                |
+  | ----------------------------------- | ---------------------------------- | --------------------- | ------------------------ | -------------------------------- |
+  | `--color-primary`（当底 / 焦点环）  | `#7c5cfc`                          | `#8557de`             | **4.76**                 | 4.76                             |
+  | `--color-primary-hover`             | `#6a47e8`                          | `#7445c6`             | 6.16                     | 6.16                             |
+  | `--color-primary-strong`（浅·当字） | `#6d28d9`                          | `#6230cc`             | —                        | **7.46**                         |
+  | `--color-primary-strong`（深·当字） | `#a78bfa`                          | `#b79bff`             | —                        | 压 `#14141a` **7.99**（旧 6.74） |
+  | `--color-primary-500`（实心 CTA）   | `#8b5cf6`                          | `#8d50e2`             | **4.80**                 | 4.80                             |
+  | `--color-primary-600`（渐变起点）   | `#7c3aed`                          | `#7a3fd0`             | 6.09                     | 6.09                             |
+  | `--color-primary-soft`（浅 / 深）   | `#f1ecff` / `#221c3a`              | `#f2ecff` / `#251d40` | 正文压上去 15.00 / 13.55 | —                                |
+  | `--color-glow-brand`（浅 / 深）     | `var(--color-primary)` / `#a78bfa` | 自动跟手 / `#b79bff`  | —                        | 深底可见度 7.99                  |
+  | `--color-aurora-violet`             | `#8b5cf6`                          | `#8d50e2`             | 装饰层，随实心档         | —                                |
 
 ## 为什么是「深化同族」而不是「换个色相」
 
 把六个语义 token 的色相量出来后，选择空间其实已经**占满**了：
 
-| 语义 | token | 色相 |
-| --- | --- | --- |
-| 品牌 | `--color-primary` | 252° → **260°** |
-| 信息 / 链接 | `--color-info` | **221°（蓝）** |
-| 成功 | `--color-success` | 160°（绿） |
-| 警告 | `--color-warning` | 38°（琥珀） |
-| 危险 | `--color-destructive` | 357°（红） |
-| 第二品牌 | `--color-accent` / `-deep` | 332° / 293°（品红 / 紫红） |
+| 语义        | token                      | 色相                       |
+| ----------- | -------------------------- | -------------------------- |
+| 品牌        | `--color-primary`          | 252° → **260°**            |
+| 信息 / 链接 | `--color-info`             | **221°（蓝）**             |
+| 成功        | `--color-success`          | 160°（绿）                 |
+| 警告        | `--color-warning`          | 38°（琥珀）                |
+| 危险        | `--color-destructive`      | 357°（红）                 |
+| 第二品牌    | `--color-accent` / `-deep` | 332° / 293°（品红 / 紫红） |
 
 ⇒ **换蓝/靛会撞 `info`**：靛蓝 `#4f46e5` 与 `--color-info` 只差 **22°**，「链接」和「品牌」在视觉上变成一族，正是规范 03 §3.6.2 立那条判据要防的事（它举的反例就是「改一次品牌色要点 72 个文件」，同族色相漂移是它的近亲）。
 ⇒ **换青/绿/橙会撞 `success` / `warning`**，而且它们当文字色全部不过 AA（青 3.68 / teal 3.74 / 翠绿 3.77 / 琥珀 3.19 / 橙 3.56），只能当底 —— 换过去等于把品牌降级成一个只能铺底、不能写字的颜色。
@@ -2314,16 +2313,16 @@ scoredAt }` 判定模型 + `ReviewMode = "gacha" | "reprompt"` + 宽容解析 `n
 
 ## 验证
 
-| 项 | 结果 |
-| --- | --- |
-| `tests/design-md-contract-sync.test.ts` | 13 passed —— 它逐格比对 DESIGN.md 的两态表与**编译产物**里的取值（改 CSS 不改文档会当场报 8 行，已按它给的清单同步） |
-| `tests/theme-token-single-source.test.ts` | 45 passed |
-| `pnpm theme:check` | ✓ 未豁免 0 处 / 豁免 285 处不变 |
-| `pnpm doc:check` | ✓ |
-| `tests/a11y-axe-stories.test.ts` | 1 passed —— 但**别把它当对比度证据**：jsdom 不解析 Tailwind v4 编译出的 `@theme` 变量，axe 在这条路上算不出真实前景/背景对。上面那些 4.76 / 4.80 / 7.46 是按 WCAG 2.1 相对亮度公式**直接算的**（`L = 0.2126R + 0.7152G + 0.0722B`，sRGB 线性化后），复算脚本口径写在上面的表里 |
-| `pnpm exec tsc --noEmit` | 0 error |
-| `src/components/ui` + `HomePage` | 57 files / 486 passed（**这笔落地的数**是在 `699a8a36` 上量的；推前变基到 `b0ace9cf` 后，`design-md-contract-sync` + `theme-token-single-source` 58 passed、`tsc --noEmit` 0 error 是**在新基上重测的**，其余由重跑的 `.githooks/pre-commit` 覆盖） |
-| `.githooks/pre-commit` | 变基后**重跑过一遍**（`git rebase` 不挂钩子），全部通过 ✓ —— 合并号 #1715、落地 sha `2d5e0761` |
+| 项                                        | 结果                                                                                                                                                                                                                                                                           |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tests/design-md-contract-sync.test.ts`   | 13 passed —— 它逐格比对 DESIGN.md 的两态表与**编译产物**里的取值（改 CSS 不改文档会当场报 8 行，已按它给的清单同步）                                                                                                                                                           |
+| `tests/theme-token-single-source.test.ts` | 45 passed                                                                                                                                                                                                                                                                      |
+| `pnpm theme:check`                        | ✓ 未豁免 0 处 / 豁免 285 处不变                                                                                                                                                                                                                                                |
+| `pnpm doc:check`                          | ✓                                                                                                                                                                                                                                                                              |
+| `tests/a11y-axe-stories.test.ts`          | 1 passed —— 但**别把它当对比度证据**：jsdom 不解析 Tailwind v4 编译出的 `@theme` 变量，axe 在这条路上算不出真实前景/背景对。上面那些 4.76 / 4.80 / 7.46 是按 WCAG 2.1 相对亮度公式**直接算的**（`L = 0.2126R + 0.7152G + 0.0722B`，sRGB 线性化后），复算脚本口径写在上面的表里 |
+| `pnpm exec tsc --noEmit`                  | 0 error                                                                                                                                                                                                                                                                        |
+| `src/components/ui` + `HomePage`          | 57 files / 486 passed（**这笔落地的数**是在 `699a8a36` 上量的；推前变基到 `b0ace9cf` 后，`design-md-contract-sync` + `theme-token-single-source` 58 passed、`tsc --noEmit` 0 error 是**在新基上重测的**，其余由重跑的 `.githooks/pre-commit` 覆盖）                            |
+| `.githooks/pre-commit`                    | 变基后**重跑过一遍**（`git rebase` 不挂钩子），全部通过 ✓ —— 合并号 #1715、落地 sha `2d5e0761`                                                                                                                                                                                 |
 
 ## 代价与边界（改到当前事实为止）
 
@@ -2348,11 +2347,11 @@ scoredAt }` 判定模型 + `ReviewMode = "gacha" | "reprompt"` + 宽容解析 `n
   当场变成假话 —— `pnpm theme:check` 那时全绿，因为它数裸值、**不读理由**。
   拍板的口径是**按角色分治**，不是整片选一头：
 
-  | 角色 | 站点 | 处置 |
-  | --- | --- | --- |
-  | 品牌用途 | `CanvasNode` 选中高亮环 + 两层光晕、`CanvasContextMenu` 的 W 徽标双色渐变 | **跟手**：改成 `var(--color-primary)` / `var(--color-accent)`，光晕强度走 `color-mix(… N%, transparent)`；两条豁免理由随之改写、`CanvasContextMenu` 那条整条删除（它已一处都不命中 = 死豁免） |
-  | 端口 / 类别类型色 | `WorkflowPortHandle`(4) + 它的 chip 用例(1)、`WorkflowNodeArdot`(3)、`ContentAssetNode`(2)、`custom-nodes`(2)、`WorkflowSubgraphNode`(1)、`workflow-param-mapping-ui`(1) | **不跟手**：语义来源是「类型 ↔ 色」（`custom-nodes` 还要对齐 litegraph 官方调色板），跟手反而是错的；只把「与 globals.css token 1:1」那句注释改成写语义来源 |
-  | 装饰渐变表 | `model-cover.ts`（六支按 `hash(id) % 6` 取一支） | **单独定性为不跟手**：查过这张表**没有「品牌封面」那个特权位** —— 那颗紫只出现在六支中的两支与空表兜底里，与蓝/绿/琥珀/青平级。焊进 token 的后果是今后任何一次品牌调整**只带走六分之一张表**，用户看到「有几分变了、有几分没变」，比整张不跟手更难解释 |
+  | 角色              | 站点                                                                                                                                                                     | 处置                                                                                                                                                                                                                                                   |
+  | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+  | 品牌用途          | `CanvasNode` 选中高亮环 + 两层光晕、`CanvasContextMenu` 的 W 徽标双色渐变                                                                                                | **跟手**：改成 `var(--color-primary)` / `var(--color-accent)`，光晕强度走 `color-mix(… N%, transparent)`；两条豁免理由随之改写、`CanvasContextMenu` 那条整条删除（它已一处都不命中 = 死豁免）                                                          |
+  | 端口 / 类别类型色 | `WorkflowPortHandle`(4) + 它的 chip 用例(1)、`WorkflowNodeArdot`(3)、`ContentAssetNode`(2)、`custom-nodes`(2)、`WorkflowSubgraphNode`(1)、`workflow-param-mapping-ui`(1) | **不跟手**：语义来源是「类型 ↔ 色」（`custom-nodes` 还要对齐 litegraph 官方调色板），跟手反而是错的；只把「与 globals.css token 1:1」那句注释改成写语义来源                                                                                            |
+  | 装饰渐变表        | `model-cover.ts`（六支按 `hash(id) % 6` 取一支）                                                                                                                         | **单独定性为不跟手**：查过这张表**没有「品牌封面」那个特权位** —— 那颗紫只出现在六支中的两支与空表兜底里，与蓝/绿/琥珀/青平级。焊进 token 的后果是今后任何一次品牌调整**只带走六分之一张表**，用户看到「有几分变了、有几分没变」，比整张不跟手更难解释 |
 
   这条分治也否掉了本 issue 原文里我自己那句倾向：它写过「选中环 / W 徽标 / **模型封面** 三处都该跟品牌」。
   动手前查了 `model-cover` 有没有那个特权位 —— **没有**，所以它落到「不跟手」那一栏，本条按实测改写而非静默换方案。
@@ -2413,7 +2412,7 @@ scoredAt }` 判定模型 + `ReviewMode = "gacha" | "reprompt"` + 宽容解析 `n
   纯判据 `shouldUseBrowserTab(isDesktop)`（浏览器 = `!isDesktop` → true）。
   `use-settings-page` 的 `openComfy` 处理函数在**最顶部、任何 await 之前**消费
   该判据——浏览器分支用状态轮询已缓存的 base 同步 `window.open(base, "_blank",
-"noopener,noreferrer")` + 成功 toast，**不**再往 `shell-tabs-store` 里开
+  "noopener,noreferrer")` + 成功 toast，**不**再往 `shell-tabs-store` 里开
   comfyui 页签。`window.open` 前置到 await 之前是为了不被弹窗拦截器拦下（脱离
   用户手势）。拿不到缓存 base 才退回 refetch 再开（冷启动罕见路径）。
   - 与 ISSUE #310「点打开查看只出多页签、不弹第二个窗口」不冲突：#310 约束的是
@@ -2497,7 +2496,7 @@ scoredAt }` 判定模型 + `ReviewMode = "gacha" | "reprompt"` + 宽容解析 `n
   迁到 `~/components/ui/toggle-group`**（P67 §12.18 中间地带收尾第一顺位，
   1bfc79c 已装 shadcn ToggleGroup + Toggle）：每一段（Section）原本是
   「`group.options.map(opt => <Button role="option" aria-selected={selected}
-onClick={() => section.onChange(opt.value)}>...)`」的手写循环——与
+  onClick={() => section.onChange(opt.value)}>...)`」的手写循环——与
   `ui/toggle-group` 是**同一件事的第二份实现**。base-ui ToggleGroup 提供：
   `multiple={false}` 单选模式、`value` 数组受控、`aria-pressed` 状态、
   跨子分组共享一份 `section.value`（React Context 天然处理互斥、不
@@ -2507,7 +2506,7 @@ onClick={() => section.onChange(opt.value)}>...)`」的手写循环——与
   与 content 上的 `role="listbox"`——面板里已经是**分段单选组**、不再
   是 listbox；base-ui Popover.Trigger 自带 `aria-haspopup="dialog"`
   （源码 `PopoverTrigger.js:123`）。选中态从 `bg-primary/20 text-ink-bright
-ring-primary/55` 的手写三元挪到 `data-[state=on]:` 属性选择器 +
+  ring-primary/55` 的手写三元挪到 `data-[state=on]:` 属性选择器 +
   tailwind-merge 后写胜，与旧视觉一致；未选 `text-ink-muted hover:bg-subtle`
   走同一份 ITEM_CLASS 常量。消费方 API（`MultiSegmentPopover` props /
   `SegmentSection` shape / `RatioIcon` / `shortRatioLabel`）**完全不变**。
@@ -2857,9 +2856,9 @@ comfy-cli 1.20.0（setup 脚本不锁版本）在 UI→API 转换后对照服务
     而那处在普通 `className="…"` 上、不走 merge，写了就生效，无损失；
   - `cn()` 实参之间互相丢类（真·静默失效）= **0**（启发式报的 4 处逐条复核：3 处是互斥的
     三元分支、1 处是跨两次 `cn()` 调用的窗口误报）。
-  立一条对象不存在的门禁，正是 §12.18 末尾警告的「会静默失效的清单」。`cn()` 真正的风险面
-  早有判据：同族 token 堆叠由 `check-theme-colors.cjs` 与 §3.6.1 管，实参顺序是载荷写在
-  §16.2.4 开头那条 ⚠️。数字与复量方法留在文档里，避免下一轮凭印象重新立项。
+    立一条对象不存在的门禁，正是 §12.18 末尾警告的「会静默失效的清单」。`cn()` 真正的风险面
+    早有判据：同族 token 堆叠由 `check-theme-colors.cjs` 与 §3.6.1 管，实参顺序是载荷写在
+    §16.2.4 开头那条 ⚠️。数字与复量方法留在文档里，避免下一轮凭印象重新立项。
 
 ### `0-comfy-cli-promoted-drift.md`
 
@@ -3112,11 +3111,11 @@ Tailwind 的保留条件，**两条等价**，不值得为等价的东西每次�
 
 跑 `/workspace` 的六个可点面，按 DOM 路径 + 文本取键，量 12px 实例的计算行高与裁切：
 
-| | 改前 | 改后 |
-| --- | --- | --- |
+|           | 改前                                    | 改后                                       |
+| --------- | --------------------------------------- | ------------------------------------------ |
 | 12px 实例 | 138（`text-[12px]` 18 / `text-xs` 120） | 195（`text-[12px]` **0** / `text-xs` 195） |
-| 行高分布 | 15px ×18、16px ×120 | 15px ×18、16px ×177 |
-| 裁切实例 | 12 | 12（既有状态，与本次无关） |
+| 行高分布  | 15px ×18、16px ×120                     | 15px ×18、16px ×177                        |
+| 裁切实例  | 12                                      | 12（既有状态，与本次无关）                 |
 
 **读数要点**：抽样里那 18 个原本是字面量的实例**全都自带 `leading-tight`**，计算行高 15px；改后仍是
 15px —— `leading-*` 走 `--tw-leading`，照样压过 `text-xs` 的默认行高 ⇒ 这一批逐像素没动。
@@ -3126,12 +3125,12 @@ Tailwind 的保留条件，**两条等价**，不值得为等价的东西每次�
 （`流程` 里的项目卡片点不进去）。它们的预期是行盒 18→16px（**收拢不会引入裁切**）—— 这一句是推理，
 不是读数，已如实写进契约 §Typography。
 
-| 项 | 结果 |
-| --- | --- |
-| `tsc --noEmit` | EXIT=0 |
+| 项                                | 结果                                      |
+| --------------------------------- | ----------------------------------------- |
+| `tsc --noEmit`                    | EXIT=0                                    |
 | `design-md-contract-sync.test.ts` | 13 passed（含新的归零判据与它的反向断言） |
-| `TypeChip.test.tsx` | 5 passed（用例里的类名断言随件一起改） |
-| 全量受影响用例 | 见提交前的钩子读数 |
+| `TypeChip.test.tsx`               | 5 passed（用例里的类名断言随件一起改）    |
+| 全量受影响用例                    | 见提交前的钩子读数                        |
 
 ### `0-consolidate-seed-sleep-readfile.md`
 
@@ -3370,9 +3369,9 @@ Tailwind 的保留条件，**两条等价**，不值得为等价的东西每次�
   - `wt_user_created_idx (workflowTemplate.userId, createdAt)`：`workflow.list` 的
     `listForUser` 按 userId 过滤 + `createdAt desc` 排序，此前仅有 `wt_user_idx` 单列，
     仍需整段临时 B-tree 排序。
-  实测 `EXPLAIN QUERY PLAN` 四条查询均从 `SCAN`/`USE TEMP B-TREE` 转为 `SEARCH ... USING INDEX`。
-  `db.sqlite` 属运行期数据（gitignore），分支仅含 schema 变更；其他检出经各自 `db:push`
-  或启动链路收敛。
+    实测 `EXPLAIN QUERY PLAN` 四条查询均从 `SCAN`/`USE TEMP B-TREE` 转为 `SEARCH ... USING INDEX`。
+    `db.sqlite` 属运行期数据（gitignore），分支仅含 schema 变更；其他检出经各自 `db:push`
+    或启动链路收敛。
 
 ### `0-db-ascii-invariant.md`
 
@@ -3546,7 +3545,7 @@ Tailwind 的保留条件，**两条等价**，不值得为等价的东西每次�
   （`docs/guides/sync-after-pull.md` ⇄ `docs/generated/sync-after-pull.md`），
   所以按 §13.5.5 的口径重跑 `pnpm doc:render` 让生成物同源，而不是手改生成物。
 - `pnpm doc:check` 绿（文档引用与权威源一致）；`tests/deps-freshness-gate.test.ts`
-  + `tests/dev-launcher-dependency-sync.test.ts` 共 30 条，29 绿。
+  - `tests/dev-launcher-dependency-sync.test.ts` 共 30 条，29 绿。
 - **那 1 条红不是本次引入的**，也不是我碰过的文件：断言取的是 `if (gated.error) {`，
   而 `dev-launcher.mjs` 的**全部历史**里这个字面量一次都没出现过
   （`git log -S 'if (gated.error) {' -- scripts/dev-launcher.mjs` 为空），
@@ -3648,21 +3647,21 @@ Tailwind 的保留条件，**两条等价**，不值得为等价的东西每次�
   两笔各自都过了门禁，叠在一起却留下了一批「文档说它是现值、代码里已经不是」的引用。
   这些引用**不会报红**，因为没有任何判据读它们（下面「为什么没人拦」那节）。
 
-  | # | 位置 | 从前写的 | 现在写的 | 为什么这条是错的 |
-  | --- | --- | --- | --- | --- |
-  | 1 | `docs/DESIGN.md` frontmatter `typography.hero-lg` | 34px 那一档还在 | 删掉 | `--text-hero` / `.u-title-hero` 随首页欢迎区一起退役，`grep -c hero src/app/globals.css` = **0** |
-  | 2 | 同上 `components.button-default-hover` | `rgba(124, 92, 252, 0.8)` | `rgba(133, 87, 222, 0.8)` | 它是 `hover:bg-primary/80` 的压平值，`--color-primary` 已是 `#8557de` |
-  | 3 | 同上 `components.button-primary-soft` | `rgba(139, 92, 246, 0.15)` | `rgba(141, 80, 226, 0.15)` | 同理，来自 `bg-primary-500/15`，实心档已深化为 `#8d50e2` |
-  | 4 | 「透明度 `/N`」那条 | 举例用旧 rgba | 换新值，并把「这三段没有读者」写进去 | 举例即文档 |
-  | 5 | 「档名必须是 t-shirt 尺寸」那条 | 现势地列着 `--text-hero` 同名类 | 摘掉，改写成过去式并指回「字阶只有三档具名」 | 那一档不存在了 |
-  | 6 | 两处「四档」 | 「作用域只有上面**四档**标题」/「上面『字阶只有**四档**』那张表」 | 三档 | `#366` 的标题在上游那一刀里已改成「三档具名」，正文另两处没跟手 |
-  | 7 | 渐变「两端与现有 token 逐字同值」 | 现在时 | 改成「**当时**逐字同值」并写明起点像素**已经变了** | `#7c3aed` 是当时的 `--color-primary-600`，现在是 `#7a3fd0` —— 渐变走 `var()`，所以它**跟着变了**，这是 token 化的收益而不是回归 |
-  | 8 | 光晕「`#7c5cfc` 逐字节就是那个值 ⇒ 零像素」 | 现在时 | 「收口那一刻」+ 现在 `#8557de` | 同第 7 条，同一个理由 |
-  | 9 | `tests/design-md-contract-sync.test.ts` 的 `EXEMPT` | `["section","page","stage","hero"]` | 摘掉 `"hero"` | 白名单里留一个不存在的档名 = 给「以后把它加回来」预先放行，而这一族的成立理由恰恰是「它得有名字」 |
-  | 10 | `tests/theme-token-single-source.test.ts` 的注释 | 列举 `.u-title-hero` | 三档 | 注释指着一个不存在的类 |
-  | 11 | 规范 03 §3.6.2 两处 | 「品牌紫 `#7c5cfc` 当底色可以、当浅底上的文字色对比度不够」 | 按当前三个读数重写（4.38 / 4.76 / 7.46）并指回 DESIGN 的算式表 | **这是真矛盾**，不只是旧值：深化后当底已**过** AA，原句的前提没了；而它恰恰是「为什么要两颗 token」这条判据的论证 |
-  | 12 | 规范 03 §3.6.1 的 chip 举例 | 「chip 的**文字色**（`#7C5CFC` 等）」当作现存例子 | 换成 `#a78bfa`，并点名 `PARAM_CLASS_COLOR` 与 `canvas-types.ts` 两张表 | 全库 `#7C5CFC` 只剩文档命中，`src/**` 里 0 处 —— 举例举着一颗代码里已经不存在的色值 |
-  | 13 | §3.6.2「实测出的反例：`--color-primary: #7c5cfc`」 | 像在读现值 | 加「那时有值」 | ISSUE #672 的取证时间，不是今天 |
+  | #   | 位置                                                | 从前写的                                                          | 现在写的                                                               | 为什么这条是错的                                                                                                                |
+  | --- | --------------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+  | 1   | `docs/DESIGN.md` frontmatter `typography.hero-lg`   | 34px 那一档还在                                                   | 删掉                                                                   | `--text-hero` / `.u-title-hero` 随首页欢迎区一起退役，`grep -c hero src/app/globals.css` = **0**                                |
+  | 2   | 同上 `components.button-default-hover`              | `rgba(124, 92, 252, 0.8)`                                         | `rgba(133, 87, 222, 0.8)`                                              | 它是 `hover:bg-primary/80` 的压平值，`--color-primary` 已是 `#8557de`                                                           |
+  | 3   | 同上 `components.button-primary-soft`               | `rgba(139, 92, 246, 0.15)`                                        | `rgba(141, 80, 226, 0.15)`                                             | 同理，来自 `bg-primary-500/15`，实心档已深化为 `#8d50e2`                                                                        |
+  | 4   | 「透明度 `/N`」那条                                 | 举例用旧 rgba                                                     | 换新值，并把「这三段没有读者」写进去                                   | 举例即文档                                                                                                                      |
+  | 5   | 「档名必须是 t-shirt 尺寸」那条                     | 现势地列着 `--text-hero` 同名类                                   | 摘掉，改写成过去式并指回「字阶只有三档具名」                           | 那一档不存在了                                                                                                                  |
+  | 6   | 两处「四档」                                        | 「作用域只有上面**四档**标题」/「上面『字阶只有**四档**』那张表」 | 三档                                                                   | `#366` 的标题在上游那一刀里已改成「三档具名」，正文另两处没跟手                                                                 |
+  | 7   | 渐变「两端与现有 token 逐字同值」                   | 现在时                                                            | 改成「**当时**逐字同值」并写明起点像素**已经变了**                     | `#7c3aed` 是当时的 `--color-primary-600`，现在是 `#7a3fd0` —— 渐变走 `var()`，所以它**跟着变了**，这是 token 化的收益而不是回归 |
+  | 8   | 光晕「`#7c5cfc` 逐字节就是那个值 ⇒ 零像素」         | 现在时                                                            | 「收口那一刻」+ 现在 `#8557de`                                         | 同第 7 条，同一个理由                                                                                                           |
+  | 9   | `tests/design-md-contract-sync.test.ts` 的 `EXEMPT` | `["section","page","stage","hero"]`                               | 摘掉 `"hero"`                                                          | 白名单里留一个不存在的档名 = 给「以后把它加回来」预先放行，而这一族的成立理由恰恰是「它得有名字」                               |
+  | 10  | `tests/theme-token-single-source.test.ts` 的注释    | 列举 `.u-title-hero`                                              | 三档                                                                   | 注释指着一个不存在的类                                                                                                          |
+  | 11  | 规范 03 §3.6.2 两处                                 | 「品牌紫 `#7c5cfc` 当底色可以、当浅底上的文字色对比度不够」       | 按当前三个读数重写（4.38 / 4.76 / 7.46）并指回 DESIGN 的算式表         | **这是真矛盾**，不只是旧值：深化后当底已**过** AA，原句的前提没了；而它恰恰是「为什么要两颗 token」这条判据的论证               |
+  | 12  | 规范 03 §3.6.1 的 chip 举例                         | 「chip 的**文字色**（`#7C5CFC` 等）」当作现存例子                 | 换成 `#a78bfa`，并点名 `PARAM_CLASS_COLOR` 与 `canvas-types.ts` 两张表 | 全库 `#7C5CFC` 只剩文档命中，`src/**` 里 0 处 —— 举例举着一颗代码里已经不存在的色值                                             |
+  | 13  | §3.6.2「实测出的反例：`--color-primary: #7c5cfc`」  | 像在读现值                                                        | 加「那时有值」                                                         | ISSUE #672 的取证时间，不是今天                                                                                                 |
 
 ## 为什么这批漂移没人拦（记下来，别再当「跑过门禁就没事」）
 
@@ -3707,15 +3706,15 @@ git grep -n "hero" -- docs/DESIGN.md tests/design-md-contract-sync.test.ts src/a
 
 ## 验证
 
-| 项 | 结果 |
-| --- | --- |
-| `tests/design-md-contract-sync.test.ts` + `theme-token-single-source.test.ts` | 58 passed（含把 `EXEMPT` 摘掉 `"hero"` 之后那条） |
-| 摘掉 `EXEMPT` 里的 `"hero"` 后反向自证 | 手工在 `@theme` 里加回一颗 `--text-hero:` ⇒ 该条当场报「这些档名会让 cn() 把字号当颜色合并掉：hero」；删掉即绿 —— 证明这条判据**真的在看白名单**，不是空转 |
-| `pnpm doc:gen` | ✓ 重生成 30 份，`docs/generated/03-样式与-tailwind.md` 随源更新（生成物未手改） |
-| `pnpm doc:check` | ✓ 文档引用与权威源一致 |
-| `pnpm theme:check` | ✓ 未豁免 0 处（本笔没动 CSS） |
-| 复算入口 ② 在 `src/app/globals.css` 上 | 0 命中 |
-| `.githooks/pre-commit` | 见下方提交 |
+| 项                                                                            | 结果                                                                                                                                                       |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/design-md-contract-sync.test.ts` + `theme-token-single-source.test.ts` | 58 passed（含把 `EXEMPT` 摘掉 `"hero"` 之后那条）                                                                                                          |
+| 摘掉 `EXEMPT` 里的 `"hero"` 后反向自证                                        | 手工在 `@theme` 里加回一颗 `--text-hero:` ⇒ 该条当场报「这些档名会让 cn() 把字号当颜色合并掉：hero」；删掉即绿 —— 证明这条判据**真的在看白名单**，不是空转 |
+| `pnpm doc:gen`                                                                | ✓ 重生成 30 份，`docs/generated/03-样式与-tailwind.md` 随源更新（生成物未手改）                                                                            |
+| `pnpm doc:check`                                                              | ✓ 文档引用与权威源一致                                                                                                                                     |
+| `pnpm theme:check`                                                            | ✓ 未豁免 0 处（本笔没动 CSS）                                                                                                                              |
+| 复算入口 ② 在 `src/app/globals.css` 上                                        | 0 命中                                                                                                                                                     |
+| `.githooks/pre-commit`                                                        | 见下方提交                                                                                                                                                 |
 
 ### `0-design-debt-callsites.md`
 
@@ -3739,11 +3738,11 @@ git grep -n "hero" -- docs/DESIGN.md tests/design-md-contract-sync.test.ts src/a
 - **调用侧判据三条 + 一条负控制**（`tests/design-md-contract-sync.test.ts`，在
   pre-commit 固定清单里，每次提交都跑）：
   ① 任何 `rounded-[<字面 px>]` 只要等于某档的**当前渲染值**就红（那种写法此刻像素
-    正确、但脱离设置页的总闸）；② 调用点字面圆角 / 字面字号各走棘轮，基线为本轮
-    实测的 21 / 302，只许降；③ `@theme` 的 `--text-*` 档名必须是 t-shirt 形状 ——
-    起因是实测 `cn("text-ink-muted","text-micro")` 会把颜色那条吃掉（`cn()` 把不
-    认识的 `text-<名字>` 归进颜色组），豁免清单里登记 `section` / `page` / `stage` /
-    `hero` 四颗历史名并注明「只经 `.u-title-*` 在 CSS 里用，别进 JSX」；
+  正确、但脱离设置页的总闸）；② 调用点字面圆角 / 字面字号各走棘轮，基线为本轮
+  实测的 21 / 302，只许降；③ `@theme` 的 `--text-*` 档名必须是 t-shirt 形状 ——
+  起因是实测 `cn("text-ink-muted","text-micro")` 会把颜色那条吃掉（`cn()` 把不
+  认识的 `text-<名字>` 归进颜色组），豁免清单里登记 `section` / `page` / `stage` /
+  `hero` 四颗历史名并注明「只经 `.u-title-*` 在 CSS 里用，别进 JSX」；
   ④ 负控制证明三种形状都真能被抓（正则漂了判据会静默全绿）。
 - **圆角刻度的解析口径抽成单一实现** `tests/helpers/radius-scale.ts`：定义侧（T4）
   与调用侧（本批新增）读同一张「基数 × 派生表」，支持 `× N` 与 `± Npx` 两族写法，
@@ -3853,26 +3852,26 @@ git grep -n "hero" -- docs/DESIGN.md tests/design-md-contract-sync.test.ts src/a
 - **win32 像素档当前实测不绿，而且不是负载**：`node scripts/pixel-run.mjs` 跑 10 张红 5 张，
   **`--workers=1` 与默认并发红的是同一批** ⇒ §13.6.4 那条「降并发绿 = 机器问题」的出路在这里
   不成立。逐张归因：
-  | 红的那张 | 归因 |
-  | --- | --- |
-  | 首页 暗 / 浅 | 红**只在侧栏三个标签的字形上**（模型适配 / 控制台 / 模式契约），正是 `2c9adb1b` 重构过的三项；而 win32 记账比那笔晚 37 分钟却没反映它 ⇒ 最合理解释是 AGENTS §4.3 的「运行图落后于源码」（录基线那台 dev 实例是旧的） |
-  | 模型库空态 | 记账之后 `974b622f` / `71426352` 又改了模型屏 ⇒ 合法视觉变更，该重录 |
-  | 画布「有内容」 | 它自己那条固定 id 的 `insert into "project"` 撞已存在行（库里留着 `e2e-visual-canvas`）⇒ **e2e 没做库隔离**，与像素无关 |
-  | 日志面板默认档 | 红 1,031 像素、纯字形、稳定复现，**尚未归因**（同一屏的加宽档是绿的） |
+  | 红的那张       | 归因                                                                                                                                                                                                                 |
+  | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | 首页 暗 / 浅   | 红**只在侧栏三个标签的字形上**（模型适配 / 控制台 / 模式契约），正是 `2c9adb1b` 重构过的三项；而 win32 记账比那笔晚 37 分钟却没反映它 ⇒ 最合理解释是 AGENTS §4.3 的「运行图落后于源码」（录基线那台 dev 实例是旧的） |
+  | 模型库空态     | 记账之后 `974b622f` / `71426352` 又改了模型屏 ⇒ 合法视觉变更，该重录                                                                                                                                                 |
+  | 画布「有内容」 | 它自己那条固定 id 的 `insert into "project"` 撞已存在行（库里留着 `e2e-visual-canvas`）⇒ **e2e 没做库隔离**，与像素无关                                                                                              |
+  | 日志面板默认档 | 红 1,031 像素、纯字形、稳定复现，**尚未归因**（同一屏的加宽档是绿的）                                                                                                                                                |
 - ⇒ 结论口径写进契约：**这份账现在不能当「win32 自证过」引用**。要恢复自证得「全新起一份
   dev server + 先把 e2e 那个固定 id 的项目隔离掉」再重录，那是 #1620 那条线的动作。
 
 ## 验证
 
-| 项 | 结果 |
-| --- | --- |
-| `pnpm doc:check` | ✓ 文档引用与权威源一致 |
-| `tests/design-md-contract-sync.test.ts` | 13 passed |
-| P86 是不是真在守 | `node scripts/gates/check-ui-primitives.cjs --strict` → 85 条硬闸、0 处命中（不是引用规范表的说法） |
-| 基线与登记表 | `git ls-files 'e2e/*.png'` 两档各成套；`PENDING_PLATFORMS` 读源码确认为 `{}` |
-| 像素档 | `pixel-run` 默认并发与 `--workers=1` 各跑一次，红的集合逐张比对相同（5/10） |
-| 归因证据 | 首页 diff 图（红仅在侧栏三标签）、`db.sqlite` 里 `e2e-visual-canvas` 的 `createdAt` = 14:13（晚于 14:05 的记账）、`git log --since` 对照三笔改动的文件面 |
-| `.githooks/pre-commit` | 见下方提交 |
+| 项                                      | 结果                                                                                                                                                     |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm doc:check`                        | ✓ 文档引用与权威源一致                                                                                                                                   |
+| `tests/design-md-contract-sync.test.ts` | 13 passed                                                                                                                                                |
+| P86 是不是真在守                        | `node scripts/gates/check-ui-primitives.cjs --strict` → 85 条硬闸、0 处命中（不是引用规范表的说法）                                                      |
+| 基线与登记表                            | `git ls-files 'e2e/*.png'` 两档各成套；`PENDING_PLATFORMS` 读源码确认为 `{}`                                                                             |
+| 像素档                                  | `pixel-run` 默认并发与 `--workers=1` 各跑一次，红的集合逐张比对相同（5/10）                                                                              |
+| 归因证据                                | 首页 diff 图（红仅在侧栏三标签）、`db.sqlite` 里 `e2e-visual-canvas` 的 `createdAt` = 14:13（晚于 14:05 的记账）、`git log --since` 对照三笔改动的文件面 |
+| `.githooks/pre-commit`                  | 见下方提交                                                                                                                                               |
 
 **边界**：只改 `docs/DESIGN.md` 与这份碎片；**没有**重录任何基线、**没有**动 `db.sqlite`
 （那 5 行项目里有别人的手工数据，删它要另拍）、**没有**关 #1620。
@@ -3905,13 +3904,13 @@ git grep -n "hero" -- docs/DESIGN.md tests/design-md-contract-sync.test.ts src/a
 
 ## 验证
 
-| 项 | 结果 |
-| --- | --- |
-| `pnpm doc:check` | ✓ 文档引用与权威源一致（含改过的 frontmatter `description`） |
-| `tests/design-md-contract-sync.test.ts` | 13 passed |
-| 文中每条新事实的出处 | `src/components/ui/page-header.tsx`（文件头与实现）、`tests/page-name-single-source.test.ts`（用例名与具名清单）、`docs/standards/16` §16.2.4.73 的「三处刻意不迁」表、`<PageHeader` 调用点实测 7 处 |
-| P86 那两条 | 当场复算：`grep -rn "\bP86\b" scripts/` = 0；`check-ui-primitives.cjs` 最大编号 P85；两条结构判据的循环范围逐行读过 |
-| `tsc --noEmit` / `.githooks/pre-commit` | 0 error / 见下方提交 |
+| 项                                      | 结果                                                                                                                                                                                                 |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm doc:check`                        | ✓ 文档引用与权威源一致（含改过的 frontmatter `description`）                                                                                                                                         |
+| `tests/design-md-contract-sync.test.ts` | 13 passed                                                                                                                                                                                            |
+| 文中每条新事实的出处                    | `src/components/ui/page-header.tsx`（文件头与实现）、`tests/page-name-single-source.test.ts`（用例名与具名清单）、`docs/standards/16` §16.2.4.73 的「三处刻意不迁」表、`<PageHeader` 调用点实测 7 处 |
+| P86 那两条                              | 当场复算：`grep -rn "\bP86\b" scripts/` = 0；`check-ui-primitives.cjs` 最大编号 P85；两条结构判据的循环范围逐行读过                                                                                  |
+| `tsc --noEmit` / `.githooks/pre-commit` | 0 error / 见下方提交                                                                                                                                                                                 |
 
 **边界**：只改 `docs/DESIGN.md` 与这份碎片，**没动任何判据、基线、组件源码**；P86 那格刻意留着不修，因为它属于 `ui-primitives` 那条线的口径判断。
 
@@ -3972,11 +3971,11 @@ git grep -n "hero" -- docs/DESIGN.md tests/design-md-contract-sync.test.ts src/a
 
 ## 验证
 
-| 项                                        | 结果                                                                   |
-| ----------------------------------------- | ---------------------------------------------------------------------- |
-| `pnpm doc:check`                          | 通过（端口 / frontmatter / 事实表那几向）                              |
-| `tests/design-md-contract-sync.test.ts`   | 13 passed                                                              |
-| 文中每条读数的复算入口                    | `git ls-files` 计数、`node scripts/devtools/storybook-check.mjs`、第 8 条那段循环、`git ls-files 'e2e/*.png'` 分档 tally |
+| 项                                      | 结果                                                                                                                     |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `pnpm doc:check`                        | 通过（端口 / frontmatter / 事实表那几向）                                                                                |
+| `tests/design-md-contract-sync.test.ts` | 13 passed                                                                                                                |
+| 文中每条读数的复算入口                  | `git ls-files` 计数、`node scripts/devtools/storybook-check.mjs`、第 8 条那段循环、`git ls-files 'e2e/*.png'` 分档 tally |
 
 **边界**：本轮只订正「文档自称的读数」，没有据此放宽或收紧任何判据；棘轮数字、
 基线与代码一律未动。
@@ -4176,8 +4175,8 @@ git grep -n "hero" -- docs/DESIGN.md tests/design-md-contract-sync.test.ts src/a
 ## Fixed
 
 - **「模型适配」「模式契约」两屏的内容贴死在侧栏与滚动条上**：窗口宽度小于约 1456px 时，这两屏的卡片、标题与「保存适配器」按钮一起铺到容器左右边缘，留白归零（窗口越窄越明显，宽到 `max-w-wide` 封顶时反而看不出来）。根因是 `DocumentFrame` 刻意只管几何、**内边距归调用处**（见 `ViewContainer` 文件头），而这两屏从「浮层入口改视图」那一批进来时只传了 `py-6`，左右那一半从来没写过 —— 同族另外九屏都写了左右内边距，其中六屏用的正是
-`px-4 py-8 sm:px-8 sm:py-10`（控制台 / 历史 / 资源库 / 模型库 / 队列 / 作品墙）。
-现在两屏取这一条。
+  `px-4 py-8 sm:px-8 sm:py-10`（控制台 / 历史 / 资源库 / 模型库 / 队列 / 作品墙）。
+  现在两屏取这一条。
 - **这条漏项配上了执行者**：`tests/project-view-container.test.ts` 的文档型视图清单补登「控制台 / 模型适配 / 模式契约」三屏（它们此前根本不在判据范围内），并新增一档 —— 传给 `DocumentFrame` 的 `className` 必须带**无变体**的 `px-*`（只写 `sm:px-8` 不算，断点以下照样贴边）。这类漏项的表现不是报错而是留白为 0，不钉住就会随下一个新视图再来一次。
 
 ### `0-drizzle-dir-lock.md`
@@ -4681,10 +4680,10 @@ git grep -n "hero" -- docs/DESIGN.md tests/design-md-contract-sync.test.ts src/a
 ## Added
 
 - **内嵌中文标题字面（设计契约「待定 3」的签字落地）**：`public/fonts/SarasaGothicSC-Bold.ttf`
-  + `@font-face`。这条的前提实测过：**`--font-title` 的首选 `Sarasa Gothic SC` 从来没在
-  任何机器上生效过** —— 本机系统级（`C:\Windows\Fonts`，563 个文件可读）与用户级字体目录
-  都没有它，`next/font` 也只加载了 Geist，所以那 15 处 `font-title` 一直在渲染
-  Geist + 系统 CJK。「装机才回退」这个直觉是错的，回退是当前唯一形态。
+  - `@font-face`。这条的前提实测过：**`--font-title` 的首选 `Sarasa Gothic SC` 从来没在
+    任何机器上生效过** —— 本机系统级（`C:\Windows\Fonts`，563 个文件可读）与用户级字体目录
+    都没有它，`next/font` 也只加载了 Geist，所以那 15 处 `font-title` 一直在渲染
+    Geist + 系统 CJK。「装机才回退」这个直觉是错的，回退是当前唯一形态。
 - **只嵌 Bold 一档**（23,892,196 字节）：`font-title` 的全部落点都是 700（`font-bold`
   或 `.u-title-page`，后者写着 `font-weight: 700`），没有 600 档在用；完整 CJK 每个
   weight 都是 ≈23 MB，多嵌一档就是再搬 23 MB 进产物与安装包。许可 **SIL OFL 1.1**，
@@ -4759,6 +4758,7 @@ git grep -n "hero" -- docs/DESIGN.md tests/design-md-contract-sync.test.ts src/a
 ## Tests
 
 差分回归 4 例见 `tests/check-ui-primitives.test.ts`：
+
 - 手搓空态卡（border-dashed + rounded-xl + 内含文本）→ 阻断；
 - 有 `cursor-pointer` 的 dashed「添加占位」不误伤；
 - 内含 `onClick=` 的 dashed 卡不误伤；
@@ -4797,14 +4797,14 @@ git grep -n "hero" -- docs/DESIGN.md tests/design-md-contract-sync.test.ts src/a
 
 ## 验证
 
-| 项 | 结果 |
-| --- | --- |
-| `tests/design-md-contract-sync.test.ts` | 13 passed（含「被抽走的 **5 族**形状只许有一个出处」与三条新的反向样本）|
-| `src/components/ui/empty-state.test.tsx` | 10 passed（新增 3 条 panel：形状本身、图标弱化档 32/1.5/`opacity-30`/`aria-hidden`、调用点覆写取胜）|
-| 受影响面（console / message-center / logs / workflow-library / project-canvas / ui）| 49 files / **692 passed** |
-| `tsc --noEmit` / `eslint` / `prettier --check` | 0 error / 0 warning / 干净 |
-| 手抄存量（单行全命中）| 迁移前 **5** 处 → 迁移后 **1** 处（只剩基元自己）|
-| `.githooks/pre-commit` | 见下方提交 |
+| 项                                                                                   | 结果                                                                                                 |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `tests/design-md-contract-sync.test.ts`                                              | 13 passed（含「被抽走的 **5 族**形状只许有一个出处」与三条新的反向样本）                             |
+| `src/components/ui/empty-state.test.tsx`                                             | 10 passed（新增 3 条 panel：形状本身、图标弱化档 32/1.5/`opacity-30`/`aria-hidden`、调用点覆写取胜） |
+| 受影响面（console / message-center / logs / workflow-library / project-canvas / ui） | 49 files / **692 passed**                                                                            |
+| `tsc --noEmit` / `eslint` / `prettier --check`                                       | 0 error / 0 warning / 干净                                                                           |
+| 手抄存量（单行全命中）                                                               | 迁移前 **5** 处 → 迁移后 **1** 处（只剩基元自己）                                                    |
+| `.githooks/pre-commit`                                                               | 见下方提交                                                                                           |
 
 **覆盖边界**（订正：本段此前写「`panel` 档不在像素基线的取景范围内」——那是按屏的名字猜的，
 没读 spec 自己的注释；实测有**一处**在取景里）：
@@ -5715,7 +5715,7 @@ git grep -n "hero" -- docs/DESIGN.md tests/design-md-contract-sync.test.ts src/a
   `maxSize={45}` / `defaultSize={76}` / `minSize={40}`。但项目锁的是
   **react-resizable-panels v4**（v4.13.2），v4 改了语义——**数值 = 像素、字符串
   （无单位）= 百分比**（见 `node_modules/react-resizable-panels/dist/
-react-resizable-panels.d.ts` 的 `PanelProps.defaultSize` 注释）。于是 v4 把
+  react-resizable-panels.d.ts` 的 `PanelProps.defaultSize` 注释）。于是 v4 把
   `defaultSize={24}` 读成「24 像素」、`maxSize={45}` 读成「最大 45 像素」，列表
   被夹死在 45px（几乎只剩一条滚动条）。
 
@@ -5779,13 +5779,13 @@ react-resizable-panels.d.ts` 的 `PanelProps.defaultSize` 注释）。于是 v4 
 
 ## 验证
 
-| 项 | 结果 |
-| --- | --- |
+| 项                                                        | 结果                                                       |
+| --------------------------------------------------------- | ---------------------------------------------------------- |
 | 日志族全量（`src/components/studio/logs`，8 份 / 261 条） | 常量与用例改齐后全绿（改前那条写死 23 的红正是本次的因果） |
-| `design-md-contract-sync.test.ts` | 见下（13 条，含扩到两档的归零判据与两条自证） |
-| `tsc --noEmit` / `eslint` / `prettier --check` | 见下 |
-| 存量读数 | 字面字号 201 → **140**；字面圆角 7 不变 |
-| `.githooks/pre-commit` | 见下方提交 |
+| `design-md-contract-sync.test.ts`                         | 见下（13 条，含扩到两档的归零判据与两条自证）              |
+| `tsc --noEmit` / `eslint` / `prettier --check`            | 见下                                                       |
+| 存量读数                                                  | 字面字号 201 → **140**；字面圆角 7 不变                    |
+| `.githooks/pre-commit`                                    | 见下方提交                                                 |
 
 ### `0-font-sans-token-chain.md`
 
@@ -5925,16 +5925,16 @@ react-resizable-panels.d.ts` 的 `PanelProps.defaultSize` 注释）。于是 v4 
   单门禁两档形状，但**声明与断言那一侧没同批跟过来**，于是同一件事在四处报红：
 
   · `scripts/visual-baselines.mjs`：`freshnessTrack` 的返回类型仍写着四栏、
-    `freshnessRecord` 的 `@param` 漏 `skippedReason`、`checkFreshnessLedger` 的
-    `scope` 类型漏 `now`（正文早就写了 `now`，字面量里没有）；
+  `freshnessRecord` 的 `@param` 漏 `skippedReason`、`checkFreshnessLedger` 的
+  `scope` 类型漏 `now`（正文早就写了 `now`，字面量里没有）；
   · `scripts/visual-freshness-gate.mjs`：`now` / `daily` / `skipHow` 三处读数全部
-    是上面那条返回类型的下游，修完即消；
+  是上面那条返回类型的下游，修完即消；
   · `tests/e2e-run.test.ts`：「四个值各就各位」用 `toEqual` 比**整条登记**，
-    等于顺手断言「形状刚好四栏」—— 新增两栏被报成抄错。改成只挑那四栏比，
-    并**另立一条**判 `daily` / `skipHow` 这两栏真正的差异（两侧一起判，
-    只有一侧变了就说明「同形」这句话已不成立）；`parseSkip` 那条用例里
-    「`--skip` 后面什么都没有」从「往 argv 里塞 `undefined`」（真实 argv 里
-    不存在这种元素）改成 `["--skip"]` 这一种真形状。
+  等于顺手断言「形状刚好四栏」—— 新增两栏被报成抄错。改成只挑那四栏比，
+  并**另立一条**判 `daily` / `skipHow` 这两栏真正的差异（两侧一起判，
+  只有一侧变了就说明「同形」这句话已不成立）；`parseSkip` 那条用例里
+  「`--skip` 后面什么都没有」从「往 argv 里塞 `undefined`」（真实 argv 里
+  不存在这种元素）改成 `["--skip"]` 这一种真形状。
 
   顺带修掉 `scripts/gates/shell-gate.mjs` 的 4 条：`findCargo()` 用
   `process.env.CARGO_HOME && path.join(...)` 拼候选、再 `.filter` 掉 `false`，
@@ -6004,7 +6004,7 @@ react-resizable-panels.d.ts` 的 `PanelProps.defaultSize` 注释）。于是 v4 
   stdout 只有一行 GBK 乱码（「文件名或扩展名太长」），钩子的表现是「组 C 失败」
   而看不见任何用例名。改动面越大的提交越容易撞上。
 - 启动那一步交给新脚本 `scripts/affected-tests/run-affected-tests.mjs`：`spawnSync(process.execPath,
-[vitest 的 ESM 入口, …])` 直接起，不经 cmd 层（上限回到 Win32 `CreateProcess` 的 32767），
+  [vitest 的 ESM 入口, …])` 直接起，不经 cmd 层（上限回到 Win32 `CreateProcess` 的 32767），
   并按 24000 字符预算分块 —— **宁可多起一次 vite 也不许丢用例**（「少跑几条」的表现
   正是这一条事故本身）。vitest 入口走 `require.resolve("vitest/package.json")` +
   `bin.vitest` 解析，不写死 `node_modules/vitest/…`（pnpm 布局下顶层只是链接）。
@@ -6112,11 +6112,11 @@ react-resizable-panels.d.ts` 的 `PanelProps.defaultSize` 注释）。于是 v4 
 
   **收之前的真实分布**（`git grep` 逐份量，不是按记忆数）：
 
-  | 形态 | 份数 | 名单 |
-  | --- | --- | --- |
-  | 已有私有容错（各写一份 `ENOENT → null`） | **5** | `check-test-sleep` / `check-test-waitfor` / `check-test-it-each` / `check-test-todo` / `check-annotate-consumer` |
+  | 形态                                          | 份数  | 名单                                                                                                                                                                                              |
+  | --------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | 已有私有容错（各写一份 `ENOENT → null`）      | **5** | `check-test-sleep` / `check-test-waitfor` / `check-test-it-each` / `check-test-todo` / `check-annotate-consumer`                                                                                  |
   | 读那一步**完全没有兜底**（裸 `readFileSync`） | **7** | `check-dead-exports` / `check-gate-repo-boilerplate` / `check-soft-assertions` / `check-task-meta-consumer` / `check-test-concurrency` / `check-type-assertion-executor` / `check-gate-executors` |
-  | 枚举那一步 `catch` 掉**所有**错误的静默降级 | **3** | `check-comment-language` / `check-test-environment`（walk 吞、读仍裸）/ `check-tsc-diagnostic-executors`（读写都吞且**不计数**） |
+  | 枚举那一步 `catch` 掉**所有**错误的静默降级   | **3** | `check-comment-language` / `check-test-environment`（walk 吞、读仍裸）/ `check-tsc-diagnostic-executors`（读写都吞且**不计数**）                                                                  |
 
   后两档的区分要说清：**「有 `catch`」不等于「有容错」**。`check-tsc-diagnostic-executors` 那句
   `catch { continue }` 把所有错误连同 `EPERM` / 编码错一起吞成「这个文件没站点」，而且不计数 ——
@@ -6181,23 +6181,23 @@ react-resizable-panels.d.ts` 的 `PanelProps.defaultSize` 注释）。于是 v4 
 
 ## 验证
 
-| 项 | 结果 |
-| --- | --- |
-| **15 份判据的输出** | 与 `HEAD` 版本逐字一致（同一文件面上比：`git show HEAD:` 副本落进 `scripts/` 跑一次、当前版再跑一次）。⚠️ 第一版对照把副本**删掉后**才跑当前版，`check-comment-language` 因此报「扫描 1890 → 1889 个文件」—— 那是对照物自己进了扫描面，不是语义变化；改成两份同面跑之后一致。**变基到 `0f1ff3e1` 后这一条整重做一遍**（15/15 一致），并对唯一会数 `scripts/` 的那份用「两份临时副本同时在场」的对照法复测 —— `1893 = 干净树 1891 + 2 份副本`，数对得上才算这条成立 |
-| 受影响用例面 | **19 份文件 / 280 passed**（`gate-scan-read` + 15 份各自的 gate 用例 + `affected-tests` + `ratchet-update-guards` + `deps-freshness-gate`）。⚠️ 这份清单与数在**变基后重测过**：上游 `bf945fff` 同时改了 `tests/helpers/gate-repo.ts`（新增 `installDep`）与 `check-test-environment.cjs`（按分档重写），两边能力都在场才算合对 —— 判据人口仍是 **15**、`ENOENT` 仍只有一处，两条都当场复量过 |
-| **变异复核 A**（摘掉 `check-soft-assertions.cjs` 的依赖引用） | 当场红在 `这些判据枚举 tests/ 却不走共用读取器：check-soft-assertions.cjs`；装回即绿 |
-| **变异复核 B**（往 `check-comment-language.cjs` 追加一份私有 `ENOENT` 容错） | 当场红在 `…只许出现在共用件里：check-comment-language.cjs`；`cp` 还原后 md5 与改前逐字节相同 |
-| 读取器自身 15 条 | 含两条「不是空转」的对照：把目录当文件读**必须抛**（非 `ENOENT` 不许吞）、点开头的**文件**照收而点开头**目录**不收（写反了就等于判据在并发探针正在跑的那一刻转身不看） |
-| `pnpm exec tsc --noEmit` | 0 error |
-| eslint（新文件 + 改动过的 11 份） | 0 error / 0 warning |
-| `check-code-duplication` / `check-function-length` / `check-file-structure --strict` | 0 对孪生 / 0 个超长函数 / OK |
-| `check-gate-executors` | 68 份判据脚本 —— 判定型有执行者 65、按需召唤 2、报告型自称在跑 0 ✓（共用件无 `process.exit`，不是判定型，故不占这份账） |
-| `check-tsc-diagnostic-executors` | 迁完之后报「三处声明行上涨」⇒ 按其出口读回 §11.20 / §11.16.1 / §13.5.14 与各自执行者，**手工**把 `.tsc-diagnostic-executors.json` 的 38→41 / 29→31 / 42→44 对齐（这一支刻意不给 `--update`：上涨的意思是「多了一处没人回答过的声明」）；改完 ✓ 8 条声明的执行者都在场 |
-| `pnpm doc:gen` / `pnpm doc:check` | ✓（§11.16.1 新增这一层的口径与台账一行，生成态随源重生成，未手改生成物） |
-| 格式化 | `scripts/gates/gate-scan-read.cjs` 与 `tests/gate-scan-read.test.ts` 新文件 prettier-clean；改动的旧文件只把**自己那几行**改成 prettier 形状（`scripts/**` / `tests/**` 在格式棘轮的 `IGNORE_GLOBS` 里，跑 `--write` 会带出他人整文件重排） |
+| 项                                                                                        | 结果                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **15 份判据的输出**                                                                       | 与 `HEAD` 版本逐字一致（同一文件面上比：`git show HEAD:` 副本落进 `scripts/` 跑一次、当前版再跑一次）。⚠️ 第一版对照把副本**删掉后**才跑当前版，`check-comment-language` 因此报「扫描 1890 → 1889 个文件」—— 那是对照物自己进了扫描面，不是语义变化；改成两份同面跑之后一致。**变基到 `0f1ff3e1` 后这一条整重做一遍**（15/15 一致），并对唯一会数 `scripts/` 的那份用「两份临时副本同时在场」的对照法复测 —— `1893 = 干净树 1891 + 2 份副本`，数对得上才算这条成立                                                                                      |
+| 受影响用例面                                                                              | **19 份文件 / 280 passed**（`gate-scan-read` + 15 份各自的 gate 用例 + `affected-tests` + `ratchet-update-guards` + `deps-freshness-gate`）。⚠️ 这份清单与数在**变基后重测过**：上游 `bf945fff` 同时改了 `tests/helpers/gate-repo.ts`（新增 `installDep`）与 `check-test-environment.cjs`（按分档重写），两边能力都在场才算合对 —— 判据人口仍是 **15**、`ENOENT` 仍只有一处，两条都当场复量过                                                                                                                                                           |
+| **变异复核 A**（摘掉 `check-soft-assertions.cjs` 的依赖引用）                             | 当场红在 `这些判据枚举 tests/ 却不走共用读取器：check-soft-assertions.cjs`；装回即绿                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| **变异复核 B**（往 `check-comment-language.cjs` 追加一份私有 `ENOENT` 容错）              | 当场红在 `…只许出现在共用件里：check-comment-language.cjs`；`cp` 还原后 md5 与改前逐字节相同                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| 读取器自身 15 条                                                                          | 含两条「不是空转」的对照：把目录当文件读**必须抛**（非 `ENOENT` 不许吞）、点开头的**文件**照收而点开头**目录**不收（写反了就等于判据在并发探针正在跑的那一刻转身不看）                                                                                                                                                                                                                                                                                                                                                                                  |
+| `pnpm exec tsc --noEmit`                                                                  | 0 error                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| eslint（新文件 + 改动过的 11 份）                                                         | 0 error / 0 warning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `check-code-duplication` / `check-function-length` / `check-file-structure --strict`      | 0 对孪生 / 0 个超长函数 / OK                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `check-gate-executors`                                                                    | 68 份判据脚本 —— 判定型有执行者 65、按需召唤 2、报告型自称在跑 0 ✓（共用件无 `process.exit`，不是判定型，故不占这份账）                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `check-tsc-diagnostic-executors`                                                          | 迁完之后报「三处声明行上涨」⇒ 按其出口读回 §11.20 / §11.16.1 / §13.5.14 与各自执行者，**手工**把 `.tsc-diagnostic-executors.json` 的 38→41 / 29→31 / 42→44 对齐（这一支刻意不给 `--update`：上涨的意思是「多了一处没人回答过的声明」）；改完 ✓ 8 条声明的执行者都在场                                                                                                                                                                                                                                                                                   |
+| `pnpm doc:gen` / `pnpm doc:check`                                                         | ✓（§11.16.1 新增这一层的口径与台账一行，生成态随源重生成，未手改生成物）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| 格式化                                                                                    | `scripts/gates/gate-scan-read.cjs` 与 `tests/gate-scan-read.test.ts` 新文件 prettier-clean；改动的旧文件只把**自己那几行**改成 prettier 形状（`scripts/**` / `tests/**` 在格式棘轮的 `IGNORE_GLOBS` 里，跑 `--write` 会带出他人整文件重排）                                                                                                                                                                                                                                                                                                             |
 | 全量两档（日期滚到 10-11，昨天那两条账都是**豁免**、只替它们写下的那一天作证 ⇒ 今天真跑） | **e2e**：76 条里 **13 条 @critical 红 / 63 passed**（3.4m）⇒ 归属与逐条现场开进 **ISSUE #1727**（证据：本笔 `src` 与 `e2e` 与 `master` 逐字节相同、webServer 是新起而非复用旧实例 ⇒ 不是 §4.3 那一格）。**全量单测 + 覆盖率**：跑两遍，用例面 **677 files / 8504 passed 全绿**，红在四条门槛（`src/lib/core/**` 95.89<96、89.95<90；`src/lib/log/**` 98.97<100、85.17<86）⇒ **ISSUE #1728** 带文件级定位（最弱的一份 `log/app-runtime-log.ts`：语句 75%、分支 57%）。两条各记了一条**点名 issue 的 `--skip`**，账文件随本笔提交；**豁免不替那些红作证** |
-| 依赖新鲜度（变基之后撞上的那一格） | 第一次提交被 C 组拦下：`tests/global-setup-cleanup.test.ts` 红，**隔离复跑同红 ⇒ 不是负载假红**。根因不在本刀 —— 上游 `bf945fff` 新加了 `happy-dom@20.14.6`，本地 `node_modules` 还是旧的，探针用例以 `ERR_MODULE_NOT_FOUND` 结束。`pnpm check:deps-freshness` 自己报「有漂移：+ happy-dom」，`pnpm install --frozen-lockfile`（10.6s）后该用例 2 passed、上面那 19/280 是在**修好的依赖树上重测的第二遍**（第一遍的数字不作数：它量在漂移的树上）。这一格正是 #1721 那条新判据要挡的形状 |
-| `.githooks/pre-commit` | 见下方提交 |
+| 依赖新鲜度（变基之后撞上的那一格）                                                        | 第一次提交被 C 组拦下：`tests/global-setup-cleanup.test.ts` 红，**隔离复跑同红 ⇒ 不是负载假红**。根因不在本刀 —— 上游 `bf945fff` 新加了 `happy-dom@20.14.6`，本地 `node_modules` 还是旧的，探针用例以 `ERR_MODULE_NOT_FOUND` 结束。`pnpm check:deps-freshness` 自己报「有漂移：+ happy-dom」，`pnpm install --frozen-lockfile`（10.6s）后该用例 2 passed、上面那 19/280 是在**修好的依赖树上重测的第二遍**（第一遍的数字不作数：它量在漂移的树上）。这一格正是 #1721 那条新判据要挡的形状                                                               |
+| `.githooks/pre-commit`                                                                    | 见下方提交                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 ### `0-gate-scan-vanished-file.md`
 
@@ -6233,6 +6233,7 @@ react-resizable-panels.d.ts` 的 `PanelProps.defaultSize` 注释）。于是 v4 
   这条尺现在是**机器枚举**的，不再是人数名单：`tests/gate-scan-read.test.ts` 的探测器 A 每次跑都把
   这 15 份现算一遍，并带一条地板（`>= 15` + 锚点 `check-test-sleep.cjs` 在场）证明探测器自己没漂。
   **所以这个数将来会被改短或改长，别从这里引用** —— 现跑：
+
   ```bash
   node -e '
   const fs=require("node:fs"),path=require("node:path");
@@ -6240,6 +6241,7 @@ react-resizable-panels.d.ts` 的 `PanelProps.defaultSize` 注释）。于是 v4 
   const hits=(s)=>/SCAN_DIRS\s*=\s*\[[^\]]*"tests"/.test(s)||/walk\w*\(\s*path\.join\(\s*ROOT\s*,\s*"tests"\s*\)/.test(s);
   console.log(fs.readdirSync("scripts").filter(n=>/^check-.*\.cjs$/.test(n)&&hits(src(n))).length);'
   ```
+
   （实测这条现在给 **15**。同一份 `HEAD` 树上跑上一版那句 `grep -c 'readFileSync(abs'` 给的是 **7**
   —— 差的 8 份里有 5 份是「已经有私有容错」（被那条尺正确排除），**3 份是漏的**：
   `check-comment-language` / `check-gate-executors` / `check-tsc-diagnostic-executors`，
@@ -6254,14 +6256,14 @@ react-resizable-panels.d.ts` 的 `PanelProps.defaultSize` 注释）。于是 v4 
 
 ## 验证
 
-| 项 | 结果 |
-| --- | --- |
-| 三条判据在干净树上 | 各自 OK，输出与改前逐字一致（无消失 ⇒ 不打那一行） |
-| `tests/test-{sleep,waitfor,it-each}-gate.test.ts` | 31 passed（每份各 +1 条新用例） |
-| **变异复核** | 摘掉 `check-test-it-each.cjs` 的那条 `ENOENT → null` ⇒ 新用例当场红在 `Error: ENOENT …`；装回即绿 |
-| 用例形态 | 走**进程内**调用导出的 `scanFile`，不在临时仓库里造「删文件的时机」—— 那是一次概率窗口，判据不许长在上面 |
-| `tsc --noEmit` / `eslint` / `prettier --check` | 0 error / 0 warning / 干净（只点名本次改的文件） |
-| `.githooks/pre-commit` | 见下方提交 |
+| 项                                                | 结果                                                                                                     |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| 三条判据在干净树上                                | 各自 OK，输出与改前逐字一致（无消失 ⇒ 不打那一行）                                                       |
+| `tests/test-{sleep,waitfor,it-each}-gate.test.ts` | 31 passed（每份各 +1 条新用例）                                                                          |
+| **变异复核**                                      | 摘掉 `check-test-it-each.cjs` 的那条 `ENOENT → null` ⇒ 新用例当场红在 `Error: ENOENT …`；装回即绿        |
+| 用例形态                                          | 走**进程内**调用导出的 `scanFile`，不在临时仓库里造「删文件的时机」—— 那是一次概率窗口，判据不许长在上面 |
+| `tsc --noEmit` / `eslint` / `prettier --check`    | 0 error / 0 warning / 干净（只点名本次改的文件）                                                         |
+| `.githooks/pre-commit`                            | 见下方提交                                                                                               |
 
 ### `0-gate-todo-vanished-file.md`
 
@@ -6292,7 +6294,7 @@ react-resizable-panels.d.ts` 的 `PanelProps.defaultSize` 注释）。于是 v4 
 
 | 项                                             | 结果                                                                                                                                                                                                                                                                               |
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `node scripts/gates/check-test-todo.cjs`             | OK，输出与改前逐字一致（本轮无消失 ⇒ 不打那一行）                                                                                                                                                                                                                                  |
+| `node scripts/gates/check-test-todo.cjs`       | OK，输出与改前逐字一致（本轮无消失 ⇒ 不打那一行）                                                                                                                                                                                                                                  |
 | `tests/test-todo-gate.test.ts`                 | 10 passed（+1 条「消失的文件」用例）                                                                                                                                                                                                                                               |
 | **变异复核**                                   | 摘掉 `ENOENT → null` 那行 ⇒ 新用例当场红在 `Error: ENOENT …`；装回即绿                                                                                                                                                                                                             |
 | 用例形态                                       | 走**进程内**调用导出的 `readForScan`，不在临时仓库里造「删文件的时机」（那是概率窗口）                                                                                                                                                                                             |
@@ -6464,13 +6466,13 @@ react-resizable-panels.d.ts` 的 `PanelProps.defaultSize` 注释）。于是 v4 
   合起来是四处漂移（§12.12 的孪生形态）。
 - **抽取带来的可见变化，逐条登记**（这不是等价替换，别当「零变化」读）：
   · 画布功能版：禁用态透明度 40→50 与 hover 过渡都交还给 `Button` 基元；**顶部圆角由基元的
-    `rounded-lg`(16px) 收成直角** —— 与库内那枚同形，也是视觉稿那枚一直的形态（一枚坐在行下的全宽
-    CTA 留两个圆缺口是漂移不是设计）。
+  `rounded-lg`(16px) 收成直角** —— 与库内那枚同形，也是视觉稿那枚一直的形态（一枚坐在行下的全宽
+  CTA 留两个圆缺口是漂移不是设计）。
   · 画布视觉稿：hover 90→95；投影从行内 `style` 搬进 class（品牌一改就跟手）；**新增 `nodrag nopan`** ——
-    此前在那枚视觉稿节点上按着按钮区域会发起节点拖动。
+  此前在那枚视觉稿节点上按着按钮区域会发起节点拖动。
   · 库内两枚：variant `ghost`→`primary-solid`，键盘焦点环随之改为主色档；「实际使用」面板在**没有提示语**
-    那一态不再套 `inline-flex` 锚点，于是 `w-full` 真的铺满 —— 那一枚 CTA 此前会随「有没有校验失败提示」
-    变宽窄，是抽取前的形态。
+  那一态不再套 `inline-flex` 锚点，于是 `w-full` 真的铺满 —— 那一枚 CTA 此前会随「有没有校验失败提示」
+  变宽窄，是抽取前的形态。
 - **`corner` 是唯一允许的分叉，且刻意不进判据标记**：`"own"`（卡片不裁切，按钮自带下沿圆角 + 顶角直角）
   与 `"clipped"`（卡片 `overflow-hidden`，四角全部交还卡片）。这是宿主差异、不是漂移；把它写进标记集合
   等于要求判据去抓一个本该分叉的东西。
@@ -6634,13 +6636,14 @@ react-resizable-panels.d.ts` 的 `PanelProps.defaultSize` 注释）。于是 v4 
   「原裸值没有 `.dark` 分叉」。把两个候选压到真实背景上算对比（α=0.8，bar 底浅色 `#ffffff` /
   深色 `#14141a`，success / warning / danger 依次）：
 
-  | 光晕色 | 浅色档 | 深色档 |
-  | --- | --- | --- |
-  | 基准色 | 2.53 / 2.51 / 4.11 | 4.07 / 4.09 / 2.78 |
+  | 光晕色     | 浅色档                 | 深色档             |
+  | ---------- | ---------------------- | ------------------ |
+  | 基准色     | 2.53 / 2.51 / 4.11     | 4.07 / 4.09 / 2.78 |
   | 400 档浅彩 | **1.71 / 1.51 / 2.23** | 6.47 / 7.37 / 4.74 |
 
   ⇒ 单一取值必然在某一态偏弱：浅彩压在白底只有 1.5–2.2:1，光晕等于看不见 —— 而被看见是它唯一的
   作用。**「旧代码只有一个值」不等于「设计上不需要两个值」**，那次是把事故当成了设计。
+
 - 同一栏里两套配方并掉：`fpsDotColor` 三档从「基准色 α=1 实心光晕」改成与隔壁 devServer 点同一配方
   （glow 档 @80%）⇒ 浅色档色相不变、只柔和一档，深色档由 `#5be3c4` 变 `#34d399`（同明度家族）。
   点本体（`bg-success` 等，承载语义与对比度的那一层）一处没动。
@@ -6666,11 +6669,11 @@ react-resizable-panels.d.ts` 的 `PanelProps.defaultSize` 注释）。于是 v4 
 
 ## 验证
 
-| 项 | 结果 |
-| --- | --- |
+| 项                                | 结果                                                                                                  |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `design-md-contract-sync.test.ts` | 见下（含新归零判据、四颗 token 的两态声明、两条反向样本，以及 Colors 表新增四行对编译产物的取值核对） |
-| `check-theme-colors.cjs` | 见下（品牌紫那两处若使豁免条目变死，这里会响） |
-| `tsc --noEmit` / `eslint` | 见下 |
+| `check-theme-colors.cjs`          | 见下（品牌紫那两处若使豁免条目变死，这里会响）                                                        |
+| `tsc --noEmit` / `eslint`         | 见下                                                                                                  |
 
 ### `0-harness-agents-md-drift.md`
 
@@ -6704,13 +6707,13 @@ react-resizable-panels.d.ts` 的 `PanelProps.defaultSize` 注释）。于是 v4 
 
 - **`GET /api/health` 不再对坏库回「健康」**（`src/server/db.ts`、`src/app/api/health/route.ts`）：
   `pingDatabase()` 里那条 `db.run(sql\`select 1\`)`在换成异步驱动（libsql）之后就返回
-Promise 了，而它既不等、函数签名还写着`void`—— 于是探活**永远不会失败**：路由回`200 + db: up`，reject 变成一个游离的 unhandled rejection。对 UptimeRobot / Grafana /
-容器健康检查来说，这个端点因此变成「永远健康」，而它的注释还写着「行为与原路由的
-`SELECT 1`探活一致」（原路由是同步驱动，真探得到）。
-现在`pingDatabase`把 Promise 交出去、路由`await`它，真失败走既有的`503 + db: "down"`分支；用例补第四条契约（探活被 mock 成 rejection → 503 + down），
-**反向验证过**：把路由的`await`去掉，这条即红。此前 mock 直接把`pingDatabase`替成`vi.fn()`，「有没有 await」这件事在测试里根本不可见。
-规范 launch-and-build §9.1 的健康检查一行同步记了这个出口。
-（`src/server/db.ts` 在「构建期模块保持纯 ASCII」的白名单里，新增注释按该规则写英文。）
+  Promise 了，而它既不等、函数签名还写着`void`—— 于是探活**永远不会失败**：路由回`200 + db: up`，reject 变成一个游离的 unhandled rejection。对 UptimeRobot / Grafana /
+  容器健康检查来说，这个端点因此变成「永远健康」，而它的注释还写着「行为与原路由的
+  `SELECT 1`探活一致」（原路由是同步驱动，真探得到）。
+  现在`pingDatabase`把 Promise 交出去、路由`await`它，真失败走既有的`503 + db: "down"`分支；用例补第四条契约（探活被 mock 成 rejection → 503 + down），
+  **反向验证过**：把路由的`await`去掉，这条即红。此前 mock 直接把`pingDatabase`替成`vi.fn()`，「有没有 await」这件事在测试里根本不可见。
+  规范 launch-and-build §9.1 的健康检查一行同步记了这个出口。
+  （`src/server/db.ts` 在「构建期模块保持纯 ASCII」的白名单里，新增注释按该规则写英文。）
 
 ### `0-hide-run-result-edit-tab.md`
 
@@ -6900,9 +6903,9 @@ Promise 了，而它既不等、函数签名还写着`void`—— 于是探活**
   「基础件不要预设 `w-full`」（一条**取向**）与「预设了就没法覆盖」（一条**物理定律**）。
   后者只对**裸拼接** `className` 的件成立：
 
-  | 件里的写法 | 调用处再写 `w-auto` / `w-56` |
-  | --- | --- |
-  | 裸拼接 `` `… w-full … ${className}` `` | 不保证赢 —— 同族两条都在产物里，胜负看 Tailwind 的**输出顺序** |
+  | 件里的写法                             | 调用处再写 `w-auto` / `w-56`                                                                            |
+  | -------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+  | 裸拼接 `` `… w-full … ${className}` `` | 不保证赢 —— 同族两条都在产物里，胜负看 Tailwind 的**输出顺序**                                          |
   | `cn(…, className)`（本库绝大多数基元） | **调用处必赢** —— 合并阶段就删掉前一条。实测 `cn("h-8 w-full min-w-0","w-auto")` → `h-8 min-w-0 w-auto` |
 
   为什么值得单独订正：拿着「不保证赢」这条普适说法去审 `ui/input.tsx`，下一步就是把它预设的
@@ -6924,13 +6927,13 @@ Promise 了，而它既不等、函数签名还写着`void`—— 于是探活**
 
 ## 验证
 
-| 项 | 结果 |
-| --- | --- |
-| `cn()` 覆盖行为 | 现场实测（不是按记忆）：`w-auto` / `w-56` 都赢过件里的 `w-full`；`flex-1` / `max-w-md` 属不同组、并存 |
-| `pnpm doc:render` | 30 份重生成，只有 03 的生成态随源变化（其余无 diff） |
-| `pnpm doc:check` | ✓ 文档引用与权威源一致 |
+| 项                     | 结果                                                                                                                             |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `cn()` 覆盖行为        | 现场实测（不是按记忆）：`w-auto` / `w-56` 都赢过件里的 `w-full`；`flex-1` / `max-w-md` 属不同组、并存                            |
+| `pnpm doc:render`      | 30 份重生成，只有 03 的生成态随源变化（其余无 diff）                                                                             |
+| `pnpm doc:check`       | ✓ 文档引用与权威源一致                                                                                                           |
 | 全仓同一条主张的副本数 | `git grep` 出 4 处文本副本（两份规范 + 两处契约），另两处代码注释只引用「不预设宽度」这条**取向**、不含被订正的错误机制 ⇒ 无需改 |
-| `.githooks/pre-commit` | 见下方提交 |
+| `.githooks/pre-commit` | 见下方提交                                                                                                                       |
 
 ### `0-interval-webview2-blur.md`
 
@@ -7305,7 +7308,7 @@ filter+`!` 是同一段代码上的两处契约漏洞，一并改到 `feat/train
 ## Changed
 
 - **`comfyui/lifecycle.ts` 摘 server-only（P3 迁移第 1 期·lib 层地基批·**最后一站**）**：comfyui 目录里最后一个还带 `import "server-only"` 的重模块。它自身只有 `fs` 一条 Node 内建 value import + `import type { spawn } from "child_process"` 一条 type-only（scanner 忽略 type 形态）；剩下 12 条静态依赖全在前批里逐个纯化了 —— `../app-settings/app-settings.server`（`.server` 后缀、内部无 server-only） / `./client` / `~/lib/core/logger`（#1075 通链） / `~/lib/process/kill-process-tree`（3rd class 原型） / `./launch-path` / `./proc-detect`（#1056） / `~/lib/shell/open-in-browser`（#1077） / `~/lib/with-timeout` / `~/lib/log/log-paths`（#1074） / `~/lib/time-format` / `../retry-policy` / `~/lib/session-banner.server`（`.server` 后缀、内部只 fs/path/log-ansi） / `./lifecycle-launch`（#1080） / `./lifecycle-derive` / `./lifecycle-exit`（#1077） / `./trace`（#1060） / `./status`（#1080）。
-  - **关键解锁**：line 561 的 top-level `const COMFY_SESSION_MARK = \`${SERVICES_LOG_DIR}/comfyui-last-session.json\`;` 是**加载即求值**——`SERVICES_LOG_DIR` 来自 `~/lib/log/log-paths`，只要 log-paths 带 server-only 本模块就崩；#1074 摘 log-paths 后这条边通了。这条正是 P3 §5 之前停在 comfyui 边时点出的「lifecycle 卡在 log-paths」——本批随 lib 地基批收口。
+  - **关键解锁**：line 561 的 top-level `const COMFY_SESSION_MARK = \`${SERVICES_LOG_DIR}/comfyui-last-session.json\`;` 是**加载即求值**——`SERVICES_LOG_DIR`来自`~/lib/log/log-paths`，只要 log-paths 带 server-only 本模块就崩；#1074 摘 log-paths 后这条边通了。这条正是 P3 §5 之前停在 comfyui 边时点出的「lifecycle 卡在 log-paths」——本批随 lib 地基批收口。
   - 登记进 `tests/lib-node-only-declarations.test.ts` 的 `PURE_NODE_HOSTS`。**整条 comfyui 执行链**（`runner-state` / `enqueue` / `reaper` / `executor-*` / `client` / `lifecycle-*` / `status` / `trace` / `gpu-vram` / `launch-path` / `proc-detect` / `instance-kind` / `env-python` / `desktop-instance` / `open-in-browser` / `logger` / `app-runtime-log` / `log-paths` / `process-launch`）都进 §18.4 第三类，P3 §5 第 2 期 `scripts/executor-host.mjs` 起手时的**静态边已经扫清**。
   - Scanner 现 `unguarded=21`（前 20 批 + 本批 lifecycle）全由 `PURE_NODE_HOSTS` 登记消化；`libOnlyReachable=0` / `clientReachable=0` 保持。零行为变化（Next 侧照旧加载，`enqueue` 副作用触发的 `reaper` / `comfyRunner` 单例与 `globalThis.__comfyLifecycle_v1` 都不动）。
   - 验证：`tsc --noEmit` / `eslint --max-warnings 0` / `vitest run src/lib/comfyui tests/lib-node-only-declarations.test.ts` **537/537 全绿**（含 `lifecycle.test.ts` 24 例 / `lifecycle-launch.test.ts` / `lifecycle-exit.test.ts` / `lifecycle-wait.test.ts` / `status.test.ts` 等既有回归）/ `.githooks/pre-commit` 28 步全过。
@@ -7519,10 +7522,10 @@ filter+`!` 是同一段代码上的两处契约漏洞，一并改到 `feat/train
   2. 面板关闭时把间隔从 `POLL_MS(2000)` 放宽到 `POLL_IDLE_MS(5000)`（`isOpen` 驱动
      `useInterval` 的 `ms`）——无人看时间线时减少后台往返；新日志仍进缓冲与计数徽标，
      打开面板时 `ms` 变化会让 `useInterval` 重挂并立即补跑一次，回到实时。
-  注：桌面「窗口被遮挡但仍 visible」时 `use-interval` 的 `pauseWhenHidden` 不暂停这件事，
-  需要实跑验证 `hasFocus`/blur 语义（jsdom 下 `document.hasFocus()` 常为 false，会误停
-  全部 interval 测试），未纳入本 PR。`log-provider-global-errors.test.ts` 6 例绿、
-  eslint 零警告。
+     注：桌面「窗口被遮挡但仍 visible」时 `use-interval` 的 `pauseWhenHidden` 不暂停这件事，
+     需要实跑验证 `hasFocus`/blur 语义（jsdom 下 `document.hasFocus()` 常为 false，会误停
+     全部 interval 测试），未纳入本 PR。`log-provider-global-errors.test.ts` 6 例绿、
+     eslint 零警告。
 
 ### `0-log-store-cap-5000.md`
 
@@ -7698,11 +7701,11 @@ filter+`!` 是同一段代码上的两处契约漏洞，一并改到 `feat/train
 
   补上的一次性实验（放标记文件、各写一个独此一家的圆角候选名、编译一次看哪个进产物）：
 
-  | 位置 | 是否 gitignored | 结果 |
-  | --- | --- | --- |
-  | `src/**`、`docs/**`、`changelog.d/**` | 跟踪中 | **被扫** ⇒ 碎片正文里写全一个候选名，每次构建都多一条死规则 |
-  | `.workbuddy/`（草稿、探针） | 是 | **不扫** |
-  | `.next/`（构建产物） | 是 | **不扫** |
+  | 位置                                  | 是否 gitignored | 结果                                                        |
+  | ------------------------------------- | --------------- | ----------------------------------------------------------- |
+  | `src/**`、`docs/**`、`changelog.d/**` | 跟踪中          | **被扫** ⇒ 碎片正文里写全一个候选名，每次构建都多一条死规则 |
+  | `.workbuddy/`（草稿、探针）           | 是              | **不扫**                                                    |
+  | `.next/`（构建产物）                  | 是              | **不扫**                                                    |
 
   顺带否证了一件我自己写错过的事：#1536 那轮我曾判断「连 gitignored 目录也一起读」—— 标记实验直接推翻它，
   真实来源是我自己那份碎片的正文（它是跟踪文件，被扫是正确行为）。**同一轮里我一边写下「别把类名写全」的规则，一边在碎片里把它们写全了。**
@@ -7717,11 +7720,11 @@ filter+`!` 是同一段代码上的两处契约漏洞，一并改到 `feat/train
 
 ## 验证
 
-| 项 | 结果 |
-| --- | --- |
+| 项                                                     | 结果                                                                                                                                       |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | 标记实验（postcss + `@tailwindcss/postcss`，全仓扫源） | `.workbuddy` 与 `.next` 两个标记**都没进产物**；同一轮里那两个旧类名**仍在** ⇒ 来源只能是跟踪文件；再用 `git grep -a` 定位到具体碎片与行号 |
-| 本碎片自身 | 刻意不写任何完整候选名（含被禁写法的描述都用中文绕开）—— 否则它自己就成了第 4 条死规则 |
-| `pnpm doc:check` / 契约的 token 引用面判据 | 见下 |
+| 本碎片自身                                             | 刻意不写任何完整候选名（含被禁写法的描述都用中文绕开）—— 否则它自己就成了第 4 条死规则                                                     |
+| `pnpm doc:check` / 契约的 token 引用面判据             | 见下                                                                                                                                       |
 
 ### `0-media-source-mime-and-executors.md`
 
@@ -8147,7 +8150,7 @@ filter+`!` 是同一段代码上的两处契约漏洞，一并改到 `feat/train
 ## Added
 
 - `tests/check-non-null-assertions.test.ts` 增一条用例：`v2 起扫描覆盖到
-src/components / src/app / src/server`——写三个不同目录各一处 `!`，`--report`
+  src/components / src/app / src/server`——写三个不同目录各一处 `!`，`--report`
   必须报 3 处、路径分别命中，锁死「扩范围」这件事**不回退**。
 - `docs/standards/13-提交与-code-review.md` §13.5.6 段落重写：解释「为什么不
   直接开 eslint」与「为什么扫描范围要扩到整个 src」两件事，并说明 `RULE_VERSION`
@@ -8159,7 +8162,7 @@ src/components / src/app / src/server`——写三个不同目录各一处 `!`�
 ## Changed
 
 - **按 §12.18 收口 `ollama-start` route 的错误流**：`spawn-error` 回调与主 `catch` 里**逐字重复两遍**的「`e instanceof Error ? e.message : String(e)` + ENOENT/EACCES→安装指引」逻辑，抽成模块内 `ollamaFailureHint(error)` 一处（内部走 `errorMessage`）。两处调用点各减到一行。
-  - **信封构造保持手写**：`{ error: result.detail }`（业务失败，无错误对象可提取）与 `{ error: \`启动 Ollama 失败：${hint}\` }`（自定义 hint 合成串）都不套 `apiErrorBody`——后者的契约是「传错误对象、内部 `errorMessage` 取值」，套进来会丢掉 ENOENT 安装指引这层业务判断。P32 也只数 `error: errorMessage(`/`error: apiErrorDetail(`，这两处是模板/变量、非其落点。
+  - **信封构造保持手写**：`{ error: result.detail }`（业务失败，无错误对象可提取）与 `{ error: \`启动 Ollama 失败：${hint}\` }`（自定义 hint 合成串）都不套 `apiErrorBody`——后者的契约是「传错误对象、内部 `errorMessage`取值」，套进来会丢掉 ENOENT 安装指引这层业务判断。P32 也只数`error: errorMessage(`/`error: apiErrorDetail(`，这两处是模板/变量、非其落点。
   - 行为不变：spawn ENOENT/EACCES 不在网络翻译表里，`errorMessage` 原样回其 message，hint 正则照旧命中。tsc + eslint + P32 + `ollama-client`/`clients` 测试 32 例全过。
 
 ### `0-overlay-entries-as-views.md`
@@ -8367,7 +8370,7 @@ linux 上重录，在 Windows 上改名交进去是造假。
       「全局默认温度」那格的「双层紫」（Chrome UA focus ring + 自定义
       `focus:border-primary` 叠加）就是这条；换成 shadcn `<Input>` 之后
       焦点档走 `focus-visible:border-ring + focus-visible:ring-3
-focus-visible:ring-ring/50`（同一 `--ring` token、只在键盘聚焦时
+      focus-visible:ring-ring/50`（同一 `--ring` token、只在键盘聚焦时
       出现），一层协调 ring、不再叠 UA ring。
     - `RemoteModelDialog.tsx:111, 126, 227` 三处（接口地址 / API Key
       password / 模型名称）。
@@ -8396,7 +8399,7 @@ focus-visible:ring-ring/50`（同一 `--ring` token、只在键盘聚焦时
   - 新增 P69 2 例（正向 `<input type=checkbox>` 命中 / import `ui/checkbox`
     清零）；
   - P62Ok fixture 顺带加一行 `import { Checkbox } from
-"~/components/ui/checkbox"` 让新加的 P69 短路（fixture 原意是验
+    "~/components/ui/checkbox"` 让新加的 P69 短路（fixture 原意是验
     `checkedHandler` 走 form-props 出口不被 P62 计、与 P69 无关；fixture
     只跑 check-ui-primitives.cjs、不跑 eslint，未使用的 import 不报警）。
 
@@ -8447,7 +8450,7 @@ focus-visible:ring-ring/50`（同一 `--ring` token、只在键盘聚焦时
         `field-sizing-normal` 关掉 shadcn Textarea 默认的 field-sizing-content
         自动撑高、`min-h-0 flex-1` 由 flex 布局管；焦点档从
         `focus:border-violet-500/40` 换成 `focus-visible:border-primary
-focus-visible:ring-primary/30`，与整站焦点档一致、消掉 Chrome UA
+        focus-visible:ring-primary/30`，与整站焦点档一致、消掉 Chrome UA
         ring 叠加）
     - `ScriptMarkdownEditor.parts.tsx:273` 剧本主体（`ref` + selection
       跟踪 + `simpleKeyHandler(["Tab"])` 缩进 + `tabSize: 2` 全保留；
@@ -8596,7 +8599,7 @@ focus-visible:ring-primary/30`，与整站焦点档一致、消掉 Chrome UA
     `LEVEL_TEXT_STYLES`：info→`--color-info`、warn→`--color-warning`、
     error→`--color-destructive`、debug→`subtle` 系；
   - `project-canvas/GlobalStepLogPanel.tsx` 与 `workflow-library/
-WorkflowRunLogModal.tsx` 各内联重抄了一份「同款」`LEVEL_STYLES`
+    WorkflowRunLogModal.tsx` 各内联重抄了一份「同款」`LEVEL_STYLES`
     （§12.12 孪生）：error→destructive、warn→warning、success→success、
     progress→primary（violet 是旧品牌色、现走 primary token）、info→info。
 
@@ -8704,7 +8707,7 @@ WorkflowRunLogModal.tsx` 各内联重抄了一份「同款」`LEVEL_STYLES`
 ## Notes
 
 - **P71 基线 85 → 0**。`scripts/gates/.ui-primitives-baseline.json` 现在 `total: 0,
-files: {}`。P71 棘轮**已完成全量治理**——从此任何新增 `dark:palette` 手写
+  files: {}`。P71 棘轮**已完成全量治理**——从此任何新增 `dark:palette` 手写
   档都会被 pre-commit 直接阻断（`before=0`，只允许保持 0，除非走 `p71-allow`
   块）。
 - 本会话累计：230 → #955 → 215 → #959 → 200 → #961 → 183 → #963 → 146
@@ -8719,7 +8722,7 @@ files: {}`。P71 棘轮**已完成全量治理**——从此任何新增 `dark:p
   - violet 归 primary-strong——**浅色精确等值**,深色略亮一档,是 token 内部
     值。
 - `--update` 写 `total: 0` 是**首次让基线归零**——脚本 `if (before === 0 &&
-after === 0)` 短路保护仍然对新增生效:任何人再往 `src/**/*.tsx` 里塞
+  after === 0)` 短路保护仍然对新增生效:任何人再往 `src/**/*.tsx` 里塞
   `dark:text-red-400` 之类的,pre-commit 会立刻拦。回归测试
   (`tests/check-ui-primitives.test.ts` 三条 P71)继续守住判据本身。
 
@@ -8804,7 +8807,7 @@ after === 0)` 短路保护仍然对新增生效:任何人再往 `src/**/*.tsx` �
   `CanvasPanelToolbar` 激活态**：品牌 violet 全部走 `--color-primary-*`
   系（bg / text / ring / shadow 一起换）。激活态原本是"深紫底 + 深紫字 +
   深紫投影 + 深紫描边"四段 violet-500 硬凑——现在 `bg-primary/20 +
-text-primary-strong + ring-primary/25 + shadow-primary/10`，token 内部
+  text-primary-strong + ring-primary/25 + shadow-primary/10`，token 内部
   自动两态。
 - **`CanvasNode` / `SelectedToolbar` / `ImageGenerationPanel` /
   `HistoryPanel` 错误横幅 / `GlobalStepLogPanel` 4 处错误面板 /
@@ -8879,7 +8882,7 @@ text-primary-strong + ring-primary/25 + shadow-primary/10`，token 内部
 - 有意视觉 delta：
   - "契约口状态徽标" 由 emerald-100/rose-100（浅底 + 深字）→ `/15 opacity 深底
     - strong 字`——**明底浅、暗底稍深**是 token 内部两态值，"浅绿字叠浅绿底"
-的暗色事故在 token 化后不会再回来（作者之前手写 `dark:bg-emerald-500/15`
+      的暗色事故在 token 化后不会再回来（作者之前手写 `dark:bg-emerald-500/15`
       就是为绕开这个，token 化后不需要那种手工补丁）。
   - cyan 系（拖拽提示 / 未载入工作流分组 / 原始 CLI 流标签）→ info（青转蓝）
     ——cyan 没有语义 token、也不表达"等待/信息"以外的独立语义，归 info 与
@@ -8908,7 +8911,7 @@ text-primary-strong + ring-primary/25 + shadow-primary/10`，token 内部
     错误面板 red → destructive。
   - **`CharacterPortraitStudio.tsx`**（5 处）：远端 API 未配置的 amber 提示
     → `text-warning-strong`；「生成过程」与「历史日志」两处 `entry.level/kind
-=== "error" | "success"` 分色（red / emerald）→ destructive / success-strong
+    === "error" | "success"` 分色（red / emerald）→ destructive / success-strong
     （与 log 徽标同源）。
   - **`ExtractModelSelect.tsx`**（2 处）：模型可用性提示 ok/err →
     success-strong / destructive。
@@ -8984,6 +8987,7 @@ text-primary-strong + ring-primary/25 + shadow-primary/10`，token 内部
   `<div role="option">`。
 
 **至此 shadcn 严格治理会话新立的 6 条判据全部升为硬闸**：
+
 - P72（模态可访问名）· P76（`<select>` → SelectMenu）· P77（`aria-pressed`
   → Toggle/ToggleGroup）· P78（`<label>` → FieldLabel/FormField）·
   P79（原色板 → 语义 token 或 p71-allow）· P80（`w-N h-N` → `size-N`）
@@ -9064,7 +9068,7 @@ text-primary-strong + ring-primary/25 + shadow-primary/10`，token 内部
 ## 自查
 
 - [x] pre-commit 29 道全绿（`--update` 后 baseline total 4 → 4 无变化 · P79
-  条目已从 files 剥离、余下 P76/P77/P78 各 1-2 处保留棘轮）
+      条目已从 files 剥离、余下 P76/P77/P78 各 1-2 处保留棘轮）
 - [x] `changelog.d/0-p79-hardgate.md` 碎片
 
 ### `0-p7x-test-align.md`
@@ -9291,8 +9295,8 @@ P80 从引入时的 91 处、跨 5 批治理降到当前 21 处，加锚点假�
     徽章；
   - 视频产出卡：播放按钮 `bg-violet-500/90` + 「视频」类型徽章
     `bg-fuchsia-500/90`。
-  两处都是**品牌视觉、非状态色**、迁语义 token 会失去 brand 识别度（§3.6.1
-  装饰渐变例外档）。
+    两处都是**品牌视觉、非状态色**、迁语义 token 会失去 brand 识别度（§3.6.1
+    装饰渐变例外档）。
 
   **AgentOverlay**（6 处 · 3 状态色 + 1 brand 渐变 + 1 brand 用户气泡 +
   1 未列）：
@@ -9524,6 +9528,7 @@ JSX 顶层兄弟节点位的 brand 色板终于能就地声明例外、不再需
 ### `0-perf-p2-frontend.md`
 
 ## Fixed
+
 - 三处「只追加不裁剪 / 逐张 setState」的渐进式增长与重渲染（合规债 P2）：
   - `src/app/workspace/page.tsx` 的视图历史栈 `navigateTo` 增加上限裁剪（保留最近 `WORKSPACE_VIEW_HISTORY_MAX = 50`），避免无限增长。
   - `use-workshop-pipeline` 的 `appendLog` 对结构化执行日志 `slice(-EXTRACT_LOG_MAX_ENTRIES = 2000)`，长流程不再无限增长。
@@ -9854,15 +9859,15 @@ per-shot 干预走「清空产出 + rev 自增」双信号，与规划器/引擎
 - **`ui/task-type-chip.tsx` / `ui/source-tag.tsx` 从裸 `<span>` 胶囊改为 `<Badge>` 薄封装**
   （P67 判据 a 治理第一步，规范 §16.2.3 / §12.18；同时消掉 `source-tag.tsx`
   两处 §4.11.1 色值违规）：两处此前各写一份 `inline-flex items-center
-rounded-md px-1.5 py-0.5 text-[10px] font-medium` 的胶囊模板，`ui/badge.tsx`
+  rounded-md px-1.5 py-0.5 text-[10px] font-medium` 的胶囊模板，`ui/badge.tsx`
   已装但绕开——正是 P67 判据的锚点形态。改完两处分别 import `<Badge>`、
   保留同一份 `CHIP_SHAPE` layout 覆盖（Badge 默认 `h-5 / rounded-4xl / px-2
-/ text-xs` 是通用胶囊，本 chip 是密集行内元信息、要更紧一档），
+  / text-xs` 是通用胶囊，本 chip 是密集行内元信息、要更紧一档），
   `className` 只覆盖**尺寸形态**、不动 variant 逻辑（对齐 shadcn `styling.md`
   「className for layout, not styling」）。
 
   **`source-tag.tsx` 顺带修 §4.11.1**：`local` 档此前写死 `bg-emerald-500/12
-text-emerald-700 dark:text-emerald-400`，「把成功色换成 teal」对它不生效；
+  text-emerald-700 dark:text-emerald-400`，「把成功色换成 teal」对它不生效；
   改走 `bg-success/12 text-success-strong`（与 `status-badge` 的 SUCCEEDED
   档同源 token）。`online` 档此前是 `bg-surface-2 text-ink-faint`（已是项目
   语义 token，非 Tailwind 字面量），保留不动。
@@ -9888,11 +9893,11 @@ text-emerald-700 dark:text-emerald-400`，「把成功色换成 teal」对它不
 - **补齐三件 shadcn 官方基元**（`pnpm dlx shadcn@latest add empty spinner field`）
   —— 落 `src/components/ui/{empty,spinner,field}.tsx`：`Empty` 提供
   `Empty / EmptyHeader / EmptyMedia / EmptyTitle / EmptyDescription /
-EmptyContent` 六件套（居中虚线卡片骨架）；`Spinner` 是 lucide
+  EmptyContent` 六件套（居中虚线卡片骨架）；`Spinner` 是 lucide
   `Loader2Icon` + `animate-spin` + `role="status"` + `aria-label="Loading"`；
   `Field` 系提供 `Field / FieldLabel / FieldDescription / FieldError /
-FieldGroup / FieldLegend / FieldSeparator / FieldSet / FieldContent /
-FieldTitle` 十件套（`role="group"` + `has-[data-slot]` 精细样式）。
+  FieldGroup / FieldLegend / FieldSeparator / FieldSet / FieldContent /
+  FieldTitle` 十件套（`role="group"` + `has-[data-slot]` 精细样式）。
   CLI 生成的 import 走 `from "cn"`（shadcn v4 直连包名），三件都改回
   `from "~/lib/utils"` 与项目 20 个既有 shadcn 基元（`avatar.tsx` /
   `combobox.tsx` / `sidebar.tsx` / `badge.tsx` 等）一致——运行时完全等价
@@ -9902,19 +9907,19 @@ FieldTitle` 十件套（`role="group"` + `has-[data-slot]` 精细样式）。
   `field.tsx` 内部 `import { Label } from "~/components/ui/label"` 与
   `import { Separator } from "~/components/ui/separator"` 直接复用项目
   已有版本。三件基元**自身不命中 P67 判据**：`empty.tsx` 用 `function
-Empty(` + 末尾聚合 `export { ... }`，判据锚点要求 `export function
-Empty\w*(` 才计；`field.tsx` 内部是 `<Label>` 大写组件（不是 `<label>`
+  Empty(` + 末尾聚合 `export { ... }`，判据锚点要求 `export function
+  Empty\w*(` 才计；`field.tsx` 内部是 `<Label>` 大写组件（不是 `<label>`
   原生标签），判据 `<label[\s\S]{0,60}?htmlFor=` 不命中。
 
 ## Changed
 
 - **`ui/page-loading.tsx` 的 `Spinner` 从自绘 `<span class="border-2
-animate-spin rounded-full">` 改为 `~/components/ui/spinner` 的薄 re-export**
+  animate-spin rounded-full">` 改为 `~/components/ui/spinner` 的薄 re-export**
   （§16.2.3 P3 判据的合规方向、§12.18 复用优先）：a11y（`role="status"` /
   `aria-label="Loading"`）与 `animate-spin` 都下沉到基元，调用处 `className
-="size-*"` 控尺寸即可。re-export 保留 `Spinner` 命名是为了**不打破**
+  ="size-*"` 控尺寸即可。re-export 保留 `Spinner` 命名是为了**不打破**
   `confirm-dialog.tsx` 等既有 `import { Spinner } from
-"~/components/ui/page-loading"` 的消费点，后续 PR 可逐条换到 `ui/spinner`
+  "~/components/ui/page-loading"` 的消费点，后续 PR 可逐条换到 `ui/spinner`
   直连。`PageLoading` 保留（组合 Spinner + 文案，是页面级形态、无对应基元）。
   **历史 ISSUE #720 的坑自动消失**：旧 `Spinner` 是 `<span>`，`<span>`
   默认 `display: inline`、`size-*` 对行内盒不生效，`EmptyState` 的
@@ -9969,7 +9974,7 @@ animate-spin rounded-full">` 改为 `~/components/ui/spinner` 的薄 re-export**
   `~/components/ui/progress` + base-ui `ProgressPrimitive.Root` 二次封装**
   （P67 判据 b 治理，规范 §16.2.3 / §12.18）：此前外层是手写的
   `<div role="progressbar" aria-valuemin={0} aria-valuemax={100}
-aria-valuenow={pct}>` — 正是 P67 b 的锚点形态；`ui/progress.tsx`（shadcn
+  aria-valuenow={pct}>` — 正是 P67 b 的锚点形态；`ui/progress.tsx`（shadcn
   官方 Progress 系）早已装、却没用上。**DOM 分两层**（语义分层、也方便
   测试各查各的）：
   - **ARIA 宿主**：外层换成 `ProgressPrimitive.Root`（base-ui 直连、与
@@ -10021,11 +10026,11 @@ aria-valuenow={pct}>` — 正是 P67 b 的锚点形态；`ui/progress.tsx`（sha
   `<span>` 胶囊**——语义色映射表在 §4.11.1 的 ISSUE #672 整改里已 token
   化，但基座没跟上。本次把两条通用维度沉进 cva：
   - **`size`** = `default | sm | xs`（default 保持原 base 里 `h-5 / px-2 /
-py-0.5 / rounded-4xl / text-xs`，不加类；sm 是密集行内元信息档
+    py-0.5 / rounded-4xl / text-xs`，不加类；sm 是密集行内元信息档
     `h-auto rounded-md px-1.5 py-0.5 text-[10px]`，与 PR-1 里
     `task-type-chip` / `source-tag` 手抄的 `CHIP_SHAPE` 同档；xs 是
     极窄列表行内小徽标档 `h-auto gap-0 rounded px-1 py-px text-[9px]
-leading-tight`，正是原 `list-badge` 的内联尺寸）；
+    leading-tight`，正是原 `list-badge` 的内联尺寸）；
   - **`tone`** = `success | warning | danger | primary | neutral`
     （`bg-X/10 + text-X-strong + border-X/30` 五档，destructive 走
     `--color-destructive`，全部与 `status-badge` / `list-badge` 手抄
@@ -10043,7 +10048,7 @@ leading-tight`，正是原 `list-badge` 的内联尺寸）；
   LOCKED → neutral」——这才是真正的**业务判据**（哪些状态字符串归哪档
   语义），与样式无关；其余全部交给 Badge 基座。`dot` 档保留（业务子件、
   Badge 里没有），是 `<span class="h-1.5 w-1.5 rounded-full bg-current
-opacity-80">` 挂在文字前。**外部 API 完全不变**（`status` / `label` /
+  opacity-80">` 挂在文字前。**外部 API 完全不变**（`status` / `label` /
   `dot` / `className`），15 处消费点（`WorkflowRunLogModal` /
   `CanvasNode` / `VideoStudio.parts` / `ShotStudio` / `WorkflowLibraryList`
   / `GlobalStepLogPanel` / `ProjectOutputs` / `SettingsParts` / `NodesTab`
@@ -10116,12 +10121,12 @@ opacity-80">` 挂在文字前。**外部 API 完全不变**（`status` / `label`
     `typeof n === "number"` 再兜底 narrow）。
 
   **顺带收窄 props 类型**：老实现 `extends OmitOwnProps<
-React.ComponentProps<"input">, OWN_PROPS>` 允许任意 HTML input 属性
+  React.ComponentProps<"input">, OWN_PROPS>` 允许任意 HTML input 属性
   透传（`name` / `form` / `pattern` 等），但 base-ui Slider 不吃这些
   原生 input 属性。实测两处消费点只用了 `value / min / max / step /
-onChange / className`，把接口显式列出更贴合实际用法（§12.18 复用优先
+  onChange / className`，把接口显式列出更贴合实际用法（§12.18 复用优先
   · 不为「可能有别的用法」预留未验证的透传面）。`id / disabled /
-aria-label / aria-labelledby` 是 a11y 与测试定位必需、一并留下。
+  aria-label / aria-labelledby` 是 a11y 与测试定位必需、一并留下。
   随类型收窄而消失的还有 `~/lib/clamp` / `~/lib/form-props` 的
   `numberHandler` / `~/lib/dom-props` 的 `OmitOwnProps` 与
   `splitDomProps` 四个 import——本件的私有字段表（`OWN_PROPS`）与
@@ -10405,12 +10410,12 @@ aria-label / aria-labelledby` 是 a11y 与测试定位必需、一并留下。
 
 ## 验证
 
-| 项 | 结果 |
-| --- | --- |
+| 项                                                          | 结果                                                                                                                    |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | 编译探针（postcss + @tailwindcss/postcss，全仓扫源，38.7s） | `--radius-xs: 0.125rem` ✓、`.rounded-[2px]`/`.rounded-[18px]` 在 `src` 面已归零（产物里剩下的两条来自文档与碎片，见上） |
-| 存量读数 | 字面圆角 10 → **7**（`5px×2 / 3px×2 / 11px×2 / 4px`），字面字号 201 不变 |
-| `design-md-contract-sync.test.ts` | 见下 |
-| `tsc --noEmit` / `eslint` / `check-ui-primitives` | 见下 |
+| 存量读数                                                    | 字面圆角 10 → **7**（`5px×2 / 3px×2 / 11px×2 / 4px`），字面字号 201 不变                                                |
+| `design-md-contract-sync.test.ts`                           | 见下                                                                                                                    |
+| `tsc --noEmit` / `eslint` / `check-ui-primitives`           | 见下                                                                                                                    |
 
 ### `0-raw-cli-viewer-perf.md`
 
@@ -10475,9 +10480,9 @@ aria-label / aria-labelledby` 是 a11y 与测试定位必需、一并留下。
   重构后：
   - 旧基线里已经有的 rule id 上升 → 拒绝、错误消息点名是哪条 rule 上升多少；
   - 旧基线里从没出现过的 rule id（新加判据的起点登记）→ 允许通过、写入基线。
-  差分回归覆盖这条分支（新增 test `--update 允许登记新判据起点、但拦下已有
-  rule id 的上升`：先 seedBaseline、再往视图目录加一个 P78 违规、`--update`
-  必须拒绝且点名 P78）。
+    差分回归覆盖这条分支（新增 test `--update 允许登记新判据起点、但拦下已有
+    rule id 的上升`：先 seedBaseline、再往视图目录加一个 P78 违规、`--update`
+    必须拒绝且点名 P78）。
 
 ## 未做
 
@@ -10569,6 +10574,7 @@ aria-label / aria-labelledby` 是 a11y 与测试定位必需、一并留下。
 ## Fixed
 
 Refactor `useWorkflowDetailLoader` (workflow editor subgraph navigation):
+
 - 修复嵌套子图宿主链双重前缀：原本 `pushSubgraphStack` 把已拼接的完整链再拼到
   prev 上，导致第 2 层存成 `4:4:5` 而非 `4:5`，与 comfy-cli 展开后的真实节点 id
   错位，子图内所有拖拽坐标退回原始值。现调用方直接传完整链、只追加。
@@ -10600,7 +10606,7 @@ Refactor `useWorkflowDetailLoader` (workflow editor subgraph navigation):
   checkbox 与 0 处 radio-group 都在用**原生 `<input type="checkbox">`**
   绕开基元（`ComfyuiSection.tsx:126, 140` / `ExitSection.tsx:25, 49` /
   `UpdateCheckSection.tsx:49`），另有 4 处 raw `<input type="text|
-number|password">` 绕开 `ui/input`（`SettingsPrimitives.tsx:108` /
+  number|password">` 绕开 `ui/input`（`SettingsPrimitives.tsx:108` /
   `RemoteModelDialog.tsx:111, 126, 227` / `LlmLocalSection.tsx:271`）。
   本 PR 只把基元本身**拉齐到最新 shadcn 版**、不动消费点；下一 PR
   再一次性治理 9 处 raw input + 给 `check-ui-primitives.cjs` 加
@@ -11091,7 +11097,7 @@ number|password">` 绕开 `ui/input`（`SettingsPrimitives.tsx:108` /
   P76 把裸 `<select>` 换成 `ui/select-menu` 的 combobox 后，用例仍是「点一下 → 立刻
   同步 `getAllByRole("option")`」。Base UI 的弹层走 portal 异步挂载，空载的事件循环里
   恰好来得及，全量并行时被饿到查不到（红在 `Unable to find an accessible element with
-the role "option"`）。现按 `findAllByRole` 等到元素出现，锁的口径不变。
+  the role "option"`）。现按 `findAllByRole` 等到元素出现，锁的口径不变。
 
 ### `0-runtime-multi-ksampler.md`
 
@@ -11412,9 +11418,9 @@ the role "option"`）。现按 `findAllByRole` 等到元素出现，锁的口径
     没有视频工作流"）迁到 SelectMenu 的 `placeholder`；
   - `studio/FilmStudio.tsx:694` 「首帧合成工作流（可选）」——
     同上，`placeholder` 承载「不需要 / 未选择」。
-  `textHandler` 那层 wrapper 一并去掉（SelectMenu 的 onChange 直接接
-  value、不是 event），`fullWidth` 打开让 trigger 铺满 FormField 容器。
-  基线 **75 → 73**（P76 累计 5 → 3）。
+    `textHandler` 那层 wrapper 一并去掉（SelectMenu 的 onChange 直接接
+    value、不是 event），`fullWidth` 打开让 trigger 铺满 FormField 容器。
+    基线 **75 → 73**（P76 累计 5 → 3）。
 
 ## 剩余 3 处留下一批
 
@@ -11443,7 +11449,7 @@ the role "option"`）。现按 `findAllByRole` 等到元素出现，锁的口径
     `title` 语义通过 `labels` 里放 `<span title=…>` 承载（labels 支持
     ReactNode）；`onChange` 里的 `event.target.value || null` 简化为
     `v || null`。
-  基线 **73 → 71**（P76 累计 3 → 1）。
+    基线 **73 → 71**（P76 累计 3 → 1）。
 
 ## 剩余 1 处留下一批
 
@@ -11463,7 +11469,7 @@ the role "option"`）。现按 `findAllByRole` 等到元素出现，锁的口径
   的第一顺位）：此前 SelectMenu 用 `ui/popover` 做浮层、再**手工拼装
   combobox 全套语义**——`role="combobox"` + `aria-controls` 指向
   `listboxId = useId()` + `<ul role="listbox">` + `<li role="option"
-aria-selected>` + 手写 `handleKeyDown` (←/→/Enter) + 局部 `highlighted`
+  aria-selected>` + 手写 `handleKeyDown` (←/→/Enter) + 局部 `highlighted`
   state + `scrollIntoView` 滚入视野 + `setOpen` 与 `emitOpenChange` 两
   处状态同步。base-ui Select **原生就是 combobox**：Trigger 自带
   `role="combobox" + aria-haspopup="listbox" + aria-expanded`（源码
@@ -11475,7 +11481,7 @@ aria-selected>` + 手写 `handleKeyDown` (←/→/Enter) + 局部 `highlighted`
   且读屏器与浏览器兼容性都比手拼更稳。
 
   **富 ReactNode 标签的顾虑实证不成立**——原文件头把「`labels:
-Record<string, ReactNode>` 才能塞彩色圆点/徽标」当作不迁 Select
+  Record<string, ReactNode>` 才能塞彩色圆点/徽标」当作不迁 Select
   的理由，但 base-ui 原生支持：`SelectPrimitive.Value` 的 `.d.ts`
   行 32 明确 `children?: ReactNode | ((value: any) => ReactNode)`、
   行 28 的官方示例正是 `{(v) => v ? labels[v] : 'No value'}`；
@@ -11508,7 +11514,7 @@ Record<string, ReactNode>` 才能塞彩色圆点/徽标」当作不迁 Select
   check 图标**（旧实现就没有、base-ui 允许不引 ItemIndicator）；
   浮层 `min-w` 走原 `autoFitFromOptions` 算法（四条常量
   `POPOVER_AUTO_MAX=720 / POPOVER_AUTO_HEADROOM=56 /
-POPOVER_PER_CHAR_PX=8 / POPOVER_AUTO_MIN=160` 与旧一致）；
+  POPOVER_PER_CHAR_PX=8 / POPOVER_AUTO_MIN=160` 与旧一致）；
   `footer` 作为 List 的**兄弟节点**渲染在 Popup 底部、不参与滚动
   （`mt-1 border-t pt-1`）；chevron 用 lucide `ChevronDown` +
   `group-data-[open]:rotate-180` 替代旧的内联 `<svg>` + `open &&`
@@ -11521,7 +11527,7 @@ POPOVER_PER_CHAR_PX=8 / POPOVER_AUTO_MIN=160` 与旧一致）；
   `handleKeyDown` 键盘算式、`React.useId` 手挂 `listboxId`、
   `<PopoverContent>` 与 `<Popover>` 浮层壳。**总计删掉约 80 行
   JS + 20 行 import**（原 `React, { useCallback, useEffect,
-useMemo, useRef, useState }` → 只留 `useMemo`；`onNextFrame`
+  useMemo, useRef, useState }` → 只留 `useMemo`；`onNextFrame`
   与 Popover 系 import 全部去除）。
 
 ### `0-separator-p73-hardgate.md`
@@ -12258,7 +12264,7 @@ useMemo, useRef, useState }` → 只留 `useMemo`；`onNextFrame`
   `UsageTestInput` / `UsageTaskQueryInput` / `Section` / `LlmConfig` /
   `Settings` / `QueryLlmConfig` / `OllamaStatus` / `FlashMessage` /
   `SettingsPageController`）保留。同时删掉此前一直挂着的空 `import {} from
-"~/lib/clamp"`。
+  "~/lib/clamp"`。
 
 ### `0-split-workflow-detail-raw.md`
 
@@ -12384,7 +12390,7 @@ useMemo, useRef, useState }` → 只留 `useMemo`；`onNextFrame`
 
   唯一消费者 `workflow-detail.ts` 继续按 `~/lib/comfyui/workflow-subgraph-parse`
   路径 import —— **完全不变**（§12.18 复用优先）。主文件用 `import type
-{ BoundaryLinkInfo }` 从图模块取一个签名字段类型，`check-circular-deps`
+  { BoundaryLinkInfo }` 从图模块取一个签名字段类型，`check-circular-deps`
   会当成一条边、但方向是「主 → 图」，与 re-export 那条边同向、无回环。
   `logger` 只被主文件的 `reportDroppedBoundaryLinks` 用到，图模块不再引
   这条依赖。
@@ -12689,15 +12695,15 @@ useMemo, useRef, useState }` → 只留 `useMemo`；`onNextFrame`
   而它挂在固定清单上，意味着**任何人**的提交都可能被它拦下。
 - 按 §11.13 的口径走「精确化判据」而不是再抬预算：
   ① 在位那一遍删掉 —— 同一趟提交里组 A 跑的就是「生成件在位 + 全仓 `tsc --noEmit`」，
-    ④ 里再编一遍是第二轮子；只留一条 `--version` 活性证明（≈0.3s），防「解出来个空壳」。
+  ④ 里再编一遍是第二轮子；只留一条 `--version` 活性证明（≈0.3s），防「解出来个空壳」。
   ② 缺件那一遍的编译面从全仓收到**窄项目**：临时目录放一份 `extends` 仓库真 tsconfig 的
-    配置（`paths` / `jsx` / `strict` 全继承，不重抄第二份事实来源），`include` 只留
-    `.storybook/**` 与它需要的环境声明 —— 报错只可能发生在解析得到那个模块的文件身上，
-    也就是 ① 点名的三个被引方。窄配置里显式 `incremental: false`：真配置开着增量，
-    缓存命中时这一跑可以什么都不查就退 0。实测 ④ 从 57s 降到 **9.0s**。
+  配置（`paths` / `jsx` / `strict` 全继承，不重抄第二份事实来源），`include` 只留
+  `.storybook/**` 与它需要的环境声明 —— 报错只可能发生在解析得到那个模块的文件身上，
+  也就是 ① 点名的三个被引方。窄配置里显式 `incremental: false`：真配置开着增量，
+  缓存命中时这一跑可以什么都不查就退 0。实测 ④ 从 57s 降到 **9.0s**。
   ③ 判据换形必须补的在场证明：新增一条「窄项目不是空转」，用 `--listFilesOnly` 把类型
-    程序的清单打出来，三个被引方一个不许缺（反向验证过：抽掉 `.storybook/**/*.tsx` 那行
-    glob，这条当场红并点名 `data-sources.tsx`）。
+  程序的清单打出来，三个被引方一个不许缺（反向验证过：抽掉 `.storybook/**/*.tsx` 那行
+  glob，这条当场红并点名 `data-sources.tsx`）。
 - 预算 120s 不动 —— 现在它离天花板很远（④ 9.0s + 在场证明 2.3s）。
 
 ### `0-storybook-tsc-stash-same-volume.md`
@@ -13071,9 +13077,9 @@ useMemo, useRef, useState }` → 只留 `useMemo`；`onNextFrame`
   连带订正三处因果句：
   · 13px 那批并入 `text-sm` 的真实行盒变化是 **19.5 → 20（+0.5px）**，不是 19.5 → 16（−3.5px）；
   · 14px 那批并入 `text-sm` 是 **21 → 20（−1px）**，不是 21 → 16（−5px）—— 第 3 刀的「按结构判」
-    结论不变（实际变化比当时写的更小），但依据里的数字是错的；
+  结论不变（实际变化比当时写的更小），但依据里的数字是错的；
   · `log-virtual.ts` 的 `28` / 每行 `19` 走的是**显式 `leading-snug`**（14px 下 19.25，该文件自己
-    注明），与配对值无关 —— 从前那句把它归因给了「档位自带 16px」。
+  注明），与配对值无关 —— 从前那句把它归因给了「档位自带 16px」。
 - **给配对行高补一条值判据**（§11.3 那一层，不新建任何像素工具）：`tests/helpers/text-tiers.ts`
   现在也解 `--text-*-line-height`（`calc(a / b)` 与裸数值两种形状，**认不出形状就抛错**，
   解出少于四颗也抛错 —— 静默漏一条会让「按行高推理」的判据拿到缺东西的表）；
@@ -13285,11 +13291,11 @@ useMemo, useRef, useState }` → 只留 `useMemo`；`onNextFrame`
 
 - 两条新判据（定义侧 + 调用侧各一条，同一件事的两半）：
   · `tests/theme-token-single-source.test.ts` 的 **T6** —— 三颗必须住在 `:root`、不得出现在
-    `@theme` 块内，并带一条反向验证（真搬回去时判据必须看得见；这条反向验证本身第一版是坏的：
-    它把 `:root {` 换成 `@theme {`，造出的是**第二个**块，而 `braceBlock` 只读第一个 ——
-    断言看着在验其实什么都没验到，正是本文件开头记着的「覆盖面比措辞窄」那一类）；
+  `@theme` 块内，并带一条反向验证（真搬回去时判据必须看得见；这条反向验证本身第一版是坏的：
+  它把 `:root {` 换成 `@theme {`，造出的是**第二个**块，而 `braceBlock` 只读第一个 ——
+  断言看着在验其实什么都没验到，正是本文件开头记着的「覆盖面比措辞窄」那一类）；
   · `tests/design-md-contract-sync.test.ts` —— 产品代码里不许出现 `text-section` / `text-page`
-    / `text-stage` 这三个类名（归零等式，带正则自验）。
+  / `text-stage` 这三个类名（归零等式，带正则自验）。
 - 真机读数（Storybook 沙箱 + Chromium）：`.u-title-page` 的 h1 在默认字阶下 24px / 700，
   把 `--font-scale` 设成 1.25 后跟着变 30px —— 移到 `:root` 没有动到渲染；同时挂 `text-page`
   的元素现在拿不到任何字号（实测等于 `body` 的 16px），即「那个类不存在」是被读出来的、不是推断的。
@@ -13317,11 +13323,11 @@ useMemo, useRef, useState }` → 只留 `useMemo`；`onNextFrame`
     单按钮 `<Toggle>`（不是 ToggleGroup），形态不同。
 
   三处都走 `<ToggleGroup multiple={false} value={[active]} onValueChange>`
-  + `<ToggleGroupItem value="...">`。active 视觉**由基元统一**（data-pressed
-  态走 `bg-muted`），原各处 className 里的 `bg-primary/20` `ring-primary/50`
-  `variant="primary"` 手写对全部去掉 —— 视觉会漂（用户明确允许）。
-  FilmStudio 的 `size="xs"` 也一并去掉（`ToggleGroupItem` 只有
-  `default/sm/lg`，尺寸由 `className="px-2.5 py-1 text-xs"` 保留原档）。
+  - `<ToggleGroupItem value="...">`。active 视觉**由基元统一**（data-pressed
+    态走 `bg-muted`），原各处 className 里的 `bg-primary/20` `ring-primary/50`
+    `variant="primary"` 手写对全部去掉 —— 视觉会漂（用户明确允许）。
+    FilmStudio 的 `size="xs"` 也一并去掉（`ToggleGroupItem` 只有
+    `default/sm/lg`，尺寸由 `className="px-2.5 py-1 text-xs"` 保留原档）。
 
   基线 **87 → 84**（P77 累计 6 → 3；剩余 3 处需要单独处理）：
   - `LogFilterBar.tsx:95` 4 选项 map、每处有 `LEVEL_LABEL_STYLES[level]`
@@ -13333,7 +13339,7 @@ useMemo, useRef, useState }` → 只留 `useMemo`；`onNextFrame`
   - `LlmLocalSection.tsx:167` 多选的 `<Button aria-pressed={checked}>`
     循环（一个模型 chip 独立开/关、不互斥），要走 `multiple={true}` +
     `value={string[]}` + 集合 diff 才能保留原语义。
-  
+
   这三处是"active 视觉不是简单统一"、或"单选语义不匹配"的形态，需要
   个案设计。留下一批。
 
@@ -13885,15 +13891,15 @@ useMemo, useRef, useState }` → 只留 `useMemo`；`onNextFrame`
 
 ## 验证
 
-| 项 | 结果 |
-| --- | --- |
-| 三份新用例 | 29 passed（`vitest run` 逐份与合跑都是绿） |
-| **变异复核**（四处） | 把 `alignItemWithTrigger` 默认改回 true / 把 `sm:max-w-sm` 加回来 / 把 `showCloseButton` 默认改成 false / 把 `tabs-trigger` 改名 ⇒ 各自让**对应那条**当场变红，改完 `git checkout` 还原、源码树干净 |
-| 未被变异覆盖的断言 | `SelectValue` 显示 value、manual activation、面板卸载、本体无 Backdrop —— 这四条是**实测读回来的现状**，证明「今天长这样」，不证明「有人守着他不变」 |
-| `tests/design-md-contract-sync.test.ts` | 13 passed |
-| `pnpm doc:check` | ✓ |
-| `tsc --noEmit` / `eslint` / `prettier --check` | 0 error / 0 warning / 干净（只点名本次三份新文件） |
-| `.githooks/pre-commit` | 见下方提交 |
+| 项                                             | 结果                                                                                                                                                                                                |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 三份新用例                                     | 29 passed（`vitest run` 逐份与合跑都是绿）                                                                                                                                                          |
+| **变异复核**（四处）                           | 把 `alignItemWithTrigger` 默认改回 true / 把 `sm:max-w-sm` 加回来 / 把 `showCloseButton` 默认改成 false / 把 `tabs-trigger` 改名 ⇒ 各自让**对应那条**当场变红，改完 `git checkout` 还原、源码树干净 |
+| 未被变异覆盖的断言                             | `SelectValue` 显示 value、manual activation、面板卸载、本体无 Backdrop —— 这四条是**实测读回来的现状**，证明「今天长这样」，不证明「有人守着他不变」                                                |
+| `tests/design-md-contract-sync.test.ts`        | 13 passed                                                                                                                                                                                           |
+| `pnpm doc:check`                               | ✓                                                                                                                                                                                                   |
+| `tsc --noEmit` / `eslint` / `prettier --check` | 0 error / 0 warning / 干净（只点名本次三份新文件）                                                                                                                                                  |
+| `.githooks/pre-commit`                         | 见下方提交                                                                                                                                                                                          |
 
 **边界**：本轮**没有**给其余 52 个组件补用例，也没新增判据或动棘轮基线。jsdom 不做布局，
 所以「弹层有没有被顶出视口」「宽度实际是多少 px」这类结论仍只能由 e2e/像素那层给
@@ -13915,10 +13921,10 @@ useMemo, useRef, useState }` → 只留 `useMemo`；`onNextFrame`
 
 - **补齐官方 shadcn 基元第二批（3 个，带 2 个新依赖）**：`command`（命令面板）、`combobox`、`resizable`。这三个的官方实现要用到包，故顺带引入两个依赖（`package.json` + `pnpm-lock.yaml`，没有任何 `allowBuilds` 变更 —— 两者都没有 postinstall）：
 
-  | 依赖                      | 版本      | 用途                         | 传递树                                                                                                                                                                                                                |
-  | ------------------------- | --------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | `cmdk`                    | `^1.1.1`  | `command` 的搜索与键盘导航内核 | 8 个低层基础包：`react-remove-scroll` / `react-remove-scroll-bar` / `react-style-singleton` / `use-callback-ref` / `use-sidecar` / `aria-hidden` / `detect-node-es` / `get-nonce`。**不含 `@radix-ui/*` 本体**（锁文件 diff 实测只有上述基础包），与 §16.1「不要混用 radix 版 shadcn 组件」不冲突 |
-  | `react-resizable-panels`  | `^4.13.2` | `resizable` 的分栏拖拽内核     | 无                                                                                                                                                                                                                    |
+  | 依赖                     | 版本      | 用途                           | 传递树                                                                                                                                                                                                                                                                                            |
+  | ------------------------ | --------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `cmdk`                   | `^1.1.1`  | `command` 的搜索与键盘导航内核 | 8 个低层基础包：`react-remove-scroll` / `react-remove-scroll-bar` / `react-style-singleton` / `use-callback-ref` / `use-sidecar` / `aria-hidden` / `detect-node-es` / `get-nonce`。**不含 `@radix-ui/*` 本体**（锁文件 diff 实测只有上述基础包），与 §16.1「不要混用 radix 版 shadcn 组件」不冲突 |
+  | `react-resizable-panels` | `^4.13.2` | `resizable` 的分栏拖拽内核     | 无                                                                                                                                                                                                                                                                                                |
 
   引入流程与第一批相同（`--view` 取官方原始内容 + 行数校验），依赖链带出的 5 个 overwrite（`button` / `input` / `textarea` / `dialog` / `input-group`，其中三个是 §16.8 台账里的定制件）**一个都没被覆盖**。
 
@@ -14082,7 +14088,7 @@ useMemo, useRef, useState }` → 只留 `useMemo`；`onNextFrame`
 - **重录时撞到的真根因：破坏像素可复现性的不是平台，是全局 chrome。** 根布局给每个页面挂着
   `BrowserStatusBar`，里面有**实时帧率与系统时钟**，Next 的 dev 指示器也在左下角；三者都不是
   被测界面却逐帧在变，桌面端 fullPage 因此永远取不到两张稳定截图（`Failed to take two
-consecutive stable screenshots`，实测差异约 90 个像素 = FPS 那两位数字）。spec 现在把这类
+  consecutive stable screenshots`，实测差异约 90 个像素 = FPS 那两位数字）。spec 现在把这类
   chrome 用 `mask` 掉（`unstableChromeMasks`：按 `aria-label` 取状态栏，dev 指示器按存在与否
   追加，`pnpm dev` 与 `pnpm start` 两种 webServer 都能跑）。验收口径随之改成**同一命令连跑
   两次都绿**，而不是 `--update-snapshots` 那一次写成功。
@@ -14296,7 +14302,7 @@ consecutive stable screenshots`，实测差异约 90 个像素 = FPS 那两位�
   - `project-canvas/WorkflowNodeArdot.tsx` 4 处（端口小圆点 `h-3 w-3`、
     类型 icon 容器 `h-7 w-7`、状态指示小圆点 `h-1.5 w-1.5` ×2 → `size-3` /
     `size-7` / `size-1.5`）。
-  基线随之 186 → 176（P80 累计 91 → 70）。
+    基线随之 186 → 176（P80 累计 91 → 70）。
 
 ### `0-wh-to-size-batch3.md`
 
@@ -14328,7 +14334,7 @@ consecutive stable screenshots`，实测差异约 90 个像素 = FPS 那两位�
     （`bg-info h-1.5 w-1.5` / `bg-success h-1.5 w-1.5` 输入 / 输出指示点）；
   - `project-canvas/WorkflowModelFilterChip.tsx` 2 处（下拉项前缀圆点
     `bg-accent h-1.5 w-1.5` / `bg-accent-soft h-1.5 w-1.5`）。
-  基线 **166 → 156**（P80 累计 91 → 50）。视觉 0 变化。
+    基线 **166 → 156**（P80 累计 91 → 50）。视觉 0 变化。
 
 ### `0-wh-to-size-batch5.md`
 
@@ -14349,7 +14355,7 @@ consecutive stable screenshots`，实测差异约 90 个像素 = FPS 那两位�
     `!` 前缀保留）；
   - `studio/ModelTagManager.tsx` 1 处（关闭按钮里 `Icon x` `h-4 w-4`
     → `size-4`）。
-  基线 **156 → 146**（P80 累计 91 → 40）。视觉 0 变化。
+    基线 **156 → 146**（P80 累计 91 → 40）。视觉 0 变化。
 
 ### `0-wh-to-size-batch7-and-p80-hardgate.md`
 
@@ -14396,9 +14402,9 @@ consecutive stable screenshots`，实测差异约 90 个像素 = FPS 那两位�
     `size-10`、`size-9`）；
   - `components/studio/canvas/SubgraphHeader.tsx` 2 处（折叠按钮 `h-5 w-5`
     与下钻按钮 `h-6 w-6` → `size-5`、`size-6`）。
-  `size-N` 是 tailwind 内建、与同一份 `w-N h-N` 视觉**完全等价**；shadcn
-  `styling.md` 原则：`Use size-* when width and height are equal`——把
-  「两个方向独立设」的写法收敛成「一个尺寸一档」，改主题/改尺寸只动一处。
+    `size-N` 是 tailwind 内建、与同一份 `w-N h-N` 视觉**完全等价**；shadcn
+    `styling.md` 原则：`Use size-* when width and height are equal`——把
+    「两个方向独立设」的写法收敛成「一个尺寸一档」，改主题/改尺寸只动一处。
 
   基线随之下调：`scripts/gates/.ui-primitives-baseline.json` total 197 → 186
   （P80 从 91 处降到 80 处）。剩余 80 处按域分片继续降。
@@ -14610,6 +14616,7 @@ consecutive stable screenshots`，实测差异约 90 个像素 = FPS 那两位�
 ### `0-workflow-io-param-union.md`
 
 ## Changed
+
 - `WorkflowIOParam`（`components/studio/workflow-types.ts`）与 `WorkflowDetailIOEntry`
   （`src/lib/comfyui/workflow-detail.ts`，GET /api/workflows/[id] 下发类型）改为
   `IOParamSlot` 判别联合：合法的 (direction, kind) 组合只有 `input+param`、
@@ -14733,6 +14740,7 @@ consecutive stable screenshots`，实测差异约 90 个像素 = FPS 那两位�
 ### `0-workflow-types-hygiene.md`
 
 ## Changed
+
 - 类型卫生治理：`src/components/studio/workflow-types.ts`
   - 删除贴在 `WorkflowNoteData`（便签）前、却描述 `WorkflowEditorNodes.tsx` 里
     `IO_PORT_HEIGHT` / `PORT_ROW_GAP` / `IO_PORT_WIDTH` 的孤儿注释（常量不在此文件，
@@ -15124,6 +15132,7 @@ consecutive stable screenshots`，实测差异约 90 个像素 = FPS 那两位�
   - 处置命令那句 `rm -rf .next/dev/types` 是**先验证才印**的：`next-env.d.ts` 明确 `import "./.next/dev/types/routes.d.ts"`，直觉上删目录会把红从生成物搬到源码，实测不会（最小工程复现同形：缺生成目录时 tsc 对这行 side-effect import 不报错，exit 0）；提示里同时把「只删报错那个文件」这个最小动作排在前面。
   - 本地复演用的不是抄来的字符串：把真 `validator.ts` 第 79 行截到 `type __IsExpected<Specific extends AppPageConfig` 后跑 `pnpm exec tsc --noEmit --incremental false`，真 tsc 给出单行 `(79,51): error TS1005: '>' expected.` ⇒ 判据认得；按 sha256 还原后复绿。**单行也点破**是这次补的一条用例，半截文件报几行取决于断在哪。
   - 顺手一条：新脚本第一版没带 `// @ts-nocheck`，被组 A 当场判红（`include` 含 `**/*.cjs` + `checkJs: true` + `strict`）—— `scripts/*.cjs` 34 份里 31 份第二行就是它，这条惯例本来就由 tsc 守着，不需要新判据。
+
 - 判据：`tests/check-tsc-artifact-hint.test.ts` 8 条（正向三份真读数 / 反向两类沉默 / 目录段边界 / CLI 读不到日志时静默退 0 / 门槛接线本身，接线那条把 `|| true` 一起写进正则）。排障口径同步进 launch-and-build §5 那一行（早有「整目录移走」的处置，本刀补上「门槛会当场点破」）与 P3 §5 ADR §26。
 
 ### `1192-strip-comments-single-source.md`
@@ -15264,10 +15273,10 @@ consecutive stable screenshots`，实测差异约 90 个像素 = FPS 那两位�
 
   - **定性：那份 `outputFileTracingExcludes` 不是键位写错，是 Turbopack 不读它。** 同一份源码、同一份 `next.config.js`，只换 bundler 各构建一次，**在剥离之前**数产物：
 
-    | 构建方式（Next 16.3.5） | 顶层条目 | 真文件 | `changelog.d` | `docs/*.md` | `src/**/*.test.ts(x)` | `src-tauri` | `python-venv` | `db.sqlite*` | `.env` | `data/`（含密钥） | `log/` |
-    | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-    | `next build`（Turbopack，本仓库默认） | **40** | 19274 | 820 | 73 | 428 | 8520 | 5356 | 7（根级 3 条） | 1 | 2 | 123 |
-    | `next build --webpack` | **10** | 3971 | 0 | 0 | 0 | 0 | 0 | 0 | **1** | **2** | **100** |
+    | 构建方式（Next 16.3.5）               | 顶层条目 | 真文件 | `changelog.d` | `docs/*.md` | `src/**/*.test.ts(x)` | `src-tauri` | `python-venv` | `db.sqlite*`   | `.env` | `data/`（含密钥） | `log/`  |
+    | ------------------------------------- | -------- | ------ | ------------- | ----------- | --------------------- | ----------- | ------------- | -------------- | ------ | ----------------- | ------- |
+    | `next build`（Turbopack，本仓库默认） | **40**   | 19274  | 820           | 73          | 428                   | 8520        | 5356          | 7（根级 3 条） | 1      | 2                 | 123     |
+    | `next build --webpack`                | **10**   | 3971   | 0             | 0           | 0                     | 0           | 0             | 0              | **1**  | **2**             | **100** |
 
     顺带订正 §7.2 旧表的一行：那里写着「`./db.sqlite` 单文件条目 → 0（有效）」，本轮在同一处重数，
     Turbopack 下**单文件条目也不减**（产物根上 `db.sqlite`、`-wal`、`-shm` 三条都在）。结论方向没变，
@@ -15277,6 +15286,7 @@ consecutive stable screenshots`，实测差异约 90 个像素 = FPS 那两位�
   - **减法侧因此只认产物层，而且改成默认拒绝**：`.next/standalone` 顶层只允许 `.next` `node_modules` `package.json` `public` `scripts` `server.js`（`src-tauri/static` 那层再加装配步产出的 `schema.sql` / `splash.html` / `index.html`）。`src` 不在任何一层，走「祖先放行、叶子逐文件判」——只放 `RUNTIME_SRC` 那一个文件（`reap-process.mjs` 与 `dev-launcher.mjs` 运行期要 import `src/lib/process/kill-process-tree.ts`，硬规则 3），`src/generated/*.json`（开发机自定义节点的解析结果）这类一律不进。判据侧同一份内容再持一份，**逐字同源由用例核对**；新增一项必须同改两处并写清「谁在运行期读它」，红话里就带着这句。实测这一刀剪掉之后运行不受影响：起 standalone 的 `server.js`，`/` 与 `/login` 200、`/api/health` 回 `db:"up"`、`/api/dev/build-id` 200、`/api/custom-nodes` 在 manifest 被剪掉之后走「未发现」出口而不是 500。
   - **判据现在自己会跑**：`pnpm build` 的顺序定成 `next build` → 预编译宿主 → 减法 → **数产物** → 冒烟（减法在数之前、冒烟在最后，只有它对最终产物负责）。此前这道判据只在人手与 `build-desktop` 的断言里出现，而 #623 之后无 CI 兜底 —— 所以「一条早就写好的产物判据在 master 上红了很久没人看见」本身就是这条 issue 的症状，不是它写坏了。
   - 顺带一条同族事实（写进 §7.2，别当巧合）：standalone 的 `server.js` 启动即 `process.chdir(__dirname)`，所以**任何运行期写入都会落在产物目录里** —— 本次复核时起了一次 standalone server，`data/`（含 `runtime-secret.json`）、`db.sqlite`、`log/` 当场出现在 `.next/standalone` 顶层，正是默认拒绝抓到的那三类；按名字的旧清单只点名了 `data/` 里那三个文件，目录壳与 `log/` 都是漏的。
+
 - 判据：`tests/dist-artifact-hygiene.test.ts` 新增 5 条（两份顶层清单逐字同源且不为空、static 只比 standalone 多那三件、`src` 与 `next.config.js` 不在白名单里、凭空多一个顶层条目判红并点名（同一份目录先跑反向对照，证明不是恒红）、剔除侧真删一次且必需件与那条运行期 TS 源不被牵连、`main()` 里真接上了这一刀、`pnpm build` 链条的顺序）。变异验证三处：把判据的 `if (strayTop.length > 0)` 短路 → 红；把 `pruneStandaloneToAllowList` 改成直接返回空 → 红；两条各命中一条用例，还原后 29 条全绿。
 
 ### `1229-doc-check-gitignored-runtime-artifact.md`
@@ -15540,6 +15550,7 @@ consecutive stable screenshots`，实测差异约 90 个像素 = FPS 那两位�
   - **状态栏那一格在缓存轮仍然空着，这是刻意的**：`progressNode` 的契约（4-B2 定的）是「**当前**节点 + 步数」，而缓存轮没有「当前」——把最后一个被跳过的节点写进去等于显示一个早已跑完的节点。宁缺不假，现场改由上面那 N 行 + 一句汇总承载。
   - `execution_cached` 与 `executing` 一样**自带** `class_type` 与 `title`，所以名字不用回查图；三段里那段 `[id] 中文名（ClassType）` 收成模块内一个 `nodeTag()`（三个动词同一格内容，各写一遍迟早给出不一致的名字）。
   - 混合轮（只打掉一句提示词：`execution_cached`×7 + `executing`×4）实测**不出**汇总行 —— 那一刻缺的是进度而不是定性，写「全部命中」就是假话。顺带记一条复演手法：造「部分命中」要改 `params.workflowInputs` 那条 override，改 `execPayload` 里子图定义的 widgets 无效（提交图是「载荷 + override」现场合成，override 会覆盖图里那格）。
+
 - 判据：`src/lib/comfyui/executor-cli-stream.test.ts` 新增 4 条（缓存行文案与「一次都不调 `onProgress`」/ 同名节点跨动词一致 / 全命中才给汇总且收口照旧 / 混合轮与缺 `converted` 两种情形都沉默）。变异验证：把判据放宽成 `cachedNodes >= 0` 并把文案换成占位串 → 3 条红。文档同步 guide-executor-host.md 里那句「comfy-cli 拿不到类名时为空」的相邻口径（现在写明缓存轮为空是设计而非缺陷）。**订正一条本碎片原先写的话**：原写「WS 那条路径同样不认这一帧，照 #1202 的教训必须先补」—— 那是按 `protocol-adapter.classify()` 的代码形状推的，同一批复演的 trace 把它否了：按 kind 计数 `cli`=80 / `history`=1 / **`ws`=0**（`WS 消息`、`WS 消息无归属任务`、`WS 消息非合法 JSON` 三个出口全 0），而派发就绪门控要求 WS 是 OPEN 的，所以带 `prompt_id` 的执行帧（含 `execution_cached`）根本没落到 `handleMessage` —— 缓存轮在 WS 侧**没有可修的对象**，不是漏接。边界：`handleMessage` 那四个 `trace("ws", …)` 出口里只有「非合法 JSON」在 `if (!promptId) return;` 之前，其余三条都在之后 —— 所以 kind=`ws` 全 0 也顺带说明「连一帧解析失败的原文都没来」，唯一覆盖不到的是「合法 JSON 但不带 `prompt_id`」那一类（`status` 属于它）。这条读数顺带问出「`executor-ws` 那套按节点分支现在是否已零消费」，开成 ISSUE #1315（取证清单在里面，结论拿到前不动那条路径）。
 
 ### `1282-daily-tracks-full-coverage-artifact.md`
@@ -15764,7 +15775,7 @@ consecutive stable screenshots`，实测差异约 90 个像素 = FPS 那两位�
   浏览器之前**先答「本机这一档有没有成套基线」（`checkLocalBaselines`）：没有就退出码 2、
   不启动任何进程，并按两条分支给出文件清单与动作 —— 「平台没登记（先录再同批登记
   `SUPPORTED_PLATFORMS`）」与「登记了但缺几张（补录）」。此前的形态是先付一遍构建 + 起服务
-  + 起浏览器，再从 Playwright 的输出里读出那句话，还得自己认出它说的是这件事。
+  - 起浏览器，再从 Playwright 的输出里读出那句话，还得自己认出它说的是这件事。
 
 ## Added
 
@@ -15991,19 +16002,19 @@ consecutive stable screenshots`，实测差异约 90 个像素 = FPS 那两位�
   已经能看见、或根本用不上」的东西：
 
   ① 区块标题右侧的模型状态章（`本地 LLM · qwen3:14b` / `远端 API · <model>`）——
-     同一屏的下拉里就写着当前生效的模型，状态章只是把同一件事说第二遍；未配置时
-     它还退化成一个「未配置 LLM」按钮，而 AI 生成被点时会自己打开设置弹窗。
-     `LLMStatusChip` 随之删除（零消费导出，规范 §12.16）。
+  同一屏的下拉里就写着当前生效的模型，状态章只是把同一件事说第二遍；未配置时
+  它还退化成一个「未配置 LLM」按钮，而 AI 生成被点时会自己打开设置弹窗。
+  `LLMStatusChip` 随之删除（零消费导出，规范 §12.16）。
 
   ② 「模板生成（离线）」按钮与它背后的固定模板（`buildScriptTemplate`）——
-     产出的是带占位符的空骨架（「## 场景1 · 未命名地点」+「V1 角色名:（在此填写
-     台词或旁白）」），用户填完仍是自己写，发布方反馈「这个产出的内容是用不了的」。
-     剧本阶段的入口收敛为：AI 生成 / 手写 Markdown / 外部导入 `.md` 三条
-     （与 `docs/guides/feature-workshop-flow.md` §3 的流向一致）。
+  产出的是带占位符的空骨架（「## 场景1 · 未命名地点」+「V1 角色名:（在此填写
+  台词或旁白）」），用户填完仍是自己写，发布方反馈「这个产出的内容是用不了的」。
+  剧本阶段的入口收敛为：AI 生成 / 手写 Markdown / 外部导入 `.md` 三条
+  （与 `docs/guides/feature-workshop-flow.md` §3 的流向一致）。
 
   ③ 模型下拉下方的说明段落（「未手动选择模型时，沿用全局配置（当前：…）」）——
-     下拉的选中态本身就跟随全局配置，点选哪个就用哪个，说明文字只是把选中态
-     复述一遍。同款文案在「用一句话生成角色」区块一并去掉（同一件事不两处讲）。
+  下拉的选中态本身就跟随全局配置，点选哪个就用哪个，说明文字只是把选中态
+  复述一遍。同款文案在「用一句话生成角色」区块一并去掉（同一件事不两处讲）。
 
 ## Changed
 
@@ -16128,6 +16139,7 @@ consecutive stable screenshots`，实测差异约 90 个像素 = FPS 那两位�
   - ⇒ 连接是活的、帧确实在来，但 ComfyUI 只把执行事件发给**排队那个 client**（ comfy-cli 自己那条连接）。`executor-ws` 的 `node-started` / `node-finished` / `progress` 三段与 `protocol-adapter` 的对应分类**今天是零消费的**。
   - **不删**：那是给「直连 `/prompt`」形态留的正确实现，帧哪天回来就得是对的；删掉等于把「回到那形态时静默丢现场」埋回去。改为把口径钉进两个模块的头——**面板里的按节点现场只可能来自 `executor-cli-stream.ts`**，在这条通道上补可见性类功能会测不出效果（#1278 在 WS 侧没有可修对象正是这条的直接推论）。
   - 那一跳的留证**按类型只落第一帧**并设类型数上限（32）：逐帧落盘的话一轮里三分之二是同一类型的重复行、遥测约 1s 一条，长会话一小时就是几千行诊断噪声，而这个问题只需要「这类帧来过」这一个事实。
+
 - 判据：`src/lib/comfyui/executor-ws.test.ts` 新增 2 条（含 4 个断言：留证存在 / 同类型不重复 / 新类型仍要落——预算不许退化成「只记第一条」/ 不碰执行侧 / 集合有界）。变异验证：拿掉两条预算 → 2 条红（`got 2` 与 `got 40`），还原全绿。没有给「按节点行只来自 cli」写机器判据——它断言的是外部服务的运行期行为，不是仓库里的源码形状，写出来必然误报；改为「文档 + 可观测点」，将来执行帧真开始到达时帧型分布会自己暴露它。
 - 顺带一条复演手法（ADR §28）：测 inline 形态不必碰用户的实时链路——副本库用 `vacuum into`、`DATABASE_URL` 与 `COMFY_EXECUTOR` 都走子进程 env（优先于 `.env` 回读，所以 `.env` 里那句 `host` 不影响取证，也不往用户的库与任务历史写东西）、`next dev` 经 `process.execPath` + `resolve("next/dist/bin/next")` 起在**另一个端口**（避开 #1182 的共写），跑完整树回收。
 
@@ -16615,7 +16627,7 @@ consecutive stable screenshots`，实测差异约 90 个像素 = FPS 那两位�
   第一条红（并列出 56 个丢失的 token 名）；清空 `@source inline` 清单 ⇒ 只有第二条红，同时
   `theme-dark-token-cascade` 那条真判据跟着红（说明钉的是同一个形状）；把探测换成
   `source("../..")` ⇒ 只有第三条红（`source(auto)` 那种写法会被 Tailwind 拒：`source(…) paths
-must be quoted`，这是变异过程中顺手量到的）。
+  must be quoted`，这是变异过程中顺手量到的）。
 
 ## Verified
 
@@ -16928,7 +16940,7 @@ must be quoted`，这是变异过程中顺手量到的）。
 - 判据在真检出上**确实拦得住**（本条不是修坏，是补执行者）：
   `node scripts/gates/shell-gate.mjs --staged src-tauri/tauri.conf.json` ⇒
   `✗ 本次提交改了桌面壳，但二进制仍是旧的（编译于 09-28 20:59，源码此后有改动）… 重编：
-cd src-tauri && cargo build --release --features custom-protocol`，退 1。
+  cd src-tauri && cargo build --release --features custom-protocol`，退 1。
   消息也**属实**、不是 mtime 抖动的假红：按四类输入逐个 stat，比 `target/release/app.exe`
   （`2026-09-28T12:59:50Z`）新的有 5 个，最新是 `2026-10-01T04:54:32Z src-tauri/src/lib.rs`。
 - **变异验证三条，各自恰好红一条**：`freshnessProblem` 直接返回 `null` ⇒ 红 3 条
@@ -17656,12 +17668,12 @@ cd src-tauri && cargo build --release --features custom-protocol`，退 1。
   覆盖率台账（§16.2.3.5）只看**文件名 ↔ 故事文件** —— 一个组件只要被某份 story
   `import` 到就计一分。于是四种**构建全绿、画布也画得出东西**的漏法一个都拦不住：
 
-  | 漏法 | 后果 |
-  | ---- | ---- |
-  | 故事缺 `title` | Storybook 按**文件路径**自动生成条目，落在侧栏哪个分组取决于推导规则 —— 「按 UI/Studio/Workshop 分组浏览」只在每份都写了 title 时成立 |
-  | 真组件没接上 | `component:` 缺，或连的是 story 内部自造的适配件、而它里面也没那个组件 —— 画布上摆的是**别的东西**，Args 与 addon-docs 表格全空 |
-  | 新写的故事没给必填 props 的 `args` | 组件在画布上读到 `undefined`（`Cannot read properties of undefined`）—— **与 §16.2.3.4 那轮踩的坑同形**：侧栏有故事、画布一片空白 |
-  | 同目录两套分组前缀 | 分组靠人写 `title:` 的字符串维系，没有任何东西会告诉你漂了 |
+  | 漏法                               | 后果                                                                                                                                  |
+  | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+  | 故事缺 `title`                     | Storybook 按**文件路径**自动生成条目，落在侧栏哪个分组取决于推导规则 —— 「按 UI/Studio/Workshop 分组浏览」只在每份都写了 title 时成立 |
+  | 真组件没接上                       | `component:` 缺，或连的是 story 内部自造的适配件、而它里面也没那个组件 —— 画布上摆的是**别的东西**，Args 与 addon-docs 表格全空       |
+  | 新写的故事没给必填 props 的 `args` | 组件在画布上读到 `undefined`（`Cannot read properties of undefined`）—— **与 §16.2.3.4 那轮踩的坑同形**：侧栏有故事、画布一片空白     |
+  | 同目录两套分组前缀                 | 分组靠人写 `title:` 的字符串维系，没有任何东西会告诉你漂了                                                                            |
 
   判据落在 `scripts/storybook-checks/story-surface.mjs`（纯函数，AST 判、不做类型分析），
   三处共用同一份实现：`tests/storybook-story-surface.test.ts`（进
@@ -17877,8 +17889,8 @@ cd src-tauri && cargo build --release --features custom-protocol`，退 1。
   - `pnpm exec vitest run --maxWorkers=4`（钩子那一档）→ **560 files / 6887 passed + 23 skipped，
     全绿**，墙钟 **1949s = 32m35s**。
   - `scripts/gates/quality-gate-shared.mjs` 的 `KNOWN_FAILED_FILES` 是**空数组**（`fbabbc25` 引入时就是空的）。
-  ⇒ **真断言红 = 0**。假前提的害处不在于说错数字，而在于它每次 wide 提交都当着所有人的面重印一遍，
-  久而久之就成了「谁也不去翻兜底」的默认解释，把一个已经消失的条件当成还没做完的理由。
+    ⇒ **真断言红 = 0**。假前提的害处不在于说错数字，而在于它每次 wide 提交都当着所有人的面重印一遍，
+    久而久之就成了「谁也不去翻兜底」的默认解释，把一个已经消失的条件当成还没做完的理由。
 
 ## Changed
 
@@ -18293,7 +18305,7 @@ cd src-tauri && cargo build --release --features custom-protocol`，退 1。
   （`check-file-structure.cjs` 的 R1/R2）早已对 ui/ 硬强制 kebab、目录内 PascalCase 文件数为 0。
   两处过时表述改写成当前事实。
 - **无障碍三档分治的「实测存量」数字复算**（`docs/standards/06-无障碍访问-a11y.md`
-  + `src/app/globals.css`）：`transition-*` 由 125 → 128 行，第 ③ 档由 112 → 115 行。
+  - `src/app/globals.css`）：`transition-*` 由 125 → 128 行，第 ③ 档由 112 → 115 行。
 - **spacing scale 缩写候选的存量回潮清掉 + 补上「这条没有自动执行者」**：
   storybook 那批新 stories 一次性带进来 96 处 `w-[30rem]` / `h-[32rem]` 这类
   canonical 候选，而 `tw4-canonical-report.mjs` **不在** pre-commit（起 Tailwind 引擎、
@@ -18880,7 +18892,7 @@ cd src-tauri && cargo build --release --features custom-protocol`，退 1。
   `tests/storybook-tsc-input.test.ts` ④「缺了生成件时 tsc 真的退 0」在本分支与
   **干净 `origin/master` 检出上同样红**，报 `.storybook/preview.tsx(13,8)` 的
   `TS2882: Cannot find module or type declarations for side-effect import of
-'../src/app/globals.css'`。
+  '../src/app/globals.css'`。
 
   **复算证据**：`git worktree add ../.wt-base-check origin/master`（HEAD = 7eddf35e，
   与本分支同一上游提交）→ 在该干净检出上跑同一条用例 → 同样红、同样这一行。本批
@@ -19127,10 +19139,10 @@ cd src-tauri && cargo build --release --features custom-protocol`，退 1。
   一次，理由写的是「`projects` 不继承声明方 `test` 的选项（实测）」。本轮按仓库规矩先去
   **复现那次实测** —— 结论是**当时那次测量站不住**（vitest 5.0.3）：
 
-  | 配置形状 | `task.timeout` | `setupFiles` |
-  | --- | --- | --- |
-  | `setupFiles` / `testTimeout` 写在根 `test`、inline project 只写 `include` | **30000（继承到了）** | **生效**（`jest-dom` 匹配器在） |
-  | 同上 + project 上 `extends: false`（负对照） | **5000（出厂值）** | **不生效**（`Invalid Chai property`） |
+  | 配置形状                                                                  | `task.timeout`        | `setupFiles`                          |
+  | ------------------------------------------------------------------------- | --------------------- | ------------------------------------- |
+  | `setupFiles` / `testTimeout` 写在根 `test`、inline project 只写 `include` | **30000（继承到了）** | **生效**（`jest-dom` 匹配器在）       |
+  | 同上 + project 上 `extends: false`（负对照）                              | **5000（出厂值）**    | **不生效**（`Invalid Chai property`） |
 
   ⇒ 「继承」是**机制**（`extends: false` 是关掉它的开关，实测那一档退回 5000 且匹配器消失）。
   当年那 2 条红是真的，但**归因错了**：那时根 `test` 上确实没有那几项（后来才抽成常量），
@@ -19543,6 +19555,7 @@ cd src-tauri && cargo build --release --features custom-protocol`，退 1。
     `FIXTURE_SKIP`（§11.14.2）。
 
   纯文本扫描 624 份用例约 **0.3s**、零网络、零子进程（照 §13.5.4 该进钩子）。
+
 - `tests/test-it-each-gate.test.ts`（10 条，进 `FIXED_STRUCTURAL_TESTS`）：跑真脚本 +
   只放被测文件的临时仓库，逐条钉判定口径 —— 该拦的（三种宿主 / `--update` 上涨）
   与该放的（棘轮内 / 本地同名 helper / 夹具字符串 / 夹具文件）。
@@ -19961,8 +19974,8 @@ cd src-tauri && cargo build --release --features custom-protocol`，退 1。
     `tools/README.md` 的全目录视图 —— README 表刻意只收**日常动作**（构建 / Registry / Studio
     那几类由 `tools/README.md` 承担），**两份都收不到**才算违规；说不出来就写进脚本里的
     `ENTRY_LIST_EXEMPT` 逐条给理由（它同样核「指向的文件存在」与「已经登记过了却还留着」两种过期账）。
-  另外拦一种反向错法：表里列**逻辑脚本**（`tools/scripts/*.ps1` / `*.logic.ps1`）——
-  它们是入口背后的实现（同名不同层），不是「我想…就双击它」的落点。
+    另外拦一种反向错法：表里列**逻辑脚本**（`tools/scripts/*.ps1` / `*.logic.ps1`）——
+    它们是入口背后的实现（同名不同层），不是「我想…就双击它」的落点。
 
 ## Fixed
 
@@ -19975,9 +19988,9 @@ cd src-tauri && cargo build --release --features custom-protocol`，退 1。
 
 - `tests/ps1-consistency.test.ts` 新增 6 条：真仓库通过 + 三个方向的失效形态各一条
   （README 表里的路径不存在 / `pnpm` 命令不是真实脚本 / 两份清单都不收某个入口）
-  + 入口表整节被删 + 表里列了逻辑脚本。临时仓库夹具同批补齐 —— 它现在会照抄真实的
-  `tools/**` 入口清单，否则「磁盘 → 清单」那半边在夹具里恒为空、**永远不响**。
-  判据的四个半段各做过反向变异（关掉任一段，对应用例即红）。
+  - 入口表整节被删 + 表里列了逻辑脚本。临时仓库夹具同批补齐 —— 它现在会照抄真实的
+    `tools/**` 入口清单，否则「磁盘 → 清单」那半边在夹具里恒为空、**永远不响**。
+    判据的四个半段各做过反向变异（关掉任一段，对应用例即红）。
 
 ### `1586-restore-regressed-a11y-and-types.md`
 
@@ -20610,7 +20623,7 @@ cd src-tauri && cargo build --release --features custom-protocol`，退 1。
   事后复算档转退出码 2、提交前档保守放行并说明原因 —— 不许把「没取证」说成「没命中」。
 - 回潮有执行者：新增 `tests/merged-side-loss-git.test.ts` 用注入的假 `run` 数进程（每个函数各 1 次、
   空清单 0 次），并核对两个执行者的源码不再自己拼 `rev-parse \`${...}:<path>\``、也不出现 `cat-file`。
-  两份门禁自测把传输模块列进夹具 `copy` 清单（漏了的表现是子进程 `MODULE_NOT_FOUND`，看着像判据坏了）。
+  两份门禁自测把传输模块列进夹具 `copy`清单（漏了的表现是子进程`MODULE_NOT_FOUND`，看着像判据坏了）。
 - 机制与实测表落档 §11.23.6.2（`docs/standards/11-测试与可观测性.md`，`docs/generated/**` 同批重渲染）。
 
 ### `1618-pending-merge-loss-gate.md`
@@ -20628,9 +20641,9 @@ cd src-tauri && cargo build --release --features custom-protocol`，退 1。
     确有还没被取代的改动（`HEAD` 版 ≠ merge-base 版）。「只有对方动过那个文件」
     是正当的，被第 3 条排除。
   - **与 1-1 共用内核**：抽 `scripts/base-check/merged-side-loss-core.mjs`（`findEarlierVersion`
-    + 生成物前缀），两档问的是同一件事（「结果里这一版是不是等于更早的某一版」），
-    取证只有一份实现（§12.12 的字面孪生要拦的正是这份）。`check-merged-side-loss.mjs`
-    一并改走内核，行为不变（立案现场仍 86 份）。
+    - 生成物前缀），两档问的是同一件事（「结果里这一版是不是等于更早的某一版」），
+      取证只有一份实现（§12.12 的字面孪生要拦的正是这份）。`check-merged-side-loss.mjs`
+      一并改走内核，行为不变（立案现场仍 86 份）。
   - **边界全取保守放行**：`source=commit`（`--amend` / cherry-pick / revert）→ 放行；
     **非合并提交 → 零输出、零耗时**（普通提交每次都会走到它）；浅克隆 / 取不到
     merge-base → 放行并说明；生成物（`docs/api/**`、`docs/generated/**`）→ 不判。
@@ -21377,10 +21390,10 @@ cd src-tauri && cargo build --release --features custom-protocol`，退 1。
   用户看到的是一条 React key 重复警告，既读不出是哪个 key，也看不出是哪里的问题 ——
   两个成因都在日志采集这一层，不在日志内容里：
   - **占位符没展开**：React 打的是 `console.error("… same key, \`%s\`. …", key)`，
-`%s`是格式占位符。面板此前按空格把实参拼在末尾，用户读到的是一条「150 字符
-模板 + 原样的`%s`+ 尾巴上挂着的实参」的怪行 —— 唯一有价值的 key 名离它该在
-的位置最远。新增`formatConsoleArgs`展开`%s`/`%d`/`%i`/`%f`/`%o`/`%O`/`%c`/`%%`；缺实参的占位符原样保留（不凭空造 `undefined`），`%c`的
-样式表消费但不进正文。噪判据仍看`args[0]` 原串，判决不受影响。
+    `%s`是格式占位符。面板此前按空格把实参拼在末尾，用户读到的是一条「150 字符
+    模板 + 原样的`%s`+ 尾巴上挂着的实参」的怪行 —— 唯一有价值的 key 名离它该在
+    的位置最远。新增`formatConsoleArgs`展开`%s`/`%d`/`%i`/`%f`/`%o`/`%O`/`%c`/`%%`；缺实参的占位符原样保留（不凭空造 `undefined`），`%c`的
+    样式表消费但不进正文。噪判据仍看`args[0]` 原串，判决不受影响。
   - **拦截层自身的帧没被跳过**：`captureLocation` 的 self-skip 正则写的是
     `log-(?:store|provider)`，它从没匹配过真正的包装层 `LogProvider.tsx`（驼峰、
     无连字符），只匹配到采集函数**当年**所在的 `log-store.ts`。该文件拆出
@@ -21391,7 +21404,7 @@ cd src-tauri && cargo build --release --features custom-protocol`，退 1。
   - **库帧现在有出口**：业务帧一个都没有时（React 自己的警告整条栈都在
     `react-dom` 里），旧实现返回 undefined、位置列空着。新增第二层出口，
     返回 `包名 → 函数名`（如 `react-dom → printWarning`、`@xyflow/react →
-MiniMapNodes`）；pnpm 的 `.pnpm/<pkg>@<ver>/node_modules/<pkg>/…` 中间那段
+    MiniMapNodes`）；pnpm 的 `.pnpm/<pkg>@<ver>/node_modules/<pkg>/…` 中间那段
     不是包名，要往里再走一层。行内提示语据此区分「可点开的业务位置」与
     「库内部打出的日志」。
   - **位置与来源进复制 / 导出文本**：面板上有那一列、复制出去却没有，用户报障时
@@ -21553,10 +21566,10 @@ MiniMapNodes`）；pnpm 的 `.pnpm/<pkg>@<ver>/node_modules/<pkg>/…` 中间那
   把这条判据作废」）。四条红与实测差值原本精确到个位 —— core 差 **1 条语句 + 1 条分支**、
   log 差 **1 个函数 + 3 条分支**。全量跑（`node scripts/affected-tests/full-suite-run.mjs`）实测：
 
-  | 目录 | statements | branches | functions | lines |
-  | --- | --- | --- | --- | --- |
-  | `src/lib/core/**`（门槛 96 / 90 / 97 / 98） | **96.74** | **90.4** | 98.11 | 98.83 |
-  | `src/lib/log/**`（门槛 91 / 86 / 100 / 92） | 93.21 | **87.79** | **100** | 94.7 |
+  | 目录                                        | statements | branches  | functions | lines |
+  | ------------------------------------------- | ---------- | --------- | --------- | ----- |
+  | `src/lib/core/**`（门槛 96 / 90 / 97 / 98） | **96.74**  | **90.4**  | 98.11     | 98.83 |
+  | `src/lib/log/**`（门槛 91 / 86 / 100 / 92） | 93.21      | **87.79** | **100**   | 94.7  |
 
   四项由 `95.89 / 89.95 / 98.97 / 85.17` 抬起；全量 **678 份文件 / 8534 条通过**、
   门槛 `ERROR:` **0 行**，`scripts/freshness/.full-suite-freshness.json` 里那条点名 #1728 的豁免
@@ -21654,16 +21667,16 @@ MiniMapNodes`）；pnpm 的 `.pnpm/<pkg>@<ver>/node_modules/<pkg>/…` 中间那
   不说是哪家的 registry、`mcp-http.ts` / `mcp-stdio.ts` 里 `mcp` 是缩写，
   光看名字看不出「它是做什么的」。现按「名字自己说清楚」改名：
 
-  | 原名 | 新名 |
-  |---|---|
-  | `tools/studio/` | `tools/database-studio/` |
-  | `tools/studio/start-studio.ps1` | `tools/database-studio/start-database-studio.ps1` |
+  | 原名                                  | 新名                                                    |
+  | ------------------------------------- | ------------------------------------------------------- |
+  | `tools/studio/`                       | `tools/database-studio/`                                |
+  | `tools/studio/start-studio.ps1`       | `tools/database-studio/start-database-studio.ps1`       |
   | `tools/studio/start-studio.logic.ps1` | `tools/database-studio/start-database-studio.logic.ps1` |
-  | `tools/registry/` | `tools/shadcn-registry/` |
-  | `tools/registry/start-registry.ps1` | `tools/shadcn-registry/start-shadcn-registry.ps1` |
-  | `tools/scripts/start-registry.ps1` | `tools/scripts/start-shadcn-registry.ps1` |
-  | `tools/mcp-http.ts` | `tools/workshop-mcp-http.ts` |
-  | `tools/mcp-stdio.ts` | `tools/workshop-mcp-stdio.ts` |
+  | `tools/registry/`                     | `tools/shadcn-registry/`                                |
+  | `tools/registry/start-registry.ps1`   | `tools/shadcn-registry/start-shadcn-registry.ps1`       |
+  | `tools/scripts/start-registry.ps1`    | `tools/scripts/start-shadcn-registry.ps1`               |
+  | `tools/mcp-http.ts`                   | `tools/workshop-mcp-http.ts`                            |
+  | `tools/mcp-stdio.ts`                  | `tools/workshop-mcp-stdio.ts`                           |
 
   入口与逻辑仍「同名不同层」（`start-shadcn-registry.ps1` 两侧同名、
   `start-database-studio.logic.ps1` 用后缀区分），改名只是把名字写全，
@@ -22106,8 +22119,8 @@ MiniMapNodes`）；pnpm 的 `.pnpm/<pkg>@<ver>/node_modules/<pkg>/…` 中间那
   - 修法取向是**不 shim 解释器**：shim 存在的唯一理由是给子进程带 `PYTHONPATH`，
     而它本来就是环境变量 —— 于是改由 `e2e/support/fake-comfyui-executor-env.mjs`
     一次拼出「按平台探测出来的真解释器（Windows 先 `python`/`py`、POSIX 先 `python3`）
-    + `PYTHONPATH` 前缀（不覆盖别人设过的）」，两个平台走同一条路径，
-    `python.sh` 随之删除。
+    - `PYTHONPATH` 前缀（不覆盖别人设过的）」，两个平台走同一条路径，
+      `python.sh` 随之删除。
   - 判据 `tests/e2e-fake-comfyui-executor-env.test.ts`：候选顺序按平台、
     两种「给不出来」的分岔都给空 env + `reason` 而不抛、`PYTHONPATH` 是前缀不是覆盖，
     以及「替身目录下不再有 `.sh` / `.ps1` / `.cmd` / `.bat` 形态的入口」。
@@ -22213,6 +22226,7 @@ MiniMapNodes`）；pnpm 的 `.pnpm/<pkg>@<ver>/node_modules/<pkg>/…` 中间那
     否则它与 `canvasNode` 不构成可赋值类型，任何按 `CanvasNodeType[]` 存的容器都
     接不住它 —— 持久化层就撞在这上面）；`PersistedNode.type` 取联合字面量而非
     `string`。`tsc --noEmit` 随之清零了三处已无意义的 `as CanvasNodeData` 断言。
+
 - 规范同批更新：[12 §12.19](../docs/standards/12-代码组织与文件结构.md)、
   [02 §2.9.1](../docs/standards/02-性能规范.md)、
   [13 §13.1 自查清单](../docs/standards/13-提交与-code-review.md)。
@@ -22310,15 +22324,15 @@ MiniMapNodes`）；pnpm 的 `.pnpm/<pkg>@<ver>/node_modules/<pkg>/…` 中间那
 
 ## Changed
 
-- **视图页签现在真的「保持打开」**（ISSUE #1784 第 1 条，用户原话：*上面页签的意义就是让打开的界面保持打开，而不是切换过去再重新打开*）。`workspace/page.tsx` 原先用 `switch (viewMode)` 只渲染当前那一屏，切走即卸载 —— 切回画布是一张重开的空网、控制台里跑着的长命令断连、工坊草稿没了。现在按**页签列表**逐屏取内容、叠在一起用 CSS 显隐切换（`hidden` + `h-full`，与壳页签 `ShellTabs` 对 iframe 同一套），卸载只发生在**真的关掉那一页**时。
+- **视图页签现在真的「保持打开」**（ISSUE #1784 第 1 条，用户原话：_上面页签的意义就是让打开的界面保持打开，而不是切换过去再重新打开_）。`workspace/page.tsx` 原先用 `switch (viewMode)` 只渲染当前那一屏，切走即卸载 —— 切回画布是一张重开的空网、控制台里跑着的长命令断连、工坊草稿没了。现在按**页签列表**逐屏取内容、叠在一起用 CSS 显隐切换（`hidden` + `h-full`，与壳页签 `ShellTabs` 对 iframe 同一套），卸载只发生在**真的关掉那一页**时。
   - 逐屏渲染与十二份 `next/dynamic` 懒加载声明一并收进新组件 `src/components/studio/WorkspaceViewStack.tsx`（页面那个函数已在 §12.13 的 400 行阈值附近，且「哪一屏对应哪个组件」与懒加载是同一条知识）。
   - 每页 wrapper 带 `data-view="<视图>"`（e2e 用它判「切走的那一页仍挂载」），非当前页补 `aria-hidden`。
 
-- **设置 / 模型适配 / 模式契约改成「瞬时页签」：切走即关，不常驻**（ISSUE #1784 第 2 条，*这里有些项其实不需要保持打开，那些打开的标签随着切换关闭就行*）。`NavItem` 新增 `transient` 标记；`workspace-tabs.ts` 立下不变式**「最多只有当前页可以是 transient」**，开新页 / 切页 / 关页三条入口统一跑 `withTransientPruned`（新增 `focusViewTab` 承载「切页」这条，与「开新页」分开）。
+- **设置 / 模型适配 / 模式契约改成「瞬时页签」：切走即关，不常驻**（ISSUE #1784 第 2 条，_这里有些项其实不需要保持打开，那些打开的标签随着切换关闭就行_）。`NavItem` 新增 `transient` 标记；`workspace-tabs.ts` 立下不变式**「最多只有当前页可以是 transient」**，开新页 / 切页 / 关页三条入口统一跑 `withTransientPruned`（新增 `focusViewTab` 承载「切页」这条，与「开新页」分开）。
   - 判据为什么是「语义」不是「实现」：这三屏是**读过即走的配置屏**（改一项、看一眼、就走），没有值得跨切换保住的编辑态；而「切走的那一页还在列表里」这件事在状态层就不可能出现，不依赖任何渲染时序。
   - 瞬时页签**不落盘**（`serializeWorkspaceTabs` 剔除），当前页恰是它时 `activeKey` 改指首页 —— 否则存下来的 `activeKey` 指向一个不在列表里的页，`parseWorkspaceTabs` 会按「整份不可信」丢弃全部页签，用户在一次冷启动里丢掉所有常驻页，只为当时正停在设置上。
 
-- **两个侧栏「设置」入口撤掉，入口收归顶栏应用菜单**（ISSUE #1784 第 3 条，*左侧这两个设置都去掉，右上角哪里已经有入口了*）。原先侧栏列表里、侧栏底部各有一项，顶栏应用菜单里还有一项 —— 一个动作三处入口。
+- **两个侧栏「设置」入口撤掉，入口收归顶栏应用菜单**（ISSUE #1784 第 3 条，_左侧这两个设置都去掉，右上角哪里已经有入口了_）。原先侧栏列表里、侧栏底部各有一项，顶栏应用菜单里还有一项 —— 一个动作三处入口。
   - 新增 `sidebarNavItems()`：与 `globalNavItems()` 只差「侧栏隐藏」这一项。刻意不收在 `globalNavItems()` 上 —— 那个出口还有两个消费者（页签条「+」菜单、命令面板搜索），收在上面会把设置一起从那里删掉，变成只有顶栏一个入口的孤岛。
   - `SidebarFooter` 随之删除（顺带不再需要为底部状态栏 24px 让位的 `pb-6`）。撤的是入口不是能力：`onOpenSettings` 仍由 `AppShell` 转给 `TopBar`。
 
@@ -22931,13 +22945,13 @@ Ref: #1811
 
 - **基础设施层 900 行以上的存量从 5 份拆到 1 份**（ISSUE #1811，「逐步把棘轮改成硬闸」这一批）。`scripts/gates/check-infra-file-size.cjs` 的基线 `total` 随之从 5 收到 **1**：
 
-| 文件 | 拆前 | 拆后 | 拆法 |
-| --- | --- | --- | --- |
-| `check-ui-primitives.cjs` | 4528 | 804 | 声明层拆出 6 份（`RULES` 按 P 编号区间切四片 + 扫描面/豁免 + 按文件豁免表） |
-| `dev-launcher.mjs` | 1540 | 953 | 预检 / 端口回收 / 桌面壳 / 依赖与下游 / 杂项各成 `launcher-core/*.mjs`，主文件只留同名薄包装与 `run()` 编排 |
-| `base-check.mjs` | 1382 | 648 | git 与 ref / 钩子解析 / 判决三层拆出，导入面 22 个导出**逐字不变** |
-| `check-file-structure.cjs` | 1213 | 813 | 常量与清单表收进 `file-structure-rules.cjs` |
-| `check-theme-colors.cjs` | 901 | 652 | `EXEMPT_TABLES` 收进 `theme-color-exemptions.cjs` |
+| 文件                       | 拆前 | 拆后 | 拆法                                                                                                        |
+| -------------------------- | ---- | ---- | ----------------------------------------------------------------------------------------------------------- |
+| `check-ui-primitives.cjs`  | 4528 | 804  | 声明层拆出 6 份（`RULES` 按 P 编号区间切四片 + 扫描面/豁免 + 按文件豁免表）                                 |
+| `dev-launcher.mjs`         | 1540 | 953  | 预检 / 端口回收 / 桌面壳 / 依赖与下游 / 杂项各成 `launcher-core/*.mjs`，主文件只留同名薄包装与 `run()` 编排 |
+| `base-check.mjs`           | 1382 | 648  | git 与 ref / 钩子解析 / 判决三层拆出，导入面 22 个导出**逐字不变**                                          |
+| `check-file-structure.cjs` | 1213 | 813  | 常量与清单表收进 `file-structure-rules.cjs`                                                                 |
+| `check-theme-colors.cjs`   | 901  | 652  | `EXEMPT_TABLES` 收进 `theme-color-exemptions.cjs`                                                           |
 
 - **剩下的那一份是启动编排本体**：`scripts/dev-launcher.mjs` 953 行，其中 `run()` 约 490 行（规范 §1–§3 的「全平台唯一编排者」）。拆它属于结构性重构、该有独立设计与回滚路径，**不在「拆文件」这一批里**。因此这一档**仍是棘轮**，不翻硬闸 —— 翻闸前提是基线为 0，与 §12.12 / §12.13 同一口径。
 
@@ -23007,7 +23021,6 @@ Ref: #1811
   逐项在干净 master 上复现过（§13.6.2），根因三条各不相同，本次逐条修：
 
   ### ① 18 条 e2e：两次已合并的改动各自留下没同批更新的判据
-
   - **`f72a55ee`（PR #1786 / ISSUE #1784）改了行为、判据没同批改** —— 那一刀把设置 /
     模型适配 / 模式契约改成**瞬时页签：切走即关**，而 `overlay-entries-as-views.spec.ts`
     仍然断言「开两屏页签数涨到 3、两页并存」。改到新世界之后这一份**判的东西更强**：
@@ -23028,7 +23041,6 @@ Ref: #1811
     「可见的那一屏」才是这一档真正要问的）。
 
   ### ② 6 条覆盖率门槛：新代码没有自己的用例（都是「抽了地基忘了配」）
-
   - **`src/lib/core/repository-row.ts`（`6ccedfd7` 抽的新地基）没有用例** ——
     它正是那一刀「把 15 处 `rows[0]!` 收成一处」的落点，也是它同时修掉两处真 bug
     的地方，自己却没有判据。补 `repository-row.test.ts`（10 条），
@@ -23580,9 +23592,9 @@ Ref: #1811
   产物读数，涨幅既不是抖动、也不是换名或重排 —— 按内容指纹对齐后，净增
   `+44.8 KB gzip / +6 文件` 里约 **93% 来自两次提交**：
 
-  | 提交 | 主题 | 涨幅 |
-  | ---- | ---- | ---- |
-  | `1c020599` | 整屏路由页自带精简标题行（新增 `WindowControls` / `WindowTitleBar` / `ShellFullPage`，重写 `login/page.tsx`） | `+17 KB / +1 文件` |
+  | 提交       | 主题                                                                                                                                                       | 涨幅               |
+  | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+  | `1c020599` | 整屏路由页自带精简标题行（新增 `WindowControls` / `WindowTitleBar` / `ShellFullPage`，重写 `login/page.tsx`）                                              | `+17 KB / +1 文件` |
   | `23c9c534` | ComfyUI 运行态独立成页（ISSUE #1900：新增 `ComfyuiControlView` / `use-comfyui-control` / `comfyui-control-config`，并把 `RuntimeLogBox` 一族搬到共用目录） | `+25 KB / +5 文件` |
 
   这两次各带 ~800 / ~1050 行客户端源码，且新页的视图经 `lazyView` 动态分包
@@ -23701,7 +23713,7 @@ Ref: #1811
 ## Added
 
 - `HistoryList.test.tsx`：钉住「筛选那一排不再出现那两个幽灵类名」+「选中态四层俱在」
-  + 「`FILTERS` 只给语义键」。已做过负对照：旧实现下这五条全红。
+  - 「`FILTERS` 只给语义键」。已做过负对照：旧实现下这五条全红。
 
 ### `262-launcher-log-line-forms.md`
 
@@ -24060,6 +24072,7 @@ Ref: #1811
   - ③ 应用自建命令 `win_minimize` / `win_close`（壳侧直接操作 splash 窗口，**不**把 `core:window` 的整面命令授权给启动页），按规范三处同步：`build.rs` AppManifest、`capabilities/splash.json`。
 
   三条都失败时不再静默，消息区写「当前壳缺少窗口命令，请更新（重编壳 / 重新打包启动器）」，8 秒后交还进度文案；`.win-buttons` 容器整体也声明 `no-drag`，个别按钮漏标时点击也不会被拖拽区吞掉。
+
 - **启动器的 `--splash` 画面：最小化真的能把窗口收起来**：改为「隐藏 + 撤置顶 + 把前台交还给下面的窗口」，并由既有的 40ms 定时器维持（其它逻辑一 `ShowWindow` 就把它翻回来）；硬件/交接时先还原再关闭，避免「启动完成了但界面上什么都没发生」。
 - **「壳过期」不再只存在于日志里**：启动器在启动前比一次 `app.exe` 与壳源码 / 启动页的文件时间戳（与 `dev-launcher.ps1` 的 `stale_shell` 同源），过期时记一条可定位日志，并在 `--splash` 画面上钉住提示——「窗口按钮没反应」最常见的成因就是它。
 - **自绘启动画面尺寸与启动页对齐**：`SPLASH_W` / `SPLASH_H` 由 560×168 收到与 `tauri.conf.json`、启动页紧凑档同值的 744×216（同一张「启动中」画面有两个实现，尺寸各写一份就会改一处、两边不一致，现已由用例盯住）。
@@ -24086,7 +24099,7 @@ Ref: #1811
 
 ## Fixed
 
-- **服务端 ERROR 不再只显示一句「服务端错误」（ISSUE #440）**。日志面板里 `[app] 服务端错误 {"ns":"server","level":"error"}` 这类行**没有任何信息量**：知道出错了，但看不出是什么错。根因在 `src/server/lib/logger.ts` 的 pino ERROR 镜像钩子——它只认 `logger.error(obj, msg)` 一种调用形态，**第一个参数不是对象时整条正文被丢弃**，只回落一句占位文案。而仓库里多条真实调用恰恰是字符串形态（如 `logger.error("[upload] 503 ComfyUI unreachable — ...")`、`logger.error(\`❌ tRPC failed on ${path}: ${error.message}\`)`），于是这些失败的**具体原因在面板里全部丢失**，只剩一句看起来「哪里都像、又哪里都不是」的通用报错。修复后四种 pino 签名（`(obj, msg)` / `(msg)` / `(obj)` / `(msg, ...args)`）都取得到正文：字符串参数本身就是文案，对象参数才走字段提取，`msg` 字段仍优先；命名空间依次尝试对象里的 `ns` / `event` 与字符串形态的第二个参数，都没有才回落 `server`。纯对象且不含 `msg`/`err` 时保留「键值压缩」兜底（上限 300 字符），不再退化成空行。补 3 条回归用例：字符串形态带正文且不再出现占位句、`event` 名充当命名空间、纯对象回落到可读键值。
+- **服务端 ERROR 不再只显示一句「服务端错误」（ISSUE #440）**。日志面板里 `[app] 服务端错误 {"ns":"server","level":"error"}` 这类行**没有任何信息量**：知道出错了，但看不出是什么错。根因在 `src/server/lib/logger.ts` 的 pino ERROR 镜像钩子——它只认 `logger.error(obj, msg)` 一种调用形态，**第一个参数不是对象时整条正文被丢弃**，只回落一句占位文案。而仓库里多条真实调用恰恰是字符串形态（如 `logger.error("[upload] 503 ComfyUI unreachable — ...")`、`logger.error(\`❌ tRPC failed on ${path}: ${error.message}\`)`），于是这些失败的**具体原因在面板里全部丢失**，只剩一句看起来「哪里都像、又哪里都不是」的通用报错。修复后四种 pino 签名（`(obj, msg)`/`(msg)`/`(obj)`/`(msg, ...args)`）都取得到正文：字符串参数本身就是文案，对象参数才走字段提取，`msg`字段仍优先；命名空间依次尝试对象里的`ns`/`event`与字符串形态的第二个参数，都没有才回落`server`。纯对象且不含 `msg`/`err` 时保留「键值压缩」兜底（上限 300 字符），不再退化成空行。补 3 条回归用例：字符串形态带正文且不再出现占位句、`event` 名充当命名空间、纯对象回落到可读键值。
 
 ### `441-subgraph-boundary-wire-handle.md`
 
@@ -24680,8 +24693,8 @@ Ref: #1811
   - `docs/standards/13-提交与-code-review.md`：门禁清单同步为上述 4 条的并集（去重同一条目的
     两种注释写法），与钩子顺序一致。
   - `docs/README.md` 第 12 章索引摘要沿用第一轮的并集结果。
-  其余文件（`src-tauri/src/lib.rs`、`scripts/gates/check-rust-function-length.cjs`、
-  `scripts/gates/check-comfyui-port-contract.cjs` 等）由 git 自动合并，未做额外改动。
+    其余文件（`src-tauri/src/lib.rs`、`scripts/gates/check-rust-function-length.cjs`、
+    `scripts/gates/check-comfyui-port-contract.cjs` 等）由 git 自动合并，未做额外改动。
 
 ### `550-lockfile-drift-diff.md`
 
@@ -25002,7 +25015,7 @@ Ref: #573
 
 ## Fixed
 
-- **仓储分页只给 `skip` 不给 `take` 时抛 SQL 语法错误（`near "offset": syntax error`）**：SQLite 的 `OFFSET` 必须跟在 `LIMIT` 后面，此前生成的是 `… offset ?`，于是「取第二页」这个动作直接变成一次 500。修法是补 `LIMIT -1` —— 但 **drizzle 的 `offset()` 会把链上的数字 `limit` 整个丢掉**（`limit(-1).offset(n)` 生成的 SQL 里根本没有 limit），必须传 `sql\`-1\`` 片段才留得住；relational query（`db.query.*.findMany`）更彻底，`limit: -1` 直接被忽略，因此 `includeImages` 那条路改为「先用普通 select 取页，再按 id 装载关联」，两条分支现在产出同一形状并**各有用例**。
+- **仓储分页只给 `skip` 不给 `take` 时抛 SQL 语法错误（`near "offset": syntax error`）**：SQLite 的 `OFFSET` 必须跟在 `LIMIT` 后面，此前生成的是 `… offset ?`，于是「取第二页」这个动作直接变成一次 500。修法是补 `LIMIT -1` —— 但 **drizzle 的 `offset()` 会把链上的数字 `limit` 整个丢掉**（`limit(-1).offset(n)` 生成的 SQL 里根本没有 limit），必须传 `sql\`-1\`` 片段才留得住；relational query（`db.query.*.findMany`）更彻底，`limit: -1`直接被忽略，因此`includeImages` 那条路改为「先用普通 select 取页，再按 id 装载关联」，两条分支现在产出同一形状并**各有用例**。
 - **短片列表里「没有镜头」的成片显示为 1 镜**：`FilmRepository.listByUser` 用 `count()`（=`COUNT(*)`）配 `leftJoin`，一个镜头都没有的行里 `filmShot` 侧全是 NULL，`COUNT(*)` 照样算作 1。改为 `count(filmShot.id)`。同一个坑在 `repository-model-tag.ts` 已踩过并留了注释 —— 说明注释拦不住第二次，这回把它钉进了用例。
 - **上游返回非 JSON 错误体时，测试弹窗的提示是 `HTTP 503：HTTP 503`**：状态码说了两遍，而框架真正写的原因（网关的 HTML 错误页、反代的纯文本 502）一个字都没带上。`httpFailureDetail` 现在接收原始响应文本并截断 240 字符带出。
 - **模型清单下拉里会出现全空白的条目**：`model-catalog-client` 只判 `m !== ""`，于是上游给出的 `"   "` 占位会被原样放进候选（选中后上行一个空白模型名）。改为 `trim` 后判空并顺手去空白。
@@ -25205,6 +25218,7 @@ Ref: #573
   - `comfyui/{client,instance-port,status}.ts`：状态判定要探端口 → import client；client 要按进程快照取地址 → import instance-port；instance-port 要读注册表 → import status。
 
   判据用**强连通分量（Tarjan）**而不是「找一条环路」：SCC 与遍历起点无关（结果稳定才能做棘轮基线），且天然把「同一个环的不同走法」归成一个分量，不随顺序漂移。基线当前为 **0 组**。
+
 - **`tests/check-circular-deps.test.ts`（13 例）**：把脚本当黑盒跑在临时工作区上 —— 两文件环 / 三文件环 / 自环 / type-only 回引 / `@/` 别名与省略扩展名 / 经 `index.ts` 目录导入 / 注释里的 import 不误报 / `--report` / `--update` 棘轮 / `--strict` 要求收紧，外加两条真实仓库断言（基线为空、当前无环）。
 
 ## Changed
@@ -25675,20 +25689,20 @@ Ref: #573
   `.cnb.yml`（`623-cnb-pipeline`）后，`check-file-structure` / `check-function-length` /
   `check-theme-colors` 的 `--strict` 第一次真的在流水线上跑起来，而这三份基线此前从没有
   任何自动检查在维护（旧工作流从未被触发过）。干净 `master` 上同样失败，与具体 PR 无关。
-    - **`src/components/studio/logs/LogPanel.tsx` 回到 R5 棘轮之内（1236 → 988 行）**：
-      文件在合并进来的虚拟滚动改动里长了 162 行，而基线没跟着动（`--update` 会拒绝把
-      变大写进基线，这是棘轮的本意）。这里按棘轮的做法**真拆**：把「怎么画一行」整块
-      ——行内分片缓存、关键词高亮、行级复制按钮、`LogRow` 本体——移到同目录新增的
-      `LogRow.tsx`。这一块本来就与面板状态无耦合（只被 `LogRow` 使用），拆开后
-      `LogPanel.tsx` 只剩筛选 / 分页 / 虚拟滚动 / 锚定。契约不变：入参、`data-log-*`
-      标记、换行与行高口径都与 `log-virtual` 的常量一致；`LogPanel.test.tsx` 32 条用例
-      逐条通过。
-    - **`check-function-length` 与 `check-theme-colors` 收紧基线**：两者都是「治理有进展、
-      基线没跟着收」——巨型函数 22 → 21 个（`use-generate.ts` 的 1 个已拆掉）、未豁免写死
-      色值 169 → 167 处（`WorkflowEditorCanvas.tsx` / `WorkflowParamCard.tsx` 各 1 处已
-      token 化）。按门禁自己的提示执行 `--update`，两处都是**下降**。
-    - R5 基线同步收紧到实测值（`LogPanel.tsx` 1102 → 988，另有 4 个文件在此前治理里
-      早已变小但没记账）。棘轮数字只降不升。
+  - **`src/components/studio/logs/LogPanel.tsx` 回到 R5 棘轮之内（1236 → 988 行）**：
+    文件在合并进来的虚拟滚动改动里长了 162 行，而基线没跟着动（`--update` 会拒绝把
+    变大写进基线，这是棘轮的本意）。这里按棘轮的做法**真拆**：把「怎么画一行」整块
+    ——行内分片缓存、关键词高亮、行级复制按钮、`LogRow` 本体——移到同目录新增的
+    `LogRow.tsx`。这一块本来就与面板状态无耦合（只被 `LogRow` 使用），拆开后
+    `LogPanel.tsx` 只剩筛选 / 分页 / 虚拟滚动 / 锚定。契约不变：入参、`data-log-*`
+    标记、换行与行高口径都与 `log-virtual` 的常量一致；`LogPanel.test.tsx` 32 条用例
+    逐条通过。
+  - **`check-function-length` 与 `check-theme-colors` 收紧基线**：两者都是「治理有进展、
+    基线没跟着收」——巨型函数 22 → 21 个（`use-generate.ts` 的 1 个已拆掉）、未豁免写死
+    色值 169 → 167 处（`WorkflowEditorCanvas.tsx` / `WorkflowParamCard.tsx` 各 1 处已
+    token 化）。按门禁自己的提示执行 `--update`，两处都是**下降**。
+  - R5 基线同步收紧到实测值（`LogPanel.tsx` 1102 → 988，另有 4 个文件在此前治理里
+    早已变小但没记账）。棘轮数字只降不升。
 
 ### `635-reformat-gate-batch-prettier.md`
 
@@ -25942,7 +25956,7 @@ Ref: #573
 - **两条硬闸判据 **P84 / P85**（`scripts/gates/check-ui-primitives.cjs`，82 → 84 条全部须为 0）**（ISSUE #672）：
   - **P84 视图层手搓面包屑** —— 形态锚，两件同现才算：① 一个文本只有 `/` 的分隔符 span；② 一个带末尾判定的段数组 `map`。只看 `/` 会把分数与路径字面量算上、只看 `.map(` 会把任何列表算上。
   - **P85 视图层手写 `<table>`** —— 锚 `<table` 标签起始形态（同 P76 对 `<select` 的口径，`tableData` / `Table` 组件名不误伤）。
-  两条都带正例用例（喂一段手搓代码断言被数到并阻断）—— 「0」只有在数得出来时才可信（P82 粗锚漏计的教训）。
+    两条都带正例用例（喂一段手搓代码断言被数到并阻断）—— 「0」只有在数得出来时才可信（P82 粗锚漏计的教训）。
 
 ### `672-button-batch-p1-p3-zero.md`
 
@@ -26391,9 +26405,9 @@ Ref: #573
   任意产物文件）。同一个上传文件在「走 `resolveMediaBytes` 兜底」与「走 prepare 路由
   落盘」两条路径上会得到不同的扩展名与 Content-Type。出口给两张**手写**表（`jpeg`/`jpg`
   映到同一个 MIME，反转会产出不确定的结果）+ `extOfPath` / `stemOfPath` 两个取段助手
-  + `contentTypeForPath`（媒体之外的档收在一处，「谁是媒体」只有一处定义）。
-  **兜底值不塞进出口**：`?? "png"` 是「当图片存」、`?? "application/octet-stream"` 是
-  「我不知道」，两件事不该共用一个默认值。
+  - `contentTypeForPath`（媒体之外的档收在一处，「谁是媒体」只有一处定义）。
+    **兜底值不塞进出口**：`?? "png"` 是「当图片存」、`?? "application/octet-stream"` 是
+    「我不知道」，两件事不该共用一个默认值。
 - **「`unknown` 当宽松对象视图读」→ `~/lib/is-record` 的 `asRecord`**。收口前有 **4 份**
   实现，而**名字各不同、其中一份与另一份同名不同义**：`workflow-utils` 与
   `lib/comfyui/raw` 都叫 `asRecord`；`api-channel-core` **叫 `isPlainRecord` 却不排除
@@ -27185,6 +27199,7 @@ P57 只认 Omit 的基类型是**底层元素属性集**的那些（`Omit<LogEnt
 ### `673-delete-single-wire.md`
 
 ## Added
+
 - 工作流库画布：点选一条形态映射线后按 `Delete`/`Backspace` 或「删除选中线」按钮，即可只删那一条线，不必再用卡片头 ↺ 把整张尺寸卡（六条形态线）一起清空。
 
 ### `678-comment-language-chinese.md`
@@ -27292,6 +27307,7 @@ P57 只认 Omit 的基类型是**底层元素属性集**的那些（`Omit<LogEnt
 ### `681-canvas-fitview-log-wire.md`
 
 ## Fixed
+
 - 工作流库画布：打开详情页时按三列内容节点定向 fitView，背景板不再被算进缩放包围盒（不再缩成面板中间一小团）。
 - 执行日志面板：打开时优先选中「运行中」的会话（本次运行日志），没有运行中的才落到最近一次；打开之后尊重用户手动切换。
 - 工作流库输出侧连线：单输出行工作流（如 images → images 连回自己默认取值行）不再被当成「撤销手工线」静默吃掉，现在写入显式绑定让线出现（卡片头 ↺ 仍可一键撤掉）。
@@ -27352,6 +27368,7 @@ P57 只认 Omit 的基类型是**底层元素属性集**的那些（`Omit<LogEnt
 ### `685-comfyui-status-probe-oom.md`
 
 ## Fixed
+
 - ComfyUI 状态栏：GPU 显存不足导致 `/system_stats` 返回 500 时，不再误报「未运行」。存活探针改为「端口能连上即视为实例在跑」，不再把接口异常当成进程退出（#685）。
 
 ### `689-wflib-output-wire-immediate.md`
@@ -27813,21 +27830,21 @@ P57 只认 Omit 的基类型是**底层元素属性集**的那些（`Omit<LogEnt
   「最后写的那个人」渲染**。三处修正：
 
   ① **进度不许倒退**：壳在起编排器之后会把快照推进到 `shell-orchestrating`（`fallback: true`，
-     进度恒 0），而编排器在更早就写下了 `port-check: 0.05` / `cache: 0.2`。轮询到快照那一轮，
-     进度条会**从 20% 掉回 0%、阶段标签从「启动本地服务」退回「拉起本地服务」** —— 看起来像
-     启动自己重来了一遍。现在快照轮只更新文案，进度取两者较大值（`updateFromShellFallback`）。
+  进度恒 0），而编排器在更早就写下了 `port-check: 0.05` / `cache: 0.2`。轮询到快照那一轮，
+  进度条会**从 20% 掉回 0%、阶段标签从「启动本地服务」退回「拉起本地服务」** —— 看起来像
+  启动自己重来了一遍。现在快照轮只更新文案，进度取两者较大值（`updateFromShellFallback`）。
 
   ② **启动失败在启动页上看得见**：壳识别出自编排走不通时写的状态（新增 `shellLaunchFailed`
-     标记）只有一句标题（`启动失败，见 log/`），明细全在 `shell_launch::mark_launch_failed`
-     的 message 与 diagnostics 里 —— 面板过去只认 `phase`，于是用户看到的就是「启动失败，
-     见 log/」加一屏还没落地的路径。现在失败态下启动页**自动展开日志面板**，并优先渲染
-     「失败诊断」（含 message 与壳写下的三条路径）。
+  标记）只有一句标题（`启动失败，见 log/`），明细全在 `shell_launch::mark_launch_failed`
+  的 message 与 diagnostics 里 —— 面板过去只认 `phase`，于是用户看到的就是「启动失败，
+  见 log/」加一屏还没落地的路径。现在失败态下启动页**自动展开日志面板**，并优先渲染
+  「失败诊断」（含 message 与壳写下的三条路径）。
 
   ③ **快照自带诊断出口与启动报告**：编排器写的 `launch-status.json` 不带 `diagnostics`，
-     一写就把壳的快照整份顶掉；而它写第一份日志之前磁盘上确实什么都没有。现在快照带
-     `diagnostics`（项目根 / 壳侧链路日志 / 壳日志 / 状态文件）+ 结构化启动报告，
-     `get_launch_log` 在「一条都读不到」时也会把那份报告附上 —— 那段窗口期的现场不再
-     只存在于内存里。
+  一写就把壳的快照整份顶掉；而它写第一份日志之前磁盘上确实什么都没有。现在快照带
+  `diagnostics`（项目根 / 壳侧链路日志 / 壳日志 / 状态文件）+ 结构化启动报告，
+  `get_launch_log` 在「一条都读不到」时也会把那份报告附上 —— 那段窗口期的现场不再
+  只存在于内存里。
 
 ## Changed
 

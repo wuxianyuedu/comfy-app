@@ -122,12 +122,12 @@ TS 源。于是「产物里没有 tsx、没有 TS 源」不再是障碍，也**�
 
 ## 日志与状态去哪看
 
-| 通道           | 位置                                                          | 内容                                                                        |
-| -------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| 通道           | 位置                                                                  | 内容                                                                        |
+| -------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | host 编排日志  | `log/current/services/executor-host.log`                              | boot / 心跳 / `claim-dispatched` / `cancel-reaped` / boot FAILED            |
 | host pino 通道 | `log/current/services/executor-host-{stdout,stderr}-<启动时间戳>.log` | 执行链内部日志（含 reaper / 进度回写）                                      |
 | 执行 trace     | `log/current/comfyui/comfyui-trace-host.log`                          | cli 事件 / WS 事件 / history 对账（与 inline 的 trace 分文件，不互串）      |
-| 任务真相       | `db.sqlite` 的 `task` 行                                      | `claimedBy`（归属）、`status/progress/progressNode`、`logs`、`resultImages` |
+| 任务真相       | `db.sqlite` 的 `task` 行                                              | `claimedBy`（归属）、`status/progress/progressNode`、`logs`、`resultImages` |
 
 ## 行为语义速查
 
@@ -262,9 +262,9 @@ TS 源。于是「产物里没有 tsx、没有 TS 源」不再是障碍，也**�
    **`PYTHONIOENCODING=utf-8` 只是半个修复**，别照旧写法停在这儿：它只管 stdio，
    `open()` 仍按 GBK 读我们写出去的那份 UTF-8 工作流文件（含中文 prompt），直接
    `UnicodeDecodeError` 退出 1。两个键都要给 —— `PYTHONUTF8=1`（UTF-8 模式，管全局含文件读）
-   + `PYTHONIOENCODING=utf-8`（再显式钉死 stdio），与 `lifecycle-launch.ts` 给 ComfyUI 本体
-   那一份同形（那里早为「自定义节点 print emoji 崩进程」立过这条口径）。
-   两侧都由 `tests/comfy-cli-python-utf8.test.ts` 钉住（含「读侧 `setEncoding("utf-8")`
-   不许漂」那一条 —— 写侧锁了、读侧漂掉同样是乱码）。
+   - `PYTHONIOENCODING=utf-8`（再显式钉死 stdio），与 `lifecycle-launch.ts` 给 ComfyUI 本体
+     那一份同形（那里早为「自定义节点 print emoji 崩进程」立过这条口径）。
+     两侧都由 `tests/comfy-cli-python-utf8.test.ts` 钉住（含「读侧 `setEncoding("utf-8")`
+     不许漂」那一条 —— 写侧锁了、读侧漂掉同样是乱码）。
 3. host 模式下的产物下载 / 封面链路复用 Next 的 `/api/generated` 静态映射，
    桌面包立项（ISSUE #1169）时需一并核对壳内静态目录的可写性。

@@ -3,8 +3,5 @@
   "printWidth": 100,
   "sortPackageJson": false,
   "sortTailwindcss": {},
-  "ignorePatterns": [
-    "src-tauri/target/",
-    "tests/.setup-cleanup-probe-*.test.tsx"
-  ]
+  "ignorePatterns": ["src-tauri/target/", "tests/.setup-cleanup-probe-*.test.tsx"]
 }

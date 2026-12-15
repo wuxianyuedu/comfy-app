@@ -22,4 +22,3 @@ ISSUE #2192）：重导航（2s×90）、端口等待（500ms×240）、首绘�
   （sidecar 复制当前 node、static 建占位；真产物仍归 build-desktop，两路不冒充）。
   sidecar 命名判据随本笔抽到 `scripts/sidecar-name.mjs`（build-desktop 与 shell-gate
   同源；build-desktop 无模块守卫、import 即执行，不抽叶子引不进来）。
-

@@ -1,337 +1,140 @@
 [
   {
     "mode": "T2I",
-    "inputs": [
-      "prompt",
-      "negative",
-      "size",
-      "seed"
-    ],
-    "required": [
-      "prompt"
-    ],
+    "inputs": ["prompt", "negative", "size", "seed"],
+    "required": ["prompt"],
     "seedMode": "random"
   },
   {
     "mode": "I2I",
-    "inputs": [
-      "prompt",
-      "negative",
-      "reference-image",
-      "size",
-      "seed"
-    ],
-    "required": [
-      "prompt",
-      "reference-image"
-    ],
+    "inputs": ["prompt", "negative", "reference-image", "size", "seed"],
+    "required": ["prompt", "reference-image"],
     "seedMode": "random"
   },
   {
     "mode": "R2I",
-    "inputs": [
-      "prompt",
-      "negative",
-      "reference-image",
-      "size",
-      "seed"
-    ],
-    "required": [
-      "prompt"
-    ],
+    "inputs": ["prompt", "negative", "reference-image", "size", "seed"],
+    "required": ["prompt"],
     "seedMode": "random"
   },
   {
     "mode": "E2I",
-    "inputs": [
-      "prompt",
-      "negative",
-      "reference-image",
-      "size",
-      "seed"
-    ],
-    "required": [
-      "prompt"
-    ],
+    "inputs": ["prompt", "negative", "reference-image", "size", "seed"],
+    "required": ["prompt"],
     "seedMode": "random"
   },
   {
     "mode": "D2I",
-    "inputs": [
-      "prompt",
-      "negative",
-      "reference-image",
-      "size",
-      "seed"
-    ],
-    "required": [
-      "prompt"
-    ],
+    "inputs": ["prompt", "negative", "reference-image", "size", "seed"],
+    "required": ["prompt"],
     "seedMode": "random"
   },
   {
     "mode": "P2I",
-    "inputs": [
-      "prompt",
-      "negative",
-      "reference-image",
-      "reference-image-2",
-      "size",
-      "seed"
-    ],
-    "required": [
-      "prompt"
-    ],
+    "inputs": ["prompt", "negative", "reference-image", "reference-image-2", "size", "seed"],
+    "required": ["prompt"],
     "seedMode": "random"
   },
   {
     "mode": "S2I",
-    "inputs": [
-      "prompt",
-      "negative",
-      "size",
-      "seed"
-    ],
-    "required": [
-      "prompt"
-    ],
+    "inputs": ["prompt", "negative", "size", "seed"],
+    "required": ["prompt"],
     "seedMode": "random"
   },
   {
     "mode": "M2I",
-    "inputs": [
-      "prompt",
-      "negative",
-      "size",
-      "seed"
-    ],
-    "required": [
-      "prompt"
-    ],
+    "inputs": ["prompt", "negative", "size", "seed"],
+    "required": ["prompt"],
     "seedMode": "random"
   },
   {
     "mode": "T2V",
-    "inputs": [
-      "prompt",
-      "negative",
-      "size",
-      "duration",
-      "seed"
-    ],
-    "required": [
-      "prompt"
-    ],
+    "inputs": ["prompt", "negative", "size", "duration", "seed"],
+    "required": ["prompt"],
     "seedMode": "random"
   },
   {
     "mode": "I2V",
-    "inputs": [
-      "prompt",
-      "negative",
-      "first-frame",
-      "last-frame",
-      "size",
-      "duration",
-      "seed"
-    ],
-    "required": [
-      "prompt"
-    ],
+    "inputs": ["prompt", "negative", "first-frame", "last-frame", "size", "duration", "seed"],
+    "required": ["prompt"],
     "seedMode": "random"
   },
   {
     "mode": "TI2V",
-    "inputs": [
-      "prompt",
-      "negative",
-      "first-frame",
-      "size",
-      "duration",
-      "seed"
-    ],
-    "required": [
-      "prompt"
-    ],
+    "inputs": ["prompt", "negative", "first-frame", "size", "duration", "seed"],
+    "required": ["prompt"],
     "seedMode": "random"
   },
   {
     "mode": "FLF2V",
-    "inputs": [
-      "prompt",
-      "negative",
-      "first-frame",
-      "last-frame",
-      "size",
-      "duration",
-      "seed"
-    ],
-    "required": [
-      "prompt",
-      "first-frame",
-      "last-frame"
-    ],
+    "inputs": ["prompt", "negative", "first-frame", "last-frame", "size", "duration", "seed"],
+    "required": ["prompt", "first-frame", "last-frame"],
     "seedMode": "random"
   },
   {
     "mode": "FMF2V",
-    "inputs": [
-      "prompt",
-      "negative",
-      "first-frame",
-      "last-frame",
-      "size",
-      "duration",
-      "seed"
-    ],
-    "required": [
-      "prompt",
-      "first-frame",
-      "last-frame"
-    ],
+    "inputs": ["prompt", "negative", "first-frame", "last-frame", "size", "duration", "seed"],
+    "required": ["prompt", "first-frame", "last-frame"],
     "seedMode": "random"
   },
   {
     "mode": "R2V",
-    "inputs": [
-      "prompt",
-      "negative",
-      "reference-image",
-      "size",
-      "duration",
-      "seed"
-    ],
-    "required": [
-      "prompt",
-      "reference-image"
-    ],
+    "inputs": ["prompt", "negative", "reference-image", "size", "duration", "seed"],
+    "required": ["prompt", "reference-image"],
     "seedMode": "random"
   },
   {
     "mode": "T2VA",
-    "inputs": [
-      "prompt",
-      "negative",
-      "size",
-      "duration",
-      "seed"
-    ],
-    "required": [
-      "prompt"
-    ],
+    "inputs": ["prompt", "negative", "size", "duration", "seed"],
+    "required": ["prompt"],
     "seedMode": "random"
   },
   {
     "mode": "FLF2VA",
-    "inputs": [
-      "prompt",
-      "negative",
-      "first-frame",
-      "last-frame",
-      "size",
-      "duration",
-      "seed"
-    ],
-    "required": [
-      "prompt",
-      "first-frame",
-      "last-frame"
-    ],
+    "inputs": ["prompt", "negative", "first-frame", "last-frame", "size", "duration", "seed"],
+    "required": ["prompt", "first-frame", "last-frame"],
     "seedMode": "random"
   },
   {
     "mode": "R2VA",
-    "inputs": [
-      "prompt",
-      "negative",
-      "reference-image",
-      "size",
-      "duration",
-      "seed"
-    ],
-    "required": [
-      "prompt"
-    ],
+    "inputs": ["prompt", "negative", "reference-image", "size", "duration", "seed"],
+    "required": ["prompt"],
     "seedMode": "random"
   },
   {
     "mode": "S2V",
-    "inputs": [
-      "prompt",
-      "negative",
-      "first-frame",
-      "size",
-      "duration",
-      "seed"
-    ],
-    "required": [
-      "prompt"
-    ],
+    "inputs": ["prompt", "negative", "first-frame", "size", "duration", "seed"],
+    "required": ["prompt"],
     "seedMode": "random"
   },
   {
     "mode": "IA2V",
-    "inputs": [
-      "prompt",
-      "negative",
-      "first-frame",
-      "size",
-      "duration",
-      "seed"
-    ],
-    "required": [
-      "prompt"
-    ],
+    "inputs": ["prompt", "negative", "first-frame", "size", "duration", "seed"],
+    "required": ["prompt"],
     "seedMode": "random"
   },
   {
     "mode": "A2V",
-    "inputs": [
-      "prompt",
-      "negative",
-      "size",
-      "duration",
-      "seed"
-    ],
-    "required": [
-      "prompt"
-    ],
+    "inputs": ["prompt", "negative", "size", "duration", "seed"],
+    "required": ["prompt"],
     "seedMode": "random"
   },
   {
     "mode": "T2A",
-    "inputs": [
-      "prompt",
-      "negative",
-      "seed"
-    ],
-    "required": [
-      "prompt"
-    ],
+    "inputs": ["prompt", "negative", "seed"],
+    "required": ["prompt"],
     "seedMode": "random"
   },
   {
     "mode": "T2M",
-    "inputs": [
-      "prompt",
-      "negative",
-      "seed"
-    ],
-    "required": [
-      "prompt"
-    ],
+    "inputs": ["prompt", "negative", "seed"],
+    "required": ["prompt"],
     "seedMode": "random"
   },
   {
     "mode": "T2S",
-    "inputs": [
-      "prompt",
-      "negative",
-      "seed"
-    ],
-    "required": [
-      "prompt"
-    ],
+    "inputs": ["prompt", "negative", "seed"],
+    "required": ["prompt"],
     "seedMode": "random"
   }
 ]

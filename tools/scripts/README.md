@@ -10,16 +10,16 @@
 
 入口与逻辑**同名不同目录**，改动时别改错文件：
 
-| 入口（`tools/<分类>/`）               | 逻辑（本目录）                  |
-| ------------------------------------- | ------------------------------- |
-| `build/build-all.ps1`                 | `build-all.ps1`                 |
-| `build/build-launcher.ps1`            | `build-launcher.ps1`            |
-| `build/build-launcher-dev.ps1`        | `build-launcher-dev.ps1`        |
-| `build/build-launcher-standalone.ps1` | `build-launcher-standalone.ps1` |
-| `build/build-standalone.ps1`          | `build-standalone.ps1`          |
-| `build/build-tauri-release.ps1`       | `build-tauri-release.ps1`       |
-| `build/rebuild-static.ps1`            | `rebuild-static.ps1`            |
-| `shadcn-registry/start-shadcn-registry.ps1` | `start-shadcn-registry.ps1` |
+| 入口（`tools/<分类>/`）                     | 逻辑（本目录）                  |
+| ------------------------------------------- | ------------------------------- |
+| `build/build-all.ps1`                       | `build-all.ps1`                 |
+| `build/build-launcher.ps1`                  | `build-launcher.ps1`            |
+| `build/build-launcher-dev.ps1`              | `build-launcher-dev.ps1`        |
+| `build/build-launcher-standalone.ps1`       | `build-launcher-standalone.ps1` |
+| `build/build-standalone.ps1`                | `build-standalone.ps1`          |
+| `build/build-tauri-release.ps1`             | `build-tauri-release.ps1`       |
+| `build/rebuild-static.ps1`                  | `rebuild-static.ps1`            |
+| `shadcn-registry/start-shadcn-registry.ps1` | `start-shadcn-registry.ps1`     |
 
 ## 公共库
 

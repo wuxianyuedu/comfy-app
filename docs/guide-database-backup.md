@@ -22,9 +22,9 @@ DATABASE_URL="file:./db.sqlite"
 
 解析规则：相对路径以**进程 CWD**（即项目根目录）为锚点。因此实际文件位置：
 
-| 运行方式 | 数据库实际路径 |
-|---|---|
-| `pnpm dev`（开发） | `<项目根>/db.sqlite` |
+| 运行方式             | 数据库实际路径                                     |
+| -------------------- | -------------------------------------------------- |
+| `pnpm dev`（开发）   | `<项目根>/db.sqlite`                               |
 | Tauri 打包版（生产） | `<res_dir>/db.sqlite`（由壳的 `current_dir` 决定） |
 
 SQLite 在 WAL 模式下会产生两个辅助文件：
@@ -103,18 +103,22 @@ pnpm db:backup
 1. **关闭本机的应用**（Tauri 窗口 + dev server 终端，确保无进程持有 DB）。
 
 2. **备份当前数据库**（以防需要回退）——应用已经关上了，两种都行：
+
    ```bash
    pnpm db:backup   # 推荐：产物自带 integrity_check，且落在 data/backups/ 里按份轮转
    copy db.sqlite db-before-migration.sqlite   # 关干净之后的手工档
    ```
 
 3. **删除本机 WAL/SHM 辅助文件**（如果存在）：
+
    ```bash
    del db.sqlite-wal db.sqlite-shm
    ```
+
    这些是运行时产物，不应跨机器携带——不同机器的 WAL 页状态不兼容。
 
 4. **将对方的 `db.sqlite` 复制过来**，放到项目根目录（覆盖旧的）：
+
    ```bash
    copy \\other-pc\shared\db.sqlite .\db.sqlite
    ```
@@ -139,6 +143,7 @@ pnpm db:backup
 
   **结论**：主库备份/迁移只需要 `db.sqlite` 一个文件；但**解密钥匙
   `data/llm-secret.key` 必须与它成对迁移**，否则远端 API Key 全部解不开（见上面第 5 步）。
+
 - **版本兼容**：如果对方的 schema 比你本地代码新（多了列/表），启动时
   `heal-db` 会自动补列；如果对方 schema 比你旧，drizzle-kit push 会
   建新表/索引，不会删已有数据。
@@ -224,9 +229,7 @@ const src = new DatabaseSync("db.sqlite", { readOnly: true });
 const dst = new DatabaseSync("db-recovered.sqlite");
 
 dst.exec("BEGIN");
-for (const t of src
-  .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table'")
-  .all()) {
+for (const t of src.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table'").all()) {
   try {
     const rows = src.prepare(`SELECT * FROM "${t.name}"`).all();
     if (t.sql) dst.exec(t.sql);
@@ -261,6 +264,7 @@ node -e "const {DatabaseSync}=require('node:sqlite'); const db=new DatabaseSync(
   **先看清 SKIP 了哪些**，再决定要不要用这份产物覆盖。
 - 这份产物**不校验业务完整性**（外键、`session` 与 `AUTH_SECRET` 的配对都要人看一眼），
   它只保证「SQLite 读得动」。
+
 1. 确认产物可用后，关掉应用，用 `db-recovered.sqlite` 替换 `db.sqlite`（连同 §3.1 第 3 步
    删掉 `-wal` / `-shm`）。
 2. 启动应用（schema 自愈会补齐缺失结构）。
@@ -346,14 +350,14 @@ Get-CimInstance Win32_Process |
 
 ## 6. 快速参考
 
-| 操作 | 命令/步骤 |
-|---|---|
-| 备份 | `pnpm db:backup`（不用停应用；落 `data/backups/`，留最近 3 份，自带 `integrity_check`） |
-| 恢复备份 | 设置页选那份 + 确认 → 重启应用（换文件发生在启动那一跳） |
-| 用别人的库 | 关应用 → 删本机 `-wal` `-shm` → 覆盖 `db.sqlite` → 开应用 |
-| WAL 损坏修复 | 关应用 → 删 `-wal` `-shm` → 开应用 |
-| 主库损坏抢救 | `node db-rescue.mjs` 见 §4.4（只读原库，写新库） |
-| 完整性检查 | `node -e "…node:sqlite…PRAGMA integrity_check"` 见 §4.2 |
-| 定位 dev server PID | `netstat -ano \| findstr :3100 \| findstr LISTENING` |
-| 终止进程树 | `node scripts/reap-process.mjs <PID> --force` |
-| 按项目路径找所有进程 | PowerShell `Get-CimInstance` 见 §5.4 |
+| 操作                 | 命令/步骤                                                                               |
+| -------------------- | --------------------------------------------------------------------------------------- |
+| 备份                 | `pnpm db:backup`（不用停应用；落 `data/backups/`，留最近 3 份，自带 `integrity_check`） |
+| 恢复备份             | 设置页选那份 + 确认 → 重启应用（换文件发生在启动那一跳）                                |
+| 用别人的库           | 关应用 → 删本机 `-wal` `-shm` → 覆盖 `db.sqlite` → 开应用                               |
+| WAL 损坏修复         | 关应用 → 删 `-wal` `-shm` → 开应用                                                      |
+| 主库损坏抢救         | `node db-rescue.mjs` 见 §4.4（只读原库，写新库）                                        |
+| 完整性检查           | `node -e "…node:sqlite…PRAGMA integrity_check"` 见 §4.2                                 |
+| 定位 dev server PID  | `netstat -ano \| findstr :3100 \| findstr LISTENING`                                    |
+| 终止进程树           | `node scripts/reap-process.mjs <PID> --force`                                           |
+| 按项目路径找所有进程 | PowerShell `Get-CimInstance` 见 §5.4                                                    |

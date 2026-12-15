@@ -1,1323 +1,1387 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Comfy APP 正在启动</title>
-  <style>
-    :root {
-      --bg: #0A0A0F;
-      --surface: #12101C;
-      --border: rgba(255, 255, 255, 0.08);
-      --violet: #7C5CFC;
-      --violet-dim: rgba(124, 92, 252, 0.25);
-      --text: #E5E5E7;
-      --muted: #9CA3AF;
-      --dim: #6B7280;
-      --error: #EF4444;
-      --radius: 16px;
-    }
-    * { box-sizing: border-box; }
-    /* 窗口即内容：启动页窗口按内容尺寸开（见 src-tauri/src/lib.rs 的
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Comfy APP 正在启动</title>
+    <style>
+      :root {
+        --bg: #0a0a0f;
+        --surface: #12101c;
+        --border: rgba(255, 255, 255, 0.08);
+        --violet: #7c5cfc;
+        --violet-dim: rgba(124, 92, 252, 0.25);
+        --text: #e5e5e7;
+        --muted: #9ca3af;
+        --dim: #6b7280;
+        --error: #ef4444;
+        --radius: 16px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      /* 窗口即内容：启动页窗口按内容尺寸开（见 src-tauri/src/lib.rs 的
        SPLASH_WINDOW_SIZE），所以这里不再要求「居中一张卡片」，而是让面板
        铺满整个窗口，四周只留一点内边距——窗口边缘就是内容边缘，屏幕上
        不出现任何空白区域。 */
-    html, body {
-      margin: 0;
-      height: 100%;
-      background: radial-gradient(1200px 600px at 20% -10%, rgba(124, 92, 252, 0.12), transparent),
-                  radial-gradient(1000px 500px at 90% 110%, rgba(255, 92, 168, 0.08), transparent),
-                  var(--bg);
-      color: var(--text);
-      font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
-      overflow: hidden;
-      user-select: none;
-    }
-    /* 面板是唯一的子元素，纵向撑满窗口：日志展开时由日志面板吃掉剩余高度，
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background:
+          radial-gradient(1200px 600px at 20% -10%, rgba(124, 92, 252, 0.12), transparent),
+          radial-gradient(1000px 500px at 90% 110%, rgba(255, 92, 168, 0.08), transparent),
+          var(--bg);
+        color: var(--text);
+        font-family:
+          "PingFang SC",
+          "Microsoft YaHei",
+          "Noto Sans SC",
+          system-ui,
+          -apple-system,
+          sans-serif;
+        overflow: hidden;
+        user-select: none;
+      }
+      /* 面板是唯一的子元素，纵向撑满窗口：日志展开时由日志面板吃掉剩余高度，
        收起时内容在上、下方不留空白带（窗口高度本来就按内容给）。 */
-    .card {
-      display: flex;
-      flex-direction: column;
-      height: 100vh;
-      width: 100%;
-      padding: 14px 16px 12px;
-      background: #151320;
-    }
-    /* 标题行：品牌 + 窗口按钮（最小化 / 关闭）。
+      .card {
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        width: 100%;
+        padding: 14px 16px 12px;
+        background: #151320;
+      }
+      /* 标题行：品牌 + 窗口按钮（最小化 / 关闭）。
        窗口本身关了原生装饰（decorations: false），系统标题栏与那三个按钮
        都不再存在，这两个按钮就是启动期唯一的最小化 / 关闭入口。
        「哪块能拖」由页面脚本显式接管（见 startSplashDrag）：落点不在交互件
        上就调 startDragging()。交互件这里同时用 -webkit-app-region: no-drag
        标出来，与脚本判据同源（与主窗口自定义标题行同一套约定）。 */
-    .titlebar {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin: 0 0 10px;
-    }
-    .brand {
-      font-size: 17px;
-      font-weight: 700;
-      color: var(--violet);
-      margin: 0;
-      letter-spacing: -0.02em;
-    }
-    .subtitle {
-      font-size: 12px;
-      color: var(--muted);
-      margin: 0;
-      flex: 1;
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .win-buttons {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
-      -webkit-app-region: no-drag;
-    }
-    .win-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 26px;
-      height: 26px;
-      padding: 0;
-      border: none;
-      border-radius: 6px;
-      background: transparent;
-      color: var(--muted);
-      cursor: pointer;
-      font-family: inherit;
-    }
-    .win-btn:hover {
-      background: rgba(255, 255, 255, 0.08);
-      color: var(--text);
-    }
-    .win-btn.danger:hover {
-      background: var(--error);
-      color: #fff;
-    }
-    .stale-banner {
-      display: none;
-      margin: 0 0 10px;
-      /* 提示是多行的（诊断 + 修复命令），必须按换行原样渲染：
+      .titlebar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0 0 10px;
+      }
+      .brand {
+        font-size: 17px;
+        font-weight: 700;
+        color: var(--violet);
+        margin: 0;
+        letter-spacing: -0.02em;
+      }
+      .subtitle {
+        font-size: 12px;
+        color: var(--muted);
+        margin: 0;
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .win-buttons {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+        -webkit-app-region: no-drag;
+      }
+      .win-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 26px;
+        height: 26px;
+        padding: 0;
+        border: none;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--muted);
+        cursor: pointer;
+        font-family: inherit;
+      }
+      .win-btn:hover {
+        background: rgba(255, 255, 255, 0.08);
+        color: var(--text);
+      }
+      .win-btn.danger:hover {
+        background: var(--error);
+        color: #fff;
+      }
+      .stale-banner {
+        display: none;
+        margin: 0 0 10px;
+        /* 提示是多行的（诊断 + 修复命令），必须按换行原样渲染：
          压成一行会把「先做什么」挤没，而这正是用户此刻唯一能照着做的东西。 */
-      white-space: pre-wrap;
-      /* 诊断文案允许选中复制（拖拽判定见 startSplashDrag 的 data-no-drag），
+        white-space: pre-wrap;
+        /* 诊断文案允许选中复制（拖拽判定见 startSplashDrag 的 data-no-drag），
          光标给 text 提示「这里能选」，与整窗拖拽区区分开。 */
-      user-select: text;
-      cursor: text;
-      padding: 8px 10px;
-      border: 1px solid rgba(245, 180, 60, 0.35);
-      background: rgba(245, 180, 60, 0.1);
-      border-radius: 8px;
-      font-size: 12px;
-      line-height: 1.6;
-      color: #F5C07A;
-      word-break: break-word;
-    }
-    .meta {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      font-size: 12px;
-      color: var(--dim);
-      margin-bottom: 8px;
-      flex-shrink: 0;
-    }
-    .phase {
-      color: var(--muted);
-      font-weight: 500;
-    }
-    .message {
-      font-size: 12px;
-      line-height: 1.5;
-      color: var(--dim);
-      min-height: 34px;
-      word-break: break-word;
-      flex-shrink: 0;
-      /* 消息区常放诊断文案（项目根、状态文件路径等），要能选中复制发给协作者；
+        user-select: text;
+        cursor: text;
+        padding: 8px 10px;
+        border: 1px solid rgba(245, 180, 60, 0.35);
+        background: rgba(245, 180, 60, 0.1);
+        border-radius: 8px;
+        font-size: 12px;
+        line-height: 1.6;
+        color: #f5c07a;
+        word-break: break-word;
+      }
+      .meta {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        font-size: 12px;
+        color: var(--dim);
+        margin-bottom: 8px;
+        flex-shrink: 0;
+      }
+      .phase {
+        color: var(--muted);
+        font-weight: 500;
+      }
+      .message {
+        font-size: 12px;
+        line-height: 1.5;
+        color: var(--dim);
+        min-height: 34px;
+        word-break: break-word;
+        flex-shrink: 0;
+        /* 消息区常放诊断文案（项目根、状态文件路径等），要能选中复制发给协作者；
          它因此不参与整窗拖拽（data-no-drag，见 startSplashDrag）。 */
-      user-select: text;
-      cursor: text;
-    }
-    .message.error {
-      color: var(--error);
-    }
-    /* 服务端动态（ISSUE #4431）：等待就绪的窗口期里，把服务进程自己刚说过的
+        user-select: text;
+        cursor: text;
+      }
+      .message.error {
+        color: var(--error);
+      }
+      /* 服务端动态（ISSUE #4431）：等待就绪的窗口期里，把服务进程自己刚说过的
        那句有信息量的输出（Next 横幅 / ✓ Ready / ComfyUI 拉起进度 / 编译与报错）
        摆到进度文案下面——「等待服务就绪 12.7s（进行中）」不再是一句空话。
        数据来自壳命令 get_server_activity（只读一份 Next 日志尾，可常驻轮询）；
        取不到读数（服务还没输出）或壳过旧（命令不存在）时整行收起，不摆空话。 */
-    .server-activity {
-      display: none;
-      font-size: 11px;
-      line-height: 1.5;
-      color: var(--muted);
-      margin: 0 0 6px;
-      flex-shrink: 0;
-      /* 内容是服务日志的原行，可能带路径——允许选中复制（与消息区同一档）；
+      .server-activity {
+        display: none;
+        font-size: 11px;
+        line-height: 1.5;
+        color: var(--muted);
+        margin: 0 0 6px;
+        flex-shrink: 0;
+        /* 内容是服务日志的原行，可能带路径——允许选中复制（与消息区同一档）；
          文本现场不参与整窗拖拽（data-no-drag，见 startSplashDrag 的判定口径）。 */
-      user-select: text;
-      cursor: text;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      /* 贴住窗口底边：紧凑档内容变矮后（#4588 撤掉逐段耗时条），自由高度
+        user-select: text;
+        cursor: text;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        /* 贴住窗口底边：紧凑档内容变矮后（#4588 撤掉逐段耗时条），自由高度
          吸收在正文与页脚之间，窗口下方不留空白带。展开日志时日志面板
          （flex:1）吃掉自由高度，这里的 auto margin 归零、由 padding-top
          保持与正文的间距。 */
-      margin-top: auto;
-      padding-top: 12px;
-      font-size: 11px;
-      color: var(--dim);
-      flex-shrink: 0;
-    }
-    .elapsed {
-      font-variant-numeric: tabular-nums;
-    }
-    .log-toggle {
-      -webkit-app-region: no-drag;
-      background: transparent;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      color: var(--muted);
-      border-radius: 8px;
-      padding: 4px 10px;
-      font-size: 11px;
-      cursor: pointer;
-      font-family: inherit;
-    }
-    .log-toggle:hover {
-      color: var(--text);
-      border-color: rgba(255, 255, 255, 0.3);
-    }
-    /* 日志面板吃掉剩余高度（不再写死 320px）：展开时窗口同步放大
+        margin-top: auto;
+        padding-top: 12px;
+        font-size: 11px;
+        color: var(--dim);
+        flex-shrink: 0;
+      }
+      .elapsed {
+        font-variant-numeric: tabular-nums;
+      }
+      .log-toggle {
+        -webkit-app-region: no-drag;
+        background: transparent;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        color: var(--muted);
+        border-radius: 8px;
+        padding: 4px 10px;
+        font-size: 11px;
+        cursor: pointer;
+        font-family: inherit;
+      }
+      .log-toggle:hover {
+        color: var(--text);
+        border-color: rgba(255, 255, 255, 0.3);
+      }
+      /* 日志面板吃掉剩余高度（不再写死 320px）：展开时窗口同步放大
        （set_splash_compact(false)），面板随窗口长高，单行日志一次能看到
        更多行；窗口被用户拉大时也不会在面板下方留空白。 */
-    /* 外层：**不回滚**，只为「回到最新」按钮提供定位上下文，并把剩余高度
+      /* 外层：**不回滚**，只为「回到最新」按钮提供定位上下文，并把剩余高度
        分给里面的滚动容器。按钮若直接挂在滚动容器里，它会随日志内容一起滚
        上去——右下角是它唯一有用的位置，所以定位上下文必须在外层。
        **水平方向也不滚**（overflow: hidden）：超宽日志那一级横滚只发生在
        正文上（见下面 .log-scroll 与 pre 的分工），面板这一级只负责把它收到
        自己的底边——否则横条会长在日志文字的最末一行下面，而不是窗口底部。 */
-    .log-panel {
-      display: none;
-      /* 日志面板里要能选中复制现场（见 pre 的 user-select: text）。
+      .log-panel {
+        display: none;
+        /* 日志面板里要能选中复制现场（见 pre 的 user-select: text）。
          「不参与拖拽」由元素上的 data-no-drag 保证（startSplashDrag 的判定
          口径）——单靠 -webkit-app-region 并不可靠：页面脚本的 startDragging
          是真正的拖拽入口，它不看 CSS 的 app-region。 */
-      -webkit-app-region: no-drag;
-      margin-top: 12px;
-      background: #0B0A12;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 10px;
-      flex: 1 1 auto;
-      min-height: 0;
-      position: relative;
-      /* 面板是「标签栏 + 滚动容器」两段：标签栏固定高度，日志吃掉剩下的；
+        -webkit-app-region: no-drag;
+        margin-top: 12px;
+        background: #0b0a12;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 10px;
+        flex: 1 1 auto;
+        min-height: 0;
+        position: relative;
+        /* 面板是「标签栏 + 滚动容器」两段：标签栏固定高度，日志吃掉剩下的；
          这里不再写死高度，窗口放大多少就多显示多少行。 */
-      flex-direction: column;
-    }
-    /* 切到某一屏时由脚本打开（display: flex）——保持上一行的列布局。 */
-    .log-panel[data-open="true"] { display: flex; }
-    /* 按份切换的标签栏（ISSUE #6084）：「全部」+ 每份日志各一条按钮。
+        flex-direction: column;
+      }
+      /* 切到某一屏时由脚本打开（display: flex）——保持上一行的列布局。 */
+      .log-panel[data-open="true"] {
+        display: flex;
+      }
+      /* 按份切换的标签栏（ISSUE #6084）：「全部」+ 每份日志各一条按钮。
        份数由段头里的 `[#id]` 数出来，页面不自己编 id —— 没落地的那一份
        不会凭空长出一条按钮。 */
-    .log-tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      padding: 8px 12px 0;
-      flex-shrink: 0;
-    }
-    .log-tab {
-      -webkit-app-region: no-drag;
-      background: transparent;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      color: var(--muted);
-      border-radius: 7px;
-      padding: 3px 9px;
-      font-size: 11px;
-      font-family: inherit;
-      cursor: pointer;
-    }
-    .log-tab:hover {
-      color: var(--text);
-      border-color: rgba(255, 255, 255, 0.3);
-    }
-    /* 选中的那一屏：品牌色描边 + 正文色，一眼看得出「现在看的是哪一份」。 */
-    .log-tab[aria-selected="true"] {
-      color: var(--text);
-      border-color: var(--violet);
-      background: rgba(124, 92, 252, 0.16);
-    }
-    /* 滚动容器：纵向滚动发生在这一级（贴底判据读的也是它）。高度由 flex
+      .log-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 8px 12px 0;
+        flex-shrink: 0;
+      }
+      .log-tab {
+        -webkit-app-region: no-drag;
+        background: transparent;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        color: var(--muted);
+        border-radius: 7px;
+        padding: 3px 9px;
+        font-size: 11px;
+        font-family: inherit;
+        cursor: pointer;
+      }
+      .log-tab:hover {
+        color: var(--text);
+        border-color: rgba(255, 255, 255, 0.3);
+      }
+      /* 选中的那一屏：品牌色描边 + 正文色，一眼看得出「现在看的是哪一份」。 */
+      .log-tab[aria-selected="true"] {
+        color: var(--text);
+        border-color: var(--violet);
+        background: rgba(124, 92, 252, 0.16);
+      }
+      /* 滚动容器：纵向滚动发生在这一级（贴底判据读的也是它）。高度由 flex
        给足（面板列布局的剩余空间）；上下内边距在这里，左右内边距交给 pre
        —— 横向滚动条属于内容区，它得贴着面板底边横贯整行，不能被内边距缩进
        成「文字末尾下面那一小条」。 */
-    .log-scroll {
-      flex: 1 1 auto;
-      min-height: 0;
-      padding: 10px 0;
-      overflow-y: auto;
-      /* 纵向滚动发生在这一级、横向发生在里面的 pre 上（两个方向各归一层）：
+      .log-scroll {
+        flex: 1 1 auto;
+        min-height: 0;
+        padding: 10px 0;
+        overflow-y: auto;
+        /* 纵向滚动发生在这一级、横向发生在里面的 pre 上（两个方向各归一层）：
        这一级横向不滚，超宽的那几行才不会把整块日志推出窗口右缘。 */
-      overflow-x: hidden;
-    }
-    .log-panel pre {
-      margin: 0;
-      font-family: Consolas, "Courier New", monospace;
-      font-size: 11px;
-      line-height: 1.5;
-      color: var(--muted);
-      /* 一行一条日志：不折行、超宽横向滚动。让每一行都完整地待在一行里，
+        overflow-x: hidden;
+      }
+      .log-panel pre {
+        margin: 0;
+        font-family: Consolas, "Courier New", monospace;
+        font-size: 11px;
+        line-height: 1.5;
+        color: var(--muted);
+        /* 一行一条日志：不折行、超宽横向滚动。让每一行都完整地待在一行里，
          读日志才是「扫一眼」；折行的日志会让人分不清哪一行的尾巴接到了哪儿。
          横条挂在这一层：它占满内容区宽度、紧贴面板底边，而不是缩在内边距里
          跟着文字的最后一行走（那正是「滚动条停在文字下方」那一次的样子）。 */
-      white-space: pre;
-      overflow-x: auto;
-      padding: 0 12px;
-      /* 日志内容允许选中复制，便于把启动卡住的现场发给协作者 */
-      user-select: text;
-      cursor: text;
-    }
-    /* 日志按级别着色（ISSUE #4328）：服务报错时红、警告琥珀、成功绿，
+        white-space: pre;
+        overflow-x: auto;
+        padding: 0 12px;
+        /* 日志内容允许选中复制，便于把启动卡住的现场发给协作者 */
+        user-select: text;
+        cursor: text;
+      }
+      /* 日志按级别着色（ISSUE #4328）：服务报错时红、警告琥珀、成功绿，
        一眼可辨——服务错误了不再「看起来不明显」。判据在 logLineClass：
        级别取自行首方括号（编排器与壳两种行形）或 Next 的 ⚠/⨯/✓ 记号，
        认不出保持默认色；这里只放颜色，不放判据。 */
-    .log-panel pre .lv-error { color: #F87171; }
-    .log-panel pre .lv-warn { color: #F5C07A; }
-    .log-panel pre .lv-ok { color: #4ADE80; }
-    .log-panel pre .lv-step { color: #7DD3FC; }
-    /* 段头（「─ 启动编排日志 …─」）用品牌色弱化成结构线，不与级别色混。 */
-    .log-panel pre .log-section { color: var(--violet); opacity: 0.9; }
-    /* 「回到最新」：用户上翻看历史后，刷新不再把他拽回底部（见 renderLog）。
+      .log-panel pre .lv-error {
+        color: #f87171;
+      }
+      .log-panel pre .lv-warn {
+        color: #f5c07a;
+      }
+      .log-panel pre .lv-ok {
+        color: #4ade80;
+      }
+      .log-panel pre .lv-step {
+        color: #7dd3fc;
+      }
+      /* 段头（「─ 启动编排日志 …─」）用品牌色弱化成结构线，不与级别色混。 */
+      .log-panel pre .log-section {
+        color: var(--violet);
+        opacity: 0.9;
+      }
+      /* 「回到最新」：用户上翻看历史后，刷新不再把他拽回底部（见 renderLog）。
        但「不自动滚」不能等于「不知道有新内容」——硬规则 4 要求降级路径有
        用户可见出口，所以贴底暂停时把这个按钮浮在面板右下角，点它回到最新。
        常驻占位用 hidden 档而不是条件挂载：面板是 flex 列，节点增删会让 pre
        的可用高度跳一下，正好落在用户正在读的那一行上。 */
-    .log-latest {
-      position: absolute;
-      right: 20px;
-      bottom: 20px;
-      display: none;
-      align-items: center;
-      gap: 6px;
-      background: var(--violet);
-      color: #fff;
-      border: 0;
-      border-radius: 8px;
-      padding: 5px 10px;
-      font-size: 11px;
-      font-family: inherit;
-      cursor: pointer;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
-    }
-    .log-latest[data-visible="true"] { display: inline-flex; }
-    .log-latest:hover { background: #8B6DFF; }
-    .spinner {
-      display: inline-block;
-      width: 10px;
-      height: 10px;
-      border: 1.5px solid rgba(124, 92, 252, 0.3);
-      border-top-color: var(--violet);
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-      margin-right: 6px;
-      vertical-align: middle;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <div class="titlebar">
-      <h1 class="brand">Comfy APP</h1>
-      <p class="subtitle" id="subtitle">正在启动桌面应用…</p>
-      <div class="win-buttons">
-        <button
-          class="win-btn"
-          id="btn-minimize"
-          type="button"
-          title="最小化"
-          aria-label="最小化"
-          data-win-action="minimize"
-          onclick="window.__splashWinAction && window.__splashWinAction('minimize')"
-        >
-          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-            <path d="M2 6h8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" />
-          </svg>
-        </button>
-        <button
-          class="win-btn danger"
-          id="btn-close"
-          type="button"
-          title="关闭"
-          aria-label="关闭"
-          data-win-action="close"
-          onclick="window.__splashWinAction && window.__splashWinAction('close')"
-        >
-          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-            <path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" />
-          </svg>
-        </button>
-      </div>
-    </div>
-    <div class="stale-banner" id="stale-banner" data-no-drag></div>
-    <div class="meta">
-      <span class="phase" id="phase"><span class="spinner"></span>初始化</span>
-    </div>
-    <div class="message" id="message" data-no-drag>启动器正在初始化…</div>
-    <div class="server-activity" id="server-activity" data-no-drag></div>
-    <div class="footer">
-      <button class="log-toggle" id="log-btn" type="button">查看日志</button>
-      <span class="elapsed" id="elapsed">00:00</span>
-    </div>
-    <div class="log-panel" id="log-panel" data-no-drag>
-      <div class="log-tabs" id="log-tabs" role="tablist" aria-label="日志分类"></div>
-      <div class="log-scroll" id="log-scroll">
-        <pre id="log-pre"></pre>
-      </div>
-      <button class="log-latest" id="log-latest" type="button"
-              data-visible="false">↓ 回到最新</button>
-    </div>
-  </div>
-
-  <script>
-    const $ = (id) => document.getElementById(id);
-    const phaseEl = $('phase');
-    const messageEl = $('message');
-    const elapsedEl = $('elapsed');
-    const logBtn = $('log-btn');
-    const logPanel = $('log-panel');
-    const logScroll = $('log-scroll');
-    const logLatest = $('log-latest');
-    const logPre = $('log-pre');
-    const logTabs = $('log-tabs');
-
-    const PHASE_LABELS = {
-      initial: '初始化',
-      'port-check': '检查端口占用',
-      'port-ready': '端口已就绪',
-      cache: '处理编译缓存',
-      'job-object': '创建进程容器',
-      'dev-server-starting': '启动本地服务',
-      'tauri-compiling': '编译桌面壳',
-      'tauri-shell-started': '桌面壳已启动',
-      'dev-server-ready': '服务已就绪',
-      ready: '启动完成',
-      error: '启动失败',
-      timeout: '仍在启动',
-      // 交换窗口失败、壳正在重导航（ISSUE #4328）：服务本身已就绪（/api/health
-      // 200），但应用页面没加载出来。单独一档，别把它画成「服务已就绪」。
-      'app-page-stalled': '页面加载失败（重试中）',
-      // 壳自编排（ISSUE #784）后新增的三档：壳自己会在「编排器还没写状态」的
-      // 窗口期写一份 fallback 快照（见 src/lib/shell/launch-diagnostics.ts），
-      // 状态文件真读不到时 Rust 侧回 no-status-file。标签给全，页面才不会把
-      // 这几档显示成裸的英文 phase 名。
-      'shell-boot': '桌面壳已启动',
-      'shell-prepare': '准备启动环境',
-      'shell-orchestrating': '拉起本地服务',
-      'no-status-file': '等待状态文件',
-    };
-
-    function fmtTime(sec) {
-      const m = Math.floor(sec / 60).toString().padStart(2, '0');
-      const s = Math.floor(sec % 60).toString().padStart(2, '0');
-      return `${m}:${s}`;
-    }
-
-    // 原始 IPC 调用：命令返回 Err 时抛错。invoke 封装会吞掉错误返回 null，
-    // 而导航失败时上层需要区分「失败」（继续轮询重试）与「无数据」。
-    async function invokeRaw(cmd, args) {
-      if (window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke) {
-        return await window.__TAURI__.core.invoke(cmd, args || {});
+      .log-latest {
+        position: absolute;
+        right: 20px;
+        bottom: 20px;
+        display: none;
+        align-items: center;
+        gap: 6px;
+        background: var(--violet);
+        color: #fff;
+        border: 0;
+        border-radius: 8px;
+        padding: 5px 10px;
+        font-size: 11px;
+        font-family: inherit;
+        cursor: pointer;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
       }
-      throw new Error('tauri ipc unavailable');
-    }
-
-    async function invoke(cmd, args) {
-      try {
-        return await invokeRaw(cmd, args);
-      } catch (e) {
-        console.warn('tauri invoke failed:', e);
+      .log-latest[data-visible="true"] {
+        display: inline-flex;
       }
-      return null;
-    }
-
-    // ── 窗口按钮（最小化 / 关闭）与尺寸档位 ──
-    // 启动页窗口关了原生装饰（decorations: false），系统标题栏连同它的
-    // 最小化 / 关闭按钮都不存在，这两个按钮就是启动期唯一的窗口出口。
-    //
-    // 三条互补的调用路径，任一条能成就成（见 docs/standards/07-日志系统.md §7.18.7）：
-    //   ① 脚本就绪后在此绑定监听 —— 常规路径；
-    //   ② 按钮内联 onclick 调 window.__splashWinAction —— 脚本还没跑到绑定、
-    //      或监听器被别的东西清掉时的兜底；两条路走同一个入口 performWinAction，
-    //      因此不会重复触发；
-    //   ③ 应用自建命令 win_minimize / win_close（壳侧直接操作窗口）——
-    //      Tauri window API 抛错或全局对象不可得时的最后一条。
-    // 三条都不可用时消息区给出可见提示（不再「点了没反应」）。
-    // 紧凑档尺寸：**只**在壳命令 set_splash_compact 调不动（壳过旧 / 纯 Web）
-    // 时的兜底值，与壳侧 SPLASH_WINDOW_SIZE 同值。正常路径下尺寸一律由壳算，
-    // 页面不参与（见 applyCompact）。紧凑档只摆「标题 + 阶段 + 消息 + 服务端
-    // 动态 + 页脚（查看日志 / 耗时）」五件（#4588：逐段耗时条撤出启动页，
-    // 耗时分解在应用内「查看日志」里看）；高度按这份内容的实际占位给足
-    // （#4638：300 时页脚上方留出约 120px 空白带，收到 200 贴合内容）。
-    const COMPACT_SIZE = { width: 560, height: 200 };
-    const subtitleEl = $('subtitle');
-
-    /** 正在执行的窗口动作（'' 表示空闲）——onclick 与监听两条路的去重。 */
-    let winActionPending = '';
-    /** 提示定时器：连续点击不叠出多个。 */
-    let winActionNoticeTimer = 0;
-
-    /** 在消息区给出可见提示（借 8 秒后把进度文案还回去）。 */
-    function noticeWindowAction(text) {
-      if (!messageEl) return;
-      clearTimeout(winActionNoticeTimer);
-      const previous = messageEl.dataset.progressText ?? messageEl.textContent ?? '';
-      messageEl.dataset.progressText = previous;
-      messageEl.textContent = text;
-      winActionNoticeTimer = setTimeout(() => {
-        if (messageEl.dataset.progressText !== undefined) {
-          messageEl.textContent = messageEl.dataset.progressText;
-          delete messageEl.dataset.progressText;
+      .log-latest:hover {
+        background: #8b6dff;
+      }
+      .spinner {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border: 1.5px solid rgba(124, 92, 252, 0.3);
+        border-top-color: var(--violet);
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+        margin-right: 6px;
+        vertical-align: middle;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
         }
-      }, 8000);
-    }
-
-    /**
-     * 取当前启动页窗口。
-     * 优先 `getCurrentWindow()`；老版本全局对象里没有它时用
-     * `getCurrentWebviewWindow()` 兜底；都不可得时返回 null（走壳命令路径）。
-     */
-    function currentWindow() {
-      const api = window.__TAURI__ && window.__TAURI__.window;
-      if (!api) return null;
-      try {
-        if (typeof api.getCurrentWindow === 'function') return api.getCurrentWindow();
-        if (typeof api.getCurrentWebviewWindow === 'function') return api.getCurrentWebviewWindow();
-      } catch (e) {
-        console.warn('resolve current window failed:', e);
       }
-      return null;
-    }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="titlebar">
+        <h1 class="brand">Comfy APP</h1>
+        <p class="subtitle" id="subtitle">正在启动桌面应用…</p>
+        <div class="win-buttons">
+          <button
+            class="win-btn"
+            id="btn-minimize"
+            type="button"
+            title="最小化"
+            aria-label="最小化"
+            data-win-action="minimize"
+            onclick="window.__splashWinAction && window.__splashWinAction('minimize')"
+          >
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M2 6h8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" />
+            </svg>
+          </button>
+          <button
+            class="win-btn danger"
+            id="btn-close"
+            type="button"
+            title="关闭"
+            aria-label="关闭"
+            data-win-action="close"
+            onclick="window.__splashWinAction && window.__splashWinAction('close')"
+          >
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+              <path
+                d="M3 3l6 6M9 3l-6 6"
+                stroke="currentColor"
+                stroke-width="1.2"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="stale-banner" id="stale-banner" data-no-drag></div>
+      <div class="meta">
+        <span class="phase" id="phase"><span class="spinner"></span>初始化</span>
+      </div>
+      <div class="message" id="message" data-no-drag>启动器正在初始化…</div>
+      <div class="server-activity" id="server-activity" data-no-drag></div>
+      <div class="footer">
+        <button class="log-toggle" id="log-btn" type="button">查看日志</button>
+        <span class="elapsed" id="elapsed">00:00</span>
+      </div>
+      <div class="log-panel" id="log-panel" data-no-drag>
+        <div class="log-tabs" id="log-tabs" role="tablist" aria-label="日志分类"></div>
+        <div class="log-scroll" id="log-scroll">
+          <pre id="log-pre"></pre>
+        </div>
+        <button class="log-latest" id="log-latest" type="button" data-visible="false">
+          ↓ 回到最新
+        </button>
+      </div>
+    </div>
 
-    /** 真正执行一次窗口动作：成功返回 true。 */
-    async function runWindowAction(action) {
-      const win = currentWindow();
-      if (win) {
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const phaseEl = $("phase");
+      const messageEl = $("message");
+      const elapsedEl = $("elapsed");
+      const logBtn = $("log-btn");
+      const logPanel = $("log-panel");
+      const logScroll = $("log-scroll");
+      const logLatest = $("log-latest");
+      const logPre = $("log-pre");
+      const logTabs = $("log-tabs");
+
+      const PHASE_LABELS = {
+        initial: "初始化",
+        "port-check": "检查端口占用",
+        "port-ready": "端口已就绪",
+        cache: "处理编译缓存",
+        "job-object": "创建进程容器",
+        "dev-server-starting": "启动本地服务",
+        "tauri-compiling": "编译桌面壳",
+        "tauri-shell-started": "桌面壳已启动",
+        "dev-server-ready": "服务已就绪",
+        ready: "启动完成",
+        error: "启动失败",
+        timeout: "仍在启动",
+        // 交换窗口失败、壳正在重导航（ISSUE #4328）：服务本身已就绪（/api/health
+        // 200），但应用页面没加载出来。单独一档，别把它画成「服务已就绪」。
+        "app-page-stalled": "页面加载失败（重试中）",
+        // 壳自编排（ISSUE #784）后新增的三档：壳自己会在「编排器还没写状态」的
+        // 窗口期写一份 fallback 快照（见 src/lib/shell/launch-diagnostics.ts），
+        // 状态文件真读不到时 Rust 侧回 no-status-file。标签给全，页面才不会把
+        // 这几档显示成裸的英文 phase 名。
+        "shell-boot": "桌面壳已启动",
+        "shell-prepare": "准备启动环境",
+        "shell-orchestrating": "拉起本地服务",
+        "no-status-file": "等待状态文件",
+      };
+
+      function fmtTime(sec) {
+        const m = Math.floor(sec / 60)
+          .toString()
+          .padStart(2, "0");
+        const s = Math.floor(sec % 60)
+          .toString()
+          .padStart(2, "0");
+        return `${m}:${s}`;
+      }
+
+      // 原始 IPC 调用：命令返回 Err 时抛错。invoke 封装会吞掉错误返回 null，
+      // 而导航失败时上层需要区分「失败」（继续轮询重试）与「无数据」。
+      async function invokeRaw(cmd, args) {
+        if (window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke) {
+          return await window.__TAURI__.core.invoke(cmd, args || {});
+        }
+        throw new Error("tauri ipc unavailable");
+      }
+
+      async function invoke(cmd, args) {
         try {
-          if (action === 'close') await win.close();
-          else await win.minimize();
-          return true;
+          return await invokeRaw(cmd, args);
         } catch (e) {
-          console.warn('window ' + action + ' via api failed:', e);
+          console.warn("tauri invoke failed:", e);
         }
+        return null;
       }
-      // 壳命令兜底：命令没注册（壳过期）或失败都算未完成。
-      const fallback = action === 'close' ? 'win_close' : 'win_minimize';
-      try {
-        await invokeRaw(fallback);
-        return true;
-      } catch (e) {
-        console.warn('window ' + action + ' via ' + fallback + ' failed:', e);
-      }
-      return false;
-    }
 
-    /** 按钮的唯一入口（监听与内联 onclick 都走到这里，重复调用自动去重）。 */
-    async function performWinAction(action) {
-      if (winActionPending === action) return;
-      winActionPending = action;
-      try {
-        const done = await runWindowAction(action);
-        if (!done) {
-          noticeWindowAction(
-            action === 'close'
-              ? '关闭失败：当前壳缺少窗口命令，请更新（重编壳 / 重新打包启动器）'
-              : '最小化失败：当前壳缺少窗口命令，请更新（重编壳 / 重新打包启动器）',
-          );
+      // ── 窗口按钮（最小化 / 关闭）与尺寸档位 ──
+      // 启动页窗口关了原生装饰（decorations: false），系统标题栏连同它的
+      // 最小化 / 关闭按钮都不存在，这两个按钮就是启动期唯一的窗口出口。
+      //
+      // 三条互补的调用路径，任一条能成就成（见 docs/standards/07-日志系统.md §7.18.7）：
+      //   ① 脚本就绪后在此绑定监听 —— 常规路径；
+      //   ② 按钮内联 onclick 调 window.__splashWinAction —— 脚本还没跑到绑定、
+      //      或监听器被别的东西清掉时的兜底；两条路走同一个入口 performWinAction，
+      //      因此不会重复触发；
+      //   ③ 应用自建命令 win_minimize / win_close（壳侧直接操作窗口）——
+      //      Tauri window API 抛错或全局对象不可得时的最后一条。
+      // 三条都不可用时消息区给出可见提示（不再「点了没反应」）。
+      // 紧凑档尺寸：**只**在壳命令 set_splash_compact 调不动（壳过旧 / 纯 Web）
+      // 时的兜底值，与壳侧 SPLASH_WINDOW_SIZE 同值。正常路径下尺寸一律由壳算，
+      // 页面不参与（见 applyCompact）。紧凑档只摆「标题 + 阶段 + 消息 + 服务端
+      // 动态 + 页脚（查看日志 / 耗时）」五件（#4588：逐段耗时条撤出启动页，
+      // 耗时分解在应用内「查看日志」里看）；高度按这份内容的实际占位给足
+      // （#4638：300 时页脚上方留出约 120px 空白带，收到 200 贴合内容）。
+      const COMPACT_SIZE = { width: 560, height: 200 };
+      const subtitleEl = $("subtitle");
+
+      /** 正在执行的窗口动作（'' 表示空闲）——onclick 与监听两条路的去重。 */
+      let winActionPending = "";
+      /** 提示定时器：连续点击不叠出多个。 */
+      let winActionNoticeTimer = 0;
+
+      /** 在消息区给出可见提示（借 8 秒后把进度文案还回去）。 */
+      function noticeWindowAction(text) {
+        if (!messageEl) return;
+        clearTimeout(winActionNoticeTimer);
+        const previous = messageEl.dataset.progressText ?? messageEl.textContent ?? "";
+        messageEl.dataset.progressText = previous;
+        messageEl.textContent = text;
+        winActionNoticeTimer = setTimeout(() => {
+          if (messageEl.dataset.progressText !== undefined) {
+            messageEl.textContent = messageEl.dataset.progressText;
+            delete messageEl.dataset.progressText;
+          }
+        }, 8000);
+      }
+
+      /**
+       * 取当前启动页窗口。
+       * 优先 `getCurrentWindow()`；老版本全局对象里没有它时用
+       * `getCurrentWebviewWindow()` 兜底；都不可得时返回 null（走壳命令路径）。
+       */
+      function currentWindow() {
+        const api = window.__TAURI__ && window.__TAURI__.window;
+        if (!api) return null;
+        try {
+          if (typeof api.getCurrentWindow === "function") return api.getCurrentWindow();
+          if (typeof api.getCurrentWebviewWindow === "function")
+            return api.getCurrentWebviewWindow();
+        } catch (e) {
+          console.warn("resolve current window failed:", e);
         }
-      } finally {
-        winActionPending = '';
+        return null;
       }
-    }
 
-    // 兜底路径②的落点：先挂上，任何时刻点击都有响应。
-    window.__splashWinAction = (action) => {
-      void performWinAction(action === 'close' ? 'close' : 'minimize');
-    };
-
-    // 兜底路径①：正常的事件监听（与内联 onclick 同入口，不会执行两次）。
-    const minBtn = $('btn-minimize');
-    const closeBtn = $('btn-close');
-    if (minBtn) minBtn.addEventListener('click', () => void performWinAction('minimize'));
-    if (closeBtn) closeBtn.addEventListener('click', () => void performWinAction('close'));
-
-    // ── 拖动窗口 ──
-    // 窗口关了原生装饰（decorations: false），系统标题栏连同它的拖拽区一起消失，
-    // 「能拖」只能由页面自己给。此前只有 .titlebar 一条是拖拽区——十几像素高、
-    // 右侧还被按钮占掉，按到窗口其余任何地方都不动，用户看到的就是「拖不动」。
-    //
-    // 现在改由这条脚本统一接管：按主键且落点不在交互件上，就调 startDragging()，
-    // 于是整窗（含面板内边距）都能拖。为什么不用 CSS -webkit-app-region: drag：
-    // 非客户区判定在各 WebView 引擎上并不一致（主窗正是因此走的
-    // window-controls-client 里的同款 startDragging 调用），显式调用是一条唯一
-    // 判据，也才好把「哪块能拖」与下面那条 ACL 权限绑在一起。
-    //
-    // 第二个成因是权限：启动页来自内嵌本地源，而 core:default **不含**
-    // allow-start-dragging —— 未授权时拖拽会被 ACL 静默拒绝，页面看起来完全正常，
-    // 就是按住不动。权限声明在 capabilities/splash.json（与主窗同一条）。
-    //
-    // 判定口径与主窗口 title-bar-derive 的 isDragRegionTarget 一致：
-    // 落点落在 button/a/input/textarea/select/[data-no-drag] 上就不拖。
-    // data-no-drag 同时标在三类**文本现场**上（消息区 / 陈旧壳横幅 / 日志面板）：
-    // 这些地方常放着用户要复制给协作者的路径与诊断，按住想选中时若还触发
-    // startDragging，选择永远拖成窗口移动——文本复制优先于「整窗哪里都能拖」。
-    const INTERACTIVE_SELECTOR = 'button, a, input, textarea, select, [data-no-drag]';
-
-    /** 按住窗口任意非交互区域即开始拖动。 */
-    async function startSplashDrag(event) {
-      const target = event && event.target;
-      if (target && typeof target.closest === 'function' && target.closest(INTERACTIVE_SELECTOR)) {
-        return;
-      }
-      const win = currentWindow();
-      if (!win || typeof win.startDragging !== 'function') {
-        // 壳过期（老壳没有 window API）时给出可见提示，而不是静默「拖不动」。
-        noticeWindowAction('拖动失败：当前壳缺少窗口命令，请更新（重编壳 / 重新打包启动器）');
-        return;
-      }
-      try {
-        await win.startDragging();
-      } catch (e) {
-        console.warn('startDragging failed:', e);
-        noticeWindowAction('拖动失败：当前壳缺少窗口命令，请更新（重编壳 / 重新打包启动器）');
-      }
-    }
-
-    // pointerdown 只在主键时接管（右键 / 中键不拖窗口）。
-    document.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
-      void startSplashDrag(e);
-    });
-
-    // 「壳命令是否就位」不做启动期探测：invoke 命令就是真的执行（调 win_minimize
-    // 会真的把窗口最小化），启动页会一出现就自己缩进任务栏。壳是否过期由用户
-    // 真正点按钮时的三条互补路径判断，全部失败时消息区已给出可见提示。
-
-    /** 把窗口调到与内容匹配的档位（展开日志变宽变高，收起回到紧凑）。
-     *
-     * 尺寸由壳按与建窗同一份常量计算（含显示器上限），页面只把「紧凑 / 展开」
-     * 告诉壳。页面侧的 setSize + center **只在壳命令失败时**兜底走一次——
-     * 正常路径上再调一轮就是「开窗后闪一下、位置小幅挪动」的来源：壳建窗时
-     * 已按同档尺寸居中过，两条路径各自取整与 DPI 换算存在毫厘差，两次居中
-     * 叠在一起就是肉眼可见的一跳。 */
-    async function applyCompact(compact) {
-      subtitleEl.textContent = compact ? '正在启动桌面应用…' : '正在启动桌面应用…（展开日志）';
-      let handled = false;
-      try {
-        await invokeRaw('set_splash_compact', { compact });
-        handled = true;
-      } catch (e) {
-        console.warn('set_splash_compact failed, fall back to page-side resize:', e);
-      }
-      if (handled || !compact) return;
-      // 兜底（壳没接住时）：窗口状态插件不记忆 splash，回落档位以
-      // COMPACT_SIZE 为准，避免「收起后仍是宽窗」的空白。
-      const win = currentWindow();
-      const api = window.__TAURI__ && window.__TAURI__.window;
-      if (win && api && api.LogicalSize) {
-        void win
-          .setSize(new api.LogicalSize(COMPACT_SIZE.width, COMPACT_SIZE.height))
-          .then(() => win.center())
-          .catch((e) => console.warn('restore splash size failed:', e));
-      }
-    }
-
-    async function fetchStatus() {
-      try {
-        const data = await invoke('get_launch_status');
-        if (data) return typeof data === 'string' ? JSON.parse(data) : data;
-      } catch (e) {
-        // 首次启动时 Rust command 可能尚未注册，静默重试
-      }
-      return null;
-    }
-
-    // ── 服务端动态（ISSUE #4431）──
-    // 「等待服务就绪」是启动里最长的一段，此前画面上只有一句「进行中」。
-    // 服务进程自己的输出才是「此刻在做什么」的答案：壳命令 get_server_activity
-    // 从本次运行最新的 Next 日志尾里挑出最近一条有信息量的行（健康探活的访问
-    // 日志与 ComfyUI 拉起期的逐拍轮询这类高频噪声行不算，判据在壳侧），这里
-    // 常驻轮询把它摆到进度文案下面。每 1s 一拍（tick 的每 4 轮）：命令只读
-    // 一份 8KB 日志尾，成本可控。取不到读数（服务还没输出）整行收起；
-    // 壳过旧（命令未注册）这一行整体退场，不逐轮重试。
-    const serverActivityEl = $('server-activity');
-    let serverActivityRetired = false;
-    let serverActivityLast = null;
-
-    function renderServerActivity(line) {
-      if (line === serverActivityLast) return;
-      serverActivityLast = line;
-      if (!serverActivityEl) return;
-      if (line === '') {
-        serverActivityEl.style.display = 'none';
-        serverActivityEl.textContent = '';
-        return;
-      }
-      serverActivityEl.textContent = `服务端：${line}`;
-      serverActivityEl.style.display = 'block';
-    }
-
-    async function fetchServerActivity() {
-      if (serverActivityRetired) return;
-      try {
-        const data = await invokeRaw('get_server_activity');
-        renderServerActivity(typeof data === 'string' ? data.trim() : '');
-      } catch (e) {
-        serverActivityRetired = true;
-        renderServerActivity('');
-      }
-    }
-
-    // 解析出需要探测的真实应用 URL：优先 Rust 状态 > launch-status.json > 兜底 dev URL
-    async function resolveAppUrl() {
-      try {
-        const url = await invoke('get_app_url');
-        if (url) return url;
-      } catch (e) {}
-      try {
-        const status = await fetchStatus();
-        if (status && status.app_url) return status.app_url;
-      } catch (e) {}
-      return 'http://127.0.0.1:3000/';
-    }
-
-    // 探测后端是否「真正就绪」：打 /api/health（权威就绪端点），且要求可读的 2xx。
-    // 为什么不再探 appUrl（应用页面路由）、也不再用 no-cors HEAD 兜底：
-    //   · 「Turbopack 会话级路由失效」时页面路由仍回 200、只有 /api/* 404，探页面
-    //     会把半死会话判成就绪、导航进一个数据永远加载不出的页面（正是自退事故的
-    //     前奏）；/api/health 只有服务与数据层都就绪才回 200，是权威判据。
-    //   · no-cors 的响应是 opaque，读不到状态码，404 也不会让 fetch 抛错——等于
-    //     「端口一应答就算就绪」，是过早导航的根因。health 端点已放行 CORS，
-    //     cors GET 能读到真实状态码。
-    async function probeBackend(appUrl) {
-      let healthUrl;
-      try {
-        const u = new URL(appUrl);
-        healthUrl = `${u.protocol}//${u.host}/api/health`;
-      } catch (e) {
-        healthUrl = appUrl;
-      }
-      try {
-        const r = await fetch(healthUrl, {
-          method: 'GET',
-          cache: 'no-store',
-          mode: 'cors',
-        });
-        return r.ok; // 仅 2xx 算就绪；404/5xx/连不上一律继续等
-      } catch (e) {
-        return false;
-      }
-    }
-
-    // 进度只进不退（完成态 ✓ 不回退）：launcher 写状态文件与 splash 自身探测是
-    // 两条并行的更新来源，探测成功瞬间状态文件里可能还是旧文案（下秒才刷新），
-    // 若直接覆盖会来回跳。错误态不受此限制：失败提示必须始终能透出，避免被高
-    // 进度挡住。
-    let maxProgress = 0;
-    /* 壳的常驻快照轮（`fallback: true`）里进度恒为 0：那**不是**「退回起点」，
-     * 而是「这一刻还没有权威进度」。可它写盘比编排器更晚（壳在起编排器之后才
-     * 把快照推进到 shell-orchestrating），于是轮询到它时 0.3 会被 0 顶掉 ——
-     * 「启动本地服务」退回「拉起本地服务」、已亮的完成态退回转圈，看起来像
-     * 启动自己重来了一遍（ISSUE #784 手验反馈）。因此这一轮只更新文案，进度
-     * 取两者较大值：快照永远不许让进度倒退。 */
-    let updateFromShellFallback = false;
-
-    function updateUI(progress, phase, message, error, elapsed) {
-      let raw = Math.max(0, Math.min(1, progress || 0));
-      if (updateFromShellFallback && !error) raw = Math.max(raw, maxProgress);
-      if (raw < maxProgress && !error) return;
-      maxProgress = raw;
-      const pct = Math.round(raw * 100);
-
-      const label = PHASE_LABELS[phase] || phase || '启动中';
-      phaseEl.innerHTML = pct >= 100
-        ? '✓ ' + label
-        : '<span class="spinner"></span>' + label;
-
-      // 消息区正被「窗口按钮失败」提示占用时不要被轮询顶掉：那句提示是
-      // 用户「点了没反应」时唯一的解释（8 秒后自动交还进度文案）。
-      if (messageEl.dataset.progressText === undefined) {
-        messageEl.textContent = message || '';
-        messageEl.classList.toggle('error', !!error);
-      } else {
-        messageEl.dataset.progressText = message || '';
-      }
-      elapsedEl.textContent = fmtTime(elapsed || 0);
-    }
-
-    // ── 日志面板：展示 dev-launcher 编排日志尾部（Rust 命令 get_launch_log 提供）──
-    let logVisible = false;
-    let logTimer = null;
-    let logFailCount = 0;
-
-    /** 离底多少像素内仍算「还在跟随」——与全库唯一那处定义同值
-     * （`src/components/ui/use-scroll-follow.ts` 的 `NEAR_BOTTOM_PX`）。
-     * 启动页是**编译期内嵌的独立页面**，import 不到那份 TS，只能复述这个数字；
-     * 改一处务必改两处。小于它就退出跟随：用户上滚一点不该立刻掉出跟随态。 */
-    const NEAR_BOTTOM_PX = 32;
-
-    /** 贴底判据（纯函数，便于用例直接跑）：当前位置是不是还贴着底。
-     *
-     * 这是「用户有没有接管滚动」的**唯一**判据。启动页此前没有它——每轮
-     * 刷新（1.5s 一次）都无条件 `scrollTop = scrollHeight`，用户往上翻看
-     * 早期日志时每次轮询都被拽回底部，正是用户反馈的那条。
-     *
-     * 几何可能量不到（面板 display:none 时 clientHeight / scrollHeight 都是 0，
-     * 页面刚加载也可能都是 0）——那一档算「贴着底」，面板打开时才能落到底部，
-     * 否则展开日志永远停在顶部。 */
-    function isNearBottom(el, threshold) {
-      if (!el) return true;
-      const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
-      if (!Number.isFinite(distance)) return true;
-      return distance < threshold;
-    }
-
-    /** 是否跟随底部。用户上滚 → false（刷新不再动他的位置）；点「回到最新」
-     * 或自己滚回底部 → true。 */
-    let logFollow = true;
-
-    /** 把「贴底暂停 / 恢复」画到界面上。
-     *
-     * 暂停只是「不再自动滚」，不能等于「有新内容也不吭声」——硬规则 4：
-     * 降级路径必须有用户可见出口。按钮常驻在 DOM 里、只切 `data-visible`：
-     * 面板是 flex 列，节点增删会让 pre 的可用高度跳一下，正好落在用户
-     * 正在读的那一行上。 */
-    function renderLogFollow() {
-      logLatest.dataset.visible = logVisible && !logFollow ? 'true' : 'false';
-    }
-
-    /** 用户滚到哪就跟随到哪（滚动事件的唯一入口）。 */
-    function onLogScroll() {
-      const next = isNearBottom(logScroll, NEAR_BOTTOM_PX);
-      if (next === logFollow) return;
-      logFollow = next;
-      renderLogFollow();
-    }
-
-    /** 横向归零（超宽日志的「回到最新」那一跳）。
-     *
-     * 横滚发生在 pre 上、纵滚发生在 .log-scroll 上（两个方向各归一层，
-     * 横条因此贴在面板底边而不是日志文字的最后一行下面）。所以贴底要写
-     * 两处：只写外层的话，用户横着拖出去看过长行之后再点「回到最新」，
-     * 纵向到底了、横向还停在半截。 */
-    function resetLogScrollLeft() {
-      if (logPre) logPre.scrollLeft = 0;
-    }
-
-    /** 回到最新：立刻贴底并恢复跟随（「回到最新」按钮的唯一入口）。 */
-    function jumpLogToLatest() {
-      logFollow = true;
-      if (logScroll) logScroll.scrollTop = logScroll.scrollHeight;
-      resetLogScrollLeft();
-      renderLogFollow();
-    }
-
-    // ── 日志按级别着色（ISSUE #4328）──
-    // 面板混着四路来源：编排器（`[时刻] [级别] [runId][ns] 正文`）、壳
-    // （`[日期][时刻][级别][模块] 正文`）、壳侧链路（`[时刻] [级别] 正文`）
-    // 与 Next.js 原始输出（⚠ / ⨯ / ✓ 记号）。级别一律只从行首前 96 字符里认，
-    // 认不出保持默认色——着色是可读性增强，不改变任何一行内容。
-    const LOG_LEVEL_CLASS = {
-      ERROR: 'lv-error',
-      WARN: 'lv-warn',
-      OK: 'lv-ok',
-      STEP: 'lv-step',
-    };
-
-    function logLineClass(line) {
-      const head = line.slice(0, 96);
-      // 编排器的级别带定宽填充（`[INFO ]` / `[OK   ]`），壳的不带（`[INFO]`），
-      // 一个正则同时吃下两种行形。
-      const bracket = head.match(/\[(INFO|OK|STEP|WARN|ERROR)\s*\]/);
-      if (bracket) {
-        const level = bracket[1];
-        return level === 'INFO' ? '' : LOG_LEVEL_CLASS[level];
-      }
-      // 段头先于内容启发式：段名里出现「错误输出」这类字样时仍按结构线着色。
-      if (/^─.*─$/.test(line.trim())) return 'log-section';
-      if (head.startsWith('⚠')) return 'lv-warn';
-      if (head.startsWith('⨯') || head.startsWith('✗')) return 'lv-error';
-      if (head.startsWith('✓')) return 'lv-ok';
-      // Next 的编译错误行常不带级别括号（如「Ecmascript file had an error」），
-      // 行首窗口里出现独立的 error 一词按错误色处理。
-      if (/\berror\b/i.test(head)) return 'lv-error';
-      return '';
-    }
-
-    function renderLog(text) {
-      if (text === logPre.dataset.raw) return;
-      logPre.dataset.raw = text || '';
-      // 逐行包 span 着色：textContent 逐行赋值，不走 innerHTML，不引入
-      // HTML 解析面（日志内容里可能有用户数据拼出的 < 等字符）。
-      const frag = document.createDocumentFragment();
-      for (const line of (text || '').split('\n')) {
-        const span = document.createElement('span');
-        const cls = logLineClass(line);
-        if (cls) span.className = cls;
-        span.textContent = line + '\n';
-        frag.appendChild(span);
-      }
-      logPre.replaceChildren(frag);
-      /* 只在用户仍贴着底时贴底。他上翻看历史时就**一个字都不动**——位置被
-       * 覆盖等于把他正在读的那几行抽走，这正是本函数此前每 1.5s 干的事。 */
-      if (logFollow) logScroll.scrollTop = logScroll.scrollHeight;
-      renderLogFollow();
-    }
-
-    logScroll.addEventListener('scroll', onLogScroll);
-    logLatest.addEventListener('click', jumpLogToLatest);
-
-    // ── 按份切换：全部 / 每份日志单独一屏（ISSUE #6084）──
-    // 用户原话：「点击查看日志后，界面能不能加上几个切换按钮，每个日志单独一个
-    // 界面显示，还有一个全部按钮可看全部」。五份日志（编排 / 错误输出 / 壳 /
-    // 服务输出 / 壳侧编排链路）一直挤在同一屏里，报障时想说「我看的是哪一份」
-    // 只能靠段头那行字。
-    //
-    // 切分的唯一判据是段头里的 `[#id]`（壳侧 render_launch_log_section 写、
-    // 与 get_launch_log_section 的入参同一个 id）：页面**不解析标题文案**，
-    // 也不自己编 id —— 改一次段名就静默错一次的路不走。
-    const ALL_SECTION_ID = 'all';
-
-    /** 当前看的是哪一份（ALL_SECTION_ID = 全部一屏）。 */
-    let logSection = ALL_SECTION_ID;
-
-    /** 段头的机器可读锚点（与壳侧 section_id_of 同一条判据）。
-     *
-     * 段头长这样：`─ 标题 [#shell] ─` —— 后面还跟着收尾的 `─`，所以锚点不能靠
-     * 「整行以 `]` 结尾」去认（那样永远认不出来）。也**不**扫整行：正文里出现
-     * 一段带方括号的文本不该把一段日志切成两半，判断只看行首那一长串「─ 」。 */
-    const SECTION_HEADER_RE = /^─[^\n]*?\[#([^\]]*?)\]/;
-
-    function parseSectionId(line) {
-      const match = SECTION_HEADER_RE.exec(line.trimStart());
-      const id = match ? match[1].trim() : '';
-      return id === '' ? null : id;
-    }
-
-    /** 段头去掉 `[#id]` 之后给人看的标题。 */
-    function sectionLabel(header) {
-      const match = /^─([\s\S]*?)\[#/.exec(header.trimStart());
-      const title = match ? match[1] : header;
-      return title.replace(/^[─\s]+|[─\s]+$/g, '');
-    }
-
-    /** 整份文本 → 段清单（顺序即显示顺序）。
-     *
-     * 段头前的任何内容（面板自己写的「暂无日志 / 失败诊断 / 读不到日志的指路」）
-     * 不丢弃，挂在**第一段之前**作为一个无 id 的段：它是「此刻该看哪里」的说明，
-     * 单看某一份日志时反而最该留在屏幕上。
-     *
-     * 同一 id 出现两次时用 `#2` / `#3` 区分（壳侧已按一份一条生成，这一手只防
-     * 「同一份文件被写了两段」时按钮互相顶掉）。 */
-    function parseSections(text) {
-      const sections = [];
-      let current = null;
-      for (const line of (text || '').split('\n')) {
-        const id = parseSectionId(line);
-        if (id !== null) {
-          if (current) sections.push(current);
-          const used = new Set(sections.map((s) => s.id));
-          const unique = used.has(id) ? id + '#' + (sections.length + 1) : id;
-          current = { id: unique, label: sectionLabel(line), lines: [line] };
-          continue;
-        }
-        // 第一个段头之前的内容（面板自己写的「暂无日志 / 失败诊断 / 读不到
-        // 日志的指路」）收进一个无 id 的引导段：没有它，那段说明会被吞掉。
-        if (!current) current = { id: '', label: '', lines: [] };
-        current.lines.push(line);
-      }
-      if (current) sections.push(current);
-      // 全是空行的无 id 段没有意义（空的第一段会让「有内容」判据看不见日志）
-      return sections.filter((s) => s.id !== '' || s.lines.join('').trim() !== '');
-    }
-
-    /** 段清单 → 某一屏的正文（全部 = 原样，其余 = 那一段）。 */
-    function sectionText(sections, id) {
-      const picked = id === ALL_SECTION_ID ? sections : sections.filter((s) => s.id === id);
-      return picked.map((s) => s.lines.join('\n')).join('\n');
-    }
-
-    /** 只有一份日志时「全部」与它自己那一屏是同一屏 —— 这时不画按钮，
-     * 免得把「切了个寂寞」当成功能（读数仍落在全部那一档）。 */
-    function renderLogTabs(sections) {
-      const named = sections.filter((s) => s.id !== '');
-      const tabs = [ALL_SECTION_ID, ...named.map((s) => s.id)];
-      // 正在看的那一份这一轮没落地（日志还没写到文件）时回到全部，不留空屏。
-      if (!tabs.includes(logSection)) logSection = ALL_SECTION_ID;
-      const html = named.length < 2 ? '' : tabs
-        .map((id) => {
-          const label = id === ALL_SECTION_ID
-            ? '全部'
-            : (named.find((s) => s.id === id) || {}).label || id;
-          return (
-            '<button class="log-tab" type="button" role="tab" data-section="' +
-            escapeAttr(id) +
-            '" aria-selected="' +
-            (id === logSection ? 'true' : 'false') +
-            '">' +
-            escapeHtml(label) +
-            '</button>'
-          );
-        })
-        .join('');
-      // 段清单每轮都重建，但**内容没变就不重写 DOM**：重写会把焦点（键盘切到
-      // 按钮上的人）和按钮的悬停态一起抽走，而这每 1.5s 发生一次。
-      if (logTabs.dataset.html === html) return;
-      logTabs.dataset.html = html;
-      logTabs.innerHTML = html;
-    }
-
-    /** 标签按钮用的转义（段标题来自文件名，可能带 & < 等字符）。 */
-    function escapeHtml(text) {
-      return String(text)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    function escapeAttr(text) {
-      return escapeHtml(text).replace(/'/g, '&#39;');
-    }
-
-    /** 切到某一屏：只重画正文，不重取日志（手上这一份就是刚读到的内容）。
-     *
-     * 换屏 = 「看另一份的最新」：恢复跟随并落到底，与重新打开面板同一口径。
-     * 不恢复的话，上一屏上翻过的位置会让新的一屏一打开就停在半截。 */
-    function selectLogSection(id) {
-      if (id === logSection && !singleShot) return;
-      logSection = id;
-      const sections = parseSections(logRaw);
-      renderLogTabs(sections);
-      jumpLogToLatest();
-      if (id === ALL_SECTION_ID) {
-        // 回到「全部」：手上这份就是五段的全集，不必再读一遍。
-        singleShot = false;
-        renderLog(sectionText(sections, ALL_SECTION_ID));
-        return;
-      }
-      // 这一段此刻还没进过整读（刚落到磁盘的那一份）时正文留空，下一轮
-      // get_launch_log_section 直接把它填上——按钮本身已经切过去了。
-      singleShot = true;
-      renderLog(
-        sections.some((section) => section.id === id) ? sectionText(sections, id) : '',
-      );
-    }
-
-    logTabs.addEventListener('click', (event) => {
-      const button = event.target && event.target.closest ? event.target.closest('.log-tab') : null;
-      if (!button) return;
-      selectLogSection(button.dataset.section || ALL_SECTION_ID);
-    });
-
-    /** 把「读不到日志」翻译成「现在看哪里、下一步做什么」。
-     *
-     * 事实一律来自壳侧报告（`get_launch_status` 的 diagnostics：壳写下的路径
-     * 与项目根），不猜文件名 —— 手验反馈「启动读不到日志，启动状态文件也没有」
-     * 的根因就是旧提示把用户指去两份此刻恰好为空的文件（ISSUE #784）。
-     * 取不到报告（纯 Web / 壳过旧）才退回「重编壳」那一句。
-     */
-    async function emptyLogGuidance() {
-      const lines = ['（面板暂时读不到日志。）'];
-      const status = await fetchStatus();
-      const diag = (status && status.diagnostics) || null;
-      if (diag) {
-        lines.push('桌面壳已接手编排，但日志还没落地。现在按顺序看这几处：');
-        lines.push(`  1) 壳侧编排链路（壳自己写的，启动期最先有内容）：${diag.launchLog || '(未知)'}`);
-        lines.push(`  2) 壳日志（release）：${diag.shellLog || '(未知)'}`);
-        lines.push(`  3) 启动状态文件：${diag.statusFile || '(未知)'}`);
-        if (diag.projectRoot) lines.push(`项目根：${diag.projectRoot}`);
-        lines.push('编排器（dev-launcher.mjs）写自己那份日志之前，第 1 份就是唯一的现场。');
-        return lines.join('\n');
-      }
-      lines.push('状态里连诊断路径都没带（说明桌面壳过旧），请重编壳后重试：');
-      lines.push('  cd src-tauri && cargo build --release --features custom-protocol');
-      return lines.join('\n');
-    }
-
-    /** 「这次启动已经失败了」的诊断头。
-     *
-     * 编排器自己写的 `phase: error` 状态只带一句标题（`启动失败，见 log/`），
-     * 明细全在日志里；壳识别出自编排走不通时写的 `shellLaunchFailed` 更是
-     * **只有状态文件里有说明**——面板不把它带出来，用户就只能对着
-     * 「启动失败，见 log/」和一屏还没落地的路径干瞪眼（ISSUE #784 手验反馈）。
-     * 诊断内容一律取壳写下的字段，页面不自己拼路径。 */
-    function failureDiagnostics(status) {
-      const lines = ['（本次启动已经失败，下面就是现场。）'];
-      if (status && status.message) lines.push(status.message);
-      if (status && status.shellLaunchFailed) {
-        lines.push('（自编排没能起来：这一条不依赖日志文件，直接从启动状态里读出来的）');
-      }
-      const diag = (status && status.diagnostics) || null;
-      if (diag) {
-        lines.push('按顺序看这几处（存在哪份就先看哪份）：');
-        if (diag.projectRoot) lines.push(`项目根：${diag.projectRoot}`);
-        lines.push(`  1) 壳侧编排链路（壳自己写的，启动期最先有内容）：${diag.launchLog || '(未知)'}`);
-        lines.push(`  2) 壳日志（release）：${diag.shellLog || '(未知)'}`);
-        lines.push(`  3) 启动状态文件：${diag.statusFile || '(未知)'}`);
-      }
-      lines.push('诊断面板只读日志文件；日志还没落地时，上面这一份说明就是全部现场。');
-      return lines.join('\n');
-    }
-
-    /** 手上这一刻的整份面板文本（全部五段）。 */
-    let logRaw = '';
-    /** 这一轮的「全部」正文还没到手时，先只显示当前那一份（首帧不空屏）。 */
-    let singleShot = false;
-
-    /** 把一段文本摆到屏幕上（同时重画标签栏）。 */
-    function showLog(text) {
-      logRaw = text || '';
-      const sections = parseSections(logRaw);
-      renderLogTabs(sections);
-      renderLog(sectionText(sections, logSection));
-    }
-
-    async function fetchLog() {
-      /* 切到某一份之后，常驻轮询只读**那一份**（get_launch_log_section）：
-       * 面板每 1.5s 刷一次，而这一屏里另外四份一个字都看不到 —— 把五份日志尾
-       * 每轮全读一遍是白花 IO。手上没有那份文件时才退回整读一次。 */
-      const data = singleShot
-        ? await invoke('get_launch_log_section', { id: logSection })
-        : await invoke('get_launch_log');
-      if (typeof data === 'string' && data) {
-        logFailCount = 0;
-        if (singleShot) {
-          // 单份读数只重画正文：标签栏的词表来自整份文本，那一份手上有，
-          // 不该因为「这一轮只读了一段」就被收成一条「全部」。
-          renderLog(data);
-        } else {
-          showLog(data);
-        }
-      } else {
-        logFailCount++;
-        /* 连续拿不到日志要能区分三种成因，否则用户看到空面板不知道该做什么：
-         *   - **这次启动已经失败**（状态里 error / shellLaunchFailed）→ 先把
-         *     失败说明与诊断出口摆出来，别让人以为「再等等就好」（见
-         *     failureDiagnostics）；
-         *   - 日志确实还没产生（启动第一步卡住 / 编排器还没起）→ 给出壳写下的
-         *     诊断路径（emptyLogGuidance，判据是壳的报告而不是页面自己猜）；
-         *   - 壳版本过旧 / IPC 不可用（连路径都拿不到）→ 提示重编壳。 */
-        // 单份读数拿不到（这一份这一轮还没落地）时回到「全部」那一屏：
-        // 停在只有「回到最新」和一屏空白的界面上，比退回全部更难解释。
-        if (singleShot) {
-          singleShot = false;
-          logSection = ALL_SECTION_ID;
-          return fetchLog();
-        }
-        if (logFailCount === 4 && !logPre.dataset.raw) {
-          const status = await fetchStatus();
-          showLog(
-            status && (status.error || status.shellLaunchFailed)
-              ? failureDiagnostics(status)
-              : await emptyLogGuidance(),
-          );
-        }
-      }
-    }
-
-    /* 先预热一次：用户点开「查看日志」时面板立刻有内容，而不是空白几十毫秒。 */
-    fetchLog();
-
-    logBtn.addEventListener('click', () => {
-      logVisible = !logVisible;
-      logPanel.dataset.open = logVisible ? 'true' : 'false';
-      logBtn.textContent = logVisible ? '隐藏日志' : '查看日志';
-      // 窗口也跟着内容变：展开日志时窗口放大到「一屏放得下多少行日志」，
-      // 收起时回到紧凑尺寸——窗口始终与内容同尺寸，屏幕上不留空白区。
-      void applyCompact(!logVisible);
-      if (logVisible) {
-        /* 打开面板 = 用户此刻要看最新：恢复跟随并落到底部。
-         * 不清这个态的话，「上次关面板前上翻过」会让这次一打开就停在旧位置，
-         * 而他并没有在这轮里滚过。
-         *
-         * 重新打开一律回到「全部」并整读一次：标签栏的份数来自五段全集，
-         * 而上次关面板时可能停在某一份（甚至那一份这一轮已经不在）。 */
-        logSection = ALL_SECTION_ID;
-        singleShot = false;
-        jumpLogToLatest();
-        fetchLog();
-        // 1.5s：日志命令每轮要读多个文件尾部，800ms 的收益撑不起这个成本；
-        // 首帧 fetchLog 立即执行，展开日志时仍是即时可见。
-        logTimer = setInterval(fetchLog, 1500);
-      } else if (logTimer) {
-        clearInterval(logTimer);
-        logTimer = null;
-      }
-      renderLogFollow();
-    });
-
-    let navigating = false;
-    let ticks = 0;
-    let appUrl = null;
-
-    async function tick() {
-      if (navigating) return;
-      ticks++;
-      // 服务端动态每 1s 一拍（其余轮次只走 250ms 的状态轮询）。
-      if (ticks % 4 === 1) void fetchServerActivity();
-
-      /* 应用地址每轮向壳重取，不在第一轮锁死。
-       * standalone 形态下 sidecar 听的是**现挑的空闲端口**（`spawn_sidecar` 的
-       * pick_free_port），而它把地址写进壳状态的时机在建启动页**之后**：首帧轮询
-       * 抢在那次写入之前，一次性锁存就会永远拿着「按检出路径推导的默认端口」去探测
-       * 一个没人听的端口 —— 表现是服务其实早就好了（/api/health 200）而启动页停在
-       * 0%。壳侧那句「更新应用 URL，供启动页 ready 后导航」要的就是这条更新通道，
-       * 页面必须真的每轮都读它。 */
-      let shellUrl = '';
-      try {
-        shellUrl = await invoke('get_app_url');
-      } catch (e) {
-        // 壳的 command 尚未注册（页面比 setup 更早跑完）：下一轮再取
-      }
-      if (shellUrl) appUrl = shellUrl;
-      else if (!appUrl) appUrl = await resolveAppUrl();
-
-      // 1. 先尝试读取 launcher 写入的进度信息（如果有）
-      const status = await fetchStatus();
-      // 启动已经失败时，「再等等」不是出路：把面板打开摆到用户面前。
-      // 壳识别出自编排走不通时写的状态（`shellLaunchFailed`）可能只有一句标题
-      // （`启动失败，见 log/`），明细全在日志文件里；用户此刻唯一能做的动作就是
-      // 看日志（ISSUE #784 手验反馈：失败态下没有任何可见出口）。
-      if (status && (status.error || status.shellLaunchFailed) && !logVisible) {
-        logBtn.click();
-      }
-      if (status) {
-        // 这一轮是不是壳的快照（而非编排器的权威进度）——见 updateUI 上的说明。
-        updateFromShellFallback =
-          status.fallback === true || status.phase === 'no-status-file';
-        // 交换窗口失败、壳正在重导航（ISSUE #4328）：服务本身已就绪，但应用
-        // 页面没加载出来。把「服务已就绪，正在加载应用…」翻成可见的错误/重试
-        // 态——错误态不受进度只进不退限制；恢复后 navigateStalled 消失，
-        // 自动回到编排器的常规进度文案。
-        if (status.navigateStalled) {
-          // 进度钉在 95%：这是「就绪之后的页面交换没成功」，不是「启动完成」；
-          // 也不吃 status.progress 的 1.0 —— 那会让 ✓ 号画在失败文案前面。
-          updateUI(
-            0.95,
-            'app-page-stalled',
-            '应用页面加载失败，正在自动重试…（服务本身已就绪，原因见「查看日志」）',
-            true,
-            status.elapsed ?? Math.floor(ticks / 4),
-          );
-        } else {
-          updateUI(status.progress || 0, status.phase, status.message, status.error, status.elapsed);
-        }
-        // 壳过期提醒（dev-launcher 预检写入 launch-status.json 的 stale_shell）
-        // 常驻语义：一旦出现过就保持可见（window.staleShown 锁存），不再随
-        // 后续轮询反复显示/隐藏——状态文件里的 stale_shell 消失（如字段
-        // 被部分写入）也不闪没，直到本启动页生命周期结束。
-        const banner = document.getElementById('stale-banner');
-        if (banner) {
-          if (status.stale_shell) {
-            if (!window.staleShown) {
-              window.staleShown = true;
-              banner.textContent = '⚠ ' + String(status.stale_shell).replace(/\r\n?/g, '\n');
-            }
-            banner.style.display = 'block';
-          } else if (!window.staleShown) {
-            banner.style.display = 'none';
+      /** 真正执行一次窗口动作：成功返回 true。 */
+      async function runWindowAction(action) {
+        const win = currentWindow();
+        if (win) {
+          try {
+            if (action === "close") await win.close();
+            else await win.minimize();
+            return true;
+          } catch (e) {
+            console.warn("window " + action + " via api failed:", e);
           }
         }
-      } else {
-        // 读不到状态：下面那份是本页自己按时间推的假进度，同样不许被别的来源
-        // 顶退，所以标记清零。
-        updateFromShellFallback = false;
-        // 没有状态文件时显示等待动画，进度按时间平滑增长但不要满 100%
-        const secs = Math.floor(ticks / 4);
-        const fakeProgress = Math.min(0.9, ticks / 480); // 约 2 分钟到 90%
-        /* 久等而无进度时，把「怎么自查」写进同一条消息——启动页是用户此刻唯一
-         * 能看到的界面，只显示一个转圈的秒数等于让人干等（ISSUE #360）。
-         * 提示要指向**壳真实写下的路径**（diagnostics 由壳给出）：写死的
-         * run/launch-status.json 在项目根推不出来时指向一个不存在的位置，
-         * 用户照着找只会更困惑（ISSUE #784 手验反馈）。 */
-        const diag = (status && status.diagnostics) || null;
-        const hint =
-          secs > 90
-            ? `· 等待超过 90 秒，可点「查看日志」，或看启动状态文件 ${
-                (diag && diag.statusFile) || 'run/launch-status.json'
-              }`
-            : '· 可随时点「查看日志」看执行到哪一步';
-        updateUI(
-          fakeProgress,
-          'dev-server-starting',
-          `正在等待本地服务就绪：${appUrl}（已用 ${fmtTime(secs)}）${hint}`,
-          false,
-          secs,
-        );
+        // 壳命令兜底：命令没注册（壳过期）或失败都算未完成。
+        const fallback = action === "close" ? "win_close" : "win_minimize";
+        try {
+          await invokeRaw(fallback);
+          return true;
+        } catch (e) {
+          console.warn("window " + action + " via " + fallback + " failed:", e);
+        }
+        return false;
       }
 
-      // 2. 导航以启动器的权威就绪状态为准（`status.ready`）：启动器已在服务端
-      //    验过 /api/health 返回 200，且检测到陈旧路由表会先清缓存自愈，所以它
-      //    说「就绪」才是真就绪。只有拿不到启动器状态（纯 Web、无壳 IPC）时，
-      //    才退回自主探测 /api/health。两条都要求真就绪，杜绝「端口一应答就把
-      //    隐藏主窗导航进一个 /api/* 全 404、数据永远加载不出的半死页面」。
-      //    导航失败下个 tick 重试（3 秒节流，避免高频重复导航打断正在编译路由的
-      //    dev server）。
-      // 壳的常驻快照（`fallback: true` / `no-status-file`）**不是**权威进度：
-      // 它只回答「壳接手了、在等谁」，不回答「服务好了没」。就绪判据仍只有
-      // `status.ready === true`（编排器在服务端验过 /api/health）；快照则在
-      // 下面第二支里退回自主探测，由 /api/health 定夺。
-      const shellFallback =
-        !!status && (status.fallback === true || status.phase === 'no-status-file');
-      const authoritativeReady = !!(status && status.ready === true);
-      // 中间那一段「状态文件不在、但编排器还在起」的窗口期——自编排链路
-      //（双击壳，见 ISSUE #784）里壳自己刚把 dev-launcher 拉起来，它写第一份
-      // launch-status.json 之前有 1~2 秒空档——由自主探测补齐：状态文件不在
-      // 时探 /api/health，真就绪才导航。判据与「状态文件在」时同源（都要求
-      // 2xx），因此不会把半死会话放进来。
-      const shouldNavigate =
-        !status?.navigateStalled &&
-        (authoritativeReady || ((!status || shellFallback) && (await probeBackend(appUrl))));
-      // 交换失败重试期间（navigateStalled），重导航循环由壳自己跑
-      //（spawn_renavigate，探到可达后自行把主窗导航回去）：启动页不再重复
-      // invoke navigate_to_app（壳侧的一次性标记本来也会把它挡掉），只负责
-      // 把失败/重试态画在界面上。
-      if (shouldNavigate) {
-        navigating = true;
-        updateUI(0.95, 'dev-server-ready', '服务已就绪，正在加载应用…', false, Math.floor(ticks / 4));
-        setTimeout(() => { navigating = false; }, 3000);
+      /** 按钮的唯一入口（监听与内联 onclick 都走到这里，重复调用自动去重）。 */
+      async function performWinAction(action) {
+        if (winActionPending === action) return;
+        winActionPending = action;
         try {
-          await invokeRaw('navigate_to_app');
-        } catch (e) {
-          console.warn('navigate_to_app failed, will retry:', e);
+          const done = await runWindowAction(action);
+          if (!done) {
+            noticeWindowAction(
+              action === "close"
+                ? "关闭失败：当前壳缺少窗口命令，请更新（重编壳 / 重新打包启动器）"
+                : "最小化失败：当前壳缺少窗口命令，请更新（重编壳 / 重新打包启动器）",
+            );
+          }
+        } finally {
+          winActionPending = "";
         }
       }
-    }
 
-    // 开局**不再**重对齐窗口档位：壳建窗时（setup_splash_window）已按紧凑档
-    // 设好尺寸并居中，页面这里再调一轮 set_splash_compact / setSize 就是
-    // 「窗口弹出后闪一下、位置小幅挪动」的直接来源（两次居中的取整与 DPI
-    // 换算有毫厘差，叠加成肉眼可见的一跳）。窗口与内容的对齐只发生在真实的
-    // 档位切换——用户点「查看日志」展开 / 收起那一刻（applyCompact）。
-    // 用户把窗口拉大后重启的情境同样由壳在建窗时收口，页面无需补一次。
+      // 兜底路径②的落点：先挂上，任何时刻点击都有响应。
+      window.__splashWinAction = (action) => {
+        void performWinAction(action === "close" ? "close" : "minimize");
+      };
 
-    // 首次立即执行，随后每 250ms 轮询，保证启动页观感顺滑
-    tick();
-    setInterval(tick, 250);
-  </script>
-</body>
+      // 兜底路径①：正常的事件监听（与内联 onclick 同入口，不会执行两次）。
+      const minBtn = $("btn-minimize");
+      const closeBtn = $("btn-close");
+      if (minBtn) minBtn.addEventListener("click", () => void performWinAction("minimize"));
+      if (closeBtn) closeBtn.addEventListener("click", () => void performWinAction("close"));
+
+      // ── 拖动窗口 ──
+      // 窗口关了原生装饰（decorations: false），系统标题栏连同它的拖拽区一起消失，
+      // 「能拖」只能由页面自己给。此前只有 .titlebar 一条是拖拽区——十几像素高、
+      // 右侧还被按钮占掉，按到窗口其余任何地方都不动，用户看到的就是「拖不动」。
+      //
+      // 现在改由这条脚本统一接管：按主键且落点不在交互件上，就调 startDragging()，
+      // 于是整窗（含面板内边距）都能拖。为什么不用 CSS -webkit-app-region: drag：
+      // 非客户区判定在各 WebView 引擎上并不一致（主窗正是因此走的
+      // window-controls-client 里的同款 startDragging 调用），显式调用是一条唯一
+      // 判据，也才好把「哪块能拖」与下面那条 ACL 权限绑在一起。
+      //
+      // 第二个成因是权限：启动页来自内嵌本地源，而 core:default **不含**
+      // allow-start-dragging —— 未授权时拖拽会被 ACL 静默拒绝，页面看起来完全正常，
+      // 就是按住不动。权限声明在 capabilities/splash.json（与主窗同一条）。
+      //
+      // 判定口径与主窗口 title-bar-derive 的 isDragRegionTarget 一致：
+      // 落点落在 button/a/input/textarea/select/[data-no-drag] 上就不拖。
+      // data-no-drag 同时标在三类**文本现场**上（消息区 / 陈旧壳横幅 / 日志面板）：
+      // 这些地方常放着用户要复制给协作者的路径与诊断，按住想选中时若还触发
+      // startDragging，选择永远拖成窗口移动——文本复制优先于「整窗哪里都能拖」。
+      const INTERACTIVE_SELECTOR = "button, a, input, textarea, select, [data-no-drag]";
+
+      /** 按住窗口任意非交互区域即开始拖动。 */
+      async function startSplashDrag(event) {
+        const target = event && event.target;
+        if (
+          target &&
+          typeof target.closest === "function" &&
+          target.closest(INTERACTIVE_SELECTOR)
+        ) {
+          return;
+        }
+        const win = currentWindow();
+        if (!win || typeof win.startDragging !== "function") {
+          // 壳过期（老壳没有 window API）时给出可见提示，而不是静默「拖不动」。
+          noticeWindowAction("拖动失败：当前壳缺少窗口命令，请更新（重编壳 / 重新打包启动器）");
+          return;
+        }
+        try {
+          await win.startDragging();
+        } catch (e) {
+          console.warn("startDragging failed:", e);
+          noticeWindowAction("拖动失败：当前壳缺少窗口命令，请更新（重编壳 / 重新打包启动器）");
+        }
+      }
+
+      // pointerdown 只在主键时接管（右键 / 中键不拖窗口）。
+      document.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0) return;
+        void startSplashDrag(e);
+      });
+
+      // 「壳命令是否就位」不做启动期探测：invoke 命令就是真的执行（调 win_minimize
+      // 会真的把窗口最小化），启动页会一出现就自己缩进任务栏。壳是否过期由用户
+      // 真正点按钮时的三条互补路径判断，全部失败时消息区已给出可见提示。
+
+      /** 把窗口调到与内容匹配的档位（展开日志变宽变高，收起回到紧凑）。
+       *
+       * 尺寸由壳按与建窗同一份常量计算（含显示器上限），页面只把「紧凑 / 展开」
+       * 告诉壳。页面侧的 setSize + center **只在壳命令失败时**兜底走一次——
+       * 正常路径上再调一轮就是「开窗后闪一下、位置小幅挪动」的来源：壳建窗时
+       * 已按同档尺寸居中过，两条路径各自取整与 DPI 换算存在毫厘差，两次居中
+       * 叠在一起就是肉眼可见的一跳。 */
+      async function applyCompact(compact) {
+        subtitleEl.textContent = compact ? "正在启动桌面应用…" : "正在启动桌面应用…（展开日志）";
+        let handled = false;
+        try {
+          await invokeRaw("set_splash_compact", { compact });
+          handled = true;
+        } catch (e) {
+          console.warn("set_splash_compact failed, fall back to page-side resize:", e);
+        }
+        if (handled || !compact) return;
+        // 兜底（壳没接住时）：窗口状态插件不记忆 splash，回落档位以
+        // COMPACT_SIZE 为准，避免「收起后仍是宽窗」的空白。
+        const win = currentWindow();
+        const api = window.__TAURI__ && window.__TAURI__.window;
+        if (win && api && api.LogicalSize) {
+          void win
+            .setSize(new api.LogicalSize(COMPACT_SIZE.width, COMPACT_SIZE.height))
+            .then(() => win.center())
+            .catch((e) => console.warn("restore splash size failed:", e));
+        }
+      }
+
+      async function fetchStatus() {
+        try {
+          const data = await invoke("get_launch_status");
+          if (data) return typeof data === "string" ? JSON.parse(data) : data;
+        } catch (e) {
+          // 首次启动时 Rust command 可能尚未注册，静默重试
+        }
+        return null;
+      }
+
+      // ── 服务端动态（ISSUE #4431）──
+      // 「等待服务就绪」是启动里最长的一段，此前画面上只有一句「进行中」。
+      // 服务进程自己的输出才是「此刻在做什么」的答案：壳命令 get_server_activity
+      // 从本次运行最新的 Next 日志尾里挑出最近一条有信息量的行（健康探活的访问
+      // 日志与 ComfyUI 拉起期的逐拍轮询这类高频噪声行不算，判据在壳侧），这里
+      // 常驻轮询把它摆到进度文案下面。每 1s 一拍（tick 的每 4 轮）：命令只读
+      // 一份 8KB 日志尾，成本可控。取不到读数（服务还没输出）整行收起；
+      // 壳过旧（命令未注册）这一行整体退场，不逐轮重试。
+      const serverActivityEl = $("server-activity");
+      let serverActivityRetired = false;
+      let serverActivityLast = null;
+
+      function renderServerActivity(line) {
+        if (line === serverActivityLast) return;
+        serverActivityLast = line;
+        if (!serverActivityEl) return;
+        if (line === "") {
+          serverActivityEl.style.display = "none";
+          serverActivityEl.textContent = "";
+          return;
+        }
+        serverActivityEl.textContent = `服务端：${line}`;
+        serverActivityEl.style.display = "block";
+      }
+
+      async function fetchServerActivity() {
+        if (serverActivityRetired) return;
+        try {
+          const data = await invokeRaw("get_server_activity");
+          renderServerActivity(typeof data === "string" ? data.trim() : "");
+        } catch (e) {
+          serverActivityRetired = true;
+          renderServerActivity("");
+        }
+      }
+
+      // 解析出需要探测的真实应用 URL：优先 Rust 状态 > launch-status.json > 兜底 dev URL
+      async function resolveAppUrl() {
+        try {
+          const url = await invoke("get_app_url");
+          if (url) return url;
+        } catch (e) {}
+        try {
+          const status = await fetchStatus();
+          if (status && status.app_url) return status.app_url;
+        } catch (e) {}
+        return "http://127.0.0.1:3000/";
+      }
+
+      // 探测后端是否「真正就绪」：打 /api/health（权威就绪端点），且要求可读的 2xx。
+      // 为什么不再探 appUrl（应用页面路由）、也不再用 no-cors HEAD 兜底：
+      //   · 「Turbopack 会话级路由失效」时页面路由仍回 200、只有 /api/* 404，探页面
+      //     会把半死会话判成就绪、导航进一个数据永远加载不出的页面（正是自退事故的
+      //     前奏）；/api/health 只有服务与数据层都就绪才回 200，是权威判据。
+      //   · no-cors 的响应是 opaque，读不到状态码，404 也不会让 fetch 抛错——等于
+      //     「端口一应答就算就绪」，是过早导航的根因。health 端点已放行 CORS，
+      //     cors GET 能读到真实状态码。
+      async function probeBackend(appUrl) {
+        let healthUrl;
+        try {
+          const u = new URL(appUrl);
+          healthUrl = `${u.protocol}//${u.host}/api/health`;
+        } catch (e) {
+          healthUrl = appUrl;
+        }
+        try {
+          const r = await fetch(healthUrl, {
+            method: "GET",
+            cache: "no-store",
+            mode: "cors",
+          });
+          return r.ok; // 仅 2xx 算就绪；404/5xx/连不上一律继续等
+        } catch (e) {
+          return false;
+        }
+      }
+
+      // 进度只进不退（完成态 ✓ 不回退）：launcher 写状态文件与 splash 自身探测是
+      // 两条并行的更新来源，探测成功瞬间状态文件里可能还是旧文案（下秒才刷新），
+      // 若直接覆盖会来回跳。错误态不受此限制：失败提示必须始终能透出，避免被高
+      // 进度挡住。
+      let maxProgress = 0;
+      /* 壳的常驻快照轮（`fallback: true`）里进度恒为 0：那**不是**「退回起点」，
+       * 而是「这一刻还没有权威进度」。可它写盘比编排器更晚（壳在起编排器之后才
+       * 把快照推进到 shell-orchestrating），于是轮询到它时 0.3 会被 0 顶掉 ——
+       * 「启动本地服务」退回「拉起本地服务」、已亮的完成态退回转圈，看起来像
+       * 启动自己重来了一遍（ISSUE #784 手验反馈）。因此这一轮只更新文案，进度
+       * 取两者较大值：快照永远不许让进度倒退。 */
+      let updateFromShellFallback = false;
+
+      function updateUI(progress, phase, message, error, elapsed) {
+        let raw = Math.max(0, Math.min(1, progress || 0));
+        if (updateFromShellFallback && !error) raw = Math.max(raw, maxProgress);
+        if (raw < maxProgress && !error) return;
+        maxProgress = raw;
+        const pct = Math.round(raw * 100);
+
+        const label = PHASE_LABELS[phase] || phase || "启动中";
+        phaseEl.innerHTML = pct >= 100 ? "✓ " + label : '<span class="spinner"></span>' + label;
+
+        // 消息区正被「窗口按钮失败」提示占用时不要被轮询顶掉：那句提示是
+        // 用户「点了没反应」时唯一的解释（8 秒后自动交还进度文案）。
+        if (messageEl.dataset.progressText === undefined) {
+          messageEl.textContent = message || "";
+          messageEl.classList.toggle("error", !!error);
+        } else {
+          messageEl.dataset.progressText = message || "";
+        }
+        elapsedEl.textContent = fmtTime(elapsed || 0);
+      }
+
+      // ── 日志面板：展示 dev-launcher 编排日志尾部（Rust 命令 get_launch_log 提供）──
+      let logVisible = false;
+      let logTimer = null;
+      let logFailCount = 0;
+
+      /** 离底多少像素内仍算「还在跟随」——与全库唯一那处定义同值
+       * （`src/components/ui/use-scroll-follow.ts` 的 `NEAR_BOTTOM_PX`）。
+       * 启动页是**编译期内嵌的独立页面**，import 不到那份 TS，只能复述这个数字；
+       * 改一处务必改两处。小于它就退出跟随：用户上滚一点不该立刻掉出跟随态。 */
+      const NEAR_BOTTOM_PX = 32;
+
+      /** 贴底判据（纯函数，便于用例直接跑）：当前位置是不是还贴着底。
+       *
+       * 这是「用户有没有接管滚动」的**唯一**判据。启动页此前没有它——每轮
+       * 刷新（1.5s 一次）都无条件 `scrollTop = scrollHeight`，用户往上翻看
+       * 早期日志时每次轮询都被拽回底部，正是用户反馈的那条。
+       *
+       * 几何可能量不到（面板 display:none 时 clientHeight / scrollHeight 都是 0，
+       * 页面刚加载也可能都是 0）——那一档算「贴着底」，面板打开时才能落到底部，
+       * 否则展开日志永远停在顶部。 */
+      function isNearBottom(el, threshold) {
+        if (!el) return true;
+        const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+        if (!Number.isFinite(distance)) return true;
+        return distance < threshold;
+      }
+
+      /** 是否跟随底部。用户上滚 → false（刷新不再动他的位置）；点「回到最新」
+       * 或自己滚回底部 → true。 */
+      let logFollow = true;
+
+      /** 把「贴底暂停 / 恢复」画到界面上。
+       *
+       * 暂停只是「不再自动滚」，不能等于「有新内容也不吭声」——硬规则 4：
+       * 降级路径必须有用户可见出口。按钮常驻在 DOM 里、只切 `data-visible`：
+       * 面板是 flex 列，节点增删会让 pre 的可用高度跳一下，正好落在用户
+       * 正在读的那一行上。 */
+      function renderLogFollow() {
+        logLatest.dataset.visible = logVisible && !logFollow ? "true" : "false";
+      }
+
+      /** 用户滚到哪就跟随到哪（滚动事件的唯一入口）。 */
+      function onLogScroll() {
+        const next = isNearBottom(logScroll, NEAR_BOTTOM_PX);
+        if (next === logFollow) return;
+        logFollow = next;
+        renderLogFollow();
+      }
+
+      /** 横向归零（超宽日志的「回到最新」那一跳）。
+       *
+       * 横滚发生在 pre 上、纵滚发生在 .log-scroll 上（两个方向各归一层，
+       * 横条因此贴在面板底边而不是日志文字的最后一行下面）。所以贴底要写
+       * 两处：只写外层的话，用户横着拖出去看过长行之后再点「回到最新」，
+       * 纵向到底了、横向还停在半截。 */
+      function resetLogScrollLeft() {
+        if (logPre) logPre.scrollLeft = 0;
+      }
+
+      /** 回到最新：立刻贴底并恢复跟随（「回到最新」按钮的唯一入口）。 */
+      function jumpLogToLatest() {
+        logFollow = true;
+        if (logScroll) logScroll.scrollTop = logScroll.scrollHeight;
+        resetLogScrollLeft();
+        renderLogFollow();
+      }
+
+      // ── 日志按级别着色（ISSUE #4328）──
+      // 面板混着四路来源：编排器（`[时刻] [级别] [runId][ns] 正文`）、壳
+      // （`[日期][时刻][级别][模块] 正文`）、壳侧链路（`[时刻] [级别] 正文`）
+      // 与 Next.js 原始输出（⚠ / ⨯ / ✓ 记号）。级别一律只从行首前 96 字符里认，
+      // 认不出保持默认色——着色是可读性增强，不改变任何一行内容。
+      const LOG_LEVEL_CLASS = {
+        ERROR: "lv-error",
+        WARN: "lv-warn",
+        OK: "lv-ok",
+        STEP: "lv-step",
+      };
+
+      function logLineClass(line) {
+        const head = line.slice(0, 96);
+        // 编排器的级别带定宽填充（`[INFO ]` / `[OK   ]`），壳的不带（`[INFO]`），
+        // 一个正则同时吃下两种行形。
+        const bracket = head.match(/\[(INFO|OK|STEP|WARN|ERROR)\s*\]/);
+        if (bracket) {
+          const level = bracket[1];
+          return level === "INFO" ? "" : LOG_LEVEL_CLASS[level];
+        }
+        // 段头先于内容启发式：段名里出现「错误输出」这类字样时仍按结构线着色。
+        if (/^─.*─$/.test(line.trim())) return "log-section";
+        if (head.startsWith("⚠")) return "lv-warn";
+        if (head.startsWith("⨯") || head.startsWith("✗")) return "lv-error";
+        if (head.startsWith("✓")) return "lv-ok";
+        // Next 的编译错误行常不带级别括号（如「Ecmascript file had an error」），
+        // 行首窗口里出现独立的 error 一词按错误色处理。
+        if (/\berror\b/i.test(head)) return "lv-error";
+        return "";
+      }
+
+      function renderLog(text) {
+        if (text === logPre.dataset.raw) return;
+        logPre.dataset.raw = text || "";
+        // 逐行包 span 着色：textContent 逐行赋值，不走 innerHTML，不引入
+        // HTML 解析面（日志内容里可能有用户数据拼出的 < 等字符）。
+        const frag = document.createDocumentFragment();
+        for (const line of (text || "").split("\n")) {
+          const span = document.createElement("span");
+          const cls = logLineClass(line);
+          if (cls) span.className = cls;
+          span.textContent = line + "\n";
+          frag.appendChild(span);
+        }
+        logPre.replaceChildren(frag);
+        /* 只在用户仍贴着底时贴底。他上翻看历史时就**一个字都不动**——位置被
+         * 覆盖等于把他正在读的那几行抽走，这正是本函数此前每 1.5s 干的事。 */
+        if (logFollow) logScroll.scrollTop = logScroll.scrollHeight;
+        renderLogFollow();
+      }
+
+      logScroll.addEventListener("scroll", onLogScroll);
+      logLatest.addEventListener("click", jumpLogToLatest);
+
+      // ── 按份切换：全部 / 每份日志单独一屏（ISSUE #6084）──
+      // 用户原话：「点击查看日志后，界面能不能加上几个切换按钮，每个日志单独一个
+      // 界面显示，还有一个全部按钮可看全部」。五份日志（编排 / 错误输出 / 壳 /
+      // 服务输出 / 壳侧编排链路）一直挤在同一屏里，报障时想说「我看的是哪一份」
+      // 只能靠段头那行字。
+      //
+      // 切分的唯一判据是段头里的 `[#id]`（壳侧 render_launch_log_section 写、
+      // 与 get_launch_log_section 的入参同一个 id）：页面**不解析标题文案**，
+      // 也不自己编 id —— 改一次段名就静默错一次的路不走。
+      const ALL_SECTION_ID = "all";
+
+      /** 当前看的是哪一份（ALL_SECTION_ID = 全部一屏）。 */
+      let logSection = ALL_SECTION_ID;
+
+      /** 段头的机器可读锚点（与壳侧 section_id_of 同一条判据）。
+       *
+       * 段头长这样：`─ 标题 [#shell] ─` —— 后面还跟着收尾的 `─`，所以锚点不能靠
+       * 「整行以 `]` 结尾」去认（那样永远认不出来）。也**不**扫整行：正文里出现
+       * 一段带方括号的文本不该把一段日志切成两半，判断只看行首那一长串「─ 」。 */
+      const SECTION_HEADER_RE = /^─[^\n]*?\[#([^\]]*?)\]/;
+
+      function parseSectionId(line) {
+        const match = SECTION_HEADER_RE.exec(line.trimStart());
+        const id = match ? match[1].trim() : "";
+        return id === "" ? null : id;
+      }
+
+      /** 段头去掉 `[#id]` 之后给人看的标题。 */
+      function sectionLabel(header) {
+        const match = /^─([\s\S]*?)\[#/.exec(header.trimStart());
+        const title = match ? match[1] : header;
+        return title.replace(/^[─\s]+|[─\s]+$/g, "");
+      }
+
+      /** 整份文本 → 段清单（顺序即显示顺序）。
+       *
+       * 段头前的任何内容（面板自己写的「暂无日志 / 失败诊断 / 读不到日志的指路」）
+       * 不丢弃，挂在**第一段之前**作为一个无 id 的段：它是「此刻该看哪里」的说明，
+       * 单看某一份日志时反而最该留在屏幕上。
+       *
+       * 同一 id 出现两次时用 `#2` / `#3` 区分（壳侧已按一份一条生成，这一手只防
+       * 「同一份文件被写了两段」时按钮互相顶掉）。 */
+      function parseSections(text) {
+        const sections = [];
+        let current = null;
+        for (const line of (text || "").split("\n")) {
+          const id = parseSectionId(line);
+          if (id !== null) {
+            if (current) sections.push(current);
+            const used = new Set(sections.map((s) => s.id));
+            const unique = used.has(id) ? id + "#" + (sections.length + 1) : id;
+            current = { id: unique, label: sectionLabel(line), lines: [line] };
+            continue;
+          }
+          // 第一个段头之前的内容（面板自己写的「暂无日志 / 失败诊断 / 读不到
+          // 日志的指路」）收进一个无 id 的引导段：没有它，那段说明会被吞掉。
+          if (!current) current = { id: "", label: "", lines: [] };
+          current.lines.push(line);
+        }
+        if (current) sections.push(current);
+        // 全是空行的无 id 段没有意义（空的第一段会让「有内容」判据看不见日志）
+        return sections.filter((s) => s.id !== "" || s.lines.join("").trim() !== "");
+      }
+
+      /** 段清单 → 某一屏的正文（全部 = 原样，其余 = 那一段）。 */
+      function sectionText(sections, id) {
+        const picked = id === ALL_SECTION_ID ? sections : sections.filter((s) => s.id === id);
+        return picked.map((s) => s.lines.join("\n")).join("\n");
+      }
+
+      /** 只有一份日志时「全部」与它自己那一屏是同一屏 —— 这时不画按钮，
+       * 免得把「切了个寂寞」当成功能（读数仍落在全部那一档）。 */
+      function renderLogTabs(sections) {
+        const named = sections.filter((s) => s.id !== "");
+        const tabs = [ALL_SECTION_ID, ...named.map((s) => s.id)];
+        // 正在看的那一份这一轮没落地（日志还没写到文件）时回到全部，不留空屏。
+        if (!tabs.includes(logSection)) logSection = ALL_SECTION_ID;
+        const html =
+          named.length < 2
+            ? ""
+            : tabs
+                .map((id) => {
+                  const label =
+                    id === ALL_SECTION_ID
+                      ? "全部"
+                      : (named.find((s) => s.id === id) || {}).label || id;
+                  return (
+                    '<button class="log-tab" type="button" role="tab" data-section="' +
+                    escapeAttr(id) +
+                    '" aria-selected="' +
+                    (id === logSection ? "true" : "false") +
+                    '">' +
+                    escapeHtml(label) +
+                    "</button>"
+                  );
+                })
+                .join("");
+        // 段清单每轮都重建，但**内容没变就不重写 DOM**：重写会把焦点（键盘切到
+        // 按钮上的人）和按钮的悬停态一起抽走，而这每 1.5s 发生一次。
+        if (logTabs.dataset.html === html) return;
+        logTabs.dataset.html = html;
+        logTabs.innerHTML = html;
+      }
+
+      /** 标签按钮用的转义（段标题来自文件名，可能带 & < 等字符）。 */
+      function escapeHtml(text) {
+        return String(text)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function escapeAttr(text) {
+        return escapeHtml(text).replace(/'/g, "&#39;");
+      }
+
+      /** 切到某一屏：只重画正文，不重取日志（手上这一份就是刚读到的内容）。
+       *
+       * 换屏 = 「看另一份的最新」：恢复跟随并落到底，与重新打开面板同一口径。
+       * 不恢复的话，上一屏上翻过的位置会让新的一屏一打开就停在半截。 */
+      function selectLogSection(id) {
+        if (id === logSection && !singleShot) return;
+        logSection = id;
+        const sections = parseSections(logRaw);
+        renderLogTabs(sections);
+        jumpLogToLatest();
+        if (id === ALL_SECTION_ID) {
+          // 回到「全部」：手上这份就是五段的全集，不必再读一遍。
+          singleShot = false;
+          renderLog(sectionText(sections, ALL_SECTION_ID));
+          return;
+        }
+        // 这一段此刻还没进过整读（刚落到磁盘的那一份）时正文留空，下一轮
+        // get_launch_log_section 直接把它填上——按钮本身已经切过去了。
+        singleShot = true;
+        renderLog(sections.some((section) => section.id === id) ? sectionText(sections, id) : "");
+      }
+
+      logTabs.addEventListener("click", (event) => {
+        const button =
+          event.target && event.target.closest ? event.target.closest(".log-tab") : null;
+        if (!button) return;
+        selectLogSection(button.dataset.section || ALL_SECTION_ID);
+      });
+
+      /** 把「读不到日志」翻译成「现在看哪里、下一步做什么」。
+       *
+       * 事实一律来自壳侧报告（`get_launch_status` 的 diagnostics：壳写下的路径
+       * 与项目根），不猜文件名 —— 手验反馈「启动读不到日志，启动状态文件也没有」
+       * 的根因就是旧提示把用户指去两份此刻恰好为空的文件（ISSUE #784）。
+       * 取不到报告（纯 Web / 壳过旧）才退回「重编壳」那一句。
+       */
+      async function emptyLogGuidance() {
+        const lines = ["（面板暂时读不到日志。）"];
+        const status = await fetchStatus();
+        const diag = (status && status.diagnostics) || null;
+        if (diag) {
+          lines.push("桌面壳已接手编排，但日志还没落地。现在按顺序看这几处：");
+          lines.push(
+            `  1) 壳侧编排链路（壳自己写的，启动期最先有内容）：${diag.launchLog || "(未知)"}`,
+          );
+          lines.push(`  2) 壳日志（release）：${diag.shellLog || "(未知)"}`);
+          lines.push(`  3) 启动状态文件：${diag.statusFile || "(未知)"}`);
+          if (diag.projectRoot) lines.push(`项目根：${diag.projectRoot}`);
+          lines.push("编排器（dev-launcher.mjs）写自己那份日志之前，第 1 份就是唯一的现场。");
+          return lines.join("\n");
+        }
+        lines.push("状态里连诊断路径都没带（说明桌面壳过旧），请重编壳后重试：");
+        lines.push("  cd src-tauri && cargo build --release --features custom-protocol");
+        return lines.join("\n");
+      }
+
+      /** 「这次启动已经失败了」的诊断头。
+       *
+       * 编排器自己写的 `phase: error` 状态只带一句标题（`启动失败，见 log/`），
+       * 明细全在日志里；壳识别出自编排走不通时写的 `shellLaunchFailed` 更是
+       * **只有状态文件里有说明**——面板不把它带出来，用户就只能对着
+       * 「启动失败，见 log/」和一屏还没落地的路径干瞪眼（ISSUE #784 手验反馈）。
+       * 诊断内容一律取壳写下的字段，页面不自己拼路径。 */
+      function failureDiagnostics(status) {
+        const lines = ["（本次启动已经失败，下面就是现场。）"];
+        if (status && status.message) lines.push(status.message);
+        if (status && status.shellLaunchFailed) {
+          lines.push("（自编排没能起来：这一条不依赖日志文件，直接从启动状态里读出来的）");
+        }
+        const diag = (status && status.diagnostics) || null;
+        if (diag) {
+          lines.push("按顺序看这几处（存在哪份就先看哪份）：");
+          if (diag.projectRoot) lines.push(`项目根：${diag.projectRoot}`);
+          lines.push(
+            `  1) 壳侧编排链路（壳自己写的，启动期最先有内容）：${diag.launchLog || "(未知)"}`,
+          );
+          lines.push(`  2) 壳日志（release）：${diag.shellLog || "(未知)"}`);
+          lines.push(`  3) 启动状态文件：${diag.statusFile || "(未知)"}`);
+        }
+        lines.push("诊断面板只读日志文件；日志还没落地时，上面这一份说明就是全部现场。");
+        return lines.join("\n");
+      }
+
+      /** 手上这一刻的整份面板文本（全部五段）。 */
+      let logRaw = "";
+      /** 这一轮的「全部」正文还没到手时，先只显示当前那一份（首帧不空屏）。 */
+      let singleShot = false;
+
+      /** 把一段文本摆到屏幕上（同时重画标签栏）。 */
+      function showLog(text) {
+        logRaw = text || "";
+        const sections = parseSections(logRaw);
+        renderLogTabs(sections);
+        renderLog(sectionText(sections, logSection));
+      }
+
+      async function fetchLog() {
+        /* 切到某一份之后，常驻轮询只读**那一份**（get_launch_log_section）：
+         * 面板每 1.5s 刷一次，而这一屏里另外四份一个字都看不到 —— 把五份日志尾
+         * 每轮全读一遍是白花 IO。手上没有那份文件时才退回整读一次。 */
+        const data = singleShot
+          ? await invoke("get_launch_log_section", { id: logSection })
+          : await invoke("get_launch_log");
+        if (typeof data === "string" && data) {
+          logFailCount = 0;
+          if (singleShot) {
+            // 单份读数只重画正文：标签栏的词表来自整份文本，那一份手上有，
+            // 不该因为「这一轮只读了一段」就被收成一条「全部」。
+            renderLog(data);
+          } else {
+            showLog(data);
+          }
+        } else {
+          logFailCount++;
+          /* 连续拿不到日志要能区分三种成因，否则用户看到空面板不知道该做什么：
+           *   - **这次启动已经失败**（状态里 error / shellLaunchFailed）→ 先把
+           *     失败说明与诊断出口摆出来，别让人以为「再等等就好」（见
+           *     failureDiagnostics）；
+           *   - 日志确实还没产生（启动第一步卡住 / 编排器还没起）→ 给出壳写下的
+           *     诊断路径（emptyLogGuidance，判据是壳的报告而不是页面自己猜）；
+           *   - 壳版本过旧 / IPC 不可用（连路径都拿不到）→ 提示重编壳。 */
+          // 单份读数拿不到（这一份这一轮还没落地）时回到「全部」那一屏：
+          // 停在只有「回到最新」和一屏空白的界面上，比退回全部更难解释。
+          if (singleShot) {
+            singleShot = false;
+            logSection = ALL_SECTION_ID;
+            return fetchLog();
+          }
+          if (logFailCount === 4 && !logPre.dataset.raw) {
+            const status = await fetchStatus();
+            showLog(
+              status && (status.error || status.shellLaunchFailed)
+                ? failureDiagnostics(status)
+                : await emptyLogGuidance(),
+            );
+          }
+        }
+      }
+
+      /* 先预热一次：用户点开「查看日志」时面板立刻有内容，而不是空白几十毫秒。 */
+      fetchLog();
+
+      logBtn.addEventListener("click", () => {
+        logVisible = !logVisible;
+        logPanel.dataset.open = logVisible ? "true" : "false";
+        logBtn.textContent = logVisible ? "隐藏日志" : "查看日志";
+        // 窗口也跟着内容变：展开日志时窗口放大到「一屏放得下多少行日志」，
+        // 收起时回到紧凑尺寸——窗口始终与内容同尺寸，屏幕上不留空白区。
+        void applyCompact(!logVisible);
+        if (logVisible) {
+          /* 打开面板 = 用户此刻要看最新：恢复跟随并落到底部。
+           * 不清这个态的话，「上次关面板前上翻过」会让这次一打开就停在旧位置，
+           * 而他并没有在这轮里滚过。
+           *
+           * 重新打开一律回到「全部」并整读一次：标签栏的份数来自五段全集，
+           * 而上次关面板时可能停在某一份（甚至那一份这一轮已经不在）。 */
+          logSection = ALL_SECTION_ID;
+          singleShot = false;
+          jumpLogToLatest();
+          fetchLog();
+          // 1.5s：日志命令每轮要读多个文件尾部，800ms 的收益撑不起这个成本；
+          // 首帧 fetchLog 立即执行，展开日志时仍是即时可见。
+          logTimer = setInterval(fetchLog, 1500);
+        } else if (logTimer) {
+          clearInterval(logTimer);
+          logTimer = null;
+        }
+        renderLogFollow();
+      });
+
+      let navigating = false;
+      let ticks = 0;
+      let appUrl = null;
+
+      async function tick() {
+        if (navigating) return;
+        ticks++;
+        // 服务端动态每 1s 一拍（其余轮次只走 250ms 的状态轮询）。
+        if (ticks % 4 === 1) void fetchServerActivity();
+
+        /* 应用地址每轮向壳重取，不在第一轮锁死。
+         * standalone 形态下 sidecar 听的是**现挑的空闲端口**（`spawn_sidecar` 的
+         * pick_free_port），而它把地址写进壳状态的时机在建启动页**之后**：首帧轮询
+         * 抢在那次写入之前，一次性锁存就会永远拿着「按检出路径推导的默认端口」去探测
+         * 一个没人听的端口 —— 表现是服务其实早就好了（/api/health 200）而启动页停在
+         * 0%。壳侧那句「更新应用 URL，供启动页 ready 后导航」要的就是这条更新通道，
+         * 页面必须真的每轮都读它。 */
+        let shellUrl = "";
+        try {
+          shellUrl = await invoke("get_app_url");
+        } catch (e) {
+          // 壳的 command 尚未注册（页面比 setup 更早跑完）：下一轮再取
+        }
+        if (shellUrl) appUrl = shellUrl;
+        else if (!appUrl) appUrl = await resolveAppUrl();
+
+        // 1. 先尝试读取 launcher 写入的进度信息（如果有）
+        const status = await fetchStatus();
+        // 启动已经失败时，「再等等」不是出路：把面板打开摆到用户面前。
+        // 壳识别出自编排走不通时写的状态（`shellLaunchFailed`）可能只有一句标题
+        // （`启动失败，见 log/`），明细全在日志文件里；用户此刻唯一能做的动作就是
+        // 看日志（ISSUE #784 手验反馈：失败态下没有任何可见出口）。
+        if (status && (status.error || status.shellLaunchFailed) && !logVisible) {
+          logBtn.click();
+        }
+        if (status) {
+          // 这一轮是不是壳的快照（而非编排器的权威进度）——见 updateUI 上的说明。
+          updateFromShellFallback = status.fallback === true || status.phase === "no-status-file";
+          // 交换窗口失败、壳正在重导航（ISSUE #4328）：服务本身已就绪，但应用
+          // 页面没加载出来。把「服务已就绪，正在加载应用…」翻成可见的错误/重试
+          // 态——错误态不受进度只进不退限制；恢复后 navigateStalled 消失，
+          // 自动回到编排器的常规进度文案。
+          if (status.navigateStalled) {
+            // 进度钉在 95%：这是「就绪之后的页面交换没成功」，不是「启动完成」；
+            // 也不吃 status.progress 的 1.0 —— 那会让 ✓ 号画在失败文案前面。
+            updateUI(
+              0.95,
+              "app-page-stalled",
+              "应用页面加载失败，正在自动重试…（服务本身已就绪，原因见「查看日志」）",
+              true,
+              status.elapsed ?? Math.floor(ticks / 4),
+            );
+          } else {
+            updateUI(
+              status.progress || 0,
+              status.phase,
+              status.message,
+              status.error,
+              status.elapsed,
+            );
+          }
+          // 壳过期提醒（dev-launcher 预检写入 launch-status.json 的 stale_shell）
+          // 常驻语义：一旦出现过就保持可见（window.staleShown 锁存），不再随
+          // 后续轮询反复显示/隐藏——状态文件里的 stale_shell 消失（如字段
+          // 被部分写入）也不闪没，直到本启动页生命周期结束。
+          const banner = document.getElementById("stale-banner");
+          if (banner) {
+            if (status.stale_shell) {
+              if (!window.staleShown) {
+                window.staleShown = true;
+                banner.textContent = "⚠ " + String(status.stale_shell).replace(/\r\n?/g, "\n");
+              }
+              banner.style.display = "block";
+            } else if (!window.staleShown) {
+              banner.style.display = "none";
+            }
+          }
+        } else {
+          // 读不到状态：下面那份是本页自己按时间推的假进度，同样不许被别的来源
+          // 顶退，所以标记清零。
+          updateFromShellFallback = false;
+          // 没有状态文件时显示等待动画，进度按时间平滑增长但不要满 100%
+          const secs = Math.floor(ticks / 4);
+          const fakeProgress = Math.min(0.9, ticks / 480); // 约 2 分钟到 90%
+          /* 久等而无进度时，把「怎么自查」写进同一条消息——启动页是用户此刻唯一
+           * 能看到的界面，只显示一个转圈的秒数等于让人干等（ISSUE #360）。
+           * 提示要指向**壳真实写下的路径**（diagnostics 由壳给出）：写死的
+           * run/launch-status.json 在项目根推不出来时指向一个不存在的位置，
+           * 用户照着找只会更困惑（ISSUE #784 手验反馈）。 */
+          const diag = (status && status.diagnostics) || null;
+          const hint =
+            secs > 90
+              ? `· 等待超过 90 秒，可点「查看日志」，或看启动状态文件 ${
+                  (diag && diag.statusFile) || "run/launch-status.json"
+                }`
+              : "· 可随时点「查看日志」看执行到哪一步";
+          updateUI(
+            fakeProgress,
+            "dev-server-starting",
+            `正在等待本地服务就绪：${appUrl}（已用 ${fmtTime(secs)}）${hint}`,
+            false,
+            secs,
+          );
+        }
+
+        // 2. 导航以启动器的权威就绪状态为准（`status.ready`）：启动器已在服务端
+        //    验过 /api/health 返回 200，且检测到陈旧路由表会先清缓存自愈，所以它
+        //    说「就绪」才是真就绪。只有拿不到启动器状态（纯 Web、无壳 IPC）时，
+        //    才退回自主探测 /api/health。两条都要求真就绪，杜绝「端口一应答就把
+        //    隐藏主窗导航进一个 /api/* 全 404、数据永远加载不出的半死页面」。
+        //    导航失败下个 tick 重试（3 秒节流，避免高频重复导航打断正在编译路由的
+        //    dev server）。
+        // 壳的常驻快照（`fallback: true` / `no-status-file`）**不是**权威进度：
+        // 它只回答「壳接手了、在等谁」，不回答「服务好了没」。就绪判据仍只有
+        // `status.ready === true`（编排器在服务端验过 /api/health）；快照则在
+        // 下面第二支里退回自主探测，由 /api/health 定夺。
+        const shellFallback =
+          !!status && (status.fallback === true || status.phase === "no-status-file");
+        const authoritativeReady = !!(status && status.ready === true);
+        // 中间那一段「状态文件不在、但编排器还在起」的窗口期——自编排链路
+        //（双击壳，见 ISSUE #784）里壳自己刚把 dev-launcher 拉起来，它写第一份
+        // launch-status.json 之前有 1~2 秒空档——由自主探测补齐：状态文件不在
+        // 时探 /api/health，真就绪才导航。判据与「状态文件在」时同源（都要求
+        // 2xx），因此不会把半死会话放进来。
+        const shouldNavigate =
+          !status?.navigateStalled &&
+          (authoritativeReady || ((!status || shellFallback) && (await probeBackend(appUrl))));
+        // 交换失败重试期间（navigateStalled），重导航循环由壳自己跑
+        //（spawn_renavigate，探到可达后自行把主窗导航回去）：启动页不再重复
+        // invoke navigate_to_app（壳侧的一次性标记本来也会把它挡掉），只负责
+        // 把失败/重试态画在界面上。
+        if (shouldNavigate) {
+          navigating = true;
+          updateUI(
+            0.95,
+            "dev-server-ready",
+            "服务已就绪，正在加载应用…",
+            false,
+            Math.floor(ticks / 4),
+          );
+          setTimeout(() => {
+            navigating = false;
+          }, 3000);
+          try {
+            await invokeRaw("navigate_to_app");
+          } catch (e) {
+            console.warn("navigate_to_app failed, will retry:", e);
+          }
+        }
+      }
+
+      // 开局**不再**重对齐窗口档位：壳建窗时（setup_splash_window）已按紧凑档
+      // 设好尺寸并居中，页面这里再调一轮 set_splash_compact / setSize 就是
+      // 「窗口弹出后闪一下、位置小幅挪动」的直接来源（两次居中的取整与 DPI
+      // 换算有毫厘差，叠加成肉眼可见的一跳）。窗口与内容的对齐只发生在真实的
+      // 档位切换——用户点「查看日志」展开 / 收起那一刻（applyCompact）。
+      // 用户把窗口拉大后重启的情境同样由壳在建窗时收口，页面无需补一次。
+
+      // 首次立即执行，随后每 250ms 轮询，保证启动页观感顺滑
+      tick();
+      setInterval(tick, 250);
+    </script>
+  </body>
 </html>

@@ -14,8 +14,8 @@
   - 「服务不可达」与「业务失败」的判据走 `~/lib/error-message` 新增的 `isNetworkError`，
     与那里的网络层翻译**共用一份词表**（中止 / 传输层包装不算服务不可达），不在历史页
     另写一套正则。
-  回归判据：`HistoryList.test.tsx`（首屏失败给错误态 + 重试且无「暂无任务记录」；
+    回归判据：`HistoryList.test.tsx`（首屏失败给错误态 + 重试且无「暂无任务记录」；
     服务不可达多一个「去 ComfyUI 页」；刷新失败保留旧内容；失败态仍保留筛选排）、
-  `HistoryDetailModal.test.tsx`（失败 ≠ 不存在；失败给重试、不存在不给重试）、
-  `history-list-derive.test.ts`（两档文案）与 `src/lib/error-message.test.ts`
-  （`isNetworkError` 判据）。
+    `HistoryDetailModal.test.tsx`（失败 ≠ 不存在；失败给重试、不存在不给重试）、
+    `history-list-derive.test.ts`（两档文案）与 `src/lib/error-message.test.ts`
+    （`isNetworkError` 判据）。

@@ -30,6 +30,6 @@
   与整份脚本「不 AST」的取向一致。
 
 判据：`tests/spawn-shell-scan.test.ts` 现 15 条，含三类阳性对照（CLI 真的非零退出 /
-  `shell: 'cmd.exe'` 与 `process.env.ComSpec` 算违例 / `exec` 只认 child_process 绑定 /
-  `.cmd` 反向信号 / `tools/` 下的违例也抓得到）；真实仓库跑 `pnpm run scan:spawn-shell`
-  仍为 0 命中（扩规则 + 扩面后没有现成误伤）。
+`shell: 'cmd.exe'` 与 `process.env.ComSpec` 算违例 / `exec` 只认 child_process 绑定 /
+`.cmd` 反向信号 / `tools/` 下的违例也抓得到）；真实仓库跑 `pnpm run scan:spawn-shell`
+仍为 0 命中（扩规则 + 扩面后没有现成误伤）。

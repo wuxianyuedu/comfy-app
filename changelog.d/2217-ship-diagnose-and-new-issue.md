@@ -19,5 +19,5 @@
     一次只做一件。
   - `ship` 内部的 build 取数（按 sha 归属 / 轮询签名 / 三态判定 / `asArray`）拆到 `scripts/ship-build.mjs`，
     `ship-core.mjs` 回到 900 行硬闸以内。
-  规范 §13.10.12 / §13.10.13、`AGENTS.md` 硬规则 14 与 `ship` Skill 同步；回归见
-  `tests/ci-build-readout.test.ts` 与 `tests/ship.test.ts` 的 `--diagnose` / `--new-issue` 组。
+    规范 §13.10.12 / §13.10.13、`AGENTS.md` 硬规则 14 与 `ship` Skill 同步；回归见
+    `tests/ci-build-readout.test.ts` 与 `tests/ship.test.ts` 的 `--diagnose` / `--new-issue` 组。

@@ -24,15 +24,12 @@ import type { BoundaryLinkInfo } from "./workflow-subgraph-parse-graph";
 
 export {
   boundarySlotsByNode,
-  buildSubgraphGraph,
   parseSubgraphLinks,
   parseSubgraphSlots,
 } from "./workflow-subgraph-parse-graph";
-export type {
-  BoundaryLinkInfo,
-  SubgraphGraphResult,
-  SubgraphLinkEntry,
-} from "./workflow-subgraph-parse-graph";
+export type { BoundaryLinkInfo, SubgraphLinkEntry } from "./workflow-subgraph-parse-graph";
+export { buildSubgraphGraph } from "./workflow-subgraph-parse-graph-build";
+export type { SubgraphGraphResult } from "./workflow-subgraph-parse-graph-build";
 
 export type BoundaryPin = {
   id: string;

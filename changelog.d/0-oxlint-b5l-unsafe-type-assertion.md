@@ -14,8 +14,8 @@
     逐层读 `choices[0].message.content`），`JSON.parse` 结果先收窄再交给 `normalizeSpec`；
     `client` 的响应条目改 `filter(isRecord) + typeof` 早退。
   - 测试侧：mock 改 `vi.fn<签名>()` 让 `calls` 自带类型；`JSON.parse` 结果 `isPlainRecord`
-    + 字段 `typeof` 校验；DOM 元素 `instanceof HTMLElement`；舞台 id 用 `STAGE_IDS` 白名单
-    + `Object.hasOwn` 谓词；全局删除改 `Reflect.deleteProperty`。
+    - 字段 `typeof` 校验；DOM 元素 `instanceof HTMLElement`；舞台 id 用 `STAGE_IDS` 白名单
+    - `Object.hasOwn` 谓词；全局删除改 `Reflect.deleteProperty`。
 - 语义未变：合法输入结果一致；非法输入维持各自既有的回落 / 抛错行为。
 - 台账：B5 行改「清账中（子批1–12：240 份 / 483 处已清）」。
 

@@ -2,6 +2,8 @@
  * 「全规则档」存量挂账 · `no-underscore-dangle`（ISSUE #6455）。
  *
  * 读数：2026-12-10 根目录 `--type-aware` 探针实测 **156 处 / 58 份**，不是估读。
+ * 2026-12-15：拆 `comfyui/workflow-subgraph-parse-graph.ts` 时清掉 1 处（官方 wire 键
+ * `_meta` 改用常量键写入 + 本地 `titleByNode` 读回，两处都不再出现带下划线的标识符）。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -45,7 +47,6 @@ export const stock = {
   "src/lib/comfyui/workflow-detail-raw-proxy.ts": 9,
   "src/lib/comfyui/workflow-detail-raw.ts": 1,
   "src/lib/comfyui/workflow-detail-json.ts": 1,
-  "src/lib/comfyui/workflow-subgraph-parse-graph.ts": 1,
   "src/lib/comfyui/workflow-subgraph-parse.test.ts": 2,
   "src/lib/drizzle-studio/lifecycle.test.ts": 1,
   "src/lib/drizzle-studio/lifecycle.ts": 2,
