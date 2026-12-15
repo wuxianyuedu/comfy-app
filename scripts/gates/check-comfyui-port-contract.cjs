@@ -42,7 +42,10 @@ function read(rel) {
   }
 }
 
-const CLIENT = "src/lib/comfyui/client.ts";
+/* 连接侧自 #6471 起拆成两件：`client.ts`（REST 动作）与 `client-base.ts`
+ * （地址解析 / 探测 / 默认端口兜底）。判据读的是**这一族** —— 端口那一跳在
+ * base 里，钉死在某一份上会在拆件时假红。 */
+const CLIENT_FAMILY = ["src/lib/comfyui/client.ts", "src/lib/comfyui/client-base.ts"];
 /* 拉起侧（buildSpawnArgs 调用 + 默认端口注入）自 ISSUE #570 起在
  * lifecycle-launch.ts；lifecycle.ts 只留「取事实 → 判决 → 交付」。 */
 const LIFECYCLE = "src/lib/comfyui/lifecycle-launch.ts";
@@ -156,18 +159,22 @@ if (
 
 /* ── ③ 拉起侧与连接侧对「未配置端口」给同一个默认值 ─────────────────────── */
 
-const clientSrc = read(CLIENT);
-if (clientSrc === null || clientSrc === undefined) {
-  fail(`找不到 ${CLIENT}`);
+const clientSources = CLIENT_FAMILY.map((rel) => ({ rel, src: read(rel) })).filter(
+  (it) => typeof it.src === "string",
+);
+if (clientSources.length === 0) {
+  fail(`找不到 ${CLIENT_FAMILY.join(" / ")}`);
 }
 /* 连接侧与拉起侧自 ISSUE #569 第 5 项起都**直接从零依赖常量层**取默认端口
  * （app-settings 拆成目录后不再转手它：转手会让「只想要一个常量」的视图层
  * 拖进 fs）。断言的是「两侧取的是同一个常量」这件事本身，路径跟着唯一出口走。 */
 else if (
-  !/import\s*\{[^}]*COMFYUI_DEFAULT_PORT[^}]*\}\s*from\s*"\.\.\/endpoints"/.test(clientSrc)
+  !clientSources.some(({ src }) =>
+    /import\s*\{[^}]*COMFYUI_DEFAULT_PORT[^}]*\}\s*from\s*"\.\.\/endpoints"/.test(src),
+  )
 ) {
   fail(
-    `${CLIENT} 不再从 ../endpoints 导入 COMFYUI_DEFAULT_PORT —— ` +
+    `${CLIENT_FAMILY.join(" / ")} 都不再从 ../endpoints 导入 COMFYUI_DEFAULT_PORT —— ` +
       `连接侧的「未配置端口」兜底值必须与拉起侧同一个常量（曾经硬编码 8188，两处从未对过）`,
   );
 }
