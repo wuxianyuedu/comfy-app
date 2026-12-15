@@ -6,11 +6,17 @@
  */
 import { isRecord } from "~/lib/is-record";
 import { BUILTIN_CHARACTERS } from "./builtin-characters";
+import type { CAMERA_MOVE_IDS } from "./builtin-camera-moves";
+import type { COMPOSITION_IDS } from "./builtin-compositions";
 
 export type DraftPatch = {
   /** 追加一个内置角色（已存在同 id 则不重复）。 */
   addCharacterId?: string;
   addSetRef?: string;
+  /** 给所有已有机位的镜头套运镜模板（L3）。 */
+  cameraMoveRef?: (typeof CAMERA_MOVE_IDS)[number];
+  /** 给所有已有机位的镜头套构图模板（L3）。 */
+  composition?: (typeof COMPOSITION_IDS)[number];
   paletteRef?: string;
   skyRef?: string;
 };
@@ -55,6 +61,31 @@ export function patchContractDraft(text: string, patch: DraftPatch): DraftPatchR
     const existing: Array<unknown> = Array.isArray(rawCharacters) ? rawCharacters : [];
     const has = existing.some((character) => isRecord(character) && character.id === preset.id);
     next.characters = has ? existing : [...existing, preset];
+  }
+  if (patch.cameraMoveRef !== undefined || patch.composition !== undefined) {
+    const maybeShots: unknown = parsed.shots;
+    if (!Array.isArray(maybeShots)) {
+      return { error: "合同缺少 shots 数组", text };
+    }
+    const rawShots: Array<unknown> = maybeShots;
+    let applied = 0;
+    next.shots = rawShots.map((shot) => {
+      if (!isRecord(shot) || !isRecord(shot.cameraSpec)) {
+        return shot;
+      }
+      applied += 1;
+      return {
+        ...shot,
+        cameraSpec: {
+          ...shot.cameraSpec,
+          ...(patch.cameraMoveRef === undefined ? {} : { move: { moveRef: patch.cameraMoveRef } }),
+          ...(patch.composition === undefined ? {} : { composition: patch.composition }),
+        },
+      };
+    });
+    if (applied === 0) {
+      return { error: "没有带机位的镜头可套模板（先给镜头补 cameraSpec）", text };
+    }
   }
   next.render = render;
   return { error: null, text: JSON.stringify(next, null, 2) };

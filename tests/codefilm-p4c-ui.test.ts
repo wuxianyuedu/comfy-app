@@ -54,6 +54,18 @@ describe("codefilm / 合同草稿编辑", () => {
     );
     expect(patchContractDraft(once.text, { addCharacterId: "nope" }).error).toContain("未知");
 
+    const styled = patchContractDraft(JSON.stringify(raw), {
+      cameraMoveRef: "push",
+      composition: "low_angle",
+    });
+    const styledDoc: unknown = JSON.parse(styled.text);
+    const shots = isRecord(styledDoc) && Array.isArray(styledDoc.shots) ? styledDoc.shots : [];
+    expect(shots.length).toBeGreaterThan(0);
+    expect(isRecord(shots[0]) && isRecord(shots[0].cameraSpec)).toBe(true);
+    const spec = isRecord(shots[0]) && isRecord(shots[0].cameraSpec) ? shots[0].cameraSpec : {};
+    expect(spec.move).toEqual({ moveRef: "push" });
+    expect(spec.composition).toBe("low_angle");
+
     const bad = patchContractDraft("{oops", { paletteRef: "paper_red" });
     expect(bad.error).toContain("JSON");
     expect(bad.text).toBe("{oops");
