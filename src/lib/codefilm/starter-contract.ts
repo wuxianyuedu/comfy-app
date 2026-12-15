@@ -15,7 +15,11 @@ export type CodeFilmContractRawDraft = {
   renderBackend: string;
   sets: Array<Record<string, unknown>>;
   shots: Array<Record<string, unknown>>;
-  timeline: { shots: Array<Record<string, unknown>>; totalFrames: number };
+  timeline: {
+    cuts: Array<Record<string, unknown>>;
+    shots: Array<Record<string, unknown>>;
+    totalFrames: number;
+  };
 };
 
 /** 起始合同的原始 JSON（每次调用返回新对象，调用方可就地打补丁）。 */
@@ -71,6 +75,7 @@ export function starterCodeFilmContractRaw(): CodeFilmContractRawDraft {
       },
     ],
     timeline: {
+      cuts: [],
       shots: [
         { endFrame: 24, shotId: "s1", startFrame: 0 },
         { endFrame: 48, shotId: "s2", startFrame: 24 },
