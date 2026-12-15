@@ -158,16 +158,10 @@ export async function composeCodeFilm(
   await fs.mkdir(filmsDir, { recursive: true });
   const outputPath = path.join(filmsDir, `codefilm_${safeId(film.id)}.mp4`);
 
-  /* 剪辑节奏（L3）：cuts 全硬切 ⇒ concat 直接拼接；有转场 ⇒ xfade 链。
-   * 暂不支持「硬切与转场混用」（xfade 不接受 0 时长，混用要拆段），遇到时明确拒绝。 */
+  /* 剪辑节奏（L3）：全硬切 ⇒ concat（快、不重编码）；任何转场 ⇒ 一条 filter 图里
+   * 「硬切用 concat filter、软切用 xfade」——两者可以混用，且都不落临时片段。 */
   const transitions = planComposeTransitions(plan, contract.timeline.cuts, contract.meta.fps);
   const soft = transitions.filter((transition) => transition.kind !== "hard");
-  if (soft.length > 0 && soft.length !== transitions.length) {
-    throw new TRPCError({
-      code: "PRECONDITION_FAILED",
-      message: "混用硬切与转场暂不支持：每条切片边界都要给 dissolve / fade_black 转场",
-    });
-  }
   let args: Array<string>;
   let expectedDurationSec = plan.expectedDurationSec;
   if (soft.length === 0) {
@@ -178,10 +172,14 @@ export async function composeCodeFilm(
     let last = "0:v";
     for (const [i, transition] of transitions.entries()) {
       const out = i === transitions.length - 1 ? "vout" : `v${i}`;
-      const kind = transition.kind === "fade_black" ? "fadeblack" : "fade";
-      filters.push(
-        `[${last}][${i + 1}:v]xfade=transition=${kind}:duration=${transition.duration}:offset=${transition.offset}[${out}]`,
-      );
+      if (transition.kind === "hard") {
+        filters.push(`[${last}][${i + 1}:v]concat=n=2:v=1:a=0[${out}]`);
+      } else {
+        const kind = transition.kind === "fade_black" ? "fadeblack" : "fade";
+        filters.push(
+          `[${last}][${i + 1}:v]xfade=transition=${kind}:duration=${transition.duration}:offset=${transition.offset}[${out}]`,
+        );
+      }
       last = out;
     }
     expectedDurationSec = plan.expectedDurationSec - soft.reduce((sum, t) => sum + t.duration, 0);
