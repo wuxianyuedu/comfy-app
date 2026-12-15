@@ -39,13 +39,20 @@ describe("默认端口是单一事实源", () => {
   /* 连接侧与拉起侧都从**零依赖常量层**取默认端口（判据见
    * `scripts/gates/check-comfyui-port-contract.cjs`）：转手一次就多一条「只想要一个
    * 常量却拖进 fs」的路径，而那条路径正是设置页整页 500 的成因。 */
-  it("连接侧（client.ts）与拉起侧（lifecycle-launch.ts）都从常量层取默认端口", () => {
-    for (const file of ["src/lib/comfyui/client.ts", "src/lib/comfyui/lifecycle-launch.ts"]) {
-      const src = read(file);
-      expect(src, `${file} 应从 ../endpoints 取 COMFYUI_DEFAULT_PORT`).toMatch(
-        /import\s*\{[^}]*COMFYUI_DEFAULT_PORT[^}]*\}\s*from\s*"\.\.\/endpoints"/,
-      );
-    }
+  it("连接侧（client 一族）与拉起侧（lifecycle-launch.ts）都从常量层取默认端口", () => {
+    /* 连接侧拆成 client.ts + client-base.ts 两件（#6471）：端口那一跳在 base 里，
+     * 所以这里判「这一族里有一份从 ../endpoints 取」而不是钉死在某一份上。 */
+    const endpointsImport =
+      /import\s*\{[^}]*COMFYUI_DEFAULT_PORT[^}]*\}\s*from\s*"\.\.\/endpoints"/;
+    const connectionFamily = ["src/lib/comfyui/client.ts", "src/lib/comfyui/client-base.ts"];
+    expect(
+      connectionFamily.some((file) => endpointsImport.test(read(file))),
+      "client 一族应从 ../endpoints 取 COMFYUI_DEFAULT_PORT",
+    ).toBe(true);
+    expect(
+      read("src/lib/comfyui/lifecycle-launch.ts"),
+      "lifecycle-launch.ts 应从 ../endpoints 取 COMFYUI_DEFAULT_PORT",
+    ).toMatch(endpointsImport);
     expect(read("src/lib/comfyui/lifecycle-launch.ts")).toMatch(
       /buildSpawnArgs\(\{[\s\S]{0,400}?defaultPort:\s*COMFYUI_DEFAULT_PORT/,
     );
