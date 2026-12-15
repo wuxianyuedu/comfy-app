@@ -160,6 +160,44 @@ describe("codefilm / compose 执行器", () => {
     expect(result.durationSec).toBe(1.8);
   });
 
+  it("混用硬切与叠化：同一条 filter 图里 concat 与 xfade 并存", async () => {
+    const raw = twoShotBlenderContractRaw();
+    const third = { ...(raw.shots[1] ?? { description: "第三人" }), id: "s3", index: 2 };
+    raw.shots = [...raw.shots, third];
+    raw.timeline = {
+      cuts: [
+        { atFrame: 24, kind: "hard" },
+        { atFrame: 48, duration: 0.2, kind: "dissolve" },
+      ],
+      shots: [
+        { endFrame: 24, shotId: "s1", startFrame: 0 },
+        { endFrame: 48, shotId: "s2", startFrame: 24 },
+        { endFrame: 72, shotId: "s3", startFrame: 48 },
+      ],
+      totalFrames: 72,
+    };
+    const film = await codeFilmRepository.createForUser(USER, {
+      contract: codeFilmContractSchema.parse(raw),
+      title: "混切",
+    });
+    await doneRender(film.id, "s1");
+    await doneRender(film.id, "s2");
+    await doneRender(film.id, "s3");
+    const calls: Array<Array<string>> = [];
+    const result = await composeCodeFilm(film, {
+      probeDuration: () => Promise.resolve(2.8),
+      root: () => mkdtempSync(path.join(os.tmpdir(), "codefilm-compose-")),
+      run: (args) => {
+        calls.push(args);
+        return Promise.resolve({ code: 0, stderr: "" });
+      },
+    });
+    const graph = (calls[0] ?? []).join(" ");
+    expect(graph).toContain("concat=n=2");
+    expect(graph).toContain("xfade=transition=fade:duration=0.2");
+    expect(result.durationSec).toBe(2.8);
+  });
+
   it("缺镜：没有可用片段时拒绝合成（带镜头路径）", async () => {
     const film = await makeFilm();
     await doneRender(film.id, "s1");
