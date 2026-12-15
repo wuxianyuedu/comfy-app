@@ -10574,6 +10574,71 @@ Permission denied` ⇒ `##[warning]Failed to save`，`tauri-linux-apt-archives-v
 **顺手收掉两处 `--json` 契约泄漏**：未终态那行等待读数与归属链的人读散文原先不过 `json`
 闸，机器档可能被几行散文打断；此后 `--json` 恒为一行。
 
+##### 13.5.33.15 2026-12-14 commit 元数据实测：归属有一条不要读权的通道（spike 结论，判决链未改）
+
+上一节把归属证据收窄到「唯一不要构建历史读权的那条路 = 回调 build 自己的日志」。本节记录一次
+spike 的实测结论：**还有第二条** —— CNB 的 commit 元数据（键值对，挂在 commit 或 tag 上），
+而它的载体正好是回读格本来就拿着的那枚**预合并 sha**。
+
+⚠️ **这一节只记录读数与机制，不代表判决链已经改**：回读格现在仍按上一节那条链判，退码与话术
+一字未动。换成元数据载体要另开设计单（见本节末「未做」）。
+
+**四条实测读数**
+
+| 测什么 | 现场 | 读数 | 结论 |
+| --- | --- | --- | --- |
+| PR 档能否**读**元数据 | PR build 里对 `CNB_PULL_REQUEST_MERGE_SHA` 发 GET | `200 · []` | **能读**，且**不需要** `repo-cnb-history:r`（那枚读权 PR 事件结构性没有，实测表见 §13.10.16） |
+| 预合并合成 commit 能否挂 | 对一枚真实预合并 sha（不在任何分支上）发 PUT → GET → DELETE | `200 / 200（键读得回）/ 200` | **能挂、能读回、能删** |
+| PR 档能否**写** | 同一 PUT | `403 · Missing required scopes: repo-code:rw` | 不能写 —— 与插件文档「PR 事件只支持 GET」一致 |
+| 回调档能否**写** | `api_trigger*` 事件注入的令牌 | `200 / 200 / 200` | **能写** |
+
+⇒ **闭环成立：回调侧写、回读侧读，载体是双方本来就共识的那枚预合并 sha，不需要新令牌、
+不需要给任何旧令牌扩权。** 若将来采用，上一节那条自报身份旁证链与 `absent` / `denied` 两档
+大概率降级为兜底，而不是主证据。
+
+**API 形状（取自公共插件源码，不是文档转述）**
+
+```text
+读   GET    /{repo}/-/git/commit-annotations/{sha}
+写   PUT    /{repo}/-/git/commit-annotations/{sha}      体 {annotations:[{key,value}]}
+删   DELETE /{repo}/-/git/commit-annotations/{sha}/{key}
+tag  同理，把 commit 换成 /-/git/tag-annotations/{tag}
+鉴权 Authorization: token <CNB_TOKEN>
+```
+
+⚠️ 两条头必须带对，否则拿到的不是权限结论：
+
+- `Authorization` 前缀是 **`token`**，不是 `Bearer` —— 与本仓 `ci-token-scopes.mjs` 用的那枚不同。
+- **`accept: application/json` 不能省**。第一次探针三条请求全回 `406 · either of 'application/json'
+  or 'application/vnd.cnb.api+json' content type supported`，**差点被读成「回调档写不了」**。
+  406 是探针自己的缺陷，不是权限答案 —— 这是「先确认问对了没有，再回答答案」的一条现场。
+
+**两条机制事实（改这条链之前必须知道）**
+
+1. **回调档的 `.cnb.yml` 取自 `master`，而且是本仓自己钉的**：`scripts/ci/ci-ga-verdict-callback.mjs`
+   派发时显式传 `branch: "master"`（配合 `git.enable: false` —— 预合并 sha 不在任何分支上，
+   开检出只会 `fatal: reference is not a tree`）。实测每条 `api_trigger_ga_verdict` build 的
+   `sourceRef` / `targetRef` 都是 `master`。
+   **这不是限制，是防篡改**：判定链的配置若随 PR 头走，一个 PR 就能自定义判定格判自己。
+   ⇒ 推论：**在分支上改回调流水线不会生效**，要改必须先进主干。
+2. **顶层分支选择器本仓只用了 `master:` 一个**，而 `tests/no-platform-ci-config.test.ts` 按
+   6 空格缩进的 `stages:` 数流水线条目、只走既有结构 —— 硬加一个以分支名为键的顶层段会被
+   「有一条流水线没人判」那条判据拦下。本次实测因此**没有改动任何仓库文件**：改用
+   `cnb build start-build --config <内联 YAML>` 触发一条一次性 build 来量回调档的写权限。
+
+**复测怎么走（不必重新摸索）**
+
+- PR 档留了可复用探针 `scripts/ci/probe-cnb-annotations.mjs`：恒退 0、从不输出令牌值、
+  取不到一律念「没问到」而不是「读不到」；它在 `notGates` 台账里登记为读数件，不是判据。
+- 回调档**不在流水线里留格子**（理由见上面第 1 条），复测用 `start-build --config` 内联触发。
+
+**未证实 / 未做**
+
+- `DELETE → 200` 之后**没有再 GET 一次确认已无残留**（那要再触发一条 build），所以
+  「探针数据已清干净」这句不算实测结论。
+- 判决链一字未改。采用载体后能塌掉哪几条旁证、注解缺失时如何回落到现有链路、
+  `fail-closed` 语义怎么保持不变 —— 另开设计单定，不在本节里顺手做。
+
 #### 13.5.34 2026-11-06 GA push 档：镜像仓 master 的文档链并行执行者（任务 3 并行期）
 
 新增 `.github/workflows/master-gate.yml`，在镜像仓 master 的 `push` 上跑文档链两格：
