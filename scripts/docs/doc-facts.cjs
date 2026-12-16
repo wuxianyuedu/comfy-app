@@ -66,6 +66,9 @@ const SCOPED_DOCS = [
    * （`scripts/dev-next/dev-next.mjs`）、`pnpm dev:next` 命令都是会失效的引用 —— 漂了就会指着一个
    * 不存在的入口，纳入校验。 */
   "docs/guides/dev-next.md",
+  /* 代码成片使用与排期指南：它点名的实现落点（`src/lib/codefilm/render-budget.ts`
+   * 等）、术语分组与需求编号都是会失效的引用，纳入校验才不会在文件搬走后继续成立。 */
+  "docs/guides/codefilm-usage.md",
   /* 节点镜像的操作指南：它引用的四件落点（Playwright 的浏览器路径）与两条环境变量名
    * 都来自源码，漂了就会指着一个不存在的位置 —— 与 `sync-after-pull.md` 同类，纳入校验。 */
   "docs/guides/ci-node-image.md",
