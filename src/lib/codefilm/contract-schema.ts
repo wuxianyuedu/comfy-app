@@ -96,6 +96,8 @@ export const proceduralActionUseSchema = z
 /** 一个镜头的完整规格。字段对齐工坊 Shot 的对外语义，另加动作编排字段。 */
 export const shotSpecSchema = z
   .object({
+    /** v6（L3）：本镜线稿档位；enhanced = 启用线压感/干笔（特写用），default = 干净。 */
+    lineQuality: z.enum(["default", "enhanced"]).default("default"),
     id: z.string().min(1),
     index: z.number().int().nonnegative(),
     sceneId: z.string().default(""),
