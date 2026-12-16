@@ -4,6 +4,9 @@
  * 读数：2026-12-10 根目录 `--type-aware` 探针实测 **156 处 / 58 份**，不是估读。
  * 2026-12-15：拆 `comfyui/workflow-subgraph-parse-graph.ts` 时清掉 1 处（官方 wire 键
  * `_meta` 改用常量键写入 + 本地 `titleByNode` 读回，两处都不再出现带下划线的标识符）。
+ * 2026-12-16：拆 `server/workshop/orchestrator.ts` 时清掉 2 处（进程级那一格原来是
+ * `__workshopCreateDedup_v1`，去掉前导下划线改成 `workshopCreateDedupV1` —— 它是 globalThis
+ * 上的私有槽，没有对外契约）。
  * 2026-12-15：拆 `comfyui/raw.ts` 时清掉 6 处（三个 `/object_info` 缓存槽原本带前导下划线，
  * 拆进 `raw-object-info.ts` 后是模块私有，直接改成无下划线名；注释里的引用同步改）。
  * 2026-12-15：拆 `comfyui/client.ts` 时清掉 5 处（`_resolvedBase` 与两个 `globalThis` 槽
@@ -63,7 +66,6 @@ export const stock = {
   "src/server/film/compose-ffmpeg.ts": 2,
   "src/server/lib/audit.test.ts": 4,
   "src/server/workshop/db.ts": 4,
-  "src/server/workshop/orchestrator.ts": 2,
   "tests/affected-tests.test.ts": 4,
   "tests/fixed-gate-input-faces.test.ts": 3,
   "tests/helpers/jsdom-capability.ts": 1,
