@@ -13,13 +13,15 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { stripComments } from "../../../tests/helpers/strip-comments";
+import { WORKSHOP_STAGE_BODY_FAMILY } from "../../../tests/helpers/stage-body-family";
 
 function readSource(name: string): string {
   return stripComments(readFileSync(fileURLToPath(new URL(name, import.meta.url)), "utf8"));
 }
 
 describe("剧本内容区的高度链（ISSUE #6218）", () => {
-  const stageBody = readSource("WorkshopStageBody.tsx");
+  /* 拆件后按族读（#6444）：高度链跨「视图宿主 + 剧本段」两份，判据照旧一路核下去。 */
+  const stageBody = WORKSHOP_STAGE_BODY_FAMILY.map((file) => readSource(file)).join("\n");
   const pipeline = readSource("WorkshopPipeline.tsx");
   const stageFrame = readSource("StageFrame.tsx");
 

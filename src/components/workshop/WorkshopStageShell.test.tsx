@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
 import { stripComments } from "../../../tests/helpers/strip-comments";
+import { WORKSHOP_STAGE_BODY_FAMILY } from "../../../tests/helpers/stage-body-family";
 import { StageShell } from "./StageShell";
 
 function readSource(name: string): string {
@@ -18,17 +19,22 @@ function readSource(name: string): string {
 }
 
 describe("六个 stage 走同一个外壳件（ISSUE #6139）", () => {
-  const code = stripComments(readSource("WorkshopStageBody.tsx"));
+  /* 拆件后按族读（#6444）：六段分支住视图件，判据仍要求「族里不再出现容器类名」。 */
+  const code = WORKSHOP_STAGE_BODY_FAMILY.map((file) => stripComments(readSource(file))).join("\n");
 
   it("六个互斥 stage 分支全部渲染 `<StageShell`", () => {
     /* 按分支锚点逐段数：每个 `tab === "…"` 的 JSX 里都应有一次 `<StageShell`
      * 的用点。逐个锚点判而不是总数判 —— 总数对不上时说不清漏的是哪一段。 */
     for (const tab of ["script", "character", "storyboard", "shots", "video", "render"]) {
-      const anchor = code.indexOf(`tab === "${tab}"`);
+      /* 认的是**互斥分支**那个形态（`{tab === "…" && (`），不是宿主里按同一个
+       * 值做的三元（`tab === "storyboard" ? …`）—— #6444 拆件后两者分居两份文件，
+       * 按裸串找会先撞上三元那处。 */
+      const anchor = code.indexOf(`{tab === "${tab}"`);
       expect(anchor, `stage ${tab} 的分支没找到`).toBeGreaterThan(-1);
-      /* 分支的 JSX 到下一个 `tab ===`（或文件尾）为止。 */
-      const next = code.slice(tab.length + 9).indexOf('tab === "');
-      const end = next === -1 ? code.length : anchor + 9 + tab.length + next;
+      /* 分支的 JSX 到下一个 `tab ===`（或文件尾）为止 —— 从**本锚点之后**找，
+       * 不是从文件里某个偏移找（#6444 拆件后按族拼文本，偏移量不再是常量）。 */
+      const next = code.indexOf('{tab === "', anchor + 1);
+      const end = next === -1 ? code.length : next;
       const branch = code.slice(anchor, end);
       expect(branch.includes("<StageShell"), `stage ${tab} 没走 StageShell`).toBe(true);
     }

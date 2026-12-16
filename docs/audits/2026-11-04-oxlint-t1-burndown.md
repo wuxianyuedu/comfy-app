@@ -2101,6 +2101,21 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 - 判据文案未改：委托签名走 `Parameters` / `ReturnType` 反推（同本类 16 个 exec-chain
   方法的做法），公开面一字未变。
 
+**清账进度（2026-12-16，第三十刀：拆 `workshop/WorkshopStageBody.tsx` 832 → 五份）**：
+
+- `workshop-stage-view-types.ts`（102 行）：视图契约（`WorkshopStageViewProps` / `STAGE_VIEW_KEYS`
+  / `WorkshopStageViewDeps`）—— 住叶子是为了断开「视图渲染剧本段、剧本段读视图契约」的环；
+  `WorkshopStageChrome.tsx`（89 行）：外壳件（懒加载注册表 + `StageBoundary` + `StagePrereqHint`）；
+  `ScriptStage.tsx`（205 行）：剧本段；`WorkshopStageViews.tsx`（259 行）：六段分支；
+  入口（227 行）：取值 / 提示条 / `StageFrame`，视图件与契约原样再导出。
+- 清账：`max-lines` 1 份、`react/function-component-definition` 6 处。`unicorn/filename-case`
+  按既有裁决留账（`src/components/**` 的 `.tsx` 由 R1 要求 PascalCase，与本规则互斥），
+  三份新文件同批登记。
+- 四个源码档判据改成**按族读**（新增 `tests/helpers/stage-body-family.ts`）：拖拽导入 /
+  高度链 / 分块自愈 / StageShell 四条问的是「六段都接上了吗」，不是它写在哪个文件里。
+  `WorkshopStageShell.test.tsx` 的分支切片顺带修了一个隐患 —— 原来按「文件里某个偏移」
+  找下一个锚点，偏移量在单文件时代正好是常量，拆件后不再成立。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
