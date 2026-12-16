@@ -2048,6 +2048,15 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
   （`title ? <Hint> : card` 恒真分支收掉、`onToggleParams?.()` 已在守卫内收窄）。
 - `filename-case` 3 处按既有裁决登记（新拆的组件文件同样是 PascalCase）。
 
+**清账进度（2026-12-16，第二十四刀：拆 `ui/sidebar.tsx` 825 → 六份）**：
+
+- `sidebar-context.tsx`（82 行）：契约层（cookie 键 / 宽度变量 / 开合态形状 / `useSidebar`）；
+  `sidebar-provider.tsx`（173 行）：开合态编排；`sidebar-frame.tsx`（278 行）：侧栏本体与
+  头尾四件；`sidebar-group.tsx`（155 行）：分组与列表骨架；`sidebar-menu.tsx`（282 行）：菜单件；
+  主文件（11 行）：只做转出。
+- 清账：`max-lines` 1 份、`function-component-definition` 19 处、`filename-case` 一份随命名一并
+  归零（**`ui/` 这一层 R1 要 kebab-case**，与 `filename-case` 同向，不留互斥挂账）。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
