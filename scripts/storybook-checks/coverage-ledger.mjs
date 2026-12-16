@@ -123,6 +123,22 @@ export const NO_STORY_REASON = new Map([
     "trusted-html.tsx",
     "已消毒 HTML 的唯一注入点（#6444 清账批）：输出全靠调用方给的 html 字符串，story 只能摆一段假 HTML、看不出「消毒器接上了没有」；真正的判据是输入契约（markdownToHtml → DOMPurify）与三处调用点的渲染用例（WorkflowEditorNodes / ScriptMarkdownEditor / WorkshopStageBody）",
   ],
+  /* ── 侧栏一族（#6471 从 `sidebar.tsx` 拆出的五份）──
+   * `sidebar.stories.tsx` 一次把整族摆进工作台（Provider + 框架 + 分组 + 菜单都在
+   * 那一份 story 里活起来），逐份再各写一条 story 只会把同一份摆法抄五遍，还多出四条
+   * 会漂的第二事实来源。判据在 `sidebar-auto-collapse.test.tsx` 与 `ui/` 的
+   * 组件覆盖率用例本身。 */
+  [
+    "sidebar-context.tsx",
+    "侧栏的契约层（常量 / context / useSidebar）：无 DOM 形态，由 sidebar.stories.tsx 整族覆盖",
+  ],
+  [
+    "sidebar-provider.tsx",
+    "侧栏的开合态编排：story 由 sidebar.stories.tsx 整族覆盖（单独摆等于没有侧栏的空壳）",
+  ],
+  ["sidebar-frame.tsx", "侧栏本体与头尾四件：story 由 sidebar.stories.tsx 整族覆盖"],
+  ["sidebar-group.tsx", "侧栏的分组与列表骨架：story 由 sidebar.stories.tsx 整族覆盖"],
+  ["sidebar-menu.tsx", "侧栏的菜单件：story 由 sidebar.stories.tsx 整族覆盖"],
   [
     "video-viewer.tsx",
     "查看器要真实可播放的视频源才有东西看；`.storybook/assets/` 只生成静态图（见 `.storybook/data-sources.tsx` 的 media 值源），story 只能摆一个永远失败的壳。行为判据在 video-viewer.test.tsx，视觉验收走历史页真实视频产物的截图",
