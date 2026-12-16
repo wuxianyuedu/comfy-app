@@ -16,6 +16,11 @@ const SECONDS_PER_FRAME_1080 = {
   pressure: 0.6,
 } as const;
 
+/** 每镜固定开销（秒）：场景/订阅初始化、合成器建树与编码收尾。
+ *  24 镜长片实测每镜 100s（120 帧 × 0.5 = 60s 线性 + ≈40s 固定）；
+ *  短样本（单镜冒烟）只有 5–10s 固定，所以这是**长片排期**口径，不是单镜测速口径。 */
+const PER_SHOT_OVERHEAD_1080 = 30;
+
 export type RenderCostInput = {
   durationSec: number;
   fps: number;
@@ -50,7 +55,7 @@ export function estimateShotRenderCost(input: RenderCostInput): RenderCostEstima
       ? SECONDS_PER_FRAME_1080.grain
       : SECONDS_PER_FRAME_1080.clean;
   return {
-    seconds: Math.round(frames * perFrame),
+    seconds: Math.round(frames * perFrame + PER_SHOT_OVERHEAD_1080),
     tier: pressure ? "enhanced" : "clean",
   };
 }
