@@ -263,6 +263,17 @@ export type SetPiece = z.output<typeof setPieceSchema>;
  */
 export const setPresetSchema = z
   .object({
+    /** 推荐机位（可选）：在室内 / 在场景可拍范围内的机位，工作台「套用场景」会一并写入。
+     *  没有它的预设表示「机位随意」；有它的预设从室外拍会拍到墙——这类预设由数据给出可用机位。 */
+    camera: z
+      .object({
+        /** 推荐焦距：室内空间小，广角能把角色收全。 */
+        lens: z.number().positive().max(200).default(40),
+        position: vec3Schema,
+        target: vec3Schema,
+      })
+      .strict()
+      .optional(),
     id: z.string().min(1),
     label: z.string().min(1),
     lights: z.array(lightSpecSchema).default([]),
@@ -277,6 +288,8 @@ export const BUILTIN_SETS: ReadonlyArray<SetPreset> = z.array(setPresetSchema).p
   {
     id: "window_room",
     label: "窗边房间（黄昏）",
+    /* 推荐机位：站在后墙（y=-2.6）内侧、略高于台面，朝角色/窗台看。 */
+    camera: { lens: 24, position: { x: 0, y: -2.4, z: 1.2 }, target: { x: 0, y: 0, z: 0.85 } },
     lights: [
       // 室内补光：从相机这一侧左上打进来，读数 0.55；外墙不投影，所以进得来
       {
@@ -379,6 +392,7 @@ export const BUILTIN_SETS: ReadonlyArray<SetPreset> = z.array(setPresetSchema).p
   {
     id: "cloud_floor",
     label: "云海（高空）",
+    camera: { position: { x: 0, y: -3.2, z: 1.3 }, target: { x: 0, y: 0, z: 0.9 } },
     lights: [
       // 室外：夕阳是主光，补光压到 0.04，云海的暗面才分得出来（已验收短片的口径）
       {

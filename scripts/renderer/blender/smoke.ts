@@ -62,7 +62,7 @@ async function main() {
       outlineWidth: 2,
       paletteRef: "paper_red",
       samples: 16,
-      setPresetRefs: ["cloud_floor"],
+      setPresetRefs: ["window_room"],
       lights: [
         {
           color: "#ffe3c4",
@@ -86,9 +86,9 @@ async function main() {
         ],
         cameraSpec: {
           fstop: 2.8,
-          lens: 40,
+          lens: 24,
           /* 角色冒烟：机位对准站在原点的角色（P4-D / L2 的抽帧证据）。 */
-          position: { x: 0, y: -3.2, z: 1.2 },
+          position: { x: 0, y: -2.4, z: 1.2 },
           composition: "low_angle",
           move: { moveRef: "push", params: { distance: 0.8 } },
           target: { x: 0, y: 0, z: 0.9 },
