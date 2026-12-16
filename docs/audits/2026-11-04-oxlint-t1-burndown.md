@@ -2065,6 +2065,15 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 - 清账：`max-lines` 1 份。边界按「谁需要 `ModeContract`」切：形状层排在输入口之后，
   于是「批设必备 / 标签查重」这些读契约的编辑操作跟着形状走，不留反向边。
 
+**清账进度（2026-12-16，第二十六刀：拆 `server/agent/run-engine.ts` 816 → 四份）**：
+
+- `run-engine-execs-shared.ts`（41 行）：执行器共享形状（`ExecResult` / 项目元信息 /
+  `isShotArray` / 时间戳出口）；`run-engine-execs-script.ts`（244 行）：剧本侧五个执行器；
+  `run-engine-execs-shot.ts`（202 行）：镜头评审与成片启动；主文件（373 行）：动作名 / 阶段闸门 /
+  落库 + `advanceRunLoop` 与单拍推进。
+- 清账：`max-lines` 1 份、`max-depth` 1 处（「文本 try 里再套视觉 try」摞到第 5 层 → 抽成
+  `aiShotVerdict` 一层调用，判据与注释原样搬进去）。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 

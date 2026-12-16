@@ -6,6 +6,8 @@
  * 2026-12-12 拆 `reaper.ts`（837 行 → 三份）时把它的 13 处一并清完，余 **101 处 / 31 份**。
  * 2026-12-15：拆 `workshop/generation-client.ts` 三份时清掉它最后 1 处（`progress` 帧的节点级
  * 读数抽出 `progressNodeOf`），余 **100 处 / 30 份**。
+ * 2026-12-16：拆 `server/agent/run-engine.ts` 时清掉 1 处（镜头评审的「文本 try 里再套视觉 try」
+ * 摞成第 5 层 —— 抽成 `aiShotVerdict` 一层调用，判据仍在同一处），余 **99 处 / 29 份**。
  * 2026-12-15：拆 `comfyui/workflow-subgraph-parse-graph.ts` 时清掉 10 处（`buildSubgraphGraph`
  * 里四步抽出：`collectProxyAuthorLabels` / `foldInputLink` / `foldOutputLinks` / 预览条目），
  * 余 **90 处 / 29 份**。
@@ -41,7 +43,6 @@ export const stock = {
   "src/lib/workflow/workflow-file-diff.ts": 2,
   "src/lib/workshop/generation-log.server.ts": 3,
   "src/lib/workshop/media-source.server.ts": 3,
-  "src/server/agent/run-engine.ts": 1,
   "tests/button-hover-depth.test.ts": 4,
   "tools/scripts/object-info-baseline-sync.mjs": 2,
 };
