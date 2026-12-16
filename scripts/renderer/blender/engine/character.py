@@ -199,18 +199,20 @@ def build_character(spec, coll, t_lit, t_deep):
         bones[name] = bone
     bpy.ops.object.mode_set(mode="OBJECT")
 
-    # 层级：rig 是全身根；头是头部组的父级（发 / 口 / 眼随头部动作）；四肢与关节球挂 rig。
-    # 四肢原点已在肩 / 髋 —— 动画写 rotation_euler 时绕关节摆，不是绕几何中心。
+    # 层级：root 是整角色的锚点（动作层往它写位移 / 转身），rig 必须挂在它下面；
+    # 头是头部组的父级（发 / 口 / 眼随头部动作）；四肢与关节球挂 rig。
     for obj in (torso, neck, head, *joints, arms[0], arms[1], legs[0], legs[1]):
         obj.parent = rig
         obj.matrix_parent_inverse = rig.matrix_world.inverted()
     for obj in (hair, mouth, *eyes, *hair_extras):
         obj.parent = head
         obj.matrix_parent_inverse = head.matrix_world.inverted()
-    root.parent = rig
+    rig.parent = root
+    rig.matrix_parent_inverse = root.matrix_world.inverted()
 
     return {
         "arms": arms,
+        "dims": {"leg_h": leg_h, "leg_r": leg_r},
         "eyes": eyes,
         "hair": hair,
         "head": head,
@@ -269,7 +271,18 @@ def animate_character(spec, parts, frames, fps):
         sit = act["sit"]
         if sit is not None:
             phase = min(1.0, sec / max(1e-6, sit["duration"]))
-            drop = float(sit["params"]["height"]) * phase
+            # 屈髋坐地（没有膝关节的近似）：按请求的下沉量收髋，同时把双腿向前转到
+            # 脚仍然落在地面的角度 —— 只下沉 root 会把人沉进地板。
+            dims = parts.get("dims", {})
+            leg_h = float(dims.get("leg_h", 0.0))
+            drop = min(leg_h, float(sit["params"]["height"]) * phase)
+            hip_z = max(0.0, leg_h - drop)
+            cos_phi = 1.0 if leg_h <= 0.0 else max(-1.0, min(1.0, hip_z / leg_h))
+            phi = math.acos(cos_phi) * phase
+            for leg in parts["legs"]:
+                leg.rotation_mode = "XYZ"
+                leg.rotation_euler = (-phi, 0.0, 0.0)
+                leg.keyframe_insert("rotation_euler", frame=frame)
             parts["root"].location.z = -drop
             parts["root"].keyframe_insert("location", frame=frame)
 
