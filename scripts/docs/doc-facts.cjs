@@ -333,6 +333,8 @@ function extractSchemaTableCounts() {
     "src/server/db/schema-character.ts",
     "src/server/db/schema-generation-control.ts",
     "src/server/db/schema-workflow.ts",
+    "src/server/db/schema-llm.ts",
+    "src/server/db/schema-workshop.ts",
   ];
   const names = files.flatMap((f) =>
     [...readText(f).matchAll(/^export const (?<name>\w+) = sqliteTable\(/gm)].map(

@@ -21,6 +21,7 @@
  * 余 270 份。
  * 2026-12-16：拆 `server/agent/run-engine.ts`（816 → 373 / 244 / 202 / 41 行）再清 1 份，
  * 余 269 份。
+ * 2026-12-16：拆 `server/db/schema.ts`（815 → 430 / 247 / 160 行）再清 1 份，余 268 份。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -225,7 +226,6 @@ export const stock = {
   "src/server/api/routers/workflow-list.ts": 1,
   "src/server/api/routers/workflow-mutations.ts": 1,
   "src/server/api/routers/workflow.test.ts": 1,
-  "src/server/db/schema.ts": 1,
   "src/server/film/orchestrator.test.ts": 1,
   "src/server/mcp/workshop-mcp.ts": 1,
   "src/server/workshop/comfyui.ts": 1,
