@@ -48,7 +48,18 @@ const PAYLOAD_B64 = gzipSync(Buffer.from(LOG_TEXT, "utf8")).toString("base64");
 /**
  * 平台执行者：`get-pull` 给**源分支头**（错的 key），`get-build-logs --event pull_request`
  * 给**预合并 sha**（对的 key），评论里挂的是 marker+附件。
+ *
+ * ⚠️ build 行的形状按**真实回话**造（ISSUE #6790）：平台那条**不带** `number` / `pr` /
+ * `pull_request` 任何一枚，指认归属靠的是 `eventUrl`。旧夹具给了一个 `number` 字段，
+ * 于是用例守的是一条生产永不走的路，而真实走的那条（退到「列表里最新一条」）会把
+ * **别的 PR** 的 sha 认领过来 —— 用例全绿、线上等满预算。
  */
+const buildRow = (pr: number, sha: string) => ({
+  event: "pull_request",
+  eventUrl: `https://cnb.cool/${SLUG}/-/pulls/${String(pr)}`,
+  sha,
+});
+
 function fakeRun(opts: { prBuilds?: Array<unknown> } = {}) {
   const calls: Array<string> = [];
   const run = (_cmd: string, args: Array<string>): ExecResult => {
@@ -59,7 +70,7 @@ function fakeRun(opts: { prBuilds?: Array<unknown> } = {}) {
         error: null,
         status: 0,
         stderr: "",
-        stdout: envelope(opts.prBuilds ?? [{ event: "pull_request", number: PR, sha: MERGE }]),
+        stdout: envelope(opts.prBuilds ?? [buildRow(PR, MERGE)]),
       };
     }
     if (key.includes("get-pull")) {
@@ -141,6 +152,53 @@ describe("认领 key：只认那条 pull_request build 的预合并 sha（ISSUE 
     const relay = resolveRelayLogs({ number: PR, run, sha: claim, slug: SLUG });
     expect(relay.failed).toBe("none");
     expect(relay.text).toContain("R1 组件文件须 PascalCase");
+  });
+
+  /* 现场（一次真实失败）：并发开着两张 PR，列表里最新那条属于**别人**。旧实现只认平台
+   * 不返回的 `number` 字段 ⇒ 精确匹配恒不命中 ⇒ 退到「最新一条」，于是把别人的预合并 sha
+   * 认领成本单目标，随后去等一枚永远不会出现的 marker，等满 911s 才念「没有结论」。 */
+  it("最新一条属于别的 PR 时，仍按 `eventUrl` 挑到自己那一条", () => {
+    const { run } = fakeRun({
+      prBuilds: [buildRow(6791, "e".repeat(40)), buildRow(PR, MERGE)],
+    });
+    const claim = pickPrClaimSha(
+      {
+        helpers: {},
+        io: { cnbIo: { run, slug: SLUG } },
+        log: () => undefined,
+        number: PR,
+      },
+      null,
+    );
+    expect(claim).toBe(MERGE);
+  });
+
+  it("列表里**没有**这一张 PR 的 build ⇒ null（不再退到「最新一条」）", () => {
+    const { run } = fakeRun({ prBuilds: [buildRow(6791, "e".repeat(40))] });
+    const claim = pickPrClaimSha(
+      {
+        helpers: {},
+        io: { cnbIo: { run, slug: SLUG } },
+        log: () => undefined,
+        number: PR,
+      },
+      null,
+    );
+    expect(claim).toBeNull();
+  });
+
+  it("`number` 字段仍然收（别的调用形状带号时优先按号）", () => {
+    const { run } = fakeRun({ prBuilds: [{ event: "pull_request", number: PR, sha: MERGE }] });
+    const claim = pickPrClaimSha(
+      {
+        helpers: {},
+        io: { cnbIo: { run, slug: SLUG } },
+        log: () => undefined,
+        number: PR,
+      },
+      null,
+    );
+    expect(claim).toBe(MERGE);
   });
 
   it("显式 `sha:<sha>` 说了算，一条平台读命令都不发", () => {

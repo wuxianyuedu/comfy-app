@@ -690,7 +690,19 @@ describe("⑥ 命中判据要认得出「这一跑」（ISSUE #6091）", () => {
           status: 0,
           stderr: "",
           /* 实测形状：`data` 不是数组，列表在 `data.data` 里（`asArray()` 收的就是它）。 */
-          stdout: envelope({ data: [{ event: "pull_request", sha: MERGE }], hasMore: false }),
+          /* 实测形状：`data` 不是数组，列表在 `data.data` 里（`asArray()` 收的就是它）。
+           * 行内带 `eventUrl` 而非 `number`：平台回话里没有 PR 号字段，归属只认这一枚
+           * （ISSUE #6790 —— 只认 `number` 会让本跳恒退到「最新一条」，把别人的 sha 认过来）。 */
+          stdout: envelope({
+            data: [
+              {
+                event: "pull_request",
+                eventUrl: `https://cnb.cool/${SLUG}/-/pulls/${String(PR)}`,
+                sha: MERGE,
+              },
+            ],
+            hasMore: false,
+          }),
         };
       }
       return { error: null, status: 0, stderr: "", stdout: envelope({}) };
@@ -702,6 +714,32 @@ describe("⑥ 命中判据要认得出「这一跑」（ISSUE #6091）", () => {
     /* 命令名本身也要钉住：写回 `list-builds` 时这一条当场红。 */
     expect(calls.some((c) => c.startsWith("build get-build-logs"))).toBe(true);
     expect(calls.some((c) => c.includes("list-builds"))).toBe(false);
+  });
+
+  /* 回归钉（ISSUE #6790 的主案发现场）：列表**不空**、但没有一条属于本 PR。旧实现在这里
+   * 退到「取最新一条」，于是并发时把别人的预合并 sha 当成本单目标。 */
+  it("列表里只有别人的 build ⇒ 不猜", () => {
+    const run = (_cmd: string, args: Array<string>): ExecResult => ({
+      error: null,
+      status: 0,
+      stderr: "",
+      stdout: args.includes("get-build-logs")
+        ? envelope({
+            data: [
+              {
+                event: "pull_request",
+                eventUrl: `https://cnb.cool/${SLUG}/-/pulls/9999`,
+                sha: "e".repeat(40),
+              },
+            ],
+            hasMore: false,
+          })
+        : envelope({}),
+    });
+    const lines: Array<string> = [];
+    expect(
+      resolveOnDemandTargetSha({ log: (l) => lines.push(l), pr: PR, run, slug: SLUG }),
+    ).toBeNull();
   });
 
   it("那条 build 里没有本 PR 的 sha（列表空）⇒ 不猜", () => {
