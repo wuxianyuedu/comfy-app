@@ -9,13 +9,16 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { stripComments } from "../../../tests/helpers/strip-comments";
+import { WORKSHOP_STAGE_BODY_FAMILY } from "../../../tests/helpers/stage-body-family";
 
 function readSource(name: string): string {
   return readFileSync(fileURLToPath(new URL(name, import.meta.url)), "utf8");
 }
 
 describe("工坊各段懒加载的分块失败出口", () => {
-  const code = stripComments(readSource("WorkshopStageBody.tsx"));
+  /* 拆件后按族读（#6444）：外壳件持有 `StageBoundary`，用点在视图与剧本段里 ——
+   * 「每段都接上」这件事本身跨文件，判据因此按族核。 */
+  const code = WORKSHOP_STAGE_BODY_FAMILY.map((file) => stripComments(readSource(file))).join("\n");
 
   it("裸 `React.Suspense` 只剩外壳 `StageBoundary` 里那一处", () => {
     /* 外壳自己必须能写一次；除此之外任何一处都是绕过 —— 那一段撞上分块失败

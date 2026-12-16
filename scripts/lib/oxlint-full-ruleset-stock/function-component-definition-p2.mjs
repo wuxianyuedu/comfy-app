@@ -2,7 +2,8 @@
  * 「全规则档」存量挂账 · `react/function-component-definition`（ISSUE #6455），第 2/2 份。
  *
  * 读数：2026-12-10 根目录 `--type-aware` 探针实测 **1100 处 / 604 份**，不是估读。
- * 2026-12-16：拆 `ui/sidebar.tsx` 六份时把 19 个组件改成 `const X = ({…}) => {…}` 形态
+ * 2026-12-16：拆 `workshop/WorkshopStageBody.tsx` 五份时把它的 6 个组件同样改成箭头形态，
+ * 该文件随之清空； * 2026-12-16：拆 `ui/sidebar.tsx` 六份时把 19 个组件改成 `const X = ({…}) => {…}` 形态
  * （拆后最大一份 282 行，改动不再撞 R5）。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
@@ -210,7 +211,6 @@ export const stock = {
   "src/components/workshop/WorkshopHeader.tsx": 1,
   "src/components/workshop/WorkshopPipeline.stories.tsx": 1,
   "src/components/workshop/WorkshopPipeline.tsx": 1,
-  "src/components/workshop/WorkshopStageBody.tsx": 6,
   "src/components/workshop/WorkshopStageItem.tsx": 1,
   "src/components/workshop/WorkshopStageRail.stories.tsx": 1,
   "src/components/workshop/WorkshopStageRail.tsx": 1,

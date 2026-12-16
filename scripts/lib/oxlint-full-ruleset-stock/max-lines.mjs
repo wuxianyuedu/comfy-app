@@ -25,6 +25,8 @@
  * 2026-12-16：拆 `core/repository-task-impl.ts`（810 → 421 / 370 / 61 行）再清 1 份，
  * 余 267 份。
  * 2026-12-16：拆 `core/repository-task.ts`（880 → 555 / 279 / 210 行）再清 1 份，余 266 份。
+ * 2026-12-16：拆 `workshop/WorkshopStageBody.tsx`（832 → 259 / 227 / 205 / 102 / 89 行）
+ * 再清 1 份，余 265 份。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -155,7 +157,6 @@ export const stock = {
   "src/components/workshop/ModelTestTree.tsx": 1,
   "src/components/workshop/ShotStudio.tsx": 1,
   "src/components/workshop/VideoStudio.tsx": 1,
-  "src/components/workshop/WorkshopStageBody.tsx": 1,
   "src/components/workshop/hooks/use-model-test-generate.ts": 1,
   "src/components/workshop/hooks/use-model-test.test.ts": 1,
   "src/components/workshop/hooks/use-model-test.ts": 1,
