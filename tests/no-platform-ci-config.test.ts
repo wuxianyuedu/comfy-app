@@ -369,6 +369,9 @@ const GA_DAILY_INFRA_STEPS: ReadonlyArray<string> = [
    * 与「环境证据」同族 —— 它不进门格总账（总账记的是会判成败的格）。判据红不红仍由
    * 同档「生产构建」里的 check-bundle-budget 回答，这一步只把读数摆到摘要。 */
   "Bundle 体积读数（摘要，非判定）",
+  /* 装 ffmpeg 是 three 首帧预览的合成前置（前提铺装，恒不判红）：
+   * 判红的是它后面的「全量E2E」，与「装依赖 / 装 Node」同族。 */
+  "装 ffmpeg（代码成片 three 首帧预览的合成前置）",
 ];
 
 /**
@@ -2615,6 +2618,23 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
       "summarize-playwright-failures.mjs",
     );
     expect(oneText, "oneshot-e2e 失败时没有上传 Playwright 产物").toContain("upload-artifact@v7");
+  });
+
+  it("GA 两条 E2E 流水线都在 E2E 之前装 ffmpeg（three 首帧预览的合成前置）", () => {
+    /* 代码成片的快速预览用 ffmpeg 把逐帧 PNG 合成 mp4；Ubuntu runner 镜像不带它，
+     * 浏览器安装那一步也只取 headless shell。缺它时 renderThree 抛「未检测到 ffmpeg」，
+     * 工作台只出提示不出 <video>，全量 E2E 红在等视频那一步 —— 本机装了 ffmpeg 测不出。 */
+    for (const rel of [DAILY_YML, ".github/workflows/oneshot-e2e.yml"]) {
+      const steps = stepNames(readFileAt(ROOT, rel));
+      const ffmpegAt = steps.findIndex((n) => n.startsWith("装 ffmpeg"));
+      const e2eAt = steps.findIndex((n) => n.startsWith("全量E2E"));
+      expect(
+        ffmpegAt,
+        `${rel} 没有装 ffmpeg 那一步 —— three 首帧预览缺合成器，只出提示不出视频`,
+      ).toBeGreaterThanOrEqual(0);
+      expect(e2eAt, `${rel} 没有全量E2E 那一步`).toBeGreaterThanOrEqual(0);
+      expect(ffmpegAt, `${rel} 的 ffmpeg 前置必须排在 E2E 之前`).toBeLessThan(e2eAt);
+    }
   });
 
   it("`每日浏览器安装` 的入口在盘上（#3504 起执行者是 GA daily.yml 那一格）", () => {
