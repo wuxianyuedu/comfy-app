@@ -103,9 +103,14 @@ describe("首帧这一跳改读 DB（进程内订阅的最后一个消费者）"
   });
 
   it("窄投影带 error 列：失败原因是用户可见出口，不能只报「失败了」", () => {
-    expect(src("src/lib/core/repository-task.ts")).toMatch(
-      /async findExecutionProgress[\s\S]{0,400}?error: task\.error/,
-    );
+    /* 读侧拆成段工厂后（#6444：`repository-task.ts` → `-reads` / `-writes`），
+     * `findExecutionProgress` 的 SQL 主体落在 `-reads` 里，所以判据读的是**这一族**：
+     * 主文件保留签名与委托、段工厂持有投影列，两者都判。（#6601 同口径：拆件不改
+     * 判据的语义，只改它读哪一份。） */
+    const family = ["src/lib/core/repository-task.ts", "src/lib/core/repository-task-reads.ts"]
+      .map((rel) => src(rel))
+      .join("\n");
+    expect(family).toMatch(/async findExecutionProgress[\s\S]{0,400}?error: task\.error/);
   });
 });
 

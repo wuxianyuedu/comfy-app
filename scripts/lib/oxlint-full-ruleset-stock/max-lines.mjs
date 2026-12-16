@@ -24,6 +24,7 @@
  * 2026-12-16：拆 `server/db/schema.ts`（815 → 430 / 247 / 160 行）再清 1 份，余 268 份。
  * 2026-12-16：拆 `core/repository-task-impl.ts`（810 → 421 / 370 / 61 行）再清 1 份，
  * 余 267 份。
+ * 2026-12-16：拆 `core/repository-task.ts`（880 → 555 / 279 / 210 行）再清 1 份，余 266 份。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -184,7 +185,6 @@ export const stock = {
   "src/lib/comfyui/workflow-detail-raw.test.ts": 1,
   "src/lib/console/console-catalog.ts": 1,
   "src/lib/core/repository-task-impl.test.ts": 1,
-  "src/lib/core/repository-task.ts": 1,
   "src/lib/core/repository-user.ts": 1,
   "src/lib/core/repository.test.ts": 1,
   "src/lib/llm/api-format.test.ts": 1,
