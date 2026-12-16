@@ -14,7 +14,7 @@ from . import cel, core
 _INK = "#3a1620"
 
 
-def setup_post(name="anime_post", bloom=None, outline=None):
+def setup_post(name="anime_post", bloom=None, outline=None, line_texture=None):
     """建一个合成效果并挂到场景上。返回控制点（可给线宽打关键帧）。
 
     bloom=(阈值, 强度, 尺寸 0..1, 质量 High/Medium/Low)。
@@ -86,11 +86,26 @@ def setup_post(name="anime_post", bloom=None, outline=None):
         cel.feed(tree, fac[0], fac[1], boil, 0)
         fac = (boil, "Value")
         ctl["boil"] = boil.inputs[1]
+        ink_layer = None
+        if line_texture is not None:
+            # 干笔质感：墨色乘一张程序化噪声（静态纸纹），线在纸面上有深浅而非整条均匀。
+            tex = tree.nodes.new("CompositorNodeImage")
+            tex.image = line_texture
+            tex_ink = tree.nodes.new("ShaderNodeMix")
+            tex_ink.data_type = "RGBA"
+            tex_ink.blend_type = "MULTIPLY"
+            tree.links.new(tex.outputs["Image"], tex_ink.inputs[7])
+            tex_ink.inputs[0].default_value = 1.0
+            cel.put(tex_ink, 6, ink)
+            ink_layer = tex_ink.outputs[2]
         paint = tree.nodes.new("ShaderNodeMix")
         paint.data_type = "RGBA"
         cel.feed(tree, fac[0], fac[1], paint, 0)
         cel.feed(tree, rl, "Image", paint, 6)
-        cel.put(paint, 7, ink)
+        if ink_layer is None:
+            cel.put(paint, 7, ink)
+        else:
+            tree.links.new(ink_layer, paint.inputs[7])
         image = paint.outputs[2]
         ctl["line_width"] = widen.inputs["Size"]
         ctl["line_mask"] = mask
