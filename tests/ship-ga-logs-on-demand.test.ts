@@ -132,6 +132,14 @@ describe("① 触发命令形状：与 .cnb.yml 的触发口同源", () => {
     expect(args).toContain(`GA_LOG_PR_NUMBER=${String(PR)}`);
     expect(args).toContain("false");
     expect(args).not.toContain("--branch");
+    /* 形状回归（#6790 现场）：每枚 env 值必须紧跟自己的 `--env`。旧形状只写一枚
+     * `--env`、其余值全是裸位置参数 ⇒ 平台只认到第一枚，`merge_sha` / 标题两段 /
+     * `head_sha` 全被丢掉 —— 而只断言「值在场」的用例对此全绿。 */
+    const envValues = args.filter((a) => /^[A-Z][A-Z0-9_]*=/.test(a));
+    expect(envValues.length).toBeGreaterThan(0);
+    for (const value of envValues) {
+      expect(args[args.indexOf(value) - 1], `裸值「${value}」缺自己的 --env`).toBe("--env");
+    }
   });
 
   /* ISSUE #6497：run 列表上的可读性 —— 按需档过去恒是 `PR #manual · <sha>`，

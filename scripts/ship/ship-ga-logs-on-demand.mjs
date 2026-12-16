@@ -363,8 +363,18 @@ export function onDemandTriggerArgs(slug, pr, targetSha = null, runTitle = {}, h
     slug,
     "--event",
     ON_DEMAND_EVENT,
-    "--env",
-    ...env,
+    /* 每枚 env 各带自己的 `--env`（CLI 帮助写明「可多次传入」）。
+     *
+     * ⚠️ 过去这里只写**一枚** `--env`、其余值全是裸位置参数 ⇒ 平台只认到第一枚
+     * （`GA_LOG_PR_NUMBER`），`GA_LOG_MERGE_SHA` / `GA_LOG_PR_LABEL` / `GA_LOG_PR_TITLE` /
+     * `GA_LOG_HEAD_SHA` 全被当位置参数丢掉。后果一串：
+     *   · marker 的 `sha=` 退回 `head_sha`（master HEAD）⇒ 本地按 sha 认领**永不命中**，
+     *     `--gh-logs pr:` 每次等满墙钟预算（#6790 现场）；
+     *   · 结论送回的前提缺一半 ⇒ 按需档的 `commit-statuses` 一条都写不出去，
+     *     CNB 侧回读格只能折「没判过」（fail-closed 红）；
+     *   · run 标题只剩 sha。
+     * 而既有用例只断言「值在 argv 里」，裸值形状照样全绿 —— 所以这一形在台上活到今天。 */
+    ...env.flatMap((pair) => ["--env", pair]),
     "--sync",
     "false",
   ];
