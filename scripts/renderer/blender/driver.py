@@ -274,6 +274,20 @@ def animate_camera_move(job, cam, total, fps):
         cam.keyframe_insert("rotation_euler", frame=frame)
 
 
+def make_line_noise(size=256, seed=7):
+    """确定性噪声（干笔质感用）：随机数种子固定，同一作业每次渲染一致。"""
+    import random
+    rng = random.Random(seed)
+    img = bpy.data.images.new("line_noise", width=size, height=size, alpha=False)
+    px = []
+    for _ in range(size * size):
+        v = 0.55 + rng.random() * 0.45
+        px.extend((v, v, v, 1.0))
+    img.pixels = px
+    img.pack()
+    return img
+
+
 def render_frames(job, frames_dir, out_marker):
     sc = core.scene()
     sc.render.image_settings.file_format = "PNG"
@@ -330,6 +344,8 @@ def main():
         post_ctl = post.setup_post(
             bloom=None if bloom is None else (bloom["threshold"], bloom["strength"], bloom["size"], bloom["quality"]),
             outline=dict(width_px=float(job["outline"]["width"]), color=job["outline"]["color"], opacity=float(job["outline"].get("opacity", 1.0))),
+            # 干笔质感只在「半透明墨线」档启用（sketch：opacity<1）——干净/漫画档保持纯色墨线。
+            line_texture=make_line_noise() if float(job["outline"].get("opacity", 1.0)) < 1.0 else None,
         )
         # 画面表现：墨线深浅逐帧极轻呼吸（确定性、可复现）。
         post.boil_lines(post_ctl, int(job["frames"]))
