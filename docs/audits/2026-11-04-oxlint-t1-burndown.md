@@ -2126,6 +2126,15 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 - 清账：`max-lines` 1 份、`typescript/no-unnecessary-condition` 4 处（末段恒假的 null 判断 /
   `Record<number,…>` 索引读成「必有」的 `||=` / 回调项上多余的 `?.`）。
 
+**清账进度（2026-12-16，第三十二刀：拆 `workshop/model-test-config.ts` 776 → 三份 + 入口）**：
+
+- `model-test-config-contract.ts`（224 行）：契约与常量（用途 / 会话键 / 取值形状 / 两条通道的
+  承接集合 / 控件形态映射）；`model-test-config-candidates.ts`（303 行）：候选与输入行装配、
+  id 编解码、按模式筛候选；`model-test-config-request.ts`（290 行）：两条请求装配、页签与
+  默认模式、尺寸默认值、预览体与调试行；入口 11 行只做转出。
+- 清账：`max-lines` 1 份、`typescript/no-unnecessary-condition` 3 处（`types[0]` 被读成
+  「一定有值」⇒ 换 `.at(0)` 让零类型口的守卫成真分支；`carried` 里的重复判断；预览体的 `?.`）。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 

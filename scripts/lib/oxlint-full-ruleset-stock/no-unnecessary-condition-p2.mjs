@@ -15,6 +15,9 @@
  * 留守卫 + 行内理由）。
  * 2026-12-15：拆 `comfyui/client.ts` 时清掉 4 处（`found.port !== undefined` 与两处 `smi?.usedMiB ===
  * null` 这类类型上恒真的分支收掉；`settings.comfyuiPath?.trim()` 是设置文件的 null 防御，留守卫 + 行内理由）。
+ * 2026-12-16：拆 `workshop/model-test-config.ts` 三份时清掉 3 处（`entry.types[0]` 被读成
+ * 「一定有值」⇒ 换 `.at(0)` 让两处守卫成真分支；`carried` 里已含的重复判断；
+ * `workflowPreviewBody` 的 `value?.trim() ?? ""`）。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -32,7 +35,6 @@ export const stock = {
   "src/components/workshop/mode-contract/dialog/ContractFormPreview.tsx": 1,
   "src/components/workshop/model-adapters/AdapterMappingRows.tsx": 1,
   "src/components/workshop/model-adapters/AdapterNav.tsx": 1,
-  "src/components/workshop/model-test-config.ts": 3,
   "src/lib/agent/server.ts": 2,
   "src/lib/app-settings/app-settings.server.ts": 4,
   "src/lib/browser-io.ts": 1,
