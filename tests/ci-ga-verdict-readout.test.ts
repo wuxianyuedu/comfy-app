@@ -1312,7 +1312,17 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
                 status: 200,
               }
             : {
-                json: () => Promise.resolve({ data: [row(1, { state: "failure" })] }),
+                json: () =>
+                  Promise.resolve({
+                    data: [
+                      row(1, {
+                        state: "failure",
+                        /* 行本身也写于本跑开窗之后 —— 与绑定同向才成立。旧行（写于开窗之前）
+                         * 与绑定命中互斥，那一形另有一条用例钉住。 */
+                        updated_at: new Date().toISOString(),
+                      }),
+                    ],
+                  }),
                 ok: true,
                 status: 200,
               },
@@ -1322,11 +1332,49 @@ describe("别的预合并 sha 的旧回调不入账（ISSUE #6240）", () => {
     });
     const all = lines.join("\n");
     expect(code).toBe(1);
-    expect(all).toContain("归属由绑定注解认下");
+    expect(all).toContain("归属（主证据 = 绑定注解）认下");
     /* 钉的是**结论行**：不再念「exit 2 —— 绿红未知」。（不能直接 not.toContain(绿红未知) ——
      * 认下那一行的解释里就带着这几个字，那是在说「不再折它」，不是还在折它。） */
     expect(all).not.toContain("结论：exit 2");
     expect(all).toContain("state=failure ⇒ 红");
+    /* 降级不许静默：认下那一行要同时说清旁证这次没参与。 */
+    expect(all).toContain("旁证");
+  });
+
+  /* 两处读数互斥 ⇒ 不认下。可达性与方向都记在 `bindChannel` 那段：写侧「归属绑定写入」格在
+   * 「GA 结论判定」**之前**，同一条回调 build 按顺序跑 ⇒ `ga-at <= updated_at` 恒成立，
+   * 于是「注解在本跑开窗之后、行却写于开窗之前」只能是仪器坏了，不是证据。 */
+  it("绑定说 hit、那一行自己说写于开窗之前 ⇒ 两处矛盾 ⇒ 不认下，照旧折 2", async () => {
+    const lines: Array<string> = [];
+    const code = await main({
+      argv: ["--pr", "6736", "--repo", "moon-read/comfy-app-t3", "--sha", OTHER_SHA],
+      env: { CNB_TOKEN: "t" },
+      fetchImpl: (url: string, _init: unknown) =>
+        Promise.resolve(
+          url.includes("commit-annotations")
+            ? {
+                json: () =>
+                  Promise.resolve([
+                    { key: "ga-at", value: String(Math.floor(Date.now() / 1000) + 5) },
+                    { key: "ga-build", value: snOf(1) },
+                  ]),
+                ok: true,
+                status: 200,
+              }
+            : {
+                // 默认那条行的 updated_at 远早于本跑开窗 ⇒ 走的是旧行那一形。
+                json: () => Promise.resolve({ data: [row(1, { state: "failure" })] }),
+                ok: true,
+                status: 200,
+              },
+        ),
+      run: () => ({ error: null, status: 1, stderr: "boom", stdout: "" }),
+      log: (line) => lines.push(line),
+    });
+    const all = lines.join("\n");
+    expect(code).toBe(2);
+    expect(all).toContain("互相矛盾");
+    expect(all).toContain("结论：exit 2");
   });
 
   /* 反过来也要钉住：绑定注解**不是**新承重锚。键躺着但属于上一跑（时刻早于本跑开窗）
