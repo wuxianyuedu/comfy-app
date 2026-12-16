@@ -146,5 +146,53 @@ export function writeA11yReport(logRoot: string, report: A11yPagesReport): strin
 
 /** 对一个场景跑 axe（真浏览器）。AxeBuilder 注入 axe 源、analyze 后返回原始结果。 */
 export async function auditPage(page: Page): Promise<AxeViolationSource> {
+  /* axe 前先等 DOM 安静下来：审计在每日档抓到过一帧「表单控件无可访问名」的过渡态
+   * （GA 每日档，retry 才过）。全仓其他 e2e 都靠 locator 自等待，只有这一档在
+   * `goto(domcontentloaded)` 之后**立刻**开审 —— 并发跑者被别的重用例榨干时，取样就会
+   * 落在挂载中途。等静默而不是等 networkidle：应用挂着常驻 SSE（liveness / 队列事件），
+   * networkidle 永不触发，用它等于把审计卡死。静默窗有上限（见参数），不会把整跑拖住。 */
+  await waitForDomSettled(page);
   return new AxeBuilder({ page }).analyze();
+}
+
+/**
+ * 等 DOM 安静一小段再放行（`quietMs` 内无任何变更，或到 `capMs` 上限为止）。
+ *
+ * 上限是刻意的：页面挂着常驻 SSE 时，toast / 状态条会周期性改 DOM，静默窗可能永远凑不满
+ * —— 那就到上限照常审计，宁可回到「可能取到过渡帧」的旧形状，也不把判据卡死。
+ *
+ * @param {Page} page
+ * @param {{capMs?: number, quietMs?: number}} [opts]
+ * @returns {Promise<void>}
+ */
+async function waitForDomSettled(
+  page: Page,
+  { capMs = 3000, quietMs = 300 }: { capMs?: number; quietMs?: number } = {},
+): Promise<void> {
+  await page.evaluate(
+    ({ capMs: cap, quietMs: quiet }) =>
+      new Promise<void>((resolve) => {
+        const startedAt = performance.now();
+        let lastMutationAt = startedAt;
+        const observer = new MutationObserver(() => {
+          lastMutationAt = performance.now();
+        });
+        observer.observe(document, {
+          attributes: true,
+          childList: true,
+          subtree: true,
+        });
+        const tick = () => {
+          const now = performance.now();
+          if (now - lastMutationAt >= quiet || now - startedAt >= cap) {
+            observer.disconnect();
+            resolve();
+            return;
+          }
+          setTimeout(tick, 60);
+        };
+        tick();
+      }),
+    { capMs, quietMs },
+  );
 }
