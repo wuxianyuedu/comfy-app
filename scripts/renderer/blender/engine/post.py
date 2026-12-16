@@ -74,7 +74,13 @@ def setup_post(name="anime_post", bloom=None, outline=None, line_texture=None):
         soften = tree.nodes.new("CompositorNodeBlur")
         soften.inputs["Size"].default_value = (0.7, 0.7)
         cel.feed(tree, widen, "Mask", soften, "Image")
-        fac = (soften, "Image")
+        # 线压感（L3 路线 2-lite）：强对比轮廓吃更多墨、弱边收淡 —— 线在画面里不再均匀。
+        # 用同一份 Sobel 幅值做权重（不需要新 pass），是曲率调制的低风险近似。
+        pressure = cel.map_range(
+            tree, (strong, "Value"), lo * 1.15, hi * 1.9, 0.6, 1.0, "SMOOTHSTEP", loc=(-200, -520)
+        )
+        fac = (cel.math_node(tree, "MULTIPLY", (soften, "Image"), (pressure, "Result"), clamp=True, loc=(-50, -460)), "Value")
+        ctl["line_pressure"] = pressure
         if opacity < 1.0:
             atten = cel.math_node(tree, "MULTIPLY", fac, opacity, loc=(-100, -300))
             fac = (atten, "Value")
