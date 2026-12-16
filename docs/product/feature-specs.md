@@ -3276,15 +3276,18 @@
 
 #### FR-CF-02 代码成片工作台
 
-- 状态：部分实现
-- 需求：不写 JSON 也能管理成片并提供最小编辑面；当前以合同 JSON 文本域为编辑入口。
+- 状态：已上线
+- 需求：不写 JSON 也能管理成片并提供最小编辑面；合同 JSON 文本域仍保留为兜底入口。
 - 行为与验收：① 侧栏成片列表（标题 / 版本 / 更新时间）与「新建」（内置两镜模板）；
   ② 标题可改、合同草稿可编辑、保存产生新版本且不覆盖历史；③ 资产目录点选把内置 id
-  写进草稿；④ 静态校验结果当前只在顶部 notice / issues 列表呈现，尚未逐字段高亮到控件；
-  ⑤ 切点与镜头字段的结构化编辑器（增删切点、逐镜选 `lineQuality` /
-  `cameraSpec.composition` / `cameraSpec.move`）尚未落地，属另一条在办需求，不在此宣称完成。
+  写进草稿；④ 静态校验结果除顶部 issues 列表外，还按字段路径归属到切点行与镜头卡，
+  命中的控件给出 warning 边框并就地显示原因；⑤ 剪辑节奏支持切点增删与编辑（边界帧
+  下拉、kind 下拉，软切时可编辑 `transitionDurationFrames`，硬切隐藏该字段）；⑥ 镜头
+  字段支持逐镜与批量设置 `lineQuality` / `cameraSpec.composition` / `cameraSpec.move`，
+  默认值按合同默认回显（不写入即保持默认）。
 - 落点：`src/components/studio/codefilm/CodeFilmWorkspace.tsx`、`AssetPalette.tsx`、
-  `CodeFilmShotCard.tsx`、`hooks/use-codefilm-workspace.ts`、`src/lib/codefilm/draft-edit.ts`。
+  `CodeFilmShotCard.tsx`、`code-film-cut-editor.tsx`、`hooks/use-codefilm-workspace.ts`、
+  `src/lib/codefilm/draft-edit.ts`。
 
 #### FR-CF-03 静态 QA 与编译预览
 
