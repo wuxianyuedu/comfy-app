@@ -48,13 +48,14 @@ def _box(name, size, loc, mat, coll):
     return obj
 
 
-def _limb(name, radius, depth, top_loc, mat, coll):
-    """建一根从关节向下垂的圆柱：网格沿本地 -Z 平移半个长度，原点落在顶端。
+def _limb(name, radius, depth, top_loc, mat, coll, taper=0.68):
+    """建一根从关节向下垂的锥形肢体：底端（手 / 脚）收细到 0.68R，网格沿本地 -Z
+    平移半个长度、原点落在顶端。
 
     这样动画写 `rotation_euler` 时旋转轴就是肩 / 髋关节，而不是圆柱中心 ——
     `wave` 抬臂、`walk` / `run` 摆腿才是绕关节转，不是绕中点的跷跷板。
     """
-    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=radius, depth=depth, location=top_loc)
+    bpy.ops.mesh.primitive_cone_add(vertices=24, radius1=radius * taper, radius2=radius, depth=depth, location=top_loc)
     obj = bpy.context.active_object
     obj.name = name
     obj.data.transform(Matrix.Translation((0.0, 0.0, -depth * 0.5)))
@@ -109,6 +110,7 @@ def build_character(spec, coll, t_lit, t_deep):
         (0, 0, head_bottom + 0.02),
         skin,
         coll,
+        taper=1.0,
     )
     # 肩 / 髋球：盖住肢体与躯干之间的接缝，关节转动时接缝不露缝。
     joints = []
@@ -119,7 +121,11 @@ def build_character(spec, coll, t_lit, t_deep):
         joints.append(_ball(f"{spec['id']}_hip_{side}", leg_r * 1.2, (side * hip_x, 0, leg_h), outfit_mat, coll, segments=16))
 
     head = _ball(f"{spec['id']}_head", head_r, (0, 0, head_z), skin, coll)
+    # 头型：轻微椭圆（横向略窄、纵向略长）。只缩放网格数据、不动对象 scale ——
+    # 对象 scale 会把挂在其下的发 / 眼 / 嘴一起缩放。
+    head.data.transform(Matrix.Diagonal((0.95, 0.9, 1.05, 1.0)))
     hair = _ball(f"{spec['id']}_hair", head_r * 1.06, (0, 0.01, head_z + head_r * 0.18), hair_mat, coll)
+    hair.data.transform(Matrix.Diagonal((0.99, 0.95, 1.05, 1.0)))
     # 发型只做轮廓差异：长发在后脑加一层壳，双马尾在两侧各一个球（随头部一起动）。
     hair_extras = []
     style = spec["hair"]["styleId"]
@@ -154,8 +160,8 @@ def build_character(spec, coll, t_lit, t_deep):
         # 眨眼缩放眼珠时高光跟着合上，不会悬在原地。
         highlight = _ball(
             f"{spec['id']}_eye_hi_{side}",
-            eye_size * 0.3,
-            (side * head_r * 0.36, -head_r * 0.97, head_z + head_r * 0.05),
+            eye_size * 0.16,
+            (side * head_r * 0.4 - eye_size * 0.25, -head_r * 0.9 - eye_size * 0.92, head_z - head_r * 0.02 + eye_size * 0.4),
             cel.flat_material(f"eye_hi_{spec['id']}", "#ffffff", strength=1.6),
             coll,
             segments=12,
@@ -166,10 +172,20 @@ def build_character(spec, coll, t_lit, t_deep):
     mouth = _box(
         f"{spec['id']}_mouth",
         (eye_size * 1.9, 0.01, eye_size * 0.35),
-        (0, -head_r * 0.94, head_z - head_r * 0.5),
+        (0, -head_r * 0.89, head_z - head_r * 0.5),
         mouth_mat,
         coll,
     )
+    brows = []
+    for side in (-1, 1):
+        brow = _box(
+            f"{spec['id']}_brow_{side}",
+            (eye_size * 1.3, 0.01, eye_size * 0.22),
+            (side * head_r * 0.4, -head_r * 0.89, head_z - head_r * 0.02 + eye_size * 1.3),
+            mouth_mat,
+            coll,
+        )
+        brows.append(brow)
 
     arms = []
     for side in (-1, 1):
@@ -210,7 +226,7 @@ def build_character(spec, coll, t_lit, t_deep):
     for obj in (torso, neck, head, *joints, arms[0], arms[1], legs[0], legs[1]):
         obj.parent = rig
         obj.matrix_parent_inverse = rig.matrix_world.inverted()
-    for obj in (hair, mouth, *eyes, *hair_extras):
+    for obj in (hair, mouth, *eyes, *brows, *hair_extras):
         obj.parent = head
         obj.matrix_parent_inverse = head.matrix_world.inverted()
     rig.parent = root
