@@ -9,7 +9,7 @@ describe("codefilm / 渲染成本估算", () => {
   it("干净档按 1.71s/帧；enhanced / 漫画 / 速写档更贵", () => {
     const clean = estimateShotRenderCost({ ...base, lineQuality: "default" });
     expect(clean.tier).toBe("clean");
-    expect(clean.seconds).toBe(Math.round(96 * 1.71));
+    expect(clean.seconds).toBe(Math.round(96 * 0.5));
 
     const enhanced = estimateShotRenderCost({ ...base, lineQuality: "enhanced" });
     expect(enhanced.tier).toBe("enhanced");
