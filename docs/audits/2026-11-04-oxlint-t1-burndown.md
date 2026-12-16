@@ -2074,6 +2074,15 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 - 清账：`max-lines` 1 份、`max-depth` 1 处（「文本 try 里再套视觉 try」摞到第 5 层 → 抽成
   `aiShotVerdict` 一层调用，判据与注释原样搬进去）。
 
+**清账进度（2026-12-16，第二十七刀：拆 `server/db/schema.ts` 815 → 三份）**：
+
+- `schema-llm.ts`（247 行）：模型与内容目录八表；`schema-workshop.ts`（160 行）：工坊四处
+  持久化表；主文件（430 行）：Better Auth 与用户侧基础表 + 四对 `relations` + 行类型 + 再导出。
+- 清账：`max-lines` 1 份。表名 / 列形态 / 索引 / FK 一字未动；`~/server/db/schema` 的导入面与
+  `drizzle-kit` 的导出面无损。
+- 判据跟着代码走：`doc-facts.cjs` 的 `db.tables.count` 是「逐份点名」的清单 —— 新拆的两份
+  同批补进去，否则现场计数会少 12 张表。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
