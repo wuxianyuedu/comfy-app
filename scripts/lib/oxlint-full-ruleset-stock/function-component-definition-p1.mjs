@@ -76,7 +76,6 @@ export const stock = {
   "src/components/settings/SettingsView.tsx": 3,
   "src/components/studio/AppRuntimeContext.tsx": 1,
   "src/components/studio/AppShell.stories.tsx": 1,
-  "src/components/studio/AppShell.tsx": 2,
   "src/components/studio/BrowserStatusBar.tsx": 4,
   "src/components/studio/ComfyuiViewSwitch.tsx": 1,
   "src/components/studio/CommandPalette.tsx": 1,
