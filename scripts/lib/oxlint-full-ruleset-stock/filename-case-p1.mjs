@@ -92,6 +92,7 @@ export const stock = {
   "src/components/studio/AppShell.sidebar-view-entry.test.tsx": 1,
   "src/components/studio/AppShell.stories.tsx": 1,
   "src/components/studio/AppShell.tsx": 1,
+  "src/components/studio/AppShellSidebarProjects.tsx": 1,
   "src/components/studio/BrowserStatusBar.test.tsx": 1,
   "src/components/studio/BrowserStatusBar.tsx": 1,
   "src/components/studio/ComfyuiViewSwitch.test.tsx": 1,
