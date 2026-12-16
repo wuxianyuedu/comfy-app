@@ -1,0 +1,22 @@
+/** 渲染成本估算：档位判定与单帧单价（不承诺精确，只锁定档位与量级）。 */
+import { describe, expect, it } from "vitest";
+
+import { estimateShotRenderCost } from "~/lib/codefilm/render-budget";
+
+const base = { durationSec: 4, fps: 24, outlineOpacity: 1, outlineWidth: 2 } as const;
+
+describe("codefilm / 渲染成本估算", () => {
+  it("干净档按 1.71s/帧；enhanced / 漫画 / 速写档更贵", () => {
+    const clean = estimateShotRenderCost({ ...base, lineQuality: "default" });
+    expect(clean.tier).toBe("clean");
+    expect(clean.seconds).toBe(Math.round(96 * 1.71));
+
+    const enhanced = estimateShotRenderCost({ ...base, lineQuality: "enhanced" });
+    expect(enhanced.tier).toBe("enhanced");
+    expect(enhanced.seconds).toBeGreaterThan(clean.seconds);
+
+    const sketch = estimateShotRenderCost({ ...base, lineQuality: "default", outlineOpacity: 0.8 });
+    expect(sketch.tier).toBe("enhanced");
+    expect(sketch.seconds).toBeGreaterThan(clean.seconds);
+  });
+});

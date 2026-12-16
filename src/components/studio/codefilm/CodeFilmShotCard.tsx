@@ -8,6 +8,7 @@ import { Disclosure } from "~/components/ui/disclosure";
 import { Progress } from "~/components/ui/progress";
 import { trimFixed } from "~/lib/number-format";
 import type { CodeFilmRenderFrame } from "~/lib/codefilm/render-status";
+import { estimateShotRenderCost } from "~/lib/codefilm/render-budget";
 import type { CodeFilmRenderRow } from "./hooks/use-codefilm-workspace";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -34,9 +35,12 @@ function statusVariant(status: string): "default" | "destructive" | "outline" | 
 }
 
 export type CodeFilmShotCardProps = {
+  /** 渲染成本估算的输入（fps 与样式因子来自合同）。 */
+  budget: { fps: number; outlineOpacity: number; outlineWidth: number };
   description: string;
   durationSec: number;
   frames: Record<string, CodeFilmRenderFrame>;
+  lineQuality: "default" | "enhanced";
   onAdopt: (renderId: string) => void;
   onCancel: (renderId: string) => void;
   onRender: () => void;
@@ -53,6 +57,13 @@ export const CodeFilmShotCard = (props: CodeFilmShotCardProps) => {
   const active = latest !== undefined && ACTIVE.has(status);
   const adoptedId = props.renders.find((row) => row.adoptedAt !== null)?.id ?? null;
   const errorText = (live?.error ?? latest?.error ?? "").trim();
+  const estimate = estimateShotRenderCost({
+    durationSec: props.durationSec,
+    fps: props.budget.fps,
+    lineQuality: props.lineQuality,
+    outlineOpacity: props.budget.outlineOpacity,
+    outlineWidth: props.budget.outlineWidth,
+  });
 
   return (
     <section className="border-border-subtle rounded-xl border p-3">
@@ -60,6 +71,9 @@ export const CodeFilmShotCard = (props: CodeFilmShotCardProps) => {
         <code className="text-ink text-xs font-semibold">{props.shotId}</code>
         <span className="text-ink-soft min-w-0 flex-1 truncate text-xs">
           {props.description} · {trimFixed(props.durationSec, 1) ?? "?"}s
+        </span>
+        <span className="text-ink-fainter text-2xs">
+          约 {estimate.seconds}s @1080p · {estimate.tier}（估算）
         </span>
         <Badge variant={statusVariant(status)}>{STATUS_LABEL[status] ?? status}</Badge>
         {adoptedId !== null && <Badge variant="outline">已采用</Badge>}

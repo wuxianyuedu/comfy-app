@@ -15,6 +15,7 @@ export const stock = {
   "src/components/studio/queue/QueueOverviewParts.tsx": 1,
   "src/components/studio/queue/QueueRowParts.tsx": 1,
   "src/components/studio/queue/QueueRunningDetails.tsx": 1,
+  "src/components/studio/codefilm/AssetPalette.tsx": 1,
   "src/components/studio/codefilm/CodeFilmShotCard.tsx": 1,
   "src/components/studio/codefilm/CodeFilmWorkspace.tsx": 1,
   "src/components/studio/queue/QueueMonitorView.tsx": 1,
