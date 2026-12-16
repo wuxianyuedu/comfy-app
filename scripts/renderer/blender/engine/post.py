@@ -98,34 +98,6 @@ def setup_post(name="anime_post", bloom=None, outline=None, line_texture=None, l
             tree.links.new(soften.outputs["Image"], width_mix.inputs[6])
             tree.links.new(wide_soft.outputs["Image"], width_mix.inputs[7])
             fac = (width_mix, "Result")
-            ctl["line_pressure"] = pressure
-            # 逐像素线宽（路线 2-lite）：第二档更宽的遮罩，按曲率代理（Sobel 幅值）混入 ——
-            # 凸/强边更粗、弱边更细。只是线宽随内容变化的近似，不是逐顶点曲率。
-            wide = tree.nodes.new("CompositorNodeDilateErode")
-            cel.feed(tree, mask_out[0], mask_out[1], wide, "Mask")
-            wide.inputs["Size"].default_value = max(1, int((width - 2.0) / 2.0 + 0.5) + 1)
-            wide_soft = tree.nodes.new("CompositorNodeBlur")
-            wide_soft.inputs["Size"].default_value = (0.7, 0.7)
-            cel.feed(tree, wide, "Mask", wide_soft, "Image")
-            width_mix = tree.nodes.new("ShaderNodeMix")
-            width_mix.data_type = "RGBA"
-            cel.feed(tree, pressure, "Result", width_mix, 0)
-            tree.links.new(soften.outputs["Image"], width_mix.inputs[6])
-            tree.links.new(wide_soft.outputs["Image"], width_mix.inputs[7])
-            fac = (width_mix, "Result")
-            # 笔压方向（taper 近似）：把描边遮罩向右下平移 1px 后与原遮罩取亮（UNION），
-            # 线在右下侧变厚、左上侧保持细 —— 形成「起笔/收笔」的视觉重量差，不做逐顶点曲率。
-            shift = tree.nodes.new("CompositorNodeTranslate")
-            shift.inputs["X"].default_value = 1.0
-            shift.inputs["Y"].default_value = 1.0
-            cel.feed(tree, soften, "Image", shift, "Image")
-            thick = tree.nodes.new("ShaderNodeMix")
-            thick.data_type = "RGBA"
-            thick.blend_type = "LIGHTEN"
-            thick.inputs[0].default_value = 1.0
-            cel.feed(tree, soften, "Image", thick, 6)
-            tree.links.new(shift.outputs["Image"], thick.inputs[7])
-            fac = (thick, "Result")
         if opacity < 1.0:
             atten = cel.math_node(tree, "MULTIPLY", fac, opacity, loc=(-100, -300))
             fac = (atten, "Value")
