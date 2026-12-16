@@ -224,11 +224,12 @@ def anim_camera(lens, fstop):
 
 def apply_composition(job, cam):
     """构图模板（L3）：把主体从画面正中挪到模板要求的位置（改机位与注视点，不裁画）。
-    rule_of_thirds = 主体落在右三分线；low_angle = 机位压低仰拍；over_shoulder = 侧后方越过肩膀。"""
+    rule_of_thirds = 主体落在右三分线；low_angle = 机位压低仰拍；over_shoulder = 侧后方越过肩膀。
+    返回生效后的注视点 —— 运镜要继承它（否则 push 会把构图偏移丢掉）。"""
+    target = Vector(tuple(job["camera"]["target"]))
     kind = job["camera"].get("composition")
     if not kind:
-        return
-    target = Vector(tuple(job["camera"]["target"]))
+        return target
     loc = cam.location.copy()
     if kind == "rule_of_thirds":
         target.x += 0.18
@@ -241,6 +242,19 @@ def apply_composition(job, cam):
         target.x -= 0.08
     cam.location = _clamp_camera(job, loc)
     core.aim(cam, tuple(target))
+    return target
+
+
+def _subject_head_z(job):
+    """角色头顶高度（最高角色的 90%）：push 推进时抬头用；没有角色返回 None。"""
+    heights = []
+    for character in job.get("characters", []):
+        body = character.get("body")
+        if body:
+            heights.append(float(body["height"]))
+    if not heights:
+        return None
+    return max(heights) * 0.9
 
 
 def _ease(t):
@@ -249,9 +263,13 @@ def _ease(t):
     return t * t * (3.0 - 2.0 * t)
 
 
-def animate_camera_move(job, cam, total, fps):
+def animate_camera_move(job, cam, total, fps, target=None):
     """按运镜参数烘焙相机（L3）：push/pull/dolly 移动机位，pan/tilt 旋转，handheld 抖动。
-    所有位移相对作业给定的初始机位，缓入缓出；时长缺省已由服务端补成镜头时长。"""
+    所有位移相对作业给定的初始机位，缓入缓出；时长缺省已由服务端补成镜头时长。
+    `target` 是构图之后的生效注视点（缺省用作业里的原始 target）。
+
+    push 额外做一个**抬头**：推进时画幅覆盖变小，注视点按 t 抬向角色头部，
+    否则推到末端只剩躯干、头从顶边出去（人物全景下默认 0.6m 就会发生）。"""
     move = job["camera"].get("move")
     if not move:
         return
@@ -261,7 +279,9 @@ def animate_camera_move(job, cam, total, fps):
     frames = max(1, int(round(seconds * fps)))
     base_loc = cam.location.copy()
     base_rot = cam.rotation_euler.copy()
-    forward = (Vector(tuple(job["camera"]["target"])) - base_loc).normalized()
+    base_target = Vector(tuple(job["camera"]["target"])) if target is None else Vector(tuple(target))
+    forward = (base_target - base_loc).normalized()
+    head_z = _subject_head_z(job) if kind == "push" else None
     for frame in range(1, min(total, frames) + 1):
         t = _ease((frame - 1) / max(1, frames))
         loc = base_loc.copy()
@@ -275,9 +295,9 @@ def animate_camera_move(job, cam, total, fps):
             loc = base_loc + side * float(params["distance"]) * t + Vector((0, 0, float(params["height"]) * t))
         elif kind == "pan":
             angle = math.radians(float(params["angle"])) * t
-            rel = base_loc - Vector(tuple(job["camera"]["target"]))
+            rel = base_loc - base_target
             ca, sa = math.cos(angle), math.sin(angle)
-            loc = Vector(tuple(job["camera"]["target"])) + Vector((rel.x * ca - rel.y * sa, rel.x * sa + rel.y * ca, rel.z))
+            loc = base_target + Vector((rel.x * ca - rel.y * sa, rel.x * sa + rel.y * ca, rel.z))
         elif kind == "tilt":
             rot = (base_rot.x + math.radians(float(params["angle"])) * t, base_rot.y, base_rot.z)
         elif kind == "handheld":
@@ -286,7 +306,11 @@ def animate_camera_move(job, cam, total, fps):
             phase = 2 * math.pi * rate * (frame - 1) / fps
             loc = base_loc + Vector((math.sin(phase) * amp, math.cos(phase * 1.3) * amp * 0.6, 0))
         cam.location = _clamp_camera(job, loc)
-        cam.rotation_euler = rot
+        if head_z is not None:
+            # push 抬头：注视点 z 从原目标抬到头顶，末端成为胸像/面部特写。
+            core.aim(cam, (base_target.x, base_target.y, base_target.z + (head_z - base_target.z) * t))
+        else:
+            cam.rotation_euler = rot
         cam.keyframe_insert("location", frame=frame)
         cam.keyframe_insert("rotation_euler", frame=frame)
 
@@ -355,8 +379,8 @@ def main():
             if character["actions"]:
                 character_engine.animate_character(character, parts, int(job["frames"]), int(job["fps"]))
         sc.camera = build_camera(job)
-        apply_composition(job, sc.camera)
-        animate_camera_move(job, sc.camera, int(job["frames"]), int(job["fps"]))
+        aim_target = apply_composition(job, sc.camera)
+        animate_camera_move(job, sc.camera, int(job["frames"]), int(job["fps"]), aim_target)
         bloom = job["bloom"]
         post_ctl = post.setup_post(
             bloom=None if bloom is None else (bloom["threshold"], bloom["strength"], bloom["size"], bloom["quality"]),
