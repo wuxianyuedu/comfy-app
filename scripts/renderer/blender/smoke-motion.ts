@@ -102,7 +102,7 @@ function diffPixels(a: Buffer, b: Buffer): { changed: number; max: number } {
   let changed = 0;
   let max = 0;
   for (let i = 0; i < length; i += 1) {
-    const delta = Math.abs(a[i] - b[i]);
+    const delta = Math.abs((a[i] ?? 0) - (b[i] ?? 0));
     if (delta > max) {
       max = delta;
     }
