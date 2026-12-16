@@ -1,5 +1,8 @@
 /** P3-B②：Three.js 渲染页壳与执行器测试（不真起浏览器，注入假 page）。 */
-import { describe, expect, it, vi } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 /* render-three 顶层经 compose-film 带出 db → env 校验；本测试注入全部 IO，用测试库桩。 */
 vi.mock("~/server/db", async () => {
@@ -10,6 +13,14 @@ vi.mock("~/server/db", async () => {
 import { buildThreePage, sampleFrames } from "~/lib/codefilm/three-page";
 import { renderThree, resolveBrowserExecutable } from "~/server/codefilm/render-three";
 import type { RenderPlan } from "~/lib/codefilm/render-plan";
+
+/* 造出来的假落点根逐条登记，跑完删掉，别把临时目录留在机器上。 */
+const tmpDirs: Array<string> = [];
+afterEach(() => {
+  for (const dir of tmpDirs.splice(0)) {
+    fs.rmSync(dir, { force: true, recursive: true });
+  }
+});
 
 const PLAN: RenderPlan = {
   entities: [
@@ -48,6 +59,80 @@ describe("codefilm / three-page", () => {
 describe("codefilm / render-three", () => {
   it("浏览器可执行解析：找不到时返回 null 而非抛", () => {
     expect(() => resolveBrowserExecutable()).not.toThrow();
+  });
+
+  /**
+   * ISSUE #6749 的复现：GA 每日档（Linux）上装的是 headless shell，落在
+   * `~/.cache/ms-playwright/chromium_headless_shell-<rev>/chrome-headless-shell-linux64/`，
+   * 而旧实现只认 `~/AppData/Local/ms-playwright/…-win64/chrome-headless-shell.exe` ⇒ 解析成
+   * null ⇒ 快速预览只出「未找到 Chromium」的提示、不出 video，全量 E2E 红。
+   * 这里在 Windows 上造一棵 Linux 形状的树真判它——注入面就是这个用途。
+   */
+  it("Linux 落点：~/.cache/ms-playwright 下的 headless shell 能被找到（#6749）", () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "cf-browser-linux-"));
+    tmpDirs.push(home);
+    const dir = path.join(
+      home,
+      ".cache",
+      "ms-playwright",
+      "chromium_headless_shell-1248",
+      "chrome-headless-shell-linux64",
+    );
+    fs.mkdirSync(dir, { recursive: true });
+    const exe = path.join(dir, "chrome-headless-shell");
+    fs.writeFileSync(exe, "");
+    expect(resolveBrowserExecutable({ env: {}, home, platform: "linux" })).toBe(exe);
+  });
+
+  it("Windows 落点仍能命中（本地不回退成红）", () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "cf-browser-win-"));
+    tmpDirs.push(home);
+    const dir = path.join(
+      home,
+      "AppData",
+      "Local",
+      "ms-playwright",
+      "chromium_headless_shell-1243",
+      "chrome-headless-shell-win64",
+    );
+    fs.mkdirSync(dir, { recursive: true });
+    const exe = path.join(dir, "chrome-headless-shell.exe");
+    fs.writeFileSync(exe, "");
+    expect(resolveBrowserExecutable({ env: {}, home, platform: "win32" })).toBe(exe);
+  });
+
+  it("PLAYWRIGHT_BROWSERS_PATH 压过平台默认根", () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "cf-browser-env-"));
+    tmpDirs.push(home);
+    const root = path.join(home, "custom-root");
+    const dir = path.join(root, "chromium_headless_shell-9", "chrome-headless-shell-linux64");
+    fs.mkdirSync(dir, { recursive: true });
+    const exe = path.join(dir, "chrome-headless-shell");
+    fs.writeFileSync(exe, "");
+    expect(
+      resolveBrowserExecutable({
+        env: { PLAYWRIGHT_BROWSERS_PATH: root },
+        home,
+        platform: "linux",
+      }),
+    ).toBe(exe);
+  });
+
+  it("两档都没有时返回 null（缺件不是异常，调用点转 PRECONDITION_FAILED）", () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "cf-browser-none-"));
+    tmpDirs.push(home);
+    expect(resolveBrowserExecutable({ env: {}, home, platform: "linux" })).toBeNull();
+  });
+
+  it("落点里只有别的东西（没有 headless shell 目录）也给 null，不猜", () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "cf-browser-other-"));
+    tmpDirs.push(home);
+    const root = path.join(home, ".cache", "ms-playwright");
+    fs.mkdirSync(path.join(root, "chromium_headless_shell-1248", "chrome-headless-shell-linux64"), {
+      recursive: true,
+    });
+    fs.mkdirSync(path.join(root, "ffmpeg-1011"), { recursive: true });
+    expect(resolveBrowserExecutable({ env: {}, home, platform: "linux" })).toBeNull();
   });
 
   it("ffmpeg 缺席时 PRECONDITION_FAILED 且不开浏览器", async () => {
