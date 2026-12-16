@@ -712,7 +712,7 @@ describe("入口级登记：登记成入口的每一形都要验得出（ISSUE #
     );
     repo.write("package.json", JSON.stringify({ scripts: { a: `node scripts/${PROBE}` } }));
     const { code, output } = repo.run(["--update"]);
-    expect(output, output).toContain("台账已重写");
+    expect(output, output).toContain("台账已补齐");
     expect(code).toBe(0);
     /* 台账用运行时守卫收窄，不走 `as` 断言（B5 清账）。 */
     const after: unknown = JSON.parse(
@@ -723,6 +723,88 @@ describe("入口级登记：登记成入口的每一形都要验得出（ISSUE #
     }
     const afterProbe = isUnknownArray(after.entrypoints[PROBE]) ? after.entrypoints[PROBE] : [];
     expect(afterProbe.length, "--update 之后入口条目必须原样还在").toBe(2);
+  });
+
+  /**
+   * `--update` 的语义是**只增不删**（ISSUE #6740）。
+   *
+   * 现场：一次随手 `--update` 把台账从 99965 字节写成 2770 —— `notGates` 447 条整块
+   * 消失、`onDemand` 6 → 2。根因是它「按扫描结果重建、顺手把 `entrypoints` 捞回来」：
+   * 扫描产出里没有那 447 条**人工登记**（「这份文件是什么、为什么不是判据」）。
+   *
+   * 夹具的 `setup` 已经把**真仓库的台账**原样带进临时区，所以下面两条断言的对象就是
+   * 那张 447 条的表本身，不是一个玩具形状。
+   */
+  test("--update 不许把 notGates 那一半抹掉（#6740：447 条一次全丢）", ({ repo }) => {
+    withProbe(repo);
+    const readLedger = (file: string): Record<string, unknown> => {
+      const parsed: unknown = JSON.parse(readFileSync(file, "utf8"));
+      if (!isRecord(parsed)) {
+        throw new Error("台账形状不对（不是对象）");
+      }
+      return parsed;
+    };
+    const before = readLedger(join(REPO_ROOT, "scripts", "gates", ".gate-executor-ledger.json"));
+    if (!isRecord(before.notGates)) {
+      throw new Error("真台账缺 notGates（用例前提不成立）");
+    }
+    const expected = Object.keys(before.notGates).length;
+    expect(expected, "真台账的 notGates 不可能是空的").toBeGreaterThan(0);
+
+    const { code, output } = repo.run(["--update"]);
+    expect(code, output).toBe(0);
+
+    const after = readLedger(join(repo.dir, "scripts", "gates", ".gate-executor-ledger.json"));
+    if (!isRecord(after.notGates)) {
+      throw new Error("--update 之后 notGates 整块不见了 —— 这就是 #6740 的现场");
+    }
+    expect(Object.keys(after.notGates).length, "notGates 一条都不许丢").toBe(expected);
+    /* 原样保留而不只是条数相等：人工写的 what / why 也要逐字还在。 */
+    const sample = Object.keys(before.notGates)[0];
+    if (sample === undefined) {
+      throw new Error("真台账 notGates 是空的（上面那条断言已挡，这里只为收窄类型）");
+    }
+    expect(after.notGates[sample]).toEqual(before.notGates[sample]);
+  });
+
+  test("--update 保留人工登记过的 onDemand 条目，只为新孤儿补占位（#6740）", ({ repo }) => {
+    withProbe(repo);
+    const readLedger = (file: string): Record<string, unknown> => {
+      const parsed: unknown = JSON.parse(readFileSync(file, "utf8"));
+      if (!isRecord(parsed)) {
+        throw new Error("台账形状不对（不是对象）");
+      }
+      return parsed;
+    };
+    const before = readLedger(join(REPO_ROOT, "scripts", "gates", ".gate-executor-ledger.json"));
+    if (!isRecord(before.onDemand)) {
+      throw new Error("真台账缺 onDemand（用例前提不成立）");
+    }
+    const handwritten = Object.keys(before.onDemand);
+
+    const { code, output } = repo.run(["--update"]);
+    expect(code, output).toBe(0);
+
+    const after = readLedger(join(repo.dir, "scripts", "gates", ".gate-executor-ledger.json"));
+    if (!isRecord(after.onDemand)) {
+      throw new Error("--update 之后 onDemand 整块不见了");
+    }
+    for (const name of handwritten) {
+      /* 旧实现按 `judgeOrphaned` 重建这张表 ⇒ 人写过的条目（连带 why / who）被抹掉，
+         实测 6 → 2。这里逐条比，不只看总数。 */
+      expect(
+        Object.hasOwn(after.onDemand, name),
+        `人工登记过的 onDemand 条目被抹掉了：${name}`,
+      ).toBe(true);
+      expect(after.onDemand[name]).toEqual(before.onDemand[name]);
+    }
+    /* 反向：新出现的无执行者判据仍要补占位（否则 `--update` 就没用了）。 */
+    const probeEntry = after.onDemand[PROBE];
+    expect(probeEntry, `新孤儿 ${PROBE} 没补上占位`).toBeDefined();
+    if (!isRecord(probeEntry)) {
+      throw new Error(`新孤儿的占位形状不对：${String(probeEntry)}`);
+    }
+    expect(probeEntry.why).toContain("--update 后填写");
   });
 
   /**
