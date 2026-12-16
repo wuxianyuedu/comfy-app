@@ -3254,3 +3254,99 @@
 - 行为与验收：farm 请求复用 FR-QE-02 宿主契约、不另写渲染器；节点不改项目数据模型；
   成本估算复用 G-COST 归集口径（缺单价落「没量到」）。
 - 落点：`docs/product/team-architecture-roadmap.md` §5；实施单另立。
+
+## 25. 代码成片（FR-CF）
+
+> 「合同即代码」的确定性成片层（工作台「代码成片」入口）：与工坊 FR-WP 的提示词
+> 驱动生成并列，同一份合同经静态 QA → 编译渲染计划 → 逐镜渲染 → 成片合成。
+> 优先级与取舍见 [使用与排期](guides/codefilm-usage.md)；API 层的能力不默认等于
+> 工作台已可操作，状态逐条如实写在下面（词表见 catalog §1）。
+
+#### FR-CF-01 制片合同 schema 与内置注册表
+
+- 状态：已上线
+- 需求：一份结构化合同是 LLM 与渲染器之间的唯一契约；所有可选词汇集中登记、按 id 引用。
+- 行为与验收：① `codeFilmContractSchema` 是唯一 schema，类型从 `z.output` 派生；
+  ② 合同字段覆盖 `meta` / `layout` / `shots` / `sets` / `props` / `characters` /
+  `render` / `timeline`（含 `cuts`）/ `qaRules`；③ 内置注册表按形状收口——切点 / 构图 /
+  运镜 / 线稿档位 / 角色 / 配色 / 天穹 / 场景预设各有唯一登记处，正式叫法见
+  [术语表 §9](../glossary.md)；④ 引用了未登记 id 的合同在 QA 阶段报出 `path`，不在渲染期静默；
+  ⑤ 字段语义与渲染计划编译口径以 `src/lib/codefilm/` 的实现为准，本目录不复制实现细节。
+- 落点：`src/lib/codefilm/contract-schema.ts`、`builtins.ts`、`builtin-*.ts`、`render-plan.ts`。
+
+#### FR-CF-02 代码成片工作台
+
+- 状态：部分实现
+- 需求：不写 JSON 也能管理成片并提供最小编辑面；当前以合同 JSON 文本域为编辑入口。
+- 行为与验收：① 侧栏成片列表（标题 / 版本 / 更新时间）与「新建」（内置两镜模板）；
+  ② 标题可改、合同草稿可编辑、保存产生新版本且不覆盖历史；③ 资产目录点选把内置 id
+  写进草稿；④ 静态校验结果当前只在顶部 notice / issues 列表呈现，尚未逐字段高亮到控件；
+  ⑤ 切点与镜头字段的结构化编辑器（增删切点、逐镜选 `lineQuality` /
+  `cameraSpec.composition` / `cameraSpec.move`）尚未落地，属另一条在办需求，不在此宣称完成。
+- 落点：`src/components/studio/codefilm/CodeFilmWorkspace.tsx`、`AssetPalette.tsx`、
+  `CodeFilmShotCard.tsx`、`hooks/use-codefilm-workspace.ts`、`src/lib/codefilm/draft-edit.ts`。
+
+#### FR-CF-03 静态 QA 与编译预览
+
+- 状态：已上线
+- 需求：渲染前用同一套判据回答「合同合不合法、编译成什么样」，不靠真渲染去试错。
+- 行为与验收：① `validate` 返回逐条字段路径与原因，不通过不抛错，由调用方决定重试；
+  ② `compile` 回吐补齐默认值的规范化合同；③ `toShots` 给出合同→工坊镜头预览，不写
+  production；④ 剧本→合同生成（`generate`）只存在于 API 层，工作台没有对应按钮，
+  因此该子块按「已上线（API）」读，不冒充用户可见能力。
+- 落点：`src/lib/codefilm/qa-rules.ts`、`qa-cuts.ts`、`geometry-qa.ts`、
+  `contract-compiler.server.ts`、`contract-to-shots.ts`、`src/server/codefilm/mcp-compile.ts`。
+
+#### FR-CF-04 逐镜渲染与历史
+
+- 状态：已上线
+- 需求：用户显式触发某一镜的渲染，能看进度、取消、从多版里挑一版采用。
+- 行为与验收：① `renderShot` 建一行历史后交进程内串行运行器，立即返回 PENDING 行；
+  ② 进度经 SSE 推送（`use-codefilm-render-streams`），不新增第二套状态体系；
+  ③ `cancelRender` 对排队中与进行中都生效，进行中的进程树按宿主既有的回收出口整树收；
+  ④ `adoptRender` 只挪采用指针、不删历史；⑤ 工作台镜头卡展示逐镜历史与采用态。
+- 落点：`src/server/api/routers/code-film.ts`、`src/server/codefilm/render-runner.ts`、
+  `src/components/studio/codefilm/hooks/use-codefilm-render-streams.ts`。
+
+#### FR-CF-05 渲染后端
+
+- 状态：已上线
+- 需求：同一份合同按 `render.backend` 走不同后端；无 Blender 的机器也要有可读的预览出口。
+- 行为与验收：① `blender` 为主链（逐帧 PNG → ffmpeg 合成 mp4，含线稿 / 运镜 / 切点）；
+  ② `three` 为快速预览（headless Chromium 渲首帧采样 → ffmpeg 合成），不需要 Blender；
+  ③ `ffmpeg` 后端按 `RenderPlan` 的滤镜图合成；④ 缺渲染器时返回 `PRECONDITION_FAILED`
+  并给可读提示（含补装命令），工作台显示提示、不白屏；⑤ CI 每日档在 E2E 之前安装
+  ffmpeg 与 headless shell 作为前置，E2E 判据本身不变。
+- 落点：`src/server/codefilm/render-blender.ts`、`render-three.ts`、`render-video.ts`、
+  `scripts/renderer/blender/`、`src/lib/codefilm/render-filtergraph.ts`。
+
+#### FR-CF-06 成片合成与播放
+
+- 状态：已上线
+- 需求：把选中的逐镜片段拼成一部成片，并在工作台直接观看。
+- 行为与验收：① `compose` 按每镜采用版（无采用时取最近成功）拼接，ffprobe 自检时长；
+  ② 工作台「成片」区展示当前成片、本次合成结果与快速预览，视频走统一媒体基元；
+  ③ 产物地址与磁盘根只有一处定义，写入与读取同一映射；④ 无可合成素材时给出空态说明，
+  不静默生成空文件。
+- 落点：`src/server/codefilm/compose-codefilm.ts`、`src/lib/media/output-paths.ts`、
+  `src/components/ui/media-thumbnail.tsx`、`CodeFilmWorkspace.tsx`。
+
+#### FR-CF-07 渲染成本估算与排期
+
+- 状态：部分实现
+- 需求：排片前看得见代价——按每镜固定开销 + 帧单价给出粗估，而不是承诺耗时。
+- 行为与验收：① 单价按 1080p 实测标定（干净档约 0.5 秒/帧），按线稿档位分档；
+  ② 短样片会被固定启动成本摊成高单价，估算法明确以 ≥100 帧样片重测为准；
+  ③ 估算是工作台读数，不是闸门，不影响是否允许渲染；④ 独立使用与排期文档见
+  [guides/codefilm-usage.md](guides/codefilm-usage.md)，其中的数值与实现同源。
+- 落点：`src/lib/codefilm/render-budget.ts`、`docs/guides/codefilm-usage.md`。
+
+#### FR-CF-08 季合同拆集与逐集入队
+
+- 状态：灰度
+- 需求：一份季合同拆成多集，复用既有批量入队链路，不另起一套队列。
+- 行为与验收：① `seasonPreview` 校验跨集帧时钟与引用，只预览不落库；
+  ② `renderSeason` 落 production.shots 并复用 `seriesGeneration.batchGenerateSeason`；
+  ③ 工作台暂无对应入口，该能力按 API 层灰度读，不冒充用户可见。
+- 落点：`src/lib/codefilm/season-contract.ts`、`src/server/codefilm/season-orchestrator.ts`、
+  `src/server/api/routers/code-film.ts`。
