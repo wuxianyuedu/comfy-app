@@ -41,6 +41,15 @@ test.describe("代码成片工作台 @critical", () => {
     await view.getByRole("button", { name: "cloud_white" }).click();
     await expect(view.getByRole("textbox", { name: "制片合同 JSON" })).toHaveValue(/cloud_white/);
 
+    /* 结构化编辑：切点落在切片边界，软切才露出转场时长；批量线稿档位回显到镜头卡。 */
+    await view.getByRole("button", { name: "添加切点" }).click();
+    await expect(view.getByLabel("切点 1 帧")).toHaveValue("24");
+    await view.getByLabel("切点 1 类型").selectOption("dissolve");
+    await expect(view.getByLabel("切点 1 转场时长")).toBeVisible();
+    await view.getByLabel("批量线稿档位").selectOption("enhanced");
+    await view.getByRole("button", { name: "应用到全部镜头" }).click();
+    await expect(view.getByLabel("s1 线稿档位")).toHaveValue("enhanced");
+
     /* 渲染触发：要么进了队列（有 Blender），要么给出可读出口（没有 Blender / 载荷缺失）。 */
     await view.getByRole("button", { name: "渲染这镜" }).first().click();
     await expect(

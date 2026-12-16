@@ -9,6 +9,7 @@ import { BUILTIN_CHARACTERS } from "./builtin-characters";
 import { findSetPreset } from "./builtins";
 import type { CAMERA_MOVE_IDS } from "./builtin-camera-moves";
 import type { COMPOSITION_IDS } from "./builtin-compositions";
+import type { CUT_KIND_IDS } from "./builtin-cuts";
 import type { LINE_STYLE_IDS } from "./builtin-line-styles";
 
 export type DraftPatch = {
@@ -22,9 +23,27 @@ export type DraftPatch = {
   /** 线稿样式预设（L3）：写进 render.lineStyle.presetRef。 */
   lineStylePreset?: (typeof LINE_STYLE_IDS)[number];
   paletteRef?: string;
+  /** 删除落在这一帧的切点。 */
+  removeCutAtFrame?: number;
   /** 场景预设 + 它的推荐机位：一次写进 setPresetRefs 与每条镜头的 cameraSpec。 */
   setWithCameraRef?: string;
+  /** 逐镜字段；shotIds 省略 = 全部镜头。composition / move 只作用于已有机位的镜头。 */
+  shotFields?: {
+    clearComposition?: boolean;
+    clearMove?: boolean;
+    composition?: (typeof COMPOSITION_IDS)[number];
+    lineQuality?: "default" | "enhanced";
+    move?: (typeof CAMERA_MOVE_IDS)[number];
+    shotIds?: Array<string>;
+  };
   skyRef?: string;
+  /** 切点：同 atFrame 覆盖，否则追加并按帧升序（结构化编辑器）。 */
+  upsertCut?: {
+    atFrame: number;
+    /** 软切必填正数；硬切强制写 0。 */
+    duration?: number;
+    kind: (typeof CUT_KIND_IDS)[number];
+  };
 };
 
 export type DraftPatchResult = { error: string | null; text: string };
@@ -124,9 +143,140 @@ export function patchContractDraft(text: string, patch: DraftPatch): DraftPatchR
       return { error: "没有带机位的镜头可套模板（先给镜头补 cameraSpec）", text };
     }
   }
+  if (patch.upsertCut !== undefined || patch.removeCutAtFrame !== undefined) {
+    const rawTimeline: Record<string, unknown> = isRecord(parsed.timeline) ? parsed.timeline : {};
+    const rawCuts: Array<unknown> = Array.isArray(rawTimeline.cuts) ? rawTimeline.cuts : [];
+    let cuts: Array<Record<string, unknown>> = rawCuts.filter(isRecord);
+    if (patch.removeCutAtFrame !== undefined) {
+      cuts = cuts.filter((cut) => cut.atFrame !== patch.removeCutAtFrame);
+    }
+    if (patch.upsertCut !== undefined) {
+      const { atFrame, kind, duration } = patch.upsertCut;
+      if (!Number.isInteger(atFrame) || atFrame <= 0) {
+        return { error: "切点帧必须是正整数", text };
+      }
+      const normalized: Record<string, unknown> =
+        kind === "hard"
+          ? { atFrame, kind, duration: 0 }
+          : duration === undefined
+            ? { atFrame, kind }
+            : { atFrame, kind, duration };
+      cuts = [...cuts.filter((cut) => cut.atFrame !== atFrame), normalized];
+      cuts.sort((a, b) => Number(a.atFrame) - Number(b.atFrame));
+    }
+    next.timeline = { ...rawTimeline, cuts };
+  }
+  if (patch.shotFields !== undefined) {
+    const fields = patch.shotFields;
+    const maybeShots: unknown = parsed.shots;
+    if (!Array.isArray(maybeShots)) {
+      return { error: "合同缺少 shots 数组", text };
+    }
+    const wanted = fields.shotIds === undefined ? null : new Set(fields.shotIds);
+    const needsCamera =
+      fields.composition !== undefined ||
+      fields.move !== undefined ||
+      fields.clearComposition === true ||
+      fields.clearMove === true;
+    let matched = 0;
+    let cameraMatched = 0;
+    next.shots = (maybeShots as Array<unknown>).map((shot) => {
+      if (!isRecord(shot)) {
+        return shot;
+      }
+      const shotId = typeof shot.id === "string" ? shot.id : "";
+      if (wanted !== null && !wanted.has(shotId)) {
+        return shot;
+      }
+      matched += 1;
+      const updated: Record<string, unknown> = { ...shot };
+      if (fields.lineQuality !== undefined) {
+        updated.lineQuality = fields.lineQuality;
+      }
+      if (needsCamera) {
+        if (!isRecord(shot.cameraSpec)) {
+          return shot;
+        }
+        cameraMatched += 1;
+        const cameraSpec: Record<string, unknown> = { ...shot.cameraSpec };
+        if (fields.composition !== undefined) {
+          cameraSpec.composition = fields.composition;
+        } else if (fields.clearComposition === true) {
+          delete cameraSpec.composition;
+        }
+        if (fields.move !== undefined) {
+          cameraSpec.move = { moveRef: fields.move };
+        } else if (fields.clearMove === true) {
+          delete cameraSpec.move;
+        }
+        updated.cameraSpec = cameraSpec;
+      }
+      return updated;
+    });
+    if (matched === 0) {
+      return { error: "没有可编辑的镜头（shotIds 未命中）", text };
+    }
+    if (needsCamera && cameraMatched === 0) {
+      return { error: "没有带机位的镜头可套模板（先给镜头补 cameraSpec）", text };
+    }
+  }
   if (patch.lineStylePreset !== undefined) {
     render.lineStyle = { presetRef: patch.lineStylePreset };
   }
   next.render = render;
   return { error: null, text: JSON.stringify(next, null, 2) };
+}
+
+/** QA issue 的结构化归属：让校验错误能落到控件旁，而不是只在顶部列表里。 */
+export type DraftIssueScope = {
+  cutMessages: Map<number, Array<string>>;
+  other: Array<{ message: string; path: string }>;
+  renderMessages: Array<string>;
+  shotMessages: Map<string, Array<string>>;
+};
+
+/**
+ * 按 `path` 前缀把 issue 归到切点 / 镜头 / 资产 / 其余四档（纯函数）。
+ * 镜头 path 既有 `shots[0].…`（下标）也有 `shots.s1.…`（id）两种形状，
+ * 用 `shotIds` 把下标换成 id，控件侧只认一个键。
+ */
+export function scopeDraftIssues(
+  issues: ReadonlyArray<{ message: string; path: string }>,
+  shotIds: ReadonlyArray<string>,
+): DraftIssueScope {
+  const scope: DraftIssueScope = {
+    cutMessages: new Map(),
+    other: [],
+    renderMessages: [],
+    shotMessages: new Map(),
+  };
+  const push = <K>(map: Map<K, Array<string>>, key: K, message: string): void => {
+    const list = map.get(key) ?? [];
+    list.push(message);
+    map.set(key, list);
+  };
+  for (const issue of issues) {
+    const cut = /^timeline\.cuts\[(?<index>\d+)\]/.exec(issue.path);
+    if (cut !== null) {
+      push(scope.cutMessages, Number(cut.groups?.index), issue.message);
+      continue;
+    }
+    const byIndex = /^shots\[(?<index>\d+)\]/.exec(issue.path);
+    const byId = /^shots\.(?<id>[^.]+)/.exec(issue.path);
+    if (byIndex !== null || byId !== null) {
+      const key = byIndex === null ? byId?.groups?.id : shotIds[Number(byIndex.groups?.index)];
+      if (key === undefined) {
+        scope.other.push(issue);
+      } else {
+        push(scope.shotMessages, key, issue.message);
+      }
+      continue;
+    }
+    if (issue.path.startsWith("render.")) {
+      scope.renderMessages.push(issue.message);
+      continue;
+    }
+    scope.other.push(issue);
+  }
+  return scope;
 }

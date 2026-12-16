@@ -8,16 +8,21 @@
 import { Clapperboard, Plus } from "lucide-react";
 
 import { trimFixed } from "~/lib/number-format";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { codeFilmContractSchema } from "~/lib/codefilm/contract-schema";
+import { CAMERA_MOVE_IDS } from "~/lib/codefilm/builtin-camera-moves";
+import { COMPOSITION_IDS } from "~/lib/codefilm/builtin-compositions";
+import { scopeDraftIssues, type DraftPatch } from "~/lib/codefilm/draft-edit";
 import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { EmptyState } from "~/components/ui/empty-state";
 import { Input } from "~/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select";
 import { Textarea } from "~/components/ui/textarea";
-import { CodeFilmShotCard } from "./CodeFilmShotCard";
+import { CodeFilmShotCard, COMPOSITION_LABEL, MOVE_LABEL } from "./CodeFilmShotCard";
+import { CodeFilmCutEditor } from "./code-film-cut-editor";
 import { AssetPalette } from "./AssetPalette";
 import { useCodeFilmWorkspace } from "./hooks/use-codefilm-workspace";
 
@@ -25,12 +30,34 @@ import { useCodeFilmWorkspace } from "./hooks/use-codefilm-workspace";
 export const CodeFilmWorkspace = () => {
   const c = useCodeFilmWorkspace();
 
-  /* 合同列在这里解析一次（UI 只需要镜头表与 fps 做展示；保存 / 渲染的校验仍在服务端）。 */
+  /* 结构化编辑的即时回显读草稿（不是已保存合同），保存 / 渲染的校验仍在服务端。 */
   const parsed = useMemo(() => {
-    const raw = c.detail?.film.contract;
-    return raw === undefined ? null : codeFilmContractSchema.safeParse(raw);
-  }, [c.detail?.film.contract]);
-  const shots = parsed?.success === true ? parsed.data.shots : [];
+    if (c.draft === "") {
+      return null;
+    }
+    try {
+      return codeFilmContractSchema.safeParse(JSON.parse(c.draft));
+    } catch {
+      return null;
+    }
+  }, [c.draft]);
+  const shots = useMemo(() => (parsed?.success === true ? parsed.data.shots : []), [parsed]);
+  const cuts = parsed?.success === true ? parsed.data.timeline.cuts : [];
+  const boundaries =
+    parsed?.success === true
+      ? parsed.data.timeline.shots.slice(0, -1).map((slice) => slice.endFrame)
+      : [];
+  const scoped = useMemo(
+    () =>
+      scopeDraftIssues(
+        c.issues,
+        shots.map((shot) => shot.id),
+      ),
+    [c.issues, shots],
+  );
+  const [batchLine, setBatchLine] = useState<"default" | "enhanced">("default");
+  const [batchComposition, setBatchComposition] = useState("");
+  const [batchMove, setBatchMove] = useState("");
   const rendersByShot = useMemo(() => {
     const map = new Map<string, NonNullable<typeof c.detail>["renders"]>();
     for (const row of c.detail?.renders ?? []) {
@@ -171,6 +198,85 @@ export const CodeFilmWorkspace = () => {
               </ul>
             )}
 
+            <CodeFilmCutEditor
+              boundaries={boundaries}
+              busy={c.busy}
+              cuts={cuts}
+              issuesByIndex={scoped.cutMessages}
+              onRemove={(atFrame) => {
+                c.applyPatch({ removeCutAtFrame: atFrame });
+              }}
+              onUpsert={(cut) => {
+                c.applyPatch({ upsertCut: cut });
+              }}
+            />
+
+            <div className="border-border-subtle flex flex-wrap items-center gap-2 rounded-xl border p-3">
+              <span className="text-ink text-xs font-medium">批量镜头字段</span>
+              <NativeSelect
+                aria-label="批量线稿档位"
+                onChange={(event) => {
+                  const value = event.target.value;
+                  if (value === "default" || value === "enhanced") {
+                    setBatchLine(value);
+                  }
+                }}
+                size="sm"
+                value={batchLine}
+              >
+                <NativeSelectOption value="default">干净线稿</NativeSelectOption>
+                <NativeSelectOption value="enhanced">增强线稿</NativeSelectOption>
+              </NativeSelect>
+              <NativeSelect
+                aria-label="批量构图"
+                onChange={(event) => {
+                  setBatchComposition(event.target.value);
+                }}
+                size="sm"
+                value={batchComposition}
+              >
+                <NativeSelectOption value="">不改构图</NativeSelectOption>
+                {COMPOSITION_IDS.map((id) => (
+                  <NativeSelectOption key={id} value={id}>
+                    {COMPOSITION_LABEL[id]}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+              <NativeSelect
+                aria-label="批量运镜"
+                onChange={(event) => {
+                  setBatchMove(event.target.value);
+                }}
+                size="sm"
+                value={batchMove}
+              >
+                <NativeSelectOption value="">不改运镜</NativeSelectOption>
+                {CAMERA_MOVE_IDS.map((id) => (
+                  <NativeSelectOption key={id} value={id}>
+                    {MOVE_LABEL[id]}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+              <Button
+                disabled={c.busy}
+                onClick={() => {
+                  const composition = COMPOSITION_IDS.find((id) => id === batchComposition);
+                  const move = CAMERA_MOVE_IDS.find((id) => id === batchMove);
+                  c.applyPatch({
+                    shotFields: {
+                      lineQuality: batchLine,
+                      ...(composition === undefined ? {} : { composition }),
+                      ...(move === undefined ? {} : { move }),
+                    },
+                  });
+                }}
+                size="xs"
+                variant="outline"
+              >
+                应用到全部镜头
+              </Button>
+            </div>
+
             <div className="grid min-h-0 flex-1 gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
               <div className="flex min-w-0 flex-col gap-3">
                 <section className="flex flex-col gap-2">
@@ -190,16 +296,43 @@ export const CodeFilmWorkspace = () => {
                               2)
                             : 2,
                       }}
+                      composition={shot.cameraSpec?.composition}
                       description={shot.description}
                       durationSec={shot.duration}
                       frames={c.streamFrames}
+                      hasCameraSpec={shot.cameraSpec !== undefined}
+                      issues={scoped.shotMessages.get(shot.id) ?? []}
                       key={shot.id}
                       lineQuality={shot.lineQuality}
+                      move={shot.cameraSpec?.move?.moveRef}
                       onAdopt={(renderId) => {
                         void c.adopt(renderId);
                       }}
                       onCancel={(renderId) => {
                         void c.cancel(renderId);
+                      }}
+                      onFieldChange={(field, value) => {
+                        const fields: DraftPatch["shotFields"] = { shotIds: [shot.id] };
+                        if (field === "lineQuality") {
+                          if (value === "default" || value === "enhanced") {
+                            fields.lineQuality = value;
+                          }
+                        } else if (field === "composition") {
+                          const found = COMPOSITION_IDS.find((id) => id === value);
+                          if (found === undefined) {
+                            fields.clearComposition = true;
+                          } else {
+                            fields.composition = found;
+                          }
+                        } else {
+                          const found = CAMERA_MOVE_IDS.find((id) => id === value);
+                          if (found === undefined) {
+                            fields.clearMove = true;
+                          } else {
+                            fields.move = found;
+                          }
+                        }
+                        c.applyPatch({ shotFields: fields });
                       }}
                       onRender={() => {
                         void c.renderShot(shot.id);
