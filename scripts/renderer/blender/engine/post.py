@@ -84,6 +84,19 @@ def setup_post(name="anime_post", bloom=None, outline=None, line_texture=None, l
             )
             fac = (cel.math_node(tree, "MULTIPLY", (soften, "Image"), (pressure, "Result"), clamp=True, loc=(-50, -460)), "Value")
             ctl["line_pressure"] = pressure
+            # 笔压方向（taper 近似）：把描边遮罩向右下平移 1px 后与原遮罩取亮（UNION），
+            # 线在右下侧变厚、左上侧保持细 —— 形成「起笔/收笔」的视觉重量差，不做逐顶点曲率。
+            shift = tree.nodes.new("CompositorNodeTranslate")
+            shift.inputs["X"].default_value = 1.0
+            shift.inputs["Y"].default_value = 1.0
+            cel.feed(tree, soften, "Image", shift, "Image")
+            thick = tree.nodes.new("ShaderNodeMix")
+            thick.data_type = "RGBA"
+            thick.blend_type = "LIGHTEN"
+            thick.inputs[0].default_value = 1.0
+            cel.feed(tree, soften, "Image", thick, 6)
+            tree.links.new(shift.outputs["Image"], thick.inputs[7])
+            fac = (thick, "Result")
         if opacity < 1.0:
             atten = cel.math_node(tree, "MULTIPLY", fac, opacity, loc=(-100, -300))
             fac = (atten, "Value")
