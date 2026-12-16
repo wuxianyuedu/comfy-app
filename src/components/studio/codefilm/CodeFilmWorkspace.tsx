@@ -22,7 +22,7 @@ import { Input } from "~/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select";
 import { Textarea } from "~/components/ui/textarea";
 import { CodeFilmShotCard, COMPOSITION_LABEL, MOVE_LABEL } from "./CodeFilmShotCard";
-import { CodeFilmCutEditor } from "./code-film-cut-editor";
+import { CodeFilmCutEditor } from "./CodeFilmCutEditor";
 import { AssetPalette } from "./AssetPalette";
 import { useCodeFilmWorkspace } from "./hooks/use-codefilm-workspace";
 
