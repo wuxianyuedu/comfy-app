@@ -31,6 +31,7 @@
  * 再清 1 份，余 264 份。
  * 2026-12-16：拆 `workshop/model-test-config.ts`（776 → 291 / 236 / 130 行 + 10 行入口）
  * 再清 1 份，余 263 份。
+ * 2026-12-16：拆 `studio/AppShell.tsx`（799 → 440 / 395 行）再清 1 份，余 262 份。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -105,7 +106,6 @@ export const stock = {
   "src/app/api/custom-nodes/route.test.ts": 1,
   "src/app/api/logs/sessions/route.test.ts": 1,
   "src/components/message-center/hooks/use-app-service-message-log.test.ts": 1,
-  "src/components/studio/AppShell.tsx": 1,
   "src/components/studio/ModelLibrary.tsx": 1,
   "src/components/studio/ProjectOutputs.tsx": 1,
   "src/components/studio/WorkflowNodeJsonPopover.tsx": 1,

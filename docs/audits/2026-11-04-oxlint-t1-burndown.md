@@ -2135,6 +2135,15 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 - 清账：`max-lines` 1 份、`typescript/no-unnecessary-condition` 3 处（`types[0]` 被读成
   「一定有值」⇒ 换 `.at(0)` 让零类型口的守卫成真分支；`carried` 里的重复判断；预览体的 `?.`）。
 
+**清账进度（2026-12-16，第三十三刀：拆 `studio/AppShell.tsx` 799 → 两份）**：
+
+- `AppShellSidebarProjects.tsx`（395 行）：侧栏「项目」分组（打开态胶片三段 class / 分组条目
+  形状 / 折叠面板与项目行的打开·关页签·右键菜单·改名·删除）；`AppShell.tsx`（440 行）：外壳
+  本体（props / 命令面板与快捷键 / `Sidebar` 骨架 / `TopBar` 与内容列），两件原样再导出。
+- 清账：`max-lines` 1 份、`react/function-component-definition` 2 处；`unicorn/filename-case`
+  按既有裁决留账 + 新文件同批登记。
+- `tests/icon-single-source.test.ts` 的「不再手写 `<svg>`」改成按族判（外壳一族两份文件）。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
