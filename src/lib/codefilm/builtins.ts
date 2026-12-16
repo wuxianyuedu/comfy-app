@@ -289,7 +289,7 @@ export const BUILTIN_SETS: ReadonlyArray<SetPreset> = z.array(setPresetSchema).p
     id: "window_room",
     label: "窗边房间（黄昏）",
     /* 推荐机位：站在后墙（y=-2.6）内侧、略高于台面，朝角色/窗台看。 */
-    camera: { lens: 24, position: { x: 0, y: -2.4, z: 1.2 }, target: { x: 0, y: 0, z: 0.85 } },
+    camera: { lens: 18, position: { x: 0, y: -1.5, z: 1.1 }, target: { x: 0, y: 0, z: 0.8 } },
     lights: [
       // 室内补光：从相机这一侧左上打进来，读数 0.55；外墙不投影，所以进得来
       {
