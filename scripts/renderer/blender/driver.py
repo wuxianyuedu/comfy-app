@@ -186,14 +186,31 @@ def build_sky(job, coll_env):
     )
 
 
+def _clamp_camera(job, loc):
+    """机位安全边界：把相机钳在预设给的盒子里 —— pull 退到后墙就停，
+    不会穿出墙外只拍到整片墙面。没有 bounds 的预设（开阔场景）不钳制。"""
+    bounds = job["camera"].get("bounds")
+    if not bounds:
+        return loc
+    lo, hi = bounds["min"], bounds["max"]
+    return Vector(
+        (
+            min(max(loc.x, lo[0]), hi[0]),
+            min(max(loc.y, lo[1]), hi[1]),
+            min(max(loc.z, lo[2]), hi[2]),
+        )
+    )
+
+
 def build_camera(job):
     cam_spec = job["camera"]
     fstop = cam_spec["fstop"]
     cam = anim_camera(lens=float(cam_spec["lens"]), fstop=fstop)
-    cam.location = tuple(cam_spec["position"])
+    loc = _clamp_camera(job, Vector(tuple(cam_spec["position"])))
+    cam.location = tuple(loc)
     core.aim(cam, tuple(cam_spec["target"]))
     if fstop is not None:
-        distance = (Vector(tuple(cam_spec["target"])) - Vector(tuple(cam_spec["position"]))).length
+        distance = (Vector(tuple(cam_spec["target"])) - loc).length
         cam.data.dof.focus_distance = max(0.1, distance)
     return cam
 
@@ -222,7 +239,7 @@ def apply_composition(job, cam):
     elif kind == "over_shoulder":
         loc.x += 0.5
         target.x -= 0.08
-    cam.location = loc
+    cam.location = _clamp_camera(job, loc)
     core.aim(cam, tuple(target))
 
 
@@ -268,7 +285,7 @@ def animate_camera_move(job, cam, total, fps):
             rate = float(params["rate"])
             phase = 2 * math.pi * rate * (frame - 1) / fps
             loc = base_loc + Vector((math.sin(phase) * amp, math.cos(phase * 1.3) * amp * 0.6, 0))
-        cam.location = loc
+        cam.location = _clamp_camera(job, loc)
         cam.rotation_euler = rot
         cam.keyframe_insert("location", frame=frame)
         cam.keyframe_insert("rotation_euler", frame=frame)

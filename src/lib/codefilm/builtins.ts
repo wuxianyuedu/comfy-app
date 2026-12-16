@@ -267,6 +267,15 @@ export const setPresetSchema = z
      *  没有它的预设表示「机位随意」；有它的预设从室外拍会拍到墙——这类预设由数据给出可用机位。 */
     camera: z
       .object({
+        /** 机位安全边界（可选）：构图 / 运镜不得把相机移出这个盒子；缺省 = 不钳制。
+         *  室内预设用它兜住「pull 退到墙外只拍到墙」——边界内退到哪都还能看见角色。 */
+        bounds: z
+          .object({
+            max: vec3Schema,
+            min: vec3Schema,
+          })
+          .strict()
+          .optional(),
         /** 推荐焦距：室内空间小，广角能把角色收全。 */
         lens: z.number().positive().max(200).default(40),
         position: vec3Schema,
@@ -288,8 +297,18 @@ export const BUILTIN_SETS: ReadonlyArray<SetPreset> = z.array(setPresetSchema).p
   {
     id: "window_room",
     label: "窗边房间（黄昏）",
-    /* 推荐机位：站在后墙（y=-2.6）内侧、略高于台面，朝角色/窗台看。 */
-    camera: { lens: 18, position: { x: 0, y: -1.5, z: 1.1 }, target: { x: 0, y: 0, z: 0.8 } },
+    /* 推荐机位：站在后墙（y=-2.6）内侧 0.6 m、略高于台面，朝角色/窗台看。
+     * 24mm 是「静态构图」基准：两名角色与头部都在画幅内；运镜退到 bounds 就停，
+     * 不会穿过后墙变成整片墙面。 */
+    camera: {
+      bounds: {
+        max: { x: 2.2, y: 1.6, z: 1.85 },
+        min: { x: -2.2, y: -2.42, z: 0.3 },
+      },
+      lens: 24,
+      position: { x: 0, y: -2, z: 1.15 },
+      target: { x: 0, y: 0, z: 0.85 },
+    },
     lights: [
       // 室内补光：从相机这一侧左上打进来，读数 0.55；外墙不投影，所以进得来
       {

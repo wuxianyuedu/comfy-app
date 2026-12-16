@@ -178,6 +178,13 @@ function allZeroRotations(sets: Array<{ rotation: [number, number, number] }>): 
 }
 
 describe("codefilm / blender-job", () => {
+  it("没有机位边界的场景预设 ⇒ camera.bounds 为 null（不钳制）", () => {
+    const raw = blenderContract();
+    raw.render.setPresetRefs = ["cloud_floor"];
+    const job = compileBlenderJob(codeFilmContractSchema.parse(raw), "s1");
+    expect(job.camera.bounds).toBeNull();
+  });
+
   it("作业映射：预设展开、度→弧度、动作参数合并、帧数与尺寸", () => {
     const contract = codeFilmContractSchema.parse(blenderContract());
     const job = compileBlenderJob(contract, "s1");
@@ -188,6 +195,11 @@ describe("codefilm / blender-job", () => {
     expect(job.samples).toBe(8);
     expect(job.camera.lens).toBe(40);
     expect(job.camera.fstop).toBeNull();
+    // 机位安全边界来自预设（室内：后墙内侧到窗墙内侧），驱动据此钳制运镜
+    expect(job.camera.bounds).toEqual({
+      max: [2.2, 1.6, 1.85],
+      min: [-2.2, -2.42, 0.3],
+    });
     // 内置 window_room 展开成场景件与灯
     expect(job.sets.length).toBeGreaterThanOrEqual(BUILTIN_SETS[0]?.pieces.length ?? 0);
     expect(job.lights).toHaveLength(2);
