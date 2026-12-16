@@ -346,6 +346,8 @@ def main():
             outline=dict(width_px=float(job["outline"]["width"]), color=job["outline"]["color"], opacity=float(job["outline"].get("opacity", 1.0))),
             # 干笔质感只在「半透明墨线」档启用（sketch：opacity<1）——干净/漫画档保持纯色墨线。
             line_texture=make_line_noise(64) if float(job["outline"].get("opacity", 1.0)) < 1.0 else None,
+            # 线压感只挂显式样式档（漫画 width≥3 / 速写 opacity<1）；干净档保持原成本。
+            line_pressure=float(job["outline"]["width"]) >= 3 or float(job["outline"].get("opacity", 1.0)) < 1.0,
         )
         # 画面表现：墨线深浅逐帧极轻呼吸（确定性、可复现）。
         post.boil_lines(post_ctl, int(job["frames"]))
