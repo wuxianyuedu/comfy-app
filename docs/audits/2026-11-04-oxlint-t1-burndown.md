@@ -2083,6 +2083,15 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 - 判据跟着代码走：`doc-facts.cjs` 的 `db.tables.count` 是「逐份点名」的清单 —— 新拆的两份
   同批补进去，否则现场计数会少 12 张表。
 
+**清账进度（2026-12-16，第二十八刀：拆 `core/repository-task-impl.ts` 810 → 三份）**：
+
+- `repository-task-impl-ownership.ts`（61 行）：归属守卫（`ownedBy` / `isOwnedBy` /
+  `KNOWN_CLAIM_MODES` / `TaskClaimMode`）+ 生图暂停态 + 写入结果四态；
+  `repository-task-impl-queue-scan.ts`（370 行）：队列领取 / 孤儿扫描 / 产物落表；
+  主工厂（421 行）：单条任务的执行写入 + 两处 `...` 并入。
+- 清账：`max-lines` 1 份。`TaskRepoImpl` 的形状与 `createTaskRepoImpl` 的签名未变，
+  调用方零改动（既有 `-logs` 那一段的拆分形态照用）。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
