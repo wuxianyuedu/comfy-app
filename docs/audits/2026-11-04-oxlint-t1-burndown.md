@@ -2092,6 +2092,15 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 - 清账：`max-lines` 1 份。`TaskRepoImpl` 的形状与 `createTaskRepoImpl` 的签名未变，
   调用方零改动（既有 `-logs` 那一段的拆分形态照用）。
 
+**清账进度（2026-12-16，第二十九刀：拆 `core/repository-task.ts` 880 → 三份）**：
+
+- `repository-task-reads.ts`（279 行）：只读读侧（五个计数 / 汇总口径 + 执行进度两件 +
+  SSE 快照 + 状态栏两件）；`repository-task-writes.ts`（210 行）：建行两件与排队重排；
+  类本体（555 行）：列表 / 详情 / 执行链 delegate + 两份 `readonly` 段对象与委托。
+- 清账：`max-lines` 1 份、`curly` 4 处（`--fix` 加花括号；拆后三份都 ≤400 行，不再撞 R5）。
+- 判据文案未改：委托签名走 `Parameters` / `ReturnType` 反推（同本类 16 个 exec-chain
+  方法的做法），公开面一字未变。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 

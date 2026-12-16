@@ -5,14 +5,13 @@
 import "server-only";
 
 import { db } from "~/lib/db";
-import { clamp } from "~/lib/clamp";
 import { isRecord } from "~/lib/is-record";
 import { task, taskImage, type Task, type TaskImage } from "~/server/db/schema";
 import { NotFoundError } from "./errors";
 import { DrizzleRepository, type TaskWithCover } from "./repository-base";
-import { eq, and, gte, inArray, notInArray, desc, asc, sql, count } from "drizzle-orm";
+import { eq, and, inArray, notInArray, desc, asc, sql } from "drizzle-orm";
 import { createTaskRepoImpl, type TaskRepoImpl } from "./repository-task-impl";
-import { firstRowOfExisting, firstRowRequired } from "./repository-row";
+import { firstRowOfExisting } from "./repository-row";
 import { isTerminalTaskStatus, TERMINAL_TASK_STATUSES } from "~/lib/task-state";
 
 export { HEAVY_TASK_COLUMNS, taskCardColumns } from "./repository-task-card";
@@ -97,14 +96,25 @@ async function attachImages<R extends { id: string }>(
 }
 
 import { taskListOrderBy, taskListWhere } from "./repository-task-filter";
+import { createTaskReadsSection, type TaskReads } from "./repository-task-reads";
+import { createTaskWritesSection, type TaskWrites } from "./repository-task-writes";
 
 export class TaskRepository extends DrizzleRepository<Task> {
   constructor() {
     super(task, task.id);
   }
 
+  /* 只读读侧的段工厂（#6444 拆件）：计数 / 汇总五件的实现在同目录的
+   * `repository-task-reads.ts`，类里只留签名与委托。 */
+  private readonly reads = createTaskReadsSection(db);
+
+  /* 建行两件的段工厂（#6444 拆件）：实现在 `repository-task-writes.ts`。 */
+  private readonly writes = createTaskWritesSection(db);
+
   /** 终态总数（历史页「已加载 X / 总数 Y」的总数）：与 listByUser 同一套过滤，
    *  只数行数，不拉行。 */
+  /* 计数与汇总五件（#6444 拆件）：实际 SQL 与逐条注释在
+   * `repository-task-reads.ts` 的段工厂里，这里只留同一份签名 + 一行委托。 */
   async countByUser(
     userId: string,
     opts?: {
@@ -115,15 +125,9 @@ export class TaskRepository extends DrizzleRepository<Task> {
       statusList?: Array<string>;
     },
   ): Promise<number> {
-    const rows = await db
-      .select({ count: sql<number>`count(*)` })
-      .from(task)
-      .where(taskListWhere(userId, opts));
-    return Number(rows[0]?.count ?? 0);
+    return this.reads.countByUser(userId, opts);
   }
 
-  /** 按状态分组的行数（历史页状态筛选枚上的真实计数，服务端 GROUP BY，
-   *  与 listByUser 同一套过滤）——不是「已拉取的行」的计数。 */
   async countByStatusByUser(
     userId: string,
     opts?: {
@@ -133,28 +137,11 @@ export class TaskRepository extends DrizzleRepository<Task> {
       q?: string;
       statusList?: Array<string>;
     },
-    /** 只数该时刻之后创建的任务（队列卡「今日完成 / 失败」用；ISO 字符串直比，
-     *  与 createdAt 的存储形态一致）。缺省 = 不限时间。 */
     since?: Date,
   ): Promise<Record<string, number>> {
-    const rows = await db
-      .select({ status: task.status, count: sql<number>`count(*)` })
-      .from(task)
-      .where(
-        and(
-          taskListWhere(userId, opts),
-          since === undefined ? undefined : gte(task.createdAt, since),
-        ),
-      )
-      .groupBy(task.status);
-    return Object.fromEntries(rows.map((row) => [row.status, Number(row.count)]));
+    return this.reads.countByStatusByUser(userId, opts, since);
   }
 
-  /** 一次 GROUP BY 同时取总数、按状态计数、今日按状态计数（#5124）。
-   *
-   *  此前调用方并行发三条 COUNT 查询：总数与状态计数的 WHERE 完全相同，
-   *  今日计数只是多一个 createdAt 下界；三条扫的是同一张表，白付两遍聚合。
-   *  返回的 `total` 由分组求和得到，与单独的 count(*) 逐字等价。 */
   async countStatusesWithToday(
     userId: string,
     opts: {
@@ -170,169 +157,31 @@ export class TaskRepository extends DrizzleRepository<Task> {
     todayCounts: Record<string, number>;
     total: number;
   }> {
-    const rows = await db
-      .select({
-        status: task.status,
-        count: sql<number>`count(*)`,
-        todayCount: sql<number>`count(*) filter (where ${task.createdAt} >= ${todayStart.toISOString()})`,
-      })
-      .from(task)
-      .where(taskListWhere(userId, opts))
-      .groupBy(task.status);
-    const statusCounts: Record<string, number> = {};
-    const todayCounts: Record<string, number> = {};
-    let total = 0;
-    for (const row of rows) {
-      const rowCount = Number(row.count);
-      statusCounts[row.status] = rowCount;
-      total += rowCount;
-      const todayCount = Number(row.todayCount);
-      if (todayCount > 0) {
-        todayCounts[row.status] = todayCount;
-      }
-    }
-    return { statusCounts, todayCounts, total };
+    return this.reads.countStatusesWithToday(userId, opts, todayStart);
   }
 
-  /** 完整排队队列的提交顺序；位次不依赖列表当前加载到第几页。 */
   async queuedPositionsByUser(userId: string): Promise<Map<string, number>> {
-    const rows = await db
-      .select({ id: task.id })
-      .from(task)
-      .where(and(eq(task.userId, userId), eq(task.status, "QUEUED")))
-      .orderBy(asc(task.sortOrder), asc(task.createdAt), asc(task.id));
-    return new Map(rows.map((row, index) => [row.id, index + 1]));
+    return this.reads.queuedPositionsByUser(userId);
   }
 
-  /** 队列概览：进行中数量与按真实结束时刻统计的今日终态数量。 */
   async summaryByUser(
     userId: string,
     todayStartedAt: Date,
   ): Promise<{ failedToday: number; queued: number; running: number; succeededToday: number }> {
-    const today = todayStartedAt.toISOString();
-    const rows = await db
-      .select({
-        failedToday: sql<number>`count(*) filter (where ${task.status} = 'FAILED' and ${task.finishedAt} >= ${today})`,
-        queued: sql<number>`count(*) filter (where ${task.status} not in ('RUNNING', 'SUCCEEDED', 'FAILED', 'CANCELLED'))`,
-        running: sql<number>`count(*) filter (where ${task.status} = 'RUNNING')`,
-        succeededToday: sql<number>`count(*) filter (where ${task.status} = 'SUCCEEDED' and ${task.finishedAt} >= ${today})`,
-      })
-      .from(task)
-      .where(eq(task.userId, userId));
-    const row = rows[0];
-    return {
-      failedToday: Number(row?.failedToday ?? 0),
-      queued: Number(row?.queued ?? 0),
-      running: Number(row?.running ?? 0),
-      succeededToday: Number(row?.succeededToday ?? 0),
-    };
+    return this.reads.summaryByUser(userId, todayStartedAt);
   }
 
-  async createQueued(input: {
-    /** 执行归属（P3 §5 ADR §6）：提交侧按 `resolveExecutorClaim()` 显式传
-     *  `'inline'|'host'`；缺省 null 只服务「调用方尚未接入灰度」的兼容路径
-     *  （NULL 语义归 inline 片，领取/回收两侧等价）。 */
-    claimedBy?: "inline" | "host" | null;
-    /** 提交时刻的 RAW 执行载荷（ADR §13-3B1 决定 1）：host 由它重建 Job，
-     *  不经 workflowName 回查模板（模板改/删不影响在队任务）。 */
-    execPayload?: unknown;
-    negativePrompt?: string | null;
-    params: unknown;
-    /** 来源任务（#2483 FR-QA-09）：重绘 / 放大指回原任务，只作追溯。 */
-    parentId?: string | null;
-    projectId?: string | null;
-    prompt: string;
-    referenceImages?: unknown;
-    /** 工坊镜头号（归属用；NULL = 不是按镜生成，或归属未知）。 */
-    shotId?: string | null;
-    type: string;
-    userId: string;
-    workflowName: string;
-    workflowSnapshot?: unknown;
-  }): Promise<Task> {
-    const rows = await db
-      .insert(task)
-      .values({
-        userId: input.userId,
-        type: input.type,
-        prompt: input.prompt,
-        negativePrompt: input.negativePrompt ?? null,
-        params: input.params,
-        workflowName: input.workflowName,
-        projectId: input.projectId ?? null,
-        shotId: input.shotId ?? null,
-        referenceImages: input.referenceImages ?? undefined,
-        workflowSnapshot: input.workflowSnapshot ?? undefined,
-        claimedBy: input.claimedBy ?? null,
-        execPayload: input.execPayload ?? null,
-        parentId: input.parentId ?? null,
-        status: "QUEUED",
-      })
-      .returning();
-    return firstRowRequired(rows, "任务插入");
+  /* 建行两件（#6444 拆件）：SQL 与逐条注释在 `repository-task-writes.ts`。 */
+  async createQueued(
+    ...args: Parameters<TaskWrites["createQueued"]>
+  ): ReturnType<TaskWrites["createQueued"]> {
+    return this.writes.createQueued(...args);
   }
 
-  /**
-   * 按镜头原子入队（ISSUE #4001/#4002 / #3892）：在 immediate 事务内检查同一
-   * 用户+项目+镜头是否存在活动任务（`QUEUED/RUNNING`），无则插入 queued 行并返回；
-   * 已存在活动任务则不写入并返回 `null`。统一各入口的“查重 + 入队”边界，避免
-   * 跨入口/并发 check-then-insert 重复入队。
-   */
-  async createQueuedForShotIfNoActive(input: {
-    claimedBy?: "inline" | "host" | null;
-    execPayload?: unknown;
-    negativePrompt?: string | null;
-    params: unknown;
-    parentId?: string | null;
-    projectId: string;
-    prompt: string;
-    referenceImages?: unknown;
-    shotId: string;
-    type: string;
-    userId: string;
-    workflowName: string;
-    workflowSnapshot?: unknown;
-  }): Promise<Task | null> {
-    return db.transaction(
-      async (tx) => {
-        const occupied = await tx
-          .select({ id: task.id })
-          .from(task)
-          .where(
-            and(
-              eq(task.userId, input.userId),
-              eq(task.projectId, input.projectId),
-              eq(task.shotId, input.shotId),
-              inArray(task.status, ["QUEUED", "RUNNING"]),
-            ),
-          )
-          .limit(1);
-        if (occupied.length > 0) {
-          return null;
-        }
-        const rows = await tx
-          .insert(task)
-          .values({
-            userId: input.userId,
-            type: input.type,
-            prompt: input.prompt,
-            negativePrompt: input.negativePrompt ?? null,
-            params: input.params,
-            workflowName: input.workflowName,
-            projectId: input.projectId,
-            shotId: input.shotId,
-            referenceImages: input.referenceImages ?? undefined,
-            workflowSnapshot: input.workflowSnapshot ?? undefined,
-            claimedBy: input.claimedBy ?? null,
-            execPayload: input.execPayload ?? null,
-            parentId: input.parentId ?? null,
-            status: "QUEUED",
-          })
-          .returning();
-        return firstRowRequired(rows, "任务插入");
-      },
-      { behavior: "immediate" },
-    );
+  async createQueuedForShotIfNoActive(
+    ...args: Parameters<TaskWrites["createQueuedForShotIfNoActive"]>
+  ): ReturnType<TaskWrites["createQueuedForShotIfNoActive"]> {
+    return this.writes.createQueuedForShotIfNoActive(...args);
   }
 
   async listByUser(
@@ -459,73 +308,11 @@ export class TaskRepository extends DrizzleRepository<Task> {
     return rows.map((row) => row.id);
   }
 
-  /**
-   * 重排排队任务：默认提前到队首；传 targetPosition（1-based）时移动到指定位置。
-   * 只改 sortOrder，不动 createdAt。守卫只认 userId + QUEUED。
-   */
+  /* 重排排队（#6444 拆件）：比较与事务都在 `repository-task-writes.ts`。 */
   async reorderQueuedForUser(
-    userId: string,
-    id: string,
-    targetPosition?: number,
-  ): Promise<"moved" | "already-first" | "not-queued"> {
-    const rows = await db
-      .select({ id: task.id, sortOrder: task.sortOrder })
-      .from(task)
-      .where(and(eq(task.userId, userId), eq(task.status, "QUEUED")))
-      .orderBy(asc(task.sortOrder), asc(task.createdAt), asc(task.id));
-    const fromIndex = rows.findIndex((row) => row.id === id);
-    if (fromIndex === -1) return "not-queued";
-    const movedRow = rows[fromIndex];
-    if (!movedRow) return "not-queued";
-    const desired =
-      targetPosition === undefined ? 0 : clamp(targetPosition - 1, 0, rows.length - 1);
-    if (fromIndex === desired) return "already-first";
-
-    const without = rows.filter((row) => row.id !== id);
-    const prev = without[desired - 1];
-    const next = without[desired];
-    let nextSortOrder: number;
-    if (!prev && next) {
-      nextSortOrder = next.sortOrder - 1;
-    } else if (prev && !next) {
-      nextSortOrder = prev.sortOrder + 1;
-    } else if (prev && next) {
-      nextSortOrder =
-        next.sortOrder - prev.sortOrder > 1
-          ? prev.sortOrder + 1
-          : prev.sortOrder + (next.sortOrder - prev.sortOrder) / 2;
-      if (!(nextSortOrder > prev.sortOrder && nextSortOrder < next.sortOrder)) {
-        // 间隙不足时整体重排，保持目标相对顺序。
-        const reordered = [...without];
-        reordered.splice(desired, 0, movedRow);
-        await db.transaction(async (tx) => {
-          for (let i = 0; i < reordered.length; i += 1) {
-            const item = reordered[i];
-            if (!item) continue;
-            // oxlint-disable-next-line no-await-in-loop -- 事务内顺序写入，保证 sortOrder 连续
-            await tx
-              .update(task)
-              .set({ sortOrder: i + 1 })
-              .where(and(eq(task.id, item.id), eq(task.userId, userId), eq(task.status, "QUEUED")));
-          }
-        });
-        const stillQueued = await db
-          .select({ id: task.id })
-          .from(task)
-          .where(and(eq(task.id, id), eq(task.userId, userId), eq(task.status, "QUEUED")))
-          .limit(1);
-        return stillQueued.length > 0 ? "moved" : "not-queued";
-      }
-    } else {
-      nextSortOrder = movedRow.sortOrder;
-    }
-
-    const updated = await db
-      .update(task)
-      .set({ sortOrder: nextSortOrder })
-      .where(and(eq(task.id, id), eq(task.userId, userId), eq(task.status, "QUEUED")))
-      .returning({ id: task.id });
-    return updated.length > 0 ? "moved" : "not-queued";
+    ...args: Parameters<TaskWrites["reorderQueuedForUser"]>
+  ): ReturnType<TaskWrites["reorderQueuedForUser"]> {
+    return this.writes.reorderQueuedForUser(...args);
   }
 
   /** 兼容旧调用：提前到队首。 */
@@ -654,147 +441,35 @@ export class TaskRepository extends DrizzleRepository<Task> {
    *  `error` 事件里拿到的是执行链写好的那句人话原因，改成读库收口后如果只看到
    *  `status=FAILED`，用户拿到的解释就从「显存不足」退化成「首帧生成失败」——
    *  一条 text 列的代价，换回的是排障时唯一有用的那句话。 */
-  async findExecutionProgress(taskId: string): Promise<{
-    error: string | null;
-    progress: number;
-    resultImages: unknown;
-    status: string;
-  } | null> {
-    const rows = await db
-      .select({
-        status: task.status,
-        progress: task.progress,
-        resultImages: task.resultImages,
-        error: task.error,
-      })
-      .from(task)
-      .where(eq(task.id, taskId))
-      .limit(1);
-    return rows[0] ?? null;
+  /* 执行进度 / SSE 快照 / 状态栏三件（#6444 拆件）：实际 SQL 与逐条注释在
+   * `repository-task-reads.ts` 的段工厂里。签名用 `Parameters` 反推，与段对象
+   * 单点绑定（同本类下方 delegating 那 16 个方法的做法），避免两处漂移。 */
+  async findExecutionProgress(
+    ...args: Parameters<TaskReads["findExecutionProgress"]>
+  ): ReturnType<TaskReads["findExecutionProgress"]> {
+    return this.reads.findExecutionProgress(...args);
   }
 
-  /** `findExecutionProgress` 的批量版。
-   *
-   * 成片监看每 4s 一轮、每轮要按镜头取十几个任务的进度，逐个查就是每轮 N 次
-   * 往返（N = 镜头数），跑满 240 轮是上万次查询；批量版一轮只发一条 `IN`。
-   * 这里连 `resultImages` 一起取（成片镜头要从中挑视频路径），避免调用方
-   * 为拿它再查一遍。`error` 供合成前把失败原因写进影片日志（ISSUE #4609）
-   * ——同一批取走，不为一句人话原因再发一轮单查。 */
-  async findExecutionProgressMany(taskIds: Array<string>): Promise<
-    Array<{
-      error: string | null;
-      id: string;
-      progress: number;
-      resultImages: unknown;
-      status: string;
-    }>
-  > {
-    if (!taskIds.length) {
-      return [];
-    }
-    return db
-      .select({
-        id: task.id,
-        status: task.status,
-        progress: task.progress,
-        resultImages: task.resultImages,
-        error: task.error,
-      })
-      .from(task)
-      .where(inArray(task.id, taskIds));
+  async findExecutionProgressMany(
+    ...args: Parameters<TaskReads["findExecutionProgressMany"]>
+  ): ReturnType<TaskReads["findExecutionProgressMany"]> {
+    return this.reads.findExecutionProgressMany(...args);
   }
 
-  /** SSE 轮询的轻量快照：只要状态与进度这几个字段。
-   *
-   *  每条 SSE 连接各挂一个轮询、每几秒一次，原先用 `findById` 全行查询 ——
-   *  `workflowSnapshot`（整份工作流 JSON）单行可达数 MB，拉回来只为了读状态和进度。 */
-  async findSseSnapshot(id: string): Promise<{
-    error: string | null;
-    progress: number;
-    progressNode: unknown;
-    resultImages: unknown;
-    status: string;
-    validationErrors: string | null;
-    workflowName: string | null;
-  } | null> {
-    const rows = await db
-      .select({
-        status: task.status,
-        progress: task.progress,
-        error: task.error,
-        validationErrors: task.validationErrors,
-        workflowName: task.workflowName,
-        // 终态收口要带产出清单（host 模式没有进程内 done 帧，见 stream 路由）；
-        // 它是路径小数组，不破坏「不拉 workflowSnapshot 大列」的轻投影契约。
-        resultImages: task.resultImages,
-        // 3-C（ADR §13 D1/D2）：SSE 单源化后轮询要读节点进度。日志**不在此列**
-        // （#4605）：日志增量改由 `readLogsSince` 按游标从 `taskLog` 表取尾段，
-        // 不再每 3s/连接整列读回 `task.logs`（单列 MB 级，BUSY 竞争的主要读放大源）。
-        progressNode: task.progressNode,
-      })
-      .from(task)
-      .where(eq(task.id, id))
-      .limit(1);
-    return rows[0] ?? null;
+  async findSseSnapshot(
+    ...args: Parameters<TaskReads["findSseSnapshot"]>
+  ): ReturnType<TaskReads["findSseSnapshot"]> {
+    return this.reads.findSseSnapshot(...args);
   }
 
-  /** 底部状态栏那一格要的「本应用当前在跑的那个」（P3 §5 ADR §14 D1 的 4-B2）。
-   *
-   *  判据从**执行进程内存**换成库里那行：内存版只看得见自己那一片，host 执行的
-   *  任务在 Next 的状态栏上是一格空白（排队数 0、在跑 null、耗时没有），而串行
-   *  队列里用户最想知道的恰恰是「前面堵几个、当前这个跑了多久」。
-   *  刻意**不带归属条件**：这一格统计的是「本应用」，两片的行都算。
-   *  取最早的一条（`MAX_CONCURRENCY=1` 时最多一条；万一两侧各跑一条，显示的
-   *  就是先开始的那个，与队列语义一致）。
-   *
-   *  `execPayload` 在这里是**有用的列**而不是大字段：状态栏的「主模型」由
-   *  `primaryModelName()` 从提交时刻的图里认（UI/API 两种格式都支持），而库里
-   *  只有这一份是执行侧一定会写的（`workflowSnapshot` 要到成功收口才落）。
-   *  实测本机一条 raw 载荷约 18 KB、状态栏 2s 一轮，本地文件库承受得起；
-   *  仍然不取 `logs` / `workflowSnapshot` 那两个 MB 级的列。
-   *
-   *  `createdAt` 只作 `claimedAt` 的**兜底**：本列是 4-B2 才加的，此前的 RUNNING
-   *  行没有开始时刻，用提交时刻近似总好过让状态栏那一格空着（新写的 RUNNING 行
-   *  一律带 `claimedAt`——领取与 `markRunning` / 首条进度帧都会定格它）。 */
-  async findRunningForStatusBar(): Promise<{
-    claimedAt: Date | null;
-    createdAt: Date;
-    execPayload: unknown;
-    id: string;
-    progress: number;
-    progressNode: unknown;
-    workflowName: string;
-  } | null> {
-    const rows = await db
-      .select({
-        id: task.id,
-        workflowName: task.workflowName,
-        progress: task.progress,
-        progressNode: task.progressNode,
-        claimedAt: task.claimedAt,
-        createdAt: task.createdAt,
-        execPayload: task.execPayload,
-      })
-      .from(task)
-      .where(eq(task.status, "RUNNING"))
-      .orderBy(task.createdAt)
-      .limit(1);
-    return rows[0] ?? null;
+  async findRunningForStatusBar(): ReturnType<TaskReads["findRunningForStatusBar"]> {
+    return this.reads.findRunningForStatusBar();
   }
 
-  /** 本应用排队中的任务数（同样跨归属——见上，这一格答的是「前面还堵几个」）。 */
-  async countQueuedForStatusBar(): Promise<number> {
-    const rows = await db.select({ c: count() }).from(task).where(eq(task.status, "QUEUED"));
-    return rows[0]?.c ?? 0;
+  async countQueuedForStatusBar(): ReturnType<TaskReads["countQueuedForStatusBar"]> {
+    return this.reads.countQueuedForStatusBar();
   }
 
-  // 以下 16 个方法各 delegate 一行到 `impl`；SQL 主体与 JSDoc（包括
-  // `updateProgress` / `markRunning` 里 `notInArray(task.status, TERMINAL_STATES)`
-  // 判据的完整解释、`finalizeSuccess` 的 workflowSnapshot 可选写、`finalizeFailure`
-  // 的 validationErrors 归一、`replaceLogs` 的 `.catch(→undefined)` swallow、
-  // reaper 两个 listStale 判据的 4 条件 AND 等等）都在
-  // `./repository-task-impl.ts`。签名通过 `TaskRepoImpl["method"]` 反推、与
-  // impl 单点绑定，避免两处漂移。
   updateProgress: TaskRepoImpl["updateProgress"] = (taskId, pct, node) =>
     impl.updateProgress(taskId, pct, node);
 
