@@ -1,0 +1,6 @@
+## Fixed
+
+- **代码成片的「快速预览」在 Linux/CI 上找不到浏览器（#6749）**：`resolveBrowserExecutable()` 的回退路径是在 Windows 上写的 —— 只认 `~/AppData/Local/ms-playwright` 与 `chrome-headless-shell-win64/chrome-headless-shell.exe`。而 CI 上装的是 headless shell 的 Linux 落点（实测 `~/.cache/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell`），`chromium.executablePath()` 指的又是**完整 chromium**（那是另一个下载物，CI 里没有）⇒ 两档都落空 ⇒ 抛 `PRECONDITION_FAILED`「未找到 Chromium」⇒ 工作台只显示「快速预览失败」、永远不出 `<video>`。本地（Windows）能过，所以这个错只在每日档的全量 E2E 上现形：`e2e/codefilm-workbench.spec.ts:38` 等 video 150s **三次全红**，同跑 92 passed。
+  现在落点按**目标平台**算：`PLAYWRIGHT_BROWSERS_PATH` 优先，否则 win32 `%LOCALAPPDATA%\ms-playwright`、darwin `~/Library/Caches/ms-playwright`、其余 `$XDG_CACHE_HOME` 或 `~/.cache/ms-playwright`；找法按形状（`chromium_headless_shell-*` → `chrome-headless-shell-*` → `chrome-headless-shell(.exe)`），不写死版本号也不写死 `-win64`。
+- 缺件那句提示补上平台与补装命令（`pnpm exec playwright install chromium chromium-headless-shell`），下一次红的时候读的人不必再从代码里猜落点。
+- 用例新增 5 条（`tests/codefilm-three.test.ts`）：Linux 落点能命中、Windows 落点不回归、`PLAYWRIGHT_BROWSERS_PATH` 压过默认根、两档皆无给 null、落点里只有别的包也给 null。**负控**：把实现改动撤掉后这 5 条全红（含 Linux 那条），恢复后 12/12 绿 —— 这条修法在 Windows 上也能被真判，不必等下一次每日档。

@@ -69,36 +69,115 @@ function safeId(id: string): string {
   return id.replaceAll(/[^a-zA-Z0-9_-]/g, "").slice(0, 64) || "codefilm";
 }
 
-/** 解析可用的 Chromium 可执行文件：优先 playwright 默认路径，回退到 headless shell。 */
-export function resolveBrowserExecutable(): string | null {
-  const preferred = chromium.executablePath();
-  if (existsSync(preferred)) {
-    return preferred;
+/**
+ * 浏览器落点根：`PLAYWRIGHT_BROWSERS_PATH` 优先，否则按**目标平台**的默认缓存目录。
+ *
+ * 回退只认 Windows 一次把每日档的全量 E2E 判红了（ISSUE #6749）：Linux 上装的是
+ * `~/.cache/ms-playwright/chromium_headless_shell-<rev>/chrome-headless-shell-linux64/…`，
+ * 而旧实现写死 `~/AppData/Local/ms-playwright` + `chrome-headless-shell-win64`，于是在
+ * 那种机器上「明明装好了」也解析成 null —— 本地（Windows）绿、CI 红，正是这一族。
+ *
+ * @param {{env:Record<string,string|undefined>, home:string, platform:NodeJS.Platform}} probe 平台与落点输入
+ * @returns {string[]} 按优先级排的候选根（第一个是权威，其余是兜底）
+ */
+function browserCacheRoots(probe: {
+  env: Record<string, string | undefined>;
+  home: string;
+  platform: NodeJS.Platform;
+}): Array<string> {
+  const { platform, env, home } = probe;
+  const configured = String(env.PLAYWRIGHT_BROWSERS_PATH ?? "").trim();
+  if (configured !== "") {
+    return [configured];
   }
-  const base =
-    process.env.PLAYWRIGHT_BROWSERS_PATH ??
-    path.join(os.homedir(), "AppData", "Local", "ms-playwright");
-  if (!existsSync(base)) {
+  if (platform === "win32") {
+    /* `||` 而不是三元：`!== ""` 那种写法会撞已清零的 `no-negated-condition`（#6759 同款）。 */
+    const base = String(env.LOCALAPPDATA ?? "").trim() || path.join(home, "AppData", "Local");
+    return [path.join(base, "ms-playwright")];
+  }
+  if (platform === "darwin") {
+    return [path.join(home, "Library", "Caches", "ms-playwright")];
+  }
+  const base = String(env.XDG_CACHE_HOME ?? "").trim() || path.join(home, ".cache");
+  return [path.join(base, "ms-playwright")];
+}
+
+/**
+ * 在**一个**落点根下按形状找 headless shell：只认前缀 `chromium_headless_shell-`
+ * 与 `chrome-headless-shell*` 目录，不写死版本号，也不写死 `-win64` 那一段
+ * （`-linux64` / `-mac-arm64` 是同族的不同后缀）。
+ *
+ * 只读、可失败：根、目录项任一读不到都按「这一档没有」处理（回 null），不抛。
+ *
+ * @param {string} root 落点根
+ * @param {NodeJS.Platform} platform 目标平台（决定可执行文件名）
+ * @returns {string|null} 找到给绝对路径，否则 null
+ */
+function findHeadlessShell(root: string, platform: NodeJS.Platform): string | null {
+  if (!existsSync(root)) {
     return null;
   }
-  let found: string | null = null;
-  /* 同步列目录只在这里做一次；找不到返回 null，调用点给明确错误。 */
-  for (const dir of readdirSync(base)) {
-    if (!dir.startsWith("chromium_headless_shell")) {
+  const exe = platform === "win32" ? "chrome-headless-shell.exe" : "chrome-headless-shell";
+  let versioned: Array<string>;
+  try {
+    /* 同步列目录只在这里做一次；找不到返回 null，调用点给明确错误。 */
+    versioned = readdirSync(root).filter((entry) => entry.startsWith("chromium_headless_shell-"));
+  } catch {
+    return null;
+  }
+  for (const dir of versioned) {
+    const base = path.join(root, dir);
+    let children: Array<string>;
+    try {
+      children = readdirSync(base);
+    } catch {
       continue;
     }
-    const candidate = path.join(
-      base,
-      dir,
-      "chrome-headless-shell-win64",
-      "chrome-headless-shell.exe",
-    );
-    if (existsSync(candidate)) {
-      found = candidate;
-      break;
+    for (const child of children) {
+      if (!child.startsWith("chrome-headless-shell")) {
+        continue;
+      }
+      const candidate = path.join(base, child, exe);
+      if (existsSync(candidate)) {
+        return candidate;
+      }
     }
   }
-  return found;
+  return null;
+}
+
+/**
+ * 解析可用的 Chromium 可执行文件：优先 playwright 认的那一份，回退到 headless shell。
+ *
+ * `probe` 是**用例的注入面**：给了它就完全按给的那个平台 / 环境 / home 判定（不读本机
+ * `chromium.executablePath()`），否则按真机。这样「Linux 落点能不能命中」可以在 Windows
+ * 上被真判——否则这条修法只有下一次 GA 每日档才能被验，而那不是一次能复算的判据。
+ *
+ * @param {{env?:Record<string,string|undefined>, home?:string, platform?:NodeJS.Platform}} [probe] 平台与落点注入（用例用）
+ * @returns {string|null} 找到给绝对路径，否则 null（调用点转成 PRECONDITION_FAILED）
+ */
+export function resolveBrowserExecutable(probe?: {
+  env?: Record<string, string | undefined>;
+  home?: string;
+  platform?: NodeJS.Platform;
+}): string | null {
+  const injected = probe !== undefined;
+  const platform = probe?.platform ?? process.platform;
+  const env = probe?.env ?? process.env;
+  const home = probe?.home ?? os.homedir();
+  if (!injected) {
+    const preferred = chromium.executablePath();
+    if (existsSync(preferred)) {
+      return preferred;
+    }
+  }
+  for (const root of browserCacheRoots({ env, home, platform })) {
+    const hit = findHeadlessShell(root, platform);
+    if (hit !== null) {
+      return hit;
+    }
+  }
+  return null;
 }
 
 /** esbuild 运行时形状守卫：只认导出 build 函数的对象（类型从 esbuild 包读取，运行时不静态 import）。 */
@@ -165,7 +244,9 @@ export async function renderThree(input: RenderThreeInput, deps?: Partial<Render
       if (executablePath === null) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
-          message: "未找到 Chromium：请安装 Playwright 浏览器后再使用 three 渲染后端",
+          message:
+            `未找到 Chromium（${process.platform}）：请安装 Playwright 浏览器后再使用 three 渲染后端 —— ` +
+            "补它：pnpm exec playwright install chromium chromium-headless-shell",
         });
       }
       const browser: Browser = await chromium.launch({
