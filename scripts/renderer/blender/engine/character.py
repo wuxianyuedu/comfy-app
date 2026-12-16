@@ -21,11 +21,14 @@ def _mat(name, color, t_lit, t_deep):
     return mat
 
 
-def _ball(name, radius, loc, mat, coll, segments=24):
+def _ball(name, radius, loc, mat, coll, segments=40):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=segments, ring_count=segments // 2, radius=radius, location=loc)
     obj = bpy.context.active_object
     obj.name = name
     obj.data.materials.append(mat)
+    # 平滑着色：赛璐璐的明暗交界沿法线走，平直着色会让交界沿面片成台阶。
+    for poly in obj.data.polygons:
+        poly.use_smooth = True
     for c in obj.users_collection:
         c.objects.unlink(obj)
     coll.objects.link(obj)
@@ -51,11 +54,13 @@ def _limb(name, radius, depth, top_loc, mat, coll):
     这样动画写 `rotation_euler` 时旋转轴就是肩 / 髋关节，而不是圆柱中心 ——
     `wave` 抬臂、`walk` / `run` 摆腿才是绕关节转，不是绕中点的跷跷板。
     """
-    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=radius, depth=depth, location=top_loc)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=radius, depth=depth, location=top_loc)
     obj = bpy.context.active_object
     obj.name = name
     obj.data.transform(Matrix.Translation((0.0, 0.0, -depth * 0.5)))
     obj.data.materials.append(mat)
+    for poly in obj.data.polygons:
+        poly.use_smooth = True
     for c in obj.users_collection:
         c.objects.unlink(obj)
     coll.objects.link(obj)
@@ -74,6 +79,7 @@ def build_character(spec, coll, t_lit, t_deep):
     hair_mat = _mat(f"hair_{spec['id']}", spec["hair"]["color"], t_lit, t_deep)
     outfit_mat = _mat(f"outfit_{spec['id']}", spec["outfit"]["color"], t_lit, t_deep)
     eye_mat = _mat(f"iris_{spec['id']}", spec["eyes"]["irisColor"], t_lit, t_deep)
+    mouth_mat = _mat(f"mouth_{spec['id']}", "#5a3b2e", t_lit, t_deep)
 
     head_r = 0.11 * (height / 1.55) * (0.9 + 0.2 * float(spec["head"]["jaw"]))
     head_z = height - head_r
@@ -108,9 +114,9 @@ def build_character(spec, coll, t_lit, t_deep):
     joints = []
     for side in (-1, 1):
         joints.append(
-            _ball(f"{spec['id']}_shoulder_{side}", arm_r * 1.25, (side * shoulder_x, 0, shoulder_z), outfit_mat, coll, segments=12)
+            _ball(f"{spec['id']}_shoulder_{side}", arm_r * 1.25, (side * shoulder_x, 0, shoulder_z), outfit_mat, coll, segments=16)
         )
-        joints.append(_ball(f"{spec['id']}_hip_{side}", leg_r * 1.2, (side * hip_x, 0, leg_h), outfit_mat, coll, segments=12))
+        joints.append(_ball(f"{spec['id']}_hip_{side}", leg_r * 1.2, (side * hip_x, 0, leg_h), outfit_mat, coll, segments=16))
 
     head = _ball(f"{spec['id']}_head", head_r, (0, 0, head_z), skin, coll)
     hair = _ball(f"{spec['id']}_hair", head_r * 1.06, (0, 0.01, head_z + head_r * 0.18), hair_mat, coll)
@@ -133,35 +139,35 @@ def build_character(spec, coll, t_lit, t_deep):
                 )
             )
 
-    eye_size = 0.022 * float(spec["eyes"]["size"]) * (height / 1.55)
+    eye_size = 0.03 * float(spec["eyes"]["size"]) * (height / 1.55)
     eyes = []
     for side in (-1, 1):
         eye = _ball(
             f"{spec['id']}_eye_{side}",
             eye_size,
-            (side * head_r * 0.38, -head_r * 0.88, head_z + head_r * 0.05),
+            (side * head_r * 0.4, -head_r * 0.9, head_z - head_r * 0.02),
             eye_mat,
             coll,
-            segments=12,
+            segments=20,
         )
         # 眼睛高光（赛璐璐角色的「活」感）：眼珠前上方一颗小白球，挂在眼珠下 ——
         # 眨眼缩放眼珠时高光跟着合上，不会悬在原地。
         highlight = _ball(
             f"{spec['id']}_eye_hi_{side}",
-            eye_size * 0.28,
-            (side * head_r * 0.33, -head_r * 0.95, head_z + head_r * 0.12),
+            eye_size * 0.3,
+            (side * head_r * 0.36, -head_r * 0.97, head_z + head_r * 0.05),
             cel.flat_material(f"eye_hi_{spec['id']}", "#ffffff", strength=1.6),
             coll,
-            segments=8,
+            segments=12,
         )
         highlight.parent = eye
         highlight.matrix_parent_inverse = eye.matrix_world.inverted()
         eyes.append(eye)
     mouth = _box(
         f"{spec['id']}_mouth",
-        (eye_size * 1.6, 0.01, eye_size * 0.5),
-        (0, -head_r * 0.93, head_z - head_r * 0.45),
-        skin,
+        (eye_size * 1.9, 0.01, eye_size * 0.35),
+        (0, -head_r * 0.94, head_z - head_r * 0.5),
+        mouth_mat,
         coll,
     )
 
