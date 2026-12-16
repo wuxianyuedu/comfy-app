@@ -375,6 +375,10 @@ export async function renderBlender(
       message: errorText(new Error(encoded.stderr), "帧序列编码失败"),
     });
   }
+  /* 成片已落盘：帧序列是中间产物（1080p 每镜上百 MB），成功即删。
+   * 失败 / 取消路径保留帧便于排障（上面的错误出口不会走到这里）。 */
+  await fs.rm(framesDir, { force: true, recursive: true });
+
   return {
     clipUrl: artifactUrl(["films", fileName]),
     durationMs: elapsed,
