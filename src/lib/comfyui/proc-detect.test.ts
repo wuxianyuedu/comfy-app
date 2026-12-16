@@ -11,13 +11,15 @@
 //   - 端到端：真起一个监听 socket，能被该 pid 的 fd 交集命中；
 //   - 失败路径：不存在 pid / 未监听 → null（而不是抛错）。
 import net from "node:net";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
-  findListeningPortViaProc,
+  commandLinesCached,
+  findPidListeningPort,
   parseNetstatListeningPort,
   parseProcNetTcpListeners,
   parsePsPidLookupLine,
   parseWin32PidLookup,
+  resetCommandLineCacheForTests,
   socketInodesOfPid,
 } from "./proc-detect";
 
@@ -53,7 +55,7 @@ describe("parseProcNetTcpListeners", () => {
   });
 });
 
-describe.runIf(process.platform === "linux")("findListeningPortViaProc", () => {
+describe.runIf(process.platform === "linux")("findPidListeningPort（POSIX /proc 路径）", () => {
   it("真起监听 socket：能按 pid 的 fd 交集拿到端口", async () => {
     const srv = net.createServer((s) => s.end());
     // 端口取一个高位随机值，避免与本机其他服务冲突
@@ -64,7 +66,7 @@ describe.runIf(process.platform === "linux")("findListeningPortViaProc", () => {
       }),
     );
     try {
-      expect(findListeningPortViaProc(process.pid)).toBe(want);
+      expect(await findPidListeningPort(process.pid)).toBe(want);
     } finally {
       await new Promise<void>((r) =>
         srv.close(() => {
@@ -74,8 +76,8 @@ describe.runIf(process.platform === "linux")("findListeningPortViaProc", () => {
     }
   });
 
-  it("进程未监听 / 不存在时返回 null（不抛错，由调用方给出口）", () => {
-    expect(findListeningPortViaProc(999_999)).toBeNull();
+  it("进程未监听 / 不存在时返回 null（不抛错，由调用方给出口）", async () => {
+    expect(await findPidListeningPort(999_999)).toBeNull();
   });
 
   it("socketInodesOfPid 对不存在的 pid 返回空集", () => {
@@ -149,5 +151,70 @@ describe("进程命令行原文采集", () => {
     expect(
       parsePsPidLookupLine("  5566 /usr/bin/python3 /other/main.py", "/opt/comfyui/main.py"),
     ).toBeNull();
+  });
+});
+
+/* ── comfyStatus 3–8s 根因的修法：端口→命令行的按 PID 缓存 ──
+ * 锁四件事：① 同 pid 二次命中不再付 CIM；② fetcher 抛错不写缓存（不把「没量到」
+ * 冒充「读不到」）；③ 读不到留 null 且负缓存吸收；④ 只重取缺的 pid。 */
+describe("commandLinesCached", () => {
+  afterEach(() => {
+    resetCommandLineCacheForTests();
+  });
+
+  it("首次 miss 调 fetcher；同 pid 二次命中缓存、不再调", async () => {
+    let calls = 0;
+    const fetcher = async (pids: Array<number>) => {
+      calls += 1;
+      return new Map(pids.map((p) => [p, `python main-${p}.py`]));
+    };
+    expect((await commandLinesCached([111], fetcher)).get(111)).toBe("python main-111.py");
+    expect((await commandLinesCached([111], fetcher)).get(111)).toBe("python main-111.py");
+    expect(calls).toBe(1);
+  });
+
+  it("fetcher 抛错时不写缓存：本次该 pid 缺席、下次仍重取", async () => {
+    let calls = 0;
+    const fetcher = async () => {
+      calls += 1;
+      throw new Error("netstat/CIM 起不来");
+    };
+    expect((await commandLinesCached([222], fetcher)).has(222)).toBe(false);
+    await commandLinesCached([222], fetcher);
+    expect(calls).toBe(2);
+  });
+
+  it("读不到命令行（fetcher 无该键）→ 缓存 null，短窗内不重取", async () => {
+    let calls = 0;
+    const fetcher = async () => {
+      calls += 1;
+      return new Map<number, string>();
+    };
+    await commandLinesCached([333], fetcher);
+    expect((await commandLinesCached([333], fetcher)).get(333)).toBeNull();
+    expect(calls).toBe(1);
+  });
+
+  it("只重取缓存里缺的 pid：已知命中 + 新 pid 混合时 fetcher 只收到新 pid", async () => {
+    const seen: Array<Array<number>> = [];
+    const fetcher = async (pids: Array<number>) => {
+      seen.push(pids);
+      return new Map(pids.map((p) => [p, `c${p}`]));
+    };
+    await commandLinesCached([1], fetcher);
+    await commandLinesCached([1, 2], fetcher);
+    expect(seen).toEqual([[1], [2]]);
+  });
+
+  it("resetCommandLineCacheForTests 后同 pid 重新取", async () => {
+    let calls = 0;
+    const fetcher = async (pids: Array<number>) => {
+      calls += 1;
+      return new Map(pids.map((p) => [p, "x"]));
+    };
+    await commandLinesCached([9], fetcher);
+    resetCommandLineCacheForTests();
+    await commandLinesCached([9], fetcher);
+    expect(calls).toBe(2);
   });
 });

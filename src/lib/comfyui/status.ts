@@ -48,7 +48,7 @@ import { getSettingsSync } from "../app-settings/app-settings.server";
 import { COMFYUI_DEFAULT_PORT } from "../endpoints";
 import { resolveComfyLaunchPlan } from "./launch-path";
 import { classifyComfyInstall } from "./instance-kind";
-import { findPidForMainPyDetailed, findPidListeningPort } from "./proc-detect";
+import { commandLinesCached, findPidForMainPyDetailed, findPidListeningPort } from "./proc-detect";
 import { probeComfyAtPort } from "./probe";
 import { collectComfyPythonCandidates } from "./env-python";
 import { clearSweepNegative, markSweepNegative, sweepNegativeHit } from "./sweep-negative-cache";
@@ -345,39 +345,27 @@ function classifyPortOwnership(
  * 用与「按进程判在不在」相同的候选链查一次进程表，命中即返回命令行原文。
  * 查不到 / 查询失败都返回 null（UI 如实显示「未知」，不编造）。
  */
-async function findCommandLineForPortOnly(
-  comfyuiPath: string,
-  port: number | null = null,
-): Promise<string | null> {
-  /* 先按实际监听端口找 PID；不要求实例由本应用 / 配置路径启动，也不要求已配置
-   * comfyuiPath。拿不到命令行就继续走旧的已知 main.py / 启动器匹配兜底。 */
-  if (port !== null && port > 0) {
-    try {
-      const pids = await listeningPidsOnPort(port);
-      const lines = await processCommandLines(pids);
-      for (const commandLine of lines.values()) {
-        if (commandLine) return commandLine;
-      }
-    } catch {
-      /* 归属读取失败不改变“端口上 ComfyUI 在跑”的存活结论；继续兜底 / 留 null。 */
-    }
+async function findCommandLineForPortOnly(port: number | null): Promise<string | null> {
+  /* 端口上已应答，「在跑」的结论已由 snapshotOnce 落定；这里只补
+   * 「当前实例由什么命令启动」这行**纯展示**字段（不参与判据，见
+   * ComfyRuntimeSnapshot.commandLine）。按 PID 缓存取命令行：本机 CIM 固定 ~3s
+   * （见 proc-detect 的 commandLinesCached），comfyStatus 每 10s 重算时同 pid
+   * 命中缓存、只付 netstat。拿不到就 null（UI 显示「未知」，不编造），也**不再
+   * 回落到全表枚举**——为了一行展示字段重付 3–8s 正是本次性能回归的根因。 */
+  if (port === null || port <= 0) {
+    return null;
   }
-  if (!comfyuiPath) return null;
-
-  const plan = resolveComfyLaunchPlan(comfyuiPath);
-  const cmds: Array<string> = [];
-  if (!("error" in plan)) {
-    cmds.push(plan.mainPy);
+  let pids: Array<number>;
+  try {
+    pids = await listeningPidsOnPort(port);
+  } catch {
+    /* 探测起不来（netstat 失败）：不把「没量到」冒充成「读不到命令行」，留 null 交 UI。 */
+    return null;
   }
-  for (const c of comfyLookupCandidates(comfyuiPath)) {
-    if (!cmds.includes(c.cmd)) {
-      cmds.push(c.cmd);
-    }
-  }
-  const lookups = await Promise.all(cmds.map((cmd) => findPidForMainPyDetailed(cmd)));
-  for (const lookup of lookups) {
-    if (lookup.commandLine) {
-      return lookup.commandLine;
+  const lines = await commandLinesCached(pids, processCommandLines);
+  for (const commandLine of lines.values()) {
+    if (commandLine) {
+      return commandLine;
     }
   }
   return null;
@@ -422,7 +410,7 @@ async function snapshotOnce(opts: { force?: boolean } = {}): Promise<ComfyRuntim
     /* 端口-only 场景：用户要在界面上看到「当前实例由什么命令启动」，这里额外
      * 查一次进程表取命令行（用户确认接受这一延迟代价；TTL 缓存会吸收重复问）。
      * 拿不到就如实留 null，UI 显示「未知」，不编造。 */
-    const commandLine = await findCommandLineForPortOnly(comfyuiPath, configuredPort);
+    const commandLine = await findCommandLineForPortOnly(configuredPort);
     /* ISSUE #6246：把「是不是本应用启动的」判出来写进 via——此前「配置端口上的实例」
      * 这句话看不出归属，用户要自己比对命令行。同配路径的多检出共用这一档（都在
      * 本应用管理内），不区分是哪个检出拉起的。 */

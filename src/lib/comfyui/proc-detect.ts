@@ -261,8 +261,9 @@ export function socketInodesOfPid(pid: number): Set<string> {
 
 /** POSIX 监听端口探测：/proc/net/tcp{,6} 的 LISTEN inode ∩ 目标 pid 的 socket
  *  inode。纯 Node 内建，不依赖 lsof / ss / netstat。非 Linux（无 /proc）时
- *  返回 null —— 调用方按「探测不可用」处理。 */
-export function findListeningPortViaProc(pid: number): number | null {
+ *  返回 null —— 调用方按「探测不可用」处理。
+ *  模块内私有：只被下方 `findPidListeningPort` 调用，不导出（地基层零消费导出硬闸）。 */
+function findListeningPortViaProc(pid: number): number | null {
   const owned = socketInodesOfPid(pid);
   if (owned.size === 0) {
     return null;
@@ -358,4 +359,80 @@ export async function findPidListeningPort(pid: number): Promise<number | null> 
   } catch {
     return null;
   }
+}
+
+/* ── 端口→命令行的按 PID 缓存（comfyStatus 3–8s 根因的修法）─────────────────
+ *
+ * 2026-12 实测根因：Windows 上 `Get-CimInstance Win32_Process`（哪怕
+ * `-Filter 'ProcessId=N'` 单点）固定要 ~3s——**不是** PowerShell 冷启动
+ * （实测 `powershell -Command 1` 仅 ~0.8s），是 WMI provider 的冷/固定开销
+ * （会话内直接查也 ~3.2s）。comfyStatus 每 10s TTL 重算一次，若每拍都为「当前
+ * 实例由什么命令启动」这行重付 3s，就是白白把界面拖成 3–8s。
+ *
+ * 而命令行是**纯展示、不参与判据**（见 `ComfyRuntimeSnapshot.commandLine`），
+ * 且同一 PID 的命令行在进程生命周期内不变 → 按 PID 缓存即可：命中直接回，
+ * miss 才付一次 CIM。缓存挂 `globalThis` 防 dev 热重载丢（同
+ * `~/lib/log/event-loop-watch.server` 的 ISSUE #4140 教训）。进程重启换 PID 自然
+ * miss；取不到命令行（权限等）留 null 并短负缓存，既不冒充「没在跑」，
+ * 也不让「读不到」的 pid 每拍重付 3s。 */
+
+/** 正缓存 TTL：命令行对存活进程恒定，取分钟级即可吸收 comfyStatus 的 10s 重算。 */
+const CMD_LINE_POSITIVE_TTL_MS = 5 * 60_000;
+/** 负缓存 TTL：某 pid 暂时读不到命令行时，短时间内别反复付 CIM。 */
+const CMD_LINE_NEGATIVE_TTL_MS = 60_000;
+
+type CommandLineCacheEntry = { at: number; commandLine: string | null };
+
+function commandLineCache(): Map<number, CommandLineCacheEntry> {
+  const store = globalThis as typeof globalThis & {
+    __comfyAppCommandLineCache?: Map<number, CommandLineCacheEntry>;
+  };
+  return (store.__comfyAppCommandLineCache ??= new Map());
+}
+
+/** 取一批 PID 的命令行（命中缓存者不重付 CIM）。
+ *
+ *  `fetcher` 由调用方注入（生产传 `scripts/launcher-core/procs.mjs` 的
+ *  `processCommandLines`）：本模块因此**不引入启动器依赖**，也便于测试直接喂假采集器。
+ *  返回 Map 里 null 表示「量到了 pid 但读不到命令行」；`fetcher` 抛错（探测不可用）
+ *  时**不写缓存**、对应键缺席，让调用方按「没量到」而非「没有」处理。 */
+export async function commandLinesCached(
+  pids: Array<number>,
+  fetcher: (pids: Array<number>) => Promise<Map<number, string>>,
+): Promise<Map<number, string | null>> {
+  const cache = commandLineCache();
+  const now = Date.now();
+  const out = new Map<number, string | null>();
+  const missing: Array<number> = [];
+  for (const pid of pids) {
+    const hit = cache.get(pid);
+    if (hit !== undefined) {
+      const ttl = hit.commandLine === null ? CMD_LINE_NEGATIVE_TTL_MS : CMD_LINE_POSITIVE_TTL_MS;
+      if (now - hit.at < ttl) {
+        out.set(pid, hit.commandLine);
+        continue;
+      }
+    }
+    missing.push(pid);
+  }
+  if (missing.length === 0) {
+    return out;
+  }
+  let fresh: Map<number, string>;
+  try {
+    fresh = await fetcher(missing);
+  } catch {
+    return out;
+  }
+  for (const pid of missing) {
+    const commandLine = fresh.get(pid) ?? null;
+    cache.set(pid, { at: now, commandLine });
+    out.set(pid, commandLine);
+  }
+  return out;
+}
+
+/** 测试隔离：清掉命令行缓存。生产代码不得调用（缓存应随进程生命周期存活）。 */
+export function resetCommandLineCacheForTests(): void {
+  commandLineCache().clear();
 }
