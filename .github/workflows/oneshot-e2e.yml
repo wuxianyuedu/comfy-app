@@ -80,6 +80,24 @@ jobs:
           COMFY_CI_BUILD_CACHE: "1"
         run: node scripts/ci/ci-daily-build.mjs
 
+      # 与 daily.yml 同一条前置：代码成片的「快速预览」合成 mp4 要 ffmpeg，Ubuntu
+      # runner 镜像不带，浏览器安装那一步也只取 headless shell。缺它时 three 首帧预览
+      # 只出「未检测到 ffmpeg」的提示、不出 <video>，全量 E2E 红在等视频那一步。
+      - name: 装 ffmpeg（代码成片 three 首帧预览的合成前置）
+        timeout-minutes: 10
+        run: |
+          for attempt in 1 2; do
+            if sudo timeout 180 apt-get update -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o DPkg::Lock::Timeout=120 \
+              && sudo timeout 480 apt-get install -y --no-install-recommends -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o DPkg::Lock::Timeout=120 ffmpeg; then
+              exit 0
+            fi
+            if [ "$attempt" = "2" ]; then
+              exit 1
+            fi
+            sudo rm -rf /var/lib/apt/lists/*
+            sudo dpkg --configure -a || true
+          done
+
       - name: 浏览器安装（cnb 同款入口；npmmirror 镜像源同 CNB）
         timeout-minutes: 20
         env:
