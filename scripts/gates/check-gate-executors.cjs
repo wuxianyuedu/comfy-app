@@ -825,20 +825,25 @@ problems.push(...entryAudit.problems);
 const notGateAudit = auditNotGates(ledger.notGates, allScriptRels, names, ledger.onDemand);
 problems.push(...notGateAudit.problems);
 
+/* `--update` **只增不删**（ISSUE #6740）：三块原样留在 `ledger` 里、只补待填占位、一条不删，
+ * 修不了的孤儿条目当场念出来。此前它按扫描结果重建，`notGates` 那 447 条人工登记被整块抹掉。
+ * 刻意内联：`ratchet-update-guards` 按 `LEDGER` + `writeFileSync` 认写回点，挪进模块就判成没有写回。 */
 if (UPDATE) {
-  const next = { onDemand: {} };
   for (const name of report.judgeOrphaned) {
-    next.onDemand[name] = ledger.onDemand[name] ?? {
-      why: "（请在 --update 后填写：为什么不能进钩子）",
-      who: "（谁按需跑）",
-    };
+    if (!Object.hasOwn(ledger.onDemand, name)) {
+      ledger.onDemand[name] = { why: "（--update 后填写：为什么不能进钩子）", who: "（谁按需跑）" };
+    }
   }
-  /* ⚠️ `entrypoints` 必须原样带过去：`--update` 是「诊疗后重写台账」那一步，
-   * 只写 onDemand 会把入口那一半**整块抹掉**，而入口条目是人一条条核出来的 ——
-   * 一次随手 --update 就把 #2530 这层判据变成空转（账面连红都不会红，因为没东西可验）。 */
-  next.entrypoints = ledger.entrypoints;
-  fs.writeFileSync(LEDGER, `${JSON.stringify(next, null, 2)}\n`);
-  console.log(`台账已重写：scripts/gates/.gate-executor-ledger.json`);
+  fs.writeFileSync(LEDGER, `${JSON.stringify(ledger, null, 2)}\n`);
+  console.log(
+    `台账已补齐：${LEDGER}（onDemand ${Object.keys(ledger.onDemand).length} / entrypoints ${Object.keys(ledger.entrypoints).length} / notGates ${Object.keys(ledger.notGates).length} 一条不删）`,
+  );
+  if (problems.length > 0) {
+    console.log(`⚠️ ${problems.length} 个问题需人工处理（--update 只补待填项）：`);
+    for (const problem of problems.slice(0, 10)) {
+      console.log(`  - ${problem}`);
+    }
+  }
   process.exit(0);
 }
 
