@@ -153,6 +153,7 @@ export const blenderJobSchema = z
     fps: z.number().int().positive(),
     frames: z.number().int().positive(),
     lights: z.array(jobLightSchema),
+    lineQuality: z.enum(["default", "enhanced"]),
     outline: z.object({ color: z.string(), opacity: z.number(), width: z.number() }).strict(),
     palette: z
       .object({
@@ -351,6 +352,7 @@ export function compileBlenderJob(contract: CodeFilmContract, shotId: string): B
     },
     fps: contract.meta.fps,
     frames,
+    lineQuality: shot.lineQuality,
     lights: lights.map((light) => ({
       angleDeg: light.angleDeg,
       color: light.color,
