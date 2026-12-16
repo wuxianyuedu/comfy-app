@@ -76,8 +76,8 @@ describe("codefilm / 合同草稿编辑", () => {
         ? roomDoc.render.setPresetRefs
         : [],
     ).toContain("window_room");
-    expect(roomSpec.position).toEqual({ x: 0, y: -2.4, z: 1.2 });
-    expect(roomSpec.lens).toBe(24);
+    expect(roomSpec.position).toEqual({ x: 0, y: -1.5, z: 1.1 });
+    expect(roomSpec.lens).toBe(18);
 
     const inked = patchContractDraft(JSON.stringify(raw), { lineStylePreset: "manga_ink" });
     const inkedDoc: unknown = JSON.parse(inked.text);
