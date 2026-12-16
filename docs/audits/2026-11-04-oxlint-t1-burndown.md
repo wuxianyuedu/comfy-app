@@ -2152,6 +2152,14 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
   生图 / 视频提交与轮询 / 成片合成；入口（339 行）：会话、脚本、角色卡、分镜四段 + 转出。
 - 清账：`max-lines` 1 份、`no-underscore-dangle` 2 处（进程级去重账的私有槽去掉前导下划线）。
 
+**清账进度（2026-12-16，第三十五刀：拆 `comfyui/executor-cli.ts` 741 → 四份）**：
+
+- `executor-cli-deps.ts`（160 行）：依赖接缝与进程级单例（三条 lazy 通道 / `cliWarn` / 整树回收 /
+  临时工作流目录与清理 / 子进程表）；`executor-cli-args.ts`（85 行）：参数与清洗；
+  `executor-cli-workflow.ts`（134 行）：提交前的工作流准备；入口（418 行）：提交与 stdout 收割。
+- 清账：`max-lines` 1 份、`no-underscore-dangle` 3 处（`_loggerRef` → `loggerRef`，
+  `__comfyCliProcs_v1` → `comfyCliProcsV1`）。`PURE_NODE_HOSTS` 同批补登记两份新文件。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
