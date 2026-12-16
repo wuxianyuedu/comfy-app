@@ -74,6 +74,7 @@ def setup_post(name="anime_post", bloom=None, outline=None, line_texture=None, l
         soften = tree.nodes.new("CompositorNodeBlur")
         soften.inputs["Size"].default_value = (0.7, 0.7)
         cel.feed(tree, widen, "Mask", soften, "Image")
+        fac = (soften, "Image")
         # 线压感（L3 路线 2-lite）：强对比轮廓吃更多墨、弱边收淡 —— 线在画面里不再均匀。
         # 用同一份 Sobel 幅值做权重（不需要新 pass），是曲率调制的低风险近似。
         # 1080p 实测比干净档贵约 38%（超过 15% 预算）⇒ 只挂在显式样式档（漫画/速写），默认干净档关闭。
