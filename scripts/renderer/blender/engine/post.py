@@ -14,7 +14,7 @@ from . import cel, core
 _INK = "#3a1620"
 
 
-def setup_post(name="anime_post", bloom=None, outline=None, line_texture=None):
+def setup_post(name="anime_post", bloom=None, outline=None, line_texture=None, line_pressure=True):
     """建一个合成效果并挂到场景上。返回控制点（可给线宽打关键帧）。
 
     bloom=(阈值, 强度, 尺寸 0..1, 质量 High/Medium/Low)。
@@ -76,11 +76,13 @@ def setup_post(name="anime_post", bloom=None, outline=None, line_texture=None):
         cel.feed(tree, widen, "Mask", soften, "Image")
         # 线压感（L3 路线 2-lite）：强对比轮廓吃更多墨、弱边收淡 —— 线在画面里不再均匀。
         # 用同一份 Sobel 幅值做权重（不需要新 pass），是曲率调制的低风险近似。
-        pressure = cel.map_range(
-            tree, (strong, "Value"), lo * 1.15, hi * 1.9, 0.6, 1.0, "SMOOTHSTEP", loc=(-200, -520)
-        )
-        fac = (cel.math_node(tree, "MULTIPLY", (soften, "Image"), (pressure, "Result"), clamp=True, loc=(-50, -460)), "Value")
-        ctl["line_pressure"] = pressure
+        # 1080p 实测比干净档贵约 38%（超过 15% 预算）⇒ 只挂在显式样式档（漫画/速写），默认干净档关闭。
+        if line_pressure:
+            pressure = cel.map_range(
+                tree, (strong, "Value"), lo * 1.15, hi * 1.9, 0.6, 1.0, "SMOOTHSTEP", loc=(-200, -520)
+            )
+            fac = (cel.math_node(tree, "MULTIPLY", (soften, "Image"), (pressure, "Result"), clamp=True, loc=(-50, -460)), "Value")
+            ctl["line_pressure"] = pressure
         if opacity < 1.0:
             atten = cel.math_node(tree, "MULTIPLY", fac, opacity, loc=(-100, -300))
             fac = (atten, "Value")
