@@ -2057,6 +2057,14 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 - 清账：`max-lines` 1 份、`function-component-definition` 19 处、`filename-case` 一份随命名一并
   归零（**`ui/` 这一层 R1 要 kebab-case**，与 `filename-case` 同向，不留互斥挂账）。
 
+**清账进度（2026-12-16，第二十五刀：拆 `workshop/model-mode-contract.ts` 813 → 三份）**：
+
+- `mode-contract-inputs.ts`（196 行）：输入口（类型表 / 自定义口 / id 判定 / 追加与移动）；
+  `mode-contract-shape.ts`（412 行）：契约形状与注册表（必备口 / 归一化 / 签名 / 装配）；
+  主文件（224 行）：契约 → 展示清单、契约 → 适配器默认行两组派生 + 转出。
+- 清账：`max-lines` 1 份。边界按「谁需要 `ModeContract`」切：形状层排在输入口之后，
+  于是「批设必备 / 标签查重」这些读契约的编辑操作跟着形状走，不留反向边。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
