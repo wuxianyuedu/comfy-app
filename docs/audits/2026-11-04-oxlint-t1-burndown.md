@@ -2144,6 +2144,14 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
   按既有裁决留账 + 新文件同批登记。
 - `tests/icon-single-source.test.ts` 的「不再手写 `<svg>`」改成按族判（外壳一族两份文件）。
 
+**清账进度（2026-12-16，第三十四刀：拆 `server/workshop/orchestrator.ts` 761 → 四份）**：
+
+- `orchestrator-core.ts`（115 行）：共享叶子（剧本消息组装 / prompt 重算 / 远端任务号 /
+  `load` 与变更基线 / 会话写互斥 / 场景重解析），不 import 任何同族模块；
+  `orchestrator-script-impact.ts`（78 行）：剧本影响面两件；`orchestrator-media.ts`（282 行）：
+  生图 / 视频提交与轮询 / 成片合成；入口（339 行）：会话、脚本、角色卡、分镜四段 + 转出。
+- 清账：`max-lines` 1 份、`no-underscore-dangle` 2 处（进程级去重账的私有槽去掉前导下划线）。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
