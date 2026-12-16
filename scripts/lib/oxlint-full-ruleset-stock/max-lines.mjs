@@ -19,6 +19,8 @@
  * 2026-12-16：拆 `ui/sidebar.tsx`（825 → 282 / 278 / 173 / 155 / 82 / 11 行）再清 1 份，余 271 份。
  * 2026-12-16：拆 `workshop/model-mode-contract.ts`（813 → 224 / 412 / 196 行）再清 1 份，
  * 余 270 份。
+ * 2026-12-16：拆 `server/agent/run-engine.ts`（816 → 373 / 244 / 202 / 41 行）再清 1 份，
+ * 余 269 份。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -210,7 +212,6 @@ export const stock = {
   "src/server/agent/review.test.ts": 1,
   "src/server/agent/review.ts": 1,
   "src/server/agent/run-engine.test.ts": 1,
-  "src/server/agent/run-engine.ts": 1,
   "src/server/api/routers/asset.test.ts": 1,
   "src/server/api/routers/asset.ts": 1,
   "src/server/api/routers/character-library.test.ts": 1,
