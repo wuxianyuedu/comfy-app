@@ -428,7 +428,7 @@ export async function main(io = {}) {
    * 拆成 `target` + `run` 两枚是为了贴住本文件那条 `max-lines` 余量口径：一枚九字段
    * 字面量在 printWidth 100 下会被拆成 11 行，而通道要的只是「怎么问」和「窗口多宽」。 */
   const target = { endpoint, fetch: fetchImpl, log, repo, sha: mergeSha, token };
-  const bind = bindChannel(target, { now, start: deadline - budgetMs });
+  const bind = bindChannel(target, { json, now, start: deadline - budgetMs });
   let requestFailures = 0;
   for (;;) {
     let response;
