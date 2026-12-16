@@ -28,7 +28,9 @@
  * stdout 一起丢掉，读数反而不可信）。
  */
 import { spawn } from "node:child_process";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
+import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 
@@ -77,11 +79,16 @@ const SCOPED_ENV = {
   GITHUB_EVENT_PATH: "",
 };
 
+const tempBins: Array<string> = [];
+
 const servers: Array<http.Server> = [];
 
 afterEach(() => {
   for (const server of servers.splice(0)) {
     server.close();
+  }
+  for (const dir of tempBins.splice(0)) {
+    rmSync(dir, { force: true, recursive: true });
   }
 });
 
@@ -304,5 +311,196 @@ describe("兄弟 CLI 的进程入口：env ⇒ 退码、前提不全 ⇒ 不碰�
     expect(result.stdout).toContain("[ga-title] 没有 GITHUB_ENV");
     expect(result.stdout).toContain("标题传不到下一步");
     expect(stub.seen).toHaveLength(0);
+  });
+});
+
+/* ── 绿 / 红两档的**进程级**契约（重划后范围的第 2、3 件）─────────────────────
+ *
+ * 上面几档判的是「不碰网络就收工」。这一族判的是**前提齐了、真的开始轮询**之后那一层 ——
+ * 也就是「接线走得到折叠」那一段：`argv` / `env` → 轮询 → 归属链（执行者不在场）→ 三态退码。
+ *
+ * ⚠️ 这里**没有平台替身**。「做一个完整平台 mock 把两档钉进进程级」那条路线已被实测证伪并撤回：
+ * 那要给一个本仓不拥有的远端系统写第二份实现（三个端点 + 猜信封 + 假二进制），而换回来的
+ * 只是「有人把可识别的归属递过来时折叠是对的」—— 那两档在生产上是**不可达形**。
+ * 所以只桩 `commit-statuses` 这一个端点，应答形状沿用上面 `platformStub()` 那份
+ * **已录到的真实应答**（`context` / `description` / `state` / `target_url` / `updated_at`，
+ * 与 `pnpm ship --diagnose` 从平台上读回来的那一族一字同形）。
+ */
+
+/**
+ * 收窄到「这台机器上没有 `cnb`」那一档。
+ *
+ * 只留系统目录就够：被测进程本身是用 `process.execPath`（绝对路径）起的，不依赖 PATH；
+ * 而 `cnb` 的解析（`pnpmInvocation` → `whichCommand`）**只按 PATH 找**，收窄之后必然落空
+ * ⇒ 归属链拿到 `ENOENT`，正是「执行者不在场」那一形。GA runner 上本来就没装 `cnb`，
+ * 所以本地与平台走的是同一支（这一条不写死就会长成「本地绿、平台红」）。
+ */
+const NARROW_PATH =
+  process.platform === "win32" ? String.raw`C:\Windows\System32` : "/usr/bin:/bin";
+
+/** 轮询那一层的预算：一秒半足够跑完「一眼就拿到终态 ⇒ 立即收工」，又远小于看门狗。 */
+const POLL_BUDGET_MS = 1500;
+const POLL_INTERVAL_MS = 300;
+
+/** 只桩 `commit-statuses`；`seen` 记命中，用来证明这一族**确实轮询过**（不是靠前提不全提前退 2）。 */
+async function statusesStub(row: Record<string, string>) {
+  const seen: Array<string> = [];
+  const server = http.createServer((req, res) => {
+    seen.push(String(req.url ?? ""));
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ data: [row] }));
+  });
+  await new Promise<void>((resolve) => {
+    server.listen(0, "127.0.0.1", () => {
+      resolve();
+    });
+  });
+  const address = server.address();
+  const port = typeof address === "object" && address !== null ? address.port : 0;
+  return { endpoint: `http://127.0.0.1:${String(port)}`, seen, server };
+}
+
+/**
+ * 一枚**在场但慢**的 `cnb` 替身（第 3 件：「PATH 上有真 `cnb` 时不得挂死」）。
+ *
+ * 它与被撤回的「完整平台 mock」不是一件事：不猜任何信封、不替任何端点应答，只回答
+ * 「这台机器上装了 `cnb`，而它某一跳会慢」—— 那正是归属链那一档预算治的变量（`spawnSync` 的
+ * 同步阻塞把 `--budget-ms` 变成摆设）。慢是量出来的（5s），不是睡到看门狗（20s）。
+ *
+ * ⚠️ 形态必须挑对，否则测的是另一件事：`usableCommand()` 在 Windows 上**不真起批处理**
+ * （`.cmd` 只有 cmd.exe 会解释，Node 起它必然 `EINVAL`），`.ps1` 则交 PowerShell 宿主起 ——
+ * 所以这里给的是 `.ps1`（POSIX 上是 shebang 脚本）。写一枚 `.cmd` 替身会让解析器判「没找到」，
+ * 于是这一档悄悄退回成第 2 件那个「执行者不在场」的现场，而两条断言照样全绿。
+ *
+ * 版本问（`-v` / `--version`）必须**秒回**：解析器会先用它探一次可用性，让它睡过去就等于
+ * 把「在场」读成「不在场」。
+ */
+function slowCnbBinDir(): string {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "ga-cnb-slow-"));
+  tempBins.push(dir);
+  if (process.platform === "win32") {
+    writeFileSync(
+      path.join(dir, "cnb.ps1"),
+      [
+        "param()",
+        'if ($args.Count -gt 0 -and ($args[0] -eq "-v" -or $args[0] -eq "--version")) { "cnb 1.25.25"; exit 0 }',
+        "Start-Sleep -Seconds 5",
+        "exit 1",
+        "",
+      ].join("\r\n"),
+    );
+    return dir;
+  }
+  const file = path.join(dir, "cnb");
+  writeFileSync(
+    file,
+    '#!/bin/sh\ncase "$1" in -v|--version) echo cnb 1.25.25; exit 0;; esac\nsleep 5\nexit 1\n',
+  );
+  chmodSync(file, 0o755);
+  return dir;
+}
+
+/** 替身所在目录 + 解释它所需的系统目录（Windows 要 PowerShell，见上面那段）。 */
+function slowExecutorPath(): string {
+  if (process.platform !== "win32") {
+    return [slowCnbBinDir(), NARROW_PATH].join(path.delimiter);
+  }
+  return [
+    slowCnbBinDir(),
+    NARROW_PATH,
+    String.raw`C:\Windows\System32\WindowsPowerShell\v1.0`,
+  ].join(";");
+}
+
+/** 本族共用的 argv：前提齐 + 小预算 + `--skip-evidence`（开跑前取证那一跳不在这一层判）。 */
+const pollingArgs = (): Array<string> => [
+  "--pr",
+  String(PR),
+  "--repo",
+  REPO,
+  "--sha",
+  MERGE_SHA,
+  "--skip-evidence",
+  "--budget-ms",
+  String(POLL_BUDGET_MS),
+  "--poll-ms",
+  String(POLL_INTERVAL_MS),
+];
+
+describe("进程级：执行者不在场时，绿按绿收、红不许替本跑下判决，且两条都不许挂死", () => {
+  /**
+   * 两档共用一份形状，只差 `state`。断言三件：
+   *   · 退码（`success` ⇒ 0；`failure` ⇒ **2 而不是 1** —— 别人的红不许替本 PR 下判决）；
+   *   · 确实轮询过（`seen` 非空）—— 否则这两档其实是被「前提不全」提前退出去的，测不到接线；
+   *   · **没被看门狗杀**（`killed === false`）：这一族历史上就红在「等满 20s 被强杀、
+   *     stdout 一行都没有」，那种形态下前面两条断言可能恰好都蒙对。
+   */
+  const cases = [
+    ["success", 0, "state=success ⇒ 绿"],
+    ["failure", 2, "绿红未知"],
+  ] as const;
+
+  for (const [state, code, expectLine] of cases) {
+    test(`${state} + 执行者不在场 ⇒ 退 ${code}，念得出那一档的结论，且不挂死`, async () => {
+      const stub = await statusesStub({
+        context: `${STATUS_PREFIX}/pipeline-1(GA 判决回调)`,
+        description: `${state} [1s]`,
+        state,
+        target_url: "https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/cnb-stub-1#001",
+        updated_at: "2026-12-13T08:00:00Z",
+      });
+      servers.push(stub.server);
+      const started = Date.now();
+      const result = await runCli(pollingArgs(), {
+        CNB_API_ENDPOINT: stub.endpoint,
+        CNB_TOKEN: "t",
+        PATH: NARROW_PATH,
+      });
+      const elapsed = Date.now() - started;
+      expect(result.killed, "被看门狗强杀 ⇒ 这一档挂死了（同步执行者不受预算约束那一形回潮）").toBe(
+        false,
+      );
+      expect(result.code).toBe(code);
+      expect(result.stdout).toContain(expectLine);
+      /* 归属链确实是按「这台机没有 cnb」那一支走的 —— 少了这句，两档可能是在**别的**前提
+       * （比如令牌没生效）下退出去的，测不到本来要测的那一条。 */
+      expect(result.stdout).toContain("这台机器上没有 `cnb`");
+      expect(stub.seen.length).toBeGreaterThan(0);
+      /* 挂死的先兆是「贴近看门狗」：预算 1.5s 的那两档正常都在 1~3s 内自己收工。
+       * 上限给到 8s（看门狗 20s 的一半以下）—— 留出解释器冷启动的余量，又不放过退化。 */
+      expect(elapsed).toBeLessThan(8000);
+    });
+  }
+
+  test("PATH 原样（本机有 `cnb`，而它某一跳会慢）⇒ 仍自己收工，不被强杀、退码不塌成 1", async () => {
+    const stub = await statusesStub({
+      context: `${STATUS_PREFIX}/pipeline-1(GA 判决回调)`,
+      description: "failure [1s]",
+      state: "failure",
+      target_url: "https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/cnb-stub-1#001",
+      updated_at: "2026-12-13T08:00:00Z",
+    });
+    servers.push(stub.server);
+    const started = Date.now();
+    const result = await runCli(pollingArgs(), {
+      CNB_API_ENDPOINT: stub.endpoint,
+      CNB_TOKEN: "t",
+      PATH: slowExecutorPath(),
+    });
+    const elapsed = Date.now() - started;
+    expect(
+      result.killed,
+      "执行者在场但慢 ⇒ 每一跳的超时没压进剩余预算（同步阻塞把预算变成摆设那一形）",
+    ).toBe(false);
+    expect(result.code).toBe(2);
+    /* 12s：这一档的真实成本不是预算本身，而是**每次起解释器**（本仓 §2.1.9 实测
+     * PowerShell 冷启动 0.6~3s，归属链一跳一次）。实测把替身从睡 5s 改成睡 10s，
+     * 总耗时不动（≈5.5s）⇒ 预算确实夹住了每一跳，多出来的是宿主启动。
+     * 上限仍远在看门狗（20s）之下，退化成挂死时这里必红。 */
+    expect(elapsed).toBeLessThan(12_000);
+    /* 这一档必须与第 2 件那两档**判得开**：执行者在场时念的是「读不成」，
+     * 不是「这台机器上没有 cnb」。少了这句，替身没被找到也能全绿 —— 而那测的是第 2 件。 */
+    expect(result.stdout).toContain("回调构建列表读不成");
+    expect(result.stdout).not.toContain("这台机器上没有 `cnb`");
   });
 });
