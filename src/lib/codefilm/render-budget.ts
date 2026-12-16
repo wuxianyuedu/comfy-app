@@ -1,0 +1,52 @@
+/** 渲染成本估算（工作台展示用）：按 1080p 实测的单帧秒数给出粗略耗时。
+ *
+ *  数值来自本机 Blender 5.3 的 12 帧样本（含启动与编码摊薄），只用于「排片前看见代价」，
+ *  不是承诺值；改渲染链路或换机器都要重测。档位判定与驱动侧的开关口径一致：
+ *  enhanced 或漫画（width>=3）/速写（opacity<1）档才吃线压感，速写档另吃干笔噪声。
+ */
+
+/** 1080p 单帧秒数（实测）：干净基准 / 线压感 / 干笔噪声。 */
+const SECONDS_PER_FRAME_1080 = {
+  clean: 1.71,
+  grain: 2.08,
+  pressure: 2.37,
+} as const;
+
+export type RenderCostInput = {
+  durationSec: number;
+  fps: number;
+  /** 镜头级线稿档位（合同 shots[].lineQuality）。 */
+  lineQuality: "default" | "enhanced";
+  /** 样式档的判定因子：线宽（manga 预设 3）与透明度（sketch 0.8）。 */
+  outlineOpacity: number;
+  outlineWidth: number;
+};
+
+export type RenderCostEstimate = {
+  /** 1080p 下估算的渲染秒数（含该镜所有帧）。 */
+  seconds: number;
+  /** 命中的最高成本档（展示用）。 */
+  tier: "clean" | "enhanced";
+};
+
+/** 估算一镜在 1080p 下的渲染耗时（四舍五入到秒）。 */
+export function estimateShotRenderCost(input: RenderCostInput): RenderCostEstimate {
+  const frames = Math.max(1, Math.round(input.durationSec * input.fps));
+  const sketch = input.outlineOpacity < 1;
+  const manga = input.outlineWidth >= 3;
+  const enhanced = input.lineQuality === "enhanced";
+  const pressure = enhanced || manga || sketch;
+  const grain = enhanced || sketch;
+  const perFrame = pressure
+    ? grain
+      ? SECONDS_PER_FRAME_1080.pressure +
+        (SECONDS_PER_FRAME_1080.grain - SECONDS_PER_FRAME_1080.clean)
+      : SECONDS_PER_FRAME_1080.pressure
+    : grain
+      ? SECONDS_PER_FRAME_1080.grain
+      : SECONDS_PER_FRAME_1080.clean;
+  return {
+    seconds: Math.round(frames * perFrame),
+    tier: pressure ? "enhanced" : "clean",
+  };
+}
