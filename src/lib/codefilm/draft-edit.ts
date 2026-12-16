@@ -6,6 +6,7 @@
  */
 import { isRecord } from "~/lib/is-record";
 import { BUILTIN_CHARACTERS } from "./builtin-characters";
+import { findSetPreset } from "./builtins";
 import type { CAMERA_MOVE_IDS } from "./builtin-camera-moves";
 import type { COMPOSITION_IDS } from "./builtin-compositions";
 import type { LINE_STYLE_IDS } from "./builtin-line-styles";
@@ -21,6 +22,8 @@ export type DraftPatch = {
   /** 线稿样式预设（L3）：写进 render.lineStyle.presetRef。 */
   lineStylePreset?: (typeof LINE_STYLE_IDS)[number];
   paletteRef?: string;
+  /** 场景预设 + 它的推荐机位：一次写进 setPresetRefs 与每条镜头的 cameraSpec。 */
+  setWithCameraRef?: string;
   skyRef?: string;
 };
 
@@ -64,6 +67,37 @@ export function patchContractDraft(text: string, patch: DraftPatch): DraftPatchR
     const existing: Array<unknown> = Array.isArray(rawCharacters) ? rawCharacters : [];
     const has = existing.some((character) => isRecord(character) && character.id === preset.id);
     next.characters = has ? existing : [...existing, preset];
+  }
+  if (patch.setWithCameraRef !== undefined) {
+    const preset = findSetPreset(patch.setWithCameraRef);
+    if (preset === undefined) {
+      return { error: `未知场景预设 ${patch.setWithCameraRef}`, text };
+    }
+    const current = Array.isArray(render.setPresetRefs)
+      ? render.setPresetRefs.filter((ref): ref is string => typeof ref === "string")
+      : [];
+    if (!current.includes(preset.id)) {
+      render.setPresetRefs = [...current, preset.id];
+    }
+    if (preset.camera !== undefined) {
+      const maybeShots: unknown = parsed.shots;
+      if (Array.isArray(maybeShots)) {
+        next.shots = (maybeShots as Array<unknown>).map((shot) => {
+          if (!isRecord(shot) || !isRecord(shot.cameraSpec)) {
+            return shot;
+          }
+          return {
+            ...shot,
+            cameraSpec: {
+              ...shot.cameraSpec,
+              ...(preset.camera?.lens === undefined ? {} : { lens: preset.camera.lens }),
+              position: preset.camera?.position,
+              target: preset.camera?.target,
+            },
+          };
+        });
+      }
+    }
   }
   if (patch.cameraMoveRef !== undefined || patch.composition !== undefined) {
     const maybeShots: unknown = parsed.shots;

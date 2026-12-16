@@ -66,6 +66,19 @@ describe("codefilm / 合同草稿编辑", () => {
     expect(spec.move).toEqual({ moveRef: "push" });
     expect(spec.composition).toBe("low_angle");
 
+    const room = patchContractDraft(JSON.stringify(raw), { setWithCameraRef: "window_room" });
+    const roomDoc: unknown = JSON.parse(room.text);
+    const roomShots = isRecord(roomDoc) && Array.isArray(roomDoc.shots) ? roomDoc.shots : [];
+    const roomSpec =
+      isRecord(roomShots[0]) && isRecord(roomShots[0].cameraSpec) ? roomShots[0].cameraSpec : {};
+    expect(
+      isRecord(roomDoc) && isRecord(roomDoc.render) && Array.isArray(roomDoc.render.setPresetRefs)
+        ? roomDoc.render.setPresetRefs
+        : [],
+    ).toContain("window_room");
+    expect(roomSpec.position).toEqual({ x: 0, y: -2.4, z: 1.2 });
+    expect(roomSpec.lens).toBe(24);
+
     const inked = patchContractDraft(JSON.stringify(raw), { lineStylePreset: "manga_ink" });
     const inkedDoc: unknown = JSON.parse(inked.text);
     expect(

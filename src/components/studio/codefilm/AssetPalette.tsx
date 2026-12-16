@@ -130,7 +130,7 @@ export const AssetPalette = ({ onPatch }: { onPatch: (patch: DraftPatch) => void
               <Button
                 key={set.id}
                 onClick={() => {
-                  onPatch({ addSetRef: set.id });
+                  onPatch({ setWithCameraRef: set.id });
                 }}
                 size="xs"
                 variant="outline"
