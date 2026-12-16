@@ -10,6 +10,9 @@
  * 2026-12-15：拆 `studio/queue/QueueMonitorParts.tsx` 四份时清掉 2 处（四条 metric 的 `title`
  * 都有值，`title ? <Hint> : card` 的假分支收成恒包 Hint；`onToggleParams?.()` 在守卫分支里
  * 已收窄成非空），余 **997 处 / 374 份**。
+ * 2026-12-16：拆 `studio/workflow-utils.ts` 四份时清掉 4 处（`renderSubgraphWidgetValue` 末段被上面
+ * 两条分支吃干净的 null 判断与类型联合、`computeKahnLayout` 里 `Record<number,…>` 索引读成「必有」的
+ * `||=`、`detail.rawNodes ?? []` 旁多余的 `rawNode?.`），余 **993 处 / 373 份**。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -368,7 +371,6 @@ export const stock = {
   "src/components/studio/workflow-library/sections/WorkflowNodeChanges.tsx": 1,
   "src/components/studio/workflow-library/workflow-library-config.ts": 5,
   "src/components/studio/workflow-library/workflow-library-detail-config.test.ts": 1,
-  "src/components/studio/workflow-utils.ts": 4,
   "src/components/ui/code-block.tsx": 1,
   "src/components/ui/dialog.test.tsx": 1,
   "src/components/ui/empty-state.tsx": 1,

@@ -2116,6 +2116,16 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
   `WorkshopStageShell.test.tsx` 的分支切片顺带修了一个隐患 —— 原来按「文件里某个偏移」
   找下一个锚点，偏移量在单文件时代正好是常量，拆件后不再成立。
 
+**清账进度（2026-12-16，第三十一刀：拆 `studio/workflow-utils.ts` 784 → 四份 + 入口）**：
+
+- `workflow-utils-display.ts`（226 行）：展示层换算（包名启发式 / 便签标题 / 标题栏高度 /
+  伪毛玻璃兜底色 / 两套 widget 值渲染 / 值单元格取色 / 标签修剪）；
+  `workflow-utils-color.ts`（99 行）：颜色换算；`workflow-utils-graph.ts`（331 行）：
+  `inferOutputTypeAll` + `buildEdges` + 三个下游投影；`workflow-utils-layout.ts`（147 行）：
+  拓扑排布与分组深度；入口 13 行只做转出。
+- 清账：`max-lines` 1 份、`typescript/no-unnecessary-condition` 4 处（末段恒假的 null 判断 /
+  `Record<number,…>` 索引读成「必有」的 `||=` / 回调项上多余的 `?.`）。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
