@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { checkFilmQuality, ffprobeArgs, parseProbe } from "./film-quality";
+import { checkFilmQuality, FFPROBE_SPAWN_STDIO, ffprobeArgs, parseProbe } from "./film-quality";
 
 const good = {
   width: 1280,
@@ -49,6 +49,12 @@ describe("checkFilmQuality", () => {
     expect(issues.join(" ")).toContain("没有视频流");
     expect(issues.join(" ")).toContain("时长为 0");
     expect(issues.join(" ")).toContain("640 ≠ 目标 1280");
+  });
+});
+
+describe("ffprobe 探针的 spawn 选项", () => {
+  it("stdout 必须是 pipe：曾经用 ignore 让探针永远读不到输出", () => {
+    expect(FFPROBE_SPAWN_STDIO).toEqual(["ignore", "pipe", "ignore"]);
   });
 });
 
