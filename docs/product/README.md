@@ -31,6 +31,7 @@
 | 这个功能怎么实现（分层 / 命名 / 测试 / 门禁） | `docs/standards/`（主规范总纲 + 01~18 细则）                                                                                                                                            |
 | 某个创作阶段「输入是什么、怎么算做完」        | **`docs/product/pipeline-stages.md`**（六阶段规格，验收基准）                                                                                                                           |
 | 某个功能的链路流程（阶段 / 分叉 / 失败出口）  | `docs/guides/feature-workshop-flow.md`、`docs/guides/feature-workflow-library-flow.md`（功能方向口径）                                                                                  |
+| 代码成片成品验收（抽帧 / 读数 / 限制边界）    | `docs/guides/codefilm-quality-review.md`（可复做清单）                                                                                                                                  |
 | 术语叫什么                                    | `docs/glossary.md`（强制口径）                                                                                                                                                          |
 | 还没做的生产级缺口                            | `docs/guides/PRODUCTION-GAPS.md`（台账，逐条勾销）                                                                                                                                      |
 | 接下来开发什么（四处候选的一屏读数）          | 跑 `pnpm dev:next`（`docs/guides/dev-next.md`）：只读聚合本目录需求状态 + `PRODUCTION-GAPS.md` + 路线阶段 + CNB open issues，不复制清单、不排先——各需求 / 缺口 / 路线仍以其唯一出处为准 |

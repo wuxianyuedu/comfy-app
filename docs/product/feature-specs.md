@@ -3259,7 +3259,8 @@
 
 > 「合同即代码」的确定性成片层（工作台「代码成片」入口）：与工坊 FR-WP 的提示词
 > 驱动生成并列，同一份合同经静态 QA → 编译渲染计划 → 逐镜渲染 → 成片合成。
-> 优先级与取舍见 [使用与排期](guides/codefilm-usage.md)；API 层的能力不默认等于
+> 优先级与取舍见 [使用与排期](guides/codefilm-usage.md)；成品验收清单见
+> [质量评审清单](../guides/codefilm-quality-review.md)；API 层的能力不默认等于
 > 工作台已可操作，状态逐条如实写在下面（词表见 catalog §1）。
 
 #### FR-CF-01 制片合同 schema 与内置注册表
