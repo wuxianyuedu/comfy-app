@@ -2217,6 +2217,13 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 - 清账：`max-lines` 1 份、`typescript/no-unnecessary-condition` 5 处（历史投影三处
   `?? null` 死兜底、对账一处 `images?.length ?? 0` 的可选链与兜底）。
 
+**清账进度（2026-12-17，第四十四刀：拆 `studio/characters/hooks/use-character-library.ts` 699 → 三份）**：
+
+- `use-character-library-types.ts`（154 行）：类型契约（四个行类型 + `CharacterLibraryController`）；
+  `use-character-library-parts.ts`（141 行）：三个子 hook；`use-character-library.ts`（438 行）：
+  常量 + 主 hook，转出类型、导入子 hook。
+- 清账：`max-lines` 1 份。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 

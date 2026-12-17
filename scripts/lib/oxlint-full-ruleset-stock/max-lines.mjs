@@ -49,6 +49,8 @@
  * 余 252 份。
  * 2026-12-17：拆 `server/api/routers/character-library.ts`（716 → 342 / 253 / 156 行）再清 1 份，
  * 余 251 份。
+ * 2026-12-17：拆 `studio/characters/hooks/use-character-library.ts`（699 → 438 / 154 / 141 行）
+ * 再清 1 份，余 250 份。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -130,7 +132,6 @@ export const stock = {
   "src/components/studio/assets/hooks/use-asset-library.ts": 1,
   "src/components/studio/characters/CharacterDetailModal.tsx": 1,
   "src/components/studio/characters/CharacterLibrary.tsx": 1,
-  "src/components/studio/characters/hooks/use-character-library.ts": 1,
   "src/components/studio/comfyui/hooks/use-comfyui-control.test.ts": 1,
   "src/components/studio/history/HistoryDetailModal.test.tsx": 1,
   "src/components/studio/history/HistoryDetailModal.tsx": 1,
