@@ -1,0 +1,68 @@
+"use client";
+
+/* ── 封面媒体的实测宽高（历史卡片「尺寸」行）────────────────────────
+ * 提交参数里只有比例 + 百万像素的工作流（MiniMax H3 那类）读不出实际像素，
+ * 而产物行也不落宽高元数据 —— 卡片封面本来就是产物图 / 视频首帧，解码后
+ * 的 naturalWidth / videoWidth 就是实际尺寸，探针与封面同 URL 走浏览器缓存，
+ * 不新增网络请求（视频取 metadata，与封面 ViewableVideo 的 preload 同一笔）。 */
+
+import { isVideo } from "~/lib/media/media";
+import { readNaturalSize, type NaturalSize } from "~/lib/media/natural-size";
+
+import { useEffect, useState } from "react";
+
+/** 尺寸行文案：提交口径（比例 / 百万像素）叠上封面实测像素。实测读不到时原样
+ *  回落；两段都有用「 · 」连 —— 实际像素是作者最关心的读数，放最后补足。 */
+export function sizeLabelOf(sizeText: string | null, natural: NaturalSize | null): string | null {
+  if (natural === null) {
+    return sizeText;
+  }
+  const pixels = `${natural.width}×${natural.height}`;
+  return sizeText === null ? pixels : `${sizeText} · ${pixels}`;
+}
+
+/** 卡片尺寸行的现成读数：提交口径 + 封面实测宽高一步到位。 */
+export function useSizeLabel(
+  sizeText: string | null,
+  src: string | null | undefined,
+): string | null {
+  return sizeLabelOf(sizeText, useNaturalSize(src, typeof src === "string" && isVideo(src)));
+}
+
+/** 读一个媒体 URL 的实测宽高；读不到（加载失败 / 视频无画面流）保持 null。
+ *  尺寸读数一律经 `readNaturalSize` 出口（0 / NaN / 负值压成 null 的语义在那边）。 */
+export function useNaturalSize(src: string | null | undefined, video: boolean): NaturalSize | null {
+  const [size, setSize] = useState<NaturalSize | null>(null);
+  useEffect(() => {
+    if (src === null || src === undefined || src === "") {
+      return;
+    }
+    if (video) {
+      const el = document.createElement("video");
+      el.preload = "metadata";
+      el.muted = true;
+      const read = () => {
+        setSize(readNaturalSize(el));
+      };
+      el.addEventListener("loadedmetadata", read, { once: true });
+      el.src = src;
+      return () => {
+        el.removeEventListener("loadedmetadata", read);
+        el.removeAttribute("src");
+      };
+    }
+    const img = new Image();
+    const read = () => {
+      setSize(readNaturalSize(img));
+    };
+    img.addEventListener("load", read, { once: true });
+    img.addEventListener("error", read, { once: true });
+    img.src = src;
+    return () => {
+      img.removeEventListener("load", read);
+      img.removeEventListener("error", read);
+      img.removeAttribute("src");
+    };
+  }, [src, video]);
+  return size;
+}
