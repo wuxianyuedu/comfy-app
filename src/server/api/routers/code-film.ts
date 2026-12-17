@@ -34,7 +34,11 @@ import {
   type SeasonContract,
 } from "~/lib/codefilm/season-contract";
 import { renderSeason } from "~/server/codefilm/season-orchestrator";
-import { compileRenderPlan } from "~/lib/codefilm/render-plan";
+import {
+  compileRenderPlan,
+  type RenderPlan,
+  type RenderVrmCharacter,
+} from "~/lib/codefilm/render-plan";
 import { renderVideo } from "~/server/codefilm/render-video";
 import { renderThree } from "~/server/codefilm/render-three";
 import { codeFilmRenderRepository, codeFilmRepository } from "~/lib/core/repository-codefilm";
@@ -73,34 +77,39 @@ function parseContract(raw: unknown): CodeFilmContract {
   return parsed.data;
 }
 
-async function enrichPlanWithVrms(
-  plan: ReturnType<typeof compileRenderPlan>,
-  contract: CodeFilmContract,
-) {
-  const vrms: Array<{ actorId: string; dataUrl: string; modelRef: string }> = [];
-  for (const ch of contract.characters ?? []) {
-    if (!ch.modelRef) continue;
-    const file = path.join(
-      process.cwd(),
-      "scripts",
-      "renderer",
-      "blender",
-      "assets",
-      "vrm",
-      `${ch.modelRef}.vrm`,
-    );
-    const buf = await readFile(file);
-    vrms.push({
-      actorId: ch.id,
-      modelRef: ch.modelRef,
-      dataUrl: `data:model/gltf-binary;base64,${buf.toString("base64")}`,
-    });
+/** 读一个内置 VRM 资产为 data URL（modelRef → assets/vrm/<id>.vrm）。 */
+async function readVrmCharacter(modelRef: string, actorId: string): Promise<RenderVrmCharacter> {
+  const file = path.join(
+    process.cwd(),
+    "scripts",
+    "renderer",
+    "blender",
+    "assets",
+    "vrm",
+    `${modelRef}.vrm`,
+  );
+  const buf = await readFile(file);
+  return {
+    actorId,
+    modelRef,
+    dataUrl: `data:model/gltf-binary;base64,${buf.toString("base64")}`,
+  };
+}
+
+async function enrichPlanWithVrms(plan: RenderPlan, contract: CodeFilmContract): Promise<void> {
+  const pending: Array<Promise<RenderVrmCharacter>> = [];
+  for (const ch of contract.characters) {
+    if (ch.modelRef === undefined) {
+      continue;
+    }
+    pending.push(readVrmCharacter(ch.modelRef, ch.id));
   }
+  const vrms = await Promise.all(pending);
   if (vrms.length > 0) {
     plan.vrmCharacters = vrms;
   }
-  return plan;
 }
+
 export const codeFilmRouter = createTRPCRouter({
   /** 编译预览：校验合同并回吐规范化后的合同（字段默认值已补齐）。
    *  P0 的「编译」= 校验 + 规范化；LLM 生成在 P1 接。 */

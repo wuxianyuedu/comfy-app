@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * `ci-mirror-lfs-push.mjs` —— 镜像格的 LFS 对象推送跳（现排在 refs 之前，见主文件第 9 条）的参数表与执行（#3106 / #3146）。
+ * `ci-mirror-lfs-push.mjs` —— 镜像格的 LFS 对象推送跳（现排在 refs 之前，见主文件第 9 条）的参数表与执行。
  *
  * ## 为什么它单独成模块
  *

@@ -8,7 +8,7 @@
  *  绝不 `eval`、不 `import()` 外来模块、不发网络请求。 */
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { VRMLoaderPlugin } from "@pixiv/three-vrm";
+import { VRM, VRMLoaderPlugin } from "@pixiv/three-vrm";
 
 /** 场景里的一个几何体（导出以纳入 API 文档，ISSUE #5380）。 */
 export type Primitive = {
@@ -98,6 +98,11 @@ const floor = new THREE.Mesh(
 floor.rotation.x = -Math.PI / 2;
 scene.add(floor);
 
+/** 载入 GLTF 后取 VRM 实例（插件把 `VRM` 挂在 `gltf.userData.vrm`；非 VRM 资产没有它）。 */
+function asVrm(value: unknown): VRM | undefined {
+  return value instanceof VRM ? value : undefined;
+}
+
 async function loadVrms(): Promise<void> {
   const chars = plan.vrmCharacters ?? [];
   const loader = new GLTFLoader();
@@ -106,9 +111,8 @@ async function loadVrms(): Promise<void> {
   for (const c of chars) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- VRM 按序加载，保证稳定摆位
     const gltf = await loader.loadAsync(c.dataUrl);
-    const vrm = gltf.userData.vrm as
-      | { scene: THREE.Group; update?: (dt: number) => void }
-      | undefined;
+    const rawVrm: unknown = gltf.userData.vrm;
+    const vrm = asVrm(rawVrm);
     const root = vrm?.scene ?? gltf.scene;
     root.position.set((index - (chars.length - 1) / 2) * 0.8, 0, 0);
     root.rotation.y = Math.PI;
@@ -131,11 +135,9 @@ async function loadVrms(): Promise<void> {
 }
 
 let ready: Promise<void> | null = null;
-function ensureReady(): Promise<void> {
-  if (ready === null) {
-    ready = loadVrms();
-  }
-  return ready;
+async function ensureReady(): Promise<void> {
+  ready ??= loadVrms();
+  await ready;
 }
 
 /** 按全局帧渲染：命中该帧的姿态指令决定实体高度（起跳 / 下蹲），其余保持中立。 */
@@ -150,8 +152,9 @@ window.__renderFrame = async (frame: number): Promise<string> => {
     }
     const cmd = commands.find((c) => c.actorId === rawId);
     mesh.position.y = rawBase + (cmd === undefined ? 0 : cmd.pose.includes("下沉") ? -0.3 : 0.35);
-    const vrm = mesh.userData.vrm as { update?: (dt: number) => void } | undefined;
-    if (vrm?.update) {
+    const rawVrm: unknown = mesh.userData.vrm;
+    const vrm = asVrm(rawVrm);
+    if (vrm !== undefined) {
       vrm.update(1 / Math.max(1, plan.fps));
     }
   }

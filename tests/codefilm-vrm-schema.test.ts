@@ -8,7 +8,9 @@ describe("codefilm / VRM 角色合同", () => {
   it("modelRef 可选且向后兼容，编译进 blender job", () => {
     const raw = starterCodeFilmContractRaw();
     const shot0 = raw.shots[0];
-    if (!shot0) throw new Error("missing shot");
+    if (!shot0) {
+      throw new Error("missing shot");
+    }
     raw.characters = [{ id: "hero", name: "Seed-san", modelRef: "seed_san" }];
     shot0.actions = [{ actionRef: "wave", actorId: "hero", params: { angle: 60 }, t: 0 }];
     const contract = codeFilmContractSchema.parse(raw);
@@ -20,7 +22,9 @@ describe("codefilm / VRM 角色合同", () => {
   it("无 modelRef 时保持 null（参数化角色路径）", () => {
     const raw = starterCodeFilmContractRaw();
     const shot0 = raw.shots[0];
-    if (!shot0) throw new Error("missing shot");
+    if (!shot0) {
+      throw new Error("missing shot");
+    }
     raw.characters = [{ id: "hero", name: "主角" }];
     shot0.actions = [{ actionRef: "idle", actorId: "hero", params: {}, t: 0 }];
     const contract = codeFilmContractSchema.parse(raw);
