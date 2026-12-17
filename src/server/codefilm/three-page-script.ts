@@ -1,4 +1,4 @@
-/** Three.js 浏览器端渲染脚本（P3-B②）。
+/** Three.js 浏览器端渲染脚本（P3-B② + VRM 预览）。
  *
  *  这是被 esbuild bundle 后内联进 HTML 的固定脚本 —— **不是用户代码**。
  *  它只从 `window.__CODEFILM_PLAN__`（服务端注入的 JSON 数据）读 RenderPlan，
@@ -7,6 +7,8 @@
  *
  *  绝不 `eval`、不 `import()` 外来模块、不发网络请求。 */
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { VRM, VRMLoaderPlugin } from "@pixiv/three-vrm";
 
 /** 场景里的一个几何体（导出以纳入 API 文档，ISSUE #5380）。 */
 export type Primitive = {
@@ -17,12 +19,15 @@ export type Primitive = {
 };
 /** 某一帧对某个角色的姿态指令（导出以纳入 API 文档，ISSUE #5380）。 */
 export type FrameCmd = { actorId: string; frame: number; pose: string; shotId: string };
+/** VRM 角色预览输入（导出以纳入 API 文档）。 */
+export type VrmCharacter = { actorId: string; dataUrl: string; modelRef: string };
 /** 注入到浏览器端的渲染计划（导出以纳入 API 文档，ISSUE #5380）。 */
 export type Plan = {
   entities: Array<Primitive>;
   fps: number;
   frames: Array<FrameCmd>;
   totalFrames: number;
+  vrmCharacters?: Array<VrmCharacter>;
 };
 
 declare global {
@@ -31,21 +36,22 @@ declare global {
   /** 渲染指定帧并**立即**导出 PNG data URL。
    *  必须在同一次调用里 render + toDataURL：headless swiftshader 下跨调用
    *  WebGL 缓冲区会被清空（toDataURL 拿到白屏），而 readPixels 当场读是对的。 */
-  function __renderFrame(frame: number): string;
+  function __renderFrame(frame: number): Promise<string> | string;
 }
 
-const plan = window.__CODEFILM_PLAN__;
-if (plan === undefined) {
+const rawPlan = window.__CODEFILM_PLAN__;
+if (rawPlan === undefined) {
   throw new Error("缺少渲染计划数据");
 }
+const plan: Plan = rawPlan;
 
 const width = 1280;
 const height = 720;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0a_0a_0f);
 const camera = new THREE.PerspectiveCamera(50, width / height, 0.1, 1000);
-camera.position.set(0, 4, 14);
-camera.lookAt(0, 1, 0);
+camera.position.set(0, 1.2, 3.2);
+camera.lookAt(0, 0.9, 0);
 
 scene.add(new THREE.AmbientLight(0xff_ff_ff, 1.2));
 const key = new THREE.DirectionalLight(0x7c_5c_fc, 2.2);
@@ -66,7 +72,7 @@ function scenePosition(entity: Primitive): THREE.Vector3 {
   return new THREE.Vector3(entity.position.x * 0.6, entity.size.height * 0.3, entity.position.z);
 }
 
-const meshes = new Map<string, THREE.Mesh>();
+const meshes = new Map<string, THREE.Mesh | THREE.Group>();
 for (const entity of plan.entities) {
   const geometry =
     entity.kind === "box"
@@ -92,8 +98,51 @@ const floor = new THREE.Mesh(
 floor.rotation.x = -Math.PI / 2;
 scene.add(floor);
 
+/** 载入 GLTF 后取 VRM 实例（插件把 `VRM` 挂在 `gltf.userData.vrm`；非 VRM 资产没有它）。 */
+function asVrm(value: unknown): VRM | undefined {
+  return value instanceof VRM ? value : undefined;
+}
+
+async function loadVrms(): Promise<void> {
+  const chars = plan.vrmCharacters ?? [];
+  const loader = new GLTFLoader();
+  loader.register((parser) => new VRMLoaderPlugin(parser));
+  let index = 0;
+  for (const c of chars) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- VRM 按序加载，保证稳定摆位
+    const gltf = await loader.loadAsync(c.dataUrl);
+    const rawVrm: unknown = gltf.userData.vrm;
+    const vrm = asVrm(rawVrm);
+    const root = vrm?.scene ?? gltf.scene;
+    root.position.set((index - (chars.length - 1) / 2) * 0.8, 0, 0);
+    root.rotation.y = Math.PI;
+    root.userData.baseY = root.position.y;
+    root.userData.entityId = c.actorId;
+    root.userData.vrm = vrm;
+    scene.add(root);
+    meshes.set(c.actorId, root);
+    index += 1;
+  }
+  if (chars.length > 0) {
+    // 有 VRM 时隐藏占位几何，避免重叠
+    for (const entity of plan.entities) {
+      const m = meshes.get(entity.id);
+      if (m && m instanceof THREE.Mesh && chars.some((c) => c.actorId === entity.id)) {
+        m.visible = false;
+      }
+    }
+  }
+}
+
+let ready: Promise<void> | null = null;
+async function ensureReady(): Promise<void> {
+  ready ??= loadVrms();
+  await ready;
+}
+
 /** 按全局帧渲染：命中该帧的姿态指令决定实体高度（起跳 / 下蹲），其余保持中立。 */
-window.__renderFrame = (frame: number): string => {
+window.__renderFrame = async (frame: number): Promise<string> => {
+  await ensureReady();
   const commands = plan.frames.filter((f) => f.frame === frame);
   for (const mesh of meshes.values()) {
     const rawBase: unknown = mesh.userData.baseY;
@@ -103,6 +152,11 @@ window.__renderFrame = (frame: number): string => {
     }
     const cmd = commands.find((c) => c.actorId === rawId);
     mesh.position.y = rawBase + (cmd === undefined ? 0 : cmd.pose.includes("下沉") ? -0.3 : 0.35);
+    const rawVrm: unknown = mesh.userData.vrm;
+    const vrm = asVrm(rawVrm);
+    if (vrm !== undefined) {
+      vrm.update(1 / Math.max(1, plan.fps));
+    }
   }
   renderer.render(scene, camera);
 
@@ -128,4 +182,6 @@ window.__renderFrame = (frame: number): string => {
   return out2d.toDataURL("image/png");
 };
 
-window.__renderFrame(0);
+void ensureReady().then(() => {
+  void window.__renderFrame(0);
+});

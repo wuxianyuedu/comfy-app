@@ -183,6 +183,11 @@ const ALLOWED_SCRIPTS = new Set([
   "renderer/blender/engine/instancing.py",
   "renderer/blender/engine/post.py",
   "renderer/blender/engine/sky.py",
+  "renderer/blender/engine/vrm_character.py",
+  "renderer/blender/assets/vrm/README.md",
+  "renderer/blender/assets/vrm/seed_san.vrm",
+  "renderer/blender/assets/vrm/vrm1_constraint_twist.vrm",
+  "renderer/blender/addons/VRM_Addon_for_Blender-4_10_5.zip",
 ]);
 
 /** Next 自带运行时脚本目录（相对产物根）。 */
@@ -297,6 +302,10 @@ const REQUIRED_PAYLOAD_FILES = [
   // 代码成片的渲染载荷（P4-C）：`render-blender.ts` 启动前正是查这两件。
   "scripts/renderer/blender/driver.py",
   "scripts/renderer/blender/engine/__init__.py",
+  "scripts/renderer/blender/engine/vrm_character.py",
+  "scripts/renderer/blender/assets/vrm/seed_san.vrm",
+  "scripts/renderer/blender/assets/vrm/vrm1_constraint_twist.vrm",
+  "scripts/renderer/blender/addons/VRM_Addon_for_Blender-4_10_5.zip",
   // standalone 运行入口与它的环境装配（ISSUE #1216）：分发产物按硬规则 17 不含 .env，
   // 运行期配置只能由这份入口装配。
   "scripts/standalone-runtime.mjs",

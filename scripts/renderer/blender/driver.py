@@ -407,12 +407,22 @@ def main():
             if prop["actions"]:
                 animate_prop(prop, root, foldable, int(job["frames"]), int(job["fps"]))
         # 参数化角色（P4-D / L2）：按固定骨架搭建，动作参数已由服务端合并默认值。
+        # 有 modelRef 时走 VRM 导入路径（向后兼容：无 modelRef 保持原路径）。
         for ci, character in enumerate(job.get("characters", [])):
-            parts = character_engine.build_character(character, coll_prop, t_lit, t_deep)
+            if character.get("modelRef"):
+                from engine import vrm_character
+                parts = vrm_character.import_vrm_character(character, coll_prop)
+            else:
+                parts = character_engine.build_character(character, coll_prop, t_lit, t_deep)
             # 合同暂未带站位：多角色按索引横向错开（同一镜头里的两个人不重叠）。
-            parts["rig"].location.x = (ci - (len(job["characters"]) - 1) / 2) * 1.0
+            anchor = parts.get("rig") or parts.get("root")
+            anchor.location.x = (ci - (len(job["characters"]) - 1) / 2) * 1.0
             if character["actions"]:
-                character_engine.animate_character(character, parts, int(job["frames"]), int(job["fps"]))
+                if character.get("modelRef"):
+                    from engine import vrm_character
+                    vrm_character.animate_vrm_character(character, parts, int(job["frames"]), int(job["fps"]))
+                else:
+                    character_engine.animate_character(character, parts, int(job["frames"]), int(job["fps"]))
         sc.camera = build_camera(job)
         aim_target = apply_composition(job, sc.camera)
         animate_camera_move(job, sc.camera, int(job["frames"]), int(job["fps"]), aim_target)

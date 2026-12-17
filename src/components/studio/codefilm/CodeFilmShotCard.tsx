@@ -66,6 +66,8 @@ export type CodeFilmShotCardProps = {
   frames: Record<string, CodeFilmRenderFrame>;
   /** 有无机位；没有时构图 / 运镜选择禁用。 */
   hasCameraSpec: boolean;
+  /** 本镜是否命中 VRM 角色（用于渲染耗时估算）。 */
+  hasVrm?: boolean;
   /** 本镜的 QA 提示（按字段路径归属）。 */
   issues: Array<string>;
   lineQuality: "default" | "enhanced";
@@ -93,6 +95,7 @@ export const CodeFilmShotCard = (props: CodeFilmShotCardProps) => {
     lineQuality: props.lineQuality,
     outlineOpacity: props.budget.outlineOpacity,
     outlineWidth: props.budget.outlineWidth,
+    vrm: props.hasVrm ?? false,
   });
 
   return (
