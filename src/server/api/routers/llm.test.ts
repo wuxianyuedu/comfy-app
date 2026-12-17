@@ -55,7 +55,7 @@ const { llmServer, contracts, defaults, workshopLlm, shell, apiChannel, presets 
         contracts: [{ mode: "TXT2IMG" }],
       })),
       saveModeContracts: vi.fn((c: unknown) => c),
-      saveModeContractDefaults: vi.fn((c: unknown) => ({
+      saveModeContractDefaults: vi.fn((c: Array<{ mode: string }>) => ({
         contracts: c,
         file: "mode-contract-defaults.json",
         relPath: "src/lib/workshop/mode-contract-defaults.json",
