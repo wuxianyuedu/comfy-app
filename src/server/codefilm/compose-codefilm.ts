@@ -25,17 +25,21 @@ import {
   planComposeTransitions,
   type ReadyShotRender,
 } from "~/lib/codefilm/compose-plan";
+import { getSettingsSync } from "~/lib/app-settings/app-settings.server";
 import { codeFilmContractSchema } from "~/lib/codefilm/contract-schema";
 import { codeFilmRepository, codeFilmRenderRepository } from "~/lib/core/repository-codefilm";
 import { artifactDiskPath, artifactUrl, filmsRoot, generatedRoot } from "~/lib/media/output-paths";
 import { errorText } from "~/lib/error-message";
 import { isRecord } from "~/lib/is-record";
 import { trimFixed } from "~/lib/number-format";
+import { killProcessTree } from "~/lib/process/kill-process-tree";
 import { runFFmpeg } from "~/server/film/compose-ffmpeg";
 import type { CodeFilm } from "~/server/db/schema";
 
 /** 合成的最小依赖面（测试注入假 ffmpeg / 假探针 / 临时产物根）。 */
 export type ComposeCodeFilmDeps = {
+  /** Blender 可执行文件的解析（默认设置项 `blenderPath`）；只在配乐生成时用。 */
+  blenderBin?: () => string;
   /** 时长探针（秒）；拿不到返回 null。 */
   probeDuration?: (file: string) => Promise<number | null>;
   /** 产物根（默认 `generated/`）。 */
@@ -46,6 +50,12 @@ export type ComposeCodeFilmDeps = {
     cwd?: string,
     timeoutMs?: number,
   ) => Promise<{ code: number; stderr: string }>;
+  /** 生成配乐 WAV（默认起 Blender CLI 的 score.py）；code=0 视为成功。 */
+  score?: (
+    seconds: number,
+    preset: "dusk",
+    wavPath: string,
+  ) => Promise<{ code: number; stderr: string }>;
 };
 
 export type ComposeCodeFilmResult = {
@@ -55,6 +65,53 @@ export type ComposeCodeFilmResult = {
   /** 磁盘路径（"在文件夹里打开"用）。 */
   path: string;
 };
+
+/** 默认 Blender 解析：设置项由 app-settings.server 读盘（与 render-runner 同一口径）。 */
+function defaultBlenderBin(): string {
+  return (getSettingsSync().blenderPath ?? "").trim();
+}
+
+/** 默认配乐生成：起 Blender 无头跑 `score.py` 写 WAV；超时杀整棵进程树。 */
+function runBlenderScore(
+  blenderBin: () => string,
+): (seconds: number, preset: "dusk", wavPath: string) => Promise<{ code: number; stderr: string }> {
+  return (seconds, preset, wavPath) =>
+    new Promise((resolve) => {
+      const bin = blenderBin().trim();
+      if (bin === "") {
+        resolve({ code: 1, stderr: "没有配置 Blender 路径（设置 → 代码成片），无法生成配乐" });
+        return;
+      }
+      const script = path.join(process.cwd(), "scripts", "renderer", "blender", "score.py");
+      const cp = spawn(/* turbopackIgnore: true */ bin, [
+        "--background",
+        "--factory-startup",
+        "--python",
+        script,
+        "--",
+        wavPath,
+        String(seconds),
+        preset,
+      ]);
+      let err = "";
+      cp.stderr.on("data", (chunk: Buffer) => {
+        err += chunk.toString("utf8");
+      });
+      const timer = setTimeout(() => {
+        if (cp.pid !== undefined) {
+          void killProcessTree({ detached: false, force: true, pid: cp.pid });
+        }
+      }, 180_000);
+      cp.on("error", (error) => {
+        clearTimeout(timer);
+        resolve({ code: -2, stderr: `启动 Blender 失败：${error.message}` });
+      });
+      cp.on("close", (code) => {
+        clearTimeout(timer);
+        resolve({ code: code ?? -1, stderr: err });
+      });
+    });
+}
 
 /** 落盘名只允许安全字符（复用与 render-blender 同一形状的收敛）。 */
 function safeId(id: string): string {
@@ -216,6 +273,53 @@ export async function composeCodeFilm(
         `成片拼接失败（${diskFiles.length} 个片段，清单 ${listPath}）`,
       ),
     });
+  }
+
+  /* 配乐（L3 声音）：合同 `render.musicRef="dusk"` ⇒ 按成片时长生成确定性 WAV，再二次 mux
+   * （视频流 copy、只加 aac 音轨），时长与画面均不变。 */
+  const musicRef = contract.render?.musicRef;
+  if (musicRef === "dusk") {
+    const wavPath = path.join(workDir, "score.wav");
+    const makeScore = deps.score ?? runBlenderScore(deps.blenderBin ?? defaultBlenderBin);
+    const scored = await makeScore(expectedDurationSec, musicRef, wavPath);
+    if (scored.code !== 0) {
+      throw new TRPCError({
+        code: "INTERNAL_SERVER_ERROR",
+        message: errorText(new Error(scored.stderr), "配乐生成失败"),
+      });
+    }
+    const muxedPath = path.join(workDir, "with_music.mp4");
+    const muxed = await (deps.run ?? runFFmpeg)(
+      [
+        "-y",
+        "-i",
+        outputPath,
+        "-i",
+        wavPath,
+        "-map",
+        "0:v:0",
+        "-map",
+        "1:a:0",
+        "-c:v",
+        "copy",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "192k",
+        "-shortest",
+        muxedPath,
+      ],
+      undefined,
+      180_000,
+    );
+    if (muxed.code !== 0) {
+      throw new TRPCError({
+        code: "INTERNAL_SERVER_ERROR",
+        message: errorText(new Error(muxed.stderr), "配乐混流失败"),
+      });
+    }
+    await fs.copyFile(muxedPath, outputPath);
+    await fs.rm(muxedPath, { force: true });
   }
 
   /* 验收口径：成片时长 = 各切片时长之和（合同 timeline 的帧数 / fps）。
