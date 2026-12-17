@@ -275,4 +275,13 @@ describe("codefilm / blender-job", () => {
     expect(new Set(ids(BUILTIN_SKIES)).size).toBe(BUILTIN_SKIES.length);
     expect(BUILTIN_SKIES.every((sky) => sky.id.length > 0)).toBe(true);
   });
+  it("配乐 musicRef：只接受内置预设 dusk / night，none 与未知值被拒", () => {
+    const raw = blenderContract();
+    raw.render.musicRef = "night";
+    expect(codeFilmContractSchema.parse(raw).render?.musicRef).toBe("night");
+    raw.render.musicRef = "none";
+    expect(codeFilmContractSchema.safeParse(raw).success).toBe(false);
+    raw.render.musicRef = "jazz";
+    expect(codeFilmContractSchema.safeParse(raw).success).toBe(false);
+  });
 });
