@@ -132,6 +132,12 @@ overrides:
   #     4.7.9，而新 advisory 的范围恰好把它包进去 —— 也就是「同一个坑被填了两次」。
   #     删 override 等于把修复一起删掉，别再删它。
   "handlebars@4": "4.7.10"
+  #   · semver 有两条 major 同时中招（GHSA-rfgr-cjwv-66j6，range 解析的 ReDoS），
+  #     所以键上必须带 major，避免把 6.x 消费方顶到 7.x：
+  #     6.3.1 → 6.3.2（babel / eslint 插件链）
+  #     7.8.5 → 7.8.6（typescript-eslint / conf / sharp 等链）
+  "semver@6": "6.3.2"
+  "semver@7": "7.8.6"
   #   · ISSUE #1623 第二批（阶段二 2-4）：advisory 库里**有最小可达修复版**的那批
   #     moderate 全部升掉，剩下的才留在「不纳入 high/critical 判据」的口径里。
   #     五条全是**传递依赖**、全是**同 major 补丁版**，各取 registry 给的最小可达修复版。
