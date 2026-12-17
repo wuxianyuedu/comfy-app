@@ -23,7 +23,7 @@ export type DraftPatch = {
   /** 线稿样式预设（L3）：写进 render.lineStyle.presetRef。 */
   lineStylePreset?: (typeof LINE_STYLE_IDS)[number];
   /** 程序化配乐（L3 声音）：写进 render.musicRef；`none` 删除该键（无声）。 */
-  musicRef?: "dusk" | "none";
+  musicRef?: "dusk" | "night" | "none";
   paletteRef?: string;
   /** 删除落在这一帧的切点。 */
   removeCutAtFrame?: number;
