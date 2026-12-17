@@ -2167,6 +2167,13 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
   读数 + 四个派生选择器；入口（374 行）：`useLogStore` 单例（初值 + 全部 action）+ 转出。
 - 清账：`max-lines` 1 份。
 
+**清账进度（2026-12-17，第三十七刀：三份内置画风种子各 729 → 三份）**：
+
+- `skills-seed-anime-{manga,studio,world}.ts`：各 36 条按原顺序分两段（各 18 条）住 `-1` / `-2`
+  （各约 370 行），主文件只做 `[...Part1, ...Part2]` 拼接。纯数据文件的可切轴只有顺序，所以
+  「按职责切」在这里就是「按原顺序对半切」；数组顺序 / `sortOrder` / 导出形状一字未动。
+- 清账：`max-lines` 3 份。`file-structure-rules.cjs` 的 `DOMAIN_EXEMPT` 同批补登记六份新文件。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
