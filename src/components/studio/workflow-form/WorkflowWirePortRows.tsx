@@ -212,6 +212,7 @@ export function WirePortRows({
                   defaultValue 时会原样露出 "fixed"）；Number("fixed")=NaN || b.min → 1，恰好落回 steps 合理起始值。 */}
               <div className="flex-1">
                 <NumberField
+                  ariaLabel={label}
                   decimalPlaces={wireInput.control === "float" ? b.decimalPlaces : 0}
                   max={b.max}
                   min={b.min}

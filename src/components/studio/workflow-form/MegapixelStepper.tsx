@@ -42,6 +42,7 @@ export function MegapixelStepper({
     >
       <span className="text-ink-faint text-3xs shrink-0">自定义</span>
       <NumberField
+        ariaLabel="自定义百万像素"
         className="h-6 w-26"
         decimalPlaces={MEGAPIXEL_DECIMALS}
         disabled={disabled}
