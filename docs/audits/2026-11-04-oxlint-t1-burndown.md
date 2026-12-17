@@ -2174,6 +2174,14 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
   「按职责切」在这里就是「按原顺序对半切」；数组顺序 / `sortOrder` / 导出形状一字未动。
 - 清账：`max-lines` 3 份。`file-structure-rules.cjs` 的 `DOMAIN_EXEMPT` 同批补登记六份新文件。
 
+**清账进度（2026-12-17，第三十八刀：拆 `server/api/routers/workflow-mutations.ts` 726 → 四份）**：
+
+- `workflow-mutations-shared.ts`（79 行）：共用件（写互斥 / 撞唯一索引的 409 归一 / 坐标表形状 /
+  name 与 taskType 归一）；`-update.ts`（303 行）：局部更新；`-restore.ts`（178 行）：`resync` 与
+  `updateFromJson`；入口（226 行）：新建 / 删除 / 启停 + 拼装。procedure 名与对象键一字未变。
+- 清账：`max-lines`、`max-nested-callbacks` 1 处（标签 × 模式占用判断抽成 `modeClashOf`）、
+  `no-unnecessary-condition` 1 处（`posMap?.[pid]` 的 `?.`）。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 

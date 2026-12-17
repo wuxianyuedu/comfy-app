@@ -2,6 +2,8 @@
  * 「全规则档」存量挂账 · `max-nested-callbacks`（ISSUE #6455）。
  *
  * 读数：2026-12-10 根目录 `--type-aware` 探针实测 **389 处 / 102 份**，不是估读。
+ * 2026-12-17：拆 `server/api/routers/workflow-mutations.ts` 时清掉 1 处（标签 × 模式的占用
+ * 判断抽成 `modeClashOf`，事务回调少一层嵌套）。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -76,7 +78,6 @@ export const stock = {
   "src/lib/log/capture-streams.server.test.ts": 1,
   "src/lib/process/kill-process-tree.test.ts": 3,
   "src/lib/process/python-run.test.ts": 1,
-  "src/server/api/routers/workflow-mutations.ts": 1,
   "src/server/film/compose-film.test.ts": 1,
   "src/server/film/orchestrator.test.ts": 4,
   "src/server/workshop/llm.test.ts": 1,
