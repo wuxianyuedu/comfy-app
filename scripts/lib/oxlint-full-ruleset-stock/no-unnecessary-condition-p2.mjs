@@ -20,6 +20,8 @@
  * `workflowPreviewBody` 的 `value?.trim() ?? ""`）。
  * 2026-12-17：拆 `server/api/routers/workflow-mutations.ts` 时清掉 1 处（`posMap?.[pid]` ——
  * 该表已由 `isPositionMap` 收窄成 `Record<string, [number, number]>`，索引处的 `?.` 是死的）。
+ * 2026-12-17：拆 `server/workshop/comfyui.ts` 三份时清掉 3 处（`getComfyView` 的
+ * `subfolder/type ?? ""` 两处死兜底、媒体读取里 `if (value)` 的恒真分支）。
  * 2026-12-17：拆 `server/api/routers/character-library.ts` 三份时清掉 5 处（历史投影里
  * `task.prompt/status/workflowName ?? null` 三处死兜底、对账里 `task.images?.length ?? 0` 的
  * 可选链与兜底各一处 —— `task` 是仓储读出的强类型行）。
@@ -133,7 +135,6 @@ export const stock = {
   "src/server/film/voice-track.ts": 1,
   "src/server/mcp/workshop-mcp.test.ts": 1,
   "src/server/workshop/api-channel.ts": 1,
-  "src/server/workshop/comfyui.ts": 3,
   "src/server/workshop/llm.ts": 5,
   "src/server/workshop/production-bridge.test.ts": 1,
   "src/server/workshop/repository.ts": 5,
