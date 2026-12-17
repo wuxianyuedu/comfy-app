@@ -54,6 +54,19 @@
 估算法唯一实现是 `src/lib/codefilm/render-budget.ts`；本篇只给口径，数值改动
 以实现为准。
 
+## 3.1 配乐（可选）
+
+合同 `render.musicRef: "dusk"` 时，成片合成阶段会按成片时长生成确定性原创配乐
+（80 BPM 循环谱面：和弦垫 + 拨弦琶音 + 钟琴 + 主题 + 后半段软底鼓）并以 aac
+音轨 mux 进成片；省略即无声。同一时长与预设两次生成的 WAV 逐字节一致。也可单独
+生成试听：
+
+```bash
+blender -b --factory-startup --python scripts/renderer/blender/score.py -- out.wav 240 dusk
+```
+
+命令会打印一行 `SCORE` JSON（时长 / 采样率 / 声道 / 峰值 / 分段 RMS）。
+
 ## 4. 当前边界（如实）
 
 - 结构化编辑器未落地：切点增删、逐镜选线稿档位 / 构图 / 运镜仍需写合同 JSON；
