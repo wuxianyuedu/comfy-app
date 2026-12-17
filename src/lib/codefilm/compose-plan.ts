@@ -128,7 +128,7 @@ export function planCodeFilmCompose(
 export type ComposeTransition = {
   /** 时长（秒）；hard = 0。 */
   duration: number;
-  kind: "hard" | "dissolve" | "fade_black";
+  kind: "hard" | "dissolve" | "fade_black" | "fade_white" | "wipe";
   /** 转场开始时刻（秒，相对成片）。 */
   offset: number;
 };
@@ -138,7 +138,7 @@ export function planComposeTransitions(
   cuts: ReadonlyArray<{
     atFrame: number;
     duration?: number;
-    kind: "hard" | "dissolve" | "fade_black";
+    kind: "hard" | "dissolve" | "fade_black" | "fade_white" | "wipe";
   }>,
   fps: number,
 ): Array<ComposeTransition> {

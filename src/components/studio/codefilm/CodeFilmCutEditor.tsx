@@ -17,6 +17,8 @@ const KIND_LABEL: Record<(typeof CUT_KIND_IDS)[number], string> = {
   hard: "硬切",
   dissolve: "溶解",
   fade_black: "淡黑",
+  fade_white: "闪白",
+  wipe: "划像",
 };
 
 export type CodeFilmCutEditorProps = {

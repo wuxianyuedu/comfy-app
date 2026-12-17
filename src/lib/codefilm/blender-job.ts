@@ -144,7 +144,9 @@ export const blenderJobSchema = z
         fstop: z.number().nullable(),
         lens: z.number(),
         /* 构图（L3）：模板 id；null = 机位自带构图。 */
-        composition: z.enum(["rule_of_thirds", "center", "low_angle", "over_shoulder"]).nullable(),
+        composition: z
+          .enum(["rule_of_thirds", "center", "low_angle", "over_shoulder", "symmetry", "diagonal"])
+          .nullable(),
         /* 运镜（L3）：duration + 合并后的参数；null = 固定机位。 */
         move: z
           .object({

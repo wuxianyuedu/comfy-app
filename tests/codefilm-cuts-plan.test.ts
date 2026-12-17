@@ -21,5 +21,11 @@ describe("codefilm / 转场计划", () => {
     expect(
       planComposeTransitions(plan, [{ atFrame: 24, duration: 0.2, kind: "dissolve" }], 24),
     ).toEqual([{ duration: 0.2, kind: "dissolve", offset: 0.8 }]);
+    expect(
+      planComposeTransitions(plan, [{ atFrame: 24, duration: 0.3, kind: "fade_white" }], 24),
+    ).toEqual([{ duration: 0.3, kind: "fade_white", offset: 0.7 }]);
+    expect(
+      planComposeTransitions(plan, [{ atFrame: 24, duration: 0.4, kind: "wipe" }], 24),
+    ).toEqual([{ duration: 0.4, kind: "wipe", offset: 0.6 }]);
   });
 });
