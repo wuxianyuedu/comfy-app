@@ -81,6 +81,7 @@ def build_character(spec, coll, t_lit, t_deep):
     outfit_mat = _mat(f"outfit_{spec['id']}", spec["outfit"]["color"], t_lit, t_deep)
     eye_mat = _mat(f"iris_{spec['id']}", spec["eyes"]["irisColor"], t_lit, t_deep)
     mouth_mat = _mat(f"mouth_{spec['id']}", "#5a3b2e", t_lit, t_deep)
+    sclera_mat = _mat(f"sclera_{spec['id']}", "#f7f3ee", t_lit, t_deep)
 
     head_r = 0.11 * (height / 1.55) * (0.9 + 0.2 * float(spec["head"]["jaw"]))
     head_z = height - head_r
@@ -146,28 +147,53 @@ def build_character(spec, coll, t_lit, t_deep):
             )
 
     eye_size = 0.03 * float(spec["eyes"]["size"]) * (height / 1.55)
+    eye_z = head_z - head_r * 0.02
     eyes = []
     for side in (-1, 1):
+        eye_x = side * head_r * 0.4
+        iris_y = -head_r * 0.84 - eye_size * 0.18
+        # 眼白：略大、压扁成杏仁形，垫在虹膜后面。
+        sclera = _ball(
+            f"{spec['id']}_sclera_{side}",
+            eye_size * 1.25,
+            (eye_x, -head_r * 0.84, eye_z),
+            sclera_mat,
+            coll,
+            segments=20,
+        )
+        # 压扁成浅透镜、嵌进脸里：球体直接露出来会成「金鱼眼」。
+        sclera.data.transform(Matrix.Diagonal((1.05, 0.45, 0.95, 1.0)))
         eye = _ball(
             f"{spec['id']}_eye_{side}",
-            eye_size,
-            (side * head_r * 0.4, -head_r * 0.9, head_z - head_r * 0.02),
+            eye_size * 0.92,
+            (eye_x, iris_y, eye_z),
             eye_mat,
             coll,
             segments=20,
         )
-        # 眼睛高光（赛璐璐角色的「活」感）：眼珠前上方一颗小白球，挂在眼珠下 ——
-        # 眨眼缩放眼珠时高光跟着合上，不会悬在原地。
+        eye.data.transform(Matrix.Diagonal((1.0, 0.5, 1.0, 1.0)))
+        # 瞳孔：贴在虹膜前表面的薄片；挂在虹膜下，眨眼时一起合上。
+        pupil = _ball(
+            f"{spec['id']}_pupil_{side}",
+            eye_size * 0.4,
+            (eye_x, iris_y - eye_size * 0.36, eye_z),
+            mouth_mat,
+            coll,
+            segments=12,
+        )
+        pupil.data.transform(Matrix.Diagonal((1.0, 0.3, 1.0, 1.0)))
+        # 高光：虹膜前上方的小白球。
         highlight = _ball(
             f"{spec['id']}_eye_hi_{side}",
             eye_size * 0.16,
-            (side * head_r * 0.4 - eye_size * 0.25, -head_r * 0.9 - eye_size * 0.92, head_z - head_r * 0.02 + eye_size * 0.4),
+            (eye_x - eye_size * 0.25, iris_y - eye_size * 0.42, eye_z + eye_size * 0.4),
             cel.flat_material(f"eye_hi_{spec['id']}", "#ffffff", strength=1.6),
             coll,
             segments=12,
         )
-        highlight.parent = eye
-        highlight.matrix_parent_inverse = eye.matrix_world.inverted()
+        for child in (sclera, pupil, highlight):
+            child.parent = eye
+            child.matrix_parent_inverse = eye.matrix_world.inverted()
         eyes.append(eye)
     mouth = _box(
         f"{spec['id']}_mouth",
@@ -180,8 +206,8 @@ def build_character(spec, coll, t_lit, t_deep):
     for side in (-1, 1):
         brow = _box(
             f"{spec['id']}_brow_{side}",
-            (eye_size * 1.3, 0.01, eye_size * 0.22),
-            (side * head_r * 0.4, -head_r * 0.89, head_z - head_r * 0.02 + eye_size * 1.3),
+            (eye_size * 1.3, 0.01, eye_size * 0.24),
+            (side * head_r * 0.4, -head_r * 0.86, eye_z + eye_size * 1.62),
             mouth_mat,
             coll,
         )
