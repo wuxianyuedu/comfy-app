@@ -2193,6 +2193,14 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 - 测试文件 `workflow-encapsulation.test.ts`（1224 行）是**独立的一条** `max-lines` 挂账，
   属测试件自身的存量，本轮不随拆件一并清。
 
+**清账进度（2026-12-17，第四十刀：拆 `studio/queue/QueueMonitorView.tsx` 721 → 两份）**：
+
+- `QueueMonitorViewParts.tsx`（348 行）：三个子区块组件（`RunningCard` / `QueueListSections` /
+  `QueueRunningSection`）；`QueueMonitorView.tsx`（398 行）：主视图本体。
+- 清账：`max-lines` 1 份、`react/function-component-definition` 4 处（四个组件改箭头函数；
+  主视图按「先命名箭头、再 memo 包」保住显示名）。
+- 新文件 `QueueMonitorViewParts.tsx` 按 R1 的 PascalCase 组件约定登记进 `filename-case` 挂账。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
