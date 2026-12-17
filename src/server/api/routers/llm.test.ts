@@ -738,7 +738,10 @@ describe("modeContracts —— 契约口 id 的类型守卫", () => {
       contract(["prompt", "negative", "size", "reference-image-2"]),
     );
     expect(contracts.saveModeContractDefaults).toHaveBeenCalledTimes(1);
-    expect(res.configured).toEqual([{ mode: "TXT2IMG" }]);
+    /* 返回的是**读回的两层**：configured = 写回存储层回执里的基线，
+     * contracts = 三层重读的生效注册表（都来自 mock 的固定回执）。 */
+    const saved = vi.mocked(contracts.saveModeContractDefaults).mock.results[0]?.value;
+    expect(res.configured).toEqual(saved?.contracts);
     expect(res.contracts).toEqual([{ mode: "TXT2IMG" }]);
   });
 
