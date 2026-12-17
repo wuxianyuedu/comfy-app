@@ -55,39 +55,165 @@ export type UseParamWiringArgs = {
   paramMap: Record<string, unknown>;
 };
 
+/** 一条待落库的连线编辑。
+ *
+ *  `sent` = 我们送出去的那一份（`ABSENT` = 这笔是把线摘掉）；
+ *  `base` = 我们动手那一刻服务端表里的值（`ABSENT` = 那会儿还没有这条线）。 */
+type PendingWire = { base: unknown; sent: unknown };
+
+/** 「这个键不存在」的哨兵。线值只会是字符串或 `null`，Symbol 撞不上它们。 */
+const ABSENT = Symbol("absent");
+
+/** 本地编辑会涉及的顶层命名空间：左列写 `source`、右列写 `output`，
+ *  两者同构为「命名空间 → 模式 → 条目 → 线值」。 */
+const LOCAL_OVERLAY_NAMESPACES = ["source", "output"] as const;
+
+/** 叶子键的分隔符：模式码与条目 id 里都不会出现 NUL。 */
+const LEAF_SEP = "\u0000";
+
+function leafKeyOf(ns: string, modeKey: string, entryId: string): string {
+  return `${ns}${LEAF_SEP}${modeKey}${LEAF_SEP}${entryId}`;
+}
+
+/** 取某个一级命名空间（不是普通对象时按空表处理）。 */
+function namespaceOf(paramMap: Record<string, unknown>, ns: string): Record<string, unknown> {
+  const raw = paramMap[ns];
+  return isPlainRecord(raw) ? raw : {};
+}
+
+/** 把 paramMap 摊成「叶子键 → 线值」，逐键比对只在这张表上做。 */
+function wireLeaves(paramMap: Record<string, unknown>): Map<string, unknown> {
+  const leaves = new Map<string, unknown>();
+  for (const ns of LOCAL_OVERLAY_NAMESPACES) {
+    for (const [modeKey, byEntry] of Object.entries(namespaceOf(paramMap, ns))) {
+      if (!isPlainRecord(byEntry)) {
+        continue;
+      }
+      for (const [entryId, value] of Object.entries(byEntry)) {
+        leaves.set(leafKeyOf(ns, modeKey, entryId), value);
+      }
+    }
+  }
+  return leaves;
+}
+
+/** 读一个叶子；表里没有即 `ABSENT`（`undefined` 与显式 `null` 同义，都是「断开」）。 */
+function leafOf(leaves: Map<string, unknown>, key: string): unknown {
+  if (!leaves.has(key)) {
+    return ABSENT;
+  }
+  const value = leaves.get(key);
+  return value === undefined ? null : value;
+}
+
+/** 用待落库的编辑覆盖服务端表。
+ *
+ *  关键在 `ABSENT` 那笔要**真的把键删掉**：旧实现是把整份 overlay 摊平后
+ *  `{...基表, ...覆盖表}` 合并，删掉的键立刻被基表复活 —— 于是「恢复默认」
+ *  在画布上点了没反应，要等一次 PATCH + 重拉才见效（落库失败就永远不见效）。 */
+function applyPending(
+  base: Record<string, unknown>,
+  pending: Record<string, PendingWire>,
+): Record<string, unknown> {
+  const entries = Object.entries(pending);
+  if (entries.length === 0) {
+    return base;
+  }
+  const next: Record<string, unknown> = { ...base };
+  for (const ns of LOCAL_OVERLAY_NAMESPACES) {
+    const prefix = `${ns}${LEAF_SEP}`;
+    const mine = entries.filter(([key]) => key.startsWith(prefix));
+    if (mine.length === 0) {
+      continue;
+    }
+    const mergedNs: Record<string, unknown> = { ...namespaceOf(base, ns) };
+    for (const [key, wire] of mine) {
+      const parts = key.slice(prefix.length).split(LEAF_SEP);
+      const modeKey = parts[0] ?? "";
+      const entryId = parts[1] ?? "";
+      const prevMode = mergedNs[modeKey];
+      const byEntry = isPlainRecord(prevMode) ? { ...prevMode } : {};
+      if (wire.sent === ABSENT) {
+        Reflect.deleteProperty(byEntry, entryId);
+      } else {
+        byEntry[entryId] = wire.sent;
+      }
+      mergedNs[modeKey] = byEntry;
+    }
+    next[ns] = mergedNs;
+  }
+  return next;
+}
+
 export function useParamWiring({
   paramMap,
   mode,
   onPatchParamMap,
 }: UseParamWiringArgs): ParamWiringController {
   const activeMode = mode ?? null;
-  /* 本地 overlay：库里改一条线不必等一次 PATCH 往返才看得见结果。
-   * 它按「模式 → 条目 → 目标」与落库键空间同构，故 `hasWireEdit` 只查它一份。 */
-  const [overlay, setOverlay] = useState<Record<string, unknown>>({});
-  /* #4458：paramMap 是服务端事实源（DB 列）。「从 JSON 更新」/「同步」会重映射
-   * 连线并失效详情缓存，refetch 把 paramMap 刷成新事实 —— 本地 overlay 若
-   * 永不清除，会逐键压过新值，刚报告「已断开 / 已摘除」的线被旧 overlay 复活。
-   * 按**内容**快照判外部变化：变了就清 overlay。自家 commit → PATCH → 重拉
-   * 也会走到这里（落库值已含本轮编辑，清掉等价回读）；两笔编辑夹一次重拉时
-   * 第二笔短暂回退、随第二笔 PATCH 落库自愈。 */
+  /* 本地待落库的编辑：库里改一条线不必等一次 PATCH 往返才看得见结果。
+   * 记的是**逐键的（送出值, 编辑前值）**而不是整张表，服务端回显才能逐键对账。 */
+  const [pending, setPending] = useState<Record<string, PendingWire>>({});
+  /* 服务端表按**内容**跟踪：同内容的新引用（父层重算 memo、缓存重读）不算「服务端改了」。 */
   const paramMapSnapshot = useMemo(() => JSON.stringify(paramMap ?? {}), [paramMap]);
-  const overlayBaseRef = useRef(paramMapSnapshot);
+  const snapshotRef = useRef(paramMapSnapshot);
   useEffect(() => {
-    if (overlayBaseRef.current === paramMapSnapshot) {
+    if (snapshotRef.current === paramMapSnapshot) {
       return;
     }
-    overlayBaseRef.current = paramMapSnapshot;
-    setOverlay({});
-  }, [paramMapSnapshot]);
+    snapshotRef.current = paramMapSnapshot;
+    const server = wireLeaves(paramMap ?? {});
+    /* 服务端事实源刷新（「从 JSON 更新」/「同步」会重映射连线并失效详情缓存）后，
+     * 逐键判三种情形 —— 整表一清了之做不到这个粒度，而它同时是两类错的来源：
+     * 全清会把刚落库还没回显的自家编辑冲回去（回声吞改动），
+     * 全留会让旧叠加压过新事实（已断开 / 已摘除的线复活）。
+     *  ① 服务端已等于送出值 → 这笔确实落库了，摘掉（等价回读，无需再本地叠加）；
+     *  ② 服务端仍等于我们编辑前的值 → 只是重拉还没追上，**留着**，画布继续按我们的
+     *     那一份显示 —— 这一支就是「两笔编辑夹一次重拉」不再短暂回退的那一步；
+     *  ③ 服务端给了第三个值 → 外部真改了（含这条线被摘除 / 被重映射），
+     *     以服务端为准摘掉，绝不让旧叠加把它复活。 */
+    setPending((prev) => {
+      const next: Record<string, PendingWire> = {};
+      for (const [key, wire] of Object.entries(prev)) {
+        const now = leafOf(server, key);
+        const confirmed = Object.is(now, wire.sent);
+        const lagging = !confirmed && Object.is(now, wire.base);
+        if (lagging) {
+          next[key] = wire;
+        }
+      }
+      return next;
+    });
+  }, [paramMap, paramMapSnapshot]);
   /* 生效映射 = 已落库的那一份叠上本轮本地改动。 */
-  const effective = useMemo(() => mergeParamMaps(paramMap, overlay), [paramMap, overlay]);
+  const effective = useMemo(() => applyPending(paramMap ?? {}, pending), [paramMap, pending]);
 
   const commit = useCallback(
     (next: Record<string, unknown>) => {
-      setOverlay(next);
+      const from = wireLeaves(effective);
+      const to = wireLeaves(next);
+      const server = wireLeaves(paramMap ?? {});
+      setPending((prev) => {
+        const merged: Record<string, PendingWire> = { ...prev };
+        for (const key of new Set([...from.keys(), ...to.keys()])) {
+          const before = leafOf(from, key);
+          const after = leafOf(to, key);
+          if (Object.is(before, after)) {
+            continue;
+          }
+          /* 只有我们**真的动了**的键才进表；同一键连改两次以最终值为准，
+           * 但「编辑前的服务端值」要留第一笔那份 —— 那是判 ② ③ 的基准。 */
+          const carried = prev[key];
+          merged[key] = {
+            base: carried === undefined ? leafOf(server, key) : carried.base,
+            sent: after,
+          };
+        }
+        return merged;
+      });
       void onPatchParamMap?.(next);
     },
-    [onPatchParamMap],
+    [effective, onPatchParamMap, paramMap],
   );
 
   const isManual = useCallback(
@@ -153,54 +279,4 @@ export function useParamWiring({
     effectiveParamMap: effective,
     commitParamMap: commit,
   };
-}
-
-/** 本地 overlay 会涉及的顶层命名空间：左列写 `source`、右列写 `output`，
- *  两者都是「按模式归拢 → 再按条目」的同构结构，合并规则一致。 */
-/* SAFETY: 类型断言已复核 */
-const LOCAL_OVERLAY_NAMESPACES = ["source", "output"] as const;
-
-/** 已落库的 paramMap 叠上本地 overlay。
- *
- *  两个命名空间都要合并：只合并 `source` 的话，右列（输出落点写在 `output`）的
- *  本地改动会被丢掉 —— 输出线又得等一次 PATCH + 查询重拉（约 2s）才出现。 */
-function mergeParamMaps(
-  base: Record<string, unknown>,
-  overlay: Record<string, unknown>,
-): Record<string, unknown> {
-  if (Object.keys(overlay).length === 0) {
-    return base;
-  }
-  const next: Record<string, unknown> = { ...base };
-  for (const ns of LOCAL_OVERLAY_NAMESPACES) {
-    const merged = mergeNamespace(namespaceOf(base, ns), namespaceOf(overlay, ns));
-    if (Object.keys(merged).length > 0) {
-      next[ns] = merged;
-    }
-  }
-  return next;
-}
-
-/** 取某个一级命名空间（不是普通对象时按空表处理）。 */
-function namespaceOf(paramMap: Record<string, unknown>, ns: string): Record<string, unknown> {
-  const raw = paramMap[ns];
-  return isPlainRecord(raw) ? raw : {};
-}
-
-/** 命名空间内按「模式 → 条目」一层浅合并：overlay 给了的键覆盖 base，对象值再
- *  并一层（同一模式下其它条目原样保留）。 */
-function mergeNamespace(
-  baseNs: Record<string, unknown>,
-  overlayNs: Record<string, unknown>,
-): Record<string, unknown> {
-  const merged: Record<string, unknown> = { ...baseNs };
-  for (const [key, value] of Object.entries(overlayNs)) {
-    const prev = baseNs[key];
-    if (isPlainRecord(value) && isPlainRecord(prev)) {
-      merged[key] = { ...prev, ...value };
-      continue;
-    }
-    merged[key] = value;
-  }
-  return merged;
 }
