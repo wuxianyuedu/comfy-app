@@ -11,6 +11,7 @@ import { sceneFromMode } from "~/lib/media/size-presets";
 import type { ModelTestRetryPayload } from "~/components/studio/history/history-detail-derive";
 
 import { candidateValue, type TestCandidate } from "../model-test-config";
+import { workflowSupportsMode } from "../model-test-config-candidates";
 
 export function useModelTestReprint(args: {
   /** 候选清单（未按模式收窄的全量）：预选按它找同款工作流。 */
@@ -21,6 +22,9 @@ export function useModelTestReprint(args: {
   fallbackLocate?: (
     workflowId: string,
   ) => { kind: "image" | "video" | "chat"; mode: string; model: string } | null;
+  /** 当前生效模式（补选要判「这条工作流在当前模式下可测吗」，不可测就按声明
+   *  摆位 —— 树条目按 modes 声明建，摆到声明之外的模式树里根本没有那格）。 */
+  mode: string;
   /** 参考图组（预填应用时清空：载荷刻意不携带旧任务的参考图）。 */
   referenceGroup: { reset: () => void };
   /** 当前选中的候选取值（预选只在它为空时补，不覆盖用户已选）。 */
@@ -43,6 +47,7 @@ export function useModelTestReprint(args: {
   const {
     candidates,
     fallbackLocate,
+    mode,
     referenceGroup,
     selectedModel,
     setKindState,
@@ -64,10 +69,10 @@ export function useModelTestReprint(args: {
     (payload: ModelTestRetryPayload) => {
       /* 载荷可以不带 mode（工作流库「测试」直送只要求「选中这条」，#6358）：
        * 那时不动模式 —— 由候选就绪后的补选按工作流声明摆位。 */
-      const mode = payload.mode ?? "";
-      if (mode !== "") {
-        setKindState(sceneFromMode(mode));
-        setModeState(mode);
+      const payloadMode = payload.mode ?? "";
+      if (payloadMode !== "") {
+        setKindState(sceneFromMode(payloadMode));
+        setModeState(payloadMode);
       }
       setSelectedModel("");
       referenceGroup.reset();
@@ -98,7 +103,13 @@ export function useModelTestReprint(args: {
       return;
     }
     const matched = candidates.find((candidate) => candidate.workflow?.id === workflowId);
-    if (matched !== undefined) {
+    if (
+      matched !== undefined &&
+      /* 工作流候选要看**当前模式**是否被它声明支持：树条目按 modes 声明建，
+       * 摆到声明之外的模式（直送时页面停在默认 T2I、目标却是 I2I 工作流）
+       * 树里根本没有那格 —— 高亮永远出不来。不支持就落到下面的声明摆位。 */
+      (matched.workflow === undefined || workflowSupportsMode(matched.workflow, mode))
+    ) {
       setSelectedModel(candidateValue(matched));
       return;
     }
@@ -115,6 +126,7 @@ export function useModelTestReprint(args: {
   }, [
     candidates,
     fallbackLocate,
+    mode,
     reprintPrefill,
     selectedModel,
     setKindState,

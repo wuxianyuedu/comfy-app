@@ -923,6 +923,22 @@ describe("useModelTest：工作流提供的图片/视频模型（ISSUE #4080 评
     });
   });
 
+  it("工作流库「测试」直送：目标不支持当前模式时按声明摆位（树里才有那格）", async () => {
+    /* 树条目按 modes 声明建：I2I 工作流只挂在「图像编辑」组下。直送补选若不看
+     * 当前模式就把模型设上，页面停在默认 T2I —— 参数进来了、左栏树里却没有
+     * 那一格可高亮（用户实测现场）。 */
+    workflowsData = [{ ...WF_IMAGE, id: "wf-edit", modes: ["I2I"], taskType: "I2I" }];
+    const { result } = renderModelTest();
+    act(() => {
+      result.current.applyReprintPrefill({ workflowId: "wf-edit" });
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(result.current.mode).toBe("I2I");
+    expect(result.current.selectedModel).toBe("wf::wf-edit");
+  });
+
   it("打开相对路径产物：传给 openExternal 的是 origin + 路径的绝对 URL（#4750）", async () => {
     /* 本地工作流产物是 /api/generated/<task>/<file>（相对路径）；openExternal 入参是
      * z.url()，直接传会 invalid_format。openResultInBrowser 必须先补 origin。 */
