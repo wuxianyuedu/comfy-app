@@ -10,16 +10,16 @@ import { NAV_ITEMS, type WorkspaceView } from "./NavItems";
 import { isHeavyView } from "./heavy-view";
 
 describe("isHeavyView — 默认降级 + 显式例外", () => {
-  it("首页与项目页是仅有的两个例外，不降级", () => {
+  it("首页、历史与项目页不降级", () => {
     expect(isHeavyView("home")).toBe(false);
+    expect(isHeavyView("history")).toBe(false);
     expect(isHeavyView("project")).toBe(false);
   });
 
-  it("#4878 原有 12 个视图全部降级", () => {
+  it("原有 12 个全局视图除历史外全部降级", () => {
     const originallyHeavy: Array<WorkspaceView> = [
       "comfyui",
       "console",
-      "history",
       "model-adapters",
       "model-test",
       "mode-contract",
@@ -52,11 +52,11 @@ describe("isHeavyView — 默认降级 + 显式例外", () => {
     }
   });
 
-  it("注册表中除两个例外外的每个视图都降级（新增视图自动纳入）", () => {
+  it("注册表中除显式例外外的每个视图都降级（新增视图自动纳入）", () => {
     /* 直接遍历注册表而不是再抄一份名单：下一个新增视图只要进了 NAV_ITEMS，
      * 这条就自动要求它降级（除非它同时被登记为例外），脱钩不再可能悄悄发生。 */
     for (const item of NAV_ITEMS) {
-      const expected = item.id !== "home" && item.id !== "project";
+      const expected = item.id !== "home" && item.id !== "project" && item.id !== "history";
       expect(isHeavyView(item.id), `${item.id} 的降级判定应与注册表一致`).toBe(expected);
     }
   });
