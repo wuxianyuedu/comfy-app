@@ -285,6 +285,31 @@ describe("deriveWorkshopParams", () => {
     /* 模型没有负向词口：负向词如实「未提供」（图里也确实没有可读的默认值）。 */
     expect(rows.find((r) => r.id === "negative")?.value).toBeUndefined();
   });
+
+  it("seed 口落在变体 pin 名上（seed_i）：取到本次提交值而不是谎报「未提供」", () => {
+    /* 封装侧把 seed 契约口落到 pin 用的是 seed 族模糊匹配（seed_i / noise_seed），
+     * 下发的 workflowInputs 里 name 是变体名；历史派生只按同名匹配就会漏掉 ——
+     * 实测现场：请求体里明明有 seed_i，任务详情的种子行却是「未提供」。 */
+    const ioMap: WorkflowIOMap = {
+      "30::widget::seed_i": {
+        direction: "input",
+        kind: "widget",
+        nodeId: "30",
+        name: "seed_i",
+        label: "种子",
+      },
+    };
+    const detail = makeDetail({
+      workflow: "w",
+      prompt: "工坊提示词",
+      workflowInputs: [{ nodeId: "30", name: "seed_i", value: 458_622_063_971_778 }],
+    });
+    const rows = deriveWorkshopParams(detail, "T2I", null, ioMap);
+    expect(rows.find((r) => r.id === "seed")).toMatchObject({
+      value: 458_622_063_971_778,
+      source: "submitted",
+    });
+  });
 });
 
 describe("resolveParamLabel", () => {

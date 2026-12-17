@@ -6,7 +6,6 @@
 
 import { asRecord, isRecord } from "~/lib/is-record";
 import { deriveReferenceImageNames } from "~/lib/history/task-card-meta";
-import { rawGraphWidgetValue } from "~/lib/comfyui/raw-overrides";
 import {
   modeContractEntries,
   referenceImageSlotIndex,
@@ -20,6 +19,7 @@ import {
   type WorkflowIOMap,
 } from "~/lib/workflow/workflow-io-types";
 import { splitWorkflowIO } from "../workflow-io";
+import { graphDefaultOf } from "./graph-default-of";
 import type { TaskDetail } from "./history-types";
 
 export { isImageFilenameValue } from "~/lib/history/task-card-meta";
@@ -119,6 +119,12 @@ const PORT_TO_PARAM_KEYS: Record<string, ReadonlyArray<string>> = {
   "reference-image": ["inputImage", "image"],
 };
 
+/** seed 族 pin 名：封装侧把 seed 契约口落到 pin 时用的是同款模糊匹配
+ *  （`seed_i` / `noise_seed` 这类变体），历史派生侧必须认同一组名字 ——
+ *  只按 `name === "seed"` 同名匹配会漏掉变体，工坊参数的种子行就谎报「未提供」。
+ *  取值域与 `ui/seed-mode-button` 的 `isSeedLike` 一字不差。 */
+const SEED_PIN_RE = /seed|noise_seed/i;
+
 /** 「尺寸」口没有单一顶层值——工坊的尺寸被拆进 workflowInputs 的具体 pin。
  *  这几族 pin 名归它（作者连线用的程序名，中英文都兜）。 */
 const SIZE_PIN_NAMES = new Set([
@@ -188,14 +194,20 @@ function resolvePort(
       return { value: defaults.join(" · "), source: "default" };
     }
   }
-  const pin = inputs.find((input) => input.name === portId);
+  const pin =
+    inputs.find((input) => input.name === portId) ??
+    (portId === "seed" ? inputs.find((input) => SEED_PIN_RE.test(input.name)) : undefined);
   if (pin && !isBlank(pin.value)) {
     return { value: pin.value, source: "submitted" };
   }
   /* 同名 IO 端口的图内默认值兜底（种子这类「工坊没给、图内一定有」的口，#5041）。 */
-  const entry = Object.values(io ?? {}).find(
-    (item) => item.direction === "input" && item.name === portId,
-  );
+  const entry =
+    Object.values(io ?? {}).find((item) => item.direction === "input" && item.name === portId) ??
+    (portId === "seed"
+      ? Object.values(io ?? {}).find(
+          (item) => item.direction === "input" && SEED_PIN_RE.test(item.name),
+        )
+      : undefined);
   if (entry !== undefined) {
     const value = graphDefaultOf(detail, entry);
     if (!isBlank(value)) {
@@ -369,39 +381,6 @@ function submittedValueFor(
  * 原始 JSON 折叠仍列 `params` 顶层键（不再过滤 seed / steps / cfg —— 那条过滤
  * 是为躲开已删除的「生成参数卡」重复，却会让种子这类关键参数从表中凭空消失）。
  */
-/** 从执行快照的图里读端口落点的**实际值**：端口没传值时，工作流用的是
- *  图内节点上配置的默认值（如 minimax 的 aspect_ratio / megapixels / seed）——
- *  这些值一定存在（ISSUE #5009 反馈：显示「未提供」会让人以为参数没配）。
- *
- *  快照有两种形状（与 `graph-node-class.ts` / `executed-model.ts` 的双格式
- *  识别同一组事实，ISSUE #5041）：
- *   · **API 图**：`{ nodeId: { inputs: { name: value } } }` —— 按键直取；
- *   · **RAW（UI 格式原件，comfy-cli 路径落库的那种）**：`{ nodes: [...],
- *     definitions: { subgraphs: [...] } }`，控件值在 `widgets_values` 下标里。
- *  子图引脚的运行期节点 id 是 `宿主id:内部id`，两个候选都试。 */
-function graphDefaultOf(detail: TaskDetail | null, entry: WorkflowIOEntry): unknown {
-  const snapshot = detail?.workflowSnapshot;
-  if (!isRecord(snapshot)) {
-    return undefined;
-  }
-  const workflow = isRecord(snapshot.workflow) ? snapshot.workflow : undefined;
-  if (workflow === undefined) {
-    return undefined;
-  }
-  const candidates =
-    entry.hostNodeId === undefined
-      ? [entry.nodeId]
-      : [`${entry.hostNodeId}:${entry.nodeId}`, entry.nodeId];
-  for (const nodeId of candidates) {
-    const node = isRecord(workflow[nodeId]) ? workflow[nodeId] : undefined;
-    const inputs = isRecord(node?.inputs) ? node.inputs : undefined;
-    if (inputs !== undefined && Object.hasOwn(inputs, entry.name)) {
-      return inputs[entry.name];
-    }
-  }
-  /* RAW（UI 格式）：按同一套节点定位（含子图宿主链）+ 控件槽位序读图内值。 */
-  return rawGraphWidgetValue(workflow, candidates[0] ?? entry.nodeId, entry.name);
-}
 
 /**
  * 历史详情用的 IO 源（ISSUE #5118）：`workflow.detailFull` 会把落库的「勾选了哪个 pin」
