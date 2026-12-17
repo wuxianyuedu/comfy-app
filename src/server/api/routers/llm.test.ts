@@ -55,6 +55,11 @@ const { llmServer, contracts, defaults, workshopLlm, shell, apiChannel, presets 
         contracts: [{ mode: "TXT2IMG" }],
       })),
       saveModeContracts: vi.fn((c: unknown) => c),
+      saveModeContractDefaults: vi.fn((c: unknown) => ({
+        contracts: c,
+        file: "mode-contract-defaults.json",
+        relPath: "src/lib/workshop/mode-contract-defaults.json",
+      })),
       resetModeContractOverride: vi.fn(() => ({
         contracts: [],
         effective: { mode: "TXT2IMG", inputs: ["prompt"] },
@@ -159,6 +164,7 @@ vi.mock("~/server/workshop/llm", () => ({
 vi.mock("~/lib/workshop/mode-contract.server", () => ({
   loadModeContractLayers: contracts.loadModeContractLayers,
   saveModeContracts: contracts.saveModeContracts,
+  saveModeContractDefaults: contracts.saveModeContractDefaults,
   resetModeContractOverride: contracts.resetModeContractOverride,
 }));
 vi.mock("~/lib/workshop/model-adapter-defaults.server", () => ({
@@ -725,6 +731,15 @@ describe("modeContracts —— 契约口 id 的类型守卫", () => {
   it("契约口合法集合通过并原样交给存储层", async () => {
     await caller().modeContractsSave(contract(["prompt", "negative", "size", "reference-image-2"]));
     expect(contracts.saveModeContracts).toHaveBeenCalledTimes(1);
+  });
+
+  it("写回基线：合法集合通过并原样交给存储层（返回读回的两层）", async () => {
+    const res = await caller().modeContractDefaultsSave(
+      contract(["prompt", "negative", "size", "reference-image-2"]),
+    );
+    expect(contracts.saveModeContractDefaults).toHaveBeenCalledTimes(1);
+    expect(res.configured).toEqual([{ mode: "TXT2IMG" }]);
+    expect(res.contracts).toEqual([{ mode: "TXT2IMG" }]);
   });
 
   it("混进适配器侧的输入类型（aspect-ratio）→ BAD_REQUEST 且不落盘", async () => {

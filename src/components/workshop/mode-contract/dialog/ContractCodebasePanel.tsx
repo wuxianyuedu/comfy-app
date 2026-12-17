@@ -64,7 +64,12 @@ export function ContractCodebasePanel({
       )}
       {writeBack.error !== null && <p className="text-danger-strong text-xs">{writeBack.error}</p>}
       <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={() => writeBack.write()} size="sm">
+        <Button
+          onClick={() => {
+            writeBack.write();
+          }}
+          size="sm"
+        >
           {writeBack.pending ? "写回中…" : "写回本机检出"}
         </Button>
         <Button
