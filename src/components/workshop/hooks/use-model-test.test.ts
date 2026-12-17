@@ -876,6 +876,53 @@ describe("useModelTest：工作流提供的图片/视频模型（ISSUE #4080 评
     expect(result.current.taskLogs[0]?.msg).toContain("已订阅 SSE");
   });
 
+  it("seed 四态接线：表单选固定值，下发的 control_after_generate 必须是 fixed", async () => {
+    /* 接线层判据（此前只有纯函数层有）：封装层会按模板把 control_after_generate
+     * 原样带下来（ComfyUI 默认 randomize），用户在 seed 行选的四态必须在提交前
+     * 覆盖它 —— 显示「固定值」就下发 fixed，显示与下发同一口径。 */
+    workflowsData = [WF_IMAGE];
+    buildLibraryWorkflowInputMock.mockResolvedValue({
+      input: {
+        workflow: "wf-1",
+        prompt: "测试提示词",
+        workflowInputs: [
+          { name: "seed_i", nodeId: "30", value: 45_862_206_397_178 },
+          { name: "control_after_generate", nodeId: "30", value: "randomize" },
+        ],
+      },
+      unmatched: [],
+      mode: "T2I",
+      modes: ["T2I"],
+      usesFirstFrame: false,
+      usesLastFrame: false,
+    });
+    startLocalGenerateMock.mockResolvedValue("task-abcd1234");
+    watchTaskMock.mockImplementation((_taskId: string, handlers: TaskWatchHandlers) => {
+      handlers.onOutput?.({ kind: "image", url: "http://local/preview.png" });
+      handlers.onSettled?.({ ok: true });
+      return () => undefined;
+    });
+    const { result } = renderModelTest();
+    act(() => {
+      result.current.selectModel("wf::wf-1");
+    });
+    act(() => {
+      result.current.patchValue("prompt", "测试提示词");
+    });
+    act(() => {
+      result.current.patchValue("seed-mode", "fixed");
+    });
+    await act(async () => {
+      await result.current.generate();
+    });
+    expect(result.current.requestRows[0]?.body).toMatchObject({
+      workflowInputs: [
+        { name: "seed_i", nodeId: "30", value: 45_862_206_397_178 },
+        { name: "control_after_generate", nodeId: "30", value: "fixed" },
+      ],
+    });
+  });
+
   it("打开相对路径产物：传给 openExternal 的是 origin + 路径的绝对 URL（#4750）", async () => {
     /* 本地工作流产物是 /api/generated/<task>/<file>（相对路径）；openExternal 入参是
      * z.url()，直接传会 invalid_format。openResultInBrowser 必须先补 origin。 */
