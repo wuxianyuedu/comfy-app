@@ -14,6 +14,8 @@ import { fixed } from "~/lib/number-format";
 type NumberFieldProps = {
   /** 数值文本的对齐（默认**居中**；要「一列数字对齐读」时传 "left"）。 */
   align?: "center" | "left";
+  /** 无外部 label 挂点时的可访问名（数值输入框本身）。 */
+  ariaLabel?: string;
   /** 外层容器的额外 CSS 类 */
   className?: string;
   /** 显示的小数位（默认 0 = 整数） */
@@ -40,6 +42,7 @@ export function NumberField({
   step = 1,
   decimalPlaces = 0,
   align = "center",
+  ariaLabel,
   className,
   disabled = false,
 }: NumberFieldProps) {
@@ -113,6 +116,7 @@ export function NumberField({
       {/* 数值**默认居中**（ISSUE #3948）：步进器两侧各有一颗按钮，数值夹在中间时
           居中读起来更稳；「要一列数字对齐读」的参数行传 `align="left"`。 */}
       <input
+        aria-label={ariaLabel}
         inputMode="decimal"
         onBlur={() => {
           if (draft !== null) {

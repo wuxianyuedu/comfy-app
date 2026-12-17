@@ -366,6 +366,7 @@ function DimensionSizeControl({
         <div className="grid grid-cols-2 gap-2">
           <Field label="宽度">
             <NumberField
+              ariaLabel="宽度"
               disabled={disabled}
               max={GROUPED_SIZE_MAX}
               min={64}
@@ -376,6 +377,7 @@ function DimensionSizeControl({
           </Field>
           <Field label="高度">
             <NumberField
+              ariaLabel="高度"
               disabled={disabled}
               max={GROUPED_SIZE_MAX}
               min={64}

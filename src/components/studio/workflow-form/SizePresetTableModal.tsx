@@ -183,6 +183,7 @@ export function SizePresetTablePanel({ initialScene = "image" }: { initialScene?
                       data-modified={changed ? "true" : undefined}
                     >
                       <NumberField
+                        ariaLabel={`${preset.label} ${tier.toUpperCase()} 宽度`}
                         className="w-24"
                         max={TABLE_MAX}
                         min={TABLE_MIN}
@@ -197,6 +198,7 @@ export function SizePresetTablePanel({ initialScene = "image" }: { initialScene?
                       />
                       <span className="text-ink-faint">×</span>
                       <NumberField
+                        ariaLabel={`${preset.label} ${tier.toUpperCase()} 高度`}
                         className="w-24"
                         max={TABLE_MAX}
                         min={TABLE_MIN}
