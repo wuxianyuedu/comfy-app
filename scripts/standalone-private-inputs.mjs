@@ -372,6 +372,11 @@ export const RUNTIME_SCRIPTS = [
   "renderer/blender/engine/instancing.py",
   "renderer/blender/engine/post.py",
   "renderer/blender/engine/sky.py",
+  "renderer/blender/engine/vrm_character.py",
+  "renderer/blender/assets/vrm/README.md",
+  "renderer/blender/assets/vrm/seed_san.vrm",
+  "renderer/blender/assets/vrm/vrm1_constraint_twist.vrm",
+  "renderer/blender/addons/VRM_Addon_for_Blender-4_10_5.zip",
 ];
 
 /**

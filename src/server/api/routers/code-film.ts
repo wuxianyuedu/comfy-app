@@ -13,6 +13,9 @@
  *
  * 错误出口按规范 10.9：tRPC 一律 TRPCError 带正确 code，客户端拿得到分支。
  */
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 
@@ -70,6 +73,34 @@ function parseContract(raw: unknown): CodeFilmContract {
   return parsed.data;
 }
 
+async function enrichPlanWithVrms(
+  plan: ReturnType<typeof compileRenderPlan>,
+  contract: CodeFilmContract,
+) {
+  const vrms: Array<{ actorId: string; dataUrl: string; modelRef: string }> = [];
+  for (const ch of contract.characters ?? []) {
+    if (!ch.modelRef) continue;
+    const file = path.join(
+      process.cwd(),
+      "scripts",
+      "renderer",
+      "blender",
+      "assets",
+      "vrm",
+      `${ch.modelRef}.vrm`,
+    );
+    const buf = await readFile(file);
+    vrms.push({
+      actorId: ch.id,
+      modelRef: ch.modelRef,
+      dataUrl: `data:model/gltf-binary;base64,${buf.toString("base64")}`,
+    });
+  }
+  if (vrms.length > 0) {
+    plan.vrmCharacters = vrms;
+  }
+  return plan;
+}
 export const codeFilmRouter = createTRPCRouter({
   /** 编译预览：校验合同并回吐规范化后的合同（字段默认值已补齐）。
    *  P0 的「编译」= 校验 + 规范化；LLM 生成在 P1 接。 */
@@ -213,6 +244,9 @@ export const codeFilmRouter = createTRPCRouter({
         });
       }
       const plan = compileRenderPlan(contract);
+      if (input.backend === "three") {
+        await enrichPlanWithVrms(plan, contract);
+      }
       return input.backend === "three"
         ? renderThree({ frameStep: input.frameStep, plan, renderId: input.renderId })
         : renderVideo(plan, input.renderId);

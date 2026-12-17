@@ -16,6 +16,9 @@ const SECONDS_PER_FRAME_1080 = {
   pressure: 0.6,
 } as const;
 
+/** VRM 角色（导入 + MToon + facet AOV）实测单帧秒数（1080p，本机 Blender 5.3，120 帧样本）。 */
+const SECONDS_PER_FRAME_1080_VRM = 1.5;
+
 /** 每镜固定开销（秒）：场景/订阅初始化、合成器建树与编码收尾。
  *  24 镜长片实测每镜 100s（120 帧 × 0.5 = 60s 线性 + ≈40s 固定）；
  *  短样本（单镜冒烟）只有 5–10s 固定，所以这是**长片排期**口径，不是单镜测速口径。 */
@@ -29,6 +32,8 @@ export type RenderCostInput = {
   /** 样式档的判定因子：线宽（manga 预设 3）与透明度（sketch 0.8）。 */
   outlineOpacity: number;
   outlineWidth: number;
+  /** 含 VRM 角色时用 VRM 实测单价（比参数化角色慢）。 */
+  vrm?: boolean;
 };
 
 export type RenderCostEstimate = {
@@ -46,7 +51,7 @@ export function estimateShotRenderCost(input: RenderCostInput): RenderCostEstima
   const enhanced = input.lineQuality === "enhanced";
   const pressure = enhanced || manga || sketch;
   const grain = enhanced || sketch;
-  const perFrame = pressure
+  const base = pressure
     ? grain
       ? SECONDS_PER_FRAME_1080.pressure +
         (SECONDS_PER_FRAME_1080.grain - SECONDS_PER_FRAME_1080.clean)
@@ -54,6 +59,7 @@ export function estimateShotRenderCost(input: RenderCostInput): RenderCostEstima
     : grain
       ? SECONDS_PER_FRAME_1080.grain
       : SECONDS_PER_FRAME_1080.clean;
+  const perFrame = input.vrm ? Math.max(base, SECONDS_PER_FRAME_1080_VRM) : base;
   return {
     seconds: Math.round(frames * perFrame + PER_SHOT_OVERHEAD_1080),
     tier: pressure ? "enhanced" : "clean",

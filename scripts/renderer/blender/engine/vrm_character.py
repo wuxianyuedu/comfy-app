@@ -181,17 +181,33 @@ def _set_shape(keys, names, value):
 
 def import_vrm_character(spec, coll):
     """导入 VRM 并返回可动画句柄。"""
-    ensure_vrm_addon()
     model_ref = spec.get("modelRef")
     if not model_ref:
         raise RuntimeError("VRM 角色缺少 modelRef")
     path = _vrm_path(model_ref)
 
     before = set(bpy.data.objects.keys())
-    result = bpy.ops.import_scene.vrm(filepath=path)
-    if "FINISHED" not in result:
-        raise RuntimeError(f"VRM 导入失败：{model_ref}（{result}）")
-    imported = [bpy.data.objects[name] for name in bpy.data.objects.keys() if name not in before]
+    imported = []
+    # 优先 VRM addon（拿得到 humanoid 映射与 VRM 元数据）；被许可确认挡住时回退 glTF。
+    try:
+        ensure_vrm_addon()
+        result = bpy.ops.import_scene.vrm(filepath=path)
+        if "FINISHED" in result:
+            imported = [bpy.data.objects[name] for name in bpy.data.objects.keys() if name not in before]
+    except Exception:
+        imported = []
+    if not imported:
+        # 清理可能的半成品
+        for name in list(bpy.data.objects.keys()):
+            if name not in before:
+                try:
+                    bpy.data.objects.remove(bpy.data.objects[name], do_unlink=True)
+                except Exception:
+                    pass
+        result = bpy.ops.import_scene.gltf(filepath=path)
+        if "FINISHED" not in result:
+            raise RuntimeError(f"VRM/glTF 导入失败：{model_ref}（{result}）")
+        imported = [bpy.data.objects[name] for name in bpy.data.objects.keys() if name not in before]
 
     armature = next((o for o in imported if o.type == "ARMATURE"), None)
     if armature is None:

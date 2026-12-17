@@ -91,6 +91,16 @@ export const BUILTIN_CHARACTERS: ReadonlyArray<CharacterSpec> = z.array(characte
     hair: { color: "#4a3326", styleId: "short" },
     outfit: { color: "#6b5a3a", presetId: "traveler_coat" },
   },
+  {
+    id: "seed_san",
+    name: "Seed-san（VRM）",
+    modelRef: "seed_san",
+  },
+  {
+    id: "vrm1_constraint_twist",
+    name: "VRM1 Twist（VRM）",
+    modelRef: "vrm1_constraint_twist",
+  },
 ]);
 
 /** 外观签名：跨镜/跨集一致性 QA 的比对键（名字与 id 不进签名 —— 改名不算换人）。 */
