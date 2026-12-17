@@ -53,6 +53,7 @@ function stub(overrides: Partial<ModeContractEditorController> = {}): ModeContra
 
 const box = () => screen.getByRole("textbox", { name: "待导入的 JSON" });
 const confirmButton = () => screen.getByRole("button", { name: "确认导入" });
+const confirmIfAny = () => screen.queryByRole("button", { name: "确认导入" });
 
 function type(value: string) {
   fireEvent.change(box(), { target: { value } });
@@ -62,14 +63,14 @@ const T2I = '[{"inputs":["prompt"],"mode":"T2I"}]';
 const TWO = '[{"inputs":["prompt"],"mode":"T2I"},{"inputs":["first-frame"],"mode":"I2V"}]';
 
 /* 诊断走滞后档 ⇒ 输入后的**下一帧**才更新（真机上就是一帧，人眼看不出来）。
- * 用例等这一帧，别把「还没追上」误读成「没生效」。 */
+ * 等这一帧用的是「等 DOM 出现」那一种形态（§11.14.3 认它），不是拿 waitFor 裹一个值。 */
 describe("JSON 面板的导入路", () => {
   it("合法数组：给出 diff 读数，点确认后把这一份交给 controller", async () => {
     const controller = stub();
     render(<ContractJsonPanel controller={controller} />);
     type(TWO);
     await waitFor(() => {
-      expect(screen.getByText(/新增模式 2/)).toBeTruthy();
+      expect(screen.getByText(/新增模式 2/)).toBeInTheDocument();
     });
     fireEvent.click(confirmButton());
     const imported = vi.mocked(controller.importContracts).mock.calls[0]?.[0];
@@ -86,7 +87,7 @@ describe("JSON 面板的导入路", () => {
     render(<ContractJsonPanel controller={controller} />);
     type(TWO);
     await waitFor(() => {
-      expect(screen.queryByRole("button", { name: "确认导入" })).toBeTruthy();
+      expect(confirmIfAny()).toBeInTheDocument();
     });
     type('[{"inputs":["first-frame","duration"],"mode":"I2V"}]');
     fireEvent.click(confirmButton());
@@ -99,9 +100,9 @@ describe("JSON 面板的导入路", () => {
     render(<ContractJsonPanel controller={controller} />);
     type('{"mode":"T2I"}');
     await waitFor(() => {
-      expect(screen.getByText(/JSON 顶层不是数组/)).toBeTruthy();
+      expect(screen.getByText(/JSON 顶层不是数组/)).toBeInTheDocument();
     });
-    expect(confirmButton().hasAttribute("disabled")).toBe(true);
+    expect(confirmButton()).toBeDisabled();
     expect(controller.importContracts).not.toHaveBeenCalled();
   });
 
@@ -109,7 +110,7 @@ describe("JSON 面板的导入路", () => {
     render(<ContractJsonPanel controller={stub()} />);
     type("[{");
     await waitFor(() => {
-      expect(screen.getByText(/不是合法 JSON/)).toBeTruthy();
+      expect(screen.getByText(/不是合法 JSON/)).toBeInTheDocument();
     });
   });
 
@@ -117,11 +118,11 @@ describe("JSON 面板的导入路", () => {
     render(<ContractJsonPanel controller={stub()} />);
     type(T2I);
     await waitFor(() => {
-      expect(screen.queryByRole("button", { name: "确认导入" })).toBeTruthy();
+      expect(confirmIfAny()).toBeInTheDocument();
     });
     type("");
     await waitFor(() => {
-      expect(screen.queryByRole("button", { name: "确认导入" })).toBeNull();
+      expect(confirmIfAny()).not.toBeInTheDocument();
     });
   });
 });
