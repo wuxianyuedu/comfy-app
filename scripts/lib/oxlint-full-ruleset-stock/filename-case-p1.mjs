@@ -280,6 +280,7 @@ export const stock = {
   "src/components/studio/history/HistoryList.tsx": 1,
   "src/components/studio/history/HistoryTaskCard.test.tsx": 1,
   "src/components/studio/history/HistoryTaskCard.tsx": 1,
+  "src/components/studio/history/HistoryTaskMetaRow.tsx": 1,
   "src/components/studio/history/HistoryViewControls.test.tsx": 1,
   "src/components/studio/history/HistoryViewControls.tsx": 1,
   "src/components/studio/history/HistoryVirtualCardGrid.test.tsx": 1,
