@@ -2160,6 +2160,13 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 - 清账：`max-lines` 1 份、`no-underscore-dangle` 3 处（`_loggerRef` → `loggerRef`，
   `__comfyCliProcs_v1` → `comfyCliProcsV1`）。`PURE_NODE_HOSTS` 同批补登记两份新文件。
 
+**清账进度（2026-12-17，第三十六刀：拆 `studio/logs/log-store.ts` 748 → 三份）**：
+
+- `log-store-state.ts`（300 行）：状态形状与派生（面板状态 / 切片类型 / 时间线封顶 /
+  `derive` + `applyView` / 欢迎行）；`log-store-selectors.ts`（134 行）：已读水位与贴底基线的
+  读数 + 四个派生选择器；入口（374 行）：`useLogStore` 单例（初值 + 全部 action）+ 转出。
+- 清账：`max-lines` 1 份。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
