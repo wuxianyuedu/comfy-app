@@ -128,7 +128,7 @@ describe("InputRow 的图片拖拽上传（ISSUE #4975）", () => {
 });
 
 describe("InputRow 的 seed「控件后行为」chip（#6458）", () => {
-  it("给了 onSeedModePick：数字框旁挂出四态 chip（缺省显示「固定值」）", () => {
+  it("给了 onSeedModePick：数字框旁挂出四态 chip（没选过四态时如实显示「未设定」）", () => {
     render(
       <InputRow
         control="number"
@@ -140,7 +140,7 @@ describe("InputRow 的 seed「控件后行为」chip（#6458）", () => {
         value="42"
       />,
     );
-    expect(screen.getByText("固定值")).toBeTruthy();
+    expect(screen.getByText("未设定")).toBeTruthy();
   });
 
   it("没给 onSeedModePick：普通数字行不挂 chip", () => {
@@ -154,6 +154,6 @@ describe("InputRow 的 seed「控件后行为」chip（#6458）", () => {
         value="20"
       />,
     );
-    expect(screen.queryByText("固定值")).toBeNull();
+    expect(screen.queryByRole("button", { name: "未设定" })).toBeNull();
   });
 });
