@@ -122,7 +122,12 @@ describe("resync 是写回磁盘内容的唯一入口", () => {
    * #4460 起 resync 的「重读 → remap → 落库」段收进 keyed mutex：锁内重读命名
    * 为 latest（与锁外那次旧读数区分），函数体因此变长——接线断言的窗口随
    * 实际形态放宽。 */
-  const src = read("src/server/api/routers/workflow-mutations.ts");
+  /* #6444 拆件：resync 搬到 `-restore`（与 updateFromJson 同住），判据按**这一族**读 ——
+   * 问的是「resync 这条线有没有走重导入 + 落库 + 清缓存」，不是它住哪个文件。 */
+  const src = [
+    read("src/server/api/routers/workflow-mutations.ts"),
+    read("src/server/api/routers/workflow-mutations-restore.ts"),
+  ].join("\n");
 
   it("它才做「重新导入 + 落库」", () => {
     expect(src).toMatch(/resync:[\s\S]{0,2000}?reimportFromSource/);
