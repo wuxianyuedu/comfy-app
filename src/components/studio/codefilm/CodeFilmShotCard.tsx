@@ -29,6 +29,8 @@ export const COMPOSITION_LABEL: Record<(typeof COMPOSITION_IDS)[number], string>
   low_angle: "低机位",
   over_shoulder: "过肩",
   rule_of_thirds: "三分法",
+  symmetry: "对称",
+  diagonal: "对角线",
 };
 export const MOVE_LABEL: Record<(typeof CAMERA_MOVE_IDS)[number], string> = {
   dolly: "移镜",
@@ -37,6 +39,9 @@ export const MOVE_LABEL: Record<(typeof CAMERA_MOVE_IDS)[number], string> = {
   pull: "拉镜",
   push: "推镜",
   tilt: "俯仰",
+  orbit: "环绕",
+  crane: "升降",
+  truck: "横移",
 };
 
 function statusVariant(status: string): "default" | "destructive" | "outline" | "secondary" {

@@ -240,6 +240,16 @@ def apply_composition(job, cam):
     elif kind == "over_shoulder":
         loc.x += 0.5
         target.x -= 0.08
+    elif kind == "symmetry":
+        # 对称居中：主体回到画面中轴（不额外偏移），仅轻微拉平视线。
+        target.x = 0.0
+        loc.x = 0.0
+    elif kind == "diagonal":
+        # 对角线构图：主体偏向一角，机位反向错开形成对角张力。
+        target.x += 0.28
+        target.z -= 0.08
+        loc.x -= 0.12
+        loc.z += 0.06
     cam.location = _clamp_camera(job, loc)
     core.aim(cam, tuple(target))
     return target
@@ -305,10 +315,35 @@ def animate_camera_move(job, cam, total, fps, target=None):
             rate = float(params["rate"])
             phase = 2 * math.pi * rate * (frame - 1) / fps
             loc = base_loc + Vector((math.sin(phase) * amp, math.cos(phase * 1.3) * amp * 0.6, 0))
+        elif kind == "orbit":
+            # 环绕：绕目标水平转动，始终朝向目标。
+            angle = math.radians(float(params["angle"])) * t
+            rel = base_loc - base_target
+            ca, sa = math.cos(angle), math.sin(angle)
+            loc = base_target + Vector((rel.x * ca - rel.y * sa, rel.x * sa + rel.y * ca, rel.z))
+        elif kind == "crane":
+            # 升降：机位与注视点同步抬升/下降。
+            dz = float(params["height"]) * t
+            loc = base_loc + Vector((0, 0, dz))
+        elif kind == "truck":
+            # 横移：机位与注视点同向侧移（平移镜头，不改变朝向）。
+            side = forward.cross(Vector((0, 0, 1))).normalized()
+            loc = base_loc + side * float(params["distance"]) * t
         cam.location = _clamp_camera(job, loc)
         if head_z is not None:
             # push 抬头：注视点 z 从原目标抬到头顶，末端成为胸像/面部特写。
             core.aim(cam, (base_target.x, base_target.y, base_target.z + (head_z - base_target.z) * t))
+        elif kind in ("crane", "truck"):
+            # 平移类运镜：注视点跟着机位同向移动，保持构图不漂移。
+            move_target = base_target.copy()
+            if kind == "crane":
+                move_target.z += float(params["height"]) * t
+            else:
+                side = forward.cross(Vector((0, 0, 1))).normalized()
+                move_target = base_target + side * float(params["distance"]) * t
+            core.aim(cam, tuple(move_target))
+        elif kind in ("orbit", "pan"):
+            core.aim(cam, tuple(base_target))
         else:
             cam.rotation_euler = rot
         cam.keyframe_insert("location", frame=frame)

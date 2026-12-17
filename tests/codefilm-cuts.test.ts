@@ -12,11 +12,15 @@ function withCuts(cuts: Array<Record<string, unknown>>) {
 }
 
 describe("codefilm / 剪辑节奏", () => {
-  it("切点落在切片边界：硬切零时长，叠化正时长", () => {
+  it("切点落在切片边界：硬切零时长，软切正时长", () => {
     expect(checkContract(withCuts([{ atFrame: 24, kind: "hard" }])).ok).toBe(true);
     expect(checkContract(withCuts([{ atFrame: 24, kind: "dissolve", duration: 0.2 }])).ok).toBe(
       true,
     );
+    expect(checkContract(withCuts([{ atFrame: 24, kind: "fade_white", duration: 0.2 }])).ok).toBe(
+      true,
+    );
+    expect(checkContract(withCuts([{ atFrame: 24, kind: "wipe", duration: 0.3 }])).ok).toBe(true);
   });
 
   it("非边界 / 片尾 / 逆序 / 时长非法都拒绝", () => {

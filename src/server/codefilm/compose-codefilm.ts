@@ -175,7 +175,13 @@ export async function composeCodeFilm(
       if (transition.kind === "hard") {
         filters.push(`[${last}][${i + 1}:v]concat=n=2:v=1:a=0[${out}]`);
       } else {
-        const kind = transition.kind === "fade_black" ? "fadeblack" : "fade";
+        const kindMap = {
+          dissolve: "fade",
+          fade_black: "fadeblack",
+          fade_white: "fadewhite",
+          wipe: "wipeleft",
+        } as const;
+        const kind = kindMap[transition.kind];
         filters.push(
           `[${last}][${i + 1}:v]xfade=transition=${kind}:duration=${transition.duration}:offset=${transition.offset}[${out}]`,
         );
