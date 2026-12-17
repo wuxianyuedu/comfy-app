@@ -1,0 +1,127 @@
+/**
+ * JSON 面板的导入路判据：诊断与 diff 是派生读数，可以退到过渡帧；
+ * 但「确认导入」必须按输入框当前那一份文本落盘 —— 否则滞后档会把上一帧的内容
+ * 当成作者刚打完的那一份。
+ */
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { ModeContractEditorController } from "../hooks/use-mode-contract-editor";
+import { ContractJsonPanel } from "./ContractJsonPanel";
+
+afterEach(cleanup);
+
+function stub(overrides: Partial<ModeContractEditorController> = {}): ModeContractEditorController {
+  return {
+    mode: "T2I",
+    draft: null,
+    configured: [],
+    stored: [],
+    saving: false,
+    saved: false,
+    savedKind: null,
+    saveError: null,
+    resetting: false,
+    selectMode: vi.fn(),
+    setDraft: vi.fn(),
+    appendInput: vi.fn(),
+    removeInput: vi.fn(),
+    moveInput: vi.fn(),
+    moveInputTo: vi.fn(),
+    removeInputs: vi.fn(),
+    setInputsRequired: vi.fn(),
+    addCustomInput: vi.fn(),
+    renameCustomInput: vi.fn(),
+    isRequired: () => false,
+    toggleRequired: vi.fn(),
+    hasAnyRequired: true,
+    dirty: false,
+    nextReferenceImageId: null,
+    save: vi.fn(() => Promise.resolve()),
+    resetToDefault: vi.fn(() => Promise.resolve()),
+    undo: vi.fn(),
+    redo: vi.fn(),
+    canUndo: false,
+    canRedo: false,
+    lastChange: null,
+    applyToModes: vi.fn(() => Promise.resolve()),
+    resetModes: vi.fn(() => Promise.resolve()),
+    importContracts: vi.fn(() => Promise.resolve()),
+    ...overrides,
+  };
+}
+
+const box = () => screen.getByRole("textbox", { name: "待导入的 JSON" });
+const confirmButton = () => screen.getByRole("button", { name: "确认导入" });
+
+function type(value: string) {
+  fireEvent.change(box(), { target: { value } });
+}
+
+const T2I = '[{"inputs":["prompt"],"mode":"T2I"}]';
+const TWO = '[{"inputs":["prompt"],"mode":"T2I"},{"inputs":["first-frame"],"mode":"I2V"}]';
+
+/* 诊断走滞后档 ⇒ 输入后的**下一帧**才更新（真机上就是一帧，人眼看不出来）。
+ * 用例等这一帧，别把「还没追上」误读成「没生效」。 */
+describe("JSON 面板的导入路", () => {
+  it("合法数组：给出 diff 读数，点确认后把这一份交给 controller", async () => {
+    const controller = stub();
+    render(<ContractJsonPanel controller={controller} />);
+    type(TWO);
+    await waitFor(() => {
+      expect(screen.getByText(/新增模式 2/)).toBeTruthy();
+    });
+    fireEvent.click(confirmButton());
+    const imported = vi.mocked(controller.importContracts).mock.calls[0]?.[0];
+    expect(imported?.map((c) => c.mode)).toEqual(["T2I", "I2V"]);
+  });
+
+  it("改过文本后再点：导入的是最新那一份，不是上一帧的", async () => {
+    /* 滞后档的护栏，但**能力有边界**（实测过，不是套话）：happy-dom 里 `fireEvent`
+     * 的 act 会把过渡帧同步冲刷掉，所以本环境根本造不出「滞后中」那一刻 —— 把实现
+     * 退回吃 `parsed` 这条仍然全绿。它挡的是将来有人把导入改成吃**去抖 / 过渡帧**
+     * 的那一份文本（那会真的落错内容），不是证明当前实现。
+     * 手感收益（逐键重算退到过渡帧）同理不可在 jsdom 断言，不假称有测试。 */
+    const controller = stub();
+    render(<ContractJsonPanel controller={controller} />);
+    type(TWO);
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "确认导入" })).toBeTruthy();
+    });
+    type('[{"inputs":["first-frame","duration"],"mode":"I2V"}]');
+    fireEvent.click(confirmButton());
+    const imported = vi.mocked(controller.importContracts).mock.calls[0]?.[0];
+    expect(imported?.map((c) => c.mode)).toEqual(["I2V"]);
+  });
+
+  it("顶层不是数组：念出诊断，确认按钮不可用", async () => {
+    const controller = stub();
+    render(<ContractJsonPanel controller={controller} />);
+    type('{"mode":"T2I"}');
+    await waitFor(() => {
+      expect(screen.getByText(/JSON 顶层不是数组/)).toBeTruthy();
+    });
+    expect(confirmButton().hasAttribute("disabled")).toBe(true);
+    expect(controller.importContracts).not.toHaveBeenCalled();
+  });
+
+  it("不是合法 JSON：给一条整体诊断而不是崩掉面板", async () => {
+    render(<ContractJsonPanel controller={stub()} />);
+    type("[{");
+    await waitFor(() => {
+      expect(screen.getByText(/不是合法 JSON/)).toBeTruthy();
+    });
+  });
+
+  it("清空文本：诊断区整块撤掉（不去读空解析结果的字段）", async () => {
+    render(<ContractJsonPanel controller={stub()} />);
+    type(T2I);
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "确认导入" })).toBeTruthy();
+    });
+    type("");
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "确认导入" })).toBeNull();
+    });
+  });
+});
