@@ -315,6 +315,7 @@ export const stock = {
   "src/components/workshop/mode-contract/dialog/ContractImpactPanel.tsx": 1,
   "src/components/workshop/mode-contract/dialog/ContractInputCatalog.test.tsx": 1,
   "src/components/workshop/mode-contract/dialog/ContractInputCatalog.tsx": 1,
+  "src/components/workshop/mode-contract/dialog/ContractJsonPanel.test.tsx": 1,
   "src/components/workshop/mode-contract/dialog/ContractJsonPanel.tsx": 1,
   "src/components/workshop/mode-contract/dialog/ModeContractEditorView.test.tsx": 1,
   "src/components/workshop/mode-contract/dialog/ModeContractEditorView.tsx": 1,
