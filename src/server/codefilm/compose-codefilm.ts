@@ -53,7 +53,7 @@ export type ComposeCodeFilmDeps = {
   /** 生成配乐 WAV（默认起 Blender CLI 的 score.py）；code=0 视为成功。 */
   score?: (
     seconds: number,
-    preset: "dusk",
+    preset: "dusk" | "night",
     wavPath: string,
   ) => Promise<{ code: number; stderr: string }>;
 };
@@ -74,7 +74,11 @@ function defaultBlenderBin(): string {
 /** 默认配乐生成：起 Blender 无头跑 `score.py` 写 WAV；超时杀整棵进程树。 */
 function runBlenderScore(
   blenderBin: () => string,
-): (seconds: number, preset: "dusk", wavPath: string) => Promise<{ code: number; stderr: string }> {
+): (
+  seconds: number,
+  preset: "dusk" | "night",
+  wavPath: string,
+) => Promise<{ code: number; stderr: string }> {
   return (seconds, preset, wavPath) =>
     new Promise((resolve) => {
       const bin = blenderBin().trim();
