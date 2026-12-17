@@ -352,14 +352,11 @@ export function useModelTest(): ModelTestController {
     [adaptersByModel, referenceGroup, selectedCandidate, selectedModel],
   );
 
-  const selectModel = useCallback(
-    (name: string) => {
-      setSelectedModel(name);
-      /* 表单值随格走（#4080 评论 19）：切模型不丢已填参数，新格默认档由播种效应初始化。 */
-      referenceGroup.reset();
-    },
-    [referenceGroup],
-  );
+  const selectModel = useCallback((name: string) => {
+    setSelectedModel(name);
+    /* 表单值随格走（#4080 评论 19）：切模型不丢已填参数，新格默认档由播种效应初始化。 */
+    /* 参考图不清（用户口径）：对比挑选要来回切模型，选好的跟着留 —— 它跟用途 / 模式走（切用途 / 切模式才清）。 */
+  }, []);
 
   const patchValue = useCallback(
     (type: keyof ModelTestValues, value: string) => {

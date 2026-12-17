@@ -939,6 +939,30 @@ describe("useModelTest：工作流提供的图片/视频模型（ISSUE #4080 评
     expect(result.current.selectedModel).toBe("wf::wf-edit");
   });
 
+  it("切模型不清参考图（对比挑选要来回切）：回来还在", async () => {
+    /* 参考图跟用途 / 模式走，不随模型清空 —— 对比挑选要在几个模型间来回切，
+     * 选好的参考图每次都被清掉就得重选（用户实测现场）。 */
+    workflowsData = [WF_IMAGE, { ...WF_IMAGE, id: "wf-2", name: "工作流·生图B" }];
+    const { result } = renderModelTest();
+    act(() => {
+      result.current.selectModel("wf::wf-1");
+    });
+    await act(async () => {
+      await result.current.addReferenceImages([
+        new File(["fake-bytes"], "ref.png", { type: "image/png" }),
+      ]);
+    });
+    expect(result.current.referenceImages).toHaveLength(1);
+    act(() => {
+      result.current.selectModel("wf::wf-2");
+    });
+    expect(result.current.referenceImages).toHaveLength(1);
+    act(() => {
+      result.current.selectModel("wf::wf-1");
+    });
+    expect(result.current.referenceImages).toHaveLength(1);
+  });
+
   it("打开相对路径产物：传给 openExternal 的是 origin + 路径的绝对 URL（#4750）", async () => {
     /* 本地工作流产物是 /api/generated/<task>/<file>（相对路径）；openExternal 入参是
      * z.url()，直接传会 invalid_format。openResultInBrowser 必须先补 origin。 */
