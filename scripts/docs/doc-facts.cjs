@@ -69,6 +69,8 @@ const SCOPED_DOCS = [
   /* 代码成片使用与排期指南：它点名的实现落点（`src/lib/codefilm/render-budget.ts`
    * 等）、术语分组与需求编号都是会失效的引用，纳入校验才不会在文件搬走后继续成立。 */
   "docs/guides/codefilm-usage.md",
+  /* 代码成片质量评审清单：命令、脚本路径与产品/术语引用都是会失效的落点，纳入校验。 */
+  "docs/guides/codefilm-quality-review.md",
   /* 节点镜像的操作指南：它引用的四件落点（Playwright 的浏览器路径）与两条环境变量名
    * 都来自源码，漂了就会指着一个不存在的位置 —— 与 `sync-after-pull.md` 同类，纳入校验。 */
   "docs/guides/ci-node-image.md",
