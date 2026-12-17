@@ -240,3 +240,199 @@ describe("IO 预览草稿随服务端事实源重播种（#4458）", () => {
     expect(Object.keys(secondPayload)).toEqual([seedKey]);
   });
 });
+
+/**
+ * 连续输入那一档（连续输入吞字符那一单）：作者反馈「打两个 g 先出 2 个再掉 1 个」「删完又冒回来」
+ * 加上「快速输入掉帧严重」。两件事同源 —— 每击键一次 PATCH + 整表失效重拉，而重拉带回的
+ * 是**滞后一版**的服务端内容，旧规则把它当「外部变化」重播种，把刚打的字符吞掉。
+ */
+describe("IO 预览连续输入：去抖落库，且自家写回显不覆盖草稿（连续输入吞字符那一单）", () => {
+  const triggerKey = "7::widget::trigger";
+
+  /** 富化条目：STRING 控件，图内默认值 `a`。 */
+  const stringEnriched: WorkflowIOMap = {
+    ...enriched,
+    [triggerKey]: {
+      defaultValue: "a",
+      direction: "input",
+      kind: "widget",
+      label: "触发词",
+      name: "trigger",
+      nodeId: "7",
+      type: "STRING",
+    },
+  };
+  const stringStored = {
+    ...stored,
+    [triggerKey]: {
+      direction: "input",
+      kind: "widget",
+      name: "trigger",
+      nodeId: "7",
+    },
+  };
+
+  function setupTyping() {
+    const onPatchWorkflowIO = vi.fn().mockResolvedValue(undefined);
+    const view = render(
+      <WorkflowLibraryIoPanel
+        activeMode="t2i"
+        defaultMode="t2i"
+        ioSource="inApp"
+        modes={["t2i", "i2v"]}
+        onActiveModeChange={vi.fn()}
+        onModesChange={vi.fn()}
+        onPatchWorkflowIO={onPatchWorkflowIO}
+        storedIO={stringStored}
+        workflowIO={stringEnriched}
+      />,
+    );
+    return { onPatchWorkflowIO, view };
+  }
+
+  /** 把「服务端此刻的原始列」换成某一版内容（模拟重拉带回的结果）。 */
+  const storedWithDefault = (value: string) => ({
+    ...stringStored,
+    [triggerKey]: { ...stringStored[triggerKey], modeOverrides: { t2i: { defaultValue: value } } },
+  });
+
+  it("连打多个字符只在停手后发一次 PATCH", () => {
+    vi.useFakeTimers();
+    try {
+      const { onPatchWorkflowIO } = setupTyping();
+      const input = screen.getByRole("textbox", { name: /触发词/ });
+      fireEvent.change(input, { target: { value: "ab" } });
+      fireEvent.change(input, { target: { value: "abc" } });
+      expect(onPatchWorkflowIO).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(400);
+      expect(onPatchWorkflowIO).toHaveBeenCalledTimes(1);
+      const payload: unknown = onPatchWorkflowIO.mock.calls[0]![0];
+      expect(isPlainRecord(payload)).toBe(true);
+      if (!isPlainRecord(payload)) {
+        throw new Error("落库载荷不是对象");
+      }
+      const entry: unknown = payload[triggerKey];
+      expect(isPlainRecord(entry)).toBe(true);
+      if (!isPlainRecord(entry)) {
+        throw new Error("trigger 条目不是对象");
+      }
+      const overrides: unknown = entry.modeOverrides;
+      expect(isPlainRecord(overrides)).toBe(true);
+      if (!isPlainRecord(overrides)) {
+        throw new Error("modeOverrides 不是对象");
+      }
+      const t2i: unknown = overrides.t2i;
+      expect(isPlainRecord(t2i)).toBe(true);
+      if (!isPlainRecord(t2i)) {
+        throw new Error("t2i 覆盖不是对象");
+      }
+      expect(t2i.defaultValue).toBe("abc");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  /* 主案发现场：PATCH 之后重拉带回的是**上一字符**落库后的内容。旧规则按「内容变了」
+   * 重播种 ⇒ 刚打的字符被吞；现在认得出它是自家回声 ⇒ 草稿保住最新值。 */
+  it("滞后的写回显不得覆盖草稿（打进去的字符不能被吞回去）", () => {
+    vi.useFakeTimers();
+    try {
+      const { onPatchWorkflowIO, view } = setupTyping();
+      const input = screen.getByRole("textbox", { name: /触发词/ });
+      fireEvent.change(input, { target: { value: "b" } });
+      vi.advanceTimersByTime(400);
+      expect(onPatchWorkflowIO).toHaveBeenCalledTimes(1);
+      /* 继续打第二枚，然后让「上一版」的回显先到。 */
+      fireEvent.change(input, { target: { value: "bb" } });
+      view.rerender(
+        <WorkflowLibraryIoPanel
+          activeMode="t2i"
+          defaultMode="t2i"
+          ioSource="inApp"
+          modes={["t2i", "i2v"]}
+          onActiveModeChange={vi.fn()}
+          onModesChange={vi.fn()}
+          onPatchWorkflowIO={onPatchWorkflowIO}
+          storedIO={storedWithDefault("b")}
+          workflowIO={stringEnriched}
+        />,
+      );
+      expect(screen.getByRole("textbox", { name: /触发词/ })).toHaveValue("bb");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("反向那一形：删空之后旧回显不得把内容灌回来", () => {
+    vi.useFakeTimers();
+    try {
+      const { onPatchWorkflowIO, view } = setupTyping();
+      const input = screen.getByRole("textbox", { name: /触发词/ });
+      fireEvent.change(input, { target: { value: "gg" } });
+      vi.advanceTimersByTime(400);
+      fireEvent.change(input, { target: { value: "" } });
+      view.rerender(
+        <WorkflowLibraryIoPanel
+          activeMode="t2i"
+          defaultMode="t2i"
+          ioSource="inApp"
+          modes={["t2i", "i2v"]}
+          onActiveModeChange={vi.fn()}
+          onModesChange={vi.fn()}
+          onPatchWorkflowIO={onPatchWorkflowIO}
+          storedIO={storedWithDefault("gg")}
+          workflowIO={stringEnriched}
+        />,
+      );
+      expect(screen.getByRole("textbox", { name: /触发词/ })).toHaveValue("");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("卸载时把压在去抖里的最后一次编辑送出去（切走工作流不静默丢）", () => {
+    vi.useFakeTimers();
+    try {
+      const { onPatchWorkflowIO, view } = setupTyping();
+      const input = screen.getByRole("textbox", { name: /触发词/ });
+      fireEvent.change(input, { target: { value: "xyz" } });
+      expect(onPatchWorkflowIO).not.toHaveBeenCalled();
+      view.unmount();
+      expect(onPatchWorkflowIO).toHaveBeenCalledTimes(1);
+      const payload: unknown = onPatchWorkflowIO.mock.calls[0]![0];
+      expect(isPlainRecord(payload)).toBe(true);
+      if (!isPlainRecord(payload)) {
+        throw new Error("落库载荷不是对象");
+      }
+      const entry: unknown = payload[triggerKey];
+      expect(isPlainRecord(entry)).toBe(true);
+      if (!isPlainRecord(entry)) {
+        throw new Error("trigger 条目不是对象");
+      }
+      const overrides: unknown = entry.modeOverrides;
+      expect(isPlainRecord(overrides)).toBe(true);
+      if (!isPlainRecord(overrides)) {
+        throw new Error("modeOverrides 不是对象");
+      }
+      const t2i: unknown = overrides.t2i;
+      expect(isPlainRecord(t2i)).toBe(true);
+      if (!isPlainRecord(t2i)) {
+        throw new Error("t2i 覆盖不是对象");
+      }
+      expect(t2i.defaultValue).toBe("xyz");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("离散动作（显隐 / 必填）仍即时落库，不被去抖拖走", () => {
+    vi.useFakeTimers();
+    try {
+      const { onPatchWorkflowIO } = setupTyping();
+      fireEvent.click(screen.getAllByRole("button", { name: "可选" })[0]!);
+      expect(onPatchWorkflowIO).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
