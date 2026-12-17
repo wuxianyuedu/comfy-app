@@ -2224,6 +2224,14 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
   常量 + 主 hook，转出类型、导入子 hook。
 - 清账：`max-lines` 1 份。
 
+**清账进度（2026-12-17，第四十五刀：拆 `server/workshop/comfyui.ts` 697 → 三份）**：
+
+- `comfyui-settings.ts`（142 行）：设置文件层（常量 / 类型 / 判据 / memo / 口型模板）；
+  `comfyui-media.ts`（98 行）：媒体与设置写回层；`comfyui.ts`（492 行）：网络层 + 工作流/运行层，
+  转出设置层与媒体层的公开符号。
+- 清账：`max-lines` 1 份、`typescript/no-unnecessary-condition` 3 处（`getComfyView` 两处
+  `?? ""` 死兜底、媒体读取 `if (value)` 恒真分支）。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
