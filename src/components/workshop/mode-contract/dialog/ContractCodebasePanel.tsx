@@ -1,13 +1,11 @@
 "use client";
 
-// ── 开发检出专用：把当前契约「交回代码库」（ISSUE #5879）──────────────────
-// 入库的 `mode-contract-defaults.json` 运行期只读（ISSUE #5001）—— 那条纪律不改，
-// 这里也**不写文件**：只把「基线文件该有的全文」摆出来，由人复制 / 下载，随一次
-// 提交回库。正式包里没有源码可写，这一块整块不渲染。
-//
-// 为什么不是一颗「保存」按钮：让进程去写 `src/**` 是 #5001 亲手撤掉的那条路
-// （工作树会挂上与 master 不一致的基线）。生成全文 + 一句怎么提交，是同一件事
-// 不做那个副作用的版本。
+// ── 开发检出专用：把当前契约「交回代码库」──────────────────────────────
+// 基线文件跟代码走。此前这里只有「复制全文 / 下载」由人贴回 ——「进程不写 src/**」
+// 那条纪律针对的是「顺手就写」；现在补回**显式的写回按钮**，护栏与
+// 「官方预制写回」同一条（写回编排见 hooks/use-contract-defaults-write-back）：
+// 仅开发检出生效、内容相同跳过、原子写 —— 写回后改动只在本机检出生效，随一次
+// commit 回代码库。正式包没有源码可写，这一块整块不渲染。
 
 import { useMemo, useState } from "react";
 
@@ -21,6 +19,7 @@ import {
 } from "~/lib/workshop/mode-contract-export";
 import { MODE_CONTRACT_DEFAULTS_REL_PATH } from "~/lib/workshop/mode-contract-write-path";
 
+import { useContractDefaultsWriteBack } from "../hooks/use-contract-defaults-write-back";
 import type { ModeContractEditorController } from "../hooks/use-mode-contract-editor";
 
 export function ContractCodebasePanel({
@@ -42,25 +41,32 @@ export function ContractCodebasePanel({
   const changed = useMemo(() => changedAgainstDefaults(controller.stored), [controller.stored]);
   const fileName =
     MODE_CONTRACT_DEFAULTS_REL_PATH.split("/").at(-1) ?? "mode-contract-defaults.json";
+  const writeBack = useContractDefaultsWriteBack(controller.stored);
 
   return (
     <div className="flex flex-col gap-2">
-      <SectionLabel hint={`落点 ${MODE_CONTRACT_DEFAULTS_REL_PATH}（跟代码走，运行期只读）`}>
+      <SectionLabel hint={`落点 ${MODE_CONTRACT_DEFAULTS_REL_PATH}（跟代码走）`}>
         交回代码库
       </SectionLabel>
-      <p className="text-ink-soft text-xs">
-        {changed.length === 0
-          ? "本机生效值与本机代码里的基线一致 —— 没有要带回去的改动。"
-          : `本机有 ${changed.length} 条模式与代码里的基线不同：${changed
-              .map((c) => c.mode)
-              .join("、")}。`}
-      </p>
-      <p className="text-ink-soft text-2xs">
-        下面这份是基线文件该有的全文（完整基线，不是差集）。贴回{" "}
-        <code className="font-mono">{MODE_CONTRACT_DEFAULTS_REL_PATH}</code>{" "}
-        覆盖原文件，随一次提交回到代码库 —— 在此之前，改动只在这台机器上生效。
-      </p>
+      {writeBack.written ? (
+        /* 写回成功是最该说清的一句：它只落了本机检出，提交还要走人。 */
+        <p className="text-success-strong text-xs">
+          已写回本机检出（写完即生效）。改动尚未提交 —— 随一次 commit 回代码库。
+        </p>
+      ) : (
+        <p className="text-ink-soft text-xs">
+          {changed.length === 0
+            ? "本机生效值与代码里的基线一致 —— 没有要带回去的改动。"
+            : `本机有 ${changed.length} 条模式与代码里的基线不同：${changed
+                .map((c) => c.mode)
+                .join("、")}。`}
+        </p>
+      )}
+      {writeBack.error !== null && <p className="text-danger-strong text-xs">{writeBack.error}</p>}
       <div className="flex flex-wrap items-center gap-2">
+        <Button onClick={() => writeBack.write()} size="sm">
+          {writeBack.pending ? "写回中…" : "写回本机检出"}
+        </Button>
         <Button
           aria-label="复制基线文件全文"
           onClick={() => {
@@ -82,6 +88,10 @@ export function ContractCodebasePanel({
           下载 {fileName}
         </Button>
       </div>
+      <p className="text-ink-soft text-2xs">
+        写回 / 贴回的都是基线文件全文（完整基线、全部生成类模式都在，不是差集）；在此之前
+        改动只在这台机器上生效，提交仍走代码评审那条路。
+      </p>
     </div>
   );
 }
