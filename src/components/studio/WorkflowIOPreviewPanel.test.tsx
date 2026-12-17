@@ -287,9 +287,10 @@ describe("WorkflowIOPreviewPanel — seed 行取名（ISSUE #349）", () => {
     expect(seedRowLabel()).toBe("Seed");
 
     /* 点开「控件后行为」并选「递增值」——这一步把 seedMode 写进当前模式的
-     * 覆盖层，行随之按模式派生拷贝（{...entry, seedMode}）。 */
+     * 覆盖层，行随之按模式派生拷贝（{...entry, seedMode}）。chip 没带模式时
+     * 如实显示「未设定」，从这里点开。 */
     act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "固定值" }));
+      fireEvent.click(screen.getByRole("button", { name: "未设定" }));
     });
     act(() => {
       fireEvent.click(screen.getAllByText("递增值")[0]!);

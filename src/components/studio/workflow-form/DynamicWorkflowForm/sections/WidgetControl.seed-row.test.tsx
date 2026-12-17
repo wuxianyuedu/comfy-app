@@ -91,7 +91,8 @@ describe("WidgetControl · seed 行", () => {
 
   it("chip 与步进器同高（28px 刻度）", () => {
     renderWidget(seedPin());
-    const chip = screen.getByRole("button", { name: "固定值" });
+    /* 未带 seedMode 的 pin 上 chip 如实显示「未设定」（显示与下发同口径）。 */
+    const chip = screen.getByRole("button", { name: "未设定" });
     expect(chip.className).toMatch(/\bh-7\b/);
   });
 
