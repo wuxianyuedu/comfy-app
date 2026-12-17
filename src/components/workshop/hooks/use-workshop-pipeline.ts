@@ -17,6 +17,8 @@ import {
   useWorkshopDraftRestore,
   useWorkshopTaskRecovery,
 } from "./use-workshop-pipeline-effects";
+import { useWorkshopGeneration, type ShotProgressMap } from "./use-workshop-generation";
+import { useCharacterPortrait } from "./use-character-portrait";
 import { useWorkshopModelSelections } from "./use-workshop-model-selections";
 import { useWorkshopProductionSync } from "./use-workshop-production-sync";
 import {
@@ -26,10 +28,8 @@ import {
   readWorkshopDraft as readDraft,
   writeWorkshopDraft as writeDraft,
   type WorkshopDraft,
-  type WorkshopModelSelection,
-  type WorkshopModelSelections,
 } from "~/lib/workshop/draft-store";
-import { auditDraftElements, type DraftElementIssue } from "~/lib/workshop/draft-integrity";
+import { auditDraftElements } from "~/lib/workshop/draft-integrity";
 import type { Character, ProjectMeta, Scene, Shot, StyleRef } from "~/lib/workshop/types";
 import {
   buildHealthSnapshot,
@@ -39,22 +39,21 @@ import {
   stagePrereq,
   STAGE_DEFS,
   STAGE_TITLES,
-  type HealthRow,
-  type MissingItem,
-  type StageRatios,
   type StageViewContext,
   type Tab,
 } from "~/components/workshop/stage-config";
 
-import type { ExtractLogEntry } from "~/lib/workshop/extraction-log";
-import { persistGenerationLogs } from "~/lib/workshop/generation-log-client";
-import type { GenerationLogStage } from "~/lib/workshop/generation-log";
-import { useWorkshopGeneration, type ShotProgressMap } from "./use-workshop-generation";
-import {
-  useCharacterPortrait,
-  type PortraitSession,
-  type PortraitSessionActions,
-} from "./use-character-portrait";
+/* #6444 拆件：控制器 / 抽取会话类型住 `-types`、抽取 hook 住 `-extract`。
+ * 这里按原路径转出，`~/components/workshop/hooks/use-workshop-pipeline` 的导入面零改动。 */
+import { useExtractSession } from "./use-workshop-pipeline-extract";
+import type { WorkshopPipelineController } from "./use-workshop-pipeline-types";
+
+export { useExtractSession } from "./use-workshop-pipeline-extract";
+export type {
+  ExtractSession,
+  ExtractSessionActions,
+  WorkshopPipelineController,
+} from "./use-workshop-pipeline-types";
 
 /* ── 工坊草稿存储层（Phase 2：并入统一 proj_* 项目） ──
  *
@@ -91,200 +90,6 @@ export type { ShotProgressMap };
  *  提取是长耗时异步流程：切走页签只卸载 stage 组件、controller 常驻，故
  *  busy/progress/status/error/channel/执行日志统一收在 controller 层 ——
  *  提取中切页签再切回，进度与日志不丢。 */
-export type ExtractSession = {
-  busy: boolean;
-  /** 模型下拉完整选项值（tool | local::<model> | remote::<model>） */
-  channelValue: string;
-  error: string;
-  /** 结构化执行日志（输入/输出/结果/错误），跑完仍保留展示 */
-  log: Array<ExtractLogEntry>;
-  /** 模型通道的实时流式提取过程（token 累积） */
-  progress: string;
-  /** 成功 / 结果提示文案 */
-  status: string;
-};
-
-/** 提取会话更新动作：patch 更新普通字段，appendLog / resetLog 维护日志。
- *  阶段组件卸载期间后台 async 仍可调用（controller 常驻），故能跨页签续传。 */
-export type ExtractSessionActions = {
-  /** 追加一条结构化执行日志 */
-  appendLog: (entry: ExtractLogEntry) => void;
-  /** 向实时 process 追加一段文本（流式 token 累积用） */
-  appendProgress: (text: string) => void;
-  /** 合并更新普通字段（通道 / busy / status / progress / error） */
-  patch: (
-    p:
-      | Partial<Pick<ExtractSession, "channelValue" | "busy" | "status" | "progress" | "error">>
-      | ((
-          prev: ExtractSession,
-        ) => Partial<
-          Pick<ExtractSession, "channelValue" | "busy" | "status" | "progress" | "error">
-        >),
-  ) => void;
-  /** 以给定数组整体替换执行日志（新一次提取重置时用） */
-  setLog: (entries: Array<ExtractLogEntry>) => void;
-};
-
-export type WorkshopPipelineController = {
-  /* ── 所在项目（Phase 2：并入统一 proj_*，工坊不再自建多项目） ── */
-  activeProjectId: string;
-  /** 另一个检出更新了服务端内容时的显式采纳 / 忽略出口（ISSUE #5251）。 */
-  adoptServerProduction: () => void;
-  apiChannels: ApiChannelsView | null;
-  /** 取消一个进行中的本机任务（生图 / 视频通用）：调 task.cancel 后由观察
-   *  循环收到 CANCELLED 终态收尾。API 直连任务没有本机任务 id，取消不了。 */
-  cancelShotTask: (shot: Shot, target: "image" | "video") => Promise<void>;
-  // ── 提取会话（角色卡 / 分镜）：busy / progress / 日志 收归 controller ──
-  characterExtract: ExtractSession;
-  characterExtractActions: ExtractSessionActions;
-  /** 角色定妆照：生成 / 导入的进度与日志（跨页签常驻） */
-  characterPortrait: PortraitSession;
-  characterPortraitActions: PortraitSessionActions;
-  characters: Array<Character>;
-  clipDoneCount: number;
-  closeScriptEditor: () => void;
-  dismissNotice: () => void;
-  dismissServerChanged: () => void;
-
-  // ── 动作
-  generateShot: (shot: Shot) => Promise<void>;
-  // ── 交互态
-  generating: boolean;
-  /** 切到「成片」视图页签（广播 `workspace:navigate`，与 `openModelAdapters`
-   *  同一条通道）：阶段⑥导出合成清单后，把用户送到真出 MP4 的成片工坊。
-   *  成片工坊已能从活跃项目读镜头并一键成片（`createFromProject`），这条出口
-   *  就是让阶段⑥不再「导个清单就当做完」（ISSUE #2476）。 */
-  goToFilm: () => void;
-  handleApiChannelsSaved: (channels: ApiChannelsView) => void;
-  /** 六段的健康度快照（唯一一份进度账；「还差几段」由它派生）。 */
-  health: Array<HealthRow>;
-  imageDoneCount: number;
-  /** 草稿里形状不认识但已原样保留的元素（台账 F13″）：视图据此标「需要修复」。 */
-  integrity: Array<DraftElementIssue>;
-  isScriptEditorOpen: boolean;
-  markRendered: () => void;
-  // ── 数据
-  meta: ProjectMeta;
-  missing: Array<MissingItem>;
-  /** 各生成入口按「测试模型」级联选中的模型（#4834）。 */
-  modelSelections: WorkshopModelSelections;
-  /** 需要引起用户注意的失败/阻断文案（替代 alert，由视图决定怎么渲染）。 */
-  notice: string | null;
-  /** 「API 直连未配置 → 去配置」这类就近提示的出口：**切到全局的模型适配视图页签**
-   *  （广播 `workspace:navigate`，与工坊右栏「在资源库中打开」同一条通道）。
-   *  此前它是 `openApiSettings` + 一个 `apiSettingsOpen` 布尔 + 工坊内部一层弹窗 ——
-   *  同一件事现在只有页签那一个落点。 */
-  openModelAdapters: () => void;
-  openScriptEditor: () => void;
-  prereq: { go: Tab; text: string } | null;
-  progressPct: number;
-  rendered: boolean;
-  saveScriptEditor: () => void;
-  scenes: Array<Scene>;
-  scriptMarkdown: string;
-  /** 服务端被别的检出更新过 —— 视图据此显示常驻提示（ISSUE #5251）。 */
-  serverChanged: boolean;
-  /** 本机 ↔ 服务端草稿的可读差异（ISSUE #5530），采纳前给用户看。 */
-  serverChangedSummary: Array<string>;
-
-  setCharacters: React.Dispatch<React.SetStateAction<Array<Character>>>;
-  setMeta: React.Dispatch<React.SetStateAction<ProjectMeta>>;
-  /** 某个生成入口的模型选择（#4834：统一为测试模型级联的取值空间）。 */
-  setModelSelection: (key: keyof WorkshopModelSelections, next: WorkshopModelSelection) => void;
-  setScenes: React.Dispatch<React.SetStateAction<Array<Scene>>>;
-
-  setScriptMarkdown: (value: string) => void;
-  setShots: React.Dispatch<React.SetStateAction<Array<Shot>>>;
-  setTab: (tab: Tab) => void;
-  shotProgress: ShotProgressMap;
-  shots: Array<Shot>;
-
-  /** 写一条用户可见的提示（错误 / 门禁 / 未生效警告）：stage 组件内部的
-   *  降级路径（如文件导入失败）经它上屏，不在视图里自建第二条提示通道。 */
-  showNotice: (message: string) => void;
-  stageDesc: string;
-  stageIndex: number;
-  stageRatios: StageRatios;
-  stageTitle: string;
-  storyboardExtract: ExtractSession;
-  storyboardExtractActions: ExtractSessionActions;
-  styles: Array<StyleRef>;
-  // ── 阶段
-  tab: Tab;
-  /** 视频入口选定的本地工作流 id（从模型选择派生，空串 = 未选本地工作流）。
-   *  兼容读数：Agent 一键成片等旧消费方仍认工作流 id。 */
-  videoWorkflowId: string;
-  viewContext: StageViewContext;
-  /** 镜头生图入口选定的本地工作流 id（从模型选择派生，空串 = 未选本地工作流）。
-   *  兼容读数：旧消费方仍认工作流 id。 */
-  workflowId: string;
-};
-
-/** 结构化执行日志保留上限（P2：只追加不裁剪会随长流程无限增长）。 */
-const EXTRACT_LOG_MAX_ENTRIES = 2000;
-
-/** 创建一个收在 controller 的提取会话（state + 稳定动作）。
- *  在工坊控制器内调用两次（角色卡 / 分镜），动作经 useCallback 保持稳定，
- *  即使阶段组件卸载期间后台 async 仍能安全调用更新。 */
-export function useExtractSession(
-  defaultChannel: string,
-  /** 传了环节名（character / storyboard）就把每条执行日志异步落盘到
-   *  log/workshop/（fire-and-forget），刷新 / 重启后可在「历史」里回看。 */
-  stage?: GenerationLogStage,
-): [ExtractSession, ExtractSessionActions] {
-  const [session, setSession] = React.useState<ExtractSession>(() => ({
-    channelValue: defaultChannel,
-    busy: false,
-    status: "",
-    progress: "",
-    error: "",
-    log: [],
-  }));
-  const patch = React.useCallback(
-    (
-      p:
-        | Partial<Pick<ExtractSession, "channelValue" | "busy" | "status" | "progress" | "error">>
-        | ((
-            prev: ExtractSession,
-          ) => Partial<
-            Pick<ExtractSession, "channelValue" | "busy" | "status" | "progress" | "error">
-          >),
-    ) => {
-      setSession((prev) => ({
-        ...prev,
-        ...(typeof p === "function" ? p(prev) : p),
-      }));
-    },
-    [],
-  );
-  const appendProgress = React.useCallback((text: string) => {
-    setSession((prev) => ({ ...prev, progress: prev.progress + text }));
-  }, []);
-  const appendLog = React.useCallback(
-    (entry: ExtractLogEntry) => {
-      /* 结构化日志只追加不裁剪会随长流程无限增长（P2）；保留最近一段即可。 */
-      setSession((prev) => ({
-        ...prev,
-        log: [...prev.log, entry].slice(-EXTRACT_LOG_MAX_ENTRIES),
-      }));
-      if (stage) {
-        persistGenerationLogs(stage, [entry]);
-      }
-    },
-    [stage],
-  );
-  const setLog = React.useCallback((entries: Array<ExtractLogEntry>) => {
-    setSession((prev) => ({ ...prev, log: entries }));
-  }, []);
-  return [session, { patch, appendProgress, appendLog, setLog }];
-}
-
-/** 工坊管线的接管方式（ISSUE #4765）：
- *  - **自治**（不传任何项）：独立 /workshop 路由用 —— 阶段游标由工坊自己管理，
- *    挂载时按 production.progress 恢复「上次做到哪」。
- *  - **受控**（传 `controlledTab`）：项目页内嵌用 —— 六阶段已是项目页左侧列表的
- *    六个分区，游标由外层驱动；这里只负责把阶段变化上报回去，不再自行改游标
- *   （用户点明「剧本」却被恢复逻辑拽去「视频」是越权）。 */
 export type UseWorkshopPipelineOptions = {
   controlledTab?: Tab;
   onControlledTabChange?: (tab: Tab) => void;
