@@ -2201,6 +2201,13 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
   主视图按「先命名箭头、再 memo 包」保住显示名）。
 - 新文件 `QueueMonitorViewParts.tsx` 按 R1 的 PascalCase 组件约定登记进 `filename-case` 挂账。
 
+**清账进度（2026-12-17，第四十一刀：拆 `workshop/hooks/use-workshop-pipeline.ts` 719 → 三份）**：
+
+- `use-workshop-pipeline-types.ts`（150 行）：控制器与抽取会话三个纯类型叶子；
+  `use-workshop-pipeline-extract.ts`（76 行）：`EXTRACT_LOG_MAX_ENTRIES` + `useExtractSession`；
+  `use-workshop-pipeline.ts`（524 行）：存储层 + 阶段游标 + 主 hook，并转出类型与抽取 hook。
+- 清账：`max-lines` 1 份。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
