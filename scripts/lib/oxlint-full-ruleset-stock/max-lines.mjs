@@ -36,6 +36,7 @@
  * 再清 1 份，余 261 份。
  * 2026-12-16：拆 `comfyui/executor-cli.ts`（741 → 418 / 160 / 134 / 85 行）再清 1 份，
  * 余 260 份。
+ * 2026-12-17：拆 `studio/logs/log-store.ts`（748 → 374 / 300 / 134 行）再清 1 份，余 259 份。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -131,7 +132,6 @@ export const stock = {
   "src/components/studio/logs/LogPanel.tsx": 1,
   "src/components/studio/logs/log-analysis.ts": 1,
   "src/components/studio/logs/log-store.test.ts": 1,
-  "src/components/studio/logs/log-store.ts": 1,
   "src/components/studio/project-canvas/ImageGenerationPanel.tsx": 1,
   "src/components/studio/project-home/hooks/use-series-organizer.ts": 1,
   "src/components/studio/queue/QueueMonitor.test.tsx": 1,
