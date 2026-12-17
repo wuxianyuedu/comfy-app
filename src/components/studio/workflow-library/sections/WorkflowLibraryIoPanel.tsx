@@ -82,6 +82,39 @@ function asIOMap(raw: Record<string, unknown>): WorkflowIOMap {
   return out;
 }
 
+/**
+ * 落库去抖：一次连续输入只在停手后发**一**次 PATCH。
+ *
+ * 为什么必须有它（不只是省流量）：`patchWorkflowIO` 每次都会 `invalidateWorkflowCaches`
+ * ⇒ 一次击键 = 一次写 + 一次 detailFull 重富化重拉。逐字符发时，浏览器要在一帧里
+ * 排下 N 份「写 + 拉 + 重渲染」，实测打字掉帧严重；而更糟的是**回显**（见下面
+ * `recentlySent`）会拿滞后的服务端内容覆盖草稿。350ms 是「人手连续输入的最小停顿」
+ * 量级，离散动作（勾选显隐 / 必填 / seed 模式 / 恢复默认）不走这一档，仍即时落库。
+ */
+const IO_PATCH_DEBOUNCE_MS = 350;
+
+/**
+ * 键序无关的内容快照。
+ *
+ * 用来判「这条服务端回显就是我们自己刚送出去的那一份」—— 送出去的草稿与重拉回来的
+ * 原始列内容相同，但 JSON 的键序可能不同（`Object.entries` 顺序按插入走），
+ * 直接 `JSON.stringify` 比会误判成「外部变化」，于是把滞后一版的回显灌回草稿。
+ *
+ * @param {unknown} value 任意可 JSON 化的值
+ * @returns {string} 稳定快照
+ */
+function stableSnapshot(value: unknown): string {
+  return JSON.stringify(value, (_key, val: unknown) => {
+    if (!isPlainRecord(val)) {
+      return val;
+    }
+    return Object.fromEntries(Object.entries(val).sort(([a], [b]) => (a < b ? -1 : 1)));
+  });
+}
+
+/** 最近送出的内容留几枚：重拉可能带回来的是**更早**那一次写入的结果（乱序）。 */
+const RECENTLY_SENT_KEEP = 4;
+
 export function WorkflowLibraryIoPanel({
   modes,
   defaultMode,
@@ -105,11 +138,23 @@ export function WorkflowLibraryIoPanel({
    * commit → PATCH → 重拉也会经过这里（服务端保留作者编辑，重播种等价回读）。 */
   const storedIOSnapshot = useMemo(() => JSON.stringify(storedIO ?? {}), [storedIO]);
   const draftBaseRef = useRef(storedIOSnapshot);
+  /* 最近送出去的草稿内容（键序无关）。PATCH 之后必然重拉，回来的 `storedIO` 十有八九
+   * 就是自己刚写的那一份（或它前面那次）—— 那不是「外部变化」。 */
+  const recentlySentRef = useRef<Array<string>>([]);
   useEffect(() => {
     if (draftBaseRef.current === storedIOSnapshot) {
       return;
     }
     draftBaseRef.current = storedIOSnapshot;
+    /* ⚠️ 自家写回显不许重播种（丢字现场）：作者连打 `gg`，草稿已经是 `…stylegg`，
+     * 而途中某次重拉带回的是**上一字符**落库后的内容 `…styleg` —— 按旧规则这算
+     * 「内容变了 ⇒ 重播种」，于是刚打的字符被吞掉；反向删除同理（删完又冒回来）。
+     * 判据：回来的内容与最近送出的任何一份等价 ⇒ 是自己写的回声，跳过重播种。
+     * 而「口被摘除 / 重映射」那一形（外部结构性变化）内容必然不等价 ⇒ 照旧重播种。 */
+    const echo = stableSnapshot(storedIO ?? {});
+    if (recentlySentRef.current.includes(echo)) {
+      return;
+    }
     setDraft(asIOMap(storedIO));
   }, [storedIOSnapshot, storedIO]);
 
@@ -146,14 +191,71 @@ export function WorkflowLibraryIoPanel({
     [draft, effectiveMode],
   );
 
-  /* 一次编辑 = 纯变换出下一张表 → 本地草稿即时反映 → 整列落库。
-   * 三个动作共用这一条路径，不各写一份 setState + PATCH。 */
+  /* 一次编辑 = 纯变换出下一张表 → 本地草稿即时反映 → 落库。
+   * 三个动作共用这一条路径，不各写一份 setState + PATCH。
+   *
+   * 落库分两档（`immediate`）：
+   *   · **连续输入**（默认值文本 / 数值、显示名重命名）走**去抖**：停手后发一次。
+   *     逐字符发 = 每键一次 PATCH + 一次整表失效重拉，掉帧只是表象，真正咬人的是
+   *     滞后的回显把草稿覆盖回去（见上面的重播种判据）；
+   *   · **离散动作**（显隐 / 必填 / seed 模式 / 恢复默认 / 排序）即时发 —— 一次点击
+   *     就是一次意图明确的写入，去抖只会让「刚点完就切页签」时丢动作。 */
+  const draftRef = useRef(draft);
+  /* ref 不在 render 期写（react-refs 判据）：commit 里写一次，其余变化由这条 effect 追平。 */
+  useEffect(() => {
+    draftRef.current = draft;
+  }, [draft]);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const flush = useCallback(() => {
+    const payload = draftRef.current;
+    const sent = stableSnapshot(payload);
+    recentlySentRef.current = [...recentlySentRef.current.filter((s) => s !== sent), sent].slice(
+      -RECENTLY_SENT_KEEP,
+    );
+    /* 同步发起（「即时落库」的语义不能被微任务推迟），但两条失败路都要兜住：
+     * 同步抛错与 Promise 拒绝。失败本身由 `onPatchWorkflowIO` 的出口报
+     * （runAsyncAction 已经弹「更新参数配置失败」），这里只负责不变成 unhandled rejection。 */
+    try {
+      const settled = onPatchWorkflowIO(payload);
+      if (typeof settled?.catch === "function") {
+        settled.catch(() => undefined);
+      }
+    } catch {
+      // 同上：出口已经报过。
+    }
+  }, [onPatchWorkflowIO]);
+
   const commit = useCallback(
-    (next: WorkflowIOMap) => {
+    (next: WorkflowIOMap, { immediate = false }: { immediate?: boolean } = {}) => {
       setDraft(next);
-      void onPatchWorkflowIO(next);
+      draftRef.current = next;
+      if (timerRef.current !== null) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      if (immediate) {
+        flush();
+        return;
+      }
+      timerRef.current = setTimeout(() => {
+        timerRef.current = null;
+        flush();
+      }, IO_PATCH_DEBOUNCE_MS);
     },
-    [onPatchWorkflowIO],
+    [flush],
+  );
+
+  /* 卸载时把还压在去抖里的最后一次编辑送出去 —— 否则「打完字立刻切走工作流」会静默丢。 */
+  useEffect(
+    () => () => {
+      if (timerRef.current !== null) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+        flush();
+      }
+    },
+    [flush],
   );
 
   const handleFormChange = useCallback(
@@ -183,7 +285,7 @@ export function WorkflowLibraryIoPanel({
       if (effectiveMode === null || effectiveMode === "") {
         return;
       }
-      commit(withModeOverride(draft, key, effectiveMode, { visible }));
+      commit(withModeOverride(draft, key, effectiveMode, { visible }), { immediate: true });
     },
     [commit, draft, effectiveMode],
   );
@@ -193,7 +295,7 @@ export function WorkflowLibraryIoPanel({
       if (effectiveMode === null || effectiveMode === "" || draft[key]?.kind !== "widget") {
         return;
       }
-      commit(withModeOverride(draft, key, effectiveMode, { required }));
+      commit(withModeOverride(draft, key, effectiveMode, { required }), { immediate: true });
     },
     [commit, draft, effectiveMode],
   );
@@ -203,7 +305,7 @@ export function WorkflowLibraryIoPanel({
       if (effectiveMode === null || effectiveMode === "") {
         return;
       }
-      commit(withModeOverride(draft, key, effectiveMode, { seedMode }));
+      commit(withModeOverride(draft, key, effectiveMode, { seedMode }), { immediate: true });
     },
     [commit, draft, effectiveMode],
   );
@@ -219,7 +321,7 @@ export function WorkflowLibraryIoPanel({
     if (effectiveMode === null || effectiveMode === "") {
       return;
     }
-    commit(clearModeOverrides(draft, effectiveMode));
+    commit(clearModeOverrides(draft, effectiveMode), { immediate: true });
   }, [commit, draft, effectiveMode]);
 
   /* seed 模式映射：按当前模式解析（模式覆盖优先，回退条目全局）。 */
@@ -343,6 +445,7 @@ export function WorkflowLibraryIoPanel({
                       fromKeys !== undefined && fromKeys.length > 1
                         ? withIOGroupReordered(draft, fromKeys, targetKey, position)
                         : withIOReordered(draft, fromKey, targetKey, position),
+                      { immediate: true },
                     );
                   }
                 : undefined
