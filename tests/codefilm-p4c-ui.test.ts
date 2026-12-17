@@ -79,6 +79,17 @@ describe("codefilm / 合同草稿编辑", () => {
     expect(roomSpec.position).toEqual({ x: 0, y: -2, z: 1.15 });
     expect(roomSpec.lens).toBe(24);
 
+    const scored = patchContractDraft(JSON.stringify(raw), { musicRef: "dusk" });
+    const scoredDoc: unknown = JSON.parse(scored.text);
+    expect(
+      isRecord(scoredDoc) && isRecord(scoredDoc.render) ? scoredDoc.render.musicRef : null,
+    ).toBe("dusk");
+    const muted = patchContractDraft(scored.text, { musicRef: "none" });
+    const mutedDoc: unknown = JSON.parse(muted.text);
+    expect(
+      isRecord(mutedDoc) && isRecord(mutedDoc.render) ? (mutedDoc.render.musicRef ?? null) : null,
+    ).toBeNull();
+
     const inked = patchContractDraft(JSON.stringify(raw), { lineStylePreset: "manga_ink" });
     const inkedDoc: unknown = JSON.parse(inked.text);
     expect(

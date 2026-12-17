@@ -22,6 +22,8 @@ export type DraftPatch = {
   composition?: (typeof COMPOSITION_IDS)[number];
   /** 线稿样式预设（L3）：写进 render.lineStyle.presetRef。 */
   lineStylePreset?: (typeof LINE_STYLE_IDS)[number];
+  /** 程序化配乐（L3 声音）：写进 render.musicRef；`none` 删除该键（无声）。 */
+  musicRef?: "dusk" | "none";
   paletteRef?: string;
   /** 删除落在这一帧的切点。 */
   removeCutAtFrame?: number;
@@ -64,6 +66,13 @@ export function patchContractDraft(text: string, patch: DraftPatch): DraftPatchR
   if (patch.paletteRef !== undefined) {
     render.paletteRef = patch.paletteRef;
     delete render.palette;
+  }
+  if (patch.musicRef !== undefined) {
+    if (patch.musicRef === "none") {
+      delete render.musicRef;
+    } else {
+      render.musicRef = patch.musicRef;
+    }
   }
   if (patch.skyRef !== undefined) {
     render.skyRef = patch.skyRef;
