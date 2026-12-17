@@ -434,7 +434,15 @@ export function HistoryDetailModal({
                           row.value === undefined ? (
                             <span className="text-ink-fainter">未提供</span>
                           ) : (
-                            <span className="inline-flex flex-col items-start gap-1">
+                            /* 「默认值」角标与值同行、放行首：堆在值下方时行高被
+                                  相邻长值撑开会吊在半空，读起来像别的单元格的注脚。 */
+
+                            <span className="flex items-start gap-1">
+                              {row.source === "default" ? (
+                                <span className="bg-subtle text-ink-fainter text-2xs shrink-0 rounded px-1.5 py-0.5">
+                                  默认值
+                                </span>
+                              ) : null}
                               {isPromptParamRow(row.id) ? (
                                 /* 提示词定高滚动（ISSUE #4665）：长提示词不再把弹窗拉长。 */
                                 <PromptValueCell text={kvValueText(row.value)} />
@@ -444,13 +452,6 @@ export function HistoryDetailModal({
                               ) : (
                                 kvValueText(row.value)
                               )}
-                              {/* 本次没传、取的是工作流图内默认值的口（ISSUE #5041）：
-                                  标注来路，免得被误读成「本次传了这个值」。 */}
-                              {row.source === "default" ? (
-                                <span className="bg-subtle text-ink-fainter text-2xs rounded px-1.5 py-0.5">
-                                  默认值
-                                </span>
-                              ) : null}
                             </span>
                           ),
                         title: row.label,
@@ -480,9 +481,14 @@ export function HistoryDetailModal({
                             row.value === undefined ? (
                               <span className="text-ink-fainter">未提供</span>
                             ) : (
-                              <span className="inline-flex flex-col items-start gap-1">
+                              <span className="flex items-start gap-1">
+                                {row.source === "default" ? (
+                                  <span className="bg-subtle text-ink-fainter text-2xs shrink-0 rounded px-1.5 py-0.5">
+                                    默认值
+                                  </span>
+                                ) : null}
                                 {/* 提示词同样定高滚动（ISSUE #4665）：按 IO 作者
-                                    标签也能识别（`replace` 的标签是 `prompt`）。 */}
+                                   标签也能识别（`replace` 的标签是 `prompt`）。 */}
                                 {isPromptParamRow(row.id, row.name, row.label) ? (
                                   <PromptValueCell text={kvValueText(row.value)} />
                                 ) : isImageFilenameValue(row.value) ? (
@@ -491,15 +497,9 @@ export function HistoryDetailModal({
                                 ) : (
                                   kvValueText(row.value)
                                 )}
-                                {/* 没有提交值时这一行是工作流 IO 的默认值，标注出来
-                                    免得被误读成「本次传了这个值」。 */}
-                                {row.source === "default" ? (
-                                  <span className="bg-subtle text-ink-fainter text-2xs rounded px-1.5 py-0.5">
-                                    默认值
-                                  </span>
-                                ) : null}
                               </span>
                             ),
+
                           /* 悬停补上原始 pin 名：排查问题 / 对 ComfyUI 报错时
                              用的是程序名，作者改的名字对不上。 */
                           title: `${row.label}（${row.name}）`,

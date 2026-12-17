@@ -362,6 +362,15 @@ describe("HistoryDetailModal 工作流参数按 IO 端口渲染", () => {
     /* 提示词被覆盖 ⇒ 不再标「默认值」；种子仍是默认值。 */
     expect(screen.getAllByText("默认值")).toHaveLength(1);
   });
+
+  it("「默认值」角标与值同行、放在行首（不是吊在值下方的第二行）", () => {
+    renderWithIO(TASK_DETAIL_BASE);
+    const badge = screen.getAllByText("默认值")[0]!;
+    /* 角标是值单元格的第一个元素（行首），容器不再用 flex-col 堆叠 ——
+       行高被相邻长值撑开时角标吊在半空的现场就是那份堆叠排出来的。 */
+    expect(badge.parentElement?.className).not.toContain("flex-col");
+    expect(badge.parentElement?.firstElementChild).toBe(badge);
+  });
 });
 
 describe("HistoryDetailModal 模式 / 模型名 / 参考图（ISSUE #4855）", () => {
