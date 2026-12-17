@@ -135,6 +135,7 @@ function VideoField({
     return (
       <Field label={label}>
         <NumberField
+          ariaLabel={label}
           decimalPlaces={bounds.decimalPlaces}
           disabled={disabled}
           max={bounds.max}

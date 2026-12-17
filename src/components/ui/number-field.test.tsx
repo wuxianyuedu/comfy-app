@@ -38,6 +38,12 @@ function parts() {
 }
 
 describe("NumberField 刻度", () => {
+  it("数值输入框支持无可见标签时的可访问名", () => {
+    render(<NumberField ariaLabel="16:9 1K 宽度" onChange={noop} value={1280} />);
+    const { input } = parts();
+    expect(input.getAttribute("aria-label")).toBe("16:9 1K 宽度");
+  });
+
   it("输入框不允许把容器撑破（min-w-0 口径），长 seed 仍留在框内", () => {
     render(<NumberField onChange={noop} value={731_030_653_625_918} />);
     const { input } = parts();
