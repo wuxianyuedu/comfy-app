@@ -2182,6 +2182,17 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 - 清账：`max-lines`、`max-nested-callbacks` 1 处（标签 × 模式占用判断抽成 `modeClashOf`）、
   `no-unnecessary-condition` 1 处（`posMap?.[pid]` 的 `?.`）。
 
+**清账进度（2026-12-17，第三十九刀：拆 `workshop/workflow-encapsulation.ts` 725 → 四份）**：
+
+- `workflow-encapsulation-types.ts`（109 行）：形状契约（`WorkshopExposedValues` / `SizeSpecValue` /
+  `EncapsulatedInputs`）；`workflow-encapsulation-values.ts`（218 行）：对外值读写四件；
+  `workflow-encapsulation-duration.ts`（123 行）：时长口（单位判定 / 候选匹配 / 折算 / `negativeAsPositiveText`）；
+  `workflow-encapsulation.ts`（381 行）：装配入口 + 三份原样再导出。
+- 清账：`max-lines` 1 份、`typescript/no-unnecessary-condition` 1 处（时长端口名判定的 `?? ""` ——
+  外部 JSON 边界的空串兜底，按既有口径保留 + 行内理由）。
+- 测试文件 `workflow-encapsulation.test.ts`（1224 行）是**独立的一条** `max-lines` 挂账，
+  属测试件自身的存量，本轮不随拆件一并清。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
