@@ -25,9 +25,11 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 
 import { errorText } from "~/lib/error-message";
-import { atomicWriteText } from "./atomic-write.server";
+import { atomicWriteText, atomicWriteTextIfChanged } from "./atomic-write.server";
+import { isDevCheckout } from "~/lib/shell/dev-checkout.server";
 import { AsyncMutex } from "~/lib/async-mutex";
 import { upperToken } from "~/lib/upper-token";
+import { projectDefaultsJsonFile } from "./mode-contract-export";
 
 /** 覆盖文件的多个写方（保存 / 按模式还原）先进进程内互斥（ISSUE #3859）：
  *  「读基准 → 差集 → 整份写回」并发交叠时，后写者会用旧基准顶掉先写者。 */
@@ -179,6 +181,42 @@ export async function resetModeContractOverride(
     const effective = configured.find((c) => upperToken(c.mode) === code) ?? null;
     return { contracts, effective };
   });
+}
+
+/** 写回开发检出的基线文件（契约编辑器「交回代码库」面板的落盘半步）。
+ *
+ *  此前那条纪律是「项目默认运行期只读不写」：让进程顺手写 `src/**` 会在**别的
+ *  检出**上留下与代码不一致的基线（正式包根本没有源码）。这里恢复的是**显式
+ *  动作**下的写回，护栏与「官方预制写回」同一条：
+ *   ① 只在开发检出生效（检出判据 = 有启动编排器；正式包大声失败）；
+ *   ② 全文与面板「复制全文」出自**同一份纯函数**（`projectDefaultsJsonFile`，
+ *      完整基线、全部生成类模式都在），形状零漂移；
+ *   ③ 内容相同就跳过（这份文件在 `src/` 树内，每次写入都会触发 Turbopack
+ *      增量重编译）；原子写。
+ *  提交仍然走人：写完只是本机检出生效，随一次 commit 回代码库。
+ *  读取侧现读磁盘，写完即生效不必重启。 */
+export async function saveModeContractDefaults(
+  effective: ReadonlyArray<ModeContract>,
+  root: string = process.cwd(),
+): Promise<{ contracts: Array<ModeContract>; file: string; relPath: string }> {
+  if (!isDevCheckout(root)) {
+    throw new Error(
+      "写回基线只在开发检出可用（这份检出里没有 scripts/dev-launcher.mjs）——" +
+        "正式包里没有可写的源码，契约改动请留在「保存」（只落本机覆盖）。",
+    );
+  }
+  const file = path.join(/*turbopackIgnore: true*/ root, MODE_CONTRACT_DEFAULTS_REL_PATH);
+  const text = projectDefaultsJsonFile(effective);
+  try {
+    await atomicWriteTextIfChanged(file, text);
+  } catch (error) {
+    throw new Error(errorText(error, `模式契约基线写入失败（${file}）`), { cause: error });
+  }
+  return {
+    contracts: parseModeContracts(JSON.parse(text)),
+    file,
+    relPath: MODE_CONTRACT_DEFAULTS_REL_PATH,
+  };
 }
 
 /** 读本机覆盖（新落点 → 老落点，各一次；只读不搬）。
