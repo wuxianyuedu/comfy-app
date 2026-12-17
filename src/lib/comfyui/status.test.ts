@@ -31,11 +31,11 @@ vi.mock("./proc-detect", () => ({
   // 状态测试不验缓存层：commandLinesCached 透传给注入的 fetcher（即 procs.mjs 里
   // processCommandLines 的 mock）。空 pids 直接给空 Map（与真实实现「没得取就不调」一致）。
   commandLinesCached: vi.fn(
-    async (
+    (
       pids: Array<number>,
-      fetcher: (p: Array<number>) => Promise<Map<number, string>>,
+      fetcher: (p: Array<number>) => Promise<Map<number, string | null>>,
     ): Promise<Map<number, string | null>> =>
-      pids.length > 0 ? ((await fetcher(pids)) ?? new Map()) : new Map(),
+      pids.length > 0 ? fetcher(pids) : Promise.resolve(new Map<number, string | null>()),
   ),
 }));
 vi.mock("./env-python", () => ({ collectComfyPythonCandidates: vi.fn() }));

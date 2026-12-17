@@ -164,9 +164,11 @@ describe("commandLinesCached", () => {
 
   it("首次 miss 调 fetcher；同 pid 二次命中缓存、不再调", async () => {
     let calls = 0;
-    const fetcher = async (pids: Array<number>) => {
+    const fetcher = (pids: Array<number>): Promise<Map<number, string>> => {
       calls += 1;
-      return new Map(pids.map((p) => [p, `python main-${p}.py`]));
+      return Promise.resolve(
+        new Map(pids.map((p) => [p, `python main-${p}.py`] as [number, string])),
+      );
     };
     expect((await commandLinesCached([111], fetcher)).get(111)).toBe("python main-111.py");
     expect((await commandLinesCached([111], fetcher)).get(111)).toBe("python main-111.py");
@@ -175,9 +177,9 @@ describe("commandLinesCached", () => {
 
   it("fetcher 抛错时不写缓存：本次该 pid 缺席、下次仍重取", async () => {
     let calls = 0;
-    const fetcher = async () => {
+    const fetcher = (): Promise<Map<number, string>> => {
       calls += 1;
-      throw new Error("netstat/CIM 起不来");
+      return Promise.reject(new Error("netstat/CIM 起不来"));
     };
     expect((await commandLinesCached([222], fetcher)).has(222)).toBe(false);
     await commandLinesCached([222], fetcher);
@@ -186,9 +188,9 @@ describe("commandLinesCached", () => {
 
   it("读不到命令行（fetcher 无该键）→ 缓存 null，短窗内不重取", async () => {
     let calls = 0;
-    const fetcher = async () => {
+    const fetcher = (): Promise<Map<number, string>> => {
       calls += 1;
-      return new Map<number, string>();
+      return Promise.resolve(new Map<number, string>());
     };
     await commandLinesCached([333], fetcher);
     expect((await commandLinesCached([333], fetcher)).get(333)).toBeNull();
@@ -197,9 +199,9 @@ describe("commandLinesCached", () => {
 
   it("只重取缓存里缺的 pid：已知命中 + 新 pid 混合时 fetcher 只收到新 pid", async () => {
     const seen: Array<Array<number>> = [];
-    const fetcher = async (pids: Array<number>) => {
+    const fetcher = (pids: Array<number>): Promise<Map<number, string>> => {
       seen.push(pids);
-      return new Map(pids.map((p) => [p, `c${p}`]));
+      return Promise.resolve(new Map(pids.map((p) => [p, `c${p}`] as [number, string])));
     };
     await commandLinesCached([1], fetcher);
     await commandLinesCached([1, 2], fetcher);
@@ -208,9 +210,9 @@ describe("commandLinesCached", () => {
 
   it("resetCommandLineCacheForTests 后同 pid 重新取", async () => {
     let calls = 0;
-    const fetcher = async (pids: Array<number>) => {
+    const fetcher = (pids: Array<number>): Promise<Map<number, string>> => {
       calls += 1;
-      return new Map(pids.map((p) => [p, "x"]));
+      return Promise.resolve(new Map(pids.map((p) => [p, "x"] as [number, string])));
     };
     await commandLinesCached([9], fetcher);
     resetCommandLineCacheForTests();

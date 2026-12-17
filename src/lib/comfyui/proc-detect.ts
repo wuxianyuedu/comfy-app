@@ -385,9 +385,15 @@ type CommandLineCacheEntry = { at: number; commandLine: string | null };
 
 function commandLineCache(): Map<number, CommandLineCacheEntry> {
   const store = globalThis as typeof globalThis & {
-    __comfyAppCommandLineCache?: Map<number, CommandLineCacheEntry>;
+    comfyAppCommandLineCache?: Map<number, CommandLineCacheEntry>;
   };
-  return (store.__comfyAppCommandLineCache ??= new Map());
+  const existing = store.comfyAppCommandLineCache;
+  if (existing !== undefined) {
+    return existing;
+  }
+  const created = new Map<number, CommandLineCacheEntry>();
+  store.comfyAppCommandLineCache = created;
+  return created;
 }
 
 /** 取一批 PID 的命令行（命中缓存者不重付 CIM）。
