@@ -20,6 +20,8 @@
  * `workflowPreviewBody` 的 `value?.trim() ?? ""`）。
  * 2026-12-17：拆 `server/api/routers/workflow-mutations.ts` 时清掉 1 处（`posMap?.[pid]` ——
  * 该表已由 `isPositionMap` 收窄成 `Record<string, [number, number]>`，索引处的 `?.` 是死的）。
+ * 2026-12-17：拆 `workshop/workflow-encapsulation.ts` 四份时清掉 1 处（时长端口名判定里的
+ * `?? ""` —— 按既有口径保留为外部 JSON 边界的空串兜底，加行内理由）。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -111,7 +113,6 @@ export const stock = {
   "src/lib/workshop/script-parser.ts": 1,
   "src/lib/workshop/storyboard-export.ts": 4,
   "src/lib/workshop/storyboard-field-warnings.test.ts": 1,
-  "src/lib/workshop/workflow-encapsulation.ts": 1,
   "src/lib/workshop/workflow-run.server.ts": 2,
   "src/server/agent/run-images.ts": 2,
   "src/server/api/routers/character-library.ts": 5,
