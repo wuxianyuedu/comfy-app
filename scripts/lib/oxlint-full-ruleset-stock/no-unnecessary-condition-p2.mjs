@@ -18,6 +18,8 @@
  * 2026-12-16：拆 `workshop/model-test-config.ts` 三份时清掉 3 处（`entry.types[0]` 被读成
  * 「一定有值」⇒ 换 `.at(0)` 让两处守卫成真分支；`carried` 里已含的重复判断；
  * `workflowPreviewBody` 的 `value?.trim() ?? ""`）。
+ * 2026-12-17：拆 `server/api/routers/workflow-mutations.ts` 时清掉 1 处（`posMap?.[pid]` ——
+ * 该表已由 `isPositionMap` 收窄成 `Record<string, [number, number]>`，索引处的 `?.` 是死的）。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -121,7 +123,6 @@ export const stock = {
   "src/server/api/routers/workflow-diff.test.ts": 2,
   "src/server/api/routers/workflow-list.ts": 6,
   "src/server/api/routers/workflow-model.test.ts": 1,
-  "src/server/api/routers/workflow-mutations.ts": 1,
   "src/server/api/trpc.ts": 1,
   "src/server/db.ts": 1,
   "src/server/db/schema-common.ts": 2,
