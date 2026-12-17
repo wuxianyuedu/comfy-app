@@ -282,10 +282,10 @@ export function useModelTest(): ModelTestController {
   /* 工作流库「测试」的落位（#6358）收在 useWorkflowLocate。 */
   const workflowTarget = useWorkflowLocate(allCandidates, workflowsReady);
 
-  /* 历史「重试」预填（#4841）收在 useModelTestReprint；这里只接线。 */
   const { reprintPrefill, dropReprintPrefill, applyReprintPrefill } = useModelTestReprint({
     candidates,
     fallbackLocate: workflowTarget.fallbackLocate,
+    mode,
     referenceGroup,
     selectedModel,
     setKindState,
