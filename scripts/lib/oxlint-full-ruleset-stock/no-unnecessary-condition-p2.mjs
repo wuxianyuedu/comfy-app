@@ -20,6 +20,9 @@
  * `workflowPreviewBody` 的 `value?.trim() ?? ""`）。
  * 2026-12-17：拆 `server/api/routers/workflow-mutations.ts` 时清掉 1 处（`posMap?.[pid]` ——
  * 该表已由 `isPositionMap` 收窄成 `Record<string, [number, number]>`，索引处的 `?.` 是死的）。
+ * 2026-12-17：拆 `server/api/routers/character-library.ts` 三份时清掉 5 处（历史投影里
+ * `task.prompt/status/workflowName ?? null` 三处死兜底、对账里 `task.images?.length ?? 0` 的
+ * 可选链与兜底各一处 —— `task` 是仓储读出的强类型行）。
  * 2026-12-17：拆 `workshop/workflow-encapsulation.ts` 四份时清掉 1 处（时长端口名判定里的
  * `?? ""` —— 按既有口径保留为外部 JSON 边界的空串兜底，加行内理由）。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
@@ -115,7 +118,6 @@ export const stock = {
   "src/lib/workshop/storyboard-field-warnings.test.ts": 1,
   "src/lib/workshop/workflow-run.server.ts": 2,
   "src/server/agent/run-images.ts": 2,
-  "src/server/api/routers/character-library.ts": 5,
   "src/server/api/routers/film.test.ts": 1,
   "src/server/api/routers/llm.test.ts": 1,
   "src/server/api/routers/project.test.ts": 2,

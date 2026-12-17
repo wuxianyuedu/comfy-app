@@ -2208,6 +2208,15 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
   `use-workshop-pipeline.ts`（524 行）：存储层 + 阶段游标 + 主 hook，并转出类型与抽取 hook。
 - 清账：`max-lines` 1 份。
 
+**清账进度（2026-12-17，第四十三刀：拆 `server/api/routers/character-library.ts` 716 → 三份）**：
+
+- `character-library-helpers.ts`（156 行）：共用件（上限常量 / 归一 / 状态 schema / 探针 /
+  `enqueueCharacters`）；`character-library-generation.ts`（253 行）：生成与对账 procedure
+  （导出为 `characterLibraryGenerationProcedures`）；`character-library.ts`（342 行）：查询与
+  增删改 procedure + 主 router（用 `...` 展开合并生成段）。
+- 清账：`max-lines` 1 份、`typescript/no-unnecessary-condition` 5 处（历史投影三处
+  `?? null` 死兜底、对账一处 `images?.length ?? 0` 的可选链与兜底）。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
