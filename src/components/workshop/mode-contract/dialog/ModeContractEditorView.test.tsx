@@ -2,7 +2,8 @@
  * `ModeContractEditorView` 的**布局判据**（ISSUE #1870）：形态改坏不会让功能断言变红，故判据落在结构事实上 —— ① 两栏都在（左栏 `role="radiogroup"` 导航、
  * 右栏编辑区，各自独立滚动）；② 右栏跟着选中走，未选给空态文案。不锁样式类。折叠的判据在 `ModeContractModeNav.test.tsx`，这一层不感知它，不重复记两处的账。
  */
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render as rtlRender, screen } from "@testing-library/react";
 import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -12,6 +13,21 @@ import { AppRuntimeProvider, useReportAppRuntime } from "~/components/studio/App
 
 import type { ModeContractEditorController } from "../hooks/use-mode-contract-editor";
 import { ModeContractEditorView } from "./ModeContractEditorView";
+
+/* 「交回代码库」面板（开发检出那一块）里挂着 tRPC 的写回 mutation ⇒ 渲染要
+ * 在 Provider 里。真实应用根上永远有这两层，测试环境给的是同一形状的壳。 */
+vi.mock("~/trpc/react", () => ({
+  useTRPC: () => ({
+    llm: {
+      modeContractDefaultsSave: {
+        mutationOptions: () => ({ mutationFn: () => Promise.resolve({}) }),
+      },
+    },
+  }),
+}));
+const testClient = new QueryClient();
+const render = (ui: React.ReactElement) =>
+  rtlRender(<QueryClientProvider client={testClient}>{ui}</QueryClientProvider>);
 
 afterEach(cleanup);
 
