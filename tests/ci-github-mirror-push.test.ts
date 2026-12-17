@@ -565,6 +565,34 @@ describe("纯函数", () => {
     },
   );
 
+  it("explainRemoteProbeFailure：GH008（引用缺失 LFS 对象）自成一族，不许把人指去查 ruleset", () => {
+    /* 现场原话（镜像格实际拒推那一次）：`remote rejected … (pre-receive hook declined)` 是
+     * 外壳，真正的原因是它上面那几行 GH008。照第四支念会让人去查 ruleset —— 那里什么都没有。 */
+    const gh008 = [
+      "remote: error: GH008: Your push referenced at least 2 unknown Git LFS objects:",
+      "remote:     624d0d554bc205bbdc33e22a68a2c3c20edebb3e573011ead8878a65e5329b23",
+      "remote:     12c2b97e95e700783a6a550dc0eee2d7880aeedccef9ae67bc4c5a2f0f2631a2",
+      "remote: Try to push them with 'git lfs push --all'.",
+      "remote: pre-receive hook declined",
+      " ! [remote rejected]       HEAD -> cnb-pr-6854 (pre-receive hook declined)",
+    ].join("\n");
+    const readout = explainRemoteProbeFailure(gh008);
+    expect(readout).toContain("GH008");
+    expect(readout).toContain("LFS");
+    expect(readout).toContain("git lfs push");
+    expect(readout).toContain("2 个");
+    expect(readout).toContain("624d0d554bc205bbdc33e22a68a2c3c20edebb3e573011ead8878a65e5329b23");
+    /* 下一动作是 LFS，不是 ruleset / 分支保护。 */
+    expect(readout).not.toContain("ruleset");
+    expect(readout).not.toContain("cnb-pr-*");
+    /* 反控制：没有 GH008 那一行的那一形仍走 ruleset 那一支（两支不互相吞）。 */
+    expect(
+      explainRemoteProbeFailure(
+        " ! [remote rejected] HEAD -> cnb-pr-5537 (pre-receive hook declined)",
+      ),
+    ).toContain("ruleset");
+  });
+
   it("explainRemoteProbeFailure：没有括号原因词也不退回三选一", () => {
     const readout = explainRemoteProbeFailure(" ! [remote rejected] HEAD -> cnb-pr-5537");
     expect(readout).toContain("这一条 ref 被拒");
@@ -1253,6 +1281,9 @@ describe("runMirror（git 与 fetch 全假件）", () => {
     const lfsLists: Array<Array<string>> = [];
     const titleCalls: Array<Array<string>> = [];
     const calls: Array<{ bodyText: string; init: RequestInit; url: string }> = [];
+    /* git 写动作的先后次序（`lfs` / `push`）：LFS 必须排在 refs 之前，否则 GitHub 的
+     * pre-receive 会以 GH008（引用缺失 LFS 对象）把这一推拒掉。 */
+    const writeOrder: Array<string> = [];
     const heard: Array<string> = [];
     const sleeps: Array<number> = [];
     let remoteCalls = 0;
@@ -1307,6 +1338,7 @@ describe("runMirror（git 与 fetch 全假件）", () => {
       /* LFS 那一跳（`lfs push`）参数表里也有 "push"，必须先于内容推送分流，各记各的账。 */
       if (args.includes("lfs")) {
         lfsPushes.push(args);
+        writeOrder.push("lfs");
         const lfsHead = lfsSeq?.shift();
         if (lfsHead) {
           return { code: lfsHead.code, stdout: lfsHead.stdout ?? "", stderr: lfsHead.stderr ?? "" };
@@ -1323,6 +1355,7 @@ describe("runMirror（git 与 fetch 全假件）", () => {
       /* 推送那一条现在带 `-c core.hooksPath=`（文件头第 6 条）⇒ 子命令不在第 0 位。 */
       if (args.includes("push")) {
         pushes.push(args);
+        writeOrder.push("push");
         const head = pushSeq?.shift();
         if (head) {
           return { code: head.code, stdout: head.stdout ?? "", stderr: head.stderr ?? "" };
@@ -1412,6 +1445,7 @@ describe("runMirror（git 与 fetch 全假件）", () => {
       heard,
       sleeps,
       written,
+      writeOrder,
       titleCalls,
       remoteCalls: () => remoteCalls,
     };
@@ -1460,6 +1494,48 @@ describe("runMirror（git 与 fetch 全假件）", () => {
     /* 收尾必拆：带凭据的 remote 配置不许留给同一工作区的下一段。 */
     expect(remoteConfigCalls.at(-1)).toEqual(["remote", "remove", MIRROR_REMOTE_NAME]);
     expect(heard.some((l) => l.includes("LFS 推送：通"))).toBe(true);
+  });
+
+  it("写动作顺序：LFS 对象先于 refs 推送（GH008 会把引用缺失 LFS 对象的那一推拒掉）", async () => {
+    const { io, writeOrder, heard } = harness();
+    const code = await runMirror(io);
+    expect(code).toBe(CODE.OK);
+    expect(writeOrder).toEqual(["lfs", "push"]);
+    /* 读数的可读性：计划行与两跳各自念出先后，读的人不必猜。 */
+    const all = heard.join("\n");
+    expect(all).toContain("LFS 增量推送 → 推 refs");
+    expect(all).toContain("LFS 对象回读：");
+    expect(all).toContain("推送后回读：");
+  });
+
+  it("LFS 先行那一跳失败 ⇒ refs 一拍都不发（推了也只会在 pre-receive 被拒）", async () => {
+    const { io, pushes, lfsPushes, calls, heard } = harness({
+      lfsCode: 1,
+      lfsStderr: "batch request: exit status 1",
+    });
+    const code = await runMirror(io);
+    expect(code).toBe(CODE.FAIL);
+    expect(lfsPushes.length).toBeGreaterThan(0);
+    expect(pushes).toHaveLength(0);
+    expect(calls).toHaveLength(0);
+    const all = heard.join("\n");
+    expect(all).toContain("不推 refs、不派发");
+    expect(all).toContain("没跑（LFS 先行，还没到这一跳）");
+  });
+
+  it("LFS 对象核对没通过 ⇒ 同样拦住 refs 与派发（对象没到齐照样被 GH008 拒）", async () => {
+    const { io, pushes, calls, heard, written } = harness({
+      fetchThrows: true,
+      lfsJsonStdout: JSON.stringify({ files: [{ oid: "a".repeat(64), size: 1 }] }),
+    });
+    const code = await runMirror(io);
+    expect(code).toBe(CODE.NO_FACT);
+    expect(pushes).toHaveLength(0);
+    /* 核对那一跳发过 batch 请求（失败），但一次 dispatches 都没有。 */
+    expect(calls.filter((c) => c.url.includes("/dispatches"))).toHaveLength(0);
+    expect(heard.join("\n")).toContain("LFS=败（类别：LFS 核对没通过）");
+    expect(dispatchedState(written)).toMatchObject({ dispatched: false });
+    expect(dispatchedState(written).reason).toContain("refs 没推");
   });
 
   it("派发 payload 带上 PR 标题；run 标题读数同口径（PR #号 · 标题 · sha）", async () => {
@@ -1527,8 +1603,9 @@ describe("runMirror（git 与 fetch 全假件）", () => {
     expect(code).toBe(CODE.FAIL);
     /* 派发没发生这件事要留给回读格（#3148）：它据此一秒不轮询，而不是空转 45m。 */
     expect(dispatchedState(written)).toMatchObject({ dispatched: false });
-    /* refs 推送照发（它在前一跳已成功），但派发一次都不许发。 */
-    expect(pushes).toHaveLength(1);
+    /* LFS 是**先行**那一跳：它挂了 ⇒ refs 一拍都不发（推了也只会在 GitHub 的 pre-receive
+     * 被 GH008 拒掉），派发更不许发。 */
+    expect(pushes).toHaveLength(0);
     expect(lfsPushes).toHaveLength(1);
     expect(calls).toHaveLength(0);
     const all = heard.join("\n");
@@ -2110,7 +2187,9 @@ describe("runMirror（git 与 fetch 全假件）", () => {
       ...base.io,
       now: () => t,
       runGit: (args: Array<string>, opts?: { timeout?: number }) => {
-        if (args.includes("push")) {
+        /* 只数**内容推送**那一跳：`git lfs push` 的参数表里也有 "push"，而它排在前面
+         * 且不带 timeout 注入（它自己那份预算由 pushLfsObjects 管）。 */
+        if (args.includes("push") && !args.includes("lfs")) {
           pushOpts.push(opts);
         }
         return base.io.runGit(args);
@@ -2625,6 +2704,8 @@ describe("runMasterMirror（推送 + 回读，没有派发那一跳）", () => {
   ) {
     const pushes: Array<Array<string>> = [];
     const lfsPushes: Array<Array<string>> = [];
+    /* 写动作先后（`lfs` / `push`）：与 PR 档同一顺序 —— LFS 先行。 */
+    const writeOrder: Array<string> = [];
     const heard: Array<string> = [];
     const sleeps: Array<number> = [];
     let remoteCalls = 0;
@@ -2656,6 +2737,7 @@ describe("runMasterMirror（推送 + 回读，没有派发那一跳）", () => {
       /* 与 runMirror 的 harness 同一分流：lfs push 先于内容 push 判，各记各的账。 */
       if (args.includes("lfs")) {
         lfsPushes.push(args);
+        writeOrder.push("lfs");
         if ((opts.lfsCode ?? 0) !== 0) {
           return { code: opts.lfsCode ?? 1, stdout: "", stderr: opts.lfsStderr ?? "" };
         }
@@ -2663,6 +2745,7 @@ describe("runMasterMirror（推送 + 回读，没有派发那一跳）", () => {
       }
       if (args.includes("push")) {
         pushes.push(args);
+        writeOrder.push("push");
         const head = pushSeq?.shift();
         if (head) {
           return { code: head.code, stdout: head.stdout ?? "", stderr: head.stderr ?? "" };
@@ -2702,7 +2785,7 @@ describe("runMasterMirror（推送 + 回读，没有派发那一跳）", () => {
         return Promise.resolve();
       },
     };
-    return { heard, io, pushes, lfsPushes, sleeps, remoteCalls: () => remoteCalls };
+    return { heard, io, pushes, lfsPushes, sleeps, writeOrder, remoteCalls: () => remoteCalls };
   }
 
   it("LFS 核对失败 ⇒ 小结也念核对回话，不落到「其他 / git-lfs 原话」（ISSUE #3413 同批）", async () => {
@@ -3028,7 +3111,9 @@ describe("runMasterMirror（推送 + 回读，没有派发那一跳）", () => {
       ...base.io,
       now: () => t,
       runGit: (args: Array<string>, opts?: { timeout?: number }) => {
-        if (args.includes("push")) {
+        /* 只数**内容推送**那一跳：`git lfs push` 的参数表里也有 "push"，而它排在前面
+         * 且不带 timeout 注入（它自己那份预算由 pushLfsObjects 管）。 */
+        if (args.includes("push") && !args.includes("lfs")) {
           pushOpts.push(opts);
         }
         return base.io.runGit(args);
@@ -3040,9 +3125,9 @@ describe("runMasterMirror（推送 + 回读，没有派发那一跳）", () => {
     };
     const code = await runMasterMirror(io);
     expect(code).toBe(CODE.NO_FACT);
-    /* 推送没通 ⇒ master 这一档也不跑 LFS。 */
+    /* LFS 先行（与 PR 档同一顺序）：它先跑通，refs 那一跳再按重试阶梯吃满。 */
     expect(base.pushes).toHaveLength(PUSH_MAX_ATTEMPTS);
-    expect(base.lfsPushes).toHaveLength(0);
+    expect(base.lfsPushes).toHaveLength(1);
     /* 与 PR 档同一组读数：首刀不裁、重试刀裁到「剩余预算与单跳上限的较小者」
      * （#3914 起预算 480s，首次退避后的剩余量 475s 已超单跳上限 ⇒ 照吃 240s）。
      * 把 master 档推送的 `budgetMs: wireBudget()` 摘掉，这几条就会红。 */
@@ -3201,6 +3286,11 @@ describe("once 档：四跳各只试一次，失败了也不重试（ISSUE #3346
 `,
           stderr: "",
         };
+      }
+      /* `lfs ls-files --json` 是推送后的对象核对清单：不是一次 `lfs push`，别记进 lfsPushes
+       * （缺省清单为空 ⇒ 不发 batch 请求）。 */
+      if (args.includes("ls-files")) {
+        return { code: 0, stdout: JSON.stringify({ files: [] }), stderr: "" };
       }
       if (args.includes("lfs")) {
         lfsPushes.push(args);

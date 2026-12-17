@@ -77,6 +77,13 @@ describe("classifyMirrorText：七类形状各有下一动作，不许念成同�
     );
     expect(push.shape).toBe("push-failed");
     expect(push.evidence).toContain("推送失败");
+    /* 现行话术是「推送本身没通」（推送分支改写过一次）：同一种红，两种原话都得认出来，
+     * 认不出就被记成 unreadable（「正文取不到」），把红读成了没读数。 */
+    const current = classifyMirrorText(
+      "[mirror] 推送本身没通（exit 1）：推得进仓库、但这一条 ref 被拒（remote rejected）",
+    );
+    expect(current.shape).toBe("push-failed");
+    expect(current.evidence).toContain("推送本身没通");
     expect(classifyMirrorText("[mirror] 派发被拒：HTTP 404").shape).toBe("dispatch-rejected");
     expect(classifyMirrorText("[mirror] 没跑起来的原因：`GITHUB_MIRROR_TOKEN` 未配置").shape).toBe(
       "missing-prereq",
