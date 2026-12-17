@@ -361,7 +361,12 @@ export const CodeFilmWorkspace = () => {
               </div>
 
               <div className="flex min-w-0 flex-col gap-3">
-                <AssetPalette onPatch={c.applyPatch} />
+                <AssetPalette
+                  musicRef={
+                    parsed?.success === true ? (parsed.data.render?.musicRef ?? null) : null
+                  }
+                  onPatch={c.applyPatch}
+                />
                 <section className="border-border-subtle rounded-xl border p-3">
                   <h3 className="text-ink text-sm font-medium">成片</h3>
                   {c.preview !== null && (
