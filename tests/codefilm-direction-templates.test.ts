@@ -7,8 +7,11 @@ import { starterCodeFilmContractRaw } from "~/lib/codefilm/starter-contract";
 describe("codefilm / 演出模板第二批", () => {
   it("新增运镜与构图 id 可通过合同与 QA", () => {
     const raw = starterCodeFilmContractRaw();
-    const shot0 = raw.shots[0]!;
-    const shot1 = raw.shots[1]!;
+    const shot0 = raw.shots[0];
+    const shot1 = raw.shots[1];
+    if (!shot0 || !shot1) {
+      throw new Error("starter contract missing shots");
+    }
     const cam0 = shot0.cameraSpec ?? {};
     const cam1 = shot1.cameraSpec ?? {};
     raw.shots[0] = {
@@ -34,7 +37,10 @@ describe("codefilm / 演出模板第二批", () => {
 
   it("未知运镜/构图 id 被拒绝", () => {
     const raw = starterCodeFilmContractRaw();
-    const shot0 = raw.shots[0]!;
+    const shot0 = raw.shots[0];
+    if (!shot0) {
+      throw new Error("starter contract missing shot");
+    }
     const cam0 = shot0.cameraSpec ?? {};
     raw.shots[0] = {
       ...shot0,
@@ -43,7 +49,10 @@ describe("codefilm / 演出模板第二批", () => {
     expect(() => codeFilmContractSchema.parse(raw)).toThrow();
 
     const raw2 = starterCodeFilmContractRaw();
-    const s0 = raw2.shots[0]!;
+    const s0 = raw2.shots[0];
+    if (!s0) {
+      throw new Error("starter contract missing shot");
+    }
     const cam2 = s0.cameraSpec ?? {};
     raw2.shots[0] = {
       ...s0,
