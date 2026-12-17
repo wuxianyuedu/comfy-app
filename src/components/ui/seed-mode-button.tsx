@@ -6,7 +6,7 @@ import { ChevronDown } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
 import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover";
-import type { SeedMode } from "~/lib/workflow/seed-mode";
+import { isSeedMode, type SeedMode } from "~/lib/workflow/seed-mode";
 
 /** seed 模式 —— ComfyUI `control_after_generate` 的映射。取值域是
  *  `~/lib/workflow/seed-mode` 的 `SeedMode`（唯一出处），这里只补中文标签
@@ -137,10 +137,13 @@ export function SeedModeButton({
   onPick: (m: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  /* 「当前模式」单一口径：缺省按触发器回退档「固定值」，标签与面板选中态都用它，
-   * 否则会出现「chip 显示固定值、面板里无一项选中」（#6594）。 */
-  const effectiveMode = mode ?? "fixed";
-  const current = SEED_MODES.find((item) => item.value === effectiveMode)?.label ?? "固定值";
+  /* 「当前模式」单一口径：没选过就**如实显示「未设定」**。显示必须与下发同一口径 ——
+   * 下发侧（workflow-model-test 的四态覆盖）对未设定的处理是「不覆盖，按工作流模板
+   * 自带的 control_after_generate 原样下发」。此前缺省档回退成「固定值」来换面板
+   * 选中态一致，但那让 chip 承诺了一个不会下发的模式：作者看到「固定值」、请求里
+   * 却是模板的 randomize，正是这份错位报出来的。面板里无选中项 = 未设定，同样一致。 */
+  const currentSeedMode: SeedMode | undefined = isSeedMode(mode) ? mode : undefined;
+  const current = seedModeLabel(currentSeedMode);
 
   return (
     <Popover onOpenChange={setOpen} open={open}>
@@ -180,7 +183,7 @@ export function SeedModeButton({
         </div>
         <div className="mt-2.5 flex flex-col gap-1">
           {SEED_MODES.map((item) => {
-            const selected = item.value === effectiveMode;
+            const selected = item.value === currentSeedMode;
             return (
               <Button
                 aria-selected={selected}
