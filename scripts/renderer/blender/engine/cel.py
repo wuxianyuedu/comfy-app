@@ -259,26 +259,7 @@ def cel_material(name, base, shadow=None, deep=None, t_lit=0.50, t_deep=0.20, so
     # 8) 折面 ID（给合成器描线用）：世界法线编码成颜色，法线不同的面颜色就不同；
     #    再按对象随机值各加一点偏移，相邻物体同一朝向的面之间也能分出一条线
     if facet is not None:
-        geo_n = nd(nt, "ShaderNodeNewGeometry", (-1100, -1000))
-        # 法线占 ±0.3、对象随机值占 0.3~0.7：相加落在 0~1 之内不被钳住（钳住会丢区分度）。
-        # 两个物体间的色差 ≈ 0.7·|Δ随机值|（平均 0.23），折痕 30° 约 0.16，都高于默认阈值
-        half = nd(nt, "ShaderNodeVectorMath", (-900, -1000), operation="SCALE")
-        put(half, 0, (geo_n, "Normal"))
-        put(half, "Scale", 0.3)
-        rnd = nd(nt, "ShaderNodeCombineXYZ", (-1100, -1200))
-        ob_info = nd(nt, "ShaderNodeObjectInfo", (-1300, -1200))
-        for ch in range(3):
-            feed(nt, ob_info, "Random", rnd, ch)
-        jitter = nd(nt, "ShaderNodeVectorMath", (-700, -1200), operation="MULTIPLY_ADD")
-        put(jitter, 0, (rnd, "Vector"))
-        put(jitter, 1, (0.4, 0.4, 0.4))
-        put(jitter, 2, (0.3, 0.3, 0.3))
-        shifted = nd(nt, "ShaderNodeVectorMath", (-500, -1000), operation="ADD")
-        put(shifted, 0, (half, "Vector"))
-        put(shifted, 1, (jitter, "Vector"))
-        aov = nd(nt, "ShaderNodeOutputAOV", (1900, -900))
-        aov.aov_name = facet
-        feed(nt, shifted, "Vector", aov, "Color")
+        attach_facet_aov(nt, facet)
 
     emi = emission(nt, tone_out, 1.0, (1120, 60))
     surf = (emi, "Emission")
@@ -479,6 +460,37 @@ def key_look(ctl, frame, lit=None, shadow=None, deep=None, fade=None, mode="CONS
         core.key_socket(ctl["fade"], frame, value=color(fade))
     set_interp(tree, frame, mode)
     return ctl
+
+def attach_facet_aov(nt, aov_name=None):
+    """给任意材质节点树补折面 AOV 输出（供合成器描线）。
+
+    这是通用函数：程序化 cel_material 与导入的 VRM/MToon 材质都走这里，
+    避免两份实现漂移。
+    """
+    name = FACET_AOV if aov_name is None else aov_name
+    ensure_facet_aov()
+    geo_n = nd(nt, "ShaderNodeNewGeometry", (-1100, -1000))
+    # 法线占 ±0.3、对象随机值占 0.3~0.7：相加落在 0~1 之内不被钳住（钳住会丢区分度）。
+    # 两个物体间的色差 ≈ 0.7·|Δ随机值|（平均 0.23），折痕 30° 约 0.16，都高于默认阈值
+    half = nd(nt, "ShaderNodeVectorMath", (-900, -1000), operation="SCALE")
+    put(half, 0, (geo_n, "Normal"))
+    put(half, "Scale", 0.3)
+    rnd = nd(nt, "ShaderNodeCombineXYZ", (-1100, -1200))
+    ob_info = nd(nt, "ShaderNodeObjectInfo", (-1300, -1200))
+    for ch in range(3):
+        feed(nt, ob_info, "Random", rnd, ch)
+    jitter = nd(nt, "ShaderNodeVectorMath", (-700, -1200), operation="MULTIPLY_ADD")
+    put(jitter, 0, (rnd, "Vector"))
+    put(jitter, 1, (0.4, 0.4, 0.4))
+    put(jitter, 2, (0.3, 0.3, 0.3))
+    shifted = nd(nt, "ShaderNodeVectorMath", (-500, -1000), operation="ADD")
+    put(shifted, 0, (half, "Vector"))
+    put(shifted, 1, (jitter, "Vector"))
+    aov = nd(nt, "ShaderNodeOutputAOV", (1900, -900))
+    aov.aov_name = name
+    feed(nt, shifted, "Vector", aov, "Color")
+    return aov
+
 
 # ---------------------------------------------------------------------------
 # 折面 AOV：供合成器描线

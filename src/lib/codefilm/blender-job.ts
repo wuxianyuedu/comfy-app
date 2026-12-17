@@ -106,6 +106,7 @@ const jobCharacterSchema = z
     ),
     id: z.string().min(1),
     name: z.string(),
+    modelRef: z.string().min(1).nullable().default(null),
     body: z.object({ height: z.number(), build: z.number() }).strict(),
     head: z.object({ jaw: z.number(), cheek: z.number(), chin: z.number() }).strict(),
     eyes: z
@@ -415,6 +416,7 @@ export function compileBlenderJob(contract: CodeFilmContract, shotId: string): B
       actions: shot.actions.filter((use) => use.actorId === character.id).map(resolveAction),
       id: character.id,
       name: character.name,
+      modelRef: character.modelRef ?? null,
       body: character.body,
       head: character.head,
       eyes: character.eyes,

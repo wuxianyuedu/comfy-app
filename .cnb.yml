@@ -509,9 +509,11 @@
   # ⚠️ 停用后「后续流程走不通」不再由这格判：GA 没跑起来 / 没送回结论 ⇒
   # `GA 回调结论回读` 站内回读撑到 45m 预算、超时即红（fail-closed），承重锚不变。
   #
-  # 双远端镜像（cnb 主）的推送跳：推 HEAD 到 `wuxianyuedu/comfy-app` 的 `cnb-pr-<IID>` 专属
-  # ref，再补一跳 `git lfs push`（不带 --all，只推该 ref 可达且远端还没有的对象 —— 镜像仓若
-  # 只有字体指针，GitHub 侧 `lfs: true` 的 checkout 会拿指针文件跑出假红），最后
+  # 双远端镜像（cnb 主）的推送跳：**先**推 LFS 对象（`git lfs push`，不带 --all，只推该 ref
+  # 可达且远端还没有的对象 —— 镜像仓若只有指针文件，GitHub 侧 `lfs: true` 的 checkout 会拿
+  # 指针文件跑出假红；顺序不能倒：GitHub 的 pre-receive 会拒掉「引用到的 LFS 对象远端还不
+  # 存在」的推送（GH008）），再推 HEAD 到 `wuxianyuedu/comfy-app` 的 `cnb-pr-<IID>` 专属
+  # ref，最后
   # `repository_dispatch` 派发，GitHub 侧 workflow 按**同一笔 sha** 起跑 —— 两边判同一份
   # 树，读数才对得上账。
   #

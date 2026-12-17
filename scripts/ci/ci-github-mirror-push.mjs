@@ -56,10 +56,13 @@
  *    4 分钟墙钟预算（`PUSH_RETRY_BUDGET_MS`，从第一刀推送前起算），至多 10 次、退避 5s→50s，
  *    只有 egress ∪ 远端 5xx 消耗重试，认证 / 权限类一次交账。**#3252 起不再先探活**（双跳等于
  *    把同一次出网试两遍，现场探活 6 次耗 201s、内容推送一次都没发起），失败读数直接来自真实推送。
- * 9. **refs 推完还有第二跳：LFS 对象**（第二批，字体真身那一族）。镜像仓若只有指针文件，
- *    GitHub 侧 `checkout` 开 `lfs: true` 就撞「拉不到对象」的红，所以内容推送成功后补一跳
- *    `git lfs push <镜像> HEAD`：**不带 `--all`**（增量由 git-lfs 对账，存量历史不重复计
- *    带宽）。失败 ⇒ exit 1 且**不派发**（派出去只会让 GitHub 侧拿指针文件跑出一格假红）。
+ * 9. **LFS 对象先于 refs 推**（第二批，字体真身那一族）。镜像仓若只有指针文件，
+ *    GitHub 侧 `checkout` 开 `lfs: true` 就撞「拉不到对象」的红；但顺序不能倒过来 ——
+ *    GitHub 的 pre-receive 会拒掉「推送里引用到的 LFS 对象远端还不存在」的推送
+ *    （`GH008: Your push referenced at least N unknown Git LFS objects`），refs 推不进去
+ *    时 LFS 那一跳就永远轮不到：新加 LFS 资产的 PR 会死锁。所以**先** `git lfs push <镜像> HEAD`：
+ *    **不带 `--all`**（增量由 git-lfs 对账，存量历史不重复计带宽），对象核对通过后再推 refs。
+ *    失败 ⇒ exit 1 且**不派发**（派出去只会让 GitHub 侧拿指针文件跑出一格假红）。
  *    七类失败话术、配额风险与收尾小结见 `ci-mirror-failure-report.mjs` 模块头（#3106）。
  *    **之一（#3138）**：`git lfs push <url> HEAD` 有两处依赖「本地 ref 可枚举」——
  *    按 ref 对账该推哪些对象、以及参数 `HEAD` 本身要能解析。平台合成的合并提交 / 工作区
@@ -80,7 +83,7 @@
  *
  * ## `--master`：push 档（`master 合并复核`）的主干镜像
  *
- * 同一枚令牌、同一条推送链（`--force` 推 → 回读 ref → 推 LFS → 核对对象），三件事与 PR 模式不同：
+ * 同一枚令牌、同一条推送链（推 LFS → 核对对象 → `--force` 推 ref → 回读 ref），三件事与 PR 模式不同：
  *
  *   1. **没有 IID**：push 事件上没有 `CNB_PULL_REQUEST_IID`，上下文集换成
  *      `resolveMasterContext()`（只要令牌与 HEAD 两件，ref 恒为 `master`）；
@@ -331,7 +334,7 @@ export function resolveMasterContext(io) {
 }
 
 /**
- * 执行镜像：推 HEAD → 回读远端 ref → 推 LFS → 核对对象 → 派发。每一跳各自独立成读数，前一跳没通后一跳不发。
+ * 执行镜像：推 LFS 对象 → 核对对象 → 推 HEAD → 回读远端 ref → 派发。每一跳各自独立成读数，前一跳没通后一跳不发。
  *
  * @param {{env: Record<string, string | undefined>, fetchImpl?: typeof fetch, runGit?: typeof realRunGit, sleep?: (ms: number) => Promise<void>, now?: () => number, dryRun?: boolean, log?: (line: string) => void, readout?: boolean, once?: boolean, root?: string, writeFileSync?: (file: string, data: string) => void, mkdirSync?: (dir: string, opts: object) => void, cnbJson?: (run: any, args: string[]) => any}} io
  *   `cnbJson` 是 PR 标题回读的取数动作（`ci-mirror-payload.mjs`；用例给假件，
@@ -365,7 +368,6 @@ export async function runMirror(io) {
   const fetchImpl = io.fetchImpl ?? fetch;
   const runGit = io.runGit ?? realRunGit;
   const sleep = io.sleep ?? realSleep;
-  const wireBudget = createWireBudget(io.now);
   const ctx = resolveContext({ env, runGit });
   if (!ctx.ok) {
     for (const reason of ctx.reasons) {
@@ -401,7 +403,7 @@ export async function runMirror(io) {
   /* 配方（ISSUE #4300）：base/head/merge_tree 三元组是这一跑的快照身份，GA 配方格打同一套字段名对账同树。 */
   log(
     `[mirror] 计划：HEAD ${ctx.headSha.slice(0, 8)} · tree ${ctx.mergeTree || "缺席"} → ` +
-      `${ctx.repo}:${ctx.ref} · LFS 增量推送 · 派发 ${EVENT_TYPE}${baseNote}`,
+      `${ctx.repo}:${ctx.ref} · LFS 增量推送 → 推 refs · 派发 ${EVENT_TYPE}${baseNote}`,
   );
   /* 派发前的自证：这一跑在 GitHub run 列表里会叫什么（与 workflow 的 run-name 同口径）。
    * 读不到标题时这一行就是老格式 —— 一眼能看出「标题没读到」而不是「标题渲染坏了」。
@@ -413,13 +415,79 @@ export async function runMirror(io) {
     log("[mirror] DRY-RUN：没推也没派发，payload 如下 ——");
     log(JSON.stringify(payload, null, 2));
     log(
-      "[mirror] DRY-RUN：实跑时内容推送后还有一跳 LFS 增量推送（不带 --all，失败 ⇒ exit 1 不派发）",
+      "[mirror] DRY-RUN：实跑时先 LFS 增量推送（不带 --all，失败 ⇒ exit 1 不派发）再推 refs、回读、派发",
     );
     return CODE.OK;
   }
   /* 不再先探活（ISSUE #3252 的现场：探活 6 次耗 201s、一次内容推送都没发起）。网络不通时
    * push 自己的回话与 ls-remote 同一形，双跳只是把同一次出网试两遍；这里第一刀就是内容推送，
-   * egress 类才重试，预算从这一刀起算。 */
+   * egress 类才重试，预算从这一刀起算。
+   *
+   * ⚠️ 顺序是 **LFS 对象先推、refs 后推**（文件头第 9 条）：GitHub 的 pre-receive 会拒掉
+   * 「推送里引用到的 LFS 对象远端还不存在」的那一推（`GH008: … unknown Git LFS objects`），
+   * 反过来排就是死锁 —— refs 推不进去时 LFS 那一跳永远轮不到，新加 LFS 资产的 PR 必红。
+   * 对象核对通过才推 refs：对象没到齐时推了 refs 也只是让 GitHub 侧拿指针文件跑假红。 */
+  const lfs = await pushLfsObjects({
+    log,
+    maxAttempts: once ? 1 : undefined,
+    prefix: "mirror",
+    runGit,
+    runGitWithRetry,
+    sanitize,
+    sleep,
+    token: ctx.token,
+    url,
+  });
+  if (lfs.code !== CODE.OK) {
+    log(
+      "[mirror] 结论：exit 1 —— LFS 对象没送过去（refs 还没推）⇒ 不推 refs、不派发（先让 lfs 那一跳通过）",
+    );
+    summarize({
+      elapsedMs: lfs.elapsedMs,
+      failure: lfs.failure,
+      lfs: false,
+      objects: lfs.objects,
+      retries: lfs.attempts - 1,
+      wire: "没跑（LFS 先行，还没到这一跳）",
+    });
+    leave(
+      false,
+      `LFS 对象没送过去（${lfs.failure?.label ?? "类别见上一行"}）⇒ refs 没推、派发没发生`,
+    );
+    return lfs.code;
+  }
+  /* `git lfs push` 退 0 也不等于对象在远端可下载：按 batch API 逐个核对，别只看退出码。
+   * 它同样排在 refs 之前（GH008 认的就是「对象在不在远端」）。 */
+  const lfsCheck = await verifyLfsObjects({
+    fetchImpl,
+    log,
+    /* 这一跳的韧性：与 refs 回读 / LFS 推送同口径（网络抖动 / 远端 5xx 重试），`--once` 档仍各只试一次。 */
+    maxAttempts: once ? 1 : VERIFY_MAX_ATTEMPTS,
+    now: io.now,
+    prefix: "mirror",
+    repo: ctx.repo,
+    runGit,
+    sleep,
+    token: ctx.token,
+  });
+  if (lfsCheck.code !== CODE.OK) {
+    log(`[mirror] 结论：exit ${String(lfsCheck.code)} —— ${lfsCheck.note}`);
+    /* 这一跳没有 git-lfs 原话，给小结专属读数，别落回「其他」那类缺省。 */
+    summarize({
+      elapsedMs: lfs.elapsedMs,
+      failure: describeLfsCheckFailure(lfsCheck.note),
+      lfs: false,
+      objects: lfsCheck.objectsText,
+      retries: lfs.attempts - 1 + (lfsCheck.attempts - 1),
+      wire: "没跑（LFS 先行，还没到这一跳）",
+    });
+    leave(false, `LFS 对象核对没通过（${lfsCheck.note}）⇒ refs 没推、派发没发生`);
+    return lfsCheck.code;
+  }
+  log(`[mirror] LFS 对象回读：${lfsCheck.note}`);
+  /* 推送预算的起点就在**推 refs 第一刀之前**（`ci-mirror-wire-budget.mjs` 的语义没变）：
+   * LFS 先行之后不能把起点提到格子上头 —— 那会让 LFS 的 60s 预算 + 首刀 240s 吃掉推送的重试窗。 */
+  const wireBudget = createWireBudget(io.now);
   const push = await runGitWithRetry(pushArgs(url, `refs/heads/${ctx.ref}`), {
     budgetMs: wireBudget(),
     label: "推送",
@@ -441,7 +509,13 @@ export async function runMirror(io) {
     log(
       "[mirror] 结论：exit 2 —— 前提没落地（egress / 目标仓库 / 令牌这三层之一，看上面那句是哪一种；不是这一格判出的红）",
     );
-    summarize({ lfs: null, retries: push.attempts - 1, wire: `败（exit ${String(push.code)}）` });
+    summarize({
+      elapsedMs: lfs.elapsedMs,
+      lfs: true,
+      objects: lfs.objects,
+      retries: lfs.attempts - 1 + (push.attempts - 1),
+      wire: `败（exit ${String(push.code)}）`,
+    });
     leave(
       false,
       `refs 推送没通（exit ${String(push.code)}：egress / 仓库 / 令牌三层之一）⇒ 派发没发生`,
@@ -466,71 +540,17 @@ export async function runMirror(io) {
   if (refCheck.code !== CODE.OK) {
     log(`[mirror] 结论：exit ${String(refCheck.code)} —— ${refCheck.note}`);
     summarize({
-      lfs: null,
-      retries: push.attempts - 1,
+      elapsedMs: lfs.elapsedMs,
+      lfs: true,
+      objects: lfs.objects,
+      retries: lfs.attempts - 1 + (push.attempts - 1),
       wire: `推了但没到位（${refCheck.note}）`,
     });
     leave(false, `refs 推送后回读不符（${refCheck.note}）⇒ 派发没发生`);
     return refCheck.code;
   }
   log(`[mirror] 推送后回读：${refCheck.note}`);
-  /* refs 已在 ⇒ 第二跳把 LFS 对象送过去（文件头第 9 条）。它挂了照样是红，且**不派发**：
-   * 派出去只会让 GitHub 侧拿指针文件跑出一格假红（字体用例对不上字节数）。 */
   const wireNote = `通（refs/heads/${ctx.ref} @ ${ctx.headSha.slice(0, 8)}）`;
-  const lfs = await pushLfsObjects({
-    log,
-    maxAttempts: once ? 1 : undefined,
-    prefix: "mirror",
-    runGit,
-    runGitWithRetry,
-    sanitize,
-    sleep,
-    token: ctx.token,
-    url,
-  });
-  if (lfs.code !== CODE.OK) {
-    summarize({
-      elapsedMs: lfs.elapsedMs,
-      failure: lfs.failure,
-      lfs: false,
-      objects: lfs.objects,
-      retries: lfs.attempts - 1,
-      wire: wireNote,
-    });
-    leave(
-      false,
-      `refs 已推但 LFS 对象没送过去（${lfs.failure?.label ?? "类别见上一行"}）⇒ 刻意不派发`,
-    );
-    return lfs.code;
-  }
-  /* `git lfs push` 退 0 也不等于对象在远端可下载：按 batch API 逐个核对，别只看退出码。 */
-  const lfsCheck = await verifyLfsObjects({
-    fetchImpl,
-    log,
-    /* 第四跳的韧性（ISSUE #3400）：与 refs 回读 / LFS 推送同口径，`--once` 档仍各只试一次。 */
-    maxAttempts: once ? 1 : VERIFY_MAX_ATTEMPTS,
-    now: io.now,
-    prefix: "mirror",
-    repo: ctx.repo,
-    runGit,
-    sleep,
-    token: ctx.token,
-  });
-  if (lfsCheck.code !== CODE.OK) {
-    log(`[mirror] 结论：exit ${String(lfsCheck.code)} —— ${lfsCheck.note}`);
-    /* 这一跳没有 git-lfs 原话，给小结专属读数，别落回 OTHER 缺省（ISSUE #3413）。 */
-    summarize({
-      elapsedMs: lfs.elapsedMs,
-      failure: describeLfsCheckFailure(lfsCheck.note),
-      lfs: false,
-      objects: lfsCheck.objectsText,
-      retries: lfs.attempts - 1 + (lfsCheck.attempts - 1),
-      wire: wireNote,
-    });
-    leave(false, `LFS 推送后核对没通过（${lfsCheck.note}）⇒ 刻意不派发`);
-    return lfsCheck.code;
-  }
-  log(`[mirror] 推送后回读：${lfsCheck.note}`);
   let res;
   try {
     res = await fetchImpl(`https://api.github.com/repos/${ctx.repo}/dispatches`, {

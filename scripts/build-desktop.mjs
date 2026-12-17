@@ -439,6 +439,10 @@ for (const payloadFile of [
   // 代码成片的 Blender 载荷（P4-C）：缺这两件 = 运行时「找不到渲染载荷」。
   "scripts/renderer/blender/driver.py",
   "scripts/renderer/blender/engine/__init__.py",
+  "scripts/renderer/blender/engine/vrm_character.py",
+  "scripts/renderer/blender/assets/vrm/seed_san.vrm",
+  "scripts/renderer/blender/assets/vrm/vrm1_constraint_twist.vrm",
+  "scripts/renderer/blender/addons/VRM_Addon_for_Blender-4_10_5.zip",
   // 首启建表的 DDL（上面 §首启建表 产出）：缺它 = 桌包首启建不出表，页面 200 接口全 500。
   "schema.sql",
 ]) {

@@ -130,6 +130,11 @@ export function shouldRetryGitFailure(text) {
  * 那台机器就能读到的细分线索，必须**原样**带出来，并把下一动作从「三选一」收成「查
  * ruleset / 分支保护是否覆盖 cnb-pr-*」这一件。
  *
+ * 第五支（GH008）：`remote: error: GH008: Your push referenced at least N unknown Git LFS
+ * objects` 也是 `[remote rejected] … (pre-receive hook declined)` 那一形，但拒的原因是
+ * **推送里引用到的 LFS 对象远端还没有**，与 ruleset / 分支保护无关。照着第四支念会把人
+ * 指去查 ruleset（那里什么都没有）；这一支必须自己成族，下一动作指回「LFS 对象没到齐」。
+ *
  * 判据顺序即语义：egress / 仓库不存在 / 身份够不到三族在前，命中它们就不是 ref 被拒；
  * 5xx 那一族交给 {@link isTransientRemoteFailure}（重试决策那一层），也不在这里念成
  * 保护规则 —— 服务端瞬时错与 ruleset 拦截的下一动作完全不同，混成一族会把人带错层。
@@ -148,6 +153,15 @@ export function explainRemoteProbeFailure(text) {
   }
   if (/repository access blocked|not accessible|deploy key/i.test(text)) {
     return "这枚令牌的身份够不到目标仓库（fine-grained PAT 须把该仓库列进仓库访问范围）";
+  }
+  if (/unknown git lfs objects?/i.test(text)) {
+    const ids = [...text.matchAll(/^\s*remote:\s+(?<oid>[0-9a-f]{64})\s*$/gim)]
+      .map((m) => m.groups?.oid)
+      .filter((oid) => oid !== undefined);
+    const shown = ids.slice(0, 2).join(", ");
+    const tail = ids.length > 2 ? " …" : "";
+    const idsNote = shown ? `（${String(ids.length)} 个，如 ${shown}${tail}）` : "";
+    return `推得进仓库、但被 GitHub 的 pre-receive 拒了：推送里引用到的 LFS 对象远端还不存在（GH008）${idsNote} ⇒ 下一动作是先把 LFS 对象送过去（镜像格是「LFS 先行」：先 \`git lfs push\` + 对象核对，再推 refs）；若这一跑仍是先推 refs 的旧顺序，看是不是这一格没拿到新脚本 / 那一跳被跳过了（与分支保护无关）`;
   }
   if (/\[remote rejected\]/i.test(text) && !isTransientRemoteFailure(text)) {
     /* 原因词取第一行 `[remote rejected] <ref> (<reason>)`：后面的 `error: failed to push
@@ -395,13 +409,13 @@ export function renderMirrorSummary({
   const label = readout ? "读数档：不影响流水线结论" : "判决";
   const lfsText =
     lfs === null
-      ? "没跑（wire 没通，还没到这一跳）"
+      ? "没跑（LFS 先行，wire 还没到这一跳）"
       : lfs
         ? "通"
         : `败（类别：${failure?.label ?? LFS_FAILURE_KINDS.OTHER}）`;
   const next =
     lfs === null
-      ? "先让 wire 那一跳通过，LFS 与派发才有对象"
+      ? "先让 LFS 那一跳通过，refs 与派发才有对象"
       : lfs
         ? "无需（对象已送过去）"
         : (failure?.short ?? LFS_FAILURE_SHORT_ACTIONS.OTHER);

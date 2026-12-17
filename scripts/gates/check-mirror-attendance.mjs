@@ -125,8 +125,14 @@ export function classifyMirrorText(text, stageStatus = "") {
   if (t.includes("派发被拒")) {
     return { shape: "dispatch-rejected", evidence: line(/派发被拒[^\n]*/) };
   }
-  if (t.includes("推送失败")) {
-    return { shape: "push-failed", evidence: line(/(?:推送失败[^\n]*|fatal:[^\n]*)/) };
+  /* 推送失败那两句原话（`ci-github-mirror-push.mjs` 的推送分支）：现行写的是
+   * 「推送本身没通」，历史读数里还会有「推送失败」那一形 —— 两种都要认，认不出就会被
+   * 记成 `unreadable`，把「推那一跳红了」念成「正文取不到」。 */
+  if (t.includes("推送本身没通") || t.includes("推送失败")) {
+    return {
+      shape: "push-failed",
+      evidence: line(/(?:推送本身没通[^\n]*|推送失败[^\n]*|fatal:[^\n]*)/),
+    };
   }
   if (t.includes("推送前这一读没通")) {
     /* 探针那一跳已经由 `explainRemoteProbeFailure()` 分成三类，这里照它写出的话术接住。 */

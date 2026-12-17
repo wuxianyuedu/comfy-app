@@ -6,7 +6,7 @@
  * 它原本与 PR 档的 `runMirror()` 同住在 `ci-github-mirror-push.mjs`，而那份文件在
  * #3148 加了「派发形状落盘」之后撞上 §12.6 R5 的 900 行硬闸。切法是**按档切**：
  * `--master` 走的是另一条流水线（`master 合并复核`）、另一套上下文（没有 IID、
- * 不派发），共用面只有「推 refs → 推 LFS → 回读自证」三跳。切出去之后主文件回到闸内，
+ * 不派发），共用面只有「推 LFS → 核对对象 → 推 refs → 回读自证」四跳。切出去之后主文件回到闸内，
  * 调用点与导出面**一字未改**（主文件把这一个名字原样转出）。
  *
  * ## 边界
@@ -64,7 +64,6 @@ export async function runMasterMirror(io) {
   };
   const runGit = io.runGit ?? realRunGit;
   const sleep = io.sleep ?? realSleep;
-  const wireBudget = createWireBudget(io.now);
   const ctx = resolveMasterContext({ env, runGit });
   if (!ctx.ok) {
     for (const reason of ctx.reasons) {
@@ -76,11 +75,11 @@ export async function runMasterMirror(io) {
   }
   const url = buildPushUrl(ctx.repo, ctx.token, (env.GITHUB_MIRROR_USER ?? "").trim() || "oauth2");
   log(
-    `[mirror-master] 计划：HEAD ${ctx.headSha.slice(0, 8)} → ${ctx.repo}:${ctx.ref} · LFS 增量推送（不派发）`,
+    `[mirror-master] 计划：HEAD ${ctx.headSha.slice(0, 8)} → ${ctx.repo}:${ctx.ref} · LFS 增量推送 → 推 refs（不派发）`,
   );
   if (dryRun) {
     log(
-      "[mirror-master] DRY-RUN：没推，计划如上（实跑时内容推送后还有一跳 LFS 增量推送，不带 --all）",
+      "[mirror-master] DRY-RUN：没推，计划如上（实跑时先 LFS 增量推送（不带 --all），再推 refs、回读）",
     );
     return CODE.OK;
   }
@@ -103,6 +102,61 @@ export async function runMasterMirror(io) {
     return guard.code;
   }
   log(`[mirror-master] 前闸：${guard.note}`);
+  /* ⚠️ 与 PR 档同一顺序：**LFS 对象先推、refs 后推**（文件头第 9 条 / `ci-github-mirror-push.mjs`
+   * 同一条）。GitHub 的 pre-receive 会拒掉「引用到的 LFS 对象远端还不存在」的推送
+   * （`GH008: … unknown Git LFS objects`），反过来排在新加 LFS 资产时就是死锁：refs 推不进去
+   * 就永远轮不到 LFS 那一跳。master 服务的 daily / 桌包两档 checkout 也开 lfs:true，
+   * 对象没送过去那边照样是「指针文件」的假红。 */
+  const lfs = await pushLfsObjects({
+    log,
+    prefix: "mirror-master",
+    runGit,
+    runGitWithRetry,
+    sanitize,
+    sleep,
+    token: ctx.token,
+    url,
+  });
+  if (lfs.code !== CODE.OK) {
+    summarize({
+      elapsedMs: lfs.elapsedMs,
+      failure: lfs.failure,
+      lfs: false,
+      objects: lfs.objects,
+      retries: lfs.attempts - 1,
+      wire: "没跑（LFS 先行，还没到这一跳）",
+    });
+    return lfs.code;
+  }
+  /* `git lfs push` 退 0 也不等于对象在远端可下载：按 batch API 逐个核对，别只看退出码。 */
+  const lfsCheck = await verifyLfsObjects({
+    fetchImpl: io.fetchImpl ?? fetch,
+    log,
+    /* 与 PR 档同一跳的韧性：核对请求撞上网络抖动时按默认上限重试（master 档没有 `--once`）。 */
+    maxAttempts: VERIFY_MAX_ATTEMPTS,
+    now: io.now,
+    prefix: "mirror-master",
+    repo: ctx.repo,
+    runGit,
+    sleep,
+    token: ctx.token,
+  });
+  if (lfsCheck.code !== CODE.OK) {
+    log(`[mirror-master] 结论：exit ${String(lfsCheck.code)} —— ${lfsCheck.note}`);
+    /* 与 PR 档同一份核对读数：这一跳没有 git-lfs 原话可看，别落回「其他」那类缺省。 */
+    summarize({
+      elapsedMs: lfs.elapsedMs,
+      failure: describeLfsCheckFailure(lfsCheck.note),
+      lfs: false,
+      objects: lfsCheck.objectsText,
+      retries: lfs.attempts - 1 + (lfsCheck.attempts - 1),
+      wire: "没跑（LFS 先行，还没到这一跳）",
+    });
+    return lfsCheck.code;
+  }
+  log(`[mirror-master] LFS 对象回读：${lfsCheck.note}`);
+  /* 推送预算的起点就在**推 refs 第一刀之前**（LFS 先行之后不能提前到格子上头）。 */
+  const wireBudget = createWireBudget(io.now);
   /* 不再先探活（ISSUE #3252 的现场：探活 6 次耗 201s、一次内容推送都没发起）。网络不通时
    * push 自己的回话与 ls-remote 同一形，双跳只是把同一次出网试两遍；这里第一刀就是内容推送。 */
   const push = await runGitWithRetry(pushArgs(url, `refs/heads/${ctx.ref}`), {
@@ -128,7 +182,13 @@ export async function runMasterMirror(io) {
     log(
       "[mirror-master] 结论：exit 2 —— 前提没落地（egress / 目标仓库 / 令牌这三层之一，看上面那句是哪一种；不是这一格判出的红）",
     );
-    summarize({ lfs: null, retries: push.attempts - 1, wire: `败（exit ${String(push.code)}）` });
+    summarize({
+      elapsedMs: lfs.elapsedMs,
+      lfs: true,
+      objects: lfs.objects,
+      retries: lfs.attempts - 1 + (push.attempts - 1),
+      wire: `败（exit ${String(push.code)}）`,
+    });
     return CODE.NO_FACT;
   }
   /* 推成功 ≠ 远端那条 ref 前进到了本次 HEAD：回读一次，按远端事实交账（见 verify 模块头）。 */
@@ -147,67 +207,23 @@ export async function runMasterMirror(io) {
   });
   if (refCheck.code !== CODE.OK) {
     log(`[mirror-master] 结论：exit ${String(refCheck.code)} —— ${refCheck.note}`);
-    summarize({ lfs: null, retries: push.attempts - 1, wire: `推了但没到位（${refCheck.note}）` });
+    summarize({
+      elapsedMs: lfs.elapsedMs,
+      lfs: true,
+      objects: lfs.objects,
+      retries: lfs.attempts - 1 + (push.attempts - 1),
+      wire: `推了但没到位（${refCheck.note}）`,
+    });
     return refCheck.code;
   }
   log(`[mirror-master] 推送后回读：${refCheck.note}`);
-  /* 与 PR 档同一跳（文件头第 9 条）：master 服务的 daily / 桌包两档 checkout 也开 lfs:true，
-   * 对象没送过去那边照样是「指针文件」的假红。 */
   const wireNote = `通（refs/heads/${ctx.ref} @ ${ctx.headSha.slice(0, 8)}）`;
-  const lfs = await pushLfsObjects({
-    log,
-    prefix: "mirror-master",
-    runGit,
-    runGitWithRetry,
-    sanitize,
-    sleep,
-    token: ctx.token,
-    url,
-  });
-  if (lfs.code !== CODE.OK) {
-    summarize({
-      elapsedMs: lfs.elapsedMs,
-      failure: lfs.failure,
-      lfs: false,
-      objects: lfs.objects,
-      retries: lfs.attempts - 1,
-      wire: wireNote,
-    });
-    return lfs.code;
-  }
-  /* `git lfs push` 退 0 也不等于对象在远端可下载：按 batch API 逐个核对，别只看退出码。 */
-  const lfsCheck = await verifyLfsObjects({
-    fetchImpl: io.fetchImpl ?? fetch,
-    log,
-    /* 与 PR 档同一跳的韧性（ISSUE #3400）：master 档没有 `--once`，按默认上限重试。 */
-    maxAttempts: VERIFY_MAX_ATTEMPTS,
-    now: io.now,
-    prefix: "mirror-master",
-    repo: ctx.repo,
-    runGit,
-    sleep,
-    token: ctx.token,
-  });
-  if (lfsCheck.code !== CODE.OK) {
-    log(`[mirror-master] 结论：exit ${String(lfsCheck.code)} —— ${lfsCheck.note}`);
-    /* 与 PR 档同一份核对读数：这一跳没有 git-lfs 原话可看（ISSUE #3413）。 */
-    summarize({
-      elapsedMs: lfs.elapsedMs,
-      failure: describeLfsCheckFailure(lfsCheck.note),
-      lfs: false,
-      objects: lfsCheck.objectsText,
-      retries: lfs.attempts - 1 + (lfsCheck.attempts - 1),
-      wire: wireNote,
-    });
-    return lfsCheck.code;
-  }
-  log(`[mirror-master] 推送后回读：${lfsCheck.note}`);
   log(`[mirror-master] ✓ 已推 ${ctx.repo}:${ctx.ref} @ ${ctx.headSha.slice(0, 8)}`);
   summarize({
     elapsedMs: lfs.elapsedMs,
     lfs: true,
     objects: lfs.objects,
-    retries: lfs.attempts - 1,
+    retries: lfs.attempts - 1 + (push.attempts - 1),
     wire: wireNote,
   });
   return CODE.OK;

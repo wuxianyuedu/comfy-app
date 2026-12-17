@@ -42,6 +42,8 @@ export const CodeFilmWorkspace = () => {
     }
   }, [c.draft]);
   const shots = useMemo(() => (parsed?.success === true ? parsed.data.shots : []), [parsed]);
+  const hasVrm =
+    parsed?.success === true ? parsed.data.characters.some((ch) => Boolean(ch.modelRef)) : false;
   const cuts = parsed?.success === true ? parsed.data.timeline.cuts : [];
   const boundaries =
     parsed?.success === true
@@ -301,6 +303,7 @@ export const CodeFilmWorkspace = () => {
                       durationSec={shot.duration}
                       frames={c.streamFrames}
                       hasCameraSpec={shot.cameraSpec !== undefined}
+                      hasVrm={hasVrm}
                       issues={scoped.shotMessages.get(shot.id) ?? []}
                       key={shot.id}
                       lineQuality={shot.lineQuality}
