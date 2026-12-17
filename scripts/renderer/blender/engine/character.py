@@ -85,22 +85,22 @@ def build_character(spec, coll, t_lit, t_deep):
     head_r = 0.11 * (height / 1.55) * (0.9 + 0.2 * float(spec["head"]["jaw"]))
     head_z = height - head_r
     head_bottom = head_z - head_r
-    torso_h = height * 0.32
-    torso_w = 0.28 * build
+    torso_h = height * 0.34
+    torso_w = 0.36 * build
     leg_h = height * 0.46
     arm_h = height * 0.36
     torso_top = leg_h + torso_h
     # 关节位置：肩在躯干上缘略下、髋在躯干底面；四肢原点就落在这里（旋转轴）。
-    shoulder_z = leg_h + torso_h * 0.92
-    arm_r = 0.045 * build
-    leg_r = 0.055 * build
+    shoulder_z = leg_h + torso_h * 0.9
+    arm_r = 0.05 * build
+    leg_r = 0.062 * build
     shoulder_x = torso_w * 0.5 + arm_r * 0.5
-    hip_x = torso_w * 0.22
+    hip_x = torso_w * 0.25
 
     root = bpy.data.objects.new(f"char_{spec['id']}", None)
     coll.objects.link(root)
 
-    torso = _box(f"{spec['id']}_torso", (torso_w, 0.16 * build, torso_h), (0, 0, leg_h + torso_h * 0.5), outfit_mat, coll)
+    torso = _box(f"{spec['id']}_torso", (torso_w, 0.18 * build, torso_h), (0, 0, leg_h + torso_h * 0.5), outfit_mat, coll)
     # 颈：把躯干顶与头底连起来（两端各压进 0.02）；没有它，头在画面上是悬空的。
     neck_r = 0.04 * (height / 1.55) * max(0.8, build)
     neck = _limb(
