@@ -100,4 +100,34 @@ describe("WorkflowCanvasNodePreview — 运行结果图显隐", () => {
     renderPreview("edit");
     expect(screen.queryByText(/图片产物/)).not.toBeInTheDocument();
   });
+
+  it("seed 口按工作流原生 defaultSeedMode 显示默认行为", () => {
+    render(
+      <WorkflowCanvasNodePreview
+        defaultMode="T2I"
+        onPatchParamMap={vi.fn()}
+        onSeedModeChange={vi.fn()}
+        paramMap={{}}
+        taskType="t2i"
+        usable
+        viewMode="use"
+        workflowId="wf-1"
+        workflowIO={{
+          ...io,
+          "7::widget::seed": {
+            direction: "input",
+            kind: "widget",
+            nodeId: "7",
+            name: "seed",
+            label: "随机种子",
+            type: "INT",
+            defaultValue: 123,
+            defaultSeedMode: "fixed",
+          },
+        }}
+        workflowName="测试工作流"
+      />,
+    );
+    expect(screen.getByRole("button", { name: "固定值" })).toBeInTheDocument();
+  });
 });

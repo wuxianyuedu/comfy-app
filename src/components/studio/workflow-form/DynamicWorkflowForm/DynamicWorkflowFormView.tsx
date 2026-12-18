@@ -185,7 +185,7 @@ export function DynamicWorkflowFormView({
             : undefined
         }
         previewSrc={localPreviewUrl(entry.ioKey)}
-        seedMode={seedModes?.[entry.ioKey]}
+        seedMode={seedModes?.[entry.ioKey] ?? resolveEntrySeedMode(entry, mode)}
         trailing={rowTrailing?.(entry)}
         uploading={uploading && uploadTarget === entry.ioKey}
         value={values[entry.ioKey]}

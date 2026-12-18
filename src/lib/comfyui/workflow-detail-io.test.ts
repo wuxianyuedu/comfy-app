@@ -1322,6 +1322,146 @@ describe("enrichWorkflowIO — 存档 type/defaultValue/options 作兜底基线�
   });
 });
 
+describe("enrichWorkflowIO — 工作流原生 seed 行为默认值（defaultSeedMode）", () => {
+  it("raw 条目的 seedMode 富化为 defaultSeedMode，不冒充作者 seedMode", async () => {
+    const result = await enrichWorkflowIO(
+      makeParams(
+        {
+          "7::widget::seed": {
+            direction: "input",
+            kind: "widget",
+            nodeId: "7",
+            name: "seed",
+          },
+        },
+        {
+          rawInputsById: {
+            "7": [
+              {
+                name: "seed",
+                type: "INT",
+                isConnection: false,
+                widget: { name: "seed" },
+                widgetValue: 42,
+                seedMode: "fixed",
+              },
+            ],
+          },
+        },
+      ),
+    );
+    const e = result["7::widget::seed"]!;
+    expect(e.defaultSeedMode).toBe("fixed");
+    expect(e.seedMode).toBeUndefined();
+  });
+
+  it("作者显式 seedMode 与工作流默认并存", async () => {
+    const result = await enrichWorkflowIO(
+      makeParams(
+        {
+          "7::widget::seed": {
+            direction: "input",
+            kind: "widget",
+            nodeId: "7",
+            name: "seed",
+            seedMode: "increment",
+          },
+        },
+        {
+          rawInputsById: {
+            "7": [
+              {
+                name: "seed",
+                type: "INT",
+                isConnection: false,
+                widget: { name: "seed" },
+                widgetValue: 42,
+                seedMode: "fixed",
+              },
+            ],
+          },
+        },
+      ),
+    );
+    const e = result["7::widget::seed"]!;
+    expect(e.seedMode).toBe("increment");
+    expect(e.defaultSeedMode).toBe("fixed");
+  });
+
+  it("raw 没有哨兵槽时不沿用存档里旧的 defaultSeedMode", async () => {
+    const result = await enrichWorkflowIO(
+      makeParams(
+        {
+          "7::widget::seed": {
+            direction: "input",
+            kind: "widget",
+            nodeId: "7",
+            name: "seed",
+            defaultSeedMode: "fixed",
+          },
+        },
+        {
+          rawInputsById: {
+            "7": [
+              {
+                name: "seed",
+                type: "INT",
+                isConnection: false,
+                widget: { name: "seed" },
+                widgetValue: 42,
+              },
+            ],
+          },
+        },
+      ),
+    );
+    expect(result["7::widget::seed"]!.defaultSeedMode).toBeUndefined();
+  });
+
+  it("rawJson 的 control_after_generate 经解析一路进入 workflowIO", async () => {
+    const raw = requireRawWorkflow({
+      last_node_id: 7,
+      nodes: [
+        {
+          id: 7,
+          type: "CustomSampler",
+          pos: [0, 0],
+          inputs: [
+            { name: "seed", type: "INT", link: null, widget: { name: "seed" } },
+            { name: "steps", type: "INT", link: null, widget: { name: "steps" } },
+          ],
+          widgets_values: [123, "fixed", 20],
+        },
+      ],
+      links: [],
+    });
+    const { rawInputsById } = await buildRawInputs(
+      raw,
+      () => Promise.resolve(undefined),
+      () => Promise.resolve(undefined),
+    );
+    const result = await enrichWorkflowIO(
+      makeParams(
+        {
+          "7::widget::seed": {
+            direction: "input",
+            kind: "widget",
+            nodeId: "7",
+            name: "seed",
+          },
+        },
+        {
+          rawInputsById,
+          graph: { "7": { class_type: "CustomSampler", inputs: { seed: 123 } } },
+        },
+      ),
+    );
+    const e = result["7::widget::seed"]!;
+    expect(e.defaultValue).toBe(123);
+    expect(e.defaultSeedMode).toBe("fixed");
+  });
+});
+
 describe("enrichWorkflowIO — IMAGEUPLOAD 不作为 IO 参数（ISSUE #4862）", () => {
   /* LoadImage 的 `upload`（IMAGEUPLOAD）是前端上传按钮：真实文件选择在同节点的
    * `image` COMBO 部件上，且 API 图不携带 `upload` 部件 —— 写进它的覆盖值会在

@@ -14,6 +14,10 @@ export type WorkflowIOEntry = {
    *  端口分类的个别例外按它判定（如 LoadImage 的 image COMBO 文件选择器
    *  按图片族对待，见 `pinFamily`，ISSUE #4865）。 */
   classType?: string;
+  /** 工作流原件自带的 seed「控件后行为」默认值（富化自 rawJson 的
+   *  control_after_generate，已折算成前端四态）。作者显式配置写 seedMode，
+   *  模式覆盖写 modeOverrides[mode].seedMode；解析顺序见 resolveEntrySeedMode。 */
+  defaultSeedMode?: string;
   defaultValue?: unknown;
   direction: "input" | "output";
   /** 用户自定义的展示顺序。 */
@@ -214,10 +218,11 @@ export function resolveEntryRequired(
   return entry.required;
 }
 
-/** 参数 seedMode 的两级回退：模式覆盖值 → 条目级 seedMode。
+/** 参数 seedMode 的三级回退：模式覆盖值 → 条目级 seedMode（作者显式）→
+ *  defaultSeedMode（工作流原图自带的 control_after_generate 默认值）。
  *
  *  与 resolveEntryRequired 同语义，按模式解析「控件后行为」，
- *  undefined = 该参数不是 seed / 该模式无覆盖，回退条目级 seedMode。 */
+ *  undefined = 该参数不是 seed / 没有可用的默认行为。 */
 export function resolveEntrySeedMode(
   entry: WorkflowIOEntry | undefined | null,
   mode?: string | null,
@@ -232,7 +237,7 @@ export function resolveEntrySeedMode(
       return modeSeed;
     }
   }
-  return entry.seedMode;
+  return entry.seedMode ?? entry.defaultSeedMode;
 }
 
 /** 收集整张 IO 表里出现过的全部模式码（去重、保持稳定顺序）。 */

@@ -5,7 +5,7 @@ import {
   buildInnerNodeInputs,
   collectGraphImageInputs,
 } from "~/lib/comfyui/workflow-detail-raw";
-import { asRawWorkflow, type RawWorkflow } from "~/lib/comfyui/raw";
+import { asRawWorkflow, mapSeedModesByOrder, type RawWorkflow } from "~/lib/comfyui/raw";
 
 const WRAPPER = "aaaaaaaa-1111-2222-3333-444444444444";
 
@@ -133,8 +133,10 @@ describe("buildRawInputs — 子工作流封装节点的 proxyField 暂存", () 
       field: "steps",
       localized: "步数",
     });
-    /* 暴露口的值仍是内部节点的真实控件值（proxyWidgets 配对没被破坏）。 */
+    /* 暴露口的值仍是内部节点的真实控件值（proxyWidgets 配对没被破坏），
+     *  seed 的行为默认值也随内部节点带过来。 */
     expect(entries[0]!.widgetValue).toBe(12_345);
+    expect(entries[0]!.seedMode).toBe("fixed");
     expect(entries[1]!.widgetValue).toBe(20);
   });
 
@@ -214,6 +216,7 @@ describe("buildRawInputs — seed 后无哨兵槽的 legacy 配对（ISSUE #4931
     expect(byName.unet_name).toBe("unet.safetensors");
     expect(byName.clip_name).toBe("clip.safetensors");
     expect(byName.vae_name).toBe("vae.safetensors");
+    expect(rawInputsById["105"]!.find((e) => e.name === "noise_seed")!.seedMode).toBeUndefined();
   });
 
   it("widgets_values 带哨兵槽时仍按含哨兵顺序配对（回归对照）", async () => {
@@ -233,6 +236,24 @@ describe("buildRawInputs — seed 后无哨兵槽的 legacy 配对（ISSUE #4931
     expect(byName.unet_name).toBe("unet.safetensors");
     expect(byName.clip_name).toBe("clip.safetensors");
     expect(byName.vae_name).toBe("vae.safetensors");
+    expect(rawInputsById["105"]!.find((e) => e.name === "noise_seed")!.seedMode).toBe("fixed");
+  });
+});
+
+describe("mapSeedModesByOrder — seed 后哨兵值折算成前端四态", () => {
+  const ORDER = ["seed", "__control_after_generate__", "steps"];
+
+  it("含哨兵槽时按紧随其后的值折算（randomize → random，fixed 逐字保留）", () => {
+    expect(mapSeedModesByOrder(ORDER, [1234, "fixed", 20]).get("seed")).toBe("fixed");
+    expect(mapSeedModesByOrder(ORDER, [1234, "randomize", 20]).get("seed")).toBe("random");
+    expect(mapSeedModesByOrder(ORDER, [1234, "increment", 20]).get("seed")).toBe("increment");
+    expect(mapSeedModesByOrder(ORDER, [1234, "decrement", 20]).get("seed")).toBe("decrement");
+  });
+
+  it("无哨兵槽的值序列或非法值不臆造默认行为", () => {
+    expect(mapSeedModesByOrder(ORDER, [1234, 20]).size).toBe(0);
+    expect(mapSeedModesByOrder(ORDER, [1234, "bogus", 20]).size).toBe(0);
+    expect(mapSeedModesByOrder(undefined, [1234, "fixed", 20]).size).toBe(0);
   });
 });
 
@@ -335,6 +356,7 @@ describe("buildInnerNodeInputs — 子图内部节点输入索引", () => {
     /* widgets_values[0] 属于 seed；seed 家族多占一个
      *  control_after_generate 槽，故 steps 取到下标 2。 */
     expect(seed!.widgetValue).toBe(12_345);
+    expect(seed!.seedMode).toBe("fixed");
     expect(inner["12"]!.find((input) => input.name === "steps")!.widgetValue).toBe(20);
   });
 

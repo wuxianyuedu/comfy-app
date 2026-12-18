@@ -27,8 +27,12 @@ import { asRecord } from "~/lib/comfyui/raw";
 import { inferIsMultiline } from "~/lib/comfyui/types";
 import type { RawInputEntry, RawNodeMeta } from "~/lib/comfyui/workflow-detail-raw";
 import type { WorkflowIOModeOverride } from "~/lib/workflow/workflow-io-types";
+import { reconcileOptionValue } from "./workflow-io-option-reconcile";
 
 export type WorkflowIORawEntry = {
+  /** 工作流原生 seed 行为默认值（富化后被持久化时的兜底基线；rawJson 可用时
+   *  以 raw 解析结果为准）。 */
+  defaultSeedMode?: string;
   /** 富化出来的控件默认值（图内 widget 当前值）。同 type，可作兜底基线。 */
   defaultValue?: unknown;
   direction: "input" | "output";
@@ -87,54 +91,14 @@ export type WorkflowIOEnrichParams = {
   workflowIORaw: Record<string, WorkflowIORawEntry>;
 };
 
-/** 从 "16:9 (Widescreen)" / "16:9" 抽宽高比；抽不出返回 null。 */
-function optionRatio(label: string): number | null {
-  const m = /(?<width>\d+(?:\.\d+)?)\s*[:x×]\s*(?<height>\d+(?:\.\d+)?)/.exec(label);
-  if (!m) {
-    return null;
-  }
-  const w = Number(m.groups?.width);
-  const h = Number(m.groups?.height);
-  if (!Number.isFinite(w) || !Number.isFinite(h) || h === 0) {
-    return null;
-  }
-  return w / h;
-}
-
-/**
- * 把存量模式默认值对齐到服务器候选表：值合法原样返回；非法则按宽高比数值
- * （"16:9" → "16:9 (Widescreen)"）→ 前缀包含就近纠正；仍匹配不上返回
- * undefined（调用方摘掉该覆盖，回退合法 defaultValue）。候选表缺失
- * （ComfyUI 离线）时不动——此时无从判定合法性，交由表单原样编辑。
- */
-function reconcileOptionValue(value: unknown, options: Array<string> | undefined): unknown {
-  if (!options || options.length === 0) {
-    return value;
-  }
-  if (typeof value !== "string" || value === "" || options.includes(value)) {
-    return value;
-  }
-  const ratio = optionRatio(value);
-  if (ratio !== null) {
-    const byRatio = options.find((option) => {
-      const candidate = optionRatio(option);
-      return candidate !== null && Math.abs(candidate - ratio) < 1e-6;
-    });
-    if (byRatio !== undefined) {
-      return byRatio;
-    }
-  }
-  const norm = (s: string) => s.replaceAll(/\s+/g, " ").trim().toLowerCase();
-  const target = norm(value);
-  return options.find(
-    (option) => norm(option).startsWith(target) || target.startsWith(norm(option)),
-  );
-}
-
 export type WorkflowIOEntry = {
   /** 所属节点的 class_type（如 "LoadImage"）—— 富化时从 rawJson / 派生图取。
    *  端口分类的个别例外按它判定（见 `pinFamily`，ISSUE #4865）。 */
   classType?: string;
+  /** 工作流原件自带的 seed「控件后行为」默认值（来自 rawJson 的
+   *  control_after_generate，已折算成前端四态）。作者显式配置走 seedMode，
+   *  模式覆盖走 modeOverrides[mode].seedMode；三者优先级见 resolveEntrySeedMode。 */
+  defaultSeedMode?: string;
   defaultValue?: unknown;
   direction: "input" | "output";
   displayOrder?: number;
@@ -259,6 +223,7 @@ export async function enrichWorkflowIO(
     const storedType = upperToken(v.type);
     let type: string = storedType === "" ? "*" : storedType;
     let defaultValue: unknown = undefined;
+    let defaultSeedMode: string | undefined = v.defaultSeedMode;
     let label = v.label;
     /* 本层槽位上的作者业务名（判定机器别名的第二判据），见 WorkflowIOEntry。 */
     let slotLabel: string | undefined;
@@ -406,6 +371,9 @@ export async function enrichWorkflowIO(
         if (ri.widgetValue !== undefined) {
           defaultValue = ri.widgetValue;
         }
+        /* 工作流自带的 seed 行为以 raw 为准（raw 换了控制行为要跟上；raw 没有
+         * 哨兵槽时明确回到未设定，不沿用存档里的旧派生值）。 */
+        defaultSeedMode = ri.seedMode;
       }
       /* 只导 API 格式时没有 rawJson → rawInputsById 是空的。
        * 此时回落到 API 图里那个字面量，并按它的 JS 运行时类型推断类型
@@ -531,6 +499,7 @@ export async function enrichWorkflowIO(
       /* 节点类名随条目下发：端口分类的个别例外（LoadImage 的 image COMBO
        * 文件选择器按图片族对待，ISSUE #4865）要按它判定。 */
       ...(classType === undefined ? {} : { classType }),
+      ...(defaultSeedMode === undefined ? {} : { defaultSeedMode }),
       ...(defaultValue === undefined ? {} : { defaultValue }),
       ...(options ? { options } : {}),
       nodeTitle: nodeTitleById[canonicalNodeId] ?? nodeTitleById[String(v.nodeId)],

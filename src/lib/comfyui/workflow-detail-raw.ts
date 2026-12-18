@@ -15,6 +15,7 @@
  */
 import { extractPositions, type RawWorkflow } from "~/lib/comfyui/raw";
 import { buildRawViewGraph } from "~/lib/comfyui/raw-view-graph";
+import { fromComfySeedMode } from "~/lib/workflow/seed-mode";
 import { buildRawInputs } from "./workflow-detail-raw-inputs";
 import type {
   DetailNodeView,
@@ -203,6 +204,12 @@ export function buildInnerNodeInputs(
           }, 0);
           if (slot < widgetValues.length) {
             entry.widgetValue = widgetValues[slot];
+          }
+          if (widgetName === "seed" || widgetName === "noise_seed") {
+            const seedMode = fromComfySeedMode(widgetValues[slot + 1]);
+            if (seedMode !== undefined) {
+              entry.seedMode = seedMode;
+            }
           }
         }
         list.push(entry);
