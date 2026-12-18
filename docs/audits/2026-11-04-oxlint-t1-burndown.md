@@ -2241,6 +2241,13 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
   `typescript/no-unnecessary-condition` 1 处（扫描时刻投影，外部数据边界留守卫 + 行内理由）。
 - 子组件按依赖顺序排列以适配箭头函数不提升的 `no-use-before-define`。
 
+**清账进度（2026-12-18，第四十七刀：拆 `studio/workflow-io.ts` 672 → 四份）**：
+
+- `workflow-io-controls-infer.ts`（221 行）：控件推断（类型常量集 + 7 个判定/推断函数）；
+  `workflow-io-split.ts`（184 行）：标签与拆分（5 个函数）；`workflow-io-modes.ts`（235 行）：
+  模式过滤与默认值/必填（9 个函数）；`workflow-io.ts`（98 行）：入口转出。
+- 清账：`max-lines` 1 份。依赖方向：控件推断 ← 标签拆分 ← 模式默认，无环。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
