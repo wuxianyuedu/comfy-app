@@ -243,7 +243,7 @@ export function WorkflowLibraryDetailView({
         value={activeTab}
       >
         <TabsList
-          className="border-border-subtle h-auto w-full justify-start gap-1 rounded-none border-b px-4"
+          className="border-border-subtle detail-tab-list w-full justify-start gap-1 rounded-none border-b px-4"
           variant="line"
         >
           {visibleTabs.map((tab) => (
