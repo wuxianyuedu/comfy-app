@@ -26,11 +26,9 @@ import { CodeFilmCutEditor } from "./CodeFilmCutEditor";
 import { AssetPalette } from "./AssetPalette";
 import { useCodeFilmWorkspace } from "./hooks/use-codefilm-workspace";
 
-/** 资产目录：内置注册表（合同只准引用这些 id），点一下把引用写进合同草稿。 */
 export const CodeFilmWorkspace = () => {
   const c = useCodeFilmWorkspace();
 
-  /* 结构化编辑的即时回显读草稿（不是已保存合同），保存 / 渲染的校验仍在服务端。 */
   const parsed = useMemo(() => {
     if (c.draft === "") {
       return null;
@@ -42,6 +40,7 @@ export const CodeFilmWorkspace = () => {
     }
   }, [c.draft]);
   const shots = useMemo(() => (parsed?.success === true ? parsed.data.shots : []), [parsed]);
+  const musicRef = parsed?.success === true ? (parsed.data.render?.musicRef ?? null) : null;
   const hasVrm =
     parsed?.success === true ? parsed.data.characters.some((ch) => Boolean(ch.modelRef)) : false;
   const cuts = parsed?.success === true ? parsed.data.timeline.cuts : [];
@@ -60,6 +59,17 @@ export const CodeFilmWorkspace = () => {
   const [batchLine, setBatchLine] = useState<"default" | "enhanced">("default");
   const [batchComposition, setBatchComposition] = useState("");
   const [batchMove, setBatchMove] = useState("");
+  const applyBatch = () => {
+    const composition = COMPOSITION_IDS.find((id) => id === batchComposition);
+    const move = CAMERA_MOVE_IDS.find((id) => id === batchMove);
+    c.applyPatch({
+      shotFields: {
+        lineQuality: batchLine,
+        ...(composition ? { composition } : {}),
+        ...(move ? { move } : {}),
+      },
+    });
+  };
   const rendersByShot = useMemo(() => {
     const map = new Map<string, NonNullable<typeof c.detail>["renders"]>();
     for (const row of c.detail?.renders ?? []) {
@@ -259,22 +269,7 @@ export const CodeFilmWorkspace = () => {
                   </NativeSelectOption>
                 ))}
               </NativeSelect>
-              <Button
-                disabled={c.busy}
-                onClick={() => {
-                  const composition = COMPOSITION_IDS.find((id) => id === batchComposition);
-                  const move = CAMERA_MOVE_IDS.find((id) => id === batchMove);
-                  c.applyPatch({
-                    shotFields: {
-                      lineQuality: batchLine,
-                      ...(composition === undefined ? {} : { composition }),
-                      ...(move === undefined ? {} : { move }),
-                    },
-                  });
-                }}
-                size="xs"
-                variant="outline"
-              >
+              <Button disabled={c.busy} onClick={applyBatch} size="xs" variant="outline">
                 应用到全部镜头
               </Button>
             </div>
@@ -361,12 +356,7 @@ export const CodeFilmWorkspace = () => {
               </div>
 
               <div className="flex min-w-0 flex-col gap-3">
-                <AssetPalette
-                  musicRef={
-                    parsed?.success === true ? (parsed.data.render?.musicRef ?? null) : null
-                  }
-                  onPatch={c.applyPatch}
-                />
+                <AssetPalette musicRef={musicRef} onPatch={c.applyPatch} />
                 <section className="border-border-subtle rounded-xl border p-3">
                   <h3 className="text-ink text-sm font-medium">成片</h3>
                   {c.preview !== null && (
