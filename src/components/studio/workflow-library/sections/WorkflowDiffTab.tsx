@@ -23,25 +23,25 @@ import type { RouterOutputs } from "~/trpc/react";
 import { SOURCE_LABELS } from "../workflow-library-config";
 import { WorkflowFileDiffSplit } from "./WorkflowFileDiffSplit";
 import { WorkflowNodeChanges } from "./WorkflowNodeChanges";
+import {
+  metaSummaryOf,
+  WorkflowDiskMetaNote,
+  SECTION_TRIGGER_CLASS,
+  WorkflowMetaSections,
+  type WorkflowDiffMeta,
+} from "./WorkflowMetaChanges";
 
 type Diff = NonNullable<RouterOutputs["workflow"]["diff"]["diff"]>;
 type Target = NonNullable<RouterOutputs["workflow"]["diff"]["target"]>;
 type Variant = NonNullable<RouterOutputs["workflow"]["diff"]["variants"]>[number];
 type KindFilter = "all" | "added" | "removed" | "changed";
 
-/**
- * 分组头的触发行（#6353）：底色 / 悬停 / 焦点都在**整条**上，不是「一行蓝色下划线」。
- * 基类的 `hover:underline` 在这里被覆盖掉 —— 那是文字链的语汇，商业级工具的分组头
- * 用「整块可点 + 圆角悬停底 + 右侧 chevron」表达可展开。
- */
-const SECTION_TRIGGER_CLASS =
-  "items-center gap-1.5 rounded-lg border-0 px-3 py-2 hover:bg-subtle hover:no-underline focus-visible:ring-2";
-
 export function WorkflowDiffTab({
   diff,
   diskDirty = false,
   diskNote = null,
   fileDiff,
+  metaDiff,
   target,
   error,
   loading,
@@ -58,6 +58,8 @@ export function WorkflowDiffTab({
   /** 两份 RAW 的文件级统一 diff（#6227）；旧装配不传时整块不渲染。 */
   fileDiff?: WorkflowFileDiff | null;
   loading: boolean;
+  /** 应用侧元数据差异（连线 / 模式 / 参数整行配置）；旧装配不传时整块不渲染。 */
+  metaDiff?: WorkflowDiffMeta | null;
   onTargetChange: (id: string | undefined) => void;
   /**
    * 选中目标那一行在**别处**被改写过（例如「同步」刚落库，ISSUE #6354）：
@@ -95,11 +97,10 @@ export function WorkflowDiffTab({
       }
     }
     for (const node of diff.changed) {
-      if (node.beforeType) {
-        set.add(node.beforeType);
-      }
-      if (node.afterType) {
-        set.add(node.afterType);
+      for (const type of [node.beforeType, node.afterType]) {
+        if (type) {
+          set.add(type);
+        }
       }
     }
     return uniqueSorted([...set]);
@@ -117,19 +118,13 @@ export function WorkflowDiffTab({
         type === nodeTypeFilter || beforeType === nodeTypeFilter || afterType === nodeTypeFilter
       );
     };
+    const keep = (kind: KindFilter) => kindFilter === "all" || kindFilter === kind;
     return {
-      added:
-        kindFilter !== "all" && kindFilter !== "added"
-          ? []
-          : diff.added.filter((n) => typeMatch(n.type)),
-      removed:
-        kindFilter !== "all" && kindFilter !== "removed"
-          ? []
-          : diff.removed.filter((n) => typeMatch(n.type)),
-      changed:
-        kindFilter !== "all" && kindFilter !== "changed"
-          ? []
-          : diff.changed.filter((n) => typeMatch(undefined, n.beforeType, n.afterType)),
+      added: keep("added") ? diff.added.filter((n) => typeMatch(n.type)) : [],
+      removed: keep("removed") ? diff.removed.filter((n) => typeMatch(n.type)) : [],
+      changed: keep("changed")
+        ? diff.changed.filter((n) => typeMatch(undefined, n.beforeType, n.afterType))
+        : [],
       linkChanges: diff.linkChanges,
     };
   }, [diff, kindFilter, nodeTypeFilter]);
@@ -142,6 +137,7 @@ export function WorkflowDiffTab({
       `目标：${target.name}（${SOURCE_LABELS[target.source]}）`,
       `节点：新增 ${diff.added.length} · 删除 ${diff.removed.length} · 改动 ${diff.changed.length}`,
       `顶层连线差异：${diff.linkChanges.length}`,
+      ...(metaDiff === undefined || metaDiff === null ? [] : [metaSummaryOf(metaDiff)]),
       ...(fileDiff !== undefined && fileDiff !== null
         ? [
             `文件差异：${fileDiff.identical ? "两份一致" : fileDiff.tooLarge ? "文件过大未计算" : `${String(fileDiff.hunks.length)} 个 hunk`}`,
@@ -157,7 +153,7 @@ export function WorkflowDiffTab({
       ),
     ];
     return lines.join("\n");
-  }, [diff, fileDiff, target]);
+  }, [diff, fileDiff, metaDiff, target]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -208,6 +204,10 @@ export function WorkflowDiffTab({
           <p className="text-ink-muted text-xs" role="status">
             {diskNote}
           </p>
+        )}
+        {/* 「磁盘当前内容」只比 RAW：元数据住在库里，磁盘文件不带（判据见组件注释）。 */}
+        {target?.id === DISK_CURRENT_TARGET_ID && (metaDiff === undefined || metaDiff === null) && (
+          <WorkflowDiskMetaNote />
         )}
       </div>
 
@@ -315,7 +315,11 @@ export function WorkflowDiffTab({
             </div>
           </div>
 
-          <Accordion className="flex flex-col gap-2" defaultValue={["nodes", "links"]} multiple>
+          <Accordion
+            className="flex flex-col gap-2"
+            defaultValue={["nodes", "links", "metaModes", "metaWiring", "metaIo"]}
+            multiple
+          >
             <AccordionItem
               className="border-border-subtle bg-canvas-base rounded-lg border not-last:border-b-0"
               value="nodes"
@@ -358,6 +362,9 @@ export function WorkflowDiffTab({
                 )}
               </AccordionContent>
             </AccordionItem>
+            {metaDiff !== undefined && metaDiff !== null && (
+              <WorkflowMetaSections metaDiff={metaDiff} />
+            )}
             {fileDiff !== undefined && fileDiff !== null && (
               <AccordionItem
                 className="border-border-subtle bg-canvas-base rounded-lg border not-last:border-b-0"

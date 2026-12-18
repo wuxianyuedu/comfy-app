@@ -953,14 +953,27 @@
   （#6227 的统一 diff，#6246 改分栏 + 归属 + 词级高亮）；
   ⑥ 入口**只在「对比」页签**（对所有来源常驻可见）；头部那颗「对比」按钮已移除
   （#5664）—— 它唯一动作是切页签，与页签重复，还把两颗快照按钮隔开；
-  ⑦ API 仍接受显式 `targetId` 供跨名对比，UI 不再要求手输 id。
+  ⑦ API 仍接受显式 `targetId` 供跨名对比，UI 不再要求手输 id；
+  ⑧ **应用侧元数据一起比**（ISSUE 6931）：RAW 差异看不见作者配置，「对比」页签在
+  三组 RAW 读数之外再给三组——「模式与默认模式」（`modes` 清单增删 / 顺序 / 默认模式
+  变更）、「对外参数连线」（`paramMap` 的 `source` / `output` / `referenceLoaders` /
+  `sizeSource` 键空间，逐 `模式 × 槽位`，**键缺失与值为 null 是两种读数**：没画 vs
+  作者显式断开）、「参数配置」（`workflowIO` 条目整行：默认值 / 必填 / 控件后行为 /
+  显示名 / 顺序等，`modeOverrides` 按模式扁平成「文生图 · 必填」这类读数；
+  `classType` / `nodeTitle` / `options` 属富化派生面，不参与）。差异同样由服务端纯函数
+  算成稀疏结果；「磁盘当前内容（未同步）」这一伪目标只比 RAW——连线 / 模式 / 参数配置
+  住在库里，磁盘文件不携带（`reimportFromSource` 的 `paramMap` 恒为 null），页面直说
+  该目标不参与元数据对比，不拿「无差异」骗人。
 - 落点：`src/lib/workflow/workflow-json-diff.ts`（语义纯函数）、
   `src/lib/workflow/workflow-file-diff.ts`（文件级 unified diff + hunk 归属 +
   左右分栏行）、`src/lib/workflow/text-line-diff.ts`（行级 LCS + 词级差异）、
   `src/server/api/routers/workflow-detail.ts`（`diff` 只读 procedure，
   复用 `findOnlineTwinForUser` 判据）、`src/components/studio/workflow-library/`
   的 `hooks/use-workflow-diff.ts` + `sections/WorkflowDiffTab.tsx` +
-  `sections/WorkflowFileDiffSplit.tsx` + `sections/WorkflowNodeChanges.tsx`。
+  `sections/WorkflowFileDiffSplit.tsx` + `sections/WorkflowNodeChanges.tsx` +
+  `sections/WorkflowMetaChanges.tsx`（元数据三组）与 `src/lib/workflow/workflow-meta-diff.ts`
+  （元数据稀疏纯函数，读边界复用 `parseWorkflowParamMap` / `parseWorkflowIOMap` /
+  `parseModesJson`）。
   语义投影仍不交给通用 JSON diff；文件级只在 pretty JSON 上算行差异（`diff` 包的
   `structuredPatch`），噪声字段不参与语义判定。
 
