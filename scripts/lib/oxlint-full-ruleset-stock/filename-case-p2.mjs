@@ -158,6 +158,7 @@ export const stock = {
   "src/components/studio/workflow-library/sections/ReferenceLoaderTab.tsx": 1,
   "src/components/studio/workflow-library/sections/WorkflowDiffTab.test.tsx": 1,
   "src/components/studio/workflow-library/sections/WorkflowDiffTab.tsx": 1,
+  "src/components/studio/workflow-library/sections/WorkflowMetaChanges.tsx": 1,
   "src/components/studio/workflow-library/sections/WorkflowFileDiffShared.tsx": 1,
   "src/components/studio/workflow-library/sections/WorkflowFileDiffSplit.tsx": 1,
   "src/components/studio/workflow-library/sections/WorkflowFileDiffUnified.tsx": 1,

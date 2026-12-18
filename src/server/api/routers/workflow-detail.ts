@@ -10,6 +10,7 @@ import { workflowTemplateRepository } from "~/lib/core/repository";
 import { DISK_CURRENT_TARGET_ID, workflowOriginOf } from "~/lib/workflow/workflow-list-types";
 import { reimportFromSource } from "~/lib/comfyui/importSource";
 import { diffWorkflowJson } from "~/lib/workflow/workflow-json-diff";
+import { diffWorkflowMeta } from "~/lib/workflow/workflow-meta-diff";
 import { diffWorkflowFiles } from "~/lib/workflow/workflow-file-diff";
 import { buildSubgraphDetail, buildWorkflowDetailFull } from "~/lib/comfyui/workflow-detail";
 
@@ -79,6 +80,10 @@ export const workflowDetailProcedures = {
             diff: null,
             diskNote: "磁盘文件已丢失，无法对比当前改动。",
             fileDiff: null,
+            /* 「磁盘当前内容」这一目标比的是磁盘文件，而连线 / 模式 / 参数配置住在库里
+             * （磁盘 RAW 不带作者画的线：`reimportFromSource` 的 paramMap 恒为 null）
+             *  —— 该目标不参与元数据对比，`metaDiff: null` 由界面直说，不装比。 */
+            metaDiff: null,
             target: diskTarget,
             variants,
           };
@@ -89,6 +94,7 @@ export const workflowDetailProcedures = {
             diff: null,
             diskNote: "磁盘内容与库中快照一致（可能刚同步过）。",
             fileDiff: null,
+            metaDiff: null,
             target: diskTarget,
             variants,
           };
@@ -97,6 +103,8 @@ export const workflowDetailProcedures = {
           diff: diffWorkflowJson(self.rawJson, re.update.rawJson),
           diskNote: null,
           fileDiff: diffWorkflowFiles(self.rawJson, re.update.rawJson),
+          /* 同上：磁盘内容里没有作者元数据可比。 */
+          metaDiff: null,
           target: diskTarget,
           variants,
         };
@@ -124,7 +132,14 @@ export const workflowDetailProcedures = {
         target = defaultVariant === undefined ? null : (byId.get(defaultVariant.id) ?? null);
       }
       if (target === null) {
-        return { diff: null, diskNote: null, fileDiff: null, target: null, variants };
+        return {
+          diff: null,
+          diskNote: null,
+          fileDiff: null,
+          metaDiff: null,
+          target: null,
+          variants,
+        };
       }
       return {
         target: {
@@ -136,6 +151,10 @@ export const workflowDetailProcedures = {
         diskNote: null,
         diff: diffWorkflowJson(self.rawJson, target.rawJson),
         fileDiff: diffWorkflowFiles(self.rawJson, target.rawJson),
+        /* 两条**库行**之间的应用侧元数据差异：对外参数连线、模式清单 / 默认模式、
+         * 逐口的整行配置。同名变体之间最常审的就是这三块，而它们住在行上的 JSON 列，
+         * RAW 差异（上面那份）看不见。 */
+        metaDiff: diffWorkflowMeta(self, target),
       };
     }),
 

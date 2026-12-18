@@ -357,6 +357,8 @@ export function WorkflowLibraryDetailView({
               error={diff.error}
               fileDiff={diff.diff?.fileDiff}
               loading={diff.loading}
+              metaDiff={diff.diff?.metaDiff}
+
               onTargetChange={diff.setTargetId}
               stale={diff.stale}
               target={diff.diff?.target}
