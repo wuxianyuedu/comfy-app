@@ -30,6 +30,9 @@ export const PROCEDURAL_ACTION_IDS = [
   "run",
   "jump",
   "look_down",
+  /* 表情（L2 余项）：眉/嘴通道，合同可按动作引用。 */
+  "smile",
+  "surprised",
 ] as const;
 export type ProceduralActionId = (typeof PROCEDURAL_ACTION_IDS)[number];
 
@@ -108,6 +111,18 @@ export const PROCEDURAL_ACTIONS: ReadonlyArray<{
     label: "低头",
     duration: 3,
     params: { angle: 30 },
+  },
+  {
+    id: "smile",
+    label: "微笑",
+    duration: 2,
+    params: { amount: 1 },
+  },
+  {
+    id: "surprised",
+    label: "惊讶",
+    duration: 2,
+    params: { amount: 1 },
   },
 ];
 
