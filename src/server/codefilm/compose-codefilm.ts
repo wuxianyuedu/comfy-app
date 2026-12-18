@@ -279,10 +279,10 @@ export async function composeCodeFilm(
     });
   }
 
-  /* 配乐（L3 声音）：合同 `render.musicRef="dusk"` ⇒ 按成片时长生成确定性 WAV，再二次 mux
-   * （视频流 copy、只加 aac 音轨），时长与画面均不变。 */
+  /* 配乐（L3 声音）：合同 `render.musicRef` 为 `dusk` / `night` ⇒ 按成片时长生成确定性
+   * WAV，再二次 mux（视频流 copy、只加 aac 音轨），时长与画面均不变。 */
   const musicRef = contract.render?.musicRef;
-  if (musicRef === "dusk") {
+  if (musicRef !== undefined) {
     const wavPath = path.join(workDir, "score.wav");
     const makeScore = deps.score ?? runBlenderScore(deps.blenderBin ?? defaultBlenderBin);
     const scored = await makeScore(expectedDurationSec, musicRef, wavPath);

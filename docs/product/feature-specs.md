@@ -3359,13 +3359,15 @@
 
 #### FR-CF-09 程序化配乐（L3 声音）
 
-- 状态：部分实现（引擎 / 合同 / 合成 / 草稿补丁已上线；工作台选择器与带声预览未落地）
+- 状态：已上线
 - 需求：成片可选内置程序化配乐，不依赖外部素材或服务。
 - 行为与验收：① `render.musicRef` 可选 `dusk` / `night`（省略 = 无声）；
   ② `composeCodeFilm` 在 `musicRef` 存在时按成片时长（已扣软转场）起 Blender 无头跑
   `scripts/renderer/blender/score.py` 生成 48kHz 立体声 WAV，再以 `-c:v copy -c:a aac -shortest`
   mux；生成或混流失败抛错、不写 `finalVideo`；③ 同一时长与预设两次生成 WAV 逐字节一致；
-  ④ 草稿补丁 `DraftPatch.musicRef` 支持写入 / 删除；⑤ 工作台暂无选择器，不冒充用户可见。
+  ④ 草稿补丁 `DraftPatch.musicRef` 支持写入 / 删除；⑤ 工作台资产面板可选 `dusk` / `night` / 无声并回显当前值，
+  当前成片与本次合成成片的 `<video>` 不默认静音，带 aac 音轨时直接出声。
 - 落点：`scripts/renderer/blender/engine/music.py`、`engine/score.py`、
   `scripts/renderer/blender/score.py`、`src/lib/codefilm/contract-schema.ts`、
-  `src/lib/codefilm/draft-edit.ts`、`src/server/codefilm/compose-codefilm.ts`。
+  `src/lib/codefilm/draft-edit.ts`、`src/server/codefilm/compose-codefilm.ts`、
+  `src/components/studio/codefilm/AssetPalette.tsx`、`CodeFilmWorkspace.tsx`。

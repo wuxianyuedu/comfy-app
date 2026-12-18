@@ -236,44 +236,47 @@ describe("codefilm / compose 执行器", () => {
     ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
     expect((await codeFilmRepository.findById(film.id))?.finalVideo).toBeNull();
   });
-  it("配乐：musicRef=dusk 按成片时长生成 WAV 并二次 mux（aac）", async () => {
-    const raw = twoShotBlenderContractRaw();
-    raw.render = { ...raw.render, musicRef: "dusk" };
-    const film = await codeFilmRepository.createForUser(USER, {
-      contract: codeFilmContractSchema.parse(raw),
-      title: "配乐",
-    });
-    await doneRender(film.id, "s1");
-    await doneRender(film.id, "s2");
-    const calls: Array<Array<string>> = [];
-    const scores: Array<{ preset: string; seconds: number; wav: string }> = [];
-    const result = await composeCodeFilm(film, {
-      probeDuration: () => Promise.resolve(2),
-      root: () => mkdtempSync(path.join(os.tmpdir(), "codefilm-compose-")),
-      run: (args) => {
-        calls.push(args);
-        if (args.includes("aac")) {
-          writeFileSync(args.at(-1) ?? "", "muxed");
-        }
-        return Promise.resolve({ code: 0, stderr: "" });
-      },
-      score: (seconds, preset, wav) => {
-        scores.push({ preset, seconds, wav });
-        return Promise.resolve({ code: 0, stderr: "" });
-      },
-    });
-    expect(scores).toHaveLength(1);
-    expect(scores[0]?.preset).toBe("dusk");
-    expect(scores[0]?.seconds).toBe(2);
-    expect(scores[0]?.wav).toContain("score.wav");
-    expect(calls).toHaveLength(2);
-    const muxArgs = calls[1] ?? [];
-    expect(muxArgs.join(" ")).toContain("score.wav");
-    expect(muxArgs).toContain("-c:a");
-    expect(muxArgs).toContain("aac");
-    expect(result.durationSec).toBe(2);
-    expect((await codeFilmRepository.findById(film.id))?.finalVideo).toBe(result.outputUrl);
-  });
+  it.each(["dusk", "night"] as const)(
+    "配乐：musicRef=%s 按成片时长生成 WAV 并二次 mux（aac）",
+    async (preset) => {
+      const raw = twoShotBlenderContractRaw();
+      raw.render = { ...raw.render, musicRef: preset };
+      const film = await codeFilmRepository.createForUser(USER, {
+        contract: codeFilmContractSchema.parse(raw),
+        title: `配乐-${preset}`,
+      });
+      await doneRender(film.id, "s1");
+      await doneRender(film.id, "s2");
+      const calls: Array<Array<string>> = [];
+      const scores: Array<{ preset: string; seconds: number; wav: string }> = [];
+      const result = await composeCodeFilm(film, {
+        probeDuration: () => Promise.resolve(2),
+        root: () => mkdtempSync(path.join(os.tmpdir(), "codefilm-compose-")),
+        run: (args) => {
+          calls.push(args);
+          if (args.includes("aac")) {
+            writeFileSync(args.at(-1) ?? "", "muxed");
+          }
+          return Promise.resolve({ code: 0, stderr: "" });
+        },
+        score: (seconds, presetArg, wav) => {
+          scores.push({ preset: presetArg, seconds, wav });
+          return Promise.resolve({ code: 0, stderr: "" });
+        },
+      });
+      expect(scores).toHaveLength(1);
+      expect(scores[0]?.preset).toBe(preset);
+      expect(scores[0]?.seconds).toBe(2);
+      expect(scores[0]?.wav).toContain("score.wav");
+      expect(calls).toHaveLength(2);
+      const muxArgs = calls[1] ?? [];
+      expect(muxArgs.join(" ")).toContain("score.wav");
+      expect(muxArgs).toContain("-c:a");
+      expect(muxArgs).toContain("aac");
+      expect(result.durationSec).toBe(2);
+      expect((await codeFilmRepository.findById(film.id))?.finalVideo).toBe(result.outputUrl);
+    },
+  );
 
   it("配乐生成失败：拒绝交付且不回写成片", async () => {
     const raw = twoShotBlenderContractRaw();
