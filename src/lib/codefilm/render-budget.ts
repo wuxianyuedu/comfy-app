@@ -1,18 +1,22 @@
 /** 渲染成本估算（工作台展示用）：按 1080p 实测的单帧秒数给出粗略耗时。
  *
- *  数值来自本机 Blender 5.3 的 12 帧样本（含启动与编码摊薄），只用于「排片前看见代价」，
+ *  数值来自本机 Blender 5.3 的样本（含启动与编码摊薄），只用于「排片前看见代价」，
  *  不是承诺值；改渲染链路或换机器都要重测。档位判定与驱动侧的开关口径一致：
- *  enhanced 或漫画（width>=3）/速写（opacity<1）档才吃线压感，速写档另吃干笔噪声。
+ *  漫画（width>=3）/速写（opacity<1）档走 Sobel + 线压感/干笔；lineQuality=enhanced
+ *  走 Freestyle 墨线（方向性/曲率线宽），成本显著更高，只作增强/特写档。
  */
 
 /** 1080p 单帧秒数（实测，本机 Blender 5.3 Eevee）：
- *  来自 120 帧 1080p 基准（干净 45.6s ≈ 0.38s/帧，增强 +1.2%）与 4 分钟片 48 镜实测
+ *  来自 120 帧 1080p 基准（干净 45.6s ≈ 0.38s/帧）与 4 分钟片 48 镜实测
  *  （角色 v2 + 新模板：墙钟 45:08 ⇒ ≈56 s/镜 = 120 帧 × 0.44 + 6s）。
+ *  Freestyle enhanced：120 帧 80.2s vs Sobel 45.6s（+76%，≈+0.29s/帧），仅 enhanced 档启用。
  *  ⚠️ 12 帧小样本被启动/编码成本摊高（0.68 s/帧）；长片重测用 ≥100 帧样片。 */
 const SECONDS_PER_FRAME_1080 = {
   clean: 0.44,
   grain: 0.48,
   pressure: 0.52,
+  /** Freestyle 墨线（lineQuality=enhanced），在干净 Sobel 基线上 +0.29s/帧。 */
+  freestyle: 0.73,
 } as const;
 
 /** VRM 角色（导入 + MToon + facet AOV）实测单帧秒数（1080p，本机 Blender 5.3，120 帧样本 1.32–1.83）。 */
@@ -46,9 +50,19 @@ export function estimateShotRenderCost(input: RenderCostInput): RenderCostEstima
   const frames = Math.max(1, Math.round(input.durationSec * input.fps));
   const sketch = input.outlineOpacity < 1;
   const manga = input.outlineWidth >= 3;
-  const enhanced = input.lineQuality === "enhanced";
-  const pressure = enhanced || manga || sketch;
-  const grain = enhanced || sketch;
+  const freestyle = input.lineQuality === "enhanced";
+  // Freestyle（lineQuality=enhanced）独立于 Sobel 压感档：成本更高，且驱动侧走单独分支。
+  if (freestyle) {
+    const perFrame = input.vrm
+      ? Math.max(SECONDS_PER_FRAME_1080.freestyle, SECONDS_PER_FRAME_1080_VRM)
+      : SECONDS_PER_FRAME_1080.freestyle;
+    return {
+      seconds: Math.round(frames * perFrame + PER_SHOT_OVERHEAD_1080),
+      tier: "enhanced",
+    };
+  }
+  const pressure = manga || sketch;
+  const grain = sketch;
   const base = pressure
     ? grain
       ? SECONDS_PER_FRAME_1080.pressure +
