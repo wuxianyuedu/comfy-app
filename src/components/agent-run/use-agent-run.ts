@@ -20,6 +20,7 @@ import {
   resumeRun,
   startRun,
 } from "~/lib/production/run-client";
+import { setRunActivitySnapshot } from "~/lib/production/run-activity-store";
 import {
   normalizeProductionRun,
   type ApprovalMode,
@@ -29,6 +30,7 @@ import {
 import { beginStaleRun } from "~/lib/stale-run";
 
 const RUN_POLL_MS = 2500;
+const IDLE_POLL_MS = 5000;
 
 export type AgentRunController = {
   action: RunAction;
@@ -51,7 +53,7 @@ export type AgentRunController = {
 };
 
 export function useAgentRun(): AgentRunController {
-  const [projectId] = useState<string>(() => getActiveId() ?? "");
+  const [projectId, setProjectId] = useState<string>(() => getActiveId() ?? "");
   const [run, setRun] = useState<ProductionRun>(() => normalizeProductionRun(null));
   const [action, setAction] = useState<RunAction>({ kind: "idle" });
   const busyAction = useBusyAction();
@@ -60,9 +62,10 @@ export function useAgentRun(): AgentRunController {
   const [approvalMode, setApprovalMode] = useState<ApprovalMode>("stage");
   const [autoReview, setAutoReview] = useState(false);
 
-  const apply = useCallback((snap: RunSnapshot) => {
+  const apply = useCallback((snap: RunSnapshot, pid: string) => {
     setRun(snap.run);
     setAction(snap.action);
+    setRunActivitySnapshot({ projectId: pid, run: snap.run, action: snap.action });
   }, []);
 
   // 挂载拉一次；轮询在 useInterval 里独立驱动。
@@ -75,7 +78,7 @@ export function useAgentRun(): AgentRunController {
       try {
         const snap = await fetchRunStatus(projectId);
         guard.commit(() => {
-          apply(snap);
+          apply(snap, projectId);
         });
       } catch {
         /* 拉取失败静默：轮询会再补 */
@@ -87,10 +90,10 @@ export function useAgentRun(): AgentRunController {
   }, [projectId, apply]);
 
   const active = run.status === "running" || run.status === "awaiting_approval";
-  /* 轮次令牌（ISSUE #3906）：请求耗时超过轮询间隔时两发在途，先发后至者
+  /* 轮次令牌：请求耗时超过轮询间隔时两发在途，先发后至者
    * 不得把旧快照盖在新快照上（样板见 use-runtime-log-source 的 seqRef）。 */
   const pollSeqRef = useRef(0);
-  /* 卸载判活（ISSUE #4288）：轮询的在途请求回来时组件可能已卸载，
+  /* 卸载判活：轮询的在途请求回来时组件可能已卸载，
    * 不再把快照写进已消失的界面状态（初始取数那条路有 beginStaleRun 守）。 */
   const aliveRef = useRef(true);
   useEffect(() => {
@@ -101,19 +104,33 @@ export function useAgentRun(): AgentRunController {
   }, []);
   useInterval(
     () => {
-      if (!projectId) {
+      const currentProjectId = getActiveId() ?? "";
+      if (currentProjectId !== projectId) {
+        setProjectId(currentProjectId);
+        if (!currentProjectId) {
+          setRun(normalizeProductionRun(null));
+          setAction({ kind: "idle" });
+          setRunActivitySnapshot({
+            projectId: "",
+            run: normalizeProductionRun(null),
+            action: { kind: "idle" },
+          });
+          return;
+        }
+      }
+      if (!currentProjectId) {
         return;
       }
       const seq = ++pollSeqRef.current;
-      void fetchRunStatus(projectId)
+      void fetchRunStatus(currentProjectId)
         .then((snap) => {
           if (aliveRef.current && seq === pollSeqRef.current) {
-            apply(snap);
+            apply(snap, currentProjectId);
           }
         })
         .catch(() => undefined);
     },
-    { ms: active ? RUN_POLL_MS : null, immediate: false },
+    { ms: projectId ? (active ? RUN_POLL_MS : IDLE_POLL_MS) : IDLE_POLL_MS, immediate: false },
   );
 
   const report: ActionReport = useCallback((kind, detail) => {
@@ -125,14 +142,14 @@ export function useAgentRun(): AgentRunController {
   const act = useCallback(
     async (op: (id: string) => Promise<RunSnapshot>) => {
       if (!projectId) {
-        setError("当前没有活跃项目");
+        setError("未选中项目");
         return;
       }
       setError("");
       await busyAction.run(() =>
         runAsyncAction(
           async () => {
-            apply(await op(projectId));
+            apply(await op(projectId), projectId);
           },
           { report, failureText: "操作失败", readResultEnvelope: false },
         ),
@@ -153,7 +170,7 @@ export function useAgentRun(): AgentRunController {
     setApprovalMode,
     autoReview,
     setAutoReview,
-    start: () => act((id) => startRun(id, { goal, approvalMode, autoReview })),
+    start: () => act((id) => startRun(id, { goal, approvalMode, autoReview, source: "ui" })),
     pause: () => act(pauseRun),
     resume: () => act(resumeRun),
     approve: () => act(approveRun),

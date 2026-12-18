@@ -120,7 +120,7 @@ Claude Desktop 示例（`claude_desktop_config.json`）：
   执行器（`run.reviewScript` / `run.reviseScript`）落在 **production 统一项目**的
   `scriptReview` 列，而本 MCP 工具层只有 `sessionId` 语境（工坊会话与 production
   是两套存储，见上一条），没有把判定写回 production 列的归属口径；外部 AI 要指挥
-  剧本打磨，走 run 控制面（`run.start` 的自动闭环已含剧本评审/改写轮次；按需控制面
-  的 MCP 暴露见 `FR-AG-05` 的缺口单），不在本服务器复制第二份评审工具。
+  剧本打磨，走 run 控制面（`run.start` 的自动闭环已含剧本评审/改写轮次），不在本服务器复制第二份评审工具。
+- **run 状态查询**：`workshop_get_run_status`（只读，按 session 绑定项目返回 `run + action`，含 `currentStep/source/log`），供外部 AI 观察「当前在做什么 / 是否等待确认」。起停/审批仍走 tRPC run 控制面（`run.start/pause/resume/approve/cancel`）。
 - 本地 ComfyUI 必须**正在运行**（启动器会自动拉起；或手动启动），MCP 进程通过
   `COMFYUI_BASE`（默认 `http://127.0.0.1:{{comfyui.port}}`，带端口探测）连接。

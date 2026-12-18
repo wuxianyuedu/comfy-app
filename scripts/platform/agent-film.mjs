@@ -140,6 +140,7 @@ export function buildStartCall(opts) {
     projectId: opts.project,
     goal: opts.idea,
     approvalMode: opts.approval,
+    source: "cli",
   };
   if (opts.imageWorkflowId) {
     json.imageWorkflowId = opts.imageWorkflowId;

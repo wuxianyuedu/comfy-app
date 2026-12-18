@@ -14,6 +14,7 @@ import { isPlainRecord } from "~/lib/is-record";
 import { productionRepository } from "~/lib/core/repository-production";
 import {
   APPROVAL_MODES,
+  RUN_SOURCES,
   normalizeProductionRun,
   planNextRunAction,
   scriptDigestOf,
@@ -148,6 +149,7 @@ export const runRouter = createTRPCRouter({
         imageWorkflowId: z.string().optional(),
         videoWorkflowId: z.string().optional(),
         autoReview: z.boolean().optional(),
+        source: z.enum(RUN_SOURCES).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -160,6 +162,8 @@ export const runRouter = createTRPCRouter({
           imageWorkflowId: input.imageWorkflowId ?? current.imageWorkflowId,
           videoWorkflowId: input.videoWorkflowId ?? current.videoWorkflowId,
           autoReview: input.autoReview ?? current.autoReview,
+          source: input.source ?? current.source ?? "ui",
+          currentStep: null,
           awaitingStage: null,
           error: null,
         }),
@@ -178,7 +182,10 @@ export const runRouter = createTRPCRouter({
         if (current.status !== "running" && current.status !== "awaiting_approval") {
           return { noop: true, run: current };
         }
-        return { noop: false, next: preserveProgress(current, { status: "paused" }) };
+        return {
+          noop: false,
+          next: preserveProgress(current, { status: "paused", currentStep: null }),
+        };
       });
       return { action: result.action, run: result.run };
     }),
@@ -191,7 +198,10 @@ export const runRouter = createTRPCRouter({
         if (current.status !== "paused") {
           return { noop: true, run: current };
         }
-        return { noop: false, next: preserveProgress(current, { status: "running" }) };
+        return {
+          noop: false,
+          next: preserveProgress(current, { status: "running", currentStep: null }),
+        };
       });
       if (result.wrote) {
         kickEngine(ctx.user.id, input.projectId);
@@ -209,7 +219,11 @@ export const runRouter = createTRPCRouter({
         }
         return {
           noop: false,
-          next: preserveProgress(current, { status: "running", awaitingStage: null }),
+          next: preserveProgress(current, {
+            status: "running",
+            awaitingStage: null,
+            currentStep: null,
+          }),
         };
       });
       if (result.wrote) {
@@ -234,7 +248,11 @@ export const runRouter = createTRPCRouter({
         }
         return {
           noop: false,
-          next: preserveProgress(current, { status: "cancelled", awaitingStage: null }),
+          next: preserveProgress(current, {
+            status: "cancelled",
+            awaitingStage: null,
+            currentStep: null,
+          }),
         };
       });
       return { action: result.action, run: result.run };

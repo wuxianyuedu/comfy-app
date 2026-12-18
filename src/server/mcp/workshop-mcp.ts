@@ -151,6 +151,19 @@ function registerRunAnalysisTools(
         }),
       ),
   );
+
+  server.registerTool(
+    "workshop_get_run_status",
+    {
+      title: "查看 AI 执行状态",
+      description:
+        "只读：返回绑定项目的 run 状态（status/stage/currentStep/source/log/action）。用于查看 AI（界面/CLI/MCP）当前在做什么、做到哪一步、是否等待确认。会话未绑定项目时返回 idle。",
+      inputSchema: {
+        sessionId: z.string(),
+      },
+    },
+    async (args) => json(await orchestrator.getRunStatus(args.sessionId)),
+  );
 }
 
 /** 构造并注册全部工坊工具的 MCP server。 */

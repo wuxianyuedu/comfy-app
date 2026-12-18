@@ -48,7 +48,7 @@ describe("build*Call（superjson 编码）", () => {
     expect(onlyBase.method).toBe("POST");
     expect(onlyBase.url).toBe(`${DEFAULT_URL}/api/trpc/run.start`);
     expect(onlyBase.body).toEqual({
-      json: { projectId: "proj_1", goal: "x", approvalMode: "auto" },
+      json: { projectId: "proj_1", goal: "x", approvalMode: "auto", source: "cli" },
     });
     const withWf = buildStartCall(
       parseArgs([

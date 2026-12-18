@@ -883,3 +883,51 @@ describe("planNextRunAction · 剧本评审闭环（FR-QA-07 ④ · #2478）", (
     ).toEqual({ kind: "render_film" });
   });
 });
+
+describe("normalizeProductionRun · currentStep / source", () => {
+  it("running 时保留 currentStep 与 source", () => {
+    const r = normalizeProductionRun({
+      status: "running",
+      source: "cli",
+      currentStep: {
+        kind: "render_images",
+        label: "逐镜生图",
+        startedAt: "2026-01-01T00:00:00.000Z",
+        progress: { done: 1, total: 3, unit: "镜" },
+        detail: "第 1/3 镜",
+      },
+    });
+    expect(r.source).toBe("cli");
+    expect(r.currentStep).toEqual({
+      kind: "render_images",
+      label: "逐镜生图",
+      startedAt: "2026-01-01T00:00:00.000Z",
+      progress: { done: 1, total: 3, unit: "镜" },
+      detail: "第 1/3 镜",
+    });
+  });
+
+  it("非 running 时丢弃 currentStep（避免陈旧‘正在执行’残留）", () => {
+    const r = normalizeProductionRun({
+      status: "paused",
+      source: "mcp",
+      currentStep: {
+        kind: "render_images",
+        label: "逐镜生图",
+        startedAt: "2026-01-01T00:00:00.000Z",
+      },
+    });
+    expect(r.source).toBe("mcp");
+    expect(r.currentStep).toBeNull();
+  });
+
+  it("非法 source / currentStep 回落", () => {
+    const r = normalizeProductionRun({
+      status: "running",
+      source: "bad",
+      currentStep: { kind: "x" },
+    });
+    expect(r.source).toBeNull();
+    expect(r.currentStep).toBeNull();
+  });
+});

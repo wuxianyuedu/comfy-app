@@ -2819,12 +2819,15 @@
 - 需求：AI 在跑什么、跑到哪、为什么停，人和外部 Agent 都**看得见、插得手**。
 - 行为与验收：① `run` 控制面已提供 `status` / `start` / `pause` / `resume` /
   `approve` / `cancel` / `reviewShot` / `regenerateShot`（`src/server/api/routers/run.ts`）；
-  ② 每个阶段有可读状态与停下的原因（不是只有一个「进行中」）；
-  ③ **MCP 侧同样可查 run 控制面状态**（运行中 / 停在哪一步 / 停点原因 / 待审批）
-  ⇒ 当前 MCP 只能查会话状态（`workshop_get_session`），查不到 run 控制面，是本条的缺口；
+  ② 每个阶段有可读状态与停下的原因（不是只有一个「进行中」）；run 另带
+  `currentStep` 活性状态（动作/开始时间/进度/说明）与 `source`（界面/CLI/MCP），
+  界面可见「AI 正在做什么」；
+  ③ MCP 侧提供 `workshop_get_run_status`（按会话绑定项目返回 run+action，含
+  currentStep/source/log），可查运行中/停在哪一步/待审批/当前动作；起停/审批
+  控制面仍走 tRPC `run.*`；
   ④ 干预只影响被干预的那一镜（不牵连已完成项）。
 - 落点：`src/server/api/routers/run.ts`、`src/server/agent/run-engine.ts`、
-  `src/server/mcp/workshop-mcp.ts`
+  `src/server/mcp/workshop-mcp.ts`、`src/components/agent-run/*`
 
 #### FR-AL-01 资产库视图（公共 / 项目 + 目录树分类 + 大小滑块）
 

@@ -212,9 +212,30 @@ async function advanceRunLoopOnce(
           }),
           status: "done",
           awaitingStage: null,
+          currentStep: null,
         });
         return;
       }
+
+      const actionLabelText = actionLabel(action);
+      const totalShots =
+        action.kind === "render_images" ||
+        action.kind === "render_videos" ||
+        action.kind === "review_shots"
+          ? action.shotIds.length
+          : 0;
+      // 先把「正在执行」写进 run，让界面轮询能立刻看到（长步骤期间不再只有事后日志）。
+      run = {
+        ...run,
+        currentStep: {
+          kind: action.kind,
+          label: actionLabelText,
+          startedAt: nowIso(),
+          ...(totalShots > 0 ? { progress: { done: 0, total: totalShots, unit: "镜" } } : {}),
+        },
+      };
+      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
+      await saveRun(userId, projectId, run);
 
       let res: ExecResult = { ok: true };
       /* `default` 分支里 `action` 已收窄成 `never`（读不到属性），先把 kind 的文字值留住。 */
@@ -262,7 +283,22 @@ async function advanceRunLoopOnce(
         }
         case "render_images": {
           // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
-          res = await execImages(userId, projectId, run, row, { view, shotIds: action.shotIds });
+          res = await execImages(userId, projectId, run, row, {
+            view,
+            shotIds: action.shotIds,
+            onProgress: async (done, total) => {
+              await saveRun(userId, projectId, {
+                ...run,
+                currentStep: {
+                  kind: action.kind,
+                  label: actionLabelText,
+                  startedAt: run.currentStep?.startedAt ?? nowIso(),
+                  progress: { done, total, unit: "镜" },
+                  detail: `第 ${done}/${total} 镜`,
+                },
+              });
+            },
+          });
           break;
         }
         case "review_shots": {
@@ -289,6 +325,20 @@ async function advanceRunLoopOnce(
 
       if (res.run) {
         run = res.run;
+      }
+      // 动作结束：清掉活性状态；纯等待步（render_film 轮询）保留一条等待态活性状态。
+      if (res.skipLog === true && action.kind === "render_film") {
+        run = {
+          ...run,
+          currentStep: {
+            kind: action.kind,
+            label: actionLabelText,
+            startedAt: run.currentStep?.startedAt ?? nowIso(),
+            detail: res.summary ?? "成片生成中，等待合成完成",
+          },
+        };
+      } else {
+        run = { ...run, currentStep: null };
       }
       // 每执行一个动作追加一条执行日志（含成功/失败与产出摘要），随后续 saveRun 落库。
       // 纯等待步（skipLog）不追加，避免出片轮询把日志刷爆。

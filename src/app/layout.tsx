@@ -19,6 +19,8 @@ import { CodeUpdateWatcher } from "~/components/code-update/CodeUpdateWatcher";
 import { AppearanceBootstrap } from "~/components/AppearanceBootstrap";
 import { AppContextMenu } from "~/components/app-context-menu/AppContextMenu";
 import { MessageCenterPanel } from "~/components/message-center/MessageCenterPanel";
+import { AiRunGlobalPoller } from "~/components/agent-run/ai-run-global-poller";
+import { AiRunIndicator } from "~/components/agent-run/ai-run-indicator";
 
 /**
  * 根元数据。可见面：桌面壳窗口标题由壳侧设定（`src-tauri/src/lib.rs`）、页签行不读 `document.title`，真正取到它的是浏览器形态（页签文字、书签/历史名）。
@@ -77,6 +79,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                       或整块画布被打成错误页）。这里观测构建标识变化，真发生时用
                       应用内通知把「重载一次即恢复」讲清楚（toast + 消息中心留底）。 */}
                   <CodeUpdateWatcher />
+                  {/* AI 通过 CLI/MCP 发起 run 时，全局轮询发现并展示当前动作/来源。 */}
+                  <AiRunGlobalPoller />
+                  <AiRunIndicator />
                 </ToastProvider>
               </LogProvider>
             </TRPCReactProvider>
