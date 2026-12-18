@@ -22,11 +22,6 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 /** 每处浮层：源文件相对路径 + 承载面 class 里必须出现的不透明底色 token。 */
 const SURFACES = [
   {
-    file: "src/components/workshop/AgentOverlay.tsx",
-    token: "bg-panel-deep",
-    why: "Agent 对话浮层（原 bg-panel-deep/95 + backdrop-blur-xl）",
-  },
-  {
     file: "src/components/studio/BrowserStatusBar.tsx",
     token: "bg-panel",
     why: "底部状态栏（原 bg-panel/95 + backdrop-blur-sm）",

@@ -168,7 +168,6 @@ export const reactDoctorLedgerOverridesPart = [
     files: [
       "src/components/studio/history/hooks/use-history-selection.ts",
       "src/components/studio/workflow-library/hooks/use-workflow-batch.ts",
-      "src/components/workshop/hooks/use-workshop-agent.ts",
     ],
     rules: { "react-doctor/no-loading-flag-reset-outside-finally": "off" },
   },

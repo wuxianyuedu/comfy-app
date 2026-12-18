@@ -1643,10 +1643,9 @@ textarea::-webkit-scrollbar {
       位移量为 0，与 WCAG 2.3.3 关心的大面积/视差运动不是一回事。全局关掉会让
       悬停态变得突兀（无过渡直接换色），代价大于收益。
 
-   `!important` 是必需的，且**不是风格问题**：① 里 `progress-bar` 的不确定条与
-   ② 之外的 `AgentOverlay` 运行点都是**内联 `style={{ animation: … }}`** ——
-   行内样式优先级高于任何层外的规则，不加 `!important` 这两处会静默不降级
-   （表现是「系统开了减弱动态，这两块还在转」，而没有任何东西会报）。
+   `!important` 是必需的，且**不是风格问题**：① 里 `progress-bar` 的不确定条是
+   **内联 `style={{ animation: … }}`** —— 行内样式优先级高于任何层外的规则，
+   不加 `!important` 它会在系统开了减弱动态时照转，而没有任何东西会报。
    选择器一律挂 `data-slot`，不按 class 字面量匹配（Tailwind 的任意值类名会转义、
    改名即失效）。 */
 @media (prefers-reduced-motion: reduce) {
@@ -1655,8 +1654,7 @@ textarea::-webkit-scrollbar {
   .animate-pulse,
   .wf-wave,
   .value-tick,
-  [data-slot="progress-bar-indeterminate"],
-  [data-slot="agent-tool-status-dot"] {
+  [data-slot="progress-bar-indeterminate"] {
     animation: none !important;
   }
 

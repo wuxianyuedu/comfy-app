@@ -124,6 +124,3 @@ export const TITLE_MAX = 31;
 
 /** 历史卡标题（提示词摘要）：正文 40 + 标记 1 = 41（同上，保持原取值）。 */
 export const PROMPT_TITLE_MAX = 41;
-
-/** 一句**动作摘要**里嵌的用户输入（长文本只留开头，剩下交给完整视图）。 */
-export const SUMMARY_MAX = 80;

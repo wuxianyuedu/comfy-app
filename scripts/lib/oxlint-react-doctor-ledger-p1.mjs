@@ -39,7 +39,6 @@ export const reactDoctorLedgerOverridesPart = [
       "src/components/workshop/hooks/use-llm-config.ts",
       "src/components/workshop/hooks/use-model-test-generate.ts",
       "src/components/workshop/hooks/use-model-test.ts",
-      "src/components/workshop/hooks/use-workshop-agent.ts",
       "src/components/workshop/hooks/workflow-model-test.ts",
       "src/components/workshop/mode-contract/dialog/ContractImpactPanel.tsx",
       "src/components/workshop/mode-contract/dialog/ModeContractModeNav.tsx",
@@ -49,9 +48,6 @@ export const reactDoctorLedgerOverridesPart = [
       "src/components/workshop/model-test-config.ts",
       "src/components/workshop/model-test-tree.ts",
       "src/components/workshop/useStoryboardPlanner.ts",
-      "src/lib/agent/client.ts",
-      "src/lib/agent/executor.ts",
-      "src/lib/agent/server.ts",
       "src/lib/codefilm/contract-to-runs.ts",
       "src/lib/comfyui/desktop-instance.ts",
       "src/lib/comfyui/desktop-storage-paths.server.ts",
@@ -223,7 +219,6 @@ export const reactDoctorLedgerOverridesPart = [
       "src/components/studio/workflow-library/WorkflowLibraryList.tsx",
       "src/components/studio/workflow-library/sections/DetailBody.tsx",
       "src/components/ui/json-viewer.tsx",
-      "src/components/workshop/AgentOverlay.tsx",
       "src/components/workshop/AttributeMultiSelect.tsx",
       "src/components/workshop/CharacterPortraitStudio.tsx",
       "src/components/workshop/WorkshopStageBody.tsx",
@@ -257,7 +252,6 @@ export const reactDoctorLedgerOverridesPart = [
     /* `server-sequential-independent-await`：16 份（2026-12-10 探针）。逐字路径，新增文件不继承。 */
     files: [
       "src/components/studio/history/hooks/use-history-list.ts",
-      "src/lib/agent/executor.ts",
       "src/lib/comfyui/executor-cli.ts",
       "src/lib/comfyui/executor-finalize.ts",
       "src/lib/core/repository-model-tag.ts",

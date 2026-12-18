@@ -171,8 +171,6 @@ export const stock = {
   "src/components/studio/workflow-library/sections/WorkflowVersionsTab.tsx": 1,
   "src/components/studio/works/hooks/UseWorksGallery.test.tsx": 1,
   "src/components/update-check/UpdateCheckProvider.tsx": 1,
-  "src/components/workshop/AgentOverlay.test.ts": 1,
-  "src/components/workshop/AgentOverlay.tsx": 1,
   "src/components/workshop/AttributeMultiSelect.tsx": 1,
   "src/components/workshop/CharacterDesigner.extract.test.tsx": 1,
   "src/components/workshop/CharacterDesigner.selection.test.tsx": 1,

@@ -5688,7 +5688,7 @@ describe("check-ui-primitives.cjs（提交门槛，规范 §16.2.3）", () => {
 
   test("P87 纯 fixed 浮层（无两条对边贴齐）带 blur → 阻断", ({ repo }) => {
     /* ISSUE #5269：`fixed` 只说明脱文档流，不能单独短路放行。带 blur 的浮层
-     * 若没有第二条对边贴齐，就是整块容器那一档（AgentOverlay 曾凭一个 fixed 漏过）。 */
+     * 若没有第二条对边贴齐，就是整块容器那一档（早先有浮层凭一个 fixed 漏过）。 */
     repo.write(
       "src/components/studio/P87FixedOnly.tsx",
       [

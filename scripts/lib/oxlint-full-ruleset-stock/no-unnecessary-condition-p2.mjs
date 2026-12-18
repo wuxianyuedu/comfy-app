@@ -48,7 +48,6 @@ export const stock = {
   "src/components/workshop/mode-contract/dialog/ContractFormPreview.tsx": 1,
   "src/components/workshop/model-adapters/AdapterMappingRows.tsx": 1,
   "src/components/workshop/model-adapters/AdapterNav.tsx": 1,
-  "src/lib/agent/server.ts": 2,
   "src/lib/app-settings/app-settings.server.ts": 4,
   "src/lib/browser-io.ts": 1,
   "src/lib/browser-storage.ts": 1,

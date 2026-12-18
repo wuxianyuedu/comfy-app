@@ -232,8 +232,8 @@
  *      全库 **4 处**各写一份「内容一变就把 `scrollTop` 设成 `scrollHeight`」，
  *      而**判据各不相同**：`RuntimeLogBox` 有「贴底 32px 内仍算跟随」并给出
  *      「恢复自动滚动」按钮；`GlobalStepLogPanel` / `WorkflowRunLogModal` 只有
- *      一个 `autoscroll` 布尔、**用户上滚会被按回底部**；`AgentOverlay` 连开关
- *      都没有（永远强行贴底 —— 读不到上一句 AI 回复）。
+ *      一个 `autoscroll` 布尔、**用户上滚会被按回底部**（早先第三处是
+ *      已退役的内置对话浮层，连开关都没有）。
  *
  *      ⚠️ 判据取 `scrollTop = …scrollHeight` 这个**赋值形态**（两侧都要，
  *      所以「只读 `scrollHeight` 做量测」的虚拟化面板不会误伤）。单看

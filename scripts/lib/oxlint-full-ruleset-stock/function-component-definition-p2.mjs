@@ -138,7 +138,6 @@ export const stock = {
   "src/components/ui/wide-panel.stories.tsx": 3,
   "src/components/ui/wide-panel.tsx": 1,
   "src/components/update-check/UpdateCheckProvider.tsx": 1,
-  "src/components/workshop/AgentOverlay.tsx": 2,
   "src/components/workshop/AttributeMultiSelect.tsx": 1,
   "src/components/workshop/CharacterPerformanceRef.tsx": 2,
   "src/components/workshop/CharacterPortraitStudio.tsx": 1,

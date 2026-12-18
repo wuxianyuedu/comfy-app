@@ -43,12 +43,6 @@ export const COVERAGE_THRESHOLDS = {
   // comfyui 执行链路的地基（ISSUE #314）：lifecycle 的探测/拉起/停止
   // 判决表抽到 lifecycle-derive 后可直接断言，目录整体随测试增长上调，
   // 只升不降（规范 11.7 的覆盖率棘轮口径）。
-  "src/lib/agent/**": {
-    lines: 80,
-    functions: 80,
-    statements: 75,
-    branches: 70,
-  },
   /* 角色库域（ISSUE #5009）：特征标签提取、组合式角色生成器、立绘提示词、
    * 立绘落盘。新增域**同批**登记（规范 §12.5.3 R14 / §18.6）—— 数值取自
    * `pnpm exec vitest run --coverage src/lib/character` 的实测值向下取整到

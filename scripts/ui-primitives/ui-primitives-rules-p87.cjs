@@ -35,9 +35,8 @@ module.exports = {
    *   ① **两条对边贴齐**（`inset-x-0` / `inset-y-0` / `inset-0`，或
    *      `top-0`+`bottom-0` / `left-0`+`right-0`）。单独一个 `fixed` 只说明
    *      脱文档流、不说明贴住了容器两条边，**不足以放行**（ISSUE #5269：
-   *      `AgentOverlay` 的 `bg-panel-deep/95 ... fixed ... backdrop-blur-xl`
-   *      与 `GlobalStepLogPanel` 的 `fixed top-16 right-3 ... backdrop-blur-sm`
-   *      都曾凭一个 `fixed` 漏过）。
+   *      `GlobalStepLogPanel` 的 `fixed top-16 right-3 ... backdrop-blur-sm`
+   *      曾凭一个 `fixed` 漏过；早先一个对话浮层也曾如此）。
    *   ② 即便形状是贴边条，底色也不得带 `/85~95` 高不透明半透档
    *      (`bg-panel/95` + `backdrop-blur-sm` 的 `BrowserStatusBar` 曾漏过)。
    *

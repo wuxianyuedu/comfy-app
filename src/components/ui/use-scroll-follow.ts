@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /** useScrollFollow —— 「滚动内容跟随底部（贴底）」的唯一实现（规范 16 §16.2.4.24）。收口前全库 4 处同形写法、判据各异：
- * `RuntimeLogBox` 退出跟随并给「恢复自动滚动」按钮，另三处把用户按回底部（`AgentOverlay` 连开关都没有）
+ * `RuntimeLogBox` 退出跟随并给「恢复自动滚动」按钮，另几处把用户按回底部（早先一处对话浮层连开关都没有）
  * —— 这类差异没有报错、没有告警。三件此前写不全的事：贴底阈值只一处（`NEAR_BOTTOM_PX = 32`）；跟随态是
  * hook 输出，才能给出「回到最新」这类可见出口（硬规则 4）；「内容变没变」由调用处给 `watch`，hook 不做深比较。
  * ⚠️ 不接管虚拟化面板：`LogPanel` 按 `pinPlan` / `pinScrollTop` 钉已读水位而非滚到最底，别改成本 hook 调用方。 */
