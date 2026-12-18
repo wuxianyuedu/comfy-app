@@ -2256,6 +2256,15 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 - 清账：`max-lines` 1 份、`max-depth` 2 处（`nodeSpansOf` 嵌套抽 `pushNodeSpan`）、
   `typescript/no-unnecessary-condition` 1 处（`prettyJson` 的 `?? ""` 死兜底）。
 
+**清账进度（2026-12-18，第四十九刀：拆 `workshop/script-parse.ts` 662 → 三份）**：
+
+- `script-parse-characters.ts`（162 行）：角色侧（类型契约 / `asStr` / 角色条目解析 / 名字匹配）；
+- `script-parse-shots.ts`（263 行）：场景行 / 分镜草稿 + LLM 提取通道；
+- `script-parse.ts`（244 行）：提取解析、合并与 `matchSceneByHeading` + 两份原样再导出。
+
+- 清账：`max-lines` 1 份、`no-unnecessary-condition` 2 处（命名组捕获的 `?.`，外部正则边界
+  缺组时为 undefined，按既有口径留守卫 + 行内理由）。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
