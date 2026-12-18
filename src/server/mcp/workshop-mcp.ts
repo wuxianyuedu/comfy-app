@@ -21,7 +21,6 @@ import { logger } from "~/lib/core/logger";
 import { saveComfySettings } from "~/server/workshop/comfyui";
 import * as orchestrator from "~/server/workshop/orchestrator";
 import { registerWorkshopRunStatusTool } from "~/server/mcp/workshop-run-status-tool";
-
 /** 尺寸参数（两种类别任选其一）：
  *   · 比例 + 分辨率          —— `ratio` + `clarity`（"1k"/"2k"/"4k"）；
  *   · 比例 + 百万像素 + 倍数  —— `ratio` + `clarity`（"1M"/"2M"/"4M"）+ `multiple`。
@@ -154,7 +153,6 @@ function registerRunAnalysisTools(
   );
   registerWorkshopRunStatusTool(server, orchestrator);
 }
-
 /** 构造并注册全部工坊工具的 MCP server。 */
 export function buildWorkshopMcpServer(): McpServer {
   /* 版本号不在源码里另写一份：它此前是硬编码的 `"0.1.0"`，而**没有人读它**
