@@ -257,6 +257,7 @@ def build_character(spec, coll, t_lit, t_deep):
             hair_mat,
             coll,
         )
+        brow["rest_z"] = brow.location.z
         brows.append(brow)
     upper_arm_h = arm_h * 0.52
     forearm_h = arm_h - upper_arm_h
@@ -267,6 +268,14 @@ def build_character(spec, coll, t_lit, t_deep):
     arms = []
     forearms = []
     limb_joints = []
+    hands = []
+    fingers = []
+    wrist_z = shoulder_z - arm_h
+    palm_h = 0.035 * (height / 1.55)
+    palm_w = arm_r * 1.8
+    finger_r = arm_r * 0.22
+    finger_l1 = arm_h * 0.13
+    finger_l2 = arm_h * 0.09
     for side in (-1, 1):
         upper = _limb(f"{spec['id']}_arm_{side}", arm_r, upper_arm_h, (side * shoulder_x, 0, shoulder_z), outfit_mat, coll)
         fore = _limb(f"{spec['id']}_forearm_{side}", arm_r * 0.85, forearm_h, (side * shoulder_x, 0, elbow_z), outfit_mat, coll)
@@ -275,9 +284,25 @@ def build_character(spec, coll, t_lit, t_deep):
         elbow = _ball(f"{spec['id']}_elbow_{side}", arm_r * 0.95, (side * shoulder_x, 0, elbow_z), outfit_mat, coll, segments=14)
         elbow.parent = upper
         elbow.matrix_parent_inverse = upper.matrix_world.inverted()
+        # 手掌 + 3 指（每指 2 段）：简化手势，挂在前臂末端跟随挥臂。
+        palm = _box(f"{spec['id']}_palm_{side}", (palm_w, arm_r * 1.2, palm_h), (side * shoulder_x, 0, wrist_z - palm_h * 0.5), skin, coll)
+        palm.parent = fore
+        palm.matrix_parent_inverse = fore.matrix_world.inverted()
+        hand_fingers = []
+        for fi, x_off in enumerate((-palm_w * 0.28, 0.0, palm_w * 0.28)):
+            fx = side * shoulder_x + side * x_off
+            f1 = _limb(f"{spec['id']}_finger{fi}_{side}_1", finger_r, finger_l1, (fx, 0, wrist_z - palm_h), skin, coll, taper=0.8)
+            f2 = _limb(f"{spec['id']}_finger{fi}_{side}_2", finger_r * 0.85, finger_l2, (fx, 0, wrist_z - palm_h - finger_l1), skin, coll, taper=0.75)
+            f2.parent = f1
+            f2.matrix_parent_inverse = f1.matrix_world.inverted()
+            f1.parent = fore
+            f1.matrix_parent_inverse = fore.matrix_world.inverted()
+            hand_fingers.append((f1, f2))
         limb_joints.append(elbow)
         arms.append(upper)
         forearms.append(fore)
+        hands.append(palm)
+        fingers.append(hand_fingers)
     legs = []
     shins = []
     for side in (-1, 1):
@@ -330,16 +355,19 @@ def build_character(spec, coll, t_lit, t_deep):
 
     return {
         "arms": arms,
-        "forearms": forearms,
+        "brows": brows,
         "dims": {"leg_h": leg_h, "leg_r": leg_r, "thigh_h": thigh_h, "shin_h": shin_h},
         "eyes": eyes,
+        "fingers": fingers,
+        "forearms": forearms,
         "hair": hair,
+        "hands": hands,
         "head": head,
         "legs": legs,
-        "shins": shins,
         "mouth": mouth,
         "rig": rig,
         "root": root,
+        "shins": shins,
         "torso": torso,
     }
 
@@ -356,6 +384,8 @@ def animate_character(spec, parts, frames, fps):
         "run": None,
         "jump": None,
         "look_down": None,
+        "smile": None,
+        "surprised": None,
     }
     for use in spec.get("actions", []):
         if use["id"] in act:
@@ -377,6 +407,18 @@ def animate_character(spec, parts, frames, fps):
                 fore.rotation_mode = "XYZ"
                 fore.rotation_euler = (0.0, -angle * 0.55, 0.0)
                 fore.keyframe_insert("rotation_euler", frame=frame)
+            # 手指/掌心：挥手时手指张开并轻微摆动，静止时保持自然弯曲。
+            hand_fingers = (parts.get("fingers") or [None, None])[1]
+            if hand_fingers:
+                spread = 0.25 * math.sin(phase * math.pi * 2.0)
+                for fi, (f1, f2) in enumerate(hand_fingers):
+                    curl = 0.18 + fi * 0.04
+                    f1.rotation_mode = "XYZ"
+                    f1.rotation_euler = (curl + spread * (fi - 1) * 0.15, 0.0, (fi - 1) * 0.12)
+                    f1.keyframe_insert("rotation_euler", frame=frame)
+                    f2.rotation_mode = "XYZ"
+                    f2.rotation_euler = (curl * 0.9, 0.0, 0.0)
+                    f2.keyframe_insert("rotation_euler", frame=frame)
 
         idle = act["idle"]
         if idle is not None:
@@ -470,8 +512,50 @@ def animate_character(spec, parts, frames, fps):
             parts["root"].rotation_euler = (0.0, 0.0, math.radians(float(turn["params"]["angle"])) * phase)
             parts["root"].keyframe_insert("rotation_euler", frame=frame)
 
+        # 手指默认自然弯曲（无挥手时也可见手指形状）；wave 分支已在挥手时覆写右手。
+        default_fingers = parts.get("fingers") or []
+        for hi, hand_fingers in enumerate(default_fingers):
+            if not hand_fingers:
+                continue
+            is_waving = wave is not None and sec >= wave["t"] and hi == 1
+            if is_waving:
+                continue
+            for fi, (f1, f2) in enumerate(hand_fingers):
+                curl = 0.22 + fi * 0.03
+                f1.rotation_mode = "XYZ"
+                f1.rotation_euler = (curl, 0.0, (fi - 1) * 0.08)
+                f1.keyframe_insert("rotation_euler", frame=frame)
+                f2.rotation_mode = "XYZ"
+                f2.rotation_euler = (curl * 0.85, 0.0, 0.0)
+                f2.keyframe_insert("rotation_euler", frame=frame)
+
         # 眨眼：每 90 帧一次，闭合 2 帧（眼部补片纵向缩放近似）。
         blink = (frame % 90) in (0, 1)
         for eye in parts["eyes"]:
             eye.scale = (1.0, 1.0, 0.12 if blink else 1.0)
             eye.keyframe_insert("scale", frame=frame)
+
+        # 表情通道：smile / surprised 通过动作参数驱动眉与嘴（眨眼保持独立）。
+        smile = act["smile"]
+        surprised = act["surprised"]
+        smile_w = 0.0
+        if smile is not None and sec >= smile["t"]:
+            p = min(1.0, (sec - smile["t"]) / max(1e-6, smile.get("duration", 0.6)))
+            smile_w = math.sin(p * math.pi) * float((smile.get("params") or {}).get("amount", 1.0))
+        surprise_w = 0.0
+        if surprised is not None and sec >= surprised["t"]:
+            p = min(1.0, (sec - surprised["t"]) / max(1e-6, surprised.get("duration", 0.6)))
+            surprise_w = math.sin(p * math.pi) * float((surprised.get("params") or {}).get("amount", 1.0))
+        mouth = parts.get("mouth")
+        if mouth is not None:
+            mouth.scale = (1.0 + 0.8 * smile_w - 0.2 * surprise_w, 1.0, 1.0 + 3.8 * surprise_w + 0.45 * smile_w)
+            mouth.keyframe_insert("scale", frame=frame)
+        for bi, brow in enumerate(parts.get("brows") or []):
+            side = -1.0 if bi == 0 else 1.0
+            brow.rotation_mode = "XYZ"
+            brow.rotation_euler = (0.0, 0.0, side * (-0.22 * smile_w + 0.28 * surprise_w))
+            brow.keyframe_insert("rotation_euler", frame=frame)
+            rest_z = brow.get("rest_z")
+            if rest_z is not None:
+                brow.location.z = float(rest_z) + 0.015 * smile_w + 0.03 * surprise_w
+                brow.keyframe_insert("location", frame=frame)
