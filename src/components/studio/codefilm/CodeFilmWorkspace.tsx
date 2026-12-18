@@ -384,6 +384,7 @@ export const CodeFilmWorkspace = () => {
                         className="mt-2 max-h-56 w-full rounded-lg"
                         controls
                         fallback="placeholder"
+                        muted={false}
                         src={c.detail.film.finalVideo}
                       />
                     )
@@ -398,6 +399,7 @@ export const CodeFilmWorkspace = () => {
                         className="mt-2 max-h-56 w-full rounded-lg"
                         controls
                         fallback="placeholder"
+                        muted={false}
                         src={c.composed.outputUrl}
                       />
                     </>
