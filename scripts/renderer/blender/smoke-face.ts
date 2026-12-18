@@ -104,8 +104,12 @@ function diffPixels(a: Buffer, b: Buffer): { changed: number; max: number } {
   let max = 0;
   for (let i = 0; i < length; i += 1) {
     const delta = Math.abs((a[i] ?? 0) - (b[i] ?? 0));
-    if (delta > max) max = delta;
-    if (delta > PIXEL_DELTA) changed += 1;
+    if (delta > max) {
+      max = delta;
+    }
+    if (delta > PIXEL_DELTA) {
+      changed += 1;
+    }
   }
   return { changed, max };
 }
@@ -136,7 +140,11 @@ async function main() {
     return grayFrame(result.outputPath, SAMPLE_SECOND);
   };
 
-  const control = await renderCase("control", [], CASES[0]!.camera);
+  const firstCase = CASES[0];
+  if (!firstCase) {
+    throw new Error("smoke-face: 缺少用例");
+  }
+  const control = await renderCase("control", [], firstCase.camera);
   const results = await Promise.all(
     CASES.map(async (item) => ({
       frame: await renderCase(item.name, item.actions, item.camera),
@@ -147,12 +155,16 @@ async function main() {
   for (const { frame, item } of results) {
     const { changed, max } = diffPixels(frame, control);
     const ok = changed >= MIN_CHANGED_PIXELS;
-    if (!ok) failed += 1;
+    if (!ok) {
+      failed += 1;
+    }
     process.stdout.write(
       `FACE ${ok ? "PASS" : "FAIL"} ${item.name} 改变像素 ${changed}（阈值 ${MIN_CHANGED_PIXELS}）最大灰阶差 ${max}\n`,
     );
   }
-  if (failed > 0) process.exitCode = 1;
+  if (failed > 0) {
+    process.exitCode = 1;
+  }
 }
 
 void main();
