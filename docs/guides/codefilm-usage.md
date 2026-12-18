@@ -68,6 +68,31 @@ blender -b --factory-startup --python scripts/renderer/blender/score.py -- out.w
 
 命令会打印一行 `SCORE` JSON（时长 / 采样率 / 声道 / 峰值 / 分段 RMS）。
 
+## 3.2 线稿样式与纸面质感
+
+合同 `render.lineStyle` 控制描线与纸面质感，字段全部可选、按「预设默认 → 字段覆盖」解析：
+
+| 字段         | 取值                                   | 作用                                                                            |
+| ------------ | -------------------------------------- | ------------------------------------------------------------------------------- |
+| `presetRef`  | `clean_anime` / `manga_ink` / `sketch` | 三档内置预设（见下表）                                                          |
+| `width`      | 1..8 像素                              | 线宽（覆盖预设）                                                                |
+| `taper`      | 0..1                                   | 收笔收细强度：增强档调书法 / 曲率 / 沿描边渐变 + 去尖端；Sobel 档调曲率混宽强度 |
+| `jitter`     | 0..1                                   | 线条抖动：增强档为低幅顶点 + 线宽噪声；Sobel 档用确定性噪声调制线量             |
+| `opacity`    | 0..1                                   | 墨色不透明度（<1 时 Sobel 档同时启用干笔纸纹）                                  |
+| `paperGrain` | 0..1                                   | 纸面颗粒强度（编码一步叠加；0 = 不叠）                                          |
+| `paperMode`  | `dots` / `watercolor`                  | 纸面质感档：`dots` 网点 / `watercolor` 水彩边缘                                 |
+
+| 预设          | width | opacity | taper | jitter | paperGrain | paperMode    |
+| ------------- | ----- | ------- | ----- | ------ | ---------- | ------------ |
+| `clean_anime` | 2     | 1       | 0.2   | 0      | 0          | `dots`       |
+| `manga_ink`   | 3     | 1       | 0.5   | 0.15   | 0.2        | `dots`       |
+| `sketch`      | 2     | 0.8     | 0.6   | 0.4    | 0.3        | `watercolor` |
+
+- 不写 `lineStyle` 的旧合同仍是原来的干净线（无抖动/颗粒），编码滤镜不变；
+- `lineQuality: "enhanced"` 的镜头走 Freestyle 墨线（`taper`/`jitter` 完整生效，成本更高）；
+  其余镜头走 Sobel 描线（`width≥3` 或 `opacity<1` 才启用线压感）。
+- 纸面颗粒在帧序列编码一步叠加，同一合同 / 参数可复现；网点用半规则噪声、水彩边缘用轻模糊 + 均匀颗粒。
+
 ## 4. 当前边界（如实）
 
 - 剧本→合同生成、季合同拆集只在服务端 API 层：工作台没有对应按钮，按灰度读。
