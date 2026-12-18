@@ -22,6 +22,7 @@ import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import { Disclosure } from "~/components/ui/disclosure";
 import { displayNameFromUrl } from "~/components/ui/media-drag-source";
+import { MediaCompare } from "~/components/ui/media-compare";
 import { FieldLabel } from "~/components/ui/field";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { Spinner } from "~/components/ui/spinner";
@@ -47,6 +48,7 @@ type ResultCardController = Pick<
   | "generating"
   | "openBusy"
   | "openResultInBrowser"
+  | "referenceImages"
   | "result"
   | "responseRows"
   | "usage"
@@ -297,6 +299,18 @@ function ResultCard({ c }: { c: ResultCardController }) {
               <CopyTextButton label="复制回复" text={c.result.text} />
             </div>
           </div>
+        </div>
+      ) : c.result.kind === "image" && c.referenceImages.length > 0 ? (
+        /* 图像编辑的「原图 vs 结果」对比（三档可切）：本次提交用的参考图就是原图候选，
+         * 第一张为默认；视频与对话不给这一档（没有可对齐的静态原图口径）。 */
+        <div className="border-border bg-surface-1 rounded-lg border p-3">
+          <MediaCompare
+            after={c.result.url}
+            before={c.referenceImages.map((src, index) => ({
+              label: `原图 ${index + 1}`,
+              src,
+            }))}
+          />
         </div>
       ) : (
         <div className="border-border bg-surface-1 overflow-hidden rounded-lg border">
