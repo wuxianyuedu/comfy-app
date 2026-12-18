@@ -103,7 +103,15 @@ def ensure_vrm_addon():
     _ADDON_READY = True
 
 
+_ALLOWED_VRM_MODELS = frozenset({"seed_san", "vrm1_constraint_twist"})
+
+
 def _vrm_path(model_ref):
+    if model_ref not in _ALLOWED_VRM_MODELS:
+        raise RuntimeError(
+            f"未登记的内置 VRM 资产：{model_ref}"
+            f"（可用：{', '.join(sorted(_ALLOWED_VRM_MODELS))}）"
+        )
     assets = os.path.join(os.path.dirname(os.path.dirname(__file__)), "assets", "vrm")
     path = os.path.join(assets, f"{model_ref}.vrm")
     if not os.path.isfile(path):

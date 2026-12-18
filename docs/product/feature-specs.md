@@ -3316,7 +3316,8 @@
   运镜 / 线稿档位 / 角色 / 配色 / 天穹 / 场景预设各有唯一登记处，正式叫法见
   [术语表 §9](../glossary.md)；④ 引用了未登记 id 的合同在 QA 阶段报出 `path`，不在渲染期静默；
   ⑤ 角色支持两种形态：参数化角色（体型 / 头 / 眼 / 发 / 服装）与内置 VRM 角色
-  （`characters[].modelRef` 指向 `seed_san` / `vrm1_constraint_twist`；VRM 外观参数仅作元数据保留），
+  （`characters[].modelRef` 指向 `seed_san` / `vrm1_constraint_twist`；VRM 外观参数仅作元数据保留；
+  未登记 `modelRef` 在合同解析期带字段路径拒绝），
   外观签名按 `modelRef` 或参数派生供跨镜一致性 QA 使用；⑥ 字段语义与渲染计划编译口径以
   `src/lib/codefilm/` 的实现为准，本目录不复制实现细节。
 - 落点：`src/lib/codefilm/contract-schema.ts`、`builtins.ts`、`builtin-*.ts`、`render-plan.ts`。

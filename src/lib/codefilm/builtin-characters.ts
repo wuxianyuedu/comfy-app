@@ -17,6 +17,9 @@ export const OUTFIT_PRESET_IDS = ["school_uniform", "traveler_coat"] as const;
 /** 眼睛形状。 */
 export const EYE_SHAPE_IDS = ["round", "almond", "narrow"] as const;
 
+/** 内置 VRM 资产 id（与 `scripts/renderer/blender/assets/vrm/<id>.vrm` 一一对应）。 */
+export const VRM_MODEL_IDS = ["seed_san", "vrm1_constraint_twist"] as const;
+
 /** 参数化角色规格（合同 v3 的 `characters[]` 元素）。全部字段带默认值：给个 id 就能出一版。
  * `modelRef` 指向内置 VRM 资产 id（`scripts/renderer/blender/assets/vrm/<id>.vrm`）；
  * 缺省时走原有参数化角色路径，向后兼容。
@@ -26,7 +29,7 @@ export const characterSpecSchema = z
     id: z.string().min(1),
     name: z.string().default(""),
     /** 可选：内置 VRM 资产 id。存在时渲染走 VRM 路径，外观参数仅作元数据保留。 */
-    modelRef: z.string().min(1).optional(),
+    modelRef: z.enum(VRM_MODEL_IDS).optional(),
     body: z
       .object({
         /** 身高（米）。 */
