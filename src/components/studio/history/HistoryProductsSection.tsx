@@ -1,10 +1,10 @@
 "use client";
 
 /* ── 任务详情的「产物」段：产物网格 + 原图对比 ──
- * 从 HistoryDetailModal 抽出的子件（规范 §12.6 R5 的出口：弹窗本体顶在收缩棘轮
- * 上限，而这一段自带完整职责 —— 列表、点开大图、下载角标、原图对比）。
- * 渲染口径与抽出前逐字相同：视频走 ViewableVideo、特效序列走 SpriteSequenceView、
- * 其余走 ViewableImage；对比段只在「有非视频产物 + 有参考图」时出现。 */
+ * 这一段自带完整职责（产物列表、点开大图、下载角标、原图对比），所以独立成件而不是
+ * 长在弹窗里 —— 弹窗只管「这次任务念什么」，产物怎么摆由这里说。
+ * 渲染口径：视频走 ViewableVideo、特效序列走 SpriteSequenceView、其余走 ViewableImage；
+ * 对比段只在「有非视频产物 + 有参考图」时出现。 */
 
 import { ViewableImage } from "~/components/ui/image-viewer";
 import { MediaCompare } from "~/components/ui/media-compare";

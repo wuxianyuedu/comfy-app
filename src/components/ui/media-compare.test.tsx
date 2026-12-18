@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 /* `MediaCompare` 的判据：三档都在、切档换的是**同一对图**；分隔线位置只由键盘/拖动改，
  * 且不会越界；原图候选多于一条时给下拉、只有一条时不给（下拉是切换器不是装饰）。 */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
