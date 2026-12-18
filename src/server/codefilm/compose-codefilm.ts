@@ -8,9 +8,8 @@
  *     `~/lib/codefilm/compose-plan`）；
  *  2. 合成后 ffprobe 自检时长 = 各切片时长之和（验收口径），不符就拒绝交付。
  *
- * ⚠️ 时长探针在本文件里自带一份（`probeDurationSeconds`），**不是**复用的
- * `film-quality.ts::probeFilm` —— 那一份的 spawn 配置 `stdio: "ignore"` 让
- * stdout 为 null、永远量不到（已立案 #6664）。修好那份之后这里应改回复用。
+ * 时长探针复用 `~/server/film/film-quality` 的 `probeFilm`（stdout pipe 口径唯一出处）；
+ * 只从读数里取 `duration` 秒，合成特有的 ±0.35s 容差仍由本文件判。
  */
 import "server-only";
 
@@ -30,10 +29,10 @@ import { codeFilmContractSchema } from "~/lib/codefilm/contract-schema";
 import { codeFilmRepository, codeFilmRenderRepository } from "~/lib/core/repository-codefilm";
 import { artifactDiskPath, artifactUrl, filmsRoot, generatedRoot } from "~/lib/media/output-paths";
 import { errorText } from "~/lib/error-message";
-import { isRecord } from "~/lib/is-record";
 import { trimFixed } from "~/lib/number-format";
 import { killProcessTree } from "~/lib/process/kill-process-tree";
 import { runFFmpeg } from "~/server/film/compose-ffmpeg";
+import { probeFilm } from "~/server/film/film-quality";
 import type { CodeFilm } from "~/server/db/schema";
 
 /** 合成的最小依赖面（测试注入假 ffmpeg / 假探针 / 临时产物根）。 */
@@ -122,39 +121,10 @@ function safeId(id: string): string {
   return id.replaceAll(/[^a-zA-Z0-9_-]/g, "").slice(0, 64) || "codefilm";
 }
 
-/** ffprobe 读时长：stdout 必须 pipe（`stdio: ["ignore","pipe","ignore"]`）。 */
-export async function probeDurationSeconds(file: string): Promise<number | null> {
-  const bin = process.env.FFPROBE_BIN ?? "ffprobe";
-  return new Promise((resolve) => {
-    const cp = spawn(
-      /* turbopackIgnore: true */ bin,
-      ["-v", "error", "-show_entries", "format=duration", "-of", "json", file],
-      { stdio: ["ignore", "pipe", "ignore"] },
-    );
-    let out = "";
-    cp.stdout.on("data", (chunk: Buffer) => {
-      out += chunk.toString("utf8");
-    });
-    cp.on("error", () => {
-      resolve(null);
-    });
-    cp.on("close", (code) => {
-      if (code !== 0) {
-        resolve(null);
-        return;
-      }
-      try {
-        const parsed: unknown = JSON.parse(out);
-        const format = isRecord(parsed) && isRecord(parsed.format) ? parsed.format : {};
-        const duration = format.duration;
-        resolve(
-          typeof duration === "string" || typeof duration === "number" ? Number(duration) : null,
-        );
-      } catch {
-        resolve(null);
-      }
-    });
-  });
+/** 默认时长探针：复用 film-quality 的 probeFilm（拿不到 JSON 时返回 null）。 */
+async function defaultProbeDuration(file: string): Promise<number | null> {
+  const probe = await probeFilm(file);
+  return probe?.duration ?? null;
 }
 
 /** concat 清单里一行：`file '<path>'`（路径里的单引号按 ffmpeg 规则转义；Windows 反斜杠转正斜杠）。 */
@@ -328,7 +298,7 @@ export async function composeCodeFilm(
 
   /* 验收口径：成片时长 = 各切片时长之和（合同 timeline 的帧数 / fps）。
    * 探针拿不到 = 「没量到」，不冒充通过（与 film-quality 同一话术）。 */
-  const durationSec = await (deps.probeDuration ?? probeDurationSeconds)(outputPath);
+  const durationSec = await (deps.probeDuration ?? defaultProbeDuration)(outputPath);
   if (durationSec === null) {
     throw new TRPCError({
       code: "INTERNAL_SERVER_ERROR",
