@@ -3,19 +3,11 @@ import { cleanup, render } from "@testing-library/react";
 
 import type { TaskItem } from "./history-types";
 
-/* 大列表不接 FLIP 观察器（trace 里 100 张卡每次轮询触发 342ms Layout 的主因）。
- * 用假的 auto-animate ref 判「有没有把 ref 挂到列表上」，比断言内部结构更贴近行为。 */
-const { animateRef } = vi.hoisted(() => ({ animateRef: vi.fn() }));
-vi.mock("@formkit/auto-animate/react", () => ({
-  useAutoAnimate: () => [animateRef, vi.fn()],
-}));
-
 const { HistoryVirtualCardGrid, estimateHistoryRowHeight, HOVER_REVEAL_ROW_Z_CLASS } =
   await import("./HistoryVirtualCardGrid");
 
 afterEach(() => {
   cleanup();
-  animateRef.mockClear();
 });
 
 function tasks(count: number): Array<TaskItem> {
@@ -58,10 +50,6 @@ function renderGrid(
   );
 }
 
-function mountedRefCalls(): number {
-  return animateRef.mock.calls.filter(([el]) => el !== null).length;
-}
-
 describe("estimateHistoryRowHeight（#5605）", () => {
   it("按悬停档取实测行高，不再用 210px 估计在 4 列悬停档每行多算 59px", () => {
     expect(estimateHistoryRowHeight(true)).toBe(151);
@@ -79,17 +67,7 @@ describe("悬停档的行级提层（用户反馈：展开面板被下一行盖�
   });
 });
 
-describe("HistoryVirtualCardGrid（大列表不挂 FLIP）", () => {
-  it("超过 30 张卡时不把 animate ref 挂到列表上", () => {
-    renderGrid(40);
-    expect(mountedRefCalls()).toBe(0);
-  });
-
-  it("小列表仍保留条目级过渡动画", () => {
-    renderGrid(3);
-    expect(mountedRefCalls()).toBeGreaterThan(0);
-  });
-
+describe("HistoryVirtualCardGrid（虚拟化列表不接 FLIP）", () => {
   it("未量测时（jsdom 尺寸为 0）全量渲染兜底，不把列表渲染成空白", () => {
     const view = renderGrid(12);
     expect(view.container.querySelectorAll('[class*="grid-cols"]').length).toBeGreaterThan(0);
