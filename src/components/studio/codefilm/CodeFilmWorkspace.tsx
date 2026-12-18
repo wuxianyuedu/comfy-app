@@ -11,6 +11,7 @@ import { trimFixed } from "~/lib/number-format";
 import { useMemo, useState } from "react";
 
 import { codeFilmContractSchema } from "~/lib/codefilm/contract-schema";
+import { budgetFactorsForLineStyle } from "~/lib/codefilm/render-budget";
 import { CAMERA_MOVE_IDS } from "~/lib/codefilm/builtin-camera-moves";
 import { COMPOSITION_IDS } from "~/lib/codefilm/builtin-compositions";
 import { scopeDraftIssues, type DraftPatch } from "~/lib/codefilm/draft-edit";
@@ -41,6 +42,18 @@ export const CodeFilmWorkspace = () => {
   }, [c.draft]);
   const shots = useMemo(() => (parsed?.success === true ? parsed.data.shots : []), [parsed]);
   const musicRef = parsed?.success === true ? (parsed.data.render?.musicRef ?? null) : null;
+  const budget = useMemo(() => {
+    if (parsed?.success !== true) {
+      return { fps: 24, outlineOpacity: 1, outlineWidth: 2 };
+    }
+    return {
+      fps: parsed.data.meta.fps,
+      ...budgetFactorsForLineStyle(
+        parsed.data.render?.lineStyle,
+        parsed.data.render?.outlineWidth ?? 2,
+      ),
+    };
+  }, [parsed]);
   const hasVrm =
     parsed?.success === true ? parsed.data.characters.some((ch) => Boolean(ch.modelRef)) : false;
   const cuts = parsed?.success === true ? parsed.data.timeline.cuts : [];
@@ -280,19 +293,7 @@ export const CodeFilmWorkspace = () => {
                   <h3 className="text-ink text-sm font-medium">镜头</h3>
                   {shots.map((shot) => (
                     <CodeFilmShotCard
-                      budget={{
-                        fps: parsed?.success === true ? parsed.data.meta.fps : 24,
-                        outlineOpacity:
-                          parsed?.success === true
-                            ? (parsed.data.render?.lineStyle?.opacity ?? 1)
-                            : 1,
-                        outlineWidth:
-                          parsed?.success === true
-                            ? (parsed.data.render?.lineStyle?.width ??
-                              parsed.data.render?.outlineWidth ??
-                              2)
-                            : 2,
-                      }}
+                      budget={budget}
                       composition={shot.cameraSpec?.composition}
                       description={shot.description}
                       durationSec={shot.duration}

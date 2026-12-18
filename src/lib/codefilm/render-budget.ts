@@ -5,6 +5,7 @@
  *  漫画（width>=3）/速写（opacity<1）档走 Sobel + 线压感/干笔；lineQuality=enhanced
  *  走 Freestyle 墨线（方向性/曲率线宽），成本显著更高，只作增强/特写档。
  */
+import { resolveLineStyle, type LineStyleSpec } from "./builtin-line-styles";
 
 /** 1080p 单帧秒数（实测，本机 Blender 5.3 Eevee）：
  *  来自 120 帧 1080p 基准（干净 45.6s ≈ 0.38s/帧）与 4 分钟片 48 镜实测
@@ -44,6 +45,15 @@ export type RenderCostEstimate = {
   /** 命中的最高成本档（展示用）。 */
   tier: "clean" | "enhanced";
 };
+
+/** 把合同线稿样式解析成预算判定因子（与 blender-job.ts 同源预设展开）。 */
+export function budgetFactorsForLineStyle(
+  lineStyle: LineStyleSpec | undefined,
+  fallbackOutlineWidth: number,
+): { outlineOpacity: number; outlineWidth: number } {
+  const resolved = resolveLineStyle(lineStyle, fallbackOutlineWidth);
+  return { outlineOpacity: resolved.opacity, outlineWidth: resolved.width };
+}
 
 /** 估算一镜在 1080p 下的渲染耗时（四舍五入到秒）。 */
 export function estimateShotRenderCost(input: RenderCostInput): RenderCostEstimate {
