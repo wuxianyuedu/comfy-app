@@ -10,6 +10,7 @@ import { memo } from "react";
 
 import { formatClock } from "~/lib/time-format";
 import { TruncatedText } from "~/components/ui/truncated-text";
+import { HighlightedLogText } from "~/components/studio/logs/LogSearchHighlight";
 import type { StepLogEntry } from "./stepLogCache";
 
 type Level = StepLogEntry["level"];
@@ -52,7 +53,13 @@ function fmtTime(t: number): string {
 
 /** 单条日志行。`memo` 生效的前提是 `log` 引用稳定 —— 追加日志时缓存做的是
  *  `[...prev.logs, entry]`，已有条目的引用不变，因此只有新行会真正渲染。 */
-export const StepLogRow = memo(function StepLogRow({ log }: { log: StepLogEntry }) {
+export const StepLogRow = memo(function StepLogRow({
+  log,
+  query = "",
+}: {
+  log: StepLogEntry;
+  query?: string;
+}) {
   const isClient = log.client === true;
   return (
     <div
@@ -71,7 +78,7 @@ export const StepLogRow = memo(function StepLogRow({ log }: { log: StepLogEntry 
           isClient ? "text-ink-soft italic" : "text-ink-soft"
         }`}
       >
-        {log.msg}
+        <HighlightedLogText query={query} text={log.msg} />
       </span>
       {log.src !== undefined && log.src !== "" && (
         <TruncatedText className="text-ink-fainter hover:text-ink-soft text-2xs max-w-50 shrink-0 truncate">
