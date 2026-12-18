@@ -180,6 +180,7 @@ const ALLOWED_SCRIPTS = new Set([
   "renderer/blender/engine/character.py",
   "renderer/blender/engine/clouds.py",
   "renderer/blender/engine/core.py",
+  "renderer/blender/engine/freestyle.py",
   "renderer/blender/engine/instancing.py",
   "renderer/blender/engine/post.py",
   "renderer/blender/engine/sky.py",
@@ -302,6 +303,7 @@ const REQUIRED_PAYLOAD_FILES = [
   // 代码成片的渲染载荷（P4-C）：`render-blender.ts` 启动前正是查这两件。
   "scripts/renderer/blender/driver.py",
   "scripts/renderer/blender/engine/__init__.py",
+  "scripts/renderer/blender/engine/freestyle.py",
   "scripts/renderer/blender/engine/vrm_character.py",
   "scripts/renderer/blender/assets/vrm/seed_san.vrm",
   "scripts/renderer/blender/assets/vrm/vrm1_constraint_twist.vrm",

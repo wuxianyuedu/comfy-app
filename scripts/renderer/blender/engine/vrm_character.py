@@ -268,9 +268,26 @@ def _rot(bone, frame, euler_xyz):
     bone.keyframe_insert("rotation_euler", frame=frame)
 
 
+# VRM 口型/表情常见 shape key 名称（VRM0/VRM1/通用习惯名）。
+VISEME_KEYS = {
+    "aa": ["A", "Aa", "Fcl_MTH_A", "vrc.v_aa", "aa", "あ"],
+    "ih": ["I", "Ih", "Fcl_MTH_I", "vrc.v_ih", "ih", "い"],
+    "ou": ["U", "Ou", "Fcl_MTH_U", "vrc.v_ou", "ou", "う"],
+    "ee": ["E", "Ee", "Fcl_MTH_E", "vrc.v_ee", "ee", "え"],
+    "oh": ["O", "Oh", "Fcl_MTH_O", "vrc.v_oh", "oh", "お"],
+}
+EMOTION_KEYS = {
+    "happy": ["Joy", "Happy", "happy", "Fun", "Fcl_ALL_Joy", "joy"],
+    "angry": ["Angry", "angry", "Fcl_ALL_Angry"],
+    "sad": ["Sorrow", "Sad", "sad", "Fcl_ALL_Sorrow"],
+    "relaxed": ["Relaxed", "relaxed", "Fcl_ALL_Fun", "Fun"],
+    "surprised": ["Surprised", "surprised", "Fcl_ALL_Surprised"],
+}
+
+
 def animate_vrm_character(spec, parts, frames, fps):
     """把合同动作映射到 VRM humanoid 骨骼 / 表情形态键。"""
-    act = {k: None for k in ("idle", "walk", "wave", "sit", "turn", "run", "jump", "look_down")}
+    act = {k: None for k in ("idle", "walk", "wave", "sit", "turn", "run", "jump", "look_down", "viseme", "emotion", "smile", "surprised")}
     for use in spec.get("actions", []):
         if use["id"] in act:
             act[use["id"]] = use
@@ -373,6 +390,40 @@ def animate_vrm_character(spec, parts, frames, fps):
             parts["root"].rotation_mode = "XYZ"
             parts["root"].rotation_euler = (0.0, 0.0, math.radians(float(turn["params"].get("angle", 45))) * phase)
             parts["root"].keyframe_insert("rotation_euler", frame=frame)
+
+        # 口型（VRM viseme）：按动作窗口内的权重驱动 A/I/U/E/O（或等价名）形态键。
+        viseme = act["viseme"]
+        if viseme is not None:
+            t0 = float(viseme.get("t", 0.0))
+            dur = max(1e-6, float(viseme.get("duration", 0.6)))
+            w = 0.0
+            if sec >= t0 and sec <= t0 + dur:
+                p = min(1.0, max(0.0, (sec - t0) / dur))
+                w = math.sin(p * math.pi)
+            params = viseme.get("params") or {}
+            for key, names in VISEME_KEYS.items():
+                value = max(0.0, min(1.0, float(params.get(key, 0.0)) * w))
+                _set_shape(parts["shape_keys"], names, value)
+                for name in names:
+                    for kb in parts["shape_keys"].get(name, []):
+                        kb.keyframe_insert("value", frame=frame)
+
+        # 表情（VRM emotion）：按动作窗口驱动 Joy/Angry/Sorrow/Relaxed/Surprised。
+        emotion = act["emotion"]
+        if emotion is not None:
+            t0 = float(emotion.get("t", 0.0))
+            dur = max(1e-6, float(emotion.get("duration", 0.6)))
+            w = 0.0
+            if sec >= t0 and sec <= t0 + dur:
+                p = min(1.0, max(0.0, (sec - t0) / dur))
+                w = math.sin(p * math.pi)
+            params = emotion.get("params") or {}
+            for key, names in EMOTION_KEYS.items():
+                value = max(0.0, min(1.0, float(params.get(key, 0.0)) * w))
+                _set_shape(parts["shape_keys"], names, value)
+                for name in names:
+                    for kb in parts["shape_keys"].get(name, []):
+                        kb.keyframe_insert("value", frame=frame)
 
         # 眨眼：每 90 帧闭合 2 帧；找不到形态键则跳过（不静默改别的）。
         blink = (frame % 90) in (0, 1)
