@@ -56,6 +56,8 @@ export const stock = {
   "src/app/LaunchLoadingStubCleaner.tsx": 1,
   "src/app/ThemeProvider.tsx": 1,
   "src/components/AppearanceBootstrap.tsx": 1,
+  "src/components/agent-run/AiRunGlobalPoller.tsx": 1,
+  "src/components/agent-run/AiRunIndicator.tsx": 1,
   "src/components/agent-run/RunControlBar.test.tsx": 1,
   "src/components/agent-run/RunControlBar.tsx": 1,
   "src/components/agent-run/ShotReviewDialog.test.tsx": 1,

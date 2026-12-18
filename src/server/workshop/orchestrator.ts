@@ -10,7 +10,13 @@ import {
   type CostUnitPrices,
   type RunEstimate,
 } from "~/lib/production/cost-ledger";
-import { REVIEW_MAX_RETRY } from "~/lib/production/run-types";
+import { productionRepository } from "~/lib/core/repository-production";
+import {
+  normalizeProductionRun,
+  planNextRunAction,
+  REVIEW_MAX_RETRY,
+  toRunView,
+} from "~/lib/production/run-types";
 import { parseIdeaToScenes } from "~/lib/workshop/script-parser";
 import {
   buildExtractCharactersMessages,
@@ -102,6 +108,25 @@ export async function listSessions() {
 
 export async function getSession(id: string) {
   return repo.getSession(id);
+}
+
+/** 读取绑定项目的 run 状态（供 MCP/CLI 可观测）：返回 run + 下一步动作。 */
+export async function getRunStatus(id: string) {
+  const state = await repo.getSession(id);
+  if (!state) {
+    throw new Error(`工坊会话不存在：${id}`);
+  }
+  if (!state.projectId) {
+    return {
+      projectId: null,
+      run: normalizeProductionRun(null),
+      action: { kind: "idle" as const },
+    };
+  }
+  const row = await productionRepository.getByProjectId(state.projectId);
+  const run = normalizeProductionRun(row?.run);
+  const action = planNextRunAction(toRunView(row ?? null), run);
+  return { projectId: state.projectId, run, action };
 }
 
 /**

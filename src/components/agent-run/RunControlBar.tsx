@@ -27,6 +27,12 @@ const STATUS_LABEL: Record<RunStatus, string> = {
   cancelled: "已取消",
 };
 
+const SOURCE_LABEL: Record<string, string> = {
+  ui: "界面",
+  cli: "CLI",
+  mcp: "MCP",
+};
+
 const STATUS_BADGE: Record<RunStatus, "default" | "secondary" | "destructive" | "outline"> = {
   idle: "outline",
   running: "default",
@@ -123,7 +129,20 @@ export function RunControlBarView({
       <div className="flex items-center gap-2">
         {!embedded && <span className="text-ink-field text-sm font-semibold">AI 自主成片</span>}
         <Badge variant={STATUS_BADGE[run.status]}>{STATUS_LABEL[run.status]}</Badge>
-        {run.status === "running" || run.status === "awaiting_approval" ? (
+        {run.source ? (
+          <Badge className="text-2xs px-1.5 py-0" variant="outline">
+            由 {SOURCE_LABEL[run.source] ?? run.source} 驱动
+          </Badge>
+        ) : null}
+        {run.status === "running" && run.currentStep ? (
+          <span className="text-ink-fainter text-xs">
+            正在执行：{run.currentStep.label}
+            {run.currentStep.progress
+              ? `（${run.currentStep.progress.done}/${run.currentStep.progress.total}${run.currentStep.progress.unit ?? "项"}）`
+              : ""}
+            {run.currentStep.detail ? ` · ${run.currentStep.detail}` : ""}
+          </span>
+        ) : run.status === "running" || run.status === "awaiting_approval" ? (
           <span className="text-ink-fainter text-xs">下一步：{actionLabel(c.action)}</span>
         ) : null}
       </div>
