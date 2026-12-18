@@ -236,7 +236,7 @@ describe("codefilm / compose 执行器", () => {
     ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
     expect((await codeFilmRepository.findById(film.id))?.finalVideo).toBeNull();
   });
-  it.each(["dusk", "night"] as const)(
+  it.for(["dusk", "night"] as const)(
     "配乐：musicRef=%s 按成片时长生成 WAV 并二次 mux（aac）",
     async (preset) => {
       const raw = twoShotBlenderContractRaw();
