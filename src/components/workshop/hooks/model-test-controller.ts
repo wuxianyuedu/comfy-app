@@ -112,7 +112,7 @@ export type ModelTestController = ModelTestWorkflowTarget & {
   /** 当前格的响应读数（真实调用回来了什么）：与「请求」分区显示
    *  （#4080 评论 13）。 */
   responseRows: Array<ApiCallDebugRow>;
-  /** 运行记录「按此参数重跑」（#5715）：只恢复参数到表单并提示确认，不发起生成。 */
+  /** 运行记录「按此参数重跑」：恢复用途 / 模式 / 模型 / 参数与参考图到表单并提示确认，不发起生成。 */
   restoreRun: (run: ModelTestRun) => void;
   /** 最近一次成功产物（当前格）。 */
   result: ModelTestResult;

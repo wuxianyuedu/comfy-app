@@ -1609,7 +1609,7 @@ describe("useModelTest：生成中读数接线（ISSUE #4838）", () => {
 });
 
 describe("运行记录「按此参数重跑」（#5715）", () => {
-  it("只恢复用途 / 模式 / 模型与参数到表单，不发起上游调用", () => {
+  it("恢复用途 / 模式 / 模型 / 参数与参考图到表单，不发起上游调用", () => {
     const { result } = renderModelTest();
     const run: ModelTestRun = {
       chatParameters: { maxTokens: 512, systemPrompt: "旧系统提示", temperature: 0.2, topP: 0.9 },
@@ -1639,13 +1639,20 @@ describe("运行记录「按此参数重跑」（#5715）", () => {
     /* 对话参数也属于「这次运行的参数」，随记录恢复。 */
     expect(result.current.chatParameters.temperature).toBe(0.2);
     expect(result.current.chatParameters.systemPrompt).toBe("旧系统提示");
-    /* 参考图不静默跟随；提示里说清「确认后点生成」。 */
-    expect(result.current.referenceImages).toEqual([]);
+    /* 参考图快照随重跑一并恢复；提示里说清「确认后点生成」。 */
+    expect(result.current.referenceImages).toEqual(["data:image/png;base64,older"]);
     expect(result.current.notice?.text).toContain("参数已恢复");
+    expect(result.current.notice?.text).toContain("参考图");
     expect(result.current.notice?.text).toContain("生成");
     /* 零上游调用：恢复不是重跑。 */
     expect(apiGenerateImageMock).not.toHaveBeenCalled();
     expect(startLocalGenerateMock).not.toHaveBeenCalled();
+
+    /* 快照为空时清空当前参考图组（不残留别的作品图）。 */
+    act(() => {
+      result.current.restoreRun({ ...run, referenceImages: [] });
+    });
+    expect(result.current.referenceImages).toEqual([]);
   });
 });
 

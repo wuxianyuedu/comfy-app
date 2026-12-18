@@ -18,7 +18,7 @@ export function useReferenceImageGroup(onError: (text: string) => void): {
   add: (files: Array<File>) => Promise<void>;
   images: Array<string>;
   remove: (index: number) => void;
-  /** 整组替换为给定取值（data URL）：「查看该次运行」把历史参考图带回表单用（#6576）。 */
+  /** 整组替换为给定取值（data URL）：「查看该次运行」/「按此参数重跑」把历史参考图带回表单用。 */
   replaceAll: (urls: Array<string>) => void;
   reset: () => void;
 } {
