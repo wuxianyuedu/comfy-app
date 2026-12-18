@@ -1,6 +1,6 @@
 "use client";
 
-/** 资产目录（程序化资产 / 角色 / 线稿样式 / 运镜 / 构图 / 配色 / 天穹 / 场景）：点选即把引用写进合同。 */
+/** 资产目录（程序化资产 / 角色 / 线稿样式 / 运镜 / 构图 / 配色 / 天穹 / 场景 / 配乐）：点选即把引用写进合同。 */
 import { BUILTIN_PALETTES, BUILTIN_SETS, BUILTIN_SKIES } from "~/lib/codefilm/builtins";
 import { BUILTIN_CAMERA_MOVES } from "~/lib/codefilm/builtin-camera-moves";
 import { BUILTIN_CHARACTERS } from "~/lib/codefilm/builtin-characters";
@@ -8,6 +8,7 @@ import { COMPOSITION_IDS } from "~/lib/codefilm/builtin-compositions";
 import { LINE_STYLE_IDS } from "~/lib/codefilm/builtin-line-styles";
 import type { DraftPatch } from "~/lib/codefilm/draft-edit";
 import { Button } from "~/components/ui/button";
+import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 
 const LINE_STYLE_IDS_LABEL = {
   clean_anime: "干净动画",
@@ -15,7 +16,19 @@ const LINE_STYLE_IDS_LABEL = {
   sketch: "速写",
 } as const;
 
-export const AssetPalette = ({ onPatch }: { onPatch: (patch: DraftPatch) => void }) => {
+const MUSIC_OPTIONS = [
+  { id: "dusk", label: "黄昏" },
+  { id: "night", label: "夜晚" },
+  { id: "none", label: "无声" },
+] as const;
+
+type AssetPaletteProps = {
+  /** 当前合同里的配乐引用（用于选中态回显）。 */
+  musicRef?: "dusk" | "night" | null;
+  onPatch: (patch: DraftPatch) => void;
+};
+
+export const AssetPalette = ({ onPatch, musicRef = null }: AssetPaletteProps) => {
   return (
     <section className="border-border-subtle rounded-xl border p-3">
       <h3 className="text-ink text-sm font-medium">程序化资产</h3>
@@ -139,6 +152,31 @@ export const AssetPalette = ({ onPatch }: { onPatch: (patch: DraftPatch) => void
               </Button>
             ))}
           </div>
+        </div>
+        <div>
+          <p className="text-ink-muted text-2xs mb-1">配乐（成片音轨）</p>
+          <ToggleGroup
+            multiple={false}
+            onValueChange={(value) => {
+              const next = Array.isArray(value) ? value[0] : value;
+              if (next === "dusk" || next === "night" || next === "none") {
+                onPatch({ musicRef: next });
+              }
+            }}
+            size="sm"
+            spacing={1}
+            value={[musicRef ?? "none"]}
+            variant="outline"
+          >
+            {MUSIC_OPTIONS.map((option) => (
+              <ToggleGroupItem key={option.id} value={option.id}>
+                {option.label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+          <p className="text-ink-fainter text-2xs mt-1">
+            当前：{musicRef === "dusk" ? "黄昏" : musicRef === "night" ? "夜晚" : "无声"}
+          </p>
         </div>
       </div>
     </section>
