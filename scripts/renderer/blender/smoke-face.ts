@@ -133,7 +133,9 @@ async function main() {
     mkdirSync(dir, { recursive: true });
     const contract = contractFor(actions, camera);
     const report = checkContract(contract);
-    if (!report.ok) throw new Error(`合同未过静态 QA：${JSON.stringify(report.issues)}`);
+    if (!report.ok) {
+      throw new Error(`合同未过静态 QA：${JSON.stringify(report.issues)}`);
+    }
     const job = compileBlenderJob(contract, "s1");
     writeFileSync(path.join(dir, "job.json"), JSON.stringify(job, null, 2), "utf8");
     const result = await renderBlender(job, name, { blenderBin: () => blender, root: () => dir });
