@@ -10,6 +10,8 @@
  * 2026-12-15：拆 `studio/queue/QueueMonitorParts.tsx` 四份时清掉 2 处（四条 metric 的 `title`
  * 都有值，`title ? <Hint> : card` 的假分支收成恒包 Hint；`onToggleParams?.()` 在守卫分支里
  * 已收窄成非空），余 **997 处 / 374 份**。
+ * 2026-12-18：拆 `studio/ModelLibrary.tsx` 三份时清掉 1 处（详情面板的扫描时刻投影 ——
+ * `scannedAt` 是外部扫描数据、可空，`?? null` 后的 `=== null` 是真分支，按既有口径留守卫 + 行内理由）。
  * 2026-12-16：拆 `studio/workflow-utils.ts` 四份时清掉 4 处（`renderSubgraphWidgetValue` 末段被上面
  * 两条分支吃干净的 null 判断与类型联合、`computeKahnLayout` 里 `Record<number,…>` 索引读成「必有」的
  * `||=`、`detail.rawNodes ?? []` 旁多余的 `rawNode?.`），余 **993 处 / 373 份**。
@@ -288,7 +290,6 @@ export const stock = {
   "src/components/studio/AppShell.sidebar-view-entry.test.tsx": 1,
   "src/components/studio/HeavyViewGate.tsx": 1,
   "src/components/studio/HomePage.projects.test.tsx": 1,
-  "src/components/studio/ModelLibrary.tsx": 1,
   "src/components/studio/ProjectGate.tsx": 2,
   "src/components/studio/RequiredSummary.tsx": 1,
   "src/components/studio/ShellTabContent.tsx": 1,
