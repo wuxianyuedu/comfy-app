@@ -287,6 +287,8 @@ export const stock = {
   "src/components/workshop/VideoStudio.parts.tsx": 1,
   "src/components/workshop/VideoStudio.test.tsx": 1,
   "src/components/workshop/VideoStudio.tsx": 1,
+  "src/components/workshop/VideoStudioShared.tsx": 1,
+  "src/components/workshop/VideoStudioParts.tsx": 1,
   "src/components/workshop/WorkshopAside.tsx": 1,
   "src/components/workshop/WorkshopHeader.health.test.tsx": 1,
   "src/components/workshop/WorkshopHeader.hydration.test.tsx": 1,
