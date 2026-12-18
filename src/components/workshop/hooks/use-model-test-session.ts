@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from "react";
 
 import type { ApiCallDebugRow } from "~/lib/workshop/api-channel-shared";
 import type { TaskLogEntry } from "~/lib/workshop/generation-client";
@@ -12,6 +12,16 @@ export type ModelTestSessionsSetter = Dispatch<SetStateAction<Record<string, Mod
 export type ModelTestSessionPatch =
   | Partial<ModelTestSession>
   | ((base: ModelTestSession) => Partial<ModelTestSession>);
+
+/* 运行记录捕获「该次运行的实际请求行」时读的会话快照：生成是异步编排，闭包里的
+ * sessions 可能滞后，统一经这个每渲染后同步的 ref 取最新预览读数。 */
+export function usePreviewRowsReader(sessions: Record<string, ModelTestSession>) {
+  const sessionsRef = useRef(sessions);
+  useEffect(() => {
+    sessionsRef.current = sessions;
+  });
+  return useCallback((key: string) => sessionsRef.current[key]?.previewRows ?? [], []);
+}
 
 export function useModelTestSessionMutators(setSessions: ModelTestSessionsSetter): {
   appendResponseRows: (key: string, rows: ReadonlyArray<ApiCallDebugRow>) => void;
