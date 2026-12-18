@@ -351,7 +351,9 @@ async function main() {
   appendSummary(renderJobSummary([entry], { title: summaryTitle ?? undefined }));
   if (verdict.inconclusive) {
     console.log(
-      `::warning::${escapeAnnotation(`${label} 不判（退出码 ${code}）：${reasons.at(-1) ?? "见日志"}`)}`,
+      `::warning::${escapeAnnotation(
+        `${label} 没判（不是红、也不是通过：子进程退 2 表示前提在本次触发形态下不存在，本步已按非红处理）：${reasons.at(-1) ?? "见日志"}`,
+      )}`,
     );
     return 0;
   }
