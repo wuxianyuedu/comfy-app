@@ -1,5 +1,5 @@
 import { CAMERA_MOVE_IDS, findCameraMove } from "./builtin-camera-moves";
-import { LINE_STYLE_PRESETS } from "./builtin-line-styles";
+import { jobOutlineSchema, resolveLineStyle } from "./builtin-line-styles";
 /** 合同 v2 → Blender 渲染作业（`BlenderJob`）的纯映射（P4-A）。
  *
  * 这一层是「声明式合同」与「固定渲染器」之间唯一的翻译口：合同里的预设 id、度/米、
@@ -165,7 +165,7 @@ export const blenderJobSchema = z
     frames: z.number().int().positive(),
     lights: z.array(jobLightSchema),
     lineQuality: z.enum(["default", "enhanced"]),
-    outline: z.object({ color: z.string(), opacity: z.number(), width: z.number() }).strict(),
+    outline: jobOutlineSchema,
     palette: z
       .object({
         base: z.string(),
@@ -385,13 +385,15 @@ export function compileBlenderJob(contract: CodeFilmContract, shotId: string): B
       strength: light.strength,
     })),
     outline: (() => {
-      const style = render.lineStyle;
-      const preset =
-        style?.presetRef === undefined ? undefined : LINE_STYLE_PRESETS[style.presetRef];
+      const style = resolveLineStyle(render.lineStyle, render.outlineWidth);
       return {
         color: render.outlineColor,
-        opacity: style?.opacity ?? preset?.opacity ?? 1,
-        width: style?.width ?? preset?.width ?? render.outlineWidth,
+        jitter: style.jitter,
+        opacity: style.opacity,
+        paperGrain: style.paperGrain,
+        paperMode: style.paperMode,
+        taper: style.taper,
+        width: style.width,
       };
     })(),
     palette: {

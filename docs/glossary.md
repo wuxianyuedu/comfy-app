@@ -164,6 +164,7 @@
 | **构图**（`cameraSpec.composition`） | 相机取景模板（三分法 / 居中 / 低机位 / 过肩），不是画布或页面布局                                                      | `src/lib/codefilm/builtin-compositions.ts`；四项 id 集中登记                                                                       | 「画面布局」「排版」                                                                              |
 | **剪辑节奏**（`timeline.cuts`）      | 全局时间轴上的切点序列（硬切 / 溶解 / 淡黑）及各切点转场时长，决定镜头如何衔接                                         | `src/lib/codefilm/builtin-cuts.ts`、`qa-cuts.ts`；不是单镜的 `transition` 字段                                                     | 「转场效果」「镜头切换」（不加限定）                                                              |
 | **程序化配乐**（`render.musicRef`）  | 内置合成配乐预设（`dusk` / `night`；省略 = 无声），合成阶段按成片时长生成确定性 WAV 并 mux 为 aac 音轨，不依赖外部素材 | `scripts/renderer/blender/engine/score.py`、`score.py`、`contract-schema.ts`、`compose-codefilm.ts`；不是工坊素材库的 `music` 分类 | 「BGM 素材」「背景音乐文件」                                                                      |
+| **线稿样式**（`render.lineStyle`）   | 描线与纸面质感参数（三档预设 + `width` / `taper` / `jitter` / `opacity` / `paperGrain` / `paperMode`）                 | `src/lib/codefilm/builtin-line-styles.ts`、`blender-job.ts`、`scripts/renderer/blender/engine/{post,freestyle}.py`                 | 「画风」「滤镜」                                                                                  |
 
 ---
 

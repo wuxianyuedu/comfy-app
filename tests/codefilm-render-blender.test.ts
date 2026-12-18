@@ -14,7 +14,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { compileBlenderJob } from "~/lib/codefilm/blender-job";
 import { codeFilmContractSchema } from "~/lib/codefilm/contract-schema";
 import { isRecord } from "~/lib/is-record";
-import { renderBlender, resolveBlenderEngineDir } from "~/server/codefilm/render-blender";
+import {
+  renderBlender,
+  resolveBlenderEngineDir,
+  videoFiltersForOutline,
+} from "~/server/codefilm/render-blender";
 
 /** 一份合法的单镜合同（帧数小，便于假驱动写帧）。 */
 function contract() {
@@ -217,8 +221,22 @@ describe("codefilm / render-blender", () => {
     expect(ffmpegArgs).toContain("24");
     expect(ffmpegArgs.some((item) => item.endsWith("f_%04d.png"))).toBe(true);
     expect(ffmpegArgs.at(-1)).toBe(result.outputPath);
+    /* 旧合同（无 lineStyle）的编码滤镜必须与旧路径逐字相同。 */
+    expect(arg(ffmpegArgs, ffmpegArgs.indexOf("-vf") + 1)).toBe("vignette=angle=PI/5");
     /* 成功即清帧：长片逐镜帧目录会撑满磁盘（1080p 每镜上百 MB）。 */
     expect(existsSync(path.join(root, "renders", "shot-1", "frames"))).toBe(false);
+  });
+
+  it("编码滤镜：无颗粒保持暗角；dots 网点 / watercolor 水彩边缘各叠确定性噪声", () => {
+    expect(videoFiltersForOutline({ paperGrain: 0, paperMode: "dots" })).toBe(
+      "vignette=angle=PI/5",
+    );
+    expect(videoFiltersForOutline({ paperGrain: 0.2, paperMode: "dots" })).toBe(
+      "vignette=angle=PI/5,noise=alls=4:allf=p:all_seed=7",
+    );
+    expect(videoFiltersForOutline({ paperGrain: 0.3, paperMode: "watercolor" })).toBe(
+      "vignette=angle=PI/5,gblur=sigma=0.5,noise=alls=6:allf=u:all_seed=7",
+    );
   });
 
   it("载荷目录默认值可由 COMFYAPP_BLENDER_ENGINE 覆盖", () => {
