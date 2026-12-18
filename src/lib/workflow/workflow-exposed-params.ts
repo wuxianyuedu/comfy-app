@@ -21,6 +21,33 @@
  * 无 React、无 IO（规范 §17.2 第①层），可直接单测。
  */
 
+import type { ModeExposedInput } from "./workflow-mode-capabilities";
+import { getWorkflowType } from "./workflow-types";
+
+/** 把类型表声明的 `exposedInputs` 逐项展开成对外口定义。
+ *
+ *  `reference-image` 按 `referenceImageCount` 展开成带序号的槽（首张 id 无后缀），
+ *  其余口一一对应；`label` 一律取自唯一措辞表 `exposedParamDisplayLabel`。
+ *  这是「新增模式只需在类型表加一条」的落点：能力字段写的口清单直接生效，
+ *  不必再改本文件里的任何正则。 */
+function defsFromCapabilities(
+  inputs: ReadonlyArray<ModeExposedInput>,
+  referenceImageCount: number,
+): Array<ExposedParamDef> {
+  const out: Array<ExposedParamDef> = [];
+  for (const input of inputs) {
+    if (input === "reference-image") {
+      for (let i = 0; i < Math.max(1, referenceImageCount); i += 1) {
+        const id = i === 0 ? "reference-image" : `reference-image-${i + 1}`;
+        out.push({ cls: "reference-image", id, label: exposedParamDisplayLabel(id) });
+      }
+      continue;
+    }
+    out.push({ cls: input, id: input, label: exposedParamDisplayLabel(input) });
+  }
+  return out;
+}
+
 /* ── 视频模式判定 ──
  *
  * 工坊的视频通道有两个模式：文生视频（无首帧）与图生视频（有首帧）。模式码就是
@@ -181,6 +208,14 @@ function referenceImageSlotCount(code: string): number {
  *  模式为空（工作流没声明模式）时退到最保守的一套（提示词 + 尺寸），
  *  与工作流无关 —— 「对外参数只跟模式有关」，没有模式就只说最通用的两样。 */
 export function exposedParamsForMode(code: string | null | undefined): Array<ExposedParamDef> {
+  /* 类型表声明了能力（新增模式的单一事实源）就走派生；存量模式没声明，
+   * 继续走下面的既有判定，行为逐字不变。 */
+  if (typeof code === "string") {
+    const caps = getWorkflowType(code.toUpperCase())?.capabilities;
+    if (caps?.exposedInputs) {
+      return defsFromCapabilities(caps.exposedInputs, caps.referenceImageCount ?? 1);
+    }
+  }
   const out: Array<ExposedParamDef> = [
     { cls: "prompt", id: "prompt", label: EXPOSED_PARAM_DISPLAY_LABEL.prompt },
     {

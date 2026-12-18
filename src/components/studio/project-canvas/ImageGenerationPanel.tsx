@@ -16,6 +16,7 @@ import type { WorkflowIOMap } from "~/components/studio/workflow-io";
 import type { WorkflowModesState } from "./WorkflowNode";
 import type { CanvasNodeData } from "~/lib/project-canvas/canvas-types";
 import {
+  ALL_WORKFLOW_TYPES,
   IMAGE_WORKFLOW_TYPES,
   VIDEO_WORKFLOW_TYPES,
   normalizeTaskType,
@@ -59,6 +60,15 @@ export type ImageGenerationPanelProps = {
  * 推断不出返回空串，由上层 drop。 */
 const inferTypeByName = (rawName: string): string => {
   const up = upperToken(rawName);
+  /* 类型表声明了名字关键词的模式优先匹配（新增模式只需在类型表加关键词，
+   * 不必回来改这串正则）。放在所有硬编码分支之前，保证 ST2I 这类与 I2I
+   * 名字相近的模式不被更宽的分支抢先吞掉。 */
+  for (const type of ALL_WORKFLOW_TYPES) {
+    const keywords = type.capabilities?.nameKeywords;
+    if (keywords?.some((kw) => up.includes(kw.toUpperCase()) || rawName.includes(kw))) {
+      return type.code;
+    }
+  }
   // ── VIDEO 类（更具体优先；Chinese"图生视频" 出现在 I2V 之前，
   // 因为中文"图生视频" 后面可能不带"I2V" 字样）
   if (/图生视频|IMG2VIDEO/.test(rawName)) {
