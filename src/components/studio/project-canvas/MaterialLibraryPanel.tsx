@@ -120,7 +120,7 @@ export function MaterialLibraryPanel({ onClose, projectId, onUse }: MaterialLibr
         value={scope}
       >
         <TabsList
-          className="border-border-strong h-auto w-full justify-start gap-4 rounded-none border-b px-4 pt-2"
+          className="border-border-strong line-tab-list w-full justify-start gap-4 rounded-none border-b px-4 pt-2"
           variant="line"
         >
           {[
@@ -136,7 +136,7 @@ export function MaterialLibraryPanel({ onClose, projectId, onUse }: MaterialLibr
             },
           ].map((scopeItem) => (
             <TabsTrigger
-              className="h-auto flex-none rounded-none px-0 pb-2.5 text-sm font-medium"
+              className="line-tab-trigger-on-rule flex-none rounded-none px-0 pb-2.5 text-sm font-medium"
               key={scopeItem.id}
               value={scopeItem.id}
             >
