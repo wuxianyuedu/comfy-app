@@ -33,6 +33,9 @@ export const PROCEDURAL_ACTION_IDS = [
   /* 表情（L2 余项）：眉/嘴通道，合同可按动作引用。 */
   "smile",
   "surprised",
+  /* VRM 表情/口型（VRM 后端）：shape key 驱动，参数化角色会忽略。 */
+  "viseme",
+  "emotion",
 ] as const;
 export type ProceduralActionId = (typeof PROCEDURAL_ACTION_IDS)[number];
 
@@ -123,6 +126,18 @@ export const PROCEDURAL_ACTIONS: ReadonlyArray<{
     label: "惊讶",
     duration: 2,
     params: { amount: 1 },
+  },
+  {
+    id: "viseme",
+    label: "口型（VRM）",
+    duration: 2,
+    params: { aa: 0, ee: 0, ih: 0, oh: 0, ou: 0 },
+  },
+  {
+    id: "emotion",
+    label: "表情（VRM）",
+    duration: 2,
+    params: { angry: 0, happy: 0, relaxed: 0, sad: 0, surprised: 0 },
   },
 ];
 

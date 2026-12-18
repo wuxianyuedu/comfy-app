@@ -439,6 +439,7 @@ for (const payloadFile of [
   // 代码成片的 Blender 载荷（P4-C）：缺这两件 = 运行时「找不到渲染载荷」。
   "scripts/renderer/blender/driver.py",
   "scripts/renderer/blender/engine/__init__.py",
+  "scripts/renderer/blender/engine/freestyle.py",
   "scripts/renderer/blender/engine/vrm_character.py",
   "scripts/renderer/blender/assets/vrm/seed_san.vrm",
   "scripts/renderer/blender/assets/vrm/vrm1_constraint_twist.vrm",

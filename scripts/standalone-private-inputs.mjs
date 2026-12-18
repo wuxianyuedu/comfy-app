@@ -369,6 +369,7 @@ export const RUNTIME_SCRIPTS = [
   "renderer/blender/engine/character.py",
   "renderer/blender/engine/clouds.py",
   "renderer/blender/engine/core.py",
+  "renderer/blender/engine/freestyle.py",
   "renderer/blender/engine/instancing.py",
   "renderer/blender/engine/post.py",
   "renderer/blender/engine/sky.py",
