@@ -1,7 +1,9 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
-type WorkshopOrchestrator = typeof import("~/server/workshop/orchestrator");
+type WorkshopOrchestrator = {
+  getRunStatus(sessionId: string): Promise<unknown>;
+};
 
 const json = (data: unknown) => ({
   content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }],

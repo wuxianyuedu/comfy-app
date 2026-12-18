@@ -44,9 +44,13 @@ export type RunCurrentStep = {
 
 export function parseRunCurrentStep(raw: unknown): RunCurrentStep | null {
   const rec = asRecord(raw);
-  if (!rec || typeof rec.kind !== "string" || typeof rec.label !== "string") return null;
+  if (!rec || typeof rec.kind !== "string" || typeof rec.label !== "string") {
+    return null;
+  }
   const startedAt = typeof rec.startedAt === "string" ? rec.startedAt : "";
-  if (!startedAt) return null;
+  if (!startedAt) {
+    return null;
+  }
   const progressRec = asRecord(rec.progress);
   const progress =
     progressRec &&
@@ -86,9 +90,13 @@ export function parseRunActiveFields(
 export function parseRevMap(raw: unknown): Record<string, number> {
   const out: Record<string, number> = {};
   const source = asRecord(raw);
-  if (!source) return out;
+  if (!source) {
+    return out;
+  }
   for (const [key, value] of Object.entries(source)) {
-    if (typeof value === "number" && Number.isFinite(value)) out[key] = value;
+    if (typeof value === "number" && Number.isFinite(value)) {
+      out[key] = value;
+    }
   }
   return out;
 }
