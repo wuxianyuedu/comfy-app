@@ -243,12 +243,12 @@ export function WorkflowLibraryDetailView({
         value={activeTab}
       >
         <TabsList
-          className="border-border-subtle detail-tab-list w-full justify-start gap-1 rounded-none border-b px-4"
+          className="border-border-subtle line-tab-list w-full justify-start gap-1 rounded-none border-b px-4"
           variant="line"
         >
           {visibleTabs.map((tab) => (
             <TabsTrigger
-              className="detail-tab-trigger h-auto flex-none rounded-none px-3 py-2.5 text-xs font-medium"
+              className="detail-tab-trigger line-tab-trigger-on-rule flex-none rounded-none px-3 py-2.5 text-xs font-medium"
               key={tab.key}
               value={tab.key}
             >
