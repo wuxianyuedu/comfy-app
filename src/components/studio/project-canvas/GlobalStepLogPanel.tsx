@@ -30,6 +30,8 @@ import { Dialog, DialogContent } from "~/components/ui/dialog";
 import { modalWidth } from "~/components/ui/dialog-width";
 import { useWidePanel, WidePanelToggle } from "~/components/ui/wide-panel";
 import { VirtualLogList } from "~/components/studio/logs/VirtualLogList";
+import { LogSearchInput } from "~/components/studio/logs/LogSearchInput";
+import { matchesLogQuery } from "~/components/studio/logs/log-search";
 import { displayValue } from "~/lib/display-value";
 
 /* 稳定引用：VirtualLogList 用它做 layoutRows 的 useMemo 依赖，内联箭头每次父渲染
@@ -65,6 +67,7 @@ export const GlobalStepLogPanel = React.memo(function GlobalStepLogPanel() {
   const [viewTaskId, setViewTaskId] = useState<string | null>(null);
   /* 过滤改为单选（与应用日志同款交互），默认「全部」。 */
   const [filter, setFilter] = useState<Level | "all">("all");
+  const [query, setQuery] = useState("");
   /* 加宽档与它的记忆收在`~/components/ui/wide-panel`（规范 16 §16.2.4.18）：
    * 默认档见`EXEC_LOG_WIDTH`，加宽档贴视线两边 —— 与`LogPanel` 此前是
    * 两份同形实现，且都没有持久化。 */
@@ -123,7 +126,10 @@ export const GlobalStepLogPanel = React.memo(function GlobalStepLogPanel() {
   /* 弹窗里的行数是一处界面预算，不是「倒数 300 条」这段算式各写一遍 ——
    * 尾部窗口收在`~/lib/page-window`（规范 16 §16.2.4.67）。 */
   const visibleAll = tailWindow(logs, LOG_MODAL_MAX_ROWS);
-  const visible = filter === "all" ? visibleAll : visibleAll.filter((log) => log.level === filter);
+  const matchedAll =
+    query.trim() === "" ? visibleAll : visibleAll.filter((log) => matchesLogQuery(log, query));
+  const visible = filter === "all" ? matchedAll : matchedAll.filter((log) => log.level === filter);
+  const noMatches = visibleAll.length > 0 && visible.length === 0;
   const valErrs = validationErrors ?? [];
   /* 文案在这里（运行中带实时百分比，是业务信息），配色走`ui/status-badge`
    * 的同一份状态 → 语义 token 映射（规范 16 §16.2.4.5）。 */
@@ -262,13 +268,17 @@ export const GlobalStepLogPanel = React.memo(function GlobalStepLogPanel() {
                 三元，选中档没钉悬停值：`ghost` 自带的
                 `hover:bg-muted hover:text-foreground` 会把「已选中」在悬停期间
                 改写成「未选中」的样子（与全局日志面板的级别筛选同源）。 */}
-            <div className="border-border-strong bg-surface-1 flex shrink-0 items-center justify-between gap-3 border-b px-4 py-1.5">
-              <div aria-label="日志级别筛选" className="flex items-center gap-1" role="radiogroup">
+            <div className="border-border-strong bg-surface-1 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-1.5">
+              <div
+                aria-label="日志级别筛选"
+                className="flex flex-wrap items-center gap-1"
+                role="radiogroup"
+              >
                 {FILTER_LABELS.map((option) => {
                   const count =
                     option.value === "all"
-                      ? visibleAll.length
-                      : visibleAll.filter((l) => l.level === option.value).length;
+                      ? matchedAll.length
+                      : matchedAll.filter((l) => l.level === option.value).length;
                   return (
                     <SelectChip
                       className="px-2.5 py-1 text-sm"
@@ -286,38 +296,62 @@ export const GlobalStepLogPanel = React.memo(function GlobalStepLogPanel() {
                   );
                 })}
               </div>
-              <FieldLabel className="text-ink-soft flex cursor-pointer items-center gap-1.5 text-xs select-none">
-                <Checkbox
-                  checked={autoscroll}
-                  className="accent-primary size-3.5 cursor-pointer"
-                  onCheckedChange={(checked) => {
-                    setAutoscroll(checked === true);
-                  }}
-                />
-                自动滚动
-              </FieldLabel>
+              <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+                <LogSearchInput onChange={setQuery} value={query} />
+                <FieldLabel className="text-ink-soft flex cursor-pointer items-center gap-1.5 text-xs select-none">
+                  <Checkbox
+                    checked={autoscroll}
+                    className="accent-primary size-3.5 cursor-pointer"
+                    onCheckedChange={(checked) => {
+                      setAutoscroll(checked === true);
+                    }}
+                  />
+                  自动滚动
+                </FieldLabel>
+              </div>
             </div>
 
             {/* Log body — 虚拟滚动（复用 VirtualLogList，与应用日志同款行样式） */}
             <VirtualLogList
               className="bg-canvas-deep/60"
               emptySlot={
-                <EmptyState
-                  description={
-                    taskId === null
-                      ? "运行一次生成后，执行步骤会按阶段显示在这里。"
-                      : "这个任务还没有步骤日志；生成开始后会实时追加。"
-                  }
-                  icon={FileText}
-                  title={taskId === null ? "运行生成后此处会显示执行步骤日志" : "等待日志…"}
-                  variant="panel"
-                />
+                noMatches ? (
+                  <EmptyState
+                    action={
+                      <Button
+                        onClick={() => {
+                          setQuery("");
+                          setFilter("all");
+                        }}
+                        size="xs"
+                        variant="outline"
+                      >
+                        清空搜索与筛选
+                      </Button>
+                    }
+                    description="换个关键词，或切回「全部」级别再试。"
+                    icon={FileText}
+                    title="没有匹配的日志"
+                    variant="panel"
+                  />
+                ) : (
+                  <EmptyState
+                    description={
+                      taskId === null
+                        ? "运行一次生成后，执行步骤会按阶段显示在这里。"
+                        : "这个任务还没有步骤日志；生成开始后会实时追加。"
+                    }
+                    icon={FileText}
+                    title={taskId === null ? "运行生成后此处会显示执行步骤日志" : "等待日志…"}
+                    variant="panel"
+                  />
+                )
               }
               entries={visible}
               following={autoscroll}
               getMessage={stepLogMessage}
               onFollowingChange={setAutoscroll}
-              renderRow={(log) => <StepLogRow log={log} />}
+              renderRow={(log) => <StepLogRow log={log} query={query} />}
               topSlot={
                 <>
                   {valErrs.length > 0 && (
@@ -344,7 +378,7 @@ export const GlobalStepLogPanel = React.memo(function GlobalStepLogPanel() {
                   )}
                 </>
               }
-              watch={`${logs.length}:${filter}`}
+              watch={`${logs.length}:${filter}:${query}`}
             />
 
             {/* Footer */}
