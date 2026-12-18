@@ -29,7 +29,7 @@ export const cameraMoveSpecSchema = z
 
 export type CameraMoveSpec = z.output<typeof cameraMoveSpecSchema>;
 
-const cameraMoveDefSchema = z
+export const cameraMoveDefSchema = z
   .object({
     defaults: z.record(z.string(), z.number()),
     id: z.enum(CAMERA_MOVE_IDS),
