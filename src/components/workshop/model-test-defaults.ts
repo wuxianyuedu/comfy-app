@@ -16,11 +16,12 @@
  * 默认），不编造默认值。
  */
 
-import { defaultInputValues } from "~/components/studio/workflow-io";
+import { defaultInputValues, resolveEntrySeedMode } from "~/components/studio/workflow-io";
 import { buildEncapsulatedInputs } from "~/lib/workshop/workflow-encapsulation";
 import { parseWorkflowIOMap, type WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
+import { isSeedMode } from "~/lib/workflow/seed-mode";
 
-import type { ModelTestValues } from "./model-test-config";
+import { SEED_MODE_VALUE_KEY, type ModelTestValues } from "./model-test-config";
 
 /** 选项文字里的比例短标签：ComfyUI 的 COMBO 串是「1:1 (Square)」形态，
  *  测试页的比例词表是短标签（「1:1」）—— 取括号前的部分并去空白。 */
@@ -113,13 +114,17 @@ export function workflowModeDefaults(input: {
     out.resolution = "";
   }
 
-  /* 种子：只播种**确定值**——控件后行为是 random（或未连）时，图内默认本来就
-   * 每次都变，播种一个具体数字反而把「随机」钉死成固定值，改变工作流自身的
-   * 默认行为。 */
+  /* 种子：控件后行为随工作流原生默认值一起播种（模式覆盖 → 作者 seedMode →
+   * rawJson 的 control_after_generate）；只播种**确定值**——控件后行为是 random
+   *  （或未连）时，图内默认本来就每次都变，播种一个具体数字反而把「随机」钉死成
+   *  固定值，改变工作流自身的默认行为。 */
   const seedIoKey = resolved.seed;
   if (seedIoKey !== undefined && seedIoKey !== null) {
     const entry = io[seedIoKey];
-    const seedMode = entry?.modeOverrides?.[input.mode]?.seedMode ?? entry?.seedMode;
+    const seedMode = resolveEntrySeedMode(entry, input.mode);
+    if (isSeedMode(seedMode)) {
+      out[SEED_MODE_VALUE_KEY] = seedMode;
+    }
     if (seedMode !== "random") {
       const seed = seedNumber("seed");
       if (seed !== null) {

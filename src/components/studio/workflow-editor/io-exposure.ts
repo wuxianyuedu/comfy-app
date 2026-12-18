@@ -57,6 +57,7 @@ export function enrichFromViewNodes(
           localized?: string;
           multiline?: boolean;
           name: string;
+          seedMode?: string;
           type?: string;
           widgetValue?: unknown;
         }>;
@@ -84,6 +85,7 @@ export function enrichFromViewNodes(
         label,
         type: input.type ?? "*",
         ...(input.multiline === undefined ? {} : { multiline: input.multiline }),
+        ...(input.seedMode === undefined ? {} : { defaultSeedMode: input.seedMode }),
         ...(value === undefined ? {} : { defaultValue: value }),
       };
     }

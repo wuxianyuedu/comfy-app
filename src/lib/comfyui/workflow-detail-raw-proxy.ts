@@ -13,6 +13,7 @@
 import type { RawNode, RawSubgraphDef, RawWorkflow } from "~/lib/comfyui/raw";
 import { isRecord } from "~/lib/is-record";
 import { inferIsMultiline } from "~/lib/comfyui/types";
+import { fromComfySeedMode } from "~/lib/workflow/seed-mode";
 import type { RawInputEntry } from "./workflow-detail-raw-types";
 
 /** 唯一定位一个代理目标 —— 空白槽位与跳过的目标不会互相顶掉。 */
@@ -304,6 +305,17 @@ export async function enrichSubgraphProxyWidgets(input: {
 
           if (value !== undefined) {
             updated.widgetValue = value;
+          }
+        }
+        if (
+          updated.seedMode === undefined &&
+          (fieldName === "seed" || fieldName === "noise_seed")
+        ) {
+          const seedMode = fromComfySeedMode(
+            lookupFieldValue(internalNode, "control_after_generate"),
+          );
+          if (seedMode !== undefined) {
+            updated.seedMode = seedMode;
           }
         }
         /* 封装条目自己没带类型时，采用内部节点该槽位的类型作为权威值

@@ -109,6 +109,7 @@ describe("enrichFromViewNodes — 子图内层视图的就地富化兜底", () =
           localized: "随机种",
           type: "INT",
           widgetValue: 1234,
+          seedMode: "fixed",
         },
         { name: "model_name", localized: "模型", type: "COMBO" },
       ],
@@ -120,6 +121,7 @@ describe("enrichFromViewNodes — 子图内层视图的就地富化兜底", () =
     expect(map["1670::widget::value"]!.label).toBe("Seed");
     expect(map["1670::widget::value"]!.type).toBe("INT");
     expect(map["1670::widget::value"]!.defaultValue).toBe(1234);
+    expect(map["1670::widget::value"]!.defaultSeedMode).toBe("fixed");
     expect(map["1670::widget::model_name"]!.label).toBe("模型");
   });
 

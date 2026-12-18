@@ -32,6 +32,7 @@ import {
   type ObjectInfoClassDef,
   type ObjectInfoInputSpec,
 } from "./raw-object-info";
+import { fromComfySeedMode } from "~/lib/workflow/seed-mode";
 
 export * from "./raw-shapes";
 export * from "./raw-object-info";
@@ -291,6 +292,39 @@ export function mapWidgetValuesByOrder(
     out.push({ name, value: widgetsValues[index] });
   });
   return out;
+}
+
+/** 按控件顺序表从 `widgets_values` 里抽出 seed 类控件后的 `control_after_generate`
+ *  哨兵值，折算成前端四态（fixed / increment / decrement / random）。
+ *  只有 `widgets_values` 的长度包含哨兵槽时才可能有值；老版本前端没写哨兵时
+ *  返回空表（不猜测、不虚构默认行为）。 */
+export function mapSeedModesByOrder(
+  widgetOrder: Array<string> | undefined,
+  widgetsValues: Array<unknown>,
+): Map<string, string> {
+  const modes = new Map<string, string>();
+  if (
+    !widgetOrder ||
+    widgetOrder.length === 0 ||
+    widgetsValues.length !== widgetOrder.length ||
+    !widgetOrder.includes(CONTROL_SENTINEL)
+  ) {
+    return modes;
+  }
+  for (const [index, name] of widgetOrder.entries()) {
+    if (name !== CONTROL_SENTINEL) {
+      continue;
+    }
+    const owner = widgetOrder[index - 1];
+    if (owner === undefined || owner === CONTROL_SENTINEL) {
+      continue;
+    }
+    const mode = fromComfySeedMode(widgetsValues[index]);
+    if (mode !== undefined) {
+      modes.set(owner, mode);
+    }
+  }
+  return modes;
 }
 
 /** 把 /object_info 的输入定义规范化为 { type, options }。 */

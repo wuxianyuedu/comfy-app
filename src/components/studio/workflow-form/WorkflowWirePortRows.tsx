@@ -6,6 +6,7 @@ import React, { useState } from "react";
 import {
   ioLabel,
   numericBounds,
+  resolveEntrySeedMode,
   typeDisplay,
   type ControlKind,
   type WorkflowIOEntry,
@@ -225,7 +226,7 @@ export function WirePortRows({
               </div>
               {isSeed && onSeedModeChange && (
                 <SeedModeButton
-                  mode={seedModes?.[wireInput.ioKey]}
+                  mode={seedModes?.[wireInput.ioKey] ?? resolveEntrySeedMode(wireInput)}
                   onPick={(mode) => {
                     onSeedModeChange(wireInput.ioKey, mode);
                   }}

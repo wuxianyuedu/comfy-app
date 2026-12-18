@@ -582,8 +582,11 @@
   IO 预览同一形式（ISSUE #3800）：读工作流**真实** modes（不做 `[taskType]`
   兜底），页签右侧挂「选择模式」就地增删模式（落库走 `patchModes`），没配模式
   时与编辑器同句提示、不渲染参数表单；与编辑器 IO 预览共用
-  `src/lib/workflow/workflow-io-edit.ts` 的变换规则。编辑器内「IO 编辑模式」
-  的提示条位于顶栏下方、不叠在画布上。
+  `src/lib/workflow/workflow-io-edit.ts` 的变换规则。seed 口的「控件后行为」默认值
+  会把工作流原件的 `control_after_generate`（折算为 fixed / increment / decrement /
+  random）带过来：`resolveEntrySeedMode` 按「模式覆盖 → 作者显式 seedMode → 工作流
+  `defaultSeedMode`」解析，IO 预览与实际使用表单、工作流库运行下发都能显示和带上；
+  编辑器内「IO 编辑模式」的提示条位于顶栏下方、不叠在画布上。
 - 落点：`src/components/studio/workflow-library/sections/WorkflowLibraryIoPanel.tsx`、
   `src/lib/workflow/workflow-io-edit.ts`、
   `src/components/studio/workflow-editor/WorkflowEditorCanvasOverlays.tsx`
@@ -633,7 +636,8 @@
 - 行为与验收：运行登记表在客户端（`workflow-run-store`，localStorage 写穿，
   上限 32 条运行 / 300 行日志）；运行日志有弹窗（`WorkflowRunLogModal`）。
   生成载荷按生效落点组装（原流程测试的「尺寸初值跟随图内默认」判据
-  `workflowDefaultSizeSpec` 保留在 `workflow-io` 一侧）。
+  `workflowDefaultSizeSpec` 保留在 `workflow-io` 一侧）；seed 口的默认「控件后行为」
+  取工作流原件的 `control_after_generate`，随表单显示并随运行下发。
 - 落点：`src/lib/workflow/workflow-run-store.ts`、
   `src/components/studio/workflow-library/WorkflowRunLogModal.tsx`
 
@@ -1813,8 +1817,10 @@
   「已改」判据。编辑器在 seed 那一行挂画布同款 `SeedModeButton`（复用现成控件，不另造）。
   生成下发：工坊 / 测试模型这条本地通道（`buildLibraryWorkflowInput`）在 seed 口连线到
   节点时补一条 `control_after_generate`——工作流 IO 里作者给这一条 seed 口自己配的
-  `seedMode` 压过契约默认；没连线 / 取不到契约 / 非法值则不发（交回工作流图内自带值，
-  不阻断生成）。四态词表（类型 / 合法值 / 校验 / 折算）收成唯一出处
+  `seedMode` 或工作流原件自带的 `defaultSeedMode` 压过契约默认；没连线 / 取不到契约 /
+  非法值则不发（交回工作流图内自带值，不阻断生成）。测试模型页的工作流默认值播种也
+  会把 seed 的默认后行为带入 `seed-mode` 表单值，显示与下发同源。四态词表（类型 /
+  合法值 / 校验 / 折算）收成唯一出处
   `src/lib/workflow/seed-mode.ts`，画布 `seedModeOverrides` 与契约层同用它。消费层（测试
   模型界面逐次选择）见 #6458。
 - 落点：`src/components/workshop/mode-contract/ModeContractView.tsx`、

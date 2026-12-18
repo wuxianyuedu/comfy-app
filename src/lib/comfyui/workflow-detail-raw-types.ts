@@ -39,6 +39,10 @@ export type RawInputEntry = {
     localized?: string;
     nodeId: string;
   };
+  /** 工作流原件里紧跟在 seed 控件后的 `control_after_generate` 值，已折算成
+   *  前端四态（fixed / increment / decrement / random）；原件没有哨兵槽时
+   *  缺省（不替工作流编造默认值）。 */
+  seedMode?: string;
   type: string;
   widget?: { name: string };
   widgetValue?: unknown;
