@@ -1,14 +1,21 @@
 // 「对比」页签的同名变体切换（#5634）：目标不再让用户手输 id，而是把
 // 磁盘 / 官方 / 云端的同名版本横排成可点选的 chip。
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { diffWorkflowFiles } from "~/lib/workflow/workflow-file-diff";
 import { diffWorkflowJson } from "~/lib/workflow/workflow-json-diff";
+import { diffWorkflowMeta } from "~/lib/workflow/workflow-meta-diff";
 import { DISK_CURRENT_TARGET_ID } from "~/lib/workflow/workflow-list-types";
+import type { RouterOutputs } from "~/trpc/react";
 
 import { WorkflowDiffTab } from "./WorkflowDiffTab";
+
+type MetaDiff = NonNullable<RouterOutputs["workflow"]["diff"]["metaDiff"]>;
 
 afterEach(cleanup);
 
@@ -282,5 +289,113 @@ describe("文件差异的两档视图与分组头（#6353）", () => {
     expect(trigger).toHaveAttribute("aria-expanded", "false");
     await user.click(trigger);
     expect(trigger).toHaveAttribute("aria-expanded", "true");
+  });
+});
+
+/** 应用侧元数据三组（连线 / 模式 / 参数整行配置）——差异由服务端纯函数算好，这里只渲染。 */
+describe("WorkflowDiffTab 应用侧元数据", () => {
+  const entry = (over: Record<string, unknown> = {}) => ({
+    defaultValue: "旧描述",
+    direction: "input",
+    kind: "param",
+    label: "提示词",
+    name: "text",
+    nodeId: "6",
+    required: false,
+    ...over,
+  });
+  const before = {
+    defaultMode: "T2I",
+    modes: '["T2I"]',
+    paramMap: { source: { "mode:T2I": { prompt: "6.text" } } },
+    workflowIO: { prompt: entry() },
+  };
+  const after = {
+    defaultMode: "I2I",
+    modes: '["T2I","I2I"]',
+    paramMap: { source: { "mode:T2I": { prompt: "7.text" }, "mode:I2I": { image: "8.image" } } },
+    workflowIO: {
+      prompt: entry({ defaultValue: "新描述", modeOverrides: { I2I: { required: true } } }),
+    },
+  };
+
+  const renderWithMeta = (metaDiff: MetaDiff) =>
+    render(
+      <WorkflowDiffTab
+        diff={diffWorkflowJson({ nodes: [{ id: "1" }] }, { nodes: [{ id: "1" }] })}
+        error={null}
+        loading={false}
+        metaDiff={metaDiff}
+        onTargetChange={vi.fn()}
+        target={{ id: "wf-official", name: "同名工作流", source: "official" }}
+        variants={[]}
+      />,
+    );
+
+  it("三组各自列出差异（模式增删与默认模式 / 连线落点 / 整行配置含模式覆盖）", () => {
+    renderWithMeta(diffWorkflowMeta(before, after));
+    expect(screen.getByText("模式与默认模式")).toBeInTheDocument();
+    expect(screen.getByText("对外参数连线")).toBeInTheDocument();
+    expect(screen.getByText("参数配置")).toBeInTheDocument();
+    /* 模式：新增 I2I（中文标签）+ 默认模式从文生图换过去。 */
+    expect(screen.getAllByText("图像编辑").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("文生图")).toBeInTheDocument();
+    /* 连线：T2I 落点 6.text → 7.text，I2I 新增一条（两条都在「输入落点」下）。 */
+    const wiringRows = screen.getAllByTestId("workflow-wiring-row").map((row) => row.textContent);
+    expect(wiringRows.length).toBe(2);
+    expect(wiringRows.some((text) => text.includes("6.text") && text.includes("7.text"))).toBe(
+      true,
+    );
+    expect(wiringRows.some((text) => text.includes("8.image"))).toBe(true);
+    expect(wiringRows.every((text) => text.includes("输入落点"))).toBe(true);
+    /* 参数：整行字段中文名 + 前后值 + 模式覆盖带模式码。 */
+    expect(screen.getByText("提示词")).toBeInTheDocument();
+    expect(screen.getByText(/默认值：/)).toBeInTheDocument();
+    expect(screen.getByText("旧描述")).toBeInTheDocument();
+    expect(screen.getByText("新描述")).toBeInTheDocument();
+    expect(screen.getByText(/图像编辑 · 必填/)).toBeInTheDocument();
+  });
+
+  it("完全一致的两侧 → 三组都在，各自说无差异", () => {
+    renderWithMeta(diffWorkflowMeta(before, structuredClone(before)));
+    expect(screen.getByText("模式清单与默认模式无差异。")).toBeInTheDocument();
+    expect(screen.getByText("对外参数连线无差异。")).toBeInTheDocument();
+    expect(screen.getByText("参数配置无差异。")).toBeInTheDocument();
+  });
+
+  it("旧装配不传 metaDiff → 三组整块不渲染（不凭空造读数）", () => {
+    render(
+      <WorkflowDiffTab
+        diff={diffWorkflowJson({ nodes: [{ id: "1" }] }, { nodes: [{ id: "1" }, { id: "2" }] })}
+        error={null}
+        loading={false}
+        onTargetChange={vi.fn()}
+        target={{ id: "wf-official", name: "同名工作流", source: "official" }}
+        variants={[]}
+      />,
+    );
+    expect(screen.queryByText("对外参数连线")).toBeNull();
+    expect(screen.queryByText("模式与默认模式")).toBeNull();
+  });
+
+  it("「磁盘当前内容」目标不带元数据 → 直说这一目标只比 RAW", () => {
+    render(
+      <WorkflowDiffTab
+        diff={diffWorkflowJson({ nodes: [{ id: "1" }] }, { nodes: [{ id: "1" }] })}
+        error={null}
+        loading={false}
+        metaDiff={null}
+        onTargetChange={vi.fn()}
+        target={{ id: DISK_CURRENT_TARGET_ID, name: "磁盘当前内容", source: "disk" }}
+        variants={[]}
+      />,
+    );
+    expect(screen.getByText(/本目标只比 RAW 图/)).toBeInTheDocument();
+    expect(screen.queryByText("对外参数连线")).toBeNull();
+  });
+
+  it("详情视图把服务端 metaDiff 接到页签（不然三组永远是空渲染）", () => {
+    const view = readFileSync(path.resolve(__dirname, "../WorkflowLibraryDetailView.tsx"), "utf8");
+    expect(view).toMatch(/metaDiff=\{diff\.diff\?\.metaDiff\}/);
   });
 });
