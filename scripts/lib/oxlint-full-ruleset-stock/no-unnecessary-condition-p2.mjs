@@ -20,6 +20,8 @@
  * `workflowPreviewBody` 的 `value?.trim() ?? ""`）。
  * 2026-12-17：拆 `server/api/routers/workflow-mutations.ts` 时清掉 1 处（`posMap?.[pid]` ——
  * 该表已由 `isPositionMap` 收窄成 `Record<string, [number, number]>`，索引处的 `?.` 是死的）。
+ * 2026-12-18：拆 `workflow/workflow-file-diff.ts` 三份时清掉 1 处（`prettyJson` 的
+ * `JSON.stringify(...) ?? ""` —— stringify 恒返回 string，兜底是死的）。
  * 2026-12-17：拆 `server/workshop/comfyui.ts` 三份时清掉 3 处（`getComfyView` 的
  * `subfolder/type ?? ""` 两处死兜底、媒体读取里 `if (value)` 的恒真分支）。
  * 2026-12-17：拆 `server/api/routers/character-library.ts` 三份时清掉 5 处（历史投影里
@@ -101,7 +103,6 @@ export const stock = {
   "src/lib/utils.test.ts": 1,
   "src/lib/workflow/builtin-workflows/registry.ts": 1,
   "src/lib/workflow/workflow-copy-to-online.server.ts": 1,
-  "src/lib/workflow/workflow-file-diff.ts": 1,
   "src/lib/workflow/workflow-io-edit.test.ts": 1,
   "src/lib/workflow/workflow-io-types.ts": 1,
   "src/lib/workflow/workflow-local-diff.ts": 2,

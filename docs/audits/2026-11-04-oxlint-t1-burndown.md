@@ -2248,6 +2248,14 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
   模式过滤与默认值/必填（9 个函数）；`workflow-io.ts`（98 行）：入口转出。
 - 清账：`max-lines` 1 份。依赖方向：控件推断 ← 标签拆分 ← 模式默认，无环。
 
+**清账进度（2026-12-18，第四十八刀：拆 `workflow/workflow-file-diff.ts` 671 → 三份）**：
+
+- `workflow-file-diff-scan.ts`（229 行）：扫描层（类型契约 + JSON 助手 + 行号扫描）；
+  `workflow-file-diff-hunks.ts`（226 行）：diff 层（hunk 归属 + 统一 diff + 拆 hunk）；
+  `workflow-file-diff.ts`（281 行）：视图层 + 转出。
+- 清账：`max-lines` 1 份、`max-depth` 2 处（`nodeSpansOf` 嵌套抽 `pushNodeSpan`）、
+  `typescript/no-unnecessary-condition` 1 处（`prettyJson` 的 `?? ""` 死兜底）。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
