@@ -1,0 +1,215 @@
+#!/usr/bin/env node
+/**
+ * `ci-ga-logs-comment.mjs` —— GA 日志 relay 的**评论/描述正文渲染与解析族**（ISSUE #6941 拆出）。
+ *
+ * 从 `ci-ga-logs-relay.mjs` 按职责搬出来：那份脚本贴着 oxlint `max-lines: 400` 硬闸，
+ * 而「点名红在哪个 job」需要给 `renderVerdictReadout` 多传一份失败 job 名 —— 在原文件里
+ * 塞不下。拆的是职责（渲染/解析 vs 取数/搬运/发请求），不是行数：这里全是**纯函数**
+ * （给身份读数 → 出 marker / 评论正文 / 描述块 / 反解析），不碰网络、不碰三态退码。
+ *
+ * 依赖只指向外部模块（`ci-cnb-attachment` 的 assetLink、`ci-ga-verdict-callback` 的
+ * 结论折叠），**不反向 import 主文件** ⇒ 无循环依赖（§12.7）。主文件 re-export 这里的
+ * 符号，测试与 `ship-gh-logs` 等读取侧的 import 路径逐字不变。
+ */
+import { assetLink } from "./ci-cnb-attachment.mjs";
+import { conclusionFromJobResults, verdictFromConclusion } from "./ci-ga-verdict-callback.mjs";
+
+/** 本地按 marker 认这条评论；版本号留着，将来换格式不会认错上一代。 */
+export const RELAY_MARKER = "GA_LOG_RELAY_V1";
+
+/** 附件扩展名：正文是「gzip → base64」的**纯文本**，平台按 `.b64` 收成 text/plain。 */
+export const RELAY_FILE_SUFFIX = ".b64";
+
+/** 搬运范围（ISSUE #3667）：缺省 `failed` = #3437 原样；`all` = 判绿也搬全部 job。 */
+export const RELAY_SCOPE = Object.freeze({ ALL: "all", FAILED: "failed" });
+
+/** PR 描述里那块「最新镜像」的闭合标记；与起始 marker 成对，读改写只认这一块。 */
+export const RELAY_DESCRIPTION_END = "<!-- /GA_LOG_RELAY_V1 -->";
+
+/**
+ * 本跑**说不说得清自己属于哪一笔**（ISSUE #6124）。
+ *
+ * @param {string | undefined} sha marker 里那个身份读数
+ * @returns {string} 归一后的 sha；认不出身份时**空串**（不编、不回落到 run id）
+ */
+export function relayIdentitySha(sha) {
+  const s = String(sha ?? "").trim();
+  return /^[0-9a-f]{7,40}$/u.test(s) ? s : "";
+}
+
+/**
+ * 「本跑有没有身份」那一行读数（ISSUE #6124）。**只念、不改三态**。
+ *
+ * @param {{sha:string, runId:string, scope:string}} c 身份读数
+ * @returns {string} 一行读数（有身份时念短 sha，没有时明说「认不出」）
+ */
+export function relayIdentityReadout(c) {
+  const sha = relayIdentitySha(c.sha);
+  if (sha !== "") {
+    return `[ga-logs-relay] 本跑身份：run ${c.runId} · sha ${sha.slice(0, 8)}（marker 里的 \`sha=\` 就是它）`;
+  }
+  return (
+    "[ga-logs-relay] 本跑没有身份：marker 的 `sha=` 是空串 ⇒ 本地读者不会把这条 relay " +
+    "认成「这一跑已落地」（ISSUE #6091 / #6124）。要核的是派发那一跳有没有把 `merge_sha` " +
+    "送进 `workflow_dispatch` 的 inputs（自动档看 `client_payload.cnb_merge_sha`，" +
+    "按需档看 `ci-ga-logs-on-demand.mjs` 的 `GA_LOG_MERGE_SHA`）；日志正文已照常搬入 CNB。"
+  );
+}
+
+/** 身份读数那一行（marker），评论与镜像共用同一形状。
+ * @param {{pr:string, runId:string, sha:string, jobs:number, bytes:number, scope?:string}} c
+ * @returns {string} 一行 HTML 注释 marker
+ */
+export function relayMarkerLine(c) {
+  const scope = c.scope ?? RELAY_SCOPE.FAILED;
+  return `<!-- ${RELAY_MARKER} run=${c.runId} sha=${relayIdentitySha(c.sha)} pr=${c.pr} jobs=${String(c.jobs)} bytes=${String(c.bytes)} scope=${scope} -->`;
+}
+
+/**
+ * 「送达 / 判决」并列读数（ISSUE #3452）+ 「红在哪些 job」点名（ISSUE #6941）。
+ *
+ * 回调那一跳是**信使**；commit-status 那条 `error` 是**GA 判决结论的镜像**。CNB 的
+ * `GA 回调结论回读` 只回读总结论、认不出是哪个 job 红，读者只能回 GA 日志大海捞针 ——
+ * 这里用 relay 已拉到的失败 job 名补一个指针，只进评论正文、不进 marker、不参与判定。
+ *
+ * @param {string} jobResults `GA_JOB_RESULTS`（逗号分隔的 `needs.*.result`）
+ * @param {string[]} [names] 本次搬运动机里的失败 job 名（`collectFailedJobLogs` 现成带回）
+ * @returns {string} 一段人读摘要（纯函数，缺席时如实念「前提缺席」，不猜）
+ */
+export function renderVerdictReadout(jobResults, names) {
+  const conclusion = conclusionFromJobResults(jobResults);
+  const jobLine = names && names.length > 0 ? `**红在哪些 job**：${names.join("、")}。` : "";
+  if (conclusion === "") {
+    return `判决读数：GA_JOB_RESULTS 缺席 ⇒ 本次结论读不出（不影响日志搬运与送达判定）。${jobLine}`;
+  }
+  const verdict = verdictFromConclusion(conclusion);
+  const color =
+    verdict === "success"
+      ? "这条 status 是绿的 = GA 判绿、允许合并"
+      : "这条 status 的 error 是 GA 判红、已生效拦截合并";
+  return [
+    `**判决**：GA 本次 conclusion=${conclusion} → GA_VERDICT=${verdict}；${color}。`,
+    "**送达**：结论回调是「信使」，退出码只表「送没送到」，判绿判红都恒绿 —— 它和这条 status 的红绿**无关**。",
+    "要查回调本身有没有送到，看 GA 收尾 job「把结论送回 CNB」那格的 `[ga-callback]` 读数；",
+    "这条 commit-status 是**GA 判决结论的镜像**，不是回调腿的检查。承重退码一字未改（§13.5.33.1）。",
+    ...(jobLine ? [jobLine] : []),
+  ].join("\n");
+}
+
+/**
+ * PR 描述里那块「最新镜像」：marker 起 / 闭合标记止，中间是同源附件链与人读说明。
+ *
+ * @param {{pr:string, runId:string, sha:string, fileName:string, assetPath:string, jobs:number, bytes:number, scope?:string}} c
+ * @returns {string} 一块可整体替换的描述片段
+ */
+export function renderRelayDescriptionBlock(c) {
+  const short = relayIdentitySha(c.sha).slice(0, 8) || "n/a";
+  const scope = c.scope ?? RELAY_SCOPE.FAILED;
+  const title =
+    scope === RELAY_SCOPE.ALL
+      ? "### GA 日志附件（按需全量，挂在 PR 本体，ISSUE #3667）"
+      : "### GA 判红日志附件（挂在 PR 本体，ISSUE #3454）";
+  const what =
+    scope === RELAY_SCOPE.ALL
+      ? `本次按需全量（GA run ${c.runId} · sha ${short} · ${String(c.jobs)} 个 job · ${String(c.bytes)} 字节 gzip）的日志正文附件，与评论区同源：`
+      : `本次判红（GA run ${c.runId} · sha ${short} · ${String(c.jobs)} 个失败 job · ${String(c.bytes)} 字节 gzip）的日志正文附件，与评论区同源：`;
+  return [
+    relayMarkerLine(c),
+    title,
+    "",
+    what,
+    "",
+    `- ${assetLink(c.fileName, c.assetPath)}`,
+    "",
+    `本地取回：\`pnpm ship --gh-logs pr:${c.pr}\`（评论列表是权威读源；PR 本体这份是最新镜像）。`,
+    "",
+    RELAY_DESCRIPTION_END,
+  ].join("\n");
+}
+
+/**
+ * 把 PR 描述里**自己那几块** marker 块摘掉，人工内容逐字保留。
+ *
+ * @param {string | undefined} previous 读回的整段描述
+ * @returns {string} 摘掉自己那几块后的描述
+ */
+export function stripRelayDescription(previous) {
+  const re = /<!--\s*GA_LOG_RELAY_V1\b[\s\S]*?<!--\s*\/GA_LOG_RELAY_V1\s*-->/gu;
+  return String(previous ?? "").replaceAll(re, "");
+}
+
+/**
+ * 读-改-写里的「改」：保留人工描述、去掉旧的自己那块、把新块补到末尾。
+ *
+ * @param {string} previous 读回的整段描述
+ * @param {string} block 新的镜像块
+ * @returns {string} 要写回的描述
+ */
+export function mergeRelayDescription(previous, block) {
+  const base = stripRelayDescription(previous).replace(/\s+$/u, "");
+  return base === "" ? `${block}\n` : `${base}\n\n${block}\n`;
+}
+
+/**
+ * 评论正文：一行 marker（本地按它认）+ 送达/判决并列读数 + 人读摘要 + 附件链。
+ *
+ * 「送达 / 判决」那一段是只读解释，**不进 marker、不参与 parseRelayComment**。
+ *
+ * @param {{pr:string, runId:string, sha:string, fileName:string, assetPath:string, jobs:number, bytes:number, verdictReadout?:string, scope?:string}} c
+ * @returns {string} 评论正文（纯函数）
+ */
+export function relayCommentBody(c) {
+  const short = relayIdentitySha(c.sha).slice(0, 8) || "n/a";
+  const readout = c.verdictReadout ?? "";
+  const scope = c.scope ?? RELAY_SCOPE.FAILED;
+  const headline =
+    scope === RELAY_SCOPE.ALL
+      ? `GA 日志正文·按需全量（ISSUE #3667）：run ${c.runId} · sha ${short} · ${String(c.jobs)} 个 job（含判绿） · ${String(c.bytes)} 字节（gzip）。`
+      : `GA 判红日志正文（ISSUE #3437）：run ${c.runId} · sha ${short} · ${String(c.jobs)} 个失败 job · ${String(c.bytes)} 字节（gzip）。`;
+  return [
+    relayMarkerLine(c),
+    headline,
+    ...(readout ? ["", readout] : []),
+    `本地取回：\`pnpm ship --gh-logs pr:${c.pr}\`（优先读本评论的附件，无需出站 github.com）。`,
+    "",
+    assetLink(c.fileName, c.assetPath),
+  ].join("\n");
+}
+
+/**
+ * 从评论正文里认 marker，并取出 run / sha / 附件路径。
+ *
+ * @param {string | undefined} body 评论正文
+ * @returns {{run:string, sha:string, pr:string, jobs:number, bytes:number, assetPath:string, scope:string} | null}
+ */
+export function parseRelayComment(body) {
+  const text = String(body ?? "");
+  if (!text.includes(RELAY_MARKER)) {
+    return null;
+  }
+  /** @type {Record<string, string | undefined>} */
+  const kv = {};
+  for (const m of text.matchAll(/(?<key>[a-z]+)=(?<val>[^\s>]+)/gu)) {
+    const key = m.groups?.key ?? "";
+    if (key !== "") {
+      kv[key] = m.groups?.val ?? "";
+    }
+  }
+  const link = /\]\((?<url>[^)]*\/-\/files\/[^)]+)\)/u.exec(text);
+  if (!link) {
+    return null;
+  }
+  const hit = /\/-\/files\/(?<tail>.+)$/u.exec(link.groups?.url ?? "");
+  if (!hit) {
+    return null;
+  }
+  return {
+    assetPath: hit.groups?.tail ?? "",
+    bytes: Number(kv.bytes ?? 0),
+    jobs: Number(kv.jobs ?? 0),
+    pr: kv.pr ?? "",
+    run: kv.run ?? "",
+    scope: kv.scope === RELAY_SCOPE.ALL ? RELAY_SCOPE.ALL : RELAY_SCOPE.FAILED,
+    sha: kv.sha ?? "",
+  };
+}
