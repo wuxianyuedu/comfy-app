@@ -37,7 +37,9 @@ function sameTaskRow(a: TaskRow, b: TaskRow): boolean {
     (a.claimedAt ?? null) === (b.claimedAt ?? null) &&
     a.prompt === b.prompt &&
     (a.cover ?? null) === (b.cover ?? null) &&
+    (a.coverHeight ?? null) === (b.coverHeight ?? null) &&
     (a.coverIsCover === true) === (b.coverIsCover === true) &&
+    (a.coverWidth ?? null) === (b.coverWidth ?? null) &&
     (a.mediaType ?? null) === (b.mediaType ?? null) &&
     (a.outputCount ?? 0) === (b.outputCount ?? 0) &&
     (a.durationText ?? null) === (b.durationText ?? null) &&
@@ -114,7 +116,9 @@ export function useStableHistoryTasks(pages: HistoryTaskPages): Array<TaskItem> 
         byId.set(task.id, {
           claimedAt: isoText(task.claimedAt),
           cover: task.cover ?? null,
+          coverHeight: task.coverHeight ?? null,
           coverIsCover: task.coverIsCover,
+          coverWidth: task.coverWidth ?? null,
           createdAt: isoText(task.createdAt) ?? "",
           /* 卡片元数据三列（#5699）：参考图 / 尺寸 / 时长 —— 服务端 `task.list`
              一直在下发，卡片也一直在渲染，此前只是**搬运层**漏了这三列，

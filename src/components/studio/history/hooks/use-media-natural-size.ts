@@ -21,12 +21,22 @@ export function sizeLabelOf(sizeText: string | null, natural: NaturalSize | null
   return sizeText === null ? pixels : `${sizeText} · ${pixels}`;
 }
 
-/** 卡片尺寸行的现成读数：提交口径 + 封面实测宽高一步到位。 */
+/** 卡片尺寸行的现成读数：提交口径 + 实际宽高一步到位。
+ *
+ * `known` 是给**权威读数**留的口子：产物行本来就落 `width` / `height`（执行收口时
+ * 写库），有值时探针一次都不发（传 null 地址 ⇒ 直接空转）；老行 / 没记尺寸的任务
+ * 才退回解码实测。 */
 export function useSizeLabel(
   sizeText: string | null,
   src: string | null | undefined,
+  known?: NaturalSize | null,
 ): string | null {
-  return sizeLabelOf(sizeText, useNaturalSize(src, typeof src === "string" && isVideo(src)));
+  /* hook 每轮都要调：有权威读数时给探针传 null 地址 ⇒ 它自己空转，一次解码都不发。 */
+  const probed = useNaturalSize(
+    known === undefined || known === null ? src : null,
+    typeof src === "string" && isVideo(src),
+  );
+  return sizeLabelOf(sizeText, known ?? probed);
 }
 
 /** 读一个媒体 URL 的实测宽高；读不到（加载失败 / 视频无画面流）保持 null。
