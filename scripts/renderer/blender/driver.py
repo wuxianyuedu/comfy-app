@@ -246,10 +246,11 @@ def apply_composition(job, cam):
         loc.x = 0.0
     elif kind == "diagonal":
         # 对角线构图：主体偏向一角，机位反向错开形成对角张力。
+        # z 余量保持为正（旧值 target.z -= 0.08 会把双角色头顶压出画幅上缘）。
         target.x += 0.28
-        target.z -= 0.08
+        target.z += 0.02
         loc.x -= 0.12
-        loc.z += 0.06
+        loc.z += 0.02
     cam.location = _clamp_camera(job, loc)
     core.aim(cam, tuple(target))
     return target
