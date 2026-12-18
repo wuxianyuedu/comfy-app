@@ -539,11 +539,7 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
                 <Maximize2 aria-hidden data-icon="inline-start" size={12} />
               </Button>
             </div>
-            <HistoryTaskMetaRow
-              cover={task.cover}
-              durationText={task.durationText ?? null}
-              sizeText={task.sizeText ?? null}
-            />
+            <HistoryTaskMetaRow task={task} />
           </div>
         </div>
       </div>

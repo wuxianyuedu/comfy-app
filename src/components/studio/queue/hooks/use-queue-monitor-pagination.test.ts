@@ -26,6 +26,8 @@ function row(index: number): QueueRow {
     finishedAt: new Date(1),
     queuePosition: null,
     cover: null,
+    coverHeight: null,
+    coverWidth: null,
     outputCount: 1,
     checkpoint: null,
     referenceImages: [],
