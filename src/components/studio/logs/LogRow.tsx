@@ -19,6 +19,7 @@ import { findLogPathTokens } from "~/lib/log/log-path-tokens";
 import { normalizeNeedle } from "~/lib/list-filter";
 import { useFlashState } from "~/components/ui/use-flash-state";
 import { formatTime } from "./log-format";
+import { SEARCH_HIT_CLASS } from "./LogSearchHighlight";
 import { useRevealLogPath } from "./use-reveal-log-path";
 import { LOG_ROW_EXPANDED, rowHeightFor, type LogDensity } from "./log-virtual";
 import type { LogFontSize } from "./log-display-prefs";
@@ -56,13 +57,6 @@ const ROW_FONT_CLASS: Record<LogFontSize, string> = {
   standard: "text-sm leading-5",
   large: "text-base leading-6",
 };
-
-/* 搜索命中 `<mark>` 高亮——琥珀是"荧光笔"的通用视觉语言、不是状态色
- * (warning-strong 会把「搜索到」误读为「警告」)。没有对应的"命中/高亮"
- * 语义 token → §3.6.1 例外块。 */
-// p71-allow:start 搜索命中 `<mark>` 高亮——荧光笔装饰色、非状态语义、无匹配 token
-const SEARCH_HIT_CLASS = "rounded-sm bg-amber-400/30 px-0.5 text-amber-900 dark:text-amber-100";
-// p71-allow:end
 
 function fragmentsOf(text: string): Array<RowToken> {
   const hit = FRAGMENT_CACHE.get(text);

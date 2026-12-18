@@ -1127,7 +1127,13 @@
   不冒充 SSE）。进度明细（采样步数、已用时长、预估剩余、平均速度）在
   项目画布节点、工坊测试面板与队列「跑动中」卡展示 —— 数据取结构化
   progress 帧（value/max）与开始时刻，算不出的项不显示、不编数。
-- 落点：`src/app/api/tasks/[id]/stream/route.ts`
+  执行日志弹窗（队列 / 历史 / 工作流库 / 测试模型大屏共用 `TaskLogTimeline`）
+  与画布执行日志面板（`GlobalStepLogPanel`）的筛选栏支持关键词搜索：大小写
+  不敏感匹配正文与来源，与级别筛选 AND 组合、级别计数随搜索收窄，正文命中
+  `<mark>` 高亮，无匹配时显示「没有匹配的日志」空态并可一键清空搜索与级别筛选。
+- 落点：`src/app/api/tasks/[id]/stream/route.ts`、
+  `src/components/studio/logs/TaskLogTimeline.tsx`、`LogSearchInput.tsx`、
+  `log-search.ts`、`src/components/studio/project-canvas/GlobalStepLogPanel.tsx`
 
 #### FR-GN-04 任务取消
 

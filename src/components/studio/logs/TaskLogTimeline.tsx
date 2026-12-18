@@ -9,11 +9,15 @@
 import { useState, type ReactNode } from "react";
 import { FileText } from "lucide-react";
 
+import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import { EmptyState } from "~/components/ui/empty-state";
 import { SelectChip } from "~/components/ui/select-chip";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { FieldLabel } from "~/components/ui/field";
+import { LogSearchInput } from "./LogSearchInput";
+import { HighlightedLogText } from "./LogSearchHighlight";
+import { matchesLogQuery } from "./log-search";
 import { VirtualLogList } from "~/components/studio/logs/VirtualLogList";
 import { formatClock } from "~/lib/time-format";
 import { LOG_MODAL_MAX_ROWS, tailWindow } from "~/lib/page-window";
@@ -93,13 +97,17 @@ export function TaskLogTimeline({
   renderRow,
 }: TaskLogTimelineProps) {
   const [filter, setFilter] = useState<Level | "all">("all");
+  const [query, setQuery] = useState("");
   /* 贴底与「用户有没有接管滚动」的判据收在`ui/use-scroll-follow`
    *（规范 16 §16.2.4.24）。收口前这里是手写的`scrollTop = scrollHeight`
    * —— 用户上滚读历史会被按回底部，且没有跟随态可显示。 */
   const [autoscroll, setAutoscroll] = useState(true);
 
   const visibleAll = tailWindow(logs, LOG_MODAL_MAX_ROWS);
-  const visible = filter === "all" ? visibleAll : visibleAll.filter((l) => l.level === filter);
+  const matchedAll =
+    query.trim() === "" ? visibleAll : visibleAll.filter((l) => matchesLogQuery(l, query));
+  const visible = filter === "all" ? matchedAll : matchedAll.filter((l) => l.level === filter);
+  const noMatches = visibleAll.length > 0 && visible.length === 0;
 
   return (
     <>
@@ -107,13 +115,17 @@ export function TaskLogTimeline({
           此前手搓 `ghost` + 选中三元：选中档没钉悬停值，ghost 的 hover 会改写已选中项；
           且 `bg-surface-2` 在浅色主题下与行头底色同值（`log-row-style` 记过），选中本就弱。
           交给基元后选中态四层俱在、悬停值钉回常态。 */}
-      <div className="border-border bg-card flex shrink-0 items-center justify-between gap-3 border-b px-4 py-1.5">
-        <div aria-label="日志级别筛选" className="flex items-center gap-1" role="radiogroup">
+      <div className="border-border bg-card flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-1.5">
+        <div
+          aria-label="日志级别筛选"
+          className="flex flex-wrap items-center gap-1"
+          role="radiogroup"
+        >
           {FILTER_LABELS.map((option) => {
             const count =
               option.value === "all"
-                ? visibleAll.length
-                : visibleAll.filter((l) => l.level === option.value).length;
+                ? matchedAll.length
+                : matchedAll.filter((l) => l.level === option.value).length;
             return (
               <SelectChip
                 className="px-2.5 py-1 text-sm"
@@ -130,29 +142,55 @@ export function TaskLogTimeline({
             );
           })}
         </div>
-        <FieldLabel className="text-ink-faint flex cursor-pointer items-center gap-1.5 text-xs select-none">
-          <Checkbox
-            checked={autoscroll}
-            className="accent-primary size-3.5 cursor-pointer"
-            onCheckedChange={(checked) => {
-              setAutoscroll(checked === true);
-            }}
-          />
-          自动滚动
-        </FieldLabel>
+        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+          <LogSearchInput onChange={setQuery} value={query} />
+          <FieldLabel className="text-ink-faint flex cursor-pointer items-center gap-1.5 text-xs select-none">
+            <Checkbox
+              checked={autoscroll}
+              className="accent-primary size-3.5 cursor-pointer"
+              onCheckedChange={(checked) => {
+                setAutoscroll(checked === true);
+              }}
+            />
+            自动滚动
+          </FieldLabel>
+        </div>
       </div>
 
       {/* Log body — 虚拟滚动（复用 VirtualLogList） */}
       <VirtualLogList
         className={listClassName}
-        emptySlot={emptySlot ?? null}
+        emptySlot={
+          noMatches ? (
+            <TaskLogEmptyHint
+              action={
+                <Button
+                  onClick={() => {
+                    setQuery("");
+                    setFilter("all");
+                  }}
+                  size="xs"
+                  variant="outline"
+                >
+                  清空搜索与筛选
+                </Button>
+              }
+              description="换个关键词，或切回「全部」级别再试。"
+              message="没有匹配的日志"
+            />
+          ) : (
+            (emptySlot ?? null)
+          )
+        }
         entries={visible}
         following={autoscroll}
         getMessage={taskLogMessage}
         onFollowingChange={setAutoscroll}
-        renderRow={renderRow ?? ((log) => <DefaultLogRow log={log} rowTestId={rowTestId} />)}
+        renderRow={
+          renderRow ?? ((log) => <DefaultLogRow log={log} query={query} rowTestId={rowTestId} />)
+        }
         topSlot={topSlot ?? null}
-        watch={`${logs.length}:${filter}`}
+        watch={`${logs.length}:${filter}:${query}`}
       />
 
       {/* Footer */}
@@ -167,7 +205,15 @@ export function TaskLogTimeline({
 }
 
 /** 标准行：时刻 + 级别徽章 + 正文 + 来源。两处弹窗的行形态一致，收在这里。 */
-function DefaultLogRow({ log, rowTestId }: { log: TaskLogEntry; rowTestId?: string }) {
+function DefaultLogRow({
+  log,
+  query,
+  rowTestId,
+}: {
+  log: TaskLogEntry;
+  query: string;
+  rowTestId?: string;
+}) {
   return (
     <div
       className="border-border-subtle hover:bg-card flex items-start gap-2.5 border-b px-4 py-1 font-mono text-sm leading-snug"
@@ -181,7 +227,7 @@ function DefaultLogRow({ log, rowTestId }: { log: TaskLogEntry; rowTestId?: stri
         {levelLabel(log.level)}
       </span>
       <span className="text-ink-strong min-w-0 flex-1 wrap-break-word whitespace-pre-wrap">
-        {log.msg}
+        <HighlightedLogText query={query} text={log.msg} />
       </span>
       {log.src !== undefined && log.src !== "" && (
         <TruncatedText className="text-ink-fainter hover:text-ink-faint text-2xs max-w-50 shrink-0 truncate">
