@@ -68,6 +68,58 @@ describe("useModelTestRuns 持久化（#6527）", () => {
     expect(reopened.result.current.runs.map((r) => r.startedAt)).toEqual([1001, 1000]);
   });
 
+  it("运行现场随记录持久化并在重开时恢复", () => {
+    const historyRun: ModelTestRunInput = {
+      ...run("image::T2I::a", 1002),
+      previewRows: [
+        {
+          body: { prompt: "历史请求" },
+          durationMs: null,
+          endpoint: "https://a/v1/images/generations",
+          excerpt: null,
+          ok: true,
+          phase: "image",
+          status: null,
+        },
+      ],
+      responseRows: [
+        {
+          body: { prompt: "历史请求" },
+          durationMs: 120,
+          endpoint: "https://a/v1/images/generations",
+          excerpt: "https://img.example/1002.png",
+          ok: true,
+          phase: "image",
+          status: 200,
+        },
+      ],
+      submissionRow: {
+        body: { workflowInputs: [{ name: "width", nodeId: "5", value: 832 }] },
+        durationMs: null,
+        endpoint: "generate.generate（本地 ComfyUI）",
+        excerpt: null,
+        ok: true,
+        phase: "relay",
+        status: null,
+      },
+      taskId: "task-1002",
+      taskLogs: [{ t: 10, level: "info", msg: "历史执行日志" }],
+    };
+    const first = renderHook(() => useModelTestRuns());
+    act(() => {
+      first.result.current.recordRun(historyRun);
+    });
+    first.unmount();
+
+    const reopened = renderHook(() => useModelTestRuns());
+    const restored = reopened.result.current.runs[0];
+    expect(restored?.previewRows).toEqual(historyRun.previewRows);
+    expect(restored?.responseRows).toEqual(historyRun.responseRows);
+    expect(restored?.submissionRow).toEqual(historyRun.submissionRow);
+    expect(restored?.taskId).toBe("task-1002");
+    expect(restored?.taskLogs).toEqual(historyRun.taskLogs);
+  });
+
   it("clearRuns 落盘：重开后是空的（清空不只是清内存）", () => {
     const first = renderHook(() => useModelTestRuns());
     act(() => {

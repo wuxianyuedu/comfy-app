@@ -193,6 +193,16 @@ export type ModelTestController = ModelTestWorkflowTarget & {
   workflowProgress: { label?: string; max?: number; pct: number; value?: number } | null;
 };
 
+/* 运行记录捕获「该次运行的实际请求行」时读的会话快照：生成是异步编排，闭包里的
+ * sessions 可能滞后，统一经这个每渲染后同步的 ref 取最新预览读数。 */
+function usePreviewRowsReader(sessions: Record<string, ModelTestSession>) {
+  const sessionsRef = useRef(sessions);
+  useEffect(() => {
+    sessionsRef.current = sessions;
+  });
+  return useCallback((key: string) => sessionsRef.current[key]?.previewRows ?? [], []);
+}
+
 // 对话 / 工作流 / 中继本地提交行派生见 model-test-preview.ts。
 export function useModelTest(): ModelTestController {
   const trpc = useTRPC();
@@ -426,11 +436,14 @@ export function useModelTest(): ModelTestController {
     [kind, mode, referenceGroup.images, selectedModel],
   );
   const chatParameters = activeSession.chatParameters;
+  /* 该格已算出的实际请求行快照（生成结束时随运行记录保存，供「查看」恢复）。 */
+  const getPreviewRows = usePreviewRowsReader(sessions);
   /* 生成动作（对话 / 本地工作流 / 中继三条通道的编排）收在 useModelTestGenerate。 */
   const { generate: generateSession } = useModelTestGenerate({
     buildBodies,
     chatTest,
     contract,
+    getPreviewRows,
     inputRows,
     kind,
     mode,

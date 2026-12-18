@@ -6,6 +6,7 @@ import type { ApiCallDebugRow } from "~/lib/workshop/api-channel-shared";
 import type { TaskLogEntry } from "~/lib/workshop/generation-client";
 
 import { emptyModelTestSession, type ModelTestSession } from "./use-model-test-generate";
+import { MODEL_TEST_TASK_LOG_LIMIT } from "./model-test-session";
 
 export type ModelTestSessionsSetter = Dispatch<SetStateAction<Record<string, ModelTestSession>>>;
 export type ModelTestSessionPatch =
@@ -43,7 +44,13 @@ export function useModelTestSessionMutators(setSessions: ModelTestSessionsSetter
     (key: string, entry: TaskLogEntry) => {
       setSessions((prev) => {
         const base = prev[key] ?? emptyModelTestSession();
-        return { ...prev, [key]: { ...base, taskLogs: [...base.taskLogs, entry].slice(-300) } };
+        return {
+          ...prev,
+          [key]: {
+            ...base,
+            taskLogs: [...base.taskLogs, entry].slice(-MODEL_TEST_TASK_LOG_LIMIT),
+          },
+        };
       });
     },
     [setSessions],

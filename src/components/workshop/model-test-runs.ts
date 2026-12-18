@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { isRecord } from "~/lib/is-record";
 import { readStorageItem, removeStorageItem, writeStorageJson } from "~/lib/browser-storage";
+import type { ApiCallDebugRow } from "~/lib/workshop/api-channel-shared";
+import type { TaskLogEntry } from "~/lib/workshop/generation-client";
 import type { SeedMode } from "~/lib/workflow/seed-mode";
 
 import type { ModelTestResult, ModelTestUsage } from "./model-test-result";
@@ -18,13 +20,23 @@ export type ModelTestRun = {
   kind: ModelTestKind;
   mode: string;
   model: string;
+  /** 该次运行的实际请求行（dry-run / 上游请求）；查看该次运行时恢复。 */
+  previewRows?: Array<ApiCallDebugRow>;
   referenceImages: Array<string>;
+  /** 该次运行的响应读数（真实调用回来了什么）；查看该次运行时恢复。 */
+  responseRows?: Array<ApiCallDebugRow>;
   result: ModelTestResult;
   /** 本次实际生效的 seed「控件后行为」四态；未显式设定（无 control_after_generate）时缺省。 */
   seedMode?: SeedMode;
   sessionKey: string;
   startedAt: number;
   status: "cancelled" | "failed" | "succeeded";
+  /** 本地提交行（工作流候选带 workflowInputs 落点清单）；查看时恢复。 */
+  submissionRow?: ApiCallDebugRow | null;
+  /** 本地工作流任务 id；查看时恢复「大屏查看日志」入口与分节点进度。 */
+  taskId?: string | null;
+  /** 该次运行捕获的执行日志（工作流通道 SSE log 帧，最多 300 条）；查看时恢复。 */
+  taskLogs?: Array<TaskLogEntry>;
   /** 对话测试的 Token 用量（非对话 / 上游未给时为 undefined）。 */
   usage?: ModelTestUsage;
   values: ModelTestValues;
@@ -104,7 +116,10 @@ function hydrateRuns(): Array<ModelTestRun> {
     }
     return parsed.filter(isStoredModelTestRun).map((item) => ({
       ...item,
+      previewRows: Array.isArray(item.previewRows) ? item.previewRows : undefined,
       referenceImages: Array.isArray(item.referenceImages) ? item.referenceImages : [],
+      responseRows: Array.isArray(item.responseRows) ? item.responseRows : undefined,
+      taskLogs: Array.isArray(item.taskLogs) ? item.taskLogs : undefined,
       values: isRecord(item.values) ? item.values : {},
     }));
   } catch {
