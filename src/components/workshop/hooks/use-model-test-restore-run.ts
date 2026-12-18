@@ -60,10 +60,12 @@ export function useModelTestRestoreRun(args: {
     ],
   );
 
-  /* 「查看该次运行」（#6576）：与「按此参数重跑」不同，它把该次运行的**结束状态**整份
-   * 摆到界面上 —— 用途 / 模式 / 模型 / 参数 / 参考图 / 产物 / 成败，且**不发起新生成**。
-   * 参考图这里刻意带回（查看语义 = 复刻当时输入，与重跑的「不静默带旧图」相反）。
-   * 落库会话键与运行记录一致，切三态后当前格即指向它，右栏产物 / 中栏表单随之显示。 */
+  /* 「查看该次运行」：与「按此参数重跑」不同，它把该次运行的**结束状态**整份
+   * 摆到界面上 —— 用途 / 模式 / 模型 / 参数 / 参考图 / 产物 / 成败，以及该次运行的
+   * 执行日志与请求 / 响应现场，且**不发起新生成**。参考图这里刻意带回（查看语义 =
+   * 复刻当时输入，与重跑的「不静默带旧图」相反）。落库会话键与运行记录一致，切三态后
+   * 当前格即指向它，右栏产物 / 中栏表单随之显示。旧记录没有日志 / 请求响应字段时按空
+   * 恢复（不残留当前会话里别的运行现场）。 */
   const viewRun = useCallback(
     (run: ModelTestRun) => {
       setKindState(run.kind);
@@ -74,13 +76,20 @@ export function useModelTestRestoreRun(args: {
       patchSession(run.sessionKey, {
         error: run.status === "succeeded" ? null : run.error,
         generating: false,
+        generatingSince: null,
         notice: {
           kind: "ok",
-          text: "已载入该次运行的参数、参考图与产物（查看，不会自动重新生成）",
+          text: "已载入该次运行的参数、参考图、产物、日志与请求/响应（查看，不会自动重新生成）",
         },
+        previewRows: Array.isArray(run.previewRows) ? run.previewRows : [],
+        responseRows: Array.isArray(run.responseRows) ? run.responseRows : [],
         result: run.result,
+        submissionRow: run.submissionRow ?? null,
+        taskId: run.taskId ?? null,
+        taskLogs: Array.isArray(run.taskLogs) ? run.taskLogs : [],
         usage: run.usage ?? null,
         values: run.values,
+        workflowProgress: null,
         ...(run.chatParameters === undefined ? {} : { chatParameters: run.chatParameters }),
       });
     },
