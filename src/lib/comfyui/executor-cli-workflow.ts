@@ -38,7 +38,7 @@ async function resolveChainCatalog(
   return catalog;
 }
 
-/** 工作流就绪段（从 {@link executeViaComfyCli} 按职责拆出，规范 §12.13）：
+/** 工作流就绪段（从 `executeViaComfyCli` 按职责拆出，规范 §12.13）：
  *  RAW / API 两条分支的图收拾 + 临时工作流文件落盘 + 主模型名入日志。
  *  返回 null 表示空图（没有可执行节点）——失败已在本函数内收口，调用方直接返回。 */
 export async function prepareCliWorkflow(

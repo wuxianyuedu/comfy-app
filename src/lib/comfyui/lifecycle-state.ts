@@ -12,7 +12,7 @@ import type { spawn } from "node:child_process";
 import type { ComfyUiStatus, EnsureResult } from "./lifecycle-types";
 import { isWithinStoppingWindow, isWithinWindow } from "./lifecycle-derive";
 
-type LifecycleGlobal = {
+export type LifecycleGlobal = {
   /** 一次自动启动以「明确的失败」收尾（保活进程已退出 / 拉起后进程未出现 /
    *  秒退等）：此后自动启动路径不再反复重试，直到用户手动点「启动 ComfyUI」
    *  或重新开启自动启动。解决「启动失败后一直自动重试」——重试只是把同一段
@@ -172,7 +172,7 @@ export function isTerminalAutoStartFailure(detail: string): boolean {
 
 export const COMFY_STATUS_TTL_MS = 10_000;
 
-type StatusCacheGlobal = {
+export type StatusCacheGlobal = {
   entry?: { at: number; status: ComfyUiStatus };
   inflight?: Promise<ComfyUiStatus>;
 };
