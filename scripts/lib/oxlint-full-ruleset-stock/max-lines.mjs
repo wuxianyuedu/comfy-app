@@ -57,6 +57,8 @@
  * 余 248 份。
  * 2026-12-18：拆 `studio/workflow-io.ts`（672 → 98 / 235 / 221 / 184 行）再清 1 份，
  * 余 247 份。
+ * 2026-12-18：拆 `workflow/workflow-file-diff.ts`（671 → 281 / 229 / 226 行）再清 1 份，
+ * 余 246 份。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -218,7 +220,6 @@ export const stock = {
   "src/lib/production/run-types.test.ts": 1,
   "src/lib/production/run-types.ts": 1,
   "src/lib/project-canvas/canvas-store.test.ts": 1,
-  "src/lib/workflow/workflow-file-diff.ts": 1,
   "src/lib/workflow/workflow-param-mapping.test.ts": 1,
   "src/lib/workflow/workflow-types.ts": 1,
   "src/lib/workshop/api-channel-core.test.ts": 1,
