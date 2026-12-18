@@ -409,6 +409,36 @@ describe("HistoryDetailModal 模式 / 模型名 / 参考图（ISSUE #4855）", (
     expect(screen.getByText("ref-b.png")).toBeTruthy();
   });
 
+  it("有图片产物 + 参考图 ⇒ 给「原图对比」；只有产物没参考图 ⇒ 不给", () => {
+    const product = {
+      height: 1024,
+      humanRating: null,
+      id: "img-1",
+      isCover: false,
+      isFavorite: false,
+      localPath: "/api/generated/t-1/out_0.png",
+      mediaType: "image" as const,
+      seed: null,
+      sortIndex: 0,
+      taskId: "t-1",
+      width: 1024,
+    };
+    renderModal({
+      ...TASK_DETAIL_BASE,
+      images: [product],
+      referenceImages: ["ref-a.png", "ref-b.png"],
+    });
+    expect(screen.getByRole("radiogroup", { name: "对比方式" })).toBeTruthy();
+    /* 两条参考图 ⇒ 下拉给两条候选（默认第一张），地址同样走 /api/images 代理。 */
+    expect(screen.getByRole("combobox", { name: "选择原图" })).toBeTruthy();
+    expect(screen.getByAltText("原图").getAttribute("src")).toBe(
+      "/api/images?filename=ref-a.png&type=input",
+    );
+    cleanup();
+    renderModal({ ...TASK_DETAIL_BASE, images: [product] });
+    expect(screen.queryByRole("radiogroup", { name: "对比方式" })).toBeNull();
+  });
+
   it("画布通路的 params.inputImage 也算参考图；没有参考图时不摆这一块", () => {
     const view = renderModal({
       ...TASK_DETAIL_BASE,

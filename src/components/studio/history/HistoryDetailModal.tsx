@@ -3,8 +3,7 @@ import { Folder, X } from "lucide-react";
 
 import { Hint } from "~/components/ui/hint";
 import { ViewableImage } from "~/components/ui/image-viewer";
-import { ViewableVideo } from "~/components/ui/video-viewer";
-import { isVideo } from "~/lib/media/media";
+import { HistoryProductsSection } from "./HistoryProductsSection";
 import { mediaPreviewUrl } from "~/lib/media/media-url";
 import { readSpriteSheetParams } from "~/lib/media/sprite-sheet-params";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -38,7 +37,6 @@ import { Dialog, DialogContent } from "~/components/ui/dialog";
 import { Disclosure } from "~/components/ui/disclosure";
 import { KeyValueRows } from "~/components/ui/key-value-rows";
 import { OVERLAY_MAX_HEIGHT } from "~/components/ui/overlay-max-height";
-import { SpriteSequenceView } from "~/components/studio/effects/SpriteSheetPreview";
 
 type HistoryDetailModalProps = {
   detail: TaskDetail | null;
@@ -326,54 +324,11 @@ export function HistoryDetailModal({
               </div>
             ) : current ? (
               <div className="flex flex-col gap-5">
-                {current.images.length > 0 ? (
-                  <>
-                    <div className="flex items-center gap-2">
-                      <p className="text-ink-muted text-xs font-semibold">产物</p>
-                      <span className="text-ink-fainter text-2xs ml-auto">
-                        {`${String(current.images.length)} 张`}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                      {current.images.map((img, index) => (
-                        <div
-                          className="group border-border-subtle relative overflow-hidden rounded-xl border"
-                          key={img.localPath}
-                        >
-                          {/* 任务详情里的每一张产物都可以点开查看（图片走
- 缩放 / 拖拽平移；视频走原生控件的播放器）—— 缩略图是方形的
- `object-cover`，看不到完整画面，此前视频也没有任何放大入口。 */}
-                          {isVideo(img.localPath) ? (
-                            <ViewableVideo
-                              alt="任务产物"
-                              className="h-44 w-full object-cover"
-                              label={`任务产物 ${index + 1}`}
-                              src={img.localPath}
-                            />
-                          ) : sprite === null ? (
-                            <ViewableImage
-                              alt="任务产物"
-                              className="h-44 w-full object-cover"
-                              label={`任务产物 ${index + 1}`}
-                              src={img.localPath}
-                            />
-                          ) : (
-                            <SpriteSequenceView sprite={sprite} src={img.localPath} />
-                          )}
-                          <a
-                            className="bg-surface-2 text-ink hover:bg-surface-2 text-2xs focus-visible:ring-primary/60 absolute top-2 right-2 inline-flex min-h-6 min-w-6 items-center justify-center rounded px-2 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:outline-none [@media(hover:none)]:opacity-100"
-                            download
-                            href={img.localPath}
-                          >
-                            {isVideo(img.localPath) ? "下载视频" : "下载"}
-                          </a>
-                        </div>
-                      ))}
-                    </div>
-                  </>
-                ) : (
-                  <p className="text-ink-muted text-sm">该任务没有生成图像。</p>
-                )}
+                <HistoryProductsSection
+                  images={current.images}
+                  referenceImages={referenceImages}
+                  sprite={sprite}
+                />
 
                 {/* 参考图（ISSUE #4855）：与「产物」同款网格，可点开看大图；文件名经
                     mediaPreviewUrl 走 /api/images 代理回读（type=input，与上传回显同一通道）。 */}
