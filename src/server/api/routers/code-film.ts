@@ -21,6 +21,7 @@ import { TRPCError } from "@trpc/server";
 
 import { createTRPCRouter, authedProcedure } from "~/server/api/trpc";
 import { codeFilmContractSchema, type CodeFilmContract } from "~/lib/codefilm/contract-schema";
+import { VRM_MODEL_IDS } from "~/lib/codefilm/builtin-characters";
 import { checkContract } from "~/lib/codefilm/qa-rules";
 import { contractToShots } from "~/lib/codefilm/contract-to-shots";
 import { contractToRuns } from "~/lib/codefilm/contract-to-runs";
@@ -79,6 +80,9 @@ function parseContract(raw: unknown): CodeFilmContract {
 
 /** 读一个内置 VRM 资产为 data URL（modelRef → assets/vrm/<id>.vrm）。 */
 async function readVrmCharacter(modelRef: string, actorId: string): Promise<RenderVrmCharacter> {
+  if (!VRM_MODEL_IDS.some((id) => id === modelRef)) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: `未登记的内置 VRM 资产：${modelRef}` });
+  }
   const file = path.join(
     process.cwd(),
     "scripts",

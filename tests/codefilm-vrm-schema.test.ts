@@ -31,4 +31,17 @@ describe("codefilm / VRM 角色合同", () => {
     const job = compileBlenderJob(contract, "s1");
     expect(job.characters[0]?.modelRef).toBeNull();
   });
+
+  it("modelRef 只认内置 VRM id：未知值 / 越界路径在合同解析期带字段路径拒绝", () => {
+    for (const modelRef of ["ghost", "../escape", String.raw`..\..\escape`, "seed_san.vrm"]) {
+      const raw = starterCodeFilmContractRaw();
+      raw.characters = [{ id: "hero", modelRef }];
+      const parsed = codeFilmContractSchema.safeParse(raw);
+      expect(parsed.success).toBe(false);
+      if (parsed.success) {
+        throw new Error(`未拒绝非法 modelRef：${modelRef}`);
+      }
+      expect(parsed.error.issues[0]?.path).toEqual(["characters", 0, "modelRef"]);
+    }
+  });
 });
