@@ -11,7 +11,7 @@ import { trimFixed } from "~/lib/number-format";
 import { useMemo, useState } from "react";
 
 import { codeFilmContractSchema } from "~/lib/codefilm/contract-schema";
-import { budgetFactorsForLineStyle } from "~/lib/codefilm/render-budget";
+import { resolveLineStyle } from "~/lib/codefilm/builtin-line-styles";
 import { CAMERA_MOVE_IDS } from "~/lib/codefilm/builtin-camera-moves";
 import { COMPOSITION_IDS } from "~/lib/codefilm/builtin-compositions";
 import { scopeDraftIssues, type DraftPatch } from "~/lib/codefilm/draft-edit";
@@ -42,18 +42,14 @@ export const CodeFilmWorkspace = () => {
   }, [c.draft]);
   const shots = useMemo(() => (parsed?.success === true ? parsed.data.shots : []), [parsed]);
   const musicRef = parsed?.success === true ? (parsed.data.render?.musicRef ?? null) : null;
-  const budget = useMemo(() => {
-    if (parsed?.success !== true) {
-      return { fps: 24, outlineOpacity: 1, outlineWidth: 2 };
-    }
-    return {
-      fps: parsed.data.meta.fps,
-      ...budgetFactorsForLineStyle(
-        parsed.data.render?.lineStyle,
-        parsed.data.render?.outlineWidth ?? 2,
-      ),
-    };
-  }, [parsed]);
+  const render = parsed?.success === true ? parsed.data.render : undefined;
+  const lineStyle = resolveLineStyle(render?.lineStyle, render?.outlineWidth ?? 2);
+  const budget = {
+    fps: parsed?.success === true ? parsed.data.meta.fps : 24,
+    outlineOpacity: lineStyle.opacity,
+    outlineWidth: lineStyle.width,
+  };
+  const paperMode = lineStyle.paperGrain > 0 ? lineStyle.paperMode : null;
   const hasVrm =
     parsed?.success === true ? parsed.data.characters.some((ch) => Boolean(ch.modelRef)) : false;
   const cuts = parsed?.success === true ? parsed.data.timeline.cuts : [];
@@ -357,7 +353,7 @@ export const CodeFilmWorkspace = () => {
               </div>
 
               <div className="flex min-w-0 flex-col gap-3">
-                <AssetPalette musicRef={musicRef} onPatch={c.applyPatch} />
+                <AssetPalette musicRef={musicRef} onPatch={c.applyPatch} paperMode={paperMode} />
                 <section className="border-border-subtle rounded-xl border p-3">
                   <h3 className="text-ink text-sm font-medium">成片</h3>
                   {c.preview !== null && (

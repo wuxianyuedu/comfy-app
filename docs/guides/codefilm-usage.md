@@ -89,6 +89,7 @@ blender -b --factory-startup --python scripts/renderer/blender/score.py -- out.w
 | `sketch`      | 2     | 0.8     | 0.6   | 0.4    | 0.3        | `watercolor` |
 
 - 不写 `lineStyle` 的旧合同仍是原来的干净线（无抖动/颗粒），编码滤镜不变；
+- 工作台资产面板「纸面质感」可选 无 / 网点 / 水彩边缘：点选写 `paperMode` + 默认 `paperGrain`（dots 0.25、watercolor 0.3），选「无」写 `paperGrain: 0` 覆盖预设默认并清掉 `paperMode`，其余 `lineStyle` 字段保留；
 - `lineQuality: "enhanced"` 的镜头走 Freestyle 墨线（`taper`/`jitter` 完整生效，成本更高）；
   其余镜头走 Sobel 描线（`width≥3` 或 `opacity<1` 才启用线压感）。
 - 纸面颗粒在帧序列编码一步叠加，同一合同 / 参数可复现；网点用半规则噪声、水彩边缘用轻模糊 + 均匀颗粒。

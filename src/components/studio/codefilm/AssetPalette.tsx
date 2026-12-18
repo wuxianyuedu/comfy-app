@@ -5,7 +5,7 @@ import { BUILTIN_PALETTES, BUILTIN_SETS, BUILTIN_SKIES } from "~/lib/codefilm/bu
 import { BUILTIN_CAMERA_MOVES } from "~/lib/codefilm/builtin-camera-moves";
 import { BUILTIN_CHARACTERS } from "~/lib/codefilm/builtin-characters";
 import { COMPOSITION_IDS } from "~/lib/codefilm/builtin-compositions";
-import { LINE_STYLE_IDS } from "~/lib/codefilm/builtin-line-styles";
+import { LINE_STYLE_IDS, type PaperMode } from "~/lib/codefilm/builtin-line-styles";
 import type { DraftPatch } from "~/lib/codefilm/draft-edit";
 import { Button } from "~/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
@@ -22,13 +22,21 @@ const MUSIC_OPTIONS = [
   { id: "none", label: "无声" },
 ] as const;
 
+const PAPER_OPTIONS = [
+  { id: "none", label: "无" },
+  { id: "dots", label: "网点" },
+  { id: "watercolor", label: "水彩边缘" },
+] as const;
+
 type AssetPaletteProps = {
   /** 当前合同里的配乐引用（用于选中态回显）。 */
   musicRef?: "dusk" | "night" | null;
   onPatch: (patch: DraftPatch) => void;
+  /** 当前纸面质感档（paperGrain > 0 时的 paperMode；null = 无颗粒）。 */
+  paperMode?: PaperMode | null;
 };
 
-export const AssetPalette = ({ onPatch, musicRef = null }: AssetPaletteProps) => {
+export const AssetPalette = ({ onPatch, musicRef = null, paperMode = null }: AssetPaletteProps) => {
   return (
     <section className="border-border-subtle rounded-xl border p-3">
       <h3 className="text-ink text-sm font-medium">程序化资产</h3>
@@ -67,6 +75,33 @@ export const AssetPalette = ({ onPatch, musicRef = null }: AssetPaletteProps) =>
               </Button>
             ))}
           </div>
+        </div>
+        <div>
+          <p className="text-ink-muted text-2xs mb-1">纸面质感</p>
+          <ToggleGroup
+            multiple={false}
+            onValueChange={(value) => {
+              const next = Array.isArray(value) ? value[0] : value;
+              if (next === "none") {
+                onPatch({ paperMode: null });
+              } else if (next === "dots" || next === "watercolor") {
+                onPatch({ paperMode: next });
+              }
+            }}
+            size="sm"
+            spacing={1}
+            value={[paperMode ?? "none"]}
+            variant="outline"
+          >
+            {PAPER_OPTIONS.map((option) => (
+              <ToggleGroupItem key={option.id} value={option.id}>
+                {option.label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+          <p className="text-ink-fainter text-2xs mt-1">
+            当前：{paperMode === "dots" ? "网点" : paperMode === "watercolor" ? "水彩边缘" : "无"}
+          </p>
         </div>
         <div>
           <p className="text-ink-muted text-2xs mb-1">运镜（全部镜头）</p>
