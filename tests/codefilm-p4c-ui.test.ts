@@ -15,6 +15,12 @@ function renderOf(text: string): Record<string, unknown> {
   return isRecord(parsed) && isRecord(parsed.render) ? parsed.render : {};
 }
 
+/** 从草稿文本里取 render.lineStyle（断言只读这一块；坏形状当空对象）。 */
+function lineStyleOf(text: string): Record<string, unknown> {
+  const render = renderOf(text);
+  return isRecord(render.lineStyle) ? render.lineStyle : {};
+}
+
 describe("codefilm / 合同草稿编辑", () => {
   it("换配色 / 天穹会清掉内联块（同一决定只许一处出口）", () => {
     const raw = starterCodeFilmContractRaw();
@@ -101,6 +107,30 @@ describe("codefilm / 合同草稿编辑", () => {
     const bad = patchContractDraft("{oops", { paletteRef: "paper_red" });
     expect(bad.error).toContain("JSON");
     expect(bad.text).toBe("{oops");
+  });
+
+  it("纸面质感补丁：写档位与默认颗粒、保留预设，无 用 paperGrain 0 覆盖预设默认", () => {
+    const raw = starterCodeFilmContractRaw();
+    const base = JSON.stringify(raw);
+    const dots = patchContractDraft(base, { paperMode: "dots" });
+    expect(dots.error).toBeNull();
+    expect(lineStyleOf(dots.text)).toEqual({ paperGrain: 0.25, paperMode: "dots" });
+
+    const preset = patchContractDraft(base, { lineStylePreset: "manga_ink" });
+    const water = patchContractDraft(preset.text, { paperMode: "watercolor" });
+    expect(lineStyleOf(water.text)).toEqual({
+      paperGrain: 0.3,
+      paperMode: "watercolor",
+      presetRef: "manga_ink",
+    });
+
+    const off = patchContractDraft(water.text, { paperMode: null });
+    expect(lineStyleOf(off.text)).toEqual({ paperGrain: 0, presetRef: "manga_ink" });
+
+    const customRaw = starterCodeFilmContractRaw();
+    customRaw.render = { ...customRaw.render, lineStyle: { paperGrain: 0.6 } };
+    const kept = patchContractDraft(JSON.stringify(customRaw), { paperMode: "dots" });
+    expect(lineStyleOf(kept.text)).toEqual({ paperGrain: 0.6, paperMode: "dots" });
   });
 });
 
