@@ -350,8 +350,12 @@ async function main() {
    * 于是同一 job 里包几格、摘要就平铺几段 `###`，没有任何总览。 */
   appendSummary(renderJobSummary([entry], { title: summaryTitle ?? undefined }));
   if (verdict.inconclusive) {
+    /* 这一句是给**人读日志文本**用的：三态折算后这一格已判为非红（exit 0），
+     * 但文案里不能出现「退出码 2」这类和真失败同形的字样 —— 否则在非零=失败的
+     * 直觉下会被误读成红（2026-12-18 复盘：GA 日志里这句被当成了红源）。
+     * 原始退出码仍保留供排查，但必须标明已折算、非失败。 */
     console.log(
-      `::warning::${escapeAnnotation(`${label} 不判（退出码 ${code}）：${reasons.at(-1) ?? "见日志"}`)}`,
+      `::warning::${escapeAnnotation(`${label} 没判（子进程原退 ${code}，已按没判折算为非红，非失败）`)}`,
     );
     return 0;
   }
