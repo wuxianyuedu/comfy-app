@@ -1,6 +1,5 @@
 "use client";
 
-import { useAutoAnimate } from "@formkit/auto-animate/react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { memo, useCallback, useMemo, useRef, useState } from "react";
 
@@ -20,8 +19,11 @@ import { HISTORY_GRID_GAP_PX, type HistoryColumnPreference, type TaskItem } from
  * （与 ProjectOutputs 同一形状），量测前（jsdom clientHeight 恒 0）退化为
  * 全量渲染，否则清单会变空白。
  *
- * 大列表不挂 useAutoAnimate：FLIP 要在每次列表变化时量测整网格的盒子，
- * 100 张卡时是主线程 Layout 的主要来源；小列表仍保留条目级过渡动画。
+ * 本列表不接 auto-animate：容器会在「未量测时的全量渲染」与「虚拟化行」两态间切换，
+ * 且虚拟化行随滚动 / 数据动态增删。auto-animate 的 MutationObserver 与这套 DOM churn
+ * 冲突——曾在 `deletePosition` 读一个已从记录里移除的元素的 `rect.top` 崩 `undefined`，
+ * 并在切回页签（容器由隐藏转可见、宽度从 0 恢复触发整棵子树重建）时对整批卡片重放 FLIP，
+ * 表现为「切回刷新一次」。条目级动画因此整体移除（也回到本文件「列表不挂 FLIP」的原意）。
  */
 
 const GAP_PX = HISTORY_GRID_GAP_PX;
@@ -46,13 +48,6 @@ export function estimateHistoryRowHeight(hoverReveal: boolean): number {
  * 行 div 渲染不出来，只能直接断言这份常量。
  */
 export const HOVER_REVEAL_ROW_Z_CLASS = "hover:z-base focus-within:z-base";
-/** 超过这个条数就不接 FLIP 观察器（规范 02 §2.7 的「大子树动 layout」边界）。 */
-const ANIMATE_MAX_ITEMS = 30;
-const ANIMATE_OPTIONS = {
-  duration: 250,
-  easing: "ease-out",
-  disrespectUserMotionPreference: true,
-} as const;
 
 export type HistoryCardGridProps = {
   /** 每行显示几列（#5415）；窄屏由 `resolveHistoryGridColumns` 收敛。 */
@@ -102,8 +97,6 @@ export const HistoryVirtualCardGrid = memo(function HistoryVirtualCardGrid({
   const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   const [boxRef, box] = useElementBox();
-  const [animateRef] = useAutoAnimate<HTMLDivElement>(ANIMATE_OPTIONS);
-  const animate = items.length <= ANIMATE_MAX_ITEMS;
 
   const setListEl = useCallback(
     (el: HTMLDivElement | null) => {
@@ -112,17 +105,6 @@ export const HistoryVirtualCardGrid = memo(function HistoryVirtualCardGrid({
       setScrollEl(el?.closest<HTMLElement>("[data-document-scroll]") ?? null);
     },
     [boxRef],
-  );
-  /* 两个 ref 合成一个回调：大列表只量尺寸、不把 animateRef 挂上去，
-   * FLIP 观察器就不会对整网格做布局量测。 */
-  const setRefs = useCallback(
-    (el: HTMLDivElement | null) => {
-      setListEl(el);
-      if (animate) {
-        animateRef(el);
-      }
-    },
-    [animate, animateRef, setListEl],
   );
 
   const width = box?.clientWidth ?? 0;
@@ -189,7 +171,7 @@ export const HistoryVirtualCardGrid = memo(function HistoryVirtualCardGrid({
           columns === "auto" ? "grid grid-cols-1 gap-3 lg:grid-cols-2" : "grid gap-3",
           hoverReveal && "items-start",
         )}
-        ref={setRefs}
+        ref={setListEl}
         style={
           columns === "auto"
             ? undefined
@@ -204,7 +186,7 @@ export const HistoryVirtualCardGrid = memo(function HistoryVirtualCardGrid({
   return (
     <div
       className="w-full"
-      ref={setRefs}
+      ref={setListEl}
       role="list"
       style={{ height: virtualizer.getTotalSize(), position: "relative", width: "100%" }}
     >
