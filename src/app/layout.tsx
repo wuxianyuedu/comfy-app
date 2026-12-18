@@ -19,8 +19,8 @@ import { CodeUpdateWatcher } from "~/components/code-update/CodeUpdateWatcher";
 import { AppearanceBootstrap } from "~/components/AppearanceBootstrap";
 import { AppContextMenu } from "~/components/app-context-menu/AppContextMenu";
 import { MessageCenterPanel } from "~/components/message-center/MessageCenterPanel";
-import { AiRunGlobalPoller } from "~/components/agent-run/ai-run-global-poller";
-import { AiRunIndicator } from "~/components/agent-run/ai-run-indicator";
+import { AiRunGlobalPoller } from "~/components/agent-run/AiRunGlobalPoller";
+import { AiRunIndicator } from "~/components/agent-run/AiRunIndicator";
 
 /**
  * 根元数据。可见面：桌面壳窗口标题由壳侧设定（`src-tauri/src/lib.rs`）、页签行不读 `document.title`，真正取到它的是浏览器形态（页签文字、书签/历史名）。
