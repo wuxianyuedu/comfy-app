@@ -55,6 +55,8 @@
  * 余 249 份。
  * 2026-12-18：拆 `studio/ModelLibrary.tsx`（675 → 230 / 285 / 183 行）再清 1 份，
  * 余 248 份。
+ * 2026-12-18：拆 `studio/workflow-io.ts`（672 → 98 / 235 / 221 / 184 行）再清 1 份，
+ * 余 247 份。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -161,7 +163,6 @@ export const stock = {
   "src/components/studio/workflow-form/DynamicWorkflowForm/hooks/use-dynamic-workflow-form.test.ts": 1,
   "src/components/studio/workflow-io-groups.ts": 1,
   "src/components/studio/workflow-io.test.ts": 1,
-  "src/components/studio/workflow-io.ts": 1,
   "src/components/studio/workflow-library/CustomNodesSettings/NodesTab.tsx": 1,
   "src/components/studio/workflow-library/CustomNodesSettings/hooks/use-custom-nodes-settings.test.ts": 1,
   "src/components/studio/workflow-library/WorkflowLibraryLayout.test.tsx": 1,
