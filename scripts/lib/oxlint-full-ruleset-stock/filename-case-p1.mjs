@@ -117,6 +117,8 @@ export const stock = {
   "src/components/studio/LazyViews.tsx": 1,
   "src/components/studio/ModelLibrary.integration.test.tsx": 1,
   "src/components/studio/ModelLibrary.tsx": 1,
+  "src/components/studio/ModelLibraryListParts.tsx": 1,
+  "src/components/studio/ModelLibraryDetailParts.tsx": 1,
   "src/components/studio/ModelTagManager.test.tsx": 1,
   "src/components/studio/ModelTagManager.tsx": 1,
   "src/components/studio/NavItems.tsx": 1,
