@@ -641,7 +641,12 @@
 
 - 状态：已上线
 - 需求：工作流可按内容类别分栏（`modes` / `defaultMode`）；可打模型标签
-  并可按标签筛选。
+  并可按标签筛选。模式清单以 `src/lib/workflow/workflow-types.ts` 的
+  `ALL_WORKFLOW_TYPES` 为单一事实源：新增模式只在该表加一条（code / label /
+  category / isGenerative，能力字段 `capabilities` 声明对外口、适配器输入与
+  名字关键词），契约模式全集、对外口、远端适配器默认输入、旧工作流名字推断
+  均从它派生，不再各写一份清单 / 正则 / switch。图像类新增「风格迁移 ST2I」
+  （参考图提供画风、提示词描述内容，默认 1 张参考图）。
 - 行为与验收：模式与标签落在 `workflowTemplate` 行与
   `workflowModelTag`（显式 m2m）；标签库是用户级全局（`workflowModel` router）。
   模型名可重命名（#4986）：标签库弹窗每行有可见的铅笔按钮（也支持双击 /

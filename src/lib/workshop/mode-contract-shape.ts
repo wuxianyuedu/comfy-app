@@ -10,6 +10,7 @@ import {
   exposedParamsForMode,
 } from "~/lib/workflow/workflow-exposed-params";
 import { DEFAULT_SEED_MODE, isSeedMode, type SeedMode } from "~/lib/workflow/seed-mode";
+import { ALL_WORKFLOW_TYPES } from "~/lib/workflow/workflow-types";
 import defaultsJson from "./mode-contract-defaults.json";
 import {
   customInputKindOf,
@@ -196,40 +197,14 @@ export function derivedModeContract(mode: string): ModeContract {
 
 /** 成品配置覆盖的模式码（生成类模式全集）。
  *
- *  取值与 `~/lib/workflow/workflow-types` 的 `ALL_WORKFLOW_TYPES` 里
- *  `isGenerative` 的那一批一致 —— 这份清单由 `configured-mode-contracts.test.ts`
- *  与工作流类型表**双向比对**守住：漏一个模式 = 它在界面上静默消失，而界面上
- *  没有任何地方会说这件事（导航树只在「没有任何地方列它」时才看得出来）。
- *
- *  这里写死而不是直接 import 类型表：`model-mode-contract` 是纯函数层，被契约
- *  编辑器、封装视图、适配器多处读，引整张工作流类型表会把「口清单」这件事
- *  与「工作流有哪些类型」耦合在一起（模式**类别**由类型表按模式查得到，
- *  那是**按模式查**、不是**摊平全集**）。 */
-export const ALL_CONTRACT_MODES: ReadonlyArray<string> = [
-  "T2I",
-  "I2I",
-  "R2I",
-  "E2I",
-  "D2I",
-  "P2I",
-  "S2I",
-  "M2I",
-  "T2V",
-  "I2V",
-  "TI2V",
-  "FLF2V",
-  "FMF2V",
-  "R2V",
-  "T2VA",
-  "FLF2VA",
-  "R2VA",
-  "S2V",
-  "IA2V",
-  "A2V",
-  "T2A",
-  "T2M",
-  "T2S",
-];
+ *  从 `ALL_WORKFLOW_TYPES` 里 `isGenerative` 的那一批**派生**，不再手写一份：
+ *  手写清单的失效形态是安静的 —— 工作流类型表新加一个生成类模式，这里没跟上，
+ *  那个模式在契约编辑器里就查不到，而界面上没有任何地方会说这件事。派生之后，
+ *  「新增一个模式」只需在类型表加一条，这里自动跟随。
+ *  行为侧由 `model-mode-contract.test.ts` 的双向比对守住（派生后天然相等）。 */
+export const ALL_CONTRACT_MODES: ReadonlyArray<string> = ALL_WORKFLOW_TYPES.filter(
+  (type) => type.isGenerative,
+).map((type) => type.code);
 
 /** ── 成品配置：编译进源码的那份契约注册表 ────────────────────────────────
  *

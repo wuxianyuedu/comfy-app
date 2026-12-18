@@ -40,6 +40,12 @@ describe("exposedParamsForMode", () => {
     ]);
   });
 
+  it("风格迁移从类型表能力派生：提示词 + 参考图 + 尺寸 + 种子（参考图默认 1 槽）", () => {
+    /* 新增模式只需在 workflow-types.ts 加一条（capabilities.exposedInputs），
+     * 这里锁住派生出口：漏登记就无参考图口，冒烟当场红。 */
+    expect(ids("ST2I")).toEqual(["prompt", "negative", "reference-image", "size", "seed"]);
+  });
+
   it("单图生视频给首帧与尾帧；视频口都带时长", () => {
     expect(ids("I2V")).toEqual([
       "prompt",

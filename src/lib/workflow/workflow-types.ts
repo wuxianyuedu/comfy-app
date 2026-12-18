@@ -1,15 +1,3 @@
-/**
- * Workflow Type Taxonomy — 工作流类型分类体系
- *
- * 覆盖三大类：图像(静态) / 视频(动态) / 音频·语音
- * 每个类型有缩写、全称、中文描述、所属分类。
- * 用于：
- *   - CreatePanel 中按类型筛选/切换工作流
- *   - WorkflowLibrary 分类展示
- *   - WorkflowTemplate.taskType 的合法值集
- *   - 自定义工作流导入时的类型推断与校验
- */
-
 /* ── 分类枚举 ── */
 /* SAFETY: 类型断言已复核 */
 export const WORKFLOW_CATEGORIES = [
@@ -21,22 +9,19 @@ export const WORKFLOW_CATEGORIES = [
 export type WorkflowCategory = (typeof WORKFLOW_CATEGORIES)[number];
 
 /* ── 图像侧（静态） ── */
+
+import type { ModeCapabilities } from "./workflow-mode-capabilities";
+
+/** 一种工作流类型（分类 / 码 / 能力 / 说明 / 全称 / 节点特征 / 生成标记 / 中文名 / 子分类）。 */
 export type WorkflowTypeDefinition = {
-  /** 所属一级分类 */
+  capabilities?: ModeCapabilities;
   category: WorkflowCategory;
-  /** 缩写码，如 T2I / I2V / S2V */
   code: string;
-  /** 简短说明（用于 tooltip / 帮助文案） */
   description: string;
-  /** 英文全称 */
   fullName: string;
-  /** 该类型在 ComfyUI 中常用的节点特征（用于自动推断） */
   hints?: Array<string>;
-  /** 是否为「生成模式」（true）还是「后处理模式」（false，如 Upscale/Outpaint） */
   isGenerative: boolean;
-  /** 中文描述 */
   label: string;
-  /** 更详细的子分类标签（可选） */
   subCategory?: string;
 };
 
@@ -60,6 +45,20 @@ export const IMAGE_WORKFLOW_TYPES: Array<WorkflowTypeDefinition> = [
     description: "含重绘、风格迁移、denoising 重解释",
     isGenerative: true,
     hints: ["VAEEncode", "LoadImage", "KSampler"],
+  },
+  {
+    code: "ST2I",
+    fullName: "Style-Transfer-to-Image",
+    label: "风格迁移",
+    category: "image",
+    subCategory: "生成",
+    description: "参考图提供画风（Krea-2 风格 LoRA 等），提示词描述内容",
+    isGenerative: true,
+    capabilities: {
+      exposedInputs: ["prompt", "negative", "reference-image", "size", "seed"],
+      adapterInput: { field: "image", type: "image" },
+      nameKeywords: ["风格迁移", "ST2I", "STYLE-REFERENCE"],
+    },
   },
   {
     code: "R2I",
