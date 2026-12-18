@@ -12,6 +12,9 @@ import { DEFAULT_CHAT_PARAMETERS } from "../model-test-config";
 import type { ChatParameters, ModelTestInputRow, ModelTestValues } from "../model-test-config";
 import type { ModelTestResult, ModelTestUsage } from "../model-test-result";
 
+/** 每个用途 / 模式 / 模型格的执行日志最多保留的条数（会话与运行记录同一上限）。 */
+export const MODEL_TEST_TASK_LOG_LIMIT = 300;
+
 /** 一格（用途 + 模式 + 模型）的运行态（#4080 评论 12）：切走再切回各看各的，
  *  不同格可同时测试。 */
 export type ModelTestSession = {

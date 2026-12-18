@@ -2088,11 +2088,18 @@
     运行摘要同时给出端点、耗时与 HTTP 状态。取消显示独立的「已取消」状态与警告色，
     不冒充红色「执行失败」；大屏查看仍复用
     `QueueTaskLogModal`，不另写第二份日志查看器，也不把请求头或密钥写入摘要。
+  - 运行记录的「查看」除恢复参数 / 参考图 / 产物 / 结束状态外，同时恢复该次运行的
+    执行日志（最多 300 条）、实际请求行、本地提交行（工作流含 `workflowInputs` 落点清单）、
+    响应读数与本地任务 id：中栏「执行日志」、右栏「查看请求 / 响应」（含已发送态）与
+    分节点进度 / 大屏查看入口复现该次运行现场，且不发起新生成；旧记录缺少这些字段时
+    按空恢复，不残留当前会话的其他运行现场。
 - 落点：`src/components/workshop/ModelTestView.tsx`、
   `src/components/workshop/TaskProgressPanel.tsx`、
   `src/components/workshop/ModelTestResultPanel.tsx`、
+  `src/components/workshop/model-test-runs.ts`、
+  `src/components/workshop/hooks/use-model-test-restore-run.ts`、
   `src/components/workshop/hooks/workflow-model-test.ts`（onTaskId 上抛）、
-  `src/components/workshop/hooks/use-model-test-generate.ts`（会话登记 taskId）、
+  `src/components/workshop/hooks/use-model-test-generate.ts`（会话登记 taskId 与运行现场）、
   `src/lib/workshop/task-log-progress.ts`
 
 #### FR-LM-09 代码库预置供应商 / 模型
