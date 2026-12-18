@@ -3312,7 +3312,10 @@
   `render` / `timeline`（含 `cuts`）/ `qaRules`；③ 内置注册表按形状收口——切点 / 构图 /
   运镜 / 线稿档位 / 角色 / 配色 / 天穹 / 场景预设各有唯一登记处，正式叫法见
   [术语表 §9](../glossary.md)；④ 引用了未登记 id 的合同在 QA 阶段报出 `path`，不在渲染期静默；
-  ⑤ 字段语义与渲染计划编译口径以 `src/lib/codefilm/` 的实现为准，本目录不复制实现细节。
+  ⑤ 角色支持两种形态：参数化角色（体型 / 头 / 眼 / 发 / 服装）与内置 VRM 角色
+  （`characters[].modelRef` 指向 `seed_san` / `vrm1_constraint_twist`；VRM 外观参数仅作元数据保留），
+  外观签名按 `modelRef` 或参数派生供跨镜一致性 QA 使用；⑥ 字段语义与渲染计划编译口径以
+  `src/lib/codefilm/` 的实现为准，本目录不复制实现细节。
 - 落点：`src/lib/codefilm/contract-schema.ts`、`builtins.ts`、`builtin-*.ts`、`render-plan.ts`。
 
 #### FR-CF-02 代码成片工作台
@@ -3363,9 +3366,17 @@
   ffmpeg 与 headless shell 作为前置，E2E 判据本身不变；⑥ 线稿样式 `render.lineStyle`
   （`clean_anime` / `manga_ink` / `sketch` + 覆盖 `width` / `taper` / `jitter` / `opacity` /
   `paperGrain` / `paperMode`）：不写 `lineStyle` 的旧合同编码与描线不变；`paperMode` 提供
-  `dots`（网点）与 `watercolor`（水彩边缘）两档确定性纸面颗粒，颗粒在编码一步叠加。
+  `dots`（网点）与 `watercolor`（水彩边缘）两档确定性纸面颗粒，颗粒在编码一步叠加；
+  ⑦ `blender` 主链支持 VRM 角色：`characters[].modelRef` 经仓库固定载荷
+  `scripts/renderer/blender/addons/VRM_Addon_for_Blender-4_10_5.zip`（MIT）导入内置 VRM 资产
+  （`scripts/renderer/blender/assets/vrm/`，VRM Public License 1.0，来源与许可见该目录 README），
+  MToon 材质自动补 `facet` AOV 以继续走 Sobel 墨线；humanoid 骨骼映射合同动作
+  （walk / idle / wave / sit / turn / jump / look_down），shape key 驱动口型 / 表情
+  （动作 `viseme` / `emotion`）；`three` 快速预览经 `@pixiv/three-vrm` 加载 VRM；
+  缺插件 / 资产 / 骨骼时报可读错误，不静默降级为参数化角色。
 - 落点：`src/server/codefilm/render-blender.ts`、`render-three.ts`、`render-video.ts`、
-  `scripts/renderer/blender/`、`src/lib/codefilm/render-filtergraph.ts`、
+  `scripts/renderer/blender/`、`scripts/renderer/blender/engine/vrm_character.py`、
+  `src/server/codefilm/three-page-script.ts`、`src/lib/codefilm/render-filtergraph.ts`、
   `src/lib/codefilm/builtin-line-styles.ts`。
 
 #### FR-CF-06 成片合成与播放
