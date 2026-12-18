@@ -24,6 +24,18 @@ describe("远端模型工坊模式适配器：默认契约", () => {
     expect(defaultInputsForMode("S2I").map((i) => i.type)).toContain("lineart");
   });
 
+  it("风格迁移默认输入从类型表能力派生：提示词 + 图片 + 尺寸三行", () => {
+    /* 新增模式不需在 defaultInputsForMode 里加 switch case —— 类型表声明的
+     * adapterInput / exposedInputs 直接生效。 */
+    expect(defaultInputsForMode("ST2I").map((i) => i.type)).toEqual([
+      "prompt",
+      "image",
+      "aspect-ratio",
+      "megapixels",
+      "multiple",
+    ]);
+  });
+
   it("端点不再按模式配置（#3622）：默认路径只按类别给（未配置时请求侧推导用）", () => {
     expect(defaultEndpointPathForKind("image")).toBe("/images/generations");
     expect(defaultEndpointPathForKind("video")).toBe("/videos/generations");
