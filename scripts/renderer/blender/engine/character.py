@@ -258,69 +258,6 @@ def build_character(spec, coll, t_lit, t_deep):
             coll,
         )
         brows.append(brow)
-    hair = _ball(f"{spec['id']}_hair", head_r * 1.06, (0, 0.01, head_z + head_r * 0.18), hair_mat, coll)
-    hair.data.transform(Matrix.Diagonal((0.99, 0.95, 1.05, 1.0)))
-    # 发型只做轮廓差异：长发在后脑加一层壳，双马尾在两侧各一个球（随头部一起动）。
-    hair_extras = []
-    style = spec["hair"]["styleId"]
-    if style == "long":
-        hair_extras.append(
-            _ball(f"{spec['id']}_hair_back", head_r * 0.95, (0, -head_r * 0.72, head_z - head_r * 0.5), hair_mat, coll)
-        )
-    elif style == "twin_tails":
-        for side in (-1, 1):
-            hair_extras.append(
-                _ball(
-                    f"{spec['id']}_tail_{side}",
-                    head_r * 0.42,
-                    (side * head_r * 1.05, -head_r * 0.3, head_z - head_r * 0.35),
-                    hair_mat,
-                    coll,
-                )
-            )
-
-    eye_size = 0.03 * float(spec["eyes"]["size"]) * (height / 1.55)
-    eyes = []
-    for side in (-1, 1):
-        eye = _ball(
-            f"{spec['id']}_eye_{side}",
-            eye_size,
-            (side * head_r * 0.4, -head_r * 0.9, head_z - head_r * 0.02),
-            eye_mat,
-            coll,
-            segments=20,
-        )
-        # 眼睛高光（赛璐璐角色的「活」感）：眼珠前上方一颗小白球，挂在眼珠下 ——
-        # 眨眼缩放眼珠时高光跟着合上，不会悬在原地。
-        highlight = _ball(
-            f"{spec['id']}_eye_hi_{side}",
-            eye_size * 0.16,
-            (side * head_r * 0.4 - eye_size * 0.25, -head_r * 0.9 - eye_size * 0.92, head_z - head_r * 0.02 + eye_size * 0.4),
-            cel.flat_material(f"eye_hi_{spec['id']}", "#ffffff", strength=1.6),
-            coll,
-            segments=12,
-        )
-        highlight.parent = eye
-        highlight.matrix_parent_inverse = eye.matrix_world.inverted()
-        eyes.append(eye)
-    mouth = _box(
-        f"{spec['id']}_mouth",
-        (eye_size * 1.9, 0.01, eye_size * 0.35),
-        (0, -head_r * 0.89, head_z - head_r * 0.5),
-        mouth_mat,
-        coll,
-    )
-    brows = []
-    for side in (-1, 1):
-        brow = _box(
-            f"{spec['id']}_brow_{side}",
-            (eye_size * 1.3, 0.01, eye_size * 0.22),
-            (side * head_r * 0.4, -head_r * 0.89, head_z - head_r * 0.02 + eye_size * 1.3),
-            mouth_mat,
-            coll,
-        )
-        brows.append(brow)
-
     upper_arm_h = arm_h * 0.52
     forearm_h = arm_h - upper_arm_h
     thigh_h = leg_h * 0.52
