@@ -48,6 +48,10 @@ export type RenderRunnerDeps = {
 /** 运行中的取消句柄（renderId → controller）；排队中的行还没有 controller。 */
 const controllers = new Map<string, AbortController>();
 
+/** 本进程入队过的 renderId（排队中 + 运行中）。
+ *  不在集合里的活动行 = 上一次进程遗留（重启 / 崩溃）：重新触发同镜时标中断，不永久阻塞。 */
+const enqueuedThisProcess = new Set<string>();
+
 /** 运行器日志（命名空间与执行器分开：一个说「排队与状态」，一个说「进程与帧」）。 */
 const log = createLogger("codefilm:render-runner");
 
@@ -100,9 +104,16 @@ export async function startShotRender(
   const job = compileOrThrow(film.contract, shotId);
   const active = await codeFilmRenderRepository.findActiveByShot(film.id, shotId);
   if (active !== null) {
-    throw new TRPCError({
-      code: "CONFLICT",
-      message: `镜头 ${shotId} 已有渲染在进行（${active.id} · ${active.status}），等它结束或先取消`,
+    if (enqueuedThisProcess.has(active.id)) {
+      throw new TRPCError({
+        code: "CONFLICT",
+        message: `镜头 ${shotId} 已有渲染在进行（${active.id} · ${active.status}），等它结束或先取消`,
+      });
+    }
+    /* 遗留行（上一次进程的 PENDING/RUNNING）：本进程没有执行者，标中断后放行本次触发。 */
+    await codeFilmRenderRepository.finishIfRunning(active.id, {
+      error: "渲染进程已重启，上一次渲染中断；请重新触发",
+      status: "FAILED",
     });
   }
   const contractHash = createHash("sha256").update(JSON.stringify(job)).digest("hex").slice(0, 16);
@@ -112,12 +123,16 @@ export async function startShotRender(
     filmId: film.id,
     shotId,
   });
+  enqueuedThisProcess.add(row.id);
   queue = queue
     .then(() => runOne(row, job, deps))
     .catch((error: unknown) => {
       /* 运行器自身异常（非渲染失败）也必须留痕：行状态已由 runOne 的 finally 收口，
        * 这里只记日志，不让链断掉。 */
       log.error("代码成片运行器异常", { error: errorText(error, "运行器异常"), renderId: row.id });
+    })
+    .finally(() => {
+      enqueuedThisProcess.delete(row.id);
     });
   return row;
 }
