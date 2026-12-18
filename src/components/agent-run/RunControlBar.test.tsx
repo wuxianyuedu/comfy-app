@@ -136,4 +136,28 @@ describe("RunControlBarView", () => {
     expect(screen.getByText("逐镜生图：0 成功 / 1 失败")).toBeTruthy();
     expect(screen.getByLabelText("执行日志")).toBeTruthy();
   });
+
+  it("running + currentStep/source → 显示正在执行与来源", () => {
+    render(
+      <RunControlBarView
+        c={controller({
+          action: { kind: "render_images", shotIds: ["s1"] },
+          run: {
+            ...normalizeProductionRun(null),
+            status: "running",
+            source: "cli",
+            currentStep: {
+              kind: "render_images",
+              label: "逐镜生图",
+              startedAt: "2026-01-01T00:00:00.000Z",
+              progress: { done: 1, total: 3, unit: "镜" },
+              detail: "第 1/3 镜",
+            },
+          },
+        })}
+      />,
+    );
+    expect(screen.getByText("由 CLI 驱动")).toBeTruthy();
+    expect(screen.getByText(/正在执行：逐镜生图（1\/3镜）/)).toBeTruthy();
+  });
 });
