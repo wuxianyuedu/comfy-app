@@ -31,7 +31,7 @@ function TabHarness({ onValueChange }: { onValueChange?: () => void }) {
       value={DEFAULT_DETAIL_TAB}
     >
       <TabsList
-        className="border-border-subtle h-auto w-full justify-start gap-1 rounded-none border-b px-4"
+        className="border-border-subtle detail-tab-list w-full justify-start gap-1 rounded-none border-b px-4"
         variant="line"
       >
         {DETAIL_TABS.map((tab) => (
@@ -103,6 +103,21 @@ describe("详情面板页签走 ui/tabs", () => {
     expect(block).not.toBeNull();
     expect(block?.[0]).toMatch(/var\(--color-primary\)/);
     expect(block?.[0]).toMatch(/var\(--color-accent\)/);
+  });
+
+  it("指示条压在页签条底线上，不溢出进滚动内容（选中态不与下方行重叠）", () => {
+    /* 页签条几何由两条作者规则钉住（层序在 utilities 之后，才压得住基元组变体）：
+     * list `height: auto`（视图的 `h-auto` 类被基元 `group-data…h-8` 排序压住是死类，
+     * 触发器 py-2.5 撑破 32px 条高后，下划线落点比标称更深）；
+     * trigger `bottom: -4px`（p-0.75 的 3px + border-b 的 1px 恰为条的外缘，
+     * 2px 指示条正压线；基元的 -5px 会画到条外、叠在可滚动内容顶部）。 */
+    const css = readFileSync(path.resolve(ROOT, "../../../app/globals.css"), "utf8");
+    const listBlock = /\.detail-tab-list \{[^}]*\}/.exec(css);
+    expect(listBlock?.[0]).toMatch(/height: auto;/);
+    const triggerBlock = /\.detail-tab-trigger::after \{[\s\S]*?\}/.exec(css);
+    expect(triggerBlock?.[0]).toMatch(/bottom: -4px;/);
+    /* 视图那排页签必须挂上钩子类，否则上面的几何钉不住真实渲染。 */
+    expect(read("WorkflowLibraryDetailView.tsx")).toMatch(/detail-tab-list/);
   });
 });
 
