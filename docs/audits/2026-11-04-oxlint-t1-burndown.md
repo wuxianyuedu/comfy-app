@@ -2232,6 +2232,15 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 - 清账：`max-lines` 1 份、`typescript/no-unnecessary-condition` 3 处（`getComfyView` 两处
   `?? ""` 死兜底、媒体读取 `if (value)` 恒真分支）。
 
+**清账进度（2026-12-18，第四十六刀：拆 `studio/ModelLibrary.tsx` 675 → 三份）**：
+
+- `ModelLibraryListParts.tsx`（285 行）：列表侧子组件（目录导航 / 列表骨架 / 列表 / 行 + 行高常量）；
+  `ModelLibraryDetailParts.tsx`（183 行）：详情侧子组件（详情面板 / 详情行）；
+  `ModelLibrary.tsx`（230 行）：主组件。
+- 清账：`max-lines` 1 份、`react/function-component-definition` 7 处（7 个组件改箭头函数）、
+  `typescript/no-unnecessary-condition` 1 处（扫描时刻投影，外部数据边界留守卫 + 行内理由）。
+- 子组件按依赖顺序排列以适配箭头函数不提升的 `no-use-before-define`。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 

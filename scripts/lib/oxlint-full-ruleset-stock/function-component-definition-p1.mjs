@@ -7,6 +7,8 @@
  * 2026-12-15：拆 `studio/queue/QueueMonitorParts.tsx` 四份时把 6 个组件改成
  * `const X = ({…}) => {…}` 形态（`memo` 那一处改成「先命名箭头、再 memo 包」），
  * 余 **656 处 / 378 份**。
+ * 2026-12-18：拆 `studio/ModelLibrary.tsx` 三份时把 7 个组件改成箭头函数形态
+ * （主组件 + 列表侧 4 件 + 详情侧 2 件）。
  * 2026-12-17：拆 `studio/queue/QueueMonitorView.tsx` 两份时把 4 个组件改成箭头函数形态
  * （`RunningCard` / `QueueListSections` / `QueueRunningSection` 搬入 `-parts`，主视图的 `memo` 包箭头）。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
@@ -92,7 +94,6 @@ export const stock = {
   "src/components/studio/HeavyViewGate.test.tsx": 2,
   "src/components/studio/HeavyViewGate.tsx": 1,
   "src/components/studio/HomePage.tsx": 2,
-  "src/components/studio/ModelLibrary.tsx": 7,
   "src/components/studio/ModelTagManager.tsx": 1,
   "src/components/studio/ProjectCanvas.stories.tsx": 1,
   "src/components/studio/ProjectCanvas.tsx": 2,
