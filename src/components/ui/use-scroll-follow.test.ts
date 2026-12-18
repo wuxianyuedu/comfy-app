@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * `useScrollFollow` —— 「让一段滚动内容跟随底部」的唯一实现（规范 16 §16.2.4.24）。
- * 钉三件事（收口前四处实现判据不一致的地方）：① 内容变化时贴底；② 用户上滚退出跟随（此前 `AgentOverlay` 会把人按回底部）；③ 跟随态是输出且能跨实例共享（受控模式）。
+ * 钉三件事（收口前多处实现判据不一致的地方）：① 内容变化时贴底；② 用户上滚退出跟随（此前一处对话浮层会把人按回底部）；③ 跟随态是输出且能跨实例共享（受控模式）。
  * jsdom 里 `scrollHeight` / `clientHeight` 恒为 0，本文件直接给容器定义这两个属性 —— 量测口径才是这条账的实质。
  */
 import { act, renderHook } from "@testing-library/react";

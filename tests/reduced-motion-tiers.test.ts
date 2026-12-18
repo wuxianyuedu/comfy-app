@@ -25,7 +25,6 @@ const LOOP_SELECTORS = [
      会持续看到亮度变化」的那一类。 */
   ".value-tick",
   '[data-slot="progress-bar-indeterminate"]',
-  '[data-slot="agent-tool-status-dot"]',
 ] as const;
 /* SAFETY: 类型断言已复核 */
 const DISPLACEMENT_SELECTORS = [
@@ -117,7 +116,7 @@ describe("prefers-reduced-motion 三档分治（规范 06 §6.7）", () => {
     expect(missing, "这些循环动画没被降级：").toEqual([]);
     expect(
       /animation:\s*none\s*!important/.test(body),
-      "循环那档必须带 `!important`：progress-bar 与 AgentOverlay 用的是内联 style，" +
+      "循环那档必须带 `!important`：progress-bar 用的是内联 style，" +
         "行内样式压过层外一切规则，不带 !important 就是静默不降级",
     ).toBe(true);
   });

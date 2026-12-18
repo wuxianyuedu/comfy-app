@@ -71,7 +71,7 @@ const KIND_CHAIN: Record<NodeKind, Array<RenderChainModule>> = {
     },
   ],
   /* agent 节点当前无专属渲染链模块：原 agentic 链路已随 #4100 退役（零生产
-   * 消费方，Agent 对话改走 /api/agent/chat 的 server.ts 链路），这里留空 =
+   * 消费方，内置对话工具亦已移除、指挥统一走 CLI/MCP），这里留空 =
    * 只显示公共链路。kind 本身保留（ResultCard 仍防御性处理 agent 分支）。 */
   agent: [],
   text: [

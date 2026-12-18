@@ -192,7 +192,6 @@ export const stock = {
   "src/components/workshop/model-adapters/AdapterViewChrome.tsx": 1,
   "src/components/workshop/model-test-config.test.ts": 1,
   "src/components/workshop/model-test-tree.ts": 1,
-  "src/lib/agent/executor.ts": 1,
   "src/lib/character/roster-seed.ts": 1,
   "src/lib/comfy/comfy-queue-store.test.ts": 1,
   "src/lib/comfy/comfy-stats-store.test.ts": 1,
