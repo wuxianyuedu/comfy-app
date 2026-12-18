@@ -428,20 +428,31 @@ def main():
         aim_target = apply_composition(job, sc.camera)
         animate_camera_move(job, sc.camera, int(job["frames"]), int(job["fps"]), aim_target)
         bloom = job["bloom"]
-        post_ctl = post.setup_post(
-            bloom=None if bloom is None else (bloom["threshold"], bloom["strength"], bloom["size"], bloom["quality"]),
-            outline=dict(width_px=float(job["outline"]["width"]), color=job["outline"]["color"], opacity=float(job["outline"].get("opacity", 1.0))),
-            # 干笔质感只在「半透明墨线」档启用（sketch：opacity<1）——干净/漫画档保持纯色墨线。
-            line_texture=make_line_noise(64)
-            if job.get("lineQuality") == "enhanced" or float(job["outline"].get("opacity", 1.0)) < 1.0
-            else None,
-            # 线压感只挂显式样式档（漫画 width≥3 / 速写 opacity<1）；干净档保持原成本。
-            line_pressure=job.get("lineQuality") == "enhanced"
-            or float(job["outline"]["width"]) >= 3
-            or float(job["outline"].get("opacity", 1.0)) < 1.0,
-        )
-        # 画面表现：墨线深浅逐帧极轻呼吸（确定性、可复现）。
-        post.boil_lines(post_ctl, int(job["frames"]))
+        line_quality = job.get("lineQuality")
+        opacity = float(job["outline"].get("opacity", 1.0))
+        if line_quality == "enhanced":
+            # enhanced 档：Freestyle 墨线（方向性/曲率线宽），关闭 Sobel；默认档保持原路径不变。
+            from engine import freestyle as freestyle_engine
+            post_ctl = post.setup_post(
+                bloom=None if bloom is None else (bloom["threshold"], bloom["strength"], bloom["size"], bloom["quality"]),
+                outline=None,
+            )
+            freestyle_engine.setup_freestyle(
+                width_px=float(job["outline"]["width"]),
+                color=job["outline"]["color"],
+                opacity=opacity,
+            )
+        else:
+            post_ctl = post.setup_post(
+                bloom=None if bloom is None else (bloom["threshold"], bloom["strength"], bloom["size"], bloom["quality"]),
+                outline=dict(width_px=float(job["outline"]["width"]), color=job["outline"]["color"], opacity=opacity),
+                # 干笔质感只在「半透明墨线」档启用（sketch：opacity<1）——干净/漫画档保持纯色墨线。
+                line_texture=make_line_noise(64) if opacity < 1.0 else None,
+                # 线压感只挂显式样式档（漫画 width≥3 / 速写 opacity<1）；干净档保持原成本。
+                line_pressure=float(job["outline"]["width"]) >= 3 or opacity < 1.0,
+            )
+            # 画面表现：墨线深浅逐帧极轻呼吸（确定性、可复现）。
+            post.boil_lines(post_ctl, int(job["frames"]))
         total, elapsed = render_frames(job, frames_dir, out_marker)
         with open(os.path.join(out_marker, "done.json"), "w", encoding="utf-8") as fh:
             json.dump({"frames": total, "seconds": round(elapsed, 2), "shotId": job["shotId"]}, fh)
