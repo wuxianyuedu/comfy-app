@@ -3345,9 +3345,13 @@
   ② `three` 为快速预览（headless Chromium 渲首帧采样 → ffmpeg 合成），不需要 Blender；
   ③ `ffmpeg` 后端按 `RenderPlan` 的滤镜图合成；④ 缺渲染器时返回 `PRECONDITION_FAILED`
   并给可读提示（含补装命令），工作台显示提示、不白屏；⑤ CI 每日档在 E2E 之前安装
-  ffmpeg 与 headless shell 作为前置，E2E 判据本身不变。
+  ffmpeg 与 headless shell 作为前置，E2E 判据本身不变；⑥ 线稿样式 `render.lineStyle`
+  （`clean_anime` / `manga_ink` / `sketch` + 覆盖 `width` / `taper` / `jitter` / `opacity` /
+  `paperGrain` / `paperMode`）：不写 `lineStyle` 的旧合同编码与描线不变；`paperMode` 提供
+  `dots`（网点）与 `watercolor`（水彩边缘）两档确定性纸面颗粒，颗粒在编码一步叠加。
 - 落点：`src/server/codefilm/render-blender.ts`、`render-three.ts`、`render-video.ts`、
-  `scripts/renderer/blender/`、`src/lib/codefilm/render-filtergraph.ts`。
+  `scripts/renderer/blender/`、`src/lib/codefilm/render-filtergraph.ts`、
+  `src/lib/codefilm/builtin-line-styles.ts`。
 
 #### FR-CF-06 成片合成与播放
 

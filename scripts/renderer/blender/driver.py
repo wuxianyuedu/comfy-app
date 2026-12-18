@@ -429,27 +429,36 @@ def main():
         animate_camera_move(job, sc.camera, int(job["frames"]), int(job["fps"]), aim_target)
         bloom = job["bloom"]
         line_quality = job.get("lineQuality")
-        opacity = float(job["outline"].get("opacity", 1.0))
+        outline = job["outline"]
+        outline_width = float(outline["width"])
+        opacity = float(outline.get("opacity", 1.0))
+        taper = float(outline.get("taper", 0.0))
+        jitter = float(outline.get("jitter", 0.0))
         if line_quality == "enhanced":
-            # enhanced 档：Freestyle 墨线（方向性/曲率线宽），关闭 Sobel；默认档保持原路径不变。
+            # enhanced 档：Freestyle 墨线（方向性/曲率线宽 + 抖动），关闭 Sobel；默认档保持原路径不变。
             from engine import freestyle as freestyle_engine
             post_ctl = post.setup_post(
                 bloom=None if bloom is None else (bloom["threshold"], bloom["strength"], bloom["size"], bloom["quality"]),
                 outline=None,
             )
             freestyle_engine.setup_freestyle(
-                width_px=float(job["outline"]["width"]),
-                color=job["outline"]["color"],
+                width_px=outline_width,
+                color=outline["color"],
                 opacity=opacity,
+                taper=taper,
+                jitter=jitter,
             )
         else:
             post_ctl = post.setup_post(
                 bloom=None if bloom is None else (bloom["threshold"], bloom["strength"], bloom["size"], bloom["quality"]),
-                outline=dict(width_px=float(job["outline"]["width"]), color=job["outline"]["color"], opacity=opacity),
-                # 干笔质感只在「半透明墨线」档启用（sketch：opacity<1）——干净/漫画档保持纯色墨线。
-                line_texture=make_line_noise(64) if opacity < 1.0 else None,
+                outline=dict(width_px=outline_width, color=outline["color"], opacity=opacity),
+                # 干笔质感（sketch：opacity<1）与线量抖动（jitter>0）共用同一张确定性噪声图；
+                # 漫画档（width≥3 / jitter>0）只吃抖动、不改墨色（post.py 按 opacity 判断干笔）。
+                line_texture=make_line_noise(64) if (opacity < 1.0 or jitter > 0.0) else None,
                 # 线压感只挂显式样式档（漫画 width≥3 / 速写 opacity<1）；干净档保持原成本。
-                line_pressure=float(job["outline"]["width"]) >= 3 or opacity < 1.0,
+                line_pressure=outline_width >= 3 or opacity < 1.0,
+                taper=taper,
+                jitter=jitter,
             )
             # 画面表现：墨线深浅逐帧极轻呼吸（确定性、可复现）。
             post.boil_lines(post_ctl, int(job["frames"]))
