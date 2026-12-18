@@ -6,7 +6,12 @@ export type TaskItem = {
   /** 最近活动时刻：终态任务取完成时刻，老行回落领取 / 提交时刻（#5076）。 */
   claimedAt?: string | null;
   cover: string | null;
+  /** 产物行落库的封面高度（执行收口时随产物写入）；老行 / 非图像类为 null。 */
+  coverHeight?: number | null;
   coverIsCover?: boolean;
+  /** 产物行落库的封面宽度；卡片优先读它，null 时退回前端解码探针。 */
+  coverWidth?: number | null;
+
   createdAt: string;
   /** 视频时长短标签（如 `6s` / `150 帧`）—— task.list 与 `task-card-meta` 同一派生；
    *  没记时长时为 null，卡片不显示这一格，不臆造。 */

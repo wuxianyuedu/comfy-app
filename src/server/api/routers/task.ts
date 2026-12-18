@@ -150,8 +150,14 @@ export const taskRouter = createTRPCRouter({
           const durationText = deriveDurationText(task.params);
           const checkpoint = typeof p.checkpoint === "string" ? p.checkpoint : null;
           const templateId = typeof p.workflow === "string" ? p.workflow : null;
-          const cover = task.images[0]?.localPath ?? null;
-          const coverMediaType = task.images[0]?.mediaType ?? null;
+          const coverRow = task.images[0];
+          const cover = coverRow?.localPath ?? null;
+          const coverMediaType = coverRow?.mediaType ?? null;
+          /* 封面的实际像素：产物行本来就落 `width` / `height`（`finalizeSuccessWithImages`
+           * 写进去的），列表已装载该关系 ⇒ 不新增查询。卡片优先读这一份，读不到
+           * （老行 / 非图像类存 null）才退回前端解码探针。 */
+          const coverWidth = coverRow?.width ?? null;
+          const coverHeight = coverRow?.height ?? null;
           /* 产物数量（#5702）：task.images 已随列表一起装载，只投影行数，
            * 不新增查询；单产物卡片不加角标，多产物才显示。 */
           const outputCount = task.images.length;
@@ -176,6 +182,8 @@ export const taskRouter = createTRPCRouter({
             /* 完整队列位次（#5045）：来自全表 QUEUED 排序，不随列表分页或筛选重编号。 */
             queuePosition: task.status === "QUEUED" ? (queuedPositions.get(task.id) ?? null) : null,
             cover,
+            coverHeight,
+            coverWidth,
             outputCount,
             checkpoint,
             referenceImages,
