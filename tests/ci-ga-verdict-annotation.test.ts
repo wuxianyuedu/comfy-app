@@ -9,7 +9,10 @@
  *   ④ 问法：`Authorization: token …`（不是 Bearer）且必须带 `accept: application/json`
  *      —— 少后者平台回 406，而 406 是问法不对、不是读不到（规范 §13.5.33.15）；
  *   ⑤ 读不到 / 读失败 ⇒ 退回现状（不改判决），且**传输失败不落缓存**（一次抖动不能
- *      关掉整跑的升级出口），答了但没键 ⇒ 落缓存（那是稳定事实，反复问也不会变）。
+ *      关掉整跑的升级出口），答了但没键 ⇒ 落缓存（那是稳定事实，反复问也不会变）；
+ *   ⑥ `consult` 的降级面：只有**定案**才允许省掉自报身份链那一问，且降级动作要在日志里
+ *      念得出来；缺席 / 旧绑定 / 矛盾一律 `decided=false`，旁证照旧跑（不许因降级把
+ *      fail-closed 改严或改松）。
  */
 import { describe, expect, it } from "vitest";
 
@@ -176,7 +179,7 @@ describe("readBind 的问法与失败形状", () => {
   });
 });
 
-describe("bindChannel：只在认不出时才问，且缓存按「答没答」分档", () => {
+describe("bindChannel：先问主证据、按 sn 只问一次，未定案则逐字退回旁证", () => {
   /** 造一枚通道：`fetch` 只回答 status 那一问以外的绑定注解。 */
   const channel = (payload: unknown, over: { http?: number; nowMs?: number } = {}) => {
     const lines: Array<string> = [];
@@ -288,5 +291,54 @@ describe("bindChannel：只在认不出时才问，且缓存按「答没答」�
     const c = channel([]);
     expect(await c.binding.resolve({ sn: "" }, 1, 2)).toBe(2);
     expect(c.calls()).toBe(0);
+  });
+
+  /* consult 是「先问绑定」那一步的出口：命中 ⇒ 调用方可以不发自报身份链那一问（候选一降级）。
+   * 关键是**降级只在定案时成立** —— 缺席 / 旧绑定 / 矛盾都照旧走旁证，行为与降级前逐字相同。 */
+  it("consult：命中 ⇒ decided，并念出「自报身份链这一问没发」（只念一次）", async () => {
+    const c = channel([
+      { key: "ga-build", value: SN },
+      { key: "ga-at", value: String(START_SEC + 5) },
+    ]);
+    expect(await c.binding.consult({ sn: SN })).toEqual({ cls: "hit", decided: true });
+    await c.binding.consult({ sn: SN });
+    expect(c.lines.filter((l) => l.includes("自报身份链这一问没发"))).toHaveLength(1);
+  });
+
+  it("consult：没绑定键 ⇒ decided=false（身份链照旧跑），且兜底那行照念", async () => {
+    const c = channel([]);
+    expect(await c.binding.consult({ sn: SN })).toEqual({ cls: "absent", decided: false });
+    expect(c.lines.join("\n")).toContain("由旁证兜底");
+  });
+
+  it("consult：绑定命中但那一行写于开窗之前（矛盾）⇒ decided=false —— 保守支不许误伤旁证", async () => {
+    const c = channel([
+      { key: "ga-build", value: SN },
+      { key: "ga-at", value: String(START_SEC + 5) },
+    ]);
+    const asked = await c.binding.consult({ sn: SN, stale: { at: "2026-12-07T01:59:00Z" } });
+    expect(asked.decided).toBe(false);
+    expect(c.lines.join("\n")).toContain("互相矛盾");
+    expect(c.lines.join("\n")).not.toContain("自报身份链这一问没发");
+  });
+
+  it("consult 之后 resolve 复用同一读数：同一 sn 全程只发一次网络", async () => {
+    const c = channel([
+      { key: "ga-build", value: SN },
+      { key: "ga-at", value: String(START_SEC + 5) },
+    ]);
+    await c.binding.consult({ sn: SN });
+    expect(await c.binding.resolve({ sn: SN }, 1, 2)).toBe(1);
+    expect(await c.binding.resolve({ sn: SN }, 1, 2)).toBe(1);
+    expect(c.calls()).toBe(1);
+  });
+
+  it("机器档（`--json`）consult 不掺散文，只给结论", async () => {
+    const c = jsonChannel([
+      { key: "ga-build", value: SN },
+      { key: "ga-at", value: String(START_SEC + 5) },
+    ]);
+    expect(await c.binding.consult({ sn: SN })).toEqual({ cls: "hit", decided: true });
+    expect(c.lines).toEqual([]);
   });
 });
