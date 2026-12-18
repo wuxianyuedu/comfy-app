@@ -134,7 +134,9 @@ describe("ci-step-verdict.mjs（一步红了，为什么）", () => {
       "console.log('[branch-guard] 结论：不判'); process.exit(2)",
     ]);
     expect(code).toBe(0);
-    expect(output).toContain("::warning::合成没判 不判（退出码 2）");
+    expect(output).toContain(
+      "::warning::合成没判 没判（子进程原退 2，已按没判折算为非红，非失败）",
+    );
   });
 
   test("子进程 exit 2 但没打标记 ⇒ 仍然红（判据没跑起来不许读成绿）", () => {
