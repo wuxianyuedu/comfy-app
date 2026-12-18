@@ -42,6 +42,8 @@ import {
 } from "~/lib/codefilm/render-plan";
 import { renderVideo } from "~/server/codefilm/render-video";
 import { renderThree } from "~/server/codefilm/render-three";
+import { resolveBlenderEngineDir } from "~/server/codefilm/render-blender-core";
+import { errorText } from "~/lib/error-message";
 import { codeFilmRenderRepository, codeFilmRepository } from "~/lib/core/repository-codefilm";
 import { isActiveRenderStatus } from "~/lib/codefilm/render-status";
 import { startShotRender, cancelShotRender } from "~/server/codefilm/render-runner";
@@ -78,21 +80,21 @@ function parseContract(raw: unknown): CodeFilmContract {
   return parsed.data;
 }
 
-/** 读一个内置 VRM 资产为 data URL（modelRef → assets/vrm/<id>.vrm）。 */
+/** 读一个内置 VRM 资产为 data URL（modelRef → <engineDir>/assets/vrm/<id>.vrm）。 */
 async function readVrmCharacter(modelRef: string, actorId: string): Promise<RenderVrmCharacter> {
   if (!VRM_MODEL_IDS.some((id) => id === modelRef)) {
     throw new TRPCError({ code: "BAD_REQUEST", message: `未登记的内置 VRM 资产：${modelRef}` });
   }
-  const file = path.join(
-    process.cwd(),
-    "scripts",
-    "renderer",
-    "blender",
-    "assets",
-    "vrm",
-    `${modelRef}.vrm`,
-  );
-  const buf = await readFile(file);
+  const file = path.join(resolveBlenderEngineDir(), "assets", "vrm", `${modelRef}.vrm`);
+  let buf: Buffer;
+  try {
+    buf = await readFile(file);
+  } catch (error) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: `${errorText(error, "读取内置 VRM 资产失败")}（modelRef=${modelRef}，期望 ${file}）`,
+    });
+  }
   return {
     actorId,
     modelRef,
