@@ -31,6 +31,9 @@
  * `?? ""` —— 按既有口径保留为外部 JSON 边界的空串兜底，加行内理由）。
  * 2026-12-18：拆 `workshop/script-parse.ts` 时清掉 2 处（`matchSceneHeading` 里命名组捕获的
  *  `?.` —— 分组是外部正则边界，缺组时为 undefined，按既有口径留守卫 + 行内理由）。
+ * 2026-12-19：拆 `lib/llm/server.ts` 时清掉 8 处（`maxTokens` / `temperature` 是必填 number
+ *  的 `!== null && !== undefined` 守卫、`JSON.stringify(cause) ?? ""` 的死兜底、
+ *  `reader.cancel?.()` 的方法调用、`e !== null` 在已收窄类型上的多余判断）。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -82,7 +85,6 @@ export const stock = {
   "src/lib/llm/parse.ts": 1,
   "src/lib/llm/prompts.ts": 1,
   "src/lib/llm/provider-form.ts": 2,
-  "src/lib/llm/server.ts": 8,
   "src/lib/llm/types.ts": 1,
   "src/lib/log/capture-streams.server.ts": 1,
   "src/lib/log/event-loop-watch.server.ts": 1,
