@@ -2,10 +2,10 @@
 
 // ── 开发检出专用：把当前契约「交回代码库」──────────────────────────────
 // 基线文件跟代码走。此前这里只有「复制全文 / 下载」由人贴回 ——「进程不写 src/**」
-// 那条纪律针对的是「顺手就写」；现在补回**显式的写回按钮**，护栏与
-// 「官方预制写回」同一条（写回编排见 hooks/use-contract-defaults-write-back）：
-// 仅开发检出生效、内容相同跳过、原子写 —— 写回后改动只在本机检出生效，随一次
-// commit 回代码库。正式包没有源码可写，这一块整块不渲染。
+// 那条纪律针对的是「顺手就写」；显式的写回按钮护栏与「官方预制写回」同一条
+//（写回编排见 hooks/use-contract-defaults-write-back）：仅开发检出生效、内容相同
+// 就跳过、原子写 —— 写回后改动只在本机检出生效，随一次 commit 回代码库。
+// 正式包没有源码可写，这一块整块不渲染。
 
 import { useMemo, useState } from "react";
 
@@ -65,12 +65,13 @@ export function ContractCodebasePanel({
       {writeBack.error !== null && <p className="text-danger-strong text-xs">{writeBack.error}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <Button
+          aria-label="保存到代码库"
           onClick={() => {
             writeBack.write();
           }}
           size="sm"
         >
-          {writeBack.pending ? "写回中…" : "写回本机检出"}
+          {writeBack.pending ? "保存中…" : "保存到代码库"}
         </Button>
         <Button
           aria-label="复制基线文件全文"
