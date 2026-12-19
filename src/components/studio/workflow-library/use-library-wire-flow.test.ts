@@ -2,14 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import type { WorkflowIOMap } from "~/components/studio/workflow-io";
 import {
-  buildInputEdge,
   buildLibraryNodes,
-  buildOutputEdge,
-  deriveLibraryEdges,
   handleInventoryOf,
   LAYOUT_SIZING,
   libraryFitViewOptions,
 } from "./hooks/use-library-wire-flow";
+import { buildInputEdge, buildOutputEdge, deriveLibraryEdges } from "./workflow-library-edges";
 import { deriveLibraryOutputCards, deriveLibraryParamCards } from "./workflow-library-param-cards";
 import {
   LIB_NODE_BACKDROP,
