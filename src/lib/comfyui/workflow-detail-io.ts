@@ -378,7 +378,9 @@ export async function enrichWorkflowIO(
       }
       const graphInputs = asRecord(asRecord(graph[canonicalNodeId])?.inputs);
       const gv = graphInputs?.[v.name];
-      if (defaultValue === undefined && gv !== undefined && !Array.isArray(gv)) defaultValue = gv;
+      if (defaultValue === undefined && gv !== undefined && !Array.isArray(gv)) {
+        defaultValue = gv;
+      }
       if (defaultSeedMode === undefined && /seed/i.test(v.name)) {
         defaultSeedMode = fromComfySeedMode(graphInputs?.control_after_generate) ?? defaultSeedMode;
       }
