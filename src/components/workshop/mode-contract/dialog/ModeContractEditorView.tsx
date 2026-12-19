@@ -37,6 +37,7 @@ import { pageHeaderTitle } from "~/components/studio/NavItems";
 import { useAppRuntime, type AppRuntime } from "~/components/studio/AppRuntimeContext";
 import { SideNavShell } from "~/components/workshop/SideNavShell";
 import { ContractCodebasePanel } from "./ContractCodebasePanel";
+import { useContractDefaultsWriteBack } from "../hooks/use-contract-defaults-write-back";
 import { ContractFormPreview } from "./ContractFormPreview";
 import { ContractHistoryControls } from "./ContractHistoryControls";
 import { ContractImpactPanel } from "./ContractImpactPanel";
@@ -182,6 +183,7 @@ function ModeContractDraftPanel({
   const toggleSelected = (id: ModeContract["inputs"][number]) => {
     setSelectedInputs((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
+  const writeBack = useContractDefaultsWriteBack(controller.stored);
 
   return (
     /* 一张卡 + 若干条分隔线（ISSUE #5879）：此前每一块（参数 / 影响面 / 表单预览 /
@@ -214,7 +216,7 @@ function ModeContractDraftPanel({
         </div>
       </div>
 
-      {/* 自动保存状态常驻在编辑卡顶部（#5943）：改完上面的输入口就能看到
+      {/* 自动保存状态常驻在编辑卡顶部：改完上面的输入口就能看到
           「正在保存 / 已保存 / 失败」，不必滚到长编辑器底部才确认落盘。 */}
       <div className="border-border-subtle bg-surface text-2xs z-base sticky top-0 -mx-5 flex flex-wrap items-center gap-2 border-b px-5 py-2">
         <span
@@ -241,6 +243,31 @@ function ModeContractDraftPanel({
           >
             重试保存
           </Button>
+        )}
+        {appRuntime !== null && (
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {writeBack.written && (
+              <span className="text-success-strong" role="status">
+                已写回本机检出
+              </span>
+            )}
+            {writeBack.error !== null && (
+              <span aria-live="assertive" className="text-danger-strong" role="alert">
+                {writeBack.error}
+              </span>
+            )}
+            <Button
+              aria-label="保存到代码库"
+              disabled={writeBack.pending}
+              onClick={() => {
+                writeBack.write();
+              }}
+              size="xs"
+              variant="outline"
+            >
+              {writeBack.pending ? "保存中…" : "保存到代码库"}
+            </Button>
+          </div>
         )}
       </div>
 
@@ -349,9 +376,11 @@ function ModeContractDraftPanel({
 
         <ContractSection>
           <ContractHistoryControls controller={controller} />
-          {/* 交回代码库只在开发检出出现（ISSUE #5879）：正式包里没有源码可写，
+          {/* 交回代码库只在开发检出出现：正式包里没有源码可写，
               这一块整块不画 —— 而不是画出来再报错。 */}
-          {appRuntime !== null && <ContractCodebasePanel controller={controller} />}
+          {appRuntime !== null && (
+            <ContractCodebasePanel controller={controller} writeBack={writeBack} />
+          )}
         </ContractSection>
 
         <ContractSection>
