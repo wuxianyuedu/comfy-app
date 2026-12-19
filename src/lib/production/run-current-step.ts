@@ -79,9 +79,14 @@ export function parseRunCurrentStep(raw: unknown): RunCurrentStep | null {
 export function parseRunActiveFields(
   obj: Record<string, unknown>,
   status: string,
-): { currentStep: RunCurrentStep | null; source: RunSource | null } {
+): {
+  currentStep: RunCurrentStep | null;
+  liveActivity: RunLiveActivity | null;
+  source: RunSource | null;
+} {
   return {
     currentStep: status === "running" ? parseRunCurrentStep(obj.currentStep) : null,
+    liveActivity: parseRunLiveActivity(obj.liveActivity),
     source: isRunSource(obj.source) ? obj.source : null,
   };
 }
