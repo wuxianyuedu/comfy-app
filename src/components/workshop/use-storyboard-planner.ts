@@ -24,7 +24,7 @@ import type {
 import { streamChat } from "~/lib/llm/browser";
 import { buildStoryboardMessages, parseStoryboard } from "~/lib/llm/prompts";
 import { errorMessage } from "~/lib/error-message";
-import { useStoryboardExtractFlow } from "./useStoryboardExtractFlow";
+import { useStoryboardExtractFlow } from "./use-storyboard-extract-flow";
 
 /** 每个镜头节点的实时生成进度（pct + 当前 ComfyUI 节点类别），由管线页传入。 */
 export type ShotProgress = Record<string, { label?: string; pct: number }>;

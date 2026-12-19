@@ -3253,7 +3253,9 @@ describe("runMirrorEntry（入口的终点）", () => {
       encoding: "utf8",
       env: { ...process.env, GITHUB_MIRROR_TOKEN: "" },
     });
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const stderr = result.stderr ?? "";
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const stdout = result.stdout ?? "";
     expect(stderr).not.toContain("unsettled top-level await");
     expect(result.status).not.toBe(13);

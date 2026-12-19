@@ -98,6 +98,7 @@ export function findJunitReport(expectedAbs) {
   }
   hits.sort((a, b) => b.m - a.m);
   const best = hits[0];
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
   if (!best) {
     return { path: expectedAbs, found: false, drifted: false };
   }

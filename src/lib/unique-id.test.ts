@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach } from "vitest";
 
-import { nextId, uniqueStamp, randomToken, __resetIdSequences } from "./unique-id";
+import { nextId, uniqueStamp, randomToken, resetIdSequences } from "./unique-id";
 
 describe("nextId", () => {
   beforeEach(() => {
-    __resetIdSequences();
+    resetIdSequences();
   });
 
   it("同一前缀内严格递增（同一毫秒也不撞）", () => {
@@ -86,7 +86,7 @@ describe("randomToken 的补齐分支", () => {
   });
 
   it("首轮调用时序号表里没有这个前缀（`?? 0` 那一支）", () => {
-    __resetIdSequences();
+    resetIdSequences();
     expect(nextId("fresh_", { now: 1 }).endsWith("-1")).toBe(true);
   });
 

@@ -20,10 +20,10 @@ afterEach(() => {
   delete process.env.COMFYAPP_RUN_ID;
 });
 
-const URL_ = "http://127.0.0.1:3797/api/dev/server-id";
+const SERVER_ID_URL = "http://127.0.0.1:3797/api/dev/server-id";
 
 async function get(init?: RequestInit): Promise<{ bootId: unknown; runId: unknown }> {
-  const raw: unknown = await GET(new Request(URL_, init)).json();
+  const raw: unknown = await GET(new Request(SERVER_ID_URL, init)).json();
   if (!isRecord(raw)) {
     throw new Error("响应体不是对象");
   }
@@ -71,7 +71,7 @@ describe("GET /api/dev/server-id — 运行目录（ISSUE #5683）", () => {
   /* 多实例同时开着时，前端只有这一条通道能问出「这个窗口跑的是哪份代码」。
    * 判据在服务端一处（`isDevCheckout()`），前端不自己猜形态。 */
   it("开发检出：回 checkoutRoot / checkoutName，name 取目录名", async () => {
-    const raw: unknown = await GET(new Request(URL_)).json();
+    const raw: unknown = await GET(new Request(SERVER_ID_URL)).json();
     if (!isRecord(raw)) {
       throw new Error("响应体不是对象");
     }

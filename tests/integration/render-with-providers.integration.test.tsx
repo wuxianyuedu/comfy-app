@@ -15,7 +15,7 @@ import SuperJSON from "superjson";
 import { z } from "zod";
 import { setupTrpcServer } from "../helpers/trpc-msw";
 import { createTestTRPC, testTrpcEndpoint } from "../helpers/test-trpc";
-import { createTestQueryClient } from "../helpers/renderWithProviders";
+import { createTestQueryClient } from "../helpers/render-with-providers";
 
 /* ---------- 可控 behavior ---------- */
 type Behavior = {

@@ -34,7 +34,9 @@ export const SECTIONS = Object.freeze([
  * @param {{number:string|number, slug:string}} input
  */
 export function fragmentFileName({ number, slug }) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const n = String(number ?? "").trim();
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const s = String(slug ?? "")
     .trim()
     .toLowerCase()
@@ -109,7 +111,9 @@ function main(argv) {
       ["scripts/docs/merge-changelog-fragments.mjs", ...(check ? ["--check"] : [])],
       { cwd: ROOT, timeoutMs: 60_000, echo: true },
     );
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     process.stdout.write(String(res.stdout ?? ""));
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     process.stderr.write(String(res.stderr ?? ""));
     return res.status ?? 2;
   }

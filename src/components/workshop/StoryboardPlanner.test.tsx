@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { shotSchema, type Scene } from "~/lib/workshop/types";
-import type { Props } from "./useStoryboardPlanner";
+import type { Props } from "./use-storyboard-planner";
 import { StoryboardPlanner } from "./StoryboardPlanner";
 
 const planner = vi.hoisted(() => ({
@@ -36,7 +36,7 @@ const planner = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("./useStoryboardPlanner", () => ({
+vi.mock("./use-storyboard-planner", () => ({
   useStoryboardPlanner: () => planner.value,
 }));
 vi.mock("./StoryboardPlanner.parts", () => ({

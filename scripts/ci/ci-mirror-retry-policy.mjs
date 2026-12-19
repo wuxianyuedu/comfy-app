@@ -255,10 +255,13 @@ export function realRunGit(args, opts) {
         : `git ${sub} 连上都没连上：${String(r.error ?? "拿不到退出码")}`;
     return {
       code: -1,
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       stderr: `${String(r.stderr ?? "")}\n${why}`,
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       stdout: String(r.stdout ?? ""),
     };
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return { code: r.status, stderr: String(r.stderr ?? ""), stdout: String(r.stdout ?? "") };
 }
 
@@ -309,6 +312,7 @@ export async function runGitWithRetry(args, ctx) {
     if (!shouldRetryGitFailure(`${result.stdout}\n${result.stderr}`)) {
       break;
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
     const wait = RETRY_BACKOFF_MS[attempt - 2] ?? RETRY_BACKOFF_MS.at(-1) ?? 5000;
     const left = remaining() - wait;
     if (left < RETRY_MIN_ATTEMPT_MS) {

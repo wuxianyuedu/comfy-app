@@ -378,6 +378,7 @@ export function builtinProviderProblems(
         problems.push(`模型名重复（库内全局唯一，大小写不敏感）：${model.name}`);
       }
       modelNames.add(modelKey);
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型已收窄为单一分支，保留字面量比较
       if (model.kind !== "chat" && model.kind !== "image" && model.kind !== "video") {
         problems.push(`模型用途不在白名单：${provider.id}/${model.name}`);
       }

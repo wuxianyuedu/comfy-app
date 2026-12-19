@@ -656,6 +656,7 @@ function resolveTscBin(): {
         cwd,
         encoding: "utf8",
       });
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       return { status: r.status, output: `${r.stdout ?? ""}${r.stderr ?? ""}` };
     };
     return { run: (args) => runIn(ROOT, args), runIn };

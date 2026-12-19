@@ -298,6 +298,7 @@ function stepNames(text: string): Array<string> {
   const out: Array<string> = [];
   for (const m of text.matchAll(GA_STEP_RE)) {
     const raw = m.groups?.name ?? "";
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const line = m[0] ?? "";
     out.push(stepNameValue(line) ?? raw);
   }

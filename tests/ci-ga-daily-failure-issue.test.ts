@@ -581,6 +581,7 @@ describe("main：该写就写", () => {
           );
         }
         if (method === "POST" && path.endsWith("/comments")) {
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
           commentBodies.push(readFields(init?.body, ["body"]).body ?? "");
           return res(200, { id: 9 });
         }
@@ -638,7 +639,7 @@ describe("main：完整日志作为 CNB 附件挂在本单（ISSUE #4408）", ()
         });
       }
       if (method === "PUT") {
-        seen.put = init?.body;
+        seen.put = init.body;
         return res(200, "");
       }
       if (method === "GET" && path.startsWith(`/${SLUG}/-/labels`)) {

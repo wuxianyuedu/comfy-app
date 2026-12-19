@@ -150,6 +150,7 @@ export function useCanvasHydration(deps: UseCanvasHydrationDeps): boolean {
           );
         }
 
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         const baseNodes = proj.nodes ?? [];
         let nextNodes = baseNodes;
         const prod = await fetchProduction(proj.id);
@@ -165,6 +166,7 @@ export function useCanvasHydration(deps: UseCanvasHydrationDeps): boolean {
           /* 顺带取回完成状态：与工坊共读同一份 production.progress（Phase 4b / §7）。 */
           mountRef.current.setProgress(prod ? normalizeProductionProgress(prod.progress) : null);
           mountRef.current.setNodes(nextNodes);
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
           mountRef.current.setEdges(proj.edges ?? []);
           setActive(proj.id);
           setHydrating(false);

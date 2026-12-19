@@ -75,6 +75,7 @@ function openPanel(): void {
 }
 
 function tabLabels(): Array<string> {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return [...document.querySelectorAll("#log-tabs .log-tab")].map((el) => el.textContent ?? "");
 }
 

@@ -33,6 +33,7 @@ function wideObject(keys: number): Record<string, number> {
 }
 
 function bodyText(): string {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return screen.getByTestId("json-viewer-body").textContent ?? "";
 }
 

@@ -125,6 +125,7 @@ export function decideEgressAction({ existing, out }) {
       reason: "取不到「开着的单」列表 ⇒ 不知道该新建还是追加，一次都不写（不重复建单）",
     };
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const hit = existing.find((e) => String(e?.title ?? "").includes(EGRESS_ISSUE_TITLE_KEY));
   return {
     action: "write",

@@ -149,7 +149,9 @@ function defaultRun(cmd, args) {
   const r = spawnSync(cmd, args, { encoding: "utf8", windowsHide: true, timeout: 120_000 });
   return {
     status: r.status,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     stdout: r.stdout === null ? "" : String(r.stdout),
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     stderr: r.stderr === null ? "" : String(r.stderr),
     error: r.error ?? null,
   };

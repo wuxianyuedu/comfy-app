@@ -66,12 +66,12 @@ type SignalGlobal = {
 };
 
 declare global {
-  var __comfyLivenessSignal_v1: SignalGlobal | undefined;
+  var comfyLivenessSignalV1: SignalGlobal | undefined;
 }
 
 /* HMR 单例：与 lifecycle / status 的 `globalThis` 手法同款 —— 模块重载后
  * 订阅者与纪元必须还在（否则一次 HMR 就把「上一拍崩过」这件事忘了）。 */
-const st: SignalGlobal = (globalThis.__comfyLivenessSignal_v1 ??= {});
+const st: SignalGlobal = (globalThis.comfyLivenessSignalV1 ??= {});
 
 /** 记一次进程退出（**只由 exit 事件路径调用**）。
  *

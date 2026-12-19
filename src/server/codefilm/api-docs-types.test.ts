@@ -11,7 +11,7 @@ const read = (name: string) =>
   readFileSync(path.join(process.cwd(), "src", "server", "codefilm", name), "utf8");
 
 describe("API 文档契约", () => {
-  it("three-page-script 的 Plan 及其递归引用类型都已导出（被全局 __CODEFILM_PLAN__ 引用）", () => {
+  it("three-page-script 的 Plan 及其递归引用类型都已导出（被全局 codefilmPlan 引用）", () => {
     const source = read("three-page-script.ts");
     for (const name of ["Plan", "Primitive", "FrameCmd"]) {
       expect(source, `${name} 必须导出`).toMatch(new RegExp(`export type ${name}\\s*=`));

@@ -183,6 +183,7 @@ export function useHistorySelection(args: {
         const detail = await queryClient.fetchQuery(trpc.task.detail.queryOptions({ id: task.id }));
         payloads.push(
           buildReprintPayload({
+            // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
             contracts: contractsQ.contracts ?? null,
             detail,
             mode: detail.type,
@@ -230,6 +231,7 @@ export function useHistorySelection(args: {
       } else {
         failed.push({
           id: task.id,
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
           message: result.detail ?? "未能打开输出目录",
           name: task.workflowName,
         });

@@ -24,10 +24,12 @@ const ENTRY = path.join(ROOT, "scripts/affected-tests/run-affected-tests.mjs");
  * @returns {string[]}
  */
 export function changedPaths({ diff, status }) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const fromDiff = String(diff ?? "")
     .split(/\r?\n/)
     .map((s) => s.trim())
     .filter(Boolean);
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const fromStatus = String(status ?? "")
     .split("\0")
     .map((line) => line.slice(3).trim())
@@ -83,7 +85,9 @@ function main(argv) {
       input: `${files.join("\n")}\n`,
     },
   );
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   process.stdout.write(String(child.stdout ?? ""));
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   process.stderr.write(String(child.stderr ?? ""));
   const code = child.status ?? 2;
   process.stdout.write(

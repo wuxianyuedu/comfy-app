@@ -22,8 +22,8 @@ import { taskRepository, workflowTemplateRepository } from "~/lib/core/repositor
 import { kickQueue } from "~/lib/comfyui/executor-continuation";
 import { hasExecutableWorkflow } from "~/lib/comfyui/execution-shape";
 import { resolveExecutorClaim } from "~/lib/comfyui/executor-mode";
-import { parseModesJson } from "~/lib/workflow/workflow-types";
 import { resolveWorkflowTimeoutMs } from "~/lib/workflow/workflow-timeout";
+import { parseModesJson } from "~/lib/workflow/workflow-types";
 import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 import { resolveEffectiveWorkflowIO } from "~/lib/workflow/workflow-io-effective";
 import { loadSizePresetTable } from "~/lib/media/size-preset-fs.server";
@@ -73,6 +73,7 @@ export async function prepareWorkflowRun(
     return null;
   }
   const modes = parseModesJson(tpl.modes);
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const mode = tpl.defaultMode ?? tpl.taskType ?? modes[0] ?? null;
   /* 生效 IO：App Mode 优先、应用内勾选兜底（#5666）。入队这一跳就与详情 /
    * 执行收口同一口径，避免「预览按 App Mode、运行还按旧 workflowIO」。 */

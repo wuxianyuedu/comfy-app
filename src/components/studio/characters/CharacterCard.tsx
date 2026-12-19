@@ -143,6 +143,7 @@ export const CharacterCard = memo(function CharacterCard({
           >
             {CHARACTER_STATUS_LABELS[character.status] ?? character.status}
           </span>
+          {/* oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据 */}
           {character.qualityScore !== null && character.qualityScore !== undefined ? (
             <span
               className={cn(

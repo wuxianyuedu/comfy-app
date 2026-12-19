@@ -137,6 +137,7 @@ export function readOnDemandRunTitle(io) {
   /* 标题归一成单行：run 标题是展示面，换行 / 制表符落进去只会把同一句读成好几行
    * （与 `ci-mirror-payload.mjs` 的 `normalizeRunTitle` 同一口径，那边有长度预算，
    * 这边只压空白 —— 截断交给 GA 侧那同一把）。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const flat = String(title ?? "")
     .replaceAll(/\p{Cc}+/gu, " ")
     .replaceAll(/\s+/g, " ")
@@ -578,12 +579,13 @@ export function triggerOnDemandLogs(io) {
     return { ok: true, raw: "", reused: false, sn: null, targetSha };
   }
   const r = io.run("cnb", args);
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const raw = `${r.stdout ?? ""}${r.stderr ?? ""}`;
   /* 效应完整转述：平台把 403 / scope 不足写在 stderr，只接 stdout 会念不出理由。 */
-  if (r.stdout?.trim()) {
+  if (r.stdout.trim()) {
     io.log(r.stdout.trimEnd());
   }
-  if (r.stderr?.trim()) {
+  if (r.stderr.trim()) {
     io.log(r.stderr.trimEnd());
   }
   const sn = buildSnFromOutput(raw);

@@ -58,7 +58,9 @@ function sameRecentProjects(prev: Array<RecentProject>, next: Array<RecentProjec
 function toRecentProject(
   project: Pick<CanvasProject, "id" | "name" | "updatedAt" | "nodes" | "edges">,
 ): RecentProject {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const nodeCount = project.nodes?.length ?? 0;
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const edgeCount = project.edges?.length ?? 0;
   return {
     id: project.id,

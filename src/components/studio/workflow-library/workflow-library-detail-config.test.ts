@@ -26,7 +26,7 @@ describe("详情页签集合（#4963 说明页签）", () => {
     expect(keys.indexOf("versions")).toBe(keys.indexOf("source") - 1);
     expect(keys).not.toContain("params");
     expect(DEFAULT_DETAIL_TAB).toBe("canvas");
-    expect(DETAIL_TABS[0]?.label).toBe("编辑对外参数");
+    expect(DETAIL_TABS[0].label).toBe("编辑对外参数");
   });
 
   it("App Mode 不再是独立页签（#5666）：没有 appMode 项，IO 预览紧跟参考图装载、在画布之前", () => {

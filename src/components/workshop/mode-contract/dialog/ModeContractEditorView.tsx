@@ -232,9 +232,10 @@ function ModeContractDraftPanel({
           )}
         </div>
       </section>
+
       <ContractSection>
         {/* 口径说明：回答「这套规则怎么理解」，不是「这一步填什么」——
-              因此默认收起，不占正文最靠上的位置（用户要看时一次展开看全）。 */}
+            因此默认收起，不占正文最靠上的位置（用户要看时一次展开看全）。 */}
         <Disclosure
           className="text-ink-muted hover:text-ink text-xs"
           marker="chevron"
@@ -275,16 +276,17 @@ function ModeContractDraftPanel({
             ))}
           </div>
           {selectedInputs.length > 0 && (
-            <div aria-label="批量输入口操作" className="mt-2 flex flex-wrap gap-2" role="group">
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="text-ink-muted text-2xs">已选 {selectedInputs.length} 个输入口</span>
               <Button
-                aria-label={`批量设为必备 ${selectedInputs.length} 个输入口`}
+                aria-label={`批量设为必填 ${selectedInputs.length} 个输入口`}
                 onClick={() => {
                   controller.setInputsRequired(selectedInputs, true);
                 }}
                 size="sm"
                 variant="outline"
               >
-                设为必备
+                批量必填
               </Button>
               <Button
                 aria-label={`批量设为可选 ${selectedInputs.length} 个输入口`}
@@ -294,7 +296,7 @@ function ModeContractDraftPanel({
                 size="sm"
                 variant="outline"
               >
-                设为可选
+                批量可选
               </Button>
               <Button
                 aria-label={`批量移除 ${selectedInputs.length} 个输入口`}
@@ -343,7 +345,7 @@ function ModeContractDraftPanel({
       </ContractSection>
 
       {/* 输出类别不再是契约的一格（ISSUE #4072）：模式本身已按类别区分
-            （左栏就按类别分组），再让用户为每个模式挑一次是重复选择。 */}
+          （左栏就按类别分组），再让用户为每个模式挑一次是重复选择。 */}
       <ContractSection>
         {!draft.inputs.includes("prompt") && (
           <p className="bg-warning/10 text-warning-strong rounded-lg px-3 py-2 text-xs">
@@ -359,8 +361,8 @@ function ModeContractDraftPanel({
 
         <div className="flex flex-wrap items-center gap-2">
           {/* 契约有两层，各存在一处（ISSUE #3625）：本机覆盖跟着这台机器走、项目默认
-                入库跟代码走（运行期只读不写，ISSUE #5001）。徽标说清「数据落在哪儿」，
-                迁移时才不会只搬走一半。 */}
+              入库跟代码走（运行期只读不写，ISSUE #5001）。徽标说清「数据落在哪儿」，
+              迁移时才不会只搬走一半。 */}
           <DataLocationBadge id="mode-contract-local" />
           <DataLocationBadge id="mode-contract-project" />
         </div>

@@ -46,6 +46,7 @@ function parseArgs(argv) {
     const a = argv[i];
     /* `noUncheckedIndexedAccess` 之下按下标取到的是 `string | undefined`；
      * `i < argv.length` 已保证这一格有值，守卫只把这件事写给类型检查器看。 */
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     if (a === undefined) {
       continue;
     }
@@ -135,6 +136,7 @@ if (process.env[SKIP_SCHEMA_SYNC_ENV] === "1") {
   const schema = spawnSchemaSync(root);
   if (!schema.started) {
     process.stdout.write(
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       `[dev.mjs] ⚠ 无法后台核对数据库结构（${schema.reason ?? "原因未知"}）——` +
         "必要时手动跑：pnpm db:push\n",
     );

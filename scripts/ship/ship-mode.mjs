@@ -98,6 +98,7 @@ export function makeStdinConfirm(io = {}) {
           settle(v);
         };
         rl.question(`${head} —— 执行吗？[y/N] `, (a) => {
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
           once(a ?? null);
         });
         rl.once("close", () => {
@@ -230,7 +231,7 @@ export async function runFinalStages(ctx) {
    * 更不是绿）。confirm 模式下人拒了合并 ⇒ 这一格整体跳过（`mergeDeclined`）。 */
   if (opt.closeIssue && !mergeDeclined) {
     let closeAuthorized = true;
-    if (modeConfirm && landed?.verified === true) {
+    if (modeConfirm && landed.verified === true) {
       closeAuthorized = await confirmStep("关单", landed.title || `落地行点名的号（pr=${number}）`);
       if (!closeAuthorized) {
         confirmSkipped.push("关单（--close-issue）");
@@ -244,7 +245,7 @@ export async function runFinalStages(ctx) {
       /* 本轮合并已验真时，`--as-merged` 不参与判决（那一条比"人点名的某条 PR"更强）。
        * 这一句是**读数**、不改退码，但它必须出现：缺了它，下一行念的「依据：本轮落地
        * 那一行点名的」会让人以为旗标被吃掉了。 */
-      if (opt.asMerged !== null && landed?.verified === true) {
+      if (opt.asMerged !== null && landed.verified === true) {
         log(
           `[ship] --as-merged ${opt.asMerged} 这一跳**不参与判决**：本轮合并已验真` +
             "（比一条点名的 PR 更强的证明）⇒ 号仍从落地那一行的标题本体取。",

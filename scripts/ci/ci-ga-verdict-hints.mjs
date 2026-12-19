@@ -53,6 +53,7 @@ export function unrecognizedTerminalLines(status, mergeSha, why = {}) {
      * 在字面上分开，退码一个字不改（仍是 2，fail-closed 拦合）。 */
     "[ga-readout] 结论：exit 2 —— 本跑那一笔**绿红未知**（认不出归属，且本跑 sha 一个都没读到；不是本跑判红）",
     `[ga-readout]   回调 build=${status.sn || "(未标)"} · state=${status.state || "(空)"} · ` +
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       `绑 sha=${short(String(status.sha ?? ""))} · 本跑 sha=${short(String(mergeSha ?? ""))}`,
     "[ga-readout] 成因：这一笔回调**已经是终态**，而本跑的预合并 sha 三个来源全空",
     "  （`--sha` / `CNB_PULL_REQUEST_MERGE_SHA` / 应答信封顶层 `sha`）⇒ 归属判据没有",
@@ -86,13 +87,15 @@ export function unrecognizedTerminalLines(status, mergeSha, why = {}) {
 export function notOursLines(status, mergeSha) {
   /** @param {string} v 原值 @returns {string} 前 8 位（空串明写未标） */
   const short = (v) => (v === "" ? "(未标)" : v.slice(0, 8));
-  const seen = Array.isArray(status?.others) ? status.others : [];
+  const seen = Array.isArray(status.others) ? status.others : [];
   const lines = [
     `[ga-readout] 结论：exit 2 —— 没判过本跑的结论（平台上那 ${seen.length} 笔回调都不是本跑的）`,
   ];
   for (const other of seen) {
     lines.push(
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       `[ga-readout]   回调 build=${other.sn || "(未标)"} · 绑 sha=${short(String(other.sha ?? ""))} · ` +
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         `state=${other.state || "(空)"} ⇒ 与本跑 sha=${short(String(mergeSha ?? ""))} 不同源，不入账`,
     );
   }
@@ -131,6 +134,7 @@ export function unverifiedLines(status, mergeSha, why = /** @type {Why} */ ({}))
   return [
     "[ga-readout] 结论：exit 2 —— 本跑那一笔**绿红未知**（认不出归属：读不出来 ≠ 它是本跑的，不是本跑判红）",
     `[ga-readout]   回调 build=${status.sn || "(未标)"} · state=${status.state || "(空)"} · ` +
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       `绑 sha=${short(String(status.sha ?? ""))} · 本跑 sha=${short(String(mergeSha ?? ""))}`,
     "[ga-readout] 归属链没给出这一笔的记录：定向查 `build get-build-logs --sn <构建号>`、",
     "  按本跑 sha 定向枚举（`--sha <预合并 sha>`）与翻页 `--event api_trigger_ga_verdict`",
@@ -215,6 +219,7 @@ export function ownersDeniedLines(status, mergeSha, why = /** @type {Why} */ ({}
   return [
     "[ga-readout] 结论：exit 2 —— 本跑那一笔**绿红未知**（认不出归属：读不出来 ≠ 它是本跑的，不是本跑判红）",
     `[ga-readout]   回调 build=${status.sn || "(未标)"} · state=${status.state || "(空)"} · ` +
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       `绑 sha=${short(String(status.sha ?? ""))} · 本跑 sha=${short(String(mergeSha ?? ""))}`,
     "[ga-readout] 归属链那条列表路读不出来：PR 档令牌没有 `repo-cnb-history:r`（#3491），",
     "  而这一枚在 PR 事件上**没有开关可改**（#2551）—— 所以「补读权」不是下一动作；",
@@ -250,6 +255,7 @@ export function ownersDeniedLines(status, mergeSha, why = /** @type {Why} */ ({}
  * @returns {string} 构建号；认不出时空串
  */
 export function buildNo(status) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   return String(status?.callbackSn ?? "").trim() || String(status?.sn ?? "").trim();
 }
 
@@ -274,6 +280,7 @@ export function absentLines(status, mergeSha, why = /** @type {Why} */ ({})) {
   return [
     "[ga-readout] 结论：exit 2 —— 本跑那一笔**绿红未知**（认不出归属：读不出来 ≠ 它是本跑的，不是本跑判红）",
     `[ga-readout]   回调 build=${sn || "(未标)"} · state=${status.state || "(空)"} · ` +
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       `绑 sha=${short(String(status.sha ?? ""))} · 本跑 sha=${short(String(mergeSha ?? ""))}`,
     "[ga-readout] 成因：**这一格没有 `cnb` CLI**（spawn 层 ENOENT）—— 不是令牌、不是端点、",
     "  也不是读权：归属链与开跑前取证都经 `makeRunner()` 在 PATH 上找 `cnb`，找不到就一条请求",
@@ -327,6 +334,7 @@ export function ownerShaMissingLines(status, mergeSha) {
   return [
     "[ga-readout] 结论：exit 2 —— 这一笔回调**认得出是本跑的**，但它绑的 sha 读不到",
     `[ga-readout]   回调 build=${status.sn || "(未标)"} · state=${status.state || "(空)"} · ` +
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       `绑 sha=${short(String(status.sha ?? ""))} · 本跑 sha=${short(String(mergeSha ?? ""))}`,
     "[ga-readout] 归属链回了一条记录、自报的 PR 号就是本跑（`belongsToOtherRun` 已认下），",
     "  可那条记录里**没有 sha 字段** —— 少的是一枚能对上号的证据，不是「来路不明」。",
@@ -360,17 +368,19 @@ export function ownerShaMissingLines(status, mergeSha) {
 export function otherRunLines(status, mergeSha, others = []) {
   /** @param {string} v 原值 @returns {string} 前 8 位（空串明写未标） */
   const short = (v) => (v === "" ? "(未标)" : v.slice(0, 8));
-  const seen = (Array.isArray(others) ? others : [])
-    .slice(0, 3)
-    .map(
-      (item) =>
-        `  · build ${String(item?.sn ?? "").trim() || "(未标)"} · ` +
-        `自报 pr=${String(item?.pr ?? "").trim() || "(未标)"} · ` +
-        `绑 sha=${short(String(item?.sha ?? ""))} · state=${String(item?.state ?? "").trim() || "(空)"}`,
-    );
+  const seen = (Array.isArray(others) ? others : []).slice(0, 3).map(
+    (item) =>
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
+      `  · build ${String(item?.sn ?? "").trim() || "(未标)"} · ` +
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
+      `自报 pr=${String(item?.pr ?? "").trim() || "(未标)"} · ` +
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
+      `绑 sha=${short(String(item?.sha ?? ""))} · state=${String(item?.state ?? "").trim() || "(空)"}`,
+  );
   return [
     "[ga-readout] 结论：exit 2 —— 平台上那一笔回调**是本 PR 的、但不是本跑的**",
     `[ga-readout]   回调 build=${status.sn || "(未标)"} · state=${status.state || "(空)"} · ` +
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       `绑 sha=${short(String(status.sha ?? ""))} · 本跑 sha=${short(String(mergeSha ?? ""))}`,
     ...(seen.length > 0 ? ["[ga-readout]   认得出不属于本跑的那几笔："] : []),
     ...seen,
@@ -419,6 +429,7 @@ export function makeRunWindowObserver({ json = false, log }) {
   let announced = false;
   return (status, runStartMs) => {
     /* 归属由「本跑期间出现」证明 ⇒ 说一次（ISSUE #6627）。 */
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     if (status?.emerged === true && !announced && !json) {
       announced = true;
       log(
@@ -426,6 +437,7 @@ export function makeRunWindowObserver({ json = false, log }) {
           "（那条 context 只由本跑的回调写；出现时机即在手的证据，ISSUE #6627）",
       );
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     const stale = status?.stale;
     if (stale === null || stale === undefined || warned) {
       return;

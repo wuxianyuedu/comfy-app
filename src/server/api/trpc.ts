@@ -36,6 +36,7 @@ export const createTRPCContext = async (opts: { headers: Headers }) => {
   });
 
   let user: TRPCUser | null = null;
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   if (session?.user?.email !== undefined && session.user.email !== "") {
     let dbUser = await userRepository.findByEmail(session.user.email);
     dbUser ??= await userRepository.createUser({
@@ -114,12 +115,12 @@ type SlowBucket = { at: number; count: number };
 
 /* 聚合窗口挂在 globalThis（HMR 重载后仍连续）：经环境声明拿 typed 键，不再断言。 */
 declare global {
-  var __trpcSlowQueryBuckets_v1: Map<string, SlowBucket> | undefined;
+  var trpcSlowQueryBucketsV1: Map<string, SlowBucket> | undefined;
 }
 
 const buckets = (() => {
-  globalThis.__trpcSlowQueryBuckets_v1 ??= new Map<string, SlowBucket>();
-  return globalThis.__trpcSlowQueryBuckets_v1;
+  globalThis.trpcSlowQueryBucketsV1 ??= new Map<string, SlowBucket>();
+  return globalThis.trpcSlowQueryBucketsV1;
 })();
 
 /** 记录一次慢查询；返回需要在面板写的行（不写时返回 null）。 */

@@ -82,6 +82,7 @@ function runReadout(fixture: Fixture, overrides: Record<string, string>): string
     env,
   });
   expect(res.status).toBe(1);
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const stdout = String(res.stdout ?? "");
   /* 转发本身也是判据的一部分：读数是加法，不许把子进程的输出吞掉。 */
   expect(stdout).toContain("error TS9999");

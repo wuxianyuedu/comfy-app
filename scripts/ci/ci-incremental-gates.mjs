@@ -399,6 +399,7 @@ const { matchesAny } = createRequire(import.meta.url)("../affected-tests/vitest-
  *   找不到 = 这条判据**没有**收窄面（那是不许收窄的形态：全仓不变量 / 前提类）
  */
 export function narrowingEntryForScript(script) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const s = String(script ?? "").replaceAll("\\", "/");
   if (s === "") {
     return null;
@@ -419,6 +420,7 @@ export function narrowingEntryForScript(script) {
  * @returns {boolean} true = 碰到了（照跑）；false = 没碰到（可按面跳过）
  */
 export function faceTouched(entry, files) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const globs = entry?.globs ?? [];
   /* 没有面 ⇒ 不许收窄（宁可多跑）：全仓不变量与前提类都在这一档里。 */
   if (globs.length === 0) {
@@ -434,6 +436,7 @@ export function faceTouched(entry, files) {
 /* 「是不是被直接执行」按 Node 自己的口径判 —— 这条踩过（ISSUE #1961 最后一格：
  * `file://${path.resolve(...)}` 在 Windows 上恒不相等，main() 一次都不跑、进程退 0）。
  * 用 argv[1] 与当前文件的 realpath 比较，平台无关。 */
+// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
   // `process.exitCode` 而不是 `process.exit`：后者会截断尚未 flush 的 stdout（`no-process-exit`）。
   process.exitCode = main();

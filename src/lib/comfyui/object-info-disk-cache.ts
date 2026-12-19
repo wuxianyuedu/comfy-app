@@ -75,16 +75,16 @@ export type ObjectInfoCacheSnapshot = {
 };
 
 /** 编译期基线（进程内只读一份）与本机缓存（write-behind）的合并镜像。 */
-let _mirror: ObjectInfoCacheFile | undefined;
-/** 基线 meta（与 `_mirror` 同批从基线文件读出）。 */
-let _baselineMeta: ObjectInfoBaselineMeta = { comfyuiVersion: null, generatedAt: 0 };
+let cacheMirror: ObjectInfoCacheFile | undefined;
+/** 基线 meta（与 `cacheMirror` 同批从基线文件读出）。 */
+let baselineMeta: ObjectInfoBaselineMeta = { comfyuiVersion: null, generatedAt: 0 };
 /** 基线原始条目（含每类 `at`）：查看界面据此判定生效定义来自哪一层。 */
-let _baselineClasses: Record<string, CachedClassEntry> = {};
+let baselineClasses: Record<string, CachedClassEntry> = {};
 /** 两层读取的单例：persist / read 共用同一次磁盘装载，消除冷启动竞态。 */
-let _ready: Promise<ObjectInfoCacheFile> | null = null;
+let readyPromise: Promise<ObjectInfoCacheFile> | null = null;
 /** 本机新增 / 刷新的条目：flush 只写这一份，基线条目不会被打回文件。 */
-let _local: Record<string, CachedClassEntry> | undefined;
-let _flushTimer: ReturnType<typeof setTimeout> | undefined;
+let localClasses: Record<string, CachedClassEntry> | undefined;
+let flushTimer: ReturnType<typeof setTimeout> | undefined;
 
 const dataFile = (): string =>
   path.join(
@@ -161,15 +161,15 @@ async function readBaselineMeta(): Promise<ObjectInfoBaselineMeta> {
 
 /** 两层一次读完（单例）：基线打底、本机条目按 `at` 盖过；合并结果进程内缓存。 */
 async function ready(): Promise<ObjectInfoCacheFile> {
-  _ready ??= (async () => {
+  readyPromise ??= (async () => {
     const [baseline, localFile, meta] = await Promise.all([
       readFileOr(baselineFile()),
       readFileOr(dataFile()),
       readBaselineMeta(),
     ]);
-    _baselineMeta = meta;
-    _baselineClasses = baseline.classes;
-    _local = localFile.classes;
+    baselineMeta = meta;
+    baselineClasses = baseline.classes;
+    localClasses = localFile.classes;
     const merged: Record<string, CachedClassEntry> = { ...baseline.classes };
     for (const [name, entry] of Object.entries(localFile.classes)) {
       const base = merged[name];
@@ -177,21 +177,21 @@ async function ready(): Promise<ObjectInfoCacheFile> {
         merged[name] = entry;
       }
     }
-    _mirror = { classes: merged };
-    return _mirror;
+    cacheMirror = { classes: merged };
+    return cacheMirror;
   })();
-  return _ready;
+  return readyPromise;
 }
 
 /** write-behind：2s 防抖合并写**本机缓存**（基线只读，不回写）；失败走
  *  `fireAndForget` 的明确通道 —— 缓存写失败不反噬派值链。 */
 function scheduleFlush(): void {
-  if (_flushTimer !== undefined) {
+  if (flushTimer !== undefined) {
     return;
   }
-  _flushTimer = setTimeout(() => {
-    _flushTimer = undefined;
-    const snapshot = _local;
+  flushTimer = setTimeout(() => {
+    flushTimer = undefined;
+    const snapshot = localClasses;
     if (!snapshot) {
       return;
     }
@@ -205,7 +205,8 @@ function scheduleFlush(): void {
     );
   }, 2000);
   /* Node 下 unref 掉，不让未决的防抖定时器拖住进程退出。 */
-  _flushTimer.unref?.();
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
+  flushTimer.unref?.();
 }
 
 /** 在线拉到节点定义后记入本机缓存（write-behind 刷新，见文件头「定期拉取更新」）。
@@ -216,8 +217,8 @@ export function persistObjectInfoClasses(defs: ObjectInfo): void {
    * 合并进装载结果 —— 不覆盖抹掉磁盘上本进程未见过的条目。 */
   fireAndForget(
     ready().then((mirror) => {
-      const local = _local ?? {};
-      _local = local;
+      const local = localClasses ?? {};
+      localClasses = local;
       for (const [name, def] of Object.entries(defs)) {
         const prev = mirror.classes[name];
         if (prev && prev.at >= at) {
@@ -288,7 +289,7 @@ function countComboFields(def: ObjectInfoClassDef): number {
 export async function getObjectInfoCacheSnapshot(): Promise<ObjectInfoCacheSnapshot> {
   const mirror = await ready();
   let localUpdatedAt = 0;
-  for (const entry of Object.values(_local ?? {})) {
+  for (const entry of Object.values(localClasses ?? {})) {
     if (entry.at > localUpdatedAt) {
       localUpdatedAt = entry.at;
     }
@@ -297,8 +298,8 @@ export async function getObjectInfoCacheSnapshot(): Promise<ObjectInfoCacheSnaps
     .map(([name, entry]) => {
       /* 生效来源：本地条目存在且新鲜度不低于基线 ⇒ local；否则 baseline。
        * 与 ready() 里「`at` 大者胜」的合并口径逐字一致。 */
-      const localEntry = _local?.[name];
-      const baseEntry = _baselineClasses[name];
+      const localEntry = localClasses?.[name];
+      const baseEntry = baselineClasses[name];
       const source: ObjectInfoClassView["source"] =
         localEntry !== undefined && (baseEntry === undefined || localEntry.at >= baseEntry.at)
           ? "local"
@@ -315,10 +316,10 @@ export async function getObjectInfoCacheSnapshot(): Promise<ObjectInfoCacheSnaps
     .sort((left, right) => compareText(left.name, right.name));
   return {
     baseline: {
-      classCount: Object.keys(_baselineClasses).length,
-      meta: { ..._baselineMeta },
+      classCount: Object.keys(baselineClasses).length,
+      meta: { ...baselineMeta },
     },
-    local: { classCount: Object.keys(_local ?? {}).length, updatedAt: localUpdatedAt },
+    local: { classCount: Object.keys(localClasses ?? {}).length, updatedAt: localUpdatedAt },
     merged: { classCount: Object.keys(mirror.classes).length },
     classes,
   };

@@ -15,6 +15,8 @@ import {
   type WorkflowDetailTemplateRow,
 } from "./workflow-detail-model";
 import { asRawWorkflow, asRecord, extractPositions, toStringValue } from "~/lib/comfyui/raw";
+
+const META_KEY = "_meta";
 import { parseModesJson } from "~/lib/workflow/workflow-types";
 import type { IOParamSlot } from "~/lib/workflow/workflow-io-types";
 import { resolveEffectiveWorkflowIO } from "~/lib/workflow/workflow-io-effective";
@@ -154,7 +156,7 @@ export async function buildWorkflowDetailJson(input: {
       id: nodeId,
       class_type: classType,
       /* `_meta` 是 ComfyUI 导出格式里的字段名（下划线是上游形状，改不了）。 */
-      title: resolvedTitle ?? n._meta?.title ?? (isUuidClass ? "" : classType),
+      title: resolvedTitle ?? n[META_KEY]?.title ?? (isUuidClass ? "" : classType),
       is_subgraph: isUuidClass,
       raw_inputs: rawInputsById[nodeId] ?? [],
       /* 该节点的 ComfyUI 精确外框尺寸（[w, h]）。rawJson 里没有该节点时为

@@ -21,7 +21,9 @@ export const REGISTRY_HOSTS = Object.freeze(["registry.npmmirror.com", "registry
 export function dnsRow({ host, addresses }) {
   return {
     host,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     families: [...new Set((addresses ?? []).map((a) => a.family))].sort(),
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     addresses: (addresses ?? []).map((a) => a.address),
   };
 }

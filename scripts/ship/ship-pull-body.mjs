@@ -71,6 +71,7 @@ export function prBodyPlanLines(slug) {
  *   `total` 是逐行明细一共有几条（不含总计数行），`listed + omitted === total` 恒成立
  */
 export function capDiffstat(diffstat, sampleMax = DIFFSTAT_SAMPLE_MAX) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const lines = String(diffstat ?? "")
     .split(/\r?\n/)
     .filter((l) => l.trim() !== "");

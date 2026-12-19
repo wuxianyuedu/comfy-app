@@ -72,14 +72,14 @@ type EventLoopWatchState = {
 /** 取（或建）这份跨模块实例存活的观测状态。 */
 function watchState(): EventLoopWatchState {
   const store = globalThis as typeof globalThis & {
-    __comfyAppEventLoopWatch?: EventLoopWatchState;
+    comfyAppEventLoopWatch?: EventLoopWatchState;
   };
-  const existing = store.__comfyAppEventLoopWatch;
+  const existing = store.comfyAppEventLoopWatch;
   if (existing !== undefined) {
     return existing;
   }
   const fresh: EventLoopWatchState = { timer: null, lastBeatAt: null, blocks: [] };
-  store.__comfyAppEventLoopWatch = fresh;
+  store.comfyAppEventLoopWatch = fresh;
   return fresh;
 }
 
@@ -128,6 +128,7 @@ export function startEventLoopWatch(): void {
     eventLoopBeat(Date.now());
   }, EVENT_LOOP_WATCH_INTERVAL_MS);
   /* 不持有事件循环：观测器自己不该阻止进程退出（回收路径不因它多等一拍）。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   state.timer.unref?.();
   logger.info(
     `[event-loop] 阻塞观测已启动（间隔 ${EVENT_LOOP_WATCH_INTERVAL_MS}ms，阈值 ${EVENT_LOOP_BLOCK_REPORT_MS}ms）`,

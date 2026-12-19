@@ -36,6 +36,7 @@ export function useSchemaSyncPush(): {
     } catch {
       /* 网络层失败同理：下一次轮询（2s）会把真实状态带回来。 */
     } finally {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
       if (!stoppedRef.current) {
         setPushing(false);
       }

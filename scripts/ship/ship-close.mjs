@@ -55,6 +55,7 @@ import { cnbData } from "../platform/cnb-fields.mjs";
 export function issueNumbersFromText(text) {
   /** @type {number[]} */
   const out = [];
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   for (const m of String(text ?? "").matchAll(/#\s?(?<issue>\d{2,})/g)) {
     out.push(Number(m.groups?.issue));
   }
@@ -91,6 +92,7 @@ export function claimNumbersFromTitle(text) {
    * 多号标题静默跳过。仍然**必须带 `#`**：括号里的裸数字（`(#2648)` 那种被平台
    * 拼上来的 PR 号、正文引用）不算认领 —— 收窄语义一字未动，放宽的只是
    * 「一个括号里的号数」与分隔符（空格 / 全半角逗号顿号都认）。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   for (const m of String(text ?? "").matchAll(/[(（]\s*(?<claim>[#\s\d，,]+)[)）]/g)) {
     for (const n of String(m.groups?.claim ?? "").matchAll(/#\s?(?<issue>\d{2,})/g)) {
       out.push(Number(n.groups?.issue));
@@ -128,7 +130,9 @@ export function referencedNotClaimed(text) {
  * @returns {string} 标题本体
  */
 export function pullTitleBody(title, prNumber) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const t = String(title ?? "");
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const n = String(prNumber ?? "");
   if (!/^\d+$/.test(n)) {
     return t;
@@ -309,6 +313,69 @@ export function decideCloseIssue({
 }
 
 /**
+ * 记录一条 `is_merged` 缺键的 closed PR 标题里点名的目标单子（读数缺，不是「没证明」）。
+ *
+ * @param {string} body PR 标题本体
+ * @param {number} prNumber PR 号
+ * @param {Set<number>} want 目标单号集合
+ * @param {Map<number, {prNumber: number}>} unknown 缺键记录
+ */
+function collectUnknownClaims(body, prNumber, want, unknown) {
+  for (const n of claimNumbersFromTitle(body)) {
+    if (want.has(n) && !unknown.has(n)) {
+      unknown.set(n, { prNumber });
+    }
+  }
+}
+
+/**
+ * 记录一条已合并 PR 标题里点名的目标单子作为落地证明。
+ *
+ * @param {string} body PR 标题本体
+ * @param {number} prNumber PR 号
+ * @param {Set<number>} want 目标单号集合
+ * @param {Map<number, {prNumber: number, title: string}>} proofs 落地证明
+ */
+function collectMergedProofs(body, prNumber, want, proofs) {
+  for (const n of claimNumbersFromTitle(body)) {
+    if (want.has(n) && !proofs.has(n)) {
+      proofs.set(n, { prNumber, title: body });
+    }
+  }
+}
+
+/**
+ * 扫一条 closed PR；返回是否应计入 scanned（`is_merged === true`）。
+ *
+ * @param {Record<string, unknown> | null | undefined} item closed 列表里的一条
+ * @param {Set<number>} want 目标单号集合
+ * @param {Map<number, {prNumber: number}>} unknown 缺键记录
+ * @param {Map<number, {prNumber: number, title: string}>} proofs 落地证明
+ * @returns {boolean} 是否已合并（计入 scanned）
+ */
+function scanClosedPull(item, want, unknown, proofs) {
+  if (item === null || item === undefined) {
+    return false;
+  }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
+  if (item?.is_merged !== true) {
+    /* 标题点名了目标单子而 `is_merged` 缺键 ⇒ 证明读数缺，不是「没证明」。
+     * 缺键不按 false 处理：记下来，由关单那一格按读数缺失念并给独立退码。 */
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
+    if (typeof item?.is_merged !== "boolean") {
+      const prNumber = Number(item.number ?? 0);
+      const itemBody = pullTitleBody(String(item.title ?? ""), prNumber);
+      collectUnknownClaims(itemBody, prNumber, want, unknown);
+    }
+    return false;
+  }
+  const number = Number(item.number ?? 0);
+  const body = pullTitleBody(String(item.title ?? ""), number);
+  collectMergedProofs(body, number, want, proofs);
+  return true;
+}
+
+/**
  * 「这张单是不是随某条**已合并**的 PR 落过地」—— 问平台，不问人（ISSUE #2199）。
  *
  * 两个坑都在这份读数的形状里：
@@ -368,27 +435,8 @@ export function findMergedPullProofs(ctx) {
       break;
     }
     for (const item of list) {
-      if (item?.is_merged !== true) {
-        /* ISSUE #3059：标题点名了目标单子而 `is_merged` 缺键 ⇒ 证明读数缺，不是「没证明」。
-         * 缺键不按 false 处理：记下来，由关单那一格按读数缺失念并给独立退码。 */
-        if (typeof item?.is_merged !== "boolean") {
-          const prNumber = Number(item.number ?? 0);
-          const itemBody = pullTitleBody(String(item.title ?? ""), prNumber);
-          for (const n of claimNumbersFromTitle(itemBody)) {
-            if (want.has(n) && !unknown.has(n)) {
-              unknown.set(n, { prNumber });
-            }
-          }
-        }
-        continue;
-      }
-      scanned += 1;
-      const number = Number(item.number ?? 0);
-      const body = pullTitleBody(String(item.title ?? ""), number);
-      for (const n of claimNumbersFromTitle(body)) {
-        if (want.has(n) && !proofs.has(n)) {
-          proofs.set(n, { prNumber: number, title: body });
-        }
+      if (scanClosedPull(item, want, unknown, proofs)) {
+        scanned += 1;
       }
     }
     if (list.length < pageSize) {

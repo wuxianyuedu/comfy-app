@@ -88,6 +88,7 @@ export async function copyLocalWorkflowToOnline(input: {
       const snapshot = await workflowTemplateRepository.createImported({
         userId,
         name: `${twin.name}（覆盖前快照 ${stamp}）`,
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         taskType: twin.taskType ?? existing.taskType,
         rawJson: twin.rawJson,
         positions: twin.positions,

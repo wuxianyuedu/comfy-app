@@ -260,10 +260,10 @@ type MessageCenterListeners = {
 
 declare global {
   /* SAFETY: 全局单例键只由本模块读写；类型随本文件唯一声明。 */
-  var __comfyappMessageCenterListeners__: MessageCenterListeners | undefined;
+  var comfyappMessageCenterListeners: MessageCenterListeners | undefined;
 }
 
-const listeners = (globalThis.__comfyappMessageCenterListeners__ ??= {});
+const listeners = (globalThis.comfyappMessageCenterListeners ??= {});
 
 listeners.unsubscribePersist?.();
 listeners.unsubscribePersist = useMessageCenterStore.subscribe((state, prev) => {

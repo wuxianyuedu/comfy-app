@@ -12,7 +12,7 @@ import {
   workflowTemplateRepository,
   workflowTemplateVersionRepository,
 } from "~/lib/core/repository";
-import { parseWorkflowContent, reimportFromSource } from "~/lib/comfyui/importSource";
+import { parseWorkflowContent, reimportFromSource } from "~/lib/comfyui/import-source";
 import { invalidateWorkflowDetailCache } from "~/lib/comfyui/workflow-detail";
 import { remapForUpdate } from "~/lib/workflow/workflow-update-remap";
 import { WORKFLOW_VERSION_LIMIT } from "~/lib/workflow/workflow-version";

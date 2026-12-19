@@ -136,6 +136,7 @@ export function buildDialogueMixArgs(opts: {
     args.push("-i", track.file);
   }
   const hasBgm = bgm !== undefined && bgm !== "";
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   if (hasBgm && bgm !== undefined) {
     args.push("-i", bgm);
   }

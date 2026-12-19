@@ -295,7 +295,6 @@
 import fs from "node:fs";
 import process from "node:process";
 import path from "node:path";
-
 import { resolveGitDir } from "../lib/git-dir.mjs";
 /* 旗标解析在 `ship-args.mjs`：它跟着「命令行长什么样」动，而 `ship-core` 跟着「外部执行者的
  * 读数形状」动（ISSUE #2491 把这一层拆出去的那条理由写在文件头）。 */
@@ -480,7 +479,7 @@ async function runFlow(deps, tmpFiles) {
    * @param {{stdout:string,stderr?:string}} r 执行结果
    */
   const relay = (r) => {
-    if (r.stdout?.trim()) {
+    if (r.stdout.trim()) {
       log(r.stdout.trimEnd());
     }
     if (r.stderr?.trim()) {
@@ -630,6 +629,7 @@ async function runFlow(deps, tmpFiles) {
     slug = pf.slug;
     /* 落地验真的碎片面 = 本分支带进来的那几份（#3714）：工作区在途的下一件差事
      * 的碎片不属于这次合并的证据，混进去会把下一次合并误判成「没验真」。 */
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const mergeFrags = landableFrags ?? frags;
     /* 「走到哪了」第一格（ISSUE #3083）：阶段名 + 关键身份。进度与退码是两套信息 ——
      * 这一行说「预检走完了」，结论那行才说「结果是什么」。 */
@@ -892,6 +892,7 @@ async function runFlow(deps, tmpFiles) {
   }
 }
 
+// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
   /* CLI 是唯一把真实落点交进来的入口；编排层被 import 调用时默认不落盘。 */
   main({ shipResultResolve: resolveGitDir }).then((code) => process.exit(code));

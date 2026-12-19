@@ -470,6 +470,7 @@ export async function main(io = {}) {
    * （对「几 MB 单行」的重正则是平方级，重复抹一遍只多花一倍时间、抓不到新形状）。 */
   let attachment = null;
   if (!dryRun && reading?.ok === true) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const attachText = String(reading.rawText ?? reading.text ?? "");
     if (attachText.trim() !== "") {
       const up = await uploadCnbTextFile({

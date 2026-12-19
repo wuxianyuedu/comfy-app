@@ -109,8 +109,10 @@ export function augmentReferenceImageLoadersRaw(
 
   for (const ov of overrides) {
     if (
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
       !ov ||
       typeof ov.nodeId !== "string" ||
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       ov.name === undefined ||
       !isFilenameValue(ov.value)
     ) {
@@ -216,8 +218,10 @@ export function augmentReferenceImageLoadersApi(
 
   for (const ov of overrides) {
     if (
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
       !ov ||
       typeof ov.nodeId !== "string" ||
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       ov.name === undefined ||
       !isFilenameValue(ov.value)
     ) {

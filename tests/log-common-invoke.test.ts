@@ -72,6 +72,7 @@ function runHarness(host: string): Record<string, string> {
     timeout: 180_000,
     env: { ...process.env, JUDGE_ROOT: dir, JUDGE_LOG_COMMON: LOG_COMMON },
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
   const codes: Record<string, string> = {};
   for (const line of out.split(/\r?\n/)) {
@@ -81,8 +82,8 @@ function runHarness(host: string): Record<string, string> {
       codes[codeKey] = m?.groups?.msg ?? "";
     }
   }
-  codes.__status = String(r.status);
-  codes.__out = out;
+  codes.status = String(r.status);
+  codes.output = out;
   return codes;
 }
 
@@ -130,7 +131,7 @@ describe.skipIf(!hasPs)("Invoke-Logged 真跑（三态跨宿主同形）", () =>
   for (const host of hosts) {
     it(`${host}：成功给 0、真失败给真码、命令起不来给 127 而不是上一次的 0`, () => {
       const c = runHarness(host);
-      const out = c.__out ?? "";
+      const out = c.output ?? "";
       expect(c.success, `成功的调用应记 0（输出：\n${out}）`).toBe("0");
       // 决定性那条：陈旧值是 0，读回 0 就等于「没跑起来 = 通过」
       expect(

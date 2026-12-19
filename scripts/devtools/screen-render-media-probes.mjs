@@ -67,6 +67,7 @@ export function probeForcedColors() {
   const regionOf = (el) => api.regionOf(el.parentElement ?? el);
   /** @param {string} value */
   const normalize = (value) =>
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     String(value ?? "")
       .replaceAll(/\s+/gu, "")
       .toLowerCase();
@@ -150,6 +151,7 @@ export function probeForcedColors() {
         foreground,
         path: api.pathOf(el),
         region: regionOf(el),
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         text: (el.textContent ?? "").replaceAll(/\s+/gu, " ").trim().slice(0, 60),
       });
     }
@@ -172,6 +174,7 @@ export function probeForcedColors() {
       (Number.parseFloat(style.borderRightWidth) || 0) > 0 ||
       (Number.parseFloat(style.borderBottomWidth) || 0) > 0 ||
       (Number.parseFloat(style.borderLeftWidth) || 0) > 0;
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     if (bordered || (el.textContent ?? "").trim() !== "") {
       continue;
     }
@@ -222,6 +225,7 @@ export function probeReducedMotion() {
   /** @param {string} raw */
   const maxDurationMs = (raw) => {
     let max = 0;
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     for (const part of String(raw ?? "").split(",")) {
       const text = part.trim();
       const value = Number.parseFloat(text);
@@ -254,10 +258,12 @@ export function probeReducedMotion() {
     if (regionOf(target) === "excluded" || !api.isVisible(target)) {
       continue;
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     const timing = animation.effect?.getTiming?.();
     const rawDuration = timing?.duration;
     const duration =
       typeof rawDuration === "number" && Number.isFinite(rawDuration) ? rawDuration : 0;
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const kind = String(animation.constructor?.name ?? "Animation");
     const name = String(
       Reflect.get(animation, "animationName") ??

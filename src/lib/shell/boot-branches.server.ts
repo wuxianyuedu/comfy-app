@@ -37,9 +37,9 @@ type BootBranchRegistry = {
 /** 跨 HMR 存活的注册表（与 runner-state 同一取向：`??=` 只认键名）。 */
 function registry(): BootBranchRegistry {
   const holder = globalThis as typeof globalThis & {
-    __comfyBootBranches_v1?: BootBranchRegistry;
+    comfyBootBranchesV1?: BootBranchRegistry;
   };
-  return (holder.__comfyBootBranches_v1 ??= { outcomes: new Map() });
+  return (holder.comfyBootBranchesV1 ??= { outcomes: new Map() });
 }
 
 const RUN_DIR = path.join(process.cwd(), "run");

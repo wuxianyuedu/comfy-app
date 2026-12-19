@@ -293,6 +293,7 @@ export const GLYPH_REPLACEMENTS = new Map([
  */
 export function normalizeCp936Glyphs(text) {
   if (!text) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     return { text: text ?? "", replaced: [] };
   }
   const groups = new Map();

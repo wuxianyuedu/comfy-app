@@ -103,7 +103,9 @@ export function ModelAdapterActionBar(props: {
         className="hidden"
         onChange={(e) => {
           const f = e.target.files?.[0];
-          if (f) void handleImportFile(f);
+          if (f) {
+            void handleImportFile(f);
+          }
           e.currentTarget.value = "";
         }}
         ref={importInputRef}
@@ -318,7 +320,6 @@ export function ModelAdapterOverlays(props: {
         open={pendingAction?.kind === "reset"}
         title="还原默认？"
       />
-
       {/* #5767：保存为官方预制前 diff + 确认 */}
       <ConfirmDialog
         confirmLabel="写入官方预制"
@@ -350,7 +351,6 @@ export function ModelAdapterOverlays(props: {
         pending={officialSaving}
         title="保存为官方预制？"
       />
-
       {/* #5766：导入 diff 预览 */}
       <ConfirmDialog
         cancelLabel="取消"
@@ -401,7 +401,6 @@ export function ModelAdapterOverlays(props: {
         pending={false}
         title="导入适配器 JSON"
       />
-
       {/* #5766：复制当前模式到其他模式/模型 */}
       <Dialog
         onOpenChange={(o) => {
@@ -502,7 +501,9 @@ export function ModelAdapterOverlays(props: {
                         if (copyTargetModes.length > 0) {
                           setDraft((prev) => {
                             const src = prev.find((a) => a.mode === current.mode);
-                            if (!src) return prev;
+                            if (!src) {
+                              return prev;
+                            }
                             const next = [...prev];
                             for (const m of copyTargetModes) {
                               const clone = {
@@ -512,8 +513,7 @@ export function ModelAdapterOverlays(props: {
                                 mode: m,
                               };
                               const idx = next.findIndex((a) => a.mode === m);
-                              if (idx === -1) next.push(clone);
-                              else next[idx] = clone;
+                              next[idx === -1 ? next.length : idx] = clone;
                             }
                             return next;
                           });
@@ -530,8 +530,7 @@ export function ModelAdapterOverlays(props: {
                               inputs: current.inputs.map((i) => ({ ...i })),
                             };
                             const idx = adapters.findIndex((a) => a.mode === current.mode);
-                            if (idx === -1) adapters.push(clone);
-                            else adapters[idx] = clone;
+                            adapters[idx === -1 ? adapters.length : idx] = clone;
                             await trpcClient.llm.workshopAdaptersSave.mutate({
                               name: modelName,
                               adapters,
@@ -546,8 +545,9 @@ export function ModelAdapterOverlays(props: {
                               ]
                             : [],
                         );
-                        if (failures.length > 0) setCopyReport(`部分失败：${failures.join("；")}`);
-                        else {
+                        if (failures.length > 0) {
+                          setCopyReport(`部分失败：${failures.join("；")}`);
+                        } else {
                           setCopyOpen(false);
                           setCopyTargetModes([]);
                           setCopyTargetModels([]);

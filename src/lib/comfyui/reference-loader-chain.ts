@@ -87,6 +87,7 @@ export function plannedEndpointCount(
     return 0;
   }
   return overrides.filter((ov) => {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
     if (!ov || typeof ov.nodeId !== "string" || !isFilenameValue(ov.value)) {
       return false;
     }
@@ -196,12 +197,11 @@ export function applyReferenceLoaderChainsRaw(
     const found = nodes.find((node) => isRecord(node) && String(node.id) === id);
     return isRecord(found) ? found : undefined;
   };
-
   const nextOverrides: Array<LoaderOverride> = [];
   let added = 0;
-
   for (const ov of overrides) {
     const preset =
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
       ov && typeof ov.nodeId === "string" && isFilenameValue(ov.value)
         ? plan[referenceLoaderEndpointKey(ov.nodeId, ov.name)]
         : undefined;
@@ -214,7 +214,6 @@ export function applyReferenceLoaderChainsRaw(
       continue;
     }
     const maskTarget = isMaskType(input.type);
-
     /* ① 建链节点对象（先不占 id）：装载源 + 预设的各级处理。类定义缺失 /
      *    无连线入口的处理类 → 整体回落裸增强，不留半条链。 */
     const loaderNode: ChainNode = {
@@ -297,14 +296,12 @@ export function applyReferenceLoaderChainsRaw(
       nextOverrides.push(ov);
       continue;
     }
-
     /* ② 占 id 入图。 */
     for (const node of chain) {
       nextNodeId += 1;
       node.id = nextNodeId;
       nodes.push(node);
     }
-
     /* ③ 串接：前一级第一个输出口 → 后一级第一个连线入口。MASK 目标的首跳取
      *    LoadImage 的 MASK 口（#4404：链全程携带 MASK，MATCHTYPE 处理节点才会
      *    按 MASK 处理并出 MASK；IMAGE 目标维持 0 号图像口）。 */
@@ -331,7 +328,6 @@ export function applyReferenceLoaderChainsRaw(
         prevOutput.links = [nextLinkId];
       }
     }
-
     /* ④ 链尾 → 目标入口（出口槽按目标类型挑；MATCHTYPE 跟随链入也算 MASK 口）。 */
     const last = chain.at(-1);
     if (last === undefined) {
@@ -355,13 +351,26 @@ export function applyReferenceLoaderChainsRaw(
       maskTarget ? "MASK" : "IMAGE",
     ]);
     input.link = nextLinkId;
-
     added += 1;
     /* 文件名覆盖项改写到新 LoadImage 的 image 部件（与裸增强同一落点口径）。 */
     nextOverrides.push({ nodeId: String(loaderNode.id), name: "image", value: ov.value });
   }
-
   return { graph: root, overrides: nextOverrides, added };
+}
+/** 把动态 COMBO 的子输入按「父名.子名」点号键摆进 stepInputs（跳过连线子口）。 */
+function applySubComboInputs(
+  stepInputs: Record<string, unknown>,
+  portName: string,
+  option: NonNullable<ReturnType<typeof selectedComboOption>>,
+  step: { widgets?: Record<string, unknown> },
+): void {
+  for (const sub of option.subs) {
+    if (sub.wire) {
+      continue;
+    }
+    stepInputs[`${portName}.${sub.name}`] =
+      step.widgets?.[`${portName}.${sub.name}`] ?? sub.default ?? null;
+  }
 }
 
 /** API 格式的装载链生成。语义与 RAW 侧一致，落点形状不同：
@@ -398,6 +407,7 @@ export function applyReferenceLoaderChainsApi(
 
   for (const ov of overrides) {
     const preset =
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
       ov && typeof ov.nodeId === "string" && isFilenameValue(ov.value)
         ? plan[referenceLoaderEndpointKey(ov.nodeId, ov.name)]
         : undefined;
@@ -452,12 +462,8 @@ export function applyReferenceLoaderChainsApi(
         if (port.wire) {
           /* 串接口：第一个连线入口接上一级；其余连线口留空（载链场景的处理节点
            * 只有第一个入口需要接）。 */
-          if (wired) {
-            stepInputs[port.name] = null;
-          } else {
-            stepInputs[port.name] = [cursorId, 0];
-            wired = true;
-          }
+          stepInputs[port.name] = wired ? null : [cursorId, 0];
+          wired = true;
           continue;
         }
         stepInputs[port.name] = step.widgets?.[port.name] ?? def.defaults[port.name] ?? null;
@@ -468,13 +474,7 @@ export function applyReferenceLoaderChainsApi(
         /* 动态 COMBO：子输入以「父名.子名」点号键随任务提交（后端
          * `finalize_prefix` 的官方线格式）；合法性闸在 chainWidgetsValues，
          * 这里只摆部件子输入。 */
-        for (const sub of option.subs) {
-          if (sub.wire) {
-            continue;
-          }
-          stepInputs[`${port.name}.${sub.name}`] =
-            step.widgets?.[`${port.name}.${sub.name}`] ?? sub.default ?? null;
-        }
+        applySubComboInputs(stepInputs, port.name, option, step);
       }
       built.push({ classType: step.class, id: nodeId, inputs: stepInputs });
       cursorId = nodeId;

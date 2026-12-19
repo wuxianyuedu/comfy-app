@@ -50,12 +50,12 @@ type LivenessClientGlobal = {
 };
 
 declare global {
-  var __comfyLivenessClient_v1: LivenessClientGlobal | undefined;
+  var comfyLivenessClientV1: LivenessClientGlobal | undefined;
 }
 
 /* HMR 单例：`seenSeq` 必须跨模块重载存活 —— 重置成 0 会让重连补发的同一个
  * `seq` 又被当成新事件，白做一次复核并污染连续失败计数。 */
-const st: LivenessClientGlobal = (globalThis.__comfyLivenessClient_v1 ??= {});
+const st: LivenessClientGlobal = (globalThis.comfyLivenessClientV1 ??= {});
 
 const listeners = new Set<Listener>();
 

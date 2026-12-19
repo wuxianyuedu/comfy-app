@@ -59,5 +59,6 @@ export async function fetchTaskWorkflow(taskId: string): Promise<{
   workflow?: unknown;
 } | null> {
   const result = await vanillaApi.task.workflow.query({ id: taskId });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   return { workflow: result?.workflow ?? undefined };
 }

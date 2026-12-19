@@ -11,7 +11,7 @@ import { refreshCustomNodes } from "~/config/custom-nodes";
 import { SourceModal } from "../SourceModal";
 import type { WorkflowDetail } from "../workflow-types";
 import { buildEdges } from "../workflow-utils";
-import { useMiniMapJump } from "../useMiniMapJump";
+import { useMiniMapJump } from "../use-mini-map-jump";
 import { CanvasSettingsPanel } from "../canvas/CanvasSettingsPanel";
 import { useCanvasSettings } from "../canvas/hooks/use-canvas-settings";
 import {

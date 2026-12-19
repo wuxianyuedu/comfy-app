@@ -174,11 +174,11 @@ export async function connect(): Promise<void> {
     return;
   }
   // await 期间可能已有别的调用建好了连接
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
   if (s.ws) {
     s.connecting = false;
     return;
   }
-
   const path = WS_PATHS[s.wsPathIndex % WS_PATHS.length];
   const url = `${toWsBase(base)}${path}?clientId=${CLIENT_ID}`;
 

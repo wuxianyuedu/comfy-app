@@ -235,7 +235,6 @@ export function createIOEditStore(workflowId: string): StoreApi<IOEditStore> {
     },
   }));
 }
-
 /* ─── 单一 Carrier ─── 由持有者（WorkflowEditorInner）创建 3 个 store 实例并下发。
  * 用「单一 context 容器」而非 3 个独立 Provider：store 实例需在状态判断逻辑（owner）
  * 与渲染子树两侧都能取到 —— owner 在容器之上创建并 `getState/setState` 直写，子树经
@@ -510,7 +509,8 @@ export function createNodeJsonViewerStore(
         rawNodesSource = rawJsonNodes;
       }
       const rawNode = rawNodesSource
-        ? (rawNodesSource.find((candidate) => String(candidate?.id) === nodeId) ?? null)
+        ? // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
+          (rawNodesSource.find((candidate) => String(candidate?.id) === nodeId) ?? null)
         : null;
       return {
         entry,

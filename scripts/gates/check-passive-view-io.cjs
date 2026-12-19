@@ -188,6 +188,7 @@ function componentBodies(sf) {
     }
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
       const init = node.initializer;
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
       if ((ts.isArrowFunction(init) || ts.isFunctionExpression(init)) && init.body) {
         take(node.name, init.body);
       }

@@ -39,7 +39,7 @@ import { useCanvasConnections } from "./project-canvas/hooks/use-canvas-connecti
 import { useCanvasDrop } from "./project-canvas/hooks/use-canvas-drop";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { useToast } from "./ToastProvider";
-import { useMiniMapJump } from "./useMiniMapJump";
+import { useMiniMapJump } from "./use-mini-map-jump";
 import { CanvasPanelToolbar, type CanvasPanelType } from "./project-canvas/CanvasPanelToolbar";
 import { MaterialLibraryPanel } from "./project-canvas/MaterialLibraryPanel";
 import { HistoryPanel } from "./project-canvas/HistoryPanel";

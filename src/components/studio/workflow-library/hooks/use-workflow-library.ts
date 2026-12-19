@@ -177,7 +177,9 @@ export type WorkflowLibraryController = {
 function useListStall(awaitingData: boolean, hasData: boolean, isError: boolean) {
   const [loadStalled, setLoadStalled] = useState(false);
   useEffect(() => {
-    if (!awaitingData || hasData) return;
+    if (!awaitingData || hasData) {
+      return;
+    }
     const timer = setTimeout(() => {
       setLoadStalled(true);
     }, LIST_STALL_MS);
@@ -186,7 +188,9 @@ function useListStall(awaitingData: boolean, hasData: boolean, isError: boolean)
     };
   }, [awaitingData, hasData]);
   useEffect(() => {
-    if (!hasData && !isError) return;
+    if (!hasData && !isError) {
+      return;
+    }
     const timer = setTimeout(() => {
       setLoadStalled(false);
     }, 0);
@@ -196,7 +200,6 @@ function useListStall(awaitingData: boolean, hasData: boolean, isError: boolean)
   }, [hasData, isError]);
   return loadStalled;
 }
-
 const SORT_BY_KEY = "workflow-library-sort-by:v1";
 const SORT_DIR_KEY = "workflow-library-sort-dir:v1";
 
@@ -220,12 +223,10 @@ function usePatchModelTagsWithRefresh(
     [actions, tagsQuery],
   );
 }
-
 export function useWorkflowLibrary(): WorkflowLibraryController {
   const toast = useToast();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-
   /* 管理页看全量（含停用行），否则关掉后就没法再开启（#5676）。 */
   const stableOpts = { refetchOnWindowFocus: false, staleTime: 30_000 } as const;
   const listQ = useQuery(trpc.workflow.list.queryOptions({ includeDisabled: true }, stableOpts));
@@ -239,11 +240,9 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
   const publishMut = useMutation(trpc.workflow.publishToOnline.mutationOptions());
   const setEnabledMut = useMutation(trpc.workflow.setEnabled.mutationOptions());
   const exportMut = useMutation(trpc.workflow.exportForLocalEdit.mutationOptions());
-
   const [workflows, setWorkflows] = useState<Array<WorkflowRow>>([]);
   const [localPending, setLocalPending] = useState<Array<PendingRow>>([]);
   const [search, setSearch] = useState("");
-
   /* 多选筛选（#6534）：默认全勾 = 显示全部（等价旧「全部」）。 */
   const [sourceFilters, setSourceFilters] = useState<Array<WorkflowSource>>([...WORKFLOW_SOURCES]);
   const [typeFilters, setTypeFilters] = useState<Array<WorkflowTypeCategory>>([
@@ -267,7 +266,6 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
     setSortDirState(value);
     writeStorageItem(SORT_DIR_KEY, value);
   }, []);
-
   const [showModelManager, setShowModelManager] = useState(false);
   /* 漫剧推荐包面板（#5265）：与导入弹窗分开的独立入口，避免打开时被弹窗遮住。 */
   const [showAnimePack, setShowAnimePack] = useState(false);
@@ -277,7 +275,6 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
   } | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-
   /* §17.5.4：动作错误与加载错误分两条通道，否则后台刷新会把失败提示吞掉。
    *  `loadError` 直接由查询自身持有的 error 派生 —— react-query 重新拉取成功
    *  就会把它清掉，不需要我们自己记状态（自己记反而会和真实查询态漂移）。 */
@@ -326,18 +323,24 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
       return;
     }
     const snapshot = JSON.stringify({
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       wf: listQ.data.workflows ?? [],
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       pend: listQ.data.localPending ?? [],
     });
     if (snapshot === lastSyncedRef.current) {
       return;
     }
     lastSyncedRef.current = snapshot;
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     setWorkflows(listQ.data.workflows ?? []);
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     setLocalPending(listQ.data.localPending ?? []);
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     for (const workflow of listQ.data.workflows ?? []) {
       if (
         workflow.diskRenamed &&
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
         workflow.diskRenamedTo !== undefined &&
         workflow.diskRenamedTo !== null &&
         workflow.diskRenamedTo !== ""
@@ -360,9 +363,13 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
     const lastRunAt: Record<string, number> = {};
     for (const run of listWorkflowRuns()) {
       const ts = run.startedAt;
-      if (!Number.isFinite(ts)) continue;
+      if (!Number.isFinite(ts)) {
+        continue;
+      }
       const prev = lastRunAt[run.workflowId] ?? 0;
-      if (ts > prev) lastRunAt[run.workflowId] = ts;
+      if (ts > prev) {
+        lastRunAt[run.workflowId] = ts;
+      }
     }
     return filterWorkflows(workflows, {
       sources: sourceFilters,
@@ -412,7 +419,6 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
   /* 只写不读：载入中的标志目前只由 `useWorkflowActions` 的 finally 清理，
    * 视图尚未渲染它（保持本次「只搬不改」）。保留是为了不丢掉这条状态通道。 */
   const [pendingLoading, setPendingLoading] = useState<Record<string, boolean>>({});
-
   const actions = useWorkflowActions({
     setDeleting,
     setPendingDelete,
@@ -434,15 +440,12 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
     publishMut,
     exportMut,
   });
-
   const importState = useWorkflowImport({
     createMut,
     existingNames: workflows.map((w) => w.name),
     load,
   });
-
   const patchModelTagsAndRefreshTags = usePatchModelTagsWithRefresh(actions, tagsQ);
-
   const batch = useWorkflowBatch({
     applyEnabled: (id, enabled) => setEnabledMut.mutateAsync({ id, enabled }).then(() => undefined),
     patchTags: patchModelTagsAndRefreshTags,
@@ -452,7 +455,6 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
     setRows: setWorkflows,
     toast,
   });
-
   /** 重试：由发起动作的一方清 actionError（§17.5.4）。 */
   const refresh = useCallback(() => {
     setActionError(null);
@@ -475,7 +477,6 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
   const cancelDelete = useCallback(() => {
     setPendingDelete(null);
   }, []);
-
   /* 切换启用态（#5676）：成功后把本地行同步为新值，并失效 list / detail 缓存
    * —— 其它选用界面下次取数就看不到（或重新看得到）这一行。 */
   const handleToggleEnabled = useCallback(
@@ -508,7 +509,6 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
   const handleEdit = useCallback((id: string) => {
     setEditingId(id);
   }, []);
-
   /* 关闭编辑器时失效该工作流的详情缓存。IO 编辑里改了默认值 / 覆盖层后，
    * 库详情（画布预览 + 参数配置）必须重拉富化 IO 才能看到新默认值；
    * react-query 的 staleTime 会让已挂载的库详情继续吃旧数据，回到库界面
@@ -523,7 +523,6 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
     void queryClient.invalidateQueries(trpc.workflow.detail.queryFilter({ id }));
     void queryClient.invalidateQueries(trpc.workflow.detailFull.queryFilter({ id }));
   }, [editingId, trpc, queryClient]);
-
   return {
     workflows: filteredWorkflows,
     pendingRows,
@@ -585,6 +584,7 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
       : tagsQ.error
         ? errorText(tagsQ.error, "模型标签库加载失败")
         : null,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型已收窄为单一分支，保留字面量比较
     loading: listQ.isLoading && listQ.data === undefined && !listQ.isError,
     loadStalled,
     localRootsHint,

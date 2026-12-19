@@ -83,6 +83,7 @@ export function junitExecutedCount(xml) {
   let skipped = 0;
   let saw = false;
   /* `xml` 是磁盘上的 junit 产物（外部数据），不是本模块自己拼出来的字符串。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   for (const m of String(xml ?? "").matchAll(/<testsuite\b[^>]*>/g)) {
     const tag = m[0];
     const t = /tests="(?<count>\d+)"/.exec(tag);

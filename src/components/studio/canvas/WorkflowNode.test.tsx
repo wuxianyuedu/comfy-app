@@ -331,6 +331,7 @@ describe("旁路 / 停用节点底色不透明（#4578 补充：悬停不再变�
     expect(tint.style.background.replaceAll(/\s/g, "")).toContain("rgba(236,72,153,0.16)");
     /* 根因判据：着色层不再使用 backdrop-filter —— 旧版透采画布，取样背影随
      * 悬停抬层变化，正是「悬停变色」的根因；现在只是叠在不透明底上的一层色。 */
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     expect(tint.style.backdropFilter ?? "").toBe("");
   });
 });

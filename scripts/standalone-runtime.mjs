@@ -114,6 +114,7 @@ function reapTree(pid) {
     /* 预算（#4006）：reap 正常秒回；这是关停路径上的同步等待，不许无界。 */
     timeout: 10_000,
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const out = `${run.stdout ?? ""}${run.stderr ?? ""}`.trim();
   if (run.status === 0) {
     line(`reap pid=${pid} ${out}`);
@@ -219,6 +220,7 @@ function main() {
       host = null;
     });
     host.on("error", (err) => {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       line(`host spawn error: ${err?.message ?? err}`);
       host = null;
     });
@@ -245,6 +247,7 @@ function main() {
   };
 
   server.on("error", (err) => {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     fail(`server failed to start: ${err?.message ?? err}`);
   });
   server.on("exit", (code, signal) => {

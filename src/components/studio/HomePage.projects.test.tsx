@@ -244,6 +244,7 @@ describe("首页内容面（#5418：五块「没什么用」的区块已撤）",
      钉住它是因为「撤了又被人顺手加回来」不会有任何别的信号变红。 */
   it("快捷入口卡与两张状态卡都不再渲染", () => {
     const { container } = render(<HomePage recentProjects={[project()]} />);
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const text = container.textContent ?? "";
     /* 「新建画布」刻意不在这张 checklist 里：最近项目区的虚线卡叫「新建项目」，
        它属于项目区、必须留着 —— 撤掉的是那张带副标题的**入口卡**（按可访问名判）。 */

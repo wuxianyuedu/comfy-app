@@ -465,6 +465,27 @@ function snippetsOfValue(src, start, end) {
   return out;
 }
 
+/** 跳过空白 / 换行 / 制表符。 */
+function skipBlankSpace(src, i) {
+  let k = i;
+  while (src[k] === " " || src[k] === "\n" || src[k] === "\t") {
+    k += 1;
+  }
+  return k;
+}
+
+/** 解析 `=` 之后的值区间（引号串或花括号表达式；其余形态返回 null）。 */
+function readClassNameAssignment(src, k) {
+  const ch2 = src[k];
+  if (ch2 === '"' || ch2 === "'" || ch2 === "`") {
+    return { start: k, end: skipString(src, k) };
+  }
+  if (ch2 === "{") {
+    return { start: k, end: skipBraces(src, k) };
+  }
+  return null;
+}
+
 /** 找**本开标签自己的** `className=` 值区间（跳过 `{…}` 里的子表达式）。 */
 function classNameRange(src, from, to) {
   let i = from;
@@ -477,23 +498,9 @@ function classNameRange(src, from, to) {
     if (src.startsWith("className", i)) {
       const after = i + "className".length;
       if (!/[\w$.(]/.test(src[after] ?? "")) {
-        let k = after;
-        while (src[k] === " " || src[k] === "\n" || src[k] === "\t") {
-          k += 1;
-        }
+        const k = skipBlankSpace(src, after);
         if (src[k] === "=") {
-          k += 1;
-          while (src[k] === " " || src[k] === "\n" || src[k] === "\t") {
-            k += 1;
-          }
-          const ch2 = src[k];
-          if (ch2 === '"' || ch2 === "'" || ch2 === "`") {
-            return { start: k, end: skipString(src, k) };
-          }
-          if (ch2 === "{") {
-            return { start: k, end: skipBraces(src, k) };
-          }
-          return null;
+          return readClassNameAssignment(src, skipBlankSpace(src, k + 1));
         }
       }
     }
@@ -712,6 +719,54 @@ function stagedSkips() {
   return true;
 }
 
+/** 对一个 className 片段收集三类命中（自冲突 / 被后段吞 / 被基元吞）。 */
+function collectPieceFindings({ cn, bases, text, tag, matchIndex, end, pieces, across, push }) {
+  for (const [index, piece] of pieces.entries()) {
+    const snippet = compact(piece.text);
+    /* ① 片段自己写矛盾了（同一引号串里两个同组 token）。 */
+    const selfLost = new Set(intraSnippets(cn, piece.text));
+    for (const token of selfLost) {
+      push({ at: piece.at, tag, lost: token, by: "自冲突", winners: [], snippet });
+    }
+    /* ② 被同一开标签上更靠后的那一/几段吞掉。 */
+    for (const token of across.get(index) ?? []) {
+      push({ at: piece.at, tag, lost: token, by: "同处后写的类串", winners: [], snippet });
+    }
+    /* ③ 被基元那一条同组类顶掉 —— 只在**调用处站赢了的位置**上问：
+     * `Button` 把 `className` 排在 `buttonVariants` 之后（见 button.tsx 文件头），
+     * 所以这一段里丢掉的 token 只可能是自己吞自己（①）或被同处后段吞掉（②）。
+     * 这一条留作「基元顺序被改回去」时的反向证据：那时它会立刻亮。 */
+    const declared = declaredVariant(text, matchIndex, end);
+    const candidates = declared ?? [...bases.keys()];
+    for (const variant of candidates) {
+      const base = bases.get(variant);
+      if (!base) {
+        continue;
+      }
+      const hit = lostVsBase(cn, base, piece.text);
+      if (!hit) {
+        continue;
+      }
+      for (const token of hit.lost) {
+        /* 自冲突已经报过一遍的那一个不再重复报（同一件事算两条账会把账读糊）。 */
+        if (selfLost.has(token)) {
+          continue;
+        }
+        push({
+          at: piece.at,
+          tag,
+          variant,
+          lost: token,
+          by: `基元 ${variant}`,
+          winners: hit.winners[token] ?? [],
+          snippet,
+        });
+      }
+      break;
+    }
+  }
+}
+
 function main() {
   if (stagedSkips()) {
     process.exit(0);
@@ -768,50 +823,17 @@ function main() {
         }
         const pieces = snippetsOfValue(text, range.start, range.end);
         const across = lostWithin(cn, pieces);
-        for (const [index, piece] of pieces.entries()) {
-          const snippet = compact(piece.text);
-          /* ① 片段自己写矛盾了（同一引号串里两个同组 token）。 */
-          const selfLost = new Set(intraSnippets(cn, piece.text));
-          for (const token of selfLost) {
-            push({ at: piece.at, tag, lost: token, by: "自冲突", winners: [], snippet });
-          }
-          /* ② 被同一开标签上更靠后的那一/几段吞掉。 */
-          for (const token of across.get(index) ?? []) {
-            push({ at: piece.at, tag, lost: token, by: "同处后写的类串", winners: [], snippet });
-          }
-          /* ③ 被基元那一条同组类顶掉 —— 只在**调用处站赢了的位置**上问：
-           * `Button` 把 `className` 排在 `buttonVariants` 之后（见 button.tsx 文件头），
-           * 所以这一段里丢掉的 token 只可能是自己吞自己（①）或被同处后段吞掉（②）。
-           * 这一条留作「基元顺序被改回去」时的反向证据：那时它会立刻亮。 */
-          const declared = declaredVariant(text, m.index, end);
-          const candidates = declared ?? [...bases.keys()];
-          for (const variant of candidates) {
-            const base = bases.get(variant);
-            if (!base) {
-              continue;
-            }
-            const hit = lostVsBase(cn, base, piece.text);
-            if (!hit) {
-              continue;
-            }
-            for (const token of hit.lost) {
-              /* 自冲突已经报过一遍的那一个不再重复报（同一件事算两条账会把账读糊）。 */
-              if (selfLost.has(token)) {
-                continue;
-              }
-              push({
-                at: piece.at,
-                tag,
-                variant,
-                lost: token,
-                by: `基元 ${variant}`,
-                winners: hit.winners[token] ?? [],
-                snippet,
-              });
-            }
-            break;
-          }
-        }
+        collectPieceFindings({
+          cn,
+          bases,
+          text,
+          tag,
+          matchIndex: m.index,
+          end,
+          pieces,
+          across,
+          push,
+        });
       }
     }
   }

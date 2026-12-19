@@ -67,6 +67,7 @@ export const LibraryParamsNode = memo(function LibraryParamsNode(_props: NodePro
         canWire={canWire}
         contractEntries={contractEntries}
         contractStatusById={contractStatusById}
+        diffBadgeById={cards.diffBadgeById}
         endpoint={(port) => (
           <PortHandle
             dir="out"

@@ -380,11 +380,14 @@ export function spawnSettled(command, args, options) {
   /* 这里刻意保留 ||：`error.code` 在个别实现里是空串，那时要念 `message` 那一半。 */
   const err = res.error
     ? /** @type {Error & {code?:string}} */ (res.error).code ||
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       String(res.error.message ?? res.error)
     : null;
   return {
     status: res.status ?? null,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     stdout: String(res.stdout ?? ""),
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     stderr: String(res.stderr ?? ""),
     error: err,
   };
@@ -692,6 +695,7 @@ export async function main(deps = {}) {
       });
       /* `status` 在 spawn 自身失败时是 `null` —— 那一档在这里与「退非零」同义
        * （都是「这条 diff 拿不到」），所以就地归一，不把 `null` 漏给调用方。 */
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       return { status: out.status ?? 1, stdout: out.stdout ?? "" };
     });
   const root = deps.root ?? ROOT;
@@ -726,6 +730,7 @@ export async function main(deps = {}) {
   return code;
 }
 
+// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
   /* 装之前先把 pnpm 放回 PATH（ISSUE #2281）：平台节点是服务账号会话，它的 PATH
    * 与开发者会话不是同一份 —— 实测同一台机上一边 `pnpm -v` 一直正常、另一边十几格

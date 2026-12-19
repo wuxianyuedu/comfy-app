@@ -212,7 +212,6 @@ function DetailHeader({
     </div>
   );
 }
-
 export function HistoryDetailModal({
   detailId,
   detail,
@@ -290,7 +289,9 @@ export function HistoryDetailModal({
   return (
     <Dialog
       onOpenChange={(next) => {
-        if (!next) onClose();
+        if (!next) {
+          onClose();
+        }
       }}
       open
     >
@@ -368,6 +369,7 @@ export function HistoryDetailModal({
  种子这类也一样 —— 单独再摆一份只会与参数表重复，而那份卡片
  还会把种子从参数表里过滤掉（用户实测：「参数乱糟糟的」）。 */}
 
+                {/* oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据 */}
                 {current.error !== undefined && current.error !== null && current.error !== "" && (
                   <div className="bg-destructive/10 text-destructive rounded-lg p-2.5 text-xs">
                     错误：{current.error}
@@ -454,7 +456,6 @@ export function HistoryDetailModal({
                                 )}
                               </span>
                             ),
-
                           /* 悬停补上原始 pin 名：排查问题 / 对 ComfyUI 报错时
                              用的是程序名，作者改的名字对不上。 */
                           title: `${row.label}（${row.name}）`,
@@ -466,7 +467,6 @@ export function HistoryDetailModal({
                         valueClassName="text-ink px-4 py-3.5 text-xs"
                       />
                     )}
-
                     {topLevelEntries.length > 0 && (
                       <Disclosure
                         className="border-border bg-canvas-deep text-ink-muted hover:text-ink-strong h-11 rounded-xl border px-4 text-xs font-medium"

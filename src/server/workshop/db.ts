@@ -26,7 +26,7 @@ const dbUrl = process.env.DATABASE_URL ?? "file:./db.sqlite";
 /* 连接与实例都挂 globalThis 单例（ISSUE #4284）：热重载会重新执行本模块，
  * 无缓存时每次都新开一个 DatabaseSync 连接（旧连接无人关闭，句柄与内存
  * 单调增长，Windows 上还会锁住 db.sqlite）。 */
-const nodeSqlite = (globalThis.__comfyWorkshopNodeSqlite ??= openNodeSqlite(resolveDbPath(dbUrl)));
+const nodeSqlite = (globalThis.comfyWorkshopNodeSqlite ??= openNodeSqlite(resolveDbPath(dbUrl)));
 // PRAGMA 清单与 `~/server/db` 共用（`~/lib/sqlite-pragmas`），加一条不必改两处；等锁预算
 // 本侧刻意不给 —— node:sqlite 是单连接，`PRAGMA busy_timeout` 就是同步等锁，会把这个
 // 服务进程的事件循环一起停住（判据与实测见该文件头，ISSUE #1250）。走共用出口以容忍
@@ -41,13 +41,13 @@ const gatedProxy = gateProxyWithPragmas(nodeSqlite);
 
 declare global {
   /** 热重载单例（ISSUE #4284）：连接与 drizzle 实例只建一次，重载复用。 */
-  var __comfyWorkshopNodeSqlite: NodeSqliteHandle | undefined;
-  var __comfyWorkshopDb: SqliteRemoteDatabase<typeof schema> | undefined;
+  var comfyWorkshopNodeSqlite: NodeSqliteHandle | undefined;
+  var comfyWorkshopDb: SqliteRemoteDatabase<typeof schema> | undefined;
 }
 
 /* 事务隔离守卫（ISSUE #4734 / #3850）：`.transaction()` 回调在语句作用域内
  * 执行，跨宏任务插入打开事务的语句会当场报错（见 `~/lib/sqlite-tx-guard`
  * 与 lib 层规范 §18.10.2）。 */
 export const workshopDb = withSqliteTxGuard(
-  (globalThis.__comfyWorkshopDb ??= drizzle(gatedProxy, { schema })),
+  (globalThis.comfyWorkshopDb ??= drizzle(gatedProxy, { schema })),
 );

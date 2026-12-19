@@ -154,6 +154,7 @@ describe("读账 CLI —— 裸跑 / --last / --json（只读，不判）", () =
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     });
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     return { code: r.status, out: String(r.stdout ?? "") };
   }
 

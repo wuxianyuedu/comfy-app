@@ -51,7 +51,9 @@ function cacheRootFacts(io) {
     return { volumeRoot: null, name: "", from: "无 pnpm 出口 ⇒ 不猜路径" };
   }
   const res = run(["store", "path"], { cwd: io.cwd });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const store = String(res?.stdout ?? "").trim();
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   if ((res?.status ?? 1) !== 0 || !store) {
     return { volumeRoot: null, name: "", from: "问不出 store ⇒ 不设根（宁可不省，也不猜一个卷）" };
   }

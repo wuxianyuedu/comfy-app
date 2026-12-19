@@ -18,7 +18,7 @@ vi.mock("~/lib/core/logger", () => ({
 
 /* 磁盘当前内容对比（#6314）走只读的 reimportFromSource；这里只覆盖它，其余导出原样转给真实模块。 */
 const reimportMock = vi.hoisted(() => vi.fn());
-vi.mock("~/lib/comfyui/importSource", async (importOriginal) => {
+vi.mock("~/lib/comfyui/import-source", async (importOriginal) => {
   const mod = await importOriginal<typeof ImportSourceModule>();
   return { ...mod, reimportFromSource: reimportMock };
 });
@@ -27,7 +27,7 @@ import { createCallerFactory } from "~/server/api/trpc";
 import { workflowRouter } from "~/server/api/routers/workflow";
 import { workflowTemplate } from "~/server/db/schema";
 import { DISK_CURRENT_TARGET_ID } from "~/lib/workflow/workflow-list-types";
-import type * as ImportSourceModule from "~/lib/comfyui/importSource";
+import type * as ImportSourceModule from "~/lib/comfyui/import-source";
 import { getTestDb, seedUser, type TestDb } from "../../../../tests/helpers/test-db";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 
@@ -91,8 +91,8 @@ beforeEach(async () => {
 describe("workflow.diff 同名变体", () => {
   it("返回全部同名其他版本（不含自己、也不含同来源的磁盘副本），磁盘行默认对官方版", async () => {
     const result = await caller().diff({ id: "wf-disk" });
-    expect(result.variants?.map((v) => v.id).sort()).toEqual(["wf-cloud", "wf-official"]);
-    expect(result.variants?.map((v) => v.source).sort()).toEqual(["cloud", "official"]);
+    expect(result.variants.map((v) => v.id).sort()).toEqual(["wf-cloud", "wf-official"]);
+    expect(result.variants.map((v) => v.source).sort()).toEqual(["cloud", "official"]);
     expect(result.target?.id).toBe("wf-official");
     expect(result.target?.source).toBe("official");
     expect(result.diff).not.toBeNull();

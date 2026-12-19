@@ -36,6 +36,7 @@ function prettyOrRaw(excerpt: unknown): string {
   if (typeof excerpt === "string") {
     return excerpt;
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return JSON.stringify(excerpt, null, 2) ?? "";
 }
 
@@ -75,7 +76,8 @@ export function RequestDetailSection(props: {
             ? null
             : excerptPretty
               ? prettyOrRaw(row.excerpt)
-              : (JSON.stringify(row.excerpt) ?? ""),
+              : // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
+                (JSON.stringify(row.excerpt) ?? ""),
       })),
     [rows, excerptPretty],
   );
@@ -191,6 +193,7 @@ export function RequestDetailSection(props: {
           {formattedRows[i]?.excerptText !== null &&
             formattedRows[i]?.excerptText !== undefined && (
               <pre className="text-ink-soft border-border/60 text-2xs overflow-x-auto border-t px-3 py-2 font-mono break-all whitespace-pre-wrap">
+                {/* oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链 */}
                 {formattedRows[i]?.excerptText}
               </pre>
             )}

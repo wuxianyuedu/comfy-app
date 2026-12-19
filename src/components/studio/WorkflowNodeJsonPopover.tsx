@@ -14,6 +14,9 @@ import { anchorRectToVirtualElement } from "~/lib/dom-rect";
 import type { NodeJsonViewerRequest, RawMetaEntry } from "./workflow-types";
 import { CHIP_NEUTRAL_COLOR, Chip } from "./RequiredSummary";
 
+const META_KEY = "_meta";
+const MODE_KEY = "mode";
+
 /* 逐字段收敛的 Raw 节点 JSON 形状 ──
  * 服务端返回的 LiteGraph 节点/RawMeta 荷载是无约束 JSON；组件只消费下述
  * 已声明字段，其余一律保持 unknown 接收，不再以 any 逃生。 */
@@ -61,16 +64,18 @@ function buildViewJson(nodeView: RawNodeView | null): RawNodeJson | null {
   if (e && typeof e === "object" && "inputs" in e && e.inputs && typeof e.inputs === "object") {
     out.inputs = e.inputs;
   }
-  if (e?._meta && Object.keys(e._meta).length) {
-    out._meta = e._meta;
+  if (e?.[META_KEY] && Object.keys(e[META_KEY]).length) {
+    out[META_KEY] = e[META_KEY];
   }
   if (r) {
     if (r.mode !== 0) {
       out.mode = r.mode;
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     if (r.widgets_values?.length) {
       out.widgets_values = r.widgets_values;
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     if (r.outputs?.length) {
       out.outputs = r.outputs;
     }
@@ -119,8 +124,8 @@ export function NodeJsonPopover({
       if (json.inputs && typeof json.inputs === "object") {
         thin.inputs = json.inputs;
       }
-      if (json._meta && Object.keys(json._meta).length) {
-        thin._meta = json._meta;
+      if (json[META_KEY] && Object.keys(json[META_KEY]).length) {
+        thin[META_KEY] = json[META_KEY];
       }
       if (Object.keys(thin).length) {
         return JSON.stringify(thin, null, 2);
@@ -154,11 +159,12 @@ export function NodeJsonPopover({
   /** 带透明度的 accent —— `var()` 不能拼 hex alpha，走 color-mix。 */
   const accentAlpha = (percent: number) => `color-mix(in srgb, ${accent} ${percent}%, transparent)`;
   const nodeClass = json?.class_type ?? "?";
+  const metaMode = json?.[META_KEY]?.[MODE_KEY];
   const nodeMode =
     typeof nodeView?.raw?.mode === "number"
       ? nodeView.raw.mode
-      : typeof json?._meta?.mode === "number"
-        ? json._meta.mode
+      : typeof metaMode === "number"
+        ? metaMode
         : typeof json?.mode === "number"
           ? json.mode
           : 0;

@@ -86,6 +86,7 @@ export function runStageLog({
   headSha = "",
   dryRun = false,
 }) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const want = String(stageRef ?? "").trim();
   if (want === "") {
     log(
@@ -158,6 +159,7 @@ export function runStageLog({
   }
   /* 上面已排掉「零命中」与「多命中」两支，这里只是让类型收窄到一格。 */
   const hit = hits[0];
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
   if (!hit) {
     return CODE.NOT_RUN;
   }

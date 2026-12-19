@@ -392,6 +392,7 @@ export function findShellOptions(root = ROOT) {
 
 /* 直接执行时给人读的报告（`node scripts/gates/spawn-shell-scan.mjs [--root <dir>]`）。
  * `--root` 供阳性对照（canary）：在临时树里放一个已知违例，确认本脚本退出码非 0。 */
+// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
   const rootFlag = process.argv.indexOf("--root");
   const scanRoot = rootFlag === -1 ? ROOT : process.argv[rootFlag + 1];

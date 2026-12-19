@@ -439,6 +439,7 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
                 signal: controller.signal,
                 taskId,
               });
+              // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
               if (controller.signal.aborted) {
                 throw new Error("已取消生成");
               }
@@ -485,7 +486,6 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
       values,
     ],
   );
-
   /* 生成入口（P64「同一时刻只跑一件」）：每格一把同步闸门 —— 忙碌位是
    * useState，同一事件循环里读不到刚写入的值，双击会跑两遍；不同格互不拦，
    * 可同时测试多个模型（#4080 评论 12）。忙碌位随格走（P65：复位在 finally）。 */

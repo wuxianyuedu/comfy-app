@@ -127,6 +127,7 @@ export const PRIVATE_INPUTS = [
  * @returns {boolean}
  */
 function traversesSymlink(base, rel) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const segments = String(rel ?? "")
     .split(/[\\/]+/)
     .filter((segment) => segment !== "");
@@ -533,6 +534,7 @@ export const STANDALONE_ALLOWED_TOPLEVEL = [
  * @returns {boolean}
  */
 function isProductPathAllowed(allowedToplevel, relPosix) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const rel = String(relPosix ?? "")
     .replaceAll("\\", "/")
     .replace(/^\.?\//, "");

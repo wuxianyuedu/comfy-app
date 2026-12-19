@@ -399,6 +399,7 @@ function run(cmd, args) {
   const r = spawnSync(cmd, args, { encoding: "utf8", windowsHide: true, timeout: 60_000 });
   return {
     ok: r.status === 0 && !r.error,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     out: `${r.stdout ?? ""}${r.stderr ?? ""}`.trim(),
   };
 }
@@ -696,6 +697,7 @@ export function envProbe({
       for (const v of verdicts) {
         /* `root` 在类型上必填（`playwrightReachabilityVerdicts` 的返回形状），但它是
          * 注入面 `probeUrlOf` 的产物 —— 那一步的兜底仍在，按 §5.10 的 C 格留注释。 */
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         notes.push(`下载根探测：${v.root ?? v.url} → ${v.verdict}`);
       }
       if (reachable.length === 0) {

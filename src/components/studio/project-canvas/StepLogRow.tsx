@@ -11,7 +11,7 @@ import { memo } from "react";
 import { formatClock } from "~/lib/time-format";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { HighlightedLogText } from "~/components/studio/logs/LogSearchHighlight";
-import type { StepLogEntry } from "./stepLogCache";
+import type { StepLogEntry } from "./step-log-cache";
 
 type Level = StepLogEntry["level"];
 

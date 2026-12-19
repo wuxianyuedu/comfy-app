@@ -60,6 +60,18 @@ const slimDef = (def) => {
  */
 const isRecord = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
+/** 把列表里的字符串项收进候选集合。
+ * @param {Array<unknown>} list
+ * @param {Set<string>} out
+ */
+const addStringValues = (list, out) => {
+  for (const v of list) {
+    if (typeof v === "string") {
+      out.add(v);
+    }
+  }
+};
+
 /** 取一个 def 里的 COMBO 候选集合（用于冲突对比）。 @param {Record<string, unknown>} def */
 const comboCandidates = (def) => {
   /** @type {Set<string>} */
@@ -76,11 +88,7 @@ const comboCandidates = (def) => {
         const head = spec[0];
         const list = Array.isArray(head) ? head : isRecord(spec[1]) ? spec[1].options : undefined;
         if (Array.isArray(list)) {
-          for (const v of list) {
-            if (typeof v === "string") {
-              out.add(v);
-            }
-          }
+          addStringValues(list, out);
         }
       }
     }
@@ -133,6 +141,7 @@ let updated = 0;
 const conflicts = [];
 for (const [name, entry] of Object.entries(local.classes ?? {})) {
   const prev = merged[name];
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   const prevEntry = prev === undefined ? undefined : prev;
   if (prevEntry === undefined || (entry.at ?? 0) >= (prevEntry.at ?? 0)) {
     if (prevEntry === undefined) {

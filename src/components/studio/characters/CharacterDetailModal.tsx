@@ -123,6 +123,7 @@ export function CharacterDetailModal({
                   character.gender,
                   CHARACTER_STATUS_LABELS[character.status] ?? character.status,
                 ]
+                  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
                   .filter((part) => part !== "" && part !== undefined)
                   .join(" · ")}
           </DialogDescription>
@@ -219,6 +220,7 @@ export function CharacterDetailModal({
                   ))}
                 </div>
               ) : null}
+              {/* oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据 */}
               {character.qualityScore !== null && character.qualityScore !== undefined ? (
                 <div className="flex flex-col gap-1">
                   <p
@@ -233,8 +235,10 @@ export function CharacterDetailModal({
                   >
                     质量分 {character.qualityScore} / 100
                   </p>
+                  {/* oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值） */}
                   {(character.qualityIssues ?? []).length > 0 ? (
                     <ul className="text-ink-fainter text-2xs list-disc pl-4">
+                      {/* oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值） */}
                       {(character.qualityIssues ?? []).map((issue) => (
                         <li key={issue}>{issue}</li>
                       ))}

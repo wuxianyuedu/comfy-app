@@ -508,7 +508,7 @@ describe("useAppServiceMessageLog：启动分支失败提示（ISSUE #4257）", 
   }
 
   function bootMessages() {
-    return messages().filter((m) => m.id?.startsWith("boot-branch-"));
+    return messages().filter((m) => m.id.startsWith("boot-branch-"));
   }
 
   it("新进程就绪后拉到失败的功能分支 → 推一条带确定 id 的提示（标题给后果与出路）", async () => {

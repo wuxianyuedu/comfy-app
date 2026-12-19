@@ -27,7 +27,7 @@ describe("console 中继队列（ISSUE #4919）", () => {
 
     drainPendingConsoleEntries(addEntry);
     expect(addEntry).toHaveBeenCalledTimes(2);
-    expect(addEntry.mock.calls.map((call) => call[0]?.message)).toEqual(["第一条", "第二条"]);
+    expect(addEntry.mock.calls.map((call) => call[0].message)).toEqual(["第一条", "第二条"]);
 
     drainPendingConsoleEntries(addEntry);
     expect(addEntry).toHaveBeenCalledTimes(2); // 没有重复入库

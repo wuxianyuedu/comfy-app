@@ -250,6 +250,7 @@ function readShimTarget(shimPath) {
 
 /* 直接执行时念一句（人读的那一份；判据在用例里）：
  * `node scripts/lib/package-bin-entry.mjs typedoc storybook vitest` */
+// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
   const names = process.argv.slice(2);
   if (names.length === 0) {

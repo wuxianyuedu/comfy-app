@@ -219,7 +219,7 @@ describe("消息中心持久化：启动戳（runId）", () => {
 describe("消息中心模块级监听器可重入（#4729）", () => {
   it("模块重求值（HMR）时先摘旧 storage 监听器再挂新的，不叠加", async () => {
     /* 注册表类型来自 message-center-store 的 `declare global` 增补，直接读即可。 */
-    const registry = globalThis.__comfyappMessageCenterListeners__;
+    const registry = globalThis.comfyappMessageCenterListeners;
     expect(registry?.onStorage).toBeDefined();
     expect(registry?.unsubscribePersist).toBeDefined();
     const firstHandler = registry!.onStorage!;

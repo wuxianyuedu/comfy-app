@@ -40,7 +40,9 @@ import { SideNavShell } from "./SideNavShell";
 
 /** 导入文件的两种形态：扁平 `Array<adapters>` 与 `{ models: [{ adapters }] }`。 */
 function pickFirstAdapters(models: unknown): unknown {
-  if (!Array.isArray(models)) return null;
+  if (!Array.isArray(models)) {
+    return null;
+  }
   const first: unknown = models[0];
   return isRecord(first) ? first.adapters : null;
 }
@@ -431,7 +433,6 @@ export function ModelAdaptersView() {
                     )}
                   </div>
                 )}
-
                 {/* 保存这一行跟着上面那段映射表单一起出现（同一判据 `selectedModel`）：
                     没选模型时右栏只有引导语，这一颗就成了一条悬在空白里的禁用件。
                     主 CTA 档（h-auto px-4 py-2），与全站其余实心按钮同形。
@@ -458,7 +459,6 @@ export function ModelAdaptersView() {
           </div>
         </div>
       </div>
-
       <ModelAdapterOverlays
         activeModeSetter={setActiveMode}
         availableModes={availableModes}

@@ -51,6 +51,7 @@ export function describeGlobalError(reason: unknown): string {
     return reason.message;
   }
   try {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     return JSON.stringify(reason, null, 2) ?? String(reason);
   } catch {
     return String(reason);
@@ -167,7 +168,9 @@ export function LogProvider({ children }: { children: React.ReactNode }) {
       try {
         const { listen } = await import("@tauri-apps/api/event");
         const off = await listen<{ level: string; message: string }>("log:emit", (event) => {
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
           const lv = event.payload?.level ?? "info";
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
           const message = event.payload?.message ?? "";
           if (!message) {
             return;

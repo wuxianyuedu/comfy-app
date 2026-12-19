@@ -211,6 +211,7 @@ export function CharacterPortraitStudio({ character, portrait }: Props) {
               {session.error}
             </Alert>
           )}
+          {/* oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据 */}
           {(session.log.length > 0 || focused) && (
             /* 触发行右侧的「历史」是**另一个动作**（打开历史日志），不是折叠
              * 开关 —— 它不能放进`Disclosure` 的 trigger 里：

@@ -23,6 +23,7 @@ import { FieldLabel } from "~/components/ui/field";
 
 import { WorkflowParamCard } from "../workflow-editor/WorkflowParamCard";
 import { paramClassStyle } from "./workflow-param-mapping-ui";
+import type { WiringKind } from "./workflow-library-param-cards";
 import { ContractRequiredBadge } from "~/components/workshop/mode-contract/ContractRequiredBadge";
 
 /** 卡片宽度：与项目画布节点同宽，两列并排时仍放得下。 */
@@ -32,6 +33,61 @@ const CARD_WIDTH = 220;
  *  不出徽标（此前「工坊封装」一览行同一条口径，ISSUE #720）。 */
 const MISSING_REQUIRED_CLASS =
   "text-3xs shrink-0 rounded bg-destructive/15 px-1.5 py-0.5 font-medium text-destructive";
+
+/** 对比态：连线落点差异档 → 卡片头徽标（措辞 / 配色与差异清单同源）。 */
+const WIRING_DIFF_BADGE: Record<
+  "added" | "changed" | "removed",
+  { className: string; label: string }
+> = {
+  added: {
+    className: "border-success-strong/30 bg-success/10 text-success-strong",
+    label: "目标新增",
+  },
+  changed: {
+    className: "border-warning-strong/30 bg-warning/10 text-warning-strong",
+    label: "落点改动",
+  },
+  removed: {
+    className: "border-destructive/30 bg-destructive/10 text-destructive",
+    label: "目标删除",
+  },
+};
+
+/** 一张卡的差异徽标：`same` / `none` 不挂（一致 / 两侧都没连不是差异）。 */
+function WiringDiffBadge({ kind }: { kind: WiringKind | undefined }) {
+  if (kind === undefined || kind === "same" || kind === "none") {
+    return null;
+  }
+  const badge = WIRING_DIFF_BADGE[kind];
+  return (
+    <span
+      className={`text-3xs shrink-0 rounded border px-1.5 py-0.5 font-medium ${badge.className}`}
+    >
+      {badge.label}
+    </span>
+  );
+}
+
+/** 聚合卡（尺寸 / 参考图）的差异档：取最「响」的一档（增删改 > 一致 > 无）。 */
+function pickDiffKind(
+  diffBadgeById: Record<string, WiringKind> | undefined,
+  ids: ReadonlyArray<string>,
+): WiringKind | undefined {
+  if (diffBadgeById === undefined) {
+    return undefined;
+  }
+  let sawSame = false;
+  for (const id of ids) {
+    const kind = diffBadgeById[id];
+    if (kind === "added" || kind === "changed" || kind === "removed") {
+      return kind;
+    }
+    if (kind === "same") {
+      sawSame = true;
+    }
+  }
+  return sawSame ? "same" : undefined;
+}
 
 /** 契约口的徽标组：**必填 / 可选**（随模式契约）+ 必填口缺件时的「未落点」。
  *  落点本体由连线表达；这里只补「要不要落」的档位与缺件警示。 */
@@ -59,6 +115,9 @@ export type WorkflowParamCardColumnProps = {
   /** 每个契约口的「必填 / 可选 + 落点状态」（#5345，原「工坊封装」一览并入
    *  卡片头）：判据与列表行同一份（`useWorkflowEncapsulation`）。缺省不挂徽标。 */
   contractStatusById?: Record<string, { required: boolean; resolved: boolean }>;
+  /** 对比态：对外参数（entryId）→ 连线落点差异档。给了就在卡片头挂差异徽标；
+   *  缺省 = 非对比态，不挂（编辑对外参数页签不受影响）。 */
+  diffBadgeById?: Record<string, WiringKind>;
   /** 端点槽位：消费方注入 `<Handle>` 或只读圆点。 */
   endpoint?: (port: ParamOutputPort, index: number) => ReactNode;
   entries: ReadonlyArray<ParamEntry>;
@@ -82,6 +141,7 @@ export function WorkflowParamCardColumn({
   entries,
   contractEntries,
   contractStatusById,
+  diffBadgeById,
   resolved,
   io,
   canWire = false,
@@ -143,7 +203,12 @@ export function WorkflowParamCardColumn({
                 footNote={
                   sizeFromReference ? "尺寸由第一张参考图决定，无需连线、不下发尺寸值" : undefined
                 }
-                headerBadges={entryBadges(contractStatusById?.size)}
+                headerBadges={
+                  <>
+                    <WiringDiffBadge kind={pickDiffKind(diffBadgeById, SIZE_SUB_IDS)} />
+                    {entryBadges(contractStatusById?.size)}
+                  </>
+                }
                 hostNodeId={first.hostNodeId || first.nodeId}
                 idLabel="size"
                 label={sizeLabel}
@@ -216,7 +281,18 @@ export function WorkflowParamCardColumn({
               cls="reference-image"
               endpoint={endpoint}
               entryId="reference-image"
-              headerBadges={entryBadges(contractStatusById?.["reference-image"])}
+              headerBadges={
+                <>
+                  <WiringDiffBadge
+                    kind={pickDiffKind(
+                      diffBadgeById,
+                      slots.map((item) => item.id),
+                    )}
+                  />
+                  {entryBadges(contractStatusById?.["reference-image"])}
+                </>
+              }
+              // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
               hostNodeId={slots[0]?.hostNodeId || slots[0]?.nodeId || ""}
               idLabel="reference-image"
               key="reference-image"
@@ -263,7 +339,12 @@ export function WorkflowParamCardColumn({
              * 让出来，不碰 React Flow。 */
             endpoint={endpoint}
             entryId={entry.id}
-            headerBadges={entryBadges(contractStatusById?.[entry.id])}
+            headerBadges={
+              <>
+                <WiringDiffBadge kind={diffBadgeById?.[entry.id]} />
+                {entryBadges(contractStatusById?.[entry.id])}
+              </>
+            }
             hostNodeId={entry.hostNodeId || entry.nodeId}
             /* 名字后面标出契约口 id（`prompt` / `size` /
                `reference-image-2`…），配置与日志里认的是 id。 */

@@ -25,6 +25,7 @@ const ROOT = path.resolve(import.meta.dirname, "../..");
  * @returns {{ok:boolean, reason:string}}
  */
 export function checkReadOnlySql(sql) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const text = String(sql ?? "").trim();
   if (!/^(?:SELECT|WITH)\b/i.test(text)) {
     return { ok: false, reason: "只接受 SELECT / WITH 开头的只读查询" };
@@ -45,6 +46,7 @@ function readTable(file, table, limit) {
     const known = db
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
       .all()
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       .map((r) => String(r?.name ?? ""));
     if (!known.includes(table)) {
       return { error: `表 ${table} 不在库里（已知：${known.join(", ")}）` };
@@ -163,6 +165,7 @@ function main(argv) {
     process.stdout.write(`[db:inspect] schema：${JSON.stringify(out.schema)}\n`);
     if (out.table) {
       process.stdout.write(`  表 ${out.table.name}：${out.table.total} 行\n`);
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       for (const r of out.table.rows ?? []) {
         process.stdout.write(`    ${JSON.stringify(r)}\n`);
       }

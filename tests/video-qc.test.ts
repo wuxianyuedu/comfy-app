@@ -37,6 +37,7 @@ describe("视频质检阈值", () => {
       "DISTORTION",
       "MOTION_MISMATCH",
     ]);
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型已收窄为单一分支，保留字面量比较
     expect(report.items.every((item) => item.level === "error")).toBe(true);
     expect(hasQcFailure(report)).toBe(true);
   });

@@ -160,6 +160,7 @@ function nextPublicReads(source, file) {
       if (key === undefined) {
         continue;
       }
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       const index = matched.index ?? 0;
       const line = source.slice(0, index).split(/\r?\n/).length;
       out.push({ file, key, line });

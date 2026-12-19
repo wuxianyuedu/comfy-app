@@ -63,6 +63,7 @@ describe("shotInputSchema 新字段 describe（ISSUE #5333）", () => {
       "screenDirection",
       "axisSide",
     ] as const) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       expect(shape[key]?.description).toBeTruthy();
     }
   });

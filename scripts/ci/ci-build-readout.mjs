@@ -319,6 +319,7 @@ export function describeFailedStages(
   for (const s of shown) {
     const pipeline = pipelineForStage(outcome, s.id);
     if (!pipeline) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       const shownName = s.name ?? s.id;
       log(`${prefix}   失败格：${shownName}（${s.id}）不在任何一条流水线的读数里 ⇒ 取不到日志。`);
       continue;

@@ -407,10 +407,10 @@ type DispatchGlobal = {
 };
 
 declare global {
-  var __comfyDispatch_v1: DispatchGlobal | undefined;
+  var comfyDispatchV1: DispatchGlobal | undefined;
 }
 
-const dispatchState: DispatchGlobal = (globalThis.__comfyDispatch_v1 ??= {
+const dispatchState: DispatchGlobal = (globalThis.comfyDispatchV1 ??= {
   handle: null,
 });
 

@@ -151,6 +151,7 @@ export function pickReasonLines(lines) {
  * @returns {string}
  */
 export function renderSummary({ label, code, rawCode, inconclusive, lines }) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const clean = (lines ?? []).map((line) => String(line ?? "").replaceAll(ANSI_ESCAPE, ""));
   const reasons = pickReasonLines(clean);
   const tone = inconclusive ? "没判" : code === 0 ? "通过" : "红";
@@ -268,6 +269,7 @@ export function renderJobSummary(verdicts, opt = {}) {
  * @returns {string}
  */
 export function escapeAnnotation(text) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return String(text ?? "")
     .replaceAll("%", "%25")
     .replaceAll("\r", "%0D")
@@ -366,6 +368,7 @@ async function main() {
   return 0;
 }
 
+// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === import.meta.filename) {
   try {
     process.exitCode = await main();

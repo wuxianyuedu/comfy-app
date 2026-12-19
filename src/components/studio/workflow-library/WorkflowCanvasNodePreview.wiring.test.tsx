@@ -36,7 +36,7 @@ import { parseParamMapping, SIZE_SUB_IDS } from "~/lib/workflow/workflow-param-m
 import { applyWireEdit } from "~/lib/workflow/workflow-param-wiring";
 import { WorkflowCanvasNodePreview } from "./WorkflowCanvasNodePreview";
 import { deriveLibraryParamCards } from "./workflow-library-param-cards";
-import { deriveLibraryEdges } from "./hooks/use-library-wire-flow";
+import { deriveLibraryEdges } from "./workflow-library-edges";
 
 vi.stubGlobal(
   "ResizeObserver",

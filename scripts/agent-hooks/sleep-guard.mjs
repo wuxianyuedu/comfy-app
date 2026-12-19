@@ -29,6 +29,7 @@ export const BLOCK_THRESHOLD_SECONDS = 60;
  * @returns {number} 累计秒数；没有 sleep ⇒ 0
  */
 export function sleepSecondsIn(command) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const text = String(command ?? "");
   let total = 0;
   const unit = (/** @type {string | undefined} */ v, /** @type {string} */ u) => {
@@ -105,6 +106,7 @@ export async function main(io = {}) {
   return 2;
 }
 
+// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
   main().then((code) => {
     process.exit(code);

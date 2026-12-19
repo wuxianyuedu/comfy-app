@@ -8,7 +8,7 @@ import { TRPCError } from "@trpc/server";
 import { authedProcedure } from "~/server/api/trpc";
 import { workflowTemplateRepository } from "~/lib/core/repository";
 import { DISK_CURRENT_TARGET_ID, workflowOriginOf } from "~/lib/workflow/workflow-list-types";
-import { reimportFromSource } from "~/lib/comfyui/importSource";
+import { reimportFromSource } from "~/lib/comfyui/import-source";
 import { diffWorkflowJson } from "~/lib/workflow/workflow-json-diff";
 import { diffWorkflowMeta } from "~/lib/workflow/workflow-meta-diff";
 import { diffWorkflowFiles } from "~/lib/workflow/workflow-file-diff";

@@ -98,6 +98,7 @@ export function WorkflowLibraryDetailView({
     if (workflow === null) {
       return;
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const mode = activeMode ?? workflow.defaultMode ?? workflow.taskType ?? "";
     requestModelTestOpen(workflow.id, mode);
   }, [workflow, activeMode]);
@@ -358,8 +359,15 @@ export function WorkflowLibraryDetailView({
               fileDiff={diff.diff?.fileDiff}
               loading={diff.loading}
               metaDiff={diff.diff?.metaDiff}
-
               onTargetChange={diff.setTargetId}
+              selfMeta={{
+                defaultMode: metaEditor.defaultMode,
+                id: workflow.id,
+                io: workflowIO,
+                modes: metaEditor.modes,
+                name: workflow.name,
+                paramMap,
+              }}
               stale={diff.stale}
               target={diff.diff?.target}
               variants={diff.variants}

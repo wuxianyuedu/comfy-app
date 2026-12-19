@@ -74,6 +74,7 @@ function setModeValue(out, tok) {
 export function parseIssueNumberToken(token) {
   /* `token` 来自命令行与 TAPD 链接尾段 —— **外部输入**，`string` 只是它的常规形态；
    * 兜底留给真给不出来的时候（与 `run-tests.mjs` 那边的 junit 产物同口径）。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const bare = String(token ?? "").replace(/^#/, "");
   return /^\d{2,}$/.test(bare) ? Number(bare) : null;
 }
@@ -810,6 +811,7 @@ export function flagConflicts(opt) {
   /* `--state` / `--label` 是 `--find-issues` 的输入；单独出现时无人消费，
    * 静默忽略会让人以为已经按状态 / 标签筛过单（与 --issue-body-file 同族）。 */
   if (
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     (opt.findState !== null || opt.findLabel !== null || (opt.findStateBad ?? []).length > 0) &&
     opt.findIssues === null
   ) {

@@ -17,6 +17,7 @@ import { copyFailureText, useCopyFeedback } from "~/components/ui/use-copy-feedb
 import { downloadText } from "~/lib/browser-io";
 import { uniqueSorted } from "~/lib/ordered-set";
 import type { WorkflowFileDiff } from "~/lib/workflow/workflow-file-diff";
+import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 import { DISK_CURRENT_TARGET_ID } from "~/lib/workflow/workflow-list-types";
 import type { RouterOutputs } from "~/trpc/react";
 
@@ -27,9 +28,9 @@ import {
   metaSummaryOf,
   WorkflowDiskMetaNote,
   SECTION_TRIGGER_CLASS,
-  WorkflowMetaSections,
   type WorkflowDiffMeta,
 } from "./WorkflowMetaChanges";
+import { WorkflowParamDiffSection } from "./WorkflowParamDiffSection";
 
 type Diff = NonNullable<RouterOutputs["workflow"]["diff"]["diff"]>;
 type Target = NonNullable<RouterOutputs["workflow"]["diff"]["target"]>;
@@ -42,6 +43,7 @@ export function WorkflowDiffTab({
   diskNote = null,
   fileDiff,
   metaDiff,
+  selfMeta,
   target,
   error,
   loading,
@@ -61,6 +63,15 @@ export function WorkflowDiffTab({
   /** 应用侧元数据差异（连线 / 模式 / 参数整行配置）；旧装配不传时整块不渲染。 */
   metaDiff?: WorkflowDiffMeta | null;
   onTargetChange: (id: string | undefined) => void;
+  /** 原版（当前行）侧的对外参数配置 + id / 名，喂「对外参数对比」的只读画布。 */
+  selfMeta?: {
+    defaultMode: string | null;
+    id?: string;
+    io: WorkflowIOMap | null | undefined;
+    modes: ReadonlyArray<string>;
+    name?: string;
+    paramMap: unknown;
+  };
   /**
    * 选中目标那一行在**别处**被改写过（例如「同步」刚落库，ISSUE #6354）：
    * 这份对比是改写之前算的，要点一次对比目标才会重算。省略 = 按最新处理。
@@ -200,6 +211,7 @@ export function WorkflowDiffTab({
             当前对比：{target.name}（{SOURCE_LABELS[target.source]}）
           </p>
         )}
+        {/* oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据 */}
         {diskNote !== null && diskNote !== undefined && (
           <p className="text-ink-muted text-xs" role="status">
             {diskNote}
@@ -317,7 +329,7 @@ export function WorkflowDiffTab({
 
           <Accordion
             className="flex flex-col gap-2"
-            defaultValue={["nodes", "links", "metaModes", "metaWiring", "metaIo"]}
+            defaultValue={["nodes", "links", "paramDiff"]}
             multiple
           >
             <AccordionItem
@@ -362,8 +374,8 @@ export function WorkflowDiffTab({
                 )}
               </AccordionContent>
             </AccordionItem>
-            {metaDiff !== undefined && metaDiff !== null && (
-              <WorkflowMetaSections metaDiff={metaDiff} />
+            {metaDiff !== undefined && metaDiff !== null && selfMeta !== undefined && (
+              <WorkflowParamDiffSection metaDiff={metaDiff} selfMeta={selfMeta} target={target} />
             )}
             {fileDiff !== undefined && fileDiff !== null && (
               <AccordionItem

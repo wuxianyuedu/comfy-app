@@ -76,9 +76,11 @@ export function renderRecipe({ baseSha = "", headSha = "", mergeTree = "", local
  * @returns {{mode: "verified" | "skipped" | "mismatch", note: string}}
  */
 export function verifyTree({ mergeTree = "", localTree = "" } = {}) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const expected = String(mergeTree ?? "")
     .trim()
     .toLowerCase();
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const actual = String(localTree ?? "")
     .trim()
     .toLowerCase();
@@ -118,7 +120,9 @@ function runGit(args) {
   });
   return {
     code: r.status ?? -1,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     stdout: String(r.stdout ?? ""),
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     stderr: String(r.stderr ?? ""),
   };
 }

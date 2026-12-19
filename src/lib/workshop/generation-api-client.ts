@@ -292,6 +292,7 @@ export async function pollVideoUntilDone(args: {
     }
     // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一轮轮询用前一轮的结果
     await sleep(TEST_VIDEO_POLL_INTERVAL_MS);
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
     if (args.signal.aborted) {
       throw new Error("已取消生成");
     }

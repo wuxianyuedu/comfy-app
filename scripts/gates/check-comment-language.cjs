@@ -321,7 +321,7 @@ function countEnglishCommentLines(src) {
       //   ② 表达式容器前导注释 `{/* SAFETY: … */ (expr)…}`（anti-slop 的 SAFETY
       //      形态，`*/` 后面跟着的是代码不是 `}`）。这里若只认 `*/}` 收口，
       //      形态② 会把整份文件误判成「块注释内」，其后代码行被当成英文注释
-      //      （现场：renderWithProviders.integration.test.tsx，SAFETY 批撞上）。
+      //      （现场：render-with-providers.integration.test.tsx，SAFETY 批撞上）。
       // 收口判 `*/`；`*/` 之后的代码残段留在 text 里，属保守方向（宁可多算）。
       text = line
         .replace(/^\{\/\*+/, "")

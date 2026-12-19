@@ -1,8 +1,8 @@
 /** Three.js 浏览器端渲染脚本（P3-B② + VRM 预览）。
  *
  *  这是被 esbuild bundle 后内联进 HTML 的固定脚本 —— **不是用户代码**。
- *  它只从 `window.__CODEFILM_PLAN__`（服务端注入的 JSON 数据）读 RenderPlan，
- *  用 three 建场景、逐帧把画面画到 canvas，并通过 `window.__renderFrame(frame)`
+ *  它只从 `window.codefilmPlan`（服务端注入的 JSON 数据）读 RenderPlan，
+ *  用 three 建场景、逐帧把画面画到 canvas，并通过 `window.renderFrame(frame)`
  *  暴露给宿主（Playwright）按帧截图。
  *
  *  绝不 `eval`、不 `import()` 外来模块、不发网络请求。 */
@@ -32,14 +32,14 @@ export type Plan = {
 
 declare global {
   /* 用 var / function 声明全局（不用 interface 扩展 Window：§ 类型定义一致性）。 */
-  var __CODEFILM_PLAN__: Plan | undefined;
+  var codefilmPlan: Plan | undefined;
   /** 渲染指定帧并**立即**导出 PNG data URL。
    *  必须在同一次调用里 render + toDataURL：headless swiftshader 下跨调用
    *  WebGL 缓冲区会被清空（toDataURL 拿到白屏），而 readPixels 当场读是对的。 */
-  function __renderFrame(frame: number): Promise<string> | string;
+  function renderFrame(frame: number): Promise<string> | string;
 }
 
-const rawPlan = window.__CODEFILM_PLAN__;
+const rawPlan = window.codefilmPlan;
 if (rawPlan === undefined) {
   throw new Error("缺少渲染计划数据");
 }
@@ -141,7 +141,7 @@ async function ensureReady(): Promise<void> {
 }
 
 /** 按全局帧渲染：命中该帧的姿态指令决定实体高度（起跳 / 下蹲），其余保持中立。 */
-window.__renderFrame = async (frame: number): Promise<string> => {
+window.renderFrame = async (frame: number): Promise<string> => {
   await ensureReady();
   const commands = plan.frames.filter((f) => f.frame === frame);
   for (const mesh of meshes.values()) {
@@ -183,5 +183,5 @@ window.__renderFrame = async (frame: number): Promise<string> => {
 };
 
 void ensureReady().then(() => {
-  void window.__renderFrame(0);
+  void window.renderFrame(0);
 });

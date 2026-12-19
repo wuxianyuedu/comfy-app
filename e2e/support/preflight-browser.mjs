@@ -71,6 +71,7 @@ export async function checkBrowserReady(options = {}) {
     return { verdict: "ready" };
   }
 
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const message = result.error?.message ?? "";
   const executablePath = parseMissingExecutable(message);
   if (executablePath === null) {

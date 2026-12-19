@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { diffWorkflowFiles } from "~/lib/workflow/workflow-file-diff";
 import { diffWorkflowJson } from "~/lib/workflow/workflow-json-diff";
 import { diffWorkflowMeta } from "~/lib/workflow/workflow-meta-diff";
+import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 import { DISK_CURRENT_TARGET_ID } from "~/lib/workflow/workflow-list-types";
 import type { RouterOutputs } from "~/trpc/react";
 
@@ -294,7 +295,7 @@ describe("文件差异的两档视图与分组头（#6353）", () => {
 
 /** 应用侧元数据三组（连线 / 模式 / 参数整行配置）——差异由服务端纯函数算好，这里只渲染。 */
 describe("WorkflowDiffTab 应用侧元数据", () => {
-  const entry = (over: Record<string, unknown> = {}) => ({
+  const entry = (over: Record<string, unknown> = {}): WorkflowIOMap[string] => ({
     defaultValue: "旧描述",
     direction: "input",
     kind: "param",
@@ -308,7 +309,7 @@ describe("WorkflowDiffTab 应用侧元数据", () => {
     defaultMode: "T2I",
     modes: '["T2I"]',
     paramMap: { source: { "mode:T2I": { prompt: "6.text" } } },
-    workflowIO: { prompt: entry() },
+    workflowIO: { prompt: entry() } as WorkflowIOMap,
   };
   const after = {
     defaultMode: "I2I",
@@ -327,40 +328,31 @@ describe("WorkflowDiffTab 应用侧元数据", () => {
         loading={false}
         metaDiff={metaDiff}
         onTargetChange={vi.fn()}
+        selfMeta={{
+          defaultMode: "T2I",
+          id: "wf-1",
+          io: before.workflowIO,
+          modes: ["T2I"],
+          name: "测试工作流",
+          paramMap: before.paramMap,
+        }}
         target={{ id: "wf-official", name: "同名工作流", source: "official" }}
         variants={[]}
       />,
     );
 
-  it("三组各自列出差异（模式增删与默认模式 / 连线落点 / 整行配置含模式覆盖）", () => {
+  it("有 metaDiff → 渲染「对外参数对比」画布态与配置差异表（字段级前后值）", () => {
     renderWithMeta(diffWorkflowMeta(before, after));
-    expect(screen.getByText("模式与默认模式")).toBeInTheDocument();
-    expect(screen.getByText("对外参数连线")).toBeInTheDocument();
-    expect(screen.getByText("参数配置")).toBeInTheDocument();
-    /* 模式：新增 I2I（中文标签）+ 默认模式从文生图换过去。 */
-    expect(screen.getAllByText("图像编辑").length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText("文生图")).toBeInTheDocument();
-    /* 连线：T2I 落点 6.text → 7.text，I2I 新增一条（两条都在「输入落点」下）。 */
-    const wiringRows = screen.getAllByTestId("workflow-wiring-row").map((row) => row.textContent);
-    expect(wiringRows.length).toBe(2);
-    expect(wiringRows.some((text) => text.includes("6.text") && text.includes("7.text"))).toBe(
-      true,
-    );
-    expect(wiringRows.some((text) => text.includes("8.image"))).toBe(true);
-    expect(wiringRows.every((text) => text.includes("输入落点"))).toBe(true);
-    /* 参数：整行字段中文名 + 前后值 + 模式覆盖带模式码。 */
-    expect(screen.getByText("提示词")).toBeInTheDocument();
-    expect(screen.getByText(/默认值：/)).toBeInTheDocument();
-    expect(screen.getByText("旧描述")).toBeInTheDocument();
-    expect(screen.getByText("新描述")).toBeInTheDocument();
-    expect(screen.getByText(/图像编辑 · 必填/)).toBeInTheDocument();
+    expect(screen.getByText("对外参数对比")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "混合" })).toBeInTheDocument();
+    // T2I 模式下：提示词整行默认值 旧→新（I2I 的模式覆盖不在 T2I 列里）。
+    expect(screen.getByTestId("param-diff-config-prompt-默认值")).toHaveTextContent("旧描述");
+    expect(screen.getByTestId("param-diff-config-prompt-默认值")).toHaveTextContent("新描述");
   });
 
-  it("完全一致的两侧 → 三组都在，各自说无差异", () => {
+  it("完全一致的两侧 → 画布与配置都报无差异", () => {
     renderWithMeta(diffWorkflowMeta(before, structuredClone(before)));
-    expect(screen.getByText("模式清单与默认模式无差异。")).toBeInTheDocument();
-    expect(screen.getByText("对外参数连线无差异。")).toBeInTheDocument();
-    expect(screen.getByText("参数配置无差异。")).toBeInTheDocument();
+    expect(screen.getByText(/该模式下两侧对外参数一致/)).toBeInTheDocument();
   });
 
   it("旧装配不传 metaDiff → 三组整块不渲染（不凭空造读数）", () => {

@@ -216,6 +216,7 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
     if (sn === "" || !(evidence.identityOf instanceof Function)) {
       return { pr: "", sha: "", selfReported: false };
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const hit = evidence.identityOf(sn) ?? { pr: "", sha: "" };
     /* 这一份是**回调自己报的**（不是归属链查回来的）：它带的 sha 是合并态合成提交，
      * 与本跑预合并 sha 天然不同源 ⇒ {@link belongsToOtherRun} 的第二层不许拿它做等号
@@ -392,6 +393,7 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
   const ownerValue = latestOwner.sha;
   const ownerAsked =
     latestSn !== "" &&
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     (evidence.ownersUnanswered?.has?.(latestSn) === true ||
       (evidence.ownersUnanswered === undefined && owners.size === 0));
   /* 读权被拒这一枚（ISSUE #6452）：三环里有任何一环 403 ⇒ 归属表为空这件事**不是**
@@ -438,6 +440,7 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
    * 它是「认不出归属」那一档的前提之一：连「本跑是哪一笔」都还不知道时，判「认不出」
    * 等于拿缺席当结论（证据不全不作恶）。 */
   const mineKnown =
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     String(run?.sha ?? "").trim() !== "" || String(evidence.payloadSha ?? "").trim() !== "";
   /* 「本笔已是终态，但我不认识它」（ISSUE #6477 · PR #6466 现场 `cnb-tvv-1k9fpk6im`）。
    *
@@ -507,6 +510,7 @@ export function readCallbackStatus(payload, run = {}, owners = new Map(), eviden
     /* 这一笔的 sha 是**回调自报**的那一份（ISSUE #6473）：人读面据此不许拿它与本跑
      * 预合并 sha 做等号 —— 自报的 sha 本来就是合并态合成提交，等号必然不等。 */
     selfReported: latestOwner.selfReported === true,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     mergeSha: String(run?.sha ?? "").trim() || String(evidence.payloadSha ?? "").trim(),
     others,
     present: latest !== undefined,
@@ -662,6 +666,7 @@ export function readCallbackOwners({
   /* `wanted` 为空也可以往下走（ISSUE #6437）：平台那份 status 项可能一个 `target_url`
    * 都没有，于是「从链接认构建号」的输入本身缺席 —— 而按本跑 sha 定向枚举那一段
    * 恰恰不需要 sn，它是这一形下唯一的归属证据。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   if (run === null || (wanted.size === 0 && String(mergeSha ?? "").trim() === "") || !slug) {
     return owners;
   }
@@ -670,6 +675,7 @@ export function readCallbackOwners({
    * 于是本跑那笔 `state=pending`（明明未终态、该继续等）会被判成「认不出归属」
    * 一秒收工、还念着「补读权」。这一枚把两种缺席分开：它只收**真的发过请求、
    * 平台没给出可用记录**的 sn。取不到就不改判决（证据不全不作恶）。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const exec = run ?? makeRunner(path.resolve(import.meta.dirname, "../.."));
   /* 环 1：按构建号定向查（#6218）。一笔一条记录，平台支持按 `--sn` 收窄，
    * 于是这条链不再受「别的 PR 的回调把列表挤到三页之外」影响。查不到就落到下一环，

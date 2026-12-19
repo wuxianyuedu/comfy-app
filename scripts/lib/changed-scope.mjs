@@ -108,6 +108,7 @@ export function gitRun(args, deps = {}) {
       });
       return {
         ok: r.status === 0,
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         stdout: r.status === 0 ? String(r.stdout ?? "") : String(r.stderr ?? ""),
       };
     });

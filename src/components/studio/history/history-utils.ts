@@ -133,6 +133,7 @@ export function useSimulatedProgress(tasks: Array<TaskItem>) {
               dirty = true;
             }
           } else {
+            // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
             if (prev[task.id] !== null && prev[task.id] !== undefined) {
               Reflect.deleteProperty(next, task.id);
               dirty = true;

@@ -174,16 +174,16 @@ test.describe("外观字体拖拽加载 #3513 @critical", () => {
   /* 用桩替换 FontFace / document.fonts：本测试验证「文件 → family 名 → 文本框 → 持久化 →
    * 刷新」这条接线，字形解析是浏览器原生能力、不是本仓库代码的责任，故用桩代替真实字体
    * 二进制（不在仓库里塞一份真实字体做夹具）。桩会把注册过的 family 名记到
-   * `globalThis.__registeredFonts`，供断言 `document.fonts.add` 真的被调用过。 */
+   * `globalThis.registeredFonts`，供断言 `document.fonts.add` 真的被调用过。 */
   test.beforeEach(async ({ context }) => {
     await context.addInitScript(() => {
       // eslint-disable-next-line typescript/no-unsafe-type-assertion -- 在浏览器全局上挂测试桩（非仓库代码责任范围）
       const w = globalThis as unknown as {
-        __registeredFonts: Array<string>;
         FontFace?: unknown;
         fonts?: unknown;
+        registeredFonts: Array<string>;
       };
-      w.__registeredFonts = [];
+      w.registeredFonts = [];
       class StubFontFace {
         family: string;
         constructor(family: string) {
@@ -198,7 +198,7 @@ test.describe("外观字体拖拽加载 #3513 @critical", () => {
         configurable: true,
         value: {
           add: (face: { family: string }) => {
-            w.__registeredFonts.push(face.family);
+            w.registeredFonts.push(face.family);
           },
           check: () => true,
           load: () => Promise.resolve([]),
@@ -212,7 +212,7 @@ test.describe("外观字体拖拽加载 #3513 @critical", () => {
     page.evaluate(
       () =>
         // eslint-disable-next-line typescript/no-unsafe-type-assertion -- 读取测试桩记录的 family
-        (globalThis as unknown as { __registeredFonts?: Array<string> }).__registeredFonts ?? [],
+        (globalThis as unknown as { registeredFonts?: Array<string> }).registeredFonts ?? [],
     );
 
   const fontInput = (page: Page, name: string) => page.getByRole("textbox", { name });

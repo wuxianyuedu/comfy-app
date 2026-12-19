@@ -237,6 +237,7 @@ function trackedMjsDetailed(root) {
    * 声明非空）。本文件自己就是「取不到 ≠ 没有」的执行者，这处 `??` 是那道防线。 */
   if (top.status !== 0) {
     /* 「不是 git 仓库」是合法的夹具形态；除此之外的非零退出（仓库损坏等）是真故障。 */
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     if (/not a git repository/i.test(String(top.stderr ?? ""))) {
       return { kind: "not-git-top" };
     }
@@ -245,6 +246,7 @@ function trackedMjsDetailed(root) {
       reason: `git rev-parse 退出码 ${top.status}：${firstErrLine(top.stderr)}`,
     };
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   if (!String(top.stdout ?? "").trim()) {
     return { kind: "not-git-top" };
   }
@@ -276,6 +278,7 @@ function trackedMjsDetailed(root) {
   return {
     kind: "ok",
     files: new Set(
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       String(listed.stdout ?? "")
         .split("\0")
         .filter(Boolean)
@@ -416,6 +419,7 @@ function runTsc() {
   }
   /* 同理：tsc 没跑起来 / 被掐断时 `stdout` / `stderr` 是 `undefined`，而这处正是要
    * 把「一行都没有」判成 `ok: false`（空输出不构成绿）的地方。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const output = `${r.stdout ?? ""}${r.stderr ?? ""}`;
   if (!output.trim()) {
     return {
@@ -497,7 +501,7 @@ function readBaseline() {
   try {
     return JSON.parse(fs.readFileSync(BASELINE, "utf8"));
   } catch (error) {
-    return { __broken: `基线文件不是合法 JSON：${error.message}` };
+    return { broken: `基线文件不是合法 JSON：${error.message}` };
   }
 }
 
@@ -695,8 +699,8 @@ function main(io = {}) {
   }
 
   const baseline = loadBase();
-  if (baseline?.__broken) {
-    console.error(`${TAG} ✗ ${baseline.__broken}`);
+  if (baseline?.broken) {
+    console.error(`${TAG} ✗ ${baseline.broken}`);
     return 2;
   }
 
@@ -779,6 +783,7 @@ function main(io = {}) {
   const dropped = [];
   for (const [rel, codes] of Object.entries(baseline.files ?? {})) {
     for (const [code, base] of Object.entries(codes)) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       const n = cur.files?.[rel]?.[code] ?? 0;
       if (n < base) {
         dropped.push(`  ${rel} ${code}: ${base} → ${n}`);

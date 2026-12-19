@@ -95,6 +95,7 @@ export function alertLink(ghRepo, number) {
  * @returns {string} `dependabot: npm/lodash`
  */
 export function titleKey(pkg) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return `${TITLE_PREFIX}${String(pkg ?? "").trim()}`;
 }
 
@@ -203,7 +204,9 @@ export function aggregateByPackage(alerts) {
 export function managedIssues(issues) {
   return (Array.isArray(issues) ? issues : []).filter(
     (issue) =>
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       normalizeTitle(issue?.title).includes(TITLE_PREFIX) ||
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       (Array.isArray(issue?.labels) &&
         issue.labels.some((l) => l === FAMILY_LABEL || l === CLEARED_LABEL)),
   );
@@ -219,6 +222,7 @@ export function findIssueForPackage(issues, pkg) {
   const key = titleKey(pkg);
   let picked = null;
   for (const issue of Array.isArray(issues) ? issues : []) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     if (!normalizeTitle(issue?.title).includes(key)) {
       continue;
     }
@@ -258,8 +262,10 @@ function cell(value) {
  * @returns {string}
  */
 export function beijingTime(iso) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const at = Date.parse(String(iso ?? ""));
   if (Number.isNaN(at)) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     return `（时刻读不出：${String(iso ?? "")}）`;
   }
   const shifted = new Date(at + 8 * 3600 * 1000);
@@ -274,6 +280,7 @@ export function beijingTime(iso) {
  */
 export function latestUpdatedAt(alerts) {
   const times = (Array.isArray(alerts) ? alerts : [])
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     .map((a) => String(a?.updatedAt ?? ""))
     .filter((t) => !Number.isNaN(Date.parse(t)))
     .sort();
@@ -387,6 +394,7 @@ export function renderClearedSection({ pkg, at }) {
  * @returns {string}
  */
 export function composeClearedBody(existingBody, section) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const text = String(existingBody ?? "").replace(/\s+$/, "");
   const withoutHeader = text.replace(/^\*\*\[评论人：[^\]\n]*\]\*\*\s*/, "");
   const merged = `**[评论人：${AUTHOR_HANDLE}]\n\n${section}${withoutHeader}`.replace(/\s+$/, "");
@@ -423,6 +431,7 @@ export function renderUpdateComment({ pkg, count, at }) {
  * @returns {string} `YYYY-MM-DD`；读不出时刻时返回空串（调用方据此关掉这一格）
  */
 export function beijingDateKey(now) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const at = now instanceof Date ? now.getTime() : Date.parse(String(now ?? ""));
   if (Number.isNaN(at)) {
     return "";

@@ -267,6 +267,7 @@ function resolvePlan(io = {}) {
   const keepRaw = flag("--keep");
   const keep = keepRaw ? Number.parseInt(keepRaw, 10) : DEFAULT_KEEP;
   const context = runContext(/** @type {NodeJS.ProcessEnv} */ (env));
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const sha = String(runGit(["rev-parse", "HEAD"]) ?? "").trim();
   const rootFlag = flag("--root").trim();
   const resolved = rootFlag
@@ -305,6 +306,7 @@ function readAppVersion(cwd) {
 /** @param {string[]} args @param {string} cwd @returns {{ok: boolean, stdout: string}} */
 function spawnSyncGit(args, cwd) {
   const r = runGateStep("git", args, { cwd, timeoutMs: 30_000, echo: false }); // 发布读数
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return { ok: r.status === 0, stdout: String(r.stdout ?? "").trim() };
 }
 

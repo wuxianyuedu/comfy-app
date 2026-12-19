@@ -53,6 +53,7 @@ function renderSize(width: number, height: number) {
    * 给每个 item 挂 data-slot="toggle-group-item"，拿它做 selector 比 role 更稳。
    * PopoverContent 走 Portal 挂到 document.body、不在 container 里 —— 必须从 document 或 screen 拿。 */
   return [...document.querySelectorAll<HTMLElement>("[data-slot=toggle-group-item]")].map(
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     (el) => el.textContent ?? "",
   );
 }

@@ -117,6 +117,7 @@ export function ErrorPanel({
     if (trimmed && trimmed !== "[object Object]" && trimmed !== "[unserializable error]") {
       errText = trimmed;
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型已收窄为单一分支，保留字面量比较
   } else if (raw !== undefined && typeof raw === "object") {
     errText = jsonOrString(raw, true);
   }

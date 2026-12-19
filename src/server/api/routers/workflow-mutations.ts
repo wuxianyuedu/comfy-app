@@ -8,7 +8,7 @@ import { errorMessage } from "~/lib/error-message";
 import { authedProcedure, rateLimitedProcedure } from "~/server/api/trpc";
 
 import { workflowTemplateRepository } from "~/lib/core/repository";
-import { importFromLocalPath, parseWorkflowContent } from "~/lib/comfyui/importSource";
+import { importFromLocalPath, parseWorkflowContent } from "~/lib/comfyui/import-source";
 import { invalidateWorkflowDetailCache } from "~/lib/comfyui/workflow-detail";
 import path from "node:path";
 

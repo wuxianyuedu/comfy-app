@@ -86,6 +86,7 @@ function main() {
     collectFailures(suite, failures);
   }
   for (const error of data.errors ?? []) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     const message = String(error?.message ?? error ?? "未知错误").split(/\r?\n/u)[0];
     console.log(`::error title=E2E 全局错误::${escapeAnnotation(message)}`);
   }

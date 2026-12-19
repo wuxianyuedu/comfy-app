@@ -125,6 +125,7 @@ export function buildStartProcessArgumentList(args: Array<string>): string {
  * 每个可见字符间夹 \x00 的乱码。这里剥 BOM 后按 utf16le 解码。
  */
 export function decodePowerShellOutput(buf: Buffer): string {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
   if (!buf || buf.length === 0) {
     return "";
   }

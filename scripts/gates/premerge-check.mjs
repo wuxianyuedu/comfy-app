@@ -321,6 +321,7 @@ function runScript(script, args, extraEnv = {}, cwd = ROOT) {
   /* Node 自己在 `MODULE_NOT_FOUND` 时也退 1 —— 与「判据红了」同形。所以「没跑起来」
    * 由**两路输出全空**（脚本连一行都没打出来）兜一层，再归一成 2。
    * 这条与 `base-check.mjs` 的 `commandTargetState` 是同一族口径（§13.6.2）。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const output = `${r.stdout ?? ""}${r.stderr ?? ""}`;
   if (typeof r.status !== "number" || (r.status !== 0 && output.trim() === "")) {
     return {
@@ -350,7 +351,9 @@ function runScript(script, args, extraEnv = {}, cwd = ROOT) {
  */
 export function scriptsInCommands(commands) {
   const out = new Set();
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   for (const c of commands ?? []) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     for (const a of c?.argv ?? []) {
       const text = String(a);
       if (/\.(?:mjs|cjs|js)$/.test(text)) {

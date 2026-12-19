@@ -91,6 +91,7 @@ function indexInternalNodes(subDef: RawSubgraphDef | undefined): Map<string, Raw
     return map;
   }
   for (const inN of subDef.nodes) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     if (inN?.id !== null && inN?.id !== undefined) {
       map.set(String(inN.id), inN);
     }
@@ -99,8 +100,8 @@ function indexInternalNodes(subDef: RawSubgraphDef | undefined): Map<string, Raw
 }
 
 /**
- * 从 object_info 解析 COMBO 候选清单，并把富化期的两个临时字段（`__comboClass` /
- * `__comboField`）丢掉 —— 它们只服务于这一趟。
+ * 从 object_info 解析 COMBO 候选清单，并把富化期的两个临时字段（`comboClass` /
+ * `comboField`）丢掉 —— 它们只服务于这一趟。
  *
  * 单独一个函数同样只为降嵌套：原本内联在「遍历封装节点」的循环体里，那一层已经到 5。
  */
@@ -112,15 +113,15 @@ async function applyComboOptions(
   ) => Promise<Array<string> | undefined>,
 ): Promise<void> {
   for (const e of entries) {
-    if (e.type === "COMBO" && Boolean(e.__comboClass)) {
+    if (e.type === "COMBO" && Boolean(e.comboClass)) {
       // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
-      const opts = await comboOptionsForClassField(e.__comboClass, e.__comboField ?? "");
+      const opts = await comboOptionsForClassField(e.comboClass, e.comboField ?? "");
       if (opts) {
         e.comboOptions = opts;
       }
     }
-    delete e.__comboClass;
-    delete e.__comboField;
+    delete e.comboClass;
+    delete e.comboField;
   }
 }
 
@@ -203,6 +204,7 @@ export async function enrichSubgraphProxyWidgets(input: {
         return slot < wv.length ? wv[slot] : undefined;
       }
       /* 通用路径：数出目标输入之前有多少个 widget 槽。 */
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       const inputIdx = inputs.findIndex((i) => i?.name === fieldName);
       if (inputIdx === -1) {
         return undefined;
@@ -224,6 +226,7 @@ export async function enrichSubgraphProxyWidgets(input: {
      * 工作流里封装节点很多时，内层映射的代价仍然很低。 */
     const wrapperNodeIds: Array<string> = [];
     for (const nodeId of Object.keys(rawInputsById)) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       const rn = raw.nodes.find((n) => String(n?.id) === nodeId);
       if (!rn) {
         continue;
@@ -236,6 +239,7 @@ export async function enrichSubgraphProxyWidgets(input: {
     }
 
     for (const nodeId of wrapperNodeIds) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       const rn = raw.nodes.find((n) => String(n?.id) === nodeId);
       if (!rn) {
         continue;
@@ -321,6 +325,7 @@ export async function enrichSubgraphProxyWidgets(input: {
         /* 封装条目自己没带类型时，采用内部节点该槽位的类型作为权威值
          *  （防御性 —— 通常原始 JSON 里本来就有）。 */
         if (internalNode && Array.isArray(internalNode.inputs)) {
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
           const inp = internalNode.inputs.find((i) => i?.name === fieldName);
           if (typeof inp?.type === "string") {
             updated.type = inp.type;
@@ -345,8 +350,8 @@ export async function enrichSubgraphProxyWidgets(input: {
           /* 存下代理目标（内部节点的 class + 字段），下面那趟异步 COMBO
            *  候选值处理便能为本封装节点上的 COMBO widget 从
            *  /api/object_info 解析候选清单。 */
-          updated.__comboClass = internalNode.type;
-          updated.__comboField = fieldName;
+          updated.comboClass = internalNode.type;
+          updated.comboField = fieldName;
         } else if (internalNodeId && fieldName) {
           /* 内部节点缺失（子图定义不完整 / 同名冲突）时也要留下字段名——
            *  它仍比别名 value_1 有信息量，富化按 field 兜底。 */
@@ -357,15 +362,15 @@ export async function enrichSubgraphProxyWidgets(input: {
       /* Re-stamp multiline 现在才知道值（基础解析跑在这一趟之前，可能整段跳过）。
        *  声明查的是**内部节点**的类与字段（业务语义在那一侧），wrapper 本层的
        *  槽位名只是别名。必须排在下面的 COMBO 趟之前：那一趟会把
-       *  `__comboClass` / `__comboField` 临时字段删掉。 */
+       *  `comboClass` / `comboField` 临时字段删掉。 */
       for (const e of updatedList) {
         if (e.type !== "STRING" || e.multiline === true) {
           continue;
         }
         // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         const declared = await multilineForClassField(
-          e.__comboClass ?? subNodeType,
-          e.__comboField ?? e.name,
+          e.comboClass ?? subNodeType,
+          e.comboField ?? e.name,
         );
         if (inferIsMultiline(declared, e.widgetValue)) {
           e.multiline = true;
@@ -413,6 +418,7 @@ export function subgraphAuthorLabelsByUid(
       ])
     : Object.entries(subgraphs);
   for (const [key, subDef] of subgraphEntries) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
     if (!subDef || !Array.isArray(subDef.inputs)) {
       continue;
     }

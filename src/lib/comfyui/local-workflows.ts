@@ -1,5 +1,5 @@
 /**
- * localWorkflows.ts —— 用户配置的工作流目录（LOCAL_WORKFLOWS_PATH）的**只读**扫描器。
+ * local-workflows.ts —— 用户配置的工作流目录（LOCAL_WORKFLOWS_PATH）的**只读**扫描器。
  *
  * 配置的根目录由 `scanLocalWorkflowRoots` 读取（逐路径扫描；默认**不**递归到根目录之外
  * —— recursive=false 是最安全的行为，只有用户明确要求遍历子目录时才传
@@ -321,11 +321,11 @@ const CHECKSUM_CACHE_MAX = 512;
 type ChecksumMemo = { checksum: string; mtimeMs: number; size: number };
 
 declare global {
-  var __localWorkflowChecksums_v1: Map<string, ChecksumMemo> | undefined;
+  var localWorkflowChecksumsV1: Map<string, ChecksumMemo> | undefined;
 }
 
 function checksumCache(): Map<string, ChecksumMemo> {
-  return (globalThis.__localWorkflowChecksums_v1 ??= new Map<string, ChecksumMemo>());
+  return (globalThis.localWorkflowChecksumsV1 ??= new Map<string, ChecksumMemo>());
 }
 
 /** checksum 记忆的容量淘汰：超出上限时丢掉最早插入的键（Map 的插入序）。

@@ -113,6 +113,7 @@ function remapTarget(
   oldNodeIds: Set<string>,
   newPorts: Set<string>,
 ): string | null {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   if (ioKey === null || ioKey === undefined || ioKey === "") {
     return null;
   }

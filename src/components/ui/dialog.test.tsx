@@ -127,7 +127,7 @@ describe("ui/dialog 的关闭按钮", () => {
        的「一枚」不是靠少渲染内容蒙对的。 */
     const closes = popup.querySelectorAll(CLOSE_MARK);
     expect(closes).toHaveLength(2);
-    const names = [...closes].map((el) => el.textContent?.trim());
+    const names = [...closes].map((el) => el.textContent.trim());
     expect(names).toContain("Close");
     expect(names).toContain("我自己关");
     /* 内置那枚带绝对定位（右上角），自绘那枚不带 —— 位置重合是事故的几何成因。 */

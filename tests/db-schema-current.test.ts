@@ -145,6 +145,7 @@ function columnsOf(file: string, table: string): Array<string> {
       .prepare(`PRAGMA table_info(${table})`)
       .all()
       .map((row) => {
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
         if (typeof row !== "object" || row === null || !("name" in row)) {
           throw new Error(`PRAGMA table_info(${table}) 的行缺 name`);
         }

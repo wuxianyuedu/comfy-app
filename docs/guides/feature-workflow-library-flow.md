@@ -304,7 +304,7 @@ flowchart LR
 | 元数据为什么不丢 | 同名条目的 label / required / seedMode / 模式默认值 / displayOrder 从 `workflowIO` 原样保留，再由既有富化链补 type / defaultValue / options；App Mode 决定暴露面 ⇒ 各模式的 `visible=false` 覆盖被摘掉（不能把选中的引脚又藏起来） |
 | 页面怎么显示来源 | 「IO 预览」头部徽标：**App Mode 配置** / **应用内配置**；App Mode 模式下不提供显隐眼睛与拖拽排序（引脚集合由 App Mode 决定），保留显示名 / 必填 / 默认值 / seed 等参数级编辑                                                       |
 | 运行侧口径       | `workflow.detailFull` 富化、`prepareWorkflowRun` 入队、`executor-finalize` 产物节点判定都调用同一个 `resolveEffectiveWorkflowIO`，避免「预览按 App Mode、运行还按旧勾选」                                                          |
-| 旧手动链路已删除 | 详情不再有「App Mode 选引脚」页签；`exportForAppMode` / `appModeInfo` / `applyAppModeSelection` 三个 procedure 与面板 / hook 一并删除。`localWorkflows.ts` 仍然只读，目录写入只发生在「在线行转本地编辑副本」这类显式复制入口      |
+| 旧手动链路已删除 | 详情不再有「App Mode 选引脚」页签；`exportForAppMode` / `appModeInfo` / `applyAppModeSelection` 三个 procedure 与面板 / hook 一并删除。`local-workflows.ts` 仍然只读，目录写入只发生在「在线行转本地编辑副本」这类显式复制入口     |
 
 ---
 

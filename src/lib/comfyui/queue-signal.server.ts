@@ -37,12 +37,12 @@ type QueueSignalGlobal = {
 };
 
 declare global {
-  var __comfyQueueSignal_v1: QueueSignalGlobal | undefined;
+  var comfyQueueSignalV1: QueueSignalGlobal | undefined;
 }
 
 /* HMR 单例：模块重载后订阅者与 diff 循环必须还在（否则一次 HMR 就把「上一拍状态」
  * 忘了，重连的客户端得干等下一轮变化）。与 liveness / status 的 `globalThis` 手法同款。 */
-const st: QueueSignalGlobal = (globalThis.__comfyQueueSignal_v1 ??= {});
+const st: QueueSignalGlobal = (globalThis.comfyQueueSignalV1 ??= {});
 
 async function tick(): Promise<void> {
   if (st.inflight === true) {
@@ -84,6 +84,7 @@ function ensureTimer(): void {
     fireAndForget(tick(), () => undefined);
   }, QUEUE_EVENTS_POLL_MS);
   /* 后台共享循环不该把事件循环吊住（与 reaper / executor-dispatch 同口径）。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   st.timer.unref?.();
 }
 

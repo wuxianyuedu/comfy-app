@@ -176,9 +176,12 @@ export function useWorkflowDetailLoader({
   const applyDetailState = useCallback(
     (data: WorkflowDetail, isSubgraph: boolean) => {
       setDetail(data);
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       setParamMap(data.paramMap ?? {});
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       setWorkflowIO(data.workflowIO ?? {});
       if (!isSubgraph) {
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         setRootWorkflowName((prev) => prev ?? data.name ?? "");
       }
     },
@@ -196,6 +199,7 @@ export function useWorkflowDetailLoader({
       if (isSubgraph && o?.subgraphUid !== undefined && o.subgraphUid !== "") {
         pushSubgraphStack(
           o.subgraphUid,
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
           o.parentTitle ?? data.name ?? "子工作流",
           o.hostNodeId ?? "",
         );

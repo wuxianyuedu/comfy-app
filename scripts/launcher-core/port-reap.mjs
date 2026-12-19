@@ -251,6 +251,7 @@ export function cmdlineBelongsToRoot(cmdline, root) {
   let at = text.indexOf(base);
   while (at !== -1) {
     const next = text[at + base.length];
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     if (next === undefined || next === "/" || next === "\\") {
       return true;
     }
@@ -353,7 +354,7 @@ export async function reconcilePort(ctx, port, root = process.cwd(), { explicit 
     /* 命令行一次批量预取：`portOwnershipVerdict` 会对每个占位 PID 各调一次
      * `cmdlineOf`，Windows 上那是每 PID 一次 PowerShell 冷启动（0.5~1.5s）；
      * 合并为一条 CIM 查询后回填进 Map，回调只查表（契约不变，仍是逐 PID 取）。 */
-    // oxlint-disable-next-line no-await-in-loop -- 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序
+    // oxlint-disable-next-line no-await-in-loop, typescript/no-unnecessary-condition -- 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序；运行期兜底保留（类型声明未覆盖未传/缺省值）
     const commandLines = await processCommandLines(verdict.pids ?? []);
     // oxlint-disable-next-line no-await-in-loop -- 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序
     const decision = await portOwnershipVerdict({

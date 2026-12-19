@@ -211,6 +211,7 @@ function diffIo(
       out.push({ category, change: "removed", key, left: readableIo(l) });
     } else if (!lIn && rIn) {
       out.push({ category, change: "added", key, right: readableIo(r) });
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     } else if (lIn && rIn && l !== undefined && r !== undefined) {
       const changes = ioEntryChanges(l, r);
       if (changes.length > 0) {

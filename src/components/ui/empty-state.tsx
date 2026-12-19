@@ -100,6 +100,7 @@ export function EmptyState({
   if (panel) {
     /* panel 档：title 为主文案；description / action 不再丢掉（此前 `title ?? description`
      * 在有 title 时丢掉 description、从不渲染 action）。无 title 时 description 顶上来当主文案（历史行为）。 */
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     const hasTitle = title !== undefined && title !== null && title !== "";
     const hasDescription = Boolean(description);
     return (

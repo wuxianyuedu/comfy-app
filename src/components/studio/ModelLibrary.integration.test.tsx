@@ -4,7 +4,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { setupTrpcServer } from "../../../tests/helpers/trpc-msw";
 import { createTestTRPC } from "../../../tests/helpers/test-trpc";
-import { renderWithProviders } from "../../../tests/helpers/renderWithProviders";
+import { renderWithProviders } from "../../../tests/helpers/render-with-providers";
 import { pageHeaderTitle } from "./NavItems";
 import { ModelLibrary } from "./ModelLibrary";
 

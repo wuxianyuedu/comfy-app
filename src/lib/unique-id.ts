@@ -94,6 +94,6 @@ export function randomToken(bytes = 6): string {
 }
 
 /** 仅测试用：把序号表清空，让用例之间互不影响。 */
-export function __resetIdSequences(): void {
+export function resetIdSequences(): void {
   sequences.clear();
 }

@@ -398,6 +398,7 @@ function parseArgs(argv) {
       const next = argv[i + 1];
       /* 提了旗标没给值 ⇒ 不算「没提要求」：原实现那句 `|| "all"` 正是本单要收的那一格
        * （缺值 / 不认识的形式统统落回 `"all"`，而 `"all"` 在这份工具里是最重的一档）。 */
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       if (next === undefined || next.startsWith("--")) {
         out.unknown.push(arg);
         continue;
@@ -531,6 +532,7 @@ function runGate(pnpm, key, gate) {
     });
     if (r.outcome === "aborted") {
       process.stderr.write(
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         `${abortedAdvice({ label: gate.label ?? firstArg, timeoutMs: GATE_STEP_DEFAULT_BUDGET_MS, signal: r.signal, errorCode: r.errorCode })}\n`,
       );
       return 2;
@@ -571,6 +573,7 @@ function runGate(pnpm, key, gate) {
       /* 预算砍 = 测量没发生（未校验 ≠ 红）：落 2，话术按 abortedAdvice，
        * 不把挂死读成判据失败。 */
       process.stderr.write(
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         `${abortedAdvice({ label: gate.label ?? key, timeoutMs: result.timeoutMs ?? GATE_STEP_DEFAULT_BUDGET_MS, signal: result.signal, errorCode: result.errorCode })}\n`,
       );
       return 2;
@@ -615,6 +618,7 @@ function main() {
   const plan = [];
   for (const k of keys) {
     const gate = GATES[k];
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
     if (!gate) {
       fail(`未知门禁：${mode}（可选：${Object.keys(GATES).join(" / ")} / all）`);
       return 2;
@@ -679,6 +683,7 @@ function main() {
 /* 只在被直接执行时跑 main：`gates-which.mjs` 要 import 这张表当它唯一的口径来源，
  * import 一下就把整套门禁跑起来是另一种事故。判法取既有的 realpath 比较（ISSUE #1961：
  * `file://` 拼接在 Windows 上恒不相等）。 */
+// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
   process.exit(main());
 }

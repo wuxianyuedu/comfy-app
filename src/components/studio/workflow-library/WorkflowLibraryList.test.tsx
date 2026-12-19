@@ -426,7 +426,7 @@ describe("列表只单行显示（#4667）", () => {
      * 是纯重复（#6467）。现在默认「按来源」布局下叶子行不再带这枚徽标。 */
     const leaf = screen
       .getAllByRole("treeitem")
-      .find((el) => el.textContent?.includes("image_z_image_int8_t2i"));
+      .find((el) => el.textContent.includes("image_z_image_int8_t2i"));
     expect(leaf?.textContent).not.toContain("文生图");
   });
 });
@@ -445,7 +445,7 @@ describe("叶子行按分组维度抑制重复徽标（#6467）", () => {
     localStorage.removeItem(LAYOUT_KEY);
   });
   function leafOf(name: string): HTMLElement | undefined {
-    return screen.getAllByRole("treeitem").find((el) => el.textContent?.includes(name));
+    return screen.getAllByRole("treeitem").find((el) => el.textContent.includes(name));
   }
   async function pickLayout(label: string): Promise<void> {
     const user = userEvent.setup();
@@ -535,7 +535,7 @@ describe("工作流库视图页签：全部 / 最近使用 / 收藏（#6471）",
     expect(screen.getByText("置顶", { exact: true })).toBeInTheDocument();
     const leafA = screen
       .getAllByRole("treeitem")
-      .filter((el) => el.textContent?.includes("工作流甲"));
+      .filter((el) => el.textContent.includes("工作流甲"));
     expect(leafA).toHaveLength(1);
   });
 
@@ -607,7 +607,7 @@ describe("分组头吸顶（ISSUE #5622）", () => {
     renderList({ workflows: [row()] });
     const item = screen
       .getAllByRole("treeitem")
-      .find((el) => el.textContent?.includes("演示工作流"));
+      .find((el) => el.textContent.includes("演示工作流"));
     expect(item?.className).not.toContain("sticky");
   });
 });
@@ -727,7 +727,7 @@ describe("列表项保持单行，文件名 / 修改时间 / 标识移到详情�
 
     const items = screen
       .getAllByRole("treeitem")
-      .filter((el) => el.textContent?.includes("dup-name"));
+      .filter((el) => el.textContent.includes("dup-name"));
     // 两份同名工作流都渲染成独立行（磁盘 / 官方）。
     expect(items).toHaveLength(2);
     for (const item of items) {

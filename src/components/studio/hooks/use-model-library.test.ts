@@ -14,7 +14,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 
 import { createTestTRPC, testTrpcEndpoint } from "../../../../tests/helpers/test-trpc";
 import { forwardForTest, setupTrpcServer } from "../../../../tests/helpers/trpc-msw";
-import { createTestQueryClient } from "../../../../tests/helpers/renderWithProviders";
+import { createTestQueryClient } from "../../../../tests/helpers/render-with-providers";
 import { TRPCProvider, createTrpcClient } from "~/trpc/react";
 
 import { useModelLibrary, type ModelLibraryController } from "./use-model-library";

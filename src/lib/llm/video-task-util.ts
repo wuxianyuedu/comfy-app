@@ -43,11 +43,45 @@ function safeModelDir(name: string): string {
   return cleaned || "unnamed";
 }
 
+/** 单份媒体的大小上限：测试产物不是档案，超限中止下载、不留半成品。 */
+const MAX_MEDIA_BYTES = 200 * 1024 * 1024;
+/** 流式落盘 + 大小上限（超限即止，finally 里取消上游流并关闭文件）。 */
+async function writeStreamCapped(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  handle: Awaited<ReturnType<typeof fs.open>>,
+): Promise<void> {
+  let total = 0;
+  try {
+    for (;;) {
+      /* 流分块必须按序读写，无法并行（no-await-in-loop 豁免：顺序依赖）。 */
+      // oxlint-disable-next-line no-await-in-loop -- 流分块必须按序读取
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      total += value.byteLength;
+      if (total > MAX_MEDIA_BYTES) {
+        throw new Error(`媒体超过 ${Math.round(MAX_MEDIA_BYTES / 1024 / 1024)}MB 上限，已中止下载`);
+      }
+      // oxlint-disable-next-line no-await-in-loop -- 流分块必须按序写入
+      await handle.write(value);
+    }
+    if (total === 0) {
+      throw new Error("空文件");
+    }
+  } finally {
+    /* 中止路径也要取消上游流：只关文件不 cancel 时，fetch body 未被消费也未取消，
+     * 剩余字节会继续进无人读取的 socket 直到超时（与 api-channel 的收口同口径）；
+     * 正常读完时 cancel 是无操作。先 cancel 再关文件：close 抛错也不会跳过取消。
+     * 收口在 `cancelBodyReader`。 */
+    cancelBodyReader(reader);
+    await handle.close();
+  }
+}
+
 /** 把生成的图片 / 视频下载到本地 temp 子目录，返回绝对路径。
  *  产出的内容本地落盘一份（不是只给远端 URL）——桌面端用户能直接在本地
  *  temp 里找到 / 用系统打开。失败不抛错：本地保存只是增强，拿不到就忽略。 */
-/** 单份媒体的大小上限（ISSUE #4285）：测试产物不是档案，超限中止下载、不留半成品。 */
-const MAX_MEDIA_BYTES = 200 * 1024 * 1024;
 /** 测试产物的保留期：超过即清（目录有界，别把用户磁盘当仓库）。 */
 const MEDIA_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -137,36 +171,7 @@ export async function saveMediaToLocalTemp(
         throw new Error("响应没有可读正文");
       }
       const handle = await fs.open(dest, "wx");
-      let total = 0;
-      try {
-        for (;;) {
-          /* 流分块必须按序读写，无法并行（no-await-in-loop 豁免：顺序依赖）。 */
-          // oxlint-disable-next-line no-await-in-loop -- 流分块必须按序读取
-          const { done, value } = await reader.read();
-          if (done) {
-            break;
-          }
-          total += value.byteLength;
-          if (total > MAX_MEDIA_BYTES) {
-            throw new Error(
-              `媒体超过 ${Math.round(MAX_MEDIA_BYTES / 1024 / 1024)}MB 上限，已中止下载`,
-            );
-          }
-          // oxlint-disable-next-line no-await-in-loop -- 流分块必须按序写入
-          await handle.write(value);
-        }
-        if (total === 0) {
-          throw new Error("空文件");
-        }
-      } finally {
-        /* 中止路径也要取消上游流（#4726）：只关文件不 cancel 时，fetch body
-         * 未被消费也未取消，剩余字节会继续进无人读取的 socket 直到超时（与
-         * api-channel #4218 的收口同口径）；正常读完时 cancel 是无操作。
-         * 先 cancel 再关文件：close 抛错也不会跳过取消。收口在
-         * `cancelBodyReader`（ISSUE #4796）。 */
-        cancelBodyReader(reader);
-        await handle.close();
-      }
+      await writeStreamCapped(reader, handle);
     }
     return dest;
   } catch {
@@ -195,28 +200,33 @@ export async function pollRemoteVideoTask(
     // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     await sleep(VIDEO_POLL_INTERVAL_MS);
     for (const pollUrl of pollUrls) {
-      try {
-        // 出网目标同样走统一约束（#3904/#4052）：轮询地址由可控 base 派生。
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
-        await assertSafeOutboundUrl(pollUrl, "llm-upstream");
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
-        const pollRes = await safeFetch(pollUrl, {
-          headers,
-          signal: AbortSignal.timeout(30_000),
-          scenario: "llm-upstream",
-        });
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
-        const pollPayload: unknown = await pollRes.json().catch(() => null);
-        if (pollRes.ok) {
-          const url = extractMediaUrl(pollPayload);
-          if (url !== null) {
-            return url;
-          }
-        }
-      } catch {
-        // 单个地址 / 单次轮询失败不终止 —— 换下一个地址或等下一轮
+      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
+      const url = await pollOnce(pollUrl, headers);
+      if (url !== null) {
+        return url;
       }
     }
   }
   return null;
+}
+
+/** 轮询单个候选地址一次；网络错误 / 非 ok / 无媒体 URL 都返回 null 交给下一地址。 */
+async function pollOnce(pollUrl: string, headers: Record<string, string>): Promise<string | null> {
+  try {
+    // 出网目标同样走统一约束：轮询地址由可控 base 派生。
+    await assertSafeOutboundUrl(pollUrl, "llm-upstream");
+    const pollRes = await safeFetch(pollUrl, {
+      headers,
+      signal: AbortSignal.timeout(30_000),
+      scenario: "llm-upstream",
+    });
+    const pollPayload: unknown = await pollRes.json().catch(() => null);
+    if (!pollRes.ok) {
+      return null;
+    }
+    return extractMediaUrl(pollPayload);
+  } catch {
+    // 单个地址 / 单次轮询失败不终止 —— 换下一个地址或等下一轮
+    return null;
+  }
 }

@@ -139,8 +139,8 @@ describe("codeFilm router / 执行者", () => {
   it("非法合同：compile 抛 BAD_REQUEST 且带字段路径", async () => {
     const bad = { ...CONTRACT, shots: [{ ...CONTRACT.shots[0], shotType: "bad" }] };
     const err = await errorEnvelope(caller.compile(bad));
-    expect(err?.code).toBe("BAD_REQUEST");
-    expect(err?.message).toContain("shotType");
+    expect(err.code).toBe("BAD_REQUEST");
+    expect(err.message).toContain("shotType");
   });
 
   it("toShots：QA 不通过的合同被拒绝而非静默产出", async () => {
@@ -149,8 +149,8 @@ describe("codeFilm router / 执行者", () => {
       shots: [{ ...CONTRACT.shots[0], characterIds: ["ghost"] }],
     };
     const err = await errorEnvelope(caller.toShots({ contract: bad }));
-    expect(err?.code).toBe("BAD_REQUEST");
-    expect(err?.message).toContain("静态 QA");
+    expect(err.code).toBe("BAD_REQUEST");
+    expect(err.message).toContain("静态 QA");
   });
 
   it("generate：LLM 编译入口真调用", async () => {
@@ -217,8 +217,8 @@ describe("codeFilm router / 执行者", () => {
       const missing = await errorEnvelope(
         caller.renderVideo({ backend: "three", contract, renderId: "shot-vrm-missing" }),
       );
-      expect(missing?.code).toBe("PRECONDITION_FAILED");
-      expect(missing?.message).toContain("seed_san");
+      expect(missing.code).toBe("PRECONDITION_FAILED");
+      expect(missing.message).toContain("seed_san");
     } finally {
       if (previous === undefined) {
         delete process.env.COMFYAPP_BLENDER_ENGINE;

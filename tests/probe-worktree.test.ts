@@ -50,7 +50,7 @@ describe("createProbeTree —— 一次性克隆带进工作树的脏，且不�
 
   afterAll(() => {
     tree?.dispose();
-    fixture?.dispose();
+    fixture.dispose();
   });
 
   it("脏的四种形状都按各自的样子进克隆（真实树一字不动）", () => {
