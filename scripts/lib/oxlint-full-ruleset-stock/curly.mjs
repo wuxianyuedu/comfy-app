@@ -12,7 +12,7 @@
  * 2026-12-15：拆 `studio/queue/QueueMonitorParts.tsx` 四份时清掉 1 处，余 **43 处 / 11 份**。
  * 2026-12-16：拆 `core/repository-task.ts` 三份时清掉 4 处（`--fix` 加花括号；拆后三份都
  * ≤400 行，改动不再撞 R5），余 **39 处 / 10 份**。
- * 2026-12-19：拆 `use-workflow-actions.ts` 时清掉 5 处（`if (result.ok) void load()` 等单行体加花括号）。
+ * 2026-12-19：拆 `use-workflow-actions.ts` 时清掉 8 处（`if (result.ok) void load()` 等单行体加花括号）。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。

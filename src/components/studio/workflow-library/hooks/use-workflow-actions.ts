@@ -33,6 +33,11 @@ import {
   type UseWorkflowActionsArgs,
 } from "./use-workflow-online-copy";
 
+/** 把断掉的 IO 连线格式化成一句人读的话（#4377）。 */
+function formatBrokenWires(broken: Array<{ entryId: string; ioKey: string }>): string {
+  return broken.map((wire) => `${wire.entryId} ⇢ ${wire.ioKey}`).join("；");
+}
+
 export function useWorkflowActions(args: UseWorkflowActionsArgs) {
   const {
     setDeleting,
@@ -308,7 +313,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
               if (broken.length > 0) {
                 toast.error(
                   `同步完成，但 ${broken.length} 条 IO 连线已断开，请重新配置`,
-                  broken.map((wire) => `${wire.entryId} ⇢ ${wire.ioKey}`).join("；"),
+                  formatBrokenWires(broken),
                 );
               }
               /* #6354：同步改的是**库里那一行**，所以列表行（`diskDirty` 由它派生）
@@ -362,7 +367,9 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     async (choice: LocalConflictChoice) => {
       const dialog = conflictDialog;
       setConflictDialog(null);
-      if (dialog === null || choice === "cancel") return;
+      if (dialog === null || choice === "cancel") {
+        return;
+      }
       await runExportLocal(dialog.id, async () => {
         const result = await runAsyncAction(
           () => exportMut.mutateAsync({ id: dialog.id, mode: choice }),
@@ -375,7 +382,9 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
                 : "已另存为新名转本地",
           },
         );
-        if (result.ok) void load();
+        if (result.ok) {
+          void load();
+        }
       });
     },
     [conflictDialog, runExportLocal, exportMut, report, load],
@@ -394,7 +403,9 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
         () => createMut.mutateAsync({ sourcePath: pending.sourcePath, name: pending.name }),
         { report, failureText: "载入失败", successText: `已载入「${pending.name}」` },
       );
-      if (result.ok) void load();
+      if (result.ok) {
+        void load();
+      }
       setPendingLoading((state) => omitKey(state, pending.id));
     },
     [setPendingLoading, createMut, report, load],
