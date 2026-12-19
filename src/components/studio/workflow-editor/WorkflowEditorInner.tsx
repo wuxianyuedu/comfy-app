@@ -53,53 +53,9 @@ import {
 } from "./WorkflowEditorCanvasOverlays";
 import { useReferenceMountMode } from "./hooks/use-reference-mount-mode";
 
-/* ── 画布网格 ── 两层都原生 <Background>，网格才随视口平移/缩放（给
- *  `.react-flow__pane` 加 CSS 网格是静态的，pane 不做变换）。一格 = 10 画布单位，
- *  常见节点宽度落在整数格上；每 10 格一条粗线，最后绘制盖住细线，粗线层必须
- *  transparent（带 bgColor 会把下层刷白）。缩到约 0.65 以下细线淡出（返回量化后的
- *  透明度，只在跨档时重渲），60% 及以下整层隐藏；minZoom 是 0.15，不会拿不到档。 */
-
-/* 外层：创建 3 个 per-instance Zustand store（经 createIOEditStore 等工厂），
- * 再经 <WFStoresProvider> 下发。状态判断逻辑与渲染子树都在这之下。 */
-export function WorkflowEditorInner({
-  workflowId,
-  onClose,
-  onSave,
-}: {
-  onClose: () => void;
-  onSave?: () => void;
-  workflowId: string;
-}) {
-  /* 3 个按实例创建的 Zustand store，每次挂载只建一次。
-   * 用 useState 的惰性初始化让它们保持稳定，又不必在渲染期去碰 ref
-   *（否则触发 react-hooks/refs 规则）。 */
-  const [stores] = React.useState<WFStoresHelper>(() => ({
-    io: createIOEditStore(workflowId),
-    rgthree: createRgthreeGroupsStore({ workflowId, detail: null }),
-    viewer: createNodeJsonViewerStore({
-      detail: null,
-      rawMetaById: {},
-      positions: null,
-      subgraphRawContext: null,
-      subgraphStackLength: 0,
-    }),
-  }));
-  return (
-    <WFStoresProvider stores={stores}>
-      <WorkflowEditorBody onClose={onClose} onSave={onSave} workflowId={workflowId} />
-    </WFStoresProvider>
-  );
-}
-
-type WFStoresHelper = {
-  io: ReturnType<typeof createIOEditStore>;
-  rgthree: ReturnType<typeof createRgthreeGroupsStore>;
-  viewer: ReturnType<typeof createNodeJsonViewerStore>;
-};
-
 /* 内层：全部既有逻辑。经 useIOEditApi/useRgthreeApi/useViewerApi 直读直写
  * store（hook 在 <WFStoresProvider> 之下才合法，故体逻辑用 *Api 访问）。 */
-function WorkflowEditorBody({
+const WorkflowEditorBody = ({
   workflowId,
   onClose,
   onSave,
@@ -107,7 +63,7 @@ function WorkflowEditorBody({
   onClose: () => void;
   onSave?: () => void;
   workflowId: string;
-}) {
+}) => {
   const ioApi = useIOEditApi();
   const rgthreeApi = useRgthreeApi();
   const viewerApi = useViewerApi();
@@ -482,4 +438,48 @@ function WorkflowEditorBody({
       </div>
     </FullScreenLayer>
   );
-}
+};
+
+/* ── 画布网格 ── 两层都原生 <Background>，网格才随视口平移/缩放（给
+ *  `.react-flow__pane` 加 CSS 网格是静态的，pane 不做变换）。一格 = 10 画布单位，
+ *  常见节点宽度落在整数格上；每 10 格一条粗线，最后绘制盖住细线，粗线层必须
+ *  transparent（带 bgColor 会把下层刷白）。缩到约 0.65 以下细线淡出（返回量化后的
+ *  透明度，只在跨档时重渲），60% 及以下整层隐藏；minZoom 是 0.15，不会拿不到档。 */
+
+/* 外层：创建 3 个 per-instance Zustand store（经 createIOEditStore 等工厂），
+ * 再经 <WFStoresProvider> 下发。状态判断逻辑与渲染子树都在这之下。 */
+export const WorkflowEditorInner = ({
+  workflowId,
+  onClose,
+  onSave,
+}: {
+  onClose: () => void;
+  onSave?: () => void;
+  workflowId: string;
+}) => {
+  /* 3 个按实例创建的 Zustand store，每次挂载只建一次。
+   * 用 useState 的惰性初始化让它们保持稳定，又不必在渲染期去碰 ref
+   *（否则触发 react-hooks/refs 规则）。 */
+  const [stores] = React.useState<WFStoresHelper>(() => ({
+    io: createIOEditStore(workflowId),
+    rgthree: createRgthreeGroupsStore({ workflowId, detail: null }),
+    viewer: createNodeJsonViewerStore({
+      detail: null,
+      rawMetaById: {},
+      positions: null,
+      subgraphRawContext: null,
+      subgraphStackLength: 0,
+    }),
+  }));
+  return (
+    <WFStoresProvider stores={stores}>
+      <WorkflowEditorBody onClose={onClose} onSave={onSave} workflowId={workflowId} />
+    </WFStoresProvider>
+  );
+};
+
+type WFStoresHelper = {
+  io: ReturnType<typeof createIOEditStore>;
+  rgthree: ReturnType<typeof createRgthreeGroupsStore>;
+  viewer: ReturnType<typeof createNodeJsonViewerStore>;
+};

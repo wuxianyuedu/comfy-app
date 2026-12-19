@@ -3,7 +3,7 @@
 // 角色网格分页（#5814）：一次只渲染一页卡片；筛选变化时调用方把 page 归零。
 import { Button } from "~/components/ui/button";
 
-export function CharacterPager({
+export const CharacterPager = ({
   onNext,
   onPrev,
   page,
@@ -17,7 +17,7 @@ export function CharacterPager({
   pageCount: number;
   pageSize: number;
   total: number;
-}) {
+}) => {
   if (pageCount <= 1) {
     return null;
   }
@@ -40,4 +40,4 @@ export function CharacterPager({
       </Button>
     </div>
   );
-}
+};

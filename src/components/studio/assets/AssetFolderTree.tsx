@@ -56,15 +56,37 @@ export type AssetFolderTreeProps = {
 };
 
 /** 计数角标（与旧分类 chip 的角标同款形态）。 */
-function CountBadge({ count }: { count: number }) {
+const CountBadge = ({ count }: { count: number }) => {
   return (
     <span className="text-3xs shrink-0 rounded-full bg-current/8 px-1.5 py-0.5 font-bold tabular-nums">
       {count}
     </span>
   );
-}
+};
 
-export function AssetFolderTree({
+/** 选中节点底部的「新建子目录」行（#5915）：整棵树最多一条，触屏靠选中把它显出来。 */
+const CreateFolderRow = ({
+  onCreate,
+  parentLabel,
+}: {
+  onCreate: () => void;
+  parentLabel: string;
+}) => {
+  return (
+    <Button
+      aria-label={`在 ${parentLabel} 下新建子目录`}
+      className="text-ink-fainter hover:border-primary-500/40 hover:text-primary-strong w-full justify-center gap-1 rounded-md border border-dashed border-transparent px-2"
+      onClick={onCreate}
+      size="xs"
+      variant="ghost"
+    >
+      <FolderPlus aria-hidden className="size-4" data-icon="inline-start" />
+      新建子目录
+    </Button>
+  );
+};
+
+export const AssetFolderTree = ({
   category,
   categoryTotals,
   error = null,
@@ -78,7 +100,7 @@ export function AssetFolderTree({
   onSelectFolder,
   subdirPath,
   treesByCategory,
-}: AssetFolderTreeProps) {
+}: AssetFolderTreeProps) => {
   /* 展开表态（键 = 目录路径）。缺键默认展开：折叠是「先看别的」的临时动作。 */
   const expansion = useExpansionSet();
   const [dropTarget, setDropTarget] = useState<string | null>(null);
@@ -308,20 +330,4 @@ export function AssetFolderTree({
       )}
     </nav>
   );
-}
-
-/** 选中节点底部的「新建子目录」行（#5915）：整棵树最多一条，触屏靠选中把它显出来。 */
-function CreateFolderRow({ onCreate, parentLabel }: { onCreate: () => void; parentLabel: string }) {
-  return (
-    <Button
-      aria-label={`在 ${parentLabel} 下新建子目录`}
-      className="text-ink-fainter hover:border-primary-500/40 hover:text-primary-strong w-full justify-center gap-1 rounded-md border border-dashed border-transparent px-2"
-      onClick={onCreate}
-      size="xs"
-      variant="ghost"
-    >
-      <FolderPlus aria-hidden className="size-4" data-icon="inline-start" />
-      新建子目录
-    </Button>
-  );
-}
+};

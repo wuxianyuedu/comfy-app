@@ -27,7 +27,17 @@ const INSTANCE_KIND_LABEL: Record<"desktop" | "portable" | "venv" | "unknown", s
   unknown: "未知安装",
 };
 
-export function ComfyuiSection({ c }: { c: ReadySettingsPageController }) {
+/** 子分区标题：一行标题 + 一句作用范围，让用户先知道这一组改什么。 */
+const GroupHeading = ({ title, description }: { description: string; title: string }) => {
+  return (
+    <div className="mb-3">
+      <h3 className="text-ink text-sm font-semibold">{title}</h3>
+      <p className="text-ink-soft mt-1 text-xs leading-relaxed">{description}</p>
+    </div>
+  );
+};
+
+export const ComfyuiSection = ({ c }: { c: ReadySettingsPageController }) => {
   /* ComfyUI 安装形态（fs-only 的 comfyInstance，供路径徽标 + 是否隐藏端口/启动参数）。
    * 刻意不取自 comfyStatus：那份要等秒级运行态探测，徽标与输入框显隐会被一起拖着走。 */
   const instanceType = c.comfyInstance?.instanceType ?? null;
@@ -262,14 +272,4 @@ export function ComfyuiSection({ c }: { c: ReadySettingsPageController }) {
       </section>
     </SettingsCard>
   );
-}
-
-/** 子分区标题：一行标题 + 一句作用范围，让用户先知道这一组改什么。 */
-function GroupHeading({ title, description }: { description: string; title: string }) {
-  return (
-    <div className="mb-3">
-      <h3 className="text-ink text-sm font-semibold">{title}</h3>
-      <p className="text-ink-soft mt-1 text-xs leading-relaxed">{description}</p>
-    </div>
-  );
-}
+};

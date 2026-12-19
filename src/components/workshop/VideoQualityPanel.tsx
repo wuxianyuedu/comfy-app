@@ -58,7 +58,7 @@ function queueOf(shots: Array<Shot>) {
   );
 }
 
-export function VideoQualityPanel({ shots, onRework, onReworkFailed }: Props) {
+export const VideoQualityPanel = ({ shots, onRework, onReworkFailed }: Props) => {
   const queue = queueOf(shots);
   const failed = new Map(queue.failed.map((item) => [item.shotId, item.codes]));
   const lipSyncNotices = shots.filter(
@@ -154,7 +154,7 @@ export function VideoQualityPanel({ shots, onRework, onReworkFailed }: Props) {
       )}
     </section>
   );
-}
+};
 
 /** 供视图决定「去合成」按钮是否放行：只有失败项才阻断，没量到不阻断。 */
 export function hasBlockingQcFailure(shots: Array<Shot>): boolean {

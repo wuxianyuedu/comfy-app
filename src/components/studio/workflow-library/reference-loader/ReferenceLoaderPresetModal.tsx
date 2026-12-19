@@ -60,13 +60,13 @@ function unknownToText(value: unknown): string {
 
 /** 部件值控件：COMBO 出下拉，数值出数字框，其余出文本框。顶层部件与动态 COMBO
  *  的子输入（#4404）共用这一份 —— 传各自的类型与候选即可。 */
-function WidgetField(props: {
+const WidgetField = (props: {
   choices: Array<string>;
   name: string;
   onChange: (value: unknown) => void;
   type: string;
   value: unknown;
-}) {
+}) => {
   const { choices, name, onChange, type, value } = props;
   const normalizedType = upperToken(type);
   if (choices.length > 0) {
@@ -114,7 +114,7 @@ function WidgetField(props: {
       value={value === null || value === undefined ? "" : unknownToText(value)}
     />
   );
-}
+};
 
 /** 换动态 COMBO 的选中项：写新选择器值，并清掉上一项遗留的点号子输入值 ——
  *  不同选项的子输入集不同，旧值留着既不生效还会在保存里越积越多。 */
@@ -136,7 +136,7 @@ function widgetsAfterSelectorChange(
 
 /** 左列一行预设：选中态 + 超长名看全（#5989 P2）+ 删除。抽成组件把弹窗壳
  *  保持在函数长度硬闸内（规范 §12.13），不是靠注释分段绕闸。 */
-function PresetRow({
+const PresetRow = ({
   active,
   onDelete,
   onSelect,
@@ -146,7 +146,7 @@ function PresetRow({
   onDelete: () => void;
   onSelect: () => void;
   preset: ReferenceLoaderPreset;
-}) {
+}) => {
   return (
     <div
       className={`border-border flex items-center gap-1 rounded-lg border px-2 py-1.5 ${
@@ -179,9 +179,9 @@ function PresetRow({
       </Button>
     </div>
   );
-}
+};
 
-export function ReferenceLoaderPresetModal({ onClose, open }: Props) {
+export const ReferenceLoaderPresetModal = ({ onClose, open }: Props) => {
   const { presets, save } = useReferenceLoaderPresets();
   const toast = useToast();
 
@@ -558,4 +558,4 @@ export function ReferenceLoaderPresetModal({ onClose, open }: Props) {
       </DialogContent>
     </Dialog>
   );
-}
+};

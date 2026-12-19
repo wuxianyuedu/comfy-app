@@ -727,13 +727,13 @@ describe("scripts/ci/ci-run-tool.mjs — 按名字直起包真身（#2572）", (
     /* 这一条读磁盘文本，而 `.cnb.yml` **不被任何测试 import** ⇒ 它已经在固定清单里
      * （`scripts/affected-tests/fixed-structural-tests.mjs`，本文件那条理由登记在那儿）：改清单不会
      * 把这些用例带进增量面，不固定跑的表现不是红，是下一次又长出 `.bin/tsc`。 */
-    const stripComments = (text: string) =>
+    const stripYamlComments = (text: string) =>
       text
         .split("\n")
         /* 注释行是说明，不是命令 —— 本文件里正当地写着「别再写 `node_modules/.bin/…`」
          * 那一句；把它判成违例就是罚正在教人别这么写的那行（同 `stripComments` 的理由）。 */
         .filter((l) => !/^\s*#/.test(l));
-    const commandLines = stripComments(fs.readFileSync(path.join(ROOT, ".cnb.yml"), "utf8"));
+    const commandLines = stripYamlComments(fs.readFileSync(path.join(ROOT, ".cnb.yml"), "utf8"));
     const offenders = commandLines.filter((l) => /node_modules[\\/]\.bin[\\/]/.test(l));
     expect(offenders, "清单里又出现了直接起垫片的写法").toEqual([]);
     /* 反向：那两格确实用了新入口（只判「没有旧写法」的话，删掉两格也能绿）。
@@ -741,7 +741,7 @@ describe("scripts/ci/ci-run-tool.mjs — 按名字直起包真身（#2572）", (
      * 命令一字未改 —— 所以这一半读 GA 的 workflow，不再读 CNB 的 stage。 */
     const joined = [
       ...commandLines,
-      ...stripComments(
+      ...stripYamlComments(
         fs.readFileSync(path.join(ROOT, ".github", "workflows", "pr-gate.yml"), "utf8"),
       ),
     ].join("\n");

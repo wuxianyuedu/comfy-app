@@ -44,7 +44,7 @@ const mockRouter = t.router({
 });
 const server = setupTrpcServer(mockRouter);
 
-function makeWrapper(qc: QueryClient) {
+const makeWrapper = (qc: QueryClient) => {
   const client = createTrpcClient({
     links: [
       httpBatchStreamLink({
@@ -53,7 +53,7 @@ function makeWrapper(qc: QueryClient) {
       }),
     ],
   });
-  return function Wrapper({ children }: { children: ReactNode }) {
+  const Wrapper = ({ children }: { children: ReactNode }) => {
     return createElement(
       QueryClientProvider,
       { client: qc },
@@ -65,7 +65,9 @@ function makeWrapper(qc: QueryClient) {
       }),
     );
   };
-}
+  Wrapper.displayName = "Wrapper";
+  return Wrapper;
+};
 
 beforeAll(() => {
   server.listen({ onUnhandledFrame: "error" });

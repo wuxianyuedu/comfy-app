@@ -50,7 +50,7 @@ describe("HeavyViewGate（ISSUE #4677）", () => {
 
   it("隐藏期间组件状态保留，切回原样恢复（表单草稿那一类）", () => {
     /** 一枚带内部状态的探针：点一下 +1。 */
-    function Counter() {
+    const Counter = () => {
       const [n, setN] = useState(0);
       return (
         <button
@@ -62,7 +62,7 @@ describe("HeavyViewGate（ISSUE #4677）", () => {
           点了 {n} 次
         </button>
       );
-    }
+    };
     const { rerender, getByRole, queryByRole } = render(
       <HeavyViewGate active>
         <Counter />
@@ -89,7 +89,7 @@ describe("HeavyViewGate（ISSUE #4677）", () => {
   it("隐藏期父级重渲染不再触碰子树（Profiler 提交数不涨——渲染次数读数）", () => {
     const commits: Array<number> = [];
     /** 外层带一个会变的 prop，逼父级（闸）重渲染；子树若被渲染，Profiler 记一笔。 */
-    function Harness({ active, tick }: { active: boolean; tick: number }) {
+    const Harness = ({ active, tick }: { active: boolean; tick: number }) => {
       return (
         <HeavyViewGate active={active}>
           <Profiler
@@ -102,7 +102,7 @@ describe("HeavyViewGate（ISSUE #4677）", () => {
           </Profiler>
         </HeavyViewGate>
       );
-    }
+    };
     const { rerender } = render(<Harness active tick={1} />);
     /* 活跃期：父级每重渲染一拍，子树跟着渲染一笔。 */
     rerender(<Harness active tick={2} />);

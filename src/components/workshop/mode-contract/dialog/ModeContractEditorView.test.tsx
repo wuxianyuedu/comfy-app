@@ -214,6 +214,16 @@ describe("模式契约编辑器：输出类别那一格已撤掉（ISSUE #4072�
 });
 
 describe("分区结构与「交回代码库」（ISSUE #5879）", () => {
+  const ProbeReport = ({ payload }: { payload: Record<string, unknown> | null }) => {
+    const report = useReportAppRuntime();
+    useEffect(() => {
+      if (payload !== null) {
+        report(payload);
+      }
+    }, [payload, report]);
+    return null;
+  };
+
   /* 开发检出 / 分发产物的两档：Provider 的初值是 `null`（= 分发产物），
    * 开发检出那一档由探活端点的应答原文写回 —— 这里直接把应答塞进去即可，
    * 与状态栏走的是同一条入口（`reportCheckout`）。 */
@@ -224,16 +234,6 @@ describe("分区结构与「交回代码库」（ISSUE #5879）", () => {
         <ModeContractEditorView controller={stubController("T2I")} usage={EMPTY_USAGE} />
       </AppRuntimeProvider>,
     );
-
-  function ProbeReport({ payload }: { payload: Record<string, unknown> | null }) {
-    const report = useReportAppRuntime();
-    useEffect(() => {
-      if (payload !== null) {
-        report(payload);
-      }
-    }, [payload, report]);
-    return null;
-  }
 
   it("编辑区只画一张卡：各块之间靠分隔线分段，不再各自套一张卡", () => {
     const { container } = renderView(null);

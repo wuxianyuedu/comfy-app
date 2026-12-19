@@ -1002,21 +1002,21 @@ describe("workflowIOOfDetailFull（ISSUE #5118：与 IO 预览同一套参数名
         },
       },
     };
-    const io = workflowIOOfDetailFull(enriched);
-    expect(Object.keys(io)).toHaveLength(3);
+    const detailIo = workflowIOOfDetailFull(enriched);
+    expect(Object.keys(detailIo)).toHaveLength(3);
     const detail = makeDetail({ workflow: "w" });
-    expect(deriveWorkflowParams(detail, io).rows.map((row) => row.label)).toEqual([
+    expect(deriveWorkflowParams(detail, detailIo).rows.map((row) => row.label)).toEqual([
       "prompt",
       "宽高比",
       "启用 PE",
     ]);
     /* 连没提交值的端口也在，值取 IO 默认值且标成 default。 */
-    expect(deriveWorkflowParams(detail, io).rows.map((row) => row.source)).toEqual([
+    expect(deriveWorkflowParams(detail, detailIo).rows.map((row) => row.source)).toEqual([
       "default",
       "default",
       "default",
     ]);
-    expect(deriveWorkflowParams(detail, io).rows[1]?.value).toBe("1:1 (Square)");
+    expect(deriveWorkflowParams(detail, detailIo).rows[1]?.value).toBe("1:1 (Square)");
   });
 
   it("详情未回 / 只有原始列时如实回落，不编 label", () => {

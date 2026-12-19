@@ -103,7 +103,7 @@ function rowTitle(port: ParamOutputPort, side: "right" | "left"): string {
   return `${head} → 落到 ${target}`;
 }
 
-export function WorkflowParamCard({
+export const WorkflowParamCard = ({
   entryId,
   cls,
   label,
@@ -125,7 +125,7 @@ export function WorkflowParamCard({
   onSelect,
   hoverRef,
   hoverEvents,
-}: WorkflowParamCardProps) {
+}: WorkflowParamCardProps) => {
   const style = paramClassStyle(cls);
   const disabled = !canWire || readOnly;
 
@@ -272,4 +272,4 @@ export function WorkflowParamCard({
       )}
     </div>
   );
-}
+};

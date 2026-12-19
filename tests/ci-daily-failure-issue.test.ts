@@ -707,7 +707,7 @@ describe("升级判不判：门限可注入，读不出不构成结论", () => {
         `基线修订号：dd8d4647（其后本检出上有 ${n} 次提交）`,
     );
   const noStreak = { days: "unknown" as const, note: "离线档不联网" };
-  const redStreak = (d: number) => ({ days: d, note: `连红 ${d} 天` });
+  const redStreak = (days: number) => ({ days, note: `连红 ${days} 天` });
 
   it("陈旧度到门限 ⇒ 升，正文带两条出口", () => {
     const j = judgeBundleEscalation({

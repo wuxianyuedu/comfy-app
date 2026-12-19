@@ -24,7 +24,7 @@ type Props = {
   kind: ContentKind;
 };
 
-export function ContentVersionPanel({ c, currentSnapshot, entityId, kind }: Props) {
+export const ContentVersionPanel = ({ c, currentSnapshot, entityId, kind }: Props) => {
   const [reason, setReason] = useState("");
   const [branch, setBranch] = useState("");
   const [compareWith, setCompareWith] = useState("");
@@ -171,4 +171,4 @@ export function ContentVersionPanel({ c, currentSnapshot, entityId, kind }: Prop
       )}
     </section>
   );
-}
+};

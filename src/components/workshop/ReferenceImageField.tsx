@@ -20,7 +20,7 @@ import { cn } from "~/lib/utils";
 export const DROP_ACTIVE_CLASSES = "outline-primary/60 outline-2 -outline-offset-2";
 
 /** 必备 / 可选标识（ISSUE #3778 问题 2）：来自模式契约的 required 生效集。 */
-export function RequiredBadge({ required }: { required: boolean }) {
+export const RequiredBadge = ({ required }: { required: boolean }) => {
   return (
     <span
       className={cn(
@@ -31,13 +31,13 @@ export function RequiredBadge({ required }: { required: boolean }) {
       {required ? "必填" : "可选"}
     </span>
   );
-}
+};
 
 /** 参考图多选行：一个契约口（reference-image）收多张（上限由调用方的
  *  hook 把关，这里只负责展示与增删回调）。整行都是投放目标：一次可拖入
  *  多张（共享漏斗 `useDropZone` 的 multiple 档，ISSUE #4975），与点选的
  *  `multiple` 同一条 `onAdd` 链路。 */
-export function ReferenceImageField({
+export const ReferenceImageField = ({
   disabled,
   hint,
   id,
@@ -59,7 +59,7 @@ export function ReferenceImageField({
   onError?: (message: string) => void;
   onRemove: (index: number) => void;
   required: boolean;
-}) {
+}) => {
   const dropZone = useDropZone(
     /* multiple 档整批走 onFiles；这个单文件回调只是漏斗的必填占位。 */
     (file) => {
@@ -151,4 +151,4 @@ export function ReferenceImageField({
       )}
     </FormField>
   );
-}
+};

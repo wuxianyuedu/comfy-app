@@ -14,7 +14,7 @@ import type { ModelCapability } from "~/lib/llm/provider-types";
 import type { ModelTestController } from "./hooks/use-model-test";
 
 /** 对话系统提示词、采样参数与预设；不支持的能力显式禁用。 */
-export function ModelTestChatParameterControls({ c }: { c: ModelTestController }) {
+export const ModelTestChatParameterControls = ({ c }: { c: ModelTestController }) => {
   const [presetName, setPresetName] = useState("");
   const capabilities = c.selectedCandidate?.capabilities;
   const supports = (capability: ModelCapability) =>
@@ -196,4 +196,4 @@ export function ModelTestChatParameterControls({ c }: { c: ModelTestController }
       )}
     </div>
   );
-}
+};

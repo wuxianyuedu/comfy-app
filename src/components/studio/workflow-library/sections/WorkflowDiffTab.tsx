@@ -36,7 +36,7 @@ type Target = NonNullable<RouterOutputs["workflow"]["diff"]["target"]>;
 type Variant = NonNullable<RouterOutputs["workflow"]["diff"]["variants"]>[number];
 type KindFilter = "all" | "added" | "removed" | "changed";
 
-export function WorkflowDiffTab({
+export const WorkflowDiffTab = ({
   diff,
   diskDirty = false,
   diskNote = null,
@@ -68,7 +68,7 @@ export function WorkflowDiffTab({
   stale?: boolean;
   target: Target | null | undefined;
   variants: Array<Variant> | undefined;
-}) {
+}) => {
   const [kindFilter, setKindFilter] = useState<KindFilter>("all");
   const [nodeTypeFilter, setNodeTypeFilter] = useState<string>("all");
   const [copyMsg, setCopyMsg] = useState<string | null>(null);
@@ -398,4 +398,4 @@ export function WorkflowDiffTab({
       )}
     </div>
   );
-}
+};

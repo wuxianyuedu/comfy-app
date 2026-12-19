@@ -25,7 +25,7 @@ import {
  *  （T2I / I2V / T2V …；文本恒 ""），model 是候选取值空间的字符串。 */
 export type ModelSelection = { mode: string; model: string };
 
-export function ModelCascadeSelect({
+export const ModelCascadeSelect = ({
   className,
   emptyHint = "full",
   kind,
@@ -43,7 +43,7 @@ export function ModelCascadeSelect({
   onSelectionChange: (next: ModelSelection) => void;
   placeholder?: string;
   selection: ModelSelection;
-}) {
+}) => {
   const catalog = useModelCatalog(kind, selection.mode);
   /* 模式缺省（旧草稿迁移 / 初次进入）落到该用途的默认模式 —— 纯派生，
    * 不抢在取数前改父级状态。 */
@@ -123,4 +123,4 @@ export function ModelCascadeSelect({
       )}
     </div>
   );
-}
+};

@@ -279,18 +279,18 @@ describe("工具链自证：engines.node 的区间", () => {
  */
 describe("工具链自证：Rust 那一格的取证（#2549）", () => {
   /** 把 `path.join` 的盘符形态归一化（Windows 上 join 出 `\`，posix 上出 `/`）。 */
-  const norm = (s: string) => s.replaceAll("\\", "/").toLowerCase();
+  const normPath = (s: string) => s.replaceAll("\\", "/").toLowerCase();
 
   it("`CARGO_HOME` 在却在 PATH 上找不到 ⇒ 直说「代理在盘上、缺的是 PATH」", () => {
     const home = path.join("/G", ".cargo");
     const lines = cargoForensics({
       platform: "linux",
       env: { PATH: "/usr/bin", CARGO_HOME: home, RUSTUP_HOME: "/home/u/.rustup" },
-      isFile: (p) => norm(p) === norm(path.join(home, "bin", "cargo")),
+      isFile: (p) => normPath(p) === normPath(path.join(home, "bin", "cargo")),
     }).join("\n");
     expect(lines).toContain(`CARGO_HOME：${home}`);
     expect(lines).toContain("这一格的 PATH 上没有它");
-    expect(norm(lines)).toContain(norm(path.join(home, "bin", "cargo")));
+    expect(normPath(lines)).toContain(normPath(path.join(home, "bin", "cargo")));
     /* PATH 原文必须念得到 —— 它是「这一格读到的那一串对不对」这件事的唯一读数。 */
     expect(lines).toContain("PATH 原文");
   });
@@ -393,14 +393,14 @@ describe("工具链自证：失败时的取证（#1959 第三轮）", () => {
     /* 一律按**归一后的正斜杠形态**断言落点身份 —— 脚本用平台 `path.join` 拼，
      * POSIX 宿主上会出现 `D:\/...` 这类混种分隔符；判的是「探了哪个落点」，
      * 不是「分隔符长什么样」。 */
-    const norm = (x: string) =>
+    const normalizeProbed = (x: string) =>
       x
         .replaceAll("\\", "/")
         .replaceAll(/\/{2,}/g, "/")
         .toLowerCase();
-    const set = new Set(probed.map(norm));
+    const set = new Set(probed.map(normalizeProbed));
     // 标准落点仍在（不能为了新形态把既有的四个丢了）。
-    expect(set.has(norm(String.raw`C:\srv\AppData\Local\Programs\Python`))).toBe(true);
+    expect(set.has(normalizeProbed(String.raw`C:\srv\AppData\Local\Programs\Python`))).toBe(true);
     // 这台机 PATH 上出现过的盘符下的同类位置也探了（不是只探 C:）。
     expect(set.has("d:/program files/python")).toBe(true);
     expect(set.has("d:/python")).toBe(true);
@@ -1152,14 +1152,14 @@ describe("工具链自证：pnpm 那一格（ISSUE #1961）", () => {
     /* `findPnpm()` 用宿主（POSIX）的 `path.join` 拼候选，分隔符会是 `/`；
      * 而这里判的是 Windows 的**形态**。把两侧的分隔符归一，判据才不依赖宿主 ——
      * 与上面那条「大小写按 NTFS 不敏感处理」是同一条理由。 */
-    const norm = (p: string) => p.replaceAll(/[\\/]+/g, "\\").toLowerCase();
+    const normWindows = (p: string) => p.replaceAll(/[\\/]+/g, "\\").toLowerCase();
     const onDisk = new Set(
-      [nodeDir + String.raw`\pnpm`, nodeDir + String.raw`\pnpm.ps1`, hostExe].map(norm),
+      [nodeDir + String.raw`\pnpm`, nodeDir + String.raw`\pnpm.ps1`, hostExe].map(normWindows),
     );
     const r = findPnpm({
       platform: "win32",
       env: { PATH: `${firstDir};${nodeDir}`, PATHEXT: ".COM;.EXE;.BAT;.CMD" },
-      isFile: (p: string) => onDisk.has(norm(p)),
+      isFile: (p: string) => onDisk.has(normWindows(p)),
       host: () => hostExe,
       probeRun: (cmd, args) => {
         // 真垫片语义：`pwsh -File pnpm.ps1 -v` 答版本；少了 `-v` 退非零。

@@ -6,7 +6,7 @@ import { WorkspaceLoadingShell } from "~/components/studio/WorkspaceLoadingShell
  * 状态），内容区给通用骨架 —— 替掉原先的整屏转圈（`PageLoading`）。
  * 仍套 `ShellFullPage`（由 `WorkspaceLoadingShell` 提供）：它显示的瞬间
  * `ShellTabs`（含右上角窗口按钮）整个卸载，必须自带精简标题行（ISSUE #1794）。 */
-export default function Loading() {
+const Loading = () => {
   return (
     <WorkspaceLoadingShell>
       {/* 内容区顶栏骨架 */}
@@ -36,4 +36,5 @@ export default function Loading() {
       </div>
     </WorkspaceLoadingShell>
   );
-}
+};
+export default Loading;

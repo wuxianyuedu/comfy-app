@@ -25,7 +25,7 @@ import { ModelTestJsonIssues } from "./ModelTestJsonIssues";
 
 type ModelTestController = ReturnType<typeof useModelTest>;
 
-export function ModelTestInputCard({
+export const ModelTestInputCard = ({
   c,
   cancelled,
   jsonMode,
@@ -43,7 +43,7 @@ export function ModelTestInputCard({
   setJsonMode: (value: boolean) => void;
   setJsonText: (value: string) => void;
   sizeFromReference: boolean;
-}) {
+}) => {
   const selectedAdapter = c.adapters.find((a) => a.mode === c.mode) ?? null;
   const mappedTypes = new Set<WorkshopInputType>(
     (selectedAdapter?.inputs ?? []).map((row) => row.type),
@@ -386,4 +386,4 @@ export function ModelTestInputCard({
       )}
     </SectionCard>
   );
-}
+};

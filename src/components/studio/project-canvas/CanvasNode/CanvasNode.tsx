@@ -30,11 +30,7 @@ import { getActiveId } from "~/lib/project-canvas/canvas-store";
 import { ErrorPanel } from "./ErrorPanel";
 import { resolveWorkflowMode } from "~/lib/workflow/workflow-types";
 
-export const CanvasNode = React.memo(function CanvasNode({
-  id,
-  data,
-  selected,
-}: NodeProps<CanvasNodeType>) {
+export const CanvasNode = React.memo(({ id, data, selected }: NodeProps<CanvasNodeType>) => {
   const d = data;
   const { setNodes, getNode, setEdges, fitView, screenToFlowPosition } = useReactFlow();
   const meta = NODE_META[d.kind];
@@ -397,3 +393,4 @@ export const CanvasNode = React.memo(function CanvasNode({
     </div>
   );
 });
+CanvasNode.displayName = "CanvasNode";

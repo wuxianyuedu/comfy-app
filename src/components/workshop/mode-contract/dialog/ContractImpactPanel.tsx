@@ -12,7 +12,7 @@ import { requiredInputsFor, type ModeContract } from "~/lib/workshop/model-mode-
 
 import type { ModeUsage } from "../hooks/use-mode-contract-usage";
 
-export function ContractImpactPanel({
+export const ContractImpactPanel = ({
   draft,
   configured,
   usage,
@@ -20,7 +20,7 @@ export function ContractImpactPanel({
   configured: ReadonlyArray<ModeContract>;
   draft: ModeContract;
   usage: ModeUsage | undefined;
-}) {
+}) => {
   const analysis = useMemo(() => {
     const base = configured.find((c) => c.mode === draft.mode);
     if (!base) {
@@ -86,4 +86,4 @@ export function ContractImpactPanel({
       )}
     </div>
   );
-}
+};

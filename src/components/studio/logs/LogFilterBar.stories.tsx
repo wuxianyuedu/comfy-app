@@ -20,7 +20,7 @@ export default meta;
 type Story = StoryObj<typeof FilterBarHarness>;
 
 /** 适配件：把 `originCounts` 从真 store 切片里读出来（`LogPanel` 里同一行）。 */
-function FilterBarHarness() {
+const FilterBarHarness = () => {
   const header = useLogPanel((state) => state.header);
   const origin = header.origin;
   const originCounts = header.countsByOrigin[origin];
@@ -29,7 +29,7 @@ function FilterBarHarness() {
       <LogFilterBar originCounts={originCounts} />
     </div>
   );
-}
+};
 
 /** 默认（`mixed`）：五档计数都是真负载，搜索框空着。 */
 export const Default: Story = {

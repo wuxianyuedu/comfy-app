@@ -30,7 +30,7 @@
  */
 import readline from "node:readline";
 
-import { cleanBranch, mergeAndVerify } from "./ship-platform.mjs";
+import { cleanupBranch, mergeAndVerify } from "./ship-platform.mjs";
 import { noCommitTitleFallback } from "./ship-title.mjs";
 import { closeIssues } from "./ship-close.mjs";
 
@@ -286,7 +286,7 @@ export async function runFinalStages(ctx) {
     }
     if (cleanAuthorized) {
       codes.push(
-        cleanBranch({
+        cleanupBranch({
           run,
           log,
           remote: up.remote,

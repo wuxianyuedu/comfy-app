@@ -1282,15 +1282,15 @@ describe("覆盖率门槛的档位与接线（ISSUE #2669）", () => {
      * （`quality-gate.mjs` 的 `runGate`）—— 用缺省值判「默认档」，在它就是唯一执行者的
      * 那一跑里恒红。这一格要的是「没旗标也没环境变量」的读数，那就把那件事写出来，
      * 不靠「跑它的进程恰好没设它」这个隐含前提。 */
-    const gate = coverageGate([], {});
-    expect(gate.enforce).toBe(false);
-    expect(gate.reading).toContain("没判");
+    const coverageReading = coverageGate([], {});
+    expect(coverageReading.enforce).toBe(false);
+    expect(coverageReading.reading).toContain("没判");
     /* 下一动作必须在话术里（§13.5.3.5.1）：只说「没判」而不说怎么判，
        下一个人只能去翻配置。 */
-    expect(gate.reading).toContain("--enforce-coverage");
+    expect(coverageReading.reading).toContain("--enforce-coverage");
     /* 降档必须自带否认（§13.5.25「不许被读成『全套过了』」）。判「含那句否认」而不是
        「不含『已通过』」—— 后者会被这句自否认自己判红，形状也不如前者硬。 */
-    expect(gate.reading).toContain("这不是「门槛已通过」");
+    expect(coverageReading.reading).toContain("这不是「门槛已通过」");
   });
 
   it("旗标与环境变量两处来源都认；硬档那句不许仍念「没判」", () => {
@@ -1330,8 +1330,8 @@ describe("覆盖率门槛的档位与接线（ISSUE #2669）", () => {
     expect(suite).toContain('env.COMFY_COVERAGE_ENFORCE === "1"');
     expect(suite).toContain('COMFY_COVERAGE_ENFORCE: "1"');
     expect(suite).toContain("env: gate.enforce");
-    const gate = readFileSync(join(ROOT, "scripts/gates/quality-gate.mjs"), "utf8");
-    expect(gate).toMatch(/key === "test"[\s\S]{0,120}COMFY_COVERAGE_ENFORCE: "1"/);
+    const qualityGateSource = readFileSync(join(ROOT, "scripts/gates/quality-gate.mjs"), "utf8");
+    expect(qualityGateSource).toMatch(/key === "test"[\s\S]{0,120}COMFY_COVERAGE_ENFORCE: "1"/);
     /* 反向：CI 的清单里**不许**有人顺手把硬档写进 `.cnb.yml` —— 那会把本单修掉的
        那个红灯原样装回去。 */
     const cnb = readFileSync(join(ROOT, ".cnb.yml"), "utf8");

@@ -179,15 +179,7 @@ function useHandleInventoryRefresh(inventory: string, hideSideColumns: boolean) 
   }, [inventory, hideSideColumns, updateNodeInternals]);
 }
 
-export function WorkflowLibraryCanvas(props: WorkflowLibraryCanvasProps) {
-  return (
-    <ReactFlowProvider>
-      <WorkflowLibraryCanvasInner {...props} />
-    </ReactFlowProvider>
-  );
-}
-
-function WorkflowLibraryCanvasInner({
+const WorkflowLibraryCanvasInner = ({
   io,
   paramCards,
   outputCards,
@@ -208,7 +200,7 @@ function WorkflowLibraryCanvasInner({
   host,
   sizeFromReference = false,
   onSizeFromReferenceChange,
-}: WorkflowLibraryCanvasProps) {
+}: WorkflowLibraryCanvasProps) => {
   /* 画布容器：量它才知道「铺满」要铺到哪儿（ISSUE #596）。 */
   const containerRef = useRef<HTMLDivElement>(null);
   /* 「画布容器多大」交给唯一出口量（规范 16 §16.2.4.41）：`boxRef` 是它给的
@@ -524,4 +516,12 @@ function WorkflowLibraryCanvasInner({
       )}
     </div>
   );
-}
+};
+
+export const WorkflowLibraryCanvas = (props: WorkflowLibraryCanvasProps) => {
+  return (
+    <ReactFlowProvider>
+      <WorkflowLibraryCanvasInner {...props} />
+    </ReactFlowProvider>
+  );
+};

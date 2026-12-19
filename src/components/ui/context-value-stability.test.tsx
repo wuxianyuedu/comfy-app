@@ -15,12 +15,12 @@ afterEach(cleanup);
 const slotValues: Array<unknown> = [];
 let bumpSlot: () => void = vi.fn();
 
-function SlotProbe() {
+const SlotProbe = () => {
   slotValues.push(useContext(SlotOutletContext));
   return <span data-testid="slot-probe">探针</span>;
-}
+};
 
-function SlotWrapper() {
+const SlotWrapper = () => {
   const [, setTick] = useState(0);
   // oxlint-disable-next-line react/globals -- 测试探针：把渲染期拿到的 controller / setter 挂到模块作用域，供用例在 act() 外调动作；这里没有生产渲染（React Compiler 不参与），生产代码同类写法应改用 ref
   bumpSlot = () => {
@@ -35,17 +35,17 @@ function SlotWrapper() {
       </SlotContent>
     </SlotOutletProvider>
   );
-}
+};
 
 /* ── E6: ToggleGroup ──────────────────────────────────────────────── */
-function TogglePair({ spacing }: { spacing: number }) {
+const TogglePair = ({ spacing }: { spacing: number }) => {
   return (
     <ToggleGroup aria-label="分段控件" multiple={false} spacing={spacing} value={["b"]}>
       <ToggleGroupItem value="a">甲</ToggleGroupItem>
       <ToggleGroupItem value="b">乙</ToggleGroupItem>
     </ToggleGroup>
   );
-}
+};
 
 function toggleSpacing(container: HTMLElement): string | null {
   return (

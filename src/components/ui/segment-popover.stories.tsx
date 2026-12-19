@@ -77,7 +77,7 @@ function buildSections(count: 1 | 2 | 3): Array<SegmentSection> {
   return list;
 }
 
-function SegmentWithSummary({ summary, sectionCount, align, disabled }: StoryArgs) {
+const SegmentWithSummary = ({ summary, sectionCount, align, disabled }: StoryArgs) => {
   return (
     <div className="w-72">
       <MultiSegmentPopover
@@ -89,7 +89,7 @@ function SegmentWithSummary({ summary, sectionCount, align, disabled }: StoryArg
       />
     </div>
   );
-}
+};
 
 const meta = {
   title: "UI/MultiSegmentPopover",

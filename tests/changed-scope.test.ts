@@ -220,12 +220,12 @@ describe("changed-scope —— 平台合成 merge 提交上的对账（#2325）"
   function initRepo(): string {
     const dir = mkdtempSync(path.join(tmpdir(), "changed-scope-merge-"));
     temps.push(dir);
-    const git = (...args: Array<string>) =>
+    const runGit = (...args: Array<string>) =>
       execFileSync("git", ["-C", dir, ...args], { stdio: "pipe" });
-    git("init", "-q", "-b", "main");
-    git("config", "user.email", "t@t.t");
-    git("config", "user.name", "t");
-    git("config", "commit.gpgsign", "false");
+    runGit("init", "-q", "-b", "main");
+    runGit("config", "user.email", "t@t.t");
+    runGit("config", "user.name", "t");
+    runGit("config", "commit.gpgsign", "false");
     return dir;
   }
 

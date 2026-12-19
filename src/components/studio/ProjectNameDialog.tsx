@@ -38,7 +38,7 @@ export type ProjectNameDialogProps = {
   title: string;
 };
 
-export function ProjectNameDialog({
+export const ProjectNameDialog = ({
   confirmLabel,
   conflictVerb,
   description,
@@ -47,7 +47,7 @@ export function ProjectNameDialog({
   onConfirm,
   previewExcludeId,
   title,
-}: ProjectNameDialogProps) {
+}: ProjectNameDialogProps) => {
   const [name, setName] = useState(initialName);
 
   const trimmed = name.trim();
@@ -106,4 +106,4 @@ export function ProjectNameDialog({
       </DialogContent>
     </Dialog>
   );
-}
+};

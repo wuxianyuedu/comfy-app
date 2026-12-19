@@ -88,7 +88,7 @@ const statusLabel = {
 } as const;
 
 /** 一次运行的产物缩略（图 / 视频带尺寸，对话给文本片段）：A/B 对比里并排看结果用。 */
-function RunResultPreview({ run }: { run: ModelTestRun }) {
+const RunResultPreview = ({ run }: { run: ModelTestRun }) => {
   if (run.result === null) {
     return <p className="text-ink-fainter text-2xs">无产物</p>;
   }
@@ -107,10 +107,10 @@ function RunResultPreview({ run }: { run: ModelTestRun }) {
       src={run.result.url}
     />
   );
-}
+};
 
 /** 单条 / 两条运行的参数明细表：A/B 对比（2 条，带差异高亮）与行内「展开参数」（1 条）共用一份（#6581）。 */
-function ParamTable({ runs }: { runs: Array<ModelTestRun> }) {
+const ParamTable = ({ runs }: { runs: Array<ModelTestRun> }) => {
   const keys = unique(
     runs.flatMap((run) => [
       ...Object.keys(run.values).filter(isWorkshopInputType),
@@ -178,9 +178,9 @@ function ParamTable({ runs }: { runs: Array<ModelTestRun> }) {
       </Table>
     </div>
   );
-}
+};
 
-export function ModelTestRunHistory({
+export const ModelTestRunHistory = ({
   generating,
   onClear,
   onRetry,
@@ -198,7 +198,7 @@ export function ModelTestRunHistory({
   onView: (run: ModelTestRun) => void;
   runs: Array<ModelTestRun>;
   scope?: "all" | "current";
-}) {
+}) => {
   const [selected, setSelected] = useState<Array<string>>([]);
   /* 行内「展开参数」：记录哪些运行展开了完整参数表（#6581）。 */
   const [expanded, setExpanded] = useState<Array<string>>([]);
@@ -418,4 +418,4 @@ export function ModelTestRunHistory({
       )}
     </CollapsiblePanel>
   );
-}
+};

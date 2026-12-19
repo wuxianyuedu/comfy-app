@@ -45,7 +45,7 @@ export const CLARITY_HINT: Record<DimClarityPreset["kind"], string> = {
  *  仅编辑态（IO 预览多模式作者态）传入回调时渲染。required/visible 按当前 mode 解析
  *（resolveEntryRequired / isVisibleInMode）：模式页签下写入 modes[mode] 覆盖层，这里必须同源回读，
  *  否则点完按钮 UI 不回读、看起来像无法切换（历史根因：直读条目级 pin.required 与模式级写入错层）。 */
-export function RequiredChips({
+export const RequiredChips = ({
   pins,
   onRequiredChange,
   mode,
@@ -59,7 +59,7 @@ export function RequiredChips({
   pins: Array<EnrichedWidget | undefined>;
   /** IO 编辑态：按该模式解析可见性（undefined 不渲染 👁）。 */
   visibilityMode?: string | null;
-}) {
+}) => {
   const live = useMemo(() => pins.filter((pin): pin is EnrichedWidget => !!pin), [pins]);
   const showAny =
     !!onRequiredChange ||
@@ -142,10 +142,10 @@ export function RequiredChips({
       })}
     </div>
   );
-}
+};
 
 /** 尺寸表配置入口 + 当前场景提示（摆在弹层脚注里，两个子控件共用）。 */
-export function SizeTableFooter({
+export const SizeTableFooter = ({
   scene,
   onOpen,
   extra,
@@ -153,7 +153,7 @@ export function SizeTableFooter({
   extra?: ReactNode;
   onOpen: () => void;
   scene: SizeScene;
-}) {
+}) => {
   return (
     <div className="flex items-center gap-2">
       <Button
@@ -166,4 +166,4 @@ export function SizeTableFooter({
       {extra}
     </div>
   );
-}
+};

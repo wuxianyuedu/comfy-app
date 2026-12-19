@@ -12,7 +12,11 @@ type WorkflowModelFilterChipProps = {
   value: string;
 };
 
-export function WorkflowModelFilterChip({ value, tags, onChange }: WorkflowModelFilterChipProps) {
+export const WorkflowModelFilterChip = ({
+  value,
+  tags,
+  onChange,
+}: WorkflowModelFilterChipProps) => {
   const label = value === "all" ? "全部模型" : value;
 
   return (
@@ -52,4 +56,4 @@ export function WorkflowModelFilterChip({ value, tags, onChange }: WorkflowModel
       value={value}
     />
   );
-}
+};

@@ -319,7 +319,7 @@ const mockRouter = t.router({
 
 const server = setupTrpcServer(mockRouter);
 
-function makeWrapper(queryClient?: QueryClient) {
+const makeWrapper = (queryClient?: QueryClient) => {
   const qc = queryClient ?? createTestQueryClient();
   const client = createTrpcClient({
     links: [
@@ -329,7 +329,7 @@ function makeWrapper(queryClient?: QueryClient) {
       }),
     ],
   });
-  return function Wrapper({ children }: { children: ReactNode }) {
+  const Wrapper = ({ children }: { children: ReactNode }) => {
     return createElement(
       QueryClientProvider,
       { client: qc },
@@ -341,7 +341,9 @@ function makeWrapper(queryClient?: QueryClient) {
       }),
     );
   };
-}
+  Wrapper.displayName = "Wrapper";
+  return Wrapper;
+};
 
 beforeAll(() => {
   server.listen({ onUnhandledFrame: "error" });

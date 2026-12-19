@@ -42,13 +42,13 @@ function diffSummary(diff: WorkflowJsonDiff | null): string {
   return `节点：新增 ${diff.added.length} · 删除 ${diff.removed.length} · 改动 ${diff.changed.length}；顶层连线差异 ${diff.linkChanges.length}`;
 }
 
-export function OnlineCopyConfirmDialog({
+export const OnlineCopyConfirmDialog = ({
   open,
   state,
   onCancel,
   onOverwrite,
   onCreateNew,
-}: Props) {
+}: Props) => {
   const [showDiff, setShowDiff] = useState(false);
   if (!state) {
     return null;
@@ -160,4 +160,4 @@ export function OnlineCopyConfirmDialog({
       </DialogContent>
     </Dialog>
   );
-}
+};

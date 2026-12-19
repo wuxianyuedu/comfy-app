@@ -58,7 +58,7 @@ type SourcePayload = {
   size: number;
 };
 
-export function DebugChainFooter({ modules }: { modules: Array<RenderChainModule> }) {
+export const DebugChainFooter = ({ modules }: { modules: Array<RenderChainModule> }) => {
   const debugMode = useDebugStore((state) => state.debugMode);
 
   const [openFile, setOpenFile] = useState<string | null>(null);
@@ -346,4 +346,4 @@ export function DebugChainFooter({ modules }: { modules: Array<RenderChainModule
       </Dialog>
     </>
   );
-}
+};

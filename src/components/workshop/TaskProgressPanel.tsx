@@ -27,7 +27,7 @@ import {
 
 /** 一行节点进度：状态图标 + 节点名 + 进度条（缓存跳过 / 瞬时完成无进度数字的
  *  节点没有进度语义，不画）+ 计数与耗时。 */
-function StageRow({
+const StageRow = ({
   cached,
   caption,
   done,
@@ -41,7 +41,7 @@ function StageRow({
   nodeLabel: string;
   pct: number | null;
   subLabel: string;
-}) {
+}) => {
   return (
     <div className="flex items-center gap-2.5">
       {done ? (
@@ -80,7 +80,7 @@ function StageRow({
       </div>
     </div>
   );
-}
+};
 
 /** 一行的右侧文案：计数（completed/total）与耗时并排；运行中无计数时补状态词。 */
 function captionFor(stage: TaskProgressStage, snapshot: TaskProgressSnapshot): string {
@@ -113,7 +113,7 @@ function captionFor(stage: TaskProgressStage, snapshot: TaskProgressSnapshot): s
 }
 
 /** 分节点进度区：日志里有进度形状的事件才渲染。 */
-export function TaskProgressPanel({ logs }: { logs: ReadonlyArray<TaskLogEntry> }) {
+export const TaskProgressPanel = ({ logs }: { logs: ReadonlyArray<TaskLogEntry> }) => {
   const snapshot = useMemo(() => parseTaskLogProgress(logs), [logs]);
   /* 全部节点按执行顺序列出（#4757）：缓存跳过的步骤也在内，用户要求「都列出来」，
    * 不再做「有进度数字 / 运行中」的过滤，也不截断。 */
@@ -148,4 +148,4 @@ export function TaskProgressPanel({ logs }: { logs: ReadonlyArray<TaskLogEntry> 
       </div>
     </CollapsiblePanel>
   );
-}
+};

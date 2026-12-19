@@ -31,7 +31,7 @@ type FullScreenLayerProps = {
 
 /** 全屏视图的根容器：铺满标题行下方的内容区，不盖住页签。 */
 export const FullScreenLayer = forwardRef<HTMLDivElement, FullScreenLayerProps>(
-  function FullScreenLayer(
+  (
     {
       zClass,
       className,
@@ -42,7 +42,7 @@ export const FullScreenLayer = forwardRef<HTMLDivElement, FullScreenLayerProps>(
       ...rest
     },
     ref,
-  ) {
+  ) => {
     return (
       <div
         aria-label={ariaLabel}
@@ -57,3 +57,4 @@ export const FullScreenLayer = forwardRef<HTMLDivElement, FullScreenLayerProps>(
     );
   },
 );
+FullScreenLayer.displayName = "FullScreenLayer";

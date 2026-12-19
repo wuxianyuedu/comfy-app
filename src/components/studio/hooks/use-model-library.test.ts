@@ -112,7 +112,7 @@ const THREE: Row = {
  * 用 createElement 而不是 JSX：本文件是 `.test.ts`（带 JSX 就得改名成 PascalCase，
  * 而 hook 测试伙伴文件按约定是 kebab-case，反而更怪）。
  */
-function makeWrapper() {
+const makeWrapper = () => {
   const qc = createTestQueryClient();
   const client = createTrpcClient({
     links: [
@@ -122,7 +122,7 @@ function makeWrapper() {
       }),
     ],
   });
-  return function Wrapper({ children }: { children: ReactNode }) {
+  const Wrapper = ({ children }: { children: ReactNode }) => {
     return createElement(
       QueryClientProvider,
       { client: qc },
@@ -134,7 +134,9 @@ function makeWrapper() {
       }),
     );
   };
-}
+  Wrapper.displayName = "Wrapper";
+  return Wrapper;
+};
 
 /**
  * 等本用例挂载的那次静默同步「已发车且全链落地」，让用例结束在**静止态**。为什么需要它

@@ -22,7 +22,7 @@ const EMPTY_SAVED: { failed: boolean; savedPath: string | null } = {
  * 在 WebView2 里存不存由宿主决定。改为经 `POST /api/logs/export` 写进 `log/exports/` 并显示路径；
  * 反馈本地自持：成功「已保存」+ 路径、失败「保存失败」（不谎报）。
  */
-export function SaveExportButton({
+export const SaveExportButton = ({
   label,
   scopeLabel,
   total,
@@ -32,7 +32,7 @@ export function SaveExportButton({
   /** 当前筛选的中文摘要（写进悬停提示，用户知道存下来的是哪一类）。 */
   scopeLabel: string;
   total: number;
-}) {
+}) => {
   const saveExport = useLogPanel((state) => state.saveExport);
   /* 「已保存 <路径>」与失败标记必须**同生共死**（见 `useFlashLatch`）：
    * 两个独立定时器在时长一改就会漂移，留下「已保存」还在、失败标记已经
@@ -78,4 +78,4 @@ export function SaveExportButton({
       {failed && <span className="text-danger-strong text-2xs">保存失败</span>}
     </span>
   );
-}
+};

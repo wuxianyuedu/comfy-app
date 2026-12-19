@@ -16,7 +16,7 @@ import { SectionLabel } from "~/components/ui/section-label";
  */
 
 /** 一个分组：段级标题 + 一句「这组看什么」+ 演示面（卡片面）。 */
-export function GallerySection({
+export const GallerySection = ({
   id,
   title,
   note,
@@ -30,7 +30,7 @@ export function GallerySection({
   /** 这组的观察要点，一句话；没有就传 undefined，不渲染。 */
   note?: string;
   title: string;
-}) {
+}) => {
   return (
     <section className={cn("flex flex-col gap-3 scroll-mt-4", className)} id={id}>
       <div className="flex flex-col gap-0.5">
@@ -40,10 +40,10 @@ export function GallerySection({
       <div className="bg-card border-border rounded-xl border p-4">{children}</div>
     </section>
   );
-}
+};
 
 /** 一小格演示：等宽记号标签写「这是哪个基元 / 哪一态」，下面摆控件本体。 */
-export function GalleryCell({
+export const GalleryCell = ({
   label,
   children,
   className,
@@ -51,17 +51,23 @@ export function GalleryCell({
   children: ReactNode;
   className?: string;
   label: string;
-}) {
+}) => {
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
       <span className="text-ink-faint text-2xs font-mono">{label}</span>
       <div className="flex flex-wrap items-center gap-2">{children}</div>
     </div>
   );
-}
+};
 
 /** 一排演示格：窄屏换行，各格按内容取宽。 */
-export function GalleryGrid({ children, className }: { children: ReactNode; className?: string }) {
+export const GalleryGrid = ({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) => {
   return (
     <div
       className={cn(
@@ -72,4 +78,4 @@ export function GalleryGrid({ children, className }: { children: ReactNode; clas
       {children}
     </div>
   );
-}
+};

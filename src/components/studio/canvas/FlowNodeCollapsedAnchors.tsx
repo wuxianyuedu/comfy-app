@@ -17,7 +17,7 @@ import type { WorkflowNodeData } from "../workflow-types";
 const cylH = (count: number) => clamp(12 + count * 4, 16, 64);
 
 /** 折叠态的一根端口圆柱（左 / 右各一）。 */
-export function CollapsedAnchorCylinder({
+export const CollapsedAnchorCylinder = ({
   side,
   count,
   anchor,
@@ -25,7 +25,7 @@ export function CollapsedAnchorCylinder({
   anchor: AnchorCylinderTheme;
   count: number;
   side: "left" | "right";
-}) {
+}) => {
   return (
     <div
       aria-hidden
@@ -44,12 +44,12 @@ export function CollapsedAnchorCylinder({
       }}
     />
   );
-}
+};
 
 /** 折叠态的逐端口不可见 Handle 栈 —— 连线锚在这里，好让活边
  *  几何在切换折叠时永不破坏。经 opacity:0 隐藏，但
  *  `isConnectable:false` 以免误连线。 */
-export function CollapsedPortHandles({
+export const CollapsedPortHandles = ({
   items,
 }: {
   items: Array<{
@@ -59,7 +59,7 @@ export function CollapsedPortHandles({
     side: "left" | "right";
     title: string;
   }>;
-}) {
+}) => {
   const total = items.length;
   return (
     <>
@@ -85,7 +85,7 @@ export function CollapsedPortHandles({
       })}
     </>
   );
-}
+};
 
 type FlowNodeCollapsedAnchorsProps = {
   data: WorkflowNodeData;
@@ -93,11 +93,11 @@ type FlowNodeCollapsedAnchorsProps = {
   outputs: Array<[string, string]>;
 };
 
-export function FlowNodeCollapsedAnchors({
+export const FlowNodeCollapsedAnchors = ({
   data,
   orderedEntries,
   outputs,
-}: FlowNodeCollapsedAnchorsProps) {
+}: FlowNodeCollapsedAnchorsProps) => {
   // raw_inputs 按名字索引：widget 型输入即使被连线占用，条目值也是 **widget 值**
   // （字符串/数字，见 allEntries 的装配），不会是连线元组 —— 只按 `Array.isArray`
   // 挑「已连线」会把这些输入整批漏掉，折叠态下它们没有 Handle，落在这类输入上的
@@ -167,4 +167,4 @@ export function FlowNodeCollapsedAnchors({
       />
     </>
   );
-}
+};

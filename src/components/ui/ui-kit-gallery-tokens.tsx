@@ -68,7 +68,7 @@ const STATUS: Array<SwatchItem> = [
   { className: "bg-info/10 text-info-strong", label: "info / 10 档" },
 ];
 
-function Swatch({ item }: { item: SwatchItem }) {
+const Swatch = ({ item }: { item: SwatchItem }) => {
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <div
@@ -82,29 +82,29 @@ function Swatch({ item }: { item: SwatchItem }) {
       <span className="text-ink-faint text-2xs truncate font-mono">{item.label}</span>
     </div>
   );
-}
+};
 
 /** 文字 token 的色票：字色直接渲染在卡片底上，看对比度一排读完。 */
-function InkSwatch({ item }: { item: SwatchItem }) {
+const InkSwatch = ({ item }: { item: SwatchItem }) => {
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <p className={cn("truncate text-sm", item.className)}>界面文字 Aa 12</p>
       <span className="text-ink-faint text-2xs truncate font-mono">{item.label}</span>
     </div>
   );
-}
+};
 
 /** 边框 token 的色票：2px 描边画在卡片底上，混没混掉一眼可见。 */
-function BorderSwatch({ item }: { item: SwatchItem }) {
+const BorderSwatch = ({ item }: { item: SwatchItem }) => {
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <div className={cn("h-11 rounded-lg border-2 bg-card", item.className)} />
       <span className="text-ink-faint text-2xs truncate font-mono">{item.label}</span>
     </div>
   );
-}
+};
 
-export function TokenWall() {
+export const TokenWall = () => {
   return (
     <GallerySection
       id={CATEGORY_IDS.tokens}
@@ -146,4 +146,4 @@ export function TokenWall() {
       </div>
     </GallerySection>
   );
-}
+};

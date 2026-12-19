@@ -22,11 +22,11 @@ import { MODE_CONTRACT_DEFAULTS_REL_PATH } from "~/lib/workshop/mode-contract-wr
 import { useContractDefaultsWriteBack } from "../hooks/use-contract-defaults-write-back";
 import type { ModeContractEditorController } from "../hooks/use-mode-contract-editor";
 
-export function ContractCodebasePanel({
+export const ContractCodebasePanel = ({
   controller,
 }: {
   controller: ModeContractEditorController;
-}) {
+}) => {
   const [copied, setCopied] = useState(false);
   const copy = useCopyFeedback({
     onFailure: () => {
@@ -99,4 +99,4 @@ export function ContractCodebasePanel({
       </p>
     </div>
   );
-}
+};

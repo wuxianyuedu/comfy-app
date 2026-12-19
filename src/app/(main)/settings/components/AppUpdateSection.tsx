@@ -14,14 +14,14 @@ import { SettingsCard } from "~/components/ui/settings-card";
 import { StatusButton } from "~/components/ui/service-status-row";
 import type { ReadySettingsPageController } from "../hooks/use-settings-page";
 
-export function AppUpdateSection({
+export const AppUpdateSection = ({
   c,
 }: {
   c: Pick<
     ReadySettingsPageController,
     "appUpdate" | "checkAppUpdate" | "installAppUpdate" | "relaunchApp"
   >;
-}) {
+}) => {
   /* 当前版本：`currentVersion` 此前只被拼进 detail 文案，界面从未单独列出 ——
      用户想知道"我装的是哪一版"时这一屏一个字都没给。没读取过也不留空白，
      而是说清它从哪来。版本号与「能不能检测更新」是两件事，所以浏览器分支同样给。 */
@@ -142,4 +142,4 @@ export function AppUpdateSection({
       )}
     </SettingsCard>
   );
-}
+};

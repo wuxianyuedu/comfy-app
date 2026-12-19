@@ -36,7 +36,7 @@ function selectionSummary(raw: unknown): string | null {
   return `来源 ${displayValue(source, { fallback: "未记" })} · 工作流 ${displayValue(workflowId, { fallback: "未记" })}`;
 }
 
-export function ShotAiReviewSection({ onOpenReview, shot }: ShotAiReviewSectionProps) {
+export const ShotAiReviewSection = ({ onOpenReview, shot }: ShotAiReviewSectionProps) => {
   const rec = asRecord(shot);
   const verdict = normalizeReviewVerdict(rec?.review);
   const human = normalizeHumanVerdict(rec?.humanVerdict);
@@ -80,4 +80,4 @@ export function ShotAiReviewSection({ onOpenReview, shot }: ShotAiReviewSectionP
       </Button>
     </div>
   );
-}
+};

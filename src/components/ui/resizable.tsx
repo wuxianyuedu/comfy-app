@@ -3,7 +3,7 @@
 import { cn } from "~/lib/utils";
 import * as ResizablePrimitive from "react-resizable-panels";
 
-function ResizablePanelGroup({ className, ...props }: ResizablePrimitive.GroupProps) {
+const ResizablePanelGroup = ({ className, ...props }: ResizablePrimitive.GroupProps) => {
   return (
     <ResizablePrimitive.Group
       className={cn("flex h-full w-full aria-[orientation=vertical]:flex-col", className)}
@@ -11,19 +11,19 @@ function ResizablePanelGroup({ className, ...props }: ResizablePrimitive.GroupPr
       {...props}
     />
   );
-}
+};
 
-function ResizablePanel({ ...props }: ResizablePrimitive.PanelProps) {
+const ResizablePanel = ({ ...props }: ResizablePrimitive.PanelProps) => {
   return <ResizablePrimitive.Panel data-slot="resizable-panel" {...props} />;
-}
+};
 
-function ResizableHandle({
+const ResizableHandle = ({
   withHandle,
   className,
   ...props
 }: ResizablePrimitive.SeparatorProps & {
   withHandle?: boolean;
-}) {
+}) => {
   return (
     <ResizablePrimitive.Separator
       className={cn(
@@ -36,6 +36,6 @@ function ResizableHandle({
       {withHandle === true && <div className="bg-border z-10 flex h-6 w-1 shrink-0 rounded-lg" />}
     </ResizablePrimitive.Separator>
   );
-}
+};
 
 export { ResizableHandle, ResizablePanel, ResizablePanelGroup };

@@ -70,11 +70,11 @@ function readLedger(result: { out: string }): Array<LedgerRun> {
  * @param {{out: string}} result  @returns {LedgerRun}
  */
 function firstRun(result: { out: string }): LedgerRun {
-  const [run] = readLedger(result);
-  if (!run) {
+  const [firstRecord] = readLedger(result);
+  if (!firstRecord) {
     throw new Error(`账本是空的（--json 输出：${result.out}）`);
   }
-  return run;
+  return firstRecord;
 }
 
 /** 临时仓库（真的 `git init`）—— 账本落点由 `git rev-parse --show-toplevel` 定（`.tmp/timing/`，规范 §12.8.8）。 */

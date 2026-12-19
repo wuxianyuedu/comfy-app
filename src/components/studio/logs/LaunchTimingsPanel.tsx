@@ -33,7 +33,7 @@ const SIDE_BADGE_CLASS: Record<LaunchSpanSide, string> = {
 const MIN_BAR_WIDTH_PCT = 0.5;
 
 /** 时间线主体的单行（纯展示，§17.1：断言可直达 DOM）。 */
-function TimingRow({
+const TimingRow = ({
   label,
   running,
   side,
@@ -49,7 +49,7 @@ function TimingRow({
   title: string;
   valueText: string;
   widthPct: number;
-}) {
+}) => {
   return (
     /* 悬停说明走 <Hint>（P88：host 元素不许原生 title=），提示挂在这一行上。 */
     <Hint label={title}>
@@ -73,7 +73,7 @@ function TimingRow({
       </li>
     </Hint>
   );
-}
+};
 
 /** 侧别小计（并行段各自累计，因此两侧之和可能大于墙钟合计——文案里说明）。 */
 function sideSum(timings: LaunchTimings, side: LaunchSpanSide): number {
@@ -91,13 +91,13 @@ function sideSum(timings: LaunchTimings, side: LaunchSpanSide): number {
  * 与服务进程侧），图例给两侧小计。数据源与原日志卡同源（`/api/dev/launch-timings`
  * → `run/launch-status.json` 的 `timings`），无读数时给空态说明而不是空白。
  */
-export function LaunchTimingsPanel({
+export const LaunchTimingsPanel = ({
   onOpenChange,
   open,
 }: {
   onOpenChange: (open: boolean) => void;
   open: boolean;
-}) {
+}) => {
   const timings = useLaunchTimings(open);
   /* 时间线序：按起点升序铺开（接口侧已排，但视图不依赖传输顺序——打乱也能铺对）；
    * 轨道量程取墙钟合计（并行段不挤在一格）。 */
@@ -182,4 +182,4 @@ export function LaunchTimingsPanel({
       </DialogContent>
     </Dialog>
   );
-}
+};

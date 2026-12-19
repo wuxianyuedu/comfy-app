@@ -28,7 +28,7 @@ function isReviewed(shot: Shot): boolean {
  * 镜头胶片带 —— 一排到底的镜头总览，点一帧跳到那一镜：纵向镜头卡回答不了「16 镜跑到哪了、哪几镜挂了」，失败帧在带上是可见缺口。刻意不做：选中态
  *（没有「当前镜头」概念，语义是导航动作，不挂 `aria-selected`）与假进度（帧底那根条只表达状态，百分比在镜头卡里给真数）。
  */
-export function ShotFilmStrip({
+export const ShotFilmStrip = ({
   layout = "strip",
   shots,
   onJump,
@@ -41,7 +41,7 @@ export function ShotFilmStrip({
   /** 选中某一镜（ISSUE #5324）：给了才渲染选中态，不给仍是纯导航胶片带。 */
   selectedId?: string;
   shots: Array<Shot>;
-}) {
+}) => {
   const doneCount = useMemo(() => shots.filter((shot) => shot.status === "done").length, [shots]);
   const failedCount = useMemo(
     () => shots.filter((shot) => shot.status === "failed").length,
@@ -175,4 +175,4 @@ export function ShotFilmStrip({
       </div>
     </section>
   );
-}
+};

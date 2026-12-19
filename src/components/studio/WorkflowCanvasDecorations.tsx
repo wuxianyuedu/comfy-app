@@ -29,14 +29,14 @@ export const CANVAS_BG = "var(--color-canvas)";
  *  细线可以淡出，**底色不能**：底色的有无是画布有没有渲染出来的唯一直观凭据。 */
 export const GRID_FINE_FADE_ZOOM = 0.3;
 
-export function CanvasGrid({
+export const CanvasGrid = ({
   settings = DEFAULT_CANVAS_SETTINGS,
 }: {
   /* 设置由编辑器根组件（它持有唯一的 useCanvasSettings() 实例）通过 props 传进来，
    *  而不是从 context 里取。这样 CanvasGrid 就是它 props 的纯函数，
    *  也不必穿越 <ReactFlow> 的内部 context 边界。 */
   settings?: CanvasSettings;
-}) {
+}) => {
   /* 只订阅 zoom（标量）而不是在选择器里现拼对象：选择器本体在 store 每次
    * 更新时都要跑一遍并做 `Object.is` 比较，返回**新对象**时永不相等 —— 平移
    * 每帧都换 transform，网格层（两层 `<Background>`）就跟着每帧重渲染。
@@ -90,7 +90,7 @@ export function CanvasGrid({
       )}
     </>
   );
-}
+};
 
 /* ── 画布标尺 ── 在画布窗口四边上的细小坐标读数，让用户一眼读出节点的世界坐标。每条渲染「穿过
  *  该边的所有主网格线」的**世界** X / Y 值，定位用屏幕像素（任何缩放下标签都清晰）；主网格线屏幕
@@ -103,13 +103,13 @@ export function CanvasGrid({
  * 按住上下拖拽连续微调，位移小于 4px 的按压按「一次点击」处理；ESC 取消编辑，空值或非数字不改动。
  * 限幅从 `useCanvasSettings()` 读，遵守用户在面板里设的同一套 minZoom / maxZoom。
  */
-export function ZoomIndicator({
+export const ZoomIndicator = ({
   minZoom = DEFAULT_CANVAS_SETTINGS.minZoom,
   maxZoom = DEFAULT_CANVAS_SETTINGS.maxZoom,
 }: {
   maxZoom?: number;
   minZoom?: number;
-} = {}) {
+} = {}) => {
   const zoom = useStore((state) => state.transform[2]);
   const rf = useReactFlow();
   const [editing, setEditing] = useState(false);
@@ -240,15 +240,15 @@ export function ZoomIndicator({
       </Button>
     </Hint>
   );
-}
+};
 
-export function CanvasRulers({
+export const CanvasRulers = ({
   settings = DEFAULT_CANVAS_SETTINGS,
 }: {
   /* 标尺可以在画布设置面板里隐藏，
    *  好让需要干净画布（或正在做截图）的作者不必忍受这层坐标浮层。 */
   settings?: CanvasSettings;
-} = {}) {
+} = {}) => {
   const tx = useStore((state) => state.transform[0]);
   const ty = useStore((state) => state.transform[1]);
   const zoom = useStore((state) => state.transform[2]);
@@ -390,6 +390,6 @@ export function CanvasRulers({
       ))}
     </div>
   );
-}
+};
 
 /* ── Color helper ── */

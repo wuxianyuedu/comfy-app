@@ -3,7 +3,7 @@ import { Input as InputPrimitive } from "@base-ui/react/input";
 
 import { cn } from "~/lib/utils";
 
-function Input({ className, type, ...props }: React.ComponentProps<"input">) {
+const Input = ({ className, type, ...props }: React.ComponentProps<"input">) => {
   /* focus 只换 border、不出 ring（docs/DESIGN.md「输入」行的签字口径）；aria-invalid 的 ring 是错误信号，保留。
    *
    * ⚠️ **基类不许带 `dark:bg-*` 底色**（ISSUE #3519）：变体规则在产物里排在基础
@@ -26,6 +26,6 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
       {...props}
     />
   );
-}
+};
 
 export { Input };

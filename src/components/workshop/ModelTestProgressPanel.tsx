@@ -16,7 +16,7 @@ import { describeSampleProgress, type SampleProgressText } from "~/lib/progress"
 /** 本地工作流任务进度帧（SSE state 帧）：pct 之外尽量带采样步数（value/max）。 */
 export type WorkflowProgressFrame = { label?: string; max?: number; pct: number; value?: number };
 
-export function ModelTestProgressPanel({
+export const ModelTestProgressPanel = ({
   generating,
   progress,
   since,
@@ -26,7 +26,7 @@ export function ModelTestProgressPanel({
   progress: WorkflowProgressFrame | null;
   /** 本轮生成开始时刻（epoch ms，会话里的 `generatingSince`）。 */
   since: number | null;
-}) {
+}) => {
   /* 「已用」时钟：每秒跳一拍，耗时行才走秒。没格在跑时 `ms=null` 不轮询；
    * nowMs 只喂展示，不参与任何判定。走 `ui/use-interval` 唯一出口（P12）。 */
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -75,4 +75,4 @@ export function ModelTestProgressPanel({
       </div>
     </div>
   );
-}
+};

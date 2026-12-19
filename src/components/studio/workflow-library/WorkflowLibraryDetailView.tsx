@@ -46,14 +46,14 @@ const LazyWorkflowLibraryIoPanel = React.lazy(() =>
   })),
 );
 
-export function WorkflowLibraryDetailView({
+export const WorkflowLibraryDetailView = ({
   controller,
   openedAtRef,
 }: {
   controller: WorkflowLibraryDetailController;
   /** 详情打开耗时的记账口（父级在点击那一刻写入；可缺省，见 config 的类型注释）。 */
   openedAtRef?: React.RefObject<number | null>;
-}) {
+}) => {
   const {
     workflow,
     metaEditor,
@@ -430,4 +430,4 @@ export function WorkflowLibraryDetailView({
       />
     </div>
   );
-}
+};

@@ -35,7 +35,7 @@ function isDateRange(value: string): value is HistoryDateRange {
   return Object.hasOwn(DATE_RANGE_LABELS, value);
 }
 
-export function HistoryFilterBar({ c }: { c: HistoryListController }) {
+export const HistoryFilterBar = ({ c }: { c: HistoryListController }) => {
   const projectLabels = useMemo(() => {
     const labels: Record<string, string> = { all: "全部项目" };
     for (const project of c.projects) {
@@ -112,4 +112,4 @@ export function HistoryFilterBar({ c }: { c: HistoryListController }) {
       )}
     </div>
   );
-}
+};

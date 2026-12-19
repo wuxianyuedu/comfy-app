@@ -62,7 +62,7 @@ const FEEDBACK_SEVERITIES = ["阻塞", "一般", "轻微"] as const;
 const FEEDBACK_REPRODUCIBILITIES = ["必现", "偶尔", "只出现一次"] as const;
 
 /** 一枚单选组：标签 + 一排 chip（元信息四题共用这一份形态）。 */
-function MetaChips({
+const MetaChips = ({
   label,
   options,
   selected,
@@ -72,7 +72,7 @@ function MetaChips({
   onSelect: (value: string) => void;
   options: ReadonlyArray<string>;
   selected: string;
-}) {
+}) => {
   return (
     <div aria-label={label} className="flex flex-wrap gap-1.5" role="radiogroup">
       {options.map((option) => (
@@ -89,19 +89,19 @@ function MetaChips({
       ))}
     </div>
   );
-}
+};
 
 /** 第一题的组标题（其余三题共用）。 */
-function MetaGroup({ children, label }: { children: ReactNode; label: string }) {
+const MetaGroup = ({ children, label }: { children: ReactNode; label: string }) => {
   return (
     <div className="flex flex-col gap-1.5">
       <p className="text-ink-strong text-xs font-medium">{label}</p>
       {children}
     </div>
   );
-}
+};
 
-export function FeedbackDialog({ controller: c, onClose, open }: FeedbackDialogProps) {
+export const FeedbackDialog = ({ controller: c, onClose, open }: FeedbackDialogProps) => {
   const picker = useFilePicker({
     accept: "image/png,image/jpeg,image/webp,image/gif",
     onPick: (file) => {
@@ -429,4 +429,4 @@ export function FeedbackDialog({ controller: c, onClose, open }: FeedbackDialogP
       </DialogContent>
     </Dialog>
   );
-}
+};

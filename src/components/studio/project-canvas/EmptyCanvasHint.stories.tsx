@@ -19,13 +19,13 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-function CanvasShell({ children }: { children: React.ReactNode }) {
+const CanvasShell = ({ children }: { children: React.ReactNode }) => {
   return (
     <div className="bg-canvas-deep border-border-strong relative h-72 w-xl overflow-hidden rounded-xl border">
       {children}
     </div>
   );
-}
+};
 
 /** 水合中：加载卡。 */
 export const Loading: Story = {

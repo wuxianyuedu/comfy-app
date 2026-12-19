@@ -11,13 +11,13 @@ import { ShellFullPage } from "~/components/studio/ShellFullPage";
  * （ISSUE #1794）。套 `ShellFullPage` 自带精简标题行；`WindowTitleBar` 内部自带
  * `TooltipProvider`，没有根布局 Provider 也能悬停出提示。 */
 
-export default function GlobalError({
+const GlobalError = ({
   error,
   reset,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
-}) {
+}) => {
   useEffect(() => {
     console.error(error);
   }, [error]);
@@ -58,4 +58,5 @@ export default function GlobalError({
       </body>
     </html>
   );
-}
+};
+export default GlobalError;

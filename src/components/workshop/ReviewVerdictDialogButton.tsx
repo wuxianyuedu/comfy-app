@@ -24,13 +24,13 @@ import { fixed } from "~/lib/number-format";
 import { reviewScoreMean, type ReviewVerdict } from "~/lib/production/review-types";
 
 /** 一条判定里的维度分数条：key 有注入的人读名用名，没有（模型自造维度）就原样展示。 */
-function ScoreBars({
+const ScoreBars = ({
   verdict,
   labels,
 }: {
   labels: ReadonlyMap<string, string>;
   verdict: ReviewVerdict;
-}) {
+}) => {
   if (!verdict.scores) {
     return null;
   }
@@ -63,10 +63,10 @@ function ScoreBars({
       ))}
     </div>
   );
-}
+};
 
 /** 轮次曲线（均分 / 过·不过），只有多于一轮才值得展示。 */
-function HistoryCurve({ history }: { history: Array<ReviewVerdict> }) {
+const HistoryCurve = ({ history }: { history: Array<ReviewVerdict> }) => {
   if (history.length <= 1) {
     return null;
   }
@@ -83,7 +83,7 @@ function HistoryCurve({ history }: { history: Array<ReviewVerdict> }) {
         .join(" → ")}
     </div>
   );
-}
+};
 
 /** 评审弹窗骨架消费的判定面与动作（由各壳的 hook 装配）。 */
 export type ReviewVerdictController = {
@@ -116,7 +116,7 @@ export type ReviewVerdictDialogButtonProps = {
 
 const EMPTY_LABELS: ReadonlyMap<string, string> = new Map();
 
-export function ReviewVerdictDialogButton({
+export const ReviewVerdictDialogButton = ({
   label,
   title,
   description,
@@ -124,7 +124,7 @@ export function ReviewVerdictDialogButton({
   controller,
   dimensionLabels = EMPTY_LABELS,
   footerExtra,
-}: ReviewVerdictDialogButtonProps) {
+}: ReviewVerdictDialogButtonProps) => {
   const [open, setOpen] = useState(false);
   const { verdict, history, busy, error } = controller;
   /* `controller` 由各壳的 hook 装配（逐渲染新对象）⇒ 只把 `review` 收进最新值 ref：
@@ -244,4 +244,4 @@ export function ReviewVerdictDialogButton({
       </Dialog>
     </>
   );
-}
+};

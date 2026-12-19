@@ -39,7 +39,7 @@ export type WorkflowIoPreviewPanelProps = {
   workflowIO: Record<string, WorkflowIOParam>;
 };
 
-export function WorkflowIoPreviewPanel({
+export const WorkflowIoPreviewPanel = ({
   workflowIO,
   detailIOMap,
   modes,
@@ -47,7 +47,7 @@ export function WorkflowIoPreviewPanel({
   onModesChange,
   onClose,
   onFocusNode,
-}: WorkflowIoPreviewPanelProps) {
+}: WorkflowIoPreviewPanelProps) => {
   /* useIOEditApi 内部调 useContext，只能在组件顶层调用（Hook 套 Hook 会被
    * React 19 拦下）。context 持有的 StoreApi 按编辑器实例稳定。 */
   const ioApi = useIOEditApi();
@@ -345,4 +345,4 @@ export function WorkflowIoPreviewPanel({
       {/* p71-allow:end */}
     </div>
   );
-}
+};

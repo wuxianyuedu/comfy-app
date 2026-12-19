@@ -60,13 +60,13 @@ const DESCRIPTION_PLACEHOLDER: Record<StyleDirection, string> = {
   写实: "例：短发，棕色眼睛，脸上有雀斑；工装夹克；性格沉稳；擅长机械维修……",
 };
 
-export function CharacterEditDialog({
+export const CharacterEditDialog = ({
   initial = null,
   onClose,
   onSubmit,
   open,
   pending,
-}: CharacterEditDialogProps) {
+}: CharacterEditDialogProps) => {
   const [name, setName] = useState(initial?.name ?? "");
   const [archetype, setArchetype] = useState(initial?.archetype ?? "");
   const [gender, setGender] = useState(initial?.gender ?? GENDER_OPTIONS[0]);
@@ -227,4 +227,4 @@ export function CharacterEditDialog({
       )}
     </CharacterDialogShell>
   );
-}
+};

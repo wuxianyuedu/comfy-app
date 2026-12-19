@@ -23,7 +23,7 @@ export default meta;
 type Story = StoryObj<typeof ProjectCanvasHarness>;
 
 /** 适配件：备好真项目，再把画布整屏摆出来。 */
-function ProjectCanvasHarness({ sceneName }: { sceneName: ProjectSceneName }) {
+const ProjectCanvasHarness = ({ sceneName }: { sceneName: ProjectSceneName }) => {
   /* 备好之后画布自己会从 canvas-store 读回同一批（真读，不是 props 传）。 */
   useSeededProjects({ primary: projectScene(sceneName), extraNames: [] });
   return (
@@ -31,7 +31,7 @@ function ProjectCanvasHarness({ sceneName }: { sceneName: ProjectSceneName }) {
       <ProjectCanvas />
     </div>
   );
-}
+};
 
 /** 空项目：真画布 + 空态引导卡（新建项目之后最常落在的状态）。 */
 export const EmptyProject: Story = {

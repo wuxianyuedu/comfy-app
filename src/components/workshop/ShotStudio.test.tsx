@@ -145,7 +145,7 @@ type RenderOptions = {
 type ShotsSetter = (value: SetStateAction<Array<Shot>>) => void;
 
 /** 受控壳：模型选择在测试里真实可交互（点模式 / 换模型会写回 state）。 */
-function Harness({
+const Harness = ({
   initialSelection,
   shots,
   onNotice,
@@ -157,7 +157,7 @@ function Harness({
   onNotice: (m: string) => void;
   onShotsChange: ShotsSetter;
   shots: Array<Shot>;
-}) {
+}) => {
   const [selection, setSelection] = React.useState<ModelSelection>(initialSelection);
   return (
     <ShotStudio
@@ -176,7 +176,7 @@ function Harness({
       styles={[]}
     />
   );
-}
+};
 
 function renderStudio(options: RenderOptions = {}) {
   const onShotsChange = vi.fn<ShotsSetter>();

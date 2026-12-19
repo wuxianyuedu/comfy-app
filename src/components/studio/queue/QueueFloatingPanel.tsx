@@ -52,7 +52,7 @@ function buttonState(view: ComfyQueueView): ButtonState {
   return { label: "空闲", tone: "idle" };
 }
 
-function DetailLines({ view }: { view: ComfyQueueView }) {
+const DetailLines = ({ view }: { view: ComfyQueueView }) => {
   const notice = comfyQueueNotice(view);
   const waiting = view.queued + view.comfy.pending;
   const lines =
@@ -92,13 +92,13 @@ function DetailLines({ view }: { view: ComfyQueueView }) {
       </div>
     </div>
   );
-}
+};
 
 function cpuText(cpuPct: number | null): string {
   return cpuPct === null ? displayValue(null) : `${String(cpuPct)}%`;
 }
 
-function ResourceLines({ resources }: { resources: ComfyStatusViewModel }) {
+const ResourceLines = ({ resources }: { resources: ComfyStatusViewModel }) => {
   const metrics = selectVisibleResourceMetrics(resources);
   return (
     <div className="border-border-subtle flex flex-col gap-2 border-t pt-3">
@@ -125,9 +125,9 @@ function ResourceLines({ resources }: { resources: ComfyStatusViewModel }) {
       )}
     </div>
   );
-}
+};
 
-export function QueueFloatingPanel() {
+export const QueueFloatingPanel = () => {
   const activeTabId = useShellTabs((s) => s.activeTabId);
   const view = useComfyQueue();
   const resources = useComfyReadiness();
@@ -194,4 +194,4 @@ export function QueueFloatingPanel() {
       </div>
     </Hint>
   );
-}
+};

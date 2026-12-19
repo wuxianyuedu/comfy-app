@@ -5,15 +5,15 @@ import { PreviewCard as PreviewCardPrimitive } from "@base-ui/react/preview-card
 import { cn } from "~/lib/utils";
 import { useOverlayBoundary } from "~/components/ui/use-overlay-boundary";
 
-function HoverCard({ ...props }: PreviewCardPrimitive.Root.Props) {
+const HoverCard = ({ ...props }: PreviewCardPrimitive.Root.Props) => {
   return <PreviewCardPrimitive.Root data-slot="hover-card" {...props} />;
-}
+};
 
-function HoverCardTrigger({ ...props }: PreviewCardPrimitive.Trigger.Props) {
+const HoverCardTrigger = ({ ...props }: PreviewCardPrimitive.Trigger.Props) => {
   return <PreviewCardPrimitive.Trigger data-slot="hover-card-trigger" {...props} />;
-}
+};
 
-function HoverCardContent({
+const HoverCardContent = ({
   className,
   side = "bottom",
   sideOffset = 4,
@@ -21,7 +21,7 @@ function HoverCardContent({
   alignOffset = 4,
   ...props
 }: PreviewCardPrimitive.Popup.Props &
-  Pick<PreviewCardPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">) {
+  Pick<PreviewCardPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">) => {
   /* 浮层可用区域：视口减去应用级标题行（壳态）—— 见 `useOverlayBoundary`。 */
   const boundary = useOverlayBoundary();
   return (
@@ -45,6 +45,6 @@ function HoverCardContent({
       </PreviewCardPrimitive.Positioner>
     </PreviewCardPrimitive.Portal>
   );
-}
+};
 
 export { HoverCard, HoverCardTrigger, HoverCardContent };

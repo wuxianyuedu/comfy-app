@@ -354,7 +354,7 @@ export function canvasSceneArgType() {
  * 「钉住某个缩放的语义档」（细网格淡出、放大档的像素尺度）**不能**传 `fit` ——
  * 那些档要看的就是那个缩放，不是「内容装得下」。
  */
-export function StorybookFlowCanvas({
+export const StorybookFlowCanvas = ({
   scene,
   nodeTypes,
   fit = false,
@@ -379,7 +379,7 @@ export function StorybookFlowCanvas({
    */
   nodeTypes?: NodeTypes;
   scene: CanvasScene;
-}) {
+}) => {
   return (
     <div className={`${CANVAS_FRAME_CLASS} bg-canvas relative`}>
       <ReactFlowProvider>
@@ -425,4 +425,4 @@ export function StorybookFlowCanvas({
       </ReactFlowProvider>
     </div>
   );
-}
+};

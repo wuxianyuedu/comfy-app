@@ -16,7 +16,7 @@ import { Field } from "./QueueMonitorParts";
  * 富卡自己的三格读数里：每秒只重渲染这三格，列表不动。
  * 定时器走 useInterval（规范 16：视图不自写 setInterval）。
  */
-export function RunningTiming({
+export const RunningTiming = ({
   progressPct,
   progressValue,
   startedAt,
@@ -26,7 +26,7 @@ export function RunningTiming({
   progressValue: number | null;
   startedAt: number;
   stepsText: string;
-}) {
+}) => {
   const [elapsedMs, setElapsedMs] = useState(() => Math.max(0, Date.now() - startedAt));
   useInterval(
     () => {
@@ -43,4 +43,4 @@ export function RunningTiming({
       <Field label="速度">{displayValue(formatSampleRateText(progressValue, elapsedMs))}</Field>
     </>
   );
-}
+};

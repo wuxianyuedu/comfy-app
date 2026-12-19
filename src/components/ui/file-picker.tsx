@@ -57,7 +57,7 @@ export function useFilePicker({ onPick, accept, multiple, inputProps }: FilePick
  * 基础组件形态：持有隐藏 input，把 `open` 通过 `handleRef` 暴露出去。
  * 视图层一般用 `useFilePicker`（已封好 ref 转发），本组件是它的实现细节。
  */
-export function FilePicker({
+export const FilePicker = ({
   onPick,
   accept,
   multiple,
@@ -65,7 +65,7 @@ export function FilePicker({
   handleRef,
 }: FilePickerProps & {
   handleRef?: React.RefObject<FilePickerHandle | null>;
-}) {
+}) => {
   const inputRef = React.useRef<HTMLInputElement>(null);
 
   const open = React.useCallback(() => {
@@ -104,11 +104,11 @@ export function FilePicker({
       {...inputProps}
     />
   );
-}
+};
 
 /** 声明式「按钮 + 隐藏 input」二合一。适合「按钮就是唯一入口」的落点：调用方只给 `onPick` 与按钮外观，不需要自己拿 ref、也不需要记得把 input 放进 JSX。 */
 
-export function FilePickerButton({
+export const FilePickerButton = ({
   onPick,
   accept,
   multiple,
@@ -118,7 +118,7 @@ export function FilePickerButton({
 }: FilePickerProps &
   OmitOwnProps<React.ComponentProps<typeof Button>, "children" | "onClick"> & {
     children: React.ReactNode;
-  }) {
+  }) => {
   const handleRef = React.useRef<FilePickerHandle | null>(null);
 
   return (
@@ -135,4 +135,4 @@ export function FilePickerButton({
       />
     </>
   );
-}
+};

@@ -31,7 +31,7 @@ function setShellForm(on: boolean) {
 }
 
 /** 真实装配里消费插槽的是 `AppShell` 的 `SidebarInset`，这里用一层薄宿主扮它。 */
-function TitleBarHost({ children }: { children: ReactNode }) {
+const TitleBarHost = ({ children }: { children: ReactNode }) => {
   const slot = useTitleBarSlot();
   return (
     <>
@@ -39,7 +39,7 @@ function TitleBarHost({ children }: { children: ReactNode }) {
       {children}
     </>
   );
-}
+};
 
 /** 挂一棵空壳。 */
 function mountTabs() {

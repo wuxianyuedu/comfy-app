@@ -71,9 +71,9 @@ async function runHolder(holdMs: number): Promise<void> {
         resolve();
       }
     });
-    child.on("exit", (code) => {
-      if (code !== 0) {
-        reject(new Error(`holder exited ${code}`));
+    child.on("exit", (exitCode) => {
+      if (exitCode !== 0) {
+        reject(new Error(`holder exited ${exitCode}`));
       }
     });
   });
@@ -572,13 +572,13 @@ async function runOnce(
      * worker 的结论只有两种形状：恰好 `ok`，或 `fail:` 开头。**第一条**出现的结论行说了算
      * （`find` 取首个命中；两者都没有才回落退出码）—— 出口只会在 retry 成功时补一行 `ok`、
      * 在彻底失败时给 `fail:`，不会先 `ok` 再 `fail:`。 */
-    child.on("close", (code) => {
+    child.on("close", (exitCode) => {
       const lines = out
         .split("\n")
         .map((l) => l.trim())
         .filter((l) => l !== "");
       const conclusion = lines.find((l) => l === "ok" || l.startsWith("fail:"));
-      resolve(conclusion ?? `exit:${code}`);
+      resolve(conclusion ?? `exit:${exitCode}`);
     });
   });
 }

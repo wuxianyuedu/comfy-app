@@ -25,7 +25,7 @@ export function modeLabel(mode: string): string {
  * id 是 `text-2xs` 且 `font-mono` —— 它**不是给读的文案**，是给「代码 / 日志 /
  * 配置里对得上」的记号，所以允许比正文小一档。中文名本身必须落在
  * `text-xs`(12px) 及以上，此前这里整条是 10px。 */
-export function FieldLabelRow({ label, id }: { id?: string; label: string }) {
+export const FieldLabelRow = ({ label, id }: { id?: string; label: string }) => {
   return (
     <span className="text-ink/80 text-xs font-medium">
       {label}
@@ -34,13 +34,13 @@ export function FieldLabelRow({ label, id }: { id?: string; label: string }) {
       )}
     </span>
   );
-}
+};
 
 /** 输入映射的一行：统一输入类型 → 请求体字段名。
  *
  * 三格 + 一枚删除按钮。此前它是一行里塞 SelectMenu / 箭头 / input / ✕ 四件，
  * 且全部 10–11px；现在每一格按自己的角色取档（下拉与输入框 12px，箭头弱化）。 */
-export function InputMappingRow({
+export const InputMappingRow = ({
   mode,
   row,
   index,
@@ -54,7 +54,7 @@ export function InputMappingRow({
   onChange: (next: { field: string; type: WorkshopInputType }) => void;
   onRemove: () => void;
   row: { field: string; type: WorkshopInputType };
-}) {
+}) => {
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-2">
@@ -107,7 +107,7 @@ export function InputMappingRow({
       )}
     </div>
   );
-}
+};
 
 export type ConstantKind = "string" | "number" | "boolean" | "null" | "json";
 
@@ -213,7 +213,7 @@ export function hasConstantErrors(adapter: RemoteModeAdapter): boolean {
 }
 
 /** 固定值的一行（#3590/#5765）：请求体字段名 → 每次请求原样带上的值。 */
-export function ConstantRow({
+export const ConstantRow = ({
   mode,
   row,
   index,
@@ -227,7 +227,7 @@ export function ConstantRow({
   onChange: (next: { field: string; value: AdapterConstantValue }) => void;
   onRemove: () => void;
   row: { field: string; value: AdapterConstantValue };
-}) {
+}) => {
   const kind = constantKindOf(row.value);
   return (
     <div className="flex flex-col gap-1">
@@ -314,7 +314,7 @@ export function ConstantRow({
       )}
     </div>
   );
-}
+};
 
 export type InputRowError = { field?: string; type?: string };
 

@@ -92,10 +92,6 @@ function formatStepTime(ts: string): string {
   return formatClock(d);
 }
 
-export function RunControlBar({ embedded = false }: { embedded?: boolean }) {
-  return <RunControlBarView c={useAgentRun()} embedded={embedded} />;
-}
-
 /**
  * 纯展示部分（单独导出便于按状态直接单测，不必跑真实 hook）。
  *
@@ -103,13 +99,13 @@ export function RunControlBar({ embedded = false }: { embedded?: boolean }) {
  * `border-b` / 背景 / 内距与「AI 自主成片」标题，只留状态与操作，避免第三层容器
  * 与双标题。工坊仍走默认档（它是顶在阶段轨上方的横条）。
  */
-export function RunControlBarView({
+export const RunControlBarView = ({
   c,
   embedded = false,
 }: {
   c: AgentRunController;
   embedded?: boolean;
-}) {
+}) => {
   if (!c.projectId) {
     return null;
   }
@@ -324,4 +320,8 @@ export function RunControlBarView({
       {c.error ? <p className="text-destructive text-xs">{c.error}</p> : null}
     </div>
   );
-}
+};
+
+export const RunControlBar = ({ embedded = false }: { embedded?: boolean }) => {
+  return <RunControlBarView c={useAgentRun()} embedded={embedded} />;
+};

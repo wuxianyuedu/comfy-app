@@ -86,7 +86,7 @@ afterAll(() => {
 });
 
 /* ---------- 本地 harness：消费 trpc.tag.list / .add（新集成：options 工厂） ---------- */
-function TagDemo() {
+const TagDemo = () => {
   const trpc = useLocalTRPC();
   const queryClient = useQueryClient();
   const client = useLocalClient();
@@ -128,7 +128,7 @@ function TagDemo() {
       {err !== null && err !== "" && <div data-testid="adderr">{err}</div>}
     </div>
   );
-}
+};
 
 describe("前端集成层 · MSW 数据态流转自检", () => {
   it("1. loading→data：先出 loading，回包后渲染数据", async () => {

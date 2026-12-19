@@ -14,7 +14,7 @@ const STATE_CLASS: Record<StatusDotState, string> = {
   idle: "bg-ink-fainter",
 };
 
-export function StatusDot({
+export const StatusDot = ({
   state,
   sizeClass = "size-2",
   pulse = false,
@@ -27,7 +27,7 @@ export function StatusDot({
   sizeClass?: string;
   /** 状态语义（见组件注释的对照表）。 */
   state: StatusDotState;
-}) {
+}) => {
   return (
     <span
       aria-hidden
@@ -41,4 +41,4 @@ export function StatusDot({
       data-slot="status-dot"
     />
   );
-}
+};

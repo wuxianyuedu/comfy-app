@@ -19,7 +19,7 @@ import { cn } from "~/lib/utils";
  *  组变体是「任一祖先命中」，不吃独立组名会让悬停串到别的行（ISSUE #4812）。 */
 export type SidebarRowCloseGroup = "menu-item" | "row";
 
-export function SidebarRowClose({
+export const SidebarRowClose = ({
   className,
   group = "menu-item",
   label,
@@ -29,7 +29,7 @@ export function SidebarRowClose({
   group?: SidebarRowCloseGroup;
   label: string;
   onClose: () => void;
-}) {
+}) => {
   /* 悬停组类名必须写字面量（Tailwind 按字面扫描，动态拼串不会被编译进去）。
    *
    * **只认本行**（ISSUE #6753）：`group-hover/menu-item` 是行级组，指针落在行上才成立。
@@ -88,4 +88,4 @@ export function SidebarRowClose({
       <X data-icon="inline-start" size={12} />
     </Button>
   );
-}
+};

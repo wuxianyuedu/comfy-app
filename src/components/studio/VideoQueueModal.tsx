@@ -61,12 +61,12 @@ export type VideoQueueModalProps = {
   open: boolean;
 };
 
-export function VideoQueueModal({
+export const VideoQueueModal = ({
   open,
   onClose,
   onOpenCreateVideo,
   onOpenTask,
-}: VideoQueueModalProps) {
+}: VideoQueueModalProps) => {
   const [tasks, setTasks] = useState<Array<VideoTask>>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -309,4 +309,4 @@ export function VideoQueueModal({
       </DialogContent>
     </Dialog>
   );
-}
+};

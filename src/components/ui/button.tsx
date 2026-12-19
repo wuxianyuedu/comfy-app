@@ -75,12 +75,12 @@ const buttonVariants = cva(
   },
 );
 
-function Button({
+const Button = ({
   className,
   variant = "default",
   size = "default",
   ...props
-}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
+}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) => {
   return (
     <ButtonPrimitive
       className={cn(buttonVariants({ variant, size, className }))}
@@ -88,7 +88,7 @@ function Button({
       {...props}
     />
   );
-}
+};
 
 type ButtonLinkProps = ComponentProps<typeof Link> & VariantProps<typeof buttonVariants>;
 
@@ -96,16 +96,16 @@ type ButtonLinkProps = ComponentProps<typeof Link> & VariantProps<typeof buttonV
  * ButtonLink — 渲染为 next/link 的按钮（shadcn base-ui Button 无 asChild，
  * 故单独封装）。与 Button 共用 variant/size。
  */
-function ButtonLink({
+const ButtonLink = ({
   className,
   variant = "default",
   size = "default",
   href,
   ...props
-}: ButtonLinkProps) {
+}: ButtonLinkProps) => {
   return (
     <Link className={cn(buttonVariants({ variant, size, className }))} href={href} {...props} />
   );
-}
+};
 
 export { Button, ButtonLink, buttonVariants };

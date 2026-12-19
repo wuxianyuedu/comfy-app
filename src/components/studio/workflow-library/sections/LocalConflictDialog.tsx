@@ -52,14 +52,47 @@ export type LocalConflictDialogProps = {
   open: boolean;
 };
 
-export function LocalConflictDialog({
+const DiffTable = ({ entries }: { entries: Array<WorkflowDiffEntry> }) => {
+  return (
+    <Table className="text-xs">
+      <TableHeader>
+        <TableRow className="text-ink-muted text-left">
+          <TableHead className="py-1 pr-2">分类</TableHead>
+          <TableHead className="py-1 pr-2">变更</TableHead>
+          <TableHead className="py-1 pr-2">位置</TableHead>
+          <TableHead className="py-1 pr-2">本地</TableHead>
+          <TableHead className="py-1">转本地来源</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {entries.map((entry, index) => (
+          <TableRow className="align-top" key={`${entry.category}-${entry.key}-${index}`}>
+            <TableCell className="py-1 pr-2 whitespace-nowrap">
+              {categoryLabel(entry.category)}
+            </TableCell>
+            <TableCell className="py-1 pr-2 whitespace-nowrap">{entry.change}</TableCell>
+            <TableCell className="py-1 pr-2 break-all">{entry.key}</TableCell>
+            <TableCell className="text-ink-muted py-1 pr-2 break-all">
+              {displayValue(entry.left)}
+            </TableCell>
+            <TableCell className="text-ink-muted py-1 break-all">
+              {displayValue(entry.right)}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+};
+
+export const LocalConflictDialog = ({
   conflicts,
   name,
   onCancel,
   onOverwrite,
   onRename,
   open,
-}: LocalConflictDialogProps) {
+}: LocalConflictDialogProps) => {
   return (
     <Dialog
       onOpenChange={(next) => {
@@ -137,37 +170,4 @@ export function LocalConflictDialog({
       </DialogContent>
     </Dialog>
   );
-}
-
-function DiffTable({ entries }: { entries: Array<WorkflowDiffEntry> }) {
-  return (
-    <Table className="text-xs">
-      <TableHeader>
-        <TableRow className="text-ink-muted text-left">
-          <TableHead className="py-1 pr-2">分类</TableHead>
-          <TableHead className="py-1 pr-2">变更</TableHead>
-          <TableHead className="py-1 pr-2">位置</TableHead>
-          <TableHead className="py-1 pr-2">本地</TableHead>
-          <TableHead className="py-1">转本地来源</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {entries.map((entry, index) => (
-          <TableRow className="align-top" key={`${entry.category}-${entry.key}-${index}`}>
-            <TableCell className="py-1 pr-2 whitespace-nowrap">
-              {categoryLabel(entry.category)}
-            </TableCell>
-            <TableCell className="py-1 pr-2 whitespace-nowrap">{entry.change}</TableCell>
-            <TableCell className="py-1 pr-2 break-all">{entry.key}</TableCell>
-            <TableCell className="text-ink-muted py-1 pr-2 break-all">
-              {displayValue(entry.left)}
-            </TableCell>
-            <TableCell className="text-ink-muted py-1 break-all">
-              {displayValue(entry.right)}
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
-  );
-}
+};

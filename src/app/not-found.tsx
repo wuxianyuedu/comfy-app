@@ -4,7 +4,7 @@ import { ShellFullPage } from "~/components/studio/ShellFullPage";
 /* 与 `app/error.tsx` 同一个形态：整屏页面一旦显示，`ShellTabs`（含右上角
    窗口按钮）就整个卸载 —— 所以套 `ShellFullPage` 自带精简标题行，
    而不是让出一条不存在的标题行（ISSUE #1794 的第二次修正，见那个文件）。 */
-export default function NotFound() {
+const NotFound = () => {
   return (
     <ShellFullPage>
       <div className="bg-bg flex min-h-full flex-col items-center justify-center gap-6 px-6 py-10 text-center">
@@ -22,4 +22,5 @@ export default function NotFound() {
       </div>
     </ShellFullPage>
   );
-}
+};
+export default NotFound;

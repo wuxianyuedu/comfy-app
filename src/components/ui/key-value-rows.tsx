@@ -45,7 +45,7 @@ function renderValue(item: KeyValueItem, mono: boolean): ReactNode {
   return mono ? <span className="font-mono">{text}</span> : text;
 }
 
-export function KeyValueRows({
+export const KeyValueRows = ({
   items,
   layout = "rows",
   columns = 2,
@@ -76,7 +76,7 @@ export function KeyValueRows({
   /** `rows`：隔行底色。 */
   striped?: boolean;
   valueClassName?: string;
-}) {
+}) => {
   if (items.length === 0) {
     return null;
   }
@@ -205,4 +205,4 @@ export function KeyValueRows({
       ))}
     </div>
   );
-}
+};

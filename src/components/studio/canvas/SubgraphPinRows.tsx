@@ -16,13 +16,13 @@ type SubgraphPinRowsProps = {
   outputs: Array<{ display: string; out: RawOutputMeta }>;
 };
 
-export function SubgraphPinRows({
+export const SubgraphPinRows = ({
   connInputs,
   outputs,
   io,
   nodeId,
   hostNodeId,
-}: SubgraphPinRowsProps) {
+}: SubgraphPinRowsProps) => {
   /* 顶部 PINS 行：每个声明的输入端口与每个输出端口各占一行，
    *  左右拉链式成对、行高 22px（与普通 WorkflowNode 相同）。 */
   const pinRows = Math.max(connInputs.length, outputs.length);
@@ -149,4 +149,4 @@ export function SubgraphPinRows({
       })}
     </div>
   );
-}
+};

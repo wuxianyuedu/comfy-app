@@ -23,14 +23,14 @@ export type ModelTestSizeFieldProps = {
   values: ModelTestValues;
 };
 
-export function ModelTestSizeField({
+export const ModelTestSizeField = ({
   disabled,
   mode,
   onPatchValues,
   referenceImageSrc,
   sizeFromReference = false,
   values,
-}: ModelTestSizeFieldProps) {
+}: ModelTestSizeFieldProps) => {
   const scene = sceneFromMode(mode);
   const [dimsBySrc, setDimsBySrc] = useState<Record<string, { height: number; width: number }>>({});
   const dims = referenceImageSrc === undefined ? null : (dimsBySrc[referenceImageSrc] ?? null);
@@ -76,4 +76,4 @@ export function ModelTestSizeField({
       />
     </div>
   );
-}
+};

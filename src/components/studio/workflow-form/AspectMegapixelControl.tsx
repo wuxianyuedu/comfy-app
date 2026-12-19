@@ -123,7 +123,7 @@ function buildMultipleOptions(input: {
   return parsed.map((n) => ({ value: n, label: String(n) }));
 }
 
-export function AspectMegapixelControl({
+export const AspectMegapixelControl = ({
   group,
   values,
   setMany,
@@ -143,7 +143,7 @@ export function AspectMegapixelControl({
   setMany: (patch: Record<string, unknown>) => void;
   values: Record<string, unknown>;
   visibilityMode?: string | null;
-}) {
+}) => {
   const { aspect, megapixels, multiple } = group;
 
   const scene = sceneFromMode(mode);
@@ -470,4 +470,4 @@ export function AspectMegapixelControl({
       )}
     </div>
   );
-}
+};

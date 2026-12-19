@@ -33,17 +33,17 @@ function dragHandlersOf(handlers: DynamicWorkflowFormController["dragHandlers"])
  *  `fileInputProps` 渲染成 `<FilePicker>`，测试必须真的渲染它（renderHook 不渲染
  *  返回的 props 对应的节点）：这里把 controller 与 FilePicker 一起渲染，再从真实
  *  DOM 派发 change，顺带覆盖「选完复位 value」。 */
-function renderFormWithPicker(props: DynamicWorkflowFormProps) {
+const renderFormWithPicker = (props: DynamicWorkflowFormProps) => {
   /* 本文件是 `.ts`（无 JSX），用 createElement 手搭一个「渲染 controller +
    * 它的 FilePicker」的探针组件：`renderHook` 只挂 hook 不挂隐藏 input，
    *  而上传入口现在是真实 DOM 里的 `<input type=file>`。 */
   let captured: DynamicWorkflowFormController | null = null;
-  function Probe(p: DynamicWorkflowFormProps) {
+  const Probe = (p: DynamicWorkflowFormProps) => {
     const controller = useDynamicWorkflowForm(p);
     // oxlint-disable-next-line react/globals -- 测试探针：把渲染期拿到的 controller / setter 挂到模块作用域，供用例在 act() 外调动作；这里没有生产渲染（React Compiler 不参与），生产代码同类写法应改用 ref
     captured = controller;
     return createElement(FilePicker, controller.fileInputProps);
-  }
+  };
   const rendered = render(createElement(Probe, props));
   return {
     result: {
@@ -53,7 +53,7 @@ function renderFormWithPicker(props: DynamicWorkflowFormProps) {
     },
     rendered,
   };
-}
+};
 
 function pickPickerFile(file: File) {
   const input = document.querySelector<HTMLInputElement>('input[type="file"]');

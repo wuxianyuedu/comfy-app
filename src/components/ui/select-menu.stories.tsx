@@ -30,14 +30,14 @@ const comboArgs = {
 } satisfies React.ComponentProps<typeof SelectMenu>;
 
 /** 演示组件：受控值单独持一份（story 的 args 里 onChange 是占位）。 */
-function ReferenceLoaderWidgetComboDemo() {
+const ReferenceLoaderWidgetComboDemo = () => {
   const [value, setValue] = useState(comboArgs.value);
   return (
     <div className="w-64 p-4">
       <SelectMenu {...comboArgs} onChange={setValue} value={value} />
     </div>
   );
-}
+};
 
 const meta = {
   title: "UI/SelectMenu",

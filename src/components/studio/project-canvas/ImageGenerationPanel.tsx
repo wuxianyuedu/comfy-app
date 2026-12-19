@@ -156,7 +156,7 @@ const EMPTY_WORKFLOWS: Array<{
   taskType?: string | null;
 }> = [];
 
-export function ImageGenerationPanel({
+export const ImageGenerationPanel = ({
   kind,
   d,
   patch,
@@ -169,7 +169,7 @@ export function ImageGenerationPanel({
   setWfModes,
   onGenerate,
   onReplaceResult,
-}: ImageGenerationPanelProps) {
+}: ImageGenerationPanelProps) => {
   /* 执行步骤日志迁移到独立 GlobalStepLogPanel。
    * 本组件只负责生成交互；生成开始（d.taskId 就绪）时通过 setActiveTaskId()
    * 把当前任务交给全局面板，由其统一订阅 SSE、展示日志与结构化校验错误。 */
@@ -482,4 +482,4 @@ export function ImageGenerationPanel({
       )}
     </div>
   );
-}
+};

@@ -21,7 +21,7 @@ const EMPTY_SAVED: { failed: boolean; savedPath: string | null } = {
  * （桌面壳里浏览器下载不保证落盘）。与 `SaveExportButton` 不可互换：那个存面板当前筛选的行，
  * 这个带走诊断整份现场（`run.json`、崩溃残留、comfyui 原始回执），点一下把路径发过来即可（ISSUE #1326）。
  */
-export function DiagnosticsButton() {
+export const DiagnosticsButton = () => {
   const saveDiagnostics = useLogPanel((state) => state.saveDiagnostics);
   /* 与 `SaveExportButton` 同款：成功回执与失败标记必须**同生共死**，两个独立
    * 定时器在时长一改就会漂移，留下自相矛盾的画面（见 `useFlashLatch`）。 */
@@ -64,4 +64,4 @@ export function DiagnosticsButton() {
       {failed && <span className="text-danger-strong text-2xs">打包失败</span>}
     </span>
   );
-}
+};

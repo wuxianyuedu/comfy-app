@@ -14,7 +14,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 
 /** 用小矩形直观呈现宽高比。 */
-export function RatioIcon({ ratio, className = "" }: { className?: string; ratio: number }) {
+export const RatioIcon = ({ ratio, className = "" }: { className?: string; ratio: number }) => {
   const MAX = 18;
   const width = ratio >= 1 ? MAX : Math.max(4, Math.round(MAX * ratio));
   const height = ratio >= 1 ? Math.max(4, Math.round(MAX / ratio)) : MAX;
@@ -25,7 +25,7 @@ export function RatioIcon({ ratio, className = "" }: { className?: string; ratio
       style={{ width: `${width}px`, height: `${height}px` }}
     />
   );
-}
+};
 
 /** 把 "16:9 横屏" 裁成 "16:9" 短标签，供紧凑触发器与 chip 使用。 */
 export function shortRatioLabel(label: string): string {
@@ -73,13 +73,7 @@ const ITEM_CLASS =
 /* 把内部的分组渲染器拆出来，让（可能较重的）子分组归并只在输入真正变化时重跑。
  *  此前的内联 `.map` 会在 CreatePanel 每敲一次键时重建 Map 与数组；
  *  叠加 `onChange` 回调每次重建，切换预设会感到发黏。 */
-const Section = React.memo(function Section({
-  section,
-  first,
-}: {
-  first: boolean;
-  section: SegmentSection;
-}) {
+const Section = React.memo(({ section, first }: { first: boolean; section: SegmentSection }) => {
   const grouped = useMemo(() => {
     const hasSubgroups = section.options.some(
       (option) => option.subgroup !== undefined && option.subgroup !== "",
@@ -148,8 +142,9 @@ const Section = React.memo(function Section({
     </div>
   );
 });
+Section.displayName = "Section";
 
-export function MultiSegmentPopover({
+export const MultiSegmentPopover = ({
   triggerContent,
   sections,
   align = "left",
@@ -168,7 +163,7 @@ export function MultiSegmentPopover({
   footer?: React.ReactNode;
   sections: Array<SegmentSection>;
   triggerContent: React.ReactNode;
-}) {
+}) => {
   const hasFooter = Boolean(footer);
   return (
     <Popover>
@@ -204,4 +199,4 @@ export function MultiSegmentPopover({
       </PopoverContent>
     </Popover>
   );
-}
+};

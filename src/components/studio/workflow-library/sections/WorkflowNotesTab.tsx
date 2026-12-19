@@ -16,7 +16,7 @@ type WorkflowNotesTabProps = {
 };
 
 /** 页签级空态：与「参考图装载」等轻页签同款形态。 */
-function TabEmpty() {
+const TabEmpty = () => {
   return (
     <div className="text-ink-fainter flex min-h-0 flex-1 flex-col items-center justify-center gap-3">
       <div className="border-border bg-subtle flex size-16 items-center justify-center rounded-2xl border">
@@ -28,9 +28,9 @@ function TabEmpty() {
       </p>
     </div>
   );
-}
+};
 
-export function WorkflowNotesTab({ notes }: WorkflowNotesTabProps) {
+export const WorkflowNotesTab = ({ notes }: WorkflowNotesTabProps) => {
   const { stateFor, translate } = useWorkflowNoteTranslation();
 
   if (notes.length === 0) {
@@ -114,4 +114,4 @@ export function WorkflowNotesTab({ notes }: WorkflowNotesTabProps) {
       </ul>
     </div>
   );
-}
+};

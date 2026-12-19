@@ -4,24 +4,10 @@ import { Disclosure } from "~/components/ui/disclosure";
 import { useExpansionSet } from "~/components/ui/expansion-set";
 import { TreeChildren } from "~/components/ui/tree-rows";
 
-/** `useExpansionSet` 是「一棵树的展开 / 收起状态」的唯一出口（规范 16 §16.2.4.17）。它是 hook、不是组件：树的渲染由调用处决定。三层分工：`ExpansionSet` 管哪些行折着（状态）、`Disclosure` 管一行怎么折（交互与 a11y）、`TreeRow` / `TreeChildren` 管层级关系怎么画（缩进与子行归属）。
- * 收口前 `NodesTab` 一棵树用了三份同形的 `Record<string, boolean>`（expandedParents / expandedNodeList / nodeExpanded），每份配一组自己写一遍的读写。
- * 出口把三件事分开表达：① `isExpanded(key)` —— 缺键 = 未表态 = 折叠；② `hasKey(key)` —— 键存不存在与「值是 false」是两件事，而「默认展开」那段抄了两遍的合并器判的是 `in`、不是 `!!map[key]`（用户手动收起过的目录，下一轮刷新后不该自己弹回来）；③ `seedDefaults(keys)` —— 「补默认」的唯一实现，`replace` 才是「整体重置」（两件事，别混）。
- * story 一律用 `Disclosure` 把 `open` / `onOpenChange` 接上 —— 这正是调用处的真实形态（状态在 hook、交互在 Disclosure）。 */
-const meta = {
-  title: "UI/ExpansionSet",
-  component: ExpansionDemo,
-  render: () => <ExpansionDemo />,
-} satisfies Meta<typeof ExpansionDemo>;
-
-export default meta;
-
-type Story = StoryObj<typeof meta>;
-
 /* SAFETY: 类型断言已复核 */
 const PATHS = ["style_pack", "style_pack/高光", "style_pack/锐化"] as const;
 
-function ExpansionDemo() {
+const ExpansionDemo = () => {
   /* 初始空表 = 全部未表态 = 全部折叠。 */
   const nodes = useExpansionSet();
   return (
@@ -78,21 +64,27 @@ function ExpansionDemo() {
       </p>
     </div>
   );
-}
+};
+
+/** `useExpansionSet` 是「一棵树的展开 / 收起状态」的唯一出口（规范 16 §16.2.4.17）。它是 hook、不是组件：树的渲染由调用处决定。三层分工：`ExpansionSet` 管哪些行折着（状态）、`Disclosure` 管一行怎么折（交互与 a11y）、`TreeRow` / `TreeChildren` 管层级关系怎么画（缩进与子行归属）。
+ * 收口前 `NodesTab` 一棵树用了三份同形的 `Record<string, boolean>`（expandedParents / expandedNodeList / nodeExpanded），每份配一组自己写一遍的读写。
+ * 出口把三件事分开表达：① `isExpanded(key)` —— 缺键 = 未表态 = 折叠；② `hasKey(key)` —— 键存不存在与「值是 false」是两件事，而「默认展开」那段抄了两遍的合并器判的是 `in`、不是 `!!map[key]`（用户手动收起过的目录，下一轮刷新后不该自己弹回来）；③ `seedDefaults(keys)` —— 「补默认」的唯一实现，`replace` 才是「整体重置」（两件事，别混）。
+ * story 一律用 `Disclosure` 把 `open` / `onOpenChange` 接上 —— 这正是调用处的真实形态（状态在 hook、交互在 Disclosure）。 */
+const meta = {
+  title: "UI/ExpansionSet",
+  component: ExpansionDemo,
+  render: () => <ExpansionDemo />,
+} satisfies Meta<typeof ExpansionDemo>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
 
 /** 默认档：`isExpanded` / `toggle` 接上 `Disclosure` 的两个 prop
  *  —— 状态与交互各归各的出口。 */
 export const Default: Story = {};
 
-/** `seedDefaults` vs `replace`：这是本件最值钱的一处区分。
- * - `seedDefaults(keys)`：只补缺的键（判 `in`）—— 用户收起过的目录不会被弹回来；
- * - `replace(map)`：整体替换（全展开 / 全收起 / 从持久化恢复）。
- * 现场：先手动收起 `style_pack`，再点 `seedDefaults` —— 它保持收起；换成 `replace({})` 之后它仍是收起（键还在）。 */
-export const SeedDefaultsVsReplace: Story = {
-  render: () => <SeedDemo />,
-};
-
-function SeedDemo() {
+const SeedDemo = () => {
   const nodes = useExpansionSet({ style_pack: false });
   return (
     <div className="flex w-120 flex-col gap-3">
@@ -125,16 +117,17 @@ function SeedDemo() {
       </p>
     </div>
   );
-}
-
-/** `hasKey` 与「值为 false」是两件事：这张表里 `{: 去掉 }` 与
- *  `{: false }` 对 `isExpanded` 是同一个答案，对 `hasKey` 不是 ——
- *  这正是上面那条「只补缺的键」能成立的原因。 */
-export const HasKeyVsValue: Story = {
-  render: () => <HasKeyDemo />,
 };
 
-function HasKeyDemo() {
+/** `seedDefaults` vs `replace`：这是本件最值钱的一处区分。
+ * - `seedDefaults(keys)`：只补缺的键（判 `in`）—— 用户收起过的目录不会被弹回来；
+ * - `replace(map)`：整体替换（全展开 / 全收起 / 从持久化恢复）。
+ * 现场：先手动收起 `style_pack`，再点 `seedDefaults` —— 它保持收起；换成 `replace({})` 之后它仍是收起（键还在）。 */
+export const SeedDefaultsVsReplace: Story = {
+  render: () => <SeedDemo />,
+};
+
+const HasKeyDemo = () => {
   const nodes = useExpansionSet({ a: true, b: false });
   return (
     <div className="flex w-120 flex-col gap-3">
@@ -151,4 +144,11 @@ function HasKeyDemo() {
       </ul>
     </div>
   );
-}
+};
+
+/** `hasKey` 与「值为 false」是两件事：这张表里 `{: 去掉 }` 与
+ *  `{: false }` 对 `isExpanded` 是同一个答案，对 `hasKey` 不是 ——
+ *  这正是上面那条「只补缺的键」能成立的原因。 */
+export const HasKeyVsValue: Story = {
+  render: () => <HasKeyDemo />,
+};

@@ -58,7 +58,7 @@ type Props = {
   workflowName: string;
 };
 
-export function WorkflowCanvasNodePreview({
+export const WorkflowCanvasNodePreview = ({
   workflowId,
   workflowName,
   taskType,
@@ -70,7 +70,7 @@ export function WorkflowCanvasNodePreview({
   onSeedModeChange,
   onPatchParamMap,
   viewMode: viewModeProp,
-}: Props) {
+}: Props) => {
   /* 视图模式归一：未指定按 "edit"（首个页签，见 Props 注释）。 */
   const viewMode = viewModeProp ?? "edit";
   /* 素材上传的可见出口：ComfyUI 未运行 / 正在启动 / 启动超时都落在这里。
@@ -434,4 +434,4 @@ export function WorkflowCanvasNodePreview({
       />
     </div>
   );
-}
+};

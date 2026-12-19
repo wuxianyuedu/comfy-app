@@ -20,7 +20,13 @@ type SubgraphWidgetRowProps = {
   nodeId: string;
 };
 
-export function SubgraphWidgetRow({ inp, label, io, nodeId, hostNodeId }: SubgraphWidgetRowProps) {
+export const SubgraphWidgetRow = ({
+  inp,
+  label,
+  io,
+  nodeId,
+  hostNodeId,
+}: SubgraphWidgetRowProps) => {
   const v: unknown = inp.widgetValue;
   /* COMBO 输入额外携带自己的候选清单（由导入管线盖章；
    *  不属于共享的 RawInputMeta 契约）—— 运行时按键存在性读取。 */
@@ -150,4 +156,4 @@ export function SubgraphWidgetRow({ inp, label, io, nodeId, hostNodeId }: Subgra
         ))}
     </div>
   );
-}
+};

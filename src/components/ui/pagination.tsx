@@ -4,7 +4,7 @@ import { cn } from "~/lib/utils";
 import { Button } from "~/components/ui/button";
 import { ChevronLeftIcon, ChevronRightIcon, MoreHorizontalIcon } from "lucide-react";
 
-function Pagination({ className, ...props }: React.ComponentProps<"nav">) {
+const Pagination = ({ className, ...props }: React.ComponentProps<"nav">) => {
   return (
     <nav
       aria-label="pagination"
@@ -14,9 +14,9 @@ function Pagination({ className, ...props }: React.ComponentProps<"nav">) {
       {...props}
     />
   );
-}
+};
 
-function PaginationContent({ className, ...props }: React.ComponentProps<"ul">) {
+const PaginationContent = ({ className, ...props }: React.ComponentProps<"ul">) => {
   return (
     <ul
       className={cn("flex items-center gap-0.5", className)}
@@ -24,11 +24,11 @@ function PaginationContent({ className, ...props }: React.ComponentProps<"ul">) 
       {...props}
     />
   );
-}
+};
 
-function PaginationItem({ ...props }: React.ComponentProps<"li">) {
+const PaginationItem = ({ ...props }: React.ComponentProps<"li">) => {
   return <li data-slot="pagination-item" {...props} />;
-}
+};
 
 /** 一页的链接（`<a href>`）。两个 `aria-label` 由 `PaginationPrevious` / `PaginationNext` 自己给（它们的内容是图标 + 折叠文案）。
  * ⚠️ `jsx-a11y/anchor-has-content` 看不穿 Base UI 的 `render` 通道：锚点的内容写在 `<Button>` 的 children 上、经 `render` 转发到 `<a>`，而规则只读这一处 JSX —— 它看到一个空 `<a />`。这是误报（渲染出来的锚点有真内容）；规则在配置里开着，但该形态实测不命中，无需就地豁免。 */
@@ -37,7 +37,7 @@ type PaginationLinkProps = {
 } & Pick<React.ComponentProps<typeof Button>, "size"> &
   React.ComponentProps<"a">;
 
-function PaginationLink({ className, isActive, size = "icon", ...props }: PaginationLinkProps) {
+const PaginationLink = ({ className, isActive, size = "icon", ...props }: PaginationLinkProps) => {
   return (
     <Button
       className={cn(className)}
@@ -54,13 +54,13 @@ function PaginationLink({ className, isActive, size = "icon", ...props }: Pagina
       variant={isActive === true ? "outline" : "ghost"}
     />
   );
-}
+};
 
-function PaginationPrevious({
+const PaginationPrevious = ({
   className,
   text = "Previous",
   ...props
-}: React.ComponentProps<typeof PaginationLink> & { text?: string }) {
+}: React.ComponentProps<typeof PaginationLink> & { text?: string }) => {
   return (
     <PaginationLink
       aria-label="Go to previous page"
@@ -72,13 +72,13 @@ function PaginationPrevious({
       <span className="hidden sm:block">{text}</span>
     </PaginationLink>
   );
-}
+};
 
-function PaginationNext({
+const PaginationNext = ({
   className,
   text = "Next",
   ...props
-}: React.ComponentProps<typeof PaginationLink> & { text?: string }) {
+}: React.ComponentProps<typeof PaginationLink> & { text?: string }) => {
   return (
     <PaginationLink
       aria-label="Go to next page"
@@ -90,9 +90,9 @@ function PaginationNext({
       <ChevronRightIcon data-icon="inline-end" />
     </PaginationLink>
   );
-}
+};
 
-function PaginationEllipsis({ className, ...props }: React.ComponentProps<"span">) {
+const PaginationEllipsis = ({ className, ...props }: React.ComponentProps<"span">) => {
   return (
     <span
       aria-hidden
@@ -107,7 +107,7 @@ function PaginationEllipsis({ className, ...props }: React.ComponentProps<"span"
       <span className="sr-only">More pages</span>
     </span>
   );
-}
+};
 
 export {
   Pagination,

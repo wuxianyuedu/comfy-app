@@ -21,7 +21,7 @@ import { textHandler } from "~/lib/form-props";
 import type { ProviderModelDialogs } from "../hooks/use-provider-model-dialogs";
 import type { SettingsProviders } from "../hooks/use-settings-providers";
 
-export function ProviderDialog({ d, p }: { d: ProviderModelDialogs; p: SettingsProviders }) {
+export const ProviderDialog = ({ d, p }: { d: ProviderModelDialogs; p: SettingsProviders }) => {
   return (
     <Dialog
       onOpenChange={(next) => {
@@ -168,4 +168,4 @@ export function ProviderDialog({ d, p }: { d: ProviderModelDialogs; p: SettingsP
       </DialogContent>
     </Dialog>
   );
-}
+};

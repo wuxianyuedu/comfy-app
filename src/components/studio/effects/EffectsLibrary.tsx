@@ -73,7 +73,7 @@ const config: ResearchLibraryViewConfig<EffectPreset> = {
   view: "effects",
 };
 
-export function EffectsLibrary() {
+export const EffectsLibrary = () => {
   const controller = useResearchLibrary<EffectPreset>(config);
   return <ResearchLibraryView<EffectPreset> config={config} controller={controller} />;
-}
+};

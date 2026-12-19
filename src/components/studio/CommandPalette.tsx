@@ -26,7 +26,7 @@ export type CommandPaletteProps = {
  * UI 控件总览这类开发者工具也走视图页签（ISSUE #3726：整窗跳转会盖住页签条与关闭按钮）；
  * 后续加命令往 `CommandGroup` 里加一组即可。
  */
-export function CommandPalette({ active, open, onOpenChange, onSelect }: CommandPaletteProps) {
+export const CommandPalette = ({ active, open, onOpenChange, onSelect }: CommandPaletteProps) => {
   const views = [...globalNavItems(), ...projectTabs()].filter((item) => item.enabled !== false);
   const orderedViews = [
     ...views.filter((item) => item.id === active),
@@ -67,4 +67,4 @@ export function CommandPalette({ active, open, onOpenChange, onSelect }: Command
       </CommandList>
     </CommandDialog>
   );
-}
+};

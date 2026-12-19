@@ -18,14 +18,14 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** 受控包装：story 自己持一份 state 才看得出拖动效果。 */
-function Demo(props: {
+const Demo = (props: {
   "aria-label"?: string;
   disabled?: boolean;
   max: number;
   min: number;
   step?: number;
   value: number;
-}) {
+}) => {
   const [value, setValue] = React.useState(props.value);
   return (
     <div className="flex w-80 items-center gap-3">
@@ -41,7 +41,7 @@ function Demo(props: {
       <span className="text-ink-muted w-12 shrink-0 font-mono text-xs tabular-nums">{value}</span>
     </div>
   );
-}
+};
 
 export const Default: Story = {
   render: () => <Demo aria-label="去噪强度" max={1} min={0} step={0.01} value={0.5} />,

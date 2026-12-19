@@ -42,7 +42,7 @@ const DENSITY_LABEL: Record<LogDensity, string> = {
 };
 const DENSITY_ORDER: Array<LogDensity> = ["compact", "standard", "relaxed"];
 
-export function LogCategorySection() {
+export const LogCategorySection = () => {
   const enabled = useLogCategoryStore((s) => s.enabled);
   const setEnabled = useLogCategoryStore((s) => s.setEnabled);
   const { density, columns } = useLogDisplayPrefs();
@@ -141,4 +141,4 @@ export function LogCategorySection() {
       </div>
     </SettingsCard>
   );
-}
+};

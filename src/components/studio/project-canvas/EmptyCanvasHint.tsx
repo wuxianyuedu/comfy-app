@@ -15,7 +15,7 @@ type EmptyCanvasHintProps = {
   onAddNode: () => void;
 };
 
-export function EmptyCanvasHint({ loading, onAddNode }: EmptyCanvasHintProps) {
+export const EmptyCanvasHint = ({ loading, onAddNode }: EmptyCanvasHintProps) => {
   if (loading) {
     return (
       <div
@@ -103,4 +103,4 @@ export function EmptyCanvasHint({ loading, onAddNode }: EmptyCanvasHintProps) {
       </div>
     </div>
   );
-}
+};

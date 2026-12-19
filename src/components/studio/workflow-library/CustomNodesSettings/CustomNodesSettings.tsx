@@ -15,7 +15,7 @@ import { Hint } from "~/components/ui/hint";
  * 目录配置已下线：扫描根目录由设置的 ComfyUI 安装路径自动推导
  * （<comfyuiPath>/custom_nodes），本对话框只保留「导入 / 解析」能力。
  */
-export function CustomNodesSettings({ tone = "outline" }: { tone?: "outline" | "quiet" }) {
+export const CustomNodesSettings = ({ tone = "outline" }: { tone?: "outline" | "quiet" }) => {
   const ctrl = useCustomNodesSettings();
   const dialogRef = useRef<HTMLDivElement>(null);
   return (
@@ -92,4 +92,4 @@ export function CustomNodesSettings({ tone = "outline" }: { tone?: "outline" | "
       </Dialog>
     </>
   );
-}
+};

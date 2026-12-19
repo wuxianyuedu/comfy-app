@@ -51,7 +51,7 @@ const OUTPUTS = [
  * 拼一张完整的节点卡片 —— 部件本身是「积木」，单摆每一块都看不出宽度 380 /
  * 圆角 14 / 底部按钮贴合圆角这几条**整体**约定。所以这里给两档「怎么拼」。
  */
-function NodeCardSample({
+const NodeCardSample = ({
   title,
   pill,
   actionLabel,
@@ -61,7 +61,7 @@ function NodeCardSample({
   pill: React.ReactNode;
   title: string;
   withHandle?: boolean;
-}) {
+}) => {
   return (
     <WorkflowNodeCardShell>
       <WorkflowNodeHeader right={pill} title={title} titleTitle={`工作流 · ${title}`} />
@@ -89,7 +89,7 @@ function NodeCardSample({
       <WorkflowNodeActionButton label={actionLabel} />
     </WorkflowNodeCardShell>
   );
-}
+};
 
 const meta = {
   title: "Studio/WorkflowNodeParts",

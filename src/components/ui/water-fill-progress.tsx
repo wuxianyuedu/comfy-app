@@ -9,7 +9,7 @@ import { clampPct, type SampleProgressText } from "~/lib/progress";
  * `rounded-xl overflow-hidden` 跟随容器圆角；透明度保留 ~0.9，让底层图片隐约可见。
  * `detail` 是 tqdm 式明细（步数 / 速度 / 已用 / 预估剩余），文字由 `describeSampleProgress`
  * 纯函数算好，这里只渲染；任一行拿不到就不显示那一行，不显示假数。 */
-export function WaterFillProgress({
+export const WaterFillProgress = ({
   progress,
   detail,
   className = "",
@@ -19,7 +19,7 @@ export function WaterFillProgress({
   detail?: SampleProgressText | null;
   /** 0..100. 超出范围会被钳制。 */
   progress: number;
-}) {
+}) => {
   const pct = clampPct(progress);
   const stepsLine =
     detail?.stepsText === null || detail?.stepsText === undefined
@@ -84,4 +84,4 @@ export function WaterFillProgress({
       </div>
     </div>
   );
-}
+};

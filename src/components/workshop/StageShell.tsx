@@ -26,7 +26,7 @@ export type StageShellProps = {
   title?: ReactNode;
 };
 
-export function StageShell({ card = false, children, count, title }: StageShellProps) {
+export const StageShell = ({ card = false, children, count, title }: StageShellProps) => {
   const hasHeading = title !== undefined || count !== undefined;
   const heading = hasHeading ? (
     <div className="mb-3 flex items-center justify-between">
@@ -51,4 +51,4 @@ export function StageShell({ card = false, children, count, title }: StageShellP
       {children}
     </div>
   );
-}
+};

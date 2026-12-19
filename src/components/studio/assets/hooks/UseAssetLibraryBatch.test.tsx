@@ -40,12 +40,14 @@ vi.mock("~/components/studio/ToastProvider", () => ({
 
 import { useAssetLibrary } from "./use-asset-library";
 
-function makeWrapper() {
+const makeWrapper = () => {
   const qc = new QueryClient();
-  return function Wrapper({ children }: { children: ReactNode }) {
+  const Wrapper = ({ children }: { children: ReactNode }) => {
     return <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
   };
-}
+  Wrapper.displayName = "Wrapper";
+  return Wrapper;
+};
 
 beforeEach(() => {
   deleteAsync.mockClear();

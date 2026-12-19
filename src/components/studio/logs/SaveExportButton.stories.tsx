@@ -23,7 +23,7 @@ type Story = StoryObj<typeof SaveExportHarness>;
  * 适配件：`total` 从真切片里读（与面板行头上那枚用的是**同一个**数）。
  * 手抄一个 `total: 12` 会在日志条数变化后继续显示旧值，而画布看着正常。
  */
-function SaveExportHarness() {
+const SaveExportHarness = () => {
   const header = useLogPanel((state) => state.header);
   return (
     <div className="border-border-strong bg-surface-1 flex items-center gap-1 rounded-md border px-3 py-2">
@@ -34,7 +34,7 @@ function SaveExportHarness() {
       />
     </div>
   );
-}
+};
 
 /** 默认（`mixed`）：初始态，悬停提示写明存下来的是哪一类、多少条。 */
 export const Default: Story = {

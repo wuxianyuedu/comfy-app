@@ -14,7 +14,7 @@ import { NodeChip, StatusBadge } from "./CanvasNodePrimitives";
  * 与下方的状态徽标，好让用户一眼读出输出的身份与
  * 生命周期 —— 与父节点上已显示的同一套界面。然后才是
  * 内容（图片 / 视频 / 文本）与一颗替换按钮。 */
-export function ResultCard({
+export const ResultCard = ({
   kind,
   name,
   status,
@@ -30,7 +30,7 @@ export function ResultCard({
   path?: string;
   status: CanvasNodeData["status"];
   text?: string;
-}) {
+}) => {
   /* 这枚「下载」（实为复制文本）的失败**显式静默**：产出文本就在下面的
    * 只读块里印着，用户能直接手动选中复制（规范 16 §16.2.4.43）。 */
   const copyResult = useCopyFeedback({ onFailure: "silent" });
@@ -169,4 +169,4 @@ export function ResultCard({
       </div>
     </div>
   );
-}
+};

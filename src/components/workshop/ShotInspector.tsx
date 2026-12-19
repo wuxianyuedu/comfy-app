@@ -78,7 +78,7 @@ export type ShotInspectorProps = {
 };
 
 /** 单镜的属性检查器：选中哪镜就把哪镜的属性放进这里，字段按语义分区。 */
-export function ShotInspector({
+export const ShotInspector = ({
   allShots,
   busyCount,
   channelLabel,
@@ -100,7 +100,7 @@ export function ShotInspector({
   progress,
   scenes,
   shot,
-}: ShotInspectorProps) {
+}: ShotInspectorProps) => {
   const [gachaCount, setGachaCount] = React.useState(2);
   const [refError, setRefError] = React.useState<string | undefined>(undefined);
   const refUpload = useShotReferenceUpload(setRefError);
@@ -400,4 +400,4 @@ export function ShotInspector({
       </Disclosure>
     </aside>
   );
-}
+};

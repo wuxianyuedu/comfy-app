@@ -5,7 +5,7 @@
 import { Hint } from "~/components/ui/hint";
 import { Button } from "~/components/ui/button";
 
-export function CanvasRecenterButton({ onClick }: { onClick: () => void }) {
+export const CanvasRecenterButton = ({ onClick }: { onClick: () => void }) => {
   return (
     <Hint label="回到有节点的位置（只移动视口，不改动节点布局）">
       <Button
@@ -21,4 +21,4 @@ export function CanvasRecenterButton({ onClick }: { onClick: () => void }) {
       </Button>
     </Hint>
   );
-}
+};

@@ -23,7 +23,7 @@ import type { BackupEntry } from "../hooks/use-settings-page-backup";
 import type { ReadySettingsPageController } from "../hooks/use-settings-page";
 
 /** 一份备份的展示行：名字（= 认人用的那个标识）+ 时刻 + 大小。 */
-function BackupRow({
+const BackupRow = ({
   entry,
   pending,
   disabled,
@@ -36,7 +36,7 @@ function BackupRow({
   hasAppData: boolean;
   onRestore: (name: string) => void;
   pending: boolean;
-}) {
+}) => {
   const size = fmtBytes(entry.size);
   return (
     <div className={`${SETTINGS_ROW_CLASS} flex items-center gap-3`}>
@@ -68,7 +68,7 @@ function BackupRow({
       )}
     </div>
   );
-}
+};
 
 /** 数据库备份名里的时刻段（`YYYYMMDD-HHmmss`）—— 与本机应用数据备份的目录名
  *  按同刻配对（#3732）。认不出（用户自己丢进来的文件）时 null。 */
@@ -77,7 +77,7 @@ function stampOfDbBackup(name: string): string | null {
   return m?.groups?.stamp ?? null;
 }
 
-export function BackupSection({ c }: { c: ReadySettingsPageController }) {
+export const BackupSection = ({ c }: { c: ReadySettingsPageController }) => {
   /* 「接下来要不要重启」的本地确认态：换文件还没发生，按钮点下去之后要有一句
    * 明确的话让人知道**下一步做什么**，而不是弹个 toast 就完事。 */
   const [confirming, setConfirming] = useState<{
@@ -287,4 +287,4 @@ export function BackupSection({ c }: { c: ReadySettingsPageController }) {
       </SettingsCard>
     </>
   );
-}
+};

@@ -10,7 +10,7 @@ type NativeSelectProps = OmitOwnProps<React.ComponentProps<"select">, "size"> & 
   size?: "sm" | "default";
 };
 
-function NativeSelect({ className, size = "default", ...props }: NativeSelectProps) {
+const NativeSelect = ({ className, size = "default", ...props }: NativeSelectProps) => {
   return (
     <div
       className={cn(
@@ -33,9 +33,9 @@ function NativeSelect({ className, size = "default", ...props }: NativeSelectPro
       />
     </div>
   );
-}
+};
 
-function NativeSelectOption({ className, ...props }: React.ComponentProps<"option">) {
+const NativeSelectOption = ({ className, ...props }: React.ComponentProps<"option">) => {
   return (
     <option
       /* option 弹层的底/字走主题令牌（与全局 `select option` 规则同源），
@@ -46,9 +46,9 @@ function NativeSelectOption({ className, ...props }: React.ComponentProps<"optio
       {...props}
     />
   );
-}
+};
 
-function NativeSelectOptGroup({ className, ...props }: React.ComponentProps<"optgroup">) {
+const NativeSelectOptGroup = ({ className, ...props }: React.ComponentProps<"optgroup">) => {
   return (
     <optgroup
       className={cn("bg-node text-ink-field", className)}
@@ -56,6 +56,6 @@ function NativeSelectOptGroup({ className, ...props }: React.ComponentProps<"opt
       {...props}
     />
   );
-}
+};
 
 export { NativeSelect, NativeSelectOptGroup, NativeSelectOption };

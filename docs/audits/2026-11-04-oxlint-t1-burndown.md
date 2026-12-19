@@ -2305,6 +2305,22 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 - `filename-case-p1.mjs` / `p2.mjs` 删除、`LEDGERED_RULES` 10 → 7、`ZERO_RULES` 补登三条规则；
   `check-oxlint-zero-rules` 的 `toErrorEntry` 让清单自带 `options` 优先于预设（filename-case 的 ignore 由此生效）。
 
+**清账进度（2026-12-19，B 批：`no-shadow` 整件清零，66 处 / 25 份）**：
+
+- 测试内重复声明的局部变量 / 类型别名与回调参数按作用域改名（`entries` → `derivedEntries`、
+  `CTX` → `CTX_SKELETON`、`FakeResult` → 各 describe 专属名等）；`lifecycle.test.ts` 里与顶层
+  import 重复的动态解构改为直接用顶层 import（仅保留 `findPidsForMainPy` 那一项）；
+  `ship-platform.mjs` 的 `cleanBranch` 函数改名 `cleanupBranch`（不增行，维持 900 行硬闸内）；
+- `no-shadow.mjs` 删除、`LEDGERED_RULES` 7 → 6、`ZERO_RULES` 补登该规则。
+
+**清账进度（2026-12-19，B 批：`react/function-component-definition` 整件清零，593 份 / 1041 处）**：
+
+- 组件函数声明统一改为箭头函数（`export default function` 改「先 `const` 再 `export default`」，
+  泛型在 `.tsx` 补尾逗号）；箭头不提升带来的前向引用按依赖顺序重排（74 次移动），
+  `memo` / `forwardRef` 内命名函数表达式与返回的匿名组件补 39 处 `displayName`（`react/display-name` 归位）；
+- `function-component-definition-p1.mjs` / `p2.mjs` 删除（其中 `SpriteSheetPreview.tsx` 那条已无命中，随账删行）、
+  `LEDGERED_RULES` 6 → 5、`ZERO_RULES` 补登该规则（选项照抄预设 `arrow-function`）。
+
 **清账进度（2026-12-19，第五十一刀：拆 `lib/llm/server.ts` 655 → 三份）**：
 
 - `server-config.ts`（367 行）：配置与连接层（守卫 / 默认值 / 远端条目 / 配置读取 / 掩码 / 失败描述）；

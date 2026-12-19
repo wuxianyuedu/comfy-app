@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 /* SAFETY: 类型断言已复核 */
 const OPTIONS = ["png", "jpg", "webp"] as const;
 
-function Demo({
+const Demo = ({
   defaultValue = "png",
   onValueChange,
   size = "default",
@@ -26,7 +26,7 @@ function Demo({
   onValueChange?: React.ComponentProps<typeof Select>["onValueChange"];
   positionerClassName?: string;
   size?: "sm" | "default";
-}) {
+}) => {
   return (
     <Select defaultValue={defaultValue} onValueChange={onValueChange}>
       <SelectTrigger aria-label="输出格式" size={size}>
@@ -44,7 +44,7 @@ function Demo({
       </SelectContent>
     </Select>
   );
-}
+};
 
 const POPUP_MARK = '[data-slot="select-content"]';
 

@@ -34,7 +34,13 @@ export const ViewOpenedAtContext = createContext<number | null>(null);
 /**
  * 把一屏内容包一层：内容挂载时补记一条「界面打开：<屏名> 耗时 <n>ms」。收 `children` 而不是「收组件」，是为了两种用法共用同一份判据（即时加载由视图栈直接包，懒加载经 `withViewOpenReport` 包在解析后的组件外）。
  */
-export function ViewOpenReport({ view, children }: { children: ReactNode; view: WorkspaceView }) {
+export const ViewOpenReport = ({
+  view,
+  children,
+}: {
+  children: ReactNode;
+  view: WorkspaceView;
+}) => {
   const openedAt = useContext(ViewOpenedAtContext);
   /* 同一个打开时刻只记一次：既挡 StrictMode 双跑 effect，也挡「时刻没变的重渲染」。
      换了一个新的打开时刻（= 这一屏又被打开一次，比如关掉页签再开）就重新记。 */
@@ -53,20 +59,20 @@ export function ViewOpenReport({ view, children }: { children: ReactNode; view: 
     );
   }, [openedAt, view]);
   return <>{children}</>;
-}
+};
 
 /** 懒加载视图的包法：分块解析后才包一层，测量点正好落在内容挂载那一刻。 */
-export function withViewOpenReport<P extends object>(
+export const withViewOpenReport = <P extends object>(
   view: WorkspaceView,
   Comp: ComponentType<P>,
-): ComponentType<P> {
-  function ViewOpenReported(props: P) {
+): ComponentType<P> => {
+  const ViewOpenReported = (props: P) => {
     return (
       <ViewOpenReport view={view}>
         <Comp {...props} />
       </ViewOpenReport>
     );
-  }
+  };
   ViewOpenReported.displayName = `ViewOpenReported(${view})`;
   return ViewOpenReported;
-}
+};

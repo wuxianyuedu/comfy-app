@@ -17,7 +17,13 @@ import {
 import { Hint } from "~/components/ui/hint";
 
 /** 一个目录行：路径（斜杠统一，便于逐字对照盘符）+ 存在性标注。 */
-function StorageDirLine({ dir, shared }: { dir: StoragePathRow["dirs"][number]; shared: boolean }) {
+const StorageDirLine = ({
+  dir,
+  shared,
+}: {
+  dir: StoragePathRow["dirs"][number];
+  shared: boolean;
+}) => {
   const shown = normalizeSlashes(dir.path);
   return (
     <li className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -35,9 +41,9 @@ function StorageDirLine({ dir, shared }: { dir: StoragePathRow["dirs"][number]; 
       {!dir.exists && <span className="text-ink-muted text-2xs">· 目录不存在</span>}
     </li>
   );
-}
+};
 
-export function ComfyuiStoragePaths({ storage }: { storage: DesktopStoragePaths | null }) {
+export const ComfyuiStoragePaths = ({ storage }: { storage: DesktopStoragePaths | null }) => {
   // 非桌面实例：没有「实例目录」这回事（它的目录由启动参数逐次决定）。
   if (!storage) {
     return null;
@@ -74,4 +80,4 @@ export function ComfyuiStoragePaths({ storage }: { storage: DesktopStoragePaths 
       <p className="text-ink-soft mt-2 text-xs">{describeStorageHint(storage)}</p>
     </section>
   );
-}
+};

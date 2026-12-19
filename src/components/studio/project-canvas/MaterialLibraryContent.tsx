@@ -42,7 +42,7 @@ const FOLDER_ICON_TINT =
   "bg-linear-to-br from-yellow-500/20 to-orange-500/10 text-yellow-700/90 dark:text-yellow-400/80";
 // p71-allow:end
 
-function KindIcon({ kind }: { kind: string }) {
+const KindIcon = ({ kind }: { kind: string }) => {
   if (kind === "image") {
     return <ImageIcon size={16} />;
   }
@@ -53,9 +53,9 @@ function KindIcon({ kind }: { kind: string }) {
     return <Music size={16} />;
   }
   return <FileText size={16} />;
-}
+};
 
-export function MaterialLibraryContent({
+export const MaterialLibraryContent = ({
   c,
   display,
   onUse,
@@ -76,7 +76,7 @@ export function MaterialLibraryContent({
   gridColsClass?: string;
   onOpenUploadPicker: () => void;
   onUse?: (item: MaterialItem) => void;
-}) {
+}) => {
   const { folders, items, loading, showItems, searching, enterFolder, remove } = c;
 
   return (
@@ -353,4 +353,4 @@ export function MaterialLibraryContent({
       )}
     </div>
   );
-}
+};

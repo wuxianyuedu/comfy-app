@@ -76,145 +76,148 @@ export type HistoryCardGridProps = {
  * 列表项用 memo 包住：父级只在轮询 / 进度推进时重建 props，静止卡的 props
  *（task / 稳定回调 / 布尔）都按值相等，memo 才能真正挡住无效重渲染（§4.8）。
  */
-export const HistoryVirtualCardGrid = memo(function HistoryVirtualCardGrid({
-  columns,
-  hoverReveal,
-  isRetrying,
-  isRowBusy,
-  isSelected,
-  items,
-  onAddToLibrary,
-  onCancel,
-  onCopyForReprint,
-  onOpenDetail,
-  onOpenFolder,
-  onOpenLog,
-  onRemove,
-  onRetry,
-  onToggleSelected,
-  progressMap,
-}: HistoryCardGridProps) {
-  const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
-  const listRef = useRef<HTMLDivElement | null>(null);
-  const [boxRef, box] = useElementBox();
+export const HistoryVirtualCardGrid = memo(
+  ({
+    columns,
+    hoverReveal,
+    isRetrying,
+    isRowBusy,
+    isSelected,
+    items,
+    onAddToLibrary,
+    onCancel,
+    onCopyForReprint,
+    onOpenDetail,
+    onOpenFolder,
+    onOpenLog,
+    onRemove,
+    onRetry,
+    onToggleSelected,
+    progressMap,
+  }: HistoryCardGridProps) => {
+    const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
+    const listRef = useRef<HTMLDivElement | null>(null);
+    const [boxRef, box] = useElementBox();
 
-  const setListEl = useCallback(
-    (el: HTMLDivElement | null) => {
-      listRef.current = el;
-      boxRef(el);
-      setScrollEl(el?.closest<HTMLElement>("[data-document-scroll]") ?? null);
-    },
-    [boxRef],
-  );
+    const setListEl = useCallback(
+      (el: HTMLDivElement | null) => {
+        listRef.current = el;
+        boxRef(el);
+        setScrollEl(el?.closest<HTMLElement>("[data-document-scroll]") ?? null);
+      },
+      [boxRef],
+    );
 
-  const width = box?.clientWidth ?? 0;
-  const cols = resolveHistoryGridColumns(columns, width);
+    const width = box?.clientWidth ?? 0;
+    const cols = resolveHistoryGridColumns(columns, width);
 
-  const rows = useMemo(() => {
-    const out: Array<Array<TaskItem>> = [];
-    for (let i = 0; i < items.length; i += cols) {
-      out.push(items.slice(i, i + cols));
+    const rows = useMemo(() => {
+      const out: Array<Array<TaskItem>> = [];
+      for (let i = 0; i < items.length; i += cols) {
+        out.push(items.slice(i, i + cols));
+      }
+      return out;
+    }, [items, cols]);
+
+    /* 与队列列表同款：必须 render 期读，ref 回调里布局未定会量到 0，
+     * 之后不再更新会让 scrollMargin 错位、列表顶部出现一大块空白。 */
+    const scrollMargin = listRef.current?.offsetTop ?? 0;
+    // oxlint-disable-next-line react/incompatible-library
+    const virtualizer = useVirtualizer({
+      count: rows.length,
+      getScrollElement: () => scrollEl,
+      estimateSize: () => estimateHistoryRowHeight(hoverReveal),
+      overscan: 3,
+      gap: GAP_PX,
+      scrollMargin,
+    });
+    const measured = (scrollEl?.clientHeight ?? 0) > 0 && width > 0;
+
+    const renderCard = (task: TaskItem) => (
+      <HistoryTaskCard
+        busy={isRowBusy(task.id)}
+        hoverReveal={hoverReveal}
+        key={task.id}
+        onAddToLibrary={onAddToLibrary}
+        onCancel={onCancel}
+        onCopyForReprint={onCopyForReprint}
+        onOpenDetail={onOpenDetail}
+        onOpenFolder={onOpenFolder}
+        onOpenLog={onOpenLog}
+        onRemove={onRemove}
+        onRetry={onRetry}
+        onToggleSelected={onToggleSelected}
+        progress={progressMap[task.id] ?? 0}
+        retrying={isRetrying(task.id)}
+        selected={isSelected(task.id)}
+        task={task}
+      />
+    );
+
+    const gridStyle = {
+      display: "grid",
+      gap: GAP_PX,
+      gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+      /* 悬停收起动作排后卡片高度会变（悬停那张展开、邻卡保持紧凑）；用 items-start
+       * 让邻卡不随行高拉伸 —— 否则又会在邻卡底部留出空白（用户反馈）。 */
+      ...(hoverReveal ? { alignItems: "start" } : {}),
+    } as const;
+
+    if (!measured) {
+      /* 未量测（挂载首帧 / 无 ResizeObserver 的 jsdom）时全量渲染：
+       * auto 沿用响应式类，固定档直接按偏好铺列（宽度未知，不做收敛）。 */
+      return (
+        <div
+          className={cn(
+            columns === "auto" ? "grid grid-cols-1 gap-3 lg:grid-cols-2" : "grid gap-3",
+            hoverReveal && "items-start",
+          )}
+          ref={setListEl}
+          style={
+            columns === "auto"
+              ? undefined
+              : { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }
+          }
+        >
+          {items.map(renderCard)}
+        </div>
+      );
     }
-    return out;
-  }, [items, cols]);
 
-  /* 与队列列表同款：必须 render 期读，ref 回调里布局未定会量到 0，
-   * 之后不再更新会让 scrollMargin 错位、列表顶部出现一大块空白。 */
-  const scrollMargin = listRef.current?.offsetTop ?? 0;
-  // oxlint-disable-next-line react/incompatible-library
-  const virtualizer = useVirtualizer({
-    count: rows.length,
-    getScrollElement: () => scrollEl,
-    estimateSize: () => estimateHistoryRowHeight(hoverReveal),
-    overscan: 3,
-    gap: GAP_PX,
-    scrollMargin,
-  });
-  const measured = (scrollEl?.clientHeight ?? 0) > 0 && width > 0;
-
-  const renderCard = (task: TaskItem) => (
-    <HistoryTaskCard
-      busy={isRowBusy(task.id)}
-      hoverReveal={hoverReveal}
-      key={task.id}
-      onAddToLibrary={onAddToLibrary}
-      onCancel={onCancel}
-      onCopyForReprint={onCopyForReprint}
-      onOpenDetail={onOpenDetail}
-      onOpenFolder={onOpenFolder}
-      onOpenLog={onOpenLog}
-      onRemove={onRemove}
-      onRetry={onRetry}
-      onToggleSelected={onToggleSelected}
-      progress={progressMap[task.id] ?? 0}
-      retrying={isRetrying(task.id)}
-      selected={isSelected(task.id)}
-      task={task}
-    />
-  );
-
-  const gridStyle = {
-    display: "grid",
-    gap: GAP_PX,
-    gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
-    /* 悬停收起动作排后卡片高度会变（悬停那张展开、邻卡保持紧凑）；用 items-start
-     * 让邻卡不随行高拉伸 —— 否则又会在邻卡底部留出空白（用户反馈）。 */
-    ...(hoverReveal ? { alignItems: "start" } : {}),
-  } as const;
-
-  if (!measured) {
-    /* 未量测（挂载首帧 / 无 ResizeObserver 的 jsdom）时全量渲染：
-     * auto 沿用响应式类，固定档直接按偏好铺列（宽度未知，不做收敛）。 */
     return (
       <div
-        className={cn(
-          columns === "auto" ? "grid grid-cols-1 gap-3 lg:grid-cols-2" : "grid gap-3",
-          hoverReveal && "items-start",
-        )}
+        className="w-full"
         ref={setListEl}
-        style={
-          columns === "auto"
-            ? undefined
-            : { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }
-        }
+        role="list"
+        style={{ height: virtualizer.getTotalSize(), position: "relative", width: "100%" }}
       >
-        {items.map(renderCard)}
+        {virtualizer.getVirtualItems().map((vi) => {
+          const row = rows[vi.index];
+          if (row === undefined) {
+            return null;
+          }
+          return (
+            <div
+              className={cn(hoverReveal && HOVER_REVEAL_ROW_Z_CLASS)}
+              data-index={vi.index}
+              key={row[0]?.id ?? vi.key}
+              ref={virtualizer.measureElement}
+              role="listitem"
+              style={{
+                ...gridStyle,
+                position: "absolute",
+                top: 0,
+                left: 0,
+                width: "100%",
+                transform: `translateY(${virtualRowOffset(vi.start, scrollMargin)}px)`,
+              }}
+            >
+              {row.map(renderCard)}
+            </div>
+          );
+        })}
       </div>
     );
-  }
-
-  return (
-    <div
-      className="w-full"
-      ref={setListEl}
-      role="list"
-      style={{ height: virtualizer.getTotalSize(), position: "relative", width: "100%" }}
-    >
-      {virtualizer.getVirtualItems().map((vi) => {
-        const row = rows[vi.index];
-        if (row === undefined) {
-          return null;
-        }
-        return (
-          <div
-            className={cn(hoverReveal && HOVER_REVEAL_ROW_Z_CLASS)}
-            data-index={vi.index}
-            key={row[0]?.id ?? vi.key}
-            ref={virtualizer.measureElement}
-            role="listitem"
-            style={{
-              ...gridStyle,
-              position: "absolute",
-              top: 0,
-              left: 0,
-              width: "100%",
-              transform: `translateY(${virtualRowOffset(vi.start, scrollMargin)}px)`,
-            }}
-          >
-            {row.map(renderCard)}
-          </div>
-        );
-      })}
-    </div>
-  );
-});
+  },
+);
+HistoryVirtualCardGrid.displayName = "HistoryVirtualCardGrid";

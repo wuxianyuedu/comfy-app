@@ -108,7 +108,7 @@ const INITIAL_NODES: Array<FlowNode> = [];
 const INITIAL_EDGES: Array<Edge> = [];
 
 /* ── 内层画布（必须在 ReactFlowProvider 里） ── */
-function CanvasInner() {
+const CanvasInner = () => {
   const toast = useToast();
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [projectId, setProjectId] = useState<string | null>(null);
@@ -458,13 +458,13 @@ function CanvasInner() {
       )}
     </div>
   );
-}
+};
 
 /* ── Public component ── */
-export function ProjectCanvas() {
+export const ProjectCanvas = () => {
   return (
     <ReactFlowProvider>
       <CanvasInner />
     </ReactFlowProvider>
   );
-}
+};

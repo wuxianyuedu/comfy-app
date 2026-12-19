@@ -76,7 +76,7 @@ export type WorkflowNodeProps = {
 const NODE_SEQ_CHIP_TEXT = "text-cyan-700 dark:text-cyan-200";
 // p71-allow:end
 
-export function WorkflowNode({
+export const WorkflowNode = ({
   id,
   data: d,
   workflowIO,
@@ -94,7 +94,7 @@ export function WorkflowNode({
   onFormChange,
   onSeedModeChange,
   onModesChange,
-}: WorkflowNodeProps) {
+}: WorkflowNodeProps) => {
   const meta = NODE_META[d.kind];
 
   /* 右上角显示「短序号」#1/#2…（按画布节点列表顺序）。
@@ -292,7 +292,7 @@ export function WorkflowNode({
       />
     </>
   );
-}
+};
 
 const MemoizedWorkflowNode = React.memo(WorkflowNode);
 MemoizedWorkflowNode.displayName = "WorkflowNode";

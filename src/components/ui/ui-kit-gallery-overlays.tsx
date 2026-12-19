@@ -68,7 +68,7 @@ import { GalleryCell, GalleryGrid, GallerySection } from "~/components/ui/ui-kit
  */
 
 /** ConfirmDialog 与 FullScreenDialog 都是纯受控件（不带触发器），各包一层小壳持开关状态。 */
-function ControlledDialogsDemo() {
+const ControlledDialogsDemo = () => {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
   return (
@@ -120,9 +120,9 @@ function ControlledDialogsDemo() {
       </FullScreenDialog>
     </>
   );
-}
+};
 
-export function OverlaysSection() {
+export const OverlaysSection = () => {
   return (
     <GallerySection
       id={CATEGORY_IDS.overlays}
@@ -248,4 +248,4 @@ export function OverlaysSection() {
       </GalleryGrid>
     </GallerySection>
   );
-}
+};

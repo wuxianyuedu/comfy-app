@@ -78,7 +78,7 @@ export type WorkflowParamCardColumnProps = {
   sizeFromReference?: boolean;
 };
 
-export function WorkflowParamCardColumn({
+export const WorkflowParamCardColumn = ({
   entries,
   contractEntries,
   contractStatusById,
@@ -92,7 +92,7 @@ export function WorkflowParamCardColumn({
   endpoint,
   sizeFromReference = false,
   onSizeFromReferenceChange,
-}: WorkflowParamCardColumnProps) {
+}: WorkflowParamCardColumnProps) => {
   /* 尺寸卡只画一次：六子口聚成一张卡（每行一形态），原实现把
    * `entries.filter(...)` 放进 `entries.map()` 的循环里，每个尺寸子口都全量重扫
    * 一遍（#5224 A2，典型 O(n²)）。这里在循环外算一次。 */
@@ -292,4 +292,4 @@ export function WorkflowParamCardColumn({
       })}
     </aside>
   );
-}
+};

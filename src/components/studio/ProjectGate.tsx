@@ -18,7 +18,7 @@ type ProjectGateProps = {
   onExit: () => void;
 };
 
-export function ProjectGate({ onEnter, onExit }: ProjectGateProps) {
+export const ProjectGate = ({ onEnter, onExit }: ProjectGateProps) => {
   const [name, setName] = useState("");
   const projects = listProjects();
   const trimmedName = name.trim();
@@ -102,4 +102,4 @@ export function ProjectGate({ onEnter, onExit }: ProjectGateProps) {
       </div>
     </div>
   );
-}
+};

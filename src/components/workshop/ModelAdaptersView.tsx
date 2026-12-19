@@ -78,7 +78,7 @@ import {
 } from "./model-adapters/AdapterViewChrome";
 
 /** 跳到「设置 → 远程模型」的一枚次级出口（error 与 empty 两档都挂同一个动作，§12.12）。 */
-function RemoteModelSettingsButton() {
+const RemoteModelSettingsButton = () => {
   return (
     <Button
       onClick={() => {
@@ -90,10 +90,10 @@ function RemoteModelSettingsButton() {
       去设置 → 远程模型
     </Button>
   );
-}
+};
 
 /** 远端模型配置读取失败的整屏错误态（#6096）：抽出来让主函数保持在 400 行硬闸内。 */
-function ModelAdaptersErrorState({ error, onRetry }: { error: string; onRetry: () => void }) {
+const ModelAdaptersErrorState = ({ error, onRetry }: { error: string; onRetry: () => void }) => {
   return (
     <ReadErrorState
       description={error}
@@ -103,9 +103,9 @@ function ModelAdaptersErrorState({ error, onRetry }: { error: string; onRetry: (
       title="远端模型配置读取失败"
     />
   );
-}
+};
 
-export function ModelAdaptersView() {
+export const ModelAdaptersView = () => {
   const {
     addMode,
     cancelPending,
@@ -499,4 +499,4 @@ export function ModelAdaptersView() {
       />
     </WorkspaceFrame>
   );
-}
+};

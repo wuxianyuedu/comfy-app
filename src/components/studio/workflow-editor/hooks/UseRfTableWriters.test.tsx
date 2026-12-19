@@ -65,7 +65,7 @@ async function flushQueue(): Promise<void> {
 /** 观测棚：hook 跑在真 Provider 里，测试侧经 `onReady` 拿写入口与 store 读数。
  *  发布走回调而不是让 Probe 去写父级的 `sink.current`：后者是**改别人的 props**
  *  （`react/immutability`，ISSUE #6444），而且「谁拥有这个槽」本来就在父级。 */
-function Probe({ onReady }: { onReady: (harness: Harness) => void }) {
+const Probe = ({ onReady }: { onReady: (harness: Harness) => void }) => {
   const rf = useReactFlow();
   const { rfSetNodes } = useRfTableWriters(rf);
   const store = useStoreApi();
@@ -95,7 +95,7 @@ function Probe({ onReady }: { onReady: (harness: Harness) => void }) {
     onReady({ drill, mapNodes, nodeIds });
   }, [drill, mapNodes, nodeIds, onReady]);
   return null;
-}
+};
 
 function renderProbe(): Harness {
   const sink: { current: Harness | null } = { current: null };

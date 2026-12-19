@@ -37,12 +37,12 @@ function qualityInputOf(shot: Shot): ShotQualityInput {
   };
 }
 
-export function ShotJudgementSection({
+export const ShotJudgementSection = ({
   allShots,
   characters,
   scenes,
   shot,
-}: ShotJudgementSectionProps) {
+}: ShotJudgementSectionProps) => {
   const quality = checkStoryboardQuality({
     characterIds: characterIdsOf(characters),
     shots: allShots.map(qualityInputOf),
@@ -87,4 +87,4 @@ export function ShotJudgementSection({
       ))}
     </div>
   );
-}
+};

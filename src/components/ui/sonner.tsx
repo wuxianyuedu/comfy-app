@@ -23,7 +23,7 @@ function isToasterTheme(value: string): value is ToasterTheme {
   return Object.hasOwn(TOASTER_THEMES, value);
 }
 
-function Toaster({ ...props }: ToasterProps) {
+const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme();
   const toasterStyle: React.CSSProperties & {
     "--border-radius": string;
@@ -57,6 +57,6 @@ function Toaster({ ...props }: ToasterProps) {
       {...props}
     />
   );
-}
+};
 
 export { Toaster };

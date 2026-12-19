@@ -552,27 +552,7 @@ export function useNodeJsonViewer(): NodeJsonViewerContextValue {
   return { getNodeJson, getNodeView, requestShow, dismiss, viewer };
 }
 
-/* ════════════════════════════════════════════════════════════════════════
- *  WFStoresProvider —— 由持有者（WorkflowEditorInner）在组件体内创建 3 个
- *  store 实例并一次性下发。持有者自身用 useIOEditApi()/useRgthreeApi()/
- *  useViewerApi() 直写；渲染子树经 useStore(selector) 订阅。
- * ════════════════════════════════════════════════════════════════════════ */
-export function WFStoresProvider({
-  stores,
-  children,
-}: {
-  children: React.ReactNode;
-  stores: WFStores;
-}) {
-  return (
-    <WFStoresContext.Provider value={stores}>
-      {children}
-      <NodeJsonViewerPortal store={stores.viewer} />
-    </WFStoresContext.Provider>
-  );
-}
-
-function NodeJsonViewerPortal({ store }: { store: StoreApi<NodeJsonViewerStore> }) {
+const NodeJsonViewerPortal = ({ store }: { store: StoreApi<NodeJsonViewerStore> }) => {
   const viewer = useZustandStore(store, (state) => state.viewer);
   const getNodeJson = useZustandStore(store, (state) => state.getNodeJson);
   const getNodeView = useZustandStore(store, (state) => state.getNodeView);
@@ -589,4 +569,24 @@ function NodeJsonViewerPortal({ store }: { store: StoreApi<NodeJsonViewerStore> 
       request={viewer}
     />
   );
-}
+};
+
+/* ════════════════════════════════════════════════════════════════════════
+ *  WFStoresProvider —— 由持有者（WorkflowEditorInner）在组件体内创建 3 个
+ *  store 实例并一次性下发。持有者自身用 useIOEditApi()/useRgthreeApi()/
+ *  useViewerApi() 直写；渲染子树经 useStore(selector) 订阅。
+ * ════════════════════════════════════════════════════════════════════════ */
+export const WFStoresProvider = ({
+  stores,
+  children,
+}: {
+  children: React.ReactNode;
+  stores: WFStores;
+}) => {
+  return (
+    <WFStoresContext.Provider value={stores}>
+      {children}
+      <NodeJsonViewerPortal store={stores.viewer} />
+    </WFStoresContext.Provider>
+  );
+};

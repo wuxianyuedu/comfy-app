@@ -43,7 +43,7 @@ export type SourceModalProps = {
   onClose: () => void;
 };
 
-export function SourceModal({ data, loading, error, onClose }: SourceModalProps) {
+export const SourceModal = ({ data, loading, error, onClose }: SourceModalProps) => {
   const activeText = useMemo(() => {
     if (data?.source === null || data?.source === undefined) {
       return "";
@@ -160,4 +160,4 @@ export function SourceModal({ data, loading, error, onClose }: SourceModalProps)
       </DialogContent>
     </Dialog>
   );
-}
+};

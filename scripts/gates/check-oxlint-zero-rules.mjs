@@ -216,6 +216,18 @@ const ZERO_RULES = [
       ignore: [String.raw`\[.*\]`, "^_.*", String.raw`^[A-Z].*\.tsx$`],
     },
   },
+  // ── 「全规则档」B 批：`no-shadow` 整件清零。
+  // 25 份 / 66 处：测试内局部重复声明与回调参数改写名（含动态 import 的重复解构去掉），
+  // 全部只改名 / 删冗余解构，不改行为。
+  { rule: "no-shadow", issue: "全规则档 B 批：25 份 / 66 处全清" },
+  // ── 「全规则档」B 批：`react/function-component-definition` 整件清零。
+  // 593 份 / 1041 处组件声明改箭头函数；前向引用按依赖顺序重排（74 处），
+  // memo/forwardRef 内命名函数表达式补 34 处 displayName。
+  {
+    rule: "react/function-component-definition",
+    issue: "全规则档 B 批：593 份 / 1041 处全清（重排 74 处 + displayName 34 处）",
+    options: { namedComponents: "arrow-function", unnamedComponents: "arrow-function" },
+  },
   // ── #6444「全规则档」A 批收官（2026-12-11）：只剩 `react/rule-suppression`
   {
     rule: "react/rule-suppression",

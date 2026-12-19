@@ -30,7 +30,7 @@ type Story = StoryObj<typeof HeaderHarness>;
  * 与 `LogPanel` 里那几行同一写法（同一个 `useLogPanel`、同一派生），不另写「story 版状态」；
  * `log-scene` 一类旋钮留在 `parameters` 上（见 `store-sources.tsx`）。
  */
-function HeaderHarness({ wrapInitial = false }: { wrapInitial?: boolean }) {
+const HeaderHarness = ({ wrapInitial = false }: { wrapInitial?: boolean }) => {
   const header = useLogPanel((state) => state.header);
   const setOrigin = useLogPanel((state) => state.setOrigin);
   const setIsOpen = useLogPanel((state) => state.setIsOpen);
@@ -71,7 +71,7 @@ function HeaderHarness({ wrapInitial = false }: { wrapInitial?: boolean }) {
       />
     </div>
   );
-}
+};
 
 /** 默认（`mixed` 场景）：三段来源混在一起，计数与来源分桶都是真负载。 */
 export const Default: Story = {

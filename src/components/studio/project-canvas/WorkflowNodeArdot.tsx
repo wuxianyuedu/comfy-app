@@ -49,7 +49,7 @@ function portChipBorder(color: string) {
 }
 
 /* ── 类型 chip ── */
-function PortChip({ type }: { type: string }) {
+const PortChip = ({ type }: { type: string }) => {
   const t = upperToken(type);
   const isImg = t === "IMAGE" || t === "MASK";
   const isVid = t === "VIDEO" || t.startsWith("VHS") || t === "AUDIO";
@@ -75,10 +75,10 @@ function PortChip({ type }: { type: string }) {
       {type}
     </TypeChip>
   );
-}
+};
 
 /* ── 端点（外层 wrapper 的 absolute 子元素，半圆骑跨 Card 边框）── */
-function PortDot({
+const PortDot = ({
   side,
   color,
   top,
@@ -87,7 +87,7 @@ function PortDot({
   side: "left" | "right";
   /** 距 wrapper 顶部 px（按 Ardot 实测绝对位置） */
   top: number;
-}) {
+}) => {
   const stroke = side === "right" ? "var(--color-card)" : "var(--color-border-strong)";
   return (
     <span
@@ -103,10 +103,10 @@ function PortDot({
       }}
     />
   );
-}
+};
 
 /* ── STRING 端口行（label subrow + textarea，不含端点；端点由外层 wrapper 渲染）── */
-function PortRowString({ label, type, value }: { label: string; type: string; value: string }) {
+const PortRowString = ({ label, type, value }: { label: string; type: string; value: string }) => {
   return (
     <div className="flex h-21.5 flex-col gap-1.5 py-1.5">
       <div className="flex h-4 items-center justify-between gap-2.5 pr-3.5 pl-3.5">
@@ -127,10 +127,10 @@ function PortRowString({ label, type, value }: { label: string; type: string; va
       />
     </div>
   );
-}
+};
 
 /* ── INT/FLOAT 端口行（单行 33h：label + spacer + miniInput + chip） ── */
-function PortRowInt({ label, type, value }: { label: string; type: string; value: string }) {
+const PortRowInt = ({ label, type, value }: { label: string; type: string; value: string }) => {
   return (
     <div className="flex h-8.25 items-center gap-2.5 pr-3.5 pl-3.5">
       <span
@@ -150,10 +150,10 @@ function PortRowInt({ label, type, value }: { label: string; type: string; value
       <PortChip type={type} />
     </div>
   );
-}
+};
 
 /* ── 输出端口行（28h：spacer + label + chip + pr 让出右端点位置） ── */
-function PortRowOutput({ label, type }: { label: string; type: string }) {
+const PortRowOutput = ({ label, type }: { label: string; type: string }) => {
   return (
     <div className="flex h-7 items-center gap-2.5 pr-3.5 pl-3.5">
       <div className="flex-1" />
@@ -166,14 +166,14 @@ function PortRowOutput({ label, type }: { label: string; type: string }) {
       <PortChip type={type} />
     </div>
   );
-}
+};
 
 /**
  * 纯视觉工作流节点（无运行时逻辑）。
  * 通过 nodeTypes.workflowArdot 渲染到画布，仅供先看视觉、再叠功能。
  * 结构：<div wrapper 340×353> + <Card overflow-hidden rounded-[14]> + <端点层 absolute inset-0>。
  */
-export function WorkflowNodeArdot() {
+export const WorkflowNodeArdot = () => {
   return (
     <div className="relative w-85">
       {/* ── Card 自身（overflow-hidden 保护底部 ActionBtn 圆角）── */}
@@ -309,7 +309,7 @@ export function WorkflowNodeArdot() {
       </div>
     </div>
   );
-}
+};
 
 const MemoizedWorkflowNodeArdot = React.memo(WorkflowNodeArdot);
 MemoizedWorkflowNodeArdot.displayName = "WorkflowNodeArdot";

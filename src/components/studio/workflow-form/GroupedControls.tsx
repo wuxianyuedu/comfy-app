@@ -8,7 +8,7 @@ import { VideoControl } from "./VideoControl";
 import { SECTION_ACCENT } from "./DynamicWorkflowForm/constants";
 import { SectionHeader } from "./DynamicWorkflowForm/SectionHeader";
 
-function GroupedControls({
+const GroupedControls = ({
   dimension,
   video,
   values,
@@ -40,7 +40,7 @@ function GroupedControls({
   /** IO 编辑态：行内 👁 切换参数在 visibilityMode 模式下的可见性。 */
   visibilityMode?: string | null;
   workflowId?: string;
-}) {
+}) => {
   if (!dimension && !video) {
     return null;
   }
@@ -100,7 +100,7 @@ function GroupedControls({
       </div>
     </>
   );
-}
+};
 
 /** 组合控件覆盖到的端口（顺序 = 声明顺序，两端稳定）。 */
 function groupEntries(group: DimensionGroup | VideoGroup | null): Array<EnrichedWidget> {

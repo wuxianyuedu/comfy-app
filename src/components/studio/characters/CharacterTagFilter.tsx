@@ -16,7 +16,7 @@ import { buildTagChips, TAG_FILTER_COLLAPSED, visibleTagChips, type TagFacet } f
 /** 标签行展开状态的本地记忆键。 */
 const TAG_EXPANDED_KEY = "comfyapp:characters:tags-expanded";
 
-export function CharacterTagFilter({
+export const CharacterTagFilter = ({
   onClear,
   onToggle,
   selectedTags,
@@ -26,7 +26,7 @@ export function CharacterTagFilter({
   onToggle: (tag: string) => void;
   selectedTags: ReadonlyArray<string>;
   tagFacets: ReadonlyArray<TagFacet>;
-}) {
+}) => {
   const chips = useMemo(() => buildTagChips(tagFacets, selectedTags), [selectedTags, tagFacets]);
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState(() => readStorageItem(TAG_EXPANDED_KEY) === "1");
@@ -108,4 +108,4 @@ export function CharacterTagFilter({
       </div>
     </div>
   );
-}
+};

@@ -138,10 +138,10 @@ describe("详情头部：文件名 / 修改时间 / 标识（#5895）", () => {
         })}
       />,
     );
-    const meta = screen.getByTestId("workflow-identity-meta");
-    expect(meta.textContent).toContain("同名工作流.json");
-    expect(meta.textContent).toContain("修改于 2026-11-25 17:19:00");
-    expect(meta.textContent).toContain("标识 951cps12");
+    const metaElement = screen.getByTestId("workflow-identity-meta");
+    expect(metaElement.textContent).toContain("同名工作流.json");
+    expect(metaElement.textContent).toContain("修改于 2026-11-25 17:19:00");
+    expect(metaElement.textContent).toContain("标识 951cps12");
   });
 
   it("在线行没有磁盘来源时仍给稳定 id，不整行消失", () => {

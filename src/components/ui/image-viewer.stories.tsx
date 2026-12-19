@@ -26,7 +26,7 @@ type StoryArgs = {
   sourceName: MediaSourceName;
 };
 
-function ViewerWithSource({ sourceName, label, open: initialOpen }: StoryArgs) {
+const ViewerWithSource = ({ sourceName, label, open: initialOpen }: StoryArgs) => {
   const [open, setOpen] = useState(initialOpen);
   const src = String(resolveSource("media", sourceName));
   return (
@@ -55,7 +55,7 @@ function ViewerWithSource({ sourceName, label, open: initialOpen }: StoryArgs) {
       </p>
     </div>
   );
-}
+};
 
 const meta = {
   title: "UI/ImageViewer",

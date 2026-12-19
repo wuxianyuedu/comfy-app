@@ -10,7 +10,7 @@ import { ReadErrorState } from "~/components/ui/read-error-state";
 
 import { useAnimeWorkflowPack } from "../hooks/use-anime-workflow-pack";
 
-export function AnimeWorkflowPackPanel() {
+export const AnimeWorkflowPackPanel = () => {
   const { busyPath, candidates, error, importPack, isLoading, retry } = useAnimeWorkflowPack();
 
   return (
@@ -82,4 +82,4 @@ export function AnimeWorkflowPackPanel() {
       )}
     </div>
   );
-}
+};

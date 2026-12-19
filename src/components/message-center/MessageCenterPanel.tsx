@@ -77,7 +77,7 @@ function fmtTime(t: number): string {
 
 /** 组头：一次启动与下一次启动之间的分隔。每一组**都有**组头（含第一组：第一行
  *  同时也是图例）；「本次启动」用主色 + 实心点标出，更早批次退回弱色。 */
-function RunGroupHeader({ group }: { group: MessageRunGroup<MessageRecord> }) {
+const RunGroupHeader = ({ group }: { group: MessageRunGroup<MessageRecord> }) => {
   return (
     <li
       aria-label={`${group.label}${group.isCurrent ? "（当前）" : ""}`}
@@ -110,9 +110,9 @@ function RunGroupHeader({ group }: { group: MessageRunGroup<MessageRecord> }) {
       <span className={`h-px flex-1 ${group.isCurrent ? "bg-primary/30" : "bg-border-subtle"}`} />
     </li>
   );
-}
+};
 
-export function MessageCenterPanel() {
+export const MessageCenterPanel = () => {
   const open = useMessageCenterStore((s) => s.open);
   const messages = useMessageCenterStore((s) => s.messages);
   const setOpen = useMessageCenterStore((s) => s.setOpen);
@@ -389,4 +389,4 @@ export function MessageCenterPanel() {
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
   );
-}
+};

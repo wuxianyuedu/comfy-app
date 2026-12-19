@@ -54,7 +54,7 @@ const FILTER_LABELS: Array<{ label: string; value: Level | "all" }> = [
  *`~/components/ui/dialog-width` 的文件头（ISSUE #720）。 */
 const EXEC_LOG_WIDTH = modalWidth("w-5xl");
 
-export const GlobalStepLogPanel = React.memo(function GlobalStepLogPanel() {
+export const GlobalStepLogPanel = React.memo(() => {
   const { settings } = useCanvasSettings();
   const debugMode = settings.debugMode;
   const activeTaskId = useActiveTaskId();
@@ -394,3 +394,4 @@ export const GlobalStepLogPanel = React.memo(function GlobalStepLogPanel() {
     </>
   );
 });
+GlobalStepLogPanel.displayName = "GlobalStepLogPanel";

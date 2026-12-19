@@ -86,16 +86,73 @@ export type TaskLogTimelineProps = {
   topSlot?: ReactNode;
 };
 
+/** 标准行：时刻 + 级别徽章 + 正文 + 来源。两处弹窗的行形态一致，收在这里。 */
+const DefaultLogRow = ({
+  log,
+  query,
+  rowTestId,
+}: {
+  log: TaskLogEntry;
+  query: string;
+  rowTestId?: string;
+}) => {
+  return (
+    <div
+      className="border-border-subtle hover:bg-card flex items-start gap-2.5 border-b px-4 py-1 font-mono text-sm leading-snug"
+      data-level={log.level}
+      data-testid={rowTestId}
+    >
+      <span className="text-ink-muted shrink-0">{fmtTime(log.t)}</span>
+      <span
+        className={`text-2xs shrink-0 rounded border px-1.5 py-0.5 font-medium uppercase ${LEVEL_STYLES[log.level]}`}
+      >
+        {levelLabel(log.level)}
+      </span>
+      <span className="text-ink-strong min-w-0 flex-1 wrap-break-word whitespace-pre-wrap">
+        <HighlightedLogText query={query} text={log.msg} />
+      </span>
+      {log.src !== undefined && log.src !== "" && (
+        <TruncatedText className="text-ink-fainter hover:text-ink-faint text-2xs max-w-50 shrink-0 truncate">
+          {log.src}
+        </TruncatedText>
+      )}
+    </div>
+  );
+};
+
+/** 无日志时的默认占位（消费方不传 `emptySlot` 时兜底，避免空列表静默）。
+ * 可选 `description` / `action`：`EmptyState` 的 `panel` 档已支持渲染这两件，
+ * 转本地日志弹窗用它补「为什么 + 下一步」（ISSUE #5981 §3.16.2 第 8 条）。 */
+export const TaskLogEmptyHint = ({
+  action,
+  description,
+  message,
+}: {
+  action?: ReactNode;
+  description?: ReactNode;
+  message: string;
+}) => {
+  return (
+    <EmptyState
+      action={action}
+      description={description}
+      icon={FileText}
+      title={message}
+      variant="panel"
+    />
+  );
+};
+
 /** 弹窗里的行数是一处界面预算，不是「倒数 300 条」这段算式各写一遍 ——
  * 尾部窗口收在`~/lib/page-window`（规范 16 §16.2.4.67）。 */
-export function TaskLogTimeline({
+export const TaskLogTimeline = ({
   logs,
   rowTestId,
   topSlot,
   emptySlot,
   listClassName,
   renderRow,
-}: TaskLogTimelineProps) {
+}: TaskLogTimelineProps) => {
   const [filter, setFilter] = useState<Level | "all">("all");
   const [query, setQuery] = useState("");
   /* 贴底与「用户有没有接管滚动」的判据收在`ui/use-scroll-follow`
@@ -202,61 +259,4 @@ export function TaskLogTimeline({
       </div>
     </>
   );
-}
-
-/** 标准行：时刻 + 级别徽章 + 正文 + 来源。两处弹窗的行形态一致，收在这里。 */
-function DefaultLogRow({
-  log,
-  query,
-  rowTestId,
-}: {
-  log: TaskLogEntry;
-  query: string;
-  rowTestId?: string;
-}) {
-  return (
-    <div
-      className="border-border-subtle hover:bg-card flex items-start gap-2.5 border-b px-4 py-1 font-mono text-sm leading-snug"
-      data-level={log.level}
-      data-testid={rowTestId}
-    >
-      <span className="text-ink-muted shrink-0">{fmtTime(log.t)}</span>
-      <span
-        className={`text-2xs shrink-0 rounded border px-1.5 py-0.5 font-medium uppercase ${LEVEL_STYLES[log.level]}`}
-      >
-        {levelLabel(log.level)}
-      </span>
-      <span className="text-ink-strong min-w-0 flex-1 wrap-break-word whitespace-pre-wrap">
-        <HighlightedLogText query={query} text={log.msg} />
-      </span>
-      {log.src !== undefined && log.src !== "" && (
-        <TruncatedText className="text-ink-fainter hover:text-ink-faint text-2xs max-w-50 shrink-0 truncate">
-          {log.src}
-        </TruncatedText>
-      )}
-    </div>
-  );
-}
-
-/** 无日志时的默认占位（消费方不传 `emptySlot` 时兜底，避免空列表静默）。
- * 可选 `description` / `action`：`EmptyState` 的 `panel` 档已支持渲染这两件，
- * 转本地日志弹窗用它补「为什么 + 下一步」（ISSUE #5981 §3.16.2 第 8 条）。 */
-export function TaskLogEmptyHint({
-  action,
-  description,
-  message,
-}: {
-  action?: ReactNode;
-  description?: ReactNode;
-  message: string;
-}) {
-  return (
-    <EmptyState
-      action={action}
-      description={description}
-      icon={FileText}
-      title={message}
-      variant="panel"
-    />
-  );
-}
+};

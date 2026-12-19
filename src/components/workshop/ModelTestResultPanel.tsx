@@ -58,7 +58,7 @@ type ResultPanelController = ResultCardController &
   Pick<ModelTestController, "generatingSince" | "requestRows" | "taskLogs">;
 
 /** 卡片外壳：白底细边 + 轻投影，标题行 = 图标 + 名称 + 右侧弱化说明或操作区。 */
-function Panel({
+const Panel = ({
   action,
   children,
   className,
@@ -73,7 +73,7 @@ function Panel({
   hint?: string;
   icon: ReactNode;
   title: string;
-}) {
+}) => {
   return (
     <section
       className={cn(
@@ -98,16 +98,16 @@ function Panel({
       {children}
     </section>
   );
-}
+};
 
 /** 状态徽标：完成 / 生成中 / 待生成 / 失败 / 已取消。 */
-function StatusChip({
+const StatusChip = ({
   state,
   text,
 }: {
   state: "cancelled" | "done" | "error" | "generating" | "idle";
   text: string;
-}) {
+}) => {
   return (
     <span
       className={cn(
@@ -132,21 +132,27 @@ function StatusChip({
       {text}
     </span>
   );
-}
+};
 
 /** 空态占位：虚线框 + 说明，告诉用户这里会出现什么。 */
-function EmptySlot({ children }: { children: ReactNode }) {
+const EmptySlot = ({ children }: { children: ReactNode }) => {
   return (
     <div className="border-border bg-surface-1 text-ink-soft flex h-52 flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 text-center text-xs">
       {children}
     </div>
   );
-}
+};
 
 /** 本地工作流任务的执行日志（与工作流库「就地运行」同一份 SSE log 流）。
  *  自动滚动开启时，新日志到达即滚到底部 —— 任务卡住时，最后几行直接指到停在
  *  哪个节点；关掉后视图停在用户翻到的位置（#4743）。 */
-function TaskLogSection({ autoscroll, logs }: { autoscroll: boolean; logs: Array<TaskLogEntry> }) {
+const TaskLogSection = ({
+  autoscroll,
+  logs,
+}: {
+  autoscroll: boolean;
+  logs: Array<TaskLogEntry>;
+}) => {
   const boxRef = useRef<HTMLDivElement | null>(null);
   /* 日志逐行的时间在行数据里派生一次：SSE 日志随任务跑持续追加，逐行格式化会
    * 在每次父渲染重复一遍（#5290）。 */
@@ -198,10 +204,10 @@ function TaskLogSection({ autoscroll, logs }: { autoscroll: boolean; logs: Array
       ))}
     </div>
   );
-}
+};
 
 /** 产物卡：按运行状态给预览形态（生成中进度环 / 完成预览 / 空占位）。 */
-function ResultCard({ c }: { c: ResultCardController }) {
+const ResultCard = ({ c }: { c: ResultCardController }) => {
   const cancelled = c.error !== null && classifyModelTestError(c.error) === "已取消";
   const state = c.generating
     ? "generating"
@@ -362,12 +368,12 @@ function ResultCard({ c }: { c: ResultCardController }) {
       )}
     </Panel>
   );
-}
+};
 
 /** 日志卡（中栏，#4743）：整行标题是可折叠开关（状态持久化），折叠只留一行；
  *  展开后是「自动滚动 / 大屏查看」操作行 + 日志列表。渲染在中栏（右栏太窄，
  *  等宽字体行频繁截断）。 */
-export function LogsCard({
+export const LogsCard = ({
   failed,
   logs,
   onOpenScreen,
@@ -377,7 +383,7 @@ export function LogsCard({
   logs: Array<TaskLogEntry>;
   /** 打开「大屏查看日志」弹窗；不传 = 当前没有可看的任务（按钮不出现）。 */
   onOpenScreen?: () => void;
-}) {
+}) => {
   const [autoscroll, setAutoscroll] = useState(true);
   const hasLogs = logs.length > 0;
   return (
@@ -421,10 +427,10 @@ export function LogsCard({
       )}
     </CollapsiblePanel>
   );
-}
+};
 
 /** 右栏整体：产物 / 分节点进度（#4811，原在中栏）/ 请求与响应（执行日志在中栏）。 */
-export function ModelTestResultPanel({
+export const ModelTestResultPanel = ({
   c,
   excerptPretty,
   onExcerptPretty,
@@ -432,7 +438,7 @@ export function ModelTestResultPanel({
   c: ResultPanelController;
   excerptPretty: boolean;
   onExcerptPretty: (pretty: boolean) => void;
-}) {
+}) => {
   const hasDetails = c.requestRows.length > 0 || c.responseRows.length > 0;
   return (
     /* max-h 与中/左栏同口径（ISSUE #4983/#4991）：右栏也封顶在显示区域高度，
@@ -485,4 +491,4 @@ export function ModelTestResultPanel({
       )}
     </div>
   );
-}
+};

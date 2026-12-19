@@ -21,7 +21,7 @@ import { TruncatedText } from "~/components/ui/truncated-text";
 import { contractModeTree } from "../mode-contract-config";
 import type { ModeUsage } from "../hooks/use-mode-contract-usage";
 
-export function ModeContractModeNav({
+export const ModeContractModeNav = ({
   activeMode,
   storedCustomized,
   unsavedMode = null,
@@ -44,7 +44,7 @@ export function ModeContractModeNav({
   unsavedMode?: string | null;
   /** 每个模式的使用量（ISSUE #5755；与影响面区块同一份数字）。 */
   usage: ReadonlyMap<string, ModeUsage>;
-}) {
+}) => {
   /* 类别 → 是否展开。**初始全部展开**（把每个类别先表一次态），收起是「先看别的
      类别」的临时动作，默认折着等于把当前模式藏起来。 */
   const groups = contractModeTree();
@@ -288,4 +288,4 @@ export function ModeContractModeNav({
       </div>
     </>
   );
-}
+};

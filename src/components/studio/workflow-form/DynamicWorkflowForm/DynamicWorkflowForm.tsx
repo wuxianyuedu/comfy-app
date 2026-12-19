@@ -11,7 +11,7 @@ import { useDynamicWorkflowForm } from "./hooks/use-dynamic-workflow-form";
 
 export type { DynamicWorkflowFormProps };
 
-export function DynamicWorkflowForm(props: DynamicWorkflowFormProps) {
+export const DynamicWorkflowForm = (props: DynamicWorkflowFormProps) => {
   const controller = useDynamicWorkflowForm(props);
 
   return (
@@ -35,6 +35,6 @@ export function DynamicWorkflowForm(props: DynamicWorkflowFormProps) {
       workflowId={props.workflowId}
     />
   );
-}
+};
 
 export default DynamicWorkflowForm;

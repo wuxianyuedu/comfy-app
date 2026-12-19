@@ -21,7 +21,7 @@ type FilmStudioPropertyPanelProps = {
   selectedShot: ShotListItem;
 };
 
-export function FilmStudioPropertyPanel({ c, selectedShot }: FilmStudioPropertyPanelProps) {
+export const FilmStudioPropertyPanel = ({ c, selectedShot }: FilmStudioPropertyPanelProps) => {
   const isProjectSource = c.shotSource === "project" && c.projectShotCount > 0;
   return (
     <aside
@@ -247,4 +247,4 @@ export function FilmStudioPropertyPanel({ c, selectedShot }: FilmStudioPropertyP
       </div>
     </aside>
   );
-}
+};

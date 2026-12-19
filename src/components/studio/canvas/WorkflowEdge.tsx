@@ -86,7 +86,7 @@ function parseHexColor(color: string): [number, number, number] | null {
   return null;
 }
 
-export const WorkflowEdge = React.memo(function WorkflowEdge(props: EdgeProps) {
+export const WorkflowEdge = React.memo((props: EdgeProps) => {
   const { id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, style, data } =
     props;
 
@@ -174,3 +174,4 @@ export const WorkflowEdge = React.memo(function WorkflowEdge(props: EdgeProps) {
     </>
   );
 });
+WorkflowEdge.displayName = "WorkflowEdge";
