@@ -182,6 +182,7 @@ export function applyImageReview(
     hit = true;
     return { ...raw, imageReview: verdict };
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
   return hit ? next : entities;
 }
 
@@ -221,6 +222,7 @@ export function applyReview(
       ...(history.length > 0 ? { reviewHistory: history } : {}),
     };
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
   return hit ? next : entities;
 }
 
@@ -418,6 +420,7 @@ export function applyHumanVerdict(
     hit = true;
     return { ...raw, humanVerdict: verdict };
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
   return hit ? next : entities;
 }
 
@@ -469,5 +472,6 @@ export function applyHumanRating(
     // undefined 键不落：序列化后 null 与缺省在宽容读下等价，这里保留 null 显式语义。
     return value === null ? { ...raw, humanRating: null } : { ...raw, humanRating: value };
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
   return hit ? next : entities;
 }

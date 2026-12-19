@@ -32,6 +32,7 @@ export function useWorkflowModeDefaults(
       return {};
     }
     const detail = workflowDetailQ.data;
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     if (detail === null || detail === undefined) {
       return {};
     }

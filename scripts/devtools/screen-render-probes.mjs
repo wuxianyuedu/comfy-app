@@ -99,6 +99,7 @@ export function installDomRuntime() {
         }
       }
       const own =
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         el.getAttribute("aria-label") ??
         el.getAttribute("title") ??
         el.getAttribute("placeholder") ??
@@ -356,6 +357,7 @@ export function installDomRuntime() {
         sh: el.scrollHeight,
         sw: el.scrollWidth,
         tag: el.tagName.toLowerCase(),
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         text: (el.textContent ?? "").replaceAll(/\s+/g, " ").trim().slice(0, 60),
         w: rect.w,
         way,

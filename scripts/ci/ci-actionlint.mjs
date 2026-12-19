@@ -275,7 +275,9 @@ export function runCiActionlint(io = {}) {
     cwd,
     encoding: "utf8",
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const status = res?.status ?? null;
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const output = `${res?.stdout ?? ""}${res?.stderr ?? ""}`.trimEnd();
   if (output) {
     log(output);

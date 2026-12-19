@@ -119,6 +119,7 @@ function run(command, args, cwd) {
   });
   return {
     status: done.status ?? -1,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     output: `${done.stdout ?? ""}${done.stderr ?? ""}`,
   };
 }
@@ -481,6 +482,7 @@ export function parseArgs(argv) {
 }
 
 const invokedDirectly =
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   process.argv[1] !== undefined &&
   path.resolve(process.argv[1]) === path.resolve(import.meta.filename);
 

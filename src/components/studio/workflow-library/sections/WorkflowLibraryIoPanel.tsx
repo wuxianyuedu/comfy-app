@@ -136,6 +136,7 @@ export function WorkflowLibraryIoPanel({
    * 若只在上次挂载时播种，作者本地旧态会在下一次编辑时**整份写回**，刚报告
    * 「已摘除」的口复活。按**内容**快照判外部变化：变了就重播种。自家
    * commit → PATCH → 重拉也会经过这里（服务端保留作者编辑，重播种等价回读）。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const storedIOSnapshot = useMemo(() => JSON.stringify(storedIO ?? {}), [storedIO]);
   const draftBaseRef = useRef(storedIOSnapshot);
   /* 最近送出去的草稿内容（键序无关）。PATCH 之后必然重拉，回来的 `storedIO` 十有八九
@@ -151,6 +152,7 @@ export function WorkflowLibraryIoPanel({
      * 「内容变了 ⇒ 重播种」，于是刚打的字符被吞掉；反向删除同理（删完又冒回来）。
      * 判据：回来的内容与最近送出的任何一份等价 ⇒ 是自己写的回声，跳过重播种。
      * 而「口被摘除 / 重映射」那一形（外部结构性变化）内容必然不等价 ⇒ 照旧重播种。 */
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const echo = stableSnapshot(storedIO ?? {});
     if (recentlySentRef.current.includes(echo)) {
       return;
@@ -187,6 +189,7 @@ export function WorkflowLibraryIoPanel({
     () =>
       effectiveMode !== null &&
       effectiveMode !== "" &&
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       Object.values(draft).some((entry) => entry?.modeOverrides?.[effectiveMode] !== undefined),
     [draft, effectiveMode],
   );
@@ -218,6 +221,7 @@ export function WorkflowLibraryIoPanel({
      * （runAsyncAction 已经弹「更新参数配置失败」），这里只负责不变成 unhandled rejection。 */
     try {
       const settled = onPatchWorkflowIO(payload);
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       if (typeof settled?.catch === "function") {
         settled.catch(() => undefined);
       }
@@ -404,6 +408,7 @@ export function WorkflowLibraryIoPanel({
         ))}
         <span className="ml-auto shrink-0">
           <MultiModeSelect
+            // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
             defaultMode={defaultMode ?? modes[0] ?? ""}
             hideExtraBadge
             modes={modes}

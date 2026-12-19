@@ -4,6 +4,7 @@
  * 以及与之配对的最后一个 `]` 或 `}`。
  */
 export function extractJson(text: string): unknown {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   let trimmed = (text ?? "").trim();
 
   if (!trimmed) {

@@ -84,6 +84,7 @@ export function localStampOf(value) {
     return localTimestamp(value);
   }
   const ms = typeof value === "number" ? value : Date.parse(String(value));
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return Number.isFinite(ms) ? localTimestamp(new Date(ms)) : String(value ?? "");
 }
 
@@ -192,6 +193,7 @@ export function createLogSink(
   return {
     file: target,
     write(message, level = "INFO") {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       const name = LEVELS[level] ?? LEVELS.INFO;
       const line = `[${localTimestamp()}] [${name}] ${formatPrefix(runId, tag)}${message}`;
       process.stdout.write(`${line}\n`);

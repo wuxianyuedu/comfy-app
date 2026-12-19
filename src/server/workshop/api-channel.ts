@@ -123,6 +123,7 @@ async function readResponseBufferCapped(res: Response, maxBytes: number): Promis
       if (done) {
         break;
       }
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
       if (value) {
         total += value.byteLength;
         if (total > maxBytes) {

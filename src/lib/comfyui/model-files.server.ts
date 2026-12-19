@@ -95,6 +95,7 @@ function isWithinRoot(root: string, candidate: string): boolean {
  * 找；目录本身就叫模型类型时再试 `<fileName>`，见 `findModelFile`）。
  */
 export async function resolveModelFileRoots(comfyuiPath: string): Promise<Array<string>> {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const root = (comfyuiPath ?? "").trim();
   if (root === "") {
     return [];

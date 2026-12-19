@@ -43,6 +43,7 @@ export const RETRIES = 2;
  * @returns {{kind: string, detail: string}}
  */
 export function classifyGithubFailure(status, body, remaining) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const text = String(body ?? "");
   if (status === 401) {
     return {
@@ -82,6 +83,7 @@ export function classifyGithubFailure(status, body, remaining) {
  * @returns {{kind: string, detail: string}}
  */
 export function classifyCnbFailure(status, body) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const text = String(body ?? "");
   const scope = /Missing required scopes?:?\s*(?<scope>[^\s",}]*)/i.exec(text);
   if (status === 401) {
@@ -580,6 +582,7 @@ export async function updateBody(ctx, number, body) {
     return { ok: false, detail: `读旧正文：${detail.detail}` };
   }
   const previous = String(detail.json?.body ?? detail.json?.data?.body ?? "");
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   if (previous.replace(/\s+$/, "") === String(body ?? "").replace(/\s+$/, "")) {
     return { ok: true, changed: false, previous };
   }

@@ -104,6 +104,7 @@ const buildBoundaryPinNode = (
     /* 显示名链路：边界 pin 的 `label`（作者业务名）**优先**，取不到回落 `localized`
      *（ComfyUI 的 i18n），最后兜底 `name` —— 标题永不为空；与 WfSubgraphNode.outputs.display
      * 同链路，两层渲染同一字符串，`name === type` 时 tooltip 补上解析出的类型以便区分。 */
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     title: pin.label ?? pin.localized ?? pin.name ?? "",
     type: pin.type,
     direction: kind,
@@ -191,6 +192,7 @@ function layoutBoundaryPins(
   const rightRailX = maxX + RAIL_GAP;
 
   const rawPosOf = (pin: BoundaryPin): [number, number] | null => {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型已收窄为单一分支，保留字面量比较
     if (Array.isArray(pin.pos) && pin.pos.length >= 2) {
       const x = Number(pin.pos[0]) || 0;
       const y = Number(pin.pos[1]) || 0;
@@ -238,11 +240,9 @@ function layoutBoundaryPins(
   };
   const inputsDefault = computeGroupDefault(inputsRaw, "left");
   const outputsDefault = computeGroupDefault(outputsRaw, "right");
-
   const positionsById = detail.positions ?? {};
   const savedIn: [number, number] | undefined = positionsById["grp:bpin:inputs"];
   const savedOut: [number, number] | undefined = positionsById["grp:bpin:outputs"];
-
   const inputsGroupPos = savedIn
     ? { x: savedIn[0], y: savedIn[1] }
     : (inputsDefault ?? {
@@ -255,7 +255,6 @@ function layoutBoundaryPins(
         x: rightRailX - GROUP_PAD_X,
         y: minY - GROUP_TITLE_BAR,
       });
-
   const stackRel = (i: number) => GROUP_TITLE_BAR + i * (IO_PORT_HEIGHT + PORT_ROW_GAP);
   const inputsRelYs = detail.boundaryPins.inputs.map((_p, i) => {
     const r = inputsRaw[i];
@@ -272,7 +271,6 @@ function layoutBoundaryPins(
     }
     return Math.max(minHeight, Math.max(...relYs) + IO_PORT_HEIGHT + GROUP_PAD_Y_BOTTOM);
   };
-
   const out: Array<Node> = [];
 
   const inputsGroup = buildBoundaryGroup(
@@ -368,6 +366,7 @@ export function buildInitialNodes(ctx: BuildInitialNodesCtx): Array<Node> {
       }
       if (bl.kind === "output") {
         (boundaryOutputsByNodeId[nid] ??= new Set()).add(slot);
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型已收窄为单一分支，保留字面量比较
       } else if (bl.kind === "input") {
         (boundaryInputsByNodeId[nid] ??= new Set()).add(slot);
       }
@@ -577,6 +576,7 @@ export function buildInitialNodes(ctx: BuildInitialNodesCtx): Array<Node> {
 
   const useSavedPositions =
     savedPositions !== null &&
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     savedPositions !== undefined &&
     positionsCount > 0 &&
     positionsCount >= realNodes.length;

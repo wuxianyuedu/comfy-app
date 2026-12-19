@@ -372,9 +372,11 @@ function identifierUsed(source, name) {
     }
     /* import 子句里的那几个标识符不算「用到」。 */
     const parent = node.parent;
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     if (parent !== undefined && ts.isImportSpecifier(parent)) {
       return;
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     if (parent !== undefined && ts.isImportClause(parent)) {
       return;
     }
@@ -436,6 +438,7 @@ export function missingRequiredArgs(storyFile, givenArgs) {
         return;
       }
       for (const member of node.members) {
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
         if (!ts.isPropertySignature(member) || member.name === undefined) {
           continue;
         }
@@ -475,6 +478,7 @@ function assignedNamesIn(source) {
     return out;
   }
   walk(source, (node) => {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     if (ts.isJsxAttribute(node) && node.name !== undefined) {
       out.add(propName(node.name.getText(source)));
       return;
@@ -484,6 +488,7 @@ function assignedNamesIn(source) {
         ts.isShorthandPropertyAssignment(node) ||
         ts.isPropertySignature(node) ||
         ts.isBindingElement(node)) &&
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       node.name !== undefined
     ) {
       out.add(propName(node.name.getText(source)));
@@ -566,6 +571,7 @@ function hasInputSideReference(file, name) {
 function isReturnTypePosition(node) {
   /** @type {ts.Node} */
   let current = node;
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   while (current.parent !== undefined) {
     const parent = current.parent;
     if (
@@ -645,6 +651,7 @@ function referencedPropsInterfaces(component, componentFile) {
       const touched = node.members.some(
         (m) =>
           ts.isPropertySignature(m) &&
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
           m.name !== undefined &&
           identifiers.has(propName(m.name.getText(file))),
       );

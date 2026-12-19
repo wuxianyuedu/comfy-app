@@ -104,6 +104,7 @@ function parseColor(css: string): Color {
       r: Number(space.groups?.r) * 255,
       g: Number(space.groups?.g) * 255,
       b: Number(space.groups?.b) * 255,
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       a: space.groups?.a === undefined ? 1 : Number(space.groups?.a),
     };
   }
@@ -116,6 +117,7 @@ function parseColor(css: string): Color {
       r: Number(fn.groups?.r),
       g: Number(fn.groups?.g),
       b: Number(fn.groups?.b),
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       a: fn.groups?.a === undefined ? 1 : Number(fn.groups?.a),
     };
   }
@@ -368,7 +370,7 @@ test.describe("主题 token 在真产物里可解析（§3.6.1.1 产物侧）", 
                 continue;
               }
               for (const r of rules) {
-                if (r.cssText?.includes("--xy-background-pattern-color-props")) {
+                if (r.cssText.includes("--xy-background-pattern-color-props")) {
                   n++;
                 }
               }

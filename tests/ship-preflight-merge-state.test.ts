@@ -245,7 +245,9 @@ async function stage(
       });
       return {
         status: result.status ?? -1,
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         stdout: result.stdout ?? "",
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         stderr: result.stderr ?? "",
         error: result.error
           ? String((result.error as NodeJS.ErrnoException).code ?? result.error)

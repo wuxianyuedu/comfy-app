@@ -200,6 +200,7 @@ export function WorkflowDiffTab({
             当前对比：{target.name}（{SOURCE_LABELS[target.source]}）
           </p>
         )}
+        {/* oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据 */}
         {diskNote !== null && diskNote !== undefined && (
           <p className="text-ink-muted text-xs" role="status">
             {diskNote}

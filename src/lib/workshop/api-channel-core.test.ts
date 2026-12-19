@@ -467,6 +467,7 @@ describe("call* 的请求读数（options.debug，ISSUE #3791）", () => {
         debug: (row) => rows.push(row),
       },
     );
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const sent = JSON.stringify(rows[0]?.body) ?? "";
     expect(sent.length).toBeLessThan(longImage.length);
     expect(sent).toContain("截断，原长");

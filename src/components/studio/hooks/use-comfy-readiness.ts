@@ -47,6 +47,7 @@ function toBar(used: number | undefined, total: number | undefined): StatBar | n
     total === undefined ||
     Number.isNaN(total) ||
     total <= 0 ||
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     used === null ||
     used === undefined ||
     used < 0

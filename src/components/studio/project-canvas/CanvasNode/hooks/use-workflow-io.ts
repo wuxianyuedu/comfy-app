@@ -84,6 +84,7 @@ export function useWorkflowIo({ d, patch }: UseWorkflowIoArgs) {
           vanillaApi.workflowModel.list.query(),
         ]);
         if (wfRes.status === "fulfilled") {
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
           data.wfList = wfRes.value.workflows ?? [];
         }
         if (
@@ -162,12 +163,15 @@ export function useWorkflowIo({ d, patch }: UseWorkflowIoArgs) {
           if (!alive || !tplReady) {
             return;
           }
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
           setWfIO(tpl.workflowIO ?? null);
           /* SAFETY: 类型断言已复核 */
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
           const paramMap = (tpl.paramMap as Record<string, unknown>) ?? null;
           setWfParamMap(paramMap);
           /* 一并写进节点数据：运行期（use-generate）不能依赖 hook 的异步
            *  状态，映射必须随节点一起持久化，否则刷新后运行会丢掉手工线。 */
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
           patch({ paramMap: paramMap ?? undefined });
           /* 模式一致性：库卡片对 `taskType` 有 fallback，画布走同一套，避免
            * 「库显示文生图 / 画布显示未选」。优先级：

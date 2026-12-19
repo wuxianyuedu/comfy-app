@@ -94,6 +94,7 @@ export function pickPrClaimSha(ctx, explicit) {
  * @returns {string} 前 8 位
  */
 function shortOf(sha) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return String(sha ?? "").slice(0, 8);
 }
 

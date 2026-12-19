@@ -162,6 +162,7 @@ export async function reapCheckoutInstances({ root, log, run, read = readAppInst
   const codes = [];
   for (const pid of plan.pids) {
     const r = run("node", ["scripts/reap-process.mjs", String(pid)]);
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const out = `${r.stdout ?? ""}\n${r.stderr ?? ""}`.trim();
     for (const line of out.split("\n").filter(Boolean)) {
       log(`[ship]   ${pid}：${line}`);
@@ -185,6 +186,7 @@ export async function reapCheckoutInstances({ root, log, run, read = readAppInst
     );
     return CODE.NOT_RUN;
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
   if (!after) {
     log("[ship] 回读没交出形状 ⇒ 同上，记「没跑起来」");
     return CODE.NOT_RUN;

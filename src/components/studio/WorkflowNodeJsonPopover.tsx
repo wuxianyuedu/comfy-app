@@ -68,10 +68,10 @@ function buildViewJson(nodeView: RawNodeView | null): RawNodeJson | null {
     if (r.mode !== 0) {
       out.mode = r.mode;
     }
-    if (r.widgets_values?.length) {
+    if (r.widgets_values.length) {
       out.widgets_values = r.widgets_values;
     }
-    if (r.outputs?.length) {
+    if (r.outputs.length) {
       out.outputs = r.outputs;
     }
     const flagKeys = Object.keys(r.flags ?? {});

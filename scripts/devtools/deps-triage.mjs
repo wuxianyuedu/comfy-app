@@ -36,12 +36,17 @@ export function versionParts(value) {
 export function triageOutdated(json) {
   /** @type {{patch:{name:string,current:string,latest:string}[], minor:{name:string,current:string,latest:string}[], major:{name:string,current:string,latest:string}[], unknown:{name:string,current:string,latest:string}[]}} */
   const groups = { patch: [], minor: [], major: [], unknown: [] };
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   for (const [name, info] of Object.entries(json ?? {})) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     const cur = versionParts(info?.current);
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     const latest = versionParts(info?.latest);
     const row = {
       name,
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       current: String(info?.current ?? ""),
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       latest: String(info?.latest ?? ""),
     };
     if (cur.length >= 3 && latest.length >= 3) {
@@ -77,6 +82,7 @@ function main(argv) {
   });
   let json;
   try {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     json = JSON.parse(String(res.stdout ?? "").trim() || "{}");
   } catch {
     process.stderr.write(

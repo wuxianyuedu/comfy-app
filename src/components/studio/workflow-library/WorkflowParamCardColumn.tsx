@@ -217,7 +217,7 @@ export function WorkflowParamCardColumn({
               endpoint={endpoint}
               entryId="reference-image"
               headerBadges={entryBadges(contractStatusById?.["reference-image"])}
-              hostNodeId={slots[0]?.hostNodeId || slots[0]?.nodeId || ""}
+              hostNodeId={slots[0].hostNodeId || slots[0].nodeId || ""}
               idLabel="reference-image"
               key="reference-image"
               label={cardLabel}

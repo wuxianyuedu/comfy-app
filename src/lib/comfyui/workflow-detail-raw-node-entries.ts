@@ -66,11 +66,13 @@ function legacyWidgetValuesByName({ inputs, widgets }: NodeWidgetShape): {
   const legacyByName = new Map<string, unknown>();
   const seedModes = new Map<string, string>();
   const widgetInputCount = inputs.filter(
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     (inp) => inp?.widget && typeof inp.widget.name === "string",
   ).length;
   const hasSentinel = widgets.length > widgetInputCount;
   let counter = 0;
   for (const inp of inputs) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
     if (!inp || typeof inp.name !== "string") {
       continue;
     }
@@ -200,6 +202,7 @@ async function entryForInput(
     valueByName: Map<string, unknown>;
   },
 ): Promise<RawInputEntry | null> {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
   if (!inp || typeof inp.name !== "string") {
     return null;
   }

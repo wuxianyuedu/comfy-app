@@ -102,12 +102,13 @@ export function resolveCores(env = process.env) {
       return { cores: parsed, source: "CNB_CPUS", note: null };
     }
     return {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       cores: os.availableParallelism?.() ?? FALLBACK_CORES,
       source: "os",
       note: `CNB_CPUS="${raw}" 不是 ≥1 的整数，改按本机读数办`,
     };
   }
-  const local = os.availableParallelism?.();
+  const local = os.availableParallelism();
   if (Number.isInteger(local) && local >= 1) {
     return { cores: local, source: "os", note: null };
   }

@@ -55,6 +55,7 @@ const COMMENTS_MAX_PAGES = 5;
 export function extractImageUrls(text) {
   /** @type {string[]} */
   const found = [];
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   for (const m of String(text ?? "").matchAll(IMG_URL_RE)) {
     if (!found.includes(m[0])) {
       found.push(m[0]);
@@ -91,6 +92,7 @@ export function extractImageTails(text) {
  * @returns {string}
  */
 export function rewriteImageLinks(text, mapping) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return String(text ?? "").replaceAll(IMG_URL_RE, (url) => mapping.get(url) ?? url);
 }
 
@@ -323,6 +325,7 @@ export function runFetchIssue(io) {
       priority: String(data.priority ?? ""),
       labels: Array.isArray(data.labels)
         ? data.labels.map((/** @type {{name?: unknown} | string} */ l) =>
+            // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
             String(typeof l === "object" && l !== null ? (l.name ?? "") : l),
           )
         : [],

@@ -218,7 +218,9 @@ export function git(args, cwd = ROOT) {
     return {
       ok: r.status === 0,
       status: r.status ?? -1,
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       stdout: String(r.stdout ?? "").trim(),
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       stderr: String(r.stderr ?? "").trim(),
     };
   } catch (error) {

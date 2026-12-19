@@ -76,8 +76,6 @@
  * 静态 import，不带 `server-only`。
  */
 import { stock as noNonNullAssertion } from "./oxlint-full-ruleset-stock/no-non-null-assertion.mjs";
-import { stock as noUnnecessaryConditionP1 } from "./oxlint-full-ruleset-stock/no-unnecessary-condition-p1.mjs";
-import { stock as noUnnecessaryConditionP2 } from "./oxlint-full-ruleset-stock/no-unnecessary-condition-p2.mjs";
 import { stock as noConsole } from "./oxlint-full-ruleset-stock/no-console.mjs";
 import { stock as functionComponentDefinitionP1 } from "./oxlint-full-ruleset-stock/function-component-definition-p1.mjs";
 import { stock as functionComponentDefinitionP2 } from "./oxlint-full-ruleset-stock/function-component-definition-p2.mjs";
@@ -89,7 +87,6 @@ import { stock as noVarRequires } from "./oxlint-full-ruleset-stock/no-var-requi
 import { stock as maxLines } from "./oxlint-full-ruleset-stock/max-lines.mjs";
 import { stock as noShadow } from "./oxlint-full-ruleset-stock/no-shadow.mjs";
 import { stock as noUnderscoreDangle } from "./oxlint-full-ruleset-stock/no-underscore-dangle.mjs";
-import { stock as maxDepth } from "./oxlint-full-ruleset-stock/max-depth.mjs";
 
 /**
  * 35 条规则本体（判决面 `rules:`）：值照抄预设、severity 一律 error。
@@ -169,10 +166,6 @@ function mergeStock(parts) {
  */
 export const fullRulesetStock = [
   { rule: "typescript/no-non-null-assertion", files: noNonNullAssertion },
-  {
-    rule: "typescript/no-unnecessary-condition",
-    files: mergeStock([noUnnecessaryConditionP1, noUnnecessaryConditionP2]),
-  },
   { rule: "no-console", files: noConsole },
   {
     rule: "react/function-component-definition",
@@ -185,7 +178,6 @@ export const fullRulesetStock = [
   { rule: "max-lines", files: maxLines },
   { rule: "no-shadow", files: noShadow },
   { rule: "no-underscore-dangle", files: noUnderscoreDangle },
-  { rule: "max-depth", files: maxDepth },
 ];
 
 /**
@@ -199,7 +191,7 @@ export const fullRulesetStock = [
  *
  * @param {string} literalPath
  */
-function toGlobPattern(literalPath) {
+export function toGlobPattern(literalPath) {
   let pattern = "";
   for (const char of literalPath) {
     pattern += char === "[" ? "[[]" : char === "]" ? "[]]" : char;

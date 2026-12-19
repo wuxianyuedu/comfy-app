@@ -84,7 +84,7 @@ function ensureTimer(): void {
     fireAndForget(tick(), () => undefined);
   }, QUEUE_EVENTS_POLL_MS);
   /* 后台共享循环不该把事件循环吊住（与 reaper / executor-dispatch 同口径）。 */
-  st.timer.unref?.();
+  st.timer.unref();
 }
 
 function stopTimer(): void {

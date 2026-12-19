@@ -36,6 +36,7 @@ export const createTRPCContext = async (opts: { headers: Headers }) => {
   });
 
   let user: TRPCUser | null = null;
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   if (session?.user?.email !== undefined && session.user.email !== "") {
     let dbUser = await userRepository.findByEmail(session.user.email);
     dbUser ??= await userRepository.createUser({

@@ -131,6 +131,7 @@ export function npmCandidates(raw) {
  * @returns {string}
  */
 export function majorOf(version) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const m = /(?<major>\d+)(?:\.\d+)?(?:\.[\d\w.-]+)?/.exec(String(version ?? ""));
   return m?.groups?.major ?? "";
 }
@@ -154,12 +155,14 @@ export function cargoCandidates(output) {
   /** @type {CargoCandidate[]} */
   const out = [];
   const re = /^\s*Updating\s+(?<name>[A-Za-z0-9_.-]+)\s+v(?<from>[^\s]+)\s+->\s+v(?<to>[^\s]+)\s*$/;
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   for (const line of String(output ?? "").split(/\r?\n/)) {
     const m = re.exec(line);
     if (!m?.groups) {
       continue;
     }
     const { from, to, name } = m.groups;
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     if (from === undefined || to === undefined || name === undefined || from === to) {
       continue;
     }
@@ -176,6 +179,7 @@ export function cargoCandidates(output) {
 export function groupCandidates(input) {
   /** @type {UpdateGroup[]} */
   const groups = [];
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const npm = Array.isArray(input?.npm) ? input.npm : [];
   const tauri = npm.filter((item) => item.name.startsWith("@tauri-apps/"));
   const rest = npm.filter((item) => !item.name.startsWith("@tauri-apps/"));
@@ -208,6 +212,7 @@ export function groupCandidates(input) {
       candidates: tauri,
     });
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const cargo = Array.isArray(input?.cargo) ? input.cargo : [];
   if (cargo.length > 0) {
     groups.push({

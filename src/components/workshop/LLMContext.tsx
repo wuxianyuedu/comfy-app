@@ -144,7 +144,9 @@ function LLMSettingsModal({
 
   async function handleSave() {
     if (
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       (draftModel === null || draftModel === undefined) &&
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       (draftProvider === null || draftProvider === undefined)
     ) {
       onClose();
@@ -328,7 +330,9 @@ function LLMSettingsModal({
               className="h-auto flex-1 rounded-lg px-4 py-2 text-sm"
               disabled={
                 saving ||
+                // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
                 ((draftModel === null || draftModel === undefined) &&
+                  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
                   (draftProvider === null || draftProvider === undefined))
               }
               onClick={handleSave}
@@ -336,7 +340,9 @@ function LLMSettingsModal({
             >
               {saving
                 ? "保存中…"
-                : (draftModel === null || draftModel === undefined) &&
+                : // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
+                  (draftModel === null || draftModel === undefined) &&
+                    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
                     (draftProvider === null || draftProvider === undefined)
                   ? "使用当前配置"
                   : "保存并生效"}

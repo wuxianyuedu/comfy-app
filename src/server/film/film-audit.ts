@@ -128,7 +128,7 @@ export async function runFilmAudit(file: string): Promise<FilmAudit | null> {
       stdio: ["ignore", "ignore", "pipe"],
     });
     let stderr = "";
-    cp.stderr?.on("data", (chunk: Buffer) => {
+    cp.stderr.on("data", (chunk: Buffer) => {
       stderr += chunk.toString();
     });
     cp.on("error", () => {

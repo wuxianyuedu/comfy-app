@@ -150,6 +150,7 @@ export function smokeExecutorHostArtifact(targetDir = DEFAULT_TARGET) {
       timeout: 120_000,
     });
     const log = fs.existsSync(logFile) ? fs.readFileSync(logFile, "utf8") : "";
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const stdout = `${run.stdout ?? ""}${run.stderr ?? ""}`;
     if (run.status !== 0) {
       fail(

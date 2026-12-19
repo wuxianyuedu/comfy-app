@@ -35,7 +35,7 @@ function openPanel() {
 /** 面板里的某个选项按钮。触发器在面板外，按文案找也不会混淆。 */
 function option(panel: Element, label: string): HTMLElement {
   const el = [...panel.querySelectorAll<HTMLElement>("button")].find(
-    (button) => button.textContent?.trim() === label,
+    (button) => button.textContent.trim() === label,
   );
   expect(el, `面板里应当有「${label}」选项`).not.toBeUndefined();
   return el!;

@@ -85,6 +85,7 @@ const FAILURE_MARKERS = [
 export function stageLogExcerpt(text, opts = {}) {
   const maxFailureLines = opts.maxFailureLines ?? 25;
   const tailLines = opts.tailLines ?? 40;
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const lines = String(text ?? "").split("\n");
   /** @type {Array<{line: number, text: string}>} */
   const anchors = [];
@@ -92,6 +93,7 @@ export function stageLogExcerpt(text, opts = {}) {
   const loose = [];
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     if (!line?.trim()) {
       continue;
     }

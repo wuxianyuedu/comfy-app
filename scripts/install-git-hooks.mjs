@@ -36,6 +36,7 @@ function git(args) {
       stdio: ["ignore", "pipe", "ignore"],
       timeout: 30_000,
     });
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     return { ok: r.status === 0, stdout: String(r.stdout ?? "").trim() };
   } catch {
     return { ok: false, stdout: "" };

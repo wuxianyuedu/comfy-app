@@ -58,6 +58,7 @@ export function WorkflowListItem({
   const { status: encapsulation } = useWorkflowEncapsulation({
     io: workflow.workflowIO ?? null,
     paramMap: workflow.paramMap ?? null,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     mode: workflow.defaultMode ?? workflow.taskType ?? null,
   });
   /* 分组标题已经说过的维度，行内不再重复（#6467）：

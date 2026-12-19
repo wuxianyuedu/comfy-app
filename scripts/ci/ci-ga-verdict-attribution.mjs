@@ -39,11 +39,17 @@
  * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）；没得念时为空数组
  */
 export function attributionLines(status, mergeSha, myPr = "") {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const sn = String(status?.sn ?? "");
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const sha = String(status?.sha ?? "");
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const context = String(status?.context ?? "");
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const shownPr = String(status?.pr ?? "");
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const pr = String(myPr ?? "").trim();
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const updatedAt = String(status?.updatedAt ?? "");
   if (sn === "" && sha === "" && context === "") {
     return [];
@@ -56,6 +62,7 @@ export function attributionLines(status, mergeSha, myPr = "") {
    * ⚠️ **不许取 `status.mergeSha` 之外的任何兜底**（ISSUE #6473）：`status.sha` 可能是
    * 回调自报的合并态合成提交，拿它当「本跑的 sha」会让等号两侧永远是同一个值，于是
    * 这一行恒定念「本跑」—— 那是把判据的缺席读成了结论。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const mine = String(mergeSha || status?.mergeSha || "")
     .trim()
     .toLowerCase();
@@ -69,6 +76,7 @@ export function attributionLines(status, mergeSha, myPr = "") {
    * 它是合并态合成提交，与本跑预合并 sha 天然不同源，等号必然不等 —— 于是同一笔在
    * 折码那一侧被认作本跑、在这一侧却念「不是本跑」，两行打架。读不出自报 PR 号时
    * 明写「缺 sha 读数」，别把「这枚 sha 不同源」冒充成「它是别人的」。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const comparable = sha !== "" && mine !== "" && status?.selfReported !== true;
   const relation =
     pr !== "" && shownPr !== ""
@@ -113,7 +121,9 @@ export function attributionLines(status, mergeSha, myPr = "") {
  * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）；未认出归属时**恒有一行**
  */
 export function greenCredentialLines(status) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const sn = String(status?.sn ?? "");
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const verified = status?.present === true && status?.pr !== "" && status?.pr !== undefined;
   if (verified) {
     return [
@@ -126,21 +136,27 @@ export function greenCredentialLines(status) {
    * 最后一档是兜底：本跑那一笔在、就是认不出与它对号的那张工牌。 */
   const causes = [
     [
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       status?.denied === true,
       "归属链被读权挡回来了（403：PR 档令牌没有 `repo-cnb-history:r`，#3491）",
     ],
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     [status?.absent === true, "这一格没有 `cnb` CLI（spawn 层 ENOENT），归属链一条请求都发不出去"],
     [
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       status?.unverified === true,
       "认得出的那条记录里没有能与本跑对号的 sha（归属链问过、平台没给出能比的读数）",
     ],
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     [status?.ownerShaMissing === true, "归属链认出了这一笔、但记录里没有 sha 字段"],
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     [status?.present === true, "没有能与本跑对号的自报 PR 号（回调自报身份那条路也没认出）"],
   ];
   const why =
     causes.find(([hit]) => hit)?.[1] ?? "平台那份 status 项里没有本跑这一笔可认的归属读数";
   return [
     "[ga-readout] 凭什么是绿的：**归属未认出** —— 绿来自 GA 送回来的结论恰好是 " +
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       `\`${String(status?.state ?? "success")}\`，不是本格认出了归属。`,
     `[ga-readout]   成因：${why}。`,
     "[ga-readout]   这是读数、不是判据：绿仍然算数（fail-closed 拦的是「没结论」，不是「信使的工牌没带」）；",

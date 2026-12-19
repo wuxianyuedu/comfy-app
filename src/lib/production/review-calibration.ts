@@ -108,6 +108,7 @@ export function calibrateFromShots(shots: Array<unknown>): CalibrationReport {
     const hasHuman = rating !== null;
 
     aiMeans.push(mean);
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     if (hasHuman && rating !== null) {
       pairs.push({
         ai: mean,
@@ -125,6 +126,7 @@ export function calibrateFromShots(shots: Array<unknown>): CalibrationReport {
       };
       acc.aiSum += item.score;
       acc.aiCount += 1;
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       if (hasHuman && rating !== null) {
         acc.humanSum += humanRatingOnScale5(rating);
         acc.humanCount += 1;

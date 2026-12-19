@@ -131,6 +131,7 @@ export function WorkflowOutputParamCardColumn({
  *  标题只说「这是一个对外输出的口」，与左列的「提示词 / 尺寸」是同一层语义。 */
 function outputCardLabel(output: WorkflowIOEntry & { ioKey: string }): string {
   const label = (output.label ?? "").trim();
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const name = (output.name ?? "").trim();
   return label && label !== name ? label : "输出";
 }

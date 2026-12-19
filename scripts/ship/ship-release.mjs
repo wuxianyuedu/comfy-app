@@ -70,6 +70,7 @@ export function runRelease(ctx) {
       log(`[ship] #${number} 取不到评论列表 ⇒ 不写评论（写出去也证明不了它落地）`);
       return CODE.NOT_RUN;
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     if (!bodies.some((body) => String(body ?? "").includes(sentence))) {
       const wrote = appendComment({
         run,
@@ -84,6 +85,7 @@ export function runRelease(ctx) {
         return CODE.NOT_RUN;
       }
       const back = readCommentBodies({ run, slug, number });
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       if (!back || !back.some((body) => String(body ?? "").includes(sentence))) {
         log(`[ship] #${number} 误领释放评论写后回读里看不到 ⇒ 标签保留`);
         return CODE.NOT_RUN;

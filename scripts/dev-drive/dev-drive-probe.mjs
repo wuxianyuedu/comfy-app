@@ -281,6 +281,7 @@ export function probeVolume(platform) {
       `if ($d) { "$($d.DriveFormat)|$($d.VolumeLabel)" } else { "|" }`,
     platform,
   );
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   raw = String(viaDriveInfo.stdout ?? "").trim();
   if (!raw || raw === "|") {
     const viaGetVolume = runPowerShell(
@@ -288,6 +289,7 @@ export function probeVolume(platform) {
         `if ($v) { "$($v.FileSystemType)|$($v.FileSystemLabel)" } else { "|" }`,
       platform,
     );
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     raw = String(viaGetVolume.stdout ?? "").trim();
   }
   const [fsType = "", label = ""] = raw.split("|");

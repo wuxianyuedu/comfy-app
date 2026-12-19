@@ -181,9 +181,12 @@ export function latestDailyDispatch(builds) {
  * @returns {string[]} 流水线名（按平台给的顺序，空名剔除）
  */
 function pipelineNamesOf(detail) {
-  return classifyBuildOutcome(detail)
-    .pipelines.map((p) => String(p?.name ?? "").trim())
-    .filter((n) => n !== "");
+  return (
+    classifyBuildOutcome(detail)
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
+      .pipelines.map((p) => String(p?.name ?? "").trim())
+      .filter((n) => n !== "")
+  );
 }
 
 /**

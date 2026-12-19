@@ -253,7 +253,6 @@ function useOnlineCopyFlow(args: {
   const closeOnlineCopyConfirm = useCallback(() => {
     setOnlineCopyConfirm(null);
   }, []);
-
   return {
     closeOnlineCopyConfirm,
     handleConvertToOfficial,
@@ -263,7 +262,6 @@ function useOnlineCopyFlow(args: {
     resolveOnlineCopyConfirm,
   };
 }
-
 export function useWorkflowActions(args: UseWorkflowActionsArgs) {
   const {
     setDeleting,
@@ -289,7 +287,6 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const toast = useToast();
-
   /** 一次「库里那一行被改写」之后要作废的客户端缓存（ISSUE #6354）。
    *
    *  `detail` 是详情面板的数据源、`detailFull` 是带服务端富化 IO 的那一份（预览
@@ -305,7 +302,6 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     },
     [trpc, queryClient],
   );
-
   const [conflictDialog, setConflictDialog] = useState<LocalConflictDialogState | null>(null);
   /* 反馈通道适配：**成功静默**（这一批动作大多刷新列表即可见，
    * 再弹一句是噪声），失败走 toast（规范 16 §16.2.4.30）。 */
@@ -335,7 +331,6 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     runPublish,
     trpc,
   });
-
   const handleDelete = useCallback(
     async (id: string) => {
       setDeleting(true);
@@ -364,7 +359,6 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     },
     [setDeleting, deleteMut, setPendingDelete, load, setActionError],
   );
-
   /** 多模式持久化。乐观更新本地列表，失败则回滚（重新拉取列表）。 */
   const patchModes = useCallback(
     async (id: string, modes: Array<string>, defaultMode: string) => {
@@ -464,7 +458,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
         await runAsyncAction(
           async () => {
             const d = await queryClient.fetchQuery(trpc.workflow.detail.queryOptions({ id }));
-            const tpl = d?.template;
+            const tpl = d.template;
             /* template 在类型上非空（恒真对象），防御「没取到」用 Boolean 保判空语义。 */
             const tplPresent = Boolean(tpl);
             if (!tplPresent) {
@@ -472,10 +466,12 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
               return true;
             }
             const payload = tpl.rawJson ?? null;
+            // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
             if (payload === null || payload === undefined) {
               toast.error("下载失败", "该工作流没有可下载的内容");
               return true;
             }
+            // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
             const filename = `${tpl.name ?? name}.json`;
             /* 下载没触发（拿不到 DOM / URL）时不能报「已下载」——文件其实没出去，
              * 用户按提示去下载目录会一无所获（`downloadJson` 起回 boolean 就是为这句）。 */
@@ -526,13 +522,17 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
           async () => {
             const d = await resyncMut.mutateAsync({ id });
             /* 三个结果分支是判别联合，按成员键收窄后再读各自字段。 */
+            // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
             if (d && "missing" in d && d.missing === true) {
               toast.error("同步失败", "磁盘文件已不存在，无法同步（请检查路径或重新载入）");
+              // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
             } else if (d && "unchanged" in d && d.unchanged === true) {
               toast.info("磁盘文件未变化", name);
+              // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
             } else if (d && "updated" in d && d.updated === true) {
               toast.success("已同步磁盘内容", name);
               /* #4377：同步后新版本里断掉的 IO 连线要提示重新配置。 */
+              // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
               const broken = d.broken ?? [];
               if (broken.length > 0) {
                 toast.error(

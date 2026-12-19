@@ -81,7 +81,7 @@ export function ShotFilmStrip({
       >
         {shots.map((shot) => {
           const frame = shotFrameView(shot.status);
-          const heading = shot.sceneHeading?.trim();
+          const heading = shot.sceneHeading.trim();
           const frameButton = (
             <Button
               aria-label={`跳到镜头 ${formatShotIndex(shot.index)}${heading ? ` · ${heading}` : ""} · ${frame.label}`}

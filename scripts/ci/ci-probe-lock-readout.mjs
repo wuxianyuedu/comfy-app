@@ -202,7 +202,8 @@ export function readRunWindow(repo, sn) {
     /** @type {RunRow[]} */
     const rows = JSON.parse(raw)?.data?.data ?? [];
     /** @type {RunRow} */
-    const row = rows.find((r) => r?.sn === sn) ?? rows[0] ?? {};
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
+    const row = rows.find((r) => r.sn === sn) ?? rows[0] ?? {};
     const create = Number(row.createTime ? Date.parse(row.createTime) : Number.NaN);
     const durationMs = Number(row.duration ?? Number.NaN);
     const ended = Number.isFinite(create) && Number.isFinite(durationMs);
@@ -282,10 +283,12 @@ export function overlap(a, b, now = Date.now()) {
   const span = (x) => {
     const start = toMs(x.startTime) ?? toMs(x.createTime);
     const end = toMs(x.endTime);
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     return { start, end: end ?? now, stillRunning: end === null || end === undefined };
   };
   const sa = span(a);
   const sb = span(b);
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   if (sa.start === null || sa.start === undefined || sb.start === null || sb.start === undefined) {
     return { verdict: "取不到时间线", seconds: 0, stillRunning: false };
   }
@@ -387,6 +390,7 @@ export function probeConfig(opts) {
   const { event, key, cancelInProgress, wait, stageLock, jobLock, seconds } = opts;
   const timeout = opts.timeout ?? "20m";
   const pipelineLock = [`  lock:`, `    key: ${key}`];
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   if (cancelInProgress !== null && cancelInProgress !== undefined) {
     pipelineLock.push(`    cancel-in-progress: ${cancelInProgress}`);
   }
@@ -401,12 +405,15 @@ export function probeConfig(opts) {
   const lockBlock = (indent, l) => {
     const pad = " ".repeat(indent);
     const out = [`${pad}lock:`, `${pad}  key: ${l.key}`];
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     if (l.wait !== null && l.wait !== undefined) {
       out.push(`${pad}  wait: ${l.wait}`);
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     if (l.timeout !== null && l.timeout !== undefined) {
       out.push(`${pad}  timeout: ${l.timeout}`);
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     if (l.expires !== null && l.expires !== undefined) {
       out.push(`${pad}  expires: ${l.expires}`);
     }
@@ -533,6 +540,7 @@ function parseFlags(argv) {
     const a = argv[i];
     /* `noUncheckedIndexedAccess` 下按下标取到的是 `string | undefined`，而 `i < length`
      * 已保证这一格有值 —— 守卫只是把这件事写给类型检查器（同 `dev.mjs` 那一处）。 */
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     if (a === undefined) {
       continue;
     }
@@ -541,6 +549,7 @@ function parseFlags(argv) {
     }
     const k = a.slice(2);
     const next = argv[i + 1];
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     if (next !== null && next !== undefined && !next.startsWith("--")) {
       out[k] = next;
       i += 1;
@@ -572,7 +581,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.met
         ? true
         : v === "false"
           ? false
-          : v === null || v === undefined
+          : // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
+            v === null || v === undefined
             ? undefined
             : v === "true";
     process.stdout.write(
@@ -587,6 +597,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.met
         jobLock: f["job-lock"]
           ? { key: String(f["job-lock"]), wait: true, timeout: 900 }
           : undefined,
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
         seconds: Number(f.seconds ?? 90),
       }),
     );
@@ -599,6 +610,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.met
       console.error(USAGE);
       process.exit(2);
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
     console.log(startProbe(repo, String(f.event), String(f.title ?? `probe ${f.event}`)));
     process.exit(0);
   }
@@ -619,6 +631,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.met
       console.error(USAGE);
       process.exit(2);
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
     const gap = Number(f.gap ?? 20);
     const first = startProbe(repo, String(f.event), `pair-1 ${f.event}`);
     console.log(`[probe] 第一条 ${first}，等 ${gap}s 再起第二条`);

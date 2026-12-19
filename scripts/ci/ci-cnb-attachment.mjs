@@ -52,6 +52,7 @@ function isRecord(v) {
  * @returns {string} 平台收得下的文件名
  */
 export function safeFileName(name) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return String(name ?? "").replaceAll(SAFE_NAME, "_");
 }
 

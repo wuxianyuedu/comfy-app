@@ -49,6 +49,7 @@ function props(overrides: Partial<WorkflowNodeProps> = {}): WorkflowNodeProps {
 /** 浮层里的选项文案。按 `role=option` 取而不是全文 `getByText`：每个选项
  *  还挂着 `<Hint>`，聚焦 / 悬停时提示浮层里也会出现同一个名字。 */
 function optionTexts(): Array<string> {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return screen.getAllByRole("option").map((element) => element.textContent ?? "");
 }
 

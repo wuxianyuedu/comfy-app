@@ -110,8 +110,11 @@ export function runHistoryScan({ bin, root = ROOT, config = CONFIG, run = defaul
       { cwd: root },
     );
     if (
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       errorCode(result?.error) === "ENOENT" ||
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       result?.status === null ||
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       result?.status === undefined
     ) {
       return { kind: "not-run", reason: "gitleaks 起不来（ENOENT / 被信号杀掉）" };
@@ -139,6 +142,7 @@ export function runHistoryScan({ bin, root = ROOT, config = CONFIG, run = defaul
 function locateGitleaks(run = defaultRun) {
   const bin = process.env.GITLEAKS_BIN || "gitleaks";
   const result = run(bin, ["version"]);
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   if (result?.status !== 0) {
     return { bin, ok: false };
   }

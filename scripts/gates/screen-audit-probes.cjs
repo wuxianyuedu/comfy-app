@@ -337,6 +337,7 @@ function attributeValue(tagText, name) {
   }
   const rest = tagText.slice(start);
   const next = rest.match(/\s+[A-Za-z][\w-]*\s*=/);
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return next ? (rest.slice(0, next.index) ?? "") : rest;
 }
 

@@ -169,10 +169,10 @@ describe("角色脸库视图（ISSUE #5087 / #5098）", () => {
     render(<FaceLibrary />);
 
     fireEvent.click(screen.getByLabelText(/加入资产库：银发清新少女/));
-    expect(screen.getByTestId("add-to-library")?.dataset.taskId).toBe("task-local");
+    expect(screen.getByTestId("add-to-library").dataset.taskId).toBe("task-local");
 
     fireEvent.click(screen.getByLabelText(/加入资产库：黑发剑士/));
-    expect(screen.getByTestId("add-to-library")?.dataset.candidate).toBe(
+    expect(screen.getByTestId("add-to-library").dataset.candidate).toBe(
       "https://example.test/b.png",
     );
   });

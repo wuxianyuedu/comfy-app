@@ -149,6 +149,7 @@ export function persistEnrichedWorkflowIO(
 ): Record<string, WorkflowIORawEntry> {
   const out: Record<string, WorkflowIORawEntry> = {};
   for (const [ioKey, v] of Object.entries(workflowIO)) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
     if (!v || typeof v !== "object") {
       continue;
     }
@@ -196,10 +197,9 @@ export async function enrichWorkflowIO(
     comboOptionsForFieldName,
     multilineForClassField,
   } = params;
-
   const workflowIO: Record<string, WorkflowIOEntry> = {};
-
   for (const [ioKey, v] of Object.entries(workflowIORaw)) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
     if (!v || typeof v !== "object") {
       continue;
     }
@@ -231,7 +231,6 @@ export async function enrichWorkflowIO(
      *  widget(可编辑控件) / param(wire 端口) / output,不再做旧数据迁移。 */
     /* COMBO 候选项列表 —— 下面确定了最终的 `type` 之后再解析。 */
     let options: Array<string> | undefined;
-
     // 助手：把存档里的 `v.nodeId` 与「两套 id 家族」中任一种形态的键对上 ——
     //   • React Flow 的短 id（例如 "9b9009e4"）—— 这是 toggleIO 写入的形态；
     //   • ComfyUI 的 UUID（例如 "9b9009e4-2d3d-445f-9be5-6063f465757e"）——
@@ -249,6 +248,7 @@ export async function enrichWorkflowIO(
       );
       const dicts: Array<Record<string, unknown>> = [rawInputsById, metaById, graph];
       for (const dict of dicts) {
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
         if (!dict) {
           continue;
         }
@@ -260,6 +260,7 @@ export async function enrichWorkflowIO(
        * 一个词边界字符（`-`），这样 `9b9009e4` 永远不会
        * 因此不会与 `9b9009e44` 相撞。 */
       for (const dict of dicts) {
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
         if (!dict) {
           continue;
         }
@@ -273,7 +274,6 @@ export async function enrichWorkflowIO(
       }
       return full;
     })();
-
     if (v.direction === "output") {
       const meta = rawNodeMeta.find((nodeMeta) => nodeMeta.id === canonicalNodeId);
       const out = meta?.outputs.find((output) => output.name === v.name);
@@ -362,7 +362,6 @@ export async function enrichWorkflowIO(
         if (candidateSlotLabel !== undefined && candidateSlotLabel !== ri.name) {
           slotLabel = candidateSlotLabel;
         }
-
         /* 库里存着的 label 就是作者的显式重命名（勾选不再抄画布的名字进库，
          *  唯一写入点是面板的改名框）—— 直读，不做任何「像不像机器名」的让位
          *  判断。作者想在面板里覆盖本层 raw label，写进去的就是它。 */
@@ -425,7 +424,6 @@ export async function enrichWorkflowIO(
         }
       }
     }
-
     /* 存量清洗：模式默认值可能是在候选表缺失或过期时写入的（如简写 "16:9"），
      *  不在服务器候选表里——照原样展示，用户再怎么选提交的仍是脏值。这里在 GET
      *  重建时就地对齐（见 reconcileOptionValue），保证 UI 显示与提交的候选值与
@@ -437,6 +435,7 @@ export async function enrichWorkflowIO(
     const modeOverridesSource = v.modeOverrides;
     let cleanedModes: Record<string, WorkflowIOModeOverride> | undefined;
     if (
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       modeOverridesSource !== null &&
       modeOverridesSource !== undefined &&
       typeof modeOverridesSource === "object" &&
@@ -446,8 +445,10 @@ export async function enrichWorkflowIO(
       let touched = false;
       const next: Record<string, WorkflowIOModeOverride> = {};
       for (const [mode, override] of Object.entries(modeOverridesSource)) {
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
         if (override === null || override === undefined || typeof override !== "object") {
           /* 畸形覆盖（PATCH 原样落库可能带 null/标量）：原样透传不清洗。 */
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型为 never，保留运行期回落
           next[mode] = override ?? {};
           continue;
         }
@@ -462,20 +463,19 @@ export async function enrichWorkflowIO(
           continue;
         }
         touched = true;
-        if (fixed === undefined) {
-          delete ov.defaultValue;
-          if (Object.keys(ov).length > 0) {
-            next[mode] = ov;
-          }
+        if (fixed !== undefined) {
+          next[mode] = { ...ov, defaultValue: fixed };
           continue;
         }
-        next[mode] = { ...ov, defaultValue: fixed };
+        delete ov.defaultValue;
+        if (Object.keys(ov).length > 0) {
+          next[mode] = ov;
+        }
       }
       if (touched) {
         cleanedModes = next;
       }
     }
-
     /* 节点类名（**只在本层内部用**：它是查 `multiline` 声明的键 —— 随条目下发的
      *  那份已随工坊封装的名字启发式一起删除）：raw 导出优先（它才是 ComfyUI 里
      *  真实的 class），退回派生图的 class_type。 */

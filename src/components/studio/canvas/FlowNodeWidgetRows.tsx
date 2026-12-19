@@ -126,6 +126,7 @@ export function FlowNodeWidgetRows({
               /* STRING 堆叠块 —— 顶部是 LABEL + IoCheckbox，textarea
                * 在下方占满剩余竖向空间。 */
               <div className="flex shrink-0 items-center gap-1.5">
+                {/* oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据 */}
                 {io?.ioEditMode === true && !isConn && !isBoundary && (
                   <IoCheckbox
                     io={io}
@@ -150,7 +151,8 @@ export function FlowNodeWidgetRows({
                       color:
                         tone.background !== undefined && tone.background !== ""
                           ? tone.labelColor
-                          : isConn
+                          : // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
+                            isConn
                             ? "var(--color-ink-strong)"
                             : "var(--color-ink-subtle)",
                       fontWeight: tone.labelWeight,

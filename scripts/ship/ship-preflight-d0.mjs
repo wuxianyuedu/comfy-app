@@ -161,6 +161,7 @@ export function preRunD0Steps({ steps, run, relay, log, now = Date.now }) {
       continue;
     }
     failures.push({ label: step.label, status: r.status });
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     log(`[ship] ✗ D0 预跑红：「${step.label}」（exit ${r.status ?? "?"}）—— 判据原话：`);
     relay(r);
   }

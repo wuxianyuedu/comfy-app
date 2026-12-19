@@ -113,6 +113,7 @@ export function AdapterNav({
       if (modelFilter === "cloud" && !summary?.cloud) {
         return false;
       }
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       if (modelFilter === "override" && !(summary?.official && summary?.cloud)) {
         return false;
       }

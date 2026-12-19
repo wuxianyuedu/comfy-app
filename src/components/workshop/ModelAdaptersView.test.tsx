@@ -225,6 +225,7 @@ describe("模式进树（ISSUE #5401）：右栏不再有 chip 排", () => {
     render(<ModelAdaptersView />);
 
     await user.click(screen.getByLabelText("添加模式"));
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const options = screen.getAllByRole("option").map((el) => el.textContent ?? "");
     /* 视频类模式在场，图片模式（文生图等）一个都不出现。 */
     expect(options.some((label) => label.includes("视频"))).toBe(true);
@@ -238,6 +239,7 @@ describe("模式进树（ISSUE #5401）：右栏不再有 chip 排", () => {
     render(<ModelAdaptersView />);
 
     await user.click(screen.getByLabelText("添加模式"));
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const options = screen.getAllByRole("option").map((el) => el.textContent ?? "");
     expect(options.some((label) => label.includes("文生图"))).toBe(true);
     expect(options.some((label) => label.includes("单图生视频"))).toBe(false);

@@ -52,6 +52,7 @@ function scanner(files: Record<string, string>) {
     );
     return {
       ok: res.status === 0,
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       output: `${res.stdout ?? ""}${res.stderr ?? ""}`,
     };
   };
@@ -492,6 +493,7 @@ describe("跨面相等主张（给裸色值背书的「与品牌 token 同值」
       cwd: root,
       encoding: "utf8",
     });
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const output = `${res.stdout ?? ""}${res.stderr ?? ""}`;
     expect(res.status).toBe(1);
     expect(output).toContain("背书");

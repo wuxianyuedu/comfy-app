@@ -249,7 +249,9 @@ export function materializeCargoTestInputs({
   // 三元组从 cargo 自己嘴里问（`cargo -vV` 的 `host:` 行）—— cargo test 按宿主
   // 三元组编译，sidecar 名里带的是同一个；写死或从 process.arch 翻译都会漂。
   let triple = null;
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   if (cargo !== null && cargo !== undefined) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const out = versionOutput ?? runGateStep(cargo, ["-vV"], { timeoutMs: 30_000 }).stdout ?? "";
     triple = hostTripleFromCargoVersion(out) ?? null;
   }

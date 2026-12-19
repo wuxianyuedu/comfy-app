@@ -255,6 +255,7 @@ function readoutDiffless(run, log, slug, pr) {
     return;
   }
   const got = readPullDiffless({ run, slug, number: pr.number, baseSha: pr.baseSha });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const text = DIFFLESS_TEXT[got.verdict] ?? DIFFLESS_TEXT.unknown;
   log(
     `${TAG} 内容：${got.verdict} · ${text}` +
@@ -375,6 +376,7 @@ export function runStatus(ctx) {
   let resolved = explicit;
   let targetSource = explicit ? "点名" : "";
   if (!resolved) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const branch = String(localBranch ?? "").trim();
     if (branch && branch !== trunkBranch) {
       resolved = { kind: "branch", name: branch };
@@ -427,6 +429,7 @@ export function runStatus(ctx) {
     }
     pv = verdict;
   } else {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型已收窄为单一分支，保留字面量比较
     const branchName = resolved.kind === "branch" ? resolved.name : "";
     const scan = scanPullPages(
       { run, slug },

@@ -57,6 +57,7 @@ export function createLaunchTimeline(startedAt) {
     end(key) {
       for (let i = spans.length - 1; i >= 0; i -= 1) {
         const span = spans[i];
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
         if (span?.key !== key || span.endMs !== null) {
           continue;
         }

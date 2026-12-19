@@ -42,6 +42,7 @@ function loadInRealNode(absPath: string): { message: string; ok: boolean } {
   if (r.status === 0) {
     return { ok: true, message: "" };
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const message = `${r.stderr ?? ""}${r.stdout ?? ""}`.trim();
   return { ok: false, message: message || `(无输出，退出码 ${r.status})` };
 }

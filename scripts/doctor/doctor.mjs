@@ -354,6 +354,7 @@ export async function main(argv = process.argv.slice(2), opts = {}) {
 /* 三态 → 退码的表只在 `doctor-core.mjs` 里定义一次；这里**不**再 re-export
  * （调用方要它就去找那个模块），打印层只用 `STATE_LABEL` 与 `combineStates`。 */
 
+// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
   process.exit(await main());
 }

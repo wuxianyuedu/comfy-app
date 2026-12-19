@@ -61,7 +61,7 @@ describe("SettingsShell", () => {
     renderShell();
     const labels = within(nav())
       .getAllByRole("button")
-      .map((el) => el.textContent?.trim());
+      .map((el) => el.textContent.trim());
     /* 集合式比对是**刻意**的：分组可以把项排成另一段（「诊断」段就与
        `SETTINGS_SECTIONS` 的自然顺序无关），但**一项都不许丢、一项都不许重**。
        只比集合就够 —— 每个 `<Button>` 的文案唯一对得上一个分区。 */
@@ -93,6 +93,7 @@ describe("SettingsShell", () => {
        同一种词，这一条正是为了「层级读得出来」而立的）。 */
     const buttonTexts = within(nav())
       .getAllByRole("button")
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       .map((el) => el.textContent?.trim() ?? "");
     for (const label of groupLabels) {
       expect(buttonTexts).not.toContain(label);

@@ -24,6 +24,7 @@ export function parseArgs(argv) {
   const out = { partition: null, follow: false, tail: 40, help: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     if (arg === undefined) {
       continue;
     }
@@ -33,6 +34,7 @@ export function parseArgs(argv) {
       out.follow = true;
     } else if (arg === "--tail" || arg === "-n") {
       const value = argv[i + 1];
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       if (value === undefined || !/^\d+$/.test(value)) {
         throw new Error("--tail 需要一个非负整数");
       }

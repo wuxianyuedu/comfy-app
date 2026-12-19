@@ -242,14 +242,12 @@ export function useHistoryList(args: {
    * 行数、不是媒体命中数，界面退回「已加载」口径，不拿一个对不上的总数充数。 */
   const serverTotal = tasksQ.data?.pages.at(-1)?.total ?? null;
   const total = filters.mediaFilter === "all" ? serverTotal : null;
-
   /* 各页并集（按 id 去重、保持「新到旧」的页序）：渲染期从查询结果派生，
    * 不在 effect 里 setState（规范 8.6 / 2.4）；刷新内容不变时沿用旧引用，
    * 否则 100 张已 memo 的卡片会跟着新数组一起失效。 */
   const tasks = useStableHistoryTasks(tasksQ.data?.pages);
   const loading = tasksQ.isLoading;
   const progressMap = useSimulatedProgress(tasks);
-
   /* 读取失败 ≠ 没有记录（#5697）：失败态的派生与重试出口在
      `use-history-list-error-state`；刷新策略在 `useHistoryRefresh`（#5700）。 */
   const { refresh } = useHistoryRefresh({ isTabActive, listKey, loadedPageCount });
@@ -435,6 +433,7 @@ export function useHistoryList(args: {
               buildModelTestRetryPayload({
                 detail: taskDetail,
                 mode: taskDetail.type,
+                // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
                 contracts: contracts.contracts ?? null,
               }),
             );
@@ -488,6 +487,7 @@ export function useHistoryList(args: {
             const payload = buildReprintPayload({
               detail: taskDetail,
               mode: taskDetail.type,
+              // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
               contracts: contractsData.contracts ?? null,
             });
             const copied = await copyText(JSON.stringify(payload, null, 2));

@@ -51,6 +51,7 @@ export const StepLogTaskPicker = memo(function StepLogTaskPicker({
           const seq = seqByTaskId.get(id);
           const wn = meta?.workflowName?.trim();
           const st = meta?.status ?? "?";
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
           const seqLabel = seq === null ? null : `#${seq}`;
           const titleParts = [seqLabel, wn, st, id].filter(Boolean);
           const displayParts = [seqLabel, wn ?? `task ${id.slice(0, 8)}`, st].filter(Boolean);

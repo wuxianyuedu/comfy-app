@@ -46,9 +46,11 @@ export function classifyEditReadback({ body, title, priority, back }) {
   if (hasBody && !sameCommentBody(body, back.body)) {
     return "red";
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   if (hasTitle && String(back.title ?? "").trim() !== title.trim()) {
     return "red";
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   if (hasPriority && String(back.priority ?? "").toUpperCase() !== priority) {
     return "red";
   }

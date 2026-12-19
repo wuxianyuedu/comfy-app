@@ -297,6 +297,7 @@ export function readRevisions(gitDir, cwd = ROOT) {
       /* 预算（#4448）：git 挂死（挂起的 lock / 异常 shim）时不再无限等。 */
       timeout: 30_000,
     });
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     return r.status === 0 ? String(r.stdout ?? "").trim() : "";
   };
   /* `resolveMergeBaseRef()` 的第③档是「本地 `master`」，那一档在**这里**语义不对：这一跳要的
@@ -481,6 +482,7 @@ function runQuiet(script, args, extraEnv, timeoutMs = 600_000) {
    * 声明非空）。这里 `?? ""` 的语义是「没读到输出」—— 与 `status` 那一格同一件事。 */
   return {
     status: typeof r.status === "number" ? r.status : 2,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     stdout: r.stdout ?? "",
   };
 }
@@ -502,6 +504,7 @@ function readRemoteUrls(cwd) {
   }
   /** @type {string[]} */
   const urls = [];
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   for (const name of String(names.stdout ?? "")
     .split("\n")
     .map((s) => s.trim())) {
@@ -516,6 +519,7 @@ function readRemoteUrls(cwd) {
     if (got.status !== 0) {
       continue;
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     for (const line of String(got.stdout ?? "").split("\n")) {
       if (line.trim()) {
         urls.push(line.trim());
@@ -540,6 +544,7 @@ export function runFromStdin(stdinText, pushUrl = null) {
     process.stderr.write("[pre-push] 当前目录不是 git 检出 —— 无从复算（退 2）\n");
     return 2;
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const gitDir = path.resolve(ROOT, String(gitDirOut.stdout ?? "").trim());
   const refs = parseRefLines(stdinText);
   const candidates = mergeCandidates(refs);
@@ -619,7 +624,7 @@ export function runFromStdin(stdinText, pushUrl = null) {
       cwd: ROOT,
       timeoutMs: GIT_READ_BUDGET_MS,
       echo: false,
-    }).stdout?.trim() || "(未登记)";
+    }).stdout.trim() || "(未登记)";
 
   if (run.status === 0) {
     writeProof(gitDir, { headSha, upstreamSha: upstreamSha ?? "", who });

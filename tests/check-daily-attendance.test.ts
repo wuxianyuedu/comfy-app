@@ -414,6 +414,7 @@ describe("daily-attendance：命令行那一跳", () => {
       );
       return {
         code: got.status,
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         out: `${got.stdout ?? ""}${got.stderr ?? ""}`,
       };
     } finally {

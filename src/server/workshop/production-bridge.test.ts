@@ -123,6 +123,7 @@ describe("会话桥：create / update / get 与界面同一份真值", () => {
       .where(eq(workshopSession.id, sessionId));
     const row = rows[0]!;
     const prodId = row.projectId;
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     if (prodId === undefined || prodId === null) {
       throw new Error("绑定失败：会话行没有 projectId");
     }

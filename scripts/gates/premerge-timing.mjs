@@ -59,6 +59,7 @@ const LEDGER_NAME = "comfy-premerge-timing.jsonl";
  */
 export function recordTimingLedger(run, opts = {}) {
   try {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
     if (!run || !Array.isArray(run.entries) || run.entries.length === 0) {
       return false;
     }
@@ -81,6 +82,7 @@ export function recordTimingLedger(run, opts = {}) {
       entries: run.entries
         .filter(
           (e) =>
+            // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
             e &&
             typeof e.label === "string" &&
             e.label !== "" &&
@@ -107,6 +109,7 @@ export function recordTimingLedger(run, opts = {}) {
  * @returns {string}
  */
 export function formatTimingSummary(entries) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const usable = (entries ?? []).filter((e) => e?.label && Number.isFinite(e.ms) && e.ms >= 0);
   if (usable.length === 0) {
     return "[premerge-timing] 这一跑没有逐格读数（快照没建 / 段全被跳过）\n";

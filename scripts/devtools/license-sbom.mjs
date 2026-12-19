@@ -150,6 +150,7 @@ export function flattenNpmLicenses(raw) {
   /** @type {Array<{ name: string, version: string, license: string, ecosystem: "npm" }>} */
   const rows = [];
   for (const [bucket, packages] of Object.entries(raw)) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     for (const pkg of packages ?? []) {
       const versions = Array.isArray(pkg.versions) ? pkg.versions : [];
       for (const version of versions.length > 0 ? versions : ["unknown"]) {
@@ -253,6 +254,7 @@ export function runLicenseSbomCli(argv, io = {}) {
   const writeOut = io.writeOut ?? ((text) => process.stdout.write(text));
   const writeErr = io.writeErr ?? ((text) => process.stderr.write(text));
   const first = argv[0];
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   const implicitCheck = first === undefined || first.startsWith("-");
   const command = implicitCheck ? "check" : first;
   const rest = implicitCheck ? argv : argv.slice(1);

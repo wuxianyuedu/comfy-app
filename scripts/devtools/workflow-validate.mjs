@@ -369,6 +369,7 @@ async function main(argv) {
   const positional = [];
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     if (arg === undefined) {
       continue;
     }
@@ -377,6 +378,7 @@ async function main(argv) {
     }
     if (arg === "--comfy-url") {
       const value = argv[i + 1];
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       if (value === undefined || value.startsWith("-")) {
         process.stderr.write(`--comfy-url 缺少取值\n${usage}`);
         return 2;
@@ -399,6 +401,7 @@ async function main(argv) {
     return 2;
   }
   const target = positional[0];
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   if (target === undefined) {
     process.stderr.write(usage);
     return 2;

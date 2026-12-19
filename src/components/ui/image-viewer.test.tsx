@@ -55,7 +55,9 @@ function renderViewer(onClose: () => void = () => undefined) {
       }
       return canvas;
     },
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     percent: () => view.getByTestId("image-viewer-percent").textContent?.trim() ?? "",
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     mode: () => view.getByTestId("image-viewer-mode").textContent?.trim() ?? "",
   };
 }

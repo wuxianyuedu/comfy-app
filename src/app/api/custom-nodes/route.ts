@@ -127,6 +127,7 @@ function buildGetResponse(signal?: AbortSignal): Response {
       } catch (error) {
         send({ type: "error", message: apiErrorDetail(error, String(error)) });
       } finally {
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
         if (!closed) {
           closed = true;
           try {

@@ -244,6 +244,7 @@ export function resolveEntrySeedMode(
 export function collectModeCodes(io: WorkflowIOMap | null | undefined): Array<string> {
   const seen = new Set<string>();
   for (const entry of Object.values(io ?? {})) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
     if (!entry || typeof entry !== "object") {
       continue;
     }

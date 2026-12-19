@@ -41,7 +41,7 @@ export function useQueueModelTree(): QueueModelTreeController {
 
   const select = useCallback((kind: string, mode: string, value: string) => {
     setSelection((current) =>
-      current?.kind === kind && current?.mode === mode && current?.value === value
+      current?.kind === kind && current.mode === mode && current.value === value
         ? null
         : { kind, mode, value },
     );

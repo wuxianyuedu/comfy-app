@@ -196,7 +196,6 @@ function useListStall(awaitingData: boolean, hasData: boolean, isError: boolean)
   }, [hasData, isError]);
   return loadStalled;
 }
-
 const SORT_BY_KEY = "workflow-library-sort-by:v1";
 const SORT_DIR_KEY = "workflow-library-sort-dir:v1";
 
@@ -220,12 +219,10 @@ function usePatchModelTagsWithRefresh(
     [actions, tagsQuery],
   );
 }
-
 export function useWorkflowLibrary(): WorkflowLibraryController {
   const toast = useToast();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-
   /* 管理页看全量（含停用行），否则关掉后就没法再开启（#5676）。 */
   const stableOpts = { refetchOnWindowFocus: false, staleTime: 30_000 } as const;
   const listQ = useQuery(trpc.workflow.list.queryOptions({ includeDisabled: true }, stableOpts));
@@ -239,11 +236,9 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
   const publishMut = useMutation(trpc.workflow.publishToOnline.mutationOptions());
   const setEnabledMut = useMutation(trpc.workflow.setEnabled.mutationOptions());
   const exportMut = useMutation(trpc.workflow.exportForLocalEdit.mutationOptions());
-
   const [workflows, setWorkflows] = useState<Array<WorkflowRow>>([]);
   const [localPending, setLocalPending] = useState<Array<PendingRow>>([]);
   const [search, setSearch] = useState("");
-
   /* 多选筛选（#6534）：默认全勾 = 显示全部（等价旧「全部」）。 */
   const [sourceFilters, setSourceFilters] = useState<Array<WorkflowSource>>([...WORKFLOW_SOURCES]);
   const [typeFilters, setTypeFilters] = useState<Array<WorkflowTypeCategory>>([
@@ -267,7 +262,6 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
     setSortDirState(value);
     writeStorageItem(SORT_DIR_KEY, value);
   }, []);
-
   const [showModelManager, setShowModelManager] = useState(false);
   /* 漫剧推荐包面板（#5265）：与导入弹窗分开的独立入口，避免打开时被弹窗遮住。 */
   const [showAnimePack, setShowAnimePack] = useState(false);
@@ -277,7 +271,6 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
   } | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-
   /* §17.5.4：动作错误与加载错误分两条通道，否则后台刷新会把失败提示吞掉。
    *  `loadError` 直接由查询自身持有的 error 派生 —— react-query 重新拉取成功
    *  就会把它清掉，不需要我们自己记状态（自己记反而会和真实查询态漂移）。 */
@@ -326,18 +319,24 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
       return;
     }
     const snapshot = JSON.stringify({
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       wf: listQ.data.workflows ?? [],
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       pend: listQ.data.localPending ?? [],
     });
     if (snapshot === lastSyncedRef.current) {
       return;
     }
     lastSyncedRef.current = snapshot;
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     setWorkflows(listQ.data.workflows ?? []);
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     setLocalPending(listQ.data.localPending ?? []);
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     for (const workflow of listQ.data.workflows ?? []) {
       if (
         workflow.diskRenamed &&
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
         workflow.diskRenamedTo !== undefined &&
         workflow.diskRenamedTo !== null &&
         workflow.diskRenamedTo !== ""
@@ -585,6 +584,7 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
       : tagsQ.error
         ? errorText(tagsQ.error, "模型标签库加载失败")
         : null,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型已收窄为单一分支，保留字面量比较
     loading: listQ.isLoading && listQ.data === undefined && !listQ.isError,
     loadStalled,
     localRootsHint,

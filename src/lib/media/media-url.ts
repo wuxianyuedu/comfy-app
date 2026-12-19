@@ -48,6 +48,7 @@ const IMAGES_ENDPOINT = "/api/images";
  * 不必在调用处再包一层三元。示例见 `ContentAssetNode` 的相册区。
  */
 export function comfyImageUrl(ref: ComfyMediaRef): string | null {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const filename = ref.filename?.trim() ?? "";
   if (filename === "") {
     return null;

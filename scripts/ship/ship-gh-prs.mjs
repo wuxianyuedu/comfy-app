@@ -43,6 +43,7 @@ function isRecord(value) {
  * @returns {{kind: "state", state: "open" | "closed" | "all"} | {kind: "pr", number: number} | {kind: null, bad: string}} 过滤器
  */
 export function parseGhPrsFilter(raw) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const text = String(raw ?? "").trim();
   if (text === "") {
     return { kind: "state", state: "open" };

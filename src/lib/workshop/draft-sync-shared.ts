@@ -52,6 +52,7 @@ export function describeDraftDifference(
 /** 键序无关的稳定序列化，用于内容级比对（ISSUE #5530）。 */
 function stableJson(value: unknown): string {
   if (value === null || typeof value !== "object") {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     return JSON.stringify(value) ?? "null";
   }
   if (Array.isArray(value)) {

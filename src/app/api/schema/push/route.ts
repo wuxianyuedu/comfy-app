@@ -83,11 +83,12 @@ export async function POST(req: NextRequest) {
   if (!started.started) {
     gate.spawning = false;
     return NextResponse.json(
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       { ok: false, error: started.reason ?? "无法发起同步" },
       { status: 404 },
     );
   }
-  started.child?.once("exit", () => {
+  started.child.once("exit", () => {
     gate.spawning = false;
   });
   return NextResponse.json({ ok: true });

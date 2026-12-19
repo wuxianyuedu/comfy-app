@@ -155,6 +155,7 @@ export function useReferenceLibrary(): ReferenceLibraryController {
       (listQ.data?.items ?? []).map((row) => ({
         id: row.id,
         name: row.name,
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         localPath: row.localPath ?? "",
         subdir: row.subdir ?? null,
       })),
@@ -217,6 +218,7 @@ export function useReferenceLibrary(): ReferenceLibraryController {
   }, []);
 
   const recipe = useMemo<ReferenceRecipe | null>(() => {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     const chosen = Object.values(slots).filter((s): s is ReferenceSlot => s !== undefined);
     return chosen.length === 0 ? null : { slots: chosen, style: "2D 手绘赛璐璐" };
   }, [slots]);

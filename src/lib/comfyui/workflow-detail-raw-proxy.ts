@@ -91,6 +91,7 @@ function indexInternalNodes(subDef: RawSubgraphDef | undefined): Map<string, Raw
     return map;
   }
   for (const inN of subDef.nodes) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     if (inN?.id !== null && inN?.id !== undefined) {
       map.set(String(inN.id), inN);
     }
@@ -203,6 +204,7 @@ export async function enrichSubgraphProxyWidgets(input: {
         return slot < wv.length ? wv[slot] : undefined;
       }
       /* 通用路径：数出目标输入之前有多少个 widget 槽。 */
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       const inputIdx = inputs.findIndex((i) => i?.name === fieldName);
       if (inputIdx === -1) {
         return undefined;
@@ -224,6 +226,7 @@ export async function enrichSubgraphProxyWidgets(input: {
      * 工作流里封装节点很多时，内层映射的代价仍然很低。 */
     const wrapperNodeIds: Array<string> = [];
     for (const nodeId of Object.keys(rawInputsById)) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       const rn = raw.nodes.find((n) => String(n?.id) === nodeId);
       if (!rn) {
         continue;
@@ -236,6 +239,7 @@ export async function enrichSubgraphProxyWidgets(input: {
     }
 
     for (const nodeId of wrapperNodeIds) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       const rn = raw.nodes.find((n) => String(n?.id) === nodeId);
       if (!rn) {
         continue;
@@ -321,6 +325,7 @@ export async function enrichSubgraphProxyWidgets(input: {
         /* 封装条目自己没带类型时，采用内部节点该槽位的类型作为权威值
          *  （防御性 —— 通常原始 JSON 里本来就有）。 */
         if (internalNode && Array.isArray(internalNode.inputs)) {
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
           const inp = internalNode.inputs.find((i) => i?.name === fieldName);
           if (typeof inp?.type === "string") {
             updated.type = inp.type;
@@ -413,6 +418,7 @@ export function subgraphAuthorLabelsByUid(
       ])
     : Object.entries(subgraphs);
   for (const [key, subDef] of subgraphEntries) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
     if (!subDef || !Array.isArray(subDef.inputs)) {
       continue;
     }

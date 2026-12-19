@@ -153,6 +153,7 @@ export function pushFreshnessLedger({ root, kinds, run }) {
    * 而失败的那一步把整跑后面所有格的输入面换成了它们（ISSUE #2344）。 */
   const unstage = () => {
     const res = git(["reset", "-q", "--", ...allRels]);
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     if (res?.status === 0) {
       return "";
     }

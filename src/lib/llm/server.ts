@@ -185,6 +185,7 @@ export async function getLLMConfig(override?: LLMRequestOptions): Promise<LLMCon
       if (typeof row.apiKey === "string" && row.apiKey !== "") {
         cfg.apiKey = row.apiKey;
       }
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       if (row.temperature !== null && row.temperature !== undefined) {
         cfg.temperature = row.temperature;
       }
@@ -194,6 +195,7 @@ export async function getLLMConfig(override?: LLMRequestOptions): Promise<LLMCon
       if (taskTemperatures !== null && isTaskTemperatureRecord(taskTemperatures)) {
         cfg.temperatureByTask = taskTemperatures;
       }
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       if (row.maxTokens !== null && row.maxTokens !== undefined) {
         cfg.maxTokens = row.maxTokens;
       }
@@ -240,14 +242,13 @@ export async function getLLMConfig(override?: LLMRequestOptions): Promise<LLMCon
       overrides: cfg.temperatureByTask ?? null,
       fallback: cfg.temperature,
     });
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     if (override.maxTokens !== null && override.maxTokens !== undefined) {
       cfg.maxTokens = override.maxTokens;
     }
   }
-
   return cfg;
 }
-
 /** 客户端可读写形状（configGet 出口）：
  *  extraModels 保持类型区分 —— 本地 ollama 候选为字符串、远端独立模型为条目对象，
  *  这样设置页保存时 configSave 能按「字符串 vs 对象」把它们各自写回正确的地方，
@@ -290,6 +291,7 @@ export async function getConfigForClient() {
   const cfgSafe: LLMConfig = { ...cfg };
   delete cfgSafe.apiKey;
   const extraSafe = extra.map((e) =>
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     typeof e === "object" && e !== null ? maskRemoteEntryForClient(e) : e,
   );
   return {
@@ -299,7 +301,6 @@ export async function getConfigForClient() {
     extraModels: extraSafe,
   };
 }
-
 /** 下发给客户端的远端条目：明文密钥一律剥掉（台账 A4），但**留下「这条存过密钥」**。
  *
  * 那半个信息不是锦上添花：客户端拿不到密钥，就分不清「这条从来没配过」与
@@ -320,7 +321,6 @@ function maskRemoteEntryForClient(e: RemoteModelEntry): RemoteModelEntry {
     hasApiKey: Boolean(apiKey) || rest.hasApiKey === true,
   };
 }
-
 /** 把 Node fetch 的网络层 TypeError（如 `fetch failed`）翻译成可操作的人话。
  *  历史 bug：Ollama 未启动 / 远端不可达时，用户只看到一句 `fetch failed`，
  *  既不知道是连不上本地 Ollama 还是远端 Key 无效，也没提示怎么处理。 */
@@ -346,7 +346,8 @@ export function describeFetchFailure(e: unknown, cfg: LLMConfig): string {
         ? ""
         : typeof cause === "string"
           ? cause
-          : (JSON.stringify(cause) ?? "");
+          : // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
+            (JSON.stringify(cause) ?? "");
   const base = cfg.baseUrl.replace(/\/$/, "");
   const local = cfg.provider === "local" || isLoopbackBaseUrl(base);
   // 常见 Node undici 底层错误码
@@ -366,7 +367,6 @@ export function describeFetchFailure(e: unknown, cfg: LLMConfig): string {
   }
   return `调用远端模型失败（${base}）：${causeMsg || errorMessage(e, "未知错误")}。请检查 Base URL / API Key / 网络。`;
 }
-
 /**
  * 取「视觉评审」生效配置（P8-2）：模型名走 `pickVisionModelName`（显式指定 → 候选里
  * kind=image 那条 → 主 model），并按名字回查远端条目的连接参数（baseUrl / apiKey / 格式）。
@@ -395,12 +395,10 @@ export async function getVisionLLMConfig(override?: LLMRequestOptions): Promise<
       : {}),
   };
 }
-
 /** 生效的接口格式：缺省按 OpenAI 兼容（历史行为）。 */
 function formatOf(cfg: LLMConfig): LlmApiFormat {
   return cfg.apiFormat ?? "chat-completions";
 }
-
 /** 非流式上游等待预算：一次「问完等答」最多等多久。
  *  与工坊侧 `src/server/workshop/llm.ts` 的 180s 同量级（同是 LLM 上游，口径不分裂）。 */
 export const LLM_UPSTREAM_TIMEOUT_MS = 180_000;
@@ -412,7 +410,6 @@ export const LLM_STREAM_TIMEOUT_MS = 600_000;
  *  或不守协议地发超长无换行帧时，这段缓冲此前唯一的刹车是 600s 流超时，可冲高到
  *  数百 MB。正常 SSE 帧（含 data: 行）远小于 1MB，超限即判「不是 SSE 流」。 */
 export const MAX_SSE_LINE_BUFFER_CHARS = 1024 * 1024;
-
 /**
  * 合成上游请求的 `AbortSignal`：外部取消（调用方 / 客户端断开）与墙钟预算**谁先到都算数**。
  * 单独抽出来是为了可测——预算到点必中止、外部先取消立即中止，两条都能用假 fetch 钉住。
@@ -424,7 +421,6 @@ export function composeUpstreamSignal(
   const budget = AbortSignal.timeout(timeoutMs);
   return external ? AbortSignal.any([external, budget]) : budget;
 }
-
 type ChatCallOptions = {
   responseFormatJson?: boolean;
   /** 外部取消信号（如 HTTP 路由的 `req.signal`）：客户端断开时连上游一起停。 */
@@ -432,7 +428,6 @@ type ChatCallOptions = {
   stream: boolean;
   tools?: Array<LLMTool>;
 };
-
 /** 统一的上游对话请求（三种格式的 url / headers / body 由 `./api-format` 组装）：
  *  网络层失败给出可读原因，HTTP 非 2xx 带状态码与响应片段。 */
 async function upstreamChat(
@@ -488,7 +483,6 @@ async function upstreamChat(
   }
   return res;
 }
-
 /** 模型未配置（空）时给调用方的统一出口文案 —— 不再兜底默认模型，
  *  避免用空的 model 打到后端拿一个「model not found」的含糊错误。 */
 const ERR_MODEL_UNCONFIGURED = ERR_NO_EFFECTIVE_MODEL;
@@ -496,13 +490,11 @@ const ERR_MODEL_UNCONFIGURED = ERR_NO_EFFECTIVE_MODEL;
  *  不报一句含糊的「解析失败」。 */
 const ERR_UPSTREAM_NOT_SSE =
   "上游输出不是 SSE 流（不完整行超过 1MB 且不含换行）：请检查模型 baseUrl 是否指向 OpenAI 兼容的 chat/completions 端点，或上游服务是否返回了网页 / 二进制内容";
-
 function assertModelConfigured(cfg: LLMConfig): void {
   if (!cfg.model.trim()) {
     throw new Error(ERR_MODEL_UNCONFIGURED);
   }
 }
-
 /* 一次性（非流式）补全。 */
 export async function completeLLM(
   cfg: LLMConfig,
@@ -513,6 +505,25 @@ export async function completeLLM(
   const res = await upstreamChat(cfg, messages, { stream: false, signal });
   const json: unknown = await res.json();
   return extractText(formatOf(cfg), json);
+}
+
+/** 解析一行 SSE data；格式不对的保活分片忽略，返回 null。 */
+function parseSseDataLine(format: LlmApiFormat, line: string): string | null {
+  const trimmed = line.trim();
+  if (!trimmed.startsWith("data:")) {
+    return null;
+  }
+  const data = trimmed.slice(5).trim();
+  if (data === "[DONE]") {
+    return null;
+  }
+  try {
+    const token = extractStreamDelta(format, JSON.parse(data));
+    return token || null;
+  } catch {
+    // 忽略格式不对的保活分片
+    return null;
+  }
 }
 
 /* 流式补全。每收到一个增量就调用一次 `onToken`，最终以「拼接好的完整文本」resolve。
@@ -556,22 +567,10 @@ export async function streamLLM(
       }
 
       for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed.startsWith("data:")) {
-          continue;
-        }
-        const data = trimmed.slice(5).trim();
-        if (data === "[DONE]") {
-          continue;
-        }
-        try {
-          const token = extractStreamDelta(format, JSON.parse(data));
-          if (token) {
-            full += token;
-            onToken(token);
-          }
-        } catch {
-          // 忽略格式不对的保活分片
+        const token = parseSseDataLine(format, line);
+        if (token) {
+          full += token;
+          onToken(token);
         }
       }
     }
@@ -580,6 +579,7 @@ export async function streamLLM(
      * 上游 body 也要停：不 cancel 会滞留一条上游连接（ISSUE #4218）。
      * cancel 做兜底：测试桩/旧环境可能没有这个方法。 */
     try {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       void Promise.resolve(reader.cancel?.()).catch(() => undefined);
     } catch {
       /* cancel 不可用时不影响既有的收尾 */

@@ -128,7 +128,7 @@ export function startEventLoopWatch(): void {
     eventLoopBeat(Date.now());
   }, EVENT_LOOP_WATCH_INTERVAL_MS);
   /* 不持有事件循环：观测器自己不该阻止进程退出（回收路径不因它多等一拍）。 */
-  state.timer.unref?.();
+  state.timer.unref();
   logger.info(
     `[event-loop] 阻塞观测已启动（间隔 ${EVENT_LOOP_WATCH_INTERVAL_MS}ms，阈值 ${EVENT_LOOP_BLOCK_REPORT_MS}ms）`,
   );

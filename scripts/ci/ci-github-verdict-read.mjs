@@ -222,7 +222,9 @@ function realRunGit(args) {
   });
   return {
     code: r.status ?? -1,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     stderr: String(r.stderr ?? ""),
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     stdout: String(r.stdout ?? ""),
   };
 }
@@ -385,6 +387,7 @@ function summarizeItems(runs, redConclusions) {
       pending.push(`${name}（${String(run?.status ?? "?")}）`);
       continue;
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     const conclusion = String(run?.conclusion ?? "?");
     if (redConclusions.has(conclusion)) {
       failing.push(`${name}（${conclusion}）`);
@@ -697,9 +700,9 @@ export async function runVerdict(io) {
           // oxlint-disable-next-line no-await-in-loop -- 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序
           chain = await probeDispatchChain((url, label) => requestJson(reqIo, url, label), ctx);
           log(`[verdict] 零条 run 的结构判定：${chain.note}`);
-          if (chain.structural !== "") {
-            return reportNoRunStructural(log, chain);
-          }
+        }
+        if (chain.structural !== "") {
+          return reportNoRunStructural(log, chain);
         }
         log(
           `[verdict] 主路径（runs API）的 dispatch 触发表里零条 run（GitHub 侧还没起跑 / 结构上没建）⇒ 本轮回落兜底（checks API）；主路径本身读通了（不是权限问题），按 ${String(NO_RUN_WINDOW_MS / 60_000)}m 短窗口继续轮询`,

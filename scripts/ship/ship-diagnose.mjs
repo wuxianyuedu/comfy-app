@@ -219,6 +219,7 @@ export function gaReadoutExitReadout({ detail, stage }, { outcome, log }) {
   }
   const others = outcome.failed
     .filter((s) => s.id !== stage?.id)
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     .map((s) => String(s.name ?? s.id))
     .filter((other) => !other.includes(GA_READOUT_STAGE_NAME));
   for (const line of gaReadoutExitLines({ kind, otherFailed: others })) {
@@ -357,7 +358,9 @@ export function runDiagnose({
   let reason = outcome.reasons.find((r) => r.reason)?.reason ?? null;
   if (!reason && outcome.state === "cancelled") {
     const first = outcome.cancelled[0];
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
     const pipeline = first ? pipelineForStage(outcome, first.id) : null;
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
     if (first && pipeline) {
       reason = fetchStageReason(run, slug, target, pipeline.id, first.id);
     }

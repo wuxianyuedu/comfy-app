@@ -190,8 +190,10 @@ export function pickPreviousDaily({ list, details, lanes = [] }) {
   if (daily.length === 0) {
     return { none: "列表里没有每日类派发（定时 / 手点 / API 三种事件都没有）" };
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const bySn = new Map((details ?? []).map((d) => [String(d.sn), d.json]));
   /** 与 `ci-pr-failure-issue` 的 `--lane` 同一口径：名单为空 = 不按档过滤。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const wanted = new Set((Array.isArray(lanes) ? lanes : []).map((l) => String(l ?? "").trim()));
   let stray = 0;
   for (const build of daily) {

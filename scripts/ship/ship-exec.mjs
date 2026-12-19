@@ -95,6 +95,7 @@ const PUSH_BUDGET_HEADROOM_MS = 180_000;
  * @returns {number} 毫秒
  */
 export function pushBudgetMs(env = process.env) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const recompute = recomputeTimeoutMs(env?.COMFY_PREMERGE_TIMEOUT_MS);
   return (recompute ?? 600_000) + PUSH_BUDGET_HEADROOM_MS;
 }
@@ -113,6 +114,7 @@ export function pushBudgetMs(env = process.env) {
  * @returns {number} 毫秒
  */
 export function commitBudgetMs(env = process.env) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   return recomputeTimeoutMs(env?.COMFY_PRECOMMIT_TIMEOUT_MS) ?? 600_000;
 }
 
@@ -154,12 +156,14 @@ const COMMIT_HELPER_GRACE_MS = 60_000;
  * @returns {Record<string, unknown> | null}
  */
 function parseCommitHelperResult(text) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const lines = String(text ?? "")
     .trim()
     .split(/\r?\n/)
     .filter((line) => line.trim() !== "");
   for (let i = lines.length - 1; i >= 0; i -= 1) {
     const line = lines[i];
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     if (line === undefined) {
       continue;
     }
@@ -236,7 +240,9 @@ function runCommitViaHelper(cwd, args, opts) {
         : -1;
   return {
     status,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     stdout: String(parsed?.stdout ?? result.stdout ?? ""),
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     stderr: String(parsed?.stderr ?? result.stderr ?? ""),
     error:
       outcome === "timed_out" || outcome === "timeout_committed"
@@ -317,6 +323,7 @@ export function makeRunner(cwd) {
  * @returns {string | null} 构建号；读不到时 null
  */
 export function buildSnFromOutput(raw) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const m = /"?sn"?\s*[:=]\s*"?(?<buildNumber>cnb-[A-Za-z0-9-]+)"?/.exec(String(raw ?? ""));
   return m ? (m.groups?.buildNumber ?? null) : null;
 }

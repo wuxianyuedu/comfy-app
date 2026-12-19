@@ -154,6 +154,7 @@ export function planRun(
       /* 停用台账：逐条一个旗标，与 `run-affected-tests.mjs` 的 `excludeArgs` 同一个形状
        * （拼成一个参数会让「剔了哪几条」在命令行上读不出来，而这一档的全部可见性就在
        * 那一行读数上）。空数组 ⇒ 一个字都不加。 */
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       ...(exclude ?? []).filter(Boolean).flatMap((rel) => ["--exclude", rel]),
       ...extra,
     ],
@@ -428,6 +429,7 @@ export function suitePhaseTax(xmlText, { limit = 10, file = "", wallMs = null, d
  * @returns {boolean}
  */
 export function shouldRecord({ exitCode, dryRun, extra = [], exclude = [] }) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   if ((exclude ?? []).length > 0) {
     return false;
   }
@@ -749,6 +751,7 @@ async function main(argv) {
           });
           /* `runPnpmSync` 的 `stdout` / `stderr` 在起不来时是空串（它自己兜过），
            * 但本处是**注入面**（用例会换掉 `runPnpmSync`）—— 这层 `??` 仍在。 */
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
           const out = `${String(res2.stdout ?? "")}\n${String(res2.stderr ?? "")}`;
           return {
             status: res2.status ?? 1,

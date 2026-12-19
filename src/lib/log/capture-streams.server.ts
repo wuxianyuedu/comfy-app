@@ -333,7 +333,7 @@ function bufferedAppend(text: string): void {
       flushBuffer();
     }, FLUSH_INTERVAL_MS);
     /* 转录定时器是后台刷盘，不该单独把进程吊住；退出时尽力刷一次。 */
-    flushTimer.unref?.();
+    flushTimer.unref();
   }
 }
 

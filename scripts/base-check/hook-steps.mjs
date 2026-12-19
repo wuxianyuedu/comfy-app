@@ -567,6 +567,7 @@ export function commandTargetState(argv, cwd) {
  */
 function resolveGateInvocation(argv) {
   const [cmd, ...rest] = argv;
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   if (cmd === undefined) {
     return null;
   }

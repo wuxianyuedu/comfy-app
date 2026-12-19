@@ -132,6 +132,7 @@ export function fetchBundleRedStreak({
       };
     }
     const hit = hits[0];
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
     if (!hit) {
       return { days: "unknown", note: `${sn} 的预算闸那一格认不出` };
     }
@@ -205,6 +206,7 @@ export function judgeBundleStageReading({
       const { hits } = findStageMatches(outcome, BUNDLE_GATE_STAGE);
       if (hits.length === 1) {
         const hit = hits[0];
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
         if (!hit) {
           return { fired: false, reason: "预算闸那一格认不出", section: "" };
         }

@@ -338,6 +338,7 @@ export function createConsoleRunner(): ConsoleRunner {
       });
     });
     clearTimeout(guard);
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const killed = current?.killed ?? false;
     current = null;
 
@@ -347,6 +348,7 @@ export function createConsoleRunner(): ConsoleRunner {
       code: exit.code,
       signal: exit.signal,
       killed,
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
       truncatedNote: truncated ? `输出超过 ${MAX_OUTPUT_CHARS} 字符已截断` : null,
       durationMs,
     });

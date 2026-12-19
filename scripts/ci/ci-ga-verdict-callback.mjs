@@ -125,6 +125,7 @@ const SHA_RE = /^[0-9a-f]{40}$/i;
  * @returns {string} 拼好的 build 标题；拼不出来时空串
  */
 export function buildTitle(title, pr, sha = "") {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const flat = String(title ?? "")
     .replaceAll(/\s+/g, " ")
     .trim();
@@ -132,7 +133,9 @@ export function buildTitle(title, pr, sha = "") {
     return "";
   }
   const head = flat.length > TITLE_MAX_LEN ? `${flat.slice(0, TITLE_MAX_LEN - 1)}…` : flat;
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const tail = /^\d+$/.test(String(pr ?? "").trim()) ? ` (#${String(pr).trim()})` : "";
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const bound = SHA_RE.test(String(sha ?? "").trim())
     ? ` · sha=${String(sha).trim().toLowerCase()}`
     : "";
@@ -181,6 +184,7 @@ export function readOption(argv, name) {
  * @returns {string} `success` / `failure` / `cancelled` / 空串
  */
 export function conclusionFromJobResults(raw) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const parts = String(raw ?? "")
     .split(",")
     .map((s) => s.trim().toLowerCase())
@@ -214,6 +218,7 @@ export function conclusionFromJobResults(raw) {
  * @returns {"success" | "unknown" | "failure"} 回调 build 该带的结论
  */
 export function verdictFromConclusion(raw) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const value = String(raw ?? "").toLowerCase();
   if (["success", "neutral", "skipped"].includes(value)) {
     return "success";

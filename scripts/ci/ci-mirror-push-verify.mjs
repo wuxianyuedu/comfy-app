@@ -266,6 +266,7 @@ export async function verifyLfsObjects(deps) {
    * （ISSUE #2272）；与 `ci-mirror-lfs-push.mjs` 的 `--long` 同口径。 */
   const list = runGit(["-c", "core.quotePath=false", "lfs", "ls-files", "--json"]);
   if (list.code !== 0) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     log(`[${prefix}]   ${String(list.stderr ?? "").trim()}`);
     return {
       attempts: 1,
@@ -316,6 +317,7 @@ export async function verifyLfsObjects(deps) {
   let attempts = 1;
   let outcome = await requestLfsBatch({ fetchImpl, objects: parsed.objects, repo, token });
   for (let attempt = 2; attempt <= attemptsCap && retryableBatchFailure(outcome); attempt += 1) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
     const wait = RETRY_BACKOFF_MS[attempt - 2] ?? RETRY_BACKOFF_MS.at(-1) ?? 5000;
     if (remaining() - wait < RETRY_MIN_ATTEMPT_MS) {
       log(

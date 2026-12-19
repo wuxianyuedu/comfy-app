@@ -33,6 +33,7 @@ export function deriveComfyuiSubdir(
   comfyuiPath: string,
   subdir: "custom_nodes" | "workflows",
 ): string | null {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const root = (comfyuiPath ?? "").trim();
   if (!root) {
     return null;
@@ -68,6 +69,7 @@ const COMFYUI_WORKFLOW_SUBDIRS: ReadonlyArray<ReadonlyArray<string>> = [
 /** 推导本地工作流根目录：`<comfyuiPath>[/ComfyUI]/user/default/workflows` 优先，
  *  回退旧的 `<comfyuiPath>[/ComfyUI]/workflows`。找不到返回 null（调用方自行降级）。 */
 export function deriveComfyuiWorkflowsDir(comfyuiPath: string): string | null {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const root = (comfyuiPath ?? "").trim();
   if (!root) {
     return null;
@@ -202,7 +204,9 @@ async function saveSettingsUnlocked(partial: Partial<AppSettings>): Promise<AppS
 export function getExitPolicy(): ExitPolicy {
   const s = getSettingsSync();
   return {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     exitKillComfyui: s.exitKillComfyui ?? false,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     exitKillOllama: s.exitKillOllama ?? true,
   };
 }

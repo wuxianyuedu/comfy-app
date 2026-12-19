@@ -58,6 +58,7 @@ export function useContentAssetGallery({
         guard.commit(() => {
           setGallery({
             key: ctxKey,
+            // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
             images: list !== null && list.length > 1 ? list : null,
           });
         });

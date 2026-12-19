@@ -549,7 +549,9 @@ export function createGateRepo(options: GateRepoOptions): GateRepoHandle {
         stdio: ["ignore", "pipe", "pipe"],
         env: callEnv,
       });
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       const stdout = res.stdout ?? "";
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       const stderr = res.stderr ?? "";
       const both = `${stdout}${stderr}`;
       const status = typeof res.status === "number" ? res.status : null;

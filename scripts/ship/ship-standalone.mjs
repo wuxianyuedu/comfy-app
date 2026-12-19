@@ -81,9 +81,13 @@ function namedActions(opt, self) {
     ["merge", opt.merge, "--merge"],
     ["closeIssue", opt.closeIssue, "--close-issue"],
     ["cleanBranch", opt.cleanBranch, "--clean-branch"],
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     ["branch", opt.branch !== null && opt.branch !== undefined, "--branch"],
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     ["message", opt.message !== null && opt.message !== undefined, "--message"],
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     ["messageFile", opt.messageFile !== null && opt.messageFile !== undefined, "--message-file"],
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     ["title", opt.title !== null && opt.title !== undefined, "--title"],
     ["add", opt.adds.length > 0, "--add"],
     ["allowStaged", opt.allowStaged === true, "--allow-staged"],
@@ -91,42 +95,52 @@ function namedActions(opt, self) {
     ["reap", opt.reap, "--reap"],
     [
       "mode",
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       (opt.mode !== null && opt.mode !== undefined) || (opt.modeBad ?? []).length > 0,
       "--mode",
     ],
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     ["claim", opt.claim !== null && opt.claim !== undefined, "--claim"],
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     ["release", opt.release !== null && opt.release !== undefined, "--release"],
     ["claims", opt.claims, "--claims"],
     ["branches", opt.branches, "--branches"],
     ["status", opt.status, "--status"],
     ["result", opt.result, "--result"],
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     ["fetchIssue", opt.fetchIssue !== null && opt.fetchIssue !== undefined, "--fetch-issue"],
     [
       "screenshotReply",
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       (opt.screenshotReply !== null && opt.screenshotReply !== undefined) ||
         opt.screenshotReplyBad.length > 0,
       "--screenshot-reply",
     ],
     [
       "findIssues",
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       (opt.findIssues !== null && opt.findIssues !== undefined) || opt.findIssuesBad.length > 0,
       "--find-issues",
     ],
     [
       "newIssue",
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       (opt.newIssue !== null && opt.newIssue !== undefined) || opt.newIssueBad.length > 0,
       "--new-issue",
     ],
     [
       "comment",
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       (opt.comment !== null && opt.comment !== undefined) || opt.commentBad.length > 0,
       "--comment",
     ],
     [
       "editIssue",
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       (opt.editIssue !== null && opt.editIssue !== undefined) || opt.editIssueBad.length > 0,
       "--edit-issue",
     ],
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     ["bodyFile", opt.bodyFile !== null && opt.bodyFile !== undefined, "--body-file"],
     /* `--pr-body-file` 是主流程那一段的输入（建 / 复用 PR 时注入正文），只读那几条
      * 动作没有执行者 —— 与其它主流程旗标同一档：不静默收下。 */
@@ -393,9 +407,11 @@ export async function runStandaloneAction(io) {
    * （ISSUE #5165：改单子正文的正文只从文件进）。单独给它们等于「想建 / 想改却漏了旗标」
    * —— 静默忽略会让这一跑退回主流程，而人以为单子已经动了。 */
   const wantsEditIssue =
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     (opt.editIssue !== null && opt.editIssue !== undefined) || opt.editIssueBad.length > 0;
   if (
     (opt.issueBodyFile !== null || opt.priority !== null) &&
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     (opt.newIssue === null || opt.newIssue === undefined) &&
     opt.newIssueBad.length === 0 &&
     !wantsEditIssue
@@ -416,13 +432,18 @@ export async function runStandaloneAction(io) {
       opt.merge ? "--merge" : null,
       opt.cleanBranch ? "--clean-branch" : null,
       opt.reap ? "--reap" : null,
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
       opt.rerunCi ? "--rerun-ci" : null,
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       opt.claim === null || opt.claim === undefined ? null : "--claim",
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       opt.release === null || opt.release === undefined ? null : "--release",
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       opt.newIssue === null || opt.newIssue === undefined ? null : "--new-issue",
       opt.adds.length > 0 ? "--add" : null,
       opt.allowStaged === true ? "--allow-staged" : null,
       opt.claims ? "--claims" : null,
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
       opt.whoami ? "--whoami" : null,
       opt.only ? "--only" : null,
     ].filter(Boolean);
@@ -598,12 +619,18 @@ export async function runStandaloneAction(io) {
    * 互斥与前置（cnb / slug / 留痕）在 `runIssueAction` 里判；这里只做分派，
    * 且排在 preflight 之前 —— 否则在 master 上或没有碎片时连「领取」都跑不了。 */
   if (
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     (opt.claim !== null && opt.claim !== undefined) ||
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     (opt.release !== null && opt.release !== undefined) ||
     opt.claims ||
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     (opt.newIssue !== null && opt.newIssue !== undefined) ||
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     (opt.comment !== null && opt.comment !== undefined) ||
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     (opt.editIssue !== null && opt.editIssue !== undefined) ||
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     (opt.bodyFile !== null && opt.bodyFile !== undefined) ||
     opt.claimBad.length > 0 ||
     opt.releaseBad.length > 0 ||

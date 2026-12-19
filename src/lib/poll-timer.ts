@@ -71,6 +71,7 @@ export function startPollTimer(
   /* 固定间隔与函数间隔走**两条装表路径**：固定值用 `setInterval`（最省事、语义
    * 也最直白），函数值必须用 `setTimeout` 链 —— 每拍跑完才知道下一拍等多久。 */
   const dynamic = typeof ms === "function";
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   if (!dynamic && (ms === null || ms === undefined || ms <= 0)) {
     return () => undefined;
   }

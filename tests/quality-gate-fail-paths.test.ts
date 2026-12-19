@@ -16,6 +16,7 @@ describe("quality-gate 失败路径（ISSUE #2588）", () => {
       windowsHide: true,
       timeout: 60_000,
     });
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
     expect(out).toContain("未知门禁：definitely-not-a-gate");
     expect(out).toContain("all");
@@ -34,8 +35,10 @@ describe("quality-gate 失败路径（ISSUE #2588）", () => {
       windowsHide: true,
       timeout: 60_000,
     });
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     expect(r.status, `${r.stdout ?? ""}${r.stderr ?? ""}`).toBe(2);
     expect(r.stderr).toContain("[红] quality-gate（未知门禁：definitely-not-a-gate");
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     expect(r.stdout ?? "").not.toContain("[红]");
   });
 
@@ -50,6 +53,7 @@ describe("quality-gate 失败路径（ISSUE #2588）", () => {
       windowsHide: true,
       timeout: 60_000,
     });
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
     expect(r.status, out).toBe(2);
     expect(out).toContain("未知门禁：definitely-not-a-gate");
@@ -63,6 +67,7 @@ describe("quality-gate 失败路径（ISSUE #2588）", () => {
         windowsHide: true,
         timeout: 60_000,
       });
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
       expect(r.status, `${arg} ⇒ ${out}`).toBe(2);
       expect(out).toContain("不认识的参数：");

@@ -88,6 +88,7 @@ export const UTF8_CODE_PAGE = 65_001;
 function defaultRun(cmd, args) {
   /* 预算（#4448）：子进程挂死（杀软扫描 / 管道阻塞）时不再无限等。 */
   const r = spawnSync(cmd, args, { encoding: "utf8", windowsHide: true, timeout: 60_000 });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return { status: r.status, out: `${r.stdout ?? ""}${r.stderr ?? ""}`.trim() };
 }
 
@@ -123,6 +124,7 @@ export function readConsoleEncoding(ports) {
     "-Command",
     "[Console]::OutputEncoding.CodePage; " + `'ACP=' + (Get-ItemProperty '${nls}').ACP; ` + "chcp",
   ]);
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const out = String(r.out ?? "").trim();
   const empty = { codePage: null, chcpRaw: null, ansiCodePage: null };
   if (r.status !== 0 && out === "") {
@@ -166,6 +168,7 @@ export function applyConsoleEncoding({ runImpl, platform = process.platform } = 
     `[Text.UTF8Encoding]::new($false); ` +
     `[Console]::OutputEncoding.CodePage`;
   const r = run("powershell", ["-NoProfile", "-NonInteractive", "-Command", script]);
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const after = Number(/(?<code>\d{3,5})/.exec(r.out ?? "")?.groups?.code ?? Number.NaN);
   if (after === UTF8_CODE_PAGE) {
     return {

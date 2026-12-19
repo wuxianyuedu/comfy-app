@@ -30,6 +30,7 @@ export function useWorkflowDerivedData(detail: WorkflowDetail | null): WorkflowD
   const rawMetaById: Record<string, RawNodeMeta> = useMemo(() => {
     const m: Record<string, RawNodeMeta> = {};
     for (const rn of detail?.rawNodes ?? []) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       if (rn?.id) {
         m[rn.id] = {
           widgets_values: Array.isArray(rn.widgets_values) ? rn.widgets_values : [],

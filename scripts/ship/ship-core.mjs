@@ -330,6 +330,7 @@ export function parseSlug(remoteUrl) {
  * @returns {{remote: string | null, base: string | null, source: "upstream" | "remote-head" | "sole-remote" | "origin" | "none"}}
  */
 export function resolveUpstream({ upstream, remotes = [], localBranch = null, remoteHead = null }) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const named = remotes.map((r) => (r ?? "").trim()).filter(Boolean);
   const u = (upstream ?? "").trim();
   const slash = u.indexOf("/");

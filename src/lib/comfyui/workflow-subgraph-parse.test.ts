@@ -432,6 +432,7 @@ describe("buildBoundaryLinks — 暴露口的槽位名必须是画布上真实�
       linkById,
       boundarySlotsByNode(boundaryLinkInfoById),
     );
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     expect(sg.graph["5277"]?.inputs?.seed).toBe(123);
   });
 

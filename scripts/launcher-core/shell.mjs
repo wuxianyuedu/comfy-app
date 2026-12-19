@@ -324,6 +324,7 @@ export function recomputeTimeoutMs(raw) {
  * @returns {number}
  */
 export function gateStepBudgetMs(env = process.env) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   return recomputeTimeoutMs(env?.COMFY_PREMERGE_TIMEOUT_MS) ?? GATE_STEP_DEFAULT_BUDGET_MS;
 }
 
@@ -427,7 +428,9 @@ export function runGateStep(
     errorCode,
     timedOut: errorCode === "ETIMEDOUT",
     timeoutMs,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     stdout: String(result.stdout ?? ""),
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     stderr: String(result.stderr ?? ""),
     outcome: classifyOutcome(result),
     command,

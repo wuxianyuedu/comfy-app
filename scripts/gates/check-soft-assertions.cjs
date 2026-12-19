@@ -62,6 +62,42 @@ function walk(dir) {
   return walkForScan(dir, TEST_FILE_RE);
 }
 
+/** 嵌套模板串：从开引号之后挖到闭引号，返回闭引号之后的 index。 */
+function maskNestedTemplate(src, out, i) {
+  let k = i;
+  while (k < src.length && src[k] !== "`") {
+    if (src[k] === "\\") {
+      k += 1;
+    }
+    out[k] = " ";
+    k += 1;
+  }
+  out[k] = " ";
+  return k + 1;
+}
+
+/** 模板表达式 `${…}`：从 `{` 之后扫到配对的 `}`，返回收尾 `}` 之后的 index。 */
+function maskTemplateExpression(src, out, i) {
+  let k = i;
+  let depth = 1;
+  while (k < src.length && depth > 0) {
+    if (src[k] === "`") {
+      k = maskNestedTemplate(src, out, k + 1);
+      continue;
+    }
+    if (src[k] === "{") {
+      depth += 1;
+    } else if (src[k] === "}") {
+      depth -= 1;
+    }
+    if (depth === 0) {
+      break;
+    }
+    k += 1;
+  }
+  return k + 1;
+}
+
 /**
  * 把**不是代码**的区间挖掉（换成等长空格，保持偏移）：行注释、块注释、
  * 单/双引号字符串、模板串。模板串里的 `${…}` 是**真代码**（表达式），
@@ -156,35 +192,7 @@ function maskNonCode(src) {
       if (ch === "$" && next === "{") {
         /* 模板里的表达式是**真代码**：扫到与它配对的 `}`，这一段保持原样。
            它内部可能再嵌模板串，所以记下「回模板态」这件事。 */
-        i += 2;
-        let depth = 1;
-        while (i < src.length && depth > 0) {
-          if (src[i] === "`") {
-            /* 嵌套模板串：整段按模板串挖（内部 `${}` 不再细分 ——
-               这里只为了把 `}` 数对）。 */
-            i += 1;
-            while (i < src.length && src[i] !== "`") {
-              if (src[i] === "\\") {
-                i += 1;
-              }
-              out[i] = " ";
-              i += 1;
-            }
-            out[i] = " ";
-            i += 1;
-            continue;
-          }
-          if (src[i] === "{") {
-            depth += 1;
-          } else if (src[i] === "}") {
-            depth -= 1;
-          }
-          if (depth === 0) {
-            break;
-          }
-          i += 1;
-        }
-        i += 1; // 收尾的 }
+        i = maskTemplateExpression(src, out, i + 2);
         continue;
       }
       if (ch !== "\n") {

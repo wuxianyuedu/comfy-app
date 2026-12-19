@@ -252,6 +252,7 @@ export function syntheticMergeRange(deps) {
       stdio: ["ignore", "pipe", "ignore"],
       echo: false, // 区间读数按行解析，回显不得掺进 stdout
     });
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     return r.status === 0 ? String(r.stdout ?? "").trim() : "";
   };
   const row = git(["rev-list", "--parents", "-n", "1", "HEAD"]).split(/\s+/).filter(Boolean);

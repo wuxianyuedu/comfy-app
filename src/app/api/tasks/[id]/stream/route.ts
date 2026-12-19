@@ -221,6 +221,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
             replaySrc.forEach((entry) => {
               send({ type: "log", entry });
             });
+            // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
             if (closed) {
               return;
             }
@@ -250,6 +251,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
                * 那条进程内通道已随 §14 D1 退役，inline 与 host 因此同形。 */
               images: task.resultImages,
             });
+            // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
             if (closed) {
               return;
             }

@@ -13,7 +13,7 @@
  * 文件、不动契约）；类型走叶子模块保证 §12.7 的**依赖方向单向**、
  * 不引入循环。
  */
-import { extractPositions, type RawWorkflow } from "~/lib/comfyui/raw";
+import { extractPositions, type RawNode, type RawWorkflow } from "~/lib/comfyui/raw";
 import { buildRawViewGraph } from "~/lib/comfyui/raw-view-graph";
 import { fromComfySeedMode } from "~/lib/workflow/seed-mode";
 import { buildRawInputs } from "./workflow-detail-raw-inputs";
@@ -36,6 +36,58 @@ export type {
   WorkflowImageInputPort,
 } from "./workflow-detail-raw-types";
 
+/** 读取单个 raw 节点的 outputs 元数据（外部 JSON 的 null 元素防御在循环里保留）。 */
+function rawOutputsOf(rn: RawNode): Array<RawOutputEntry> {
+  const outputs: Array<RawOutputEntry> = [];
+  if (!Array.isArray(rn.outputs)) {
+    return outputs;
+  }
+  for (const o of rn.outputs) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
+    if (!o || typeof o.name !== "string") {
+      continue;
+    }
+    outputs.push({
+      name: o.name,
+      localized: typeof o.localized_name === "string" ? o.localized_name : undefined,
+      /* 业务标签（如 `FRAMES` / `IMAGE_FINAL`）。透传出去，
+       *  父级 WorkflowSubgraphNode 的输出条与内层 WorkflowIoPortNode
+       *  的显示才能一致。 */
+      label: typeof o.label === "string" ? o.label : undefined,
+      type: typeof o.type === "string" ? o.type : "*",
+      links: Array.isArray(o.links) ? o.links.map((n) => Number(n) || 0) : [],
+    });
+  }
+  return outputs;
+}
+
+/** 把 widget 值与可选的 seedMode 挂到条目上（求槽位时只数前面已挂 widget 的条目）。 */
+function attachWidgetValue(
+  entry: RawInputEntry,
+  widgetName: string,
+  list: Array<RawInputEntry>,
+  widgetValues: Array<unknown>,
+): void {
+  entry.widget = { name: widgetName };
+  /* 内部节点的值按「inputs[] 中控件出现顺序」对齐 widgets_values，
+   *  seed 家族多占一个 control_after_generate 槽位（与顶层解析同口径）。 */
+  const slot = list.reduce((count, prev) => {
+    if (!prev.widget) {
+      return count;
+    }
+    return prev.name === "seed" || prev.name === "noise_seed" ? count + 2 : count + 1;
+  }, 0);
+  if (slot < widgetValues.length) {
+    entry.widgetValue = widgetValues[slot];
+  }
+  if (widgetName === "seed" || widgetName === "noise_seed") {
+    const seedMode = fromComfySeedMode(widgetValues[slot + 1]);
+    if (seedMode !== undefined) {
+      entry.seedMode = seedMode;
+    }
+  }
+}
+
 /**
  * 稀疏的原始节点元数据 —— 只够画布编辑器渲染 OUTPUT 端口条、
  * 以及喂给子图 UI 节点（它们需要 widget_values 给字段打标签）。
@@ -45,32 +97,17 @@ export function buildRawNodeMeta(raw: RawWorkflow | null): Array<RawNodeMeta> {
   const rawNodeMeta: Array<RawNodeMeta> = [];
   if (raw && Array.isArray(raw.nodes)) {
     for (const rn of raw.nodes) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
       if (!rn || rn.type === "Note" || rn.type === "MarkdownNote") {
         continue;
       }
-      const outputs: Array<RawOutputEntry> = [];
-      if (Array.isArray(rn.outputs)) {
-        for (const o of rn.outputs) {
-          if (!o || typeof o.name !== "string") {
-            continue;
-          }
-          outputs.push({
-            name: o.name,
-            localized: typeof o.localized_name === "string" ? o.localized_name : undefined,
-            /* 业务标签（如 `FRAMES` / `IMAGE_FINAL`）。透传出去，
-             *  父级 WorkflowSubgraphNode 的输出条与内层 WorkflowIoPortNode
-             *  的显示才能一致。 */
-            label: typeof o.label === "string" ? o.label : undefined,
-            type: typeof o.type === "string" ? o.type : "*",
-            links: Array.isArray(o.links) ? o.links.map((n) => Number(n) || 0) : [],
-          });
-        }
-      }
+      const outputs = rawOutputsOf(rn);
       // 透传 `flags`，编辑器才能照顾到逐节点的标记，例如
       //  `flags.collapsed === true`（SetNode / Fast Groups Muter /
       //  rgthree Compact 等会用的 ComfyUI LiteGraph 状态）。
       //  只保留纯对象形态的 flags，其余一律丢掉 ——
       //  避免把类实例泄漏进 JSON 载荷。
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
       const flags = rn && typeof rn.flags === "object" && rn.flags !== null ? rn.flags : {};
       rawNodeMeta.push({
         id: String(rn.id),
@@ -81,6 +118,7 @@ export function buildRawNodeMeta(raw: RawWorkflow | null): Array<RawNodeMeta> {
          *  驱动的运行期 UI —— 最典型的例子是 rgthree 的
          *  `Fast Groups Bypasser`。 */
         properties:
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
           rn && typeof rn.properties === "object" && rn.properties !== null ? rn.properties : {},
         mode: typeof rn.mode === "number" ? rn.mode : 0,
       });
@@ -95,6 +133,7 @@ export function buildNodeTypeMap(raw: RawWorkflow | null): Record<string, string
   const nodeTypeById: Record<string, string> = {};
   if (raw && Array.isArray(raw.nodes)) {
     for (const n of raw.nodes) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       if (n?.id !== null && n?.id !== undefined) {
         nodeTypeById[String(n.id)] = typeof n.type === "string" ? n.type : "";
       }
@@ -163,6 +202,7 @@ export function buildInnerNodeInputs(
       continue;
     }
     for (const node of subDef.nodes) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       if (node?.id === null || node?.id === undefined) {
         continue;
       }
@@ -175,6 +215,7 @@ export function buildInnerNodeInputs(
         : [];
       const list: Array<RawInputEntry> = [];
       for (const inp of inputs) {
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
         if (!inp || typeof inp.name !== "string") {
           continue;
         }
@@ -193,24 +234,7 @@ export function buildInnerNodeInputs(
           isConnection: inp.link !== null && inp.link !== undefined,
         };
         if (widgetName !== undefined && widgetName !== "") {
-          entry.widget = { name: widgetName };
-          /* 内部节点的值按「inputs[] 中控件出现顺序」对齐 widgets_values，
-           *  seed 家族多占一个 control_after_generate 槽位（与顶层解析同口径）。 */
-          const slot = list.reduce((count, prev) => {
-            if (!prev.widget) {
-              return count;
-            }
-            return prev.name === "seed" || prev.name === "noise_seed" ? count + 2 : count + 1;
-          }, 0);
-          if (slot < widgetValues.length) {
-            entry.widgetValue = widgetValues[slot];
-          }
-          if (widgetName === "seed" || widgetName === "noise_seed") {
-            const seedMode = fromComfySeedMode(widgetValues[slot + 1]);
-            if (seedMode !== undefined) {
-              entry.seedMode = seedMode;
-            }
-          }
+          attachWidgetValue(entry, widgetName, list, widgetValues);
         }
         list.push(entry);
       }

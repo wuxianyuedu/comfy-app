@@ -160,7 +160,8 @@ export function renderLockDiff(diff, opts = {}) {
     }
   }
 
-  const dup = [...(diff.duplicates?.old || []), ...(diff.duplicates?.new || [])];
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
+  const dup = [...(diff.duplicates.old || []), ...(diff.duplicates.new || [])];
   if (dup.length) {
     lines.push(
       `  [注意] lockfile 里出现重复段落：${[...new Set(dup)].join(" / ")} —— ` +

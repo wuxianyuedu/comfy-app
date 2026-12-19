@@ -31,6 +31,15 @@ import { loadEffectiveSeedMode } from "~/lib/workshop/mode-contract-source";
 import { parseGenerateInput, type GenerateInput } from "~/lib/workflow/workflow-generate-input";
 import { errorMessage } from "~/lib/error-message";
 
+/** 导入产物失败就回落 null（调用处按「没有导入成功」分支处理）。 */
+async function importOutputOrNull(localPath: string): Promise<string | null> {
+  try {
+    return await importOutputAsInput(localPath);
+  } catch {
+    return null;
+  }
+}
+
 export type UseGenerateArgs = {
   d: CanvasNodeData;
   getNode: (id: string) => Node | undefined;
@@ -82,7 +91,7 @@ export function useGenerate({
         const t = await vanillaApi.task.detail.query({
           id: taskIdForReconcile,
         });
-        if (!t?.status) {
+        if (!t.status) {
           return;
         }
         if (t.status === "RUNNING") {
@@ -166,12 +175,7 @@ export function useGenerate({
           // picture 节点 = 图片资产本身，生成结果直接
           //  写回本节点 mediaPath（ContentAssetBody 据此预览），不另起下游节点。
           if (d.kind === "picture") {
-            let imported: string | null = null;
-            try {
-              imported = await importOutputAsInput(result.localPath);
-            } catch {
-              imported = null;
-            }
+            const imported = await importOutputOrNull(result.localPath);
             patch({
               status: "done",
               resultPath: result.localPath,
@@ -200,14 +204,10 @@ export function useGenerate({
             const isVideoOut = outputTargetKind(wfIO ?? undefined, d.workflowTaskType) === "video";
             // 主输出 ioKey（自动连线用，必须与该节点渲染的 output 句柄 id 一致）
             const outIoKey = splitWorkflowIO(wfIO ?? undefined).outputs[0]?.ioKey ?? "output";
-            let imported: string | null = null;
-            if (!isVideoOut && result.mediaType !== "video") {
-              try {
-                imported = await importOutputAsInput(result.localPath);
-              } catch {
-                imported = null;
-              }
-            }
+            const imported =
+              !isVideoOut && result.mediaType !== "video"
+                ? await importOutputOrNull(result.localPath)
+                : null;
             const sinkData = isVideoOut
               ? Object.assign(defaultData("video"), {
                   resultPath: result.localPath,

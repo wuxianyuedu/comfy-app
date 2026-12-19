@@ -140,6 +140,7 @@ export type { ApiImageRequest, ApiVideoSubmitRequest, ApiVideoSubmitResult };
 /** 统一输入的当前取值（适配器按类型取值落字段）。 */
 function unifiedImageInputs(req: ApiImageRequest): Partial<Record<WorkshopInputType, unknown>> {
   return {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     prompt: req.prompt ?? undefined,
     negative: req.negative ?? undefined,
     "aspect-ratio": req.aspectRatio ?? undefined,
@@ -206,7 +207,6 @@ function bodyFromAdapter(
   }
   return body;
 }
-
 /** 按名解析远端模型的连接参数与适配器存档（生图 / 生视频 / 轮询三路共用）。
  *
  *  连接参数按「条目自己的 → 所属供应商的」折算（ISSUE #3778 问题 5）：
@@ -241,6 +241,7 @@ async function resolveRemoteModelConnection(wantedModel: string): Promise<
     let apiKey = entry.apiKey ?? "";
     if (base === "") {
       const provider =
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
         entry.providerId === null || entry.providerId === undefined
           ? null
           : await llmProviderRepository.findById(entry.providerId);
@@ -268,7 +269,6 @@ async function resolveRemoteModelConnection(wantedModel: string): Promise<
     return { kind: "unavailable" };
   }
 }
-
 /** 模型存在但条目与所属供应商都没有接口地址时的定向报错
  *  （与 api-channel-core 的通用「通道未配置」文案分工：这里能点名模型）。 */
 function noAddressError(name: string): Error {
@@ -276,7 +276,6 @@ function noAddressError(name: string): Error {
     `模型「${name}」没有可用的接口地址 —— 到「设置 → 远程模型」给它或其所属供应商填 Base URL`,
   );
 }
-
 /** Next 侧的上游解析：设置页「远端模型」优先，未命中回落通道设置。
  *
  *  这是本文件**唯一**比纯逻辑多出来的东西 —— 它要读 `remoteModel` 表，
@@ -422,6 +421,7 @@ function unifiedVideoInputs(
     duration: req.duration ?? undefined,
     "first-frame": req.imageDataUrl ?? undefined,
     negative: req.negative ?? undefined,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     prompt: req.prompt ?? undefined,
     /* 种子（ISSUE #3783）：视频通道与生图（#3778）同口径承接 —— 适配器映射了
      * `seed` 口就按映射下发（无适配器的默认映射经 videoBody 直带）。 */

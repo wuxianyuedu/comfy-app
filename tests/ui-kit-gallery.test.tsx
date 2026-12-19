@@ -42,7 +42,7 @@ describe("UIKitGallery", () => {
     const { container } = render(<UIKitGallery />);
     const sections = [...container.querySelectorAll("section")];
     const sectionOf = (title: string) =>
-      sections.findIndex((section) => section.textContent?.includes(title));
+      sections.findIndex((section) => section.textContent.includes(title));
     const tokenAt = sectionOf("语义 token 墙");
     const overviewAt = sectionOf("基元 UI 速览");
     const firstDetailAt = sectionOf("按钮、徽标与状态件");

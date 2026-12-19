@@ -166,6 +166,7 @@ export function explainRemoteProbeFailure(text) {
   if (/\[remote rejected\]/i.test(text) && !isTransientRemoteFailure(text)) {
     /* 原因词取第一行 `[remote rejected] <ref> (<reason>)`：后面的 `error: failed to push
      * some refs` 是 git 的收尾句，不是拒绝原因。读不到括号时也不退回「三选一」。 */
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     const reason = /\[remote rejected\][^\n]*\((?<reason>[^)]+)\)/i
       .exec(text)
       ?.groups?.reason?.trim();
@@ -264,6 +265,7 @@ export const LFS_FAILURE_SHORT_ACTIONS = {
  * @returns {{kind: string, label: string, next: string, short: string, evidence: string}}
  */
 export function classifyLfsPushFailure(text) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const raw = String(text ?? "");
   const lastLine = raw
     .split("\n")
@@ -365,6 +367,7 @@ export function explainLfsPushFailure(text) {
  */
 export function parseLfsObjectCount(text) {
   const m = /Uploading LFS objects:.{0,40}?\((?<done>\d+)\/(?<total>\d+)\)/i.exec(
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     String(text ?? ""),
   );
   return m ? `${m.groups?.done}/${m.groups?.total}` : null;

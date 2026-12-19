@@ -143,6 +143,7 @@ export function updateVerdict(baseline, current) {
  */
 export function runCoverage({ cargo = "cargo", root = SRC_TAURI, run = defaultRun } = {}) {
   const probe = run(cargo, ["llvm-cov", "--version"]);
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   if (probe?.status !== 0) {
     return {
       kind: "not-run",
@@ -167,7 +168,9 @@ export function runCoverage({ cargo = "cargo", root = SRC_TAURI, run = defaultRu
       ],
       { cwd: root },
     );
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     if (result?.status !== 0) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       return { kind: "not-run", reason: `cargo llvm-cov 退 ${String(result?.status)}` };
     }
     const summary = parseCoverageSummary(JSON.parse(fs.readFileSync(report, "utf8")));

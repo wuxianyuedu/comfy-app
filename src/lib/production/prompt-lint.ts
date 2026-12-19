@@ -47,6 +47,63 @@ export type PromptLintIssue = {
   shotId: string;
 };
 
+/** 单条规则对单个镜头的检查；命中写进 issues。 */
+function lintShotRule(
+  shot: PromptLintShot,
+  rule: PromptLintRule,
+  issues: Array<PromptLintIssue>,
+): void {
+  const prompt = shot.prompt ?? "";
+  const negative = shot.negativePrompt ?? "";
+  const names = shot.characterNames ?? [];
+  const terms = rule.terms.filter((term) => term !== "");
+  if (rule.kind === "banned") {
+    for (const term of terms) {
+      if (prompt.includes(term)) {
+        issues.push({
+          code: rule.code,
+          message: `禁词「${term}」出现在提示词里，请替换`,
+          shotId: shot.id,
+        });
+      }
+    }
+  } else if (rule.kind === "negative") {
+    for (const term of terms) {
+      if (!negative.includes(term)) {
+        issues.push({
+          code: rule.code,
+          message: `负面词「${term}」未写入负面提示词`,
+          shotId: shot.id,
+        });
+      }
+    }
+  } else if (rule.kind === "character") {
+    for (const name of names) {
+      if (!prompt.includes(name)) {
+        issues.push({
+          code: rule.code,
+          message: `角色名「${name}」未绑定进提示词`,
+          shotId: shot.id,
+        });
+      }
+    }
+  } else if (rule.kind === "terminology") {
+    if (terms.length > 0 && !terms.some((term) => prompt.includes(term))) {
+      issues.push({
+        code: rule.code,
+        message: `镜头术语缺失：请包含 ${terms.join(" / ")} 之一`,
+        shotId: shot.id,
+      });
+    }
+  } else {
+    for (const term of terms) {
+      if (!prompt.includes(term)) {
+        issues.push({ code: rule.code, message: `必含项「${term}」缺失`, shotId: shot.id });
+      }
+    }
+  }
+}
+
 /** 按规则表逐镜检查；命中给可读问题（规则 + 镜头 + 词 + 建议），不改写任何数据。 */
 export function promptLintIssues(
   shots: ReadonlyArray<PromptLintShot>,
@@ -54,56 +111,8 @@ export function promptLintIssues(
 ): Array<PromptLintIssue> {
   const issues: Array<PromptLintIssue> = [];
   for (const shot of shots) {
-    const prompt = shot.prompt ?? "";
-    const negative = shot.negativePrompt ?? "";
-    const names = shot.characterNames ?? [];
     for (const rule of rules) {
-      const terms = rule.terms.filter((term) => term !== "");
-      if (rule.kind === "banned") {
-        for (const term of terms) {
-          if (prompt.includes(term)) {
-            issues.push({
-              code: rule.code,
-              message: `禁词「${term}」出现在提示词里，请替换`,
-              shotId: shot.id,
-            });
-          }
-        }
-      } else if (rule.kind === "negative") {
-        for (const term of terms) {
-          if (!negative.includes(term)) {
-            issues.push({
-              code: rule.code,
-              message: `负面词「${term}」未写入负面提示词`,
-              shotId: shot.id,
-            });
-          }
-        }
-      } else if (rule.kind === "character") {
-        for (const name of names) {
-          if (!prompt.includes(name)) {
-            issues.push({
-              code: rule.code,
-              message: `角色名「${name}」未绑定进提示词`,
-              shotId: shot.id,
-            });
-          }
-        }
-      } else if (rule.kind === "terminology") {
-        if (terms.length > 0 && !terms.some((term) => prompt.includes(term))) {
-          issues.push({
-            code: rule.code,
-            message: `镜头术语缺失：请包含 ${terms.join(" / ")} 之一`,
-            shotId: shot.id,
-          });
-        }
-      } else {
-        for (const term of terms) {
-          if (!prompt.includes(term)) {
-            issues.push({ code: rule.code, message: `必含项「${term}」缺失`, shotId: shot.id });
-          }
-        }
-      }
+      lintShotRule(shot, rule, issues);
     }
   }
   return issues;

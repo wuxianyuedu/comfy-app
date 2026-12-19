@@ -700,6 +700,7 @@ export function mergeAndVerify(ctx) {
   // 回读两件事：平台说合上了，**且**碎片真的在合并提交里（只看平台回执 = 半个结论）。
   const baseParts = (baseRef ?? "").split("/");
   const trunkBranch = baseParts.slice(1).join("/");
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
   const remote = baseParts[0] ?? up.remote ?? "origin";
   /* 先刷新主干引用，把合并提交对象取回本检出。squash 回执与 git 服务端 ref 传播之间
    * 有窗口：窗口内这条引用仍指向上一笔，合并对象根本没同步到本地。所以下面不拿

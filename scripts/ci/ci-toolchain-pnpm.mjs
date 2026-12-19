@@ -505,6 +505,7 @@ function runProbe(cmd, args) {
   /* 预算（#4679）：pnpm 可用性探针（`-v` 级）给 60s。**保留裸 `spawnSync` 不迁
    * `runGateStep`**：本文件头约束 —— 流水线第一步不 import 任何仓库内模块。 */
   const r = spawnSync(cmd, args, { encoding: "utf8", windowsHide: true, timeout: 60_000 });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const out = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim();
   if (r.error || r.status !== 0) {
     return null;

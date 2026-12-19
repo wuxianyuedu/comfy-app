@@ -53,8 +53,9 @@ export async function fetchTaskStatus(taskId: string): Promise<TaskStatusSnapsho
   try {
     const t = await vanillaApi.task.detail.query({ id: taskId });
     return {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       status: t?.status ?? null,
-      error: typeof t?.error === "string" ? t.error : null,
+      error: typeof t.error === "string" ? t.error : null,
     };
   } catch {
     return { status: null, error: null };

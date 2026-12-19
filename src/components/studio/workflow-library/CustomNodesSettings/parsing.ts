@@ -26,6 +26,7 @@ export function deriveRowState(sub: DiscoveredSubpkg, saved: SummaryPkg | undefi
   if (!sub.exists || sub.status === "missing") {
     return { kind: "missing" };
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   if (sub.status === "empty" && (sub.packageFileCount ?? 0) === 0) {
     return { kind: "empty" };
   }
@@ -33,6 +34,7 @@ export function deriveRowState(sub: DiscoveredSubpkg, saved: SummaryPkg | undefi
     return { kind: "unimported" };
   }
   if (saved.status === "error") {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const firstErr = (saved.errors ?? [])[0];
     const reason =
       isPlainRecord(firstErr) && typeof firstErr.error === "string" ? firstErr.error : "解析出错";

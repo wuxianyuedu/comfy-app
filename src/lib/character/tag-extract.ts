@@ -274,6 +274,7 @@ function eyeColorRegex(stem: string): RegExp {
  * @returns 去重后的标签数组（按词表声明顺序，封顶 {@link CHARACTER_TAG_CAP}）。
  */
 export function extractCharacterTags(description: string, extra?: string): Array<string> {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const text = `${extra ?? ""}\n${description ?? ""}`;
   const tags: Array<string> = [];
 

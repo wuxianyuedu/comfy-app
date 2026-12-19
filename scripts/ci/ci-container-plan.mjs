@@ -363,6 +363,7 @@ export function containerStages(text) {
       /* 只有 Job 那一层才有 `image:` 的语义 —— stage 那一层收到的东西由
        * `stageLevelImages()` 那条判据点名（见上）。 */
       current =
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
         stageIndent !== null && indent > stageIndent
           ? { name: stageName ?? name, image: "", volumes: [] }
           : null;

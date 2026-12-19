@@ -156,7 +156,7 @@ describe("侧栏打开项的页签态（ISSUE #3740）", () => {
     /* 常驻项（首页 / 模型 / 控制台）不重复列；不在侧栏的瞬时页签（设置）列在这里。 */
     expect(names.join("|")).not.toContain("首页");
     expect(names.join("|")).not.toContain("控制台");
-    expect(names.some((name) => name?.includes("设置"))).toBe(true);
+    expect(names.some((name) => name.includes("设置"))).toBe(true);
   });
 
   it("没传 viewTabs（旧调用方）时整格静默：无角点、无关闭按钮，导航照旧", () => {
@@ -284,7 +284,7 @@ describe("折叠态侧栏的关闭按钮（ISSUE #4981）", () => {
     const button = screen.getByRole("button", { name: "模型" });
     expect(button.className).toContain("group-data-[collapsible=icon]:overflow-visible");
     const label = [...button.querySelectorAll("span")].find(
-      (el) => el.textContent?.trim() === "模型",
+      (el) => el.textContent.trim() === "模型",
     );
     expect(label, "名称 span 应存在").toBeDefined();
     /* 视觉上藏掉，但必须保留可访问名 —— 折叠态仍要能被读屏器/E2E 按名称定位。 */

@@ -50,8 +50,8 @@ function cellIsModified(
   table: SizePresetTable,
   defaults: SizePresetTable,
 ): boolean {
-  const current = table[scene]?.[ratioLabel]?.[tier];
-  const base = defaults[scene]?.[ratioLabel]?.[tier];
+  const current = table[scene][ratioLabel]?.[tier];
+  const base = defaults[scene][ratioLabel]?.[tier];
   if (current === undefined || base === undefined) {
     return false;
   }
@@ -169,6 +169,7 @@ export function SizePresetTablePanel({ initialScene = "image" }: { initialScene?
             <TableRow className="align-middle" key={preset.label}>
               <TableCell className="text-ink-bright pr-2">{preset.label}</TableCell>
               {RESOLUTION_TIERS.map((tier) => {
+                // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
                 const dims = table[scene]?.[preset.label]?.[tier] ?? {
                   width: 1024,
                   height: 1024,

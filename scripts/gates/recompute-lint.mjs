@@ -155,6 +155,7 @@ export function splitShellWords(line) {
  */
 export function resolveLintInvocation(argv, deps = {}) {
   const [head, ...rest] = argv;
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   if (head === undefined) {
     return { ok: false, reason: "package.json 里那条 lint 命令是空的" };
   }
@@ -310,6 +311,7 @@ function main(argv) {
   return 0;
 }
 
+// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
 if (process.argv[1] !== undefined && process.argv[1] === import.meta.filename) {
   process.exit(main(process.argv.slice(2)));
 }

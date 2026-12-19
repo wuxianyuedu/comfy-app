@@ -435,6 +435,7 @@ export function fetchRangeToFile(url, dest, opts) {
     ],
     { encoding: "utf8", windowsHide: true, timeout: timeoutMs + 5000 },
   );
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const out = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim();
   /* 子进程把结论打成一行 `OK <bytes> <total>` / `ERR <原因>` —— 解析在这里、
    * 取证在网上那一次。解析不到（被砍 / 崩了）当成「这一片没成」。 */
@@ -449,6 +450,7 @@ export function fetchRangeToFile(url, dest, opts) {
     return { bytes: -1, total: null, out };
   }
   const bytes = Number(a);
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   const total = b === undefined || b === "null" ? null : Number(b);
   if (probeOnly) {
     rmSync(scratch, { force: true });
