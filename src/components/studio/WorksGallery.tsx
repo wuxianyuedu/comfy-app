@@ -234,7 +234,8 @@ export function WorksGallery({ onOpenTask, onOpenCanvasProject }: WorksGalleryPr
                 </Button>
               )
             }
-            description="还没有项目。新建一个开始工作，或到工作流库载入模板。"
+            className="bg-card"
+            description="新建一个开始工作，或到工作流库载入模板。"
             icon={
               <span
                 className={`flex size-14 items-center justify-center rounded-2xl ${WORKS_CATEGORY_ICON_BG}`}
