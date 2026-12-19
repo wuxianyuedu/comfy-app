@@ -20,15 +20,14 @@ import {
   libraryEdgeOwner,
   layoutLibraryNodes,
 } from "./workflow-library-wire-graph";
+import { libraryFitViewOptions, LIBRARY_CONTENT_NODE_IDS } from "./hooks/use-library-wire-flow";
 import {
   buildInputEdge,
   buildOutputEdge,
   deriveLibraryEdges,
   libraryConnectionAllowed,
   libraryConnectionRefusal,
-  libraryFitViewOptions,
-  LIBRARY_CONTENT_NODE_IDS,
-} from "./hooks/use-library-wire-flow";
+} from "./workflow-library-edges";
 import { applyWireEdit } from "~/lib/workflow/workflow-param-wiring";
 import { deriveLibraryParamCards, type ParamCardWire } from "./workflow-library-param-cards";
 

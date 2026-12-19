@@ -23,11 +23,14 @@ import type { RouterOutputs } from "~/trpc/react";
 import { SOURCE_LABELS } from "../workflow-library-config";
 import { WorkflowFileDiffSplit } from "./WorkflowFileDiffSplit";
 import { WorkflowNodeChanges } from "./WorkflowNodeChanges";
+import { WorkflowParamDiffView } from "./workflow-param-diff-view";
+import type { ParamConfigSide } from "~/lib/workflow/workflow-param-diff";
 
 type Diff = NonNullable<RouterOutputs["workflow"]["diff"]["diff"]>;
 type Target = NonNullable<RouterOutputs["workflow"]["diff"]["target"]>;
 type Variant = NonNullable<RouterOutputs["workflow"]["diff"]["variants"]>[number];
 type KindFilter = "all" | "added" | "removed" | "changed";
+type ParamConfig = { self: ParamConfigSide; target: ParamConfigSide | null };
 
 /**
  * 分组头的触发行（#6353）：底色 / 悬停 / 焦点都在**整条**上，不是「一行蓝色下划线」。
@@ -48,6 +51,9 @@ export function WorkflowDiffTab({
   onTargetChange,
   stale = false,
   variants,
+  paramConfig,
+  selfId,
+  selfName,
 }: {
   diff: Diff | null | undefined;
   /** 磁盘行相对库里快照有改动时，多给一个「磁盘当前内容」对比目标（#6314）。 */
@@ -59,6 +65,12 @@ export function WorkflowDiffTab({
   fileDiff?: WorkflowFileDiff | null;
   loading: boolean;
   onTargetChange: (id: string | undefined) => void;
+  /** 两侧对外参数配置（连线 / 必填 / 可见 / 模式默认值），按模式对比。
+   *  省略 / target 为 null 时「对外参数对比」一节给出说明。 */
+  paramConfig?: ParamConfig | null;
+  /** self 侧工作流 id / 名（只读画布宿主卡片标题用）。 */
+  selfId?: string;
+  selfName?: string;
   /**
    * 选中目标那一行在**别处**被改写过（例如「同步」刚落库，ISSUE #6354）：
    * 这份对比是改写之前算的，要点一次对比目标才会重算。省略 = 按最新处理。
@@ -315,7 +327,37 @@ export function WorkflowDiffTab({
             </div>
           </div>
 
-          <Accordion className="flex flex-col gap-2" defaultValue={["nodes", "links"]} multiple>
+          <Accordion
+            className="flex flex-col gap-2"
+            defaultValue={["params", "nodes", "links"]}
+            multiple
+          >
+            {/* 对外参数对比：旧装配不传 paramConfig 时整块不渲染（与文件差异同口径）。 */}
+            {paramConfig !== undefined && paramConfig !== null && (
+              <AccordionItem
+                className="border-border-subtle bg-canvas-base rounded-lg border not-last:border-b-0"
+                value="params"
+              >
+                <AccordionTrigger className={SECTION_TRIGGER_CLASS}>
+                  <span className="text-ink-strong text-xs font-medium">对外参数对比</span>
+                  <span className="text-ink-faint text-2xs">
+                    按模式 · 连线落点 / 必填 / 可见 / 默认值
+                  </span>
+                </AccordionTrigger>
+                <AccordionContent className="px-3 pb-3">
+                  <WorkflowParamDiffView
+                    compareLabel={
+                      target === null || target === undefined
+                        ? "对比目标"
+                        : `${target.name}（${SOURCE_LABELS[target.source]}）`
+                    }
+                    paramConfig={paramConfig}
+                    selfId={selfId}
+                    selfName={selfName}
+                  />
+                </AccordionContent>
+              </AccordionItem>
+            )}
             <AccordionItem
               className="border-border-subtle bg-canvas-base rounded-lg border not-last:border-b-0"
               value="nodes"

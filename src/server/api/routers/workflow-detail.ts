@@ -11,7 +11,26 @@ import { DISK_CURRENT_TARGET_ID, workflowOriginOf } from "~/lib/workflow/workflo
 import { reimportFromSource } from "~/lib/comfyui/importSource";
 import { diffWorkflowJson } from "~/lib/workflow/workflow-json-diff";
 import { diffWorkflowFiles } from "~/lib/workflow/workflow-file-diff";
+import { parseModesJson } from "~/lib/workflow/workflow-types";
+import { parseWorkflowIOMap } from "~/lib/workflow/workflow-io-types";
+import type { ParamConfigSide } from "~/lib/workflow/workflow-param-diff";
+import type { WorkflowTemplate } from "~/server/db/schema";
 import { buildSubgraphDetail, buildWorkflowDetailFull } from "~/lib/comfyui/workflow-detail";
+
+/** 库行 → 对外参数对比所需的一侧配置（连线表 + IO 表 + 模式清单）。
+ *
+ *  只取库里**作者存的**那一份（`workflowIO` 列 + `paramMap` 列），不做 detailFull 的
+ *  服务端富化：两侧都用同一份原始口径，避免「同一个 ioKey 在 self 侧显示富化名、
+ *  target 侧显示 pin 名」这种自相矛盾；卡片名仍由契约表给（`buildParamEntries`），
+ *  不依赖富化。`modes` 列是 JSON 文本，按权威解码读成数组。 */
+function paramSideOf(row: WorkflowTemplate): ParamConfigSide {
+  return {
+    io: parseWorkflowIOMap(row.workflowIO),
+    paramMap: row.paramMap,
+    modes: parseModesJson(row.modes),
+    defaultMode: row.defaultMode ?? null,
+  };
+}
 
 export const workflowDetailProcedures = {
   /* GET /api/workflows/[id] —— 读 */
@@ -81,6 +100,8 @@ export const workflowDetailProcedures = {
             fileDiff: null,
             target: diskTarget,
             variants,
+            /* 磁盘当前内容不带作者连线 / IO（重导入恒为 null），无对外参数可比。 */
+            paramConfig: { self: paramSideOf(self), target: null },
           };
         }
         if (re.update === undefined) {
@@ -91,6 +112,7 @@ export const workflowDetailProcedures = {
             fileDiff: null,
             target: diskTarget,
             variants,
+            paramConfig: { self: paramSideOf(self), target: null },
           };
         }
         return {
@@ -99,6 +121,7 @@ export const workflowDetailProcedures = {
           fileDiff: diffWorkflowFiles(self.rawJson, re.update.rawJson),
           target: diskTarget,
           variants,
+          paramConfig: { self: paramSideOf(self), target: null },
         };
       }
       let target = input.targetId === undefined ? null : (byId.get(input.targetId) ?? null);
@@ -124,7 +147,14 @@ export const workflowDetailProcedures = {
         target = defaultVariant === undefined ? null : (byId.get(defaultVariant.id) ?? null);
       }
       if (target === null) {
-        return { diff: null, diskNote: null, fileDiff: null, target: null, variants };
+        return {
+          diff: null,
+          diskNote: null,
+          fileDiff: null,
+          target: null,
+          variants,
+          paramConfig: { self: paramSideOf(self), target: null },
+        };
       }
       return {
         target: {
@@ -136,6 +166,8 @@ export const workflowDetailProcedures = {
         diskNote: null,
         diff: diffWorkflowJson(self.rawJson, target.rawJson),
         fileDiff: diffWorkflowFiles(self.rawJson, target.rawJson),
+        /* 同名变体两侧都带作者连线 / IO，可逐模式对比对外参数配置。 */
+        paramConfig: { self: paramSideOf(self), target: paramSideOf(target) },
       };
     }),
 
