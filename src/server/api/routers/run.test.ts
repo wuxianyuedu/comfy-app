@@ -505,6 +505,7 @@ describe("run 控制路由原子合并（#3960）", () => {
     storyboardScriptDigest: "ef005678",
     filmStartedAt: "2026-01-01T00:00:01.000Z",
     currentStep: null,
+    liveActivity: null,
     source: null,
   };
 

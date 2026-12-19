@@ -89,7 +89,8 @@ export function useAgentRun(): AgentRunController {
     };
   }, [projectId, apply]);
 
-  const active = run.status === "running" || run.status === "awaiting_approval";
+  const active =
+    run.status === "running" || run.status === "awaiting_approval" || run.liveActivity !== null;
   /* 轮次令牌：请求耗时超过轮询间隔时两发在途，先发后至者
    * 不得把旧快照盖在新快照上（样板见 use-runtime-log-source 的 seqRef）。 */
   const pollSeqRef = useRef(0);

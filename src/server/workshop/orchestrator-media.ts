@@ -24,6 +24,7 @@ import {
 } from "./final-compose";
 import * as repo from "./repository";
 import { extractRemoteTaskId, load, sessionMutationMutex } from "./orchestrator-core";
+import { withLiveActivity } from "./orchestrator-activity";
 
 // ── 阶段 4：生图 ───────────────────────────────────────────────
 
@@ -103,7 +104,9 @@ async function generateImageImpl(id: string, input: GenerateImageInput) {
 }
 
 export async function generateImage(id: string, input: GenerateImageInput) {
-  return sessionMutationMutex.run(id, () => generateImageImpl(id, input));
+  return withLiveActivity(id, { kind: "render_images", label: "正在生成图片" }, () =>
+    sessionMutationMutex.run(id, () => generateImageImpl(id, input)),
+  );
 }
 
 // ── 阶段 5：生视频 ─────────────────────────────────────────────
@@ -208,7 +211,9 @@ async function submitVideoImpl(id: string, input: SubmitVideoInput) {
 }
 
 export async function submitVideo(id: string, input: SubmitVideoInput) {
-  return sessionMutationMutex.run(id, () => submitVideoImpl(id, input));
+  return withLiveActivity(id, { kind: "render_video", label: "正在提交视频生成" }, () =>
+    sessionMutationMutex.run(id, () => submitVideoImpl(id, input)),
+  );
 }
 
 async function pollVideoImpl(id: string, shotId: string) {
@@ -235,7 +240,9 @@ async function pollVideoImpl(id: string, shotId: string) {
 }
 
 export async function pollVideo(id: string, shotId: string) {
-  return sessionMutationMutex.run(id, () => pollVideoImpl(id, shotId));
+  return withLiveActivity(id, { kind: "render_video", label: "正在查询视频结果" }, () =>
+    sessionMutationMutex.run(id, () => pollVideoImpl(id, shotId)),
+  );
 }
 
 // ── 阶段 6：成片合成 ─────────────────────────────────────────────
@@ -257,7 +264,9 @@ export async function composeFinal(
   id: string,
   input: ComposeFinalInput = {},
 ): Promise<ComposeFinalResult> {
-  return sessionMutationMutex.run(id, () => composeFinalImpl(id, input));
+  return withLiveActivity(id, { kind: "render_film", label: "正在合成成片" }, () =>
+    sessionMutationMutex.run(id, () => composeFinalImpl(id, input)),
+  );
 }
 
 async function composeFinalImpl(

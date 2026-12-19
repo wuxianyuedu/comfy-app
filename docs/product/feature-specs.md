@@ -2821,7 +2821,8 @@
   `approve` / `cancel` / `reviewShot` / `regenerateShot`（`src/server/api/routers/run.ts`）；
   ② 每个阶段有可读状态与停下的原因（不是只有一个「进行中」）；run 另带
   `currentStep` 活性状态（动作/开始时间/进度/说明）与 `source`（界面/CLI/MCP），
-  界面可见「AI 正在做什么」；
+  界面可见「AI 正在做什么」；MCP 分阶段工具执行时上报 `liveActivity`（不改 run.status），
+  同样在控制条/全局指示器可见；
   ③ MCP 侧提供 `workshop_get_run_status`（按会话绑定项目返回 run+action，含
   currentStep/source/log），可查运行中/停在哪一步/待审批/当前动作；起停/审批
   控制面仍走 tRPC `run.*`；
