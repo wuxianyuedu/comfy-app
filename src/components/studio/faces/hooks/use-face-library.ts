@@ -14,6 +14,14 @@ import {
   observeLibraryImageTask,
 } from "~/components/studio/hooks/library-image-task";
 import { useLibrarySelection } from "~/components/studio/hooks/use-library-selection";
+import {
+  RESEARCH_ASPECT_KEY,
+  RESEARCH_DEFAULT_ASPECT,
+  RESEARCH_DEFAULT_RESOLUTION,
+  RESEARCH_RESOLUTION_KEY,
+  researchLocalSize,
+  researchRemoteSize,
+} from "~/components/studio/research/research-size";
 import type { ModelSelection } from "~/components/workshop/ModelCascadeSelect";
 import { useModelCatalog } from "~/components/workshop/hooks/use-model-catalog";
 import { workflowIdFromCandidateValue } from "~/components/workshop/model-test-config";
@@ -75,6 +83,10 @@ export function useFaceLibrary() {
     FACE_PRESETS[0] === undefined ? [] : [FACE_PRESETS[0].id],
   );
   const [modelSelection, setModelSelection] = useState<ModelSelection>({ mode: "T2I", model: "" });
+  const [generationParams, setGenerationParams] = useState<Record<string, string>>({
+    [RESEARCH_ASPECT_KEY]: RESEARCH_DEFAULT_ASPECT,
+    [RESEARCH_RESOLUTION_KEY]: RESEARCH_DEFAULT_RESOLUTION,
+  });
   const [results, setResults] = useState<Record<string, FaceResult>>({});
   const [generating, setGenerating] = useState(false);
   const [notice, setNotice] = useState("");
@@ -109,6 +121,10 @@ export function useFaceLibrary() {
 
   const patchResult = useCallback((id: string, next: FaceResult) => {
     setResults((prev) => ({ ...prev, [id]: next }));
+  }, []);
+
+  const setGenerationParam = useCallback((key: string, value: string) => {
+    setGenerationParams((prev) => ({ ...prev, [key]: value }));
   }, []);
 
   const toggleFace = selection.toggle;
@@ -161,11 +177,14 @@ export function useFaceLibrary() {
               model: candidate.name,
               negative,
               prompt: builtPrompt,
+              ...researchRemoteSize(generationParams),
             });
           } else {
+            const size = researchLocalSize(generationParams);
             const built = await buildLibraryWorkflowInput(workflowId, {
               negativePrompt: negative,
               prompt: builtPrompt,
+              ...(size === undefined ? {} : { size }),
             });
             taskId = await startLocalGenerate(built.input);
             if (cancelled.current.has(preset.id)) {
@@ -202,7 +221,7 @@ export function useFaceLibrary() {
     } finally {
       setGenerating(false);
     }
-  }, [catalog, modelSelection.model, patchResult, selectedPresets]);
+  }, [catalog, generationParams, modelSelection.model, patchResult, selectedPresets]);
 
   /** 单条取消：只对本地工作流通道生效（远端通道没有 task 行）。 */
   const cancelOne = useCallback(
@@ -244,6 +263,7 @@ export function useFaceLibrary() {
     filtered,
     generate,
     generating,
+    generationParams,
     isFacePreset,
     modelSelection,
     notice,
@@ -254,6 +274,7 @@ export function useFaceLibrary() {
     selectVisible,
     selectedIds: selection.selected,
     selectedPresets,
+    setGenerationParam,
     setModelSelection,
     setQuery,
     toggleFace,

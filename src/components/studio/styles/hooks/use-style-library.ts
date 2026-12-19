@@ -32,6 +32,14 @@ import {
   observeLibraryImageTask,
 } from "~/components/studio/hooks/library-image-task";
 import { useLibrarySelection } from "~/components/studio/hooks/use-library-selection";
+import {
+  RESEARCH_ASPECT_KEY,
+  RESEARCH_DEFAULT_ASPECT,
+  RESEARCH_DEFAULT_RESOLUTION,
+  RESEARCH_RESOLUTION_KEY,
+  researchLocalSize,
+  researchRemoteSize,
+} from "~/components/studio/research/research-size";
 import type { ModelSelection } from "~/components/workshop/ModelCascadeSelect";
 import { useModelCatalog } from "~/components/workshop/hooks/use-model-catalog";
 import { workflowIdFromCandidateValue } from "~/components/workshop/model-test-config";
@@ -143,6 +151,10 @@ export function useStyleLibrary() {
   const [characterId, setCharacterId] = useState<string>("silver-mage");
   const [sceneId, setSceneId] = useState<string>("sakura-tree");
   const [modelSelection, setModelSelection] = useState<ModelSelection>({ mode: "T2I", model: "" });
+  const [generationParams, setGenerationParams] = useState<Record<string, string>>({
+    [RESEARCH_ASPECT_KEY]: RESEARCH_DEFAULT_ASPECT,
+    [RESEARCH_RESOLUTION_KEY]: RESEARCH_DEFAULT_RESOLUTION,
+  });
   const [results, setResults] = useState<Record<string, StyleResult>>({});
   const [generating, setGenerating] = useState(false);
   const [notice, setNotice] = useState("");
@@ -211,6 +223,10 @@ export function useStyleLibrary() {
 
   const patchResult = useCallback((slug: string, next: StyleResult) => {
     setResults((prev) => ({ ...prev, [slug]: next }));
+  }, []);
+
+  const setGenerationParam = useCallback((key: string, value: string) => {
+    setGenerationParams((prev) => ({ ...prev, [key]: value }));
   }, []);
 
   const toggleStyle = selection.toggle;
@@ -305,11 +321,14 @@ export function useStyleLibrary() {
               model: candidate.name,
               negative,
               prompt,
+              ...researchRemoteSize(generationParams),
             });
           } else {
+            const size = researchLocalSize(generationParams);
             const built = await buildLibraryWorkflowInput(workflowId, {
               negativePrompt: negative,
               prompt,
+              ...(size === undefined ? {} : { size }),
             });
             taskId = await startLocalGenerate(built.input);
             if (cancelled.current.has(style.slug)) {
@@ -342,7 +361,7 @@ export function useStyleLibrary() {
     } finally {
       setGenerating(false);
     }
-  }, [catalog, modelSelection.model, patchResult, preview, selection, styles]);
+  }, [catalog, generationParams, modelSelection.model, patchResult, preview, selection, styles]);
 
   /* 拼好的基础提示词是本屏主角，也常被拿去别处用 ⇒ 给复制出口（#6109）。
      成败反馈走行内一句：成功不冒充错误色，失败说清可复制物在哪。 */
@@ -386,11 +405,19 @@ export function useStyleLibrary() {
         let url: string;
         let taskId: string | undefined;
         if (workflowId === "") {
-          url = await apiGenerateImage({ mode: "T2I", model: candidate.name, negative, prompt });
+          url = await apiGenerateImage({
+            mode: "T2I",
+            model: candidate.name,
+            negative,
+            prompt,
+            ...researchRemoteSize(generationParams),
+          });
         } else {
+          const size = researchLocalSize(generationParams);
           const built = await buildLibraryWorkflowInput(workflowId, {
             negativePrompt: negative,
             prompt,
+            ...(size === undefined ? {} : { size }),
           });
           taskId = await startLocalGenerate(built.input);
           if (cancelled.current.has(slug)) {
@@ -419,7 +446,7 @@ export function useStyleLibrary() {
         setGenerating(false);
       }
     },
-    [catalog, generating, modelSelection.model, patchResult, preview, styles],
+    [catalog, generating, generationParams, modelSelection.model, patchResult, preview, styles],
   );
 
   /** 单条取消：只对本地工作流通道生效（远端通道没有 task 行）。 */
@@ -468,6 +495,7 @@ export function useStyleLibrary() {
     draftOpen,
     generate,
     generating,
+    generationParams,
     loadError,
     loading,
     modelSelection,
@@ -483,6 +511,7 @@ export function useStyleLibrary() {
     setCharacterId,
     setDraft,
     setDraftOpen,
+    setGenerationParam,
     setModelSelection,
     setSceneId,
     setSearch,

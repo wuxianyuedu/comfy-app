@@ -159,7 +159,11 @@ describe("useResearchLibrary（ISSUE #5125 / #5126）", () => {
     });
     const request = mocks.apiGenerateImage.mock.calls[0]?.[0];
     expect(request?.prompt).toContain("sprite sheet 16 frames");
-    expect(result.current.results.first?.generationParams).toEqual({ frames: "16" });
+    expect(result.current.results.first?.generationParams).toEqual({
+      "aspect-ratio": "3:4",
+      frames: "16",
+      resolution: "1k",
+    });
   });
 
   it("retryOne 只重跑指定的一条，不碰其它格（#6113）", async () => {
