@@ -385,15 +385,12 @@ export async function enrichWorkflowIO(
           defaultValue = gv;
         }
       }
-      /* API 图兜底：rawInputsById 为空时，seed 的 control_after_generate 仍在图输入里。
-       * 只在未拿到 raw 派生值时补一次，避免覆盖 raw 解析出的结果。 */
+      /* API 图兜底：rawInputsById 为空时，seed 的 control_after_generate 仍在图输入里。 */
       if (defaultSeedMode === undefined && /seed/i.test(v.name)) {
-        const graphInputs = asRecord(asRecord(graph[canonicalNodeId])?.inputs);
-        const control = graphInputs?.["control_after_generate"];
-        const normalized = fromComfySeedMode(control);
-        if (normalized !== undefined) {
-          defaultSeedMode = normalized;
-        }
+        const normalized = fromComfySeedMode(
+          asRecord(asRecord(graph[canonicalNodeId])?.inputs)?.control_after_generate,
+        );
+        if (normalized !== undefined) defaultSeedMode = normalized;
       }
       /* 连派生图也取不到（图里没有该字面量）时，回落到存档里
        * 上一次在线保存过的默认值 —— 让「ComfyUI 离线时保存」的条目重新打开时仍
