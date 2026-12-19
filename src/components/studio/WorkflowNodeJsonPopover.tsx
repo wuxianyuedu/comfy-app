@@ -68,10 +68,12 @@ function buildViewJson(nodeView: RawNodeView | null): RawNodeJson | null {
     if (r.mode !== 0) {
       out.mode = r.mode;
     }
-    if (r.widgets_values.length) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
+    if (r.widgets_values?.length) {
       out.widgets_values = r.widgets_values;
     }
-    if (r.outputs.length) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
+    if (r.outputs?.length) {
       out.outputs = r.outputs;
     }
     const flagKeys = Object.keys(r.flags ?? {});

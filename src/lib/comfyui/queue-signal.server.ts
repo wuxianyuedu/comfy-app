@@ -84,7 +84,8 @@ function ensureTimer(): void {
     fireAndForget(tick(), () => undefined);
   }, QUEUE_EVENTS_POLL_MS);
   /* 后台共享循环不该把事件循环吊住（与 reaper / executor-dispatch 同口径）。 */
-  st.timer.unref();
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
+  st.timer.unref?.();
 }
 
 function stopTimer(): void {

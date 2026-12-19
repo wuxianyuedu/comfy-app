@@ -271,14 +271,16 @@ export async function pollTask(
           return { taskId, localPath: v.localPath, mediaType: v.mediaType };
         }
       }
-      const st = task.status as string | undefined;
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
+      const st = task?.status as string | undefined;
       if (st === "FAILED" || st === "CANCELLED" || st === "ERROR") {
         /* 防御性归一：`task.error` 在库里是可空文本列，
          * 但历史数据行 / 更早的代码路径（例如 buildPromptError 曾用
          * `String(res.error)`）可能把字面量 "[object Object]" 存了进来。
          * 这里既把结构化对象剥成 JSON，也识别那个垃圾字符串哨兵，
          * 让界面永远不显示 `[object Object]`；垃圾字符串换成通用兜底文案。 */
-        const rawErr = task.error;
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
+        const rawErr = task?.error;
         const peeled =
           typeof rawErr === "string"
             ? rawErr
@@ -309,7 +311,8 @@ export async function pollTask(
           /* validationErrors 存在任务表的 JSON 列里，类型上是 unknown——
            *  直接 `as ValidationError[]` 只是假保险（列里存了别的东西时
            *  会在渲染期炸）。按 §05「API 响应一律 Zod 校验」收口成真校验。 */
-          validationErrors: parseValidationErrorsJson(task.validationErrors),
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
+          validationErrors: parseValidationErrorsJson(task?.validationErrors),
         };
       }
     } catch {

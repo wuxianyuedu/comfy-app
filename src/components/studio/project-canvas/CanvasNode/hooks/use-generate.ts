@@ -91,7 +91,8 @@ export function useGenerate({
         const t = await vanillaApi.task.detail.query({
           id: taskIdForReconcile,
         });
-        if (!t.status) {
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
+        if (!t?.status) {
           return;
         }
         if (t.status === "RUNNING") {

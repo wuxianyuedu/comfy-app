@@ -77,7 +77,8 @@ export function timeAgo(iso: string): string {
 
 /** 卡片主标题：优先提示词摘要，退回工作流名，最后退回任务 id 短码。 */
 export function titleOf(task: HistoryTaskRow): string {
-  const p = task.prompt.trim();
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
+  const p = task.prompt?.trim();
   if (p) {
     return clampText(p, { maxLength: PROMPT_TITLE_MAX });
   }

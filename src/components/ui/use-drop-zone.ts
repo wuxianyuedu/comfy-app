@@ -59,7 +59,8 @@ async function entryToFiles(entry: FileSystemEntry): Promise<Array<File>> {
 async function expandDroppedFiles(dataTransfer: DataTransfer): Promise<Array<File>> {
   const items = [...dataTransfer.items];
   const entries = items
-    .map((item) => (item.kind === "file" ? item.webkitGetAsEntry() : null))
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
+    .map((item) => (item.kind === "file" ? item.webkitGetAsEntry?.() : null))
     .filter((entry): entry is FileSystemEntry => entry !== null);
   if (entries.length === 0) {
     return [...dataTransfer.files];

@@ -81,7 +81,8 @@ export function ShotFilmStrip({
       >
         {shots.map((shot) => {
           const frame = shotFrameView(shot.status);
-          const heading = shot.sceneHeading.trim();
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
+          const heading = shot.sceneHeading?.trim();
           const frameButton = (
             <Button
               aria-label={`跳到镜头 ${formatShotIndex(shot.index)}${heading ? ` · ${heading}` : ""} · ${frame.label}`}

@@ -193,7 +193,8 @@ export function RequestDetailSection(props: {
           {formattedRows[i]?.excerptText !== null &&
             formattedRows[i]?.excerptText !== undefined && (
               <pre className="text-ink-soft border-border/60 text-2xs overflow-x-auto border-t px-3 py-2 font-mono break-all whitespace-pre-wrap">
-                {formattedRows[i].excerptText}
+                {/* oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链 */}
+                {formattedRows[i]?.excerptText}
               </pre>
             )}
         </div>

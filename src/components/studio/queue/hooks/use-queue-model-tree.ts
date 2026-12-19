@@ -41,7 +41,8 @@ export function useQueueModelTree(): QueueModelTreeController {
 
   const select = useCallback((kind: string, mode: string, value: string) => {
     setSelection((current) =>
-      current?.kind === kind && current.mode === mode && current.value === value
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
+      current?.kind === kind && current?.mode === mode && current?.value === value
         ? null
         : { kind, mode, value },
     );
