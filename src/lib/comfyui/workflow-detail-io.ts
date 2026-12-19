@@ -390,7 +390,9 @@ export async function enrichWorkflowIO(
         const normalized = fromComfySeedMode(
           asRecord(asRecord(graph[canonicalNodeId])?.inputs)?.control_after_generate,
         );
-        if (normalized !== undefined) defaultSeedMode = normalized;
+        if (normalized !== undefined) {
+          defaultSeedMode = normalized;
+        }
       }
       /* 连派生图也取不到（图里没有该字面量）时，回落到存档里
        * 上一次在线保存过的默认值 —— 让「ComfyUI 离线时保存」的条目重新打开时仍
