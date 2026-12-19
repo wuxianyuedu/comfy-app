@@ -105,7 +105,9 @@ const PURE_NODE_HOSTS = [
   // `~/lib/core/logger`；`comfyui/lifecycle-launch` —— 拉起路径编排（bound/keepAlive），依赖全 3rd class 或 pure，
   // host（`LaunchHost`）注入是既有架构（不引 lifecycle.ts 避成环）；`process/process-launch` —— 同族 spawn 侧
   // （bound/keepAlive + PowerShell Start-Process 中介），本批把 lifecycle-launch 最后一颗钉子拆掉。
-  "src/lib/comfyui/status.ts",
+  // #6444 拆件：`status.ts` 拆成三份后，顶层 `node:fs`/`node:path` 等 Node 内建
+  // import 搬到了 `status-probe.ts`，登记跟着代码走。
+  "src/lib/comfyui/status-probe.ts",
   "src/lib/comfyui/lifecycle-launch.ts",
   // `lifecycle-keepalive-launch.ts`：从 `lifecycle-launch.ts` 按职责拆出的「保活拉起」
   // （顶层 `node:fs` / `node:path` + 同族叶模块）。拆出来不给它换一种声明形态 ——

@@ -22,8 +22,13 @@ import {
   manualOutputSource,
   resolveOutputSource,
 } from "~/lib/workflow/workflow-output-binding";
+/** 连线差异档（画布染色 / 卡片头徽标共用）。`same` / `none` 不算差异，不挂徽标、不染色。 */
+export type WiringKind = "added" | "changed" | "none" | "removed" | "same";
 
 export type LibraryParamCards = {
+  /** 对比态叠加：对外参数（entryId）→ 与对比目标的连线差异档。缺省 = 非对比态，
+   *  卡片不挂差异徽标。由对比视图算好后塞进这份派生，画布只透传（不改共享画布签名）。 */
+  diffBadgeById?: Record<string, WiringKind>;
   /** 对外参数条目（稳定顺序）。 */
   entries: Array<ParamEntry>;
   /** 派生用的 IO 表（卡片列渲染端口类型读它）。 */
@@ -52,6 +57,10 @@ export type LibraryParamCards = {
 
 /** 库内一条只读映射连线。 */
 export type ParamCardWire = {
+  /** 虚线渲染（目标新落点线用）。 */
+  dashed?: boolean;
+  /** 对比态：这条线相对对比目标的差异档（给即在画布上按增删改染色）。缺省 = 默认色。 */
+  diffKind?: WiringKind;
   entryId: string;
   /** 被连的端口落在**组合控件**上（宽/高、比例/像素这类没有独立行的端口），
    *  端点锚在整块控件上，线指向那一格。 */
@@ -64,6 +73,9 @@ export type ParamCardWire = {
    *  （宿主输出行 → 对外输出参数卡片）。 */
   kind?: "paramToHost" | "hostToParam";
   targetIoKey: string;
+  /** 混合对比态：这条线属于哪一侧。`self`（缺省）= 当前行的线；`target` = 对比目标
+   *  的新落点线（改动时叠一条虚线，让「新落点在哪」在混合图里直接可见）。 */
+  variant?: "self" | "target";
 };
 
 /** 从 workflowIO + paramMap 派生库内画布所需的归属数据。

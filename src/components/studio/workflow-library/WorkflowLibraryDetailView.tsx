@@ -359,8 +359,15 @@ export const WorkflowLibraryDetailView = ({
               fileDiff={diff.diff?.fileDiff}
               loading={diff.loading}
               metaDiff={diff.diff?.metaDiff}
-
               onTargetChange={diff.setTargetId}
+              selfMeta={{
+                defaultMode: metaEditor.defaultMode,
+                id: workflow.id,
+                io: workflowIO,
+                modes: metaEditor.modes,
+                name: workflow.name,
+                paramMap,
+              }}
               stale={diff.stale}
               target={diff.diff?.target}
               variants={diff.variants}
