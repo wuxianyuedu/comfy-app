@@ -13,6 +13,9 @@
  * 2026-12-15：拆 `comfyui/workflow-subgraph-parse-graph.ts` 时清掉 10 处（`buildSubgraphGraph`
  * 里四步抽出：`collectProxyAuthorLabels` / `foldInputLink` / `foldOutputLinks` / 预览条目），
  * 余 **90 处 / 29 份**。
+
+ * 2026-12-19：拆 `lib/llm/server.ts` 时清掉 1 处（SSE 行解析的 try 块抽成 `feedSseToken`，
+ *  降一层嵌套）。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -39,7 +42,6 @@ export const stock = {
   "src/lib/comfyui/reference-loader-chain.ts": 2,
   "src/lib/comfyui/workflow-detail-io.ts": 1,
   "src/lib/comfyui/workflow-detail-raw.ts": 2,
-  "src/lib/llm/server.ts": 1,
   "src/lib/llm/video-task-util.ts": 3,
   "src/lib/production/prompt-lint.ts": 4,
   "src/lib/workshop/generation-log.server.ts": 3,
