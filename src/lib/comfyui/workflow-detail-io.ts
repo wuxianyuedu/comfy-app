@@ -376,23 +376,11 @@ export async function enrichWorkflowIO(
          * 哨兵槽时明确回到未设定，不沿用存档里的旧派生值）。 */
         defaultSeedMode = ri.seedMode;
       }
-      /* 只导 API 格式时没有 rawJson → rawInputsById 是空的。
-       * 此时回落到 API 图里那个字面量，并按它的 JS 运行时类型推断类型
-       * （足够用来挑一个控件）。 */
-      if (defaultValue === undefined) {
-        const gv = asRecord(asRecord(graph[canonicalNodeId])?.inputs)?.[v.name];
-        if (gv !== undefined && !Array.isArray(gv)) {
-          defaultValue = gv;
-        }
-      }
-      /* API 图兜底：rawInputsById 为空时，seed 的 control_after_generate 仍在图输入里。 */
+      const graphInputs = asRecord(asRecord(graph[canonicalNodeId])?.inputs);
+      const gv = graphInputs?.[v.name];
+      if (defaultValue === undefined && gv !== undefined && !Array.isArray(gv)) defaultValue = gv;
       if (defaultSeedMode === undefined && /seed/i.test(v.name)) {
-        const normalized = fromComfySeedMode(
-          asRecord(asRecord(graph[canonicalNodeId])?.inputs)?.control_after_generate,
-        );
-        if (normalized !== undefined) {
-          defaultSeedMode = normalized;
-        }
+        defaultSeedMode = fromComfySeedMode(graphInputs?.control_after_generate) ?? defaultSeedMode;
       }
       /* 连派生图也取不到（图里没有该字面量）时，回落到存档里
        * 上一次在线保存过的默认值 —— 让「ComfyUI 离线时保存」的条目重新打开时仍
