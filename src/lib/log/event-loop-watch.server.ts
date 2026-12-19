@@ -72,14 +72,14 @@ type EventLoopWatchState = {
 /** 取（或建）这份跨模块实例存活的观测状态。 */
 function watchState(): EventLoopWatchState {
   const store = globalThis as typeof globalThis & {
-    __comfyAppEventLoopWatch?: EventLoopWatchState;
+    comfyAppEventLoopWatch?: EventLoopWatchState;
   };
-  const existing = store.__comfyAppEventLoopWatch;
+  const existing = store.comfyAppEventLoopWatch;
   if (existing !== undefined) {
     return existing;
   }
   const fresh: EventLoopWatchState = { timer: null, lastBeatAt: null, blocks: [] };
-  store.__comfyAppEventLoopWatch = fresh;
+  store.comfyAppEventLoopWatch = fresh;
   return fresh;
 }
 

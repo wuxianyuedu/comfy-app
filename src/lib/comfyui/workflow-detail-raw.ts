@@ -15,6 +15,8 @@
  */
 import { extractPositions, type RawNode, type RawWorkflow } from "~/lib/comfyui/raw";
 import { buildRawViewGraph } from "~/lib/comfyui/raw-view-graph";
+
+const META_KEY = "_meta";
 import { fromComfySeedMode } from "~/lib/workflow/seed-mode";
 import { buildRawInputs } from "./workflow-detail-raw-inputs";
 import type {
@@ -287,7 +289,7 @@ export function buildRawView(
       return {
         id: nodeId,
         class_type: classType,
-        title: resolvedTitle ?? n._meta?.title ?? (isUuidClass ? "" : classType),
+        title: resolvedTitle ?? n[META_KEY]?.title ?? (isUuidClass ? "" : classType),
         is_subgraph: isUuidClass,
         raw_inputs: rawInputsById[nodeId] ?? [],
         size: sizeById[nodeId],

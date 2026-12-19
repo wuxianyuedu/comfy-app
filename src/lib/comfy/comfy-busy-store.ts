@@ -25,12 +25,12 @@ type BusyGlobal = {
 };
 
 declare global {
-  var __comfyBusy_v1: BusyGlobal | undefined;
+  var comfyBusyV1: BusyGlobal | undefined;
 }
 
 /* HMR 单例：模块重载后「忙不忙」不该被重置成「闲」——那会让刚降压的系统指标
  * 探针立刻恢复高频，正好打在最忙的时刻。 */
-const st: BusyGlobal = (globalThis.__comfyBusy_v1 ??= {});
+const st: BusyGlobal = (globalThis.comfyBusyV1 ??= {});
 
 /** 判「忙」的迟到窗口：队列从「有活儿」翻成「没活儿」时立刻解除降压会让
  *  「刚出完一张、下一张还在排队」的间隙反复切换 —— 出图是连续提交的，

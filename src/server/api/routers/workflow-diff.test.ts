@@ -18,7 +18,7 @@ vi.mock("~/lib/core/logger", () => ({
 
 /* 磁盘当前内容对比（#6314）走只读的 reimportFromSource；这里只覆盖它，其余导出原样转给真实模块。 */
 const reimportMock = vi.hoisted(() => vi.fn());
-vi.mock("~/lib/comfyui/importSource", async (importOriginal) => {
+vi.mock("~/lib/comfyui/import-source", async (importOriginal) => {
   const mod = await importOriginal<typeof ImportSourceModule>();
   return { ...mod, reimportFromSource: reimportMock };
 });
@@ -27,7 +27,7 @@ import { createCallerFactory } from "~/server/api/trpc";
 import { workflowRouter } from "~/server/api/routers/workflow";
 import { workflowTemplate } from "~/server/db/schema";
 import { DISK_CURRENT_TARGET_ID } from "~/lib/workflow/workflow-list-types";
-import type * as ImportSourceModule from "~/lib/comfyui/importSource";
+import type * as ImportSourceModule from "~/lib/comfyui/import-source";
 import { getTestDb, seedUser, type TestDb } from "../../../../tests/helpers/test-db";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 

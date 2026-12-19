@@ -96,7 +96,7 @@ beforeEach(() => {
   // 子进程句柄与「用户要求停止」标记挂在 globalThis 上（HMR 安全），用例之间
   // 必须清干净，否则上一例留下的 child 会让「未在运行」那两条读出 pid。
   // 注意是**就地清空**而不是换新对象：模块里的 `st` 抓的是同一个引用。
-  const shared = (globalThis.__drizzleStudioLifecycle_v1 ??= {});
+  const shared = (globalThis.drizzleStudioLifecycleV1 ??= {});
   shared.child = undefined;
   shared.starting = undefined;
   shared.stopRequested = undefined;

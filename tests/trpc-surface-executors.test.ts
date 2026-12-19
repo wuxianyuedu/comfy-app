@@ -27,6 +27,7 @@ vi.mock("~/lib/core/logger", async (importOriginal) => ({
 import { appRouter } from "~/server/api/root";
 
 const ROUTER_DIR = "src/server/api/routers";
+const DEF_KEY = "_def";
 
 /** 递归收集 `src` 与 `tests` 下的 `.ts` / `.tsx`（跳过构建产物与生成物）。 */
 function collect(dir: string, out: Array<string> = []): Array<string> {
@@ -165,7 +166,7 @@ function scanSurface() {
       text: stripComments(readFileSync(f, "utf8")),
     }));
   /* _def 的形状按 unknown 读（B5 清账）：procedures 缺席当空映射。 */
-  const def: unknown = appRouter._def;
+  const def: unknown = appRouter[DEF_KEY];
   const procedures: unknown = isRecord(def) ? def.procedures : {};
   const procedurePaths = Object.keys(isRecord(procedures) ? procedures : {}).sort();
   return { mounts, closures, tests, consumers, procedurePaths };

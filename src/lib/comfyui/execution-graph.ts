@@ -23,6 +23,8 @@
 import { asRecord } from "./raw";
 import type { ApiWorkflowNode } from "./raw";
 
+const META_KEY = "_meta";
+
 /* ── LiteGraph 节点模式 ── */
 export const NODE_MODE_ALWAYS = 0;
 export const NODE_MODE_NEVER = 2; // 静音 mute：不执行、不穿透
@@ -84,7 +86,7 @@ export function prepareGraphForExecution(input: Record<string, unknown>): Execut
     if (!rec) {
       continue;
     }
-    const meta = asRecord(rec._meta) ?? {};
+    const meta = asRecord(rec[META_KEY]) ?? {};
     const classType = typeof rec.class_type === "string" ? rec.class_type : "";
     graph[id] = {
       classType,

@@ -16,7 +16,7 @@ import {
   resetLocalWorkflowChecksumCache,
   scanLocalWorkflowChecksums,
   scanLocalWorkflowRoots,
-} from "./localWorkflows";
+} from "./local-workflows";
 
 let dir: string;
 

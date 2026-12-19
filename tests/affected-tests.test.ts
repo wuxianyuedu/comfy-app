@@ -342,7 +342,7 @@ describe("affected-tests：兜底方向", () => {
     const run = harness({ [UI_TEST]: "it('x', () => {});" });
     const res = run(["vitest.config.ts", UI_SRC]);
     expect(res.mode).toBe("all");
-    expect(res.reasons.__note).toContain("全局测试配置");
+    expect(res.reasons.note).toContain("全局测试配置");
     /* 兜底 = 扩大范围，不是替换（ISSUE #2792）：固定清单一条都不跳，但这次改到的
      * 源码对应的用例必须一起跑 —— 过去这一档传的是空集，它连本次变更也一起丢了。 */
     expect(res.tests).toContain(UI_TEST);
@@ -361,7 +361,7 @@ describe("affected-tests：兜底方向", () => {
     });
     const res = run(["package.json", ADDED]);
     expect(res.mode).toBe("all");
-    expect(res.reasons.__note).toContain("package.json");
+    expect(res.reasons.note).toContain("package.json");
     expect(res.tests).toContain(ADDED);
     // 兜底的那一半照旧：固定清单一条都不能跳
     expect(res.tests).toEqual([...new Set([...FIXED_STRUCTURAL_TESTS, ADDED])].sort());
@@ -404,13 +404,13 @@ describe("affected-tests：兜底方向", () => {
     expect(res.mode).toBe("subset");
     expect(res.tests.length).toBeGreaterThan(0);
     /* 与 #2022 之前唯一的差别：开了输入面那几条（现在是 4 条工具自检）在面没命中时
-     * 缺席 —— 且**必须**在 `__faceSkipped` 里点名，所以这里比的是「该跑的那些」而不是
+     * 缺席 —— 且**必须**在 `faceSkipped` 里点名，所以这里比的是「该跑的那些」而不是
      * 整表。整表那条不变量挪到上面 wide 那一档（不过筛）与
      * `tests/fixed-gate-input-faces.test.ts`（名单封闭 + 每条都在固定清单里）。 */
     expect(res.tests).toEqual(
       selectFixedByFace(FIXED_STRUCTURAL_TESTS, ["docs/README.md"]).keep.sort(),
     );
-    expect(String(res.reasons.__faceSkipped)).toContain("tests/base-check");
+    expect(String(res.reasons.faceSkipped)).toContain("tests/base-check");
   });
 
   /**
@@ -450,7 +450,7 @@ describe("affected-tests：兜底方向", () => {
     expect(res.tests).toContain("src/a/green.test.ts");
     expect(res.tests).not.toContain(RED);
     // 剔除必须留痕：调用方（钩子）把它打印出来，不静默。
-    expect(res.reasons.__skipped).toContain(RED);
+    expect(res.reasons.skipped).toContain(RED);
     /* 同样按「该跑的那些」比：`src/a/leaf.ts` 不落在任何一条输入面里（面是各判各的，
      * 见 `tests/fixed-gate-input-faces.test.ts`），所以那几条工具自检此刻本就缺席。 */
     for (const fixed of selectFixedByFace(FIXED_STRUCTURAL_TESTS, ["src/a/leaf.ts"]).keep) {

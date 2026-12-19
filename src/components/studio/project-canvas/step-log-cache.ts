@@ -1,6 +1,6 @@
 "use client";
 
-/* ── stepLogCache.ts ──
+/* ── step-log-cache.ts ──
  * 跨「卸载 / 重新挂载」缓存 CanvasNode 的步骤日志面板状态：节点切走时面板卸载，`stepLogs` / `validationErrors` 被拆掉，切回会重复订阅、回退到 QUEUED (0%)，20s 卡死告警也重置（Task.logs 能重放内容，在途计时器却丢）。
  * 修法：模块级 Map 按 taskId 存（MAX_ENTRIES 做 LRU）；只做标签页内持久化，跨刷新属服务端。
  */

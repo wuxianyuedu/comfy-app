@@ -9,7 +9,7 @@ import path from "node:path";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import type * as LoggerModule from "~/lib/core/logger";
 import type * as AppSettingsModule from "~/lib/app-settings/app-settings.server";
-import type * as ImportSourceModule from "~/lib/comfyui/importSource";
+import type * as ImportSourceModule from "~/lib/comfyui/import-source";
 
 const { getSettingsMock } = vi.hoisted(() => ({
   getSettingsMock: vi.fn(() => ({ autoSyncLocalWorkflow: false })),
@@ -33,13 +33,13 @@ vi.mock("~/lib/app-settings/app-settings.server", async (importOriginal) => {
     getSettingsSync: getSettingsMock as unknown as typeof mod.getSettingsSync,
   };
 });
-vi.mock("~/lib/comfyui/importSource", async (importOriginal) => ({
+vi.mock("~/lib/comfyui/import-source", async (importOriginal) => ({
   ...(await importOriginal<typeof ImportSourceModule>()),
   reimportFromSource: vi.fn(),
 }));
 
 import { buildWorkflowDetailFull } from "~/lib/comfyui/workflow-detail";
-import { reimportFromSource } from "~/lib/comfyui/importSource";
+import { reimportFromSource } from "~/lib/comfyui/import-source";
 import { getTestDb, seedUser, seedWorkflowTemplate } from "./helpers/test-db";
 
 const tdb = getTestDb();

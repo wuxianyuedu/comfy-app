@@ -501,7 +501,7 @@ function readBaseline() {
   try {
     return JSON.parse(fs.readFileSync(BASELINE, "utf8"));
   } catch (error) {
-    return { __broken: `基线文件不是合法 JSON：${error.message}` };
+    return { broken: `基线文件不是合法 JSON：${error.message}` };
   }
 }
 
@@ -699,8 +699,8 @@ function main(io = {}) {
   }
 
   const baseline = loadBase();
-  if (baseline?.__broken) {
-    console.error(`${TAG} ✗ ${baseline.__broken}`);
+  if (baseline?.broken) {
+    console.error(`${TAG} ✗ ${baseline.broken}`);
     return 2;
   }
 

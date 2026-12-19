@@ -665,15 +665,15 @@ describe("叶子总线接线（这一刀把它从一条回调扩成两条）", (
 
 describe("循环启动点由宿主显式调用（模块加载零副作用）", () => {
   it("加载模块不起循环；startDispatchLoop 幂等、stopDispatchLoop 收干净", () => {
-    expect(globalThis.__comfyDispatch_v1?.handle ?? null).toBeNull();
+    expect(globalThis.comfyDispatchV1?.handle ?? null).toBeNull();
 
     mod.startDispatchLoop(50);
-    const first = globalThis.__comfyDispatch_v1?.handle;
+    const first = globalThis.comfyDispatchV1?.handle;
     mod.startDispatchLoop(50);
-    expect(globalThis.__comfyDispatch_v1?.handle).toBe(first);
+    expect(globalThis.comfyDispatchV1?.handle).toBe(first);
 
     mod.stopDispatchLoop();
-    expect(globalThis.__comfyDispatch_v1?.handle).toBeNull();
+    expect(globalThis.comfyDispatchV1?.handle).toBeNull();
   });
 });
 

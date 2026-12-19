@@ -22,8 +22,8 @@ const src = FAMILY.map((name) =>
 
 describe("保活退出监督器的跨 HMR 单例（#4230）", () => {
   it("监督器挂在带版本号的 globalThis 键上（HMR 重载后仍是同一份）", () => {
-    expect(src).toMatch(/var __comfyKeepAliveWatch_v1/);
-    expect(src).toContain("globalThis.__comfyKeepAliveWatch_v1");
+    expect(src).toMatch(/var comfyKeepAliveWatchV1/);
+    expect(src).toContain("globalThis.comfyKeepAliveWatchV1");
   });
 
   it("不再有模块级裸变量双轨（旧形态换名重写 = 第二份状态）", () => {

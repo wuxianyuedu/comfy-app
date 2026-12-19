@@ -23,15 +23,15 @@ import type { LaunchHost } from "./lifecycle-launch-types";
  * null 会再挂一个 → 双监督器并存、退出横幅可能双发。键名带版本号是既定坑位写法
  * （`??=` 只认键名，不给旧单例补字段）。 */
 declare global {
-  var __comfyKeepAliveWatch_v1: { stop: () => void } | null | undefined;
+  var comfyKeepAliveWatchV1: { stop: () => void } | null | undefined;
 }
 
 function currentKeepAliveWatch(): { stop: () => void } | null {
-  return globalThis.__comfyKeepAliveWatch_v1 ?? null;
+  return globalThis.comfyKeepAliveWatchV1 ?? null;
 }
 
 function setKeepAliveWatch(watch: { stop: () => void } | null): void {
-  globalThis.__comfyKeepAliveWatch_v1 = watch;
+  globalThis.comfyKeepAliveWatchV1 = watch;
 }
 
 /**

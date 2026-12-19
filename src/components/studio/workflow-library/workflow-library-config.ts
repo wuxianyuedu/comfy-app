@@ -253,16 +253,16 @@ export function filterWorkflows(
     if (filters.model !== "all" && workflow.modelTags?.includes(filters.model) !== true) {
       return false;
     }
-    if (!needle) return true;
-    const ioHay: Array<string> = [];
-    for (const entry of Object.values(workflow.workflowIO ?? {})) {
-      if (entry.label) ioHay.push(entry.label);
-      if (entry.name) ioHay.push(entry.name);
-      if (entry.nodeTitle) ioHay.push(entry.nodeTitle);
-      if (entry.classType) ioHay.push(entry.classType);
-      if (entry.type) ioHay.push(entry.type);
-      for (const opt of entry.options ?? []) ioHay.push(opt);
+    if (!needle) {
+      return true;
     }
+    const ioHay = Object.values(workflow.workflowIO ?? {}).flatMap((entry) => {
+      const fields = [entry.label, entry.name, entry.nodeTitle, entry.classType, entry.type];
+      return [
+        ...fields.filter((part): part is string => typeof part === "string" && part !== ""),
+        ...(entry.options ?? []),
+      ];
+    });
     const hay = [
       workflow.name,
       workflow.sourcePath ?? "",
@@ -284,12 +284,16 @@ export function filterWorkflows(
   const dir = sortDir === "asc" ? 1 : -1;
   return [...filtered].sort((a, b) => {
     const cmpText = (x: string, y: string) => x.localeCompare(y, "zh-CN");
-    if (sortBy === "name") return dir * cmpText(a.name, b.name) || a.id.localeCompare(b.id);
-    if (sortBy === "source")
+    if (sortBy === "name") {
+      return dir * cmpText(a.name, b.name) || a.id.localeCompare(b.id);
+    }
+    if (sortBy === "source") {
       return dir * cmpText(sourceOf(a), sourceOf(b)) || a.id.localeCompare(b.id);
-    if (sortBy === "taskType")
+    }
+    if (sortBy === "taskType") {
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       return dir * cmpText(a.taskType ?? "", b.taskType ?? "") || a.id.localeCompare(b.id);
+    }
     if (sortBy === "recentRun") {
       const av = filters.lastRunAt?.[a.id] ?? 0;
       const bv = filters.lastRunAt?.[b.id] ?? 0;
@@ -447,7 +451,6 @@ function usageOf(rows: Array<WorkflowRow>): StorageUsage {
     );
   return { kinds, total: rows.length };
 }
-
 /**
  * 两个落点各自装了什么工作流（列表头那两行简述的数据来源）。
  *
@@ -469,7 +472,6 @@ export function storageUsageByLocation(workflows: Array<WorkflowRow>): StorageUs
     disk: usageOf(diskRows),
   };
 }
-
 /**
  * 把一个落点的概况收成**一行**（列表头那一行显示的短句）。
  *
@@ -490,12 +492,10 @@ export function formatStorageUsage(usage: StorageUsage, maxKinds = USAGE_KINDS_I
   }
   return [head, ...parts].join(" · ");
 }
-
 /** 完整明细（悬浮提示里那份）：用途逐条列全，不折「另 N 类」。 */
 export function formatStorageUsageDetail(usage: StorageUsage): string {
   return formatStorageUsage(usage, Number.MAX_SAFE_INTEGER);
 }
-
 /** 模式码 → 中文标签（标准任务类型）；未知码原样显示，兼容历史自定义值。 */
 export function modeLabel(code: string): string {
   return getWorkflowType(code)?.label ?? code;

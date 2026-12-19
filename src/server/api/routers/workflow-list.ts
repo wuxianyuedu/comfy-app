@@ -15,8 +15,8 @@ import {
   scanLocalWorkflowChecksums,
   scanLocalWorkflowRoots,
   type LocalWorkflowFile,
-} from "~/lib/comfyui/localWorkflows";
-import { readLocalFile } from "~/lib/comfyui/importSource";
+} from "~/lib/comfyui/local-workflows";
+import { readLocalFile } from "~/lib/comfyui/import-source";
 import {
   analyzeAnimeWorkflowPack,
   type AnimePackAnalysis,

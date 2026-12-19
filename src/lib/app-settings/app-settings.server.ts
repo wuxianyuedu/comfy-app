@@ -110,7 +110,7 @@ let cache: AppSettings | null = null;
  *
  * 所以判据换成**内容摘要**：`sha1` 文件字节。设置文件是几百字节的本机配置，
  * 每次取值哈希一遍的代价远小于「读到旧设置」的代价；而它与
- * `comfyui/localWorkflows.ts` 那套**按内容寻址**（`importSource.checksum`）同源 ——
+ * `comfyui/local-workflows.ts` 那套**按内容寻址**（`importSource.checksum`）同源 ——
  * 那边 `mtime+size` 只是「跳过重算」的加速键，结论始终取自内容，这里早先只取了加速键。 */
 let cacheFingerprint = "";
 

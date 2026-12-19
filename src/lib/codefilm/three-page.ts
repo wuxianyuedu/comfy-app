@@ -1,7 +1,7 @@
 /** Three.js 渲染页壳（纯逻辑，可测）：把 RenderPlan 注入 HTML。
  *
  *  页面里的 JS 由服务端 bundle 后内联（见 render-three.ts），只从
- *  `window.__CODEFILM_PLAN__` 读 JSON 数据；这里只负责生成「数据脚本 + 挂载点」，
+ *  `window.codefilmPlan` 读 JSON 数据；这里只负责生成「数据脚本 + 挂载点」，
  *  不拼用户代码、不发网络请求（CSP 也禁掉外链）。 */
 import type { RenderPlan } from "./render-plan";
 
@@ -16,7 +16,7 @@ export function buildThreePage(plan: RenderPlan, bundledScript: string): string 
 <title>codefilm render</title>
 </head>
 <body>
-<script>window.__CODEFILM_PLAN__ = ${data};</script>
+<script>window.codefilmPlan = ${data};</script>
 <script>${bundledScript}</script>
 </body>
 </html>`;

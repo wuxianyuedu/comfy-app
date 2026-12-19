@@ -47,7 +47,7 @@ function resolveDbPath(url: string): string {
  * DatabaseSync connection, runs the PRAGMAs again, then drops it via `??`
  * with nobody closing it -- handles and memory grow monotonically, and on
  * Windows the leftover open handle keeps db.sqlite locked. */
-const nodeSqlite = (globalThis.__comfyNodeSqlite ??= openNodeSqlite(
+const nodeSqlite = (globalThis.comfyNodeSqlite ??= openNodeSqlite(
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- runtime fallback: env.DATABASE_URL is undefined when validation is skipped (build-time module keeps ASCII only)
   resolveDbPath(env.DATABASE_URL ?? DEFAULT_DB_FILE),
 ));
@@ -87,7 +87,7 @@ declare global {
   var db: SqliteRemoteDatabase<typeof schema> | undefined;
   /** Hot-reload singleton (ISSUE #4284): the connection is opened once and
    * reused across reloads. */
-  var __comfyNodeSqlite: NodeSqliteHandle | undefined;
+  var comfyNodeSqlite: NodeSqliteHandle | undefined;
 }
 
 /* Transaction isolation guard (ISSUE #4734 / ISSUE #3850): `.transaction()`

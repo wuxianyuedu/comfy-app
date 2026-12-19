@@ -119,11 +119,11 @@ export function installJsdomCapabilityGate(
   scope: unknown,
   gaps: ReadonlyArray<JsdomCapabilityGap> = KNOWN_JSDOM_GAPS,
 ): JsdomCapabilityController | null {
-  const console_ = readVirtualConsole(scope);
-  if (!console_) {
+  const virtualConsole = readVirtualConsole(scope);
+  if (!virtualConsole) {
     return null;
   }
-  const existing = installed.get(console_);
+  const existing = installed.get(virtualConsole);
   if (existing) {
     return existing;
   }
@@ -131,9 +131,9 @@ export function installJsdomCapabilityGate(
   const gate = createJsdomCapabilityGate(gaps);
   /* 摘掉 jsdom 默认那条 `forwardTo` 的 `jsdomError` 监听，换成我们的处置器。
    * 其余事件（`log` / `warn` / `error`…）一个都不动 —— 那还是原样转发。 */
-  const originals = console_.listeners("jsdomError");
-  console_.removeAllListeners("jsdomError");
-  console_.on("jsdomError", (error) => {
+  const originals = virtualConsole.listeners("jsdomError");
+  virtualConsole.removeAllListeners("jsdomError");
+  virtualConsole.on("jsdomError", (error) => {
     if (gate.consume(error)) {
       return;
     }
@@ -150,17 +150,17 @@ export function installJsdomCapabilityGate(
   const controller: JsdomCapabilityController = {
     ...gate,
     detach: () => {
-      console_.removeAllListeners("jsdomError");
+      virtualConsole.removeAllListeners("jsdomError");
       for (const listener of originals) {
         /* 原样挂回（B5 清账）：谓词收窄后直挂，不再断言。 */
         if (isJsdomErrorListener(listener)) {
-          console_.on("jsdomError", listener);
+          virtualConsole.on("jsdomError", listener);
         }
       }
-      installed.delete(console_);
+      installed.delete(virtualConsole);
     },
   };
-  installed.set(console_, controller);
+  installed.set(virtualConsole, controller);
   return controller;
 }
 

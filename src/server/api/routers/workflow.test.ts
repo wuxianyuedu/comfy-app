@@ -3,7 +3,7 @@ import type * as EnvfileModule from "~/lib/envfile";
 import type * as RawModule from "~/lib/comfyui/raw";
 import { readEnvVar } from "~/lib/envfile";
 import type * as AppSettingsModule from "~/lib/app-settings/app-settings.server";
-import type * as ImportSourceModule from "~/lib/comfyui/importSource";
+import type * as ImportSourceModule from "~/lib/comfyui/import-source";
 /**
  * workflow.router 集成测试。mock 只限：db（`tests/helpers/test-db.ts` 内存替身）、better-auth `getSession`、logger（静音）、
  * envfile（屏蔽真 `.env` 的 `LOCAL_WORKFLOWS_PATH`）、importSource（免真实磁盘）、raw 的 `fetchObjectInfo` 钉 null
@@ -47,7 +47,7 @@ vi.mock("~/lib/app-settings/app-settings.server", async (importOriginal) => {
     })),
   };
 });
-vi.mock("~/lib/comfyui/importSource", async (importOriginal) => ({
+vi.mock("~/lib/comfyui/import-source", async (importOriginal) => ({
   ...(await importOriginal<typeof ImportSourceModule>()),
   importFromLocalPath: vi.fn(),
   reimportFromSource: vi.fn(),
@@ -63,7 +63,7 @@ vi.mock("~/lib/comfyui/raw", async (importOriginal) => ({
 import { createCallerFactory, createTRPCContext } from "~/server/api/trpc";
 import { asRecord, isPlainRecord } from "~/lib/is-record";
 import { workflowRouter } from "~/server/api/routers/workflow";
-import { importFromLocalPath, reimportFromSource } from "~/lib/comfyui/importSource";
+import { importFromLocalPath, reimportFromSource } from "~/lib/comfyui/import-source";
 import { getTestDb, seedUser, seedWorkflowTemplate } from "../../../../tests/helpers/test-db";
 import { makeCtx, errorEnvelope } from "../../../../tests/helpers/trpc";
 

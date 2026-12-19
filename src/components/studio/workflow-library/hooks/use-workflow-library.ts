@@ -177,7 +177,9 @@ export type WorkflowLibraryController = {
 function useListStall(awaitingData: boolean, hasData: boolean, isError: boolean) {
   const [loadStalled, setLoadStalled] = useState(false);
   useEffect(() => {
-    if (!awaitingData || hasData) return;
+    if (!awaitingData || hasData) {
+      return;
+    }
     const timer = setTimeout(() => {
       setLoadStalled(true);
     }, LIST_STALL_MS);
@@ -186,7 +188,9 @@ function useListStall(awaitingData: boolean, hasData: boolean, isError: boolean)
     };
   }, [awaitingData, hasData]);
   useEffect(() => {
-    if (!hasData && !isError) return;
+    if (!hasData && !isError) {
+      return;
+    }
     const timer = setTimeout(() => {
       setLoadStalled(false);
     }, 0);
@@ -359,9 +363,13 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
     const lastRunAt: Record<string, number> = {};
     for (const run of listWorkflowRuns()) {
       const ts = run.startedAt;
-      if (!Number.isFinite(ts)) continue;
+      if (!Number.isFinite(ts)) {
+        continue;
+      }
       const prev = lastRunAt[run.workflowId] ?? 0;
-      if (ts > prev) lastRunAt[run.workflowId] = ts;
+      if (ts > prev) {
+        lastRunAt[run.workflowId] = ts;
+      }
     }
     return filterWorkflows(workflows, {
       sources: sourceFilters,
@@ -411,7 +419,6 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
   /* 只写不读：载入中的标志目前只由 `useWorkflowActions` 的 finally 清理，
    * 视图尚未渲染它（保持本次「只搬不改」）。保留是为了不丢掉这条状态通道。 */
   const [pendingLoading, setPendingLoading] = useState<Record<string, boolean>>({});
-
   const actions = useWorkflowActions({
     setDeleting,
     setPendingDelete,
@@ -433,15 +440,12 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
     publishMut,
     exportMut,
   });
-
   const importState = useWorkflowImport({
     createMut,
     existingNames: workflows.map((w) => w.name),
     load,
   });
-
   const patchModelTagsAndRefreshTags = usePatchModelTagsWithRefresh(actions, tagsQ);
-
   const batch = useWorkflowBatch({
     applyEnabled: (id, enabled) => setEnabledMut.mutateAsync({ id, enabled }).then(() => undefined),
     patchTags: patchModelTagsAndRefreshTags,
@@ -451,7 +455,6 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
     setRows: setWorkflows,
     toast,
   });
-
   /** 重试：由发起动作的一方清 actionError（§17.5.4）。 */
   const refresh = useCallback(() => {
     setActionError(null);
@@ -474,7 +477,6 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
   const cancelDelete = useCallback(() => {
     setPendingDelete(null);
   }, []);
-
   /* 切换启用态（#5676）：成功后把本地行同步为新值，并失效 list / detail 缓存
    * —— 其它选用界面下次取数就看不到（或重新看得到）这一行。 */
   const handleToggleEnabled = useCallback(
@@ -507,7 +509,6 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
   const handleEdit = useCallback((id: string) => {
     setEditingId(id);
   }, []);
-
   /* 关闭编辑器时失效该工作流的详情缓存。IO 编辑里改了默认值 / 覆盖层后，
    * 库详情（画布预览 + 参数配置）必须重拉富化 IO 才能看到新默认值；
    * react-query 的 staleTime 会让已挂载的库详情继续吃旧数据，回到库界面
@@ -522,7 +523,6 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
     void queryClient.invalidateQueries(trpc.workflow.detail.queryFilter({ id }));
     void queryClient.invalidateQueries(trpc.workflow.detailFull.queryFilter({ id }));
   }, [editingId, trpc, queryClient]);
-
   return {
     workflows: filteredWorkflows,
     pendingRows,

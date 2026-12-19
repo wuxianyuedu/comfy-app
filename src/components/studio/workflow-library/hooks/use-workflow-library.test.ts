@@ -11,7 +11,7 @@ import { TRPCError } from "@trpc/server";
 import SuperJSON from "superjson";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { createTestQueryClient } from "../../../../../tests/helpers/renderWithProviders";
+import { createTestQueryClient } from "../../../../../tests/helpers/render-with-providers";
 import { createTestTRPC, testTrpcEndpoint } from "../../../../../tests/helpers/test-trpc";
 import { setupTrpcServer } from "../../../../../tests/helpers/trpc-msw";
 import { TRPCProvider, createTrpcClient } from "~/trpc/react";

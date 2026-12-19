@@ -52,12 +52,12 @@ type StateClientGlobal = {
 };
 
 declare global {
-  var __comfyStateClient_v1: StateClientGlobal | undefined;
+  var comfyStateClientV1: StateClientGlobal | undefined;
 }
 
 /* HMR 单例：`seenSeq` 必须跨模块重载存活 —— 重置成 0 会让重连补发的同一个
  * `seq` 又被当成新事件，白做一次状态查询。 */
-const st: StateClientGlobal = (globalThis.__comfyStateClient_v1 ??= {});
+const st: StateClientGlobal = (globalThis.comfyStateClientV1 ??= {});
 
 const listeners = new Set<Listener>();
 

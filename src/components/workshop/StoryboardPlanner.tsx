@@ -7,7 +7,7 @@ import { EmptyState } from "~/components/ui/empty-state";
 import { Button } from "~/components/ui/button";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { ExtractToolbar } from "~/components/workshop/ExtractToolbar";
-import { useStoryboardPlanner, type Props } from "./useStoryboardPlanner";
+import { useStoryboardPlanner, type Props } from "./use-storyboard-planner";
 import { ShotListRow, ShotRow } from "./StoryboardPlanner.parts";
 import { ShotReviewPanel } from "./ShotReviewPanel";
 import { useShotReview } from "./hooks/use-shot-review";
