@@ -42,7 +42,7 @@ import type { GenerateClipResult, Props, ReworkDeps } from "./VideoStudioShared"
 import { ReworkRegionPickerSlot, VideoStudioEmpty } from "./VideoStudioParts";
 
 // ── 视频工坊主组件（#6444 拆件：共享件与子组件各住一份，本文件留主体）──
-export function VideoStudio({
+export const VideoStudio = ({
   shots,
   modelSelection,
   onModelSelectionChange,
@@ -53,7 +53,7 @@ export function VideoStudio({
   onCancelShot,
   onPrevStage,
   onNextStage,
-}: Props) {
+}: Props) => {
   /* 模型候选目录（#4834）：与测试模型页同一份读数；按选中模型分流本地 / 远端。 */
   const catalog = useModelCatalog("video", modelSelection.mode);
   const selectedCandidate = catalog.resolveCandidate(modelSelection.model);
@@ -430,4 +430,4 @@ export function VideoStudio({
       )}
     </div>
   );
-}
+};
