@@ -201,7 +201,6 @@ function normalizeExtraModelItem(item: unknown): RemoteModelEntry | null {
     kind: isRemoteModelKind(kind) ? kind : null,
   };
 }
-
 /** 把 DB / 请求载荷里的 extraModels 归一化成条目数组（丢弃无名与空白项）。 */
 export function normalizeExtraModels(raw: unknown): Array<RemoteModelEntry> {
   if (!Array.isArray(raw)) {
@@ -383,6 +382,7 @@ export function resolveTaskTemperature(opts: {
   taskType?: TaskType;
 }): number {
   const { taskType, explicitTemperature, overrides, fallback } = opts;
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   if (taskType && overrides?.[taskType] !== null && overrides?.[taskType] !== undefined) {
     return overrides[taskType];
   }

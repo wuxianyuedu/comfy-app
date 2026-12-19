@@ -66,6 +66,7 @@ describe("FormField", () => {
         {(a11y) => <input {...a11y} />}
       </FormField>,
     );
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const text = container.textContent ?? "";
     expect(text.indexOf("留空则跟随全局")).toBeLessThan(text.indexOf("地址不合法"));
   });

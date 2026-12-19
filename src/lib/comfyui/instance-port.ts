@@ -179,6 +179,7 @@ async function withPort(
 export function baseForLocalPort(port: number | null): string | null {
   if (
     port === null ||
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     port === undefined ||
     !Number.isInteger(port) ||
     port <= 0 ||

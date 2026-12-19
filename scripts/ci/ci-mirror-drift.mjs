@@ -81,7 +81,9 @@ export async function main(io = {}) {
       const res = spawnSync("git", args, { encoding: "utf8", timeout: 60_000 });
       return {
         code: typeof res.status === "number" ? res.status : 1,
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         stderr: res.stderr ?? "",
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         stdout: res.stdout ?? "",
       };
     });

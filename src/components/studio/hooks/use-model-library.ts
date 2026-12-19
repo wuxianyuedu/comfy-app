@@ -233,6 +233,7 @@ export function useModelLibrary(): ModelLibraryController {
     loading: listQ.isLoading,
     /* 失败原因走 errorMessage 唯一出口（§10.7.1）：网络层原文翻译成人话。 */
     loadError:
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       listQ.error === null || listQ.error === undefined
         ? null
         : errorText(listQ.error, "模型库加载失败"),
@@ -251,10 +252,12 @@ export function useModelLibrary(): ModelLibraryController {
     references,
     referencesLoading: selectedModel !== null && referencesQ.isLoading,
     referencesError:
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       referencesQ.error === null || referencesQ.error === undefined
         ? null
         : errorText(referencesQ.error, "引用清单加载失败"),
     referencesUnknown:
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       selectedModel !== null && referencesQ.error !== null && referencesQ.error !== undefined,
     retryReferences,
     removeModel,

@@ -99,7 +99,8 @@ export function ShellTabContent({
           tab.blockedReason !== null &&
           tab.blockedReason !== "" ? (
             <TabBlockedNotice label={tab.label} reason={tab.blockedReason} url={tab.blockedUrl} />
-          ) : tab.url !== undefined && tab.url !== null && tab.url !== "" ? (
+          ) : // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
+          tab.url !== undefined && tab.url !== null && tab.url !== "" ? (
             <iframe
               className="h-full w-full border-0"
               sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads allow-pointer-lock"

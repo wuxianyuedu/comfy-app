@@ -177,6 +177,7 @@ export function noCommitTitleFallback(opt, read = undefined) {
  * @returns {string[]} 每条违规一句人话（含修法）；空数组 = 合规
  */
 export function titleLintViolations(title) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const t = String(title ?? "").trim();
   if (t === "") {
     return ["标题为空 —— 写「类型(范围): 描述」，如 feat(ship): 支持标题合规检查"];

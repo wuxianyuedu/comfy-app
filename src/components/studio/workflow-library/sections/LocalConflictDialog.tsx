@@ -39,6 +39,7 @@ const CATEGORY_LABELS: Record<WorkflowDiffCategory, string> = {
 };
 
 function categoryLabel(category: WorkflowDiffCategory): string {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return CATEGORY_LABELS[category] ?? category;
 }
 
@@ -94,6 +95,7 @@ export function LocalConflictDialog({
                 <h3 className="mb-2 text-sm font-semibold">
                   本地：{conflict.template.name}
                   {conflict.template.sourcePath !== null &&
+                    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
                     conflict.template.sourcePath !== undefined && (
                       <span className="text-ink-muted ml-2 text-xs">
                         磁盘 · {conflict.template.sourcePath}

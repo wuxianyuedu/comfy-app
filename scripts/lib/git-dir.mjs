@@ -93,6 +93,7 @@ export function resolveGitDir(cwd = process.cwd()) {
   if (r.status !== 0) {
     return null;
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const dir = String(r.stdout ?? "").trim();
   return dir || null;
 }
@@ -119,6 +120,7 @@ export function resolveRepoRoot(cwd = process.cwd()) {
   if (r.status !== 0) {
     return null;
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const dir = String(r.stdout ?? "").trim();
   return dir || null;
 }

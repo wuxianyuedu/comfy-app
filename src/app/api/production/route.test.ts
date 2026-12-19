@@ -117,10 +117,12 @@ describe("PUT /api/production", () => {
        （界面据此提示「服务端内容已更新，是否采用」）。 */
     expect(body.ok).toBe(true);
     expect(body.stale).toBe(true);
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     expect(body.updatedAt).toBe(before?.updatedAt?.toISOString());
     const after = await productionRepository.getForUser("u1", "proj_1");
     expect(after?.title).toBe("第一版");
     expect(after?.shots).toEqual([{ id: "s1" }]);
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     expect(after?.updatedAt?.toISOString()).toBe(before?.updatedAt?.toISOString());
   });
 

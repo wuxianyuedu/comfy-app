@@ -48,6 +48,7 @@ function inlineScript(): string {
   const indent = (lines[scriptAt] ?? "").search(/\S/);
   const body: Array<string> = [];
   for (const line of lines.slice(scriptAt + 1)) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     if (line.trim() !== "" && (line.search(/\S/) ?? 0) <= indent) {
       break;
     }

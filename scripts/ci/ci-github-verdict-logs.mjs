@@ -198,6 +198,7 @@ export function redactSecrets(text, token) {
  * @returns {{bytes: number, shownLines: number, text: string, totalLines: number, truncated: boolean}} 截断结果
  */
 export function truncateJobLog(text, maxBytes = JOB_LOG_FILE_MAX_BYTES) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const raw = String(text ?? "");
   const bytes = Buffer.byteLength(raw, "utf8");
   const lines = raw.split("\n");
@@ -230,6 +231,7 @@ export function truncateJobLog(text, maxBytes = JOB_LOG_FILE_MAX_BYTES) {
  * @returns {{errors: string[], lines: string[], startLine: number}} `errors` 是全部 `##[error]` 行（注解）
  */
 export function extractFailureWindow(text) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const lines = String(text ?? "").split("\n");
   const errors = lines.filter((line) => line.includes("##[error]"));
   const errIdx = lines.findIndex((line) => line.includes("##[error]"));
@@ -366,6 +368,7 @@ function writeLogsFile(text) {
  * @returns {string} 折行后的正文
  */
 export function wrapBase64(text, width = LOG_CHUNK_WRAP_CHARS) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const raw = String(text ?? "");
   /** @type {string[]} */
   const lines = [];
@@ -390,6 +393,7 @@ export function wrapBase64(text, width = LOG_CHUNK_WRAP_CHARS) {
  * @returns {{base64Bytes: number, chunks: string[], gzipBytes: number, rawBytes: number, sha256: string}} 分块包
  */
 export function packFailingLogs(text) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const raw = String(text ?? "");
   const gzip = gzipSync(Buffer.from(raw, "utf8"), { level: 9 });
   const base64 = Buffer.from(gzip).toString("base64");
@@ -450,6 +454,54 @@ function writeChunkFiles(pack, manifest) {
   });
   writeFileSync(path.join(dir, LOG_MANIFEST_FILE_NAME), JSON.stringify(manifest, null, 2), "utf8");
   return `${LOG_CHUNKS_DIR_REL}/${LOG_MANIFEST_FILE_NAME}`;
+}
+
+/**
+ * 打掉一个判红 job 的失败 step（只念、不改判决）。
+ *
+ * @param {{ log: (line: string) => void }} io 注入面
+ * @param {Record<string, unknown>} job job 对象
+ * @param {ReadonlySet<string>} redConclusions 判红词表
+ */
+function logFailedJobSteps(io, job, redConclusions) {
+  for (const step of asList(job.steps)) {
+    if (!isRecord(step)) {
+      continue;
+    }
+    if (redConclusions.has(String(step.conclusion))) {
+      io.log(
+        `[verdict]     失败 step #${String(step.number ?? "?")}「${String(step.name ?? "(未命名 step)")}」（${String(step.conclusion)}）`,
+      );
+    }
+  }
+}
+
+/**
+ * 按剩余 stage 预算打失败注解；返回扣完之后的预算。
+ *
+ * @param {{ log: (line: string) => void }} io 注入面
+ * @param {Array<string>} errors 失败注解行
+ * @param {number} stageBudget 剩余字节预算
+ * @returns {number} 扣完之后的预算
+ */
+function emitFailureAnnotations(io, errors, stageBudget) {
+  let budget = stageBudget;
+  let shown = 0;
+  for (const line of errors) {
+    const cost = Buffer.byteLength(line, "utf8") + 1;
+    if (budget - cost <= 0) {
+      break;
+    }
+    budget -= cost;
+    shown += 1;
+    io.log(`[verdict]     失败注解：${line}`);
+  }
+  if (shown < errors.length) {
+    io.log(
+      `[verdict]     其余 ${String(errors.length - shown)} 条注解不再打（stage 预算用尽；全量见下载端点）`,
+    );
+  }
+  return budget;
 }
 
 /**
@@ -528,16 +580,7 @@ export async function dumpFailingRunLogs(io, repo, runs, redConclusions) {
         }
         const name = String(job.name ?? "(未命名 job)");
         io.log(`[verdict]   ✗ job「${name}」（${String(job.conclusion)}）`);
-        for (const step of asList(job.steps)) {
-          if (!isRecord(step)) {
-            continue;
-          }
-          if (redConclusions.has(String(step.conclusion))) {
-            io.log(
-              `[verdict]     失败 step #${String(step.number ?? "?")}「${String(step.name ?? "(未命名 step)")}」（${String(step.conclusion)}）`,
-            );
-          }
-        }
+        logFailedJobSteps(io, job, redConclusions);
         if (job.id === undefined || job.id === null) {
           io.log(`[verdict]   job「${name}」没有 id —— 跳过日志（只回读 conclusion）`);
           continue;
@@ -578,21 +621,7 @@ export async function dumpFailingRunLogs(io, repo, runs, redConclusions) {
         const raw = extractFailureWindow(clean);
         /* 注解也要计预算：它们是「谁红、红在哪」的读数，但**不能**把窗口挤掉 ——
          * 两者共用同一个 stage（CNB 102400 字节实测上限），谁先花完谁让位。 */
-        let shownErrors = 0;
-        for (const line of raw.errors) {
-          const cost = Buffer.byteLength(line, "utf8") + 1;
-          if (stageBudget - cost <= 0) {
-            break;
-          }
-          stageBudget -= cost;
-          shownErrors += 1;
-          io.log(`[verdict]     失败注解：${line}`);
-        }
-        if (shownErrors < raw.errors.length) {
-          io.log(
-            `[verdict]     其余 ${String(raw.errors.length - shownErrors)} 条注解不再打（stage 预算用尽；全量见下载端点）`,
-          );
-        }
+        stageBudget = emitFailureAnnotations(io, raw.errors, stageBudget);
         if (stageBudget <= 0) {
           io.log(`[verdict]   失败窗口不再打（stage 预算已用尽；全量见下载端点）`);
           continue;

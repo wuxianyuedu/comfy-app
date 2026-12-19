@@ -100,9 +100,11 @@ export function prNumberFromEventUrl(url) {
 export function mirrorCandidateSns(records, pr) {
   const out = [];
   for (const rec of Array.isArray(records) ? records : []) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     if (prNumberFromEventUrl(rec?.eventUrl) !== pr) {
       continue;
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     const sn = String(rec?.sn ?? "");
     if (sn !== "") {
       out.push(sn);
@@ -304,6 +306,7 @@ function collectCandidateSns({ run, slug, pr }) {
     ]);
     const list = res ? asArray(res.json) : null;
     if (!list) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
       absent = absent || probeExecutorAbsent(run);
       break;
     }

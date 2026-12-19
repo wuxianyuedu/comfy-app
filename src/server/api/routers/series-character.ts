@@ -312,6 +312,7 @@ export const seriesCharacterProcedures = {
         async (tx) => {
           const linkedIds = new Set<string>();
           for (const pc of prodChars) {
+            // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
             const name = pc?.name ?? "";
             if (!name) {
               continue;
@@ -402,6 +403,7 @@ export const seriesCharacterProcedures = {
             : [];
           const byName = new Map<string, ProductionCharacter>();
           for (const c of prodChars) {
+            // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
             const n = typeof c?.name === "string" ? c.name : "";
             if (n) {
               byName.set(n, c);

@@ -89,12 +89,14 @@ describe("启动耗时时间线面板（#4522）", () => {
      * 用行在列表里的先后断言，不按数组原序。 */
     const list = screen.getByRole("list");
     const rows = [...list.querySelectorAll("li")];
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const labels = rows.map((row) => row.textContent ?? "");
     expect(labels[0]).toContain("环境与工具链");
     expect(labels[1]).toContain("后台建表");
     expect(labels[2]).toContain("首页编译");
     /* 侧别：首页编译是前端侧（蓝），其余是后端侧（紫）——行首徽标可判。 */
     const sideOf = (label: string) => {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       const row = rows.find((item) => (item.textContent ?? "").includes(label));
       const badge = row?.querySelector("span");
       return badge?.textContent ?? "";
@@ -124,6 +126,7 @@ describe("启动耗时时间线面板（#4522）", () => {
     });
     const fillOf = (label: string) => {
       const row = [...screen.getByRole("list").querySelectorAll("li")].find((item) =>
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         (item.textContent ?? "").includes(label),
       );
       const fill = row?.children[2]?.firstElementChild;

@@ -38,7 +38,7 @@ describe("SeedModeButton", () => {
     /* 触发器自身也带当前标签，故按 `aria-selected` 数选项（P1 判据口径：
        选项行是 `<Button role="option">`）。 */
     const options = screen.getAllByRole("option");
-    expect(options.map((element) => element.textContent?.slice(0, 3))).toEqual([
+    expect(options.map((element) => element.textContent.slice(0, 3))).toEqual([
       "固定值",
       "递增值",
       "递减值",

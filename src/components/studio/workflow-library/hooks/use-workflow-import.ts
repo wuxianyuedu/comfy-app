@@ -38,6 +38,27 @@ export type BatchImportResult = {
   status: "success" | "failed" | "skipped";
 };
 
+/** 同名冲突时按批量策略生成最终名称（skip 由调用处提前处理）。 */
+function resolveUniqueName(
+  baseName: string,
+  known: Set<string>,
+  batchStrategy: BatchImportStrategy,
+): string {
+  if (batchStrategy === "rename") {
+    let i = 2;
+    while (known.has(`${baseName} (${i})`.toLowerCase())) {
+      i += 1;
+    }
+    return `${baseName} (${i})`;
+  }
+  // overwrite: 安全起见创建为新副本并标记，避免静默覆盖。
+  let i = 2;
+  while (known.has(`${baseName}（导入 ${i}）`.toLowerCase())) {
+    i += 1;
+  }
+  return `${baseName}（导入 ${i}）`;
+}
+
 export function useWorkflowImport({ createMut, load, existingNames = [] }: UseWorkflowImportArgs) {
   // ── 导入面板状态 ──
   const [showImport, setShowImport] = useState(false);
@@ -182,6 +203,7 @@ export function useWorkflowImport({ createMut, load, existingNames = [] }: UseWo
       const known = new Set(existingNames.map((n) => normalizeNeedle(n)).filter(Boolean));
       const results: Array<BatchImportResult> = [];
       for (const file of picked) {
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
         if (batchCancelRef.current) {
           results.push({
             file: file.name,
@@ -219,20 +241,7 @@ export function useWorkflowImport({ createMut, load, existingNames = [] }: UseWo
               });
               continue;
             }
-            if (batchStrategy === "rename") {
-              let i = 2;
-              while (known.has(`${baseName} (${i})`.toLowerCase())) {
-                i += 1;
-              }
-              finalName = `${baseName} (${i})`;
-            } else {
-              // overwrite: 安全起见创建为新副本并标记，避免静默覆盖。
-              let i = 2;
-              while (known.has(`${baseName}（导入 ${i}）`.toLowerCase())) {
-                i += 1;
-              }
-              finalName = `${baseName}（导入 ${i}）`;
-            }
+            finalName = resolveUniqueName(baseName, known, batchStrategy);
           }
           // oxlint-disable-next-line no-await-in-loop -- 批量导入按文件顺序处理，便于取消与逐条汇报
           await createMut.mutateAsync({

@@ -176,7 +176,6 @@ export type WorkflowSource = (typeof WORKFLOW_SOURCES)[number];
 export const WORKFLOW_TYPE_CATEGORIES = ["image", "video", "audio"] as const;
 export type WorkflowTypeCategory = (typeof WORKFLOW_TYPE_CATEGORIES)[number];
 export type SortBy = "createdAt" | "updatedAt" | "name" | "source" | "taskType" | "recentRun";
-
 /** 来源三分的统一中文文案（#5394）：树分组 / 徽标 / 筛选页签 / 转换按钮共用一份，
  *  不各写一份而漂移。disk = 磁盘临时版，official = 随仓库固件种入，cloud = 用户库。 */
 export const SOURCE_LABELS: Record<"disk" | "official" | "cloud", string> = {
@@ -184,7 +183,6 @@ export const SOURCE_LABELS: Record<"disk" | "official" | "cloud", string> = {
   official: "官方",
   cloud: "云端",
 };
-
 /** 本地待载入项（磁盘扫描到但还没入库的工作流）。 */
 export type PendingRow = {
   id: string;
@@ -193,7 +191,6 @@ export type PendingRow = {
   pendingSize?: number;
   sourcePath: string;
 };
-
 /** 来源三分（#5394）：服务端已下发 `source`（disk/official/cloud），缺失时按
  *  `sourcePath` + `origin` 本地兜底推导。`"local-pending"`（磁盘上有、还没导入）
  *  归入 `disk`：它按定义就是磁盘来源，两态只给卡片标「未导入」。`workflows`
@@ -215,8 +212,8 @@ export function sourceOf(workflow: WorkflowRow): "disk" | "official" | "cloud" {
   }
   return workflow.origin === "official" ? "official" : "cloud";
 }
-
 function categoryOf(workflow: Pick<WorkflowRow, "taskType">): string | undefined {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return getWorkflowType(normalizeTaskType(workflow.taskType ?? ""))?.category;
 }
 
@@ -271,6 +268,7 @@ export function filterWorkflows(
       workflow.sourcePath ?? "",
       workflow.sourceRoot ?? "",
       ...(workflow.modelTags ?? []),
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       workflow.taskType ?? "",
       workflow.typeLabel ?? "",
       ...ioHay,
@@ -290,6 +288,7 @@ export function filterWorkflows(
     if (sortBy === "source")
       return dir * cmpText(sourceOf(a), sourceOf(b)) || a.id.localeCompare(b.id);
     if (sortBy === "taskType")
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       return dir * cmpText(a.taskType ?? "", b.taskType ?? "") || a.id.localeCompare(b.id);
     if (sortBy === "recentRun") {
       const av = filters.lastRunAt?.[a.id] ?? 0;
@@ -434,6 +433,7 @@ function usageOf(rows: Array<WorkflowRow>): StorageUsage {
   for (const row of rows) {
     /* 用途取模式码的中文名（与树里「按用途」那一档同一套口径）；没有 / 认不出的
      * 码一律算「未标注」—— 自定义码原样显示（用户自己的码不该被抹掉）。 */
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const raw = (row.taskType ?? "").trim();
     /* 码先归一（大小写不敏感）再取中文名：库里写的是规范码（`T2I`），但历史行
      * 与外部写入可能带小写（`t2i`）—— 不归一的话标签会退化成裸码。 */

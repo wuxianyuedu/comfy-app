@@ -186,6 +186,7 @@ export function ProviderModelDialog({
                     d.patchModelForm({
                       kind,
                       endpointPath:
+                        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
                         kind === "chat" ? "" : (REMOTE_MEDIA_ENDPOINT_OPTIONS[kind][0] ?? ""),
                     });
                   }
@@ -361,7 +362,6 @@ export function ProviderModelDialog({
     </Dialog>
   );
 }
-
 /** 「高级配置」折叠块（#3577 可折叠；编辑既有模型默认展开）。#3618 起只服务
  *  文本模型：图像 / 视频模型没有输入 / 输出类型、能力、推理映射这些文本协议
  *  的配置项。从主函数拆出来（规范 §12.13 函数长度硬闸：整块 JSX 挂在主函数

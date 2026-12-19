@@ -261,6 +261,7 @@ export async function maybeSkipViaHosted(io, extras = {}) {
       const refSha =
         /** @type {RegExpExecArray | null} */ (/^(?<refSha>[0-9a-f]{40})\t/.exec(refLine ?? ""))
           ?.groups?.refSha ?? "";
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       if (refSha === undefined || refSha === "") {
         lastNote = "ref 还没出现（本跑还没被托管机推过）";
       } else if (refSha === ctx.headSha) {

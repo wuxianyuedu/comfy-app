@@ -350,6 +350,7 @@ export function useComfyuiControl() {
    * 「未运行」——那是把「读不到」说成「没在跑」。这里在 `return` 之前算好，避免在对象
    * 字面量里对 `comfyStatusQ` 做控制流收窄。 */
   const statusError =
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     status === undefined || status === null
       ? comfyStatusQ.isError
         ? errorText(comfyStatusQ.error, "ComfyUI 状态读取失败")
@@ -386,7 +387,9 @@ export function useComfyuiControl() {
     /** 最近一次启动/关闭/卸载失败（#5939）：常驻在状态卡里，不只靠 toast。 */
     lastActionError,
     /** ComfyUI 队列里正在执行 / 等待的任务数（确认弹窗的后果文案读它）。 */
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     queuePending: comfyQueue.comfy.pending ?? 0,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     queueRunning: comfyQueue.comfy.running ?? 0,
     startComfy,
     stopComfy,

@@ -228,6 +228,7 @@ export function HistoryList({
           action={
             <div className="flex flex-wrap items-center justify-center gap-2">
               <Button disabled={c.loading} onClick={c.retryList} size="sm" type="button">
+                {/* oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据 */}
                 {c.loading ? "重试中…" : "重试"}
               </Button>
               {c.listUnreachable && (

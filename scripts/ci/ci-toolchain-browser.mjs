@@ -359,6 +359,7 @@ export const DEFAULT_DOWNLOAD_TIMEOUT_MS = 30_000;
  * @returns {string[]}
  */
 export function playwrightInstallHints(out, facts = {}) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const text = out ?? "";
   if (!/Failed to download|Download failure|timed out after/.test(text)) {
     return [];
@@ -522,6 +523,7 @@ export function playwrightInstallHintFacts(env = {}) {
  * @returns {number | null}
  */
 function observedTimeoutMs(text) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const m = /timed out after (?<ms>\d+)ms/.exec(text ?? "");
   if (!m) {
     return null;
@@ -767,6 +769,7 @@ export function runPlaywrightInstall({
   let out = "";
   for (const host of picked.roots) {
     const r = exec(pnpm.command, args, host);
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     out += `${r.out ?? ""}\n`;
     if (r.ok) {
       return { ok: true, out, command: pnpm.command, args, host, probes };

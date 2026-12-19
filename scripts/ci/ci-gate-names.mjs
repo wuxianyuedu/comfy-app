@@ -66,6 +66,7 @@ const ROOT = path.resolve(HERE, "../..");
  * @returns {string | null}
  */
 function foldedScalar(text, key) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const lines = String(text ?? "").split("\n");
   const keyRe = new RegExp(`^([ \\t]*)${key}:`);
   let start = -1;
@@ -76,6 +77,7 @@ function foldedScalar(text, key) {
       continue;
     }
     start = i;
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
     keyIndent = (m[1] ?? "").length;
     break;
   }
@@ -184,6 +186,7 @@ export function registeredElsewhereGates(text) {
  */
 export function commentedStageNames(text) {
   const out = new Set();
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   for (const line of String(text ?? "").split("\n")) {
     const m = /^\s*#\s*-\s+name:\s*(?<name>\S.*?)\s*$/.exec(line);
     const name = m?.groups?.name;
@@ -206,6 +209,7 @@ export function commentedStageNames(text) {
 export function scriptPaths(text) {
   return [
     ...new Set(
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       String(text ?? "").match(/(?:scripts|tools|tests)\/[A-Za-z0-9._/-]+\.[A-Za-z0-9]+/g) ?? [],
     ),
   ];
@@ -226,6 +230,7 @@ export function scriptPaths(text) {
  */
 export function gaWorkflowStepArgvs(text) {
   const out = [];
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   for (const line of String(text ?? "").split("\n")) {
     const m = /^\s*run:\s*(?<command>.+?)\s*$/u.exec(line);
     const command = m?.groups?.command;

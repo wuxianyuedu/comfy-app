@@ -457,6 +457,7 @@ const ITEM_SHAPES = [
  * @returns {{headings: number, unchecked: number, checked: number, ordered: number, total: number}}
  */
 export function issueItemShapes(body) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const text = String(body ?? "");
   /** @type {Record<string, number | undefined>} */
   const shapes = {};

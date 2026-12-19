@@ -93,6 +93,7 @@ export function ShotSegmentsSection({ onChange, segments }: ShotSegmentsSectionP
                     onChange(patchAt(segments, index, { purpose: event.target.value }));
                   }}
                   placeholder="如：开场表情 / 挂断"
+                  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
                   value={segment.purpose ?? ""}
                 />
               </div>

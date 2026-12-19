@@ -150,6 +150,7 @@ export function onDemandInputs(c) {
   /* `head_sha` 由 `dispatchRequest` 从 `sha` 那一格放进 inputs（缺它是空串 ⇒ 覆盖 GA 的
    * 缺省、checkout 到默认分支）；它在 `resolveOnDemandContext` 里已经兜过 #6189 那一条。
    * 若那一格仍是空串，这里补上 `mergeSha` —— 两条路都能把「检哪一笔」指对人。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const head = (c.headSha ?? "").trim();
   if (head === "" && (c.mergeSha ?? "") !== "") {
     return { ...inputs, head_sha: c.mergeSha ?? "" };

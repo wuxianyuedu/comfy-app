@@ -56,6 +56,7 @@ export function collectLauncherScriptClosure(io = {}) {
     }
     seen.add(file);
     const text = readText(file);
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     if (text === null || text === undefined) {
       return;
     }

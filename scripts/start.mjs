@@ -50,6 +50,7 @@ applyPendingRestoreAtBoot(root);
 const schema = spawnSchemaSync(root);
 if (!schema.started) {
   process.stdout.write(
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     `[start.mjs] ⚠ 无法后台核对数据库结构（${schema.reason ?? "原因未知"}）——` +
       "必要时手动跑：pnpm db:push\n",
   );

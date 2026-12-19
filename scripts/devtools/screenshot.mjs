@@ -222,6 +222,7 @@ export function isMsysMangledRoute(route) {
  * @returns {string} 应用内路由（以 `/` 开头；恢复失败时可能是盘符路径）
  */
 export function normalizeRoute(token) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const raw = String(token ?? "").trim();
   if (raw === "") {
     return "/";
@@ -455,8 +456,8 @@ export async function startDevServer(input) {
       lines.splice(0, lines.length - 200);
     }
   };
-  child.stdout?.on("data", collect);
-  child.stderr?.on("data", collect);
+  child.stdout.on("data", collect);
+  child.stderr.on("data", collect);
   const pid = child.pid ?? 0;
   const deadline = Date.now() + input.timeoutMs;
   const origin = `http://127.0.0.1:${input.port}`;

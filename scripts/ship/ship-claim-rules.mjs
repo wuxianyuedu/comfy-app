@@ -68,6 +68,7 @@ export function handleCommentState(bodies, handle) {
   const claim = commentSentence("claim", handle);
   const release = commentSentence("release", handle);
   for (const body of Array.isArray(bodies) ? bodies : []) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const text = String(body ?? "");
     if (text.includes(claim)) {
       return "claim";

@@ -109,6 +109,7 @@ function projectFaceOf(args, cwd) {
   if (given === null || given === "") {
     return { face: path.join(cwd, "tsconfig.json"), explicit: false };
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const abs = path.resolve(cwd, given ?? "");
   return path.extname(abs) === ".json"
     ? { face: abs, explicit: true }
@@ -215,6 +216,7 @@ function headShaOf(cwd) {
     timeoutMs: 30_000,
     echo: false, // 树读数，回显不得混进 stdout
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const sha = String(res.stdout ?? "").trim();
   return isFullSha(sha) ? sha.toLowerCase() : null;
 }
@@ -232,6 +234,7 @@ function headTreeShaOf(cwd) {
     timeoutMs: 30_000,
     echo: false,
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const sha = String(res.stdout ?? "").trim();
   return isFullSha(sha) ? sha.toLowerCase() : "";
 }
@@ -293,6 +296,7 @@ function programMjsOf(entry, faceFile) {
   if (probe.error || (probe.status ?? 1) !== 0) {
     return null;
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const all = String(probe.stdout ?? "")
     .split(/\r?\n/)
     .filter((line) => line.toLowerCase().endsWith(".mjs"));

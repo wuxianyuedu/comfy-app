@@ -188,11 +188,14 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
             }
           : { data: undefined, isPending: false, isError: false, isFetching: false, refetch },
     useMutation: (options: { mutationKey?: Array<string> }) => ({
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       mutateAsync: options?.mutationKey?.includes("reorder")
         ? reorderMutate
-        : options?.mutationKey?.includes("retry")
+        : // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
+          options?.mutationKey?.includes("retry")
           ? retryMutate
-          : options?.mutationKey?.includes("setPaused")
+          : // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
+            options?.mutationKey?.includes("setPaused")
             ? setPausedMutate
             : vi.fn(() => Promise.resolve(undefined)),
       isPending: false,

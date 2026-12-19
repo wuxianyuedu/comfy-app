@@ -372,12 +372,14 @@ export function ResearchLibraryView<P extends ResearchPreset>({
               </Button>
               {c.notice !== "" && <span className="text-destructive text-xs">{c.notice}</span>}
             </div>
+            {/* oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值） */}
             {(c.batchError ?? "") !== "" && (
               <div
                 className="border-destructive/25 bg-destructive/8 flex items-start gap-2 rounded-lg border px-3 py-2 text-xs"
                 role="alert"
               >
                 <p className="text-destructive min-w-0 flex-1">
+                  {/* oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值） */}
                   批量生成失败：{c.batchError ?? ""}
                 </p>
                 <Button

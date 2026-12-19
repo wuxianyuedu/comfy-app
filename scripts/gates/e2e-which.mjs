@@ -207,6 +207,7 @@ export function main(argv = process.argv.slice(2)) {
     process.stderr.write(`[e2e:which] 没有结论：取不到改动面（${face.reason}）（退 2）\n`);
     return 2;
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const files = [...new Set([...face.files, ...(face.renamedFrom ?? [])])]
     .map((f) => String(f).replaceAll("\\", "/"))
     .filter(Boolean);
@@ -226,6 +227,7 @@ export function main(argv = process.argv.slice(2)) {
   return 0;
 }
 
+// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
   process.exit(main());
 }

@@ -163,6 +163,7 @@ describe("T1 别名只做 var() 转发，不写第二份字面量（ISSUE #672�
     ];
     const declared = new Set<string>();
     for (const m of sourceCss.matchAll(/^\s*(?<name>--[a-z0-9-]+)\s*:/gm)) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       if (m.groups?.name !== undefined && m.groups?.name !== "") {
         declared.add(m.groups.name);
       }
@@ -194,6 +195,7 @@ describe("T2 @theme inline 不得重定义项目 token（ISSUE #672）", () => {
     const inlineBlock = braceBlock(sourceCss, "@theme inline {");
     const projectNames = new Set(
       [...themeBlock.matchAll(/^\s*(?<name>--[a-z0-9-]+)\s*:/gm)].flatMap((m) =>
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
         m.groups?.name !== undefined && m.groups?.name !== "" ? [m.groups.name] : [],
       ),
     );

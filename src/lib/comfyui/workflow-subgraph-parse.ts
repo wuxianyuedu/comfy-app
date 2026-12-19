@@ -308,6 +308,7 @@ export function extractSubgraphAnnotations(
   }> = [];
   const innerNodes: Array<RawNode> = Array.isArray(sub.nodes) ? sub.nodes : [];
   for (const n of innerNodes) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
     if (!n || (n.type !== "Note" && n.type !== "MarkdownNote")) {
       continue;
     }
@@ -329,10 +330,12 @@ export function extractSubgraphAnnotations(
   /* 位置：用户拖出来的覆盖值优先于原始坐标。
    *  `host:inner` 与裸内部 id 两种键写法都会读 —— 见上面 `hostId` 的说明。 */
   const innerNodeIdSet = new Set(
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     innerNodes.filter((rn) => rn?.id !== null && rn?.id !== undefined).map((rn) => String(rn.id)),
   );
   const draggedByInnerId: Record<string, [number, number]> = {};
   for (const [key, pos] of Object.entries(tplPositions)) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型已收窄为单一分支，保留字面量比较
     if (!Array.isArray(pos) || pos.length < 2) {
       continue;
     }
@@ -344,6 +347,7 @@ export function extractSubgraphAnnotations(
   }
   const positions: Record<string, [number, number]> = {};
   for (const rn of innerNodes) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     if (!rn?.id) {
       continue;
     }

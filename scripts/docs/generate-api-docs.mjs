@@ -93,6 +93,7 @@ export function parseArgs(argv) {
     /* `noUncheckedIndexedAccess` 之下按下标取到的是 `string | undefined`；
      * `i < argv.length` 已保证这一格有值，守卫只把这件事写给类型检查器看 ——
      * 与 `scripts/dev.mjs` 的 `parseArgs` 同一个写法。 */
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     if (arg === undefined) {
       continue;
     }
@@ -113,6 +114,7 @@ export function parseArgs(argv) {
       }
     } else {
       const next = argv[i + 1];
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       if (next === undefined || next.startsWith("-")) {
         problems.push(
           `${arg}：后面没有值（给了旗标却没给东西，与「压根没给」不是同一件事，不能默认）。`,

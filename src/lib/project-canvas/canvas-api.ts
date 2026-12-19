@@ -260,6 +260,7 @@ export async function pollTask(
       if (onProgress) {
         onProgress(taskProgressSnapshot(task));
       }
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       const imgs: Array<TaskResult> = task?.images ?? [];
       if (imgs.length) {
         const v = imgs.find((img) => img.mediaType === "video") ?? imgs[0];
@@ -270,6 +271,7 @@ export async function pollTask(
           return { taskId, localPath: v.localPath, mediaType: v.mediaType };
         }
       }
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       const st = task?.status as string | undefined;
       if (st === "FAILED" || st === "CANCELLED" || st === "ERROR") {
         /* 防御性归一：`task.error` 在库里是可空文本列，
@@ -277,11 +279,13 @@ export async function pollTask(
          * `String(res.error)`）可能把字面量 "[object Object]" 存了进来。
          * 这里既把结构化对象剥成 JSON，也识别那个垃圾字符串哨兵，
          * 让界面永远不显示 `[object Object]`；垃圾字符串换成通用兜底文案。 */
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
         const rawErr = task?.error;
         const peeled =
           typeof rawErr === "string"
             ? rawErr
-            : rawErr !== null && rawErr !== undefined && typeof rawErr === "object"
+            : // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型已收窄为单一分支，保留字面量比较
+              rawErr !== null && rawErr !== undefined && typeof rawErr === "object"
               ? (() => {
                   try {
                     return JSON.stringify(rawErr);
@@ -300,12 +304,14 @@ export async function pollTask(
           /* 失败也回传请求 payload 快照，前端用于在失败面板里
            *  展示「执行了哪些参数」。task.params 由 /api/generate route.ts
            *  写入（任务表的 JSON 列）。 */
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
           params: task?.params ?? undefined,
           /* 把 /api/tasks/[id] 的 task.validationErrors 里的结构化校验错误
            * 带进失败结果，让 CanvasNode 能渲染出精确到字段的列表。 */
           /* validationErrors 存在任务表的 JSON 列里，类型上是 unknown——
            *  直接 `as ValidationError[]` 只是假保险（列里存了别的东西时
            *  会在渲染期炸）。按 §05「API 响应一律 Zod 校验」收口成真校验。 */
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
           validationErrors: parseValidationErrorsJson(task?.validationErrors),
         };
       }

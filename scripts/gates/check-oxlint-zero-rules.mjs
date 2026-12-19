@@ -186,6 +186,19 @@ const ZERO_RULES = [
     rule: "typescript/array-type",
     issue: "#6444（B 批：577 处全清 — `--fix` 机械改写，tsc 零报错）",
   },
+  // ── 「全规则档」B 批：`max-depth` 整件清零（阈值 `max: 4`，预设原值）。
+  // 25 份 / 81 处全是 5~7 层嵌套：抽出 helper（逐条/逐片段扫描、流式读写、冲突诊断）
+  // 或把嵌套 if 压成早退 / 三元，判据与文案逐字未改。
+  { rule: "max-depth", issue: "全规则档 B 批：25 份 / 81 处全清", options: { max: 4 } },
+  // ── 「全规则档」B 批：`typescript/no-unnecessary-condition` 整件清零。
+  // 口径：`??` 左侧 TS 已证明非空 ⇒ 删死兜底（661 处，链式逐层收）；可选链按 TS 类型删多余
+  // `?.`（129 处链接），外部数据/能力探测边界保留守卫 + 行内理由；恒真/恒假/类型无重叠/
+  // 字面量比较/never 与 noUncheckedIndexedAccess 误报均保留运行期判据 + 行内禁用说明。
+  {
+    rule: "typescript/no-unnecessary-condition",
+    issue:
+      "全规则档 B 批：1395 处 / 522 份全清 — 死兜底与多余可选链删改、外部边界留守卫 + 行内理由",
+  },
   // ── #6444「全规则档」A 批收官（2026-12-11）：只剩 `react/rule-suppression`
   {
     rule: "react/rule-suppression",
@@ -418,12 +431,15 @@ function stagedSourcePaths() {
     maxBuffer: 64 * 1024 * 1024,
     timeoutMs: 30_000,
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   if ((res.error !== undefined && res.error !== null) || res.status !== 0) {
     const reason =
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       res.error !== undefined && res.error !== null ? res.error.message : String(res.stderr);
     console.error(`[没跑起来] 读不到暂存文件清单：${reason.trim()}`);
     process.exit(2);
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return filterStagedSourcePaths(String(res.stdout ?? ""));
 }
 
@@ -502,6 +518,7 @@ function main() {
     maxBuffer: 64 * 1024 * 1024,
     timeoutMs: 300_000,
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   if (res.error !== undefined && res.error !== null) {
     console.error(
       `[没跑起来] oxlint 进程没起来${res.timedOut ? "（墙钟预算处被砍）" : ""}：${res.error.message}`,
@@ -559,6 +576,7 @@ function main() {
 }
 
 /* 被测试 import 时只取纯函数，不能在这里把整条探针跑起来（同 ci-heavy-gates.mjs 的口径）。 */
+// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
   main();
 }

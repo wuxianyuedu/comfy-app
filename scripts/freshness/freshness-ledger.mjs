@@ -136,6 +136,7 @@ export function isUsableSkipReason(reason) {
  */
 export function isWholeTrackRun(extra = []) {
   const passthrough = (Array.isArray(extra) ? extra : [])
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     .map((a) => String(a ?? "").trim())
     .filter((a) => a !== "");
   if (passthrough.length === 0) {
@@ -232,6 +233,7 @@ export function freshnessVerdict({ track, at, now, dirtySince }) {
    * 一次任何文件」会被读成「这一档已经被自证了」，于是「每天首次」那条判据在有人动过代码的
    * 日子里**整个失效**（而账面上看不出任何异常）。三档现在都吃面，所以这一格只能由
    * `tests/daily-tracks.test.ts` 的合成档来判 —— 它判的是机制，不是某一档的当前形状。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const since = (track.dirty ?? []).length > 0 ? dirtySince : null;
   const dirtyHows = [
     `跑一次 \`${track.run}\`（跑绿即记）`,
@@ -246,6 +248,7 @@ export function freshnessVerdict({ track, at, now, dirtySince }) {
   if (since && at.getTime() >= since.getTime()) {
     return null;
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   if ((track.dirty ?? []).length === 0) {
     return `今天还没有自证 —— 上一次跑绿在 "${localStampOf(at)}"，不是今天。${how}`;
   }
@@ -303,6 +306,7 @@ export function checkFreshnessLedger(
    * 一条写着「由 e2e 跑法证过」而挂在 full 账上的记录照样要红。
    * 而「平台侧那一格真的在场」由 `tests/no-platform-ci-config.test.ts` 判（每个非空 `ciStage` 的执行者
    * step 必须真的在 GA `daily.yml` 里，登记见 `ci-ga-trigger-map.mjs`）—— 没有那一条，这里就变成「谁都不跑」。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const ciOwned = String(track.ciStage ?? "").trim() !== "";
   for (const key of required) {
     const entry = ledger[key];
@@ -423,6 +427,7 @@ export function checkFreshnessLedger(
         waiverToday &&
         waiver === "dirtyReason" &&
         dirtySince !== null &&
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         (track.dirty ?? []).length > 0
       ) {
         /* 「这次改动不吃这一档」是一句**能被当天的事实驳倒**的话。

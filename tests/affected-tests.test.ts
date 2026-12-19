@@ -718,7 +718,9 @@ describe("改动面清单的载体：长清单走 stdin，不走 argv（ISSUE #2
       input: list.join("\n"),
       env: SPAWN_ENV,
     });
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     expect(viaArgv.status, viaArgv.stderr ?? "").toBe(0);
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     expect(viaStdin.status, viaStdin.stderr ?? "").toBe(0);
     expect(viaStdin.stdout).toBe(viaArgv.stdout);
   });
@@ -736,6 +738,7 @@ describe("改动面清单的载体：长清单走 stdin，不走 argv（ISSUE #2
       maxBuffer: 64 << 20,
       env: SPAWN_ENV,
     });
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     expect(r.status, r.stderr ?? "").toBe(0);
     expect(r.stdout.trim().split(/\s+/).length).toBeGreaterThan(0);
   });
@@ -780,6 +783,7 @@ describe("改动面清单的载体：长清单走 stdin，不走 argv（ISSUE #2
       env: { ...SPAWN_ENV, COMFY_AFFECTED_CHANGED: payload },
       maxBuffer: 64 << 20,
     });
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     expect(r.status, r.stderr ?? "").toBe(0);
     expect(r.stdout).toMatch(/\d+ 个用例 \/ \d+ 次启动/);
   });
@@ -839,7 +843,9 @@ describe("启动器消费 --changed-stdin，读不到就显式降级（ISSUE #28
       maxBuffer: 64 << 20,
     });
     const viaStdin = run(["--dry-run", "--changed-stdin"], LIST.join("\n"));
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     expect(viaEnv.status, viaEnv.stderr ?? "").toBe(0);
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     expect(viaStdin.status, viaStdin.stderr ?? "").toBe(0);
     expect(viaStdin.stdout).toBe(viaEnv.stdout);
     expect(viaStdin.stderr).toContain("改动面自 stdin：1 条");
@@ -847,6 +853,7 @@ describe("启动器消费 --changed-stdin，读不到就显式降级（ISSUE #28
 
   it("stdin 是空清单 ⇒ 退 2 并喊出来，不退回固定清单", () => {
     const r = run(["--changed-stdin"], "");
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     expect(r.status, r.stderr ?? "").toBe(2);
     expect(r.stdout).toBe("");
     expect(r.stderr).toContain("清单是空的");
@@ -855,6 +862,7 @@ describe("启动器消费 --changed-stdin，读不到就显式降级（ISSUE #28
 
   it("不认识的旗标 ⇒ 退 2 并点名（拼错与没写不能长得一样）", () => {
     const r = run(["--changed-files=tests/ship.test.ts"]);
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     expect(r.status, r.stderr ?? "").toBe(2);
     expect(r.stderr).toContain("--changed-files=tests/ship.test.ts");
   });
@@ -915,6 +923,7 @@ describe("affected-tests：编排器闭包成员带进产物清单判据（ISSUE
       env: SPAWN_ENV,
       maxBuffer: 64 << 20,
     });
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     expect(out.status, out.stderr ?? "").toBe(0);
     expect(out.stdout).toContain(HYGIENE);
   });

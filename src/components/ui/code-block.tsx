@@ -107,6 +107,7 @@ function tokenInlineStyle(tok: ShikiToken): CSSProperties {
   if (tok.color !== undefined && tok.color !== "") {
     style.color = tok.color;
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   if (tok.fontStyle !== null && tok.fontStyle !== undefined) {
     if ((tok.fontStyle & 1) !== 0) {
       style.fontStyle = "italic";

@@ -144,6 +144,7 @@ function run(cmd, args, downloadHost) {
     env,
     timeout: 600_000,
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const out = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim();
   return { ok: r.status === 0 && !r.error, out };
 }
@@ -164,6 +165,7 @@ function section(title) {
  * @returns {{major: number, minor: number, patch: number} | null}
  */
 export function parseVersion(text) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const m = /(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)/.exec(text ?? "");
   if (!m) {
     return null;

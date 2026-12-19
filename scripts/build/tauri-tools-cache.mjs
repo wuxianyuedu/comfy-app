@@ -399,6 +399,7 @@ export function download({ mirror, dryRun, log, plan = NSIS_PLAN, run }) {
           : { status: 0, stdout: "", stderr: "" };
       }
       const r = spawnSync(cmd, args, { encoding: "utf8", timeout: 300_000 });
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
     });
   log(`[工具缓存] 下载建镜像：${plan.name} ${plan.version} → ${mirror}`);

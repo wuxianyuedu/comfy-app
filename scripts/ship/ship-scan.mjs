@@ -186,21 +186,26 @@ export function openScanReadout(open) {
  * @returns {number | null} 命中的 PR 号；认不出（含空 sha）时 `null`
  */
 export function findMergedPullForHeadSha(json, headSha, sink = null) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const sha = String(headSha ?? "").trim();
   if (!sha) {
     return null;
   }
   for (const p of cnbRecords(json)) {
     /* head 是平台给的（形状不在本仓手里），按信封收窄后取 sha。 */
-    const head = /** @type {{sha?: unknown} | null} */ (
-      typeof p?.head === "object" && p.head !== null ? p.head : null
-    );
+    const head =
+      /** @type {{sha?: unknown} | null} */ (
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
+        typeof p?.head === "object" && p.head !== null ? p.head : null
+      );
     if (String(head?.sha ?? "") !== sha) {
       continue;
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     if (p?.is_merged === true) {
       return Number(p.number);
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     if (typeof p?.is_merged !== "boolean" && sink) {
       sink.unknownPr = Number(p.number) || null;
     }
@@ -228,10 +233,13 @@ export function findMergedPullForBranch(json, branch) {
     return null;
   }
   for (const p of cnbRecords(json)) {
-    const head = /** @type {{ref?: unknown} | null} */ (
-      typeof p?.head === "object" && p.head !== null ? p.head : null
-    );
+    const head =
+      /** @type {{ref?: unknown} | null} */ (
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
+        typeof p?.head === "object" && p.head !== null ? p.head : null
+      );
     const ref = typeof head?.ref === "string" ? head.ref : "";
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     if (ref === `refs/heads/${name}` && p?.is_merged === true) {
       return Number(p.number);
     }

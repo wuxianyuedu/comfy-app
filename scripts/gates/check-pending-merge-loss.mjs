@@ -248,6 +248,7 @@ export function scanPendingMerge({ source = "" } = {}) {
  */
 function numstatTotal(fromSha, toSha) {
   const out = git(["diff", "--numstat", "--no-renames", fromSha, toSha]);
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   if (out === null || out === undefined) {
     return null;
   }
@@ -291,6 +292,7 @@ function numstatTotal(fromSha, toSha) {
  * @returns {{ok: true} | {ok: false, why: string}}
  */
 export function acknowledgeReason(message, lost) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const text = String(message ?? "");
   if (!text.includes("整份取一侧")) {
     return {

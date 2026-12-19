@@ -48,12 +48,14 @@ export function commitClippedWidthStubs() {
   Object.defineProperty(HTMLElement.prototype, "scrollWidth", {
     configurable: true,
     get(this: HTMLElement) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       return clippedTexts.has(this.textContent ?? "") ? CLIPPED_SCROLL_WIDTH : 0;
     },
   });
   Object.defineProperty(HTMLElement.prototype, "clientWidth", {
     configurable: true,
     get(this: HTMLElement) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       return clippedTexts.has(this.textContent ?? "") ? CLIPPED_CLIENT_WIDTH : 0;
     },
   });

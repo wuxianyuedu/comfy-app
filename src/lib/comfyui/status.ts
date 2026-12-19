@@ -222,7 +222,6 @@ export function extractSetupCmds(raw: string): string | null {
     return null;
   }
 }
-
 /** 设置里的 ComfyUI 监听端口（0 = 未配置 → 平台默认 8188）。
  *
  * 快照的「配置端口抢跑」要用它：绝大多数实例就监听在这里，探一下就能跳过
@@ -231,7 +230,6 @@ function configuredPortOf(settings: { comfyuiPort?: number }): number {
   const p = settings.comfyuiPort ?? 0;
   return p > 0 ? p : COMFYUI_DEFAULT_PORT;
 }
-
 /** 定位某个 PID 实际监听的端口，**并用「配置端口是否应答」抢跑**。
  *
  * 为什么需要抢跑：定位 PID 的监听端口在 Windows 上要另起一次系统查询，而它
@@ -330,6 +328,7 @@ function classifyPortOwnership(
   /* 命令行里出现配置路径下的 main.py 或解释器 ⇒ 本应用配置路径的实例。
    * 用 `includes` 而不是精确匹配：Windows 路径大小写不敏感、命令行可能带引号 /
    * 反斜杠转义差异。`plan.mainPy` 与 `plan.cmd`（解释器）都算命中。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   const needles = [plan.mainPy, plan.cmd].filter((s) => s !== undefined && s !== "");
   const lower = commandLine.toLowerCase();
   for (const needle of needles) {
@@ -391,6 +390,7 @@ async function snapshotOnce(opts: { force?: boolean } = {}): Promise<ComfyRuntim
     };
   }
 
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const comfyuiPath = settings.comfyuiPath?.trim() ?? "";
 
   // 1.5) 配置端口已经有人应答 → 直接认「在跑」，跳过其余三次进程表查询。

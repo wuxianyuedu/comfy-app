@@ -176,6 +176,7 @@ export function parseIndex(argv) {
   const usage =
     "用法：node scripts/ci/ci-print-log-chunk.mjs <i>（i 从 1 起，与 .cnb.yml 的「日志分块 i/N」对齐）";
   const [first] = argv;
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
   const index = Number(first ?? "");
   if (!Number.isInteger(index) || index < 1) {
     return { index: 0, usage };

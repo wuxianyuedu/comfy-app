@@ -98,10 +98,10 @@ const SCAN_EXTS = new Set([".ts", ".tsx", ".mts", ".cts", ".mjs", ".cjs", ".js"]
  */
 const MIN_ENTRIES = 1;
 
-const problems = [];
-const report = [];
 /** `--update` 时实测值**上涨**的那些行 —— 方向上拒绝写入（见文件头）。 */
-const bloated = [];
+const problems = [],
+  report = [],
+  bloated = [];
 
 /* ── 读台账（判据自己不许静默降级） ─────────────────────────── */
 
@@ -231,6 +231,128 @@ function scanDeclarationSites() {
   return counts;
 }
 
+// 单条台账条目的全部判定（字段 / 落点 / 执行者 / 基线零增量）。
+function checkLedgerEntry(e, counts, seen) {
+  const id = e?.id ?? "(缺 id)";
+  if (!e?.id || !e?.name || !Array.isArray(e?.paths) || !e?.reader || !e?.executor || !e?.section) {
+    problems.push(
+      `台账条目 ${id} 字段不全（需要 id / name / paths / reader / executor / section）`,
+    );
+    return;
+  }
+  if (seen.has(e.id)) {
+    problems.push(`台账里 id 重复：${e.id}`);
+  }
+  seen.add(e.id);
+
+  /* ③ 声明的落点仍然存在，且仍然真的有声明行 ——
+   * 只判「文件在不在」会让「同一个文件里那些 JSDoc 被删光了」这一格静默通过。 */
+  for (const rel of e.paths) {
+    const n = counts.get(rel);
+    if (n === undefined) {
+      problems.push(
+        `「${e.name}」登记的文件 ${rel} 上**扫不到任何声明行**（不在 / 被改名 / 声明被删光）—— ` +
+          "台账是负债不是赦免名单，落点没了就要把那一条删掉或改指别处",
+      );
+      continue;
+    }
+    for (const marker of e.markers ?? []) {
+      const full = path.join(ROOT, rel);
+      if (!fs.existsSync(full)) {
+        continue;
+      }
+      if (!fs.readFileSync(full, "utf8").includes(marker)) {
+        problems.push(
+          `「${e.name}」登记的关键词 \`${marker}\` 在 ${rel} 里已经找不到了 —— ` +
+            "登记项与事实脱钩之后，这条目只会让人以为有人在守",
+        );
+      }
+    }
+  }
+
+  /* ② 执行者在场：与 §13.5.12 同源的口径 —— `fixed-test` 必须在 C 组固定清单里，
+   * 否则它只在「碰到它时」才跑，那不是执行者。 */
+  const ex = e.executor;
+  if (ex.kind !== "fixed-test" && ex.kind !== "hook-step") {
+    problems.push(`「${e.name}」的 executor.kind 只能是 fixed-test / hook-step`);
+  }
+
+  /* **零增量**：新写一处声明就必须同批登记台账。
+   * 这一条是「未登记的声明不许新增」的机器形态 —— 它把「我该登记什么」这句话
+   * 从一句提醒变成了当场要回答的问题（§11.23 的立案理由逐字同款）。 */
+  for (const rel of e.paths) {
+    if (!e.baseline || typeof e.baseline[rel] !== "number") {
+      problems.push(
+        `「${e.name}」缺少 ${rel} 的基线（baseline[rel]）—— 没有基线就判不出「有没有新增」，` +
+          "零增量那一档会静默失效",
+      );
+      continue;
+    }
+    const now = counts.get(rel) ?? 0;
+    if (UPDATE) {
+      if (now > e.baseline[rel]) {
+        bloated.push(`${e.id}.baseline["${rel}"]：${e.baseline[rel]} → ${now}`);
+      } else {
+        e.baseline[rel] = now;
+      }
+      continue;
+    }
+    if (now > e.baseline[rel]) {
+      problems.push(
+        `声明新增：${rel} 的声明行从 ${e.baseline[rel]} 涨到 ${now}（「${e.name}」）—— ` +
+          "新写一处 JSDoc / 类型注解，就要回答「它由谁执行、谁来敲」。" +
+          `\n        出口：把 §${e.section} 与 ${e.reader} 读完，确认这条声明真会被 tsc 判决面收进去、` +
+          `并由「${ex.test ?? ex.label ?? ex.kind}」敲到；确认之后**手工**把 ` +
+          `${path.relative(ROOT, LEDGER)} 里 \`${e.id}.baseline["${rel}"]\` 改成 ${now}。` +
+          "\n        （这一步**不给 `--update`**：那一支只许降不许升 —— 上涨的意思是" +
+          "「多了一处没人回答过的声明」，让一个旗标替人回答，这条判据就当场作废。）" +
+          "\n        （也别为了让这一步变绿去把基线写小、或把这条声明摘掉 —— 零增量判的就是这两件事。）",
+      );
+    } else if (now < e.baseline[rel]) {
+      report.push(
+        `收紧：${rel} 的声明行从 ${e.baseline[rel]} 降到 ${now}（「${e.name}」）` +
+          ` —— 跑 \`node scripts/gates/check-tsc-diagnostic-executors.cjs --update\` 收紧基线`,
+      );
+    }
+  }
+
+  report.push(
+    `${e.id}\t§${e.section}\t${e.paths.join(" / ")}\t执行者 ${ex.test ?? ex.label ?? ex.kind}`,
+  );
+}
+
+// 与姊妹索引逐行同源核对（读者 / 载体 id 两个维度不能分叉）。
+function crossCheckReaders(entries, carriers, seen) {
+  const byId = new Map(carriers.map((c) => [c.id, c]));
+  for (const e of entries) {
+    if (!e?.id) {
+      continue;
+    }
+    const peer = byId.get(e.id);
+    if (!peer) {
+      problems.push(
+        `「${e?.name ?? e?.id}」在 ${path.relative(ROOT, READERS_LEDGER)} 里没有对应条目 —— ` +
+          "两个索引的 id 必须逐行同源（读者是谁 / 谁会被敲是两个维度，载体是同一个）",
+      );
+      continue;
+    }
+    if (peer.reader !== e.reader) {
+      problems.push(
+        `「${e.id}」的读者在两处不一致：本台账 \`${e.reader}\`、` +
+          `姊妹索引 \`${peer.reader}\` —— 同源核对拦的就是这一处漂移`,
+      );
+    }
+  }
+  for (const c of carriers) {
+    if (c?.id && !seen.has(c.id)) {
+      /* 姊妹索引里多出来的条目**不判红**：那份索引覆盖面更宽（条件性 skip /
+       * 环境归属 / 并发隔离…），本台账只收「类型层声明」这一类。反过来缺了才红 —— 少一条
+       * 就是「这个载体在本判据的判决面外」。 */
+      report.push(`（姊妹索引另有条目 ${c.id}，不在本台账的判决面内）`);
+    }
+  }
+}
+
 /* ── ①②③ 主流程 ────────────────────────────────────────────── */
 
 const { entries } = readLedger();
@@ -240,99 +362,7 @@ if (entries) {
   const seen = new Set();
 
   for (const e of entries) {
-    const id = e?.id ?? "(缺 id)";
-    if (
-      !e?.id ||
-      !e?.name ||
-      !Array.isArray(e?.paths) ||
-      !e?.reader ||
-      !e?.executor ||
-      !e?.section
-    ) {
-      problems.push(
-        `台账条目 ${id} 字段不全（需要 id / name / paths / reader / executor / section）`,
-      );
-      continue;
-    }
-    if (seen.has(e.id)) {
-      problems.push(`台账里 id 重复：${e.id}`);
-    }
-    seen.add(e.id);
-
-    /* ③ 声明的落点仍然存在，且仍然真的有声明行 ——
-     * 只判「文件在不在」会让「同一个文件里那些 JSDoc 被删光了」这一格静默通过。 */
-    for (const rel of e.paths) {
-      const n = counts.get(rel);
-      if (n === undefined) {
-        problems.push(
-          `「${e.name}」登记的文件 ${rel} 上**扫不到任何声明行**（不在 / 被改名 / 声明被删光）—— ` +
-            "台账是负债不是赦免名单，落点没了就要把那一条删掉或改指别处",
-        );
-        continue;
-      }
-      for (const marker of e.markers ?? []) {
-        const full = path.join(ROOT, rel);
-        if (!fs.existsSync(full)) {
-          continue;
-        }
-        if (!fs.readFileSync(full, "utf8").includes(marker)) {
-          problems.push(
-            `「${e.name}」登记的关键词 \`${marker}\` 在 ${rel} 里已经找不到了 —— ` +
-              "登记项与事实脱钩之后，这条目只会让人以为有人在守",
-          );
-        }
-      }
-    }
-
-    /* ② 执行者在场：与 §13.5.12 同源的口径 —— `fixed-test` 必须在 C 组固定清单里，
-     * 否则它只在「碰到它时」才跑，那不是执行者。 */
-    const ex = e.executor;
-    if (ex.kind !== "fixed-test" && ex.kind !== "hook-step") {
-      problems.push(`「${e.name}」的 executor.kind 只能是 fixed-test / hook-step`);
-    }
-
-    /* **零增量**：新写一处声明就必须同批登记台账。
-     * 这一条是「未登记的声明不许新增」的机器形态 —— 它把「我该登记什么」这句话
-     * 从一句提醒变成了当场要回答的问题（§11.23 的立案理由逐字同款）。 */
-    for (const rel of e.paths) {
-      if (!e.baseline || typeof e.baseline[rel] !== "number") {
-        problems.push(
-          `「${e.name}」缺少 ${rel} 的基线（baseline[rel]）—— 没有基线就判不出「有没有新增」，` +
-            "零增量那一档会静默失效",
-        );
-        continue;
-      }
-      const now = counts.get(rel) ?? 0;
-      if (UPDATE) {
-        if (now > e.baseline[rel]) {
-          bloated.push(`${e.id}.baseline["${rel}"]：${e.baseline[rel]} → ${now}`);
-        } else {
-          e.baseline[rel] = now;
-        }
-        continue;
-      }
-      if (now > e.baseline[rel]) {
-        problems.push(
-          `声明新增：${rel} 的声明行从 ${e.baseline[rel]} 涨到 ${now}（「${e.name}」）—— ` +
-            "新写一处 JSDoc / 类型注解，就要回答「它由谁执行、谁来敲」。" +
-            `\n        出口：把 §${e.section} 与 ${e.reader} 读完，确认这条声明真会被 tsc 判决面收进去、` +
-            `并由「${ex.test ?? ex.label ?? ex.kind}」敲到；确认之后**手工**把 ` +
-            `${path.relative(ROOT, LEDGER)} 里 \`${e.id}.baseline["${rel}"]\` 改成 ${now}。` +
-            "\n        （这一步**不给 `--update`**：那一支只许降不许升 —— 上涨的意思是" +
-            "「多了一处没人回答过的声明」，让一个旗标替人回答，这条判据就当场作废。）" +
-            "\n        （也别为了让这一步变绿去把基线写小、或把这条声明摘掉 —— 零增量判的就是这两件事。）",
-        );
-      } else if (now < e.baseline[rel]) {
-        report.push(
-          `收紧：${rel} 的声明行从 ${e.baseline[rel]} 降到 ${now}（「${e.name}」）` +
-            ` —— 跑 \`node scripts/gates/check-tsc-diagnostic-executors.cjs --update\` 收紧基线`,
-        );
-      }
-    }
-
-    report.push(
-      `${e.id}\t§${e.section}\t${e.paths.join(" / ")}\t执行者 ${ex.test ?? ex.label ?? ex.kind}`,
-    );
+    checkLedgerEntry(e, counts, seen);
   }
 
   /* ①′ 条目声称的**核验面**必须在它自己的执行者里逐字存在（#1623）。
@@ -407,34 +437,7 @@ if (entries) {
     }
     const carriers = readers?.carriers;
     if (Array.isArray(carriers)) {
-      const byId = new Map(carriers.map((c) => [c.id, c]));
-      for (const e of entries) {
-        if (!e?.id) {
-          continue;
-        }
-        const peer = byId.get(e.id);
-        if (!peer) {
-          problems.push(
-            `「${e?.name ?? e?.id}」在 ${path.relative(ROOT, READERS_LEDGER)} 里没有对应条目 —— ` +
-              "两个索引的 id 必须逐行同源（读者是谁 / 谁会被敲是两个维度，载体是同一个）",
-          );
-          continue;
-        }
-        if (peer.reader !== e.reader) {
-          problems.push(
-            `「${e.id}」的读者在两处不一致：本台账 \`${e.reader}\`、` +
-              `姊妹索引 \`${peer.reader}\` —— 同源核对拦的就是这一处漂移`,
-          );
-        }
-      }
-      for (const c of carriers) {
-        if (c?.id && !seen.has(c.id)) {
-          /* 姊妹索引里多出来的条目**不判红**：那份索引覆盖面更宽（条件性 skip /
-           * 环境归属 / 并发隔离…），本台账只收「类型层声明」这一类。反过来缺了才红 —— 少一条
-           * 就是「这个载体在本判据的判决面外」。 */
-          report.push(`（姊妹索引另有条目 ${c.id}，不在本台账的判决面内）`);
-        }
-      }
+      crossCheckReaders(entries, carriers, seen);
     } else {
       problems.push("姊妹索引里 `carriers` 不是数组（同源核对没有比对对象）");
     }

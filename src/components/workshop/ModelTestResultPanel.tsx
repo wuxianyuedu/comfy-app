@@ -248,6 +248,7 @@ function ResultCard({ c }: { c: ResultCardController }) {
           <dd className="break-all">{latestResponse.endpoint}</dd>
           <dt className="text-ink-muted">耗时</dt>
           <dd className="tabular-nums">
+            {/* oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据 */}
             {latestResponse.durationMs === undefined
               ? displayValue(latestResponse.durationMs)
               : `${String(latestResponse.durationMs)} ms`}

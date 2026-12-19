@@ -113,19 +113,23 @@ export function parseArgs(argv, env = process.env) {
     }
     const key = arg.slice(2);
     const value = argv[i + 1];
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     if (value === undefined || value.startsWith("--")) {
       throw new Error(`参数 ${key} 缺值`);
     }
     parsed[key] = value;
     i += 1;
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
   const preset = String(parsed.preset ?? "").trim();
   if (!preset) {
     throw new Error(
       "缺 --preset（daily / build / e2e / unit / package，见 ci-ga-trigger-map.mjs）",
     );
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
   const budget = Number(parsed.waitBudgetSeconds ?? DEFAULT_WAIT_BUDGET_SECONDS);
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
   const interval = Number(parsed.pollIntervalSeconds ?? DEFAULT_POLL_INTERVAL_SECONDS);
   if (!Number.isFinite(budget) || budget <= 0) {
     throw new Error(`--waitBudgetSeconds 不是正数：${String(parsed.waitBudgetSeconds)}`);
@@ -135,8 +139,11 @@ export function parseArgs(argv, env = process.env) {
   }
   return {
     preset,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
     sha: String(parsed.sha ?? env.CNB_COMMIT ?? "").trim(),
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
     ref: String(parsed.ref ?? "master").trim(),
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
     repo: String(parsed.repo ?? env.GITHUB_MIRROR_REPO ?? DEFAULT_MIRROR_REPO).trim(),
     waitBudgetSeconds: budget,
     pollIntervalSeconds: interval,

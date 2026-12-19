@@ -103,6 +103,7 @@ test.describe("锚定浮层让出窗口标题行 @critical", () => {
           titleBarBottom: t.bottom,
           hitInsidePopup: hit ? popup === hit || popup.contains(hit) : false,
           hitIsTitleBar: hit ? titleBar!.contains(hit) : false,
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
           text: popup.textContent ?? "",
         };
       });
@@ -182,6 +183,7 @@ test.describe("锚定浮层让出窗口标题行 @critical", () => {
         titleBarBottom: t.bottom,
         hitInsidePopup: hit ? popup === hit || popup.contains(hit) : false,
         hitIsTitleBar: hit ? titleBar.contains(hit) : false,
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         text: popup.textContent ?? "",
       };
     });

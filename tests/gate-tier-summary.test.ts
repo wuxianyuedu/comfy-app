@@ -19,6 +19,7 @@ function run(...flags: Array<string>) {
     encoding: "utf8",
     cwd: ROOT,
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return { out: got.stdout ?? "", code: got.status };
 }
 

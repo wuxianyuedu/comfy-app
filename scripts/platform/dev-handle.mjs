@@ -95,6 +95,7 @@ function mainCheckoutRoot(root) {
     /** @param {string[]} args */
     const rev = (args) => {
       const got = runGateStep("git", args, { cwd, timeoutMs: 30_000, echo: false }); // gitdir 读数
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       return got.status === 0 ? String(got.stdout ?? "").trim() : "";
     };
     const own = rev(["rev-parse", "--git-dir"]);
@@ -150,6 +151,7 @@ function gitName(root) {
       timeoutMs: 30_000,
       echo: false, // 候选读数，回显不得掺进 stdout
     });
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     return got.status === 0 ? String(got.stdout ?? "").trim() : "";
   } catch {
     return "";

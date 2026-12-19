@@ -287,6 +287,7 @@ function scanTree(sf) {
   const propsSink = (node) => {
     if (
       ts.isPropertySignature(node) &&
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
       node.name &&
       PROPS_GATE_RE.test(node.name.getText(sf).replaceAll(/["']/g, ""))
     ) {
@@ -322,6 +323,7 @@ function scanTree(sf) {
   /** 一个调用表达式是不是「某个 fs 可写函数」：命名空间形态 `fs.writeFile` 或解构别名形态。 */
   const fsWriteOf = (call) => {
     const text = call.expression.getText(sf);
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
     if (info.fsNamespace) {
       const prefix = `${info.fsNamespace}.`;
       if (text.startsWith(prefix) && FS_WRITE_NAMES.has(text.slice(prefix.length))) {
@@ -518,7 +520,8 @@ function scanTree(sf) {
         body: node.body,
         node,
         hostBody:
-          ts.isVariableDeclaration(node.parent) && node.parent.parent?.parent
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
+          ts.isVariableDeclaration(node.parent) && node.parent.parent.parent
             ? node.parent.parent.parent
             : node,
       });
@@ -527,6 +530,7 @@ function scanTree(sf) {
     /* D 档：JSX 属性 `onClick={ident}` / `onConfirm={ident}`（也认 `onClick={() => …}`
      * 里直接调一个标识符）。判据只看「挂上去的是不是一个会发请求的标识符」，与
      * `check-click-keyboard` 认 `simpleKeyHandler` 的口径同一类。 */
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
     if (ts.isJsxAttribute(node) && node.name && ts.isIdentifier(node.name)) {
       const attr = node.name.text;
       /* 调用点 = 挂着这个属性的那枚元素 / 组件。D 档只判**动作容器**：
@@ -536,6 +540,7 @@ function scanTree(sf) {
        * `onClick={onExport}` 只是**转发**给子组件，UI/逻辑分离本来就要求视图不持有
        * 动作语义，把它计进来是误报（实测 53 处里 40+ 处属于这一类）。 */
       const attrNode = node.parent;
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
       const opener = attrNode && ts.isJsxAttributes(attrNode) ? attrNode.parent : null;
       const owner = opener && ts.isJsxOpeningElement(opener) ? opener.tagName.getText(sf) : "";
       const actionContainer =

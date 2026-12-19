@@ -73,6 +73,7 @@ export const REMOTE_RELATION = Object.freeze({
  * @returns {string} {@link REMOTE_RELATION} 的取值
  */
 export function classifyRemoteRelation(facts) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const head = String(facts.headSha ?? "").toLowerCase();
   const remote = typeof facts.remoteSha === "string" ? facts.remoteSha.toLowerCase() : null;
   if (remote === null) {

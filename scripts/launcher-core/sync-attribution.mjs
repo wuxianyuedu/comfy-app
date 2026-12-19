@@ -59,6 +59,7 @@ const NEXT_CONFIG_RE = /(?:^|\/)next\.config\.(?:js|ts|mjs|cjs)$/;
 export function parseDiffEntries(output) {
   /** @type {DiffEntry[]} */
   const entries = [];
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   for (const rawLine of String(output ?? "").split("\n")) {
     const line = rawLine.trim();
     if (line === "") {
@@ -67,6 +68,7 @@ export function parseDiffEntries(output) {
     const parts = line.split("\t");
     const rawStatus = parts[0];
     const firstPath = parts[1];
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     if (rawStatus === undefined || firstPath === undefined) {
       continue;
     }
@@ -76,6 +78,7 @@ export function parseDiffEntries(output) {
     }
     if (parts.length >= 3) {
       const newPath = parts[2];
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       if (newPath === undefined) {
         continue;
       }
@@ -110,6 +113,7 @@ export function classifyChanges(entries) {
   let shell = false;
   let other = 0;
 
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   for (const entry of entries ?? []) {
     const { status, path, oldPath } = entry;
     const name = baseName(path);

@@ -108,7 +108,7 @@ describe("RuntimeLogBox", () => {
     expect(labels).toEqual(["09-30 10:01:03", "09-30 10:07:41"]);
 
     const first = (await screen.findAllByRole("option")).find((option) =>
-      option.textContent?.startsWith("09-30 10:01:03"),
+      option.textContent.startsWith("09-30 10:01:03"),
     );
     if (!first) {
       throw new Error("弹层里没有 10:01:03 那一档启动");

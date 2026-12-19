@@ -55,9 +55,11 @@ export async function getWorkshopLLMConfig(): Promise<WorkshopLLMConfig> {
       if (row.apiKey !== null && row.apiKey !== "") {
         cfg.apiKey = decryptLlmKey(row.apiKey);
       }
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       if (row.temperature !== null && row.temperature !== undefined) {
         cfg.temperature = row.temperature;
       }
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       if (row.maxTokens !== null && row.maxTokens !== undefined) {
         cfg.maxTokens = row.maxTokens;
       }
@@ -103,6 +105,7 @@ function readUpstreamUsage(
   root: Record<string, unknown> | null | undefined,
 ): WorkshopLLMUsage | null {
   const usage = asRecord(root?.usage);
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   if (usage === undefined || usage === null) {
     return null;
   }

@@ -98,6 +98,7 @@ export function WorkflowLibraryDetailView({
     if (workflow === null) {
       return;
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const mode = activeMode ?? workflow.defaultMode ?? workflow.taskType ?? "";
     requestModelTestOpen(workflow.id, mode);
   }, [workflow, activeMode]);

@@ -186,6 +186,7 @@ export function seedFromWorkflowRow(row: OfficializableWorkflowRow): BuiltinWork
     defaultMode: row.defaultMode,
     rawJson: row.rawJson,
     paramMap: parseWorkflowParamMap(row.paramMap) ?? {},
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     workflowIO: parseWorkflowIOMap(row.workflowIO) ?? {},
     positions: row.positions ?? null,
     hasRaw: row.hasRaw === true,

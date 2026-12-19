@@ -34,6 +34,7 @@ function run(script: string, args: Array<string> = [], cwd = REPO_ROOT) {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return { code: r.status ?? 1, output: `${r.stdout ?? ""}${r.stderr ?? ""}` };
 }
 
@@ -232,6 +233,7 @@ function probeRepo(): {
       });
       return {
         code: r.status ?? 1,
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         output: `${r.stdout ?? ""}${r.stderr ?? ""}`,
       };
     },

@@ -53,6 +53,7 @@ describe("LLM 设置的提供方 / 模型清单 chip（ISSUE #1925）", () => {
     expect(screen.getByRole("radiogroup", { name: "提供方" })).toBeTruthy();
     const providerChips = screen
       .getAllByRole("radio")
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       .filter((c) => /Ollama|OpenAI/.test(c.textContent ?? ""));
     expect(providerChips).toHaveLength(2);
     expect(providerChips.map((c) => c.getAttribute("aria-checked"))).toEqual(["true", "false"]);

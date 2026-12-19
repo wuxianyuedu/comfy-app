@@ -80,6 +80,19 @@ export function workflowFileUrl(repo, ref) {
   return `https://api.github.com/repos/${repo}/contents/.github/workflows/pr-gate.yml?ref=${encodeURIComponent(ref)}`;
 }
 
+/** 把单行 `branches: [a, b]` 的内联写法拆成分支名（去引号 / 空白，空项丢掉）。
+ *
+ * @param {string} inline 形如 `[main, "release/1.0"]`
+ * @returns {Array<string>} 分支名
+ */
+function inlineBranchNames(inline) {
+  return inline
+    .slice(1, -1)
+    .split(",")
+    .map((item) => item.trim().replaceAll(/^["']|["']$/gu, ""))
+    .filter((branch) => branch !== "");
+}
+
 /**
  * 从 `pr-gate.yml` 正文里读 `repository_dispatch` 下的 `branches:` 过滤。
  *
@@ -115,12 +128,7 @@ export function dispatchBranchFilter(text) {
       if (head) {
         const inline = (head.groups?.inline ?? "").trim();
         if (inline.startsWith("[") && inline.endsWith("]")) {
-          for (const item of inline.slice(1, -1).split(",")) {
-            const branch = item.trim().replaceAll(/^["']|["']$/gu, "");
-            if (branch !== "") {
-              branches.push(branch);
-            }
-          }
+          branches.push(...inlineBranchNames(inline));
           inBranches = true;
           branchesIndent = indent;
         } else {

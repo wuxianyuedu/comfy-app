@@ -125,6 +125,7 @@ const LABEL_DESCRIPTIONS = /** @type {Record<string, string>} */ ({
 async function runActions(ctx, actions, index, io) {
   const { at, ledger, log } = io;
   const action = actions[index];
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
   if (!action) {
     return;
   }
@@ -221,6 +222,7 @@ async function runActions(ctx, actions, index, io) {
 async function runDailyReadings(ctx, readings, index, io) {
   const { ledger } = io;
   const reading = readings[index];
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
   if (!reading) {
     return;
   }

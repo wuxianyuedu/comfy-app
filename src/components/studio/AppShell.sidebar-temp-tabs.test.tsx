@@ -138,6 +138,7 @@ function tempGroup(): HTMLElement {
  */
 function tempButton(name: string): HTMLElement {
   const btn = [...tempGroup().querySelectorAll("button")].find((candidate) =>
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     (candidate.getAttribute("aria-label") ?? candidate.textContent ?? "").includes(name),
   );
   if (!(btn instanceof HTMLElement)) {
@@ -152,6 +153,7 @@ describe("侧栏「临时页签」组（ISSUE #4770 / #4798）", () => {
       activeViewKey: tabKey("workshop", "p1"),
       tabs: tabsOf(["home", null], ["settings", null], ["workshop", "p1"]),
     });
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const names = [...tempGroup().querySelectorAll("button")].map((btn) => btn.textContent ?? "");
     expect(names.some((name) => name.includes("设置"))).toBe(true);
     expect(names.some((name) => name.includes("工坊·雾中来信"))).toBe(false);
@@ -221,6 +223,7 @@ describe("侧栏「临时页签」组（ISSUE #4770 / #4798）", () => {
       tabs: tabsOf(["home", null], ["settings", null]),
     });
     /* 组里照常列瞬时页（设置），但不列 ComfyUI 那一枚 iframe 页签。 */
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const names = [...tempGroup().querySelectorAll("button")].map((btn) => btn.textContent ?? "");
     expect(names.some((name) => name.includes("设置"))).toBe(true);
     expect(names.some((name) => name.includes("ComfyUI"))).toBe(false);

@@ -2265,6 +2265,24 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 - 清账：`max-lines` 1 份、`no-unnecessary-condition` 2 处（命名组捕获的 `?.`，外部正则边界
   缺组时为 undefined，按既有口径留守卫 + 行内理由）。
 
+**清账进度（2026-12-19，B 批：`max-depth` 整件清零，81 处 / 25 份）**：
+
+- 25 份挂账全部清掉（阈值保持 `max: 4`，预设原值）：逐条/逐片段扫描抽 helper（门禁类脚本）、
+  流式读写抽 `readBodyBuffer` / `writeStreamCapped`、PR 冲突诊断抽 `diagnosePrConflict`、
+  嵌套 if 压成早退 / 三元 / 条件表达式；判据与文案逐字未改。
+- 挂账名单删掉 `max-depth.mjs`，`LEDGERED_RULES` 11 → 10，`ZERO_RULES` 补登该规则；
+  执行者台账摘掉模块登记。
+
+**清账进度（2026-12-19，B 批：`typescript/no-unnecessary-condition` 整件清零，1395 处 / 522 份）**：
+
+- 逐处取证沿用既有口径：**只删/改本地类型已证明非空的多余可选链**；
+  `??` 兜底、恒真 / 恒假 / 类型无重叠 / 字面量比较 / `never` 一律保留运行期判据
+  （外部 JSON 缺键、子进程 `spawnSync` 出参在 ENOENT/超时下的 `undefined`、旧存档缺字段、
+  `noUncheckedIndexedAccess` 索引读、测试 DOM 取值、正则分组等），并逐行以
+  `oxlint-disable-line` / `disable-next-line` 写明理由；`reportUnusedDisableDirectives` 零告警。
+- 挂账名单删掉该规则两份数据件（p1 / p2），`LEDGERED_RULES` 12 → 11，`ZERO_RULES` 补登该规则；
+  执行者台账摘掉两条模块登记。
+
 **清账进度（2026-12-19，第五十一刀：拆 `lib/llm/server.ts` 655 → 三份）**：
 
 - `server-config.ts`（367 行）：配置与连接层（守卫 / 默认值 / 远端条目 / 配置读取 / 掩码 / 失败描述）；

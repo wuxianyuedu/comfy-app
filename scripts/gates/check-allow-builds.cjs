@@ -406,6 +406,48 @@ const bearing = [];
  */
 const orphans = [];
 
+/** 扫一个已安装依赖条目：归属过滤 / 去重 / 缺失 allowBuilds 记账（结果写进模块级计数器）。 */
+function scanInstalledEntry(entry, keys, graphIds, seenNames) {
+  scanned += 1;
+  const raw = readForScan(entry.absPath);
+  if (raw === null) {
+    unread += 1;
+    return;
+  }
+  const found = scriptBearingPackage(raw);
+  if (found === "untrusted") {
+    untrusted += 1;
+    untrustedPaths.push(path.relative(ROOT, entry.absPath));
+    return;
+  }
+  if (found === null) {
+    return;
+  }
+  /* 归属先判、去重后判：同名多版本里可能一个在图里、一个是残留 ——
+     先按名字去重会把**在图里**的那一个一起跳掉（`seenNames` 只记名字）。 */
+  const id = `${found.name}@${found.version}`;
+  if (graphIds && !graphIds.has(id)) {
+    orphans.push(id);
+    return;
+  }
+  if (seenNames.has(found.name)) {
+    return;
+  }
+  seenNames.add(found.name);
+  bearing.push(found);
+  if (keys.has(found.name)) {
+    return;
+  }
+  problems.push(
+    `「${found.name}@${found.version}」带 ${found.scripts.join(" / ")} 构建脚本，` +
+      `但 pnpm-workspace.yaml 的 allowBuilds 里没有它（AGENTS 硬规则 8）。\n` +
+      `    后果不在这次提交里：下一个人（或另一台检出、另一个容器）跑非交互的\n` +
+      `    \`pnpm install --frozen-lockfile\` 会以 ERR_PNPM_IGNORED_BUILDS exit 1。\n` +
+      `    出路：在 allowBuilds 里显式写 "${found.name}": true（它确实需要被编译 / 下载产物）\n` +
+      `    或 false（不需要，并写一句为什么）—— 两种都算回答过，漏答才是问题。`,
+  );
+}
+
 if (dirExists(WORKSPACE_FILE)) {
   const workspaceText = readForScan(WORKSPACE_FILE);
   if (workspaceText === null) {
@@ -431,44 +473,7 @@ if (dirExists(WORKSPACE_FILE)) {
        * 只是让人多清一次目录（**误红**）。这一格宁可误红也不误绿。 */
       const graphIds = readGraphPackageIds();
       for (const entry of collected.entries) {
-        scanned += 1;
-        const raw = readForScan(entry.absPath);
-        if (raw === null) {
-          unread += 1;
-          continue;
-        }
-        const found = scriptBearingPackage(raw);
-        if (found === "untrusted") {
-          untrusted += 1;
-          untrustedPaths.push(path.relative(ROOT, entry.absPath));
-          continue;
-        }
-        if (found === null) {
-          continue;
-        }
-        /* 归属先判、去重后判：同名多版本里可能一个在图里、一个是残留 ——
-           先按名字去重会把**在图里**的那一个一起跳掉（`seenNames` 只记名字）。 */
-        const id = `${found.name}@${found.version}`;
-        if (graphIds && !graphIds.has(id)) {
-          orphans.push(id);
-          continue;
-        }
-        if (seenNames.has(found.name)) {
-          continue;
-        }
-        seenNames.add(found.name);
-        bearing.push(found);
-        if (keys.has(found.name)) {
-          continue;
-        }
-        problems.push(
-          `「${found.name}@${found.version}」带 ${found.scripts.join(" / ")} 构建脚本，` +
-            `但 pnpm-workspace.yaml 的 allowBuilds 里没有它（AGENTS 硬规则 8）。\n` +
-            `    后果不在这次提交里：下一个人（或另一台检出、另一个容器）跑非交互的\n` +
-            `    \`pnpm install --frozen-lockfile\` 会以 ERR_PNPM_IGNORED_BUILDS exit 1。\n` +
-            `    出路：在 allowBuilds 里显式写 "${found.name}": true（它确实需要被编译 / 下载产物）\n` +
-            `    或 false（不需要，并写一句为什么）—— 两种都算回答过，漏答才是问题。`,
-        );
+        scanInstalledEntry(entry, keys, graphIds, seenNames);
       }
     } else {
       problems.push(

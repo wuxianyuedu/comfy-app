@@ -194,6 +194,7 @@ function runOxlintCli(files, ruleId, root) {
     if (res.error) {
       throw new Error(`oxlint 起不来：${res.error.message}`);
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const text = (res.stdout ?? "").trim();
     let parsed;
     try {

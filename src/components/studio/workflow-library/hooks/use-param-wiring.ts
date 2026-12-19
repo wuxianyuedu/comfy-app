@@ -155,6 +155,7 @@ export function useParamWiring({
    * 记的是**逐键的（送出值, 编辑前值）**而不是整张表，服务端回显才能逐键对账。 */
   const [pending, setPending] = useState<Record<string, PendingWire>>({});
   /* 服务端表按**内容**跟踪：同内容的新引用（父层重算 memo、缓存重读）不算「服务端改了」。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const paramMapSnapshot = useMemo(() => JSON.stringify(paramMap ?? {}), [paramMap]);
   const snapshotRef = useRef(paramMapSnapshot);
   useEffect(() => {
@@ -162,6 +163,7 @@ export function useParamWiring({
       return;
     }
     snapshotRef.current = paramMapSnapshot;
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const server = wireLeaves(paramMap ?? {});
     /* 服务端事实源刷新（「从 JSON 更新」/「同步」会重映射连线并失效详情缓存）后，
      * 逐键判三种情形 —— 整表一清了之做不到这个粒度，而它同时是两类错的来源：
@@ -186,12 +188,14 @@ export function useParamWiring({
     });
   }, [paramMap, paramMapSnapshot]);
   /* 生效映射 = 已落库的那一份叠上本轮本地改动。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const effective = useMemo(() => applyPending(paramMap ?? {}, pending), [paramMap, pending]);
 
   const commit = useCallback(
     (next: Record<string, unknown>) => {
       const from = wireLeaves(effective);
       const to = wireLeaves(next);
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       const server = wireLeaves(paramMap ?? {});
       setPending((prev) => {
         const merged: Record<string, PendingWire> = { ...prev };

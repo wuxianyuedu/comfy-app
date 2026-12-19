@@ -30,6 +30,45 @@ export type ResolvedMedia = {
   mime: string;
 };
 
+/** 流式读响应正文（逐块计数、超限即止并在 finally 里取消上游流）。 */
+async function readBodyBuffer(body: ReadableStream<Uint8Array>): Promise<Buffer> {
+  const reader = body.getReader();
+  const chunks: Array<Uint8Array> = [];
+  let total = 0;
+  try {
+    for (;;) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- 流式读取必须逐块等待，无法并行
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
+      if (!value) {
+        continue;
+      }
+      total += value.byteLength;
+      if (total > MAX_BYTES) {
+        throw new Error("图片超过 24MB 上限");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    /* 超限抛出时取消流（收口在 `cancelBodyReader`）：releaseLock 不停上游；
+     * 正常读完时 cancel 是无操作。 */
+    cancelBodyReader(reader);
+  }
+  return Buffer.concat(chunks, total);
+}
+
+/** 没有流式正文时整段读入；同样守住大小上限。 */
+async function readBodyArrayBuffer(res: Response): Promise<Buffer> {
+  const buffer = Buffer.from(await res.arrayBuffer());
+  if (buffer.byteLength > MAX_BYTES) {
+    throw new Error("图片超过 24MB 上限");
+  }
+  return buffer;
+}
+
 /**
  * 从 data URL、本地生成路径或绝对 http(s) URL 加载图片字节。
  * 源不可用时抛出带可读说明的错误。
@@ -90,38 +129,7 @@ export async function resolveMediaBytes(src: string, _origin: string): Promise<R
         throw new Error("图片超过 24MB 上限");
       }
     }
-    let buffer: Buffer;
-    if (res.body) {
-      const reader = res.body.getReader();
-      const chunks: Array<Uint8Array> = [];
-      let total = 0;
-      try {
-        for (;;) {
-          // oxlint-disable-next-line eslint/no-await-in-loop -- 流式读取必须逐块等待，无法并行
-          const { done, value } = await reader.read();
-          if (done) {
-            break;
-          }
-          if (value) {
-            total += value.byteLength;
-            if (total > MAX_BYTES) {
-              throw new Error("图片超过 24MB 上限");
-            }
-            chunks.push(value);
-          }
-        }
-      } finally {
-        /* 超限抛出时取消流（收口在 `cancelBodyReader`，ISSUE #4796）：releaseLock
-         * 不停上游（ISSUE #4218）；正常读完时 cancel 是无操作。 */
-        cancelBodyReader(reader);
-      }
-      buffer = Buffer.concat(chunks, total);
-    } else {
-      buffer = Buffer.from(await res.arrayBuffer());
-      if (buffer.byteLength > MAX_BYTES) {
-        throw new Error("图片超过 24MB 上限");
-      }
-    }
+    const buffer = res.body ? await readBodyBuffer(res.body) : await readBodyArrayBuffer(res);
     const mime = res.headers.get("content-type")?.split(";")[0] ?? undefined;
     return {
       buffer,

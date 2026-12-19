@@ -95,6 +95,7 @@ export function buildReferenceLoaderPlan(args: {
     portById.set(ioKey, { name: raw.name, nodeId: runtimeNodeId(raw) });
   }
   filenames.forEach((filename, slot) => {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     if (filename === undefined || filename === "") {
       return;
     }

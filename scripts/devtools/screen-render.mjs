@@ -59,7 +59,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
-
 import { resolveAppPort, resolveRepoRoot } from "../app-port.mjs";
 import { checkBrowserReady, describeBrowserMissing } from "../../e2e/support/preflight-browser.mjs";
 import { buildInventory } from "../gates/screen-inventory.cjs";
@@ -248,7 +247,6 @@ export function parseArgs(argv) {
     width: intOr(get("--width"), DEFAULT_WIDTH),
   };
 }
-
 /** 帮助文本。 */
 export function usage() {
   return [
@@ -618,6 +616,62 @@ function noteFailure(byId, plan, theme, reason, full) {
 }
 
 /**
+ * 在某状态的浏览器页上跑一屏：开屏 → 失败记账或探针读数 → 合并进 byId。
+ * 声明上到不了的屏直接跳过（调用方已落 unreachable 读数）。
+ *
+ * @param {{
+ *   page: Page,
+ *   plan: Plan,
+ *   state: ReturnType<typeof buildStates>[number],
+ *   args: ReturnType<typeof parseArgs>,
+ *   env: { onSeed?: (name: string) => void, origin: string, root: string },
+ *   byId: Map<string, Reading>,
+ * }} p 上下文
+ */
+async function probePlanForState({ page, plan, state, args, env, byId }) {
+  if (plan.unreachable !== null) {
+    return;
+  }
+  const full = state.full;
+  try {
+    const opened = await openScreen(page, env.origin, plan, args.settleMs, {
+      seed: args.seedEmptyProject,
+    });
+    if (opened.ok && opened.seeded !== undefined) {
+      env.onSeed?.(opened.seeded);
+    }
+    if (!opened.ok) {
+      noteFailure(byId, plan, state.label, opened.reason, full);
+      return;
+    }
+    const reading = await probeScreen(page, plan, {
+      forcedColors: state.forcedColors,
+      full,
+      maxTabs: args.maxTabs,
+      reducedMotion: state.reducedMotion,
+      root: env.root,
+      shots: args.shots,
+      state: state.label,
+      theme: state.theme,
+    });
+    const existing = byId.get(plan.id);
+    if (existing) {
+      mergeInto(existing, reading);
+    } else {
+      byId.set(plan.id, { ...reading, id: plan.id, kind: plan.kind, label: plan.label });
+    }
+  } catch (error) {
+    noteFailure(
+      byId,
+      plan,
+      state.label,
+      error instanceof Error ? (error.message.split("\n")[0] ?? "") : String(error),
+      full,
+    );
+  }
+}
+
+/**
  * 逐状态、逐屏跑。声明的「运行期到不了」不进浏览器，直接落一条带原因的读数。
  *
  * 一个状态开一个浏览器上下文（页内助手随 `addInitScript` 进每一个新文档 —— `goto` 会换文档，
@@ -663,48 +717,8 @@ async function runAll(browser, plans, env, args) {
       // oxlint-disable-next-line no-await-in-loop -- 同上
       const page = await context.newPage();
       for (const plan of plans) {
-        if (plan.unreachable !== null) {
-          continue;
-        }
-        const full = state.full;
-        try {
-          // oxlint-disable-next-line no-await-in-loop -- 逐屏串行：后一屏要复用前一屏已编译好的路由
-          const opened = await openScreen(page, env.origin, plan, args.settleMs, {
-            seed: args.seedEmptyProject,
-          });
-          if (opened.ok && opened.seeded !== undefined) {
-            env.onSeed?.(opened.seeded);
-          }
-          if (!opened.ok) {
-            noteFailure(byId, plan, state.label, opened.reason, full);
-            continue;
-          }
-          // oxlint-disable-next-line no-await-in-loop -- 同上
-          const reading = await probeScreen(page, plan, {
-            forcedColors: state.forcedColors,
-            full,
-            maxTabs: args.maxTabs,
-            reducedMotion: state.reducedMotion,
-            root: env.root,
-            shots: args.shots,
-            state: state.label,
-            theme: state.theme,
-          });
-          const existing = byId.get(plan.id);
-          if (existing) {
-            mergeInto(existing, reading);
-          } else {
-            byId.set(plan.id, { ...reading, id: plan.id, kind: plan.kind, label: plan.label });
-          }
-        } catch (error) {
-          noteFailure(
-            byId,
-            plan,
-            state.label,
-            error instanceof Error ? (error.message.split("\n")[0] ?? "") : String(error),
-            full,
-          );
-        }
+        // oxlint-disable-next-line no-await-in-loop -- 逐屏串行：后一屏要复用前一屏已编译好的路由
+        await probePlanForState({ page, plan, state, args, env, byId });
       }
     } finally {
       // oxlint-disable-next-line no-await-in-loop -- 同上

@@ -100,6 +100,7 @@ function variantsAccessBase(node, cvaNames) {
   }
   if (
     ts.isElementAccessExpression(node) &&
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     node.argumentExpression !== undefined &&
     ts.isStringLiteral(node.argumentExpression) &&
     node.argumentExpression.text === "variants" &&
@@ -258,6 +259,27 @@ function unquote(text) {
   return text.replaceAll(/^["']|["']$/g, "");
 }
 
+/** 一个 variants 轴初始化对象里的档名列表（非对象字面量返回空表）。
+ *
+ * @param {ts.Expression} initializer 轴的初始化表达式
+ * @param {ts.SourceFile} source 源文件
+ * @returns {string[]} 档名
+ */
+function variantKeysOf(initializer, source) {
+  /** @type {string[]} */
+  const keys = [];
+  if (!ts.isObjectLiteralExpression(initializer)) {
+    return keys;
+  }
+  for (const key of initializer.properties) {
+    if (key.name === undefined) {
+      continue;
+    }
+    keys.push(unquote(key.name.getText(source)));
+  }
+  return keys;
+}
+
 /**
  * 文件里**每一处** `cva()` 的变体表：`<绑定名> → { 轴 → [档名] }`。
  *
@@ -291,6 +313,7 @@ export function cvaVariantTables(source) {
     /* 绑定名：`const X = cva(…)` 取 X；否则退回「cva 的起始行」当键。 */
     const parent = node.parent;
     const binding =
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       parent !== undefined && ts.isVariableDeclaration(parent) && ts.isIdentifier(parent.name)
         ? parent.name.text
         : `#${String(source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1)}`;
@@ -313,16 +336,7 @@ export function cvaVariantTables(source) {
             continue;
           }
           const name = unquote(axis.name.getText(source));
-          /** @type {string[]} */
-          const keys = [];
-          if (ts.isObjectLiteralExpression(axis.initializer)) {
-            for (const key of axis.initializer.properties) {
-              if (key.name === undefined) {
-                continue;
-              }
-              keys.push(unquote(key.name.getText(source)));
-            }
-          }
+          const keys = variantKeysOf(axis.initializer, source);
           const prev = axes.get(name);
           axes.set(name, prev === undefined ? keys : [...prev, ...keys]);
         }

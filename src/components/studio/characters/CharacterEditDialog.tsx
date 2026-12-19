@@ -110,6 +110,7 @@ export function CharacterEditDialog({
       pending={pending}
       submitDisabled={submitDisabled}
       submitLabel={metaStep ? "下一步：填写档案" : editing ? "保存修改" : "创建角色"}
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       title={editing ? `编辑角色「${initial?.name ?? ""}」` : "新建角色"}
       width="max-w-xl"
     >

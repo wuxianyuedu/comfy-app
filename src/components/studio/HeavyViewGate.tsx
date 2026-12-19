@@ -35,6 +35,7 @@ import { useInterval } from "~/components/ui/use-interval";
 function pathOf(root: HTMLElement, el: HTMLElement): string | null {
   const parts: Array<string> = [];
   let node: HTMLElement | null = el;
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   while (node !== null && node !== root) {
     /* 显式标注：parent 的类型经 `node = parent` 与自身初始化成环，靠推断会塌成 any。 */
     const parent: HTMLElement | null = node.parentElement;

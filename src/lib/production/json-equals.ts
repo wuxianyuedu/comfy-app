@@ -17,6 +17,7 @@ function canonicalJson(value: unknown): string {
   }
   /* 顶层 `undefined` 与 `null` 的旧口径一致（原实现 `?? "null"` 兜底），对象内的
    *  undefined 走上面的缺键过滤 —— 两种语义分开，不能合成一个。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return JSON.stringify(value) ?? "null";
 }
 

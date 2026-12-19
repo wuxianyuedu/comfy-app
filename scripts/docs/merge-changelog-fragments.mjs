@@ -229,6 +229,7 @@ function mergeInto(changelogText, fragments, version, anchorRev) {
    * 于是 `target` 不再带着 `undefined` 走到后面四处（那五格红就是这么来的）。
    * 抛出条件与原句逐字等价（`pending.length === 0` ⇔ 这里取不到第一个）。 */
   const [firstPending, ...restPending] = pendingSections(lines);
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
   if (!firstPending) {
     throw new Error(
       "CHANGELOG.md 里找不到待发段落(既没有 `## [Unreleased]`、也没有未发布的 `[x.y.z]`)",

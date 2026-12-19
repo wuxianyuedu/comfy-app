@@ -85,6 +85,7 @@ function run(cmd, args) {
    * `spawnSync` 不迁 `runGateStep`**：本文件头那条硬约束 —— 流水线第一步不许
    * import 任何仓库内模块（launcher-core 会拖进 src/lib 的 TS 模块图）。 */
   const r = spawnSync(cmd, args, { encoding: "utf8", windowsHide: true, timeout: 600_000 });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const out = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim();
   return { ok: r.status === 0 && !r.error, out };
 }
@@ -260,6 +261,7 @@ export function currentAccount() {
     // 预算（#4679）：单条 PowerShell 查询，30s 挂死兜底（同上：不迁 runGateStep）。
     { encoding: "utf8", windowsHide: true, timeout: 30_000 },
   );
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return (r.stdout ?? "").trim() || "(取不到)";
 }
 
@@ -695,6 +697,7 @@ function installPythonPosix({ run: runCmd, platform }) {
  */
 function firstLine(text) {
   return (
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     String(text ?? "")
       .split("\n")
       .map((l) => l.trim())

@@ -34,15 +34,19 @@ export function storyboardExportRows(shots: ReadonlyArray<Shot>): Array<Storyboa
     actionBeat: shot.actionBeat,
     cameraFocalLength: shot.cameraFocalLength,
     characterIds: Array.isArray(shot.characterIds) ? shot.characterIds : [],
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     description: shot.description ?? "",
     dialogueTiming: shot.dialogueTiming,
     id: shot.id,
     index: shot.index,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     negativePrompt: shot.negativePrompt ?? "",
     notes: shot.notes,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     sceneHeading: shot.sceneHeading ?? "",
     shotType: shot.shotType,
     soundMood: shot.soundMood,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     prompt: shot.prompt ?? "",
   }));
 }

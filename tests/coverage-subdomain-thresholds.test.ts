@@ -49,6 +49,7 @@ function isGateModule(value: unknown): value is GateModule {
    * 与 `tests/coverage-targets-exist.test.ts` 的 `isFormatModule` 同形。 */
   return (
     typeof value === "object" &&
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     value !== null &&
     "evaluateSubdomains" in value &&
     typeof value.evaluateSubdomains === "function"

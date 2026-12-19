@@ -167,6 +167,7 @@ export function useRelatedEdgesHighlight(
           },
         };
       });
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
       return changed ? next : currentEdges;
     });
 
@@ -191,8 +192,10 @@ export function useRelatedEdgesHighlight(
           bucket.related.forEach((handle) => (nextTable[handle] = "related"));
         }
         const data: Record<string, unknown> | undefined = node.data;
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
         const previousTable = data?.[NODE_PORT_FOCUS_DATA_KEY];
         /* 没有端口标记且本来就没有字段 → 原样返回，不制造无意义的新对象。 */
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
         const previousActive = data?.[NODE_PORT_FOCUS_ACTIVE_KEY] === true;
         const activeUpToDate = focusActive ? previousActive : !previousActive;
         /* 没有端口标记、开关也对上 → 原样返回，不制造无意义的新对象。 */
@@ -209,6 +212,7 @@ export function useRelatedEdgesHighlight(
         if (Object.keys(nextTable).length === 0) {
           /* 无关节点：没有选中项时什么都不留（节点回到未标记的初始形态）。 */
           if (!focusActive) {
+            // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
             if (!data) {
               return node;
             }
@@ -228,6 +232,7 @@ export function useRelatedEdgesHighlight(
           },
         };
       });
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
       return changed ? next : currentNodes;
     });
   }, [resolveNodeIdOption, setEdges, setNodes, store]);

@@ -67,6 +67,7 @@ export function parseArgs(argv) {
           intervalMs,
           timeoutMs,
           json,
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
           error: `\`${flag}\` 要一个正数（秒），收到：${raw ?? "(缺值)"}`,
         };
       }
@@ -117,6 +118,7 @@ export async function waitForShip(io = {}) {
       if (waitedStartedAt !== r.startedAt) {
         waitedStartedAt = r.startedAt;
         log(
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
           `[wait-for-ship] 等的是这一跑：startedAt=${r.startedAt} · pid=${r.pid ?? "?"} · 已走到 ${r.stages.length} 格`,
         );
         seenStages = r.stages.length;
@@ -189,6 +191,7 @@ export async function main(io = {}) {
   return code;
 }
 
+// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
   main().then((code) => {
     process.exit(code);

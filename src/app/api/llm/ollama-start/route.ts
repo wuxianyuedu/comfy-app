@@ -156,6 +156,7 @@ async function spawnOllamaServe(
       windowsHide: true,
       mode: "keepAlive",
     });
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型已收窄为单一分支，保留字面量比较
     if (launched.child === undefined || launched.error !== undefined) {
       const msg = launched.error;
       const hint =

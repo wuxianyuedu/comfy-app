@@ -173,6 +173,7 @@ test.describe("队列与运行屏 @critical", () => {
        每行前面那个「第 N 位」是用户据以估算的读数，与行的位置必须一致。 */
     const rows = await waitingSection(page)
       .locator("li")
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       .evaluateAll((nodes) => nodes.map((n) => n.textContent ?? ""));
     expect(rows.map((t) => /第 (?<count>\d+) 位/.exec(t)?.groups?.count ?? "?").join(",")).toBe(
       "1,2,3",

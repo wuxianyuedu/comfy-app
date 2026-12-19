@@ -18,6 +18,7 @@ describe("compareText", () => {
      * （大写 Z 的码位 90 < 小写 a 的 97）。这一条钉住的正是那条账：
      * 两种判据混用会让同一份列表在不同面板顺序相反。 */
     expect(compareText("apple", "Zebra")).toBeLessThan(0);
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型已收窄为单一分支，保留字面量比较
     expect("Zebra" < "apple").toBe(true);
   });
 });

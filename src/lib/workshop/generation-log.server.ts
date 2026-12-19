@@ -26,6 +26,27 @@ import {
 
 const log = createLogger("workshop:logs");
 
+/** 解析单行 JSONL；坏行 / 非对象 / 非本环节一律返回 null（坏行跳过，不影响其余日志）。 */
+function parseGenerationLogLine(
+  trimmed: string,
+  stage: GenerationLogStage,
+): GenerationLogEntry | null {
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    if (!isRecord(parsed)) {
+      return null;
+    }
+    const raw = parsed;
+    // 行内 stage 由 append 写入；不匹配的环节直接跳过
+    if (raw.stage !== stage) {
+      return null;
+    }
+    return normalizeGenerationLogEntry(raw);
+  } catch {
+    return null;
+  }
+}
+
 /** 追加一批执行日志（调用方已按环节分组）；失败仅 warn，不抛出。 */
 export async function appendGenerationLogs(
   stage: GenerationLogStage,
@@ -82,22 +103,9 @@ export async function readGenerationLogs(
         if (!trimmed) {
           continue;
         }
-        try {
-          const parsed: unknown = JSON.parse(trimmed);
-          if (!isRecord(parsed)) {
-            continue;
-          }
-          const raw = parsed;
-          // 行内 stage 由 append 写入；不匹配的环节直接跳过
-          if (raw.stage !== stage) {
-            continue;
-          }
-          const entry = normalizeGenerationLogEntry(raw);
-          if (entry) {
-            collected.push(entry);
-          }
-        } catch {
-          // 坏行跳过，不影响其余日志
+        const entry = parseGenerationLogLine(trimmed, stage);
+        if (entry) {
+          collected.push(entry);
         }
       }
       if (collected.length >= capped) {

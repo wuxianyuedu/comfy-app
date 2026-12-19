@@ -502,7 +502,7 @@ export function findRunningProcessesByImage(imageName, io = {}) {
   } catch {
     return [];
   }
-  if (res?.status !== 0 || !res?.stdout) {
+  if (res.status !== 0 || !res.stdout) {
     return [];
   }
   /** @type {Array<{name: string, pid: number}>} */
@@ -530,7 +530,8 @@ export function findRunningProcessesByImage(imageName, io = {}) {
  * @returns {string}
  */
 export function describeRenameFailure(err, outAbs, io = {}) {
-  const tag = err?.code ? `（${err.code}）` : "";
+  const tag = err.code ? `（${err.code}）` : "";
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const lines = [`无法把下载的壳落位到 ${outAbs}${tag}：${err?.message ?? "未知错误"}。`];
   const running = findRunningProcessesByImage(path.basename(outAbs), io);
   if (running.length > 0) {
@@ -654,7 +655,9 @@ export function ensureRootShortcut(opts) {
     { cwd: opts.root, encoding: "utf8", stdio: "pipe" },
   );
   if (res.status !== 0) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const stderr = String(res.stderr ?? "").trim();
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const stdout = String(res.stdout ?? "").trim();
     const err = stderr === "" ? stdout : stderr;
     return {
@@ -694,6 +697,7 @@ export async function main(io = {}) {
    * 「这些文件缺省一个都不存在」—— 人需要一个入口去建它，而不是自己去猜目录。 */
   if (args.configOnly) {
     const target = args.config || configPaths[0] || "";
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const written = (args.token ?? "").trim();
     if (!written) {
       process.stderr.write(

@@ -29,6 +29,7 @@ export async function copyText(text: string): Promise<boolean> {
     return false;
   }
   try {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
     if (navigator.clipboard) {
       await navigator.clipboard.writeText(text);
       return true;

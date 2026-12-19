@@ -205,6 +205,7 @@ function scheduleFlush(): void {
     );
   }, 2000);
   /* Node 下 unref 掉，不让未决的防抖定时器拖住进程退出。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   _flushTimer.unref?.();
 }
 

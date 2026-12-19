@@ -482,6 +482,7 @@ describe("棘轮的 --update 拒涨（台账 E5 的横切判据）", () => {
             throw new Error("棘轮台账形状不对（缺 rules）");
           }
           expect(
+            // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
             Object.keys(written.rules ?? {}),
             `${row!.script} 的棘轮车道又有成员了（--update 写回了非空 rules）——` +
               `这一条该从 RETIRED_RATCHETS 移回 RATCHETS 并配五步用例`,

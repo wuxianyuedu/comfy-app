@@ -462,6 +462,7 @@ export async function putAsset(io, job) {
       if (!isRetryableFetchFailure(error) || attempt === maxAttempts) {
         break;
       }
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
       const wait = RETRY_BACKOFF_MS[attempt - 1] ?? RETRY_BACKOFF_MS.at(-1) ?? 5000;
       log(
         `[ga-desktop-relay] [${job.assetName}] PUT 第 ${String(attempt)}/${String(maxAttempts)} 次` +

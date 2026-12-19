@@ -35,7 +35,8 @@ export function nodeExecutable() {
  */
 export function interpretRunResult(result, command) {
   const spawnError = result.error
-    ? String(result.error.code ?? result.error.message ?? "unknown")
+    ? // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
+      String(result.error.code ?? result.error.message ?? "unknown")
     : null;
   if (spawnError) {
     return {
@@ -190,6 +191,7 @@ export const POSTINSTALL_FORBIDDEN = [
  * @returns {{ ok: boolean, reason: string }}
  */
 export function checkPostinstall(script) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const text = String(script ?? "").trim();
   if (!text) {
     return { ok: false, reason: "postinstall 为空：钩子接线会被静默跳过" };

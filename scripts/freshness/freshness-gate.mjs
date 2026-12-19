@@ -190,6 +190,7 @@ export function runGate({
     records,
     /* 「这一档的执行者在不在平台侧」是**判决的一部分**，不是话术：调用方要据此把
      * 同一行读成「拦」或「读数」。留空 = 本地仍然是必经之路。 */
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     ciStage: String(track.ciStage ?? "").trim(),
   };
 }
@@ -221,6 +222,7 @@ export function runGate({
  * @returns {Date | null}
  */
 export function dirtySinceToday(track, now = new Date()) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
   if (!track.dirty || track.dirty.length === 0) {
     return null;
   }

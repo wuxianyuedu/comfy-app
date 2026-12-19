@@ -62,5 +62,6 @@ export function parseTaskImageRows(rows: ReadonlyArray<unknown>): Array<TaskGall
 /** 拉取任务的产出图片列表。失败由调用方决定（相册场景是静默降级）。 */
 export async function fetchTaskImages(taskId: string): Promise<Array<TaskGalleryImage>> {
   const task = await vanillaApi.task.detail.query({ id: taskId });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return parseTaskImageRows(task.images ?? []);
 }

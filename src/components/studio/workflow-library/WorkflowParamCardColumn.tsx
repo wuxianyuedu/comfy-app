@@ -217,6 +217,7 @@ export function WorkflowParamCardColumn({
               endpoint={endpoint}
               entryId="reference-image"
               headerBadges={entryBadges(contractStatusById?.["reference-image"])}
+              // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
               hostNodeId={slots[0]?.hostNodeId || slots[0]?.nodeId || ""}
               idLabel="reference-image"
               key="reference-image"

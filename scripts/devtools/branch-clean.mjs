@@ -64,6 +64,7 @@ export function runBranchClean({ run, log, slug, remote = "origin", name, confir
     log("[branch-clean] 取不到仓库 slug ⇒ 无法向平台问 PR，这一格没有结论（不是「可删」）。");
     return CODE.NOT_RUN;
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const targetName = String(name ?? "").trim();
   if (!targetName || targetName === "HEAD" || targetName === "master") {
     log(`[branch-clean] 分支名不可用（「${targetName || "(空)"}」）⇒ 不猜名字、不删别的东西。`);
@@ -87,23 +88,30 @@ export function runBranchClean({ run, log, slug, remote = "origin", name, confir
   const [row] = branchLandingRows([target], fetched.pulls, refs.remoteRefs, refs.current, {
     windowComplete: fetched.windowComplete,
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const current = row?.current === true;
   log(
     `[branch-clean] ${targetName} · sha ${String(target.sha).slice(0, 8)} · PR ${
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       row?.pr ? `#${row.pr}` : "无"
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     } · is_merged=${row?.isMerged === null || row?.isMerged === undefined ? "?" : String(row.isMerged)}` +
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       ` · 远端=${row?.remote ? "在" : "无"}${current ? " · ← 当前检出占着" : ""}`,
   );
   /* 关闭未合并的 PR（#5458）：落地判定与「这份改动还有没有下一动作」是两件事。
    * 后者在 `decideBranchClean` 里**不改判**（那是「合没合」的判据，一个字不动），
    * 但要在读数旁说清真实出口 —— 平台的删分支钩子会拒，退 1 的红不是「再等 CI」。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const lifecycle = row?.pr ? pullLifecycleOf(row) : "unknown";
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   if (row?.pr) {
     const note = pullLifecycleNote(lifecycle);
     if (note) {
       log(`[branch-clean] PR #${row.pr} 生命周期：${lifecycle} —— ${note}`);
     }
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const plan = decideBranchClean({ verdict: row?.verdict ?? null, confirmed, current });
   if (!plan.act) {
     log(`[branch-clean] ${plan.reason}${confirmed ? "" : "（只读，一条也没删）"}`);

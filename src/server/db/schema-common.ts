@@ -21,7 +21,9 @@ export const dateNull = customType<{ data: Date | null; driverData: string | nul
   dataType() {
     return "text";
   },
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   fromDriver: (v) => (v === null || v === undefined ? null : new Date(v)),
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   toDriver: (v) => (v === null || v === undefined ? null : v.toISOString()),
 });
 

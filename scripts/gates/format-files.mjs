@@ -25,7 +25,9 @@ function main(argv) {
     return 2;
   }
   const res = runGateStep(inv.command, inv.args, { timeoutMs: 300_000, echo: true });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   process.stdout.write(String(res.stdout ?? ""));
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   process.stderr.write(String(res.stderr ?? ""));
   return res.status ?? 2;
 }

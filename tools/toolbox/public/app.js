@@ -46,6 +46,7 @@ async function confirmAction({ body, confirmLabel = "确认", danger = false }) 
 }
 
 function allTools() {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
   if (!state.catalog) {
     return [];
   }
@@ -53,6 +54,7 @@ function allTools() {
 }
 
 function filteredGroups() {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
   if (!state.catalog) {
     return [];
   }
@@ -121,6 +123,7 @@ function renderList() {
   if (groups.length === 0) {
     const empty = document.createElement("p");
     empty.className = "group-hint";
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
     empty.textContent = state.catalog ? "没有匹配的工具。" : "正在读取目录…";
     list.append(empty);
     return;
@@ -205,6 +208,7 @@ function logFor(id) {
 }
 
 function selectedLog() {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
   return state.selected ? state.logs.get(state.selected.id) : null;
 }
 
@@ -289,6 +293,7 @@ function setRunning(running) {
   }
   const tool = state.selected;
   const blocked =
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型已收窄为单一分支，保留字面量比较
     tool !== null &&
     ((tool.platform === "win32" && state.catalog?.platform !== "win32") || tool.command === "");
   $("run").disabled = running || blocked;
@@ -310,6 +315,7 @@ function handleEvent(event) {
     return;
   }
   const id = state.runningId;
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
   if (!id) {
     return;
   }
@@ -441,6 +447,7 @@ async function streamRun(tool, request, append) {
     if (buffer.trim()) {
       consumeSse(`${buffer}\n\n`);
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
     if (!state.sawExit && state.running) {
       setVerdictFor(tool.id, "命令已结束（未收到退出码）", false);
     }
@@ -461,6 +468,7 @@ async function streamRun(tool, request, append) {
 
 async function runSelected() {
   const tool = state.selected;
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
   if (!tool || state.running) {
     return;
   }
@@ -495,6 +503,7 @@ async function runSelected() {
 /** 执行输出里识别出的「下一步命令」：只回传工具 id + 下标，命令由服务端取。 */
 async function runSuggestion() {
   const tool = state.selected;
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
   if (!tool || state.running) {
     return;
   }
@@ -527,6 +536,7 @@ async function stopSelected() {
 
 function clearOutput() {
   const tool = state.selected;
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
   if (!tool) {
     return;
   }

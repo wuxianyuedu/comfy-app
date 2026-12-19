@@ -128,6 +128,7 @@ function indexRawNodes(raw: RawWorkflow): Map<string, IndexedNode> {
 
     if (Array.isArray(n.inputs) && n.inputs.length) {
       for (const inp of n.inputs) {
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
         if (!inp || typeof inp.name !== "string") {
           continue;
         }
@@ -168,7 +169,8 @@ function indexRawNodes(raw: RawWorkflow): Map<string, IndexedNode> {
       raw: n,
       inputs: slots,
       outputTypes: Array.isArray(n.outputs)
-        ? n.outputs.map((output) => (output && typeof output.type === "string" ? output.type : ""))
+        ? // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
+          n.outputs.map((output) => (output && typeof output.type === "string" ? output.type : ""))
         : [],
     });
   }
@@ -194,6 +196,7 @@ export function buildRawViewGraph(raw: RawWorkflow): Record<string, ApiWorkflowN
   for (const idx of index.values()) {
     const inputs: Record<string, unknown> = {};
     for (const slot of idx.inputs) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       if (slot.link === null || slot.link === undefined) {
         continue;
       }

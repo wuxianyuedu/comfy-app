@@ -66,10 +66,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { readForScan, walkForScan, vanishedNote } = require("./gate-scan-read.cjs");
 const { gateChainScripts } = require("./gate-chain-scripts.cjs");
-
 /** 扫描期间消失的 `tests/` 文件数（由 `executorSources` 累加，结论行打印）。 */
 let vanishedTests = 0;
-
 const ROOT = path.resolve(__dirname, "../..");
 const ARGS = new Set(process.argv.slice(2));
 const REPORT_ONLY = ARGS.has("--report");
@@ -476,6 +474,7 @@ function checkEntrypoints(entrypoints, names) {
     /* 注记这几个 `?.` 是给规则的：`entries` 的条目数组来自手写 JSON（`readLedger()` 原样
      * 返回 `JSON.parse` 的产物），`flags` / `judges` / `executors` 三个字段可缺 —— 缺一栏
      * 正是下面三句判红要说的事。 */
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     const declaredFlags = new Set(entries.flatMap((e) => (Array.isArray(e?.flags) ? e.flags : [])));
     /* 登记时就拒掉「两形旗标有包含关系（含相等）」：允许它存在，等于让「超集那一行同时证两形」
      * 是错还是有意在规范里没有答案 —— 上面那条排除也就没有拦头。
@@ -512,8 +511,10 @@ function checkEntrypoints(entrypoints, names) {
     }
     for (const entry of entries) {
       forms += 1;
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
       const flags = entry && Array.isArray(entry.flags) ? entry.flags : [];
       const label = flags.length > 0 ? flags.join(" ") : "(无旗标)";
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
       const judges = entry ? entry.judges : undefined;
       if (typeof judges !== "string" || judges.trim() === "") {
         problems.push(
@@ -521,6 +522,7 @@ function checkEntrypoints(entrypoints, names) {
             `就在「这两形判的不是同一件事」那句，空着等于没登记`,
         );
       }
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
       const executors = entry && Array.isArray(entry.executors) ? entry.executors : [];
       if (executors.length === 0) {
         problems.push(`「${script}」那一形（${label}）一个执行者都没写`);
@@ -730,6 +732,7 @@ function gateArgsScripts() {
   const seg = text.slice(start);
   /** 每一项的表头位置，用来切出「这一项自己的文本」。 */
   const heads = [...seg.matchAll(/^ {2}(?<name>[A-Za-z0-9_]+):\s*\{/gm)].map((m) => ({
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     at: m.index ?? 0,
   }));
   for (let i = 0; i < heads.length; i += 1) {

@@ -91,8 +91,8 @@ beforeEach(async () => {
 describe("workflow.diff 同名变体", () => {
   it("返回全部同名其他版本（不含自己、也不含同来源的磁盘副本），磁盘行默认对官方版", async () => {
     const result = await caller().diff({ id: "wf-disk" });
-    expect(result.variants?.map((v) => v.id).sort()).toEqual(["wf-cloud", "wf-official"]);
-    expect(result.variants?.map((v) => v.source).sort()).toEqual(["cloud", "official"]);
+    expect(result.variants.map((v) => v.id).sort()).toEqual(["wf-cloud", "wf-official"]);
+    expect(result.variants.map((v) => v.source).sort()).toEqual(["cloud", "official"]);
     expect(result.target?.id).toBe("wf-official");
     expect(result.target?.source).toBe("official");
     expect(result.diff).not.toBeNull();

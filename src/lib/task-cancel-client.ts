@@ -53,7 +53,9 @@ export async function fetchTaskStatus(taskId: string): Promise<TaskStatusSnapsho
   try {
     const t = await vanillaApi.task.detail.query({ id: taskId });
     return {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       status: t?.status ?? null,
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       error: typeof t?.error === "string" ? t.error : null,
     };
   } catch {

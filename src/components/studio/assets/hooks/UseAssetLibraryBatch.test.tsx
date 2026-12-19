@@ -61,7 +61,7 @@ describe("useAssetLibrary.confirmRemoveMany", () => {
       ]);
     });
     // 串行逐条一批：每个 id 一次，且没有第二批
-    expect(deleteAsync.mock.calls.map((c) => c[0]?.id)).toEqual(["a", "b"]);
+    expect(deleteAsync.mock.calls.map((c) => c[0].id)).toEqual(["a", "b"]);
     expect(deleteAsync).toHaveBeenCalledTimes(2);
     // removingMany 已复位
     expect(result.current.removingMany).toBe(false);

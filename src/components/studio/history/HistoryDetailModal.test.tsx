@@ -82,6 +82,7 @@ function renderModal(detail: TaskDetail) {
 /** happy-dom 不做真实布局；只把点名的身份文本桩成「内容比容器宽」。 */
 function stubIdentityTextWidth(...fullTexts: Array<string>) {
   const identities = new Set(fullTexts);
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const isIdentity = (el: HTMLElement) => identities.has(el.textContent ?? "");
   for (const [name, value] of [
     ["scrollWidth", 360],

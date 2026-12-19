@@ -101,6 +101,7 @@ export function callbackBuildDenied(exec, slug, sn) {
   } catch (error) {
     return /\b403\b|permission|forbidden|unauthor|not allowed/i.test(String(error));
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const { stdout, stderr } = /** @type {{stdout?: unknown, stderr?: unknown}} */ (res ?? {});
   return /\b403\b|permission|forbidden|unauthor|not allowed/i.test(
     `${String(stdout ?? "")}\n${String(stderr ?? "")}`,

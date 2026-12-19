@@ -402,10 +402,12 @@ const schemaSqlPath = join(staticDir, "schema.sql");
     timeoutMs: 120_000,
     echo: false, // 上面已手工回显过同一条命令行
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const sql = (exported.stdout ?? "").trim();
   if (exported.status !== 0 || sql.length === 0) {
     fail(
       `drizzle-kit export 失败（exit ${exported.status ?? "?"}）：` +
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         `${(exported.stderr ?? "").slice(0, 400) || "没有输出"}——桌包首启将没有建表能力`,
     );
   }

@@ -32,6 +32,7 @@ export function ownershipOf(lines, ownPids, sessionPids) {
   return [...lines.entries()].map(([pid, cmdline]) => ({
     pid,
     owner: own.has(pid) ? "own" : session.has(pid) ? "session" : "foreign",
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     cmdline: String(cmdline ?? "").slice(0, 200),
   }));
 }

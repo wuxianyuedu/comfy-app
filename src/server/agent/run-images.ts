@@ -120,9 +120,11 @@ export async function execImages(
     const shotImages = shot.referenceImages ?? [];
     const roles = normalizeReferenceRoles(shot.referenceRoles, shotImages.length);
     const references = orderedReferences({
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       performance: performanceRefsOf(row.characters, shot.characterIds ?? []),
       shotImages,
       shotRoles: roles,
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       threeViews: threeViewRefsOf(row.characters, shot.characterIds ?? []),
     });
     const annotation = referenceRoleAnnotation(

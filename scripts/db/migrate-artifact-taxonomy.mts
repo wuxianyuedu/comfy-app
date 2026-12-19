@@ -156,6 +156,7 @@ function buildJobs(db: DatabaseSync): { jobs: Array<Job>; skipped: number } {
   let skipped = 0;
   for (const [taskId, rows] of byTask) {
     const first = rows[0];
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     if (first === undefined) {
       skipped++;
       continue;

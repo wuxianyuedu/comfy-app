@@ -21,6 +21,7 @@ const TIMEOUT_RE = /timed out|timeout|超时|worker.*(?:fail|起不来)/i;
  * @param {{text:string, file:string|null}} input
  */
 export function attributePlan({ text, file }) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const timedOut = TIMEOUT_RE.test(String(text ?? ""));
   return {
     timedOut,
@@ -45,6 +46,7 @@ export function runAttribute({ sn, gate, file }, run) {
   let baseText = "";
   if (gate) {
     const base = run(process.execPath, ["scripts/gates/base-check.mjs", gate]);
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     baseText = `${base.stdout ?? ""}\n${base.stderr ?? ""}`;
     lines.push(`[ci:attribute] base-check「${gate}」退 ${String(base.status)}`);
     lines.push(baseText.trim());

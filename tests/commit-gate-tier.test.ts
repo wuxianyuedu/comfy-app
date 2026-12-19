@@ -272,6 +272,7 @@ describe("档位：跳过必须被说出来", () => {
           },
         },
       );
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       expect(r.status, r.stderr ?? "").toBe(0);
       return `${r.stdout}\n${r.stderr}`;
     };

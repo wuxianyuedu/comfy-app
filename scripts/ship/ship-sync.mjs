@@ -30,6 +30,7 @@
  */
 function firstGitLine(result) {
   for (const text of [result.stderr, result.stdout]) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const line = String(text ?? "")
       .split(/\r?\n/u)
       .map((value) => value.trim())

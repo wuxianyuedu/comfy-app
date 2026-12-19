@@ -44,6 +44,7 @@ export function statusSummary(stdout) {
  * @param {string} stdout
  */
 export function worktreePaths(stdout) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return String(stdout ?? "")
     .split(/\r?\n/)
     .filter((l) => l.startsWith("worktree "))
@@ -58,10 +59,12 @@ export function worktreePaths(stdout) {
  * @returns {{ahead:number, behind:number}}
  */
 export function parseAheadBehind(stdout) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const [ahead, behind] = String(stdout ?? "")
     .trim()
     .split(/\s+/)
     .map((n) => Number(n) || 0);
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
   return { ahead: ahead ?? 0, behind: behind ?? 0 };
 }
 

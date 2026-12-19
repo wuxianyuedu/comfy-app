@@ -89,6 +89,74 @@ export function toShipBuildState(state) {
 }
 
 /**
+ * 念一遍「这一跑被取消」的读数（谁终止的 + 平台原话）。
+ *
+ * @param {(line: string) => void} log 日志出口
+ * @param {NonNullable<ReturnType<typeof classifyBuildOutcome>>} outcome 逐格分类结果
+ */
+function logCancelledBuild(log, outcome) {
+  const first = outcome.cancelled[0];
+  const skipped = downstreamSkipped(outcome).map((s) => s.name || s.id);
+  log(
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
+    `[ship]   这一跑**被取消**（不是产物坏了）：${first ? first.name : "(不知哪一格)"} 被终止 ⇒ 下面那几格根本没跑${
+      skipped.length > 0 ? `（${skipped.join("、")}）` : ""
+    }，这一跑没有 CI 结论`,
+  );
+  /* 「被谁顶掉的」是这一档唯一能让人**不去**查产物的那句话：
+   * 原话与抢锁那一跑都来自平台，本仓一个字不代写。 */
+  for (const r of outcome.reasons) {
+    const who = r.sn ? `（抢锁的那一跑：${r.sn}）` : "";
+    if (r.reason) {
+      log(`[ship]   平台原话${who}：${r.reason}`);
+    } else if (r.sn) {
+      log(`[ship]   抢走锁的那一跑：${r.sn}`);
+    }
+  }
+}
+
+/**
+ * 已解析到 build 前读一眼 PR 的 mergeable_state；命中冲突时念预警并返回 true。
+ *
+ * @param {{ run: Parameters<typeof cnbJson>[0], log: (line: string) => void, slug: string, number: number | string, baseRef: string | null }} p 轮询上下文
+ * @returns {boolean} 是否冲突（调用方当场收口）
+ */
+function diagnosePrConflict({ run, log, slug, number, baseRef }) {
+  const pr = cnbJson(run, ["pulls", "get-pull", "--repo", slug, "--number", String(number), "-v"]);
+  const pv = pr ? readPullVerdict(pr.json) : null;
+  if (!pv) {
+    return false;
+  }
+  const cls = classifyPrMergeable(pv);
+  log(
+    `[ship] PR #${number}：mergeable_state=${pv.mergeableState} blocked_on=${pv.blockedOn || "(无)"}`,
+  );
+  if (cls === "conflict") {
+    /* 冲突的 PR 平台**永远不会**派生构建 ⇒ 当场收口
+     * （退 3 CONFLICT，没跑起来家族），把预算还给解冲突的人。 */
+    log(`[ship]   ⚠️ 冲突的 PR 平台不派生 CI ⇒ 不再轮询，当场收口（${codeTag(CODE.CONFLICT)}）：`);
+    reportConflictStage({
+      run,
+      log,
+      number,
+      baseRef,
+      blockedOn: pv.blockedOn,
+    });
+    for (const line of conflictAdviceLines({ number, baseRef })) {
+      log(line);
+    }
+    return true;
+  }
+  if (cls === "unknown") {
+    log(
+      "[ship]   可合并状态取不到（mergeable_state 缺键 / 平台还在算）⇒ 不猜，" +
+        "继续轮；若迟迟没有 build，去平台上核一眼这条 PR 是否冲突。",
+    );
+  }
+  return false;
+}
+
+/**
  * 阶段 4：轮询这条 sha 的 build，直到出终态或预算到顶。
  *
  * 选 build 只按 **sha + `event === "pull_request"`** 取最新一条（`pickBuildForSha`），
@@ -187,23 +255,7 @@ export async function pollUntilTerminal(ctx) {
       buildState = v.state;
       log(`[ship] build ${sn} → data.status = ${v.raw ?? "(取不到)"}`);
       if (v.state === "cancelled" && outcome) {
-        const first = outcome.cancelled[0];
-        const skipped = downstreamSkipped(outcome).map((s) => s.name || s.id);
-        log(
-          `[ship]   这一跑**被取消**（不是产物坏了）：${first ? first.name : "(不知哪一格)"} 被终止 ⇒ 下面那几格根本没跑${
-            skipped.length > 0 ? `（${skipped.join("、")}）` : ""
-          }，这一跑没有 CI 结论`,
-        );
-        /* 「被谁顶掉的」是这一档唯一能让人**不去**查产物的那句话（ISSUE #2406）：
-         * 原话与抢锁那一跑都来自平台，本仓一个字不代写。 */
-        for (const r of outcome.reasons) {
-          const who = r.sn ? `（抢锁的那一跑：${r.sn}）` : "";
-          if (r.reason) {
-            log(`[ship]   平台原话${who}：${r.reason}`);
-          } else if (r.sn) {
-            log(`[ship]   抢走锁的那一跑：${r.sn}`);
-          }
-        }
+        logCancelledBuild(log, outcome);
       }
       if (v.state !== "running" && v.state !== "unknown") {
         /* 「这一跑的绿是谁给的」要念出来（ISSUE #3620）：门禁本体在 GA 的那一跑，
@@ -229,47 +281,8 @@ export async function pollUntilTerminal(ctx) {
        * 上拽回来。只念一次（`announcedPrState`），且没给 `number` 时不发这一问。 */
       if (number && !announcedPrState) {
         announcedPrState = true;
-        const pr = cnbJson(run, [
-          "pulls",
-          "get-pull",
-          "--repo",
-          slug,
-          "--number",
-          String(number),
-          "-v",
-        ]);
-        const pv = pr ? readPullVerdict(pr.json) : null;
-        if (pv) {
-          const cls = classifyPrMergeable(pv);
-          log(
-            `[ship] PR #${number}：mergeable_state=${pv.mergeableState} blocked_on=${pv.blockedOn || "(无)"}`,
-          );
-          if (cls === "conflict") {
-            /* ISSUE #3083：#2645 在这里念完警告**继续轮** —— 警告说「别干等」，行为
-             * 却在干等（签名不变 + 无格在飞，轮满 10 眼 ≈3 分 20 秒才断流），两句
-             * 互相推翻。冲突的 PR 平台**永远不会**派生构建 ⇒ 当场收口
-             * （退 3 CONFLICT，没跑起来家族），把预算还给解冲突的人。 */
-            log(
-              `[ship]   ⚠️ 冲突的 PR 平台不派生 CI ⇒ 不再轮询，当场收口（${codeTag(CODE.CONFLICT)}）：`,
-            );
-            reportConflictStage({
-              run,
-              log,
-              number,
-              baseRef: baseRef ?? null,
-              blockedOn: pv.blockedOn,
-            });
-            for (const line of conflictAdviceLines({ number, baseRef: baseRef ?? null })) {
-              log(line);
-            }
-            return { buildState, buildSn, stop: CODE.CONFLICT };
-          }
-          if (cls === "unknown") {
-            log(
-              "[ship]   可合并状态取不到（mergeable_state 缺键 / 平台还在算）⇒ 不猜，" +
-                "继续轮；若迟迟没有 build，去平台上核一眼这条 PR 是否冲突。",
-            );
-          }
+        if (diagnosePrConflict({ run, log, slug, number, baseRef: baseRef ?? null })) {
+          return { buildState, buildSn, stop: CODE.CONFLICT };
         }
       }
     }

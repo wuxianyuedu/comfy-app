@@ -48,6 +48,7 @@ function resolveDbPath(url: string): string {
  * with nobody closing it -- handles and memory grow monotonically, and on
  * Windows the leftover open handle keeps db.sqlite locked. */
 const nodeSqlite = (globalThis.__comfyNodeSqlite ??= openNodeSqlite(
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- runtime fallback: env.DATABASE_URL is undefined when validation is skipped (build-time module keeps ASCII only)
   resolveDbPath(env.DATABASE_URL ?? DEFAULT_DB_FILE),
 ));
 

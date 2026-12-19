@@ -199,6 +199,7 @@ export function readPlaywrightBrowserTarget({ root = undefined } = {}) {
     const parsed = JSON.parse(text);
     const entry = (parsed?.browsers ?? []).find(
       (/** @type {{name?: string, browserVersion?: string, revision?: string}} */ b) =>
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
         b?.name === "chromium-headless-shell",
     );
     if (!entry?.browserVersion || entry.revision === undefined) {
@@ -253,6 +254,7 @@ export function playwrightProbeUrl(root, overrides = {}) {
   const target = readPlaywrightBrowserTarget();
   const version = overrides.version ?? target?.version ?? PLAYWRIGHT_FALLBACK_BROWSER_VERSION;
   const suffix = overrides.target ?? target?.target ?? platformTargetSuffix();
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const base = String(root ?? "").replace(/\/+$/, "");
   return `${base}/builds/cft/${version}/${suffix}/chrome-headless-shell-${suffix}.zip`;
 }
@@ -377,6 +379,7 @@ export function playwrightReachabilityVerdicts({
  * @returns {boolean}
  */
 export function isReachableVerdict(verdict) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const m = /^HTTP\s+(?<code>\d{3})\b/.exec(String(verdict ?? "").trim());
   if (!m) {
     return false;
@@ -592,6 +595,7 @@ export function httpDownloadProbe(
     ["-e", DOWNLOAD_PROBE_SCRIPT, url, String(timeoutMs), String(chunkBytes), String(maxRedirects)],
     { encoding: "utf8", windowsHide: true, timeout: timeoutMs + 4000 },
   );
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const out = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim();
   return out || "（子进程没有输出）";
 }
@@ -620,6 +624,7 @@ export function httpDownloadProbe(
  * @returns {"ok" | "timeout" | "worse"}
  */
 export function probeGrade(verdict) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const text = String(verdict ?? "").trim();
   if (text.startsWith("超时")) {
     return "timeout";

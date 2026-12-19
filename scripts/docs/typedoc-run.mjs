@@ -227,11 +227,11 @@ async function spawnTypedoc(entry, outDir, root) {
         lines.splice(0, lines.length - 400);
       }
     };
-    child.stdout?.on("data", (b) => {
+    child.stdout.on("data", (b) => {
       process.stdout.write(b);
       keep(b);
     });
-    child.stderr?.on("data", (b) => {
+    child.stderr.on("data", (b) => {
       process.stderr.write(b);
       keep(b);
     });
