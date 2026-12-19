@@ -11,6 +11,7 @@ import { Fragment, useState, type ReactNode } from "react";
 import { Copy, Search, Sparkles } from "lucide-react";
 
 import { AddToAssetLibraryDialog } from "~/components/studio/assets/AddToAssetLibraryDialog";
+import { ResearchSizeControls } from "~/components/studio/research/ResearchSizeControls";
 import {
   buildResearchLibraryTarget,
   ResearchResultCard,
@@ -348,6 +349,15 @@ export const ResearchLibraryView = <P extends ResearchPreset>({
             ) : null}
 
             {config.renderGenerationControls?.(c)}
+
+            {/* 尺寸（宽高比 + 分辨率档）：走工坊已有的尺寸参数面，五库共用这一份控件
+                （控制器提供 setGenerationParam 时才出现，未接的页保持原样）。 */}
+            {c.setGenerationParam !== undefined && (
+              <ResearchSizeControls
+                onChange={c.setGenerationParam}
+                params={c.generationParams ?? {}}
+              />
+            )}
 
             <FormField label="完整正向提示词（可直接复制到生图工具；多条逐行排列）">
               {(a11y) => <Textarea {...a11y} readOnly rows={5} value={c.prompt} />}
