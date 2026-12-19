@@ -294,11 +294,9 @@ export function buildInitialNodes(ctx: BuildInitialNodesCtx): Array<Node> {
   const savedPositions = scopeDetail.positions;
   const positionsCount = Object.keys(savedPositions ?? {}).length;
 
+  /* positions 类型是 `Record | null`（不含 undefined），`!== undefined` 恒假。 */
   const useSavedPositions =
-    savedPositions !== null &&
-    savedPositions !== undefined &&
-    positionsCount > 0 &&
-    positionsCount >= realNodes.length;
+    savedPositions !== null && positionsCount > 0 && positionsCount >= realNodes.length;
   if (useSavedPositions && Boolean(savedPositions)) {
     const positionsById = savedPositions;
     const middleNodes = realNodes.map((realNode) => {
