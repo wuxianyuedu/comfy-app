@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * fetch-daily-shell.mjs — 从 CNB 站内每日成品（滚动 nightly Release）获取纯壳单文件，
  * 落到本地指定位置并按需补项目根快捷方式（ISSUE #3699）。
@@ -39,7 +40,6 @@
  * 它把令牌写进候选路径里的第一个）。候选清单不写死在某一份文档里：`--help` 与
  * `--dry-run` 都逐条打印，且标明每一条「已有 / 不存在」。
  */
-
 import fs from "node:fs";
 import { createHash } from "node:crypto";
 import os from "node:os";

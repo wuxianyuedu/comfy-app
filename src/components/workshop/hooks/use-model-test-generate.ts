@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 // ── 「测试模型能力」生成动作（#3590 / #4080）──────────────────────────────
 // 从 use-model-test 拆出（§12.13：useModelTest 越过函数长度硬闸）。
@@ -518,6 +519,5 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
     },
     [lockFor, patchSession, runGenerate, selectedModel],
   );
-
   return { generate };
 }

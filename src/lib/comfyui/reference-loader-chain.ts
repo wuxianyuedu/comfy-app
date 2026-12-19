@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 // ── 执行期参考图装载链生成（#4376）───────────────────────────────────────
 //
 // #4355 的 `reference-loader-augment` 给每个张量图片入口补一个**裸 LoadImage**；
@@ -496,6 +497,5 @@ export function applyReferenceLoaderChainsApi(
     added += 1;
     nextOverrides.push({ nodeId: loaderId, name: "image", value: ov.value });
   }
-
   return { graph: root, overrides: nextOverrides, added };
 }

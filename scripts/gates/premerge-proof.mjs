@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * premerge-proof.mjs — 把「合并前的固定动作」接到 push 这个生命周期事件上（规范 §13.6.2.1）。
  *

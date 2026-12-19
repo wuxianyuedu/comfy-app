@@ -109,6 +109,7 @@ export function watchTask(taskId: string, h: TaskWatchHandlers): () => void {
    * 一行没有。`src` 标记来源，好把客户端行与服务端行分开看。 */
   const note = (msg: string) => {
     const line = `${tag} ${msg}`;
+    // oxlint-disable-next-line no-console -- 客户端日志口：console 由 LogProvider 拦截进应用日志面板（规范 07 §7.6）
     console.info(line);
     h.onLog?.({ t: Date.now(), level: "info", msg: line, src: "client" });
   };

@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 // ── 「测试模型」树形菜单的纯构建（ISSUE #4916）──────────────────────────
 // 模型下拉从「本地 / 远端两组平铺」升级为树形，且布局可切换。本文件只放
 // 布局定义、条目装配与树构建这些纯函数（不碰 React / 网络）：视图在
@@ -629,7 +630,6 @@ export function buildPinnedTree(
 export function toggleModelName(list: ReadonlyArray<string>, name: string): Array<string> {
   return list.includes(name) ? list.filter((item) => item !== name) : [...list, name];
 }
-
 /** 最近使用：移到最前、去重、只保留最近 `limit` 个。 */
 export function pushRecentModel(
   list: ReadonlyArray<string>,

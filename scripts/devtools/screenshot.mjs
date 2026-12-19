@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * screenshot.mjs — 「改后真实运行截图」的**执行入口**（ISSUE #3780 / 规范 §13.12）。
  *

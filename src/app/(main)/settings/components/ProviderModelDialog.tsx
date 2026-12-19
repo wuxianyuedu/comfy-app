@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 /**
  * 「添加 / 编辑模型」弹窗（规范 17 §17.2 第③层，#3501）。
@@ -561,7 +562,6 @@ export const ProviderModelDialog = ({
               {d.modelError}
             </p>
           )}
-
           <div className="mt-4 flex items-center justify-end gap-2">
             <Button
               className="text-ink-muted dark:text-ink dark:hover:bg-ink/30 bg-surface-2 dark:bg-ink/25 dark:border-ink/40 mr-auto h-auto rounded-lg px-3 py-2 text-sm hover:bg-[color-mix(in_oklch,var(--color-surface-2),black_8%)]"

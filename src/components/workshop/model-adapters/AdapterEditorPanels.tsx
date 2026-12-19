@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
@@ -22,28 +23,16 @@ import {
 } from "~/lib/workshop/model-mode-contract";
 import { getWorkflowType } from "~/lib/workflow/workflow-types";
 import {
+  hasInputType,
   FieldLabelRow,
   InputMappingRow,
   ConstantRow,
+  readFieldPath,
   validateAdapterConstants,
   validateAdapterInputs,
   modeLabel,
 } from "./AdapterMappingRows";
 
-function readFieldPath(obj: unknown, path: string): unknown {
-  let cur: unknown = obj;
-  for (const part of path.split(".")) {
-    if (Array.isArray(cur)) {
-      const idx = Number(part);
-      cur = Number.isInteger(idx) ? cur[idx] : undefined;
-    } else if (isRecord(cur)) {
-      cur = cur[part];
-    } else {
-      return undefined;
-    }
-  }
-  return cur;
-}
 export const AdapterTestPanel = ({
   modelName,
   onPreview,
@@ -372,7 +361,7 @@ export const AdapterCard = ({
     const entries = expandContractInputs(contract);
     return entries.map((entry) => {
       const mappable = entry.types.length > 0;
-      const mapped = mappable && entry.types.some((t) => adapter.inputs.some((r) => r.type === t));
+      const mapped = mappable && entry.types.some((type) => hasInputType(adapter.inputs, type));
       return {
         ...entry,
         mappable,

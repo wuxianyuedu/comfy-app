@@ -187,9 +187,15 @@ export function useRelatedEdgesHighlight(
         const bucket = nodes.get(node.id);
         const nextTable: Record<string, EdgeFocusRole> = {};
         if (bucket) {
-          bucket.upstream.forEach((handle) => (nextTable[handle] = "upstream"));
-          bucket.downstream.forEach((handle) => (nextTable[handle] = "downstream"));
-          bucket.related.forEach((handle) => (nextTable[handle] = "related"));
+          for (const handle of bucket.upstream) {
+            nextTable[handle] = "upstream";
+          }
+          for (const handle of bucket.downstream) {
+            nextTable[handle] = "downstream";
+          }
+          for (const handle of bucket.related) {
+            nextTable[handle] = "related";
+          }
         }
         const data: Record<string, unknown> | undefined = node.data;
         // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链

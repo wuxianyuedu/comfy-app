@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 /**
  * 风格库的逻辑层（规范 17 §17.2 ②）：取数 / 画风新建 / 生图编排都在这里，
@@ -480,7 +481,6 @@ export function useStyleLibrary() {
     },
     [patchResult, results, styles],
   );
-
   return {
     cancelOne,
     catalog,

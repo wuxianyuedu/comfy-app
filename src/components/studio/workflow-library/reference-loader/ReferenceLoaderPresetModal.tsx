@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 // ── 参考图装载预设库（#4376，规范 §17.2 第③层视图 + ②层 hook）────────────
 // 左列预设清单（新建 / 删除 / 选中），右侧编辑器：名称 + 装载链可视化
@@ -302,7 +303,6 @@ export const ReferenceLoaderPresetModal = ({ onClose, open }: Props) => {
       setSaving(false);
     }
   };
-
   return (
     <Dialog
       onOpenChange={(next) => {

@@ -100,6 +100,7 @@ export function logSyncIssue(action: string, e: unknown, projectId?: string): vo
    * `rawErrorDetail` 是**服务端原文 + 码**（`code=FORBIDDEN — …`）。
    * 只留前者，「到底是哪个码拒的」就查不回来；只留后者，面板上是一串原文。
    * 口径同 `~/lib/error-message` 那两个函数的分工说明。 */
+  // oxlint-disable-next-line no-console -- 客户端日志口：console 由 LogProvider 拦截进应用日志面板（规范 07 §7.6）
   console.warn(`[canvas-sync] ${action}：`, errorText(e, action), rawErrorDetail(e), projectId);
 }
 

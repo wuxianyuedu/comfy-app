@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /* 独立工具台：无框架单页。所有工具说明来自服务端目录（GET /api/tools），
  * 运行只发工具 id（POST /api/run），命令行由服务端从目录里取。 */
 "use strict";

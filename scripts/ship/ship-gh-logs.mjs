@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * `ship-gh-logs.mjs` —— ship 侧读 GitHub Actions（GA）失败日志的**取数与呈现**。
  *

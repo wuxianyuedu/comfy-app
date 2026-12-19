@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 // 故事「面」的判据（供 tests/storybook-story-surface.test.ts 与门禁
 // `scripts/devtools/storybook-check.mjs` 共用）。
 //

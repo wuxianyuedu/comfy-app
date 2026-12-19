@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 /**
  * 外观主题分区（规范 17 §17.2 第③层）：深色 / 浅色二选一，切换即保存。
@@ -424,7 +425,6 @@ export const AppearanceSection = ({ c }: { c: ReadySettingsPageController }) => 
        这件事必须让用户看见，不能静默。 */
     setNotPersisted(!saveAppearance(next));
   };
-
   return (
     <SettingsCard>
       <section className="border-border-subtle border-t pt-5 first:border-t-0 first:pt-0">

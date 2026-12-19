@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 // ── 历史详情弹窗派生计算（规范 17 §17.2 第①层：纯函数，无 React）──
 // 原为 HistoryDetailModal JSX 里的三个 IIFE（约 200 行），无法单测；抽出后视图只排版、规则有测试兜底。
 // 参数口径：不再有独立提示词块/生成参数卡（与参数表重复且只认硬编码键名）；按来源分块
@@ -580,7 +581,6 @@ export type ModelTestRetryPayload = Partial<ReprintPayload> & {
    *  工作流库「测试」直送的载荷就是它。 */
   workflowId?: string;
 };
-
 /** 把一次提交折成「重试预填」载荷：折参完全复用「复制去重投」那份派生，
  * 这里只补来源线索，不另抄一份键名清单。 */
 export function buildModelTestRetryPayload(args: {

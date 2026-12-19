@@ -66,7 +66,7 @@ function isPatchParser(v: unknown): v is {
 
 /** `perCommitShapeOf` 是判据的**自测入口**（理由见那一条用例的头注）。判据是 `.cjs`，
  * 所以只能 `require` —— 与 `check-format.test.ts` 同形。 */
-// oxlint-disable-next-line typescript/no-require-imports
+// oxlint-disable-next-line typescript/no-require-imports, typescript/no-var-requires -- 测试加载 CJS 判据模块
 const requiredModule: unknown = require("../scripts/gates/check-reformat-only.cjs");
 
 if (!isPerCommitShapeOf(requiredModule)) {
@@ -944,7 +944,7 @@ describe("判定成本：整批一次 oxfmt，不按文件各起一次", { timeo
 describe("回读比对：本来就规范 / 改动后正是规范形态", { timeout: 300_000 }, () => {
   /** 真仓库里那份判据（`HERE` 就是真仓库，oxfmt 解析不受临时仓库影响）。 */
   function realJudge() {
-    // oxlint-disable-next-line typescript/no-require-imports
+    // oxlint-disable-next-line typescript/no-require-imports, typescript/no-var-requires -- 测试加载 CJS 判据模块
     const required: unknown = require("../scripts/gates/check-reformat-only.cjs");
     if (!isClassifyReformatOnly(required)) {
       throw new Error("check-reformat-only.cjs 的导出面不对");
@@ -988,7 +988,7 @@ describe("批量那一档：退出 0 一次给全部结论，非 0 逐文件兜�
     repo: GateRepo,
     entries: Array<{ after: string; before: string; file: string }>,
   ): Set<string> {
-    // oxlint-disable-next-line typescript/no-require-imports
+    // oxlint-disable-next-line typescript/no-require-imports, typescript/no-var-requires -- 测试加载 CJS 判据模块
     const required: unknown = require(join(repo.dir, "scripts", "gates/check-reformat-only.cjs"));
     if (!isClassifyReformatOnly(required)) {
       throw new Error("临时仓库里 check-reformat-only.cjs 的导出面不对");
@@ -1042,7 +1042,7 @@ describe("批量那一档：退出 0 一次给全部结论，非 0 逐文件兜�
 });
 
 describe("补丁解析（纯函数，不跑 git）", () => {
-  // oxlint-disable-next-line typescript/no-require-imports
+  // oxlint-disable-next-line typescript/no-require-imports, typescript/no-var-requires -- 测试加载 CJS 判据模块
   const required: unknown = require("../scripts/gates/check-reformat-only.cjs");
   if (!isPatchParser(required)) {
     throw new Error("check-reformat-only.cjs 的导出面不对");

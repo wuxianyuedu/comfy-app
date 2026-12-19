@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 // 统一项目的「AI 自主执行 run」协调状态 + 纯规划器（Phase 6 地基）。
 //
 // 背景：画布与工坊是同一份 `Production` 的两个投影，AI 要能**自主把整条流水线（剧本→
@@ -553,7 +554,6 @@ export function planNextRunAction(view: ProductionRunView, run: ProductionRun): 
   }
   return { kind: "done" };
 }
-
 /**
  * 一个动作做完后，产出应写回的 run 更新（供引擎持久化）：把相关镜头的 rev 记进快照，表示
  * 「这一版已被处理」；用户之后再改（rev 变大）就会被规划器重新纳入。纯函数、不可变。

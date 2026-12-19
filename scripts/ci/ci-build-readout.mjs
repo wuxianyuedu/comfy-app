@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * ci-build-readout.mjs — 把一次平台构建的读数分成「绿 / 真失败 / 被取消」三档
  * （ISSUE #2158 第 2 条；规范 §13.5.27）。

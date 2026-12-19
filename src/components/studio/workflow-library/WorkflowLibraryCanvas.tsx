@@ -37,6 +37,7 @@ import {
 } from "./hooks/use-library-wire-flow";
 import { useRefitOnFirstRealSize } from "./hooks/use-refit-on-first-size";
 import {
+  findNodeById,
   libraryBackdropSize,
   libraryEdgeOwner,
   LIB_NODE_HOST,
@@ -366,7 +367,7 @@ const WorkflowLibraryCanvasInner = ({
     lastBackdropKey.current = backdropKey;
     rf.setNodes((current) =>
       current.map((node) => {
-        const sized = flow.defaultNodes.find((item) => item.id === node.id);
+        const sized = findNodeById(flow.defaultNodes, node.id);
         if (!sized || node.width === sized.width) {
           return node;
         }
@@ -517,7 +518,6 @@ const WorkflowLibraryCanvasInner = ({
     </div>
   );
 };
-
 export const WorkflowLibraryCanvas = (props: WorkflowLibraryCanvasProps) => {
   return (
     <ReactFlowProvider>

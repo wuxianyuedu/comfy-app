@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 /**
  * `CharacterLibrary` — 角色库页（ISSUE #5009）：跨项目的二次元角色档案池。
@@ -227,7 +228,6 @@ export const CharacterLibrary = () => {
     () => Object.values(c.statusCounts).reduce((sum, n) => sum + n, 0),
     [c.statusCounts],
   );
-
   return (
     <DocumentFrame
       backdrop={<AuroraBackdrop />}

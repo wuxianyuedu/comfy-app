@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * `asset.ts` — 资产库路由（ISSUE #4868）：跨项目沉淀生成产物，
  * 公共 / 项目两档归属 + 八个分类，入库即保存完整生成参数快照。
@@ -73,7 +74,6 @@ function sourceKeyOf(source: string, bytes: Buffer): string {
 function remoteImageExtension(contentType: string): string {
   return extForMime(contentType) ?? "png";
 }
-
 /** 远端生图结果的最大可接受体积（20MB；防止把超大外链拉进本机）。 */
 const REMOTE_IMAGE_MAX_BYTES = 20 * 1024 * 1024;
 

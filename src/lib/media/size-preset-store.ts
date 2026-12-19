@@ -102,6 +102,7 @@ function commit(next: SizePresetTable): void {
         setSaveError(null);
       }),
       (error) => {
+        // oxlint-disable-next-line no-console -- 客户端日志口：console 由 LogProvider 拦截进应用日志面板（规范 07 §7.6）
         console.error("尺寸配置表保存失败", error);
         setSaveError(errorMessage(error, "尺寸配置表保存失败"));
       },
@@ -132,6 +133,7 @@ export async function retrySizePresetPersist(): Promise<void> {
     await persist(snapshot);
     setSaveError(null);
   } catch (error) {
+    // oxlint-disable-next-line no-console -- 客户端日志口：console 由 LogProvider 拦截进应用日志面板（规范 07 §7.6）
     console.error("尺寸配置表保存失败", error);
     setSaveError(errorMessage(error, "尺寸配置表保存失败"));
   }

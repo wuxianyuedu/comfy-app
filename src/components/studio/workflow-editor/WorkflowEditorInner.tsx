@@ -108,6 +108,7 @@ const WorkflowEditorBody = ({
    *  manifest 在首次解析后已经在服务端缓存，因此每次打开页面只花一次廉价往返。 */
   useEffect(() => {
     refreshCustomNodes().catch((error_: unknown) => {
+      // oxlint-disable-next-line no-console -- 客户端日志口：console 由 LogProvider 拦截进应用日志面板（规范 07 §7.6）
       console.warn("[we] 节点清单刷新失败", error_);
     });
   }, []);

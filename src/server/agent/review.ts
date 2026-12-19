@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 // 服务端 AI 评审执行器（Phase 8 · P8-1a）：消费 `review-types` 判定模型与 `llm/prompts` 构建器，把
 // 「对分镜镜头 / 角色卡给过/不过判定」落成可测调用：读 `production` → 提炼文本 → 结构化补全 → 归一判定
 // → 写回 `shot.review` / `character.review`。重生成：gacha 走 `applyShotRedo`（清产物 + rev 自增，
@@ -598,7 +599,6 @@ export async function regenerateShot(
     });
   });
 }
-
 /** 据镜头上已存的评审判定（或空意见）让模型产出一版改进提示词。 */
 async function revisePrompt(row: Production, rec: Record<string, unknown>): Promise<string> {
   const review = asRecord(rec.review);

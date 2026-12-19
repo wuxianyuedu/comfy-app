@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 import { emitAppEvent } from "~/lib/app-events";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -468,7 +469,6 @@ export const LogPanel = () => {
     setOrigin("all");
     setSearch("");
   };
-
   if (!isOpen) {
     return null;
   }

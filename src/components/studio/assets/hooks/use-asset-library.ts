@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 // ── 资产库：逻辑层（规范 17 §17.2 第②层）──────────────────────────────
 // 承载列表查询（归属 / 分类 / 关键词）、卡片尺寸档（本地记忆）、详情弹层与删除。
@@ -520,7 +521,6 @@ export function useAddToAssetLibrary(onDone?: () => void) {
     pending: mutation.isPending || urlMutation.isPending,
   };
 }
-
 /** 尺寸档 → 网格列宽（Tailwind 任意值走 style，避免动态类名被 purge）。 */
 export function assetGridStyle(size: AssetSizeKey): CSSProperties {
   const preset = ASSET_SIZE_PRESETS[size];

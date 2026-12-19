@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * ship-status.mjs —— `pnpm ship --status [<PR号|分支名>]`：一条 ship 流程「每一格现在
  * 什么状态」的**只读**统一查询口（ISSUE #3811）。

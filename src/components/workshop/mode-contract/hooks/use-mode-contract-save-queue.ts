@@ -16,6 +16,20 @@ export type FailedModeDraft = {
   error: string;
 };
 
+/** 去掉某个模式的失败草稿（updater 内只读构造新 Map，不就地 delete）。 */
+function withoutFailedMode(
+  drafts: Map<string, FailedModeDraft>,
+  mode: string,
+): Map<string, FailedModeDraft> {
+  const next = new Map<string, FailedModeDraft>();
+  for (const [key, value] of drafts) {
+    if (key !== mode) {
+      next.set(key, value);
+    }
+  }
+  return next;
+}
+
 export function useModeContractSaveQueue(
   saveRegistry: (contracts: Array<ModeContract>) => Promise<void>,
   currentRegistry: Array<ModeContract>,
@@ -53,9 +67,7 @@ export function useModeContractSaveQueue(
         /* updater 必须是纯函数（AST 判据 updater-purity）：不在这里调
          * `Map.delete`，用只读过滤构造新 Map。 */
         setFailedDrafts((prev) =>
-          prev.has(contract.mode)
-            ? new Map([...prev].filter(([mode]) => mode !== contract.mode))
-            : prev,
+          prev.has(contract.mode) ? withoutFailedMode(prev, contract.mode) : prev,
         );
         onSavedRef.current();
         return all;

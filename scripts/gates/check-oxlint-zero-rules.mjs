@@ -61,6 +61,7 @@ import path from "node:path";
 
 import awesomeness from "oxlint-config-awesomeness";
 
+import { fullRulesetScopeOverrides } from "../lib/oxlint-full-ruleset-stock.mjs";
 import { resolveBinEntryByName } from "../lib/package-bin-entry.mjs";
 import { runGateStep } from "../launcher-core/shell.mjs";
 
@@ -220,6 +221,40 @@ const ZERO_RULES = [
   // 25 份 / 66 处：测试内局部重复声明与回调参数改写名（含动态 import 的重复解构去掉），
   // 全部只改名 / 删冗余解构，不改行为。
   { rule: "no-shadow", issue: "全规则档 B 批：25 份 / 66 处全清" },
+  // ── 「全规则档」B 批：`typescript/no-non-null-assertion` 整件清零。
+  // 测试类文件按全仓既有 check-non-null-assertions 口径豁免（文件类例外）；
+  // 非测试源码剩余 4 份 / 6 处改守卫 / 行内理由。
+  {
+    rule: "typescript/no-non-null-assertion",
+    issue: "全规则档 B 批：非测试源码 4 份 / 6 处全清（测试文件按既有口径豁免）",
+  },
+  // ── 「全规则档」B 批：`no-console` 整件清零。
+  // 命令行脚本 / 工具 / 测试类文件按文件类豁免；src 内客户端与启动期 console 出口逐处写明理由，
+  // 服务端路由改走 logger。
+  {
+    rule: "no-console",
+    issue: "全规则档 B 批：src 内非测试源码逐处理由 / 服务端改 logger（CLI 与测试类按文件类豁免）",
+  },
+  // ── 「全规则档」B 批：`max-nested-callbacks` 整件清零。
+  // 测试类文件按文件类豁免；生产源码 15 份 / 24 处抽成具名 helper 或改 for 循环降嵌套。
+  {
+    rule: "max-nested-callbacks",
+    issue: "全规则档 B 批：生产源码 15 份 / 24 处全清（测试类按文件类豁免）",
+    options: { max: 3 },
+  },
+  // ── 「全规则档」B 批：`typescript/no-var-requires` 整件清零。
+  // CommonJS `.cjs` 按文件类豁免；7 份测试的 10 处 CJS 判据模块加载沿用 require 并补同口径台账禁用。
+  {
+    rule: "typescript/no-var-requires",
+    issue: "全规则档 B 批：TS 测试 7 份 / 10 处加台账理由（CommonJS 按文件类豁免）",
+  },
+  // ── 「全规则档」B 批：`max-lines` 整件清零（测试类文件按文件类豁免）。
+  // 生产存量 112 份以文件级行内禁用保留待拆件，规则对新增文件继续按 400 行判。
+  {
+    rule: "max-lines",
+    issue: "全规则档 B 批：测试类按文件类豁免；生产存量 112 份行内禁用，新文件仍受 400 行约束",
+    options: { max: 400, skipBlankLines: true, skipComments: true },
+  },
   // ── 「全规则档」B 批：`react/function-component-definition` 整件清零。
   // 593 份 / 1041 处组件声明改箭头函数；前向引用按依赖顺序重排（74 处），
   // memo/forwardRef 内命名函数表达式补 34 处 displayName。
@@ -286,6 +321,18 @@ function buildRulesObject() {
     rules[rule] = toErrorEntry(rule, options);
   }
   return rules;
+}
+
+/** 只保留 ZERO_RULES 已登记规则的文件类例外（与判决面同一份名单）。 */
+function scopeOverridesForZeroRules() {
+  return fullRulesetScopeOverrides
+    .map(({ files, rules }) => ({
+      files,
+      rules: Object.fromEntries(
+        Object.entries(rules).filter(([rule]) => ZERO_RULES.some((entry) => entry.rule === rule)),
+      ),
+    }))
+    .filter((override) => Object.keys(override.rules).length > 0);
 }
 
 /**
@@ -441,6 +488,7 @@ ${pluginsLine}${jsPluginsLines()}  categories: {
     nursery: "off",
     pedantic: "off",
   },
+  overrides: ${JSON.stringify(scopeOverridesForZeroRules(), null, 2)},
   rules: ${JSON.stringify(buildRulesObject(), null, 2)},
 });
 `;

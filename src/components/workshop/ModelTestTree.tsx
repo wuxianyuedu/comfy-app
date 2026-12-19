@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 // ── 测试模型的页面树（ISSUE #4952）────────────────────────────────────────
 // 「用途 / 模式 / 模型」三大项在左栏合并成一棵就地展开的树，不再藏在模型下拉
@@ -403,7 +404,6 @@ export const ModelTestTree = ({
       </Disclosure>
     );
   };
-
   return (
     <div className={cn("flex flex-col gap-2", className)}>
       {/* 视图页签（#6361）：最近使用 / 收藏各自独占一列，不再当置顶组混进

@@ -29,6 +29,7 @@ export class ErrorBoundary extends React.Component<
   componentDidCatch(error: Error, info: React.ErrorInfo) {
     // 生产级：上报可观测性（pino 服务端 / Sentry 可选）
     if (typeof window !== "undefined") {
+      // oxlint-disable-next-line no-console -- 客户端日志口：console 由 LogProvider 拦截进应用日志面板（规范 07 §7.6）
       console.error("[ErrorBoundary]", error, info.componentStack);
     }
     this.props.onError?.(error, info);

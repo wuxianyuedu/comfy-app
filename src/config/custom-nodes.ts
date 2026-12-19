@@ -385,12 +385,14 @@ export async function getCustomNodesManifest(
        * 打进控制台会把用户的正常一次打开刷成错误流水（硬规则 4 要的是失败有出口，
        * 不是正常态冒充失败）。 */
       if (failure.kind === "unreachable" || failure.kind === "unauthorized") {
+        // oxlint-disable-next-line no-console -- 客户端日志口：console 由 LogProvider 拦截进应用日志面板（规范 07 §7.6）
         console.error(`[custom-nodes] ${failure.detail}`);
       }
       return null;
     }
     const data: unknown = await res.json();
     if (!isManifestPayload(data)) {
+      // oxlint-disable-next-line no-console -- 客户端日志口：console 由 LogProvider 拦截进应用日志面板（规范 07 §7.6）
       console.error(
         "[custom-nodes] 清单形状不对：响应里没有 nodes 字段（解析器版本与前端不匹配？）",
       );
@@ -398,6 +400,7 @@ export async function getCustomNodesManifest(
     }
     return data;
   } catch (error) {
+    // oxlint-disable-next-line no-console -- 客户端日志口：console 由 LogProvider 拦截进应用日志面板（规范 07 §7.6）
     console.error("[custom-nodes] 读取节点清单失败：", errorText(error, "读取自定义节点清单"));
     return null;
   }
@@ -413,6 +416,7 @@ export async function refreshCustomNodes(base = ""): Promise<number> {
     /* 请求压根没出去（离线 / dev server 刚重启 / 端口被回收）。 */
     const detail = `连不上清单端点（${errorText(error, "读取节点清单")}）`;
     recordRegistry({ loaded: false, count: 0, detail });
+    // oxlint-disable-next-line no-console -- 客户端日志口：console 由 LogProvider 拦截进应用日志面板（规范 07 §7.6）
     console.error(`[custom-nodes] ${detail}`);
     return 0;
   }
@@ -426,6 +430,7 @@ export async function refreshCustomNodes(base = ""): Promise<number> {
     if (failure.kind !== "not-parsed") {
       /* 「还没有清单」是首屏正常态，不进错误日志；另两档必须留痕，
        * 否则界面只会显示「节点数为 0」而没有任何地方能查到原因。 */
+      // oxlint-disable-next-line no-console -- 客户端日志口：console 由 LogProvider 拦截进应用日志面板（规范 07 §7.6）
       console.error(`[custom-nodes] 刷新注册表失败：${failure.detail}`);
     }
     return 0;
@@ -459,6 +464,7 @@ export async function refreshCustomNodes(base = ""): Promise<number> {
   } catch (error) {
     const detail = `清单解析失败（${errorText(error, "解析节点清单")}）`;
     recordRegistry({ loaded: false, count: 0, detail });
+    // oxlint-disable-next-line no-console -- 客户端日志口：console 由 LogProvider 拦截进应用日志面板（规范 07 §7.6）
     console.error(`[custom-nodes] ${detail}`);
     return 0;
   }

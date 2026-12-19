@@ -1081,14 +1081,6 @@
       "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
-    "max-lines.mjs": {
-      "what": "「全规则档」存量挂账台账的数据件（ISSUE #6455）：一份模块 = 一条规则 × 逐字文件路径 → 该文件存量处数；由 `scripts/lib/oxlint-full-ruleset-stock.mjs` 聚合成判决面 `overrides[]` 的挂账块。",
-      "why": "纯数据：没有判决、没有 process.exit、也不被任何入口按名字调起（只有 `oxlint.parity.config.mjs` 静态 import 那份聚合模块）—— 它的「对不对」由判决口本身（`pnpm lint`）与 `tests/oxlint-full-ruleset-stock.test.ts` 判，不是一条独立判据。"
-    },
-    "max-nested-callbacks.mjs": {
-      "what": "「全规则档」存量挂账台账的数据件（ISSUE #6455）：一份模块 = 一条规则 × 逐字文件路径 → 该文件存量处数；由 `scripts/lib/oxlint-full-ruleset-stock.mjs` 聚合成判决面 `overrides[]` 的挂账块。",
-      "why": "纯数据：没有判决、没有 process.exit、也不被任何入口按名字调起（只有 `oxlint.parity.config.mjs` 静态 import 那份聚合模块）—— 它的「对不对」由判决口本身（`pnpm lint`）与 `tests/oxlint-full-ruleset-stock.test.ts` 判，不是一条独立判据。"
-    },
     "merge-changelog-fragments.mjs": {
       "what": "把 changelog.d 的碎片并入 CHANGELOG.md（发版 / 整理时的一次动作）",
       "why": "改文件的一次动作，由人手动跑；碎片**形态**的判据是 check-changelog-fragments.cjs（D0 组），那条才是判据"
@@ -1120,18 +1112,6 @@
     "next-types-clean.mjs": {
       "what": "Next 类型生成的清理动作",
       "why": "一次性动作，由构建链或人手动调起"
-    },
-    "no-console.mjs": {
-      "what": "「全规则档」存量挂账台账的数据件（ISSUE #6455）：一份模块 = 一条规则 × 逐字文件路径 → 该文件存量处数；由 `scripts/lib/oxlint-full-ruleset-stock.mjs` 聚合成判决面 `overrides[]` 的挂账块。",
-      "why": "纯数据：没有判决、没有 process.exit、也不被任何入口按名字调起（只有 `oxlint.parity.config.mjs` 静态 import 那份聚合模块）—— 它的「对不对」由判决口本身（`pnpm lint`）与 `tests/oxlint-full-ruleset-stock.test.ts` 判，不是一条独立判据。"
-    },
-    "no-non-null-assertion.mjs": {
-      "what": "「全规则档」存量挂账台账的数据件（ISSUE #6455）：一份模块 = 一条规则 × 逐字文件路径 → 该文件存量处数；由 `scripts/lib/oxlint-full-ruleset-stock.mjs` 聚合成判决面 `overrides[]` 的挂账块。",
-      "why": "纯数据：没有判决、没有 process.exit、也不被任何入口按名字调起（只有 `oxlint.parity.config.mjs` 静态 import 那份聚合模块）—— 它的「对不对」由判决口本身（`pnpm lint`）与 `tests/oxlint-full-ruleset-stock.test.ts` 判，不是一条独立判据。"
-    },
-    "no-var-requires.mjs": {
-      "what": "「全规则档」存量挂账台账的数据件（ISSUE #6455）：一份模块 = 一条规则 × 逐字文件路径 → 该文件存量处数；由 `scripts/lib/oxlint-full-ruleset-stock.mjs` 聚合成判决面 `overrides[]` 的挂账块。",
-      "why": "纯数据：没有判决、没有 process.exit、也不被任何入口按名字调起（只有 `oxlint.parity.config.mjs` 静态 import 那份聚合模块）—— 它的「对不对」由判决口本身（`pnpm lint`）与 `tests/oxlint-full-ruleset-stock.test.ts` 判，不是一条独立判据。"
     },
     "node-engines.mjs": {
       "what": "scripts 下的实现件",

@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * ship-platform.mjs — `pnpm ship` 的**平台侧三段 + 分支清理**：建 / 复用 PR →
  * 出判决 → 显式合并并回读主干顶端（规范 §13.6 的阶段 3、5、6），以及阶段 8 的
@@ -30,7 +31,6 @@
  * 规范 §13.5.26）。
  */
 import path from "node:path";
-
 import { asArray } from "./ship-build.mjs";
 import {
   classifyBranchDeleteRefusal,

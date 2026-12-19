@@ -150,6 +150,7 @@ export const WorkflowEditorCanvas = ({
   const handleError = useCallback(
     (id: string, message: string) => {
       if (!message.startsWith(EDGE_HANDLE_ERROR)) {
+        // oxlint-disable-next-line no-console -- 客户端日志口：console 由 LogProvider 拦截进应用日志面板（规范 07 §7.6）
         console.warn(`[React Flow] ${message}`);
         return;
       }
@@ -171,6 +172,7 @@ export const WorkflowEditorCanvas = ({
       ) {
         return;
       }
+      // oxlint-disable-next-line no-console -- 客户端日志口：console 由 LogProvider 拦截进应用日志面板（规范 07 §7.6）
       console.warn(`[React Flow] ${message}`);
     },
     [store],

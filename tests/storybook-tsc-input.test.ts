@@ -154,7 +154,7 @@ function isStringRecord(value: unknown): value is Record<string, string> {
 }
 
 function repoExclude(): Array<string> {
-  // oxlint-disable-next-line typescript/no-require-imports
+  // oxlint-disable-next-line typescript/no-require-imports, typescript/no-var-requires -- 测试加载 CJS 判据模块
   const tsModule: unknown = require("typescript");
   if (!isTsCompilerApi(tsModule)) {
     throw new Error("typescript 的 API 形状变了：缺 readConfigFile");

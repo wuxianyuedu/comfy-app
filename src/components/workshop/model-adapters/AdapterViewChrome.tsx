@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 import { useMemo } from "react";
 
@@ -10,10 +11,9 @@ import {
   parseRemoteModeAdapters,
   type RemoteModeAdapter,
 } from "~/lib/workshop/remote-model-adapter";
-import { effectiveModeContract } from "~/components/workshop/mode-contract/mode-contract-config";
 import type { useModeContracts } from "~/components/workshop/mode-contract/hooks/use-mode-contracts";
-import { expandContractInputs } from "~/lib/workshop/model-mode-contract";
 import type { useTRPCClient } from "~/trpc/react";
+import { hasMissingRequiredInput } from "./adapter-input-coverage";
 import { hasConstantErrors, hasAdapterRowErrors, modeLabel } from "./AdapterMappingRows";
 
 export function useAdapterValidation(
@@ -40,20 +40,7 @@ export function useAdapterValidation(
     [draft],
   );
   const hasRequiredMissing = useMemo(
-    () =>
-      draft.some((a) => {
-        const c = effectiveModeContract(
-          a.mode,
-          modeContracts.contracts,
-          modeContracts.configured,
-        ).contract;
-        return expandContractInputs(c).some(
-          (e) =>
-            e.required &&
-            e.types.length > 0 &&
-            !e.types.some((t) => a.inputs.some((r) => r.type === t)),
-        );
-      }),
+    () => draft.some((adapter) => hasMissingRequiredInput(adapter, modeContracts)),
     [draft, modeContracts],
   );
   return { officialDiff, hasRowErrors, hasRequiredMissing };

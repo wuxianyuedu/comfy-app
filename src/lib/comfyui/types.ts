@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /* ComfyUI 端口类型体系 —— 端口配色、标签与推断助手。
  *
  * 配色与命名口径取自 ComfyUI 自己的 litegraph.js 里 `LGraphCanvas.link_colors`
@@ -560,7 +561,6 @@ export function inferInputTypeByName(name: string): string {
   ) {
     return "COMBO";
   }
-
   return "UNKNOWN";
 }
 

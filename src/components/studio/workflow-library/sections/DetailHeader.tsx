@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 // 详情面板头部：标题 + 元信息 chip 行 + 类型/模型编辑器 + 操作按钮组。
 // 纯展示；右上角按钮组同款式。
@@ -202,7 +203,6 @@ export const DetailHeader = ({
       setDevTimeoutError("保存失败，请重试");
     }
   };
-
   return (
     <div className="border-border-subtle border-b px-5 py-4">
       {/* 标题区与操作按钮组同排。面板被挤窄时**整组按钮换到第二行**：根容器是

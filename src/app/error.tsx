@@ -12,6 +12,7 @@ import { ShellFullPage } from "~/components/studio/ShellFullPage";
 
 const Error = ({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) => {
   useEffect(() => {
+    // oxlint-disable-next-line no-console -- 客户端日志口：console 由 LogProvider 拦截进应用日志面板（规范 07 §7.6）
     console.error(error);
   }, [error]);
 

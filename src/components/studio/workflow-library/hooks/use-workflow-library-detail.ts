@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 // WorkflowLibraryDetail 的全部业务逻辑：详情拉取、格式 / 同步标志派生、页签
 // 与源文件弹层开关。视图只消费这里返回的 controller，不持有任何业务规则。
@@ -457,7 +458,6 @@ export function useWorkflowLibraryDetail(
       onExportForLocalEdit,
     ],
   );
-
   const metaEditor = useMemo<MetaEditorController>(
     () => ({
       modes:

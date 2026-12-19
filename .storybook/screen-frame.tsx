@@ -272,7 +272,11 @@ export function seedProjects(spec: {
     upsertProject(project);
     created.push(project);
   }
-  setActive(created[0]!.id);
+  const [first] = created;
+  if (first === undefined) {
+    throw new Error("seedProjects 至少需要一个项目");
+  }
+  setActive(first.id);
   return created;
 }
 

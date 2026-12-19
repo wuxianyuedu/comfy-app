@@ -234,15 +234,14 @@ function stamp(): string {
  * 而不是 `process.exit(0)`（`no-process-exit`：后者会截断尚未 flush 的 stdout）。 */
 function main() {
   if (rollback) {
-    const dir = path.join(
-      root,
-      ".tmp",
-      "migrations",
-      fs
-        .readdirSync(path.join(root, ".tmp", "migrations"))
-        .sort()
-        .at(-1)!,
-    );
+    const lastMigration = fs
+      .readdirSync(path.join(root, ".tmp", "migrations"))
+      .sort()
+      .at(-1);
+    if (lastMigration === undefined) {
+      throw new Error("没有可回滚的迁移目录，已停止（库未改动）");
+    }
+    const dir = path.join(root, ".tmp", "migrations", lastMigration);
     const manifest = parseManifest(fs.readFileSync(path.join(dir, "manifest.json"), "utf8"));
     if (manifest === null) {
       throw new Error("回滚清单形状不对，已停止（库未改动）");
@@ -297,7 +296,10 @@ function main() {
         fs.renameSync(job.oldDir, job.newDir);
         moves.push({ taskId: job.taskId, oldDir: job.oldDir, newDir: job.newDir });
       }
-      const meta = jobMeta.get(job.taskId)!;
+      const meta = jobMeta.get(job.taskId);
+      if (meta === undefined) {
+        throw new Error(`缺少任务 ${job.taskId} 的迁移元数据，已停止`);
+      }
       for (const entry of job.oldPaths) {
         if (entry.table === "taskImage") {
           const after = String(entry.before).replace(meta.oldBase, meta.newBase);

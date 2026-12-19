@@ -55,6 +55,7 @@ export const WorkflowCanvasEditor = ({
     <ErrorBoundary
       fallback={(error) => <EditorCrashFallback error={error} onClose={onClose} />}
       onError={(error) => {
+        // oxlint-disable-next-line no-console -- 客户端日志口：console 由 LogProvider 拦截进应用日志面板（规范 07 §7.6）
         console.error("[WorkflowCanvasEditor] 渲染异常，编辑器已降级", error);
       }}
     >

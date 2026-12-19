@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /* ── 分类枚举 ── */
 /* SAFETY: 类型断言已复核 */
 export const WORKFLOW_CATEGORIES = [
@@ -510,7 +511,6 @@ export function parseModesJson(raw: unknown): Array<string> {
   }
   return [];
 }
-
 export function serializeModesJson(modes: Array<string>): string {
   return JSON.stringify(Array.isArray(modes) ? modes : []);
 }

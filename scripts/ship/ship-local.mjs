@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * ship-local.mjs —— `pnpm ship` 的**本地两段**：工作树读数、commit、push（规范 §13.6）。
  *
@@ -59,7 +60,6 @@ export function pushFailureNote(result, ctx) {
   }
   return classifyPushFailure(result?.stdout, result?.stderr, ctx).note;
 }
-
 /**
  * push 被拒时那一跳的**退码**：ref 冲突（远端抢先）是「树之外的原因」，与判据红分开。
  *

@@ -1,5 +1,7 @@
 "use client";
 
+/* oxlint-disable no-console -- LogProvider 是 console 拦截器本体：读取原始 console 方法并替换为日志转发 */
+
 import React, { useCallback, useEffect, useRef } from "react";
 
 import { useInterval } from "~/components/ui/use-interval";

@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * `executor-cli-stream.ts` — comfy-cli stdout/stderr 流解析（ISSUE #570 第 5 项）
  * ===========================================================================
@@ -531,7 +532,6 @@ export type CliFinisherDeps = {
   settle: () => boolean;
   taskId: string;
 };
-
 export type CliFinisher = (ok: boolean, env: unknown) => void;
 
 /** 构造 envelope 收口函数（完成 / 失败 + 校验错误落日志）。 */

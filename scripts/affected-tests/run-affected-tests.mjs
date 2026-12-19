@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // @ts-nocheck -- 提交门槛脚本：无类型消费方，tsc 面在 src/**
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * run-affected-tests.mjs — 把「固定清单 + 受影响用例」真正起起来的那一步
  *

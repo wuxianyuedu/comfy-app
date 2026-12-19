@@ -4,6 +4,7 @@ import { Button } from "~/components/ui/button";
 import { X } from "lucide-react";
 import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select";
 import { SelectMenu } from "~/components/ui/select-menu";
+import { isRecord } from "~/lib/is-record";
 import { cn } from "~/lib/utils";
 import {
   WORKSHOP_INPUT_TYPES,
@@ -18,6 +19,27 @@ import { getWorkflowType } from "~/lib/workflow/workflow-types";
 
 export function modeLabel(mode: string): string {
   return getWorkflowType(mode)?.label ?? mode;
+}
+
+/** 适配器的输入映射里是否已经接了某个统一输入类型。 */
+export function hasInputType(inputs: RemoteModeAdapter["inputs"], type: string): boolean {
+  return inputs.some((input) => input.type === type);
+}
+
+/** 按点分路径读取任意嵌套对象（数组支持整数下标）。 */
+export function readFieldPath(obj: unknown, path: string): unknown {
+  let cur: unknown = obj;
+  for (const part of path.split(".")) {
+    if (Array.isArray(cur)) {
+      const idx = Number(part);
+      cur = Number.isInteger(idx) ? cur[idx] : undefined;
+    } else if (isRecord(cur)) {
+      cur = cur[part];
+    } else {
+      return undefined;
+    }
+  }
+  return cur;
 }
 
 /** 键值对形式的字段标签：中文名 + 机器 id 上标。

@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 /** JsonViewer — 重构：此前自写的纯客户端 JSON 查看器（660+ 行）有结构性问题 —— PrimitiveRow 用 `<div>` 渲染值、block-in-block 把 key-value 拆成两行；嵌套 paddingLeft 在深 indent 处把值挤到右侧造成视觉错位；primitive string 整段渲染、没有 substring 着色，active hit 看不出来。
  * 现改用 react18-json-view 处理渲染层（语法着色 / 容器折叠 / 长 string 折叠 / 暗黑主题 / clipboard / 多主题 + URL 识别）；本模块只负责：① 搜索（collectHits 遍历 + 计数 + Enter/Shift+Enter/箭头/Esc）；② scroll-into-view（active hit 居中）；③ DOM 后处理（text node 内 substring 高亮 + active hit 的 data-jv-active-hit 标记）。
@@ -370,7 +371,6 @@ export const JsonViewer = (props: JsonViewerProps) => {
       e.currentTarget.blur();
     }
   };
-
   // ── 拷贝 ──
   /* 成败都改口（规范 16 §16.2.4.43）：收口前这里只判成功，失败时按钮一动不动。 */
   const copied = useFlashState();

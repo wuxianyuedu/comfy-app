@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 // ── 应用内控制台的**命令目录**（纯叶子：零 IO、零 React、零 server-only）─────
 //
 // 用户侧诉求（ISSUE #1327）：界面上做个控制台，能直接跑那些「本来要另开一个
@@ -513,7 +514,6 @@ export function parseConsoleLine(line: string): ParsedConsoleLine {
   if (tokens.length === 0) {
     return { ok: false, reason: "命令为空" };
   }
-
   const [file, ...args] = tokens;
   if (file === undefined) {
     return { ok: false, reason: "命令为空" };

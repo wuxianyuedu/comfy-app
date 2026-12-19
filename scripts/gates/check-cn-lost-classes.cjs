@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // @ts-nocheck -- 提交门槛脚本：自写类串被 cn() 吃掉（供 .githooks/pre-commit 的 D0 调用）
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * `cn()` 静默丢类 —— 规范见 docs/standards/16-shadcn-ui与表单校验.md §16.2.3.3。
  *

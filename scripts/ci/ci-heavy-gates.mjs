@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * `ci-heavy-gates.mjs` — 平台侧「重档静态判据」那一格的**条目执行者**。
  *

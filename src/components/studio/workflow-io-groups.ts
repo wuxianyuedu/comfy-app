@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * 工作流 IO 的**分组与预设**（`workflow-io.ts` 的拆分件）：DimensionGroup / VideoGroup 推断、尺寸与视频预设表、
  * `parseRatioFromLabel` / `dimsForRatio` / `pickClarityPreset` 等与「具体某条对外参数」无关的聚合规则。主模块保留
@@ -508,7 +509,6 @@ function asNodeSlotView(value: unknown): {
   }
   return { inputs, widgets: rawWidgets };
 }
-
 /** RAW 图直读：扫顶层节点的控件输入，认出尺寸组并取图内值（#4550）。
  *
  *  槽位序与 `raw-overrides` 的 `widgetSlot` 同一口径（带 `widget` 标记的输入

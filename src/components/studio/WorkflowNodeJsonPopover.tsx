@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /* ════════════════════════════════════════════════════════════════════════
  *  WorkflowNodeJsonPopover.tsx — 节点 JSON 查看弹层（纯展示组件）。
  *  不 import 任何 store / context：靠这一条打破与 WorkflowStores.tsx 的循环依赖

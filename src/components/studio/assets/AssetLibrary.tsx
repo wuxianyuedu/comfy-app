@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 /**
  * `AssetLibrary` — 资产库页（ISSUE #4868 建页；#4943 改为目录树版式）。
@@ -184,7 +185,6 @@ export const AssetLibrary = ({ onOpenHistory }: AssetLibraryProps = {}) => {
     },
     [c.items],
   );
-
   const handleBatchMove = useCallback(() => {
     const assets = selection.selectedAssets;
     const first = assets[0];

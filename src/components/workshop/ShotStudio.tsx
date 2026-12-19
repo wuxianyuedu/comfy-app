@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 import React from "react";
 import { randomSeed } from "~/lib/comfyui/random-seed";
 import { isWantedOutput } from "~/lib/workshop/output-filter";
@@ -41,6 +42,7 @@ import { paramString } from "~/lib/workshop/param-coerce";
 import { ShotReviewDialog } from "~/components/agent-run/ShotReviewDialog";
 import { omitKey } from "~/lib/omit-key";
 import { ShotStudioToolbar } from "./ShotStudioToolbar";
+import { charactersById, findSceneById, findStyleBySlug } from "./shot-studio-helpers";
 
 type Props = {
   characters: Array<Character>;
@@ -120,10 +122,9 @@ function useAutoFillPrompts(
         if (shot.prompt.trim() || editedRef.current.has(shot.id)) {
           return shot;
         }
-        const scene = scenes.find((sc) => sc.id === shot.sceneId);
-        const characterIds = new Set(shot.characterIds);
-        const chars = characters.filter((c) => characterIds.has(c.id));
-        const style = styles.find((st) => st.slug === shot.skillSlug);
+        const scene = findSceneById(scenes, shot.sceneId);
+        const chars = charactersById(characters, shot.characterIds);
+        const style = findStyleBySlug(styles, shot.skillSlug);
         return {
           ...shot,
           prompt: buildShotPrompt(shot, scene, chars, style),
@@ -437,7 +438,6 @@ export const ShotStudio = ({
       }),
     );
   }
-
   return (
     <div className="flex flex-col gap-4">
       <ShotStudioToolbar

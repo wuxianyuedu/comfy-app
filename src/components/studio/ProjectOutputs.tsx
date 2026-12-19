@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 import { FolderOpen, Image as ImageIcon } from "lucide-react";
 
@@ -462,7 +463,6 @@ export const ProjectOutputs = () => {
       </DocumentFrame>
     );
   }
-
   return (
     <DocumentFrame
       backdrop={<AuroraBackdrop />}

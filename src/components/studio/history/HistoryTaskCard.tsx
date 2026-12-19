@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 import { memo, useState } from "react";
 import {
   ChevronDown,
@@ -279,7 +280,6 @@ const HistoryTaskActionBar = ({
     </div>
   );
 };
-
 /** 历史记录列表中的单条任务卡片（缩略图 + 状态 + 模型/模式 + 提示词 + 错误 + 操作区）。
  *
  *  布局按 ISSUE #4619 重排：主行显示「模式 + 模型名 + 时间」
