@@ -2280,6 +2280,13 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 
 - 清账：`max-lines` 1 份、`curly` 5 处、`max-nested-callbacks` 1 处、`no-unnecessary-condition` 7 处。
 
+**清账进度（2026-12-19，第五十三刀：拆 `studio/workflow-editor/workflow-editor-build-nodes.ts` 654 → 两份）**：
+
+- `workflow-editor-build-boundary.ts`（303 行）：边界构建层（Z 常量 / 类型 / buildBoundaryPinNode /
+  buildBoundaryGroup / layoutBoundaryPins）；`workflow-editor-build-nodes.ts`（376 行）：buildInitialNodes 主体 + 转出。
+
+- 清账：`max-lines` 1 份、`no-unnecessary-condition` 4 处。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
