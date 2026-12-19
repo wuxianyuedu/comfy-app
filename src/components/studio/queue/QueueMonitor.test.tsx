@@ -237,6 +237,32 @@ describe("QueueMonitor", () => {
     expect(screen.getByText(/^工作流 done1$/)).toBeInTheDocument();
   });
 
+  it("最近结果用表格展示（可扫读列头与行内容）", () => {
+    monitorMock.mockReturnValue(
+      controller({
+        recent: [
+          row({
+            id: "done-1",
+            status: "SUCCEEDED",
+            workflowName: "工作流 A",
+            modelName: "模型X",
+            finishedAt: new Date("2026-01-01T00:01:00Z"),
+            claimedAt: new Date("2026-01-01T00:00:10Z"),
+          }),
+        ],
+      }),
+    );
+    render(<QueueMonitor onOpenComfyui={vi.fn()} onOpenVideoQueue={vi.fn()} />);
+    const table = screen.getByRole("table");
+    expect(within(table).getByRole("columnheader", { name: "时间" })).toBeInTheDocument();
+    expect(within(table).getByRole("columnheader", { name: "任务" })).toBeInTheDocument();
+    expect(within(table).getByRole("columnheader", { name: "状态" })).toBeInTheDocument();
+    expect(within(table).getByRole("columnheader", { name: "耗时" })).toBeInTheDocument();
+    expect(within(table).getByRole("columnheader", { name: "操作" })).toBeInTheDocument();
+    expect(within(table).getByText("工作流 A")).toBeInTheDocument();
+    expect(within(table).getByText("模型X")).toBeInTheDocument();
+  });
+
   it("离线且一条任务都没有：退回整页空态并给启动出口", () => {
     monitorMock.mockReturnValue(controller({ online: false, waitingCount: 0 }));
     const onOpenComfyui = vi.fn();

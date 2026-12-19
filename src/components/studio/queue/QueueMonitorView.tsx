@@ -103,7 +103,6 @@ const QueueMonitorViewInner = ({
           estimateQueuedWaitMs(c.stats.queued, avgDurationMs, runningRemainingMs) ??
             avgDurationMs * c.stats.queued,
         )}（估算）`;
-  const recentRows = useMemo(() => recent.map((row) => ({ leading: "", row })), [recent]);
   /* 空态判据看**未筛选**的全量：筛到一个不剩时不能误报「一条任务都没有」。 */
   const hasAny =
     running !== null || c.runningRows.length > 0 || c.queued.length > 0 || c.recent.length > 0;
@@ -367,7 +366,6 @@ const QueueMonitorViewInner = ({
               queued={queued}
               queuedRows={queuedRows}
               recent={recent}
-              recentRows={recentRows}
               totalQueueEtaText={totalQueueEtaText}
             />
             <QueueListFooter c={c} />
