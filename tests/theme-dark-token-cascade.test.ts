@@ -51,9 +51,9 @@ describe("主题别名 token 在两态下各自生效（ISSUE #609）", () => {
   });
 
   it("深色下 --card / --background / --border 取深色值（不被浅色档恒压）", () => {
-    expect(dark.get("--card")).toBe("#151518");
+    expect(dark.get("--card")).toBe("#1b1b1e");
     expect(dark.get("--background")).toBe("#0a0a0b");
-    expect(dark.get("--border")).toBe("#262628");
+    expect(dark.get("--border")).toBe("#3a3a42");
   });
 
   it("浅色下（无 .dark）仍取浅色值", () => {
