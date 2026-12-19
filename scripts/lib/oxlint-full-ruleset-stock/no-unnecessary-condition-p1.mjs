@@ -15,6 +15,8 @@
  * 2026-12-16：拆 `studio/workflow-utils.ts` 四份时清掉 4 处（`renderSubgraphWidgetValue` 末段被上面
  * 两条分支吃干净的 null 判断与类型联合、`computeKahnLayout` 里 `Record<number,…>` 索引读成「必有」的
  * `||=`、`detail.rawNodes ?? []` 旁多余的 `rawNode?.`），余 **993 处 / 373 份**。
+ * 2026-12-19：拆 `use-workflow-actions.ts` 时清掉 7 处（`d?.template` 的 `?.`、判别联合的 `=== true`
+ *  与 `d &&` 前缀、`payload === undefined` 与 `tpl.name ?? name` 的死分支、`d.broken ?? []`）。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -363,7 +365,6 @@ export const stock = {
   "src/components/studio/workflow-library/WorkflowOutputParamCardColumn.tsx": 1,
   "src/components/studio/workflow-library/WorkflowParamCardColumn.tsx": 2,
   "src/components/studio/workflow-library/hooks/use-param-wiring.ts": 1,
-  "src/components/studio/workflow-library/hooks/use-workflow-actions.ts": 7,
   "src/components/studio/workflow-library/hooks/use-workflow-import.ts": 1,
   "src/components/studio/workflow-library/hooks/use-workflow-library.ts": 7,
   "src/components/studio/workflow-library/sections/LocalConflictDialog.tsx": 2,
