@@ -9,20 +9,20 @@ import { dialogBackdropClass } from "~/components/ui/dialog-overlay";
 import { Button } from "~/components/ui/button";
 import { XIcon } from "lucide-react";
 
-function Sheet({ ...props }: SheetPrimitive.Root.Props) {
+const Sheet = ({ ...props }: SheetPrimitive.Root.Props) => {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />;
-}
+};
 
-function SheetTrigger({ ...props }: SheetPrimitive.Trigger.Props) {
+const SheetTrigger = ({ ...props }: SheetPrimitive.Trigger.Props) => {
   return <SheetPrimitive.Trigger data-slot="sheet-trigger" {...props} />;
-}
+};
 
-function SheetClose({ ...props }: SheetPrimitive.Close.Props) {
+const SheetClose = ({ ...props }: SheetPrimitive.Close.Props) => {
   return <SheetPrimitive.Close data-slot="sheet-close" {...props} />;
-}
+};
 
 /** 抽屉遮罩：内容面板不再自绘，改由本组件挂在 Backdrop 上（点遮罩即关闭）。 */
-function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
+const SheetOverlay = ({ className, ...props }: SheetPrimitive.Backdrop.Props) => {
   return (
     <SheetPrimitive.Backdrop
       // 遮罩与 dialog 共用同一份（含「让出标题行」的硬判据，ISSUE #310）。
@@ -35,10 +35,10 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
       {...props}
     />
   );
-}
+};
 
 /** 抽屉面板 + 遮罩的成对渲染：调用处只关心面板内容。 */
-function SheetContent({
+const SheetContent = ({
   className,
   panelClassName,
   side = "right",
@@ -49,7 +49,7 @@ function SheetContent({
   panelClassName?: string;
   showCloseButton?: boolean;
   side?: "top" | "right" | "bottom" | "left";
-}) {
+}) => {
   return (
     /* Base UI 的 `Dialog.Popup` 必须有 `Dialog.Portal` 祖先（Radix 可省），缺了会抛 `Base UI: <Dialog.Portal> is missing.` 把组件树打崩（面板与关闭按钮一起消失）。
        `ui/dialog` 与 `ui/fullscreen-dialog` 都包了 Portal，此处此前漏了；走 Portal 才不受调用方祖先 `transform` / `backdrop-filter` 包含块影响。 */
@@ -78,9 +78,9 @@ function SheetContent({
       </SheetPrimitive.Popup>
     </SheetPrimitive.Portal>
   );
-}
+};
 
-function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
+const SheetHeader = ({ className, ...props }: React.ComponentProps<"div">) => {
   return (
     <div
       className={cn("flex flex-col gap-0.5 p-4", className)}
@@ -88,9 +88,9 @@ function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
       {...props}
     />
   );
-}
+};
 
-function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
+const SheetFooter = ({ className, ...props }: React.ComponentProps<"div">) => {
   return (
     <div
       className={cn("mt-auto flex flex-col gap-2 p-4", className)}
@@ -98,9 +98,9 @@ function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
       {...props}
     />
   );
-}
+};
 
-function SheetTitle({ className, ...props }: SheetPrimitive.Title.Props) {
+const SheetTitle = ({ className, ...props }: SheetPrimitive.Title.Props) => {
   return (
     <SheetPrimitive.Title
       className={cn("font-heading text-foreground text-base font-medium", className)}
@@ -108,9 +108,9 @@ function SheetTitle({ className, ...props }: SheetPrimitive.Title.Props) {
       {...props}
     />
   );
-}
+};
 
-function SheetDescription({ className, ...props }: SheetPrimitive.Description.Props) {
+const SheetDescription = ({ className, ...props }: SheetPrimitive.Description.Props) => {
   return (
     <SheetPrimitive.Description
       className={cn("text-ink-soft text-sm", className)}
@@ -118,7 +118,7 @@ function SheetDescription({ className, ...props }: SheetPrimitive.Description.Pr
       {...props}
     />
   );
-}
+};
 
 export {
   Sheet,

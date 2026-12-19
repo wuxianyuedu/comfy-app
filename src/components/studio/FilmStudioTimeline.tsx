@@ -10,7 +10,7 @@ type FilmStudioTimelineProps = {
   bgmName: string | null;
 };
 
-export function FilmStudioTimeline({ bgmName }: FilmStudioTimelineProps) {
+export const FilmStudioTimeline = ({ bgmName }: FilmStudioTimelineProps) => {
   return (
     <div className="border-border-subtle bg-panel-deep mt-auto rounded-xl border p-3">
       {/* Time ruler：明确标注只读，避免把示意当成可拖剪的时间线。 */}
@@ -77,4 +77,4 @@ export function FilmStudioTimeline({ bgmName }: FilmStudioTimelineProps) {
       </div>
     </div>
   );
-}
+};

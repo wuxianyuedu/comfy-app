@@ -26,7 +26,13 @@ type CanvasContextMenuProps = {
   y: number;
 };
 
-export function CanvasContextMenu({ x, y, onPick, onPickTest, onClose }: CanvasContextMenuProps) {
+export const CanvasContextMenu = ({
+  x,
+  y,
+  onPick,
+  onPickTest,
+  onClose,
+}: CanvasContextMenuProps) => {
   return (
     /* SAFETY: 类型断言已复核 */
     <DropdownMenu
@@ -104,4 +110,4 @@ export function CanvasContextMenu({ x, y, onPick, onPickTest, onClose }: CanvasC
       </DropdownMenuContent>
     </DropdownMenu>
   );
-}
+};

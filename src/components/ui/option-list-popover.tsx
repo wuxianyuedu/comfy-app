@@ -25,7 +25,7 @@ export type OptionListItem = {
   value: string;
 };
 
-export function OptionListPopover({
+export const OptionListPopover = ({
   value,
   items,
   onSelect,
@@ -59,7 +59,7 @@ export function OptionListPopover({
   triggerClassName?: string;
   triggerTitle?: string;
   value: string;
-}) {
+}) => {
   const [open, setOpen] = useState(false);
   /* 内部 state 与外部回调一起用：外部只想「被通知」时（如画布变换后关闭）
    * 不必自己持有 state。 */
@@ -141,4 +141,4 @@ export function OptionListPopover({
       </PopoverContent>
     </Popover>
   );
-}
+};

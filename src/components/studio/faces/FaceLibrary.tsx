@@ -41,7 +41,7 @@ const config: ResearchLibraryViewConfig<FacePreset> = {
   view: "face",
 };
 
-export function FaceLibrary() {
+export const FaceLibrary = () => {
   const c = useFaceLibrary();
   const controller: ResearchLibraryController<FacePreset> = {
     batchError: "",
@@ -65,4 +65,4 @@ export function FaceLibrary() {
     togglePreset: c.toggleFace,
   };
   return <ResearchLibraryView config={config} controller={controller} />;
-}
+};

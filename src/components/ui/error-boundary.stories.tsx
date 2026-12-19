@@ -20,21 +20,14 @@ type Story = StoryObj<typeof meta>;
 
 /** 一个**真的会抛**的子树：story 里的「故障注入」。
  *  抛在渲染期，正是 ErrorBoundary 接的那一类。 */
-function Boom({ explode }: { explode: boolean }) {
+const Boom = ({ explode }: { explode: boolean }) => {
   if (explode) {
     throw new Error("渲染期炸了：这个子树的 props 不合法");
   }
   return <p className="text-ink-muted text-sm">子树正常渲染。点上面的按钮让它抛一次。</p>;
-}
-
-/** 默认降级 UI（不传 `fallback`）：红色卡片 + 重试。
- *  重试后子树重新渲染 —— 仍抛就再落回来（这一条是 `getDerivedStateFromError`
- *  与「重试」按钮那对状态的现场）。 */
-export const DefaultFallback: Story = {
-  render: () => <BoomDemo />,
 };
 
-function BoomDemo() {
+const BoomDemo = () => {
   const [explode, setExplode] = useState(false);
   /* `key` 变化时把边界整个重挂一次 —— 这是「重试」之外的第二种复位方式，
    * 也是调用处的常见做法（换了数据源就换一个边界）。 */
@@ -69,7 +62,14 @@ function BoomDemo() {
       </div>
     </div>
   );
-}
+};
+
+/** 默认降级 UI（不传 `fallback`）：红色卡片 + 重试。
+ *  重试后子树重新渲染 —— 仍抛就再落回来（这一条是 `getDerivedStateFromError`
+ *  与「重试」按钮那对状态的现场）。 */
+export const DefaultFallback: Story = {
+  render: () => <BoomDemo />,
+};
 
 /** `fallback` 传函数：能拿到真实错误对象（`message` / `stack`），这是它与「传一块静态节点」的实质差别。
  * ⚠️ 这条 story 会故意在控制台留一条错误（子树真抛了），这是它的现场、不是缺陷；同理 `onError` 也被接上，用来展示「上报口拿到的是什么」。

@@ -18,13 +18,13 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-function CanvasShell({ children }: { children: React.ReactNode }) {
+const CanvasShell = ({ children }: { children: React.ReactNode }) => {
   return (
     <div className="bg-canvas-deep border-border-strong relative h-44 w-lg overflow-hidden rounded-xl border">
       {children}
     </div>
   );
-}
+};
 
 /** 全部偏好都是默认值：按钮上**没有**那颗小点。 */
 export const NoOverrides: Story = {

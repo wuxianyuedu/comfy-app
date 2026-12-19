@@ -19,7 +19,7 @@ import { Hint } from "~/components/ui/hint";
  * + 端口名。ComfyUI 真实节点把圆点放在画布边缘、
  * 把名字 + 类型章放在卡片内部；我们镜像这套几何，
  * 好让每个端口行一眼读出它属于节点哪一侧。 */
-export function PortRow({
+export const PortRow = ({
   side,
   color,
   type,
@@ -29,7 +29,7 @@ export function PortRow({
   name: string;
   side: "in" | "out";
   type: string;
-}) {
+}) => {
   const isOut = side === "out";
   // ComfyUI 给输出固定用青色调，输入则按类别派生。
   // 输出侧的青色是「类型色」的近亲（见 constants.ts 的豁免登记），与
@@ -63,7 +63,7 @@ export function PortRow({
       </Hint>
     </div>
   );
-}
+};
 
 /** 右对齐的章，显示 widget 的默认值，按 widget 类型着色，
  * 好让用户一眼分辨：字符串 / 数字 / 布尔 / 下拉
@@ -102,7 +102,7 @@ function widgetValueToText(v: unknown): string {
   return "";
 }
 
-export function WidgetValueChip({ widget, value }: { value: unknown; widget: string | null }) {
+export const WidgetValueChip = ({ widget, value }: { value: unknown; widget: string | null }) => {
   if (widget === "toggle") {
     const on = value === true || value === "true" || value === "True";
     return (
@@ -141,11 +141,11 @@ export function WidgetValueChip({ widget, value }: { value: unknown; widget: str
       </span>
     </Hint>
   );
-}
+};
 
 /** 「当前清单」单行清单摘要 —— 从主组件
  * 的「nodes」页签 render 原样提出。 */
-export function ManifestSummary({ summary }: { summary: NonNullable<SettingsResp["summary"]> }) {
+export const ManifestSummary = ({ summary }: { summary: NonNullable<SettingsResp["summary"]> }) => {
   return (
     <div className="border-border bg-bg text-ink-muted mb-4 rounded-lg border px-3 py-2 text-xs">
       当前清单：共 <b className="text-ink">{summary.totalNodes}</b> 个节点类型
@@ -156,12 +156,12 @@ export function ManifestSummary({ summary }: { summary: NonNullable<SettingsResp
       {summary.missingPaths?.length ? ` · ⚠️ ${summary.missingPaths.length} 个目录未找到` : ""}
     </div>
   );
-}
+};
 
 /** 两阶段解析进度条（扫描 → 哈希）—— 从
  * 主组件的「nodes」页签 render 原样提出。只在`loading` 且尚无
  * 摘要时渲染（条件由调用方维持）。 */
-export function ParseProgressBanner({ progress }: { progress: ParseProgress }) {
+export const ParseProgressBanner = ({ progress }: { progress: ParseProgress }) => {
   return (
     <div className="border-border bg-bg/50 text-ink-muted mb-4 rounded-lg border border-dashed px-3 py-3 text-xs">
       {/* 顶行：当前阶段 + 包计数（用户最关心的）。.py 文件数
@@ -215,14 +215,14 @@ export function ParseProgressBanner({ progress }: { progress: ParseProgress }) {
       )}
     </div>
   );
-}
+};
 
 /** 单行解析日志（ISSUE #4470）。`memo` + 稳定 `id` key：流式解析每来一行
  * `setLogs` 都会生成新数组，但已有行的 `log` 对象身份不变 → memo 命中、只渲染
  * 新增的那一行，不再把最多 2000 行 div 全量 reconcile 一遍（大包解析可感知卡顿）。
  * 用 `id` 而非数组下标做 key：尾部窗口滚动时下标会整体平移，稳定的 id 才能保证
  * React 认出同一行、复用 DOM 与自动滚动的 `[data-log-row]` 定位。 */
-const ParseLogRow = memo(function ParseLogRow({ log }: { log: ParseLogEntry }) {
+const ParseLogRow = memo(({ log }: { log: ParseLogEntry }) => {
   return (
     <div
       className={log.level === "error" ? "text-destructive" : "text-success-strong"}
@@ -232,11 +232,12 @@ const ParseLogRow = memo(function ParseLogRow({ log }: { log: ParseLogEntry }) {
     </div>
   );
 });
+ParseLogRow.displayName = "ParseLogRow";
 
 /** 实时解析控制台（日志列表）—— 从主组件的
  * 「nodes」页签 render 原样提出。两个滚动 ref 属于主组件的
  * 自动滚动 effect，原样透传。 */
-export function ParseConsole({
+export const ParseConsole = ({
   logs,
   parsing,
   logsRef,
@@ -246,7 +247,7 @@ export function ParseConsole({
   logs: Array<ParseLogEntry>;
   logsRef: RefObject<HTMLDivElement | null>;
   parsing: boolean;
-}) {
+}) => {
   return (
     <div className="mb-4" ref={logsRef}>
       <div className="mb-1 flex items-center justify-between">
@@ -275,11 +276,11 @@ export function ParseConsole({
       )}
     </div>
   );
-}
+};
 
 /** 按包的报告卡片（「最近解析结果」）—— 从主组件
  * 的「nodes」页签 render 原样提出。 */
-export function ReportCards({ report }: { report: ParseReport }) {
+export const ReportCards = ({ report }: { report: ParseReport }) => {
   return (
     <div className="mt-2">
       <div className="mb-2 flex items-center justify-between">
@@ -355,4 +356,4 @@ export function ReportCards({ report }: { report: ParseReport }) {
       </div>
     </div>
   );
-}
+};

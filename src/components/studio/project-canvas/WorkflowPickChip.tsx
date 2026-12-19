@@ -26,13 +26,13 @@ type WorkflowPickChipProps = {
   value: string;
 };
 
-export function WorkflowPickChip({
+export const WorkflowPickChip = ({
   value,
   options,
   onSelect,
   emptyHint,
   loading = false,
-}: WorkflowPickChipProps) {
+}: WorkflowPickChipProps) => {
   const sel = options.find((option) => option.id === value);
 
   return (
@@ -92,4 +92,4 @@ export function WorkflowPickChip({
       value={value}
     />
   );
-}
+};

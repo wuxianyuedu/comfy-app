@@ -5,7 +5,7 @@ import { Hint } from "~/components/ui/hint";
 /* 参数行尾部的只读徽标：标出该行被哪个对外参数落到；落点事实只在表单行标一次，
  * 卡片不重复画线。没有任何对外参数落到这一行时不渲染。 */
 
-export function ParamOwnerTag({ label }: { label?: string }) {
+export const ParamOwnerTag = ({ label }: { label?: string }) => {
   if (label === undefined || label === "") {
     return null;
   }
@@ -19,4 +19,4 @@ export function ParamOwnerTag({ label }: { label?: string }) {
       </span>
     </Hint>
   );
-}
+};

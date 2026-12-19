@@ -13,13 +13,13 @@ import { cn } from "~/lib/utils";
  * `aria-current="location"` 与设置页目录同款的 `u-selection` 选中态。
  * sticky 只在这一列上 —— 右侧分区照常随页面滚，左侧清单始终在视野里。
  */
-export function UiKitCategoryNav({
+export const UiKitCategoryNav = ({
   activeId,
   onSelect,
 }: {
   activeId: UiKitCategoryId;
   onSelect: (id: UiKitCategoryId) => void;
-}) {
+}) => {
   return (
     <nav aria-label="控件分类" className="shrink-0">
       <p className="text-ink-faint text-2xs mb-2 px-2 font-semibold tracking-wider uppercase">
@@ -52,4 +52,4 @@ export function UiKitCategoryNav({
       </ul>
     </nav>
   );
-}
+};

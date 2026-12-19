@@ -46,7 +46,7 @@ function demoPropsFromArgs(value: unknown): SimpleKeyHandlerProps {
 type Story = StoryObj<typeof meta>;
 
 /** 把回显做进 render：交互结果在画布上直接看得见。 */
-function Demo({ keys, ignoreRepeat, preventDefault }: SimpleKeyHandlerProps) {
+const Demo = ({ keys, ignoreRepeat, preventDefault }: SimpleKeyHandlerProps) => {
   const [log, setLog] = useState("（还没按键）");
   const hit = useState(0);
   return (
@@ -72,7 +72,7 @@ function Demo({ keys, ignoreRepeat, preventDefault }: SimpleKeyHandlerProps) {
       </div>
     </div>
   );
-}
+};
 
 export const Default: Story = {
   render: (args) => <Demo {...demoPropsFromArgs(args)} />,

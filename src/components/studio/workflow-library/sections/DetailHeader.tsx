@@ -51,7 +51,7 @@ function mtimeOf(sec: number | null | undefined): string | null {
 
 /** 详情里的文件名 / 修改时间 / 标识一行（#5895）。列表保持单行不显示这三项，
  *  点开工作流后在这一行给出 —— 同名工作流据此区分是哪一份磁盘文件。 */
-export function WorkflowIdentityMeta({ workflow }: { workflow: WorkflowRow }) {
+export const WorkflowIdentityMeta = ({ workflow }: { workflow: WorkflowRow }) => {
   const fileName = fileNameOf(workflow.sourcePath);
   const modified = mtimeOf(workflow.diskMtimeSec ?? workflow.sourceMtimeSec);
   if (fileName === null && modified === null) {
@@ -78,7 +78,7 @@ export function WorkflowIdentityMeta({ workflow }: { workflow: WorkflowRow }) {
       <span className="shrink-0 font-mono">标识 {workflow.id.slice(0, 8)}</span>
     </p>
   );
-}
+};
 
 type DetailHeaderProps = {
   /** 「存为官方版」进行中（本条工作流的转换请求在飞）。 */
@@ -133,7 +133,7 @@ type DetailHeaderProps = {
   workflow: WorkflowRow;
 };
 
-export function DetailHeader({
+export const DetailHeader = ({
   workflow,
   usable,
   enabled,
@@ -164,7 +164,7 @@ export function DetailHeader({
   onPublish,
   onToggleEnabled,
   onUpdateJson,
-}: DetailHeaderProps) {
+}: DetailHeaderProps) => {
   /* 多模式时点击顶部模式徽标展开全部模式的小提示（问题：模式重复罗列，
    * 收敛到顶部一处）。 */
   const [showAllModes, setShowAllModes] = useState(false);
@@ -498,4 +498,4 @@ export function DetailHeader({
       </div>
     </div>
   );
-}
+};

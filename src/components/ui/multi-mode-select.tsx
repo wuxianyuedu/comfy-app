@@ -61,14 +61,14 @@ type MultiModeSelectProps = {
  * 底下的按钮被切在视口外（`overflow-hidden` 又让整块浮层无法滚动救回来）。 */
 const LIST_CONTENT_MAX_H = 360;
 
-export function MultiModeSelect({
+export const MultiModeSelect = ({
   modes,
   defaultMode,
   onChange,
   className = "",
   disabled = false,
   hideExtraBadge = false,
-}: MultiModeSelectProps) {
+}: MultiModeSelectProps) => {
   const [open, setOpen] = useState(false);
   // 浮层当前展示的分类页签（图像/视频/音频）。
   const [activeTab, setActiveTab] = useState<WorkflowCategory>("image");
@@ -364,4 +364,4 @@ export function MultiModeSelect({
       </PopoverContent>
     </Popover>
   );
-}
+};

@@ -23,7 +23,7 @@ async function flushFrame() {
 
 /** 最小复刻 WorkflowEditorInner 的聚焦 effect 形状：
  *  依赖里有会随节点整批同步而抖动的 nodeCount。 */
-function FitHarness({
+const FitHarness = ({
   graphKey,
   nodeCount,
   applied,
@@ -32,7 +32,7 @@ function FitHarness({
   graphKey: string;
   /** 会随节点整批同步而变化 —— 正是让 effect 重跑、并 cleanup 掉未触发 rAF 的依赖。 */
   nodeCount: number;
-}) {
+}) => {
   const schedulerRef = useRef<ReturnType<typeof createFitOnceScheduler> | null>(null);
   schedulerRef.current ??= createFitOnceScheduler();
 
@@ -60,7 +60,7 @@ function FitHarness({
   }, [graphKey, nodeCount, applied]);
 
   return null;
-}
+};
 
 describe("打开子图时的自动聚焦调度", () => {
   it("rAF 被 cleanup 取消后仍会重排 —— 切进子图一定下发一次视口", async () => {

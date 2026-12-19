@@ -129,9 +129,9 @@ describe("exposedParamLabel / exposedClassOf", () => {
 describe("lora 契约口（FR-QA-02③ · #2622）", () => {
   it("默认契约不再带 lora 口（基线 JSON 已移除；作者可在契约编辑器里加回）", () => {
     for (const mode of ["T2I", "I2I", "T2V", null]) {
-      const ids = exposedParamsForMode(mode).map((def) => def.id);
-      expect(ids).not.toContain("lora-name");
-      expect(ids).not.toContain("lora-strength");
+      const paramIds = exposedParamsForMode(mode).map((def) => def.id);
+      expect(paramIds).not.toContain("lora-name");
+      expect(paramIds).not.toContain("lora-strength");
     }
   });
 

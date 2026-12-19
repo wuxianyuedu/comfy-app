@@ -6,23 +6,23 @@ import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 import { cn } from "~/lib/utils";
 import { useOverlayBoundary } from "~/components/ui/use-overlay-boundary";
 
-function TooltipProvider({
+const TooltipProvider = ({
   /* 300ms 是「悬停提示」的节奏档：贴近原生 `title=` 的出现速度，避免鼠标划过
    * 密集工具条时一串浮层连弹（`hint.tsx` 的调用点大半在工具条上）。
    * Base UI 自己给 trigger 的默认值是 600，这里显式定档、不靠默认值漂移。 */
   delay = 300,
   ...props
-}: TooltipPrimitive.Provider.Props) {
+}: TooltipPrimitive.Provider.Props) => {
   return <TooltipPrimitive.Provider data-slot="tooltip-provider" delay={delay} {...props} />;
-}
+};
 
-function Tooltip({ ...props }: TooltipPrimitive.Root.Props) {
+const Tooltip = ({ ...props }: TooltipPrimitive.Root.Props) => {
   return <TooltipPrimitive.Root data-slot="tooltip" {...props} />;
-}
+};
 
-function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {
+const TooltipTrigger = ({ ...props }: TooltipPrimitive.Trigger.Props) => {
   return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
-}
+};
 
 /* 提示气泡与窗口边缘之间的安全边距（px）。基元默认只留 5px，贴边控件上气泡右边缘会紧贴窗口边
  * （实测落在 1435/1440），窗口边框与内阴影压住最后几个像素，长文案像被裁掉。不是定位算错
@@ -30,7 +30,7 @@ function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {
  * 自然读数：再小圆角弧线贴着窗口边，再大窄窗下气泡被无谓推离锚点。 */
 const TOOLTIP_COLLISION_PADDING = 12;
 
-function TooltipContent({
+const TooltipContent = ({
   className,
   side = "top",
   sideOffset = 4,
@@ -43,7 +43,7 @@ function TooltipContent({
   Pick<
     TooltipPrimitive.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset" | "collisionPadding"
-  >) {
+  >) => {
   /* 可用区域由「视口减去应用级标题行」得来（壳态才有标题行）—— 见
    * `useOverlayBoundary` 的说明。首帧量不到视口时返回 `null`，此时**不传**
    * 这一档，退回基元默认的 `clipping-ancestors`（而不是拿假矩形摆位）。 */
@@ -77,6 +77,6 @@ function TooltipContent({
       </TooltipPrimitive.Positioner>
     </TooltipPrimitive.Portal>
   );
-}
+};
 
 export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider };

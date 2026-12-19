@@ -99,13 +99,7 @@ export const Widths: Story = {
   ),
 };
 
-/** 受控打开：`open` + `onOpenChange` 由外部状态驱动（日志弹窗的加宽按钮是
- *  同一个模式 —— 面板状态住在调用处，不在基元里）。 */
-export const Controlled: Story = {
-  render: () => <ControlledDemo />,
-};
-
-function ControlledDemo() {
+const ControlledDemo = () => {
   const [open, setOpen] = useState(false);
   return (
     <div className="flex flex-col items-start gap-3">
@@ -129,4 +123,10 @@ function ControlledDemo() {
       </Dialog>
     </div>
   );
-}
+};
+
+/** 受控打开：`open` + `onOpenChange` 由外部状态驱动（日志弹窗的加宽按钮是
+ *  同一个模式 —— 面板状态住在调用处，不在基元里）。 */
+export const Controlled: Story = {
+  render: () => <ControlledDemo />,
+};

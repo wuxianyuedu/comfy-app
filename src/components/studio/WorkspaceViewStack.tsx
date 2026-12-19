@@ -295,44 +295,47 @@ function renderView(deps: ViewRenderDeps, tab: ViewTab) {
  * 各约 492 个 DOM 节点）因此每切一次都做一遍 deferred 渲染，叠加 Chrome 对
  * `aria-hidden` 切换的无障碍树 / 布局重算，就是切页签的卡感来源。
  */
-const ViewPane = memo(function ViewPane({
-  deps,
-  isActive,
-  openedAt,
-  tab,
-}: {
-  deps: ViewRenderDeps;
-  isActive: boolean;
-  openedAt: number | null;
-  tab: ViewTab;
-}) {
-  const inner = isLazyView(tab.view) ? (
-    <ViewOpenedAtContext.Provider value={openedAt}>
-      {renderView(deps, tab)}
-    </ViewOpenedAtContext.Provider>
-  ) : (
-    <ViewOpenedAtContext.Provider value={openedAt}>
-      <ViewOpenReport view={tab.view}>{renderView(deps, tab)}</ViewOpenReport>
-    </ViewOpenedAtContext.Provider>
-  );
-  /* 重视图非活跃降级（ISSUE #4677）：DOM 摘除、状态保留、隐藏期零渲染。 */
-  const content = isHeavyView(tab.view) ? (
-    <HeavyViewGate active={isActive}>{inner}</HeavyViewGate>
-  ) : (
-    inner
-  );
-  return (
-    <div
-      aria-hidden={!isActive}
-      className={isActive ? "h-full" : "hidden h-full"}
-      data-view={tab.view}
-    >
-      <ViewTabActiveProvider active={isActive}>{content}</ViewTabActiveProvider>
-    </div>
-  );
-});
+const ViewPane = memo(
+  ({
+    deps,
+    isActive,
+    openedAt,
+    tab,
+  }: {
+    deps: ViewRenderDeps;
+    isActive: boolean;
+    openedAt: number | null;
+    tab: ViewTab;
+  }) => {
+    const inner = isLazyView(tab.view) ? (
+      <ViewOpenedAtContext.Provider value={openedAt}>
+        {renderView(deps, tab)}
+      </ViewOpenedAtContext.Provider>
+    ) : (
+      <ViewOpenedAtContext.Provider value={openedAt}>
+        <ViewOpenReport view={tab.view}>{renderView(deps, tab)}</ViewOpenReport>
+      </ViewOpenedAtContext.Provider>
+    );
+    /* 重视图非活跃降级（ISSUE #4677）：DOM 摘除、状态保留、隐藏期零渲染。 */
+    const content = isHeavyView(tab.view) ? (
+      <HeavyViewGate active={isActive}>{inner}</HeavyViewGate>
+    ) : (
+      inner
+    );
+    return (
+      <div
+        aria-hidden={!isActive}
+        className={isActive ? "h-full" : "hidden h-full"}
+        data-view={tab.view}
+      >
+        <ViewTabActiveProvider active={isActive}>{content}</ViewTabActiveProvider>
+      </div>
+    );
+  },
+);
+ViewPane.displayName = "ViewPane";
 
-export function WorkspaceViewStack({
+export const WorkspaceViewStack = ({
   tabs,
   activeKey,
   activeView,
@@ -356,7 +359,7 @@ export function WorkspaceViewStack({
   pendingModelTestRetry,
   projectsError,
   projectsLoading,
-}: WorkspaceViewStackProps) {
+}: WorkspaceViewStackProps) => {
   /* 当前屏「打开时刻」的记账 —— 交给 `ViewOpenReport` 在内容挂载点多读一次，由它算出「内容真的出现」减去这一步的耗时。
    * 时刻与对应视图成对存放（同一视图的两个项目页签算同一屏）；计时刻意放在
    * effect 里：渲染期调用 `performance.now()` 属 React 的不纯调用，effect 里合规。 */
@@ -438,4 +441,4 @@ export function WorkspaceViewStack({
       })}
     </AuroraBackgroundHost>
   );
-}
+};

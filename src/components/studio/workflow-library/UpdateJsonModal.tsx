@@ -27,7 +27,7 @@ type Props = {
   workflowName: string;
 };
 
-export function UpdateJsonModal({
+export const UpdateJsonModal = ({
   onClose,
   onGoToIO,
   onSubmit,
@@ -35,7 +35,7 @@ export function UpdateJsonModal({
   report,
   submitting,
   workflowName,
-}: Props) {
+}: Props) => {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -166,4 +166,4 @@ export function UpdateJsonModal({
       </DialogContent>
     </Dialog>
   );
-}
+};

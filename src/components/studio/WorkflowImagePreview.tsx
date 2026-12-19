@@ -7,7 +7,7 @@ import type { RawInputMeta } from "./workflow-types";
 import { Hint } from "~/components/ui/hint";
 
 /** 节点在 paramMap 里可以分配到的角色 */
-export function WorkflowImagePreview({ entry }: { entry: RawInputMeta }) {
+export const WorkflowImagePreview = ({ entry }: { entry: RawInputMeta }) => {
   const ref = entry.imageRef;
   const label = entry.localized ?? entry.label ?? entry.name;
   const [size, setSize] = useState<NaturalSize | null>(null);
@@ -63,6 +63,6 @@ export function WorkflowImagePreview({ entry }: { entry: RawInputMeta }) {
       )}
     </div>
   );
-}
+};
 
 /* ── ComfyUI 图节点的自定义节点渲染器 ── */

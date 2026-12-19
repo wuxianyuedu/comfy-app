@@ -3,7 +3,7 @@
  *  react-hooks/static-components。 */
 import { Separator } from "~/components/ui/separator";
 
-export function SectionHeader({
+export const SectionHeader = ({
   label,
   count,
   accent,
@@ -11,7 +11,7 @@ export function SectionHeader({
   accent: string;
   count: number;
   label: string;
-}) {
+}) => {
   return (
     <div className="border-border-strong mt-1 flex items-center gap-2 border-t pt-2.5">
       <span className="size-2 shrink-0 rounded-full" style={{ background: accent }} />
@@ -24,4 +24,4 @@ export function SectionHeader({
       <Separator className="border-border-strong h-0 flex-1 border-t border-dashed bg-transparent" />
     </div>
   );
-}
+};

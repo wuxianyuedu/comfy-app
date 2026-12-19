@@ -30,7 +30,7 @@ function isHistoryScope(value: unknown): value is HistoryScope {
   return typeof value === "string" && HISTORY_SCOPE_VALUES.includes(value);
 }
 
-function KindIcon({ kind }: { kind: TaskMediaType }) {
+const KindIcon = ({ kind }: { kind: TaskMediaType }) => {
   if (kind === "video") {
     return <Video size={16} />;
   }
@@ -38,7 +38,7 @@ function KindIcon({ kind }: { kind: TaskMediaType }) {
     return <Music size={16} />;
   }
   return <ImageIcon size={16} />;
-}
+};
 
 /* ── Component ─────────────────────────────────────────────── */
 
@@ -50,7 +50,7 @@ type HistoryPanelProps = {
   projectId?: string | null;
 };
 
-export function HistoryPanel({ onClose, projectId, onUse }: HistoryPanelProps) {
+export const HistoryPanel = ({ onClose, projectId, onUse }: HistoryPanelProps) => {
   const {
     tasks,
     loading,
@@ -368,4 +368,4 @@ export function HistoryPanel({ onClose, projectId, onUse }: HistoryPanelProps) {
       </div>
     </aside>
   );
-}
+};

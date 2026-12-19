@@ -71,7 +71,7 @@ export const PORT_STYLE = {
 } as const;
 type PortType = keyof typeof PORT_STYLE;
 
-export function Field({
+export const Field = ({
   label,
   port,
   children,
@@ -79,7 +79,7 @@ export function Field({
   children: React.ReactNode;
   label: string;
   port?: { dir?: "in" | "out"; id: string; type: PortType };
-}) {
+}) => {
   const s = port ? PORT_STYLE[port.type] : null;
   const isOut = port?.dir === "out";
   return (
@@ -142,9 +142,9 @@ export function Field({
       </div>
     </div>
   );
-}
+};
 
-export function StatusDot({ status }: { status: CanvasNodeData["status"] }) {
+export const StatusDot = ({ status }: { status: CanvasNodeData["status"] }) => {
   const grad =
     status === "running"
       ? "linear-gradient(135deg, #FFD571 0%, #FF9C5B 100%)"
@@ -167,13 +167,13 @@ export function StatusDot({ status }: { status: CanvasNodeData["status"] }) {
       style={{ background: grad, boxShadow: `0 0 8px ${glow}` }}
     />
   );
-}
+};
 
 /* ── 状态徽标（文字标签） ──
  * 用在节点与结果卡的左上角头部行，好让用户
  * 一眼读出生命周期状态。配色走 `ui/status-badge` 的同一份状态 → 语义 token
  * 映射（规范 16 §16.2.4.5）—— 此前这里另写四档字面量配色，改状态色要点两遍名。 */
-export function StatusBadge({ status }: { status: CanvasNodeData["status"] }) {
+export const StatusBadge = ({ status }: { status: CanvasNodeData["status"] }) => {
   return (
     <StatusBadgePrimitive
       className="text-3xs shrink-0 gap-0 rounded px-1.5 py-0.5"
@@ -182,14 +182,14 @@ export function StatusBadge({ status }: { status: CanvasNodeData["status"] }) {
       status={STATUS_BADGE_KEY[status]}
     />
   );
-}
+};
 
 /* ── 「类型字符 + 名字」章 ──
  * 由节点头部与结果卡头部共享，好让每处界面
  * 都显示一致的左上角「类型指示 + 名字」配对。字符是
  * 该类型的代表字母（T/I/V/A/W），画在与该类型颜色相配的
  * 圆形渐变里。 */
-export function NodeChip({
+export const NodeChip = ({
   kind,
   name,
   size = "md",
@@ -197,7 +197,7 @@ export function NodeChip({
   kind: NodeKind;
   name: string;
   size?: "sm" | "md";
-}) {
+}) => {
   const meta = NODE_META[kind];
   const isSm = size === "sm";
   return (
@@ -222,4 +222,4 @@ export function NodeChip({
       </TruncatedText>
     </div>
   );
-}
+};

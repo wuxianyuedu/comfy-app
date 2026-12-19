@@ -29,7 +29,7 @@ type AppRuntimeContextValue = {
 
 const AppRuntimeContext = createContext<AppRuntimeContextValue | null>(null);
 
-export function AppRuntimeProvider({ children }: { children: ReactNode }) {
+export const AppRuntimeProvider = ({ children }: { children: ReactNode }) => {
   const [checkout, setCheckout] = useState<AppRuntime>(null);
   /* 两个成员各自稳定：`reportCheckout` 只 setState（函数形态不读旧 state），
    * 所以不必为了引用稳定把它包进 `useCallback` —— `setCheckout` 本身就是稳定的。
@@ -42,7 +42,7 @@ export function AppRuntimeProvider({ children }: { children: ReactNode }) {
       {children}
     </AppRuntimeContext.Provider>
   );
-}
+};
 
 /**
  * 当前进程的**检出身份**：开发检出给目录名 + 完整路径，分发产物给 `null`。

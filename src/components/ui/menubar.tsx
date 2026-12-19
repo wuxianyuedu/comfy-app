@@ -22,7 +22,7 @@ import {
 } from "~/components/ui/dropdown-menu";
 import { CheckIcon } from "lucide-react";
 
-function Menubar({ className, ...props }: MenubarPrimitive.Props) {
+const Menubar = ({ className, ...props }: MenubarPrimitive.Props) => {
   return (
     <MenubarPrimitive
       className={cn("flex h-8 items-center gap-0.5 rounded-lg border p-0.75", className)}
@@ -30,21 +30,24 @@ function Menubar({ className, ...props }: MenubarPrimitive.Props) {
       {...props}
     />
   );
-}
+};
 
-function MenubarMenu({ ...props }: React.ComponentProps<typeof DropdownMenu>) {
+const MenubarMenu = ({ ...props }: React.ComponentProps<typeof DropdownMenu>) => {
   return <DropdownMenu data-slot="menubar-menu" {...props} />;
-}
+};
 
-function MenubarGroup({ ...props }: React.ComponentProps<typeof DropdownMenuGroup>) {
+const MenubarGroup = ({ ...props }: React.ComponentProps<typeof DropdownMenuGroup>) => {
   return <DropdownMenuGroup data-slot="menubar-group" {...props} />;
-}
+};
 
-function MenubarPortal({ ...props }: React.ComponentProps<typeof DropdownMenuPortal>) {
+const MenubarPortal = ({ ...props }: React.ComponentProps<typeof DropdownMenuPortal>) => {
   return <DropdownMenuPortal data-slot="menubar-portal" {...props} />;
-}
+};
 
-function MenubarTrigger({ className, ...props }: React.ComponentProps<typeof DropdownMenuTrigger>) {
+const MenubarTrigger = ({
+  className,
+  ...props
+}: React.ComponentProps<typeof DropdownMenuTrigger>) => {
   return (
     <DropdownMenuTrigger
       className={cn(
@@ -55,15 +58,15 @@ function MenubarTrigger({ className, ...props }: React.ComponentProps<typeof Dro
       {...props}
     />
   );
-}
+};
 
-function MenubarContent({
+const MenubarContent = ({
   className,
   align = "start",
   alignOffset = -4,
   sideOffset = 8,
   ...props
-}: React.ComponentProps<typeof DropdownMenuContent>) {
+}: React.ComponentProps<typeof DropdownMenuContent>) => {
   return (
     <DropdownMenuContent
       align={align}
@@ -77,14 +80,14 @@ function MenubarContent({
       {...props}
     />
   );
-}
+};
 
-function MenubarItem({
+const MenubarItem = ({
   className,
   inset,
   variant = "default",
   ...props
-}: React.ComponentProps<typeof DropdownMenuItem>) {
+}: React.ComponentProps<typeof DropdownMenuItem>) => {
   return (
     <DropdownMenuItem
       className={cn(
@@ -97,9 +100,9 @@ function MenubarItem({
       {...props}
     />
   );
-}
+};
 
-function MenubarCheckboxItem({
+const MenubarCheckboxItem = ({
   className,
   children,
   checked,
@@ -107,7 +110,7 @@ function MenubarCheckboxItem({
   ...props
 }: MenuPrimitive.CheckboxItem.Props & {
   inset?: boolean;
-}) {
+}) => {
   return (
     <MenuPrimitive.CheckboxItem
       checked={checked}
@@ -127,20 +130,20 @@ function MenubarCheckboxItem({
       {children}
     </MenuPrimitive.CheckboxItem>
   );
-}
+};
 
-function MenubarRadioGroup({ ...props }: React.ComponentProps<typeof DropdownMenuRadioGroup>) {
+const MenubarRadioGroup = ({ ...props }: React.ComponentProps<typeof DropdownMenuRadioGroup>) => {
   return <DropdownMenuRadioGroup data-slot="menubar-radio-group" {...props} />;
-}
+};
 
-function MenubarRadioItem({
+const MenubarRadioItem = ({
   className,
   children,
   inset,
   ...props
 }: MenuPrimitive.RadioItem.Props & {
   inset?: boolean;
-}) {
+}) => {
   return (
     <MenuPrimitive.RadioItem
       className={cn(
@@ -159,15 +162,15 @@ function MenubarRadioItem({
       {children}
     </MenuPrimitive.RadioItem>
   );
-}
+};
 
-function MenubarLabel({
+const MenubarLabel = ({
   className,
   inset,
   ...props
 }: React.ComponentProps<typeof DropdownMenuLabel> & {
   inset?: boolean;
-}) {
+}) => {
   return (
     <DropdownMenuLabel
       className={cn("px-1.5 py-1 text-sm font-medium data-inset:pl-7", className)}
@@ -176,12 +179,12 @@ function MenubarLabel({
       {...props}
     />
   );
-}
+};
 
-function MenubarSeparator({
+const MenubarSeparator = ({
   className,
   ...props
-}: React.ComponentProps<typeof DropdownMenuSeparator>) {
+}: React.ComponentProps<typeof DropdownMenuSeparator>) => {
   return (
     <DropdownMenuSeparator
       className={cn("bg-border -mx-1 my-1 h-px", className)}
@@ -189,12 +192,12 @@ function MenubarSeparator({
       {...props}
     />
   );
-}
+};
 
-function MenubarShortcut({
+const MenubarShortcut = ({
   className,
   ...props
-}: React.ComponentProps<typeof DropdownMenuShortcut>) {
+}: React.ComponentProps<typeof DropdownMenuShortcut>) => {
   return (
     <DropdownMenuShortcut
       className={cn(
@@ -205,19 +208,19 @@ function MenubarShortcut({
       {...props}
     />
   );
-}
+};
 
-function MenubarSub({ ...props }: React.ComponentProps<typeof DropdownMenuSub>) {
+const MenubarSub = ({ ...props }: React.ComponentProps<typeof DropdownMenuSub>) => {
   return <DropdownMenuSub data-slot="menubar-sub" {...props} />;
-}
+};
 
-function MenubarSubTrigger({
+const MenubarSubTrigger = ({
   className,
   inset,
   ...props
 }: React.ComponentProps<typeof DropdownMenuSubTrigger> & {
   inset?: boolean;
-}) {
+}) => {
   return (
     <DropdownMenuSubTrigger
       className={cn(
@@ -229,12 +232,12 @@ function MenubarSubTrigger({
       {...props}
     />
   );
-}
+};
 
-function MenubarSubContent({
+const MenubarSubContent = ({
   className,
   ...props
-}: React.ComponentProps<typeof DropdownMenuSubContent>) {
+}: React.ComponentProps<typeof DropdownMenuSubContent>) => {
   return (
     <DropdownMenuSubContent
       className={cn(
@@ -245,7 +248,7 @@ function MenubarSubContent({
       {...props}
     />
   );
-}
+};
 
 export {
   Menubar,

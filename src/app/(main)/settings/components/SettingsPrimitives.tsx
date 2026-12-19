@@ -12,7 +12,7 @@ import { Input } from "~/components/ui/input";
 import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { FormField } from "~/components/ui/form-field";
 
-export function Field({
+export const Field = ({
   label,
   value,
   onChange,
@@ -31,7 +31,7 @@ export function Field({
   placeholder?: string;
   type?: string;
   value: string;
-}) {
+}) => {
   /* 标签 / 控件 / ARIA 关联走 `ui/form-field` + shadcn `ui/input`
    * （规范 §16.2.4.26 / §16.2.3）：裸 `<label>` 无 htmlFor（不聚焦、读屏孤立），
    * 裸 `<input>` 的 UA focus ring 会与自定义 border 叠成双层紫。
@@ -52,13 +52,13 @@ export function Field({
       )}
     </FormField>
   );
-}
+};
 
 /* 图片预览：值是可尝试 URL（http(s)/data:image）才渲染图；加载失败
  *（防盗链 / 需要登录态 / 不是图片 / 网络问题）时降级成一行说明，而不是
  * 破图占位或完全空白。失败态本身由 `MediaThumbnail` 收着，这里只提供
  * **本落点要的文案**（给用户可行动作），不再自持一份 `useState(failed)`。 */
-export function FieldImagePreview({ src }: { src: string }) {
+export const FieldImagePreview = ({ src }: { src: string }) => {
   return (
     <MediaThumbnail
       alt="字段图片预览"
@@ -71,7 +71,7 @@ export function FieldImagePreview({ src }: { src: string }) {
       src={src}
     />
   );
-}
+};
 
 /** 值是可尝试预览的 URL —— 供调用方决定是否渲染 `FieldImagePreview`。 */
 export { isPreviewableUrl };

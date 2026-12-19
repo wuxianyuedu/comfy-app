@@ -43,11 +43,11 @@ let latest: WorkspaceTabsController | null = null;
 /** 探针组件：只挂载被测 hook，不渲染任何东西。
  *  名字取 PascalCase 是为了过 `react-hooks/rules-of-hooks`（函数名不以大写开头
  *  时它不认这是个组件）。它在 `.ts` 文件里，不受文件命名规则约束。 */
-function Probe() {
+const Probe = () => {
   // oxlint-disable-next-line react/globals -- 测试探针：把渲染期拿到的 controller / setter 挂到模块作用域，供用例在 act() 外调动作；这里没有生产渲染（React Compiler 不参与），生产代码同类写法应改用 ref
   latest = useWorkspaceTabs();
   return null;
-}
+};
 
 /** 存储里的键还是不是那份项目页 —— 恢复没被初始态反冲的唯一判据。 */
 function storedTabsSurvive(): boolean {

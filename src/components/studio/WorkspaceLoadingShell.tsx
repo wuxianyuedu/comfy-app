@@ -29,7 +29,7 @@ const STALLED_HINT =
  * 仍套 `ShellFullPage` —— 路由 boundary 显示时 `ShellTabs` 及其标题行已卸载，
  * 必须自带精简标题行（ISSUE #1794）。
  */
-export function WorkspaceLoadingShell({ children }: { children: ReactNode }) {
+export const WorkspaceLoadingShell = ({ children }: { children: ReactNode }) => {
   const navItems = sidebarNavItems();
   /* 停留超时提示（ISSUE #4968）：加载壳是路由级的「应许状态」，但真被卡住时
      （实测：某 webview 环境里页面流停住）它会把用户无声地按在骨架上 —— 给一条
@@ -98,4 +98,4 @@ export function WorkspaceLoadingShell({ children }: { children: ReactNode }) {
       </div>
     </ShellFullPage>
   );
-}
+};

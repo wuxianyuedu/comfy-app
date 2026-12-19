@@ -27,13 +27,13 @@ type FlowNodePinRowsProps = {
   uniqueConnEntries: Array<[string, unknown]>;
 };
 
-export function FlowNodePinRows({
+export const FlowNodePinRows = ({
   data,
   io,
   rawMeta,
   uniqueConnEntries,
   outputs,
-}: FlowNodePinRowsProps) {
+}: FlowNodePinRowsProps) => {
   /* 选中节点时端口行跟着连线一起变：有连线落到的那一行提亮、端口圆点放大，
    *  没有连线落到的行压暗。级别由 `useRelatedEdgesHighlight` 写在本节点 data 上
    *  （与连线标记同一帧算出），行渲染层只读。 */
@@ -211,4 +211,4 @@ export function FlowNodePinRows({
       })}
     </div>
   );
-}
+};

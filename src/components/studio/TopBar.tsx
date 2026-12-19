@@ -42,7 +42,7 @@ export type TopBarProps = {
  * 首页顶栏那排装饰性占位（假搜索框、只弹 toast 的铃铛与头像）已撤，只留有真实后端的；光暗切换此前「只有承诺没有实现」（设置页外观分区写着顶栏有太阳/月亮按钮，而全仓没有）。
  * 标题放这里是因为侧栏头部「Comfy-APP」名称行没有承载信息（图标档只剩一个字母），而工具条图标与文字之间恰好空着一个槽位；全局只有这一行顶栏，顶部还因此省下约 3.5rem 纵向空间。
  */
-export function TopBar({ active, onOpenSettings, onOpenSearch }: TopBarProps) {
+export const TopBar = ({ active, onOpenSettings, onOpenSearch }: TopBarProps) => {
   const label = NAV_ITEMS.find((item) => item.id === active)?.label ?? "工作区";
   /* 这一屏的说明文案（没有登记的视图没有说明，问号整个不渲染）。 */
   const help = viewHelp(active);
@@ -184,4 +184,4 @@ export function TopBar({ active, onOpenSettings, onOpenSearch }: TopBarProps) {
       <LaunchTimingsPanel onOpenChange={setTimingsOpen} open={timingsOpen} />
     </>
   );
-}
+};

@@ -27,7 +27,7 @@ export type BreadcrumbSegment = {
  * 路径行（`A / B / 当前 C`）。`navigable` 为 `false` 时**全部段**都渲染成不可点
  * （搜索结果态：层级已无意义，回退由「清空搜索」那一处承担）。
  */
-export function BreadcrumbPath({
+export const BreadcrumbPath = ({
   segments,
   onNavigate,
   navigable = true,
@@ -39,7 +39,7 @@ export function BreadcrumbPath({
   navigable?: boolean;
   onNavigate: (key: string) => void;
   segments: ReadonlyArray<BreadcrumbSegment>;
-}) {
+}) => {
   if (segments.length === 0) {
     return null;
   }
@@ -88,4 +88,4 @@ export function BreadcrumbPath({
       </BreadcrumbList>
     </Breadcrumb>
   );
-}
+};

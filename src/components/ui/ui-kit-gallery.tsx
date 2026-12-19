@@ -43,7 +43,7 @@ import { DocumentFrame } from "~/components/studio/ViewContainer";
  */
 
 /** 主题开关：明暗两态一键翻面。 */
-function ThemeToggle() {
+const ThemeToggle = () => {
   const { setTheme, theme } = useTheme();
   const current = theme === "light" ? "light" : "dark";
   return (
@@ -71,9 +71,9 @@ function ThemeToggle() {
       </ToggleGroupItem>
     </ToggleGroup>
   );
-}
+};
 
-export function UIKitGallery() {
+export const UIKitGallery = () => {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [activeId, setActiveId] = useState<UiKitCategoryId>(CATEGORY_IDS.tokens);
   const sectionIds = useMemo(() => UI_KIT_CATEGORIES.map((category) => category.id), []);
@@ -140,4 +140,4 @@ export function UIKitGallery() {
       </div>
     </DocumentFrame>
   );
-}
+};

@@ -47,7 +47,7 @@ const PORT_ROWS: Array<{ dir: "in" | "out"; id: string; type?: string }> = [
  * 行 relative、内容 px-3.5，于是 left/right: -6 的端点正好骑在卡片边框上；
  * 把 px-3.5 放卡片上会让端点压住标签 —— 这一层最易摆错，故 story 按真结构来。
  */
-function PortRow({ portId, dir, type }: { dir: "in" | "out"; portId: string; type?: string }) {
+const PortRow = ({ portId, dir, type }: { dir: "in" | "out"; portId: string; type?: string }) => {
   /* 卡面取**节点调色板的底色**（`DARK_PALETTE_BASE.body`）而不是再写一遍 hex ——
      那是画布节点卡片表面的唯一出处（类型色则经 `portChipStyle()` 取，同源）。 */
   return (
@@ -61,14 +61,14 @@ function PortRow({ portId, dir, type }: { dir: "in" | "out"; portId: string; typ
       <PortHandle dir={dir} id={portId} type={type} />
     </div>
   );
-}
+};
 
 /** 真节点渲染器：从 nodeTypes 进画布，故 useNodeId() 拿得到宿主 id、Handle 走真分支；只放端点列。
  * handle id 是 React Flow 找锚点的唯一凭据：找不到会静默丢弃整条边（不报错、画布只是少几条线）。
  * 真画布两套口径：输出端 `out:${outName}`（OUTPUT_PORT_HANDLE_PREFIX），输入端 `ioKey`（端口名本身）。
  * 本渲染器的 id 与 flow-canvas.tsx 场景里每条边的 sourceHandle/targetHandle 对着写，改一侧必须同批改另一侧；
  * tests/storybook-injection-layers.test.ts 按两侧交集现算，不靠人记。 */
-function PortDemoNode() {
+const PortDemoNode = () => {
   /* 十行 = 把两套 id 口径各显一遍（输入 = ioKey，输出 = out:<name>），也正是 flow-canvas.tsx 场景边引用到的全部端口。
      代价是卡片比框架（CANVAS_FRAME_CLASS，560px）高 —— 故三份 story 都传 fit 让 React Flow 缩到装得下；
      不传则下沿切掉最后一张卡，而构建/tsc/eslint 全绿、只有画布少一截
@@ -168,7 +168,7 @@ function PortDemoNode() {
       ))}
     </div>
   );
-}
+};
 
 const NODE_TYPES = { story: PortDemoNode };
 

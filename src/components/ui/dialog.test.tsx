@@ -44,7 +44,7 @@ beforeEach(() => {
   }
 });
 
-function Demo({
+const Demo = ({
   showCloseButton,
   showOverlay,
   popupClassName,
@@ -58,7 +58,7 @@ function Demo({
   popupClassName?: string;
   showCloseButton?: boolean;
   showOverlay?: boolean;
-}) {
+}) => {
   return (
     <div id="host">
       <Dialog onOpenChange={onOpenChange} open={open}>
@@ -80,7 +80,7 @@ function Demo({
       </Dialog>
     </div>
   );
-}
+};
 
 const CLOSE_MARK = '[data-slot="dialog-close"]';
 const CONTENT_MARK = '[data-slot="dialog-content"]';

@@ -54,7 +54,6 @@ function isJsonValue(value: unknown): value is JsonValue {
   }
   return false;
 }
-
 /** 命中路径 — `{[nodeId]: {class_type, inputs, widgets_values, ...}}` 这一层
  *  对应 `["nodes", "3", "widgets_values", "2"]`。在 我们用不到具体 path
  *  做 DOM 后处理, 留作 collectHits 返回类型 + 日后扩展时使用。 */
@@ -273,7 +272,8 @@ export type JsonViewerProps = {
   title?: string;
 };
 
-export function JsonViewer({ data, title = "JSON", initialCollapsedDepth = 1 }: JsonViewerProps) {
+export const JsonViewer = (props: JsonViewerProps) => {
+  const { data, title = "JSON", initialCollapsedDepth = 1 } = props;
   // ── 搜索 + 命中索引 ──
   const [query, setQuery] = useState("");
   /* 输入框吃实时 query（敲字零延迟），全树 collectHits + DOM TreeWalker 后处理
@@ -509,7 +509,7 @@ export function JsonViewer({ data, title = "JSON", initialCollapsedDepth = 1 }: 
       </div>
     </div>
   );
-}
+};
 
 /* 本组件的语法着色不再内联注入：`.jv-theme-comfy` 的两态 token 定义在
    globals.css（浅色默认 + `.dark` 覆盖），避免组件里再养一份与主题脱钩的副本。 */

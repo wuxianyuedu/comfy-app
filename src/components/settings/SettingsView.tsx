@@ -40,7 +40,7 @@ export type SettingsViewProps = {
   onConsumeSection?: () => void;
 };
 
-function SettingsLoadingSkeleton() {
+const SettingsLoadingSkeleton = () => {
   return (
     <div aria-label="加载设置" className="flex flex-col gap-8 pb-6" role="status">
       {SETTINGS_SECTIONS.map((section) => (
@@ -53,103 +53,13 @@ function SettingsLoadingSkeleton() {
       ))}
     </div>
   );
-}
-
-export function SettingsView({ fillHeight, initialSection, onConsumeSection }: SettingsViewProps) {
-  const c = useSettingsPage({
-    initialSection,
-    onConsumeInitialSection: onConsumeSection,
-  });
-
-  /* 分区切换耗时（ISSUE #4580）：点击分区那一刻记时刻，切换提交完成（本
-   * effect，commit 之后）落一条「页签切换：设置·<分区>」。同一分区的重复
-   * 点击不记（没发生切换）；同一次切换只记一条 —— 消费后把 ref 清回 null。 */
-  const { section, setSection } = c;
-  const sectionSwitchedAtRef = useRef<number | null>(null);
-  const handleSectionSelect = useCallback(
-    (next: Section) => {
-      if (next !== section) {
-        sectionSwitchedAtRef.current = markSubviewOpenStart();
-      }
-      setSection(next);
-    },
-    [section, setSection],
-  );
-  useEffect(() => {
-    const switchedAt = sectionSwitchedAtRef.current;
-    if (switchedAt === null) {
-      return;
-    }
-    sectionSwitchedAtRef.current = null;
-    const label = SETTINGS_SECTIONS.find((entry) => entry.id === section)?.label ?? section;
-    logSubviewOpen("页签切换", "设置", label, switchedAt, { section });
-  }, [section]);
-
-  /* 屏名只在「这一屏才出现」时给可见标题（ISSUE #1872）：工作区页签（`fillHeight`）
-   * 的页签条与顶栏已经在写「设置」，屏内再写一遍是同一个名字的第三次出现 —— 那时
-   * 不传 `title`，屏名以 `sr-only` 留在 DOM；独立路由 `/settings` 没有顶栏也不显示
-   * 页签，屏名只在这一屏出现，仍给可见标题。 */
-  const frame = {
-    section: c.section,
-    onSelect: handleSectionSelect,
-    /* 跳转载荷的落点透给外壳：三态壳也带着它 —— 加载壳没有分区节、滚不过去也
-     * 不会消费载荷；就绪壳挂上后再滚到目标分区。 */
-    jumpSection: c.pendingJump,
-    onJumpApplied: c.ackJumpSection,
-    ...(fillHeight === true ? { className: "h-full" } : { title: "设置" }),
-  };
-
-  /* 打开即先渲染「外壳 + 分区导航」，内容区走三态；不再用整屏 loading 挡导航。 */
-  if (c.isInitialLoad) {
-    return <SettingsShell {...frame} fallback={<SettingsLoadingSkeleton />} />;
-  }
-
-  if (c.hasError) {
-    return (
-      <SettingsShell
-        {...frame}
-        fallback={
-          <div className="relative">
-            <SettingsLoadError errorText={c.errorText} onRetry={c.retry} />
-          </div>
-        }
-      />
-    );
-  }
-
-  /* 兜底：既没在加载、也没失败，草稿却仍为空。正常流程不可达（查询成功必然
-   * 播种草稿），真出现说明状态机漏了一个分支 —— 给出**可操作**的出口
-   *（重试 + 日志面板），不给一句没有下文的冻住文案。 */
-  if (!c.drafts) {
-    return (
-      <SettingsShell
-        {...frame}
-        fallback={
-          <div className="relative">
-            <SettingsLoadError
-              errorText="配置数据未就绪（查询已结束但未返回可用配置）"
-              onRetry={c.retry}
-            />
-          </div>
-        }
-      />
-    );
-  }
-
-  /* `drafts` 已收窄为非空 —— 视图据此免判空。 */
-  return (
-    <SettingsPageView
-      c={{ ...c, drafts: c.drafts }}
-      {...(fillHeight === true ? { className: "h-full" } : { title: "设置" })}
-    />
-  );
-}
+};
 
 /* ── 设置页加载失败降级视图 ──────────────────────────────────────────────
  * 此前只有一行被截断的错误文案，原始报错既看不全也没有任何出口（#220）。
  * 现在：完整错误可展开、可复制；并提示打开日志面板（Ctrl+Shift+L）——错误本身
  * 也已由 LogProvider 的全局钩子收进面板。渲染在内容区：去掉整屏高度，随外壳滚动。 */
-function SettingsLoadError({ errorText, onRetry }: { errorText: string; onRetry: () => void }) {
+const SettingsLoadError = ({ errorText, onRetry }: { errorText: string; onRetry: () => void }) => {
   const [expanded, setExpanded] = useState(false);
   const copied = useFlashState();
   /* 成败都改口（规范 16 §16.2.4.43）：收口前这里是
@@ -250,4 +160,98 @@ function SettingsLoadError({ errorText, onRetry }: { errorText: string; onRetry:
       </div>
     </div>
   );
-}
+};
+
+export const SettingsView = ({
+  fillHeight,
+  initialSection,
+  onConsumeSection,
+}: SettingsViewProps) => {
+  const c = useSettingsPage({
+    initialSection,
+    onConsumeInitialSection: onConsumeSection,
+  });
+
+  /* 分区切换耗时（ISSUE #4580）：点击分区那一刻记时刻，切换提交完成（本
+   * effect，commit 之后）落一条「页签切换：设置·<分区>」。同一分区的重复
+   * 点击不记（没发生切换）；同一次切换只记一条 —— 消费后把 ref 清回 null。 */
+  const { section, setSection } = c;
+  const sectionSwitchedAtRef = useRef<number | null>(null);
+  const handleSectionSelect = useCallback(
+    (next: Section) => {
+      if (next !== section) {
+        sectionSwitchedAtRef.current = markSubviewOpenStart();
+      }
+      setSection(next);
+    },
+    [section, setSection],
+  );
+  useEffect(() => {
+    const switchedAt = sectionSwitchedAtRef.current;
+    if (switchedAt === null) {
+      return;
+    }
+    sectionSwitchedAtRef.current = null;
+    const label = SETTINGS_SECTIONS.find((entry) => entry.id === section)?.label ?? section;
+    logSubviewOpen("页签切换", "设置", label, switchedAt, { section });
+  }, [section]);
+
+  /* 屏名只在「这一屏才出现」时给可见标题（ISSUE #1872）：工作区页签（`fillHeight`）
+   * 的页签条与顶栏已经在写「设置」，屏内再写一遍是同一个名字的第三次出现 —— 那时
+   * 不传 `title`，屏名以 `sr-only` 留在 DOM；独立路由 `/settings` 没有顶栏也不显示
+   * 页签，屏名只在这一屏出现，仍给可见标题。 */
+  const frame = {
+    section: c.section,
+    onSelect: handleSectionSelect,
+    /* 跳转载荷的落点透给外壳：三态壳也带着它 —— 加载壳没有分区节、滚不过去也
+     * 不会消费载荷；就绪壳挂上后再滚到目标分区。 */
+    jumpSection: c.pendingJump,
+    onJumpApplied: c.ackJumpSection,
+    ...(fillHeight === true ? { className: "h-full" } : { title: "设置" }),
+  };
+
+  /* 打开即先渲染「外壳 + 分区导航」，内容区走三态；不再用整屏 loading 挡导航。 */
+  if (c.isInitialLoad) {
+    return <SettingsShell {...frame} fallback={<SettingsLoadingSkeleton />} />;
+  }
+
+  if (c.hasError) {
+    return (
+      <SettingsShell
+        {...frame}
+        fallback={
+          <div className="relative">
+            <SettingsLoadError errorText={c.errorText} onRetry={c.retry} />
+          </div>
+        }
+      />
+    );
+  }
+
+  /* 兜底：既没在加载、也没失败，草稿却仍为空。正常流程不可达（查询成功必然
+   * 播种草稿），真出现说明状态机漏了一个分支 —— 给出**可操作**的出口
+   *（重试 + 日志面板），不给一句没有下文的冻住文案。 */
+  if (!c.drafts) {
+    return (
+      <SettingsShell
+        {...frame}
+        fallback={
+          <div className="relative">
+            <SettingsLoadError
+              errorText="配置数据未就绪（查询已结束但未返回可用配置）"
+              onRetry={c.retry}
+            />
+          </div>
+        }
+      />
+    );
+  }
+
+  /* `drafts` 已收窄为非空 —— 视图据此免判空。 */
+  return (
+    <SettingsPageView
+      c={{ ...c, drafts: c.drafts }}
+      {...(fillHeight === true ? { className: "h-full" } : { title: "设置" })}
+    />
+  );
+};

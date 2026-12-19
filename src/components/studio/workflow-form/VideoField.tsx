@@ -21,7 +21,7 @@ import {
   type VideoRole,
 } from "./grouped-controls-presets";
 
-function VideoField({
+const VideoField = ({
   role,
   entry,
   preset,
@@ -35,7 +35,7 @@ function VideoField({
   role: VideoRole;
   set: (ioKey: string, v: unknown) => void;
   values: Record<string, unknown>;
-}) {
+}) => {
   const current = values[entry.ioKey];
   const label = roleLabel(role);
 
@@ -165,6 +165,6 @@ function VideoField({
       />
     </Field>
   );
-}
+};
 
 export { VideoField };

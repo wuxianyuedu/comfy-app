@@ -21,13 +21,13 @@ type FlowNodeWidgetRowsProps = {
   visibleWidgetEntries: Array<[string, unknown]>;
 };
 
-export function FlowNodeWidgetRows({
+export const FlowNodeWidgetRows = ({
   data,
   io,
   rawMeta,
   visibleWidgetEntries,
   hasSize,
-}: FlowNodeWidgetRowsProps) {
+}: FlowNodeWidgetRowsProps) => {
   /* 选中节点时端口行跟着连线一起变（判据与连线同源，见 FlowNodePinRows）：
    *  有连线落到的那一行提亮、端点放大，没有落到的行压暗。级别由
    *  `useRelatedEdgesHighlight` 写在本节点 data 上，行渲染层只读。 */
@@ -250,4 +250,4 @@ export function FlowNodeWidgetRows({
       })}
     </div>
   );
-}
+};

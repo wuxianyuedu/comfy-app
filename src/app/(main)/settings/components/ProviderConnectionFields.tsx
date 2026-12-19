@@ -21,7 +21,7 @@ import type { ProviderView } from "../hooks/use-settings-providers";
 /** 一次探测的展示态（供应商级）：成功 / 失败两种，文案由服务端归因后给出。 */
 export type ProviderProbeMsg = { kind: "ok" | "err"; text: string } | null;
 
-export function ProviderConnectionFields({
+export const ProviderConnectionFields = ({
   error,
   errors,
   form,
@@ -51,7 +51,7 @@ export function ProviderConnectionFields({
   probing: boolean;
   provider: ProviderView;
   saveState: "idle" | "saved" | "saving";
-}) {
+}) => {
   const inputClass =
     "border-border bg-surface-2 text-ink placeholder:text-ink-muted/60 focus-visible:border-primary h-auto rounded-lg px-3 py-2 text-sm";
 
@@ -204,4 +204,4 @@ export function ProviderConnectionFields({
       </div>
     </div>
   );
-}
+};

@@ -81,7 +81,7 @@ const POLL_MS = 2000;
  *  不暂停：启动期日志与 console 中继仍要靠这一拍入库，暂停会让故障现场丢条目。 */
 export const POLL_IDLE_MS = 30_000;
 
-export function LogProvider({ children }: { children: React.ReactNode }) {
+export const LogProvider = ({ children }: { children: React.ReactNode }) => {
   const addEntry = useLogStore((s) => s.addEntry);
   const appendFileLogs = useLogStore((s) => s.appendFileLogs);
   const toggleOpen = useLogStore((s) => s.toggleOpen);
@@ -378,4 +378,4 @@ export function LogProvider({ children }: { children: React.ReactNode }) {
   useHotkey({ key: "l", mod: true, shift: true }, toggleOpen);
 
   return <>{children}</>;
-}
+};

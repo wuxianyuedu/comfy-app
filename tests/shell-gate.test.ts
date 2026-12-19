@@ -417,9 +417,9 @@ describe("runGate 的四条判决分支真跑（夹具）", () => {
    * Rust 就被判「编不了」，真因只是探针比 cargo 苛刻。这组用**假 home** 真跑回退路径。
    */
   describe("cargo 寻址：PATH 优先、工具链默认安装位兜底（ISSUE #1555）", () => {
-    const temps: Array<string> = [];
+    const cargoTemps: Array<string> = [];
     afterEach(() => {
-      for (const dir of temps.splice(0)) {
+      for (const dir of cargoTemps.splice(0)) {
         rmSync(dir, { recursive: true, force: true });
       }
     });
@@ -430,7 +430,7 @@ describe("runGate 的四条判决分支真跑（夹具）", () => {
      */
     function fakeHome(dirs: Array<string>): string {
       const home = mkdtempSync(path.join(tmpdir(), "shell-gate-cargo-"));
-      temps.push(home);
+      cargoTemps.push(home);
       for (const rel of dirs) {
         const full = path.join(home, rel);
         mkdirSync(path.dirname(full), { recursive: true });
@@ -525,7 +525,7 @@ describe("runGate 的四条判决分支真跑（夹具）", () => {
       // 用真 PATH 造一份假 cargo，同时给假 home 也放一份，判拿到的是 PATH 那份。
       const home = fakeHome([`.cargo/bin/${cargoName}`]);
       const bin = mkdtempSync(path.join(tmpdir(), "shell-gate-pathbin-"));
-      temps.push(bin);
+      cargoTemps.push(bin);
       const onPath = path.join(bin, cargoName);
       /* PATH 与安装位**判据不同层**：安装位只查「路径在不在」，PATH 走 `whichCommand()` 会**真起一次**
          （`spawnSync` + `--version`）。Windows 上 Node 不解析 shebang（libuv 交给 CreateProcess），`#!/bin/sh` 的假
@@ -590,9 +590,9 @@ describe("runGate 的四条判决分支真跑（夹具）", () => {
    * 那时唯一出路就是这条回退。判的是回退真命中，且引号 / 相对路径 / 尾部分隔符都落同一处。
    */
   describe("CARGO_HOME 的落点要真的进判据（ISSUE #2293）", () => {
-    const temps: Array<string> = [];
+    const cargoHomeTemps: Array<string> = [];
     afterEach(() => {
-      for (const dir of temps.splice(0)) {
+      for (const dir of cargoHomeTemps.splice(0)) {
         rmSync(dir, { recursive: true, force: true });
       }
     });
@@ -600,7 +600,7 @@ describe("runGate 的四条判决分支真跑（夹具）", () => {
     /** 造一个假 `CARGO_HOME`（里面放 `bin/cargo`），返回它的绝对路径。 */
     function fakeCargoHome(): string {
       const home = mkdtempSync(path.join(tmpdir(), "shell-gate-ch-"));
-      temps.push(home);
+      cargoHomeTemps.push(home);
       const bin = path.join(home, "bin");
       mkdirSync(bin, { recursive: true });
       writeFileSync(path.join(bin, cargoName), "#!/bin/sh\nexit 0\n");
@@ -635,7 +635,7 @@ describe("runGate 的四条判决分支真跑（夹具）", () => {
          rustup 记着的 `cargo_home/bin` → `~/.cargo/bin` → `~/.rustup/toolchains`，后三处都从家目录派生。过去只注
          前两处、`home` 取真实家目录 ⇒ 开发机恒红、服务账号恒绿，「方向相反」的假红假绿没人立案。 */
       const fakeUserHome = tempDir("shell-gate-no-cargo-home-");
-      temps.push(fakeUserHome);
+      cargoHomeTemps.push(fakeUserHome);
       const got = findCargoLookup({
         env: { PATH: "", CARGO_HOME: path.join(tmpdir(), "没有这个目录-xyz") },
         home: fakeUserHome,
@@ -663,7 +663,7 @@ describe("runGate 的四条判决分支真跑（夹具）", () => {
      */
     it("目录里有 cargo 而 `fs` 判它不在 ⇒ 取证要说得出，不许写成「盘上没有」", () => {
       const home = mkdtempSync(path.join(tmpdir(), "shell-gate-subst-"));
-      temps.push(home);
+      cargoHomeTemps.push(home);
       const bin = path.join(home, "bin");
       mkdirSync(bin, { recursive: true });
       writeFileSync(path.join(bin, cargoName), "#!/bin/sh\nexit 0\n");
@@ -675,7 +675,7 @@ describe("runGate 的四条判决分支真跑（夹具）", () => {
 
     it("目录不在 ⇒ absent；目录在而里面没有那个名字 ⇒ empty（两句要对得上）", () => {
       const empty = mkdtempSync(path.join(tmpdir(), "shell-gate-empty-"));
-      temps.push(empty);
+      cargoHomeTemps.push(empty);
       const missing = findCargoLookup({
         env: { PATH: "", CARGO_HOME: path.join(tmpdir(), "没有这个目录-xyz") },
       });
@@ -704,9 +704,9 @@ describe("runGate 的四条判决分支真跑（夹具）", () => {
      * 现补两条事实来源：rustup `settings.toml` 的 `cargo_home`，与 `USERPROFILE` / `HOME` 异于 `os.homedir()` 时的另一份 `~/.cargo/bin`。
      */
     describe("「装在哪」读 rustup 记着的事实与用户家目录，不只读环境变量（ISSUE #2374）", () => {
-      const temps: Array<string> = [];
+      const rustupTemps: Array<string> = [];
       afterEach(() => {
-        for (const dir of temps.splice(0)) {
+        for (const dir of rustupTemps.splice(0)) {
           rmSync(dir, { recursive: true, force: true });
         }
       });
@@ -714,7 +714,7 @@ describe("runGate 的四条判决分支真跑（夹具）", () => {
       /** 造一个「`cargo` 就装在这儿」的目录，返回它的上一级（= `cargo_home`）。 */
       function seedCargoHome(prefix: string): string {
         const home = tempDir(prefix);
-        temps.push(home);
+        rustupTemps.push(home);
         mkdirSync(path.join(home, "bin"), { recursive: true });
         writeFileSync(path.join(home, "bin", cargoName), "#!/bin/sh\nexit 0\n");
         return home;
@@ -723,9 +723,9 @@ describe("runGate 的四条判决分支真跑（夹具）", () => {
       it("CARGO_HOME 没传进来，但 rustup 的 settings.toml 记着 cargo_home ⇒ 命中它", () => {
         const cargoHome = seedCargoHome("shell-gate-rustup-");
         const rustupHome = tempDir("shell-gate-rustup-home-");
-        temps.push(rustupHome);
+        rustupTemps.push(rustupHome);
         const fakeUserHome = tempDir("shell-gate-user-home-");
-        temps.push(fakeUserHome);
+        rustupTemps.push(fakeUserHome);
         writeFileSync(
           path.join(rustupHome, "settings.toml"),
           [
@@ -747,7 +747,7 @@ describe("runGate 的四条判决分支真跑（夹具）", () => {
       it("RUSTUP_HOME 没设 ⇒ 读 ~/.rustup/settings.toml（默认落点照样算数）", () => {
         const cargoHome = seedCargoHome("shell-gate-rustup-def-");
         const fakeUserHome = tempDir("shell-gate-user-home2-");
-        temps.push(fakeUserHome);
+        rustupTemps.push(fakeUserHome);
         mkdirSync(path.join(fakeUserHome, ".rustup"), { recursive: true });
         writeFileSync(
           path.join(fakeUserHome, ".rustup", "settings.toml"),
@@ -763,11 +763,11 @@ describe("runGate 的四条判决分支真跑（夹具）", () => {
 
       it("os.homedir() 与 $USERPROFILE 不是一个地方 ⇒ 两个 ~/.cargo/bin 都问", () => {
         const profile = tempDir("shell-gate-profile-");
-        temps.push(profile);
+        rustupTemps.push(profile);
         mkdirSync(path.join(profile, ".cargo", "bin"), { recursive: true });
         writeFileSync(path.join(profile, ".cargo", "bin", cargoName), "#!/bin/sh\nexit 0\n");
         const other = tempDir("shell-gate-homedir-");
-        temps.push(other);
+        rustupTemps.push(other);
         expect(
           findCargoLookup({
             env: { PATH: "", USERPROFILE: profile },
@@ -778,7 +778,7 @@ describe("runGate 的四条判决分支真跑（夹具）", () => {
 
       it("settings.toml 读不到 / 没那一行 / 值是空串 ⇒ 这一处不探（判据一个字不改）", () => {
         const fakeUserHome = tempDir("shell-gate-user-home3-");
-        temps.push(fakeUserHome);
+        rustupTemps.push(fakeUserHome);
         expect(rustupCargoHomeValue({ env: {}, home: fakeUserHome })).toBeNull();
         mkdirSync(path.join(fakeUserHome, ".rustup"), { recursive: true });
         writeFileSync(
@@ -792,7 +792,7 @@ describe("runGate 的四条判决分支真跑（夹具）", () => {
 
       it("同一个家目录只探一次（取证那行不许把同一段路径念两遍）", () => {
         const home = tempDir("shell-gate-dedupe-");
-        temps.push(home);
+        rustupTemps.push(home);
         const dirs = cargoBinHomes({
           env: { USERPROFILE: home, HOME: home },
           home,

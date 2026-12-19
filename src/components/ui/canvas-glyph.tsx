@@ -11,12 +11,12 @@ import { PanelsTopLeft } from "lucide-react";
 
 export type CanvasGlyphSize = 16 | 20 | 24;
 
-export function CanvasGlyph({
+export const CanvasGlyph = ({
   className,
   size = 20,
 }: {
   className?: string;
   size?: CanvasGlyphSize;
-}) {
+}) => {
   return <PanelsTopLeft aria-hidden className={className} size={size} strokeWidth={2} />;
-}
+};

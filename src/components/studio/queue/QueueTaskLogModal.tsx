@@ -36,7 +36,7 @@ export type QueueTaskLogTarget = {
  * `~/components/ui/dialog-width` 的文件头（ISSUE #720）。 */
 const LOG_WIDTH = modalWidth("w-5xl");
 
-export function QueueTaskLogModal({
+export const QueueTaskLogModal = ({
   task,
   onClose,
   onRequestCancel,
@@ -44,7 +44,7 @@ export function QueueTaskLogModal({
   onClose: () => void;
   onRequestCancel?: (task: QueueTaskLogTarget) => void;
   task: QueueTaskLogTarget | null;
-}) {
+}) => {
   const stream = useTaskLogStream(task?.id ?? null);
   /* 「查看完整输出」弹窗：comfy-cli 未经截断的完整原文。 */
   const [rawOpen, setRawOpen] = useState(false);
@@ -197,4 +197,4 @@ export function QueueTaskLogModal({
       />
     </Dialog>
   );
-}
+};

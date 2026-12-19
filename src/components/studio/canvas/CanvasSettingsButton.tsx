@@ -14,7 +14,7 @@ type ButtonProps = {
   onClick: () => void;
 };
 
-export function CanvasSettingsButton({ hasOverrides, onClick }: ButtonProps) {
+export const CanvasSettingsButton = ({ hasOverrides, onClick }: ButtonProps) => {
   return (
     <Hint label="画布设置 · 调整格子 / 坐标尺 / 缩略图 等">
       <Button
@@ -36,4 +36,4 @@ export function CanvasSettingsButton({ hasOverrides, onClick }: ButtonProps) {
       </Button>
     </Hint>
   );
-}
+};

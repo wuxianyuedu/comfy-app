@@ -15,12 +15,12 @@ type DeleteWorkflowModalProps = {
   pendingDelete: { id: string; name: string } | null;
 };
 
-export function DeleteWorkflowModal({
+export const DeleteWorkflowModal = ({
   pendingDelete,
   deleting,
   onConfirm,
   onCancel,
-}: DeleteWorkflowModalProps) {
+}: DeleteWorkflowModalProps) => {
   return (
     <ConfirmDialog
       cancelLabel="取消"
@@ -45,4 +45,4 @@ export function DeleteWorkflowModal({
       title="删除工作流"
     />
   );
-}
+};

@@ -11,7 +11,7 @@ import { BaseEdge, getSmoothStepPath, type EdgeProps } from "@xyflow/react";
 import { shouldDimEdge, type EdgeFocusRole } from "../canvas/flow-focus-endpoints";
 import { readEdgeFocusRole } from "../canvas/hooks/use-related-edges-highlight";
 
-export const ProjectEdge = React.memo(function ProjectEdge(props: EdgeProps) {
+export const ProjectEdge = React.memo((props: EdgeProps) => {
   const { id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, style, data } =
     props;
 
@@ -49,3 +49,4 @@ export const ProjectEdge = React.memo(function ProjectEdge(props: EdgeProps) {
     />
   );
 });
+ProjectEdge.displayName = "ProjectEdge";

@@ -15,7 +15,7 @@ import { Hint } from "~/components/ui/hint";
  *  对齐已落地的设计稿：节点上方一枚紧凑胶囊，含 ⌫ 删除（粉）· ⓘ 信息 ·
  *  ● 主题色 · ⛶ 聚焦 · ↶ 撤销 · ⋮ 更多。⌫ 与 ⛶ 已接线，其余是**有意保留的
  *  占位**（只有悬停提示、点击无操作），让界面与设计稿一致、后续可扩展。 */
-export function SelectedToolbar({
+export const SelectedToolbar = ({
   onDelete,
   onFocusNode,
   onRedo,
@@ -24,7 +24,7 @@ export function SelectedToolbar({
   onFocusNode: () => void;
   /** 提供时（镜头节点）在工具条上出现「退回让 AI 重做」按钮。 */
   onRedo?: () => void;
-}) {
+}) => {
   const btn =
     "nodrag nopan text-ink-soft hover:bg-subtle flex size-7 items-center justify-center rounded-full text-sm transition-colors";
   return (
@@ -72,19 +72,19 @@ export function SelectedToolbar({
       </Hint>
     </div>
   );
-}
+};
 
 /* 输出样式对齐 WorkflowNode.outputs row
  *  — label + 右侧 typeChip（#26262E/#9A9AAD）+ PortHandle 端点。
  *  image / video / script 节点通用。当工作流未选（wfIO 为 null）时
  *  回退到节点类型的默认 label/type，确保 Handle 始终可连。 */
-export function OutputRowPort({
+export const OutputRowPort = ({
   kind,
   wfIO,
 }: {
   kind: "image" | "video" | "script";
   wfIO?: WorkflowIOMap | null;
-}) {
+}) => {
   const outputs = wfIO ? splitWorkflowIO(wfIO).outputs : [];
   const o = outputs[0];
   const fallbackType: string = kind === "video" ? "VIDEO" : kind === "script" ? "STRING" : "IMAGE";
@@ -119,4 +119,4 @@ export function OutputRowPort({
       <div className="pb-2" />
     </div>
   );
-}
+};

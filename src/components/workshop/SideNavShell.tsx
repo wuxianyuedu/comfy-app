@@ -17,7 +17,7 @@ export type SideNavShellProps = {
   label: string;
 };
 
-export function SideNavShell({ children, heading, label }: SideNavShellProps) {
+export const SideNavShell = ({ children, heading, label }: SideNavShellProps) => {
   return (
     <nav
       aria-label={label}
@@ -27,4 +27,4 @@ export function SideNavShell({ children, heading, label }: SideNavShellProps) {
       {children}
     </nav>
   );
-}
+};

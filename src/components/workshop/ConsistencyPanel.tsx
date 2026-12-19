@@ -14,7 +14,7 @@ type Props = {
   rows: Array<ConsistencyRow>;
 };
 
-export function ConsistencyPanel({ rows }: Props) {
+export const ConsistencyPanel = ({ rows }: Props) => {
   const queue = consistencyQueue(rows);
   const details = new Map(rows.map((row) => [row.id, consistencyReportOf(row)]));
 
@@ -66,7 +66,7 @@ export function ConsistencyPanel({ rows }: Props) {
       )}
     </section>
   );
-}
+};
 
 /** 供视图决定放行：只有失败项才阻断，没量到不阻断。 */
 export function hasBlockingConsistencyFailure(rows: Array<ConsistencyRow>): boolean {

@@ -36,7 +36,7 @@ import { simpleKeyHandler } from "~/components/ui/simple-key-handler";
 export const SCROLLBAR_VISIBLE_CLASSES = "soft-scrollbar overflow-y-auto";
 
 /* ── Toolbar primitives ── */
-export function ToolbarButton({
+export const ToolbarButton = ({
   children,
   onClick,
   hint,
@@ -44,7 +44,7 @@ export function ToolbarButton({
   children: ReactNode;
   hint: string;
   onClick: () => void;
-}) {
+}) => {
   return (
     <Hint accessibleName label={hint}>
       <Button
@@ -57,18 +57,18 @@ export function ToolbarButton({
       </Button>
     </Hint>
   );
-}
+};
 
-export function ToolbarGroup({ children }: { children: ReactNode }) {
+export const ToolbarGroup = ({ children }: { children: ReactNode }) => {
   return <div className="flex items-center gap-0.5">{children}</div>;
-}
+};
 
-export function ToolbarDivider() {
+export const ToolbarDivider = () => {
   return <div className="bg-border mx-2 h-5 w-px" />;
-}
+};
 
 /* ── Full toolbar(标题 / 行内样式 / 列表引用 / 媒体 / 撤销重做 / 预览) ── */
-export function EditorToolbar({
+export const EditorToolbar = ({
   insertAtLineStart,
   wrapSelection,
   insertList,
@@ -88,7 +88,7 @@ export function EditorToolbar({
   restoreHistory: (delta: number) => void;
   showPreview: boolean;
   wrapSelection: (before: string, after: string, placeholder?: string) => void;
-}) {
+}) => {
   return (
     <div className="border-border bg-panel flex items-center gap-1 border-b px-4 py-2">
       <ToolbarGroup>
@@ -244,16 +244,16 @@ export function EditorToolbar({
       </div>
     </div>
   );
-}
+};
 
 /* ── Outline sidebar(点击目录跳转) ── */
-export function OutlineSidebar({
+export const OutlineSidebar = ({
   outline,
   onJump,
 }: {
   onJump: (line: number) => void;
   outline: Array<OutlineItem>;
-}) {
+}) => {
   return (
     <aside className="border-border bg-panel w-64 shrink-0 overflow-y-auto border-r p-4">
       <h3 className="text-ink-fainter mb-3 text-xs font-semibold tracking-wider uppercase">
@@ -283,10 +283,10 @@ export function OutlineSidebar({
       )}
     </aside>
   );
-}
+};
 
 /* ── Editor body:编辑态 textarea / 预览态渲染视图 ── */
-export function EditorBody({
+export const EditorBody = ({
   textareaRef,
   value,
   showPreview,
@@ -304,7 +304,7 @@ export function EditorBody({
   showPreview: boolean;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   value: string;
-}) {
+}) => {
   /* Tab 缩进的键动作走`~/components/ui/simple-key-handler`（规范 16 §16.2.4.57）。
    * 它必须**在事件处理器里**调：动作闭包要读`textareaRef.current`，render 期读
    * ref 会被`react-hooks/refs` 拦下 —— 因此这里是`onKeyDown={(event) => …}`，
@@ -344,4 +344,4 @@ export function EditorBody({
       )}
     </div>
   );
-}
+};

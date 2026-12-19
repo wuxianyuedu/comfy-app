@@ -59,7 +59,7 @@ export function useAdapterValidation(
   return { officialDiff, hasRowErrors, hasRequiredMissing };
 }
 
-export function ModelAdapterActionBar(props: {
+export const ModelAdapterActionBar = (props: {
   current: RemoteModeAdapter | null;
   dirty: boolean;
   exportJson: (scope: "current" | "all") => void;
@@ -75,7 +75,7 @@ export function ModelAdapterActionBar(props: {
   selectedModel: string;
   setCopyOpen: (v: boolean) => void;
   setPendingOfficial: (v: boolean) => void;
-}) {
+}) => {
   const {
     current,
     dirty,
@@ -177,9 +177,9 @@ export function ModelAdapterActionBar(props: {
       </Button>
     </div>
   );
-}
+};
 
-export function ModelAdapterOverlays(props: {
+export const ModelAdapterOverlays = (props: {
   activeModeSetter: (m: string | null) => void;
   availableModes: Array<{ code: string; label: string }>;
   cancelPending: () => void;
@@ -230,7 +230,7 @@ export function ModelAdapterOverlays(props: {
   setPendingOfficial: (v: boolean) => void;
   setPendingRemove: (v: string | null) => void;
   trpcClient: ReturnType<typeof useTRPCClient>;
-}) {
+}) => {
   const {
     activeModeSetter: setActiveMode,
     availableModes,
@@ -568,4 +568,4 @@ export function ModelAdapterOverlays(props: {
       </Dialog>
     </>
   );
-}
+};

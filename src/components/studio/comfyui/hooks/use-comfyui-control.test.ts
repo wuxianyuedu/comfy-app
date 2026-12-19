@@ -187,7 +187,7 @@ const mockRouter = t.router({
 
 const server = setupTrpcServer(mockRouter);
 
-function makeWrapper(queryClient?: QueryClient) {
+const makeWrapper = (queryClient?: QueryClient) => {
   const qc = queryClient ?? createTestQueryClient();
   const client = createTrpcClient({
     links: [
@@ -197,7 +197,7 @@ function makeWrapper(queryClient?: QueryClient) {
       }),
     ],
   });
-  return function Wrapper({ children }: { children: ReactNode }) {
+  const Wrapper = ({ children }: { children: ReactNode }) => {
     return createElement(
       QueryClientProvider,
       { client: qc },
@@ -209,7 +209,9 @@ function makeWrapper(queryClient?: QueryClient) {
       }),
     );
   };
-}
+  Wrapper.displayName = "Wrapper";
+  return Wrapper;
+};
 
 /**
  * 让 `/api/logs/sessions` 对某个来源回一份会话（其余来源仍走默认空 handler）。
@@ -707,7 +709,7 @@ describe("useComfyuiControl", () => {
         await result.current.openComfy();
       });
 
-      const tab = useShellTabs.getState().tabs.find((t) => t.id === "comfyui");
+      const tab = useShellTabs.getState().tabs.find((item) => item.id === "comfyui");
       expect(tab).toBeDefined();
       expect(tab?.url).toBe("http://127.0.0.1:8188");
       expect(tab?.blockedReason ?? null).toBeNull();
@@ -730,7 +732,7 @@ describe("useComfyuiControl", () => {
         await result.current.openComfy();
       });
 
-      const tab = useShellTabs.getState().tabs.find((t) => t.id === "comfyui");
+      const tab = useShellTabs.getState().tabs.find((item) => item.id === "comfyui");
       expect(tab).toBeDefined();
       // 不塞内嵌地址（那是空白页签的来源），改为带可读说明。
       expect(tab?.url ?? null).toBeNull();
@@ -752,7 +754,7 @@ describe("useComfyuiControl", () => {
         await result.current.openComfy();
       });
 
-      expect(useShellTabs.getState().tabs.find((t) => t.id === "comfyui")).toBeUndefined();
+      expect(useShellTabs.getState().tabs.find((item) => item.id === "comfyui")).toBeUndefined();
       expect(toastErrorMock).toHaveBeenCalledWith(expect.stringContaining("先点「启动 ComfyUI」"));
     });
   });
@@ -791,7 +793,7 @@ describe("useComfyuiControl", () => {
         "_blank",
         "noopener,noreferrer",
       );
-      expect(useShellTabs.getState().tabs.find((t) => t.id === "comfyui")).toBeUndefined();
+      expect(useShellTabs.getState().tabs.find((item) => item.id === "comfyui")).toBeUndefined();
       expect(toastSuccessMock).toHaveBeenCalled();
       expect(toastSuccessMock).toHaveBeenCalledWith(expect.stringContaining("新浏览器页签"));
     });

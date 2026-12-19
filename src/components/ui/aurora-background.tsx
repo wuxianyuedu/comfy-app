@@ -4,7 +4,7 @@ import { createContext, useContext } from "react";
  * 深色 `mix-blend-screen` 配强光晕；浅色回落 `normal` 并降透明度（`screen` 在白 / 浅色表面不可见），色标 alpha 与 opacity 按模式各自调过。
  * 在透明（非不透明）页面靠近根处放一次；fixed + `pointer-events-none`，永不干扰布局或交互。
  * 色值走 `--color-aurora-*` token（规范 03 §3.6.2）：色相归主题，强度由 `--color-aurora-*-alpha` 纯透明度字面量承载（历史四处写死且 alpha 不一致：0.48 / 0.42 / 0.40）。 */
-export function AuroraBackground({ className = "" }: { className?: string }) {
+export const AuroraBackground = ({ className = "" }: { className?: string }) => {
   return (
     /* 应用级背景层，不是浮在内容上的浮层：标题行自身是半透明，背景若从标题行
        下方才开始，顶部会露出一条亮带。故此处保留铺满视口的写法，
@@ -43,7 +43,7 @@ export function AuroraBackground({ className = "" }: { className?: string }) {
       />
     </div>
   );
-}
+};
 
 /* ── 单实例宿主 ────────────────────────────────────────────────────────────────
  * 「页签常驻挂载 + 每页一份全屏背景」会让打开 N 页就叠 N 层全屏 blur（ISSUE #5197）。
@@ -54,13 +54,13 @@ const AuroraHostContext = createContext(false);
 
 /** 栈外层调用：全栈只渲染这一份极光背景。首页由 `visible` 决定是否显示（隐藏用 opacity，
  * 不卸载 —— 切页签时只改合成层的一个属性，不触发全屏 blur 的重挂/重绘）。 */
-export function AuroraBackgroundHost({
+export const AuroraBackgroundHost = ({
   children,
   visible = true,
 }: {
   children: React.ReactNode;
   visible?: boolean;
-}) {
+}) => {
   return (
     <AuroraHostContext.Provider value>
       <div
@@ -74,13 +74,13 @@ export function AuroraBackgroundHost({
       {children}
     </AuroraHostContext.Provider>
   );
-}
+};
 
 /** 视图的铺底：宿主内渲染空节点（背景已由 `AuroraBackgroundHost` 提供），
  * 独立路由（没有宿主）仍渲染自己那份 `<AuroraBackground />`，视觉不回退。 */
-export function AuroraBackdrop() {
+export const AuroraBackdrop = () => {
   return useContext(AuroraHostContext) ? null : <AuroraBackground />;
-}
+};
 
 /** AuroraGlow — 单个极光晕。`AuroraBackground` 之外的页面（登录页 / 首页 / FilmStudio 整屏）要局部或自定义强度时用它，不要各自再抄 `radial-gradient`（历史四处色值不一致 0.48 / 0.42 / 0.40 的来源）。
  * `tone` 只表达色相（走 token），强度由 `alpha` 决定。 */
@@ -92,7 +92,7 @@ const AURORA_TONE_VAR: Record<"violet" | "cyan" | "magenta", string> = {
   magenta: "var(--color-aurora-magenta)",
 };
 
-export function AuroraGlow({
+export const AuroraGlow = ({
   tone,
   alpha,
   className = "",
@@ -101,7 +101,7 @@ export function AuroraGlow({
   alpha: number;
   className?: string;
   tone: "violet" | "cyan" | "magenta";
-}) {
+}) => {
   const stop = `color-mix(in srgb, ${AURORA_TONE_VAR[tone]} ${Math.round(alpha * 100)}%, transparent)`;
   return (
     <div
@@ -112,4 +112,4 @@ export function AuroraGlow({
       }}
     />
   );
-}
+};

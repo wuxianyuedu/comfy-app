@@ -17,7 +17,7 @@ import { NodeCardList } from "./NodePreviewCard";
 import { lastSegments } from "~/lib/path-display";
 import type { CustomNodesSettingsController } from "./hooks/use-custom-nodes-settings";
 
-export function NodesTab({ ctrl }: { ctrl: CustomNodesSettingsController }) {
+export const NodesTab = ({ ctrl }: { ctrl: CustomNodesSettingsController }) => {
   const {
     saveErr,
     onParseAll,
@@ -387,4 +387,4 @@ export function NodesTab({ ctrl }: { ctrl: CustomNodesSettingsController }) {
       </div>
     </>
   );
-}
+};

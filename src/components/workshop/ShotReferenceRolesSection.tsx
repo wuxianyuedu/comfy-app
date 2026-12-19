@@ -32,11 +32,11 @@ export type ShotReferenceRolesSectionProps = {
   rawRoles: unknown;
 };
 
-export function ShotReferenceRolesSection({
+export const ShotReferenceRolesSection = ({
   images,
   onChange,
   rawRoles,
-}: ShotReferenceRolesSectionProps) {
+}: ShotReferenceRolesSectionProps) => {
   const slots = images.slice(0, MAX_REFERENCE_IMAGES);
   const roles = normalizeReferenceRoles(rawRoles, slots.length);
   if (slots.length === 0) {
@@ -102,4 +102,4 @@ export function ShotReferenceRolesSection({
       </div>
     </div>
   );
-}
+};

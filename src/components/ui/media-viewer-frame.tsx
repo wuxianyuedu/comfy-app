@@ -55,7 +55,7 @@ export type MediaViewerFrameProps = {
 /**
  * 受控媒体查看器的骨架：关闭（Esc / 点遮罩 / 右上角 ✕）统一走 `onClose`。
  */
-export function MediaViewerFrame({
+export const MediaViewerFrame = ({
   bodyHeightClass,
   description,
   footerHint,
@@ -69,7 +69,7 @@ export function MediaViewerFrame({
   renderMedia,
   sizeText,
   testId,
-}: MediaViewerFrameProps) {
+}: MediaViewerFrameProps) => {
   const {
     contentRef,
     dragEnabled,
@@ -217,4 +217,4 @@ export function MediaViewerFrame({
       </DialogContent>
     </Dialog>
   );
-}
+};

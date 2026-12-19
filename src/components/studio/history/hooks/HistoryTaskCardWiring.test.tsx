@@ -41,7 +41,7 @@ function pageWithMeta(over: Meta = {}) {
 }
 
 /** 真接线：hook 的输出直接喂给卡片（不手工拼 props）。 */
-function Harness({ pages }: { pages: Array<ReturnType<typeof pageWithMeta>> }) {
+const Harness = ({ pages }: { pages: Array<ReturnType<typeof pageWithMeta>> }) => {
   const tasks = useStableHistoryTasks(pages);
   const task = tasks[0];
   if (task === undefined) {
@@ -66,7 +66,7 @@ function Harness({ pages }: { pages: Array<ReturnType<typeof pageWithMeta>> }) {
       task={task}
     />
   );
-}
+};
 
 describe("历史页：卡片元数据三列真的接上了（#5699）", () => {
   it("hook 输出带着参考图 / 尺寸 / 时长，卡片上看得见", () => {

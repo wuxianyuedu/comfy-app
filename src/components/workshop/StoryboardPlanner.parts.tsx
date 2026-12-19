@@ -17,7 +17,7 @@ import { SHOT_STATUS_LABEL } from "./shot-status-config";
 
 /* 镜头状态标签 —— 配色与文案都走与 ShotStudio 同一处（此前两处各写一份
  * 逐字相同的 map，改状态色要点两遍名；规范 16 §16.2.4.5）。 */
-export function ShotStatusBadge({ status }: { status: Shot["status"] }) {
+export const ShotStatusBadge = ({ status }: { status: Shot["status"] }) => {
   return (
     <StatusBadge
       className="text-3xs px-2 py-0.5"
@@ -26,11 +26,11 @@ export function ShotStatusBadge({ status }: { status: Shot["status"] }) {
       status={status}
     />
   );
-}
+};
 
 /** 左列的镜头行：镜号 / 场次标题 / 景别与提示词状态 / 审批状态。
  *  只负责「选哪一镜」与总览，可编辑字段全在右列检查器（ShotRow）。 */
-export function ShotListRow({
+export const ShotListRow = ({
   onSelect,
   selected,
   shot,
@@ -38,7 +38,7 @@ export function ShotListRow({
   onSelect: () => void;
   selected: boolean;
   shot: Shot;
-}) {
+}) => {
   const approvalLabel =
     shot.approved === false ? "已驳回" : shot.approved === true ? "已批准" : "待审";
   const approvalStatus =
@@ -76,9 +76,9 @@ export function ShotListRow({
       />
     </Button>
   );
-}
+};
 
-export function ShotRow({
+export const ShotRow = ({
   shot,
   characters,
   styles,
@@ -101,7 +101,7 @@ export function ShotRow({
   polishError?: string | null;
   shot: Shot;
   styles: Array<StyleRef>;
-}) {
+}) => {
   const linkedChars = useMemo(() => {
     const characterIds = new Set(shot.characterIds);
     return characters.filter((character) => characterIds.has(character.id));
@@ -297,4 +297,4 @@ export function ShotRow({
           这里不再渲染生成按钮 / 进度 / 图片，避免两处语义重复与画面挤占。 */}
     </div>
   );
-}
+};

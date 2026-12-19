@@ -5,7 +5,7 @@ import { cn } from "~/lib/utils";
  * 而非 `ui/` 是规范 §12.15 第三条（消费者全在工坊）。`grid place-items-center` 必需：契约「基元纪律 2」—— width/height 对 `display: inline` 不生效，
  * 缺了会画成约 4×20px 的竖线（原五处只是恰好落在 flex 容器里才成立）。
  */
-export function IndexDot({
+export const IndexDot = ({
   index,
   size = "sm",
   className,
@@ -15,7 +15,7 @@ export function IndexDot({
   index: number | string;
   /** `sm` = 24px（五处里的四处），`lg` = 28px（`FinalComposer` 那一处）。 */
   size?: "sm" | "lg";
-}) {
+}) => {
   return (
     <span
       className={cn(
@@ -27,4 +27,4 @@ export function IndexDot({
       {index}
     </span>
   );
-}
+};

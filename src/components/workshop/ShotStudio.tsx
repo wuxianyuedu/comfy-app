@@ -67,7 +67,7 @@ type Props = {
 
 /** 无镜头的空态（#5952）：是什么 / 下一步 / 可点动作三段齐。
  *  从主函数切出（§12.13 函数长度闸）。 */
-function ShotStudioEmpty({ onPrevStage }: { onPrevStage: () => void }) {
+const ShotStudioEmpty = ({ onPrevStage }: { onPrevStage: () => void }) => {
   return (
     <EmptyState
       action={
@@ -82,7 +82,7 @@ function ShotStudioEmpty({ onPrevStage }: { onPrevStage: () => void }) {
       variant="page"
     />
   );
-}
+};
 
 /** 解析高级种子的输入框值：空 / 非数字 → 每次一个新的随机 seed（默认随机）；
  *  有限数字 → 用该固定 seed（pin 住以复现）。 */
@@ -167,7 +167,7 @@ async function generateRemoteShot(input: {
   });
 }
 
-export function ShotStudio({
+export const ShotStudio = ({
   shots,
   scenes,
   characters,
@@ -181,7 +181,7 @@ export function ShotStudio({
   onCancelShot,
   onNextStage,
   onPrevStage,
-}: Props) {
+}: Props) => {
   /* 模型候选目录（#4834）：与测试模型页同一份读数；按选中模型分流本地 / 远端。 */
   const catalog = useModelCatalog("image", modelSelection.mode);
   const selectedCandidate = catalog.resolveCandidate(modelSelection.model);
@@ -562,4 +562,4 @@ export function ShotStudio({
       )}
     </div>
   );
-}
+};

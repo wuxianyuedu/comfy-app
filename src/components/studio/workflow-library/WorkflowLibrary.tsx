@@ -53,7 +53,7 @@ const WorkflowCanvasEditor = dynamic(
  * 源文件、操作入口）。按规范 17 §17.2 ④，状态与规则在 hooks/use-workflow-library、
  * 筛选与计数在 workflow-library-config；本文件只取 controller → 传视图 → 挂弹层。
  */
-export function WorkflowLibrary() {
+export const WorkflowLibrary = () => {
   const c = useWorkflowLibrary();
   const isTabActive = useViewTabActive();
   /* 批量选择模式（#5733）：只在列表内勾选，点行不打开详情。 */
@@ -346,4 +346,4 @@ export function WorkflowLibrary() {
       )}
     </WorkspaceFrame>
   );
-}
+};

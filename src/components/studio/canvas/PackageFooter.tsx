@@ -10,7 +10,7 @@ import type { NodeTypeConfig } from "~/lib/comfyui/node-config";
 import { getCustomNodePackage } from "~/config/custom-nodes";
 import { Hint } from "~/components/ui/hint";
 
-export function PackageFooter({
+export const PackageFooter = ({
   config,
   classType,
   name,
@@ -23,7 +23,7 @@ export function PackageFooter({
   /** 覆盖解析出的名字。给了就原样使用（例如调用方
    *  已经用 `getCustomNodePackage()` 算出了正确的包名）。 */
   name?: string;
-}) {
+}) => {
   const resolved =
     name ??
     (config?.custom === true
@@ -76,4 +76,4 @@ export function PackageFooter({
       </div>
     </Hint>
   );
-}
+};

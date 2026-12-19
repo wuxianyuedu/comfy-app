@@ -17,13 +17,13 @@ import type { WorkflowIOEntry } from "~/components/studio/workflow-io";
 
 /** 卡片外壳：与 CanvasNode 持有的外壳完全一致（无 overflow-hidden，
  *  保护端点骑跨；底部按钮自带 rounded-b-node 贴合圆角）。 */
-export function WorkflowNodeCardShell({
+export const WorkflowNodeCardShell = ({
   children,
   className = "",
 }: {
   children: React.ReactNode;
   className?: string;
-}) {
+}) => {
   return (
     <div
       className={`border-border-strong bg-card rounded-node relative w-95 border shadow-xl shadow-black/6 dark:shadow-black/30 ${className}`}
@@ -31,10 +31,10 @@ export function WorkflowNodeCardShell({
       {children}
     </div>
   );
-}
+};
 
 /** 头部：W 图标 + 标题 + 右侧胶囊（画布放节点序号，库内放运行状态）。 */
-export function WorkflowNodeHeader({
+export const WorkflowNodeHeader = ({
   title,
   titleTitle,
   right,
@@ -42,7 +42,7 @@ export function WorkflowNodeHeader({
   right?: React.ReactNode;
   title: string;
   titleTitle?: string;
-}) {
+}) => {
   return (
     <div className="flex h-8 min-w-0 items-center justify-between gap-2 pr-3.5 pl-3.5">
       <div className="flex min-w-0 items-center gap-2">
@@ -65,18 +65,18 @@ export function WorkflowNodeHeader({
       {right}
     </div>
   );
-}
+};
 
 /** 分隔线 1px --color-border-strong。 */
-export function WorkflowNodeDivider() {
+export const WorkflowNodeDivider = () => {
   return <div className="bg-border-strong h-px" />;
-}
+};
 
 /** 右侧胶囊（h-5 r11 bg --color-node-accent px-2），内容由调用方给。形状在此、底色不在：
  *  画布节点用 --color-overlay-accent-surface、库卡与 Ardot 还原件用 --color-node-accent（两档浅色差 1/255，
  *  暗色差得明显，是两颗语义不同的 token，不该借去重并成一颗）；差异用 className 补，
  *  cn() 认 bg-<名> 为同一组、后写的赢。 */
-export function WorkflowNodePill({
+export const WorkflowNodePill = ({
   children,
   title,
   className,
@@ -84,7 +84,7 @@ export function WorkflowNodePill({
   children: React.ReactNode;
   className?: string;
   title?: string;
-}) {
+}) => {
   return (
     <Hint label={title}>
       <div
@@ -97,11 +97,11 @@ export function WorkflowNodePill({
       </div>
     </Hint>
   );
-}
+};
 
 /** 只读 chip（库内预览用，视觉与画布交互 chip 同 token：h-6 r8 紫描边 +
  *  --color-node-accent 底）。 */
-export function WorkflowStaticChip({
+export const WorkflowStaticChip = ({
   children,
   className = "",
   title,
@@ -109,7 +109,7 @@ export function WorkflowStaticChip({
   children: React.ReactNode;
   className?: string;
   title?: string;
-}) {
+}) => {
   return (
     <Hint label={title}>
       <span
@@ -119,7 +119,7 @@ export function WorkflowStaticChip({
       </span>
     </Hint>
   );
-}
+};
 
 /** 底部「▶ 用此工作流生成」（Ardot ActionBtn 340×43：全宽渐变 --color-primary→--color-accent + 品牌投影）。
  * 它是这个形状的唯一出处：画布功能版/视觉稿、库卡片预览与「实际使用」面板此前各写一份
@@ -127,7 +127,7 @@ export function WorkflowStaticChip({
  * 调用点只许组合、不许复刻（契约 §Components 按标记集合钉着）。
  * hint 传与不传不只是气泡：`wrap` 会在按钮外多套一层锚点（`display: contents`，不占盒子）——
  * 形态仍分两档，但两档的几何一致，`w-full` 不会被收成内容宽（ISSUE #6171）。 */
-export function WorkflowNodeActionButton({
+export const WorkflowNodeActionButton = ({
   label,
   disabled = false,
   onClick,
@@ -140,7 +140,7 @@ export function WorkflowNodeActionButton({
   hint?: string;
   label: React.ReactNode;
   onClick?: () => void;
-}) {
+}) => {
   const button = (
     <Button
       className={cn(
@@ -168,13 +168,13 @@ export function WorkflowNodeActionButton({
   ) : (
     button
   );
-}
+};
 
 /** outputs 单行 labelRow（与画布 WorkflowNode 的 outputs 行镜像同构）。
  *  库内无 React Flow 上下文，不能渲染 PortHandle——`renderHandle` 由画布
  *  传入（端点几何在此维护），库内不传则只渲染 label + type chip。
  *  label 走 ioLabel 组内去重（与画布一致：同 group 同名回退 name）。 */
-export function WorkflowNodeOutputsRow({
+export const WorkflowNodeOutputsRow = ({
   output,
   inputs,
   outputs,
@@ -184,7 +184,7 @@ export function WorkflowNodeOutputsRow({
   output: WorkflowIOEntry & { ioKey: string };
   outputs: ReadonlyArray<WorkflowIOEntry & { ioKey: string }>;
   renderHandle?: (arg: { dir: "out"; id: string; type: string }) => React.ReactNode;
-}) {
+}) => {
   const oLabel = ioLabel(output, [...inputs, ...outputs]);
   const oType = output.type ?? "*";
   return (
@@ -206,4 +206,4 @@ export function WorkflowNodeOutputsRow({
       <div className="pb-2" />
     </div>
   );
-}
+};

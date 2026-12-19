@@ -8,13 +8,13 @@ import type { WorkflowGroup } from "../workflow-types";
 import { Toggle } from "~/components/ui/toggle";
 import { Hint } from "~/components/ui/hint";
 
-export function RgthreeFastGroupsBypasserBody({
+export const RgthreeFastGroupsBypasserBody = ({
   matchTitle,
   groups,
 }: {
   groups: Array<WorkflowGroup>;
   matchTitle: string;
-}) {
+}) => {
   const ctx = useRgthreeGroups();
   /* useRgthreeGroups 在 store 未挂载时抛错；但该组件只会在编辑器内渲染，
    * 始终在 <WFStoresProvider> 之下，故可直接使用，无需 null 守卫。 */
@@ -114,12 +114,12 @@ export function RgthreeFastGroupsBypasserBody({
       })}
     </div>
   );
-}
+};
 
 /** 把 classType 硬编码映射到包名，补服务清单解析器漏掉的知名自定义节点包
  *（源码树不在解析路径，或其 MAPPING/CATEGORY 无包声明）。表要保持很窄 ——
  *  超过约 5 条就该扩展解析器。当前：efficiency-nodes 的 SetNode / GetNode 无磁盘标记也无 `cnr_id`。 */
-export function RgthreePowerLoraLoaderBody({ widgets }: { widgets: Array<unknown> }) {
+export const RgthreePowerLoraLoaderBody = ({ widgets }: { widgets: Array<unknown> }) => {
   const fmtStrength = (v: unknown): string | undefined => {
     if (typeof v === "number") {
       /* ComfyUI 会剥掉末尾的零（"1.00" → "1"，"0.85" 保持）——
@@ -274,18 +274,18 @@ export function RgthreePowerLoraLoaderBody({ widgets }: { widgets: Array<unknown
       </div>
     </div>
   );
-}
+};
 
 /** rgthree Label 运行时主体：该 classType 无 I/O，用 properties 里的样式
  *（fontSize/fontFamily/fontColor/textAlign/backgroundColor/borderRadius/angle）绘制标题或 `text`。
  *  只读渲染铺满节点体；该 classType 抑制标准标题栏（ComfyUI 不显示独立头部）。 */
-export function RgthreeLabelBody({
+export const RgthreeLabelBody = ({
   text,
   properties,
 }: {
   properties: Record<string, unknown>;
   text: string;
-}) {
+}) => {
   const p = properties;
   const fontSize = typeof p.fontSize === "number" ? p.fontSize : 24;
   const fontFamily = typeof p.fontFamily === "string" ? p.fontFamily : "sans-serif";
@@ -324,4 +324,4 @@ export function RgthreeLabelBody({
       </Hint>
     </div>
   );
-}
+};

@@ -10,13 +10,7 @@ import { ShellFullPage } from "~/components/studio/ShellFullPage";
  * 是路由段 error boundary，一显示会替换 `app/layout` 的整个 children，标题行连同窗口按钮
  * 卸载（ISSUE #1794）。套 `ShellFullPage`（自带精简标题行）；浏览器形态自动退化成纯内容容器。 */
 
-export default function Error({
-  error,
-  reset,
-}: {
-  error: Error & { digest?: string };
-  reset: () => void;
-}) {
+const Error = ({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) => {
   useEffect(() => {
     console.error(error);
   }, [error]);
@@ -49,4 +43,5 @@ export default function Error({
       </div>
     </ShellFullPage>
   );
-}
+};
+export default Error;

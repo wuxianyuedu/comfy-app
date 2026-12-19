@@ -44,7 +44,7 @@ function readFieldPath(obj: unknown, path: string): unknown {
   }
   return cur;
 }
-export function AdapterTestPanel({
+export const AdapterTestPanel = ({
   modelName,
   onPreview,
   onTest,
@@ -74,7 +74,7 @@ export function AdapterTestPanel({
         status: number | null;
       }
   >;
-}) {
+}) => {
   const [previewing, setPreviewing] = useState(false);
   const [previewResult, setPreviewResult] = useState<
     { body: unknown; endpoint?: string; ok: true } | { error: string; ok: false } | null
@@ -211,8 +211,8 @@ export function AdapterTestPanel({
       )}
     </div>
   );
-}
-export function SampleResponsePreview({
+};
+export const SampleResponsePreview = ({
   modeLabelText,
   outputField,
   onPickPath,
@@ -220,7 +220,7 @@ export function SampleResponsePreview({
   modeLabelText: string;
   onPickPath: (path: string) => void;
   outputField: string;
-}) {
+}) => {
   const [sampleJson, setSampleJson] = useState("");
   const samplePreview = useMemo(() => {
     if (!sampleJson.trim()) {
@@ -322,10 +322,10 @@ export function SampleResponsePreview({
       )}
     </div>
   );
-}
+};
 /** 当前选中模式的适配编辑卡：输入映射 + 固定值 + 产物字段路径。
  *  端点路径不在这页（#3631）—— 模型级端点在「设置 → 远程模型」的接口端点下拉。 */
-export function AdapterCard({
+export const AdapterCard = ({
   adapter,
   contract,
   modelName,
@@ -361,7 +361,7 @@ export function AdapterCard({
         status: number | null;
       }
   >;
-}) {
+}) => {
   const update = onChange;
   const inputErrors = useMemo(() => validateAdapterInputs(adapter), [adapter]);
   const availableInputTypes = useMemo(
@@ -565,4 +565,4 @@ export function AdapterCard({
       </FormField>
     </section>
   );
-}
+};

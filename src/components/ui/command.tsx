@@ -17,7 +17,7 @@ import {
 import { InputGroup, InputGroupAddon } from "~/components/ui/input-group";
 import { SearchIcon, CheckIcon } from "lucide-react";
 
-function Command({ className, ...props }: React.ComponentProps<typeof CommandPrimitive>) {
+const Command = ({ className, ...props }: React.ComponentProps<typeof CommandPrimitive>) => {
   return (
     <CommandPrimitive
       className={cn(
@@ -28,9 +28,9 @@ function Command({ className, ...props }: React.ComponentProps<typeof CommandPri
       {...props}
     />
   );
-}
+};
 
-function CommandDialog({
+const CommandDialog = ({
   title = "命令面板",
   description = "搜索要执行的命令…",
   children,
@@ -43,7 +43,7 @@ function CommandDialog({
   description?: string;
   showCloseButton?: boolean;
   title?: string;
-}) {
+}) => {
   return (
     <Dialog {...props}>
       <DialogHeader className="sr-only">
@@ -63,12 +63,12 @@ function CommandDialog({
       </DialogContent>
     </Dialog>
   );
-}
+};
 
-function CommandInput({
+const CommandInput = ({
   className,
   ...props
-}: React.ComponentProps<typeof CommandPrimitive.Input>) {
+}: React.ComponentProps<typeof CommandPrimitive.Input>) => {
   return (
     <div className="p-1 pb-0" data-slot="command-input-wrapper">
       <InputGroup className="border-input/30 bg-input/30 h-8! rounded-lg! shadow-none! *:data-[slot=input-group-addon]:pl-2!">
@@ -86,9 +86,12 @@ function CommandInput({
       </InputGroup>
     </div>
   );
-}
+};
 
-function CommandList({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.List>) {
+const CommandList = ({
+  className,
+  ...props
+}: React.ComponentProps<typeof CommandPrimitive.List>) => {
   return (
     <CommandPrimitive.List
       className={cn(
@@ -99,12 +102,12 @@ function CommandList({ className, ...props }: React.ComponentProps<typeof Comman
       {...props}
     />
   );
-}
+};
 
-function CommandEmpty({
+const CommandEmpty = ({
   className,
   ...props
-}: React.ComponentProps<typeof CommandPrimitive.Empty>) {
+}: React.ComponentProps<typeof CommandPrimitive.Empty>) => {
   return (
     <CommandPrimitive.Empty
       className={cn("py-6 text-center text-sm", className)}
@@ -112,12 +115,12 @@ function CommandEmpty({
       {...props}
     />
   );
-}
+};
 
-function CommandGroup({
+const CommandGroup = ({
   className,
   ...props
-}: React.ComponentProps<typeof CommandPrimitive.Group>) {
+}: React.ComponentProps<typeof CommandPrimitive.Group>) => {
   return (
     <CommandPrimitive.Group
       className={cn(
@@ -128,12 +131,12 @@ function CommandGroup({
       {...props}
     />
   );
-}
+};
 
-function CommandSeparator({
+const CommandSeparator = ({
   className,
   ...props
-}: React.ComponentProps<typeof CommandPrimitive.Separator>) {
+}: React.ComponentProps<typeof CommandPrimitive.Separator>) => {
   return (
     <CommandPrimitive.Separator
       className={cn("bg-border -mx-1 h-px", className)}
@@ -141,13 +144,13 @@ function CommandSeparator({
       {...props}
     />
   );
-}
+};
 
-function CommandItem({
+const CommandItem = ({
   className,
   children,
   ...props
-}: React.ComponentProps<typeof CommandPrimitive.Item>) {
+}: React.ComponentProps<typeof CommandPrimitive.Item>) => {
   return (
     <CommandPrimitive.Item
       className={cn(
@@ -161,9 +164,9 @@ function CommandItem({
       <CheckIcon className="ml-auto opacity-0 group-has-data-[slot=command-shortcut]/command-item:hidden group-data-[checked=true]/command-item:opacity-100" />
     </CommandPrimitive.Item>
   );
-}
+};
 
-function CommandShortcut({ className, ...props }: React.ComponentProps<"span">) {
+const CommandShortcut = ({ className, ...props }: React.ComponentProps<"span">) => {
   return (
     <span
       className={cn(
@@ -174,7 +177,7 @@ function CommandShortcut({ className, ...props }: React.ComponentProps<"span">) 
       {...props}
     />
   );
-}
+};
 
 export {
   Command,

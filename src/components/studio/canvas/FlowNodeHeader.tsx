@@ -27,7 +27,7 @@ type FlowNodeHeaderProps = {
   role?: FlowNodeRole;
 };
 
-export function FlowNodeHeader({
+export const FlowNodeHeader = ({
   data,
   role,
   io,
@@ -36,7 +36,7 @@ export function FlowNodeHeader({
   onToggleCollapsed,
   palette,
   displayTitle,
-}: FlowNodeHeaderProps) {
+}: FlowNodeHeaderProps) => {
   return (
     <div
       className="flex shrink-0 items-center gap-2 rounded-t-lg px-2 text-xs"
@@ -136,4 +136,4 @@ export function FlowNodeHeader({
       )}
     </div>
   );
-}
+};

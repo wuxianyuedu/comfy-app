@@ -25,7 +25,7 @@ import type { ModelTestControl } from "./model-test-config";
  *  换一张 / 清除。拖入图片与点击上传走同一条 `onPickFile` 链路；一次拖入
  *  多张（单图口只收一张）由共享漏斗 `useDropZone` 给可读错误，经 `onError`
  *  报到页面反馈位。 */
-function ImageInputRow({
+const ImageInputRow = ({
   a11y,
   disabled,
   label,
@@ -41,7 +41,7 @@ function ImageInputRow({
   onError?: (message: string) => void;
   onPickFile?: (file: File) => void;
   value: string;
-}) {
+}) => {
   const dropZone = useDropZone(
     (file) => {
       onPickFile?.(file);
@@ -117,11 +117,11 @@ function ImageInputRow({
       )}
     </div>
   );
-}
+};
 
 /** 一行统一输入的渲染（按类型给控件；文案 = 契约口的展示名）。行标签右侧带
  *  必填 / 可选标识（来自契约 required）。尺寸复合口由 SizeField 统一承担。 */
-export function InputRow({
+export const InputRow = ({
   control,
   disabled,
   hint,
@@ -154,7 +154,7 @@ export function InputRow({
   /** 当前 seed 四态（仅 seed 行有意义）。 */
   seedMode?: string;
   value: string;
-}) {
+}) => {
   const labelNode = (
     <span className="flex min-w-0 items-center gap-1.5">
       <TruncatedText className="truncate">{label}</TruncatedText>
@@ -244,4 +244,4 @@ export function InputRow({
       )}
     </FormField>
   );
-}
+};

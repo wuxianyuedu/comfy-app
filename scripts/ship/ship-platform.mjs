@@ -813,7 +813,7 @@ export function mergeAndVerify(ctx) {
  * }} ctx
  * @returns {number} `CODE` 之一
  */
-export function cleanBranch(ctx) {
+export function cleanupBranch(ctx) {
   const { run, log, remote, branch, landedVerified, cleanBranch: requested } = ctx;
   const plan = decideCleanBranch({ requested, landedVerified, branch });
   if (!plan.act) {

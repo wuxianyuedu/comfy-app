@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
 
-export function ActionButton({
+export const ActionButton = ({
   onClick,
   icon,
   label,
@@ -25,7 +25,7 @@ export function ActionButton({
   /** primary = 实心品牌色主按钮（一屏只有一个，当前是「编辑」）；
    *  danger = 危险操作；default = 描边次级。 */
   variant?: "default" | "danger" | "primary";
-}) {
+}) => {
   return (
     <Hint label={title ?? label} wrap wrapBox>
       <Button
@@ -46,4 +46,4 @@ export function ActionButton({
       </Button>
     </Hint>
   );
-}
+};

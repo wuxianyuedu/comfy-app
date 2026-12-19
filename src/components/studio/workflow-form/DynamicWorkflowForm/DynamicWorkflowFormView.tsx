@@ -51,7 +51,7 @@ type DynamicWorkflowFormViewProps = {
   workflowId?: string;
 };
 
-export function DynamicWorkflowFormView({
+export const DynamicWorkflowFormView = ({
   controller,
   loading,
   disabled,
@@ -69,7 +69,7 @@ export function DynamicWorkflowFormView({
   onReorder,
   mode,
   rowTrailing,
-}: DynamicWorkflowFormViewProps) {
+}: DynamicWorkflowFormViewProps) => {
   if (loading) {
     return <LoadingSkeleton />;
   }
@@ -408,4 +408,4 @@ export function DynamicWorkflowFormView({
       )}
     </div>
   );
-}
+};

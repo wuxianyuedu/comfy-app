@@ -26,7 +26,7 @@ type Story = StoryObj<typeof ShellHarness>;
  * （§16.2.3.8 按「文件里有没有这个名字的赋值点」认必填 props）。必须是真的：
  * `WorksGallery` 真读 `canvas-store`，不是占位 `<div>`（理由见 `.storybook/screen-frame.tsx` 第一条口径）。
  */
-function ShellHarness({
+const ShellHarness = ({
   extraProjects,
   withTabs = false,
   children = <WorksGallery />,
@@ -35,7 +35,7 @@ function ShellHarness({
   children?: React.ReactNode;
   extraProjects: ReadonlyArray<string>;
   withTabs?: boolean;
-}) {
+}) => {
   const projects = useSeededProjects({
     primary: projectScene("namedProject"),
     extraNames: extraProjects,
@@ -83,7 +83,7 @@ function ShellHarness({
       </ToastProvider>
     </div>
   );
-}
+};
 
 /** 一个项目：侧栏「项目」分组里只有一项（折叠分组最简形态）。 */
 export const SingleProject: Story = {

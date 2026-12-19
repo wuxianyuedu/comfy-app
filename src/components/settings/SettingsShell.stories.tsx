@@ -45,10 +45,10 @@ function sections(pad: string): Record<Section, React.ReactNode> {
   return filled;
 }
 
-function Demo({ initial = "llmLocal", pad = "" }: { initial?: Section; pad?: string }) {
+const Demo = ({ initial = "llmLocal", pad = "" }: { initial?: Section; pad?: string }) => {
   const [section, setSection] = useState<Section>(initial);
   return <SettingsShell onSelect={setSection} section={section} sections={sections(pad)} />;
-}
+};
 
 /** 默认选中「本地模型」—— 高亮落在树的第一段第一条上，各节都很短（一屏装得下）。 */
 export const Default: Story = { render: () => <Demo /> };

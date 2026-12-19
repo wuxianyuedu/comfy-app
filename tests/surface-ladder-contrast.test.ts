@@ -253,7 +253,7 @@ describe("输入框基类不许用变体底色压掉调用点（ISSUE #3519）",
     const offenders = [...src.matchAll(/["`](?<text>[^"`]*)["`]/g)]
       .map((m) => m.groups?.text ?? "")
       .flatMap((text) => text.split(/\s+/))
-      .filter((token) => /^(?:dark|light):bg-/.test(token));
+      .filter((className) => /^(?:dark|light):bg-/.test(className));
     expect(
       offenders,
       "输入框基类带了主题变体底色 —— 它会压掉调用点的底色（深色下字段底色与容器同色就是这么来的）",

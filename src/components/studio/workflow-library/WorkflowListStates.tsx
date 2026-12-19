@@ -10,7 +10,7 @@ import { Button } from "~/components/ui/button";
 import { EmptyState } from "~/components/ui/empty-state";
 import { WorkflowListEmptyState } from "./WorkflowListEmptyState";
 
-export function WorkflowListStates({
+export const WorkflowListStates = ({
   loadError = null,
   loading = false,
   localRootsHint = null,
@@ -28,7 +28,7 @@ export function WorkflowListStates({
   onSearchChange: (value: string) => void;
   search: string;
   stalled?: boolean;
-}) {
+}) => {
   if (loading) {
     return (
       <ul aria-label="正在加载工作流列表" className="flex flex-col gap-1">
@@ -102,4 +102,4 @@ export function WorkflowListStates({
       search={search}
     />
   );
-}
+};

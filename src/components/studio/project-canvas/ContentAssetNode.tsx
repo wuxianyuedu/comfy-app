@@ -27,7 +27,7 @@ const ASSET_ACCENT: Record<"text" | "picture" | "movie", string> = {
   movie: "#FB923C",
 };
 
-export function ContentAssetBody({
+export const ContentAssetBody = ({
   kind,
   data,
   onPatch,
@@ -53,7 +53,7 @@ export function ContentAssetBody({
   progress?: number;
   progressDetail?: SampleProgressText | null;
   status?: CanvasNodeData["status"];
-}) {
+}) => {
   const accent = ASSET_ACCENT[kind];
   /* 本地拖入高亮，好让用户看到落点在哪。
    *  放在顶部，好让空态分支与日后任何
@@ -328,4 +328,4 @@ export function ContentAssetBody({
       </Dialog>
     </div>
   );
-}
+};

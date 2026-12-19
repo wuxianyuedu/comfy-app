@@ -288,7 +288,7 @@ export function seedProjects(spec: {
  * 不要在这里给一个可切换的「视图」旋钮：那会让这份 story 变成一个小型路由器，
  * 而路由本身是 `app/workspace/page.tsx` 的职责。
  */
-export function StorybookScreenFrame({
+export const StorybookScreenFrame = ({
   children,
   projects,
   activeView = "works",
@@ -298,7 +298,7 @@ export function StorybookScreenFrame({
   children?: ReactNode;
   /** 侧栏分组里列出的项目（真 `CanvasProject[]`）。 */
   projects: ReadonlyArray<CanvasProject>;
-}) {
+}) => {
   const sidebarProjects = projects.map((project) => ({
     id: project.id,
     name: project.name,
@@ -320,29 +320,29 @@ export function StorybookScreenFrame({
       </AppShell>
     </div>
   );
-}
+};
 
 /**
  * 工作区型视图的外框（`WorkspaceFrame`）：整屏容器里「工作面积吃满父级」的那一类
  * （画布 / 成片 / 工坊）。与 `StorybookScreenFrame` 分开是因为它们**不是一件事**：
  * 前者是「外壳 + 视图」，后者是「视图内部那圈不出滚动条的框」。
  */
-export function StorybookWorkspaceFrame({ children }: { children?: ReactNode }) {
+export const StorybookWorkspaceFrame = ({ children }: { children?: ReactNode }) => {
   return (
     <div className="bg-bg h-[720px] w-full overflow-hidden">
       <WorkspaceFrame>{children}</WorkspaceFrame>
     </div>
   );
-}
+};
 
 /** `DocumentFrame` 的文档型外框（整屏一条纵向滚动条的那一类）。 */
-export function StorybookDocumentFrame({ children }: { children?: ReactNode }) {
+export const StorybookDocumentFrame = ({ children }: { children?: ReactNode }) => {
   return (
     <div className="bg-bg h-[720px] w-full overflow-hidden">
       <DocumentFrame>{children}</DocumentFrame>
     </div>
   );
-}
+};
 
 /**
  * story 侧备项目的 hook：**在子组件渲染之前**建成，卸载时删。

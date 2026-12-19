@@ -110,7 +110,7 @@ describe("WorkspaceViewStack — 页签子树 memo 隔离（ISSUE #5343）", () 
      * CDP 实测：切到 ComfyUI 时三个隐藏库各渲染 1 次，script ~21ms。修法是
      * 把每页收成 memo 的 `ViewPane`，props 逐项不变则 bail out —— 实测隐藏库
      * 渲染 0 次、script ~6ms。 */
-    expect(code).toMatch(/const ViewPane = memo\(function ViewPane\(/);
+    expect(code).toMatch(/const ViewPane = memo\(/);
     const mapBody = code.slice(code.indexOf("tabs.map("));
     expect(mapBody).toContain("<ViewPane");
     /* map 里不再现造视图/降级/背景节点，全部收进 memo 容器。 */

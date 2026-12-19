@@ -119,7 +119,7 @@ function pending(overrides: Partial<PendingRow> = {}): Record<string, unknown> {
 }
 
 /** hook 用到 api.*，必须挂在真实 tRPC Provider 下（同 use-model-library.test.ts）。 */
-function makeWrapper() {
+const makeWrapper = () => {
   const qc = createTestQueryClient();
   const client = createTrpcClient({
     links: [
@@ -129,7 +129,7 @@ function makeWrapper() {
       }),
     ],
   });
-  return function Wrapper({ children }: { children: ReactNode }) {
+  const Wrapper = ({ children }: { children: ReactNode }) => {
     return createElement(
       QueryClientProvider,
       { client: qc },
@@ -141,7 +141,9 @@ function makeWrapper() {
       }),
     );
   };
-}
+  Wrapper.displayName = "Wrapper";
+  return Wrapper;
+};
 
 beforeAll(() => {
   server.listen({ onUnhandledFrame: "error" });

@@ -42,7 +42,346 @@ const USAGE_TEST_KIND_LABELS: Record<UsageTestKind, string> = {
   image: "图片",
   video: "视频",
 };
-export function UsageTestDialog({
+/** video 专用的 mode 快捷选择与「mode 被图片覆盖」救援提示。纯展示，动作全经 d。 */
+const UsageVideoModeQuickPick = ({
+  d,
+  usageTest,
+}: {
+  d: UsageTestDialogs;
+  usageTest: NonNullable<UsageTestDialogState>;
+}) => {
+  /* mode 快捷选择的当前值：fields 里的 mode 值合法（在预设清单内、非坏值）
+   * 才回填 ToggleGroup，否则给空数组（全不选）。 */
+  const modeValue = usageTest.fields.find((f) => f.key === "mode")?.value;
+  const trimmedModeValue = modeValue?.trim();
+  const modeValueIsBroken =
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
+    modeValue !== null && modeValue !== undefined && isModeValueBroken(modeValue);
+  const modeToggleValue =
+    trimmedModeValue !== undefined &&
+    trimmedModeValue !== "" &&
+    !modeValueIsBroken &&
+    VIDEO_MODE_PRESETS.some((p) => p === trimmedModeValue)
+      ? [trimmedModeValue]
+      : [];
+  return (
+    <>
+      <div className="mb-2">
+        <p className="text-ink/70 mb-1 text-xs font-medium">mode 快捷选择（仍可手改任意值）</p>
+        <ToggleGroup
+          aria-label="视频 mode 快捷选择"
+          className="flex-wrap gap-1.5"
+          multiple={false}
+          onValueChange={(vals) => {
+            const next = vals[0];
+            if (typeof next === "string") {
+              d.setVideoMode(next);
+            }
+          }}
+          value={modeToggleValue}
+        >
+          {VIDEO_MODE_PRESETS.map((m) => (
+            <ToggleGroupItem className="text-2xs h-auto rounded-full px-2.5 py-1" key={m} value={m}>
+              {m}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        {usageTest.fields.map((f) => {
+          if (f.key !== "mode") {
+            return null;
+          }
+          const hint = VIDEO_MODE_HINT[f.value.trim()];
+          return hint !== undefined && hint !== "" ? (
+            <p className="text-ink-soft text-2xs mt-1" key="mode-hint">
+              {hint}
+            </p>
+          ) : null;
+        })}
+        {usageTest.fields.map((f) => {
+          if (f.key !== "mode" || !isModeValueBroken(f.value)) {
+            return null;
+          }
+          const i = usageTest.fields.indexOf(f);
+          return (
+            <div
+              className="border-warning/60 bg-warning/5 text-warning-strong text-2xs mt-1 rounded-lg border border-dashed px-2 py-1.5"
+              key="mode-broken"
+            >
+              <p className="flex items-start gap-1.5">
+                <AlertTriangle className="size-4 shrink-0" />
+                <span>
+                  mode 的值被图片/链接覆盖了——这正是「reference 选中消失」和 400 invalid mode
+                  的原因。点下方按钮把图搬到 images 行，或直接把输入框改回 text / keyframe /
+                  reference。
+                </span>
+              </p>
+              {isPreviewableUrl(f.value) && (
+                <Button
+                  className="border-warning/60 hover:bg-warning/10 text-2xs mt-1 rounded px-2 py-0.5"
+                  onClick={() => {
+                    d.rescueMediaFromMode(i, f.value.trim());
+                  }}
+                  size="xs"
+                  variant="outline"
+                >
+                  把这张图搬到 images 行，mode 复位为 text
+                </Button>
+              )}
+            </div>
+          );
+        })}
+        {(() => {
+          const missingHint = videoModeMissingHint(usageTest.fields);
+          return missingHint !== null && missingHint !== "" ? (
+            <p className="border-warning/60 bg-warning/5 text-warning-strong text-2xs mt-1 flex items-start gap-1.5 rounded-lg border border-dashed px-2 py-1.5">
+              <AlertTriangle className="size-4 shrink-0" />
+              <span>{missingHint}</span>
+            </p>
+          ) : null;
+        })()}
+      </div>
+    </>
+  );
+};
+/** 单行的「上传图片」入口：外观是 `label` 样式的按钮，内部是
+ *  隐藏 input —— 此前这里用 `<label>` 包住 `<input type=file>` 让浏览器
+ *  隐式关联，写法与全库另外 8 个落点都不同。现在统一走 `ui/file-picker`。 */
+const FieldImageButton = ({ hint, onPick }: { hint: string; onPick: (file: File) => void }) => {
+  const picker = useFilePicker({
+    accept: "image/png,image/jpeg,image/webp,image/gif",
+    onPick: (file) => {
+      onPick(file);
+    },
+  });
+  return (
+    <>
+      <Hint label={hint}>
+        <Button
+          className="text-ink-muted hover:text-ink border-border hover:bg-subtle text-2xs shrink-0 gap-1 rounded-lg px-2 transition-colors"
+          onClick={picker.open}
+          size="xs"
+          variant="outline"
+        >
+          上传
+        </Button>
+      </Hint>
+      <FilePicker {...picker.inputProps} />
+    </>
+  );
+};
+/** 请求体额外字段编辑器：空态提示 + 字段行（上传 / 链接 / 删除）+ 添加按钮。纯展示。 */
+const UsageFieldEditor = ({
+  d,
+  usageTest,
+}: {
+  d: UsageTestDialogs;
+  usageTest: NonNullable<UsageTestDialogState>;
+}) => {
+  return (
+    <>
+      {usageTest.fields.length === 0 && (
+        <p className="text-ink-soft border-border text-2xs mb-2 rounded-lg border border-dashed px-3 py-3 text-center">
+          还没有额外字段。点下方「添加字段」可按需补 seed / duration / first_frame 等。
+        </p>
+      )}
+
+      <div className="mb-2 flex flex-col gap-2">
+        {d.usageFieldsToSend(usageTest).map((f) => {
+          /* `i` 是给动作用的**当下下标**，不能当 React 的 `key`：删中间一行会让
+           * 后面行的下标整体左移，React 复用错误 DOM 节点，输入内容会闪到隔壁
+           * 字段。`key` 用 `f.id`（字段自带的稳定标识，见 `usage-test-config`）。 */
+          const i = usageTest.fields.indexOf(f);
+          return (
+            <div className="flex flex-col gap-1.5" key={f.id}>
+              <div className="flex gap-1.5">
+                <Input
+                  aria-label="字段名"
+                  className="border-border text-ink bg-surface-2 w-2/5 min-w-0 font-mono text-xs"
+                  onChange={(event) => {
+                    d.patchField(i, { key: event.target.value });
+                  }}
+                  placeholder="字段名（如 seed / first_frame）"
+                  type="text"
+                  value={f.key}
+                />
+                <Input
+                  aria-label="字段值"
+                  className="border-border text-ink bg-surface-2 w-full min-w-0 font-mono text-xs"
+                  onChange={(event) => {
+                    d.patchField(i, { value: event.target.value });
+                  }}
+                  placeholder={
+                    f.key === "mode"
+                      ? "模式名：text / keyframe / reference（图片请添加 images 行）"
+                      : isPreviewableUrl(f.value)
+                        ? "已设为图片，可粘贴新的图片地址覆盖"
+                        : isMediaArrayField(f.key)
+                          ? "值：一张或多张图片 URL（多张用逗号分隔，如 a,b）"
+                          : "值：文本 / 数字 / 图片地址"
+                  }
+                  type="text"
+                  value={f.value}
+                />
+                {f.key === "mode" ? (
+                  <Hint label="mode 是模式名（text / keyframe / reference），不能填图片；先添加 images / first_frame 行再传图">
+                    <span className="text-ink-muted/40 border-border/40 text-2xs shrink-0 cursor-not-allowed rounded-lg border px-2 py-1.5">
+                      上传
+                    </span>
+                  </Hint>
+                ) : (
+                  <FieldImageButton
+                    hint="本地上传一张图片作为该字段的值（自动转 data URL）"
+                    onPick={(file) => {
+                      void d.pickFieldImage(i, file);
+                    }}
+                  />
+                )}
+                {!(usageTest.kind === "video" && isMediaField(f.key)) && f.key !== "mode" && (
+                  <Hint label="填入公网图片地址占位，直接改成你的图片 URL 即可">
+                    <Button
+                      className="text-ink-muted hover:text-ink text-2xs shrink-0 rounded-lg px-2"
+                      onClick={() => {
+                        d.patchField(i, { value: "https://" });
+                      }}
+                      size="xs"
+                      variant="outline"
+                    >
+                      链接
+                    </Button>
+                  </Hint>
+                )}
+                <Button
+                  aria-label="删除该字段"
+                  className="text-ink-muted hover:text-danger-strong"
+                  onClick={() => {
+                    d.removeField(i);
+                  }}
+                  size="icon-xs"
+                  variant="ghost"
+                >
+                  <X className="size-4" data-icon="inline-start" />
+                </Button>
+              </div>
+              {isPreviewableUrl(f.value) && <FieldImagePreview src={f.value} />}
+            </div>
+          );
+        })}
+      </div>
+
+      <Button
+        className="text-ink-muted hover:text-ink border-border mb-3 rounded-lg border-dashed px-3 text-xs"
+        onClick={() => {
+          d.addField();
+        }}
+        size="xs"
+        variant="outline"
+      >
+        <Plus className="size-4" data-icon="inline-start" /> 添加字段
+      </Button>
+    </>
+  );
+};
+/** 调用结果面板：成功与失败、文本 / 图片 / 视频，以及未完成任务的「继续等待」出口。 */
+const UsageTestResultPanel = ({
+  c,
+  d,
+  usageTest,
+  result,
+}: {
+  c: ReadySettingsPageController;
+  d: UsageTestDialogs;
+  /** 非空由调用方保证：仅在有结果且不在调用中时渲染。 */
+  result: NonNullable<UsageTestDialogState["result"]>;
+  usageTest: NonNullable<UsageTestDialogState>;
+}) => {
+  return (
+    <>
+      <div className="mb-3">
+        {result.ok ? (
+          <>
+            <p className="bg-success/10 text-success-strong mb-2 rounded-lg px-3 py-2 text-xs">
+              {result.detail}
+              {/* oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据 */}
+              {result.elapsedMs !== null &&
+                result.elapsedMs !== undefined &&
+                ` · 耗时 ${fixed(result.elapsedMs / 1000, 1) ?? "0"}s`}
+            </p>
+            {result.chatText !== undefined && result.chatText !== "" && (
+              <p className="border-border/50 bg-surface-row max-h-40 overflow-y-auto rounded-lg border p-3 text-xs whitespace-pre-wrap">
+                {result.chatText}
+              </p>
+            )}
+            {result.imageUrl !== undefined && result.imageUrl !== "" && (
+              <MediaThumbnail
+                alt="生成结果"
+                className="border-border/50 max-h-56 w-full rounded-lg border"
+                src={result.imageUrl}
+              />
+            )}
+            {result.videoUrl !== undefined && result.videoUrl !== "" && (
+              <Hint label="在系统默认浏览器中打开生成的视频">
+                <Button
+                  className="text-primary-strong h-auto items-center gap-1 p-0 text-xs font-medium"
+                  onClick={() => {
+                    void c.openExternalUrl(result.videoUrl ?? "");
+                  }}
+                  variant="link"
+                >
+                  打开生成的视频
+                </Button>
+              </Hint>
+            )}
+            {result.savedPath !== undefined && result.savedPath !== "" && (
+              <Hint label="本次产出的内容已在本地 temp 子目录保存一份">
+                <p className="border-border/50 bg-surface-row text-ink-muted text-2xs mt-2 rounded-lg border px-3 py-2 break-all">
+                  已保存到本地：
+                  <span className="font-mono">{result.savedPath}</span>
+                </p>
+              </Hint>
+            )}
+            {result.pending === true &&
+              result.taskId !== undefined &&
+              result.taskId !== "" &&
+              !usageTest.querying && (
+                <div className="bg-warning/10 text-warning-strong mt-2 rounded-lg px-3 py-2 text-xs">
+                  <p className="flex items-center gap-1.5 font-medium">
+                    <Hourglass className="size-4 shrink-0" />
+                    <span>
+                      视频仍在生成中（不是失败），已提交到提供方， 生成通常需数十秒到几分钟。
+                    </span>
+                  </p>
+                  <p className="text-ink-muted mt-1 break-all">任务 ID：{result.taskId}</p>
+                  <Button
+                    className="mt-2 h-auto items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold"
+                    disabled={usageTest.querying}
+                    onClick={() => {
+                      void d.continueUsageWait();
+                    }}
+                    variant="warning-solid"
+                  >
+                    {/* oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据 */}
+                    {usageTest.querying ? (
+                      <Spinner className="text-primary-foreground size-3" />
+                    ) : (
+                      "继续等待并获取结果"
+                    )}
+                  </Button>
+                </div>
+              )}
+          </>
+        ) : (
+          /* 失败结果就地给「为什么 + 怎么重试」（#5990 P3，§3.16.2 第 8 条）：
+             重试入口是页脚那枚「执行测试」，这里点名指过去。 */
+          <p className="bg-destructive/10 text-danger-strong rounded-lg px-3 py-2 text-xs break-all">
+            调用失败：{result.detail}。检查提示词 / 尺寸 / 额外字段后点「执行测试」重试。
+          </p>
+        )}
+      </div>
+    </>
+  );
+};
+
+export const UsageTestDialog = ({
   c,
   d,
   usageTest,
@@ -51,7 +390,7 @@ export function UsageTestDialog({
   d: UsageTestDialogs;
   /** 非空由调用方保证：仅在弹窗打开时渲染。 */
   usageTest: NonNullable<UsageTestDialogState>;
-}) {
+}) => {
   /* 关闭语义（Esc / 点遮罩）交给 `ui/dialog`：此前自绘遮罩 div + 手写
      `onClick`，Esc 与焦点归还都没有。 */
   /* mode 快捷选择的当前值：fields 里的 mode 值合法（在预设清单内、非坏值）
@@ -257,343 +596,4 @@ export function UsageTestDialog({
       </DialogContent>
     </Dialog>
   );
-}
-/** video 专用的 mode 快捷选择与「mode 被图片覆盖」救援提示。纯展示，动作全经 d。 */
-function UsageVideoModeQuickPick({
-  d,
-  usageTest,
-}: {
-  d: UsageTestDialogs;
-  usageTest: NonNullable<UsageTestDialogState>;
-}) {
-  /* mode 快捷选择的当前值：fields 里的 mode 值合法（在预设清单内、非坏值）
-   * 才回填 ToggleGroup，否则给空数组（全不选）。 */
-  const modeValue = usageTest.fields.find((f) => f.key === "mode")?.value;
-  const trimmedModeValue = modeValue?.trim();
-  const modeValueIsBroken =
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-    modeValue !== null && modeValue !== undefined && isModeValueBroken(modeValue);
-  const modeToggleValue =
-    trimmedModeValue !== undefined &&
-    trimmedModeValue !== "" &&
-    !modeValueIsBroken &&
-    VIDEO_MODE_PRESETS.some((p) => p === trimmedModeValue)
-      ? [trimmedModeValue]
-      : [];
-  return (
-    <>
-      <div className="mb-2">
-        <p className="text-ink/70 mb-1 text-xs font-medium">mode 快捷选择（仍可手改任意值）</p>
-        <ToggleGroup
-          aria-label="视频 mode 快捷选择"
-          className="flex-wrap gap-1.5"
-          multiple={false}
-          onValueChange={(vals) => {
-            const next = vals[0];
-            if (typeof next === "string") {
-              d.setVideoMode(next);
-            }
-          }}
-          value={modeToggleValue}
-        >
-          {VIDEO_MODE_PRESETS.map((m) => (
-            <ToggleGroupItem className="text-2xs h-auto rounded-full px-2.5 py-1" key={m} value={m}>
-              {m}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-        {usageTest.fields.map((f) => {
-          if (f.key !== "mode") {
-            return null;
-          }
-          const hint = VIDEO_MODE_HINT[f.value.trim()];
-          return hint !== undefined && hint !== "" ? (
-            <p className="text-ink-soft text-2xs mt-1" key="mode-hint">
-              {hint}
-            </p>
-          ) : null;
-        })}
-        {usageTest.fields.map((f) => {
-          if (f.key !== "mode" || !isModeValueBroken(f.value)) {
-            return null;
-          }
-          const i = usageTest.fields.indexOf(f);
-          return (
-            <div
-              className="border-warning/60 bg-warning/5 text-warning-strong text-2xs mt-1 rounded-lg border border-dashed px-2 py-1.5"
-              key="mode-broken"
-            >
-              <p className="flex items-start gap-1.5">
-                <AlertTriangle className="size-4 shrink-0" />
-                <span>
-                  mode 的值被图片/链接覆盖了——这正是「reference 选中消失」和 400 invalid mode
-                  的原因。点下方按钮把图搬到 images 行，或直接把输入框改回 text / keyframe /
-                  reference。
-                </span>
-              </p>
-              {isPreviewableUrl(f.value) && (
-                <Button
-                  className="border-warning/60 hover:bg-warning/10 text-2xs mt-1 rounded px-2 py-0.5"
-                  onClick={() => {
-                    d.rescueMediaFromMode(i, f.value.trim());
-                  }}
-                  size="xs"
-                  variant="outline"
-                >
-                  把这张图搬到 images 行，mode 复位为 text
-                </Button>
-              )}
-            </div>
-          );
-        })}
-        {(() => {
-          const missingHint = videoModeMissingHint(usageTest.fields);
-          return missingHint !== null && missingHint !== "" ? (
-            <p className="border-warning/60 bg-warning/5 text-warning-strong text-2xs mt-1 flex items-start gap-1.5 rounded-lg border border-dashed px-2 py-1.5">
-              <AlertTriangle className="size-4 shrink-0" />
-              <span>{missingHint}</span>
-            </p>
-          ) : null;
-        })()}
-      </div>
-    </>
-  );
-}
-/** 请求体额外字段编辑器：空态提示 + 字段行（上传 / 链接 / 删除）+ 添加按钮。纯展示。 */
-function UsageFieldEditor({
-  d,
-  usageTest,
-}: {
-  d: UsageTestDialogs;
-  usageTest: NonNullable<UsageTestDialogState>;
-}) {
-  return (
-    <>
-      {usageTest.fields.length === 0 && (
-        <p className="text-ink-soft border-border text-2xs mb-2 rounded-lg border border-dashed px-3 py-3 text-center">
-          还没有额外字段。点下方「添加字段」可按需补 seed / duration / first_frame 等。
-        </p>
-      )}
-
-      <div className="mb-2 flex flex-col gap-2">
-        {d.usageFieldsToSend(usageTest).map((f) => {
-          /* `i` 是给动作用的**当下下标**，不能当 React 的 `key`：删中间一行会让
-           * 后面行的下标整体左移，React 复用错误 DOM 节点，输入内容会闪到隔壁
-           * 字段。`key` 用 `f.id`（字段自带的稳定标识，见 `usage-test-config`）。 */
-          const i = usageTest.fields.indexOf(f);
-          return (
-            <div className="flex flex-col gap-1.5" key={f.id}>
-              <div className="flex gap-1.5">
-                <Input
-                  aria-label="字段名"
-                  className="border-border text-ink bg-surface-2 w-2/5 min-w-0 font-mono text-xs"
-                  onChange={(event) => {
-                    d.patchField(i, { key: event.target.value });
-                  }}
-                  placeholder="字段名（如 seed / first_frame）"
-                  type="text"
-                  value={f.key}
-                />
-                <Input
-                  aria-label="字段值"
-                  className="border-border text-ink bg-surface-2 w-full min-w-0 font-mono text-xs"
-                  onChange={(event) => {
-                    d.patchField(i, { value: event.target.value });
-                  }}
-                  placeholder={
-                    f.key === "mode"
-                      ? "模式名：text / keyframe / reference（图片请添加 images 行）"
-                      : isPreviewableUrl(f.value)
-                        ? "已设为图片，可粘贴新的图片地址覆盖"
-                        : isMediaArrayField(f.key)
-                          ? "值：一张或多张图片 URL（多张用逗号分隔，如 a,b）"
-                          : "值：文本 / 数字 / 图片地址"
-                  }
-                  type="text"
-                  value={f.value}
-                />
-                {f.key === "mode" ? (
-                  <Hint label="mode 是模式名（text / keyframe / reference），不能填图片；先添加 images / first_frame 行再传图">
-                    <span className="text-ink-muted/40 border-border/40 text-2xs shrink-0 cursor-not-allowed rounded-lg border px-2 py-1.5">
-                      上传
-                    </span>
-                  </Hint>
-                ) : (
-                  <FieldImageButton
-                    hint="本地上传一张图片作为该字段的值（自动转 data URL）"
-                    onPick={(file) => {
-                      void d.pickFieldImage(i, file);
-                    }}
-                  />
-                )}
-                {!(usageTest.kind === "video" && isMediaField(f.key)) && f.key !== "mode" && (
-                  <Hint label="填入公网图片地址占位，直接改成你的图片 URL 即可">
-                    <Button
-                      className="text-ink-muted hover:text-ink text-2xs shrink-0 rounded-lg px-2"
-                      onClick={() => {
-                        d.patchField(i, { value: "https://" });
-                      }}
-                      size="xs"
-                      variant="outline"
-                    >
-                      链接
-                    </Button>
-                  </Hint>
-                )}
-                <Button
-                  aria-label="删除该字段"
-                  className="text-ink-muted hover:text-danger-strong"
-                  onClick={() => {
-                    d.removeField(i);
-                  }}
-                  size="icon-xs"
-                  variant="ghost"
-                >
-                  <X className="size-4" data-icon="inline-start" />
-                </Button>
-              </div>
-              {isPreviewableUrl(f.value) && <FieldImagePreview src={f.value} />}
-            </div>
-          );
-        })}
-      </div>
-
-      <Button
-        className="text-ink-muted hover:text-ink border-border mb-3 rounded-lg border-dashed px-3 text-xs"
-        onClick={() => {
-          d.addField();
-        }}
-        size="xs"
-        variant="outline"
-      >
-        <Plus className="size-4" data-icon="inline-start" /> 添加字段
-      </Button>
-    </>
-  );
-}
-/** 调用结果面板：成功与失败、文本 / 图片 / 视频，以及未完成任务的「继续等待」出口。 */
-function UsageTestResultPanel({
-  c,
-  d,
-  usageTest,
-  result,
-}: {
-  c: ReadySettingsPageController;
-  d: UsageTestDialogs;
-  /** 非空由调用方保证：仅在有结果且不在调用中时渲染。 */
-  result: NonNullable<UsageTestDialogState["result"]>;
-  usageTest: NonNullable<UsageTestDialogState>;
-}) {
-  return (
-    <>
-      <div className="mb-3">
-        {result.ok ? (
-          <>
-            <p className="bg-success/10 text-success-strong mb-2 rounded-lg px-3 py-2 text-xs">
-              {result.detail}
-              {/* oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据 */}
-              {result.elapsedMs !== null &&
-                result.elapsedMs !== undefined &&
-                ` · 耗时 ${fixed(result.elapsedMs / 1000, 1) ?? "0"}s`}
-            </p>
-            {result.chatText !== undefined && result.chatText !== "" && (
-              <p className="border-border/50 bg-surface-row max-h-40 overflow-y-auto rounded-lg border p-3 text-xs whitespace-pre-wrap">
-                {result.chatText}
-              </p>
-            )}
-            {result.imageUrl !== undefined && result.imageUrl !== "" && (
-              <MediaThumbnail
-                alt="生成结果"
-                className="border-border/50 max-h-56 w-full rounded-lg border"
-                src={result.imageUrl}
-              />
-            )}
-            {result.videoUrl !== undefined && result.videoUrl !== "" && (
-              <Hint label="在系统默认浏览器中打开生成的视频">
-                <Button
-                  className="text-primary-strong h-auto items-center gap-1 p-0 text-xs font-medium"
-                  onClick={() => {
-                    void c.openExternalUrl(result.videoUrl ?? "");
-                  }}
-                  variant="link"
-                >
-                  打开生成的视频
-                </Button>
-              </Hint>
-            )}
-            {result.savedPath !== undefined && result.savedPath !== "" && (
-              <Hint label="本次产出的内容已在本地 temp 子目录保存一份">
-                <p className="border-border/50 bg-surface-row text-ink-muted text-2xs mt-2 rounded-lg border px-3 py-2 break-all">
-                  已保存到本地：
-                  <span className="font-mono">{result.savedPath}</span>
-                </p>
-              </Hint>
-            )}
-            {result.pending === true &&
-              result.taskId !== undefined &&
-              result.taskId !== "" &&
-              !usageTest.querying && (
-                <div className="bg-warning/10 text-warning-strong mt-2 rounded-lg px-3 py-2 text-xs">
-                  <p className="flex items-center gap-1.5 font-medium">
-                    <Hourglass className="size-4 shrink-0" />
-                    <span>
-                      视频仍在生成中（不是失败），已提交到提供方， 生成通常需数十秒到几分钟。
-                    </span>
-                  </p>
-                  <p className="text-ink-muted mt-1 break-all">任务 ID：{result.taskId}</p>
-                  <Button
-                    className="mt-2 h-auto items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold"
-                    disabled={usageTest.querying}
-                    onClick={() => {
-                      void d.continueUsageWait();
-                    }}
-                    variant="warning-solid"
-                  >
-                    {/* oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据 */}
-                    {usageTest.querying ? (
-                      <Spinner className="text-primary-foreground size-3" />
-                    ) : (
-                      "继续等待并获取结果"
-                    )}
-                  </Button>
-                </div>
-              )}
-          </>
-        ) : (
-          /* 失败结果就地给「为什么 + 怎么重试」（#5990 P3，§3.16.2 第 8 条）：
-             重试入口是页脚那枚「执行测试」，这里点名指过去。 */
-          <p className="bg-destructive/10 text-danger-strong rounded-lg px-3 py-2 text-xs break-all">
-            调用失败：{result.detail}。检查提示词 / 尺寸 / 额外字段后点「执行测试」重试。
-          </p>
-        )}
-      </div>
-    </>
-  );
-}
-
-/** 单行的「上传图片」入口：外观是 `label` 样式的按钮，内部是
- *  隐藏 input —— 此前这里用 `<label>` 包住 `<input type=file>` 让浏览器
- *  隐式关联，写法与全库另外 8 个落点都不同。现在统一走 `ui/file-picker`。 */
-function FieldImageButton({ hint, onPick }: { hint: string; onPick: (file: File) => void }) {
-  const picker = useFilePicker({
-    accept: "image/png,image/jpeg,image/webp,image/gif",
-    onPick: (file) => {
-      onPick(file);
-    },
-  });
-  return (
-    <>
-      <Hint label={hint}>
-        <Button
-          className="text-ink-muted hover:text-ink border-border hover:bg-subtle text-2xs shrink-0 gap-1 rounded-lg px-2 transition-colors"
-          onClick={picker.open}
-          size="xs"
-          variant="outline"
-        >
-          上传
-        </Button>
-      </Hint>
-      <FilePicker {...picker.inputProps} />
-    </>
-  );
-}
+};

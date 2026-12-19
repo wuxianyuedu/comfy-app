@@ -39,12 +39,12 @@ function displayWidgetValue(value: unknown): string {
   }
 }
 
-function LinkValue({ value }: { value: ReadonlyArray<unknown> | undefined }) {
+const LinkValue = ({ value }: { value: ReadonlyArray<unknown> | undefined }) => {
   if (value === undefined) {
     return <span className="text-ink-fainter">（无）</span>;
   }
   return <span className="break-all">{clampText(JSON.stringify(value), { maxLength: 160 })}</span>;
-}
+};
 
 /** 行级差异的展示行：相邻的 removed + added 合成一行「改动」，用词级差异标出改动的词。 */
 type DisplayRow =
@@ -83,13 +83,13 @@ function displayRowsOf(diff: TextLineDiff): Array<DisplayRow> {
   return rows;
 }
 
-function InlineParts({
+const InlineParts = ({
   parts,
   side,
 }: {
   parts: Array<TextInlineDiffPart>;
   side: "after" | "before";
-}) {
+}) => {
   return (
     <>
       {parts
@@ -110,9 +110,9 @@ function InlineParts({
         ))}
     </>
   );
-}
+};
 
-function NodeWidgetDiff({
+const NodeWidgetDiff = ({
   after,
   before,
   slot,
@@ -120,7 +120,7 @@ function NodeWidgetDiff({
   after: unknown;
   before: unknown;
   slot: string;
-}) {
+}) => {
   if (!isLongText(before) && !isLongText(after)) {
     return (
       <p className="text-2xs leading-tight">
@@ -209,9 +209,9 @@ function NodeWidgetDiff({
       </div>
     </div>
   );
-}
+};
 
-function BeforeAfter({ after, before }: { after?: string; before?: string }) {
+const BeforeAfter = ({ after, before }: { after?: string; before?: string }) => {
   return (
     <>
       <span className="text-danger-strong">{before ?? "（无）"}</span>
@@ -219,9 +219,9 @@ function BeforeAfter({ after, before }: { after?: string; before?: string }) {
       <span className="text-success-strong">{after ?? "（无）"}</span>
     </>
   );
-}
+};
 
-function ChangedNodeCard({ node }: { node: ChangedNode }) {
+const ChangedNodeCard = ({ node }: { node: ChangedNode }) => {
   const title = node.titleAfter ?? node.titleBefore;
   const type = node.afterType ?? node.beforeType;
   const metaItems = [
@@ -307,9 +307,9 @@ function ChangedNodeCard({ node }: { node: ChangedNode }) {
       ))}
     </div>
   );
-}
+};
 
-function NodeBriefRow({ node, sign }: { node: AddedNode | RemovedNode; sign: "+" | "−" }) {
+const NodeBriefRow = ({ node, sign }: { node: AddedNode | RemovedNode; sign: "+" | "−" }) => {
   return (
     <p className="text-ink-muted text-xs leading-tight">
       <span className={sign === "+" ? "text-success-strong" : "text-danger-strong"}>{sign}</span>{" "}
@@ -321,9 +321,9 @@ function NodeBriefRow({ node, sign }: { node: AddedNode | RemovedNode; sign: "+"
       </span>
     </p>
   );
-}
+};
 
-export function WorkflowNodeChanges({
+export const WorkflowNodeChanges = ({
   added,
   changed,
   removed,
@@ -331,7 +331,7 @@ export function WorkflowNodeChanges({
   added: Array<AddedNode>;
   changed: Array<ChangedNode>;
   removed: Array<RemovedNode>;
-}) {
+}) => {
   return (
     <div className="flex flex-col gap-2">
       {added.map((node) => (
@@ -348,4 +348,4 @@ export function WorkflowNodeChanges({
       )}
     </div>
   );
-}
+};

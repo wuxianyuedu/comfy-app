@@ -77,12 +77,9 @@
  */
 import { stock as noNonNullAssertion } from "./oxlint-full-ruleset-stock/no-non-null-assertion.mjs";
 import { stock as noConsole } from "./oxlint-full-ruleset-stock/no-console.mjs";
-import { stock as functionComponentDefinitionP1 } from "./oxlint-full-ruleset-stock/function-component-definition-p1.mjs";
-import { stock as functionComponentDefinitionP2 } from "./oxlint-full-ruleset-stock/function-component-definition-p2.mjs";
 import { stock as maxNestedCallbacks } from "./oxlint-full-ruleset-stock/max-nested-callbacks.mjs";
 import { stock as noVarRequires } from "./oxlint-full-ruleset-stock/no-var-requires.mjs";
 import { stock as maxLines } from "./oxlint-full-ruleset-stock/max-lines.mjs";
-import { stock as noShadow } from "./oxlint-full-ruleset-stock/no-shadow.mjs";
 
 /**
  * 35 条规则本体（判决面 `rules:`）：值照抄预设、severity 一律 error。
@@ -147,20 +144,6 @@ export const fullRulesetStockRules = {
 };
 
 /**
- * 把同一条规则按份切开的名单合回一份（键不重叠：切法是按路径排序后顺序切片）。
- *
- * @param {Record<string, number>[]} parts
- */
-function mergeStock(parts) {
-  /** @type {Record<string, number>} */
-  const merged = {};
-  for (const part of parts) {
-    Object.assign(merged, part);
-  }
-  return merged;
-}
-
-/**
  * 逐文件挂账名单（规则 → `{ 路径: 处数 }`）。挂账块只从这份清单派生，不在配置里抄第二份。
  *
  * @type {{ rule: string, files: Record<string, number> }[]}
@@ -168,14 +151,9 @@ function mergeStock(parts) {
 export const fullRulesetStock = [
   { rule: "typescript/no-non-null-assertion", files: noNonNullAssertion },
   { rule: "no-console", files: noConsole },
-  {
-    rule: "react/function-component-definition",
-    files: mergeStock([functionComponentDefinitionP1, functionComponentDefinitionP2]),
-  },
   { rule: "max-nested-callbacks", files: maxNestedCallbacks },
   { rule: "typescript/no-var-requires", files: noVarRequires },
   { rule: "max-lines", files: maxLines },
-  { rule: "no-shadow", files: noShadow },
 ];
 
 /**

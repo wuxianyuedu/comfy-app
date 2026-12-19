@@ -17,7 +17,7 @@ import { cn } from "~/lib/utils";
  *（`ui/` 不依赖业务子域，§18）。 */
 export type DisplayDensity = "grid" | "list";
 
-export function DisplayDensityToggle({
+export const DisplayDensityToggle = ({
   value,
   onChange,
   className,
@@ -27,7 +27,7 @@ export function DisplayDensityToggle({
   onChange: (next: DisplayDensity) => void;
   /** 当前档位。 */
   value: DisplayDensity;
-}) {
+}) => {
   return (
     <div
       aria-label="显示密度"
@@ -64,4 +64,4 @@ export function DisplayDensityToggle({
       </Hint>
     </div>
   );
-}
+};

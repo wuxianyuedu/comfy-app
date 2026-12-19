@@ -28,10 +28,12 @@ type FormFieldContextValue<
 
 export const FormFieldContext = React.createContext<FormFieldContextValue | null>(null);
 
-function FormField<
+const FormField = <
   TFieldValues extends FieldValues = FieldValues,
   TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
->({ ...props }: ControllerProps<TFieldValues, TName>) {
+>({
+  ...props
+}: ControllerProps<TFieldValues, TName>) => {
   /* Context value 每次渲染现造对象会让所有消费者重渲（E4）；name 是原始值，
    * 依赖写清后只有字段名变化才换引用。 */
   const contextValue = React.useMemo<FormFieldContextValue>(
@@ -43,7 +45,7 @@ function FormField<
       <Controller {...props} />
     </FormFieldContext.Provider>
   );
-}
+};
 
 type FormItemContextValue = {
   id: string;
@@ -77,7 +79,7 @@ function useFormField() {
   };
 }
 
-function FormItem({ className, ...props }: React.ComponentProps<"div">) {
+const FormItem = ({ className, ...props }: React.ComponentProps<"div">) => {
   const id = React.useId();
   /* useId 在组件生命周期内稳定，value 只需算一次；每次重渲换引用会让字段下所有消费者跟着重渲。 */
   const contextValue = React.useMemo<FormItemContextValue>(() => ({ id }), [id]);
@@ -87,9 +89,9 @@ function FormItem({ className, ...props }: React.ComponentProps<"div">) {
       <div className={cn("grid gap-2", className)} data-slot="form-item" {...props} />
     </FormItemContext.Provider>
   );
-}
+};
 
-function FormLabel({ className, ...props }: React.ComponentProps<typeof Label>) {
+const FormLabel = ({ className, ...props }: React.ComponentProps<typeof Label>) => {
   const { error, formItemId } = useFormField();
 
   return (
@@ -100,7 +102,7 @@ function FormLabel({ className, ...props }: React.ComponentProps<typeof Label>) 
       {...props}
     />
   );
-}
+};
 
 function FormControl(props: React.PropsWithChildren) {
   const { error, formItemId, formDescriptionId, formMessageId } = useFormField();
@@ -117,7 +119,7 @@ function FormControl(props: React.PropsWithChildren) {
   });
 }
 
-function FormDescription({ className, ...props }: React.ComponentProps<"p">) {
+const FormDescription = ({ className, ...props }: React.ComponentProps<"p">) => {
   const { formDescriptionId } = useFormField();
 
   return (
@@ -128,9 +130,9 @@ function FormDescription({ className, ...props }: React.ComponentProps<"p">) {
       {...props}
     />
   );
-}
+};
 
-function FormMessage({ className, ...props }: React.ComponentProps<"p">) {
+const FormMessage = ({ className, ...props }: React.ComponentProps<"p">) => {
   const { error, formMessageId } = useFormField();
   const body = error ? String(error.message ?? "") : props.children;
 
@@ -149,7 +151,7 @@ function FormMessage({ className, ...props }: React.ComponentProps<"p">) {
       {body}
     </p>
   );
-}
+};
 
 export {
   useFormField,

@@ -44,7 +44,7 @@ const VERDICTS: Array<{ id: ShotReviewVerdict; label: string }> = [
   { id: "rework", label: "返修" },
 ];
 
-export function ShotReviewPanel({ c, onSelect, selectedId, shots }: Props) {
+export const ShotReviewPanel = ({ c, onSelect, selectedId, shots }: Props) => {
   const [body, setBody] = useState("");
   const [reasonCode, setReasonCode] = useState<string>("consistency");
   const [reason, setReason] = useState("");
@@ -227,4 +227,4 @@ export function ShotReviewPanel({ c, onSelect, selectedId, shots }: Props) {
       )}
     </section>
   );
-}
+};

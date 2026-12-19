@@ -12,7 +12,7 @@ import { cn } from "~/lib/utils";
  * 外部 API 向后兼容（`value` / `label` / `showValue` / `className` / `trackClassName` / `fillClassName` / `minVisible`），新增可选 `ariaLabel` 给条上无可见文字的用法；不传时行为与旧版一致。
  * DOM 契约：`data-slot="progress-bar-track"` 挂 base-ui Root（测试读 role / aria-valuenow / aria-valuetext / aria-label），`progress-bar-fill` 与 `progress-bar-indeterminate` 仍是自绘 `<div>`。
  */
-export function ProgressBar({
+export const ProgressBar = ({
   value,
   label,
   showValue = true,
@@ -38,7 +38,7 @@ export function ProgressBar({
   trackClassName?: string;
   /** 0..100；**`null` = 不确定态**（总数未知 / 算不出来）。 */
   value: number | null;
-}) {
+}) => {
   const indeterminate = value === null;
   /* 百分比**先夹取再取整**：接口 / SSE 给的数不可信（`-1` / `120`），
    * `aria-valuenow` 与显示文字都该是夹取后的值，不是原始数。base-ui 内部
@@ -91,4 +91,4 @@ export function ProgressBar({
       </ProgressTrack>
     </ProgressPrimitive.Root>
   );
-}
+};

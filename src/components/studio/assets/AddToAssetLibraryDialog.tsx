@@ -44,7 +44,7 @@ export type AssetBatchResult = {
   ok: number;
 };
 
-export function AddToAssetLibraryDialog({
+export const AddToAssetLibraryDialog = ({
   candidate = null,
   onBatchResult,
   onClose,
@@ -62,7 +62,7 @@ export function AddToAssetLibraryDialog({
   taskId?: string | null;
   /** 批量入库的任务（#5704）；非空时优先于单任务 / 候选。 */
   tasks?: Array<TaskItem> | null;
-}) {
+}) => {
   const projects = useSidebarProjects();
   const { addManyToLibrary, addFromCandidate, addToLibrary, pending } =
     useAddToAssetLibrary(onClose);
@@ -333,4 +333,4 @@ export function AddToAssetLibraryDialog({
       </DialogContent>
     </Dialog>
   );
-}
+};

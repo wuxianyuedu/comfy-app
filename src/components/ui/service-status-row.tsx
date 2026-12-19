@@ -42,7 +42,7 @@ export function statusButtonClass(extra = ""): string {
  * 缺省档从 `primary-solid` 改成 `primary`（软底）：这几条状态行（ComfyUI / Drizzle Studio / Ollama）各有三个动作（打开 / 启动 / 关闭），缺省实心时三个都是同一颗品牌紫实心按钮，一屏里没有主次 —— 用户看不出「该点哪个」，而在「未运行」时那两个本就点不动的（打开 / 关闭）也长着可点的样子（实心档置灰只是 50% 不透明度，仍是饱和紫，读起来像「可点但是浅一点」，而不是「现在不能点」）。
  * 改成软底之后三件事一起成立：① 真正的动作（启动 / 关闭）仍由调用处显式传 `primary-solid` 提为实心，一屏里只剩一颗实心；② 不构成动作的那些（打开 / 在浏览器打开）走软底或 `outline`，层级立刻分得开；③ 置灰的软底按钮是「淡底淡字」，与可点状态一眼可分。
  * 缺省值必须是「不需要强调的那一档」—— 缺省实心会让每个新加的动作都自动变成主按钮，而「哪个是主要动作」是调用处的判断。 */
-export function StatusButton({
+export const StatusButton = ({
   onClick,
   disabled,
   children,
@@ -54,7 +54,7 @@ export function StatusButton({
   disabled?: boolean;
   onClick: () => void;
   variant?: React.ComponentProps<typeof Button>["variant"];
-}) {
+}) => {
   return (
     <Button
       className={statusButtonClass(`h-auto rounded-lg px-4 py-2 font-semibold ${className ?? ""}`)}
@@ -65,4 +65,4 @@ export function StatusButton({
       {children}
     </Button>
   );
-}
+};

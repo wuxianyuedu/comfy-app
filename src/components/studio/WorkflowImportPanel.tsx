@@ -38,7 +38,7 @@ type WorkflowImportPanelProps = {
   state: ImportState;
 };
 
-export function WorkflowImportPanel({ state, onClose, onImport }: WorkflowImportPanelProps) {
+export const WorkflowImportPanel = ({ state, onClose, onImport }: WorkflowImportPanelProps) => {
   const {
     importName,
     setImportName,
@@ -335,4 +335,4 @@ export function WorkflowImportPanel({ state, onClose, onImport }: WorkflowImport
       </DialogContent>
     </Dialog>
   );
-}
+};

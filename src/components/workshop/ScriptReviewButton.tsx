@@ -22,7 +22,7 @@ export type ScriptReviewButtonProps = {
   onScriptRevised: (markdown: string) => void;
 };
 
-export function ScriptReviewButton({ onScriptRevised }: ScriptReviewButtonProps) {
+export const ScriptReviewButton = ({ onScriptRevised }: ScriptReviewButtonProps) => {
   const [projectId] = useState<string>(() => getActiveId() ?? "");
   const review = useScriptReview(projectId, onScriptRevised);
   const toast = useToast();
@@ -61,4 +61,4 @@ export function ScriptReviewButton({ onScriptRevised }: ScriptReviewButtonProps)
       title="剧本评审"
     />
   );
-}
+};

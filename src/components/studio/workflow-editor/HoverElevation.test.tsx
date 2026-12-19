@@ -182,14 +182,14 @@ describe("悬浮压住连线：CSS 抬升规则", () => {
 
 describe("useHoverElevation", () => {
   /** 最小探针：把钩子的状态渲染到「卡片 → 外壳」两层结构上，断言外壳被标记。 */
-  function Probe() {
+  const Probe = () => {
     const { hoverHandlers, hoverRef } = useHoverElevation();
     return (
       <div className="react-flow__node" data-testid="wrapper">
         <div data-testid="probe" ref={hoverRef} {...hoverHandlers} />
       </div>
     );
-  }
+  };
 
   it("初始不标记，进出翻转", () => {
     const { getByTestId } = render(<Probe />);
@@ -218,10 +218,10 @@ describe("useHoverElevation", () => {
   });
 
   it("没有外壳时静默降级（不抛错、不留悬挂标记）", () => {
-    function Bare() {
+    const Bare = () => {
       const { hoverHandlers, hoverRef } = useHoverElevation();
       return <div data-testid="bare" ref={hoverRef} {...hoverHandlers} />;
-    }
+    };
     const { getByTestId } = render(<Bare />);
     const bare = getByTestId("bare");
     expect(() => fireEvent.mouseEnter(bare)).not.toThrow();

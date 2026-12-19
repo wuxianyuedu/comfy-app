@@ -78,7 +78,7 @@ type Sink = {
   select: (nodeId: string, selected: boolean) => void;
 };
 
-function Stage({
+const Stage = ({
   sink,
   nodeIds,
   edges,
@@ -88,7 +88,7 @@ function Stage({
   nodeIds: ReadonlyArray<string>;
   resolveNodeId?: (visualNodeId: string) => string | null;
   sink: Sink;
-}) {
+}) => {
   const [nodes, setNodes] = useNodesState(asNodes(nodeIds));
   const [currentEdges, setEdges, onEdgesChange] = useEdgesState(edges);
   const store = useStoreApi();
@@ -159,7 +159,7 @@ function Stage({
       </ReactFlow>
     </div>
   );
-}
+};
 
 function renderStage(
   options: {

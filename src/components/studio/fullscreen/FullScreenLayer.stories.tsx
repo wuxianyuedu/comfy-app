@@ -26,13 +26,13 @@ const Z_TOAST = zClass("toast");
 type StoryArgs = { zClass: string };
 
 /** 适配件：`zClass` 进 Args，正文由各 story 的 `render` 给。 */
-function LayerSample({ zClass: z, children }: StoryArgs & { children?: React.ReactNode }) {
+const LayerSample = ({ zClass: z, children }: StoryArgs & { children?: React.ReactNode }) => {
   return (
     <FullScreenLayer className="bg-bg flex flex-col" zClass={z}>
       {children}
     </FullScreenLayer>
   );
-}
+};
 
 const meta = {
   title: "Studio/FullScreenLayer",
@@ -55,13 +55,13 @@ type Story = StoryObj<typeof meta>;
  * 本件唯一真实形态就是「铺满视口、顶端让出一条」。
  * 早先放在 relative 容器里导致假 chrome 与真浮层不在同一坐标系，让位关系完全没被表达；
  * 现在与 fixed 同级定位，并显式说明它就是 titleBarHeightPx() 那一条。 */
-function ChromeFrame({
+const ChromeFrame = ({
   showStatusBar = false,
   children,
 }: {
   children: React.ReactNode;
   showStatusBar?: boolean;
-}) {
+}) => {
   return (
     <div className="bg-canvas-deep border-border-strong relative h-104 w-full overflow-hidden rounded-xl border">
       {children}
@@ -88,14 +88,14 @@ function ChromeFrame({
       )}
     </div>
   );
-}
+};
 
 /**
  * 把 `fixed` 换回 `absolute` 的展示壳。判据模块 class 串第一条是 `fixed`（真机相对视口是对的），
  * 但 story 画布本身也是视口，直接用会铺满工作台、盖掉参照物。
  * 所以只在 story 内把 fixed 换成 absolute，让定位祖先变成该容器；`top-title-bar right-0 bottom-0 left-0` 一条不动。
  */
-function InContainer({
+const InContainer = ({
   zClass: z,
   chrome = "title",
   a11y,
@@ -109,7 +109,7 @@ function InContainer({
   children: React.ReactNode;
   chrome?: "title" | "title+status";
   zClass: string;
-}) {
+}) => {
   return (
     <ChromeFrame showStatusBar={chrome === "title+status"}>
       <div className="absolute inset-0">
@@ -119,7 +119,7 @@ function InContainer({
       </div>
     </ChromeFrame>
   );
-}
+};
 
 /** 常规用法：铺满内容区、顶部让出标题行 —— 页签一直在。 */
 export const Default: Story = {

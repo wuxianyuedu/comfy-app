@@ -82,20 +82,21 @@ describe("界面打开时刻 context 用原始值（ISSUE #5343）", () => {
    * 退回「每次现造的函数 value」，这条会当场红。 */
   it("context value 是不变的原始值时，memo 消费者不随父级重渲", () => {
     let renderCount = 0;
-    const Consumer = memo(function Consumer() {
+    const Consumer = memo(() => {
       const openedAt = useContext(ViewOpenedAtContext);
       // oxlint-disable-next-line react/globals -- 测试探针：把渲染期拿到的 controller / setter 挂到模块作用域，供用例在 act() 外调动作；这里没有生产渲染（React Compiler 不参与），生产代码同类写法应改用 ref
       renderCount += 1;
       return <span>{String(openedAt)}</span>;
     });
-    function Harness({ tick }: { tick: number }) {
+    Consumer.displayName = "Consumer";
+    const Harness = ({ tick }: { tick: number }) => {
       return (
         <ViewOpenedAtContext.Provider value={null}>
           <Consumer />
           <span>{tick}</span>
         </ViewOpenedAtContext.Provider>
       );
-    }
+    };
     const { rerender } = render(<Harness tick={1} />);
     expect(renderCount).toBe(1);
 
@@ -107,19 +108,20 @@ describe("界面打开时刻 context 用原始值（ISSUE #5343）", () => {
 
   it("value 变化时 memo 消费者才被唤醒（正控，钉住上面的绿不是恒绿）", () => {
     let renderCount = 0;
-    const Consumer = memo(function Consumer() {
+    const Consumer = memo(() => {
       const openedAt = useContext(ViewOpenedAtContext);
       // oxlint-disable-next-line react/globals -- 测试探针：把渲染期拿到的 controller / setter 挂到模块作用域，供用例在 act() 外调动作；这里没有生产渲染（React Compiler 不参与），生产代码同类写法应改用 ref
       renderCount += 1;
       return <span>{String(openedAt)}</span>;
     });
-    function Harness({ openedAt }: { openedAt: number | null }) {
+    Consumer.displayName = "Consumer";
+    const Harness = ({ openedAt }: { openedAt: number | null }) => {
       return (
         <ViewOpenedAtContext.Provider value={openedAt}>
           <Consumer />
         </ViewOpenedAtContext.Provider>
       );
-    }
+    };
     const { rerender } = render(<Harness openedAt={null} />);
     expect(renderCount).toBe(1);
     rerender(<Harness openedAt={500} />);

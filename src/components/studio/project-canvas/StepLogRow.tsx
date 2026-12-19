@@ -53,13 +53,7 @@ function fmtTime(t: number): string {
 
 /** 单条日志行。`memo` 生效的前提是 `log` 引用稳定 —— 追加日志时缓存做的是
  *  `[...prev.logs, entry]`，已有条目的引用不变，因此只有新行会真正渲染。 */
-export const StepLogRow = memo(function StepLogRow({
-  log,
-  query = "",
-}: {
-  log: StepLogEntry;
-  query?: string;
-}) {
+export const StepLogRow = memo(({ log, query = "" }: { log: StepLogEntry; query?: string }) => {
   const isClient = log.client === true;
   return (
     <div
@@ -88,3 +82,4 @@ export const StepLogRow = memo(function StepLogRow({
     </div>
   );
 });
+StepLogRow.displayName = "StepLogRow";

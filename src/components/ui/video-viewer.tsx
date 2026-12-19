@@ -49,7 +49,7 @@ export type VideoViewerProps = {
 /**
  * 受控的视频查看器。渲染时 `src` 必须有值 —— 需要「关着」的调用处传 `null`。
  */
-export function VideoViewer({ src, alt = "", label, onClose }: VideoViewerProps) {
+export const VideoViewer = ({ src, alt = "", label, onClose }: VideoViewerProps) => {
   const [loaded, setLoaded] = useState<VideoMeta | null>(null);
   const meta = loaded?.src === src ? loaded : null;
 
@@ -127,7 +127,7 @@ export function VideoViewer({ src, alt = "", label, onClose }: VideoViewerProps)
       testId="video-viewer"
     />
   );
-}
+};
 
 /**
  * 取第一个「真的给了」的文案：空串与只有空白都算没给（与 `ImageViewer` 同一口径）。
@@ -157,7 +157,7 @@ export type ViewableVideoProps = {
  * 缩略图 + 点开查看的组合形态：把原来的 `MediaThumbnail` 换成它即可获得
  * 视频查看器（键盘可达 —— 缩略图是按钮，回车 / 空格同样能打开）。
  */
-export function ViewableVideo({
+export const ViewableVideo = ({
   src,
   alt = "",
   autoPlay = true,
@@ -166,7 +166,7 @@ export function ViewableVideo({
   label,
   loop = true,
   title = "点击查看视频",
-}: ViewableVideoProps) {
+}: ViewableVideoProps) => {
   const [open, setOpen] = useState(false);
   if (src === undefined || src === null || src === "") {
     return null;
@@ -217,4 +217,4 @@ export function ViewableVideo({
       )}
     </>
   );
-}
+};

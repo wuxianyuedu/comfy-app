@@ -384,13 +384,13 @@ export function appOriginChoices(
  *  先把 `localhost` 解析成 IPv6 `::1` 而 ECONNREFUSED。 */
 
 /** 真 `TRPCReactProvider` 的形状，只是把 origin 换掉（见上面那段说明）。 */
-export function StorybookTrpcProvider({
+export const StorybookTrpcProvider = ({
   children,
   origin,
 }: {
   children: React.ReactNode;
   origin: string;
-}) {
+}) => {
   const [bundle] = React.useState(() => {
     const queryClient = new QueryClient({
       defaultOptions: {
@@ -411,7 +411,7 @@ export function StorybookTrpcProvider({
       </TRPCProvider>
     </QueryClientProvider>
   );
-}
+};
 
 /** 全局装饰器：给每个 story 接上真 tRPC 链路（见 `StorybookTrpcProvider`）。 */
 export const withTrpcApp: Decorator = (Story, context) => {
@@ -450,14 +450,14 @@ export const withTrpcApp: Decorator = (Story, context) => {
  * 缺哪层就补哪层，并且**补真实现**：给 `useToast` 递一个假 context 的话，
  * 「点了按钮有没有出现提示」这件事就永远验不出来，而那正是这一族 story 的价值。
  */
-export function StorybookAppProviders({
+export const StorybookAppProviders = ({
   children,
   hideMessagePanel = false,
 }: {
   children: React.ReactNode;
   /** 见 `withAppProviders` 的注释：全屏面板会盖住同屏要看的东西时，消费方显式说不挂。 */
   hideMessagePanel?: boolean;
-}) {
+}) => {
   return (
     <TooltipProvider>
       <ToastProvider>
@@ -466,7 +466,7 @@ export function StorybookAppProviders({
       </ToastProvider>
     </TooltipProvider>
   );
-}
+};
 
 /**
  * 全局装饰器：给每个 story 接上应用外壳（见 `StorybookAppProviders`）。

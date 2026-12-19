@@ -15,7 +15,7 @@ import type { QueueMonitorController } from "./hooks/use-queue-monitor";
  * 顶部操作条：位次读数 + 暂停 / 恢复 + 取消全部 + 刷新（#5055 / #5064）。
  * 从主视图切出只为守住函数长度 400 行硬闸（§12.13）。
  */
-export function QueueActionBar({
+export const QueueActionBar = ({
   cancelAllBusy,
   hasActive,
   lastSyncedAt,
@@ -39,7 +39,7 @@ export function QueueActionBar({
   requestCancelAll: () => void;
   togglePause: () => void;
   waitingCount: number;
-}) {
+}) => {
   return (
     <ViewActions>
       <span className="text-ink-faint text-xs tabular-nums">{`待执行 ${String(waitingCount)}`}</span>
@@ -112,10 +112,10 @@ export function QueueActionBar({
       </Button>
     </ViewActions>
   );
-}
+};
 
 /** 「取消全部」二次确认（ISSUE #5064）。 */
-export function CancelAllDialog({
+export const CancelAllDialog = ({
   busy,
   onClose,
   onConfirm,
@@ -125,7 +125,7 @@ export function CancelAllDialog({
   onClose: () => void;
   onConfirm: () => void;
   open: boolean;
-}) {
+}) => {
   return (
     <ConfirmDialog
       cancelLabel="返回"
@@ -139,10 +139,10 @@ export function CancelAllDialog({
       title="取消全部任务？"
     />
   );
-}
+};
 
 /** #5774：单条取消二次确认。 */
-export function CancelSingleDialog({
+export const CancelSingleDialog = ({
   busy,
   onClose,
   onConfirm,
@@ -152,7 +152,7 @@ export function CancelSingleDialog({
   onClose: () => void;
   onConfirm: () => void;
   target: { id: string; label: string; status: string } | null;
-}) {
+}) => {
   const running = target?.status === "RUNNING";
   return (
     <ConfirmDialog
@@ -173,10 +173,10 @@ export function CancelSingleDialog({
       title={running ? "取消正在运行的任务？" : "取消这条排队任务？"}
     />
   );
-}
+};
 
 /** 批量操作条（已选条目时显示）。 */
-export function QueueBatchBar({ c }: { c: QueueMonitorController }) {
+export const QueueBatchBar = ({ c }: { c: QueueMonitorController }) => {
   /* 「批量取消」的确认弹窗（替换 hook 里的 `window.confirm`，ISSUE #6444）。
    * 选中条数在弹窗里点名：它既是「要取消几条」的读数，也是「选错了没有」的核对面。 */
   const [confirmBatchCancel, setConfirmBatchCancel] = useState(false);
@@ -257,10 +257,10 @@ export function QueueBatchBar({ c }: { c: QueueMonitorController }) {
       </Button>
     </div>
   );
-}
+};
 
 /** 列表底部：加载更多 / 失败重试（#5938）。 */
-export function QueueListFooter({ c }: { c: QueueMonitorController }) {
+export const QueueListFooter = ({ c }: { c: QueueMonitorController }) => {
   return (
     <div className="border-border-subtle flex flex-wrap items-center justify-center gap-3 border-t pt-5">
       {c.loading && c.loadedCount === 0 ? (
@@ -308,4 +308,4 @@ export function QueueListFooter({ c }: { c: QueueMonitorController }) {
       )}
     </div>
   );
-}
+};

@@ -47,7 +47,7 @@ function optionCountsText(counts: LogLevelCounts): string {
  * 四列定宽（`w-14`）+ 右对齐 + 等宽数字：宽度随内容变的数字列必然参差难读。
  * 零条目一律写「—」且保持灰色——表达「这个来源没有警告」这一结论。
  */
-function CountColumn({
+const CountColumn = ({
   label,
   value,
   tone,
@@ -55,7 +55,7 @@ function CountColumn({
   label: string;
   tone: "muted" | "warn" | "error";
   value: number;
-}) {
+}) => {
   const color =
     value === 0
       ? "text-ink-fainter"
@@ -73,7 +73,7 @@ function CountColumn({
       <span className="sr-only">{value > 0 ? ` ${label}` : ` 无${label}`}</span>
     </span>
   );
-}
+};
 
 /**
  * 来源的显示文案（下拉、标题徽标、页脚共用一份，避免同一来源三种叫法）。
@@ -151,7 +151,7 @@ const ORIGIN_LABELS: Array<LogOriginFilter> = [
  * 来源筛选下拉。用 base-ui `Select` 而非原生 `<select>`，只为候选列表能排版（原生 option 字宽由
  * OS 决定、数字对不齐）；扳机只显示来源名，候选列表每来源一行、四列定宽右对齐数字。
  */
-function OriginSelect({
+const OriginSelect = ({
   value,
   countsByOrigin,
   onChange,
@@ -159,7 +159,7 @@ function OriginSelect({
   countsByOrigin: Record<LogOriginFilter, LogLevelCounts>;
   onChange: (next: LogOriginFilter) => void;
   value: LogOriginFilter;
-}) {
+}) => {
   return (
     <Select
       onValueChange={(next) => {
@@ -234,6 +234,6 @@ function OriginSelect({
       </SelectContent>
     </Select>
   );
-}
+};
 
 export { OriginSelect, ORIGIN_TEXT };

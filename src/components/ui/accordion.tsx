@@ -3,7 +3,7 @@ import { Accordion as AccordionPrimitive } from "@base-ui/react/accordion";
 import { cn } from "~/lib/utils";
 import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 
-function Accordion({ className, ...props }: AccordionPrimitive.Root.Props) {
+const Accordion = ({ className, ...props }: AccordionPrimitive.Root.Props) => {
   return (
     <AccordionPrimitive.Root
       className={cn("flex w-full flex-col", className)}
@@ -11,9 +11,9 @@ function Accordion({ className, ...props }: AccordionPrimitive.Root.Props) {
       {...props}
     />
   );
-}
+};
 
-function AccordionItem({ className, ...props }: AccordionPrimitive.Item.Props) {
+const AccordionItem = ({ className, ...props }: AccordionPrimitive.Item.Props) => {
   return (
     <AccordionPrimitive.Item
       className={cn("not-last:border-b", className)}
@@ -21,9 +21,9 @@ function AccordionItem({ className, ...props }: AccordionPrimitive.Item.Props) {
       {...props}
     />
   );
-}
+};
 
-function AccordionTrigger({ className, children, ...props }: AccordionPrimitive.Trigger.Props) {
+const AccordionTrigger = ({ className, children, ...props }: AccordionPrimitive.Trigger.Props) => {
   return (
     <AccordionPrimitive.Header className="flex">
       <AccordionPrimitive.Trigger
@@ -46,9 +46,9 @@ function AccordionTrigger({ className, children, ...props }: AccordionPrimitive.
       </AccordionPrimitive.Trigger>
     </AccordionPrimitive.Header>
   );
-}
+};
 
-function AccordionContent({ className, children, ...props }: AccordionPrimitive.Panel.Props) {
+const AccordionContent = ({ className, children, ...props }: AccordionPrimitive.Panel.Props) => {
   return (
     <AccordionPrimitive.Panel
       className="data-open:animate-accordion-down data-closed:animate-accordion-up overflow-hidden text-sm"
@@ -65,6 +65,6 @@ function AccordionContent({ className, children, ...props }: AccordionPrimitive.
       </div>
     </AccordionPrimitive.Panel>
   );
-}
+};
 
 export { Accordion, AccordionItem, AccordionTrigger, AccordionContent };

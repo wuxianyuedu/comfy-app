@@ -36,7 +36,7 @@ const TAIL_ENTRIES: Array<RailEntry> = [
   { id: "film", label: "成片", subtitle: "时间线与合成", icon: <Film size={16} /> },
 ];
 
-function RailEntryButton({
+const RailEntryButton = ({
   active,
   entry,
   onSelect,
@@ -44,7 +44,7 @@ function RailEntryButton({
   active: boolean;
   entry: RailEntry;
   onSelect: (section: ProjectSection) => void;
-}) {
+}) => {
   return (
     <Button
       aria-current={active ? "page" : undefined}
@@ -75,7 +75,7 @@ function RailEntryButton({
       </span>
     </Button>
   );
-}
+};
 
 export type ProjectSectionRailProps = {
   current: ProjectSection;
@@ -88,13 +88,13 @@ export type ProjectSectionRailProps = {
   unavailable: boolean;
 };
 
-export function ProjectSectionRail({
+export const ProjectSectionRail = ({
   current,
   onDelete,
   onSelect,
   overview,
   unavailable,
-}: ProjectSectionRailProps) {
+}: ProjectSectionRailProps) => {
   return (
     <nav aria-label="项目分区" className="flex min-h-0 flex-col gap-1.5">
       {ENTRIES.map((entry) => (
@@ -155,4 +155,4 @@ export function ProjectSectionRail({
       </Button>
     </nav>
   );
-}
+};

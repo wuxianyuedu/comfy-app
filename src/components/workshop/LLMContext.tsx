@@ -40,76 +40,10 @@ export function useLLM(): LLMContextValue {
   return ctx;
 }
 
-export function LLMProvider({ children }: { children: React.ReactNode }) {
-  const { config, localModels, remoteModels, remoteImageModels, loading, refresh } = useLLMConfig();
-  const [settingsOpen, setSettingsOpen] = React.useState(false);
-
-  React.useEffect(() => {
-    refresh();
-  }, [refresh]);
-
-  /* `value` 必须 `useMemo`：Context 的 value 一换引用，所有 `useLLM()` 消费方
-   * 无条件重渲染（它们无法只订阅其中一个字段）。没有 memo 时，本 Provider 的
-   * 任何一次重渲染（含 `settingsOpen` 翻转本身）都会把整棵子树带着跑一遍。 */
-  const value = React.useMemo<LLMContextValue>(
-    () => ({
-      config,
-      localModels,
-      remoteModels,
-      remoteImageModels,
-      loading,
-      settingsOpen,
-      openSettings: () => {
-        setSettingsOpen(true);
-      },
-      closeSettings: () => {
-        setSettingsOpen(false);
-      },
-      refresh,
-    }),
-    [config, localModels, remoteModels, remoteImageModels, loading, settingsOpen, refresh],
-  );
-
-  return (
-    <LLMContext.Provider value={value}>
-      {children}
-      {settingsOpen && (
-        <LLMSettingsModal
-          initial={config}
-          onClose={() => {
-            setSettingsOpen(false);
-          }}
-          onSaved={() => {
-            refresh();
-            setSettingsOpen(false);
-          }}
-        />
-      )}
-    </LLMContext.Provider>
-  );
-}
-
-/** 打开 LLM 设置弹窗的齿轮按钮。 */
-export function LLMSettingsButton() {
-  const { openSettings } = useLLM();
-  return (
-    <Hint label="LLM 文本生成设置">
-      <Button
-        className="border-border text-ink-muted hover:bg-subtle h-auto rounded-lg px-3 py-2 text-sm transition-colors"
-        onClick={openSettings}
-        variant="outline"
-      >
-        <Icon className="mr-1.5" data-icon="inline-start" name="settings" size={14} />
-        LLM 设置
-      </Button>
-    </Hint>
-  );
-}
-
 // ─────────────────────────────────────────────────────────────
 // Settings modal
 // ─────────────────────────────────────────────────────────────
-function LLMSettingsModal({
+const LLMSettingsModal = ({
   initial,
   onClose,
   onSaved,
@@ -117,7 +51,7 @@ function LLMSettingsModal({
   initial: LLMConfigView | null;
   onClose: () => void;
   onSaved: (c: LLMConfigView) => void;
-}) {
+}) => {
   /** 弹窗内的模型选择草稿：null = 未改动（保存时不动主配置） */
   const [draftModel, setDraftModel] = React.useState<string | null>(null);
   /** 提供方草稿：null = 未改动。本地 / 远程的切换从设置页挪到运行界面。 */
@@ -352,4 +286,70 @@ function LLMSettingsModal({
       </DialogContent>
     </Dialog>
   );
-}
+};
+
+export const LLMProvider = ({ children }: { children: React.ReactNode }) => {
+  const { config, localModels, remoteModels, remoteImageModels, loading, refresh } = useLLMConfig();
+  const [settingsOpen, setSettingsOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  /* `value` 必须 `useMemo`：Context 的 value 一换引用，所有 `useLLM()` 消费方
+   * 无条件重渲染（它们无法只订阅其中一个字段）。没有 memo 时，本 Provider 的
+   * 任何一次重渲染（含 `settingsOpen` 翻转本身）都会把整棵子树带着跑一遍。 */
+  const value = React.useMemo<LLMContextValue>(
+    () => ({
+      config,
+      localModels,
+      remoteModels,
+      remoteImageModels,
+      loading,
+      settingsOpen,
+      openSettings: () => {
+        setSettingsOpen(true);
+      },
+      closeSettings: () => {
+        setSettingsOpen(false);
+      },
+      refresh,
+    }),
+    [config, localModels, remoteModels, remoteImageModels, loading, settingsOpen, refresh],
+  );
+
+  return (
+    <LLMContext.Provider value={value}>
+      {children}
+      {settingsOpen && (
+        <LLMSettingsModal
+          initial={config}
+          onClose={() => {
+            setSettingsOpen(false);
+          }}
+          onSaved={() => {
+            refresh();
+            setSettingsOpen(false);
+          }}
+        />
+      )}
+    </LLMContext.Provider>
+  );
+};
+
+/** 打开 LLM 设置弹窗的齿轮按钮。 */
+export const LLMSettingsButton = () => {
+  const { openSettings } = useLLM();
+  return (
+    <Hint label="LLM 文本生成设置">
+      <Button
+        className="border-border text-ink-muted hover:bg-subtle h-auto rounded-lg px-3 py-2 text-sm transition-colors"
+        onClick={openSettings}
+        variant="outline"
+      >
+        <Icon className="mr-1.5" data-icon="inline-start" name="settings" size={14} />
+        LLM 设置
+      </Button>
+    </Hint>
+  );
+};

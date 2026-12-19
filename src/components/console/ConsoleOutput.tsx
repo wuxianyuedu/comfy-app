@@ -74,14 +74,14 @@ function highlightLine(line: string, query: string): Array<{ hit: boolean; text:
 
 const ERROR_LINE = /error|exception|failed|failure|fatal|traceback|失败|错误|异常|\[err\]/i;
 
-export function ConsoleOutput({
+export const ConsoleOutput = ({
   output,
   running,
   emptyHint,
   verdict,
   verdictOk,
   stopped,
-}: ConsoleOutputProps) {
+}: ConsoleOutputProps) => {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const toast = useToast();
   /* 贴底走全库唯一实现（`ui/use-scroll-follow`，规范 16 §16.2.4.24）：
@@ -362,4 +362,4 @@ export function ConsoleOutput({
       )}
     </div>
   );
-}
+};

@@ -42,7 +42,7 @@ export const FILTER_LABELS: Array<{ label: string; value: LogFilter }> = [
  * 数字本身不按级别染色（`text-ink-muted`）：级别色已由同一行左侧的**标签文字**承担，避免两个色块互相稀释。
  * 计数是要读的信息，取「弱文字」档（5.0:1）而不是更弱的「辅助说明」档 `ink-fainter`（3.2:1，低于小字 AA）。
  */
-function CountChip({ value }: { value: number }) {
+const CountChip = ({ value }: { value: number }) => {
   /* `data-slot="log-count-chip"`：计数是这一格的数据本体，而它的取点路径已经
    * 换过一轮（`Hint` 进来之后按钮里面多了一层 span），按位置取迟早再断一次。
    * 给它一个名字，用例与后来的人都从名字取。 */
@@ -54,14 +54,14 @@ function CountChip({ value }: { value: number }) {
       {value}
     </span>
   );
-}
+};
 
-export function LogFilterBar({
+export const LogFilterBar = ({
   originCounts,
 }: {
   /** **当前来源**下的各级别计数（与来源下拉同口径，两边永远对得上）。 */
   originCounts: LogLevelCounts;
-}) {
+}) => {
   const filter = useLogPanel((state) => state.header.filter);
   const search = useLogPanel((state) => state.header.search);
   const setFilter = useLogPanel((state) => state.setFilter);
@@ -154,4 +154,4 @@ export function LogFilterBar({
       </div>
     </>
   );
-}
+};

@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { cn } from "~/lib/utils";
 
-function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
+const Textarea = ({ className, ...props }: React.ComponentProps<"textarea">) => {
   /* focus 只换 border、不出 ring（docs/DESIGN.md「输入」行的签字口径）；aria-invalid 的 ring 是错误信号，保留。 */
   return (
     <textarea
@@ -14,6 +14,6 @@ function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
       {...props}
     />
   );
-}
+};
 
 export { Textarea };

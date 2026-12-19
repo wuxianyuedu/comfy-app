@@ -15,7 +15,7 @@ import { useTitleBarTabsActive } from "./hooks/use-title-bar-tabs-active";
 /**
  * 精简窗口标题行：拖拽区 + 最小化 / 最大化-还原 / 关闭。非桌面壳（浏览器 / dev）下渲染 `null` —— 由系统窗口自己提供，再画一条既重复又占纵向空间（与 `ShellTabs` 同一个判据、同一个 hook）。
  */
-export function WindowTitleBar() {
+export const WindowTitleBar = () => {
   const useTitleBar = useTitleBarTabsActive();
   const [maximized, setMaximized] = useWindowMaximized();
   const drag = useTitleBarDrag(setMaximized);
@@ -45,4 +45,4 @@ export function WindowTitleBar() {
       </div>
     </TooltipProvider>
   );
-}
+};

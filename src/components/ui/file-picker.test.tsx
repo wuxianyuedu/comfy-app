@@ -96,10 +96,10 @@ describe("FilePicker", () => {
 describe("useFilePicker（命令式）", () => {
   it("open() 点到真 input；没挂上 FilePicker 时不抛异常（静默空操作，与旧写法一致）", () => {
     const click = vi.fn();
-    function Probe() {
+    const Probe = () => {
       const picker = useFilePicker({ onPick: noop });
       return <FilePicker {...picker.inputProps} />;
-    }
+    };
     render(<Probe />);
     const input = fileInput();
     input.click = click;
@@ -111,7 +111,7 @@ describe("useFilePicker（命令式）", () => {
   });
 
   it("Input 身份稳定：onPick 每渲染都是新箭头也不重建 input（#3692）", () => {
-    function Probe() {
+    const Probe = () => {
       const [, force] = useState(0);
       /* onPick 故意用内联箭头（调用方的真实形态）：旧实现把它放进
        * `useMemo` deps，隐藏 input 随每次渲染卸载重挂——重挂窗口里落下的
@@ -128,7 +128,7 @@ describe("useFilePicker（命令式）", () => {
           <FilePicker {...picker.inputProps} />
         </button>
       );
-    }
+    };
     render(<Probe />);
     const before = fileInput();
     screen.getByRole("button").click();
@@ -161,7 +161,7 @@ describe("FilePickerButton（声明式）", () => {
 describe("FilePicker 与 handleRef", () => {
   it("挂上 handleRef 后能经它 open（useFilePicker 的内部机制）", () => {
     const click = vi.fn();
-    function Probe() {
+    const Probe = () => {
       const ref = useRef<FilePickerHandle>(null);
       return (
         <>
@@ -171,7 +171,7 @@ describe("FilePicker 与 handleRef", () => {
           <FilePicker handleRef={ref} onPick={noop} />
         </>
       );
-    }
+    };
     render(<Probe />);
     fileInput().click = click;
     screen.getByRole("button", { name: "开" }).click();

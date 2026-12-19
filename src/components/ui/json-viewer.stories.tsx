@@ -24,9 +24,9 @@ type StoryArgs = {
 
 /** Storybook 要的「组件」在这里是个适配件：它不改变渲染，只把 `args.sourceName` 经注入层解析成 `data` 再交给真组件。
  * 为什么不直接 `component: JsonViewer` 再把 `sourceName` 塞进 Args：`Meta<typeof JsonViewer>` 的 Args 就是 `JsonViewerProps`，多一个键过不了类型；而 `Meta<StoryArgs>` 又要求 `component` 能接住 `StoryArgs`（少了必填的 `data`，同样过不了）。适配件把两件事一次说清，读起来就是这一层在干的事。 */
-function JsonViewerWithSource({ sourceName, ...rest }: StoryArgs) {
+const JsonViewerWithSource = ({ sourceName, ...rest }: StoryArgs) => {
   return <JsonViewer {...rest} data={resolveSource("json", sourceName)} />;
-}
+};
 
 const meta = {
   title: "UI/JsonViewer",

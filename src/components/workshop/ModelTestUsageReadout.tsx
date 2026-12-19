@@ -25,7 +25,7 @@ function countText(value: number | undefined): string {
   return value === undefined ? EMPTY_PLACEHOLDER : String(value);
 }
 
-export function ModelTestUsageReadout({ usage }: { usage: ModelTestUsage }) {
+export const ModelTestUsageReadout = ({ usage }: { usage: ModelTestUsage }) => {
   const [price, setPrice] = useState<ModelTestPrice | null>(() => readModelTestPrice());
   const [editorOpen, setEditorOpen] = useState(false);
   const [inputDraft, setInputDraft] = useState(() => String(price?.inputPer1M ?? ""));
@@ -142,4 +142,4 @@ export function ModelTestUsageReadout({ usage }: { usage: ModelTestUsage }) {
       </Dialog>
     </>
   );
-}
+};

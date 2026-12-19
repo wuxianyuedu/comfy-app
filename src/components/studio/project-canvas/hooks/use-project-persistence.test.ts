@@ -40,10 +40,10 @@ import { useProjectPersistence } from "./use-project-persistence";
 
 /* 非受控画布（#4541）起，hook 内部经 useReactFlow / useStoreApi 读画布事实源，
  * 必须住在 ReactFlowProvider 里。 */
-function FlowWrapper({ children }: { children: ReactNode }) {
+const FlowWrapper = ({ children }: { children: ReactNode }) => {
   /* 本文件是 .ts（非 .tsx），用 createElement 而不是 JSX。 */
   return createElement(ReactFlowProvider, null, children);
-}
+};
 
 function args() {
   return {

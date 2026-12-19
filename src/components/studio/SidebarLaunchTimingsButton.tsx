@@ -14,7 +14,7 @@ import { SidebarGroup, SidebarGroupContent, SidebarMenuButton } from "~/componen
 import { useLaunchTimingsEntryHydrate } from "./logs/use-launch-timings-entry";
 import { useLaunchTimingsEntryStore } from "./logs/launch-timings-entry-store";
 
-export function SidebarLaunchTimingsButton() {
+export const SidebarLaunchTimingsButton = () => {
   useLaunchTimingsEntryHydrate();
   const placement = useLaunchTimingsEntryStore((s) => s.placement);
   const openPanel = useLaunchTimingsEntryStore((s) => s.openPanel);
@@ -33,4 +33,4 @@ export function SidebarLaunchTimingsButton() {
       </SidebarGroupContent>
     </SidebarGroup>
   );
-}
+};

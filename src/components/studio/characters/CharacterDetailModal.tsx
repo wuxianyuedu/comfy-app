@@ -66,7 +66,7 @@ function historyTime(createdAt: number): string {
   return `${formatDate(createdAt)} ${formatClock(createdAt)}`;
 }
 
-export function CharacterDetailModal({
+export const CharacterDetailModal = ({
   cancellingGeneration = false,
   character,
   deletingPortraits,
@@ -86,7 +86,7 @@ export function CharacterDetailModal({
   regenerating,
   scoring,
   selectedPortraitUrls,
-}: CharacterDetailModalProps) {
+}: CharacterDetailModalProps) => {
   const [portraitIndex, setPortraitIndex] = useState(0);
   /** 点历史条目时固定预览那张图；点候选缩略图时清空、回到候选预览。 */
   const [historyUrl, setHistoryUrl] = useState<string | null>(null);
@@ -459,4 +459,4 @@ export function CharacterDetailModal({
       </DialogContent>
     </Dialog>
   );
-}
+};

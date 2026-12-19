@@ -21,7 +21,7 @@ import type { WorkflowTreeLayoutId } from "./workflow-tree";
  * 树叶子行：名称 + 类型 + 状态徽标 + 来源，全部同一行。徽标一律 `shrink-0`，
  * 名称占剩余宽度（`flex-1` + `min-w-0` + `truncate`）。
  */
-export function WorkflowListItem({
+export const WorkflowListItem = ({
   workflow,
   selected,
   onClick,
@@ -51,7 +51,7 @@ export function WorkflowListItem({
   selectionMode?: boolean;
   tabIndex?: number;
   workflow: WorkflowRow;
-}) {
+}) => {
   const { usable } = deriveFormatFlags(workflow);
   const { missing, canResync } = deriveSyncFlags(workflow);
   const isTech = isTechnicalName(workflow.name);
@@ -195,4 +195,4 @@ export function WorkflowListItem({
       </div>
     </div>
   );
-}
+};

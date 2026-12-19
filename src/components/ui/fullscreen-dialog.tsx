@@ -25,14 +25,14 @@ export type FullScreenDialogProps = {
   zClass?: string;
 };
 
-export function FullScreenDialog({
+export const FullScreenDialog = ({
   open,
   onOpenChange,
   label,
   zClass = "z-100",
   className,
   children,
-}: FullScreenDialogProps) {
+}: FullScreenDialogProps) => {
   return (
     /* 全屏视图铺满标题行下方后，弹窗外唯一可点的就是窗口标题栏；base-ui
         默认「点弹窗外即关闭」，于是用户点标题栏（想拖动窗口的肌肉记忆）
@@ -61,4 +61,4 @@ export function FullScreenDialog({
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
   );
-}
+};

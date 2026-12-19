@@ -22,9 +22,9 @@ type StoryArgs = {
 };
 
 /** 适配件：把 `sourceName` 经注入层解析成真地址再交给真组件（见 `data-sources.tsx`）。 */
-function ThumbnailWithSource({ sourceName, ...rest }: StoryArgs) {
+const ThumbnailWithSource = ({ sourceName, ...rest }: StoryArgs) => {
   return <MediaThumbnail {...rest} src={String(resolveSource("media", sourceName))} />;
-}
+};
 
 const meta = {
   title: "UI/MediaThumbnail",

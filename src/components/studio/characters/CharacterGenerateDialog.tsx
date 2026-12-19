@@ -49,7 +49,7 @@ function defaultWorkflow(candidates: Array<WorkflowRow>): WorkflowRow | null {
   );
 }
 
-export function CharacterGenerateDialog({
+export const CharacterGenerateDialog = ({
   onlyCharacterName,
   onClose,
   onSubmit,
@@ -58,7 +58,7 @@ export function CharacterGenerateDialog({
   targetIds = [],
   workflows,
   workflowsLoading,
-}: CharacterGenerateDialogProps) {
+}: CharacterGenerateDialogProps) => {
   const [workflowId, setWorkflowId] = useState<string | null>(null);
   const [limit, setLimit] = useState<number>(50);
 
@@ -153,4 +153,4 @@ export function CharacterGenerateDialog({
       </p>
     </CharacterDialogShell>
   );
-}
+};

@@ -27,7 +27,7 @@ export const SETTINGS_ROW_CLASS = "bg-surface-row rounded-lg px-3 py-2";
  * 与 `ui/card.tsx` 的关系：本件是薄封装（§12.18 复用优先 · 缺的差异用参数或薄封装补），不是平行实现 —— 底色 / 圆角 / 边框 / padding / 深浅两态全部来自 shadcn `Card` 与 `--color-card` / `--color-border` 语义 token；本件只补两件事：一个必填的字符串标题（`Card` 本体没有 title prop，标题走 `CardHeader + CardTitle`，本件把这一层结构固定下来）；一处外观微调（`rounded-2xl`）保留设置页现有圆角密度（中性 utility、不含颜色，不与主题色冲突；投影已撤 —— #5909：卡片坐在平铺页面上，投影不增加层级，只多一层脏边；此前的 `dark:bg-…/60` 与 `dark:shadow-none dark:shadow-black/2` 是「手写 dark: 覆盖语义 token」—— 违反 shadcn `styling.md` 原则 4，随本批删除，token 自身已含浅/深两态）；`backdrop-blur` 本来也在这三条里、已随 ISSUE #2031 撤掉（模糊要「下面是活的、会动的东西」才有意义，设置页卡片坐在不透明的页面底上、0 像素效果，却把该卡与祖先链上的每一份内容都拖进一个 backdrop-filter 图层，扁平规范据此不让容器类表面带模糊，见规范 03 §3.13）。
  * 标题行现在收在同一支上（`title` 之下的那一行由本件给）：此前每个分区卡片都把标题写成 `text-base`(16px) 而正文是 `text-sm`(14px) —— 相差 2px，「标题」看上去只是「稍大一点的正文」，一屏里读不出层级。标题改走 `text-sm` + `font-semibold`（`.u-title` 那一档，规范 03 §3.10「卡片/区块标题」），层级改由字重 + 标题下的分隔线承担：卡片标题不再是「更大的字」，而是「一段的起点」。
  * `description` 是可选的一行副说明，落在标题之下、正文之上（对齐 `ui/page-header` 的口径：只写「答案在别处拿不到的那句话」，与标题同义反复就不传 —— 不传就不渲染那一行，卡片立刻矮下来）。 */
-export function SettingsCard({
+export const SettingsCard = ({
   title,
   titleExtra,
   description,
@@ -54,7 +54,7 @@ export function SettingsCard({
    * 与标题同行、右对齐；不挤正文。没有标题 / 副说明时它单独成行（仍算卡片头）。
    */
   titleExtra?: React.ReactNode;
-}) {
+}) => {
   const hasDescription = Boolean(description);
   const hasTitleExtra = titleExtra !== undefined && titleExtra !== null;
   const hasHeader = title !== undefined || hasDescription || hasTitleExtra;
@@ -85,4 +85,4 @@ export function SettingsCard({
       <CardContent className="py-4">{children}</CardContent>
     </ShadcnCard>
   );
-}
+};

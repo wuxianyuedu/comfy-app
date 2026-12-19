@@ -24,7 +24,7 @@ const VERDICT_MODE_OPTIONS = [
   { label: "定向改写", value: "rewrite" },
 ];
 
-export function CharacterReviewButton({ character }: CharacterReviewButtonProps) {
+export const CharacterReviewButton = ({ character }: CharacterReviewButtonProps) => {
   const [projectId] = useState<string>(() => getActiveId() ?? "");
   const [humanVerdict, setHumanVerdict] = useState(() => getRecordHumanVerdict(character));
   const review = useCharacterReview(projectId);
@@ -59,4 +59,4 @@ export function CharacterReviewButton({ character }: CharacterReviewButtonProps)
       title={`角色卡评审 · ${character.name || "未命名角色"}`}
     />
   );
-}
+};

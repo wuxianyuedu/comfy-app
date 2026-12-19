@@ -21,7 +21,14 @@ export type StageFrameProps = {
   title: string;
 };
 
-export function StageFrame({ actions, children, description, hint, step, title }: StageFrameProps) {
+export const StageFrame = ({
+  actions,
+  children,
+  description,
+  hint,
+  step,
+  title,
+}: StageFrameProps) => {
   return (
     /* `flex h-full min-h-0 flex-col`：工坊的内容区是一条「吃满剩余高度」的链
        （`WorkshopPipeline` 的滚动层 → 网格 → 本帧 → 各段），段内那些要贴到窗口
@@ -46,4 +53,4 @@ export function StageFrame({ actions, children, description, hint, step, title }
       {children}
     </div>
   );
-}
+};

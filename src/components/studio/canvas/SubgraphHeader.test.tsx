@@ -32,10 +32,10 @@ function makeStores(): WFStores {
 }
 
 /** 在 Provider 内读取真实 IOEdit 上下文并注入 SubgraphHeader 的 io prop。 */
-function IoHarness({ children }: { children: (io: IOEditContextValue) => ReactNode }) {
+const IoHarness = ({ children }: { children: (io: IOEditContextValue) => ReactNode }) => {
   const io = useIOEditContext();
   return <>{children(io)}</>;
-}
+};
 
 function renderHeader(ui: ReactNode, stores: WFStores = makeStores()) {
   render(<WFStoresProvider stores={stores}>{ui}</WFStoresProvider>);

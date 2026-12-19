@@ -67,7 +67,7 @@ const TEMP_TAB_ROW_CLASS =
   "group-hover/row:bg-sidebar-accent group-hover/row:text-sidebar-accent-foreground";
 
 /** 侧栏「临时页签」分组 —— 上层按「有没有要列的页签」决定挂不挂。 */
-export function SidebarTempTabs({
+export const SidebarTempTabs = ({
   viewTabs,
   activeViewKey,
   iframeTabs,
@@ -79,7 +79,7 @@ export function SidebarTempTabs({
   onCloseIframeTab,
   openableViews,
   onOpenView,
-}: SidebarTempTabsProps) {
+}: SidebarTempTabsProps) => {
   /* iframe 页签激活时，视图页签一律不算当前页（主应用整体被 iframe 盖住）。 */
   const iframeActive = iframeTabs.some((tab) => tab.id === activeIframeTabId);
 
@@ -177,4 +177,4 @@ export function SidebarTempTabs({
       </SidebarGroupContent>
     </SidebarGroup>
   );
-}
+};

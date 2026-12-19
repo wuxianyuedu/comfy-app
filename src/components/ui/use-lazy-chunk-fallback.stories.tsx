@@ -32,7 +32,7 @@ function Boom({ error }: { error: Error }): React.ReactNode {
 }
 
 /** 一个形状齐全的「懒加载卡片」，只差真去 `import()`。 */
-function LazyCard({ error }: { error: Error }) {
+const LazyCard = ({ error }: { error: Error }) => {
   const fallback = useLazyChunkFallback("剧本工具");
   return (
     <div className="w-xl">
@@ -41,7 +41,7 @@ function LazyCard({ error }: { error: Error }) {
       </ErrorBoundary>
     </div>
   );
-}
+};
 
 export const ChunkFailure: Story = {
   parameters: { test: { dangerouslyIgnoreUnhandledErrors: true } },

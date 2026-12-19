@@ -53,7 +53,7 @@ export type WorksGalleryProps = {
   onOpenTask?: (id: string) => void;
 };
 
-export function WorksGallery({ onOpenTask, onOpenCanvasProject }: WorksGalleryProps) {
+export const WorksGallery = ({ onOpenTask, onOpenCanvasProject }: WorksGalleryProps) => {
   const toast = useToast();
   const controller = useWorksGallery(onOpenCanvasProject);
   const {
@@ -280,4 +280,4 @@ export function WorksGallery({ onOpenTask, onOpenCanvasProject }: WorksGalleryPr
       />
     </DocumentFrame>
   );
-}
+};

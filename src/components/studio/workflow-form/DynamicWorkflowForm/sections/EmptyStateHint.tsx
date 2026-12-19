@@ -11,6 +11,6 @@ const DEFAULT_HINT = (
   </>
 );
 
-export function EmptyStateHint({ emptyHint }: { emptyHint?: ReactNode }) {
+export const EmptyStateHint = ({ emptyHint }: { emptyHint?: ReactNode }) => {
   return <EmptyState description={emptyHint ?? DEFAULT_HINT} variant="hint" />;
-}
+};

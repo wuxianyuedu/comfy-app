@@ -200,7 +200,7 @@ const PANEL_WIDTH = modalWidth("w-6xl");
 const NO_LOG_ENTRIES: Array<LogEntry> = [];
 
 /** 日志面板的空态（#6104）：三种「为什么空」各配一个出口；抽出来避免函数体超 400 行。 */
-function LogEmptyState({
+const LogEmptyState = ({
   description,
   isFilteredEmpty,
   onClearFilters,
@@ -214,7 +214,7 @@ function LogEmptyState({
   onOpenComfyui: () => void;
   rawLogCount: number;
   total: number;
-}) {
+}) => {
   return (
     <EmptyState
       action={
@@ -234,9 +234,9 @@ function LogEmptyState({
       variant="panel"
     />
   );
-}
+};
 
-export function LogPanel() {
+export const LogPanel = () => {
   const {
     filteredLogs,
     filter,
@@ -625,4 +625,4 @@ export function LogPanel() {
       </DialogContent>
     </Dialog>
   );
-}
+};

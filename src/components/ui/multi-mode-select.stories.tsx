@@ -18,7 +18,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** 受控包装：chip 的 `modes` / `defaultMode` 住在调用处（工作流卡片）。 */
-function Demo({
+const Demo = ({
   initialModes,
   initialDefault,
   disabled,
@@ -28,7 +28,7 @@ function Demo({
   hideExtraBadge?: boolean;
   initialDefault: string;
   initialModes: Array<string>;
-}) {
+}) => {
   const [modes, setModes] = useState(initialModes);
   const [defaultMode, setDefaultMode] = useState(initialDefault);
   return (
@@ -54,7 +54,7 @@ function Demo({
       </p>
     </div>
   );
-}
+};
 
 /** 单个模式：不出现 `+N` 徽标。 */
 export const SingleMode: Story = {

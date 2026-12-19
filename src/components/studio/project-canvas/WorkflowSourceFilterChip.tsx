@@ -28,7 +28,7 @@ function isWorkflowSourceFilter(value: string): value is WorkflowSourceFilter {
   return OPTIONS.some((option) => option.v === value);
 }
 
-export function WorkflowSourceFilterChip({ value, onChange }: WorkflowSourceFilterChipProps) {
+export const WorkflowSourceFilterChip = ({ value, onChange }: WorkflowSourceFilterChipProps) => {
   const isLocal = value === "local";
   const label = value === "all" ? "全部" : isLocal ? "本机" : "在线";
 
@@ -74,4 +74,4 @@ export function WorkflowSourceFilterChip({ value, onChange }: WorkflowSourceFilt
       value={value}
     />
   );
-}
+};

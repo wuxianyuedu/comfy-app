@@ -40,14 +40,14 @@ export type ProjectOutputsMetadataSheetProps = {
   selected: ProjectOutputItem | null;
 };
 
-export function ProjectOutputsMetadataSheet({
+export const ProjectOutputsMetadataSheet = ({
   selected,
   copyFailed,
   copySucceeded,
   onCopy,
   onExport,
   onClose,
-}: ProjectOutputsMetadataSheetProps) {
+}: ProjectOutputsMetadataSheetProps) => {
   return (
     <>
       {/* 右侧抽屉走`ui/sheet`（side="right"）：此前自绘遮罩 div + 手写
@@ -217,4 +217,4 @@ export function ProjectOutputsMetadataSheet({
       </Sheet>
     </>
   );
-}
+};

@@ -30,7 +30,7 @@ function parseCandidate(text: string) {
   }
 }
 
-export function ContractJsonPanel({ controller }: { controller: ModeContractEditorController }) {
+export const ContractJsonPanel = ({ controller }: { controller: ModeContractEditorController }) => {
   const [copied, setCopied] = useState(false);
   const copy = useCopyFeedback({
     onFailure: () => {
@@ -147,4 +147,4 @@ export function ContractJsonPanel({ controller }: { controller: ModeContractEdit
       </Disclosure>
     </div>
   );
-}
+};

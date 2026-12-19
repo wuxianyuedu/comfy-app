@@ -65,7 +65,7 @@ export function motionPromptSuffix(motion: MotionLevel | undefined): string {
  * 真出片走「成片」视图（`onComposeFilm`）。因此本屏唯一实心主操作是导出清单，
  * 预览与去成片各降一档（#5954）。
  */
-export function FinalComposer({
+export const FinalComposer = ({
   shots,
   title,
   onShotsChange,
@@ -74,7 +74,7 @@ export function FinalComposer({
   onComposeFilm,
   onGoStoryboard,
   onGoVideo,
-}: Props) {
+}: Props) => {
   const [playing, setPlaying] = React.useState(false);
   const [currentIdx, setCurrentIdx] = React.useState(0);
   const imageTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -436,4 +436,4 @@ export function FinalComposer({
       )}
     </div>
   );
-}
+};

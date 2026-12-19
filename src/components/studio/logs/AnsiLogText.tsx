@@ -48,11 +48,7 @@ const ANSI_STYLE_CLASS: Record<AnsiStyleKey, string> = {
 };
 // p71-allow:end
 
-export const AnsiLogText = memo(function AnsiLogText({
-  segments,
-}: {
-  segments: Array<AnsiSegment>;
-}) {
+export const AnsiLogText = memo(({ segments }: { segments: Array<AnsiSegment> }) => {
   return (
     <>
       {segments.map((seg, i) =>
@@ -73,3 +69,4 @@ export const AnsiLogText = memo(function AnsiLogText({
     </>
   );
 });
+AnsiLogText.displayName = "AnsiLogText";
