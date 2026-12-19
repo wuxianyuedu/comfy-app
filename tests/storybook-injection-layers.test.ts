@@ -151,7 +151,7 @@ describe("Storybook 三层注入层的契约（ISSUE #1381）", () => {
     /* 渲染器挂的端口写在它的 `rows` 里（`useMemo` 那一份），锚在那一段上取 ——
        取整份文件会把 `PORT_ROWS`（画布**外**那一档的清单）也算进来，
        那就会把「画布外也挂得上」误当成「画布上挂着」。 */
-    const nodeStart = storySrc.indexOf("function PortDemoNode()");
+    const nodeStart = storySrc.indexOf("const PortDemoNode = () => {");
     expect(nodeStart, "找不到 PortDemoNode —— 判据失去了被核对象").toBeGreaterThan(-1);
     const rowsStart = storySrc.indexOf("const rows = useMemo(", nodeStart);
     expect(rowsStart, "找不到 PortDemoNode 的 rows —— 判据在空跑").toBeGreaterThan(-1);
