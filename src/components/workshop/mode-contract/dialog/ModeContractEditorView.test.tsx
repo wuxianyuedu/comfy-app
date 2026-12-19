@@ -235,22 +235,14 @@ describe("分区结构与「交回代码库」", () => {
     return null;
   }
 
-  it("编辑区只画一张卡：各块之间靠分隔线分段，不再各自套一张卡", () => {
+  it("编辑区各区块独立成卡，边界清楚", () => {
     const { container } = renderView(null);
-    /* 容器只有最外层那一个：此前每块（参数 / 影响面 / 表单预览 / 历史 / JSON）
-     * 都是一张 `rounded-xl border` 的卡，块间距 = 块内间距，读者分不出分组。 */
-    const section = container.querySelector("section");
-    expect(section).not.toBeNull();
-    expect(section?.className).toContain("rounded-xl");
-    expect(container.querySelectorAll("section")).toHaveLength(1);
-    /* 分段靠 `divide-y`：段数 > 1，且每段自己不再带边框。 */
-    const divider = container.querySelector(".divide-y");
-    expect(divider).not.toBeNull();
-    const segments = container.querySelectorAll('[data-slot="contract-section"]');
-    expect(segments.length).toBeGreaterThan(1);
-    for (const segment of segments) {
-      expect(segment.className).not.toContain("rounded-xl");
-      expect(segment.className).not.toContain("border");
+    const sections = container.querySelectorAll('[data-slot="contract-section"]');
+    expect(sections.length).toBeGreaterThan(1);
+    for (const section of sections) {
+      expect(section.className).toContain("rounded-xl");
+      expect(section.className).toContain("border");
+      expect(section.className).toContain("bg-surface");
     }
   });
 

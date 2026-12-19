@@ -176,217 +176,208 @@ function ModeContractDraftPanel({
   };
 
   return (
-    /* 一张卡 + 若干条分隔线（ISSUE #5879）：此前每一块（参数 / 影响面 / 表单预览 /
-       历史 / JSON）各画一张同底同边的卡，块间距 16 = 块内间距 16，组内与组间同档
-       ⇒ §3.14.2 的近接判据不成立，读者分不出哪一块是哪一块。现在容器**只在最外层**
-       画一次，块与块之间只留一条 `divide-y` + 一档更大的留白：分组靠分隔与留白，
-       不靠重复的边框（§3.16.2 第 1 条：卡片不套卡片）。 */
-    <section className="border-border bg-surface rounded-xl border p-5 shadow-sm">
-      <div className="border-border flex flex-wrap items-start justify-between gap-3 border-b pb-4">
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-ink-bright text-base font-semibold">
-              {contractModeLabel(draft.mode)} 的统一对外参数
-              <span className="text-ink-muted/70 text-2xs ml-1.5 font-mono">{draft.mode}</span>
-            </h2>
-            <Badge size="pill-md" tone={customized ? "warning" : "success"}>
-              {customized ? "已改" : "默认"}
-            </Badge>
-          </div>
-          <p className="text-ink-faint text-xs">
-            统一对外参数 · {draft.inputs.length} 个输入口 · 修改即自动保存
-          </p>
-        </div>
-        <div className="text-ink-muted text-2xs flex flex-wrap items-center gap-3">
-          <span className="tabular-nums">
-            {usageError === null
-              ? `${usage?.workflows ?? 0} 条工作流 · ${usage?.models ?? 0} 个适配器`
-              : /* 折算出的 0 在 error 档不再出现（#6096）。 */ "使用量读取失败"}
-          </span>
-        </div>
-      </div>
-
-      {/* 自动保存状态常驻在编辑卡顶部：改完上面的输入口就能看到
-          「正在保存 / 已保存 / 失败」，不必滚到长编辑器底部才确认落盘。 */}
-      <div className="border-border-subtle bg-surface text-2xs z-base sticky top-0 -mx-5 flex flex-wrap items-center gap-2 border-b px-5 py-2">
-        <span
-          aria-atomic="true"
-          aria-live="polite"
-          className={cn("font-medium", saveStatusTone)}
-          role="status"
-        >
-          {saveStatusText}
-        </span>
-        {controller.saveError !== null && (
-          <span aria-live="assertive" className="text-danger-strong" role="alert">
-            自动保存失败：{controller.saveError}
-          </span>
-        )}
-        {controller.saveError !== null && (
-          <Button
-            aria-label="重试保存"
-            onClick={() => {
-              void controller.save();
-            }}
-            size="xs"
-            variant="outline"
-          >
-            重试保存
-          </Button>
-        )}
-      </div>
-
-      <div className="divide-border divide-y">
-        <ContractSection>
-          {/* 口径说明：回答「这套规则怎么理解」，不是「这一步填什么」——
-              因此默认收起，不占正文最靠上的位置（用户要看时一次展开看全）。 */}
-          <Disclosure
-            className="text-ink-muted hover:text-ink text-xs"
-            marker="chevron"
-            panelClassName="text-ink-muted mt-2 flex flex-col gap-2 text-xs"
-            trigger={<>口径说明（必备口、尺寸的两类写法）</>}
-          >
-            <p>
-              「必填」表示这条模式
-              <span className="text-ink font-medium">少不得</span>
-              这个口：本地工作流缺它的落点时，「工坊封装」会判为未配置
-              （工坊驱动不起来）。哪些口必填按模式配，不写死在代码里 ——
-              例如纯文生图把「提示词」标成必填、「负向提示词」标成可选（点口名旁的徽标就能翻面）。
-            </p>
-            <p>
-              「尺寸」是两类等价的写法，在尺寸选择器里任选其一：比例 + 分辨率（1k / 2k / 4k），或
-              比例 + 百万像素 + 倍数（8 / 16 / 32 /
-              64）。选「分辨率」时工坊按场景尺寸表换算成「百万像素 + 倍数」
-              再下发，两种写法落到工作流 / 远端接口上的效果一致。
-            </p>
-            <p>
-              输入口（按顺序作为工坊对该模式的统一输入）—— 本地工作流在
-              「画布节点」为每个口配落点，远端模型在「模型适配」里为每个口配 请求字段。
-            </p>
-          </Disclosure>
-
-          <div>
-            <SectionLabel hint="顺序即工坊对外的参数顺序">输入口</SectionLabel>
-            <div className="flex flex-col gap-1.5">
-              {draft.inputs.map((input, i) => (
-                <ContractInputRow
-                  controller={controller}
-                  draft={draft}
-                  index={i}
-                  input={input}
-                  key={input}
-                  onToggleSelect={toggleSelected}
-                  selected={selectedInputs.includes(input)}
-                />
-              ))}
+    <div className="flex flex-col gap-4">
+      <section className="border-border bg-surface rounded-xl border p-5 shadow-sm">
+        <div className="border-border flex flex-wrap items-start justify-between gap-3 border-b pb-4">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-ink-bright text-base font-semibold">
+                {contractModeLabel(draft.mode)} 的统一对外参数
+                <span className="text-ink-muted/70 text-2xs ml-1.5 font-mono">{draft.mode}</span>
+              </h2>
+              <Badge size="pill-md" tone={customized ? "warning" : "success"}>
+                {customized ? "已改" : "默认"}
+              </Badge>
             </div>
-            {selectedInputs.length > 0 && (
-              <div aria-label="批量输入口操作" className="mt-2 flex flex-wrap gap-2" role="group">
-                <Button
-                  aria-label={`批量设为必备 ${selectedInputs.length} 个输入口`}
-                  onClick={() => {
-                    controller.setInputsRequired(selectedInputs, true);
-                  }}
-                  size="sm"
-                  variant="outline"
-                >
-                  设为必备
-                </Button>
-                <Button
-                  aria-label={`批量设为可选 ${selectedInputs.length} 个输入口`}
-                  onClick={() => {
-                    controller.setInputsRequired(selectedInputs, false);
-                  }}
-                  size="sm"
-                  variant="outline"
-                >
-                  设为可选
-                </Button>
-                <Button
-                  aria-label={`批量移除 ${selectedInputs.length} 个输入口`}
-                  disabled={draft.inputs.length <= selectedInputs.length}
-                  onClick={() => {
-                    controller.removeInputs(selectedInputs);
-                    setSelectedInputs([]);
-                  }}
-                  size="sm"
-                  variant="outline"
-                >
-                  批量移除
-                </Button>
-              </div>
-            )}
+            <p className="text-ink-faint text-xs">
+              统一对外参数 · {draft.inputs.length} 个输入口 · 修改即自动保存
+            </p>
           </div>
+          <div className="text-ink-muted text-2xs flex flex-wrap items-center gap-3">
+            <span className="tabular-nums">
+              {usageError === null
+                ? `${usage?.workflows ?? 0} 条工作流 · ${usage?.models ?? 0} 个适配器`
+                : /* 折算出的 0 在 error 档不再出现（#6096）。 */ "使用量读取失败"}
+            </span>
+          </div>
+        </div>
 
-          {/* 参数库：全部预制口 + 自定义口（浏览 + 增删改都在这一块）。 */}
-          <ContractInputCatalog
-            customInputs={draft.customInputs ?? []}
-            inputs={draft.inputs}
-            onAddCustom={controller.addCustomInput}
-            onAddPredefined={(type) => {
-              controller.appendInput(
-                type === "reference-image" ? (nextReferenceImageId ?? "reference-image") : type,
-              );
-            }}
-            onRemoveCustom={controller.removeInput}
-            onRenameCustom={controller.renameCustomInput}
-          />
-        </ContractSection>
+        {/* 自动保存状态常驻在编辑卡顶部：改完上面的输入口就能看到
+            「正在保存 / 已保存 / 失败」，不必滚到长编辑器底部才确认落盘。 */}
+        <div className="border-border-subtle bg-surface text-2xs z-base sticky top-0 -mx-5 mt-4 -mb-5 flex flex-wrap items-center gap-2 rounded-b-xl border-t px-5 py-2">
+          <span
+            aria-atomic="true"
+            aria-live="polite"
+            className={cn("font-medium", saveStatusTone)}
+            role="status"
+          >
+            {saveStatusText}
+          </span>
+          {controller.saveError !== null && (
+            <span aria-live="assertive" className="text-danger-strong" role="alert">
+              自动保存失败：{controller.saveError}
+            </span>
+          )}
+          {controller.saveError !== null && (
+            <Button
+              aria-label="重试保存"
+              onClick={() => {
+                void controller.save();
+              }}
+              size="xs"
+              variant="outline"
+            >
+              重试保存
+            </Button>
+          )}
+        </div>
+      </section>
+      <ContractSection>
+        {/* 口径说明：回答「这套规则怎么理解」，不是「这一步填什么」——
+              因此默认收起，不占正文最靠上的位置（用户要看时一次展开看全）。 */}
+        <Disclosure
+          className="text-ink-muted hover:text-ink text-xs"
+          marker="chevron"
+          panelClassName="text-ink-muted mt-2 flex flex-col gap-2 text-xs"
+          trigger={<>口径说明（必备口、尺寸的两类写法）</>}
+        >
+          <p>
+            「必填」表示这条模式
+            <span className="text-ink font-medium">少不得</span>
+            这个口：本地工作流缺它的落点时，「工坊封装」会判为未配置
+            （工坊驱动不起来）。哪些口必填按模式配，不写死在代码里 ——
+            例如纯文生图把「提示词」标成必填、「负向提示词」标成可选（点口名旁的徽标就能翻面）。
+          </p>
+          <p>
+            「尺寸」是两类等价的写法，在尺寸选择器里任选其一：比例 + 分辨率（1k / 2k / 4k），或 比例
+            + 百万像素 + 倍数（8 / 16 / 32 / 64）。选「分辨率」时工坊按场景尺寸表换算成「百万像素 +
+            倍数」 再下发，两种写法落到工作流 / 远端接口上的效果一致。
+          </p>
+          <p>
+            输入口（按顺序作为工坊对该模式的统一输入）—— 本地工作流在
+            「画布节点」为每个口配落点，远端模型在「模型适配」里为每个口配 请求字段。
+          </p>
+        </Disclosure>
 
-        {/* 保存前就能看到「改这一口会坏谁 / 这一口长什么样」（#5747 / #5748）。 */}
-        <ContractSection>
-          <ContractImpactPanel configured={configured} draft={draft} usage={usage} />
-          <ContractFormPreview draft={draft} />
-        </ContractSection>
+        <div>
+          <SectionLabel hint="顺序即工坊对外的参数顺序">输入口</SectionLabel>
+          <div className="flex flex-col gap-1.5">
+            {draft.inputs.map((input, i) => (
+              <ContractInputRow
+                controller={controller}
+                draft={draft}
+                index={i}
+                input={input}
+                key={input}
+                onToggleSelect={toggleSelected}
+                selected={selectedInputs.includes(input)}
+              />
+            ))}
+          </div>
+          {selectedInputs.length > 0 && (
+            <div aria-label="批量输入口操作" className="mt-2 flex flex-wrap gap-2" role="group">
+              <Button
+                aria-label={`批量设为必备 ${selectedInputs.length} 个输入口`}
+                onClick={() => {
+                  controller.setInputsRequired(selectedInputs, true);
+                }}
+                size="sm"
+                variant="outline"
+              >
+                设为必备
+              </Button>
+              <Button
+                aria-label={`批量设为可选 ${selectedInputs.length} 个输入口`}
+                onClick={() => {
+                  controller.setInputsRequired(selectedInputs, false);
+                }}
+                size="sm"
+                variant="outline"
+              >
+                设为可选
+              </Button>
+              <Button
+                aria-label={`批量移除 ${selectedInputs.length} 个输入口`}
+                disabled={draft.inputs.length <= selectedInputs.length}
+                onClick={() => {
+                  controller.removeInputs(selectedInputs);
+                  setSelectedInputs([]);
+                }}
+                size="sm"
+                variant="outline"
+              >
+                批量移除
+              </Button>
+            </div>
+          )}
+        </div>
 
-        <ContractSection>
-          <ContractHistoryControls controller={controller} />
-          <ContractCodebasePanel controller={controller} />
-        </ContractSection>
+        {/* 参数库：全部预制口 + 自定义口（浏览 + 增删改都在这一块）。 */}
+        <ContractInputCatalog
+          customInputs={draft.customInputs ?? []}
+          inputs={draft.inputs}
+          onAddCustom={controller.addCustomInput}
+          onAddPredefined={(type) => {
+            controller.appendInput(
+              type === "reference-image" ? (nextReferenceImageId ?? "reference-image") : type,
+            );
+          }}
+          onRemoveCustom={controller.removeInput}
+          onRenameCustom={controller.renameCustomInput}
+        />
+      </ContractSection>
 
-        <ContractSection>
-          <ContractJsonPanel controller={controller} />
-        </ContractSection>
+      {/* 保存前就能看到「改这一口会坏谁 / 这一口长什么样」（#5747 / #5748）。 */}
+      <ContractSection>
+        <ContractImpactPanel configured={configured} draft={draft} usage={usage} />
+        <ContractFormPreview draft={draft} />
+      </ContractSection>
 
-        {/* 输出类别不再是契约的一格（ISSUE #4072）：模式本身已按类别区分
+      <ContractSection>
+        <ContractHistoryControls controller={controller} />
+        <ContractCodebasePanel controller={controller} />
+      </ContractSection>
+
+      <ContractSection>
+        <ContractJsonPanel controller={controller} />
+      </ContractSection>
+
+      {/* 输出类别不再是契约的一格（ISSUE #4072）：模式本身已按类别区分
             （左栏就按类别分组），再让用户为每个模式挑一次是重复选择。 */}
-        <ContractSection>
-          {!draft.inputs.includes("prompt") && (
-            <p className="bg-warning/10 text-warning-strong rounded-lg px-3 py-2 text-xs">
-              契约里没有「提示词」口 —— 工坊生成的提示词将无处可落，保存后该模式无法被工坊驱动。
-            </p>
-          )}
-          {!controller.hasAnyRequired && (
-            <p className="bg-warning/10 text-warning-strong rounded-lg px-3 py-2 text-xs">
-              一个必备口都没勾 —— 这条模式下任何工作流都会被判为「工坊可用」，
-              缺任何口都不再提示。若你不是有意如此，给承载生成输入的那个口勾上。
-            </p>
-          )}
+      <ContractSection>
+        {!draft.inputs.includes("prompt") && (
+          <p className="bg-warning/10 text-warning-strong rounded-lg px-3 py-2 text-xs">
+            契约里没有「提示词」口 —— 工坊生成的提示词将无处可落，保存后该模式无法被工坊驱动。
+          </p>
+        )}
+        {!controller.hasAnyRequired && (
+          <p className="bg-warning/10 text-warning-strong rounded-lg px-3 py-2 text-xs">
+            一个必备口都没勾 —— 这条模式下任何工作流都会被判为「工坊可用」，
+            缺任何口都不再提示。若你不是有意如此，给承载生成输入的那个口勾上。
+          </p>
+        )}
 
-          <div className="flex flex-wrap items-center gap-2">
-            {/* 契约有两层，各存在一处（ISSUE #3625）：本机覆盖跟着这台机器走、项目默认
+        <div className="flex flex-wrap items-center gap-2">
+          {/* 契约有两层，各存在一处（ISSUE #3625）：本机覆盖跟着这台机器走、项目默认
                 入库跟代码走（运行期只读不写，ISSUE #5001）。徽标说清「数据落在哪儿」，
                 迁移时才不会只搬走一半。 */}
-            <DataLocationBadge id="mode-contract-local" />
-            <DataLocationBadge id="mode-contract-project" />
-          </div>
-        </ContractSection>
-      </div>
-    </section>
+          <DataLocationBadge id="mode-contract-local" />
+          <DataLocationBadge id="mode-contract-project" />
+        </div>
+      </ContractSection>
+    </div>
   );
 }
 
-/** 编辑区里的一段（ISSUE #5879）：块与块之间只靠一条分隔线与一档更大的留白分开，
- *  不再各画一张卡。上下内距 20px 是**块间**档（§3.14.1 布局挡位第 5 档），
- *  块内各元素之间仍是 16px —— 组内 ≤ 组间一半那条判据由此成立。 */
+/** 编辑区里的一段：每段独立背景框，边界清楚。 */
 function ContractSection({ children }: { children: React.ReactNode }) {
   return (
-    <div
-      className="flex flex-col gap-5 pt-6 pb-6 first:pt-1 last:pb-1"
+    <section
+      className="border-border bg-surface flex flex-col gap-5 rounded-xl border p-5 shadow-sm"
       data-slot="contract-section"
     >
       {children}
-    </div>
+    </section>
   );
 }
 
