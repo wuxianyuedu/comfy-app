@@ -30,7 +30,7 @@ import {
   SECTION_TRIGGER_CLASS,
   type WorkflowDiffMeta,
 } from "./WorkflowMetaChanges";
-import { WorkflowParamDiffSection } from "./workflow-param-diff-section";
+import { WorkflowParamDiffSection } from "./WorkflowParamDiffSection";
 
 type Diff = NonNullable<RouterOutputs["workflow"]["diff"]["diff"]>;
 type Target = NonNullable<RouterOutputs["workflow"]["diff"]["target"]>;

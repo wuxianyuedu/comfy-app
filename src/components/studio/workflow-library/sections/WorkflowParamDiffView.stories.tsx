@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { diffWorkflowMeta, type WorkflowMetaSource } from "~/lib/workflow/workflow-meta-diff";
 import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 
-import { WorkflowParamDiffView } from "./workflow-param-diff-view";
+import { WorkflowParamDiffView } from "./WorkflowParamDiffView";
 
 /**
  * 「对比」页签的对外参数差异视图（消费服务端 metaDiff）。这里用真实引擎 `diffWorkflowMeta`

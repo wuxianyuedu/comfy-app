@@ -26,11 +26,11 @@ import { Hint } from "~/components/ui/hint";
 import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 import { modeLabel } from "../workflow-library-config";
 import type { WorkflowDiffMeta } from "./WorkflowMetaChanges";
-import type { WiringSlotChange } from "./workflow-param-diff-canvas";
+import type { WiringSlotChange } from "./WorkflowParamDiffCanvas";
 
 /* 只读画布下面挂着 @xyflow/react（重依赖）：懒分块，切到本节并展开时才下载。 */
 const LazyWorkflowParamDiffCanvas = lazy(() =>
-  import("./workflow-param-diff-canvas").then((m) => ({ default: m.WorkflowParamDiffCanvas })),
+  import("./WorkflowParamDiffCanvas").then((m) => ({ default: m.WorkflowParamDiffCanvas })),
 );
 
 type Props = {

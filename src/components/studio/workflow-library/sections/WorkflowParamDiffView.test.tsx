@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { diffWorkflowMeta, type WorkflowMetaSource } from "~/lib/workflow/workflow-meta-diff";
 import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 
-import { WorkflowParamDiffView } from "./workflow-param-diff-view";
+import { WorkflowParamDiffView } from "./WorkflowParamDiffView";
 
 afterEach(cleanup);
 

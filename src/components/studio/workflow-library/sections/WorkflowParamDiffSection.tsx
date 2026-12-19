@@ -9,7 +9,7 @@ import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 import { SOURCE_LABELS } from "../workflow-library-config";
 import type { WorkflowDiffMeta } from "./WorkflowMetaChanges";
 import { SECTION_TRIGGER_CLASS } from "./WorkflowMetaChanges";
-import { WorkflowParamDiffView } from "./workflow-param-diff-view";
+import { WorkflowParamDiffView } from "./WorkflowParamDiffView";
 
 /** 原版（当前行）侧的对外参数配置 + id / 名，喂只读画布。 */
 export type SelfMeta = {
