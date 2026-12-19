@@ -8,6 +8,7 @@ import {
   DEFAULT_URL,
   driveFilmRun,
   formatStep,
+  formatStatus,
   parseArgs,
   parseSuperjsonEnvelope,
   validateArgs,
@@ -33,12 +34,20 @@ describe("parseArgs", () => {
     expect(o.dryRun).toBe(true);
     expect(o.json).toBe(true);
   });
+  it("--status 模式只查询不要求 idea", () => {
+    const o = parseArgs(["--project", "p", "--status"]);
+    expect(o.status).toBe(true);
+    expect(o.project).toBe("p");
+  });
 });
 
 describe("validateArgs", () => {
   it("缺 project/idea → 两条错误；齐全 → 空", () => {
     expect(validateArgs({ ...parseArgs([]), project: "", idea: "" })).toHaveLength(2);
     expect(validateArgs({ ...parseArgs([]), project: "p", idea: "i" })).toEqual([]);
+  });
+  it("status 模式只要求 project", () => {
+    expect(validateArgs({ ...parseArgs(["--status"]), project: "p", idea: "" })).toEqual([]);
   });
 });
 
@@ -91,6 +100,32 @@ describe("parseSuperjsonEnvelope / formatStep", () => {
         action: { kind: "render_images", shotIds: ["a", "b"] },
       }),
     ).toContain("逐镜生图(2)");
+  });
+
+  it("formatStatus 显示 source/currentStep/liveActivity", () => {
+    expect(
+      formatStatus({
+        run: {
+          status: "running",
+          source: "cli",
+          currentStep: { kind: "render_images", label: "逐镜生图", detail: "第 1/3 镜" },
+        },
+        action: { kind: "render_images", shotIds: ["a"] },
+      }),
+    ).toContain("source=cli");
+    expect(
+      formatStatus({
+        run: {
+          status: "idle",
+          source: "mcp",
+          liveActivity: {
+            source: "mcp",
+            currentStep: { kind: "generate_script", label: "正在生成剧本" },
+          },
+        },
+        action: { kind: "idle" },
+      }),
+    ).toContain("[MCP] 正在生成剧本");
   });
 });
 

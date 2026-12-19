@@ -27,7 +27,7 @@ export const DEFAULT_URL = "http://127.0.0.1:3000";
  * @typedef {{
  *   url:string; project:string; idea:string; imageWorkflowId:string; videoWorkflowId:string;
  *   approval:Approval; autoReview:boolean; pollMs:number; timeoutMs:number; dryRun:boolean; json:boolean;
- *   help?:boolean; unknown?:string[];
+ *   status:boolean; help?:boolean; unknown?:string[];
  * }} FilmCliOpts
  * @typedef {{ method:"POST"|"GET"; url:string; body?:{ json:Record<string,unknown> } }} HttpCall
  * 后端回包是**运行时数据**（tRPC `run.status`），缺字段、`log` 不是数组都发生过，
@@ -55,6 +55,7 @@ export function parseArgs(argv) {
     timeoutMs: 30 * 60 * 1000,
     dryRun: false,
     json: false,
+    status: false,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -105,6 +106,10 @@ export function parseArgs(argv) {
         opts.json = true;
         break;
       }
+      case "--status": {
+        opts.status = true;
+        break;
+      }
       case "--help":
       case "-h": {
         opts.help = true;
@@ -127,7 +132,7 @@ export function validateArgs(opts) {
   if (!opts.project) {
     errors.push("缺少 --project <proj_..>");
   }
-  if (!opts.idea) {
+  if (!opts.status && !opts.idea) {
     errors.push('缺少 --idea "<一句话创意>"');
   }
   return errors;
@@ -186,6 +191,21 @@ export function formatStep(snapshot) {
   // 回包可能整个是 null（非 JSON 响应）/ 是 `{}`（信封里没有 json 键），两条都走到这里。
   const status = snapshot?.run?.status ?? "unknown";
   return `status=${status} 下一步=${describeAction(snapshot?.action)}`;
+}
+
+/** 状态查询的详细文本（含来源/当前动作/liveActivity）。 @param {RunSnapshot} snapshot @returns {string} */
+export function formatStatus(snapshot) {
+  const run = snapshot?.run;
+  const status = run?.status ?? "unknown";
+  const source = typeof run?.source === "string" ? run.source : "-";
+  const step = run?.currentStep;
+  const live = run?.liveActivity?.currentStep;
+  const stepText = step?.label
+    ? `${step.label}${step.detail ? `（${step.detail}）` : ""}`
+    : live?.label
+      ? `[MCP] ${live.label}${live.detail ? `（${live.detail}）` : ""}`
+      : "-";
+  return `status=${status} source=${source} step=${stepText} 下一步=${describeAction(snapshot?.action)}`;
 }
 
 /** @param {RunSnapshot["action"]} action @returns {string} */
@@ -258,11 +278,13 @@ export async function driveFilmRun(opts, deps) {
   return { snapshot, timedOut: false, polls };
 }
 
-const HELP = `用法: pnpm agent:film --project <proj_..> --idea "创意" [选项]
+const HELP = `用法:
+  pnpm agent:film --project <proj_..> --idea "创意" [选项]   # 发起并观察一次自主成片
+  pnpm agent:status --project <proj_..> [--url <appBase>] [--json]   # 只查询当前 run 状态
   --image-workflow <id> 逐镜生图  --video-workflow <id> 出片视频工作流
   --approval auto|stage|shot (默认 auto)  --auto-review 生图后自动评审、不合格抽卡重出
   --url <appBase> (默认 ${DEFAULT_URL})
-  --poll <ms> (默认3000)  --timeout <ms> (默认1800000)  --dry-run  --json
+  --poll <ms> (默认3000)  --timeout <ms> (默认1800000)  --dry-run  --json  --status
 `;
 
 /** @param {string[]} [argv] @returns {Promise<number>} 进程退出码 */
@@ -276,6 +298,38 @@ export async function main(argv = process.argv.slice(2)) {
   if (errors.length) {
     process.stderr.write(`${errors.join("\n")}\n\n${HELP}`);
     return 2;
+  }
+  if (opts.status) {
+    if (opts.dryRun) {
+      process.stdout.write(`${JSON.stringify(buildStatusCall(opts), null, 2)}\n`);
+      return 0;
+    }
+    /** @type {(c:HttpCall)=>Promise<unknown>} */
+    const request = async (call) => {
+      const res = await fetch(call.url, {
+        method: call.method,
+        headers: { "content-type": "application/json" },
+        ...(call.body ? { body: JSON.stringify(call.body) } : {}),
+      });
+      const text = await res.text();
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`);
+      }
+      return text ? JSON.parse(text) : null;
+    };
+    try {
+      const snapshot = parseSuperjsonEnvelope(await request(buildStatusCall(opts)));
+      if (opts.json) {
+        process.stdout.write(`${JSON.stringify(snapshot)}\n`);
+      } else {
+        process.stdout.write(`${formatStatus(snapshot)}\n`);
+      }
+      return 0;
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      process.stderr.write(`agent-status 失败：${msg}\n`);
+      return 1;
+    }
   }
   if (opts.dryRun) {
     process.stdout.write(
