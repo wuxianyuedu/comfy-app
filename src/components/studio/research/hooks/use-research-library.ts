@@ -15,6 +15,14 @@ import {
   observeLibraryImageTask,
 } from "~/components/studio/hooks/library-image-task";
 import { useLibrarySelection } from "~/components/studio/hooks/use-library-selection";
+import {
+  RESEARCH_ASPECT_KEY,
+  RESEARCH_DEFAULT_ASPECT,
+  RESEARCH_DEFAULT_RESOLUTION,
+  RESEARCH_RESOLUTION_KEY,
+  researchLocalSize,
+  researchRemoteSize,
+} from "~/components/studio/research/research-size";
 import { searchResearchPresets } from "~/components/studio/research/research-prompt";
 import type { ResearchPreset } from "~/components/studio/research/research-preset-types";
 import type { ModelSelection } from "~/components/workshop/ModelCascadeSelect";
@@ -99,9 +107,11 @@ async function generateOne<P extends ResearchPreset>(input: {
   const prompt = composePrompt(config.buildPrompt(preset), promptNote, generationSuffix);
   const negative = config.negative();
   if (workflowId !== "") {
+    const size = researchLocalSize(generationParams);
     const built = await buildLibraryWorkflowInput(workflowId, {
       negativePrompt: negative,
       prompt,
+      ...(size === undefined ? {} : { size }),
     });
     /* 结构化参数落库（ISSUE #6613）：库里扩展出来的参数（如序列帧的
      * frames / columns / fps / loop）此前只拼进了提示词后缀，任务行里没有痕迹，
@@ -115,7 +125,13 @@ async function generateOne<P extends ResearchPreset>(input: {
     const url = await observeLibraryImageTask(taskId, onDisposer);
     return { generationParams, status: "done", taskId, url };
   }
-  const url = await apiGenerateImage({ mode: "T2I", model: modelName, negative, prompt });
+  const url = await apiGenerateImage({
+    mode: "T2I",
+    model: modelName,
+    negative,
+    prompt,
+    ...researchRemoteSize(generationParams),
+  });
   return { generationParams, modelName, negativePrompt: negative, prompt, status: "done", url };
 }
 
@@ -159,7 +175,10 @@ export function useResearchLibrary<P extends ResearchPreset>(config: ResearchLib
   const selection = useLibrarySelection<string>(first === undefined ? [] : [first.id]);
   const [modelSelection, setModelSelection] = useState<ModelSelection>({ mode: "T2I", model: "" });
   const [promptNote, setPromptNote] = useState("");
-  const [generationParams, setGenerationParams] = useState<Record<string, string>>({});
+  const [generationParams, setGenerationParams] = useState<Record<string, string>>({
+    [RESEARCH_ASPECT_KEY]: RESEARCH_DEFAULT_ASPECT,
+    [RESEARCH_RESOLUTION_KEY]: RESEARCH_DEFAULT_RESOLUTION,
+  });
   const [results, setResults] = useState<Record<string, ResearchResult>>({});
   const [batchError, setBatchError] = useState("");
   const [generating, setGenerating] = useState(false);
