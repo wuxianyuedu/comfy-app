@@ -189,9 +189,7 @@ function ModeContractDraftPanel({
                 {customized ? "已改" : "默认"}
               </Badge>
             </div>
-            <p className="text-ink-faint text-xs">
-              统一对外参数 · {draft.inputs.length} 个输入口 · 修改即自动保存
-            </p>
+            <p className="text-ink-faint text-xs">{draft.inputs.length} 个输入口</p>
           </div>
           <div className="text-ink-muted text-2xs flex flex-wrap items-center gap-3">
             <span className="tabular-nums">
@@ -234,30 +232,15 @@ function ModeContractDraftPanel({
       </section>
 
       <ContractSection>
-        {/* 口径说明：回答「这套规则怎么理解」，不是「这一步填什么」——
-            因此默认收起，不占正文最靠上的位置（用户要看时一次展开看全）。 */}
         <Disclosure
           className="text-ink-muted hover:text-ink text-xs"
           marker="chevron"
-          panelClassName="text-ink-muted mt-2 flex flex-col gap-2 text-xs"
-          trigger={<>口径说明（必备口、尺寸的两类写法）</>}
+          panelClassName="text-ink-muted mt-2 flex flex-col gap-1.5 text-xs"
+          trigger={<>口径说明</>}
         >
-          <p>
-            「必填」表示这条模式
-            <span className="text-ink font-medium">少不得</span>
-            这个口：本地工作流缺它的落点时，「工坊封装」会判为未配置
-            （工坊驱动不起来）。哪些口必填按模式配，不写死在代码里 ——
-            例如纯文生图把「提示词」标成必填、「负向提示词」标成可选（点口名旁的徽标就能翻面）。
-          </p>
-          <p>
-            「尺寸」是两类等价的写法，在尺寸选择器里任选其一：比例 + 分辨率（1k / 2k / 4k），或 比例
-            + 百万像素 + 倍数（8 / 16 / 32 / 64）。选「分辨率」时工坊按场景尺寸表换算成「百万像素 +
-            倍数」 再下发，两种写法落到工作流 / 远端接口上的效果一致。
-          </p>
-          <p>
-            输入口（按顺序作为工坊对该模式的统一输入）—— 本地工作流在
-            「画布节点」为每个口配落点，远端模型在「模型适配」里为每个口配 请求字段。
-          </p>
+          <p>必填：缺该落点会判为未配置；可选：不阻塞工坊使用。</p>
+          <p>尺寸支持两种等价写法：比例+分辨率，或比例+百万像素+倍数。</p>
+          <p>输入口顺序即工坊参数顺序；本地工作流配落点，远端模型配请求字段。</p>
         </Disclosure>
 
         <div>
