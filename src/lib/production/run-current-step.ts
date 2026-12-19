@@ -112,3 +112,22 @@ export function scriptDigestOf(markdown: string): string {
   }
   return (hash >>> 0).toString(16).padStart(8, "0");
 }
+
+/** MCP/CLI 分阶段工具的轻量活性上报（不改 run.status，仅用于界面可见）。 */
+export type RunLiveActivity = {
+  currentStep: RunCurrentStep;
+  source: RunSource;
+};
+
+export function parseRunLiveActivity(raw: unknown): RunLiveActivity | null {
+  const rec = asRecord(raw);
+  if (!rec) {
+    return null;
+  }
+  const source = isRunSource(rec.source) ? rec.source : null;
+  const currentStep = parseRunCurrentStep(rec.currentStep);
+  if (!source || !currentStep) {
+    return null;
+  }
+  return { source, currentStep };
+}

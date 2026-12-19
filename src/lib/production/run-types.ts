@@ -16,11 +16,22 @@ import {
 } from "~/lib/production/progress";
 import { tailWindow } from "~/lib/page-window";
 import { asRecord } from "~/lib/is-record";
-import type { RunCurrentStep, RunSource } from "./run-current-step";
-import { parseRunActiveFields, parseRevMap, RUN_SOURCES, scriptDigestOf } from "./run-current-step";
+import type { RunCurrentStep, RunLiveActivity, RunSource } from "./run-current-step";
+import {
+  parseRunActiveFields,
+  parseRunLiveActivity,
+  parseRevMap,
+  RUN_SOURCES,
+  scriptDigestOf,
+} from "./run-current-step";
 
 export { RUN_SOURCES, scriptDigestOf };
-export type { RunCurrentStep, RunSource, RunStepProgress } from "./run-current-step";
+export type {
+  RunCurrentStep,
+  RunLiveActivity,
+  RunSource,
+  RunStepProgress,
+} from "./run-current-step";
 
 import { approvableShotIds } from "~/lib/workshop/storyboard-quality";
 import {
@@ -73,6 +84,8 @@ export type ProductionRun = {
   goal: string;
   /** 逐镜生图 / 出片用的工作流库工作流 id（本地链路唯一来源，由 start 带入、存进 run）。 */
   imageWorkflowId: string;
+  /** 分阶段工具的轻量活性上报（不改 status）；与引擎 currentStep 互补。 */
+  liveActivity: RunLiveActivity | null;
   /** 执行日志（引擎每步追加，有界；见 appendRunStep）。 */
   log: Array<RunStep>;
   /**
@@ -142,6 +155,7 @@ export const DEFAULT_PRODUCTION_RUN: ProductionRun = {
   scriptReviewAttempts: 0,
   scriptRevisionPending: false,
   storyboardScriptDigest: "",
+  liveActivity: null,
   log: [],
   currentStep: null,
   source: null,
@@ -221,6 +235,7 @@ export function normalizeProductionRun(raw: unknown): ProductionRun {
     }
   }
   const { currentStep, source } = parseRunActiveFields(obj, status);
+  const liveActivity = parseRunLiveActivity(obj.liveActivity);
   return {
     status,
     approvalMode,
@@ -251,6 +266,7 @@ export function normalizeProductionRun(raw: unknown): ProductionRun {
     scriptRevisionPending: obj.scriptRevisionPending === true,
     storyboardScriptDigest:
       typeof obj.storyboardScriptDigest === "string" ? obj.storyboardScriptDigest : "",
+    liveActivity,
     log: steps,
     currentStep,
     source,

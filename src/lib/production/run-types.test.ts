@@ -930,4 +930,29 @@ describe("normalizeProductionRun · currentStep / source", () => {
     expect(r.source).toBeNull();
     expect(r.currentStep).toBeNull();
   });
+
+  it("解析 liveActivity（MCP 分阶段工具上报）", () => {
+    const r = normalizeProductionRun({
+      status: "idle",
+      liveActivity: {
+        source: "mcp",
+        currentStep: {
+          kind: "generate_script",
+          label: "正在生成剧本",
+          startedAt: "2026-01-01T00:00:00.000Z",
+          detail: "第 1 步",
+        },
+      },
+    });
+    expect(r.liveActivity?.source).toBe("mcp");
+    expect(r.liveActivity?.currentStep.kind).toBe("generate_script");
+    expect(r.liveActivity?.currentStep.label).toBe("正在生成剧本");
+  });
+
+  it("非法 liveActivity 回落为 null", () => {
+    const r = normalizeProductionRun({
+      liveActivity: { source: "bad", currentStep: { kind: "x" } },
+    });
+    expect(r.liveActivity).toBeNull();
+  });
 });

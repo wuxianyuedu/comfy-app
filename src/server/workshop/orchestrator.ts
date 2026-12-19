@@ -110,6 +110,9 @@ export async function getSession(id: string) {
   return repo.getSession(id);
 }
 
+export { publishLiveActivity } from "./orchestrator-activity";
+import { withLiveActivity } from "./orchestrator-activity";
+
 /** 读取绑定项目的 run 状态（供 MCP/CLI 可观测）：返回 run + 下一步动作。 */
 export async function getRunStatus(id: string) {
   const state = await repo.getSession(id);
@@ -239,7 +242,9 @@ async function generateScriptImpl(id: string, force = false) {
 }
 
 export async function generateScript(id: string, force = false) {
-  return sessionMutationMutex.run(id, () => generateScriptImpl(id, force));
+  return withLiveActivity(id, { kind: "generate_script", label: "正在生成剧本" }, () =>
+    sessionMutationMutex.run(id, () => generateScriptImpl(id, force)),
+  );
 }
 
 async function setScriptImpl(id: string, markdown: string, parse = true) {
@@ -297,7 +302,9 @@ async function extractCharactersImpl(id: string, force = false) {
 }
 
 export async function extractCharacters(id: string, force = false) {
-  return sessionMutationMutex.run(id, () => extractCharactersImpl(id, force));
+  return withLiveActivity(id, { kind: "extract_characters", label: "正在提取角色" }, () =>
+    sessionMutationMutex.run(id, () => extractCharactersImpl(id, force)),
+  );
 }
 
 async function setCharactersImpl(id: string, characters: Array<Character>) {
@@ -342,7 +349,9 @@ async function buildStoryboardImpl(id: string, force = false) {
 }
 
 export async function buildStoryboard(id: string, force = false) {
-  return sessionMutationMutex.run(id, () => buildStoryboardImpl(id, force));
+  return withLiveActivity(id, { kind: "plan_storyboard", label: "正在规划分镜" }, () =>
+    sessionMutationMutex.run(id, () => buildStoryboardImpl(id, force)),
+  );
 }
 
 async function setStoryboardImpl(id: string, shots: Array<Shot>) {
