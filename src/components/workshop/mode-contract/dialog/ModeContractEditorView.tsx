@@ -34,7 +34,6 @@ import { SectionLabel } from "~/components/ui/section-label";
 import { DataLocationBadge } from "~/components/data-location/DataLocationBadge";
 import { cn } from "~/lib/utils";
 import { pageHeaderTitle } from "~/components/studio/NavItems";
-import { useAppRuntime, type AppRuntime } from "~/components/studio/AppRuntimeContext";
 import { SideNavShell } from "~/components/workshop/SideNavShell";
 import { ContractCodebasePanel } from "./ContractCodebasePanel";
 import { ContractFormPreview } from "./ContractFormPreview";
@@ -67,9 +66,6 @@ export function ModeContractEditorView({
   usageError?: string | null;
 }) {
   const { mode, draft, stored } = controller;
-  /* 开发检出才画「交回代码库」（ISSUE #5879）：判据来自探活那条通道
-   * （`AppRuntimeProvider`），不在这里自己再猜一次形态。 */
-  const appRuntime = useAppRuntime();
 
   return (
     /* 两栏分屏：高度由外层 `WorkspaceFrame` 给，这里只是把它切成一左一右。
@@ -116,7 +112,6 @@ export function ModeContractEditorView({
         <div className="custom-scrollbar mx-auto min-h-0 max-w-5xl min-w-0 flex-1 overflow-y-auto pb-6">
           {draft ? (
             <ModeContractDraftPanel
-              appRuntime={appRuntime}
               configured={controller.configured}
               controller={controller}
               draft={draft}
@@ -142,20 +137,17 @@ export function ModeContractEditorView({
  * 抽成局部组件只为让 `ModeContractEditorView` 那层只剩「布局」（规范 §12.13）。
  */
 function ModeContractDraftPanel({
-  appRuntime,
   configured,
   controller,
   draft,
   usage,
   usageError = null,
 }: {
-  /** 检出身份（`null` = 分发产物）：只决定开发期那一块画不画。 */
-  appRuntime: AppRuntime;
   configured: ReadonlyArray<ModeContract>;
   controller: ModeContractEditorController;
   draft: ModeContract;
   usage: ModeUsage | undefined;
-  /** 使用量读数失败（#6096）：非 null 时下面那行数字显示「读取失败」而非折算的 0。 */
+  /** 使用量读数失败：非 null 时下面那行数字显示「读取失败」而非折算的 0。 */
   usageError?: string | null;
 }) {
   const { nextReferenceImageId } = controller;
@@ -214,7 +206,7 @@ function ModeContractDraftPanel({
         </div>
       </div>
 
-      {/* 自动保存状态常驻在编辑卡顶部（#5943）：改完上面的输入口就能看到
+      {/* 自动保存状态常驻在编辑卡顶部：改完上面的输入口就能看到
           「正在保存 / 已保存 / 失败」，不必滚到长编辑器底部才确认落盘。 */}
       <div className="border-border-subtle bg-surface text-2xs z-base sticky top-0 -mx-5 flex flex-wrap items-center gap-2 border-b px-5 py-2">
         <span
@@ -349,9 +341,7 @@ function ModeContractDraftPanel({
 
         <ContractSection>
           <ContractHistoryControls controller={controller} />
-          {/* 交回代码库只在开发检出出现（ISSUE #5879）：正式包里没有源码可写，
-              这一块整块不画 —— 而不是画出来再报错。 */}
-          {appRuntime !== null && <ContractCodebasePanel controller={controller} />}
+          <ContractCodebasePanel controller={controller} />
         </ContractSection>
 
         <ContractSection>

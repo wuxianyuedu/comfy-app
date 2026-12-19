@@ -213,7 +213,7 @@ describe("模式契约编辑器：输出类别那一格已撤掉（ISSUE #4072�
   });
 });
 
-describe("分区结构与「交回代码库」（ISSUE #5879）", () => {
+describe("分区结构与「交回代码库」", () => {
   /* 开发检出 / 分发产物的两档：Provider 的初值是 `null`（= 分发产物），
    * 开发检出那一档由探活端点的应答原文写回 —— 这里直接把应答塞进去即可，
    * 与状态栏走的是同一条入口（`reportCheckout`）。 */
@@ -254,18 +254,20 @@ describe("分区结构与「交回代码库」（ISSUE #5879）", () => {
     }
   });
 
-  it("开发检出画「交回代码库」，分发产物不画", () => {
+  it("始终显示可直接操作的“保存到代码库”入口", () => {
     const dev = renderView({
       checkoutName: "comfy-app-t3",
       checkoutRoot: "/workspace",
       bootId: "dev-boot:1",
     });
     expect(screen.getByText("交回代码库")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "保存到代码库" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "复制基线文件全文" })).toBeTruthy();
     dev.unmount();
 
     renderView(null);
-    expect(screen.queryByText("交回代码库")).toBeNull();
+    expect(screen.getByText("交回代码库")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "保存到代码库" })).toBeTruthy();
   });
 });
 
