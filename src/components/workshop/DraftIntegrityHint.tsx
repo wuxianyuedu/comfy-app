@@ -51,7 +51,7 @@ function groupByElement(
   return [...lines.values()];
 }
 
-export function DraftIntegrityHint({ issues, onGoTo }: DraftIntegrityHintProps) {
+export const DraftIntegrityHint = ({ issues, onGoTo }: DraftIntegrityHintProps) => {
   const summary = describeDraftIssues(issues);
   if (summary === null || summary === "") {
     return null;
@@ -95,4 +95,4 @@ export function DraftIntegrityHint({ issues, onGoTo }: DraftIntegrityHintProps) 
       </ul>
     </div>
   );
-}
+};

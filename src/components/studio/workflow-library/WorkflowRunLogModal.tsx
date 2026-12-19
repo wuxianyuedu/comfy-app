@@ -45,14 +45,14 @@ export type WorkflowRunLogModalProps = {
  *`~/components/ui/dialog-width` 的文件头（ISSUE #720）。 */
 const RUN_LOG_WIDTH = modalWidth("w-5xl");
 
-export function WorkflowRunLogModal({
+export const WorkflowRunLogModal = ({
   workflowId,
   source,
   viewTaskId,
   onViewTaskIdChange,
   open,
   onClose,
-}: WorkflowRunLogModalProps) {
+}: WorkflowRunLogModalProps) => {
   const snapshot = useSyncExternalStoreShim();
   /* 「查看完整输出」弹窗：拉取 comfy-cli 未经截断的完整原文（JSON 折叠高亮）。 */
   const [rawOpen, setRawOpen] = useState(false);
@@ -310,7 +310,7 @@ export function WorkflowRunLogModal({
       />
     </Dialog>
   );
-}
+};
 
 /* useSyncExternalStore 的局部包装：让本文件保持单一 import 来源。 */
 function useSyncExternalStoreShim() {

@@ -17,7 +17,7 @@ import { ASSET_SIZE_PRESETS, type AssetSizeKey } from "./asset-categories";
 /** 档位顺序（显式列出，不走 Object.keys + 断言）。 */
 const SIZE_ORDER: Array<AssetSizeKey> = ["large", "standard", "small"];
 
-export function AssetSizeSlider({
+export const AssetSizeSlider = ({
   className,
   onChange,
   size,
@@ -25,7 +25,7 @@ export function AssetSizeSlider({
   className?: string;
   onChange: (size: AssetSizeKey) => void;
   size: AssetSizeKey;
-}) {
+}) => {
   const index = SIZE_ORDER.indexOf(size);
   const step = (direction: 1 | -1) => {
     const next = SIZE_ORDER[clamp(index + direction, 0, SIZE_ORDER.length - 1)];
@@ -90,4 +90,4 @@ export function AssetSizeSlider({
       </Button>
     </div>
   );
-}
+};

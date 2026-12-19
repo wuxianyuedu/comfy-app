@@ -15,10 +15,10 @@ const Inner = React.lazy(() =>
 );
 
 /** 与 `JsonViewer` 同参，只是把「拉模块」推迟到真的渲染它时。 */
-export function LazyJsonViewer(props: JsonViewerProps) {
+export const LazyJsonViewer = (props: JsonViewerProps) => {
   return (
     <React.Suspense fallback={<div className="text-ink-muted p-3 text-xs">展开中…</div>}>
       <Inner {...props} />
     </React.Suspense>
   );
-}
+};

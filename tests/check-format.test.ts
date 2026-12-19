@@ -219,7 +219,7 @@ describe("oxfmt 格式判据（硬闸）", () => {
 });
 
 describe("glob 白名单判定（纯函数，不跑 prettier）", () => {
-  // oxlint-disable-next-line typescript/no-require-imports
+  // oxlint-disable-next-line typescript/no-require-imports, typescript/no-var-requires -- 测试加载 CJS 判据模块
   const required: unknown = require("../scripts/gates/check-format.cjs");
   if (!isFormatModule(required)) {
     throw new Error("check-format.cjs 的导出面不对");

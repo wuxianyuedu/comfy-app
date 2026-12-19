@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * 角色预置生成器（ISSUE #5009）：用组合法批量产出描述详尽的二次元角色档案。
  *
@@ -507,7 +508,6 @@ function buildDescription(
     `背景：${background}。`,
   ].join("");
 }
-
 /**
  * 生成一批预置角色。
  *

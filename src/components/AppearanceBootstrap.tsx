@@ -11,7 +11,7 @@ import { applyAppearance, readAppearance, restoreUserFonts } from "~/lib/appeara
 import { hydrateSizePresetsFromServer } from "~/lib/media/size-preset-store";
 import { beginStaleRun } from "~/lib/stale-run";
 
-export function AppearanceBootstrap() {
+export const AppearanceBootstrap = () => {
   useEffect(() => {
     const guard = beginStaleRun();
     /* 先恢复用户拖入的自定义字体（把它们重新注册进 document.fonts），再应用已保存的
@@ -30,4 +30,4 @@ export function AppearanceBootstrap() {
     };
   }, []);
   return null;
-}
+};

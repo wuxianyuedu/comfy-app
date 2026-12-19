@@ -27,7 +27,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** 三块装饰层一起挂在真画布上（`ZoomIndicator` / `CanvasRulers` 自带定位）。 */
-function DecoratedCanvas({ sceneName }: { sceneName: CanvasSceneName }) {
+const DecoratedCanvas = ({ sceneName }: { sceneName: CanvasSceneName }) => {
   return (
     <StorybookFlowCanvas scene={canvasScene(sceneName)}>
       <CanvasGrid />
@@ -37,7 +37,7 @@ function DecoratedCanvas({ sceneName }: { sceneName: CanvasSceneName }) {
       </div>
     </StorybookFlowCanvas>
   );
-}
+};
 
 /** 常规缩放（zoom = 1）：细网格 + 主参考线 + 标尺与缩放条同档。 */
 export const AtDefaultZoom: Story = {

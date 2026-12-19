@@ -10,7 +10,7 @@ import { Hint } from "~/components/ui/hint";
  * 图标是 `Info`（ⓘ）而**不是问号**：这里给的是「这屏是什么」的说明，不是待答的问题；问号字形内部留白大，在小字档里只剩一个细圈、读不出意思（ISSUE #5694）。
  * 尺寸：图标比标题字号**大一档**（`size-4` = 16px，顶栏标题是 `text-sm` = 14px），色阶用 `text-ink-faint`（比最弱档强一档，仍不抢标题）；按钮收 `icon-xs`（24px）只为留住舒适的点击区。没有说明可放的宿主**不要渲染它**，由调用方判 `text === undefined`，不在这里造默认文案。
  */
-export function HeaderHelp({ text }: { text: ReactNode }) {
+export const HeaderHelp = ({ text }: { text: ReactNode }) => {
   return (
     <Hint label={text} side="bottom">
       <Button
@@ -24,4 +24,4 @@ export function HeaderHelp({ text }: { text: ReactNode }) {
       </Button>
     </Hint>
   );
-}
+};

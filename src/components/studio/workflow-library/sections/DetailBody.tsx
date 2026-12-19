@@ -30,13 +30,13 @@ const LazyWorkflowCanvasNodePreview = React.lazy(() =>
 /** 页签内容区的局部加载态：懒分块还在下载 / 现编译时，spinner 只占这一块
  *  面板，不冒泡到路由级边界（那里换来的整屏加载会把侧栏一起顶掉 —— 不允许）。
  *  导出给 `WorkflowLibraryDetailView` 的 IO 页签 Suspense 用：同一件事只写一份。 */
-export function TabContentLoading({ label }: { label: string }) {
+export const TabContentLoading = ({ label }: { label: string }) => {
   return (
     <div className="flex h-full min-h-40 items-center justify-center">
       <PageLoading label={label} />
     </div>
   );
-}
+};
 
 type DetailBodyProps = {
   /** **两个页签共用的当前模式**（详情层持有，见 `WorkflowLibraryDetailController`
@@ -63,7 +63,7 @@ type DetailBodyProps = {
   workflowIO: WorkflowIOMap | null;
 };
 
-export function DetailBody({
+export const DetailBody = ({
   workflow,
   tab,
   isLoading,
@@ -75,7 +75,7 @@ export function DetailBody({
   meta,
   onSeedModeChange,
   onPatchParamMap,
-}: DetailBodyProps) {
+}: DetailBodyProps) => {
   /* 懒加载的画布预览撞上「分块已被换掉」时，这一块自己给出路（见下方边界）。 */
   const chunkFallback = useLazyChunkFallback("画布预览");
   /* 换工作流 / 首次打开时详情查询尚未排空：此时表单拿不到 IO，预览会先渲染
@@ -211,4 +211,4 @@ export function DetailBody({
       )}
     </>
   );
-}
+};

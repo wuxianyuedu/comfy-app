@@ -47,7 +47,12 @@ type Props = {
   paramMap: Record<string, unknown> | null;
 };
 
-export function ReferenceLoaderBindingSection({ entries, mode, onPatchParamMap, paramMap }: Props) {
+export const ReferenceLoaderBindingSection = ({
+  entries,
+  mode,
+  onPatchParamMap,
+  paramMap,
+}: Props) => {
   const { presets, loading } = useReferenceLoaderPresets();
   const [presetModalOpen, setPresetModalOpen] = useState(false);
   const bindings = useMemo(() => referenceLoaderBindingsForMode(paramMap, mode), [paramMap, mode]);
@@ -172,4 +177,4 @@ export function ReferenceLoaderBindingSection({ entries, mode, onPatchParamMap, 
       />
     </div>
   );
-}
+};

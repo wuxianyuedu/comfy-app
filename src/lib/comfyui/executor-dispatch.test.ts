@@ -86,11 +86,11 @@ function isOpenWebSocket(v: unknown): v is WebSocket {
 }
 
 function openWsValue(): WebSocket {
-  const ws: unknown = { readyState: WebSocket.OPEN };
-  if (!isOpenWebSocket(ws)) {
+  const candidate: unknown = { readyState: WebSocket.OPEN };
+  if (!isOpenWebSocket(candidate)) {
     throw new Error("就绪门控夹具形状不符");
   }
-  return ws;
+  return candidate;
 }
 
 function openWs() {

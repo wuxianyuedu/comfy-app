@@ -29,7 +29,7 @@ const WIDTH_CLASS: Record<DocumentWidth, string> = {
  * 两类共用的外框：**只管几何**（吃满父级、自己不出滚动条），不管颜色。每层带 `min-h-0`：flex 子项默认 `min-height: auto` 不缩到内容以下，内容会被 `overflow-hidden` 裁掉（首页上下两半曾因此看不全）；显式后滚动层才能按 `flex-1` 收缩并真的出滚动条。
  * 各层是 `<div>` 而不是 `<main>`：外壳的 `SidebarInset` 才是这些屏唯一的 `<main>`（规范 06 §语义标签），再套一个会破坏地标导航。
  */
-function ViewFrame({
+const ViewFrame = ({
   kind,
   className,
   children,
@@ -37,7 +37,7 @@ function ViewFrame({
   children: ReactNode;
   className?: string;
   kind: "document" | "workspace";
-}) {
+}) => {
   return (
     <div
       className={cn("relative flex h-full min-h-0 w-full flex-col overflow-hidden", className)}
@@ -46,13 +46,13 @@ function ViewFrame({
       {children}
     </div>
   );
-}
+};
 
 /**
  * 文档型：整屏滚动 + 居中列（宽度由 `width` 档位给；`full` 不封顶，是工具型文档视图的例外，理由见文件头）。`className` 加在**居中列**上 —— 内边距 / 列间距是各视图的决定。
  * `backdrop` 挂在**外框**里、是滚动层的兄弟：铺底若塞进 `children` 就成了居中列的第一个子节点，位置语义会变。页眉页脚要固定应由视图自己在 `backdrop` 之外另起一层。
  */
-export function DocumentFrame({
+export const DocumentFrame = ({
   width = "wide",
   className,
   backdrop,
@@ -68,7 +68,7 @@ export function DocumentFrame({
   /** 滚动层的 ref —— 需要滚动锚（如分组滚动 spy）的视图挂在它上面。 */
   scrollRef?: Ref<HTMLDivElement>;
   width?: DocumentWidth;
-}) {
+}) => {
   return (
     <ViewFrame className="bg-canvas text-ink" kind="document">
       {backdrop}
@@ -84,22 +84,22 @@ export function DocumentFrame({
       </div>
     </ViewFrame>
   );
-}
+};
 
 /**
  * 工作区型：吃满父级，**不**产生页面级滚动条；内部怎么分栏、哪栏自己滚是视图的事。`overflow-hidden` 是判据的一部分 —— 否则会出现「整屏滚 + 画布也滚」（工坊屏原为此形）。
  * 背景**留给调用处**：三屏底色本就不同（成片 `bg-canvas`、工坊 `bg-bg`、工作流库靠外壳兜）。写死一颗等于偷改一屏的颜色，而 className 覆盖不可靠（合并器不保证认这两颗 token），所以这里干脆不写。
  */
-export function WorkspaceFrame({
+export const WorkspaceFrame = ({
   className,
   children,
 }: {
   children: ReactNode;
   className?: string;
-}) {
+}) => {
   return (
     <ViewFrame className={className} kind="workspace">
       {children}
     </ViewFrame>
   );
-}
+};

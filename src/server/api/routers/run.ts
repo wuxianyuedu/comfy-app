@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 // AI 自主执行 run 的控制端点（Phase 6 地基）。run = 挂统一项目上的「AI 跑到成片」协调态（生命周期 + 审批
 // 粒度 + 每镜 rev 快照），落 `production.run` 列、由这里**单独写**（工坊自动保存不碰 run）。两视图（画布 /
 // 工坊）都是操纵台：start/pause/resume/approve/cancel + status。status 用纯规划器算下一步动作；
@@ -99,7 +100,6 @@ async function applyControlMutation(
     : { kind: "idle" as const };
   return { action, run, wrote: outcome.wrote };
 }
-
 export const runRouter = createTRPCRouter({
   /** 当前 run + 下一步动作（两视图轮询/刷新读它）。 */
   status: authedProcedure

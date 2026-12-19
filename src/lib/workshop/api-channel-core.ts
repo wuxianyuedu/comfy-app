@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 // ── Workshop API channel: 配置存储 + 上游调用的**唯一实现** ─────────────
 // 本模块把「按配置调一个 OpenAI 兼容端点」的全部逻辑收在一处：配置读取 /
 // 归一化 / 掩码视图 / 生图 / 生视频 / 轮询。
@@ -445,7 +446,6 @@ export async function callVideoSubmit(
   }
   throw new Error("API 视频响应中未找到视频 URL 或任务 ID");
 }
-
 /** 轮询一次异步视频任务。
  *  `options.pollUrls`（#3590）给出时逐个候选试（远端模型有自己的任务查询形状，
  *  如 Agnes 系 /agnesapi?video_id=… 与 REST /videos/{id}），鉴权头用

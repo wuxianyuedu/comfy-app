@@ -75,14 +75,6 @@
  * §18.4 三选一：本模块是第三类（纯数据、零 Node 内建 import、零依赖），由 `.mjs` 配置在构建期
  * 静态 import，不带 `server-only`。
  */
-import { stock as noNonNullAssertion } from "./oxlint-full-ruleset-stock/no-non-null-assertion.mjs";
-import { stock as noConsole } from "./oxlint-full-ruleset-stock/no-console.mjs";
-import { stock as functionComponentDefinitionP1 } from "./oxlint-full-ruleset-stock/function-component-definition-p1.mjs";
-import { stock as functionComponentDefinitionP2 } from "./oxlint-full-ruleset-stock/function-component-definition-p2.mjs";
-import { stock as maxNestedCallbacks } from "./oxlint-full-ruleset-stock/max-nested-callbacks.mjs";
-import { stock as noVarRequires } from "./oxlint-full-ruleset-stock/no-var-requires.mjs";
-import { stock as maxLines } from "./oxlint-full-ruleset-stock/max-lines.mjs";
-import { stock as noShadow } from "./oxlint-full-ruleset-stock/no-shadow.mjs";
 
 /**
  * 35 条规则本体（判决面 `rules:`）：值照抄预设、severity 一律 error。
@@ -147,36 +139,11 @@ export const fullRulesetStockRules = {
 };
 
 /**
- * 把同一条规则按份切开的名单合回一份（键不重叠：切法是按路径排序后顺序切片）。
- *
- * @param {Record<string, number>[]} parts
- */
-function mergeStock(parts) {
-  /** @type {Record<string, number>} */
-  const merged = {};
-  for (const part of parts) {
-    Object.assign(merged, part);
-  }
-  return merged;
-}
-
-/**
  * 逐文件挂账名单（规则 → `{ 路径: 处数 }`）。挂账块只从这份清单派生，不在配置里抄第二份。
  *
  * @type {{ rule: string, files: Record<string, number> }[]}
  */
-export const fullRulesetStock = [
-  { rule: "typescript/no-non-null-assertion", files: noNonNullAssertion },
-  { rule: "no-console", files: noConsole },
-  {
-    rule: "react/function-component-definition",
-    files: mergeStock([functionComponentDefinitionP1, functionComponentDefinitionP2]),
-  },
-  { rule: "max-nested-callbacks", files: maxNestedCallbacks },
-  { rule: "typescript/no-var-requires", files: noVarRequires },
-  { rule: "max-lines", files: maxLines },
-  { rule: "no-shadow", files: noShadow },
-];
+export const fullRulesetStock = [];
 
 /**
  * 挂账名单里的逐字路径 → oxlint `overrides[].files` 的 glob 模式。
@@ -205,5 +172,63 @@ export function toGlobPattern(literalPath) {
  */
 export const fullRulesetStockOverrides = fullRulesetStock.map(({ rule, files }) => ({
   files: Object.keys(files).map(toGlobPattern),
+  rules: { [rule]: "off" },
+}));
+
+/**
+ * 规则的文件类例外（唯一出处）：按文件类说明规则在语义上不适用。
+ *
+ * 与上面的逐文件挂账不是一回事：挂账是存量豁免、清一份删一行；这里是
+ * 规则适用范围 —— 同一类新文件继续适用。模式统一以目录通配前缀开头，配置被
+ * 放到 `node_modules/.cache/` 等非仓库根位置时也能匹配到仓库内路径。
+ *
+ * @type {{ rule: string, files: string[], reason: string }[]}
+ */
+export const fullRulesetScopeExclusions = [
+  {
+    rule: "typescript/no-non-null-assertion",
+    files: ["**/tests/**", "**/e2e/**", "**/*.test.*", "**/*.spec.*", "**/__tests__/**"],
+    reason:
+      "测试夹具里查得元素后带 ! 访问是常见写法；生产代码的非空断言由 check-non-null-assertions 硬闸守，该闸本就豁免测试文件。",
+  },
+  {
+    rule: "max-nested-callbacks",
+    files: ["**/tests/**", "**/e2e/**", "**/*.test.*", "**/*.spec.*", "**/__tests__/**"],
+    reason: "测试的 describe / it / act 天然多层回调，属用例组织方式而非生产函数复杂度信号。",
+  },
+  {
+    rule: "typescript/no-var-requires",
+    files: ["**/*.cjs"],
+    reason: "CommonJS 脚本只能用 require，规则判的是 ESM 侧把模块加载写成 require 的形态。",
+  },
+  {
+    rule: "no-console",
+    files: [
+      "**/scripts/**",
+      "**/tools/**",
+      "**/e2e/**",
+      "**/tests/**",
+      "**/*.test.*",
+      "**/*.spec.*",
+      "**/__tests__/**",
+    ],
+    reason:
+      "命令行脚本与工具的 stdout 就是输出界面，测试需要替换 / 断言 console；客户端与启动期的日志口径由项目日志契约另管。",
+  },
+  {
+    rule: "max-lines",
+    files: ["**/tests/**", "**/e2e/**", "**/*.test.*", "**/*.spec.*", "**/__tests__/**"],
+    reason:
+      "测试套件按用例聚合在单文件是常见组织方式；生产文件的超限存量已逐文件写明行内禁用，新文件仍受 400 行约束。",
+  },
+];
+
+/**
+ * 判决面 `overrides[]` 的文件类例外块（由上面逐条派生，不抄第二份）。
+ *
+ * @type {{ files: string[], rules: Record<string, "off"> }[]}
+ */
+export const fullRulesetScopeOverrides = fullRulesetScopeExclusions.map(({ rule, files }) => ({
+  files,
   rules: { [rule]: "off" },
 }));

@@ -421,13 +421,13 @@ describe("callVideoPoll：候选地址模式（#3590）", () => {
  * 题目：call* 在 fetch 返回（或网络层失败）后回调 options.debug，读数里是
  * 「实际发出的请求」—— 端点 / 截断后的请求体 / 状态 / 响应摘要。 */
 describe("call* 的请求读数（options.debug，ISSUE #3791）", () => {
-  function jsonResponse(payload: unknown, _ok = true, status = 200): Response {
+  function jsonHttpResponse(payload: unknown, _ok = true, status = 200): Response {
     return new Response(JSON.stringify(payload), { status });
   }
 
   it("生图：成功后上报一条 image 读数（端点 / 请求体 / 状态 / 响应摘要）", async () => {
     const rows: Array<ApiCallDebugRow> = [];
-    stubFetch(() => jsonResponse({ url: "https://cdn/x.png" }));
+    stubFetch(() => jsonHttpResponse({ url: "https://cdn/x.png" }));
     const url = await callImageGeneration(
       { prompt: "p" },
       IMAGE,
@@ -451,7 +451,7 @@ describe("call* 的请求读数（options.debug，ISSUE #3791）", () => {
 
   it("请求体长字符串截断（data URL 之类的值不整段进读数）", async () => {
     const rows: Array<ApiCallDebugRow> = [];
-    stubFetch(() => jsonResponse({ url: "https://cdn/x.png" }));
+    stubFetch(() => jsonHttpResponse({ url: "https://cdn/x.png" }));
     /* 默认请求体不带 image 口（那是适配器映射的事）—— 截断用 bodyOverride 驱动。 */
     const longImage = `data:image/png;base64,${"A".repeat(2000)}`;
     await callImageGeneration(
@@ -497,7 +497,7 @@ describe("call* 的请求读数（options.debug，ISSUE #3791）", () => {
 
   it("视频提交：phase=video-submit；轮询：逐候选上报（首个 404 也有一条）", async () => {
     const submitRows: Array<ApiCallDebugRow> = [];
-    stubFetch(() => jsonResponse({ taskId: "t-9" }));
+    stubFetch(() => jsonHttpResponse({ taskId: "t-9" }));
     await callVideoSubmit({ prompt: "p" }, VIDEO, {
       targetOverride: { endpoint: "https://api.example.com/v1/videos", apiKey: "k1", model: "v1" },
       debug: (row) => submitRows.push(row),
@@ -506,7 +506,9 @@ describe("call* 的请求读数（options.debug，ISSUE #3791）", () => {
     expect(submitRows[0]?.ok).toBe(true);
 
     const pollRows: Array<ApiCallDebugRow> = [];
-    stubFetch((url) => (url.includes("agnes") ? jsonResponse({}) : jsonResponse({}, false, 404)));
+    stubFetch((url) =>
+      url.includes("agnes") ? jsonHttpResponse({}) : jsonHttpResponse({}, false, 404),
+    );
     const result = await callVideoPoll("t-9", VIDEO, {
       pollUrls: ["https://api.example.com/v1/videos/404", "https://agnes.example.com/poll"],
       targetOverride: { endpoint: "https://api.example.com/v1/videos", apiKey: "k1", model: "v1" },

@@ -53,7 +53,7 @@ export function buildResearchLibraryTarget(
   };
 }
 
-export function ResearchResultCard({
+export const ResearchResultCard = ({
   id,
   imageLabel,
   mediaActions,
@@ -74,7 +74,7 @@ export function ResearchResultCard({
   onRetry?: () => void;
   renderMedia?: (result: ResearchResultMeta) => ReactNode;
   result?: ResearchResultMeta;
-}) {
+}) => {
   const running = result?.status === "pending" || result?.status === "cancelling";
   return (
     <div className="border-border bg-subtle/40 flex min-w-0 flex-col gap-2 rounded-xl border p-3">
@@ -155,4 +155,4 @@ export function ResearchResultCard({
       )}
     </div>
   );
-}
+};

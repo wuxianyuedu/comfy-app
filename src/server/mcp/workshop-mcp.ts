@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 // ── Workshop MCP 服务端（工具定义，双 transport 共用）───────────
 // buildWorkshopMcpServer() 返回已注册全部工坊工具的 McpServer，stdio 与
 // HTTP(Streamable) 两种 transport 共用同一份工具定义；覆盖工坊全流程（会话 →
@@ -163,7 +164,6 @@ export function buildWorkshopMcpServer(): McpServer {
     { name: "comfy-workshop", version: APP_VERSION },
     { instructions: SERVER_INSTRUCTIONS },
   );
-
   const json = (value: unknown) => ({
     content: [
       {

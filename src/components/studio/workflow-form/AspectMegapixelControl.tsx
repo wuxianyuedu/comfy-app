@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /* 尺寸组合控件之一：宽高比 + 百万像素 (+ 倍数) 形态（ResolutionSelector 类节点）。这类节点不暴露
  * width/height，只有 aspect_ratio（COMBO 标签串，如 "16:9 (Widescreen)"）+ megapixels（FLOAT，1 ≈ 1M 总像素）
  * (+ 倍数)，故直写 widget；「分辨率」档按场景表换算成「百万像素 + 倍数」，缺 options 时回落 ASPECT_RATIO_LABEL_PRESETS。 */
@@ -123,7 +124,7 @@ function buildMultipleOptions(input: {
   return parsed.map((n) => ({ value: n, label: String(n) }));
 }
 
-export function AspectMegapixelControl({
+export const AspectMegapixelControl = ({
   group,
   values,
   setMany,
@@ -143,7 +144,7 @@ export function AspectMegapixelControl({
   setMany: (patch: Record<string, unknown>) => void;
   values: Record<string, unknown>;
   visibilityMode?: string | null;
-}) {
+}) => {
   const { aspect, megapixels, multiple } = group;
 
   const scene = sceneFromMode(mode);
@@ -470,4 +471,4 @@ export function AspectMegapixelControl({
       )}
     </div>
   );
-}
+};

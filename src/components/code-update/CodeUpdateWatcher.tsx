@@ -124,7 +124,7 @@ function dropHealPairFromCenter(now: number): void {
   }
 }
 
-export function CodeUpdateWatcher() {
+export const CodeUpdateWatcher = () => {
   const toast = useToast();
 
   useCodeUpdateWatch({
@@ -173,4 +173,4 @@ export function CodeUpdateWatcher() {
   }, [toast]);
 
   return null;
-}
+};

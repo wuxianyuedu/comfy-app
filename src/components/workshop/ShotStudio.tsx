@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 import React from "react";
 import { randomSeed } from "~/lib/comfyui/random-seed";
 import { isWantedOutput } from "~/lib/workshop/output-filter";
@@ -41,6 +42,7 @@ import { paramString } from "~/lib/workshop/param-coerce";
 import { ShotReviewDialog } from "~/components/agent-run/ShotReviewDialog";
 import { omitKey } from "~/lib/omit-key";
 import { ShotStudioToolbar } from "./ShotStudioToolbar";
+import { charactersById, findSceneById, findStyleBySlug } from "./shot-studio-helpers";
 
 type Props = {
   characters: Array<Character>;
@@ -67,7 +69,7 @@ type Props = {
 
 /** 无镜头的空态（#5952）：是什么 / 下一步 / 可点动作三段齐。
  *  从主函数切出（§12.13 函数长度闸）。 */
-function ShotStudioEmpty({ onPrevStage }: { onPrevStage: () => void }) {
+const ShotStudioEmpty = ({ onPrevStage }: { onPrevStage: () => void }) => {
   return (
     <EmptyState
       action={
@@ -82,7 +84,7 @@ function ShotStudioEmpty({ onPrevStage }: { onPrevStage: () => void }) {
       variant="page"
     />
   );
-}
+};
 
 /** 解析高级种子的输入框值：空 / 非数字 → 每次一个新的随机 seed（默认随机）；
  *  有限数字 → 用该固定 seed（pin 住以复现）。 */
@@ -120,10 +122,9 @@ function useAutoFillPrompts(
         if (shot.prompt.trim() || editedRef.current.has(shot.id)) {
           return shot;
         }
-        const scene = scenes.find((sc) => sc.id === shot.sceneId);
-        const characterIds = new Set(shot.characterIds);
-        const chars = characters.filter((c) => characterIds.has(c.id));
-        const style = styles.find((st) => st.slug === shot.skillSlug);
+        const scene = findSceneById(scenes, shot.sceneId);
+        const chars = charactersById(characters, shot.characterIds);
+        const style = findStyleBySlug(styles, shot.skillSlug);
         return {
           ...shot,
           prompt: buildShotPrompt(shot, scene, chars, style),
@@ -167,7 +168,7 @@ async function generateRemoteShot(input: {
   });
 }
 
-export function ShotStudio({
+export const ShotStudio = ({
   shots,
   scenes,
   characters,
@@ -181,7 +182,7 @@ export function ShotStudio({
   onCancelShot,
   onNextStage,
   onPrevStage,
-}: Props) {
+}: Props) => {
   /* 模型候选目录（#4834）：与测试模型页同一份读数；按选中模型分流本地 / 远端。 */
   const catalog = useModelCatalog("image", modelSelection.mode);
   const selectedCandidate = catalog.resolveCandidate(modelSelection.model);
@@ -437,7 +438,6 @@ export function ShotStudio({
       }),
     );
   }
-
   return (
     <div className="flex flex-col gap-4">
       <ShotStudioToolbar
@@ -562,4 +562,4 @@ export function ShotStudio({
       )}
     </div>
   );
-}
+};

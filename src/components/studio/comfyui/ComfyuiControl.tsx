@@ -7,7 +7,7 @@
 import { useComfyuiControl } from "./hooks/use-comfyui-control";
 import { ComfyuiControlView } from "./ComfyuiControlView";
 
-export function ComfyuiControl() {
+export const ComfyuiControl = () => {
   const c = useComfyuiControl();
   return <ComfyuiControlView c={c} />;
-}
+};

@@ -27,7 +27,7 @@ export function saveGroupStyle(workflowId: string | undefined, groupId: string, 
 }
 
 /** 切换当前填写范式的分段下拉。 */
-export function StyleSwitcher({
+export const StyleSwitcher = ({
   style,
   onChange,
   options,
@@ -38,7 +38,7 @@ export function StyleSwitcher({
   onChange: (s: GroupStyle) => void;
   options: Array<{ label: string; value: GroupStyle }>;
   style: GroupStyle;
-}) {
+}) => {
   return (
     <div className="flex items-center gap-2">
       <span className="text-ink-muted text-3xs shrink-0">录入方式</span>
@@ -59,13 +59,13 @@ export function StyleSwitcher({
       />
     </div>
   );
-}
+};
 
-export function Field({ label, children }: { children: React.ReactNode; label: string }) {
+export const Field = ({ label, children }: { children: React.ReactNode; label: string }) => {
   return (
     <div className="flex flex-col gap-1">
       <span className="text-ink-muted text-3xs">{label}</span>
       {children}
     </div>
   );
-}
+};

@@ -38,13 +38,199 @@ export type RuntimeLogBoxProps = {
   log: RuntimeLogController;
 };
 
-export function RuntimeLogBox({
+/**
+ * 日志框的行头（小窗口与全屏共用一份实现）。两个形态只差排布（紧凑一行 / 全屏 48px 行头）与标题
+ * 字号，控件集合一致：会话下拉 → 恢复自动滚动 → 时间显隐 → 刷新 → 调用方给的尾部按钮（全屏 / 退出全屏）。
+ */
+const LogToolbar = ({
+  variant,
+  title,
+  log,
+  follow,
+  onFollowChange,
+  showTime,
+  onShowTimeChange,
+  trailing,
+}: {
+  follow: boolean;
+  log: RuntimeLogController;
+  onFollowChange: (next: boolean) => void;
+  onShowTimeChange: (next: boolean) => void;
+  showTime: boolean;
+  title: string;
+  trailing: ReactNode;
+  variant: "inline" | "full";
+}) => {
+  const full = variant === "full";
+  return (
+    <div
+      className={
+        full
+          ? "border-border bg-card flex h-12 shrink-0 items-center justify-between gap-3 border-b px-4"
+          : "flex items-center justify-between gap-2 px-3 py-2"
+      }
+    >
+      <span
+        className={
+          full
+            ? "text-ink flex min-w-0 items-center gap-2 text-sm font-semibold"
+            : "text-ink/80 flex min-w-0 items-center gap-2 text-sm font-medium"
+        }
+      >
+        <Hint label={title}>
+          <span className="truncate">{title}</span>
+        </Hint>
+        {log.active && (
+          <span className="text-success-strong text-3xs inline-flex shrink-0 items-center gap-1.5 font-normal">
+            <StatusDot pulse sizeClass="size-1.5" state="up" />
+            跟随中
+          </span>
+        )}
+      </span>
+      <div className="flex shrink-0 items-center gap-2">
+        {/* 只有一次启动时不给下拉：一个选不出别的东西的下拉只是噪声。 */}
+        {log.sessions.length > 1 && (
+          <SelectMenu
+            aria-label="切换要查看的启动"
+            className="text-2xs max-w-55"
+            /* 文案用服务端给的 `title`：它已含「时刻 · 退出形态 · runId」
+             * （由端点的 `formatRunLabel` 拼好）。视图不再自己格式化一遍 ——
+             * 两边各拼一次必然有一边先漂（§12.12）。 */
+            labels={Object.fromEntries(log.sessions.map((s) => [s.id, s.title]))}
+            onChange={log.selectSession}
+            options={log.sessions.map((s) => s.id)}
+            value={log.sessionId ?? ""}
+          />
+        )}
+        {!follow && (
+          <Button
+            className="text-2xs rounded px-2 font-medium"
+            onClick={() => {
+              onFollowChange(true);
+            }}
+            size="xs"
+          >
+            恢复自动滚动
+          </Button>
+        )}
+        {/* 时间戳显隐：落盘原文带时刻，但盯日志正文时它是干扰。开关只改展示，
+            不改文件内容 / 滚动跟随（ISSUE #4631）。 */}
+        <Hint label={showTime ? "隐藏每行的时间戳" : "显示每行的时间戳"}>
+          <Button
+            aria-label={showTime ? "隐藏时间戳" : "显示时间戳"}
+            className="text-2xs gap-1 rounded px-2"
+            onClick={() => {
+              onShowTimeChange(!showTime);
+            }}
+            size="xs"
+            variant="outline"
+          >
+            <Clock3 aria-hidden data-icon="inline-start" size={16} />
+            {showTime ? "隐藏时间" : "显示时间"}
+          </Button>
+        </Hint>
+        <Button
+          className="text-ink-muted text-2xs rounded px-2"
+          onClick={() => {
+            void log.refresh();
+          }}
+          size="xs"
+          variant="outline"
+        >
+          刷新
+        </Button>
+        {trailing}
+      </div>
+    </div>
+  );
+};
+
+/** 日志正文（带滚动跟随；小窗口与全屏各挂一个实例）。贴底与「用户有没有接管滚动」的判据收在
+ * `ui/use-scroll-follow`（规范 16 §16.2.4.24）——收口前这里手写，另有三处各写一份、判据还不一样。
+ * 跟随态由父级持有并传下来：小窗口与全屏是**同一份**跟随态，两个实例不能各判各的。 */
+const LogBody = ({
+  log,
+  follow,
+  onFollowChange,
+  showTime,
+  emptyHint,
+  className,
+}: {
+  className: string;
+  emptyHint: ReactNode;
+  follow: boolean;
+  log: RuntimeLogController;
+  onFollowChange: (next: boolean) => void;
+  showTime: boolean;
+}) => {
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const scroller = useScrollFollow({
+    containerRef: scrollerRef,
+    watch: log.text,
+    following: follow,
+    onFollowingChange: onFollowChange,
+  });
+  /* 展示变换只动渲染片段：时间戳按开关剥离；流前缀（[out]/[err]）恒剥——
+      Python 的 INFO 也走 stderr，满屏 [err] 是噪声（ISSUE #4699）。
+      `watch` 仍用原文，故跟随判据不受影响。 */
+  const segments = useMemo(() => {
+    const withoutTime = showTime ? log.segments : stripLineTimestamps(log.segments);
+    return stripStreamPrefixes(withoutTime);
+  }, [log.segments, showTime]);
+
+  return (
+    <div
+      className={`bg-canvas-deep text-ink-field custom-scrollbar text-2xs overflow-y-auto font-mono leading-relaxed ${className}`}
+      onScroll={scroller.onScroll}
+      ref={scrollerRef}
+    >
+      {log.text ? (
+        <span className="break-all whitespace-pre-wrap">
+          <AnsiLogText segments={segments} />
+        </span>
+      ) : (
+        <span className="text-ink-soft">{emptyHint}</span>
+      )}
+    </div>
+  );
+};
+
+/**
+ * 截断 / 尾窗提示。「看不到更早的启动」与「这次启动只显示了一段」都必须有用户可见的出口
+ * （硬规则 4）：否则用户会以为日志本来就长这样，转头去猜为什么缺内容。
+ * 流前缀（[out]/[err]）的常驻说明已随上游 #4699 在展示层剥离前缀后撤掉。
+ */
+const LogHint = ({ log }: { log: RuntimeLogController }) => {
+  const parts: Array<string> = [];
+  if (log.truncated) {
+    parts.push("该次启动的输出过长，只显示最近一段。");
+  }
+  /* 列表被上限裁过：说清「还有更早的」而不是让用户以为「只启动过这些次」。
+   * 一次启动一份文件之后同一天可能攒几十份，这条提示比过去更常出现。 */
+  if (log.sessions.length < log.total) {
+    parts.push(`该服务一共启动过 ${log.total} 次，下拉只列最近 ${log.sessions.length} 次。`);
+  }
+  return (
+    <>
+      {/* 流前缀（[out]/[err]）已在展示层剥离（ISSUE #4699）：Python 的 INFO 也走
+          stderr，满屏 [err] 是噪声、且常被误读成「在报错」。落盘原文仍带标记，
+          导出 / 排查不受影响；崩溃行的 `[exit]` 保留（见 lifecycle-exit）。
+          （合并注：此前本检出加过 `hideStream` 按页隐藏该行 —— 上游 #4699 直接
+          剥离后该开关失去对象，随冲突解决一并移除。） */}
+      {parts.length > 0 ? (
+        <p className="text-ink-fainter text-2xs px-3 pb-2 leading-relaxed">{parts.join("")}</p>
+      ) : null}
+    </>
+  );
+};
+
+export const RuntimeLogBox = ({
   fileName,
   fill = false,
   log,
   emptyHint,
   className,
-}: RuntimeLogBoxProps) {
+}: RuntimeLogBoxProps) => {
   const [fullscreen, setFullscreen] = useState(false);
   /* 滚动跟随是纯视觉偏好，留在视图层（三个分区此前各持一份，现已合并）。 */
   const [follow, setFollow] = useState(true);
@@ -154,190 +340,4 @@ export function RuntimeLogBox({
       </FullScreenDialog>
     </>
   );
-}
-
-/**
- * 日志框的行头（小窗口与全屏共用一份实现）。两个形态只差排布（紧凑一行 / 全屏 48px 行头）与标题
- * 字号，控件集合一致：会话下拉 → 恢复自动滚动 → 时间显隐 → 刷新 → 调用方给的尾部按钮（全屏 / 退出全屏）。
- */
-function LogToolbar({
-  variant,
-  title,
-  log,
-  follow,
-  onFollowChange,
-  showTime,
-  onShowTimeChange,
-  trailing,
-}: {
-  follow: boolean;
-  log: RuntimeLogController;
-  onFollowChange: (next: boolean) => void;
-  onShowTimeChange: (next: boolean) => void;
-  showTime: boolean;
-  title: string;
-  trailing: ReactNode;
-  variant: "inline" | "full";
-}) {
-  const full = variant === "full";
-  return (
-    <div
-      className={
-        full
-          ? "border-border bg-card flex h-12 shrink-0 items-center justify-between gap-3 border-b px-4"
-          : "flex items-center justify-between gap-2 px-3 py-2"
-      }
-    >
-      <span
-        className={
-          full
-            ? "text-ink flex min-w-0 items-center gap-2 text-sm font-semibold"
-            : "text-ink/80 flex min-w-0 items-center gap-2 text-sm font-medium"
-        }
-      >
-        <Hint label={title}>
-          <span className="truncate">{title}</span>
-        </Hint>
-        {log.active && (
-          <span className="text-success-strong text-3xs inline-flex shrink-0 items-center gap-1.5 font-normal">
-            <StatusDot pulse sizeClass="size-1.5" state="up" />
-            跟随中
-          </span>
-        )}
-      </span>
-      <div className="flex shrink-0 items-center gap-2">
-        {/* 只有一次启动时不给下拉：一个选不出别的东西的下拉只是噪声。 */}
-        {log.sessions.length > 1 && (
-          <SelectMenu
-            aria-label="切换要查看的启动"
-            className="text-2xs max-w-55"
-            /* 文案用服务端给的 `title`：它已含「时刻 · 退出形态 · runId」
-             * （由端点的 `formatRunLabel` 拼好）。视图不再自己格式化一遍 ——
-             * 两边各拼一次必然有一边先漂（§12.12）。 */
-            labels={Object.fromEntries(log.sessions.map((s) => [s.id, s.title]))}
-            onChange={log.selectSession}
-            options={log.sessions.map((s) => s.id)}
-            value={log.sessionId ?? ""}
-          />
-        )}
-        {!follow && (
-          <Button
-            className="text-2xs rounded px-2 font-medium"
-            onClick={() => {
-              onFollowChange(true);
-            }}
-            size="xs"
-          >
-            恢复自动滚动
-          </Button>
-        )}
-        {/* 时间戳显隐：落盘原文带时刻，但盯日志正文时它是干扰。开关只改展示，
-            不改文件内容 / 滚动跟随（ISSUE #4631）。 */}
-        <Hint label={showTime ? "隐藏每行的时间戳" : "显示每行的时间戳"}>
-          <Button
-            aria-label={showTime ? "隐藏时间戳" : "显示时间戳"}
-            className="text-2xs gap-1 rounded px-2"
-            onClick={() => {
-              onShowTimeChange(!showTime);
-            }}
-            size="xs"
-            variant="outline"
-          >
-            <Clock3 aria-hidden data-icon="inline-start" size={16} />
-            {showTime ? "隐藏时间" : "显示时间"}
-          </Button>
-        </Hint>
-        <Button
-          className="text-ink-muted text-2xs rounded px-2"
-          onClick={() => {
-            void log.refresh();
-          }}
-          size="xs"
-          variant="outline"
-        >
-          刷新
-        </Button>
-        {trailing}
-      </div>
-    </div>
-  );
-}
-
-/** 日志正文（带滚动跟随；小窗口与全屏各挂一个实例）。贴底与「用户有没有接管滚动」的判据收在
- * `ui/use-scroll-follow`（规范 16 §16.2.4.24）——收口前这里手写，另有三处各写一份、判据还不一样。
- * 跟随态由父级持有并传下来：小窗口与全屏是**同一份**跟随态，两个实例不能各判各的。 */
-function LogBody({
-  log,
-  follow,
-  onFollowChange,
-  showTime,
-  emptyHint,
-  className,
-}: {
-  className: string;
-  emptyHint: ReactNode;
-  follow: boolean;
-  log: RuntimeLogController;
-  onFollowChange: (next: boolean) => void;
-  showTime: boolean;
-}) {
-  const scrollerRef = useRef<HTMLDivElement | null>(null);
-  const scroller = useScrollFollow({
-    containerRef: scrollerRef,
-    watch: log.text,
-    following: follow,
-    onFollowingChange: onFollowChange,
-  });
-  /* 展示变换只动渲染片段：时间戳按开关剥离；流前缀（[out]/[err]）恒剥——
-      Python 的 INFO 也走 stderr，满屏 [err] 是噪声（ISSUE #4699）。
-      `watch` 仍用原文，故跟随判据不受影响。 */
-  const segments = useMemo(() => {
-    const withoutTime = showTime ? log.segments : stripLineTimestamps(log.segments);
-    return stripStreamPrefixes(withoutTime);
-  }, [log.segments, showTime]);
-
-  return (
-    <div
-      className={`bg-canvas-deep text-ink-field custom-scrollbar text-2xs overflow-y-auto font-mono leading-relaxed ${className}`}
-      onScroll={scroller.onScroll}
-      ref={scrollerRef}
-    >
-      {log.text ? (
-        <span className="break-all whitespace-pre-wrap">
-          <AnsiLogText segments={segments} />
-        </span>
-      ) : (
-        <span className="text-ink-soft">{emptyHint}</span>
-      )}
-    </div>
-  );
-}
-
-/**
- * 截断 / 尾窗提示。「看不到更早的启动」与「这次启动只显示了一段」都必须有用户可见的出口
- * （硬规则 4）：否则用户会以为日志本来就长这样，转头去猜为什么缺内容。
- * 流前缀（[out]/[err]）的常驻说明已随上游 #4699 在展示层剥离前缀后撤掉。
- */
-function LogHint({ log }: { log: RuntimeLogController }) {
-  const parts: Array<string> = [];
-  if (log.truncated) {
-    parts.push("该次启动的输出过长，只显示最近一段。");
-  }
-  /* 列表被上限裁过：说清「还有更早的」而不是让用户以为「只启动过这些次」。
-   * 一次启动一份文件之后同一天可能攒几十份，这条提示比过去更常出现。 */
-  if (log.sessions.length < log.total) {
-    parts.push(`该服务一共启动过 ${log.total} 次，下拉只列最近 ${log.sessions.length} 次。`);
-  }
-  return (
-    <>
-      {/* 流前缀（[out]/[err]）已在展示层剥离（ISSUE #4699）：Python 的 INFO 也走
-          stderr，满屏 [err] 是噪声、且常被误读成「在报错」。落盘原文仍带标记，
-          导出 / 排查不受影响；崩溃行的 `[exit]` 保留（见 lifecycle-exit）。
-          （合并注：此前本检出加过 `hideStream` 按页隐藏该行 —— 上游 #4699 直接
-          剥离后该开关失去对象，随冲突解决一并移除。） */}
-      {parts.length > 0 ? (
-        <p className="text-ink-fainter text-2xs px-3 pb-2 leading-relaxed">{parts.join("")}</p>
-      ) : null}
-    </>
-  );
-}
+};

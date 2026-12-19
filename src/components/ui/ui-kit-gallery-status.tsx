@@ -58,7 +58,7 @@ const SAMPLE_ERRORS = [
   },
 ];
 
-export function StatusSection() {
+export const StatusSection = () => {
   return (
     <GallerySection
       id={CATEGORY_IDS.status}
@@ -165,4 +165,4 @@ export function StatusSection() {
       </GalleryGrid>
     </GallerySection>
   );
-}
+};

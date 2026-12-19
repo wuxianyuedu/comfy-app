@@ -237,6 +237,7 @@ export function useWorkshopGeneration({
           prev.map((item) => (item.id === shot.id ? { ...item, status: "failed" } : item)),
         );
         const message = errorMessage(error, "生成失败");
+        // oxlint-disable-next-line no-console -- 客户端日志口：console 由 LogProvider 拦截进应用日志面板（规范 07 §7.6）
         console.error(message);
         notify(message);
       } finally {

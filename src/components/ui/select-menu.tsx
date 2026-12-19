@@ -103,7 +103,7 @@ const POPOVER_AUTO_HEADROOM = 56; // 24px 内边距 + 圆点/箭头一行约 32p
 const POPOVER_PER_CHAR_PX = 8; // Inter 字体 text-xs 下每个字符约 8px
 const POPOVER_AUTO_MIN = 160;
 
-export function SelectMenu({
+export const SelectMenu = ({
   value,
   onChange,
   options,
@@ -123,7 +123,7 @@ export function SelectMenu({
   "aria-describedby": ariaDescribedby,
   "aria-invalid": ariaInvalid,
   title,
-}: SelectMenuProps) {
+}: SelectMenuProps) => {
   /* 分组给出时选项取各组并集（保持组内顺序）；否则用平铺的 options。 */
   const flatOptions = useMemo(
     () => (groups ? groups.flatMap((group) => group.options) : options),
@@ -243,4 +243,4 @@ export function SelectMenu({
       </SelectPrimitive.Portal>
     </SelectPrimitive.Root>
   );
-}
+};

@@ -100,7 +100,7 @@ describe("未声明的修饰键必须没按（否则单键会互相吞）", () =
 
 /* ── 注册 / 清理 / 过滤的行为层 ───────────────────────────── */
 
-function Probe({
+const Probe = ({
   onHit,
   enabled = true,
   filterInput = true,
@@ -111,10 +111,10 @@ function Probe({
   filterInput?: boolean;
   onHit: () => void;
   spec?: { key: string; mod?: boolean; shift?: boolean };
-}) {
+}) => {
   useHotkey(spec, onHit, { enabled, filterInput });
   return <input data-testid="field" />;
-}
+};
 
 describe("注册与清理", () => {
   it("命中时回调一次", () => {

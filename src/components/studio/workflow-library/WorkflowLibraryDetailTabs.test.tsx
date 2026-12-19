@@ -23,7 +23,7 @@ const ROOT = path.resolve(__dirname);
 const read = (file: string) => readFileSync(path.join(ROOT, file), "utf8");
 
 /** 视图里那段页签栏的最小复刻（配置与类名逐字取自 WorkflowLibraryDetailView）。 */
-function TabHarness({ onValueChange }: { onValueChange?: () => void }) {
+const TabHarness = ({ onValueChange }: { onValueChange?: () => void }) => {
   return (
     <Tabs
       className="min-h-0 flex-1 gap-0"
@@ -51,7 +51,7 @@ function TabHarness({ onValueChange }: { onValueChange?: () => void }) {
       ))}
     </Tabs>
   );
-}
+};
 
 describe("详情面板页签走 ui/tabs", () => {
   it("全部页签都渲染成 role=tab，标签沿用 DETAIL_TABS", () => {

@@ -29,7 +29,7 @@ import { useSettingsProviders } from "../hooks/use-settings-providers";
 import type { ReadySettingsPageController } from "../hooks/use-settings-page";
 import { useUsageTestDialogs } from "../hooks/use-usage-test-dialogs";
 
-export function LlmRemoteSection({ c }: { c: ReadySettingsPageController }) {
+export const LlmRemoteSection = ({ c }: { c: ReadySettingsPageController }) => {
   const p = useSettingsProviders();
   const d = useProviderModelDialogs(p);
   const usage = useUsageTestDialogs(c);
@@ -240,4 +240,4 @@ export function LlmRemoteSection({ c }: { c: ReadySettingsPageController }) {
       {usage.usageTest && <UsageTestDialog c={c} d={usage} usageTest={usage.usageTest} />}
     </>
   );
-}
+};

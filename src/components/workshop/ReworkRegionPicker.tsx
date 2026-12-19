@@ -32,7 +32,7 @@ function rectFrom(a: Point, b: Point): ReworkRegion {
   return { height, width, x, y };
 }
 
-export function ReworkRegionPicker({
+export const ReworkRegionPicker = ({
   src,
   alt,
   onCancel,
@@ -42,7 +42,7 @@ export function ReworkRegionPicker({
   onCancel: () => void;
   onConfirm: (region: ReworkRegion) => void;
   src: string;
-}) {
+}) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [start, setStart] = useState<Point | null>(null);
   const [region, setRegion] = useState<ReworkRegion | null>(null);
@@ -125,4 +125,4 @@ export function ReworkRegionPicker({
       </div>
     </div>
   );
-}
+};

@@ -30,7 +30,7 @@ import { SidebarTabSection } from "./components/SidebarTabSection";
 import { SizePresetSection } from "./components/SizePresetSection";
 import { UpdateCheckSection } from "./components/UpdateCheckSection";
 
-export function SettingsPageView({
+export const SettingsPageView = ({
   c,
   className = APP_VIEWPORT_HEIGHT_CLASS,
   title,
@@ -40,7 +40,7 @@ export function SettingsPageView({
   className?: string;
   /** 屏级可见标题；页签（或顶栏）已在说屏名时不传（ISSUE #1872，见外壳文档）。 */
   title?: string;
-}) {
+}) => {
   /* 分区正文：**每个分区一项，全都在**（外壳铺在同一根滚动条里）。分区组件的
    * props 全是 `c`（或 `c` + 弹窗状态），所以这里只是一张「分区 → 组件」的表。 */
   const sections = useMemo(
@@ -166,4 +166,4 @@ export function SettingsPageView({
       sectionTitleExtra={sectionTitleExtra}
     />
   );
-}
+};

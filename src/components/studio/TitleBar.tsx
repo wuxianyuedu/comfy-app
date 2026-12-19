@@ -22,7 +22,7 @@ import { useTitleBarDrag, useWindowMaximized, WindowControls } from "./WindowCon
  * 与整屏路由页自带的精简标题行（`WindowTitleBar`）共用同一份实现，
  * 「最大化 / 还原」图标跟着状态走这种细节不会在两处漂移（§12.12）。
  */
-export function TitleBar() {
+export const TitleBar = () => {
   /* 最大化状态与拖拽判据走 `./WindowControls` 的共享实现。 */
   const [maximized, setMaximized] = useWindowMaximized();
   const drag = useTitleBarDrag(setMaximized);
@@ -57,4 +57,4 @@ export function TitleBar() {
       <WindowControls maximized={maximized} onMaximizedChange={setMaximized} />
     </div>
   );
-}
+};

@@ -22,7 +22,7 @@ const REASON_LABELS: Record<JsonApplyIssue["reason"], string> = {
 /** JSON 输入框的稳定 id：点被忽略的键时据此聚焦并选中那段文本。 */
 const JSON_TEXTAREA_ID = "model-test-json";
 
-export function ModelTestJsonIssues({
+export const ModelTestJsonIssues = ({
   confirmLabel,
   issues,
   jsonText,
@@ -36,7 +36,7 @@ export function ModelTestJsonIssues({
   jsonText: string;
   onConfirm: () => void;
   onDismiss: () => void;
-}) {
+}) => {
   if (issues.length === 0) {
     return null;
   }
@@ -92,4 +92,4 @@ export function ModelTestJsonIssues({
       </div>
     </div>
   );
-}
+};

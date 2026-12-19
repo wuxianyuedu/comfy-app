@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * premerge-check.mjs — 「**合并前的固定动作**」的唯一入口（规范 §13.6.2；ISSUE #1611 拍板）。
  *

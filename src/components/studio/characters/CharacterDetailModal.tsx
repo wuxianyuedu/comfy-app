@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 /**
  * `CharacterDetailModal` — 角色详情弹窗（ISSUE #5009）：左侧立绘预览（含**全部**
@@ -66,7 +67,7 @@ function historyTime(createdAt: number): string {
   return `${formatDate(createdAt)} ${formatClock(createdAt)}`;
 }
 
-export function CharacterDetailModal({
+export const CharacterDetailModal = ({
   cancellingGeneration = false,
   character,
   deletingPortraits,
@@ -86,7 +87,7 @@ export function CharacterDetailModal({
   regenerating,
   scoring,
   selectedPortraitUrls,
-}: CharacterDetailModalProps) {
+}: CharacterDetailModalProps) => {
   const [portraitIndex, setPortraitIndex] = useState(0);
   /** 点历史条目时固定预览那张图；点候选缩略图时清空、回到候选预览。 */
   const [historyUrl, setHistoryUrl] = useState<string | null>(null);
@@ -459,4 +460,4 @@ export function CharacterDetailModal({
       </DialogContent>
     </Dialog>
   );
-}
+};

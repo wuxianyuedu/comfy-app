@@ -37,7 +37,88 @@ type PanelProps = {
   update: (patch: Partial<CanvasSettings>) => void;
 };
 
-export function CanvasSettingsPanel({ settings, update, reset, onClose }: PanelProps) {
+/* ── 小型的展示性行助手（模块私有：只有本面板在用） ── */
+
+const Section = ({
+  title,
+  subtitle,
+  children,
+}: {
+  children: ReactNode;
+  subtitle?: string;
+  title: string;
+}) => {
+  return (
+    <section className="mb-5 last:mb-0">
+      <header className="mb-2">
+        <h3 className="text-ink-soft text-2xs font-semibold tracking-wider uppercase">{title}</h3>
+        {subtitle !== undefined && subtitle !== "" && (
+          <p className="text-ink-muted text-2xs mt-0.5">{subtitle}</p>
+        )}
+      </header>
+      <div className="border-border-strong bg-subtle flex flex-col gap-2.5 rounded-lg border p-3">
+        {children}
+      </div>
+    </section>
+  );
+};
+
+const SliderRow = ({
+  label,
+  value,
+  min,
+  max,
+  step,
+  onChange,
+  format,
+  tooltip,
+}: {
+  format: (value: number) => string;
+  label: string;
+  max: number;
+  min: number;
+  onChange: (value: number) => void;
+  step: number;
+  tooltip?: string;
+  value: number;
+}) => {
+  return (
+    <FieldLabel className="block">
+      <div className="text-2xs mb-1 flex items-baseline justify-between gap-2">
+        <Hint label={tooltip}>
+          <span className="text-ink-soft">{label}</span>
+        </Hint>
+        <span className="text-ink-soft font-mono tabular-nums">{format(value)}</span>
+      </div>
+      <RangeSlider max={max} min={min} onChange={onChange} step={step} value={value} />
+    </FieldLabel>
+  );
+};
+
+const ToggleRow = ({
+  label,
+  value,
+  onChange,
+  tooltip,
+}: {
+  label: string;
+  onChange: (value: boolean) => void;
+  tooltip?: string;
+  value: boolean;
+}) => {
+  return (
+    <FieldLabel className="text-2xs flex cursor-pointer items-center justify-between gap-2">
+      <Hint label={tooltip}>
+        <span className="text-ink-soft">{label}</span>
+      </Hint>
+      {/* 与 ProjectCanvasSettings 的 ToggleRow 是同一件事（开关），此前各画
+ 一份 —— 现在都走 ui/switch（规范 16 §16.2.3）。 */}
+      <Switch checked={value} className="shrink-0" onCheckedChange={onChange} />
+    </FieldLabel>
+  );
+};
+
+export const CanvasSettingsPanel = ({ settings, update, reset, onClose }: PanelProps) => {
   /* 抽屉走 ui/sheet（规范 16 §16.2.3 P2）：Esc 关闭、点遮罩关闭、遮罩让出
  标题行与 ProjectSettingsDrawer 是同一件事，此前两边各写一份。 */
   return (
@@ -219,85 +300,4 @@ export function CanvasSettingsPanel({ settings, update, reset, onClose }: PanelP
       </SheetContent>
     </Sheet>
   );
-}
-
-/* ── 小型的展示性行助手（模块私有：只有本面板在用） ── */
-
-function Section({
-  title,
-  subtitle,
-  children,
-}: {
-  children: ReactNode;
-  subtitle?: string;
-  title: string;
-}) {
-  return (
-    <section className="mb-5 last:mb-0">
-      <header className="mb-2">
-        <h3 className="text-ink-soft text-2xs font-semibold tracking-wider uppercase">{title}</h3>
-        {subtitle !== undefined && subtitle !== "" && (
-          <p className="text-ink-muted text-2xs mt-0.5">{subtitle}</p>
-        )}
-      </header>
-      <div className="border-border-strong bg-subtle flex flex-col gap-2.5 rounded-lg border p-3">
-        {children}
-      </div>
-    </section>
-  );
-}
-
-function SliderRow({
-  label,
-  value,
-  min,
-  max,
-  step,
-  onChange,
-  format,
-  tooltip,
-}: {
-  format: (value: number) => string;
-  label: string;
-  max: number;
-  min: number;
-  onChange: (value: number) => void;
-  step: number;
-  tooltip?: string;
-  value: number;
-}) {
-  return (
-    <FieldLabel className="block">
-      <div className="text-2xs mb-1 flex items-baseline justify-between gap-2">
-        <Hint label={tooltip}>
-          <span className="text-ink-soft">{label}</span>
-        </Hint>
-        <span className="text-ink-soft font-mono tabular-nums">{format(value)}</span>
-      </div>
-      <RangeSlider max={max} min={min} onChange={onChange} step={step} value={value} />
-    </FieldLabel>
-  );
-}
-
-function ToggleRow({
-  label,
-  value,
-  onChange,
-  tooltip,
-}: {
-  label: string;
-  onChange: (value: boolean) => void;
-  tooltip?: string;
-  value: boolean;
-}) {
-  return (
-    <FieldLabel className="text-2xs flex cursor-pointer items-center justify-between gap-2">
-      <Hint label={tooltip}>
-        <span className="text-ink-soft">{label}</span>
-      </Hint>
-      {/* 与 ProjectCanvasSettings 的 ToggleRow 是同一件事（开关），此前各画
- 一份 —— 现在都走 ui/switch（规范 16 §16.2.3）。 */}
-      <Switch checked={value} className="shrink-0" onCheckedChange={onChange} />
-    </FieldLabel>
-  );
-}
+};

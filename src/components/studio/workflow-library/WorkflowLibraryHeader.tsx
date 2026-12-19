@@ -61,7 +61,7 @@ function isSortBy(value: string): value is SortBy {
   return Object.hasOwn(SORT_LABELS, value);
 }
 
-export function WorkflowLibraryHeader({
+export const WorkflowLibraryHeader = ({
   onToggleAnimePack,
   onToggleImport,
   sourceFilters,
@@ -78,7 +78,7 @@ export function WorkflowLibraryHeader({
   sortDir,
   onSortByChange,
   onSortDirToggle,
-}: WorkflowLibraryHeaderProps) {
+}: WorkflowLibraryHeaderProps) => {
   return (
     <div className="border-border-subtle flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-5 py-2.5">
       {/* 屏名退到 `sr-only`，视觉上不再占这一行（ISSUE #1847 / #1693）：
@@ -152,4 +152,4 @@ export function WorkflowLibraryHeader({
       </div>
     </div>
   );
-}
+};

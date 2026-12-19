@@ -68,7 +68,7 @@ export type SelectChipProps = OmitOwnProps<
  * 一枚可选的 chip。`selected` 决定选中态并同时落到 `aria-checked` 上 —— 视觉与可访问性由同一个入参
  * 驱动，调用处不可能只改一半。一排由调用处包在 `role="radiogroup"` 里并给整组 `aria-label`。
  */
-export function SelectChip(rawProps: SelectChipProps) {
+export const SelectChip = (rawProps: SelectChipProps) => {
   /* 私有键与剩余字段按**同一份** `OWN_PROPS` 剥（§16.2.4.61）：
    * 表只写一遍，类型侧由 `OmitOwnProps` 吃它、运行时由 `splitDomProps` 吃它 ——
    * 两侧不可能漂移。`own` 里拿到的 `shape` / `selected` 未必有值（调用处没传就
@@ -89,6 +89,6 @@ export function SelectChip(rawProps: SelectChipProps) {
       variant="ghost"
     />
   );
-}
+};
 
 export { selectChipVariants };

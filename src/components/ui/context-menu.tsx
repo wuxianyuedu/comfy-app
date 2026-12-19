@@ -8,15 +8,15 @@ import { cn } from "~/lib/utils";
 import { useOverlayBoundary } from "~/components/ui/use-overlay-boundary";
 import { ChevronRightIcon, CheckIcon } from "lucide-react";
 
-function ContextMenu({ ...props }: ContextMenuPrimitive.Root.Props) {
+const ContextMenu = ({ ...props }: ContextMenuPrimitive.Root.Props) => {
   return <ContextMenuPrimitive.Root data-slot="context-menu" {...props} />;
-}
+};
 
-function ContextMenuPortal({ ...props }: ContextMenuPrimitive.Portal.Props) {
+const ContextMenuPortal = ({ ...props }: ContextMenuPrimitive.Portal.Props) => {
   return <ContextMenuPrimitive.Portal data-slot="context-menu-portal" {...props} />;
-}
+};
 
-function ContextMenuTrigger({ className, ...props }: ContextMenuPrimitive.Trigger.Props) {
+const ContextMenuTrigger = ({ className, ...props }: ContextMenuPrimitive.Trigger.Props) => {
   return (
     <ContextMenuPrimitive.Trigger
       className={cn("select-none", className)}
@@ -24,9 +24,9 @@ function ContextMenuTrigger({ className, ...props }: ContextMenuPrimitive.Trigge
       {...props}
     />
   );
-}
+};
 
-function ContextMenuContent({
+const ContextMenuContent = ({
   className,
   align = "start",
   alignOffset = 4,
@@ -34,7 +34,7 @@ function ContextMenuContent({
   sideOffset = 0,
   ...props
 }: ContextMenuPrimitive.Popup.Props &
-  Pick<ContextMenuPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">) {
+  Pick<ContextMenuPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">) => {
   /* 浮层可用区域：视口减去应用级标题行（壳态）—— 见 `useOverlayBoundary`。 */
   const boundary = useOverlayBoundary();
   return (
@@ -58,19 +58,19 @@ function ContextMenuContent({
       </ContextMenuPrimitive.Positioner>
     </ContextMenuPrimitive.Portal>
   );
-}
+};
 
-function ContextMenuGroup({ ...props }: ContextMenuPrimitive.Group.Props) {
+const ContextMenuGroup = ({ ...props }: ContextMenuPrimitive.Group.Props) => {
   return <ContextMenuPrimitive.Group data-slot="context-menu-group" {...props} />;
-}
+};
 
-function ContextMenuLabel({
+const ContextMenuLabel = ({
   className,
   inset,
   ...props
 }: ContextMenuPrimitive.GroupLabel.Props & {
   inset?: boolean;
-}) {
+}) => {
   return (
     <ContextMenuPrimitive.GroupLabel
       className={cn("text-ink-muted px-1.5 py-1 text-xs font-medium data-inset:pl-7", className)}
@@ -79,9 +79,9 @@ function ContextMenuLabel({
       {...props}
     />
   );
-}
+};
 
-function ContextMenuItem({
+const ContextMenuItem = ({
   className,
   inset,
   variant = "default",
@@ -89,7 +89,7 @@ function ContextMenuItem({
 }: ContextMenuPrimitive.Item.Props & {
   inset?: boolean;
   variant?: "default" | "destructive";
-}) {
+}) => {
   return (
     <ContextMenuPrimitive.Item
       className={cn(
@@ -102,20 +102,20 @@ function ContextMenuItem({
       {...props}
     />
   );
-}
+};
 
-function ContextMenuSub({ ...props }: ContextMenuPrimitive.SubmenuRoot.Props) {
+const ContextMenuSub = ({ ...props }: ContextMenuPrimitive.SubmenuRoot.Props) => {
   return <ContextMenuPrimitive.SubmenuRoot data-slot="context-menu-sub" {...props} />;
-}
+};
 
-function ContextMenuSubTrigger({
+const ContextMenuSubTrigger = ({
   className,
   inset,
   children,
   ...props
 }: ContextMenuPrimitive.SubmenuTrigger.Props & {
   inset?: boolean;
-}) {
+}) => {
   return (
     <ContextMenuPrimitive.SubmenuTrigger
       className={cn(
@@ -130,9 +130,9 @@ function ContextMenuSubTrigger({
       <ChevronRightIcon className="ml-auto" />
     </ContextMenuPrimitive.SubmenuTrigger>
   );
-}
+};
 
-function ContextMenuSubContent({ ...props }: React.ComponentProps<typeof ContextMenuContent>) {
+const ContextMenuSubContent = ({ ...props }: React.ComponentProps<typeof ContextMenuContent>) => {
   return (
     <ContextMenuContent
       className="shadow-lg"
@@ -141,9 +141,9 @@ function ContextMenuSubContent({ ...props }: React.ComponentProps<typeof Context
       {...props}
     />
   );
-}
+};
 
-function ContextMenuCheckboxItem({
+const ContextMenuCheckboxItem = ({
   className,
   children,
   checked,
@@ -151,7 +151,7 @@ function ContextMenuCheckboxItem({
   ...props
 }: ContextMenuPrimitive.CheckboxItem.Props & {
   inset?: boolean;
-}) {
+}) => {
   return (
     <ContextMenuPrimitive.CheckboxItem
       checked={checked}
@@ -171,20 +171,20 @@ function ContextMenuCheckboxItem({
       {children}
     </ContextMenuPrimitive.CheckboxItem>
   );
-}
+};
 
-function ContextMenuRadioGroup({ ...props }: ContextMenuPrimitive.RadioGroup.Props) {
+const ContextMenuRadioGroup = ({ ...props }: ContextMenuPrimitive.RadioGroup.Props) => {
   return <ContextMenuPrimitive.RadioGroup data-slot="context-menu-radio-group" {...props} />;
-}
+};
 
-function ContextMenuRadioItem({
+const ContextMenuRadioItem = ({
   className,
   children,
   inset,
   ...props
 }: ContextMenuPrimitive.RadioItem.Props & {
   inset?: boolean;
-}) {
+}) => {
   return (
     <ContextMenuPrimitive.RadioItem
       className={cn(
@@ -203,9 +203,9 @@ function ContextMenuRadioItem({
       {children}
     </ContextMenuPrimitive.RadioItem>
   );
-}
+};
 
-function ContextMenuSeparator({ className, ...props }: ContextMenuPrimitive.Separator.Props) {
+const ContextMenuSeparator = ({ className, ...props }: ContextMenuPrimitive.Separator.Props) => {
   return (
     <ContextMenuPrimitive.Separator
       className={cn("bg-border -mx-1 my-1 h-px", className)}
@@ -213,9 +213,9 @@ function ContextMenuSeparator({ className, ...props }: ContextMenuPrimitive.Sepa
       {...props}
     />
   );
-}
+};
 
-function ContextMenuShortcut({ className, ...props }: React.ComponentProps<"span">) {
+const ContextMenuShortcut = ({ className, ...props }: React.ComponentProps<"span">) => {
   return (
     <span
       className={cn(
@@ -226,7 +226,7 @@ function ContextMenuShortcut({ className, ...props }: React.ComponentProps<"span
       {...props}
     />
   );
-}
+};
 
 export {
   ContextMenu,

@@ -47,13 +47,13 @@ const PROJECT_TYPES: Array<ProjectType> = [
 
 /** 剧本工具：输入灵感/梗概 → 产出完整剧本 markdown，直接写入剧本内容。
  * 拆解与场景维护属于后续阶段（角色卡 / 场景分镜），这里只负责产出与修改剧本。 */
-export function ScriptGenerator({
+export const ScriptGenerator = ({
   hasScript,
   meta,
   onMetaChange,
   onRevealScript,
   onScriptChange,
-}: Props) {
+}: Props) => {
   const [idea, setIdea] = React.useState("");
   /* 忙碌位走唯一出口（规范 16 §16.2.4.71）。 */
   const ai = useBusyAction();
@@ -308,4 +308,4 @@ export function ScriptGenerator({
       />
     </div>
   );
-}
+};

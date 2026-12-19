@@ -5,7 +5,7 @@
  * 真删要用 `-D`，而 `-D` 没有护栏 —— 删错只能靠 reflog；远端那半还要 `push --delete` +
  * `ls-remote` 回读。本仓已有两条现成判据，这里只把它们接上执行面：
  *   · 「落地没落地」只认 PR 的 `is_merged`（`ship-branches.mjs` 的 `branchLandingRows`）；
- *   · 「删 + 两边回读 + 拒删归因」直接复用 `ship-platform.mjs` 的 `cleanBranch`，不写第二套。
+ *   · 「删 + 两边回读 + 拒删归因」直接复用 `ship-platform.mjs` 的 `cleanupBranch`，不写第二套。
  *
  * 用法：`pnpm ship:branch-clean <分支名> [--yes]`
  *   - 不带 `--yes` 只念判定与计划，一次也不删（与 `--reap` 默认只念读数同一纪律）；
@@ -20,7 +20,7 @@ import { pathToFileURL } from "node:url";
 import { branchLandingRows, fetchPullsForBranches, readLocalRefs } from "../ship/ship-branches.mjs";
 import { CODE, parseSlug } from "../ship/ship-core.mjs";
 import { makeRunner } from "../ship/ship-exec.mjs";
-import { cleanBranch } from "../ship/ship-platform.mjs";
+import { cleanupBranch } from "../ship/ship-platform.mjs";
 import { pullLifecycleNote, pullLifecycleOf } from "../ship/ship-pull-lifecycle.mjs";
 
 /**
@@ -128,7 +128,7 @@ export function runBranchClean({ run, log, slug, remote = "origin", name, confir
     }
     log(`[branch-clean] 已切到恢复线 ${String(target.sha).slice(0, 8)}，接着删 ${targetName}。`);
   }
-  return cleanBranch({
+  return cleanupBranch({
     run,
     log,
     remote,

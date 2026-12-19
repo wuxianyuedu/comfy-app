@@ -39,7 +39,7 @@ const MANY_BAD_SHOTS = {
   })),
 };
 
-function HintSample({ draft }: { draft: Parameters<typeof auditDraftElements>[0] }) {
+const HintSample = ({ draft }: { draft: Parameters<typeof auditDraftElements>[0] }) => {
   const issues = auditDraftElements(draft);
   return (
     <div className="w-2xl">
@@ -49,7 +49,7 @@ function HintSample({ draft }: { draft: Parameters<typeof auditDraftElements>[0]
       </p>
     </div>
   );
-}
+};
 
 const meta = {
   title: "Workshop/DraftIntegrityHint",

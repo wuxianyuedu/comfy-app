@@ -34,7 +34,7 @@ function isArtifactHintModule(v: unknown): v is {
 
 // 判据脚本是 CJS（与 scripts/check-*.cjs 同族，`@ts-nocheck` 后经 require 进来是 any），
 // 按仓库惯例给 mod 显式标注返回形状 —— 标注靠上面的类型守卫逐个导出核对，不靠断言。
-// oxlint-disable-next-line typescript/no-require-imports
+// oxlint-disable-next-line typescript/no-require-imports, typescript/no-var-requires -- 测试加载 CJS 判据模块
 const required: unknown = require("../scripts/gates/check-tsc-artifact-hint.cjs");
 
 if (!isArtifactHintModule(required)) {

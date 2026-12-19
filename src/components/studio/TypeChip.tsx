@@ -7,7 +7,7 @@ import { cn } from "~/lib/utils";
  * `rounded-[3px]` 留在这里是刻意的：3px 不在圆角七档上（`rounded-xs` 是 2px、`rounded-sm` 是 8px），又不该变成公共档位 —— 它是这枚 chip 的形状细节，形状收在一处、调用点不再各写各的。
  * `fontFamily: var(--font-sans)` 也收在这里：十处原来每处手写同一行内样式（画布节点里父级带等宽字体，chip 要显式回到 sans），它是形状的一部分；调用点再传 `style` 排后面仍可覆盖。
  */
-export function TypeChip({
+export const TypeChip = ({
   size = "sm",
   tone = "neutral",
   className,
@@ -25,7 +25,7 @@ export function TypeChip({
   style?: CSSProperties;
   /** `none` = 不加任何颜色类，颜色全部由 `style` 决定。 */
   tone?: "neutral" | "none";
-}) {
+}) => {
   return (
     <span
       className={cn(
@@ -43,4 +43,4 @@ export function TypeChip({
       {children}
     </span>
   );
-}
+};

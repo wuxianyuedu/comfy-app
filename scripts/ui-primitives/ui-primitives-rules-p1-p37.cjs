@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // @ts-nocheck -- UI 基元判据的规则表分片：P1 ~ P37（四种基本元素 / 浏览器能力地基 / 结构件 / 挂钩与生命周期 / lib 固化小工具）
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * `ui-primitives-rules.cjs` 的规则表分片（ISSUE #1811）。
  *

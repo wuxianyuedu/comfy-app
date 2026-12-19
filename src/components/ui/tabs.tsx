@@ -5,7 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "~/lib/utils";
 
-function Tabs({ className, orientation = "horizontal", ...props }: TabsPrimitive.Root.Props) {
+const Tabs = ({ className, orientation = "horizontal", ...props }: TabsPrimitive.Root.Props) => {
   return (
     <TabsPrimitive.Root
       className={cn("group/tabs flex gap-2 data-horizontal:flex-col", className)}
@@ -14,7 +14,7 @@ function Tabs({ className, orientation = "horizontal", ...props }: TabsPrimitive
       {...props}
     />
   );
-}
+};
 
 const tabsListVariants = cva(
   "group/tabs-list inline-flex w-fit items-center justify-center rounded-lg p-0.75 text-ink-muted group-data-horizontal/tabs:h-8 group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col data-[variant=line]:rounded-none",
@@ -31,11 +31,11 @@ const tabsListVariants = cva(
   },
 );
 
-function TabsList({
+const TabsList = ({
   className,
   variant = "default",
   ...props
-}: TabsPrimitive.List.Props & VariantProps<typeof tabsListVariants>) {
+}: TabsPrimitive.List.Props & VariantProps<typeof tabsListVariants>) => {
   return (
     <TabsPrimitive.List
       className={cn(tabsListVariants({ variant }), className)}
@@ -44,9 +44,9 @@ function TabsList({
       {...props}
     />
   );
-}
+};
 
-function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
+const TabsTrigger = ({ className, ...props }: TabsPrimitive.Tab.Props) => {
   return (
     <TabsPrimitive.Tab
       className={cn(
@@ -60,9 +60,9 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
       {...props}
     />
   );
-}
+};
 
-function TabsContent({ className, ...props }: TabsPrimitive.Panel.Props) {
+const TabsContent = ({ className, ...props }: TabsPrimitive.Panel.Props) => {
   return (
     <TabsPrimitive.Panel
       className={cn("flex-1 text-sm outline-none", className)}
@@ -70,6 +70,6 @@ function TabsContent({ className, ...props }: TabsPrimitive.Panel.Props) {
       {...props}
     />
   );
-}
+};
 
 export { Tabs, TabsList, TabsTrigger, TabsContent, tabsListVariants };

@@ -27,13 +27,13 @@ type HistoryFrame = {
 
 const MAX_HISTORY = 50;
 
-export function ScriptMarkdownEditor({
+export const ScriptMarkdownEditor = ({
   title = "编辑剧本",
   value,
   onChange,
   onSave,
   onCancel,
-}: ScriptMarkdownEditorProps) {
+}: ScriptMarkdownEditorProps) => {
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
   const [showPreview, setShowPreview] = React.useState(false);
   const [history, setHistory] = React.useState<Array<HistoryFrame>>([
@@ -387,4 +387,4 @@ export function ScriptMarkdownEditor({
       </footer>
     </FullScreenLayer>
   );
-}
+};

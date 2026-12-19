@@ -31,7 +31,7 @@ import {
 
 import { DataLocationBadge } from "./DataLocationBadge";
 
-export function DataLocationOverview({ format }: { format?: DataLocationRunFormat }) {
+export const DataLocationOverview = ({ format }: { format?: DataLocationRunFormat }) => {
   const groups = listDataLocationGroups(format);
   return (
     <div className="flex flex-col gap-5">
@@ -56,4 +56,4 @@ export function DataLocationOverview({ format }: { format?: DataLocationRunForma
       ))}
     </div>
   );
-}
+};

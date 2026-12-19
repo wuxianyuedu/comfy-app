@@ -23,6 +23,14 @@ const NODE_TITLE_ANCHOR: Record<string, number> = {
   wfSubgraph: NODE_TITLE_H,
 };
 
+/** 取节点绑定的角色名：跳过 mode: 前缀的按模式连线表（其值不是节点 id）。 */
+function assignedRoleOf(paramMap: Record<string, unknown>, nodeId: unknown): string | null {
+  const match = Object.entries(paramMap).find(
+    ([key, value]) => value === nodeId && !key.startsWith(MODE_KEY_PREFIX),
+  );
+  return match?.[0] ?? null;
+}
+
 export type WorkflowPersistenceArgs = {
   detail: WorkflowDetail | null;
   fitToContent: () => void;
@@ -155,10 +163,7 @@ export function useWorkflowPersistence({
         ...node,
         data: {
           ...node.data,
-          assignedRole:
-            Object.entries(paramMap).find(
-              ([key, value]) => value === node.data.nodeId && !key.startsWith(MODE_KEY_PREFIX),
-            )?.[0] ?? null,
+          assignedRole: assignedRoleOf(paramMap, node.data.nodeId),
         },
       })),
     );
@@ -206,6 +211,7 @@ export function useWorkflowPersistence({
    *  draggable:false），分支永不触发。写盘 fire-and-forget，**不得**触发 detail 重拉否则画布闪一下；锚点换算见下方。 */
   const reportPositionSaveFailure = useCallback(
     (err: unknown) => {
+      // oxlint-disable-next-line no-console -- 客户端日志口：console 由 LogProvider 拦截进应用日志面板（规范 07 §7.6）
       console.error("[workflow-persistence] failed to persist node position", err);
       /* 失败路径的文案统一走 `errorMessage`（`~/lib/async-action` 的口径）——
        * 收口前这里是自己拼的 `err instanceof Error ? err.message : "请重试"`，

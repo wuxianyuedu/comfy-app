@@ -76,7 +76,7 @@ describe("状态行视图：都接上了这套判据", () => {
    * 「这里此前是第二个 `<button>` 实现」这类**说明**当成实现（判据自身的
    * 注释剥离教训见 check-ui-primitives.cjs 的 stripComments）。 */
   const primitivesSrc = readFileSync(path.resolve(__dirname, "service-status-row.tsx"), "utf8");
-  const primitivesBody = primitivesSrc.split("export function StatusButton(")[1] ?? "";
+  const primitivesBody = primitivesSrc.split("export const StatusButton = (")[1] ?? "";
 
   it("StatusButton 走 statusButtonClass，且底子是 ui/button 基元", () => {
     /* 排布契约（不许换行 / 不许被压扁）只有 statusButtonClass 一个来源 ——

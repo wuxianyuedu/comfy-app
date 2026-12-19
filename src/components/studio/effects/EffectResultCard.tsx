@@ -11,7 +11,7 @@ import { EFFECT_SEQUENCE_DEFAULTS } from "./effect-sequence";
 import type { EffectPreset } from "./effect-preset-model";
 import { SpriteSheetPreview } from "./SpriteSheetPreview";
 
-export function EffectResultCard({
+export const EffectResultCard = ({
   id,
   onAddToLibrary,
   onCancel,
@@ -25,7 +25,7 @@ export function EffectResultCard({
   onRetry?: () => void;
   preset: EffectPreset;
   result?: ResearchResult;
-}) {
+}) => {
   return (
     <ResearchResultCard
       id={id}
@@ -45,4 +45,4 @@ export function EffectResultCard({
       result={result}
     />
   );
-}
+};

@@ -14,16 +14,16 @@ const fieldValues: Array<unknown> = [];
 const itemValues: Array<unknown> = [];
 let bump: () => void = vi.fn();
 
-function FieldProbe() {
+const FieldProbe = () => {
   fieldValues.push(useContext(FormFieldContext));
   return <span data-testid="field-probe">字段</span>;
-}
-function ItemProbe() {
+};
+const ItemProbe = () => {
   itemValues.push(useContext(FormItemContext));
   return <span data-testid="item-probe">项</span>;
-}
+};
 
-function Wrapper() {
+const Wrapper = () => {
   const [, setTick] = useState(0);
   // oxlint-disable-next-line react/globals -- 测试探针：把渲染期拿到的 controller / setter 挂到模块作用域，供用例在 act() 外调动作；这里没有生产渲染（React Compiler 不参与），生产代码同类写法应改用 ref
   bump = () => {
@@ -44,7 +44,7 @@ function Wrapper() {
       />
     </Form>
   );
-}
+};
 
 describe("form-rhf 的 Context value", () => {
   it("FormField / FormItem 重渲不改变 value 引用", () => {

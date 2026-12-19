@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 // ── Workshop API channel: Next 侧入口（配置存储 + 上游调用）──────────────
 // 把每通道（图片 / 视频）的端点配置持久化成一份本地 JSON 文件
 //（与 app-settings 同一套路：不动数据库、被 git 忽略、有环境变量兜底）。
@@ -453,7 +454,6 @@ function bodyFromVideoAdapter(
   }
   return body;
 }
-
 /** 视频侧的上游解析（镜像生图 resolveTarget，只多产出适配器行）。 */
 async function resolveVideoTarget(
   req: ApiVideoSubmitRequest,

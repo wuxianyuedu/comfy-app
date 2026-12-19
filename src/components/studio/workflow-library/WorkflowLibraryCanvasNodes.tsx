@@ -45,7 +45,7 @@ function useOutputsNodeContent(): LibraryNodeContent["outputs"] | null {
  *  每张卡片的输出端口行挂一颗 **source** handle —— 拖它即「把这个对外参数连到
  *  宿主卡片的某一行」。handle id 取端口的 handle id（库里按端口名给圆点定位，
  *  一个候选一颗点），闸门据此反查契约条目。 */
-export const LibraryParamsNode = memo(function LibraryParamsNode(_props: NodeProps) {
+export const LibraryParamsNode = memo((_props: NodeProps) => {
   const content = useParamsNodeContent();
   if (!content) {
     return null;
@@ -95,10 +95,11 @@ export const LibraryParamsNode = memo(function LibraryParamsNode(_props: NodePro
     </div>
   );
 });
+LibraryParamsNode.displayName = "LibraryParamsNode";
 
 /** 右列：对外输出参数卡片。每张卡片左缘一颗 **target** handle —— 宿主输出行的
  *  连线收在这里（方向的合法性由 `isValidConnection` 判）。 */
-export const LibraryOutputsNode = memo(function LibraryOutputsNode(_props: NodeProps) {
+export const LibraryOutputsNode = memo((_props: NodeProps) => {
   const content = useOutputsNodeContent();
   if (!content) {
     return null;
@@ -130,24 +131,27 @@ export const LibraryOutputsNode = memo(function LibraryOutputsNode(_props: NodeP
     </div>
   );
 });
+LibraryOutputsNode.displayName = "LibraryOutputsNode";
 
 /** 中间：宿主运行卡片（表单与输出行的端点由它自己渲染）。 */
-export const LibraryHostNode = memo(function LibraryHostNode(_props: NodeProps) {
+export const LibraryHostNode = memo((_props: NodeProps) => {
   const content = useHostNodeContent();
   if (!content) {
     return null;
   }
   return <div data-testid="wflib-canvas-node-host">{content.host}</div>;
 });
+LibraryHostNode.displayName = "LibraryHostNode";
 
 /** 垫在三列之下的**透明背景板**：把画布包围盒撑到面板可视高度。
  *  卡片比视口矮时 fitView 只放大到内容高度，画布底边以下落回面板底色
  *  （ISSUE #596）。这一层无内容、无端口，抬高它不影响端点几何。它不提供
  *  底色（底色由容器与 `bg-canvas` 给），只负责撑尺寸。
  */
-export const LibraryBackdropNode = memo(function LibraryBackdropNode(_props: NodeProps) {
+export const LibraryBackdropNode = memo((_props: NodeProps) => {
   return <div aria-hidden className="h-full w-full" data-testid="wflib-canvas-backdrop" />;
 });
+LibraryBackdropNode.displayName = "LibraryBackdropNode";
 
 /** 契约条目类型（导出给编排层用，避免两处各写一套）。 */
 export type { ParamEntry };

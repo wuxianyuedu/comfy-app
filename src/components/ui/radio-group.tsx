@@ -5,7 +5,7 @@ import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
 
 import { cn } from "~/lib/utils";
 
-function RadioGroup({ className, ...props }: RadioGroupPrimitive.Props) {
+const RadioGroup = ({ className, ...props }: RadioGroupPrimitive.Props) => {
   return (
     <RadioGroupPrimitive
       className={cn("grid w-full gap-2", className)}
@@ -13,9 +13,9 @@ function RadioGroup({ className, ...props }: RadioGroupPrimitive.Props) {
       {...props}
     />
   );
-}
+};
 
-function RadioGroupItem({ className, children, ...props }: RadioPrimitive.Root.Props) {
+const RadioGroupItem = ({ className, children, ...props }: RadioPrimitive.Root.Props) => {
   return (
     <RadioPrimitive.Root
       className={cn(
@@ -54,6 +54,6 @@ function RadioGroupItem({ className, children, ...props }: RadioPrimitive.Root.P
       {children}
     </RadioPrimitive.Root>
   );
-}
+};
 
 export { RadioGroup, RadioGroupItem };

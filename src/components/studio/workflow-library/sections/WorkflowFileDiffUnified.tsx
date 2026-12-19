@@ -39,7 +39,7 @@ function marker(kind: WorkflowFileSingleRow["kind"]): string {
 }
 
 /** 成对改动按词级差异标出真正变的词；其余行过长则折叠，避免一条长文占满整屏。 */
-function LineText({ row }: { row: WorkflowFileSingleRow }) {
+const LineText = ({ row }: { row: WorkflowFileSingleRow }) => {
   if (row.counterpart === undefined) {
     return <>{clampText(row.text, { maxLength: MAX_DIFF_LINE_CHARS })}</>;
   }
@@ -50,15 +50,15 @@ function LineText({ row }: { row: WorkflowFileSingleRow }) {
       text={row.text}
     />
   );
-}
+};
 
-export function WorkflowFileDiffUnified({
+export const WorkflowFileDiffUnified = ({
   fileDiff,
   view,
 }: {
   fileDiff: WorkflowFileDiff;
   view: WorkflowFileDiffView;
-}) {
+}) => {
   const items = useMemo(
     () => composeWorkflowFileSingleView({ fileDiff, hunks: fileDiff.hunks, view }),
     [fileDiff, view],
@@ -120,4 +120,4 @@ export function WorkflowFileDiffUnified({
       </div>
     </div>
   );
-}
+};

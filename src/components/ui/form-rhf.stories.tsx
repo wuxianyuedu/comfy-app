@@ -41,7 +41,7 @@ type StoryArgs = {
   defaultPort: string;
 };
 
-function RhfFormSample({ defaultName, defaultPort }: StoryArgs) {
+const RhfFormSample = ({ defaultName, defaultPort }: StoryArgs) => {
   const form = useForm<FormValues>({
     defaultValues: { name: defaultName, port: defaultPort },
   });
@@ -79,11 +79,11 @@ function RhfFormSample({ defaultName, defaultPort }: StoryArgs) {
       </form>
     </Form>
   );
-}
+};
 
 /** 错误态的那一个样本：必须是一个组件，不能写进 `render` 里 —— `useForm()` 是 hook，而 `render` 的参数位置不是 React 组件。
  * `react-hooks/rules-of-hooks` 会当场拦下，且这条报错是对的：在那种位置调 hook 拿到的实例，生命周期与 React 树对不上。 */
-function InvalidFormSample() {
+const InvalidFormSample = () => {
   const form = useForm<FormValues>({
     defaultValues: { name: "", port: "abc" },
   });
@@ -130,10 +130,10 @@ function InvalidFormSample() {
       </form>
     </Form>
   );
-}
+};
 
 /** 服务端错误文案那一条的样本（同样必须是组件）。 */
-function ServerMessageSample() {
+const ServerMessageSample = () => {
   const form = useForm<FormValues>({
     defaultValues: { name: "角色一致性", port: "3311" },
   });
@@ -156,7 +156,7 @@ function ServerMessageSample() {
       </form>
     </Form>
   );
-}
+};
 
 const meta = {
   title: "UI/FormRHF",

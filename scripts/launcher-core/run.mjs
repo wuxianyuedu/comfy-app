@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 // 「一次运行」的日志锚点：runId / run.json / current 目录 / 退出归档 / 保留 / 诊断包。
 //
 // 布局（规范 §4，改布局先读那里）：

@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * Python 候选名与启动参数 —— 与 `src/lib/process/python-candidates.ts` 同口径。
  *

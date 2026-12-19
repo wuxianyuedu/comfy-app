@@ -23,7 +23,7 @@ import { Hint } from "~/components/ui/hint";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { enterCommit } from "~/components/ui/use-enter-commit";
 
-export function ModelTagPicker({ meta }: { meta: MetaEditorController }) {
+export const ModelTagPicker = ({ meta }: { meta: MetaEditorController }) => {
   const [open, setOpen] = useState(false);
   /* 草稿是**单个**标签名（null = 不绑定）。 */
   const [draft, setDraft] = useState<string | null>(() => meta.modelTags[0] ?? null);
@@ -175,4 +175,4 @@ export function ModelTagPicker({ meta }: { meta: MetaEditorController }) {
       </Dialog>
     </>
   );
-}
+};

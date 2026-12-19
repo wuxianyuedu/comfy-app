@@ -15,9 +15,15 @@ import { createContext, useContext, type ReactNode } from "react";
  */
 const TitleBarSlotContext = createContext<ReactNode>(null);
 
-export function TitleBarSlotProvider({ children, slot }: { children: ReactNode; slot: ReactNode }) {
+export const TitleBarSlotProvider = ({
+  children,
+  slot,
+}: {
+  children: ReactNode;
+  slot: ReactNode;
+}) => {
   return <TitleBarSlotContext.Provider value={slot}>{children}</TitleBarSlotContext.Provider>;
-}
+};
 
 /** 内容列顶部的标题行；没有 Provider 时返回 null。 */
 export function useTitleBarSlot(): ReactNode {

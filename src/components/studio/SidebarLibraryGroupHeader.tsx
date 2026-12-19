@@ -21,14 +21,14 @@ import { cn } from "~/lib/utils";
 
 import { SIDEBAR_LIBRARY_GROUP } from "./NavItems";
 
-export function SidebarLibraryGroupHeader({
+export const SidebarLibraryGroupHeader = ({
   open,
   onToggle,
 }: {
   onToggle: () => void;
   /** 分组当前是否展开（判据来自持久化 store，不在这里另存一份）。 */
   open: boolean;
-}) {
+}) => {
   return (
     <SidebarMenuItem data-slot="library-group-header">
       <SidebarMenuButton
@@ -59,4 +59,4 @@ export function SidebarLibraryGroupHeader({
       </SidebarMenuButton>
     </SidebarMenuItem>
   );
-}
+};

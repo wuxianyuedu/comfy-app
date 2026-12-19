@@ -14,7 +14,7 @@ export type RenameProjectDialogProps = {
   project: { id: string; name: string };
 };
 
-export function RenameProjectDialog({ onClose, project }: RenameProjectDialogProps) {
+export const RenameProjectDialog = ({ onClose, project }: RenameProjectDialogProps) => {
   return (
     <ProjectNameDialog
       confirmLabel="保存"
@@ -29,4 +29,4 @@ export function RenameProjectDialog({ onClose, project }: RenameProjectDialogPro
       title="编辑项目名称"
     />
   );
-}
+};

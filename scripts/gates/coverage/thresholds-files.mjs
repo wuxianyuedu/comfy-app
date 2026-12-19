@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /** 覆盖率门槛表（**纯数据**，ISSUE #4612 自 vitest.config.ts 抽离）：vitest.config.ts 只做装配，
  * 数字的登记、口径（§11.7 / §18.6 的「只升不降 + 实测值向下取整到 5 的倍数」）与
  * 「每条门槛都要落到真实文件」的判据（tests/coverage-targets-exist.test.ts）不变。

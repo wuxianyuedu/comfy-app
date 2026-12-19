@@ -30,7 +30,7 @@ const CREATE_INPUT_CLASS =
   "border-border bg-surface-1 focus-visible:border-primary-500/60 min-h-6 flex-1 rounded-lg border px-2 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50";
 
 /** 集级元数据编辑（FR-SR-05：简介 + 封面；title 在上方行内已改）。纯视图，变更走 `updateEpisodeMeta`。 */
-function EpisodeMetaEditor({
+const EpisodeMetaEditor = ({
   coverUrl,
   onSave,
   synopsis,
@@ -38,7 +38,7 @@ function EpisodeMetaEditor({
   coverUrl: string | null;
   onSave: (patch: { coverUrl?: string | null; synopsis?: string }) => void;
   synopsis: string;
-}) {
+}) => {
   const [syn, setSyn] = useState(synopsis);
   const [cover, setCover] = useState(coverUrl ?? "");
   return (
@@ -74,9 +74,9 @@ function EpisodeMetaEditor({
       />
     </div>
   );
-}
+};
 
-export function SeriesOrganizer({ projectId }: SeriesOrganizerProps) {
+export const SeriesOrganizer = ({ projectId }: SeriesOrganizerProps) => {
   const c = useSeriesOrganizer(projectId);
   const [newSeries, setNewSeries] = useState("");
   const [newSeason, setNewSeason] = useState("");
@@ -417,4 +417,4 @@ export function SeriesOrganizer({ projectId }: SeriesOrganizerProps) {
       <ProjectActivityPanel projectId={projectId} />
     </section>
   );
-}
+};

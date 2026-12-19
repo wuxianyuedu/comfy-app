@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * `ci-daily-failure-issue.mjs` —— 每日那一跑**真失败**时，把它变成一张单（ISSUE #2274）。
  *

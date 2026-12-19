@@ -7,13 +7,13 @@
 import type { ValidationError } from "~/lib/comfyui/validation";
 import { cn } from "~/lib/utils";
 
-export function ValidationErrorList({
+export const ValidationErrorList = ({
   errors,
   className = "",
 }: {
   className?: string;
   errors: Array<ValidationError> | null | undefined;
-}) {
+}) => {
   if (!errors || errors.length === 0) {
     return null;
   }
@@ -40,4 +40,4 @@ export function ValidationErrorList({
       ))}
     </ul>
   );
-}
+};

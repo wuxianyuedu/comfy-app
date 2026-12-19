@@ -40,7 +40,7 @@ export type ProjectHomePageProps = {
   projectName: string;
 };
 
-export function ProjectHomePage({ projectName, onNavigate, projectId }: ProjectHomePageProps) {
+export const ProjectHomePage = ({ projectName, onNavigate, projectId }: ProjectHomePageProps) => {
   const controller = useProjectHome();
   const { overview, headline, loading, error, refresh } = controller;
   /* 错误也是「没有可展示的数据」：计数与阶段都回到占位符，别把空项目的 0 当真读数。 */
@@ -132,4 +132,4 @@ export function ProjectHomePage({ projectName, onNavigate, projectId }: ProjectH
       <SeriesOrganizer projectId={projectId} />
     </DocumentFrame>
   );
-}
+};

@@ -100,6 +100,7 @@ export class SkillRepository extends DrizzleRepository<Skill> {
     }
     if (opts.q !== undefined && opts.q !== "") {
       conditions.push(
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- drizzle or() 传入判据必有返回（check-non-null-assertions 的 LEGIT_SITES 已登记该形态）
         or(
           like(skill.name, `%${opts.q}%`),
           like(skill.description, `%${opts.q}%`),

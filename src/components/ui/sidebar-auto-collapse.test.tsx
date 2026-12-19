@@ -75,7 +75,7 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-function Probe() {
+const Probe = () => {
   const { state: sidebarState, collapsedByAuto, toggleSidebar } = useSidebar();
   return (
     <div>
@@ -86,7 +86,7 @@ function Probe() {
       </button>
     </div>
   );
-}
+};
 
 function mount(): void {
   render(

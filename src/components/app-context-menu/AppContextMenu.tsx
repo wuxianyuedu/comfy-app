@@ -21,7 +21,32 @@ import { placeContextMenu } from "./place-menu";
 
 type MenuPosition = { x: number; y: number };
 
-export function AppContextMenu() {
+const MenuButton = ({
+  disabled = false,
+  icon,
+  label,
+  onClick,
+}: {
+  disabled?: boolean;
+  icon: React.ReactNode;
+  label: string;
+  onClick: () => void;
+}) => {
+  return (
+    <Button
+      className="h-auto! w-full! justify-start! rounded-md! border-0! px-2.5! py-1.5! text-sm! font-normal! text-[#3c4043]! hover:bg-[#e8eaed]! hover:text-[#3c4043]! dark:text-[#e8eaed]! dark:hover:bg-[#3c3b40]! dark:hover:text-[#e8eaed]!"
+      disabled={disabled}
+      onClick={onClick}
+      role="menuitem"
+      variant="ghost"
+    >
+      <span className="shrink-0 text-[#5f6368] dark:text-[#9aa0a6]">{icon}</span>
+      {label}
+    </Button>
+  );
+};
+
+export const AppContextMenu = () => {
   const [menu, setMenu] = useState<MenuPosition | null>(null);
   const menuRef = React.useRef<HTMLDivElement | null>(null);
   /* 「ComfyUI」组的两档卸载（ISSUE #4822）：逻辑在 hooks/（§16.2.1 第②层），
@@ -151,29 +176,4 @@ export function AppContextMenu() {
       />
     </div>
   );
-}
-
-function MenuButton({
-  disabled = false,
-  icon,
-  label,
-  onClick,
-}: {
-  disabled?: boolean;
-  icon: React.ReactNode;
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <Button
-      className="h-auto! w-full! justify-start! rounded-md! border-0! px-2.5! py-1.5! text-sm! font-normal! text-[#3c4043]! hover:bg-[#e8eaed]! hover:text-[#3c4043]! dark:text-[#e8eaed]! dark:hover:bg-[#3c3b40]! dark:hover:text-[#e8eaed]!"
-      disabled={disabled}
-      onClick={onClick}
-      role="menuitem"
-      variant="ghost"
-    >
-      <span className="shrink-0 text-[#5f6368] dark:text-[#9aa0a6]">{icon}</span>
-      {label}
-    </Button>
-  );
-}
+};

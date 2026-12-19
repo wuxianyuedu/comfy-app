@@ -19,12 +19,12 @@ type SubgraphCollapsedAnchorsProps = {
   outputs: Array<{ display: string; out: RawOutputMeta }>;
 };
 
-export function SubgraphCollapsedAnchors({
+export const SubgraphCollapsedAnchors = ({
   connInputs,
   outputs,
   connectedInputs,
   connectedOutputs,
-}: SubgraphCollapsedAnchorsProps) {
+}: SubgraphCollapsedAnchorsProps) => {
   const wiredInputs = useMemo(
     () => connInputs.filter(({ inp }) => connectedInputs?.has(inp.name) === true),
     [connInputs, connectedInputs],
@@ -67,4 +67,4 @@ export function SubgraphCollapsedAnchors({
       />
     </>
   );
-}
+};

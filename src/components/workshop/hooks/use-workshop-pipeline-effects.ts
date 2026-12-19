@@ -20,6 +20,23 @@ import type { Shot, StyleRef } from "~/lib/workshop/types";
 import type { WorkshopDraft } from "~/lib/workshop/draft-store";
 import type { ApiChannelsView } from "~/lib/workshop/api-channel-shared";
 
+/** 只把补丁落到仍归属本任务的镜头上（期间重新发起的新任务不被旧快照覆盖）。 */
+function patchOwnedShot(
+  shots: Array<Shot>,
+  shotId: string,
+  taskId: string,
+  target: "image" | "video",
+  patch: Partial<Shot>,
+): Array<Shot> {
+  return shots.map((item) => {
+    if (item.id !== shotId) {
+      return item;
+    }
+    const owned = target === "video" ? item.clipTaskId === taskId : item.taskId === taskId;
+    return owned ? { ...item, ...patch } : item;
+  });
+}
+
 export function useWorkshopBootstrapData(input: {
   setApiChannels: (channels: ApiChannelsView | null) => void;
   setStyles: (styles: Array<StyleRef>) => void;
@@ -83,75 +100,64 @@ export function useWorkshopTaskRecovery(input: {
      * 多活；与同文件 bootstrap 的 beginStaleRun 同款。 */
     const guard = beginStaleRun();
     /** 恢复一个失联任务：查真值 → 已终态直接回写，仍在跑才重订阅。 */
-    const resumeTask = (shotId: string, taskId: string, target: "image" | "video") => {
-      void (async () => {
-        const snapshot = await fetchTaskSnapshot(taskId);
-        /* 恢复是异步的：期间用户可能对同一镜头重新发起（任务 id 已换）。
-         * 回写只认「仍归属本任务」的镜头，不覆盖新一轮生成的状态。 */
-        const patchIfOwned = (p: Partial<Shot>) => {
+    const resumeTask = async (shotId: string, taskId: string, target: "image" | "video") => {
+      const snapshot = await fetchTaskSnapshot(taskId);
+      /* 恢复是异步的：期间用户可能对同一镜头重新发起（任务 id 已换）。
+       * 回写只认「仍归属本任务」的镜头，不覆盖新一轮生成的状态。 */
+      const patchIfOwned = (p: Partial<Shot>) => {
+        guard.commit(() => {
+          mountFns.current.setShots((prev) => patchOwnedShot(prev, shotId, taskId, target, p));
+        });
+      };
+      const isVideo = target === "video";
+      if (!snapshot) {
+        patchIfOwned(isVideo ? { clipStatus: "failed" } : { status: "failed" });
+        return;
+      }
+      if (snapshot.status === "SUCCEEDED") {
+        /* 产物以任务真值回写（SSE 重订阅拿不到已完成任务的产物）。 */
+        const output = snapshot.outputs.find((o) => o.kind === (isVideo ? "video" : "image"));
+        if (output) {
+          patchIfOwned(
+            isVideo
+              ? { clipUrl: output.url, clipStatus: "done" }
+              : { imageUrl: output.url, status: "done" },
+          );
+        } else {
+          patchIfOwned(isVideo ? { clipStatus: "failed" } : { status: "failed" });
           guard.commit(() => {
-            mountFns.current.setShots((prev) =>
-              prev.map((item) => {
-                if (item.id !== shotId) {
-                  return item;
-                }
-                const owned =
-                  target === "video" ? item.clipTaskId === taskId : item.taskId === taskId;
-                return owned ? { ...item, ...p } : item;
-              }),
+            mountFns.current.setNotice(
+              isVideo
+                ? "视频任务已完成但没有产出文件，请重新生成该片段"
+                : "任务已完成但没有产出文件，请重新生成该镜头",
             );
           });
-        };
-        const isVideo = target === "video";
-        if (!snapshot) {
-          patchIfOwned(isVideo ? { clipStatus: "failed" } : { status: "failed" });
-          return;
         }
-        if (snapshot.status === "SUCCEEDED") {
-          /* 产物以任务真值回写（SSE 重订阅拿不到已完成任务的产物）。 */
-          const output = snapshot.outputs.find((o) => o.kind === (isVideo ? "video" : "image"));
-          if (output) {
-            patchIfOwned(
-              isVideo
-                ? { clipUrl: output.url, clipStatus: "done" }
-                : { imageUrl: output.url, status: "done" },
-            );
-          } else {
-            patchIfOwned(isVideo ? { clipStatus: "failed" } : { status: "failed" });
-            guard.commit(() => {
-              mountFns.current.setNotice(
-                isVideo
-                  ? "视频任务已完成但没有产出文件，请重新生成该片段"
-                  : "任务已完成但没有产出文件，请重新生成该镜头",
-              );
-            });
-          }
-          return;
+        return;
+      }
+      if (snapshot.status === "FAILED" || snapshot.status === "CANCELLED") {
+        patchIfOwned(isVideo ? { clipStatus: "failed" } : { status: "failed" });
+        if (snapshot.error !== undefined && snapshot.error !== "") {
+          const detail = snapshot.error;
+          guard.commit(() => {
+            mountFns.current.setNotice(`${isVideo ? "视频" : "镜头"}生成失败：${detail}`);
+          });
         }
-        if (snapshot.status === "FAILED" || snapshot.status === "CANCELLED") {
-          patchIfOwned(isVideo ? { clipStatus: "failed" } : { status: "failed" });
-          if (snapshot.error !== undefined && snapshot.error !== "") {
-            const detail = snapshot.error;
-            guard.commit(() => {
-              mountFns.current.setNotice(`${isVideo ? "视频" : "镜头"}生成失败：${detail}`);
-            });
-          }
-          return;
-        }
-        /* 仍在跑（RUNNING / QUEUED）：重订阅，等 live 的 done 帧回写。 */
-        await mountFns.current.watchShotTask(shotId, taskId, target);
-      })();
+        return;
+      }
+      /* 仍在跑（RUNNING / QUEUED）：重订阅，等 live 的 done 帧回写。 */
+      await mountFns.current.watchShotTask(shotId, taskId, target);
     };
     const draft = latestDraftRef.current;
     for (const shot of draft.shots) {
       if (shot.status === "running" && shot.taskId !== undefined && shot.taskId !== "") {
-        resumeTask(shot.id, shot.taskId, "image");
+        void resumeTask(shot.id, shot.taskId, "image");
       } else if (
         shot.clipStatus === "running" &&
         shot.clipTaskId !== undefined &&
         shot.clipTaskId !== ""
       ) {
-        resumeTask(shot.id, shot.clipTaskId, "video");
+        void resumeTask(shot.id, shot.clipTaskId, "video");
       }
     }
     return () => {

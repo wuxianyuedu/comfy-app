@@ -38,7 +38,7 @@ export type ShotStudioToolbarProps = {
 
 /** 阶段工具栏：配置（模式 / 模型）与参数一排，主操作与当前进度同区。
  *  纯展示 + 回调上抛，不取数。 */
-export function ShotStudioToolbar({
+export const ShotStudioToolbar = ({
   batchBusy,
   batchReady,
   busyCount,
@@ -55,7 +55,7 @@ export function ShotStudioToolbar({
   seedInput,
   shotSize,
   totalCount,
-}: ShotStudioToolbarProps) {
+}: ShotStudioToolbarProps) => {
   return (
     <section
       aria-label="生图工具栏"
@@ -137,4 +137,4 @@ export function ShotStudioToolbar({
       </div>
     </section>
   );
-}
+};

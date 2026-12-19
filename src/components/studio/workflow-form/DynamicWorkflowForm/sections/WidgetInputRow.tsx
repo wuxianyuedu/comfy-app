@@ -60,7 +60,7 @@ type WidgetInputRowProps = {
   withHandle?: boolean;
 };
 
-export function WidgetInputRow({
+export const WidgetInputRow = ({
   entry,
   allPins,
   value,
@@ -81,7 +81,7 @@ export function WidgetInputRow({
   withHandle = false,
   handleId,
   trailing,
-}: WidgetInputRowProps) {
+}: WidgetInputRowProps) => {
   const accent = ACCENT[entry.control];
   const label = ioLabel(entry, allPins);
 
@@ -275,4 +275,4 @@ export function WidgetInputRow({
       {control}
     </div>
   );
-}
+};

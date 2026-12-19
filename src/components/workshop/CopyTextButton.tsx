@@ -8,7 +8,7 @@ import { copyFailureText, useCopyFeedback } from "~/components/ui/use-copy-feedb
 import { useFlashLatch } from "~/components/ui/use-flash-state";
 
 /** 复用统一剪贴板出口 + 成功 / 失败反馈，不另写 IO。 */
-export function CopyTextButton({ label, text }: { label: string; text: string }) {
+export const CopyTextButton = ({ label, text }: { label: string; text: string }) => {
   const feedback = useFlashLatch<"idle" | "done" | "failed">(1500, "idle");
   const copy = useCopyFeedback({
     onFailure: () => {
@@ -40,4 +40,4 @@ export function CopyTextButton({ label, text }: { label: string; text: string })
       </Button>
     </Hint>
   );
-}
+};

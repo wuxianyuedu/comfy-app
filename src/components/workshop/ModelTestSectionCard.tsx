@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 
-export function SectionCard({
+export const SectionCard = ({
   actions,
   children,
   className,
@@ -23,7 +23,7 @@ export function SectionCard({
   hint?: string;
   icon: ReactNode;
   title: ReactNode;
-}) {
+}) => {
   return (
     <section
       className={cn(
@@ -46,4 +46,4 @@ export function SectionCard({
       {children}
     </section>
   );
-}
+};

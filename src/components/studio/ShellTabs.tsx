@@ -24,7 +24,7 @@ type ShellTabsProps = {
   children: React.ReactNode;
 };
 
-export function ShellTabs({ children }: ShellTabsProps) {
+export const ShellTabs = ({ children }: ShellTabsProps) => {
   /* 壳探测（SSR 恒 false，客户端再取真值）—— 判据与 `AppShell` 共用一处，
      否则会出现「壳里两条栏、浏览器里零条栏」这种各自自洽的错。 */
   const useTitleBar = useTitleBarTabsActive();
@@ -48,4 +48,4 @@ export function ShellTabs({ children }: ShellTabsProps) {
       </div>
     </TitleBarSlotProvider>
   );
-}
+};

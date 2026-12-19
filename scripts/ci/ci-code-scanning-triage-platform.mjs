@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * `ci-code-scanning-triage-platform.mjs` —— 平台调用层：读 GitHub code scanning、写 CNB issue。
  *

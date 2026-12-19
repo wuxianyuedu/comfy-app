@@ -17,7 +17,7 @@ function isFormatModule(value: unknown): value is FormatModule {
 }
 
 const requiredFormat: unknown =
-  // oxlint-disable-next-line typescript/no-require-imports
+  // oxlint-disable-next-line typescript/no-require-imports, typescript/no-var-requires -- 测试加载 CJS 判据模块
   require("../scripts/gates/check-format.cjs");
 
 if (!isFormatModule(requiredFormat)) {

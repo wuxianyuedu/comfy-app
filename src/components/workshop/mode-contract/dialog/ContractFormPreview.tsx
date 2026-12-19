@@ -41,7 +41,7 @@ function controlLabel(control: string): string {
   }
 }
 
-export function ContractFormPreview({ draft }: { draft: ModeContract }) {
+export const ContractFormPreview = ({ draft }: { draft: ModeContract }) => {
   const [view, setView] = useState<"local" | "remote">("local");
   const entries = useMemo(() => modeContractEntries(draft.mode, [draft]), [draft]);
   const required = useMemo(() => new Set<string>(requiredInputsFor(draft)), [draft]);
@@ -139,4 +139,4 @@ export function ContractFormPreview({ draft }: { draft: ModeContract }) {
       </p>
     </div>
   );
-}
+};

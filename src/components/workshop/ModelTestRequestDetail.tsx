@@ -18,7 +18,7 @@ import { CopyTextButton } from "./CopyTextButton";
 /** 生成中已过时间（ISSUE #3799；#3949 需求 3）：本地 500ms 一跳，只重渲自己
  *  这格文本；生成结束后组件随行消失（行徽标换回「已请求」）。显示按**整秒**
  *  走 —— 500ms 的节拍撑不起 0.1s 的精度，一位小数只会 1.4→1.9→2.4 地跳。 */
-function GeneratingElapsed({ since }: { since: number }) {
+const GeneratingElapsed = ({ since }: { since: number }) => {
   const [now, setNow] = useState(() => Date.now());
   /* 走秒走 useInterval（P12：视图里不自写 setInterval）。 */
   useInterval(
@@ -28,7 +28,7 @@ function GeneratingElapsed({ since }: { since: number }) {
     { ms: 500 },
   );
   return <>进行中 {Math.max(0, Math.floor((now - since) / 1000))}s</>;
-}
+};
 
 /** 响应摘要的格式化显示（ISSUE #3799）：结构化摘要默认 JSON 缩进；
  *  万一是字符串（历史读数）原样给出。 */
@@ -46,7 +46,7 @@ function prettyOrRaw(excerpt: unknown): string {
  *  「准备请求 / 未发送」；点生成后**保留**这两行，徽标翻成「已请求 /
  *  已发送」（#4080 评论 13）。
  *  `variant: "response"` —— 响应读数（真实调用回来了什么）单独一部分显示。 */
-export function RequestDetailSection(props: {
+export const RequestDetailSection = (props: {
   excerptPretty: boolean;
   generating: boolean;
   generatingSince: number | null;
@@ -54,7 +54,7 @@ export function RequestDetailSection(props: {
   rows: Array<ApiCallDebugRow>;
   sent?: boolean;
   variant: "request" | "response";
-}) {
+}) => {
   const {
     excerptPretty,
     generating,
@@ -210,4 +210,4 @@ export function RequestDetailSection(props: {
       )}
     </section>
   );
-}
+};

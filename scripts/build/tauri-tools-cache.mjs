@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * tauri-tools-cache.mjs — 把 tauri bundler 的 **NSIS 工具**做成仓库里问得出的事实
  * （ISSUE #2525）。

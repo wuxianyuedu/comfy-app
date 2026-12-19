@@ -9,6 +9,11 @@ import { useCallback } from "react";
 import { upperToken } from "~/lib/upper-token";
 import type { ModeContract } from "~/lib/workshop/model-mode-contract";
 
+/** 把整表中的某个模式替换为给定草稿（其余保持原顺序）。 */
+function replaceMode(contracts: Array<ModeContract>, next: ModeContract): Array<ModeContract> {
+  return [...contracts.filter((contract) => contract.mode !== next.mode), next];
+}
+
 type RegistryLike = {
   contracts: Array<ModeContract>;
   refetch: () => Promise<unknown>;
@@ -33,7 +38,7 @@ export function useModeContractBatch(registry: RegistryLike) {
               return;
             }
             const copied = { ...draft, mode: code };
-            accumulated = [...accumulated.filter((c) => c.mode !== code), copied];
+            accumulated = replaceMode(accumulated, copied);
             return registry.save(accumulated);
           }),
         Promise.resolve(),

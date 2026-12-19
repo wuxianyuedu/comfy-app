@@ -6,7 +6,7 @@ import { cn } from "~/lib/utils";
 
 import { Separator } from "~/components/ui/separator";
 
-function ItemGroup({ className, ...props }: React.ComponentProps<"div">) {
+const ItemGroup = ({ className, ...props }: React.ComponentProps<"div">) => {
   return (
     <div
       className={cn(
@@ -18,9 +18,9 @@ function ItemGroup({ className, ...props }: React.ComponentProps<"div">) {
       {...props}
     />
   );
-}
+};
 
-function ItemSeparator({ className, ...props }: React.ComponentProps<typeof Separator>) {
+const ItemSeparator = ({ className, ...props }: React.ComponentProps<typeof Separator>) => {
   return (
     <Separator
       className={cn("my-2", className)}
@@ -29,7 +29,7 @@ function ItemSeparator({ className, ...props }: React.ComponentProps<typeof Sepa
       {...props}
     />
   );
-}
+};
 
 const itemVariants = cva(
   "group/item flex w-full flex-wrap items-center rounded-lg border text-sm transition-colors duration-100 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 [a]:transition-colors [a]:hover:bg-muted",
@@ -94,11 +94,11 @@ const itemMediaVariants = cva(
   },
 );
 
-function ItemMedia({
+const ItemMedia = ({
   className,
   variant = "default",
   ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof itemMediaVariants>) {
+}: React.ComponentProps<"div"> & VariantProps<typeof itemMediaVariants>) => {
   return (
     <div
       className={cn(itemMediaVariants({ variant, className }))}
@@ -107,9 +107,9 @@ function ItemMedia({
       {...props}
     />
   );
-}
+};
 
-function ItemContent({ className, ...props }: React.ComponentProps<"div">) {
+const ItemContent = ({ className, ...props }: React.ComponentProps<"div">) => {
   return (
     <div
       className={cn(
@@ -120,9 +120,9 @@ function ItemContent({ className, ...props }: React.ComponentProps<"div">) {
       {...props}
     />
   );
-}
+};
 
-function ItemTitle({ className, ...props }: React.ComponentProps<"div">) {
+const ItemTitle = ({ className, ...props }: React.ComponentProps<"div">) => {
   return (
     <div
       className={cn(
@@ -133,9 +133,9 @@ function ItemTitle({ className, ...props }: React.ComponentProps<"div">) {
       {...props}
     />
   );
-}
+};
 
-function ItemDescription({ className, ...props }: React.ComponentProps<"p">) {
+const ItemDescription = ({ className, ...props }: React.ComponentProps<"p">) => {
   return (
     <p
       className={cn(
@@ -146,15 +146,15 @@ function ItemDescription({ className, ...props }: React.ComponentProps<"p">) {
       {...props}
     />
   );
-}
+};
 
-function ItemActions({ className, ...props }: React.ComponentProps<"div">) {
+const ItemActions = ({ className, ...props }: React.ComponentProps<"div">) => {
   return (
     <div className={cn("flex items-center gap-2", className)} data-slot="item-actions" {...props} />
   );
-}
+};
 
-function ItemHeader({ className, ...props }: React.ComponentProps<"div">) {
+const ItemHeader = ({ className, ...props }: React.ComponentProps<"div">) => {
   return (
     <div
       className={cn("flex basis-full items-center justify-between gap-2", className)}
@@ -162,9 +162,9 @@ function ItemHeader({ className, ...props }: React.ComponentProps<"div">) {
       {...props}
     />
   );
-}
+};
 
-function ItemFooter({ className, ...props }: React.ComponentProps<"div">) {
+const ItemFooter = ({ className, ...props }: React.ComponentProps<"div">) => {
   return (
     <div
       className={cn("flex basis-full items-center justify-between gap-2", className)}
@@ -172,7 +172,7 @@ function ItemFooter({ className, ...props }: React.ComponentProps<"div">) {
       {...props}
     />
   );
-}
+};
 
 export {
   Item,

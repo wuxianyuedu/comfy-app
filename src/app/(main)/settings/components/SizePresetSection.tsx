@@ -16,7 +16,7 @@ import { DataLocationBadge } from "~/components/data-location/DataLocationBadge"
 import { SettingsCard } from "~/components/ui/settings-card";
 import { SizePresetTablePanel } from "~/components/studio/workflow-form/SizePresetTableModal";
 
-export function SizePresetSection() {
+export const SizePresetSection = () => {
   /* 表格面板自己订阅尺寸表快照（画布 / 表单与设置页共用同一份数据源）。 */
   return (
     <SettingsCard
@@ -36,4 +36,4 @@ export function SizePresetSection() {
       <SizePresetTablePanel />
     </SettingsCard>
   );
-}
+};

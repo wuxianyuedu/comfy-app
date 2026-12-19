@@ -77,7 +77,7 @@ function modifiedCellCount(
 }
 
 /** 尺寸表面板：场景页签 + 表格 + 按场景恢复默认。设置页与弹窗共用。 */
-export function SizePresetTablePanel({ initialScene = "image" }: { initialScene?: SizeScene }) {
+export const SizePresetTablePanel = ({ initialScene = "image" }: { initialScene?: SizeScene }) => {
   const { table, defaults, saveError, setDims, resetScene, isModified, retryPersist } =
     useSizePresetTable();
   const [scene, setScene] = useState<SizeScene>(initialScene);
@@ -239,9 +239,9 @@ export function SizePresetTablePanel({ initialScene = "image" }: { initialScene?
       />
     </div>
   );
-}
+};
 
-export function SizePresetTableModal({
+export const SizePresetTableModal = ({
   scene: initialScene = "image",
   title = "尺寸表",
   onClose,
@@ -250,7 +250,7 @@ export function SizePresetTableModal({
   /** 打开时选中的场景页签（当前控件正用的场景）。 */
   scene?: SizeScene;
   title?: string;
-}) {
+}) => {
   return (
     /* 浮层走 `ui/dialog`（规范 16 §16.2.3 P2）：此前这里自搓遮罩 + 手写 Esc，
        与 `ui/dialog` 是同一个能力的第二份实现（Esc / 点遮罩关闭、焦点归还
@@ -293,4 +293,4 @@ export function SizePresetTableModal({
       </DialogContent>
     </Dialog>
   );
-}
+};

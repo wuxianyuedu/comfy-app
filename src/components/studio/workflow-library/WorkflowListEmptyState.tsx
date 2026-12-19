@@ -4,7 +4,7 @@ import { Button } from "~/components/ui/button";
 import { EmptyState } from "~/components/ui/empty-state";
 
 /** 列表空态（#6104）：搜索无结果给「清空搜索条件」，真空库给「导入工作流」；抽成子组件守住 400 行闸。 */
-export function WorkflowListEmptyState({
+export const WorkflowListEmptyState = ({
   localRootsHint,
   onImport,
   onSearchChange,
@@ -14,7 +14,7 @@ export function WorkflowListEmptyState({
   onImport?: () => void;
   onSearchChange: (value: string) => void;
   search: string;
-}) {
+}) => {
   return (
     <EmptyState
       action={
@@ -44,4 +44,4 @@ export function WorkflowListEmptyState({
       title={search ? "未找到匹配的工作流" : "还没有工作流"}
     />
   );
-}
+};

@@ -1657,13 +1657,13 @@ describe("预合并 sha 取自应答信封（#6372：--sha 与平台注入都取
   const MERGE_SHA = "4b901d1e05b98573c764fb2090ac7abdecbff45d";
   const OTHER_SHA = "9f15afe6264042ceeff4aca7b4750b581ec5bf54";
   const snOf = (n: number) => `cnb-cb-${n}`;
-  const CTX = `${STATUS_PREFIX}/pipeline-1(GA 判决回调（骨架·休眠）)`;
+  const CTX_SKELETON = `${STATUS_PREFIX}/pipeline-1(GA 判决回调（骨架·休眠）)`;
   /** 与现场同形：信封顶层带 `sha`（本跑预合并 sha），status 项带 `target_url`。 */
   const envelope = (n: number, over: Record<string, unknown> = {}) => ({
     sha: MERGE_SHA,
     statuses: [
       {
-        context: CTX,
+        context: CTX_SKELETON,
         state: "error",
         target_url: `https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/${snOf(n)}#001`,
         updated_at: "2026-12-08T16:38:49Z",
@@ -2028,13 +2028,13 @@ describe("「认不出归属」只对问过平台、且本笔已报终态的那�
    * 判据仍在 `verdictFromStatus` 那一个出处，一个退码词都没改。 */
   const MERGE_SHA = "ff51260f388514c8592137115f33046065af6b07";
   const sn = "cnb-89a-1k9ba1c0j";
-  const CTX = `${STATUS_PREFIX}/pipeline-1(GA 判决回调（骨架·休眠）)`;
+  const CTX_SKELETON = `${STATUS_PREFIX}/pipeline-1(GA 判决回调（骨架·休眠）)`;
   /** 与现场同形：信封顶层带本跑 sha，status 项带那笔回调 build 的日志页。 */
   const envelope = (state: string) => ({
     sha: MERGE_SHA,
     statuses: [
       {
-        context: CTX,
+        context: CTX_SKELETON,
         state,
         target_url: `https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/${sn}#001`,
         updated_at: "2026-12-08T17:08:21Z",
@@ -2151,11 +2151,11 @@ describe("回调自己带的 sha 就能认亲：不必绕道 target_url（ISSUE 
   const MERGE_SHA = "39f8699b11111111111111111111111111111111";
   const MERGED_SHA = "6bdbab322261f07df80f887ff16d4cbb9237d15a";
   const sn = "cnb-kmv-1k9dcjcni";
-  const CTX = `${STATUS_PREFIX}/pipeline-1(GA 判决回调（骨架·休眠）)`;
+  const CTX_SKELETON = `${STATUS_PREFIX}/pipeline-1(GA 判决回调（骨架·休眠）)`;
   /** 与现场同形：信封顶层带本跑预合并 sha，status 项**不带 `target_url`**。 */
   const envelope = {
     sha: MERGE_SHA,
-    statuses: [{ context: CTX, description: "failure [74ms]", state: "failure" }],
+    statuses: [{ context: CTX_SKELETON, description: "failure [74ms]", state: "failure" }],
   };
   const fakeFetch = (payload: unknown) => (_url: string, _init: unknown) =>
     Promise.resolve({ json: () => Promise.resolve(payload), ok: true, status: 200 });
@@ -3135,9 +3135,9 @@ describe("终态却读不出归属 ⇒ 提前收工，别把 70m 预算走满（
    */
   const MERGE_SHA = `7d2e5a01${"e".repeat(32)}`;
   const sn = "cnb-o6j-1k9fpo63j";
-  const CTX = `${STATUS_PREFIX}/pipeline-1(GA 判决回调（骨架·休眠）)`;
+  const CTX_SKELETON = `${STATUS_PREFIX}/pipeline-1(GA 判决回调（骨架·休眠）)`;
   const terminal = (state: string) => ({
-    context: CTX,
+    context: CTX_SKELETON,
     description: `${state} [4s]`,
     state,
     target_url: `https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/${sn}#001`,
@@ -3230,9 +3230,13 @@ describe("终态却读不出归属 ⇒ 提前收工，别把 70m 预算走满（
   });
 
   it("unrecognizedTerminalLines：成因是「本跑 sha 一个都没读到」，下一动作分开念", () => {
-    const text = unrecognizedTerminalLines({ context: CTX, sha: "", sn, state: "error" }, "", {
-      absent: true,
-    }).join("\n");
+    const text = unrecognizedTerminalLines(
+      { context: CTX_SKELETON, sha: "", sn, state: "error" },
+      "",
+      {
+        absent: true,
+      },
+    ).join("\n");
     expect(text).toContain("exit 2");
     expect(text).toContain("已经是终态");
     expect(text).toContain("三个来源全空");
@@ -3513,9 +3517,9 @@ describe("终态读数不许被念成「未终态」（ISSUE #6477 线上复核�
    */
   const MERGE_SHA = `9b3c7f21${"a".repeat(32)}`;
   const sn = "cnb-3jn-1k9fuqqso";
-  const CTX = `${STATUS_PREFIX}/pipeline-1(GA 判决回调（骨架·休眠）)`;
+  const CTX_SKELETON = `${STATUS_PREFIX}/pipeline-1(GA 判决回调（骨架·休眠）)`;
   const statusOf = (state: string) => ({
-    context: CTX,
+    context: CTX_SKELETON,
     description: `${state} [2.4s]`,
     state,
     target_url: `https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/${sn}#001`,
@@ -3645,13 +3649,17 @@ describe("终态读数不许被念成「未终态」（ISSUE #6477 线上复核�
   it("话术里能念出回调 build 的构建号（认得出就该给出可粘贴的那条命令）", () => {
     /* 现场（`cnb-l16-1k9g074ha`）那两条可走的路都要「先认出回调 build 是哪一笔、再读
      * 它的日志」—— 而那串号本格早就读到了（`status.sn` / `callbackSnOf`）。 */
-    const text = absentLines({ context: CTX, sha: "", sn, state: "error" }, MERGE_SHA).join("\n");
+    const text = absentLines(
+      { context: CTX_SKELETON, sha: "", sn, state: "error" },
+      MERGE_SHA,
+    ).join("\n");
     expect(text).toContain(sn);
     expect(text).toContain("get-build-stage");
     /* 认不出构建号时不写那条命令（否则会印出一个空号让读者粘贴）。 */
-    const blank = absentLines({ context: CTX, sha: "", sn: "", state: "error" }, MERGE_SHA).join(
-      "\n",
-    );
+    const blank = absentLines(
+      { context: CTX_SKELETON, sha: "", sn: "", state: "error" },
+      MERGE_SHA,
+    ).join("\n");
     expect(blank).not.toContain("get-build-stage");
   });
 
@@ -3660,7 +3668,7 @@ describe("终态读数不许被念成「未终态」（ISSUE #6477 线上复核�
      * 那份读数回答 —— 判据与 `readCallbackStatus` 同一份（`snOfTargetUrl`）。 */
     expect(
       callbackSnOf(
-        { statuses: [{ context: CTX, state: "error" }] },
+        { statuses: [{ context: CTX_SKELETON, state: "error" }] },
         { pr: "6466", sha: MERGE_SHA },
         new Map(),
       ),

@@ -25,7 +25,7 @@ const CATEGORY_STYLES: Record<WorkflowCategory, { bg: string; text: string }> = 
  *  （tailwind-merge 后传者胜）。这一条与 `size` 轴无关、留在本地。 */
 const OUTLINE_RESET = "border-transparent";
 
-export function TaskTypeChip({ taskType }: { taskType?: string | null }) {
+export const TaskTypeChip = ({ taskType }: { taskType?: string | null }) => {
   const code = normalizeTaskType(taskType ?? "");
   const def = getWorkflowType(code);
   const label = (def?.label ?? code) || "未选";
@@ -39,4 +39,4 @@ export function TaskTypeChip({ taskType }: { taskType?: string | null }) {
       </Badge>
     </Hint>
   );
-}
+};

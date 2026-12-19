@@ -9,13 +9,13 @@ import { Button } from "~/components/ui/button";
 import type { TaskItem } from "./history-types";
 import type { HistoryListController } from "./hooks/use-history-list";
 
-export function HistoryBatchBar({
+export const HistoryBatchBar = ({
   c,
   onAddToLibrary,
 }: {
   c: HistoryListController;
   onAddToLibrary: (tasks: Array<TaskItem>) => void;
-}) {
+}) => {
   return (
     <>
       {/* 批量选择与操作（#5704）：选择集合按 id 跨页保持；动作只编排既有单条出口。 */}
@@ -128,4 +128,4 @@ export function HistoryBatchBar({
       )}
     </>
   );
-}
+};

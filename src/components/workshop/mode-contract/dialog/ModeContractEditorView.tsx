@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 // ── 「模式契约」编辑器：纯展示视图（规范 17 §17.2 第③层）。两个入口（工坊 / 工作流库）共用同一份表单；契约本身由
 // `lib/workshop/model-mode-contract` 定义，展示分组与「已改」判据来自 `mode-contract-config`。
@@ -45,98 +46,197 @@ import { ContractRequiredToggle } from "../ContractRequiredBadge";
 import { ModeContractModeNav } from "./ModeContractModeNav";
 
 /** 中文展示名 + 机器 id：界面上只写中文时，对不上代码 / 日志 / 配置里的 id。 */
-function LabelWithId({ label, id }: { id: string; label: string }) {
+const LabelWithId = ({ label, id }: { id: string; label: string }) => {
   return (
     <>
       {label}
       <span className="text-ink-muted/60 text-2xs ml-1 font-mono">{id}</span>
     </>
   );
-}
+};
 
-export function ModeContractEditorView({
+/** 编辑区里的一段：每段独立背景框，边界清楚。 */
+const ContractSection = ({ children }: { children: React.ReactNode }) => {
+  return (
+    <section
+      className="border-border bg-surface flex flex-col gap-5 rounded-xl border p-5 shadow-sm"
+      data-slot="contract-section"
+    >
+      {children}
+    </section>
+  );
+};
+
+/** 输入口清单里的一行：序号 + 名称（悬停给类型，`size` 展开到组成，ISSUE #3762）
+ *  + 调序 / 必填·可选（徽标即开关，ISSUE #4072）/ 移除。 */
+const ContractInputRow = ({
   controller,
-  usage,
-  usageError = null,
+  draft,
+  input,
+  index,
+  onToggleSelect,
+  selected,
 }: {
   controller: ModeContractEditorController;
-  /** 各模式的使用量（第④层取数后传入；与影响面区块同一份数字，ISSUE #5755）。 */
-  usage: ReadonlyMap<string, ModeUsage>;
-  /** 使用量读数失败（#6096）：非 null 时那一行显示「读取失败」而非折算出的 0。 */
-  usageError?: string | null;
-}) {
-  const { mode, draft, stored } = controller;
+  draft: ModeContract;
+  index: number;
+  input: ModeContract["inputs"][number];
+  onToggleSelect: (id: ModeContract["inputs"][number]) => void;
+  selected: boolean;
+}) => {
+  const label = modeContractInputIdLabel(input, draft.customInputs);
+  const kind = customInputKindOf(input);
+  const typeInfo = contractInputTypeInfo(input, draft.customInputs ?? []);
+  const required = controller.isRequired(input);
 
   return (
-    /* 两栏分屏：高度由外层 `WorkspaceFrame` 给，这里只是把它切成一左一右。
-       `min-h-0` 让两栏都能在自己的滚动条里收缩（缺了它 flex 子项不会缩到内容以外）。 */
-    <div className="flex h-full min-h-0 flex-col">
-      {/* 页头走 `ui/page-header`（规范 03 §3.10 / 16 §16.2.4.73）。屏名已由页签给出，
-          故按 ISSUE #1693 不传可见 `title`（退成 `sr-only`），契约口径说明挂成页眉
-          右侧问号的悬浮「说明」（`viewHelp()`）。**不自绘关闭按钮**：「关」由页签承担。
-          横向留白只在这一层（`px-4 sm:px-8`）；上内距收成 `pt-4 sm:pt-5`（ISSUE #1871：
-          换 `WorkspaceFrame` 后外壳不再给内距，而页眉可见内容只有 sr-only 屏名）。 */}
-      <div className="px-4 sm:px-8">
-        <PageHeader className="pt-4 pb-3 sm:pt-5" srTitle={pageHeaderTitle("mode-contract")} />
-      </div>
-
-      <div className="flex min-h-0 flex-1 gap-6 px-4 pb-5 sm:px-8">
-        {/* 左栏：分类树（自己的滚动条，不推正文）。
-            外壳与模型适配屏同一份 `SideNavShell`（#6108）。 */}
-        <SideNavShell
-          heading={
-            /* 树的可见名（也是这一屏的稳定内容锚点）—— 不与 `aria-label` 重复，
-                后者说的是「这个导航区块叫什么」，这里说的是「选什么」。 */
-            <SectionLabel>选择要配置的模式</SectionLabel>
-          }
-          label="模式契约导航"
+    <div
+      className="border-border-subtle bg-surface-1 hover:border-border-strong hover:bg-surface-2 flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 transition-colors"
+      draggable
+      onDragOver={(event) => {
+        event.preventDefault();
+      }}
+      onDragStart={(event) => {
+        event.dataTransfer.setData("text/plain", input);
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        const id: unknown = event.dataTransfer.getData("text/plain");
+        if (isModeContractInputId(id)) {
+          controller.moveInputTo(id, index);
+        }
+      }}
+    >
+      <span className="flex min-w-0 items-center gap-2">
+        <Toggle
+          aria-label={`选择输入口 ${label}`}
+          className="h-7 px-1.5"
+          onPressedChange={() => {
+            onToggleSelect(input);
+          }}
+          pressed={selected}
+          size="sm"
+          variant="chip"
         >
-          <ModeContractModeNav
-            activeMode={mode}
-            onBatchApply={(modes) => {
-              void controller.applyToModes(modes);
-            }}
-            onBatchReset={(modes) => {
-              void controller.resetModes(modes);
-            }}
-            onSelect={controller.selectMode}
-            storedCustomized={(code) =>
-              isModeContractCustomized(code, stored, controller.configured)
-            }
-            unsavedMode={controller.dirty ? mode : null}
-            usage={usage}
-          />
-        </SideNavShell>
-
-        {/* 右栏：当前模式的编辑区（自己的滚动条）。 */}
-        <div className="custom-scrollbar mx-auto min-h-0 max-w-5xl min-w-0 flex-1 overflow-y-auto pb-6">
-          {draft ? (
-            <ModeContractDraftPanel
-              configured={controller.configured}
-              controller={controller}
-              draft={draft}
-              usage={usage.get(draft.mode)}
-              usageError={usageError}
-            />
+          {selected ? (
+            <Check aria-hidden className="size-4" />
           ) : (
-            <p className="text-ink-soft pt-2 text-sm">
-              从左侧选一条模式，配置它对外有哪些统一输入。
-            </p>
+            <Plus aria-hidden className="size-4" />
           )}
-        </div>
-      </div>
-
-      {/* 修改即自动保存（#3949 需求 1）：草稿有改动就自动落本机覆盖，
-          不再有「保存模式契约」按钮与切换确认弹窗。 */}
+        </Toggle>
+        {/* 类型与描述分两行（ISSUE #3778）：类型值用英文（与口 id 同一语言），
+            描述另起一行；无类型信息（未知口）时只给描述一行。 */}
+        <Hint
+          label={
+            <span>
+              {typeInfo.type !== "" && <span className="block">类型：{typeInfo.type}</span>}
+              <span className="block">{typeInfo.description}</span>
+            </span>
+          }
+          wrap
+        >
+          <span className="text-ink-bright min-w-0 cursor-help text-sm">
+            <span className="bg-subtle text-ink-muted text-2xs mr-1.5 rounded-md px-1.5 py-0.5 font-medium tabular-nums">
+              {index + 1}
+            </span>
+            <LabelWithId id={input} label={label} />
+            {kind && (
+              <span className="text-ink-muted bg-subtle border-border-strong text-2xs ml-2 rounded border px-1.5 py-0.5">
+                {customInputKindLabel(kind)}
+              </span>
+            )}
+          </span>
+        </Hint>
+        {/* 必填 / 可选：徽标即开关（点一下改这个口的「必备」状态）。此前那一格
+            是「勾选框 + 一句固定的『必备』」—— 勾上写「必备」、没勾也写
+            「必备」，读的人看不出「没勾 = 可选」。 */}
+        <Hint
+          label="必备口：本地工作流缺它的落点时，工坊里驱动不起来（点一下改这一口必不必备）"
+          wrap
+        >
+          <ContractRequiredToggle
+            onToggle={() => {
+              controller.toggleRequired(input);
+            }}
+            required={required}
+            srLabel={label}
+          />
+        </Hint>
+        {/* seed 口的「控件后行为」四态（ISSUE #6514）：复用画布那颗 `SeedModeButton`
+            （不另造控件），选中的值即本模式契约配的 seed 四态，写回草稿后随自动保存落盘。 */}
+        {input === "seed" && (
+          <SeedModeButton
+            mode={draft.seedMode}
+            onPick={(value) => {
+              if (isSeedMode(value)) {
+                controller.setDraft({ ...draft, seedMode: value });
+              }
+            }}
+          />
+        )}
+      </span>
+      <span className="flex shrink-0 items-center gap-1.5">
+        {/* 顺序**就是**工坊对外的参数顺序（序号即数组下标），
+            所以调序改的是契约本身，不是界面偏好。 */}
+        <span className="flex items-center gap-0.5">
+          <Button
+            aria-label={`上移 ${label}`}
+            className="text-ink-muted/70 hover:text-ink disabled:opacity-25"
+            disabled={index === 0}
+            onClick={() => {
+              controller.moveInput(input, -1);
+            }}
+            size="icon-sm"
+            variant="ghost"
+          >
+            <ArrowUp aria-hidden className="size-4" data-icon="inline-start" />
+          </Button>
+          <Button
+            aria-label={`下移 ${label}`}
+            className="text-ink-muted/70 hover:text-ink disabled:opacity-25"
+            disabled={index === draft.inputs.length - 1}
+            onClick={() => {
+              controller.moveInput(input, 1);
+            }}
+            size="icon-sm"
+            variant="ghost"
+          >
+            <ArrowDown aria-hidden className="size-4" data-icon="inline-start" />
+          </Button>
+        </span>
+        {/* 最后一口禁删的说明走 Hint（P82：不用原生 title=）；禁用态弹不出
+            原因，按组件口径挂 wrap 锚点。 */}
+        <Hint
+          label={
+            draft.inputs.length <= 1
+              ? "至少保留一个输入口：空清单的契约保存不了，工坊也驱动不起来"
+              : undefined
+          }
+          wrap
+        >
+          <Button
+            aria-label={`移除 ${label}`}
+            className="text-ink-muted/60 hover:text-danger-strong disabled:opacity-25"
+            disabled={draft.inputs.length <= 1}
+            onClick={() => {
+              controller.removeInput(input);
+            }}
+            size="icon-sm"
+            variant="ghost"
+          >
+            <X aria-hidden className="size-4" data-icon="inline-start" />
+          </Button>
+        </Hint>
+      </span>
     </div>
   );
-}
+};
 
 /**
  * 当前模式契约的编辑区 —— 输入口清单 + 参数库 + 保存。
  * 抽成局部组件只为让 `ModeContractEditorView` 那层只剩「布局」（规范 §12.13）。
  */
-function ModeContractDraftPanel({
+const ModeContractDraftPanel = ({
   configured,
   controller,
   draft,
@@ -149,7 +249,7 @@ function ModeContractDraftPanel({
   usage: ModeUsage | undefined;
   /** 使用量读数失败：非 null 时下面那行数字显示「读取失败」而非折算的 0。 */
   usageError?: string | null;
-}) {
+}) => {
   const { nextReferenceImageId } = controller;
   /* 「还原默认」只对真改过的模式出现：判据与左栏「已改」徽标同源（内容比较）。 */
   const customized = isModeContractCustomized(draft.mode, controller.stored, controller.configured);
@@ -352,181 +452,81 @@ function ModeContractDraftPanel({
       </ContractSection>
     </div>
   );
-}
-
-/** 编辑区里的一段：每段独立背景框，边界清楚。 */
-function ContractSection({ children }: { children: React.ReactNode }) {
-  return (
-    <section
-      className="border-border bg-surface flex flex-col gap-5 rounded-xl border p-5 shadow-sm"
-      data-slot="contract-section"
-    >
-      {children}
-    </section>
-  );
-}
-
-/** 输入口清单里的一行：序号 + 名称（悬停给类型，`size` 展开到组成，ISSUE #3762）
- *  + 调序 / 必填·可选（徽标即开关，ISSUE #4072）/ 移除。 */
-function ContractInputRow({
+};
+export const ModeContractEditorView = ({
   controller,
-  draft,
-  input,
-  index,
-  onToggleSelect,
-  selected,
+  usage,
+  usageError = null,
 }: {
   controller: ModeContractEditorController;
-  draft: ModeContract;
-  index: number;
-  input: ModeContract["inputs"][number];
-  onToggleSelect: (id: ModeContract["inputs"][number]) => void;
-  selected: boolean;
-}) {
-  const label = modeContractInputIdLabel(input, draft.customInputs);
-  const kind = customInputKindOf(input);
-  const typeInfo = contractInputTypeInfo(input, draft.customInputs ?? []);
-  const required = controller.isRequired(input);
+  /** 各模式的使用量（第④层取数后传入；与影响面区块同一份数字，ISSUE #5755）。 */
+  usage: ReadonlyMap<string, ModeUsage>;
+  /** 使用量读数失败（#6096）：非 null 时那一行显示「读取失败」而非折算出的 0。 */
+  usageError?: string | null;
+}) => {
+  const { mode, draft, stored } = controller;
 
   return (
-    <div
-      className="border-border-subtle bg-surface-1 hover:border-border-strong hover:bg-surface-2 flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 transition-colors"
-      draggable
-      onDragOver={(event) => {
-        event.preventDefault();
-      }}
-      onDragStart={(event) => {
-        event.dataTransfer.setData("text/plain", input);
-      }}
-      onDrop={(event) => {
-        event.preventDefault();
-        const id: unknown = event.dataTransfer.getData("text/plain");
-        if (isModeContractInputId(id)) {
-          controller.moveInputTo(id, index);
-        }
-      }}
-    >
-      <span className="flex min-w-0 items-center gap-2">
-        <Toggle
-          aria-label={`选择输入口 ${label}`}
-          className="h-7 px-1.5"
-          onPressedChange={() => {
-            onToggleSelect(input);
-          }}
-          pressed={selected}
-          size="sm"
-          variant="chip"
+    /* 两栏分屏：高度由外层 `WorkspaceFrame` 给，这里只是把它切成一左一右。
+       `min-h-0` 让两栏都能在自己的滚动条里收缩（缺了它 flex 子项不会缩到内容以外）。 */
+    <div className="flex h-full min-h-0 flex-col">
+      {/* 页头走 `ui/page-header`（规范 03 §3.10 / 16 §16.2.4.73）。屏名已由页签给出，
+          故按 ISSUE #1693 不传可见 `title`（退成 `sr-only`），契约口径说明挂成页眉
+          右侧问号的悬浮「说明」（`viewHelp()`）。**不自绘关闭按钮**：「关」由页签承担。
+          横向留白只在这一层（`px-4 sm:px-8`）；上内距收成 `pt-4 sm:pt-5`（ISSUE #1871：
+          换 `WorkspaceFrame` 后外壳不再给内距，而页眉可见内容只有 sr-only 屏名）。 */}
+      <div className="px-4 sm:px-8">
+        <PageHeader className="pt-4 pb-3 sm:pt-5" srTitle={pageHeaderTitle("mode-contract")} />
+      </div>
+
+      <div className="flex min-h-0 flex-1 gap-6 px-4 pb-5 sm:px-8">
+        {/* 左栏：分类树（自己的滚动条，不推正文）。
+            外壳与模型适配屏同一份 `SideNavShell`（#6108）。 */}
+        <SideNavShell
+          heading={
+            /* 树的可见名（也是这一屏的稳定内容锚点）—— 不与 `aria-label` 重复，
+                后者说的是「这个导航区块叫什么」，这里说的是「选什么」。 */
+            <SectionLabel>选择要配置的模式</SectionLabel>
+          }
+          label="模式契约导航"
         >
-          {selected ? (
-            <Check aria-hidden className="size-4" />
+          <ModeContractModeNav
+            activeMode={mode}
+            onBatchApply={(modes) => {
+              void controller.applyToModes(modes);
+            }}
+            onBatchReset={(modes) => {
+              void controller.resetModes(modes);
+            }}
+            onSelect={controller.selectMode}
+            storedCustomized={(code) =>
+              isModeContractCustomized(code, stored, controller.configured)
+            }
+            unsavedMode={controller.dirty ? mode : null}
+            usage={usage}
+          />
+        </SideNavShell>
+
+        {/* 右栏：当前模式的编辑区（自己的滚动条）。 */}
+        <div className="custom-scrollbar mx-auto min-h-0 max-w-5xl min-w-0 flex-1 overflow-y-auto pb-6">
+          {draft ? (
+            <ModeContractDraftPanel
+              configured={controller.configured}
+              controller={controller}
+              draft={draft}
+              usage={usage.get(draft.mode)}
+              usageError={usageError}
+            />
           ) : (
-            <Plus aria-hidden className="size-4" />
+            <p className="text-ink-soft pt-2 text-sm">
+              从左侧选一条模式，配置它对外有哪些统一输入。
+            </p>
           )}
-        </Toggle>
-        {/* 类型与描述分两行（ISSUE #3778）：类型值用英文（与口 id 同一语言），
-            描述另起一行；无类型信息（未知口）时只给描述一行。 */}
-        <Hint
-          label={
-            <span>
-              {typeInfo.type !== "" && <span className="block">类型：{typeInfo.type}</span>}
-              <span className="block">{typeInfo.description}</span>
-            </span>
-          }
-          wrap
-        >
-          <span className="text-ink-bright min-w-0 cursor-help text-sm">
-            <span className="bg-subtle text-ink-muted text-2xs mr-1.5 rounded-md px-1.5 py-0.5 font-medium tabular-nums">
-              {index + 1}
-            </span>
-            <LabelWithId id={input} label={label} />
-            {kind && (
-              <span className="text-ink-muted bg-subtle border-border-strong text-2xs ml-2 rounded border px-1.5 py-0.5">
-                {customInputKindLabel(kind)}
-              </span>
-            )}
-          </span>
-        </Hint>
-        {/* 必填 / 可选：徽标即开关（点一下改这个口的「必备」状态）。此前那一格
-            是「勾选框 + 一句固定的『必备』」—— 勾上写「必备」、没勾也写
-            「必备」，读的人看不出「没勾 = 可选」。 */}
-        <Hint
-          label="必备口：本地工作流缺它的落点时，工坊里驱动不起来（点一下改这一口必不必备）"
-          wrap
-        >
-          <ContractRequiredToggle
-            onToggle={() => {
-              controller.toggleRequired(input);
-            }}
-            required={required}
-            srLabel={label}
-          />
-        </Hint>
-        {/* seed 口的「控件后行为」四态（ISSUE #6514）：复用画布那颗 `SeedModeButton`
-            （不另造控件），选中的值即本模式契约配的 seed 四态，写回草稿后随自动保存落盘。 */}
-        {input === "seed" && (
-          <SeedModeButton
-            mode={draft.seedMode}
-            onPick={(value) => {
-              if (isSeedMode(value)) {
-                controller.setDraft({ ...draft, seedMode: value });
-              }
-            }}
-          />
-        )}
-      </span>
-      <span className="flex shrink-0 items-center gap-1.5">
-        {/* 顺序**就是**工坊对外的参数顺序（序号即数组下标），
-            所以调序改的是契约本身，不是界面偏好。 */}
-        <span className="flex items-center gap-0.5">
-          <Button
-            aria-label={`上移 ${label}`}
-            className="text-ink-muted/70 hover:text-ink disabled:opacity-25"
-            disabled={index === 0}
-            onClick={() => {
-              controller.moveInput(input, -1);
-            }}
-            size="icon-sm"
-            variant="ghost"
-          >
-            <ArrowUp aria-hidden className="size-4" data-icon="inline-start" />
-          </Button>
-          <Button
-            aria-label={`下移 ${label}`}
-            className="text-ink-muted/70 hover:text-ink disabled:opacity-25"
-            disabled={index === draft.inputs.length - 1}
-            onClick={() => {
-              controller.moveInput(input, 1);
-            }}
-            size="icon-sm"
-            variant="ghost"
-          >
-            <ArrowDown aria-hidden className="size-4" data-icon="inline-start" />
-          </Button>
-        </span>
-        {/* 最后一口禁删的说明走 Hint（P82：不用原生 title=）；禁用态弹不出
-            原因，按组件口径挂 wrap 锚点。 */}
-        <Hint
-          label={
-            draft.inputs.length <= 1
-              ? "至少保留一个输入口：空清单的契约保存不了，工坊也驱动不起来"
-              : undefined
-          }
-          wrap
-        >
-          <Button
-            aria-label={`移除 ${label}`}
-            className="text-ink-muted/60 hover:text-danger-strong disabled:opacity-25"
-            disabled={draft.inputs.length <= 1}
-            onClick={() => {
-              controller.removeInput(input);
-            }}
-            size="icon-sm"
-            variant="ghost"
-          >
-            <X aria-hidden className="size-4" data-icon="inline-start" />
-          </Button>
-        </Hint>
-      </span>
+        </div>
+      </div>
+
+      {/* 修改即自动保存（#3949 需求 1）：草稿有改动就自动落本机覆盖，
+          不再有「保存模式契约」按钮与切换确认弹窗。 */}
     </div>
   );
-}
+};

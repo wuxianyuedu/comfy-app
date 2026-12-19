@@ -9,7 +9,7 @@ import { Button } from "~/components/ui/button";
 
 import type { UnencapsulatedWorkflow } from "./model-test-config";
 
-export function ModelTestUnencapsulatedNotice({
+export const ModelTestUnencapsulatedNotice = ({
   onOpen,
   workflows,
 }: {
@@ -17,7 +17,7 @@ export function ModelTestUnencapsulatedNotice({
   onOpen: (workflowId: string) => void;
   /** 当前用途下未封装、因而不可测的工作流。 */
   workflows: Array<UnencapsulatedWorkflow>;
-}) {
+}) => {
   if (workflows.length === 0) {
     return null;
   }
@@ -46,4 +46,4 @@ export function ModelTestUnencapsulatedNotice({
       )}
     </div>
   );
-}
+};

@@ -29,7 +29,7 @@ const DRAG_CANCEL_SELECTOR = "input, textarea, select, button, [contenteditable]
  * v3：Handle 从 row wrapper 移到 subrow（subrow relative），圆心 = subrow 50% = 16h 中心 y=8（相对 row）；
  * Ardot H-pos-in y=85 → 圆心 91 = PortRow1 y=77 + subrow 圆心 y_in_row=14；字符串行（86h）= subrow 中心，
  * 数字行（33h）≈ 17 → 与 Ardot H-seed-in 圆心 265 一致。 */
-export function WirePortRows({
+export const WirePortRows = ({
   wireInputs,
   outputs,
   values,
@@ -81,7 +81,7 @@ export function WirePortRows({
   uploadTarget: string | null;
   values: Record<string, unknown>;
   wireInputs: Array<WorkflowIOEntry & { control: ControlKind; ioKey: string }>;
-}) {
+}) => {
   /* 行级内联处理器每轮渲染重建：它们很小，重绑闭包能让 draggingKey 保持新鲜，无需在热路径上 useMemo。
    * 拖拽状态住在 DynamicWorkflowForm（父级），好让高亮在 widget 行与端口行之间一致；
    * 这里上抛 onPortDragStart / onPortDragEnd，父级据此更新 draggingKey setter。 */
@@ -386,4 +386,4 @@ export function WirePortRows({
       )}
     </div>
   );
-}
+};

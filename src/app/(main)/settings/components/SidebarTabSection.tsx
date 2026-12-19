@@ -43,7 +43,80 @@ const MODE_HINT: Record<SidebarTabMode, string> = {
 /** 配置面里没有这一项时的兜底：项目默认为每个全局视图都写了档位，缺项按「常驻」处理。 */
 const FALLBACK_MODE: SidebarTabMode = "independent";
 
-export function SidebarTabSection() {
+/* 两档药丸单选（方向键契约由 `RadioGroup` 基元下发）。页签行为与「启动耗时入口」
+ * 两处共用这一份：显式传 `values` / `labels`，不靠默认值与类型断言（§05 禁断言）。
+ * `ariaLabel` 由调用方给 —— 两档所在行的语义不同，不能都叫「的页签行为」。 */
+const Choice = <T extends string>({
+  ariaLabel,
+  labels,
+  onChange,
+  values,
+  value,
+}: {
+  ariaLabel: string;
+  labels: Record<T, string>;
+  onChange: (mode: T) => void;
+  value: T;
+  values: ReadonlyArray<T>;
+}) => {
+  return (
+    <RadioGroup
+      aria-label={ariaLabel}
+      /* `w-auto` 是必须的：基元自带 `w-full`，而这一行左边是文字、右边是两颗药丸 ——
+         不把它收成内容宽，整行会被药丸占满、左侧文字被压成一字宽的竖列（实测截图）。 */
+      className="flex w-auto shrink-0 gap-1"
+      onValueChange={(raw) => {
+        /* 基元的 `onValueChange` 出参是 `any`：先落 `unknown`，再按传入值域收窄。 */
+        const v: unknown = raw;
+        const hit = values.find((candidate) => candidate === v);
+        if (hit !== undefined) {
+          onChange(hit);
+        }
+      }}
+      value={value}
+    >
+      {values.map((mode) => (
+        <RadioGroupItem
+          key={mode}
+          nativeButton
+          render={
+            <Button
+              className="data-checked:border-primary data-checked:bg-primary-soft data-checked:text-primary-strong data-checked:hover:border-primary data-checked:hover:bg-primary-soft data-checked:hover:text-primary-strong data-unchecked:border-border data-unchecked:bg-surface-row data-unchecked:text-ink-muted data-unchecked:hover:border-border-strong data-unchecked:hover:text-ink aspect-auto! size-auto! rounded-lg border px-3 py-1.5 text-xs **:data-[slot=radio-group-indicator]:hidden"
+              size="sm"
+              variant="ghost"
+            />
+          }
+          value={mode}
+        >
+          {labels[mode]}
+        </RadioGroupItem>
+      ))}
+    </RadioGroup>
+  );
+};
+
+/** 页签行为的两档单选（值域固定为 `SidebarTabMode`）。 */
+const ModeChoice = ({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  onChange: (mode: SidebarTabMode) => void;
+  value: SidebarTabMode;
+}) => {
+  return (
+    <Choice
+      ariaLabel={`${label}的页签行为`}
+      labels={SIDEBAR_TAB_MODE_LABEL}
+      onChange={onChange}
+      value={value}
+      values={["independent", "shared"]}
+    />
+  );
+};
+
+export const SidebarTabSection = () => {
   const c = useSidebarTabSection();
   const items = configurableTabViews();
   /* 启动耗时入口落点（ISSUE #5420）：本机偏好，与页签行为同住这一节。
@@ -171,77 +244,4 @@ export function SidebarTabSection() {
       </SettingsCard>
     </>
   );
-}
-
-/* 两档药丸单选（方向键契约由 `RadioGroup` 基元下发）。页签行为与「启动耗时入口」
- * 两处共用这一份：显式传 `values` / `labels`，不靠默认值与类型断言（§05 禁断言）。
- * `ariaLabel` 由调用方给 —— 两档所在行的语义不同，不能都叫「的页签行为」。 */
-function Choice<T extends string>({
-  ariaLabel,
-  labels,
-  onChange,
-  values,
-  value,
-}: {
-  ariaLabel: string;
-  labels: Record<T, string>;
-  onChange: (mode: T) => void;
-  value: T;
-  values: ReadonlyArray<T>;
-}) {
-  return (
-    <RadioGroup
-      aria-label={ariaLabel}
-      /* `w-auto` 是必须的：基元自带 `w-full`，而这一行左边是文字、右边是两颗药丸 ——
-         不把它收成内容宽，整行会被药丸占满、左侧文字被压成一字宽的竖列（实测截图）。 */
-      className="flex w-auto shrink-0 gap-1"
-      onValueChange={(raw) => {
-        /* 基元的 `onValueChange` 出参是 `any`：先落 `unknown`，再按传入值域收窄。 */
-        const v: unknown = raw;
-        const hit = values.find((candidate) => candidate === v);
-        if (hit !== undefined) {
-          onChange(hit);
-        }
-      }}
-      value={value}
-    >
-      {values.map((mode) => (
-        <RadioGroupItem
-          key={mode}
-          nativeButton
-          render={
-            <Button
-              className="data-checked:border-primary data-checked:bg-primary-soft data-checked:text-primary-strong data-checked:hover:border-primary data-checked:hover:bg-primary-soft data-checked:hover:text-primary-strong data-unchecked:border-border data-unchecked:bg-surface-row data-unchecked:text-ink-muted data-unchecked:hover:border-border-strong data-unchecked:hover:text-ink aspect-auto! size-auto! rounded-lg border px-3 py-1.5 text-xs **:data-[slot=radio-group-indicator]:hidden"
-              size="sm"
-              variant="ghost"
-            />
-          }
-          value={mode}
-        >
-          {labels[mode]}
-        </RadioGroupItem>
-      ))}
-    </RadioGroup>
-  );
-}
-
-/** 页签行为的两档单选（值域固定为 `SidebarTabMode`）。 */
-function ModeChoice({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  onChange: (mode: SidebarTabMode) => void;
-  value: SidebarTabMode;
-}) {
-  return (
-    <Choice
-      ariaLabel={`${label}的页签行为`}
-      labels={SIDEBAR_TAB_MODE_LABEL}
-      onChange={onChange}
-      value={value}
-      values={["independent", "shared"]}
-    />
-  );
-}
+};

@@ -14,7 +14,7 @@ export type DisclosureMarker = "none" | "caret" | "chevron";
 
 const MARKER_BASE = "shrink-0 transition-transform";
 
-export function Disclosure({
+export const Disclosure = ({
   open,
   defaultOpen,
   onOpenChange,
@@ -68,7 +68,7 @@ export function Disclosure({
   tabIndex?: number;
   trailing?: React.ReactNode;
   trigger: React.ReactNode;
-}) {
+}) => {
   return (
     <CollapsiblePrimitive.Root
       /* 整排的容器：调用处要 `leading` / `trailing` 与触发开关同排时，
@@ -135,4 +135,4 @@ export function Disclosure({
       </CollapsiblePrimitive.Panel>
     </CollapsiblePrimitive.Root>
   );
-}
+};

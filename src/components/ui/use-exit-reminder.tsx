@@ -11,14 +11,14 @@
  * 所以可在任何容器里无条件渲染，不必让调用处先算「现在该不该显示」。用 `role="status"` 而不是
  * `alert`：它是「当前状态」的播报（这件事一直在），不是「刚刚发生了什么」，读屏只通知一次。
  */
-export function ExitReminder({
+export const ExitReminder = ({
   children,
   className = "",
 }: {
   children: React.ReactNode;
   /** 额外类名（内边距 / 圆角这类**布局**决定由调用处给）。 */
   className?: string;
-}) {
+}) => {
   // 属性段落里不要插 JSX 花括号注释：它只能出现在子节点位置，写在属性之间会把
   // 属性段整段截断。
   return (
@@ -29,7 +29,7 @@ export function ExitReminder({
       {children}
     </p>
   );
-}
+};
 
 /** 「这一屏有会丢的东西」的**信号**注册，挂在**提供信号的元素**上。用 `data-` 属性而不是 class：属性是给 CSS 判据读的、
  * class 是给样式读的，混在一起后「这条 class 还有没有消费者」就数不清了（规范 03 §3.6.1.1「豁免会过期」的教训）。

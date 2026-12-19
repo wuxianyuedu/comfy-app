@@ -13,7 +13,7 @@ import { zClass } from "~/lib/shell/overlay-z";
 /* 编辑器渲染期异常兜底：此前无错误边界，WorkflowEditorInner 抛错会让 React 卸载整棵子树
  *（表现为工作流库列表闪现或白屏且无法定位）。接入后崩溃停留在编辑器内，显示错误详情 +
  *「返回」按钮（用户主动点击才回库），console 同步打印 componentStack。 */
-function EditorCrashFallback({ error, onClose }: { error: Error | null; onClose: () => void }) {
+const EditorCrashFallback = ({ error, onClose }: { error: Error | null; onClose: () => void }) => {
   return (
     <FullScreenLayer
       className="bg-canvas flex items-center justify-center"
@@ -34,9 +34,9 @@ function EditorCrashFallback({ error, onClose }: { error: Error | null; onClose:
       </div>
     </FullScreenLayer>
   );
-}
+};
 
-export function WorkflowCanvasEditor({
+export const WorkflowCanvasEditor = ({
   workflowId,
   open,
   onClose,
@@ -46,7 +46,7 @@ export function WorkflowCanvasEditor({
   onSave?: () => void;
   open: boolean;
   workflowId: string;
-}) {
+}) => {
   if (!open) {
     return null;
   }
@@ -55,6 +55,7 @@ export function WorkflowCanvasEditor({
     <ErrorBoundary
       fallback={(error) => <EditorCrashFallback error={error} onClose={onClose} />}
       onError={(error) => {
+        // oxlint-disable-next-line no-console -- 客户端日志口：console 由 LogProvider 拦截进应用日志面板（规范 07 §7.6）
         console.error("[WorkflowCanvasEditor] 渲染异常，编辑器已降级", error);
       }}
     >
@@ -63,4 +64,4 @@ export function WorkflowCanvasEditor({
       </ReactFlowProvider>
     </ErrorBoundary>
   );
-}
+};

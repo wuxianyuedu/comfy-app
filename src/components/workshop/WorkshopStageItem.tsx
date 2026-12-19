@@ -27,7 +27,7 @@ export type WorkshopStageItemProps = {
   subtitle: string;
 };
 
-export function WorkshopStageItem({
+export const WorkshopStageItem = ({
   label,
   subtitle,
   ordinal,
@@ -36,7 +36,7 @@ export function WorkshopStageItem({
   isCurrent,
   onSelect,
   className,
-}: WorkshopStageItemProps) {
+}: WorkshopStageItemProps) => {
   const done = ratio >= 1;
   return (
     <Button
@@ -80,4 +80,4 @@ export function WorkshopStageItem({
       </div>
     </Button>
   );
-}
+};

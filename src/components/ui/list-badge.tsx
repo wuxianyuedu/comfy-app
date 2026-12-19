@@ -17,7 +17,7 @@ type ListBadgeProps = OmitOwnProps<React.ComponentProps<typeof Badge>, "size" | 
   tone?: ListBadgeTone;
 };
 
-export function ListBadge({ children, tone = "neutral", className, ...props }: ListBadgeProps) {
+export const ListBadge = ({ children, tone = "neutral", className, ...props }: ListBadgeProps) => {
   return (
     <Badge
       /* list-badge 视觉契约：**无边框**。Badge cva 的 tone 会带
@@ -31,4 +31,4 @@ export function ListBadge({ children, tone = "neutral", className, ...props }: L
       {children}
     </Badge>
   );
-}
+};

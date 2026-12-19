@@ -366,14 +366,14 @@ describe("useInterval", () => {
 });
 
 /** 页签可见性测试台：包一层 `ViewTabActiveProvider`，按需翻转「本屏是不是当前页」。 */
-function createTabHarness() {
+const createTabHarness = () => {
   let flip: ((v: boolean) => void) | null = null;
-  function Wrapper({ children }: { children: ReactNode }) {
+  const Wrapper = ({ children }: { children: ReactNode }) => {
     const [active, setActive] = useState(true);
     // oxlint-disable-next-line react/globals -- 测试探针：把渲染期拿到的 controller / setter 挂到模块作用域，供用例在 act() 外调动作；这里没有生产渲染（React Compiler 不参与），生产代码同类写法应改用 ref
     flip = setActive;
     return <ViewTabActiveProvider active={active}>{children}</ViewTabActiveProvider>;
-  }
+  };
   return {
     Wrapper,
     /** active=true 表示本屏是当前页签；false 表示它被切到后台隐藏了。 */
@@ -381,7 +381,7 @@ function createTabHarness() {
       flip?.(active);
     },
   };
-}
+};
 
 describe("useInterval 的页签隐藏档（ISSUE #4598）", () => {
   it("默认开：隐藏页签的定时器停掉，切回当前页立即补跑一次并恢复", async () => {

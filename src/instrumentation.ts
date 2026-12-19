@@ -113,6 +113,7 @@ export async function register() {
             }
           })
           .catch(() => undefined);
+        // oxlint-disable-next-line no-console -- 启动期 console 出口：logger / 流捕获尚未就绪前只有 console 可用（且本文件不静态引入 pino 以保 Edge 编译图）
         console.error(`[boot] ${branch} 启动分支失败：${detail}`);
       }
     };
@@ -152,9 +153,11 @@ export async function register() {
         const detail = branches
           .map(([name]) => `${name}=${branchDoneMs.get(name) ?? "?"}ms`)
           .join(" · ");
+        // oxlint-disable-next-line no-console -- 启动期 console 出口：logger / 流捕获尚未就绪前只有 console 可用（且本文件不静态引入 pino 以保 Edge 编译图）
         console.info(`[boot] 后台启动分支全部完成（并行，不阻塞服务就绪）：${detail}`);
       })
       .catch((error: unknown) => {
+        // oxlint-disable-next-line no-console -- 启动期 console 出口：logger / 流捕获尚未就绪前只有 console 可用（且本文件不静态引入 pino 以保 Edge 编译图）
         console.error(`[boot] 启动分支汇总失败：${String(error)}`);
       });
   }

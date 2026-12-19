@@ -48,7 +48,7 @@ type StepperInputProps = {
   value: string;
 };
 
-export function StepperInput({
+export const StepperInput = ({
   value,
   onValueChange,
   onCommit,
@@ -61,7 +61,7 @@ export function StepperInput({
   disabled,
   className,
   inputClassName,
-}: StepperInputProps) {
+}: StepperInputProps) => {
   const decimals = (String(step).split(".")[1] ?? "").length;
 
   /** 点箭头：按 step 档取整 + 夹进边界，再走一次提交。当前值不是数时从
@@ -134,4 +134,4 @@ export function StepperInput({
       </div>
     </div>
   );
-}
+};

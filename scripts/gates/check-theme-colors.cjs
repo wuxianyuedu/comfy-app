@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // @ts-nocheck -- 主题色扫描（供 .githooks/pre-commit 与 CI 调用）
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * 主题色扫描 —— 规范见 docs/standards/03-样式与-tailwind.md §3.6 / §3.6.1。
  *

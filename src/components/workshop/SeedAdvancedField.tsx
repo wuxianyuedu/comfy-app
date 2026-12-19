@@ -20,7 +20,7 @@ export type SeedAdvancedFieldProps = {
   value: string;
 };
 
-export function SeedAdvancedField({ value, onChange, disabled }: SeedAdvancedFieldProps) {
+export const SeedAdvancedField = ({ value, onChange, disabled }: SeedAdvancedFieldProps) => {
   return (
     <Disclosure
       /* 高级是参数区的次级控件：触发行按内容宽度，不铺满；展开的种子面板
@@ -60,4 +60,4 @@ export function SeedAdvancedField({ value, onChange, disabled }: SeedAdvancedFie
       </div>
     </Disclosure>
   );
-}
+};

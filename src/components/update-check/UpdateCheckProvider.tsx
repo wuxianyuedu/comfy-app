@@ -51,7 +51,7 @@ function bodyOf(
   return `检测到需重启应用才生效的本地改动：\n\n${parts.join("\n")}\n\n请重启应用以让改动生效。`;
 }
 
-export function UpdateCheckProvider() {
+export const UpdateCheckProvider = () => {
   const toast = useToast();
   const setEnabled = useUpdateCheckStore((s) => s.setEnabled);
   const registerManual = useUpdateCheckStore((s) => s.registerManual);
@@ -110,4 +110,4 @@ export function UpdateCheckProvider() {
   useHotkey({ key: "u", mod: true, shift: true }, checkFromShortcut);
 
   return null;
-}
+};

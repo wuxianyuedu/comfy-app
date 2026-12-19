@@ -29,14 +29,14 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** 受控适配：切档位要真发生（宽高与摘要都是派生量），所以 story 自己持状态。 */
-function LivePicker({
+const LivePicker = ({
   initial,
   ...rest
 }: {
   disabled?: boolean;
   initial: ShotSizeState;
   scene?: "image" | "video";
-}) {
+}) => {
   const [value, setValue] = useState(initial);
   return (
     <div className="flex flex-col gap-2">
@@ -46,7 +46,7 @@ function LivePicker({
       </p>
     </div>
   );
-}
+};
 
 /** 默认档（`DEFAULT_SHOT_SIZE` = `DEFAULT_SIZE_SPEC` 的薄转发）。 */
 export const Default: Story = {

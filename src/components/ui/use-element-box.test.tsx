@@ -11,19 +11,19 @@ afterEach(() => {
 });
 
 /** 探针：把量到的盒子经 `onBox` 回调出来，渲染一个被量的 div。 */
-function Probe({
+const Probe = ({
   onBox,
   unmountTarget = false,
 }: {
   onBox: (box: ReturnType<typeof useElementBox>[1]) => void;
   unmountTarget?: boolean;
-}) {
+}) => {
   const [ref, box] = useElementBox();
   useEffect(() => {
     onBox(box);
   }, [box, onBox]);
   return unmountTarget ? <div /> : <div data-testid="target" ref={ref} />;
-}
+};
 
 describe("useElementBox", () => {
   it("元素挂上后量一次（不等到第一次尺寸变化）", () => {

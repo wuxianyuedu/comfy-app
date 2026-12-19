@@ -71,7 +71,7 @@ type Story = StoryObj<typeof meta>;
 
 /** 一份完整左轨：Provider + Header/Content/Footer + 三组菜单
  *  （含 `Sub` / `Action` / `Badge` / 骨架）。 */
-function Shell({
+const Shell = ({
   collapsible = "icon",
   variant = "sidebar",
   side = "left",
@@ -81,7 +81,7 @@ function Shell({
   defaultOpen?: boolean;
   side?: "left" | "right";
   variant?: "sidebar" | "floating" | "inset";
-}) {
+}) => {
   return (
     <SidebarProvider defaultOpen={defaultOpen}>
       <Sidebar collapsible={collapsible} side={side} variant={variant}>
@@ -170,7 +170,7 @@ function Shell({
       </SidebarInset>
     </SidebarProvider>
   );
-}
+};
 
 /** 完整左轨（`collapsible="icon"`）：点触发钮看它收成图标轨 ——
  *  `SidebarGroupLabel` 那两行会隐掉（`-mt-8 opacity-0`）。 */

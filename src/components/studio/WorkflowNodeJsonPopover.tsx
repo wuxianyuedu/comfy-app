@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /* ════════════════════════════════════════════════════════════════════════
  *  WorkflowNodeJsonPopover.tsx — 节点 JSON 查看弹层（纯展示组件）。
  *  不 import 任何 store / context：靠这一条打破与 WorkflowStores.tsx 的循环依赖
@@ -94,7 +95,7 @@ function buildViewJson(nodeView: RawNodeView | null): RawNodeJson | null {
   return Object.keys(out).length ? out : null;
 }
 
-export function NodeJsonPopover({
+export const NodeJsonPopover = ({
   request,
   getJson,
   getView,
@@ -104,7 +105,7 @@ export function NodeJsonPopover({
   getView: (nodeId: string) => RawNodeView | null;
   onDismiss: () => void;
   request: NodeJsonViewerRequest;
-}) {
+}) => {
   const json = useMemo(() => getJson(request.nodeId), [getJson, request.nodeId]);
   const nodeView = useMemo(() => getView(request.nodeId) ?? null, [getView, request.nodeId]);
   const [tab, setTab] = useState<"saved" | "view">("view");
@@ -476,4 +477,4 @@ export function NodeJsonPopover({
       </PopoverContent>
     </Popover>
   );
-}
+};

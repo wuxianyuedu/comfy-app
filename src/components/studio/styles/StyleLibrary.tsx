@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 /**
  * `StyleLibrary` — 风格库页（ISSUE #5069）。
@@ -50,7 +51,7 @@ import {
 } from "./style-draft";
 import { ANIME_CHARACTER_PRESETS, SCENE_PRESETS } from "./style-presets";
 
-function StyleRow({
+const StyleRow = ({
   selected,
   style,
   onToggle,
@@ -58,7 +59,7 @@ function StyleRow({
   onToggle: (slug: string) => void;
   selected: boolean;
   style: StyleItem;
-}) {
+}) => {
   return (
     <Toggle
       aria-description="选择画风"
@@ -80,9 +81,9 @@ function StyleRow({
       )}
     </Toggle>
   );
-}
+};
 
-function NewStyleForm({
+const NewStyleForm = ({
   createError,
   creating,
   draft,
@@ -96,7 +97,7 @@ function NewStyleForm({
   onCancel: () => void;
   onChange: (patch: Partial<NewStyleDraft>) => void;
   onSubmit: () => void;
-}) {
+}) => {
   /* 两步（#6107）：第一步只问用途与风格方向；标识由系统派生，用户不再手填。 */
   const [step, setStep] = useState<"meta" | "detail">("meta");
   const metaStep = step === "meta";
@@ -260,9 +261,9 @@ function NewStyleForm({
       )}
     </div>
   );
-}
+};
 
-export function StyleLibrary() {
+export const StyleLibrary = () => {
   const c = useStyleLibrary();
   const selectedSlugs = new Set(c.selectedSlugs);
   const chosen = c.styles.filter((style) => selectedSlugs.has(style.slug));
@@ -271,7 +272,6 @@ export function StyleLibrary() {
   const addToLibrary = (result: StyleResult) => {
     setLibraryTarget(buildResearchLibraryTarget(result, "style"));
   };
-
   return (
     <DocumentFrame
       backdrop={<AuroraBackdrop />}
@@ -502,4 +502,4 @@ export function StyleLibrary() {
       />
     </DocumentFrame>
   );
-}
+};

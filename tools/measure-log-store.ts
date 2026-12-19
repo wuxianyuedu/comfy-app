@@ -38,7 +38,7 @@ function makeEntries(n: number, seqBase: number, timeBase: number): Array<LogEnt
       id: `probe-${seqBase + i}`,
       seq: seqBase + i,
       time: timeBase + i,
-      level: levels[i % levels.length]!,
+      level: levels[i % levels.length] ?? "info",
       message: sampleLine(i),
       source: "system",
       origin: "app-runtime",
@@ -57,7 +57,7 @@ function medianMs(fn: () => void, runs: number): number {
     samples.push(performance.now() - t0);
   }
   samples.sort((a, b) => a - b);
-  return samples[Math.floor(samples.length / 2)]!;
+  return samples[Math.floor(samples.length / 2)] ?? 0;
 }
 
 const args = process.argv.slice(2);

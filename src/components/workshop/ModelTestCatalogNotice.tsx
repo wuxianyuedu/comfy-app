@@ -12,7 +12,7 @@ import { Button } from "~/components/ui/button";
 
 import type { ModelTestCatalogErrors } from "./model-test-config";
 
-export function ModelTestCatalogNotice({
+export const ModelTestCatalogNotice = ({
   compact = false,
   errors,
   onRetry,
@@ -29,7 +29,7 @@ export function ModelTestCatalogNotice({
   retrying?: boolean;
   /** danger = 没有任何候选可用；warning = 部分来源失败、已有候选仍可用。 */
   tone?: "danger" | "warning";
-}) {
+}) => {
   const lines = [errors.config, errors.contracts, errors.workflows].filter(
     (line): line is string => line !== null,
   );
@@ -83,4 +83,4 @@ export function ModelTestCatalogNotice({
       </AlertAction>
     </Alert>
   );
-}
+};

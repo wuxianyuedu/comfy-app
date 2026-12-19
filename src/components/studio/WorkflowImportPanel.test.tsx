@@ -22,10 +22,10 @@ const createMut: UseWorkflowImportArgs["createMut"] = {
   mutateAsync: vi.fn<UseWorkflowImportArgs["createMut"]["mutateAsync"]>(),
 };
 
-function Harness() {
+const Harness = () => {
   const state = useWorkflowImport({ createMut, load: () => undefined });
   return <WorkflowImportPanel onClose={() => undefined} onImport={() => undefined} state={state} />;
-}
+};
 
 /** jsdom 各版本对 `Blob.text()` 的支持不一致，这里直接钉死读取结果。 */
 function jsonFile(name: string, content: unknown): File {

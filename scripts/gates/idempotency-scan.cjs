@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // @ts-nocheck -- 幂等/并发判据的**规则本体**（被 check-idempotency.cjs 与它的自测调用，自己不判成败）
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * 幂等 / 并发判据的**规则本体与识别口径** —— 文件头的判据说明在 `check-idempotency.cjs`。
  *

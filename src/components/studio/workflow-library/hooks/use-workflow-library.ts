@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 /**
  * WorkflowLibrary 的业务逻辑层（规范 17 §17.2 第②层）：列表/标签查询与同步、三级筛选 + 搜索、删除/下载/同步/载入四个动作（复用 `useWorkflowActions`）、导入面板
@@ -32,6 +33,7 @@ import {
   WORKFLOW_TYPE_CATEGORIES,
   type WorkflowRow,
 } from "../workflow-library-config";
+import { withEnabledState } from "../workflow-library-row-state";
 import { useWorkflowActions } from "./use-workflow-actions";
 import type { LocalConflictChoice, LocalConflictDialogState } from "./use-workflow-actions";
 import type { WorkflowJsonDiff } from "~/lib/workflow/workflow-json-diff";
@@ -285,6 +287,7 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
      * （取决于 throwOnError 配置），故这里只负责打日志 + 兜底触发一次重试，
      * 错误展示一律读 `listQ.error`。 */
     void listQ.refetch().catch((error: unknown) => {
+      // oxlint-disable-next-line no-console -- 客户端日志口：console 由 LogProvider 拦截进应用日志面板（规范 07 §7.6）
       console.warn("[WorkflowLibrary] 工作流列表拉取失败:", errorMessage(error, "未知错误"));
     });
   }, [listQ]);
@@ -488,11 +491,7 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
           successText: enabled ? "已启用工作流" : "已停用工作流，所有选用界面不再提供",
         });
         if (result.ok) {
-          setWorkflows((prev) =>
-            prev.map((row) =>
-              row.id === id ? { ...row, enabled, usable: enabled && row.usable } : row,
-            ),
-          );
+          setWorkflows((prev) => withEnabledState(prev, id, enabled));
           await queryClient.invalidateQueries({
             queryKey: trpc.workflow.list.queryKey(),
           });

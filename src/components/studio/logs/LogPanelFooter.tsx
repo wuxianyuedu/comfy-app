@@ -30,7 +30,7 @@ function pageSummary(meta: {
   return `${head} · ${tail}`;
 }
 
-export function LogPanelFooter(input: {
+export const LogPanelFooter = (input: {
   bootId: string | null;
   droppedTotal: number;
   filter: LogFilter;
@@ -48,7 +48,7 @@ export function LogPanelFooter(input: {
   total: number;
   totalAll: number;
   totalPages: number;
-}) {
+}) => {
   const {
     safePage,
     totalPages,
@@ -184,4 +184,4 @@ export function LogPanelFooter(input: {
       </span>
     </div>
   );
-}
+};

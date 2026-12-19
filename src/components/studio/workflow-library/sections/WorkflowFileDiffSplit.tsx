@@ -49,7 +49,7 @@ function marker(row: WorkflowFileSplitRow, side: "after" | "before"): string {
 }
 
 /** 一行两侧文本：改动行用词级差异标出真正变的词，普通行过长则折叠，避免整屏都是同一条长文。 */
-function LineContent({ row, side }: { row: WorkflowFileSplitRow; side: "after" | "before" }) {
+const LineContent = ({ row, side }: { row: WorkflowFileSplitRow; side: "after" | "before" }) => {
   const text = side === "before" ? row.beforeText : row.afterText;
   if (row.kind === "changed") {
     return (
@@ -64,19 +64,19 @@ function LineContent({ row, side }: { row: WorkflowFileSplitRow; side: "after" |
     return null;
   }
   return <>{clampText(text, { maxLength: MAX_DIFF_LINE_CHARS })}</>;
-}
+};
 
 /**
  * 把统一 hunk 渲染成两栏：相同行两侧同显、删除只左、增加只右、成对改动两侧各一行。
  * 每个 hunk 头带归属节点 / 顶层字段（#6246），长 diff 在容器内滚动。
  */
-export function WorkflowFileDiffSplit({
+export const WorkflowFileDiffSplit = ({
   compareLabel,
   fileDiff,
 }: {
   compareLabel: string;
   fileDiff: WorkflowFileDiff;
-}) {
+}) => {
   const [view, setView] = useState<WorkflowFileDiffView>("diff");
   const [layout, setLayout] = useState<"split" | "unified">("split");
   const rows = useMemo(() => splitWorkflowFileHunks(fileDiff.hunks), [fileDiff.hunks]);
@@ -205,4 +205,4 @@ export function WorkflowFileDiffSplit({
       )}
     </div>
   );
-}
+};

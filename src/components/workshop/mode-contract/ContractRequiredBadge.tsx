@@ -26,13 +26,13 @@ const REQUIRED_CLASS = "border-0 bg-destructive/15 text-destructive";
 const OPTIONAL_CLASS = "border border-border-strong bg-subtle text-ink-muted/80";
 
 /** 某个口的必填 / 可选状态（只读徽标）。 */
-export function ContractRequiredBadge({ required }: { required: boolean }) {
+export const ContractRequiredBadge = ({ required }: { required: boolean }) => {
   return (
     <span className={cn(BADGE_CLASS, required ? REQUIRED_CLASS : OPTIONAL_CLASS)}>
       {required ? "必填" : "可选"}
     </span>
   );
-}
+};
 
 /**
  * 某个口的必填 / 可选状态（**可点**：点一下改这个口的「必备」状态）。
@@ -48,7 +48,7 @@ export function ContractRequiredBadge({ required }: { required: boolean }) {
  * `srLabel` 给读屏器补口名（可见文案只有「必填 / 可选」，同一屏多行时靠它
  * 分辨是哪一口）；可见文字仍在可访问名里（WCAG 2.5.3「label in name」）。
  */
-export function ContractRequiredToggle({
+export const ContractRequiredToggle = ({
   onToggle,
   required,
   srLabel,
@@ -58,7 +58,7 @@ export function ContractRequiredToggle({
   required: boolean;
   /** 读屏器用的口名（可见文案之外的一句）。 */
   srLabel: string;
-}) {
+}) => {
   return (
     <Toggle
       className={cn(
@@ -83,4 +83,4 @@ export function ContractRequiredToggle({
       <span className="sr-only">{srLabel}</span>
     </Toggle>
   );
-}
+};

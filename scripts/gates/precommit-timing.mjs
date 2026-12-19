@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * precommit-timing.mjs — pre-commit 每次跑了多久的**本机账**（规范 §13.5.8.3）。
  *

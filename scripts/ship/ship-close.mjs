@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * ship-close.mjs —— 「单子关掉了没有」那一格：判断 + 效应（规范 §13.10.9 / §13.6，ISSUE #2199）。
  *

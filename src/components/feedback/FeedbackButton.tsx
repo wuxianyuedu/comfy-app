@@ -13,7 +13,7 @@ import { Hint } from "~/components/ui/hint";
 import { FeedbackDialog } from "./FeedbackDialog";
 import { useFeedbackDialog } from "./hooks/use-feedback-dialog";
 
-export function FeedbackButton() {
+export const FeedbackButton = () => {
   const [open, setOpen] = useState(false);
   const controller = useFeedbackDialog(open);
 
@@ -40,4 +40,4 @@ export function FeedbackButton() {
       />
     </>
   );
-}
+};

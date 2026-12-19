@@ -31,7 +31,10 @@ export type ProvidersOptions = {
 
 type Options = Omit<RenderOptions, "wrapper"> & ProvidersOptions;
 
-export function renderWithProviders(ui: React.ReactElement, options: Options = {}): RenderResult {
+export const renderWithProviders = (
+  ui: React.ReactElement,
+  options: Options = {},
+): RenderResult => {
   const { queryClient, wrapper, ...renderOptions } = options;
   const qc = queryClient ?? createTestQueryClient();
   const trpcClient = createTrpcClient({
@@ -40,7 +43,7 @@ export function renderWithProviders(ui: React.ReactElement, options: Options = {
 
   const Outer = wrapper ?? (({ children }: { children: React.ReactNode }) => <>{children}</>);
 
-  function CombinedWrapper({ children }: { children: React.ReactNode }) {
+  const CombinedWrapper = ({ children }: { children: React.ReactNode }) => {
     return (
       <Outer>
         <QueryClientProvider client={qc}>
@@ -50,7 +53,7 @@ export function renderWithProviders(ui: React.ReactElement, options: Options = {
         </QueryClientProvider>
       </Outer>
     );
-  }
+  };
 
   return render(ui, { wrapper: CombinedWrapper, ...renderOptions });
-}
+};

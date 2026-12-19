@@ -27,7 +27,7 @@ const STEPS: ReadonlyArray<{ id: StepId; label: string }> = [
   { id: "done", label: "完成" },
 ];
 
-function StepStatus({ status }: { status: OnboardingStatus }) {
+const StepStatus = ({ status }: { status: OnboardingStatus }) => {
   return (
     <div className="border-border bg-subtle/40 mb-4 flex flex-col gap-2 rounded-xl border p-3 text-xs">
       <div className="flex items-center gap-2">
@@ -55,9 +55,9 @@ function StepStatus({ status }: { status: OnboardingStatus }) {
       </div>
     </div>
   );
-}
+};
 
-export function OnboardingWizard({
+export const OnboardingWizard = ({
   onClose,
   onNewProject,
   open,
@@ -65,7 +65,7 @@ export function OnboardingWizard({
   onClose: () => void;
   onNewProject: () => void;
   open: boolean;
-}) {
+}) => {
   const { loading, refresh, status } = useOnboarding();
   const [step, setStep] = useState<StepId>("welcome");
   const [refreshing, setRefreshing] = useState(false);
@@ -325,4 +325,4 @@ export function OnboardingWizard({
       </DialogContent>
     </Dialog>
   );
-}
+};

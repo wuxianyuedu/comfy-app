@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /* ═══ WorkflowStores.tsx — Zustand 状态层（3 个画布 store 的唯一出口）═══
  * 按编辑器实例隔离的 IOEditStore / RgthreeGroupsStore / NodeJsonViewerStore，经薄
  * React Context 下发。**不用模块级单例**：编辑器与项目画布可同时挂载同一套
@@ -283,6 +284,7 @@ export function callStoreAction<S extends object>(
 ): boolean {
   const state = store.getState();
   if (typeof state[action] !== "function") {
+    // oxlint-disable-next-line no-console -- 客户端日志口：console 由 LogProvider 拦截进应用日志面板（规范 07 §7.6）
     console.warn(
       `[wf-stores] 动作 ${action} 在当前 store 实例上不存在，已跳过本次调用` +
         `（多为热更新后未重载的陈旧实例，重载页面即恢复）`,
@@ -530,7 +532,6 @@ export function createNodeJsonViewerStore(
     },
   }));
 }
-
 export function useNodeJsonViewerStore<U>(selector: (s: NodeJsonViewerStore) => U): U {
   const ctx = useContext(WFStoresContext);
   if (!ctx) {
@@ -551,28 +552,7 @@ export function useNodeJsonViewer(): NodeJsonViewerContextValue {
   const viewer = useZustandStore(ctx.viewer, (state) => state.viewer);
   return { getNodeJson, getNodeView, requestShow, dismiss, viewer };
 }
-
-/* ════════════════════════════════════════════════════════════════════════
- *  WFStoresProvider —— 由持有者（WorkflowEditorInner）在组件体内创建 3 个
- *  store 实例并一次性下发。持有者自身用 useIOEditApi()/useRgthreeApi()/
- *  useViewerApi() 直写；渲染子树经 useStore(selector) 订阅。
- * ════════════════════════════════════════════════════════════════════════ */
-export function WFStoresProvider({
-  stores,
-  children,
-}: {
-  children: React.ReactNode;
-  stores: WFStores;
-}) {
-  return (
-    <WFStoresContext.Provider value={stores}>
-      {children}
-      <NodeJsonViewerPortal store={stores.viewer} />
-    </WFStoresContext.Provider>
-  );
-}
-
-function NodeJsonViewerPortal({ store }: { store: StoreApi<NodeJsonViewerStore> }) {
+const NodeJsonViewerPortal = ({ store }: { store: StoreApi<NodeJsonViewerStore> }) => {
   const viewer = useZustandStore(store, (state) => state.viewer);
   const getNodeJson = useZustandStore(store, (state) => state.getNodeJson);
   const getNodeView = useZustandStore(store, (state) => state.getNodeView);
@@ -589,4 +569,24 @@ function NodeJsonViewerPortal({ store }: { store: StoreApi<NodeJsonViewerStore> 
       request={viewer}
     />
   );
-}
+};
+
+/* ════════════════════════════════════════════════════════════════════════
+ *  WFStoresProvider —— 由持有者（WorkflowEditorInner）在组件体内创建 3 个
+ *  store 实例并一次性下发。持有者自身用 useIOEditApi()/useRgthreeApi()/
+ *  useViewerApi() 直写；渲染子树经 useStore(selector) 订阅。
+ * ════════════════════════════════════════════════════════════════════════ */
+export const WFStoresProvider = ({
+  stores,
+  children,
+}: {
+  children: React.ReactNode;
+  stores: WFStores;
+}) => {
+  return (
+    <WFStoresContext.Provider value={stores}>
+      {children}
+      <NodeJsonViewerPortal store={stores.viewer} />
+    </WFStoresContext.Provider>
+  );
+};

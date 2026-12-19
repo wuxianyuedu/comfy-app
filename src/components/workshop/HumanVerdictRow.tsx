@@ -17,7 +17,7 @@ import { textHandler } from "~/lib/form-props";
 import type { HumanVerdict } from "~/lib/production/review-types";
 
 /** 0~5 星：星级按钮组（点第 n 颗 = n 分；再点当前分 = 清除）。 */
-function RatingStars({
+const RatingStars = ({
   value,
   disabled,
   onPick,
@@ -25,7 +25,7 @@ function RatingStars({
   disabled: boolean;
   onPick: (rating: number | null) => void;
   value: number | null;
-}) {
+}) => {
   return (
     <div className="flex items-center gap-0.5">
       {[1, 2, 3, 4, 5].map((star) => (
@@ -52,7 +52,7 @@ function RatingStars({
       {value !== null && <span className="text-ink-fainter text-2xs">{value} / 5</span>}
     </div>
   );
-}
+};
 
 export type HumanVerdictModeOption = {
   label: string;
@@ -74,14 +74,14 @@ export type HumanVerdictRowProps = {
   verdict: HumanVerdict | null;
 };
 
-export function HumanVerdictRow({
+export const HumanVerdictRow = ({
   verdict,
   rating,
   onRatingChange,
   modeOptions,
   onSubmit,
   disabled = false,
-}: HumanVerdictRowProps) {
+}: HumanVerdictRowProps) => {
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [localRating, setLocalRating] = useState<number | null>(rating ?? null);
@@ -228,4 +228,4 @@ export function HumanVerdictRow({
       {error && <p className="text-destructive text-2xs">{error}</p>}
     </div>
   );
-}
+};

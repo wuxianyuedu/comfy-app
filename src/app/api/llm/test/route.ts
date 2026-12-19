@@ -5,6 +5,7 @@ import { unauthorizedResponse } from "~/server/lib/error-response";
 import { isErrorResponse, readJsonRecord } from "~/server/lib/request-body";
 import { getLLMConfig } from "~/lib/llm/server";
 import { apiErrorDetail } from "~/lib/api-error";
+import { logger } from "~/lib/core/logger";
 import { chatHeaders } from "~/lib/llm/api-format";
 import { httpFailureDetail } from "~/lib/llm/http-failure";
 import { isUnsafeOutboundUrlError, safeFetch } from "~/lib/network/outbound-url.server";
@@ -249,7 +250,10 @@ export async function POST(req: NextRequest) {
       try {
         await remoteModelRepository.syncProviderCatalog(providerId, firstOk.models);
       } catch (error) {
-        console.error("[llm/test] 服务端模型目录同步失败:", apiErrorDetail(error, "同步失败"));
+        logger.error(
+          { detail: apiErrorDetail(error, "同步失败") },
+          "[llm/test] 服务端模型目录同步失败",
+        );
       }
     }
     return NextResponse.json({ ok: true, detail: firstOk.detail, models: firstOk.models });

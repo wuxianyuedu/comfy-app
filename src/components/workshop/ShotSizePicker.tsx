@@ -38,7 +38,7 @@ import { MegapixelStepper } from "~/components/studio/workflow-form/MegapixelSte
 import { Button } from "~/components/ui/button";
 import { shotSizeSummary, type ShotSizeState } from "./shot-size-config";
 
-export function ShotSizePicker({
+export const ShotSizePicker = ({
   value,
   onChange,
   disabled,
@@ -49,7 +49,7 @@ export function ShotSizePicker({
   /** 尺寸表口径：生图走图片场景，视频走行业标准场景。 */
   scene?: SizeScene;
   value: ShotSizeState;
-}) {
+}) => {
   const state = value;
   const [tableOpen, setTableOpen] = useState(false);
   const clarityKind = clarityKindOfLabel(state.clarity);
@@ -174,4 +174,4 @@ export function ShotSizePicker({
       )}
     </>
   );
-}
+};

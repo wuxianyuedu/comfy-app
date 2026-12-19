@@ -47,12 +47,12 @@ function mountKeyOf(section: ProjectSection): string {
   return isWorkshopSection(section) ? "workshop" : section;
 }
 
-export function ProjectWorkspace({
+export const ProjectWorkspace = ({
   projectId,
   projectName,
   onNavigate,
   onDeleteProject,
-}: ProjectWorkspaceProps) {
+}: ProjectWorkspaceProps) => {
   const toast = useToast();
   /* 左列表的阶段状态与项目主页同一份 production 派生（概览分区自己也取一份，
    * 两处口径一致；取数失败各自静默回落空态，与主页既有行为相同）。 */
@@ -184,4 +184,4 @@ export function ProjectWorkspace({
       />
     </div>
   );
-}
+};

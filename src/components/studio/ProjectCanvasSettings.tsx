@@ -15,7 +15,7 @@ import { Switch } from "~/components/ui/switch";
 import { FieldLabel } from "~/components/ui/field";
 
 /* ── 开关（内联，镜像 CanvasSettingsPanel 的 ToggleRow 观感） ── */
-function ToggleRow({
+const ToggleRow = ({
   label,
   hint,
   value,
@@ -27,7 +27,7 @@ function ToggleRow({
   onChange: (v: boolean) => void;
   tooltip?: string;
   value: boolean;
-}) {
+}) => {
   return (
     <Hint label={tooltip}>
       <FieldLabel className="border-border-strong bg-subtle hover:border-border-strong flex cursor-pointer items-center justify-between gap-3 rounded-md border px-3 py-2.5 transition-colors">
@@ -44,10 +44,10 @@ function ToggleRow({
       </FieldLabel>
     </Hint>
   );
-}
+};
 
 /* ── Drawer ── */
-export function ProjectSettingsDrawer({ onClose }: { onClose: () => void }) {
+export const ProjectSettingsDrawer = ({ onClose }: { onClose: () => void }) => {
   /* 「渲染链路标签」开关走全局 debug-store（与工作流画布顶栏"调试"按钮、
    *  workflow-canvas ComfyNode 共用同一开关）；「日志面板」开关走
    *  useCanvasSettings.debugMode（与工作流画布设置抽屉共享）。 */
@@ -125,10 +125,10 @@ export function ProjectSettingsDrawer({ onClose }: { onClose: () => void }) {
       </SheetContent>
     </Sheet>
   );
-}
+};
 
 /* ── 右上角齿轮按钮（位于居中工具栏右侧） ── */
-export function ProjectSettingsButton({ onClick }: { onClick: () => void }) {
+export const ProjectSettingsButton = ({ onClick }: { onClick: () => void }) => {
   return (
     <Hint label="项目画布设置">
       <Button
@@ -143,4 +143,4 @@ export function ProjectSettingsButton({ onClick }: { onClick: () => void }) {
       </Button>
     </Hint>
   );
-}
+};

@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 // ── 历史记录列表：逻辑层（规范 17 §17.2 第②层）──────────────────────────────
 // 承载查询、筛选/排序/分页、详情弹层开关、取消/删除/重试三个动作。
@@ -53,11 +54,12 @@ import {
   type TaskDetail,
   type TaskItem,
 } from "../history-types";
-import { useSimulatedProgress } from "../history-utils";
+import { useSimulatedProgress, withoutTaskInPages } from "../history-utils";
 import { useStableHistoryTasks } from "./use-stable-history-tasks";
 import { useHistoryRefresh } from "./use-history-refresh";
 import { useHistoryFilters } from "./use-history-filters";
 import { useHistorySelection } from "./use-history-selection";
+
 import type { HistoryBatchReport } from "./use-history-selection";
 import { useTRPC } from "~/trpc/react";
 
@@ -402,10 +404,7 @@ export function useHistoryList(args: {
             }
             return {
               ...old,
-              pages: old.pages.map((page) => ({
-                ...page,
-                tasks: page.tasks.filter((task) => task.id !== id),
-              })),
+              pages: withoutTaskInPages(old.pages, id),
             };
           },
         );

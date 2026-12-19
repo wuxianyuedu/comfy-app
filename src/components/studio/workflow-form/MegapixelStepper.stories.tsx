@@ -28,7 +28,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** 受控适配：步进要真发生（点 +/- 应改数），所以 story 自己持值。 */
-function LiveStepper({ initial, ...rest }: { disabled?: boolean; initial: number }) {
+const LiveStepper = ({ initial, ...rest }: { disabled?: boolean; initial: number }) => {
   const [value, setValue] = useState(initial);
   return (
     <div className="flex w-64 flex-col gap-2">
@@ -36,7 +36,7 @@ function LiveStepper({ initial, ...rest }: { disabled?: boolean; initial: number
       <p className="text-ink-muted font-mono text-[11px]">value = {String(value)} M</p>
     </div>
   );
-}
+};
 
 /** 常用档位 1M。 */
 export const Default: Story = { render: () => <LiveStepper initial={1} /> };

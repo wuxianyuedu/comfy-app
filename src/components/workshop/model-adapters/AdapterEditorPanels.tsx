@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
@@ -22,29 +23,17 @@ import {
 } from "~/lib/workshop/model-mode-contract";
 import { getWorkflowType } from "~/lib/workflow/workflow-types";
 import {
+  hasInputType,
   FieldLabelRow,
   InputMappingRow,
   ConstantRow,
+  readFieldPath,
   validateAdapterConstants,
   validateAdapterInputs,
   modeLabel,
 } from "./AdapterMappingRows";
 
-function readFieldPath(obj: unknown, path: string): unknown {
-  let cur: unknown = obj;
-  for (const part of path.split(".")) {
-    if (Array.isArray(cur)) {
-      const idx = Number(part);
-      cur = Number.isInteger(idx) ? cur[idx] : undefined;
-    } else if (isRecord(cur)) {
-      cur = cur[part];
-    } else {
-      return undefined;
-    }
-  }
-  return cur;
-}
-export function AdapterTestPanel({
+export const AdapterTestPanel = ({
   modelName,
   onPreview,
   onTest,
@@ -74,7 +63,7 @@ export function AdapterTestPanel({
         status: number | null;
       }
   >;
-}) {
+}) => {
   const [previewing, setPreviewing] = useState(false);
   const [previewResult, setPreviewResult] = useState<
     { body: unknown; endpoint?: string; ok: true } | { error: string; ok: false } | null
@@ -211,8 +200,8 @@ export function AdapterTestPanel({
       )}
     </div>
   );
-}
-export function SampleResponsePreview({
+};
+export const SampleResponsePreview = ({
   modeLabelText,
   outputField,
   onPickPath,
@@ -220,7 +209,7 @@ export function SampleResponsePreview({
   modeLabelText: string;
   onPickPath: (path: string) => void;
   outputField: string;
-}) {
+}) => {
   const [sampleJson, setSampleJson] = useState("");
   const samplePreview = useMemo(() => {
     if (!sampleJson.trim()) {
@@ -322,10 +311,10 @@ export function SampleResponsePreview({
       )}
     </div>
   );
-}
+};
 /** 当前选中模式的适配编辑卡：输入映射 + 固定值 + 产物字段路径。
  *  端点路径不在这页（#3631）—— 模型级端点在「设置 → 远程模型」的接口端点下拉。 */
-export function AdapterCard({
+export const AdapterCard = ({
   adapter,
   contract,
   modelName,
@@ -361,7 +350,7 @@ export function AdapterCard({
         status: number | null;
       }
   >;
-}) {
+}) => {
   const update = onChange;
   const inputErrors = useMemo(() => validateAdapterInputs(adapter), [adapter]);
   const availableInputTypes = useMemo(
@@ -372,7 +361,7 @@ export function AdapterCard({
     const entries = expandContractInputs(contract);
     return entries.map((entry) => {
       const mappable = entry.types.length > 0;
-      const mapped = mappable && entry.types.some((t) => adapter.inputs.some((r) => r.type === t));
+      const mapped = mappable && entry.types.some((type) => hasInputType(adapter.inputs, type));
       return {
         ...entry,
         mappable,
@@ -565,4 +554,4 @@ export function AdapterCard({
       </FormField>
     </section>
   );
-}
+};

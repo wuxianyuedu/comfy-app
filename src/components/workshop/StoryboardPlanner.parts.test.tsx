@@ -46,6 +46,20 @@ afterEach(() => {
   cleanup();
 });
 
+/* 仅渲染徽标的轻壳，避免每条都重复传全套 props。 */
+const ShotRowShell = ({ shot }: { shot: Shot }) => {
+  return (
+    <ShotRow
+      characters={[]}
+      onRemove={vi.fn()}
+      onToggleApproval={vi.fn()}
+      onUpdate={vi.fn()}
+      shot={shot}
+      styles={[]}
+    />
+  );
+};
+
 describe("分镜阶段只显示提示词（ISSUE #5528）", () => {
   it("不渲染出图按钮，也不渲染镜头图", () => {
     render(<ShotRowShell shot={makeShot({ imageUrl: "/api/generated/1.png" })} />);
@@ -162,17 +176,3 @@ describe("ShotRow 的触控目标与图标（#5951）", () => {
     ).toBe("16");
   });
 });
-
-/* 仅渲染徽标的轻壳，避免每条都重复传全套 props。 */
-function ShotRowShell({ shot }: { shot: Shot }) {
-  return (
-    <ShotRow
-      characters={[]}
-      onRemove={vi.fn()}
-      onToggleApproval={vi.fn()}
-      onUpdate={vi.fn()}
-      shot={shot}
-      styles={[]}
-    />
-  );
-}

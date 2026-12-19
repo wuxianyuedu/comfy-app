@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * 日志面板的**采集 / 解析 / 过滤**纯函数（`log-store` 的拆分件）：噪音判据 → `parseFileLogs`
  * → 时间线合并 / 去重 / 计数 + ID 生成，经 `log-store` re-export 保持 import 路径（§12.18 只挪文件）。
@@ -620,7 +621,6 @@ function matchesSearch(entry: LogEntry, search: string): boolean {
    * 「命中了正文还是位置」是本域的判据（两列），归一化不是。 */
   return matchesNeedle(needle, entry.message) || matchesNeedle(needle, entry.location ?? "");
 }
-
 export function computeFiltered(
   logs: Array<LogEntry>,
   filter: LogFilter,

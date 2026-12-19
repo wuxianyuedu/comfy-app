@@ -87,13 +87,13 @@ const HOVER_DEEPEN: Record<DataLocationCategory, string> = {
  * `format` 省略时**不按形态收**（所有落点都画）：这是分布在一大批视图里的调用点的
  * 常态，它们不关心形态，也不该为了一枚徽标去问服务端。
  */
-export function DataLocationBadge({
+export const DataLocationBadge = ({
   format,
   id,
 }: {
   format?: DataLocationRunFormat;
   id: DataLocationId;
-}) {
+}) => {
   if (!isDataLocationVisible(id, format)) {
     return null;
   }
@@ -116,4 +116,4 @@ export function DataLocationBadge({
       </Hint>
     </span>
   );
-}
+};

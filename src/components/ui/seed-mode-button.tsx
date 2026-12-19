@@ -34,7 +34,7 @@ export function isSeedLike(e: { label?: string; name: string }): boolean {
  *  chip 一致。配色（固定=红 / 增减=绿 / 骰子=深底亮点）属类型色例外（规范 03 §3.6.1），色值即「哪一种
  *  seed 行为」的语义；取值集中在 `globals.css` 的 `--color-seed-*`，两处必须同名，缺一份定义图标会静默
  *  变成黑块 + 隐形箭头（门禁 `check-theme-colors.cjs` 的幽灵 token 判据）。 */
-function SeedModeIcon({ value }: { value: string }) {
+const SeedModeIcon = ({ value }: { value: string }) => {
   // 36x36 的 viewBox，图形约 22x22 居中。
   if (value === "fixed") {
     // 📌 图钉（圆角方帽 + 带点的斜杆）。
@@ -123,19 +123,19 @@ function SeedModeIcon({ value }: { value: string }) {
       <circle cx="15" cy="15" fill="var(--color-seed-dice-pip)" r="1.4" />
     </svg>
   );
-}
+};
 
 /** 可点击的 seed 模式 chip（画布节点 → 数值 / seed 行内联）。浮层走 `~/components/ui/popover`（规范 16
  *  §16.2.3 P2）：此前自搓 `createPortal` + fixed 定位 + 遮罩 + 滚动重定位 + Esc；节点用 absolute + transform
  *  建了层叠上下文，`z-40` 会被别的节点盖住（ISSUE #349），而 popover 本身 portal 到 body 天然满足。
  *  视口翻转（#349：seed 是表单最后一行）由 base-ui Positioner 的 `collisionAvoidance.side = 'flip'` 承担。 */
-export function SeedModeButton({
+export const SeedModeButton = ({
   mode,
   onPick,
 }: {
   mode: string | undefined;
   onPick: (m: string) => void;
-}) {
+}) => {
   const [open, setOpen] = useState(false);
   /* 「当前模式」单一口径：没选过就**如实显示「未设定」**。显示必须与下发同一口径 ——
    * 下发侧（workflow-model-test 的四态覆盖）对未设定的处理是「不覆盖，按工作流模板
@@ -223,4 +223,4 @@ export function SeedModeButton({
       </PopoverContent>
     </Popover>
   );
-}
+};

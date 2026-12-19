@@ -1,10 +1,10 @@
 import { cn } from "~/lib/utils";
 
-function AspectRatio({
+const AspectRatio = ({
   ratio,
   className,
   ...props
-}: React.ComponentProps<"div"> & { ratio: number }) {
+}: React.ComponentProps<"div"> & { ratio: number }) => {
   const ratioStyle: React.CSSProperties & { "--ratio": number } = {
     "--ratio": ratio,
   };
@@ -16,6 +16,6 @@ function AspectRatio({
       {...props}
     />
   );
-}
+};
 
 export { AspectRatio };

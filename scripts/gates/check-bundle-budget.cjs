@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // @ts-nocheck -- bundle size budget（供 pnpm build 收尾与 pnpm check:bundle 调用）
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * bundle size budget —— 规范见 docs/standards/13-提交与-code-review.md §13.5.4。
  *

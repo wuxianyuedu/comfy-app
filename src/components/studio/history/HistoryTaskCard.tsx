@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 import { memo, useState } from "react";
 import {
   ChevronDown,
@@ -75,11 +76,10 @@ type HistoryTaskCardProps = {
   selected: boolean;
   task: TaskItem;
 };
-
 /** 失败卡的错误警示条（ISSUE #4665 / 用户反馈 #4710）：折叠态**只留单行**
  *  （truncate），「展开」开关与错误**同一行**放在行尾；点「展开」看完整错误 +
  *  修复建议 + 结构化校验清单。完整文案始终在 DOM 里（读屏可读、可选中复制）。 */
-function CardErrorBar({
+const CardErrorBar = ({
   message,
   suggestion,
   validationErrors,
@@ -88,7 +88,7 @@ function CardErrorBar({
   /** 失败原因 → 可行动建议（`建议：…`），无建议时为 null。 */
   suggestion: string | null;
   validationErrors: TaskItem["validationErrors"];
-}) {
+}) => {
   const [expanded, setExpanded] = useState(false);
   return (
     <div className="bg-destructive/10 flex items-center gap-2 px-4 py-2" role="alert">
@@ -135,9 +135,9 @@ function CardErrorBar({
       </Button>
     </div>
   );
-}
+};
 
-function HistoryTaskActionBar({
+const HistoryTaskActionBar = ({
   busy,
   failed,
   onAddToLibrary,
@@ -167,7 +167,7 @@ function HistoryTaskActionBar({
   st: (typeof STATUS_STYLE)[string];
   task: TaskItem;
   terminal: boolean;
-}) {
+}) => {
   return (
     <div className="border-border-subtle flex flex-wrap items-center gap-2 border-t px-4 py-1.5">
       <Button
@@ -279,8 +279,7 @@ function HistoryTaskActionBar({
       </div>
     </div>
   );
-}
-
+};
 /** 历史记录列表中的单条任务卡片（缩略图 + 状态 + 模型/模式 + 提示词 + 错误 + 操作区）。
  *
  *  布局按 ISSUE #4619 重排：主行显示「模式 + 模型名 + 时间」
@@ -296,7 +295,7 @@ function HistoryTaskActionBar({
  *  `memo` 是这一页渲染预算的一半（ISSUE #4559）：进度定时器每拍只动 RUNNING 卡的
  *  `progress` 一个数字，其余卡的 props（task / 回调 / 布尔）引用与值都稳定 ——
  *  不 memo 时「加载更多」累积的几十上百张静止卡每 1.5s 陪跑一次整树 diff。 */
-export const HistoryTaskCard = memo(function HistoryTaskCard({
+const HistoryTaskCardContent = ({
   task,
   progress,
   retrying,
@@ -312,7 +311,7 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
   onOpenFolder,
   onCopyForReprint,
   onToggleSelected,
-}: HistoryTaskCardProps) {
+}: HistoryTaskCardProps) => {
   const st = STATUS_STYLE[task.status] ?? QUEUED_STATUS_STYLE;
   const terminal =
     task.status === "SUCCEEDED" || task.status === "FAILED" || task.status === "CANCELLED";
@@ -606,4 +605,5 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
       </Dialog>
     </div>
   );
-});
+};
+export const HistoryTaskCard = memo(HistoryTaskCardContent);

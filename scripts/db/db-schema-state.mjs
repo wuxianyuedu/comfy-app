@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 // 库就绪探测的**非 TS**实现（scripts/*.mjs 用），判据与
 // `src/lib/db-schema-ready.ts` 完全一致：读 `sqlite_master` 找哨兵表。
 //

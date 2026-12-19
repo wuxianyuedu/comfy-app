@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * oxlint **判决配置**（#2777 PR-B：判决主体切到 oxlint）。
  *
@@ -44,10 +45,9 @@ import { storeSelectorEntries } from "./scripts/lib/store-selector-hooks.mjs";
  * 那里（本文件已顶 900 行硬闸，见 `scripts/lib/oxlint-full-ruleset-batch.mjs` 文件头）。 */
 import { fullRulesetOverrides } from "./scripts/lib/oxlint-full-ruleset-batch.mjs";
 
-/* 「全规则档」**有存量**的 35 条（ISSUE #6455）：规则本体 + 逐文件挂账名单同住一个模块，
- * 本文件只 spread 进来。为什么走「开规则 + 按文件挂账」、值照抄预设的口径、清账怎么记，
- * 都在那里（本文件已顶 900 行硬闸，35 条 × 逐字路径也装不下）。 */
+/* 「全规则档」有存量规则：规则本体与挂账名单同住一个模块，本文件只 spread 进来；口径见该模块头。 */
 import {
+  fullRulesetScopeOverrides,
   fullRulesetStockOverrides,
   fullRulesetStockRules,
 } from "./scripts/lib/oxlint-full-ruleset-stock.mjs";
@@ -893,5 +893,7 @@ export default defineConfig({
      * （不是 glob，新增文件不继承），规则置 off。名单与逐份处数同出
      * `scripts/lib/oxlint-full-ruleset-stock.mjs`。 */
     ...fullRulesetStockOverrides,
+    /* 规则的文件类例外（测试 / CommonJS / CLI 脚本）：名单与理由同出 oxlint-full-ruleset-stock.mjs。 */
+    ...fullRulesetScopeOverrides,
   ],
 });

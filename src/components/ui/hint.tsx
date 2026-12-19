@@ -49,14 +49,14 @@ function isEmptyLabel(label: ReactNode): boolean {
   return label === undefined || label === null || label === "" || label === false;
 }
 
-function Hint({
+const Hint = ({
   label,
   side = "top",
   accessibleName = false,
   wrap = false,
   wrapBox = false,
   children,
-}: HintProps) {
+}: HintProps) => {
   const empty = isEmptyLabel(label);
   /* 补名只在「字符串文案 + 子元素没写 aria-label」时做：富文本 label 当名字
    * 会被读屏器整段念成长串，而已有 aria-label 是调用处更精确的判断。 */
@@ -89,6 +89,6 @@ function Hint({
       {empty ? null : <TooltipContent side={side}>{label}</TooltipContent>}
     </Tooltip>
   );
-}
+};
 
 export { Hint };

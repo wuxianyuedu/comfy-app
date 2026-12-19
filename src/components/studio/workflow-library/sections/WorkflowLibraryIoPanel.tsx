@@ -115,7 +115,7 @@ function stableSnapshot(value: unknown): string {
 /** 最近送出的内容留几枚：重拉可能带回来的是**更早**那一次写入的结果（乱序）。 */
 const RECENTLY_SENT_KEEP = 4;
 
-export function WorkflowLibraryIoPanel({
+export const WorkflowLibraryIoPanel = ({
   modes,
   defaultMode,
   activeMode,
@@ -125,7 +125,7 @@ export function WorkflowLibraryIoPanel({
   onPatchWorkflowIO,
   storedIO,
   workflowIO,
-}: WorkflowLibraryIoPanelProps) {
+}: WorkflowLibraryIoPanelProps) => {
   /* 草稿 = 原始 DB 列的深拷贝（只嵌套到条目这一层），编辑动作先改它、再即时
    * 落库。detailFull 的富化链会把草稿里作者写过的 modeOverrides / label /
    * required 原样透传回来，重拉后草稿与服务端一致。 */
@@ -477,4 +477,4 @@ export function WorkflowLibraryIoPanel({
       </div>
     </div>
   );
-}
+};

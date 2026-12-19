@@ -14,13 +14,13 @@ import {
   type EffectSequenceParams,
 } from "./effect-sequence";
 
-export function EffectSequenceControls({
+export const EffectSequenceControls = ({
   onChange,
   params,
 }: {
   onChange: (next: EffectSequenceParams) => void;
   params: Readonly<Record<string, string>>;
-}) {
+}) => {
   const current = normalizeEffectSequence(params);
   const update = (patch: Partial<EffectSequenceParams>) => {
     onChange(normalizeEffectSequence({ ...current, ...patch }));
@@ -92,4 +92,4 @@ export function EffectSequenceControls({
       </p>
     </div>
   );
-}
+};

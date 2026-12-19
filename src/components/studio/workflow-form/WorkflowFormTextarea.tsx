@@ -9,7 +9,7 @@ import { useCallback, useLayoutEffect, useRef } from "react";
  *  溢出父级（最长不可断行超过内部宽度 282px = 卡片 340 - 2 边框 - 14×2 内边距），overflowWrap 只能裁字、约束不了盒子几何。
  *  本组件：高度交给 JS（reset auto 后读 scrollHeight，夹在 [MIN, MAX]）；box-sizing: border-box + width: 100%
  *  让盒子严格等于父内容盒；保留横向溢出守卫与滚动条抑制（webkit/firefox/ms）。 */
-export function AutoResizeTextarea({
+export const AutoResizeTextarea = ({
   value,
   placeholder,
   onChange,
@@ -21,7 +21,7 @@ export function AutoResizeTextarea({
   onChange: (v: string) => void;
   placeholder?: string;
   value: string;
-}) {
+}) => {
   const ref = useRef<HTMLTextAreaElement | null>(null);
   const resize = useCallback(() => {
     const el = ref.current;
@@ -61,4 +61,4 @@ export function AutoResizeTextarea({
       value={value}
     />
   );
-}
+};

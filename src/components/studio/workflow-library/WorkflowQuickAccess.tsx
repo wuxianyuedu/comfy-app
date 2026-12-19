@@ -34,7 +34,7 @@ type RowHandlers = {
 };
 
 /** 视图页签栏：全部 / 最近使用 / 收藏（后两枚带计数）。 */
-export function WorkflowViewTabs({
+export const WorkflowViewTabs = ({
   counts,
   onViewChange,
   view,
@@ -42,7 +42,7 @@ export function WorkflowViewTabs({
   counts: Record<WorkflowTreeViewId, number>;
   onViewChange: (view: WorkflowTreeViewId) => void;
   view: WorkflowTreeViewId;
-}) {
+}) => {
   return (
     <div aria-label="切换工作流视图" className="flex flex-wrap gap-1.5" role="radiogroup">
       {WORKFLOW_TREE_VIEWS.map((item) => (
@@ -60,14 +60,14 @@ export function WorkflowViewTabs({
       ))}
     </div>
   );
-}
+};
 
 /** 一枚带标题的平铺工作流列表；空则不渲染（不占位）。 */
-export function WorkflowRowSection({
+export const WorkflowRowSection = ({
   label,
   rows,
   ...handlers
-}: RowHandlers & { label: string; rows: Array<WorkflowRow> }) {
+}: RowHandlers & { label: string; rows: Array<WorkflowRow> }) => {
   if (rows.length === 0) {
     return null;
   }
@@ -107,15 +107,19 @@ export function WorkflowRowSection({
       ))}
     </section>
   );
-}
+};
 
 /** 「最近使用 / 收藏」视图面板：非空则平铺列出（最近使用带「清除」），空则给该页签的空态。 */
-export function WorkflowViewPane({
+export const WorkflowViewPane = ({
   clearRecent,
   rows,
   view,
   ...handlers
-}: RowHandlers & { clearRecent: () => void; rows: Array<WorkflowRow>; view: WorkflowTreeViewId }) {
+}: RowHandlers & {
+  clearRecent: () => void;
+  rows: Array<WorkflowRow>;
+  view: WorkflowTreeViewId;
+}) => {
   if (rows.length === 0) {
     return (
       <p className="text-ink-faint text-2xs px-2 py-3 leading-relaxed">{emptyViewHint(view)}</p>
@@ -142,11 +146,11 @@ export function WorkflowViewPane({
       />
     </div>
   );
-}
+};
 
 /** 「未载入」视图面板（#6551）：磁盘扫到但还没载入的工作流，载入动作只挂在右侧按钮上
  *  （整行不可点，沿用既有约定）；无未载入项时给该页签的空态。 */
-export function WorkflowPendingPane({
+export const WorkflowPendingPane = ({
   onLoadPending,
   pendingLoading,
   pendingRows,
@@ -154,7 +158,7 @@ export function WorkflowPendingPane({
   onLoadPending: (pending: PendingRow) => void;
   pendingLoading: Record<string, boolean>;
   pendingRows: Array<PendingRow>;
-}) {
+}) => {
   if (pendingRows.length === 0) {
     return (
       <p className="text-ink-faint text-2xs px-2 py-3 leading-relaxed">
@@ -197,4 +201,4 @@ export function WorkflowPendingPane({
       </ul>
     </div>
   );
-}
+};

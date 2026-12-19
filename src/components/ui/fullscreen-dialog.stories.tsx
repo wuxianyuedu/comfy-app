@@ -24,7 +24,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** 受控包装（story 里自己持一份 state 才点得开）。 */
-function Demo(props: { body: string; label: string }) {
+const Demo = (props: { body: string; label: string }) => {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -55,7 +55,7 @@ function Demo(props: { body: string; label: string }) {
       </FullScreenDialog>
     </>
   );
-}
+};
 
 export const Default: Story = {
   render: () => (

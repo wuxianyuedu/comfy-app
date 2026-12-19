@@ -63,7 +63,7 @@ type ModelTestOpenNotice = { kind: "blocked" | "selected"; text: string };
 const PREVIEW_CANDIDATES = previewCandidateEntries();
 
 /** 空态引导（还没选模型时占住中栏）：三步指路，不出现任何网络 / 导航动作。 */
-function OnboardingPanel({ c }: { c: ModelTestController }) {
+const OnboardingPanel = ({ c }: { c: ModelTestController }) => {
   const kindLabel = MODEL_TEST_KIND_LABELS[c.kind];
   const steps = [
     "在左栏选用途与模式（当前：图片 / 视频 / 对话 分栏测试）",
@@ -97,14 +97,14 @@ function OnboardingPanel({ c }: { c: ModelTestController }) {
       </ol>
     </SectionCard>
   );
-}
+};
 
 /** 左栏：用途 + 模式 + 模型合并成的一棵树（ISSUE #4952）。树本身管展开、
  *  布局切换与选中回填，空态 / 骨架屏仍在这里按页面口径给。左栏是**普通静态
  *  栏**（ISSUE #4997，#4983 的三类诉求）：不吸顶、不做内部滚动容器、高度=
  *  内容自然高度（不被拉伸填补空白）——树很高时随页面整体滚动查看，页面底部
  *  的既有内边距就是栏底空隙。 */
-function LeftColumn({
+const LeftColumn = ({
   c,
   tree,
   unencapsulated,
@@ -114,7 +114,7 @@ function LeftColumn({
   tree: ReturnType<typeof useModelTestTree>;
   /** 当前用途下未完成工坊封装、因而不可测的工作流（#5713）。 */
   unencapsulated: Array<UnencapsulatedWorkflow>;
-}) {
+}) => {
   /* 树叶自带「用途 + 模式 + 模型」路径语义：选中即一次回填页面三态。
    * setKind 会重置模型与模式，顺序必须 kind → mode → model；后两步拿到的
    * 都是旧闭包也不会错 —— setMode 对已重置的选中项不再清第二遍，
@@ -199,9 +199,9 @@ function LeftColumn({
       </SectionCard>
     </aside>
   );
-}
+};
 
-export function ModelTestView({
+export const ModelTestView = ({
   onConsumeReprint,
   pendingReprint,
 }: {
@@ -210,7 +210,7 @@ export function ModelTestView({
   /** 历史页「重试」折好的带参载荷（#4841）：工作区经页签栈送过来的一次性
    *  载荷 —— 视图挂载后应用一次即清空（沿用 pendingCanvasWorkflow 同款形状）。 */
   pendingReprint?: ModelTestRetryPayload | null;
-}) {
+}) => {
   const c = useModelTest();
   const unencapsulated = useUnencapsulatedWorkflows(c.kind);
   /* 工作流库「测试」直送（#6358）：库里某条工作流点「测试」→ 切到本页并预选它
@@ -472,4 +472,4 @@ export function ModelTestView({
       />
     </DocumentFrame>
   );
-}
+};

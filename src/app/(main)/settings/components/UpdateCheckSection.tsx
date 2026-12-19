@@ -18,7 +18,7 @@ import { SettingsCard, SETTINGS_ROW_CLASS } from "~/components/ui/settings-card"
 import { FieldLabel } from "~/components/ui/field";
 import { DataLocationBadge } from "~/components/data-location/DataLocationBadge";
 
-export function UpdateCheckSection() {
+export const UpdateCheckSection = () => {
   const updateCheckEnabled = useUpdateCheckStore((s) => s.enabled);
   const checked = useUpdateCheckStore((s) => s.checked);
   const dirty = useUpdateCheckStore((s) => s.dirty);
@@ -90,4 +90,4 @@ export function UpdateCheckSection() {
       </div>
     </SettingsCard>
   );
-}
+};

@@ -53,7 +53,7 @@ export function stickyTreeHeaderClass(depth: number, surface: string): string {
  * 子行集合的容器 —— 一颗「有父行」的子树。它替代每层手写的 `{expanded && <div className="ml-3 border-l-2 …">}`：只在子行真属于某条父行时渲染，缩进档与引导线一次给全。
  * `className` 承载调用处特有的间隔与底色，不动缩进档（§16.2.4.2 第 9 条：验收标准是渲染结果不变）。
  */
-export function TreeChildren({
+export const TreeChildren = ({
   depth = 1,
   /** 引导线的状态色（如 `border-warning/20`）；留空则用默认边框色。 */
   railClassName,
@@ -64,7 +64,7 @@ export function TreeChildren({
   className?: string;
   depth?: number;
   railClassName?: string;
-}) {
+}) => {
   return (
     <div
       className={cn("mt-1 py-1", indentClass(depth), railClassName, className)}
@@ -73,13 +73,13 @@ export function TreeChildren({
       {children}
     </div>
   );
-}
+};
 
 /**
  * 树里的一行 —— 把「这一行」与「它的子行」绑成一对。不写这一层时，「子容器属于哪条父行」只能靠缩进目测（`NodesTab` 的 `subs.map` 就是靠 JSX 相邻位置表达）；本件把关系说成一个 prop，行与子行不可能错位。
  * 折叠交互不在这里：需要折叠时 `row` 传 `<Disclosure>`，本组件只管层级。
  */
-export function TreeRow({
+export const TreeRow = ({
   row,
   children,
   /** 子行的缩进档（默认第一层）。 */
@@ -93,7 +93,7 @@ export function TreeRow({
   depth?: number;
   railClassName?: string;
   row: React.ReactNode;
-}) {
+}) => {
   return (
     <div data-slot="tree-row">
       {row}
@@ -104,4 +104,4 @@ export function TreeRow({
       )}
     </div>
   );
-}
+};

@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 import { emitAppEvent } from "~/lib/app-events";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -200,7 +201,7 @@ const PANEL_WIDTH = modalWidth("w-6xl");
 const NO_LOG_ENTRIES: Array<LogEntry> = [];
 
 /** 日志面板的空态（#6104）：三种「为什么空」各配一个出口；抽出来避免函数体超 400 行。 */
-function LogEmptyState({
+const LogEmptyState = ({
   description,
   isFilteredEmpty,
   onClearFilters,
@@ -214,7 +215,7 @@ function LogEmptyState({
   onOpenComfyui: () => void;
   rawLogCount: number;
   total: number;
-}) {
+}) => {
   return (
     <EmptyState
       action={
@@ -234,9 +235,9 @@ function LogEmptyState({
       variant="panel"
     />
   );
-}
+};
 
-export function LogPanel() {
+export const LogPanel = () => {
   const {
     filteredLogs,
     filter,
@@ -468,7 +469,6 @@ export function LogPanel() {
     setOrigin("all");
     setSearch("");
   };
-
   if (!isOpen) {
     return null;
   }
@@ -625,4 +625,4 @@ export function LogPanel() {
       </DialogContent>
     </Dialog>
   );
-}
+};

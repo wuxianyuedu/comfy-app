@@ -16,24 +16,24 @@ import { useViewTabActive, ViewTabActiveProvider } from "~/components/ui/view-ta
 export { ViewTabActiveProvider };
 
 /** 提供者 —— 挂在 `AppShell` 上（顶栏与所有视图都是它的后代）。 */
-export function ViewActionsProvider({ children }: { children: ReactNode }) {
+export const ViewActionsProvider = ({ children }: { children: ReactNode }) => {
   return <SlotOutletProvider>{children}</SlotOutletProvider>;
-}
+};
 
 /**
  * 落点 —— 渲染在 `TopBar` 的右侧控件组里，位置在全局控件（搜索 / 主题 / 消息 /
  * 菜单）**之前**：本屏的动作与「这一屏是什么」挨着读，全局控件始终在最右端，
  * 位置不随视图变。
  */
-export function ViewActionsHost() {
+export const ViewActionsHost = () => {
   return <SlotOutlet />;
-}
+};
 
 /**
  * 视图一侧：把本屏的动作交给顶栏。没挂落点时（`/models` 独立路由页、Storybook、组件用例）退化成从前那一行
  * —— 右对齐 + 下边距，与交给 `PageHeader` 的 `actions` 时逐像素相同。
  */
-export function ViewActions({ children }: { children: ReactNode }) {
+export const ViewActions = ({ children }: { children: ReactNode }) => {
   const active = useViewTabActive();
 
   return (
@@ -54,4 +54,4 @@ export function ViewActions({ children }: { children: ReactNode }) {
       {active ? children : null}
     </SlotContent>
   );
-}
+};

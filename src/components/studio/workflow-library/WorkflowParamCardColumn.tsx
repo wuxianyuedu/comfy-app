@@ -54,7 +54,7 @@ const WIRING_DIFF_BADGE: Record<
 };
 
 /** 一张卡的差异徽标：`same` / `none` 不挂（一致 / 两侧都没连不是差异）。 */
-function WiringDiffBadge({ kind }: { kind: WiringKind | undefined }) {
+const WiringDiffBadge = ({ kind }: { kind: WiringKind | undefined }) => {
   if (kind === undefined || kind === "same" || kind === "none") {
     return null;
   }
@@ -66,7 +66,7 @@ function WiringDiffBadge({ kind }: { kind: WiringKind | undefined }) {
       {badge.label}
     </span>
   );
-}
+};
 
 /** 聚合卡（尺寸 / 参考图）的差异档：取最「响」的一档（增删改 > 一致 > 无）。 */
 function pickDiffKind(
@@ -137,7 +137,7 @@ export type WorkflowParamCardColumnProps = {
   sizeFromReference?: boolean;
 };
 
-export function WorkflowParamCardColumn({
+export const WorkflowParamCardColumn = ({
   entries,
   contractEntries,
   contractStatusById,
@@ -152,7 +152,7 @@ export function WorkflowParamCardColumn({
   endpoint,
   sizeFromReference = false,
   onSizeFromReferenceChange,
-}: WorkflowParamCardColumnProps) {
+}: WorkflowParamCardColumnProps) => {
   /* 尺寸卡只画一次：六子口聚成一张卡（每行一形态），原实现把
    * `entries.filter(...)` 放进 `entries.map()` 的循环里，每个尺寸子口都全量重扫
    * 一遍（#5224 A2，典型 O(n²)）。这里在循环外算一次。 */
@@ -372,4 +372,4 @@ export function WorkflowParamCardColumn({
       })}
     </aside>
   );
-}
+};

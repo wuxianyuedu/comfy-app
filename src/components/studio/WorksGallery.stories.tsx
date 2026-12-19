@@ -19,7 +19,7 @@ export default meta;
 type Story = StoryObj<typeof GallerHarness>;
 
 /** 适配件：真项目 + 真 `WorksGallery`；`count` 决定摆几屏。 */
-function GallerHarness({ projectNames }: { projectNames: ReadonlyArray<string> }) {
+const GallerHarness = ({ projectNames }: { projectNames: ReadonlyArray<string> }) => {
   const projects = useSeededProjects({
     primary: projectScene("namedProject"),
     extraNames: projectNames,
@@ -32,7 +32,7 @@ function GallerHarness({ projectNames }: { projectNames: ReadonlyArray<string> }
       <span className="sr-only">{projects.length} 个真项目</span>
     </div>
   );
-}
+};
 
 /** 一个项目：网格里一张卡（空态与有内容的分界）。 */
 export const SingleProject: Story = {

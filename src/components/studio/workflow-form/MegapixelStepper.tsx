@@ -20,7 +20,7 @@ export const MEGAPIXEL_MAX = (MAX_SIZE * MAX_SIZE) / 1_000_000;
 /** 显示小数位：1 位（与步进量同档），避免 1.024 这类长尾把框撑开。 */
 const MEGAPIXEL_DECIMALS = 1;
 
-export function MegapixelStepper({
+export const MegapixelStepper = ({
   value,
   onChange,
   disabled = false,
@@ -32,7 +32,7 @@ export function MegapixelStepper({
   onChange: (megapixels: number) => void;
   /** 当前百万像素值。 */
   value: number;
-}) {
+}) => {
   return (
     <div
       className={`flex items-center gap-1.5 ${className ?? ""}`}
@@ -55,4 +55,4 @@ export function MegapixelStepper({
       <span className="text-ink-faint text-3xs shrink-0">M</span>
     </div>
   );
-}
+};

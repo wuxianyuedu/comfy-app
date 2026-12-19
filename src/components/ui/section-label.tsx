@@ -18,12 +18,12 @@ export type SectionLabelProps = {
   hint?: ReactNode;
 };
 
-export function SectionLabel({
+export const SectionLabel = ({
   children,
   className,
   headingLevel = "h2",
   hint,
-}: SectionLabelProps) {
+}: SectionLabelProps) => {
   const HeadingTag = headingLevel;
   return (
     <div
@@ -34,4 +34,4 @@ export function SectionLabel({
       {Boolean(hint) && <span className="text-ink-soft text-xs">{hint}</span>}
     </div>
   );
-}
+};

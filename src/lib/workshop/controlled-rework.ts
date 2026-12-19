@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * 受控返修恢复（ISSUE #5506 / #5486 G-QA-REDO / FR-QA-09 安全形态回归）。
  *
@@ -615,7 +616,6 @@ export function reworkKindLabel(kind: ReworkKind): string {
 export function reworkFormLabel(form: ReworkForm): string {
   return REWORK_FORM_LABEL[form];
 }
-
 export function reworkScopeLabel(scope: ReworkScope): string {
   return REWORK_SCOPE_LABEL[scope];
 }

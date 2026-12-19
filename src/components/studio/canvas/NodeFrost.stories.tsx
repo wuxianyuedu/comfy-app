@@ -51,7 +51,7 @@ function nodePaletteFor(nodeMode: number) {
 }
 
 /** 节点卡片的摆法：底色 = `nodeBgOpaque`（不透明），着色层叠在其上。 */
-function FrostCard({ nodeMode, label }: { label: string; nodeMode: number }) {
+const FrostCard = ({ nodeMode, label }: { label: string; nodeMode: number }) => {
   const palette = nodePaletteFor(nodeMode);
   return (
     <div className="flex flex-col items-center gap-2">
@@ -74,7 +74,7 @@ function FrostCard({ nodeMode, label }: { label: string; nodeMode: number }) {
       <span className="text-ink-muted text-2xs font-mono">mode {nodeMode}</span>
     </div>
   );
-}
+};
 
 /** 两档模式色并排：旁路 `#ec4899` 偏粉、静音偏灰 —— 用户靠颜色读 ComfyUI 状态；
  *  底色不透明，颜色不随悬停 / 层叠漂移（ISSUE #4578 补充）。 */
@@ -88,25 +88,8 @@ export const ModeColors: Story = {
   ),
 };
 
-const FROST_NODE_TYPES = { story: FrostDemoNode };
-
-/**
- * 真画布里的 `FrostLayer`：接线层不再订阅缩放（旧版为 backdrop-filter 的
- * 缩放补偿而订阅；着色层不透采画布后没有可补偿的量）。
- */
-export const InCanvas: Story = {
-  render: () => (
-    <div className="p-4">
-      <StorybookFlowCanvas
-        nodeTypes={FROST_NODE_TYPES}
-        scene={withNodeType(canvasScene("zoomedIn"), "story")}
-      />
-    </div>
-  ),
-};
-
 /** 真画布里的节点渲染器：走 `FrostLayer`；底色与 WorkflowNode 同一口径。 */
-function FrostDemoNode() {
+const FrostDemoNode = () => {
   const palette = nodePaletteFor(4);
   return (
     <div
@@ -125,4 +108,21 @@ function FrostDemoNode() {
       </div>
     </div>
   );
-}
+};
+
+const FROST_NODE_TYPES = { story: FrostDemoNode };
+
+/**
+ * 真画布里的 `FrostLayer`：接线层不再订阅缩放（旧版为 backdrop-filter 的
+ * 缩放补偿而订阅；着色层不透采画布后没有可补偿的量）。
+ */
+export const InCanvas: Story = {
+  render: () => (
+    <div className="p-4">
+      <StorybookFlowCanvas
+        nodeTypes={FROST_NODE_TYPES}
+        scene={withNodeType(canvasScene("zoomedIn"), "story")}
+      />
+    </div>
+  ),
+};

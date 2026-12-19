@@ -33,7 +33,7 @@ const STATUS_TONE: Record<string, StatusTone> = {
   LOCKED: "neutral",
 };
 
-export function StatusBadge({
+export const StatusBadge = ({
   status,
   label,
   dot = true,
@@ -45,7 +45,7 @@ export function StatusBadge({
   /** 显示文案，缺省直接用 status */
   label?: string;
   status: string;
-}) {
+}) => {
   const tone: StatusTone = STATUS_TONE[status.toUpperCase()] ?? "neutral";
   return (
     <Badge className={className} tone={tone}>
@@ -53,4 +53,4 @@ export function StatusBadge({
       {label ?? status}
     </Badge>
   );
-}
+};

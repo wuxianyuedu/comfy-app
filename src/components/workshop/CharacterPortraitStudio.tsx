@@ -47,7 +47,7 @@ type Props = {
 };
 
 /** 单张角色卡里的「定妆照」区块：生成 / 导入 / 挑选。 */
-export function CharacterPortraitStudio({ character, portrait }: Props) {
+export const CharacterPortraitStudio = ({ character, portrait }: Props) => {
   const { session, actions, modelSelection, onModelSelectionChange, onOpenModelAdapters } =
     portrait;
   /* 导入定妆照：隐藏 input + 选完复位收进`ui/file-picker`。 */
@@ -357,4 +357,4 @@ export function CharacterPortraitStudio({ character, portrait }: Props) {
       )}
     </div>
   );
-}
+};

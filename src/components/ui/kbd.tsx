@@ -1,6 +1,6 @@
 import { cn } from "~/lib/utils";
 
-function Kbd({ className, ...props }: React.ComponentProps<"kbd">) {
+const Kbd = ({ className, ...props }: React.ComponentProps<"kbd">) => {
   return (
     <kbd
       className={cn(
@@ -11,9 +11,9 @@ function Kbd({ className, ...props }: React.ComponentProps<"kbd">) {
       {...props}
     />
   );
-}
+};
 
-function KbdGroup({ className, ...props }: React.ComponentProps<"div">) {
+const KbdGroup = ({ className, ...props }: React.ComponentProps<"div">) => {
   return (
     <kbd
       className={cn("inline-flex items-center gap-1", className)}
@@ -21,6 +21,6 @@ function KbdGroup({ className, ...props }: React.ComponentProps<"div">) {
       {...props}
     />
   );
-}
+};
 
 export { Kbd, KbdGroup };

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * `ci-pr-failure-issue.mjs` —— PR 那一跑红了、而**没人正在等它**时，把红变成看得见的东西
  * （ISSUE #2332）。

@@ -28,7 +28,7 @@ import {
 } from "./grouped-controls-presets";
 import { VideoField } from "./VideoField";
 
-function VideoControl({
+const VideoControl = ({
   group,
   values,
   set,
@@ -44,7 +44,7 @@ function VideoControl({
   set: (ioKey: string, v: unknown) => void;
   values: Record<string, unknown>;
   workflowId?: string;
-}) {
+}) => {
   const [style, setStyle] = useState<GroupStyle>(() => loadGroupStyle(workflowId, group.groupId));
   const onStyle = (newStyle: GroupStyle) => {
     setStyle(newStyle);
@@ -200,6 +200,6 @@ function VideoControl({
       </div>
     </div>
   );
-}
+};
 
 export { VideoControl };

@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 /**
  * 调研页（服饰库 / 装饰库）的共用视图（规范 17 §17.2 第④层：只做组合，不碰取数）。
@@ -76,7 +77,7 @@ export type ResearchLibraryViewConfig<P extends ResearchPreset> = ResearchLibrar
 };
 
 /** 一排可勾选的预设（名称 + 说明 + 标签）。 */
-function PresetRow<P extends ResearchPreset>({
+const PresetRow = <P extends ResearchPreset>({
   details,
   label,
   onToggle,
@@ -88,7 +89,7 @@ function PresetRow<P extends ResearchPreset>({
   onToggle: (id: string) => void;
   preset: P;
   selected: boolean;
-}) {
+}) => {
   return (
     <Toggle
       aria-description={`选择${label}`}
@@ -122,15 +123,15 @@ function PresetRow<P extends ResearchPreset>({
       )}
     </Toggle>
   );
-}
+};
 
-export function ResearchLibraryView<P extends ResearchPreset>({
+export const ResearchLibraryView = <P extends ResearchPreset>({
   config,
   controller: c,
 }: {
   config: ResearchLibraryViewConfig<P>;
   controller: ResearchLibraryController<P>;
-}) {
+}) => {
   const [libraryTarget, setLibraryTarget] = useState<ResearchLibraryTarget>(null);
   const groups = config.groups ?? [];
   const [group, setGroup] = useState("all");
@@ -473,4 +474,4 @@ export function ResearchLibraryView<P extends ResearchPreset>({
       />
     </DocumentFrame>
   );
-}
+};

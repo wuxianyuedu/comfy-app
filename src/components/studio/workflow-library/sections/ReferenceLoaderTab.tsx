@@ -35,7 +35,7 @@ type ReferenceLoaderTabProps = {
 };
 
 /** 页签级空态：居中一条说明（与详情面板的「在左侧选择一个工作流」同款形态）。 */
-function TabEmpty({ text }: { text: string }) {
+const TabEmpty = ({ text }: { text: string }) => {
   return (
     <div className="text-ink-fainter flex min-h-0 flex-1 flex-col items-center justify-center gap-3">
       <div className="border-border bg-subtle flex size-16 items-center justify-center rounded-2xl border">
@@ -44,11 +44,11 @@ function TabEmpty({ text }: { text: string }) {
       <p className="text-sm">{text}</p>
     </div>
   );
-}
+};
 
 /** 挂载节点面板（ISSUE #4593）：编辑器「参考图挂载」编辑态点选的节点，在这里
  *  按名字列出——不进编辑器也能看到参考图挂在了什么节点。 */
-function MountedNodesPanel({ nodes }: { nodes: ReadonlyArray<ReferenceMountNode> }) {
+const MountedNodesPanel = ({ nodes }: { nodes: ReadonlyArray<ReferenceMountNode> }) => {
   return (
     <div className="border-border/60 bg-surface rounded-xl border p-3">
       <div className="flex items-center gap-2">
@@ -72,15 +72,15 @@ function MountedNodesPanel({ nodes }: { nodes: ReadonlyArray<ReferenceMountNode>
       </ul>
     </div>
   );
-}
+};
 
-export function ReferenceLoaderTab({
+export const ReferenceLoaderTab = ({
   activeMode,
   io,
   onPatchParamMap,
   paramMap,
   rawJson,
-}: ReferenceLoaderTabProps) {
+}: ReferenceLoaderTabProps) => {
   /* 契约口清单与「工坊封装」同一份取数（useWorkflowEncapsulation）：
    * 参考图槽位是契约口的一个子集（id 形如 reference-image(-n)）。 */
   const { status } = useWorkflowEncapsulation({ mode: activeMode, io, paramMap });
@@ -121,4 +121,4 @@ export function ReferenceLoaderTab({
       />
     </div>
   );
-}
+};

@@ -9,6 +9,14 @@ import type { ReactNode } from "react";
 import type { LibraryOutputCards, LibraryParamCards } from "./workflow-library-param-cards";
 
 /** 三列各一个节点：左列对外参数卡片、中间宿主卡片、右列对外输出参数卡片。 */
+/** 按 id 取节点（未命中返回 undefined）。 */
+export function findNodeById<T extends { id: string }>(
+  nodes: ReadonlyArray<T>,
+  id: string,
+): T | undefined {
+  return nodes.find((node) => node.id === id);
+}
+
 export const LIB_NODE_PARAMS = "lib:params";
 export const LIB_NODE_HOST = "lib:host";
 export const LIB_NODE_OUTPUTS = "lib:outputs";

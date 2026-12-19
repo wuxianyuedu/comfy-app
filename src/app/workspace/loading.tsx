@@ -6,7 +6,7 @@ import { WorkspaceLoadingShell } from "~/components/studio/WorkspaceLoadingShell
  * 请求，不该显示加载状态；骨架只落在内容区：顶栏 + 工作流库的左列表 + 右详情，
  * 位置与实际布局一致，用户能看出「界面正在拼装」而不是「整个应用挂了」。
  */
-export default function WorkspaceLoading() {
+const WorkspaceLoading = () => {
   return (
     <WorkspaceLoadingShell>
       {/* 内容区顶栏骨架 */}
@@ -44,4 +44,5 @@ export default function WorkspaceLoading() {
       </div>
     </WorkspaceLoadingShell>
   );
-}
+};
+export default WorkspaceLoading;

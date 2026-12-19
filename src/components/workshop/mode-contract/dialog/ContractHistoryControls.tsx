@@ -11,11 +11,11 @@ import { SectionLabel } from "~/components/ui/section-label";
 
 import type { ModeContractEditorController } from "../hooks/use-mode-contract-editor";
 
-export function ContractHistoryControls({
+export const ContractHistoryControls = ({
   controller,
 }: {
   controller: ModeContractEditorController;
-}) {
+}) => {
   const [confirmReset, setConfirmReset] = useState(false);
   const change = controller.lastChange;
   const summary = change
@@ -96,4 +96,4 @@ export function ContractHistoryControls({
       )}
     </div>
   );
-}
+};

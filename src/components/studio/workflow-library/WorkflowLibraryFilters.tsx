@@ -72,7 +72,7 @@ const TYPE_OPTIONS = WORKFLOW_TYPE_CATEGORIES.map((key) => ({
  */
 const TRIGGER_CLS = "w-auto min-w-28 shrink-0";
 
-export function WorkflowLibraryFilters({
+export const WorkflowLibraryFilters = ({
   sourceFilters,
   onSourceFiltersChange,
   sourceCounts,
@@ -83,7 +83,7 @@ export function WorkflowLibraryFilters({
   onModelFilterChange,
   modelTags,
   onManageModels,
-}: WorkflowLibraryFiltersProps) {
+}: WorkflowLibraryFiltersProps) => {
   return (
     <div className="flex flex-nowrap items-center gap-2" data-testid="workflow-library-filter-row">
       <MultiSelectMenu
@@ -161,4 +161,4 @@ export function WorkflowLibraryFilters({
       </Hint>
     </div>
   );
-}
+};

@@ -32,13 +32,13 @@ export type LibraryHostCardProps = {
   workflowName: string;
 };
 
-export function LibraryHostCard({
+export const LibraryHostCard = ({
   workflowName,
   hostRef,
   form,
   outputs,
   inputs,
-}: LibraryHostCardProps) {
+}: LibraryHostCardProps) => {
   return (
     <div className="relative" ref={hostRef}>
       <WorkflowNodeCardShell>
@@ -84,4 +84,4 @@ export function LibraryHostCard({
       </WorkflowNodeCardShell>
     </div>
   );
-}
+};

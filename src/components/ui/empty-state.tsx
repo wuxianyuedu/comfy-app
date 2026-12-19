@@ -52,7 +52,7 @@ function isIconComponent(value: LucideIcon | ReactNode): value is LucideIcon {
   );
 }
 
-export function EmptyState({
+export const EmptyState = ({
   title,
   description,
   icon,
@@ -61,7 +61,7 @@ export function EmptyState({
   minHeightClass = "min-h-55",
   className,
   role,
-}: EmptyStateProps) {
+}: EmptyStateProps) => {
   if (variant === "hint") {
     return (
       <div
@@ -160,4 +160,4 @@ export function EmptyState({
       </EmptyHeader>
     </Empty>
   );
-}
+};

@@ -25,16 +25,16 @@ type SlotOutletContextValue = {
 export const SlotOutletContext = createContext<SlotOutletContextValue | null>(null);
 
 /** 提供者 —— 挂在**同时包含落点与内容**的那一层上。 */
-export function SlotOutletProvider({ children }: { children: ReactNode }) {
+export const SlotOutletProvider = ({ children }: { children: ReactNode }) => {
   const [node, setNode] = useState<HTMLElement | null>(null);
   /* setNode 来自 useState、引用稳定；只有落点变化才需要换 value，
    * 否则每次 provider 重渲都会把所有 SlotContent 消费者连带重渲（E5）。 */
   const value = useMemo<SlotOutletContextValue>(() => ({ node, setNode }), [node, setNode]);
   return <SlotOutletContext.Provider value={value}>{children}</SlotOutletContext.Provider>;
-}
+};
 
 /** 落点 —— 内容最终出现在这里。`className` 由调用处给（落点的排布是布局决定）。 */
-export function SlotOutlet({ className }: { className?: string }) {
+export const SlotOutlet = ({ className }: { className?: string }) => {
   const ctx = useContext(SlotOutletContext);
   /* `ref` 回调而不是 `useEffect` 读 ref：节点挂上/卸下都走它，且不在渲染期读 DOM。 */
   return (
@@ -44,12 +44,18 @@ export function SlotOutlet({ className }: { className?: string }) {
       ref={ctx?.setNode}
     />
   );
-}
+};
 
 /**
  * 内容 —— 落点在时传送过去；否则渲染 `fallback`（缺省就地渲染）。`fallback` 传 `null` 用于「没有落点就干脆不显示」（如页签切换时非当前页内容）。
  */
-export function SlotContent({ children, fallback }: { children: ReactNode; fallback?: ReactNode }) {
+export const SlotContent = ({
+  children,
+  fallback,
+}: {
+  children: ReactNode;
+  fallback?: ReactNode;
+}) => {
   const ctx = useContext(SlotOutletContext);
   const node = ctx?.node ?? null;
   const mounted = useSyncExternalStore(
@@ -62,4 +68,4 @@ export function SlotContent({ children, fallback }: { children: ReactNode; fallb
     return createPortal(children, node);
   }
   return <>{fallback ?? children}</>;
-}
+};

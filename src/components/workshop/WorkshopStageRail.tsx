@@ -22,12 +22,12 @@ type WorkshopStageRailProps = {
   viewContext: StageViewContext;
 };
 
-export function WorkshopStageRail({
+export const WorkshopStageRail = ({
   tab,
   stageRatios,
   viewContext,
   onTabChange,
-}: WorkshopStageRailProps) {
+}: WorkshopStageRailProps) => {
   return (
     <nav
       aria-label="工坊阶段"
@@ -51,4 +51,4 @@ export function WorkshopStageRail({
       ))}
     </nav>
   );
-}
+};

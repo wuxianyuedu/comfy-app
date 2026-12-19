@@ -50,7 +50,7 @@ type Props = {
   workflowName: string;
 };
 
-export function WorkflowPreviewUsePanel({
+export const WorkflowPreviewUsePanel = ({
   workflowId,
   workflowName,
   workflowIO,
@@ -69,7 +69,7 @@ export function WorkflowPreviewUsePanel({
   onOpenLog,
   debugOutputIds,
   onDebugOutputIdsChange,
-}: Props) {
+}: Props) => {
   /* 输出多于一个才有「只跑某个分支」可调：单输出工作流没有可二分的对象。 */
   const outputEntries = useMemo(
     () => filterVisibleInMode(splitWorkflowIO(workflowIO).outputs, effectiveMode),
@@ -157,4 +157,4 @@ export function WorkflowPreviewUsePanel({
       </div>
     </div>
   );
-}
+};
