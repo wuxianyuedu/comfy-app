@@ -2273,6 +2273,13 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 
 - 清账：`max-lines` 1 份、`max-depth` 1 处、`no-unnecessary-condition` 8 处。
 
+**清账进度（2026-12-19，第五十二刀：拆 `studio/workflow-library/hooks/use-workflow-actions.ts` 653 → 两份）**：
+
+- `use-workflow-online-copy.ts`（264 行）：在线复制流程（类型契约 + describeDownloadTarget / readDownloadDir +
+  useOnlineCopyFlow）；`use-workflow-actions.ts`（429 行）：useWorkflowActions 主体 + 转出。
+
+- 清账：`max-lines` 1 份、`curly` 5 处、`max-nested-callbacks` 1 处、`no-unnecessary-condition` 7 处。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
