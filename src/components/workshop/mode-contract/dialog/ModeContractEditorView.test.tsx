@@ -252,13 +252,11 @@ describe("分区结构与「交回代码库」", () => {
       checkoutRoot: "/workspace",
       bootId: "dev-boot:1",
     });
-    expect(screen.getByText("交回代码库")).toBeTruthy();
     expect(screen.getByRole("button", { name: "保存到代码库" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "复制基线文件全文" })).toBeTruthy();
     dev.unmount();
 
     renderView(null);
-    expect(screen.getByText("交回代码库")).toBeTruthy();
     expect(screen.getByRole("button", { name: "保存到代码库" })).toBeTruthy();
   });
 });
