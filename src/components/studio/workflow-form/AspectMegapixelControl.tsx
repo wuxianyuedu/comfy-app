@@ -368,7 +368,7 @@ export function AspectMegapixelControl({
         className={
           narrow === true
             ? "flex items-start justify-end gap-3"
-            : "border-primary/30 bg-primary/4 rounded-lg border p-2.5"
+            : "border-border bg-surface-2 rounded-lg border p-2.5"
         }
       >
         {narrow === true ? (
@@ -407,7 +407,7 @@ export function AspectMegapixelControl({
             {/* 组合控件本体（表头 + 下拉），整块贴右沿：框里不再重复列那三个参数
  —— 它们已经以真正的参数行形态摆在框外左侧了。 */}
             <div
-              className="border-primary/30 bg-primary/4 w-fit max-w-full shrink-0 rounded-lg border p-2"
+              className="border-border bg-surface-2 w-fit max-w-full shrink-0 rounded-lg border p-2"
               data-grouped-box
             >
               <span className="text-primary text-3xs font-semibold tracking-wider uppercase">

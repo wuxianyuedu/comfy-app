@@ -459,27 +459,30 @@
 /* Dark mode overrides — utilities reference these CSS vars, so they respond to .dark */
 .dark {
   --color-bg: #0a0a0b;
-  --color-surface: #151518;
+  --color-surface: #1b1b1e;
   --color-surface-0: #0a0a0b;
-  --color-surface-1: #151518;
-  --color-surface-2: #2e2e31;
-  --color-surface-row: #232326;
+  --color-surface-1: #1b1b1e;
+  --color-surface-2: #333336;
+  --color-surface-row: #29292c;
   --color-scrim: rgb(0 0 0 / 0.7); /* 模态遮罩（见 @theme 里那颗 token 的说明）*/
-  --color-subtle: #1f1f22;
-  --color-border: #262628;
-  /* 暗色档 `border` 与 `border-strong` 同值（#262628）：这里**没有**强弱差，
-     所以两者都不许拿来当焦点指示或「强调」信号（#6111）—— 焦点一律走品牌色
-     `ring`（`ui/input` 的 `focus-visible:border-ring` 就是这一档）。要真正拉开
-     强弱，先改数值并复核所有读 `border-strong` 的分隔线。 */
-  --color-border-subtle: rgb(255 255 255 / 0.06);
+  --color-subtle: #2e2e31;
+  --color-border: #3a3a42;
+  /* 暗色档描边三档已拉开（subtle < border < strong）：此前 border 与 border-strong
+     同为 #262628，压在页面底 #0a0a0b 上仅 ≈1.28:1，输入框、行、卡片的边几乎只剩
+     隐约线框（用户反馈「到处都看不清」）。现在 border 抬到 #3a3a42、border-strong
+     抬到 #4d4d58，形成真正的强弱差；常态行用的 border-subtle 也从 6% 白抬到 11% 白。
+     焦点仍走品牌色 `ring`（`ui/input` 的 `focus-visible:border-ring`），描边不当
+     焦点/强调信号（#6111）。 */
+  --color-border-subtle: rgb(255 255 255 / 0.11);
   --color-ink: #ededf2;
   --color-primary-soft: #251d40;
   /* 选中态（#5454）：深色档的框取品牌原色 `#8557de` —— 它压在卡片 `#151518` 上
      4.03:1、压在侧栏底 `#0f0f11` 上 3.46:1、压在选中面（12% 紫）上 3.43:1，
      三个承载面都过 3:1。**不取更亮的那一档**：再亮一档在深色下面上会读成
      「高亮边框」而不是「选中」，且浅色档没有对应的对称档。 */
-  --color-selection-edge: #8557de;
-  --color-selection-tone: color-mix(in srgb, #8557de 12%, #0a0a0b);
+  --color-primary: #9068e6; /* 深色品牌紫抬一档：解锁 subtle 作为悬停档能抬亮（selection-contrast 的品牌承载面判据） */
+  --color-selection-edge: #9d73e8; /* 选中框：随品牌档抬亮，压在悬停底上仍 ≥3:1 */
+  --color-selection-tone: color-mix(in srgb, #9068e6 12%, #0a0a0b); /* 与 --color-primary 同紫，不随表面档抬动 */
   --color-warning-soft: #fde8c0; /* 深色档：渐变底上的浅琥珀字（与浅色档同值） */
   --color-primary-strong: #b79bff; /* 深色下品牌文字改亮紫（压深底 7.99，旧值 6.74）*/
   --color-primary-500: #8d50e2;
@@ -499,20 +502,20 @@
   --color-canvas-ruler-ink: rgb(203 213 225 / 0.85); /* 画布标尺文字 */
   --color-canvas-ruler-shadow:
     0 0 3px rgb(10 10 15 / 0.95), 0 0 1px rgb(10 10 15 / 0.95); /* 标尺文字描边 */
-  --color-canvas-deep: #0f0f11; /* 输入控件/深面板底 */
+  --color-canvas-deep: #1a1a1d; /* 输入控件/深面板底 */
   --color-canvas-minimap-bg: #0a0a0b; /* 小地图背景 */
   --color-canvas-minimap-mask: rgb(0 0 0 / 0.78); /* 小地图非视口遮罩 */
   --color-canvas-grid-dot: rgb(255 255 255 / 0.22); /* 画布点阵底纹 */
   /* 网格线深档 = 原写死色相（slate-400），深色主题下像素不变；α 见 `@theme` 的说明。 */
   --color-canvas-grid-line: rgb(148 163 184);
-  --color-panel: #141416; /* 面板/顶栏/浮层 */
-  --color-panel-deep: #0f0f11; /* 侧栏/页脚 */
+  --color-panel: #1e1e21; /* 面板/顶栏/浮层 */
+  --color-panel-deep: #1a1a1d; /* 侧栏/页脚 */
   /* 深色档取到「确实看得出」的档位：`#0f0f11` 侧栏底上的两级状态。
      悬停只表达「指针在这儿」，选中表达「当前在这一项」，所以选中比悬停再深一档
      （相对侧栏底 1.32:1 → 1.83:1）。取值与判据见 `@theme` 里那段说明。 */
-  --color-nav-hover: #2a2a2d; /* 导航项悬停底 */
-  --color-nav-selected: #404043; /* 导航项选中底 */
-  --color-card: #151518; /* 卡片/下拉浮层 */
+  --color-nav-hover: #3a3a3d; /* 导航项悬停底（侧栏底抬到 #1a1a1d 后同步抬，保住悬停反馈） */
+  --color-nav-selected: #4d4d50; /* 导航项选中底（比悬停再亮一档，选中>悬停） */
+  --color-card: #1b1b1e; /* 卡片/下拉浮层 */
   /* 节点表面改中性灰：此前 #16161e 与画布底 #0a0a0f 几乎同深，节点框在暗色下
      看不出边界（用户口径：「和黑色背景相比有些看不清」）；#5406 又收掉蓝紫偏移。 */
   --color-node: #2b2b2e; /* 节点表面/option */
@@ -523,18 +526,18 @@
   /* seed 模式图标的深底档：设计稿原本就是深色面板上的这两颗值（浅底档见 `@theme`）。 */
   --color-seed-fixed: #ff6b6b; /* 固定值 */
   --color-seed-step: #67e89d; /* 递增 / 递减 */
-  --color-border-strong: #262628; /* 强边框/分隔线 */
+  --color-border-strong: #4d4d58; /* 强边框/分隔线（深色比 border 更亮，形成强弱差） */
   --color-ink-bright: #ededf2; /* 主文字 */
   --color-ink-field: #e5e7eb; /* 输入控件文字 */
   --color-ink-strong: #e4e4e7; /* 连接高亮文字 */
   --color-ink-soft: #c9c9d6; /* 次级文字 */
   --color-ink-subtle: #d4d4d8; /* 次级文字 2 */
-  --color-ink-muted: #9a9aad; /* 弱文字 */
-  --color-ink-faint: #969bb3; /* 标签/更弱文字：压 surface-2 #2e2e31 4.92（旧 #8b90a8 4.28，#6119） */
-  --color-ink-fainter: #9095ae; /* 辅助说明文字：压 surface-2 #2e2e31 4.57、压 #232326 5.30（旧 #7d82a0 4.15，#6119） */
-  --color-ink-faintest: #6b7088; /* 极弱文字（3.12→4.03，#4712） */
-  --color-ink-icon: #6e6e80; /* 折叠箭头/图标弱文字 */
-  --color-ink-placeholder: #5a5a6b; /* placeholder */
+  --color-ink-muted: #a9a9b8; /* 弱文字：抬亮以守住新承载面（surface-2 #333339 上 ≥4.5） */
+  --color-ink-faint: #a3a8c0; /* 标签/更弱文字：压 surface-2 #333339 ≈4.5（旧压 #2e2e31 4.92） */
+  --color-ink-fainter: #9da2bd; /* 辅助说明文字：压 surface-2 #333339 ≈4.5、压 surface-row #2b2b31 ≈5.2 */
+  --color-ink-faintest: #6b7088; /* 极弱文字（装饰档，须 <3:1 读不了；#4712） */
+  --color-ink-icon: #7c7c8e; /* 折叠箭头/图标弱文字 */
+  --color-ink-placeholder: #6b6b7c; /* placeholder：独立于描边档（旧 #5a5a6b 抬亮，压 surface-2 仍 <4.5 属非必读档） */
   --color-widget-value: #ffffff; /* 参数值文字（暗色档 = 纯白） */
   --color-widget-value-dim: #c9c9d6; /* 参数值文字·已连线（比纯白暗一档） */
   --color-info: #5bc6ff; /* 信息/链接强调 */
