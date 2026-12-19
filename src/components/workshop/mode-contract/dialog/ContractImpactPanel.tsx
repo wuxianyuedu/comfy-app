@@ -64,11 +64,14 @@ export function ContractImpactPanel({
           panelClassName="mt-2 flex flex-col gap-1 text-xs"
           trigger={<>查看使用方清单</>}
         >
-          {usage?.workflowNames.map((name) => (
-            <p key={`w-${name}`}>工作流：{name}</p>
+          {/* 清单按「每个使用方一行」渲染，与顶部 workflows/models 计数同口径。不同工作流可能
+           * 同名（如两个 image_minimax_h3_image_t2i），故 key 带 index 保证唯一；不去重——
+           * 去重会静默少列一个使用方、与计数对不上。这些 <p> 无内部状态、每次全量重渲染。 */}
+          {usage?.workflowNames.map((name, i) => (
+            <p key={`w-${name}-${i}`}>工作流：{name}</p>
           ))}
-          {usage?.modelNames.map((name) => (
-            <p key={`m-${name}`}>模型：{name}</p>
+          {usage?.modelNames.map((name, i) => (
+            <p key={`m-${name}-${i}`}>模型：{name}</p>
           ))}
         </Disclosure>
       )}
