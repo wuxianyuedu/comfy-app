@@ -18,6 +18,7 @@ import type { QueueMonitorController, RunningCardView } from "./hooks/use-queue-
 import type { QueueRow } from "./queue-monitor-config";
 import { Field, RunningDetails, SectionHeading } from "./QueueMonitorParts";
 import { QueueRowVirtualList } from "./QueueRowVirtualList";
+import { RecentResultsTable } from "./RecentResultsTable";
 import { RunningTiming } from "./RunningTiming";
 import { QueueBatchBar } from "./QueueMonitorActions";
 
@@ -120,7 +121,6 @@ export const QueueListSections = ({
   queued,
   queuedRows,
   recent,
-  recentRows,
   totalQueueEtaText,
 }: {
   c: QueueMonitorController;
@@ -137,7 +137,6 @@ export const QueueListSections = ({
   queued: Array<{ position: number | null; row: QueueRow }>;
   queuedRows: Array<{ etaText?: string; leading?: string; row: QueueRow }>;
   recent: Array<QueueRow>;
-  recentRows: Array<{ leading: string; row: QueueRow }>;
   totalQueueEtaText: string;
 }) => {
   return (
@@ -208,13 +207,11 @@ export const QueueListSections = ({
             ))}
           </div>
         ) : recent.length > 0 ? (
-          <QueueRowVirtualList
+          <RecentResultsTable
             expandedId={c.expandedId}
             isBusy={c.isBusy}
             onCancel={handleCancel}
             onCopy={handleCopy}
-            onMoveToPosition={handleMoveToPosition}
-            onMoveUp={handleMoveUp}
             onOpenFolder={handleOpenFolder}
             onOpenLog={handleOpenLog}
             onRetry={handleRetry}
@@ -222,7 +219,7 @@ export const QueueListSections = ({
             onToggleParams={handleToggleParams}
             paramRows={c.paramRows}
             paramsLoading={c.detailLoading}
-            rows={recentRows}
+            rows={recent}
             selectedIds={c.selectedIds}
           />
         ) : (
