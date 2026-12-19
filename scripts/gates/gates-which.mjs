@@ -347,14 +347,14 @@ function testsSection(changed) {
     `  · 模式 ${mode}${mode === "all" ? "（放弃收窄：固定清单全跑 + 本次变更命中，不是全量）" : "（增量面）"}` +
       ` · 共 ${tests.length} 份（固定清单 ${tests.length - extra} + 受影响 ${extra}）`,
   ];
-  if (typeof reasons.__note === "string") {
-    lines.push(`  · 说明：${reasons.__note}`);
+  if (typeof reasons.note === "string") {
+    lines.push(`  · 说明：${reasons.note}`);
   }
-  if (typeof reasons.__faceSkipped === "string") {
-    lines.push(`  · 固定清单按输入面跳过：${reasons.__faceSkipped.split(" ").join(" / ")}`);
+  if (typeof reasons.faceSkipped === "string") {
+    lines.push(`  · 固定清单按输入面跳过：${reasons.faceSkipped.split(" ").join(" / ")}`);
   }
-  if (typeof reasons.__skipped === "string") {
-    lines.push(`  · 已知基线红剔除：${reasons.__skipped.split(" ").join(" / ")}`);
+  if (typeof reasons.skipped === "string") {
+    lines.push(`  · 已知基线红剔除：${reasons.skipped.split(" ").join(" / ")}`);
   }
   lines.push(`  · 名单：${tests.join(" ")}`);
   return { lines, ok: true };

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { StepLogEntry } from "./stepLogCache";
+import type { StepLogEntry } from "./step-log-cache";
 
 afterEach(cleanup);
 
@@ -14,7 +14,7 @@ const stepLogs: Array<StepLogEntry> = [
   { t: 2, level: "error", msg: "炸了" },
 ];
 
-vi.mock("./activeTask", () => ({ useActiveTaskId: () => "task-1" }));
+vi.mock("./active-task", () => ({ useActiveTaskId: () => "task-1" }));
 vi.mock("./hooks/use-task-step-log-stream", () => ({
   useTaskStepLogStream: () => ({
     logs: stepLogs,

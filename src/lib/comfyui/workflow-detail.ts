@@ -20,7 +20,7 @@ import fs from "node:fs";
 import { TRPCError } from "@trpc/server";
 import { workflowTemplateRepository } from "~/lib/core/repository";
 import { getSettingsSync } from "~/lib/app-settings/app-settings.server";
-import { reimportFromSource } from "~/lib/comfyui/importSource";
+import { reimportFromSource } from "~/lib/comfyui/import-source";
 import { asRawWorkflow } from "~/lib/comfyui/raw";
 import { cacheJson, cacheDel, cacheDelPrefix, cachePeek } from "~/lib/server-cache";
 import { createObjectInfoResolvers } from "~/lib/comfyui/workflow-detail-combo";

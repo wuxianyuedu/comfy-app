@@ -37,12 +37,12 @@ type QueueSignalGlobal = {
 };
 
 declare global {
-  var __comfyQueueSignal_v1: QueueSignalGlobal | undefined;
+  var comfyQueueSignalV1: QueueSignalGlobal | undefined;
 }
 
 /* HMR 单例：模块重载后订阅者与 diff 循环必须还在（否则一次 HMR 就把「上一拍状态」
  * 忘了，重连的客户端得干等下一轮变化）。与 liveness / status 的 `globalThis` 手法同款。 */
-const st: QueueSignalGlobal = (globalThis.__comfyQueueSignal_v1 ??= {});
+const st: QueueSignalGlobal = (globalThis.comfyQueueSignalV1 ??= {});
 
 async function tick(): Promise<void> {
   if (st.inflight === true) {

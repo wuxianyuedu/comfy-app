@@ -9,8 +9,8 @@
 import { memo, useMemo } from "react";
 import { useNodes } from "@xyflow/react";
 import { nodeSeqOf } from "./node-seq";
-import { loadStepLogPanelState } from "./stepLogCache";
-import { getNodeIdByTaskId } from "./activeTask";
+import { loadStepLogPanelState } from "./step-log-cache";
+import { getNodeIdByTaskId } from "./active-task";
 import { SelectMenu } from "~/components/ui/select-menu";
 import { Hint } from "~/components/ui/hint";
 

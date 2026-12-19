@@ -21,7 +21,7 @@ import {
   VIDEO_WORKFLOW_TYPES,
   normalizeTaskType,
 } from "~/lib/workflow/workflow-types";
-import { setActiveTaskId } from "./activeTask";
+import { setActiveTaskId } from "./active-task";
 import { useCancelTask } from "./hooks/use-cancel-task";
 
 /* 生成面板：生图 / 生成视频 / 图片资产共用（抽自 CanvasNode 的 image/video 分支）。

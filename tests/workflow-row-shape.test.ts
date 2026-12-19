@@ -34,11 +34,11 @@ void typeLevelSubsetCheck;
 
 /** ② 的编译期半边：`paramMap` 的权威类型必须是三层结构 —— 视图声明的
  *  `paramMap` 能接住 `{ source: { "mode:T2I": { prompt: "1::text" } } }`。 */
-const _paramMapShape: WorkflowParamMap = {
+const paramMapShape: WorkflowParamMap = {
   source: { "mode:T2I": { prompt: "1::text", negative: null } },
   output: { "mode:T2I": { images: "5::output::IMAGE" } },
 };
-void _paramMapShape;
+void paramMapShape;
 
 describe("工作流库行形状：视图声明与服务端一致（ISSUE #1460）", () => {
   it("视图 hook 落 state 时不再有双跳断言", () => {

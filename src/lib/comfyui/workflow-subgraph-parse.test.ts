@@ -19,6 +19,8 @@ import {
 } from "./workflow-subgraph-parse";
 import type { RawNode, RawNodeInput, RawSubgraphDef } from "./raw";
 
+const META_KEY = "_meta";
+
 /** 最小子图定义：wrapper 暴露 value_1（作者名 Seed），内层 PrimitiveInt 消费它。 */
 function makeSub(extra: Record<string, unknown> = {}): RawSubgraphDef {
   return {
@@ -230,7 +232,7 @@ describe("buildSubgraphGraph — 节点作者标题", () => {
     });
     const { linkById } = parseSubgraphLinks(sub);
     const result = buildSubgraphGraph(sub, linkById);
-    expect(result.graph["1670"]!._meta?.title).toBe("Seed");
+    expect(result.graph["1670"]![META_KEY]?.title).toBe("Seed");
     expect(result.nodes.find((n) => n.id === "1670")!.title).toBe("Seed");
   });
 
@@ -238,7 +240,7 @@ describe("buildSubgraphGraph — 节点作者标题", () => {
     const sub = makeSub();
     const { linkById } = parseSubgraphLinks(sub);
     const result = buildSubgraphGraph(sub, linkById);
-    expect(result.graph["1670"]!._meta).toBeUndefined();
+    expect(result.graph["1670"]![META_KEY]).toBeUndefined();
     expect(result.nodes.find((n) => n.id === "1670")!.title).toBe("PrimitiveInt");
   });
 });

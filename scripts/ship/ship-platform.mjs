@@ -399,7 +399,9 @@ export function createOrReusePull(ctx) {
     }
     return { number: null, stop: CODE.NOT_RUN };
   }
-  if (created.via !== "duplicate") log(`[ship] ✓ 已建 PR #${number}`);
+  if (created.via !== "duplicate") {
+    log(`[ship] ✓ 已建 PR #${number}`);
+  }
   stampHandlerLabel({ run, log, slug, number, handle, root });
   return {
     number,
@@ -781,11 +783,11 @@ export function mergeAndVerify(ctx) {
    *（ISSUE #5559），实现见 `ship-sync.mjs`；合并验真的结论不依赖这一步。 */
   const trunk = trunkBranch || "master";
   const localSync = syncLocalTrunkAfterMerge({ run, log, remote, trunk });
-  for (const line of renderLocalSyncConclusionLines({ ...localSync, remote, trunk, cleanBranch }))
+  for (const line of renderLocalSyncConclusionLines({ ...localSync, remote, trunk, cleanBranch })) {
     log(line);
+  }
   return CODE.GREEN;
 }
-
 /**
  * 阶段 8：把**这一次跑的**那条分支收掉 —— 远端与本地各删一次，各自独立回读。
  *
@@ -834,7 +836,6 @@ export function cleanBranch(ctx) {
     `[ship] 清理分支 ${name} · 被删那笔 ${sha || "(取不到)"} —— 要恢复：` +
       `git branch ${name} ${sha || "<sha>"}`,
   );
-
   /** @type {number[]} */
   const codes = [];
   /* 两边回读结果各记一笔，收尾合成「走到哪了」那一行（ISSUE #3083），不新发问世界。 */
@@ -860,7 +861,6 @@ export function cleanBranch(ctx) {
     remoteOutcome = "已删";
     codes.push(CODE.GREEN);
   }
-
   const rm = run("git", ["branch", "-D", name]);
   const rmEcho = [rm.stdout, rm.stderr].map((s) => (s || "").trim()).filter(Boolean);
   for (const line of rmEcho) {

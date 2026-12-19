@@ -98,8 +98,8 @@ import {
   pruneStaticToAllowList,
 } from "./standalone-private-inputs.mjs";
 
-const __dirname = import.meta.dirname;
-const root = join(__dirname, "..");
+const scriptDir = import.meta.dirname;
+const root = join(scriptDir, "..");
 const nextOut = join(root, ".next", "standalone");
 const staticDir = join(root, "src-tauri", "static");
 const binDir = join(root, "src-tauri", "binaries");

@@ -24,7 +24,7 @@ import {
 } from "~/lib/project-canvas/canvas-api";
 import { getActiveId } from "~/lib/project-canvas/canvas-store";
 import { describeSampleProgress, type SampleProgressText } from "~/lib/progress";
-import { setActiveTaskId } from "~/components/studio/project-canvas/activeTask";
+import { setActiveTaskId } from "~/components/studio/project-canvas/active-task";
 import { vanillaApi } from "~/trpc/vanilla";
 import { buildCanvasGeneratePayload } from "~/components/studio/project-canvas/CanvasNode/generate-payload";
 import { loadEffectiveSeedMode } from "~/lib/workshop/mode-contract-source";

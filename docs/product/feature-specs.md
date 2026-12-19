@@ -532,7 +532,7 @@
   `filterWorkflows` / `filterPending` 的入参是**勾选集合**（`sources` / `types` 数组），
   全勾 = 该维不筛（等价旧「全部」）。
 - 落点：`src/server/api/routers/workflow-list.ts`、
-  `src/lib/workflow/localWorkflows.ts`
+  `src/lib/workflow/local-workflows.ts`
 
 #### FR-WF-02 三条导入路径
 
@@ -624,7 +624,7 @@
   内容变了提示同步；文件没了如实说。
 - 行为与验收：按内容校验和自动重链重命名文件；`diskDirty` → 「↻ 同步」入口；
   `diskMissing` → 「文件已不存在」；三种态都不静默。
-- 落点：`src/lib/workflow/localWorkflows.ts`、
+- 落点：`src/lib/workflow/local-workflows.ts`、
   `src/server/api/routers/workflow-mutations.ts`（`resync`）
 
 #### FR-WF-07 就地运行（画布页签，单一入口）
@@ -991,7 +991,7 @@
   或 `max_length >= 4096` 即在既有「导入提示：」黄条给一条中文警告；③ 纯函数扫描、不抛、不阻断导入；
   ④ 与 `zero-output-reason.ts` 的「thinking / max_length」口径一致。
 - 落点：`src/lib/comfyui/workflow-param-risks.ts`（唯一纯函数 + 用例）、
-  `src/lib/comfyui/importSource.ts` 的 `warnings.push`、既有 `useWorkflowImport.importWarn` 与
+  `src/lib/comfyui/import-source.ts` 的 `warnings.push`、既有 `useWorkflowImport.importWarn` 与
   `WorkflowImportPanel` 黄条。**不改** `COMFY_JOB_TIMEOUT_MS`（分档超时另见 ISSUE #5378）。
 
 #### FR-WF-22 在线工作流数据随仓库走（ISSUE #5377）

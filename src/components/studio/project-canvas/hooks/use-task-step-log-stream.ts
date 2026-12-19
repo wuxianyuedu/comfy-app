@@ -13,8 +13,8 @@ import { beginStaleRun } from "~/lib/stale-run";
 import type { ValidationError } from "~/lib/comfyui/validation";
 import { isTerminalFailureTaskStatus } from "~/lib/task-state";
 import { fetchTaskStatus } from "~/lib/task-cancel-client";
-import { getNodeIdByTaskId } from "../activeTask";
-import type { StepLogEntry } from "../stepLogCache";
+import { getNodeIdByTaskId } from "../active-task";
+import type { StepLogEntry } from "../step-log-cache";
 import {
   appendStepLog,
   clearStepLogPanelState,
@@ -22,7 +22,7 @@ import {
   MAX_LOGS_PER_TASK,
   patchStepLogMeta,
   setStepLogValidationErrors,
-} from "../stepLogCache";
+} from "../step-log-cache";
 
 /** `/api/tasks/[id]/stream` 的 SSE 帧的运行时形状 —— 只含本面板消费的字段。
  *  `JSON.parse` 产出 `unknown`；下面逐个收窄字段后再用。 */

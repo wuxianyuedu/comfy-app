@@ -486,7 +486,9 @@ export function LogPanel() {
     <Dialog
       modal={false}
       onOpenChange={(next) => {
-        if (!next) setIsOpen(false);
+        if (!next) {
+          setIsOpen(false);
+        }
       }}
       open
     >
@@ -524,7 +526,6 @@ export function LogPanel() {
             total={total}
             wrap={wrap}
           />
-
           {/* Body */}
           <div
             className="custom-scrollbar bg-canvas-deep/60 flex-1 overflow-y-auto"
@@ -597,7 +598,6 @@ export function LogPanel() {
               </div>
             )}
           </div>
-
           {/* Footer：分页 + 「回到最新」出口。
             时间线有内存上限（LOG_STORE_MAX=5000）：更旧的会被折叠，droppedTotal
             累计并在下方提示「更早 N 条已折叠」，完整历史仍在磁盘日志文件里。

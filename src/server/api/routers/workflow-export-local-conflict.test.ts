@@ -5,7 +5,7 @@
 import type * as LoggerModule from "~/lib/core/logger";
 import type * as EnvfileModule from "~/lib/envfile";
 import type * as AppSettingsModule from "~/lib/app-settings/app-settings.server";
-import type * as ImportSourceModule from "~/lib/comfyui/importSource";
+import type * as ImportSourceModule from "~/lib/comfyui/import-source";
 
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -36,7 +36,7 @@ vi.mock("~/lib/app-settings/app-settings.server", async (importOriginal) => {
   const mod = await importOriginal<typeof AppSettingsModule>();
   return { ...mod, getSettingsSync: vi.fn(() => ({ ...mod.getSettingsSync(), comfyuiPath: "" })) };
 });
-vi.mock("~/lib/comfyui/importSource", async (importOriginal) => ({
+vi.mock("~/lib/comfyui/import-source", async (importOriginal) => ({
   ...(await importOriginal<typeof ImportSourceModule>()),
   importFromLocalPath: vi.fn((absPath: string) =>
     Promise.resolve({

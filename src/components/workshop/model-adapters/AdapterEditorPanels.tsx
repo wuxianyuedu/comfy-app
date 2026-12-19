@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
-
 import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
 import { FormField } from "~/components/ui/form-field";
@@ -45,7 +44,6 @@ function readFieldPath(obj: unknown, path: string): unknown {
   }
   return cur;
 }
-
 export function AdapterTestPanel({
   modelName,
   onPreview,
@@ -117,9 +115,11 @@ export function AdapterTestPanel({
               setPreviewing(true);
               try {
                 const res = await onPreview();
-                if (res.ok)
+                if (res.ok) {
                   setPreviewResult({ body: res.row.body, endpoint: res.row.endpoint, ok: true });
-                else setPreviewResult({ error: res.error, ok: false });
+                } else {
+                  setPreviewResult({ error: res.error, ok: false });
+                }
               } catch (error) {
                 setPreviewResult({
                   error: error instanceof Error ? error.message : "预览失败",
@@ -212,7 +212,6 @@ export function AdapterTestPanel({
     </div>
   );
 }
-
 export function SampleResponsePreview({
   modeLabelText,
   outputField,
@@ -224,7 +223,9 @@ export function SampleResponsePreview({
 }) {
   const [sampleJson, setSampleJson] = useState("");
   const samplePreview = useMemo(() => {
-    if (!sampleJson.trim()) return null;
+    if (!sampleJson.trim()) {
+      return null;
+    }
     try {
       const parsed = JSON.parse(sampleJson) as unknown;
       const path = outputField.trim();
@@ -238,10 +239,14 @@ export function SampleResponsePreview({
     }
   }, [sampleJson, outputField]);
   const samplePaths = useMemo(() => {
-    if (!samplePreview?.ok) return [];
+    if (!samplePreview?.ok) {
+      return [];
+    }
     const out: Array<string> = [];
     const walk = (v: unknown, prefix: string, depth: number) => {
-      if (depth > 4 || out.length >= 30) return;
+      if (depth > 4 || out.length >= 30) {
+        return;
+      }
       if (Array.isArray(v)) {
         v.slice(0, 8).forEach((item, i) => {
           walk(item, prefix ? `${prefix}.${i}` : String(i), depth + 1);
@@ -253,7 +258,9 @@ export function SampleResponsePreview({
           const pth = prefix ? `${prefix}.${k}` : k;
           out.push(pth);
           walk(val, pth, depth + 1);
-          if (out.length >= 30) return;
+          if (out.length >= 30) {
+            return;
+          }
         }
       }
     };
@@ -316,7 +323,6 @@ export function SampleResponsePreview({
     </div>
   );
 }
-
 /** 当前选中模式的适配编辑卡：输入映射 + 固定值 + 产物字段路径。
  *  端点路径不在这页（#3631）—— 模型级端点在「设置 → 远程模型」的接口端点下拉。 */
 export function AdapterCard({
@@ -389,7 +395,6 @@ export function AdapterCard({
           {getWorkflowType(adapter.mode)?.category === "video" ? "视频（video）" : "图片（image）"}
         </span>
       </div>
-
       <div className="border-border mb-4 rounded-lg border p-3">
         <div className="mb-2 flex items-center justify-between gap-2">
           <span className="text-ink text-xs font-medium">契约覆盖</span>
@@ -446,7 +451,6 @@ export function AdapterCard({
           </p>
         )}
       </div>
-
       <div className="mt-1">
         <SectionLabel hint="每行把一种统一输入映射到该接口的请求字段">输入映射</SectionLabel>
         <div className="flex flex-col gap-2">
@@ -489,7 +493,6 @@ export function AdapterCard({
           )}
         </div>
       </div>
-
       {/* 固定值字段（#3590/#5765）：不是用户输入、每次请求都带上的键值。 */}
       <div className="mt-4">
         <SectionLabel hint="每次请求都原样带上的请求体键值（接口必填的固定参数写这里）">
@@ -533,9 +536,7 @@ export function AdapterCard({
           </SelectChip>
         </div>
       </div>
-
       <AdapterTestPanel modelName={modelName} onPreview={onPreview} onTest={onTest} />
-
       <SampleResponsePreview
         modeLabelText={modeLabel(adapter.mode)}
         onPickPath={(p) => {
@@ -543,7 +544,6 @@ export function AdapterCard({
         }}
         outputField={adapter.outputField}
       />
-
       <FormField
         /* 「通用提取」说清楚找哪些字段（#3622）：留空不该是一句黑话。 */
         hint="留空走通用提取：按 url / image_url / video_url / download_url 等常见字段名在响应里自动搜索（b64_json 等载荷转成 data URL）；视频响应还会认 id / task_id / video_id 等任务键，命中后进轮询。"

@@ -289,7 +289,9 @@ export function HistoryDetailModal({
   return (
     <Dialog
       onOpenChange={(next) => {
-        if (!next) onClose();
+        if (!next) {
+          onClose();
+        }
       }}
       open
     >
@@ -454,7 +456,6 @@ export function HistoryDetailModal({
                                 )}
                               </span>
                             ),
-
                           /* 悬停补上原始 pin 名：排查问题 / 对 ComfyUI 报错时
                              用的是程序名，作者改的名字对不上。 */
                           title: `${row.label}（${row.name}）`,
@@ -466,7 +467,6 @@ export function HistoryDetailModal({
                         valueClassName="text-ink px-4 py-3.5 text-xs"
                       />
                     )}
-
                     {topLevelEntries.length > 0 && (
                       <Disclosure
                         className="border-border bg-canvas-deep text-ink-muted hover:text-ink-strong h-11 rounded-xl border px-4 text-xs font-medium"

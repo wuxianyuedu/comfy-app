@@ -265,7 +265,7 @@ export async function renderThree(input: RenderThreeInput, deps?: Partial<Render
       /* 帧号是服务端从 RenderPlan 整数生成的，拼进表达式不含外来字符串；
        * playwright 的字符串 evaluate 按表达式求值，这样拿到的才是 dataURL。 */
       // oxlint-disable-next-line eslint/no-await-in-loop -- 逐帧渲染须按帧序，下一帧覆盖上一帧画布
-      const dataUrl = await session.page.evaluate(`window.__renderFrame(${frame})`, undefined);
+      const dataUrl = await session.page.evaluate(`window.renderFrame(${frame})`, undefined);
       const base64 = typeof dataUrl === "string" ? base64PayloadOf(dataUrl) : null;
       if (base64 === null) {
         throw new TRPCError({

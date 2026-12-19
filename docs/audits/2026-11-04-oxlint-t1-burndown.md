@@ -132,7 +132,7 @@
 | `src/components/ui/hint.test.tsx`                                                               | 1        | 保留（逐行理由） |
 | `src/components/workshop/hooks/use-workshop-agent.ts`                                           | 3        | 保留（逐行理由） |
 | `src/components/workshop/ShotStudio.tsx`                                                        | 1        | 保留（逐行理由） |
-| `src/components/workshop/useStoryboardPlanner.ts`                                               | 2        | 保留（逐行理由） |
+| `src/components/workshop/use-storyboard-planner.ts`                                             | 2        | 保留（逐行理由） |
 | `src/components/workshop/VideoStudio.tsx`                                                       | 2        | 保留（逐行理由） |
 | `src/config/custom-nodes.test.ts`                                                               | 1        | 保留（逐行理由） |
 | `src/lib/agent/client.test.ts`                                                                  | 1        | 保留（逐行理由） |
@@ -153,7 +153,7 @@
 | `src/lib/comfyui/lifecycle-wait.ts`                                                             | 3        | 保留（逐行理由） |
 | `src/lib/comfyui/lifecycle.test.ts`                                                             | 3        | 保留（逐行理由） |
 | `src/lib/comfyui/lifecycle.ts`                                                                  | 2        | 保留（逐行理由） |
-| `src/lib/comfyui/localWorkflows.ts`                                                             | 3        | 保留（逐行理由） |
+| `src/lib/comfyui/local-workflows.ts`                                                            | 3        | 保留（逐行理由） |
 | `src/lib/comfyui/reaper.ts`                                                                     | 11       | 保留（逐行理由） |
 | `src/lib/comfyui/status.ts`                                                                     | 1        | 保留（逐行理由） |
 | `src/lib/comfyui/workflow-detail-io.ts`                                                         | 3        | 保留（逐行理由） |
@@ -317,7 +317,7 @@
 | `src/lib/comfyui/executor-write-retry.test.ts`                                                       | 6        | 已清 |
 | `src/lib/comfyui/executor-ws.test.ts`                                                                | 17       | 已清 |
 | `src/lib/comfyui/firstframe.test.ts`                                                                 | 4        | 已清 |
-| `src/lib/comfyui/importSource.ts`                                                                    | 1        | 已清 |
+| `src/lib/comfyui/import-source.ts`                                                                   | 1        | 已清 |
 | `src/lib/comfyui/instance-port.test.ts`                                                              | 2        | 已清 |
 | `src/lib/comfyui/lifecycle-launch.ts`                                                                | 1        | 已清 |
 | `src/lib/comfyui/lifecycle-wait.test.ts`                                                             | 1        | 已清 |
@@ -393,7 +393,7 @@
 | `tests/executor-host.test.ts`                                                                        | 1        | 已清 |
 | `tests/helpers/wire-mock-boundary.ts`                                                                | 1        | 已清 |
 | `tests/hook-affected-launch.test.ts`                                                                 | 2        | 已清 |
-| `tests/integration/renderWithProviders.integration.test.tsx`                                         | 1        | 已清 |
+| `tests/integration/render-with-providers.integration.test.tsx`                                       | 1        | 已清 |
 | `tests/linux-env-bootstrap.test.ts`                                                                  | 2        | 已清 |
 | `tests/quality-gate-ps-precheck.test.ts`                                                             | 1        | 已清 |
 | `tests/ship.test.ts`                                                                                 | 8        | 已清 |
@@ -587,7 +587,7 @@
 | `src/lib/comfyui/error-advice.ts`                                                      | 1        | 已清 |
 | `src/lib/comfyui/executor-finalize.ts`                                                 | 2        | 已清 |
 | `src/lib/comfyui/lifecycle-derive.ts`                                                  | 1        | 已清 |
-| `src/lib/comfyui/localWorkflows.ts`                                                    | 1        | 已清 |
+| `src/lib/comfyui/local-workflows.ts`                                                   | 1        | 已清 |
 | `src/lib/comfyui/node-registry.test.ts`                                                | 1        | 已清 |
 | `src/lib/comfyui/node-titles.ts`                                                       | 5        | 已清 |
 | `src/lib/comfyui/proc-detect.ts`                                                       | 1        | 已清 |
@@ -912,7 +912,7 @@
 | `src/components/studio/workflow-editor/WorkflowEditorCanvas.tsx`                                     | 1        | 已清 |
 | `src/components/studio/workflow-editor/WorkflowEditorInner.test.tsx`                                 | 1        | 已清 |
 | `src/components/studio/workflow-editor/WorkflowEditorTopbar.test.tsx`                                | 3        | 已清 |
-| `src/components/studio/workflow-editor/WorkflowStores.test.ts`                                       | 4        | 已清 |
+| `src/components/studio/workflow-editor/workflow-stores.test.ts`                                      | 4        | 已清 |
 | `src/components/studio/workflow-editor/WorkflowStores.tsx`                                           | 7        | 已清 |
 | `src/components/studio/workflow-form/DynamicWorkflowForm/hooks/use-dynamic-workflow-form.test.ts`    | 10       | 已清 |
 | `src/components/studio/workflow-form/DynamicWorkflowForm/hooks/use-dynamic-workflow-form.ts`         | 1        | 已清 |
@@ -1023,13 +1023,13 @@
 | `src/lib/comfyui/executor-ws.ts`                                                                     | 1        | 已清 |
 | `src/lib/comfyui/firstframe.ts`                                                                      | 1        | 已清 |
 | `src/lib/comfyui/graph-node-class.ts`                                                                | 2        | 已清 |
-| `src/lib/comfyui/importSource.ts`                                                                    | 1        | 已清 |
+| `src/lib/comfyui/import-source.ts`                                                                   | 1        | 已清 |
 | `src/lib/comfyui/launch-path.test.ts`                                                                | 6        | 已清 |
 | `src/lib/comfyui/lifecycle-exit.test.ts`                                                             | 1        | 已清 |
 | `src/lib/comfyui/lifecycle-launch.test.ts`                                                           | 2        | 已清 |
 | `src/lib/comfyui/lifecycle-session-log.ts`                                                           | 1        | 已清 |
 | `src/lib/comfyui/lifecycle.test.ts`                                                                  | 22       | 已清 |
-| `src/lib/comfyui/localWorkflows.ts`                                                                  | 4        | 已清 |
+| `src/lib/comfyui/local-workflows.ts`                                                                 | 4        | 已清 |
 | `src/lib/comfyui/probe.test.ts`                                                                      | 1        | 已清 |
 | `src/lib/comfyui/queue-signal.server.test.ts`                                                        | 1        | 已清 |
 | `src/lib/comfyui/raw-cli-client.ts`                                                                  | 1        | 已清 |
@@ -2282,6 +2282,28 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
   `oxlint-disable-line` / `disable-next-line` 写明理由；`reportUnusedDisableDirectives` 零告警。
 - 挂账名单删掉该规则两份数据件（p1 / p2），`LEDGERED_RULES` 12 → 11，`ZERO_RULES` 补登该规则；
   执行者台账摘掉两条模块登记。
+
+**清账进度（2026-12-19，B 批：`curly` 整件清零，32 处 / 8 份）**：
+
+- 单行 `if` / `for` / `else` 分支补全花括号（`oxlint --fix` 后经 oxfmt）；8 份都在 >500 行的 R5 棘轮面内，
+  通过收束分支（`next[idx === -1 ? next.length : idx] = clone`、`flatMap` 收拢 ioHay）与去空行保持
+  基线不增长；`ship-platform.mjs` 维持 900 行硬闸内。
+- 台账里 `status.ts` 的 2 处已在先前拆分中消失，随本次删行；`curly.mjs` 删除、`ZERO_RULES` 补登。
+
+**清账进度（2026-12-19，B 批：`no-underscore-dangle` 整件清零，136 处 / 51 份）**：
+
+- 内部 `globalThis` 单例槽、模块级变量、测试专用导出（`resetIdSequences`）、哨兵字段（`gateExit` /
+  `broken`）与测试桩属性去掉前后下划线，全部消费点（含测试源码断言）同步改名；
+- `_meta` / `_def` 等外部 wire 键改用常量键 / 字符串下标访问，保持上游字段形状不变；
+- `no-underscore-dangle.mjs` 删除、`ZERO_RULES` 补登该规则。
+
+**清账进度（2026-12-19，B 批：`unicorn/filename-case` 整件清零，715 份挂账）**：
+
+- R1 强制 `src/**/*.tsx` 组件文件 PascalCase（`ui/` 反向），与 kebab-case 互斥；规则 `ignore`
+  追加 `^[A-Z].*.tsx$`（组件命名判据归 R1），其余 15 份 `.ts` / 测试辅助文件改名 kebab-case
+  并同步 import / `vi.mock` / 各台账路径；
+- `filename-case-p1.mjs` / `p2.mjs` 删除、`LEDGERED_RULES` 10 → 7、`ZERO_RULES` 补登三条规则；
+  `check-oxlint-zero-rules` 的 `toErrorEntry` 让清单自带 `options` 优先于预设（filename-case 的 ignore 由此生效）。
 
 **清账进度（2026-12-19，第五十一刀：拆 `lib/llm/server.ts` 655 → 三份）**：
 

@@ -232,7 +232,7 @@ export const stock = {
   "src/components/workshop/model-adapters/AdapterViewChrome.tsx": 2,
   "src/trpc/react.tsx": 1,
   "tests/helpers/react-flow.tsx": 1,
-  "tests/helpers/renderWithProviders.tsx": 1,
-  "tests/integration/renderWithProviders.integration.test.tsx": 1,
+  "tests/helpers/render-with-providers.tsx": 1,
+  "tests/integration/render-with-providers.integration.test.tsx": 1,
   "tests/ship.test.ts": 1,
 };
