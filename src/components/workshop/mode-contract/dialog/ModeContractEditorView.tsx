@@ -34,10 +34,8 @@ import { SectionLabel } from "~/components/ui/section-label";
 import { DataLocationBadge } from "~/components/data-location/DataLocationBadge";
 import { cn } from "~/lib/utils";
 import { pageHeaderTitle } from "~/components/studio/NavItems";
-import { useAppRuntime, type AppRuntime } from "~/components/studio/AppRuntimeContext";
 import { SideNavShell } from "~/components/workshop/SideNavShell";
 import { ContractCodebasePanel } from "./ContractCodebasePanel";
-import { useContractDefaultsWriteBack } from "../hooks/use-contract-defaults-write-back";
 import { ContractFormPreview } from "./ContractFormPreview";
 import { ContractHistoryControls } from "./ContractHistoryControls";
 import { ContractImpactPanel } from "./ContractImpactPanel";
@@ -68,9 +66,6 @@ export function ModeContractEditorView({
   usageError?: string | null;
 }) {
   const { mode, draft, stored } = controller;
-  /* 开发检出才画「交回代码库」（ISSUE #5879）：判据来自探活那条通道
-   * （`AppRuntimeProvider`），不在这里自己再猜一次形态。 */
-  const appRuntime = useAppRuntime();
 
   return (
     /* 两栏分屏：高度由外层 `WorkspaceFrame` 给，这里只是把它切成一左一右。
@@ -117,7 +112,6 @@ export function ModeContractEditorView({
         <div className="custom-scrollbar mx-auto min-h-0 max-w-5xl min-w-0 flex-1 overflow-y-auto pb-6">
           {draft ? (
             <ModeContractDraftPanel
-              appRuntime={appRuntime}
               configured={controller.configured}
               controller={controller}
               draft={draft}
@@ -143,20 +137,17 @@ export function ModeContractEditorView({
  * 抽成局部组件只为让 `ModeContractEditorView` 那层只剩「布局」（规范 §12.13）。
  */
 function ModeContractDraftPanel({
-  appRuntime,
   configured,
   controller,
   draft,
   usage,
   usageError = null,
 }: {
-  /** 检出身份（`null` = 分发产物）：只决定开发期那一块画不画。 */
-  appRuntime: AppRuntime;
   configured: ReadonlyArray<ModeContract>;
   controller: ModeContractEditorController;
   draft: ModeContract;
   usage: ModeUsage | undefined;
-  /** 使用量读数失败（#6096）：非 null 时下面那行数字显示「读取失败」而非折算的 0。 */
+  /** 使用量读数失败：非 null 时下面那行数字显示「读取失败」而非折算的 0。 */
   usageError?: string | null;
 }) {
   const { nextReferenceImageId } = controller;
@@ -183,7 +174,6 @@ function ModeContractDraftPanel({
   const toggleSelected = (id: ModeContract["inputs"][number]) => {
     setSelectedInputs((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
-  const writeBack = useContractDefaultsWriteBack(controller.stored);
 
   return (
     /* 一张卡 + 若干条分隔线（ISSUE #5879）：此前每一块（参数 / 影响面 / 表单预览 /
@@ -243,31 +233,6 @@ function ModeContractDraftPanel({
           >
             重试保存
           </Button>
-        )}
-        {appRuntime !== null && (
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            {writeBack.written && (
-              <span className="text-success-strong" role="status">
-                已写回本机检出
-              </span>
-            )}
-            {writeBack.error !== null && (
-              <span aria-live="assertive" className="text-danger-strong" role="alert">
-                {writeBack.error}
-              </span>
-            )}
-            <Button
-              aria-label="保存到代码库"
-              disabled={writeBack.pending}
-              onClick={() => {
-                writeBack.write();
-              }}
-              size="xs"
-              variant="outline"
-            >
-              {writeBack.pending ? "保存中…" : "保存到代码库"}
-            </Button>
-          </div>
         )}
       </div>
 
@@ -376,11 +341,7 @@ function ModeContractDraftPanel({
 
         <ContractSection>
           <ContractHistoryControls controller={controller} />
-          {/* 交回代码库只在开发检出出现：正式包里没有源码可写，
-              这一块整块不画 —— 而不是画出来再报错。 */}
-          {appRuntime !== null && (
-            <ContractCodebasePanel controller={controller} writeBack={writeBack} />
-          )}
+          <ContractCodebasePanel controller={controller} />
         </ContractSection>
 
         <ContractSection>

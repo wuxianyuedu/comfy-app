@@ -254,7 +254,7 @@ describe("分区结构与「交回代码库」", () => {
     }
   });
 
-  it("开发检出画「交回代码库」，分发产物不画", () => {
+  it("始终显示可直接操作的“保存到代码库”入口", () => {
     const dev = renderView({
       checkoutName: "comfy-app-t3",
       checkoutRoot: "/workspace",
@@ -266,8 +266,8 @@ describe("分区结构与「交回代码库」", () => {
     dev.unmount();
 
     renderView(null);
-    expect(screen.queryByText("交回代码库")).toBeNull();
-    expect(screen.queryByRole("button", { name: "保存到代码库" })).toBeNull();
+    expect(screen.getByText("交回代码库")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "保存到代码库" })).toBeTruthy();
   });
 });
 

@@ -19,15 +19,13 @@ import {
 } from "~/lib/workshop/mode-contract-export";
 import { MODE_CONTRACT_DEFAULTS_REL_PATH } from "~/lib/workshop/mode-contract-write-path";
 
-import type { ContractDefaultsWriteBack } from "../hooks/use-contract-defaults-write-back";
+import { useContractDefaultsWriteBack } from "../hooks/use-contract-defaults-write-back";
 import type { ModeContractEditorController } from "../hooks/use-mode-contract-editor";
 
 export function ContractCodebasePanel({
   controller,
-  writeBack,
 }: {
   controller: ModeContractEditorController;
-  writeBack: ContractDefaultsWriteBack;
 }) {
   const [copied, setCopied] = useState(false);
   const copy = useCopyFeedback({
@@ -43,6 +41,7 @@ export function ContractCodebasePanel({
   const changed = useMemo(() => changedAgainstDefaults(controller.stored), [controller.stored]);
   const fileName =
     MODE_CONTRACT_DEFAULTS_REL_PATH.split("/").at(-1) ?? "mode-contract-defaults.json";
+  const writeBack = useContractDefaultsWriteBack(controller.stored);
 
   return (
     <div className="flex flex-col gap-2">
@@ -66,12 +65,13 @@ export function ContractCodebasePanel({
       {writeBack.error !== null && <p className="text-danger-strong text-xs">{writeBack.error}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <Button
+          aria-label="保存到代码库"
           onClick={() => {
             writeBack.write();
           }}
           size="sm"
         >
-          {writeBack.pending ? "写回中…" : "写回本机检出"}
+          {writeBack.pending ? "保存中…" : "保存到代码库"}
         </Button>
         <Button
           aria-label="复制基线文件全文"
