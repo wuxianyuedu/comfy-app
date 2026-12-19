@@ -33,7 +33,13 @@ export const DEFAULT_URL = "http://127.0.0.1:3000";
  * 后端回包是**运行时数据**（tRPC `run.status`），缺字段、`log` 不是数组都发生过，
  * 所以整份按可缺声明：读的时候才需要 `?.`，标成必填会把这层防御判成多余条件。
  *
- * @typedef {{ status?:string; log?:Array<{ ts?:number; ok?:boolean; kind?:string; detail?:string }> }} RunState
+ * @typedef {{
+ *   status?:string;
+ *   source?:string|null;
+ *   currentStep?:{ detail?:string; kind?:string; label?:string; progress?:{done?:number;total?:number;unit?:string}|null; startedAt?:string }|null;
+ *   liveActivity?:{ source?:string; currentStep?:{ detail?:string; kind?:string; label?:string } }|null;
+ *   log?:Array<{ ts?:number; ok?:boolean; kind?:string; detail?:string }>;
+ * }} RunState
  * @typedef {{
  *   run?: RunState | null;
  *   action?: { kind?:string; shotIds?:string[] } | null;
