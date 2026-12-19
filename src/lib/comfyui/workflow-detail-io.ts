@@ -27,6 +27,7 @@ import { asRecord } from "~/lib/comfyui/raw";
 import { inferIsMultiline } from "~/lib/comfyui/types";
 import type { RawInputEntry, RawNodeMeta } from "~/lib/comfyui/workflow-detail-raw";
 import type { WorkflowIOModeOverride } from "~/lib/workflow/workflow-io-types";
+import { fromComfySeedMode } from "~/lib/workflow/seed-mode";
 import { reconcileOptionValue } from "./workflow-io-option-reconcile";
 
 export type WorkflowIORawEntry = {
@@ -382,6 +383,16 @@ export async function enrichWorkflowIO(
         const gv = asRecord(asRecord(graph[canonicalNodeId])?.inputs)?.[v.name];
         if (gv !== undefined && !Array.isArray(gv)) {
           defaultValue = gv;
+        }
+      }
+      /* API 图兜底：rawInputsById 为空时，seed 的 control_after_generate 仍在图输入里。
+       * 只在未拿到 raw 派生值时补一次，避免覆盖 raw 解析出的结果。 */
+      if (defaultSeedMode === undefined && /seed/i.test(v.name)) {
+        const graphInputs = asRecord(asRecord(graph[canonicalNodeId])?.inputs);
+        const control = graphInputs?.["control_after_generate"];
+        const normalized = fromComfySeedMode(control);
+        if (normalized !== undefined) {
+          defaultSeedMode = normalized;
         }
       }
       /* 连派生图也取不到（图里没有该字面量）时，回落到存档里

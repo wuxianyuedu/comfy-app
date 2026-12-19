@@ -1546,3 +1546,72 @@ describe("enrichWorkflowIO — IMAGEUPLOAD 不作为 IO 参数（ISSUE #4862）"
     expect(entry.classType).toBe("LoadImage");
   });
 });
+
+describe("enrichWorkflowIO — seed 控件后行为从工作流配置回填", () => {
+  it("API 图里有 control_after_generate 时，回填 defaultSeedMode（randomize 归一为 random）", async () => {
+    const result = await enrichWorkflowIO(
+      makeParams(
+        {
+          "3::widget::seed": {
+            direction: "input",
+            kind: "widget",
+            nodeId: "3",
+            name: "seed",
+          },
+        },
+        {
+          graph: {
+            "3": {
+              class_type: "KSampler",
+              inputs: {
+                seed: 156_680_208_700_286,
+                control_after_generate: "randomize",
+                steps: 20,
+              },
+            },
+          },
+          nodeTitleById: { "3": "KSampler" },
+          nodeTypeById: { "3": "KSampler" },
+        },
+      ),
+    );
+
+    const entry = result["3::widget::seed"];
+    expect(entry?.defaultSeedMode).toBe("random");
+    expect(entry?.seedMode).toBeUndefined();
+  });
+
+  it("存档已显式配置 seedMode 时仍保留，且 defaultSeedMode 可从图里回填", async () => {
+    const result = await enrichWorkflowIO(
+      makeParams(
+        {
+          "3::widget::seed": {
+            direction: "input",
+            kind: "widget",
+            nodeId: "3",
+            name: "seed",
+            seedMode: "fixed",
+          },
+        },
+        {
+          graph: {
+            "3": {
+              class_type: "KSampler",
+              inputs: {
+                seed: 156_680_208_700_286,
+                control_after_generate: "randomize",
+                steps: 20,
+              },
+            },
+          },
+          nodeTitleById: { "3": "KSampler" },
+          nodeTypeById: { "3": "KSampler" },
+        },
+      ),
+    );
+
+    const entry = result["3::widget::seed"];
+    expect(entry?.seedMode).toBe("fixed");
+    expect(entry?.defaultSeedMode).toBe("random");
+  });
+});
