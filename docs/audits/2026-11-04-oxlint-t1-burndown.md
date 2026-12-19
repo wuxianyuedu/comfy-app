@@ -2304,6 +2304,13 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
   buildBoundaryGroup / layoutBoundaryPins）；`workflow-editor-build-nodes.ts`（376 行）：buildInitialNodes 主体 + 转出。
 
 - 清账：`max-lines` 1 份、`no-unnecessary-condition` 4 处。
+  **清账进度（2026-12-18，第五十刀：拆 `workshop/VideoStudio.tsx` 690 → 三份）**：
+
+- `VideoStudioShared.tsx`（222 行）：共享件（类型契约 / 常量 / `isReworkFailedShot` / 两个重做函数）；
+- `VideoStudioParts.tsx`（59 行）：子组件（区域选择槽 + 空态，均改箭头函数）；
+- `VideoStudio.tsx`（433 行）：主组件，从共享件取类型/常量/重做函数，从子组件件取渲染件。
+
+- 清账：`max-lines` 1 份、`function-component-definition` 3 处。
 
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
