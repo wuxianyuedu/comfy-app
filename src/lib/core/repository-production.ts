@@ -46,6 +46,12 @@ export class ProductionRepository extends DrizzleRepository<Production> {
     return rows[0] ?? null;
   }
 
+  /** 按项目 id 读取生产数据（服务端受信路径：MCP/编排读取 run 状态）。 */
+  async getByProjectId(id: string): Promise<Production | null> {
+    const rows = await db.select().from(production).where(eq(production.id, id)).limit(1);
+    return rows[0] ?? null;
+  }
+
   /**
    * 只更新 `run` 列（AI 自主执行协调态），不碰内容字段 —— 字段所有权：run 由控制端点写、
    * 工坊自动保存写内容，两条路各写各的列，互不覆盖。行不存在（项目还没生产数据）→ false。
@@ -55,6 +61,16 @@ export class ProductionRepository extends DrizzleRepository<Production> {
       .update(production)
       .set({ run, updatedAt: new Date() })
       .where(and(eq(production.id, id), eq(production.userId, userId)))
+      .returning({ id: production.id });
+    return rows.length > 0;
+  }
+
+  /** 按项目 id 更新 run（服务端受信路径：MCP/编排上报活性状态）。 */
+  async updateRunByProjectId(id: string, run: ProductionRun): Promise<boolean> {
+    const rows = await db
+      .update(production)
+      .set({ run, updatedAt: new Date() })
+      .where(eq(production.id, id))
       .returning({ id: production.id });
     return rows.length > 0;
   }

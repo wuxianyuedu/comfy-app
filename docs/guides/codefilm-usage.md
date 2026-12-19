@@ -89,9 +89,27 @@ blender -b --factory-startup --python scripts/renderer/blender/score.py -- out.w
 | `sketch`      | 2     | 0.8     | 0.6   | 0.4    | 0.3        | `watercolor` |
 
 - 不写 `lineStyle` 的旧合同仍是原来的干净线（无抖动/颗粒），编码滤镜不变；
+- 工作台资产面板「纸面质感」可选 无 / 网点 / 水彩边缘：点选写 `paperMode` + 默认 `paperGrain`（dots 0.25、watercolor 0.3），选「无」写 `paperGrain: 0` 覆盖预设默认并清掉 `paperMode`，其余 `lineStyle` 字段保留；
 - `lineQuality: "enhanced"` 的镜头走 Freestyle 墨线（`taper`/`jitter` 完整生效，成本更高）；
   其余镜头走 Sobel 描线（`width≥3` 或 `opacity<1` 才启用线压感）。
 - 纸面颗粒在帧序列编码一步叠加，同一合同 / 参数可复现；网点用半规则噪声、水彩边缘用轻模糊 + 均匀颗粒。
+
+## 3.3 角色：参数化与 VRM
+
+合同 `characters[]` 支持两种角色（工作台资产面板「角色」可直接插入内置项）：
+
+- **参数化角色**（`student_girl` / `traveler` 等）：只给 `id` 也有默认值，按 `body` / `head` /
+  `eyes` / `hair` / `outfit` 由 `character.py` 用固定几何搭建；
+- **内置 VRM 角色**（`seed_san` / `vrm1_constraint_twist`，工作台标「VRM」）：在 `characters[]`
+  写 `modelRef`（指向 `scripts/renderer/blender/assets/vrm/<id>.vrm`），外观参数仅作元数据保留。
+  渲染经仓库固定载荷 `scripts/renderer/blender/addons/VRM_Addon_for_Blender-4_10_5.zip`（MIT）
+  导入，MToon 材质自动补 `facet` AOV 以继续走墨线；humanoid 骨骼映射 contract 动作
+  （walk / idle / wave / sit / turn / jump / look_down），shape key 驱动口型 / 表情
+  （`viseme` / `emotion` 内置动作，`procedural-actions.ts`）；three 快速预览经 `@pixiv/three-vrm` 加载。
+- **资产与许可**：内置 VRM 样例遵循 VRM Public License 1.0，来源与许可见
+  `scripts/renderer/blender/assets/vrm/README.md`；新增/替换资产须同时登记许可与来源并走打包清单。
+- **边界**：不支持用户上传 VRM（安全边界：只执行仓库固定载荷）；缺 VRM Add-on / 资产 / humanoid
+  骨骼时报可读错误，不静默退回参数化角色。
 
 ## 4. 当前边界（如实）
 

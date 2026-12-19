@@ -10,7 +10,7 @@ import { findSetPreset } from "./builtins";
 import type { CAMERA_MOVE_IDS } from "./builtin-camera-moves";
 import type { COMPOSITION_IDS } from "./builtin-compositions";
 import type { CUT_KIND_IDS } from "./builtin-cuts";
-import type { LINE_STYLE_IDS } from "./builtin-line-styles";
+import type { LINE_STYLE_IDS, PaperMode } from "./builtin-line-styles";
 
 export type DraftPatch = {
   /** 追加一个内置角色（已存在同 id 则不重复）。 */
@@ -25,6 +25,8 @@ export type DraftPatch = {
   /** 程序化配乐（L3 声音）：写进 render.musicRef；`none` 删除该键（无声）。 */
   musicRef?: "dusk" | "night" | "none";
   paletteRef?: string;
+  /** 纸面质感档：dots 网点 / watercolor 水彩边缘；null = 关闭（写 paperGrain 0，覆盖预设默认）。 */
+  paperMode?: PaperMode | null;
   /** 删除落在这一帧的切点。 */
   removeCutAtFrame?: number;
   /** 场景预设 + 它的推荐机位：一次写进 setPresetRefs 与每条镜头的 cameraSpec。 */
@@ -231,6 +233,19 @@ export function patchContractDraft(text: string, patch: DraftPatch): DraftPatchR
   }
   if (patch.lineStylePreset !== undefined) {
     render.lineStyle = { presetRef: patch.lineStylePreset };
+  }
+  if (patch.paperMode !== undefined) {
+    const current = isRecord(render.lineStyle) ? { ...render.lineStyle } : {};
+    if (patch.paperMode === null) {
+      current.paperGrain = 0;
+      delete current.paperMode;
+    } else {
+      current.paperMode = patch.paperMode;
+      const grain = typeof current.paperGrain === "number" ? current.paperGrain : 0;
+      // 已有显式颗粒强度就保留；没有则按档给默认值（与预设默认一致）。
+      current.paperGrain = grain > 0 ? grain : patch.paperMode === "dots" ? 0.25 : 0.3;
+    }
+    render.lineStyle = current;
   }
   next.render = render;
   return { error: null, text: JSON.stringify(next, null, 2) };

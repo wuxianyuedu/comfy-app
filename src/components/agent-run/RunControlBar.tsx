@@ -27,6 +27,12 @@ const STATUS_LABEL: Record<RunStatus, string> = {
   cancelled: "已取消",
 };
 
+const SOURCE_LABEL: Record<string, string> = {
+  ui: "界面",
+  cli: "CLI",
+  mcp: "MCP",
+};
+
 const STATUS_BADGE: Record<RunStatus, "default" | "secondary" | "destructive" | "outline"> = {
   idle: "outline",
   running: "default",
@@ -123,9 +129,32 @@ export function RunControlBarView({
       <div className="flex items-center gap-2">
         {!embedded && <span className="text-ink-field text-sm font-semibold">AI 自主成片</span>}
         <Badge variant={STATUS_BADGE[run.status]}>{STATUS_LABEL[run.status]}</Badge>
-        {run.status === "running" || run.status === "awaiting_approval" ? (
-          <span className="text-ink-fainter text-xs">下一步：{actionLabel(c.action)}</span>
-        ) : null}
+        {(() => {
+          const liveSource = run.source ?? run.liveActivity?.source ?? null;
+          const liveStep =
+            run.status === "running" ? run.currentStep : (run.liveActivity?.currentStep ?? null);
+          const liveLabel = run.status === "running" ? "正在执行" : "MCP 正在执行";
+          return (
+            <>
+              {liveSource ? (
+                <Badge className="text-2xs px-1.5 py-0" variant="outline">
+                  由 {SOURCE_LABEL[liveSource] ?? liveSource} 驱动
+                </Badge>
+              ) : null}
+              {liveStep ? (
+                <span className="text-ink-fainter text-xs">
+                  {liveLabel}：{liveStep.label}
+                  {liveStep.progress
+                    ? `（${liveStep.progress.done}/${liveStep.progress.total}${liveStep.progress.unit ?? "项"}）`
+                    : ""}
+                  {liveStep.detail ? ` · ${liveStep.detail}` : ""}
+                </span>
+              ) : run.status === "running" || run.status === "awaiting_approval" ? (
+                <span className="text-ink-fainter text-xs">下一步：{actionLabel(c.action)}</span>
+              ) : null}
+            </>
+          );
+        })()}
       </div>
 
       {/* 执行日志：引擎每步一条（最新在上），让「AI 跑到哪、产出了什么」在应用内可见。 */}
