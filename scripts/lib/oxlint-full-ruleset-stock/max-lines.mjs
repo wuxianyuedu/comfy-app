@@ -61,6 +61,12 @@
  * 余 246 份。
  * 2026-12-18：拆 `workshop/script-parse.ts`（662 → 244 / 263 / 162 行）再清 1 份，
  * 余 245 份。
+ * 2026-12-19：拆 `lib/llm/server.ts`（655 → 367 / 315 / 4 行）再清 1 份，
+ * 余 244 份。
+ * 2026-12-19：拆 `studio/workflow-library/hooks/use-workflow-actions.ts`（653 → 429 / 264 行）
+ * 再清 1 份，余 243 份。
+ * 2026-12-19：拆 `studio/workflow-editor/workflow-editor-build-nodes.ts`（654 → 376 / 303 行）
+ * 再清 1 份，余 242 份。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -162,7 +168,6 @@ export const stock = {
   "src/components/studio/styles/StyleLibrary.tsx": 1,
   "src/components/studio/styles/hooks/use-style-library.ts": 1,
   "src/components/studio/workflow-editor/WorkflowStores.tsx": 1,
-  "src/components/studio/workflow-editor/workflow-editor-build-nodes.ts": 1,
   "src/components/studio/workflow-form/AspectMegapixelControl.tsx": 1,
   "src/components/studio/workflow-form/DynamicWorkflowForm/hooks/use-dynamic-workflow-form.test.ts": 1,
   "src/components/studio/workflow-io-groups.ts": 1,
@@ -171,7 +176,6 @@ export const stock = {
   "src/components/studio/workflow-library/CustomNodesSettings/hooks/use-custom-nodes-settings.test.ts": 1,
   "src/components/studio/workflow-library/WorkflowLibraryLayout.test.tsx": 1,
   "src/components/studio/workflow-library/WorkflowLibraryList.test.tsx": 1,
-  "src/components/studio/workflow-library/hooks/use-workflow-actions.ts": 1,
   "src/components/studio/workflow-library/hooks/use-workflow-library-detail.ts": 1,
   "src/components/studio/workflow-library/hooks/use-workflow-library.ts": 1,
   "src/components/studio/workflow-library/reference-loader/ReferenceLoaderPresetModal.tsx": 1,
@@ -213,7 +217,6 @@ export const stock = {
   "src/lib/core/repository.test.ts": 1,
   "src/lib/llm/api-format.test.ts": 1,
   "src/lib/llm/server.test.ts": 1,
-  "src/lib/llm/server.ts": 1,
   "src/lib/llm/usage-test.server.test.ts": 1,
   "src/lib/process/executable-resolve.test.ts": 1,
   "src/lib/process/process-launch.test.ts": 1,

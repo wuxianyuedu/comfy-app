@@ -65,6 +65,16 @@ export class ProductionRepository extends DrizzleRepository<Production> {
     return rows.length > 0;
   }
 
+  /** 按项目 id 更新 run（服务端受信路径：MCP/编排上报活性状态）。 */
+  async updateRunByProjectId(id: string, run: ProductionRun): Promise<boolean> {
+    const rows = await db
+      .update(production)
+      .set({ run, updatedAt: new Date() })
+      .where(eq(production.id, id))
+      .returning({ id: production.id });
+    return rows.length > 0;
+  }
+
   /**
    * 控制路由的原子读-改-写（ISSUE #3960 / #3850）：在 immediate 事务内重读并归一
    * 当前 `run`，交给 `mutate` 计算控制意图，再写回。

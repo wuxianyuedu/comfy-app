@@ -7,15 +7,13 @@
  *  动作失败（删除/下载/同步/载入），按 §17.5.4 走「只有用户重试才清」的通道。 */
 import { useCallback, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useTRPC, type RouterInputs, type RouterOutputs } from "~/trpc/react";
+import { useTRPC } from "~/trpc/react";
 import { runAsyncAction, type ActionReport } from "~/lib/async-action";
 import { downloadJson as saveJsonFile } from "~/lib/browser-io";
 import { vanillaApi } from "~/trpc/vanilla";
 import { errorText } from "~/lib/error-message";
-import type { WorkflowJsonDiff } from "~/lib/workflow/workflow-json-diff";
 import { omitKey } from "~/lib/omit-key";
 import { useToast } from "../../ToastProvider";
-import type { WorkflowRow } from "../workflow-library-config";
 
 /** 下载落点（#6221）：成功提示的第二行要回答「下到哪儿了」。
  *
@@ -25,243 +23,21 @@ import type { WorkflowRow } from "../workflow-library-config";
  *  落点判据在服务端（`setting.downloadDir`）：浏览器侧的下载目录由**宿主进程**的
  *  用户目录决定，前端猜不到（打包后 cwd 都不是用户目录）。查询失败不编地址，
  *  退成一句「可在浏览器 / 系统的下载目录里找到」（仍是可行动的说法）。 */
-export type DownloadTarget = {
-  /** 目录存在（据此决定「打开下载目录」是可用还是换一句说明）。 */
-  exists: boolean;
-  /** 绝对路径；拿不到时为 null。 */
-  path: string | null;
-};
 
-/** 读一次下载落点。查询失败（服务不可达 / 鉴权过期）回 null —— 由
- *  `describeDownloadTarget` 退成不含地址的那句话，不抛、不挡下载。 */
-async function readDownloadDir(): Promise<DownloadTarget | null> {
-  try {
-    const result = await vanillaApi.setting.downloadDir.query();
-    return { exists: result.exists, path: result.path };
-  } catch {
-    return null;
-  }
+import {
+  describeDownloadTarget,
+  readDownloadDir,
+  useOnlineCopyFlow,
+  type LocalConflictChoice,
+  type LocalConflictDialogState,
+  type UseWorkflowActionsArgs,
+} from "./use-workflow-online-copy";
+
+/** 把断掉的 IO 连线格式化成一句人读的话（#4377）。 */
+function formatBrokenWires(broken: Array<{ entryId: string; ioKey: string }>): string {
+  return broken.map((wire) => `${wire.entryId} ⇢ ${wire.ioKey}`).join("；");
 }
 
-/** 把「落点」翻译成 toast 第二行。纯函数，好单测。 */
-export function describeDownloadTarget(target: DownloadTarget | null): string {
-  /* 先取路径再判空：`target?.path` 同时吃掉「没有落点」与「有落点但路径是 null」
-   * 两种情形 —— 它们对用户的含义相同（说不出地址，只能给一句可行动的话）。 */
-  const dirPath = target?.path ?? null;
-  if (dirPath === null) {
-    return "文件可在浏览器 / 系统的下载目录里找到";
-  }
-  return target?.exists === true
-    ? `已保存到本机下载目录：${dirPath}`
-    : `已交给浏览器保存，落点通常是：${dirPath}（该目录还没创建）`;
-}
-
-/** 注入的 mutation 实例只用到 `mutateAsync` 这一面（窄接口口径同
- *  `use-settings-page-save` 的 `MutationLike`）：入参 / 出参类型取自 router
- *  本身（`RouterInputs` / `RouterOutputs`），服务端改了 schema 这里会跟着红，
- *  而不是在动作层里抄一份会漂的字段表。 */
-export type MutateAsyncLike<TInput, TOutput> = {
-  mutateAsync: (input: TInput) => Promise<TOutput>;
-};
-
-/** 转本地同名冲突对话状态（ISSUE #5659）。 */
-export type LocalConflict = RouterOutputs["workflow"]["localConflicts"]["conflicts"][number];
-export type LocalConflictDialogState = {
-  conflicts: Array<LocalConflict>;
-  id: string;
-  name: string;
-};
-
-/** 转本地冲突处理选择。 */
-export type LocalConflictChoice = "cancel" | "overwrite" | "rename";
-
-export type UseWorkflowActionsArgs = {
-  convertMut: MutateAsyncLike<
-    RouterInputs["workflow"]["convertToOnline"],
-    RouterOutputs["workflow"]["convertToOnline"]
-  >;
-  /** 磁盘工作流转官方（#5394）。 */
-  convertOfficialMut: MutateAsyncLike<
-    RouterInputs["workflow"]["convertToOfficial"],
-    RouterOutputs["workflow"]["convertToOfficial"]
-  >;
-  createMut: MutateAsyncLike<
-    RouterInputs["workflow"]["create"],
-    RouterOutputs["workflow"]["create"]
-  >;
-  deleteMut: MutateAsyncLike<
-    RouterInputs["workflow"]["delete"],
-    RouterOutputs["workflow"]["delete"]
-  >;
-  /** 「转本地编辑副本」的 mutation（#5341）。 */
-  exportMut: MutateAsyncLike<
-    RouterInputs["workflow"]["exportForLocalEdit"],
-    RouterOutputs["workflow"]["exportForLocalEdit"]
-  >;
-  load: () => Promise<void> | void;
-  publishMut: MutateAsyncLike<
-    RouterInputs["workflow"]["publishToOnline"],
-    RouterOutputs["workflow"]["publishToOnline"]
-  >;
-  resyncMut: MutateAsyncLike<
-    RouterInputs["workflow"]["resync"],
-    RouterOutputs["workflow"]["resync"]
-  >;
-  /** 「哪一条在下载 / 在同步」的执行态由 `~/components/ui/use-item-action` 给
-   *  （规范 16 §16.2.4.40）—— 这里只拿它的 `run`（忙标记 + 同步判重入一次给全）。 */
-  runBundle: <T>(id: string, action: () => Promise<T>) => Promise<T | undefined>;
-  runConvert: <T>(id: string, action: () => Promise<T>) => Promise<T | undefined>;
-  /** 「转本地编辑副本」的执行态（#5341）。 */
-  runExportLocal: <T>(id: string, action: () => Promise<T>) => Promise<T | undefined>;
-  runPublish: <T>(id: string, action: () => Promise<T>) => Promise<T | undefined>;
-  runResync: <T>(id: string, action: () => Promise<T>) => Promise<T | undefined>;
-  setActionError: (v: string) => void;
-  setDeleting: (v: boolean) => void;
-  setPendingDelete: (v: { id: string; name: string } | null) => void;
-  setPendingLoading: (fn: (s: Record<string, boolean>) => Record<string, boolean>) => void;
-  setWorkflows: (fn: (prev: Array<WorkflowRow>) => Array<WorkflowRow>) => void;
-  updateMut: MutateAsyncLike<
-    RouterInputs["workflow"]["update"],
-    RouterOutputs["workflow"]["update"]
-  >;
-};
-
-function useOnlineCopyFlow(args: {
-  convertMut: UseWorkflowActionsArgs["convertMut"];
-  convertOfficialMut: UseWorkflowActionsArgs["convertOfficialMut"];
-  load: UseWorkflowActionsArgs["load"];
-  publishMut: UseWorkflowActionsArgs["publishMut"];
-  queryClient: ReturnType<typeof useQueryClient>;
-  report: ActionReport;
-  runConvert: UseWorkflowActionsArgs["runConvert"];
-  runPublish: UseWorkflowActionsArgs["runPublish"];
-  trpc: ReturnType<typeof useTRPC>;
-}) {
-  const {
-    convertMut,
-    convertOfficialMut,
-    load,
-    publishMut,
-    queryClient,
-    report,
-    runConvert,
-    runPublish,
-    trpc,
-  } = args;
-  const [onlineCopyConfirm, setOnlineCopyConfirm] = useState<{
-    action: "convert" | "convertOfficial" | "publish";
-    diff: WorkflowJsonDiff | null;
-    id: string;
-    name: string;
-    origin: "official" | "cloud";
-    target: {
-      id: string;
-      name: string;
-      origin: "official" | "cloud";
-      updatedAt?: Date | string | null;
-    };
-  } | null>(null);
-
-  const runOnlineCopy = useCallback(
-    async (input: {
-      action: "convert" | "convertOfficial" | "publish";
-      id: string;
-      name: string;
-      origin: "official" | "cloud";
-      strategy?: "overwrite" | "create-new";
-    }) => {
-      const run = input.action === "publish" ? runPublish : runConvert;
-      await run(input.id, async () => {
-        if (input.strategy === undefined) {
-          const preview = await queryClient.fetchQuery(
-            trpc.workflow.onlineCopyPreview.queryOptions({ id: input.id, origin: input.origin }),
-          );
-          if (preview.target !== null) {
-            setOnlineCopyConfirm({ ...input, diff: preview.diff, target: preview.target });
-            return;
-          }
-        }
-        const mutate = async () =>
-          input.action === "convert"
-            ? convertMut.mutateAsync({ id: input.id, strategy: input.strategy })
-            : input.action === "convertOfficial"
-              ? convertOfficialMut.mutateAsync({ id: input.id, strategy: input.strategy })
-              : publishMut.mutateAsync({ id: input.id, strategy: input.strategy });
-        const successText =
-          input.action === "publish"
-            ? `已推送到同名在线稳定版：${input.name}`
-            : input.action === "convertOfficial"
-              ? input.strategy === "create-new"
-                ? `已另存为新的官方版：${input.name}（本地行保留）`
-                : `已另存为官方版：${input.name}（本地行保留）`
-              : input.strategy === "create-new"
-                ? `已另存为新的云端版：${input.name}（本地行保留）`
-                : `已另存为云端版：${input.name}（本地行保留）`;
-        const failureText =
-          input.action === "publish"
-            ? "推送失败"
-            : input.action === "convertOfficial"
-              ? "转官方失败"
-              : "转云端失败";
-        const result = await runAsyncAction(mutate, { report, failureText, successText });
-        if (result.ok) {
-          setOnlineCopyConfirm(null);
-          void load();
-        }
-      });
-    },
-    [
-      convertMut,
-      convertOfficialMut,
-      load,
-      publishMut,
-      queryClient,
-      report,
-      runConvert,
-      runPublish,
-      trpc,
-    ],
-  );
-
-  const handleConvertToOnline = useCallback(
-    async (id: string, name: string) => {
-      await runOnlineCopy({ action: "convert", id, name, origin: "cloud" });
-    },
-    [runOnlineCopy],
-  );
-  const handleConvertToOfficial = useCallback(
-    async (id: string, name: string) => {
-      await runOnlineCopy({ action: "convertOfficial", id, name, origin: "official" });
-    },
-    [runOnlineCopy],
-  );
-  const handlePublishToOnline = useCallback(
-    async (id: string, name: string) => {
-      await runOnlineCopy({ action: "publish", id, name, origin: "cloud" });
-    },
-    [runOnlineCopy],
-  );
-  const resolveOnlineCopyConfirm = useCallback(
-    async (strategy: "overwrite" | "create-new") => {
-      const current = onlineCopyConfirm;
-      if (!current) return;
-      setOnlineCopyConfirm(null);
-      await runOnlineCopy({ ...current, strategy });
-    },
-    [onlineCopyConfirm, runOnlineCopy],
-  );
-  const closeOnlineCopyConfirm = useCallback(() => {
-    setOnlineCopyConfirm(null);
-  }, []);
-  return {
-    closeOnlineCopyConfirm,
-    handleConvertToOfficial,
-    handleConvertToOnline,
-    handlePublishToOnline,
-    onlineCopyConfirm,
-    resolveOnlineCopyConfirm,
-  };
-}
 export function useWorkflowActions(args: UseWorkflowActionsArgs) {
   const {
     setDeleting,
@@ -287,6 +63,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const toast = useToast();
+
   /** 一次「库里那一行被改写」之后要作废的客户端缓存（ISSUE #6354）。
    *
    *  `detail` 是详情面板的数据源、`detailFull` 是带服务端富化 IO 的那一份（预览
@@ -302,6 +79,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     },
     [trpc, queryClient],
   );
+
   const [conflictDialog, setConflictDialog] = useState<LocalConflictDialogState | null>(null);
   /* 反馈通道适配：**成功静默**（这一批动作大多刷新列表即可见，
    * 再弹一句是噪声），失败走 toast（规范 16 §16.2.4.30）。 */
@@ -331,6 +109,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     runPublish,
     trpc,
   });
+
   const handleDelete = useCallback(
     async (id: string) => {
       setDeleting(true);
@@ -359,6 +138,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     },
     [setDeleting, deleteMut, setPendingDelete, load, setActionError],
   );
+
   /** 多模式持久化。乐观更新本地列表，失败则回滚（重新拉取列表）。 */
   const patchModes = useCallback(
     async (id: string, modes: Array<string>, defaultMode: string) => {
@@ -450,7 +230,7 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
   /** 下载当前工作流 JSON —— 下载的是**这条工作流自己的原件**
    *  （ComfyUI 的工作流 / RAW 格式，与导入时逐字一致）。 */
   const downloadJson = useCallback(
-    async (id: string, name: string) => {
+    async (id: string, _name: string) => {
       await runBundle(id, async () => {
         /* 三条「没做成」各有各的说辞（没取到模板 / 没有可下载内容 / 请求失败），
          * 所以**不**用出口的 `successText` —— 出口管的是「结果怎么变成反馈」，
@@ -466,13 +246,13 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
               return true;
             }
             const payload = tpl.rawJson ?? null;
-            // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-            if (payload === null || payload === undefined) {
+            /* payload 类型是 object | null（?? null 已归一），undefined 分支恒假。 */
+            if (payload === null) {
               toast.error("下载失败", "该工作流没有可下载的内容");
               return true;
             }
-            // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-            const filename = `${tpl.name ?? name}.json`;
+            /* tpl.name 是 string（非空），?? name 恒假。 */
+            const filename = `${tpl.name}.json`;
             /* 下载没触发（拿不到 DOM / URL）时不能报「已下载」——文件其实没出去，
              * 用户按提示去下载目录会一无所获（`downloadJson` 起回 boolean 就是为这句）。 */
             if (!saveJsonFile(payload, filename)) {
@@ -522,22 +302,18 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
           async () => {
             const d = await resyncMut.mutateAsync({ id });
             /* 三个结果分支是判别联合，按成员键收窄后再读各自字段。 */
-            // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
-            if (d && "missing" in d && d.missing === true) {
+            if ("missing" in d && d.missing) {
               toast.error("同步失败", "磁盘文件已不存在，无法同步（请检查路径或重新载入）");
-              // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
-            } else if (d && "unchanged" in d && d.unchanged === true) {
+            } else if ("unchanged" in d && d.unchanged) {
               toast.info("磁盘文件未变化", name);
-              // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
-            } else if (d && "updated" in d && d.updated === true) {
+            } else if ("updated" in d && d.updated) {
               toast.success("已同步磁盘内容", name);
               /* #4377：同步后新版本里断掉的 IO 连线要提示重新配置。 */
-              // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-              const broken = d.broken ?? [];
+              const broken = d.broken;
               if (broken.length > 0) {
                 toast.error(
                   `同步完成，但 ${broken.length} 条 IO 连线已断开，请重新配置`,
-                  broken.map((wire) => `${wire.entryId} ⇢ ${wire.ioKey}`).join("；"),
+                  formatBrokenWires(broken),
                 );
               }
               /* #6354：同步改的是**库里那一行**，所以列表行（`diskDirty` 由它派生）
@@ -578,7 +354,9 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
           failureText: "转本地失败",
           successText: `已转本地编辑副本：${name}（ComfyUI 工作流目录）`,
         });
-        if (result.ok) void load();
+        if (result.ok) {
+          void load();
+        }
       });
     },
     [runExportLocal, queryClient, trpc, exportMut, report, load],
@@ -589,7 +367,9 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     async (choice: LocalConflictChoice) => {
       const dialog = conflictDialog;
       setConflictDialog(null);
-      if (dialog === null || choice === "cancel") return;
+      if (dialog === null || choice === "cancel") {
+        return;
+      }
       await runExportLocal(dialog.id, async () => {
         const result = await runAsyncAction(
           () => exportMut.mutateAsync({ id: dialog.id, mode: choice }),
@@ -602,7 +382,9 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
                 : "已另存为新名转本地",
           },
         );
-        if (result.ok) void load();
+        if (result.ok) {
+          void load();
+        }
       });
     },
     [conflictDialog, runExportLocal, exportMut, report, load],
@@ -621,7 +403,9 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
         () => createMut.mutateAsync({ sourcePath: pending.sourcePath, name: pending.name }),
         { report, failureText: "载入失败", successText: `已载入「${pending.name}」` },
       );
-      if (result.ok) void load();
+      if (result.ok) {
+        void load();
+      }
       setPendingLoading((state) => omitKey(state, pending.id));
     },
     [setPendingLoading, createMut, report, load],
@@ -651,3 +435,6 @@ export function useWorkflowActions(args: UseWorkflowActionsArgs) {
     closeOnlineCopyConfirm,
   };
 }
+
+/* #6444 拆件：在线复制件的公开符号按原路径从本入口转出。 */
+export * from "./use-workflow-online-copy";

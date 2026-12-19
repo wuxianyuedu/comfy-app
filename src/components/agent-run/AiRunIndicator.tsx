@@ -42,22 +42,28 @@ export const AiRunIndicator = () => {
   );
   const router = useRouter();
   const { run } = snap;
-
+  const liveActivity = run.status === "running" ? null : run.liveActivity;
   const visible =
-    run.status === "running" || run.status === "awaiting_approval" || run.status === "paused";
+    run.status === "running" ||
+    run.status === "awaiting_approval" ||
+    run.status === "paused" ||
+    liveActivity !== null;
 
   if (!visible) {
     return null;
   }
 
-  const label = statusText(run.status);
-  const source = run.source ? (SOURCE_LABEL[run.source] ?? run.source) : null;
+  const label = liveActivity ? "AI 正在操作" : statusText(run.status);
+  const sourceRaw = run.source ?? liveActivity?.source ?? null;
+  const source = sourceRaw ? (SOURCE_LABEL[sourceRaw] ?? sourceRaw) : null;
   const detail =
     run.status === "running"
       ? (run.currentStep?.detail ?? run.currentStep?.label ?? "准备中…")
-      : run.status === "awaiting_approval"
-        ? "有步骤等待确认"
-        : "已暂停，可继续";
+      : liveActivity
+        ? (liveActivity.currentStep.detail ?? liveActivity.currentStep.label)
+        : run.status === "awaiting_approval"
+          ? "有步骤等待确认"
+          : "已暂停，可继续";
 
   return (
     <Button
@@ -71,7 +77,7 @@ export const AiRunIndicator = () => {
       type="button"
       variant="ghost"
     >
-      {run.status === "running" ? (
+      {run.status === "running" || liveActivity ? (
         <Spinner className="text-brand size-4" data-icon="inline-start" />
       ) : (
         <Pause

@@ -2283,6 +2283,28 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 - 挂账名单删掉该规则两份数据件（p1 / p2），`LEDGERED_RULES` 12 → 11，`ZERO_RULES` 补登该规则；
   执行者台账摘掉两条模块登记。
 
+**清账进度（2026-12-19，第五十一刀：拆 `lib/llm/server.ts` 655 → 三份）**：
+
+- `server-config.ts`（367 行）：配置与连接层（守卫 / 默认值 / 远端条目 / 配置读取 / 掩码 / 失败描述）；
+- `server-calls.ts`（315 行）：调用层（completeLLM / streamLLM / completeLLMStructured / completeLLMTools）；
+- `server.ts`（4 行）：入口，两份原样再导出。
+
+- 清账：`max-lines` 1 份、`max-depth` 1 处、`no-unnecessary-condition` 8 处。
+
+**清账进度（2026-12-19，第五十二刀：拆 `studio/workflow-library/hooks/use-workflow-actions.ts` 653 → 两份）**：
+
+- `use-workflow-online-copy.ts`（264 行）：在线复制流程（类型契约 + describeDownloadTarget / readDownloadDir +
+  useOnlineCopyFlow）；`use-workflow-actions.ts`（429 行）：useWorkflowActions 主体 + 转出。
+
+- 清账：`max-lines` 1 份、`curly` 5 处、`max-nested-callbacks` 1 处、`no-unnecessary-condition` 7 处。
+
+**清账进度（2026-12-19，第五十三刀：拆 `studio/workflow-editor/workflow-editor-build-nodes.ts` 654 → 两份）**：
+
+- `workflow-editor-build-boundary.ts`（303 行）：边界构建层（Z 常量 / 类型 / buildBoundaryPinNode /
+  buildBoundaryGroup / layoutBoundaryPins）；`workflow-editor-build-nodes.ts`（376 行）：buildInitialNodes 主体 + 转出。
+
+- 清账：`max-lines` 1 份、`no-unnecessary-condition` 4 处。
+
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
 `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
