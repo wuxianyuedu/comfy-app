@@ -17,6 +17,9 @@
  * `||=`、`detail.rawNodes ?? []` 旁多余的 `rawNode?.`），余 **993 处 / 373 份**。
  * 2026-12-19：拆 `use-workflow-actions.ts` 时清掉 7 处（`d?.template` 的 `?.`、判别联合的 `=== true`
  *  与 `d &&` 前缀、`payload === undefined` 与 `tpl.name ?? name` 的死分支、`d.broken ?? []`）。
+ * 2026-12-19：拆 `workflow-editor-build-nodes.ts` 时清掉 4 处（`pin.name ?? ` 的死兜底、
+ *  `pin.pos.length >= 2` 在已收窄类型上的恒真、`bl.kind === "input"` 的重复比较、
+ *  `savedPositions !== null/undefined` 在非空类型上的恒假）。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -347,7 +350,6 @@ export const stock = {
   "src/components/studio/workflow-editor/hooks/use-subgraph-source-modal.ts": 1,
   "src/components/studio/workflow-editor/hooks/use-workflow-detail-loader.ts": 5,
   "src/components/studio/workflow-editor/io-exposure.ts": 2,
-  "src/components/studio/workflow-editor/workflow-editor-build-nodes.ts": 4,
   "src/components/studio/workflow-editor/workflow-editor-derived.ts": 1,
   "src/components/studio/workflow-form/DimensionControl.size-modes.test.tsx": 1,
   "src/components/studio/workflow-form/DynamicWorkflowForm/hooks/use-dynamic-workflow-form.ts": 2,
