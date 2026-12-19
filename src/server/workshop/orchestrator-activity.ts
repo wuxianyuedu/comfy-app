@@ -41,10 +41,10 @@ export async function withLiveActivity<T>(
   activity: { detail?: string; kind: string; label: string },
   fn: () => Promise<T>,
 ): Promise<T> {
-  await publishLiveActivity(sessionId, activity).catch(() => {});
+  await publishLiveActivity(sessionId, activity).catch(() => undefined);
   try {
     return await fn();
   } finally {
-    await publishLiveActivity(sessionId, null).catch(() => {});
+    await publishLiveActivity(sessionId, null).catch(() => undefined);
   }
 }

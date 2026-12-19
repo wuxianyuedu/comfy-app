@@ -161,12 +161,7 @@ export const RUN_LOG_LIMIT = 80;
 
 /** 自动评审不合格时，每镜最多抽卡重出几次（超过则保留当前结果，避免无限返工）。 */
 export const REVIEW_MAX_RETRY = 2;
-/**
- * 剧本评审的分数阈值（FR-QA-07 ④ · #2478）：`pass=true` 且维度均分达线才算「达标」。
- * pass 与分数相互独立（低分但勉强可用可 pass=true），收敛判据两者都要——否则
- * 「全 1 分却 pass」的剧本会一路直达 done，闭环形同虚设。未评分（旧判定 / 模型没给）
- * 时只看 pass，不硬造分数。
- */
+/** 剧本评审分数阈值（FR-QA-07 ④）：pass=true 且维度均分达线才算达标；未评分时只看 pass。 */
 export const SCRIPT_REVIEW_SCORE_THRESHOLD = 3.5;
 
 /** 追加一条执行日志（不可变，尾部追加、超上限从头裁剪）。 */
@@ -211,7 +206,9 @@ export function normalizeProductionRun(raw: unknown): ProductionRun {
   if (Array.isArray(obj.log)) {
     for (const step of obj.log) {
       const rec = asRecord(step);
-      if (!rec || typeof rec.ts !== "string") continue;
+      if (!rec || typeof rec.ts !== "string") {
+        continue;
+      }
       steps.push({
         ts: rec.ts,
         kind: typeof rec.kind === "string" ? rec.kind : "info",
