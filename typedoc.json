@@ -14,7 +14,13 @@
   "excludeInternal": true,
   "readme": "none",
   "searchInComments": true,
-  "intentionallyNotExported": ["CpuTimesLike", "OnlineCopyOrigin", "OnlineCopyResult", "ZipEntry"],
+  "intentionallyNotExported": [
+    "CpuTimesLike",
+    "OnlineCopyOrigin",
+    "OnlineCopyResult",
+    "WorkshopOrchestrator",
+    "ZipEntry"
+  ],
   "externalSymbolLinkMappings": {
     "@types/node": {
       "\"child_process\".spawn": "#"
