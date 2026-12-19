@@ -2312,8 +2312,15 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 
 - 清账：`max-lines` 1 份、`function-component-definition` 3 处。
 
-**不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
-`unicorn/no-useless-length-check`，不因「全规则档」重启。
+**清账进度（2026-12-19，第五十四刀：拆 `comfyui/status.ts` 748 → 三份）**：
+
+- `status-types.ts`（50 行）：类型契约（快照形状 / globalThis 声明 / TTL 常量）；
+- `status-probe.ts`（501 行）：探测层（启动器 / 端口 / 子进程 PID / `snapshotOnce` 全流程）；
+- `status.ts`（145 行）：入口（缓存与在途去重编排 + 三份再导出）。
+- 清账：`curly` 2 处、`no-underscore-dangle` 3 处（两个 `__` 前缀的 globalThis 键改名）、
+  `no-unnecessary-condition` 2 处（命名组 `?.` 与 `string` 上的死 `??`）。
+  **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
+  `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
 ### 4.3 插件面：`react-doctor`（ISSUE #6444 第二批，2026-12-10）
 

@@ -26,7 +26,6 @@ export const stock = {
   "src/components/workshop/model-adapters/AdapterViewChrome.tsx": 7,
   "src/components/workshop/model-adapters/AdapterEditorPanels.tsx": 6,
   "src/components/studio/workflow-library/hooks/use-workflow-library.ts": 4,
-  "src/lib/comfyui/status.ts": 2,
   "src/components/studio/history/HistoryDetailModal.tsx": 1,
   "src/components/studio/logs/LogPanel.tsx": 1,
   "src/components/workshop/ModelAdaptersView.tsx": 1,

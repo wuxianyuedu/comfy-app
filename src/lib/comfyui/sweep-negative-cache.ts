@@ -53,7 +53,7 @@ declare global {
 }
 
 /** 取（或建）跨模块实例存活的存储（HMR 重载不丢：与 status.ts 的
- *  `__comfyRuntimeSnapshot_v1` 同一取向）。 */
+ *  `comfyRuntimeSnapshotV1` 同一取向）。 */
 function store(): Map<string, number> {
   const holder = (globalThis.__comfySweepNegative_v1 ??= {});
   return (holder.negativeAt ??= new Map<string, number>());

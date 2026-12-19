@@ -46,10 +46,10 @@ export type LifecycleGlobal = {
 };
 
 declare global {
-  var __comfyLifecycle_v1: LifecycleGlobal | undefined;
+  var comfyLifecycleV1: LifecycleGlobal | undefined;
 }
 
-export const st: LifecycleGlobal = (globalThis.__comfyLifecycle_v1 ??= {});
+export const st: LifecycleGlobal = (globalThis.comfyLifecycleV1 ??= {});
 
 /** 任务自动启动路径的等待上限：到点后放弃本次等待，WS 层稍后重试时会
  *  重新拉起（单飞锁已释放）。设置页手动启动不设上限（见 ensureComfyUiReady）。 */

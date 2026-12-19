@@ -47,7 +47,6 @@ export const stock = {
   "src/lib/comfyui/queue-signal.server.ts": 2,
   "src/lib/comfyui/reaper-core.ts": 2,
   "src/lib/comfyui/state-watch.ts": 2,
-  "src/lib/comfyui/status.ts": 3,
   "src/lib/comfyui/sweep-negative-cache.ts": 2,
   "src/lib/comfyui/workflow-detail-combo.ts": 1,
   "src/lib/comfyui/workflow-detail-raw-proxy.ts": 9,
