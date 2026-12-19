@@ -73,6 +73,7 @@ describe("e2e Python 前置：可用时给出绝对路径", () => {
         args: ["-3"],
       }),
       which: (name, options) => {
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
         calls.push({ name, args: options?.probeArgs ?? [] });
         return String.raw`C:\Windows\py.exe`;
       },
@@ -201,7 +202,8 @@ describe("接线在位（§13.5.12：判据要有人跑）", () => {
     expect(
       real.verdict === "ready"
         ? real.interpreter !== null && /[\\/]/.test(real.interpreter)
-        : (real.detail ?? "").includes("python"),
+        : // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
+          (real.detail ?? "").includes("python"),
     ).toBe(true);
   });
 });

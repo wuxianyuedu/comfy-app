@@ -221,30 +221,35 @@ export function applyPropagationToNodes(
           if (typeof src.content === "string" && src.content.trim() !== "") {
             next.prompt = src.content;
           }
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
         } else if (src.prompt?.trim()) {
           next.prompt = src.prompt;
         }
         break;
       }
       case "negative": {
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
         if (src.negative?.trim()) {
           next.negative = src.negative;
         }
         break;
       }
       case "steps": {
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
         if (src.steps !== null && src.steps !== undefined) {
           next.steps = src.steps;
         }
         break;
       }
       case "cfg": {
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
         if (src.cfg !== null && src.cfg !== undefined) {
           next.cfg = src.cfg;
         }
         break;
       }
       case "seed": {
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
         if (src.seed?.trim()) {
           next.seed = src.seed;
         }

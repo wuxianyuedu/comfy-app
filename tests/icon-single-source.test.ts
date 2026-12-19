@@ -27,15 +27,18 @@ function componentFiles(dir = path.join(ROOT, "src/components")): Array<string> 
 
 describe("画布图标单一出处（#6102）", () => {
   it("导航 / 外壳 / 分区栏 / 项目列表都不再手写 <svg>，统一引用 CanvasGlyph", () => {
-    for (const rel of [
-      "src/components/studio/NavItems.tsx",
-      "src/components/studio/AppShell.tsx",
-      "src/components/studio/project-workspace/ProjectSectionRail.tsx",
-      "src/components/studio/WorksGallery.tsx",
+    /* 每一项是一**族**文件：拆件之后（#6444）同一处界面可能分居两份，判据问的是
+     * 「这几处界面有没有手写 svg、有没有引用共享 CanvasGlyph」，不问它住哪个文件。 */
+    for (const family of [
+      ["src/components/studio/NavItems.tsx"],
+      ["src/components/studio/AppShell.tsx", "src/components/studio/AppShellSidebarProjects.tsx"],
+      ["src/components/studio/project-workspace/ProjectSectionRail.tsx"],
+      ["src/components/studio/WorksGallery.tsx"],
     ]) {
-      const source = read(rel);
-      expect(source, `${rel} 仍含手写 <svg>`).not.toContain("<svg");
-      expect(source, `${rel} 未引用共享 CanvasGlyph`).toContain("CanvasGlyph");
+      const label = family.join(" + ");
+      const source = family.map((rel) => read(rel)).join("\n");
+      expect(source, `${label} 仍含手写 <svg>`).not.toContain("<svg");
+      expect(source, `${label} 未引用共享 CanvasGlyph`).toContain("CanvasGlyph");
     }
   });
 

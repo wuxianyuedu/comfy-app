@@ -127,6 +127,7 @@ export const PRIVATE_INPUTS = [
  * @returns {boolean}
  */
 function traversesSymlink(base, rel) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const segments = String(rel ?? "")
     .split(/[\\/]+/)
     .filter((segment) => segment !== "");
@@ -369,9 +370,15 @@ export const RUNTIME_SCRIPTS = [
   "renderer/blender/engine/character.py",
   "renderer/blender/engine/clouds.py",
   "renderer/blender/engine/core.py",
+  "renderer/blender/engine/freestyle.py",
   "renderer/blender/engine/instancing.py",
   "renderer/blender/engine/post.py",
   "renderer/blender/engine/sky.py",
+  "renderer/blender/engine/vrm_character.py",
+  "renderer/blender/assets/vrm/README.md",
+  "renderer/blender/assets/vrm/seed_san.vrm",
+  "renderer/blender/assets/vrm/vrm1_constraint_twist.vrm",
+  "renderer/blender/addons/VRM_Addon_for_Blender-4_10_5.zip",
 ];
 
 /**
@@ -527,6 +534,7 @@ export const STANDALONE_ALLOWED_TOPLEVEL = [
  * @returns {boolean}
  */
 function isProductPathAllowed(allowedToplevel, relPosix) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const rel = String(relPosix ?? "")
     .replaceAll("\\", "/")
     .replace(/^\.?\//, "");

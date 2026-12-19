@@ -30,23 +30,31 @@ export const AXE_TAGS = ["best-practice", "wcag2a", "wcag2aa", "wcag21a", "wcag2
 function axeCandidates(results, theme, regions) {
   /** @type {import("./screen-render-derive.mjs").Candidate[]} */
   const out = [];
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   for (const violation of results.violations ?? []) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     for (const node of violation.nodes ?? []) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       const target = (node.target ?? []).join(" ");
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       const message = String(node.any?.[0]?.message ?? node.all?.[0]?.message ?? "")
         .replaceAll(/<[^>]+>/gu, " ")
         .replaceAll(/\s+/gu, " ")
         .trim();
       out.push({
         contrast: derive.parseContrast(message),
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         help: String(violation.help ?? ""),
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         html: String(node.html ?? "").slice(0, 160),
         impact: String(violation.impact ?? ""),
         key: `${String(violation.id)}|${target}`,
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         level: derive.axeLevelOf(String(violation.id ?? ""), message),
         path: target,
         reason: message.slice(0, 240),
         region: regions.get(target) ?? "unknown",
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         rule: `axe:${String(violation.id ?? "")}`,
         themes: [theme],
       });
@@ -65,8 +73,11 @@ function axeCandidates(results, theme, regions) {
 export async function runAxe(page, theme) {
   const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
   const targets = [];
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   for (const violation of results.violations ?? []) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     for (const node of violation.nodes ?? []) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       if ((node.target ?? []).every((part) => typeof part === "string")) {
         targets.push(node.target.join(" "));
       }

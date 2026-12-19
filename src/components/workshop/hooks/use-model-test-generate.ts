@@ -26,7 +26,11 @@ import {
 
 import { runWorkflowModelTest } from "./workflow-model-test";
 import type { useReferenceImageGroup } from "./use-reference-image-group";
-import { missingRequiredLabels, type ModelTestSession } from "./model-test-session";
+import {
+  MODEL_TEST_TASK_LOG_LIMIT,
+  missingRequiredLabels,
+  type ModelTestSession,
+} from "./model-test-session";
 
 import type {
   buildRequestBodies,
@@ -57,6 +61,8 @@ export type ModelTestGenerateArgs = {
     signal: AbortSignal,
   ) => Promise<RouterOutputs["llm"]["chatTest"]>;
   contract: Parameters<typeof contractTestRows>[0];
+  /** 当前格已算出的实际请求行快照：生成结束时随运行记录一并保存，供「查看」恢复。 */
+  getPreviewRows: (key: string) => Array<ApiCallDebugRow>;
   inputRows: ReadonlyArray<ModelTestInputRow>;
   kind: ModelTestKind;
   mode: string;
@@ -69,6 +75,54 @@ export type ModelTestGenerateArgs = {
   setCancelController: (key: string, controller: AbortController | null) => void;
   values: ModelTestValues;
 };
+
+/* 一次生成的运行现场收集器：本地副本用于随运行记录保存，同时把同样的读数追加到
+ * 当前格会话供界面实时展示（模块级工厂，把收集逻辑留在主 hook 之外避免函数超长）。 */
+function createRunCapture(
+  sessionKey: string,
+  appendResponseRows: (key: string, rows: ReadonlyArray<ApiCallDebugRow>) => void,
+  appendTaskLog: (key: string, entry: TaskLogEntry) => void,
+  getPreviewRows: (key: string) => Array<ApiCallDebugRow>,
+) {
+  const taskLogs: Array<TaskLogEntry> = [];
+  const responseRows: Array<ApiCallDebugRow> = [];
+  let submissionRow: ApiCallDebugRow | null = null;
+  let taskId: string | null = null;
+  return {
+    collectResponseRows: (rows: ReadonlyArray<ApiCallDebugRow>) => {
+      responseRows.push(...rows);
+      appendResponseRows(sessionKey, rows);
+    },
+    collectTaskLog: (entry: TaskLogEntry) => {
+      taskLogs.push(entry);
+      appendTaskLog(sessionKey, entry);
+    },
+    setSubmissionRow: (row: ApiCallDebugRow) => {
+      submissionRow = row;
+    },
+    setTaskId: (id: string) => {
+      taskId = id;
+    },
+    snapshot: () => ({
+      previewRows: [...getPreviewRows(sessionKey)],
+      responseRows: [...responseRows],
+      submissionRow,
+      taskId,
+      taskLogs: taskLogs.slice(-MODEL_TEST_TASK_LOG_LIMIT),
+    }),
+  };
+}
+
+/** 把 runAsyncAction 的结果落成运行记录状态：取消 / 失败 / 成功共用这一处判定。 */
+function finishRunRecord(
+  record: (status: ModelTestRunInput["status"], error: string | null) => void,
+  action: { detail: string; ok: boolean },
+): void {
+  record(
+    action.ok ? "succeeded" : /取消|abort/i.test(action.detail) ? "cancelled" : "failed",
+    action.ok ? null : action.detail,
+  );
+}
 
 export function useModelTestGenerate(args: ModelTestGenerateArgs): {
   /** `valuesOverride`（ISSUE #4769）：JSON 输入模式解析出的表单值 —— 生成读
@@ -86,6 +140,7 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
     chatParameters,
     chatTest,
     contract,
+    getPreviewRows,
     inputRows,
     kind,
     mode,
@@ -151,9 +206,16 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
       let runUsage: ModelTestUsage | null = null;
       let endpoint: string | undefined;
       const seedMeta: { actualSeed?: string; seedMode?: SeedMode } = {};
+      const capture = createRunCapture(
+        sessionKey,
+        appendResponseRows,
+        appendTaskLog,
+        getPreviewRows,
+      );
       const record = (status: ModelTestRunInput["status"], error: string | null) => {
         onRunRecord({
           ...seedMeta,
+          ...capture.snapshot(),
           chatParameters: kind === "chat" ? effectiveChatParameters : undefined,
           durationMs: Date.now() - startedAt,
           endpoint,
@@ -161,8 +223,8 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
           kind,
           mode,
           model: selectedModel,
-          result: runResult,
           referenceImages,
+          result: runResult,
           sessionKey,
           startedAt,
           status,
@@ -186,14 +248,15 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
                 kind,
                 mode,
                 onDebug: (rows) => {
-                  appendResponseRows(sessionKey, rows);
+                  capture.collectResponseRows(rows);
                 },
                 onLog: (entry) => {
                   /* 执行日志逐条进测试页的「执行日志」区块（#4080 评论 8）。 */
-                  appendTaskLog(sessionKey, entry);
+                  capture.collectTaskLog(entry);
                 },
                 onTaskId: (taskId) => {
                   /* 任务 id 落进当前格会话：「大屏查看日志」按钮按它挂弹窗（#4743）。 */
+                  capture.setTaskId(taskId);
                   patchSession(sessionKey, { taskId });
                 },
                 onNotice: (text) => {
@@ -201,6 +264,7 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
                 },
                 onSubmissionRow: (row) => {
                   /* 本地提交行升级为封装实况（workflowInputs 落点清单）。 */
+                  capture.setSubmissionRow(row);
                   patchSession(sessionKey, { submissionRow: row });
                 },
                 onProgress: (progress) => {
@@ -235,10 +299,7 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
             failureText: "生成失败",
           },
         );
-        record(
-          action.ok ? "succeeded" : /取消|abort/i.test(action.detail) ? "cancelled" : "failed",
-          action.ok ? null : action.detail,
-        );
+        finishRunRecord(record, action);
         return;
       }
       /* 对话测试（#4080）：请求走 LLM 补全而不是图片/视频中继，端点在服务端
@@ -264,7 +325,7 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
               if (controller.signal.aborted) {
                 throw new Error("已取消生成");
               }
-              appendResponseRows(sessionKey, [
+              capture.collectResponseRows([
                 {
                   body: debugBodyOf({
                     kind: "chat",
@@ -307,10 +368,7 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
             failureText: "生成失败",
           },
         );
-        record(
-          action.ok ? "succeeded" : /取消|abort/i.test(action.detail) ? "cancelled" : "failed",
-          action.ok ? null : action.detail,
-        );
+        finishRunRecord(record, action);
         return;
       }
       const { imageBody, videoBody } = buildBodies(effective, referenceImages);
@@ -322,7 +380,7 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
             try {
               const url = await apiGenerateImage(imageBody, {
                 onDebug: (rows) => {
-                  appendResponseRows(sessionKey, rows);
+                  capture.collectResponseRows(rows);
                 },
                 signal: controller.signal,
               });
@@ -345,10 +403,7 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
             failureText: "生成失败",
           },
         );
-        record(
-          action.ok ? "succeeded" : /取消|abort/i.test(action.detail) ? "cancelled" : "failed",
-          action.ok ? null : action.detail,
-        );
+        finishRunRecord(record, action);
         return;
       }
       if (videoBody !== null) {
@@ -359,7 +414,7 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
             try {
               const submitted = await apiSubmitVideo(videoBody, {
                 onDebug: (rows) => {
-                  appendResponseRows(sessionKey, rows);
+                  capture.collectResponseRows(rows);
                 },
                 signal: controller.signal,
               });
@@ -379,11 +434,12 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
                 mode,
                 model: selectedModel,
                 onDebug: (rows) => {
-                  appendResponseRows(sessionKey, rows);
+                  capture.collectResponseRows(rows);
                 },
                 signal: controller.signal,
                 taskId,
               });
+              // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
               if (controller.signal.aborted) {
                 throw new Error("已取消生成");
               }
@@ -403,10 +459,7 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
             failureText: "生成失败",
           },
         );
-        record(
-          action.ok ? "succeeded" : /取消|abort/i.test(action.detail) ? "cancelled" : "failed",
-          action.ok ? null : action.detail,
-        );
+        finishRunRecord(record, action);
         return;
       }
       patchSession(sessionKey, { error: "未知的生成用途" });
@@ -419,6 +472,7 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
       chatTest,
       contract,
       gateFor,
+      getPreviewRows,
       inputRows,
       kind,
       mode,
@@ -432,7 +486,6 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
       values,
     ],
   );
-
   /* 生成入口（P64「同一时刻只跑一件」）：每格一把同步闸门 —— 忙碌位是
    * useState，同一事件循环里读不到刚写入的值，双击会跑两遍；不同格互不拦，
    * 可同时测试多个模型（#4080 评论 12）。忙碌位随格走（P65：复位在 finally）。 */

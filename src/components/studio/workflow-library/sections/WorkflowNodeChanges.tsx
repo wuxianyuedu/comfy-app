@@ -32,6 +32,7 @@ function displayWidgetValue(value: unknown): string {
     return String(value);
   }
   try {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     return JSON.stringify(value, null, 2) ?? "";
   } catch {
     return "（无法序列化）";

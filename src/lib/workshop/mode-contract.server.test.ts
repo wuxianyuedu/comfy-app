@@ -32,13 +32,19 @@ import {
   loadModeContractLayers,
   readConfiguredModeContracts,
   resetModeContractOverride,
+  saveModeContractDefaults,
   saveModeContracts,
 } from "./mode-contract.server";
 import {
   MODE_CONTRACTS_REL_PATH,
   MODE_CONTRACT_DEFAULTS_REL_PATH,
 } from "./mode-contract-write-path";
-import { configuredModeContracts, derivedModeContract } from "./model-mode-contract";
+import { projectDefaultsJsonFile } from "./mode-contract-export";
+import {
+  configuredModeContracts,
+  derivedModeContract,
+  type ModeContract,
+} from "./model-mode-contract";
 
 let root: string;
 
@@ -245,5 +251,41 @@ describe("项目默认：现读磁盘，不必重启（ISSUE #3634）", () => {
     expect(layers.override.map((c) => c.mode)).toEqual(["I2I"]);
     expect(layers.contracts.find((c) => c.mode === "T2I")).toEqual(tweaked);
     expect(layers.contracts.find((c) => c.mode === "I2I")?.required).toEqual(["prompt", "size"]);
+  });
+});
+
+describe("写回基线文件（交回代码库的落盘半步）", () => {
+  /** 把 tmpdir 伪装成开发检出（检出判据 = 有启动编排器）。 */
+  async function markDevCheckout(): Promise<void> {
+    await fs.mkdir(path.join(root, "scripts"), { recursive: true });
+    await fs.writeFile(path.join(root, "scripts", "dev-launcher.mjs"), "// 桩", "utf8");
+  }
+
+  it("非开发检出大声失败：正式包没有可写的源码，也不该在别的检出上留基线", async () => {
+    await expect(saveModeContractDefaults([derivedModeContract("T2I")], root)).rejects.toThrow(
+      /只在开发检出可用/,
+    );
+    // 失败不该顺手把文件写出来（半步落盘也算落盘）。
+    await expect(
+      fs.readFile(path.join(root, MODE_CONTRACT_DEFAULTS_REL_PATH), "utf8"),
+    ).rejects.toThrow();
+  });
+
+  it("开发检出：写出的全文与「复制全文」同源，且是完整基线", async () => {
+    await markDevCheckout();
+    const effective: Array<ModeContract> = [
+      { ...derivedModeContract("T2I"), required: ["prompt", "size"] },
+      { ...derivedModeContract("I2I"), required: undefined },
+    ];
+    const { contracts, file, relPath } = await saveModeContractDefaults(effective, root);
+    expect(relPath).toBe(MODE_CONTRACT_DEFAULTS_REL_PATH);
+    const written = await fs.readFile(file, "utf8");
+    expect(written).toBe(projectDefaultsJsonFile(effective));
+    /* 基线是**完整**的：编辑器只发来两条，其余生成类模式由推导兜底补齐，
+     * 不会把别的模式从文件里抹掉。 */
+    expect(contracts.length).toBe(configuredModeContracts().length);
+    expect(contracts.find((c) => c.mode === "T2I")?.required).toEqual(["prompt", "size"]);
+    /* 写完即生效（现读磁盘，不必重启）。 */
+    await expect(readConfiguredModeContracts(root)).resolves.toEqual(contracts);
   });
 });

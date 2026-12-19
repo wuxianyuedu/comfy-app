@@ -38,6 +38,7 @@ export function hasBrowserStorage(): boolean {
     return false;
   }
   try {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     return typeof window.localStorage !== "undefined" && window.localStorage !== null;
   } catch {
     return false;

@@ -12,8 +12,8 @@ import type { ApiWorkflowNode } from "~/lib/comfyui/raw";
 /** rawInputsById / raw_inputs 的单条输入元数据（镜像客户端 RawInputMeta）。 */
 export type RawInputEntry = {
   /** wrapper 解析的内部暂存字段：代理目标 (class, field)，COMBO 解析后删除 */
-  __comboClass?: string;
-  __comboField?: string;
+  comboClass?: string;
+  comboField?: string;
   /** COMBO 候选列表（object_info 解析成功时写入，随 detail 下发） */
   comboOptions?: Array<string>;
   imageRef?: { filename: string; subfolder: string; type: string };
@@ -39,6 +39,10 @@ export type RawInputEntry = {
     localized?: string;
     nodeId: string;
   };
+  /** 工作流原件里紧跟在 seed 控件后的 `control_after_generate` 值，已折算成
+   *  前端四态（fixed / increment / decrement / random）；原件没有哨兵槽时
+   *  缺省（不替工作流编造默认值）。 */
+  seedMode?: string;
   type: string;
   widget?: { name: string };
   widgetValue?: unknown;

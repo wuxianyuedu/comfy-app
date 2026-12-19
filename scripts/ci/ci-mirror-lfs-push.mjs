@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * `ci-mirror-lfs-push.mjs` —— 镜像格第二跳（LFS 对象推送）的参数表与执行（#3106 / #3146）。
+ * `ci-mirror-lfs-push.mjs` —— 镜像格的 LFS 对象推送跳（现排在 refs 之前，见主文件第 9 条）的参数表与执行。
  *
  * ## 为什么它单独成模块
  *
@@ -78,7 +78,7 @@ const CODE = { FAIL: 1, OK: 0 };
 export const MIRROR_REMOTE_NAME = "comfy-mirror";
 
 /**
- * 第二跳（LFS 对象推送）的完整参数表（文件头第 9 / 11 / 12 条）。
+ * LFS 对象推送（现为第一跳）的完整参数表（文件头第 9 / 11 / 12 条）。
  *
  * 与 {@link pushArgs} 同一纪律：`-c core.hooksPath=` 不带本仓钩子（pre-push 那一条
  * 对「在镜像仓写对象」没有管辖权）。**不带 `--all`**：`git lfs push <remote> HEAD` 的语义
@@ -110,7 +110,7 @@ export function lfsLockVerifyOff(remote) {
 }
 
 /**
- * 第二跳的**回退**参数表：按对象 OID 清单推（文件头第 9 条之二）。
+ * LFS 那一跳的**回退**参数表：按对象 OID 清单推（文件头第 9 条之二）。
  *
  * 为什么需要这条：`git lfs push <url> HEAD` 有两处依赖「本地 ref 可枚举」——
  * ① 它默认按 ref 对账「哪些对象该推」；② 参数 `HEAD` 本身要能解析。平台合成的合并提交
@@ -159,6 +159,7 @@ export function parseLfsObjectIds(text) {
   /** @type {string[]} */
   const out = [];
   const seen = new Set();
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   for (const line of String(text ?? "").split("\n")) {
     const m = /^\s*(?<oid>[0-9a-f]{64})\b/.exec(line);
     const oid = m?.groups?.oid;
@@ -221,7 +222,7 @@ export function detachMirrorRemote(ctx) {
 }
 
 /**
- * 内容推送成功后那一跳：把 LFS 对象也送过去（文件头第 9 条）。
+ * 推 refs 之前那一跳：先把 LFS 对象送过去（文件头第 9 条）。
  *
  * 失败 ⇒ `CODE.FAIL`，由调用方**不派发**：refs 已在而对象不在，GitHub 侧 checkout
  * 开 `lfs: true` 的那几格会拿指针文件跑出一格假红。重试用 LFS 自己的 60s 墙钟预算
@@ -411,7 +412,7 @@ async function runLfsPushAttempts(ctx) {
       }
     }
     log(
-      `[${prefix}] 结论：exit 1 —— refs 已推但 LFS 对象没送过去 ⇒ 不派发（派出去只会让 GitHub 侧拿指针文件当红）`,
+      `[${prefix}] 结论：exit 1 —— LFS 对象没送过去 ⇒ refs 不推、不派发（先让这一跳通过；GitHub 的 pre-receive 会拒掉引用缺失 LFS 对象的推送）`,
     );
     return {
       attempts,

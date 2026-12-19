@@ -752,6 +752,7 @@ function main(argv) {
   const cleaned = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     if (a === undefined) {
       /* `noUncheckedIndexedAccess` 下的形状兜底：进程给不出这一位时没有词可摘。 */
       continue;

@@ -3,6 +3,10 @@
  * 三个 procedure 都真调用一次：非法合同走 BAD_REQUEST 且带字段路径，合法合同
  * 经 JSON wire 往返后仍能编译 / 校验 / 预览 —— 防止客户端拼错合同形状到服务端才炸。
  */
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
 import { describe, expect, it, vi } from "vitest";
 import type * as LoggerModule from "~/lib/core/logger";
 import type * as AppRuntimeLogModule from "~/lib/log/app-runtime-log";
@@ -44,6 +48,15 @@ vi.mock("~/server/codefilm/season-orchestrator", () => ({
 vi.mock("~/server/codefilm/render-video", () => ({
   renderVideo: vi.fn(() =>
     Promise.resolve({ clipUrl: "/api/generated/films/test.mp4", outputPath: "/tmp/test.mp4" }),
+  ),
+}));
+vi.mock("~/server/codefilm/render-three", () => ({
+  renderThree: vi.fn(() =>
+    Promise.resolve({
+      clipUrl: "/api/generated/films/test-three.mp4",
+      outputPath: "/tmp/test-three.mp4",
+      renderedFrames: 1,
+    }),
   ),
 }));
 
@@ -126,8 +139,8 @@ describe("codeFilm router / 执行者", () => {
   it("非法合同：compile 抛 BAD_REQUEST 且带字段路径", async () => {
     const bad = { ...CONTRACT, shots: [{ ...CONTRACT.shots[0], shotType: "bad" }] };
     const err = await errorEnvelope(caller.compile(bad));
-    expect(err?.code).toBe("BAD_REQUEST");
-    expect(err?.message).toContain("shotType");
+    expect(err.code).toBe("BAD_REQUEST");
+    expect(err.message).toContain("shotType");
   });
 
   it("toShots：QA 不通过的合同被拒绝而非静默产出", async () => {
@@ -136,8 +149,8 @@ describe("codeFilm router / 执行者", () => {
       shots: [{ ...CONTRACT.shots[0], characterIds: ["ghost"] }],
     };
     const err = await errorEnvelope(caller.toShots({ contract: bad }));
-    expect(err?.code).toBe("BAD_REQUEST");
-    expect(err?.message).toContain("静态 QA");
+    expect(err.code).toBe("BAD_REQUEST");
+    expect(err.message).toContain("静态 QA");
   });
 
   it("generate：LLM 编译入口真调用", async () => {
@@ -177,5 +190,42 @@ describe("codeFilm router / 执行者", () => {
       renderId: "shot-1",
     });
     expect(result.clipUrl).toContain("test.mp4");
+  });
+
+  it("renderVideo(three)：按 COMFYAPP_BLENDER_ENGINE 解析 VRM 资产；缺件报可读 PRECONDITION_FAILED", async () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "codefilm-vrm-preview-"));
+    const engineDir = path.join(root, "engine");
+    const vrmDir = path.join(engineDir, "assets", "vrm");
+    const asset = path.join(vrmDir, "seed_san.vrm");
+    mkdirSync(vrmDir, { recursive: true });
+    writeFileSync(asset, "fake-vrm-bytes");
+    const previous = process.env.COMFYAPP_BLENDER_ENGINE;
+    process.env.COMFYAPP_BLENDER_ENGINE = engineDir;
+    try {
+      const contract = {
+        ...CONTRACT,
+        characters: [{ id: "hero", modelRef: "seed_san" }],
+      };
+      const result = await caller.renderVideo({
+        backend: "three",
+        contract,
+        renderId: "shot-vrm",
+      });
+      expect(result.clipUrl).toContain("test-three.mp4");
+
+      rmSync(asset);
+      const missing = await errorEnvelope(
+        caller.renderVideo({ backend: "three", contract, renderId: "shot-vrm-missing" }),
+      );
+      expect(missing.code).toBe("PRECONDITION_FAILED");
+      expect(missing.message).toContain("seed_san");
+    } finally {
+      if (previous === undefined) {
+        delete process.env.COMFYAPP_BLENDER_ENGINE;
+      } else {
+        process.env.COMFYAPP_BLENDER_ENGINE = previous;
+      }
+      rmSync(root, { force: true, recursive: true });
+    }
   });
 });

@@ -1,15 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
-import type { ParamConfigSide } from "~/lib/workflow/workflow-param-diff";
+import { diffWorkflowMeta, type WorkflowMetaSource } from "~/lib/workflow/workflow-meta-diff";
 import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 
 import { WorkflowParamDiffView } from "./workflow-param-diff-view";
 
 /**
- * 「对比」页签里的对外参数差异视图（按模式）。这里喂一份代表性数据：同名工作流的
- * 磁盘行 vs 官方行，在 T2I 模式下——提示词落点改动、负向提示词被目标断开、尺寸宽高比
- * 与种子一致；配置上「提示词」必填由是转否 + 默认值换了、「开关」必填由否转是。
- * 切到 I2I 模式只剩提示词落点 + 同样的配置差异，用来看「按模式」的口径。
+ * 「对比」页签的对外参数差异视图（消费服务端 metaDiff）。这里用真实引擎 `diffWorkflowMeta`
+ * 造一份同名变体（磁盘 vs 官方）在 T2I 模式下的元数据差异：提示词落点改动、负向提示词被目标
+ * 断开；配置上「正向文本」必填由是转否 + 默认值换了、「启用增强」必填由否转是。切 I2I 只剩提示词。
  */
 
 const MODES = ["T2I", "I2I"];
@@ -80,8 +79,8 @@ const targetIo: WorkflowIOMap = {
   }),
 };
 
-const self: ParamConfigSide = {
-  io: selfIo,
+const selfSource: WorkflowMetaSource = {
+  workflowIO: selfIo,
   paramMap: {
     source: {
       "mode:T2I": {
@@ -97,8 +96,8 @@ const self: ParamConfigSide = {
   defaultMode: "T2I",
 };
 
-const target: ParamConfigSide = {
-  io: targetIo,
+const targetSource: WorkflowMetaSource = {
+  workflowIO: targetIo,
   paramMap: {
     source: {
       "mode:T2I": {
@@ -118,7 +117,11 @@ const meta = {
   title: "Studio/WorkflowParamDiffView",
   component: WorkflowParamDiffView,
   args: {
-    paramConfig: { self, target },
+    metaDiff: diffWorkflowMeta(selfSource, targetSource),
+    selfIo,
+    selfParamMap: selfSource.paramMap,
+    selfModes: MODES,
+    selfDefaultMode: "T2I",
     compareLabel: "官方 · 同名工作流",
     selfId: "wf-disk-1",
     selfName: "MiniMax H3 文生图",
@@ -136,10 +139,10 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** 默认停在 T2I：连线落点改动 / 目标删除 / 一致 + 必填、默认值的两侧差异。 */
+/** 默认停在 T2I：连线落点改动 / 目标删除 + 必填、默认值的两侧差异。 */
 export const Default: Story = {};
 
-/** 目标没有对外参数配置（磁盘当前内容）：整块给一句可操作说明。 */
-export const NoTargetConfig: Story = {
-  args: { paramConfig: { self, target: null }, compareLabel: "磁盘当前内容" },
+/** 磁盘当前内容没有元数据可比（metaDiff 为 null）：整块给说明。 */
+export const NoMeta: Story = {
+  args: { metaDiff: null },
 };

@@ -12,7 +12,7 @@ import type { spawn } from "node:child_process";
 import type { ComfyUiStatus, EnsureResult } from "./lifecycle-types";
 import { isWithinStoppingWindow, isWithinWindow } from "./lifecycle-derive";
 
-type LifecycleGlobal = {
+export type LifecycleGlobal = {
   /** 一次自动启动以「明确的失败」收尾（保活进程已退出 / 拉起后进程未出现 /
    *  秒退等）：此后自动启动路径不再反复重试，直到用户手动点「启动 ComfyUI」
    *  或重新开启自动启动。解决「启动失败后一直自动重试」——重试只是把同一段
@@ -46,10 +46,10 @@ type LifecycleGlobal = {
 };
 
 declare global {
-  var __comfyLifecycle_v1: LifecycleGlobal | undefined;
+  var comfyLifecycleV1: LifecycleGlobal | undefined;
 }
 
-export const st: LifecycleGlobal = (globalThis.__comfyLifecycle_v1 ??= {});
+export const st: LifecycleGlobal = (globalThis.comfyLifecycleV1 ??= {});
 
 /** 任务自动启动路径的等待上限：到点后放弃本次等待，WS 层稍后重试时会
  *  重新拉起（单飞锁已释放）。设置页手动启动不设上限（见 ensureComfyUiReady）。 */
@@ -172,17 +172,17 @@ export function isTerminalAutoStartFailure(detail: string): boolean {
 
 export const COMFY_STATUS_TTL_MS = 10_000;
 
-type StatusCacheGlobal = {
+export type StatusCacheGlobal = {
   entry?: { at: number; status: ComfyUiStatus };
   inflight?: Promise<ComfyUiStatus>;
 };
 
 declare global {
-  var __comfyUiStatusCache_v1: StatusCacheGlobal | undefined;
+  var comfyUiStatusCacheV1: StatusCacheGlobal | undefined;
 }
 
 export function statusCache(): StatusCacheGlobal {
-  return (globalThis.__comfyUiStatusCache_v1 ??= {});
+  return (globalThis.comfyUiStatusCacheV1 ??= {});
 }
 
 /** 丢掉状态结论缓存：进程树刚被启动 / 关闭动作改动过，下一问必须重取事实。

@@ -15,7 +15,6 @@ import {
   type ParamEntry,
   type ParamOutputPort,
 } from "~/lib/workflow/workflow-param-mapping";
-import type { WiringKind } from "~/lib/workflow/workflow-param-diff";
 import type { WorkflowIOMap } from "~/components/studio/workflow-io";
 import { exposedParamDisplayLabel } from "~/lib/workflow/workflow-exposed-params";
 import { useMemo, type ReactNode } from "react";
@@ -24,6 +23,7 @@ import { FieldLabel } from "~/components/ui/field";
 
 import { WorkflowParamCard } from "../workflow-editor/WorkflowParamCard";
 import { paramClassStyle } from "./workflow-param-mapping-ui";
+import type { WiringKind } from "./workflow-library-param-cards";
 import { ContractRequiredBadge } from "~/components/workshop/mode-contract/ContractRequiredBadge";
 
 /** 卡片宽度：与项目画布节点同宽，两列并排时仍放得下。 */
@@ -73,7 +73,7 @@ function pickDiffKind(
   diffBadgeById: Record<string, WiringKind> | undefined,
   ids: ReadonlyArray<string>,
 ): WiringKind | undefined {
-  if (!diffBadgeById) {
+  if (diffBadgeById === undefined) {
     return undefined;
   }
   let sawSame = false;
@@ -292,6 +292,7 @@ export function WorkflowParamCardColumn({
                   {entryBadges(contractStatusById?.["reference-image"])}
                 </>
               }
+              // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
               hostNodeId={slots[0]?.hostNodeId || slots[0]?.nodeId || ""}
               idLabel="reference-image"
               key="reference-image"

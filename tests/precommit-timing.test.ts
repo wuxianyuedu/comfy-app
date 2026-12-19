@@ -32,7 +32,9 @@ function run(args: Array<string>, cwd = REPO_ROOT) {
   });
   return {
     code: typeof r.status === "number" ? r.status : -1,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     out: String(r.stdout ?? ""),
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     err: String(r.stderr ?? ""),
   };
 }

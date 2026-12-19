@@ -51,7 +51,7 @@ const comboOptionsFromSpec = (spec: unknown): Array<string> | undefined => {
 /* 工厂：返回一组「由 object_info 支撑」的新解析器。
  *
  * object_info 缓存存在返回的实例内部（与 workflow-detail.ts 里原来「每请求
- * 一个闭包」的做法一致）：每次构建都从冷的 `_comboObjectInfo` 开始，
+ * 一个闭包」的做法一致）：每次构建都从冷的 `comboObjectInfo` 开始，
  * 于是长驻进程不会跨请求钉住一份过期的 object_info 快照。
  *
  *  两类解析共用这一次 fetch（同一份对象、同一个缓存）：
@@ -70,9 +70,9 @@ export function createObjectInfoResolvers(classTypes?: ReadonlyArray<string>): {
     field: string,
   ) => Promise<boolean | undefined>;
 } {
-  let _comboObjectInfo: Awaited<ReturnType<typeof fetchObjectInfo>> | undefined;
+  let comboObjectInfo: Awaited<ReturnType<typeof fetchObjectInfo>> | undefined;
   const ensureObjectInfo = async () => {
-    if (_comboObjectInfo === undefined) {
+    if (comboObjectInfo === undefined) {
       /* 有类名集合就只拉用到的 class（ISSUE #5641），否则沿用全量入口。 */
       const fetched =
         classTypes === undefined
@@ -81,7 +81,7 @@ export function createObjectInfoResolvers(classTypes?: ReadonlyArray<string>): {
       if (fetched === null) {
         /* 离线回落磁盘快照：ComfyUI 停机窗口期候选列表依旧可得，
          * 派值侧不再落成短标签（表现为「工作流校验未通过」）。 */
-        _comboObjectInfo =
+        comboObjectInfo =
           classTypes === undefined
             ? await readAllCachedObjectInfo()
             : await readCachedObjectInfoClasses(classTypes);
@@ -89,10 +89,10 @@ export function createObjectInfoResolvers(classTypes?: ReadonlyArray<string>): {
         /* 在线成功：随这次拉取刷新磁盘缓存（write-behind，见
          * object-info-disk-cache.ts 头注）——「存到项目里、定期拉取更新」。 */
         persistObjectInfoClasses(fetched);
-        _comboObjectInfo = fetched;
+        comboObjectInfo = fetched;
       }
     }
-    return _comboObjectInfo;
+    return comboObjectInfo;
   };
 
   /**

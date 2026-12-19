@@ -165,6 +165,7 @@ function runSelfTest() {
       stderr: `起自证失败：${r.error.message}`,
     };
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
 }
 

@@ -89,6 +89,7 @@ export const ORPHAN_ISOLATED_FLAG_NOTE =
 export function recordBatchTiming({ readings, cwd, merge }) {
   const { written, rejected } = merge(
     cwd,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     (readings ?? []).map((r) => ({ ...r, source: "batch" })),
   );
   const head = written

@@ -137,11 +137,51 @@ export function readOnDemandRunTitle(io) {
   /* 标题归一成单行：run 标题是展示面，换行 / 制表符落进去只会把同一句读成好几行
    * （与 `ci-mirror-payload.mjs` 的 `normalizeRunTitle` 同一口径，那边有长度预算，
    * 这边只压空白 —— 截断交给 GA 侧那同一把）。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const flat = String(title ?? "")
     .replaceAll(/\p{Cc}+/gu, " ")
     .replaceAll(/\s+/g, " ")
     .trim();
   return { label: /^\d+$/u.test(n) ? `PR #${n}` : "", title: flat };
+}
+
+/**
+ * 是能按键取值的对象吗（不做类型断言 —— 与 `ship-gh-logs-sha.mjs` 里那份同形）。
+ *
+ * @param {unknown} value 任意值
+ * @returns {value is Record<string, unknown>} true ⇒ 可按键取值
+ */
+function isRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * 从一条 build 行里取它属于哪张 PR（ISSUE #6790 的现场）。
+ *
+ * ⚠️ 真实回话里**没有** `number` / `pr` / `pull_request` 任何一枚 —— 实测
+ * `get-build-logs --event pull_request` 的一条有 25 个键（`sn / createTime / groupName /
+ * slug / sourceSlug / repoId / userName / status / duration / event / eventUrl / targetRef /
+ * sourceRef / sha / commitTitle / title / pipelineTotalCount / …`），就是不带 PR 号字段。
+ * 能稳定指认归属的是 **`eventUrl`**（形如 `https://cnb.cool/<组>/<仓>/-/pulls/6790`）。
+ * 三种拼写仍然先收（历史形状），但**不能只认它们**：只认它们就等于恒不命中，调用方随后
+ * 退到「列表里最新一条」—— 那是把**别的 PR** 的预合并 sha 认领成本单的（真实一次：给
+ * PR 6790 认领到 6791 的 head，于是去等一枚永远不会出现的 marker，等满 911s）。
+ *
+ * @param {unknown} build 列表里的一条（收窄在函数内做，调用点不写断言）
+ * @returns {string} PR 号原文；取不到时空串
+ */
+function prNumberFromBuildRow(build) {
+  if (!isRecord(build)) {
+    return "";
+  }
+  for (const key of ["number", "pr", "pull_request"]) {
+    const value = String(build[key] ?? "").trim();
+    if (value !== "") {
+      return value;
+    }
+  }
+  const url = String(build.eventUrl ?? "").trim();
+  return /\/pulls\/(?<n>\d+)\/?(?:[?#].*)?$/u.exec(url)?.groups?.n ?? "";
 }
 
 /**
@@ -191,7 +231,7 @@ export function readPullMergeBuildSha(io) {
   const rows = list
     .filter((build) => build && typeof build === "object")
     .map((build) => ({
-      prOf: String(build.number ?? build.pr ?? build.pull_request ?? "").trim(),
+      prOf: prNumberFromBuildRow(build),
       sha: normalizeSha(build.sha),
     }));
   for (const row of rows) {
@@ -202,11 +242,12 @@ export function readPullMergeBuildSha(io) {
     }
     return row.sha;
   }
-  /* 一条都对不上 PR 号时，取列表里**最新**那一条 `pull_request` build 的 sha：这个列表
-   * 恒是「本仓最近的那些 PR 构建」，而 `--gh-logs pr:` 多半就在最近这一张 PR 上。带同
-   * PR 号的那几条优先（上面已经走过），这里只是把「全都不带号」那一形兜住 —— 否则
-   * #6189 那台机器上永远是 null，认领只能退到「最新一条 relay」。 */
-  return rows.filter((row) => row.sha !== null).at(0)?.sha ?? null;
+  /* 没有一条属于这张 PR ⇒ **回 null**，不取「列表里最新一条」。这里过去有一条「取最新」
+   * 的兜底（ISSUE #6189 的旧理由），实测它不是兜底而是**主路径**：旧代码只认平台不返回
+   * 的那几个字段，精确匹配恒不命中 ⇒ 每次走兜底，并发开 PR 时最新那条属于别人
+   * （现场：给 6790 认到 6791 的 head）。错认比不认更贵：派发去等一枚永不出现的 marker，
+   * 等满墙钟预算后只念「没有结论」。宁可 null 让调用方念「这一笔不会归属」。 */
+  return null;
 }
 
 /**
@@ -323,8 +364,18 @@ export function onDemandTriggerArgs(slug, pr, targetSha = null, runTitle = {}, h
     slug,
     "--event",
     ON_DEMAND_EVENT,
-    "--env",
-    ...env,
+    /* 每枚 env 各带自己的 `--env`（CLI 帮助写明「可多次传入」）。
+     *
+     * ⚠️ 过去这里只写**一枚** `--env`、其余值全是裸位置参数 ⇒ 平台只认到第一枚
+     * （`GA_LOG_PR_NUMBER`），`GA_LOG_MERGE_SHA` / `GA_LOG_PR_LABEL` / `GA_LOG_PR_TITLE` /
+     * `GA_LOG_HEAD_SHA` 全被当位置参数丢掉。后果一串：
+     *   · marker 的 `sha=` 退回 `head_sha`（master HEAD）⇒ 本地按 sha 认领**永不命中**，
+     *     `--gh-logs pr:` 每次等满墙钟预算（#6790 现场）；
+     *   · 结论送回的前提缺一半 ⇒ 按需档的 `commit-statuses` 一条都写不出去，
+     *     CNB 侧回读格只能折「没判过」（fail-closed 红）；
+     *   · run 标题只剩 sha。
+     * 而既有用例只断言「值在 argv 里」，裸值形状照样全绿 —— 所以这一形在台上活到今天。 */
+    ...env.flatMap((pair) => ["--env", pair]),
     "--sync",
     "false",
   ];
@@ -528,12 +579,13 @@ export function triggerOnDemandLogs(io) {
     return { ok: true, raw: "", reused: false, sn: null, targetSha };
   }
   const r = io.run("cnb", args);
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const raw = `${r.stdout ?? ""}${r.stderr ?? ""}`;
   /* 效应完整转述：平台把 403 / scope 不足写在 stderr，只接 stdout 会念不出理由。 */
-  if (r.stdout?.trim()) {
+  if (r.stdout.trim()) {
     io.log(r.stdout.trimEnd());
   }
-  if (r.stderr?.trim()) {
+  if (r.stderr.trim()) {
     io.log(r.stderr.trimEnd());
   }
   const sn = buildSnFromOutput(raw);

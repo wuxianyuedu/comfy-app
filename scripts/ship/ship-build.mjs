@@ -133,6 +133,7 @@ export function buildSignature(json, sn = "") {
     stageTotal += stages.length;
     stageDone += stages.filter(
       (s) =>
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
         s &&
         typeof s.status === "string" &&
         !RUNNING.has(s.status.toLowerCase()) &&

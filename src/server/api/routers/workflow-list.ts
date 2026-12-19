@@ -15,8 +15,8 @@ import {
   scanLocalWorkflowChecksums,
   scanLocalWorkflowRoots,
   type LocalWorkflowFile,
-} from "~/lib/comfyui/localWorkflows";
-import { readLocalFile } from "~/lib/comfyui/importSource";
+} from "~/lib/comfyui/local-workflows";
+import { readLocalFile } from "~/lib/comfyui/import-source";
 import {
   analyzeAnimeWorkflowPack,
   type AnimePackAnalysis,
@@ -154,7 +154,6 @@ export const workflowListProcedures = {
         where,
         orderBy: [desc(workflowTemplate.createdAt)],
       });
-
       // 批量取出每个模板的模型标签名（一次性取全部模板的标签，避免逐条查）
       const wfIds = list.map((w) => w.id);
       const tagRows = await workflowModelTagRepository.getTemplateTagRows(wfIds);
@@ -204,7 +203,6 @@ export const workflowListProcedures = {
         }));
         localAllFiles = allFiles;
       }
-
       // ── 按绝对路径建「磁盘 mtime」索引 ──
       const diskMtimeByPath = new Map<string, number>();
       for (const f of localAllFiles) {
@@ -213,7 +211,6 @@ export const workflowListProcedures = {
         }
         diskMtimeByPath.set(pathKey(f.absPath), f.mtimeMs);
       }
-
       // ── 按内容寻址重新关联（本地文件被改名的情况） ──
       const renamedFromTo = new Map<string, string>();
       if (localAllFiles.length > 0) {
@@ -285,7 +282,6 @@ export const workflowListProcedures = {
           }
         }
       }
-
       // ── 补上类型元数据与可执行形态 ──
       /* 显式标注成**共用行类型**（数据形状的唯一出处）：不标的话对象字面量的
        *  字面量属性会在 `.map()` 里被推宽成 `string`，于是视图侧那份「三档联合」
@@ -296,12 +292,12 @@ export const workflowListProcedures = {
       const enriched: Array<WorkflowListRow> = list.map((row) => {
         const def = getWorkflowType(normalizeTaskType(row.taskType));
         const exec = executionShapeOf(row);
-
         let diskMtimeSec: number | null = null;
         let diskDirty = false;
         let diskMissing = false;
         if (row.sourcePath !== null) {
           const diskMs = diskMtimeByPath.get(pathKey(row.sourcePath));
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
           if (diskMs === null || diskMs === undefined) {
             diskMissing = true;
           } else {
@@ -405,6 +401,7 @@ export const workflowListProcedures = {
           ? enrichedWithRoot
           : enrichedWithRoot.filter((row) => {
               const ioHay: Array<string> = [];
+              // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
               for (const entry of Object.values(row.workflowIO ?? {})) {
                 if (entry.label) {
                   ioHay.push(entry.label);
@@ -431,7 +428,9 @@ export const workflowListProcedures = {
                 row.typeLabel,
                 row.sourcePath ?? "",
                 row.sourceRoot ?? "",
+                // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
                 ...(row.modelTags ?? []),
+                // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
                 ...(row.modes ?? []),
                 ...ioHay,
               ]
@@ -457,6 +456,7 @@ export const workflowListProcedures = {
           return dir * cmpText(a.source, b.source) || a.id.localeCompare(b.id);
         }
         if (sortBy === "taskType") {
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
           return dir * cmpText(a.taskType ?? "", b.taskType ?? "") || a.id.localeCompare(b.id);
         }
         if (sortBy === "updatedAt") {

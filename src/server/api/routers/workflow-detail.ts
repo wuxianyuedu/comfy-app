@@ -8,29 +8,11 @@ import { TRPCError } from "@trpc/server";
 import { authedProcedure } from "~/server/api/trpc";
 import { workflowTemplateRepository } from "~/lib/core/repository";
 import { DISK_CURRENT_TARGET_ID, workflowOriginOf } from "~/lib/workflow/workflow-list-types";
-import { reimportFromSource } from "~/lib/comfyui/importSource";
+import { reimportFromSource } from "~/lib/comfyui/import-source";
 import { diffWorkflowJson } from "~/lib/workflow/workflow-json-diff";
+import { diffWorkflowMeta } from "~/lib/workflow/workflow-meta-diff";
 import { diffWorkflowFiles } from "~/lib/workflow/workflow-file-diff";
-import { parseModesJson } from "~/lib/workflow/workflow-types";
-import { parseWorkflowIOMap } from "~/lib/workflow/workflow-io-types";
-import type { ParamConfigSide } from "~/lib/workflow/workflow-param-diff";
-import type { WorkflowTemplate } from "~/server/db/schema";
 import { buildSubgraphDetail, buildWorkflowDetailFull } from "~/lib/comfyui/workflow-detail";
-
-/** 库行 → 对外参数对比所需的一侧配置（连线表 + IO 表 + 模式清单）。
- *
- *  只取库里**作者存的**那一份（`workflowIO` 列 + `paramMap` 列），不做 detailFull 的
- *  服务端富化：两侧都用同一份原始口径，避免「同一个 ioKey 在 self 侧显示富化名、
- *  target 侧显示 pin 名」这种自相矛盾；卡片名仍由契约表给（`buildParamEntries`），
- *  不依赖富化。`modes` 列是 JSON 文本，按权威解码读成数组。 */
-function paramSideOf(row: WorkflowTemplate): ParamConfigSide {
-  return {
-    io: parseWorkflowIOMap(row.workflowIO),
-    paramMap: row.paramMap,
-    modes: parseModesJson(row.modes),
-    defaultMode: row.defaultMode ?? null,
-  };
-}
 
 export const workflowDetailProcedures = {
   /* GET /api/workflows/[id] —— 读 */
@@ -98,10 +80,12 @@ export const workflowDetailProcedures = {
             diff: null,
             diskNote: "磁盘文件已丢失，无法对比当前改动。",
             fileDiff: null,
+            /* 「磁盘当前内容」这一目标比的是磁盘文件，而连线 / 模式 / 参数配置住在库里
+             * （磁盘 RAW 不带作者画的线：`reimportFromSource` 的 paramMap 恒为 null）
+             *  —— 该目标不参与元数据对比，`metaDiff: null` 由界面直说，不装比。 */
+            metaDiff: null,
             target: diskTarget,
             variants,
-            /* 磁盘当前内容不带作者连线 / IO（重导入恒为 null），无对外参数可比。 */
-            paramConfig: { self: paramSideOf(self), target: null },
           };
         }
         if (re.update === undefined) {
@@ -110,18 +94,19 @@ export const workflowDetailProcedures = {
             diff: null,
             diskNote: "磁盘内容与库中快照一致（可能刚同步过）。",
             fileDiff: null,
+            metaDiff: null,
             target: diskTarget,
             variants,
-            paramConfig: { self: paramSideOf(self), target: null },
           };
         }
         return {
           diff: diffWorkflowJson(self.rawJson, re.update.rawJson),
           diskNote: null,
           fileDiff: diffWorkflowFiles(self.rawJson, re.update.rawJson),
+          /* 同上：磁盘内容里没有作者元数据可比。 */
+          metaDiff: null,
           target: diskTarget,
           variants,
-          paramConfig: { self: paramSideOf(self), target: null },
         };
       }
       let target = input.targetId === undefined ? null : (byId.get(input.targetId) ?? null);
@@ -151,9 +136,9 @@ export const workflowDetailProcedures = {
           diff: null,
           diskNote: null,
           fileDiff: null,
+          metaDiff: null,
           target: null,
           variants,
-          paramConfig: { self: paramSideOf(self), target: null },
         };
       }
       return {
@@ -166,8 +151,10 @@ export const workflowDetailProcedures = {
         diskNote: null,
         diff: diffWorkflowJson(self.rawJson, target.rawJson),
         fileDiff: diffWorkflowFiles(self.rawJson, target.rawJson),
-        /* 同名变体两侧都带作者连线 / IO，可逐模式对比对外参数配置。 */
-        paramConfig: { self: paramSideOf(self), target: paramSideOf(target) },
+        /* 两条**库行**之间的应用侧元数据差异：对外参数连线、模式清单 / 默认模式、
+         * 逐口的整行配置。同名变体之间最常审的就是这三块，而它们住在行上的 JSON 列，
+         * RAW 差异（上面那份）看不见。 */
+        metaDiff: diffWorkflowMeta(self, target),
       };
     }),
 

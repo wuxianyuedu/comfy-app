@@ -37,11 +37,11 @@ type CacheStore = {
 const MAX_ENTRIES = 256;
 
 declare global {
-  var __comfyServerCache: CacheStore | undefined;
+  var comfyServerCache: CacheStore | undefined;
 }
 
 function getStore(): CacheStore {
-  return (globalThis.__comfyServerCache ??= {
+  return (globalThis.comfyServerCache ??= {
     map: new Map(),
     gen: 0,
     inflight: new Map(),

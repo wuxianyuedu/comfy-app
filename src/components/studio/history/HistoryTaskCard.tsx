@@ -39,6 +39,8 @@ import { mediaPreviewUrl } from "~/lib/media/media-url";
 import { clampPct } from "~/lib/progress";
 import { cn } from "~/lib/utils";
 
+import { HistoryTaskMetaRow } from "./HistoryTaskMetaRow";
+
 import type { TaskItem } from "./history-types";
 import { activityAtOf, modelLabelOf, modeLabelOf, taskDurationTextOf } from "./history-list-derive";
 import { outputUnitOf, QUEUED_STATUS_STYLE, STATUS_STYLE } from "./history-utils";
@@ -323,10 +325,8 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
    * 不再做成悬浮在主体旁的独立色块 —— 悬浮块抢视线且把卡片纵向中线打乱。 */
   const errorMessage = failed ? (task.error ?? "") : "";
   const showError = failed && errorMessage !== "";
-  /* 列表接口随行带来的三项元数据（同时用于详情弹窗的同一派生口径）。 */
+  /* 列表接口随行带来的元数据（同时用于详情弹窗的同一派生口径）。 */
   const referenceImages = task.referenceImages ?? [];
-  const sizeText = task.sizeText ?? null;
-  const durationText = task.durationText ?? null;
   /* 产物数量（#5702）：task.images 已随列表装载，卡片只读行数做角标；
    * 单产物不显示，多产物才在封面右上角标「N 张 / N 个」。 */
   const outputCount = task.outputCount ?? 0;
@@ -539,13 +539,7 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
                 <Maximize2 aria-hidden data-icon="inline-start" size={12} />
               </Button>
             </div>
-            {/* 尺寸与视频时长（用户反馈：不用点详情就能看到）。缺哪项就不显示哪项。 */}
-            {(sizeText !== null || durationText !== null) && (
-              <div className="text-ink-faint text-3xs flex min-w-0 flex-wrap items-center gap-x-2.5">
-                {sizeText !== null && <span className="truncate">尺寸 {sizeText}</span>}
-                {durationText !== null && <span>时长 {durationText}</span>}
-              </div>
-            )}
+            <HistoryTaskMetaRow task={task} />
           </div>
         </div>
       </div>

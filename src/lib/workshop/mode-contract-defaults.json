@@ -12,6 +12,12 @@
     "seedMode": "random"
   },
   {
+    "mode": "ST2I",
+    "inputs": ["prompt", "negative", "reference-image", "size", "seed"],
+    "required": ["prompt"],
+    "seedMode": "random"
+  },
+  {
     "mode": "R2I",
     "inputs": ["prompt", "negative", "reference-image", "size", "seed"],
     "required": ["prompt"],

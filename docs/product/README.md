@@ -18,7 +18,7 @@
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
 | 本文件                                                       | 索引、与规范的分工、使用规则、变更控制、维护规则                                                                                          | 第一次进本目录                       |
 | [overview.md](overview.md)                                   | 产品概述：定位 / 用户与场景 / 形态 / 信息架构 / 核心概念 / 数据与账号 / 非功能总览                                                        | 建立全局认知                         |
-| [feature-catalog.md](feature-catalog.md)                     | 功能需求清单：25 个功能域 166 条编号化需求的总表、状态词表、已知缺口索引                                                                  | 查「有没有这个需求、什么状态」       |
+| [feature-catalog.md](feature-catalog.md)                     | 功能需求清单：26 个功能域 175 条编号化需求的总表、状态词表、已知缺口索引                                                                  | 查「有没有这个需求、什么状态」       |
 | [feature-specs.md](feature-specs.md)                         | 功能需求详述：逐条需求 / 行为与验收 / 状态 / 代码落点                                                                                     | 做某个功能前                         |
 | [pipeline-stages.md](pipeline-stages.md)                     | 创作流水线六阶段规格：剧本 → 角色 → 分镜 → 生图 → 生视频 → 合成，每阶段的目标 / 输入输出契约 / 人与 AI 的用法 / 质量验收 / 状态 / 缺口    | 做**六阶段中任一阶段**前（验收基准） |
 | [team-architecture-roadmap.md](team-architecture-roadmap.md) | 团队化架构路线决策（ISSUE #5518 / #5486）：本机单用户与团队形态边界、阶段化迁移路径、FR-TM 需求登记、Render Farm / 共享存储与「不做」边界 | 讨论团队 / 权限 / 规模能力前         |
@@ -31,6 +31,7 @@
 | 这个功能怎么实现（分层 / 命名 / 测试 / 门禁） | `docs/standards/`（主规范总纲 + 01~18 细则）                                                                                                                                            |
 | 某个创作阶段「输入是什么、怎么算做完」        | **`docs/product/pipeline-stages.md`**（六阶段规格，验收基准）                                                                                                                           |
 | 某个功能的链路流程（阶段 / 分叉 / 失败出口）  | `docs/guides/feature-workshop-flow.md`、`docs/guides/feature-workflow-library-flow.md`（功能方向口径）                                                                                  |
+| 代码成片成品验收（抽帧 / 读数 / 限制边界）    | `docs/guides/codefilm-quality-review.md`（可复做清单）                                                                                                                                  |
 | 术语叫什么                                    | `docs/glossary.md`（强制口径）                                                                                                                                                          |
 | 还没做的生产级缺口                            | `docs/guides/PRODUCTION-GAPS.md`（台账，逐条勾销）                                                                                                                                      |
 | 接下来开发什么（四处候选的一屏读数）          | 跑 `pnpm dev:next`（`docs/guides/dev-next.md`）：只读聚合本目录需求状态 + `PRODUCTION-GAPS.md` + 路线阶段 + CNB open issues，不复制清单、不排先——各需求 / 缺口 / 路线仍以其唯一出处为准 |

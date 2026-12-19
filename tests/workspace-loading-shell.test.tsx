@@ -38,7 +38,7 @@ describe("WorkspaceLoadingShell：路由级加载壳（ISSUE #4511）", () => {
       </WorkspaceLoadingShell>,
     );
     const nav = screen.getByRole("navigation", { name: "主导航" });
-    const row = [...nav.querySelectorAll("li")].find((li) => li.textContent?.includes("资产"));
+    const row = [...nav.querySelectorAll("li")].find((li) => li.textContent.includes("资产"));
     expect(row).toBeTruthy();
     expect(row?.firstElementChild?.className).not.toContain("opacity-50");
   });

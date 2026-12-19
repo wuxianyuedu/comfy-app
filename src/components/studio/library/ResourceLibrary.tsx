@@ -96,11 +96,11 @@ export function ResourceLibrary() {
           }}
           value={library.scope}
         >
-          <TabsList aria-label="素材作用域" className="gap-3" variant="line">
+          <TabsList aria-label="素材作用域" className="line-tab-list gap-3" variant="line">
             {SCOPES.map((scope) => (
               <Hint key={scope.id} label={scope.hint} wrap>
                 <TabsTrigger
-                  className="h-auto flex-none rounded-none px-0 pb-2.5 text-sm font-medium"
+                  className="line-tab-trigger-flush flex-none rounded-none px-0 pb-2.5 text-sm font-medium"
                   value={scope.id}
                 >
                   {scope.label}

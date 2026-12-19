@@ -11,7 +11,6 @@ import type { Connection, Edge } from "@xyflow/react";
 
 import type { WorkflowIOMap } from "~/components/studio/workflow-io";
 import { pinAcceptsEntry, type ParamEntry } from "~/lib/workflow/workflow-param-mapping";
-import type { WiringKind } from "~/lib/workflow/workflow-param-diff";
 import {
   LIB_NODE_HOST,
   LIB_NODE_OUTPUTS,
@@ -20,7 +19,7 @@ import {
   SELECTED_STROKE,
   libraryEdgeId,
 } from "./workflow-library-wire-graph";
-import type { ParamCardWire } from "./workflow-library-param-cards";
+import type { ParamCardWire, WiringKind } from "./workflow-library-param-cards";
 
 /** 库内一次连接的形状（闸门只看这四个字段）。
  *

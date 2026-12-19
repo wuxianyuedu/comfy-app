@@ -84,13 +84,13 @@ type WatchGlobal = {
 };
 
 declare global {
-  var __comfyStateWatch_v1: WatchGlobal | undefined;
+  var comfyStateWatchV1: WatchGlobal | undefined;
 }
 
 /* HMR 单例：与 `lifecycle` / `status` / `liveness-signal` 同款 —— 模块重载后
  * 纪元与在挂的订阅者必须还在，否则一次热编译就让客户端「已见 seq」与服务端
  * 对不上（表现为变化每次都重放一遍，或者干脆不再推）。 */
-const st: WatchGlobal = (globalThis.__comfyStateWatch_v1 ??= {});
+const st: WatchGlobal = (globalThis.comfyStateWatchV1 ??= {});
 
 /**
  * 记一次变化并通知所有订阅者。

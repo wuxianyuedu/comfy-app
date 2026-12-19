@@ -18,7 +18,7 @@ vi.mock("~/lib/core/logger", () => ({
 
 /* 磁盘当前内容对比（#6314）走只读的 reimportFromSource；这里只覆盖它，其余导出原样转给真实模块。 */
 const reimportMock = vi.hoisted(() => vi.fn());
-vi.mock("~/lib/comfyui/importSource", async (importOriginal) => {
+vi.mock("~/lib/comfyui/import-source", async (importOriginal) => {
   const mod = await importOriginal<typeof ImportSourceModule>();
   return { ...mod, reimportFromSource: reimportMock };
 });
@@ -27,7 +27,7 @@ import { createCallerFactory } from "~/server/api/trpc";
 import { workflowRouter } from "~/server/api/routers/workflow";
 import { workflowTemplate } from "~/server/db/schema";
 import { DISK_CURRENT_TARGET_ID } from "~/lib/workflow/workflow-list-types";
-import type * as ImportSourceModule from "~/lib/comfyui/importSource";
+import type * as ImportSourceModule from "~/lib/comfyui/import-source";
 import { getTestDb, seedUser, type TestDb } from "../../../../tests/helpers/test-db";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 
@@ -91,8 +91,8 @@ beforeEach(async () => {
 describe("workflow.diff 同名变体", () => {
   it("返回全部同名其他版本（不含自己、也不含同来源的磁盘副本），磁盘行默认对官方版", async () => {
     const result = await caller().diff({ id: "wf-disk" });
-    expect(result.variants?.map((v) => v.id).sort()).toEqual(["wf-cloud", "wf-official"]);
-    expect(result.variants?.map((v) => v.source).sort()).toEqual(["cloud", "official"]);
+    expect(result.variants.map((v) => v.id).sort()).toEqual(["wf-cloud", "wf-official"]);
+    expect(result.variants.map((v) => v.source).sort()).toEqual(["cloud", "official"]);
     expect(result.target?.id).toBe("wf-official");
     expect(result.target?.source).toBe("official");
     expect(result.diff).not.toBeNull();
@@ -160,6 +160,89 @@ describe("workflow.diff 同名变体", () => {
     expect(result.variants).toEqual([]);
     expect(result.target).toBeNull();
     expect(result.diff).toBeNull();
+    expect(result.metaDiff).toBeNull();
+  });
+
+  it("两条库行的应用侧元数据一起返回（连线 / 模式 / 参数整行配置）", async () => {
+    await tdb.insert(workflowTemplate).values([
+      {
+        defaultMode: "T2I",
+        id: "wf-meta-official",
+        modes: '["T2I"]',
+        name: "元数据同名",
+        origin: "official",
+        paramMap: { source: { "mode:T2I": { prompt: "6.text" } } },
+        rawJson: RAW_OFFICIAL,
+        hasRaw: true,
+        sourcePath: null,
+        taskType: "T2I",
+        userId: "user-a",
+        workflowIO: {
+          prompt: {
+            defaultValue: "旧描述",
+            direction: "input",
+            kind: "param",
+            label: "提示词",
+            name: "text",
+            nodeId: "6",
+            required: false,
+          },
+        },
+      },
+      {
+        defaultMode: "I2I",
+        id: "wf-meta-cloud",
+        modes: '["T2I","I2I"]',
+        name: "元数据同名",
+        origin: "cloud",
+        paramMap: { source: { "mode:T2I": { prompt: "7.text" } } },
+        rawJson: RAW_CLOUD,
+        hasRaw: true,
+        sourcePath: null,
+        taskType: "T2I",
+        userId: "user-a",
+        workflowIO: {
+          prompt: {
+            defaultValue: "新描述",
+            direction: "input",
+            kind: "param",
+            label: "提示词",
+            name: "text",
+            nodeId: "6",
+            required: true,
+          },
+        },
+      },
+    ]);
+    const result = await caller().diff({ id: "wf-meta-official", targetId: "wf-meta-cloud" });
+    expect(result.metaDiff?.wiring).toEqual([
+      {
+        after: "7.text",
+        before: "6.text",
+        kind: "changed",
+        mode: "T2I",
+        namespace: "source",
+        slot: "prompt",
+      },
+    ]);
+    expect(result.metaDiff?.modes).toEqual({
+      added: ["I2I"],
+      defaultAfter: "I2I",
+      defaultBefore: "T2I",
+      removed: [],
+      reordered: false,
+    });
+    expect(result.metaDiff?.io).toEqual([
+      {
+        fields: [
+          { after: "新描述", before: "旧描述", field: "defaultValue" },
+          { after: true, before: false, field: "required" },
+        ],
+        ioKey: "prompt",
+        kind: "changed",
+        title: "提示词",
+      },
+    ]);
   });
 
   it("不存在的目标 id → NOT_FOUND", async () => {
@@ -191,6 +274,8 @@ describe("workflow.diff 磁盘当前内容对比（#6314）", () => {
     expect(result.diskNote).toBeNull();
     /* 库里快照 RAW_DISK = [n1,n2] vs 磁盘 [n1,n2,n9] → 新增 n9。 */
     expect(result.diff?.added.map((n) => n.id)).toEqual(["n9"]);
+    /* 磁盘文件不带作者元数据（连线 / 模式 / 参数配置在库里）→ 该目标不参与元数据对比。 */
+    expect(result.metaDiff).toBeNull();
     expect(reimportMock).toHaveBeenCalledTimes(1);
   });
 

@@ -10,7 +10,9 @@
  * ===========================================================================
  *
  * 终态收口：把一次执行的结束（成功下载 / 失败落库）收到一处。
- *   - {@link complete}         完成入口：抢终态 → `completeInner` → 兜底失败
+ *   - `complete`               完成入口：抢终态 → `completeInner` → 兜底失败
+ *                              （住在主件 `executor-finalize.ts`，本文件不 import 它，
+ *                              故这里不给链接——`{@link}` 只在本文件作用域内解得到）
  *   - `completeInner`          拉 history、收集产物、下载落盘、双写 DB、
  *                              写 manifest / workflow.json 快照
  *   - {@link fail}             对外失败入口（先抢终态再收口）

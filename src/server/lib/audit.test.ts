@@ -6,7 +6,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 
 /** db 桩的全局开关：环境声明让 globalThis 上的键有类型，不再逐处强转。 */
 declare global {
-  var __REJECT_INSERT__: boolean | undefined;
+  var testRejectInsert: boolean | undefined;
 }
 
 const { loggerErrorMock } = vi.hoisted(() => ({
@@ -18,7 +18,7 @@ vi.mock("~/server/db", () => ({
   db: {
     insert: vi.fn(() => ({
       values: () => {
-        const rejectNow = globalThis.__REJECT_INSERT__;
+        const rejectNow = globalThis.testRejectInsert;
         return rejectNow === true ? Promise.reject(new Error("db down")) : Promise.resolve();
       },
     })),
@@ -43,7 +43,7 @@ function ctx() {
 }
 
 beforeEach(() => {
-  globalThis.__REJECT_INSERT__ = false;
+  globalThis.testRejectInsert = false;
   loggerErrorMock.mockClear();
 });
 
@@ -54,7 +54,7 @@ describe("audit 审计日志契约", () => {
   });
 
   it("失败路径：db 写入失败仍 logger.error('audit_write_failed')——关键路径不静默", async () => {
-    globalThis.__REJECT_INSERT__ = true;
+    globalThis.testRejectInsert = true;
     // audit 内部 catch 住错误，不向调用方抛（不阻塞主流程）
     await expect(audit("role_changed", ctx(), { role: "admin" })).resolves.toBeUndefined();
     expect(loggerErrorMock).toHaveBeenCalled();

@@ -125,12 +125,14 @@ export function parseHeadings(text) {
  */
 export function sectionRange(headings, index, totalLines) {
   const h = headings[index];
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   if (h === undefined) {
     return { start: 1, end: 0, limit: 0 };
   }
   let end = totalLines;
   for (let j = index + 1; j < headings.length; j++) {
     const next = headings[j];
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     if (next !== undefined && next.level <= h.level) {
       end = next.line - 1;
       break;
@@ -150,6 +152,7 @@ export function sectionRange(headings, index, totalLines) {
  * @returns {{ok: true, src: string, rendered: boolean} | {ok: false, reason: string, candidates?: string[]}}
  */
 export function resolveDoc(name) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const raw = String(name ?? "")
     .trim()
     .replaceAll("\\", "/")

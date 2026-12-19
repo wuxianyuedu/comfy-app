@@ -318,7 +318,7 @@
       （`LOCAL_WORKFLOWS_PATH` / ComfyUI `workflows`）下的文件，闸在 `importFromLocalPath`
       **之前**（用例断言它没被调用）。判据：`src/server/api/routers/workflow.test.ts`
       「根目录之外的路径在导入闸上被拦下，且不碰磁盘导入」。
-      证据：`src/server/api/routers/workflow.ts`（`create` 段）、`src/lib/comfyui/localWorkflows.ts`。
+      证据：`src/server/api/routers/workflow.ts`（`create` 段）、`src/lib/comfyui/local-workflows.ts`。
 - [x] **A8 `task.delete` 缺路径包含校验（已修，并查出两处真缺陷）**：
       这条与 `openFolder` 白名单「不自洽」的根因是**同一个布局被三处各拼一遍**，而三处已经分叉：1. `task.delete` 只拼 `public/generated/<taskId>`，可 `executor-finalize` 对**项目任务**落的是
       `projects/<projectId>/<taskId>` —— 在画布里删任务永远删不到产物目录，磁盘单调增长；2. 同函数里逐张 `unlink` 时把 `TaskImage.localPath`（`/api/generated/...`）解析成

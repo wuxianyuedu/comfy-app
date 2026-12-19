@@ -100,6 +100,7 @@ export function parseArgs(argv) {
  */
 export function scriptOf(argv) {
   for (const raw of argv) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const token = String(raw ?? "").replaceAll("\\", "/");
     /* #3930 起脚本可以带域子目录（`scripts/ship/ship.mjs`）：捕获段允许 `/`。 */
     const m = /(?:^|\/)scripts\/(?<script>[A-Za-z0-9._/-]+\.(?:mjs|cjs))$/.exec(token);
@@ -199,7 +200,9 @@ export function affectedTests(changed, deps = {}) {
       stdio: ["pipe", "pipe", "pipe"],
     },
   );
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const stdout = String(res.stdout ?? "");
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const stderr = String(res.stderr ?? "");
   if (res.status !== 0 || stdout.trim() === "") {
     return {
@@ -344,14 +347,14 @@ function testsSection(changed) {
     `  · 模式 ${mode}${mode === "all" ? "（放弃收窄：固定清单全跑 + 本次变更命中，不是全量）" : "（增量面）"}` +
       ` · 共 ${tests.length} 份（固定清单 ${tests.length - extra} + 受影响 ${extra}）`,
   ];
-  if (typeof reasons.__note === "string") {
-    lines.push(`  · 说明：${reasons.__note}`);
+  if (typeof reasons.note === "string") {
+    lines.push(`  · 说明：${reasons.note}`);
   }
-  if (typeof reasons.__faceSkipped === "string") {
-    lines.push(`  · 固定清单按输入面跳过：${reasons.__faceSkipped.split(" ").join(" / ")}`);
+  if (typeof reasons.faceSkipped === "string") {
+    lines.push(`  · 固定清单按输入面跳过：${reasons.faceSkipped.split(" ").join(" / ")}`);
   }
-  if (typeof reasons.__skipped === "string") {
-    lines.push(`  · 已知基线红剔除：${reasons.__skipped.split(" ").join(" / ")}`);
+  if (typeof reasons.skipped === "string") {
+    lines.push(`  · 已知基线红剔除：${reasons.skipped.split(" ").join(" / ")}`);
   }
   lines.push(`  · 名单：${tests.join(" ")}`);
   return { lines, ok: true };
@@ -498,6 +501,7 @@ export function main(argv = process.argv.slice(2)) {
   return gates.ok && tests.ok ? 0 : 2;
 }
 
+// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
   process.exit(main());
 }

@@ -479,6 +479,7 @@ export function gateSkip(gate, why, options = {}) {
 export function gateFail(gate, items, options = {}) {
   /* 没有证据就不打判决：反过来就是屏幕上出现一条「命中 0 条」的红，读的人第一动作
    * 是去找那 0 条在哪。调用点该做的是「先判，再打」。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   if ((items ?? []).filter((x) => String(x ?? "").trim()).length === 0) {
     return "ok";
   }

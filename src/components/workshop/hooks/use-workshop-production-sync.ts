@@ -171,6 +171,7 @@ export function useWorkshopProductionSync(
           setServerChanged(true);
           /* 取回服务端那份算可读差异，避免「采纳/忽略」变成盲选（#5530）。 */
           const activeId = activeProjectRef.current;
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
           if (activeId !== null && activeId !== "") {
             void fetchServerDraft(activeId).then((serverDraft) => {
               const summary = describeDraftDifference(latestDraftRef.current, serverDraft);

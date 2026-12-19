@@ -149,7 +149,7 @@ function levelButton(label: string): HTMLElement {
   const button = screen
     .getAllByRole("button")
     .find(
-      (item) => item.hasAttribute("aria-pressed") && item.textContent?.startsWith(label) === true,
+      (item) => item.hasAttribute("aria-pressed") && item.textContent.startsWith(label) === true,
     );
   if (!button) {
     throw new Error(`找不到级别按钮「${label}」`);
@@ -186,6 +186,7 @@ describe("LogPanel 日志面板", () => {
     seed(20);
     render(<LogPanel />);
     const stamps = [...document.querySelectorAll<HTMLElement>("time")].map(
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       (el) => el.textContent ?? "",
     );
     expect(stamps).not.toHaveLength(0);
@@ -272,6 +273,7 @@ describe("LogPanel 日志面板", () => {
     /* 收缩面板本来就窄：这里报一遍每个来源多少条，只是把宽度再挤掉一块，
      * 而左侧级别按钮上已经写着同样的数字（用户反馈第 4 条）。 */
     const trigger = screen.getByRole("combobox", { name: "按来源筛选" });
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const label = trigger.textContent?.replaceAll(/[\s\u25b2\u25bc\u200b]/g, "") ?? "";
     /* 扳机上只有这一项的名字——「（按条去重）」是它的一部分，不是数字：
      * 来源下拉的候选里有六个「各数各的那一份」的分项，而「全部来源」是**日志
@@ -328,6 +330,7 @@ describe("LogPanel 日志面板", () => {
     render(<LogPanel />);
 
     /* 该分类出现在下拉选项里（带它自己的计数），而不是只在「全部来源」下能看见。 */
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const optionTexts = () => screen.queryAllByRole("option").map((o) => o.textContent ?? "");
     expect(useLogStore.getState().countsByOrigin.console.all).toBe(1);
 
@@ -360,6 +363,7 @@ describe("LogPanel 日志面板", () => {
      * 空串兜底会把「没等到」伪装成「内容不符」。先显式等 option 出现。 */
     await expect.poll(() => screen.getAllByRole("option").length).toBeGreaterThan(0);
     const optionOf = (label: string) =>
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       screen.queryAllByRole("option").find((option) => (option.textContent ?? "").startsWith(label))
         ?.textContent ?? "";
 

@@ -124,6 +124,7 @@ export function ContractFormPreview({ draft }: { draft: ModeContract }) {
               {entry.config?.help && <p className="text-ink-faint text-2xs">{entry.config.help}</p>}
               {entry.control === "number" &&
                 entry.config?.min !== undefined &&
+                // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
                 entry.config?.max !== undefined && (
                   <p className="text-ink-soft text-2xs">
                     范围 {entry.config.min}–{entry.config.max}

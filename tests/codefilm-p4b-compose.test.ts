@@ -3,7 +3,7 @@
  *  执行器用假 ffmpeg 与假探针：不真编码，只验「交给 ffmpeg 的是什么」与
  *  「挑的是哪一版 / 时长不符是否拒绝」。
  */
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -232,6 +232,67 @@ describe("codefilm / compose 执行器", () => {
         probeDuration: () => Promise.resolve(2),
         root: () => mkdtempSync(path.join(os.tmpdir(), "codefilm-compose-")),
         run: () => Promise.resolve({ code: 1, stderr: "concat: invalid data" }),
+      }),
+    ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
+    expect((await codeFilmRepository.findById(film.id))?.finalVideo).toBeNull();
+  });
+  it.for(["dusk", "night"] as const)(
+    "配乐：musicRef=%s 按成片时长生成 WAV 并二次 mux（aac）",
+    async (preset) => {
+      const raw = twoShotBlenderContractRaw();
+      raw.render = { ...raw.render, musicRef: preset };
+      const film = await codeFilmRepository.createForUser(USER, {
+        contract: codeFilmContractSchema.parse(raw),
+        title: `配乐-${preset}`,
+      });
+      await doneRender(film.id, "s1");
+      await doneRender(film.id, "s2");
+      const calls: Array<Array<string>> = [];
+      const scores: Array<{ preset: string; seconds: number; wav: string }> = [];
+      const result = await composeCodeFilm(film, {
+        probeDuration: () => Promise.resolve(2),
+        root: () => mkdtempSync(path.join(os.tmpdir(), "codefilm-compose-")),
+        run: (args) => {
+          calls.push(args);
+          if (args.includes("aac")) {
+            writeFileSync(args.at(-1) ?? "", "muxed");
+          }
+          return Promise.resolve({ code: 0, stderr: "" });
+        },
+        score: (seconds, presetArg, wav) => {
+          scores.push({ preset: presetArg, seconds, wav });
+          return Promise.resolve({ code: 0, stderr: "" });
+        },
+      });
+      expect(scores).toHaveLength(1);
+      expect(scores[0]?.preset).toBe(preset);
+      expect(scores[0]?.seconds).toBe(2);
+      expect(scores[0]?.wav).toContain("score.wav");
+      expect(calls).toHaveLength(2);
+      const muxArgs = calls[1] ?? [];
+      expect(muxArgs.join(" ")).toContain("score.wav");
+      expect(muxArgs).toContain("-c:a");
+      expect(muxArgs).toContain("aac");
+      expect(result.durationSec).toBe(2);
+      expect((await codeFilmRepository.findById(film.id))?.finalVideo).toBe(result.outputUrl);
+    },
+  );
+
+  it("配乐生成失败：拒绝交付且不回写成片", async () => {
+    const raw = twoShotBlenderContractRaw();
+    raw.render = { ...raw.render, musicRef: "dusk" };
+    const film = await codeFilmRepository.createForUser(USER, {
+      contract: codeFilmContractSchema.parse(raw),
+      title: "配乐失败",
+    });
+    await doneRender(film.id, "s1");
+    await doneRender(film.id, "s2");
+    await expect(
+      composeCodeFilm(film, {
+        probeDuration: () => Promise.resolve(2),
+        root: () => mkdtempSync(path.join(os.tmpdir(), "codefilm-compose-")),
+        run: () => Promise.resolve({ code: 0, stderr: "" }),
+        score: () => Promise.resolve({ code: 2, stderr: "no blender" }),
       }),
     ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
     expect((await codeFilmRepository.findById(film.id))?.finalVideo).toBeNull();

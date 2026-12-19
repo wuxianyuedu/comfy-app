@@ -12,6 +12,7 @@
 
 import { getSizePresetTable } from "~/lib/media/size-preset-store";
 import { isSeedMode, toComfySeedMode, type SeedMode } from "~/lib/workflow/seed-mode";
+import { resolveEntrySeedMode } from "~/lib/workflow/workflow-io-types";
 import { modeUsesFirstFrame, modeUsesLastFrame } from "~/lib/workflow/workflow-exposed-params";
 import { upperToken } from "~/lib/upper-token";
 import { vanillaApi } from "~/trpc/vanilla";
@@ -172,7 +173,8 @@ export async function buildLibraryWorkflowInput(
   }
   /* seed「控件后行为」四态 → `control_after_generate`（ISSUE #6514）。工坊 / 测试模型
    * 这条本地通道此前只下发 seed 值、从不下发 control_after_generate。现在按两级口径补上：
-   *   ① 工作流 IO 里作者给这一 seed 口自己配了 seedMode → 以作者为准；
+   *   ① 工作流 IO 里作者给这一 seed 口自己配了 seedMode、或原图自带
+   *      control_after_generate（defaultSeedMode）→ 以工作流为准；
    *   ② 否则取该模式**生效契约**的 seedMode（契约级默认，默认 random）。
    * 只有当 seed 口确实连到了某个节点（`resolved.seed` → io 里的 nodeId）时才下发，
    * 且值合法才发；读不到契约 / 没连 seed 口 / 四态非法 → 不发（沿用工作流图内自带的
@@ -182,9 +184,8 @@ export async function buildLibraryWorkflowInput(
   const seedEntry = typeof seedIoKey === "string" && seedIoKey !== "" ? io[seedIoKey] : undefined;
   const seedNodeId = seedEntry === undefined ? undefined : seedEntry.nodeId;
   if (seedEntry !== undefined && typeof seedNodeId === "string" && seedNodeId !== "") {
-    const ownSeedMode: SeedMode | undefined = isSeedMode(seedEntry.seedMode)
-      ? seedEntry.seedMode
-      : undefined;
+    const entrySeedMode = resolveEntrySeedMode(seedEntry, mode);
+    const ownSeedMode: SeedMode | undefined = isSeedMode(entrySeedMode) ? entrySeedMode : undefined;
     const contractSeedMode = ownSeedMode ?? (await loadEffectiveContract(mode))?.seedMode;
     if (isSeedMode(contractSeedMode)) {
       finalInputs = [

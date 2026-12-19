@@ -22,7 +22,8 @@ import {
   manualOutputSource,
   resolveOutputSource,
 } from "~/lib/workflow/workflow-output-binding";
-import type { WiringKind } from "~/lib/workflow/workflow-param-diff";
+/** 连线差异档（画布染色 / 卡片头徽标共用）。`same` / `none` 不算差异，不挂徽标、不染色。 */
+export type WiringKind = "added" | "changed" | "none" | "removed" | "same";
 
 export type LibraryParamCards = {
   /** 对比态叠加：对外参数（entryId）→ 与对比目标的连线差异档。缺省 = 非对比态，

@@ -33,7 +33,7 @@ export function getPaths(): Array<string> {
  * 主路径：ComfyUI 安装根下的 `workflows` 目录（自动推导）；
  * `.env` 的 LOCAL_WORKFLOWS_PATH 作为补充覆盖项保留。
  * 服务端**绝不**往这些目录写东西；它只是一个只读扫描器
- *（见 localWorkflows.ts）。 */
+ *（见 local-workflows.ts）。 */
 export function getLocalWorkflowPaths(): Array<string> {
   const derived = deriveComfyuiWorkflowsDir(getSettingsSync().comfyuiPath);
   const extra = (readEnvVar("LOCAL_WORKFLOWS_PATH") ?? "")

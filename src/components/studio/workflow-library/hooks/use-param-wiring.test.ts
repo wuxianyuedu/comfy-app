@@ -7,7 +7,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { applyOutputBindingEdit, manualOutputSource } from "~/lib/workflow/workflow-output-binding";
-import { useParamWiring } from "./use-param-wiring";
+import { type ParamWiringController, useParamWiring } from "./use-param-wiring";
 
 describe("useParamWiring — commitParamMap 的本地 overlay（右列输出落点）", () => {
   it("提交后 effectiveParamMap 立即含 output 改动（不等落库回调）", () => {
@@ -66,11 +66,12 @@ describe("useParamWiring — 服务端事实源刷新后 overlay 重对齐（#44
     const initial: Record<string, unknown> = {
       source: { "mode:T2I": { prompt: "1::widget::prompt" } },
     };
-    const { result, rerender } = renderHook(
-      ({ paramMap }: { paramMap: Record<string, unknown> }) =>
-        useParamWiring({ paramMap, mode: "T2I", onPatchParamMap: onPatch }),
-      { initialProps: { paramMap: initial } },
-    );
+    const { result, rerender } = renderHook<
+      ParamWiringController,
+      { paramMap: Record<string, unknown> }
+    >(({ paramMap }) => useParamWiring({ paramMap, mode: "T2I", onPatchParamMap: onPatch }), {
+      initialProps: { paramMap: initial },
+    });
 
     /* 作者显式断开 prompt（本地 overlay 立即可见 + 落库）。 */
     act(() => {
@@ -93,11 +94,12 @@ describe("useParamWiring — 服务端事实源刷新后 overlay 重对齐（#44
     const initial: Record<string, unknown> = {
       source: { "mode:T2I": { prompt: "1::widget::prompt" } },
     };
-    const { result, rerender } = renderHook(
-      ({ paramMap }: { paramMap: Record<string, unknown> }) =>
-        useParamWiring({ paramMap, mode: "T2I", onPatchParamMap: onPatch }),
-      { initialProps: { paramMap: initial } },
-    );
+    const { result, rerender } = renderHook<
+      ParamWiringController,
+      { paramMap: Record<string, unknown> }
+    >(({ paramMap }) => useParamWiring({ paramMap, mode: "T2I", onPatchParamMap: onPatch }), {
+      initialProps: { paramMap: initial },
+    });
     act(() => {
       result.current.disconnect("prompt");
     });
@@ -106,6 +108,137 @@ describe("useParamWiring — 服务端事实源刷新后 overlay 重对齐（#44
       source: { "mode:T2I": { prompt: "1::widget::prompt" } },
     };
     rerender({ paramMap: sameContent });
+    expect(result.current.isManual("prompt")).toBe(true);
+  });
+});
+
+/* 重对齐改成**逐键**判三种情形之后新增的判据。旧实现整表一清，下面前两条都过不了：
+ *  ① 服务端已等于送出值 → 摘掉；② 服务端仍等于编辑前的值 → 留着；
+ *  ③ 服务端给了第三个值 → 以服务端为准。 */
+describe("useParamWiring — 逐键重对齐（回声不吞改动、外部改动不被复活）", () => {
+  it("② 编辑还没落库时重拉带回别的变化：这条线不被回声冲掉", () => {
+    const { result, rerender } = renderHook<
+      ParamWiringController,
+      { paramMap: Record<string, unknown> }
+    >(({ paramMap }) => useParamWiring({ paramMap, mode: "T2I", onPatchParamMap: vi.fn() }), {
+      initialProps: { paramMap: { positiveNode: {}, source: { "mode:T2I": {} } } },
+    });
+    act(() => {
+      result.current.connect("prompt", "1::widget::prompt");
+    });
+    /* 一次重拉：这条线服务端还没写上（PATCH 尚未落库 / 读到了旧行），但表里别处变了
+     * ⇒ 内容快照判得出「服务端动过」。旧实现整表一清，这条线当场被冲掉。 */
+    rerender({ paramMap: { positiveNode: { touched: true }, source: { "mode:T2I": {} } } });
+    expect(result.current.isManual("prompt")).toBe(true);
+    expect(result.current.effectiveParamMap.source).toEqual({
+      "mode:T2I": { prompt: "1::widget::prompt" },
+    });
+  });
+
+  it("② 两笔编辑夹一次只含第一笔的重拉：第二笔不被冲掉", () => {
+    const patches: Array<Record<string, unknown>> = [];
+    const onPatch = vi.fn((next: Record<string, unknown>) => {
+      patches.push(next);
+    });
+    const { result, rerender } = renderHook<
+      ParamWiringController,
+      { paramMap: Record<string, unknown> }
+    >(({ paramMap }) => useParamWiring({ paramMap, mode: "T2I", onPatchParamMap: onPatch }), {
+      initialProps: { paramMap: { source: { "mode:T2I": {} } } },
+    });
+    act(() => {
+      result.current.connect("prompt", "1::widget::prompt");
+    });
+    const afterFirst = patches[0] ?? {};
+    /* 第一笔落库回声：该键按 ① 摘掉，此后以服务端事实为准。 */
+    rerender({ paramMap: afterFirst });
+    act(() => {
+      result.current.connect("seed", "2::widget::seed");
+    });
+    /* 第二笔还没落库，这次重拉却带回别处的变化 ⇒ 内容动过。旧实现整表一清，
+     * 第二笔当场回退；新判据逐键看「服务端仍等于我编辑前那一份」⇒ 留着。 */
+    rerender({ paramMap: { positiveNode: { touched: true }, source: afterFirst.source } });
+    expect(result.current.isManual("seed")).toBe(true);
+    expect(result.current.effectiveParamMap.source).toEqual({
+      "mode:T2I": { prompt: "1::widget::prompt", seed: "2::widget::seed" },
+    });
+  });
+
+  it("① 落库确认之后服务端被别处改回去：不拿旧叠加把它复活", () => {
+    const onPatch = vi.fn();
+    const { result, rerender } = renderHook<
+      ParamWiringController,
+      { paramMap: Record<string, unknown> }
+    >(({ paramMap }) => useParamWiring({ paramMap, mode: "T2I", onPatchParamMap: onPatch }), {
+      initialProps: { paramMap: { source: { "mode:T2I": { prompt: "1::widget::a" } } } },
+    });
+    act(() => {
+      result.current.connect("prompt", "2::widget::b");
+    });
+    /* 我们的那一份已落库 ⇒ 这条待落库记录应当摘掉（等价回读）。 */
+    rerender({ paramMap: { source: { "mode:T2I": { prompt: "2::widget::b" } } } });
+    /* 别处（另一个页签 / 同步重映射）把它改回旧值：已确认的编辑不该压过新事实。 */
+    rerender({ paramMap: { source: { "mode:T2I": { prompt: "1::widget::a" } } } });
+    expect(JSON.stringify(result.current.effectiveParamMap)).toContain("1::widget::a");
+    expect(JSON.stringify(result.current.effectiveParamMap)).not.toContain("2::widget::b");
+  });
+
+  it("恢复默认当场生效：线立刻从生效表里消失（不等 PATCH + 重拉）", () => {
+    /* 旧实现把整份 overlay 与基表做 `{...基, ...覆盖}` 合并，**删掉的键被基表复活**，
+     * 于是「恢复默认」点了没反应、`isManual` 仍是改过；落库失败时永远不生效。 */
+    const onPatch = vi.fn();
+    const { result } = renderHook(() =>
+      useParamWiring({
+        paramMap: { source: { "mode:T2I": { prompt: "1::widget::prompt" } } },
+        mode: "T2I",
+        onPatchParamMap: onPatch,
+      }),
+    );
+    act(() => {
+      result.current.resetToAuto("prompt");
+    });
+    expect(result.current.isManual("prompt")).toBe(false);
+    expect(result.current.effectiveParamMap).toEqual({ source: { "mode:T2I": {} } });
+    expect(onPatch).toHaveBeenCalledTimes(1);
+  });
+
+  it("批量恢复默认同样当场生效，且只落一次库", () => {
+    const onPatch = vi.fn();
+    const { result } = renderHook(() =>
+      useParamWiring({
+        paramMap: {
+          source: {
+            "mode:T2I": {
+              height: "1::w::h",
+              prompt: "1::w::p",
+              width: "1::w::w",
+            },
+          },
+        },
+        mode: "T2I",
+        onPatchParamMap: onPatch,
+      }),
+    );
+    act(() => {
+      result.current.resetMany(["prompt", "width", "height"]);
+    });
+    expect(result.current.effectiveParamMap).toEqual({ source: { "mode:T2I": {} } });
+    expect(onPatch).toHaveBeenCalledTimes(1);
+  });
+
+  it("本地编辑不碰其它命名空间（正向节点等原样保留）", () => {
+    const onPatch = vi.fn();
+    const { result } = renderHook(() =>
+      useParamWiring({
+        paramMap: { positiveNode: { keep: true }, source: { "mode:T2I": {} } },
+        mode: "T2I",
+        onPatchParamMap: onPatch,
+      }),
+    );
+    act(() => {
+      result.current.connect("prompt", "1::widget::prompt");
+    });
+    expect(result.current.effectiveParamMap.positiveNode).toEqual({ keep: true });
     expect(result.current.isManual("prompt")).toBe(true);
   });
 });

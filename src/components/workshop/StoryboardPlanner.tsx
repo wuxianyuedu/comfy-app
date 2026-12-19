@@ -7,7 +7,7 @@ import { EmptyState } from "~/components/ui/empty-state";
 import { Button } from "~/components/ui/button";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { ExtractToolbar } from "~/components/workshop/ExtractToolbar";
-import { useStoryboardPlanner, type Props } from "./useStoryboardPlanner";
+import { useStoryboardPlanner, type Props } from "./use-storyboard-planner";
 import { ShotListRow, ShotRow } from "./StoryboardPlanner.parts";
 import { ShotReviewPanel } from "./ShotReviewPanel";
 import { useShotReview } from "./hooks/use-shot-review";
@@ -61,6 +61,7 @@ export function StoryboardPlanner(props: Props) {
   /* 「AI 智能拆镜」禁用原因的唯一点（#5951）：未接模型 / 无场景都收进
    * 按钮的 Hint，不再单独占一条横贯提示。 */
   const splitHint =
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     config === null || config === undefined
       ? "未配置 LLM：先到右上角「LLM 设置」接入模型；也可用「从剧本导入」。"
       : scenes.length === 0

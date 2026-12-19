@@ -1603,7 +1603,7 @@
 | --: | ------------- | --- | ------------------------------------------------ |
 |  70 | always-truthy |     | `images: list && list.length > 1 ? list : null,` |
 
-### src/components/studio/project-canvas/stepLogCache.ts
+### src/components/studio/project-canvas/step-log-cache.ts
 
 |  行 | 类别      | 格  | 代码 / 理由                                               |
 | --: | --------- | --- | --------------------------------------------------------- |

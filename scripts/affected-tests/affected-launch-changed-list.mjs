@@ -127,6 +127,7 @@ export function collectList() {
   const changed = changedFromEnv();
   const res = spawnAffected([], changed);
   if (res.status !== 0) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     process.stderr.write(res.stderr ?? "");
     throw new Error(
       describeListFailure({
@@ -137,6 +138,7 @@ export function collectList() {
     );
   }
   // 清单脚本自己的说明走 stderr，stdout 只有那一行路径；按空白切最稳。
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return String(res.stdout ?? "")
     .split(/\s+/)
     .filter(Boolean);

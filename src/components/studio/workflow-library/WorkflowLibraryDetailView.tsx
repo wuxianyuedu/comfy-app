@@ -98,6 +98,7 @@ export function WorkflowLibraryDetailView({
     if (workflow === null) {
       return;
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const mode = activeMode ?? workflow.defaultMode ?? workflow.taskType ?? "";
     requestModelTestOpen(workflow.id, mode);
   }, [workflow, activeMode]);
@@ -243,12 +244,12 @@ export function WorkflowLibraryDetailView({
         value={activeTab}
       >
         <TabsList
-          className="border-border-subtle h-auto w-full justify-start gap-1 rounded-none border-b px-4"
+          className="border-border-subtle line-tab-list w-full justify-start gap-1 rounded-none border-b px-4"
           variant="line"
         >
           {visibleTabs.map((tab) => (
             <TabsTrigger
-              className="detail-tab-trigger h-auto flex-none rounded-none px-3 py-2.5 text-xs font-medium"
+              className="detail-tab-trigger line-tab-trigger-on-rule flex-none rounded-none px-3 py-2.5 text-xs font-medium"
               key={tab.key}
               value={tab.key}
             >
@@ -357,10 +358,16 @@ export function WorkflowLibraryDetailView({
               error={diff.error}
               fileDiff={diff.diff?.fileDiff}
               loading={diff.loading}
+              metaDiff={diff.diff?.metaDiff}
               onTargetChange={diff.setTargetId}
-              paramConfig={diff.diff?.paramConfig}
-              selfId={workflow.id}
-              selfName={workflow.name}
+              selfMeta={{
+                defaultMode: metaEditor.defaultMode,
+                id: workflow.id,
+                io: workflowIO,
+                modes: metaEditor.modes,
+                name: workflow.name,
+                paramMap,
+              }}
               stale={diff.stale}
               target={diff.diff?.target}
               variants={diff.variants}

@@ -8660,6 +8660,7 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
   /** 一份合法的空 tar（只需造一次：`tar -c -T /dev/null` 常量输出）。 */
   let emptyTarCache: Buffer | null = null;
   function EMPTY_TAR(): Buffer {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     emptyTarCache ??= spawnSync("tar", ["-c", "-T", "/dev/null"]).stdout ?? Buffer.alloc(0);
     return emptyTarCache;
   }
@@ -9015,6 +9016,7 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
               stdout: "",
               stderr: "",
               error: null,
+              // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
               stdoutBytes: emptyTar.stdout ?? Buffer.alloc(0),
             }
           : fakeRun.run(cmd, args);

@@ -150,10 +150,10 @@ export type ReaperGlobal = {
 };
 
 declare global {
-  var __comfyReaper_v2: ReaperGlobal | undefined;
+  var comfyReaperV2: ReaperGlobal | undefined;
 }
 
-export const reaperState: ReaperGlobal = (globalThis.__comfyReaper_v2 ??= {
+export const reaperState: ReaperGlobal = (globalThis.comfyReaperV2 ??= {
   handle: null,
   reaping: new Set(),
   noPromptSeen: new Set(),

@@ -51,9 +51,13 @@ export async function execImages(
   projectId: string,
   run: ProductionRun,
   row: Production,
-  io: { shotIds: Array<string>; view: ProductionRunView },
+  io: {
+    onProgress?: (done: number, total: number) => Promise<void>;
+    shotIds: Array<string>;
+    view: ProductionRunView;
+  },
 ): Promise<ImageExecResult> {
-  const { view, shotIds } = io;
+  const { view, shotIds, onProgress } = io;
   if (!run.imageWorkflowId) {
     return {
       ok: false,
@@ -87,6 +91,7 @@ export async function execImages(
     string,
     { imageUrl?: string; previewUrl?: string; status: "done" | "failed" }
   >();
+  let doneSoFar = 0;
   for (const shot of shots) {
     if (!want.has(shot.id)) {
       continue;
@@ -115,9 +120,11 @@ export async function execImages(
     const shotImages = shot.referenceImages ?? [];
     const roles = normalizeReferenceRoles(shot.referenceRoles, shotImages.length);
     const references = orderedReferences({
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       performance: performanceRefsOf(row.characters, shot.characterIds ?? []),
       shotImages,
       shotRoles: roles,
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       threeViews: threeViewRefsOf(row.characters, shot.characterIds ?? []),
     });
     const annotation = referenceRoleAnnotation(
@@ -141,6 +148,11 @@ export async function execImages(
     } catch {
       // 单镜失败：记为 failed，不阻断其它镜；已处理 rev 仍写，避免无限重试同一坏镜。
       produced.set(shot.id, { status: "failed" });
+    }
+    doneSoFar += 1;
+    if (onProgress) {
+      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：进度回写要按镜次序上报
+      await onProgress(doneSoFar, want.size);
     }
   }
   await withProductionContentLock(projectId, async () => {

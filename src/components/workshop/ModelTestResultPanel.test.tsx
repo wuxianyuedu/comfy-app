@@ -43,6 +43,7 @@ describe("ModelTestResultPanel 的运行状态", () => {
       promptTokens?: number;
       totalTokens?: number;
     } | null = null,
+    opts: { referenceImages?: Array<string>; resultUrl?: string } = {},
   ) {
     const controller = {
       error,
@@ -50,9 +51,10 @@ describe("ModelTestResultPanel 的运行状态", () => {
       generatingSince: null,
       openBusy: false,
       openResultInBrowser: vi.fn(),
+      referenceImages: opts.referenceImages ?? [],
       requestRows: [],
       responseRows: [],
-      result: null,
+      result: opts.resultUrl === undefined ? null : { kind: "image" as const, url: opts.resultUrl },
       taskLogs: [],
       usage,
       workflowProgress: null,
@@ -89,6 +91,18 @@ describe("ModelTestResultPanel 的运行状态", () => {
     expect(screen.getByText("执行失败", { exact: true })).toBeTruthy();
     expect(screen.getByText("连接失败", { exact: true })).toBeTruthy();
     expect(screen.queryByText("已取消", { exact: true })).toBeNull();
+  });
+
+  it("图像结果 + 本次有参考图 ⇒ 产物区给「原图对比」；没参考图时不给", () => {
+    renderState(null, null, {
+      referenceImages: ["data:image/png;base64,aaa"],
+      resultUrl: "https://x/out.png",
+    });
+    expect(screen.getByRole("radiogroup", { name: "对比方式" })).toBeTruthy();
+    /* 文生图（本次没有参考图）不该被塞进一个只能空转的对比框。 */
+    cleanup();
+    renderState(null, null, { resultUrl: "https://x/out.png" });
+    expect(screen.queryByRole("radiogroup", { name: "对比方式" })).toBeNull();
   });
 });
 

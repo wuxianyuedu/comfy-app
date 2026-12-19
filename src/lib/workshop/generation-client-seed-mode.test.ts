@@ -28,8 +28,9 @@ afterEach(() => {
   modeContractsResult = { contracts: [], configured: [] };
 });
 
-/** 一条把 seed 口连到节点 3 的 Flux3 最小读数；entrySeedMode = 工作流条目自己配的四态。 */
-function wireSeed(entrySeedMode?: string) {
+/** 一条把 seed 口连到节点 3 的 Flux3 最小读数；entrySeedMode = 工作流条目自己配的四态，
+ *  defaultSeedMode = 工作流原图自带的 control_after_generate 默认值。 */
+function wireSeed(entrySeedMode?: string, defaultSeedMode?: string) {
   detailFullResult = {
     id: "wf-1",
     name: "flux3",
@@ -44,6 +45,7 @@ function wireSeed(entrySeedMode?: string) {
         name: "seed",
         type: "INT",
         ...(entrySeedMode === undefined ? {} : { seedMode: entrySeedMode }),
+        ...(defaultSeedMode === undefined ? {} : { defaultSeedMode }),
       },
     },
     paramMap: { source: { "mode:T2I": { seed: "3::seed" } } },
@@ -75,6 +77,20 @@ describe("buildLibraryWorkflowInput 下发 seed 四态（ISSUE #6514）", () => 
 
   it("工作流 IO 条目自己配了 seedMode 时压过契约默认", async () => {
     wireSeed("fixed");
+    modeContractsResult = {
+      contracts: [
+        { mode: "T2I", inputs: ["prompt", "seed"], required: ["prompt"], seedMode: "increment" },
+      ],
+      configured: [],
+    };
+    const result = await buildLibraryWorkflowInput("wf-1", { seed: 42 }, "T2I", ["prompt", "seed"]);
+    expect(cagOf(result.input.workflowInputs)).toEqual([
+      { name: "control_after_generate", value: "fixed" },
+    ]);
+  });
+
+  it("工作流原生 defaultSeedMode 也压过契约默认", async () => {
+    wireSeed(undefined, "fixed");
     modeContractsResult = {
       contracts: [
         { mode: "T2I", inputs: ["prompt", "seed"], required: ["prompt"], seedMode: "increment" },

@@ -8,170 +8,77 @@
 import { Clapperboard, Plus } from "lucide-react";
 
 import { trimFixed } from "~/lib/number-format";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
-import { BUILTIN_PALETTES, BUILTIN_SETS, BUILTIN_SKIES } from "~/lib/codefilm/builtins";
-import { BUILTIN_CHARACTERS } from "~/lib/codefilm/builtin-characters";
-import { BUILTIN_CAMERA_MOVES } from "~/lib/codefilm/builtin-camera-moves";
-import { COMPOSITION_IDS } from "~/lib/codefilm/builtin-compositions";
-import { LINE_STYLE_IDS } from "~/lib/codefilm/builtin-line-styles";
 import { codeFilmContractSchema } from "~/lib/codefilm/contract-schema";
+import { resolveLineStyle } from "~/lib/codefilm/builtin-line-styles";
+import { CAMERA_MOVE_IDS } from "~/lib/codefilm/builtin-camera-moves";
+import { COMPOSITION_IDS } from "~/lib/codefilm/builtin-compositions";
+import { scopeDraftIssues, type DraftPatch } from "~/lib/codefilm/draft-edit";
 import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { EmptyState } from "~/components/ui/empty-state";
 import { Input } from "~/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select";
 import { Textarea } from "~/components/ui/textarea";
-import { CodeFilmShotCard } from "./CodeFilmShotCard";
+import { CodeFilmShotCard, COMPOSITION_LABEL, MOVE_LABEL } from "./CodeFilmShotCard";
+import { CodeFilmCutEditor } from "./CodeFilmCutEditor";
+import { AssetPalette } from "./AssetPalette";
 import { useCodeFilmWorkspace } from "./hooks/use-codefilm-workspace";
-import type { DraftPatch } from "~/lib/codefilm/draft-edit";
-
-/** 资产目录：内置注册表（合同只准引用这些 id），点一下把引用写进合同草稿。 */
-const LINE_STYLE_IDS_LABEL = {
-  clean_anime: "干净动画",
-  manga_ink: "漫画墨线",
-  sketch: "速写",
-} as const;
-
-const AssetPalette = ({ onPatch }: { onPatch: (patch: DraftPatch) => void }) => {
-  return (
-    <section className="border-border-subtle rounded-xl border p-3">
-      <h3 className="text-ink text-sm font-medium">程序化资产</h3>
-      <p className="text-ink-soft mt-1 text-xs">点选即把引用写进左侧合同（保存后生效）。</p>
-      <div className="mt-3 flex flex-col gap-3">
-        <div>
-          <p className="text-ink-muted text-2xs mb-1">角色</p>
-          <div className="flex flex-wrap gap-1">
-            {BUILTIN_CHARACTERS.map((character) => (
-              <Button
-                key={character.id}
-                onClick={() => {
-                  onPatch({ addCharacterId: character.id });
-                }}
-                size="xs"
-                variant="outline"
-              >
-                {character.name || character.id}
-              </Button>
-            ))}
-          </div>
-        </div>
-        <div>
-          <p className="text-ink-muted text-2xs mb-1">线稿样式</p>
-          <div className="flex flex-wrap gap-1">
-            {LINE_STYLE_IDS.map((id) => (
-              <Button
-                key={id}
-                onClick={() => {
-                  onPatch({ lineStylePreset: id });
-                }}
-                size="xs"
-                variant="outline"
-              >
-                {LINE_STYLE_IDS_LABEL[id]}
-              </Button>
-            ))}
-          </div>
-        </div>
-        <div>
-          <p className="text-ink-muted text-2xs mb-1">运镜（全部镜头）</p>
-          <div className="flex flex-wrap gap-1">
-            {BUILTIN_CAMERA_MOVES.map((move) => (
-              <Button
-                key={move.id}
-                onClick={() => {
-                  onPatch({ cameraMoveRef: move.id });
-                }}
-                size="xs"
-                variant="outline"
-              >
-                {move.label}
-              </Button>
-            ))}
-          </div>
-        </div>
-        <div>
-          <p className="text-ink-muted text-2xs mb-1">构图（全部镜头）</p>
-          <div className="flex flex-wrap gap-1">
-            {COMPOSITION_IDS.map((id) => (
-              <Button
-                key={id}
-                onClick={() => {
-                  onPatch({ composition: id });
-                }}
-                size="xs"
-                variant="outline"
-              >
-                {id}
-              </Button>
-            ))}
-          </div>
-        </div>
-        <div>
-          <p className="text-ink-muted text-2xs mb-1">配色</p>
-          <div className="flex flex-wrap gap-1">
-            {BUILTIN_PALETTES.map((palette) => (
-              <Button
-                key={palette.id}
-                onClick={() => {
-                  onPatch({ paletteRef: palette.id });
-                }}
-                size="xs"
-                variant="outline"
-              >
-                {palette.id}
-              </Button>
-            ))}
-          </div>
-        </div>
-        <div>
-          <p className="text-ink-muted text-2xs mb-1">天穹</p>
-          <div className="flex flex-wrap gap-1">
-            {BUILTIN_SKIES.map((sky) => (
-              <Button
-                key={sky.id}
-                onClick={() => {
-                  onPatch({ skyRef: sky.id });
-                }}
-                size="xs"
-                variant="outline"
-              >
-                {sky.id}
-              </Button>
-            ))}
-          </div>
-        </div>
-        <div>
-          <p className="text-ink-muted text-2xs mb-1">场景预设</p>
-          <div className="flex flex-wrap gap-1">
-            {BUILTIN_SETS.map((set) => (
-              <Button
-                key={set.id}
-                onClick={() => {
-                  onPatch({ addSetRef: set.id });
-                }}
-                size="xs"
-                variant="outline"
-              >
-                {set.label}
-              </Button>
-            ))}
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-};
 
 export const CodeFilmWorkspace = () => {
   const c = useCodeFilmWorkspace();
 
-  /* 合同列在这里解析一次（UI 只需要镜头表与 fps 做展示；保存 / 渲染的校验仍在服务端）。 */
   const parsed = useMemo(() => {
-    const raw = c.detail?.film.contract;
-    return raw === undefined ? null : codeFilmContractSchema.safeParse(raw);
-  }, [c.detail?.film.contract]);
-  const shots = parsed?.success === true ? parsed.data.shots : [];
+    if (c.draft === "") {
+      return null;
+    }
+    try {
+      return codeFilmContractSchema.safeParse(JSON.parse(c.draft));
+    } catch {
+      return null;
+    }
+  }, [c.draft]);
+  const shots = useMemo(() => (parsed?.success === true ? parsed.data.shots : []), [parsed]);
+  const musicRef = parsed?.success === true ? (parsed.data.render?.musicRef ?? null) : null;
+  const render = parsed?.success === true ? parsed.data.render : undefined;
+  const lineStyle = resolveLineStyle(render?.lineStyle, render?.outlineWidth ?? 2);
+  const budget = {
+    fps: parsed?.success === true ? parsed.data.meta.fps : 24,
+    outlineOpacity: lineStyle.opacity,
+    outlineWidth: lineStyle.width,
+  };
+  const paperMode = lineStyle.paperGrain > 0 ? lineStyle.paperMode : null;
+  const hasVrm =
+    parsed?.success === true ? parsed.data.characters.some((ch) => Boolean(ch.modelRef)) : false;
+  const cuts = parsed?.success === true ? parsed.data.timeline.cuts : [];
+  const boundaries =
+    parsed?.success === true
+      ? parsed.data.timeline.shots.slice(0, -1).map((slice) => slice.endFrame)
+      : [];
+  const scoped = useMemo(
+    () =>
+      scopeDraftIssues(
+        c.issues,
+        shots.map((shot) => shot.id),
+      ),
+    [c.issues, shots],
+  );
+  const [batchLine, setBatchLine] = useState<"default" | "enhanced">("default");
+  const [batchComposition, setBatchComposition] = useState("");
+  const [batchMove, setBatchMove] = useState("");
+  const applyBatch = () => {
+    const composition = COMPOSITION_IDS.find((id) => id === batchComposition);
+    const move = CAMERA_MOVE_IDS.find((id) => id === batchMove);
+    c.applyPatch({
+      shotFields: {
+        lineQuality: batchLine,
+        ...(composition ? { composition } : {}),
+        ...(move ? { move } : {}),
+      },
+    });
+  };
   const rendersByShot = useMemo(() => {
     const map = new Map<string, NonNullable<typeof c.detail>["renders"]>();
     for (const row of c.detail?.renders ?? []) {
@@ -312,21 +219,115 @@ export const CodeFilmWorkspace = () => {
               </ul>
             )}
 
+            <CodeFilmCutEditor
+              boundaries={boundaries}
+              busy={c.busy}
+              cuts={cuts}
+              issuesByIndex={scoped.cutMessages}
+              onRemove={(atFrame) => {
+                c.applyPatch({ removeCutAtFrame: atFrame });
+              }}
+              onUpsert={(cut) => {
+                c.applyPatch({ upsertCut: cut });
+              }}
+            />
+
+            <div className="border-border-subtle flex flex-wrap items-center gap-2 rounded-xl border p-3">
+              <span className="text-ink text-xs font-medium">批量镜头字段</span>
+              <NativeSelect
+                aria-label="批量线稿档位"
+                onChange={(event) => {
+                  const value = event.target.value;
+                  if (value === "default" || value === "enhanced") {
+                    setBatchLine(value);
+                  }
+                }}
+                size="sm"
+                value={batchLine}
+              >
+                <NativeSelectOption value="default">干净线稿</NativeSelectOption>
+                <NativeSelectOption value="enhanced">增强线稿</NativeSelectOption>
+              </NativeSelect>
+              <NativeSelect
+                aria-label="批量构图"
+                onChange={(event) => {
+                  setBatchComposition(event.target.value);
+                }}
+                size="sm"
+                value={batchComposition}
+              >
+                <NativeSelectOption value="">不改构图</NativeSelectOption>
+                {COMPOSITION_IDS.map((id) => (
+                  <NativeSelectOption key={id} value={id}>
+                    {COMPOSITION_LABEL[id]}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+              <NativeSelect
+                aria-label="批量运镜"
+                onChange={(event) => {
+                  setBatchMove(event.target.value);
+                }}
+                size="sm"
+                value={batchMove}
+              >
+                <NativeSelectOption value="">不改运镜</NativeSelectOption>
+                {CAMERA_MOVE_IDS.map((id) => (
+                  <NativeSelectOption key={id} value={id}>
+                    {MOVE_LABEL[id]}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+              <Button disabled={c.busy} onClick={applyBatch} size="xs" variant="outline">
+                应用到全部镜头
+              </Button>
+            </div>
+
             <div className="grid min-h-0 flex-1 gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
               <div className="flex min-w-0 flex-col gap-3">
                 <section className="flex flex-col gap-2">
                   <h3 className="text-ink text-sm font-medium">镜头</h3>
                   {shots.map((shot) => (
                     <CodeFilmShotCard
+                      budget={budget}
+                      composition={shot.cameraSpec?.composition}
                       description={shot.description}
                       durationSec={shot.duration}
                       frames={c.streamFrames}
+                      hasCameraSpec={shot.cameraSpec !== undefined}
+                      hasVrm={hasVrm}
+                      issues={scoped.shotMessages.get(shot.id) ?? []}
                       key={shot.id}
+                      lineQuality={shot.lineQuality}
+                      move={shot.cameraSpec?.move?.moveRef}
                       onAdopt={(renderId) => {
                         void c.adopt(renderId);
                       }}
                       onCancel={(renderId) => {
                         void c.cancel(renderId);
+                      }}
+                      onFieldChange={(field, value) => {
+                        const fields: DraftPatch["shotFields"] = { shotIds: [shot.id] };
+                        if (field === "lineQuality") {
+                          if (value === "default" || value === "enhanced") {
+                            fields.lineQuality = value;
+                          }
+                        } else if (field === "composition") {
+                          const found = COMPOSITION_IDS.find((id) => id === value);
+                          if (found === undefined) {
+                            fields.clearComposition = true;
+                          } else {
+                            fields.composition = found;
+                          }
+                        } else {
+                          const found = CAMERA_MOVE_IDS.find((id) => id === value);
+                          if (found === undefined) {
+                            fields.clearMove = true;
+                          } else {
+                            fields.move = found;
+                          }
+                        }
+                        c.applyPatch({ shotFields: fields });
                       }}
                       onRender={() => {
                         void c.renderShot(shot.id);
@@ -352,7 +353,7 @@ export const CodeFilmWorkspace = () => {
               </div>
 
               <div className="flex min-w-0 flex-col gap-3">
-                <AssetPalette onPatch={c.applyPatch} />
+                <AssetPalette musicRef={musicRef} onPatch={c.applyPatch} paperMode={paperMode} />
                 <section className="border-border-subtle rounded-xl border p-3">
                   <h3 className="text-ink text-sm font-medium">成片</h3>
                   {c.preview !== null && (
@@ -380,6 +381,7 @@ export const CodeFilmWorkspace = () => {
                         className="mt-2 max-h-56 w-full rounded-lg"
                         controls
                         fallback="placeholder"
+                        muted={false}
                         src={c.detail.film.finalVideo}
                       />
                     )
@@ -394,6 +396,7 @@ export const CodeFilmWorkspace = () => {
                         className="mt-2 max-h-56 w-full rounded-lg"
                         controls
                         fallback="placeholder"
+                        muted={false}
                         src={c.composed.outputUrl}
                       />
                     </>

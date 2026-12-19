@@ -18,13 +18,11 @@
  * 比如「没读到证明 ⇒ NOT_RUN」之后 push 那一格自己仍记 GREEN），`stop` 才表示
  * 「这条链到此为止」—— 与搬动之前逐字同口径，包括顺序。
  */
-
 /**
  * 一次 `run` 的最小形状（与 `ship.mjs` 注入的那份同源，不在此重新定义判据）。
  * `stderr` 必给（`makeRunner` 的承诺：钩子把原因写在 stderr 侧，吞了就是「只剩一句没理由的红」）。
  * @typedef {(cmd: string, args: string[], opts?: {env?: Record<string,string>, timeoutMs?: number}) => {status: number, stdout: string, stderr: string, error: string | null, timedOut?: boolean, commitOutcome?: string, headBefore?: string, headAfter?: string}} PlatformRun
  */
-
 import { CODE, codeTag, looksNewlineMangled, readProof } from "./ship-core.mjs";
 import { classifyPushFailure, pushRejectedKind } from "./ship-push-failure.mjs";
 import { failedStageNames, fetchBuildStatus, resolveBuildSn } from "../ci/ci-build-readout.mjs";
@@ -35,7 +33,6 @@ import { reportStage } from "./ship-stage.mjs";
 /* 「这一笔是刻意的空提交」不靠猜索引 —— 由被触发的两条 D0 判据认这个说出来的旗标
  * （唯一生产者就是下面这一格，口径在 `intentional-empty-commit.mjs`，ISSUE #2354）。 */
 import { EMPTY_COMMIT_ENV } from "../platform/intentional-empty-commit.mjs";
-
 /**
  * push 失败那一行的**统一出口**（ISSUE #4753）：先分「被墙钟预算砍」这一形，
  * 其余照 {@link classifyPushFailure} 按原话分型。
@@ -263,6 +260,7 @@ export function noCommitModeReading(opt) {
  * @returns {string[]} 仓库相对的路径（正斜杠形态，git 自己的口径）
  */
 export function splitStagedNames(stdout) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return String(stdout ?? "")
     .split("\0")
     .filter((p) => p !== "");
@@ -321,7 +319,9 @@ export function staleBaseReading(stdout) {
  * @returns {string} 归一后的键
  */
 export function addPathKey(p, root) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   let s = String(p ?? "").replaceAll("\\", "/");
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const absRoot = String(root ?? "")
     .replaceAll("\\", "/")
     .replace(/\/+$/, "");
@@ -366,6 +366,7 @@ export function classifyStagedSurface({ staged, adds, root, allowStaged = false 
   const covered = [];
   const unclaimed = [];
   for (const file of staged) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const f = String(file ?? "").replaceAll("\\", "/");
     /* 点名目录：`scripts` / `scripts/` 都算覆盖 `scripts/x.mjs`。用「前缀 + 斜杠」
      * 而不是裸 startsWith —— 否则点名 `src/lib` 会把 `src/libfoo.ts` 也算进去。 */

@@ -25,9 +25,17 @@
  * 同 commit 上「同时只有一条回调在跑」由现有锁（`lock.key` 按 commit 分 + `cancel-in-progress`）
  * 保证，所以时刻单调可比，不需要额外序号。
  *
- * ## 三条边界
+ * ## 四条边界
  *
- * - **只在认不出归属时才读**：正常路径一次网络都不多花，这条通道是**兜底的升级**，不是新承重锚。
+ * - **它是归属的主证据，每轮先问（按 sn 只发一问）**：命中 ⇒ 调用方**不发**自报身份链那一问
+ *   （若干次 hop + 读回调日志正文省掉，`consult` 的降级面），并且这一手要在日志里念出来；
+ *   缺席 / 旧绑定 / 矛盾 ⇒ `decided=false`，时机证据与归属表照旧跑，判决与降级前逐字相同。
+ *   时机证据**不降级**：它零网络，是主证据没答成时唯一免费的兜底。
+ *   它**不是新承重锚**：读到才算数，读不到不许反过来加重判决。
+ * - **命中要与那一行的旧行读数同向**：写侧「归属绑定写入」格排在「GA 结论判定」之前，
+ *   同一条回调 build 的格按顺序跑 ⇒ 恒有 `ga-at <= 那一行的 updated_at`。绑定说 hit
+ *   而那一行说自己写于本跑开窗之前 ⇒ 不可能形状（时钟偏移 / 注解被改写过）⇒ **不认下**，
+ *   退回兜底并念出这处矛盾。
  * - **读不到就退回现状**：网络异常 / 无该键 / 令牌缺席 ⇒ 分类为 `unknown` / `absent`，
  *   判决与改动前逐字相同（取不到 ≠ 够得着，规范 §13.6.4）。
  * - **鉴权前缀是 `token`，不是 `Bearer`**：状态那一行用 `Bearer`，元数据这一路用 `token`
@@ -36,6 +44,9 @@
 
 /** 绑定注解里那四枚键名（写侧在 `.cnb.yml` 的「归属绑定写入」格）。 */
 export const BIND_KEYS = ["ga-build", "ga-at", "ga-raw", "ga-pr"];
+
+/** 传输失败时最多再问几次就按「没有这条证据」认账（预算 70m / 20s 一轮 ⇒ 不设上限会被问上百次）。 */
+export const BIND_READ_RETRIES = 3;
 
 /**
  * 一次绑定读数的分类结果。
@@ -107,8 +118,19 @@ export function classifyBind(map, win = {}) {
     return { cls: "other-build", build, at };
   }
   const startSec = Math.floor(Number(win.runStartMs ?? 0) / 1000);
-  // 早于本读回格开跑 ⇒ 上一跑留下的同键注解，正是「重建复用同一枚 sha」那一形。
-  if (startSec > 0 && at < startSec) {
+  /* 边界算在哪一侧：**同秒不算命中**（`at > startSec` 才过）。
+   *
+   * 依据是一条写侧给的排序事实：「归属绑定写入」格排在「GA 结论判定」**之前**（主干配置里
+   * 那两格的顺序），而同一条回调 build 的格是按顺序跑的 ⇒ 恒有
+   * `ga-at <= 这一行 status 的 updated_at`。于是：
+   *
+   *   · 本跑自己那笔回调：`ga-at` 落在派发之后、GA 判完才写行，通常比开跑晚**几分钟**，
+   *     严格不等号一点代价都没有；
+   *   · 上一跑那笔（重建复用同一枚预合并 sha 那一形）：只有当它的写入恰好与本跑开跑**同一秒**
+   *     时才会被 `>=` 放过 —— 那正是唯一还会漏的缝，收紧到 `>` 就关掉了。
+   *
+   * 真撞上同秒的本跑回调（GA 秒回）代价只是**不升级**、退回现状折 `2`，不是判错方向。 */
+  if (startSec > 0 && at <= startSec) {
     return { cls: "stale", build, at };
   }
   return { cls: "hit", build, at };
@@ -126,54 +148,116 @@ export function classifyBind(map, win = {}) {
  * 读空后反复问也不会变出证据来 —— 那是「读过没有」而不是「再等等就有了」）。
  *
  * @param {{fetch: (url: string, init?: any) => Promise<any>, endpoint: string, repo: string, token: string, sha: string, log: (line: string) => void}} target 怎么问
- * @param {{now: () => number, start: number}} run 本跑运行窗口（起点 = 开跑时刻，毫秒）
- * @returns {{resolve: (status: {sn: string}, verdict: number, noFact: number) => Promise<number>, seen: () => number}}
+ * @param {{now: () => number, start: number, json?: boolean}} run 本跑运行窗口（起点 = 开跑时刻，毫秒）
+ *   与输出档：`json` 为真时**一行散文都不发**（`--json` 的契约是「只给一行机器读数」，
+ *   归属这一档的降级/矛盾话术属于散文，机器档里由那一行的 `code` 承载结论）
+ * @returns {{consult: (status: {sn: string, stale?: {at: string} | null}) => Promise<{cls: string, decided: boolean}>, resolve: (status: {sn: string, stale?: {at: string} | null}, verdict: number, noFact: number) => Promise<number>, seen: () => number}}
+ *   `consult` 给「这一档绑定定没定案」（`decided` 为真 ⇒ 调用方可以省掉自报身份链那一问）；
  *   `resolve` 返回这一档该用的退码：绑定命中 ⇒ 调用方给的 `verdict`；其余 ⇒ 原样传回的
- *   `noFact`（本模块不 import 退码表，保持零依赖）
+ *   `noFact`（本模块不 import 退码表，保持零依赖）。两者共用同一份按 sn 的缓存，只发一问。
  */
+
 export function bindChannel(target, run) {
   const reader = { ...target, fetchImpl: target.fetch };
-  /** @type {Map<string, {cls: BindClass, build: string, at: number}>} */
+  /** @type {Map<string, {cls: BindClass, build: string, at: number, decided: boolean}>} */
   const bySn = new Map();
+  /** 每个 sn 已经问过几次（只在传输失败时计数，用来给「不缓存」那一档设上限）。 */
+  const attempts = new Map();
+  /* 「这一轮为什么没问自报身份链」只念一次：降级动作要说得出，但不随轮询刷屏。 */
+  const demoted = new Set();
+
+  /** 问一次、按 sn 缓存，并念出这一档的归属读数。`decided` = 绑定定案（命中且不与旧行矛盾）。
+   * @param {{sn: string, stale?: {at: string} | null}} status 这一行 status 的读数
+   * @returns {Promise<{cls: string, decided: boolean}>} */
+  async function ask(status) {
+    const sn = status.sn;
+    if (!sn) {
+      // 这行 status 连构建号都没有 ⇒ 没有可比的东西，问也不会有答案（省一次网络）。
+      return { cls: "absent", decided: false };
+    }
+    const cached = bySn.get(sn);
+    if (cached) {
+      return { cls: cached.cls, decided: cached.decided };
+    }
+    const read = await readBind(reader);
+    const answered = read.status === 200;
+    /* 平台**确实答了**才立刻落缓存（哪怕答的是空表 —— 「没有这条键」是稳定事实）。
+     * 传输失败（超时 / 5xx）允许再试，但**有上限**：不缓存的初衷是一次抖动不该关掉整跑的
+     * 出口，可真实预算是 70m / 20s 一轮，一条持续失败的端点会被问上两百多次 ——
+     * 那是把兜底通道当轮询目标。取中间值：三次之后按「没有这条证据」缓存。 */
+    const tries = (attempts.get(sn) ?? 0) + 1;
+    attempts.set(sn, tries);
+    /** 没答成时的读数（`cls` 显式收成词表，别让字面量把它推成 string）。
+     * @type {{at: number, build: string, cls: BindClass}} */
+    const unread = { at: 0, build: "", cls: "unknown" };
+    const hit = answered ? classifyBind(read.map, { runStartMs: run.start, sn }) : unread;
+    const startSec = Math.floor(run.start / 1000);
+    /** @type {string} 这一档要念的那一行（四个分支各自给一份，没有「不念」那一支了）。 */
+    let line;
+    if (hit.cls === "hit") {
+      line =
+        `[ga-readout] 归属（主证据 = 绑定注解）认下：这行 status 的回调 build=${hit.build} 与本跑派发` +
+        `同一笔，写在 ${hit.at}（晚于本跑开跑 ${startSec}）⇒ 不再折「绿红未知」；` +
+        "时机证据与归属表那两条旁证在这一档降为兜底，本次没有参与判决";
+    } else if (hit.cls === "stale") {
+      line =
+        `[ga-readout] 归属（主证据 = 绑定注解）未认下：注解在，但写于 ${hit.at} **不晚于**本跑开跑 ` +
+        `${startSec} ⇒ 那是**上一跑**对同一枚预合并 sha 的绑定（网页重建不改分支 tip 会复用同一枚` +
+        "合成提交），不拿它翻本跑的判决；旁证也已在更早一步判不出归属 ⇒ 按现状折没判过";
+    } else if (hit.cls === "other-build") {
+      line =
+        `[ga-readout] 归属（主证据 = 绑定注解）未认下：注解记的是别的回调 build（注解 ` +
+        `${hit.build || "(空)"} ≠ 这行的 ${sn}）⇒ 不入账，退回旁证兜底`;
+    } else {
+      /* 缺席 / 没问到：以前**不念**（怕把「没问到」混进归属读数）。升为主证据之后这一行
+       * 必须念 —— 验收要的就是「降级动作看得见」：读者得知道这一档是主证据缺席才由旁证接的，
+       * 而不是「主证据说不是本跑」。每 sn 只念一次（缓存那一档挡着），不随轮询刷屏。 */
+      line =
+        hit.cls === "unknown"
+          ? "[ga-readout] 归属：主证据（绑定注解）这一问没答成 ⇒ 本次由旁证兜底（取数成因见上面那行）"
+          : "[ga-readout] 归属：主证据（绑定注解）在这枚 commit 上没有键 ⇒ 本次由旁证兜底，按现状判";
+    }
+    if (!run.json) {
+      target.log(line);
+    }
+    if (answered || tries >= BIND_READ_RETRIES) {
+      let decided = hit.cls === "hit";
+      if (decided && status.stale) {
+        /* Q1（冲突听谁的）：**两票同向才认下**。这一行的旧行读数（写在本跑开窗之前）与绑定命中
+         * 互斥 —— 写侧那两格的顺序保证 `ga-at <= updated_at`，所以「注解说在本跑开窗之后派发、
+         * 行本身却说写于开窗之前」只能是仪器坏了（时钟偏移 / 注解被手工写过 / 写入格在判定之后
+         * 被重跑），不是证据。宁可退回兜底，也不拿一个自相矛盾的读数翻掉本跑的判决。 */
+        decided = false;
+        if (!run.json) {
+          target.log(
+            `[ga-readout] ⚠️ 归属两处读数**互相矛盾**：绑定注解说这笔派发于 ${hit.at}（晚于本跑开跑），` +
+              `而这一行自己写着 ${status.stale.at}（早于开跑）⇒ 按写侧那两格的顺序这是不可能形状，` +
+              "疑为时钟偏移 / 注解被改写过 ⇒ **不认下**，退回旁证兜底（旁证已判不出归属，按现状折没判过）",
+          );
+        }
+      }
+      bySn.set(sn, { ...hit, decided });
+      return { cls: hit.cls, decided };
+    }
+    /* 没答成且还没到重试上限：不落缓存，下一轮再问（不把一次抖动钉成一整跑的缺席）。 */
+    return { cls: hit.cls, decided: false };
+  }
+
   return {
+    /** 先问一次绑定：`decided` 为真 ⇒ 调用方可以**不发**自报身份链那一问（候选一降级）。 */
+    async consult(status) {
+      const asked = await ask(status);
+      if (asked.decided && !run.json && !demoted.has(status.sn)) {
+        demoted.add(status.sn);
+        target.log(
+          "[ga-readout] 归属：本次由绑定定案 ⇒ 自报身份链这一问没发（若干次 hop + 读日志正文省掉；" +
+            "绑定缺席 / 未认下时它照旧跑，行为与降级前逐字相同）",
+        );
+      }
+      return asked;
+    },
     async resolve(status, verdict, noFact) {
-      const sn = status.sn;
-      if (!sn) {
-        // 这行 status 连构建号都没有 ⇒ 没有可比的东西，问也不会有答案（省一次网络）。
-        return noFact;
-      }
-      let hit = bySn.get(sn);
-      if (!hit) {
-        const read = await readBind(reader);
-        const answered = read.status === 200;
-        // 只有「平台确实答了」才落缓存：一次超时 / 5xx 不该被记成「这跑没有绑定证据」，
-        // 否则一次抖动就把整跑的升级出口关掉。答了但没有键 ⇒ `absent`，那是稳定事实。
-        hit = answered
-          ? classifyBind(read.map, { sn, runStartMs: run.start, nowMs: run.now() })
-          : { at: 0, build: "", cls: "unknown" };
-        if (answered) {
-          bySn.set(sn, hit);
-        }
-        const startSec = Math.floor(run.start / 1000);
-        let line = null;
-        if (hit.cls === "hit") {
-          line =
-            `[ga-readout] 归属由绑定注解认下：这行 status 的回调 build=${hit.build} 与本跑派发同一笔，` +
-            `写在 ${hit.at}（不早于本跑开跑 ${startSec}）⇒ 不再折「绿红未知」`;
-        } else if (hit.cls === "stale") {
-          line =
-            `[ga-readout] 绑定注解在，但写于 ${hit.at} 早于本跑开跑 ⇒ 那是**上一跑**对同一枚预合并 sha 的` +
-            "绑定（网页重建不改分支 tip 会复用同一枚合成提交），不拿它翻本跑的判决";
-        } else if (hit.cls === "other-build") {
-          line = `[ga-readout] 绑定注解是别的回调 build（注解 ${hit.build || "(空)"} ≠ 这行的 ${sn}）⇒ 不入账`;
-        }
-        // `absent` / `unknown` 不念话术：那两形是「没有这条证据」，念出来只会把「没问到」
-        // 混进读者的归属读数里（取数失败本身已由 readBind 念过一行成因）。
-        if (line) {
-          target.log(line);
-        }
-      }
-      return hit.cls === "hit" ? verdict : noFact;
+      return (await ask(status)).decided ? verdict : noFact;
     },
     seen: () => bySn.size,
   };

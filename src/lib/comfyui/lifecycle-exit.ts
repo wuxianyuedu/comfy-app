@@ -232,6 +232,7 @@ export function startComfyExitWatcher(deps: ComfyExitWatcherDeps): {
       } catch {
         cheapAlive = false;
       }
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
       if (stopped) {
         return;
       }
@@ -243,6 +244,7 @@ export function startComfyExitWatcher(deps: ComfyExitWatcherDeps): {
     }
 
     const lookup = await deps.findPid().catch(() => ({ pid: null, failed: true }));
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
     if (stopped) {
       return;
     }
@@ -268,6 +270,7 @@ export function startComfyExitWatcher(deps: ComfyExitWatcherDeps): {
       stop();
       deps.onExit({
         pid: seenPid,
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
         uptimeMs: startedAt === null ? null : now() - startedAt,
       });
       return;
@@ -292,6 +295,7 @@ export function startComfyExitWatcher(deps: ComfyExitWatcherDeps): {
   }, interval);
   /* 监督器不该成为「进程退不出去」的原因（Node 里未 unref 的 interval 会吊住
    * 事件循环）。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   if (typeof timer.handle === "object" && timer.handle !== null && "unref" in timer.handle) {
     /* SAFETY: 类型断言已复核 */
     (timer.handle as { unref: () => void }).unref();

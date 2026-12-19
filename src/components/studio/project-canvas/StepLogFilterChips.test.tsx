@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
-import type { StepLogEntry } from "./stepLogCache";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { StepLogEntry } from "./step-log-cache";
 
 afterEach(cleanup);
 
@@ -14,7 +14,7 @@ const stepLogs: Array<StepLogEntry> = [
   { t: 2, level: "error", msg: "炸了" },
 ];
 
-vi.mock("./activeTask", () => ({ useActiveTaskId: () => "task-1" }));
+vi.mock("./active-task", () => ({ useActiveTaskId: () => "task-1" }));
 vi.mock("./hooks/use-task-step-log-stream", () => ({
   useTaskStepLogStream: () => ({
     logs: stepLogs,
@@ -65,5 +65,23 @@ describe("画布执行日志的级别筛选 chip（ISSUE #1925）", () => {
       expect(checked.className).toContain(layer);
     }
     expect(checked.className).not.toContain("bg-surface-2");
+  });
+
+  it("搜索过滤正文并高亮命中；无匹配时显示空态且可一键清空", async () => {
+    render(<GlobalStepLogPanel />);
+    const { default: userEvent } = await import("@testing-library/user-event");
+    await userEvent.setup().click(screen.getByText("执行日志"));
+
+    const input = screen.getByLabelText("搜索日志");
+    fireEvent.change(input, { target: { value: "炸" } });
+    const filtered = screen.queryAllByTestId("log-line");
+    expect(filtered).toHaveLength(1);
+    expect(filtered[0]?.textContent).toContain("炸了");
+    expect(document.querySelectorAll("mark")).toHaveLength(1);
+
+    fireEvent.change(input, { target: { value: "不存在关键字" } });
+    expect(screen.getByText("没有匹配的日志")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "清空搜索与筛选" }));
+    expect(screen.queryAllByTestId("log-line")).toHaveLength(2);
   });
 });

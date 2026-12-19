@@ -185,6 +185,7 @@ export function applyShotGeneration(
     hit = true;
     return { ...shot, ...patch };
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
   return hit ? next : shots;
 }
 
@@ -208,6 +209,7 @@ export function applyShotRedo(shots: Array<unknown>, shotId: string): Array<unkn
       rev: rev + 1,
     };
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
   return hit ? next : shots;
 }
 
@@ -227,5 +229,6 @@ export function applyReprompt(
     hit = true;
     return { ...raw, prompt: newPrompt };
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
   return hit ? applyShotRedo(withPrompt, shotId) : shots;
 }

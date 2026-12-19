@@ -212,10 +212,15 @@ export async function listSessions(): Promise<Array<WorkshopSessionSummary>> {
     tone: row.tone,
     logline: row.logline,
     stage: isStage(row.stage) ? row.stage : "script",
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     ideaLength: row.ideaLength ?? 0,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     scriptLength: row.scriptLength ?? 0,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     sceneCount: row.sceneCount ?? 0,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     characterCount: row.characterCount ?? 0,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     shotCount: row.shotCount ?? 0,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),

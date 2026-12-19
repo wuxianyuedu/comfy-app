@@ -83,7 +83,9 @@ export function runTool(cmd, args) {
           echo: false, // 工具读数按 stdout/stderr 解析，回显不得掺入
         })
       : runGateStep(cmd, args, { cwd: ROOT, timeoutMs: 600_000, echo: false });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const stdout = res.stdout ?? "";
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const stderr = res.stderr ?? "";
   /* 「命令不在」有两种形状：POSIX 的 spawn ENOENT，与 cmd.exe 回显的
    * 「'x' is not recognized …」。两种都是**没取到读数**，不是「没就绪」。
@@ -449,6 +451,7 @@ export function main(argv = process.argv.slice(2)) {
   return report(probes);
 }
 
+// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
   process.exit(main());
 }

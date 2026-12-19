@@ -447,7 +447,7 @@ describe("注释语言判据（硬闸，规范 §12.4.6）", () => {
     // 阳性对照：anti-slop 的 SAFETY 形态把注释写进 JSX 表达式容器的前导位，
     // `*/` 后面跟着的是代码不是 `}`。旧口径只认 `*/}` 收口 ⇒ 整份文件被判成
     // 「块注释内」，其后的英文代码行被当成英文注释（现场：
-    // tests/integration/renderWithProviders.integration.test.tsx，SAFETY 批撞上）。
+    // tests/integration/render-with-providers.integration.test.tsx，SAFETY 批撞上）。
     // fixture 刻意让注释后的代码行「含虚词成句英文」——若收口判错，这行必被计入。
     repo.write(
       "src/components/SafetyExpr.tsx",

@@ -5,7 +5,17 @@
  */
 import { z } from "zod";
 
-export const CAMERA_MOVE_IDS = ["push", "pull", "pan", "tilt", "dolly", "handheld"] as const;
+export const CAMERA_MOVE_IDS = [
+  "push",
+  "pull",
+  "pan",
+  "tilt",
+  "dolly",
+  "handheld",
+  "orbit",
+  "crane",
+  "truck",
+] as const;
 
 /** 合同里的运镜引用（镜头级）。 */
 export const cameraMoveSpecSchema = z
@@ -19,7 +29,7 @@ export const cameraMoveSpecSchema = z
 
 export type CameraMoveSpec = z.output<typeof cameraMoveSpecSchema>;
 
-const cameraMoveDefSchema = z
+export const cameraMoveDefSchema = z
   .object({
     defaults: z.record(z.string(), z.number()),
     id: z.enum(CAMERA_MOVE_IDS),
@@ -39,6 +49,9 @@ export const BUILTIN_CAMERA_MOVES: ReadonlyArray<CameraMoveDef> = z
     { defaults: { angle: 20 }, id: "tilt", label: "俯仰" },
     { defaults: { distance: 0.8, height: 0.1 }, id: "dolly", label: "移镜" },
     { defaults: { amplitude: 0.02, rate: 0.8 }, id: "handheld", label: "手持晃动" },
+    { defaults: { angle: 35 }, id: "orbit", label: "环绕" },
+    { defaults: { height: 0.6 }, id: "crane", label: "升降" },
+    { defaults: { distance: 0.8 }, id: "truck", label: "横移" },
   ]);
 
 /** 按 id 取内置运镜（未知返回 undefined）。 */

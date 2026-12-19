@@ -115,6 +115,7 @@ export function decideMergeStateRecheck({ dryRun, baseRef }) {
  */
 export function mergeStateTree(run, { baseRef }) {
   const r = run("git", ["merge-tree", "--write-tree", baseRef, "HEAD"]);
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const tree = (r.stdout ?? "").split("\n")[0]?.trim() ?? "";
   if (r.status === 0 && /^[0-9a-f]{40,64}$/.test(tree)) {
     return { ok: true, tree };
@@ -128,6 +129,7 @@ export function mergeStateTree(run, { baseRef }) {
   return {
     ok: false,
     why:
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       `\`git merge-tree --write-tree\` 没跑成（exit ${r.status ?? "?"}` +
       `${(r.stderr ?? "").trim() ? `：${(r.stderr ?? "").trim().split("\n")[0]}` : ""}）` +
       "—— 要 git ≥ 2.38",
@@ -159,6 +161,7 @@ export function materializeMergeSnapshot(run, { baseRef, tree, gates }) {
     rmSync(dir, { recursive: true, force: true });
     return {
       ok: false,
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       why: `取不出基线树 \`git archive ${baseRef}\`（exit ${archive.status ?? "?"}）`,
     };
   }
@@ -178,6 +181,7 @@ export function materializeMergeSnapshot(run, { baseRef, tree, gates }) {
     if (file.status !== 0) {
       /* 合并态里这份文件不存在：那不是「清单是空的」，是这一格判不出 —— 原样念出来。 */
       rmSync(dir, { recursive: true, force: true });
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       return { ok: false, why: `合并态里取不到 ${rel}（git cat-file exit ${file.status ?? "?"}）` };
     }
     const target = path.join(dir, rel);
@@ -223,10 +227,12 @@ export function materializeMergeSnapshot(run, { baseRef, tree, gates }) {
   try {
     const init = spawnSync("git", ["init", "--quiet"], { cwd: dir, encoding: "utf8" });
     if (init.status !== 0) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       throw new Error((init.stderr ?? "").trim().split("\n")[0] || "git init 失败");
     }
     const addAll = spawnSync("git", ["add", "--all"], { cwd: dir, encoding: "utf8" });
     if (addAll.status !== 0) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       throw new Error((addAll.stderr ?? "").trim().split("\n")[0] || "git add 失败");
     }
   } catch (error) {
@@ -272,6 +278,7 @@ export function runMergeStateGates({ gates, dir, run, relay, log, now = Date.now
     failures.push({ label: gate.label, status: r.status });
     log(
       `[ship] ✗ 合并态复算红：「${gate.label}」在 git 合出来的那棵树上不成立` +
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         `（exit ${r.status ?? "?"}）—— 判据原话：`,
     );
     relay(r);

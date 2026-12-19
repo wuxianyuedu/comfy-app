@@ -173,6 +173,7 @@ export function pickRelayForSha(hits, sha) {
   const seen = [];
   for (let i = hits.length - 1; i >= 0; i -= 1) {
     const hit = hits[i];
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     const s = String(hit?.sha ?? "").toLowerCase();
     if (s !== "" && !seen.includes(s)) {
       seen.push(s);
@@ -180,9 +181,11 @@ export function pickRelayForSha(hits, sha) {
   }
   for (let i = hits.length - 1; i >= 0; i -= 1) {
     const hit = hits[i];
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
     if (!hit) {
       continue;
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const s = String(hit.sha ?? "").toLowerCase();
     if (s === "") {
       continue;
@@ -266,6 +269,7 @@ const ASSET_PATH_ALT_MIN_SEGMENTS = 3;
  * @returns {string[]} 候选（可能只有一个：形状认不出时不吃这一跳）
  */
 export function assetPathCandidates(assetPath) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const raw = String(assetPath ?? "").replace(/^\/+/u, "");
   if (raw === "") {
     return [];
@@ -337,6 +341,7 @@ export function readRelayAttachment(run, slug, assetPath) {
  */
 export function decodeRelayPayload(b64, gunzip = gunzipSync) {
   try {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const cleaned = String(b64 ?? "").replaceAll(/\s/gu, "");
     if (cleaned === "") {
       return null;

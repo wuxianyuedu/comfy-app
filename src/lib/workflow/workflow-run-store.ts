@@ -13,7 +13,7 @@
  *   2. localStorage 写穿：整个应用窗口关掉再打开后仍能恢复「生成中」视角，
  *      缺失的历史日志由 SSE 回放（服务端 Task.logs）补齐，(t, msg) 去重。
  *
- * 参照 project-canvas/stepLogCache.ts 的同款取舍，真值永远以服务端为准。
+ * 参照 project-canvas/step-log-cache.ts 的同款取舍，真值永远以服务端为准。
  */
 
 import { readStorageItem, removeStorageItem, writeStorageJson } from "../browser-storage";

@@ -44,6 +44,7 @@ export function tw4Invocation({ cmd, args }) {
 /** @param {string[]} argv */
 function main(argv) {
   const [cmd, ...args] = argv;
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
   const inv = tw4Invocation({ cmd: cmd ?? "", args });
   if (!inv) {
     process.stderr.write(
@@ -60,7 +61,9 @@ function main(argv) {
     timeoutMs: 15 * 60_000,
     echo: true,
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   process.stdout.write(String(res.stdout ?? ""));
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   process.stderr.write(String(res.stderr ?? ""));
   return res.status ?? 2;
 }

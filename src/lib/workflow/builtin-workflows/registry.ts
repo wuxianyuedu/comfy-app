@@ -1,8 +1,8 @@
 /**
- * 跟仓库走的内置工作流固件（ISSUE #5377）：纯数据 + 只读校验，不碰 IO / DB。
+ * 跟仓库走的内置工作流固件：纯数据 + 只读校验，不碰 IO / DB。
  *
  * 固件把整行在线工作流（RAW、paramMap、workflowIO、modes、默认模式、布局）收在仓库里，
- * 这样性能修复（如 ISSUE #5148 关掉 caption 扩写 thinking）随代码走，而不是只停在本机
+ * 这样性能修复（关掉 caption 扩写节点的 thinking——开着它单条出图可达 5~11 分钟且极易超时）随代码走，而不是只停在本机
  * 被 gitignore 的 db.sqlite 里。补种执行者走仓储层，本模块只提供可校验的种子。
  */
 import { isRecord } from "~/lib/is-record";
@@ -128,8 +128,12 @@ export function validateBuiltinWorkflow(seed: BuiltinWorkflowSeed): Array<string
     problems.push(`${seed.key}：workflowIO（模式默认值）为空`);
   }
   const thinking = captionThinkingValues(seed.rawJson);
-  if (thinking.length === 0 || thinking.some((v) => v === true || v === "true" || v === 1)) {
-    problems.push(`${seed.key}：caption 扩写 thinking 未关闭（ISSUE #5148 的性能修复丢失）`);
+  // 只有「存在 caption 扩写节点、且 thinking 开着」才判不一致。没有该节点的固件（如 I2I 编辑类
+  // 工作流）不涉及这条性能修复，不能因取不到 thinking 就误判「未关闭」而拒绝写回。
+  if (thinking.some((v) => v === true || v === "true" || v === 1)) {
+    problems.push(
+      `${seed.key}：caption 扩写节点的 thinking 未关闭——开着它单条出图可达 5~11 分钟且极易超时，官方版要求关闭`,
+    );
   }
   if (seed.timeoutMs !== null && (!Number.isFinite(seed.timeoutMs) || seed.timeoutMs <= 0)) {
     problems.push(`${seed.key}：timeoutMs 必须是正数毫秒或 null`);
@@ -142,7 +146,7 @@ export const BUILTIN_WORKFLOWS: ReadonlyArray<BuiltinWorkflowSeed> = Object.free
   parseBuiltinWorkflow(firmware),
 ]);
 
-/** 按稳定 id 查固件里的独立超时（ISSUE #5378）：没有对应固件 / 固件未配置 ⇒ null。
+/** 按稳定 id 查固件里的独立超时：没有对应固件 / 固件未配置 ⇒ null。
  *  入队解析时它优先于行内 paramMap，保证「改仓库 JSON 即对所有在线行生效」。 */
 export function builtinTimeoutMsForId(id: string): number | null {
   const seed = BUILTIN_WORKFLOWS.find((workflow) => workflow.id === id);
@@ -186,6 +190,7 @@ export function seedFromWorkflowRow(row: OfficializableWorkflowRow): BuiltinWork
     defaultMode: row.defaultMode,
     rawJson: row.rawJson,
     paramMap: parseWorkflowParamMap(row.paramMap) ?? {},
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     workflowIO: parseWorkflowIOMap(row.workflowIO) ?? {},
     positions: row.positions ?? null,
     hasRaw: row.hasRaw === true,

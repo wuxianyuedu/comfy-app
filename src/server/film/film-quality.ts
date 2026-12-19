@@ -84,12 +84,18 @@ export function checkFilmQuality(
 }
 
 /** 真跑 ffprobe；拿不到 JSON 返回 null（区分「没量到」与「量到有问题」）。 */
+/** ffprobe 的 spawn 选项（唯一出处）：stdout 必须 pipe —— 曾用 "ignore" 导致
+ *  `cp.stdout === null`、永远解析不到 JSON，质量闸静默「没量到」。 */
+export const FFPROBE_SPAWN_STDIO = ["ignore", "pipe", "ignore"] as const;
+
 export async function probeFilm(file: string): Promise<FilmProbe | null> {
   const bin = process.env.FFPROBE_BIN ?? "ffprobe";
   return new Promise((resolve) => {
-    const cp = spawn(/*turbopackIgnore: true*/ bin, ffprobeArgs(file), { stdio: "ignore" });
+    const cp = spawn(/*turbopackIgnore: true*/ bin, ffprobeArgs(file), {
+      stdio: [...FFPROBE_SPAWN_STDIO],
+    });
     let out = "";
-    cp.stdout?.on("data", (chunk: Buffer) => {
+    cp.stdout.on("data", (chunk: Buffer) => {
       out += chunk.toString();
     });
     cp.on("error", () => {

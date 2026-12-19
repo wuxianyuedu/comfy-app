@@ -23,6 +23,7 @@ export async function readBoundedBuffer(
       throw new Error(message);
     }
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   if (res.body === null || res.body === undefined) {
     const buffer = Buffer.from(await res.arrayBuffer());
     if (buffer.byteLength > maxBytes) {
@@ -40,6 +41,7 @@ export async function readBoundedBuffer(
       if (done) {
         break;
       }
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       if (value !== undefined) {
         total += value.byteLength;
         if (total > maxBytes) {

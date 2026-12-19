@@ -140,6 +140,7 @@ export function issueTitle(stage, lane = "pr") {
  * @returns {number | null} PR 号；认不出时 null（不猜）
  */
 export function prIidFromUrl(url) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const m = /\/pulls?\/(?<pr>\d+)/.exec(String(url ?? ""));
   if (!m) {
     return null;
@@ -568,6 +569,7 @@ export function main(io = {}) {
   /* 「被取消」与「真失败」的分界那句原话只在 `get-build-stage -v` 的 `data.error` 里
    * ⇒ 分类之前先补（ISSUE #2406）。取不到就照旧按状态判，只是念不出原话。 */
   const outcome = classifyBuildOutcome(
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
     firstDetail ? enrichStageErrors(run, slug, sn, firstDetail.json) : null,
   );
   // 这里刻意保留 ||：`name` 是展示名，缺或为空串都退 id —— `??` 管不住空串那一半。

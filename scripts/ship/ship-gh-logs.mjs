@@ -155,7 +155,9 @@ function asList(value) {
  * @returns {string} 令牌；没有时是空串
  */
 export function resolveGhToken(env = {}) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const mirror = String(env?.GITHUB_MIRROR_TOKEN ?? "").trim();
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   return mirror === "" ? String(env?.GITHUB_TOKEN ?? "").trim() : mirror;
 }
 
@@ -171,6 +173,7 @@ export function resolveGhToken(env = {}) {
  * @returns {string} `owner/repo`
  */
 export function resolveGhRepo(env = {}) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const repo = String(env?.GITHUB_MIRROR_REPO ?? "").trim();
   return repo === "" ? DEFAULT_REPO : repo;
 }
@@ -359,6 +362,7 @@ export function shipFailureWindow(lines, maxBytes = SHIP_WINDOW_MAX_BYTES) {
  * @returns {"content" | "environment" | "unknown"} 侧别
  */
 export function classifyFailureName(name) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const text = String(name ?? "");
   /* 准备步骤先判：`Checkout` 也含 `check`，若先跑判据词会被误归为内容判据。 */
   if (ENV_NAME.some((re) => re.test(text))) {
@@ -380,6 +384,7 @@ export function classifyFailureOrigin(failures) {
   const list = Array.isArray(failures) ? failures : [];
   const kinds = new Set(list.map((item) => item.kind));
   const first =
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
     list.find((item) => item.kind !== "unknown")?.name ?? list[0]?.name ?? "(无名 step)";
   if (kinds.has("content") && kinds.has("environment")) {
     return `混合（既有环境侧也有内容判据；首个失败点名「${first}」）`;

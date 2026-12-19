@@ -17,109 +17,13 @@ export const hexColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, "颜色必�
 export const vec3Schema = z.object({ x: z.number(), y: z.number(), z: z.number() }).strict();
 
 /** 程序化动作 id（合同 `actionRef` 的白名单）。 */
-export const PROCEDURAL_ACTION_IDS = [
-  "fold",
-  "hover",
-  "drift",
-  /* 角色动作（P4-D / L2）：骨架侧固定实现，合同只引用 id 与参数。 */
-  "walk",
-  "idle",
-  "wave",
-  "sit",
-  "turn",
-  "run",
-  "jump",
-  "look_down",
-] as const;
-export type ProceduralActionId = (typeof PROCEDURAL_ACTION_IDS)[number];
-
-/** 一个程序化动作的默认参数。合同可覆盖其中任意数值项，但**不能新增键**（QA 校验）。 */
-export const PROCEDURAL_ACTIONS: ReadonlyArray<{
-  readonly duration: number;
-  readonly id: ProceduralActionId;
-  readonly label: string;
-  readonly params: Readonly<Record<string, number>>;
-}> = [
-  {
-    duration: 4,
-    id: "fold",
-    label: "对折（纸）",
-    // 两张纸板沿书脊合拢：angle 是合拢角（度），hinge 是脊线距中心的比例（0 = 正好中线）
-    params: { angle: 180, hinge: 0 },
-  },
-  {
-    duration: 6,
-    id: "hover",
-    label: "微风浮动",
-    // 上下浮沉 + 左右轻摆（米、赫兹）
-    params: { amplitude: 0.06, rate: 0.35, sway: 0.05 },
-  },
-  {
-    duration: 6,
-    id: "drift",
-    label: "平移漂移",
-    // 沿 +X 漂 distance 米，同时抬升 lift 米（纸鹤滑翔/纸片飘走的通用动作）
-    params: { distance: 2, lift: 0.35 },
-  },
-  {
-    id: "walk",
-    label: "行走",
-    duration: 4,
-    params: { distance: 2, speed: 1 },
-  },
-  {
-    id: "idle",
-    label: "待机呼吸",
-    duration: 6,
-    params: { breath: 0.02, rate: 0.25 },
-  },
-  {
-    id: "wave",
-    label: "挥手",
-    duration: 3,
-    params: { angle: 45, hand: 0 },
-  },
-  {
-    id: "sit",
-    label: "坐下",
-    duration: 3,
-    params: { height: 0.45 },
-  },
-  {
-    id: "turn",
-    label: "转身",
-    duration: 2,
-    params: { angle: 90 },
-  },
-  {
-    id: "run",
-    label: "奔跑",
-    duration: 3,
-    params: { distance: 4, speed: 2 },
-  },
-  {
-    id: "jump",
-    label: "跳跃",
-    duration: 2,
-    params: { height: 0.4 },
-  },
-  {
-    id: "look_down",
-    label: "低头",
-    duration: 3,
-    params: { angle: 30 },
-  },
-];
-
-/** 检索：内置程序化动作。 */
-export function findProceduralAction(id: string) {
-  return PROCEDURAL_ACTIONS.find((action) => action.id === id);
-}
-
-/** 程序化动作 id 集合（QA 用）。 */
-export function proceduralActionIdSet(): Set<string> {
-  return new Set(PROCEDURAL_ACTION_IDS);
-}
+export {
+  findProceduralAction,
+  PROCEDURAL_ACTION_IDS,
+  PROCEDURAL_ACTIONS,
+  proceduralActionIdSet,
+  type ProceduralActionId,
+} from "./procedural-actions";
 
 /** 配色（视觉圣经的机器可读形态）：赛璐璐三个色阶 + 墨线 + 分界阈值。 */
 export const paletteSchema = z
@@ -263,6 +167,26 @@ export type SetPiece = z.output<typeof setPieceSchema>;
  */
 export const setPresetSchema = z
   .object({
+    /** 推荐机位（可选）：在室内 / 在场景可拍范围内的机位，工作台「套用场景」会一并写入。
+     *  没有它的预设表示「机位随意」；有它的预设从室外拍会拍到墙——这类预设由数据给出可用机位。 */
+    camera: z
+      .object({
+        /** 机位安全边界（可选）：构图 / 运镜不得把相机移出这个盒子；缺省 = 不钳制。
+         *  室内预设用它兜住「pull 退到墙外只拍到墙」——边界内退到哪都还能看见角色。 */
+        bounds: z
+          .object({
+            max: vec3Schema,
+            min: vec3Schema,
+          })
+          .strict()
+          .optional(),
+        /** 推荐焦距：室内空间小，广角能把角色收全。 */
+        lens: z.number().positive().max(200).default(40),
+        position: vec3Schema,
+        target: vec3Schema,
+      })
+      .strict()
+      .optional(),
     id: z.string().min(1),
     label: z.string().min(1),
     lights: z.array(lightSpecSchema).default([]),
@@ -277,6 +201,18 @@ export const BUILTIN_SETS: ReadonlyArray<SetPreset> = z.array(setPresetSchema).p
   {
     id: "window_room",
     label: "窗边房间（黄昏）",
+    /* 推荐机位：站在后墙（y=-2.6）内侧 0.6 m、略高于台面，朝角色/窗台看。
+     * 24mm 是「静态构图」基准：两名角色与头部都在画幅内；运镜退到 bounds 就停，
+     * 不会穿过后墙变成整片墙面。 */
+    camera: {
+      bounds: {
+        max: { x: 2.2, y: 1.6, z: 1.85 },
+        min: { x: -2.2, y: -2.42, z: 0.3 },
+      },
+      lens: 24,
+      position: { x: 0, y: -2, z: 1.15 },
+      target: { x: 0, y: 0, z: 0.85 },
+    },
     lights: [
       // 室内补光：从相机这一侧左上打进来，读数 0.55；外墙不投影，所以进得来
       {
@@ -379,6 +315,7 @@ export const BUILTIN_SETS: ReadonlyArray<SetPreset> = z.array(setPresetSchema).p
   {
     id: "cloud_floor",
     label: "云海（高空）",
+    camera: { position: { x: 0, y: -3.2, z: 1.3 }, target: { x: 0, y: 0, z: 0.9 } },
     lights: [
       // 室外：夕阳是主光，补光压到 0.04，云海的暗面才分得出来（已验收短片的口径）
       {

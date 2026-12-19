@@ -68,6 +68,7 @@ function expandIdea(
   meta: Pick<ProjectMeta, "title" | "type" | "tone" | "logline">,
 ): Array<Scene> {
   const tone = meta.tone || "温暖治愈";
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
   const type = meta.type || "short_video";
   const base = idea.replace(/[。.！!？?\s]+$/, "");
 

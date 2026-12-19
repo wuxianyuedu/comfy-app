@@ -36,6 +36,7 @@ export function parseDiagArgs(argv) {
   const out = { since: null, tail: DEFAULT_TAIL, out: null, help: false, json: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     if (arg === undefined) {
       continue;
     }
@@ -45,6 +46,7 @@ export function parseDiagArgs(argv) {
       out.json = true;
     } else if (arg === "--since" || arg === "--tail" || arg === "--out") {
       const value = argv[i + 1];
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       if (value === undefined || value === "") {
         throw new Error(`${arg} 缺少取值`);
       }
@@ -77,6 +79,7 @@ export function parseDiagArgs(argv) {
  * @param {string} home
  */
 export function scrubText(text, root, home) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   let out = String(text ?? "");
   if (root !== "") {
     out = out.split(root).join("<root>");

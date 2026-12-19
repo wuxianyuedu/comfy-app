@@ -27,6 +27,13 @@ export type FrameCommand = {
   shotId: string;
 };
 
+/** VRM 角色预览输入（three 预览用；dataUrl 为内嵌 VRM/GLB）。 */
+export type RenderVrmCharacter = {
+  actorId: string;
+  dataUrl: string;
+  modelRef: string;
+};
+
 /** 渲染计划：后端唯一输入。 */
 export type RenderPlan = {
   entities: Array<RenderPrimitive>;
@@ -35,6 +42,7 @@ export type RenderPlan = {
   shots: Array<{ endFrame: number; id: string; startFrame: number }>;
   title: string;
   totalFrames: number;
+  vrmCharacters?: Array<RenderVrmCharacter>;
 };
 
 /** 合同 → 渲染计划。bounds 缺省时用 1×1 的默认体积（渲染后端的占位档）。 */

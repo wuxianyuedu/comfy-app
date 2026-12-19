@@ -153,6 +153,7 @@ describe("取消杀掉的 comfy-cli 退出不写成失败（ISSUE #4800）", () 
      * 落在 kill 等待窗口内、标记仍在场（用户现场的日志顺序即如此：失败横幅
      * 先于「用户取消任务」落盘）。mock 同形：等 close 到达再返回。 */
     vi.mocked(kpt.killProcessTree).mockImplementationOnce(async (opts) => {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       const child = killTargets.get(opts.pid ?? -1);
       if (child?.exitCode === null && !child.killed) {
         await new Promise<void>((resolve) =>
@@ -161,6 +162,7 @@ describe("取消杀掉的 comfy-cli 退出不写成失败（ISSUE #4800）", () 
           }),
         );
       }
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       return { ok: true, via: "mock", pid: opts.pid ?? 0 };
     });
 

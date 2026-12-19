@@ -76,20 +76,13 @@
  * 静态 import，不带 `server-only`。
  */
 import { stock as noNonNullAssertion } from "./oxlint-full-ruleset-stock/no-non-null-assertion.mjs";
-import { stock as noUnnecessaryConditionP1 } from "./oxlint-full-ruleset-stock/no-unnecessary-condition-p1.mjs";
-import { stock as noUnnecessaryConditionP2 } from "./oxlint-full-ruleset-stock/no-unnecessary-condition-p2.mjs";
 import { stock as noConsole } from "./oxlint-full-ruleset-stock/no-console.mjs";
 import { stock as functionComponentDefinitionP1 } from "./oxlint-full-ruleset-stock/function-component-definition-p1.mjs";
 import { stock as functionComponentDefinitionP2 } from "./oxlint-full-ruleset-stock/function-component-definition-p2.mjs";
-import { stock as filenameCaseP1 } from "./oxlint-full-ruleset-stock/filename-case-p1.mjs";
-import { stock as filenameCaseP2 } from "./oxlint-full-ruleset-stock/filename-case-p2.mjs";
-import { stock as curly } from "./oxlint-full-ruleset-stock/curly.mjs";
 import { stock as maxNestedCallbacks } from "./oxlint-full-ruleset-stock/max-nested-callbacks.mjs";
 import { stock as noVarRequires } from "./oxlint-full-ruleset-stock/no-var-requires.mjs";
 import { stock as maxLines } from "./oxlint-full-ruleset-stock/max-lines.mjs";
 import { stock as noShadow } from "./oxlint-full-ruleset-stock/no-shadow.mjs";
-import { stock as noUnderscoreDangle } from "./oxlint-full-ruleset-stock/no-underscore-dangle.mjs";
-import { stock as maxDepth } from "./oxlint-full-ruleset-stock/max-depth.mjs";
 
 /**
  * 35 条规则本体（判决面 `rules:`）：值照抄预设、severity 一律 error。
@@ -113,8 +106,13 @@ export const fullRulesetStockRules = {
   "unicorn/filename-case": [
     "error",
     /* 预设的默认值就是这两条：`ignore` 压住 `[id]` / `_x` 这类文件名。原值里的 `\[.*\]`
-     * 是正则源码，用 String.raw 免得再逃一层（`unicorn/prefer-string-raw` 也要求这么写）。 */
-    { case: "kebabCase", ignore: [String.raw`\[.*\]`, "^_.*"] },
+     * 是正则源码，用 String.raw 免得再逃一层（`unicorn/prefer-string-raw` 也要求这么写）。
+     * 追加 `^[A-Z].*\.tsx$`：R1 已强制 src 下 `.tsx` 组件文件 PascalCase（ui/ 除外反向），
+     * 与 kebab-case 互斥；组件文件名判据归 R1，本规则继续管 .ts 等其余文件。 */
+    {
+      case: "kebabCase",
+      ignore: [String.raw`\[.*\]`, "^_.*", String.raw`^[A-Z].*\.tsx$`],
+    },
   ],
   "typescript/array-type": ["error", { default: "generic" }],
   curly: "error",
@@ -169,23 +167,15 @@ function mergeStock(parts) {
  */
 export const fullRulesetStock = [
   { rule: "typescript/no-non-null-assertion", files: noNonNullAssertion },
-  {
-    rule: "typescript/no-unnecessary-condition",
-    files: mergeStock([noUnnecessaryConditionP1, noUnnecessaryConditionP2]),
-  },
   { rule: "no-console", files: noConsole },
   {
     rule: "react/function-component-definition",
     files: mergeStock([functionComponentDefinitionP1, functionComponentDefinitionP2]),
   },
-  { rule: "unicorn/filename-case", files: mergeStock([filenameCaseP1, filenameCaseP2]) },
-  { rule: "curly", files: curly },
   { rule: "max-nested-callbacks", files: maxNestedCallbacks },
   { rule: "typescript/no-var-requires", files: noVarRequires },
   { rule: "max-lines", files: maxLines },
   { rule: "no-shadow", files: noShadow },
-  { rule: "no-underscore-dangle", files: noUnderscoreDangle },
-  { rule: "max-depth", files: maxDepth },
 ];
 
 /**
@@ -199,7 +189,7 @@ export const fullRulesetStock = [
  *
  * @param {string} literalPath
  */
-function toGlobPattern(literalPath) {
+export function toGlobPattern(literalPath) {
   let pattern = "";
   for (const char of literalPath) {
     pattern += char === "[" ? "[[]" : char === "]" ? "[]]" : char;

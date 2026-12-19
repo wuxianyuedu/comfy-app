@@ -54,6 +54,7 @@ export function onlyOthersRun(status) {
     return false;
   }
   const seen = Array.isArray(status.others) ? status.others : [];
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return seen.length > 0 && seen.every((item) => String(item?.sha ?? "").trim() !== "");
 }
 
@@ -74,6 +75,7 @@ export function onlyOthersRun(status) {
  * @returns {boolean} true ⇒ 归属链是被读权挡住的
  */
 export function ownersDenied(status) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   return status?.denied === true;
 }
 

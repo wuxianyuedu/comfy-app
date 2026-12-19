@@ -168,6 +168,7 @@ export async function fetchGaBundleRedStreak({
         return { days: "unknown", note: `run ${sn} 的 job 清单应答认不出形状` };
       }
       const job = listing.jobs[0];
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
       if (!job || job.id === undefined || job.id === null) {
         return {
           days: "unknown",

@@ -27,6 +27,7 @@
  */
 export function cloneJsonGraph(value: unknown): unknown {
   const serialized = JSON.stringify(value);
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   if (serialized === undefined) {
     return value;
   }

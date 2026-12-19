@@ -5,9 +5,13 @@ import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
+import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select";
 import { Progress } from "~/components/ui/progress";
 import { trimFixed } from "~/lib/number-format";
+import { CAMERA_MOVE_IDS } from "~/lib/codefilm/builtin-camera-moves";
+import { COMPOSITION_IDS } from "~/lib/codefilm/builtin-compositions";
 import type { CodeFilmRenderFrame } from "~/lib/codefilm/render-status";
+import { estimateShotRenderCost } from "~/lib/codefilm/render-budget";
 import type { CodeFilmRenderRow } from "./hooks/use-codefilm-workspace";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -19,6 +23,26 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 const ACTIVE = new Set(["PENDING", "RUNNING"]);
+
+export const COMPOSITION_LABEL: Record<(typeof COMPOSITION_IDS)[number], string> = {
+  center: "居中",
+  low_angle: "低机位",
+  over_shoulder: "过肩",
+  rule_of_thirds: "三分法",
+  symmetry: "对称",
+  diagonal: "对角线",
+};
+export const MOVE_LABEL: Record<(typeof CAMERA_MOVE_IDS)[number], string> = {
+  dolly: "移镜",
+  handheld: "手持晃动",
+  pan: "横摇",
+  pull: "拉镜",
+  push: "推镜",
+  tilt: "俯仰",
+  orbit: "环绕",
+  crane: "升降",
+  truck: "横移",
+};
 
 function statusVariant(status: string): "default" | "destructive" | "outline" | "secondary" {
   if (status === "DONE") {
@@ -34,11 +58,23 @@ function statusVariant(status: string): "default" | "destructive" | "outline" | 
 }
 
 export type CodeFilmShotCardProps = {
+  /** 渲染成本估算的输入（fps 与样式因子来自合同）。 */
+  budget: { fps: number; outlineOpacity: number; outlineWidth: number };
+  composition?: (typeof COMPOSITION_IDS)[number];
   description: string;
   durationSec: number;
   frames: Record<string, CodeFilmRenderFrame>;
+  /** 有无机位；没有时构图 / 运镜选择禁用。 */
+  hasCameraSpec: boolean;
+  /** 本镜是否命中 VRM 角色（用于渲染耗时估算）。 */
+  hasVrm?: boolean;
+  /** 本镜的 QA 提示（按字段路径归属）。 */
+  issues: Array<string>;
+  lineQuality: "default" | "enhanced";
+  move?: (typeof CAMERA_MOVE_IDS)[number];
   onAdopt: (renderId: string) => void;
   onCancel: (renderId: string) => void;
+  onFieldChange: (field: "composition" | "lineQuality" | "move", value: string) => void;
   onRender: () => void;
   renders: Array<CodeFilmRenderRow>;
   shotId: string;
@@ -53,6 +89,14 @@ export const CodeFilmShotCard = (props: CodeFilmShotCardProps) => {
   const active = latest !== undefined && ACTIVE.has(status);
   const adoptedId = props.renders.find((row) => row.adoptedAt !== null)?.id ?? null;
   const errorText = (live?.error ?? latest?.error ?? "").trim();
+  const estimate = estimateShotRenderCost({
+    durationSec: props.durationSec,
+    fps: props.budget.fps,
+    lineQuality: props.lineQuality,
+    outlineOpacity: props.budget.outlineOpacity,
+    outlineWidth: props.budget.outlineWidth,
+    vrm: props.hasVrm ?? false,
+  });
 
   return (
     <section className="border-border-subtle rounded-xl border p-3">
@@ -61,9 +105,69 @@ export const CodeFilmShotCard = (props: CodeFilmShotCardProps) => {
         <span className="text-ink-soft min-w-0 flex-1 truncate text-xs">
           {props.description} · {trimFixed(props.durationSec, 1) ?? "?"}s
         </span>
+        <span className="text-ink-fainter text-2xs">
+          约 {estimate.seconds}s @1080p · {estimate.tier}（估算）
+        </span>
         <Badge variant={statusVariant(status)}>{STATUS_LABEL[status] ?? status}</Badge>
         {adoptedId !== null && <Badge variant="outline">已采用</Badge>}
       </div>
+
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <NativeSelect
+          aria-invalid={props.issues.length > 0}
+          aria-label={`${props.shotId} 线稿档位`}
+          onChange={(event) => {
+            props.onFieldChange("lineQuality", event.target.value);
+          }}
+          size="sm"
+          value={props.lineQuality}
+        >
+          <NativeSelectOption value="default">干净线稿</NativeSelectOption>
+          <NativeSelectOption value="enhanced">增强线稿</NativeSelectOption>
+        </NativeSelect>
+        <NativeSelect
+          aria-label={`${props.shotId} 构图`}
+          disabled={!props.hasCameraSpec}
+          onChange={(event) => {
+            props.onFieldChange("composition", event.target.value);
+          }}
+          size="sm"
+          value={props.composition ?? ""}
+        >
+          <NativeSelectOption value="">机位自带构图</NativeSelectOption>
+          {COMPOSITION_IDS.map((id) => (
+            <NativeSelectOption key={id} value={id}>
+              {COMPOSITION_LABEL[id]}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+        <NativeSelect
+          aria-label={`${props.shotId} 运镜`}
+          disabled={!props.hasCameraSpec}
+          onChange={(event) => {
+            props.onFieldChange("move", event.target.value);
+          }}
+          size="sm"
+          value={props.move ?? ""}
+        >
+          <NativeSelectOption value="">固定机位</NativeSelectOption>
+          {CAMERA_MOVE_IDS.map((id) => (
+            <NativeSelectOption key={id} value={id}>
+              {MOVE_LABEL[id]}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+        {!props.hasCameraSpec && (
+          <span className="text-ink-fainter text-2xs">补机位后可选构图 / 运镜</span>
+        )}
+      </div>
+      {props.issues.length > 0 && (
+        <ul className="text-destructive text-2xs mt-1">
+          {props.issues.map((message) => (
+            <li key={message}>{message}</li>
+          ))}
+        </ul>
+      )}
 
       <Progress className="mt-2" value={progress} />
 

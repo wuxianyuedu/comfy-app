@@ -28,6 +28,15 @@ vi.mock("./instance-kind", () => ({ classifyComfyInstall: vi.fn() }));
 vi.mock("./proc-detect", () => ({
   findPidForMainPyDetailed: vi.fn(),
   findPidListeningPort: vi.fn(),
+  // 状态测试不验缓存层：commandLinesCached 透传给注入的 fetcher（即 procs.mjs 里
+  // processCommandLines 的 mock）。空 pids 直接给空 Map（与真实实现「没得取就不调」一致）。
+  commandLinesCached: vi.fn(
+    (
+      pids: Array<number>,
+      fetcher: (p: Array<number>) => Promise<Map<number, string | null>>,
+    ): Promise<Map<number, string | null>> =>
+      pids.length > 0 ? fetcher(pids) : Promise.resolve(new Map<number, string | null>()),
+  ),
 }));
 vi.mock("./env-python", () => ({ collectComfyPythonCandidates: vi.fn() }));
 /* 「配置端口抢跑」用的直连探测：测试里默认「没人应答」，避免真发 HTTP。
@@ -274,20 +283,23 @@ describe("getComfyRuntimeSnapshot — 外部实例也要认出来", () => {
     expect(findPidForMainPyDetailed).not.toHaveBeenCalled();
   });
 
-  it("端口-only 场景补取命令行：进程表命中时带出 CommandLine（#5647）", async () => {
+  it("端口-only 场景补取命令行：按端口反查到 PID 再带出 CommandLine（#5647）", async () => {
     vi.mocked(getSettingsSync).mockReturnValue(settingsWith(String.raw`C:\Comfy`, 8188));
     vi.mocked(probeComfyAtPort).mockResolvedValue("http://127.0.0.1:8188");
-    vi.mocked(findPidForMainPyDetailed).mockResolvedValue({
-      pid: 4321,
-      failed: false,
-      commandLine: String.raw`"C:\Comfy\python_embeded\python.exe" -s "C:\Comfy\main.py" --port 8188`,
-    });
+    vi.mocked(listeningPidsOnPort).mockResolvedValue([4321]);
+    vi.mocked(processCommandLines).mockResolvedValue(
+      new Map([
+        [4321, String.raw`"C:\Comfy\python_embeded\python.exe" -s "C:\Comfy\main.py" --port 8188`],
+      ]),
+    );
     const snap = await getComfyRuntimeSnapshot({ force: true });
     expect(snap.source).toBe("port");
     expect(snap.commandLine).toContain("main.py");
     /* ISSUE #6246：命令行里出现配置路径下的 main.py ⇒ 「本应用配置路径的实例」。
      * 同配路径的多检出共用这一档（都在本应用管理内），不区分是哪个检出拉起的。 */
     expect(snap.via).toContain("本应用配置路径的实例");
+    /* 端口反查已给出命令行，不再为它回落全表进程表枚举（comfyStatus 3–8s 根因的修法）。 */
+    expect(findPidForMainPyDetailed).not.toHaveBeenCalled();
   });
 
   it("端口-only 但进程表定位不到：命令行留 null，不编造（#5647）", async () => {
@@ -635,21 +647,22 @@ describe("didQueryProcTable — 区分「查过没命中」与「根本没查」
  * 「结论不被权威端口查询拖慢」仍由下面「配置端口抢跑」那一组守着。
  */
 describe("配置端口已应答 → 判「在跑」并补取命令行", () => {
-  it("端口有人应答即命中，并额外查进程表带出命令行（#5647）", async () => {
+  it("端口有人应答即命中，并按端口反查带出命令行（#5647）", async () => {
     vi.mocked(probeComfyAtPort).mockResolvedValue("http://127.0.0.1:8188");
-    vi.mocked(findPidForMainPyDetailed).mockResolvedValue({
-      pid: 4321,
-      failed: false,
-      commandLine: String.raw`"C:\Comfy\python.exe" "C:\Comfy\main.py"`,
-    });
+    vi.mocked(listeningPidsOnPort).mockResolvedValue([4321]);
+    vi.mocked(processCommandLines).mockResolvedValue(
+      new Map([[4321, String.raw`"C:\Comfy\python.exe" "C:\Comfy\main.py"`]]),
+    );
     const snap = await getComfyRuntimeSnapshot({ force: true });
     expect(snap.running).toBe(true);
     expect(snap.port).toBe(8188);
     expect(snap.source).toBe("port");
     expect(snap.unverified).toBe(false);
-    // #5647：额外查进程表只为取命令行，不改变「在跑」的结论
+    // #5647：端口反查 PID 再取命令行，只为展示，不改变「在跑」的结论
     expect(snap.commandLine).toContain("main.py");
-    expect(findPidForMainPyDetailed).toHaveBeenCalled();
+    // 新链路走端口反查，不再为展示字段回落全表进程表枚举（comfyStatus 3–8s 修法）
+    expect(listeningPidsOnPort).toHaveBeenCalledWith(8188);
+    expect(findPidForMainPyDetailed).not.toHaveBeenCalled();
     // 上层据此把「没命中」坐实成「未运行」是安全的：这次结论不是「没得查」
     expect(snap.didQueryProcTable).toBe(true);
   });

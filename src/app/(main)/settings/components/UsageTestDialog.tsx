@@ -258,7 +258,6 @@ export function UsageTestDialog({
     </Dialog>
   );
 }
-
 /** video 专用的 mode 快捷选择与「mode 被图片覆盖」救援提示。纯展示，动作全经 d。 */
 function UsageVideoModeQuickPick({
   d,
@@ -272,6 +271,7 @@ function UsageVideoModeQuickPick({
   const modeValue = usageTest.fields.find((f) => f.key === "mode")?.value;
   const trimmedModeValue = modeValue?.trim();
   const modeValueIsBroken =
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     modeValue !== null && modeValue !== undefined && isModeValueBroken(modeValue);
   const modeToggleValue =
     trimmedModeValue !== undefined &&
@@ -359,7 +359,6 @@ function UsageVideoModeQuickPick({
     </>
   );
 }
-
 /** 请求体额外字段编辑器：空态提示 + 字段行（上传 / 链接 / 删除）+ 添加按钮。纯展示。 */
 function UsageFieldEditor({
   d,
@@ -472,7 +471,6 @@ function UsageFieldEditor({
     </>
   );
 }
-
 /** 调用结果面板：成功与失败、文本 / 图片 / 视频，以及未完成任务的「继续等待」出口。 */
 function UsageTestResultPanel({
   c,
@@ -493,6 +491,7 @@ function UsageTestResultPanel({
           <>
             <p className="bg-success/10 text-success-strong mb-2 rounded-lg px-3 py-2 text-xs">
               {result.detail}
+              {/* oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据 */}
               {result.elapsedMs !== null &&
                 result.elapsedMs !== undefined &&
                 ` · 耗时 ${fixed(result.elapsedMs / 1000, 1) ?? "0"}s`}
@@ -550,6 +549,7 @@ function UsageTestResultPanel({
                     }}
                     variant="warning-solid"
                   >
+                    {/* oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据 */}
                     {usageTest.querying ? (
                       <Spinner className="text-primary-foreground size-3" />
                     ) : (

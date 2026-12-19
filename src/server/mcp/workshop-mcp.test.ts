@@ -59,6 +59,11 @@ const orchestrator = vi.hoisted(() => ({
     shotCount: 1,
     videoGenerations: 1,
   })),
+  getRunStatus: vi.fn(() => ({
+    projectId: "p1",
+    run: { status: "idle" },
+    action: { kind: "idle" },
+  })),
   setStoryboard: vi.fn((_id: string, list: Array<unknown>) => {
     seen.shots = list;
     return [{ id: "s1" }];
@@ -133,6 +138,7 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
   workshop_preview_script_impact: { ...SESSION, markdown: "# 改后的剧本" },
   workshop_apply_script_impact: { ...SESSION, markdown: "# 改后的剧本" },
   workshop_estimate_run: { ...SESSION, localOnly: true },
+  workshop_get_run_status: SESSION,
   workshop_set_storyboard: {
     ...SESSION,
     shots: [{ id: "s1", index: 0, description: "猫走进雨里" }],
@@ -166,6 +172,7 @@ const TOOL_TARGETS: Record<string, string> = {
   workshop_preview_script_impact: "previewScriptImpact",
   workshop_apply_script_impact: "applyScriptImpact",
   workshop_estimate_run: "estimateRun",
+  workshop_get_run_status: "getRunStatus",
   workshop_set_storyboard: "setStoryboard",
   workshop_generate_image: "generateImage",
   workshop_submit_video: "submitVideo",
@@ -233,7 +240,7 @@ describe("工坊 MCP 工具面", () => {
     const names = listed.tools.map((tool) => tool.name).sort();
     expect(names).toEqual(Object.keys(TOOL_CALLS).sort());
     /* 扫描面非空：表被清空时「两边都空」也长得像「都对上了」。 */
-    expect(names.length).toBe(23);
+    expect(names.length).toBe(24);
   });
 
   it.for(Object.keys(TOOL_CALLS))("%s 翻译到对应的服务端出口", async (tool) => {
@@ -398,6 +405,7 @@ describe("工坊 MCP 工具面", () => {
     const listed = await client.listTools();
     const loose = listed.tools
       .filter((tool) => {
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         const shape = JSON.stringify(tool.inputSchema ?? {});
         /* JSON Schema 里 `z.any()` 落成真空 schema（`{}`）或 `additionalProperties`
          * 全放的数组；这两形态都意味着「什么都收」。 */

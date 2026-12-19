@@ -83,6 +83,7 @@ export function observeElementResize(el: Element, callback: Listener): () => voi
     if (set.size === 0) {
       listeners.delete(el);
       /* 测试桩 / 老实现可能只有 observe + disconnect，没有 unobserve。 */
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       observer?.unobserve?.(el);
     }
   };

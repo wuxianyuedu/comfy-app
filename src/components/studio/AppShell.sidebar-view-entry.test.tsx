@@ -133,7 +133,7 @@ describe("设置不在侧栏（ISSUE #1784：入口收归顶栏）", () => {
     const sidebarItems = screen
       .getAllByRole("listitem")
       .filter((item) => item.dataset.sidebar === "menu-item");
-    expect(sidebarItems.filter((item) => item.textContent?.includes("设置"))).toEqual([]);
+    expect(sidebarItems.filter((item) => item.textContent.includes("设置"))).toEqual([]);
     /* 顶栏右上角现在有**直达**的「设置」图标按钮（ISSUE #3789：不必再点
        应用菜单 → 设置 两次）；应用菜单里的「设置」项也仍在。 */
     expect(screen.getByRole("button", { name: "设置" })).toBeInTheDocument();

@@ -166,6 +166,26 @@ jobs:
         timeout-minutes: 30 # 对位 CNB `每日 ESLint 零警告` 30m
         run: pnpm run lint
 
+      # 代码成片的「快速预览」把逐帧 PNG 合成 mp4 要 ffmpeg；Ubuntu runner 镜像不带它，
+      # 而浏览器安装那一步只取 headless shell（playwright 自带的 ffmpeg 下载物刻意不取）。
+      # 缺它时 renderThree 抛「未检测到 ffmpeg」，工作台只出提示、不出 <video>，
+      # 全量 E2E 的 codefilm-workbench 等视频 150s 三次全红，本机装了 ffmpeg 测不出来。
+      # 两步 apt 各带硬超时：慢镜像第一次被掐时保留已下载的 deb，第二次接着装。
+      - name: 装 ffmpeg（代码成片 three 首帧预览的合成前置）
+        timeout-minutes: 10
+        run: |
+          for attempt in 1 2; do
+            if sudo timeout 180 apt-get update -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o DPkg::Lock::Timeout=120 \
+              && sudo timeout 480 apt-get install -y --no-install-recommends -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o DPkg::Lock::Timeout=120 ffmpeg; then
+              exit 0
+            fi
+            if [ "$attempt" = "2" ]; then
+              exit 1
+            fi
+            sudo rm -rf /var/lib/apt/lists/*
+            sudo dpkg --configure -a || true
+          done
+
       - name: 浏览器安装（cnb 同款入口；npmmirror 镜像源同 CNB）
         timeout-minutes: 20 # 对位 CNB `每日浏览器安装` 20m
         env:

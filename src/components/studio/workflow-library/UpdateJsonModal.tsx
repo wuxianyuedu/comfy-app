@@ -115,6 +115,7 @@ export function UpdateJsonModal({
               {error}
             </p>
           )}
+          {/* oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据 */}
           {hasReport && report !== null && (
             <div className="border-warning/25 bg-warning/8 text-3xs rounded-lg border px-3 py-2">
               <p className="text-warning-strong mb-1 font-semibold">

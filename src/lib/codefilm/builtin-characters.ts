@@ -17,11 +17,19 @@ export const OUTFIT_PRESET_IDS = ["school_uniform", "traveler_coat"] as const;
 /** 眼睛形状。 */
 export const EYE_SHAPE_IDS = ["round", "almond", "narrow"] as const;
 
-/** 参数化角色规格（合同 v3 的 `characters[]` 元素）。全部字段带默认值：给个 id 就能出一版。 */
+/** 内置 VRM 资产 id（与 `scripts/renderer/blender/assets/vrm/<id>.vrm` 一一对应）。 */
+export const VRM_MODEL_IDS = ["seed_san", "vrm1_constraint_twist"] as const;
+
+/** 参数化角色规格（合同 v3 的 `characters[]` 元素）。全部字段带默认值：给个 id 就能出一版。
+ * `modelRef` 指向内置 VRM 资产 id（`scripts/renderer/blender/assets/vrm/<id>.vrm`）；
+ * 缺省时走原有参数化角色路径，向后兼容。
+ */
 export const characterSpecSchema = z
   .object({
     id: z.string().min(1),
     name: z.string().default(""),
+    /** 可选：内置 VRM 资产 id。存在时渲染走 VRM 路径，外观参数仅作元数据保留。 */
+    modelRef: z.enum(VRM_MODEL_IDS).optional(),
     body: z
       .object({
         /** 身高（米）。 */
@@ -86,10 +94,23 @@ export const BUILTIN_CHARACTERS: ReadonlyArray<CharacterSpec> = z.array(characte
     hair: { color: "#4a3326", styleId: "short" },
     outfit: { color: "#6b5a3a", presetId: "traveler_coat" },
   },
+  {
+    id: "seed_san",
+    name: "Seed-san（VRM）",
+    modelRef: "seed_san",
+  },
+  {
+    id: "vrm1_constraint_twist",
+    name: "VRM1 Twist（VRM）",
+    modelRef: "vrm1_constraint_twist",
+  },
 ]);
 
 /** 外观签名：跨镜/跨集一致性 QA 的比对键（名字与 id 不进签名 —— 改名不算换人）。 */
 export function characterSignature(spec: CharacterSpec): string {
+  if (spec.modelRef) {
+    return JSON.stringify(["vrm", spec.modelRef]);
+  }
   return JSON.stringify([
     spec.body.height,
     spec.body.build,

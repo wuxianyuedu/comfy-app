@@ -14,7 +14,15 @@ from . import cel, core
 _INK = "#3a1620"
 
 
-def setup_post(name="anime_post", bloom=None, outline=None, line_texture=None, line_pressure=True):
+def setup_post(
+    name="anime_post",
+    bloom=None,
+    outline=None,
+    line_texture=None,
+    line_pressure=True,
+    taper=0.0,
+    jitter=0.0,
+):
     """建一个合成效果并挂到场景上。返回控制点（可给线宽打关键帧）。
 
     bloom=(阈值, 强度, 尺寸 0..1, 质量 High/Medium/Low)。
@@ -22,6 +30,8 @@ def setup_post(name="anime_post", bloom=None, outline=None, line_texture=None, l
     （cel.cel_material(facet=...)，要先 cel.ensure_facet_aov()）。线只出现在两种地方：
     同一物体上法线夹角够大的折痕，和两个物体（或物体与背景）的交界。
     width_px 是像素宽度：特写 2.0 左右，远景 1.0 左右，用 key_outline() 按镜头切。
+    taper 0..1：调曲率混宽强度（Sobel 档近似）；jitter 0..1：用 line_texture 的确定性噪声
+    调制线量（低幅墨量抖动）。完整的方向性收笔/顶点抖动在 Freestyle 增强档。
     """
     sc = bpy.context.scene
     eff = sc.compositor_effects.new(name=name)
@@ -74,18 +84,68 @@ def setup_post(name="anime_post", bloom=None, outline=None, line_texture=None, l
         soften = tree.nodes.new("CompositorNodeBlur")
         soften.inputs["Size"].default_value = (0.7, 0.7)
         cel.feed(tree, widen, "Mask", soften, "Image")
+        fac = (soften, "Image")
         # 线压感（L3 路线 2-lite）：强对比轮廓吃更多墨、弱边收淡 —— 线在画面里不再均匀。
         # 用同一份 Sobel 幅值做权重（不需要新 pass），是曲率调制的低风险近似。
         # 1080p 实测比干净档贵约 38%（超过 15% 预算）⇒ 只挂在显式样式档（漫画/速写），默认干净档关闭。
         if line_pressure:
             pressure = cel.map_range(
-                tree, (strong, "Value"), lo * 1.15, hi * 1.9, 0.6, 1.0, "SMOOTHSTEP", loc=(-200, -520)
+                tree,
+                (strong, "Value"),
+                lo * 1.15,
+                hi * 1.9,
+                max(0.35, 0.6 - 0.35 * taper),
+                1.0,
+                "SMOOTHSTEP",
+                loc=(-200, -520),
             )
             fac = (cel.math_node(tree, "MULTIPLY", (soften, "Image"), (pressure, "Result"), clamp=True, loc=(-50, -460)), "Value")
             ctl["line_pressure"] = pressure
+            # 逐像素线宽（路线 2-lite）：第二档更宽的遮罩，按曲率代理（Sobel 幅值）混入 ——
+            # 凸/强边更粗、弱边更细。只是线宽随内容变化的近似，不是逐顶点曲率。
+            wide = tree.nodes.new("CompositorNodeDilateErode")
+            cel.feed(tree, mask_out[0], mask_out[1], wide, "Mask")
+            wide.inputs["Size"].default_value = max(1, int((width - 2.0) / 2.0 + 0.5) + 1)
+            wide_soft = tree.nodes.new("CompositorNodeBlur")
+            wide_soft.inputs["Size"].default_value = (0.7, 0.7)
+            cel.feed(tree, wide, "Mask", wide_soft, "Image")
+            width_mix = tree.nodes.new("ShaderNodeMix")
+            width_mix.data_type = "RGBA"
+            cel.feed(tree, pressure, "Result", width_mix, 0)
+            tree.links.new(soften.outputs["Image"], width_mix.inputs[6])
+            tree.links.new(wide_soft.outputs["Image"], width_mix.inputs[7])
+            fac = (width_mix, "Result")
         if opacity < 1.0:
             atten = cel.math_node(tree, "MULTIPLY", fac, opacity, loc=(-100, -300))
             fac = (atten, "Value")
+        if jitter > 0.0 and line_texture is not None:
+            # 线条抖动（Sobel 档近似）：用同一张确定性噪声调制线量，线宽/墨量出现低幅起伏。
+            # 噪声图只生成一次（与干笔质感共用）；顶点级抖动在 Freestyle 增强档由几何修饰器完成。
+            jitter_tex = tree.nodes.new("CompositorNodeImage")
+            jitter_tex.image = line_texture
+            jitter_sep = tree.nodes.new("CompositorNodeSeparateColor")
+            tree.links.new(jitter_tex.outputs["Image"], jitter_sep.inputs[0])
+            jitter_fac = cel.map_range(
+                tree,
+                (jitter_sep, 0),
+                0.55,
+                1.0,
+                1.0 - 0.45 * jitter,
+                1.0,
+                "LINEAR",
+                loc=(0, -600),
+            )
+            fac = (
+                cel.math_node(
+                    tree,
+                    "MULTIPLY",
+                    fac,
+                    (jitter_fac, "Result"),
+                    clamp=True,
+                    loc=(50, -560),
+                ),
+                "Value",
+            )
         # 线条强度「呼吸」（L3 画面表现）：线宽插座是 IntPixel（只能整数），
         # 所以手绘感做在**强度的浮点通道**上：每帧给遮罩乘一个 0.88~1.0 的确定性抖动。
         boil = tree.nodes.new("ShaderNodeMath")
@@ -95,8 +155,9 @@ def setup_post(name="anime_post", bloom=None, outline=None, line_texture=None, l
         fac = (boil, "Value")
         ctl["boil"] = boil.inputs[1]
         ink_layer = None
-        if line_texture is not None:
+        if line_texture is not None and opacity < 1.0:
             # 干笔质感：墨色乘一张程序化噪声（静态纸纹），线在纸面上有深浅而非整条均匀。
+            # 只在半透明墨线档（sketch）启用；漫画档的噪声只用于线量抖动，不改墨色。.
             tex = tree.nodes.new("CompositorNodeImage")
             tex.image = line_texture
             tex_ink = tree.nodes.new("ShaderNodeMix")

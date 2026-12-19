@@ -335,6 +335,13 @@ const DOMAIN_EXEMPT = new Set([
   "src/lib/skills-seed-anime-studio.ts",
   "src/lib/skills-seed-anime-world.ts",
   "src/lib/skills-seed-anime-manga.ts",
+  // #6444 拆件：三份种子各拆两段（数据太长的唯一出口），同样属顶层种子出口。
+  "src/lib/skills-seed-anime-manga-1.ts",
+  "src/lib/skills-seed-anime-manga-2.ts",
+  "src/lib/skills-seed-anime-studio-1.ts",
+  "src/lib/skills-seed-anime-studio-2.ts",
+  "src/lib/skills-seed-anime-world-1.ts",
+  "src/lib/skills-seed-anime-world-2.ts",
   "src/lib/update-check-client.ts",
   // 跨域 UI 与烘焙数据
   "src/lib/full-screen-layer.ts",

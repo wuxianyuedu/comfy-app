@@ -23,9 +23,12 @@ describe("SeedModeButton", () => {
     expect(trigger).not.toHaveAttribute("title");
   });
 
-  it("未指定模式时回退到「固定值」", () => {
+  it("未指定模式时如实显示「未设定」，不承诺一个不会下发的档位", () => {
+    /* 显示必须与下发同一口径：下发侧对未设定的处理是「不覆盖，按工作流模板自带的
+     * control_after_generate 原样下发」。缺省回退「固定值」会让作者看到固定值、
+     * 请求里却是模板的 randomize。 */
     render(<SeedModeButton mode={undefined} onPick={noop} />);
-    expect(screen.getByRole("button", { name: "固定值" })).toHaveTextContent("固定值");
+    expect(screen.getByRole("button", { name: "未设定" })).toHaveTextContent("未设定");
   });
 
   it("点开面板后给出四个模式，且当前项带 aria-selected", () => {
@@ -35,7 +38,7 @@ describe("SeedModeButton", () => {
     /* 触发器自身也带当前标签，故按 `aria-selected` 数选项（P1 判据口径：
        选项行是 `<Button role="option">`）。 */
     const options = screen.getAllByRole("option");
-    expect(options.map((element) => element.textContent?.slice(0, 3))).toEqual([
+    expect(options.map((element) => element.textContent.slice(0, 3))).toEqual([
       "固定值",
       "递增值",
       "递减值",
@@ -46,14 +49,13 @@ describe("SeedModeButton", () => {
     expect(selected[0]).toHaveTextContent("随机值");
   });
 
-  it("未指定模式时打开面板，「固定值」项带 aria-selected（与触发器回退一致，#6594）", () => {
+  it("未指定模式时打开面板：四个选项都未选中（与触发器的「未设定」一致）", () => {
     render(<SeedModeButton mode={undefined} onPick={noop} />);
-    fireEvent.click(screen.getByRole("button", { name: "固定值" }));
+    fireEvent.click(screen.getByRole("button", { name: "未设定" }));
 
     const options = screen.getAllByRole("option");
     const selected = options.filter((element) => element.getAttribute("aria-selected") === "true");
-    expect(selected).toHaveLength(1);
-    expect(selected[0]).toHaveTextContent("固定值");
+    expect(selected).toHaveLength(0);
   });
 
   it("点选项即回调并收起面板", () => {

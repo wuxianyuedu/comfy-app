@@ -31,12 +31,12 @@ function TabHarness({ onValueChange }: { onValueChange?: () => void }) {
       value={DEFAULT_DETAIL_TAB}
     >
       <TabsList
-        className="border-border-subtle h-auto w-full justify-start gap-1 rounded-none border-b px-4"
+        className="border-border-subtle line-tab-list w-full justify-start gap-1 rounded-none border-b px-4"
         variant="line"
       >
         {DETAIL_TABS.map((tab) => (
           <TabsTrigger
-            className="detail-tab-trigger h-auto flex-none rounded-none px-3 py-2.5 text-xs font-medium"
+            className="detail-tab-trigger line-tab-trigger-on-rule flex-none rounded-none px-3 py-2.5 text-xs font-medium"
             key={tab.key}
             value={tab.key}
           >
@@ -103,6 +103,26 @@ describe("详情面板页签走 ui/tabs", () => {
     expect(block).not.toBeNull();
     expect(block?.[0]).toMatch(/var\(--color-primary\)/);
     expect(block?.[0]).toMatch(/var\(--color-accent\)/);
+  });
+
+  it("指示条压在页签条底线上，不溢出进滚动内容（选中态不与下方行重叠）", () => {
+    /* 几何走四处共用的作者层出口（层序在 utilities 之后，才压得住基元组变体）：
+     * `.line-tab-list { height: auto }` —— 视图的 `h-auto` 类被基元 `group-data…h-8`
+     * 按排序压住是死类，触发器 py-2.5 撑破 32px 条高后下划线落点比标称更深；
+     * `.line-tab-trigger-on-rule::after { bottom: -4px }` —— p-0.75 的 3px + border-b 的
+     * 1px 恰为条的外缘，2px 指示条正压线；基元的 -5px 会画到条外、叠在滚动内容顶部。
+     * 另三处同型用法的锁见 `src/components/ui/tabs-line-geometry.test.ts`。 */
+    const css = readFileSync(path.resolve(ROOT, "../../../app/globals.css"), "utf8");
+    const listBlock = /\.line-tab-list \{[^}]*\}/.exec(css);
+    expect(listBlock?.[0]).toMatch(/height: auto;/);
+    const onRuleBlock = /\.line-tab-trigger-on-rule::after \{[^}]*\}/.exec(css);
+    expect(onRuleBlock?.[0]).toMatch(/bottom: -4px;/);
+    /* 视图那排页签必须挂上钩子类，否则上面的几何钉不住真实渲染。 */
+    const view = read("WorkflowLibraryDetailView.tsx");
+    expect(view).toMatch(/line-tab-list/);
+    expect(view).toMatch(/line-tab-trigger-on-rule/);
+    /* 渐变色仍只从详情自己的出口出，几何与颜色分开。 */
+    expect(/\.detail-tab-trigger::after \{[^}]*\}/.exec(css)?.[0]).not.toMatch(/bottom:/);
   });
 });
 

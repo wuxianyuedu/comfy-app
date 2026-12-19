@@ -143,6 +143,7 @@ function recordNodeSample(samples: Map<string, string>, pair: string, violation:
   const first = violation.nodes[0];
   samples.set(
     pair,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     `${first?.failureSummary ?? "?"} ⟵ ${first?.target?.join(" ") ?? "?"}`.slice(0, 300),
   );
 }

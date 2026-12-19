@@ -5,42 +5,32 @@
 // 拉起。LLM/ComfyUI 真实产出需端到端验证；循环控制（计划→执行→审批/暂停/字段所有权）由 mock 单测覆盖。
 import "server-only";
 
-import { z } from "zod";
-
-import { logger } from "~/lib/core/logger";
 import { productionRepository } from "~/lib/core/repository-production";
-import { completeLLM, completeLLMStructured, getLLMConfig } from "~/lib/llm/server";
-import { buildScriptMarkdownMessages } from "~/lib/llm/prompts";
 import { filmWaitTicksFor } from "~/lib/film/film-wait";
-import { workshopUid } from "~/lib/workshop/script-parser";
 import {
   normalizeProductionRun,
   planNextRunAction,
-  scriptDigestOf,
   toRunView,
   appendRunStep,
-  REVIEW_MAX_RETRY,
-  SCRIPT_REVIEW_SCORE_THRESHOLD,
   type ProductionRun,
-  type ProductionRunView,
   type RunAction,
 } from "~/lib/production/run-types";
-import { applyShotRedo } from "~/lib/production/sync";
-import { reviewScoreMean } from "~/lib/production/review-types";
-import { withProductionContentLock } from "~/lib/production/content-write-lock";
-import { fixed } from "~/lib/number-format";
-import { displayValue } from "~/lib/display-value";
-import { reviewContent, reviewScript, reviewShotImage, reviseScript } from "~/server/agent/review";
 import { execVideos } from "~/server/agent/run-videos";
-import { recoverFilmStart } from "~/server/agent/run-film-recovery";
 import type { ProductionStage } from "~/lib/production/progress";
-import { errorMessage, errorText } from "~/lib/error-message";
-import { isProjectType, normalizeShotType, type Character, type Shot } from "~/lib/workshop/types";
+import { errorMessage } from "~/lib/error-message";
 import { execImages } from "~/server/agent/run-images";
 import { execCharacterRefs, execCharacterThreeViews } from "~/server/agent/run-character-refs";
 import { execCharacterRedo } from "~/server/agent/run-character-redo";
-import type { Production } from "~/server/db/schema";
 import { sleep } from "~/lib/with-timeout";
+import { isShotArray, type ExecResult } from "./run-engine-execs-shared";
+import {
+  execCharacters,
+  execReviseScript,
+  execReviewScript,
+  execScript,
+  execStoryboard,
+} from "./run-engine-execs-script";
+import { execFilm, execReviewShots } from "./run-engine-execs-shot";
 
 const MAX_TICKS = 240;
 const TICK_MS = 4000;
@@ -70,17 +60,6 @@ function activeLoops(): Map<string, Promise<void>> {
 export function resetRunLoopGuardsForTest(): void {
   activeLoops().clear();
 }
-
-type ExecResult = {
-  error?: string;
-  ok: boolean;
-  /** 执行后应写回的 run（多数动作不改 run，返回 undefined 表示沿用原 run）。 */
-  run?: ProductionRun;
-  /** 该步只是等待（如出片未就绪），不追加执行日志，避免每拍刷屏。 */
-  skipLog?: boolean;
-  /** 人读产出摘要（写进执行日志），如「已生成剧本（1234 字）」。 */
-  summary?: string;
-};
 
 /** 动作 kind → 日志里的动作名。 */
 function actionLabel(action: RunAction): string {
@@ -169,428 +148,6 @@ async function saveRun(userId: string, projectId: string, run: ProductionRun) {
   await productionRepository.saveEngineRun(userId, projectId, run, nowIso());
 }
 
-function projectMeta(row: Production) {
-  return {
-    /* type 列是外来值（DB 文本列）：不在词表回落 "other"（只喂 prompt 拼装，
-     * 语义中性档；此前是盲断言，垃圾值会原样进 prompt）。 */
-    type: isProjectType(row.type) ? row.type : "other",
-    tone: row.tone,
-    logline: row.logline,
-    title: row.title,
-  };
-}
-
-/** `row.shots` 的运行期判据：只判「是数组」这一层（写入端=本引擎，见 execImages 内注释）。 */
-function isShotArray(v: unknown): v is Array<Shot> {
-  return Array.isArray(v);
-}
-
-// ── 执行器：每个只做一件事，写回走 patchContent（不碰 run/progress），结果经 ExecResult.run 带出 ──
-
-async function execScript(
-  userId: string,
-  projectId: string,
-  run: ProductionRun,
-  row: Production,
-): Promise<ExecResult> {
-  const cfg = await getLLMConfig();
-  const idea = run.goal.trim() || row.title;
-  const md = (await completeLLM(cfg, buildScriptMarkdownMessages(projectMeta(row), idea))).trim();
-  if (!md) {
-    return { ok: false, error: "模型未返回剧本内容" };
-  }
-  /* 慢 IO 在锁外；写回内容列在 per-project 锁内串行化（ISSUE #3850），避免与
-   * 其他写者（工坊保存/评审/人工裁决/生图回写等）并发覆盖整列。 */
-  await withProductionContentLock(projectId, async () => {
-    await productionRepository.patchContent(userId, projectId, {
-      scriptMarkdown: md,
-    });
-  });
-  return { ok: true, summary: `已生成剧本（${md.length} 字）` };
-}
-
-async function execCharacters(
-  userId: string,
-  projectId: string,
-  row: Production,
-): Promise<ExecResult> {
-  if (!row.scriptMarkdown.trim()) {
-    return { ok: false, error: "剧本为空，无法提取角色" };
-  }
-  const cfg = await getLLMConfig();
-  const briefs = await completeLLMStructured(
-    cfg,
-    [
-      {
-        role: "system",
-        content:
-          '从剧本提取主要角色，输出严格 JSON 数组，元素 {"name":string,"appearance"?:string,"costume"?:string,"personality"?:string}，不要多余文字。',
-      },
-      { role: "user", content: row.scriptMarkdown.slice(0, 8000) },
-    ],
-    z.array(
-      z.object({
-        name: z.string(),
-        appearance: z.string().optional(),
-        costume: z.string().optional(),
-        personality: z.string().optional(),
-      }),
-    ),
-  );
-  const created: Array<Character> = briefs
-    .filter((c) => c.name.trim() !== "")
-    .map((c) => ({
-      id: workshopUid("char"),
-      name: c.name,
-      rev: 0,
-      ageGender: "",
-      appearance: c.appearance ?? "",
-      costume: c.costume ?? "",
-      personality: c.personality ?? "",
-      temperament: "",
-      styleTags: [],
-      positivePrompt: "",
-      negativePrompt: "",
-      params: {},
-    }));
-  if (created.length === 0) {
-    return { ok: false, error: "未从剧本解析出角色" };
-  }
-  /* 慢 IO 在锁外；内容列写回在 per-project 锁内串行化（ISSUE #3850）。 */
-  await withProductionContentLock(projectId, async () => {
-    await productionRepository.patchContent(userId, projectId, {
-      characters: created,
-    });
-  });
-  return { ok: true, summary: `已提取 ${created.length} 个角色` };
-}
-
-async function execStoryboard(
-  userId: string,
-  projectId: string,
-  run: ProductionRun,
-  row: Production,
-): Promise<ExecResult> {
-  if (!row.scriptMarkdown.trim()) {
-    return { ok: false, error: "剧本为空，无法规划分镜" };
-  }
-  const cfg = await getLLMConfig();
-  const items = await completeLLMStructured(
-    cfg,
-    [
-      {
-        role: "system",
-        content:
-          '把剧本拆成分镜镜头序列，输出严格 JSON 数组，元素 {"sceneHeading":string,"description":string,"shotType"?:string}，不要多余文字。',
-      },
-      { role: "user", content: row.scriptMarkdown.slice(0, 8000) },
-    ],
-    z.array(
-      z.object({
-        sceneHeading: z.string().optional(),
-        description: z.string(),
-        shotType: z.string().optional(),
-      }),
-    ),
-  );
-  const shots: Array<Shot> = items
-    .filter((it) => it.description.trim() !== "")
-    .map((it, i) => ({
-      id: workshopUid("shot"),
-      index: i,
-      sceneId: "",
-      sceneHeading: it.sceneHeading ?? "",
-      /* 外来景别值收进词表：缺省与非法值都回落默认档（normalizeShotType 的既定口径）。 */
-      shotType: normalizeShotType(it.shotType),
-      description: it.description,
-      characterIds: [],
-      prompt: it.description,
-      negativePrompt: "",
-      params: {},
-      status: "idle",
-      rev: 0,
-    }));
-  if (shots.length === 0) {
-    return { ok: false, error: "未解析出分镜镜头" };
-  }
-  /* 慢 IO 在锁外；内容列写回在 per-project 锁内串行化（ISSUE #3850）。
-   * 指纹按本次规划所依据的剧本快照记录（与生成输入一致）。 */
-  const digest = scriptDigestOf(row.scriptMarkdown);
-  await withProductionContentLock(projectId, async () => {
-    await productionRepository.patchContent(userId, projectId, { shots });
-  });
-  // 记下「这次分镜是按哪版剧本拆的」：之后剧本变（AI 改写定稿 / 人手改）→
-  // 规划器按指纹差把分镜重新纳入（#2478 ④ 的分镜联动）。
-  return {
-    ok: true,
-    summary: `已规划 ${shots.length} 个镜头`,
-    run: { ...run, storyboardScriptDigest: digest },
-  };
-}
-
-/**
- * 剧本评审执行器（FR-QA-07 ④ · #2478）：`reviewScript` 出判定并落库 `production.scriptReview`（含轮次历史），按「pass 且维度均分达线」判达标。
- * 达标或达 `REVIEW_MAX_RETRY` 上限 → 写剧本指纹快照收口（规划器不再纳入；达上限保留当前结果，与镜头评审同口径）；不达标且未达上限 → `scriptRevisionPending=true`、下一步 `revise_script`。
- * 改写后指纹变 → 重回待评审，直到达标或封顶；每轮判定与分数已落库，曲线可回看。
- */
-async function execReviewScript(
-  userId: string,
-  projectId: string,
-  run: ProductionRun,
-  row: Production,
-): Promise<ExecResult> {
-  let outcome;
-  try {
-    outcome = await reviewScript(userId, projectId);
-  } catch (error: unknown) {
-    return { ok: false, error: errorMessage(error, "剧本评审失败") };
-  }
-  const attempts = run.scriptReviewAttempts + 1;
-  const mean = reviewScoreMean(outcome.verdict);
-  const qualified =
-    outcome.verdict.pass && (mean === null || mean >= SCRIPT_REVIEW_SCORE_THRESHOLD);
-  // 「均分 X.X」是给人读的：数字精度格式化走唯一出口（P50），缺值占位走
-  // displayValue（P8）—— 都是「这组判据只有一份口径」的收口。
-  const meanText = mean === null ? "未评分" : `均分 ${displayValue(fixed(mean, 1))}`;
-  // 收口（达标或封顶）→ 写指纹快照；未收口 → 挂「待改写」，改完剧本变会再回评审。
-  const settle = {
-    scriptReviewAttempts: attempts,
-    scriptRevisionPending: false,
-    scriptReviewDigest: scriptDigestOf(row.scriptMarkdown),
-  };
-  if (qualified) {
-    return {
-      ok: true,
-      summary: `剧本评审通过（${meanText}）`,
-      run: { ...run, ...settle },
-    };
-  }
-  if (attempts > REVIEW_MAX_RETRY) {
-    return {
-      ok: true,
-      summary: `剧本评审未达标（${meanText}），已达改写上限、保留当前版本`,
-      run: { ...run, ...settle },
-    };
-  }
-  return {
-    ok: true,
-    summary: `剧本评审未达标（${meanText}）→ 按低分维度定向改写（第 ${attempts}/${REVIEW_MAX_RETRY} 轮）`,
-    run: {
-      ...run,
-      scriptReviewAttempts: attempts,
-      scriptRevisionPending: true,
-    },
-  };
-}
-
-/**
- * 剧本定向改写执行器（#2478 ④）：`reviseScript` 消费上一轮评审的低分维度产出新剧本
- * （旧版留档 `scriptReview.revisions`），写 `scriptRevisionPending=false` —— 改写后
- * 剧本指纹已变，下一 tick 规划器自动回到 `review_script` 复评，有界循环由此闭合。
- */
-async function execReviseScript(
-  userId: string,
-  projectId: string,
-  run: ProductionRun,
-): Promise<ExecResult> {
-  let md: string;
-  try {
-    md = await reviseScript(userId, projectId);
-  } catch (error: unknown) {
-    return { ok: false, error: errorMessage(error, "剧本定向改写失败") };
-  }
-  return {
-    ok: true,
-    summary: `已按评审意见改写剧本（${md.length} 字，旧版已留档）`,
-    run: { ...run, scriptRevisionPending: false },
-  };
-}
-
-/**
- * 自动评审执行器（Phase 8 · P8-1c + P8-2）：逐镜「文本 + 图」双裁判 —— `reviewContent` → `shot.review`、`reviewShotImage` → `shot.imageReview`（仅已出图），**都过**才算通过（FR-QA-07⑤）。
- * 通过 → 记 `reviewedShotRev[id]=rev` 定稿；不合格且未达上限 → `reviewAttempts[id]++` + `applyShotRedo`（清图 + rev 自增）回到待生图重审；已达 `REVIEW_MAX_RETRY` → 同样定稿保留、停止返工（保证收敛转人工）。
- * 评审本身失败（传输/模型异常）按「定稿保留」兜底，避免反复重试坏镜；文本意见仍供 reprompt 改写用。
- */
-async function execReviewShots(
-  userId: string,
-  projectId: string,
-  run: ProductionRun,
-  view: ProductionRunView,
-  shotIds: Array<string>,
-): Promise<ExecResult> {
-  const reviewed = { ...run.reviewedShotRev };
-  const attempts = { ...run.reviewAttempts };
-  const revById = new Map(view.shots.map((s) => [s.id, s.rev]));
-  const rerollIds: Array<string> = [];
-  let passed = 0;
-  let exhausted = 0;
-  let imageReviewed = 0;
-
-  for (const shotId of shotIds) {
-    const rev = revById.get(shotId) ?? 0;
-    const shotView = view.shots.find((s) => s.id === shotId);
-    const hasImage = shotView?.hasImage ?? false;
-    // 人工裁决优先（#2480 · FR-AG-02）：裁决快照与当前 rev 相等才新鲜（有效）——
-    // 人通过 → 直接定稿（不花 AI 评审的调用）；人否决 → 判不合格走抽卡重出
-    // （rev 抬高后旧裁决自然失效，AI 评审兜底接管）。不新鲜 → AI 双裁判。
-    const human = shotView?.humanVerdict ?? null;
-    const humanFresh = human?.rev === rev;
-    let pass: boolean;
-    if (humanFresh && human.pass) {
-      reviewed[shotId] = rev;
-      passed++;
-      continue;
-    }
-    if (humanFresh && !human.pass) {
-      pass = false;
-    } else {
-      try {
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
-        const textVerdict = await reviewContent(userId, projectId, "shot", shotId);
-        // 视觉裁判：仅镜头已出图时跑（没图就只看文本，退化回旧行为）。
-        let imagePass: boolean | null = null;
-        if (hasImage) {
-          try {
-            // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
-            imagePass = (await reviewShotImage(userId, projectId, shotId)).pass;
-            imageReviewed++;
-          } catch {
-            // 视觉评审传输/模型异常：不阻断、不当作「图没过」，按「未拿到图判据」处理
-            // （与文本同口径）—— 真的图崩会由模型给 pass=false 触发返工。
-            imagePass = null;
-          }
-        }
-        pass = textVerdict.pass && (imagePass ?? true);
-      } catch {
-        // 文本评审本身失败：不阻断流水线，按「定稿保留」处理，避免反复重试坏镜。
-        reviewed[shotId] = rev;
-        continue;
-      }
-    }
-    if (pass) {
-      reviewed[shotId] = rev;
-      passed++;
-    } else if ((attempts[shotId] ?? 0) < REVIEW_MAX_RETRY) {
-      attempts[shotId] = (attempts[shotId] ?? 0) + 1;
-      rerollIds.push(shotId);
-    } else {
-      reviewed[shotId] = rev; // 达上限：保留当前结果、定稿，停止返工，转人工
-      exhausted++;
-    }
-  }
-
-  if (rerollIds.length > 0) {
-    /* 抽卡重出收进 per-project 内容写锁（ISSUE #3864）：锁内重读最新 shots
-     * 再叠 applyShotRedo，不与评审器 / 人工裁决 / 成片回写互相覆盖。 */
-    await withProductionContentLock(projectId, async () => {
-      const fresh = await productionRepository.getForUser(userId, projectId);
-      let shots: Array<unknown> = fresh && Array.isArray(fresh.shots) ? fresh.shots : [];
-      for (const id of rerollIds) {
-        shots = applyShotRedo(shots, id);
-      }
-      await productionRepository.patchContent(userId, projectId, { shots });
-    });
-  }
-
-  const parts = [`${passed} 通过`];
-  if (rerollIds.length > 0) {
-    parts.push(`${rerollIds.length} 抽卡重出`);
-  }
-  if (exhausted > 0) {
-    parts.push(`${exhausted} 达上限保留`);
-  }
-  if (imageReviewed > 0) {
-    parts.push(`${imageReviewed} 已视觉评审`);
-  }
-  return {
-    ok: true,
-    summary: `逐镜评审：${parts.join(" / ")}`,
-    run: { ...run, reviewedShotRev: reviewed, reviewAttempts: attempts },
-  };
-}
-
-async function execFilm(
-  userId: string,
-  projectId: string,
-  run: ProductionRun,
-): Promise<ExecResult> {
-  if (run.videoFilmId !== "" && run.filmStartedAt === "") {
-    /* 逐镜视频已单独跑完（ISSUE #5211）：成片阶段只对这份影片合成，不再重建管线。 */
-    const { filmRepository } = await import("~/lib/core/repository");
-    const ready = await filmRepository.findById(run.videoFilmId);
-    if (!ready) {
-      return { ok: false, error: "待合成的影片不存在，请重新跑逐镜视频" };
-    }
-    const startedAt = nowIso();
-    const claimed = await productionRepository.claimFilmStart(userId, projectId, startedAt);
-    if (!claimed) {
-      return { ok: true, skipLog: true, summary: "成片合成中" };
-    }
-    void import("~/server/film/compose-film").then((m) => m.composeFilm(run.videoFilmId));
-    return {
-      ok: true,
-      summary: "已启动成片合成（复用已就绪的逐镜视频）",
-      run: { ...run, filmStartedAt: startedAt },
-    };
-  }
-  /* 认领后崩溃/窗口中断的恢复：filmStartedAt 已写但 film 未必就绪。 */
-  const recovered = await recoverFilmStart(userId, projectId, run);
-  if (recovered !== null) {
-    return recovered;
-  }
-  // 服务端直接调成片编排（引擎在服务器上跑，不能用浏览器端的 render-film-client）。
-  // createFilmFromProject→start：服务端 watchFilm 逐镜视频 + composeFilm 合成 + syncFilmToProject 回写。
-  /* 起片权先认领（ISSUE #3868）：filmStartedAt 原先要到本拍 saveRun 才落库，
-   * 与起片之间隔着数分钟的逐镜生成——进程在窗口内崩溃（或 saveRun 失败），
-   * 重启后 filmStartedAt 仍为空，用户再点一次启动会建出第二条完整成片管线。
-   * 改成起片前先 CAS 认领：抢到才起片；起片失败立刻释放，下一拍可重试。 */
-  const startedAt = nowIso();
-  const claimed = await productionRepository.claimFilmStart(userId, projectId, startedAt);
-  if (!claimed) {
-    return { ok: true, skipLog: true, summary: "成片生成中（等待合成完成）" };
-  }
-  let createdFilmId: string | undefined;
-  try {
-    const { createFilmFromProject, startFilm } = await import("~/server/film/orchestrator");
-    const created = await createFilmFromProject({
-      userId,
-      projectId,
-      videoWorkflowId: run.videoWorkflowId || undefined,
-      imageWorkflowId: run.imageWorkflowId || undefined,
-    });
-    createdFilmId = created.id;
-    await startFilm(created.id);
-  } catch (error: unknown) {
-    /* film 已落库但 startFilm 失败（ISSUE #3962）：若只清 run 标记会遗留孤儿
-     * PARSING/IDLE 影片行。尽力将该 film 标记失败后再释放起片权，允许规划器重试。 */
-    if (createdFilmId !== undefined) {
-      try {
-        const { filmRepository } = await import("~/lib/core/repository");
-        await filmRepository.markFailed(
-          createdFilmId,
-          errorMessage(error, "启动成片失败（已补偿清理）"),
-        );
-      } catch {
-        // 补偿失败不掩盖原始错误；起片权仍需释放以免卡死重试。
-      }
-    }
-    await productionRepository.clearFilmStart(userId, projectId).catch((clearError: unknown) => {
-      /* 释放失败要看得见（ISSUE #4267）：释放不掉 = filmStartedAt 永久残留，
-       * 该项目在释放成功前无法再次起片；此处是起片失败的补偿路径，上抛会掩盖
-       * 原始错误，只留痕。 */
-      logger.warn(
-        `[run] project=${projectId} ${errorText(clearError, "释放起片认领失败")}；释放前该项目无法再次起片`,
-      );
-    });
-    return { ok: false, error: errorMessage(error, "启动成片失败") };
-  }
-  return {
-    ok: true,
-    summary: "已启动成片：服务端逐镜视频 + 合成中",
-    run: { ...run, filmStartedAt: startedAt },
-  };
-}
-
 /**
  * 推进 run 到下一个停点（等点头 / 完成 / 失败 / 被暂停）。fire-and-forget 调用即可；
  * 内部对每步失败落 failed，不抛给调用方。同一 (user, project) 已有循环在跑时复用同一 promise。
@@ -655,9 +212,30 @@ async function advanceRunLoopOnce(
           }),
           status: "done",
           awaitingStage: null,
+          currentStep: null,
         });
         return;
       }
+
+      const actionLabelText = actionLabel(action);
+      const totalShots =
+        action.kind === "render_images" ||
+        action.kind === "render_videos" ||
+        action.kind === "review_shots"
+          ? action.shotIds.length
+          : 0;
+      // 先把「正在执行」写进 run，让界面轮询能立刻看到（长步骤期间不再只有事后日志）。
+      run = {
+        ...run,
+        currentStep: {
+          kind: action.kind,
+          label: actionLabelText,
+          startedAt: nowIso(),
+          ...(totalShots > 0 ? { progress: { done: 0, total: totalShots, unit: "镜" } } : {}),
+        },
+      };
+      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
+      await saveRun(userId, projectId, run);
 
       let res: ExecResult = { ok: true };
       /* `default` 分支里 `action` 已收窄成 `never`（读不到属性），先把 kind 的文字值留住。 */
@@ -705,7 +283,22 @@ async function advanceRunLoopOnce(
         }
         case "render_images": {
           // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
-          res = await execImages(userId, projectId, run, row, { view, shotIds: action.shotIds });
+          res = await execImages(userId, projectId, run, row, {
+            view,
+            shotIds: action.shotIds,
+            onProgress: async (done, total) => {
+              await saveRun(userId, projectId, {
+                ...run,
+                currentStep: {
+                  kind: action.kind,
+                  label: actionLabelText,
+                  startedAt: run.currentStep?.startedAt ?? nowIso(),
+                  progress: { done, total, unit: "镜" },
+                  detail: `第 ${done}/${total} 镜`,
+                },
+              });
+            },
+          });
           break;
         }
         case "review_shots": {
@@ -732,6 +325,20 @@ async function advanceRunLoopOnce(
 
       if (res.run) {
         run = res.run;
+      }
+      // 动作结束：清掉活性状态；纯等待步（render_film 轮询）保留一条等待态活性状态。
+      if (res.skipLog === true && action.kind === "render_film") {
+        run = {
+          ...run,
+          currentStep: {
+            kind: action.kind,
+            label: actionLabelText,
+            startedAt: run.currentStep?.startedAt ?? nowIso(),
+            detail: res.summary ?? "成片生成中，等待合成完成",
+          },
+        };
+      } else {
+        run = { ...run, currentStep: null };
       }
       // 每执行一个动作追加一条执行日志（含成功/失败与产出摘要），随后续 saveRun 落库。
       // 纯等待步（skipLog）不追加，避免出片轮询把日志刷爆。

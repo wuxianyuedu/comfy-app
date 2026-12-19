@@ -13,11 +13,15 @@
  *
  * 错误出口按规范 10.9：tRPC 一律 TRPCError 带正确 code，客户端拿得到分支。
  */
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 
 import { createTRPCRouter, authedProcedure } from "~/server/api/trpc";
 import { codeFilmContractSchema, type CodeFilmContract } from "~/lib/codefilm/contract-schema";
+import { VRM_MODEL_IDS } from "~/lib/codefilm/builtin-characters";
 import { checkContract } from "~/lib/codefilm/qa-rules";
 import { contractToShots } from "~/lib/codefilm/contract-to-shots";
 import { contractToRuns } from "~/lib/codefilm/contract-to-runs";
@@ -31,9 +35,15 @@ import {
   type SeasonContract,
 } from "~/lib/codefilm/season-contract";
 import { renderSeason } from "~/server/codefilm/season-orchestrator";
-import { compileRenderPlan } from "~/lib/codefilm/render-plan";
+import {
+  compileRenderPlan,
+  type RenderPlan,
+  type RenderVrmCharacter,
+} from "~/lib/codefilm/render-plan";
 import { renderVideo } from "~/server/codefilm/render-video";
 import { renderThree } from "~/server/codefilm/render-three";
+import { resolveBlenderEngineDir } from "~/server/codefilm/render-blender-core";
+import { errorText } from "~/lib/error-message";
 import { codeFilmRenderRepository, codeFilmRepository } from "~/lib/core/repository-codefilm";
 import { isActiveRenderStatus } from "~/lib/codefilm/render-status";
 import { startShotRender, cancelShotRender } from "~/server/codefilm/render-runner";
@@ -68,6 +78,42 @@ function parseContract(raw: unknown): CodeFilmContract {
     });
   }
   return parsed.data;
+}
+
+/** 读一个内置 VRM 资产为 data URL（modelRef → <engineDir>/assets/vrm/<id>.vrm）。 */
+async function readVrmCharacter(modelRef: string, actorId: string): Promise<RenderVrmCharacter> {
+  if (!VRM_MODEL_IDS.some((id) => id === modelRef)) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: `未登记的内置 VRM 资产：${modelRef}` });
+  }
+  const file = path.join(resolveBlenderEngineDir(), "assets", "vrm", `${modelRef}.vrm`);
+  let buf: Buffer;
+  try {
+    buf = await readFile(file);
+  } catch (error) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: `${errorText(error, "读取内置 VRM 资产失败")}（modelRef=${modelRef}，期望 ${file}）`,
+    });
+  }
+  return {
+    actorId,
+    modelRef,
+    dataUrl: `data:model/gltf-binary;base64,${buf.toString("base64")}`,
+  };
+}
+
+async function enrichPlanWithVrms(plan: RenderPlan, contract: CodeFilmContract): Promise<void> {
+  const pending: Array<Promise<RenderVrmCharacter>> = [];
+  for (const ch of contract.characters) {
+    if (ch.modelRef === undefined) {
+      continue;
+    }
+    pending.push(readVrmCharacter(ch.modelRef, ch.id));
+  }
+  const vrms = await Promise.all(pending);
+  if (vrms.length > 0) {
+    plan.vrmCharacters = vrms;
+  }
 }
 
 export const codeFilmRouter = createTRPCRouter({
@@ -213,6 +259,9 @@ export const codeFilmRouter = createTRPCRouter({
         });
       }
       const plan = compileRenderPlan(contract);
+      if (input.backend === "three") {
+        await enrichPlanWithVrms(plan, contract);
+      }
       return input.backend === "three"
         ? renderThree({ frameStep: input.frameStep, plan, renderId: input.renderId })
         : renderVideo(plan, input.renderId);

@@ -236,7 +236,7 @@ describe("同步模式（spawnSync 场景）", () => {
       { stdio: ["ignore", "ignore", "pipe"] },
     );
     const chunks: Array<string> = [];
-    child.stderr?.on("data", (buf: Buffer) => chunks.push(String(buf)));
+    child.stderr.on("data", (buf: Buffer) => chunks.push(String(buf)));
     /* 等「真有两行心跳」而不是睡一拍：`setTimeout(…, 0)` 等的是宏任务排空，
      * 不是赌时间（§11.14 的靶子之外）。 */
     const waitFor = async (predicate: () => boolean) => {

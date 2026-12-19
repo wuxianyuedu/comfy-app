@@ -8,7 +8,7 @@ import { TRPCError } from "@trpc/server";
 
 import { AsyncMutex } from "~/lib/async-mutex";
 import { workflowTemplateRepository } from "~/lib/core/repository";
-import { importFromLocalPath } from "~/lib/comfyui/importSource";
+import { importFromLocalPath } from "~/lib/comfyui/import-source";
 import { invalidateWorkflowDetailCache } from "~/lib/comfyui/workflow-detail";
 import { isPlainRecord, isUnknownArray } from "~/lib/is-record";
 import { serializeModesJson } from "~/lib/workflow/workflow-types";

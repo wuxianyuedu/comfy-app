@@ -428,7 +428,7 @@ export async function main(io = {}) {
    * 拆成 `target` + `run` 两枚是为了贴住本文件那条 `max-lines` 余量口径：一枚九字段
    * 字面量在 printWidth 100 下会被拆成 11 行，而通道要的只是「怎么问」和「窗口多宽」。 */
   const target = { endpoint, fetch: fetchImpl, log, repo, sha: mergeSha, token };
-  const bind = bindChannel(target, { now, start: deadline - budgetMs });
+  const bind = bindChannel(target, { json, now, start: deadline - budgetMs });
   let requestFailures = 0;
   for (;;) {
     let response;
@@ -559,8 +559,10 @@ export async function main(io = {}) {
     /* 本跑窗口里的两条归属读数：旧行（只说、不摘）与本跑期间出现（#6624 / #6627）。 */
     observeRunWindow(status, deadline - budgetMs);
     /* 回调自报身份那条路（#6476 / #6487）：只在本跑那一笔认出了构建号时才问（问的是它自己的日志）。
-     * `text` 是实际读到的正文 —— 认不出时靠它把「真没有那一行」与「有、只是判据没认下」分开。 */
-    if (status.sn !== "") {
+     * `text` 是实际读到的正文 —— 认不出时靠它把「真没有那一行」与「有、只是判据没认下」分开。
+     * 绑定先问一次（按 sn 只发一问）：命中定案时这一问**不发**，缺席 / 未认下时照旧逐字相同。 */
+    // oxlint-disable-next-line no-await-in-loop -- 这一问按 sn 只发一次（缓存挡着），轮询本就串行：并行会把归属读数与状态读数打乱
+    if (status.sn !== "" && !(await bind.consult(status)).decided) {
       const { mark = "", text = "" } = identityReadingOf(status.sn);
       lastIdentity = { identityMark: mark, identityText: text };
     }
@@ -601,9 +603,9 @@ export async function main(io = {}) {
      * 原始事实写进预合并 sha 的 commit 元数据，而那条读路径不要 `repo-cnb-history:r`。
      * 命中要同时满足「`ga-build` 等于这行的构建号」与「`ga-at` 不早于本跑开跑」——
      * 后者是防假权威：重建不改分支 tip ⇒ 复用同一枚预合并 sha，上一跑的键名完全相同。
-     * 只在**已经认不出**时才读（正常路径一次网络都不多花）；读不到 / 读失败 ⇒ 判决与改动前逐字相同。 */
+     * 每轮先问一次（上面 `consult` 已问过 ⇒ 这里复用缓存，不再发网络）；读不到 / 读失败 ⇒ 判决与改动前逐字相同。 */
     const fold = verdictFromStatus(status);
-    // oxlint-disable-next-line no-await-in-loop -- 这一问只在「认不出归属」那一档发、按 sn 只发一次；轮询本就串行，与上面 status 那一问同一口径。
+    // oxlint-disable-next-line no-await-in-loop -- 按 sn 只发一问（命中轮次已由 consult 问过），轮询本就串行，与上面 status 那一问同一口径。
     const code = unverifiedStatus(status) ? await bind.resolve(status, fold, CODE.NO_FACT) : fold;
     const notOurs = onlyOthersRun(status);
     const stop = stopDecision({ status, code, deadline, at: now() });
@@ -707,6 +709,7 @@ export async function main(io = {}) {
 }
 
 const invokedDirectly =
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   process.argv[1] !== undefined &&
   path.resolve(process.argv[1]) === path.resolve(import.meta.filename);
 if (invokedDirectly) {

@@ -250,6 +250,7 @@ export function buildWorkflowPreview(graph: Record<string, unknown>): WorkflowPr
   const byLevel: Record<number, Array<string>> = {};
   for (const id of visible) {
     const lv = level[id] ?? 0;
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
     (byLevel[lv] ||= []).push(id);
   }
   for (const arr of Object.values(byLevel)) {
@@ -323,6 +324,7 @@ export function buildWorkflowPreviewFull(graph: Record<string, unknown>): Workfl
   const byLevel: Record<number, Array<string>> = {};
   for (const [id] of entries) {
     const lv = level[id] ?? 0;
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
     (byLevel[lv] ||= []).push(id);
   }
   for (const arr of Object.values(byLevel)) {

@@ -14,6 +14,7 @@ import { isPlainRecord } from "~/lib/is-record";
 import { productionRepository } from "~/lib/core/repository-production";
 import {
   APPROVAL_MODES,
+  RUN_SOURCES,
   normalizeProductionRun,
   planNextRunAction,
   scriptDigestOf,
@@ -21,6 +22,7 @@ import {
   type ProductionRun,
   type RunAction,
 } from "~/lib/production/run-types";
+import { preserveProgress } from "~/lib/production/run-control";
 import {
   applyHumanCharacterVerdict,
   applyHumanRating,
@@ -63,27 +65,6 @@ function missingProductionError(): TRPCError {
     code: "PRECONDITION_FAILED",
     message: "该项目还没有生产数据（先在工坊产出内容再启动）",
   });
-}
-
-/** 控制路由写回时必须保留的引擎进度字段（ISSUE #3960）：控制态与进度态分治，
- *  事务内取 `current` 的这些字段，避免 stale 读或并发推进被控制写覆盖。 */
-function preserveProgress(current: ProductionRun, patch: Partial<ProductionRun>): ProductionRun {
-  return {
-    ...current,
-    ...patch,
-    stage: current.stage,
-    log: current.log,
-    processedShotRev: current.processedShotRev,
-    autoReview: patch.autoReview ?? current.autoReview,
-    reviewedShotRev: current.reviewedShotRev,
-    reviewAttempts: current.reviewAttempts,
-    scriptReviewDigest: current.scriptReviewDigest,
-    scriptReviewAttempts: current.scriptReviewAttempts,
-    scriptRevisionPending: current.scriptRevisionPending,
-    storyboardScriptDigest: current.storyboardScriptDigest,
-    filmStartedAt: current.filmStartedAt,
-    updatedAt: new Date().toISOString(),
-  };
 }
 
 async function planForRun(
@@ -148,6 +129,7 @@ export const runRouter = createTRPCRouter({
         imageWorkflowId: z.string().optional(),
         videoWorkflowId: z.string().optional(),
         autoReview: z.boolean().optional(),
+        source: z.enum(RUN_SOURCES).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -160,6 +142,7 @@ export const runRouter = createTRPCRouter({
           imageWorkflowId: input.imageWorkflowId ?? current.imageWorkflowId,
           videoWorkflowId: input.videoWorkflowId ?? current.videoWorkflowId,
           autoReview: input.autoReview ?? current.autoReview,
+          source: input.source ?? current.source ?? "ui",
           awaitingStage: null,
           error: null,
         }),
@@ -178,7 +161,10 @@ export const runRouter = createTRPCRouter({
         if (current.status !== "running" && current.status !== "awaiting_approval") {
           return { noop: true, run: current };
         }
-        return { noop: false, next: preserveProgress(current, { status: "paused" }) };
+        return {
+          noop: false,
+          next: preserveProgress(current, { status: "paused" }),
+        };
       });
       return { action: result.action, run: result.run };
     }),
@@ -191,7 +177,10 @@ export const runRouter = createTRPCRouter({
         if (current.status !== "paused") {
           return { noop: true, run: current };
         }
-        return { noop: false, next: preserveProgress(current, { status: "running" }) };
+        return {
+          noop: false,
+          next: preserveProgress(current, { status: "running" }),
+        };
       });
       if (result.wrote) {
         kickEngine(ctx.user.id, input.projectId);

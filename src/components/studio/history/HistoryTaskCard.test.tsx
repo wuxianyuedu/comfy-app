@@ -7,7 +7,7 @@
  * 状态只由左缘色条表达（角标圆点撤掉、读屏文本保留）。
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HistoryTaskCard } from "./HistoryTaskCard";
 import type { TaskItem } from "./history-types";
@@ -419,6 +419,37 @@ describe("HistoryTaskCard 提示词背景框（用户反馈 #4710 / ISSUE #4665�
   });
 });
 
+/** 解码探针的替身：happy-dom 不解码图片，这里既数「有没有新建探针」，也能手动触发 load。 */
+class ProbeImage {
+  static instances: Array<ProbeImage> = [];
+  naturalHeight = 0;
+  naturalWidth = 0;
+  src = "";
+  private readonly listeners = new Map<string, Array<() => void>>();
+  constructor() {
+    ProbeImage.instances.push(this);
+  }
+  addEventListener(type: string, fn: () => void): void {
+    this.listeners.set(type, [...(this.listeners.get(type) ?? []), fn]);
+  }
+  load(): void {
+    for (const fn of this.listeners.get("load") ?? []) {
+      fn();
+    }
+  }
+  removeAttribute(name: string): void {
+    if (name === "src") {
+      this.src = "";
+    }
+  }
+  removeEventListener(type: string, fn: () => void): void {
+    this.listeners.set(
+      type,
+      (this.listeners.get(type) ?? []).filter((f) => f !== fn),
+    );
+  }
+}
+
 describe("HistoryTaskCard 一眼可见的参考图 / 尺寸 / 时长（用户反馈）", () => {
   it("有参考图时在提示词上方铺出来，尺寸与时长同卡直接可读", () => {
     renderCard({
@@ -444,6 +475,43 @@ describe("HistoryTaskCard 一眼可见的参考图 / 尺寸 / 时长（用户反
       task: { ...task, referenceImages: ["a.png", "b.png", "c.png", "d.png", "e.png"] },
     });
     expect(screen.getByText("+2")).toBeTruthy();
+  });
+
+  it("产物行已落宽高 ⇒ 直接用库值，一次解码探针都不发", () => {
+    ProbeImage.instances = [];
+    vi.stubGlobal("Image", ProbeImage);
+    renderCard({
+      task: {
+        ...task,
+        cover: "/api/generated/t-1/out.png",
+        coverHeight: 1536,
+        coverWidth: 1024,
+        sizeText: "1:1 · 1MP",
+      },
+    });
+    expect(screen.getByText("尺寸 1:1 · 1MP · 1024×1536")).toBeTruthy();
+    expect(ProbeImage.instances).toHaveLength(0);
+    vi.unstubAllGlobals();
+  });
+
+  it("老行没记宽高 ⇒ 才退回封面解码实测（探针兜底，不是唯一来源）", () => {
+    ProbeImage.instances = [];
+    vi.stubGlobal("Image", ProbeImage);
+    renderCard({
+      task: { ...task, cover: "/api/generated/t-1/out.png", sizeText: "1:1 · 1MP" },
+    });
+    expect(ProbeImage.instances).toHaveLength(1);
+    act(() => {
+      const el = ProbeImage.instances[0];
+      if (!el) {
+        throw new Error("探针未创建");
+      }
+      el.naturalWidth = 832;
+      el.naturalHeight = 1216;
+      el.load();
+    });
+    expect(screen.getByText("尺寸 1:1 · 1MP · 832×1216")).toBeTruthy();
+    vi.unstubAllGlobals();
   });
 
   it("没有参考图 / 尺寸 / 时长时不渲染这些格子", () => {

@@ -301,6 +301,7 @@ export async function fetchFact(ctx, subPath, extra = {}) {
  * @returns {{state: "denied" | "granted" | "unknown", scope?: string, status?: number, why?: string}}
  */
 export function classifyReply(raw, transport = {}) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const text = String(raw ?? "");
   const missing = SCOPE_PATTERN.exec(text);
   if (missing) {
@@ -342,6 +343,7 @@ export function classifyReply(raw, transport = {}) {
     return {
       state: "unknown",
       status: status ?? undefined,
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       why: `平台回了 ${status ?? "?"}：${errmsg.groups?.message?.replaceAll('"', "'")}`,
     };
   }
@@ -583,6 +585,7 @@ export async function main(opts = {}) {
   const value = (name, fallback) => {
     const i = argv.indexOf(name);
     const v = argv[i + 1];
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     return i !== -1 && v !== undefined ? v : fallback;
   };
 

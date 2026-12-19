@@ -65,6 +65,7 @@ type Path = ReadonlyArray<string | number>;
 type PathNode = { key: string | number; parent: PathNode | null };
 function toPath(node: PathNode): Path {
   const out: Array<string | number> = [];
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   for (let cur: PathNode | null = node; cur !== null && cur.parent !== null; cur = cur.parent) {
     out.push(cur.key);
   }
@@ -179,7 +180,6 @@ function applyHighlights(body: HTMLElement, query: string): Array<HTMLElement> {
   if (!query) {
     return [];
   }
-
   const q = query.toLowerCase();
 
   // ── 收集所有叶子 textNode 的命中数（顺序 = 命中顺序）──

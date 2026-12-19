@@ -26,7 +26,9 @@ function main(argv) {
     timeoutMs: 15 * 60_000,
     echo: true,
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   process.stdout.write(String(res.stdout ?? ""));
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   process.stderr.write(String(res.stderr ?? ""));
   return res.status ?? 2;
 }

@@ -144,6 +144,7 @@ export function makeScanFns(root, sourceRe) {
  * @returns {{before: string, after: string, dots: string} | null} 解析不出给 `null`
  */
 export function parseRange(range) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const trimmed = String(range ?? "").trim();
   const three = /^(?<before>.*?)\.\.\.(?<after>.*)$/.exec(trimmed);
   if (three) {

@@ -101,6 +101,7 @@ export function readGitHead(root) {
     if (r.status !== 0) {
       return null;
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const head = String(r.stdout ?? "").trim();
     return head === "" ? null : head;
   } catch {
@@ -129,6 +130,7 @@ export function readNameStatusDiff(root, base) {
     if (r.status !== 0) {
       return null;
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     return String(r.stdout ?? "");
   } catch {
     return null;

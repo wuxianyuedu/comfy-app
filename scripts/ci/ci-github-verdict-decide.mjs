@@ -118,6 +118,7 @@ export function decide(file, io = {}) {
  */
 export function parseArgs(argv) {
   const [first] = argv;
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   return { file: first === undefined || first === "" ? DEFAULT_DECISION_FILE : first };
 }
 

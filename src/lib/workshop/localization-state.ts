@@ -55,6 +55,7 @@ export function localizationAdvance(
   current: LocalizationState,
   step: LocalizationStep,
 ): LocalizationTransition {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const allowed = LOCALIZATION_FLOW[current.step] ?? [];
   const valid = allowed.includes(step);
   const next: LocalizationStep = valid ? step : current.step;

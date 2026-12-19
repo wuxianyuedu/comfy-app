@@ -272,6 +272,7 @@ if (shouldWrite) {
          * 循环界保证它不是 undefined，但那是**我**知道的不是**类型**知道的 ——
          * 直接 `canonical.get(pieces[i])` 会新冒一格 TS2345（本批实测就是这么现出来的）。 */
         const piece = pieces[i];
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
         if (piece === undefined) {
           continue;
         }

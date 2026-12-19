@@ -133,6 +133,7 @@ export const WorkflowSubgraphNode = React.memo(function WorkflowSubgraphNode({
         outlineOffset: selected === true ? "2px" : undefined,
       }}
     >
+      {/* oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据 */}
       {accent && nodeMode !== 0 && <FrostLayer color={accent} nodeMode={nodeMode} />}
       {/* 头部 —— 紫色强调（子图身份）。与普通 WorkflowNode 头部同一个
        *  NODE_TITLE_H，好让带标题的节点在网格上对齐。 */}

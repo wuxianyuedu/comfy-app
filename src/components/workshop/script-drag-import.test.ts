@@ -11,12 +11,14 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { stripComments } from "../../../tests/helpers/strip-comments";
+import { WORKSHOP_STAGE_BODY_FAMILY } from "../../../tests/helpers/stage-body-family";
 
 function readSource(rel: string): string {
   return stripComments(readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8"));
 }
 
-const stage = readSource("WorkshopStageBody.tsx");
+/* 拆件后按族读（#6444）：判据问的是「剧本页接没接上漏斗」，不问它住哪个文件。 */
+const stage = WORKSHOP_STAGE_BODY_FAMILY.map((file) => readSource(file)).join("\n");
 const funnel = readSource("hooks/use-script-import.ts");
 
 describe("剧本页的拖拽导入接线（#4827）", () => {

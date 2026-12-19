@@ -837,6 +837,7 @@ describe("useModelTest：工作流提供的图片/视频模型（ISSUE #4080 评
     watchTaskMock.mockImplementation((_taskId: string, handlers: TaskWatchHandlers) => {
       handlers.onLog?.({ t: Date.now(), level: "info", msg: "[watchTask] 已订阅 SSE" });
       handlers.onOutput?.({ kind: "image", url: "http://local/preview.png" });
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       handlers.onSettled?.({ ok: true });
       return () => undefined;
     });
@@ -874,6 +875,102 @@ describe("useModelTest：工作流提供的图片/视频模型（ISSUE #4080 评
     /* 执行日志随 SSE log 帧进 taskLogs（#4080 评论 8）。 */
     expect(result.current.taskLogs.length).toBeGreaterThan(0);
     expect(result.current.taskLogs[0]?.msg).toContain("已订阅 SSE");
+    /* 运行记录保留该次运行的日志 / 提交行 / 响应与任务 id，供「查看」整份恢复。 */
+    const recorded = result.current.runs[0];
+    expect(recorded?.taskId).toBe("task-abcd1234");
+    expect(recorded?.taskLogs?.map((entry) => entry.msg)).toContain("[watchTask] 已订阅 SSE");
+    expect(recorded?.submissionRow?.body).toMatchObject({
+      workflowInputs: [{ name: "width", nodeId: "5", value: 832 }],
+    });
+    expect(recorded?.responseRows?.[0]?.phase).toBe("local-task");
+  });
+
+  it("seed 四态接线：表单选固定值，下发的 control_after_generate 必须是 fixed", async () => {
+    /* 接线层判据（此前只有纯函数层有）：封装层会按模板把 control_after_generate
+     * 原样带下来（ComfyUI 默认 randomize），用户在 seed 行选的四态必须在提交前
+     * 覆盖它 —— 显示「固定值」就下发 fixed，显示与下发同一口径。 */
+    workflowsData = [WF_IMAGE];
+    buildLibraryWorkflowInputMock.mockResolvedValue({
+      input: {
+        workflow: "wf-1",
+        prompt: "测试提示词",
+        workflowInputs: [
+          { name: "seed_i", nodeId: "30", value: 45_862_206_397_178 },
+          { name: "control_after_generate", nodeId: "30", value: "randomize" },
+        ],
+      },
+      unmatched: [],
+      mode: "T2I",
+      modes: ["T2I"],
+      usesFirstFrame: false,
+      usesLastFrame: false,
+    });
+    startLocalGenerateMock.mockResolvedValue("task-abcd1234");
+    watchTaskMock.mockImplementation((_taskId: string, handlers: TaskWatchHandlers) => {
+      handlers.onOutput?.({ kind: "image", url: "http://local/preview.png" });
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
+      handlers.onSettled?.({ ok: true });
+      return () => undefined;
+    });
+    const { result } = renderModelTest();
+    act(() => {
+      result.current.selectModel("wf::wf-1");
+    });
+    act(() => {
+      result.current.patchValue("prompt", "测试提示词");
+    });
+    act(() => {
+      result.current.patchValue("seed-mode", "fixed");
+    });
+    await act(async () => {
+      await result.current.generate();
+    });
+    expect(result.current.requestRows[0]?.body).toMatchObject({
+      workflowInputs: [
+        { name: "seed_i", nodeId: "30", value: 45_862_206_397_178 },
+        { name: "control_after_generate", nodeId: "30", value: "fixed" },
+      ],
+    });
+  });
+
+  it("工作流库「测试」直送：目标不支持当前模式时按声明摆位（树里才有那格）", async () => {
+    /* 树条目按 modes 声明建：I2I 工作流只挂在「图像编辑」组下。直送补选若不看
+     * 当前模式就把模型设上，页面停在默认 T2I —— 参数进来了、左栏树里却没有
+     * 那一格可高亮（用户实测现场）。 */
+    workflowsData = [{ ...WF_IMAGE, id: "wf-edit", modes: ["I2I"], taskType: "I2I" }];
+    const { result } = renderModelTest();
+    act(() => {
+      result.current.applyReprintPrefill({ workflowId: "wf-edit" });
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(result.current.mode).toBe("I2I");
+    expect(result.current.selectedModel).toBe("wf::wf-edit");
+  });
+
+  it("切模型不清参考图（对比挑选要来回切）：回来还在", async () => {
+    /* 参考图跟用途 / 模式走，不随模型清空 —— 对比挑选要在几个模型间来回切，
+     * 选好的参考图每次都被清掉就得重选（用户实测现场）。 */
+    workflowsData = [WF_IMAGE, { ...WF_IMAGE, id: "wf-2", name: "工作流·生图B" }];
+    const { result } = renderModelTest();
+    act(() => {
+      result.current.selectModel("wf::wf-1");
+    });
+    await act(async () => {
+      await result.current.addReferenceImages([
+        new File(["fake-bytes"], "ref.png", { type: "image/png" }),
+      ]);
+    });
+    expect(result.current.referenceImages).toHaveLength(1);
+    act(() => {
+      result.current.selectModel("wf::wf-2");
+    });
+    expect(result.current.referenceImages).toHaveLength(1);
+    act(() => {
+      result.current.selectModel("wf::wf-1");
+    });
+    expect(result.current.referenceImages).toHaveLength(1);
   });
 
   it("打开相对路径产物：传给 openExternal 的是 origin + 路径的绝对 URL（#4750）", async () => {
@@ -1514,7 +1611,7 @@ describe("useModelTest：生成中读数接线（ISSUE #4838）", () => {
 });
 
 describe("运行记录「按此参数重跑」（#5715）", () => {
-  it("只恢复用途 / 模式 / 模型与参数到表单，不发起上游调用", () => {
+  it("恢复用途 / 模式 / 模型 / 参数与参考图到表单，不发起上游调用", () => {
     const { result } = renderModelTest();
     const run: ModelTestRun = {
       chatParameters: { maxTokens: 512, systemPrompt: "旧系统提示", temperature: 0.2, topP: 0.9 },
@@ -1544,13 +1641,197 @@ describe("运行记录「按此参数重跑」（#5715）", () => {
     /* 对话参数也属于「这次运行的参数」，随记录恢复。 */
     expect(result.current.chatParameters.temperature).toBe(0.2);
     expect(result.current.chatParameters.systemPrompt).toBe("旧系统提示");
-    /* 参考图不静默跟随；提示里说清「确认后点生成」。 */
-    expect(result.current.referenceImages).toEqual([]);
+    /* 参考图快照随重跑一并恢复；提示里说清「确认后点生成」。 */
+    expect(result.current.referenceImages).toEqual(["data:image/png;base64,older"]);
     expect(result.current.notice?.text).toContain("参数已恢复");
+    expect(result.current.notice?.text).toContain("参考图");
     expect(result.current.notice?.text).toContain("生成");
     /* 零上游调用：恢复不是重跑。 */
     expect(apiGenerateImageMock).not.toHaveBeenCalled();
     expect(startLocalGenerateMock).not.toHaveBeenCalled();
+
+    /* 快照为空时清空当前参考图组（不残留别的作品图）。 */
+    act(() => {
+      result.current.restoreRun({ ...run, referenceImages: [] });
+    });
+    expect(result.current.referenceImages).toEqual([]);
+  });
+});
+
+describe("运行记录「查看该次运行」恢复日志与请求响应", () => {
+  const responseRow: ApiCallDebugRow = {
+    body: { model: "agnes-image", prompt: "历史提示词" },
+    durationMs: 321,
+    endpoint: "https://a/v1/images/generations",
+    excerpt: "https://img.example/history.png",
+    ok: true,
+    phase: "image",
+    status: 200,
+  };
+
+  it("viewRun 恢复执行日志、实际请求行、响应读数与任务入口", () => {
+    const run: ModelTestRun = {
+      durationMs: 500,
+      error: null,
+      id: "run-view",
+      kind: "image",
+      mode: "T2I",
+      model: "agnes-image",
+      previewRows: [UPSTREAM_ROW],
+      referenceImages: ["data:image/png;base64,history"],
+      responseRows: [responseRow],
+      result: { kind: "image", url: "https://img.example/history.png" },
+      sessionKey: "image::T2I::agnes-image",
+      startedAt: 1,
+      status: "succeeded",
+      taskId: "task-history",
+      taskLogs: [{ t: 10, level: "info", msg: "历史执行日志" }],
+      values: { prompt: "历史提示词" },
+    };
+    const { result } = renderModelTest();
+
+    act(() => {
+      result.current.viewRun(run);
+    });
+
+    expect(result.current.kind).toBe("image");
+    expect(result.current.mode).toBe("T2I");
+    expect(result.current.selectedModel).toBe("agnes-image");
+    expect(result.current.taskId).toBe("task-history");
+    expect(result.current.taskLogs).toEqual(run.taskLogs);
+    expect(result.current.responseRows).toEqual([responseRow]);
+    expect(result.current.requestRows).toHaveLength(2);
+    expect(result.current.requestRows[1]).toEqual(UPSTREAM_ROW);
+    expect(result.current.notice?.text).toContain("日志与请求/响应");
+    expect(apiGenerateImageMock).not.toHaveBeenCalled();
+  });
+
+  it("工作流运行恢复提交行（workflowInputs），不被本地预览行替代", () => {
+    workflowsData = [
+      {
+        category: "image",
+        encapsulationReady: true,
+        id: "wf-1",
+        modelTags: ["workflow-image"],
+        modes: ["T2I"],
+        name: "工作流·生图A",
+        source: "disk",
+        taskType: "T2I",
+      },
+    ];
+    const submissionRow: ApiCallDebugRow = {
+      body: {
+        kind: "image",
+        workflow: "wf-1",
+        workflowInputs: [{ name: "width", nodeId: "5", value: 832 }],
+      },
+      durationMs: null,
+      endpoint: "generate.generate（本地 ComfyUI）",
+      excerpt: null,
+      ok: true,
+      phase: "relay",
+      status: null,
+    };
+    const run: ModelTestRun = {
+      durationMs: 800,
+      error: null,
+      id: "run-wf",
+      kind: "image",
+      mode: "T2I",
+      model: "wf::wf-1",
+      previewRows: [],
+      referenceImages: [],
+      responseRows: [responseRow],
+      result: { kind: "image", url: "https://img.example/history.png" },
+      sessionKey: "image::T2I::wf::wf-1",
+      startedAt: 1,
+      status: "succeeded",
+      submissionRow,
+      taskId: "task-wf",
+      taskLogs: [{ t: 20, level: "info", msg: "工作流执行日志" }],
+      values: { prompt: "历史提示词" },
+    };
+    const { result } = renderModelTest();
+
+    act(() => {
+      result.current.viewRun(run);
+    });
+
+    expect(result.current.requestRows).toEqual([submissionRow]);
+    expect(result.current.taskId).toBe("task-wf");
+    expect(result.current.taskLogs).toEqual(run.taskLogs);
+    expect(startLocalGenerateMock).not.toHaveBeenCalled();
+  });
+
+  it("旧记录没有日志 / 请求响应字段时按空恢复，不残留当前会话现场", () => {
+    const { result } = renderModelTest();
+    act(() => {
+      result.current.viewRun({
+        durationMs: 500,
+        error: null,
+        id: "run-new",
+        kind: "image",
+        mode: "T2I",
+        model: "agnes-image",
+        previewRows: [UPSTREAM_ROW],
+        referenceImages: [],
+        responseRows: [responseRow],
+        result: { kind: "image", url: "https://img.example/history.png" },
+        sessionKey: "image::T2I::agnes-image",
+        startedAt: 10,
+        status: "succeeded",
+        taskId: "task-history",
+        taskLogs: [{ t: 10, level: "info", msg: "历史执行日志" }],
+        values: { prompt: "历史提示词" },
+      });
+    });
+    expect(result.current.taskLogs).toHaveLength(1);
+    expect(result.current.responseRows).toHaveLength(1);
+
+    act(() => {
+      result.current.viewRun({
+        durationMs: 100,
+        error: null,
+        id: "run-old",
+        kind: "image",
+        mode: "T2I",
+        model: "agnes-image",
+        referenceImages: [],
+        result: { kind: "image", url: "https://img.example/old.png" },
+        sessionKey: "image::T2I::agnes-image",
+        startedAt: 1,
+        status: "succeeded",
+        values: { prompt: "旧提示词" },
+      });
+    });
+    expect(result.current.taskLogs).toEqual([]);
+    expect(result.current.responseRows).toEqual([]);
+    expect(result.current.taskId).toBeNull();
+  });
+
+  it("生成记录保存该次运行的实际请求预览行与响应读数", async () => {
+    upstreamPreview = [UPSTREAM_ROW];
+    apiPreviewRequestMock.mockResolvedValue(upstreamPreview);
+    apiGenerateImageMock.mockImplementation((_req, opts) => {
+      opts?.onDebug?.([responseRow]);
+      return Promise.resolve("https://img.example/x.png");
+    });
+    const { result } = renderModelTest();
+    act(() => {
+      result.current.selectModel("agnes-image");
+    });
+    act(() => {
+      result.current.patchValue("prompt", "测试提示词");
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(700);
+    });
+    await act(async () => {
+      await result.current.generate();
+    });
+
+    expect(result.current.runs[0]?.previewRows).toEqual([UPSTREAM_ROW]);
+    expect(result.current.runs[0]?.responseRows).toEqual([responseRow]);
   });
 });
 

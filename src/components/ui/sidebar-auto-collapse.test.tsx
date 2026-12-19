@@ -97,10 +97,12 @@ function mount(): void {
 }
 
 function state(): string {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return screen.getByTestId("state").textContent ?? "";
 }
 
 function isAuto(): string {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return screen.getByTestId("auto").textContent ?? "";
 }
 

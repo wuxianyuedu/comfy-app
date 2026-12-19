@@ -9,7 +9,7 @@ import path from "node:path";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import type * as LoggerModule from "~/lib/core/logger";
 import type * as AppSettingsModule from "~/lib/app-settings/app-settings.server";
-import type * as ImportSourceModule from "~/lib/comfyui/importSource";
+import type * as ImportSourceModule from "~/lib/comfyui/import-source";
 
 const { getSettingsMock } = vi.hoisted(() => ({
   getSettingsMock: vi.fn(() => ({ autoSyncLocalWorkflow: false })),
@@ -33,13 +33,13 @@ vi.mock("~/lib/app-settings/app-settings.server", async (importOriginal) => {
     getSettingsSync: getSettingsMock as unknown as typeof mod.getSettingsSync,
   };
 });
-vi.mock("~/lib/comfyui/importSource", async (importOriginal) => ({
+vi.mock("~/lib/comfyui/import-source", async (importOriginal) => ({
   ...(await importOriginal<typeof ImportSourceModule>()),
   reimportFromSource: vi.fn(),
 }));
 
 import { buildWorkflowDetailFull } from "~/lib/comfyui/workflow-detail";
-import { reimportFromSource } from "~/lib/comfyui/importSource";
+import { reimportFromSource } from "~/lib/comfyui/import-source";
 import { getTestDb, seedUser, seedWorkflowTemplate } from "./helpers/test-db";
 
 const tdb = getTestDb();
@@ -122,7 +122,12 @@ describe("resync 是写回磁盘内容的唯一入口", () => {
    * #4460 起 resync 的「重读 → remap → 落库」段收进 keyed mutex：锁内重读命名
    * 为 latest（与锁外那次旧读数区分），函数体因此变长——接线断言的窗口随
    * 实际形态放宽。 */
-  const src = read("src/server/api/routers/workflow-mutations.ts");
+  /* #6444 拆件：resync 搬到 `-restore`（与 updateFromJson 同住），判据按**这一族**读 ——
+   * 问的是「resync 这条线有没有走重导入 + 落库 + 清缓存」，不是它住哪个文件。 */
+  const src = [
+    read("src/server/api/routers/workflow-mutations.ts"),
+    read("src/server/api/routers/workflow-mutations-restore.ts"),
+  ].join("\n");
 
   it("它才做「重新导入 + 落库」", () => {
     expect(src).toMatch(/resync:[\s\S]{0,2000}?reimportFromSource/);

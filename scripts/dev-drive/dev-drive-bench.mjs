@@ -457,6 +457,7 @@ export function runIoBench(options = {}) {
       const watched = [];
       for (const filter of options.filters ?? []) {
         const hint = ENGINE_PROCESS_HINTS[filter.toLowerCase()];
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
         if (!hint) {
           watched.push({
             filter,

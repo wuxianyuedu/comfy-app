@@ -14,6 +14,7 @@ import { parseRemoteModeAdapters } from "~/lib/workshop/remote-model-adapter";
 import {
   loadModeContractLayers,
   resetModeContractOverride,
+  saveModeContractDefaults,
   saveModeContracts,
 } from "~/lib/workshop/mode-contract.server";
 import {
@@ -47,6 +48,17 @@ export const workshopProcedures = {
     const { contracts } = await loadModeContractLayers();
     return { contracts };
   }),
+
+  /** 「交回代码库」的落盘半步：把生效注册表压成基线全文写回**本机检出**的
+   *  基线文件（正式包没有源码，服务端明确报错）。读取侧现读磁盘，写完即生效；
+   *  返回写回后的基线与生效注册表，界面据此把「与基线不同」的读数清零。 */
+  modeContractDefaultsSave: authedProcedure
+    .input(modeContractsInputSchema)
+    .mutation(async ({ input }) => {
+      const { contracts: configured } = await saveModeContractDefaults(input.contracts);
+      const { contracts } = await loadModeContractLayers();
+      return { configured, contracts };
+    }),
 
   /** 「还原默认」：把一个模式从本机覆盖里移除（生效值回落成品配置）。
    *  返回移除后的生效注册表与该模式的生效契约（界面直接拿它刷新草稿）。 */

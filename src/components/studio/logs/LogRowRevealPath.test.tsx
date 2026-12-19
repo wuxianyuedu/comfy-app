@@ -69,6 +69,7 @@ async function hintText(user: ReturnType<typeof userEvent.setup>, el: HTMLElemen
   const popup = await screen.findByText(/./, {
     selector: '[data-slot="tooltip-content"]',
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return popup.textContent ?? "";
 }
 

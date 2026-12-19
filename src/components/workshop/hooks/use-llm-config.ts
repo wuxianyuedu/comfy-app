@@ -103,6 +103,7 @@ export function useLLMConfig(): LLMConfigController {
     /* 本地 Ollama 模型均通过 chat/completions 调用，天然可做文本任务。 */
     const local = [...p.localNames];
     const remote = [...remoteNames];
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const model = cfg.model?.trim() ?? "";
     /* 生效提供方：本机 Ollama 被存成「远端 API」（baseUrl 回环 + 无密钥）时按
        本地分组与展示——否则 ollama 模型在下拉/徽标里被挂成「远端」，可用性

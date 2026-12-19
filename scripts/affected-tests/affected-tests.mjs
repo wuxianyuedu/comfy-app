@@ -86,7 +86,7 @@ const SELF = import.meta.filename;
 const ROOT = path.resolve(HERE, "../..");
 
 /** @typedef {{test: (rel: string) => boolean, why: string}} WideTrigger */
-/* `reasons` 的值按 `| undefined` 声明：它是给**读的人**看的说明（`__note` / `__skipped` 那些），
+/* `reasons` 的值按 `| undefined` 声明：它是给**读的人**看的说明（`note` / `skipped` 那些），
  * 索引访问在 `noUncheckedIndexedAccess` 下就是 `string | undefined`，标成必填等于替运行时担保。 */
 /** @typedef {{mode: "subset" | "all", tests: string[], reasons: Record<string, string | undefined>}} Resolution */
 
@@ -339,7 +339,7 @@ export function resolveAffectedTests({
    * 但 `all` 档也**照样并入 `extra`**（本次变更路径命中的用例）：兜底是**扩大范围、
    * 不是替换**（ISSUE #2792）—— 过去这一档传的是空集，碰一下 `package.json` 就把
    * 本次新加/改过的用例一起丢了，平台上一次都没跑。
-   * 被跳过的条目必须进 `reasons.__faceSkipped` 由 `main()` 打出口：一条悄悄不跑的判据，
+   * 被跳过的条目必须进 `reasons.faceSkipped` 由 `main()` 打出口：一条悄悄不跑的判据，
    * 与一条没写判据的判据在日志里逐字同形（本仓立案最狠的那一族）。
    *
    * @param {"subset" | "all"} mode
@@ -360,10 +360,10 @@ export function resolveAffectedTests({
     const out = {
       mode,
       tests: [...new Set([...pickedFixed.keep, ...extra])].sort(),
-      reasons: note ? { __note: note } : reasons,
+      reasons: note ? { note } : reasons,
     };
     if (pickedFixed.skipped.length > 0) {
-      out.reasons.__faceSkipped = pickedFixed.skipped.map((s) => s.test).join(" ");
+      out.reasons.faceSkipped = pickedFixed.skipped.map((s) => s.test).join(" ");
     }
     return out;
   };
@@ -504,7 +504,7 @@ export function resolveAffectedTests({
 
   const out = withFixed(wideNote ? "all" : "subset", picked, wideNote || undefined);
   if (skipped.length > 0) {
-    out.reasons.__skipped = skipped.join(" ");
+    out.reasons.skipped = skipped.join(" ");
   }
   return out;
 }
@@ -809,7 +809,7 @@ function main() {
       ? {
           mode: "all",
           tests: [...FIXED_STRUCTURAL_TESTS].sort(),
-          reasons: { __note: "读不到测试清单（git ls-files 失败）" },
+          reasons: { note: "读不到测试清单（git ls-files 失败）" },
         }
       : resolveAffectedTests({
           changedPaths: changed,
@@ -824,11 +824,11 @@ function main() {
   const extra = res.tests.filter((t) => !FIXED_STRUCTURAL_TESTS.includes(t));
   if (res.mode === "all") {
     /* `reasons` 按 `Record<string, string | undefined>` 声明（索引访问在 `noUncheckedIndexedAccess`
-     * 下就是 `| undefined`）。这一支实测确实带着 `__note` —— 所以这处 `??` 同时是给 tsc 看的
+     * 下就是 `| undefined`）。这一支实测确实带着 `note` —— 所以这处 `??` 同时是给 tsc 看的
      * 与给规则看的：规则那一侧不建模索引访问，按 §5.10 的 C 格留在原地。 */
     process.stderr.write(
       wideFallbackNote(
-        res.reasons.__note ?? "见 --json",
+        res.reasons.note ?? "见 --json",
         res.tests.length - extra.length,
         extra.length,
       ),
@@ -848,18 +848,18 @@ function main() {
         "按「目录 + 文件名」分片读它的用例按「旧路径片引用」入选\n",
     );
   }
-  if (res.reasons.__faceSkipped) {
-    const skipped = res.reasons.__faceSkipped.split(" ").filter(Boolean);
+  if (res.reasons.faceSkipped) {
+    const skipped = res.reasons.faceSkipped.split(" ").filter(Boolean);
     process.stderr.write(
       `[affected] 固定清单按**输入面**跳过 ${skipped.length} 条（${skipped.join(" ")}）` +
         "—— 名单与每条的面在 scripts/gates/fixed-gate-input-faces.mjs，" +
         "「改到被测工具却没跑」是不允许的形态，所以这里逐条点名而不是静默少跑\n",
     );
   }
-  if (res.reasons.__skipped) {
+  if (res.reasons.skipped) {
     process.stderr.write(
-      `[affected] 跳过已知基线红 ${res.reasons.__skipped.split(" ").length} 个` +
-        `（${res.reasons.__skipped}）—— 清单在 scripts/gates/quality-gate-shared.mjs，` +
+      `[affected] 跳过已知基线红 ${res.reasons.skipped.split(" ").length} 个` +
+        `（${res.reasons.skipped}）—— 清单在 scripts/gates/quality-gate-shared.mjs，` +
         "修好后立刻删，别让它长期静默\n",
     );
   }

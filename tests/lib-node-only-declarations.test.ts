@@ -77,6 +77,10 @@ const PURE_NODE_HOSTS = [
   // 顶层 value import 有 `child_process`/`fs`/`path`，落进 unguarded、按第三类登记。与 executor-finalize 同族：
   // 传递闭包（./client / ../core/repository 仍静态引 server-only）留后续 PR，本登记不是「现在能纯 Node import」。
   "src/lib/comfyui/executor-cli.ts",
+  // #6444 拆件：依赖接缝（child_process ）与提交前的工作流准备（fs / path）搬到了两份新文件里，
+  // 它们与 executor-cli.ts 同一宿主、同一传递闭包 —— 按第三类一起登记。
+  "src/lib/comfyui/executor-cli-deps.ts",
+  "src/lib/comfyui/executor-cli-workflow.ts",
   // log-paths.ts：P3 迁移第 1 期·lib 层地基批，按 §18.4 第三类 —— 只有 `path` 一条 value import，其余是常量。
   // 它**是整链 logger 的地基**（logger → app-runtime-log、`*.server`、`comfyui/lifecycle`、`comfyui/trace` 都引它）：
   // 带 server-only 时纯 Node 里 `await import("~/lib/core/logger")` 会因这层 throw 而 reject、comfyui 的 lazy 兜底接不进去。
@@ -101,7 +105,9 @@ const PURE_NODE_HOSTS = [
   // `~/lib/core/logger`；`comfyui/lifecycle-launch` —— 拉起路径编排（bound/keepAlive），依赖全 3rd class 或 pure，
   // host（`LaunchHost`）注入是既有架构（不引 lifecycle.ts 避成环）；`process/process-launch` —— 同族 spawn 侧
   // （bound/keepAlive + PowerShell Start-Process 中介），本批把 lifecycle-launch 最后一颗钉子拆掉。
-  "src/lib/comfyui/status.ts",
+  // #6444 拆件：`status.ts` 拆成三份后，顶层 `node:fs`/`node:path` 等 Node 内建
+  // import 搬到了 `status-probe.ts`，登记跟着代码走。
+  "src/lib/comfyui/status-probe.ts",
   "src/lib/comfyui/lifecycle-launch.ts",
   // `lifecycle-keepalive-launch.ts`：从 `lifecycle-launch.ts` 按职责拆出的「保活拉起」
   // （顶层 `node:fs` / `node:path` + 同族叶模块）。拆出来不给它换一种声明形态 ——

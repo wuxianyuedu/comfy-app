@@ -532,7 +532,7 @@
   `filterWorkflows` / `filterPending` 的入参是**勾选集合**（`sources` / `types` 数组），
   全勾 = 该维不筛（等价旧「全部」）。
 - 落点：`src/server/api/routers/workflow-list.ts`、
-  `src/lib/workflow/localWorkflows.ts`
+  `src/lib/workflow/local-workflows.ts`
 
 #### FR-WF-02 三条导入路径
 
@@ -582,8 +582,11 @@
   IO 预览同一形式（ISSUE #3800）：读工作流**真实** modes（不做 `[taskType]`
   兜底），页签右侧挂「选择模式」就地增删模式（落库走 `patchModes`），没配模式
   时与编辑器同句提示、不渲染参数表单；与编辑器 IO 预览共用
-  `src/lib/workflow/workflow-io-edit.ts` 的变换规则。编辑器内「IO 编辑模式」
-  的提示条位于顶栏下方、不叠在画布上。
+  `src/lib/workflow/workflow-io-edit.ts` 的变换规则。seed 口的「控件后行为」默认值
+  会把工作流原件的 `control_after_generate`（折算为 fixed / increment / decrement /
+  random）带过来：`resolveEntrySeedMode` 按「模式覆盖 → 作者显式 seedMode → 工作流
+  `defaultSeedMode`」解析，IO 预览与实际使用表单、工作流库运行下发都能显示和带上；
+  编辑器内「IO 编辑模式」的提示条位于顶栏下方、不叠在画布上。
 - 落点：`src/components/studio/workflow-library/sections/WorkflowLibraryIoPanel.tsx`、
   `src/lib/workflow/workflow-io-edit.ts`、
   `src/components/studio/workflow-editor/WorkflowEditorCanvasOverlays.tsx`
@@ -621,7 +624,7 @@
   内容变了提示同步；文件没了如实说。
 - 行为与验收：按内容校验和自动重链重命名文件；`diskDirty` → 「↻ 同步」入口；
   `diskMissing` → 「文件已不存在」；三种态都不静默。
-- 落点：`src/lib/workflow/localWorkflows.ts`、
+- 落点：`src/lib/workflow/local-workflows.ts`、
   `src/server/api/routers/workflow-mutations.ts`（`resync`）
 
 #### FR-WF-07 就地运行（画布页签，单一入口）
@@ -633,7 +636,8 @@
 - 行为与验收：运行登记表在客户端（`workflow-run-store`，localStorage 写穿，
   上限 32 条运行 / 300 行日志）；运行日志有弹窗（`WorkflowRunLogModal`）。
   生成载荷按生效落点组装（原流程测试的「尺寸初值跟随图内默认」判据
-  `workflowDefaultSizeSpec` 保留在 `workflow-io` 一侧）。
+  `workflowDefaultSizeSpec` 保留在 `workflow-io` 一侧）；seed 口的默认「控件后行为」
+  取工作流原件的 `control_after_generate`，随表单显示并随运行下发。
 - 落点：`src/lib/workflow/workflow-run-store.ts`、
   `src/components/studio/workflow-library/WorkflowRunLogModal.tsx`
 
@@ -641,7 +645,12 @@
 
 - 状态：已上线
 - 需求：工作流可按内容类别分栏（`modes` / `defaultMode`）；可打模型标签
-  并可按标签筛选。
+  并可按标签筛选。模式清单以 `src/lib/workflow/workflow-types.ts` 的
+  `ALL_WORKFLOW_TYPES` 为单一事实源：新增模式只在该表加一条（code / label /
+  category / isGenerative，能力字段 `capabilities` 声明对外口、适配器输入与
+  名字关键词），契约模式全集、对外口、远端适配器默认输入、旧工作流名字推断
+  均从它派生，不再各写一份清单 / 正则 / switch。图像类新增「风格迁移 ST2I」
+  （参考图提供画风、提示词描述内容，默认 1 张参考图）。
 - 行为与验收：模式与标签落在 `workflowTemplate` 行与
   `workflowModelTag`（显式 m2m）；标签库是用户级全局（`workflowModel` router）。
   模型名可重命名（#4986）：标签库弹窗每行有可见的铅笔按钮（也支持双击 /
@@ -948,14 +957,27 @@
   （#6227 的统一 diff，#6246 改分栏 + 归属 + 词级高亮）；
   ⑥ 入口**只在「对比」页签**（对所有来源常驻可见）；头部那颗「对比」按钮已移除
   （#5664）—— 它唯一动作是切页签，与页签重复，还把两颗快照按钮隔开；
-  ⑦ API 仍接受显式 `targetId` 供跨名对比，UI 不再要求手输 id。
+  ⑦ API 仍接受显式 `targetId` 供跨名对比，UI 不再要求手输 id；
+  ⑧ **应用侧元数据一起比**（ISSUE 6931）：RAW 差异看不见作者配置，「对比」页签在
+  三组 RAW 读数之外再给三组——「模式与默认模式」（`modes` 清单增删 / 顺序 / 默认模式
+  变更）、「对外参数连线」（`paramMap` 的 `source` / `output` / `referenceLoaders` /
+  `sizeSource` 键空间，逐 `模式 × 槽位`，**键缺失与值为 null 是两种读数**：没画 vs
+  作者显式断开）、「参数配置」（`workflowIO` 条目整行：默认值 / 必填 / 控件后行为 /
+  显示名 / 顺序等，`modeOverrides` 按模式扁平成「文生图 · 必填」这类读数；
+  `classType` / `nodeTitle` / `options` 属富化派生面，不参与）。差异同样由服务端纯函数
+  算成稀疏结果；「磁盘当前内容（未同步）」这一伪目标只比 RAW——连线 / 模式 / 参数配置
+  住在库里，磁盘文件不携带（`reimportFromSource` 的 `paramMap` 恒为 null），页面直说
+  该目标不参与元数据对比，不拿「无差异」骗人。
 - 落点：`src/lib/workflow/workflow-json-diff.ts`（语义纯函数）、
   `src/lib/workflow/workflow-file-diff.ts`（文件级 unified diff + hunk 归属 +
   左右分栏行）、`src/lib/workflow/text-line-diff.ts`（行级 LCS + 词级差异）、
   `src/server/api/routers/workflow-detail.ts`（`diff` 只读 procedure，
   复用 `findOnlineTwinForUser` 判据）、`src/components/studio/workflow-library/`
   的 `hooks/use-workflow-diff.ts` + `sections/WorkflowDiffTab.tsx` +
-  `sections/WorkflowFileDiffSplit.tsx` + `sections/WorkflowNodeChanges.tsx`。
+  `sections/WorkflowFileDiffSplit.tsx` + `sections/WorkflowNodeChanges.tsx` +
+  `sections/WorkflowMetaChanges.tsx`（元数据三组）与 `src/lib/workflow/workflow-meta-diff.ts`
+  （元数据稀疏纯函数，读边界复用 `parseWorkflowParamMap` / `parseWorkflowIOMap` /
+  `parseModesJson`）。
   语义投影仍不交给通用 JSON diff；文件级只在 pretty JSON 上算行差异（`diff` 包的
   `structuredPatch`），噪声字段不参与语义判定。
 
@@ -969,7 +991,7 @@
   或 `max_length >= 4096` 即在既有「导入提示：」黄条给一条中文警告；③ 纯函数扫描、不抛、不阻断导入；
   ④ 与 `zero-output-reason.ts` 的「thinking / max_length」口径一致。
 - 落点：`src/lib/comfyui/workflow-param-risks.ts`（唯一纯函数 + 用例）、
-  `src/lib/comfyui/importSource.ts` 的 `warnings.push`、既有 `useWorkflowImport.importWarn` 与
+  `src/lib/comfyui/import-source.ts` 的 `warnings.push`、既有 `useWorkflowImport.importWarn` 与
   `WorkflowImportPanel` 黄条。**不改** `COMFY_JOB_TIMEOUT_MS`（分档超时另见 ISSUE #5378）。
 
 #### FR-WF-22 在线工作流数据随仓库走（ISSUE #5377）
@@ -1127,7 +1149,13 @@
   不冒充 SSE）。进度明细（采样步数、已用时长、预估剩余、平均速度）在
   项目画布节点、工坊测试面板与队列「跑动中」卡展示 —— 数据取结构化
   progress 帧（value/max）与开始时刻，算不出的项不显示、不编数。
-- 落点：`src/app/api/tasks/[id]/stream/route.ts`
+  执行日志弹窗（队列 / 历史 / 工作流库 / 测试模型大屏共用 `TaskLogTimeline`）
+  与画布执行日志面板（`GlobalStepLogPanel`）的筛选栏支持关键词搜索：大小写
+  不敏感匹配正文与来源，与级别筛选 AND 组合、级别计数随搜索收窄，正文命中
+  `<mark>` 高亮，无匹配时显示「没有匹配的日志」空态并可一键清空搜索与级别筛选。
+- 落点：`src/app/api/tasks/[id]/stream/route.ts`、
+  `src/components/studio/logs/TaskLogTimeline.tsx`、`LogSearchInput.tsx`、
+  `log-search.ts`、`src/components/studio/project-canvas/GlobalStepLogPanel.tsx`
 
 #### FR-GN-04 任务取消
 
@@ -1779,7 +1807,9 @@
   / 存量客户端仍带着 `output` 时，读侧与 zod 各自把它剥掉，不打回、不落盘。
 - 改基线即生效（#3634）：项目默认由服务端**现读**磁盘上那份文件（开发检出），
   基线随代码更新后**不必重启进程**即读得到新口径；基线文件**始终是完整基线**
-  （全部生成类模式都在）。项目默认运行期只读不写（ISSUE #5001）。正式包载荷里
+  （全部生成类模式都在）。写回基线走契约编辑器「交回代码库」的**显式动作**
+  （仅开发检出生效、内容相同跳过；正式包没有源码可写，明确报错）—— 提交仍走
+  代码评审那条路。正式包载荷里
   没有这份源码 ⇒ 回落编译进产物的那份基线。
 - 输入口**至少保留一个**（#3637）：服务端入参对 `inputs` 有 `min(1)`、归一化
   侧也丢弃空条目 —— 空清单的契约存不下来。编辑器在源头拦住：删到最后一口时
@@ -1800,8 +1830,10 @@
   「已改」判据。编辑器在 seed 那一行挂画布同款 `SeedModeButton`（复用现成控件，不另造）。
   生成下发：工坊 / 测试模型这条本地通道（`buildLibraryWorkflowInput`）在 seed 口连线到
   节点时补一条 `control_after_generate`——工作流 IO 里作者给这一条 seed 口自己配的
-  `seedMode` 压过契约默认；没连线 / 取不到契约 / 非法值则不发（交回工作流图内自带值，
-  不阻断生成）。四态词表（类型 / 合法值 / 校验 / 折算）收成唯一出处
+  `seedMode` 或工作流原件自带的 `defaultSeedMode` 压过契约默认；没连线 / 取不到契约 /
+  非法值则不发（交回工作流图内自带值，不阻断生成）。测试模型页的工作流默认值播种也
+  会把 seed 的默认后行为带入 `seed-mode` 表单值，显示与下发同源。四态词表（类型 /
+  合法值 / 校验 / 折算）收成唯一出处
   `src/lib/workflow/seed-mode.ts`，画布 `seedModeOverrides` 与契约层同用它。消费层（测试
   模型界面逐次选择）见 #6458。
 - 落点：`src/components/workshop/mode-contract/ModeContractView.tsx`、
@@ -1994,10 +2026,9 @@
     纯函数测试：`src/components/studio/queue/queue-task-params.test.ts`。
     每次测试生成结束都留下**有界运行记录**（每个 sessionKey 各保留最近 30 次，
     其他模型的历史不得逐出当前格记录），记录成功 / 失败 / 取消、耗时、端点、错误分类、
-    当次参数与参考图快照；可清空；点「按此参数重跑」只把该次用途 / 模式 / 模型与
-    参数恢复到表单并提示「确认后生成」（#5715），真实调用仍由用户再点「生成」，
-    恢复动作不产生任何上游请求；参考图不静默带入（与历史页重试同一安全口径），
-    需要时由用户重新选图。勾选任意两次逐项比较参数与
+    当次参数与参考图快照；可清空；点「按此参数重跑」把该次用途 / 模式 / 模型、参数与
+    参考图快照恢复到表单并提示「确认后生成」，真实调用仍由用户再点「生成」，
+    恢复动作不产生任何上游请求；参考图为空时清空当前参考图组。勾选任意两次逐项比较参数与
     参考图组差异，长参数按原始值判断、展示时再截断，内嵌文件只显示体积摘要。
     运行记录 localStorage 写穿（#6527）：关掉应用窗口再打开仍恢复本格记录（含「按此参数
     重跑」可用），清空会落盘、坏存储内容静默丢弃、跨窗口按 `storage` 事件同步——与工作流库
@@ -2075,11 +2106,18 @@
     运行摘要同时给出端点、耗时与 HTTP 状态。取消显示独立的「已取消」状态与警告色，
     不冒充红色「执行失败」；大屏查看仍复用
     `QueueTaskLogModal`，不另写第二份日志查看器，也不把请求头或密钥写入摘要。
+  - 运行记录的「查看」除恢复参数 / 参考图 / 产物 / 结束状态外，同时恢复该次运行的
+    执行日志（最多 300 条）、实际请求行、本地提交行（工作流含 `workflowInputs` 落点清单）、
+    响应读数与本地任务 id：中栏「执行日志」、右栏「查看请求 / 响应」（含已发送态）与
+    分节点进度 / 大屏查看入口复现该次运行现场，且不发起新生成；旧记录缺少这些字段时
+    按空恢复，不残留当前会话的其他运行现场。
 - 落点：`src/components/workshop/ModelTestView.tsx`、
   `src/components/workshop/TaskProgressPanel.tsx`、
   `src/components/workshop/ModelTestResultPanel.tsx`、
+  `src/components/workshop/model-test-runs.ts`、
+  `src/components/workshop/hooks/use-model-test-restore-run.ts`、
   `src/components/workshop/hooks/workflow-model-test.ts`（onTaskId 上抛）、
-  `src/components/workshop/hooks/use-model-test-generate.ts`（会话登记 taskId）、
+  `src/components/workshop/hooks/use-model-test-generate.ts`（会话登记 taskId 与运行现场）、
   `src/lib/workshop/task-log-progress.ts`
 
 #### FR-LM-09 代码库预置供应商 / 模型
@@ -2726,7 +2764,9 @@
 #### FR-AG-01 双操作者同一能力面
 
 - 状态：已上线（#2482 补齐最后一格：MCP 会话绑定界面项目）
-- 需求：人与 AI 读写**同一份状态与产物**，不存在第二套真值。
+- 需求：人与 AI 读写**同一份状态与产物**，不存在第二套真值。应用内不再内置对话式指挥工具
+  （原右下角「创作指挥 Agent」浮层 / `/api/agent/chat` / `lib/agent` 已移除，对应 #6935）：
+  AI 指挥统一走对外暴露的 `pnpm agent:film` CLI 与工坊 MCP（stdio / HTTP），双操作者仍共享同一份真值。
 - 行为与验收：① 人在界面改了镜头，AI 接着跑读到的是改动后的版本（同一 `production.id`
   两侧读出一致的 `shots`）；② AI 改了内容，界面刷新后可见（不需要重开应用）；
   ③ MCP 会话与界面**共享**：每个会话绑定一个 proj_*（缺省新建、可显式绑定既有项目），
@@ -2779,12 +2819,16 @@
 - 需求：AI 在跑什么、跑到哪、为什么停，人和外部 Agent 都**看得见、插得手**。
 - 行为与验收：① `run` 控制面已提供 `status` / `start` / `pause` / `resume` /
   `approve` / `cancel` / `reviewShot` / `regenerateShot`（`src/server/api/routers/run.ts`）；
-  ② 每个阶段有可读状态与停下的原因（不是只有一个「进行中」）；
-  ③ **MCP 侧同样可查 run 控制面状态**（运行中 / 停在哪一步 / 停点原因 / 待审批）
-  ⇒ 当前 MCP 只能查会话状态（`workshop_get_session`），查不到 run 控制面，是本条的缺口；
+  ② 每个阶段有可读状态与停下的原因（不是只有一个「进行中」）；run 另带
+  `currentStep` 活性状态（动作/开始时间/进度/说明）与 `source`（界面/CLI/MCP），
+  界面可见「AI 正在做什么」；MCP 分阶段工具执行时上报 `liveActivity`（不改 run.status），
+  同样在控制条/全局指示器可见；
+  ③ MCP 侧提供 `workshop_get_run_status`（按会话绑定项目返回 run+action，含
+  currentStep/source/log），可查运行中/停在哪一步/待审批/当前动作；起停/审批
+  控制面仍走 tRPC `run.*`；
   ④ 干预只影响被干预的那一镜（不牵连已完成项）。
 - 落点：`src/server/api/routers/run.ts`、`src/server/agent/run-engine.ts`、
-  `src/server/mcp/workshop-mcp.ts`
+  `src/server/mcp/workshop-mcp.ts`、`src/components/agent-run/*`
 
 #### FR-AL-01 资产库视图（公共 / 项目 + 目录树分类 + 大小滑块）
 
@@ -3254,3 +3298,134 @@
 - 行为与验收：farm 请求复用 FR-QE-02 宿主契约、不另写渲染器；节点不改项目数据模型；
   成本估算复用 G-COST 归集口径（缺单价落「没量到」）。
 - 落点：`docs/product/team-architecture-roadmap.md` §5；实施单另立。
+
+## 25. 代码成片（FR-CF）
+
+> 「合同即代码」的确定性成片层（工作台「代码成片」入口）：与工坊 FR-WP 的提示词
+> 驱动生成并列，同一份合同经静态 QA → 编译渲染计划 → 逐镜渲染 → 成片合成。
+> 优先级与取舍见 [使用与排期](guides/codefilm-usage.md)；成品验收清单见
+> [质量评审清单](../guides/codefilm-quality-review.md)；API 层的能力不默认等于
+> 工作台已可操作，状态逐条如实写在下面（词表见 catalog §1）。
+
+#### FR-CF-01 制片合同 schema 与内置注册表
+
+- 状态：已上线
+- 需求：一份结构化合同是 LLM 与渲染器之间的唯一契约；所有可选词汇集中登记、按 id 引用。
+- 行为与验收：① `codeFilmContractSchema` 是唯一 schema，类型从 `z.output` 派生；
+  ② 合同字段覆盖 `meta` / `layout` / `shots` / `sets` / `props` / `characters` /
+  `render` / `timeline`（含 `cuts`）/ `qaRules`；③ 内置注册表按形状收口——切点 / 构图 /
+  运镜 / 线稿档位 / 角色 / 配色 / 天穹 / 场景预设各有唯一登记处，正式叫法见
+  [术语表 §9](../glossary.md)；④ 引用了未登记 id 的合同在 QA 阶段报出 `path`，不在渲染期静默；
+  ⑤ 角色支持两种形态：参数化角色（体型 / 头 / 眼 / 发 / 服装）与内置 VRM 角色
+  （`characters[].modelRef` 指向 `seed_san` / `vrm1_constraint_twist`；VRM 外观参数仅作元数据保留；
+  未登记 `modelRef` 在合同解析期带字段路径拒绝），
+  外观签名按 `modelRef` 或参数派生供跨镜一致性 QA 使用；⑥ 字段语义与渲染计划编译口径以
+  `src/lib/codefilm/` 的实现为准，本目录不复制实现细节。
+- 落点：`src/lib/codefilm/contract-schema.ts`、`builtins.ts`、`builtin-*.ts`、`render-plan.ts`。
+
+#### FR-CF-02 代码成片工作台
+
+- 状态：已上线
+- 需求：不写 JSON 也能管理成片并提供最小编辑面；合同 JSON 文本域仍保留为兜底入口。
+- 行为与验收：① 侧栏成片列表（标题 / 版本 / 更新时间）与「新建」（内置两镜模板）；
+  ② 标题可改、合同草稿可编辑、保存产生新版本且不覆盖历史；③ 资产目录点选把内置 id
+  写进草稿；④ 静态校验结果除顶部 issues 列表外，还按字段路径归属到切点行与镜头卡，
+  命中的控件给出 warning 边框并就地显示原因；⑤ 剪辑节奏支持切点增删与编辑（边界帧
+  下拉、kind 下拉，软切时可编辑 `transitionDurationFrames`，硬切隐藏该字段）；⑥ 镜头
+  字段支持逐镜与批量设置 `lineQuality` / `cameraSpec.composition` / `cameraSpec.move`，
+  默认值按合同默认回显（不写入即保持默认）。
+- 落点：`src/components/studio/codefilm/CodeFilmWorkspace.tsx`、`AssetPalette.tsx`、
+  `CodeFilmShotCard.tsx`、`code-film-cut-editor.tsx`、`hooks/use-codefilm-workspace.ts`、
+  `src/lib/codefilm/draft-edit.ts`。
+
+#### FR-CF-03 静态 QA 与编译预览
+
+- 状态：已上线
+- 需求：渲染前用同一套判据回答「合同合不合法、编译成什么样」，不靠真渲染去试错。
+- 行为与验收：① `validate` 返回逐条字段路径与原因，不通过不抛错，由调用方决定重试；
+  ② `compile` 回吐补齐默认值的规范化合同；③ `toShots` 给出合同→工坊镜头预览，不写
+  production；④ 剧本→合同生成（`generate`）只存在于 API 层，工作台没有对应按钮，
+  因此该子块按「已上线（API）」读，不冒充用户可见能力。
+- 落点：`src/lib/codefilm/qa-rules.ts`、`qa-cuts.ts`、`geometry-qa.ts`、
+  `contract-compiler.server.ts`、`contract-to-shots.ts`、`src/server/codefilm/mcp-compile.ts`。
+
+#### FR-CF-04 逐镜渲染与历史
+
+- 状态：已上线
+- 需求：用户显式触发某一镜的渲染，能看进度、取消、从多版里挑一版采用。
+- 行为与验收：① `renderShot` 建一行历史后交进程内串行运行器，立即返回 PENDING 行；
+  ② 进度经 SSE 推送（`use-codefilm-render-streams`），不新增第二套状态体系；
+  ③ `cancelRender` 对排队中与进行中都生效，进行中的进程树按宿主既有的回收出口整树收；
+  ④ `adoptRender` 只挪采用指针、不删历史；⑤ 工作台镜头卡展示逐镜历史与采用态。
+- 落点：`src/server/api/routers/code-film.ts`、`src/server/codefilm/render-runner.ts`、
+  `src/components/studio/codefilm/hooks/use-codefilm-render-streams.ts`。
+
+#### FR-CF-05 渲染后端
+
+- 状态：已上线
+- 需求：同一份合同按 `render.backend` 走不同后端；无 Blender 的机器也要有可读的预览出口。
+- 行为与验收：① `blender` 为主链（逐帧 PNG → ffmpeg 合成 mp4，含线稿 / 运镜 / 切点）；
+  ② `three` 为快速预览（headless Chromium 渲首帧采样 → ffmpeg 合成），不需要 Blender；
+  ③ `ffmpeg` 后端按 `RenderPlan` 的滤镜图合成；④ 缺渲染器时返回 `PRECONDITION_FAILED`
+  并给可读提示（含补装命令），工作台显示提示、不白屏；⑤ CI 每日档在 E2E 之前安装
+  ffmpeg 与 headless shell 作为前置，E2E 判据本身不变；⑥ 线稿样式 `render.lineStyle`
+  （`clean_anime` / `manga_ink` / `sketch` + 覆盖 `width` / `taper` / `jitter` / `opacity` /
+  `paperGrain` / `paperMode`）：不写 `lineStyle` 的旧合同编码与描线不变；`paperMode` 提供
+  `dots`（网点）与 `watercolor`（水彩边缘）两档确定性纸面颗粒，颗粒在编码一步叠加；
+  ⑦ `blender` 主链支持 VRM 角色：`characters[].modelRef` 经仓库固定载荷
+  `scripts/renderer/blender/addons/VRM_Addon_for_Blender-4_10_5.zip`（MIT）导入内置 VRM 资产
+  （`scripts/renderer/blender/assets/vrm/`，VRM Public License 1.0，来源与许可见该目录 README），
+  MToon 材质自动补 `facet` AOV 以继续走 Sobel 墨线；humanoid 骨骼映射合同动作
+  （walk / idle / wave / sit / turn / jump / look_down），shape key 驱动口型 / 表情
+  （动作 `viseme` / `emotion`）；`three` 快速预览经 `@pixiv/three-vrm` 加载 VRM；
+  缺插件 / 资产 / 骨骼时报可读错误，不静默降级为参数化角色。
+- 落点：`src/server/codefilm/render-blender.ts`、`render-three.ts`、`render-video.ts`、
+  `scripts/renderer/blender/`、`scripts/renderer/blender/engine/vrm_character.py`、
+  `src/server/codefilm/three-page-script.ts`、`src/lib/codefilm/render-filtergraph.ts`、
+  `src/lib/codefilm/builtin-line-styles.ts`。
+
+#### FR-CF-06 成片合成与播放
+
+- 状态：已上线
+- 需求：把选中的逐镜片段拼成一部成片，并在工作台直接观看。
+- 行为与验收：① `compose` 按每镜采用版（无采用时取最近成功）拼接，ffprobe 自检时长；
+  ② 工作台「成片」区展示当前成片、本次合成结果与快速预览，视频走统一媒体基元；
+  ③ 产物地址与磁盘根只有一处定义，写入与读取同一映射；④ 无可合成素材时给出空态说明，
+  不静默生成空文件。
+- 落点：`src/server/codefilm/compose-codefilm.ts`、`src/lib/media/output-paths.ts`、
+  `src/components/ui/media-thumbnail.tsx`、`CodeFilmWorkspace.tsx`。
+
+#### FR-CF-07 渲染成本估算与排期
+
+- 状态：部分实现
+- 需求：排片前看得见代价——按每镜固定开销 + 帧单价给出粗估，而不是承诺耗时。
+- 行为与验收：① 单价按 1080p 实测标定（干净档约 0.5 秒/帧），按线稿档位分档；
+  ② 短样片会被固定启动成本摊成高单价，估算法明确以 ≥100 帧样片重测为准；
+  ③ 估算是工作台读数，不是闸门，不影响是否允许渲染；④ 独立使用与排期文档见
+  [guides/codefilm-usage.md](guides/codefilm-usage.md)，其中的数值与实现同源。
+- 落点：`src/lib/codefilm/render-budget.ts`、`docs/guides/codefilm-usage.md`。
+
+#### FR-CF-08 季合同拆集与逐集入队
+
+- 状态：灰度
+- 需求：一份季合同拆成多集，复用既有批量入队链路，不另起一套队列。
+- 行为与验收：① `seasonPreview` 校验跨集帧时钟与引用，只预览不落库；
+  ② `renderSeason` 落 production.shots 并复用 `seriesGeneration.batchGenerateSeason`；
+  ③ 工作台暂无对应入口，该能力按 API 层灰度读，不冒充用户可见。
+- 落点：`src/lib/codefilm/season-contract.ts`、`src/server/codefilm/season-orchestrator.ts`、
+  `src/server/api/routers/code-film.ts`。
+
+#### FR-CF-09 程序化配乐（L3 声音）
+
+- 状态：已上线
+- 需求：成片可选内置程序化配乐，不依赖外部素材或服务。
+- 行为与验收：① `render.musicRef` 可选 `dusk` / `night`（省略 = 无声）；
+  ② `composeCodeFilm` 在 `musicRef` 存在时按成片时长（已扣软转场）起 Blender 无头跑
+  `scripts/renderer/blender/score.py` 生成 48kHz 立体声 WAV，再以 `-c:v copy -c:a aac -shortest`
+  mux；生成或混流失败抛错、不写 `finalVideo`；③ 同一时长与预设两次生成 WAV 逐字节一致；
+  ④ 草稿补丁 `DraftPatch.musicRef` 支持写入 / 删除；⑤ 工作台资产面板可选 `dusk` / `night` / 无声并回显当前值，
+  当前成片与本次合成成片的 `<video>` 不默认静音，带 aac 音轨时直接出声。
+- 落点：`scripts/renderer/blender/engine/music.py`、`engine/score.py`、
+  `scripts/renderer/blender/score.py`、`src/lib/codefilm/contract-schema.ts`、
+  `src/lib/codefilm/draft-edit.ts`、`src/server/codefilm/compose-codefilm.ts`、
+  `src/components/studio/codefilm/AssetPalette.tsx`、`CodeFilmWorkspace.tsx`。

@@ -27,8 +27,13 @@ import { asRecord } from "~/lib/comfyui/raw";
 import { inferIsMultiline } from "~/lib/comfyui/types";
 import type { RawInputEntry, RawNodeMeta } from "~/lib/comfyui/workflow-detail-raw";
 import type { WorkflowIOModeOverride } from "~/lib/workflow/workflow-io-types";
+import { fromComfySeedMode } from "~/lib/workflow/seed-mode";
+import { reconcileOptionValue } from "./workflow-io-option-reconcile";
 
 export type WorkflowIORawEntry = {
+  /** 工作流原生 seed 行为默认值（富化后被持久化时的兜底基线；rawJson 可用时
+   *  以 raw 解析结果为准）。 */
+  defaultSeedMode?: string;
   /** 富化出来的控件默认值（图内 widget 当前值）。同 type，可作兜底基线。 */
   defaultValue?: unknown;
   direction: "input" | "output";
@@ -87,54 +92,14 @@ export type WorkflowIOEnrichParams = {
   workflowIORaw: Record<string, WorkflowIORawEntry>;
 };
 
-/** 从 "16:9 (Widescreen)" / "16:9" 抽宽高比；抽不出返回 null。 */
-function optionRatio(label: string): number | null {
-  const m = /(?<width>\d+(?:\.\d+)?)\s*[:x×]\s*(?<height>\d+(?:\.\d+)?)/.exec(label);
-  if (!m) {
-    return null;
-  }
-  const w = Number(m.groups?.width);
-  const h = Number(m.groups?.height);
-  if (!Number.isFinite(w) || !Number.isFinite(h) || h === 0) {
-    return null;
-  }
-  return w / h;
-}
-
-/**
- * 把存量模式默认值对齐到服务器候选表：值合法原样返回；非法则按宽高比数值
- * （"16:9" → "16:9 (Widescreen)"）→ 前缀包含就近纠正；仍匹配不上返回
- * undefined（调用方摘掉该覆盖，回退合法 defaultValue）。候选表缺失
- * （ComfyUI 离线）时不动——此时无从判定合法性，交由表单原样编辑。
- */
-function reconcileOptionValue(value: unknown, options: Array<string> | undefined): unknown {
-  if (!options || options.length === 0) {
-    return value;
-  }
-  if (typeof value !== "string" || value === "" || options.includes(value)) {
-    return value;
-  }
-  const ratio = optionRatio(value);
-  if (ratio !== null) {
-    const byRatio = options.find((option) => {
-      const candidate = optionRatio(option);
-      return candidate !== null && Math.abs(candidate - ratio) < 1e-6;
-    });
-    if (byRatio !== undefined) {
-      return byRatio;
-    }
-  }
-  const norm = (s: string) => s.replaceAll(/\s+/g, " ").trim().toLowerCase();
-  const target = norm(value);
-  return options.find(
-    (option) => norm(option).startsWith(target) || target.startsWith(norm(option)),
-  );
-}
-
 export type WorkflowIOEntry = {
   /** 所属节点的 class_type（如 "LoadImage"）—— 富化时从 rawJson / 派生图取。
    *  端口分类的个别例外按它判定（见 `pinFamily`，ISSUE #4865）。 */
   classType?: string;
+  /** 工作流原件自带的 seed「控件后行为」默认值（来自 rawJson 的
+   *  control_after_generate，已折算成前端四态）。作者显式配置走 seedMode，
+   *  模式覆盖走 modeOverrides[mode].seedMode；三者优先级见 resolveEntrySeedMode。 */
+  defaultSeedMode?: string;
   defaultValue?: unknown;
   direction: "input" | "output";
   displayOrder?: number;
@@ -185,6 +150,7 @@ export function persistEnrichedWorkflowIO(
 ): Record<string, WorkflowIORawEntry> {
   const out: Record<string, WorkflowIORawEntry> = {};
   for (const [ioKey, v] of Object.entries(workflowIO)) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
     if (!v || typeof v !== "object") {
       continue;
     }
@@ -232,10 +198,9 @@ export async function enrichWorkflowIO(
     comboOptionsForFieldName,
     multilineForClassField,
   } = params;
-
   const workflowIO: Record<string, WorkflowIOEntry> = {};
-
   for (const [ioKey, v] of Object.entries(workflowIORaw)) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
     if (!v || typeof v !== "object") {
       continue;
     }
@@ -259,6 +224,7 @@ export async function enrichWorkflowIO(
     const storedType = upperToken(v.type);
     let type: string = storedType === "" ? "*" : storedType;
     let defaultValue: unknown = undefined;
+    let defaultSeedMode: string | undefined = v.defaultSeedMode;
     let label = v.label;
     /* 本层槽位上的作者业务名（判定机器别名的第二判据），见 WorkflowIOEntry。 */
     let slotLabel: string | undefined;
@@ -266,7 +232,6 @@ export async function enrichWorkflowIO(
      *  widget(可编辑控件) / param(wire 端口) / output,不再做旧数据迁移。 */
     /* COMBO 候选项列表 —— 下面确定了最终的 `type` 之后再解析。 */
     let options: Array<string> | undefined;
-
     // 助手：把存档里的 `v.nodeId` 与「两套 id 家族」中任一种形态的键对上 ——
     //   • React Flow 的短 id（例如 "9b9009e4"）—— 这是 toggleIO 写入的形态；
     //   • ComfyUI 的 UUID（例如 "9b9009e4-2d3d-445f-9be5-6063f465757e"）——
@@ -284,6 +249,7 @@ export async function enrichWorkflowIO(
       );
       const dicts: Array<Record<string, unknown>> = [rawInputsById, metaById, graph];
       for (const dict of dicts) {
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
         if (!dict) {
           continue;
         }
@@ -295,6 +261,7 @@ export async function enrichWorkflowIO(
        * 一个词边界字符（`-`），这样 `9b9009e4` 永远不会
        * 因此不会与 `9b9009e44` 相撞。 */
       for (const dict of dicts) {
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
         if (!dict) {
           continue;
         }
@@ -308,7 +275,6 @@ export async function enrichWorkflowIO(
       }
       return full;
     })();
-
     if (v.direction === "output") {
       const meta = rawNodeMeta.find((nodeMeta) => nodeMeta.id === canonicalNodeId);
       const out = meta?.outputs.find((output) => output.name === v.name);
@@ -397,7 +363,6 @@ export async function enrichWorkflowIO(
         if (candidateSlotLabel !== undefined && candidateSlotLabel !== ri.name) {
           slotLabel = candidateSlotLabel;
         }
-
         /* 库里存着的 label 就是作者的显式重命名（勾选不再抄画布的名字进库，
          *  唯一写入点是面板的改名框）—— 直读，不做任何「像不像机器名」的让位
          *  判断。作者想在面板里覆盖本层 raw label，写进去的就是它。 */
@@ -406,15 +371,17 @@ export async function enrichWorkflowIO(
         if (ri.widgetValue !== undefined) {
           defaultValue = ri.widgetValue;
         }
+        /* 工作流自带的 seed 行为以 raw 为准（raw 换了控制行为要跟上；raw 没有
+         * 哨兵槽时明确回到未设定，不沿用存档里的旧派生值）。 */
+        defaultSeedMode = ri.seedMode;
       }
-      /* 只导 API 格式时没有 rawJson → rawInputsById 是空的。
-       * 此时回落到 API 图里那个字面量，并按它的 JS 运行时类型推断类型
-       * （足够用来挑一个控件）。 */
-      if (defaultValue === undefined) {
-        const gv = asRecord(asRecord(graph[canonicalNodeId])?.inputs)?.[v.name];
-        if (gv !== undefined && !Array.isArray(gv)) {
-          defaultValue = gv;
-        }
+      const graphInputs = asRecord(asRecord(graph[canonicalNodeId])?.inputs);
+      const gv = graphInputs?.[v.name];
+      if (defaultValue === undefined && gv !== undefined && !Array.isArray(gv)) {
+        defaultValue = gv;
+      }
+      if (defaultSeedMode === undefined && /seed/i.test(v.name)) {
+        defaultSeedMode = fromComfySeedMode(graphInputs?.control_after_generate) ?? defaultSeedMode;
       }
       /* 连派生图也取不到（图里没有该字面量）时，回落到存档里
        * 上一次在线保存过的默认值 —— 让「ComfyUI 离线时保存」的条目重新打开时仍
@@ -457,7 +424,6 @@ export async function enrichWorkflowIO(
         }
       }
     }
-
     /* 存量清洗：模式默认值可能是在候选表缺失或过期时写入的（如简写 "16:9"），
      *  不在服务器候选表里——照原样展示，用户再怎么选提交的仍是脏值。这里在 GET
      *  重建时就地对齐（见 reconcileOptionValue），保证 UI 显示与提交的候选值与
@@ -469,6 +435,7 @@ export async function enrichWorkflowIO(
     const modeOverridesSource = v.modeOverrides;
     let cleanedModes: Record<string, WorkflowIOModeOverride> | undefined;
     if (
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       modeOverridesSource !== null &&
       modeOverridesSource !== undefined &&
       typeof modeOverridesSource === "object" &&
@@ -478,8 +445,10 @@ export async function enrichWorkflowIO(
       let touched = false;
       const next: Record<string, WorkflowIOModeOverride> = {};
       for (const [mode, override] of Object.entries(modeOverridesSource)) {
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
         if (override === null || override === undefined || typeof override !== "object") {
           /* 畸形覆盖（PATCH 原样落库可能带 null/标量）：原样透传不清洗。 */
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型为 never，保留运行期回落
           next[mode] = override ?? {};
           continue;
         }
@@ -494,20 +463,19 @@ export async function enrichWorkflowIO(
           continue;
         }
         touched = true;
-        if (fixed === undefined) {
-          delete ov.defaultValue;
-          if (Object.keys(ov).length > 0) {
-            next[mode] = ov;
-          }
+        if (fixed !== undefined) {
+          next[mode] = { ...ov, defaultValue: fixed };
           continue;
         }
-        next[mode] = { ...ov, defaultValue: fixed };
+        delete ov.defaultValue;
+        if (Object.keys(ov).length > 0) {
+          next[mode] = ov;
+        }
       }
       if (touched) {
         cleanedModes = next;
       }
     }
-
     /* 节点类名（**只在本层内部用**：它是查 `multiline` 声明的键 —— 随条目下发的
      *  那份已随工坊封装的名字启发式一起删除）：raw 导出优先（它才是 ComfyUI 里
      *  真实的 class），退回派生图的 class_type。 */
@@ -531,6 +499,7 @@ export async function enrichWorkflowIO(
       /* 节点类名随条目下发：端口分类的个别例外（LoadImage 的 image COMBO
        * 文件选择器按图片族对待，ISSUE #4865）要按它判定。 */
       ...(classType === undefined ? {} : { classType }),
+      ...(defaultSeedMode === undefined ? {} : { defaultSeedMode }),
       ...(defaultValue === undefined ? {} : { defaultValue }),
       ...(options ? { options } : {}),
       nodeTitle: nodeTitleById[canonicalNodeId] ?? nodeTitleById[String(v.nodeId)],

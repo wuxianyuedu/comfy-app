@@ -97,8 +97,10 @@ export function WorkflowIoPreviewPanel({
   const hasModeOverrides = useMemo(
     () =>
       effectiveMode !== null &&
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       effectiveMode !== undefined &&
       Object.values(workflowIO).some(
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
         (entry) => entry?.modeOverrides?.[effectiveMode] !== undefined,
       ),
     [workflowIO, effectiveMode],

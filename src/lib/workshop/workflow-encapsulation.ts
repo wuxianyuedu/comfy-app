@@ -23,7 +23,6 @@
  *
  * 无 React、无 IO（规范 §17.2 第②层），因此可直接单测。
  */
-
 import {
   DEFAULT_SIZE_PRESET_TABLE,
   normalizeSizeSpec,
@@ -38,183 +37,30 @@ import {
   resolveMapping,
   type BlockedComboInput,
 } from "~/lib/workflow/workflow-param-mapping";
-import { exposedCustomKindOf, isVideoMode } from "~/lib/workflow/workflow-exposed-params";
-import type { WorkflowIOEntry, WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
+import { isVideoMode } from "~/lib/workflow/workflow-exposed-params";
+import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 import { sizeSourceForMode } from "~/lib/workflow/workflow-size-source";
 import { referenceLoaderMax } from "./reference-loader-binding";
 
-/** 工坊这一次生成要落下去的对外参数（全部可选）。
- *
- *  视频模式与生图模式共用同一个入口，只是用到的字段不同：
- *  文生视频只给 prompt / size，图生视频额外给 firstFrame，首尾帧再给 lastFrame。
- *
- *  **尺寸只按 `size-presets` 的两种表达给**（比例 + 分辨率 / 比例 + 百万像素 +
- *  倍数），不填 "WxH" 字符串：宽 / 高由本层按场景尺寸表**算**出来（目标工作流
- *  要 width+height 时）—— 字符串反解回比例会落在两个预设之间，用户表现就是
- *  「选了 1k 却算出个怪尺寸」。
- *
- *  这些值是**工坊的业务语义**（镜头图 / 首帧 / 尾帧各是什么），与「落到工作流的
- *  哪一行」是两件事：后者由作者在工作流库里的连线声明。 */
-export type WorkshopExposedValues = {
-  /** **自定义口**的值（契约口 id → 值，如 `{ "custom-text-1": "水彩" }`）。
-   *
-   *  预制的几个口各有业务语义（提示词 / 尺寸 / 首帧…），所以各占一个字段；
-   *  自定义口是作者自己声明的，工坊没有第二个地方知道它的语义，只能按 id 收
-   *  在一张表里。值原样下发（文本口是字符串，数字口是数字），落点仍由作者连线
-   *  声明（`applyParamMapping` 只认作者画的线）。 */
-  custom?: Record<string, string | number>;
-  /** 视频：时长（秒）。落在作者连到「时长」口、且按秒表达的那个端口上
-   *  （`duration` / `seconds` / `时长`）。 */
-  duration?: number;
-  /** 视频：首帧文件名。缺省时回退到 referenceImages[0]。 */
-  firstFrame?: string;
-  /** 视频：帧数。落在按帧表达的时长端口上（`length` / `num_frames` / `帧数`）。
-   *
-   *  与 `duration` 是同一个「时长」口的两种落点单位：调用方按 fps 折算好再给
-   *  （见 VideoStudio 的 framesFor），这里不猜 fps。 */
-  frames?: number;
-  /** 视频：尾帧文件名（首尾帧工作流用）。 */
-  lastFrame?: string;
-  /** 角色 LoRA 文件名（模型库 loras 目录）。落在作者连到「lora-name」口、
-   *  指向 LoraLoader 的 lora_name 端口的落点上；没连的工作流用其图内 LoRA
-   *  配置（FR-QA-02③ · #2622）。 */
-  loraName?: string;
-  /** 角色 LoRA 强度（缺省 1.0 由工作流图内值兜底；只连 lora-name 不连强度时
-   *  本值不生效）。 */
-  loraStrength?: number;
-  negativePrompt?: string;
-  prompt?: string;
-  /** 参考图文件名（已上传到 ComfyUI 输入目录）。
-   *  按契约口顺序（`reference-image` / `reference-image-2`…）给值，各自落到作者
-   *  连的那一行；未连线的槽不落。 */
-  referenceImages?: Array<string>;
-  /** 采样种子（INT）。落在作者连到「种子」口、指向工作流 seed / noise_seed 端口的
-   *  那一行上。**没连种子口的工作流：这个值落不下去（进 unmatched），仍用其图内
-   *  seed 配置** —— 实际是否可换由工作流决定。「抽卡重生成」= 给一个新的随机 seed。 */
-  seed?: number;
-  /** 尺寸：比例 + 分辨率 或 比例 + 百万像素 + 倍数（见 `lib/size-presets`）。
-   *  本层落到哪个尺寸端口由作者连线决定，值按该端口的形态派（宽高 / 比例标签 /
-   *  百万像素 / 分辨率档 / 对齐倍数）。 */
-  size?: SizeSpecValue;
-};
+/* #6444 拆件：本文件留「对外值 → 契约口 id → 值」（`toContractValues`）、
+ * 装配入口（`buildEncapsulatedInputs`）与 unmatched 的用户口径；形状契约、
+ * 时长口、对外值读写三族分别住在 `-types` / `-duration` / `-values`。
+ * 下面按原路径原样再导出，`~/lib/workshop/workflow-encapsulation` 的导入面零改动。 */
+export {
+  referenceSlotOf,
+  exposedValueOf,
+  withExposedValue,
+  pruneEmptyExposedValues,
+} from "./workflow-encapsulation-values";
+import { durationValueFor, negativeAsPositiveText } from "./workflow-encapsulation-duration";
+import type { EncapsulatedInputs, WorkshopExposedValues } from "./workflow-encapsulation-types";
 
-/** 尺寸表达（结构上与 `lib/size-presets` 的 `SizeSpec` 一致）。
- *
- *  在类型上**不**从 size-presets 取 `SizeSpec`：本模块的入参来自调用方拼装的
- *  plain object（工坊表单 / 服务端编排），用结构子集能少一层耦合；规范化由
- *  `normalizeSizeSpec` 在运行期做。 */
-export type SizeSpecValue = {
-  clarity?: unknown;
-  multiple?: unknown;
-  ratio?: unknown;
-};
-
-/** 一次封装的结果。 */
-export type EncapsulatedInputs = {
-  /** 尺寸比例口「候选列表拿不到（COMBO options 缺失）」的落点清单 —— 调用方
-   *  据此**拦下入队**（发短标签必被服务端校验拒收）。空数组 = 无此问题。 */
-  blocked: Array<BlockedComboInput>;
-  /** 契约槽位 id → 主落点 ioKey（resolveMapping 的结果；null = 未连线）。
-   *  参考图装载计划（#4376）据此把文件名扇出到追加端口。 */
-  resolved: Record<string, string | null>;
-  /** 用户给了值、但落不到任何端口的口（未连线 / 作者显式断开 / 端口已消失）。
-   *  以前这里会按名字猜一个端口兜住，现在如实上报 —— 没连线就是「未配置」。 */
-  unmatched: Array<string>;
-  /** 下发给 generate.generate 的 workflowInputs（**只含作者连过线的口**）。 */
-  workflowInputs: Array<{ name: string; nodeId: string; value: unknown }>;
-};
-
-/** 该时长端口按「帧」还是按「秒」表达。
- *
- *  这一条**必须**看端口名：两种单位在类型上都是数字，没有别的判据（工坊的契约
- *  只有一个「时长」口，落点由作者连线声明；单位是端口自己的事）。 */
-function durationPinUsesFrames(e: WorkflowIOEntry): boolean {
-  const text = `${e.name ?? ""} ${e.label ?? ""}`.toLowerCase();
-  if (/duration|seconds?|secs?|秒/.test(text)) {
-    return false;
-  }
-  return /frames?|num_?frames|frame_?count|length|帧数/.test(text);
-}
-
-/** 时长值 → 该时长端口**自己声明的**候选（只有 COMBO 端口需要这一步）。
- *
- *  写一个不在候选里的值，ComfyUI 只会静默回落到第一个选项（用户看到的是
- *  「改了时长没生效」）。所以：
- *  1. 端口没声明候选（普通数字口）→ 原样返回；
- *  2. 候选里有逐字命中的 → 用它（回写候选本身的类型，别把 "16" 写进去当字符串）；
- *  3. 候选全是数字但没逐字命中 → 取最接近的一档（时长是连续量，落到相邻档位是
- *     可预期的；直接丢掉反而让用户看到「给了 5 秒却还是默认长度」）；
- *  4. 候选里有非数字项 → 不猜，返回 undefined，调用方退回端口默认值。 */
-function matchDurationOption(entry: WorkflowIOEntry, value: number): number | string | undefined {
-  const options = Array.isArray(entry.options)
-    ? entry.options.filter((option): option is string => typeof option === "string")
-    : [];
-  if (options.length === 0) {
-    return value;
-  }
-  const wanted = String(value);
-  const exact = options.find((option) => option.trim() === wanted);
-  if (exact !== undefined) {
-    const trimmed = exact.trim();
-    const num = Number(trimmed);
-    return trimmed !== "" && Number.isFinite(num) ? num : exact;
-  }
-  let best: number | null = null;
-  let bestDist = Number.POSITIVE_INFINITY;
-  for (const option of options) {
-    const num = Number(option.trim());
-    if (option.trim() === "" || !Number.isFinite(num)) {
-      return undefined;
-    }
-    const dist = Math.abs(num - value);
-    if (dist < bestDist) {
-      best = num;
-      bestDist = dist;
-    }
-  }
-  return best ?? undefined;
-}
-
-/** 「时长」口这一次要落的值。
- *
- *  单位由**落点端口**声明（见 `durationPinUsesFrames`）；没落点时不折算（值反正
- *  落不下去，`applyParamMapping` 会如实报 unmatched），只挑调用方给的那一个。 */
-function durationValueFor(args: {
-  io: WorkflowIOMap;
-  resolved: Record<string, string | null>;
-  values: WorkshopExposedValues;
-}): number | undefined {
-  const { io, resolved, values } = args;
-  const target = resolved.duration;
-  const port = target !== undefined && target !== null && target !== "" ? io[target] : undefined;
-  if (!port) {
-    return values.duration ?? values.frames;
-  }
-  const wantsFrames = durationPinUsesFrames(port);
-  const raw = wantsFrames ? (values.frames ?? values.duration) : (values.duration ?? values.frames);
-  if (raw === undefined) {
-    return undefined;
-  }
-  const matched = matchDurationOption(port, raw);
-  return typeof matched === "number" ? matched : undefined;
-}
-
-/** 把负向提示词改写成**正向表述**（逐项「无X」，ISSUE #5042）。
- *
- *  用于不接负向词的模型 / 工作流：负向词没有落点时，把它按中英文顿号 / 逗号
- *  切项、逐项改成「无X」折进正向词，约束仍然生效（「文字，水印」→
- *  「无文字，无水印」）。确定性纯函数：同样的负向词永远得到同样的改写，可单测。
- *  切不出任何项（空白 / 纯分隔符）返回空串，调用方不折。 */
-export function negativeAsPositiveText(negative: string): string {
-  const items = negative
-    .split(/[，,、;；\n]/)
-    .map((item) => item.trim())
-    .filter((item) => item !== "");
-  if (items.length === 0) {
-    return "";
-  }
-  return `无${items.join("，无")}`;
-}
+export { negativeAsPositiveText } from "./workflow-encapsulation-duration";
+export type {
+  WorkshopExposedValues,
+  SizeSpecValue,
+  EncapsulatedInputs,
+} from "./workflow-encapsulation-types";
 
 /** 工坊的对外值 → **契约口 id → 值**（映射层的入参形状）。
  *
@@ -324,195 +170,6 @@ function toContractValues(args: {
     out[id] = value;
   }
 
-  return out;
-}
-
-/** 契约口 id → 对外值里对应的参考图槽位（`reference-image` = 0，`-2` = 1…）。
- *  非参考图口返回 -1。装载绑定 / 装载计划（#4376）用它识别参考图槽位。 */
-export function referenceSlotOf(id: string): number {
-  if (id === "reference-image") {
-    return 0;
-  }
-  const matched = /^reference-image-(?<index>\d+)$/.exec(id);
-  if (!matched) {
-    return -1;
-  }
-  return Math.max(0, Number(matched.groups?.index) - 1);
-}
-
-/** 读某个**契约口**在对外值里的当前内容（图片口是文件名，文本口是文本）。
- *
- *  契约口 id 与对外值字段不是同一套名字：口叫 `negative`，字段叫
- *  `negativePrompt`；口叫 `reference-image-2`，值是 `referenceImages[1]`。
- *  读写各写一遍会让「表单上显示的那一口」与「真正下发下去的值」对不上，
- *  所以两个方向共用这一份映射（尺寸 / 时长各有自己的控件，不走这里）。 */
-export function exposedValueOf(values: WorkshopExposedValues, id: string): string {
-  if (id === "prompt") {
-    return values.prompt ?? "";
-  }
-  if (id === "negative") {
-    return values.negativePrompt ?? "";
-  }
-  if (id === "first-frame") {
-    return values.firstFrame ?? "";
-  }
-  if (id === "last-frame") {
-    return values.lastFrame ?? "";
-  }
-  if (id === "seed") {
-    return values.seed === undefined ? "" : String(values.seed);
-  }
-  if (id === "lora-name") {
-    return values.loraName ?? "";
-  }
-  if (id === "lora-strength") {
-    return values.loraStrength === undefined ? "" : String(values.loraStrength);
-  }
-  /* 自定义口：值按 id 收在 `custom` 里（界面按文本显示它的当前内容）。 */
-  if (exposedCustomKindOf(id)) {
-    return String(values.custom?.[id] ?? "");
-  }
-  const slot = referenceSlotOf(id);
-  if (slot < 0) {
-    return "";
-  }
-  return values.referenceImages?.[slot] ?? "";
-}
-
-/** 把某个契约口的内容写回对外值（不可变返回；认不出的口原样返回）。
- *
- *  `next` 收 `number` 是为了自定义口里的「数字」类型：它下发的必须是数字
- *  （写成字符串会被 ComfyUI 的数值端口判成非法值，静默回落到图内默认值）。
- *  预制口一律按文本写（`String(next)`）—— 它们的值是字符串语义。 */
-export function withExposedValue(
-  values: WorkshopExposedValues,
-  id: string,
-  next: string | number,
-): WorkshopExposedValues {
-  if (exposedCustomKindOf(id)) {
-    return { ...values, custom: { ...values.custom, [id]: next } };
-  }
-  const text = typeof next === "string" ? next : String(next);
-  if (id === "prompt") {
-    return { ...values, prompt: text };
-  }
-  if (id === "negative") {
-    return { ...values, negativePrompt: text };
-  }
-  if (id === "first-frame") {
-    return { ...values, firstFrame: text };
-  }
-  if (id === "last-frame") {
-    return { ...values, lastFrame: text };
-  }
-  /* 种子是数值口：写数字（空串 / 非数字 → 清掉该值，回落工作流图内 seed）。 */
-  if (id === "seed") {
-    if (typeof next === "number") {
-      return {
-        ...values,
-        seed: Number.isFinite(next) ? Math.trunc(next) : undefined,
-      };
-    }
-    const t = next.trim();
-    if (t === "") {
-      return { ...values, seed: undefined };
-    }
-    const n = Number(t);
-    return { ...values, seed: Number.isFinite(n) ? Math.trunc(n) : undefined };
-  }
-  /* 角色 LoRA：名字是文本；强度是数值口（0~1 浮点，不取整），空串 / 非数字
-   * → 清掉该值，回落工作流图内的 LoRA 配置。 */
-  if (id === "lora-name") {
-    return { ...values, loraName: text === "" ? undefined : text };
-  }
-  if (id === "lora-strength") {
-    if (typeof next === "number") {
-      return { ...values, loraStrength: Number.isFinite(next) ? next : undefined };
-    }
-    const t = next.trim();
-    if (t === "") {
-      return { ...values, loraStrength: undefined };
-    }
-    const n = Number(t);
-    return { ...values, loraStrength: Number.isFinite(n) ? n : undefined };
-  }
-  const slot = referenceSlotOf(id);
-  if (slot < 0) {
-    return values;
-  }
-  const refs = [...(values.referenceImages ?? [])];
-  refs[slot] = text;
-  return { ...values, referenceImages: refs };
-}
-
-/** 提交前清洗：**空字符串一律当「没给」**。
- *
- *  工坊的封装口径是「没给的口用工作流图内的默认值」（见 `buildEncapsulatedInputs`），
- *  而空串是**给了一个空值** —— 负向提示词那一格清空后再跑，会把工作流里作者写好的
- *  负向提示词抹成空。流程测试的表单是「全部口都摆出来」的，用户没碰过的口天然是
- *  空串，所以这一层清洗必须在提交口做一次。 */
-export function pruneEmptyExposedValues(values: WorkshopExposedValues): WorkshopExposedValues {
-  const out: WorkshopExposedValues = {};
-  const text = (v: string | undefined) => (v !== undefined && v.trim() !== "" ? v : undefined);
-  const prompt = text(values.prompt);
-  if (prompt !== undefined) {
-    out.prompt = prompt;
-  }
-  const negative = text(values.negativePrompt);
-  if (negative !== undefined) {
-    out.negativePrompt = negative;
-  }
-  const firstFrame = text(values.firstFrame);
-  if (firstFrame !== undefined) {
-    out.firstFrame = firstFrame;
-  }
-  const lastFrame = text(values.lastFrame);
-  if (lastFrame !== undefined) {
-    out.lastFrame = lastFrame;
-  }
-  const refs = (values.referenceImages ?? []).filter(
-    (ref): ref is string => typeof ref === "string" && ref.trim() !== "",
-  );
-  if (refs.length > 0) {
-    out.referenceImages = refs;
-  }
-  if (values.size !== undefined) {
-    out.size = values.size;
-  }
-  if (values.duration !== undefined) {
-    out.duration = values.duration;
-  }
-  if (values.frames !== undefined) {
-    out.frames = values.frames;
-  }
-  /* 种子：数字，`0` 是有效值，不能按假值剪掉；只在给了的时候保留。 */
-  if (values.seed !== undefined) {
-    out.seed = values.seed;
-  }
-  /* 角色 LoRA：名字按文本剪空串；强度是数字，`0` 是有效值，只在给了的时候保留。 */
-  const loraName = text(values.loraName);
-  if (loraName !== undefined) {
-    out.loraName = loraName;
-  }
-  if (values.loraStrength !== undefined) {
-    out.loraStrength = values.loraStrength;
-  }
-  /* 自定义口：空串当「没给」（与上面几条同一口径）；数字原样保留 —— `0` 是
-   *  一个有效值，不能按「假值」剪掉。 */
-  const custom: Record<string, string | number> = {};
-  for (const [id, value] of Object.entries(values.custom ?? {})) {
-    if (typeof value === "number") {
-      custom[id] = value;
-      continue;
-    }
-    const trimmed = value.trim();
-    if (trimmed !== "") {
-      custom[id] = trimmed;
-    }
-  }
-  if (Object.keys(custom).length > 0) {
-    out.custom = custom;
-  }
   return out;
 }
 

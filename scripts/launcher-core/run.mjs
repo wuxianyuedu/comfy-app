@@ -318,6 +318,7 @@ export function recordPid(root, name, pid) {
   }
   const rawPids = meta.pids;
   const pids = isPidMap(rawPids) ? { ...rawPids } : {};
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   if (pid === null || pid === undefined) {
     Reflect.deleteProperty(pids, name);
   } else {

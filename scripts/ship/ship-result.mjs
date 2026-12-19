@@ -278,6 +278,7 @@ export function createShipResultSink(io = {}) {
       result.status = "interrupted";
       result.finishedAt = now();
       result.interruptedBy = error instanceof Error ? error.message : String(error);
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       pushEvent({ at: now(), kind: "interrupted", text: result.interruptedBy ?? undefined });
       flush();
     },
@@ -462,6 +463,7 @@ export function runResultQuery(io = {}) {
   return typeof r.exitCode === "number" ? r.exitCode : CODE.NOT_RUN;
 }
 
+// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
   const json = process.argv.slice(2).includes("--json");
   process.exit(runResultQuery({ json }));

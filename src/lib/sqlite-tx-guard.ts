@@ -42,8 +42,8 @@ type TxGuardState = {
 };
 
 declare global {
-  // Ambient singleton, same shape as `db` / `__comfyNodeSqlite` in server/db.ts.
-  var __comfySqliteTxGuard: TxGuardState | undefined;
+  // Ambient singleton, same shape as `db` / `comfyNodeSqlite` in server/db.ts.
+  var comfySqliteTxGuard: TxGuardState | undefined;
 }
 
 /* The production build inlines this module into several server chunks (run
@@ -52,9 +52,9 @@ declare global {
  * driver's `guardStatement` reads another, so every statement inside any
  * transaction is rejected as "outside its async chain" (e2e main-journey went
  * red on the production build only). Keep the state on a globalThis singleton
- * -- same pattern as `db` / `__comfyNodeSqlite` / `filmWatchInFlight_v1` --
+ * -- same pattern as `db` / `comfyNodeSqlite` / `filmWatchInFlight_v1` --
  * so every module copy shares one ledger. */
-const globalTxGuard = (globalThis.__comfySqliteTxGuard ??= {
+const globalTxGuard = (globalThis.comfySqliteTxGuard ??= {
   openTxToken: null,
   txScope: new AsyncLocalStorage<{ readonly token: number }>(),
 });

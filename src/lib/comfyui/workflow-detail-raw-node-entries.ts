@@ -15,8 +15,9 @@
  * 「`inputs[]` 没覆盖到的控件值」时才拉，避免每个工作流都白跑一次；拿不到表也只是退回
  * 旧配对，不会拖慢也不会错。
  */
-import { mapWidgetValuesByOrder, type RawNode } from "~/lib/comfyui/raw";
+import { mapSeedModesByOrder, mapWidgetValuesByOrder, type RawNode } from "~/lib/comfyui/raw";
 import { inferInputType, inferIsMultiline } from "~/lib/comfyui/types";
+import { fromComfySeedMode } from "~/lib/workflow/seed-mode";
 import type { RawInputEntry } from "./workflow-detail-raw-types";
 import { isUuidLikeClassType, isWrapperAliasSlot } from "./workflow-detail-raw-proxy";
 
@@ -59,14 +60,19 @@ function legacyWidgetValuesByName({ inputs, widgets }: NodeWidgetShape): {
   byName: Map<string, unknown>;
   /** 旧配对消耗掉的槽位数（决定要不要再走一遍顺序表）。 */
   consumed: number;
+  /** seed 控件名 → 紧邻哨兵槽折算出的前端四态。 */
+  seedModes: Map<string, string>;
 } {
   const legacyByName = new Map<string, unknown>();
+  const seedModes = new Map<string, string>();
   const widgetInputCount = inputs.filter(
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     (inp) => inp?.widget && typeof inp.widget.name === "string",
   ).length;
   const hasSentinel = widgets.length > widgetInputCount;
   let counter = 0;
   for (const inp of inputs) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
     if (!inp || typeof inp.name !== "string") {
       continue;
     }
@@ -83,9 +89,17 @@ function legacyWidgetValuesByName({ inputs, widgets }: NodeWidgetShape): {
       widgetName === "noise_seed" ||
       inp.name === "seed" ||
       inp.name === "noise_seed";
-    counter += isSeedBundle && hasSentinel ? 2 : 1;
+    if (isSeedBundle && hasSentinel) {
+      const mode = fromComfySeedMode(widgets[counter + 1]);
+      if (mode !== undefined) {
+        seedModes.set(widgetName, mode);
+      }
+      counter += 2;
+    } else {
+      counter += 1;
+    }
   }
-  return { byName: legacyByName, consumed: counter };
+  return { byName: legacyByName, consumed: counter, seedModes };
 }
 
 /**
@@ -99,14 +113,16 @@ function legacyWidgetValuesByName({ inputs, widgets }: NodeWidgetShape): {
 async function widgetValuesByName(
   shape: NodeWidgetShape,
   rnClassType: string,
-  legacy: { byName: Map<string, unknown>; consumed: number },
+  legacy: { byName: Map<string, unknown>; consumed: number; seedModes: Map<string, string> },
   ensureWidgetOrderTable: () => Promise<Record<string, Array<string>>>,
 ): Promise<{
   byOrder: Array<{ name: string; value: unknown }> | null;
+  seedModes: Map<string, string>;
   valueByName: Map<string, unknown>;
 }> {
   const legacyByName = legacy.byName;
   let byOrder: Array<{ name: string; value: unknown }> | null = null;
+  let seedModes = legacy.seedModes;
   /* 原判据：旧配对没吃满 widgets_values（说明 inputs[] 只覆盖了一部分控件），或它一个都
    * 没配上 —— 两种情况才需要按控件顺序表反查。 */
   if (
@@ -114,7 +130,9 @@ async function widgetValuesByName(
     (legacy.consumed < shape.widgets.length || legacyByName.size === 0)
   ) {
     const table = await ensureWidgetOrderTable();
-    byOrder = mapWidgetValuesByOrder(table[rnClassType], shape.widgets);
+    const order = table[rnClassType];
+    byOrder = mapWidgetValuesByOrder(order, shape.widgets);
+    seedModes = mapSeedModesByOrder(order, shape.widgets);
   }
   const valueByName = new Map<string, unknown>();
   if (byOrder) {
@@ -126,7 +144,7 @@ async function widgetValuesByName(
       valueByName.set(name, value);
     }
   }
-  return { byOrder, valueByName };
+  return { byOrder, seedModes, valueByName };
 }
 
 /** ③ 分配给某一行条目的 widget 值：顺序表优先，回落旧配对。 */
@@ -178,15 +196,25 @@ async function entryForInput(
     ) => Promise<boolean | undefined>;
     rn: RawNode;
     rnClassType: string;
+    seedModes: Map<string, string>;
     subgraphAuthorLabels: Record<string, Record<string, string>>;
     usedWidgetNames: Set<string>;
     valueByName: Map<string, unknown>;
   },
 ): Promise<RawInputEntry | null> {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
   if (!inp || typeof inp.name !== "string") {
     return null;
   }
-  const { legacyByName, rn, rnClassType, subgraphAuthorLabels, usedWidgetNames, valueByName } = ctx;
+  const {
+    legacyByName,
+    rn,
+    rnClassType,
+    seedModes,
+    subgraphAuthorLabels,
+    usedWidgetNames,
+    valueByName,
+  } = ctx;
   const isConn = inp.link !== null && inp.link !== undefined;
   /* ComfyUI 在「被暴露的 widget 代理」输入上，把 widget 把手烤成
    *  `{ widget: { name: "…" } }` —— 值存在 `widgets_values` 里，下标是「按 inputs[] 顺序
@@ -215,6 +243,10 @@ async function entryForInput(
   }
   if (widgetValue !== undefined) {
     entry.widgetValue = widgetValue;
+  }
+  const seedMode = widgetName === undefined ? undefined : seedModes.get(widgetName);
+  if (seedMode !== undefined) {
+    entry.seedMode = seedMode;
   }
   /* 给 `inferIsMultiline` 助手标出的每个 STRING 输入盖 `multiline`。该助手**刻意**不盖
    *  `multiline: false` —— 这是一个只做「开启」的标记；渲染器把「没有」当成「没有意见」，
@@ -249,10 +281,11 @@ async function appendOrderedWidgetRows(
       field: string,
     ) => Promise<boolean | undefined>;
     rnClassType: string;
+    seedModes: Map<string, string>;
     usedWidgetNames: Set<string>;
   },
 ): Promise<void> {
-  const { byOrder, multilineForClassField, rnClassType, usedWidgetNames } = args;
+  const { byOrder, multilineForClassField, rnClassType, seedModes, usedWidgetNames } = args;
   for (const w of byOrder) {
     if (usedWidgetNames.has(w.name) || w.value === undefined) {
       continue;
@@ -265,12 +298,14 @@ async function appendOrderedWidgetRows(
     // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     const declaredMultiline = await multilineForClassField(rnClassType, w.name);
     const multiline = type === "STRING" && inferIsMultiline(declaredMultiline, w.value);
+    const seedMode = seedModes.get(w.name);
     list.push({
       name: w.name,
       type,
       isConnection: false,
       widget: { name: w.name },
       widgetValue: w.value,
+      ...(seedMode === undefined ? {} : { seedMode }),
       ...(multiline ? { multiline: true as const } : {}),
     });
   }
@@ -329,7 +364,7 @@ export async function entriesForNode(args: {
   };
   const rnClassType = typeof rn.type === "string" ? rn.type : "";
   const legacy = legacyWidgetValuesByName(shape);
-  const { byOrder, valueByName } = await widgetValuesByName(
+  const { byOrder, seedModes, valueByName } = await widgetValuesByName(
     shape,
     rnClassType,
     legacy,
@@ -346,6 +381,7 @@ export async function entriesForNode(args: {
       multilineForClassField,
       rn,
       rnClassType,
+      seedModes,
       subgraphAuthorLabels,
       usedWidgetNames,
       valueByName,
@@ -359,6 +395,7 @@ export async function entriesForNode(args: {
       byOrder,
       multilineForClassField,
       rnClassType,
+      seedModes,
       usedWidgetNames,
     });
   }

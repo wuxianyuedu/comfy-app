@@ -2,6 +2,9 @@
  * 「全规则档」存量挂账 · `max-nested-callbacks`（ISSUE #6455）。
  *
  * 读数：2026-12-10 根目录 `--type-aware` 探针实测 **389 处 / 102 份**，不是估读。
+ * 2026-12-17：拆 `server/api/routers/workflow-mutations.ts` 时清掉 1 处（标签 × 模式的占用
+ * 判断抽成 `modeClashOf`，事务回调少一层嵌套）。
+ * 2026-12-19：拆 `use-workflow-actions.ts` 时清掉 1 处（`useOnlineCopyFlow` 搬走后嵌套降一层）。
  * 下面每行 = 一份文件 + 该文件存量处数；名单是逐字路径而不是 glob，所以新增文件
  * **不自动继承**豁免 —— 新代码必须遵守规则，只在现存的这几份里留账。清一份就从这里删一行，
  * 那份文件的规则随之回到判决面。口径与批次切法：`docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
@@ -33,12 +36,11 @@ export const stock = {
   "src/components/studio/logs/LogPanel.test.tsx": 1,
   "src/components/studio/logs/log-store.test.ts": 6,
   "src/components/studio/project-canvas/hooks/use-content-asset-gallery.test.ts": 1,
-  "src/components/studio/workflow-editor/WorkflowStores.test.ts": 1,
+  "src/components/studio/workflow-editor/workflow-stores.test.ts": 1,
   "src/components/studio/workflow-editor/hooks/UseRfTableWriters.test.tsx": 4,
   "src/components/studio/workflow-editor/hooks/use-workflow-persistence.ts": 1,
   "src/components/studio/workflow-library/CustomNodesSettings/hooks/use-custom-nodes-settings.test.ts": 3,
   "src/components/studio/workflow-library/WorkflowLibraryCanvas.tsx": 1,
-  "src/components/studio/workflow-library/hooks/use-workflow-actions.ts": 1,
   "src/components/studio/workflow-library/hooks/use-workflow-library.ts": 1,
   "src/components/studio/workflow-library/workflow-tree.test.ts": 1,
   "src/components/studio/works/hooks/UseWorksGallery.test.tsx": 1,
@@ -76,7 +78,6 @@ export const stock = {
   "src/lib/log/capture-streams.server.test.ts": 1,
   "src/lib/process/kill-process-tree.test.ts": 3,
   "src/lib/process/python-run.test.ts": 1,
-  "src/server/api/routers/workflow-mutations.ts": 1,
   "src/server/film/compose-film.test.ts": 1,
   "src/server/film/orchestrator.test.ts": 4,
   "src/server/workshop/llm.test.ts": 1,
@@ -96,7 +97,7 @@ export const stock = {
   "tests/fixed-gate-input-faces.test.ts": 1,
   "tests/gate-executors.test.ts": 3,
   "tests/hook-affected-launch.test.ts": 4,
-  "tests/integration/renderWithProviders.integration.test.tsx": 1,
+  "tests/integration/render-with-providers.integration.test.tsx": 1,
   "tests/mjs-node-esm-resolution.test.ts": 1,
   "tests/no-platform-ci-config.test.ts": 3,
   "tests/page-name-single-source.test.ts": 1,

@@ -16,6 +16,7 @@ function git(args: Array<string>, cwd: string): string {
   if (r.status !== 0) {
     throw new Error(`git ${args.join(" ")} 失败：${r.stderr || r.status}`);
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return String(r.stdout ?? "").trim();
 }
 

@@ -132,7 +132,7 @@
 | `src/components/ui/hint.test.tsx`                                                               | 1        | 保留（逐行理由） |
 | `src/components/workshop/hooks/use-workshop-agent.ts`                                           | 3        | 保留（逐行理由） |
 | `src/components/workshop/ShotStudio.tsx`                                                        | 1        | 保留（逐行理由） |
-| `src/components/workshop/useStoryboardPlanner.ts`                                               | 2        | 保留（逐行理由） |
+| `src/components/workshop/use-storyboard-planner.ts`                                             | 2        | 保留（逐行理由） |
 | `src/components/workshop/VideoStudio.tsx`                                                       | 2        | 保留（逐行理由） |
 | `src/config/custom-nodes.test.ts`                                                               | 1        | 保留（逐行理由） |
 | `src/lib/agent/client.test.ts`                                                                  | 1        | 保留（逐行理由） |
@@ -153,7 +153,7 @@
 | `src/lib/comfyui/lifecycle-wait.ts`                                                             | 3        | 保留（逐行理由） |
 | `src/lib/comfyui/lifecycle.test.ts`                                                             | 3        | 保留（逐行理由） |
 | `src/lib/comfyui/lifecycle.ts`                                                                  | 2        | 保留（逐行理由） |
-| `src/lib/comfyui/localWorkflows.ts`                                                             | 3        | 保留（逐行理由） |
+| `src/lib/comfyui/local-workflows.ts`                                                            | 3        | 保留（逐行理由） |
 | `src/lib/comfyui/reaper.ts`                                                                     | 11       | 保留（逐行理由） |
 | `src/lib/comfyui/status.ts`                                                                     | 1        | 保留（逐行理由） |
 | `src/lib/comfyui/workflow-detail-io.ts`                                                         | 3        | 保留（逐行理由） |
@@ -317,7 +317,7 @@
 | `src/lib/comfyui/executor-write-retry.test.ts`                                                       | 6        | 已清 |
 | `src/lib/comfyui/executor-ws.test.ts`                                                                | 17       | 已清 |
 | `src/lib/comfyui/firstframe.test.ts`                                                                 | 4        | 已清 |
-| `src/lib/comfyui/importSource.ts`                                                                    | 1        | 已清 |
+| `src/lib/comfyui/import-source.ts`                                                                   | 1        | 已清 |
 | `src/lib/comfyui/instance-port.test.ts`                                                              | 2        | 已清 |
 | `src/lib/comfyui/lifecycle-launch.ts`                                                                | 1        | 已清 |
 | `src/lib/comfyui/lifecycle-wait.test.ts`                                                             | 1        | 已清 |
@@ -393,7 +393,7 @@
 | `tests/executor-host.test.ts`                                                                        | 1        | 已清 |
 | `tests/helpers/wire-mock-boundary.ts`                                                                | 1        | 已清 |
 | `tests/hook-affected-launch.test.ts`                                                                 | 2        | 已清 |
-| `tests/integration/renderWithProviders.integration.test.tsx`                                         | 1        | 已清 |
+| `tests/integration/render-with-providers.integration.test.tsx`                                       | 1        | 已清 |
 | `tests/linux-env-bootstrap.test.ts`                                                                  | 2        | 已清 |
 | `tests/quality-gate-ps-precheck.test.ts`                                                             | 1        | 已清 |
 | `tests/ship.test.ts`                                                                                 | 8        | 已清 |
@@ -587,7 +587,7 @@
 | `src/lib/comfyui/error-advice.ts`                                                      | 1        | 已清 |
 | `src/lib/comfyui/executor-finalize.ts`                                                 | 2        | 已清 |
 | `src/lib/comfyui/lifecycle-derive.ts`                                                  | 1        | 已清 |
-| `src/lib/comfyui/localWorkflows.ts`                                                    | 1        | 已清 |
+| `src/lib/comfyui/local-workflows.ts`                                                   | 1        | 已清 |
 | `src/lib/comfyui/node-registry.test.ts`                                                | 1        | 已清 |
 | `src/lib/comfyui/node-titles.ts`                                                       | 5        | 已清 |
 | `src/lib/comfyui/proc-detect.ts`                                                       | 1        | 已清 |
@@ -912,7 +912,7 @@
 | `src/components/studio/workflow-editor/WorkflowEditorCanvas.tsx`                                     | 1        | 已清 |
 | `src/components/studio/workflow-editor/WorkflowEditorInner.test.tsx`                                 | 1        | 已清 |
 | `src/components/studio/workflow-editor/WorkflowEditorTopbar.test.tsx`                                | 3        | 已清 |
-| `src/components/studio/workflow-editor/WorkflowStores.test.ts`                                       | 4        | 已清 |
+| `src/components/studio/workflow-editor/workflow-stores.test.ts`                                      | 4        | 已清 |
 | `src/components/studio/workflow-editor/WorkflowStores.tsx`                                           | 7        | 已清 |
 | `src/components/studio/workflow-form/DynamicWorkflowForm/hooks/use-dynamic-workflow-form.test.ts`    | 10       | 已清 |
 | `src/components/studio/workflow-form/DynamicWorkflowForm/hooks/use-dynamic-workflow-form.ts`         | 1        | 已清 |
@@ -1023,13 +1023,13 @@
 | `src/lib/comfyui/executor-ws.ts`                                                                     | 1        | 已清 |
 | `src/lib/comfyui/firstframe.ts`                                                                      | 1        | 已清 |
 | `src/lib/comfyui/graph-node-class.ts`                                                                | 2        | 已清 |
-| `src/lib/comfyui/importSource.ts`                                                                    | 1        | 已清 |
+| `src/lib/comfyui/import-source.ts`                                                                   | 1        | 已清 |
 | `src/lib/comfyui/launch-path.test.ts`                                                                | 6        | 已清 |
 | `src/lib/comfyui/lifecycle-exit.test.ts`                                                             | 1        | 已清 |
 | `src/lib/comfyui/lifecycle-launch.test.ts`                                                           | 2        | 已清 |
 | `src/lib/comfyui/lifecycle-session-log.ts`                                                           | 1        | 已清 |
 | `src/lib/comfyui/lifecycle.test.ts`                                                                  | 22       | 已清 |
-| `src/lib/comfyui/localWorkflows.ts`                                                                  | 4        | 已清 |
+| `src/lib/comfyui/local-workflows.ts`                                                                 | 4        | 已清 |
 | `src/lib/comfyui/probe.test.ts`                                                                      | 1        | 已清 |
 | `src/lib/comfyui/queue-signal.server.test.ts`                                                        | 1        | 已清 |
 | `src/lib/comfyui/raw-cli-client.ts`                                                                  | 1        | 已清 |
@@ -2065,8 +2065,284 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 - 清账：`max-lines` 1 份。边界按「谁需要 `ModeContract`」切：形状层排在输入口之后，
   于是「批设必备 / 标签查重」这些读契约的编辑操作跟着形状走，不留反向边。
 
-**不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
-`unicorn/no-useless-length-check`，不因「全规则档」重启。
+**清账进度（2026-12-16，第二十六刀：拆 `server/agent/run-engine.ts` 816 → 四份）**：
+
+- `run-engine-execs-shared.ts`（41 行）：执行器共享形状（`ExecResult` / 项目元信息 /
+  `isShotArray` / 时间戳出口）；`run-engine-execs-script.ts`（244 行）：剧本侧五个执行器；
+  `run-engine-execs-shot.ts`（202 行）：镜头评审与成片启动；主文件（373 行）：动作名 / 阶段闸门 /
+  落库 + `advanceRunLoop` 与单拍推进。
+- 清账：`max-lines` 1 份、`max-depth` 1 处（「文本 try 里再套视觉 try」摞到第 5 层 → 抽成
+  `aiShotVerdict` 一层调用，判据与注释原样搬进去）。
+
+**清账进度（2026-12-16，第二十七刀：拆 `server/db/schema.ts` 815 → 三份）**：
+
+- `schema-llm.ts`（247 行）：模型与内容目录八表；`schema-workshop.ts`（160 行）：工坊四处
+  持久化表；主文件（430 行）：Better Auth 与用户侧基础表 + 四对 `relations` + 行类型 + 再导出。
+- 清账：`max-lines` 1 份。表名 / 列形态 / 索引 / FK 一字未动；`~/server/db/schema` 的导入面与
+  `drizzle-kit` 的导出面无损。
+- 判据跟着代码走：`doc-facts.cjs` 的 `db.tables.count` 是「逐份点名」的清单 —— 新拆的两份
+  同批补进去，否则现场计数会少 12 张表。
+
+**清账进度（2026-12-16，第二十八刀：拆 `core/repository-task-impl.ts` 810 → 三份）**：
+
+- `repository-task-impl-ownership.ts`（61 行）：归属守卫（`ownedBy` / `isOwnedBy` /
+  `KNOWN_CLAIM_MODES` / `TaskClaimMode`）+ 生图暂停态 + 写入结果四态；
+  `repository-task-impl-queue-scan.ts`（370 行）：队列领取 / 孤儿扫描 / 产物落表；
+  主工厂（421 行）：单条任务的执行写入 + 两处 `...` 并入。
+- 清账：`max-lines` 1 份。`TaskRepoImpl` 的形状与 `createTaskRepoImpl` 的签名未变，
+  调用方零改动（既有 `-logs` 那一段的拆分形态照用）。
+
+**清账进度（2026-12-16，第二十九刀：拆 `core/repository-task.ts` 880 → 三份）**：
+
+- `repository-task-reads.ts`（279 行）：只读读侧（五个计数 / 汇总口径 + 执行进度两件 +
+  SSE 快照 + 状态栏两件）；`repository-task-writes.ts`（210 行）：建行两件与排队重排；
+  类本体（555 行）：列表 / 详情 / 执行链 delegate + 两份 `readonly` 段对象与委托。
+- 清账：`max-lines` 1 份、`curly` 4 处（`--fix` 加花括号；拆后三份都 ≤400 行，不再撞 R5）。
+- 判据文案未改：委托签名走 `Parameters` / `ReturnType` 反推（同本类 16 个 exec-chain
+  方法的做法），公开面一字未变。
+
+**清账进度（2026-12-16，第三十刀：拆 `workshop/WorkshopStageBody.tsx` 832 → 五份）**：
+
+- `workshop-stage-view-types.ts`（102 行）：视图契约（`WorkshopStageViewProps` / `STAGE_VIEW_KEYS`
+  / `WorkshopStageViewDeps`）—— 住叶子是为了断开「视图渲染剧本段、剧本段读视图契约」的环；
+  `WorkshopStageChrome.tsx`（89 行）：外壳件（懒加载注册表 + `StageBoundary` + `StagePrereqHint`）；
+  `ScriptStage.tsx`（205 行）：剧本段；`WorkshopStageViews.tsx`（259 行）：六段分支；
+  入口（227 行）：取值 / 提示条 / `StageFrame`，视图件与契约原样再导出。
+- 清账：`max-lines` 1 份、`react/function-component-definition` 6 处。`unicorn/filename-case`
+  按既有裁决留账（`src/components/**` 的 `.tsx` 由 R1 要求 PascalCase，与本规则互斥），
+  三份新文件同批登记。
+- 四个源码档判据改成**按族读**（新增 `tests/helpers/stage-body-family.ts`）：拖拽导入 /
+  高度链 / 分块自愈 / StageShell 四条问的是「六段都接上了吗」，不是它写在哪个文件里。
+  `WorkshopStageShell.test.tsx` 的分支切片顺带修了一个隐患 —— 原来按「文件里某个偏移」
+  找下一个锚点，偏移量在单文件时代正好是常量，拆件后不再成立。
+
+**清账进度（2026-12-16，第三十一刀：拆 `studio/workflow-utils.ts` 784 → 四份 + 入口）**：
+
+- `workflow-utils-display.ts`（226 行）：展示层换算（包名启发式 / 便签标题 / 标题栏高度 /
+  伪毛玻璃兜底色 / 两套 widget 值渲染 / 值单元格取色 / 标签修剪）；
+  `workflow-utils-color.ts`（99 行）：颜色换算；`workflow-utils-graph.ts`（331 行）：
+  `inferOutputTypeAll` + `buildEdges` + 三个下游投影；`workflow-utils-layout.ts`（147 行）：
+  拓扑排布与分组深度；入口 13 行只做转出。
+- 清账：`max-lines` 1 份、`typescript/no-unnecessary-condition` 4 处（末段恒假的 null 判断 /
+  `Record<number,…>` 索引读成「必有」的 `||=` / 回调项上多余的 `?.`）。
+
+**清账进度（2026-12-16，第三十二刀：拆 `workshop/model-test-config.ts` 776 → 三份 + 入口）**：
+
+- `model-test-config-contract.ts`（224 行）：契约与常量（用途 / 会话键 / 取值形状 / 两条通道的
+  承接集合 / 控件形态映射）；`model-test-config-candidates.ts`（303 行）：候选与输入行装配、
+  id 编解码、按模式筛候选；`model-test-config-request.ts`（290 行）：两条请求装配、页签与
+  默认模式、尺寸默认值、预览体与调试行；入口 11 行只做转出。
+- 清账：`max-lines` 1 份、`typescript/no-unnecessary-condition` 3 处（`types[0]` 被读成
+  「一定有值」⇒ 换 `.at(0)` 让零类型口的守卫成真分支；`carried` 里的重复判断；预览体的 `?.`）。
+
+**清账进度（2026-12-16，第三十三刀：拆 `studio/AppShell.tsx` 799 → 两份）**：
+
+- `AppShellSidebarProjects.tsx`（395 行）：侧栏「项目」分组（打开态胶片三段 class / 分组条目
+  形状 / 折叠面板与项目行的打开·关页签·右键菜单·改名·删除）；`AppShell.tsx`（440 行）：外壳
+  本体（props / 命令面板与快捷键 / `Sidebar` 骨架 / `TopBar` 与内容列），两件原样再导出。
+- 清账：`max-lines` 1 份、`react/function-component-definition` 2 处；`unicorn/filename-case`
+  按既有裁决留账 + 新文件同批登记。
+- `tests/icon-single-source.test.ts` 的「不再手写 `<svg>`」改成按族判（外壳一族两份文件）。
+
+**清账进度（2026-12-16，第三十四刀：拆 `server/workshop/orchestrator.ts` 761 → 四份）**：
+
+- `orchestrator-core.ts`（115 行）：共享叶子（剧本消息组装 / prompt 重算 / 远端任务号 /
+  `load` 与变更基线 / 会话写互斥 / 场景重解析），不 import 任何同族模块；
+  `orchestrator-script-impact.ts`（78 行）：剧本影响面两件；`orchestrator-media.ts`（282 行）：
+  生图 / 视频提交与轮询 / 成片合成；入口（339 行）：会话、脚本、角色卡、分镜四段 + 转出。
+- 清账：`max-lines` 1 份、`no-underscore-dangle` 2 处（进程级去重账的私有槽去掉前导下划线）。
+
+**清账进度（2026-12-16，第三十五刀：拆 `comfyui/executor-cli.ts` 741 → 四份）**：
+
+- `executor-cli-deps.ts`（160 行）：依赖接缝与进程级单例（三条 lazy 通道 / `cliWarn` / 整树回收 /
+  临时工作流目录与清理 / 子进程表）；`executor-cli-args.ts`（85 行）：参数与清洗；
+  `executor-cli-workflow.ts`（134 行）：提交前的工作流准备；入口（418 行）：提交与 stdout 收割。
+- 清账：`max-lines` 1 份、`no-underscore-dangle` 3 处（`_loggerRef` → `loggerRef`，
+  `__comfyCliProcs_v1` → `comfyCliProcsV1`）。`PURE_NODE_HOSTS` 同批补登记两份新文件。
+
+**清账进度（2026-12-17，第三十六刀：拆 `studio/logs/log-store.ts` 748 → 三份）**：
+
+- `log-store-state.ts`（300 行）：状态形状与派生（面板状态 / 切片类型 / 时间线封顶 /
+  `derive` + `applyView` / 欢迎行）；`log-store-selectors.ts`（134 行）：已读水位与贴底基线的
+  读数 + 四个派生选择器；入口（374 行）：`useLogStore` 单例（初值 + 全部 action）+ 转出。
+- 清账：`max-lines` 1 份。
+
+**清账进度（2026-12-17，第三十七刀：三份内置画风种子各 729 → 三份）**：
+
+- `skills-seed-anime-{manga,studio,world}.ts`：各 36 条按原顺序分两段（各 18 条）住 `-1` / `-2`
+  （各约 370 行），主文件只做 `[...Part1, ...Part2]` 拼接。纯数据文件的可切轴只有顺序，所以
+  「按职责切」在这里就是「按原顺序对半切」；数组顺序 / `sortOrder` / 导出形状一字未动。
+- 清账：`max-lines` 3 份。`file-structure-rules.cjs` 的 `DOMAIN_EXEMPT` 同批补登记六份新文件。
+
+**清账进度（2026-12-17，第三十八刀：拆 `server/api/routers/workflow-mutations.ts` 726 → 四份）**：
+
+- `workflow-mutations-shared.ts`（79 行）：共用件（写互斥 / 撞唯一索引的 409 归一 / 坐标表形状 /
+  name 与 taskType 归一）；`-update.ts`（303 行）：局部更新；`-restore.ts`（178 行）：`resync` 与
+  `updateFromJson`；入口（226 行）：新建 / 删除 / 启停 + 拼装。procedure 名与对象键一字未变。
+- 清账：`max-lines`、`max-nested-callbacks` 1 处（标签 × 模式占用判断抽成 `modeClashOf`）、
+  `no-unnecessary-condition` 1 处（`posMap?.[pid]` 的 `?.`）。
+
+**清账进度（2026-12-17，第三十九刀：拆 `workshop/workflow-encapsulation.ts` 725 → 四份）**：
+
+- `workflow-encapsulation-types.ts`（109 行）：形状契约（`WorkshopExposedValues` / `SizeSpecValue` /
+  `EncapsulatedInputs`）；`workflow-encapsulation-values.ts`（218 行）：对外值读写四件；
+  `workflow-encapsulation-duration.ts`（123 行）：时长口（单位判定 / 候选匹配 / 折算 / `negativeAsPositiveText`）；
+  `workflow-encapsulation.ts`（381 行）：装配入口 + 三份原样再导出。
+- 清账：`max-lines` 1 份、`typescript/no-unnecessary-condition` 1 处（时长端口名判定的 `?? ""` ——
+  外部 JSON 边界的空串兜底，按既有口径保留 + 行内理由）。
+- 测试文件 `workflow-encapsulation.test.ts`（1224 行）是**独立的一条** `max-lines` 挂账，
+  属测试件自身的存量，本轮不随拆件一并清。
+
+**清账进度（2026-12-17，第四十刀：拆 `studio/queue/QueueMonitorView.tsx` 721 → 两份）**：
+
+- `QueueMonitorViewParts.tsx`（348 行）：三个子区块组件（`RunningCard` / `QueueListSections` /
+  `QueueRunningSection`）；`QueueMonitorView.tsx`（398 行）：主视图本体。
+- 清账：`max-lines` 1 份、`react/function-component-definition` 4 处（四个组件改箭头函数；
+  主视图按「先命名箭头、再 memo 包」保住显示名）。
+- 新文件 `QueueMonitorViewParts.tsx` 按 R1 的 PascalCase 组件约定登记进 `filename-case` 挂账。
+
+**清账进度（2026-12-17，第四十一刀：拆 `workshop/hooks/use-workshop-pipeline.ts` 719 → 三份）**：
+
+- `use-workshop-pipeline-types.ts`（150 行）：控制器与抽取会话三个纯类型叶子；
+  `use-workshop-pipeline-extract.ts`（76 行）：`EXTRACT_LOG_MAX_ENTRIES` + `useExtractSession`；
+  `use-workshop-pipeline.ts`（524 行）：存储层 + 阶段游标 + 主 hook，并转出类型与抽取 hook。
+- 清账：`max-lines` 1 份。
+
+**清账进度（2026-12-17，第四十三刀：拆 `server/api/routers/character-library.ts` 716 → 三份）**：
+
+- `character-library-helpers.ts`（156 行）：共用件（上限常量 / 归一 / 状态 schema / 探针 /
+  `enqueueCharacters`）；`character-library-generation.ts`（253 行）：生成与对账 procedure
+  （导出为 `characterLibraryGenerationProcedures`）；`character-library.ts`（342 行）：查询与
+  增删改 procedure + 主 router（用 `...` 展开合并生成段）。
+- 清账：`max-lines` 1 份、`typescript/no-unnecessary-condition` 5 处（历史投影三处
+  `?? null` 死兜底、对账一处 `images?.length ?? 0` 的可选链与兜底）。
+
+**清账进度（2026-12-17，第四十四刀：拆 `studio/characters/hooks/use-character-library.ts` 699 → 三份）**：
+
+- `use-character-library-types.ts`（154 行）：类型契约（四个行类型 + `CharacterLibraryController`）；
+  `use-character-library-parts.ts`（141 行）：三个子 hook；`use-character-library.ts`（438 行）：
+  常量 + 主 hook，转出类型、导入子 hook。
+- 清账：`max-lines` 1 份。
+
+**清账进度（2026-12-17，第四十五刀：拆 `server/workshop/comfyui.ts` 697 → 三份）**：
+
+- `comfyui-settings.ts`（142 行）：设置文件层（常量 / 类型 / 判据 / memo / 口型模板）；
+  `comfyui-media.ts`（98 行）：媒体与设置写回层；`comfyui.ts`（492 行）：网络层 + 工作流/运行层，
+  转出设置层与媒体层的公开符号。
+- 清账：`max-lines` 1 份、`typescript/no-unnecessary-condition` 3 处（`getComfyView` 两处
+  `?? ""` 死兜底、媒体读取 `if (value)` 恒真分支）。
+
+**清账进度（2026-12-18，第四十六刀：拆 `studio/ModelLibrary.tsx` 675 → 三份）**：
+
+- `ModelLibraryListParts.tsx`（285 行）：列表侧子组件（目录导航 / 列表骨架 / 列表 / 行 + 行高常量）；
+  `ModelLibraryDetailParts.tsx`（183 行）：详情侧子组件（详情面板 / 详情行）；
+  `ModelLibrary.tsx`（230 行）：主组件。
+- 清账：`max-lines` 1 份、`react/function-component-definition` 7 处（7 个组件改箭头函数）、
+  `typescript/no-unnecessary-condition` 1 处（扫描时刻投影，外部数据边界留守卫 + 行内理由）。
+- 子组件按依赖顺序排列以适配箭头函数不提升的 `no-use-before-define`。
+
+**清账进度（2026-12-18，第四十七刀：拆 `studio/workflow-io.ts` 672 → 四份）**：
+
+- `workflow-io-controls-infer.ts`（221 行）：控件推断（类型常量集 + 7 个判定/推断函数）；
+  `workflow-io-split.ts`（184 行）：标签与拆分（5 个函数）；`workflow-io-modes.ts`（235 行）：
+  模式过滤与默认值/必填（9 个函数）；`workflow-io.ts`（98 行）：入口转出。
+- 清账：`max-lines` 1 份。依赖方向：控件推断 ← 标签拆分 ← 模式默认，无环。
+
+**清账进度（2026-12-18，第四十八刀：拆 `workflow/workflow-file-diff.ts` 671 → 三份）**：
+
+- `workflow-file-diff-scan.ts`（229 行）：扫描层（类型契约 + JSON 助手 + 行号扫描）；
+  `workflow-file-diff-hunks.ts`（226 行）：diff 层（hunk 归属 + 统一 diff + 拆 hunk）；
+  `workflow-file-diff.ts`（281 行）：视图层 + 转出。
+- 清账：`max-lines` 1 份、`max-depth` 2 处（`nodeSpansOf` 嵌套抽 `pushNodeSpan`）、
+  `typescript/no-unnecessary-condition` 1 处（`prettyJson` 的 `?? ""` 死兜底）。
+
+**清账进度（2026-12-18，第四十九刀：拆 `workshop/script-parse.ts` 662 → 三份）**：
+
+- `script-parse-characters.ts`（162 行）：角色侧（类型契约 / `asStr` / 角色条目解析 / 名字匹配）；
+- `script-parse-shots.ts`（263 行）：场景行 / 分镜草稿 + LLM 提取通道；
+- `script-parse.ts`（244 行）：提取解析、合并与 `matchSceneByHeading` + 两份原样再导出。
+
+- 清账：`max-lines` 1 份、`no-unnecessary-condition` 2 处（命名组捕获的 `?.`，外部正则边界
+  缺组时为 undefined，按既有口径留守卫 + 行内理由）。
+
+**清账进度（2026-12-19，B 批：`max-depth` 整件清零，81 处 / 25 份）**：
+
+- 25 份挂账全部清掉（阈值保持 `max: 4`，预设原值）：逐条/逐片段扫描抽 helper（门禁类脚本）、
+  流式读写抽 `readBodyBuffer` / `writeStreamCapped`、PR 冲突诊断抽 `diagnosePrConflict`、
+  嵌套 if 压成早退 / 三元 / 条件表达式；判据与文案逐字未改。
+- 挂账名单删掉 `max-depth.mjs`，`LEDGERED_RULES` 11 → 10，`ZERO_RULES` 补登该规则；
+  执行者台账摘掉模块登记。
+
+**清账进度（2026-12-19，B 批：`typescript/no-unnecessary-condition` 整件清零，1395 处 / 522 份）**：
+
+- 逐处取证沿用既有口径：**只删/改本地类型已证明非空的多余可选链**；
+  `??` 兜底、恒真 / 恒假 / 类型无重叠 / 字面量比较 / `never` 一律保留运行期判据
+  （外部 JSON 缺键、子进程 `spawnSync` 出参在 ENOENT/超时下的 `undefined`、旧存档缺字段、
+  `noUncheckedIndexedAccess` 索引读、测试 DOM 取值、正则分组等），并逐行以
+  `oxlint-disable-line` / `disable-next-line` 写明理由；`reportUnusedDisableDirectives` 零告警。
+- 挂账名单删掉该规则两份数据件（p1 / p2），`LEDGERED_RULES` 12 → 11，`ZERO_RULES` 补登该规则；
+  执行者台账摘掉两条模块登记。
+
+**清账进度（2026-12-19，B 批：`curly` 整件清零，32 处 / 8 份）**：
+
+- 单行 `if` / `for` / `else` 分支补全花括号（`oxlint --fix` 后经 oxfmt）；8 份都在 >500 行的 R5 棘轮面内，
+  通过收束分支（`next[idx === -1 ? next.length : idx] = clone`、`flatMap` 收拢 ioHay）与去空行保持
+  基线不增长；`ship-platform.mjs` 维持 900 行硬闸内。
+- 台账里 `status.ts` 的 2 处已在先前拆分中消失，随本次删行；`curly.mjs` 删除、`ZERO_RULES` 补登。
+
+**清账进度（2026-12-19，B 批：`no-underscore-dangle` 整件清零，136 处 / 51 份）**：
+
+- 内部 `globalThis` 单例槽、模块级变量、测试专用导出（`resetIdSequences`）、哨兵字段（`gateExit` /
+  `broken`）与测试桩属性去掉前后下划线，全部消费点（含测试源码断言）同步改名；
+- `_meta` / `_def` 等外部 wire 键改用常量键 / 字符串下标访问，保持上游字段形状不变；
+- `no-underscore-dangle.mjs` 删除、`ZERO_RULES` 补登该规则。
+
+**清账进度（2026-12-19，B 批：`unicorn/filename-case` 整件清零，715 份挂账）**：
+
+- R1 强制 `src/**/*.tsx` 组件文件 PascalCase（`ui/` 反向），与 kebab-case 互斥；规则 `ignore`
+  追加 `^[A-Z].*.tsx$`（组件命名判据归 R1），其余 15 份 `.ts` / 测试辅助文件改名 kebab-case
+  并同步 import / `vi.mock` / 各台账路径；
+- `filename-case-p1.mjs` / `p2.mjs` 删除、`LEDGERED_RULES` 10 → 7、`ZERO_RULES` 补登三条规则；
+  `check-oxlint-zero-rules` 的 `toErrorEntry` 让清单自带 `options` 优先于预设（filename-case 的 ignore 由此生效）。
+
+**清账进度（2026-12-19，第五十一刀：拆 `lib/llm/server.ts` 655 → 三份）**：
+
+- `server-config.ts`（367 行）：配置与连接层（守卫 / 默认值 / 远端条目 / 配置读取 / 掩码 / 失败描述）；
+- `server-calls.ts`（315 行）：调用层（completeLLM / streamLLM / completeLLMStructured / completeLLMTools）；
+- `server.ts`（4 行）：入口，两份原样再导出。
+
+- 清账：`max-lines` 1 份、`max-depth` 1 处、`no-unnecessary-condition` 8 处。
+
+**清账进度（2026-12-19，第五十二刀：拆 `studio/workflow-library/hooks/use-workflow-actions.ts` 653 → 两份）**：
+
+- `use-workflow-online-copy.ts`（264 行）：在线复制流程（类型契约 + describeDownloadTarget / readDownloadDir +
+  useOnlineCopyFlow）；`use-workflow-actions.ts`（429 行）：useWorkflowActions 主体 + 转出。
+
+- 清账：`max-lines` 1 份、`curly` 5 处、`max-nested-callbacks` 1 处、`no-unnecessary-condition` 7 处。
+
+**清账进度（2026-12-19，第五十三刀：拆 `studio/workflow-editor/workflow-editor-build-nodes.ts` 654 → 两份）**：
+
+- `workflow-editor-build-boundary.ts`（303 行）：边界构建层（Z 常量 / 类型 / buildBoundaryPinNode /
+  buildBoundaryGroup / layoutBoundaryPins）；`workflow-editor-build-nodes.ts`（376 行）：buildInitialNodes 主体 + 转出。
+
+- 清账：`max-lines` 1 份、`no-unnecessary-condition` 4 处。
+  **清账进度（2026-12-18，第五十刀：拆 `workshop/VideoStudio.tsx` 690 → 三份）**：
+
+- `VideoStudioShared.tsx`（222 行）：共享件（类型契约 / 常量 / `isReworkFailedShot` / 两个重做函数）；
+- `VideoStudioParts.tsx`（59 行）：子组件（区域选择槽 + 空态，均改箭头函数）；
+- `VideoStudio.tsx`（433 行）：主组件，从共享件取类型/常量/重做函数，从子组件件取渲染件。
+
+- 清账：`max-lines` 1 份、`function-component-definition` 3 处。
+
+**清账进度（2026-12-19，第五十四刀：拆 `comfyui/status.ts` 748 → 三份）**：
+
+- `status-types.ts`（50 行）：类型契约（快照形状 / globalThis 声明 / TTL 常量）；
+- `status-probe.ts`（501 行）：探测层（启动器 / 端口 / 子进程 PID / `snapshotOnce` 全流程）；
+- `status.ts`（145 行）：入口（缓存与在途去重编排 + 三份再导出）。
+- 清账：`curly` 2 处、`no-underscore-dangle` 3 处（两个 `__` 前缀的 globalThis 键改名）、
+  `no-unnecessary-condition` 2 处（命名组 `?.` 与 `string` 上的死 `??`）。
+  **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`，与实现为空的
+  `unicorn/no-useless-length-check`，不因「全规则档」重启。
 
 ### 4.3 插件面：`react-doctor`（ISSUE #6444 第二批，2026-12-10）
 

@@ -60,6 +60,7 @@ export function useSubgraphSourceModal(params: {
       );
     })();
     return {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       name: detail.name ?? "工作流",
       source: raw,
       isSubgraph: isSubgraphView,

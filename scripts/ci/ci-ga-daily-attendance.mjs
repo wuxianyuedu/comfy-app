@@ -377,6 +377,7 @@ export async function fetchGaDailyRuns({
   maxPages = GA_FETCH_MAX_PAGES,
   fetchImpl = fetch,
 }) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const safeRepo = String(repo ?? GA_DAILY_MIRROR_REPO).trim() || GA_DAILY_MIRROR_REPO;
   const safePerPage = Math.max(1, Number.isFinite(perPage) ? perPage : GA_FETCH_PAGE_SIZE);
   const safeMaxPages = Math.max(1, Number.isFinite(maxPages) ? maxPages : GA_FETCH_MAX_PAGES);

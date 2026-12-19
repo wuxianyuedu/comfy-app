@@ -60,9 +60,9 @@ describe("runtimeExitRecord：运行期退出要不要写记录", () => {
 
   it("原因说清「它是在运行中退出的、此后一直不可达」（不是「启动失败」）", () => {
     const record = runtimeExitRecord(DEV_DIED);
-    expect(record?.reason).toContain("运行中");
-    expect(record?.reason).toContain("不可达");
-    expect(record?.reason).toContain("exit=1");
+    expect(record.reason).toContain("运行中");
+    expect(record.reason).toContain("不可达");
+    expect(record.reason).toContain("exit=1");
   });
 
   it("被信号结束时带上信号（Windows 上强杀与 exit 1 的排查方向相反）", () => {
@@ -72,11 +72,11 @@ describe("runtimeExitRecord：运行期退出要不要写记录", () => {
       devSignal: "SIGKILL",
     });
     expect(record).toMatchObject({ code: null, signal: "SIGKILL" });
-    expect(record?.reason).toContain("signal=SIGKILL");
+    expect(record.reason).toContain("signal=SIGKILL");
   });
 
   it("退出码拿不到就是 null，不拿 0 顶（0 是「正常退出」这个具体结论）", () => {
-    expect(runtimeExitRecord({ who: "dev", devCode: null })?.code).toBeNull();
+    expect(runtimeExitRecord({ who: "dev", devCode: null }).code).toBeNull();
   });
 
   it("壳先退出（用户关窗 / 壳被收走）→ 不写：服务是被带走的，不是自己崩的", () => {

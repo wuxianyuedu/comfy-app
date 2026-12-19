@@ -481,6 +481,7 @@ test.describe("应用页签与全屏视图 @critical", () => {
           { timeout: 5000 },
         )
         .toBe(true);
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型已收窄为单一分支，保留字面量比较
       if (box === null) {
         throw new Error("弹层几何始终量不到，无法判定可点性");
       }
@@ -944,6 +945,7 @@ test.describe("应用页签与全屏视图 @critical", () => {
       const headerFirstRow = await page
         .locator("div.flex.min-h-14")
         .first()
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         .evaluate((el) => el.firstElementChild!.textContent ?? "");
       expect(headerFirstRow).toContain("应用日志");
       expect(headerFirstRow).not.toMatch(/警告 \d+/);
@@ -991,6 +993,7 @@ test.describe("应用页签与全屏视图 @critical", () => {
             await consoleOption.evaluate((el) => {
               const nodes = [...el.querySelectorAll(".sr-only")];
               const summary =
+                // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
                 nodes.map((n) => n.textContent?.trim() ?? "").find((t) => /^\d+ 条/.test(t)) ?? "";
               return /^(?<count>\d+) 条/.exec(summary)?.groups?.count ?? "0";
             }),
@@ -1016,6 +1019,7 @@ test.describe("应用页签与全屏视图 @critical", () => {
            * 只有那个**以数字开头**的才是整行的纯文本摘要。 */
           const nodes = [...el.querySelectorAll(".sr-only")];
           const summary = nodes
+            // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
             .map((n) => n.textContent?.trim() ?? "")
             .find((t) => /^\d+ 条/.test(t));
           return /^(?<count>\d+) 条/.exec(summary ?? "")?.groups?.count ?? "0";
@@ -1025,6 +1029,7 @@ test.describe("应用页签与全屏视图 @critical", () => {
         optionOf(label).evaluate((el) => {
           const nodes = [...el.querySelectorAll(".sr-only")];
           const summary =
+            // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
             nodes.map((n) => n.textContent?.trim() ?? "").find((t) => /^\d+ 条/.test(t)) ?? "";
           const num = (re: RegExp) => Number(re.exec(summary)?.groups?.count ?? "0");
           return {
@@ -1063,15 +1068,17 @@ test.describe("应用页签与全屏视图 @critical", () => {
           const num = (text: string | null | undefined, re: RegExp) =>
             re.exec(text ?? "")?.groups?.count ?? "";
           const option = [...document.querySelectorAll('[role="option"]')].find((el) =>
-            el.textContent?.includes("全部来源（按条去重）"),
+            el.textContent.includes("全部来源（按条去重）"),
           );
           const summary = [...(option?.querySelectorAll(".sr-only") ?? [])]
+            // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
             .map((n) => n.textContent?.trim() ?? "")
             .find((t) => /^\d+ 条/.test(t));
           /* 页脚那句「… · 面板共保留 N 条」。这个数只在页脚出现一处，直接取
              最内层命中它的节点即可（祖先会连着把整行文本都带进来，正则仍能取到）。 */
-          const footer = [...document.querySelectorAll("span, div, p")].find((el) =>
-            /面板共保留 \d+ 条/.test(el.textContent ?? ""),
+          const footer = [...document.querySelectorAll("span, div, p")].find(
+            // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
+            (el) => /面板共保留 \d+ 条/.test(el.textContent ?? ""),
           );
           return {
             dropdown: num(summary, /^(?<count>\d+) 条/),

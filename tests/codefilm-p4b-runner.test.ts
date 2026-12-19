@@ -226,4 +226,30 @@ describe("codefilm / render-runner", () => {
     });
     expect((await codeFilmRenderRepository.listByFilm(broken.id)).length).toBe(0);
   });
+  it("重启遗留的活动行：同镜再触发时旧行标 FAILED（中断），不永久 CONFLICT", async () => {
+    const film = await makeFilm();
+    const stale = await codeFilmRenderRepository.createRender({
+      backend: "blender",
+      contractHash: "stale",
+      filmId: film.id,
+      shotId: "s1",
+    });
+    await codeFilmRenderRepository.markRunning(stale.id, new Date());
+    const fake = makeFakeRender();
+    const fresh = await startShotRender(film, "s1", { render: fake.render });
+    const old = await codeFilmRenderRepository.findByIdForUser(USER, stale.id);
+    expect(old?.status).toBe("FAILED");
+    expect(old?.error ?? "").toContain("重启");
+    expect(fresh.id).not.toBe(stale.id);
+    await vi.waitFor(() => {
+      expect(fake.calls).toHaveLength(1);
+    });
+    fake.calls[0]?.resolve({
+      clipUrl: "/api/generated/films/fresh.mp4",
+      durationMs: 1,
+      frames: 48,
+      outputPath: "/tmp/fresh.mp4",
+      version: "5.3",
+    });
+  });
 });

@@ -45,6 +45,7 @@ export function assetLinkOf(json) {
  * @param {{body:string, link:string, handle:string}} input
  */
 export function screenshotBody({ body, link, handle }) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const header = withCommentHeader(String(body ?? "").trim(), handle);
   return `${header.replace(/\s+$/, "")}\n\n改后截图：${link}\n`;
 }

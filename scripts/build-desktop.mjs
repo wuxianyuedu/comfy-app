@@ -98,8 +98,8 @@ import {
   pruneStaticToAllowList,
 } from "./standalone-private-inputs.mjs";
 
-const __dirname = import.meta.dirname;
-const root = join(__dirname, "..");
+const scriptDir = import.meta.dirname;
+const root = join(scriptDir, "..");
 const nextOut = join(root, ".next", "standalone");
 const staticDir = join(root, "src-tauri", "static");
 const binDir = join(root, "src-tauri", "binaries");
@@ -402,10 +402,12 @@ const schemaSqlPath = join(staticDir, "schema.sql");
     timeoutMs: 120_000,
     echo: false, // 上面已手工回显过同一条命令行
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const sql = (exported.stdout ?? "").trim();
   if (exported.status !== 0 || sql.length === 0) {
     fail(
       `drizzle-kit export 失败（exit ${exported.status ?? "?"}）：` +
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         `${(exported.stderr ?? "").slice(0, 400) || "没有输出"}——桌包首启将没有建表能力`,
     );
   }
@@ -439,6 +441,11 @@ for (const payloadFile of [
   // 代码成片的 Blender 载荷（P4-C）：缺这两件 = 运行时「找不到渲染载荷」。
   "scripts/renderer/blender/driver.py",
   "scripts/renderer/blender/engine/__init__.py",
+  "scripts/renderer/blender/engine/freestyle.py",
+  "scripts/renderer/blender/engine/vrm_character.py",
+  "scripts/renderer/blender/assets/vrm/seed_san.vrm",
+  "scripts/renderer/blender/assets/vrm/vrm1_constraint_twist.vrm",
+  "scripts/renderer/blender/addons/VRM_Addon_for_Blender-4_10_5.zip",
   // 首启建表的 DDL（上面 §首启建表 产出）：缺它 = 桌包首启建不出表，页面 200 接口全 500。
   "schema.sql",
 ]) {

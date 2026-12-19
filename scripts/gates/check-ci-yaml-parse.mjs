@@ -140,6 +140,7 @@ export function main(cwd = process.cwd()) {
 }
 
 if (
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   process.argv[1] !== undefined &&
   import.meta.url === new URL(`file://${path.resolve(process.argv[1])}`).href
 ) {

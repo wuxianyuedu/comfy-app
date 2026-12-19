@@ -28,6 +28,7 @@ function parseColor(value: string): { a: number; rgb: [number, number, number] }
   }
   return {
     rgb: [Number(m.groups?.r ?? 0), Number(m.groups?.g ?? 0), Number(m.groups?.b ?? 0)],
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     a: m.groups?.alpha === undefined ? 1 : Number(m.groups?.alpha),
   };
 }

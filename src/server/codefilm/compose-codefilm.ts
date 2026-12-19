@@ -8,9 +8,8 @@
  *     `~/lib/codefilm/compose-plan`）；
  *  2. 合成后 ffprobe 自检时长 = 各切片时长之和（验收口径），不符就拒绝交付。
  *
- * ⚠️ 时长探针在本文件里自带一份（`probeDurationSeconds`），**不是**复用的
- * `film-quality.ts::probeFilm` —— 那一份的 spawn 配置 `stdio: "ignore"` 让
- * stdout 为 null、永远量不到（已立案 #6664）。修好那份之后这里应改回复用。
+ * 时长探针复用 `~/server/film/film-quality` 的 `probeFilm`（stdout pipe 口径唯一出处）；
+ * 只从读数里取 `duration` 秒，合成特有的 ±0.35s 容差仍由本文件判。
  */
 import "server-only";
 
@@ -25,17 +24,21 @@ import {
   planComposeTransitions,
   type ReadyShotRender,
 } from "~/lib/codefilm/compose-plan";
+import { getSettingsSync } from "~/lib/app-settings/app-settings.server";
 import { codeFilmContractSchema } from "~/lib/codefilm/contract-schema";
 import { codeFilmRepository, codeFilmRenderRepository } from "~/lib/core/repository-codefilm";
 import { artifactDiskPath, artifactUrl, filmsRoot, generatedRoot } from "~/lib/media/output-paths";
 import { errorText } from "~/lib/error-message";
-import { isRecord } from "~/lib/is-record";
 import { trimFixed } from "~/lib/number-format";
+import { killProcessTree } from "~/lib/process/kill-process-tree";
 import { runFFmpeg } from "~/server/film/compose-ffmpeg";
+import { probeFilm } from "~/server/film/film-quality";
 import type { CodeFilm } from "~/server/db/schema";
 
 /** 合成的最小依赖面（测试注入假 ffmpeg / 假探针 / 临时产物根）。 */
 export type ComposeCodeFilmDeps = {
+  /** Blender 可执行文件的解析（默认设置项 `blenderPath`）；只在配乐生成时用。 */
+  blenderBin?: () => string;
   /** 时长探针（秒）；拿不到返回 null。 */
   probeDuration?: (file: string) => Promise<number | null>;
   /** 产物根（默认 `generated/`）。 */
@@ -45,6 +48,12 @@ export type ComposeCodeFilmDeps = {
     args: Array<string>,
     cwd?: string,
     timeoutMs?: number,
+  ) => Promise<{ code: number; stderr: string }>;
+  /** 生成配乐 WAV（默认起 Blender CLI 的 score.py）；code=0 视为成功。 */
+  score?: (
+    seconds: number,
+    preset: "dusk" | "night",
+    wavPath: string,
   ) => Promise<{ code: number; stderr: string }>;
 };
 
@@ -56,44 +65,66 @@ export type ComposeCodeFilmResult = {
   path: string;
 };
 
+/** 默认 Blender 解析：设置项由 app-settings.server 读盘（与 render-runner 同一口径）。 */
+function defaultBlenderBin(): string {
+  return (getSettingsSync().blenderPath ?? "").trim();
+}
+
+/** 默认配乐生成：起 Blender 无头跑 `score.py` 写 WAV；超时杀整棵进程树。 */
+function runBlenderScore(
+  blenderBin: () => string,
+): (
+  seconds: number,
+  preset: "dusk" | "night",
+  wavPath: string,
+) => Promise<{ code: number; stderr: string }> {
+  return (seconds, preset, wavPath) =>
+    new Promise((resolve) => {
+      const bin = blenderBin().trim();
+      if (bin === "") {
+        resolve({ code: 1, stderr: "没有配置 Blender 路径（设置 → 代码成片），无法生成配乐" });
+        return;
+      }
+      const script = path.join(process.cwd(), "scripts", "renderer", "blender", "score.py");
+      const cp = spawn(/* turbopackIgnore: true */ bin, [
+        "--background",
+        "--factory-startup",
+        "--python",
+        script,
+        "--",
+        wavPath,
+        String(seconds),
+        preset,
+      ]);
+      let err = "";
+      cp.stderr.on("data", (chunk: Buffer) => {
+        err += chunk.toString("utf8");
+      });
+      const timer = setTimeout(() => {
+        if (cp.pid !== undefined) {
+          void killProcessTree({ detached: false, force: true, pid: cp.pid });
+        }
+      }, 180_000);
+      cp.on("error", (error) => {
+        clearTimeout(timer);
+        resolve({ code: -2, stderr: `启动 Blender 失败：${error.message}` });
+      });
+      cp.on("close", (code) => {
+        clearTimeout(timer);
+        resolve({ code: code ?? -1, stderr: err });
+      });
+    });
+}
+
 /** 落盘名只允许安全字符（复用与 render-blender 同一形状的收敛）。 */
 function safeId(id: string): string {
   return id.replaceAll(/[^a-zA-Z0-9_-]/g, "").slice(0, 64) || "codefilm";
 }
 
-/** ffprobe 读时长：stdout 必须 pipe（`stdio: ["ignore","pipe","ignore"]`）。 */
-export async function probeDurationSeconds(file: string): Promise<number | null> {
-  const bin = process.env.FFPROBE_BIN ?? "ffprobe";
-  return new Promise((resolve) => {
-    const cp = spawn(
-      /* turbopackIgnore: true */ bin,
-      ["-v", "error", "-show_entries", "format=duration", "-of", "json", file],
-      { stdio: ["ignore", "pipe", "ignore"] },
-    );
-    let out = "";
-    cp.stdout.on("data", (chunk: Buffer) => {
-      out += chunk.toString("utf8");
-    });
-    cp.on("error", () => {
-      resolve(null);
-    });
-    cp.on("close", (code) => {
-      if (code !== 0) {
-        resolve(null);
-        return;
-      }
-      try {
-        const parsed: unknown = JSON.parse(out);
-        const format = isRecord(parsed) && isRecord(parsed.format) ? parsed.format : {};
-        const duration = format.duration;
-        resolve(
-          typeof duration === "string" || typeof duration === "number" ? Number(duration) : null,
-        );
-      } catch {
-        resolve(null);
-      }
-    });
-  });
+/** 默认时长探针：复用 film-quality 的 probeFilm（拿不到 JSON 时返回 null）。 */
+async function defaultProbeDuration(file: string): Promise<number | null> {
+  const probe = await probeFilm(file);
+  return probe?.duration ?? null;
 }
 
 /** concat 清单里一行：`file '<path>'`（路径里的单引号按 ffmpeg 规则转义；Windows 反斜杠转正斜杠）。 */
@@ -175,7 +206,13 @@ export async function composeCodeFilm(
       if (transition.kind === "hard") {
         filters.push(`[${last}][${i + 1}:v]concat=n=2:v=1:a=0[${out}]`);
       } else {
-        const kind = transition.kind === "fade_black" ? "fadeblack" : "fade";
+        const kindMap = {
+          dissolve: "fade",
+          fade_black: "fadeblack",
+          fade_white: "fadewhite",
+          wipe: "wipeleft",
+        } as const;
+        const kind = kindMap[transition.kind];
         filters.push(
           `[${last}][${i + 1}:v]xfade=transition=${kind}:duration=${transition.duration}:offset=${transition.offset}[${out}]`,
         );
@@ -212,9 +249,56 @@ export async function composeCodeFilm(
     });
   }
 
+  /* 配乐（L3 声音）：合同 `render.musicRef` 为 `dusk` / `night` ⇒ 按成片时长生成确定性
+   * WAV，再二次 mux（视频流 copy、只加 aac 音轨），时长与画面均不变。 */
+  const musicRef = contract.render?.musicRef;
+  if (musicRef !== undefined) {
+    const wavPath = path.join(workDir, "score.wav");
+    const makeScore = deps.score ?? runBlenderScore(deps.blenderBin ?? defaultBlenderBin);
+    const scored = await makeScore(expectedDurationSec, musicRef, wavPath);
+    if (scored.code !== 0) {
+      throw new TRPCError({
+        code: "INTERNAL_SERVER_ERROR",
+        message: errorText(new Error(scored.stderr), "配乐生成失败"),
+      });
+    }
+    const muxedPath = path.join(workDir, "with_music.mp4");
+    const muxed = await (deps.run ?? runFFmpeg)(
+      [
+        "-y",
+        "-i",
+        outputPath,
+        "-i",
+        wavPath,
+        "-map",
+        "0:v:0",
+        "-map",
+        "1:a:0",
+        "-c:v",
+        "copy",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "192k",
+        "-shortest",
+        muxedPath,
+      ],
+      undefined,
+      180_000,
+    );
+    if (muxed.code !== 0) {
+      throw new TRPCError({
+        code: "INTERNAL_SERVER_ERROR",
+        message: errorText(new Error(muxed.stderr), "配乐混流失败"),
+      });
+    }
+    await fs.copyFile(muxedPath, outputPath);
+    await fs.rm(muxedPath, { force: true });
+  }
+
   /* 验收口径：成片时长 = 各切片时长之和（合同 timeline 的帧数 / fps）。
    * 探针拿不到 = 「没量到」，不冒充通过（与 film-quality 同一话术）。 */
-  const durationSec = await (deps.probeDuration ?? probeDurationSeconds)(outputPath);
+  const durationSec = await (deps.probeDuration ?? defaultProbeDuration)(outputPath);
   if (durationSec === null) {
     throw new TRPCError({
       code: "INTERNAL_SERVER_ERROR",

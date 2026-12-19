@@ -169,9 +169,13 @@ export function writeWorkshopDraft(id: string, draft: WorkshopDraft): void {
 export function dtoToDraft(dto: WorkshopDraftDto): WorkshopDraft {
   return {
     meta: dto.meta,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     scriptMarkdown: dto.scriptMarkdown ?? "",
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     scenes: dto.scenes ?? [],
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     characters: dto.characters ?? [],
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     shots: dto.shots ?? [],
     workflowId: "",
     videoWorkflowId: "",

@@ -6,6 +6,7 @@ import React, { useState } from "react";
 import {
   ioLabel,
   numericBounds,
+  resolveEntrySeedMode,
   typeDisplay,
   type ControlKind,
   type WorkflowIOEntry,
@@ -89,6 +90,7 @@ export function WirePortRows({
    * 一趟重渲染。指示线画的位置与 onDrop 收到的 position 同源。 */
   const [portDropPosition, setPortDropPosition] = useState<WorkflowIODropPosition>("before");
   const positionOf = (e: React.DragEvent<HTMLDivElement>): WorkflowIODropPosition => {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     const rect = e.currentTarget?.getBoundingClientRect?.();
     const rectPresent = Boolean(rect);
     if (!rectPresent || rect.height <= 0) {
@@ -212,6 +214,7 @@ export function WirePortRows({
                   defaultValue 时会原样露出 "fixed"）；Number("fixed")=NaN || b.min → 1，恰好落回 steps 合理起始值。 */}
               <div className="flex-1">
                 <NumberField
+                  ariaLabel={label}
                   decimalPlaces={wireInput.control === "float" ? b.decimalPlaces : 0}
                   max={b.max}
                   min={b.min}
@@ -224,7 +227,7 @@ export function WirePortRows({
               </div>
               {isSeed && onSeedModeChange && (
                 <SeedModeButton
-                  mode={seedModes?.[wireInput.ioKey]}
+                  mode={seedModes?.[wireInput.ioKey] ?? resolveEntrySeedMode(wireInput)}
                   onPick={(mode) => {
                     onSeedModeChange(wireInput.ioKey, mode);
                   }}

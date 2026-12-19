@@ -129,6 +129,7 @@ export function codeTag(code) {
  */
 export function combineShipCodes(codes) {
   const [firstNotRun] = codes.filter((c) => c >= CODE.NOT_RUN);
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   if (firstNotRun !== undefined) {
     return firstNotRun;
   }

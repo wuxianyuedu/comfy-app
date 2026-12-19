@@ -16,6 +16,16 @@ import {
 } from "~/lib/production/progress";
 import { tailWindow } from "~/lib/page-window";
 import { asRecord } from "~/lib/is-record";
+import type { RunCurrentStep, RunLiveActivity, RunSource } from "./run-current-step";
+import { parseRunActiveFields, parseRevMap, RUN_SOURCES, scriptDigestOf } from "./run-current-step";
+
+export { RUN_SOURCES, scriptDigestOf };
+export type {
+  RunCurrentStep,
+  RunLiveActivity,
+  RunSource,
+  RunStepProgress,
+} from "./run-current-step";
 import { approvableShotIds } from "~/lib/workshop/storyboard-quality";
 import {
   normalizeHumanRating,
@@ -58,6 +68,8 @@ export type ProductionRun = {
   characterRefsDone?: boolean;
   /** 角色三视图步骤是否已尝试过（成功 / 失败都置位，避免失败时无限重出；#6264）。 */
   characterThreeViewsDone?: boolean;
+  /** 当前正在执行的动作（running 时有值）；界面据此展示「AI 正在做什么」。 */
+  currentStep: RunCurrentStep | null;
   error: string | null;
   /** 已触发出片的时间戳（非空=已 kick render，引擎下一步只等 rendered、不重复起）。 */
   filmStartedAt: string;
@@ -65,6 +77,8 @@ export type ProductionRun = {
   goal: string;
   /** 逐镜生图 / 出片用的工作流库工作流 id（本地链路唯一来源，由 start 带入、存进 run）。 */
   imageWorkflowId: string;
+  /** 分阶段工具的轻量活性上报（不改 status）；与引擎 currentStep 互补。 */
+  liveActivity: RunLiveActivity | null;
   /** 执行日志（引擎每步追加，有界；见 appendRunStep）。 */
   log: Array<RunStep>;
   /**
@@ -88,6 +102,8 @@ export type ProductionRun = {
   scriptRevisionPending: boolean;
   /** 跳过角色定妆照步骤（#5218）：只到角色文本，继续分镜。 */
   skipCharacterRefs?: boolean;
+  /** 触发来源（ui/cli/mcp）；界面据此标注「谁在操作」。 */
+  source: RunSource | null;
   /** 当前阶段游标（与 progress.stage 同源，run 期间由引擎推进）。 */
   stage: ProductionStage;
   status: RunStatus;
@@ -132,7 +148,10 @@ export const DEFAULT_PRODUCTION_RUN: ProductionRun = {
   scriptReviewAttempts: 0,
   scriptRevisionPending: false,
   storyboardScriptDigest: "",
+  liveActivity: null,
   log: [],
+  currentStep: null,
+  source: null,
   error: null,
   updatedAt: "",
 };
@@ -142,13 +161,7 @@ export const RUN_LOG_LIMIT = 80;
 
 /** 自动评审不合格时，每镜最多抽卡重出几次（超过则保留当前结果，避免无限返工）。 */
 export const REVIEW_MAX_RETRY = 2;
-
-/**
- * 剧本评审的分数阈值（FR-QA-07 ④ · #2478）：`pass=true` 且维度均分达线才算「达标」。
- * pass 与分数相互独立（低分但勉强可用可 pass=true），收敛判据两者都要——否则
- * 「全 1 分却 pass」的剧本会一路直达 done，闭环形同虚设。未评分（旧判定 / 模型没给）
- * 时只看 pass，不硬造分数。
- */
+/** 剧本评审分数阈值（FR-QA-07 ④）：pass=true 且维度均分达线才算达标；未评分时只看 pass。 */
 export const SCRIPT_REVIEW_SCORE_THRESHOLD = 3.5;
 
 /** 追加一条执行日志（不可变，尾部追加、超上限从头裁剪）。 */
@@ -167,10 +180,8 @@ const RUN_STATUSES: ReadonlyArray<RunStatus> = [
 ];
 /** 点头粒度词表（#4049）：导出给 zod 等校验派生，类型与判据不再各写一份。 */
 export const APPROVAL_MODES = ["auto", "stage", "shot"] as const;
-
 /** 点头粒度：全自动 / 每阶段确认 / 逐镜确认。默认 `stage`。 */
 export type ApprovalMode = (typeof APPROVAL_MODES)[number];
-
 const RUN_STATUS_SET = new Set<string>(RUN_STATUSES);
 const APPROVAL_MODE_SET = new Set<string>(APPROVAL_MODES);
 
@@ -178,25 +189,9 @@ const APPROVAL_MODE_SET = new Set<string>(APPROVAL_MODES);
 function isRunStatus(value: unknown): value is RunStatus {
   return typeof value === "string" && RUN_STATUS_SET.has(value);
 }
-
 /** 外部 JSON → 点头粒度；不是已知取值 → false。 */
 function isApprovalMode(value: unknown): value is ApprovalMode {
   return typeof value === "string" && APPROVAL_MODE_SET.has(value);
-}
-
-/** 宽容解析一个 `id → 有限数字` 的映射（rev 快照类字段共用）；非对象 / 非法值丢弃。 */
-function parseRevMap(raw: unknown): Record<string, number> {
-  const out: Record<string, number> = {};
-  const source = asRecord(raw);
-  if (!source) {
-    return out;
-  }
-  for (const [key, value] of Object.entries(source)) {
-    if (typeof value === "number" && Number.isFinite(value)) {
-      out[key] = value;
-    }
-  }
-  return out;
 }
 
 /** 未知值（production.run 列）→ 规范化 ProductionProgress run；非法/缺字段回落默认，不抛。 */
@@ -222,6 +217,7 @@ export function normalizeProductionRun(raw: unknown): ProductionRun {
       });
     }
   }
+  const { currentStep, liveActivity, source } = parseRunActiveFields(obj, status);
   return {
     status,
     approvalMode,
@@ -252,7 +248,10 @@ export function normalizeProductionRun(raw: unknown): ProductionRun {
     scriptRevisionPending: obj.scriptRevisionPending === true,
     storyboardScriptDigest:
       typeof obj.storyboardScriptDigest === "string" ? obj.storyboardScriptDigest : "",
+    liveActivity,
     log: steps,
+    currentStep,
+    source,
     error: typeof obj.error === "string" ? obj.error : null,
     updatedAt: typeof obj.updatedAt === "string" ? obj.updatedAt : "",
   };
@@ -312,14 +311,6 @@ export type ProductionLike = {
  * 剧本指纹（轻量 djb2 十六进制，纯 JS、无 Node 依赖——本文件同时被客户端消费）：
  * 只用于「变没变」的相等比较，不追求防碰撞加密强度。
  */
-export function scriptDigestOf(markdown: string): string {
-  let hash = 5381;
-  for (let i = 0; i < markdown.length; i++) {
-    hash = ((hash << 5) + hash + markdown.charCodeAt(i)) | 0;
-  }
-  return (hash >>> 0).toString(16).padStart(8, "0");
-}
-
 /** 把 production 行归一成规划视图（无行 → 全空，等价「连剧本都还没有」）。 */
 export function toRunView(production: ProductionLike | null): ProductionRunView {
   const shotsRaw = production && Array.isArray(production.shots) ? production.shots : [];

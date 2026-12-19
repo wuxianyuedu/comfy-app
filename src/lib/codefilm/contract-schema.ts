@@ -176,6 +176,8 @@ export const renderSpecSchema = z
     outlineWidth: z.number().positive().max(12).default(2),
     /** v5（L3）：线稿样式；省略 = 沿用 outlineWidth 的干净墨线。 */
     lineStyle: lineStyleSchema.optional(),
+    /** 程序化配乐（L3 声音）：`dusk` / `night` = 内置 80 BPM 循环谱面（日/夜两套）；省略 = 无声成片。 */
+    musicRef: z.enum(["dusk", "night"]).optional(),
     /** 内联配色（与 paletteRef 二选一）。 */
     palette: paletteSchema.optional(),
     /** 引用内置配色 id（`builtins.BUILTIN_PALETTES`）。 */

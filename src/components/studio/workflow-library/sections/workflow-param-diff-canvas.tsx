@@ -3,15 +3,14 @@
 /* 「对比」页签里嵌入的只读对外参数画布：复用「编辑对外参数」那套三列 React Flow
  * （WorkflowLibraryCanvas + 卡片列 + 宿主卡片 + 连线），但**只读**（不可拖线 / 删线）。
  *
- * 三态：
- *  · self  —— 只画原版（当前行）的连线，无差异标注。
- *  · target —— 只画修改版（对比目标）的连线，宿主卡片显示目标名。
- *  · mixed —— 画原版连线并按差异染色（改动琥珀 / 删除红 / 新增绿），卡片头挂差异徽标；
- *            对「落点改动 / 目标新增」的口，再叠一条**绿色虚线**指向目标侧的新落点，
- *            让「新落点在哪」在混合图里直接可见。
+ * 差异来自服务端 `workflow.diff` 的 `metaDiff`（`workflow-meta-diff` 那份**唯一**元数据
+ * 引擎）：本组件不再自算 diff，只把「当前模式下的连线变更」(`wiringBySlot`) 叠到 self 侧
+ * 画布上。三态：
+ *  · self  —— 只画原版连线，无标注。
+ *  · target —— 用 self 连线 + 变更表还原目标侧连线（改→新落点、删→断、增→补线）。
+ *  · mixed —— 原版连线按差异染色（改动琥珀 / 删除红 / 新增绿），改动 / 新增再叠绿色虚线指向新落点。
  *
- * 与 `WorkflowCanvasNodePreview` 的区别：本组件不接生成 / 模式契约 / 参考图数组那一堆
- * 编排 hook，只用纯派生喂画布，因此可在无 tRPC Provider 的环境（Storybook / 单测）渲染。 */
+ * 只用纯派生喂画布（不接生成 / 契约 hook），可在无 tRPC Provider 环境（Storybook / 单测）渲染。 */
 
 import { useMemo } from "react";
 
@@ -23,27 +22,28 @@ import {
   deriveLibraryOutputCards,
   deriveLibraryParamCards,
   type ParamCardWire,
+  type WiringKind,
 } from "../workflow-library-param-cards";
 import { WorkflowLibraryCanvas } from "../WorkflowLibraryCanvas";
 import { LibraryHostCard } from "../LibraryHostCard";
-import type {
-  ParamConfigSide,
-  ParamModeDiff,
-  WiringKind,
-} from "~/lib/workflow/workflow-param-diff";
+
+/** 某模式下、某个对外参数（slot = 条目 id）的连线变更。 */
+export type WiringSlotChange = {
+  after: string | null;
+  before: string | null;
+  kind: WiringKind;
+};
 
 type Props = {
-  /** 混合态的差异；self / target 单侧态传 null（不叠标注）。 */
-  diff: ParamModeDiff | null;
+  io: WorkflowIOMap | null | undefined;
   /** 生效模式。 */
   mode: string | null;
-  /** 当前行（原版）侧配置。 */
-  self: ParamConfigSide;
-  /** 对比目标侧配置（混合态叠新落点线、修改版整幅渲染都读它）。 */
-  target: ParamConfigSide;
+  /** 原版（self）侧 paramMap。 */
+  paramMap: unknown;
   /** 画布显示状态。 */
   view: "mixed" | "self" | "target";
-  workflowId: string;
+  /** 当前模式下的连线变更表（slot → 变更），来自 metaDiff.wiring 过滤 namespace=source。 */
+  wiringBySlot: ReadonlyMap<string, WiringSlotChange>;
   workflowName: string;
 };
 
@@ -76,114 +76,120 @@ const HostInputRows = ({ io }: { io: WorkflowIOMap | null | undefined }) => {
   );
 };
 
-/** 收窄 paramMap（库列是 JSON / unknown，只有对象形态才交给派生）。 */
 function asParamMap(value: unknown): Record<string, unknown> | null {
   return isPlainRecord(value) ? value : null;
 }
 
 export const WorkflowParamDiffCanvas = ({
-  target,
-  view,
-  self,
-  diff,
+  wiringBySlot,
+  io,
+  paramMap,
   mode,
+  view,
   workflowName,
 }: Props) => {
-  const side = view === "target" ? target : self;
+  const { widgetInputs } = useMemo(() => splitWorkflowIO(io), [io]);
+  const groupedKeys = useMemo(() => inferGroups(widgetInputs).groupedKeys, [widgetInputs]);
+  const paramMapRecord = useMemo(() => asParamMap(paramMap), [paramMap]);
 
-  /* 混合态宿主卡片要能落「目标新落点」那一行，所以宿主行取 self ∪ target 的输入端口并集；
-   * 单侧态只渲染那一侧的端口。 */
+  /* 混合 / 修改态宿主卡片要能落「新落点」那一行，宿主行取 self ∪ 变更后落点 ioKey 并集。 */
   const hostIo = useMemo<WorkflowIOMap | null>(() => {
-    if (view !== "mixed") {
-      return side.io ?? null;
-    }
-    const merged: WorkflowIOMap = { ...self.io };
-    for (const [ioKey, entry] of Object.entries(target.io ?? {})) {
-      if (entry.direction === "input" && !merged[ioKey]) {
-        merged[ioKey] = entry;
+    const base: WorkflowIOMap = { ...io };
+    if (view !== "self") {
+      for (const change of wiringBySlot.values()) {
+        const key = view === "target" ? change.after : change.after;
+        if (typeof key === "string" && key !== "" && base[key] === undefined) {
+          const src = io?.[key];
+          if (src) {
+            base[key] = src;
+          }
+        }
       }
     }
-    return merged;
-  }, [view, side.io, self.io, target.io]);
+    return base;
+  }, [io, view, wiringBySlot]);
 
-  const { inputs, outputs, widgetInputs } = useMemo(() => splitWorkflowIO(hostIo), [hostIo]);
-  const groupedKeys = useMemo(() => inferGroups(widgetInputs).groupedKeys, [widgetInputs]);
-
-  const diffBadgeById = useMemo<Record<string, WiringKind> | undefined>(() => {
-    if (diff === null) {
-      return undefined;
-    }
-    const map: Record<string, WiringKind> = {};
-    for (const item of diff.wiring) {
-      map[item.entryId] = item.kind;
-    }
-    return map;
-  }, [diff]);
+  const hostRows = useMemo(() => splitWorkflowIO(hostIo), [hostIo]);
 
   const paramCards = useMemo(() => {
-    const base = deriveLibraryParamCards({
-      groupedKeys,
-      io: side.io,
-      mode,
-      paramMap: asParamMap(side.paramMap),
-    });
-    if (diffBadgeById === undefined) {
+    const base = deriveLibraryParamCards({ groupedKeys, io, mode, paramMap: paramMapRecord });
+    if (view === "self") {
       return base;
     }
-    /* self 侧连线按差异染色。 */
+    /* 差异档表：self 有线的口按变更染色；target 侧「新增」的口（self 无线）补一张卡的徽标。 */
+    const diffBadgeById: Record<string, WiringKind> = {};
+    for (const entry of base.entries) {
+      const change = wiringBySlot.get(entry.id);
+      if (change !== undefined) {
+        diffBadgeById[entry.id] = change.kind;
+      } else if (base.resolved[entry.id] !== undefined && base.resolved[entry.id] !== null) {
+        diffBadgeById[entry.id] = "same";
+      }
+    }
+    /* self 侧连线（染色）。 */
     const selfWires: Array<ParamCardWire> = base.wires.map((wire) => ({
       ...wire,
       variant: "self",
       diffKind: diffBadgeById[wire.entryId],
     }));
-    /* 混合态：改动 / 新增的口，叠一条目标侧新落点的虚线（仅当那一行在宿主里画得出来）。 */
-    const overlay: Array<ParamCardWire> = [];
-    if (view === "mixed") {
-      const targetCards = deriveLibraryParamCards({
-        groupedKeys,
-        io: target.io,
-        mode,
-        paramMap: asParamMap(target.paramMap),
-      });
-      const targetWireByKey = new Map<string, ParamCardWire>();
-      for (const wire of targetCards.wires) {
-        targetWireByKey.set(`${wire.entryId}|${wire.handleId}`, wire);
-      }
+    /* 修改态：用变更表把落点换成目标侧的 after（删 / 断 → 不画）。 */
+    if (view === "target") {
+      const wires: Array<ParamCardWire> = [];
       for (const wire of base.wires) {
-        const kind = diffBadgeById[wire.entryId];
-        if (kind !== "changed" && kind !== "added") {
+        const change = wiringBySlot.get(wire.entryId);
+        const landing = change === undefined ? wire.targetIoKey : change.after;
+        if (landing === null || landing === "") {
           continue;
         }
-        const twin = targetWireByKey.get(`${wire.entryId}|${wire.handleId}`);
-        if (twin === undefined || hostIo?.[twin.targetIoKey] === undefined) {
-          continue;
+        wires.push({ ...wire, targetIoKey: landing, variant: "self", diffKind: undefined });
+      }
+      /* 目标新增、self 没画的口：补一条线。 */
+      for (const [slot, change] of wiringBySlot) {
+        if (change.kind === "added" && change.after !== null && change.after !== "") {
+          wires.push({
+            entryId: slot,
+            handleId: slot,
+            targetIoKey: change.after,
+            grouped: false,
+            variant: "self",
+          });
         }
-        overlay.push({ ...twin, variant: "target", dashed: true, diffKind: "added" });
+      }
+      return { ...base, diffBadgeById, wires };
+    }
+    /* 混合态：self 线 + 改动 / 新增的口叠一条绿色虚线指向新落点。 */
+    const overlay: Array<ParamCardWire> = [];
+    for (const [slot, change] of wiringBySlot) {
+      if (
+        (change.kind === "changed" || change.kind === "added") &&
+        change.after !== null &&
+        change.after !== "" &&
+        hostIo?.[change.after] !== undefined
+      ) {
+        overlay.push({
+          entryId: slot,
+          handleId: slot,
+          targetIoKey: change.after,
+          grouped: false,
+          variant: "target",
+          dashed: true,
+          diffKind: "added",
+        });
       }
     }
     return { ...base, diffBadgeById, wires: [...selfWires, ...overlay] };
-  }, [
-    groupedKeys,
-    side.io,
-    side.paramMap,
-    mode,
-    diffBadgeById,
-    view,
-    target.io,
-    target.paramMap,
-    hostIo,
-  ]);
+  }, [groupedKeys, io, mode, paramMapRecord, view, wiringBySlot, hostIo]);
 
   const outputCards = useMemo(
-    () => deriveLibraryOutputCards({ io: side.io, mode, paramMap: asParamMap(side.paramMap) }),
-    [side.io, side.paramMap, mode],
+    () => deriveLibraryOutputCards({ io, mode, paramMap: paramMapRecord }),
+    [io, mode, paramMapRecord],
   );
 
   const host = (
     <LibraryHostCard
       form={<HostInputRows io={hostIo} />}
-      inputs={inputs}
-      outputs={outputs}
+      inputs={hostRows.inputs}
+      outputs={hostRows.outputs}
       workflowName={workflowName}
     />
   );

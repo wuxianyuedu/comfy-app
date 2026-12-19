@@ -88,6 +88,7 @@ export const MAX_LINE_CHARS = 4000;
 export function clampLongLines(text) {
   const suffix = `…（本行已截到 ${String(MAX_LINE_CHARS)} 字符）`;
   return (
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     String(text ?? "")
       .split("\n")
       /* 截完含标记也恰好不超过阈值 ⇒ 第二次调用是幂等的（渲染层与窗口层各过一次）。 */
@@ -271,6 +272,7 @@ export function renderLogReadout(
             "逐 job 的下载端点（需 `actions: read`）：",
             "",
             ...failed.map((j) =>
+              // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
               j.id === undefined || j.id === null
                 ? `- 「${String(j.name ?? "(未命名 job)")}」没有 job id ⇒ 给不出端点`
                 : `- \`${jobLogUrl(ghRepo, String(j.id))}\``,

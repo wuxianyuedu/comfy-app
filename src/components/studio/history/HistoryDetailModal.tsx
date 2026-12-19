@@ -3,8 +3,7 @@ import { Folder, X } from "lucide-react";
 
 import { Hint } from "~/components/ui/hint";
 import { ViewableImage } from "~/components/ui/image-viewer";
-import { ViewableVideo } from "~/components/ui/video-viewer";
-import { isVideo } from "~/lib/media/media";
+import { HistoryProductsSection } from "./HistoryProductsSection";
 import { mediaPreviewUrl } from "~/lib/media/media-url";
 import { readSpriteSheetParams } from "~/lib/media/sprite-sheet-params";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -38,7 +37,6 @@ import { Dialog, DialogContent } from "~/components/ui/dialog";
 import { Disclosure } from "~/components/ui/disclosure";
 import { KeyValueRows } from "~/components/ui/key-value-rows";
 import { OVERLAY_MAX_HEIGHT } from "~/components/ui/overlay-max-height";
-import { SpriteSequenceView } from "~/components/studio/effects/SpriteSheetPreview";
 
 type HistoryDetailModalProps = {
   detail: TaskDetail | null;
@@ -214,7 +212,6 @@ function DetailHeader({
     </div>
   );
 }
-
 export function HistoryDetailModal({
   detailId,
   detail,
@@ -292,7 +289,9 @@ export function HistoryDetailModal({
   return (
     <Dialog
       onOpenChange={(next) => {
-        if (!next) onClose();
+        if (!next) {
+          onClose();
+        }
       }}
       open
     >
@@ -326,54 +325,11 @@ export function HistoryDetailModal({
               </div>
             ) : current ? (
               <div className="flex flex-col gap-5">
-                {current.images.length > 0 ? (
-                  <>
-                    <div className="flex items-center gap-2">
-                      <p className="text-ink-muted text-xs font-semibold">产物</p>
-                      <span className="text-ink-fainter text-2xs ml-auto">
-                        {`${String(current.images.length)} 张`}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                      {current.images.map((img, index) => (
-                        <div
-                          className="group border-border-subtle relative overflow-hidden rounded-xl border"
-                          key={img.localPath}
-                        >
-                          {/* 任务详情里的每一张产物都可以点开查看（图片走
- 缩放 / 拖拽平移；视频走原生控件的播放器）—— 缩略图是方形的
- `object-cover`，看不到完整画面，此前视频也没有任何放大入口。 */}
-                          {isVideo(img.localPath) ? (
-                            <ViewableVideo
-                              alt="任务产物"
-                              className="h-44 w-full object-cover"
-                              label={`任务产物 ${index + 1}`}
-                              src={img.localPath}
-                            />
-                          ) : sprite === null ? (
-                            <ViewableImage
-                              alt="任务产物"
-                              className="h-44 w-full object-cover"
-                              label={`任务产物 ${index + 1}`}
-                              src={img.localPath}
-                            />
-                          ) : (
-                            <SpriteSequenceView sprite={sprite} src={img.localPath} />
-                          )}
-                          <a
-                            className="bg-surface-2 text-ink hover:bg-surface-2 text-2xs focus-visible:ring-primary/60 absolute top-2 right-2 inline-flex min-h-6 min-w-6 items-center justify-center rounded px-2 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:outline-none [@media(hover:none)]:opacity-100"
-                            download
-                            href={img.localPath}
-                          >
-                            {isVideo(img.localPath) ? "下载视频" : "下载"}
-                          </a>
-                        </div>
-                      ))}
-                    </div>
-                  </>
-                ) : (
-                  <p className="text-ink-muted text-sm">该任务没有生成图像。</p>
-                )}
+                <HistoryProductsSection
+                  images={current.images}
+                  referenceImages={referenceImages}
+                  sprite={sprite}
+                />
 
                 {/* 参考图（ISSUE #4855）：与「产物」同款网格，可点开看大图；文件名经
                     mediaPreviewUrl 走 /api/images 代理回读（type=input，与上传回显同一通道）。 */}
@@ -413,6 +369,7 @@ export function HistoryDetailModal({
  种子这类也一样 —— 单独再摆一份只会与参数表重复，而那份卡片
  还会把种子从参数表里过滤掉（用户实测：「参数乱糟糟的」）。 */}
 
+                {/* oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据 */}
                 {current.error !== undefined && current.error !== null && current.error !== "" && (
                   <div className="bg-destructive/10 text-destructive rounded-lg p-2.5 text-xs">
                     错误：{current.error}
@@ -434,7 +391,15 @@ export function HistoryDetailModal({
                           row.value === undefined ? (
                             <span className="text-ink-fainter">未提供</span>
                           ) : (
-                            <span className="inline-flex flex-col items-start gap-1">
+                            /* 「默认值」角标与值同行、放行首：堆在值下方时行高被
+                                  相邻长值撑开会吊在半空，读起来像别的单元格的注脚。 */
+
+                            <span className="flex items-start gap-1">
+                              {row.source === "default" ? (
+                                <span className="bg-subtle text-ink-fainter text-2xs shrink-0 rounded px-1.5 py-0.5">
+                                  默认值
+                                </span>
+                              ) : null}
                               {isPromptParamRow(row.id) ? (
                                 /* 提示词定高滚动（ISSUE #4665）：长提示词不再把弹窗拉长。 */
                                 <PromptValueCell text={kvValueText(row.value)} />
@@ -444,13 +409,6 @@ export function HistoryDetailModal({
                               ) : (
                                 kvValueText(row.value)
                               )}
-                              {/* 本次没传、取的是工作流图内默认值的口（ISSUE #5041）：
-                                  标注来路，免得被误读成「本次传了这个值」。 */}
-                              {row.source === "default" ? (
-                                <span className="bg-subtle text-ink-fainter text-2xs rounded px-1.5 py-0.5">
-                                  默认值
-                                </span>
-                              ) : null}
                             </span>
                           ),
                         title: row.label,
@@ -480,9 +438,14 @@ export function HistoryDetailModal({
                             row.value === undefined ? (
                               <span className="text-ink-fainter">未提供</span>
                             ) : (
-                              <span className="inline-flex flex-col items-start gap-1">
+                              <span className="flex items-start gap-1">
+                                {row.source === "default" ? (
+                                  <span className="bg-subtle text-ink-fainter text-2xs shrink-0 rounded px-1.5 py-0.5">
+                                    默认值
+                                  </span>
+                                ) : null}
                                 {/* 提示词同样定高滚动（ISSUE #4665）：按 IO 作者
-                                    标签也能识别（`replace` 的标签是 `prompt`）。 */}
+                                   标签也能识别（`replace` 的标签是 `prompt`）。 */}
                                 {isPromptParamRow(row.id, row.name, row.label) ? (
                                   <PromptValueCell text={kvValueText(row.value)} />
                                 ) : isImageFilenameValue(row.value) ? (
@@ -491,13 +454,6 @@ export function HistoryDetailModal({
                                 ) : (
                                   kvValueText(row.value)
                                 )}
-                                {/* 没有提交值时这一行是工作流 IO 的默认值，标注出来
-                                    免得被误读成「本次传了这个值」。 */}
-                                {row.source === "default" ? (
-                                  <span className="bg-subtle text-ink-fainter text-2xs rounded px-1.5 py-0.5">
-                                    默认值
-                                  </span>
-                                ) : null}
                               </span>
                             ),
                           /* 悬停补上原始 pin 名：排查问题 / 对 ComfyUI 报错时
@@ -511,7 +467,6 @@ export function HistoryDetailModal({
                         valueClassName="text-ink px-4 py-3.5 text-xs"
                       />
                     )}
-
                     {topLevelEntries.length > 0 && (
                       <Disclosure
                         className="border-border bg-canvas-deep text-ink-muted hover:text-ink-strong h-11 rounded-xl border px-4 text-xs font-medium"

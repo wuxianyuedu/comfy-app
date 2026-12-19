@@ -168,6 +168,7 @@ export function collectCommits(cwd, range) {
  */
 export function runSteps(steps, opts = {}) {
   /** @type {{cwd?: string, runner?: (argv: string[], cwd: string) => {status: number | null, stdout?: string, stderr?: string, error?: unknown}}} */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const o = opts ?? {};
   const cwd = o.cwd ?? process.cwd();
   /** @type {(argv: string[], dir: string) => {status: number | null, stdout?: string, stderr?: string, error?: unknown}} */
@@ -191,7 +192,9 @@ export function runSteps(steps, opts = {}) {
     const s0 = performance.now();
     const r = runner(step.argv, cwd);
     const ms = performance.now() - s0;
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     const code = r?.status ?? -1;
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     const out = `${r?.stdout ?? ""}\n${r?.stderr ?? ""}`.trimEnd();
     const lines = out.split("\n").filter(Boolean);
     results.push({

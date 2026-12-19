@@ -60,7 +60,36 @@ describe("workflowModeDefaults（ISSUE #4633）", () => {
     expect(out["aspect-ratio"]).toBe("16:9");
     expect(out.megapixels).toBe("2");
     expect(out.multiple).toBe("64");
+    expect(out["seed-mode"]).toBe("fixed");
     expect(out.seed).toBe("123");
+  });
+
+  it("工作流原生 defaultSeedMode 也播种到表单 seed-mode", () => {
+    const io = {
+      ...IO,
+      "7::widget::seed": widget("7", "seed", {
+        type: "INT",
+        defaultValue: 456,
+        defaultSeedMode: "increment",
+      }),
+    };
+    const out = workflowModeDefaults({ io, mode: "T2I", paramMap: PARAM_MAP });
+    expect(out["seed-mode"]).toBe("increment");
+    expect(out.seed).toBe("456");
+  });
+
+  it("模式覆盖的 seedMode 压过工作流原生默认行为", () => {
+    const io = {
+      ...IO,
+      "7::widget::seed": widget("7", "seed", {
+        type: "INT",
+        defaultValue: 123,
+        defaultSeedMode: "fixed",
+        modeOverrides: { T2I: { seedMode: "decrement" } },
+      }),
+    };
+    const out = workflowModeDefaults({ io, mode: "T2I", paramMap: PARAM_MAP });
+    expect(out["seed-mode"]).toBe("decrement");
   });
 
   it("模式覆盖层的默认值压过图内默认值", () => {
@@ -92,6 +121,7 @@ describe("workflowModeDefaults（ISSUE #4633）", () => {
       }),
     };
     const out = workflowModeDefaults({ io, mode: "T2I", paramMap: PARAM_MAP });
+    expect(out["seed-mode"]).toBe("random");
     expect(out.seed).toBeUndefined();
   });
 

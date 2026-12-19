@@ -110,6 +110,7 @@ export const SHAPE_NOTES = {
  * @returns {{shape: keyof typeof SHAPE_NOTES, evidence: string}} `evidence` 是命中的那句原话片段
  */
 export function classifyMirrorText(text, stageStatus = "") {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const t = String(text ?? "");
   /** 命中形状的那一句原话片段（截到 160 字 —— 证据行不许变成日志转储）。 */
   const line = (/** @type {RegExp} */ re) => {
@@ -125,8 +126,14 @@ export function classifyMirrorText(text, stageStatus = "") {
   if (t.includes("派发被拒")) {
     return { shape: "dispatch-rejected", evidence: line(/派发被拒[^\n]*/) };
   }
-  if (t.includes("推送失败")) {
-    return { shape: "push-failed", evidence: line(/(?:推送失败[^\n]*|fatal:[^\n]*)/) };
+  /* 推送失败那两句原话（`ci-github-mirror-push.mjs` 的推送分支）：现行写的是
+   * 「推送本身没通」，历史读数里还会有「推送失败」那一形 —— 两种都要认，认不出就会被
+   * 记成 `unreadable`，把「推那一跳红了」念成「正文取不到」。 */
+  if (t.includes("推送本身没通") || t.includes("推送失败")) {
+    return {
+      shape: "push-failed",
+      evidence: line(/(?:推送本身没通[^\n]*|推送失败[^\n]*|fatal:[^\n]*)/),
+    };
   }
   if (t.includes("推送前这一读没通")) {
     /* 探针那一跳已经由 `explainRemoteProbeFailure()` 分成三类，这里照它写出的话术接住。 */
@@ -237,6 +244,7 @@ export const EGRESS_SIGNAL_NOTES = {
  * @returns {{signal:string, egress:number, present:number, seen:number, shouldFile:boolean, note:string}}
  */
 export function egressWindowSignal({ code, stats }) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
   const egress = stats.shapeCounts.egress ?? 0;
   const base = { egress, present: stats.present, seen: stats.seen };
   /* `EGRESS_SIGNAL` 按 Record<string,string> 标窄，而仓内开了 noUncheckedIndexedAccess：
@@ -290,8 +298,10 @@ export function judgeMirrorAttendance({ builds, readings, windowHours, now }) {
     shapeCounts[r.shape] = (shapeCounts[r.shape] ?? 0) + 1;
   }
   const seen = (Array.isArray(readings) ? readings : []).filter((r) => r.shape !== "no-cell");
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
   const presentCount = shapeCounts.present ?? 0;
   const stats = {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
     egress: shapeCounts.egress ?? 0,
     shapeCounts,
     windowBuilds: inWindow.length,

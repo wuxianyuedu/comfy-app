@@ -1036,9 +1036,29 @@ textarea::-webkit-scrollbar {
     background: var(--color-subtle);
     color: var(--color-ink);
   }
-  /* 详情面板页签的选中指示条：品牌双色渐变（primary → accent）。
+  /* line 变体页签条的**几何出口**（四处共用：工作流库详情 / 素材库作用域 / 历史面板
+     作用域 / 素材面板作用域）。这些视图都写了 `h-auto`，但它排在基元组变体
+     `group-data-horizontal/tabs:h-8` 之前 —— 同特异性由排序定胜负，`h-auto` 是死类，
+     条被钉死 32px；而带 `pb-2.5` 的触发器实测约 34px 撑破条外，指示条再按基元的
+     `after:bottom-[-5px]` 画，落点到条外 2~4px，叠在下方滚动区顶部 —— 内容一滚就从
+     彩色下划线下面穿过（重叠）。本层在 utilities 之后声明，一条同时压过两者：
+     页签条随触发器长高，回到作者本意。 */
+  .line-tab-list {
+    height: auto;
+  }
+  /* 指示条贴住页签条外缘，按用法分两档：带 `border-b` 的外缘 = `p-0.75`(3px) +
+     border(1px) = 4px，2px 的指示条正好压在 border 线上；不带 border 的外缘就是
+     3px padding。基元的 -5px 对哪一档都会溢出一截，故几何一律由这里给。 */
+  .line-tab-trigger-on-rule::after {
+    bottom: -4px;
+  }
+  .line-tab-trigger-flush::after {
+    bottom: -3px;
+  }
+  /* 详情面板页签的选中指示条颜色：品牌双色渐变（primary → accent）。
      此前由 `TabButton` 用 `from-violet-500 to-fuchsia-500` 写在视图里 ——
-     换成 `ui/tabs` 基元后，指示条的颜色只有一个出口，走 token 现取。 */
+     换成 `ui/tabs` 基元后，指示条的颜色只有一个出口，走 token 现取。
+     几何不在这里（见上面 `.line-tab-*` 共用出口）—— 只有详情用渐变，另三处用基元色。 */
   .detail-tab-trigger::after {
     background: linear-gradient(to right, var(--color-primary), var(--color-accent));
   }
@@ -1631,10 +1651,9 @@ textarea::-webkit-scrollbar {
       位移量为 0，与 WCAG 2.3.3 关心的大面积/视差运动不是一回事。全局关掉会让
       悬停态变得突兀（无过渡直接换色），代价大于收益。
 
-   `!important` 是必需的，且**不是风格问题**：① 里 `progress-bar` 的不确定条与
-   ② 之外的 `AgentOverlay` 运行点都是**内联 `style={{ animation: … }}`** ——
-   行内样式优先级高于任何层外的规则，不加 `!important` 这两处会静默不降级
-   （表现是「系统开了减弱动态，这两块还在转」，而没有任何东西会报）。
+   `!important` 是必需的，且**不是风格问题**：① 里 `progress-bar` 的不确定条是
+   **内联 `style={{ animation: … }}`** —— 行内样式优先级高于任何层外的规则，
+   不加 `!important` 它会在系统开了减弱动态时照转，而没有任何东西会报。
    选择器一律挂 `data-slot`，不按 class 字面量匹配（Tailwind 的任意值类名会转义、
    改名即失效）。 */
 @media (prefers-reduced-motion: reduce) {
@@ -1643,8 +1662,7 @@ textarea::-webkit-scrollbar {
   .animate-pulse,
   .wf-wave,
   .value-tick,
-  [data-slot="progress-bar-indeterminate"],
-  [data-slot="agent-tool-status-dot"] {
+  [data-slot="progress-bar-indeterminate"] {
     animation: none !important;
   }
 

@@ -232,8 +232,8 @@
  *      全库 **4 处**各写一份「内容一变就把 `scrollTop` 设成 `scrollHeight`」，
  *      而**判据各不相同**：`RuntimeLogBox` 有「贴底 32px 内仍算跟随」并给出
  *      「恢复自动滚动」按钮；`GlobalStepLogPanel` / `WorkflowRunLogModal` 只有
- *      一个 `autoscroll` 布尔、**用户上滚会被按回底部**；`AgentOverlay` 连开关
- *      都没有（永远强行贴底 —— 读不到上一句 AI 回复）。
+ *      一个 `autoscroll` 布尔、**用户上滚会被按回底部**（早先第三处是
+ *      已退役的内置对话浮层，连开关都没有）。
  *
  *      ⚠️ 判据取 `scrollTop = …scrollHeight` 这个**赋值形态**（两侧都要，
  *      所以「只读 `scrollHeight` 做量测」的虚拟化面板不会误伤）。单看
@@ -429,6 +429,44 @@ function walk(dir, out = []) {
 
 const isTest = (r) => /\.test\.[cm]?[jt]sx?$/.test(r) || r.includes("/__tests__/");
 
+/** 扫一份视图文件、按规则计数写进 files（ui/ 与 hooks/ 的豁免只对「数视图实现」的判据成立）。 */
+function collectFileRules(rel, text, files) {
+  const inUi = rel.startsWith("src/components/ui/");
+  const inHooks = /\/hooks\//.test(rel);
+  const inLib = /^src\/(?:lib|server)\//.test(rel);
+  for (const [id, rule] of Object.entries(RULES)) {
+    if (isExemptFile(id, rel)) {
+      continue;
+    }
+    /* P67 引入的对偶判据：这条账问的就是 ui/ 层自己有没有绕开 shadcn
+     * 基元（Badge / Progress / Slider / Empty / Field），视图层里同样的
+     * 命名形态是消费基元的业务包装、不该被算进来。见 UI_ONLY_RULES 上方
+     * 的注释。**分支必须短路在下面三条之前**：否则 ui/ 会先被
+     * `inUi && !UI_ALSO_SCANNED.has(id)` 早一步 continue 掉、UI_ONLY
+     * 反而永远扫不到自己该扫的那一层。 */
+    if (UI_ONLY_RULES.has(id)) {
+      if (!inUi) {
+        continue;
+      }
+    } else {
+      if (inUi && !UI_ALSO_SCANNED.has(id)) {
+        continue;
+      }
+      if (inHooks && !HOOKS_ALSO_SCANNED.has(id)) {
+        continue;
+      }
+      if (inLib && !LIB_SCANNED_RULES.has(id)) {
+        continue;
+      }
+    }
+    const n = rule.count(text);
+    if (n > 0) {
+      files[rel] ??= {};
+      files[rel][id] = n;
+    }
+  }
+}
+
 /** 收集当前各文件的违规计数：rel -> { P1?, P2?, P3?, P4? }。
  *  硬闸判据（HARD_GATE_RULES）一并收进来，由 main 分开判定：棘轮只看前者，
  *  后者必须恒为 0。 */
@@ -447,41 +485,8 @@ function collect() {
        *     `ui/` 与 `hooks/` 里出现不是「自己实现一份」；
        *   · 反过来，P40「复制之后给什么反馈」在 `ui/json-viewer` 也有消费点，
        *     整体跳过会让出口的消费点无从校验 —— 所以本批三条不走 `ui/` 豁免。 */
-      const inUi = rel.startsWith("src/components/ui/");
-      const inHooks = /\/hooks\//.test(rel);
-      const inLib = /^src\/(?:lib|server)\//.test(rel);
       const text = fs.readFileSync(path.join(ROOT, rel), "utf8");
-      for (const [id, rule] of Object.entries(RULES)) {
-        if (isExemptFile(id, rel)) {
-          continue;
-        }
-        /* P67 引入的对偶判据：这条账问的就是 ui/ 层自己有没有绕开 shadcn
-         * 基元（Badge / Progress / Slider / Empty / Field），视图层里同样的
-         * 命名形态是消费基元的业务包装、不该被算进来。见 UI_ONLY_RULES 上方
-         * 的注释。**分支必须短路在下面三条之前**：否则 ui/ 会先被
-         * `inUi && !UI_ALSO_SCANNED.has(id)` 早一步 continue 掉、UI_ONLY
-         * 反而永远扫不到自己该扫的那一层。 */
-        if (UI_ONLY_RULES.has(id)) {
-          if (!inUi) {
-            continue;
-          }
-        } else {
-          if (inUi && !UI_ALSO_SCANNED.has(id)) {
-            continue;
-          }
-          if (inHooks && !HOOKS_ALSO_SCANNED.has(id)) {
-            continue;
-          }
-          if (inLib && !LIB_SCANNED_RULES.has(id)) {
-            continue;
-          }
-        }
-        const n = rule.count(text);
-        if (n > 0) {
-          files[rel] ??= {};
-          files[rel][id] = n;
-        }
-      }
+      collectFileRules(rel, text, files);
     }
   }
   return files;

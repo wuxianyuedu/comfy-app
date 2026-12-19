@@ -8,16 +8,13 @@ import { randomUUID } from "node:crypto";
 import { COMFYUI_DEFAULT_PORT, comfyUiBaseUrl, LOOPBACK_HOST } from "~/lib/endpoints";
 import { probeBaseOnce } from "~/lib/comfyui/probe";
 import { safeFileNameSegment } from "~/lib/safe-name";
-import { base64PayloadOf, isInlineMedia } from "~/lib/media/data-url";
 import { sleep } from "~/lib/with-timeout";
 /* 本文件被 MCP/stdio 通道在纯 Node 宿主加载：出网判据走不带 server-only 的核心。 */
 import { safeFetch } from "~/lib/network/outbound-url-core";
-import { cancelBodyReader } from "~/lib/network/cancel-body-reader";
-import { promises as fs, readFileSync, statSync } from "node:fs";
+import { promises as fs } from "node:fs";
 import path from "node:path";
 
-import { asRecord, isPlainRecord } from "~/lib/is-record";
-import { AsyncMutex } from "~/lib/async-mutex";
+import { asRecord } from "~/lib/is-record";
 import { loadSizePresetTable } from "~/lib/media/size-preset-fs.server";
 import {
   DEFAULT_SIZE_SPEC,
@@ -26,138 +23,25 @@ import {
   type SizeSpec,
 } from "~/lib/media/size-presets";
 
-const OUTPUT_DIR = path.join(process.cwd(), "data", "workshop-outputs");
-const SETTINGS_FILE = path.join(process.cwd(), "data", "workshop-comfy-settings.json");
+/* #6444 拆件：设置层住 `-settings`、媒体层住 `-media`；本文件留网络层与工作流/运行层，
+ * 并按原路径转出设置层与媒体层的公开符号（`~/server/workshop/comfyui` 导入面零改动）。 */
+import { isComfyNodeOutput, isComfyPromptResult, loadSettings } from "./comfyui-settings";
+import type { ComfyPromptResult } from "./comfyui-settings";
+import { fetchToBuffer, outputDirForSession } from "./comfyui-media";
 
-export type ComfySettings = {
-  checkpoint?: string;
-  imageWorkflow?: unknown;
-  /** 口型同步工作流（ISSUE #6264/#6262）：镜头有对白音轨时优先用它，含 {{audio}} 占位；
-   *  没配则回落 videoWorkflow 常规图生视频。 */
-  lipSyncWorkflow?: unknown;
-  videoWorkflow?: unknown;
-};
-
-// settings 文件是外来 JSON：非对象、或 checkpoint 不是字符串时按「空配置」回落
-// （与 IO 失败的 catch 同口径）；imageWorkflow/videoWorkflow 是任意值，原样留着。
-function isComfySettings(v: unknown): v is ComfySettings {
-  return isPlainRecord(v) && (v.checkpoint === undefined || typeof v.checkpoint === "string");
-}
-
-// /api/prompt 响应是外来 JSON：只认「对象且 error/prompt_id 是字符串或缺失」，
-// 其余按空结果回落（透传原对象，保留额外键供错误文案 stringify）。
-function isComfyPromptResult(v: unknown): v is ComfyPromptResult {
-  return (
-    isPlainRecord(v) &&
-    (v.error === undefined || typeof v.error === "string") &&
-    (v.prompt_id === undefined || typeof v.prompt_id === "string")
-  );
-}
-
-// history 的单个 node 输出只判「是对象」这层（写入端=ComfyUI，images/gifs 元素
-// 形状读侧判），非对象按「没有输出」处理。
-function isComfyNodeOutput(v: unknown): v is {
-  gifs?: Array<{ filename: string; subfolder: string; type: string }>;
-  images?: Array<{ filename: string; subfolder: string; type: string }>;
-} {
-  return isPlainRecord(v);
-}
+export { isComfyNodeOutput, isComfyPromptResult, loadSettings };
+export { createSettingsFileMemo, lipSyncWorkflowTemplate } from "./comfyui-settings";
+export type { ComfyPromptResult };
+export type { ComfySettings, SettingsFileIo } from "./comfyui-settings";
+export { fetchToBuffer, outputDirForSession };
+export {
+  MAX_REMOTE_MEDIA_BYTES,
+  readResponseBufferCapped,
+  saveComfySettings,
+} from "./comfyui-media";
 
 let resolvedBase: string | null = null;
 
-/** settings 文件的 size+mtimeMs 指纹；文件不存在 ⇒ `null`（与缓存键比对，也是合法状态）。 */
-function settingsFileFingerprint(file: string): string | null {
-  try {
-    const st = statSync(file);
-    return `${st.size}:${st.mtimeMs}`;
-  } catch {
-    return null;
-  }
-}
-
-/** settings 文件 IO 的注入面（真实形状；用例换临时目录）。 */
-export type SettingsFileIo = {
-  fingerprint(file: string): string | null;
-  read(file: string): string;
-  write(file: string, content: string): Promise<void>;
-};
-
-const realSettingsFileIo: SettingsFileIo = {
-  read: (file) => readFileSync(file, "utf8"),
-  fingerprint: settingsFileFingerprint,
-  /* 原子写（ISSUE #3859）：tmp + rename，读侧（250ms 级的界面读取 / MCP）不会
-   * 撞到半截 JSON。 */
-  write: async (file, content) => {
-    await fs.mkdir(path.dirname(file), { recursive: true });
-    const tmp = `${file}.${process.pid}.tmp`;
-    await fs.writeFile(tmp, content, "utf8");
-    await fs.rename(tmp, file);
-  },
-};
-
-/** settings 文件的指纹 memo（ISSUE #2194）：用户会被本模块话术指着手改这个文件，而显式 `reset` 需要
- * 「执行者」—— 一个 watcher 或没人按的按钮；size+mtime 指纹让**改这个动作本身**成为执行者，改完的下一次
- * 读取必然 miss。形状与 custom-nodes manifest 摘要（audit E6）/ lockfile 漂移（L11）同族，一次 statSync。
- * 导出仅为用例（注入 io 不碰真盘）；模块自己用 `settingsMemo`。 */
-export function createSettingsFileMemo(file: string, io: SettingsFileIo = realSettingsFileIo) {
-  let cache: ComfySettings | null = null;
-  let fingerprint: string | null = null;
-  /* 保存串行化（ISSUE #3859）：两个并发 save 各自从旧快照合并、整份覆盖，
-   * 先写者的 patch 被后写者顶掉。进程内互斥串行化（写入方都在本进程）。 */
-  const saveMutex = new AsyncMutex();
-  return {
-    load(): ComfySettings {
-      const fp = io.fingerprint(file);
-      if (cache && fp === fingerprint) {
-        return cache;
-      }
-      let parsed: ComfySettings;
-      try {
-        const raw: unknown = JSON.parse(io.read(file));
-        parsed = isComfySettings(raw) ? raw : {};
-      } catch {
-        parsed = {};
-      }
-      cache = parsed;
-      fingerprint = fp;
-      return parsed;
-    },
-    async save(patch: Partial<ComfySettings>): Promise<ComfySettings> {
-      return saveMutex.run(async () => {
-        const next = { ...this.load(), ...patch };
-        await io.write(file, JSON.stringify(next, null, 2)).then(() => {
-          cache = next;
-          fingerprint = io.fingerprint(file);
-        });
-        return next;
-      });
-    },
-  };
-}
-
-/** 模块自己用的那份（真实落点）。 */
-const settingsMemo = createSettingsFileMemo(SETTINGS_FILE);
-
-function loadSettings(): ComfySettings {
-  return settingsMemo.load();
-}
-
-/** 口型工作流模板（ISSUE #6262）：没配回 `null`。工坊⑤与自主 run 的逐镜路由共用这一份。 */
-export function lipSyncWorkflowTemplate(): unknown {
-  return loadSettings().lipSyncWorkflow ?? null;
-}
-
-/** 丢掉缓存的 ComfyUI base，让下一次 `resolveComfyBase()` 重新探测。与 `~/lib/comfyui/client.ts` 的
- * `resetComfyBase()` 同语义（两处缓存此前只有那侧有出口，ISSUE #2194）：ComfyUI 重启后可能落在另一个
- * 端口（配置端口被占用时自行 +1），不清就钉死在死端口上整个进程周期。执行者是本模块的
- * `guardNetworkFailure` —— 没有执行者的失效出口只是没人按的按钮。 */
-export function resetWorkshopComfyBase(): void {
-  resolvedBase = null;
-}
-
-/** fetch 抛出的网络层错误（连接被拒 / 主机不可达 / DNS）在这一侧全是 `TypeError`；
- *  HTTP 状态失败走 `res.ok` 分支、不是异常 —— 由此把「连不上」（该复位）与
- *  「连上了但实例报错」（GPU OOM 的 500 也是活实例，#685，**不该**复位）分开。 */
 function isNetworkFailure(e: unknown): boolean {
   return e instanceof TypeError;
 }
@@ -207,11 +91,6 @@ function comfyBase(): string {
   return resolvedBase ?? process.env.COMFYUI_BASE ?? comfyUiBaseUrl(COMFYUI_DEFAULT_PORT);
 }
 
-export type ComfyPromptResult = {
-  error?: string;
-  prompt_id?: string;
-};
-
 export async function postComfyPrompt(prompt: unknown): Promise<ComfyPromptResult> {
   const base = await resolveComfyBase();
   try {
@@ -259,8 +138,8 @@ export async function getComfyView(
   const base = comfyBase();
   const url = new URL(`${base}/api/view`);
   url.searchParams.set("filename", filename);
-  url.searchParams.set("subfolder", subfolder ?? "");
-  url.searchParams.set("type", type ?? "");
+  url.searchParams.set("subfolder", subfolder);
+  url.searchParams.set("type", type);
   try {
     const res = await safeFetch(url.toString(), {
       signal: AbortSignal.timeout(60_000),
@@ -303,93 +182,9 @@ export async function uploadComfyImage(buffer: Buffer, filename: string): Promis
 
 /** 解析某工坊会话（项目）的产出目录：data/workshop-outputs/{safeSessionId}。
  *  sessionId 为空时退回公共根目录（兼容无项目历史调用）。 */
-export function outputDirForSession(sessionId?: string): string {
-  if (sessionId !== undefined && sessionId !== "") {
-    const safe = safeFileNameSegment(sessionId);
-    return path.join(OUTPUT_DIR, safe);
-  }
-  return OUTPUT_DIR;
+export function resetWorkshopComfyBase(): void {
+  resolvedBase = null;
 }
-
-/** 远程媒体下载上限：只挡异常大体积，不改变正常参考图/首帧流程。 */
-const MAX_REMOTE_MEDIA_BYTES = 24 * 1024 * 1024;
-
-async function readResponseBufferCapped(res: Response, maxBytes: number): Promise<Buffer> {
-  const len = res.headers.get("content-length");
-  if (len !== null) {
-    const n = Number(len);
-    if (Number.isFinite(n) && n > maxBytes) {
-      throw new Error(`媒体超过 ${Math.floor(maxBytes / 1024 / 1024)}MB 上限`);
-    }
-  }
-  if (!res.body) {
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.byteLength > maxBytes) {
-      throw new Error(`媒体超过 ${Math.floor(maxBytes / 1024 / 1024)}MB 上限`);
-    }
-    return buf;
-  }
-  const reader = res.body.getReader();
-  const chunks: Array<Uint8Array> = [];
-  let total = 0;
-  try {
-    for (;;) {
-      // oxlint-disable-next-line eslint/no-await-in-loop -- 流式读取必须逐块等待，无法并行
-      const { done, value } = await reader.read();
-      if (done) {
-        break;
-      }
-      if (value) {
-        total += value.byteLength;
-        if (total > maxBytes) {
-          throw new Error(`媒体超过 ${Math.floor(maxBytes / 1024 / 1024)}MB 上限`);
-        }
-        chunks.push(value);
-      }
-    }
-  } finally {
-    /* 超限抛出时取消流（收口在 `cancelBodyReader`，ISSUE #4796）：releaseLock
-     * 不停上游，剩余字节会继续进无人读取的 socket 直到超时（ISSUE #4218）；
-     * 正常读完时 cancel 是无操作。 */
-    cancelBodyReader(reader);
-  }
-  return Buffer.concat(chunks, total);
-}
-
-/** 把远程 URL / data URL 归一为可上传的 Buffer。 */
-export async function fetchToBuffer(ref: string): Promise<Buffer> {
-  if (isInlineMedia(ref)) {
-    /* 「怎么取 data URL 的 base64 载荷」只有一处定义
-     *（`~/lib/media/data-url`，规范 16 §16.2.4.56）。
-     * 收口前这里写的是 `ref.slice(ref.indexOf(",") + 1)` —— 缺逗号时
-     * `indexOf` 给 `-1`，`slice(0)` 会把**整个 data URL** 当 base64
-     * 交给 `Buffer.from`（它跳过非法字符）→ 静默解出垃圾字节。 */
-    const base64 = base64PayloadOf(ref);
-    if (base64 === null) {
-      throw new Error("参考图 data URL 格式无效");
-    }
-    const buf = Buffer.from(base64, "base64");
-    if (buf.byteLength > MAX_REMOTE_MEDIA_BYTES) {
-      throw new Error(`媒体超过 ${Math.floor(MAX_REMOTE_MEDIA_BYTES / 1024 / 1024)}MB 上限`);
-    }
-    return buf;
-  }
-  const res = await safeFetch(ref, {
-    signal: AbortSignal.timeout(30_000),
-    /* 参考图引用按「远程媒体」口径校验：只放行公网目标（#4724）。 */
-    scenario: "remote-media",
-  });
-  if (!res.ok) {
-    throw new Error(`获取参考图失败 (${res.status})`);
-  }
-  return readResponseBufferCapped(res, MAX_REMOTE_MEDIA_BYTES);
-}
-
-/** 持久化 ComfyUI 通道配置（checkpoint / 自定义图模板）。 */
-export async function saveComfySettings(patch: Partial<ComfySettings>): Promise<ComfySettings> {
-  return settingsMemo.save(patch);
-}
-
 /** 尺寸表达 → 内置 SDXL 图的宽高。
  *
  *  服务端也吃同一套尺寸表达（比例 + 分辨率 / 比例 + 百万像素 + 倍数，见

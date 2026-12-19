@@ -46,6 +46,7 @@ export function normalizeEffectSequence(
     fps: pickOption(params.fps, EFFECT_FPS_OPTIONS, EFFECT_SEQUENCE_DEFAULTS.fps),
     frames,
     loop:
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       params.loop === undefined
         ? EFFECT_SEQUENCE_DEFAULTS.loop
         : params.loop === "true"

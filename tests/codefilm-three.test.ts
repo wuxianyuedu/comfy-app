@@ -38,7 +38,7 @@ const PNG_DATA_URL = `data:image/png;base64,${Buffer.from("fake-png").toString("
 describe("codefilm / three-page", () => {
   it("页壳注入 RenderPlan JSON 且 CSP 禁外链", () => {
     const html = buildThreePage(PLAN, "/* bundled */");
-    expect(html).toContain("window.__CODEFILM_PLAN__ =");
+    expect(html).toContain("window.codefilmPlan =");
     expect(html).toContain("hero");
     expect(html).toContain("default-src 'none'");
     expect(html).toContain("/* bundled */");
@@ -156,7 +156,7 @@ describe("codefilm / render-three", () => {
             close: () => Promise.resolve(),
             page: {
               evaluate: (fn: string) => {
-                const matched = /__renderFrame\((?<frame>\d+)\)/.exec(fn);
+                const matched = /renderFrame\((?<frame>\d+)\)/.exec(fn);
                 drawn.push(Number(matched?.groups?.frame ?? -1));
                 return Promise.resolve(PNG_DATA_URL);
               },

@@ -116,6 +116,7 @@ function refusedReading(exec, slug, sn) {
       `${String(error ?? "")}\n${String(box.stdout ?? "")}\n${String(box.stderr ?? "")}`,
     );
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const { stdout, stderr } = /** @type {{stdout?: unknown, stderr?: unknown}} */ (res ?? {});
   return REFUSED_PATTERN.test(`${String(stdout ?? "")}\n${String(stderr ?? "")}`);
 }
@@ -206,6 +207,7 @@ function selfReportedOf(text) {
       text,
     );
   const groups = hit?.groups;
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   if (groups?.pr === undefined || groups.sha === undefined) {
     return { pr: "", sha: "" };
   }
@@ -505,6 +507,7 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
          * 「平台答了、只是这一格没有正文」与「`data` 的形状根本是另一套」的分水岭
          * （ISSUE #6506 现场复核：顶层键齐全、`data` 也在，而 `content` 仍不是数组）。 */
         shape:
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
           res === null || res === undefined
             ? "(no-json)"
             : `${Object.keys(res.json ?? {}).join(",")} | data=${dataKeysOf(res.json)}`,
@@ -592,6 +595,7 @@ export function identityReadingOfCallbackLog(exec, slug, sn, out = {}) {
      *   · 答了但是没有 `content`（**只回了骨架**）⇒ 换一条**不读日志正文**的通道，
      *     见下面的 `byId`（ISSUE #6550）；
      *   · 答了、有正文、只是没有那一行 ⇒ 换通路（回填 `GA_CALLBACK_SHA`）。 */
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     if (picked.res === null || picked.res === undefined) {
       return miss(refusedReading(exec, slug, sn) ? IDENTITY_DENIED : IDENTITY_BROKEN);
     }
@@ -765,11 +769,13 @@ export function belongsToOtherRun(owner, run) {
     String(v ?? "")
       .trim()
       .toLowerCase();
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const pr = String(run?.pr ?? "").trim();
   /* 自报的 PR 号有三个来源，按可靠度排：`owner.pr`（已经折过一遍的那一位，含从回调
    * 日志里认出来的 `pr=`，ISSUE #6452）、`title` 尾巴的 `(#N)`、`eventUrl` 的 PR
    * 路径。三者任一认得出就算自报 —— 判据仍只有一个出处（`prOfBuild`），这里只是不把
    * 已经认出来的那一份再丢一次。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const claimed = String(owner?.pr ?? "").trim() || prOfBuild(owner);
   /* 第一层：回调 build 自报了 PR 号。它比 sha 可靠 —— sha 那一层天然不同源（见上）。
    *
@@ -808,11 +814,16 @@ export function belongsToOtherRun(owner, run) {
    * 判成「别人的」，回读格念「是本 PR 的、但不是本跑的」并把结论锁在 `2`。
    * 所以先要求「本跑预合并 sha 读到过」：那才是「两笔不同的跑」能站住的前提，
    * 读不到就是**比不出来**（第三层的口径，不作恶）。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const theirs = norm(owner?.sha);
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   if (owner?.selfReported === true && theirs !== "") {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     const head = norm(run?.headSha);
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     return norm(run?.sha) !== "" && head !== "" && theirs !== head;
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const mine = [norm(run?.sha), norm(run?.headSha)].filter((v) => v !== "");
   if (theirs === "" || mine.length === 0) {
     return false;

@@ -62,6 +62,7 @@ describe("已清零 oxlint 规则集闸（#3016）", () => {
     const r = spawnGateWithLoadRetry();
     // 退 2 = 没跑起来（oxlint 起不来 / 输出不是 JSON / 一份文件都没扫到）：
     // 那时红与绿都不构成结论，所以这里把 stderr 一并带进断言消息，便于归因。
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     expect(r.status, `stderr: ${r.stderr ?? ""}`).toBe(0);
     expect(r.stdout).toContain("0 命中");
   });
@@ -220,6 +221,7 @@ describe("已清零 oxlint 规则集闸（#3016）", () => {
       // 清单涉及的内建族全集 —— 直接起探针（顺带刷新生成物）后钉**行为**。
       /* 负载窗口下最多三次取样，判据只认**末次**（真回潮三次都在场，#3977）。 */
       const r = spawnGateWithLoadRetry();
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       expect(r.status, `stderr: ${r.stderr ?? ""}`).toBe(0);
       const probe = readFileSync("node_modules/.cache/oxlint-zero-rules.config.mjs", "utf8");
       expect(probe).toContain('plugins: ["import", "react", "typescript", "unicorn"]');

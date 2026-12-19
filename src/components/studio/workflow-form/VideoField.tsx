@@ -103,6 +103,7 @@ function VideoField({
         </Field>
       );
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型已收窄为单一分支，保留字面量比较
     if (role === "aspect") {
       // 数值比例 → 写浮点比值的形式预设
       const presets = DIM_RATIO_PRESETS;
@@ -135,6 +136,7 @@ function VideoField({
     return (
       <Field label={label}>
         <NumberField
+          ariaLabel={label}
           decimalPlaces={bounds.decimalPlaces}
           disabled={disabled}
           max={bounds.max}

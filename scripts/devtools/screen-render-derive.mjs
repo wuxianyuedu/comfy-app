@@ -414,6 +414,7 @@ export function deriveSiblingSpacing(census) {
     for (let i = 1; i < list.length; i += 1) {
       const a = list[i - 1];
       const b = list[i];
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
       if (!a || !b) {
         continue;
       }
@@ -451,6 +452,7 @@ export function deriveSiblingSpacing(census) {
       name: "相邻兄弟间距",
       path: parent || "(root)",
       reason: `同一容器内相邻兄弟出现 ${String(counts.size)} 种间距：${evidence}${
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
         first ? `；例如 ${first.a} 与 ${first.b} 之间 ${String(first.gap)}px` : ""
       }`,
       region: list[0]?.region ?? "unknown",
@@ -619,11 +621,17 @@ export function parseContrast(message) {
   }
   const groups = match.groups;
   return {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
     background: groups.background ?? "",
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
     expected: `${groups.expected ?? ""}:1`,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
     foreground: groups.foreground ?? "",
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
     ratio: `${groups.ratio ?? ""}:1`,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
     size: (groups.size ?? "").trim(),
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
     weight: (groups.weight ?? "").trim(),
   };
 }

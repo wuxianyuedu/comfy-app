@@ -21,6 +21,7 @@
 import { isRecord } from "~/lib/is-record";
 import { upperToken } from "~/lib/upper-token";
 import { isVideoMode } from "~/lib/workflow/workflow-exposed-params";
+import { getWorkflowType } from "~/lib/workflow/workflow-types";
 
 /** 可作为输入的统一类型（供适配器配置选用）。
  *
@@ -113,6 +114,29 @@ export function defaultInputsForMode(mode: string): Array<{
   type: WorkshopInputType;
 }> {
   const code = upperToken(mode);
+  /* 类型表声明了适配器能力（新增模式的单一事实源）就走派生：提示词 + 能力声明的
+   * 输入 + 尺寸，不再为每种模式加一个 switch case。存量模式没声明，走下面的
+   * 既有分支，行为逐字不变。 */
+  const declared = getWorkflowType(code)?.capabilities;
+  if (declared) {
+    const rows: Array<{ field: string; type: WorkshopInputType }> = [
+      { type: "prompt", field: "prompt" },
+    ];
+    if (declared.adapterInput && isWorkshopInputType(declared.adapterInput.type)) {
+      rows.push({
+        field: declared.adapterInput.field,
+        type: declared.adapterInput.type,
+      });
+    }
+    if (declared.exposedInputs?.includes("size")) {
+      rows.push(
+        { type: "aspect-ratio", field: "aspect_ratio" },
+        { type: "megapixels", field: "megapixels" },
+        { type: "multiple", field: "multiple" },
+      );
+    }
+    return rows;
+  }
   /* 「尺寸」的默认三行：比例 + 百万像素 + 倍数（与契约层的 size 口同一口径）。 */
   const size: Array<{ field: string; type: WorkshopInputType }> = [
     { type: "aspect-ratio", field: "aspect_ratio" },

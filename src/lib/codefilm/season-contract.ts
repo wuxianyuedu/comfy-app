@@ -118,6 +118,7 @@ export function seasonToEpisodes(season: SeasonContract): Array<CodeFilmContract
     .map((ep) => ({
       meta: {
         ...ep.contract.meta,
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         fps: ep.contract.meta.fps ?? season.meta.fps,
         title: ep.title === "" ? season.meta.title : `${season.meta.title} · ${ep.title}`,
       },

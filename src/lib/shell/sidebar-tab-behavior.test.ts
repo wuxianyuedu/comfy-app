@@ -41,6 +41,7 @@ describe("项目默认（跟代码走的那份）", () => {
     const config = projectSidebarTabConfig();
     expect(Object.keys(config).length).toBeGreaterThan(0);
     for (const mode of Object.values(config)) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型已收窄为单一分支，保留字面量比较
       expect(mode === "independent" || mode === "shared").toBe(true);
     }
   });

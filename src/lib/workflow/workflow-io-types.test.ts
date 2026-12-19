@@ -48,12 +48,22 @@ describe("resolveEntrySeedMode — seedMode 的模式覆盖两级回退", () => 
     expect(resolveEntrySeedMode(entry())).toBeUndefined();
   });
 
+  it("没有作者 seedMode 时回退工作流自带的 defaultSeedMode", () => {
+    expect(resolveEntrySeedMode(entry({ defaultSeedMode: "fixed" }))).toBe("fixed");
+  });
+
   it("指定 mode 且该模式有 seedMode 覆盖时优先用覆盖值", () => {
     const e = entry({
       seedMode: "fixed",
+      defaultSeedMode: "increment",
       modeOverrides: { t2i: { seedMode: "decrement" } },
     });
     expect(resolveEntrySeedMode(e, "t2i")).toBe("decrement");
+  });
+
+  it("作者 seedMode 压过工作流 defaultSeedMode", () => {
+    const e = entry({ defaultSeedMode: "fixed", seedMode: "random" });
+    expect(resolveEntrySeedMode(e, "t2i")).toBe("random");
   });
 
   it("指定 mode 但该模式无 seedMode 覆盖时回退条目级", () => {

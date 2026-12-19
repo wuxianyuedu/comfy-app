@@ -198,6 +198,7 @@ export function summarizeRecords(records) {
       loafDurations[
         Math.min(loafDurations.length - 1, Math.floor(loafDurations.length * fraction))
       ];
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
     return value ?? 0;
   };
   const loafPercentiles = loafDurations.length > 0 ? { p50: pick(0.5), p95: pick(0.95) } : null;
@@ -291,6 +292,7 @@ function printHuman(summary) {
 
 /** 是否作为脚本直接运行（被测试 import 时不执行 CLI —— 汇总器要能被单测喂数据）。 */
 function isMainModule() {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   if (process.argv[1] === undefined) {
     return false;
   }

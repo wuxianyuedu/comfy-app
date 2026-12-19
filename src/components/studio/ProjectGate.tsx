@@ -66,6 +66,7 @@ export function ProjectGate({ onEnter, onExit }: ProjectGateProps) {
             <p className="text-ink-faint mb-2 text-xs font-semibold">或打开已有项目</p>
             <ul className="border-border-subtle flex max-h-56 flex-col gap-1 overflow-y-auto">
               {projects.map((project) => {
+                // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
                 const nodeCount = project.nodes?.length ?? 0;
                 return (
                   <li key={project.id}>

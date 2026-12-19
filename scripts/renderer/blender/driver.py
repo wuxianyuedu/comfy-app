@@ -186,14 +186,31 @@ def build_sky(job, coll_env):
     )
 
 
+def _clamp_camera(job, loc):
+    """机位安全边界：把相机钳在预设给的盒子里 —— pull 退到后墙就停，
+    不会穿出墙外只拍到整片墙面。没有 bounds 的预设（开阔场景）不钳制。"""
+    bounds = job["camera"].get("bounds")
+    if not bounds:
+        return loc
+    lo, hi = bounds["min"], bounds["max"]
+    return Vector(
+        (
+            min(max(loc.x, lo[0]), hi[0]),
+            min(max(loc.y, lo[1]), hi[1]),
+            min(max(loc.z, lo[2]), hi[2]),
+        )
+    )
+
+
 def build_camera(job):
     cam_spec = job["camera"]
     fstop = cam_spec["fstop"]
     cam = anim_camera(lens=float(cam_spec["lens"]), fstop=fstop)
-    cam.location = tuple(cam_spec["position"])
+    loc = _clamp_camera(job, Vector(tuple(cam_spec["position"])))
+    cam.location = tuple(loc)
     core.aim(cam, tuple(cam_spec["target"]))
     if fstop is not None:
-        distance = (Vector(tuple(cam_spec["target"])) - Vector(tuple(cam_spec["position"]))).length
+        distance = (Vector(tuple(cam_spec["target"])) - loc).length
         cam.data.dof.focus_distance = max(0.1, distance)
     return cam
 
@@ -207,11 +224,12 @@ def anim_camera(lens, fstop):
 
 def apply_composition(job, cam):
     """构图模板（L3）：把主体从画面正中挪到模板要求的位置（改机位与注视点，不裁画）。
-    rule_of_thirds = 主体落在右三分线；low_angle = 机位压低仰拍；over_shoulder = 侧后方越过肩膀。"""
+    rule_of_thirds = 主体落在右三分线；low_angle = 机位压低仰拍；over_shoulder = 侧后方越过肩膀。
+    返回生效后的注视点 —— 运镜要继承它（否则 push 会把构图偏移丢掉）。"""
+    target = Vector(tuple(job["camera"]["target"]))
     kind = job["camera"].get("composition")
     if not kind:
-        return
-    target = Vector(tuple(job["camera"]["target"]))
+        return target
     loc = cam.location.copy()
     if kind == "rule_of_thirds":
         target.x += 0.18
@@ -222,8 +240,32 @@ def apply_composition(job, cam):
     elif kind == "over_shoulder":
         loc.x += 0.5
         target.x -= 0.08
-    cam.location = loc
+    elif kind == "symmetry":
+        # 对称居中：主体回到画面中轴（不额外偏移），仅轻微拉平视线。
+        target.x = 0.0
+        loc.x = 0.0
+    elif kind == "diagonal":
+        # 对角线构图：主体偏向一角，机位反向错开形成对角张力。
+        # z 余量保持为正（旧值 target.z -= 0.08 会把双角色头顶压出画幅上缘）。
+        target.x += 0.28
+        target.z += 0.02
+        loc.x -= 0.12
+        loc.z += 0.02
+    cam.location = _clamp_camera(job, loc)
     core.aim(cam, tuple(target))
+    return target
+
+
+def _subject_head_z(job):
+    """角色头顶高度（最高角色的 90%）：push 推进时抬头用；没有角色返回 None。"""
+    heights = []
+    for character in job.get("characters", []):
+        body = character.get("body")
+        if body:
+            heights.append(float(body["height"]))
+    if not heights:
+        return None
+    return max(heights) * 0.9
 
 
 def _ease(t):
@@ -232,9 +274,13 @@ def _ease(t):
     return t * t * (3.0 - 2.0 * t)
 
 
-def animate_camera_move(job, cam, total, fps):
+def animate_camera_move(job, cam, total, fps, target=None):
     """按运镜参数烘焙相机（L3）：push/pull/dolly 移动机位，pan/tilt 旋转，handheld 抖动。
-    所有位移相对作业给定的初始机位，缓入缓出；时长缺省已由服务端补成镜头时长。"""
+    所有位移相对作业给定的初始机位，缓入缓出；时长缺省已由服务端补成镜头时长。
+    `target` 是构图之后的生效注视点（缺省用作业里的原始 target）。
+
+    push 额外做一个**抬头**：推进时画幅覆盖变小，注视点按 t 抬向角色头部，
+    否则推到末端只剩躯干、头从顶边出去（人物全景下默认 0.6m 就会发生）。"""
     move = job["camera"].get("move")
     if not move:
         return
@@ -244,7 +290,9 @@ def animate_camera_move(job, cam, total, fps):
     frames = max(1, int(round(seconds * fps)))
     base_loc = cam.location.copy()
     base_rot = cam.rotation_euler.copy()
-    forward = (Vector(tuple(job["camera"]["target"])) - base_loc).normalized()
+    base_target = Vector(tuple(job["camera"]["target"])) if target is None else Vector(tuple(target))
+    forward = (base_target - base_loc).normalized()
+    head_z = _subject_head_z(job) if kind == "push" else None
     for frame in range(1, min(total, frames) + 1):
         t = _ease((frame - 1) / max(1, frames))
         loc = base_loc.copy()
@@ -258,9 +306,9 @@ def animate_camera_move(job, cam, total, fps):
             loc = base_loc + side * float(params["distance"]) * t + Vector((0, 0, float(params["height"]) * t))
         elif kind == "pan":
             angle = math.radians(float(params["angle"])) * t
-            rel = base_loc - Vector(tuple(job["camera"]["target"]))
+            rel = base_loc - base_target
             ca, sa = math.cos(angle), math.sin(angle)
-            loc = Vector(tuple(job["camera"]["target"])) + Vector((rel.x * ca - rel.y * sa, rel.x * sa + rel.y * ca, rel.z))
+            loc = base_target + Vector((rel.x * ca - rel.y * sa, rel.x * sa + rel.y * ca, rel.z))
         elif kind == "tilt":
             rot = (base_rot.x + math.radians(float(params["angle"])) * t, base_rot.y, base_rot.z)
         elif kind == "handheld":
@@ -268,8 +316,37 @@ def animate_camera_move(job, cam, total, fps):
             rate = float(params["rate"])
             phase = 2 * math.pi * rate * (frame - 1) / fps
             loc = base_loc + Vector((math.sin(phase) * amp, math.cos(phase * 1.3) * amp * 0.6, 0))
-        cam.location = loc
-        cam.rotation_euler = rot
+        elif kind == "orbit":
+            # 环绕：绕目标水平转动，始终朝向目标。
+            angle = math.radians(float(params["angle"])) * t
+            rel = base_loc - base_target
+            ca, sa = math.cos(angle), math.sin(angle)
+            loc = base_target + Vector((rel.x * ca - rel.y * sa, rel.x * sa + rel.y * ca, rel.z))
+        elif kind == "crane":
+            # 升降：机位与注视点同步抬升/下降。
+            dz = float(params["height"]) * t
+            loc = base_loc + Vector((0, 0, dz))
+        elif kind == "truck":
+            # 横移：机位与注视点同向侧移（平移镜头，不改变朝向）。
+            side = forward.cross(Vector((0, 0, 1))).normalized()
+            loc = base_loc + side * float(params["distance"]) * t
+        cam.location = _clamp_camera(job, loc)
+        if head_z is not None:
+            # push 抬头：注视点 z 从原目标抬到头顶，末端成为胸像/面部特写。
+            core.aim(cam, (base_target.x, base_target.y, base_target.z + (head_z - base_target.z) * t))
+        elif kind in ("crane", "truck"):
+            # 平移类运镜：注视点跟着机位同向移动，保持构图不漂移。
+            move_target = base_target.copy()
+            if kind == "crane":
+                move_target.z += float(params["height"]) * t
+            else:
+                side = forward.cross(Vector((0, 0, 1))).normalized()
+                move_target = base_target + side * float(params["distance"]) * t
+            core.aim(cam, tuple(move_target))
+        elif kind in ("orbit", "pan"):
+            core.aim(cam, tuple(base_target))
+        else:
+            cam.rotation_euler = rot
         cam.keyframe_insert("location", frame=frame)
         cam.keyframe_insert("rotation_euler", frame=frame)
 
@@ -331,30 +408,60 @@ def main():
             if prop["actions"]:
                 animate_prop(prop, root, foldable, int(job["frames"]), int(job["fps"]))
         # 参数化角色（P4-D / L2）：按固定骨架搭建，动作参数已由服务端合并默认值。
+        # 有 modelRef 时走 VRM 导入路径（向后兼容：无 modelRef 保持原路径）。
         for ci, character in enumerate(job.get("characters", [])):
-            parts = character_engine.build_character(character, coll_prop, t_lit, t_deep)
+            if character.get("modelRef"):
+                from engine import vrm_character
+                parts = vrm_character.import_vrm_character(character, coll_prop)
+            else:
+                parts = character_engine.build_character(character, coll_prop, t_lit, t_deep)
             # 合同暂未带站位：多角色按索引横向错开（同一镜头里的两个人不重叠）。
-            parts["rig"].location.x = (ci - (len(job["characters"]) - 1) / 2) * 1.0
+            anchor = parts.get("rig") or parts.get("root")
+            anchor.location.x = (ci - (len(job["characters"]) - 1) / 2) * 1.0
             if character["actions"]:
-                character_engine.animate_character(character, parts, int(job["frames"]), int(job["fps"]))
+                if character.get("modelRef"):
+                    from engine import vrm_character
+                    vrm_character.animate_vrm_character(character, parts, int(job["frames"]), int(job["fps"]))
+                else:
+                    character_engine.animate_character(character, parts, int(job["frames"]), int(job["fps"]))
         sc.camera = build_camera(job)
-        apply_composition(job, sc.camera)
-        animate_camera_move(job, sc.camera, int(job["frames"]), int(job["fps"]))
+        aim_target = apply_composition(job, sc.camera)
+        animate_camera_move(job, sc.camera, int(job["frames"]), int(job["fps"]), aim_target)
         bloom = job["bloom"]
-        post_ctl = post.setup_post(
-            bloom=None if bloom is None else (bloom["threshold"], bloom["strength"], bloom["size"], bloom["quality"]),
-            outline=dict(width_px=float(job["outline"]["width"]), color=job["outline"]["color"], opacity=float(job["outline"].get("opacity", 1.0))),
-            # 干笔质感只在「半透明墨线」档启用（sketch：opacity<1）——干净/漫画档保持纯色墨线。
-            line_texture=make_line_noise(64)
-            if job.get("lineQuality") == "enhanced" or float(job["outline"].get("opacity", 1.0)) < 1.0
-            else None,
-            # 线压感只挂显式样式档（漫画 width≥3 / 速写 opacity<1）；干净档保持原成本。
-            line_pressure=job.get("lineQuality") == "enhanced"
-            or float(job["outline"]["width"]) >= 3
-            or float(job["outline"].get("opacity", 1.0)) < 1.0,
-        )
-        # 画面表现：墨线深浅逐帧极轻呼吸（确定性、可复现）。
-        post.boil_lines(post_ctl, int(job["frames"]))
+        line_quality = job.get("lineQuality")
+        outline = job["outline"]
+        outline_width = float(outline["width"])
+        opacity = float(outline.get("opacity", 1.0))
+        taper = float(outline.get("taper", 0.0))
+        jitter = float(outline.get("jitter", 0.0))
+        if line_quality == "enhanced":
+            # enhanced 档：Freestyle 墨线（方向性/曲率线宽 + 抖动），关闭 Sobel；默认档保持原路径不变。
+            from engine import freestyle as freestyle_engine
+            post_ctl = post.setup_post(
+                bloom=None if bloom is None else (bloom["threshold"], bloom["strength"], bloom["size"], bloom["quality"]),
+                outline=None,
+            )
+            freestyle_engine.setup_freestyle(
+                width_px=outline_width,
+                color=outline["color"],
+                opacity=opacity,
+                taper=taper,
+                jitter=jitter,
+            )
+        else:
+            post_ctl = post.setup_post(
+                bloom=None if bloom is None else (bloom["threshold"], bloom["strength"], bloom["size"], bloom["quality"]),
+                outline=dict(width_px=outline_width, color=outline["color"], opacity=opacity),
+                # 干笔质感（sketch：opacity<1）与线量抖动（jitter>0）共用同一张确定性噪声图；
+                # 漫画档（width≥3 / jitter>0）只吃抖动、不改墨色（post.py 按 opacity 判断干笔）。
+                line_texture=make_line_noise(64) if (opacity < 1.0 or jitter > 0.0) else None,
+                # 线压感只挂显式样式档（漫画 width≥3 / 速写 opacity<1）；干净档保持原成本。
+                line_pressure=outline_width >= 3 or opacity < 1.0,
+                taper=taper,
+                jitter=jitter,
+            )
+            # 画面表现：墨线深浅逐帧极轻呼吸（确定性、可复现）。
+            post.boil_lines(post_ctl, int(job["frames"]))
         total, elapsed = render_frames(job, frames_dir, out_marker)
         with open(os.path.join(out_marker, "done.json"), "w", encoding="utf-8") as fh:
             json.dump({"frames": total, "seconds": round(elapsed, 2), "shotId": job["shotId"]}, fh)

@@ -298,6 +298,7 @@ function stepNames(text: string): Array<string> {
   const out: Array<string> = [];
   for (const m of text.matchAll(GA_STEP_RE)) {
     const raw = m.groups?.name ?? "";
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const line = m[0] ?? "";
     out.push(stepNameValue(line) ?? raw);
   }
@@ -369,6 +370,9 @@ const GA_DAILY_INFRA_STEPS: ReadonlyArray<string> = [
    * 与「环境证据」同族 —— 它不进门格总账（总账记的是会判成败的格）。判据红不红仍由
    * 同档「生产构建」里的 check-bundle-budget 回答，这一步只把读数摆到摘要。 */
   "Bundle 体积读数（摘要，非判定）",
+  /* 装 ffmpeg 是 three 首帧预览的合成前置（前提铺装，恒不判红）：
+   * 判红的是它后面的「全量E2E」，与「装依赖 / 装 Node」同族。 */
+  "装 ffmpeg（代码成片 three 首帧预览的合成前置）",
 ];
 
 /**
@@ -2359,17 +2363,19 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
      * 这几条钉住「env 接线在场 + 复用同一份结论折叠 + 不碰承重」。 */
     const workflow = readFileSync(path.join(ROOT, ".github/workflows/pr-gate.yml"), "utf8");
     const relay = readFileSync(path.join(ROOT, "scripts/ci/ci-ga-logs-relay.mjs"), "utf8");
+    const comment = readFileSync(path.join(ROOT, "scripts/ci/ci-ga-logs-comment.mjs"), "utf8");
     /* relay step 带 GA_JOB_RESULTS（与结论回调那一跳同源），评论才念得出本次 verdict。 */
     const relayBlock = workflow.slice(workflow.indexOf("把 GA 判红日志正文搬到 CNB"));
     expect(relayBlock).toContain("GA_JOB_RESULTS: ${{ join(needs.*.result, ',') }}");
-    /* 复用优先：结论折叠 import callback 已导出的纯函数，不另抄词表（§12.18）。 */
-    expect(relay).toContain("conclusionFromJobResults");
-    expect(relay).toContain("verdictFromConclusion");
-    expect(relay).toContain('from "./ci-ga-verdict-callback.mjs"');
+    /* 复用优先：结论折叠 import callback 已导出的纯函数，不另抄词表（§12.18）。
+     * 渲染族已拆到 `ci-ga-logs-comment.mjs`（#6941），所以这几条读 comment。 */
+    expect(comment).toContain("conclusionFromJobResults");
+    expect(comment).toContain("verdictFromConclusion");
+    expect(comment).toContain('from "./ci-ga-verdict-callback.mjs"');
     /* 评论里并列念两件事，且 marker 形状不动（本地读者只认 marker + 附件链）。 */
-    expect(relay).toContain("**送达**");
-    expect(relay).toContain("**判决**");
-    expect(relay).toContain("GA 判决结论的镜像");
+    expect(comment).toContain("**送达**");
+    expect(comment).toContain("**判决**");
+    expect(comment).toContain("GA 判决结论的镜像");
     /* 承重一字不动：不写 commit-statuses、不改流水线 name、不改三态退码。 */
     expect(readRegisteredConfig()).toContain("name: GA 判决回调（骨架·休眠）");
     expect(relay).toContain("不碰承重");
@@ -2421,6 +2427,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
      * 这几条钉住「接线在场 + 不承重」：少一条就会静默退回出站链路。 */
     const workflow = readFileSync(path.join(ROOT, ".github/workflows/pr-gate.yml"), "utf8");
     const relay = readFileSync(path.join(ROOT, "scripts/ci/ci-ga-logs-relay.mjs"), "utf8");
+    const comment = readFileSync(path.join(ROOT, "scripts/ci/ci-ga-logs-comment.mjs"), "utf8");
     const onDemand = readFileSync(path.join(ROOT, "scripts/ci/ci-ga-logs-on-demand.mjs"), "utf8");
     /* 档位判定是**一处实现**（`relayScopeOf`）：`renderRelayLogs` 已随 `sha:` 形态
      * 搬进 `ship-gh-logs-sha.mjs`，主模块只再导出。所以这里读**呈现实现那一份**，
@@ -2447,11 +2454,12 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     expect(workflow).toContain(
       "github.event_name == 'repository_dispatch' && github.event.client_payload.pr_number || inputs.pr_number",
     );
-    /* relay 脚本：默认 failed、只认字面 all、marker 带 scope、判绿全量也走同一载体。 */
+    /* relay 脚本：默认 failed、只认字面 all、marker 带 scope、判绿全量也走同一载体。
+     * 档位判定留主文件，marker / 全量文案随渲染族拆到 comment（#6941）。 */
     expect(relay).toContain("relayScopeFromEnv");
     expect(relay).toContain("RELAY_SCOPE.ALL");
-    expect(relay).toContain("scope=${scope}");
-    expect(relay).toContain("按需全量");
+    expect(comment).toContain("scope=${scope}");
+    expect(comment).toContain("按需全量");
     /* CNB 侧：触发口在册、平台池形态、点的是专用脚本（不是 --preset）、有独占锁。 */
     const cnb = readRegisteredConfig();
     expect(cnb).toContain("api_trigger_ga_logs:");
@@ -2615,6 +2623,23 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
       "summarize-playwright-failures.mjs",
     );
     expect(oneText, "oneshot-e2e 失败时没有上传 Playwright 产物").toContain("upload-artifact@v7");
+  });
+
+  it("GA 两条 E2E 流水线都在 E2E 之前装 ffmpeg（three 首帧预览的合成前置）", () => {
+    /* 代码成片的快速预览用 ffmpeg 把逐帧 PNG 合成 mp4；Ubuntu runner 镜像不带它，
+     * 浏览器安装那一步也只取 headless shell。缺它时 renderThree 抛「未检测到 ffmpeg」，
+     * 工作台只出提示不出 <video>，全量 E2E 红在等视频那一步 —— 本机装了 ffmpeg 测不出。 */
+    for (const rel of [DAILY_YML, ".github/workflows/oneshot-e2e.yml"]) {
+      const steps = stepNames(readFileAt(ROOT, rel));
+      const ffmpegAt = steps.findIndex((n) => n.startsWith("装 ffmpeg"));
+      const e2eAt = steps.findIndex((n) => n.startsWith("全量E2E"));
+      expect(
+        ffmpegAt,
+        `${rel} 没有装 ffmpeg 那一步 —— three 首帧预览缺合成器，只出提示不出视频`,
+      ).toBeGreaterThanOrEqual(0);
+      expect(e2eAt, `${rel} 没有全量E2E 那一步`).toBeGreaterThanOrEqual(0);
+      expect(ffmpegAt, `${rel} 的 ffmpeg 前置必须排在 E2E 之前`).toBeLessThan(e2eAt);
+    }
   });
 
   it("`每日浏览器安装` 的入口在盘上（#3504 起执行者是 GA daily.yml 那一格）", () => {

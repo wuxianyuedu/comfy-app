@@ -255,6 +255,7 @@ function diffAgainstBase(cwd, baseRef) {
     stdio: ["ignore", "pipe", "ignore"],
     echo: false,
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const base = mb.status === 0 ? String(mb.stdout ?? "").trim() : "";
   if (base === "") {
     return null;
@@ -266,6 +267,7 @@ function diffAgainstBase(cwd, baseRef) {
     stdio: ["ignore", "pipe", "ignore"],
     echo: false,
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return diff.status === 0 ? String(diff.stdout ?? "") : null;
 }
 
@@ -308,6 +310,7 @@ export function main(argv, cwd = process.cwd()) {
       } catch {
         return found;
       }
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       for (const e of entries ?? []) {
         const p = path.join(dir, e.name);
         if (e.isDirectory()) {

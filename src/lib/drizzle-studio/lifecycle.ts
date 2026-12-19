@@ -61,10 +61,10 @@ type LifecycleGlobal = {
 };
 
 declare global {
-  var __drizzleStudioLifecycle_v1: LifecycleGlobal | undefined;
+  var drizzleStudioLifecycleV1: LifecycleGlobal | undefined;
 }
 
-const st: LifecycleGlobal = (globalThis.__drizzleStudioLifecycle_v1 ??= {});
+const st: LifecycleGlobal = (globalThis.drizzleStudioLifecycleV1 ??= {});
 
 /** drizzle-kit 的本地端口能否建立 TCP 连接（即 studio 进程是否已就绪）。 */
 export async function probeDrizzleStudio(

@@ -195,6 +195,7 @@ export function parseRange(range) {
        * undefined —— 两处的 `??` / `if (!rawVersion)` 都是真的，规则不建模正则分组。 */
       /* `m[1]` 是可选分组（操作符可省），运行时**真的**可能是 undefined；规则侧把
        * `RegExpExecArray` 的索引读成非空（连 `.ts` 里也一样，实测过），按 §5.10 的 C 格落账。 */
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
       const op = m[1] ?? "=";
       const rawVersion = m[2];
       if (!rawVersion) {
@@ -231,6 +232,7 @@ export function parseRange(range) {
      * 在规则眼里恒假 —— 但它守的是「只有上界的区间」那一种形状（`parseRange` 明确
      * 不接受它，回 null 而不是拼一个下界为空的区间）。判空的必要性在**契约**上，
      * 按 §5.10 的 C 格留注释。 */
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型已收窄为单一分支，保留字面量比较
     if (lower === null) {
       return null;
     }

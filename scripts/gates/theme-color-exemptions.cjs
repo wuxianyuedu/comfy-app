@@ -137,7 +137,19 @@ const EXEMPT_TABLES = [
       "③ 锚点圆柱的金属渐变（ANCHOR_CYLINDER 两态：本色值与 `--color-node` / `--color-port-surface` 同一判断，两态表比一串 token 更可读）",
   },
   {
-    file: "src/components/studio/workflow-utils.ts",
+    /* #6444 拆件：颜色换算五件搬到本文件。这里被扫到的都不是「写死的表面色」，
+     * 而是**构造色值的模板**：`rgba(${r},${g},${b},${alpha})` / `rgb(${r},${g},${b})`
+     * 的输出串，以及 hex 畸形时回落的那个中性石板色（解析失败的兜底，不是表面档位）。 */
+    file: "src/components/studio/workflow-utils-color.ts",
+    exports: [],
+    reason:
+      "颜色换算函数的输出模板（rgba/rgb 插值串）与 hex 解析失败时的中性兜底色 —— " +
+      "不是写死的表面色，换 token 也无从下手：它们要么是入参的搬运，要么是「输入畸形」这一档",
+  },
+  {
+    /* #6444 拆件后这几处色值随 `pseudoFrostPalette` 搬到 `-display.ts`，登记跟着代码走
+     * （原来挂在 `workflow-utils.ts` 上，那一份只剩 `export *`）。 */
+    file: "src/components/studio/workflow-utils-display.ts",
     exports: [],
     reason:
       "画布 3D 节点 rgthree 的「漏光」着色（Warm/Cool/Shadow 三层渐变 + 未受光角落），" +

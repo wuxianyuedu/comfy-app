@@ -19,6 +19,8 @@ function row(id: string): QueueRow {
     claimedAt: null,
     queuePosition: null,
     cover: null,
+    coverHeight: null,
+    coverWidth: null,
     outputCount: 1,
     checkpoint: null,
     referenceImages: [],

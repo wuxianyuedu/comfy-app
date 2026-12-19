@@ -1,14 +1,22 @@
 // 「对比」页签的同名变体切换（#5634）：目标不再让用户手输 id，而是把
 // 磁盘 / 官方 / 云端的同名版本横排成可点选的 chip。
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { diffWorkflowFiles } from "~/lib/workflow/workflow-file-diff";
 import { diffWorkflowJson } from "~/lib/workflow/workflow-json-diff";
+import { diffWorkflowMeta } from "~/lib/workflow/workflow-meta-diff";
+import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 import { DISK_CURRENT_TARGET_ID } from "~/lib/workflow/workflow-list-types";
+import type { RouterOutputs } from "~/trpc/react";
 
 import { WorkflowDiffTab } from "./WorkflowDiffTab";
+
+type MetaDiff = NonNullable<RouterOutputs["workflow"]["diff"]["metaDiff"]>;
 
 afterEach(cleanup);
 
@@ -282,5 +290,104 @@ describe("文件差异的两档视图与分组头（#6353）", () => {
     expect(trigger).toHaveAttribute("aria-expanded", "false");
     await user.click(trigger);
     expect(trigger).toHaveAttribute("aria-expanded", "true");
+  });
+});
+
+/** 应用侧元数据三组（连线 / 模式 / 参数整行配置）——差异由服务端纯函数算好，这里只渲染。 */
+describe("WorkflowDiffTab 应用侧元数据", () => {
+  const entry = (over: Record<string, unknown> = {}): WorkflowIOMap[string] => ({
+    defaultValue: "旧描述",
+    direction: "input",
+    kind: "param",
+    label: "提示词",
+    name: "text",
+    nodeId: "6",
+    required: false,
+    ...over,
+  });
+  const before = {
+    defaultMode: "T2I",
+    modes: '["T2I"]',
+    paramMap: { source: { "mode:T2I": { prompt: "6.text" } } },
+    workflowIO: { prompt: entry() } as WorkflowIOMap,
+  };
+  const after = {
+    defaultMode: "I2I",
+    modes: '["T2I","I2I"]',
+    paramMap: { source: { "mode:T2I": { prompt: "7.text" }, "mode:I2I": { image: "8.image" } } },
+    workflowIO: {
+      prompt: entry({ defaultValue: "新描述", modeOverrides: { I2I: { required: true } } }),
+    },
+  };
+
+  const renderWithMeta = (metaDiff: MetaDiff) =>
+    render(
+      <WorkflowDiffTab
+        diff={diffWorkflowJson({ nodes: [{ id: "1" }] }, { nodes: [{ id: "1" }] })}
+        error={null}
+        loading={false}
+        metaDiff={metaDiff}
+        onTargetChange={vi.fn()}
+        selfMeta={{
+          defaultMode: "T2I",
+          id: "wf-1",
+          io: before.workflowIO,
+          modes: ["T2I"],
+          name: "测试工作流",
+          paramMap: before.paramMap,
+        }}
+        target={{ id: "wf-official", name: "同名工作流", source: "official" }}
+        variants={[]}
+      />,
+    );
+
+  it("有 metaDiff → 渲染「对外参数对比」画布态与配置差异表（字段级前后值）", () => {
+    renderWithMeta(diffWorkflowMeta(before, after));
+    expect(screen.getByText("对外参数对比")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "混合" })).toBeInTheDocument();
+    // T2I 模式下：提示词整行默认值 旧→新（I2I 的模式覆盖不在 T2I 列里）。
+    expect(screen.getByTestId("param-diff-config-prompt-默认值")).toHaveTextContent("旧描述");
+    expect(screen.getByTestId("param-diff-config-prompt-默认值")).toHaveTextContent("新描述");
+  });
+
+  it("完全一致的两侧 → 画布与配置都报无差异", () => {
+    renderWithMeta(diffWorkflowMeta(before, structuredClone(before)));
+    expect(screen.getByText(/该模式下两侧对外参数一致/)).toBeInTheDocument();
+  });
+
+  it("旧装配不传 metaDiff → 三组整块不渲染（不凭空造读数）", () => {
+    render(
+      <WorkflowDiffTab
+        diff={diffWorkflowJson({ nodes: [{ id: "1" }] }, { nodes: [{ id: "1" }, { id: "2" }] })}
+        error={null}
+        loading={false}
+        onTargetChange={vi.fn()}
+        target={{ id: "wf-official", name: "同名工作流", source: "official" }}
+        variants={[]}
+      />,
+    );
+    expect(screen.queryByText("对外参数连线")).toBeNull();
+    expect(screen.queryByText("模式与默认模式")).toBeNull();
+  });
+
+  it("「磁盘当前内容」目标不带元数据 → 直说这一目标只比 RAW", () => {
+    render(
+      <WorkflowDiffTab
+        diff={diffWorkflowJson({ nodes: [{ id: "1" }] }, { nodes: [{ id: "1" }] })}
+        error={null}
+        loading={false}
+        metaDiff={null}
+        onTargetChange={vi.fn()}
+        target={{ id: DISK_CURRENT_TARGET_ID, name: "磁盘当前内容", source: "disk" }}
+        variants={[]}
+      />,
+    );
+    expect(screen.getByText(/本目标只比 RAW 图/)).toBeInTheDocument();
+    expect(screen.queryByText("对外参数连线")).toBeNull();
+  });
+
+  it("详情视图把服务端 metaDiff 接到页签（不然三组永远是空渲染）", () => {
+    const view = readFileSync(path.resolve(__dirname, "../WorkflowLibraryDetailView.tsx"), "utf8");
+    expect(view).toMatch(/metaDiff=\{diff\.diff\?\.metaDiff\}/);
   });
 });

@@ -189,6 +189,7 @@ function runStep(label, file, args, timeoutMs = STEP_TIMEOUT_DEFAULT_MS) {
   const spawnError = r.error;
   if (
     typeof spawnError === "object" &&
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
     spawnError !== null &&
     "code" in spawnError &&
     spawnError.code === "ETIMEDOUT"
@@ -196,7 +197,9 @@ function runStep(label, file, args, timeoutMs = STEP_TIMEOUT_DEFAULT_MS) {
     writeLog("ERROR", `${label} 超时（${Math.round(timeoutMs / 1000)}s）`);
     return { ok: false, stdout: "", stderr: "" };
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const stdout = String(r.stdout ?? "");
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const stderr = String(r.stderr ?? "");
   if (stdout.trim()) {
     writeLog("INFO", stdout.trim());
@@ -500,6 +503,7 @@ function pythonMeetsFloor(pythonPath) {
     timeoutMs: 30_000,
     echo: false, // 版本串从 stdout/stderr 解析，回显不得掺入
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
   const m = /Python\s+(?<major>\d+)\.(?<minor>\d+)(?:\.(?:\d+))?/.exec(out);
   if (!m) {

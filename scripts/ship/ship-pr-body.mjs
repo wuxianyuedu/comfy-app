@@ -229,6 +229,7 @@ const AUTO_SECTION_MARKER = "> 以下为 `pnpm ship` 自动拼装的事实段";
  * @returns {{head: string, found: boolean}} `head` = 标记之前的正文（含人写部分，去尾空行）
  */
 function splitAtAutoMarker(current) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const lines = String(current ?? "").split("\n");
   for (let i = lines.length - 1; i >= 0; i -= 1) {
     if ((lines[i] ?? "").startsWith(AUTO_SECTION_MARKER)) {

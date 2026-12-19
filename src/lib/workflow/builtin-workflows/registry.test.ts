@@ -53,7 +53,7 @@ describe("内置工作流固件", () => {
     });
   });
 
-  it("固件带着 #5148 的性能修复：caption 扩写 thinking 关闭", () => {
+  it("固件带着 caption 扩写 thinking 关闭的性能修复", () => {
     const copy: unknown = JSON.parse(JSON.stringify(firmware));
     const seed = parseBuiltinWorkflow(copy);
     expect(validateBuiltinWorkflow(seed)).toEqual([]);
@@ -87,7 +87,32 @@ describe("内置工作流固件", () => {
     expect(() => parseBuiltinWorkflow(null)).toThrow("不是对象");
   });
 
-  it("固件钉死 MiniMax H3 的独立超时，按稳定 id 可查（ISSUE #5378）", () => {
+  it("没有 caption 扩写节点的固件（如 I2I 编辑类）不因 thinking 被误拦", () => {
+    const copy: unknown = JSON.parse(JSON.stringify(firmware));
+    const strip = (n: unknown): void => {
+      if (!isRecord(n)) {
+        return;
+      }
+      if (n.type === "TextGenerateV2") {
+        n.type = "ImageEdit";
+      }
+      if (Array.isArray(n.nodes)) {
+        for (const child of n.nodes) {
+          strip(child);
+        }
+      }
+      if (isRecord(n.definitions) && Array.isArray(n.definitions.subgraphs)) {
+        for (const sub of n.definitions.subgraphs) {
+          strip(sub);
+        }
+      }
+    };
+    strip(copy);
+    const problems = validateBuiltinWorkflow(parseBuiltinWorkflow(copy));
+    expect(problems.some((p) => p.includes("thinking 未关闭"))).toBe(false);
+  });
+
+  it("固件钉死 MiniMax H3 的独立超时，按稳定 id 可查", () => {
     expect(firstSeed().timeoutMs).toBe(900_000);
     expect(builtinTimeoutMsForId("nm5ni3vap18nn4kmq4rc2chc")).toBe(900_000);
     expect(builtinTimeoutMsForId("unknown-id")).toBeNull();

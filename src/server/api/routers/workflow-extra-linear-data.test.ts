@@ -2,7 +2,7 @@ import type * as LoggerModule from "~/lib/core/logger";
 import type * as EnvfileModule from "~/lib/envfile";
 import type * as RawModule from "~/lib/comfyui/raw";
 import type * as AppSettingsModule from "~/lib/app-settings/app-settings.server";
-import type * as ImportSourceModule from "~/lib/comfyui/importSource";
+import type * as ImportSourceModule from "~/lib/comfyui/import-source";
 /**
  * rawJson 的 `extra` 字段 round-trip 测试：ComfyUI 前端 App Mode 把「选中的输入/输出引脚」
  * 写进工作流 JSON 的 `extra.linearData`（随 RAW 原件保存）。应用要靠这个字段把
@@ -45,7 +45,7 @@ vi.mock("~/lib/app-settings/app-settings.server", async (importOriginal) => {
     })),
   };
 });
-vi.mock("~/lib/comfyui/importSource", async (importOriginal) => ({
+vi.mock("~/lib/comfyui/import-source", async (importOriginal) => ({
   ...(await importOriginal<typeof ImportSourceModule>()),
   importFromLocalPath: vi.fn(),
   reimportFromSource: vi.fn(),

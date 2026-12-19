@@ -295,6 +295,7 @@ export function describeSpawnFailure(error) {
   if (typeof error === "string") {
     return error;
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return error.code ?? error.message ?? "UNKNOWN";
 }
 

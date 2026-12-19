@@ -57,6 +57,7 @@ export function enrichFromViewNodes(
           localized?: string;
           multiline?: boolean;
           name: string;
+          seedMode?: string;
           type?: string;
           widgetValue?: unknown;
         }>;
@@ -66,10 +67,12 @@ export function enrichFromViewNodes(
 ): Record<string, WorkflowIOEntry> {
   const out: Record<string, WorkflowIOEntry> = {};
   for (const node of nodes ?? []) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     if (!node?.id) {
       continue;
     }
     for (const input of node.raw_inputs ?? []) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       if (!input?.name) {
         continue;
       }
@@ -84,6 +87,7 @@ export function enrichFromViewNodes(
         label,
         type: input.type ?? "*",
         ...(input.multiline === undefined ? {} : { multiline: input.multiline }),
+        ...(input.seedMode === undefined ? {} : { defaultSeedMode: input.seedMode }),
         ...(value === undefined ? {} : { defaultValue: value }),
       };
     }

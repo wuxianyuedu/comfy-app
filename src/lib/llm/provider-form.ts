@@ -201,10 +201,12 @@ export function modelFormFromView(source: ModelFormSource): ModelFormValues {
       kindValue === "chat" ? "" : resolveMediaEndpointPath(kindValue, source.endpointPath),
     smartConfig: source.smartConfig,
     contextWindow:
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       source.contextWindow === null || source.contextWindow === undefined
         ? ""
         : String(source.contextWindow),
     maxOutputTokens:
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       source.maxOutputTokens === null || source.maxOutputTokens === undefined
         ? ""
         : String(source.maxOutputTokens),

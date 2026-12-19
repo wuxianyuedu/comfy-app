@@ -115,6 +115,7 @@ export function judgeStillFailing(registered, runResult, commandLine, evidence) 
     // （登记项就该红），所以起不来会被误读成「判据通过」。这是本判据最容易骗过自己的位置。
     const errCode =
       typeof runResult.error === "object" &&
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
       runResult.error !== null &&
       "code" in runResult.error &&
       typeof runResult.error.code === "string"
@@ -260,7 +261,9 @@ function runRegistered(registered) {
   });
   return {
     status: r.status,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     stdout: r.stdout ?? "",
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     stderr: r.stderr ?? "",
     ...(r.error ? { error: r.error } : {}),
     commandLine,

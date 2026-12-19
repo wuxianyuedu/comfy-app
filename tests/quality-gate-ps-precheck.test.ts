@@ -40,6 +40,7 @@ const tmpDirs: Array<string> = [];
 function driftOneOverride(real: string, key: string): string {
   const escaped = key.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
   const hit = new RegExp(`^  ${escaped}: (\\S+)$`, "m").exec(real);
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   if (hit?.[1] === undefined || hit?.[1] === "") {
     throw new Error(
       `pnpm-lock.yaml 的 overrides 里找不到 "${key}" —— 变异点必须由内容现取，` +
@@ -115,6 +116,7 @@ function runGate(root: string): { out: string; status: number } {
     ],
     { cwd: root, encoding: "utf8", timeout: 180_000 },
   );
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   return { status: r.status ?? -1, out: `${r.stdout ?? ""}${r.stderr ?? ""}` };
 }
 
@@ -261,6 +263,7 @@ describe.skipIf(!hasPs)("运行器真跑：判决必须来自子进程真的执�
       ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", GATE_PS1, "-Mode", "dependencyAudit"],
       { cwd: ROOT, encoding: "utf8", timeout: 240_000 },
     );
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
     expect(out).toContain("[dep-audit]");
     expect(out).not.toContain("（没跑起来：");

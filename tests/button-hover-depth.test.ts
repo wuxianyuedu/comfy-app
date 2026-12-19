@@ -57,6 +57,10 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, string]> = [
     "components/workshop/ModelTestTree.tsx",
     "模型树单选叶子的选中态悬停钉住 primary-soft：role=radio 的已选中档不翻底色，同 select-chip 钉法",
   ],
+  [
+    "components/studio/history/HistoryProductsSection.tsx",
+    "产物卡片下载角标只在 group-hover / focus 时显形（opacity 0→100 承担反馈），底色 hover 保持同值，避免浮层随悬停翻层",
+  ],
 ];
 
 /** 拆一个 Tailwind 工具 token 为 { theme, modifiers, utility }。 */
@@ -119,6 +123,66 @@ function* walkTsx(dir: string): Generator<string> {
   }
 }
 
+type HoverColor = { alpha: number; color: string };
+type HoverSet = { bases: Array<HoverColor>; hovers: Array<HoverColor> };
+
+/** 检查一对常 / 悬停背景：同色要求悬停更深；表面阶梯要求悬停不比常态更浅。 */
+function checkHoverPair({
+  rel,
+  line,
+  theme,
+  hover,
+  base,
+  literal,
+  excepted,
+  findings,
+}: {
+  base: HoverColor;
+  excepted: boolean;
+  findings: Array<string>;
+  hover: HoverColor;
+  line: number;
+  literal: string;
+  rel: string;
+  theme: string;
+}): void {
+  /* ① 同一有效 token：hover 的 α 必须更大。 */
+  if (hover.color === base.color && hover.alpha <= base.alpha) {
+    if (!excepted) {
+      findings.push(
+        `${rel}:${line} [${theme}] bg-${base.color}/${base.alpha} → hover:bg-${hover.color}/${hover.alpha}（同值或更浅）\n    ${literal.trim().slice(0, 160)}`,
+      );
+    }
+    return;
+  }
+  /* ② 表面阶梯：hover 档位不得更浅。 */
+  const baseRank = SURFACE_RANK.get(base.color);
+  const hoverRank = SURFACE_RANK.get(hover.color);
+  if (baseRank !== undefined && hoverRank !== undefined && hoverRank < baseRank) {
+    findings.push(
+      `${rel}:${line} [${theme}] bg-${base.color} → hover:bg-${hover.color}（悬停比常态更浅）\n    ${literal.trim().slice(0, 160)}`,
+    );
+  }
+}
+
+/** 对一份类串收集到的各主题常 / 悬停对逐对检查。 */
+function scanHoverSets(
+  rel: string,
+  line: number,
+  literal: string,
+  sets: Map<string, HoverSet>,
+  findings: Array<string>,
+): void {
+  const excepted = EXCEPTIONS.some(([path]) => rel === path);
+  for (const [theme, set] of sets) {
+    for (const hover of set.hovers) {
+      for (const base of set.bases) {
+        checkHoverPair({ rel, line, theme, hover, base, literal, excepted, findings });
+      }
+    }
+  }
+}
+
 describe("按钮悬停态必须加深非悬停态（#4074）", () => {
   const findings: Array<string> = [];
   for (const file of walkTsx(SRC_ROOT)) {
@@ -152,30 +216,7 @@ describe("按钮悬停态必须加深非悬停态（#4074）", () => {
         }
         sets.set(theme, set);
       }
-      for (const [theme, set] of sets) {
-        for (const hover of set.hovers) {
-          for (const base of set.bases) {
-            const excepted = EXCEPTIONS.some(([path]) => rel === path);
-            /* ① 同一有效 token：hover 的 α 必须更大。 */
-            if (hover.color === base.color && hover.alpha <= base.alpha) {
-              if (!excepted) {
-                findings.push(
-                  `${rel}:${line} [${theme}] bg-${base.color}/${base.alpha} → hover:bg-${hover.color}/${hover.alpha}（同值或更浅）\n    ${literal.trim().slice(0, 160)}`,
-                );
-              }
-              continue;
-            }
-            /* ② 表面阶梯：hover 档位不得更浅。 */
-            const baseRank = SURFACE_RANK.get(base.color);
-            const hoverRank = SURFACE_RANK.get(hover.color);
-            if (baseRank !== undefined && hoverRank !== undefined && hoverRank < baseRank) {
-              findings.push(
-                `${rel}:${line} [${theme}] bg-${base.color} → hover:bg-${hover.color}（悬停比常态更浅）\n    ${literal.trim().slice(0, 160)}`,
-              );
-            }
-          }
-        }
-      }
+      scanHoverSets(rel, line, literal, sets, findings);
     }
   }
 

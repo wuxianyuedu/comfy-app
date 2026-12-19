@@ -1,5 +1,5 @@
 import { CAMERA_MOVE_IDS, findCameraMove } from "./builtin-camera-moves";
-import { LINE_STYLE_PRESETS } from "./builtin-line-styles";
+import { jobOutlineSchema, resolveLineStyle } from "./builtin-line-styles";
 /** 合同 v2 → Blender 渲染作业（`BlenderJob`）的纯映射（P4-A）。
  *
  * 这一层是「声明式合同」与「固定渲染器」之间唯一的翻译口：合同里的预设 id、度/米、
@@ -106,6 +106,7 @@ const jobCharacterSchema = z
     ),
     id: z.string().min(1),
     name: z.string(),
+    modelRef: z.string().min(1).nullable().default(null),
     body: z.object({ height: z.number(), build: z.number() }).strict(),
     head: z.object({ jaw: z.number(), cheek: z.number(), chin: z.number() }).strict(),
     eyes: z
@@ -133,10 +134,20 @@ export const blenderJobSchema = z
       .nullable(),
     camera: z
       .object({
+        /* 机位安全边界：预设给了就钳制构图 / 运镜，null = 不钳制（开阔场景）。 */
+        bounds: z
+          .object({
+            max: z.tuple([z.number(), z.number(), z.number()]),
+            min: z.tuple([z.number(), z.number(), z.number()]),
+          })
+          .strict()
+          .nullable(),
         fstop: z.number().nullable(),
         lens: z.number(),
         /* 构图（L3）：模板 id；null = 机位自带构图。 */
-        composition: z.enum(["rule_of_thirds", "center", "low_angle", "over_shoulder"]).nullable(),
+        composition: z
+          .enum(["rule_of_thirds", "center", "low_angle", "over_shoulder", "symmetry", "diagonal"])
+          .nullable(),
         /* 运镜（L3）：duration + 合并后的参数；null = 固定机位。 */
         move: z
           .object({
@@ -154,7 +165,7 @@ export const blenderJobSchema = z
     frames: z.number().int().positive(),
     lights: z.array(jobLightSchema),
     lineQuality: z.enum(["default", "enhanced"]),
-    outline: z.object({ color: z.string(), opacity: z.number(), width: z.number() }).strict(),
+    outline: jobOutlineSchema,
     palette: z
       .object({
         base: z.string(),
@@ -218,13 +229,18 @@ function resolveSky(render: RenderSpec): SkySpec {
   return fallback;
 }
 
-/** 场景件 + 预设件合并（预设在前，内联件可覆盖同名 id）；灯按「内联 + 预设」顺序合并。 */
+/** 机位安全边界（作业里是元组：驱动按 [x,y,z] 读）。 */
+type CameraBounds = { max: [number, number, number]; min: [number, number, number] };
+
+/** 场景件 + 预设件合并（预设在前，内联件可覆盖同名 id）；灯按「内联 + 预设」顺序合并。
+ *  机位边界取第一个带 bounds 的预设（同一镜头一般只用一个场景）。 */
 function resolveSets(
   render: RenderSpec,
   inline: ReadonlyArray<SetPiece>,
-): { lights: Array<LightSpec>; sets: Array<SetPiece> } {
+): { bounds: CameraBounds | null; lights: Array<LightSpec>; sets: Array<SetPiece> } {
   const pieces = new Map<string, SetPiece>();
   const lights: Array<LightSpec> = [...render.lights];
+  let bounds: CameraBounds | null = null;
   for (const ref of render.setPresetRefs) {
     const preset = findSetPreset(ref);
     if (preset === undefined) {
@@ -234,6 +250,13 @@ function resolveSets(
       pieces.set(piece.id, piece);
     }
     lights.push(...preset.lights);
+    if (bounds === null && preset.camera?.bounds !== undefined) {
+      const box = preset.camera.bounds;
+      bounds = {
+        max: [box.max.x, box.max.y, box.max.z],
+        min: [box.min.x, box.min.y, box.min.z],
+      };
+    }
   }
   for (const piece of inline) {
     pieces.set(piece.id, piece);
@@ -244,7 +267,7 @@ function resolveSets(
   if (lights.length === 0) {
     throw new BlenderJobError("没有灯：场景预设里至少要有一盏平行光");
   }
-  return { lights, sets: [...pieces.values()] };
+  return { bounds, lights, sets: [...pieces.values()] };
 }
 
 /** 动作参数：内置默认值 + 合同覆盖，缺键补默认；未知键由 QA 拦截。 */
@@ -310,7 +333,7 @@ export function compileBlenderJob(contract: CodeFilmContract, shotId: string): B
     throw new BlenderJobError(`镜头 ${shotId} 没有机位（cameraSpec）`);
   }
 
-  const { lights, sets } = resolveSets(render, contract.sets);
+  const { bounds, lights, sets } = resolveSets(render, contract.sets);
   const palette = resolvePalette(render);
   const sky = resolveSky(render);
   const frames = slice.endFrame - slice.startFrame;
@@ -329,6 +352,7 @@ export function compileBlenderJob(contract: CodeFilmContract, shotId: string): B
             threshold: render.bloom.threshold,
           },
     camera: {
+      bounds,
       composition: camera.composition ?? null,
       fstop: camera.fstop ?? null,
       lens: camera.lens,
@@ -361,13 +385,15 @@ export function compileBlenderJob(contract: CodeFilmContract, shotId: string): B
       strength: light.strength,
     })),
     outline: (() => {
-      const style = render.lineStyle;
-      const preset =
-        style?.presetRef === undefined ? undefined : LINE_STYLE_PRESETS[style.presetRef];
+      const style = resolveLineStyle(render.lineStyle, render.outlineWidth);
       return {
         color: render.outlineColor,
-        opacity: style?.opacity ?? preset?.opacity ?? 1,
-        width: style?.width ?? preset?.width ?? render.outlineWidth,
+        jitter: style.jitter,
+        opacity: style.opacity,
+        paperGrain: style.paperGrain,
+        paperMode: style.paperMode,
+        taper: style.taper,
+        width: style.width,
       };
     })(),
     palette: {
@@ -392,6 +418,7 @@ export function compileBlenderJob(contract: CodeFilmContract, shotId: string): B
       actions: shot.actions.filter((use) => use.actorId === character.id).map(resolveAction),
       id: character.id,
       name: character.name,
+      modelRef: character.modelRef ?? null,
       body: character.body,
       head: character.head,
       eyes: character.eyes,

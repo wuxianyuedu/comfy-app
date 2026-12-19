@@ -117,7 +117,9 @@ export async function GET(
       headers: { "Content-Type": contentTypeForPath(abs), ...SHARED_HEADERS },
     });
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const start = window?.start ?? 0;
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const length = (window?.endInclusive ?? size - 1) - start + 1;
 
   /* 只读要的那一段：`read(buffer, 0, length, position)` 的第四个参数是文件里的
@@ -139,6 +141,7 @@ export async function GET(
       }
       if (bytesRead !== buf.length) {
         buf = buf.subarray(0, bytesRead);
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
         if (window) {
           effectiveWindow = { start, endInclusive: start + bytesRead - 1 };
         }
@@ -156,6 +159,7 @@ export async function GET(
     "Content-Type": contentTypeForPath(abs),
     ...SHARED_HEADERS,
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
   if (effectiveWindow) {
     headers.set("Content-Range", contentRangeHeader(effectiveWindow, size));
     return new Response(new Uint8Array(buf), { status: 206, headers });

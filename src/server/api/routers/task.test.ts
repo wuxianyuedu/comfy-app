@@ -291,8 +291,27 @@ describe("task.list", () => {
     expect(img.progress).toBe(1);
     expect(img.error).toBeNull();
     expect(img.outputCount).toBe(1);
+    /* 封面实际像素随产物行下发（卡片优先读它，不必再解码探针）。 */
+    expect(img.coverWidth).toBe(512);
+    expect(img.coverHeight).toBe(512);
     expect(res.tasks[1]!.mediaType).toBe("video"); // taskType "T2V" → /2V$/ 兜底
     expect(res.tasks[1]!.outputCount).toBe(1);
+  });
+
+  it("老行没记宽高 ⇒ 投影给 null（卡片据此退回解码探针，不拿 0 冒充尺寸）", async () => {
+    seedTask(tdb, {
+      id: "task-legacy",
+      userId: "user-a",
+      type: "TXT2IMG",
+      status: "COMPLETED",
+      images: [
+        { ...COVER("img-legacy", "/generated/task-legacy/1.png"), height: null, width: null },
+      ],
+      createdAt: new Date(2000),
+    });
+    const res = await createCaller(makeCtx()).list({});
+    expect(res.tasks[0]?.coverWidth).toBeNull();
+    expect(res.tasks[0]?.coverHeight).toBeNull();
   });
 
   it("outputCount 来自已装载的 task.images 行数：多图 / 多视频都按个计数（#5702）", async () => {

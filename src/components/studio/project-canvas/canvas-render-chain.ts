@@ -71,7 +71,7 @@ const KIND_CHAIN: Record<NodeKind, Array<RenderChainModule>> = {
     },
   ],
   /* agent 节点当前无专属渲染链模块：原 agentic 链路已随 #4100 退役（零生产
-   * 消费方，Agent 对话改走 /api/agent/chat 的 server.ts 链路），这里留空 =
+   * 消费方，内置对话工具亦已移除、指挥统一走 CLI/MCP），这里留空 =
    * 只显示公共链路。kind 本身保留（ResultCard 仍防御性处理 agent 分支）。 */
   agent: [],
   text: [
@@ -102,6 +102,7 @@ export function getProjectCanvasRenderChain(kind: NodeKind): Array<RenderChainMo
   const extra = KIND_CHAIN[kind];
   /* 运行期防御：kind 可能来自外部 JSON，落在 NodeKind 联合之外时
    * 索引结果为 undefined（类型层面不可达，但保留既有兜底语义）。 */
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   if (extra === undefined) {
     return [...CANVAS_COMMON];
   }

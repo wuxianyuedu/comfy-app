@@ -138,7 +138,7 @@ function captureProcessExit() {
     code = typeof c === "number" ? c : 0;
     // 用哨兵打断当前判据的调用栈；由 runGate() 的 catch 识别并当作正常结束。
     const sentinel = new Error("__gate_exit__");
-    sentinel.__gateExit = true;
+    sentinel.gateExit = true;
     throw sentinel;
   };
   return {
@@ -225,7 +225,7 @@ function runGate(gate, parsed) {
       code = exit.code;
     }
   } catch (error) {
-    if (error?.__gateExit) {
+    if (error?.gateExit) {
       code = exit.code ?? 0;
     } else {
       /* 判据自己抛了异常 = 判据没跑成，不能读成「通过」（§13.5.12 那一族）。

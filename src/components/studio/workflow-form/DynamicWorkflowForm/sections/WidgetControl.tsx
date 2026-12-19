@@ -101,6 +101,7 @@ export function WidgetControl({
       const randomSeed = isSeed && seedMode === "random";
       const stepper = (
         <NumberField
+          ariaLabel={label}
           decimalPlaces={entry.control === "float" ? bounds.decimalPlaces : 0}
           disabled={disabled || randomSeed}
           max={bounds.max}
