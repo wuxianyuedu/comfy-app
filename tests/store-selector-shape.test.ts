@@ -133,8 +133,14 @@ describe("② 清单与仓库同步：漏登记新 store 会红", () => {
   });
 
   it("两份配置都 import 唯一出处，不再各抄一份名单（#6415：抄两份就得再写一条对照用例）", () => {
-    for (const file of [CONFIG, RULER_CONFIG]) {
-      const src = readFileSync(file, "utf8");
+    const paritySource = [
+      CONFIG,
+      path.join(ROOT, "scripts/lib/oxlint-parity-overrides-a.mjs"),
+      path.join(ROOT, "scripts/lib/oxlint-parity-overrides-b.mjs"),
+    ]
+      .map((file) => readFileSync(file, "utf8"))
+      .join("\n");
+    for (const src of [paritySource, readFileSync(RULER_CONFIG, "utf8")]) {
       expect(src).toContain("store-selector-hooks.mjs");
       /* 反向：名单本体不许再落在配置里 —— 落回去就等于把唯一出处又拆成两份。 */
       expect(src.includes("const STORE_SELECTOR_HOOKS = [")).toBe(false);
