@@ -241,14 +241,14 @@ export function extractFailureWindow(text) {
   }
   let start = 0;
   for (let i = errIdx; i >= 0; i -= 1) {
-    if (lines[i]?.startsWith("##[group]")) {
+    if (lines[i]?.includes("##[group]")) {
       start = i;
       break;
     }
   }
   let end = lines.length;
   for (let i = errIdx; i < lines.length; i += 1) {
-    if (lines[i]?.startsWith("##[endgroup]")) {
+    if (lines[i]?.includes("##[endgroup]")) {
       end = i + 1;
       break;
     }
