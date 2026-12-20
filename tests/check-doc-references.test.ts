@@ -22,6 +22,10 @@ const PROBE = createProbeTree(REAL_ROOT);
 /** 本文件的「仓库根」= 那份克隆：判据、渲染件、探针写盘全部落在它里面。 */
 const REPO_ROOT = PROBE.dir;
 const CHECK = join(REPO_ROOT, "scripts", "gates/check-doc-references.cjs");
+/** 拆件后的主体分片与入口合读：源码断言与入口调用都按真实落点核验。 */
+function checkSource(): string {
+  return `${readFileSync(CHECK, "utf8")}\n${readFileSync(join(REPO_ROOT, "scripts", "gates/doc-references-gate-parts.cjs"), "utf8")}`;
+}
 
 /** 「文档怎么引用门禁」那三条判据的分片（在 `check-doc-gate-refs.cjs`）。分两份读：那一半判的不是「硬编码
  * 值 / 路径 / 端口」，合住一份越过了文件长度硬闸；接入点仍在 `check-doc-references.cjs` 的 `main`。于是
@@ -300,7 +304,7 @@ describe("FACTS 的并行引用点（onlyDocs ∪ otherDocs）", () => {
   });
 
   it("校验脚本按 onlyDocs ∪ otherDocs 取并集，而不是只看 onlyDocs", () => {
-    const src = docText("scripts/gates/check-doc-references.cjs");
+    const src = checkSource();
     expect(src).toContain("f.otherDocs");
   });
 });
@@ -432,7 +436,7 @@ describe("校验范围守卫（SCOPED_DOC_DIRS / SCOPED_DOC_EXEMPTIONS）", () =
   });
 
   it("守卫已接入 main 流程（不是定义了却没人调用）", () => {
-    const script = readFileSync(CHECK, "utf8");
+    const script = checkSource();
     expect(script).toContain("checkScopeCoverage()");
     // 必须被 main 以独立语句调用，而不是「文本里出现过」（见 isCalledInMain 的变异实测）
     expect(isCalledInMain(script, "checkScopeCoverage()")).toBe(true);
@@ -445,7 +449,7 @@ describe("台账命令口径守卫（AGENTS 硬规则 1：包管理只用 pnpm�
    * 同时放行**说明性引用**（写出「改为/修正/pnpm」等纠正词的上下文）。 */
 
   it("已接入 main 流程（不是定义了却没人调用）", () => {
-    const script = readFileSync(CHECK, "utf8");
+    const script = checkSource();
     expect(script).toContain("function checkLedgerCommands()");
     expect(isCalledInMain(script, "checkLedgerCommands()")).toBe(true);
   });
@@ -534,7 +538,7 @@ describe("用户面文档不许教跑不通的驱动（ISSUE #2580）", () => {
   }
 
   it("已接入 main 流程（定义了却没人调用 = 没有执行者）", () => {
-    const script = readFileSync(CHECK, "utf8");
+    const script = checkSource();
     expect(script).toContain("function checkRuntimeAbsentDriverCommands()");
     expect(isCalledInMain(script, "checkRuntimeAbsentDriverCommands()")).toBe(true);
   });
@@ -596,7 +600,7 @@ describe("AGENTS.md ↔ standards 漂移守卫", () => {
    * {{占位符}} 的 docs/generated/AGENTS.md 冗余副本。细节见脚本顶部段注释。 */
 
   it("已接入 main 流程（不是定义了却没人调用）", () => {
-    const script = readFileSync(CHECK, "utf8");
+    const script = checkSource();
     expect(script).toContain("function checkAgentsMdDrift()");
     expect(isCalledInMain(script, "checkAgentsMdDrift()")).toBe(true);
   });
@@ -607,7 +611,7 @@ describe("AGENTS.md ↔ standards 漂移守卫", () => {
     // docs/generated/AGENTS.md，产物里没有占位符替换、只是同一份内容，反而
     // 让读者以为可以改产物（规范 §13.5.5 明确「禁止手改生成物」）。
     expect(mod.SCOPED_DOCS).not.toContain("AGENTS.md");
-    const script = readFileSync(CHECK, "utf8");
+    const script = checkSource();
     const ledgerBody = script.slice(
       script.indexOf("function checkLedgerCommands()"),
       script.indexOf("function shouldApplyFactToDoc"),
@@ -673,7 +677,7 @@ describe("AGENTS.md ↔ standards 漂移守卫", () => {
   });
 
   it("豁免判据落在 .gitignore 上，不是又列一份人工名单", () => {
-    const script = readFileSync(CHECK, "utf8");
+    const script = checkSource();
     expect(script).toContain("function gitignoredRootNames()");
     expect(script).toContain("GITIGNORED_ROOT_NAMES.has(p)");
     // 反向：真不存在的路径仍要拦（豁免只覆盖 .gitignore 里登记过的名字）。
@@ -741,7 +745,7 @@ describe("文档不许用「第 N 步」引用门禁步骤（ISSUE #1374）", ()
      * 所以两件事各读一份文件 —— 拿 `check-doc-references.cjs` 去找函数定义会落空，
      * 那是「它搬了家」而不是「它没接上」。 */
     expect(gateRefsSource()).toContain("function checkGateStepIndexRefs(problems)");
-    const script = readFileSync(CHECK, "utf8");
+    const script = checkSource();
     /* 接入形态是 `checkGateStepIndexRefs(problems)`：判据把结论 push 进主脚本的
      * `problems` 数组（探针树里跑的是真脚本，全局变量不存在）。 */
     expect(isCalledInMain(script, "checkGateStepIndexRefs(problems)")).toBe(true);
@@ -898,9 +902,7 @@ describe("§13.1 那份清单与 pre-commit 的 D 组逐字一致（ISSUE #1404�
   it("已接入 main 流程（不是定义了却没人调用）", () => {
     expect(gateRefsSource()).toContain("function checkGateChecklistMatchesHook(problems)");
     /* 接入点读主脚本：函数定义在分片、调用在 `main`，两件事读两个文件。 */
-    expect(
-      isCalledInMain(readFileSync(CHECK, "utf8"), "checkGateChecklistMatchesHook(problems)"),
-    ).toBe(true);
+    expect(isCalledInMain(checkSource(), "checkGateChecklistMatchesHook(problems)")).toBe(true);
   });
 
   it("量具自己没坏：注释掉的调用不算「已接入」", () => {
@@ -999,7 +1001,7 @@ describe("门禁的步数也不许写进文档（ISSUE #1407，签字口径 (a)�
   it("已接入 main 流程（定义了却没人调用 = 假判据）", () => {
     expect(gateRefsSource()).toContain("function checkGateStepCounts(problems)");
     /* 同上：定义在分片、调用在 `main`。 */
-    expect(isCalledInMain(readFileSync(CHECK, "utf8"), "checkGateStepCounts(problems)")).toBe(true);
+    expect(isCalledInMain(checkSource(), "checkGateStepCounts(problems)")).toBe(true);
   });
 
   it("量具自己没坏：注释掉的调用不算「已接入」", () => {

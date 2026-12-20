@@ -214,7 +214,7 @@
       "why": "同上：一条都没有 ⇒ 这条判据什么都没看到，必须红而不是绿。"
     },
     {
-      "file": "scripts/gates/check-bundle-budget.cjs",
+      "file": "scripts/gates/bundle-budget-parts.cjs",
       "const": "MIN_CHUNKS",
       "value": 20,
       "unit": "个 chunk",
@@ -313,7 +313,7 @@
       "why": "幂等/并发棘轮账本（B/C/D/E 四档按文件计条数，规则本体在 idempotency-scan.cjs）的格式版本戳，不是判红阈值 —— 改识别口径才抬它，抬了旧基线数字就不再是同一个量；入账只为「别处新增承重数值时这格不装看不见」。"
     },
     {
-      "file": "scripts/gates/check-scripts-typecheck.cjs",
+      "file": "scripts/gates/scripts-typecheck-gate-parts.cjs",
       "const": "RULE_VERSION",
       "value": 1,
       "unit": "版本戳",
@@ -538,7 +538,7 @@
       "why": "基础设施档同一把提醒尺（#3473），与 R5 侧组内同数；--staged 档只念本次暂存触碰的文件。"
     },
     {
-      "file": "scripts/gates/check-bundle-budget.cjs",
+      "file": "scripts/gates/bundle-budget-parts.cjs",
       "const": "GIT_READ_BUDGET_MS",
       "value": 30000,
       "unit": "ms",
