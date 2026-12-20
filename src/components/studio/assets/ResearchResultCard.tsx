@@ -7,7 +7,7 @@
  * 取数或传输层（规范 17 §17.2 / §18.4）。
  */
 import type { ReactNode } from "react";
-import { FolderPlus } from "lucide-react";
+import { FolderPlus, WandSparkles } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { ViewableImage } from "~/components/ui/image-viewer";
@@ -64,6 +64,7 @@ export const ResearchResultCard = ({
   onAddToLibrary,
   onCancel,
   onRetry,
+  onSaveRecipe,
   renderMedia,
   result,
 }: {
@@ -75,6 +76,8 @@ export const ResearchResultCard = ({
   onCancel: (id: string) => void;
   /** 失败卡的重试出口：按当前勾选与配方重跑（#5933）。 */
   onRetry?: () => void;
+  /** 把这格的配方（提示词 / 模型 / 尺寸）沉淀到本机（维度 D）；不给则不显示。 */
+  onSaveRecipe?: () => void;
   renderMedia?: (result: ResearchResultMeta) => ReactNode;
   result?: ResearchResultMeta;
 }) => {
@@ -136,23 +139,31 @@ export const ResearchResultCard = ({
                   .filter((part) => part !== undefined && part !== null)
                   .join(" · ")}`}
               </TruncatedText>
-              {result.prompt !== undefined && result.prompt !== "" ? (
+              {result.prompt !== undefined && result.prompt !== "" && (
                 <TruncatedText className="truncate">{`提示词：${result.prompt}`}</TruncatedText>
-              ) : null}
+              )}
             </div>
           ) : null}
           {/* 同一条 2.5.3：可见文字「加入资产库」原样在名字里打头。 */}
-          <Button
-            aria-label={`加入资产库：${name}`}
-            onClick={() => {
-              onAddToLibrary(result);
-            }}
-            size="xs"
-            variant="outline"
-          >
-            <FolderPlus aria-hidden data-icon="inline-start" size={16} />
-            加入资产库
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              aria-label={`加入资产库：${name}`}
+              onClick={() => {
+                onAddToLibrary(result);
+              }}
+              size="xs"
+              variant="outline"
+            >
+              <FolderPlus aria-hidden data-icon="inline-start" size={16} />
+              加入资产库
+            </Button>
+            {onSaveRecipe !== undefined && (
+              <Button onClick={onSaveRecipe} size="xs" variant="outline">
+                <WandSparkles aria-hidden data-icon="inline-start" size={16} />
+                存为配方
+              </Button>
+            )}
+          </div>
         </>
       ) : result?.status === "failed" ? (
         /* 失败就地给「为什么 + 怎么重试」（#5936 P2，§3.16.2 第 8 条）：
