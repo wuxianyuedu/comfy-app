@@ -6054,7 +6054,7 @@ describe("check-ui-primitives.cjs（提交门槛，规范 §16.2.3）", () => {
      *
      * 挂在 `process.on("exit")` 上而不是串在 `main()` 末尾：判据命中时会走
      * `process.exit(1)`，串在末尾的打印永远到不了（第一版这么写，什么都没输出）。 */
-    const rel = "scripts/ui-primitives/ui-primitives-engine.cjs";
+    const rel = "scripts/ui-primitives/ui-primitives-engine-parts.cjs";
     const src = repo.read(rel);
     /* 探针源码里的 `stripComments` 字面量**拆开写**：本文件自己也落在
      * `tests/strip-comments-single-source.test.ts` 的扫描面里，原样写着的

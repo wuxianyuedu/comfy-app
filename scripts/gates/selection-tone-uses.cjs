@@ -84,6 +84,7 @@ const BRAND_TONE_RE = /(?<![\w-])bg-primary(?:-(?:soft|500|600))?\/(?:[1-9]|[1-3
 const TONE_ALLOW = new Set([
   "src/app/(main)/settings/components/AppUpdateSection.tsx",
   "src/app/(main)/settings/components/AppearanceSection.tsx",
+  "src/app/(main)/settings/components/AppearanceSectionParts.tsx",
   "src/app/(main)/settings/components/ComfyuiSection.tsx",
   "src/app/(main)/settings/components/LlmRemoteSection.tsx",
   "src/app/(main)/settings/components/UsageTestDialog.tsx",
@@ -116,6 +117,7 @@ const TONE_ALLOW = new Set([
   "src/components/studio/workflow-library/ParamOwnerTag.tsx",
   "src/components/studio/workflow-library/WorkflowLibraryCanvas.tsx",
   "src/components/studio/workflow-library/reference-loader/ReferenceLoaderPresetModal.tsx",
+  "src/components/studio/workflow-library/reference-loader/ReferenceLoaderPresetModalParts.tsx",
   "src/components/studio/workflow-library/sections/DetailHeader.tsx",
   "src/components/studio/workflow-library/sections/MetaEditor.tsx",
   "src/components/studio/workflow-library/sections/WorkflowNotesTab.tsx",

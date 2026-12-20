@@ -28,6 +28,25 @@
  * 消费方仍从 `ci-build-readout.mjs` 导入（那一份按既有写法转发），消费口一字不改。
  */
 import { downstreamSkipped, progressReadout } from "./ci-build-classify.mjs";
+import { stripAnsi } from "./ci-ga-daily-bundle-escalation.mjs";
+
+/** 诊断摘要里单行的最大字符数：避免超长行把终端刷屏（保留行号与可读前缀）。 */
+const MAX_LINE_CHARS = 4000;
+
+/**
+ * 把日志行清理成可直接打印的诊断行：去 ANSI、去尾空白、超长时截断并标记。
+ *
+ * @param {string} line 原始行
+ * @returns {string} 清理后的行
+ */
+function cleanLine(line) {
+  const stripped = stripAnsi(line).trimEnd();
+  if (stripped.length <= MAX_LINE_CHARS) {
+    return stripped;
+  }
+  const suffix = `…（本行已截到 ${String(MAX_LINE_CHARS)} 字符）`;
+  return `${stripped.slice(0, Math.max(0, MAX_LINE_CHARS - suffix.length))}${suffix}`;
+}
 
 /* 这一族的入参类型都来自分类那一份（`ReturnType<typeof …>` 只在 JSDoc 里用）。 */
 /**
@@ -97,10 +116,11 @@ export function stageLogExcerpt(text, opts = {}) {
     if (!line?.trim()) {
       continue;
     }
-    if (FAILURE_ANCHORS.some((re) => re.test(line))) {
-      anchors.push({ line: i + 1, text: line.trimEnd() });
-    } else if (FAILURE_MARKERS.some((re) => re.test(line))) {
-      loose.push({ line: i + 1, text: line.trimEnd() });
+    const cleaned = cleanLine(line);
+    if (FAILURE_ANCHORS.some((re) => re.test(cleaned))) {
+      anchors.push({ line: i + 1, text: cleaned });
+    } else if (FAILURE_MARKERS.some((re) => re.test(cleaned))) {
+      loose.push({ line: i + 1, text: cleaned });
     }
   }
   const anchored = anchors.length > 0;
@@ -118,7 +138,7 @@ export function stageLogExcerpt(text, opts = {}) {
     if (!line.trim()) {
       continue;
     }
-    tail.push({ line: i + 1, text: line.trimEnd() });
+    tail.push({ line: i + 1, text: cleanLine(line) });
   }
   return { failure, tail, totalLines: lines.length, demoted, anchored };
 }

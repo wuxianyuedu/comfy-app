@@ -1,4 +1,3 @@
-/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 // AI 自主执行 run 的控制端点（Phase 6 地基）。run = 挂统一项目上的「AI 跑到成片」协调态（生命周期 + 审批
 // 粒度 + 每镜 rev 快照），落 `production.run` 列、由这里**单独写**（工坊自动保存不碰 run）。两视图（画布 /
 // 工坊）都是操纵台：start/pause/resume/approve/cancel + status。status 用纯规划器算下一步动作；
@@ -8,9 +7,6 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 
 import { createTRPCRouter, authedProcedure } from "~/server/api/trpc";
-import { fireAndForget } from "~/lib/async-action";
-import { errorText } from "~/lib/error-message";
-import { logger } from "~/lib/core/logger";
 import { isPlainRecord } from "~/lib/is-record";
 import { productionRepository } from "~/lib/core/repository-production";
 import {
@@ -20,7 +16,6 @@ import {
   planNextRunAction,
   scriptDigestOf,
   toRunView,
-  type ProductionRun,
   type RunAction,
 } from "~/lib/production/run-types";
 import { preserveProgress } from "~/lib/production/run-control";
@@ -40,66 +35,11 @@ import {
   reviewShotImage,
   reviseScript,
 } from "~/server/agent/review";
+import { kickEngine, missingProductionError, applyControlMutation } from "./run-parts";
 
 const approvalModeEnum = z.enum(APPROVAL_MODES);
 const reviewModeEnum = z.enum(["gacha", "reprompt"]);
 
-/** fire-and-forget 拉起执行引擎推进 run（动态 import 解耦；引擎自带异常兜底，不外抛）。
- *  能 reject 的只剩动态 `import()` 本身（模块编译 / 加载失败）——fireAndForget 显式接住
- *  落 error 日志，不让它冒成 unhandledRejection（#4224）。 */
-function kickEngine(userId: string, projectId: string): void {
-  fireAndForget(
-    (async () => {
-      const { advanceRunLoop } = await import("~/server/agent/run-engine");
-      await advanceRunLoop(userId, projectId);
-    })(),
-    (error) => {
-      logger.error(
-        `[run] ${errorText(error, `拉起执行引擎失败（user=${userId} project=${projectId}）`)}`,
-      );
-    },
-  );
-}
-
-function missingProductionError(): TRPCError {
-  return new TRPCError({
-    code: "PRECONDITION_FAILED",
-    message: "该项目还没有生产数据（先在工坊产出内容再启动）",
-  });
-}
-
-async function planForRun(
-  userId: string,
-  projectId: string,
-  run: ProductionRun,
-): Promise<RunAction> {
-  const row = await productionRepository.getForUser(userId, projectId);
-  return planNextRunAction(toRunView(row ?? null), run);
-}
-
-type ControlDecision = { noop: true; run: ProductionRun } | { next: ProductionRun; noop: false };
-
-async function applyControlMutation(
-  userId: string,
-  projectId: string,
-  decide: (current: ProductionRun) => ControlDecision,
-): Promise<{ action: RunAction; run: ProductionRun; wrote: boolean }> {
-  const outcome = await productionRepository.mutateRun(userId, projectId, (current) => {
-    const decision = decide(current);
-    if (decision.noop) {
-      return null;
-    }
-    return { meta: undefined, next: decision.next };
-  });
-  if (!outcome) {
-    throw missingProductionError();
-  }
-  const run = outcome.next;
-  const action = outcome.wrote
-    ? await planForRun(userId, projectId, run)
-    : { kind: "idle" as const };
-  return { action, run, wrote: outcome.wrote };
-}
 export const runRouter = createTRPCRouter({
   /** 当前 run + 下一步动作（两视图轮询/刷新读它）。 */
   status: authedProcedure

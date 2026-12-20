@@ -2369,6 +2369,31 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
   `tools/toolbox/public/app.js` 与其余 55 份 `src`/`scripts` 文件共 58 份仍保留行内禁用待后续批次；
 - `ci-image-plan.mjs` 因既有判据要求「构建期第一步不得 import 任何仓库内模块」不拆件，回退为保留禁用。
 
+**清账进度（2026-12-20，拆 `max-lines` 行内禁用第二批：17 份超限文件 → 17 份分片模块）**：
+
+- 从剩余 58 份中拆出 17 份超限文件的顶层声明闭包到同目录 `-parts` / `Parts` 分片模块，
+  入口文件保留原导出与 import 路径；第二批涉及脚本工具、组件与路由模块；
+- 新增 17 份分片模块；同步补齐执行者台账 `notGates`、`@ts-nocheck` 基线与相关源码布局断言；
+  剩余 41 份保留行内禁用待后续批次。
+
+**清账进度（2026-12-20，拆 `max-lines` 行内禁用第三批：10 份超限文件 → 10 份分片模块）**：
+
+- 拆出 9 份组件文件的非导出子组件 / 辅助函数与 1 份 ship 关单脚本辅助函数到同目录 `-parts` / `Parts` 分片模块，
+  入口文件保留原导出与 import 路径；同步登记执行者台账与选中态登记；
+- 新增 10 份分片模块；剩余 30 份保留行内禁用待后续批次。
+
+**清账进度（2026-12-20，拆 `max-lines` 行内禁用第四批：3 份超限文件 → 3 份分片模块）**：
+
+- 拆出 `workflow-types.ts` 的类型 / 常量表、`DetailHeader.tsx` 的辅助函数与类型、`AdapterViewChrome.tsx` 的组件到同目录分片模块，
+  入口文件保留原导出与 import 路径；
+- 新增 3 份分片模块；剩余 27 份保留行内禁用待后续批次。
+
+**清账进度（2026-12-20，拆 `max-lines` 行内禁用第五批：6 份超限文件 → 8 份分片模块）**：
+
+- 拆出 `CharacterDetailModal`、`use-series-organizer`、`use-model-test-generate`、`ModeContractEditorView`、`AdapterEditorPanels` 与 `review.ts` 的顶层声明到同目录分片模块，
+  入口文件保留原导出与 import 路径；
+- 新增 8 份分片模块；剩余 21 份保留行内禁用待后续批次。
+
 **清账进度（2026-12-19，第五十一刀：拆 `lib/llm/server.ts` 655 → 三份）**：
 
 - `server-config.ts`（367 行）：配置与连接层（守卫 / 默认值 / 远端条目 / 配置读取 / 掩码 / 失败描述）；

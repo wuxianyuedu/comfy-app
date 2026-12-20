@@ -24,6 +24,7 @@ import {
 import { displayValue } from "~/lib/display-value";
 import { fmtBytes } from "~/lib/format-bytes";
 import { comfyQueueNotice, useComfyQueue, type ComfyQueueView } from "../hooks/use-comfy-queue";
+import { COMFYUI_SHELL_TAB_ID } from "~/lib/shell/comfyui-view-switch";
 import { MAIN_TAB_ID, useShellTabs } from "~/lib/shell/shell-tabs-store";
 
 // 「执行总控」浮窗可拖动摆位（#6290）：与右下角「创作指挥 Agent」悬浮球同用
@@ -142,8 +143,9 @@ export const QueueFloatingPanel = () => {
     storageKey: EXEC_PANEL_POSITION_KEY,
   });
 
-  // 与底部状态栏同口径：内嵌 ComfyUI 页签时隐藏，避免覆盖页内底部控件。
-  if (activeTabId !== MAIN_TAB_ID) {
+  // 主应用与内嵌 ComfyUI 网页页签都保留执行总控：用户切到 ComfyUI 网页时仍需要看队列/资源。
+  // 其它非主页签继续隐藏，避免覆盖页内底部控件；浮窗本身可拖动（#6290）。
+  if (activeTabId !== MAIN_TAB_ID && activeTabId !== COMFYUI_SHELL_TAB_ID) {
     return null;
   }
   // 首帧还没量到落点就不渲染，避免默认位闪一下再跳到记住的位置（与 Agent 悬浮球同口径）。
