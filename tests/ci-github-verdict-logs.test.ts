@@ -122,6 +122,24 @@ describe("纯函数：脱敏 / 截断 / 失败窗口", () => {
     expect(win.startLine).toBe(1);
   });
 
+  it("extractFailureWindow：GA 日志带时间戳前缀时也能定位到 group 窗口", () => {
+    const text = [
+      "2026-12-19T20:00:00.0000000Z ##[group]Run tests",
+      "2026-12-19T20:00:01.0000000Z pnpm test:coverage",
+      "2026-12-19T20:00:02.0000000Z FAIL src/foo.test.ts",
+      "2026-12-19T20:00:03.0000000Z ##[error]Process completed with exit code 1.",
+      "2026-12-19T20:00:04.0000000Z ##[endgroup]",
+      "2026-12-19T20:00:05.0000000Z ##[group]Post job cleanup",
+      "2026-12-19T20:00:06.0000000Z done",
+      "2026-12-19T20:00:07.0000000Z ##[endgroup]",
+    ].join("\n");
+    const win = extractFailureWindow(text);
+    expect(win.startLine).toBe(1);
+    expect(win.lines[0]).toContain("##[group]Run tests");
+    expect(win.lines.at(-1)).toContain("##[endgroup]");
+    expect(win.lines).not.toContain("2026-12-19T20:00:05.0000000Z ##[group]Post job cleanup");
+  });
+
   it("capStageWindow：恰好 60 KiB 不截；+1 字节截到首尾并写「全量见下载端点」", () => {
     const exact = "z".repeat(STAGE_WINDOW_MAX_BYTES);
     const win = { errors: [], lines: [exact], startLine: 1 };
