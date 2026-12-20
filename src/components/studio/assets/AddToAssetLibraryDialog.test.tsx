@@ -29,6 +29,12 @@ vi.mock("./hooks/use-asset-library", () => ({
   }),
 }));
 
+vi.mock("./hooks/use-add-many-candidates", () => ({
+  useAddManyCandidates: () => ({
+    addManyCandidates: vi.fn(() => Promise.resolve({ failed: [], ok: 0 })),
+  }),
+}));
+
 import { AddToAssetLibraryDialog } from "./AddToAssetLibraryDialog";
 
 afterEach(() => {

@@ -13,6 +13,11 @@ import { useState } from "react";
 import { Plus, Search } from "lucide-react";
 
 import { AddToAssetLibraryDialog } from "~/components/studio/assets/AddToAssetLibraryDialog";
+import type { AssetCandidate } from "~/components/studio/assets/hooks/use-asset-library";
+import {
+  ResearchResultToolbar,
+  type ResearchToolbarResult,
+} from "~/components/studio/research/ResearchResultToolbar";
 import { readPresetThumbs } from "~/components/studio/research/research-preset-thumbs";
 import {
   buildResearchLibraryTarget,
@@ -33,7 +38,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { Textarea } from "~/components/ui/textarea";
 import { cn } from "~/lib/utils";
 
-import { useStyleLibrary, type StyleResult } from "./hooks/use-style-library";
+import { useStyleLibrary, type StyleItem, type StyleResult } from "./hooks/use-style-library";
 import { StyleGenerationControls } from "./StyleGenerationControls";
 import { StyleRow } from "./StyleRow";
 import { ANIME_CHARACTER_PRESETS, SCENE_PRESETS } from "./style-presets";
@@ -47,6 +52,33 @@ export const StyleLibrary = () => {
   const selectedSlugs = new Set(c.selectedSlugs);
   const chosen = c.styles.filter((style) => selectedSlugs.has(style.slug));
   const [libraryTarget, setLibraryTarget] = useState<ResearchLibraryTarget>(null);
+  /* 批量动作条（维度 C）：对比开关与批量入库目标。 */
+  const [compare, setCompare] = useState(false);
+  const [batchTarget, setBatchTarget] = useState<{
+    candidates: Array<AssetCandidate>;
+    taskIds: Array<string>;
+  } | null>(null);
+  const handleBatchAdd = (items: ReadonlyArray<ResearchToolbarResult>) => {
+    const withUrl = items.filter(
+      (item): item is ResearchToolbarResult & { url: string } =>
+        item.url !== undefined && (item.taskId === undefined || item.taskId === ""),
+    );
+    const withTask = items.filter(
+      (item): item is ResearchToolbarResult & { taskId: string } =>
+        item.taskId !== undefined && item.taskId !== "",
+    );
+    setBatchTarget({
+      candidates: withUrl.map((item) => ({
+        category: "style",
+        ...(item.generationParams === undefined ? {} : { params: { ...item.generationParams } }),
+        ...(item.modelName === undefined ? {} : { modelName: item.modelName }),
+        ...(item.negativePrompt === undefined ? {} : { negativePrompt: item.negativePrompt }),
+        prompt: item.prompt ?? "",
+        sourceUrl: item.url,
+      })),
+      taskIds: withTask.map((item) => item.taskId),
+    });
+  };
 
   const addToLibrary = (result: StyleResult) => {
     setLibraryTarget(buildResearchLibraryTarget(result, "style"));
@@ -245,28 +277,62 @@ export const StyleLibrary = () => {
           </div>
 
           {chosen.length > 0 && (
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {chosen.map((style) => (
-                <ResearchResultCard
-                  id={style.slug}
-                  imageLabel={`${style.name} 画风`}
-                  key={style.slug}
-                  name={style.name}
-                  onAddToLibrary={addToLibrary}
-                  onCancel={(slug) => {
-                    void c.cancelOne(slug);
-                  }}
-                  onRetry={
-                    c.generating
-                      ? undefined
-                      : () => {
-                          void c.retryOne(style.slug);
-                        }
-                  }
-                  result={c.results[style.slug]}
-                />
-              ))}
-            </div>
+            <>
+              <ResearchResultToolbar
+                compare={compare}
+                done={chosen
+                  .map((style) => ({ result: c.results[style.slug], style }))
+                  .filter(
+                    (item): item is { result: StyleResult; style: StyleItem } =>
+                      item.result?.status === "done" && item.result.url !== undefined,
+                  )
+                  .map(({ result, style }) => ({
+                    generationParams: result.generationParams,
+                    key: style.slug,
+                    modelName: result.modelName,
+                    name: style.name,
+                    negativePrompt: result.negativePrompt,
+                    prompt: result.prompt,
+                    taskId: result.taskId,
+                    url: result.url,
+                  }))}
+                failedCount={
+                  chosen.filter((style) => c.results[style.slug]?.status === "failed").length
+                }
+                generating={c.generating}
+                onBatchAdd={handleBatchAdd}
+                onCompareChange={setCompare}
+                onRetryFailed={() => {
+                  /* 画风库暂无失败批量重试链路，按钮由能力位隐藏。 */
+                }}
+              />
+              <div
+                className={
+                  compare ? "grid gap-3 md:grid-cols-2" : "grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+                }
+              >
+                {chosen.map((style) => (
+                  <ResearchResultCard
+                    id={style.slug}
+                    imageLabel={`${style.name} 画风`}
+                    key={style.slug}
+                    name={style.name}
+                    onAddToLibrary={addToLibrary}
+                    onCancel={(slug) => {
+                      void c.cancelOne(slug);
+                    }}
+                    onRetry={
+                      c.generating
+                        ? undefined
+                        : () => {
+                            void c.retryOne(style.slug);
+                          }
+                    }
+                    result={c.results[style.slug]}
+                  />
+                ))}
+              </div>
+            </>
           )}
         </section>
       </div>
@@ -275,10 +341,13 @@ export const StyleLibrary = () => {
         candidate={
           libraryTarget !== null && "candidate" in libraryTarget ? libraryTarget.candidate : null
         }
+        candidates={batchTarget?.candidates ?? null}
         onClose={() => {
           setLibraryTarget(null);
+          setBatchTarget(null);
         }}
         taskId={libraryTarget !== null && "taskId" in libraryTarget ? libraryTarget.taskId : null}
+        taskIds={batchTarget?.taskIds ?? null}
       />
     </DocumentFrame>
   );

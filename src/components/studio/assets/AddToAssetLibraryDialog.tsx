@@ -37,6 +37,7 @@ import {
   type AssetScopeKey,
 } from "./asset-categories";
 import { type AssetCandidate, useAddToAssetLibrary } from "./hooks/use-asset-library";
+import { useAddManyCandidates } from "./hooks/use-add-many-candidates";
 import type { TaskItem } from "../history/history-types";
 
 export type AssetBatchResult = {
@@ -46,26 +47,33 @@ export type AssetBatchResult = {
 
 export const AddToAssetLibraryDialog = ({
   candidate = null,
+  candidates = null,
   onBatchResult,
   onClose,
   task = null,
   taskId = null,
+  taskIds = null,
   tasks = null,
 }: {
   /** 调研页（脸库 / 风格库）的远端生图结果；与 task / taskId 二选一。 */
   candidate?: AssetCandidate | null;
+  /** 批量入库的远端候选（维度 C · 素材库结果网格）；与 taskIds 可混用。 */
+  candidates?: Array<AssetCandidate> | null;
   /** 批量入库结果（历史页多选）；逐条失败明细交回调用方汇总。 */
   onBatchResult?: (result: AssetBatchResult) => void;
   onClose: () => void;
   task?: TaskItem | null;
   /** 只拿到本地任务号的落点（调研页本地通道）用它，不必伪造整行 TaskItem。 */
   taskId?: string | null;
+  /** 批量入库的本地任务号清单（维度 C）；与 tasks 二选一 —— 调研页只有任务号。 */
+  taskIds?: Array<string> | null;
   /** 批量入库的任务（#5704）；非空时优先于单任务 / 候选。 */
   tasks?: Array<TaskItem> | null;
 }) => {
   const projects = useSidebarProjects();
   const { addManyToLibrary, addFromCandidate, addToLibrary, pending } =
     useAddToAssetLibrary(onClose);
+  const { addManyCandidates } = useAddManyCandidates();
   const batchLock = useReentrancyLock();
   const [scope, setScope] = useState<AssetScopeKey>("public");
   const [projectId, setProjectId] = useState<string>("");
@@ -73,31 +81,38 @@ export const AddToAssetLibraryDialog = ({
   const [subdir, setSubdir] = useState<string>("");
 
   const batchTasks = tasks ?? [];
-  const batchMode = batchTasks.length > 0;
+  const batchTaskIds = taskIds ?? [];
+  const batchCandidates = candidates ?? [];
+  const batchCount = batchTasks.length + batchTaskIds.length + batchCandidates.length;
+  const batchMode = batchCount > 0;
   const activeProject = projects.find((p) => p.id === projectId) ?? null;
   const target = batchMode
     ? (batchTasks[0] ?? null)
     : (task ?? candidate ?? (taskId === null ? null : { id: taskId }));
   const canSubmit =
-    target !== null && (scope === "public" || (projectId !== "" && activeProject !== null));
+    batchMode ||
+    (target !== null && (scope === "public" || (projectId !== "" && activeProject !== null)));
 
   /* 入库对象摘要（#5983 P1-a）：这是一次写库动作，确认前得让用户核对「存的到底是哪几张」。
    * 单条给「工作流名 + 产物数」，批量给前 3 条工作流名 +「等」+ 共 N 条 + 预计入库张数。 */
   const singleName =
     task?.workflowName ?? (candidate === null ? "" : (candidate.workflowName ?? ""));
   const singleImages = task?.outputCount ?? 0;
-  const previewNames = batchTasks.slice(0, 3).map((item) => item.workflowName);
+  const previewNames = [
+    ...batchTasks.slice(0, 3).map((item) => item.workflowName),
+    ...batchCandidates.slice(0, 3).map((item) => item.workflowName ?? ""),
+  ].filter((item) => item !== "");
   const batchImages = batchTasks.reduce((sum, item) => sum + (item.outputCount ?? 0), 0);
   const targetSummary =
-    target === null
+    target === null && !batchMode
       ? ""
       : batchMode
-        ? `${previewNames.join("、")}${batchTasks.length > previewNames.length ? " 等" : ""} · 共 ${batchTasks.length} 条${
-            batchImages > 0 ? ` · 预计入库 ${batchImages} 张` : ""
+        ? `${previewNames.join("、")}${previewNames.length < batchCount ? " 等" : ""} · 共 ${String(batchCount)} 条${
+            batchImages > 0 ? ` · 预计入库 ${String(batchImages)} 张` : ""
           }`
         : singleName === ""
           ? ""
-          : `${singleName}${singleImages > 0 ? ` · 预计入库 ${singleImages} 张` : ""}`;
+          : `${singleName}${singleImages > 0 ? ` · 预计入库 ${String(singleImages)} 张` : ""}`;
 
   const submit = () => {
     if (target === null || !canSubmit) {
@@ -115,19 +130,34 @@ export const AddToAssetLibraryDialog = ({
       }
       void (async () => {
         try {
-          const result = await addManyToLibrary({
-            ...shared,
-            taskIds: batchTasks.map((item) => item.id),
-          });
-          onBatchResult?.({
-            failed: result.failed.map((failure) => ({
-              ...failure,
-              taskName:
-                batchTasks.find((item) => item.id === failure.taskId)?.workflowName ??
-                failure.taskId,
-            })),
-            ok: result.ok,
-          });
+          const failed: AssetBatchResult["failed"] = [];
+          let ok = 0;
+          const allTaskIds = [...batchTasks.map((item) => item.id), ...batchTaskIds];
+          if (allTaskIds.length > 0) {
+            const result = await addManyToLibrary({ ...shared, taskIds: allTaskIds });
+            ok += result.ok;
+            failed.push(
+              ...result.failed.map((failure) => ({
+                ...failure,
+                taskName:
+                  batchTasks.find((item) => item.id === failure.taskId)?.workflowName ??
+                  failure.taskId,
+              })),
+            );
+          }
+          if (batchCandidates.length > 0) {
+            const result = await addManyCandidates({ ...shared, candidates: batchCandidates });
+            ok += result.ok;
+            failed.push(
+              ...result.failed.map((failure) => ({
+                message: failure.message,
+                taskName:
+                  batchCandidates.find((item) => item.sourceUrl === failure.id)?.workflowName ?? "",
+                taskId: failure.id,
+              })),
+            );
+          }
+          onBatchResult?.({ failed, ok });
           onClose();
         } finally {
           batchLock.exit();
