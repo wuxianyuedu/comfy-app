@@ -67,7 +67,6 @@ const path = require("node:path");
 const { vanishedNote } = require("./gate-scan-read.cjs");
 const { gateChainScripts } = require("./gate-chain-scripts.cjs");
 const {
-  LEDGER,
   PROSE_ONLY_SCRIPTS,
   REPORT_ONLY,
   UPDATE,
@@ -87,10 +86,13 @@ const {
   report,
   scriptsDir,
 } = require("./gate-executors-parts.cjs");
+
+/** 台账路径在入口本地声明（写回点按本文件里的 LEDGER + writeFileSync 认）。 */
+const LEDGER = path.join(__dirname, ".gate-executor-ledger.json");
 /** 扫描期间消失的 `tests/` 文件数（由 `executorSources` 累加，结论行打印）。 */
 let vanishedTests = 0;
 
-/* ── 执行者来源（以这份清单为准，别在注释里数条数 —— 数一次就会漂）────── */
+/* ── 执行者来源（EXECUTOR_SOURCES，清单本体在 gate-executors-parts.cjs）────── */
 
 /* ── 主流程 ──────────────────────────────────────────────────── */
 

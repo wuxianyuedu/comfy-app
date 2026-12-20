@@ -341,7 +341,6 @@ const {
   REPORT_ONLY,
   ROOT,
   RULE_TIER_LABEL,
-  STRICT,
   TIER_ORDER,
   UPDATE,
   collect,
@@ -354,6 +353,9 @@ const {
   walk,
   writeBaseline,
 } = require("./ui-primitives-gate-parts.cjs");
+
+/** 入口自己读 `--strict`（与分片里的 ARGS 共用同一份参数集合）。 */
+const STRICT = ARGS.has("--strict");
 
 /* ── 采集 ────────────────────────────────────────────────── */
 

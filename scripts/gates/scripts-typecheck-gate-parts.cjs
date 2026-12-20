@@ -425,6 +425,7 @@ function readBaseline() {
  * （它由 `trackedMjs()` 现算，见文件头第 ⑤/⑥ 条）。
  *
  * @param {ReturnType<typeof tally>} cur
+ * 把收紧后的基线写回（由入口的 `--update` 通道调用）。
  */
 function writeBaseline(cur) {
   const payload = {
