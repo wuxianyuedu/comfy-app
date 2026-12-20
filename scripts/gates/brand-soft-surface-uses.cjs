@@ -106,7 +106,7 @@ const MARK_FILES = new Map(
     "src/components/studio/AppShellSidebarProjects.tsx": "侧栏打开态胶片（图标托底）",
     "src/components/studio/ModelLibrary.tsx": "模型库当前项",
     "src/components/studio/assets/AssetFolderTree.tsx": "资产目录树选中行",
-    "src/components/studio/characters/CharacterDetailModal.tsx": "立绘历史当前帧",
+    "src/components/studio/characters/CharacterDetailModalParts-2.tsx": "立绘历史当前帧",
     "src/components/workshop/ModelTestTree.tsx": "模型树当前行",
     "src/components/workshop/ModelAdaptersView.tsx": "适配器列表当前项",
     "src/components/workshop/WorkshopAside.tsx": "工坊侧栏当前选择",
