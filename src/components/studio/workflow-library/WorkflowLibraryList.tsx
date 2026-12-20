@@ -293,6 +293,7 @@ export const WorkflowLibraryList = ({
       {!empty && (
         <WorkflowListToolbar
           layout={layout}
+          onRefresh={onRefresh}
           setLayout={setLayout}
           setViewMode={setViewMode}
           view={view}

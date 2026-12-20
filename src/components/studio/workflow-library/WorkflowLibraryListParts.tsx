@@ -5,9 +5,10 @@
 
 import type { KeyboardEvent } from "react";
 
-import { LayoutGrid, List } from "lucide-react";
+import { LayoutGrid, List, RefreshCw } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
+import { Hint } from "~/components/ui/hint";
 import { SelectChip } from "~/components/ui/select-chip";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { stickyTreeHeaderClass } from "~/components/ui/tree-rows";
@@ -25,12 +26,14 @@ import type { WorkflowTreeViewId } from "./workflow-library-views";
 
 export const WorkflowListToolbar = ({
   layout,
+  onRefresh,
   setLayout,
   setViewMode,
   view,
   viewMode,
 }: {
   layout: WorkflowTreeLayoutId;
+  onRefresh?: () => void;
   setLayout: (layout: WorkflowTreeLayoutId) => void;
   setViewMode: (mode: "list" | "grid") => void;
   view: WorkflowTreeViewId;
@@ -63,6 +66,13 @@ export const WorkflowListToolbar = ({
         </span>
       )}
       <div className="flex shrink-0 items-center gap-1">
+        {onRefresh ? (
+          <Hint label="刷新列表（重新检查磁盘文件更新）">
+            <Button aria-label="刷新工作流列表" onClick={onRefresh} size="icon-sm" variant="ghost">
+              <RefreshCw className="size-3.5" data-icon="inline-start" size={14} />
+            </Button>
+          </Hint>
+        ) : null}
         <Button
           aria-label="列表视图"
           onClick={() => {
