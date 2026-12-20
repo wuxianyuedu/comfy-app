@@ -40,7 +40,7 @@ const MAX_LINE_CHARS = 4000;
  * @returns {string} 清理后的行
  */
 function cleanLine(line) {
-  const stripped = stripAnsi(String(line ?? "")).trimEnd();
+  const stripped = stripAnsi(line).trimEnd();
   if (stripped.length <= MAX_LINE_CHARS) {
     return stripped;
   }
