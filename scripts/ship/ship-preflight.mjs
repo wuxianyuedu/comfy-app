@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * ship-preflight.mjs —— `pnpm ship` 的**阶段 0**：本检出的读数与本地门（规范 §13.6 / §13.5.25 / §13.10.9）。
  *
@@ -54,30 +53,16 @@ import { logInstanceReading } from "./ship-reap.mjs";
 import {
   noCommitModeReading,
   noCommitOutsideHeadReading,
-  parsePorcelain,
   staleBaseReading,
 } from "./ship-local.mjs";
 import { envInitHint } from "../devtools/env-preflight.mjs";
+import { mergeStateVerdict, readWorktreeState } from "./ship-preflight-parts.mjs";
 
 /**
  * 本检出应用实例的归属读数（形状由 `port-reap.mjs` 的 `runningAppInstances()` 给）。
  *
  * @typedef {{running?: boolean, pids?: number[], via?: string|null}} InstanceReading
  */
-
-/**
- * 合并态复算的结论：判据自己退 1 = 真红（压 RED 并停手）；零失败 = 绿；
- * 其余（退出码取不到 / 判据退 2 = 它自己答「没有结论」）= 不压码。
- *
- * @param {Array<{ status: number | null }>} failures
- * @returns {"red" | "green" | null}
- */
-function mergeStateVerdict(failures) {
-  if (failures.length === 0) {
-    return "green";
-  }
-  return failures.some((f) => f.status === 1) ? "red" : null;
-}
 
 /**
  * 跑阶段 0。
@@ -204,65 +189,11 @@ export async function runPreflightStage(ctx) {
     codes.push(CODE.PREFLIGHT);
     return { action: "finish", codes };
   }
-  const shaRes = run("git", ["rev-parse", "HEAD"]);
-  const sha = shaRes.stdout.trim();
-  const dirty = run("git", ["-c", "core.quotePath=false", "status", "--porcelain"]);
-  const { staged, unstagedModified, untracked } = parsePorcelain(dirty.stdout);
-  /* 「单 PR 单变更」数的是**这条分支相对上游带进来的**碎片。这一格错过两次，
-   * 两次都是「挑了最省事的那个取数面」：
-   *   ① `git ls-files changelog.d` → 数出 **118 份**（整个目录的存量）⇒ 恒真，
-   *      那条守卫等于没有，而它看起来像在判什么，比不判更糟；
-   *   ② 改成只看工作树 → 第一次跑把碎片提交掉之后，工作树干净 ⇒ **恒假**，
-   *      于是 `pnpm ship --merge`（同一条分支上的第二次跑）在 preflight 就被拒。
-   * 正确的面是**两者取并**：分支相对上游基线已提交的 + 还没提交的。
-   * 「同一条分支上重跑要还能过」这一向是 ② 的修法自己带出来的，见用例。 */
-  const branchFragRes = baseRef
-    ? run("git", [
-        "-c",
-        "core.quotePath=false",
-        "diff",
-        "--name-only",
-        `${baseRef}...HEAD`,
-        "--",
-        "changelog.d",
-      ])
-    : { stdout: "" };
-  const workFragRes = run("git", [
-    "-c",
-    "core.quotePath=false",
-    "status",
-    "--porcelain",
-    "--",
-    "changelog.d",
-  ]);
-  const frags = [
-    ...new Set([
-      ...branchFragRes.stdout
-        .split("\n")
-        .map((s) => s.trim())
-        .filter((p) => p.endsWith(".md")),
-      ...workFragRes.stdout
-        .split("\n")
-        .map((l) => l.slice(2).trim()) // `XY <path>`：前两列是状态位
-        .filter((p) => p.endsWith(".md")),
-    ]),
-  ];
-  /* 落地验真只认**本分支带进来的**碎片（ISSUE #3714）：工作区里可能躺着下一件
-   * 差事的在途碎片（未提交、不属于本分支），把它也算进「必须在合并提交里」
-   * 会让并行工作的下一次合并被误判成「没验真」。分支侧 diff 是「这个 PR 带了
-   * 什么」的权威面；只在工作区的碎片照常进 `frags`（单子读数用），但不参与
-   * 落地验真，这里念一行说明去向。 */
-  const landableFrags = branchFragRes.stdout
-    .split("\n")
-    .map((s) => s.trim())
-    .filter((p) => p.endsWith(".md"));
-  const workOnlyFrags = frags.filter((p) => !landableFrags.includes(p));
-  if (workOnlyFrags.length > 0) {
-    log(
-      `[ship] 在途碎片（工作区有、未随本分支落地 ⇒ 不参与合并验真）：${workOnlyFrags.join("、")}`,
-    );
-  }
-
+  const { sha, staged, unstagedModified, untracked, frags, landableFrags } = readWorktreeState({
+    run,
+    log,
+    baseRef,
+  });
   log(
     `[ship] 分支 ${branch} · sha ${sha.slice(0, 8)} · 仓库 ${slug ?? "(取不到)"}` +
       ` · 远端 ${up.remote ?? "(无)"} · 基线 ${baseRef ?? "(取不到)"}` +

@@ -2399,6 +2399,12 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 - 拆出 7 份 CJS 门禁脚本、`check-reformat-only` 报告段、`ci-github-mirror-push` 模块与 `ui-primitives-rules-p1-p37` 规则表到同目录分片模块；
 - 新增 11 份分片模块，并同步执行者台账、`@ts-nocheck` 基线与源码布局断言；剩余 11 份保留行内禁用待后续批次。
 
+**清账进度（2026-12-21，拆 `max-lines` 行内禁用第七批（收尾）：10 份超限文件 → 19 份分片模块）**：
+
+- 拆出 `ModelAdaptersView`、`asset` / `workflow-list` 路由、`ship-preflight` / `ship-standalone` / `ship-args`、`dev-launcher`、`check-file-structure`、`oxlint.parity.config.mjs` 与工具台 `app.js` 的自包含声明 / procedure / 配置表 / UI 工厂到同目录分片模块；
+- 入口文件保留原导出与 import / require 路径，工具台页面改为 module 入口并同步服务端静态文件白名单；同步更新执行者台账、`@ts-nocheck` 基线、运行时脚本清单与源码布局断言；
+- 仅余 `scripts/ci/ci-image-plan.mjs` 因既有「构建期第一步不得 import 仓库内模块」判据保留行内禁用。
+
 **清账进度（2026-12-19，第五十一刀：拆 `lib/llm/server.ts` 655 → 三份）**：
 
 - `server-config.ts`（367 行）：配置与连接层（守卫 / 默认值 / 远端条目 / 配置读取 / 掩码 / 失败描述）；

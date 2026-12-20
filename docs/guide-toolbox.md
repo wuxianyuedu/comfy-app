@@ -102,6 +102,6 @@ pnpm run toolbox -- --open
 
 - 服务入口：`tools/toolbox/server.ts`（`pnpm toolbox`）
 - 目录解析：`tools/toolbox/catalog.ts`
-- 静态页面：`tools/toolbox/public/`（`index.html` / `app.js` / `style.css`）
+- 静态页面：`tools/toolbox/public/`（`index.html` / `app.js` / `app-ui.js` / `style.css`）
 - 执行器：`src/lib/console/console-run.ts`（与应用内控制台同一份）
 - 用例：`tests/toolbox-catalog.test.ts`

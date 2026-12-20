@@ -2000,6 +2000,46 @@
     "reformat-only-report-parts.cjs": {
       "what": "格式化提交分离报告函数分片（原入口静态 require 的内部实现）",
       "why": "拆件分片模块：由原入口静态 require，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "dev-launcher-facade.mjs": {
+      "what": "启动编排器的状态与门面分片（原入口静态 import）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "file-structure-scan-rules.cjs": {
+      "what": "文件结构判据的扫描分片（原入口静态 require 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 require，本身没有独立入口或判决（退出码只在原入口），所以不占判据表那一格。"
+    },
+    "file-structure-size-scan.cjs": {
+      "what": "文件结构判据的尺寸读数分片（原入口静态 require 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 require，本身没有独立入口或判决（退出码只在原入口），所以不占判据表那一格。"
+    },
+    "oxlint-parity-overrides-a.mjs": {
+      "what": "oxlint 判决配置的 overrides 数据分片",
+      "why": "纯数据模块：只被 oxlint.parity.config.mjs 静态 import，本身不判任何东西。"
+    },
+    "oxlint-parity-overrides-b.mjs": {
+      "what": "oxlint 判决配置的 overrides 数据分片",
+      "why": "纯数据模块：只被 oxlint.parity.config.mjs 静态 import，本身不判任何东西。"
+    },
+    "oxlint-parity-ts-rules-a.mjs": {
+      "what": "oxlint 判决配置的 TS 规则表分片",
+      "why": "纯数据模块：只被 overrides 分片静态 import，本身不判任何东西。"
+    },
+    "oxlint-parity-ts-rules-b.mjs": {
+      "what": "oxlint 判决配置的 TS 规则表分片",
+      "why": "纯数据模块：只被 overrides 分片静态 import，本身不判任何东西。"
+    },
+    "ship-args-parts.mjs": {
+      "what": "ship 命令行解析的拆件分片（原入口静态 import 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决。"
+    },
+    "ship-preflight-parts.mjs": {
+      "what": "ship 阶段 0 的拆件分片（原入口静态 import 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决。"
+    },
+    "ship-standalone-parts.mjs": {
+      "what": "ship 单件动作的拆件分片（原入口静态 import 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决。"
     }
   }
 }
