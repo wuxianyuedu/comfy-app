@@ -32,14 +32,9 @@ import {
   observeLibraryImageTask,
 } from "~/components/studio/hooks/library-image-task";
 import { useLibrarySelection } from "~/components/studio/hooks/use-library-selection";
-import {
-  RESEARCH_ASPECT_KEY,
-  RESEARCH_DEFAULT_ASPECT,
-  RESEARCH_DEFAULT_RESOLUTION,
-  RESEARCH_RESOLUTION_KEY,
-  researchLocalSize,
-  researchRemoteSize,
-} from "~/components/studio/research/research-size";
+import { researchLocalSize, researchRemoteSize } from "~/components/studio/research/research-size";
+import { rememberPresetThumb } from "~/components/studio/research/research-preset-thumbs";
+import { useResearchSizeMemory } from "~/components/studio/research/use-research-size-memory";
 import type { ModelSelection } from "~/components/workshop/ModelCascadeSelect";
 import { useModelCatalog } from "~/components/workshop/hooks/use-model-catalog";
 import { workflowIdFromCandidateValue } from "~/components/workshop/model-test-config";
@@ -68,6 +63,8 @@ export type StyleItem = {
  *  远端通道把 url / 提示词 / 模型名留在结果里，供「加入资产库」复用（#5114）。 */
 export type StyleResult = {
   error?: string;
+  /** 生成本次结果时的结构化参数快照（结果卡配方行读它）。 */
+  generationParams?: Record<string, string>;
   modelName?: string;
   negativePrompt?: string;
   prompt?: string;
@@ -75,6 +72,19 @@ export type StyleResult = {
   taskId?: string;
   url?: string;
 };
+
+/** 成品行的元数据：本地带 taskId，远端带模型 / 提示词 / 参数快照（结果卡配方行读它）。 */
+function doneMeta(
+  taskId: string | undefined,
+  generationParams: Record<string, string>,
+  modelName: string,
+  negativePrompt: string,
+  prompt: string,
+): Omit<StyleResult, "url"> {
+  return taskId === undefined
+    ? { generationParams, modelName, negativePrompt, prompt, status: "done" }
+    : { status: "done", taskId };
+}
 
 /** 新建画风表单的字段（标识不在这里：由用途与名称派生，见 style-draft）。 */
 export type NewStyleDraft = {
@@ -151,10 +161,8 @@ export function useStyleLibrary() {
   const [characterId, setCharacterId] = useState<string>("silver-mage");
   const [sceneId, setSceneId] = useState<string>("sakura-tree");
   const [modelSelection, setModelSelection] = useState<ModelSelection>({ mode: "T2I", model: "" });
-  const [generationParams, setGenerationParams] = useState<Record<string, string>>({
-    [RESEARCH_ASPECT_KEY]: RESEARCH_DEFAULT_ASPECT,
-    [RESEARCH_RESOLUTION_KEY]: RESEARCH_DEFAULT_RESOLUTION,
-  });
+  /* 尺寸记忆（维度 B）：五库共用同一份逻辑（硬规则 20）；"styles" 同时是记忆与缩略图的分库键。 */
+  const { generationParams, setGenerationParam } = useResearchSizeMemory("styles");
   const [results, setResults] = useState<Record<string, StyleResult>>({});
   const [generating, setGenerating] = useState(false);
   const [notice, setNotice] = useState("");
@@ -223,10 +231,6 @@ export function useStyleLibrary() {
 
   const patchResult = useCallback((slug: string, next: StyleResult) => {
     setResults((prev) => ({ ...prev, [slug]: next }));
-  }, []);
-
-  const setGenerationParam = useCallback((key: string, value: string) => {
-    setGenerationParams((prev) => ({ ...prev, [key]: value }));
   }, []);
 
   const toggleStyle = selection.toggle;
@@ -343,12 +347,10 @@ export function useStyleLibrary() {
             return;
           }
           patchResult(style.slug, {
-            ...(taskId === undefined
-              ? { modelName: candidate.name, negativePrompt: negative, prompt }
-              : { taskId }),
-            status: "done",
+            ...doneMeta(taskId, generationParams, candidate.name, negative, prompt),
             url,
           });
+          rememberPresetThumb("styles", style.slug, url);
         } catch (error) {
           if (cancelled.current.has(style.slug) || error instanceof LibraryTaskCancelledError) {
             return;
@@ -432,12 +434,10 @@ export function useStyleLibrary() {
           return;
         }
         patchResult(slug, {
-          ...(taskId === undefined
-            ? { modelName: candidate.name, negativePrompt: negative, prompt }
-            : { taskId }),
-          status: "done",
+          ...doneMeta(taskId, generationParams, candidate.name, negative, prompt),
           url,
         });
+        rememberPresetThumb("styles", slug, url);
       } catch (error) {
         if (!cancelled.current.has(slug) && !(error instanceof LibraryTaskCancelledError)) {
           patchResult(slug, { error: errorMessage(error), status: "failed" });

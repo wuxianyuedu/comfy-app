@@ -78,3 +78,16 @@ export function researchLocalSize(params: Readonly<Record<string, string>>): Siz
     ratio: aspectRatio,
   };
 }
+
+/** 配方显示用：把尺寸两参数折成一句「16:9 · 2k」；两键全空 → null。 */
+export function describeResearchSize(params: Readonly<Record<string, string>>): string | null {
+  const { aspectRatio, resolution } = readResearchSize(params);
+  const parts: Array<string> = [];
+  if (aspectRatio !== "") {
+    parts.push(shortRatio(aspectRatio));
+  }
+  if (resolution !== "") {
+    parts.push(resolution);
+  }
+  return parts.length === 0 ? null : parts.join(" · ");
+}

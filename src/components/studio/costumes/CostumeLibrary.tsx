@@ -22,6 +22,7 @@ const config: ResearchLibraryViewConfig<CostumePreset> = {
   buildPrompt: buildCostumePrompt,
   category: "character",
   emptyHint: "先勾选至少一件服饰",
+  libraryKey: "costumes",
   footnote: "服饰库用于找版型与材质；勾选多件即可一次入队对比，成品可加入资产库。",
   groupOf: costumeCategoryOf,
   groups: [

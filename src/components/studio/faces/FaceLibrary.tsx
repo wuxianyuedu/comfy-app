@@ -27,6 +27,7 @@ const config: ResearchLibraryViewConfig<FacePreset> = {
   buildPrompt: buildFacePrompt,
   category: "character",
   emptyHint: "先勾选至少一张脸",
+  libraryKey: "face",
   footnote: "脸部词库与生图链路都与风格库共用；勾选多张脸即可一次入队批量生成。",
   /* 5 类分类 chip + `groupOf`：分类过滤与「全选本类」直接生效（共用 `ResearchLibraryView`）。 */
   groupOf: faceGroupOf,

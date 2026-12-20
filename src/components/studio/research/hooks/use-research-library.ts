@@ -15,14 +15,9 @@ import {
   observeLibraryImageTask,
 } from "~/components/studio/hooks/library-image-task";
 import { useLibrarySelection } from "~/components/studio/hooks/use-library-selection";
-import {
-  RESEARCH_ASPECT_KEY,
-  RESEARCH_DEFAULT_ASPECT,
-  RESEARCH_DEFAULT_RESOLUTION,
-  RESEARCH_RESOLUTION_KEY,
-  researchLocalSize,
-  researchRemoteSize,
-} from "~/components/studio/research/research-size";
+import { researchLocalSize, researchRemoteSize } from "~/components/studio/research/research-size";
+import { rememberPresetThumb } from "~/components/studio/research/research-preset-thumbs";
+import { useResearchSizeMemory } from "~/components/studio/research/use-research-size-memory";
 import { searchResearchPresets } from "~/components/studio/research/research-prompt";
 import type { ResearchPreset } from "~/components/studio/research/research-preset-types";
 import type { ModelSelection } from "~/components/workshop/ModelCascadeSelect";
@@ -60,6 +55,9 @@ export type ResearchLibraryConfig<P extends ResearchPreset> = {
   emptyHint: string;
   /** 结构化生成参数 → 附加到每条提示词的约束（序列帧等扩展用）。 */
   generationSuffix?: (params: Readonly<Record<string, string>>) => string;
+  /** 库标识：尺寸记忆与「最近结果缩略图」都按它分库存取（本机持久化）；
+   *  缺省 = 两项记忆增强都不启用（生成链路不受影响）。 */
+  libraryKey?: string;
   /** 负向词（全库统一口径，由各页出口传入）。 */
   negative: () => string;
   /** 本页全部预设（顺序即界面顺序）。 */
@@ -175,10 +173,9 @@ export function useResearchLibrary<P extends ResearchPreset>(config: ResearchLib
   const selection = useLibrarySelection<string>(first === undefined ? [] : [first.id]);
   const [modelSelection, setModelSelection] = useState<ModelSelection>({ mode: "T2I", model: "" });
   const [promptNote, setPromptNote] = useState("");
-  const [generationParams, setGenerationParams] = useState<Record<string, string>>({
-    [RESEARCH_ASPECT_KEY]: RESEARCH_DEFAULT_ASPECT,
-    [RESEARCH_RESOLUTION_KEY]: RESEARCH_DEFAULT_RESOLUTION,
-  });
+  /* 尺寸记忆（维度 B）：默认值起、挂载后恢复本机记住的两键、写侧落盘 —— 三条
+     生成 hook 共用这一份逻辑（硬规则 20），记忆键缺省时静默降级为不记忆。 */
+  const { generationParams, setGenerationParam } = useResearchSizeMemory(config.libraryKey);
   const [results, setResults] = useState<Record<string, ResearchResult>>({});
   const [batchError, setBatchError] = useState("");
   const [generating, setGenerating] = useState(false);
@@ -187,9 +184,6 @@ export function useResearchLibrary<P extends ResearchPreset>(config: ResearchLib
   const disposers = useRef<Map<string, () => void>>(new Map());
   const cancelled = useRef<Set<string>>(new Set());
 
-  const setGenerationParam = useCallback((key: string, value: string) => {
-    setGenerationParams((prev) => ({ ...prev, [key]: value }));
-  }, []);
   const generationSuffix = config.generationSuffix?.(generationParams) ?? "";
   const catalog = useModelCatalog("image", "T2I");
   const filtered = useMemo(
@@ -283,6 +277,9 @@ export function useResearchLibrary<P extends ResearchPreset>(config: ResearchLib
           });
           if (!cancelled.current.has(preset.id)) {
             patchResult(preset.id, result);
+            if (result.url !== undefined) {
+              rememberPresetThumb(config.libraryKey ?? "", preset.id, result.url);
+            }
           }
         } catch (error) {
           if (cancelled.current.has(preset.id) || error instanceof LibraryTaskCancelledError) {
@@ -347,6 +344,9 @@ export function useResearchLibrary<P extends ResearchPreset>(config: ResearchLib
         });
         if (!cancelled.current.has(id)) {
           patchResult(id, result);
+          if (result.url !== undefined) {
+            rememberPresetThumb(config.libraryKey ?? "", id, result.url);
+          }
         }
       } catch (error) {
         if (!cancelled.current.has(id) && !(error instanceof LibraryTaskCancelledError)) {

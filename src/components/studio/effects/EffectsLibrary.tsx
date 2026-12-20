@@ -30,6 +30,7 @@ const config: ResearchLibraryViewConfig<EffectPreset> = {
   buildPrompt: buildEffectPrompt,
   category: "effect",
   emptyHint: "先勾选至少一个特效",
+  libraryKey: "effects",
   footnote:
     "2D 特效生产闭环：选特效 → 补镜头与材质 → 设定序列帧 → 批量生成精灵图 → 网格预览 / 下载 → 加入资产库「特效」。",
   generationSuffix: buildEffectSequenceSuffix,
