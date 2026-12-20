@@ -700,6 +700,14 @@ describe("stageLogExcerpt：判据锚优先，夹具噪声降级成一句计数�
     expect(ex.failure.map((l) => l.text)).toEqual(["Error: Cannot find module 'x'"]);
     expect(ex.demoted).toBe(0);
   });
+
+  it("ANSI 控制符与超长行会被清理，行号不变", () => {
+    const ex = stageLogExcerpt(`\u001b[31mFAIL\u001b[0m src/a.test.ts\n${"x".repeat(5000)}\n`);
+    expect(ex.failure[0]?.text).toBe("FAIL src/a.test.ts");
+    expect(ex.failure[0]?.line).toBe(1);
+    expect(ex.tail.some((l) => l.text.includes("本行已截到 4000 字符"))).toBe(true);
+    expect(ex.tail.some((l) => l.line === 2)).toBe(true);
+  });
 });
 
 describe("describeFailedStages：红格的头、失败行、尾部与日志链接", () => {
