@@ -12,15 +12,11 @@
  */
 
 /**
- * @typedef {{ status: "nothing-to-do" }
- *         | { status: "restored", from: string, safetyBackup: string | null, appDataNote?: string }
- *         | { status: "failed", reason: string, from: string | null }} RestoreResult
- */
-
-/**
  * 把恢复结果翻成给用户看的行（启动链三个入口共用一句话，别各写一份）。
  *
- * @param {RestoreResult} result
+ * @param {{ status: "nothing-to-do" }
+ *         | { status: "restored", from: string, safetyBackup: string | null, appDataNote?: string }
+ *         | { status: "failed", reason: string, from: string | null }} result
  * @returns {{ level: "info" | "warn", lines: string[] } | null}
  */
 export function restoreNotice(result) {
