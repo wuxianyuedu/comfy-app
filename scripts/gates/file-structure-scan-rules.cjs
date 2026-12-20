@@ -18,7 +18,7 @@ const {
 function scanScriptEntries() {
   const problems = [];
   let vanished = 0;
-  (function walk(dir) {
+  (function walkScripts(dir) {
     const entries = readdirForScan(dir);
     if (entries === null) {
       vanished++;
@@ -31,7 +31,7 @@ function scanScriptEntries() {
         if (SCAN_EXCLUDED.some((d) => rel === d.slice(0, -1) || rel.startsWith(d))) {
           continue;
         }
-        walk(p);
+        walkScripts(p);
         continue;
       }
       if (FORBIDDEN_SCRIPT_EXT.test(e.name)) {

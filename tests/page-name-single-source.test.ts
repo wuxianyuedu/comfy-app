@@ -45,7 +45,7 @@ const PAGE_HEADER_CONSUMERS = [
    * 而且用的是 **`h3` + `.u-title`(14px) + `text-xs`(12px)** 三处都低一档 ——
    * 连 `.u-title-page` 都没有，所以 P86 与 P83 都看不见它们。迁到
    * `ui/page-header` 之后，屏名走 `pageHeaderTitle(...)`、档位由基元给。 */
-  "src/components/workshop/ModelAdaptersView.tsx",
+  "src/components/workshop/ModelAdaptersViewParts-2.tsx",
   "src/components/workshop/mode-contract/dialog/ModeContractEditorView.tsx",
 ] as const;
 
