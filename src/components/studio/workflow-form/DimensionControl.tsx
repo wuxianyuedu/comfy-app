@@ -322,8 +322,8 @@ function DimensionSizeControl({
       <div
         className={
           narrow === true
-            ? "border-primary/30 bg-primary/4 w-fit max-w-full rounded-lg border p-2"
-            : "border-primary/30 bg-primary/4 rounded-lg border p-2.5"
+            ? "border-border bg-surface-2 w-fit max-w-full rounded-lg border p-2"
+            : "border-border bg-surface-2 rounded-lg border p-2.5"
         }
       >
         <div className="flex items-center gap-2">
