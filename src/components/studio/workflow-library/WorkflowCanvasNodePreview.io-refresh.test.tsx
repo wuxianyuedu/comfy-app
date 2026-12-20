@@ -76,6 +76,7 @@ function renderPreview(io: WorkflowIOMap) {
     <WorkflowCanvasNodePreview
       taskType="t2i"
       usable
+      viewMode="use"
       workflowId="wf-1"
       workflowIO={io}
       workflowName="测试工作流"
@@ -113,6 +114,7 @@ describe("WorkflowCanvasNodePreview — 默认值刷新", () => {
       <WorkflowCanvasNodePreview
         taskType="t2i"
         usable
+        viewMode="use"
         workflowId="wf-1"
         workflowIO={ioWith(30, 9)}
         workflowName="测试工作流"
@@ -136,6 +138,7 @@ describe("WorkflowCanvasNodePreview — 默认值刷新", () => {
       <WorkflowCanvasNodePreview
         taskType="t2i"
         usable
+        viewMode="use"
         workflowId="wf-2"
         workflowIO={ioWith(50, 3)}
         workflowName="另一个工作流"

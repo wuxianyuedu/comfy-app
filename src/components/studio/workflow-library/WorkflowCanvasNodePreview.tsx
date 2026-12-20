@@ -335,6 +335,7 @@ export const WorkflowCanvasNodePreview = ({
               form={
                 <DynamicWorkflowForm
                   compact
+                  disabled
                   io={workflowIO ?? undefined}
                   mode={effectiveMode}
                   onChange={setValuesAndClearFailure}

@@ -110,7 +110,7 @@ export const NumberField = ({
           }}
           variant="ghost"
         >
-          <Minus data-icon="inline-start" size={12} strokeWidth={2.5} />
+          <Minus size={12} strokeWidth={2.5} />
         </Button>
       </Hint>
       {/* 数值**默认居中**（ISSUE #3948）：步进器两侧各有一颗按钮，数值夹在中间时
@@ -168,7 +168,7 @@ export const NumberField = ({
           }}
           variant="ghost"
         >
-          <Plus data-icon="inline-start" size={12} strokeWidth={2.5} />
+          <Plus size={12} strokeWidth={2.5} />
         </Button>
       </Hint>
     </div>

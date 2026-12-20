@@ -443,3 +443,18 @@ describe("画布节点页签：卡片列的口子清单取「生效契约」", (
     expect(hook).toContain("modeContractEntries(effectiveMode, contracts)");
   });
 });
+
+describe("编辑对外参数模式：参数值只读", () => {
+  it("画布里宿主表单的数值控件不可编辑，只保留连线", () => {
+    renderPreview({});
+    const plusButtons = screen.getAllByRole("button", { name: /增加/ });
+    expect(plusButtons.length).toBeGreaterThan(0);
+    for (const btn of plusButtons) {
+      expect(btn).toBeDisabled();
+    }
+    const minusButtons = screen.getAllByRole("button", { name: /减少/ });
+    for (const btn of minusButtons) {
+      expect(btn).toBeDisabled();
+    }
+  });
+});
