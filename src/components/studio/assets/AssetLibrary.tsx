@@ -1,5 +1,4 @@
 "use client";
-/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 /**
  * `AssetLibrary` — 资产库页（ISSUE #4868 建页；#4943 改为目录树版式）。
@@ -11,15 +10,13 @@
  * 组合与弹层编排（规范 17 §17.2 第④层，不出现取数与业务规则）。
  */
 import { useCallback, useState } from "react";
-import { History, Search, Upload } from "lucide-react";
+import { Search, Upload } from "lucide-react";
 
 import { DocumentFrame } from "~/components/studio/ViewContainer";
 import { pageHeaderTitle } from "~/components/studio/NavItems";
 import { AuroraBackdrop } from "~/components/ui/aurora-background";
 import { Button } from "~/components/ui/button";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
-import { EmptyState } from "~/components/ui/empty-state";
-import { ReadErrorState } from "~/components/ui/read-error-state";
 import { FilePicker, useFilePicker } from "~/components/ui/file-picker";
 import { Input } from "~/components/ui/input";
 import { EMBEDDED_SCROLL_MAX_HEIGHT } from "~/components/ui/overlay-max-height";
@@ -40,6 +37,8 @@ import { useAssetBatchActions } from "./hooks/use-asset-batch-actions";
 import { useAssetFolders } from "./hooks/use-asset-folders";
 import { useAssetLibrary, assetGridStyle } from "./hooks/use-asset-library";
 import { useAssetSelection } from "./hooks/use-asset-selection";
+import type { MoveRequest } from "./AssetLibraryParts";
+import { AssetListStates } from "./AssetLibraryParts";
 
 /** 归属两档（「全部」档随目录树改版移除：目录按归属分棵，跨档合并会让目录归属产生歧义）。 */
 const SCOPES = [
@@ -52,73 +51,9 @@ type FolderNameRequest =
   | { mode: "create"; parentPath: string | null }
   | { mode: "rename"; name: string; path: string };
 
-/** 移动弹窗的请求：单卡与多选批量共用（ids 长度 1 = 单卡）。 */
-type MoveRequest = {
-  count: number;
-  currentPath: string | null;
-  ids: Array<string>;
-  label: string;
-};
-
 export type AssetLibraryProps = {
   /** 空态次入口：去历史页挑结果（由视图栈接线）。 */
   onOpenHistory?: () => void;
-};
-
-/** 资产列表读取失败的整屏错误态（#6096）：抽出来让 `AssetLibrary` 主体保持在 400 行硬闸内。 */
-const AssetListErrorState = ({ error, onRetry }: { error: string; onRetry: () => void }) => {
-  return (
-    <ReadErrorState
-      description={error}
-      minHeightClass="min-h-75"
-      onRetry={onRetry}
-      title="资产列表读取失败"
-    />
-  );
-};
-
-/** 资产列表「无数据」那一格的两档（#6096）：错误优先，回落到既有空态。 */
-const AssetListStates = ({
-  canUpload,
-  empty,
-  error,
-  onOpenHistory,
-  onRetry,
-  onUpload,
-}: {
-  canUpload: boolean;
-  empty: { hint: string; title: string };
-  error: string | null;
-  onOpenHistory?: () => void;
-  onRetry: () => void;
-  onUpload: () => void;
-}) => {
-  if (error !== null) {
-    return <AssetListErrorState error={error} onRetry={onRetry} />;
-  }
-  return (
-    <EmptyState
-      action={
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          {canUpload && (
-            <Button onClick={onUpload} size="sm" type="button">
-              <Upload className="size-4" data-icon="inline-start" />
-              上传文件
-            </Button>
-          )}
-          {onOpenHistory !== undefined && (
-            <Button onClick={onOpenHistory} size="sm" type="button" variant="outline">
-              去历史页挑结果
-            </Button>
-          )}
-        </div>
-      }
-      description={empty.hint}
-      icon={<History className="size-8" />}
-      minHeightClass="min-h-75"
-      title={empty.title}
-    />
-  );
 };
 
 export const AssetLibrary = ({ onOpenHistory }: AssetLibraryProps = {}) => {

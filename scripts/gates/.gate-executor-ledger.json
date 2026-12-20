@@ -1928,6 +1928,30 @@
     "story-surface-parts.mjs": {
       "what": "Storybook 判据的拆件分片（原入口静态 import 的内部实现）",
       "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "affected-tests-parts.mjs": {
+      "what": "受影响用例判决链的拆件分片（原入口静态 import 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "fetch-daily-shell-parts.mjs": {
+      "what": "稳定版壳包下载脚本的拆件分片（原入口静态 import 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "screen-render-parts.mjs": {
+      "what": "界面渲染态读数的拆件分片（原入口静态 import 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "base-check-parts.mjs": {
+      "what": "基线复算脚本的拆件分片（原入口静态 import 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "ship-gh-logs-parts.mjs": {
+      "what": "ship 失败日志回读的拆件分片（原入口静态 import 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "ui-primitives-engine-parts.cjs": {
+      "what": "UI 基元复用文本引擎的拆件分片（原入口静态 require 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 require，本身没有独立入口或判决，所以不占判据表那一格。"
     }
   }
 }

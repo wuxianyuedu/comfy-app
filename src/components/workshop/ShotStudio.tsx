@@ -1,25 +1,19 @@
 "use client";
-/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 import React from "react";
-import { randomSeed } from "~/lib/comfyui/random-seed";
 import { isWantedOutput } from "~/lib/workshop/output-filter";
 import { useThrottledProgressMap } from "~/components/ui/use-throttled-progress";
-import { EmptyState } from "~/components/ui/empty-state";
 import { Button } from "~/components/ui/button";
 import { useBusyAction } from "~/components/ui/use-busy-action";
 import { useItemAction } from "~/components/ui/use-item-action";
-import type { Character, Scene, Shot, StyleRef } from "~/lib/workshop/types";
+import type { Shot } from "~/lib/workshop/types";
 import { autoselectShot } from "~/lib/production/run-client";
 import { reviewScoreMean } from "~/lib/production/review-types";
 import { fixed } from "~/lib/number-format";
-import { buildShotNegative, buildShotPrompt } from "~/lib/workshop/prompt-builder";
 import {
-  apiGenerateImage,
   buildLibraryWorkflowInput,
   WORKSHOP_BATCH_CONCURRENCY,
   LOCAL_TASK_TIMEOUT_MS,
   prepareShotReferences,
-  remoteReferenceUrls,
   startLocalGenerate,
   withGenerationAttribution,
   observeTaskUntilSettled,
@@ -27,146 +21,21 @@ import {
 } from "~/lib/workshop/generation-client";
 import { describeUnmatchedInputs } from "~/lib/workshop/workflow-encapsulation";
 import { runWithConcurrency } from "~/lib/async-pool";
-import type { ModelSelection } from "./ModelCascadeSelect";
 import { useModelCatalog } from "./hooks/use-model-catalog";
-import {
-  parseShotSize,
-  shotSizeToParam,
-  shotSizeToRelay,
-  type ShotSizeState,
-} from "./shot-size-config";
+import { parseShotSize, type ShotSizeState } from "./shot-size-config";
 import { ShotFilmStrip } from "./ShotFilmStrip";
 import { ShotInspector } from "./ShotInspector";
 import { errorMessage } from "~/lib/error-message";
-import { paramString } from "~/lib/workshop/param-coerce";
 import { ShotReviewDialog } from "~/components/agent-run/ShotReviewDialog";
 import { omitKey } from "~/lib/omit-key";
 import { ShotStudioToolbar } from "./ShotStudioToolbar";
-import { charactersById, findSceneById, findStyleBySlug } from "./shot-studio-helpers";
-
-type Props = {
-  characters: Array<Character>;
-  /** 本入口的模型选择（#4834 统一级联）：先模式（文生图 / 图像编辑…）再选模型；
-   *  候选含本地工作流（`wf::<id>`）与远端 API 模型，生成时按此分流两条通道。 */
-  modelSelection: ModelSelection;
-  /** 取消一个进行中的本机任务（控制器统一出口）。 */
-  onCancelShot: (shot: Shot) => void;
-  onModelSelectionChange: (next: ModelSelection) => void;
-  onNextStage: () => void;
-  /** 写一条用户可见提示（错误 / 警告）：走控制器统一的提示条，不自建通道。 */
-  onNotice: (message: string) => void;
-  onOpenModelAdapters: () => void;
-  /** 回到「场景分镜」阶段（空态动作 / 生成镜头来源）。 */
-  onPrevStage: () => void;
-  /** 镜头列表所有者（WorkshopPipeline setShots）—— 欢迎函数式补丁。 */
-  onShotsChange: React.Dispatch<React.SetStateAction<Array<Shot>>>;
-  /** 当前项目 id（空串 = 尚无活跃项目）：与镜头号一起写进任务行做归属。 */
-  projectId: string;
-  scenes: Array<Scene>;
-  shots: Array<Shot>;
-  styles: Array<StyleRef>;
-};
-
-/** 无镜头的空态（#5952）：是什么 / 下一步 / 可点动作三段齐。
- *  从主函数切出（§12.13 函数长度闸）。 */
-const ShotStudioEmpty = ({ onPrevStage }: { onPrevStage: () => void }) => {
-  return (
-    <EmptyState
-      action={
-        <Button onClick={onPrevStage} size="xs" variant="primary-solid">
-          去「场景分镜」生成镜头
-        </Button>
-      }
-      className="py-10 text-sm"
-      description="镜头由「场景分镜」阶段生成；生成后提示词会自动带入本阶段。"
-      minHeightClass="min-h-40"
-      title="还没有镜头"
-      variant="page"
-    />
-  );
-};
-
-/** 解析高级种子的输入框值：空 / 非数字 → 每次一个新的随机 seed（默认随机）；
- *  有限数字 → 用该固定 seed（pin 住以复现）。 */
-function resolveSeed(raw: string): number {
-  const trimmed = raw.trim();
-  if (trimmed === "") {
-    return randomSeed();
-  }
-  const n = Number(trimmed);
-  return Number.isFinite(n) ? Math.trunc(n) : randomSeed();
-}
-
-/** 自动预填：分镜输出 → 图片提示词。为空的镜头从场景 + 角色卡一次性填上；
- *  被用户手改过的（`editedRef`）不覆盖。
- *  `scenes` / `characters` / `styles` 走 ref 读最新值，触发源只留 `shots` ——
- *  否则父级每次重渲染都跑一遍 O(N) 扫描。 */
-function useAutoFillPrompts(
-  shots: Array<Shot>,
-  inputs: { characters: Array<Character>; scenes: Array<Scene>; styles: Array<StyleRef> },
-  onShotsChange: React.Dispatch<React.SetStateAction<Array<Shot>>>,
-  editedRef: React.RefObject<Set<string>>,
-): void {
-  const inputsRef = React.useRef(inputs);
-  React.useEffect(() => {
-    inputsRef.current = inputs;
-  });
-  React.useEffect(() => {
-    const needsFill = shots.some((s) => !s.prompt.trim() && !editedRef.current.has(s.id));
-    if (!needsFill) {
-      return;
-    }
-    const { scenes, characters, styles } = inputsRef.current;
-    onShotsChange((prev) =>
-      prev.map((shot) => {
-        if (shot.prompt.trim() || editedRef.current.has(shot.id)) {
-          return shot;
-        }
-        const scene = findSceneById(scenes, shot.sceneId);
-        const chars = charactersById(characters, shot.characterIds);
-        const style = findStyleBySlug(styles, shot.skillSlug);
-        return {
-          ...shot,
-          prompt: buildShotPrompt(shot, scene, chars, style),
-          negativePrompt: shot.negativePrompt || buildShotNegative(chars, style),
-        };
-      }),
-    );
-  }, [shots, onShotsChange, editedRef]);
-}
-
-/**
- * 镜头生图 stage：消费「场景分镜」的镜头列表（空的提示词从场景 + 角色卡回填），
- * 在本地 ComfyUI 链或配置的 API 通道上生成每镜图片，写回 Shot.imageUrl
- * 供视频 stage / FinalComposer 消费。
- */
-/** 远端模型直连（#4834 / I2I #5470）：与本地工作流分支分开，保持 ShotStudio 主函数
- *  不越过 400 行硬闸。I2I 只传可访问 URL 整组 `images`，不传单 `image`（上游两者同时收到会 500）。 */
-async function generateRemoteShot(input: {
-  characters: Array<Character>;
-  modelSelection: ModelSelection;
-  seedInput: string;
-  selectedCandidate: { name: string };
-  shot: Shot;
-  shotSize: ShotSizeState;
-}): Promise<string> {
-  const { characters, modelSelection, selectedCandidate, seedInput, shot, shotSize } = input;
-  const mode = modelSelection.mode === "" ? "T2I" : modelSelection.mode;
-  const referenceUrls = mode === "I2I" ? remoteReferenceUrls(shot, characters) : [];
-  return apiGenerateImage({
-    prompt: shot.prompt,
-    negative: shot.negativePrompt || undefined,
-    size:
-      shot.params.size !== undefined && shot.params.size !== ""
-        ? paramString(shot.params.size, shotSizeToParam(shotSize))
-        : shotSizeToParam(shotSize),
-    model: selectedCandidate.name,
-    mode,
-    ...(referenceUrls.length > 0 ? { images: referenceUrls } : {}),
-    seed: resolveSeed(seedInput),
-    ...shotSizeToRelay(shotSize),
-  });
-}
+import type { Props } from "./ShotStudioParts";
+import {
+  ShotStudioEmpty,
+  resolveSeed,
+  useAutoFillPrompts,
+  generateRemoteShot,
+} from "./ShotStudioParts";
 
 export const ShotStudio = ({
   shots,
