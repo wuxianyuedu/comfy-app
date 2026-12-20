@@ -6,7 +6,7 @@
  * 按职责拆薄（规范 §12.6 / §12.13）。只吃 config 与 controller，不碰取数。
  */
 import { useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { Search, Star } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
@@ -19,6 +19,7 @@ import { compareText } from "~/lib/ordered-set";
 import { cn } from "~/lib/utils";
 
 import { readPresetThumbs } from "./research-preset-thumbs";
+import { readPrefs, toggleFavorite } from "./research-prefs-store";
 import type { ResearchLibraryController } from "./hooks/use-research-library";
 import type { ResearchPreset } from "./research-preset-types";
 
@@ -33,61 +34,84 @@ type SidebarConfig<P extends ResearchPreset> = {
   searchPlaceholder: string;
 };
 
-/** 一排可勾选的预设（缩略图 + 名称 + 说明 + 标签）。 */
+/** 一排可勾选的预设（缩略图 + 名称 + 说明 + 标签 + 收藏星）。 */
 const PresetRow = <P extends ResearchPreset>({
   details,
+  favorite,
   label,
   onToggle,
+  onToggleFavorite,
   preset,
   selected,
   thumb,
 }: {
   details?: string;
+  favorite: boolean;
   label: string;
   onToggle: (id: string) => void;
+  onToggleFavorite: (id: string) => void;
   preset: P;
   selected: boolean;
   /** 该预设最近一次生成成功的成品图（没生成过就没有）。 */
   thumb?: string;
 }) => {
   return (
-    <Toggle
-      aria-description={`选择${label}`}
-      className="bg-card h-auto w-full flex-col items-start gap-0.5 px-3 py-2 text-left whitespace-normal"
-      onPressedChange={() => {
-        onToggle(preset.id);
-      }}
-      pressed={selected}
-      variant="chip"
-    >
-      {/* 「最近生成结果」缩略图（维度 B · Stage 2）：装饰性图（可访问名已在文案里）。 */}
-      {thumb !== undefined && thumb !== "" ? (
-        <MediaThumbnail
-          alt=""
-          className="aspect-[3/4] w-full rounded-md object-cover"
-          src={thumb}
-        />
-      ) : null}
-      {/* 名称与结构化详情（阶段 / 运动 / 粒子 / 时长）是这张卡区分特效的关键信息，
+    <div className="relative">
+      <Toggle
+        aria-description={`选择${label}`}
+        className="bg-card h-auto w-full flex-col items-start gap-0.5 px-3 py-2 text-left whitespace-normal"
+        onPressedChange={() => {
+          onToggle(preset.id);
+        }}
+        pressed={selected}
+        variant="chip"
+      >
+        {/* 「最近生成结果」缩略图（维度 B · Stage 2）：装饰性图（可访问名已在文案里）。 */}
+        {thumb !== undefined && thumb !== "" ? (
+          <MediaThumbnail
+            alt=""
+            className="aspect-[3/4] w-full rounded-md object-cover"
+            src={thumb}
+          />
+        ) : null}
+        {/* 名称与结构化详情（阶段 / 运动 / 粒子 / 时长）是这张卡区分特效的关键信息，
           此前 truncate 后无看全出口 —— 改走 TruncatedText，真被截断时悬浮看全。 */}
-      <TruncatedText className="block w-full truncate text-sm font-medium">
-        {preset.name}
-      </TruncatedText>
-      <span className="text-ink-soft block w-full text-xs leading-snug">{preset.description}</span>
-      <TruncatedText className="text-ink-muted text-2xs block w-full truncate">
-        {preset.tags.join(" · ")}
-      </TruncatedText>
-      {/* 详情行**只在有内容时**才出现：条件写在 `TruncatedText` 外面那层之前，
+        <TruncatedText className="block w-full truncate text-sm font-medium">
+          {preset.name}
+        </TruncatedText>
+        <span className="text-ink-soft block w-full text-xs leading-snug">
+          {preset.description}
+        </span>
+        <TruncatedText className="text-ink-muted text-2xs block w-full truncate">
+          {preset.tags.join(" · ")}
+        </TruncatedText>
+        {/* 详情行**只在有内容时**才出现：条件写在 `TruncatedText` 外面那层之前，
           没配 `presetDetails` 的页也会过一次组件，而 `TruncatedText` 首帧恒按
           「没截断」渲染、量完才翻档 —— 每次切过去都白挂一遍基元，量完再拆掉。 */}
-      {details === undefined || details === "" ? null : (
-        /* 差异行是 144 条特效真正能互相区分的那一行（阶段 · 运动 · 粒子 · 时长 ·
+        {details === undefined || details === "" ? null : (
+          /* 差异行是 144 条特效真正能互相区分的那一行（阶段 · 运动 · 粒子 · 时长 ·
            循环 · 配色，`metadataText` 已按分隔符拼好）⇒ 至少与上方通用描述同级。 */
-        <TruncatedText className="text-ink-muted block w-full truncate text-xs">
-          {details}
-        </TruncatedText>
-      )}
-    </Toggle>
+          <TruncatedText className="text-ink-muted block w-full truncate text-xs">
+            {details}
+          </TruncatedText>
+        )}
+      </Toggle>
+      {/* 收藏星（维度 D）：浮在行右上角的独立按钮（不嵌在 Toggle 里，避免嵌套按钮）。 */}
+      <Toggle
+        aria-label={favorite ? `取消收藏：${preset.name}` : `收藏：${preset.name}`}
+        className={cn(
+          "absolute top-1.5 right-1.5 z-canvas-ui size-6 rounded-md p-0.5",
+          favorite ? "text-warning-strong" : "text-ink-fainter",
+        )}
+        onPressedChange={() => {
+          onToggleFavorite(preset.id);
+        }}
+        pressed={favorite}
+        size="sm"
+      >
+        <Star aria-hidden="true" className={favorite ? "fill-current" : ""} size={14} />
+      </Toggle>
+    </div>
   );
 };
 
@@ -121,12 +145,25 @@ export const ResearchPresetSidebar = <P extends ResearchPreset>({
       prev.includes(tag) ? prev.filter((item) => item !== tag) : [...prev, tag],
     );
   };
+  /* 收藏（维度 D）：本机记住的收藏清单 + 「只看收藏」开关。 */
+  const [favorites, setFavorites] = useState<ReadonlyArray<string>>(
+    () => readPrefs(config.libraryKey ?? "").favorites,
+  );
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const handleToggleFavorite = (presetId: string) => {
+    setFavorites(toggleFavorite(config.libraryKey ?? "", presetId));
+  };
   const matchesTags = (preset: ResearchPreset) =>
     activeTags.every((tag) => preset.tags.includes(tag));
+  const matchesFavorites = (preset: ResearchPreset) =>
+    !onlyFavorites || favorites.includes(preset.id);
   const visible =
     groups.length === 0 || group === "all" || config.groupOf === undefined
-      ? c.filtered.filter(matchesTags)
-      : c.filtered.filter((preset) => config.groupOf?.(preset) === group && matchesTags(preset));
+      ? c.filtered.filter((preset) => matchesTags(preset) && matchesFavorites(preset))
+      : c.filtered.filter(
+          (preset) =>
+            config.groupOf?.(preset) === group && matchesTags(preset) && matchesFavorites(preset),
+        );
   const selectedVisible = visible.filter((preset) => c.selectedIds.includes(preset.id));
   /* 按钮名要跟着实际选择范围走 —— 分组页选中具体分类时下面那颗只选本类，
      叫「全选」会让人以为整个库都选上了。「全部」档和无分组的脸 / 风格库仍走全量。 */
@@ -176,6 +213,19 @@ export const ResearchPresetSidebar = <P extends ResearchPreset>({
               {tag}
             </SelectChip>
           ))}
+        </div>
+      ) : null}
+      {favorites.length > 0 || onlyFavorites ? (
+        <div className="mb-2 flex flex-wrap gap-1.5">
+          <SelectChip
+            onClick={() => {
+              setOnlyFavorites(!onlyFavorites);
+            }}
+            selected={onlyFavorites}
+            shape="compact"
+          >
+            {`只看收藏（${String(favorites.length)}）`}
+          </SelectChip>
         </div>
       ) : null}
       <div className="relative">
@@ -252,9 +302,12 @@ export const ResearchPresetSidebar = <P extends ResearchPreset>({
         {visible.map((preset) => (
           <PresetRow
             details={config.presetDetails?.(preset)}
+            favorite={favorites.includes(preset.id)}
             key={preset.id}
             label={config.itemLabel}
             onToggle={c.togglePreset}
+
+            onToggleFavorite={handleToggleFavorite}
             preset={preset}
             selected={c.selectedIds.includes(preset.id)}
             thumb={thumbs[preset.id]}

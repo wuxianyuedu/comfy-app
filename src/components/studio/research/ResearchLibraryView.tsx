@@ -15,6 +15,12 @@ import {
   ResearchResultToolbar,
   type ResearchToolbarResult,
 } from "~/components/studio/research/ResearchResultToolbar";
+import { ResearchPrefsPanel } from "~/components/studio/research/ResearchPrefsPanel";
+import {
+  RESEARCH_ASPECT_KEY,
+  RESEARCH_RESOLUTION_KEY,
+} from "~/components/studio/research/research-size";
+import { saveRecipe, type ResearchRecipe } from "~/components/studio/research/research-prefs-store";
 import type { AssetCandidate } from "~/components/studio/assets/hooks/use-asset-library";
 import {
   buildResearchLibraryTarget,
@@ -119,6 +125,54 @@ export const ResearchLibraryView = <P extends ResearchPreset>({
       taskIds: withTask.map((item) => item.taskId),
     });
   };
+  /* 配方沉淀（维度 D）：结果卡一键存当前格配方；面板「存配方」存整批拼好的提示词。
+     回填 = 提示词写进补充词、模型与尺寸各回各的控件。 */
+  const libraryKey = config.libraryKey ?? "";
+  const saveResultRecipe = (presetName: string, result: Partial<ResearchResultMeta>) => {
+    if (libraryKey === "") {
+      return;
+    }
+    saveRecipe(libraryKey, {
+      ...(result.generationParams?.[RESEARCH_ASPECT_KEY] === undefined
+        ? {}
+        : { aspectRatio: result.generationParams[RESEARCH_ASPECT_KEY] }),
+      ...(result.modelName === undefined ? {} : { modelName: result.modelName }),
+      name: presetName,
+      prompt: result.prompt ?? "",
+      ...(result.generationParams?.[RESEARCH_RESOLUTION_KEY] === undefined
+        ? {}
+        : { resolution: result.generationParams[RESEARCH_RESOLUTION_KEY] }),
+    });
+  };
+  const applyRecipe = (recipe: ResearchRecipe) => {
+    if (recipe.aspectRatio !== undefined) {
+      c.setGenerationParam?.(RESEARCH_ASPECT_KEY, recipe.aspectRatio);
+    }
+    if (recipe.resolution !== undefined) {
+      c.setGenerationParam?.(RESEARCH_RESOLUTION_KEY, recipe.resolution);
+    }
+    c.setPromptNote?.(recipe.prompt);
+    /* 远端候选的取值就是模型名；本地工作流格没有模型名，回填后需重选模型。 */
+    if (recipe.modelName !== undefined && recipe.modelName !== "") {
+      c.setModelSelection({ mode: "T2I", model: recipe.modelName });
+    }
+  };
+  const saveCurrentRecipe = (name: string) => {
+    if (libraryKey === "") {
+      return;
+    }
+    saveRecipe(libraryKey, {
+      ...(c.generationParams?.[RESEARCH_ASPECT_KEY] === undefined
+        ? {}
+        : { aspectRatio: c.generationParams[RESEARCH_ASPECT_KEY] }),
+      modelName: c.modelSelection.model,
+      name,
+      prompt: c.prompt,
+      ...(c.generationParams?.[RESEARCH_RESOLUTION_KEY] === undefined
+        ? {}
+        : { resolution: c.generationParams[RESEARCH_RESOLUTION_KEY] }),
+    });
+  };
   return (
     <DocumentFrame
       backdrop={<AuroraBackdrop />}
@@ -170,6 +224,26 @@ export const ResearchLibraryView = <P extends ResearchPreset>({
 
         <section className="flex min-w-0 flex-1 flex-col gap-3">
           <ResearchGeneratePanel config={config} controller={c} />
+          {libraryKey !== "" && (
+            <ResearchPrefsPanel
+              itemLabel={config.itemLabel}
+              libraryKey={libraryKey}
+              onApplyRecipe={applyRecipe}
+              onApplySelection={(presetIds) => {
+                if (c.selectVisible !== undefined) {
+                  c.selectVisible([...presetIds]);
+                  return;
+                }
+                for (const id of presetIds) {
+                  if (!c.selectedIds.includes(id)) {
+                    c.togglePreset(id);
+                  }
+                }
+              }}
+              onSaveCurrentRecipe={saveCurrentRecipe}
+              selectedIds={c.selectedIds}
+            />
+          )}
 
           {c.selectedPresets.length > 0 ? (
             <>
@@ -221,6 +295,9 @@ export const ResearchLibraryView = <P extends ResearchPreset>({
                                 void c.retryOne(preset.id);
                               }
                         }
+                        onSaveRecipe={() => {
+                          saveResultRecipe(preset.name, c.results[preset.id] ?? {});
+                        }}
                         result={c.results[preset.id]}
                       />
                     ) : (
@@ -274,6 +351,9 @@ export const ResearchLibraryView = <P extends ResearchPreset>({
                             void c.retryOne?.(cell.key);
                           }
                     }
+                    onSaveRecipe={() => {
+                      saveResultRecipe(cell.label, c.results[cell.key] ?? {});
+                    }}
                     result={c.results[cell.key]}
                   />
                 ))}

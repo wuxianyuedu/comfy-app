@@ -18,6 +18,12 @@ import {
   ResearchResultToolbar,
   type ResearchToolbarResult,
 } from "~/components/studio/research/ResearchResultToolbar";
+import { ResearchPrefsPanel } from "~/components/studio/research/ResearchPrefsPanel";
+import {
+  RESEARCH_ASPECT_KEY,
+  RESEARCH_RESOLUTION_KEY,
+} from "~/components/studio/research/research-size";
+import { saveRecipe, type ResearchRecipe } from "~/components/studio/research/research-prefs-store";
 import { readPresetThumbs } from "~/components/studio/research/research-preset-thumbs";
 import {
   buildResearchLibraryTarget,
@@ -80,6 +86,47 @@ export const StyleLibrary = () => {
     });
   };
 
+  /* 集合 / 配方沉淀（维度 D）：画风库用自己的提示词拼装（preview）与补充词入口。 */
+  const applyRecipe = (recipe: ResearchRecipe) => {
+    if (recipe.aspectRatio !== undefined) {
+      c.setGenerationParam(RESEARCH_ASPECT_KEY, recipe.aspectRatio);
+    }
+    if (recipe.resolution !== undefined) {
+      c.setGenerationParam(RESEARCH_RESOLUTION_KEY, recipe.resolution);
+    }
+    if (recipe.prompt !== "") {
+      c.setUserPrompt(recipe.prompt);
+    }
+    if (recipe.modelName !== undefined && recipe.modelName !== "") {
+      c.setModelSelection({ mode: "T2I", model: recipe.modelName });
+    }
+  };
+  const saveResultRecipe = (name: string, result: Partial<StyleResult>) => {
+    saveRecipe("styles", {
+      ...(result.generationParams?.[RESEARCH_ASPECT_KEY] === undefined
+        ? {}
+        : { aspectRatio: result.generationParams[RESEARCH_ASPECT_KEY] }),
+      ...(result.modelName === undefined ? {} : { modelName: result.modelName }),
+      name,
+      prompt: result.prompt ?? "",
+      ...(result.generationParams?.[RESEARCH_RESOLUTION_KEY] === undefined
+        ? {}
+        : { resolution: result.generationParams[RESEARCH_RESOLUTION_KEY] }),
+    });
+  };
+  const saveCurrentRecipe = (name: string) => {
+    saveRecipe("styles", {
+      ...(c.generationParams[RESEARCH_ASPECT_KEY] === undefined
+        ? {}
+        : { aspectRatio: c.generationParams[RESEARCH_ASPECT_KEY] }),
+      modelName: c.modelSelection.model,
+      name,
+      prompt: c.preview,
+      ...(c.generationParams[RESEARCH_RESOLUTION_KEY] === undefined
+        ? {}
+        : { resolution: c.generationParams[RESEARCH_RESOLUTION_KEY] }),
+    });
+  };
   const addToLibrary = (result: StyleResult) => {
     setLibraryTarget(buildResearchLibraryTarget(result, "style"));
   };
@@ -276,6 +323,22 @@ export const StyleLibrary = () => {
             <StyleGenerationControls c={c} count={chosen.length} />
           </div>
 
+          <ResearchPrefsPanel
+            itemLabel="画风"
+            libraryKey="styles"
+            onApplyRecipe={applyRecipe}
+            onApplySelection={(presetIds) => {
+              c.clearAll();
+              for (const slug of presetIds) {
+                if (!c.selectedSlugs.includes(slug)) {
+                  c.toggleStyle(slug);
+                }
+              }
+            }}
+            onSaveCurrentRecipe={saveCurrentRecipe}
+            selectedIds={c.selectedSlugs}
+          />
+
           {chosen.length > 0 && (
             <>
               <ResearchResultToolbar
@@ -328,6 +391,9 @@ export const StyleLibrary = () => {
                             void c.retryOne(style.slug);
                           }
                     }
+                    onSaveRecipe={() => {
+                      saveResultRecipe(style.name, c.results[style.slug] ?? {});
+                    }}
                     result={c.results[style.slug]}
                   />
                 ))}
