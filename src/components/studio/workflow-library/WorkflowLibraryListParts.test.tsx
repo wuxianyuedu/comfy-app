@@ -9,7 +9,7 @@ describe("WorkflowListToolbar", () => {
     const onRefresh = vi.fn();
     render(
       <WorkflowListToolbar
-        layout="taskType"
+        layout="source"
         onRefresh={onRefresh}
         setLayout={vi.fn()}
         setViewMode={vi.fn()}
