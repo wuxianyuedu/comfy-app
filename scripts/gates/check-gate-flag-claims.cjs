@@ -395,7 +395,29 @@ function baselineOwners() {
     const raw = /"(?<base>[^"]+\.json)"/.exec(text)?.groups?.base;
     return raw ? raw.split("/").pop() : undefined;
   };
-  for (const file of scriptFiles()) {
+  const allFiles = scriptFiles();
+  const entryOwner = (file) => {
+    const base = file.split("/").pop() ?? file;
+    if (!/-parts(?:-d+)?.(?:cjs|mjs)$/.test(base)) {
+      return file;
+    }
+    const dirRel = file.includes("/") ? file.slice(0, file.lastIndexOf("/")) : "";
+    for (const other of allFiles) {
+      if (other === file || /-parts(?:-d+)?.(?:cjs|mjs)$/.test(other)) {
+        continue;
+      }
+      const otherDir = other.includes("/") ? other.slice(0, other.lastIndexOf("/")) : "";
+      if (otherDir !== dirRel) {
+        continue;
+      }
+      const text = fs.readFileSync(path.join(dir, other), "utf8");
+      if (text.includes(`"./${base}"`) || text.includes(`'./${base}'`)) {
+        return other;
+      }
+    }
+    return file;
+  };
+  for (const file of allFiles) {
     const src = fs.readFileSync(path.join(dir, file), "utf8");
     /* 声明：`const B = path.join(<根>, …, ".x.json")`。 */
     const declared = new Map();
@@ -420,7 +442,7 @@ function baselineOwners() {
     }
     for (const [varName, name] of declared) {
       if (written.has(varName)) {
-        map.set(name, file);
+        map.set(name, entryOwner(file));
       }
     }
     /* 直接把路径拼在写入调用里的写法（不走变量）。 */
@@ -428,7 +450,7 @@ function baselineOwners() {
       /(?:fs\.)?write(?:File|FileSync)\(\s*path\.join\([^;]{0,300}?"(?<json>[^"]+\.json)"/g,
     )) {
       if (m.groups?.json) {
-        map.set(m.groups.json.split("/").pop(), file);
+        map.set(m.groups.json.split("/").pop(), entryOwner(file));
       }
     }
   }
