@@ -1,52 +1,6 @@
 /**
- * 「全规则档」有存量的 35 条规则（ISSUE #6455）：规则本体 + 逐文件挂账，**唯一出处**。
- *
- * ## 为什么是「开规则 + 按文件挂账」
- *
- * 这 35 条是 `oxlint-config-awesomeness` 里本仓挂得上、判决面此前没开的规则；一次全开会让
- * 判决口从 0 诊断变成 9014 诊断（2026-12-10 根目录 `--type-aware` 探针），`pnpm lint` 当场红。
- * 所以走 T1 语义规则批（#3167）那套：**规则本体开在 `rules:`**（新代码必须遵守），
- * **存量在 `overrides[]` 里按逐字文件路径挂账**（每条规则一份名单，见 `./oxlint-full-ruleset-stock/`）。
- * 名单是逐字路径而不是 glob —— 新增文件**不自动继承**豁免，这一条是整套机制的重点。
- *
- * ## 当前进度（2026-12-11）
- *
- * 规则表始终是 35 条（清了也不关，继续判新代码）；**挂账名单比它少**，少掉的就是已清完的。
- * A 批第一块清了 7 条（纯语法，48 处）：`no-implicit-coercion` / `import/export` /
- * `default-case` / `react/button-has-type` / `no-script-url` /
- * `typescript/no-invalid-void-type` / `unicorn/no-document-cookie`。
- * 第二块又清 5 条（行为面，36 处）：`no-param-reassign`（18，真改写）/
- * `react/no-danger`（3，收成 `ui/trusted-html` 的单一注入点）/
- * `no-eval`（4，收成 `tests/helpers/page-script.ts` 的一处台账禁用）/
- * `react/no-clone-element`（2）、`react/globals`（9）（两族是 API / 测试探针形态，
- * 逐行台账禁用并写理由）。
- * 第三块清 `max-classes-per-file` 的 4/6 份（余 2 份仓储，另单处理），第四块清
- * `react/purity`（3）与 `react/immutability`（9）：都是 React Compiler 语义，靠
- * 「渲染期只读、提交后再写」与「ref 的写入口只留给持有者」两招，**没有**台账禁用。
- * 余 21 条。清完的都同批进了
- * `scripts/gates/check-oxlint-zero-rules.mjs` 的 ZERO_RULES：回潮在那里当场红。
- *
- * ## 值照抄预设
- *
- * 规则值与选项逐字来自预设（含 `typescript/no-unnecessary-condition` 的
- * `allowConstantLoopConditions`、`max-lines` 的 400 行、`react/function-component-definition`
- * 的 `arrow-function` 等），只把 severity 抬到 error —— 与 `scripts/gates/check-oxlint-zero-rules.mjs`
- * 对「预设已有条目」的抬档口径一致。改预设版本时要回来对一遍，别只改代码。
- * eslint 核心规则在 oxlint 里的键是**裸名**（`no-console` 而不是 `eslint/no-console`）：写错前缀
- * 不会报错，只会静默不判 —— 所以下面的键一律按判决配置的拼法写。
- *
- * ## 清账怎么记
- *
- * 每条规则一份名单（超过 380 行按份切，只为守住 `max-lines` 400 行），内容是
- * `{ 相对路径: 该文件存量处数 }`：清一份就删一行，那份文件的规则随之回到判决面；
- * 整条规则清完就删掉它的模块与下面 `fullRulesetStock` 里的那一行。读数、批次切法与逐条出处见
- * `docs/audits/2026-11-04-oxlint-t1-burndown.md` §4.2 / §4.5。
- *
- * §18.4 三选一：本模块是第三类（纯数据、零 Node 内建 import、零依赖），由 `.mjs` 配置在构建期
- * 静态 import，不带 `server-only`。
- */
-/**
- * 「全规则档」有存量的 35 条规则（ISSUE #6455）：规则本体 + 逐文件挂账，**唯一出处**。
+ * 「全规则档」35 条规则本体与存量挂账的唯一出处。
+ * 当前 35 条规则本体保留，逐文件挂账已清零（`fullRulesetStock` 为空）。
  *
  * ## 为什么是「开规则 + 按文件挂账」
  *
