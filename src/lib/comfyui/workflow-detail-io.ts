@@ -381,7 +381,7 @@ export async function enrichWorkflowIO(
         defaultValue = gv;
       }
       if (defaultSeedMode === undefined && /seed/i.test(v.name)) {
-        defaultSeedMode = fromComfySeedMode(graphInputs?.control_after_generate) ?? defaultSeedMode;
+        defaultSeedMode = fromComfySeedMode(graphInputs?.control_after_generate) ?? "random";
       }
       /* 连派生图也取不到（图里没有该字面量）时，回落到存档里
        * 上一次在线保存过的默认值 —— 让「ComfyUI 离线时保存」的条目重新打开时仍
