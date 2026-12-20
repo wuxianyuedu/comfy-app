@@ -88,10 +88,14 @@ const ALLOWED_SCRIPTS = new Set([
   "app-service-exit.mjs",
   "devtools/env-preflight.mjs",
   "db/db-schema-state.mjs",
+  // 拆件带出的 schema 提示文案分片：db-schema-state.mjs 顶层静态 import 它。
+  "db/db-schema-state-parts.mjs",
   "db/db-push-core.mjs",
   // 备份 / 恢复的唯一实现（D6，ISSUE #1611）：dev-launcher.mjs 顶层静态 import
   // 它（换文件必须排在起 Next 之前）。与 RUNTIME_SCRIPTS 同源，缺一份即红。
   "db/db-backup-core.mjs",
+  // 拆件带出的恢复提示文案分片：db-backup-core.mjs 顶层静态 import 它。
+  "db/db-backup-core-parts.mjs",
   // 本机应用数据备份 / 恢复的实现（ISSUE #3732）：`db-backup-core.mjs` 顶层静态
   // import 它的 `restoreAppDataBackup`，缺一份即红（与 `RUNTIME_SCRIPTS` 同源，
   // 漏登记的那次见 `scripts/standalone-private-inputs.mjs` 里同一条的说明）。
@@ -124,6 +128,8 @@ const ALLOWED_SCRIPTS = new Set([
   "launcher-core/command-echo.mjs",
   "launcher-core/log.mjs",
   "launcher-core/run.mjs",
+  // 拆件带出的运行日志目录遍历分片：launcher-core/run.mjs 顶层静态 import 它。
+  "launcher-core/run-parts.mjs",
   "launcher-core/worktree.mjs",
   "launcher-core/orchestrator.mjs",
   "launcher-core/corepack.mjs",

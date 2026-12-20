@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
+const { EXTRA_SURFACES } = require("./screen-inventory-parts.cjs");
+
 /**
  * 界面清单 —— 从代码派生「这个应用到底有哪些屏、每一屏由哪些文件渲染」（ISSUE #6085）。
  *
@@ -54,66 +55,6 @@ const SETTINGS_SECTIONS_REL = "src/app/(main)/settings/hooks/use-settings-page-t
 
 /** 单屏文件集的上限（防病态闭包把一次审计拖成全仓扫描）。 */
 const MAX_FILES_PER_SCREEN = 250;
-
-/**
- * 不在导航里、但**确实是一屏界面**的那些：应用外壳、命令面板、消息中心面板、反馈弹窗、
- * 日志面板、镜头评审弹窗、视频队列弹窗。
- *
- * 这批没有代码侧的单一出处（它们由各处的「打开」动作唤起，不在 `WorkspaceView` 里），
- * 所以在这里逐条声明 —— 声明面本身由本文件的存在性检查守着：
- * **文件不在了 ⇒ 清单漂移**，报出来而不是静默少一屏。
- *
- * @type {ReadonlyArray<{ id: string, label: string, files: readonly string[] }>}
- */
-const EXTRA_SURFACES = [
-  {
-    id: "shell",
-    label: "应用外壳（侧栏 / 顶栏 / 页签条）",
-    files: [
-      "src/components/studio/AppShell.tsx",
-      "src/components/studio/TopBar.tsx",
-      "src/components/studio/ShellTabs.tsx",
-      "src/components/studio/SidebarBrand.tsx",
-      "src/components/studio/TitleBar.tsx",
-      "src/components/studio/WindowTitleBar.tsx",
-    ],
-  },
-  {
-    id: "command-palette",
-    label: "命令面板",
-    files: ["src/components/studio/CommandPalette.tsx"],
-  },
-  {
-    id: "message-center",
-    label: "消息中心面板",
-    files: ["src/components/message-center/MessageCenterPanel.tsx"],
-  },
-  {
-    id: "feedback",
-    label: "反馈弹窗",
-    files: ["src/components/feedback/FeedbackDialog.tsx"],
-  },
-  {
-    id: "logs",
-    label: "日志面板",
-    files: ["src/components/studio/logs/LogPanel.tsx"],
-  },
-  {
-    id: "agent-review",
-    label: "镜头评审弹窗",
-    files: ["src/components/agent-run/ShotReviewDialog.tsx"],
-  },
-  {
-    id: "video-queue",
-    label: "视频队列弹窗",
-    files: ["src/components/studio/VideoQueueModal.tsx"],
-  },
-  {
-    id: "project-gate",
-    label: "项目入口闸",
-    files: ["src/components/studio/ProjectGate.tsx"],
-  },
-];
 
 /**
  * @typedef {object} Screen

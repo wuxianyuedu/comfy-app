@@ -114,6 +114,10 @@ import { stripComments } from "./helpers/strip-comments";
 const ROOT = path.resolve(import.meta.dirname, "..");
 const HOOK_PATH = ".githooks/pre-commit";
 const LAUNCHER_PATH = "scripts/affected-tests/run-affected-tests.mjs";
+/* 判决链主体拆出的分片模块与启动器同属一份实现：按真实落点合读源码。 */
+const LAUNCHER_PARTS_PATH = "scripts/affected-tests/run-affected-tests-parts.mjs";
+const readLauncherSource = (): string =>
+  `${readFileSync(LAUNCHER_PATH, "utf8")}\n${readFileSync(LAUNCHER_PARTS_PATH, "utf8")}`;
 /* 「怎么起一次 vitest」那一层（并发覆盖 / 分块 / 入口定位 / 抓子进程输出）合并 master 之后
  * 出列到这一份 —— 判据按**真实落点**读，机制层不转假出口（转一层的话「搬走了」与
  * 「还能用」长得一样）。启动器那一层留下的仍是判决链。 */
@@ -213,7 +217,7 @@ describe("受影响用例的启动器", () => {
     /* 两处都读且都剥注释（ISSUE #2660）：`spawnSync(` 真身已移到 `scripts/affected-tests/affected-launch-spawn.mjs:147`，主文件里
      * 只剩机制说明；反向断言也读那份不 spawn 的文件 ⇒ 起进程层写 `shell: true` 也不会红。剥注释治「注释里提过也算」，
      * 读对文件治「扫错对象」，两样都要。 */
-    const src = stripComments(readFileSync(LAUNCHER_PATH, "utf8"), { trailing: true });
+    const src = stripComments(readLauncherSource(), { trailing: true });
     const spawnLayer = stripComments(readFileSync(SPAWN_LAYER_PATH, "utf8"), { trailing: true });
     expect(
       src.length,
@@ -279,7 +283,7 @@ describe("受影响用例的启动器 —— 负载自适应（超时形态自�
   /* 整档反向断言剥注释判（#2660 同上一条的理由）：这一族里「不许出现抬预算的形态」
    * 是最容易被一句解释性注释假绿掉的。正向那几条（串行旗标在场等）也一并吃剥完的文本 ——
    * 它们判的是**代码**里真接着这一步，注释里提一句不算接。 */
-  const src = stripComments(readFileSync(LAUNCHER_PATH, "utf8"), { trailing: true });
+  const src = stripComments(readLauncherSource(), { trailing: true });
   expect(
     src.length,
     "剥完注释的启动器源码不能是空文 —— 这一整个 describe 的反向断言都会恒过",
@@ -606,7 +610,7 @@ describe("受影响用例的启动器 —— 等待负载回落（有界、不�
   });
 
   it("启动器真的接了这一步（不是写了一把没人调用的等待）", () => {
-    const code = readFileSync(LAUNCHER_PATH, "utf8")
+    const code = readLauncherSource()
       .split("\n")
       .filter((line) => !/^\s*(?:\/\/|\*|\/\*)/.test(line))
       .join("\n");
@@ -1037,7 +1041,7 @@ describe("钩子档并发：兜底由调用点注入（唯一出处 ci-load）�
   it("覆盖值真的进了 vitest 的命令行（不是只解析不接线）", () => {
     /* 这一对是「正向钉接线 + 反向钉旧写法」。反向那条在原文上判会被一句注释假绿
      * （#2660），所以两条都吃剥过注释的文本；落空要判，不判就等于没判。 */
-    const src = stripComments(readFileSync(LAUNCHER_PATH, "utf8"), { trailing: true });
+    const src = stripComments(readLauncherSource(), { trailing: true });
     expect(src.length, "剥完注释不能是空文（否则反向断言恒过）").toBeGreaterThan(0);
     expect(src).toMatch(/--maxWorkers=\$\{workers\}/);
     expect(src).not.toMatch(/--maxWorkers=\$\{MAX_WORKERS\}/);
@@ -1053,7 +1057,7 @@ describe("受影响用例的启动器 —— 显式全量档（--full）", () =>
   /* 整档反向断言（`--full` 不许去写全量新鲜度账那一条）剥注释判：那一族的字面量
    * 太容易出现在解释性注释里，原文上判会**两头都错**（注释里有 → 假红；被挪进注释 →
    * 假绿）。见 ISSUE #2660。 */
-  const src = stripComments(readFileSync(LAUNCHER_PATH, "utf8"), { trailing: true });
+  const src = stripComments(readLauncherSource(), { trailing: true });
   expect(
     src.length,
     "剥完注释的启动器不能是空文 —— 这个 describe 里那条反向断言会恒过",
@@ -2335,7 +2339,7 @@ describe("墙钟预算必须真的到得了第一遍（cnb-53r-1k6b6besn 的现�
    * 跑在 9 分钟后被整块吞掉、没有任何用例名，也没有 `第 1 遍没跑完` —— 根因是**那份界没传到 spawn 上**（界在、读数在，
    * 掐断只能等平台）。判据取**调用点**，所以不随 `main()` 写法漂：`stageBudget` 必须出现在 `runChunk(...)` 实参里、
    * 且在第一块之前声明（字符串查找量级，本档是提交门槛、代价不能是起 vitest）。 */
-  const src = stripComments(readFileSync(LAUNCHER_PATH, "utf8"), { trailing: true });
+  const src = stripComments(readLauncherSource(), { trailing: true });
 
   it("`stageBudget` 交给了 `runChunk`（第一遍的 `timeout` 只从它来）", () => {
     /* 针尖按**拼接**构造 —— 同下面那条「不许出现没接住 stderr 的调用点」：整段写成字面量

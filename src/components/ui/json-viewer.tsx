@@ -1,5 +1,4 @@
 "use client";
-/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 /** JsonViewer — 重构：此前自写的纯客户端 JSON 查看器（660+ 行）有结构性问题 —— PrimitiveRow 用 `<div>` 渲染值、block-in-block 把 key-value 拆成两行；嵌套 paddingLeft 在深 indent 处把值挤到右侧造成视觉错位；primitive string 整段渲染、没有 substring 着色，active hit 看不出来。
  * 现改用 react18-json-view 处理渲染层（语法着色 / 容器折叠 / 长 string 折叠 / 暗黑主题 / clipboard / 多主题 + URL 识别）；本模块只负责：① 搜索（collectHits 遍历 + 计数 + Enter/Shift+Enter/箭头/Esc）；② scroll-into-view（active hit 居中）；③ DOM 后处理（text node 内 substring 高亮 + active hit 的 data-jv-active-hit 标记）。
@@ -26,6 +25,10 @@ import { useHotkey } from "~/components/ui/use-hotkey";
 import { copyFailureText, useCopyFeedback } from "~/components/ui/use-copy-feedback";
 import { useFlashState } from "~/components/ui/use-flash-state";
 import { Icon } from "~/components/ui/icon";
+import type { JsonViewerProps } from "./json-viewer-parts";
+import { setActiveMark, clearPreviousHighlights } from "./json-viewer-parts";
+
+export type { JsonViewerProps };
 
 /* 渲染层整棵子树交给 `react18-json-view`，而它自身**没有** memo：本文件每次
  * setState（敲搜索框、命中跳转）都会让它把整棵树重新 render 一遍 —— payload 大
@@ -159,17 +162,6 @@ function ensureHighlightCss() {
   HIGHLIGHT_CSS_INJECTED = true;
 }
 
-/** 删除掉之前注入的命中标记 — 重新扫描前先清干净 */
-function clearPreviousHighlights(body: HTMLElement) {
-  // 1. 把注入的 <mark class="jv-hit-sub"> 还原成 textNode
-  body.querySelectorAll("mark.jv-hit-sub").forEach((mark) => {
-    const txt = document.createTextNode(mark.textContent || "");
-    mark.parentNode?.replaceChild(txt, mark);
-  });
-  // 2. 合并相邻 textNode
-  body.normalize();
-}
-
 /**
  * 把 query 对应的全部子串高亮一次性注入 DOM，返回注入顺序的 <mark> 列表。
  * 只有 query / data 变化（命中集本身变了）才需要整轮重建；hitIndex 的导航
@@ -243,35 +235,6 @@ function applyHighlights(body: HTMLElement, query: string): Array<HTMLElement> {
   }
   return marks;
 }
-
-/** 把 active 状态从旧 mark 挪到新 mark —— 导航时只碰两个节点的属性。 */
-function setActiveMark(
-  marks: Array<HTMLElement>,
-  activeIndex: number,
-  prevIndex: number,
-): HTMLElement | null {
-  if (prevIndex >= 0 && prevIndex < marks.length && prevIndex !== activeIndex) {
-    delete marks[prevIndex]?.dataset.jvActiveHit;
-  }
-  const active = marks[activeIndex] ?? null;
-  if (active) {
-    active.dataset.jvActiveHit = "true";
-  }
-  return active;
-}
-
-// ─── 外层组件 ──────────────────────────────────────────────────────────────
-export type JsonViewerProps = {
-  data: unknown;
-  /** 首屏折叠口径（阈值由下方 `collapseObjectsAfterLength` 决定）：
-   *   - 0   → 全部展开（不折叠任何容器）
-   *   - >=1 → 项数超过 `30 + N*40` 的 object/array 首屏折成 `…`，
-   *           N 越大阈值越宽松（dense 场景下更紧凑）
-   * 默认 1。 */
-  initialCollapsedDepth?: number;
-  /** Toolbar 副标题 (默认 "JSON") */
-  title?: string;
-};
 
 export const JsonViewer = (props: JsonViewerProps) => {
   const { data, title = "JSON", initialCollapsedDepth = 1 } = props;

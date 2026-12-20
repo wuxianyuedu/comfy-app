@@ -1,5 +1,4 @@
 "use client";
-/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /* 尺寸组合控件之一：宽高比 + 百万像素 (+ 倍数) 形态（ResolutionSelector 类节点）。这类节点不暴露
  * width/height，只有 aspect_ratio（COMBO 标签串，如 "16:9 (Widescreen)"）+ megapixels（FLOAT，1 ≈ 1M 总像素）
  * (+ 倍数)，故直写 widget；「分辨率」档按场景表换算成「百万像素 + 倍数」，缺 options 时回落 ASPECT_RATIO_LABEL_PRESETS。 */
@@ -8,12 +7,8 @@ import { useCallback, useMemo, useState } from "react";
 
 import {
   ALIGN_MULTIPLE_OPTIONS,
-  MEGAPIXEL_TIERS,
-  RESOLUTION_TIERS,
   SIZE_SCENE_LABELS,
-  alignMultipleOf,
   megapixelLabel,
-  megapixelsOf,
   resolutionDims,
   sceneFromMode,
   type AlignMultiple,
@@ -21,7 +16,6 @@ import {
 } from "~/lib/media/size-presets";
 import {
   ASPECT_RATIO_LABEL_PRESETS,
-  CLARITY_SUBGROUP_OF_KIND,
   DEFAULT_ALIGN_MULTIPLE,
   DEFAULT_DIM_RATIO_PRESET,
   normalizeAlignMultiple,
@@ -43,6 +37,7 @@ import { MegapixelStepper } from "./MegapixelStepper";
 import { useSizePresetTable } from "./hooks/use-size-preset-table";
 import { PortHandle } from "./WorkflowFormControls";
 import { RequiredChips, SizeTableFooter, type AspectMegaGroup } from "./DimensionControlParts";
+import { buildClarityOptions } from "./AspectMegapixelControlParts";
 
 /* ── 三个纯派生（§17.1：删掉 JSX 也能测）──
  * 从组件体提出：入参全是显式事实，输出是选项清单。useMemo 只保留调用。 */
@@ -64,45 +59,6 @@ function buildAspectOptions(
     const ratio = parseRatioFromLabel(value);
     return { value, label: shortRatioLabel(value), ratio: ratio ?? 1 };
   });
-}
-
-/** 「像素」一栏的档位：分辨率（查场景表换算）与百万像素（直接给值）两行。 */
-function buildClarityOptions(input: {
-  activeRatio: number;
-  currentMultiple: AlignMultiple;
-  scene: ReturnType<typeof sceneFromMode>;
-  table: ReturnType<typeof useSizePresetTable>["table"];
-}): Array<{
-  label: string;
-  megapixels: number;
-  multiple: AlignMultiple;
-  subgroup: string;
-}> {
-  const { scene, activeRatio, table, currentMultiple } = input;
-  const rows: Array<{
-    label: string;
-    megapixels: number;
-    multiple: AlignMultiple;
-    subgroup: string;
-  }> = [];
-  for (const tier of RESOLUTION_TIERS) {
-    const size = resolutionDims(scene, activeRatio, tier, table);
-    rows.push({
-      label: tier,
-      subgroup: CLARITY_SUBGROUP_OF_KIND.resolution,
-      megapixels: megapixelsOf(size),
-      multiple: alignMultipleOf(size),
-    });
-  }
-  for (const tier of MEGAPIXEL_TIERS) {
-    rows.push({
-      label: `${tier}M`,
-      subgroup: CLARITY_SUBGROUP_OF_KIND.megapixel,
-      megapixels: tier,
-      multiple: currentMultiple,
-    });
-  }
-  return rows;
 }
 
 /** 倍数段候选：优先工作流自己的 options，否则 8/16/32/64；当前值不在候选里

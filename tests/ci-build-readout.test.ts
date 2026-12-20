@@ -1718,7 +1718,7 @@ describe("切分之后：ci-build 这一族的读数各只有一份定义", () =
     expect(definedIn("classifyBuildOutcome")).toEqual(["ci-build-classify.mjs"]);
     expect(definedIn("progressReadout")).toEqual(["ci-build-classify.mjs"]);
     expect(definedIn("normalizeStageContent")).toEqual(["ci-build-readout.mjs"]);
-    expect(definedIn("resolveBuildSn")).toEqual(["ci-build-readout.mjs"]);
+    expect(definedIn("resolveBuildSn")).toEqual(["ci-build-readout-parts.mjs"]);
   });
 });
 

@@ -1,4 +1,5 @@
-/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
+const { stripCommentsKeepLines, topLevelAttributes } = require("./screen-audit-probes-parts.cjs");
+
 /**
  * 逐界面设计审计 —— **五条评审项探针的声明层**（ISSUE #6085）。
  *
@@ -188,115 +189,6 @@ function probeFocusRing(src, rel) {
       evidence: scope.replaceAll(/\s+/g, " ").slice(0, 160),
       fix: "给同一处补替代环（如 `focus-visible:ring-2 focus-visible:ring-primary/50`），或改走自带 ring 的 `ui/button` 一族。",
     });
-  }
-  return out;
-}
-
-/**
- * 一个开标签里**顶层**的属性文本（花括号里的嵌套内容整段丢掉）。
- *
- * 为什么必须分层：`action={ <Button variant="outline">…</Button> }` 里，
- * `variant="outline"` 是**按钮的**属性，不是 `<EmptyState>` 的；
- * 直接在整段标签文本里找 `variant=` 会读到嵌套值 —— 实测把 `variant="error"`
- * 的错误块读成了 `outline`（于是「错误块有 description 与 action」被判成「都缺」）。
- * @param {string} tagText
- * @returns {string}
- */
-function topLevelAttributes(tagText) {
-  let depth = 0;
-  let quote = "";
-  let out = "";
-  for (const ch of tagText) {
-    if (quote) {
-      if (depth === 0) {
-        out += ch;
-      }
-      if (ch === quote) {
-        quote = "";
-      }
-      continue;
-    }
-    if (ch === '"' || ch === "'" || ch === "`") {
-      quote = ch;
-      if (depth === 0) {
-        out += ch;
-      }
-      continue;
-    }
-    if (ch === "{") {
-      depth += 1;
-      continue;
-    }
-    if (ch === "}") {
-      depth -= 1;
-      continue;
-    }
-    if (depth === 0) {
-      out += ch;
-    }
-  }
-  return out;
-}
-
-/**
- * 剥注释，但**保留行数与偏移**（注释内容换成空格，换行留着）。
- *
- * 为什么不用 `tests/helpers/strip-comments.ts` 那份：它把块注释整段丢掉
- * （含块内的换行）⇒ 之后的行号全部漂移，而本工具的候选必须指到**原文那一行**
- * （提单正文要写 `文件:行`）。机器读数那一侧仍用仓库那份（它只数命中、不报行号）。
- *
- * @param {string} src
- * @returns {string}
- */
-function stripCommentsKeepLines(src) {
-  let out = "";
-  let inBlock = false;
-  let quote = "";
-  for (let i = 0; i < src.length; i += 1) {
-    const c = src[i] ?? "";
-    const next = src[i + 1] ?? "";
-    if (inBlock) {
-      if (c === "*" && next === "/") {
-        inBlock = false;
-        out += "  ";
-        i += 1;
-        continue;
-      }
-      out += c === "\n" ? "\n" : " ";
-      continue;
-    }
-    if (quote) {
-      out += c;
-      if (c === "\\") {
-        out += src[i + 1] ?? "";
-        i += 1;
-        continue;
-      }
-      if (c === quote) {
-        quote = "";
-      }
-      continue;
-    }
-    if (c === '"' || c === "'" || c === "`") {
-      quote = c;
-      out += c;
-      continue;
-    }
-    if (c === "/" && next === "*") {
-      inBlock = true;
-      out += "  ";
-      i += 1;
-      continue;
-    }
-    if (c === "/" && next === "/") {
-      while (i < src.length && src[i] !== "\n") {
-        out += " ";
-        i += 1;
-      }
-      i -= 1;
-      continue;
-    }
-    out += c;
   }
   return out;
 }

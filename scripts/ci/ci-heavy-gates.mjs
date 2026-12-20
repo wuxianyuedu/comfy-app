@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * `ci-heavy-gates.mjs` — 平台侧「重档静态判据」那一格的**条目执行者**。
  *
@@ -114,6 +113,9 @@ import {
   looksSkipped,
   paintLine,
 } from "./ci-log.mjs";
+import { HEAVY_GATES } from "./ci-heavy-gates-parts.mjs";
+
+export { HEAVY_GATES };
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 
@@ -151,30 +153,6 @@ const ROOT = path.resolve(import.meta.dirname, "../..");
  * @typedef {{name: string, argv: readonly string[], why: string}} HeavyGate
  * @type {ReadonlyArray<HeavyGate>}
  */
-export const HEAVY_GATES = [
-  {
-    name: "地基层零消费导出(硬闸)",
-    argv: ["node", "scripts/gates/check-dead-exports.cjs", "--staged"],
-    why: "判地基层的零消费导出；面是 src/** + scripts/**，属于全仓不变量。",
-  },
-  {
-    name: "格式化提交与行为改动分离",
-    argv: ["node", "scripts/gates/check-reformat-only.cjs", "--staged"],
-    why: "判「这次改动里有多少个文件只是被 prettier 重排过」；判据本体逐文件跑 prettier，面上有源文件才动手。",
-  },
-  {
-    name: "CP936 字形登记（没字形的字符不许悄悄变问号）",
-    argv: ["node", "scripts/gates/check-cp936-glyphs.cjs"],
-    why: "判「会进 CI 日志的面里，没有 CP936 字形的字符是不是都登记了替代写法」；那一跳会把没字形的字符写成问号，于是连「这一条过了」都会变成问号（规范 §13.5.3.5 的日志乱码那一族）。",
-  },
-  {
-    /* 名称与 argv 必须与 `.githooks/pre-commit` 里那一步**逐字一致** ——
-     * `heavyGateRegistryProblems()` 在开跑前就核这件事（对不上 ⇒ 判红、一条都不跑）。 */
-    name: "脚本档类型检查(tsc 的 .mjs 全量面)",
-    argv: ["node", "scripts/gates/check-scripts-typecheck.cjs"],
-    why: "判未被 import 的 `**/*.mjs` 脚本（主 tsconfig 收不到那一格；ISSUE #2524 / 规范 §13.5.14）。它判的是**全仓不变量**（脚本档全量面 + 一份只降不升的基线；面的份数由判据自己从 `git ls-files` 现算（账本里没有那一格），这里不抄一个会过期的数），与「这次改了什么」无关 ⇒ 不收窄；代价是它自己起一次 tsc（本机实测 12.5–17.9s）。",
-  },
-];
 
 /**
  * 把注册表里的步骤变成「全量档」的命令：只剥 `--staged` 这一个旗标。

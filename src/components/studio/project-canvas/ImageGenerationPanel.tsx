@@ -1,8 +1,7 @@
 "use client";
-/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 import { upperToken } from "~/lib/upper-token";
-import React, { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Hint } from "~/components/ui/hint";
 import { Spinner } from "~/components/ui/spinner";
 import { SelectMenu } from "~/components/ui/select-menu";
@@ -13,9 +12,6 @@ import { DynamicWorkflowForm } from "~/components/studio/workflow-form/DynamicWo
 import { Button } from "~/components/ui/button";
 import { Field, btnCls } from "./CanvasNode/CanvasNodePrimitives";
 import { ResultCard } from "./CanvasNode/ResultCard";
-import type { WorkflowIOMap } from "~/components/studio/workflow-io";
-import type { WorkflowModesState } from "./WorkflowNode";
-import type { CanvasNodeData } from "~/lib/project-canvas/canvas-types";
 import {
   ALL_WORKFLOW_TYPES,
   IMAGE_WORKFLOW_TYPES,
@@ -24,37 +20,15 @@ import {
 } from "~/lib/workflow/workflow-types";
 import { setActiveTaskId } from "./active-task";
 import { useCancelTask } from "./hooks/use-cancel-task";
+import type { ImageGenerationPanelProps } from "./ImageGenerationPanelParts";
+
+export type { ImageGenerationPanelProps };
 
 /* 生成面板：生图 / 生成视频 / 图片资产共用（抽自 CanvasNode 的 image/video 分支）。
  * image/video 顶部渲染 ResultCard；picture 不渲染（结果显示在节点主体上）。
  * 步骤日志不在节点内展示（空间小、逐节点开关无法统一）：生成开始 setActiveTaskId() 交给
  * 底部 GlobalStepLogPanel。
  */
-
-export type ImageGenerationPanelProps = {
-  d: CanvasNodeData;
-  /** image / video / picture —— 决定用哪套类型表（video 用 VIDEO_WORKFLOW_TYPES） */
-  kind: "image" | "video" | "picture";
-  modelTagLib: Array<{ count: number; id: string; name: string }>;
-  onGenerate: () => void;
-  /** 顶部 ResultCard 的「替换」回调（image/video 用；picture 忽略） */
-  onReplaceResult?: () => void;
-  patch: (p: Partial<CanvasNodeData>) => void;
-  /** 重置「已按工作流播种」标记（ref 在 `use-workflow-io` 里，本组件只拿到出口）。 */
-  resetSeededFor: () => void;
-  setWfModes: React.Dispatch<React.SetStateAction<WorkflowModesState | null>>;
-  wfIO: WorkflowIOMap | null;
-  wfIOLoading: boolean;
-  wfList: Array<{
-    id: string;
-    modelTags?: Array<string>;
-    name: string;
-    sourcePath?: string | null;
-    taskType?: string | null;
-  }>;
-  /** 工作流列表是否仍在加载。为 true 时工作流/模型选择区显示"加载中"而非空态。 */
-  wfListLoading?: boolean;
-};
 
 /* 启发式兜底分类：早期导入的旧工作流 taskType 可能为空或误判（把 I2V 混进文生图），
  * 故按 wf.name 关键字补最可能的类型（含中文「图生视频」/「文生视频」，无英文 marker 也能识别）；

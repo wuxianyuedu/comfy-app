@@ -1,4 +1,3 @@
-/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 // 库就绪探测的**非 TS**实现（scripts/*.mjs 用），判据与
 // `src/lib/db-schema-ready.ts` 完全一致：读 `sqlite_master` 找哨兵表。
 //
@@ -29,6 +28,8 @@ import {
   pushSchema,
   riskyStatements,
 } from "./db-push-core.mjs";
+
+export { schemaNotice } from "./db-schema-state-parts.mjs";
 
 export const SENTINEL_TABLE = "task";
 
@@ -583,57 +584,6 @@ function staleReason(result) {
     return "这次的变更里有「会丢数据」的语句（删列 / 重建表），drizzle-kit 要求人工确认";
   }
   return "drizzle-kit 没能把库改到与 schema 一致";
-}
-
-/**
- * 把 `ensureSchemaCurrent` 的结果翻成给用户看的行。
- *
- * 收在这里而不是三个入口各写一份：dev / start / 启动器要讲的是同一件事，
- * 分散写必然分叉（这个仓库吃过太多次两处口径不一致的亏）。
- *
- * @param {{ state: string, detail?: string }} result
- * @returns {{ level: "info" | "warn", lines: string[] } | null} null = 无需打印
- */
-export function schemaNotice(result) {
-  switch (result.state) {
-    case "ready": {
-      return null;
-    }
-    case "synced": {
-      return {
-        level: "info",
-        lines: ["数据库 schema 已自动同步到当前版本（这次改动不涉及丢数据）。"],
-      };
-    }
-    case "missing": {
-      return {
-        level: "warn",
-        lines: [
-          "数据库表还没建，且自动建表没能完成（库文件缺失 / 不可写 / 起不了 drizzle）——真实业务页面会 500。",
-          "先执行：pnpm db:push（见 docs/standards/launch-and-build.md §9.1）",
-        ],
-      };
-    }
-    case "stale": {
-      return {
-        level: "warn",
-        lines: [
-          `数据库结构与当前 schema 不一致，自动同步没能完成：${result.detail ?? "原因未知"}。`,
-          "先执行：pnpm db:push（它带 --force，会自动执行「会丢数据」的语句，",
-          "请先确认这次 schema 变更确实可以丢弃那些数据）",
-        ],
-      };
-    }
-    default: {
-      return {
-        level: "warn",
-        lines: [
-          `schema 自检没能完成：${result.detail ?? "原因未知"}。`,
-          "必要时手动跑一次：pnpm db:push",
-        ],
-      };
-    }
-  }
 }
 
 /** 后台同步的状态文件（相对项目根）。服务端 `GET /api/schema` 读它透出给页面。

@@ -1,5 +1,4 @@
 "use client";
-/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 // ── 测试模型的页面树（ISSUE #4952）────────────────────────────────────────
 // 「用途 / 模式 / 模型」三大项在左栏合并成一棵就地展开的树，不再藏在模型下拉
@@ -22,7 +21,6 @@ import { Input } from "~/components/ui/input";
 import { SelectChip } from "~/components/ui/select-chip";
 import { Skeleton } from "~/components/ui/skeleton";
 import { SourceTag } from "~/components/ui/source-tag";
-import { StatusDot } from "~/components/ui/status-dot";
 import { stickyTreeHeaderClass, TreeChildren } from "~/components/ui/tree-rows";
 import { TruncatedText } from "~/components/ui/truncated-text";
 
@@ -48,6 +46,9 @@ import {
   type ModelTreeNode,
   type ModelTreePinnedGroup,
 } from "./model-test-tree";
+import { generatingCount, GeneratingBadge } from "./ModelTestTreeParts";
+
+export { GeneratingBadge };
 
 /** 布局偏好的本地持久化键（写不进就退化为会话内记忆，不致命）。 */
 const LAYOUT_STORAGE_KEY = "comfyapp:model-test:tree-layout";
@@ -77,39 +78,6 @@ function readStoredLayout(): ModelTreeLayoutId {
    * 没有浏览器 / 读不到 / 写不进都回落默认布局。 */
   const raw = readStorageItem(LAYOUT_STORAGE_KEY);
   return MODEL_TREE_LAYOUTS.find((l) => l.id === raw)?.id ?? "kind";
-}
-
-/** 「生成中」徽标（ISSUE #4838 同款形态的省空间版，本轮）：可见只剩一颗呼吸圆点
- *  （分组级再带一个数量），「生成中」三个字收进 `aria-label` 留给读屏 —— 左栏窄，
- *  文字占横向空间。走 `ui/badge` + `ui/status-dot`（§16.2.4 棘轮）。 */
-export const GeneratingBadge = ({ className, count }: { className?: string; count?: number }) => {
-  return (
-    <Badge
-      aria-label={count === undefined ? "生成中" : `${count} 个生成中`}
-      className={className}
-      size="pill-md"
-      tone="warning"
-    >
-      <StatusDot pulse sizeClass="size-1.5" state="busy" />
-      {count === undefined ? null : <span className="tabular-nums">{count}</span>}
-    </Badge>
-  );
-};
-
-/** 该节点子树里正在生成的**不同取值**数（分组节点的「N 生成中」徽标）。 */
-function generatingCount(node: ModelTreeNode, generatingModels: ReadonlySet<string>): number {
-  const values = new Set<string>();
-  const walk = (current: ModelTreeNode) => {
-    if (current.entry !== undefined) {
-      if (generatingModels.has(current.entry.value)) {
-        values.add(current.entry.value);
-      }
-      return;
-    }
-    current.children.forEach(walk);
-  };
-  walk(node);
-  return values.size;
 }
 
 /** 空态文案：完整树 / 最近使用 / 收藏三种页签各自说清「为什么这里是空的」（#6361）。

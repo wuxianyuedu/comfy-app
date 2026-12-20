@@ -100,7 +100,7 @@ const TONE_ALLOW = new Set([
   "src/components/studio/assets/AddToAssetLibraryDialog.tsx",
   "src/components/studio/canvas/IOEditContext.tsx",
   "src/components/studio/film-studio-config.ts",
-  "src/components/studio/history/HistoryTaskCard.tsx",
+  "src/components/studio/history/HistoryTaskCardParts.tsx",
   "src/components/studio/logs/LaunchTimingsPanel.tsx",
   "src/components/studio/logs/TaskLogTimeline.tsx",
   "src/components/studio/logs/log-row-style.ts",

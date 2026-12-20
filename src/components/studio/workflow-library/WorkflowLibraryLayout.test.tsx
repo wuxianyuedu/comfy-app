@@ -586,7 +586,11 @@ describe("局部加载不许用整列加载界面", () => {
   it("`canvasMounted` 由 controller 给，且停在画布页签或访问过画布时为真", () => {
     /* 读源断言钉的是**结构**（字段在 controller 上、记录点在切页签那条路上），
      * 不是括号形态：先过归一化，oxlint `curly` 补 `{}` 不改变这条判据的结论。 */
-    const hook = normalizeControlFlow(read("hooks/use-workflow-library-detail.ts"), "detail.ts");
+    const hook = normalizeControlFlow(
+      read("hooks/use-workflow-library-detail.ts") +
+        read("hooks/use-workflow-library-detail-parts.ts"),
+      "detail.ts",
+    );
     /* 契约：controller 上有这个字段。 */
     expect(hook).toMatch(/canvasMounted: boolean;/);
     /* 判据收在纯函数里（ISSUE #4406：停在画布页签换工作流也必须挂载，见其单测）。 */

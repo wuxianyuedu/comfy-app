@@ -2358,7 +2358,16 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
   逐文件注明「待拆件时移除本禁用，新文件仍受约束」），规则本体继续留在 `rules:` 上按 400 行判新文件；
 - `max-lines.mjs` 删除、`fullRulesetStock` 清空、`LEDGERED_RULES` 1 → 0、`ZERO_RULES` 补登该规则；
   `scripts/lib/oxlint-full-ruleset-stock/` 数据目录随最后一份模块删除而清空；
-- 台账 35 条规则本体仍全部留在判决面（未删规则表），回潮由 `ZERO_RULES` 75 条全仓闸守。
+- 台账 35 条规则本体仍全部留在判决面（未删规则表），回潮由 `ZERO_RULES` 76 条全仓闸守。
+
+**清账进度（2026-12-20，拆 `max-lines` 行内禁用第一批：54 份超限文件 → 60 份分片模块）**：
+
+- 从 112 份文件级行内禁用名单中拆出 54 份超限生产文件的自包含顶层声明（类型 / 纯函数 / 纯常量）
+  到同目录 `-parts` / `Parts` 分片模块，入口文件保留原导出与 import 路径；
+  `thresholds-files.mjs` 的纯数据表按对象条目切成两份分片、入口合并导出；
+- 新增 60 份分片模块；`oxlint.parity.config.mjs` 保留为根配置例外，`tools/toolbox/catalog.ts`、
+  `tools/toolbox/public/app.js` 与其余 55 份 `src`/`scripts` 文件共 58 份仍保留行内禁用待后续批次；
+- `ci-image-plan.mjs` 因既有判据要求「构建期第一步不得 import 任何仓库内模块」不拆件，回退为保留禁用。
 
 **清账进度（2026-12-19，第五十一刀：拆 `lib/llm/server.ts` 655 → 三份）**：
 
