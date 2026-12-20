@@ -81,6 +81,7 @@ const FORBIDDEN = [
 const ALLOWED_SCRIPTS = new Set([
   "devtools/install-comfyapp-helper.ps1",
   "dev-launcher.mjs",
+  "dev-launcher-facade.mjs",
   "dev-launcher.ps1",
   "dev-launcher-session.mjs",
   "app-port.mjs",

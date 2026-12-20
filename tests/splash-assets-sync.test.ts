@@ -91,7 +91,7 @@ describe("真仓库：清单与目录内容对得上，且两个调用方都经�
   });
 
   it("dev-launcher 与 build-desktop 都调共享实现，且启动编排里不再有第二份副本名清单", () => {
-    for (const rel of ["scripts/dev-launcher.mjs", "scripts/build-desktop.mjs"]) {
+    for (const rel of ["scripts/dev-launcher-facade.mjs", "scripts/build-desktop.mjs"]) {
       const src = fs.readFileSync(path.join(ROOT, rel), "utf8");
       expect(src).toMatch(/syncSplashAssets\(|ensureSplashResource\(/);
     }

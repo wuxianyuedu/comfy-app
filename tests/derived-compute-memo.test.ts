@@ -70,7 +70,7 @@ describe("ISSUE #5225 B 档：渲染期派生计算记忆化", () => {
     ]);
     /* #5772 起模型树的分组 / 搜索 / 排序整块搬进 `AdapterNav`（视图那边只留
      * `availableModes`）：判据跟着落点搬，别让它盯着一份已经不存在的派生值。 */
-    expectMemo(source("src/components/workshop/ModelAdaptersView.tsx"), ["availableModes"]);
+    expectMemo(source("src/components/workshop/ModelAdaptersViewParts-2.tsx"), ["availableModes"]);
     expectMemo(source("src/components/workshop/model-adapters/AdapterNav.tsx"), [
       "groups",
       "filteredCandidates",

@@ -323,10 +323,13 @@ describe("平台侧门禁的增量收窄（.cnb.yml ifModify ⇄ 登记表）", 
     ).toContain("node scripts/gates/check-file-structure.cjs");
     /* 判据真的遍历每一个扫描根（源码里那一句 `})("<dir>")` / `walk("<dir>")`
      * 是它的读取点）—— 少了这一半，`SCAN_ROOTS` 写错也不会有东西响。 */
-    const src = fs.readFileSync(
-      path.join(process.cwd(), "scripts", "gates/check-file-structure.cjs"),
-      "utf8",
-    );
+    const src = [
+      "scripts/gates/check-file-structure.cjs",
+      "scripts/gates/file-structure-scan-rules.cjs",
+      "scripts/gates/file-structure-size-scan.cjs",
+    ]
+      .map((rel) => fs.readFileSync(path.join(process.cwd(), rel), "utf8"))
+      .join("\n");
     for (const dir of SCAN_ROOTS) {
       /* 三种读取点形态：`})("<dir>")`（IIFE 从它起扫）、`walk("<dir>")`（递归入口）、
        * 以及 R7/R8 那一趟的 `walkScripts(dir)` —— 它从 `"."` 起递归、`SCAN_EXCLUDED`

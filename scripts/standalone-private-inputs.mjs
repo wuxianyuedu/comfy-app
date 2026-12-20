@@ -220,6 +220,8 @@ export const RUNTIME_SCRIPTS = [
   "devtools/install-comfyapp-helper.ps1",
   // 启动编排的唯一实现（跨平台）：项目根判据也靠它
   "dev-launcher.mjs",
+  // 编排器的长期状态与门面：由 dev-launcher.mjs 静态 import，缺一份即加载期 ENOENT。
+  "dev-launcher-facade.mjs",
   // Windows 侧的调用入口（双击 / 启动器 exe 转交），本身不含编排逻辑
   "dev-launcher.ps1",
   // dev-launcher.mjs 的会话锚点（PID/心跳落盘）与端口解析：被它 import，

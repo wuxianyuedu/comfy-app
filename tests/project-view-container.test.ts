@@ -51,7 +51,7 @@ const WORKSPACE_VIEWS = [
   /* 「模型适配」同款迁移（ISSUE #3622）：模型清单收成左侧树形页签（图像 / 视频
      分组）后，与模式契约同一布局决定 —— 左栏要有定高边界可依附，文档型的
      整屏滚动条装不下这个形状。 */
-  path.join("src", "components", "workshop", "ModelAdaptersView.tsx"),
+  path.join("src", "components", "workshop", "ModelAdaptersViewParts-2.tsx"),
 ];
 
 /** 剥注释再判：说明文字里出现 `max-w-300` 不等于有人手写那一层。 */

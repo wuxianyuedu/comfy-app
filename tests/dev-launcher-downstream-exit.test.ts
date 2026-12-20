@@ -240,14 +240,15 @@ describe("判据用到的壳标记在壳侧真实存在", () => {
      *（那正是唯一实现），而本用例要判的是「入口不许**再导出**一遍」——
      * 读链路会把「实现住在判决层」误判成「入口里有第二份导出」。 */
     const entry = readFileSync(LAUNCHER, "utf8");
+    const facade = readFileSync(join(process.cwd(), "scripts", "dev-launcher-facade.mjs"), "utf8");
     /* 入口此刻真的 import 了这几样（把「接线还在」与「不许再导出」分成两条断，
      * 而不是靠一条 `toContain("readShellMarkers,")` 同时承担两件事 ——
      * 那个名字现在是判决层内部的实现细节，入口只经 `concludeDownstreamExit`
      * 间接用到它）。 */
-    expect(entry).toContain("concludeDownstreamExit,");
-    expect(entry).toContain('from "./launcher-core/downstream-exit.mjs"');
-    expect(entry).not.toContain("export function downstreamExitKind(");
-    expect(entry).not.toContain("export function describeDownstreamExit(");
+    expect(facade).toContain("concludeDownstreamExit,");
+    expect(facade).toContain('from "./launcher-core/downstream-exit.mjs"');
+    expect(entry + facade).not.toContain("export function downstreamExitKind(");
+    expect(entry + facade).not.toContain("export function describeDownstreamExit(");
     /* 而且判决层的那份导出在链路里**只出现一次**（第二份实现 = 孪生）。 */
     expect(
       launcher.split("export function downstreamExitKind(").length - 1,

@@ -94,7 +94,7 @@ async function readJson(req: http.IncomingMessage): Promise<unknown> {
 
 function serveStatic(res: http.ServerResponse, urlPath: string): boolean {
   const file = urlPath === "/" ? "index.html" : urlPath.slice(1);
-  if (!["index.html", "app.js", "style.css"].includes(file)) {
+  if (!["index.html", "app.js", "app-ui.js", "style.css"].includes(file)) {
     return false;
   }
   const abs = path.join(PUBLIC_DIR, file);

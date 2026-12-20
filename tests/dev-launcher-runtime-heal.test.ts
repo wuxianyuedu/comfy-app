@@ -211,6 +211,10 @@ describe("接线形状：探测挂在就绪之后，自愈动作完整且可归�
     path.join(process.cwd(), "scripts", "dev-launcher.mjs"),
     "utf8",
   );
+  const facadeSrc = fs.readFileSync(
+    path.join(process.cwd(), "scripts", "dev-launcher-facade.mjs"),
+    "utf8",
+  );
 
   it("就绪之后挂常驻探测（复用 classifyProbe，armedInitially 为真）", () => {
     expect(launcherSrc).toContain("createRuntimeRouteWatch({");
@@ -222,16 +226,16 @@ describe("接线形状：探测挂在就绪之后，自愈动作完整且可归�
   });
 
   it("自愈动作：回收旧 dev → 清 .next → 带归因重启 → 重新武装退出监听 → 刷会话锚点", () => {
-    const start = launcherSrc.indexOf("async function restartDevForReason(");
+    const start = facadeSrc.indexOf("async function restartDevForReason(");
     expect(start, "找不到自愈动作的实现").toBeGreaterThan(-1);
-    const end = launcherSrc.indexOf("const waited = await waitForDevReady(", start);
-    const region = launcherSrc.slice(start, end > start ? end : start + 2000);
+    const end = facadeSrc.indexOf("export {", start);
+    const region = facadeSrc.slice(start, end > start ? end : start + 2000);
 
     expect(region).toContain("reapProcessTree({"); // 回收旧 dev 整棵子树
     expect(region).toContain('syncNextCache(ROOT, { FORCE_CLEAN: "1" })'); // 清 .next
     expect(region).toContain("COMFYAPP_RESTART_REASON: reason");
     expect(region).toContain("COMFYAPP_RESTART_DETAIL = detail"); // 归因注入
-    expect(region).toContain("watchDevChild(dev)"); // 重启后重新武装退出监听
+    expect(region).toContain("watchDevChild(nextDev)"); // 重启后重新武装退出监听
     expect(region).toContain("writeSession(ROOT, {"); // 刷新会话锚点（新 dev 的 pid）
   });
 
