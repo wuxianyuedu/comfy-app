@@ -13,6 +13,7 @@ import { Button } from "~/components/ui/button";
 import { ViewableImage } from "~/components/ui/image-viewer";
 import { Skeleton } from "~/components/ui/skeleton";
 import { TruncatedText } from "~/components/ui/truncated-text";
+import { describeResearchSize } from "~/components/studio/research/research-size";
 
 import type { AssetCandidate } from "./hooks/use-asset-library";
 import type { AssetCategoryKey } from "./asset-categories";
@@ -20,6 +21,8 @@ import type { AssetCategoryKey } from "./asset-categories";
 /** 两页结果的最小公共形状（各自的 Result 是它的超集）。 */
 export type ResearchResultMeta = {
   error?: string;
+  /** 生成本次结果时的结构化参数快照（配方行的尺寸取自它）。 */
+  generationParams?: Readonly<Record<string, string>>;
   modelName?: string;
   negativePrompt?: string;
   prompt?: string;
@@ -76,6 +79,12 @@ export const ResearchResultCard = ({
   result?: ResearchResultMeta;
 }) => {
   const running = result?.status === "pending" || result?.status === "cancelling";
+  /* 配方行（维度 B · Stage 2）：模型 / 尺寸至少有一项才出现；提示词有才跟一行。
+     数据来自生成时的参数快照，预览与重试都不必回翻生成面板。 */
+  const recipeSize =
+    result === undefined ? null : describeResearchSize(result.generationParams ?? {});
+  const showRecipe =
+    result?.status === "done" && (result.modelName !== undefined || recipeSize !== null);
   return (
     <div className="border-border bg-subtle/40 flex min-w-0 flex-col gap-2 rounded-xl border p-3">
       <div className="flex items-center justify-between gap-2">
@@ -120,6 +129,18 @@ export const ResearchResultCard = ({
             renderMedia(result)
           )}
           {mediaActions}
+          {showRecipe ? (
+            <div className="text-ink-muted text-2xs flex min-w-0 flex-col gap-0.5">
+              <TruncatedText className="truncate">
+                {`配方：${[result.modelName, recipeSize]
+                  .filter((part) => part !== undefined && part !== null)
+                  .join(" · ")}`}
+              </TruncatedText>
+              {result.prompt !== undefined && result.prompt !== "" ? (
+                <TruncatedText className="truncate">{`提示词：${result.prompt}`}</TruncatedText>
+              ) : null}
+            </div>
+          ) : null}
           {/* 同一条 2.5.3：可见文字「加入资产库」原样在名字里打头。 */}
           <Button
             aria-label={`加入资产库：${name}`}

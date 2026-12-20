@@ -14,14 +14,9 @@ import {
   observeLibraryImageTask,
 } from "~/components/studio/hooks/library-image-task";
 import { useLibrarySelection } from "~/components/studio/hooks/use-library-selection";
-import {
-  RESEARCH_ASPECT_KEY,
-  RESEARCH_DEFAULT_ASPECT,
-  RESEARCH_DEFAULT_RESOLUTION,
-  RESEARCH_RESOLUTION_KEY,
-  researchLocalSize,
-  researchRemoteSize,
-} from "~/components/studio/research/research-size";
+import { researchLocalSize, researchRemoteSize } from "~/components/studio/research/research-size";
+import { rememberPresetThumb } from "~/components/studio/research/research-preset-thumbs";
+import { useResearchSizeMemory } from "~/components/studio/research/use-research-size-memory";
 import type { ModelSelection } from "~/components/workshop/ModelCascadeSelect";
 import { useModelCatalog } from "~/components/workshop/hooks/use-model-catalog";
 import { workflowIdFromCandidateValue } from "~/components/workshop/model-test-config";
@@ -49,6 +44,8 @@ import {
  *  远端通道把 url / 提示词 / 模型名留在结果里，供「加入资产库」复用（#5114）。 */
 export type FaceResult = {
   error?: string;
+  /** 生成本次结果时的结构化参数快照（结果卡配方行读它）。 */
+  generationParams?: Record<string, string>;
   modelName?: string;
   negativePrompt?: string;
   prompt?: string;
@@ -83,10 +80,10 @@ export function useFaceLibrary() {
     FACE_PRESETS[0] === undefined ? [] : [FACE_PRESETS[0].id],
   );
   const [modelSelection, setModelSelection] = useState<ModelSelection>({ mode: "T2I", model: "" });
-  const [generationParams, setGenerationParams] = useState<Record<string, string>>({
-    [RESEARCH_ASPECT_KEY]: RESEARCH_DEFAULT_ASPECT,
-    [RESEARCH_RESOLUTION_KEY]: RESEARCH_DEFAULT_RESOLUTION,
-  });
+  /* 尺寸记忆（维度 B）：与服饰 / 装饰 / 特效 / 画风共用同一份逻辑（硬规则 20）。
+     脸库固定这一键；缩略图的分库键也是它。 */
+  const LIBRARY_KEY = "face";
+  const { generationParams, setGenerationParam } = useResearchSizeMemory(LIBRARY_KEY);
   const [results, setResults] = useState<Record<string, FaceResult>>({});
   const [generating, setGenerating] = useState(false);
   const [notice, setNotice] = useState("");
@@ -121,10 +118,6 @@ export function useFaceLibrary() {
 
   const patchResult = useCallback((id: string, next: FaceResult) => {
     setResults((prev) => ({ ...prev, [id]: next }));
-  }, []);
-
-  const setGenerationParam = useCallback((key: string, value: string) => {
-    setGenerationParams((prev) => ({ ...prev, [key]: value }));
   }, []);
 
   const toggleFace = selection.toggle;
@@ -201,6 +194,7 @@ export function useFaceLibrary() {
           patchResult(preset.id, {
             ...(taskId === undefined
               ? {
+                  generationParams: { ...generationParams },
                   modelName: candidate.name,
                   negativePrompt: negative,
                   prompt: builtPrompt,
@@ -209,6 +203,7 @@ export function useFaceLibrary() {
             status: "done",
             url,
           });
+          rememberPresetThumb(LIBRARY_KEY, preset.id, url);
         } catch (error) {
           if (cancelled.current.has(preset.id) || error instanceof LibraryTaskCancelledError) {
             return;

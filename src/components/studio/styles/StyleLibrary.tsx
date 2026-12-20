@@ -14,6 +14,7 @@ import { useState } from "react";
 import { Plus, Search } from "lucide-react";
 
 import { AddToAssetLibraryDialog } from "~/components/studio/assets/AddToAssetLibraryDialog";
+import { readPresetThumbs } from "~/components/studio/research/research-preset-thumbs";
 import {
   buildResearchLibraryTarget,
   ResearchResultCard,
@@ -32,17 +33,11 @@ import { SelectMenu } from "~/components/ui/select-menu";
 import { SelectChip } from "~/components/ui/select-chip";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Textarea } from "~/components/ui/textarea";
-import { Toggle } from "~/components/ui/toggle";
-import { TruncatedText } from "~/components/ui/truncated-text";
 import { cn } from "~/lib/utils";
 
-import {
-  useStyleLibrary,
-  type NewStyleDraft,
-  type StyleItem,
-  type StyleResult,
-} from "./hooks/use-style-library";
+import { useStyleLibrary, type NewStyleDraft, type StyleResult } from "./hooks/use-style-library";
 import { StyleGenerationControls } from "./StyleGenerationControls";
+import { StyleRow } from "./StyleRow";
 import {
   STYLE_DIRECTION_OPTIONS,
   STYLE_PROMPT_PLACEHOLDER,
@@ -50,38 +45,6 @@ import {
   styleTagDefaults,
 } from "./style-draft";
 import { ANIME_CHARACTER_PRESETS, SCENE_PRESETS } from "./style-presets";
-
-const StyleRow = ({
-  selected,
-  style,
-  onToggle,
-}: {
-  onToggle: (slug: string) => void;
-  selected: boolean;
-  style: StyleItem;
-}) => {
-  return (
-    <Toggle
-      aria-description="选择画风"
-      className="h-auto w-full flex-col items-start gap-0.5 px-3 py-2 text-left whitespace-normal"
-      onPressedChange={() => {
-        onToggle(style.slug);
-      }}
-      pressed={selected}
-      variant="chip"
-    >
-      <TruncatedText className="block w-full truncate text-sm font-medium">
-        {style.name}
-      </TruncatedText>
-      <span className="text-ink-muted block w-full text-xs leading-snug">{style.description}</span>
-      {style.tags.length > 0 && (
-        <TruncatedText className="text-ink-muted text-2xs block w-full truncate">
-          {style.tags.join(" · ")}
-        </TruncatedText>
-      )}
-    </Toggle>
-  );
-};
 
 const NewStyleForm = ({
   createError,
@@ -265,6 +228,9 @@ const NewStyleForm = ({
 
 export const StyleLibrary = () => {
   const c = useStyleLibrary();
+  /* 「最近生成结果」缩略图（维度 B · Stage 2）：整表读一次；生成完成后 results
+     变化会触发重渲染，新成品下一帧就能出现在卡片上（读 storage 很便宜，不缓存）。 */
+  const thumbs = readPresetThumbs("styles");
   const selectedSlugs = new Set(c.selectedSlugs);
   const chosen = c.styles.filter((style) => selectedSlugs.has(style.slug));
   const [libraryTarget, setLibraryTarget] = useState<ResearchLibraryTarget>(null);
@@ -408,6 +374,7 @@ export const StyleLibrary = () => {
                 onToggle={c.toggleStyle}
                 selected={c.selectedSlugs.includes(style.slug)}
                 style={style}
+                thumb={thumbs[style.slug]}
               />
             ))}
           </div>
