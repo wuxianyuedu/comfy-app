@@ -588,6 +588,56 @@
       "path": "scripts/ui-primitives/ui-primitives-engine-parts.cjs",
       "kind": "判据执行者",
       "reason": "UI 基元复用判据的**文本引擎**（被 check-ui-primitives.cjs require，自己不判成败）"
+    },
+    {
+      "path": "scripts/gates/bundle-budget-parts.cjs",
+      "kind": "判据执行者",
+      "reason": "预算读数脚本的拆件分片：由 check-bundle-budget.cjs 静态 require，本身不判成败"
+    },
+    {
+      "path": "scripts/gates/scripts-typecheck-gate-parts.cjs",
+      "kind": "判据执行者",
+      "reason": "脚本档类型检查的拆件分片：由 check-scripts-typecheck.cjs 静态 require，本身不判成败"
+    },
+    {
+      "path": "scripts/gates/ui-primitives-gate-parts.cjs",
+      "kind": "判据执行者",
+      "reason": "UI 基元判据的拆件分片：由 check-ui-primitives.cjs 静态 require，本身不判成败"
+    },
+    {
+      "path": "scripts/gates/doc-references-gate-parts.cjs",
+      "kind": "判据执行者",
+      "reason": "文档引用判据的拆件分片：由 check-doc-references.cjs 静态 require，本身不判成败"
+    },
+    {
+      "path": "scripts/gates/gate-executors-parts.cjs",
+      "kind": "判据执行者",
+      "reason": "判据执行者台账的拆件分片：由 check-gate-executors.cjs 静态 require，本身不判成败"
+    },
+    {
+      "path": "scripts/gates/theme-colors-gate-parts.cjs",
+      "kind": "判据执行者",
+      "reason": "主题色判据的拆件分片：由 check-theme-colors.cjs 静态 require，本身不判成败"
+    },
+    {
+      "path": "scripts/gates/idempotency-scan-parts.cjs",
+      "kind": "判据执行者",
+      "reason": "幂等/并发判据的规则本体（被 check-idempotency.cjs 与它的自测调用，自己不判成败）"
+    },
+    {
+      "path": "scripts/ui-primitives/ui-primitives-rules-p1-p27.cjs",
+      "kind": "判据执行者",
+      "reason": "UI 基元判据的规则表分片：P1 ~ P27"
+    },
+    {
+      "path": "scripts/ui-primitives/ui-primitives-rules-p28-p37.cjs",
+      "kind": "判据执行者",
+      "reason": "UI 基元判据的规则表分片：P28 ~ P37"
+    },
+    {
+      "path": "scripts/gates/reformat-only-report-parts.cjs",
+      "kind": "判据执行者",
+      "reason": "格式化提交分离报告函数分片：由 check-reformat-only.cjs 静态 require，本身不判成败"
     }
   ],
   "whySelfExcluded": "判据自己的落点（`scripts/gates/check-ts-nocheck-ledger.cjs`）**不进扫描面也不进台账**：判据被拷进临时夹具时那一份自己就带着 `@ts-nocheck`，而台账登记的是「被豁免的业务脚本」，不是判据自身。不剔的话每一次夹具跑都多出一份「清单外新增」，与「这条判据自己是不是干净」根本不是一件事，以及它的同目录依赖 `scripts/gates/gate-scan-read.cjs`（夹具里由 `copyGateDeps()` 自动带来，同样带指令）。`SELF_FILES` 是这两条的唯一实现。"

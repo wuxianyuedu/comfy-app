@@ -214,6 +214,7 @@ describe("判据执行者台账（ISSUE #1451 要求 2）", () => {
         notGates: {
           /* 夹具自动补齐的两份共享读取器也要登记 —— 它们是这个临时区里「不是判据」的全部。 */
           "gate-chain-scripts.cjs": { what: "门禁链扫描口径", why: "共享实现件" },
+          "gate-executors-parts.cjs": { what: "判据执行者台账实现分片", why: "共享实现件" },
           "gate-scan-read.cjs": { what: "暂存清单读取", why: "共享实现件" },
           "repair-probe.cjs": { what: "探针", why: "一次性工具，不是判据" },
         },
@@ -436,7 +437,9 @@ describe("扫描面 = 门禁链事实 ∪ 名字族（ISSUE #1444 残活 A）", 
     expect(total, "份数 = 「门禁链事实 ∪ 名字族」自己数出来的份数（不写死数字）").toBe(
       listed.length,
     );
-    const gateSrc = readFileSync(join(REPO_ROOT, "scripts", SCRIPT_REL), "utf8");
+    const gateSrc =
+      readFileSync(join(REPO_ROOT, "scripts", SCRIPT_REL), "utf8") +
+      readFileSync(join(REPO_ROOT, "scripts", "gates", "gate-executors-parts.cjs"), "utf8");
     for (const name of [
       "x.cjs",
       "xxx.cjs",

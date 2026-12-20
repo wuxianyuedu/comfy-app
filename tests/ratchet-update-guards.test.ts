@@ -189,6 +189,28 @@ function discoveredBaselines(): Array<{ baseline: string; script: string }> {
     }
   };
   walk(dir);
+  /** 拆件分片不是可执行入口：把它的基线归属记到同目录引用它的入口脚本。 */
+  const entryOwner = (script: string): string => {
+    const base = script.split("/").pop() ?? script;
+    if (!/-parts(?:-d+)?.(?:cjs|mjs)$/.test(base)) {
+      return script;
+    }
+    const dirRel = script.includes("/") ? script.slice(0, script.lastIndexOf("/")) : "";
+    for (const other of scripts) {
+      if (other === script || /-parts(?:-d+)?.(?:cjs|mjs)$/.test(other)) {
+        continue;
+      }
+      const otherDir = other.includes("/") ? other.slice(0, other.lastIndexOf("/")) : "";
+      if (otherDir !== dirRel) {
+        continue;
+      }
+      const text = readFileSync(join(dir, other), "utf8");
+      if (text.includes(`"./${base}"`) || text.includes(`'./${base}'`)) {
+        return other;
+      }
+    }
+    return script;
+  };
   for (const script of scripts) {
     const src = readFileSync(join(dir, script), "utf8");
     if (!src.includes("--update")) {
@@ -224,7 +246,7 @@ function discoveredBaselines(): Array<{ baseline: string; script: string }> {
     }
     for (const [name, baseline] of declared) {
       if (writeTargets.has(name)) {
-        push(script, baseline);
+        push(entryOwner(script), baseline);
       }
     }
     /** 直接把路径拼在写入调用里的写法（不走变量）也算，别给静默漏登记留第二形状。 */
@@ -233,7 +255,7 @@ function discoveredBaselines(): Array<{ baseline: string; script: string }> {
     )) {
       const baseline = m.groups?.baseline ? m.groups.baseline.split("/").pop() : undefined;
       if (baseline !== undefined && baseline !== "") {
-        push(script, baseline);
+        push(entryOwner(script), baseline);
       }
     }
   }
