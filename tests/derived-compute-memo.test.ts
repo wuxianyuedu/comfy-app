@@ -28,7 +28,7 @@ describe("ISSUE #5225 B 档：渲染期派生计算记忆化", () => {
     expectMemo(source("src/app/(main)/settings/components/LlmRemoteSection.tsx"), [
       "providerStats",
     ]);
-    expectMemo(source("src/app/(main)/settings/components/AppearanceSection.tsx"), [
+    expectMemo(source("src/app/(main)/settings/components/AppearanceSectionParts.tsx"), [
       "groups",
       "visibleGroups",
     ]);
