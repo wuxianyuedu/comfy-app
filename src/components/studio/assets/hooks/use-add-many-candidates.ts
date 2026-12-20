@@ -55,7 +55,7 @@ export function useAddManyCandidates() {
       }
       return { failed, ok };
     },
-    [queryClient, urlMutation],
+    [queryClient, trpc, urlMutation],
   );
 
   return { addManyCandidates };
