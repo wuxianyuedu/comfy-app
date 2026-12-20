@@ -482,7 +482,8 @@
      「高亮边框」而不是「选中」，且浅色档没有对应的对称档。 */
   --color-primary: #9068e6; /* 深色品牌紫抬一档：解锁 subtle 作为悬停档能抬亮（selection-contrast 的品牌承载面判据） */
   --color-selection-edge: #9d73e8; /* 选中框：随品牌档抬亮，压在悬停底上仍 ≥3:1 */
-  --color-selection-tone: color-mix(in srgb, #9068e6 12%, #0a0a0b); /* 与 --color-primary 同紫，不随表面档抬动 */
+  /* 深色选中调底改中性灰 tint（原淡紫压近黑发脏）；选中信号仍靠 selection-edge 紫框，本档只作「一点点」分隔 */
+  --color-selection-tone: color-mix(in srgb, #8a8a96 12%, #0a0a0b);
   --color-warning-soft: #fde8c0; /* 深色档：渐变底上的浅琥珀字（与浅色档同值） */
   --color-primary-strong: #b79bff; /* 深色下品牌文字改亮紫（压深底 7.99，旧值 6.74）*/
   --color-primary-500: #8d50e2;
