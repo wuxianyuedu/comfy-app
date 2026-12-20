@@ -3554,13 +3554,19 @@ ${data}`);
  * 这里逐实例钉住两处调用点都把 maxAttempts / sleep / now 注进去，别再漏一次。
  * （§12.18：接线后的防回潮用逐实例 grep 断言，不新写启发式扫描器。） */
 describe("LFS 核对调用的接线（ISSUE #3400）", () => {
+  const readMirrorPush = (): string =>
+    `${readFileSync(path.join(process.cwd(), "scripts/ci/ci-github-mirror-push.mjs"), "utf8")}
+${readFileSync(path.join(process.cwd(), "scripts/ci/ci-github-mirror-push-parts.mjs"), "utf8")}`;
   const sources = [
     { file: "scripts/ci/ci-github-mirror-push.mjs", label: "PR 档 runMirror" },
     { file: "scripts/ci/ci-github-mirror-master.mjs", label: "master 档 runMasterMirror" },
   ] as const;
 
   it.for(sources)("$label 的 verifyLfsObjects 调用带 maxAttempts / sleep / now", ({ file }) => {
-    const src = readFileSync(path.join(process.cwd(), file), "utf8");
+    const src =
+      file === "scripts/ci/ci-github-mirror-push.mjs"
+        ? readMirrorPush()
+        : readFileSync(path.join(process.cwd(), file), "utf8");
     const call = src.slice(
       src.indexOf("verifyLfsObjects({"),
       src.indexOf("verifyLfsObjects({") + 600,
@@ -3571,10 +3577,7 @@ describe("LFS 核对调用的接线（ISSUE #3400）", () => {
   });
 
   it("PR 档按 once 收窄，master 档用默认上限", () => {
-    const pr = readFileSync(
-      path.join(process.cwd(), "scripts/ci/ci-github-mirror-push.mjs"),
-      "utf8",
-    );
+    const pr = readMirrorPush();
     const master = readFileSync(
       path.join(process.cwd(), "scripts/ci/ci-github-mirror-master.mjs"),
       "utf8",

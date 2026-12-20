@@ -1956,6 +1956,50 @@
     "ship-close-parts.mjs": {
       "what": "ship 关单链的拆件分片（原入口静态 import 的内部实现）",
       "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "bundle-budget-parts.cjs": {
+      "what": "门禁拆件分片（原入口静态 require 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 require，本身没有独立入口或判决（退出码只在原入口），所以不占判据表那一格。"
+    },
+    "scripts-typecheck-gate-parts.cjs": {
+      "what": "门禁拆件分片（原入口静态 require 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 require，本身没有独立入口或判决（退出码只在原入口），所以不占判据表那一格。"
+    },
+    "ui-primitives-gate-parts.cjs": {
+      "what": "门禁拆件分片（原入口静态 require 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 require，本身没有独立入口或判决（退出码只在原入口），所以不占判据表那一格。"
+    },
+    "doc-references-gate-parts.cjs": {
+      "what": "门禁拆件分片（原入口静态 require 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 require，本身没有独立入口或判决（退出码只在原入口），所以不占判据表那一格。"
+    },
+    "gate-executors-parts.cjs": {
+      "what": "门禁拆件分片（原入口静态 require 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 require，本身没有独立入口或判决（退出码只在原入口），所以不占判据表那一格。"
+    },
+    "theme-colors-gate-parts.cjs": {
+      "what": "门禁拆件分片（原入口静态 require 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 require，本身没有独立入口或判决（退出码只在原入口），所以不占判据表那一格。"
+    },
+    "idempotency-scan-parts.cjs": {
+      "what": "门禁拆件分片（原入口静态 require 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 require，本身没有独立入口或判决（退出码只在原入口），所以不占判据表那一格。"
+    },
+    "ui-primitives-rules-p1-p27.cjs": {
+      "what": "UI 基元复用判据的规则表与解析件，由 check-ui-primitives.cjs 消费",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ui-primitives-rules-p28-p37.cjs": {
+      "what": "UI 基元复用判据的规则表与解析件，由 check-ui-primitives.cjs 消费",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-github-mirror-push-parts.mjs": {
+      "what": "CI 镜像推送脚本的拆件分片（原入口静态 import 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "reformat-only-report-parts.cjs": {
+      "what": "格式化提交分离报告函数分片（原入口静态 require 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 require，本身没有独立入口或判决，所以不占判据表那一格。"
     }
   }
 }

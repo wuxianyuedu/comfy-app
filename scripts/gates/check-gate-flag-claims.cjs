@@ -111,6 +111,7 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
+const { entryOwnerOf } = require("./gate-scan-read.cjs");
 
 const ROOT = path.resolve(__dirname, "../..");
 const ARGS = new Set(process.argv.slice(2));
@@ -395,7 +396,8 @@ function baselineOwners() {
     const raw = /"(?<base>[^"]+\.json)"/.exec(text)?.groups?.base;
     return raw ? raw.split("/").pop() : undefined;
   };
-  for (const file of scriptFiles()) {
+  const allFiles = scriptFiles();
+  for (const file of allFiles) {
     const src = fs.readFileSync(path.join(dir, file), "utf8");
     /* 声明：`const B = path.join(<根>, …, ".x.json")`。 */
     const declared = new Map();
@@ -420,7 +422,7 @@ function baselineOwners() {
     }
     for (const [varName, name] of declared) {
       if (written.has(varName)) {
-        map.set(name, file);
+        map.set(name, entryOwnerOf(file, allFiles, dir));
       }
     }
     /* 直接把路径拼在写入调用里的写法（不走变量）。 */
@@ -428,7 +430,7 @@ function baselineOwners() {
       /(?:fs\.)?write(?:File|FileSync)\(\s*path\.join\([^;]{0,300}?"(?<json>[^"]+\.json)"/g,
     )) {
       if (m.groups?.json) {
-        map.set(m.groups.json.split("/").pop(), file);
+        map.set(m.groups.json.split("/").pop(), entryOwnerOf(file, allFiles, dir));
       }
     }
   }

@@ -332,8 +332,28 @@ function skipUnlessStagedTouches({ roots, tag, root = process.cwd(), what = "扫
   process.exit(0);
 }
 
+/** 拆件分片不是可执行入口：按同目录引用它的入口脚本归属基线写入者。 */
+function entryOwnerOf(file, allFiles, rootDir) {
+  const base = file.split("/").pop() ?? "";
+  const partRe = /-parts(?:-\d+)?\.(?:cjs|mjs)$/;
+  if (!partRe.test(base)) {
+    return file;
+  }
+  const dirRel = file.replace(/\/[^/]+$/, "");
+  return (
+    allFiles.find(
+      (f) =>
+        f !== file &&
+        !partRe.test(f) &&
+        f.replace(/\/[^/]+$/, "") === dirRel &&
+        fs.readFileSync(path.join(rootDir, f), "utf8").includes(`./${base}`),
+    ) ?? file
+  );
+}
+
 module.exports = {
   DEFAULT_SKIP_DIRS,
+  entryOwnerOf,
   dirExists,
   discernRoots,
   isUnderAny,

@@ -70,7 +70,7 @@ const LEDGER: Array<string> = [
   "scripts/gates/check-dead-exports.cjs",
   "scripts/gates/check-overlay-z.cjs",
   "scripts/gates/check-tsc-diagnostic-executors.cjs",
-  "scripts/gates/check-theme-colors.cjs",
+  "scripts/gates/theme-colors-gate-parts.cjs",
   /* UI 基元判据的文本引擎：`stripComments` 与那份判据**同批抽取**
    *（ISSUE #1747 的分层）—— 判据脚本已挂文件长度棘轮、到点必须拆，
    *  而「剥注释」是拆得最干净的那一块（不回答「算不算违规」）。
