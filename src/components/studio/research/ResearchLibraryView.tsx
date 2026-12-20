@@ -8,10 +8,14 @@
  * 加入资产库的动作全部交给 `useResearchLibrary` 与共享结果卡。
  */
 import { Fragment, useState, type ReactNode } from "react";
-import { Copy, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 
 import { AddToAssetLibraryDialog } from "~/components/studio/assets/AddToAssetLibraryDialog";
-import { ResearchSizeControls } from "~/components/studio/research/ResearchSizeControls";
+import {
+  ResearchResultToolbar,
+  type ResearchToolbarResult,
+} from "~/components/studio/research/ResearchResultToolbar";
+import type { AssetCandidate } from "~/components/studio/assets/hooks/use-asset-library";
 import {
   buildResearchLibraryTarget,
   ResearchResultCard,
@@ -20,14 +24,11 @@ import {
 } from "~/components/studio/assets/ResearchResultCard";
 import { DocumentFrame } from "~/components/studio/ViewContainer";
 import { pageHeaderTitle, type WorkspaceView } from "~/components/studio/NavItems";
-import { ModelCascadeSelect } from "~/components/workshop/ModelCascadeSelect";
 import { AuroraBackdrop } from "~/components/ui/aurora-background";
-import { Button } from "~/components/ui/button";
-import { FormField } from "~/components/ui/form-field";
 import { PageHeader } from "~/components/ui/page-header";
-import { Textarea } from "~/components/ui/textarea";
 import type { AssetCategoryKey } from "~/components/studio/assets/asset-categories";
 
+import { ResearchGeneratePanel } from "./ResearchGeneratePanel";
 import { ResearchPresetSidebar } from "./ResearchPresetSidebar";
 import type {
   ResearchLibraryConfig,
@@ -78,8 +79,45 @@ export const ResearchLibraryView = <P extends ResearchPreset>({
   controller: ResearchLibraryController<P>;
 }) => {
   const [libraryTarget, setLibraryTarget] = useState<ResearchLibraryTarget>(null);
+  /* 批量动作条（维度 C）：对比开关与批量入库目标（本地任务号 + 远端候选混装）。 */
+  const [compare, setCompare] = useState(false);
+  const [batchTarget, setBatchTarget] = useState<{
+    candidates: Array<AssetCandidate>;
+    taskIds: Array<string>;
+  } | null>(null);
   const addToLibrary = (result: Parameters<typeof buildResearchLibraryTarget>[0]) => {
     setLibraryTarget(buildResearchLibraryTarget(result, config.category));
+  };
+  /* 工具栏读数：成品格（有 url）与失败格计数，都只看当前勾选的那批。 */
+  const doneResults = c.selectedPresets
+    .map((preset) => ({ preset, result: c.results[preset.id] }))
+    .filter(
+      (item): item is { preset: P; result: ResearchResult } =>
+        item.result?.status === "done" && item.result.url !== undefined,
+    );
+  const failedCount = c.selectedPresets.filter(
+    (preset) => c.results[preset.id]?.status === "failed",
+  ).length;
+  const handleBatchAdd = (items: ReadonlyArray<ResearchToolbarResult>) => {
+    const withUrl = items.filter(
+      (item): item is ResearchToolbarResult & { url: string } =>
+        item.url !== undefined && (item.taskId === undefined || item.taskId === ""),
+    );
+    const withTask = items.filter(
+      (item): item is ResearchToolbarResult & { taskId: string } =>
+        item.taskId !== undefined && item.taskId !== "",
+    );
+    setBatchTarget({
+      candidates: withUrl.map((item) => ({
+        category: config.category,
+        ...(item.generationParams === undefined ? {} : { params: { ...item.generationParams } }),
+        ...(item.modelName === undefined ? {} : { modelName: item.modelName }),
+        ...(item.negativePrompt === undefined ? {} : { negativePrompt: item.negativePrompt }),
+        prompt: item.prompt ?? "",
+        sourceUrl: item.url,
+      })),
+      taskIds: withTask.map((item) => item.taskId),
+    });
   };
   return (
     <DocumentFrame
@@ -131,122 +169,67 @@ export const ResearchLibraryView = <P extends ResearchPreset>({
         <ResearchPresetSidebar config={config} controller={c} />
 
         <section className="flex min-w-0 flex-1 flex-col gap-3">
-          <div className="border-border bg-subtle/40 flex flex-col gap-3 rounded-xl border p-4">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <p className="text-base font-semibold">
-                  {c.selectedPresets.length === 0
-                    ? "未选择"
-                    : `已选 ${c.selectedPresets.length} 种${config.itemLabel}`}
-                </p>
-                <p className="text-ink-muted text-xs">
-                  {c.selectedPresets.map((preset) => preset.name).join(" · ")}
-                </p>
-                {c.selectedPresets.length === 0 && (
-                  <p className="text-warning-strong mt-1 text-xs">{config.emptyHint}</p>
-                )}
-              </div>
-              <Button
-                disabled={c.prompt === ""}
-                onClick={() => {
-                  c.copy(c.prompt);
-                }}
-                size="sm"
-                variant="outline"
-              >
-                <Copy className="size-4" data-icon="inline-start" />
-                复制提示词
-              </Button>
-            </div>
-
-            {config.allowPromptNote === true && c.setPromptNote !== undefined ? (
-              <FormField label="补充提示词（镜头 / 材质 / 节奏 / 配色）">
-                {(a11y) => (
-                  <Textarea
-                    {...a11y}
-                    onChange={(event) => {
-                      c.setPromptNote?.(event.target.value);
-                    }}
-                    placeholder="例如：侧视镜头、橙红余烬、慢速上升、深色背景、透明边缘"
-                    rows={2}
-                    value={c.promptNote ?? ""}
-                  />
-                )}
-              </FormField>
-            ) : null}
-
-            {config.renderGenerationControls?.(c)}
-
-            {/* 尺寸（宽高比 + 分辨率档）：走工坊已有的尺寸参数面，五库共用这一份控件
-                （控制器提供 setGenerationParam 时才出现，未接的页保持原样）。 */}
-            {c.setGenerationParam !== undefined && (
-              <ResearchSizeControls
-                onChange={c.setGenerationParam}
-                params={c.generationParams ?? {}}
-              />
-            )}
-
-            <FormField label="完整正向提示词（可直接复制到生图工具；多条逐行排列）">
-              {(a11y) => <Textarea {...a11y} readOnly rows={5} value={c.prompt} />}
-            </FormField>
-
-            <FormField label="生图模型（只列支持文生图的）" />
-            <ModelCascadeSelect
-              kind="image"
-              modes={["T2I"]}
-              onSelectionChange={c.setModelSelection}
-              selection={c.modelSelection}
-            />
-
-            <div className="flex items-center gap-3">
-              <Button
-                disabled={c.generating || c.selectedPresets.length === 0}
-                onClick={() => {
-                  void c.generate();
-                }}
-              >
-                {c.generating ? "生成中…" : `批量生图（${c.selectedPresets.length}）`}
-              </Button>
-              {c.notice !== "" && <span className="text-destructive text-xs">{c.notice}</span>}
-            </div>
-            {/* oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值） */}
-            {(c.batchError ?? "") !== "" && (
-              <div
-                className="border-destructive/25 bg-destructive/8 flex items-start gap-2 rounded-lg border px-3 py-2 text-xs"
-                role="alert"
-              >
-                <p className="text-destructive min-w-0 flex-1">
-                  {/* oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值） */}
-                  批量生成失败：{c.batchError ?? ""}
-                </p>
-                <Button
-                  onClick={() => {
-                    void c.generate();
-                  }}
-                  size="xs"
-                  variant="danger"
-                >
-                  重试
-                </Button>
-              </div>
-            )}
-          </div>
+          <ResearchGeneratePanel config={config} controller={c} />
 
           {c.selectedPresets.length > 0 ? (
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {c.selectedPresets.map((preset) => (
-                <Fragment key={preset.id}>
-                  {config.renderResult === undefined ? (
-                    <ResearchResultCard
-                      id={preset.id}
-                      imageLabel={`${preset.name} ${config.itemLabel}`}
-                      name={preset.name}
-                      onAddToLibrary={addToLibrary}
-                      onCancel={(id) => {
-                        void c.cancelOne(id);
-                      }}
-                      onRetry={
-                        c.generating
+            <>
+              <ResearchResultToolbar
+                compare={compare}
+                done={doneResults.map(({ preset, result }) => ({
+                  generationParams: result.generationParams,
+                  key: preset.id,
+                  modelName: result.modelName,
+                  name: preset.name,
+                  negativePrompt: result.negativePrompt,
+                  prompt: result.prompt,
+                  taskId: result.taskId,
+                  url: result.url,
+                }))}
+                failedCount={failedCount}
+                generating={c.generating}
+                onBatchAdd={handleBatchAdd}
+                onCompareChange={setCompare}
+                onRetryFailed={() => {
+                  void c.retryFailed?.();
+                }}
+                retryFailed={c.retryFailed !== undefined}
+              />
+              <div
+                className={
+                  compare ? "grid gap-3 md:grid-cols-2" : "grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+                }
+              >
+                {c.selectedPresets.map((preset) => (
+                  <Fragment key={preset.id}>
+                    {config.renderResult === undefined ? (
+                      <ResearchResultCard
+                        id={preset.id}
+                        imageLabel={`${preset.name} ${config.itemLabel}`}
+                        name={preset.name}
+                        onAddToLibrary={addToLibrary}
+                        onCancel={(id) => {
+                          void c.cancelOne(id);
+                        }}
+                        onRetry={
+                          c.generating
+                            ? undefined
+                            : () => {
+                                if (c.retryOne === undefined) {
+                                  void c.generate();
+                                  return;
+                                }
+                                void c.retryOne(preset.id);
+                              }
+                        }
+                        result={c.results[preset.id]}
+                      />
+                    ) : (
+                      config.renderResult({
+                        onAddToLibrary: addToLibrary,
+                        onCancel: (id) => {
+                          void c.cancelOne(id);
+                        },
+                        onRetry: c.generating
                           ? undefined
                           : () => {
                               if (c.retryOne === undefined) {
@@ -254,31 +237,47 @@ export const ResearchLibraryView = <P extends ResearchPreset>({
                                 return;
                               }
                               void c.retryOne(preset.id);
-                            }
-                      }
-                      result={c.results[preset.id]}
-                    />
-                  ) : (
-                    config.renderResult({
-                      onAddToLibrary: addToLibrary,
-                      onCancel: (id) => {
-                        void c.cancelOne(id);
-                      },
-                      onRetry: c.generating
+                            },
+                        preset,
+                        result: c.results[preset.id],
+                      })
+                    )}
+                  </Fragment>
+                ))}
+              </div>
+            </>
+          ) : null}
+
+          {/* 多模型横评（维度 C）：同一批预设 × 各勾选模型各出一张，卡名带模型。 */}
+          {(c.evalCells?.length ?? 0) > 0 ? (
+            <div className="flex flex-col gap-3">
+              <p className="text-ink text-sm font-semibold">多模型横评</p>
+              <div
+                className={
+                  compare ? "grid gap-3 md:grid-cols-2" : "grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+                }
+              >
+                {c.evalCells?.map((cell) => (
+                  <ResearchResultCard
+                    id={cell.key}
+                    imageLabel={`${cell.label} 横评`}
+                    key={cell.key}
+                    name={cell.label}
+                    onAddToLibrary={addToLibrary}
+                    onCancel={(id) => {
+                      void c.cancelOne(id);
+                    }}
+                    onRetry={
+                      c.generating
                         ? undefined
                         : () => {
-                            if (c.retryOne === undefined) {
-                              void c.generate();
-                              return;
-                            }
-                            void c.retryOne(preset.id);
-                          },
-                      preset,
-                      result: c.results[preset.id],
-                    })
-                  )}
-                </Fragment>
-              ))}
+                            void c.retryOne?.(cell.key);
+                          }
+                    }
+                    result={c.results[cell.key]}
+                  />
+                ))}
+              </div>
             </div>
           ) : null}
 
@@ -293,10 +292,13 @@ export const ResearchLibraryView = <P extends ResearchPreset>({
         candidate={
           libraryTarget !== null && "candidate" in libraryTarget ? libraryTarget.candidate : null
         }
+        candidates={batchTarget?.candidates ?? null}
         onClose={() => {
           setLibraryTarget(null);
+          setBatchTarget(null);
         }}
         taskId={libraryTarget !== null && "taskId" in libraryTarget ? libraryTarget.taskId : null}
+        taskIds={batchTarget?.taskIds ?? null}
       />
     </DocumentFrame>
   );
