@@ -12,7 +12,7 @@ const ROOT = process.cwd();
 const SCOPED = [
   "src/components/workshop/ModelTestRunHistory.tsx",
   "src/components/workshop/ModelTestResultPanel.tsx",
-  "src/components/studio/characters/CharacterDetailModal.tsx",
+  "src/components/studio/characters/CharacterDetailModalParts.tsx",
 ];
 
 /* 只认 `new Date(...).toLocale*()` 形态：统一出口 `time-format.ts` 内部的
