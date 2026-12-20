@@ -1,5 +1,4 @@
 // @ts-nocheck -- 提交门槛脚本:文件命名/组织硬规则(供 .githooks/pre-commit 调用)
-/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * 文件组织硬规则(规范见 docs/standards/12-代码组织与文件结构.md):
  *   R1  src 下 .tsx 文件名必须 PascalCase(测试伙伴文件 X.test.tsx 同样以大写开头;
@@ -61,7 +60,6 @@
  * `scripts/gates/check-import-alias.cjs` 承担，不在这里实现：判据是「模块说明符的前缀」，
  * 与文件命名/位置无关，混进本文件的 R1-R12 只会让两套口径互相干扰。
  */
-const fs = require("node:fs");
 const path = require("node:path");
 /* 扫描面的共用读取（`gate-scan-read.cjs`）：门禁读的是**工作树**，而工作区在遍历
  * 期间不是静止的 —— 别人的进程会清理自己的临时目录（编辑器 / 测试运行器 / 另一个
@@ -69,13 +67,7 @@ const path = require("node:path");
  * `ENOENT: … scandir '…'` 退出，判据的真实语义（有违规 / 没有）与执行故障
  * （环境竞争）被压成同一个退出码。容错口径（只降级 ENOENT、消失数进结论行、
  * 根不存在 ≠ 条目消失）全在那一份里。 */
-const {
-  dirExists,
-  readBytesForScan,
-  readForScan,
-  readdirForScan,
-  vanishedNote,
-} = require("./gate-scan-read.cjs");
+const { dirExists, readForScan, readdirForScan, vanishedNote } = require("./gate-scan-read.cjs");
 
 const problems = [];
 /** 遍历途中消失的条目数（目录级 + 文件级）。要进结论行，不许静默跳过。 */
@@ -116,9 +108,6 @@ const PROXIMITY_WARN_LINES = 800;
 // 声明层(常量与清单表)拆在同目录的 file-structure-rules.cjs(ISSUE #1811):
 // 这份脚本此前 1213 行、过半是纯数据,R5「超 900 行须拆」正是冲这个形态来的。
 const {
-  FORBIDDEN_SCRIPT_EXT,
-  BOM_REQUIRED_DIRS,
-  NON_ASCII,
   HISTORY_DATE,
   HISTORY_TAG,
   HISTORY_TASK_DASHED,
@@ -130,7 +119,6 @@ const {
   R2_EXEMPT,
   NEXT_RESERVED,
   CONVENTION_EXEMPT,
-  SCAN_EXCLUDED,
   GIT_TRANSIENT_ROOT_FILES,
 } = require("./file-structure-rules.cjs");
 const { gateFail, gatePass } = require("../ci/ci-log.mjs");
@@ -142,6 +130,8 @@ const {
   ratchetTarget,
   resolveBaseRef,
 } = require("./file-size-ratchet.cjs");
+const { checkProxyConvention, scanScriptEntries } = require("./file-structure-scan-rules.cjs");
+const { collectSizeReports } = require("./file-structure-size-scan.cjs");
 
 /* 无 `--update` / `--strict`:R5 已是硬闸(ISSUE #1811 收掉那两条通道),
  * 而它们是这份脚本里唯一读 ARGS 的地方 —— 旗标整个删掉,不留「传了也没用」的
@@ -279,83 +269,14 @@ const {
 // 测试文件与 `.d.ts` 排除:用例体量不是可维护性信号。
 // 与函数长度门禁(check-function-length.cjs §12.13)的分工:那个管**函数**(400 行),
 // 这个管**文件**(900 行);两条维度不可互相替代,也都是硬闸。
-(function collectOversizedFiles() {
-  (function walkHints(dir) {
-    const entries = readdirForScan(dir);
-    if (entries === null) {
-      vanished++;
-      return;
-    }
-    for (const e of entries) {
-      const p = path.join(dir, e.name).split(path.sep).join("/");
-      if (e.isDirectory()) {
-        walkHints(p);
-        continue;
-      }
-      if (!/\.(?:ts|tsx|mjs|cjs|js)$/.test(e.name)) {
-        continue;
-      }
-      if (/\.test\.[cm]?[jt]sx?$/.test(e.name) || e.name.endsWith(".d.ts")) {
-        continue;
-      }
-      const text = readForScan(p);
-      if (text === null) {
-        vanished++;
-        continue;
-      }
-      const lines = text.split("\n").length;
-      if (lines > SPLIT_HINT_LINES) {
-        oversizedFiles[p] = lines;
-      } else if (lines >= PROXIMITY_WARN_LINES) {
-        nearLimitFiles[p] = lines;
-      }
-    }
-  })("src");
-})();
+const sizeScan = collectSizeReports();
+Object.assign(oversizedFiles, sizeScan.oversizedFiles);
+Object.assign(nearLimitFiles, sizeScan.nearLimitFiles);
+vanished += sizeScan.vanished;
 
-// ── R7/R8:仓库内 Windows 脚本入口扫描 ──
-(function walkScripts(dir) {
-  const entries = readdirForScan(dir);
-  if (entries === null) {
-    vanished++;
-    return;
-  }
-  for (const e of entries) {
-    const p = path.join(dir, e.name).split(path.sep).join("/");
-    const rel = p.startsWith("./") ? p.slice(2) : p;
-    if (e.isDirectory()) {
-      if (SCAN_EXCLUDED.some((d) => rel === d.slice(0, -1) || rel.startsWith(d))) {
-        continue;
-      }
-      walkScripts(p);
-      continue;
-    }
-    if (FORBIDDEN_SCRIPT_EXT.test(e.name)) {
-      problems.push(`R7 Windows 入口须 .ps1(禁用 .bat/.cmd/.vbs):${rel}`);
-      continue;
-    }
-    if (!e.name.toLowerCase().endsWith(".ps1")) {
-      continue;
-    }
-    if (!BOM_REQUIRED_DIRS.some((d) => rel.startsWith(d))) {
-      continue;
-    }
-    /* BOM 判据要的是**字节**,走共用件的字节版(读不到 = 条目在遍历途中消失,
-     * 那个文件已不存在,不可能是一份「缺 BOM 的现役脚本」)。 */
-    const buf = readBytesForScan(p);
-    if (buf === null) {
-      vanished++;
-      continue;
-    }
-    if (buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) {
-      continue;
-    }
-    // 无 BOM:只有含非 ASCII 字符(中文提示)的脚本才会被 PS5.1 按 GBK 误解码
-    if (NON_ASCII.test(buf.toString("utf8"))) {
-      problems.push(`R8 含中文的 .ps1 须以 UTF-8 BOM 保存(否则 PS5.1 按 GBK 解码):${rel}`);
-    }
-  }
-})(".");
+const scriptScan = scanScriptEntries();
+problems.push(...scriptScan.problems);
+vanished += scriptScan.vanished;
 
 // ── R9:根目录只放工程配置 ──
 // 两种形态同罚,理由是同一个:根目录的那一份名单应当全是"这个项目是什么"
@@ -486,23 +407,7 @@ const {
   }
 })();
 
-// ── R11:Next 16 起 middleware 必须叫 proxy,且不得静默丢失(ISSUE #489) ──
-// 两条判据合起来才拦得住:
-//   ① 存在性——约定文件被删 = 代理凭空消失,构建期不报错,要等到真拦请求时
-//      才发现「根本没跑」;本仓库唯一用途是挂 config.matcher 给后来人留落点,
-//      删掉它等于把落点一起删了;
-//   ② 片段存在性——文件在、但改名回 middleware = 重新吃 Next 16 的 deprecation
-//      警告(改名是「消警告」而不是「消掉需求」的典型误修)。
-(function checkProxyConvention() {
-  const proxyPath = "src/proxy.ts";
-  const legacyPath = "src/middleware.ts";
-  if (!fs.existsSync(proxyPath)) {
-    problems.push(`R11 缺少 Next 16 代理约定文件:${proxyPath}(middleware 已废弃,勿删除本文件)`);
-  }
-  if (fs.existsSync(legacyPath)) {
-    problems.push(`R11 middleware 约定名已废弃(Next 16):${legacyPath} → 改名为 src/proxy.ts`);
-  }
-})();
+problems.push(...checkProxyConvention());
 
 // ── R12:src/ 源码禁止内嵌控制字符(规范 12.11) ──
 // 判据是「这个字节在源码里是不是一个字符」,而不是「文件里有没有某个字符串」:

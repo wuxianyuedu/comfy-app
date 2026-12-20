@@ -16,9 +16,18 @@ const ROOT = path.resolve(__dirname, "..");
 const CONFIG = "src/components/studio/workflow-library/workflow-library-config.ts";
 const LIST_HOOK = "src/components/studio/workflow-library/hooks/use-workflow-library.ts";
 const ROUTE = "src/server/api/routers/workflow-list.ts";
+const ROUTE_PARTS = [
+  ROUTE,
+  "src/server/api/routers/workflow-list-anime.ts",
+  "src/server/api/routers/workflow-list-list.ts",
+];
 
 function readSource(rel: string): string {
   return stripComments(readFileSync(path.join(ROOT, rel), "utf8"));
+}
+
+function readRoute(): string {
+  return ROUTE_PARTS.map(readSource).join("\n");
 }
 
 /* ── ① 类型层：视图声明必须接得住服务端行（编译期判据）──
@@ -55,7 +64,7 @@ describe("工作流库行形状：视图声明与服务端一致（ISSUE #1460�
     expect(code).toMatch(/createdAt:\s*Date;/);
     expect(code).not.toMatch(/createdAt:\s*string;/);
     /* 服务端侧：占位行与已导入行**同一形状**，不许一处 Date 一处 ISO 串。 */
-    const route = readSource(ROUTE);
+    const route = readRoute();
     expect(route).not.toContain(".toISOString()");
   });
 
@@ -73,7 +82,7 @@ describe("工作流库行形状：视图声明与服务端一致（ISSUE #1460�
   });
 
   it("服务端出口按共用行类型声明，不靠对象字面量推宽", () => {
-    const route = readSource(ROUTE);
+    const route = readRoute();
     /* 泛形（`Array<WorkflowListRow>`）是 oxlint array-type 切 generic 后的仓内
        唯一口径（#2685 预设 default:"generic"）；旧 `WorkflowListRow[]` 形态
        反而不许回潮。 */
