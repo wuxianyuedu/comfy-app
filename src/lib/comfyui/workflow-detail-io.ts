@@ -383,6 +383,14 @@ export async function enrichWorkflowIO(
       if (defaultSeedMode === undefined && /seed/i.test(v.name)) {
         defaultSeedMode = fromComfySeedMode(graphInputs?.control_after_generate) ?? defaultSeedMode;
       }
+      if (defaultSeedMode === undefined && /seed/i.test(v.name)) {
+        /* ComfyUI 对 seed 类控件的 control_after_generate 缺省即 randomize。工作流没显式存
+         * 这一格（子图封装节点尤其常见：内部 seed 暴露成 seed_1，但不带伴生的
+         * control_after_generate）时，按事实默认回落 random，让「显示」与「下发」同口径 ——
+         * 下发侧（generation-client-workflow-input）早已按契约默认 random 兜底，此前显示
+         * 停在「未设定」正是那份错位。 */
+        defaultSeedMode = "random";
+      }
       /* 连派生图也取不到（图里没有该字面量）时，回落到存档里
        * 上一次在线保存过的默认值 —— 让「ComfyUI 离线时保存」的条目重新打开时仍
        * 能带值，而不是退化成空串 / 未填（fix 4：默认值也固化下来）。 */
