@@ -70,7 +70,7 @@ export type MediaThumbnailProps = {
  * 所以失败时**不会出现空洞、也不会跳布局** —— 这正是 `display: none`
  * 那两处做不到的（它们把格子抽走了）。
  */
-function FailurePlaceholder({ className }: { className?: string }) {
+const FailurePlaceholder = ({ className }: { className?: string }) => {
   return (
     <span
       aria-label="图片不可用"
@@ -80,14 +80,14 @@ function FailurePlaceholder({ className }: { className?: string }) {
       图片不可用
     </span>
   );
-}
+};
 
 /**
  * 渲染媒体缩略图：视频就地播放，图片直接显示，失败走 `fallback`。常见用法是
  * `<MediaThumbnail src={item.url} alt={item.name} className="h-full w-full object-cover" />`；
  * 列表里失败宁缺勿错时传 `fallback="none"`。
  */
-export const MediaThumbnail = React.memo(function MediaThumbnail(props: MediaThumbnailProps) {
+export const MediaThumbnail = React.memo((props: MediaThumbnailProps) => {
   /* 私有字段与要透传的字段**从同一份表**分开（`OWN_PROPS`）—— 类型侧的
    * `OmitOwnProps` 与这里的 `splitDomProps` 读的是同一个数组。 */
   const { own, rest: mediaProps } = splitDomProps(props, OWN_PROPS);
@@ -166,3 +166,4 @@ export const MediaThumbnail = React.memo(function MediaThumbnail(props: MediaThu
     />
   );
 });
+MediaThumbnail.displayName = "MediaThumbnail";

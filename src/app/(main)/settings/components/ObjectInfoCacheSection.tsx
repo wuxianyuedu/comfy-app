@@ -34,7 +34,7 @@ function formatAt(at: number): string {
   });
 }
 
-function SourceBadge({ source }: { source: "baseline" | "local" }) {
+const SourceBadge = ({ source }: { source: "baseline" | "local" }) => {
   return source === "local" ? (
     <Badge size="xs" tone="success" variant="outline">
       本机快照
@@ -44,15 +44,10 @@ function SourceBadge({ source }: { source: "baseline" | "local" }) {
       编译基线
     </Badge>
   );
-}
-
-/** 宿主容器（唯一持有 IO 的一层）：调 hook 后把 controller 交给纯展示视图。 */
-export function ObjectInfoCacheSection() {
-  return <ObjectInfoCacheView c={useObjectInfoCache()} />;
-}
+};
 
 /** 纯展示视图（规范 17 §17.3.1）：只收 controller，不挂 TRPCProvider 也能渲染。 */
-export function ObjectInfoCacheView({ c }: { c: ObjectInfoCacheController }) {
+export const ObjectInfoCacheView = ({ c }: { c: ObjectInfoCacheController }) => {
   const [query, setQuery] = useState("");
   const needle = normalizeNeedle(query);
   /* `?? []` 每次 render 新建数组会让 useMemo 恒定重算：空表走一个模块级常量。 */
@@ -180,4 +175,9 @@ export function ObjectInfoCacheView({ c }: { c: ObjectInfoCacheController }) {
       </SettingsCard>
     </div>
   );
-}
+};
+
+/** 宿主容器（唯一持有 IO 的一层）：调 hook 后把 controller 交给纯展示视图。 */
+export const ObjectInfoCacheSection = () => {
+  return <ObjectInfoCacheView c={useObjectInfoCache()} />;
+};

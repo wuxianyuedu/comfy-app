@@ -14,7 +14,7 @@ export type CreateProjectDialogProps = {
   onCreated: (project: CanvasProject) => void;
 };
 
-export function CreateProjectDialog({ onClose, onCreated }: CreateProjectDialogProps) {
+export const CreateProjectDialog = ({ onClose, onCreated }: CreateProjectDialogProps) => {
   return (
     <ProjectNameDialog
       confirmLabel="创建项目"
@@ -27,4 +27,4 @@ export function CreateProjectDialog({ onClose, onCreated }: CreateProjectDialogP
       title="新建项目"
     />
   );
-}
+};

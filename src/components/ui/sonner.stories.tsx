@@ -16,13 +16,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** 四档语义色：`success` / `info` / `warning` / `error`
- *  —— 图标与左边框色一一对应，并排弹才看得出差异。 */
-export const Variants: Story = {
-  render: () => <ToastDemo />,
-};
-
-function ToastDemo() {
+const ToastDemo = () => {
   /* 动态 import：`sonner` 的 `toast()` 是模块级函数，而容器由本组件挂。
      这里只用它发消息，不重复挂容器。 */
   const fire = (kind: string) => {
@@ -63,15 +57,15 @@ function ToastDemo() {
       </p>
     </div>
   );
-}
-
-/** 带描述的卡片：`description` 给第二行小字 —— 「发生了什么 + 下一步」
- *  是通知的标准形态（规范 10.5）。 */
-export const WithDescription: Story = {
-  render: () => <DescriptionDemo />,
 };
 
-function DescriptionDemo() {
+/** 四档语义色：`success` / `info` / `warning` / `error`
+ *  —— 图标与左边框色一一对应，并排弹才看得出差异。 */
+export const Variants: Story = {
+  render: () => <ToastDemo />,
+};
+
+const DescriptionDemo = () => {
   return (
     <div className="flex flex-col gap-3">
       <Toaster />
@@ -90,15 +84,15 @@ function DescriptionDemo() {
       </Button>
     </div>
   );
-}
-
-/** 加载态与自动接续：`loading` 图标是旋转的，且同一个 `id` 上再发一条会
- *  **替换**那一条（「先转圈、再变结果」的唯一写法）。 */
-export const LoadingThenResolve: Story = {
-  render: () => <LoadingDemo />,
 };
 
-function LoadingDemo() {
+/** 带描述的卡片：`description` 给第二行小字 —— 「发生了什么 + 下一步」
+ *  是通知的标准形态（规范 10.5）。 */
+export const WithDescription: Story = {
+  render: () => <DescriptionDemo />,
+};
+
+const LoadingDemo = () => {
   return (
     <div className="flex flex-col gap-3">
       <Toaster />
@@ -121,4 +115,10 @@ function LoadingDemo() {
       </p>
     </div>
   );
-}
+};
+
+/** 加载态与自动接续：`loading` 图标是旋转的，且同一个 `id` 上再发一条会
+ *  **替换**那一条（「先转圈、再变结果」的唯一写法）。 */
+export const LoadingThenResolve: Story = {
+  render: () => <LoadingDemo />,
+};

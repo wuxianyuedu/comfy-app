@@ -24,7 +24,7 @@ type FilmStudioShotListPanelProps = {
   selectedShotId: string;
 };
 
-export function FilmStudioShotListPanel({
+export const FilmStudioShotListPanel = ({
   c,
   listShots,
   selectedShotId,
@@ -33,7 +33,7 @@ export function FilmStudioShotListPanel({
   onAddShot,
   onGoToShots,
   onReviewShot,
-}: FilmStudioShotListPanelProps) {
+}: FilmStudioShotListPanelProps) => {
   /* 项目来源但一条镜头都没有：给空态，**不**回落样例（#6100）。 */
   const projectEmpty = isProjectSource && listShots.length === 0;
   return (
@@ -180,4 +180,4 @@ export function FilmStudioShotListPanel({
       </div>
     </aside>
   );
-}
+};

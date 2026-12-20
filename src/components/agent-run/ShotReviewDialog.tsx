@@ -37,13 +37,13 @@ export type ShotReviewDialogProps = {
   shot: { id: string; name: string };
 };
 
-export function ShotReviewDialog({
+export const ShotReviewDialog = ({
   open,
   onOpenChange,
   projectId,
   shot,
   onRegenerated,
-}: ShotReviewDialogProps) {
+}: ShotReviewDialogProps) => {
   const review = useShotReview(projectId, onRegenerated);
   /* `review` 是 controller 对象（每次渲染都是新引用），只有它的 `review` 函数要进
    * effect —— 用最新值 ref 承接，触发点仍是「打开 / 换镜头」（ISSUE #6444：原先靠
@@ -209,4 +209,4 @@ export function ShotReviewDialog({
       </DialogContent>
     </Dialog>
   );
-}
+};

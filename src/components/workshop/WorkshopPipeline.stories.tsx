@@ -19,7 +19,7 @@ export default meta;
 type Story = StoryObj<typeof WorkshopPipelineHarness>;
 
 /** 适配件：备好真项目，再把整屏摆出来。 */
-function WorkshopPipelineHarness({ extraNames = [] }: { extraNames?: ReadonlyArray<string> }) {
+const WorkshopPipelineHarness = ({ extraNames = [] }: { extraNames?: ReadonlyArray<string> }) => {
   useSeededProjects({
     primary: projectScene("namedProject"),
     extraNames,
@@ -29,7 +29,7 @@ function WorkshopPipelineHarness({ extraNames = [] }: { extraNames?: ReadonlyArr
       <WorkshopPipeline />
     </div>
   );
-}
+};
 
 /**
  * 整屏（默认宽度）：三列 + 阶段轨道。后端没起时是真实**降级形态** —— 骨架在、

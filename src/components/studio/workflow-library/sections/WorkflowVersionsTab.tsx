@@ -22,7 +22,7 @@ type WorkflowVersionsTabProps = {
   name: string;
 };
 
-function TabEmpty() {
+const TabEmpty = () => {
   return (
     <div className="text-ink-fainter flex min-h-0 flex-1 flex-col items-center justify-center gap-3">
       <div className="border-border bg-subtle flex size-16 items-center justify-center rounded-2xl border">
@@ -34,9 +34,9 @@ function TabEmpty() {
       </p>
     </div>
   );
-}
+};
 
-export function WorkflowVersionsTab({ controller, name }: WorkflowVersionsTabProps) {
+export const WorkflowVersionsTab = ({ controller, name }: WorkflowVersionsTabProps) => {
   const { busyId, isBusy, loading, remove, restore, versions } = controller;
   /* 必须在任何 `return` 之前：Hook 不能进条件分支（`react-hooks/rules-of-hooks`）。
    * `new Date()` 是渲染期的不纯调用（`react/purity`）⇒ **挂载时取一次**；版本列表本身
@@ -117,4 +117,4 @@ export function WorkflowVersionsTab({ controller, name }: WorkflowVersionsTabPro
       </ul>
     </div>
   );
-}
+};

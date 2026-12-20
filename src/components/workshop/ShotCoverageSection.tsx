@@ -34,7 +34,7 @@ function orderWarningsOf(shot: Shot, allShots: ReadonlyArray<Shot>): Array<strin
   ).filter((message) => message.includes(shot.id));
 }
 
-export function ShotCoverageSection({ allShots, onChange, shot }: ShotCoverageSectionProps) {
+export const ShotCoverageSection = ({ allShots, onChange, shot }: ShotCoverageSectionProps) => {
   const candidates = allShots.filter(
     (item) => item.id !== shot.id && typeof item.clipUrl === "string" && item.clipUrl !== "",
   );
@@ -111,4 +111,4 @@ export function ShotCoverageSection({ allShots, onChange, shot }: ShotCoverageSe
       )}
     </div>
   );
-}
+};

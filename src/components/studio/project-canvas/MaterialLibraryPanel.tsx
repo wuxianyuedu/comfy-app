@@ -47,7 +47,7 @@ type MaterialLibraryPanelProps = {
  * 状态与网络在 hooks/use-material-library.ts + lib/materials-client.ts，
  * 本文件只渲染 + 上抛事件；对外 props 与导出名保持不变，消费方零改动。
  */
-export function MaterialLibraryPanel({ onClose, projectId, onUse }: MaterialLibraryPanelProps) {
+export const MaterialLibraryPanel = ({ onClose, projectId, onUse }: MaterialLibraryPanelProps) => {
   const c = useMaterialLibrary({ projectId });
   /* 显示密度（网格/列表）是纯视觉偏好，与业务数据无关，留在视图层。 */
   const [display, setDisplay] = useState<DisplayMode>("grid");
@@ -244,4 +244,4 @@ export function MaterialLibraryPanel({ onClose, projectId, onUse }: MaterialLibr
       />
     </aside>
   );
-}
+};

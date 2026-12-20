@@ -38,7 +38,7 @@ const config: ResearchLibraryViewConfig<CostumePreset> = {
   view: "costumes",
 };
 
-export function CostumeLibrary() {
+export const CostumeLibrary = () => {
   const controller = useResearchLibrary(config);
   return <ResearchLibraryView config={config} controller={controller} />;
-}
+};

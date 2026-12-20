@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // @ts-nocheck -- 判据执行者台账（供 .githooks/pre-commit 的 D 组调用）
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * 判据 ⇄ 执行者的双向判据 —— 规范见 docs/standards/13-提交与-code-review.md §13.5.12。
  *
@@ -73,7 +74,6 @@ const ARGS = new Set(process.argv.slice(2));
 const REPORT_ONLY = ARGS.has("--report");
 const UPDATE = ARGS.has("--update");
 const LEDGER = path.join(__dirname, ".gate-executor-ledger.json");
-
 /* ── 扫描范围：`scripts/` 下的判据脚本 ─────────────────────────── */
 
 /**

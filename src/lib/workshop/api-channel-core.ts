@@ -26,10 +26,15 @@ import {
 } from "./api-channel-shared";
 import { ERR_KEY_FILE_MISMATCH } from "~/lib/llm/config-health";
 import { errorText } from "~/lib/error-message";
-import { asRecord, isRecord } from "~/lib/is-record";
+import { isRecord } from "~/lib/is-record";
 import { INLINE_SNIPPET_MAX, clampText } from "~/lib/text-clamp";
 /* 纯 Node 宿主（MCP stdio 通道）也加载本模块：出网判据走不带 server-only 的核心。 */
 import { safeFetch } from "~/lib/network/outbound-url-core";
+import type { ApiImageRequest } from "./api-channel-core-parts";
+import { sanitizeChannel } from "./api-channel-core-parts";
+
+export type { ApiImageRequest };
+export { sanitizeChannel };
 
 /** 单个通道的配置（回导出：入口与用例都从这里取，避免各自 import 两个模块）。 */
 export type { ApiChannelStored };
@@ -45,32 +50,6 @@ export type ApiUpstreamTarget = {
   apiKey: string;
   endpoint: string;
   model: string;
-};
-
-/** 生图请求：字段与工坊「统一输入」的对应关系由适配器决定，见调用方。 */
-export type ApiImageRequest = {
-  /** 统一输入：宽高比 / 百万像素 / 分辨率档（"1k"/"2k"/"4k"）/ 对齐倍数 / 输入图。
-   *  分辨率与百万像素是同一「尺寸」口的两种表达：工坊选「分辨率」表达时
-   *  `resolution` 带档位名，`megapixels` 仍带换算值 —— 适配器映射了哪个
-   *  就下发哪个（ISSUE #3622：接口原生认 1k/2k/4k 这类档位的直接映射）。 */
-  aspectRatio?: string;
-  image?: string;
-  /** 参考图组（#3949 需求 6/7）：多张以数组下发；首张另走 `image`（既有单图
-   *  适配器不受影响）。适配器映射了「图片组」口的远端接口拿到整组。 */
-  images?: Array<string>;
-  megapixels?: string;
-  /** 工坊模式码（T2I / I2I / …）：有适配器时按它取字段映射 */
-  mode?: string;
-  /** 设置页「远端模型」的名字：按 remoteModel 表条目的连接参数直连生图 */
-  model?: string;
-  multiple?: number;
-  negative?: string;
-  prompt: string;
-  /** 统一输入「分辨率」的取值（清晰度档位名，如 "1k"）。 */
-  resolution?: string;
-  /** 统一输入「种子」（ISSUE #3778）：非负整数；缺省 = 不带（上游自己摇）。 */
-  seed?: number;
-  size?: string;
 };
 
 /** 视频提交请求（同步 URL 与异步任务两种上游都走它）。 */
@@ -99,24 +78,6 @@ export type ApiVideoSubmitResult = {
   /* 上游同步返回成品视频时给出的直链 URL。 */
   url?: string;
 };
-
-/** 把一份可能残缺的配置归一化：字符串字段取默认、path 强制根相对。 */
-export function sanitizeChannel(raw: unknown, fallback: ApiChannelStored): ApiChannelStored {
-  const src = asRecord(raw) ?? {};
-  const str = (key: string): string | undefined => {
-    const v: unknown = src[key];
-    return typeof v === "string" ? v : undefined;
-  };
-  const baseUrl = (str("baseUrl") ?? fallback.baseUrl).trim();
-  const reqPath = (str("path") ?? fallback.path).trim();
-  return {
-    baseUrl,
-    // 路径必须是根相对，拼接 `${baseUrl}${path}` 才能保持格式正确。
-    path: reqPath.startsWith("/") ? reqPath : `/${reqPath}`,
-    model: (str("model") ?? fallback.model).trim(),
-    apiKey: str("apiKey") ?? fallback.apiKey,
-  };
-}
 
 /** 按环境变量拼出两个通道的默认配置（两个入口共用同一套变量名）。 */
 export type EnvLike = Record<string, string | undefined>;
@@ -445,7 +406,6 @@ export async function callVideoSubmit(
   }
   throw new Error("API 视频响应中未找到视频 URL 或任务 ID");
 }
-
 /** 轮询一次异步视频任务。
  *  `options.pollUrls`（#3590）给出时逐个候选试（远端模型有自己的任务查询形状，
  *  如 Agnes 系 /agnesapi?video_id=… 与 REST /videos/{id}），鉴权头用

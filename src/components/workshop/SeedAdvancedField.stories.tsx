@@ -25,7 +25,7 @@ type Story = StoryObj<typeof meta>;
  * 受控适配：`value` 与「随机」按钮都要真发生（点随机应清空），
  * 所以 story 自己持一份状态 —— 这与真机上的控制方式一致。
  */
-function InteractiveSeed({ initial, disabled }: { disabled?: boolean; initial: string }) {
+const InteractiveSeed = ({ initial, disabled }: { disabled?: boolean; initial: string }) => {
   const [value, setValue] = useState(initial);
   return (
     <div className="flex w-72 flex-col gap-2">
@@ -36,7 +36,7 @@ function InteractiveSeed({ initial, disabled }: { disabled?: boolean; initial: s
       </p>
     </div>
   );
-}
+};
 
 /** 空串：每次生成自动随机（placeholder 就是这句）。展开后点「随机」仍是空串。 */
 export const AutoRandom: Story = {

@@ -47,6 +47,7 @@ export type UseIntervalOptions = {
 
 /** 视图侧默认通道：一次失败一行，不炸轮询循环。 */
 function reportPollError(err: unknown): void {
+  // oxlint-disable-next-line no-console -- 客户端日志口：console 由 LogProvider 拦截进应用日志面板（规范 07 §7.6）
   console.error("[use-interval] 轮询动作抛错", err);
 }
 

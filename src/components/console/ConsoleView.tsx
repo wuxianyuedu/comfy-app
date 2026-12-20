@@ -25,7 +25,7 @@ import { ConsoleOutput } from "./ConsoleOutput";
 import { ConsolePresetList } from "./ConsolePresetList";
 import { useConsole } from "./hooks/use-console";
 
-export function ConsoleView() {
+export const ConsoleView = () => {
   const c = useConsole();
   const running = c.phase === "running";
 
@@ -195,4 +195,4 @@ export function ConsoleView() {
       </div>
     </DocumentFrame>
   );
-}
+};

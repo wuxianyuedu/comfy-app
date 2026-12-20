@@ -21,7 +21,6 @@ import { Input } from "~/components/ui/input";
 import { SelectChip } from "~/components/ui/select-chip";
 import { Skeleton } from "~/components/ui/skeleton";
 import { SourceTag } from "~/components/ui/source-tag";
-import { StatusDot } from "~/components/ui/status-dot";
 import { stickyTreeHeaderClass, TreeChildren } from "~/components/ui/tree-rows";
 import { TruncatedText } from "~/components/ui/truncated-text";
 
@@ -47,6 +46,9 @@ import {
   type ModelTreeNode,
   type ModelTreePinnedGroup,
 } from "./model-test-tree";
+import { generatingCount, GeneratingBadge } from "./ModelTestTreeParts";
+
+export { GeneratingBadge };
 
 /** 布局偏好的本地持久化键（写不进就退化为会话内记忆，不致命）。 */
 const LAYOUT_STORAGE_KEY = "comfyapp:model-test:tree-layout";
@@ -78,39 +80,6 @@ function readStoredLayout(): ModelTreeLayoutId {
   return MODEL_TREE_LAYOUTS.find((l) => l.id === raw)?.id ?? "kind";
 }
 
-/** 「生成中」徽标（ISSUE #4838 同款形态的省空间版，本轮）：可见只剩一颗呼吸圆点
- *  （分组级再带一个数量），「生成中」三个字收进 `aria-label` 留给读屏 —— 左栏窄，
- *  文字占横向空间。走 `ui/badge` + `ui/status-dot`（§16.2.4 棘轮）。 */
-export function GeneratingBadge({ className, count }: { className?: string; count?: number }) {
-  return (
-    <Badge
-      aria-label={count === undefined ? "生成中" : `${count} 个生成中`}
-      className={className}
-      size="pill-md"
-      tone="warning"
-    >
-      <StatusDot pulse sizeClass="size-1.5" state="busy" />
-      {count === undefined ? null : <span className="tabular-nums">{count}</span>}
-    </Badge>
-  );
-}
-
-/** 该节点子树里正在生成的**不同取值**数（分组节点的「N 生成中」徽标）。 */
-function generatingCount(node: ModelTreeNode, generatingModels: ReadonlySet<string>): number {
-  const values = new Set<string>();
-  const walk = (current: ModelTreeNode) => {
-    if (current.entry !== undefined) {
-      if (generatingModels.has(current.entry.value)) {
-        values.add(current.entry.value);
-      }
-      return;
-    }
-    current.children.forEach(walk);
-  };
-  walk(node);
-  return values.size;
-}
-
 /** 空态文案：完整树 / 最近使用 / 收藏三种页签各自说清「为什么这里是空的」（#6361）。
  *  搜索优先 —— 有查询词时统一是「没有匹配」。 */
 function emptyTreeHint(view: ModelTreeViewId, query: string): string {
@@ -126,7 +95,7 @@ function emptyTreeHint(view: ModelTreeViewId, query: string): string {
   return "还没有可测的模型 —— 到设置页 / 工作流库添加候选后这里会出现树形清单。";
 }
 
-export function ModelTestTree({
+export const ModelTestTree = ({
   className,
   currentKind,
   currentMode,
@@ -147,7 +116,7 @@ export function ModelTestTree({
   /** 选中一片叶子：把该叶子的 用途 / 模式 / 模型取值一起交回页面。 */
   onSelect: (kind: ModelTestKind, mode: string, value: string) => void;
   selectedValue: string;
-}) {
+}) => {
   const [layout, setLayoutState] = useState<ModelTreeLayoutId>(readStoredLayout);
   /* 展开表态（键 = 节点 key）。缺键的默认值 = 展开（与「模式契约」的模式导航
    * 同一口径：折叠是「先看别的」的临时动作，默认折着等于把候选藏起来）。 */
@@ -403,7 +372,6 @@ export function ModelTestTree({
       </Disclosure>
     );
   };
-
   return (
     <div className={cn("flex flex-col gap-2", className)}>
       {/* 视图页签（#6361）：最近使用 / 收藏各自独占一列，不再当置顶组混进
@@ -523,4 +491,4 @@ export function ModelTestTree({
       )}
     </div>
   );
-}
+};

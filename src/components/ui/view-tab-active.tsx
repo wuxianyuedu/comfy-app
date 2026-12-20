@@ -16,15 +16,15 @@ import { createContext, useContext, type ReactNode } from "react";
 const ViewTabActiveContext = createContext(true);
 
 /** 给一个页签内容标上「是不是当前页」。 */
-export function ViewTabActiveProvider({
+export const ViewTabActiveProvider = ({
   active,
   children,
 }: {
   active: boolean;
   children: ReactNode;
-}) {
+}) => {
   return <ViewTabActiveContext.Provider value={active}>{children}</ViewTabActiveContext.Provider>;
-}
+};
 
 /** 读「本屏是不是当前页签」。页签之外（独立路由 / Storybook / 组件用例）恒为 true。 */
 export function useViewTabActive(): boolean {

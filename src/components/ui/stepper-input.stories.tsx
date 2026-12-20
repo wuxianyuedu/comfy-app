@@ -21,7 +21,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** 受控包装：story 自己持一份 state，点箭头才看得出值在走。 */
-function Demo(props: { max?: number; min?: number; step?: number; value: string }) {
+const Demo = (props: { max?: number; min?: number; step?: number; value: string }) => {
   const [value, setValue] = React.useState(props.value);
   return (
     <StepperInput
@@ -36,7 +36,7 @@ function Demo(props: { max?: number; min?: number; step?: number; value: string 
       value={value}
     />
   );
-}
+};
 
 export const Default: Story = {
   render: () => <Demo max={2} min={0} step={0.05} value="0.65" />,

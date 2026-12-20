@@ -20,7 +20,7 @@ export type CharacterPerformanceRefProps = {
 };
 
 /** 分区内容体：与折叠壳分开，便于脱离 base-ui 的 hiddenUntilFound 单独测行为。 */
-export function PerformanceRefBody({
+export const PerformanceRefBody = ({
   draftUrl,
   name,
   onClear,
@@ -34,7 +34,7 @@ export function PerformanceRefBody({
   onDraftChange: (value: string) => void;
   onSet: () => void;
   url: string;
-}) {
+}) => {
   const hasRef = url.trim() !== "";
   return (
     <>
@@ -88,9 +88,9 @@ export function PerformanceRefBody({
       {hasRef && <p className="text-faint text-3xs mt-1.5 break-all">当前：{url}</p>}
     </>
   );
-}
+};
 
-export function CharacterPerformanceRef({ character, onUpdate }: CharacterPerformanceRefProps) {
+export const CharacterPerformanceRef = ({ character, onUpdate }: CharacterPerformanceRefProps) => {
   const [draftUrl, setDraftUrl] = React.useState("");
   const url = typeof character.performanceUrl === "string" ? character.performanceUrl : "";
   const hasRef = url.trim() !== "";
@@ -118,4 +118,4 @@ export function CharacterPerformanceRef({ character, onUpdate }: CharacterPerfor
       />
     </Disclosure>
   );
-}
+};

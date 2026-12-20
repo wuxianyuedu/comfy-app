@@ -11,7 +11,7 @@ import { useDropZone, type DropZoneOptions } from "./use-drop-zone";
 afterEach(cleanup);
 
 /** 投放区骨架：active 态落在 `data-active` 上供断言；内层 span 用来制造子元素进出。 */
-function Harness({
+const Harness = ({
   onError,
   onFile,
   options,
@@ -19,7 +19,7 @@ function Harness({
   onError: (m: string) => void;
   onFile: (f: File) => void | Promise<void>;
   options?: DropZoneOptions;
-}) {
+}) => {
   const dz = useDropZone(onFile, onError, options);
   return (
     <div
@@ -32,7 +32,7 @@ function Harness({
       <span>inner</span>
     </div>
   );
-}
+};
 
 function renderZone(options?: DropZoneOptions) {
   const onFile = vi.fn();

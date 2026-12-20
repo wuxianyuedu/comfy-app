@@ -38,7 +38,7 @@ const config: ResearchLibraryViewConfig<AccessoryPreset> = {
   view: "accessories",
 };
 
-export function AccessoryLibrary() {
+export const AccessoryLibrary = () => {
   const controller = useResearchLibrary(config);
   return <ResearchLibraryView config={config} controller={controller} />;
-}
+};

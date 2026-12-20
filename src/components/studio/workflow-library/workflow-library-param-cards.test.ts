@@ -566,12 +566,12 @@ const negativeLessIo: WorkflowIOMap = {
 
 describe("deriveLibraryParamCards — 契约口常驻，不做工作流能力推导", () => {
   it("工作流判不出负向时，负向卡片照样在列，落点为空（未配置）", () => {
-    const { entries, resolved } = deriveLibraryParamCards({
+    const { entries: derivedEntries, resolved } = deriveLibraryParamCards({
       io: negativeLessIo,
       paramMap: {},
       mode: "T2I",
     });
-    const negative = entries.find((entry) => entry.id === "negative");
+    const negative = derivedEntries.find((entry) => entry.id === "negative");
     expect(negative).toBeDefined();
     /* 不推导、不兜底：落点为空就是未配置，等作者在库里连线。
      *  候选**按类型**收（负向与提示词同族，STRING 行都是候选，作者把哪一行拖给
@@ -581,12 +581,12 @@ describe("deriveLibraryParamCards — 契约口常驻，不做工作流能力推
   });
 
   it("契约里根本没有可落点的端口时也照样显示契约口", () => {
-    const { entries } = deriveLibraryParamCards({
+    const { entries: derivedEntries } = deriveLibraryParamCards({
       io: {},
       paramMap: {},
       mode: "T2I",
     });
-    expect(entries.map((entry) => entry.id)).toEqual([
+    expect(derivedEntries.map((entry) => entry.id)).toEqual([
       "prompt",
       "negative",
       ...SIZE_SUB_IDS,

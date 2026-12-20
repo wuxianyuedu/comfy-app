@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * ship-preflight.mjs —— `pnpm ship` 的**阶段 0**：本检出的读数与本地门（规范 §13.6 / §13.5.25 / §13.10.9）。
  *

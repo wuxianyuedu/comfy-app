@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 /**
  * `AssetLibrary` — 资产库页（ISSUE #4868 建页；#4943 改为目录树版式）。
@@ -64,8 +65,20 @@ export type AssetLibraryProps = {
   onOpenHistory?: () => void;
 };
 
+/** 资产列表读取失败的整屏错误态（#6096）：抽出来让 `AssetLibrary` 主体保持在 400 行硬闸内。 */
+const AssetListErrorState = ({ error, onRetry }: { error: string; onRetry: () => void }) => {
+  return (
+    <ReadErrorState
+      description={error}
+      minHeightClass="min-h-75"
+      onRetry={onRetry}
+      title="资产列表读取失败"
+    />
+  );
+};
+
 /** 资产列表「无数据」那一格的两档（#6096）：错误优先，回落到既有空态。 */
-function AssetListStates({
+const AssetListStates = ({
   canUpload,
   empty,
   error,
@@ -79,7 +92,7 @@ function AssetListStates({
   onOpenHistory?: () => void;
   onRetry: () => void;
   onUpload: () => void;
-}) {
+}) => {
   if (error !== null) {
     return <AssetListErrorState error={error} onRetry={onRetry} />;
   }
@@ -106,21 +119,9 @@ function AssetListStates({
       title={empty.title}
     />
   );
-}
+};
 
-/** 资产列表读取失败的整屏错误态（#6096）：抽出来让 `AssetLibrary` 主体保持在 400 行硬闸内。 */
-function AssetListErrorState({ error, onRetry }: { error: string; onRetry: () => void }) {
-  return (
-    <ReadErrorState
-      description={error}
-      minHeightClass="min-h-75"
-      onRetry={onRetry}
-      title="资产列表读取失败"
-    />
-  );
-}
-
-export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
+export const AssetLibrary = ({ onOpenHistory }: AssetLibraryProps = {}) => {
   const c = useAssetLibrary();
   const folders = useAssetFolders({ category: c.category, q: c.q, scope: c.scope });
   /* 选择集跨搜索保留；只有完整列表（无关键词 / 无子目录）才按现存行剔除失效 id。 */
@@ -184,7 +185,6 @@ export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
     },
     [c.items],
   );
-
   const handleBatchMove = useCallback(() => {
     const assets = selection.selectedAssets;
     const first = assets[0];
@@ -505,4 +505,4 @@ export function AssetLibrary({ onOpenHistory }: AssetLibraryProps = {}) {
       />
     </DocumentFrame>
   );
-}
+};

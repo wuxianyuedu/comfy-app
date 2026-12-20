@@ -32,14 +32,14 @@ type SubgraphWidgetStackedStringProps = {
   nodeId: string;
 };
 
-export function SubgraphWidgetStackedString({
+export const SubgraphWidgetStackedString = ({
   inp,
   label,
   io,
   nodeId,
   hostNodeId,
   hasSize,
-}: SubgraphWidgetStackedStringProps) {
+}: SubgraphWidgetStackedStringProps) => {
   const v: unknown = inp.widgetValue;
   const isConn = inp.isConnection === true || inp.isBoundary === true;
   const stringText: string = typeof v === "string" ? v : "";
@@ -98,4 +98,4 @@ export function SubgraphWidgetStackedString({
       </div>
     </div>
   );
-}
+};

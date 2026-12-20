@@ -143,6 +143,10 @@ export const NO_STORY_REASON = new Map([
     "video-viewer.tsx",
     "查看器要真实可播放的视频源才有东西看；`.storybook/assets/` 只生成静态图（见 `.storybook/data-sources.tsx` 的 media 值源），story 只能摆一个永远失败的壳。行为判据在 video-viewer.test.tsx，视觉验收走历史页真实视频产物的截图",
   ],
+  [
+    "json-viewer-parts.ts",
+    "JsonViewer 的搜索 / 高亮纯 DOM 辅助与 props 类型（自 json-viewer.tsx 拆出的实现分片）：入口由 json-viewer.stories.tsx 渲染，行为判据在 json-viewer.test.tsx，单独 story 只会摆一份无界面的辅助函数",
+  ],
 ]);
 
 /**

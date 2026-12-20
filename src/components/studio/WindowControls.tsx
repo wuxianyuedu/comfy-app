@@ -27,7 +27,7 @@ import {
 } from "~/lib/shell/title-bar-derive";
 
 /** 单个窗口控制按钮 —— `w-11` 全高方键，与系统标题栏的点击热区同形。 */
-export function WindowButton({
+export const WindowButton = ({
   kind,
   onClick,
   danger,
@@ -35,7 +35,7 @@ export function WindowButton({
   danger?: boolean;
   kind: WindowButtonKind;
   onClick: () => void;
-}) {
+}) => {
   const label = WINDOW_BUTTON_LABELS[kind];
   const icon =
     kind === "minimize" ? (
@@ -65,7 +65,7 @@ export function WindowButton({
       </Button>
     </Hint>
   );
-}
+};
 
 /**
  * 最大化状态：初始读一次，之后订阅窗口尺寸变化（双击标题栏、拖到屏幕顶、系统快捷键都会改它，不能只在点击时刷新）。订阅带 `alive` 标记：回调落在已卸载组件上会触发 React 的卸载后更新。
@@ -132,13 +132,13 @@ export function useTitleBarDrag(setMaximized: (next: boolean) => void) {
 /**
  * 三个窗口按钮（最小化 / 最大化-还原 / 关闭）。两条标题行渲染同一组按钮、连图标跟状态走都一致（各自写一份的代价见文件头）；状态由调用方传入（与拖拽双击共用同一格，否则双击最大化后图标不刷新）。
  */
-export function WindowControls({
+export const WindowControls = ({
   maximized,
   onMaximizedChange,
 }: {
   maximized: boolean;
   onMaximizedChange: (next: boolean) => void;
-}) {
+}) => {
   return (
     <div className="flex shrink-0 items-stretch">
       <WindowButton
@@ -166,4 +166,4 @@ export function WindowControls({
       />
     </div>
   );
-}
+};

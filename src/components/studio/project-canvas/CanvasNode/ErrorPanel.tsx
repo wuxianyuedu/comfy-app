@@ -43,7 +43,7 @@ type ErrorPanelProps = {
   workflowName: CanvasNodeData["workflowName"];
 };
 
-export function ErrorPanel({
+export const ErrorPanel = ({
   nodeId,
   kind,
   status,
@@ -55,7 +55,7 @@ export function ErrorPanel({
   workflowId,
   workflowName,
   onRetry,
-}: ErrorPanelProps) {
+}: ErrorPanelProps) => {
   /* 错误面板状态 —— 默认收起（只有一行摘要），可展开查看后端原始错误
    * （含 ComfyUI traceback）。每次新运行开始时重置为收起，下一次失败以干净
    * 状态呈现。错误信息出现 ComfyUI 的 "Node X not found" / "OOM" /
@@ -358,4 +358,4 @@ export function ErrorPanel({
       </div>
     </div>
   );
-}
+};

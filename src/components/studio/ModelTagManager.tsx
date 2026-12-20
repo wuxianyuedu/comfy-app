@@ -37,12 +37,12 @@ type ModelTagManagerProps = {
  *  不可改名 / 删除）与**用户编辑**（本机可增删改）。两者都能在每张工作流卡片的
  *  「＋ 标签」菜单与库的模型筛选里使用。
  *  视图层（规范 17 §17.2 第③层）：列表合并与写动作在 `hooks/use-model-tags.ts`，本文件只渲染。 */
-export function ModelTagManager({
+export const ModelTagManager = ({
   builtinEditable,
   initialTags,
   onChanged,
   onClose,
-}: ModelTagManagerProps) {
+}: ModelTagManagerProps) => {
   const c = useModelTags({ builtinEditable, initialTags, onChanged });
   const builtInTags = c.tags.filter((tag) => tag.builtIn);
   const userTags = c.tags.filter((tag) => !tag.builtIn);
@@ -373,4 +373,4 @@ export function ModelTagManager({
       </DialogContent>
     </Dialog>
   );
-}
+};

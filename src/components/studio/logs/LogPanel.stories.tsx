@@ -22,7 +22,7 @@ type Story = StoryObj<typeof meta>;
  * 所以这里给一个包住它的适配件，在挂载时用**真 action** `setIsOpen(true)`
  * 把它打开（与点状态栏那枚按钮走的是同一条路）。
  */
-function OpenPanelHarness() {
+const OpenPanelHarness = () => {
   const setIsOpen = useLogPanel((state) => state.setIsOpen);
   /* 用**真 action** 打开面板（与点状态栏那枚按钮同一条路）—— 面板的 `isOpen`
      住在 store 里，props 给不进去。`useEffect` 在 `withStoreScene` 写场景之后跑
@@ -31,7 +31,7 @@ function OpenPanelHarness() {
     setIsOpen(true);
   }, [setIsOpen]);
   return <LogPanel />;
-}
+};
 
 /** 默认（`mixed`）：三段来源混在一起的真实负载。 */
 export const Default: Story = {

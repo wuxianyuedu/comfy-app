@@ -168,7 +168,7 @@ export type IconProps = {
 } & OmitOwnProps<LucideProps, (typeof OWN_PROPS)[number]>;
 
 /** 由字符串键渲染扁平的 lucide 图标。键未知时返回 null。 */
-export function Icon(props: IconProps) {
+export const Icon = (props: IconProps) => {
   /* 私有字段与要透传的字段**从同一份表**分开（`OWN_PROPS`）—— 类型侧的
    * `OmitOwnProps` 与这里的 `splitDomProps` 读的是同一个数组。 */
   const { own, rest } = splitDomProps(props, OWN_PROPS);
@@ -180,6 +180,6 @@ export function Icon(props: IconProps) {
     return null;
   }
   return <Cmp aria-hidden className={own.className} size={size} {...rest} />;
-}
+};
 
 export type { LucideIcon, ComponentType };

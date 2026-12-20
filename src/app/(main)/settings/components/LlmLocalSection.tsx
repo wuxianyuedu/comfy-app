@@ -52,7 +52,17 @@ type LlmLocalController = Pick<
   | "toggleExtraModel"
 >;
 
-export function LlmLocalSection({ c }: { c: LlmLocalController }) {
+/** 子分区标题：一行标题 + 一句作用范围，让用户先知道这一组改什么。 */
+const GroupHeading = ({ title, description }: { description: string; title: string }) => {
+  return (
+    <div className="mb-3">
+      <h3 className="text-ink text-sm font-semibold">{title}</h3>
+      <p className="text-ink-soft mt-1 text-xs leading-relaxed">{description}</p>
+    </div>
+  );
+};
+
+export const LlmLocalSection = ({ c }: { c: LlmLocalController }) => {
   /* 本地 Ollama 下任务温度是主配置区，默认展开。 */
   const [showTaskTemps, setShowTaskTemps] = useState(true);
   const [taskTempEdits, setTaskTempEdits] = useState<Partial<Record<TaskType, string>>>({});
@@ -369,14 +379,4 @@ export function LlmLocalSection({ c }: { c: LlmLocalController }) {
       </section>
     </SettingsCard>
   );
-}
-
-/** 子分区标题：一行标题 + 一句作用范围，让用户先知道这一组改什么。 */
-function GroupHeading({ title, description }: { description: string; title: string }) {
-  return (
-    <div className="mb-3">
-      <h3 className="text-ink text-sm font-semibold">{title}</h3>
-      <p className="text-ink-soft mt-1 text-xs leading-relaxed">{description}</p>
-    </div>
-  );
-}
+};

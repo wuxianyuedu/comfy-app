@@ -21,7 +21,7 @@ import { SettingsCard } from "~/components/ui/settings-card";
 import { DataLocationOverview } from "~/components/data-location/DataLocationOverview";
 import { useRuntimeFormat } from "~/lib/data-location/use-runtime-format";
 
-export function DataLocationSection() {
+export const DataLocationSection = () => {
   const format = useRuntimeFormat();
   return (
     <SettingsCard>
@@ -33,4 +33,4 @@ export function DataLocationSection() {
       <DataLocationOverview format={format} />
     </SettingsCard>
   );
-}
+};

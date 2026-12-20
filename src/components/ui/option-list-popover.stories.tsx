@@ -17,14 +17,14 @@ const ITEMS: Array<OptionListItem> = [
 ];
 
 /** chip 触发器：真机上由调用处给外观（配色 / 尺寸 / 圆角），这里照画布口径给。 */
-function ChipTrigger({ label, count }: { count: number; label: string }) {
+const ChipTrigger = ({ label, count }: { count: number; label: string }) => {
   return (
     <span className="border-border-strong bg-canvas-deep flex items-center gap-1.5 rounded-lg border px-2 py-0.5">
       <span className="text-ink-muted text-[10px]">{label}</span>
       <span className="text-ink-bright text-[11px] font-medium">{count}</span>
     </span>
   );
-}
+};
 
 /**
  * 这一族 story 的 Args：全是**可序列化**的那几个（列表 / 选中值 / 文案）。
@@ -46,7 +46,7 @@ type StoryArgs = {
 };
 
 /** 适配件：把 Args 里那几项拼成一个真触发器，并补上选中回调。 */
-function PopoverWithTrigger({ triggerLabel, triggerCount, ...rest }: StoryArgs) {
+const PopoverWithTrigger = ({ triggerLabel, triggerCount, ...rest }: StoryArgs) => {
   return (
     <OptionListPopover
       {...rest}
@@ -54,13 +54,13 @@ function PopoverWithTrigger({ triggerLabel, triggerCount, ...rest }: StoryArgs) 
       trigger={<ChipTrigger count={triggerCount} label={triggerLabel} />}
     />
   );
-}
+};
 
 /**
  * 受控开合的样本：**必须是组件** —— 它持 `useState`，而 `render` 的参数位置
  * 不是 React 组件（ESLint 的 `react-hooks/rules-of-hooks` 会拦，这条报错是对的）。
  */
-function ControlledOpenSample() {
+const ControlledOpenSample = () => {
   const [openNote, setOpenNote] = useState("（还没开过）");
   return (
     <div className="flex flex-col items-start gap-3">
@@ -77,7 +77,7 @@ function ControlledOpenSample() {
       <span className="text-ink-muted font-mono text-[11px]">onOpenChange：{openNote}</span>
     </div>
   );
-}
+};
 
 const meta = {
   title: "UI/OptionListPopover",

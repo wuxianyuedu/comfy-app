@@ -24,7 +24,7 @@ export type RangeSliderProps = {
   value: number;
 };
 
-export function RangeSlider({
+export const RangeSlider = ({
   value,
   min,
   max,
@@ -32,7 +32,7 @@ export function RangeSlider({
   onChange,
   className,
   ...rest
-}: RangeSliderProps) {
+}: RangeSliderProps) => {
   return (
     <Slider
       className={className}
@@ -54,4 +54,4 @@ export function RangeSlider({
       {...rest}
     />
   );
-}
+};

@@ -27,7 +27,7 @@ import type { CustomNodesSettingsController } from "./hooks/use-custom-nodes-set
 /*  这与 ComfyUI 自身行为一致，也让包列表保持可扫读                  */
 /*  即使面对 146 个节点的 WanVideoWrapper 包。                       */
 /* ──────────────────────────────────────────────────────────────────────── */
-export function NodePreviewCard({
+export const NodePreviewCard = ({
   data,
   fallbackName,
   expanded,
@@ -37,7 +37,7 @@ export function NodePreviewCard({
   expanded: boolean;
   fallbackName: string;
   onToggle: () => void;
-}) {
+}) => {
   const color = colorFor(data?.category);
   const inputs = useMemo(() => data?.inputs ?? [], [data?.inputs]);
   const outputs = useMemo(() => data?.outputs ?? [], [data?.outputs]);
@@ -195,7 +195,7 @@ export function NodePreviewCard({
       )}
     </div>
   );
-}
+};
 
 /* ── 卡片之外的两件：单张卡的外壳与其窗口化列表（从 NodesTab 原样搬来） ── */
 

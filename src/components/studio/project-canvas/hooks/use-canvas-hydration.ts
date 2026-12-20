@@ -179,6 +179,7 @@ export function useCanvasHydration(deps: UseCanvasHydrationDeps): boolean {
         guard.commit(() => {
           setHydrating(false);
         });
+        // oxlint-disable-next-line no-console -- 客户端日志口：console 由 LogProvider 拦截进应用日志面板（规范 07 §7.6）
         console.error("[canvas] 画布水合失败", error);
         mountRef.current.toast.error(errorText(error, "画布加载失败，请刷新重试"));
       }

@@ -56,14 +56,8 @@ export const Sides: Story = {
   ),
 };
 
-/** 受控打开：`open` + `onOpenChange` 由外部状态驱动
- *  —— 这正是「没有 trigger」那条路的入口（下面那档的 `anchor` 就是它的一部分）。 */
-export const Controlled: Story = {
-  render: () => <ControlledDemo />,
-};
-
 /** 受控包装（`render` 不是组件，用 hook 要抽一个真组件）。 */
-function ControlledDemo() {
+const ControlledDemo = () => {
   const [open, setOpen] = React.useState(false);
   return (
     <Popover onOpenChange={setOpen} open={open}>
@@ -75,4 +69,10 @@ function ControlledDemo() {
       </PopoverContent>
     </Popover>
   );
-}
+};
+
+/** 受控打开：`open` + `onOpenChange` 由外部状态驱动
+ *  —— 这正是「没有 trigger」那条路的入口（下面那档的 `anchor` 就是它的一部分）。 */
+export const Controlled: Story = {
+  render: () => <ControlledDemo />,
+};

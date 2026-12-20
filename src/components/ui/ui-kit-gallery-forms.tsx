@@ -44,20 +44,20 @@ import { GalleryCell, GalleryGrid, GallerySection } from "~/components/ui/ui-kit
  */
 
 /** RangeSlider / NumberField 都是受控件，各包一层小壳持状态。 */
-function RangeSliderDemo() {
+const RangeSliderDemo = () => {
   const [value, setValue] = useState(64);
   return (
     <RangeSlider aria-label="范围滑杆演示" max={100} min={0} onChange={setValue} value={value} />
   );
-}
+};
 
-function NumberFieldDemo() {
+const NumberFieldDemo = () => {
   const [value, setValue] = useState(30);
   return <NumberField max={100} min={0} onChange={setValue} value={value} />;
-}
+};
 
 /** 下面四个也是受控件 / 带回调，各包一层小壳（ISSUE #4125 补全）。 */
-function StepperInputDemo() {
+const StepperInputDemo = () => {
   const [value, setValue] = useState("1");
   return (
     <StepperInput
@@ -69,9 +69,9 @@ function StepperInputDemo() {
       value={value}
     />
   );
-}
+};
 
-function SelectMenuDemo() {
+const SelectMenuDemo = () => {
   const [value, setValue] = useState("SDXL");
   return (
     <SelectMenu
@@ -81,9 +81,9 @@ function SelectMenuDemo() {
       value={value}
     />
   );
-}
+};
 
-function SegmentedDemo() {
+const SegmentedDemo = () => {
   const [ratio, setRatio] = useState("16:9");
   const [pixel, setPixel] = useState("1k");
   return (
@@ -113,9 +113,9 @@ function SegmentedDemo() {
       />
     </div>
   );
-}
+};
 
-export function FormsSection() {
+export const FormsSection = () => {
   return (
     <GallerySection
       id={CATEGORY_IDS.forms}
@@ -238,4 +238,4 @@ export function FormsSection() {
       </GalleryGrid>
     </GallerySection>
   );
-}
+};

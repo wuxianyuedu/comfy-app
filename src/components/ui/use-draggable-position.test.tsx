@@ -69,7 +69,7 @@ function pointerEventOf(value: unknown): React.PointerEvent<HTMLElement> {
 /** 被测组件：把 hook 的 controller 交出来，并把回调 ref 挂到真的元素上。`elementShown` 控制元素**什么时候挂上** ——
  * 真实调用处按「量到位置了没有」决定是否渲染，首轮往往是 `false`。controller 经 `onController` 向上交出
  *（`useState` 保持最新一份），避免「渲染期写 ref」这类触发 `react-hooks/refs` 的写法。 */
-function Harness({
+const Harness = ({
   onClick,
   elementShown,
   onController,
@@ -77,7 +77,7 @@ function Harness({
   elementShown: boolean;
   onClick?: () => void;
   onController: (c: DraggablePositionController<HTMLButtonElement>) => void;
-}) {
+}) => {
   const controller = useDraggablePosition<HTMLButtonElement>({
     storageKey: KEY,
     defaultOffset: DEFAULT,
@@ -102,7 +102,7 @@ function Harness({
       type="button"
     />
   );
-}
+};
 
 /** 渲染被测组件；`controller()` 始终拿到最新一份 controller。 */
 function setup(options: { elementShown?: boolean; onClick?: () => void } = {}): {

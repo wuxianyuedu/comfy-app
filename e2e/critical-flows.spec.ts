@@ -608,20 +608,20 @@ test.describe("应用页签与全屏视图 @critical", () => {
      * 滚到最后一行（经典翻车是「滚不到底」）；③ 切页耗时远低于一次性渲染。夹具堆满页（450 行量不出差异）。 */
     test("@critical 满页 2000 行只渲染视口内的几十行，且滚动条长度与内容一致", async ({ page }) => {
       await stubBackend(page);
-      const ROWS = 2000;
+      const LARGE_ROWS = 2000;
       /* 夹具的**时刻锚点必须在路由外取一次**：轮询会反复打这个路由，而真实服务端按 `offset` 只回
          新增内容，同一文件区间重读的行时刻不变，客户端按 `(时刻, 级别, 正文)` 去重后时间线稳定。
          每轮重算锚点会让 2000 行时刻整体平移、去重全部失效，时间线每 2s 净增 2000 条，「滚到底看
          最后一行」落到哪批全看轮询次数与时钟抖动 → 与虚拟化无关却随机器快慢乱红。固定后同语义。 */
-      const start = Date.now() - ROWS * 1000;
+      const start = Date.now() - LARGE_ROWS * 1000;
       await page.route("**/api/logs/current**", async (route: Route) => {
         const p = (n: number, l = 2) => String(n).padStart(l, "0");
         const fmt = (ms: number) => {
           const d = new Date(ms);
           return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${p(d.getMilliseconds(), 3)}`;
         };
-        const lines = Array.from({ length: ROWS }, (_, i) => {
-          const level = i >= ROWS - 3 ? "[ERROR]" : i >= ROWS - 9 ? "[WARN]" : "[INFO]";
+        const lines = Array.from({ length: LARGE_ROWS }, (_, i) => {
+          const level = i >= LARGE_ROWS - 3 ? "[ERROR]" : i >= LARGE_ROWS - 9 ? "[WARN]" : "[INFO]";
           return `[${fmt(start + i * 1000)}] ${level} [app] 事件 ${i}`;
         });
         await route.fulfill({
@@ -652,7 +652,7 @@ test.describe("应用页签与全屏视图 @critical", () => {
         .locator("[data-log-index]")
         .first()
         .evaluate((el) => el.parentElement!.parentElement!.style.height);
-      expect(spacerHeight).toBe(`${ROWS * LOG_ROW_SINGLE}px`);
+      expect(spacerHeight).toBe(`${LARGE_ROWS * LOG_ROW_SINGLE}px`);
 
       /* ③ 滚到底真的能到**本页最后一行**（经典翻车：窗口算错时停在中途，用户拉不到页尾）。
          判据钉**页内绝对序号** `data-log-index` 而非某行文案：面板开着时轮询仍在追加，第 1 页可能
@@ -664,7 +664,7 @@ test.describe("应用页签与全屏视图 @critical", () => {
       const logIndexAttr = "data-log-index";
       await expect
         .poll(async () => page.locator("[data-log-index]").last().getAttribute(logIndexAttr))
-        .toBe(String(ROWS - 1));
+        .toBe(String(LARGE_ROWS - 1));
 
       /* ④ 切页那一刻的耗时：满页 2000 行一次性渲染在真实 Chromium 里是几百
        * 毫秒量级（用户读到的就是「明显卡顿」）。虚拟化之后只剩几十行，

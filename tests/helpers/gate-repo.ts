@@ -193,11 +193,11 @@ export function copyGateDeps(
       const dest = path.resolve(curDir, spec);
       if (!source) {
         /* 重名的 .ts 不在索引里：给一句可读告警再跳过 —— 缺件可归因，不静默指错（ISSUE #4702）。 */
-        const base = path.basename(spec);
-        if (ambiguousTsBasenames.has(base) && !warned.has(base)) {
-          warned.add(base);
+        const baseName = path.basename(spec);
+        if (ambiguousTsBasenames.has(baseName) && !warned.has(baseName)) {
+          warned.add(baseName);
           const line =
-            `[gate-repo] 依赖说明符 "${spec}" 的 basename "${base}" 在 src/ 下重名，` +
+            `[gate-repo] 依赖说明符 "${spec}" 的 basename "${baseName}" 在 src/ 下重名，` +
             "已从自动补齐索引剔除 —— 沙箱不会自动带这份；请改用 GateRepoOptions.copy 显式指明真源";
           warnings.push(line);
           process.stderr.write(`${line}\n`);

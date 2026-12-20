@@ -12,14 +12,14 @@ import { Button } from "~/components/ui/button";
 import { isChunkLoadFailure } from "~/lib/shell/lazy-chunk-recovery";
 
 /** 分块加载失败时的降级 UI：说清「缺的是文件、不是你的数据」，给一个真能出去的动作。 */
-function ChunkReloadFallback({
+const ChunkReloadFallback = ({
   label,
   onReload,
 }: {
   /** 说明「哪一块没加载上」，调用点按语境给。 */
   label: string;
   onReload: () => void;
-}) {
+}) => {
   return (
     <div className="border-border bg-surface-2 text-ink-muted flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed px-6 py-10 text-center">
       <p className="text-ink text-sm font-medium">{label}</p>
@@ -32,7 +32,7 @@ function ChunkReloadFallback({
       </Button>
     </div>
   );
-}
+};
 
 /**
  * 给一个懒加载点接上「分块失败」的局部边界。

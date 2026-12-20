@@ -17,7 +17,7 @@ export function stageProgressPct(progress: ProductionProgress): number {
   return Math.round(((idx + 1) / PRODUCTION_STAGES.length) * 100);
 }
 
-export function CanvasProgressIndicator({ progress }: { progress: ProductionProgress }) {
+export const CanvasProgressIndicator = ({ progress }: { progress: ProductionProgress }) => {
   const pct = stageProgressPct(progress);
   const label = progress.rendered ? "生产进度 · 已合成" : "生产进度";
   return (
@@ -31,4 +31,4 @@ export function CanvasProgressIndicator({ progress }: { progress: ProductionProg
       </div>
     </div>
   );
-}
+};

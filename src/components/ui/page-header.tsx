@@ -46,7 +46,7 @@ export type PageHeaderProps = {
   titleSuffix?: ReactNode;
 };
 
-export function PageHeader({
+export const PageHeader = ({
   title,
   description,
   help,
@@ -56,7 +56,7 @@ export function PageHeader({
   extra,
   titleSuffix,
   className,
-}: PageHeaderProps) {
+}: PageHeaderProps) => {
   /* `description` 常驻优先：两者传同一个值时不该在屏上出现两遍（正文那条口径）。 */
   const hasDescription = Boolean(description);
   const helpText = hasDescription ? undefined : help;
@@ -107,4 +107,4 @@ export function PageHeader({
       ) : null}
     </header>
   );
-}
+};

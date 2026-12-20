@@ -13,7 +13,7 @@ import { Toggle } from "~/components/ui/toggle";
 
 import type { WorkflowBatchController } from "./hooks/use-workflow-batch";
 
-export function WorkflowBatchBar({
+export const WorkflowBatchBar = ({
   batch,
   currentIds,
   onExit,
@@ -23,7 +23,7 @@ export function WorkflowBatchBar({
   currentIds: ReadonlyArray<string>;
   onExit: () => void;
   tags: ReadonlyArray<string>;
-}) {
+}) => {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [tagOpen, setTagOpen] = useState(false);
   const [chosenTags, setChosenTags] = useState<ReadonlyArray<string>>([]);
@@ -207,20 +207,20 @@ export function WorkflowBatchBar({
       </Dialog>
     </>
   );
-}
+};
 
 /** 列表头的「批量选择 / 退出批量」开关（#5733）。只渲染按钮本身，
  *  摆放交给调用处（表头把落点徽标与它排成一行，#6560）。 */
-export function WorkflowBatchToggle({
+export const WorkflowBatchToggle = ({
   onToggle,
   selectionMode,
 }: {
   onToggle: () => void;
   selectionMode: boolean;
-}) {
+}) => {
   return (
     <Button className="shrink-0" onClick={onToggle} size="xs" type="button" variant="ghost">
       {selectionMode ? "退出批量选择" : "批量选择"}
     </Button>
   );
-}
+};

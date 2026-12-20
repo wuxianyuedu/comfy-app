@@ -25,14 +25,14 @@ function Boom({ error }: { error: Error }): React.ReactNode {
   throw error;
 }
 
-function Panel({ error }: { error: Error }) {
+const Panel = ({ error }: { error: Error }) => {
   const fallback = useLazyChunkFallback("剧本工具");
   return (
     <ErrorBoundary fallback={fallback}>
       <Boom error={error} />
     </ErrorBoundary>
   );
-}
+};
 
 /** 三条用例都真渲染一棵**在渲染期抛**的子树 ⇒ React 与 `ErrorBoundary.componentDidCatch`
  * 会各打一段 stderr。那是现场、不是缺陷，但它在 CI 日志里和真错误长得一样（ISSUE #6500）：

@@ -55,7 +55,7 @@ const STATUS_TONES = ["SUCCEEDED", "RUNNING", "QUEUED", "FAILED", "IDLE"] as con
 /** StatusDot 的语义档。 */
 const DOT_STATES = ["up", "busy", "probing", "down"] as const;
 
-export function ActionsSection() {
+export const ActionsSection = () => {
   return (
     <GallerySection
       id={CATEGORY_IDS.actions}
@@ -182,4 +182,4 @@ export function ActionsSection() {
       </div>
     </GallerySection>
   );
-}
+};

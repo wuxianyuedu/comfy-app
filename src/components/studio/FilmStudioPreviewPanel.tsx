@@ -19,11 +19,11 @@ export type FilmStudioPreviewPanelProps = {
   onExport?: () => void;
 };
 
-export function FilmStudioPreviewPanel({
+export const FilmStudioPreviewPanel = ({
   c,
   exportDisabled = false,
   onExport,
-}: FilmStudioPreviewPanelProps) {
+}: FilmStudioPreviewPanelProps) => {
   /* 知情交付（ISSUE #4609）：部分镜头失败的影片照样合成出片（DONE），预览区
    * 顶部露出缺失说明——缺了几镜、用了几镜，别让用户拿到缺段的片子还当它完整。 */
   const totalShotCount = c.film?.shots.length ?? 0;
@@ -98,4 +98,4 @@ export function FilmStudioPreviewPanel({
       )}
     </div>
   );
-}
+};

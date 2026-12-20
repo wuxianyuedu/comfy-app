@@ -30,7 +30,7 @@ type WorkshopAsideProps = {
 };
 
 /** 摘要卡的一行：模态名 + 当前选中模型（含模式），点击跳到对应阶段。 */
-function ModelSummaryRow({
+const ModelSummaryRow = ({
   catalog,
   label,
   onClick,
@@ -40,7 +40,7 @@ function ModelSummaryRow({
   label: string;
   onClick: () => void;
   selection: WorkshopModelSelection | undefined;
-}) {
+}) => {
   const value =
     selection === undefined || selection.model.trim() === ""
       ? "未选"
@@ -79,9 +79,9 @@ function ModelSummaryRow({
       </span>
     </Button>
   );
-}
+};
 
-export function WorkshopAside({
+export const WorkshopAside = ({
   missing,
   modelSelections,
   onGoToStage,
@@ -90,7 +90,7 @@ export function WorkshopAside({
   imageDoneCount,
   clipDoneCount,
   onGoScript,
-}: WorkshopAsideProps) {
+}: WorkshopAsideProps) => {
   const anyChannelConfigured =
     apiChannels?.image.configured === true || apiChannels?.video.configured === true;
   /* 摘要行的显示名解析：按模态各挂一个目录（React Query 对同一批读数去重）。 */
@@ -221,4 +221,4 @@ export function WorkshopAside({
       </div>
     </aside>
   );
-}
+};

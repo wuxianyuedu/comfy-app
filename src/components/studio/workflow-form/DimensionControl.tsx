@@ -46,75 +46,7 @@ import {
 } from "./DimensionControlParts";
 import type { DimensionGroup } from "../workflow-io";
 
-/** 入口：按工作流暴露的范式分发。
- *
- * 分发发生在调用任何 hook **之前**，好让两个子控件各自拥有
- * 自己的 hook 集合（React 不允许条件式 hook）。 */
-function DimensionControl({
-  group,
-  values,
-  set,
-  setMany,
-  disabled,
-  workflowId,
-  narrow,
-  onRequiredChange,
-  mode,
-  visibilityMode,
-  onVisibilityChange,
-}: {
-  disabled?: boolean;
-  group: DimensionGroup;
-  /** 多模式作者态：按该模式解析必填。 */
-  mode?: string | null;
-  /** 画布 / 库内的紧凑版式：控件按内容收窄（`w-fit`），不再占满整行。
-   * 与宽版表单的区别**只是宽度**：录入能力、下拉、落点锚点全部一致。 */
-  narrow?: boolean;
-  onRequiredChange?: (ioKey: string, required: boolean) => void;
-  onVisibilityChange?: (ioKey: string, visible: boolean) => void;
-  set: (ioKey: string, v: unknown) => void;
-  setMany: (patch: Record<string, unknown>) => void;
-  values: Record<string, unknown>;
-  /** IO 编辑态：按该模式解析可见性。 */
-  visibilityMode?: string | null;
-  workflowId?: string;
-}) {
-  if (group.width && group.height) {
-    return (
-      <DimensionSizeControl
-        disabled={disabled}
-        group={{ ...group, width: group.width, height: group.height }}
-        mode={mode}
-        narrow={narrow}
-        onRequiredChange={onRequiredChange}
-        onVisibilityChange={onVisibilityChange}
-        set={set}
-        setMany={setMany}
-        values={values}
-        visibilityMode={visibilityMode}
-        workflowId={workflowId}
-      />
-    );
-  }
-  if (group.aspect && group.megapixels) {
-    return (
-      <AspectMegapixelControl
-        disabled={disabled}
-        group={{ ...group, aspect: group.aspect, megapixels: group.megapixels }}
-        mode={mode}
-        narrow={narrow}
-        onRequiredChange={onRequiredChange}
-        onVisibilityChange={onVisibilityChange}
-        setMany={setMany}
-        values={values}
-        visibilityMode={visibilityMode}
-      />
-    );
-  }
-  return null;
-}
-
-function DimensionSizeControl({
+const DimensionSizeControl = ({
   group,
   values,
   set,
@@ -138,7 +70,7 @@ function DimensionSizeControl({
   values: Record<string, unknown>;
   visibilityMode?: string | null;
   workflowId?: string;
-}) {
+}) => {
   const w0 = Number(values[group.width.ioKey] ?? group.width.defaultValue ?? 1024);
   const h0 = Number(values[group.height.ioKey] ?? group.height.defaultValue ?? 1024);
 
@@ -322,8 +254,8 @@ function DimensionSizeControl({
       <div
         className={
           narrow === true
-            ? "border-primary/30 bg-primary/4 w-fit max-w-full rounded-lg border p-2"
-            : "border-primary/30 bg-primary/4 rounded-lg border p-2.5"
+            ? "border-border bg-surface-2 w-fit max-w-full rounded-lg border p-2"
+            : "border-border bg-surface-2 rounded-lg border p-2.5"
         }
       >
         <div className="flex items-center gap-2">
@@ -399,6 +331,74 @@ function DimensionSizeControl({
       )}
     </div>
   );
-}
+};
+
+/** 入口：按工作流暴露的范式分发。
+ *
+ * 分发发生在调用任何 hook **之前**，好让两个子控件各自拥有
+ * 自己的 hook 集合（React 不允许条件式 hook）。 */
+const DimensionControl = ({
+  group,
+  values,
+  set,
+  setMany,
+  disabled,
+  workflowId,
+  narrow,
+  onRequiredChange,
+  mode,
+  visibilityMode,
+  onVisibilityChange,
+}: {
+  disabled?: boolean;
+  group: DimensionGroup;
+  /** 多模式作者态：按该模式解析必填。 */
+  mode?: string | null;
+  /** 画布 / 库内的紧凑版式：控件按内容收窄（`w-fit`），不再占满整行。
+   * 与宽版表单的区别**只是宽度**：录入能力、下拉、落点锚点全部一致。 */
+  narrow?: boolean;
+  onRequiredChange?: (ioKey: string, required: boolean) => void;
+  onVisibilityChange?: (ioKey: string, visible: boolean) => void;
+  set: (ioKey: string, v: unknown) => void;
+  setMany: (patch: Record<string, unknown>) => void;
+  values: Record<string, unknown>;
+  /** IO 编辑态：按该模式解析可见性。 */
+  visibilityMode?: string | null;
+  workflowId?: string;
+}) => {
+  if (group.width && group.height) {
+    return (
+      <DimensionSizeControl
+        disabled={disabled}
+        group={{ ...group, width: group.width, height: group.height }}
+        mode={mode}
+        narrow={narrow}
+        onRequiredChange={onRequiredChange}
+        onVisibilityChange={onVisibilityChange}
+        set={set}
+        setMany={setMany}
+        values={values}
+        visibilityMode={visibilityMode}
+        workflowId={workflowId}
+      />
+    );
+  }
+  if (group.aspect && group.megapixels) {
+    return (
+      <AspectMegapixelControl
+        disabled={disabled}
+        group={{ ...group, aspect: group.aspect, megapixels: group.megapixels }}
+        mode={mode}
+        narrow={narrow}
+        onRequiredChange={onRequiredChange}
+        onVisibilityChange={onVisibilityChange}
+        setMany={setMany}
+        values={values}
+        visibilityMode={visibilityMode}
+      />
+    );
+  }
+  return null;
+};
 
 export { DimensionControl };

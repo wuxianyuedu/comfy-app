@@ -29,7 +29,7 @@ function dialogSlot(): HTMLElement | null {
 }
 
 /** 复刻调用处的受控用法：父层持开关，关闭后弹窗由父层卸载。 */
-function Harness() {
+const Harness = () => {
   const [open, setOpen] = useState(true);
   if (!open) {
     return null;
@@ -42,7 +42,7 @@ function Harness() {
       }}
     />
   );
-}
+};
 
 describe("查看源文件弹窗", () => {
   it("只渲染一个关闭控件，且基元内置那枚已关掉", () => {

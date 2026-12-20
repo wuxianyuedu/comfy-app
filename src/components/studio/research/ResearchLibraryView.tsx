@@ -70,13 +70,13 @@ export type ResearchLibraryViewConfig<P extends ResearchPreset> = ResearchLibrar
   view: WorkspaceView;
 };
 
-export function ResearchLibraryView<P extends ResearchPreset>({
+export const ResearchLibraryView = <P extends ResearchPreset>({
   config,
   controller: c,
 }: {
   config: ResearchLibraryViewConfig<P>;
   controller: ResearchLibraryController<P>;
-}) {
+}) => {
   const [libraryTarget, setLibraryTarget] = useState<ResearchLibraryTarget>(null);
   const addToLibrary = (result: Parameters<typeof buildResearchLibraryTarget>[0]) => {
     setLibraryTarget(buildResearchLibraryTarget(result, config.category));
@@ -300,4 +300,4 @@ export function ResearchLibraryView<P extends ResearchPreset>({
       />
     </DocumentFrame>
   );
-}
+};

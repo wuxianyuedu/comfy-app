@@ -37,6 +37,37 @@ import {
 /** 成片镜头来源：统一项目的镜头（工坊产出），或自由文本剧本自动分镜。 */
 export type FilmShotSource = "project" | "script";
 
+type WorkflowOption = { id: string; name: string };
+type SkillOption = { name: string; slug: string };
+
+function pickWorkflows(rows: Array<unknown>, category: "video" | "image"): Array<WorkflowOption> {
+  const picked: Array<WorkflowOption> = [];
+  for (const raw of rows) {
+    if (!isRecord(raw)) {
+      continue;
+    }
+    const wf = raw;
+    if (typeof wf.id === "string" && typeof wf.name === "string" && wf.typeCategory === category) {
+      picked.push({ id: wf.id, name: wf.name });
+    }
+  }
+  return picked;
+}
+
+function toSkillList(rows: Array<unknown>): Array<SkillOption> {
+  const skills: Array<SkillOption> = [];
+  for (const raw of rows) {
+    if (!isRecord(raw)) {
+      continue;
+    }
+    const { name, slug } = raw;
+    if (typeof slug === "string" && typeof name === "string") {
+      skills.push({ slug, name });
+    }
+  }
+  return skills;
+}
+
 export type FilmStudioController = {
   /** 当前活跃统一项目 id（无则 null）。 */
   activeProjectId: string | null;
@@ -190,55 +221,34 @@ export function useFilmStudio(): FilmStudioController {
     /* 这一轮的作废守卫（规范 16 §16.2.4.34）：卸载时旧轮次的元信息结论
      * 一律不落地。 */
     const guard = beginStaleRun();
+    const loadMeta = async () => {
+      try {
+        const [sData, fData, wData] = await Promise.all([
+          vanillaApi.skill.list.query(),
+          vanillaApi.film.list.query(),
+          vanillaApi.workflow.list.query({}),
+        ]);
+        /* 工作流库列表：按内容类别分栏，逐镜生成只能选视频工作流、
+         * 合成首帧只能选图类工作流（内置模板已移除）。 */
+        const rawWorkflows: unknown = wData;
+        const wfRows: Array<unknown> = Array.isArray(rawWorkflows) ? rawWorkflows : [];
+        // skill.list 返回 `{...record, tags}` 行（router 的 spread 丢了索引签名），
+        // 故按 record 视图读 slug/name；畸形负载直接跳过。
+        const rawList: unknown = sData.skills;
+        const list: Array<unknown> = Array.isArray(rawList) ? rawList : [];
+        guard.commit(() => {
+          setVideoWorkflows(pickWorkflows(wfRows, "video"));
+          setImageWorkflows(pickWorkflows(wfRows, "image"));
+          setSkills(toSkillList(list));
+          setFfmpegAvailable(!!fData.ffmpegAvailable);
+          setRecent(fData.films);
+        });
+      } catch {
+        /* 元信息拉取失败不影响成片生成，静默忽略 */
+      }
+    };
     const t = setTimeout(() => {
-      void (async () => {
-        try {
-          const [sData, fData, wData] = await Promise.all([
-            vanillaApi.skill.list.query(),
-            vanillaApi.film.list.query(),
-            vanillaApi.workflow.list.query({}),
-          ]);
-          /* 工作流库列表：按内容类别分栏，逐镜生成只能选视频工作流、
-           * 合成首帧只能选图类工作流（内置模板已移除）。 */
-          const rawWorkflows: unknown = wData;
-          const wfRows: Array<unknown> = Array.isArray(rawWorkflows) ? rawWorkflows : [];
-          const pick = (category: "video" | "image") =>
-            wfRows.flatMap((raw) => {
-              if (!isRecord(raw)) {
-                return [];
-              }
-              const wf = raw;
-              if (typeof wf.id !== "string" || typeof wf.name !== "string") {
-                return [];
-              }
-              return wf.typeCategory === category ? [{ id: wf.id, name: wf.name }] : [];
-            });
-          // skill.list 返回 `{...record, tags}` 行（router 的 spread 丢了索引签名），
-          // 故按 record 视图读 slug/name；畸形负载直接跳过。
-          const rawList: unknown = sData.skills;
-          const list: Array<unknown> = Array.isArray(rawList) ? rawList : [];
-          guard.commit(() => {
-            setVideoWorkflows(pick("video"));
-            setImageWorkflows(pick("image"));
-            setSkills(
-              list.flatMap((raw) => {
-                if (!isRecord(raw)) {
-                  return [];
-                }
-                const { name, slug } = raw;
-                if (typeof slug !== "string" || typeof name !== "string") {
-                  return [];
-                }
-                return [{ slug, name }];
-              }),
-            );
-            setFfmpegAvailable(!!fData.ffmpegAvailable);
-            setRecent(fData.films);
-          });
-        } catch {
-          /* 元信息拉取失败不影响成片生成，静默忽略 */
-        }
-      })();
+      void loadMeta();
     }, 0);
     return () => {
       guard.dispose();

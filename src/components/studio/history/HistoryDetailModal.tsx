@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 import { useMemo } from "react";
 import { Folder, X } from "lucide-react";
 
@@ -60,13 +61,13 @@ type HistoryDetailModalProps = {
 /** 提示词这类长文案在参数表里的展示格（ISSUE #4665）：定高 + 纵向滚动，
  *  超出部分滚动查看；完整文案始终在 DOM 里（可选中 / 可复制 / 读屏可读）。
  *  定高让「提示词」这一行不再把弹窗内容无限拉长。 */
-function PromptValueCell({ text }: { text: string }) {
+const PromptValueCell = ({ text }: { text: string }) => {
   return (
     <span className="text-ink-bright block h-24 overflow-y-auto break-words whitespace-pre-wrap">
       {text}
     </span>
   );
-}
+};
 
 /** 图片参数值（ISSUE #4910）：小缩略图 + 文件名，替代纯文本文件名。
  *  缩略图经 mediaPreviewUrl 走 /api/images 代理回读（type=input，与上传回显
@@ -74,7 +75,7 @@ function PromptValueCell({ text }: { text: string }) {
  *  点缩略图可开大图（ViewableImage 自带查看器）。注意 ViewableImage 的触发
  *  按钮自带 `h-full w-full`，必须给它一个定尺寸盒子，否则会把整行撑满、
  *  文件名被挤成 0 宽。 */
-function ParamImageValue({ name }: { name: string }) {
+const ParamImageValue = ({ name }: { name: string }) => {
   return (
     <span className="flex min-w-0 items-center gap-2.5">
       <span className="border-border-subtle size-14 shrink-0 overflow-hidden rounded-md border">
@@ -88,8 +89,7 @@ function ParamImageValue({ name }: { name: string }) {
       <span className="min-w-0 flex-1 break-words">{name}</span>
     </span>
   );
-}
-
+};
 /**
  * 历史任务详情弹窗 —— 纯展示层（规范 17 §17.2 第③层）：图片网格 + 工坊参数（工坊发起时）+ 工作流参数 + 打开目录/下载工作流。
  * 不再有独立提示词块与「生成参数」卡：它们与参数表重复（同一提示词出现两次），且只看硬编码键名，
@@ -102,7 +102,7 @@ function ParamImageValue({ name }: { name: string }) {
  * 详情头部：标题 / 状态 / 模式模型 / 生成耗时 + 目录与工作流动作。
  * 从 `HistoryDetailModal` 抽出，避免主组件函数超过 400 行硬闸（规范 §12.13）。
  */
-function DetailHeader({
+const DetailHeader = ({
   actions,
   current,
   firstImage,
@@ -114,7 +114,7 @@ function DetailHeader({
   firstImage: TaskDetail["images"][number] | undefined;
   onClose: () => void;
   sourceLabel: string;
-}) {
+}) => {
   return (
     <div className="border-border-subtle relative flex items-center justify-between gap-3 border-b px-6 pt-4 pb-3.5">
       {/* 左侧两行（ISSUE #4855）：标题 + 状态一行，「模式 + 模型名」一行 ——
@@ -211,8 +211,8 @@ function DetailHeader({
       </div>
     </div>
   );
-}
-export function HistoryDetailModal({
+};
+export const HistoryDetailModal = ({
   detailId,
   detail,
   detailError = null,
@@ -222,7 +222,7 @@ export function HistoryDetailModal({
   modeContracts,
   onClose,
   onRetryDetail,
-}: HistoryDetailModalProps) {
+}: HistoryDetailModalProps) => {
   const actions = useHistoryDetailActions({
     openFolder: revealTaskFolder,
     fetchWorkflow: fetchTaskWorkflow,
@@ -530,4 +530,4 @@ export function HistoryDetailModal({
       </DialogContent>
     </Dialog>
   );
-}
+};

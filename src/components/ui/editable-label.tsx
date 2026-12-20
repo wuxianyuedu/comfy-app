@@ -7,7 +7,7 @@ import { Button } from "~/components/ui/button";
 import { enterCommit } from "~/components/ui/use-enter-commit";
 import { Hint } from "~/components/ui/hint";
 
-export function EditableLabel({
+export const EditableLabel = ({
   label,
   title,
   onChange,
@@ -15,7 +15,7 @@ export function EditableLabel({
   label: string;
   onChange?: (next: string) => void;
   title?: string;
-}) {
+}) => {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(label);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -131,4 +131,4 @@ export function EditableLabel({
       </Hint>
     </span>
   );
-}
+};

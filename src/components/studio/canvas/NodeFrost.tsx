@@ -49,7 +49,7 @@ export const PSEUDO_FROST_BLOBS: Array<{
 /* 构建每个模式对应的颜色表，供 `PSEUDO_FROST_BLOBS.alphaKey` 使用。
  * 禁用态偏灰、绕过态偏粉紫；冷 / 暖 / 阴影三个通道保持不变，
  * 因此无论哪种模式，面板读起来都是一块连贯的玻璃面。 */
-export function PseudoFrostLayer({ modeColor }: { modeColor: string | null }) {
+export const PseudoFrostLayer = ({ modeColor }: { modeColor: string | null }) => {
   if (modeColor === null || modeColor === "") {
     return null;
   }
@@ -88,7 +88,7 @@ export function PseudoFrostLayer({ modeColor }: { modeColor: string | null }) {
       />
     </div>
   );
-}
+};
 
 /* NodeFrost —— 旁路 / 停用节点的模式着色层。
  *
@@ -98,7 +98,7 @@ export function PseudoFrostLayer({ modeColor }: { modeColor: string | null }) {
  * 同一节点悬停前后色值不同）。现在卡片本体已铺**不透明**的角色底色
  * （`palette.nodeBgOpaque`，见 WorkflowNode），本层只负责把模式色叠上去，
  * 颜色与层叠序彻底解耦：悬停、选中、邻点遮挡都不再改变它的色值。 */
-export function NodeFrost({ color, nodeMode }: { color: string | null; nodeMode: number }) {
+export const NodeFrost = ({ color, nodeMode }: { color: string | null; nodeMode: number }) => {
   if (color === null || color === "" || nodeMode === 0) {
     return null;
   }
@@ -114,14 +114,14 @@ export function NodeFrost({ color, nodeMode }: { color: string | null; nodeMode:
       />
     </div>
   );
-}
+};
 
 /* FrostLayer —— <NodeFrost> 的接线层。旧版在这里订阅画布缩放
  * （backdrop-filter 的补偿参数）；着色层不再透采画布后没有可补偿的量，
  * 订阅随之撤除 —— 缩放不再触发磨砂节点重渲染。 */
-export function FrostLayer({ color, nodeMode }: { color: string | null; nodeMode: number }) {
+export const FrostLayer = ({ color, nodeMode }: { color: string | null; nodeMode: number }) => {
   return <NodeFrost color={color} nodeMode={nodeMode} />;
-}
+};
 
 /* StringTextarea —— 长 STRING 控件的多行只读文本框：用原生可滚动 textarea 取代旧的 <div>
  *（Tailwind 空白/溢出类在该子树编译不可靠），换行与滚动不依赖 class。

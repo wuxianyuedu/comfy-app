@@ -24,7 +24,7 @@ import { OnboardingWizard } from "~/components/studio/onboarding/OnboardingWizar
 
 /* ── 工作区页面 —— Updream 风全屏编辑器 ── */
 
-export default function WorkspacePage() {
+const WorkspacePage = () => {
   // ── Layout state ──
   /* 页签状态、恢复/落盘、打开/选中/关闭都在 `useWorkspaceTabs`（§12.13：组件已经
      在函数长度阈值附近，按职责拆而不是在里面加注释分段）。 */
@@ -358,4 +358,5 @@ export default function WorkspacePage() {
       </>
     </ShellTabs>
   );
-}
+};
+export default WorkspacePage;

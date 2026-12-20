@@ -22,10 +22,10 @@ vi.mock("~/lib/markdown", () => ({
 import { ScriptMarkdownEditor } from "./ScriptMarkdownEditor";
 
 /** 受控宿主：真实用法里 value 由父组件持有（onChange 回写 state）。 */
-function Harness({ initial }: { initial: string }) {
+const Harness = ({ initial }: { initial: string }) => {
   const [value, setValue] = React.useState(initial);
   return <ScriptMarkdownEditor onChange={setValue} value={value} />;
-}
+};
 
 /** 三行非空行；`trim().length = 15`（trim 只去首尾，中间的换行计入字符数）。 */
 const INITIAL = "# 标题\n\n正文行1\n正文行2";

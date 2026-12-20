@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 // 启动编排器 —— **全平台唯一实现**（`pnpm dev` / 双击链路 / `pnpm tauri dev`
 // 都走这里，见 docs/standards/launch-and-build.md §3）。
 //
@@ -23,7 +24,6 @@
 //
 // 环境变量开关（与 .ps1 版同名同义）：SKIP_CLEAN / FORCE_CLEAN / NO_OPEN /
 // COMFYAPP_FOREGROUND / COMFYAPP_PREBUILT_SHELL。
-
 import fs from "node:fs";
 import path from "node:path";
 

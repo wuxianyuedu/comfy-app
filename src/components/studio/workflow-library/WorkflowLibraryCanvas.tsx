@@ -37,6 +37,7 @@ import {
 } from "./hooks/use-library-wire-flow";
 import { useRefitOnFirstRealSize } from "./hooks/use-refit-on-first-size";
 import {
+  findNodeById,
   libraryBackdropSize,
   libraryEdgeOwner,
   LIB_NODE_HOST,
@@ -179,15 +180,7 @@ function useHandleInventoryRefresh(inventory: string, hideSideColumns: boolean) 
   }, [inventory, hideSideColumns, updateNodeInternals]);
 }
 
-export function WorkflowLibraryCanvas(props: WorkflowLibraryCanvasProps) {
-  return (
-    <ReactFlowProvider>
-      <WorkflowLibraryCanvasInner {...props} />
-    </ReactFlowProvider>
-  );
-}
-
-function WorkflowLibraryCanvasInner({
+const WorkflowLibraryCanvasInner = ({
   io,
   paramCards,
   outputCards,
@@ -208,7 +201,7 @@ function WorkflowLibraryCanvasInner({
   host,
   sizeFromReference = false,
   onSizeFromReferenceChange,
-}: WorkflowLibraryCanvasProps) {
+}: WorkflowLibraryCanvasProps) => {
   /* 画布容器：量它才知道「铺满」要铺到哪儿（ISSUE #596）。 */
   const containerRef = useRef<HTMLDivElement>(null);
   /* 「画布容器多大」交给唯一出口量（规范 16 §16.2.4.41）：`boxRef` 是它给的
@@ -374,7 +367,7 @@ function WorkflowLibraryCanvasInner({
     lastBackdropKey.current = backdropKey;
     rf.setNodes((current) =>
       current.map((node) => {
-        const sized = flow.defaultNodes.find((item) => item.id === node.id);
+        const sized = findNodeById(flow.defaultNodes, node.id);
         if (!sized || node.width === sized.width) {
           return node;
         }
@@ -524,4 +517,11 @@ function WorkflowLibraryCanvasInner({
       )}
     </div>
   );
-}
+};
+export const WorkflowLibraryCanvas = (props: WorkflowLibraryCanvasProps) => {
+  return (
+    <ReactFlowProvider>
+      <WorkflowLibraryCanvasInner {...props} />
+    </ReactFlowProvider>
+  );
+};

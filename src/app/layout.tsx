@@ -37,7 +37,7 @@ const geist = Geist({
   variable: "--font-geist-sans",
 });
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+const RootLayout = ({ children }: Readonly<{ children: React.ReactNode }>) => {
   return (
     /* suppressHydrationWarning：主题 class 由 next-themes 内联脚本在首帧前
      * 依据 localStorage 写入，需跳过 SSR 与客户端对 <html> 属性的水合告警。 */
@@ -91,4 +91,5 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </body>
     </html>
   );
-}
+};
+export default RootLayout;

@@ -240,6 +240,8 @@ export const RUNTIME_SCRIPTS = [
   // 都在 dev-launcher.mjs 的顶层静态 import 里（见规范 §9.1 / §9.2）。
   "devtools/env-preflight.mjs",
   "db/db-schema-state.mjs",
+  // 拆件带出的 schema 提示文案分片：db-schema-state.mjs 顶层静态 import 它。
+  "db/db-schema-state-parts.mjs",
   "db/db-push-core.mjs",
   // 备份 / 恢复的唯一实现（D6，ISSUE #1611）：`dev-launcher.mjs` 顶层静态
   // import 它的 `applyPendingRestoreAtBoot`（换文件必须排在起 Next 之前）——
@@ -247,6 +249,8 @@ export const RUNTIME_SCRIPTS = [
   // `db-backup.mjs`（`pnpm db:backup` 的手动档）**不在**这里：它是给人敲的
   // 命令，桌包里没有它也不影响任何运行时路径。
   "db/db-backup-core.mjs",
+  // 拆件带出的恢复提示文案分片：db-backup-core.mjs 顶层静态 import 它。
+  "db/db-backup-core-parts.mjs",
   // 本机应用数据备份 / 恢复的实现（ISSUE #3732，PR #3758 引入）：`db-backup-core.mjs`
   // 顶层静态 import 它的 `restoreAppDataBackup` —— 缺这份同样是整个编排器加载即
   // ENOENT，而表现只是「双击没反应」。⚠️ 它当初**漏登记**过：#3732 那批把内部分件
@@ -298,6 +302,8 @@ export const RUNTIME_SCRIPTS = [
   // 「一次运行一包」的日志锚点（ISSUE #1326）：runId / run.json / current/ 归档 /
   // 保留 / 诊断包。dev-launcher.mjs 顶层静态 import 它 —— 缺这份就是编排器起不来。
   "launcher-core/run.mjs",
+  // 拆件带出的运行日志目录遍历分片：launcher-core/run.mjs 顶层静态 import 它。
+  "launcher-core/run-parts.mjs",
   "launcher-core/worktree.mjs",
   "launcher-core/orchestrator.mjs",
   "launcher-core/corepack.mjs",

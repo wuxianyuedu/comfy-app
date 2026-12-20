@@ -121,7 +121,7 @@ function tokenInlineStyle(tok: ShikiToken): CSSProperties {
 
 /** 纯文本行号渲染：首帧（高亮未就绪）/ 超大文件 / 高亮失败时的兜底，
  *  保证任何时刻弹窗都有行号。 */
-function PlainCodeBlock({ code }: { code: string }) {
+const PlainCodeBlock = ({ code }: { code: string }) => {
   const lines = code.split("\n");
   return (
     <div className="cb-code-block">
@@ -133,9 +133,9 @@ function PlainCodeBlock({ code }: { code: string }) {
       ))}
     </div>
   );
-}
+};
 
-export function CodeBlock({ code, language }: { code: string; language: string }) {
+export const CodeBlock = ({ code, language }: { code: string; language: string }) => {
   const [tokens, setTokens] = useState<Array<Array<ShikiToken>> | null>(null);
   const [error, setError] = useState<string | null>(null);
   /* 语法高亮主题必须跟应用主题走：只在 `one-dark-pro` 上高亮时，Light 下
@@ -257,4 +257,4 @@ export function CodeBlock({ code, language }: { code: string; language: string }
       ))}
     </div>
   );
-}
+};

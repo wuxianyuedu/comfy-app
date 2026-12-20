@@ -57,10 +57,10 @@ describe("DisplayDensityToggle", () => {
     const grid = screen.getByRole("radio", { name: "网格视图" });
     /* 选中档自带与常态同值的 hover —— 悬停是瞬时的、选中是持久的，
      * 持久状态不该被瞬时状态改写。 */
-    expect(grid.className).toContain("aria-checked:hover:bg-selection-tone");
+    expect(grid.className).toContain("aria-checked:hover:bg-ink/10");
     expect(grid.className).toContain("aria-checked:hover:text-ink");
     /* 选中态四层俱在（底色 / 字色 / 描边 / 字重），任意一层失效仍读得出。 */
-    expect(grid.className).toContain("aria-checked:bg-selection-tone");
+    expect(grid.className).toContain("aria-checked:bg-ink/10");
     expect(grid.className).toContain("aria-checked:text-ink");
     expect(grid.className).toContain("aria-checked:border-selection-edge");
     expect(grid.className).toContain("aria-checked:font-semibold");

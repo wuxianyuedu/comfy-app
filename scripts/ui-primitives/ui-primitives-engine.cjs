@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // @ts-nocheck -- UI 基元复用判据的**文本引擎**（被 check-ui-primitives.cjs require，自己不判成败）
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * 文本引擎：从源码里「剥注释」「按平衡扫描读 JSX 开标签」「把属性段解析成属性」。
  *

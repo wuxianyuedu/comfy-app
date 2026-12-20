@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * screen-render.mjs — 逐界面设计审计的**渲染态层**（`pnpm design:audit:render`，ISSUE #6134）。
  *
@@ -848,7 +849,6 @@ export async function main(io = {}) {
       );
     }
   }
-
   const reportPath = path.resolve(root, reportFileName());
   fs.mkdirSync(path.dirname(reportPath), { recursive: true });
   const payload = JSON.stringify(
@@ -885,7 +885,6 @@ export async function main(io = {}) {
   }
   return 0;
 }
-
 const isEntry =
   process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename);
 if (isEntry) {

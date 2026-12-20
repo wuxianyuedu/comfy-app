@@ -57,7 +57,7 @@ import { GalleryCell, GalleryGrid, GallerySection } from "~/components/ui/ui-kit
 /** 演示图：静态 SVG 放 `public/`（内容色不属于表面 token 的量程，同 Storybook 的 sample 图）。 */
 const SAMPLE_IMAGE = "/ui-kit-sample.svg";
 
-export function DataSection() {
+export const DataSection = () => {
   return (
     <GallerySection
       id={CATEGORY_IDS.data}
@@ -204,4 +204,4 @@ export function DataSection() {
       </GalleryGrid>
     </GallerySection>
   );
-}
+};

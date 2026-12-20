@@ -10,7 +10,7 @@ import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react";
 
 const Select = SelectPrimitive.Root;
 
-function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
+const SelectGroup = ({ className, ...props }: SelectPrimitive.Group.Props) => {
   return (
     <SelectPrimitive.Group
       className={cn("scroll-my-1 p-1", className)}
@@ -18,9 +18,9 @@ function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
       {...props}
     />
   );
-}
+};
 
-function SelectValue({ className, ...props }: SelectPrimitive.Value.Props) {
+const SelectValue = ({ className, ...props }: SelectPrimitive.Value.Props) => {
   return (
     <SelectPrimitive.Value
       className={cn("flex flex-1 text-left", className)}
@@ -28,16 +28,16 @@ function SelectValue({ className, ...props }: SelectPrimitive.Value.Props) {
       {...props}
     />
   );
-}
+};
 
-function SelectTrigger({
+const SelectTrigger = ({
   className,
   size = "default",
   children,
   ...props
 }: SelectPrimitive.Trigger.Props & {
   size?: "sm" | "default";
-}) {
+}) => {
   return (
     <SelectPrimitive.Trigger
       className={cn(
@@ -54,9 +54,45 @@ function SelectTrigger({
       />
     </SelectPrimitive.Trigger>
   );
-}
+};
 
-function SelectContent({
+const SelectScrollUpButton = ({
+  className,
+  ...props
+}: React.ComponentProps<typeof SelectPrimitive.ScrollUpArrow>) => {
+  return (
+    <SelectPrimitive.ScrollUpArrow
+      className={cn(
+        "bg-popover top-0 z-10 flex w-full cursor-default items-center justify-center py-1 [&_svg:not([class*='size-'])]:size-4",
+        className,
+      )}
+      data-slot="select-scroll-up-button"
+      {...props}
+    >
+      <ChevronUpIcon />
+    </SelectPrimitive.ScrollUpArrow>
+  );
+};
+
+const SelectScrollDownButton = ({
+  className,
+  ...props
+}: React.ComponentProps<typeof SelectPrimitive.ScrollDownArrow>) => {
+  return (
+    <SelectPrimitive.ScrollDownArrow
+      className={cn(
+        "bg-popover bottom-0 z-10 flex w-full cursor-default items-center justify-center py-1 [&_svg:not([class*='size-'])]:size-4",
+        className,
+      )}
+      data-slot="select-scroll-down-button"
+      {...props}
+    >
+      <ChevronDownIcon />
+    </SelectPrimitive.ScrollDownArrow>
+  );
+};
+
+const SelectContent = ({
   className,
   children,
   side = "bottom",
@@ -80,7 +116,7 @@ function SelectContent({
        层级只在 positioner 建立的 stacking context 内部生效，改它不解决被外层
        遮罩压住的问题（清单见 §16.2.5 与 ISSUE #262）。 */
     positionerClassName?: string;
-  }) {
+  }) => {
   /* 浮层可用区域：视口减去应用级标题行（壳态）—— 见 `useOverlayBoundary`。 */
   const boundary = useOverlayBoundary();
   return (
@@ -117,9 +153,9 @@ function SelectContent({
       </SelectPrimitive.Positioner>
     </SelectPrimitive.Portal>
   );
-}
+};
 
-function SelectLabel({ className, ...props }: SelectPrimitive.GroupLabel.Props) {
+const SelectLabel = ({ className, ...props }: SelectPrimitive.GroupLabel.Props) => {
   return (
     <SelectPrimitive.GroupLabel
       className={cn("text-ink-muted px-1.5 py-1 text-xs", className)}
@@ -127,9 +163,9 @@ function SelectLabel({ className, ...props }: SelectPrimitive.GroupLabel.Props) 
       {...props}
     />
   );
-}
+};
 
-function SelectItem({ className, children, ...props }: SelectPrimitive.Item.Props) {
+const SelectItem = ({ className, children, ...props }: SelectPrimitive.Item.Props) => {
   return (
     <SelectPrimitive.Item
       className={cn(
@@ -154,9 +190,9 @@ function SelectItem({ className, children, ...props }: SelectPrimitive.Item.Prop
       </SelectPrimitive.ItemIndicator>
     </SelectPrimitive.Item>
   );
-}
+};
 
-function SelectSeparator({ className, ...props }: SelectPrimitive.Separator.Props) {
+const SelectSeparator = ({ className, ...props }: SelectPrimitive.Separator.Props) => {
   return (
     <SelectPrimitive.Separator
       className={cn("bg-border pointer-events-none -mx-1 my-1 h-px", className)}
@@ -164,43 +200,7 @@ function SelectSeparator({ className, ...props }: SelectPrimitive.Separator.Prop
       {...props}
     />
   );
-}
-
-function SelectScrollUpButton({
-  className,
-  ...props
-}: React.ComponentProps<typeof SelectPrimitive.ScrollUpArrow>) {
-  return (
-    <SelectPrimitive.ScrollUpArrow
-      className={cn(
-        "bg-popover top-0 z-10 flex w-full cursor-default items-center justify-center py-1 [&_svg:not([class*='size-'])]:size-4",
-        className,
-      )}
-      data-slot="select-scroll-up-button"
-      {...props}
-    >
-      <ChevronUpIcon />
-    </SelectPrimitive.ScrollUpArrow>
-  );
-}
-
-function SelectScrollDownButton({
-  className,
-  ...props
-}: React.ComponentProps<typeof SelectPrimitive.ScrollDownArrow>) {
-  return (
-    <SelectPrimitive.ScrollDownArrow
-      className={cn(
-        "bg-popover bottom-0 z-10 flex w-full cursor-default items-center justify-center py-1 [&_svg:not([class*='size-'])]:size-4",
-        className,
-      )}
-      data-slot="select-scroll-down-button"
-      {...props}
-    >
-      <ChevronDownIcon />
-    </SelectPrimitive.ScrollDownArrow>
-  );
-}
+};
 
 export {
   Select,

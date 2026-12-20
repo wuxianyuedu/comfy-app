@@ -31,6 +31,7 @@ import {
   type ReferenceChainCatalog,
 } from "./reference-loader-catalog";
 import type { AugmentedGraph, LoaderOverride } from "./reference-loader-augment";
+import { applySubComboInputs, carriesMask } from "./reference-loader-chain-parts";
 
 /** 装载计划：`${nodeId}::${入口名}` → 该端点用的装载预设。 */
 export type ReferenceLoaderPlan = Record<string, ReferenceLoaderPreset>;
@@ -43,17 +44,6 @@ export function referenceLoaderEndpointKey(nodeId: string, inputName: string): s
 /** 目标类型是纯 MASK（链的出口要挑 MASK 槽；其余一律取第一个输出口）。 */
 function isMaskType(type: unknown): boolean {
   return typeof type === "string" && type.toUpperCase().includes("MASK");
-}
-
-/** 出口能否当 MASK 用：纯 MASK，或 V3 MATCHTYPE（#4404：MATCHTYPE 跟随链入图
- *  类型 —— 装载链给 MASK 目标喂的是 LoadImage 的 MASK 口，链入即 MASK，
- *  出口也就出 MASK；不用再按输出表逐类猜）。 */
-function carriesMask(type: unknown): boolean {
-  if (typeof type !== "string") {
-    return false;
-  }
-  const upper = type.toUpperCase();
-  return upper.includes("MASK") || upper.includes("MATCHTYPE");
 }
 
 function asArray(value: unknown): Array<Record<string, unknown>> {
@@ -357,21 +347,6 @@ export function applyReferenceLoaderChainsRaw(
   }
   return { graph: root, overrides: nextOverrides, added };
 }
-/** 把动态 COMBO 的子输入按「父名.子名」点号键摆进 stepInputs（跳过连线子口）。 */
-function applySubComboInputs(
-  stepInputs: Record<string, unknown>,
-  portName: string,
-  option: NonNullable<ReturnType<typeof selectedComboOption>>,
-  step: { widgets?: Record<string, unknown> },
-): void {
-  for (const sub of option.subs) {
-    if (sub.wire) {
-      continue;
-    }
-    stepInputs[`${portName}.${sub.name}`] =
-      step.widgets?.[`${portName}.${sub.name}`] ?? sub.default ?? null;
-  }
-}
 
 /** API 格式的装载链生成。语义与 RAW 侧一致，落点形状不同：
  *  API 图的连线是「入参值 = [源节点id, 输出槽]」，新增节点即新增一个键。 */
@@ -496,6 +471,5 @@ export function applyReferenceLoaderChainsApi(
     added += 1;
     nextOverrides.push({ nodeId: loaderId, name: "image", value: ov.value });
   }
-
   return { graph: root, overrides: nextOverrides, added };
 }

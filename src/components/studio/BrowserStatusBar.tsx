@@ -70,7 +70,7 @@ const SCHEMA_TONE_CLASS: Record<SchemaSyncNotice["tone"], string> = {
   error: "text-destructive",
 };
 
-function SchemaSyncItem({ status }: { status: SchemaSyncStatus }) {
+const SchemaSyncItem = ({ status }: { status: SchemaSyncStatus }) => {
   const notice = schemaSyncNotice(status);
   const { push, pushing } = useSchemaSyncPush();
   const [confirming, setConfirming] = useState(false);
@@ -133,7 +133,7 @@ function SchemaSyncItem({ status }: { status: SchemaSyncStatus }) {
       <span className={`shrink-0 truncate ${tone}`}>{notice.text}</span>
     </Hint>
   );
-}
+};
 
 /**
  * 状态栏最左的「运行目录」格（ISSUE #5683）：同时开多个实例（不同检出 / worktree）时，
@@ -143,7 +143,7 @@ function SchemaSyncItem({ status }: { status: SchemaSyncStatus }) {
  * 只画**开发检出**（`checkout` 为 `null` 的 standalone 分发整格不渲染）：安装版没有
  * 「多个检出」这回事，本机路径也不该出现在界面上。
  */
-function CheckoutDirItem({ checkout }: { checkout: DevCheckoutIdentity }) {
+const CheckoutDirItem = ({ checkout }: { checkout: DevCheckoutIdentity }) => {
   const toast = useToast();
   const copied = useFlashState();
   const copyPath = useCopyFeedback({
@@ -178,7 +178,7 @@ function CheckoutDirItem({ checkout }: { checkout: DevCheckoutIdentity }) {
       </Button>
     </Hint>
   );
-}
+};
 
 /**
  * 状态栏第 1 区的地址（ISSUE #4810）：桌面壳里没有浏览器那种「点地址栏全选复制」，
@@ -187,7 +187,7 @@ function CheckoutDirItem({ checkout }: { checkout: DevCheckoutIdentity }) {
  * 同族：成功把「安全」档位字样闪成「已复制」（`value-tick` 一次性动画），失败走
  * toast —— 状态栏里的地址是截断文本，手动选中不可行，失败必须给可见出口。
  */
-function AddressItem({ host, pathname }: { host: string; pathname: string }) {
+const AddressItem = ({ host, pathname }: { host: string; pathname: string }) => {
   const toast = useToast();
   const copied = useFlashState();
   const copyUrl = useCopyFeedback({
@@ -225,9 +225,9 @@ function AddressItem({ host, pathname }: { host: string; pathname: string }) {
       </Button>
     </Hint>
   );
-}
+};
 
-export function BrowserStatusBar() {
+export const BrowserStatusBar = () => {
   const isOpen = useLogPanel((s) => s.isOpen);
   const toggleOpen = useLogPanel((s) => s.toggleOpen);
   const counts = useLogPanel((s) => s.counts);
@@ -393,4 +393,4 @@ export function BrowserStatusBar() {
       </div>
     </footer>
   );
-}
+};

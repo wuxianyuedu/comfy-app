@@ -16,7 +16,7 @@ import type { DataLocationId } from "~/lib/data-location/data-locations";
 import { formatStorageUsageDetail, type StorageUsage } from "./workflow-library-config";
 import { WorkflowBatchToggle } from "./WorkflowBatchBar";
 
-function StorageUsageLine({ id, usage }: { id: DataLocationId; usage: StorageUsage }) {
+const StorageUsageLine = ({ id, usage }: { id: DataLocationId; usage: StorageUsage }) => {
   /* 列表头只报「这一落点共几个」（#5908）：用途分堆的明细已由树的分组标题
      承担，再抄一遍会让同一份计数在同一屏出现两次。完整明细仍在悬浮说明里。 */
   const summary = usage.total === 0 ? "暂无工作流" : `共 ${String(usage.total)} 个`;
@@ -30,9 +30,9 @@ function StorageUsageLine({ id, usage }: { id: DataLocationId; usage: StorageUsa
       </Hint>
     </p>
   );
-}
+};
 
-export function WorkflowListHeader({
+export const WorkflowListHeader = ({
   empty,
   onSearchChange,
   onToggleSelectionMode,
@@ -46,7 +46,7 @@ export function WorkflowListHeader({
   search: string;
   selectionMode?: boolean;
   usage: { database: StorageUsage; disk: StorageUsage };
-}) {
+}) => {
   return (
     <div className="border-border-subtle shrink-0 border-b p-3">
       <div className="relative">
@@ -88,4 +88,4 @@ export function WorkflowListHeader({
       </div>
     </div>
   );
-}
+};

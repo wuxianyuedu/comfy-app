@@ -1613,10 +1613,10 @@ export function lockClassViolations(text: string, prIid = "1982"): Array<string>
      * stage 清单从锚点引用（`*daily_gates`）改成了内联（`stagesRef = inline:<流水线名>`），
      * 两条触发口的 inline 引用名必然不同，但它们是**同一件事**（同一格派发）。
      * 内联时把那条流水线的实际格名拼成签名 —— 「同一把锁只挡同一件事」判的是事，不是引用写法。 */
-    const workKey = (row: { name: string; stagesRef: string | null }): string =>
-      row.stagesRef !== null && !row.stagesRef.startsWith("inline:")
-        ? row.stagesRef
-        : `names:${pipelineStageNames(text, row.name).join("|")}`;
+    const workKey = (job: { name: string; stagesRef: string | null }): string =>
+      job.stagesRef !== null && !job.stagesRef.startsWith("inline:")
+        ? job.stagesRef
+        : `names:${pipelineStageNames(text, job.name).join("|")}`;
     if (seen === undefined) {
       lockToWork.set(def.key, new Set([workKey(row)]));
     } else {

@@ -162,6 +162,17 @@ export const PAGE_SIZE = 100;
  * @param task 只看 `cover` 与 `mediaType` 两枚
  * @returns {string} 「个」或「张」
  */
+/** 从无限查询的分页数据里剔除指定任务（只改 tasks，其余页字段保留）。 */
+export function withoutTaskInPages<T extends { tasks: Array<{ id: string }> }>(
+  pages: Array<T>,
+  id: string,
+): Array<T> {
+  return pages.map((page) => ({
+    ...page,
+    tasks: page.tasks.filter((task) => task.id !== id),
+  }));
+}
+
 export function outputUnitOf(task: Pick<TaskItem, "cover" | "mediaType">): string {
   return task.mediaType === "video" ||
     task.mediaType === "audio" ||

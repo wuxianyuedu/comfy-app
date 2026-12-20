@@ -36,7 +36,7 @@ export type ImageViewerProps = {
 /**
  * 受控的图片查看器。渲染时 `src` 必须有值 —— 需要「关着」的调用处传 `null`。
  */
-export function ImageViewer({ src, alt = "", label, onClose }: ImageViewerProps) {
+export const ImageViewer = ({ src, alt = "", label, onClose }: ImageViewerProps) => {
   /* 已解码图片的尺寸与它对应的地址：地址换了旧尺寸立刻失效（否则新图会先按
    * 上一张的尺寸渲染一帧，尺寸差得远时肉眼可见地跳一下）。 */
   const [loaded, setLoaded] = useState<{
@@ -97,7 +97,7 @@ export function ImageViewer({ src, alt = "", label, onClose }: ImageViewerProps)
       testId="image-viewer"
     />
   );
-}
+};
 
 /**
  * 取第一个「真的给了」的文案：空串与只有空白都算没给。`label ?? alt` 会让 `label=""` 挡住 `alt`，
@@ -126,7 +126,7 @@ export type ViewableImageProps = {
  * 缩略图 + 点开查看的组合形态：把原来的 `MediaThumbnail` 换成它即可获得
  * 查看器（键盘可达 —— 缩略图是按钮，回车 / 空格同样能打开）。
  */
-export function ViewableImage({
+export const ViewableImage = ({
   src,
   alt = "",
   className,
@@ -134,7 +134,7 @@ export function ViewableImage({
   fallback,
   onLoad,
   title = "点击查看大图",
-}: ViewableImageProps) {
+}: ViewableImageProps) => {
   const [open, setOpen] = useState(false);
   /* 失败兜底（`MediaThumbnail` 默认占位）会在按钮里渲染可见文字「图片不可用」；
    * 可访问名必须把这句可见文字带上（WCAG 2.5.3 label in name，ISSUE #6371）。 */
@@ -183,4 +183,4 @@ export function ViewableImage({
       )}
     </>
   );
-}
+};

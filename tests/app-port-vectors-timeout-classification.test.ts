@@ -45,7 +45,7 @@ const SCRIPT_SOURCE = normalizeControlFlow(
   "check-app-port-vectors.cjs",
 );
 // 判据脚本是 CJS（`@ts-nocheck`），require 进来的模块形状用守卫读，不用断言。
-// oxlint-disable-next-line typescript/no-require-imports
+// oxlint-disable-next-line typescript/no-require-imports, typescript/no-var-requires -- 测试加载 CJS 判据模块
 const required: unknown = require("../scripts/gates/check-app-port-vectors.cjs");
 
 if (!isJudgeModule(required)) {

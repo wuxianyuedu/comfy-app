@@ -25,7 +25,7 @@ const CPU_LIMIT_HINTS: Record<CpuLimitMode, string> = {
   throttle: `最多用 ${THROTTLE_CPU_RATIO * 100}% 的核，出图本身会变慢`,
 };
 
-export function CpuLimitPicker({ c }: { c: ReadySettingsPageController }) {
+export const CpuLimitPicker = ({ c }: { c: ReadySettingsPageController }) => {
   /* 缺值（老设置文件里没有这个键）时按桌面壳 / 浏览器分叉的默认档渲染：
    * 判据在 `cpu-limit` 的 `resolveCpuLimitMode`，这里不重判一次 ——
    * 两处判就会漂成「界面上是让路、实际按不限制跑」。 */
@@ -74,4 +74,4 @@ export function CpuLimitPicker({ c }: { c: ReadySettingsPageController }) {
       </p>
     </div>
   );
-}
+};

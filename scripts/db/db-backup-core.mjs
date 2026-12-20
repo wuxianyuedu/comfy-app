@@ -31,6 +31,9 @@ import { DatabaseSync } from "node:sqlite";
 
 import { resolveSqlitePath } from "./db-schema-state.mjs";
 import { restoreAppDataBackup } from "./app-data-backup.mjs";
+import { restoreNotice } from "./db-backup-core-parts.mjs";
+
+export { restoreNotice };
 
 /** 备份落点（相对应用根）：`<应用根>/data/backups/`。
  *
@@ -624,43 +627,6 @@ export function applyPendingRestore(root, options = {}) {
   }
 
   return { status: "restored", from, safetyBackup: safety, appDataNote };
-}
-
-/**
- * 把恢复结果翻成给用户看的行（启动链三个入口共用一句话，别各写一份）。
- *
- * @param {RestoreResult} result
- * @returns {{ level: "info" | "warn", lines: string[] } | null}
- */
-export function restoreNotice(result) {
-  switch (result.status) {
-    case "nothing-to-do": {
-      return null;
-    }
-    case "restored": {
-      return {
-        level: "info",
-        lines: [
-          `数据库已从备份恢复（${result.from}）。${
-            result.safetyBackup
-              ? `恢复前的那一份已另存为 ${result.safetyBackup}，需要回退时可在设置页选它。`
-              : ""
-          }${result.appDataNote ? ` ${result.appDataNote}` : ""}`,
-        ],
-      };
-    }
-    default: {
-      return {
-        level: "warn",
-        lines: [
-          `数据库恢复没能完成：${result.reason}。`,
-          result.from
-            ? `待恢复的那份（${result.from}）与标记都保留着 —— 下次启动会再试一次。`
-            : "启动会继续使用当前数据库。",
-        ],
-      };
-    }
-  }
 }
 
 /**

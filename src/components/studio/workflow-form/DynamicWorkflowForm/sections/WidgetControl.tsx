@@ -35,7 +35,7 @@ type WidgetControlProps = {
   value: unknown;
 };
 
-export function WidgetControl({
+export const WidgetControl = ({
   entry,
   label,
   value,
@@ -47,7 +47,7 @@ export function WidgetControl({
   onValueChange,
   onPickFile,
   previewSrc,
-}: WidgetControlProps) {
+}: WidgetControlProps) => {
   /* 标记必填但仍为空 → 红框，提醒作者补齐后再发布。 */
   const missingRequired = entry.required === true && !isInputFilled(value);
   const requiredHint = entry.required === true ? "（必填）" : "";
@@ -242,4 +242,4 @@ export function WidgetControl({
       return null;
     }
   }
-}
+};

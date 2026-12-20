@@ -27,6 +27,9 @@ import {
   normalizeAlert,
   normalizeTitle,
 } from "./ci-code-scanning-triage-model.mjs";
+import { classifyCnbFailure } from "./ci-code-scanning-triage-platform-parts.mjs";
+
+export { classifyCnbFailure };
 
 const PER_PAGE = 100;
 const MAX_PAGES = 20;
@@ -72,36 +75,6 @@ export function classifyGithubFailure(status, body, remaining) {
   }
   if (status >= 500) {
     return { kind: "server", detail: `${status}：GitHub 服务端错误（已重试 ${RETRIES} 次仍失败）` };
-  }
-  return { kind: "http", detail: `${status}：${text.slice(0, 160)}` };
-}
-
-/**
- * CNB 那一侧的分类：平台在 403 的原话里点名缺哪一枚 scope。
- * @param {number} status HTTP 状态
- * @param {string} body 响应原文
- * @returns {{kind: string, detail: string}}
- */
-export function classifyCnbFailure(status, body) {
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  const text = String(body ?? "");
-  const scope = /Missing required scopes?:?\s*(?<scope>[^\s",}]*)/i.exec(text);
-  if (status === 401) {
-    return { kind: "auth", detail: "401：CNB_ISSUE_TOKEN 无效或已过期" };
-  }
-  if (status === 403) {
-    return {
-      kind: "forbidden",
-      detail: scope?.groups?.scope
-        ? `403：令牌缺 \`${scope.groups.scope}\`（GitHub secret \`CNB_ISSUE_TOKEN\` 的权限面）`
-        : "403：令牌权限不足（本档要 `repo-issue:rw`（建单/改单/贴标签）+ `repo-notes:rw`（评论/仓库标签））",
-    };
-  }
-  if (status === 429) {
-    return { kind: "rate-limit", detail: "429：CNB API 限流" };
-  }
-  if (status >= 500) {
-    return { kind: "server", detail: `${status}：CNB 服务端错误` };
   }
   return { kind: "http", detail: `${status}：${text.slice(0, 160)}` };
 }

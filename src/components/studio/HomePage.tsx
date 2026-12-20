@@ -91,13 +91,13 @@ function kindBadgeStyle(color: string): React.CSSProperties {
  * 「继续最近项目」大卡 —— 最近动过的那一个，给一整个位置。小卡栅格回答「我有哪些项目」，而回到首页的人第一句通常是「我上次做到哪儿了」：前者要扫，后者要一键回去。
  * 刻意留在本文件内：它要用 `KIND_CONFIG` / `kindConfigOf` / `kindTint` 这份类别色表（已按 §3.6.1 在 `check-theme-colors` 登记），搬出去要么把内部表导出、要么再抄一份色表 —— 两条都是 §12.12 的孪生对。
  */
-function ResumeProjectCard({
+const ResumeProjectCard = ({
   proj,
   onOpen,
 }: {
   onOpen: (proj: RecentProject) => void;
   proj: RecentProject;
-}) {
+}) => {
   const cfg = kindConfigOf(proj.kind);
   const thumbs = (proj.thumbnails ?? []).slice(0, 3);
   return (
@@ -154,7 +154,7 @@ function ResumeProjectCard({
       </div>
     </Button>
   );
-}
+};
 
 export type HomePageProps = {
   onNewProject?: () => void;
@@ -176,7 +176,7 @@ export type HomePageProps = {
   recentProjects?: Array<RecentProject>;
 };
 
-export function HomePage({
+export const HomePage = ({
   onNewProject,
   onOpenHistory,
   onOpenOnboarding,
@@ -187,7 +187,7 @@ export function HomePage({
   onOpenProject,
   onOpenCanvasProject,
   onShowAllProjects,
-}: HomePageProps) {
+}: HomePageProps) => {
   /**
    * 打开一个最近项目 —— 一律落到项目主页。「其余走 /create/{id}」这条岔路随独立详情路由一起退役（#2422）：最近项目的 kind 恒为 "canvas"（Task.type 不收画布项目），非 canvas 分支现在也落在项目主页 —— 两条回调只是历史分工，在役落点已经并轨。
    * 收成一处是因为有两个入口会用这条规则（「继续最近项目」大卡与小卡栅格）：此前内联在小卡的 onClick 里，大卡复用就得再抄一遍 —— 而两个入口对同一个项目做出不同行为，是最难被发现的一类漂移。
@@ -397,4 +397,4 @@ export function HomePage({
       </section>
     </DocumentFrame>
   );
-}
+};

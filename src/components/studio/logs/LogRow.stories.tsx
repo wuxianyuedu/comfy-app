@@ -24,7 +24,7 @@ type Story = StoryObj<typeof LogRowHarness>;
  * 展开集合走 `useExpansionSet`——它就是 `LogPanel` 里那份；手写 `{ ...prev, [id]: !prev[id] }`
  * 会撞 P14 硬闸（同一件事在视图里又写一遍样板，story 也是视图的一侧）。
  */
-function LogRowHarness({
+const LogRowHarness = ({
   scene = "rowShapes",
   wrap = true,
   keyword = "",
@@ -34,7 +34,7 @@ function LogRowHarness({
   keyword?: string;
   scene?: SceneName;
   wrap?: boolean;
-}) {
+}) => {
   const entries = sceneEntries(scene);
   const expansion = useExpansionSet(expandFirst && entries[0] ? { [entries[0].id]: true } : {});
   if (entries.length === 0) {
@@ -59,7 +59,7 @@ function LogRowHarness({
       ))}
     </div>
   );
-}
+};
 
 /** 三行分叉齐备（`rowShapes`）：折叠的 JSON 行、可点的路径、错误级别。 */
 export const Shapes: Story = {

@@ -13,13 +13,13 @@ import { useTitleBarTabsActive } from "./hooks/use-title-bar-tabs-active";
  * 结构：`flex-col` + `h-dvh`（不用 `h-screen` 字面量：`check-title-bar-clearance.cjs` 第四条禁 `src/app/**` 写视口高度）→ 标题行（仅壳态）→ `flex-1 min-h-0 overflow-y-auto` 内容区（自己滚，多出来的不被裁）。
  * `data-chrome-layout="full"` 只在这类整屏页上打（ISSUE #3824）：语义是「此处没有侧栏，故横条全宽」。此前写作 `data-shell`，同一标记既被当作壳的**形态标签**、又被 `globals.css` 的 `[data-shell] [data-slot="sidebar-container"]` 侧栏让位规则当作**选中前缀**；但整屏页子树里没有 `Sidebar`（它只在 `AppShell` 渲染），Portal 类浮层默认落在 `document.body` 也不在这棵子树内，那条让位规则命中恒为 0，与本单一起删除。主窗口（`ShellTabs`）自 ISSUE #3807 起把标题行移进内容列、既不打 `data-shell` 也不需要 `data-chrome-layout`；浏览器 / dev 形态不渲染标题行，内容区照旧占满视口。
  */
-export function ShellFullPage({
+export const ShellFullPage = ({
   children,
   className,
 }: {
   children: ReactNode;
   className?: string;
-}) {
+}) => {
   const useTitleBar = useTitleBarTabsActive();
   return (
     <div
@@ -30,4 +30,4 @@ export function ShellFullPage({
       <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>
     </div>
   );
-}
+};

@@ -26,12 +26,12 @@ export type ShotAnchorsSectionProps = {
   onChange: (anchors: ShotAnchors) => void;
 };
 
-export function ShotAnchorsSection({
+export const ShotAnchorsSection = ({
   allShots,
   anchors,
   index,
   onChange,
-}: ShotAnchorsSectionProps) {
+}: ShotAnchorsSectionProps) => {
   const normalized = normalizeAnchors(anchors);
   const previous = index > 0 ? normalizeAnchors(allShots[index - 1]?.anchors) : null;
   const canCopy =
@@ -96,4 +96,4 @@ export function ShotAnchorsSection({
       })}
     </div>
   );
-}
+};

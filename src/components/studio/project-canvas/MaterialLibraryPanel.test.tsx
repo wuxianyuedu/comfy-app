@@ -132,6 +132,6 @@ describe("MaterialLibraryPanel 显示密度（ISSUE #1925）", () => {
     expect(grid).toHaveAttribute("aria-checked", "true");
     /* 旧形态只钉底色不钉字色 —— 这一条正是那个接缝的判据。 */
     expect(grid.className).toContain("aria-checked:hover:text-ink");
-    expect(grid.className).toContain("aria-checked:hover:bg-selection-tone");
+    expect(grid.className).toContain("aria-checked:hover:bg-ink/10");
   });
 });

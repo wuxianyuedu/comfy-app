@@ -46,7 +46,7 @@ type DatabaseController = Pick<
   | "stopDbStudio"
 >;
 
-export function DatabaseSection({ c }: { c: DatabaseController }) {
+export const DatabaseSection = ({ c }: { c: DatabaseController }) => {
   let statusText = "Drizzle Studio 未运行";
   if (c.dbStudioStatusError) {
     statusText = `状态读取失败：${c.dbStudioStatusError}`;
@@ -145,4 +145,4 @@ export function DatabaseSection({ c }: { c: DatabaseController }) {
       </p>
     </SettingsCard>
   );
-}
+};

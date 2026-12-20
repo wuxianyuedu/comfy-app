@@ -23,7 +23,7 @@ function patchAt(
   return segments.map((segment, i) => (i === index ? { ...segment, ...patch } : segment));
 }
 
-export function ShotSegmentsSection({ onChange, segments }: ShotSegmentsSectionProps) {
+export const ShotSegmentsSection = ({ onChange, segments }: ShotSegmentsSectionProps) => {
   const add = () => {
     const last = segments.at(-1);
     const start = last?.end ?? 0;
@@ -113,4 +113,4 @@ export function ShotSegmentsSection({ onChange, segments }: ShotSegmentsSectionP
       </Button>
     </div>
   );
-}
+};

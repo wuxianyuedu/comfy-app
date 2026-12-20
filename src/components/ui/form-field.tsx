@@ -19,7 +19,7 @@ export type FormFieldA11y = {
   id: string;
 };
 
-export function FormField({
+export const FormField = ({
   label,
   id,
   error,
@@ -54,7 +54,7 @@ export function FormField({
   labelClassName?: string;
   /** 是否必填：标签右侧给一个 `*`（无错误时的静态标记）。 */
   required?: boolean;
-}) {
+}) => {
   /* `useId` 不能有条件调用，所以无条件取一次；`id` 给了就用给的。
    * `useId` 的产物含 `:`（React 19 起是 `«r0»` 之类），直接当 DOM id 是合法的，
    * 但不能拿去做 CSS 选择器 —— 本组件只把它交给 `htmlFor` / `aria-*`。 */
@@ -105,4 +105,4 @@ export function FormField({
       )}
     </Field>
   );
-}
+};

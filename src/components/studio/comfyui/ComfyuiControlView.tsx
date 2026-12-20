@@ -45,7 +45,7 @@ import {
 
 type ConfirmAction = "stop" | "forceStop" | "unload" | "unloadCache";
 
-export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
+export const ComfyuiControlView = ({ c }: { c: ComfyuiControlController }) => {
   /* 破坏性动作的二次确认（#5818）：关闭会中断生成，卸载会释放显存 / 执行缓存。
    * 弹窗保持到动作落地（pending 转 spinner），不点一下就把确认框收掉。 */
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
@@ -386,4 +386,4 @@ export function ComfyuiControlView({ c }: { c: ComfyuiControlController }) {
       />
     </DocumentFrame>
   );
-}
+};

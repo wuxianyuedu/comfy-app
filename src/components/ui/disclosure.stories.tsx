@@ -59,13 +59,7 @@ export const Markers: Story = {
   ),
 };
 
-/** 受控：`open` / `onOpenChange` 由外部状态驱动 —— 这是 `ErrorPanel` 那种
- *  「展开态会被运行状态重置」的场景。按钮与开关是两个状态源，能各自改它。 */
-export const Controlled: Story = {
-  render: () => <ControlledDemo />,
-};
-
-function ControlledDemo() {
+const ControlledDemo = () => {
   const [open, setOpen] = React.useState(false);
   return (
     <div className="flex w-120 flex-col gap-3 rounded-lg border p-3">
@@ -85,7 +79,13 @@ function ControlledDemo() {
       </Disclosure>
     </div>
   );
-}
+};
+
+/** 受控：`open` / `onOpenChange` 由外部状态驱动 —— 这是 `ErrorPanel` 那种
+ *  「展开态会被运行状态重置」的场景。按钮与开关是两个状态源，能各自改它。 */
+export const Controlled: Story = {
+  render: () => <ControlledDemo />,
+};
 
 /** `leading` + `trailing` 同排：一排按钮里只有一个是折叠开关时，
  *  其余放 `leading` / `trailing`（**不能塞进 trigger** —— trigger 是

@@ -5,7 +5,7 @@
 
 import { Button } from "~/components/ui/button";
 
-export function CharacterBulkBar({
+export const CharacterBulkBar = ({
   onClear,
   onInvert,
   onSelectAll,
@@ -17,7 +17,7 @@ export function CharacterBulkBar({
   onSelectAll: () => void;
   selectedCount: number;
   visibleCount: number;
-}) {
+}) => {
   return (
     <div aria-label="批量选择" className="mb-3 flex flex-wrap items-center gap-2" role="group">
       <span aria-live="polite" className="text-ink-faint text-2xs" role="status">
@@ -40,4 +40,4 @@ export function CharacterBulkBar({
       </Button>
     </div>
   );
-}
+};

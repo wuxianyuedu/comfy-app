@@ -6,13 +6,13 @@ import { cn } from "~/lib/utils";
  * 全屏场景传 `h-screen w-screen`，页内场景传内容区高度（如 `h-[calc(100vh-var(--toolbar-height,48px))]`）。
  * 内联进按钮 / 一行文字时不要用本组件 —— 直接 import `~/components/ui/spinner` 的 `Spinner`（它没有文案与布局），或传 `label=""` 并给 `flex-row`。
  * 历史沿革：本件在 P67 治理 PR-2 期间曾薄 re-export 过 `Spinner`；后续一次性把 15 处 `import { Spinner } from "~/components/ui/page-loading"` 全量迁到 `~/components/ui/spinner` 直连后，re-export 撤除、本件重新只管 `PageLoading` 一件事。 */
-export function PageLoading({
+export const PageLoading = ({
   className,
   label = "加载中…",
 }: {
   className?: string;
   label?: string;
-}) {
+}) => {
   return (
     <div
       className={cn("text-ink-muted flex flex-col items-center justify-center gap-4", className)}
@@ -21,4 +21,4 @@ export function PageLoading({
       {label ? <p className="text-sm">{label}</p> : null}
     </div>
   );
-}
+};

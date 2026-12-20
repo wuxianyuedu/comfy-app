@@ -20,12 +20,12 @@ export type CharacterSeedDialogProps = {
   pending: boolean;
 };
 
-export function CharacterSeedDialog({
+export const CharacterSeedDialog = ({
   onClose,
   onSubmit,
   open,
   pending,
-}: CharacterSeedDialogProps) {
+}: CharacterSeedDialogProps) => {
   const [count, setCount] = useState<number>(CHARACTER_SEED_PRESETS[0]);
   return (
     <CharacterDialogShell
@@ -58,4 +58,4 @@ export function CharacterSeedDialog({
       </div>
     </CharacterDialogShell>
   );
-}
+};

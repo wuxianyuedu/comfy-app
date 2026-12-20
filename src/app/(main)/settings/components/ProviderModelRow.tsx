@@ -42,7 +42,7 @@ import type {
 } from "../hooks/use-settings-providers";
 import type { UsageTestDialogs } from "../hooks/use-usage-test-dialogs";
 
-export function ProviderModelRow({
+export const ProviderModelRow = ({
   d,
   model,
   onAction,
@@ -57,7 +57,7 @@ export function ProviderModelRow({
   p: SettingsProviders;
   provider: ProviderView;
   usage: UsageTestDialogs;
-}) {
+}) => {
   const kind = REMOTE_MODEL_KINDS.find((candidate) => candidate === model.kind) ?? "chat";
   const inputTypes = parseInputTypes(model.inputTypes);
   /* 图像 / 视频（#3618 补充）：摘要念自己的端点路径，不念窗口 / 输出 / 文本格式。 */
@@ -169,4 +169,4 @@ export function ProviderModelRow({
       </div>
     </div>
   );
-}
+};

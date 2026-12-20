@@ -1,7 +1,7 @@
 "use client";
 
 // 三级筛选（来源 / 类型 / 模型标签）的紧凑下拉版，由页头标题右侧统一收纳；
-// 计数以徽标并入选项行，「管理模型」是模型下拉的固定末项。
+// 计数以徽标并入选项行。管理模型是页头动作，不放在筛选组里（与筛选/排序分开）。
 //
 // **来源 / 类型是多选**（#6534）：下拉里每项一个 checkbox，只显示勾选集合；默认全勾 = 全部。
 // **模型标签仍是单选**（选一个标签）。
@@ -9,9 +9,6 @@
 // **这一组必须排成一行**（ISSUE #716）：组内 `flex-nowrap`、每项 `shrink-0`；
 // 此前 `flex-wrap` + `w-auto` 在窄宽度下会折成竖列、页头吃掉三行。
 
-import { Button } from "~/components/ui/button";
-import { Hint } from "~/components/ui/hint";
-import { Icon } from "~/components/ui/icon";
 import { MultiSelectMenu } from "~/components/ui/multi-select-menu";
 import { SelectMenu } from "~/components/ui/select-menu";
 import {
@@ -32,7 +29,6 @@ export type ModelTagCount = {
 type WorkflowLibraryFiltersProps = {
   modelFilter: string;
   modelTags: Array<ModelTagCount>;
-  onManageModels: () => void;
   onModelFilterChange: (v: string) => void;
   onSourceFiltersChange: (v: Array<WorkflowSource>) => void;
   onTypeFiltersChange: (v: Array<WorkflowTypeCategory>) => void;
@@ -72,7 +68,7 @@ const TYPE_OPTIONS = WORKFLOW_TYPE_CATEGORIES.map((key) => ({
  */
 const TRIGGER_CLS = "w-auto min-w-28 shrink-0";
 
-export function WorkflowLibraryFilters({
+export const WorkflowLibraryFilters = ({
   sourceFilters,
   onSourceFiltersChange,
   sourceCounts,
@@ -82,8 +78,7 @@ export function WorkflowLibraryFilters({
   modelFilter,
   onModelFilterChange,
   modelTags,
-  onManageModels,
-}: WorkflowLibraryFiltersProps) {
+}: WorkflowLibraryFiltersProps) => {
   return (
     <div className="flex flex-nowrap items-center gap-2" data-testid="workflow-library-filter-row">
       <MultiSelectMenu
@@ -148,17 +143,6 @@ export function WorkflowLibraryFilters({
         popoverMinWidth={160}
         value={modelFilter}
       />
-
-      <Hint label="管理模型标签库">
-        <Button
-          className="text-ink-muted hover:text-ink h-auto shrink-0 gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap"
-          onClick={onManageModels}
-          variant="ghost"
-        >
-          <Icon className="size-3.5" data-icon="inline-start" name="tag" />
-          管理模型
-        </Button>
-      </Hint>
     </div>
   );
-}
+};

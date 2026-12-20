@@ -18,13 +18,13 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-function CanvasShell({ children }: { children: React.ReactNode }) {
+const CanvasShell = ({ children }: { children: React.ReactNode }) => {
   return (
     <div className="bg-canvas-deep border-border-strong relative h-56 w-lg overflow-hidden rounded-xl border">
       {children}
     </div>
   );
-}
+};
 
 /** 真机位置：右上角。 */
 export const Default: Story = {

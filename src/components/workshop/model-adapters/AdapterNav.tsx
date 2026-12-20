@@ -66,7 +66,7 @@ function handleRovingKeyDown(
  *  「支持的工坊模式」此前是右栏一排 chip（+ 删除 ✕ + 添加下拉），#5401 把它整排撤掉：
  *  模式是「这条模型的子项」，放进树里才不会与模型清单各说各话，右栏也就整块留给编辑卡。
  *  增删仍然都在这一层：模式行右侧 ✕ 走二次确认，添加走模型组末尾那条常驻下拉。 */
-export function AdapterNav({
+export const AdapterNav = ({
   activeMode,
   activeModel,
   candidates,
@@ -96,7 +96,7 @@ export function AdapterNav({
   onSelectModel: (name: string) => void;
   /** 该模型的适配器概览（来自 summary）；无 = 没配过。 */
   sourceOf: (name: string) => AdapterSummary | undefined;
-}) {
+}) => {
   /* 类别 → 是否展开。**初始全部展开**（把每个类别先表一次态），收起是「先看
      别的类别」的临时动作，默认折着等于把当前模型藏起来。 */
   const q = normalizeNeedle(modelSearch);
@@ -180,6 +180,7 @@ export function AdapterNav({
   /* 可追加的模式（生成类，与契约编辑器同一口径）——「已经配过的」在这里过滤掉。
    * 类别也要对齐当前模型（#5897）：图片模型不该列出视频模式，反之亦然。 */
   const activeKind = candidates.find((c) => c.name === activeModel)?.kind ?? null;
+  const modeNames = draft.map((item) => item.mode);
   const availableModes = useMemo(
     () =>
       ALL_WORKFLOW_TYPES.filter(
@@ -288,7 +289,6 @@ export function AdapterNav({
                         >
                           {draft.map((a) => {
                             const modeActive = (activeMode ?? draft[0]?.mode) === a.mode;
-                            const modeNames = draft.map((d) => d.mode);
                             const modeRoving =
                               activeMode && modeNames.includes(activeMode)
                                 ? activeMode
@@ -365,4 +365,4 @@ export function AdapterNav({
       })}
     </div>
   );
-}
+};

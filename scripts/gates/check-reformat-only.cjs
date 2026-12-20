@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // @ts-nocheck -- 提交门槛脚本:格式化提交必须与行为改动分离(供 pre-commit 与 CI 调用)
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * 格式化提交与行为改动分离 —— 规范见 docs/standards/13-提交与-code-review.md §13.5。
  *

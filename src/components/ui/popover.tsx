@@ -7,15 +7,15 @@ import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { cn } from "~/lib/utils";
 import { useOverlayBoundary } from "~/components/ui/use-overlay-boundary";
 
-function Popover({ ...props }: PopoverPrimitive.Root.Props) {
+const Popover = ({ ...props }: PopoverPrimitive.Root.Props) => {
   return <PopoverPrimitive.Root data-slot="popover" {...props} />;
-}
+};
 
-function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
+const PopoverTrigger = ({ ...props }: PopoverPrimitive.Trigger.Props) => {
   return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />;
-}
+};
 
-function PopoverContent({
+const PopoverContent = ({
   className,
   align = "center",
   alignOffset = 0,
@@ -36,7 +36,7 @@ function PopoverContent({
     "align" | "alignOffset" | "side" | "sideOffset" | "anchor" | "collisionPadding" | "sticky"
   > & {
     positionerClassName?: string;
-  }) {
+  }) => {
   /* 浮层可用区域：视口减去应用级标题行（壳态）—— 见 `useOverlayBoundary`。 */
   const boundary = useOverlayBoundary();
   return (
@@ -63,9 +63,9 @@ function PopoverContent({
       </PopoverPrimitive.Positioner>
     </PopoverPrimitive.Portal>
   );
-}
+};
 
-function PopoverHeader({ className, ...props }: React.ComponentProps<"div">) {
+const PopoverHeader = ({ className, ...props }: React.ComponentProps<"div">) => {
   return (
     <div
       className={cn("flex flex-col gap-0.5 text-sm", className)}
@@ -73,9 +73,9 @@ function PopoverHeader({ className, ...props }: React.ComponentProps<"div">) {
       {...props}
     />
   );
-}
+};
 
-function PopoverTitle({ className, ...props }: PopoverPrimitive.Title.Props) {
+const PopoverTitle = ({ className, ...props }: PopoverPrimitive.Title.Props) => {
   return (
     <PopoverPrimitive.Title
       className={cn("font-medium", className)}
@@ -83,9 +83,9 @@ function PopoverTitle({ className, ...props }: PopoverPrimitive.Title.Props) {
       {...props}
     />
   );
-}
+};
 
-function PopoverDescription({ className, ...props }: PopoverPrimitive.Description.Props) {
+const PopoverDescription = ({ className, ...props }: PopoverPrimitive.Description.Props) => {
   return (
     <PopoverPrimitive.Description
       className={cn("text-ink-soft", className)}
@@ -93,6 +93,6 @@ function PopoverDescription({ className, ...props }: PopoverPrimitive.Descriptio
       {...props}
     />
   );
-}
+};
 
 export { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger };

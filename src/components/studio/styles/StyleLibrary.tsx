@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 /**
  * `StyleLibrary` — 风格库页（ISSUE #5069）。
@@ -45,7 +46,7 @@ import {
 } from "./style-draft";
 import { ANIME_CHARACTER_PRESETS, SCENE_PRESETS } from "./style-presets";
 
-function NewStyleForm({
+const NewStyleForm = ({
   createError,
   creating,
   draft,
@@ -59,7 +60,7 @@ function NewStyleForm({
   onCancel: () => void;
   onChange: (patch: Partial<NewStyleDraft>) => void;
   onSubmit: () => void;
-}) {
+}) => {
   /* 两步（#6107）：第一步只问用途与风格方向；标识由系统派生，用户不再手填。 */
   const [step, setStep] = useState<"meta" | "detail">("meta");
   const metaStep = step === "meta";
@@ -223,9 +224,9 @@ function NewStyleForm({
       )}
     </div>
   );
-}
+};
 
-export function StyleLibrary() {
+export const StyleLibrary = () => {
   const c = useStyleLibrary();
   /* 「最近生成结果」缩略图（维度 B · Stage 2）：整表读一次；生成完成后 results
      变化会触发重渲染，新成品下一帧就能出现在卡片上（读 storage 很便宜，不缓存）。 */
@@ -237,7 +238,6 @@ export function StyleLibrary() {
   const addToLibrary = (result: StyleResult) => {
     setLibraryTarget(buildResearchLibraryTarget(result, "style"));
   };
-
   return (
     <DocumentFrame
       backdrop={<AuroraBackdrop />}
@@ -469,4 +469,4 @@ export function StyleLibrary() {
       />
     </DocumentFrame>
   );
-}
+};

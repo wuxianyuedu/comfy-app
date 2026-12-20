@@ -2,21 +2,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 import { dialogBackdropClass } from "~/components/ui/dialog-overlay";
 
-/** `dialogBackdropClass()` 是 `ui/dialog` / `ui/sheet` 两份遮罩（Backdrop）的 class 串唯一出处；遮罩样式是「删掉 JSX 还能跑」的判据（规范 17 §17.2 第①层），可脱离 React 单测。
- * 硬规则：遮罩必须让出应用级标题行（ISSUE #310）—— 曾铺满整个视口、盖住页签与右上角窗口按钮，用户关不掉也切不回其它页签。
- * 判据 `check-title-bar-clearance.cjs` 描到「铺满视口」定位声明时要求同一行有 `top-title-bar`；而同一 class 串里既有铺满又有 `top-title-bar` 会互相覆盖，故统一走 `overlayClass("modal", …)`，静态判据与运行时形态同源。
- * 本 story 展示它算出的字符串（模块全部对外面）与带上调用处 `className` 的结果；真形态请看 `Dialog` / `Sheet` 的 story。 */
-const meta = {
-  title: "UI/DialogOverlay",
-  component: OverlayClassDemo,
-  render: () => <OverlayClassDemo />,
-} satisfies Meta<typeof OverlayClassDemo>;
-
-export default meta;
-
-type Story = StoryObj<typeof meta>;
-
-function OverlayClassDemo() {
+const OverlayClassDemo = () => {
   return (
     <div className="flex w-184 flex-col gap-4">
       <div className="flex flex-col gap-1.5">
@@ -42,7 +28,21 @@ function OverlayClassDemo() {
       </p>
     </div>
   );
-}
+};
+
+/** `dialogBackdropClass()` 是 `ui/dialog` / `ui/sheet` 两份遮罩（Backdrop）的 class 串唯一出处；遮罩样式是「删掉 JSX 还能跑」的判据（规范 17 §17.2 第①层），可脱离 React 单测。
+ * 硬规则：遮罩必须让出应用级标题行（ISSUE #310）—— 曾铺满整个视口、盖住页签与右上角窗口按钮，用户关不掉也切不回其它页签。
+ * 判据 `check-title-bar-clearance.cjs` 描到「铺满视口」定位声明时要求同一行有 `top-title-bar`；而同一 class 串里既有铺满又有 `top-title-bar` 会互相覆盖，故统一走 `overlayClass("modal", …)`，静态判据与运行时形态同源。
+ * 本 story 展示它算出的字符串（模块全部对外面）与带上调用处 `className` 的结果；真形态请看 `Dialog` / `Sheet` 的 story。 */
+const meta = {
+  title: "UI/DialogOverlay",
+  component: OverlayClassDemo,
+  render: () => <OverlayClassDemo />,
+} satisfies Meta<typeof OverlayClassDemo>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
 
 /** 默认档：`ui/dialog` / `ui/sheet` / `ui/fullscreen-dialog` 共用的那一份
   （`bg-scrim` + `supports-backdrop-filter:backdrop-blur-xs`）—— 三处同一份，

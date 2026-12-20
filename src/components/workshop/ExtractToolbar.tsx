@@ -108,7 +108,7 @@ type ExtractToolbarProps = {
 
 /** 剧本提取区块：分组模型下拉（工具/本地/远端）+ 提取按钮 + 外部导入。
  * 选完模型点「提取」即开始；模型通道的提取过程实时展示在下方。 */
-export function ExtractToolbar({
+export const ExtractToolbar = ({
   title,
   description,
   emphasize = true,
@@ -126,7 +126,7 @@ export function ExtractToolbar({
   extractDisabled = false,
   extractDisabledReason,
   modelEmptyHint,
-}: ExtractToolbarProps) {
+}: ExtractToolbarProps) => {
   /* 外部导入选择器：隐藏 input + 选完复位收进`ui/file-picker`。 */
   const importPicker = useFilePicker({
     accept: importAccept,
@@ -354,4 +354,4 @@ export function ExtractToolbar({
       )}
     </div>
   );
-}
+};

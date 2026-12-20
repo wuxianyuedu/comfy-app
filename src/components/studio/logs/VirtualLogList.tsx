@@ -46,7 +46,7 @@ export type VirtualLogListProps<T> = {
   wrap?: boolean;
 };
 
-export function VirtualLogList<T>({
+export const VirtualLogList = <T,>({
   entries,
   getMessage,
   getId,
@@ -58,7 +58,7 @@ export function VirtualLogList<T>({
   topSlot,
   emptySlot,
   className,
-}: VirtualLogListProps<T>) {
+}: VirtualLogListProps<T>) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [boxRef, box] = useElementBox();
   const [scrollTop, setScrollTop] = useState(0);
@@ -264,4 +264,4 @@ export function VirtualLogList<T>({
       )}
     </div>
   );
-}
+};

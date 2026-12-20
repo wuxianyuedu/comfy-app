@@ -8,7 +8,7 @@ type FilmStudioTopBarProps = {
   c: FilmStudioController;
 };
 
-export function FilmStudioTopBar({ c }: FilmStudioTopBarProps) {
+export const FilmStudioTopBar = ({ c }: FilmStudioTopBarProps) => {
   return (
     <header className="border-border-subtle bg-panel z-base relative flex shrink-0 items-center gap-3 border-b px-4 py-0">
       {/* 项目名 —— 它本身就是这一屏的标题。此前右侧还挂一个「· 视频成片工作室」：
@@ -54,4 +54,4 @@ export function FilmStudioTopBar({ c }: FilmStudioTopBarProps) {
       )}
     </header>
   );
-}
+};

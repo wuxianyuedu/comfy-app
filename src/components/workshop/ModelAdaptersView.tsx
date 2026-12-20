@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 // ── 「模型适配」**视图**（规范 §17.2 第③层：只渲染 + 上抛）。项目无关的配置面（此前是弹窗）：给每条远端模型 × 每种工坊模式配输入/输出适配器
 //（统一输入清单见 lib/workshop/model-mode-contract.ts，产物按 outputField 提取）。只管**模型适配**（接口级）；模式级的「模式契约」是并列独立视图
@@ -78,7 +79,7 @@ import {
 } from "./model-adapters/AdapterViewChrome";
 
 /** 跳到「设置 → 远程模型」的一枚次级出口（error 与 empty 两档都挂同一个动作，§12.12）。 */
-function RemoteModelSettingsButton() {
+const RemoteModelSettingsButton = () => {
   return (
     <Button
       onClick={() => {
@@ -90,10 +91,10 @@ function RemoteModelSettingsButton() {
       去设置 → 远程模型
     </Button>
   );
-}
+};
 
 /** 远端模型配置读取失败的整屏错误态（#6096）：抽出来让主函数保持在 400 行硬闸内。 */
-function ModelAdaptersErrorState({ error, onRetry }: { error: string; onRetry: () => void }) {
+const ModelAdaptersErrorState = ({ error, onRetry }: { error: string; onRetry: () => void }) => {
   return (
     <ReadErrorState
       description={error}
@@ -103,9 +104,9 @@ function ModelAdaptersErrorState({ error, onRetry }: { error: string; onRetry: (
       title="远端模型配置读取失败"
     />
   );
-}
+};
 
-export function ModelAdaptersView() {
+export const ModelAdaptersView = () => {
   const {
     addMode,
     cancelPending,
@@ -242,7 +243,6 @@ export function ModelAdaptersView() {
     },
     [draft],
   );
-
   return (
     <WorkspaceFrame className="bg-canvas text-ink">
       <div className="flex h-full min-h-0 flex-col">
@@ -499,4 +499,4 @@ export function ModelAdaptersView() {
       />
     </WorkspaceFrame>
   );
-}
+};

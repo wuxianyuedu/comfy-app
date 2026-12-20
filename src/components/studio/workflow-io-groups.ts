@@ -38,6 +38,9 @@ import {
   isVideoLength,
   isVideoQuality,
 } from "./workflow-io-keywords";
+import { asNodeSlotView, ASPECT_RATIO_LABEL_PRESETS } from "./workflow-io-groups-parts";
+
+export { ASPECT_RATIO_LABEL_PRESETS };
 
 /* 参数**分组**的推断：自定义工作流常暴露一组强耦合 widget，用户更愿当成一个「范式」来调，而不是 N 个输入框。
  *   • 尺寸组 —— `width` + `height`：分开编辑 W/H，或选比例 + 清晰度由表单算回 W/H。
@@ -154,22 +157,6 @@ export const CLARITY_SUBGROUP_OF_KIND: Record<DimClarityPreset["kind"], string> 
 
 export { clarityKindOfLabel, megapixelTierOfLabel, resolutionTierOfLabel };
 
-/* ── ResolutionSelector 的快捷预设 ──
- *  有些自定义节点（如 ResolutionSelector）不暴露原始 width/height，而是 `aspect_ratio`（COMBO，
- *  值形如 "16:9 (Widescreen)" 的标签字符串）加 `megapixels`（FLOAT，1 ≈ 100 万总像素）；从这两个值推不出 W/H。
- *  `parseRatioFromLabel` 让选择器仍能从工作流特有的标签字符串里认出**真实**比例 —— 写法不同（"16:9 宽屏"）也能高亮对，而不是静默落到「自定义」。 */
-export const ASPECT_RATIO_LABEL_PRESETS: [
-  { label: string; ratio: number; value: string },
-  ...Array<{ label: string; ratio: number; value: string }>,
-] = [
-  { label: "1:1", value: "1:1 (Square)", ratio: 1 },
-  { label: "4:3", value: "4:3 (Standard)", ratio: 4 / 3 },
-  { label: "3:2", value: "3:2 (Photo)", ratio: 3 / 2 },
-  { label: "16:9", value: "16:9 (Widescreen)", ratio: 16 / 9 },
-  { label: "21:9", value: "21:9 (Ultrawide)", ratio: 21 / 9 },
-  { label: "9:16", value: "9:16 (Portrait)", ratio: 9 / 16 },
-  { label: "2:3", value: "2:3 (Portrait Photo)", ratio: 2 / 3 },
-];
 /** 比例标签预设的首项（同上，「回退首档」的唯一出处）。 */
 export const DEFAULT_ASPECT_RATIO_LABEL_PRESET = ASPECT_RATIO_LABEL_PRESETS[0];
 
@@ -479,34 +466,6 @@ function specFromAspectValues(args: {
       : DEFAULT_ALIGN_MULTIPLE,
     ratio: nearestRatioPreset(ratio).label,
   };
-}
-
-/** 守卫式收窄：RAW 图节点 → 控件槽位读取的最小视图。
- *  inputs 只保留具名控件（name 非空字符串），不收连线输入的杂项形状。 */
-function asNodeSlotView(value: unknown): {
-  inputs: Array<{ name: string; widget?: unknown }>;
-  widgets: Array<unknown>;
-} | null {
-  if (!isRecord(value)) {
-    return null;
-  }
-  const rawInputs = value.inputs;
-  const rawWidgets = value.widgets_values;
-  if (!Array.isArray(rawInputs) || !Array.isArray(rawWidgets)) {
-    return null;
-  }
-  const inputs: Array<{ name: string; widget?: unknown }> = [];
-  for (const item of rawInputs) {
-    if (!isRecord(item)) {
-      continue;
-    }
-    const name = item.name;
-    if (typeof name !== "string" || name === "") {
-      continue;
-    }
-    inputs.push({ name, widget: item.widget });
-  }
-  return { inputs, widgets: rawWidgets };
 }
 
 /** RAW 图直读：扫顶层节点的控件输入，认出尺寸组并取图内值（#4550）。

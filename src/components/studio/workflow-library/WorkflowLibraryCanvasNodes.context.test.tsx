@@ -60,60 +60,69 @@ function makeHostContent(label: string): LibraryNodeContent["host"] {
   return { host: <div>{label}</div> };
 }
 
-const ParamsSection = memo(function ParamsSection({
-  content,
-  onRender,
-}: {
-  content: LibraryNodeContent["params"];
-  onRender: ProfilerOnRenderCallback;
-}) {
-  return (
-    <LibraryParamsContentContext.Provider value={content}>
-      <Profiler id="params" onRender={onRender}>
-        <LibraryParamsNode {...EMPTY_NODE_PROPS} />
-      </Profiler>
-    </LibraryParamsContentContext.Provider>
-  );
-});
+const ParamsSection = memo(
+  ({
+    content,
+    onRender,
+  }: {
+    content: LibraryNodeContent["params"];
+    onRender: ProfilerOnRenderCallback;
+  }) => {
+    return (
+      <LibraryParamsContentContext.Provider value={content}>
+        <Profiler id="params" onRender={onRender}>
+          <LibraryParamsNode {...EMPTY_NODE_PROPS} />
+        </Profiler>
+      </LibraryParamsContentContext.Provider>
+    );
+  },
+);
+ParamsSection.displayName = "ParamsSection";
 
-const HostSection = memo(function HostSection({
-  content,
-  onRender,
-}: {
-  content: LibraryNodeContent["host"];
-  onRender: ProfilerOnRenderCallback;
-}) {
-  return (
-    <LibraryHostContentContext.Provider value={content}>
-      <Profiler id="host" onRender={onRender}>
-        <LibraryHostNode {...EMPTY_NODE_PROPS} />
-      </Profiler>
-    </LibraryHostContentContext.Provider>
-  );
-});
+const HostSection = memo(
+  ({
+    content,
+    onRender,
+  }: {
+    content: LibraryNodeContent["host"];
+    onRender: ProfilerOnRenderCallback;
+  }) => {
+    return (
+      <LibraryHostContentContext.Provider value={content}>
+        <Profiler id="host" onRender={onRender}>
+          <LibraryHostNode {...EMPTY_NODE_PROPS} />
+        </Profiler>
+      </LibraryHostContentContext.Provider>
+    );
+  },
+);
+HostSection.displayName = "HostSection";
 
-const OutputsSection = memo(function OutputsSection({
-  content,
-  onRender,
-}: {
-  content: LibraryNodeContent["outputs"];
-  onRender: ProfilerOnRenderCallback;
-}) {
-  return (
-    <LibraryOutputsContentContext.Provider value={content}>
-      <Profiler id="outputs" onRender={onRender}>
-        <LibraryOutputsNode {...EMPTY_NODE_PROPS} />
-      </Profiler>
-    </LibraryOutputsContentContext.Provider>
-  );
-});
+const OutputsSection = memo(
+  ({
+    content,
+    onRender,
+  }: {
+    content: LibraryNodeContent["outputs"];
+    onRender: ProfilerOnRenderCallback;
+  }) => {
+    return (
+      <LibraryOutputsContentContext.Provider value={content}>
+        <Profiler id="outputs" onRender={onRender}>
+          <LibraryOutputsNode {...EMPTY_NODE_PROPS} />
+        </Profiler>
+      </LibraryOutputsContentContext.Provider>
+    );
+  },
+);
+OutputsSection.displayName = "OutputsSection";
 
-function Harness(props: {
+const Harness = (props: {
   host: LibraryNodeContent["host"];
   outputs: LibraryNodeContent["outputs"];
   params: LibraryNodeContent["params"];
   renders: Map<string, number>;
-}) {
+}) => {
   /* onRender 必须引用稳定：它进各 Section 的 props，内联箭头会让 memo 失效
    *  （正是 #4467 修的那一类问题，测试自己先别犯）。 */
   const onRender: ProfilerOnRenderCallback = useCallback(
@@ -129,7 +138,7 @@ function Harness(props: {
       <OutputsSection content={props.outputs} onRender={onRender} />
     </div>
   );
-}
+};
 
 describe("三列 content context 的隔离（#4467）", () => {
   it("宿主内容变化只重渲宿主列；左 / 右两列的内容不变则不重渲", () => {

@@ -3,6 +3,28 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { modalWidth } from "~/components/ui/dialog-width";
 import { useWidePanel, WidePanelToggle } from "~/components/ui/wide-panel";
 
+/** 最小承载：建一个 `panel`，把触发钮与宽度档都摊出来。 */
+const WidePanelDemo = ({ base, defaultWide = false }: { base: string; defaultWide?: boolean }) => {
+  const panel = useWidePanel("storybook-wide-panel-demo", modalWidth(base), defaultWide);
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-2">
+        <WidePanelToggle panel={panel} />
+        <span className="text-ink-muted font-mono text-[11px]">
+          wide={String(panel.wide)} · {panel.widthClass}
+        </span>
+      </div>
+      <div
+        className={`bg-surface-2 flex h-32 items-center justify-center rounded-lg border p-3 transition-[width] ${panel.widthClass}`}
+      >
+        <span className="text-ink-muted font-mono text-xs">
+          面板体读的是同一个 panel.widthClass
+        </span>
+      </div>
+    </div>
+  );
+};
+
 /**
  * `ui/wide-panel` 是「面板加宽档 + 触发钮」的唯一出口（规范 16 §16.2.4.18）。
  * 收三个日志面板里逐字同形的三份实现（档状态、宽度档、触发钮、图标切换、闭合），并补上「加宽有记忆」：按 `storageKey` 落 localStorage，三份旧实现只写 useState（关掉再开又变窄）。
@@ -23,35 +45,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** 最小承载：建一个 `panel`，把触发钮与宽度档都摊出来。 */
-function WidePanelDemo({ base, defaultWide = false }: { base: string; defaultWide?: boolean }) {
-  const panel = useWidePanel("storybook-wide-panel-demo", modalWidth(base), defaultWide);
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <WidePanelToggle panel={panel} />
-        <span className="text-ink-muted font-mono text-[11px]">
-          wide={String(panel.wide)} · {panel.widthClass}
-        </span>
-      </div>
-      <div
-        className={`bg-surface-2 flex h-32 items-center justify-center rounded-lg border p-3 transition-[width] ${panel.widthClass}`}
-      >
-        <span className="text-ink-muted font-mono text-xs">
-          面板体读的是同一个 panel.widthClass
-        </span>
-      </div>
-    </div>
-  );
-}
-
-/** 窄 / 宽两态并列：图标与 `toggleLabel`（`title` + `aria-label`）一起换
- *  （`Maximize2`/「加宽」 ⇄ `Minimize2`/「收缩」）。 */
-export const BothStates: Story = {
-  render: () => <BothStatesDemo />,
-};
-
-function BothStatesDemo() {
+const BothStatesDemo = () => {
   const narrow = useWidePanel("storybook-wide-demo-narrow", modalWidth("w-80"));
   const wide = useWidePanel("storybook-wide-demo-wide", modalWidth("w-80"), true);
   return (
@@ -70,16 +64,15 @@ function BothStatesDemo() {
       </div>
     </div>
   );
-}
-
-/** 真面板：按钮与面板体读的是**同一个 `panel`** —— 这一条正是本模块存在的
- *  理由（两份 `useState` 时代，按钮在标题栏、面板体在 Portal 里，
- *  两边各有一份真相）。点一下加宽，两块一起变。 */
-export const InPanel: Story = {
-  render: () => <PanelDemo />,
 };
 
-function PanelDemo() {
+/** 窄 / 宽两态并列：图标与 `toggleLabel`（`title` + `aria-label`）一起换
+ *  （`Maximize2`/「加宽」 ⇄ `Minimize2`/「收缩」）。 */
+export const BothStates: Story = {
+  render: () => <BothStatesDemo />,
+};
+
+const PanelDemo = () => {
   const panel = useWidePanel("storybook-wide-demo-panel", modalWidth("w-80"));
   return (
     <div className="flex w-full flex-col gap-3">
@@ -96,7 +89,14 @@ function PanelDemo() {
       </div>
     </div>
   );
-}
+};
+
+/** 真面板：按钮与面板体读的是**同一个 `panel`** —— 这一条正是本模块存在的
+ *  理由（两份 `useState` 时代，按钮在标题栏、面板体在 Portal 里，
+ *  两边各有一份真相）。点一下加宽，两块一起变。 */
+export const InPanel: Story = {
+  render: () => <PanelDemo />,
+};
 
 /**
  * 记忆：点一次加宽，然后**刷新画布**再看这份 story —— 档位还在。

@@ -25,7 +25,7 @@ type Story = StoryObj<typeof VirtualLogListHarness>;
  * 适配件：定高框 + 真条目 + `LogRow` 作行渲染器。
  * 定高（`h-96`）是**必须**的：容器的存在意义就是「视口只有这么高」，自然撑开等于关掉虚拟化。
  */
-function VirtualLogListHarness({
+const VirtualLogListHarness = ({
   scene = "longTimeline",
   following = true,
   wrap = true,
@@ -33,7 +33,7 @@ function VirtualLogListHarness({
   following?: boolean;
   scene?: SceneName;
   wrap?: boolean;
-}) {
+}) => {
   const entries = sceneEntries(scene);
   const expansion = useExpansionSet({});
   return (
@@ -61,7 +61,7 @@ function VirtualLogListHarness({
       />
     </div>
   );
-}
+};
 
 /**
  * 2600 行装进 384px 高的视口：**只渲染视口里那一段**，撑出与内容一致的总高。

@@ -27,7 +27,7 @@ const subscribeNoop = () => () => undefined;
 const clientMounted = () => true;
 const serverMounted = () => false;
 
-export function WorkshopHeader({ title, progressPct, health }: WorkshopHeaderProps) {
+export const WorkshopHeader = ({ title, progressPct, health }: WorkshopHeaderProps) => {
   /* 项目名来自 localStorage 草稿：服务端预渲染时读不到，首帧一律用默认名；
      挂载后再切到真实名。否则 SSR「未命名项目」与 CSR 真名不一致触发 hydration mismatch
      （ISSUE #5348）。只影响这一处文本，不全局 suppressHydrationWarning。 */
@@ -104,4 +104,4 @@ export function WorkshopHeader({ title, progressPct, health }: WorkshopHeaderPro
       </div>
     </header>
   );
-}
+};

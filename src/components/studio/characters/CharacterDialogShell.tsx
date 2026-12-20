@@ -32,7 +32,7 @@ export type CharacterDialogShellProps = {
   width?: string;
 };
 
-export function CharacterDialogShell({
+export const CharacterDialogShell = ({
   children,
   description,
   submitDisabled = false,
@@ -43,7 +43,7 @@ export function CharacterDialogShell({
   onSubmit,
   open,
   pending,
-}: CharacterDialogShellProps) {
+}: CharacterDialogShellProps) => {
   return (
     <Dialog
       onOpenChange={(next) => {
@@ -70,4 +70,4 @@ export function CharacterDialogShell({
       </DialogContent>
     </Dialog>
   );
-}
+};

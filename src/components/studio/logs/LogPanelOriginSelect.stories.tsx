@@ -26,7 +26,7 @@ type Story = StoryObj<typeof OriginSelectHarness>;
  * `countsByOrigin` 与 `LogPanel` 里 `OriginSelect` 拿到的是同一份（同一 selector、同一派生），
  * 不另写「story 版计数」。
  */
-function OriginSelectHarness({ initial = "all" }: { initial?: LogOriginFilter }) {
+const OriginSelectHarness = ({ initial = "all" }: { initial?: LogOriginFilter }) => {
   const countsByOrigin = useLogPanel((state): LogOriginCounts => state.countsByOrigin);
   const [value, setValue] = useState<LogOriginFilter>(initial);
   return (
@@ -34,7 +34,7 @@ function OriginSelectHarness({ initial = "all" }: { initial?: LogOriginFilter })
       <OriginSelect countsByOrigin={countsByOrigin} onChange={setValue} value={value} />
     </div>
   );
-}
+};
 
 /** 默认（`mixed`）：三段来源混在一起，六个分桶里各自都有数。 */
 export const Default: Story = {

@@ -21,7 +21,7 @@ type WorkflowModePickChipProps = {
  * 即使 99% 的弹层没打开。订阅下沉到只在弹层打开时挂载的 PopoverAutoClose：
  * 关闭时零订阅；打开时仅该节点订阅，画布一动即关弹层。语义等价：挂载首帧跳过，
  * transform 首次变化即关闭，卸载即取消订阅。 */
-function PopoverAutoClose({ onClose }: { onClose: () => void }) {
+const PopoverAutoClose = ({ onClose }: { onClose: () => void }) => {
   const transform = useStore((state) => state.transform);
   const first = useRef(true);
   useEffect(() => {
@@ -32,14 +32,14 @@ function PopoverAutoClose({ onClose }: { onClose: () => void }) {
     onClose();
   }, [transform, onClose]);
   return null;
-}
+};
 
-export function WorkflowModePickChip({
+export const WorkflowModePickChip = ({
   modes,
   defaultMode,
   onChange,
   disabled,
-}: WorkflowModePickChipProps) {
+}: WorkflowModePickChipProps) => {
   /* 订阅只在弹层打开时挂载 —— 所以开合状态要留在本组件（受控传给基元），
    * 好决定 `PopoverAutoClose` 挂不挂。 */
   const [open, setOpen] = useState(false);
@@ -119,4 +119,4 @@ export function WorkflowModePickChip({
       />
     </>
   );
-}
+};

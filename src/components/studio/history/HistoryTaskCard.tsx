@@ -1,13 +1,5 @@
 import { memo, useState } from "react";
-import {
-  ChevronDown,
-  Copy,
-  FileText,
-  FolderOpen,
-  FolderPlus,
-  Maximize2,
-  MoreHorizontal,
-} from "lucide-react";
+import { ChevronDown, Maximize2 } from "lucide-react";
 
 import { Hint } from "~/components/ui/hint";
 import { ViewableImage } from "~/components/ui/image-viewer";
@@ -22,12 +14,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "~/components/ui/dropdown-menu";
 import { OVERLAY_MAX_HEIGHT } from "~/components/ui/overlay-max-height";
 import { ProgressBar } from "~/components/ui/progress-bar";
 import { TruncatedText } from "~/components/ui/truncated-text";
@@ -44,42 +30,13 @@ import { HistoryTaskMetaRow } from "./HistoryTaskMetaRow";
 import type { TaskItem } from "./history-types";
 import { activityAtOf, modelLabelOf, modeLabelOf, taskDurationTextOf } from "./history-list-derive";
 import { outputUnitOf, QUEUED_STATUS_STYLE, STATUS_STYLE } from "./history-utils";
-
-type HistoryTaskCardProps = {
-  /** 这一条的动作（输出目录 / 复制去重投）正在进行吗——按钮禁用态，判据在 controller。 */
-  busy: boolean;
-  /**
-   * 悬停才显示错误条与底部动作排（#5415 的实验开关）。
-   * 开启后两组信息默认不可见；卡片高度不变，避免悬停时整行跳动。
-   */
-  hoverReveal: boolean;
-  /** 「把这条的产物加入资产库」（ISSUE #4868）：打开归属 / 分类选择弹窗。 */
-  onAddToLibrary: (task: TaskItem) => void;
-  onCancel: (id: string) => void;
-  /** 「复制去重投」：把本次提交内容复制到剪贴板，回画布改完再投。 */
-  onCopyForReprint: (task: TaskItem) => void;
-  onOpenDetail: (id: string) => void;
-  /** 打开这一条的产物目录（comfyapp:// 深链）。 */
-  onOpenFolder: (task: TaskItem) => void;
-  /** 打开这一条的执行日志弹窗（与队列页同一份）。 */
-  onOpenLog: (task: TaskItem) => void;
-  onRemove: (id: string) => void;
-  onRetry: (task: TaskItem) => void;
-  /** 切换这一条的批量选择（#5704）。 */
-  onToggleSelected: (id: string) => void;
-  /** 进行中任务的模拟进度（0-100）。 */
-  progress: number;
-  /** 重试请求是否进行中（按钮禁用态）。 */
-  retrying: boolean;
-  /** 这一条是否被批量选中（#5704）。 */
-  selected: boolean;
-  task: TaskItem;
-};
+import type { HistoryTaskCardProps } from "./HistoryTaskCardParts";
+import { HistoryTaskActionBar } from "./HistoryTaskCardParts";
 
 /** 失败卡的错误警示条（ISSUE #4665 / 用户反馈 #4710）：折叠态**只留单行**
  *  （truncate），「展开」开关与错误**同一行**放在行尾；点「展开」看完整错误 +
  *  修复建议 + 结构化校验清单。完整文案始终在 DOM 里（读屏可读、可选中复制）。 */
-function CardErrorBar({
+const CardErrorBar = ({
   message,
   suggestion,
   validationErrors,
@@ -88,7 +45,7 @@ function CardErrorBar({
   /** 失败原因 → 可行动建议（`建议：…`），无建议时为 null。 */
   suggestion: string | null;
   validationErrors: TaskItem["validationErrors"];
-}) {
+}) => {
   const [expanded, setExpanded] = useState(false);
   return (
     <div className="bg-destructive/10 flex items-center gap-2 px-4 py-2" role="alert">
@@ -135,151 +92,7 @@ function CardErrorBar({
       </Button>
     </div>
   );
-}
-
-function HistoryTaskActionBar({
-  busy,
-  failed,
-  onAddToLibrary,
-  onCancel,
-  onCopyForReprint,
-  onOpenDetail,
-  onOpenFolder,
-  onOpenLog,
-  onRemove,
-  onRetry,
-  retrying,
-  st,
-  task,
-  terminal,
-}: {
-  busy: boolean;
-  failed: boolean;
-  onAddToLibrary: (task: TaskItem) => void;
-  onCancel: (id: string) => void;
-  onCopyForReprint: (task: TaskItem) => void;
-  onOpenDetail: (id: string) => void;
-  onOpenFolder: (task: TaskItem) => void;
-  onOpenLog: (task: TaskItem) => void;
-  onRemove: (id: string) => void;
-  onRetry: (task: TaskItem) => void;
-  retrying: boolean;
-  st: (typeof STATUS_STYLE)[string];
-  task: TaskItem;
-  terminal: boolean;
-}) {
-  return (
-    <div className="border-border-subtle flex flex-wrap items-center gap-2 border-t px-4 py-1.5">
-      <Button
-        aria-label="详情：查看这一条的任务"
-        className="text-ink-faint hover:text-primary-strong gap-1"
-        onClick={() => {
-          onOpenDetail(task.id);
-        }}
-        size="xs"
-        variant="ghost"
-      >
-        <Maximize2 aria-hidden className="size-3" data-icon="inline-start" />
-        详情
-      </Button>
-
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button
-              aria-label="更多操作"
-              className="text-ink-faint hover:text-primary-strong gap-1"
-              size="xs"
-              variant="ghost"
-            />
-          }
-        >
-          <MoreHorizontal aria-hidden className="size-3" data-icon="inline-start" />
-          更多
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
-          <DropdownMenuItem
-            onClick={() => {
-              onOpenLog(task);
-            }}
-          >
-            <FileText aria-hidden className="size-4" />
-            查看日志
-          </DropdownMenuItem>
-          {terminal ? (
-            <>
-              <DropdownMenuItem
-                disabled={busy}
-                onClick={() => {
-                  onOpenFolder(task);
-                }}
-              >
-                <FolderOpen aria-hidden className="size-4" />
-                打开输出目录
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={busy}
-                onClick={() => {
-                  onCopyForReprint(task);
-                }}
-              >
-                <Copy aria-hidden className="size-4" />
-                复制去重投
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={busy}
-                onClick={() => {
-                  onAddToLibrary(task);
-                }}
-              >
-                <FolderPlus aria-hidden className="size-4" />
-                加入资产库
-              </DropdownMenuItem>
-            </>
-          ) : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
-
-      <div className="ml-auto flex items-center gap-1.5">
-        {st.isActive && (
-          <Button
-            className="rounded-lg px-2.5"
-            onClick={() => {
-              onCancel(task.id);
-            }}
-            size="xs"
-            variant="warning"
-          >
-            取消
-          </Button>
-        )}
-        {(failed || task.status === "SUCCEEDED") && (
-          <Button
-            className="border-primary/40 text-primary-strong hover:bg-primary/10 rounded-lg border px-2.5"
-            disabled={retrying}
-            onClick={() => {
-              onRetry(task);
-            }}
-            size="xs"
-            variant="ghost"
-          >
-            {retrying ? "提交中…" : "↻ 重试"}
-          </Button>
-        )}
-        <Button
-          className="text-ink-faint hover:text-danger-strong rounded-lg px-2.5"
-          onClick={() => {
-            onRemove(task.id);
-          }}
-          size="xs"
-          variant="ghost"
-        >
-          删除
-        </Button>
-      </div>
-    </div>
-  );
-}
+};
 
 /** 历史记录列表中的单条任务卡片（缩略图 + 状态 + 模型/模式 + 提示词 + 错误 + 操作区）。
  *
@@ -296,7 +109,7 @@ function HistoryTaskActionBar({
  *  `memo` 是这一页渲染预算的一半（ISSUE #4559）：进度定时器每拍只动 RUNNING 卡的
  *  `progress` 一个数字，其余卡的 props（task / 回调 / 布尔）引用与值都稳定 ——
  *  不 memo 时「加载更多」累积的几十上百张静止卡每 1.5s 陪跑一次整树 diff。 */
-export const HistoryTaskCard = memo(function HistoryTaskCard({
+const HistoryTaskCardContent = ({
   task,
   progress,
   retrying,
@@ -312,7 +125,7 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
   onOpenFolder,
   onCopyForReprint,
   onToggleSelected,
-}: HistoryTaskCardProps) {
+}: HistoryTaskCardProps) => {
   const st = STATUS_STYLE[task.status] ?? QUEUED_STATUS_STYLE;
   const terminal =
     task.status === "SUCCEEDED" || task.status === "FAILED" || task.status === "CANCELLED";
@@ -606,4 +419,5 @@ export const HistoryTaskCard = memo(function HistoryTaskCard({
       </Dialog>
     </div>
   );
-});
+};
+export const HistoryTaskCard = memo(HistoryTaskCardContent);

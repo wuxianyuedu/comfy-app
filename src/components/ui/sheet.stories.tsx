@@ -91,13 +91,7 @@ export const CustomHeader: Story = {
   ),
 };
 
-/** 受控打开：与 dialog 同款 —— 抽屉的开关状态住在调用处（如「点节点名
- *  打开详情」由 store 驱动），而不是靠 trigger。 */
-export const Controlled: Story = {
-  render: () => <ControlledDemo />,
-};
-
-function ControlledDemo() {
+const ControlledDemo = () => {
   const [open, setOpen] = useState(false);
   return (
     <div className="flex flex-col items-start gap-3">
@@ -119,4 +113,10 @@ function ControlledDemo() {
       </Sheet>
     </div>
   );
-}
+};
+
+/** 受控打开：与 dialog 同款 —— 抽屉的开关状态住在调用处（如「点节点名
+ *  打开详情」由 store 驱动），而不是靠 trigger。 */
+export const Controlled: Story = {
+  render: () => <ControlledDemo />,
+};

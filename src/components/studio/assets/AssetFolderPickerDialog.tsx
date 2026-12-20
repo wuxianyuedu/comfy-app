@@ -20,7 +20,7 @@ import { TruncatedText } from "~/components/ui/truncated-text";
 import { cn } from "~/lib/utils";
 import { flattenFolderTree, type FolderNode } from "~/lib/media/asset-folders";
 
-export function AssetFolderPickerDialog({
+export const AssetFolderPickerDialog = ({
   assetCount = 1,
   assetName,
   currentPath,
@@ -42,7 +42,7 @@ export function AssetFolderPickerDialog({
   pending: boolean;
   /** 当前分类的目录树。 */
   tree: Array<FolderNode>;
-}) {
+}) => {
   const rows = flattenFolderTree(tree);
   const multiple = assetCount > 1;
   const atRoot = !multiple && currentPath === null;
@@ -132,4 +132,4 @@ export function AssetFolderPickerDialog({
       </DialogContent>
     </Dialog>
   );
-}
+};

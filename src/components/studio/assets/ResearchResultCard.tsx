@@ -56,7 +56,7 @@ export function buildResearchLibraryTarget(
   };
 }
 
-export function ResearchResultCard({
+export const ResearchResultCard = ({
   id,
   imageLabel,
   mediaActions,
@@ -77,7 +77,7 @@ export function ResearchResultCard({
   onRetry?: () => void;
   renderMedia?: (result: ResearchResultMeta) => ReactNode;
   result?: ResearchResultMeta;
-}) {
+}) => {
   const running = result?.status === "pending" || result?.status === "cancelling";
   /* 配方行（维度 B · Stage 2）：模型 / 尺寸至少有一项才出现；提示词有才跟一行。
      数据来自生成时的参数快照，预览与重试都不必回翻生成面板。 */
@@ -176,4 +176,4 @@ export function ResearchResultCard({
       )}
     </div>
   );
-}
+};

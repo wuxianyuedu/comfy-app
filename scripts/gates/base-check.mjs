@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * base-check.mjs — 「被门禁拦下时，先复算 master 基线」这件事的执行者
  * （规范 §13.6.2 第 1 步）。

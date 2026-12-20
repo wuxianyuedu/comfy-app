@@ -19,7 +19,7 @@ import { Hint } from "~/components/ui/hint";
 
 import { useComfyuiViewSwitch } from "./hooks/use-comfyui-view-switch";
 
-export function ComfyuiViewSwitch() {
+export const ComfyuiViewSwitch = () => {
   const c = useComfyuiViewSwitch();
   if (!c.visible) {
     return null;
@@ -49,4 +49,4 @@ export function ComfyuiViewSwitch() {
       </Button>
     </Hint>
   );
-}
+};

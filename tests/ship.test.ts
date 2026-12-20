@@ -146,7 +146,7 @@ import {
   runIssueAction,
 } from "../scripts/ship/ship-claim.mjs";
 import {
-  cleanBranch,
+  cleanupBranch,
   createOrReusePull,
   mergeAndVerify,
   reportVerdict,
@@ -2397,7 +2397,7 @@ function fragRoot(files: Record<string, string>) {
 }
 
 describe("cleanBranch：删的是 ref，判的还是回读 —— 两边各问一次事实", () => {
-  type FakeResult = {
+  type CleanBranchFakeResult = {
     error: string | null;
     status: number;
     stderr: string;
@@ -2423,13 +2423,13 @@ describe("cleanBranch：删的是 ref，判的还是回读 —— 两边各问�
   ) {
     const calls: Array<string> = [];
     const log: Array<string> = [];
-    const ok = (stdout = "", status = 0): FakeResult => ({
+    const ok = (stdout = "", status = 0): CleanBranchFakeResult => ({
       status,
       stdout,
       stderr: "",
       error: null,
     });
-    const run = (_cmd: string, args: Array<string>): FakeResult => {
+    const run = (_cmd: string, args: Array<string>): CleanBranchFakeResult => {
       calls.push(args.join(" "));
       const key = args.join(" ");
       if (key.startsWith("rev-parse --short")) {
@@ -2467,7 +2467,7 @@ describe("cleanBranch：删的是 ref，判的还是回读 —— 两边各问�
 
   it("两边都回读到「没有了」才算清理完成，并把恢复线那行 sha 打出来", () => {
     const f = gitIo();
-    const code = cleanBranch({
+    const code = cleanupBranch({
       run: f.run,
       log: (l) => f.log.push(l),
       ...base,
@@ -2487,7 +2487,7 @@ describe("cleanBranch：删的是 ref，判的还是回读 —— 两边各问�
   it("负控制①：push 退 0 但远端回读仍然有 ⇒ 红（回执不算结论）", () => {
     const f = gitIo({ remoteStillThere: true });
     expect(
-      cleanBranch({
+      cleanupBranch({
         run: f.run,
         log: (l) => f.log.push(l),
         ...base,
@@ -2499,7 +2499,7 @@ describe("cleanBranch：删的是 ref，判的还是回读 —— 两边各问�
   it("负控制②：远端回读**没跑起来** ⇒ 2，不判「已删」也不判「还在」", () => {
     const f = gitIo({ lsRemoteFails: true });
     expect(
-      cleanBranch({
+      cleanupBranch({
         run: f.run,
         log: (l) => f.log.push(l),
         ...base,
@@ -2511,7 +2511,7 @@ describe("cleanBranch：删的是 ref，判的还是回读 —— 两边各问�
   it("负控制③：本地 show-ref 仍查得到 ⇒ 红，不记「已清理」", () => {
     const f = gitIo({ localStillThere: true });
     expect(
-      cleanBranch({
+      cleanupBranch({
         run: f.run,
         log: (l) => f.log.push(l),
         ...base,
@@ -2522,7 +2522,7 @@ describe("cleanBranch：删的是 ref，判的还是回读 —— 两边各问�
 
   it("没有验真的合并 ⇒ 一次伸手都不伸（`-D` 那一步是删唯一的对象）", () => {
     const f = gitIo();
-    const code = cleanBranch({
+    const code = cleanupBranch({
       run: f.run,
       log: (l) => f.log.push(l),
       remote: "cnb",
@@ -2536,7 +2536,7 @@ describe("cleanBranch：删的是 ref，判的还是回读 —— 两边各问�
 
   it("没要求 ⇒ 这一格根本不存在（不落码、不打字、不伸手）", () => {
     const f = gitIo();
-    const code = cleanBranch({
+    const code = cleanupBranch({
       run: f.run,
       log: (l) => f.log.push(l),
       ...base,
@@ -2549,7 +2549,7 @@ describe("cleanBranch：删的是 ref，判的还是回读 —— 两边各问�
 
   it("远端名取不到 ⇒ 2，且不去删本地那一半冒充「清理完成」", () => {
     const f = gitIo();
-    const code = cleanBranch({
+    const code = cleanupBranch({
       run: f.run,
       log: (l) => f.log.push(l),
       remote: null,
@@ -2568,7 +2568,7 @@ describe("cleanBranch：删的是 ref，判的还是回读 —— 两边各问�
       localStillThere: true,
       toplevel: "C:/ws/branch3",
     });
-    const code = cleanBranch({
+    const code = cleanupBranch({
       run: f.run,
       log: (l) => f.log.push(l),
       ...base,
@@ -2589,7 +2589,7 @@ describe("cleanBranch：删的是 ref，判的还是回读 —— 两边各问�
       localStillThere: true,
       toplevel: "C:/ws/branch3",
     });
-    const code = cleanBranch({
+    const code = cleanupBranch({
       run: f.run,
       log: (l) => f.log.push(l),
       ...base,
@@ -4490,14 +4490,14 @@ describe("pollUntilTerminal：读数连着若干次一模一样就断流，不�
    * （sn / data.status / pipeline 完成数-总数 / stage 完成数-总数），任一件变了就归零，故只掐重复不掐慢。
    * stage 级是 2026-10-22 补的（PR 一条 pipeline 三十几个 stage）；另须「此刻没有一格在飞」（#2184：计数离散）才叫停滞。
    */
-  type FakeResult = {
+  type StallFakeResult = {
     error: string | null;
     status: number;
     stderr: string;
     stdout: string;
   };
   const SHA = "d02ec96364d5f3713b77c91b0d3fe789878f1747";
-  const ok = (stdout: string): FakeResult => ({
+  const ok = (stdout: string): StallFakeResult => ({
     status: 0,
     stdout,
     stderr: "",
@@ -4523,7 +4523,7 @@ describe("pollUntilTerminal：读数连着若干次一模一样就断流，不�
     const log: Array<string> = [];
     const calls: Array<string> = [];
     let i = 0;
-    const run = (_cmd: string, args: Array<string>): FakeResult => {
+    const run = (_cmd: string, args: Array<string>): StallFakeResult => {
       calls.push(args.join(" "));
       if (args[1] === "get-build-logs") {
         const builds =
@@ -4835,7 +4835,7 @@ describe("pollUntilTerminal：读数连着若干次一模一样就断流，不�
     const statusCalls: Array<string> = [];
     let logsCalls = 0;
     let statusReads = 0;
-    const run = (_cmd: string, args: Array<string>): FakeResult => {
+    const run = (_cmd: string, args: Array<string>): StallFakeResult => {
       if (args[1] === "get-build-logs") {
         logsCalls += 1;
         const builds =
@@ -4879,7 +4879,7 @@ describe("pollUntilTerminal：读数连着若干次一模一样就断流，不�
     const log: Array<string> = [];
     let logsCalls = 0;
     let statusReads = 0;
-    const run = (_cmd: string, args: Array<string>): FakeResult => {
+    const run = (_cmd: string, args: Array<string>): StallFakeResult => {
       if (args[1] === "get-build-logs") {
         logsCalls += 1;
         if (logsCalls > 1) {
@@ -5198,14 +5198,14 @@ describe("#3620：门禁本体在 GA 的那一跑，读数要说明「绿是谁�
 });
 
 describe("被取消的那一跑：结论是「没有结论」，不是「CI 红」（ISSUE #2158 第 2 条）", () => {
-  type FakeResult = {
+  type CancelledFakeResult = {
     error: string | null;
     status: number;
     stderr: string;
     stdout: string;
   };
   const SHA = "d02ec96364d5f3713b77c91b0d3fe789878f1747";
-  const ok = (stdout: string): FakeResult => ({
+  const ok = (stdout: string): CancelledFakeResult => ({
     status: 0,
     stdout,
     stderr: "",
@@ -5235,7 +5235,7 @@ describe("被取消的那一跑：结论是「没有结论」，不是「CI 红�
 
   function io() {
     const log: Array<string> = [];
-    const run = (_cmd: string, args: Array<string>): FakeResult => {
+    const run = (_cmd: string, args: Array<string>): CancelledFakeResult => {
       if (args[1] === "get-build-logs") {
         return ok(
           JSON.stringify({
@@ -8611,7 +8611,7 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
    * 就是那个 typedef，少一个字段（尤其 `stderr`）会在 `fake()` 调用点报 TS 错。这里用 TS 语法而非 JSDoc `@type`：
    * `.ts` 里 JSDoc 注解被静默忽略（实测报 `Property 'branch' does not exist on type '{}'`）。
    */
-  type FakeResult = {
+  type MainFakeResult = {
     error: string | null;
     status: number;
     stderr: string;
@@ -8659,11 +8659,11 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
 
   /** 一份合法的空 tar（只需造一次：`tar -c -T /dev/null` 常量输出）。 */
   let emptyTarCache: Buffer | null = null;
-  function EMPTY_TAR(): Buffer {
+  const EMPTY_TAR = (): Buffer => {
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     emptyTarCache ??= spawnSync("tar", ["-c", "-T", "/dev/null"]).stdout ?? Buffer.alloc(0);
     return emptyTarCache;
-  }
+  };
 
   /**
    * 造一个 git / cnb / node 的替身，并**记录每一次调用**。
@@ -8674,13 +8674,13 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
     const branch = env.branch ?? "feat/x";
     const frags = env.frags ?? ["changelog.d/0-x.md"];
     const dirty = env.dirty ?? [];
-    const ok = (stdout: string, stderr = ""): FakeResult => ({
+    const ok = (stdout: string, stderr = ""): MainFakeResult => ({
       status: 0,
       stdout,
       stderr,
       error: null,
     });
-    const run = (cmd: string, args: Array<string>): FakeResult => {
+    const run = (cmd: string, args: Array<string>): MainFakeResult => {
       calls.push([cmd, ...args].join(" "));
       const key = args.join(" ");
       if (cmd === "cnb" && args[0] === "--version") {
@@ -9068,7 +9068,7 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
        * 装配层与 preflight（都在 push 之前）读到的仍是 feat/x。按调用次数翻牌会把
        * 「这一族又多读了一次 HEAD」这种无关变化也演成漂移。 */
       let pushed = false;
-      const run = (cmd: string, args: Array<string>): FakeResult => {
+      const run = (cmd: string, args: Array<string>): MainFakeResult => {
         const key = args.join(" ");
         if (cmd === "git" && key === "rev-parse --abbrev-ref HEAD" && pushed) {
           return { status: 0, stdout: "feat/switched\n", stderr: "", error: null };
@@ -9109,7 +9109,7 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
       const heard: Array<string> = [];
       const base = fake({ chain: true });
       let polled = false;
-      const run = (cmd: string, args: Array<string>): FakeResult => {
+      const run = (cmd: string, args: Array<string>): MainFakeResult => {
         const key = args.join(" ");
         if (cmd === "git" && key === "rev-parse --abbrev-ref HEAD" && polled) {
           return { status: 0, stdout: "feat/switched\n", stderr: "", error: null };
@@ -9151,7 +9151,7 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
       const heard: Array<string> = [];
       const base = fake({ chain: true });
       let getPulls = 0;
-      const run = (cmd: string, args: Array<string>): FakeResult => {
+      const run = (cmd: string, args: Array<string>): MainFakeResult => {
         const key = args.join(" ");
         if (cmd === "cnb" && key.includes("get-pull")) {
           getPulls += 1;
@@ -9612,14 +9612,14 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
       fs.writeFileSync(prFile, "## 根因\n\n读数：这条 PR 的正文由 ship 注入。\n", "utf8");
       const base = fake({ chain: true });
       /** `fake()` 里的 `ok` 是闭包内的，这里补一份同形的应答。 */
-      const answer = (stdout: string): FakeResult => ({
+      const answer = (stdout: string): MainFakeResult => ({
         status: 0,
         stdout,
         stderr: "",
         error: null,
       });
       let written = "";
-      const run = (cmd: string, args: Array<string>): FakeResult => {
+      const run = (cmd: string, args: Array<string>): MainFakeResult => {
         const key = args.join(" ");
         if (cmd === "cnb" && key.includes("patch-pull")) {
           const at = args.indexOf("--body-file");
@@ -9689,7 +9689,7 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
    *  先 `base.run` 再覆盖 —— 反过来写会绕过记录，于是「断言它有没有伸出这条手」
    *  拿到的是空数组，看起来像「没伸手」，实际是我的量具没接上（这一格错过一次）。 */
   function overrideRun(base: ReturnType<typeof fake>, answers: Record<string, string>) {
-    return (cmd: string, args: Array<string>): FakeResult => {
+    return (cmd: string, args: Array<string>): MainFakeResult => {
       const r = base.run(cmd, args);
       const key = args.join(" ");
       for (const [needle, stdout] of Object.entries(answers)) {
@@ -9762,7 +9762,7 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
     try {
       const heard: Array<string> = [];
       const base = fake({ chain: true });
-      const run = (cmd: string, args: Array<string>): FakeResult => {
+      const run = (cmd: string, args: Array<string>): MainFakeResult => {
         const key = args.join(" ");
         if (cmd === "git" && key.includes("log --no-merges")) {
           return key.includes("cnb/feat/parent..HEAD")
@@ -9853,7 +9853,7 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
       const heard: Array<string> = [];
       const calls: Array<string> = [];
       const base = fake({ upstream: "cnb/feat/parent" });
-      const run = (cmd: string, args: Array<string>): FakeResult => {
+      const run = (cmd: string, args: Array<string>): MainFakeResult => {
         const key = args.join(" ");
         calls.push([cmd, ...args].join(" "));
         if (cmd === "git" && key.includes("log --no-merges")) {
@@ -10187,7 +10187,7 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
      * 与 stderr 一起转述出来：这一族宁可说一句「没跑起来」，也不许替执行者总结。 */
     const heard: Array<string> = [];
     const base = fake();
-    const run = (cmd: string, args: Array<string>): FakeResult => {
+    const run = (cmd: string, args: Array<string>): MainFakeResult => {
       if (cmd === "cnb" && args.join(" ").includes("post-pull")) {
         return {
           status: 0,
@@ -10465,7 +10465,7 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
       try {
         const heard: Array<string> = [];
         const base = fake({ chain: true });
-        const run = (cmd: string, args: Array<string>): FakeResult => {
+        const run = (cmd: string, args: Array<string>): MainFakeResult => {
           const key = args.join(" ");
           if (cmd === "cnb" && key.includes("get-pull")) {
             return {
@@ -10569,7 +10569,7 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
     it("conflictFiles：按真实形状三段分型 —— 退 1 取名字段、退 0 是干净合并、其余才是探测不到", () => {
       expect(
         conflictFiles({
-          run: (_cmd: string, _args: Array<string>): FakeResult => {
+          run: (_cmd: string, _args: Array<string>): MainFakeResult => {
             throw new Error("基线缺时不许发这一问");
           },
           baseRef: null,
@@ -12463,7 +12463,7 @@ describe("staleBaseReading：基线混有已 squash 落地的旧提交（ISSUE #
     expect(text).not.toContain("53c07e21cdef"); // 不整串刷屏
     expect(text).toContain("rebase --onto");
     expect(text).toContain("读数");
-    expect(text).toContain("#4951");
+    expect(text).toContain("不拦你");
   });
 
   it("多笔混入 ⇒ 逐一点名；无空格的 `-<sha>` 形态也认", () => {

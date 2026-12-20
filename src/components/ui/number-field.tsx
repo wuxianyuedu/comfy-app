@@ -34,7 +34,7 @@ type NumberFieldProps = {
   value: number;
 };
 
-export function NumberField({
+export const NumberField = ({
   value,
   onChange,
   min = 0,
@@ -45,7 +45,7 @@ export function NumberField({
   ariaLabel,
   className,
   disabled = false,
-}: NumberFieldProps) {
+}: NumberFieldProps) => {
   const [draft, setDraft] = useState<string | null>(null);
 
   /* 「按某档小数位写数」走唯一出口（`~/lib/number-format`，规范 16 §16.2.4.54）——
@@ -173,6 +173,6 @@ export function NumberField({
       </Hint>
     </div>
   );
-}
+};
 
 export default NumberField;

@@ -62,7 +62,13 @@ export type IOEditContextValue = ReturnType<typeof useIOEditContext>;
  *  NodeIdChip — 节点头部 `#id` 章，点击弹出 JSON 查看器。
  *  数据来自 store hook `useNodeJsonViewer`（弹层本身的挂点在 WorkflowStores）。
  * ──────────────────────────────────────────────────────────────────────── */
-export function NodeIdChip({ nodeId, variant }: { nodeId: string; variant: "node" | "subgraph" }) {
+export const NodeIdChip = ({
+  nodeId,
+  variant,
+}: {
+  nodeId: string;
+  variant: "node" | "subgraph";
+}) => {
   const viewerApi = useNodeJsonViewer();
   const ref = React.useRef<HTMLButtonElement | null>(null);
   const requestShow = viewerApi.requestShow;
@@ -112,10 +118,10 @@ export function NodeIdChip({ nodeId, variant }: { nodeId: string; variant: "node
       </Button>
     </Hint>
   );
-}
+};
 
 /** rgthree Power Lora Loader — 每行参数暴露的勾选（输入→左；输出→右）。 */
-export function IoCheckbox({ ioRef, io }: { io: IOEditContextValue; ioRef: IoRef }) {
+export const IoCheckbox = ({ ioRef, io }: { io: IOEditContextValue; ioRef: IoRef }) => {
   const key = `${ioRef.nodeId}::${ioRef.kind}::${ioRef.name}`;
   const checked = !!io.workflowIO[key];
   const isOut = ioRef.direction === "output";
@@ -149,4 +155,4 @@ export function IoCheckbox({ ioRef, io }: { io: IOEditContextValue; ioRef: IoRef
       />
     </Hint>
   );
-}
+};

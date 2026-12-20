@@ -21,7 +21,7 @@ import {
 import { enterCommit } from "~/components/ui/use-enter-commit";
 import { Input } from "~/components/ui/input";
 
-export function AssetFolderNameDialog({
+export const AssetFolderNameDialog = ({
   initialName,
   onClose,
   onSubmit,
@@ -35,7 +35,7 @@ export function AssetFolderNameDialog({
   onSubmit: (name: string) => Promise<boolean>;
   pending: boolean;
   title: string;
-}) {
+}) => {
   const [name, setName] = useState(initialName);
 
   const submit = async () => {
@@ -94,4 +94,4 @@ export function AssetFolderNameDialog({
       </DialogContent>
     </Dialog>
   );
-}
+};

@@ -65,14 +65,14 @@ function findByPath(root: HTMLElement, path: string): HTMLElement | null {
 const RESTORE_INTERVAL_MS = 150;
 const RESTORE_BUDGET_MS = 5000;
 
-export function HeavyViewGate({
+export const HeavyViewGate = ({
   active = true,
   children,
 }: {
   /** 是否当前页签；缺省 true（无页签语境的渲染路径按「就是当前屏」处理）。 */
   active?: boolean;
   children: ReactNode;
-}) {
+}) => {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   /** 活跃期滚动过的容器 → 位置（键是路径：元素身份随重挂全部换新）。 */
   const scrolled = useRef<Map<string, number>>(new Map());
@@ -150,4 +150,4 @@ export function HeavyViewGate({
       <Activity mode={active ? "visible" : "hidden"}>{children}</Activity>
     </div>
   );
-}
+};

@@ -14,7 +14,7 @@ import { useShotReview } from "./hooks/use-shot-review";
 import { ContentVersionPanel } from "./ContentVersionPanel";
 import { useContentVersions } from "./hooks/use-content-versions";
 
-export function StoryboardPlanner(props: Props) {
+export const StoryboardPlanner = (props: Props) => {
   const { shots, scenes, characters, styles } = props;
   const planner = useStoryboardPlanner(props);
   const {
@@ -270,4 +270,4 @@ export function StoryboardPlanner(props: Props) {
       />
     </div>
   );
-}
+};

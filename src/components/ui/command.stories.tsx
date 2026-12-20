@@ -59,16 +59,7 @@ export const Inline: Story = {
   ),
 };
 
-/**
- * `CommandDialog`：**打开**才渲染内部（这正是上面那条硬约束藏得住的原因）
- * —— 所以这一档是判据的现场，画布上必须点开。默认文案「命令面板」
- * 由 `title` 给，`showCloseButton` 默认 `false`（面板自己有关闭出口）。
- */
-export const InDialog: Story = {
-  render: () => <DialogDemo />,
-};
-
-function DialogDemo() {
+const DialogDemo = () => {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -107,7 +98,16 @@ function DialogDemo() {
       </CommandDialog>
     </>
   );
-}
+};
+
+/**
+ * `CommandDialog`：**打开**才渲染内部（这正是上面那条硬约束藏得住的原因）
+ * —— 所以这一档是判据的现场，画布上必须点开。默认文案「命令面板」
+ * 由 `title` 给，`showCloseButton` 默认 `false`（面板自己有关闭出口）。
+ */
+export const InDialog: Story = {
+  render: () => <DialogDemo />,
+};
 
 /** 空态：搜到一个不存在的词时 `CommandEmpty` 才出现 —— 它是「这个面板不是
  *  坏了」的唯一出口（规范 10.5）。打开面板后输入 `zzz` 看这一档。 */

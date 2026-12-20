@@ -8,7 +8,7 @@ import { Button } from "~/components/ui/button";
 import type { AssetBatchReport } from "./hooks/use-asset-library";
 
 /** #6061 结果条：批量动作成功数 + 逐条点名失败。 */
-export function AssetBatchReportBar({ report }: { report: AssetBatchReport }) {
+export const AssetBatchReportBar = ({ report }: { report: AssetBatchReport }) => {
   return (
     <div
       aria-live="polite"
@@ -30,9 +30,9 @@ export function AssetBatchReportBar({ report }: { report: AssetBatchReport }) {
       )}
     </div>
   );
-}
+};
 
-export function AssetBatchBar({
+export const AssetBatchBar = ({
   count,
   outsideCount = 0,
   onClear,
@@ -48,7 +48,7 @@ export function AssetBatchBar({
   /** 选中但不在当前列表里的份数（ISSUE #6068）：搜索把快照行过滤掉后仍算已选
    * （跨搜索保留是刻意设计），这里把那部分说出来；完整列表下恒为 0、不渲染。 */
   outsideCount?: number;
-}) {
+}) => {
   return (
     <div
       className="border-border bg-surface mb-3 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2"
@@ -74,4 +74,4 @@ export function AssetBatchBar({
       </Button>
     </div>
   );
-}
+};

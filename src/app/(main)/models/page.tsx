@@ -9,10 +9,11 @@ export const metadata = { title: "模型库" };
  * 地址栏直达与首页「去模型库」的落点不变。本页只给 `metadata`（`"use client"` 与 `export const metadata` 不能共存），
  * 页头在 `ModelLibrary` 里（`pageHeaderTitle` 是 client 侧函数，server component 调不到）；不在 `AppShell`，`ViewActions` 退化成屏内右对齐。
  */
-export default function ModelsPage() {
+const ModelsPage = () => {
   return (
     <div className="py-6" data-view="models">
       <ModelLibrary />
     </div>
   );
-}
+};
+export default ModelsPage;

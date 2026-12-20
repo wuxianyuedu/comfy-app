@@ -9,23 +9,23 @@ import { dialogBackdropClass } from "~/components/ui/dialog-overlay";
 import { Button } from "~/components/ui/button";
 import { XIcon } from "lucide-react";
 
-function Dialog({ ...props }: DialogPrimitive.Root.Props) {
+const Dialog = ({ ...props }: DialogPrimitive.Root.Props) => {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
-}
+};
 
-function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {
+const DialogTrigger = ({ ...props }: DialogPrimitive.Trigger.Props) => {
   return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />;
-}
+};
 
-function DialogPortal({ ...props }: DialogPrimitive.Portal.Props) {
+const DialogPortal = ({ ...props }: DialogPrimitive.Portal.Props) => {
   return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />;
-}
+};
 
-function DialogClose({ ...props }: DialogPrimitive.Close.Props) {
+const DialogClose = ({ ...props }: DialogPrimitive.Close.Props) => {
   return <DialogPrimitive.Close data-slot="dialog-close" {...props} />;
-}
+};
 
-function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) {
+const DialogOverlay = ({ className, ...props }: DialogPrimitive.Backdrop.Props) => {
   return (
     <DialogPrimitive.Backdrop
       className={cn(
@@ -37,9 +37,9 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
       {...props}
     />
   );
-}
+};
 
-function DialogContent({
+const DialogContent = ({
   className,
   /** 给弹窗本体的额外 class（如形态按状态切换的宽度/边框）；与调用处传入的
    *  `className` 分开，是为了让「内容体」与「外层容器」各自可覆盖。 */
@@ -60,7 +60,7 @@ function DialogContent({
   popupClassName?: string;
   showCloseButton?: boolean;
   showOverlay?: boolean;
-}) {
+}) => {
   return (
     <DialogPortal>
       {/* 遮罩由本组件默认渲染：base-ui 的 `Dialog.Backdrop` 是独立一层，`DialogPortal` 只自动注入一层无色的 `InternalBackdrop`（`role="presentation"`，仅用于外部点击判定与 pointer-events 兜底），肉眼看不见。
@@ -95,22 +95,22 @@ function DialogContent({
       </DialogPrimitive.Popup>
     </DialogPortal>
   );
-}
+};
 
-function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
+const DialogHeader = ({ className, ...props }: React.ComponentProps<"div">) => {
   return (
     <div className={cn("flex flex-col gap-2", className)} data-slot="dialog-header" {...props} />
   );
-}
+};
 
-function DialogFooter({
+const DialogFooter = ({
   className,
   showCloseButton = false,
   children,
   ...props
 }: React.ComponentProps<"div"> & {
   showCloseButton?: boolean;
-}) {
+}) => {
   return (
     <div
       className={cn(
@@ -126,9 +126,9 @@ function DialogFooter({
       )}
     </div>
   );
-}
+};
 
-function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
+const DialogTitle = ({ className, ...props }: DialogPrimitive.Title.Props) => {
   return (
     <DialogPrimitive.Title
       className={cn("font-heading text-base leading-none font-medium", className)}
@@ -136,9 +136,9 @@ function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
       {...props}
     />
   );
-}
+};
 
-function DialogDescription({ className, ...props }: DialogPrimitive.Description.Props) {
+const DialogDescription = ({ className, ...props }: DialogPrimitive.Description.Props) => {
   return (
     <DialogPrimitive.Description
       className={cn(
@@ -149,7 +149,7 @@ function DialogDescription({ className, ...props }: DialogPrimitive.Description.
       {...props}
     />
   );
-}
+};
 
 export {
   Dialog,

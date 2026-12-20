@@ -53,6 +53,9 @@ import process from "node:process";
 
 import { resolveMergeBaseRef } from "./base-check.mjs";
 import { recomputeTimeoutMs, runGateStep } from "../launcher-core/shell.mjs";
+import { parseRefLines, normalizeRemoteUrl } from "./premerge-proof-parts.mjs";
+
+export { parseRefLines };
 
 /* 复算预算解析的唯一实现在 launcher-core/shell.mjs（ISSUE #4889）：这里 re-export，
  * ship-exec.mjs 等既有调用方的导入路径一字不变，也不会长出第二套解析。 */
@@ -65,25 +68,6 @@ const HERE = import.meta.dirname;
 const ROOT = path.resolve(HERE, "..", "..");
 const PROVEN_FILE_NAME = "comfy-premerge-proof.json";
 const ZERO_SHA = /^0+$/;
-
-/**
- * 解析 pre-push 的 stdin（一行一个待推送的 ref）。
- *
- * @param {string} stdinText
- * @returns {{localRef: string, localSha: string, remoteRef: string, remoteSha: string}[]}
- */
-export function parseRefLines(stdinText) {
-  return String(stdinText)
-    .split("\n")
-    .map((line) => line.trim().split(/\s+/))
-    .filter((cols) => cols.length >= 4)
-    .map((cols) => ({
-      localRef: cols[0] ?? "",
-      localSha: cols[1] ?? "",
-      remoteRef: cols[2] ?? "",
-      remoteSha: cols[3] ?? "",
-    }));
-}
 
 /**
  * 挑出「值得为它复算」的 ref：推向分支（不是 tag、不是删除）、且不是 master 本身。
@@ -138,26 +122,6 @@ export function isForeignRemotePush(pushUrl, remoteUrls) {
     return false;
   }
   return !known.includes(url);
-}
-
-/**
- * 远端 URL 归一：去空白、去尾斜杠、去 `.git` 后缀、小写主机名与协议头。
- *
- * 只归一**确实等价**的那几处（协议大小写、尾斜杠、`.git` 后缀）：凭据、端口、路径大小写
- * 都不动 —— 那几处一动就可能把两个不同的远端判成同一个，而这一判的误判方向是「跳过」。
- *
- * @param {string | null | undefined} raw
- * @returns {string}
- */
-function normalizeRemoteUrl(raw) {
-  const text = String(raw ?? "").trim();
-  if (!text) {
-    return "";
-  }
-  return text
-    .replace(/\/+$/, "")
-    .replace(/\.git$/i, "")
-    .replace(/^(?<scheme>\w+):\/\//, (_m, scheme) => `${String(scheme).toLowerCase()}://`);
 }
 
 /**

@@ -7,7 +7,7 @@ const EVENT_LABEL: Record<string, string> = {
   project_content_saved: "保存了剧本 / 角色 / 分镜",
 };
 
-export function ProjectActivityPanel({ projectId }: { projectId?: string }) {
+export const ProjectActivityPanel = ({ projectId }: { projectId?: string }) => {
   const { items } = useProjectActivity(projectId);
   if (!projectId) {
     return null;
@@ -33,4 +33,4 @@ export function ProjectActivityPanel({ projectId }: { projectId?: string }) {
       )}
     </div>
   );
-}
+};

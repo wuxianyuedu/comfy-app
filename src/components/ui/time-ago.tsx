@@ -40,11 +40,11 @@ export type TimeAgoProps = {
   value: string | number;
 };
 
-export function TimeAgo({ value, suffix, maxDays, fallback, placeholder }: TimeAgoProps) {
+export const TimeAgo = ({ value, suffix, maxDays, fallback, placeholder }: TimeAgoProps) => {
   const mounted = useMounted();
   const stable = placeholder ?? `刚刚${suffix ?? ""}`;
   if (!mounted) {
     return <>{stable}</>;
   }
   return <>{timeAgo(value, { suffix, maxDays }) ?? fallback ?? stable}</>;
-}
+};

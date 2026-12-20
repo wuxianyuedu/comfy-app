@@ -2305,6 +2305,70 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 - `filename-case-p1.mjs` / `p2.mjs` 删除、`LEDGERED_RULES` 10 → 7、`ZERO_RULES` 补登三条规则；
   `check-oxlint-zero-rules` 的 `toErrorEntry` 让清单自带 `options` 优先于预设（filename-case 的 ignore 由此生效）。
 
+**清账进度（2026-12-19，B 批：`no-shadow` 整件清零，66 处 / 25 份）**：
+
+- 测试内重复声明的局部变量 / 类型别名与回调参数按作用域改名（`entries` → `derivedEntries`、
+  `CTX` → `CTX_SKELETON`、`FakeResult` → 各 describe 专属名等）；`lifecycle.test.ts` 里与顶层
+  import 重复的动态解构改为直接用顶层 import（仅保留 `findPidsForMainPy` 那一项）；
+  `ship-platform.mjs` 的 `cleanBranch` 函数改名 `cleanupBranch`（不增行，维持 900 行硬闸内）；
+- `no-shadow.mjs` 删除、`LEDGERED_RULES` 7 → 6、`ZERO_RULES` 补登该规则。
+
+**清账进度（2026-12-19，B 批：`react/function-component-definition` 整件清零，593 份 / 1041 处）**：
+
+- 组件函数声明统一改为箭头函数（`export default function` 改「先 `const` 再 `export default`」，
+  泛型在 `.tsx` 补尾逗号）；箭头不提升带来的前向引用按依赖顺序重排（74 次移动），
+  `memo` / `forwardRef` 内命名函数表达式与返回的匿名组件补 39 处 `displayName`（`react/display-name` 归位）；
+- `function-component-definition-p1.mjs` / `p2.mjs` 删除（其中 `SpriteSheetPreview.tsx` 那条已无命中，随账删行）、
+  `LEDGERED_RULES` 6 → 5、`ZERO_RULES` 补登该规则（选项照抄预设 `arrow-function`）。
+
+**清账进度（2026-12-20，B 批：`typescript/no-non-null-assertion` 整件清零，非测试源码 4 份 / 6 处）**：
+
+- 测试类文件（`tests/**` / `e2e/**` / `*.test.*` / `*.spec.*` / `__tests__/**`）按既有
+  `check-non-null-assertions` 口径作为规则的文件类例外（`fullRulesetScopeExclusions` 唯一出处，
+  判决配置与 zero-rules 闸共用同一份 `overrides`）；
+- 非测试源码 6 处改守卫 / 行内理由：`.storybook/screen-frame.tsx`、`scripts/db/migrate-artifact-taxonomy.mts`、
+  `tools/measure-log-store.ts` 改显式判空与兜底，`src/lib/core/repository-skill.ts` 的 drizzle `or()` 保留
+  台账禁用并写明 `LEGIT_SITES` 理由；`no-non-null-assertion.mjs` 删除、`ZERO_RULES` 补登。
+
+**清账进度（2026-12-20，B 批：`no-console` 整件清零）**：
+
+- 命令行脚本 / 工具 / 测试类文件（`scripts/**`、`tools/**`、`e2e/**`、`tests/**`、`*.test.*` 等）
+  按文件类例外；src 内非测试 45 处 / 22 份逐处理由（客户端 console 走 `LogProvider` 拦截进控制台面板，
+  `LogProvider.tsx` 本身是拦截器本体用文件级禁用；`src/app/api/llm/test/route.ts` 改走 `logger.error`，
+  `instrumentation.ts` 启动期保留 console 并写明原因）；`no-console.mjs` 删除、`ZERO_RULES` 补登。
+
+**清账进度（2026-12-20，B 批：`max-nested-callbacks` 整件清零，生产源码 15 份 / 24 处）**：
+
+- 测试类文件按文件类例外；生产源码 24 处抽成具名 helper（`withoutFailedMode`、`assignedRoleOf`、
+  `findDefaultNode`、`withEnabledState`、`adapterSupportsInputType`、`dropDeletedTasks`、`withoutTaskInPages`、
+  `renameTagInList`、`pickWorkflows`、`toSkillList`、`hasMissingRequiredInput` 等）或改 `for` 循环降嵌套，
+  `use-workshop-pipeline-effects` / `use-film-studio` 去掉多余 IIFE 层；`max-nested-callbacks.mjs` 删除、
+  `ZERO_RULES` 补登（`max: 3`）。
+
+**清账进度（2026-12-20，B 批：`typescript/no-var-requires` 整件清零）**：
+
+- CommonJS `**/*.cjs` 文件类例外（CommonJS 只能用 `require`；原 106 份 / 343 处）；
+- 7 份测试文件的 10 处 CJS 判据模块加载沿用 `require`，与既有 `typescript/no-require-imports`
+  合并为同一条台账禁用并写明理由；`no-var-requires.mjs` 删除、`ZERO_RULES` 补登。
+- 台账：`LEDGERED_RULES` 5 → 1（仅余 `max-lines`），执行者台账摘掉四份数据件登记。
+
+**清账进度（2026-12-20，B 批：`max-lines` 整件清零，挂账归零）**：
+
+- 测试类文件按文件类例外；112 份超限生产文件改为文件级行内禁用（`oxlint-disable max-lines`，
+  逐文件注明「待拆件时移除本禁用，新文件仍受约束」），规则本体继续留在 `rules:` 上按 400 行判新文件；
+- `max-lines.mjs` 删除、`fullRulesetStock` 清空、`LEDGERED_RULES` 1 → 0、`ZERO_RULES` 补登该规则；
+  `scripts/lib/oxlint-full-ruleset-stock/` 数据目录随最后一份模块删除而清空；
+- 台账 35 条规则本体仍全部留在判决面（未删规则表），回潮由 `ZERO_RULES` 76 条全仓闸守。
+
+**清账进度（2026-12-20，拆 `max-lines` 行内禁用第一批：54 份超限文件 → 60 份分片模块）**：
+
+- 从 112 份文件级行内禁用名单中拆出 54 份超限生产文件的自包含顶层声明（类型 / 纯函数 / 纯常量）
+  到同目录 `-parts` / `Parts` 分片模块，入口文件保留原导出与 import 路径；
+  `thresholds-files.mjs` 的纯数据表按对象条目切成两份分片、入口合并导出；
+- 新增 60 份分片模块；`oxlint.parity.config.mjs` 保留为根配置例外，`tools/toolbox/catalog.ts`、
+  `tools/toolbox/public/app.js` 与其余 55 份 `src`/`scripts` 文件共 58 份仍保留行内禁用待后续批次；
+- `ci-image-plan.mjs` 因既有判据要求「构建期第一步不得 import 任何仓库内模块」不拆件，回退为保留禁用。
+
 **清账进度（2026-12-19，第五十一刀：拆 `lib/llm/server.ts` 655 → 三份）**：
 
 - `server-config.ts`（367 行）：配置与连接层（守卫 / 默认值 / 远端条目 / 配置读取 / 掩码 / 失败描述）；

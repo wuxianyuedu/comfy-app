@@ -21,6 +21,7 @@ import {
 import { splitWorkflowIO } from "../workflow-io";
 import { graphDefaultOf } from "./graph-default-of";
 import type { TaskDetail } from "./history-types";
+import { findIoEntry } from "./history-detail-derive-parts";
 
 export { isImageFilenameValue } from "~/lib/history/task-card-meta";
 
@@ -304,29 +305,6 @@ export function resolveParamLabel(
   return label === "" ? input.name : label;
 }
 
-function findIoEntry(
-  io: WorkflowIOMap | null | undefined,
-  nodeId: string | undefined,
-  name: string,
-): { label?: string } | null {
-  if (!io) {
-    return null;
-  }
-  if (nodeId !== undefined && nodeId !== "") {
-    const exact = io[`${nodeId}::widget::${name}`] ?? io[`${nodeId}::input::${name}`];
-    if (exact) {
-      return exact;
-    }
-  }
-  const suffix = `::widget::${name}`;
-  for (const [key, entry] of Object.entries(io)) {
-    if (key.endsWith(suffix)) {
-      return entry;
-    }
-  }
-  return null;
-}
-
 /**
  * 一条 IO 输入端口在本次任务里有没有提交值。
  *
@@ -580,7 +558,6 @@ export type ModelTestRetryPayload = Partial<ReprintPayload> & {
    *  工作流库「测试」直送的载荷就是它。 */
   workflowId?: string;
 };
-
 /** 把一次提交折成「重试预填」载荷：折参完全复用「复制去重投」那份派生，
  * 这里只补来源线索，不另抄一份键名清单。 */
 export function buildModelTestRetryPayload(args: {

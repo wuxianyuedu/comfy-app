@@ -3,7 +3,7 @@ import React from "react";
 import { Textarea } from "~/components/ui/textarea";
 import { Hint } from "~/components/ui/hint";
 
-export function StringTextarea({
+export const StringTextarea = ({
   value,
   mono,
   hasSize,
@@ -11,7 +11,7 @@ export function StringTextarea({
   hasSize: boolean;
   mono?: boolean;
   value: string;
-}) {
+}) => {
   const ref = React.useRef<HTMLTextAreaElement>(null);
   React.useLayoutEffect(() => {
     const ta = ref.current;
@@ -65,4 +65,4 @@ export function StringTextarea({
       />
     </Hint>
   );
-}
+};

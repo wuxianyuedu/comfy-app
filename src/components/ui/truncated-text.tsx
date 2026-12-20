@@ -49,7 +49,7 @@ function isClipped(el: HTMLElement): boolean {
   return el.scrollWidth - el.clientWidth > 1;
 }
 
-function TruncatedText({ children, className }: TruncatedTextProps) {
+const TruncatedText = ({ children, className }: TruncatedTextProps) => {
   const ref = useRef<HTMLSpanElement>(null);
   const [clipped, setClipped] = useState(false);
 
@@ -100,6 +100,6 @@ function TruncatedText({ children, className }: TruncatedTextProps) {
   }
 
   return <Hint label={children}>{text}</Hint>;
-}
+};
 
 export { TruncatedText };

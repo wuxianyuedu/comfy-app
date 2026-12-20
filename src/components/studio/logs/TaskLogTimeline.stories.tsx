@@ -33,13 +33,13 @@ type Story = StoryObj<typeof TaskLogTimelineHarness>;
  * 三元组），日志从那次运行里取。
  * 不走 `runSceneLogs()` 直接拿数组——那样会绕过 store 的去重与截尾；这里读的是落板后的末态。
  */
-function TaskLogTimelineHarness({
+const TaskLogTimelineHarness = ({
   scene = "completed",
   withTopSlot = false,
 }: {
   scene?: RunSceneName;
   withTopSlot?: boolean;
-}) {
+}) => {
   const snapshot = useSyncExternalStore(
     subscribeWorkflowRunStore,
     getWorkflowRunStoreSnapshot,
@@ -68,7 +68,7 @@ function TaskLogTimelineHarness({
       />
     </div>
   );
-}
+};
 
 /** 默认（`completed`）：一次成功运行的完整步骤序列。 */
 export const Completed: Story = {

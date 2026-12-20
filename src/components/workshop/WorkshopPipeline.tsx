@@ -29,7 +29,7 @@ export type WorkshopPipelineProps = {
   tab?: Tab;
 };
 
-export function WorkshopPipeline({ tab, onTabChange, hideStageRail }: WorkshopPipelineProps) {
+export const WorkshopPipeline = ({ tab, onTabChange, hideStageRail }: WorkshopPipelineProps) => {
   const controller = useWorkshopPipeline(
     tab === undefined ? undefined : { controlledTab: tab, onControlledTabChange: onTabChange },
   );
@@ -116,4 +116,4 @@ export function WorkshopPipeline({ tab, onTabChange, hideStageRail }: WorkshopPi
       </WorkspaceFrame>
     </LLMProvider>
   );
-}
+};

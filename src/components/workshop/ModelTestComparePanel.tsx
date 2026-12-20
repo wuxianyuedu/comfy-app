@@ -50,7 +50,7 @@ function statusOf(session: CompareSession | undefined): string {
   return session.result === null ? "待生成" : "成功";
 }
 
-export function ModelTestComparePanel({
+export const ModelTestComparePanel = ({
   candidates,
   kind,
   mode,
@@ -69,7 +69,7 @@ export function ModelTestComparePanel({
   runs: Array<ModelTestRun>;
   /** 各格的运行状态（按 sessionKey 索引）。 */
   sessions: Record<string, CompareSession>;
-}) {
+}) => {
   const [enabled, setEnabled] = useState(false);
   const [selected, setSelected] = useState<Array<string>>([]);
   const [started, setStarted] = useState(false);
@@ -230,4 +230,4 @@ export function ModelTestComparePanel({
       )}
     </section>
   );
-}
+};

@@ -85,7 +85,129 @@ type SettingsShellProps = {
  * （`.u-title-stage` 那一行）右侧——卡片标题行没有别的可说时，徽标不再独占一行。 */
 export type SectionTitleExtra = Partial<Record<Section, ReactNode>>;
 
-export function SettingsShell({
+/**
+ * 分区在正文里的标题（ISSUE #1722：正文里要有「现在读的是哪一节」的本地线索）。
+ * 走 `.u-title-stage`（段级档）：屏级与卡片之间那一层（规范 03 §3.10），数值只住在
+ * `@theme` 里。字从 `SETTINGS_SECTIONS` 取，导航与正文标题不可能漂移。
+ *
+ * 两处按 ISSUE #3519 改过：
+ * · **大类标题**（`模型` / `后端` / …）接进正文 —— 每组只出现一次（在组内第一个
+ *   分区上），此前正文只说分区名，长页里读不出「这几节属于一类」。
+ * · `font-title` 补上：段级标题此前走**正文字体**，17px/600 的笔画在深色下只到
+ *   `#c2c2c8`（实测），比同屏 14px 的行标题（`#ededf2`）还暗 —— 「标题比正文还暗」
+ *   的观感就是这么来的（用户现场：「这里界面的字体是白色吗，怎么感觉有些暗」）。
+ */
+const SettingsSectionHeading = ({
+  section,
+  titleExtra,
+}: {
+  section: Section;
+  /** 标题行右侧的徽标等附加物（`sectionTitleExtra` 按 id 给到这一节）。 */
+  titleExtra?: ReactNode;
+}) => {
+  return (
+    <>
+      {isGroupFirstSection(section) ? (
+        /* 大类：弱一档的小标签（与左侧导航树里的父行同一档），它是「这一组从哪开始」。 */
+        <p className="text-ink-fainter mb-1 text-xs font-medium">{sectionGroupLabel(section)}</p>
+      ) : null}
+      <h2 className="u-title-stage font-title border-border-subtle mb-3 flex items-baseline gap-2 border-b pb-2">
+        {sectionLabel(section)}
+        <span className="text-ink-muted text-xs font-normal">{sectionSummary(section)}</span>
+        {titleExtra === undefined ? null : (
+          <span className="ml-auto flex shrink-0 items-center gap-1.5 self-center">
+            {titleExtra}
+          </span>
+        )}
+      </h2>
+    </>
+  );
+};
+
+/**
+ * 分区导航（左侧的树，按 `TREE_GROUPS` 分组）。
+ * 分组名不是第二份分区清单——项本身与顺序一律来自 `SETTINGS_SECTIONS`（§12.18）；
+ * 漏登记一项由 `SettingsShell.test.tsx` 拦下（按 id 集合双向比对）。
+ */
+const SettingsSectionNav = ({
+  section,
+  onSelect,
+}: {
+  onSelect: (section: Section) => void;
+  section: Section;
+}) => {
+  /* 分组的 sections 与分区项都收成查表：includes 在 map 里是 O(组×项)，
+   * 分区项清单是模块级常量、渲染期只按组查一次。 */
+  const groupSections = useMemo(
+    () => new Map(TREE_GROUPS.map((group) => [group.label, new Set(group.sections)])),
+    [],
+  );
+  const itemsByGroup = useMemo(
+    () =>
+      new Map(
+        TREE_GROUPS.map((group) => [
+          group.label,
+          SETTINGS_SECTIONS.filter((item) => groupSections.get(group.label)?.has(item.id)),
+        ]),
+      ),
+    [groupSections],
+  );
+  return (
+    <nav aria-label="设置分区" className="custom-scrollbar w-40 shrink-0 overflow-y-auto pr-2 pb-2">
+      {TREE_GROUPS.map((group) => {
+        const items = itemsByGroup.get(group.label) ?? [];
+        if (items.length === 0) {
+          return null;
+        }
+        /* 分组间距与行高取紧凑档（ISSUE #3495）：9 个分区 + 5 个分组名全靠
+            这一列的纵向空间，矮窗口下松一档就会把末尾几项裁出可视区。 */
+        return (
+          <div className="mb-2 last:mb-0" key={group.label}>
+            {/* 分组名是父行：弱一档、不可点 —— 它只回答「这几项属于一类」，
+                不是导航目标（点了也不会切到某个分区）。读屏不进可访问名，
+                分区自身由子行的 `aria-current` 表达。 */}
+            <p aria-hidden className="text-ink-muted px-2 text-sm font-medium">
+              {group.label}
+            </p>
+            {/* 子行集合走 `TreeChildren`：缩进档 + 引导线一处给全（§16.2.4.39）。
+                `depth=1` 是「父行是分组头」这一档的标准形态。 */}
+            <TreeChildren className="mt-0.5 flex flex-col gap-0.5 py-0.5" depth={1}>
+              {items.map((item) => {
+                const active = section === item.id;
+                return (
+                  <Button
+                    aria-current={active ? "true" : undefined}
+                    className={cn(
+                      /* `h-6` 压过 `size="sm"` 的 `h-7`：这一列要的是行距紧凑的
+                          目录树，不是按钮尺寸档（矮窗口下整列才放得下，#3495）。 */
+                      "h-6 w-full justify-start rounded-lg px-3 text-sm font-medium",
+                      /* 选中态 = 一圈品牌色框（ISSUE #5405 第三轮 / #5454）：设置左侧
+                         这一列是「目录树」，整行铺品牌浅底会与右侧内容区糊成一片紫，
+                         而「当前在哪一节」只需要一行框就说得清。 */
+                      active
+                        ? "u-selection text-ink hover:bg-subtle"
+                        : "text-ink-muted hover:text-ink",
+                    )}
+                    key={item.id}
+                    onClick={() => {
+                      onSelect(item.id);
+                    }}
+                    size="sm"
+                    variant="ghost"
+                  >
+                    {item.label}
+                  </Button>
+                );
+              })}
+            </TreeChildren>
+          </div>
+        );
+      })}
+    </nav>
+  );
+};
+
+export const SettingsShell = ({
   section,
   onSelect,
   className = APP_VIEWPORT_HEIGHT_CLASS,
@@ -96,7 +218,7 @@ export function SettingsShell({
   fallback,
   sections,
   sectionTitleExtra,
-}: SettingsShellProps) {
+}: SettingsShellProps) => {
   /** 滚动容器：分区节挂在它里面，观察器也以它为 root。 */
   const scrollRef = useRef<HTMLDivElement | null>(null);
   /* 分区顺序 = 导航树的展开顺序（`SETTINGS_SCROLL_ORDER`）—— 一页到底之后
@@ -195,7 +317,7 @@ export function SettingsShell({
       </div>
     </div>
   );
-}
+};
 
 /** 分区节的 DOM 锚点 id（`settings-<分区 id>`）。 */
 export function sectionAnchorId(section: Section): string {
@@ -205,126 +327,4 @@ export function sectionAnchorId(section: Section): string {
 /** 分区的可读名（`SETTINGS_SECTIONS` 是分区名的唯一定义处）。 */
 function sectionLabel(section: Section): string {
   return SETTINGS_SECTIONS.find((item) => item.id === section)?.label ?? section;
-}
-
-/**
- * 分区在正文里的标题（ISSUE #1722：正文里要有「现在读的是哪一节」的本地线索）。
- * 走 `.u-title-stage`（段级档）：屏级与卡片之间那一层（规范 03 §3.10），数值只住在
- * `@theme` 里。字从 `SETTINGS_SECTIONS` 取，导航与正文标题不可能漂移。
- *
- * 两处按 ISSUE #3519 改过：
- * · **大类标题**（`模型` / `后端` / …）接进正文 —— 每组只出现一次（在组内第一个
- *   分区上），此前正文只说分区名，长页里读不出「这几节属于一类」。
- * · `font-title` 补上：段级标题此前走**正文字体**，17px/600 的笔画在深色下只到
- *   `#c2c2c8`（实测），比同屏 14px 的行标题（`#ededf2`）还暗 —— 「标题比正文还暗」
- *   的观感就是这么来的（用户现场：「这里界面的字体是白色吗，怎么感觉有些暗」）。
- */
-function SettingsSectionHeading({
-  section,
-  titleExtra,
-}: {
-  section: Section;
-  /** 标题行右侧的徽标等附加物（`sectionTitleExtra` 按 id 给到这一节）。 */
-  titleExtra?: ReactNode;
-}) {
-  return (
-    <>
-      {isGroupFirstSection(section) ? (
-        /* 大类：弱一档的小标签（与左侧导航树里的父行同一档），它是「这一组从哪开始」。 */
-        <p className="text-ink-fainter mb-1 text-xs font-medium">{sectionGroupLabel(section)}</p>
-      ) : null}
-      <h2 className="u-title-stage font-title border-border-subtle mb-3 flex items-baseline gap-2 border-b pb-2">
-        {sectionLabel(section)}
-        <span className="text-ink-muted text-xs font-normal">{sectionSummary(section)}</span>
-        {titleExtra === undefined ? null : (
-          <span className="ml-auto flex shrink-0 items-center gap-1.5 self-center">
-            {titleExtra}
-          </span>
-        )}
-      </h2>
-    </>
-  );
-}
-
-/**
- * 分区导航（左侧的树，按 `TREE_GROUPS` 分组）。
- * 分组名不是第二份分区清单——项本身与顺序一律来自 `SETTINGS_SECTIONS`（§12.18）；
- * 漏登记一项由 `SettingsShell.test.tsx` 拦下（按 id 集合双向比对）。
- */
-function SettingsSectionNav({
-  section,
-  onSelect,
-}: {
-  onSelect: (section: Section) => void;
-  section: Section;
-}) {
-  /* 分组的 sections 与分区项都收成查表：includes 在 map 里是 O(组×项)，
-   * 分区项清单是模块级常量、渲染期只按组查一次。 */
-  const groupSections = useMemo(
-    () => new Map(TREE_GROUPS.map((group) => [group.label, new Set(group.sections)])),
-    [],
-  );
-  const itemsByGroup = useMemo(
-    () =>
-      new Map(
-        TREE_GROUPS.map((group) => [
-          group.label,
-          SETTINGS_SECTIONS.filter((item) => groupSections.get(group.label)?.has(item.id)),
-        ]),
-      ),
-    [groupSections],
-  );
-  return (
-    <nav aria-label="设置分区" className="custom-scrollbar w-40 shrink-0 overflow-y-auto pr-2 pb-2">
-      {TREE_GROUPS.map((group) => {
-        const items = itemsByGroup.get(group.label) ?? [];
-        if (items.length === 0) {
-          return null;
-        }
-        /* 分组间距与行高取紧凑档（ISSUE #3495）：9 个分区 + 5 个分组名全靠
-            这一列的纵向空间，矮窗口下松一档就会把末尾几项裁出可视区。 */
-        return (
-          <div className="mb-2 last:mb-0" key={group.label}>
-            {/* 分组名是父行：弱一档、不可点 —— 它只回答「这几项属于一类」，
-                不是导航目标（点了也不会切到某个分区）。读屏不进可访问名，
-                分区自身由子行的 `aria-current` 表达。 */}
-            <p aria-hidden className="text-ink-muted px-2 text-sm font-medium">
-              {group.label}
-            </p>
-            {/* 子行集合走 `TreeChildren`：缩进档 + 引导线一处给全（§16.2.4.39）。
-                `depth=1` 是「父行是分组头」这一档的标准形态。 */}
-            <TreeChildren className="mt-0.5 flex flex-col gap-0.5 py-0.5" depth={1}>
-              {items.map((item) => {
-                const active = section === item.id;
-                return (
-                  <Button
-                    aria-current={active ? "true" : undefined}
-                    className={cn(
-                      /* `h-6` 压过 `size="sm"` 的 `h-7`：这一列要的是行距紧凑的
-                          目录树，不是按钮尺寸档（矮窗口下整列才放得下，#3495）。 */
-                      "h-6 w-full justify-start rounded-lg px-3 text-sm font-medium",
-                      /* 选中态 = 一圈品牌色框（ISSUE #5405 第三轮 / #5454）：设置左侧
-                         这一列是「目录树」，整行铺品牌浅底会与右侧内容区糊成一片紫，
-                         而「当前在哪一节」只需要一行框就说得清。 */
-                      active
-                        ? "u-selection text-ink hover:bg-subtle"
-                        : "text-ink-muted hover:text-ink",
-                    )}
-                    key={item.id}
-                    onClick={() => {
-                      onSelect(item.id);
-                    }}
-                    size="sm"
-                    variant="ghost"
-                  >
-                    {item.label}
-                  </Button>
-                );
-              })}
-            </TreeChildren>
-          </div>
-        );
-      })}
-    </nav>
-  );
 }

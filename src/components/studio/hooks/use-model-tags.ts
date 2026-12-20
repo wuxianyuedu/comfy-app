@@ -16,6 +16,10 @@ import { vanillaApi } from "~/trpc/vanilla";
 /** 快照去重 key 的分隔符：标签名不含 \u0000，用它拼不会撞车。 */
 const SNAPSHOT_KEY_SEP = "\u0000";
 
+function renameTagInList(tags: Array<TagItem>, oldName: string, newName: string): Array<TagItem> {
+  return tags.map((tag) => (tag.name === oldName ? { ...tag, name: newName } : tag));
+}
+
 /** 标签库一行：`workflowModel.list` 的 tag 形状（含模式占用明细，ISSUE #4102）。 */
 export type TagItem = ModelTagSummary;
 
@@ -233,9 +237,7 @@ export function useModelTags({
           }
           errors.clear(oldName);
           // 本地先换名，让弹窗立刻反映重命名，不等父组件 onChanged 的往返。
-          setTags((prev) =>
-            prev.map((tag) => (tag.name === oldName ? { ...tag, name: trimmed } : tag)),
-          );
+          setTags((prev) => renameTagInList(prev, oldName, trimmed));
           await refresh();
           onChanged?.();
         },

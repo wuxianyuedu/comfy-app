@@ -12,7 +12,13 @@ import { Hint } from "~/components/ui/hint";
  */
 const OUTLINE_RESET = "border-transparent";
 
-export function SourceTag({ source, local }: { local?: boolean | null; source?: string | null }) {
+export const SourceTag = ({
+  source,
+  local,
+}: {
+  local?: boolean | null;
+  source?: string | null;
+}) => {
   const kind =
     local === true || source === "local" || source === "disk"
       ? "disk"
@@ -52,4 +58,4 @@ export function SourceTag({ source, local }: { local?: boolean | null; source?: 
       </Badge>
     </Hint>
   );
-}
+};

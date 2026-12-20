@@ -34,7 +34,7 @@ const SLOT_LABEL: Record<ReferenceRole, string> = {
   extra: "附加参考",
 };
 
-export function ReferenceLibrary() {
+export const ReferenceLibrary = () => {
   const c = useReferenceLibrary();
   const toast = useToast();
   /* 槽内素材预览（#5813）：点缩略图放大核对，不离开页面。 */
@@ -366,4 +366,4 @@ export function ReferenceLibrary() {
       )}
     </DocumentFrame>
   );
-}
+};

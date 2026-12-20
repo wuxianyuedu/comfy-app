@@ -11,7 +11,7 @@ export const metadata = { title: "UI 控件总览" };
  * 这里只给 metadata（`"use client"` 与 `export const metadata` 不能共存）。
  * 与 `/models` 同形：地址栏直达，不在工作区导航里占位；应用内入口走命令面板。
  */
-export default function UiKitPage() {
+const UiKitPage = () => {
   /* 高度由「这一屏多高」的调用方给（#6108）：控件总览内部是文档型容器
    * （`DocumentFrame`），它只吃父级高度；独立路由的父级是整页，于是套视口档。
    * 工作区页签那一路由外壳给 `h-full`，同一份实现两处各自负责高度。 */
@@ -20,4 +20,5 @@ export default function UiKitPage() {
       <UIKitGallery />
     </div>
   );
-}
+};
+export default UiKitPage;

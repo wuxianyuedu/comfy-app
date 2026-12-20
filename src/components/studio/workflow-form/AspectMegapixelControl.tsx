@@ -7,12 +7,8 @@ import { useCallback, useMemo, useState } from "react";
 
 import {
   ALIGN_MULTIPLE_OPTIONS,
-  MEGAPIXEL_TIERS,
-  RESOLUTION_TIERS,
   SIZE_SCENE_LABELS,
-  alignMultipleOf,
   megapixelLabel,
-  megapixelsOf,
   resolutionDims,
   sceneFromMode,
   type AlignMultiple,
@@ -20,7 +16,6 @@ import {
 } from "~/lib/media/size-presets";
 import {
   ASPECT_RATIO_LABEL_PRESETS,
-  CLARITY_SUBGROUP_OF_KIND,
   DEFAULT_ALIGN_MULTIPLE,
   DEFAULT_DIM_RATIO_PRESET,
   normalizeAlignMultiple,
@@ -42,6 +37,7 @@ import { MegapixelStepper } from "./MegapixelStepper";
 import { useSizePresetTable } from "./hooks/use-size-preset-table";
 import { PortHandle } from "./WorkflowFormControls";
 import { RequiredChips, SizeTableFooter, type AspectMegaGroup } from "./DimensionControlParts";
+import { buildClarityOptions } from "./AspectMegapixelControlParts";
 
 /* ── 三个纯派生（§17.1：删掉 JSX 也能测）──
  * 从组件体提出：入参全是显式事实，输出是选项清单。useMemo 只保留调用。 */
@@ -65,45 +61,6 @@ function buildAspectOptions(
   });
 }
 
-/** 「像素」一栏的档位：分辨率（查场景表换算）与百万像素（直接给值）两行。 */
-function buildClarityOptions(input: {
-  activeRatio: number;
-  currentMultiple: AlignMultiple;
-  scene: ReturnType<typeof sceneFromMode>;
-  table: ReturnType<typeof useSizePresetTable>["table"];
-}): Array<{
-  label: string;
-  megapixels: number;
-  multiple: AlignMultiple;
-  subgroup: string;
-}> {
-  const { scene, activeRatio, table, currentMultiple } = input;
-  const rows: Array<{
-    label: string;
-    megapixels: number;
-    multiple: AlignMultiple;
-    subgroup: string;
-  }> = [];
-  for (const tier of RESOLUTION_TIERS) {
-    const size = resolutionDims(scene, activeRatio, tier, table);
-    rows.push({
-      label: tier,
-      subgroup: CLARITY_SUBGROUP_OF_KIND.resolution,
-      megapixels: megapixelsOf(size),
-      multiple: alignMultipleOf(size),
-    });
-  }
-  for (const tier of MEGAPIXEL_TIERS) {
-    rows.push({
-      label: `${tier}M`,
-      subgroup: CLARITY_SUBGROUP_OF_KIND.megapixel,
-      megapixels: tier,
-      multiple: currentMultiple,
-    });
-  }
-  return rows;
-}
-
 /** 倍数段候选：优先工作流自己的 options，否则 8/16/32/64；当前值不在候选里
  *  时动态补上并排序（自由倍数也要在列表里可见、可再次选中）。 */
 function buildMultipleOptions(input: {
@@ -123,7 +80,7 @@ function buildMultipleOptions(input: {
   return parsed.map((n) => ({ value: n, label: String(n) }));
 }
 
-export function AspectMegapixelControl({
+export const AspectMegapixelControl = ({
   group,
   values,
   setMany,
@@ -143,7 +100,7 @@ export function AspectMegapixelControl({
   setMany: (patch: Record<string, unknown>) => void;
   values: Record<string, unknown>;
   visibilityMode?: string | null;
-}) {
+}) => {
   const { aspect, megapixels, multiple } = group;
 
   const scene = sceneFromMode(mode);
@@ -470,4 +427,4 @@ export function AspectMegapixelControl({
       )}
     </div>
   );
-}
+};

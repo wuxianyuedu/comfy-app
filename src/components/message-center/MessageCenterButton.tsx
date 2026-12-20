@@ -23,7 +23,7 @@ export function recallMessageCenterOpener(): HTMLElement | null {
   return opener?.isConnected ? opener : null;
 }
 
-export function MessageCenterButton() {
+export const MessageCenterButton = () => {
   const unread = useMessageCenterStore((s) => s.messages.reduce((n, m) => n + (m.read ? 0 : 1), 0));
   const open = useMessageCenterStore((s) => s.open);
   const toggleOpen = useMessageCenterStore((s) => s.toggleOpen);
@@ -54,4 +54,4 @@ export function MessageCenterButton() {
       </Button>
     </Hint>
   );
-}
+};

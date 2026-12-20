@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "./tabs";
 /* 卸载由 `tests/setup.ts` 里的全局 `afterEach(cleanup)` 负责（它是幂等的），
    这里不再自己写一份清理 —— 同一件事两个来源正是规范 §11.17.1.2 那条「冗余」的同族。 */
 
-function Demo({
+const Demo = ({
   initialValue = "params",
   onValueChange,
   variant = "default",
@@ -21,7 +21,7 @@ function Demo({
   onValueChange?: (value: string) => void;
   orientation?: "horizontal" | "vertical";
   variant?: "default" | "line";
-}) {
+}) => {
   return (
     <Tabs defaultValue={initialValue} onValueChange={onValueChange} orientation={orientation}>
       <TabsList variant={variant}>
@@ -34,7 +34,7 @@ function Demo({
       <TabsContent value="history">历史区</TabsContent>
     </Tabs>
   );
-}
+};
 
 /** 取页签列表容器（`role="tablist"`）上的那个 `data-slot="tabs-list"` 元素。 */
 function listEl(): HTMLElement {

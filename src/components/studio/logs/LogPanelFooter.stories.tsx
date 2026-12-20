@@ -26,7 +26,7 @@ type Story = StoryObj<typeof FooterHarness>;
  * 适配件：照 `LogPanel` 的写法从 store 取那一组数字。
  * `total` / `totalAll` / `droppedTotal` 都是 store 按真时间线派生的，面板与这里读同一个切片。
  */
-function FooterHarness({ withPage = false }: { withPage?: boolean }) {
+const FooterHarness = ({ withPage = false }: { withPage?: boolean }) => {
   /* 与 `LogPanel` 里那几行**同一个 selector**（面板读 `header` 切片，
      `bootId` / `droppedTotal` 是它旁边两个独立 selector）——
      没有「story 版口径」。 */
@@ -67,7 +67,7 @@ function FooterHarness({ withPage = false }: { withPage?: boolean }) {
       />
     </div>
   );
-}
+};
 
 /** 默认（`mixed`）：第 1 页，三段来源混在一起时的摘要与边界。 */
 export const Default: Story = {

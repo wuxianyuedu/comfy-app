@@ -25,6 +25,10 @@ import { useHotkey } from "~/components/ui/use-hotkey";
 import { copyFailureText, useCopyFeedback } from "~/components/ui/use-copy-feedback";
 import { useFlashState } from "~/components/ui/use-flash-state";
 import { Icon } from "~/components/ui/icon";
+import type { JsonViewerProps } from "./json-viewer-parts";
+import { setActiveMark, clearPreviousHighlights } from "./json-viewer-parts";
+
+export type { JsonViewerProps };
 
 /* 渲染层整棵子树交给 `react18-json-view`，而它自身**没有** memo：本文件每次
  * setState（敲搜索框、命中跳转）都会让它把整棵树重新 render 一遍 —— payload 大
@@ -54,7 +58,6 @@ function isJsonValue(value: unknown): value is JsonValue {
   }
   return false;
 }
-
 /** 命中路径 — `{[nodeId]: {class_type, inputs, widgets_values, ...}}` 这一层
  *  对应 `["nodes", "3", "widgets_values", "2"]`。在 我们用不到具体 path
  *  做 DOM 后处理, 留作 collectHits 返回类型 + 日后扩展时使用。 */
@@ -159,17 +162,6 @@ function ensureHighlightCss() {
   HIGHLIGHT_CSS_INJECTED = true;
 }
 
-/** 删除掉之前注入的命中标记 — 重新扫描前先清干净 */
-function clearPreviousHighlights(body: HTMLElement) {
-  // 1. 把注入的 <mark class="jv-hit-sub"> 还原成 textNode
-  body.querySelectorAll("mark.jv-hit-sub").forEach((mark) => {
-    const txt = document.createTextNode(mark.textContent || "");
-    mark.parentNode?.replaceChild(txt, mark);
-  });
-  // 2. 合并相邻 textNode
-  body.normalize();
-}
-
 /**
  * 把 query 对应的全部子串高亮一次性注入 DOM，返回注入顺序的 <mark> 列表。
  * 只有 query / data 变化（命中集本身变了）才需要整轮重建；hitIndex 的导航
@@ -244,36 +236,8 @@ function applyHighlights(body: HTMLElement, query: string): Array<HTMLElement> {
   return marks;
 }
 
-/** 把 active 状态从旧 mark 挪到新 mark —— 导航时只碰两个节点的属性。 */
-function setActiveMark(
-  marks: Array<HTMLElement>,
-  activeIndex: number,
-  prevIndex: number,
-): HTMLElement | null {
-  if (prevIndex >= 0 && prevIndex < marks.length && prevIndex !== activeIndex) {
-    delete marks[prevIndex]?.dataset.jvActiveHit;
-  }
-  const active = marks[activeIndex] ?? null;
-  if (active) {
-    active.dataset.jvActiveHit = "true";
-  }
-  return active;
-}
-
-// ─── 外层组件 ──────────────────────────────────────────────────────────────
-export type JsonViewerProps = {
-  data: unknown;
-  /** 首屏折叠口径（阈值由下方 `collapseObjectsAfterLength` 决定）：
-   *   - 0   → 全部展开（不折叠任何容器）
-   *   - >=1 → 项数超过 `30 + N*40` 的 object/array 首屏折成 `…`，
-   *           N 越大阈值越宽松（dense 场景下更紧凑）
-   * 默认 1。 */
-  initialCollapsedDepth?: number;
-  /** Toolbar 副标题 (默认 "JSON") */
-  title?: string;
-};
-
-export function JsonViewer({ data, title = "JSON", initialCollapsedDepth = 1 }: JsonViewerProps) {
+export const JsonViewer = (props: JsonViewerProps) => {
+  const { data, title = "JSON", initialCollapsedDepth = 1 } = props;
   // ── 搜索 + 命中索引 ──
   const [query, setQuery] = useState("");
   /* 输入框吃实时 query（敲字零延迟），全树 collectHits + DOM TreeWalker 后处理
@@ -370,7 +334,6 @@ export function JsonViewer({ data, title = "JSON", initialCollapsedDepth = 1 }: 
       e.currentTarget.blur();
     }
   };
-
   // ── 拷贝 ──
   /* 成败都改口（规范 16 §16.2.4.43）：收口前这里只判成功，失败时按钮一动不动。 */
   const copied = useFlashState();
@@ -509,7 +472,7 @@ export function JsonViewer({ data, title = "JSON", initialCollapsedDepth = 1 }: 
       </div>
     </div>
   );
-}
+};
 
 /* 本组件的语法着色不再内联注入：`.jv-theme-comfy` 的两态 token 定义在
    globals.css（浅色默认 + `.dark` 覆盖），避免组件里再养一份与主题脱钩的副本。 */

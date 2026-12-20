@@ -25,7 +25,7 @@ export type SubgraphHeaderProps = {
   title: string;
 };
 
-export function SubgraphHeader({
+export const SubgraphHeader = ({
   title,
   nodeId,
   accent,
@@ -33,7 +33,7 @@ export function SubgraphHeader({
   onToggle,
   io,
   outputRef,
-}: SubgraphHeaderProps) {
+}: SubgraphHeaderProps) => {
   /* 标题栏底色 = 节点表面色与子图身份色 accent 的 20% 混色。混色基准此前
      写死 `#16161E`，Light 下整条标题栏仍是暗色（浅色节点配黑标题）。
      基准改为跟主题走的 `--color-node-mix-base`（浅色=白、深色=原 #16161e）。 */
@@ -128,4 +128,4 @@ export function SubgraphHeader({
       <NodeIdChip nodeId={String(nodeId)} variant="subgraph" />
     </div>
   );
-}
+};

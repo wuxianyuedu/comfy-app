@@ -1,4 +1,5 @@
 "use client";
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 
 import { FolderOpen, Image as ImageIcon } from "lucide-react";
 
@@ -42,7 +43,7 @@ import {
 
 /** 单张产出卡（从 `outputs.map` 里原样提出 —— 虚拟化只改「哪几行在场」，
  * 不改卡本身的任何形态/行为）。 */
-function OutputCard({
+const OutputCard = ({
   output,
   active,
   onSelect,
@@ -50,7 +51,7 @@ function OutputCard({
   active: boolean;
   onSelect: (id: string) => void;
   output: ProjectOutputItem;
-}) {
+}) => {
   const c = taskCover(output.images);
   const isVideoOut = c?.mediaType === "video";
   return (
@@ -107,14 +108,14 @@ function OutputCard({
       </div>
     </Button>
   );
-}
+};
 
 /**
  * 产出网格的**行级虚拟化**（audit §C.1 F4a / ISSUE #2190）：产出数只增不减、每卡挂媒体缩略图（视频那支还 `autoPlay`），全量 `map` 的首屏挂载成本与 DOM 规模线性上涨，而一屏看得见的只有个位数张。虚拟项 = **一行 2~4 张卡**（多列 grid 不能照抄 ModelLibrary 的单列行虚拟器），列数按 `useElementBox` 的 `ResizeObserver` 宽度推（旧断点 2 / ≥640 3 / ≥1024 4）。
  * 滚动容器不是 window：`closest()` 找到 `DocumentFrame` 的 `[data-document-scroll]` 交给 `useVirtualizer`，`scrollMargin` 用列表相对该锚的 `offsetTop`（锚自带 `position: relative`）；未量测（jsdom 尺寸恒 0）回退全量渲染。
  * 固有取舍：视频缩略图滚出视口即卸载、滚回来重新起播 —— 这正是虚拟化换来的「不挂载」，不在视图层另加缓存绕它（§12.12 / 硬规则 20）。
  */
-function VirtualizedOutputGrid({
+const VirtualizedOutputGrid = ({
   loading,
   outputs,
   selectedId,
@@ -124,7 +125,7 @@ function VirtualizedOutputGrid({
   onSelect: (id: string) => void;
   outputs: Array<ProjectOutputItem>;
   selectedId: string | null;
-}) {
+}) => {
   const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   const [boxRef, box] = useElementBox();
@@ -265,7 +266,7 @@ function VirtualizedOutputGrid({
       })}
     </div>
   );
-}
+};
 
 function taskCover(images: Array<ProjectOutputImage>): ProjectOutputImage | null {
   const img = images.find((image) => image.mediaType === "image");
@@ -292,7 +293,7 @@ function sameProjectRows(prev: Array<CanvasProject>, next: Array<CanvasProject>)
   });
 }
 
-export function ProjectOutputs() {
+export const ProjectOutputs = () => {
   const [projectId, setProjectId] = useState<string | null>(null);
   const [projects, setProjects] = useState<Array<CanvasProject>>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -462,7 +463,6 @@ export function ProjectOutputs() {
       </DocumentFrame>
     );
   }
-
   return (
     <DocumentFrame
       backdrop={<AuroraBackdrop />}
@@ -579,4 +579,4 @@ export function ProjectOutputs() {
       />
     </DocumentFrame>
   );
-}
+};

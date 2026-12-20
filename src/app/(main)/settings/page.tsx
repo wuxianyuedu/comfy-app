@@ -24,7 +24,7 @@ function subscribeToNothing(): () => void {
   return () => undefined;
 }
 
-export default function SettingsPage() {
+const SettingsPage = () => {
   const initialSection = useSyncExternalStore(
     subscribeToNothing,
     () => sectionFromLocationHash(window.location.hash),
@@ -37,4 +37,5 @@ export default function SettingsPage() {
       <SettingsView initialSection={initialSection} />
     </div>
   );
-}
+};
+export default SettingsPage;

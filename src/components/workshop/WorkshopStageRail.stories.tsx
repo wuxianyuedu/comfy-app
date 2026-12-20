@@ -55,7 +55,7 @@ type StoryArgs = {
   tab: Tab;
 };
 
-function RailSample({ ctx, tab, rendered }: StoryArgs) {
+const RailSample = ({ ctx, tab, rendered }: StoryArgs) => {
   const ratios = computeStageRatios(ctx, rendered);
   return (
     <div className="flex flex-col gap-4">
@@ -72,7 +72,7 @@ function RailSample({ ctx, tab, rendered }: StoryArgs) {
       </p>
     </div>
   );
-}
+};
 
 const meta = {
   title: "Workshop/WorkshopStageRail",

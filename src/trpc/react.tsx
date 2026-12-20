@@ -65,7 +65,7 @@ export type RouterInputs = inferRouterInputs<AppRouter>;
  */
 export type RouterOutputs = inferRouterOutputs<AppRouter>;
 
-export function TRPCReactProvider(props: { children: React.ReactNode }) {
+export const TRPCReactProvider = (props: { children: React.ReactNode }) => {
   const queryClient = getQueryClient();
 
   const [trpcClient] = useState(() =>
@@ -84,4 +84,4 @@ export function TRPCReactProvider(props: { children: React.ReactNode }) {
       </TRPCProvider>
     </QueryClientProvider>
   );
-}
+};

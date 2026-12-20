@@ -14,11 +14,7 @@ import { NODE_TITLE_H, lightenHex, hexToRgba, mixHex } from "../workflow-utils";
 import { useCssColorToken } from "../hooks/use-css-color-token";
 import { Hint } from "~/components/ui/hint";
 
-export const WorkflowGroupNode = React.memo(function WorkflowGroupNode({
-  data,
-}: {
-  data: WorkflowGroupData;
-}) {
+export const WorkflowGroupNode = React.memo(({ data }: { data: WorkflowGroupData }) => {
   /* 标题是框内左上角的「页签」（原浮在框上方的 `top-[-16px]` 像脱节，还与相邻便签
    *  标题打架），底色取分组色：页签 0.30、框体 0.12。页签从 0.12 抬到 0.30 是因为
    *  用户反馈太淡（「Step2 · Image size」与线框几乎看不出对比）；框体从 0.04 抬到
@@ -56,6 +52,7 @@ export const WorkflowGroupNode = React.memo(function WorkflowGroupNode({
     </div>
   );
 });
+WorkflowGroupNode.displayName = "WorkflowGroupNode";
 /* ── IO 边界端口节点 ── 给子图 INPUTS / OUTPUTS 边界上的节点（输入由 -10 哨兵
  * 馈入、输出被 -20 哨兵消费）用的紧凑纯标签渲染：没有卡片外壳/标题栏/输出条，
  * 宽度约 110px（上限 200，免得超长端口名撑爆整列）；INPUT 的 handle 在左、OUTPUT
@@ -77,11 +74,7 @@ export const GROUP_PAD_Y_BOTTOM = 10;
  *  同时与内层的 FlowNode / WorkflowSubgraphNode 卡片区分得开。 */
 export const GROUP_RAIL_COLOR = "#a855f7";
 
-export const WorkflowIoPortNode = React.memo(function WorkflowIoPortNode({
-  data,
-}: {
-  data: WorkflowIoPortData;
-}) {
+export const WorkflowIoPortNode = React.memo(({ data }: { data: WorkflowIoPortData }) => {
   const isInput = data.direction === "input";
   const isBoth = data.direction === "both";
   /* handle 圆点的颜色跟随端口类型，与画布其它地方的行圆点约定一致。
@@ -165,15 +158,12 @@ export const WorkflowIoPortNode = React.memo(function WorkflowIoPortNode({
     </Hint>
   );
 });
+WorkflowIoPortNode.displayName = "WorkflowIoPortNode";
 /* ── 便签 / MarkdownNote 注释节点 ── ComfyUI 便签叠着两部分：① 标题栏 —— 带小圆点
  * 图标的彩色芯片，标题取显式 `title` 或正文首行 `# 标题`；② 主体 —— markdown 按
  * 便签宽度折行 + 周围底色。整张节点即拖拽把手，用户可自由挪动注释；markdown 仍能
  * 渲染链接与滚动，且不挡下面的图。 */
-export const WorkflowNoteNode = React.memo(function WorkflowNoteNode({
-  data,
-}: {
-  data: WorkflowNoteData;
-}) {
+export const WorkflowNoteNode = React.memo(({ data }: { data: WorkflowNoteData }) => {
   /* 便签背景是**全不透明**的：把 `data.color` 烤进 `--color-note-tint-base`（浅色白、
    *  暗色 `#22222c`），底色比画布错开一档。共用画布底色时 `#432` 只高约 12 个 RGB
    *  单位，便签溶进背景；错开一档后任意便签色都有约 25 单位对比。`data.color` 是用户
@@ -257,6 +247,7 @@ export const WorkflowNoteNode = React.memo(function WorkflowNoteNode({
     </div>
   );
 });
+WorkflowNoteNode.displayName = "WorkflowNoteNode";
 
 /* ── 子图封装节点（ComfyUI 扩展显示节点）── 子图实例序列化后 class_type === UUID，
  * 并带一组来自内部图**暴露端口**（`proxyWidgets`）的合成输入，每个输入有

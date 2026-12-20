@@ -257,7 +257,6 @@ describe("自动启动失败后停止重试（ISSUE #335）", () => {
 
 describe("getComfyUiStatus — 状态三态组合", () => {
   it("未启动任何流程时：up/starting/stopping 均为 false，pid 为 undefined", async () => {
-    const { getComfyUiStatus } = await import("./lifecycle");
     const s = await getComfyUiStatus();
     expect(s.up).toBe(false);
     expect(s.base).toBeNull();
@@ -267,7 +266,6 @@ describe("getComfyUiStatus — 状态三态组合", () => {
   });
 
   it("启动进行中时 starting=true、收尾后回 false（设置页据此禁用「启动 ComfyUI」）", async () => {
-    const { ensureComfyUiReady, getComfyUiStatus } = await import("./lifecycle");
     const { getExitPolicy } = await import("../app-settings/app-settings.server");
     const { spawnManaged } = await import("~/lib/process/process-launch");
     // 走保活（keepAlive）路径 + 进程探测永远找不到 main.py：启动会一直等到
@@ -370,7 +368,6 @@ describe("getComfyUiStatus — 状态三态组合", () => {
    * `probeComfyUi` 连一次 HTTP 都没发出去；② 「进程在、端口未绑定」的快照
    * 被缓存住，端口随后出现也不会重新查事实。 */
   it("进程表查不到 main.py、但配置端口上有实例应答 → 报「运行中」而不是「启动中」", async () => {
-    const { getComfyUiStatus } = await import("./lifecycle");
     const { resetComfyRuntimeSnapshot } = await import("./status");
     const { resetComfyBase } = await import("./client");
     resetComfyBase();
@@ -400,7 +397,6 @@ describe("getComfyUiStatus — 状态三态组合", () => {
    * 「运行中」。根因是状态判定的两路事实（进程表快照 / HTTP 探测）被串行 await，
    * 且探测还要绕经 resolveComfyBase 再查一遍进程表——等待被叠成 N 倍。 */
   it("快照已定位进程+端口 → 直连该端口探测，不再绕通用探测重查进程表", async () => {
-    const { getComfyUiStatus } = await import("./lifecycle");
     const { resetComfyRuntimeSnapshot } = await import("./status");
     const { probeComfyAtPort, probeComfyBase } = await import("./client");
     resetComfyUiStatus();
@@ -437,7 +433,6 @@ describe("getComfyUiStatus — 状态三态组合", () => {
   });
 
   it("直连端口探不通时退回通用探测的结论（不误报运行中）", async () => {
-    const { getComfyUiStatus } = await import("./lifecycle");
     const { resetComfyRuntimeSnapshot } = await import("./status");
     const { probeComfyAtPort, probeComfyBase } = await import("./client");
     resetComfyUiStatus();
@@ -499,8 +494,6 @@ describe("关闭流程 — 进程树回收判据", () => {
      * 要断言的是「发没发、发的什么信号」，不是 OS 真收到，所以 mock 实现返回
      * true 即可；仍保持局部（其余用例要真实的 kill 语义）。 */
     const processKillSpy = vi.spyOn(process, "kill").mockImplementation(() => true);
-    const { stopComfyUiProcess } = await import("./lifecycle");
-    const { findPidForMainPyDetailed } = await import("./proc-detect");
 
     // 造「无句柄但仍在跑」场景：探测可达 + 进程表定位到 PID。
     // probeComfyUi 走的是 probeComfyBase（按次探测，无会话缓存），不是
@@ -528,8 +521,6 @@ describe("关闭流程 — 进程树回收判据", () => {
     async () => {
       /* 同上：pid 是桩值（5566），真发 SIGTERM 可能打到 runner 上的无关进程。 */
       const processKillSpy = vi.spyOn(process, "kill").mockImplementation(() => true);
-      const { stopComfyUiProcess } = await import("./lifecycle");
-      const { findPidForMainPyDetailed } = await import("./proc-detect");
       const { probeComfyBase } = await import("./client");
 
       // 本文件各用例共享同一个 mock 模块实例：常驻 mock 会把「恒可达」泄漏给
@@ -557,14 +548,12 @@ describe("关闭流程 — 进程树回收判据", () => {
 
   it("多实例：所有匹配 main.py 的进程都被回收（#5654）", async () => {
     const processKillSpy = vi.spyOn(process, "kill").mockImplementation(() => true);
-    const { stopComfyUiProcess } = await import("./lifecycle");
     const { findPidsForMainPy } = await import("./proc-detect");
     const { probeComfyBase } = await import("./client");
 
     vi.mocked(probeComfyBase).mockResolvedValue("http://127.0.0.1:8188");
     /* 先定位到一个 PID 让流程进入杀树分支，再让「所有匹配 PID」返回两个：
      * 旧实现只杀首条命中，另一个继续应答。 */
-    const { findPidForMainPyDetailed } = await import("./proc-detect");
     vi.mocked(findPidForMainPyDetailed).mockResolvedValue({ pid: 4321, failed: false });
     vi.mocked(findPidsForMainPy).mockResolvedValue([4321, 4322]);
     (await import("./status")).resetComfyRuntimeSnapshot();
@@ -585,8 +574,6 @@ describe("关闭流程 — 进程树回收判据", () => {
 
   it("HTTP 探测超时但快照定位到 PID → 仍然杀树，不误报「未在运行」（#5646）", async () => {
     const processKillSpy = vi.spyOn(process, "kill").mockImplementation(() => true);
-    const { stopComfyUiProcess } = await import("./lifecycle");
-    const { findPidForMainPyDetailed } = await import("./proc-detect");
     const { probeComfyBase } = await import("./client");
 
     /* 复现用户现场：实例正忙 / 加载模型导致 /system_stats 1.5s 超时（HTTP 恒不可达），
@@ -607,8 +594,7 @@ describe("关闭流程 — 进程树回收判据", () => {
 
   it("force：PID 未知 + 已确认 ComfyUI + 监听端口反查到 PID → 强制杀树（非本应用启动也可）", async () => {
     const processKillSpy = vi.spyOn(process, "kill").mockImplementation(() => true);
-    const { stopComfyUiProcess } = await import("./lifecycle");
-    const { findPidForMainPyDetailed, findPidsForMainPy } = await import("./proc-detect");
+    const { findPidsForMainPy } = await import("./proc-detect");
     const { probeComfyBase } = await import("./client");
     const { listeningPidsOnPort } = await import("../../../scripts/launcher-core/procs.mjs");
 
@@ -629,7 +615,6 @@ describe("关闭流程 — 进程树回收判据", () => {
 
   it("force：端口有应答但身份不是 ComfyUI → 不反查 PID、不乱杀任意占端口进程", async () => {
     const processKillSpy = vi.spyOn(process, "kill").mockImplementation(() => true);
-    const { stopComfyUiProcess } = await import("./lifecycle");
     const { probeComfyBase } = await import("./client");
     const { verifyComfyUiAtBase } = await import("./probe");
     const { listeningPidsOnPort } = await import("../../../scripts/launcher-core/procs.mjs");
@@ -651,7 +636,6 @@ describe("关闭流程 — 进程树回收判据", () => {
 
   it("force：已确认远端 ComfyUI → 不查本机端口、不杀本地同端口进程", async () => {
     const processKillSpy = vi.spyOn(process, "kill").mockImplementation(() => true);
-    const { stopComfyUiProcess } = await import("./lifecycle");
     const { probeComfyBase } = await import("./client");
     const { verifyComfyUiAtBase } = await import("./probe");
     const { listeningPidsOnPort } = await import("../../../scripts/launcher-core/procs.mjs");
@@ -673,7 +657,6 @@ describe("关闭流程 — 进程树回收判据", () => {
 
   it("force：目标未确认 / 监听端口也找不到 PID → 不乱杀", async () => {
     const processKillSpy = vi.spyOn(process, "kill").mockImplementation(() => true);
-    const { stopComfyUiProcess } = await import("./lifecycle");
     const { probeComfyBase } = await import("./client");
     const { listeningPidsOnPort } = await import("../../../scripts/launcher-core/procs.mjs");
 
@@ -691,8 +674,6 @@ describe("关闭流程 — 进程树回收判据", () => {
   });
 
   it("进程表查询失败时不甩锅给用户（不报「不是本应用启动的」）（#5646）", async () => {
-    const { stopComfyUiProcess } = await import("./lifecycle");
-    const { findPidForMainPyDetailed } = await import("./proc-detect");
     const { probeComfyBase } = await import("./client");
 
     /* HTTP 通着（实例在跑），但 PowerShell 进程表查询超时：快照 unverified=true。
@@ -712,7 +693,6 @@ describe("关闭流程 — 进程树回收判据", () => {
   });
 
   it("目标已不在运行 → 返回 ok=true 且 detail 明确「未在运行」（不给假失败）", async () => {
-    const { stopComfyUiProcess } = await import("./lifecycle");
     const r = await stopComfyUiProcess();
     expect(r.ok).toBe(true);
     expect(r.detail).toContain("未在运行");
@@ -1009,7 +989,6 @@ describe("已有实例在跑但 HTTP 暂未响应：不重复拉起，等待接�
     const { spawnManaged } = await import("~/lib/process/process-launch");
     vi.mocked(spawnManaged).mockClear();
     mainPyPid = null;
-    const { findPidForMainPyDetailed } = await import("./proc-detect");
     vi.mocked(findPidForMainPyDetailed).mockImplementation(() =>
       Promise.resolve({
         pid: mainPyPid,

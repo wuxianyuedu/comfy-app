@@ -52,7 +52,7 @@ import { GalleryCell, GalleryGrid, GallerySection } from "~/components/ui/ui-kit
  * token 的直接消费者；侧栏给一版缩小样（真实侧栏在 AppShell 里）。
  */
 
-export function NavigationSection() {
+export const NavigationSection = () => {
   return (
     <GallerySection
       id={CATEGORY_IDS.navigation}
@@ -208,4 +208,4 @@ export function NavigationSection() {
       </GalleryGrid>
     </GallerySection>
   );
-}
+};

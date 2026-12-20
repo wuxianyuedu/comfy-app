@@ -76,6 +76,7 @@ import path from "node:path";
 import process from "node:process";
 
 import { auditBatch } from "./claimed-file-retirement.mjs";
+import { printAudit } from "./check-commit-claims-parts.mjs";
 
 const ROOT = process.cwd();
 
@@ -631,30 +632,6 @@ export function resolveCommits(spec) {
     .split("\n")
     .map((l) => l.trim())
     .filter(Boolean);
-}
-
-/* ── 输出 ────────────────────────────────────────────────────────────── */
-
-/**
- * 打印一次提交的核对结果。
- *
- * @param {Audit} audit
- * @param {boolean} jsonOut
- */
-function printAudit(audit, jsonOut) {
-  if (jsonOut) {
-    return;
-  }
-  const short = audit.commit.slice(0, 8);
-  if (audit.rows.length === 0) {
-    process.stdout.write(`[commit-claims] ${short} 没有可机械核对的声明\n`);
-    return;
-  }
-  process.stdout.write(`[commit-claims] ${short} ${audit.subject}\n`);
-  for (const r of audit.rows) {
-    const mark = r.verdict === "holds" ? "✔" : r.verdict === "contradicted" ? "✘" : "?";
-    process.stdout.write(`  ${mark} ${r.detail}\n`);
-  }
 }
 
 /** @param {string[]} argv */

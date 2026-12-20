@@ -44,7 +44,7 @@ function resultLabel(kind: SavedOutput["kind"]): string {
   return "图片";
 }
 
-function ResultCard({ output, workflowName }: { output: SavedOutput; workflowName: string }) {
+const ResultCard = ({ output, workflowName }: { output: SavedOutput; workflowName: string }) => {
   const label = `${workflowName} · ${resultLabel(output.kind)}产物`;
   return (
     <div className="border-border-strong bg-surface-1 flex w-full max-w-md flex-col gap-2 rounded-lg border p-2">
@@ -95,9 +95,9 @@ function ResultCard({ output, workflowName }: { output: SavedOutput; workflowNam
       </div>
     </div>
   );
-}
+};
 
-export function WorkflowPreviewRunFeedback({
+export const WorkflowPreviewRunFeedback = ({
   phase,
   pct,
   nodeLabel,
@@ -108,7 +108,7 @@ export function WorkflowPreviewRunFeedback({
   missingLabels,
   uploadNotice,
   onDismissUploadNotice,
-}: Props) {
+}: Props) => {
   const visibleResults = viewMode === "use" ? results : [];
   const grouped = {
     image: visibleResults.filter((item) => item.kind === "image"),
@@ -205,4 +205,4 @@ export function WorkflowPreviewRunFeedback({
       )}
     </>
   );
-}
+};

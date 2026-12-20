@@ -64,7 +64,7 @@ function isRemoteModelKindValue(value: string): value is RemoteModelKind {
   return kinds.includes(value);
 }
 
-export function ProviderDetail({
+export const ProviderDetail = ({
   d,
   p,
   provider,
@@ -74,7 +74,7 @@ export function ProviderDetail({
   p: SettingsProviders;
   provider: ProviderView;
   usage: UsageTestDialogs;
-}) {
+}) => {
   const [form, setForm] = useState(() => providerFormFromView(provider));
   const [errors, setErrors] = useState<ProviderFormErrors>({});
   const [error, setError] = useState<string | null>(null);
@@ -369,4 +369,4 @@ export function ProviderDetail({
       />
     </div>
   );
-}
+};

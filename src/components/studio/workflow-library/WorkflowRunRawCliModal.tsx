@@ -34,7 +34,7 @@ const TAG_STYLES: Record<string, string> = {
  * `parseRawCliLine` 缓存给同一引用），旧行连同内部 JsonViewer 树不重建。没有它
  * 每 1.5s 全量重渲染 —— 大 payload 下就是「界面非常卡」的来源之一。
  */
-const RawCliLineCard = memo(function RawCliLineCard({ entry }: { entry: ParsedCliLine }) {
+const RawCliLineCard = memo(({ entry }: { entry: ParsedCliLine }) => {
   const tagClass = TAG_STYLES[entry.tag] ?? "text-ink-muted";
 
   if (entry.kind === "json") {
@@ -61,6 +61,7 @@ const RawCliLineCard = memo(function RawCliLineCard({ entry }: { entry: ParsedCl
     </div>
   );
 });
+RawCliLineCard.displayName = "RawCliLineCard";
 
 export type WorkflowRunRawCliModalProps = {
   onClose: () => void;
@@ -71,12 +72,12 @@ export type WorkflowRunRawCliModalProps = {
   taskId: string | null;
 };
 
-export function WorkflowRunRawCliModal({
+export const WorkflowRunRawCliModal = ({
   taskId,
   running = false,
   open,
   onClose,
-}: WorkflowRunRawCliModalProps) {
+}: WorkflowRunRawCliModalProps) => {
   const [lines, setLines] = useState<Array<string>>([]);
   const [loaded, setLoaded] = useState(false);
   const [autoscroll, setAutoscroll] = useState(true);
@@ -283,4 +284,4 @@ export function WorkflowRunRawCliModal({
       </DialogContent>
     </Dialog>
   );
-}
+};

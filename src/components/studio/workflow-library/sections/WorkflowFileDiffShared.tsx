@@ -23,13 +23,13 @@ export function diffOwnerLabel(nodes: Array<WorkflowFileDiffNodeRef>, section?: 
 }
 
 /** 成对改动按词级差异标出真正变的词；另一侧独有的词在本次视图里不显示。 */
-function DiffInlineParts({
+const DiffInlineParts = ({
   parts,
   side,
 }: {
   parts: Array<TextInlineDiffPart>;
   side: "after" | "before";
-}) {
+}) => {
   return (
     <>
       {parts
@@ -50,10 +50,10 @@ function DiffInlineParts({
         ))}
     </>
   );
-}
+};
 
 /** 直接给两侧文本的便捷形：分栏视图与单栏视图都只拿得到「另一侧 + 这一侧」。 */
-export function InlineDiffByText({
+export const InlineDiffByText = ({
   counterpart,
   side,
   text,
@@ -61,6 +61,6 @@ export function InlineDiffByText({
   counterpart: string;
   side: "after" | "before";
   text: string;
-}) {
+}) => {
   return <DiffInlineParts parts={inlineTextDiff(counterpart, text)} side={side} />;
-}
+};

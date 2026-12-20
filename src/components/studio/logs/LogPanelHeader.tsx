@@ -34,7 +34,7 @@ const FONT_SIZE_LABELS: Record<LogFontSize, string> = {
   large: "大",
 };
 
-export function LogPanelHeader(input: {
+export const LogPanelHeader = (input: {
   clear: () => void;
   columns: LogColumnVisibility;
   copyAllAction: () => void;
@@ -56,7 +56,7 @@ export function LogPanelHeader(input: {
   setWrap: (updater: (prev: boolean) => boolean) => void;
   total: number;
   wrap: boolean;
-}) {
+}) => {
   const {
     originCounts,
     countsByOrigin,
@@ -275,4 +275,4 @@ export function LogPanelHeader(input: {
       </div>
     </>
   );
-}
+};

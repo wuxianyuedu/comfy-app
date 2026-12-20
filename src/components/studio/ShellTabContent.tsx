@@ -18,7 +18,7 @@ import type { ShellTab } from "~/lib/shell/shell-tabs-store";
 /**
  * 无法内嵌时在**页签内**渲染的说明：以前会弹一个（多半也空白的）独立窗口，用户既没得到内容也不知道为什么；现在页签照常打开，给出成因与下一步，让失败可读、可行动而不是一片空白（ISSUE #310）。
  */
-function TabBlockedNotice({
+const TabBlockedNotice = ({
   label,
   reason,
   url,
@@ -26,7 +26,7 @@ function TabBlockedNotice({
   label: string;
   reason: string;
   url?: string | null;
-}) {
+}) => {
   /* 这一枚「复制地址」的文本就在旁边那行`<code>` 里印着，失败时用户能直接
    * 手动选中复制 —— 所以失败**显式静默**（规范 16 §16.2.4.43 的`"silent"`），
    * 而成功亮一下「已复制」，让用户知道点中了。 */
@@ -76,9 +76,9 @@ function TabBlockedNotice({
       </p>
     </div>
   );
-}
+};
 
-export function ShellTabContent({
+export const ShellTabContent = ({
   activeTabId,
   tabs,
 }: {
@@ -86,7 +86,7 @@ export function ShellTabContent({
   activeTabId: string;
   /** 已打开的非主应用页签（主应用内容由 `AppShell` 直接承载，不在这里）。 */
   tabs: Array<ShellTab>;
-}) {
+}) => {
   return (
     <>
       {tabs.map((tab) => (
@@ -116,4 +116,4 @@ export function ShellTabContent({
       ))}
     </>
   );
-}
+};

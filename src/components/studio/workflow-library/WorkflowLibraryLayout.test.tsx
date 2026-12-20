@@ -138,10 +138,10 @@ describe("详情头部：文件名 / 修改时间 / 标识（#5895）", () => {
         })}
       />,
     );
-    const meta = screen.getByTestId("workflow-identity-meta");
-    expect(meta.textContent).toContain("同名工作流.json");
-    expect(meta.textContent).toContain("修改于 2026-11-25 17:19:00");
-    expect(meta.textContent).toContain("标识 951cps12");
+    const metaElement = screen.getByTestId("workflow-identity-meta");
+    expect(metaElement.textContent).toContain("同名工作流.json");
+    expect(metaElement.textContent).toContain("修改于 2026-11-25 17:19:00");
+    expect(metaElement.textContent).toContain("标识 951cps12");
   });
 
   it("在线行没有磁盘来源时仍给稳定 id，不整行消失", () => {
@@ -506,9 +506,9 @@ describe("页头：筛选菜单水平排列（ISSUE #716）", () => {
   const ROOT = path.resolve(__dirname);
   const read = (file: string) => readFileSync(path.join(ROOT, file), "utf8");
 
-  /* 用户口径：「上方筛选菜单应该是水平布局」。窄窗口里三个下拉 + 「管理模型」
-   * 组内 `flex-wrap` 会各自折行、叠成竖列。判据两条：① 组内 `flex-nowrap`；
-   * ② 每项 `shrink-0`（不许压成两行小字，规范 03 §3.8.1）。 */
+  /* 用户口径：「上方筛选菜单应该是水平布局」。窄窗口里三个下拉若用组内
+   * `flex-wrap` 会各自折行、叠成竖列（「管理模型」已移到页头右侧动作组，不在筛选组内）。
+   * 判据两条：① 组内 `flex-nowrap`；② 每项 `shrink-0`（不许压成两行小字，规范 03 §3.8.1）。 */
 
   it("筛选组不换行，组内每项不收缩", () => {
     const filters = read("WorkflowLibraryFilters.tsx");
@@ -586,7 +586,11 @@ describe("局部加载不许用整列加载界面", () => {
   it("`canvasMounted` 由 controller 给，且停在画布页签或访问过画布时为真", () => {
     /* 读源断言钉的是**结构**（字段在 controller 上、记录点在切页签那条路上），
      * 不是括号形态：先过归一化，oxlint `curly` 补 `{}` 不改变这条判据的结论。 */
-    const hook = normalizeControlFlow(read("hooks/use-workflow-library-detail.ts"), "detail.ts");
+    const hook = normalizeControlFlow(
+      read("hooks/use-workflow-library-detail.ts") +
+        read("hooks/use-workflow-library-detail-parts.ts"),
+      "detail.ts",
+    );
     /* 契约：controller 上有这个字段。 */
     expect(hook).toMatch(/canvasMounted: boolean;/);
     /* 判据收在纯函数里（ISSUE #4406：停在画布页签换工作流也必须挂载，见其单测）。 */

@@ -25,7 +25,7 @@ type AttributeMultiSelectProps = {
   value: Array<string>;
 };
 
-export function AttributeMultiSelect({
+export const AttributeMultiSelect = ({
   label,
   groups,
   value,
@@ -33,7 +33,7 @@ export function AttributeMultiSelect({
   placeholder = "从下拉中选择…",
   disabled = false,
   className = "",
-}: AttributeMultiSelectProps) {
+}: AttributeMultiSelectProps) => {
   const panelId = useId();
   const listboxId = `${panelId}-listbox`;
   const [open, setOpen] = useState(false);
@@ -235,4 +235,4 @@ export function AttributeMultiSelect({
       </div>
     </div>
   );
-}
+};

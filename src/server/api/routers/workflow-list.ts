@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /* workflow 路由的 `list` procedure（从 workflow.ts 拆出）：回答「库里的工作流 + 磁盘上还没导入的」——
  * DB 查询、本地目录递归扫描（30s 超时，防网络驱动器挂死整个请求）、按内容寻址的改名重关联、
  * 类型/预览/IO 富化、以及「本地待导入」占位行。磁盘与路径判据全在 `./workflow-local-roots`。 */
@@ -492,7 +493,6 @@ export const workflowListProcedures = {
           )} scannedFiles=${localAllFiles.length}`,
         );
       }
-
       return {
         workflows: pagedWorkflows,
         localPending: filteredPending,

@@ -26,7 +26,7 @@ const CLIP_STATUS_LABEL = {
 } satisfies Record<NonNullable<Shot["clipStatus"]>, string>;
 
 /* ── 某镜头片段生成的状态药丸 ── */
-export function ClipBadge({ status }: { status: NonNullable<Shot["clipStatus"]> }) {
+export const ClipBadge = ({ status }: { status: NonNullable<Shot["clipStatus"]> }) => {
   return (
     <StatusBadge
       className="text-3xs px-2 py-0.5"
@@ -35,10 +35,10 @@ export function ClipBadge({ status }: { status: NonNullable<Shot["clipStatus"]> 
       status={status}
     />
   );
-}
+};
 
 /* ── 单个镜头行：首帧、提示词、时长 / 运动控件、生成 ── */
-export function ShotCard({
+export const ShotCard = ({
   shot,
   progress,
   error,
@@ -61,7 +61,7 @@ export function ShotCard({
   onPatch: (patch: Partial<Shot>) => void;
   progress: number;
   shot: Shot;
-}) {
+}) => {
   const clipStatus = shot.clipStatus ?? "idle";
   return (
     <div className="border-border bg-surface rounded-xl border p-4">
@@ -198,4 +198,4 @@ export function ShotCard({
       )}
     </div>
   );
-}
+};

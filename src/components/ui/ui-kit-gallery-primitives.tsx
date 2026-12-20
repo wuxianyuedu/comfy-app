@@ -36,7 +36,7 @@ import { GalleryCell, GalleryGrid, GallerySection } from "~/components/ui/ui-kit
  * 每枚控件都带可访问的 label / aria-label，id 一律 `primitives-` 前缀，与功能分区
  * 的 `kit-` 系列错开，避免同页重复 id。
  */
-export function PrimitivesOverviewSection() {
+export const PrimitivesOverviewSection = () => {
   return (
     <GallerySection
       id={CATEGORY_IDS.primitives}
@@ -127,4 +127,4 @@ export function PrimitivesOverviewSection() {
       </GalleryGrid>
     </GallerySection>
   );
-}
+};

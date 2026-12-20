@@ -24,7 +24,11 @@ type CanvasPanelToolbarProps = {
  * 两种模式：浮动（`floating=true`，默认）绝对定位在画布 left-3；
  * 行内（`floating=false`）普通 flex 子元素，坐在打开的面板左侧。
  */
-export function CanvasPanelToolbar({ active, onSelect, floating = true }: CanvasPanelToolbarProps) {
+export const CanvasPanelToolbar = ({
+  active,
+  onSelect,
+  floating = true,
+}: CanvasPanelToolbarProps) => {
   const items: Array<{ icon: React.ReactNode; id: CanvasPanelType; label: string }> = [
     {
       id: "materials",
@@ -80,4 +84,4 @@ export function CanvasPanelToolbar({ active, onSelect, floating = true }: Canvas
       <div className="bg-border-strong mx-1 my-0.5 h-px w-6" />
     </div>
   );
-}
+};

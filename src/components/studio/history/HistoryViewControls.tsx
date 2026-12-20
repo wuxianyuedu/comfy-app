@@ -33,7 +33,7 @@ function isColumnCount(value: number): value is 1 | 2 | 3 | 4 {
   return Number.isInteger(value) && value >= HISTORY_COLUMN_MIN && value <= HISTORY_COLUMN_MAX;
 }
 
-export function HistoryViewControls({
+export const HistoryViewControls = ({
   columns,
   hoverReveal,
   onColumnsChange,
@@ -44,7 +44,7 @@ export function HistoryViewControls({
   hoverReveal: boolean;
   onColumnsChange: (next: HistoryColumnPreference) => void;
   onHoverRevealChange: (next: boolean) => void;
-}) {
+}) => {
   const isAuto = columns === "auto";
   const sliderValue = isAuto ? AUTO_SLIDER_POSITION : columns;
   const span = HISTORY_COLUMN_MAX - HISTORY_COLUMN_MIN;
@@ -117,4 +117,4 @@ export function HistoryViewControls({
       </div>
     </div>
   );
-}
+};

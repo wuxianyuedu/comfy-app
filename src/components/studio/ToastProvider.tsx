@@ -73,7 +73,7 @@ const KIND_STYLE: Record<ToastKind, { icon: string; iconColor: string; ring: str
   },
 };
 
-export function ToastProvider({ children }: { children: React.ReactNode }) {
+export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
   const [items, setItems] = useState<Array<ToastItem>>([]);
   const timers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
@@ -209,4 +209,4 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       </div>
     </ToastContext.Provider>
   );
-}
+};

@@ -267,7 +267,7 @@ describe("平台侧门禁的增量收窄（.cnb.yml ifModify ⇄ 登记表）", 
       "`.github/workflows/pr-gate.yml` 里没有不带旗标的全量档 —— 全库不变式没有自动执行者",
     ).toBe(true);
     /* `require` 进来的 CJS 模块导出面：先落 `unknown`，过守卫后逐字段收窄。 */
-    // oxlint-disable-next-line typescript/no-require-imports
+    // oxlint-disable-next-line typescript/no-require-imports, typescript/no-var-requires -- 测试加载 CJS 判据模块
     const required: unknown = require("../scripts/gates/check-format.cjs");
     if (!isFormatModule(required)) {
       throw new Error("check-format.cjs 的导出面不对");

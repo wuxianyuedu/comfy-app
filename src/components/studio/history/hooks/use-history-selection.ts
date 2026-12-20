@@ -26,6 +26,13 @@ type DeleteTaskMutation = {
   mutateAsync: (input: { id: string }) => Promise<unknown>;
 };
 
+function dropDeletedTasks<T extends { id: string }>(
+  tasks: Array<T>,
+  deleted: ReadonlySet<string>,
+): Array<T> {
+  return tasks.filter((task) => !deleted.has(task.id));
+}
+
 export function useHistorySelection(args: {
   copyText: (text: string) => Promise<boolean>;
   deleteTask: DeleteTaskMutation;
@@ -139,7 +146,7 @@ export function useHistorySelection(args: {
             ...old,
             pages: old.pages.map((page) => ({
               ...page,
-              tasks: page.tasks.filter((task) => !deleted.has(task.id)),
+              tasks: dropDeletedTasks(page.tasks, deleted),
             })),
           };
         });

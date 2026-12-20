@@ -32,14 +32,14 @@ export type WorkflowRunLogButtonProps = {
   workflowId: string;
 };
 
-export function WorkflowRunLogButton({
+export const WorkflowRunLogButton = ({
   workflowId,
   taskId,
   running,
   source,
   alwaysVisible = false,
   onOpen,
-}: WorkflowRunLogButtonProps) {
+}: WorkflowRunLogButtonProps) => {
   const snapshot = useSyncExternalStore(
     subscribeWorkflowRunStore,
     getWorkflowRunStoreSnapshot,
@@ -88,4 +88,4 @@ export function WorkflowRunLogButton({
       </Button>
     </Hint>
   );
-}
+};

@@ -12,7 +12,7 @@ import { Checkbox } from "~/components/ui/checkbox";
 import { FieldLabel } from "~/components/ui/field";
 import type { ReadySettingsPageController } from "../hooks/use-settings-page";
 
-export function ExitSection({ c }: { c: ReadySettingsPageController }) {
+export const ExitSection = ({ c }: { c: ReadySettingsPageController }) => {
   return (
     <SettingsCard>
       {/* 同样只留「答案在别处拿不到的那句」：时机口径。开关的语义由每一条自己
@@ -102,4 +102,4 @@ export function ExitSection({ c }: { c: ReadySettingsPageController }) {
       </div>
     </SettingsCard>
   );
-}
+};

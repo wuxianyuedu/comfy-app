@@ -23,7 +23,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** 受控包装（`open` / `onClose` 住在调用处）。 */
-function Demo(props: Partial<React.ComponentProps<typeof ConfirmDialog>>) {
+const Demo = (props: Partial<React.ComponentProps<typeof ConfirmDialog>>) => {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -53,7 +53,7 @@ function Demo(props: Partial<React.ComponentProps<typeof ConfirmDialog>>) {
       />
     </>
   );
-}
+};
 
 /** 信息档（默认）：蓝色 ring + Info 图标，用于「要不要做这件事」。 */
 export const Info: Story = {

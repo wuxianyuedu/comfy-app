@@ -30,7 +30,7 @@ import { Icon } from "~/components/ui/icon";
  *                    时用户仍有一条正常路径可走；缺省不渲染。
  * @param title       主文案，默认「读取失败」。个别屏想更具体（如「ComfyUI 状态读取失败」）可覆盖。
  */
-export function ReadErrorState({
+export const ReadErrorState = ({
   description,
   icon,
   minHeightClass = "min-h-55",
@@ -44,7 +44,7 @@ export function ReadErrorState({
   onRetry?: () => void;
   secondary?: ReactNode;
   title?: string;
-}) {
+}) => {
   const hasSecondary = secondary !== undefined && secondary !== null;
   return (
     <EmptyState
@@ -69,4 +69,4 @@ export function ReadErrorState({
       variant="error"
     />
   );
-}
+};

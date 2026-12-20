@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /* 独立工具台：无框架单页。所有工具说明来自服务端目录（GET /api/tools），
  * 运行只发工具 id（POST /api/run），命令行由服务端从目录里取。 */
 "use strict";
@@ -81,19 +82,19 @@ function filteredGroups() {
 
 /** 分类下拉的唯一渲染处：选项带各分类的工具数，选「全部」回到全量。 */
 function renderGroupFilter() {
-  const select = $("group-filter");
-  select.textContent = "";
+  const groupSelect = $("group-filter");
+  groupSelect.textContent = "";
   const all = document.createElement("option");
   all.value = "all";
   all.textContent = `全部（${allTools().length}）`;
-  select.append(all);
+  groupSelect.append(all);
   for (const group of state.catalog?.groups ?? []) {
     const option = document.createElement("option");
     option.value = group.id;
     option.textContent = `${group.label}（${group.items.length}）`;
-    select.append(option);
+    groupSelect.append(option);
   }
-  select.value = state.group;
+  groupSelect.value = state.group;
 }
 
 /** 切分类：列表只留该组；当前选中的工具不在新组里就自动选该组第一条。 */
@@ -227,33 +228,33 @@ function renderVerdict(verdict) {
 /** 输出里识别出的「下一步命令」：单条显示命令，多条给下拉选项，都带执行按钮。 */
 function renderSuggestions() {
   const box = $("suggestions");
-  const select = $("suggestion-select");
+  const suggestionSelect = $("suggestion-select");
   const command = $("suggestion-command");
   const button = $("run-suggestion");
   const items = selectedLog()?.suggestions ?? [];
   if (items.length === 0) {
     box.hidden = true;
-    select.hidden = true;
-    select.textContent = "";
+    suggestionSelect.hidden = true;
+    suggestionSelect.textContent = "";
     command.textContent = "";
     button.disabled = true;
     return;
   }
   box.hidden = false;
   if (items.length > 1) {
-    select.hidden = false;
-    select.textContent = "";
+    suggestionSelect.hidden = false;
+    suggestionSelect.textContent = "";
     items.forEach((item, index) => {
       const option = document.createElement("option");
       option.value = String(index);
       option.textContent = item.label ? `${item.command} — ${item.label}` : item.command;
-      select.append(option);
+      suggestionSelect.append(option);
     });
-    select.value = "0";
+    suggestionSelect.value = "0";
     command.textContent = items[0]?.command ?? "";
   } else {
-    select.hidden = true;
-    select.textContent = "";
+    suggestionSelect.hidden = true;
+    suggestionSelect.textContent = "";
     command.textContent = items[0]?.command ?? "";
   }
   button.disabled = state.running;
@@ -508,8 +509,8 @@ async function runSuggestion() {
     return;
   }
   const items = selectedLog()?.suggestions ?? [];
-  const select = $("suggestion-select");
-  const index = select.hidden ? 0 : Number.parseInt(select.value, 10);
+  const suggestionSelect = $("suggestion-select");
+  const index = suggestionSelect.hidden ? 0 : Number.parseInt(suggestionSelect.value, 10);
   const item = items[index];
   if (!item) {
     return;

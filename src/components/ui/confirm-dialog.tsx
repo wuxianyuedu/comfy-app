@@ -55,7 +55,7 @@ const ICON_WARN = <TriangleAlert size={24} />;
 
 const ICON_INFO = <Info size={24} />;
 
-export function ConfirmDialog({
+export const ConfirmDialog = ({
   open,
   onClose,
   title,
@@ -70,7 +70,7 @@ export function ConfirmDialog({
   extraLabel,
   onExtra,
   extraDisabled = false,
-}: ConfirmDialogProps) {
+}: ConfirmDialogProps) => {
   const confirmRef = useRef<HTMLButtonElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   // 每个实例一个唯一 id —— 写死 "modal-dialog-title" 会在
@@ -189,4 +189,4 @@ export function ConfirmDialog({
       </DialogContent>
     </Dialog>
   );
-}
+};

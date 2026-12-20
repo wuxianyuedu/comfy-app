@@ -12,13 +12,13 @@ import { QueueTaskLogModal } from "./QueueTaskLogModal";
  * 左树的候选与选中态走独立的 `useQueueModelTree`（ISSUE #5019）：树条目与测试
  * 模型页同一份候选口径，选中一片叶子 = 按模型过滤三段列表。
  */
-export function QueueMonitor({
+export const QueueMonitor = ({
   onOpenComfyui,
   onOpenVideoQueue,
 }: {
   onOpenComfyui: () => void;
   onOpenVideoQueue: () => void;
-}) {
+}) => {
   const c = useQueueMonitor();
   const tree = useQueueModelTree();
   return (
@@ -43,4 +43,4 @@ export function QueueMonitor({
       ) : null}
     </>
   );
-}
+};

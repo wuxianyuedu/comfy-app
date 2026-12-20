@@ -33,7 +33,7 @@ export type WorkflowOutputParamCardColumnProps = {
   selectedOutputId?: string | null;
 };
 
-export function WorkflowOutputParamCardColumn({
+export const WorkflowOutputParamCardColumn = ({
   outputs,
   resolved,
   canWire = false,
@@ -42,7 +42,7 @@ export function WorkflowOutputParamCardColumn({
   isManual,
   onReset,
   endpoint,
-}: WorkflowOutputParamCardColumnProps) {
+}: WorkflowOutputParamCardColumnProps) => {
   if (outputs.length === 0) {
     return null;
   }
@@ -122,7 +122,7 @@ export function WorkflowOutputParamCardColumn({
       })}
     </aside>
   );
-}
+};
 
 /** 卡片标题：作者改了名就用作者的名字，否则退回类别名「输出」。
  *

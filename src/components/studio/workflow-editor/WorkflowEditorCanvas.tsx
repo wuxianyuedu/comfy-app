@@ -110,7 +110,7 @@ export type WorkflowEditorCanvasProps = {
   setNodes: (updater: (nodes: Array<Node>) => Array<Node>) => void;
 };
 
-export function WorkflowEditorCanvas({
+export const WorkflowEditorCanvas = ({
   defaultNodes,
   onNodeDragStop,
   canvasSettings,
@@ -124,7 +124,7 @@ export function WorkflowEditorCanvas({
   isValidConnection,
   setEdges,
   setNodes,
-}: WorkflowEditorCanvasProps) {
+}: WorkflowEditorCanvasProps) => {
   /* MiniMap 用的「稳定身份 → 颜色」查表。不依赖任何东西
    *（角色色是静态的），所以拖节点时 MiniMap 不会因为回调
    * 换了引用而重新渲染。 */
@@ -150,6 +150,7 @@ export function WorkflowEditorCanvas({
   const handleError = useCallback(
     (id: string, message: string) => {
       if (!message.startsWith(EDGE_HANDLE_ERROR)) {
+        // oxlint-disable-next-line no-console -- 客户端日志口：console 由 LogProvider 拦截进应用日志面板（规范 07 §7.6）
         console.warn(`[React Flow] ${message}`);
         return;
       }
@@ -171,6 +172,7 @@ export function WorkflowEditorCanvas({
       ) {
         return;
       }
+      // oxlint-disable-next-line no-console -- 客户端日志口：console 由 LogProvider 拦截进应用日志面板（规范 07 §7.6）
       console.warn(`[React Flow] ${message}`);
     },
     [store],
@@ -247,4 +249,4 @@ export function WorkflowEditorCanvas({
       )}
     </ReactFlow>
   );
-}
+};

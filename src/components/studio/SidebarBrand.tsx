@@ -22,7 +22,7 @@ import { MediaThumbnail } from "~/components/ui/media-thumbnail";
  * `src-tauri/icons/icon.png`）：任务栏 / 托盘 / 安装包上那一枚，与这里逐像素
  * 同源，用户不用再猜「哪个才是这个应用」。
  */
-export function SidebarBrand({ onHome }: { onHome: (view: "home") => void }) {
+export const SidebarBrand = ({ onHome }: { onHome: (view: "home") => void }) => {
   const [logo, setLogo] = useState<string>(DEFAULT_BRAND_LOGO);
 
   /* 首帧故意用内置图（与 SSR 一致），挂载后读本机，再订阅设置页的换图广播。 */
@@ -67,4 +67,4 @@ export function SidebarBrand({ onHome }: { onHome: (view: "home") => void }) {
       </Hint>
     </div>
   );
-}
+};

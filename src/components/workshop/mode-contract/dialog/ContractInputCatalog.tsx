@@ -49,14 +49,14 @@ type ContractInputCatalogProps = {
   onRenameCustom: (id: ModeContractCustomInput["id"], label: string) => void;
 };
 
-export function ContractInputCatalog({
+export const ContractInputCatalog = ({
   inputs,
   customInputs,
   onAddPredefined,
   onAddCustom,
   onRenameCustom,
   onRemoveCustom,
-}: ContractInputCatalogProps) {
+}: ContractInputCatalogProps) => {
   const [adding, setAdding] = useState(false);
   const [draftName, setDraftName] = useState("");
   const [draftKind, setDraftKind] = useState<ModeContractCustomKind>("text");
@@ -329,4 +329,4 @@ export function ContractInputCatalog({
       </div>
     </div>
   );
-}
+};
