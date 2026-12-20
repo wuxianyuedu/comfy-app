@@ -1,4 +1,5 @@
 // @ts-nocheck -- 格式化提交分离报告函数分片：由 check-reformat-only.cjs 静态 require，本身不判成败
+const { STAGED_DECLARATION_ENV } = require("../reformat/reformat-per-commit.mjs");
 
 const { gateFail, gatePass, indentItems } = require("../ci/ci-log.mjs");
 const pcm = require("../reformat/reformat-per-commit.mjs");
