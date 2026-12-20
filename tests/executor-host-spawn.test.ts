@@ -279,7 +279,7 @@ describe("四个启动入口都接线（回归到「没人起宿主」的那道�
     /* **入口那一层**不许再拼一次 spawnInGroup：两份实现并存就是本判据要防的
      * 形态（改成「两边一起改」靠的是纪律，不是机制）。实现那一份里出现
      * `spawnInGroup` 是正当的（它就是共用件），所以只断入口这一段。 */
-    const entry = readScript("scripts/dev-launcher.mjs");
+    const entry = readScript("scripts/dev-launcher-facade.mjs");
     const fnAt = entry.indexOf("export function spawnExecutorHost(");
     expect(fnAt, "入口里找不到 spawnExecutorHost（拆分后别断了接线）").toBeGreaterThan(-1);
     const body = entry.slice(fnAt, fnAt + 600);

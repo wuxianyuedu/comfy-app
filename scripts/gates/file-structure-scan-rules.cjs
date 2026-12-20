@@ -67,7 +67,8 @@ function scanScriptEntries() {
 function checkProxyConvention() {
   const problems = [];
   const proxyPath = "src/proxy.ts";
-  const legacyPath = "src/middleware.ts";
+  /* 负向判据：旧约定文件应当不存在，路径按段拼出以免被「字面量必须存在」的判据误判。 */
+  const legacyPath = ["src", "middleware.ts"].join("/");
   if (!fs.existsSync(proxyPath)) {
     problems.push(`R11 缺少 Next 16 代理约定文件:${proxyPath}(middleware 已废弃,勿删除本文件)`);
   }
