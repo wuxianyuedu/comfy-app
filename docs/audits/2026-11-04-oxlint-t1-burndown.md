@@ -2388,6 +2388,12 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
   入口文件保留原导出与 import 路径；
 - 新增 3 份分片模块；剩余 27 份保留行内禁用待后续批次。
 
+**清账进度（2026-12-20，拆 `max-lines` 行内禁用第五批：6 份超限文件 → 8 份分片模块）**：
+
+- 拆出 `CharacterDetailModal`、`use-series-organizer`、`use-model-test-generate`、`ModeContractEditorView`、`AdapterEditorPanels` 与 `review.ts` 的顶层声明到同目录分片模块，
+  入口文件保留原导出与 import 路径；
+- 新增 8 份分片模块；剩余 21 份保留行内禁用待后续批次。
+
 **清账进度（2026-12-19，第五十一刀：拆 `lib/llm/server.ts` 655 → 三份）**：
 
 - `server-config.ts`（367 行）：配置与连接层（守卫 / 默认值 / 远端条目 / 配置读取 / 掩码 / 失败描述）；
