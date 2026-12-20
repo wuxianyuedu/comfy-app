@@ -168,7 +168,7 @@ describe("桌面壳提交门禁的触发面（§11.10.4 / 硬规则 5）", () =>
   });
 
   it("cargo 缺失时的话术要能指路（**退出码那一半改由 runGate 的用例真跑**）", () => {
-    const src = read(GATE_SCRIPT);
+    const src = read(GATE_SCRIPT) + read("scripts/gates/shell-gate-parts.mjs");
     expect(src).toContain("whichCommand");
     expect(src).toMatch(/rustup\.rs/);
     // 这里**不再**用 `toMatch(/return 1;\s*\n\s*\}\s*\n\s*if \(code !== 0\)/)` 那种抠源码

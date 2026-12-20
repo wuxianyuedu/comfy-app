@@ -12463,7 +12463,7 @@ describe("staleBaseReading：基线混有已 squash 落地的旧提交（ISSUE #
     expect(text).not.toContain("53c07e21cdef"); // 不整串刷屏
     expect(text).toContain("rebase --onto");
     expect(text).toContain("读数");
-    expect(text).toContain("#4951");
+    expect(text).toContain("不拦你");
   });
 
   it("多笔混入 ⇒ 逐一点名；无空格的 `-<sha>` 形态也认", () => {

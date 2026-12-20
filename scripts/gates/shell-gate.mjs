@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * shell-gate.mjs — 改了桌面壳才跑的提交门禁（规范 §11.10.4 / AGENTS 硬规则 5）
  *
@@ -84,16 +83,14 @@ import process from "node:process";
 
 import { defaultShellExe, shellStaleWarning } from "../dev-launcher.mjs";
 import { abortedAdvice, runGateStep } from "../launcher-core/shell.mjs";
-import { findCargo, findCargoLookup, probesText } from "./shell-gate-cargo.mjs";
-import {
-  runRustLint,
-  rustLintFailureDetail,
-  rustLintLine,
-  rustLintSteps,
-} from "./shell-gate-rust-lint.mjs";
+import { findCargo, findCargoLookup } from "./shell-gate-cargo.mjs";
+import { runRustLint, rustLintSteps } from "./shell-gate-rust-lint.mjs";
 import { resolveGitDir } from "../lib/git-dir.mjs";
 import { changedFilesForBaseRef, reconcileSyntheticMergeFace } from "../lib/changed-scope.mjs";
 import { hostTripleFromCargoVersion, sidecarFileName } from "../sidecar-name.mjs";
+import { linesFor } from "./shell-gate-parts.mjs";
+
+export { linesFor };
 
 /* cargo 的**寻址判据**（PATH 优先、安装位兜底、探针取证）整段在 `shell-gate-cargo.mjs`
  * —— R5 的 900 行硬闸不给人留「再挤一挤」的余地，而按职责切的口子在「怎么找 cargo」
@@ -692,90 +689,6 @@ export function runGate({ staged, root = ROOT, cargoRunner = runCargoTest, mode 
   }
   steps.push({ kind: "freshness", state: "ok" });
   return { exitCode: 0, steps };
-}
-
-/**
- * 把 `runGate` 的走格打成人类可读的行（打印只在 `main`，判决不在这里）。
- *
- * 导出是为了让用例能**执行**这句话 —— 归因（「cargo test 失败」vs「cargo test 没跑起来」
- * 缺系统库」）是这一格最贵的一处，抠源码文本断言它等于没锁（§11.10.4）。
- *
- * @param {{ exitCode: number, steps: GateStep[] }} result
- * @returns {{ to: "out" | "err", text: string }[]}
- */
-export function linesFor(result, mode = "staged") {
-  /** @type {{ to: "out" | "err", text: string }[]} */
-  const out = [];
-  for (const step of result.steps) {
-    if (step.kind === "cargo") {
-      if (step.state === "missing") {
-        out.push({
-          to: "err",
-          text:
-            `[shell-gate] 找不到 cargo（PATH 与 rustup 的默认安装位都没有）—— 改了 Rust 壳却编不了，等于没验证。\n${probesText(
-              step.probes,
-            )}        装 Rust 工具链：https://rustup.rs/（或换一台能编壳的机器提交）\n` +
-            `        已装却仍探不到时：PATH 里加上 $CARGO_HOME/bin（rustup 默认 <home>/.cargo/bin）${
-              mode === "base"
-                ? "\n        这一格按「没跑起来」收（退 2）—— 判据在场、执行者不在，不是「判出失败」。"
-                : ""
-            }`,
-        });
-      } else if (step.state === "prereq-missing") {
-        /* 归因必须与「cargo test 失败」分开：这一格 cargo **压根没跑**，
-         * 缺的是编 Tauri 要的系统库。判据不自己装（sudo 改本机是错的边界），
-         * 它只把缺哪几个、去哪装念出来（ISSUE #3572）。 */
-        out.push({
-          to: "err",
-          text:
-            `[shell-gate] ✗ cargo test 没跑起来：这台机器缺 Tauri 在 Linux 上编译要的系统库` +
-            `（${(step.missing ?? []).join(" / ")}）—— 补上它们再跑（上面有安装出口）。\n` +
-            `        这不是「Rust 侧代码坏了」：判据判出的是「这台机器编不了」，` +
-            `而 cargo 缺系统库时退的是 101（**编译期**失败），与断言失败同码。`,
-        });
-      } else if (step.state === "failed") {
-        /* 失败归因必须分格（ISSUE #5422）：fmt / clippy / cargo test 三件事的出路不同，
-         * 一句笼统的「cargo test 失败」会让人去查一条根本没跑过的判据。 */
-        const detail =
-          rustLintFailureDetail(step) ??
-          "cargo test 失败 —— 它是壳侧 #[test] 唯一的执行者，先修再提";
-        out.push({
-          to: "err",
-          text: `[shell-gate] ✗ ${detail}（退出码 ${step.code}）`,
-        });
-      } else if (step.state === "ok") {
-        out.push({ to: "out", text: "  [ok] cargo test" });
-      } else {
-        out.push({
-          to: "out",
-          text: "  · 跳过 cargo test（只改了 conf / build.rs / 启动页，Rust 源码没动）",
-        });
-      }
-      continue;
-    }
-    if (step.kind === "rustfmt" || step.kind === "clippy") {
-      out.push(rustLintLine(step));
-      continue;
-    }
-    if (step.state === "skipped") {
-      out.push({
-        to: "out",
-        text:
-          "  · 壳时效不判（检出里没有编出来的壳可比 —— 平台侧不编壳，exe 不入库；" +
-          "「改了壳必须重编」的对象是本地那个 exe）",
-      });
-      continue;
-    }
-    if (step.state === "blocked") {
-      out.push({ to: "err", text: `[shell-gate] ✗ ${step.problem}` });
-    } else {
-      out.push({
-        to: "out",
-        text: "  [ok] 壳二进制时效（复用 dev-launcher 的 shellStaleWarning 判据）",
-      });
-    }
-  }
-  return out;
 }
 
 function main() {

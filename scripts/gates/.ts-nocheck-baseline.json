@@ -35,6 +35,11 @@
       "reason": "与它原来所在的 `run-affected-tests.mjs` 同一条口径：提交门槛脚本、"
     },
     {
+      "path": "scripts/affected-tests/run-affected-tests-parts.mjs",
+      "kind": "判据执行者",
+      "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
+    },
+    {
       "path": "scripts/affected-tests/run-affected-tests.mjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
@@ -68,6 +73,11 @@
       "path": "scripts/devtools/storybook-check.mjs",
       "kind": "判据执行者",
       "reason": "故事文件的枚举来源门禁（供 .githooks/pre-commit 的 D 组调用）"
+    },
+    {
+      "path": "scripts/docs/doc-facts-parts.cjs",
+      "kind": "纯 Node 宿主",
+      "reason": "文档事实提取共享件：`await import()` 的宿主模块形状逐条是 JSON 成品，类型面在各自宿主里"
     },
     {
       "path": "scripts/docs/doc-facts.cjs",

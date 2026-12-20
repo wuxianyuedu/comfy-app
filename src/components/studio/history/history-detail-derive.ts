@@ -1,4 +1,3 @@
-/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 // ── 历史详情弹窗派生计算（规范 17 §17.2 第①层：纯函数，无 React）──
 // 原为 HistoryDetailModal JSX 里的三个 IIFE（约 200 行），无法单测；抽出后视图只排版、规则有测试兜底。
 // 参数口径：不再有独立提示词块/生成参数卡（与参数表重复且只认硬编码键名）；按来源分块
@@ -22,6 +21,7 @@ import {
 import { splitWorkflowIO } from "../workflow-io";
 import { graphDefaultOf } from "./graph-default-of";
 import type { TaskDetail } from "./history-types";
+import { findIoEntry } from "./history-detail-derive-parts";
 
 export { isImageFilenameValue } from "~/lib/history/task-card-meta";
 
@@ -303,29 +303,6 @@ export function resolveParamLabel(
   /* 空串要当「没给标签」处理（作者把名字清空时不能显示空白行）。 */
   const label = entry?.label?.trim() ?? "";
   return label === "" ? input.name : label;
-}
-
-function findIoEntry(
-  io: WorkflowIOMap | null | undefined,
-  nodeId: string | undefined,
-  name: string,
-): { label?: string } | null {
-  if (!io) {
-    return null;
-  }
-  if (nodeId !== undefined && nodeId !== "") {
-    const exact = io[`${nodeId}::widget::${name}`] ?? io[`${nodeId}::input::${name}`];
-    if (exact) {
-      return exact;
-    }
-  }
-  const suffix = `::widget::${name}`;
-  for (const [key, entry] of Object.entries(io)) {
-    if (key.endsWith(suffix)) {
-      return entry;
-    }
-  }
-  return null;
 }
 
 /**

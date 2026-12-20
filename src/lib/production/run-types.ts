@@ -1,4 +1,3 @@
-/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 // 统一项目的「AI 自主执行 run」协调状态 + 纯规划器（Phase 6 地基）。
 //
 // 背景：画布与工坊是同一份 `Production` 的两个投影，AI 要能**自主把整条流水线（剧本→
@@ -28,33 +27,22 @@ export type {
   RunStepProgress,
 } from "./run-current-step";
 import { approvableShotIds } from "~/lib/workshop/storyboard-quality";
-import {
-  normalizeHumanRating,
-  normalizeHumanVerdict,
-  type CharacterVerdictMode,
-  type HumanVerdict,
-} from "~/lib/production/review-types";
+import { normalizeHumanRating, normalizeHumanVerdict } from "~/lib/production/review-types";
+import type {
+  RunAction,
+  ShotRunView,
+  RunStatus,
+  ProductionLike,
+  RunStep,
+  CharacterRunView,
+} from "./run-types-parts";
+import { RUN_LOG_LIMIT, REVIEW_MAX_RETRY } from "./run-types-parts";
+import type { ProductionRunView } from "./run-types-parts-2";
 
-/** run 生命周期。`awaiting_approval`=跑到某步停下等用户点头；`paused`=用户主动暂停。 */
-export type RunStatus =
-  | "idle"
-  | "running"
-  | "awaiting_approval"
-  | "paused"
-  | "done"
-  | "failed"
-  | "cancelled";
+export type { ProductionRunView };
 
-/** 一条执行日志：引擎每执行一个动作追加一条，供 CLI / 控制条展示「跑了什么」。 */
-export type RunStep = {
-  /** 人读摘要（产出了什么 / 失败原因）。 */
-  detail: string;
-  /** 动作 kind（generate_script / extract_characters / plan_storyboard / render_images / render_film / done / failed…）。 */
-  kind: string;
-  ok: boolean;
-  /** ISO 时间戳。 */
-  ts: string;
-};
+export type { RunAction, ShotRunView, RunStatus, ProductionLike, RunStep, CharacterRunView };
+export { RUN_LOG_LIMIT, REVIEW_MAX_RETRY };
 
 export type ProductionRun = {
   approvalMode: ApprovalMode;
@@ -157,11 +145,6 @@ export const DEFAULT_PRODUCTION_RUN: ProductionRun = {
   updatedAt: "",
 };
 
-/** 执行日志上限：只保留最近 N 条，避免 run 列无限膨胀。 */
-export const RUN_LOG_LIMIT = 80;
-
-/** 自动评审不合格时，每镜最多抽卡重出几次（超过则保留当前结果，避免无限返工）。 */
-export const REVIEW_MAX_RETRY = 2;
 /** 剧本评审分数阈值（FR-QA-07 ④）：pass=true 且维度均分达线才算达标；未评分时只看 pass。 */
 export const SCRIPT_REVIEW_SCORE_THRESHOLD = 3.5;
 
@@ -258,56 +241,6 @@ export function normalizeProductionRun(raw: unknown): ProductionRun {
   };
 }
 
-/** 规划器消费的角色卡视图（从 `production.characters` 的未知项归一）。 */
-export type CharacterRunView = {
-  /** 人工裁决（#2623）：`rev` 快照与角色当前 rev 相等才新鲜（有效）。 */
-  humanVerdict?: HumanVerdict | null;
-  id: string;
-  /** 用户每改一次该角色就 +1；缺省 0。 */
-  rev: number;
-};
-
-/** 规划器消费的镜头视图（从 `production.shots` 的未知项归一）。 */
-export type ShotRunView = {
-  approved?: boolean;
-  hasClip: boolean;
-  hasImage: boolean;
-  /** 人工评分 0~5（#2480，校准读数的人侧输入）；没评 → null/缺省。 */
-  humanRating?: number | null;
-  /** 人工裁决（#2480）：`rev` 快照与镜头当前 rev 相等才新鲜（有效）。没裁决过 → null/缺省。 */
-  humanVerdict?: HumanVerdict | null;
-  id: string;
-  /** 用户每改一次该镜就 +1（写入点在 P6-2/P6-3）；缺省 0。 */
-  rev: number;
-};
-
-/** 由整份 production 归一的规划视图。 */
-export type ProductionRunView = {
-  characterCount: number;
-  /** 角色卡的人工裁决视图（#2623）；无 id 的脏项不进这里。 */
-  characters: Array<CharacterRunView>;
-  filmRendered: boolean;
-  hasScript: boolean;
-  /** 还没有定妆照的角色数（#5218）：>0 才有「出角色参考图」这一步。 */
-  portraitPendingCount?: number;
-  /** 当前剧本的指纹（`scriptDigestOf`）：剧本变了指纹就变，是「基于改动续跑」的剧本侧判据。 */
-  scriptDigest: string;
-  /** 剧本人工裁决（#2480）：`digest` 快照与当前剧本指纹相等才新鲜（有效）。没裁决过 → null/缺省。 */
-  scriptHumanVerdict?: HumanVerdict | null;
-  shots: Array<ShotRunView>;
-  /** 有定妆照但还没有三视图的角色数（#6264）：>0 才有「出角色三视图」这一步。 */
-  threeViewPendingCount?: number;
-};
-
-/** production 行的最浅读法（字段都可能是未知 JSON，这里宽容读）。 */
-export type ProductionLike = {
-  characters?: unknown;
-  progress?: unknown;
-  scriptMarkdown?: unknown;
-  scriptReview?: unknown;
-  shots?: unknown;
-};
-
 /**
  * 剧本指纹（轻量 djb2 十六进制，纯 JS、无 Node 依赖——本文件同时被客户端消费）：
  * 只用于「变没变」的相等比较，不追求防碰撞加密强度。
@@ -371,24 +304,6 @@ export function toRunView(production: ProductionLike | null): ProductionRunView 
     scriptHumanVerdict: normalizeHumanVerdict(scriptReviewRaw?.humanVerdict),
   };
 }
-
-/** 规划器输出的「下一步动作」。 */
-export type RunAction =
-  | { kind: "idle" }
-  | { kind: "done" }
-  | { kind: "await_approval"; stage: ProductionStage }
-  | { kind: "generate_script" }
-  | { kind: "review_script" }
-  | { kind: "revise_script" }
-  | { kind: "extract_characters" }
-  | { characterId: string; kind: "redo_character"; mode: CharacterVerdictMode }
-  | { kind: "render_character_refs" }
-  | { kind: "render_character_three_views" }
-  | { kind: "plan_storyboard" }
-  | { kind: "render_images"; shotIds: Array<string> }
-  | { kind: "review_shots"; shotIds: Array<string> }
-  | { kind: "render_videos"; shotIds: Array<string> }
-  | { kind: "render_film" };
 
 /**
  * 给定当前 production 视图 + run 状态，算「下一步该做的一个动作」。纯 state-driven：

@@ -47,7 +47,7 @@
       {
         "flags": ["--staged"],
         "judges": "输入面收窄那一档：只在本次提交动了地基层时扫全树（本地提交档与 CI 的重档预演同一形）。",
-        "executors": [".githooks/pre-commit", "scripts/ci/ci-heavy-gates.mjs"]
+        "executors": [".githooks/pre-commit", "scripts/ci/ci-heavy-gates-parts.mjs"]
       },
       {
         "flags": [],
@@ -1788,6 +1788,146 @@
     "ci-ga-verdict-annotation.mjs": {
       "what": "回读格「归属绑定注解」那条升级出口的读法与判法：读预合并 sha 的 commit 元数据（ga-build / ga-at / ga-raw / ga-pr），按「同一笔回调 + 时刻不早于本跑开跑」两条同时成立才认下归属，话术与按 sn 的缓存也收在这里；由 ci-ga-verdict-readout.mjs 造出通道后只在认不出归属那一档调用",
       "why": "模块件：被判据 import 后按需调用，本身不是判据 —— 它没有自己的退码（认下与否只交一个分类，折三态仍在 ci-ga-verdict-readout.mjs；读不到 / 读失败一律退回现状折 2），所以不占判据表那一格。写侧住在 .cnb.yml 的「归属绑定写入」格，机制与三条判据见规范 §13.5.33.15"
+    },
+    "full-suite-run-parts.mjs": {
+      "what": "受影响用例判决链的拆件分片（原入口静态 import 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决（退出码只在原入口），所以不占判据表那一格。"
+    },
+    "run-affected-tests-parts.mjs": {
+      "what": "受影响用例判决链的拆件分片（原入口静态 import 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决（退出码只在原入口），所以不占判据表那一格。"
+    },
+    "tauri-tools-cache-parts.mjs": {
+      "what": "Tauri 工具缓存计划表的拆件分片（原入口静态 import）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "ci-build-readout-parts.mjs": {
+      "what": "CI 编排脚本的拆件分片（原入口静态 import / 导出）",
+      "why": "拆件分片模块：由原入口静态 import / 转出，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "ci-code-scanning-triage-platform-parts.mjs": {
+      "what": "CI 编排脚本的拆件分片（原入口静态 import / 导出）",
+      "why": "拆件分片模块：由原入口静态 import / 转出，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "ci-daily-failure-issue-parts.mjs": {
+      "what": "CI 编排脚本的拆件分片（原入口静态 import / 导出）",
+      "why": "拆件分片模块：由原入口静态 import / 转出，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "ci-env-probe-parts.mjs": {
+      "what": "CI 编排脚本的拆件分片（原入口静态 import / 导出）",
+      "why": "拆件分片模块：由原入口静态 import / 转出，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "ci-github-verdict-read-parts-2.mjs": {
+      "what": "CI 编排脚本的拆件分片（原入口静态 import / 导出）",
+      "why": "拆件分片模块：由原入口静态 import / 转出，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "ci-github-verdict-read-parts.mjs": {
+      "what": "CI 编排脚本的拆件分片（原入口静态 import / 导出）",
+      "why": "拆件分片模块：由原入口静态 import / 转出，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "ci-heavy-gates-parts.mjs": {
+      "what": "CI 编排脚本的拆件分片（原入口静态 import / 导出）",
+      "why": "拆件分片模块：由原入口静态 import / 转出，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "ci-pr-failure-issue-parts.mjs": {
+      "what": "CI 编排脚本的拆件分片（原入口静态 import / 导出）",
+      "why": "拆件分片模块：由原入口静态 import / 转出，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "ci-toolchain-browser-fetch-parts.mjs": {
+      "what": "CI 编排脚本的拆件分片（原入口静态 import / 导出）",
+      "why": "拆件分片模块：由原入口静态 import / 转出，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "ci-toolchain-python-parts.mjs": {
+      "what": "CI 编排脚本的拆件分片（原入口静态 import / 导出）",
+      "why": "拆件分片模块：由原入口静态 import / 转出，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "db-backup-core-parts.mjs": {
+      "what": "启动链路数据库脚本的拆件分片（原入口静态 import）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "db-schema-state-parts.mjs": {
+      "what": "启动链路数据库脚本的拆件分片（原入口静态 import）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "dev-drive-levers-parts.mjs": {
+      "what": "开发驱动杠杆表的拆件分片（原入口静态 import）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "screen-render-probes-parts.mjs": {
+      "what": "开发工具的拆件分片（原入口静态 import）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "screenshot-parts.mjs": {
+      "what": "开发工具的拆件分片（原入口静态 import）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "doc-facts-parts.cjs": {
+      "what": "文档事实表拆件分片（doc-facts.cjs 静态 require 的纯数据）",
+      "why": "拆件分片模块：由原入口静态 require，纯数据表，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "thresholds-files-parts-2.mjs": {
+      "what": "门禁脚本的拆件分片（原入口静态 import 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "thresholds-files-parts.mjs": {
+      "what": "门禁脚本的拆件分片（原入口静态 import 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "precommit-timing-parts-2.mjs": {
+      "what": "门禁脚本的拆件分片（原入口静态 import 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "precommit-timing-parts.mjs": {
+      "what": "门禁脚本的拆件分片（原入口静态 import 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "premerge-check-parts.mjs": {
+      "what": "门禁脚本的拆件分片（原入口静态 import 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "premerge-proof-parts.mjs": {
+      "what": "门禁脚本的拆件分片（原入口静态 import 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "screen-audit-probes-parts.cjs": {
+      "what": "门禁脚本的拆件分片（原入口静态 import 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "screen-inventory-parts.cjs": {
+      "what": "门禁脚本的拆件分片（原入口静态 import 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "shell-gate-parts.mjs": {
+      "what": "门禁脚本的拆件分片（原入口静态 import 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "run-parts.mjs": {
+      "what": "启动器运行日志锚点的拆件分片（run.mjs 静态 import）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "ship-core-parts.mjs": {
+      "what": "ship 编排的拆件分片（原入口静态 import 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "ship-local-parts.mjs": {
+      "what": "ship 编排的拆件分片（原入口静态 import 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "ship-platform-parts.mjs": {
+      "what": "ship 编排的拆件分片（原入口静态 import 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "ship-status-parts.mjs": {
+      "what": "ship 编排的拆件分片（原入口静态 import 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "story-surface-parts-2.mjs": {
+      "what": "Storybook 判据的拆件分片（原入口静态 import 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
+    },
+    "story-surface-parts.mjs": {
+      "what": "Storybook 判据的拆件分片（原入口静态 import 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
     }
   }
 }

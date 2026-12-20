@@ -1,11 +1,9 @@
-/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * 日志面板的**采集 / 解析 / 过滤**纯函数（`log-store` 的拆分件）：噪音判据 → `parseFileLogs`
  * → 时间线合并 / 去重 / 计数 + ID 生成，经 `log-store` re-export 保持 import 路径（§12.18 只挪文件）。
  * 这一层不吃也不写 store state，是天然叶子；方向：本文件 → `log-types`，store → 本文件，无回环。
  */
 import { upperToken } from "~/lib/upper-token";
-import { isRecord } from "~/lib/is-record";
 import { PANEL_SELF_POLL_ENDPOINTS } from "~/lib/log/panel-self-poll";
 import { matchesNeedle, normalizeNeedle } from "~/lib/list-filter";
 import { nextId as nextEntryId } from "~/lib/unique-id";
@@ -14,13 +12,19 @@ import type {
   LogCategoryFilter,
   LogEntry,
   LogFilter,
-  LogLevel,
   LogLevelCounts,
   LogOriginCounts,
   LogOriginFilter,
 } from "./log-types";
 import { bucketOf, CONSOLE_ORIGIN } from "./log-types";
-import { logEntryKey } from "./log-timeline";
+import {
+  serializeOne,
+  dedupeByIdentity,
+  parseLogLevel,
+  PLACEHOLDER_KINDS,
+} from "./log-analysis-parts";
+
+export { dedupeByIdentity };
 
 /* 时间线的身份与合并判据拆到 `log-timeline`（文件行数硬闸）：这里 re-export，
  * 既有 `from "./log-analysis"` 的 import 路径**完全不变**（§12.18 拆包不动契约）。 */
@@ -47,64 +51,6 @@ export function nextSeq(): number {
   entrySeq += 1;
   return entrySeq;
 }
-
-function serializeOne(a: unknown): string {
-  if (typeof a === "string") {
-    return a;
-  }
-  if (typeof a === "number" || typeof a === "boolean") {
-    return String(a);
-  }
-  if (a === undefined) {
-    return "undefined";
-  }
-  if (a === null) {
-    return "null";
-  }
-  if (a instanceof Error) {
-    return a.stack !== undefined && a.stack !== ""
-      ? `${a.name}: ${a.message}\n${a.stack}`
-      : `${a.name}: ${a.message}`;
-  }
-  // 保留可能来自序列化错误对象的类栈字符串。
-  if (isRecord(a)) {
-    const stack = a.stack;
-    if (typeof stack === "string") {
-      const head = typeof a.message === "string" ? a.message : JSON.stringify(a);
-      return `${head}\n${stack}`;
-    }
-  }
-  try {
-    return JSON.stringify(a, null, 2);
-  } catch {
-    if (
-      typeof a === "string" ||
-      typeof a === "number" ||
-      typeof a === "boolean" ||
-      typeof a === "bigint"
-    ) {
-      return String(a);
-    }
-    return "";
-  }
-}
-
-/* ── console 的 printf 风格占位符 ────────────────────────────────────────
- * `console.error("… %s …", value)` 的 `%s` 是格式占位符而非日志内容，浏览器/Node 会换成实参；
- * 面板按 " " 拼接全部实参，成了「模板 + `%s` 原样 + 实参缀尾巴」，真正要说的「哪个 key 重复」
- * 被隔在 150 字符外（ISSUE #1703）。只认 `%s`/`%d`/`%i`/`%o`/`%O`/`%c`/`%%`；`%c` 必须吃掉
- * （tRPC loggerLink 逐帧样式参数）。噪判据看 `args[0]` 原串、不受展开影响——过滤认原始形态。 */
-
-/** 占位符 → 消费一个实参的方式；`drop` 表示消费但不进正文（`%c` 的样式表）。 */
-const PLACEHOLDER_KINDS: Record<string, "text" | "number" | "object" | "drop"> = {
-  s: "text",
-  d: "number",
-  i: "number",
-  f: "number",
-  o: "object",
-  O: "object",
-  c: "drop",
-};
 
 /** 按 `kind` 渲染一个实参（`%c` 之外都复用 {@link serializeOne} 的口径）。 */
 function renderArg(kind: string, value: unknown): string {
@@ -298,24 +244,6 @@ export function isPanelSelfPollingLine(line: string): boolean {
     const rest = target.slice(endpoint.length);
     return rest === "" || rest.startsWith("?");
   });
-}
-
-function parseLogLevel(level: string): LogLevel {
-  switch (level.toLowerCase()) {
-    case "error": {
-      return "error";
-    }
-    case "warn":
-    case "warning": {
-      return "warn";
-    }
-    case "debug": {
-      return "debug";
-    }
-    default: {
-      return "info";
-    }
-  }
 }
 
 /**
@@ -537,30 +465,6 @@ export function computeCounts(logs: Array<LogEntry>, search = ""): LogLevelCount
     base[entry.level]++;
   }
   return base;
-}
-
-/**
- * 按**行身份**挑出代表行：同一条日志被多路读到、时间线上落成多份时只留第一份；视图去重只折叠长成一样的连续行，副本行长在 `origin` 上。
- * 但**数字**不同：`all` 按身份计一次，逐来源各按自己文件条数计（与 `computeFiltered` 逐条对齐）。
- * 守恒只在每个来源内部成立，跨来源相加≠全部来源，界面必须分开摆。 */
-export function dedupeByIdentity(
-  logs: Array<LogEntry>,
-  origin: LogOriginFilter = "all",
-): Array<LogEntry> {
-  if (origin !== "all") {
-    return logs;
-  }
-  const seen = new Set<string>();
-  const out: Array<LogEntry> = [];
-  for (const entry of logs) {
-    const key = logEntryKey(entry);
-    if (seen.has(key)) {
-      continue;
-    }
-    seen.add(key);
-    out.push(entry);
-  }
-  return out;
 }
 
 /**
