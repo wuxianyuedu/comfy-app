@@ -2405,6 +2405,11 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 - 入口文件保留原导出与 import / require 路径，工具台页面改为 module 入口并同步服务端静态文件白名单；同步更新执行者台账、`@ts-nocheck` 基线、运行时脚本清单与源码布局断言；
 - 仅余 `scripts/ci/ci-image-plan.mjs` 因既有「构建期第一步不得 import 仓库内模块」判据保留行内禁用。
 
+**清账进度（2026-12-21，移除最后一份 `max-lines` 行内禁用：`scripts/ci/ci-image-plan.mjs`）**：
+
+- 在保持「只 import `node:` 模块」契约与命令语义不变的前提下收敛该脚本实现到 400 行内，移除全仓最后一份文件级 `oxlint-disable max-lines`；
+- `grep -rl "oxlint-disable max-lines" src scripts tools e2e tests` 归零，112 份存量全部清完。
+
 **清账进度（2026-12-19，第五十一刀：拆 `lib/llm/server.ts` 655 → 三份）**：
 
 - `server-config.ts`（367 行）：配置与连接层（守卫 / 默认值 / 远端条目 / 配置读取 / 掩码 / 失败描述）；

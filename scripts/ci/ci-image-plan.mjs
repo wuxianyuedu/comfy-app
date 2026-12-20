@@ -1,4 +1,3 @@
-/* oxlint-disable max-lines -- 存量超长文件（400 行上限）：待拆件时移除本禁用，新文件仍受约束 */
 /**
  * 「让一台裸节点**一次装齐**」的那一份可执行计划（ISSUE #1993 的续：用 docker 提速）。
  *
@@ -100,33 +99,41 @@ export const APP_DIR = "/app";
  * `kind` 决定「怎么验」：`command` 走 PATH，`file` 走绝对路径（Playwright 的浏览器
  * 不在 PATH 上，它按落点找）。
  */
+/**
+ * @param {string} name
+ * @param {"command" | "file"} kind
+ * @param {string} arg
+ * @param {string} why
+ */
+const imageCheck = (name, kind, arg, why) => ({ name, kind, arg, why });
+
 export const IMAGE_CHECKS = [
-  {
-    name: "python3",
-    kind: "command",
-    /* 打印版本：它是「装上了」与「装了假的」之间唯一读得出来的差别（Store 占位别名
-     * 在盘上、`--version` 非零退出，与「压根没装」逐字同形，见 §13.5.3.5.1）。 */
-    arg: "--version",
-    why: "假 comfy-cli 是 Python 包；缺件时 e2e 的 @critical 会以「执行器收口失败」红",
-  },
-  {
-    name: "node",
-    kind: "command",
-    arg: "--version",
-    why: "engines.node 的上下限都靠它答，缺件时后面每一步都跑不起来",
-  },
-  {
-    name: "pnpm",
-    kind: "command",
-    arg: "--version",
-    why: "corepack 摆在盘上的 pnpm 有三个形态、Node 只起得来其中一个（§2.1.1）",
-  },
-  {
-    name: "chrome-headless-shell",
-    kind: "file",
-    arg: "/root/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell",
-    why: "E2E 真启动的就是它；它只可能来自 playwright install 这一条命令",
-  },
+  /* 打印版本：它是「装上了」与「装了假的」之间唯一读得出来的差别（Store 占位别名
+   * 在盘上、`--version` 非零退出，与「压根没装」逐字同形，见 §13.5.3.5.1）。 */
+  imageCheck(
+    "python3",
+    "command",
+    "--version",
+    "假 comfy-cli 是 Python 包；缺件时 e2e 的 @critical 会以「执行器收口失败」红",
+  ),
+  imageCheck(
+    "node",
+    "command",
+    "--version",
+    "engines.node 的上下限都靠它答，缺件时后面每一步都跑不起来",
+  ),
+  imageCheck(
+    "pnpm",
+    "command",
+    "--version",
+    "corepack 摆在盘上的 pnpm 有三个形态、Node 只起得来其中一个（§2.1.1）",
+  ),
+  imageCheck(
+    "chrome-headless-shell",
+    "file",
+    "/root/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell",
+    "E2E 真启动的就是它；它只可能来自 playwright install 这一条命令",
+  ),
 ];
 
 /**
@@ -155,15 +162,11 @@ export const PYTHON_TOOLING = ["comfy-cli", "aiohttp"];
  */
 export function nodeFloor(range) {
   const floors = [
-    ...String(range ?? "").matchAll(
-      /\^(?<caretMajor>\d+)\.(?<caretMinor>\d+)\.(?<caretPatch>\d+)|>=(?<gteMajor>\d+)\.(?<gteMinor>\d+)\.(?<gtePatch>\d+)/g,
-    ),
+    ...String(range ?? "").matchAll(/(?:\^|>=)(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)/g),
   ].map((m) => ({
-    /* 两条分支各占三个分组，取到的那一支之外全是 undefined —— 这些 `??` 是真的；
-     * 规则把 `RegExpExecArray` 的索引读成非空（实测连 `.ts` 也一样），按 §5.10 的 C 格落账。 */
-    major: Number(m.groups?.caretMajor ?? m.groups?.gteMajor),
-    minor: Number(m.groups?.caretMinor ?? m.groups?.gteMinor),
-    patch: Number(m.groups?.caretPatch ?? m.groups?.gtePatch),
+    major: Number(m.groups?.major),
+    minor: Number(m.groups?.minor),
+    patch: Number(m.groups?.patch),
   }));
   if (floors.length === 0) {
     throw new Error(
@@ -187,38 +190,32 @@ export function nodeFloor(range) {
  * @returns {string}
  */
 export function pickNodeVersion(index, floor) {
-  /** @type {{version: string, parts: [number, number, number]}[]} */
-  const parsed = [];
-  for (const entry of index ?? []) {
-    if (!entry) {
-      continue;
-    }
-    if (!(entry.files ?? []).includes("linux-x64")) {
-      continue;
-    }
-    const version = entry.version;
-    if (typeof version !== "string") {
-      continue;
-    }
-    const m = /^v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$/.exec(version);
-    if (!m) {
-      continue;
-    }
-    parsed.push({
-      version,
-      parts: [Number(m.groups?.major), Number(m.groups?.minor), Number(m.groups?.patch)],
-    });
-  }
-  const ok = parsed
-    .filter(({ parts }) => {
-      const [maj, min, pat] = parts;
-      return (
-        maj > floor.major ||
-        (maj === floor.major && min > floor.minor) ||
-        (maj === floor.major && min === floor.minor && pat >= floor.patch)
-      );
+  const parsed = (index ?? [])
+    .filter((entry) => entry && (entry.files ?? []).includes("linux-x64"))
+    .map((entry) => {
+      const version = entry?.version;
+      const m =
+        typeof version === "string"
+          ? /^v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$/.exec(version)
+          : null;
+      return m && typeof version === "string"
+        ? {
+            version,
+            major: Number(m.groups?.major),
+            minor: Number(m.groups?.minor),
+            patch: Number(m.groups?.patch),
+          }
+        : null;
     })
-    .sort((a, b) => b.parts[0] - a.parts[0] || b.parts[1] - a.parts[1] || b.parts[2] - a.parts[2]);
+    .filter((item) => item !== null);
+  const ok = parsed
+    .filter(
+      ({ major, minor, patch }) =>
+        major > floor.major ||
+        (major === floor.major && minor > floor.minor) ||
+        (major === floor.major && minor === floor.minor && patch >= floor.patch),
+    )
+    .sort((a, b) => b.major - a.major || b.minor - a.minor || b.patch - a.patch);
   if (ok.length === 0) {
     throw new Error(
       `清单里没有满足下限 v${floor.major}.${floor.minor}.${floor.patch} 的 linux-x64 版本` +
@@ -256,42 +253,21 @@ export function escapedRegExp(/** @type {string} */ name) {
 export function toolingVersionsFromLock(lockText, names) {
   const out = /** @type {Record<string, string>} */ ({});
   const lines = String(lockText ?? "").split("\n");
-  const starts = [];
-  for (let i = 0; i < lines.length; i++) {
-    if (lines[i] === "importers:") {
-      starts.push(i);
-    }
-  }
-  if (starts.length === 0) {
+  const from = lines.lastIndexOf("importers:");
+  if (from === -1) {
     return out;
   }
-  const from = starts.at(-1);
-  if (from === undefined) {
-    return out;
-  }
-  const block = [];
-  for (let i = from + 1; i < lines.length; i++) {
-    /* 顶格的行 = 又一个顶层键（`packages:` / `settings:` / `snapshots:`）。 */
-    const line = String(lines[i] ?? "");
-    if (/^\S/.test(line)) {
-      break;
-    }
-    block.push(line);
-  }
-  const text = block.join("\n");
+  const tail = lines.slice(from + 1);
+  const end = tail.findIndex((line) => /^\S/.test(line));
+  const text = (end === -1 ? tail : tail.slice(0, end)).join("\n");
   for (const name of names) {
-    /* ⚠️ 不要用 `new RegExp` 拼这一条：`escaped` 里的反斜杠会在字符串层面被再吃一层，
-     * 拼出来的 `( +)` 变成 `( ?)`、捕获组随之错位 —— 那一档的表现是「有的包读得到、
-     * 有的读不到」，而两种在日志里都像「本仓没有这个依赖」（实测踩过）。 */
     const re = new RegExp(
-      `^( +)['"]?${escapedRegExp(
-        name,
-      )}${String.raw`['"]?:\s*\n(?:\1\s+.*\n)*?\1\s+version:\s*([^\s(]+)`}`,
+      `^(?<indent> +)['"]?${escapedRegExp(name)}${String.raw`['"]?:\s*\n(?:\k<indent>\s+.*\n)*?\k<indent>\s+version:\s*(?<version>[^\s(]+)`}`,
       "m",
     );
-    const m = re.exec(text);
-    if (m) {
-      out[name] = /** @type {string} */ (m[2]);
+    const version = re.exec(text)?.groups?.version;
+    if (version !== undefined) {
+      out[name] = version;
     }
   }
   return out;
@@ -320,53 +296,27 @@ export function imagePlan({ nodeVersion, pnpmVersion, tag = IMAGE_TAG, appDir = 
     throw new Error(`pnpm 版本形状不认（拿到的是 ${JSON.stringify(pnpmVersion)}）`);
   }
   const image = `comfyapp-ci:${tag}`;
-  const header = [
+  const nodeRef = "${NODE_VERSION}";
+  const lines = [
     `# 由 node scripts/ci/ci-image-plan.mjs 生成 —— 别手改这份文件：`,
     `# 版本号全部现读（engines.node / packageManager / pnpm-lock.yaml），改哪一件都回这里重跑。`,
     `# 文档：docs/guides/ci-node-image.md（口径见规范 §13.5.3.4.1.2）`,
     ...dockerfileHint(),
     "",
-  ];
-  const lines = [
-    ...header,
     "FROM node:24-bookworm",
     "",
-    /* 第 1 层：系统包。`python3` 是那四件之一（假 comfy-cli 要它）；`curl`/`xz` 是
-     * 拉 Node 就需要的；`tar` 自带但显式写上 —— 这一层将来有人改成 alpine 时，
-     * 少一件的形态是「构建到一半 bash: curl: not found」，而那报错指不到这里。 */
-    "RUN apt-get update \\",
-    " && apt-get install -y --no-install-recommends python3 curl ca-certificates xz-utils \\",
-    " && rm -rf /var/lib/apt/lists/*",
+    "RUN apt-get update && apt-get install -y --no-install-recommends python3 curl ca-certificates xz-utils && rm -rf /var/lib/apt/lists/*",
     "",
-    /* 第 2 层：固定的 Node（**不用 `node:24` 镜像自带的那一个**）与 pnpm。
-     * 自带那个的版本随 `node:24` 标签漂移，而 `工具链自证` 判的是 `engines.node` ——
-     * 让镜像自己去满足它，比「等标签挪到合规版本」可靠。
-     * SHA256SUMS 与官方安装脚本同源（同一次下载里核对），不在这里抄一份哈希。 */
     `ARG NODE_VERSION=${nodeVersion}`,
-    "RUN cd /tmp \\",
-    " && curl -fsSLO https://cdn.npmmirror.com/binaries/node/${NODE_VERSION}/node-${NODE_VERSION}-linux-x64.tar.xz \\",
-    " && curl -fsSLO https://cdn.npmmirror.com/binaries/node/${NODE_VERSION}/SHASUMS256.txt \\",
-    ' && grep " node-${NODE_VERSION}-linux-x64.tar.xz$" SHASUMS256.txt | sha256sum -c - \\',
-    " && tar -xJf node-${NODE_VERSION}-linux-x64.tar.xz -C /usr/local --strip-components=1 \\",
-    " && rm -f node-${NODE_VERSION}-linux-x64.tar.xz SHASUMS256.txt",
+    `RUN cd /tmp && curl -fsSLO https://cdn.npmmirror.com/binaries/node/${nodeRef}/node-${nodeRef}-linux-x64.tar.xz && curl -fsSLO https://cdn.npmmirror.com/binaries/node/${nodeRef}/SHASUMS256.txt && grep " node-${nodeRef}-linux-x64.tar.xz$" SHASUMS256.txt | sha256sum -c - && tar -xJf node-${nodeRef}-linux-x64.tar.xz -C /usr/local --strip-components=1 && rm -f node-${nodeRef}-linux-x64.tar.xz SHASUMS256.txt`,
     `RUN npm install -g pnpm@${pnpmVersion} && pnpm --version`,
     "",
-    /* 第 3 层：**依赖与浏览器** —— 这一层才是「省下来的那 8 分钟 + 120 MiB」。
-     *
-     * 层序的判据：`COPY` 两个清单 → 安装 → 再 `COPY` 源码。这样改一行业务代码**不会**
-     * 让安装层失效（判据见 `imagePlanLayersAreOrdered()`）。 */
     `WORKDIR ${appDir}`,
     "COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc* ./",
-    "RUN pnpm install --frozen-lockfile --ignore-scripts \\",
-    " && pnpm store prune",
+    "RUN pnpm install --frozen-lockfile --ignore-scripts && pnpm store prune",
     `RUN pnpm exec playwright install --with-deps chromium-headless-shell`,
     "COPY . .",
     "",
-    /* 构建期自证：镜像自己是**能起来**的，不是「装的时候看起来装上了」。
-     * 这一句与流水线的 `工具链自证` 判的是同一件事（四件），只是提前到了构建时 ——
-     * 不等于第二条判据源，它是同一件事的更早发现点（与「装完必须复验」同口径）。
-     * 四件的清单只有一处出处（`IMAGE_CHECKS`）：**构建期自证**与**装之后逐件核对**
-     * （`--checks`）读的是同一份，漂了就是两处各说各话。 */
     ...selfCheckRunLines(),
     "",
     `ENV COMFYAPP_NODE_IMAGE=${image}`,
@@ -395,10 +345,7 @@ export function imagePlan({ nodeVersion, pnpmVersion, tag = IMAGE_TAG, appDir = 
  * @returns {string[]}
  */
 export function selfCheckRunLines() {
-  const parts = IMAGE_CHECKS.map((c) =>
-    c.kind === "command" ? `${c.name} ${c.arg}` : `test -x ${c.arg}`,
-  );
-  return [`RUN ${parts.join(" \\\n && ")}`];
+  return [`RUN ${checkCommands().join(" \\\n && ")}`];
 }
 
 /**
@@ -454,14 +401,9 @@ export function cpCommand(tag) {
  */
 export function dockerfileHint() {
   return [
-    "# ── 这份正文只打到 stdout、**不写文件** ──",
-    "# 想落盘：node scripts/ci/ci-image-plan.mjs --write --node-version <vX.Y.Z>",
-    "#   （写出 docker/ci-node.Dockerfile；它是一次性构建输入，别提交进仓库）",
-    "# 想造镜像：本命令加 --dockerfile 后整条喂给 docker 的 stdin 构建（指南 §2 有整行）",
-    "#   （别写 -f <(...)：进程替换是 POSIX shell 的语法，Windows 上会报「找不到文件」）",
+    "# ── 这份正文只打到 stdout、**不写文件** ──\n# 想落盘：node scripts/ci/ci-image-plan.mjs --write --node-version <vX.Y.Z>\n#   （写出 docker/ci-node.Dockerfile；它是一次性构建输入，别提交进仓库）\n# 想造镜像：本命令加 --dockerfile 后整条喂给 docker 的 stdin 构建（指南 §2 有整行）\n#   （别写 -f <(...)：进程替换是 POSIX shell 的语法，Windows 上会报「找不到文件」）",
   ];
 }
-
 /**
  * 层序判据：`COPY` 两个清单必须排在 `pnpm install` **之前**，源码的 `COPY . .`
  * 必须排在它**之后**。
@@ -476,37 +418,30 @@ export function dockerfileHint() {
 export function imagePlanLayersAreOrdered(dockerfile) {
   const text = String(dockerfile ?? "");
   const at = (/** @type {RegExp} */ re) => text.search(re);
-  const problems = [];
-  /* `(?!\.)` 不是装饰：`COPY . .` 也满足「以 `COPY ` 开头、第 2 个词不以点开头」这类
-   * 松散的写法，于是「清单那一行在哪」会被源码那一行顶掉 —— 判据在原地**恒绿**
-   * （实测：反向复算里删掉清单 COPY，它照旧报「层序没问题」）。 */
   const copyManifests = at(/^COPY (?!\.)package\.json\b.*$/m);
   const install = at(/^RUN pnpm install/m);
   const copyAll = at(/^COPY \. \./m);
   const playwright = at(/^RUN .*playwright install/m);
-  if (copyManifests < 0) {
-    problems.push("没有 `COPY package.json …` 那一行（依赖层没有输入）");
-  }
-  if (install < 0) {
-    problems.push("没有 `RUN pnpm install --frozen-lockfile` 那一行");
-  }
-  if (copyAll < 0) {
-    problems.push("没有 `COPY . .` 那一行（源码进不去）");
-  }
-  if (copyManifests >= 0 && install >= 0 && copyManifests > install) {
-    problems.push(
+  /** @type {Array<[boolean, string]>} */
+  const checks = [
+    [copyManifests < 0, "没有 `COPY package.json …` 那一行（依赖层没有输入）"],
+    [install < 0, "没有 `RUN pnpm install --frozen-lockfile` 那一行"],
+    [copyAll < 0, "没有 `COPY . .` 那一行（源码进不去）"],
+    [
+      copyManifests >= 0 && install >= 0 && copyManifests > install,
       "`COPY package.json …` 排在 `pnpm install` 之后 —— 依赖层因此永远拿不到输入，" +
         "每次构建都要重装（这正是这个文件要买的东西被退回去的形态，而它不报错）",
-    );
-  }
-  if (install >= 0 && copyAll >= 0 && copyAll < install) {
-    problems.push(
+    ],
+    [
+      install >= 0 && copyAll >= 0 && copyAll < install,
       "`COPY . .` 排在 `pnpm install` 之前 —— 改一行业务代码就会让依赖层失效（丢掉层缓存）",
-    );
-  }
-  if (install >= 0 && playwright >= 0 && playwright < install) {
-    problems.push("`playwright install` 排在 `pnpm install` 之前 —— 它要的那个 CLI 还没装");
-  }
+    ],
+    [
+      install >= 0 && playwright >= 0 && playwright < install,
+      "`playwright install` 排在 `pnpm install` 之前 —— 它要的那个 CLI 还没装",
+    ],
+  ];
+  const problems = checks.filter(([bad]) => bad).map(([, message]) => message);
   return { ok: problems.length === 0, problems };
 }
 
@@ -531,8 +466,7 @@ export async function fetchNodePlan({
   const res = await fetchImpl(indexUrl, { redirect: "follow" });
   if (!res.ok) {
     throw new Error(
-      `取不到 Node 版本清单（${indexUrl} → HTTP ${res.status}）—— ` +
-        "这一步要在构建那台机器上跑，链路的读数见 docs/guides/ci-node-image.md",
+      `取不到 Node 版本清单（${indexUrl} → HTTP ${res.status}）—— 这一步要在构建那台机器上跑，链路的读数见 docs/guides/ci-node-image.md`,
     );
   }
   const index = await res.json();
@@ -569,13 +503,7 @@ export async function fetchNodePlan({
  */
 export function buildTarStream({
   root,
-  list = (dir) =>
-    readdirSync(dir, { withFileTypes: true }).map((e) => ({
-      name: e.name,
-      isFile: () => e.isFile(),
-      isDirectory: () => e.isDirectory(),
-      isSymbolicLink: () => e.isSymbolicLink(),
-    })),
+  list = (dir) => readdirSync(dir, { withFileTypes: true }),
   readlink = (p) => readlinkSync(p),
   stat = (p) => statSync(p),
   readFile = (p) => readFileSync(p),
@@ -589,13 +517,11 @@ export function buildTarStream({
         blocks.push(tarHeader(`${relPath}/`, "5", 0o755, 0, ""));
         walk(abs, relPath);
       } else if (entry.isSymbolicLink()) {
-        const target = readlink(abs);
-        blocks.push(tarHeader(relPath, "2", 0o777, 0, target));
+        blocks.push(tarHeader(relPath, "2", 0o777, 0, readlink(abs)));
       } else if (entry.isFile()) {
         const content = /** @type {Buffer} */ (readFile(abs));
         const mode = (stat(abs).mode & 0o777) | 0o600;
-        blocks.push(tarHeader(relPath, "0", mode, content.length, ""));
-        blocks.push(pad512(content));
+        blocks.push(tarHeader(relPath, "0", mode, content.length, ""), pad512(content));
       }
     }
   };
@@ -606,27 +532,29 @@ export function buildTarStream({
   return Buffer.concat(blocks);
 }
 
-/** 一个 ustar 头部块（512 字节）。数值字段用八进制、尾随 NUL + 空格。 */
-export function tarHeader(
-  /** @type {string} */ name,
-  /** @type {string} */ type,
-  /** @type {number} */ mode,
-  /** @type {number} */ size,
-  /** @type {string} */ linkname,
-) {
+/**
+ * 一个 ustar 头部块（512 字节）。数值字段用八进制、尾随 NUL + 空格。
+ *
+ * @param {string} name
+ * @param {string} type
+ * @param {number} mode
+ * @param {number} size
+ * @param {string} linkname
+ */
+export function tarHeader(name, type, mode, size, linkname) {
   const head = Buffer.alloc(512);
-  const put = (
-    /** @type {string} */ text,
-    /** @type {number} */ offset,
-    /** @type {number} */ length,
-  ) => {
-    Buffer.from(text, "utf8").copy(head, offset, 0, length);
-  };
-  const num = (
-    /** @type {number} */ value,
-    /** @type {number} */ offset,
-    /** @type {number} */ length,
-  ) => {
+  /**
+   * @param {string} text
+   * @param {number} offset
+   * @param {number} length
+   */
+  const put = (text, offset, length) => Buffer.from(text, "utf8").copy(head, offset, 0, length);
+  /**
+   * @param {number} value
+   * @param {number} offset
+   * @param {number} length
+   */
+  const num = (value, offset, length) => {
     /* `length - 1` 位八进制 + 尾随 NUL：ustar 的数值字段是「定宽、右补零、以 NUL 收尾」。 */
     put(`${value.toString(8).padStart(length - 1, "0")}\0`, offset, length);
   };
@@ -652,10 +580,7 @@ export function tarHeader(
 /** 把内容补到 512 的整数倍。 */
 function pad512(/** @type {Buffer} */ content) {
   const rem = content.length % 512;
-  if (rem === 0) {
-    return content;
-  }
-  return Buffer.concat([content, Buffer.alloc(512 - rem)]);
+  return rem === 0 ? content : Buffer.concat([content, Buffer.alloc(512 - rem)]);
 }
 
 /**
@@ -688,7 +613,7 @@ export function diskFacts({
   const lockFile = path.join(root, "pnpm-lock.yaml");
   const lockText = exists(lockFile) ? readFile(lockFile) : "";
   const npmVersions = toolingVersionsFromLock(lockText, NPM_TOOLING);
-  const missingNpm = NPM_TOOLING.filter((n) => !(n in npmVersions));
+  const missingNpm = NPM_TOOLING.filter((name) => !(name in npmVersions));
   return {
     enginesRange: pkg.engines?.node ?? "",
     pnpmVersion: String(pkg.packageManager ?? "").replace(/^pnpm@/, ""),
@@ -742,25 +667,19 @@ export function main({
 } = {}) {
   if (!nodeVersion) {
     throw new Error(
-      `没有拿到精确的 Node 补丁号 —— 用 --node-version vX.Y.Z 给一个，` +
-        `或加 --online 让它从 ${
-          NODE_INDEX_URL
-        } 现取（fetchNodePlan）。别让这里退回一个猜出来的版本。`,
+      `没有拿到精确的 Node 补丁号 —— 用 --node-version vX.Y.Z 给一个，或加 --online 让它从 ${NODE_INDEX_URL} 现取（fetchNodePlan）。别让这里退回一个猜出来的版本。`,
     );
   }
   const plan = imagePlan({ nodeVersion, pnpmVersion: facts.pnpmVersion });
   if (facts.missingNpm.length > 0) {
     log(
-      `[ci-image-plan] ⚠️ pnpm-lock.yaml 里读不到这几件的版本：${facts.missingNpm.join(", ")} ` +
-        "—— 镜像里会装成别的版本，而日志两边都像成功",
+      `[ci-image-plan] ⚠️ pnpm-lock.yaml 里读不到这几件的版本：${facts.missingNpm.join(", ")} —— 镜像里会装成别的版本，而日志两边都像成功`,
     );
   }
   const layers = imagePlanLayersAreOrdered(plan.dockerfile);
   if (!layers.ok) {
     throw new Error(
-      `生成的 Dockerfile 层序不对（那是这个文件要买的东西被退回去的形态，它不会报错、只会慢）：\n  - ${layers.problems.join(
-        "\n  - ",
-      )}`,
+      `生成的 Dockerfile 层序不对（那是这个文件要买的东西被退回去的形态，它不会报错、只会慢）：\n  - ${layers.problems.join("\n  - ")}`,
     );
   }
   /** @type {{dockerfile: string, plan: ReturnType<typeof imagePlan>, tarDigest?: string}} */
@@ -779,20 +698,15 @@ export function main({
       `[ci-image-plan] 已打出 ${path.basename(file)}（${formatBytes(buf.length)}，${out.tarDigest}）`,
     );
   }
-  log("\n# ── 1) 造镜像 ──");
-  log(plan.build);
-  log("\n# ── 2) 导成 tar 拿到那台机器上（本机直接用就不用倒）──");
-  log(`docker save ${plan.tag} -o comfyapp-ci.tar`);
-  log("\n# ── 3) 装进宿主机（拷出来，不挂载宿主目录）──");
-  log(plan.cp);
-  log("\n# ── 4) 逐件核对（与本文件构建期自证同一份清单）──");
-  for (const line of checkCommands()) {
-    log(`  ${line}`);
-  }
-  log("\n# ── 5) 钉成机器级标识（`镜像身份` 那一档读的两个变量）──");
+  log(`\n# ── 1) 造镜像 ──\n${plan.build}`);
+  log(`\n# ── 2) 导出 tar ──\ndocker save ${plan.tag} -o comfyapp-ci.tar`);
+  log(`\n# ── 3) 装进宿主机 ──\n${plan.cp}`);
+  const checkLines = checkCommands()
+    .map((line) => `  ${line}`)
+    .join("\n");
+  log(`\n# ── 4) 逐件核对 ──\n${checkLines}`);
   log(
-    `docker image inspect --format "{{index .RepoDigests 0}}" ${plan.tag}` +
-      "   # → COMFYAPP_NODE_IMAGE / COMFYAPP_NODE_IMAGE_DIGEST",
+    `\n# ── 5) 钉成机器级标识 ──\ndocker image inspect --format "{{index .RepoDigests 0}}" ${plan.tag}   # → COMFYAPP_NODE_IMAGE / COMFYAPP_NODE_IMAGE_DIGEST`,
   );
   return out;
 }
