@@ -439,7 +439,7 @@
       "why": "「每天一次 + 半天余量」那把唯一的尺子（#2114 立的档）。放宽它 = 隔更久还算出勤；收紧 = 更容易报缺勤。**取数的覆盖也按它判**（ISSUE #2392）：这一处改小会同时缩短翻页要盖到的地平线，所以两个消费点（出勤档 / 每日失败立案）共用同一个数，不各写一份。"
     },
     {
-      "file": "scripts/gates/check-daily-attendance.mjs",
+      "file": "scripts/gates/check-daily-attendance-parts.mjs",
       "const": "FETCH_PAGE_SIZE",
       "value": 60,
       "unit": "条（一页）",
@@ -448,7 +448,7 @@
       "why": "翻页的单位，**不是窗口**：它只决定一次问平台要多少行。实测忙的一天 60 条只回到约 7.5 小时，所以「取最近 N 条」从来盖不住 36h —— 覆盖由 FETCH_MAX_PAGES 那侧翻页达成，改这里动的是往返次数，不是结论。"
     },
     {
-      "file": "scripts/gates/check-daily-attendance.mjs",
+      "file": "scripts/gates/check-daily-attendance-parts.mjs",
       "const": "FETCH_MAX_PAGES",
       "value": 8,
       "unit": "页",

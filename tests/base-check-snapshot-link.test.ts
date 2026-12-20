@@ -164,7 +164,9 @@ describe("复算快照的依赖链接：谁在链上、收尾谁先走", () => {
     /* 上面两向判的是机制，这一条判的是**编排**：`finally` 里若有人把
      * `git worktree remove` 挪回 `unlinkDependencies` 之前，机制那条会红，
      * 但红在「谁先跑」这种读起来像实现细节的地方 —— 这一条把顺序本身说出口。 */
-    const src = readFileSync("scripts/gates/base-check.mjs", "utf8");
+    const src =
+      readFileSync("scripts/gates/base-check.mjs", "utf8") +
+      readFileSync("scripts/gates/base-check-parts.mjs", "utf8");
     const unlinkAt = src.indexOf("unlinkDependencies(dependencyLink)");
     const removeAt = src.indexOf('git(["worktree", "remove", "--force"');
     expect(unlinkAt, "finally 里不再调用 unlinkDependencies —— 链接会被穿删").toBeGreaterThan(-1);

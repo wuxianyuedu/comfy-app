@@ -134,7 +134,7 @@ describe("worktree 落点契约（#2935 / 硬规则 30）", () => {
    * 各自有「跑完即删」的生命周期，继续允许系统临时目录。
    */
   it("scripts/ 下的功能 worktree 调用点（探针 / 入口工具之外）落点必须指向 `.worktrees/`", () => {
-    const PROBE_WORKTREE_FILES = new Set(["scripts/gates/base-check.mjs"]);
+    const PROBE_WORKTREE_FILES = new Set(["scripts/gates/base-check-parts.mjs"]);
     /* 建树入口本身直接调 git，但落点由 `checkWorktreeLocation()` 判 —— 它的用例在
      * `tests/worktree-add.test.ts`，这里只钉住这层排除不是静默的。 */
     const LOCATION_GUARDED_FILES = new Set(["scripts/devtools/worktree-add.mjs"]);
@@ -161,7 +161,7 @@ describe("worktree 落点契约（#2935 / 硬规则 30）", () => {
    * 正则失效），全仓那格照样绿。点名到文件，「扫不到任何东西」本身就红。
    */
   it.for([
-    ["scripts/gates/base-check.mjs", "合并前复算的临时快照"],
+    ["scripts/gates/base-check-parts.mjs", "合并前复算的临时快照"],
     ["tests/helpers/probe-worktree.ts", "探针隔离的一次性克隆"],
   ] as const)("%s 的 worktree 调用点在场且过契约（%s）", ([rel, what]) => {
     const sites = collectCallSites().filter((site) => site.rel === rel);
