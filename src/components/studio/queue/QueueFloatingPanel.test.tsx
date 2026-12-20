@@ -6,6 +6,7 @@ import { QueueFloatingPanel } from "./QueueFloatingPanel";
 import type { ComfyQueueView } from "../hooks/use-comfy-queue";
 import type * as ComfyQueueModule from "../hooks/use-comfy-queue";
 import type { ComfyStatusViewModel } from "~/components/studio/hooks/use-comfy-readiness";
+import { COMFYUI_SHELL_TAB_ID } from "~/lib/shell/comfyui-view-switch";
 import { MAIN_TAB_ID } from "~/lib/shell/shell-tabs-store";
 
 type ShellTabState = { activeTabId: string };
@@ -127,8 +128,14 @@ describe("QueueFloatingPanel", () => {
     ).toBeInTheDocument();
   });
 
-  it("非主应用页签时隐藏悬浮入口", () => {
-    renderPanel(view(), "comfyui:tab-1");
+  it("ComfyUI 网页页签时仍显示执行总控", () => {
+    renderPanel(view(), COMFYUI_SHELL_TAB_ID);
+
+    expect(screen.getByRole("button", { name: "执行总控：空闲 CPU 32%" })).toBeInTheDocument();
+  });
+
+  it("其它非主应用页签时隐藏悬浮入口", () => {
+    renderPanel(view(), "other:tab-1");
 
     expect(screen.queryByRole("button", { name: /执行总控/ })).not.toBeInTheDocument();
   });
