@@ -1,15 +1,16 @@
 "use client";
 
-// 页头：标题 + 筛选下拉（来源 / 类型 / 模型）+ 导入按钮 + 自定义节点设置。
+// 页头：标题 + 筛选下拉（来源 / 类型 / 模型）+ 排序，右侧另起一组动作（管理模型 / 漫剧包 / 导入 / 自定义节点）。
 //
 // **水平布局**（ISSUE #716）：各段 `shrink-0`（可点目标不许压扁，规范 03 §3.8.1），
 // 排不下时整组换行（根容器 `flex-wrap`）。筛选组单独包一层 `flex-nowrap`，
 // 组内换行会让「来源 / 类型 / 模型」落在三行、动作组跟错位。
 
-import { ArrowUpDown, FolderInput, Sparkles } from "lucide-react";
+import { ArrowUpDown, FolderInput, Sparkles, Tag } from "lucide-react";
 
 import { pageHeaderTitle } from "../NavItems";
 import { Button } from "~/components/ui/button";
+import { Hint } from "~/components/ui/hint";
 import { SelectMenu } from "~/components/ui/select-menu";
 import { CustomNodesSettings } from "./CustomNodesSettings";
 import { WorkflowLibraryFilters } from "./WorkflowLibraryFilters";
@@ -96,7 +97,6 @@ export const WorkflowLibraryHeader = ({
         <WorkflowLibraryFilters
           modelFilter={modelFilter}
           modelTags={modelTags}
-          onManageModels={onManageModels}
           onModelFilterChange={onModelFilterChange}
           onSourceFiltersChange={onSourceFiltersChange}
           onTypeFiltersChange={onTypeFiltersChange}
@@ -148,6 +148,16 @@ export const WorkflowLibraryHeader = ({
           <FolderInput data-icon="inline-start" size={13} />
           导入工作流
         </Button>
+        <Hint label="管理模型标签库">
+          <Button
+            className="text-ink-muted hover:text-ink h-auto shrink-0 gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
+            onClick={onManageModels}
+            variant="ghost"
+          >
+            <Tag data-icon="inline-start" size={13} />
+            管理模型
+          </Button>
+        </Hint>
         <CustomNodesSettings tone="quiet" />
       </div>
     </div>

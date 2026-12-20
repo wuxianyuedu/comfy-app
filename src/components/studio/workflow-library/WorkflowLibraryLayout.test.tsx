@@ -506,9 +506,9 @@ describe("页头：筛选菜单水平排列（ISSUE #716）", () => {
   const ROOT = path.resolve(__dirname);
   const read = (file: string) => readFileSync(path.join(ROOT, file), "utf8");
 
-  /* 用户口径：「上方筛选菜单应该是水平布局」。窄窗口里三个下拉 + 「管理模型」
-   * 组内 `flex-wrap` 会各自折行、叠成竖列。判据两条：① 组内 `flex-nowrap`；
-   * ② 每项 `shrink-0`（不许压成两行小字，规范 03 §3.8.1）。 */
+  /* 用户口径：「上方筛选菜单应该是水平布局」。窄窗口里三个下拉若用组内
+   * `flex-wrap` 会各自折行、叠成竖列（「管理模型」已移到页头右侧动作组，不在筛选组内）。
+   * 判据两条：① 组内 `flex-nowrap`；② 每项 `shrink-0`（不许压成两行小字，规范 03 §3.8.1）。 */
 
   it("筛选组不换行，组内每项不收缩", () => {
     const filters = read("WorkflowLibraryFilters.tsx");
