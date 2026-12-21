@@ -45,7 +45,7 @@ export function streamParse(
         try {
           controller.close();
         } catch {
-          /* 已关闭/已取消 */
+          /* catch-ignore: 流已被关闭或取消，帧写不出去属正常路径 */
         }
       };
       const send = (ev: ParseStreamEvent) => {
@@ -78,7 +78,7 @@ export function streamParse(
             );
             controller.close();
           } catch {
-            /* 流已被取消 / 关闭：子进程回收本身已完成，帧发不出去就算了。 */
+            /* catch-ignore: 流已被取消 / 关闭：子进程回收本身已完成，帧发不出去就算了。 */
           } finally {
             state.closed = true;
           }

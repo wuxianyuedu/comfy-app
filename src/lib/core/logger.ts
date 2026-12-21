@@ -157,7 +157,7 @@ export function createPinoLogger(opts: PinoLoggerOptions = {}) {
             const entry = renderServerLogEntry(args, ns);
             mirrorLog.error(entry.msg, { ns: entry.ns, level: "error" });
           } catch {
-            /* 镜像失败绝不影响日志主流程 */
+            /* catch-ignore: 镜像失败绝不影响日志主流程 */
           }
         }
         // pino 的 `logMethod` 钩子要的就是「就地转发」：它自己的类型声明是 `=> void`，

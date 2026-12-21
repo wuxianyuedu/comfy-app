@@ -142,7 +142,7 @@ export async function parseWorkflowContent(
       );
     }
   } catch {
-    /* 预检不可用不阻断导入（与既有 logger 容错同口径）。 */
+    /* catch-ignore: 预检不可用不阻断导入（与既有 logger 容错同口径）。 */
   }
 
   /* 导入前预检（ISSUE #5148）：caption 扩写钉死 thinking / 过大 token 预算会让

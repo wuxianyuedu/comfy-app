@@ -358,7 +358,7 @@ export async function probeChildReady(child: ReturnType<typeof spawn>): Promise<
       return base;
     }
   } catch {
-    /* HTTP 探测失败：进程在但 /system_stats 还没响应，继续等 */
+    /* catch-ignore: HTTP 探测失败：进程在但 /system_stats 还没响应，继续等 */
   }
   return null;
 }

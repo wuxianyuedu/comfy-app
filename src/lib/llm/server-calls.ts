@@ -242,7 +242,7 @@ export async function streamLLM(
     try {
       void Promise.resolve(reader.cancel()).catch(() => undefined);
     } catch {
-      /* cancel 不可用时不影响既有的收尾 */
+      /* catch-ignore: cancel 不可用时不影响既有的收尾 */
     }
   }
 

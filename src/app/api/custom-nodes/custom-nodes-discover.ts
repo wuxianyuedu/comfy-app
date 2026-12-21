@@ -68,7 +68,7 @@ export async function runDiscover(parentDirs: ReadonlyArray<string>): Promise<Ar
       rememberDiscover(key, pkgs);
       return pkgs;
     } catch {
-      // 输出不是 JSON —— 换下一个解释器再试
+      /* catch-ignore: 输出不是 JSON —— 换下一个解释器再试 */
     }
   }
   return [];

@@ -68,7 +68,7 @@ export async function recordCanvasShotGeneration(
     }
     await pushProduction(projectId, { ...prod, shots: patched });
   } catch {
-    /* 服务不可用时静默降级：草稿已更新，工坊侧下次自动保存会补推 production 镜像 */
+    /* catch-ignore: 服务不可用时静默降级：草稿已更新，工坊侧下次自动保存会补推 production 镜像 */
   }
 }
 
@@ -104,6 +104,6 @@ export async function requestShotRedo(projectId: string, shotId: string): Promis
     }
     await pushProduction(projectId, { ...prod, shots: patched });
   } catch {
-    /* 服务不可用静默：草稿已退回，工坊下次自动保存会补推 production */
+    /* catch-ignore: 服务不可用静默：草稿已退回，工坊下次自动保存会补推 production */
   }
 }

@@ -368,7 +368,7 @@ describe("跨平台启动编排（dev-launcher.mjs）", () => {
     try {
       process.kill(pid!, "SIGKILL");
     } catch {
-      /* 已退出则忽略 */
+      /* catch-ignore: 进程已退出，终止操作失败可忽略 */
     }
     expect(
       await waitUntil(() => {

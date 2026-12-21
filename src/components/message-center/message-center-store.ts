@@ -300,7 +300,7 @@ if (typeof window !== "undefined") {
         .slice(0, MAX_MESSAGES);
       useMessageCenterStore.setState({ messages: merged });
     } catch {
-      /* 损坏的存储内容：忽略 */
+      /* catch-ignore: 存储内容损坏按空数据或默认值处理，可忽略 */
     }
   };
   if (listeners.onStorage) {

@@ -403,7 +403,7 @@ export async function restoreUserFonts(): Promise<void> {
       try {
         await registerFace(record.family, await record.blob.arrayBuffer());
       } catch {
-        /* 坏记录跳过：恢复是尽力而为，一处损坏不该拖垮其他字体。 */
+        /* catch-ignore: 坏记录跳过：恢复是尽力而为，一处损坏不该拖垮其他字体。 */
       }
     }),
   );

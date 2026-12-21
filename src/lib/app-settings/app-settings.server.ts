@@ -50,7 +50,7 @@ export function deriveComfyuiSubdir(
         return dir;
       }
     } catch {
-      /* 忽略 —— 继续往下走 */
+      /* catch-ignore: 该步失败可忽略，继续执行后续兜底逻辑 */
     }
   }
   return null;
@@ -82,7 +82,7 @@ export function deriveComfyuiWorkflowsDir(comfyuiPath: string): string | null {
           return dir;
         }
       } catch {
-        /* 该候选不可访问 → 试下一个 */
+        /* catch-ignore: 该候选不可访问 → 试下一个 */
       }
     }
   }

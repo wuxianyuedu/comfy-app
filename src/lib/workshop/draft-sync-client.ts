@@ -36,6 +36,6 @@ export async function pushServerDraft(projectId: string, draft: WorkshopDraftDto
       body: JSON.stringify({ project: projectId, draft }),
     });
   } catch {
-    /* 网络/服务不可用时静默降级：localStorage 仍是即时缓存，下次再补推 */
+    /* catch-ignore: 网络/服务不可用时静默降级：localStorage 仍是即时缓存，下次再补推 */
   }
 }

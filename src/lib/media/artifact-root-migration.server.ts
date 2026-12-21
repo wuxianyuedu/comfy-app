@@ -113,7 +113,7 @@ export function migrateLegacyArtifactRoot(
     try {
       fs.rmdirSync(legacy);
     } catch {
-      // 空目录删不掉（句柄未释放）：不影响可读性，下一次启动再收
+      /* catch-ignore: 空目录删不掉（句柄未释放）：不影响可读性，下一次启动再收 */
     }
   }
   if (report.moved.length > 0 || report.skipped.length > 0 || report.blocked.length > 0) {

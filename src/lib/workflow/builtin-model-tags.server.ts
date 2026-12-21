@@ -31,7 +31,7 @@ export async function readBuiltinModelTagNames(
       return parsed.tags;
     }
   } catch {
-    /* 文件不在（正式包）/ 读不了 / 不是合法注册表 ⇒ 回落编译快照。 */
+    /* catch-ignore: 文件不在（正式包）/ 读不了 / 不是合法注册表 ⇒ 回落编译快照。 */
   }
   return [...BUILTIN_MODEL_TAG_NAMES];
 }

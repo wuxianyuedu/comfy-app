@@ -133,7 +133,7 @@ function buildGetResponse(signal?: AbortSignal): Response {
           try {
             controller.close();
           } catch {
-            /* 已关闭/已取消 */
+            /* catch-ignore: 流已被关闭或取消，帧写不出去属正常路径 */
           }
         }
       }

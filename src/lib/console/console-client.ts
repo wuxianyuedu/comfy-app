@@ -128,8 +128,7 @@ export function consumeSseChunk(buffer: string, onFrame: (payload: unknown) => v
         /* SAFETY: 类型断言已复核 */
         onFrame(JSON.parse(body) as unknown);
       } catch {
-        /* 半帧不可能到这里（已按 \n\n 切过），真畸形就丢掉这一帧 ——
-         * 解析失败不该让整条输出流中断。 */
+        /* catch-ignore: 半帧不可能到这里（已按 \n\n 切过），真畸形就丢掉这一帧 —— 解析失败不该让整条输出流中断。 */
       }
     }
   }

@@ -178,7 +178,7 @@ export async function renderComposition(
       await execFileP(ff, args, { timeout: 120_000 });
       segs.push(tmp);
     } catch {
-      /* 单片段渲染失败 → 跳过 */
+      /* catch-ignore: 单片段渲染失败 → 跳过 */
     }
   }
 

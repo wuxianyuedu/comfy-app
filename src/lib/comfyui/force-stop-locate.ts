@@ -40,7 +40,7 @@ export async function findForceStopPortPids(
       port = urlPort > 0 ? urlPort : parsed.protocol === "https:" ? 443 : 80;
     }
   } catch {
-    /* `stillUp` 来自既有探测；解析不出显式端口时退回快照端口。 */
+    /* catch-ignore: `stillUp` 来自既有探测；解析不出显式端口时退回快照端口。 */
   }
   if (!result.localComfyUi || port === null || port <= 0) {
     return result;

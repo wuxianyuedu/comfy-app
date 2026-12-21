@@ -102,7 +102,7 @@ function sweepStaleTempDirs(): void {
       }
       fs.rmSync(full, { recursive: true, force: true });
     } catch {
-      // 还被别的进程占着：这轮不删，下一轮再来（删除是尽力，不是契约）。
+      /* catch-ignore: 还被别的进程占着：这轮不删，下一轮再来（删除是尽力，不是契约）。 */
     }
   }
 }

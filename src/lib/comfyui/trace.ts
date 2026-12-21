@@ -188,7 +188,7 @@ async function flushTraceLines(): Promise<void> {
         // oxlint-disable-next-line no-await-in-loop -- 逐组串行是语义本身：写入顺序必须与产生顺序一致（链式 flush 只保证批间序，批内靠这里的 await）
         await appendWithRotate(group.path, group.chunk);
       } catch {
-        /* trace 写入失败绝不阻塞业务主流程（可能是只读盘 / 路径被占）。 */
+        /* catch-ignore: trace 写入失败绝不阻塞业务主流程（可能是只读盘 / 路径被占）。 */
       }
     }
     group = { chunk: entry.line, path: entry.path };
@@ -197,7 +197,7 @@ async function flushTraceLines(): Promise<void> {
     try {
       await appendWithRotate(group.path, group.chunk);
     } catch {
-      /* trace 写入失败绝不阻塞业务主流程（可能是只读盘 / 路径被占）。 */
+      /* catch-ignore: trace 写入失败绝不阻塞业务主流程（可能是只读盘 / 路径被占）。 */
     }
   }
 }
@@ -238,7 +238,7 @@ export function trace(
     pendingEntries.push({ line, path: tracePath });
     scheduleFlush();
   } catch {
-    /* trace 写入失败绝不阻塞业务主流程（可能是只读盘 / 路径被占）。 */
+    /* catch-ignore: trace 写入失败绝不阻塞业务主流程（可能是只读盘 / 路径被占）。 */
   }
 }
 

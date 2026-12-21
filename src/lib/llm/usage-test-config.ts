@@ -139,7 +139,7 @@ export function usageFieldsToJson(fields: Array<UsageField>): string {
       parsed = JSON.parse(value);
       isLiteral = true;
     } catch {
-      /* 非合法 JSON 字面量（如裸图片 URL / 普通文本） */
+      /* catch-ignore: 非合法 JSON 字面量（如裸图片 URL / 普通文本） */
     }
     if (isLiteral) {
       out[key] = parsed;

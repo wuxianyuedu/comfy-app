@@ -74,7 +74,7 @@ async function readCaptureWhenFilled(
       })
       .toBe(true);
   } catch {
-    /* 超时：交给调用点断言，报错里就是文件当前的内容。 */
+    /* catch-ignore: 超时：交给调用点断言，报错里就是文件当前的内容。 */
   }
   return readCapture(filePath);
 }

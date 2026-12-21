@@ -176,7 +176,7 @@ async function checkBootBranches(runId: string, stopped: StoppedFlag): Promise<v
       });
     }
   } catch {
-    /* 拉不到就算了：分支失败本身已有 boot 日志兜底 */
+    /* catch-ignore: 拉不到就算了：分支失败本身已有 boot 日志兜底 */
   }
 }
 

@@ -168,7 +168,7 @@ export async function buildLibraryWorkflowInput(
         referenceLoaderPlan = plan;
       }
     } catch {
-      /* 预设清单取不到 → 不下发计划（裸 LoadImage 兜底），不阻断生成。 */
+      /* catch-ignore: 预设清单取不到 → 不下发计划（裸 LoadImage 兜底），不阻断生成。 */
     }
   }
   /* seed「控件后行为」四态 → `control_after_generate`（ISSUE #6514）。工坊 / 测试模型

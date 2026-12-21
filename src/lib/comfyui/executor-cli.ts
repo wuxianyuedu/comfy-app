@@ -97,7 +97,7 @@ export async function executeViaComfyCli(job: Job) {
     host = u.hostname === "localhost" ? LOOPBACK_HOST : u.hostname;
     port = Number.parseInt(u.port) || COMFYUI_DEFAULT_PORT;
   } catch {
-    /* keep defaults */
+    /* catch-ignore: keep defaults */
   }
   log(taskId, "info", `ComfyUI 目标：${host}:${port}（${base}）`);
 

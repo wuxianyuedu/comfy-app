@@ -82,7 +82,7 @@ export async function withTimeout<T>(
       try {
         opts.onTimeout?.();
       } catch {
-        /* 收尾钩子失败不改结论：这依然是一次超时。 */
+        /* catch-ignore: 收尾钩子失败不改结论：这依然是一次超时。 */
       }
       reject(new TimeoutError(opts.message ?? timeoutMessage(ms, opts.label), ms));
     }, ms);
@@ -118,7 +118,7 @@ export async function withTimeoutResult<T>(
       try {
         opts.onTimeout?.();
       } catch {
-        /* 同上：收尾钩子失败不改结论。 */
+        /* catch-ignore: 同上：收尾钩子失败不改结论。 */
       }
       resolve(fallback);
     }, ms);

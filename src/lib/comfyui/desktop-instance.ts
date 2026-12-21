@@ -331,7 +331,7 @@ export async function resolveDesktopSharedDirFlags(
     flags.inputDir = parsed.inputDir;
     flags.outputDir = parsed.outputDir;
   } catch {
-    // 没有 settings.json / 读挂：共享输入输出按没登记处理。
+    /* catch-ignore: 没有 settings.json / 读挂：共享输入输出按没登记处理。 */
   }
   if (instanceIdFile !== null) {
     try {
@@ -343,7 +343,7 @@ export async function resolveDesktopSharedDirFlags(
         }
       }
     } catch {
-      // 实例 ID 读不到：共享模型无从按实例关联，按没登记处理。
+      /* catch-ignore: 实例 ID 读不到：共享模型无从按实例关联，按没登记处理。 */
     }
   }
   return flags;

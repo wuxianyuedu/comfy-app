@@ -626,14 +626,14 @@ afterAll(() => {
     try {
       rmSync(`${dbFile}${suffix}`, { force: true });
     } catch {
-      /* Windows 上连接还没散时会锁文件；临时目录由系统回收 */
+      /* catch-ignore: Windows 上连接还没散时会锁文件；临时目录由系统回收 */
     }
   }
   rmSync(holderScript, { force: true });
   try {
     rmdirSync(sandbox);
   } catch {
-    /* 非空就留给系统 */
+    /* catch-ignore: 临时目录非空时留给系统回收，测试清理可忽略 */
   }
   /* 竞态那组用的是自己的沙箱（库文件 + 子进程脚本），同一口径清掉。 */
   rmSync(raceSandbox, { recursive: true, force: true });

@@ -285,7 +285,7 @@ export function useTaskStepLogStream(taskId: string | null): TaskStepLogStream {
           })();
         }
       } catch {
-        /* SSE 帧格式错误 —— 忽略 */
+        /* catch-ignore: SSE 帧格式错误 —— 忽略 */
       }
     };
     es.onerror = () => {

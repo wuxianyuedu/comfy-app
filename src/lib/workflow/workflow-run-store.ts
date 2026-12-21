@@ -128,7 +128,7 @@ function hydrate(): void {
       }
     }
   } catch {
-    /* 损坏的存储内容：忽略 */
+    /* catch-ignore: 存储内容损坏按空数据或默认值处理，可忽略 */
   }
 }
 hydrate();
@@ -201,7 +201,7 @@ if (typeof window !== "undefined") {
         notify();
       }
     } catch {
-      /* 损坏的存储内容：忽略 */
+      /* catch-ignore: 存储内容损坏按空数据或默认值处理，可忽略 */
     }
   });
 }
