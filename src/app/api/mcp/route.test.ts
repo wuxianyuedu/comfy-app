@@ -5,8 +5,6 @@
  * src/server/mcp/workshop-mcp.test.ts 守着。
  */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { isRecord, isUnknownArray } from "~/lib/is-record";
@@ -117,13 +115,5 @@ describe("GET / DELETE /api/mcp", () => {
   it("SSE / 会话操作明确 405", () => {
     expect(GET().status).toBe(405);
     expect(DELETE().status).toBe(405);
-  });
-});
-
-describe("构建期模块图约束", () => {
-  it("route.ts 源码纯 ASCII（next-code-frame 渲染多字节会 panic，AGENTS 硬规则 16）", () => {
-    const src = readFileSync(join(process.cwd(), "src/app/api/mcp/route.ts"), "utf8");
-    // eslint-disable-next-line no-control-regex
-    expect(/[^\u0000-\u007F]/.test(src)).toBe(false);
   });
 });

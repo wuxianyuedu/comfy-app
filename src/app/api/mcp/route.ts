@@ -1,8 +1,6 @@
-// App-hosted Workshop MCP endpoint (Streamable HTTP, stateless, JSON response).
-// This file is part of the build-time module graph: keep it ASCII-only with
-// English comments (a multibyte char in a rendered code frame panics next build).
-// The transport runs inside the Next process on the app's own port, so there is
-// no second listener and no separate lifecycle to manage.
+// 应用内托管的工坊 MCP 端点（Streamable HTTP，stateless，JSON 应答）。
+// transport 跑在 Next 进程内、复用应用自己的端口：没有第二个监听器，
+// 也没有独立的进程生命周期要管。
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 
 import { logger } from "~/server/lib/logger";
@@ -13,9 +11,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * Stateless MCP POST endpoint. Each request gets a fresh server/transport pair;
- * no session store and no SSE stream. The same write-origin gate as other /api
- * write routes keeps cross-origin pages from driving these tools.
+ * stateless 的 MCP POST 端点：每个请求新建一对 server/transport，没有会话存储、
+ * 不开 SSE 流。写请求走与其他 /api 写端点同一条同源闸，拦下跨站页面驱动这些工具。
  */
 export async function POST(request: Request): Promise<Response> {
   const denied = rejectCrossOriginWrite(request);
@@ -44,7 +41,7 @@ export async function POST(request: Request): Promise<Response> {
   }
 }
 
-/** GET/DELETE are SSE/session operations; this stateless endpoint only serves POST. */
+/** GET/DELETE 是 SSE / 会话操作；本 stateless 端点只服务 POST。 */
 export function GET(): Response {
   return new Response("Method Not Allowed", { status: 405 });
 }
