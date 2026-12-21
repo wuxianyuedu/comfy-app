@@ -262,6 +262,39 @@ export function buildModelNodes(
         } satisfies ModelTreeNode,
       ];
     }
+    /* 按用途（asLeaf）：模型组只有一个来源时，来源层没有信息量 —— 不再挂
+       「磁盘 / 官方 / 云端」子行：单一取值直接把模型行收成可点叶（右侧来源
+       徽标由渲染层给），多取值保留模型分组并把徽标提到组头。多来源仍按来源
+       消歧（上一档 #6503 的来源直达叶）。 */
+    if (sourceMode === "asLeaf" && sources.size === 1) {
+      const values = new Set(groupEntries.map((entry) => entry.value));
+      const source = first.source;
+      if (values.size === 1) {
+        const entry = groupEntries[0];
+        if (entry === undefined) {
+          return [];
+        }
+        return [
+          {
+            ...leafNode(entry, `${modelKey}:leaf:${entry.value}`),
+            kind: first.kind,
+            label: modelName,
+            modelName,
+            source,
+          } satisfies ModelTreeNode,
+        ];
+      }
+      return [
+        {
+          children: dedupeLeaves(groupEntries, (entry) => `leaf:${modelKey}:${entry.value}`),
+          key: modelKey,
+          kind: first.kind,
+          label: modelName,
+          modelName,
+          source,
+        } satisfies ModelTreeNode,
+      ];
+    }
     return [
       {
         children:

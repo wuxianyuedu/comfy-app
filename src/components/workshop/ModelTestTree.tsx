@@ -14,13 +14,11 @@ import { useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { Search, Star, Trash2 } from "lucide-react";
 
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
 import { Input } from "~/components/ui/input";
 import { SelectChip } from "~/components/ui/select-chip";
 import { Skeleton } from "~/components/ui/skeleton";
-import { SourceTag } from "~/components/ui/source-tag";
 import { stickyTreeHeaderClass, TreeChildren } from "~/components/ui/tree-rows";
 import { TruncatedText } from "~/components/ui/truncated-text";
 
@@ -46,7 +44,7 @@ import {
   type ModelTreeNode,
   type ModelTreePinnedGroup,
 } from "./model-test-tree";
-import { generatingCount, GeneratingBadge } from "./ModelTestTreeParts";
+import { generatingCount, GeneratingBadge, SourceBadge } from "./ModelTestTreeParts";
 
 export { GeneratingBadge };
 
@@ -313,15 +311,7 @@ export const ModelTestTree = ({
             {node.label}
           </TruncatedText>
           {generatingModels.has(entry.value) && <GeneratingBadge />}
-          {showSourceBadge ? (
-            entry.source === "remote" || entry.source === "local" ? (
-              <Badge size="pill-md" tone="neutral">
-                {entry.source === "remote" ? "远端" : "本地"}
-              </Badge>
-            ) : (
-              <SourceTag source={entry.source} />
-            )
-          ) : null}
+          {showSourceBadge ? <SourceBadge source={entry.source} /> : null}
         </Button>
       );
     }
@@ -358,6 +348,10 @@ export const ModelTestTree = ({
               {node.label}
             </TruncatedText>
             {running > 0 && <GeneratingBadge count={running} />}
+            {/* 单来源已收起来源层的模型组（多工作流）：徽标提到组头，子叶不再重复。 */}
+            {node.source !== undefined && layout !== "source" && (
+              <SourceBadge source={node.source} />
+            )}
             {!isModelNameNode && (
               <span className="text-ink-muted text-2xs shrink-0 tabular-nums">
                 {nodeCount.count} {nodeCount.unit}
