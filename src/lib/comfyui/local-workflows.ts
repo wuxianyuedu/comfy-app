@@ -1,5 +1,5 @@
 /**
- * local-workflows.ts —— 用户配置的工作流目录（LOCAL_WORKFLOWS_PATH）的**只读**扫描器。
+ * local-workflows.ts —— ComfyUI workflows 目录的**只读**扫描器。
  *
  * 配置的根目录由 `scanLocalWorkflowRoots` 读取（逐路径扫描；默认**不**递归到根目录之外
  * —— recursive=false 是最安全的行为，只有用户明确要求遍历子目录时才传
@@ -45,7 +45,7 @@ export type LocalWorkflowFile = {
    *  相对路径按 CWD 解析）。API 层用它对各工作流的 `sourcePath`
    *  做**忽略大小写**的前缀检查。 */
   rootAbsPath: string;
-  /** 这个文件来自哪个配置好的 LOCAL_WORKFLOWS_PATH 根目录。
+  /** 这个文件来自哪个已配置的本地工作流目录。
    *  API 层据此给每一行盖上 `sourceRoot`，客户端才能按前缀匹配。
    *  值等于该根目录的 `rawPath`（逐字，与用户在对话框里输入的一致）。 */
   rootRawPath: string;
@@ -279,7 +279,7 @@ export async function scanLocalWorkflowRoots(
  * 修法走**按内容寻址**：`importSource.checksum(text)` 把文件 UTF-8 内容的
  * SHA-1 前 16 位十六进制写进 `WorkflowTemplate.sourceChecksum`。
  * 改名之后**内容**一模一样，checksum 自然还是同一个。
- * 我们扫描所有配置好的 LOCAL_WORKFLOWS_PATH 根目录、为每个文件算同一个
+ * 我们扫描所有已配置的本地工作流目录、为每个文件算同一个
  * checksum，让路由层把一个「找不到」的工作流重新匹配回它的新位置。
  *
  * 实现选择：**流式** SHA-1（`createReadStream` + 管道进 `Hash`），

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, type DragEventHandler, type KeyboardEvent } from "react";
+import { useMemo, useRef, type DragEventHandler, type KeyboardEvent } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 
 import {
@@ -14,14 +14,16 @@ import { WorkflowBatchBar } from "./WorkflowBatchBar";
 import { WorkflowListHeader } from "./WorkflowListHeader";
 import { WorkflowListStates } from "./WorkflowListStates";
 import {
+  buildFlatRows,
   handleTreeKeyDown,
+  useTreeFocusOnSearch,
   WorkflowGridView,
   WorkflowListToolbar,
   WorkflowTreeBranchRow,
 } from "./WorkflowLibraryListParts";
 import { useWorkflowListUiState } from "./workflow-library-list-state";
 import type { WorkflowBatchController } from "./hooks/use-workflow-batch";
-import { buildWorkflowTree, type WorkflowTreeNode } from "./workflow-tree";
+import { buildWorkflowTree } from "./workflow-tree";
 import { pickWorkflowItem, type WorkflowTreeViewId } from "./workflow-library-views";
 import {
   WorkflowPendingPane,
@@ -115,8 +117,7 @@ export const WorkflowLibraryList = ({
     [pinned, view, workflows],
   );
   const tree = useMemo(() => buildWorkflowTree(layout, treeWorkflows), [layout, treeWorkflows]);
-  /* 两个落点各自装了什么（#5686）：徽标旁那两行简述的数据来源。 */
-  const usage = useMemo(() => storageUsageByLocation(workflows), [workflows]);
+  const usage = storageUsageByLocation(workflows, pendingRows.length);
   const favoriteRows = useMemo(
     () => workflows.filter((row) => favorites[row.id]),
     [favorites, workflows],
@@ -141,35 +142,7 @@ export const WorkflowLibraryList = ({
     [favoriteRows.length, recentRows.length, workflows.length, pendingRows.length],
   );
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const flatRows = useMemo(() => {
-    const rows: Array<
-      | { depth: number; kind: "branch"; node: WorkflowTreeNode }
-      | { depth: number; kind: "empty"; node: WorkflowTreeNode }
-      | { depth: number; kind: "leaf"; node: WorkflowTreeNode; workflow: WorkflowRow }
-    > = [];
-    const walk = (nodes: Array<WorkflowTreeNode>, depth: number) => {
-      for (const node of nodes) {
-        const workflow = node.workflow;
-        if (workflow !== undefined) {
-          rows.push({ depth, kind: "leaf", node, workflow });
-          continue;
-        }
-        const open = expanded[node.key] ?? true;
-        rows.push({ depth, kind: "branch", node });
-        if (open) {
-          if (node.children.length === 0) {
-            /* 按来源的三大类恒定渲染（#5869）：空类给一行占位，而不是一个
-             * 展开后啥都没有的标题 —— 那会被读成「折叠坏了」。 */
-            rows.push({ depth: depth + 1, kind: "empty", node });
-          } else {
-            walk(node.children, depth + 1);
-          }
-        }
-      }
-    };
-    walk(tree, 0);
-    return rows;
-  }, [expanded, tree]);
+  const flatRows = useMemo(() => buildFlatRows(tree, expanded), [expanded, tree]);
   // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual useVirtualizer 为已知不兼容 React Compiler 的滚动测量
   const virtualizer = useVirtualizer({
     count: flatRows.length,
@@ -178,21 +151,7 @@ export const WorkflowLibraryList = ({
     overscan: 8,
   });
   const treeRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (!search) {
-      return;
-    }
-    const root = treeRef.current;
-    if (!root) {
-      return;
-    }
-    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    if (!active || !root.contains(active)) {
-      return;
-    }
-    const first = root.querySelector<HTMLElement>('[role="treeitem"]');
-    first?.focus();
-  }, [search]);
+  useTreeFocusOnSearch(treeRef, search);
   const onTreeKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     handleTreeKeyDown(event, treeRef.current);
   };
@@ -239,6 +198,116 @@ export const WorkflowLibraryList = ({
           setExpanded((prev) => ({ ...prev, [row.node.key]: !(prev[row.node.key] ?? true) }));
         }}
       />
+    );
+
+  /* 滚动区正文按视图状态选渲染分支；包成内部函数使这些分支不计入组件本体复杂度。 */
+  const renderBody = () =>
+    empty ? (
+      <WorkflowListStates
+        loadError={loadError}
+        loading={loading}
+        localRootsHint={localRootsHint}
+        onImport={onImport}
+        onRefresh={onRefresh}
+        onSearchChange={onSearchChange}
+        search={search}
+        stalled={stalled}
+      />
+    ) : isFlatView ? (
+      view === "pending" ? (
+        <WorkflowPendingPane
+          onLoadPending={(pending) => {
+            onLoadPending?.(pending);
+          }}
+          pendingLoading={pendingLoading}
+          pendingRows={pendingRows}
+        />
+      ) : (
+        <WorkflowViewPane
+          batch={batch}
+          clearRecent={clearRecent}
+          favorites={favorites}
+          markRecent={markRecent}
+          onSelect={onSelect}
+          pinned={pinned}
+          rows={view === "recent" ? recentRows : favoriteRows}
+          selectedId={selectedId}
+          selectionMode={selectionMode}
+          toggleFavorite={toggleFavorite}
+          togglePin={togglePin}
+          view={view}
+        />
+      )
+    ) : viewMode === "grid" ? (
+      <WorkflowGridView
+        markRecent={markRecent}
+        onSelect={onSelect}
+        selectedId={selectedId}
+        workflows={workflows}
+      />
+    ) : (
+      <div className="flex flex-col gap-3">
+        {/* 「全部」页签在「无已载入但有未载入」时给一句指向未载入页签的提示，
+            避免整块空白（其可发现性由未载入页签的计数徽标 + 这一句共同承担）。 */}
+        {workflows.length === 0 && pendingRows.length > 0 && (
+          <p className="text-ink-faint text-2xs px-2 py-3 leading-relaxed">
+            还没有已载入的工作流 —— 切到「未载入」页签载入磁盘上的 {pendingRows.length} 个工作流。
+          </p>
+        )}
+        <WorkflowRowSection
+          batch={batch}
+          favorites={favorites}
+          label="置顶"
+          markRecent={markRecent}
+          onSelect={onSelect}
+          pinned={pinned}
+          rows={pinnedRows}
+          selectedId={selectedId}
+          selectionMode={selectionMode}
+          toggleFavorite={toggleFavorite}
+          togglePin={togglePin}
+        />
+        <div
+          aria-label="工作流树"
+          /* 聚焦环用 `outline` + `outline-offset` 而不是 `ring` + `ring-offset`：
+             这颗容器没有底色，`ring-offset` 会在环内垫一圈「透明色」，
+             在深色面板上等于把环挖断（表现是聚焦时看不出焦点在哪）。
+             outline 不占布局、贴在容器的外边，语义与 `ring` 相同。 */
+          className="focus-visible:outline-primary/60 focus-visible:rounded-md focus-visible:outline-2 focus-visible:outline-offset-2"
+          onKeyDown={onTreeKeyDown}
+          ref={treeRef}
+          role="tree"
+          tabIndex={0}
+        >
+          {virtualizer.getVirtualItems().length === 0 && flatRows.length > 0 ? (
+            <div className="flex flex-col gap-0.5">
+              {flatRows.map((row) => (
+                <div key={`${row.kind}:${row.node.key}`}>{renderTreeRow(row)}</div>
+              ))}
+            </div>
+          ) : (
+            <div className="relative w-full" style={{ height: `${virtualizer.getTotalSize()}px` }}>
+              {virtualizer.getVirtualItems().map((virtualRow) => {
+                const row = flatRows[virtualRow.index];
+                if (!row) {
+                  return null;
+                }
+                return (
+                  <div
+                    className="absolute top-0 left-0 w-full pb-0.5"
+                    data-index={virtualRow.index}
+                    key={`${row.kind}:${row.node.key}`}
+                    ref={virtualizer.measureElement}
+                    style={{ transform: `translateY(${virtualRow.start}px)` }}
+                  >
+                    {renderTreeRow(row)}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
     );
 
   return (
@@ -304,117 +373,7 @@ export const WorkflowLibraryList = ({
           缩放下的子像素取整），用户会先看到一条横向滚动条再看到内容被裁 —— 而
           这些行本来就该截断 / 换行，横向滚动在这里没有可读的东西（#6221）。 */}
       <div className="flex-1 overflow-x-hidden overflow-y-auto px-1.5 py-1.5" ref={scrollRef}>
-        {empty ? (
-          <WorkflowListStates
-            loadError={loadError}
-            loading={loading}
-            localRootsHint={localRootsHint}
-            onImport={onImport}
-            onRefresh={onRefresh}
-            onSearchChange={onSearchChange}
-            search={search}
-            stalled={stalled}
-          />
-        ) : isFlatView ? (
-          view === "pending" ? (
-            <WorkflowPendingPane
-              onLoadPending={(pending) => {
-                onLoadPending?.(pending);
-              }}
-              pendingLoading={pendingLoading}
-              pendingRows={pendingRows}
-            />
-          ) : (
-            <WorkflowViewPane
-              batch={batch}
-              clearRecent={clearRecent}
-              favorites={favorites}
-              markRecent={markRecent}
-              onSelect={onSelect}
-              pinned={pinned}
-              rows={view === "recent" ? recentRows : favoriteRows}
-              selectedId={selectedId}
-              selectionMode={selectionMode}
-              toggleFavorite={toggleFavorite}
-              togglePin={togglePin}
-              view={view}
-            />
-          )
-        ) : viewMode === "grid" ? (
-          <WorkflowGridView
-            markRecent={markRecent}
-            onSelect={onSelect}
-            selectedId={selectedId}
-            workflows={workflows}
-          />
-        ) : (
-          <div className="flex flex-col gap-3">
-            {/* 「全部」页签在「无已载入但有未载入」时给一句指向未载入页签的提示，
-                避免整块空白（#5634 的可发现性由未载入页签的计数徽标 + 这一句共同承担）。 */}
-            {workflows.length === 0 && pendingRows.length > 0 && (
-              <p className="text-ink-faint text-2xs px-2 py-3 leading-relaxed">
-                还没有已载入的工作流 —— 切到「未载入」页签载入磁盘上的 {pendingRows.length}{" "}
-                个工作流。
-              </p>
-            )}
-            <WorkflowRowSection
-              batch={batch}
-              favorites={favorites}
-              label="置顶"
-              markRecent={markRecent}
-              onSelect={onSelect}
-              pinned={pinned}
-              rows={pinnedRows}
-              selectedId={selectedId}
-              selectionMode={selectionMode}
-              toggleFavorite={toggleFavorite}
-              togglePin={togglePin}
-            />
-            <div
-              aria-label="工作流树"
-              /* 聚焦环用 `outline` + `outline-offset` 而不是 `ring` + `ring-offset`：
-                 这颗容器没有底色，`ring-offset` 会在环内垫一圈「透明色」，
-                 在深色面板上等于把环挖断（表现是聚焦时看不出焦点在哪）。
-                 outline 不占布局、贴在容器的外边，语义与 `ring` 相同。 */
-              className="focus-visible:outline-primary/60 focus-visible:rounded-md focus-visible:outline-2 focus-visible:outline-offset-2"
-              onKeyDown={onTreeKeyDown}
-              ref={treeRef}
-              role="tree"
-              tabIndex={0}
-            >
-              {virtualizer.getVirtualItems().length === 0 && flatRows.length > 0 ? (
-                <div className="flex flex-col gap-0.5">
-                  {flatRows.map((row) => (
-                    <div key={`${row.kind}:${row.node.key}`}>{renderTreeRow(row)}</div>
-                  ))}
-                </div>
-              ) : (
-                <div
-                  className="relative w-full"
-                  style={{ height: `${virtualizer.getTotalSize()}px` }}
-                >
-                  {virtualizer.getVirtualItems().map((virtualRow) => {
-                    const row = flatRows[virtualRow.index];
-                    if (!row) {
-                      return null;
-                    }
-                    return (
-                      <div
-                        className="absolute top-0 left-0 w-full pb-0.5"
-                        data-index={virtualRow.index}
-                        key={`${row.kind}:${row.node.key}`}
-                        ref={virtualizer.measureElement}
-                        style={{ transform: `translateY(${virtualRow.start}px)` }}
-                      >
-                        {renderTreeRow(row)}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
+        {renderBody()}
       </div>
 
       <div className="border-border-subtle text-ink-fainter text-3xs shrink-0 border-t px-3 py-2">

@@ -31,7 +31,7 @@ function makeRow(overrides: Partial<WorkflowRow> = {}): WorkflowRow {
 }
 
 describe("deriveLocalRootsHint 空列表原因", () => {
-  it("一个根都没解析到 → 提示去配 ComfyUI 路径 / LOCAL_WORKFLOWS_PATH", () => {
+  it("一个根都没解析到 → 提示去配 ComfyUI 路径", () => {
     expect(deriveLocalRootsHint(null)).toContain("没有解析到本地工作流目录");
     expect(deriveLocalRootsHint([])).toContain("没有解析到本地工作流目录");
   });
@@ -280,16 +280,16 @@ describe("两个落点各自装了什么工作流（#5686）", () => {
   const labelsOf = (kinds: Array<{ count: number; label: string }>) =>
     kinds.map((kind) => kind.label).sort();
 
-  it("磁盘归磁盘、库里那两份（云端 + 官方）归数据库", () => {
-    const usage = storageUsageByLocation([
-      disk("d1", "T2I"),
-      cloud("c1", "T2I"),
-      official("o1", "T2V"),
-    ]);
-    expect(usage.disk.total).toBe(1);
-    expect(usage.database.total).toBe(2);
-    expect(usage.disk.kinds).toEqual([{ count: 1, label: "文生图" }]);
+  it("数据库那栏数库里全部（磁盘导入 + 云端 + 官方），磁盘那栏数目录里的文件（磁盘来源 + 未导入）", () => {
+    const usage = storageUsageByLocation(
+      [disk("d1", "T2I"), cloud("c1", "T2I"), official("o1", "T2V")],
+      2,
+    );
+    expect(usage.database.total).toBe(3);
+    /* 磁盘 = 1 个已导入的磁盘来源行 + 2 个未导入 pending = 目录里共 3 个文件。 */
+    expect(usage.disk.total).toBe(3);
     expect(labelsOf(usage.database.kinds)).toEqual(["文生图", "文生视频"]);
+    expect(usage.disk.kinds).toEqual([]);
   });
 
   it("用途按条数降序；条数相同的那几堆各算一堆", () => {

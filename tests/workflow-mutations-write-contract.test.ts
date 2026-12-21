@@ -244,17 +244,17 @@ describe("「标签 × 模式」占用唯一性（ISSUE #4474）", () => {
 });
 
 describe("本地工作流目录清单单一出处（ISSUE #4475）", () => {
-  it("守卫口径与扫描口径恒等（含 LOCAL_WORKFLOWS_PATH 追加目录）", () => {
+  it("守卫口径与扫描口径恒等，且只含推导目录（不再从 .env 追加）", () => {
+    // 即便 .env 里还留着 LOCAL_WORKFLOWS_PATH，也不再被读进根目录（幽灵配置已移除）。
     readEnvVarMock.mockReturnValue("D:/extra-a\nD:/extra-b");
-
-    expect(getAllowedLocalWorkflowRoots()).toEqual(getLocalWorkflowRoots());
-    /* 追加目录真的进了清单（不是两边同时返回空） */
-    expect(getLocalWorkflowRoots()).toEqual(
-      expect.arrayContaining([expect.stringContaining("workflows"), "D:/extra-a", "D:/extra-b"]),
-    );
+    const roots = getLocalWorkflowRoots();
+    expect(getAllowedLocalWorkflowRoots()).toEqual(roots);
+    expect(roots).toEqual(expect.arrayContaining([expect.stringContaining("workflows")]));
+    expect(roots).not.toContain("D:/extra-a");
+    expect(roots).not.toContain("D:/extra-b");
   });
 
-  it("无追加目录时两口径同样只含推导目录", () => {
+  it("无 .env 时两口径同样只含推导目录", () => {
     readEnvVarMock.mockReturnValue(null);
 
     const roots = getLocalWorkflowRoots();

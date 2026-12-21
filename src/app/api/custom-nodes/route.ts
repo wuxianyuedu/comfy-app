@@ -114,7 +114,7 @@ function buildGetResponse(signal?: AbortSignal): Response {
           // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
           discoveredByParent[parent] = await runDiscoverStreaming(parent, send, signal);
         }
-        // 把伴随的 LOCAL_WORKFLOWS_PATH 列表沿同一条流送下去，
+        // 把伴随的本地工作流目录（ComfyUI workflows）列表沿同一条流送下去，
         // 让对话框在同一次注水时就能渲染本地工作流的扫描结果。
         send({
           type: "summary",

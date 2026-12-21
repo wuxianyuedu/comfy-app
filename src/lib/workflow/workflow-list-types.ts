@@ -98,7 +98,7 @@ export type WorkflowListRow = {
   source: "disk" | "official" | "cloud" | "local-pending";
   /** 导入来源在磁盘上的绝对路径；在线行为 null。 */
   sourcePath: string | null;
-  /** 该文件落在哪个已配置的 `LOCAL_WORKFLOWS_PATH`（原样路径）下。 */
+  /** 该文件落在哪个已配置的本地工作流目录（ComfyUI workflows，原样路径）下。 */
   sourceRoot?: string;
   taskType: string;
   typeCategory: string;
