@@ -32,6 +32,14 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 const read = (rel: string) => readFileSync(path.join(ROOT, rel), "utf8");
 const CNB = read(".cnb.yml");
 
+/** 取 step 块内 `CNB_PULL_REQUEST_MERGE_SHA` 的赋值行，并断言「先按事件分形态」这一公共前提。 */
+const mergeShaAssignmentLine = (block: string, label: string) => {
+  const line = block.split("\n").find((l) => l.trim().startsWith("CNB_PULL_REQUEST_MERGE_SHA:"));
+  expect(line, `${label}：赋值行不在场`).toBeTruthy();
+  expect(line, `${label} 没先按事件分形态`).toContain("github.event_name == 'repository_dispatch'");
+  return line!;
+};
+
 /** 顶层键块：从 `^key:$` 到下一个**非注释**的顶格行（或 EOF）。 */
 const topLevelBlock = (text: string, key: string): string | null => {
   const lines = text.split("\n");
@@ -168,22 +176,11 @@ describe("GA workflow 结构真解析（接住退役的 actionlint 位，#3504�
     /** 找出含指定 env 键赋值行的 step 块（行首以 `键:` 开头，注释行以 # 开头不算）。 */
     const stepWith = (key: string) =>
       steps.filter((s) => s.split("\n").some((l) => l.trim().startsWith(`${key}:`)));
-    /** 取块内该键的赋值行，并断言「先按事件分形态」这一公共前提。 */
-    const assignmentLine = (block: string, label: string) => {
-      const line = block
-        .split("\n")
-        .find((l) => l.trim().startsWith("CNB_PULL_REQUEST_MERGE_SHA:"));
-      expect(line, `${label}：赋值行不在场`).toBeTruthy();
-      expect(line, `${label} 没先按事件分形态`).toContain(
-        "github.event_name == 'repository_dispatch'",
-      );
-      return line as string;
-    };
     // 结论回调格（带 GA_ON_DEMAND 旗标那枚）：恒按自动档取值，**不许**兜 inputs.head_sha。
     const callbackSteps = stepWith("GA_ON_DEMAND");
     expect(callbackSteps.length, "结论回调格找不到（GA_ON_DEMAND 旗标不在场）").toBe(1);
-    const callbackLine = assignmentLine(
-      callbackSteps[0] as string,
+    const callbackLine = mergeShaAssignmentLine(
+      callbackSteps[0]!,
       "结论回调格 CNB_PULL_REQUEST_MERGE_SHA",
     );
     expect(
@@ -193,10 +190,7 @@ describe("GA workflow 结构真解析（接住退役的 actionlint 位，#3504�
     // relay 格（带 GA_LOG_ON_DEMAND 旗标那枚）：身份兜底保留（6189 原意，只进 marker）。
     const relaySteps = stepWith("GA_LOG_ON_DEMAND");
     expect(relaySteps.length, "relay 格找不到（GA_LOG_ON_DEMAND 旗标不在场）").toBe(1);
-    const relayLine = assignmentLine(
-      relaySteps[0] as string,
-      "relay 格 CNB_PULL_REQUEST_MERGE_SHA",
-    );
+    const relayLine = mergeShaAssignmentLine(relaySteps[0]!, "relay 格 CNB_PULL_REQUEST_MERGE_SHA");
     expect(relayLine, "relay 格没有兜 inputs.head_sha").toContain("inputs.head_sha");
     // GA_LOG_MERGE_SHA：relay 脚本自己读的同源身份键，与 relay 格逐字同形态。
     const logHits = text
@@ -204,10 +198,12 @@ describe("GA workflow 结构真解析（接住退役的 actionlint 位，#3504�
       .filter((l) => l.trim().startsWith("GA_LOG_MERGE_SHA:"))
       .map((l) => l.trim());
     expect(logHits.length, "GA_LOG_MERGE_SHA 不在场").toBe(1);
-    expect(logHits[0], "GA_LOG_MERGE_SHA 没先按事件分形态").toContain(
-      "github.event_name == 'repository_dispatch'",
-    );
-    expect(logHits[0], "GA_LOG_MERGE_SHA 没有兜 inputs.head_sha").toContain("inputs.head_sha");
+    for (const value of logHits) {
+      expect(value, "GA_LOG_MERGE_SHA 没先按事件分形态").toContain(
+        "github.event_name == 'repository_dispatch'",
+      );
+      expect(value, "GA_LOG_MERGE_SHA 没有兜 inputs.head_sha").toContain("inputs.head_sha");
+    }
   });
 
   it("每日档与桌包档带定时（北京时间 01:37 / 03:37），cron 逐字", () => {
