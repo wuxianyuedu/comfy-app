@@ -1,12 +1,10 @@
 /* workflow 路由共享的「本地工作流目录」事实与安全边界（workflow.ts 拆出的第 0 块）：list 的磁盘扫描与
- * create 的导入守卫读**同一组根目录**。此前两处各写一份 helper，且读 `LOCAL_WORKFLOWS_PATH` 的口径不同
- * （扫描用 `readEnvVar` 实时读 .env、守卫用 `process.env` 启动快照）：`.env` 新增目录后界面出现
- * 「待导入」项、点击导入却被守卫拒绝。两个口径现收成本文件的一处出处。 */
+ * create 的导入守卫读**同一组根目录**（唯一来源 = 设置里 ComfyUI 安装根推导出的 workflows 目录）。
+ * 此前两处各写一份 helper、且读法不同，导致「扫描看得到、导入被守卫拒」的死胡同；现收成本文件一处出处。 */
 import path from "node:path";
 import { hash } from "node:crypto";
 
 import { deriveComfyuiWorkflowsDir, getSettingsSync } from "~/lib/app-settings/app-settings.server";
-import { readEnvVar } from "~/lib/envfile";
 import { normalizeSlashes } from "~/lib/path-display";
 import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 import type { WorkflowParamMap } from "~/lib/workflow/workflow-param-map";
@@ -30,16 +28,13 @@ function executionShapeOf(row: { enabled: boolean; hasRaw: boolean | null }): {
 }
 
 /* 解析本地工作流的扫描根目录。
- *  主路径：设置里配置的 ComfyUI 安装根下的用户工作流目录（自动推导，
+ *  唯一来源：设置里配置的 ComfyUI 安装根下的用户工作流目录（自动推导，
  *  见 deriveComfyuiWorkflowsDir —— 兼容 user/default/workflows 与旧 workflows）。
- *  `.env` 的 LOCAL_WORKFLOWS_PATH 仍作为覆盖项保留（向后兼容，可加扫额外目录）。 */
+ *  （原先 `.env` 的 LOCAL_WORKFLOWS_PATH 可加扫额外目录，但界面上不可配、又出现在
+ *  用户可见文案里，属"幽灵配置"，已移除。） */
 function getLocalWorkflowRoots(): Array<string> {
   const derived = deriveComfyuiWorkflowsDir(getSettingsSync().comfyuiPath);
-  const extra = (readEnvVar("LOCAL_WORKFLOWS_PATH") ?? "")
-    .split(/[\n,]/)
-    .map((part) => part.trim())
-    .filter(Boolean);
-  return derived === null ? extra : [derived, ...extra];
+  return derived === null ? [] : [derived];
 }
 
 /* 给「磁盘上有、但还没导入过」的文件生成的稳定、确定的占位 id。 */
@@ -127,12 +122,9 @@ function normalizePathKey(p: string): string {
 
 /** 允许导入本地工作流的目录集合（与本地工作流扫描器同源，单一事实来源）。
  *
- *  读 `LOCAL_WORKFLOWS_PATH` 与 `getLocalWorkflowRoots` 同走 `readEnvVar`：
- *  此前守卫用 `process.env`（启动快照），.env 新增目录后扫描器看得到、
- *  守卫却拒绝——「界面给得出待导入项、点了导入被拒」的死胡同。
- *  两个口径共用同一份函数体（ISSUE #4475）：此前同文件里并存两份逐字相同的
- *  实现，将来只改其中一份（比如再加一个目录来源）就会重新造出「扫描看得到、
- *  导入守卫拒绝」的死胡同——正是本文件头记录过的历史事故形态。 */
+ *  与 `getLocalWorkflowRoots` 同一份函数体：此前同文件里并存两份逐字
+ *  相同的实现，将来只改其中一份就会重新造出「扫描看得到、导入守卫拒绝」的死胡同——
+ *  正是本文件头记录过的历史事故形态。 */
 function getAllowedLocalWorkflowRoots(): Array<string> {
   return getLocalWorkflowRoots();
 }

@@ -32,9 +32,15 @@ vi.mock("~/lib/envfile", async (importOriginal) => ({
   ...(await importOriginal<typeof EnvfileModule>()),
   readEnvVar: vi.fn(() => null),
 }));
+let workDir: string;
 vi.mock("~/lib/app-settings/app-settings.server", async (importOriginal) => {
   const mod = await importOriginal<typeof AppSettingsModule>();
-  return { ...mod, getSettingsSync: vi.fn(() => ({ ...mod.getSettingsSync(), comfyuiPath: "" })) };
+  return {
+    ...mod,
+    // 本地根唯一来源改为 ComfyUI 路径推导，故测试直接把推导结果桩成临时目录。
+    deriveComfyuiWorkflowsDir: vi.fn(() => workDir),
+    getSettingsSync: vi.fn(() => ({ ...mod.getSettingsSync(), comfyuiPath: "" })),
+  };
 });
 vi.mock("~/lib/comfyui/import-source", async (importOriginal) => ({
   ...(await importOriginal<typeof ImportSourceModule>()),
@@ -54,7 +60,6 @@ vi.mock("~/lib/comfyui/import-source", async (importOriginal) => ({
 
 import { createCallerFactory } from "~/server/api/trpc";
 import { workflowRouter } from "~/server/api/routers/workflow";
-import { readEnvVar } from "~/lib/envfile";
 import {
   getTestDb,
   seedUser,
@@ -69,14 +74,11 @@ const caller = () => createCaller(makeCtx());
 
 const RAW = { nodes: [{ id: "n1", type: "KSampler" }], links: [] };
 
-let workDir: string;
-
 beforeEach(() => {
   tdb.$reset();
   vi.clearAllMocks();
   seedUser(tdb, { id: "user-a", email: "a@test.dev" });
   workDir = mkdtempSync(path.join(tmpdir(), "local-conflict-"));
-  vi.mocked(readEnvVar).mockReturnValue(workDir);
 });
 
 describe("localConflicts（#5659）", () => {
