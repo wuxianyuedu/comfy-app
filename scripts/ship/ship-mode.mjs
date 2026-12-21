@@ -99,6 +99,7 @@ export function makeStdinConfirm(io = {}) {
           settle(v);
         };
         rl.question(`${head} —— 执行吗？[y/N] `, (a) => {
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
           once(a ?? null);
         });
         rl.once("close", () => {
@@ -188,7 +189,11 @@ export async function runFinalStages(ctx) {
    * 「没跑起来」在那一行上曾经同形（全托管合并✓清分支✓关单跳过 ⇒ exit 2 被读成失败）。
    * 这一族在收尾结论行**之前**逐项念清，跳过的格子不再计入非零退码。 */
   const cells = /** @type {string[]} */ ([]);
-  /** 把一格结论折成读数短语（✓ / 跳过 / 红 / 没跑起来带码）。 */
+  /** 把一格结论折成读数短语（✓ / 跳过 / 红 / 没跑起来带码）。
+   *
+   * @param {string} label 格名（合并 / 关单 / 删分支）
+   * @param {number} code 该格落下的 CODE 值
+   */
   const noteCell = (label, code) => {
     if (code === CODE.GREEN) {
       cells.push(`${label} ✓`);
