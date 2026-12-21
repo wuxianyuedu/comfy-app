@@ -697,6 +697,14 @@
       "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "ts-nocheck-ledger-policy.cjs": {
+      "what": "@ts-nocheck 台账的纯解析与判决共享件（解析指令、理由判据、新增/陈旧/理由/src 零容忍/条数棘轮判决、暂存面收窄），供 check-ts-nocheck-ledger.cjs 调用并重导出给用例",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "coverage-threshold-ratchet.cjs": {
+      "what": "覆盖率门槛数值棘轮共享件：读当前与 origin/master 的 thresholds-*.mjs，逐键逐维度比较并校验下降签字（供 check-gate-thresholds.cjs 调用）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
     "cva-variant-source.mjs": {
       "what": "Storybook 检查的实现件，由 storybook-check.mjs 装配",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"

@@ -613,7 +613,7 @@
       "why": "命中列表的默认展示条数（--limit 可调）：改它只动输出长度，不参与判定。"
     },
     {
-      "file": "scripts/gates/check-ts-nocheck-ledger.cjs",
+      "file": "scripts/gates/ts-nocheck-ledger-policy.cjs",
       "const": "MIN_REASON_CHARS",
       "value": 12,
       "unit": "字",
