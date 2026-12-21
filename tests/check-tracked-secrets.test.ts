@@ -5,8 +5,11 @@
  */
 import { describe, expect, it } from "vitest";
 
+import bundledProviders from "../src/lib/llm/builtin-providers.json";
 import {
   MIN_VALUE_CLASSES,
+  PREFIX_SHAPES,
+  PROVIDER_KEY_SHAPES,
   charClasses,
   main,
   rowsOfText,
@@ -255,6 +258,75 @@ describe("输入面：拿不到就不许念成「没命中」", () => {
     ).toBe(0);
     expect(out).toContain("另有 2 份读不到");
     expect(out).toContain("这一格的分母里");
+  });
+});
+
+describe("签发方前缀 · 第二轮（sk-ant- / hf_ / GitHub OAuth 族 / JWT / GLM）", () => {
+  const FAKE_ANTHROPIC = "sk-ant-" + "api03-AbCdEfGhIjKlMnOpQrStUvWxYz";
+  const FAKE_HF = "hf_" + "AbCdEfGhIjKlMnOpQrStUvWxYzAbCdEfGh";
+  const FAKE_GHO = "gho_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8";
+  const FAKE_GHU = "ghu_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8";
+  const FAKE_GHS = "ghs_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8";
+  const FAKE_GHR = "ghr_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8";
+  const FAKE_JWT =
+    "eyJ" +
+    "hbGciOiJIUzI1NiJ9" +
+    "." +
+    "eyJ" +
+    "zdWIiOiIxMjM0NTY3ODkwIn0" +
+    "." +
+    "dBjftJeZ4CVPmB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+  const FAKE_GLM = "0123456789abcdef0123456789abcdef" + "." + "AbCdEfGh12345678";
+
+  const cases: Array<[string, string]> = [
+    ["Anthropic 形态密钥（sk-ant-）", `anthropic_key: ${FAKE_ANTHROPIC}`],
+    ["Hugging Face token（hf_）", `hf = "${FAKE_HF}"`],
+    ["GitHub OAuth token（gho_）", `token = ${FAKE_GHO}`],
+    ["GitHub user-to-server token（ghu_）", `token = ${FAKE_GHU}`],
+    ["GitHub server-to-server token（ghs_）", `token = ${FAKE_GHS}`],
+    ["GitHub refresh token（ghr_）", `token = ${FAKE_GHR}`],
+    ["JWT（eyJ 三段式）", `token = "${FAKE_JWT}"`],
+    ["智谱 GLM 形态密钥（id.secret）", `glm_key: ${FAKE_GLM}`],
+  ];
+  for (const [name, text] of cases) {
+    it(`${name} ⇒ 命中`, () => {
+      expect(shapesOf(text), text.slice(0, 24)).toContain(name);
+    });
+  }
+
+  it("负控制：占位 / 太短 / 段数不够 / 非 hex 的都不红", () => {
+    expect(shapesOf("sk-ant-<your key>")).toEqual([]);
+    expect(shapesOf("hf_" + "short")).toEqual([]);
+    expect(shapesOf("gho_" + "A1b2C3d4E5f6")).toEqual([]);
+    expect(shapesOf("eyJhbGciOiJIUzI1NiJ9." + "eyJzdWIiOiIxMjM0NTY3ODkwIn0")).toEqual([]);
+    expect(shapesOf("0123456789abcdef0123456789abcdef" + "." + "AbCdEfGh12345")).toEqual([]);
+    expect(shapesOf(`${"Z".repeat(32)}.AbCdEfGh12345678`)).toEqual([]);
+  });
+
+  it("自指面：新增形状的正则源码行不命中自己", () => {
+    expect(shapesOf(String.raw`re: /\bsk-ant-[0-9A-Za-z_-]{20,}\b/g`)).toEqual([]);
+    expect(shapesOf(String.raw`re: /\bhf_[0-9A-Za-z]{30,}\b/g`)).toEqual([]);
+    expect(
+      shapesOf(
+        String.raw`re: /\beyJ[0-9A-Za-z_-]{10,}\.eyJ[0-9A-Za-z_-]{10,}\.[0-9A-Za-z_-]{10,}\b/g`,
+      ),
+    ).toEqual([]);
+    expect(shapesOf(String.raw`re: /\b[0-9a-fA-F]{32}\.[0-9A-Za-z]{16,}\b/g`)).toEqual([]);
+  });
+});
+
+describe("内置 LLM 供应商 ⇄ 密钥形状对照表", () => {
+  it("供应商表每家一行、引用的形状名都在 PREFIX_SHAPES 里（新增供应商不登记即红）", () => {
+    const slugs = bundledProviders.providers.map((p) => p.slug).sort();
+    expect(slugs.length).toBeGreaterThan(0);
+    expect(Object.keys(PROVIDER_KEY_SHAPES).sort()).toEqual(slugs);
+    const names = new Set(PREFIX_SHAPES.map((s: { name: string }) => s.name));
+    names.add("赋值式凭据（键名含 SECRET / TOKEN / KEY / PASSWORD）");
+    for (const [slug, shapes] of Object.entries(PROVIDER_KEY_SHAPES)) {
+      for (const shape of shapes) {
+        expect(names.has(shape), `${slug} → ${shape}`).toBe(true);
+      }
+    }
   });
 });
 

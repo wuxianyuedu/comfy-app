@@ -123,8 +123,15 @@ describe("trace 落盘前过值形状守卫（与 pino 镜像共用一份实现�
     // trace 直写文件、不经 pino，因此脱敏必须在写入边界自己做一次。
     // 这里断言的是「写入前的那次变换」（trace() 本身会真实写盘，测试不触发它）。
     const pem = "-----BEGIN RSA PRIVATE KEY-----\nMIIabc\n-----END RSA PRIVATE KEY-----";
+    // JWT 示例按段拼接：整串写进文件会被 check-tracked-secrets 的 JWT 形状扫出（文件文本里不留完整实体）。
     const jwt =
-      "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dBjftJeZ4CVPmB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+      "eyJ" +
+      "hbGciOiJIUzI1NiJ9" +
+      "." +
+      "eyJ" +
+      "zdWIiOiIxMjM0NTY3ODkwIn0" +
+      "." +
+      "dBjftJeZ4CVPmB92K27uhbUJU1p1r_wW1gFWFOEjXk";
     expect(traceStringify(redactSecretShaped({ err: pem }))).toContain("[Redacted]");
     expect(traceStringify(redactSecretShaped({ header: jwt }))).toContain("[Redacted]");
   });
