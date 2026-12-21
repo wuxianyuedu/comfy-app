@@ -651,6 +651,7 @@ props 下的形态与明暗两态）与 `getComputedStyle` 类断言（§11.3，
 
 **判据一句话**：这行色值是「**表面/文字/状态的语义**」还是「**内容自身的颜色**」？
 前者一律写语义类名（§3.1.1 已禁内联变量写法），后者才进 §3.6.1 的类型色例外。
+执行者 = `scripts/gates/check-theme-colors.cjs`（字面色值硬闸）与 `scripts/gates/check-design-slop.cjs`（调色板裸类棘轮）。
 
 ```tsx
 // ❌ 语义色写死：改品牌色时这行不会跟着变

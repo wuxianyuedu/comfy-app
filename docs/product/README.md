@@ -82,6 +82,7 @@
 - 文档里的路径 / 命令以仓库现状为准；发现漂移按 §4 第三条处理。
 - 本目录**不写实现细节**（代码示例、分层规则、门禁口径归规范），只写
   「做什么、怎么算做完」。
+- **带数字的需求 / 验收条款**：同批写判据或标「仅评审」并登记 `scripts/gates/.review-only-clauses.json`（与规范 19 章 §19.2 第 5 条同一条口径，清单条数只减不增，由 `pnpm doc:check` 判）。
 - 本目录的登记与校验范围见 `scripts/docs/doc-facts.cjs`（`SCOPED_DOCS` /
   `SCOPED_DOC_DIRS`）与 `docs/README.md` §1 文档体系总览。
 - **两个计数（功能域数 / 编号化需求条数）在 `docs/README.md` 与本文件里各写一次**：
