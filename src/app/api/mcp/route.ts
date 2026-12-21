@@ -7,7 +7,7 @@ import { logger } from "~/server/lib/logger";
 import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
 import { rejectOverRateLimit } from "~/server/lib/rest-rate-limit";
 import { buildWorkshopMcpServer } from "~/server/mcp/workshop-mcp";
-import { createAppMediaExecutor } from "~/server/mcp/app-media-executor";
+import { createAppMediaExecutor } from "~/server/workshop/app-media-executor";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

@@ -24,6 +24,7 @@ import { createFilmFromProject, startFilm } from "~/server/film/orchestrator";
 import * as workshopRepo from "~/server/workshop/repository";
 import * as orchestrator from "~/server/workshop/orchestrator";
 
+import type { Character, Shot } from "~/lib/workshop/types";
 import type {
   ComposeInput,
   ComposeResult,
@@ -33,7 +34,7 @@ import type {
   RenderShotVideoInput,
   RenderShotVideoResult,
   WorkshopMediaExecutor,
-} from "./media-executor";
+} from "~/server/mcp/media-executor";
 
 function pickPrompt(shot: { description: string; negativePrompt?: string; prompt?: string }): {
   negative?: string;
@@ -71,28 +72,8 @@ async function resolveImageWorkflowId(explicit?: string): Promise<string> {
 function resolveImagePrompt(
   input: RenderShotImageInput,
   state: NonNullable<Awaited<ReturnType<typeof workshopRepo.getSession>>>,
-  shot:
-    | {
-        characterIds?: Array<string>;
-        description: string;
-        negativePrompt?: string;
-        params?: unknown;
-        prompt?: string;
-        referenceImages?: Array<string>;
-        referenceRoles?: Array<string>;
-      }
-    | undefined,
-  character:
-    | {
-        age?: string;
-        appearance?: string;
-        description?: string;
-        gender?: string;
-        name: string;
-        personality?: string;
-        role?: string;
-      }
-    | undefined,
+  shot: Shot | undefined,
+  character: Character | undefined,
 ): { negative?: string; prompt: string; referenceImages: Array<string> } {
   if (shot) {
     const p = pickPrompt(shot);
