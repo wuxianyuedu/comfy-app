@@ -178,11 +178,16 @@ describe("authedProcedure 的写过程统一限流", () => {
     });
   });
 
-  it("query 不吃写预算：同一用户连打 130 次读仍放行", async () => {
+  it("query 不吃写预算：写那一档灌满后读过程仍放行", async () => {
     const caller = createCaller(makeCtx({ user: { id: "wm-r", email: "wr@test.dev", name: "R" } }));
+    // 灌满「写」那一档的桶（130 > 120）；读过程不吃这个键。
     for (let i = 0; i < 130; i++) {
-      await expect(caller.readThing()).resolves.toMatchObject({ ok: true });
+      checkRateLimit("mutation:wm-r", 120, 10_000);
     }
+    await expect(caller.readThing()).resolves.toMatchObject({ ok: true });
+    await expect(caller.writeThing()).rejects.toMatchObject({
+      code: "TOO_MANY_REQUESTS",
+    });
   });
 
   it("写预算按用户独立计数，且不影响敏感那一档（两档各自成键）", async () => {

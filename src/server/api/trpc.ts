@@ -184,6 +184,13 @@ const timingMiddleware = t.middleware(async ({ next, path, type }) => {
 export const publicProcedure = t.procedure.use(timingMiddleware);
 
 /**
+ * 写过程的全局限流预算（判据与理由见下面 `authedProcedure` 的 mutation 分支）：
+ * 10 秒窗口 120 次。敏感操作另有更严的一档（`rateLimitedProcedure`）。
+ */
+const MUTATION_RATE_LIMIT_MAX = 120;
+const MUTATION_RATE_LIMIT_WINDOW_MS = 10_000;
+
+/**
  * 需用户身份的 procedure，保证 ctx.user 非 null。无登录流程时 `requireServerUser`
  * 始终回落演示用户（ISSUE #3827），因此这里不会因缺少会话而拒绝请求。
  *
@@ -210,12 +217,13 @@ export const authedProcedure = t.procedure
     if (type !== "mutation") {
       return next({ ctx });
     }
-    const user = ctx.user;
-    if (user === null || user === undefined) {
-      return next({ ctx });
-    }
+    /* 上一道中间件已把 ctx.user 收成非空（类型上也是），userId 是限流的唯一键。 */
     if (
-      !checkRateLimit(`mutation:${user.id}`, MUTATION_RATE_LIMIT_MAX, MUTATION_RATE_LIMIT_WINDOW_MS)
+      !checkRateLimit(
+        `mutation:${ctx.user.id}`,
+        MUTATION_RATE_LIMIT_MAX,
+        MUTATION_RATE_LIMIT_WINDOW_MS,
+      )
     ) {
       throw new TRPCError({
         code: "TOO_MANY_REQUESTS",
@@ -224,13 +232,6 @@ export const authedProcedure = t.procedure
     }
     return next({ ctx });
   });
-
-/**
- * 写过程的全局限流预算（判据与理由见 `authedProcedure`）：10 秒窗口 120 次。
- * 敏感操作另有更严的一档（`rateLimitedProcedure`，走 `checkRateLimit` 默认预算）。
- */
-const MUTATION_RATE_LIMIT_MAX = 120;
-const MUTATION_RATE_LIMIT_WINDOW_MS = 10_000;
 
 /**
  * 带限流的「需登录」procedure：对敏感操作（提权、删除、导出等）按 userId 做滑动窗口限流，防脚本暴力调用；
