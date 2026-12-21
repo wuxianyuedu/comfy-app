@@ -20,11 +20,8 @@ vi.mock("~/lib/llm/server", () => ({
 vi.mock("~/lib/llm/prompts", () => ({
   buildScriptMarkdownMessages: () => [{ role: "user", content: "x" }],
 }));
-const synthesizeFirstFrame = vi.hoisted(() =>
-  vi.fn((_opts: unknown) =>
-    Promise.resolve({ imageUrl: "/api/generated/shot.png", taskId: "task-mock-1" }),
-  ),
-);
+// oxfmt-ignore
+const synthesizeFirstFrame = vi.hoisted(() => vi.fn((_opts: unknown) => Promise.resolve({ imageUrl: "/api/generated/shot.png", taskId: "task-mock-1" })));
 vi.mock("~/lib/comfyui/firstframe", () => ({ synthesizeFirstFrame }));
 /* 草图预览（ISSUE #5216）是额外一条生图调用：默认返回「没出成」，保持既有「每镜一次正式生图」
  * 的断言口径；草图本身的产出与回写另由 storyboard-quality 的用例判。 */
