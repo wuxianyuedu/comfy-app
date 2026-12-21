@@ -4619,6 +4619,33 @@ describe("pollUntilTerminal：读数连着若干次一模一样就断流，不�
 
   const base = { slug: "org/repo", newSha: SHA };
 
+  it("轮询取数带 --sha 定向枚举（每一眼都是），掉出全量第一页的 build 照样钉住（2026-12-21 单子）", async () => {
+    /* 现场：CI 已绿等合并的 PR build 是几分钟前的跑，全量列表第一页（page-size 30）
+     * 滑过它 ⇒ 旧取数 `pickBuildForSha` 恒 null ⇒ 连续 10 眼「还没解析到」落
+     * CI_PENDING，merge / close-issue 两格一条都执行不到；同一 PR `--status` 却读
+     * 得到绿。定向枚举后窗口不存在——平台侧按 sha 过滤，没起跑就是真空列表。 */
+    const f = io({ statuses: ["success"], progress: ["1-1"] });
+    const out = await pollUntilTerminal({
+      run: f.run,
+      log: (s) => {
+        f.log.push(s);
+      },
+      ...base,
+      now: f.now,
+      sleep: f.sleep,
+    });
+    /* 钉住成功：按 sn 读状态，绿到终态（绿收口的 stop 是 null —— 「自然走完」）。 */
+    expect(out.buildSn).toBe("b1");
+    expect(out.buildState).toBe("green");
+    expect(out.stop).toBeNull();
+    /* 每一次列表取数都带 --sha 且值就是本跑的 40 位 sha（定向，不是全量翻页）。 */
+    const listCalls = f.calls.filter((c) => c.includes("get-build-logs"));
+    expect(listCalls.length).toBeGreaterThan(0);
+    for (const c of listCalls) {
+      expect(c).toContain(`--sha ${SHA}`);
+    }
+  });
+
   it("同一读数连续 10 次 ⇒ 断流、记「没有终态结论」（退 4 CI_PENDING，不是红）", async () => {
     const f = io({ statuses: ["pending"], progress: ["0-1"] });
     const out = await pollUntilTerminal({
