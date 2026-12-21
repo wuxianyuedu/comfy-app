@@ -228,6 +228,14 @@ export const RUNTIME_SCRIPTS = [
   // 缺一份即整条编排在运行时 ENOENT
   "dev-launcher-session.mjs",
   "app-port.mjs",
+  // 随包分发的 AI 指挥 CLI：`pnpm agent:film` 的本体，零依赖纯 Node 脚本，
+  // 只需 `node <载荷>/scripts/platform/agent-film.mjs --help` 即可运行 —— 分发版没有
+  // pnpm / 检出，用户和外部 AI 靠它指挥已启动的应用（走它 import 的 app-port.mjs
+  // 解析同一个应用端口，因此 app-port.mjs 必须同批在列，它已经在上面）。它不在
+  // dev-launcher 的 import 闭包里，是「用户显式运行」的入口，与宿主 / 编排器身份不同。
+  // 与 check-standalone-contents.cjs 的 ALLOWED_SCRIPTS 同源（tests/dist-artifact-hygiene
+  // .test.ts 核对集合相等），缺一份即红；不登记的后果是剪枝把它删掉，桌包里没有 AI 入口。
+  "platform/agent-film.mjs",
   // 协作活动流的来源标签（ISSUE #5251）：dev-launcher.mjs 顶层静态 import 它，
   // 从既有 handle 取值链算出 COMFYAPP_ACTIVITY_SOURCE 注入应用服务。缺这份就是
   // 编排器加载期 ERR_MODULE_NOT_FOUND（桌包「双击没反应」）。它自己 import 的

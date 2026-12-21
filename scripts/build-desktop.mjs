@@ -438,6 +438,11 @@ for (const payloadFile of [
   // 被 §装配 白名单误剪掉的表现是「壳起不了 server」（ISSUE #1216）。
   "scripts/standalone-runtime.mjs",
   "scripts/launcher-core/standalone-runtime-env.mjs",
+  // 随包分发的 AI 指挥 CLI：桌包没有 pnpm / 检出，用户与外部 AI 靠
+  // `node <载荷>/scripts/platform/agent-film.mjs --help` 指挥运行中的应用。
+  // 它走 RUNTIME_SCRIPTS 自动同步进 static/scripts，这里断言「真的在了」——
+  // 清单漏登记会被剪枝删掉，而表现是「分发版没有任何 AI 指挥入口」。
+  "scripts/platform/agent-film.mjs",
   // 代码成片的 Blender 载荷（P4-C）：缺这两件 = 运行时「找不到渲染载荷」。
   "scripts/renderer/blender/driver.py",
   "scripts/renderer/blender/engine/__init__.py",
