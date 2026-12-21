@@ -477,6 +477,98 @@ describe("⑧ 送达/判决并列读数（ISSUE #3452）", () => {
   });
 });
 
+describe("⑧b 按需档评论：不承重话术（ISSUE 7220）", () => {
+  it("onDemand：判绿也不念「允许合并」，明示结论不写 status、不拦合", () => {
+    const r = renderVerdictReadout("success,skipped,success", [], { onDemand: true });
+    expect(r).toContain("conclusion=success → GA_VERDICT=success");
+    expect(r).toContain("**不承重**");
+    expect(r).toContain("非合并预览");
+    expect(r).toContain("不写 commit-status");
+    expect(r).toContain("不拦合");
+    /* 冒充承重的那两句在按需档必须整段缺席。 */
+    expect(r).not.toContain("允许合并");
+    expect(r).not.toContain("拦截合并");
+    expect(r).not.toContain("**判决**");
+    expect(r).not.toContain("**送达**");
+  });
+  it("onDemand 判红：同样不承重，只念读数与失败 job", () => {
+    const r = renderVerdictReadout("success,failure", ["heavy-gates"], { onDemand: true });
+    expect(r).toContain("**本轮读数**");
+    expect(r).toContain("GA_VERDICT=failure");
+    expect(r).toContain("红在哪些 job**：heavy-gates");
+    expect(r).not.toContain("已生效拦截合并");
+  });
+  it("main 端到端：GA_LOG_ON_DEMAND=1 时评论换成不承重话术", async () => {
+    const { calls, fetchImpl } = cnbFetch();
+    const gaFetchImpl: typeof fetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url.includes("/actions/runs/4242/jobs")) {
+        return new Response(
+          JSON.stringify({ jobs: [{ conclusion: "failure", id: 2, name: "heavy-gates" }] }),
+          {
+            headers: { "content-type": "application/json" },
+            status: 200,
+          },
+        );
+      }
+      if (url.includes("/actions/jobs/")) {
+        return new Response("##[error]boom", { status: 200 });
+      }
+      return fetchImpl(input, init);
+    };
+    const { log } = lines();
+    const code = await main({
+      argv: [],
+      env: {
+        ...BASE_ENV,
+        GA_JOB_RESULTS: "success,failure,skipped",
+        GA_LOG_ON_DEMAND: "1",
+      },
+      fetchImpl: gaFetchImpl,
+      gzipSync,
+      log,
+    });
+    expect(code).toBe(CODE.OK);
+    const comment = calls.find((c) => c.method === "POST" && c.url.includes("/comments"));
+    expect(comment?.body).toContain("**不承重**");
+    expect(comment?.body).not.toContain("允许合并");
+    expect(comment?.body).not.toContain("已生效拦截合并");
+    expect(comment?.body).toContain(RELAY_MARKER);
+  });
+  it("自动档（GA_LOG_ON_DEMAND 缺席）逐字保持承重话术", async () => {
+    const { calls, fetchImpl } = cnbFetch();
+    const gaFetchImpl: typeof fetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url.includes("/actions/runs/4242/jobs")) {
+        return new Response(
+          JSON.stringify({ jobs: [{ conclusion: "failure", id: 2, name: "heavy-gates" }] }),
+          {
+            headers: { "content-type": "application/json" },
+            status: 200,
+          },
+        );
+      }
+      if (url.includes("/actions/jobs/")) {
+        return new Response("##[error]boom", { status: 200 });
+      }
+      return fetchImpl(input, init);
+    };
+    const { log } = lines();
+    const code = await main({
+      argv: [],
+      env: { ...BASE_ENV, GA_JOB_RESULTS: "success,failure,skipped" },
+      fetchImpl: gaFetchImpl,
+      gzipSync,
+      log,
+    });
+    expect(code).toBe(CODE.OK);
+    const comment = calls.find((c) => c.method === "POST" && c.url.includes("/comments"));
+    expect(comment?.body).toContain("**判决**");
+    expect(comment?.body).toContain("已生效拦截合并");
+    expect(comment?.body).not.toContain("**不承重**");
+  });
+});
+
 /** 描述镜像那块的固定身份读数（与评论同源）。 */
 const MIRROR_META = {
   assetPath: "u/key/f.b64",

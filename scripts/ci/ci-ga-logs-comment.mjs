@@ -77,17 +77,31 @@ export function relayMarkerLine(c) {
  * `GA 回调结论回读` 只回读总结论、认不出是哪个 job 红，读者只能回 GA 日志大海捞针 ——
  * 这里用 relay 已拉到的失败 job 名补一个指针，只进评论正文、不进 marker、不参与判定。
  *
+ * 按需档（`opts.onDemand`，ISSUE 7220）整段换话术：它判的是点名提交自身的树
+ * （非合并预览），且结论不写 commit-status —— 此时念「允许合并 / 拦截合并」就是把
+ * 分支头树的结论冒充承重判决（PR 7205 现场：同一张 PR 自动档红、按需档绿交替）。
+ *
  * @param {string} jobResults `GA_JOB_RESULTS`（逗号分隔的 `needs.*.result`）
  * @param {string[]} [names] 本次搬运动机里的失败 job 名（`collectFailedJobLogs` 现成带回）
+ * @param {{onDemand?: boolean}} [opts] 按需档旗标（`GA_LOG_ON_DEMAND`，workflow_dispatch 为真）
  * @returns {string} 一段人读摘要（纯函数，缺席时如实念「前提缺席」，不猜）
  */
-export function renderVerdictReadout(jobResults, names) {
+export function renderVerdictReadout(jobResults, names, opts = {}) {
   const conclusion = conclusionFromJobResults(jobResults);
   const jobLine = names && names.length > 0 ? `**红在哪些 job**：${names.join("、")}。` : "";
   if (conclusion === "") {
     return `判决读数：GA_JOB_RESULTS 缺席 ⇒ 本次结论读不出（不影响日志搬运与送达判定）。${jobLine}`;
   }
   const verdict = verdictFromConclusion(conclusion);
+  if (opts.onDemand === true) {
+    return [
+      `**本轮读数**：GA 本次 conclusion=${conclusion} → GA_VERDICT=${verdict}。`,
+      "**不承重**：按需档判的是点名提交自身的树（非合并预览），结论不写 commit-status、" +
+        "不拦合 —— 本跑只搬日志，别把这里的绿红读成「这张 PR 能不能合」；" +
+        "承重结论以自动档（`cnb-pr-sync` 镜像跑）写回的那条 status 为准。",
+      ...(jobLine ? [jobLine] : []),
+    ].join("\n");
+  }
   const color =
     verdict === "success"
       ? "这条 status 是绿的 = GA 判绿、允许合并"
