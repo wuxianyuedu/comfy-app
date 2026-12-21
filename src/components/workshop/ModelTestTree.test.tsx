@@ -215,17 +215,15 @@ describe("ModelTestTree", () => {
       generatingModels: new Set(["agnes"]),
       selectedValue: "agnes",
     });
-    /* 按用途布局里来源收成可点叶（#5896），叶的可访问名是来源名「远端」，
-     * 身份锚仍用稳定的 data-model-value。 */
+    /* 单来源模型行自己就是可点叶（本轮收敛），身份锚用稳定的 data-model-value。 */
     const agnesLeaf = document.querySelector('[data-model-value="agnes"]');
     expect(agnesLeaf?.getAttribute("aria-checked")).toBe("true");
     const otherLeaf = document.querySelector('[data-model-value="wf::1"]');
     expect(otherLeaf?.getAttribute("aria-checked")).toBe("false");
 
-    /* 用途 / 模式 / 模型三层各有一枚「生成中」圆点徽标（数量 1，同一取值按组去重）；
-     * 可见只剩圆点 + 数字，「生成中」三字收进 aria-label（本轮）。单来源收成叶子
-     * （#5896），不再多一枚分组徽标。 */
-    expect(screen.getAllByLabelText("1 个生成中")).toHaveLength(3);
+    /* 用途 / 模式两层各一枚「生成中」圆点徽标（数量 1，同一取值按组去重）；
+       单来源模型行已收成可点叶（本轮），不再多一枚组徽标，叶子自身只挂圆点。 */
+    expect(screen.getAllByLabelText("1 个生成中")).toHaveLength(2);
   });
 
   it("计数口径：用途/模式组按模型名去重，模型名级不显示计数（#5712 / 本轮）", () => {

@@ -20,6 +20,9 @@ const CHARACTER_DESIGNER_FAMILY = [
   "CharacterDesignerParts.tsx",
 ];
 
+/** 分镜工作台一族（拆 max-lines 后级联落在工具栏件里，同一族口径读整族）。 */
+const SHOT_STUDIO_FAMILY = ["ShotStudio.tsx", "ShotStudioToolbar.tsx", "ShotStudioParts.tsx"];
+
 describe("模型选择统一级联的接线（#4834）", () => {
   const aside = readSource("WorkshopAside.tsx");
 
@@ -36,12 +39,13 @@ describe("模型选择统一级联的接线（#4834）", () => {
       "CharacterDesigner.tsx",
       "ScriptGenerator.tsx",
       "ExtractToolbar.tsx",
-      "ShotStudio.tsx",
       "VideoStudio.tsx",
       "CharacterPortraitStudio.tsx",
     ]) {
       expect(readSource(file)).toContain("ModelCascadeSelect");
     }
+    /* 分镜工作台拆件后级联落在工具栏件里：判据读**这一族**（与角色卡同款口径）。 */
+    expect(SHOT_STUDIO_FAMILY.map(readSource).join("\n")).toContain("ModelCascadeSelect");
   });
 
   it("角色卡两块各有小节标题（角色描述 / 定妆照）", () => {
