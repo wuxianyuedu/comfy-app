@@ -18,7 +18,12 @@ import type { Shot } from "~/lib/workshop/types";
 import { getTestDb, seedProject, seedUser } from "../../../tests/helpers/test-db";
 import { production, project, workshopSession } from "../db/schema";
 import { workshopDb } from "./db";
-import { ensureProductionProject, resolveOwnerUserId } from "./production-bridge";
+import {
+  ensureProductionProject,
+  readProductionRunRow,
+  resolveOwnerUserId,
+  writeProductionRun,
+} from "./production-bridge";
 import * as repo from "./repository";
 
 const tdb = getTestDb();
@@ -332,5 +337,33 @@ describe("updateState 带变更基线（#4730）", () => {
 
     const prod = await workshopDb.select().from(production).where(eq(production.id, prodId));
     expect(prod[0]?.scriptMarkdown).not.toBe("# 迟到的旧快照");
+  });
+});
+
+describe("run 状态桥：MCP 纯 Node 通道只读/只写 run 列", () => {
+  beforeEach(() => {
+    seedUser(tdb, { id: "user-a", email: "a@test.dev" });
+  });
+
+  it("写 run 后按 projectId 读回，内容列不被覆盖", async () => {
+    const id = await ensureProductionProject(null, "user-a", "run 测试");
+    await workshopDb
+      .update(production)
+      .set({ scriptMarkdown: "# 界面剧本", run: { status: "idle" } })
+      .where(eq(production.id, id));
+
+    const run = { status: "running", stage: "script", log: [] };
+    expect(await writeProductionRun(id, run)).toBe(true);
+
+    const row = await readProductionRunRow(id);
+    expect(row?.run).toEqual(run);
+    expect(row?.scriptMarkdown).toBe("# 界面剧本");
+    const full = await workshopDb.select().from(production).where(eq(production.id, id));
+    expect(full[0]?.scriptMarkdown).toBe("# 界面剧本");
+  });
+
+  it("行不存在时读回 null、写入返回 false", async () => {
+    expect(await readProductionRunRow("proj_missing")).toBeNull();
+    expect(await writeProductionRun("proj_missing", { status: "idle" })).toBe(false);
   });
 });
