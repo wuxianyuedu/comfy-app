@@ -3313,7 +3313,7 @@
 
 > 「合同即代码」的确定性成片层（工作台「代码成片」入口）：与工坊 FR-WP 的提示词
 > 驱动生成并列，同一份合同经静态 QA → 编译渲染计划 → 逐镜渲染 → 成片合成。
-> 优先级与取舍见 [使用与排期](guides/codefilm-usage.md)；成品验收清单见
+> 优先级与取舍见 [使用与排期](../guides/codefilm-usage.md)；成品验收清单见
 > [质量评审清单](../guides/codefilm-quality-review.md)；API 层的能力不默认等于
 > 工作台已可操作，状态逐条如实写在下面（词表见 catalog §1）。
 
@@ -3412,7 +3412,7 @@
 - 行为与验收：① 单价按 1080p 实测标定（干净档约 0.5 秒/帧），按线稿档位分档；
   ② 短样片会被固定启动成本摊成高单价，估算法明确以 ≥100 帧样片重测为准；
   ③ 估算是工作台读数，不是闸门，不影响是否允许渲染；④ 独立使用与排期文档见
-  [guides/codefilm-usage.md](guides/codefilm-usage.md)，其中的数值与实现同源。
+  [guides/codefilm-usage.md](../guides/codefilm-usage.md)，其中的数值与实现同源。
 - 落点：`src/lib/codefilm/render-budget.ts`、`docs/guides/codefilm-usage.md`。
 
 #### FR-CF-08 季合同拆集与逐集入队
