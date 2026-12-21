@@ -51,6 +51,12 @@ const {
 /* 「规范里的数字条款要么点名在盘执行者、要么标仅评审并进清单」那一颗（规范 19 章 §19.2 第 5 条）。
  * 与上面那一半同样只往 `problems` 里 push，接入点仍在 `main()`。 */
 const { checkClauseExecutors } = require("./doc-clause-executors.cjs");
+/* 「产物路径布局」与「相对链接存在性」两条（各一章 §3.9 / §3.10）：
+ * 与上面那一半判的不是一件事，合住一份文件会越过 §12.6 R5 的 900 行硬闸。 */
+const {
+  checkArtifactLayoutFacts,
+  checkRelativeDocLinks,
+} = require("./check-doc-layout-and-links.cjs");
 const {
   AGENTS_MD_PATH,
   checkCounts,
@@ -372,6 +378,8 @@ function main() {
   checkGateStepCounts(problems);
   checkGateChecklistMatchesHook(problems);
   checkClauseExecutors(problems);
+  checkArtifactLayoutFacts(problems);
+  checkRelativeDocLinks(problems);
   checkPaths();
   checkAgentsMdDrift();
   for (const doc of SCOPED_DOCS) {

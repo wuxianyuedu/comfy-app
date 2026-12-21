@@ -1376,3 +1376,155 @@ describe("doc:render 的 scoped 档（--only，ISSUE #2527）", () => {
     expect(readFileSync(genAbs("TESTING.md"), "utf8")).toBe(othersBefore);
   });
 });
+
+/* ── 产物目录布局：字面量对登记值（`docs/reference-facts.md` §1.9 / §3.10）────────
+ * 这一类漂移的现场：`generated/projects/<projectId>/<taskId>` 这种旧写法在
+ * `docs/product/**` 留了很久，而 reader 是照着文档去找文件的。判据的形状是
+ * **字面量对一份登记值**（布局首段 + 固定子层，权威源是代码），不是启发式。 */
+describe("产物路径布局的字面量核对（artifact.layout）", () => {
+  /** 往一份 SCOPED_DOCS 文档末尾追加一行探针，跑判据、还原。 */
+  function withDocProbe(doc: string, appended: string): { code: number; output: string } {
+    const target = join(REPO_ROOT, doc);
+    const original = readFileSync(target, "utf8");
+    writeText(target, `${original}\n${appended}\n`);
+    try {
+      return runCheck();
+    } finally {
+      restoreText(target, original);
+    }
+  }
+
+  it("已接入 main 流程（定义了却没人调用 = 没有执行者）", () => {
+    const script = checkSource();
+    expect(script).toContain("checkArtifactLayoutFacts(problems)");
+    expect(isCalledInMain(script, "checkArtifactLayoutFacts(problems)")).toBe(true);
+  });
+
+  it("FACTS 里登记了 artifact.layout，且 extract 读得出布局首段与固定子层", async () => {
+    const facts = await loadFacts();
+    const fact = facts.find((f) => f.key === "artifact.layout");
+    expect(fact?.kind).toBe("layout");
+    /* 外来值先落 `unknown`、过守卫再使用（不用类型断言 ——
+     * `typescript/no-unsafe-type-assertion` 会拦「比原类型更窄」的断言）。 */
+    const raw: unknown = fact?.extract();
+    expect(isRecord(raw)).toBe(true);
+    const layout = isRecord(raw) ? raw : {};
+    expect(layout.root).toBe("generated");
+    // 子层从他处现扫：至少含资产 / 角色 / 成片 / 素材（判据落空 = 恒绿）
+    const sublayers = Array.isArray(layout.sublayers) ? layout.sublayers : [];
+    for (const name of ["assets", "character-library", "films", "materials"]) {
+      expect(sublayers, `固定子层里缺 ${name}`).toContain(name);
+    }
+    const legacy = Array.isArray(layout.legacySubdirs) ? layout.legacySubdirs : [];
+    expect(legacy).toContain("projects");
+  });
+
+  it("旧布局写进文档 → doc:check 红，点名旧布局与当前布局", () => {
+    const { code, output } = withDocProbe(
+      "docs/product/overview.md",
+      "临时探针：产物落在 `generated/projects/<projectId>/<taskId>`。",
+    );
+    expect(code, "旧布局必须让 doc:check 红").not.toBe(0);
+    expect(output).toContain("docs/product/overview.md:L");
+    expect(output).toContain("旧布局");
+    expect(output).toContain("task.projectId");
+  });
+
+  it("首段不是登记值的产物路径同样红（不是只认 projects 这一个旧值）", () => {
+    const { code, output } = withDocProbe(
+      "docs/product/overview.md",
+      "临时探针：产物落在 `generated/nosuchlayer/<id>/`。",
+    );
+    expect(code).not.toBe(0);
+    expect(output).toContain("nosuchlayer");
+    expect(output).toContain("不是布局登记值");
+  });
+
+  it("合法形态零误报：布局首段占位、固定子层、通配 / 省略 / 路由段都不判", () => {
+    const { code, output } = withDocProbe(
+      "docs/product/overview.md",
+      [
+        "临时探针：",
+        "`generated/<媒体类型>/<模型名>/<模式码>/<taskId>/`、",
+        "`generated/assets/<assetId>/`、`generated/films/<id>.mp4`、",
+        "`generated/**`、`generated/*.json`、`generated/...`、`generated/[...path]`。",
+      ].join(""),
+    );
+    expect(code, output).toBe(0);
+    expect(output).toContain("[doc:check] ✓");
+  });
+
+  it("当前仓库基线为绿，且绿不是靠「面内没有这类字面量」换来的", () => {
+    const { code, output } = runCheck();
+    expect(code, output).toBe(0);
+    // 反向保护：扫描面上确实有 `generated/…` 字面量（有东西可判），否则这条绿是空转
+    const hits = docText("docs/product/feature-specs.md").match(/generated\/[^\s`]+/g) ?? [];
+    expect(hits.length).toBeGreaterThan(3);
+  });
+});
+
+/* ── 相对 markdown 链接的存在性（`docs/reference-facts.md` §3.9）─────────────────
+ * 现场：`docs/product/*.md` 里 3 处写 `guides/codefilm-usage.md` —— 从
+ * `docs/product/` 出发解析成 `docs/product/guides/…`，是死链；正确写法 `../guides/…`。
+ * 此前只有 AGENTS.md 有路径存在性判据，SCOPED_DOCS 一份都没有。 */
+describe("相对 markdown 链接的存在性（checkRelativeDocLinks）", () => {
+  function withDocProbe(doc: string, appended: string): { code: number; output: string } {
+    const target = join(REPO_ROOT, doc);
+    const original = readFileSync(target, "utf8");
+    writeText(target, `${original}\n${appended}\n`);
+    try {
+      return runCheck();
+    } finally {
+      restoreText(target, original);
+    }
+  }
+
+  it("已接入 main 流程（定义了却没人调用 = 没有执行者）", () => {
+    const script = checkSource();
+    expect(script).toContain("checkRelativeDocLinks(problems)");
+    expect(isCalledInMain(script, "checkRelativeDocLinks(problems)")).toBe(true);
+  });
+
+  it("从 docs/product/ 出发写 guides/… 的断链 → 红，并点出应写 ../", () => {
+    const { code, output } = withDocProbe(
+      "docs/product/feature-catalog.md",
+      "临时探针：[使用与排期](guides/codefilm-usage.md)。",
+    );
+    expect(code, "断链必须让 doc:check 红").not.toBe(0);
+    expect(output).toContain("docs/product/feature-catalog.md:L");
+    expect(output).toContain("guides/codefilm-usage.md");
+    expect(output).toContain("../");
+  });
+
+  it("同一链接写成 ../guides/…（解析得到的那一形）→ 放行", () => {
+    const { code, output } = withDocProbe(
+      "docs/product/feature-catalog.md",
+      "临时探针：[使用与排期](../guides/codefilm-usage.md)。",
+    );
+    expect(code, output).toBe(0);
+    expect(output).toContain("[doc:check] ✓");
+  });
+
+  it("不是链接的形态都不判：外部 URL / 锚点 / 行内代码 / 代码围栏 / 占位符", () => {
+    const { code, output } = withDocProbe(
+      "docs/product/feature-catalog.md",
+      [
+        "临时探针：[外链](https://example.com/x) [锚点](#section) ",
+        "`[代码](guides/__nope__.md)`\n",
+        "```md\n[围栏里](guides/__nope__.md)\n```\n",
+        "[占位](<path>) [占位2]({{x}})",
+      ].join("\n"),
+    );
+    expect(code, output).toBe(0);
+    expect(output).toContain("[doc:check] ✓");
+  });
+
+  it("当前仓库基线为绿，且面内确有相对链接（绿不是空转）", () => {
+    const { code, output } = runCheck();
+    expect(code, output).toBe(0);
+    const rel = [
+      ...docText("docs/product/feature-specs.md").matchAll(/\]\((?<t>\.\.\/[^)\s]+)\)/g),
+    ];
+    expect(rel.length).toBeGreaterThan(3);
+  });
+});

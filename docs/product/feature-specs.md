@@ -319,7 +319,7 @@
   项目 id 客户端生成、服务端 upsert 不重发 id。
 - 删除级联（#4737）：删项目 = 删掉它在库与盘上的全部痕迹——production
   （工坊内容面）、工坊会话、成片（含镜头与 `films/<id>.mp4`）、任务（含产物图
-  与日志）及 `generated/projects/<projectId>/` 目录一并清理，不留孤儿行；
+  与日志）及任务产物目录（`generated/<媒体类型>/<模型名>/<模式码>/<taskId>/`）一并清理，不留孤儿行；
   他人 / 不存在的项目一行不动、仍回 ok。删除确认弹窗明示该范围。
 - 落点：`src/lib/project-canvas/canvas-store.ts`、
   `src/components/studio/CreateProjectDialog.tsx`、
@@ -2873,7 +2873,7 @@
 
 #### FR-AG-05 机器面可观测与干预
 
-- 状态：灰度
+- 状态：已上线（控制面三入口对齐：界面 / CLI / MCP 同一组动词、同一份 run）
 - 需求：AI 在跑什么、跑到哪、为什么停，人和外部 Agent 都**看得见、插得手**。
 - 行为与验收：① `run` 控制面已提供 `status` / `start` / `pause` / `resume` /
   `approve` / `cancel` / `reviewShot` / `regenerateShot`（`src/server/api/routers/run.ts`）；
@@ -2882,11 +2882,21 @@
   界面可见「AI 正在做什么」；MCP 分阶段工具执行时上报 `liveActivity`（不改 run.status），
   同样在控制条/全局指示器可见；
   ③ MCP 侧提供 `workshop_get_run_status`（按会话绑定项目返回 run+action，含
-  currentStep/source/log），可查运行中/停在哪一步/待审批/当前动作；起停/审批
-  控制面仍走 tRPC `run.*`；
-  ④ 干预只影响被干预的那一镜（不牵连已完成项）。
-- 落点：`src/server/api/routers/run.ts`、`src/server/agent/run-engine.ts`、
-  `src/server/mcp/workshop-mcp.ts`、`src/components/agent-run/*`
+  currentStep/source/log），可查运行中/停在哪一步/待审批/当前动作；控制面同批
+  暴露 `workshop_run_pause / resume / approve / cancel` 四动词（转移裁决与
+  tRPC 同一出处 `runControlDecision`，写回同一份 `production.run` 列；approve /
+  resume 转入 running 后应用内宿主拉起引擎，stdio 宿主返回
+  `engineKick=unavailable`，改走 CLI / 界面推进）；
+  ④ CLI（`pnpm agent:film`）同批具备四个控制动词，与 `--idea` / `--status` 互斥；
+  `--auto-approve` 在审批停点自动批准并继续观察（默认停点即退）；退码按终态可区分：
+  `0`=done、`1`=failed、`2`=用法错误、`3`=超时、`10`=awaiting_approval、
+  `11`=paused、`12`=cancelled；`--json` 输出始终带 `outcome` 字段；非 JSON 模式
+  在停点直接打印「下一步该跑的命令」；
+  ⑤ 干预只影响被干预的那一镜（不牵连已完成项）。
+- 落点：`src/server/api/routers/run.ts`、`src/lib/production/run-control.ts`、
+  `src/server/agent/run-engine.ts`、`src/server/mcp/workshop-mcp.ts`、
+  `src/server/mcp/workshop-run-control-tool.ts`、`scripts/platform/agent-film.mjs`、
+  `src/components/agent-run/*`
 
 #### FR-AG-06 自主成片执行前预估 + 花费上限判定
 
@@ -3408,7 +3418,7 @@
 
 > 「合同即代码」的确定性成片层（工作台「代码成片」入口）：与工坊 FR-WP 的提示词
 > 驱动生成并列，同一份合同经静态 QA → 编译渲染计划 → 逐镜渲染 → 成片合成。
-> 优先级与取舍见 [使用与排期](guides/codefilm-usage.md)；成品验收清单见
+> 优先级与取舍见 [使用与排期](../guides/codefilm-usage.md)；成品验收清单见
 > [质量评审清单](../guides/codefilm-quality-review.md)；API 层的能力不默认等于
 > 工作台已可操作，状态逐条如实写在下面（词表见 catalog §1）。
 
@@ -3507,7 +3517,7 @@
 - 行为与验收：① 单价按 1080p 实测标定（干净档约 0.5 秒/帧），按线稿档位分档；
   ② 短样片会被固定启动成本摊成高单价，估算法明确以 ≥100 帧样片重测为准；
   ③ 估算是工作台读数，不是闸门，不影响是否允许渲染；④ 独立使用与排期文档见
-  [guides/codefilm-usage.md](guides/codefilm-usage.md)，其中的数值与实现同源。
+  [guides/codefilm-usage.md](../guides/codefilm-usage.md)，其中的数值与实现同源。
 - 落点：`src/lib/codefilm/render-budget.ts`、`docs/guides/codefilm-usage.md`。
 
 #### FR-CF-08 季合同拆集与逐集入队

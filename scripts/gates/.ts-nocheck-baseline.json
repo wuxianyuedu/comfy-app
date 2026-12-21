@@ -85,6 +85,11 @@
       "reason": "文档事实提取共享件：`await import()` 的宿主模块形状逐条是 JSON 成品，类型面在各自宿主里"
     },
     {
+      "path": "scripts/docs/doc-facts-layout.cjs",
+      "kind": "纯 Node 宿主",
+      "reason": "产物布局事实的提取件（doc-facts.cjs 静态 require，读 output-layout.ts / output-paths.ts 的字面量）；与 doc-facts.cjs 同族，拆出来只为守 max-lines 400 行"
+    },
+    {
       "path": "scripts/docs/render-doc-placeholders.cjs",
       "kind": "纯 Node 宿主",
       "reason": "`pnpm doc:render` 的执行者：读同一份 FACT 表（见 doc-facts.cjs 口径）"
@@ -218,6 +223,11 @@
       "path": "scripts/gates/check-doc-gate-refs.cjs",
       "kind": "判据执行者",
       "reason": "`doc:check` 的第二半判据（由 check-doc-references.cjs 调用），读同一份文档事实表"
+    },
+    {
+      "path": "scripts/gates/check-doc-layout-and-links.cjs",
+      "kind": "判据执行者",
+      "reason": "`doc:check` 的第三半判据（产物路径布局的字面量核对 + 相对 markdown 链接存在性），由 check-doc-references.cjs 调用"
     },
     {
       "path": "scripts/gates/check-doc-references.cjs",
@@ -653,6 +663,11 @@
       "path": "scripts/gates/file-structure-size-scan.cjs",
       "kind": "判据执行者",
       "reason": "结构判据的尺寸读数分片：由 check-file-structure.cjs 静态 require，本身不判成败"
+    },
+    {
+      "path": "scripts/platform/agent-film-lib.mjs",
+      "kind": "纯 Node 宿主",
+      "reason": "对外 CLI 的纯逻辑层（从 agent-film.mjs 拆出）：解析 tRPC 回包（形状由服务端路由决定，字段可缺），与主文件同一条豁免"
     }
   ],
   "whySelfExcluded": "判据自己的落点（`scripts/gates/check-ts-nocheck-ledger.cjs`）**不进扫描面也不进台账**：判据被拷进临时夹具时那一份自己就带着 `@ts-nocheck`，而台账登记的是「被豁免的业务脚本」，不是判据自身。不剔的话每一次夹具跑都多出一份「清单外新增」，与「这条判据自己是不是干净」根本不是一件事，以及它的同目录依赖 `scripts/gates/gate-scan-read.cjs`（夹具里由 `copyGateDeps()` 自动带来，同样带指令）。`SELF_FILES` 是这两条的唯一实现。"

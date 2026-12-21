@@ -16,6 +16,8 @@ import {
   REVIEW_MAX_RETRY,
   toRunView,
 } from "~/lib/production/run-types";
+import { runControlDecision, type RunControlVerb } from "~/lib/production/run-control";
+import { fireAndForget } from "~/lib/async-action";
 import { parseIdeaToScenes } from "~/lib/workshop/script-parser";
 import {
   buildExtractCharactersMessages,
@@ -25,7 +27,7 @@ import {
   parseExtractedCharacters,
   parseExtractedShots,
 } from "~/lib/workshop/script-parse";
-import { readProductionRunRow } from "./production-bridge";
+import { readProductionRunRow, resolveOwnerUserId, writeProductionRun } from "./production-bridge";
 import { completeWorkshopLLM, getWorkshopLLMConfig } from "./llm";
 import * as repo from "./repository";
 import {
@@ -130,6 +132,68 @@ export async function getRunStatus(id: string) {
   const run = normalizeProductionRun(row?.run);
   const action = planNextRunAction(toRunView(row ?? null), run);
   return { projectId: state.projectId, run, action };
+}
+
+/** 引擎拉起的宿主能力读数：`kicked`=已 fire-and-forget 拉起推进循环；
+ *  `unavailable`=当前宿主（stdio 纯 Node）加载不了 server-only 的引擎模块，
+ *  run 已写回但不会自己推进，需要界面或 CLI 的下一次 start/resume/approve 推进。 */
+type EngineKick = "kicked" | "unavailable";
+
+/** 控制动词写回后转入 running 时的引擎拉起：动态 import（不在模块图静态拉 server-only，
+ *  stdio 宿主才会走到这里）。import 失败只降级 engineKick 读数，不影响写回。 */
+async function kickEngineIfPossible(projectId: string): Promise<EngineKick> {
+  try {
+    const { advanceRunLoop } = await import("~/server/agent/run-engine");
+    const owner = await resolveOwnerUserId(null);
+    fireAndForget(advanceRunLoop(owner, projectId), () => undefined);
+    return "kicked";
+  } catch {
+    return "unavailable";
+  }
+}
+
+/**
+ * run 控制面四动词（pause / resume / approve / cancel）的 MCP 入口：转移裁决走
+ * `runControlDecision`（与 tRPC `run.*` 同一出处），写回与界面操纵台同一份
+ * `production.run` 列。approve / resume 转入 running 时在应用内宿主拉起引擎；
+ * stdio 宿主拉不起（返回 engineKick=unavailable），由调用方改走 CLI / 界面推进。
+ */
+export async function controlRun(
+  id: string,
+  verb: RunControlVerb,
+): Promise<{
+  action: ReturnType<typeof planNextRunAction>;
+  engineKick: EngineKick;
+  projectId: string | null;
+  run: ReturnType<typeof normalizeProductionRun>;
+  wrote: boolean;
+}> {
+  const state = await repo.getSession(id);
+  if (!state) {
+    throw new Error(`工坊会话不存在：${id}`);
+  }
+  if (!state.projectId) {
+    throw new Error("会话未绑定项目，没有 run 可控制");
+  }
+  const row = await readProductionRunRow(state.projectId);
+  const current = normalizeProductionRun(row?.run);
+  const decision = runControlDecision(verb, current);
+  if (decision.noop) {
+    return {
+      action: planNextRunAction(toRunView(row ?? null), decision.run),
+      engineKick: "unavailable",
+      projectId: state.projectId,
+      run: decision.run,
+      wrote: false,
+    };
+  }
+  await writeProductionRun(state.projectId, decision.next);
+  const action = planNextRunAction(toRunView(row ?? null), decision.next);
+  const engineKick: EngineKick =
+    decision.next.status === "running"
+      ? await kickEngineIfPossible(state.projectId)
+      : "unavailable";
+  return { action, engineKick, projectId: state.projectId, run: decision.next, wrote: true };
 }
 
 /**
