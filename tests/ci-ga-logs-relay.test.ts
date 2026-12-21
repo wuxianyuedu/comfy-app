@@ -20,6 +20,7 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 
 import { CODE } from "../scripts/ci/ci-github-mirror-push.mjs";
+import { relayMarkerLine } from "../scripts/ci/ci-ga-logs-comment.mjs";
 import {
   collectFailedJobLogs,
   main,
@@ -140,6 +141,29 @@ describe("① marker 评论：身份读数 + 附件链，且认得回", () => {
     expect(parseRelayComment("一条没有 marker 的评论")).toBeNull();
     expect(parseRelayComment(`<!-- ${RELAY_MARKER} run=8 -->`)).toBeNull();
   });
+
+  it("marker 双身份：带 headSha 写 head_sha=（源分支头），缺席整个字段不写；两头都能解析", () => {
+    const HEAD_SHA = "e".repeat(40);
+    const withHead = relayMarkerLine({
+      bytes: 1,
+      headSha: HEAD_SHA,
+      jobs: 1,
+      pr: "7215",
+      runId: "8",
+      sha: SHA,
+    });
+    expect(withHead).toContain(`head_sha=${HEAD_SHA}`);
+    const parsedHead = parseRelayComment(`${withHead}\n[f](/-/files/u/k/f.b64)`);
+    expect(parsedHead?.headSha).toBe(HEAD_SHA);
+    expect(parsedHead?.sha).toBe(SHA);
+    /* 缺席（按需档 / 老 payload）⇒ 不写该字段，marker 逐字回到旧形状。 */
+    const withoutHead = relayMarkerLine({ bytes: 1, jobs: 1, pr: "7215", runId: "8", sha: SHA });
+    expect(withoutHead).not.toContain("head_sha=");
+    expect(parseRelayComment(`${withoutHead}\n[f](/-/files/u/k/f.b64)`)?.headSha).toBe("");
+    /* 老 marker（没有 head_sha 字段）解析 headSha 空串，逐字兼容。 */
+    const legacy = `<!-- ${RELAY_MARKER} run=8 sha=${SHA} pr=9 jobs=3 bytes=42 -->\n[f](/-/files/u/k/f.b64)`;
+    expect(parseRelayComment(legacy)?.headSha).toBe("");
+  });
 });
 
 describe("② 前提：缺一件就是没判过", () => {
@@ -177,6 +201,21 @@ describe("② 前提：缺一件就是没判过", () => {
   it("sha 缺席不阻断（附件名用 noid 兜底）", () => {
     const c = resolveRelayContext({ ...BASE_ENV, CNB_PULL_REQUEST_MERGE_SHA: "" });
     expect(c.ok).toBe(true);
+  });
+  it("GA_RELAY_HEAD_SHA 是可选身份：给了透传进 ctx，缺席为空串（不改三态）", () => {
+    const HEAD_SHA = "e".repeat(40);
+    const withHead = resolveRelayContext({ ...BASE_ENV, GA_RELAY_HEAD_SHA: HEAD_SHA });
+    expect(withHead.ok).toBe(true);
+    if (!withHead.ok) {
+      throw new Error("unreachable：ok=true 已由上一行断言");
+    }
+    expect(withHead.headSha).toBe(HEAD_SHA);
+    const withoutHead = resolveRelayContext(BASE_ENV);
+    expect(withoutHead.ok).toBe(true);
+    if (!withoutHead.ok) {
+      throw new Error("unreachable：ok=true 已由上一行断言");
+    }
+    expect(withoutHead.headSha).toBe("");
   });
   /* ISSUE #6189：某些派发形态下 `CNB_PULL_REQUEST_MERGE_SHA` 取到空串，而同一跳的
    * `GA_LOG_MERGE_SHA`（= 按需派发带出去的预合并 sha）是有值的身份 —— 空串 marker
