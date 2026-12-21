@@ -1,8 +1,9 @@
 "use client";
 
 import { Badge } from "~/components/ui/badge";
+import { SourceTag } from "~/components/ui/source-tag";
 import { StatusDot } from "~/components/ui/status-dot";
-import type { ModelTreeNode } from "./model-test-tree";
+import type { ModelTreeEntry, ModelTreeNode } from "./model-test-tree";
 
 /** 该节点子树里正在生成的**不同取值**数（分组节点的「N 生成中」徽标）。 */
 export function generatingCount(
@@ -39,3 +40,14 @@ export const GeneratingBadge = ({ className, count }: { className?: string; coun
     </Badge>
   );
 };
+
+/** 来源徽标：磁盘 / 官方 / 云端走 SourceTag，远端 / 本地走中性 pill。叶子行与
+ *  「单来源已收起」的组头共用一份（模型行右侧直接标来源，不再多挂一层）。 */
+export const SourceBadge = ({ source }: { source: ModelTreeEntry["source"] }) =>
+  source === "remote" || source === "local" ? (
+    <Badge size="pill-md" tone="neutral">
+      {source === "remote" ? "远端" : "本地"}
+    </Badge>
+  ) : (
+    <SourceTag source={source} />
+  );

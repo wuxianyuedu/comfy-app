@@ -164,8 +164,39 @@ describe("buildModelTree", () => {
     /* #6503：来源折成叶时标签即来源名 → 行内不再重复挂来源徽标（渲染层据此抑制）。 */
     expect(zImage?.children.every((node) => node.labelIsSource === true)).toBe(true);
     const agnes = t2i?.children[1];
-    expect(agnes?.children.map((node) => node.label)).toEqual(["远端"]);
-    expect(agnes?.children[0]?.entry?.value).toBe("agnes");
+    /* 单一来源（远端）+ 单一取值：不再挂「远端」子行，模型行自己就是可点叶，
+       来源徽标由渲染层挂在行右（本轮收敛）。 */
+    expect(agnes?.entry?.value).toBe("agnes");
+    expect(agnes?.children).toHaveLength(0);
+    expect(agnes?.source).toBe("remote");
+  });
+
+  it("按用途：同模型同模式的单一来源多工作流，保留分组但来源徽标提到组头", () => {
+    const tree = buildModelTree("kind", [
+      {
+        kind: "image",
+        label: "alpha",
+        local: true,
+        mode: "T2I",
+        modelName: "m1",
+        source: "disk",
+        value: "wf::a",
+      },
+      {
+        kind: "image",
+        label: "beta",
+        local: true,
+        mode: "T2I",
+        modelName: "m1",
+        source: "disk",
+        value: "wf::b",
+      },
+    ]);
+    const model = tree[0]?.children[0]?.children[0];
+    expect(model?.label).toBe("m1");
+    expect(model?.source).toBe("disk");
+    expect(model?.children.map((node) => node.label)).toEqual(["alpha", "beta"]);
+    expect(model?.children.every((node) => node.entry !== undefined)).toBe(true);
   });
 
   it("按用途：对话 → 供应商 → 模型叶，不再有「远端 / 本地」层（#5896）", () => {
