@@ -436,14 +436,18 @@ describe("工坊 MCP 工具面", () => {
     resetCalls();
     const media = {
       renderShotImage: vi.fn(async () => ({
-        status: "succeeded",
+        status: "succeeded" as const,
         imageUrl: "http://img/app.png",
         taskId: "task-1",
       })),
-      renderShotVideo: vi.fn(async () => ({ status: "submitted", taskId: "task-v1" })),
-      compose: vi.fn(async () => ({ status: "succeeded", planPath: "/tmp/plan.json" })),
-      getVideoStatus: vi.fn(async () => ({ taskId: "task-v1", status: "running", pending: true })),
-      getTaskStatus: vi.fn(async () => ({ taskId: "task-1", status: "succeeded" })),
+      renderShotVideo: vi.fn(async () => ({ status: "submitted" as const, taskId: "task-v1" })),
+      compose: vi.fn(async () => ({ status: "succeeded" as const, planPath: "/tmp/plan.json" })),
+      getVideoStatus: vi.fn(async () => ({
+        taskId: "task-v1",
+        status: "running" as const,
+        pending: true,
+      })),
+      getTaskStatus: vi.fn(async () => ({ taskId: "task-1", status: "succeeded" as const })),
       cancelTask: vi.fn(async () => ({ cancelled: true })),
     };
     const { buildWorkshopMcpServer } = await import("./workshop-mcp");
