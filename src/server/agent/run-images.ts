@@ -68,10 +68,10 @@ async function generateOneShotImage(
   const shotImages = shot.referenceImages ?? [];
   const roles = normalizeReferenceRoles(shot.referenceRoles, shotImages.length);
   const references = orderedReferences({
-    performance: performanceRefsOf(row.characters, shot.characterIds ?? []),
+    performance: performanceRefsOf(row.characters, shot.characterIds),
     shotImages,
     shotRoles: roles,
-    threeViews: threeViewRefsOf(row.characters, shot.characterIds ?? []),
+    threeViews: threeViewRefsOf(row.characters, shot.characterIds),
   });
   const annotation = referenceRoleAnnotation(
     references.map((reference) => reference.role),
