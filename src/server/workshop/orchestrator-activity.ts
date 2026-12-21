@@ -1,5 +1,5 @@
-import { productionRepository } from "~/lib/core/repository-production";
 import { normalizeProductionRun } from "~/lib/production/run-types";
+import { readProductionRunRow, writeProductionRun } from "./production-bridge";
 import * as repo from "./repository";
 
 /** MCP 分阶段工具活性上报：写入/清空 run.liveActivity（不改 run.status；引擎运行中不覆盖）。 */
@@ -11,7 +11,7 @@ export async function publishLiveActivity(
   if (!state?.projectId) {
     return;
   }
-  const row = await productionRepository.getByProjectId(state.projectId);
+  const row = await readProductionRunRow(state.projectId);
   const run = normalizeProductionRun(row?.run);
   if (run.status === "running") {
     return;
@@ -32,7 +32,7 @@ export async function publishLiveActivity(
       : null,
     updatedAt: new Date().toISOString(),
   };
-  await productionRepository.updateRunByProjectId(state.projectId, next);
+  await writeProductionRun(state.projectId, next);
 }
 
 /** 包装一个长动作：开始上报、结束/失败清理。 */

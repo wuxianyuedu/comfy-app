@@ -21,6 +21,10 @@
   首次写时桥接，只读不写的保持原样。归属口径：`userId` 显式给必须存在，
   缺省落本机最早创建的用户（一个用户都没有时给可行动错误）。
 - `src/server/workshop/orchestrator.ts` — 5 阶段流水线逻辑（脚本/角色/分镜/生图/生视频）。
+  run 状态读取与活性上报都走上面的 `production-bridge`（`node:sqlite` 的 `workshopDb`），
+  **不引 `~/lib/core` 的运行时模块**（那些带 `import "server-only"`，会让两个入口在加载期
+  throw）；静态可达面由 `tests/lib-node-only-declarations.test.ts` 守，真实入口冒烟由
+  `tests/mcp-entry-smoke.test.ts` 起子进程守。
 - `src/server/workshop/repository.ts` — `workshopSession` 会话 CRUD（纯映射函数可单测）；
   create/get/update 三口经桥读写 production。
 - `src/server/workshop/db.ts` `llm.ts` `api-channel.ts` — **刻意不依赖 `server-only` /

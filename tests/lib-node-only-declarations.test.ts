@@ -3,10 +3,14 @@
  * 须不在客户端可达图（webpack/turbopack 不采样该路径）、C 纯 Node 宿主须显式登记且清单只许变短。走依赖图而非
  * 「扫 import fs 就要求声明」：boundaries 对服务端源码不采样（#317/#282 让 node:fs 进浏览器 chunk 致整页 500），第三类加了会 throw。
  */
+// @affected-source scripts/gates/scan/lib-node-only-scan.mjs
+// @affected-source src/server/mcp/
+// @affected-source src/server/workshop/
 import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 
 import { isRecord, isUnknownArray } from "~/lib/is-record";
+import { createGateRepo, expectGateRan } from "./helpers/gate-repo";
 
 const REPO_ROOT = process.cwd();
 
@@ -177,6 +181,7 @@ type Report = {
   clientReachable: Array<{ chain: Array<string>; module: string }>;
   counts: Record<string, number>;
   libOnlyReachable: Array<{ chain: Array<string>; module: string }>;
+  mcpServerOnlyReachable: Array<{ chain: Array<string>; module: string }>;
   unguarded: Array<string>;
 };
 
@@ -200,6 +205,8 @@ function isReport(value: unknown): value is Report {
     Object.values(value.counts).every((count) => typeof count === "number") &&
     isUnknownArray(value.libOnlyReachable) &&
     value.libOnlyReachable.every(isReachableRow) &&
+    isUnknownArray(value.mcpServerOnlyReachable) &&
+    value.mcpServerOnlyReachable.every(isReachableRow) &&
     isUnknownArray(value.unguarded) &&
     value.unguarded.every((rel) => typeof rel === "string")
   );
@@ -249,6 +256,39 @@ describe("src/lib 的 Node-only 声明（规范 §18.4）", () => {
         .map((h) => `  ✗ ${h.module}\n      引用链：${h.chain.join(" -> ")}`)
         .join("\n")}`,
     ).toEqual([]);
+  });
+
+  it("MCP 纯 Node 入口的可达图不得出现 server-only（两个 transport 加载期会 throw）", () => {
+    const hits = report.mcpServerOnlyReachable;
+    expect(
+      hits,
+      `以下模块带顶层 \`import "server-only"\`，且被 MCP stdio/http 入口静态可达：\n${hits
+        .map((h) => `  ✗ ${h.module}\n      引用链：${h.chain.join(" -> ")}`)
+        .join("\n")}\nMCP 是纯 Node 宿主，不带 Next 的 react-server 条件；这条边会让\n` +
+        `tools/workshop-mcp-stdio.ts 与 tools/workshop-mcp-http.ts 在加载期直接 throw。`,
+    ).toEqual([]);
+  });
+
+  it("MCP 格能抓到再导出 + 别名边上的 server-only（反向验证）", () => {
+    /* 夹具树里造一条 `export … from "~/lib/..."` 边：`parseImports` 按设计不收再导出，
+     * 只有 MCP 格自己的 reader 补了它才看得见 —— 防这一格静默变成「永远为 0」。 */
+    const { repo, dispose } = createGateRepo({
+      script: "gates/scan/lib-node-only-scan.mjs",
+      dirs: ["src"],
+    });
+    try {
+      repo.write("src/lib/isolated.ts", 'import "server-only";\nexport const hit = 1;\n');
+      repo.write("src/server/workshop/probe.ts", 'export { hit } from "~/lib/isolated";\n');
+      const result = repo.run(["--json"]);
+      expectGateRan(result);
+      const parsed: unknown = JSON.parse(result.output);
+      if (!isReport(parsed)) {
+        throw new Error("lib-node-only-scan 的 JSON 报告形状变了 —— 重读脚本再改这份守卫");
+      }
+      expect(parsed.mcpServerOnlyReachable.map((h) => h.module)).toContain("src/lib/isolated.ts");
+    } finally {
+      dispose();
+    }
   });
 
   it("纯模块不得出现在客户端可达图中（会整页 500）", () => {
