@@ -30,6 +30,7 @@
  */
 import readline from "node:readline";
 
+import { CODE } from "./ship-codes.mjs";
 import { cleanupBranch, mergeAndVerify } from "./ship-platform.mjs";
 import { noCommitTitleFallback } from "./ship-title.mjs";
 import { closeIssues } from "./ship-close.mjs";
@@ -98,7 +99,6 @@ export function makeStdinConfirm(io = {}) {
           settle(v);
         };
         rl.question(`${head} —— 执行吗？[y/N] `, (a) => {
-          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
           once(a ?? null);
         });
         rl.once("close", () => {
@@ -184,6 +184,22 @@ export async function runFinalStages(ctx) {
     mkTmp,
   } = ctx;
   const codes = /** @type {number[]} */ ([]);
+  /* 终局三跳的逐项读数（ISSUE 7213）：结论行只有一个数，「按设计跳过」与
+   * 「没跑起来」在那一行上曾经同形（全托管合并✓清分支✓关单跳过 ⇒ exit 2 被读成失败）。
+   * 这一族在收尾结论行**之前**逐项念清，跳过的格子不再计入非零退码。 */
+  const cells = /** @type {string[]} */ ([]);
+  /** 把一格结论折成读数短语（✓ / 跳过 / 红 / 没跑起来带码）。 */
+  const noteCell = (label, code) => {
+    if (code === CODE.GREEN) {
+      cells.push(`${label} ✓`);
+    } else if (code === CODE.SKIPPED) {
+      cells.push(`${label} 按设计跳过`);
+    } else if (code === CODE.RED) {
+      cells.push(`${label} 红`);
+    } else {
+      cells.push(`${label} 没跑起来（退 ${code}）`);
+    }
+  };
 
   // ── 阶段 6：merge（显式；confirm 模式先问一次）────────────
   /** confirm 模式下人拒了没有（拒 ⇒ 阶段 7 / 8 整体跳过，见上方 ③）。 */
@@ -200,27 +216,27 @@ export async function runFinalStages(ctx) {
       }
     }
     if (mergeAuthorized) {
-      codes.push(
-        mergeAndVerify({
-          run,
-          log,
-          slug,
-          number,
-          frags,
-          baseRef,
-          up,
-          merge: opt.merge,
-          buildState,
-          explicitTitle: opt.title,
-          titleFallback: noCommitTitleFallback(opt),
-          /* preflight 钉住的分支名：合并前第二道漂移复核要用。 */
-          branch,
-          landed,
-          /* 只把「人这一跳给了哪个旗标」递过去：合并那一段收尾那句边界声明要按
-           * 这一轮实际做了什么来说，不留一句被下一行推翻的话。 */
-          cleanBranch: opt.cleanBranch,
-        }),
-      );
+      const mergeCode = mergeAndVerify({
+        run,
+        log,
+        slug,
+        number,
+        frags,
+        baseRef,
+        up,
+        merge: opt.merge,
+        buildState,
+        explicitTitle: opt.title,
+        titleFallback: noCommitTitleFallback(opt),
+        /* preflight 钉住的分支名：合并前第二道漂移复核要用。 */
+        branch,
+        landed,
+        /* 只把「人这一跳给了哪个旗标」递过去：合并那一段收尾那句边界声明要按
+         * 这一轮实际做了什么来说，不留一句被下一行推翻的话。 */
+        cleanBranch: opt.cleanBranch,
+      });
+      codes.push(mergeCode);
+      noteCell("合并", mergeCode);
     }
   }
   const mergeDeclined = modeConfirm && !mergeAuthorized;
@@ -251,20 +267,28 @@ export async function runFinalStages(ctx) {
             "（比一条点名的 PR 更强的证明）⇒ 号仍从落地那一行的标题本体取。",
         );
       }
-      codes.push(
-        closeIssues({
-          run,
-          log,
-          slug,
-          closeIssue: true,
-          landed,
-          explicit: opt.closeIssueNumbers,
-          handle,
-          handleExplicit,
-          mkTmp,
-          asMerged: opt.asMerged,
-        }),
-      );
+      const closeCode = closeIssues({
+        run,
+        log,
+        slug,
+        closeIssue: true,
+        landed,
+        explicit: opt.closeIssueNumbers,
+        handle,
+        handleExplicit,
+        mkTmp,
+        asMerged: opt.asMerged,
+      });
+      codes.push(closeCode);
+      noteCell("关单", closeCode);
+      /* 跳过的补关出口要当场给全（ISSUE 7213）：本轮验真合并的 PR 号就是现成凭据，
+       * 人不必再去查「随哪条 PR 落的」—— 把 `--as-merged` 的参数直接替人填好。 */
+      if (closeCode === CODE.SKIPPED) {
+        log(
+          `[ship] 要补关请点名：pnpm ship --close-issue <号> --as-merged ${number}` +
+            `（本轮合并已验真 PR #${number}，is_merged=true 当场可得）`,
+        );
+      }
     }
   }
 
@@ -285,17 +309,22 @@ export async function runFinalStages(ctx) {
       }
     }
     if (cleanAuthorized) {
-      codes.push(
-        cleanupBranch({
-          run,
-          log,
-          remote: up.remote,
-          branch,
-          landedVerified: landed.verified,
-          cleanBranch: true,
-        }),
-      );
+      const cleanCode = cleanupBranch({
+        run,
+        log,
+        remote: up.remote,
+        branch,
+        landedVerified: landed.verified,
+        cleanBranch: true,
+      });
+      codes.push(cleanCode);
+      noteCell("删分支", cleanCode);
     }
+  }
+  /* 逐项读数必须落在结论行**之前**（与确认模式的跳过汇总同一理由：结论行之后
+   * 再补一行，就成了「一句声明被自己的下一行修正」的形状）。 */
+  if (cells.length > 0) {
+    log(`[ship] 终局三跳读数：${cells.join(" / ")}`);
   }
   return { codes };
 }
