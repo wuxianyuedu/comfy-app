@@ -130,4 +130,67 @@ describe("check-infra-file-size 硬闸", () => {
       expect(r.output).toContain("scripts/big.cjs");
     });
   });
+
+  describe("新代码按目标值：新建 ≤500 行 / 存量 >500 行不得增长", () => {
+    function initGit(repo: GateRepo): void {
+      repo.git("init", "-q", "-b", "master", ".");
+      repo.git("config", "user.email", "gate@example.com");
+      repo.git("config", "user.name", "gate");
+      repo.git("config", "commit.gpgsign", "false");
+      repo.write("seed.txt", "seed\n");
+      repo.git("add", ".");
+      repo.commit("chore: seed");
+    }
+
+    /** 写一份恰好 `n` 行的脚本（无尾换行，split("\n").length === n）。 */
+    function writeExact(repo: GateRepo, rel: string, n: number, mark = ""): void {
+      const head = Array.from({ length: n - 1 }, (_, i) => `// row${mark} ${i + 1}`);
+      repo.write(rel, `${head.join("\n")}\nmodule.exports = 1;`);
+    }
+
+    test("新建脚本 501 行 → 阻断并点名", ({ repo }) => {
+      initGit(repo);
+      writeExact(repo, "scripts/fresh.cjs", 501);
+      repo.git("add", "scripts/fresh.cjs");
+      const r = repo.run();
+      expect(r.code).toBe(1);
+      expect(r.output).toContain("新建文件超过目标值 500 行");
+      expect(r.output).toContain("scripts/fresh.cjs");
+    });
+
+    test("新建脚本 500 行整 → 放行（边界）", ({ repo }) => {
+      initGit(repo);
+      writeExact(repo, "scripts/fresh.cjs", 500);
+      repo.git("add", "scripts/fresh.cjs");
+      const r = repo.run();
+      expect(r.code).toBe(0);
+      expect(r.output).not.toContain("新建文件超过目标值");
+    });
+
+    test("基线 600 行的脚本改到 601 行 → 增长棘轮阻断", ({ repo }) => {
+      initGit(repo);
+      writeExact(repo, "scripts/legacy.cjs", 600, "a");
+      repo.git("add", "scripts/legacy.cjs");
+      repo.commit("chore: base");
+      writeExact(repo, "scripts/legacy.cjs", 601, "b");
+      repo.git("add", "scripts/legacy.cjs");
+      const r = repo.run();
+      expect(r.code).toBe(1);
+      expect(r.output).toContain("基线 600 行");
+      expect(r.output).toContain("当前 601 行");
+      expect(r.output).toContain("scripts/legacy.cjs");
+    });
+
+    test("没被改到的超线脚本 → 不红（不是第二道尺寸闸）", ({ repo }) => {
+      initGit(repo);
+      writeExact(repo, "scripts/legacy.cjs", 600, "a");
+      repo.git("add", "scripts/legacy.cjs");
+      repo.commit("chore: base");
+      writeExact(repo, "scripts/small.cjs", 10, "s");
+      repo.git("add", "scripts/small.cjs");
+      const r = repo.run();
+      expect(r.code).toBe(0);
+      expect(r.output).not.toContain("基线 600 行");
+    });
+  });
 });

@@ -2,37 +2,16 @@
 /**
  * check-function-complexity.cjs —— 函数复杂度判据：**圈复杂度 / 嵌套深度 / 参数个数**（规范 §19.2 第 2 条）。
  *
- * ## 它判什么
+ * 对 `src/**`（非测试）里每个**带块体的函数**算三件事：圈复杂度（1 + if/for/while/case/catch/
+ * ?:/&&/||/??，嵌套函数各自算）、嵌套深度（控制流语句最大层数，else-if 同层）、参数个数（解构算一个）。
+ * 阈值 `MAX_COMPLEXITY` = 15、`MAX_NESTING_DEPTH` = 4、`MAX_PARAMS` = 5（违规判「大于」，等于不红）。
  *
- * 对 `src/**`（非测试）里每个**带块体的函数**算三件事：
- *   · **圈复杂度** = 1 + 下列各 +1：`if` / `for` / `for-in` / `for-of` / `while` / `do` /
- *     `case`（每个非 `default` 的 case）/ `catch` / `?:` / `&&` / `||` / `??`。
- *     嵌套函数各自算（不进外层）—— 与 ESLint `complexity` 的同一条边界。
- *   · **嵌套深度** = 控制流语句（if / 循环 / switch / catch）的最大嵌套层数；
- *     `else if` 是 `else` 里的 if，按**同层**算（不因写法是 else 链而虚增）。
- *   · **参数个数** = 形参个数（解构算一个）。
- * 阈值：`MAX_COMPLEXITY` = 15、`MAX_NESTING_DEPTH` = 4、`MAX_PARAMS` = 5（违规判「**大于**」，
- * 等于阈值不红）。三个常量与 `scripts/gates/.gate-thresholds.json` 同批登记。
- *
- * ## 判决面：只判**改动到的**函数，全量档只出读数
- *
- * 全仓 `src/**` 实测（读数由 `--report` 现算）：16172 个函数里圈复杂度 > 15 的约 300 个 ——
- * 存量不为零的判据不能做成「全量即红」（那样永远红）。所以：
- *   · `--staged`（钩子档）：函数**行区间与本次暂存的新增行有交集**才判——新写的函数整个区间都在
- *     新增行里，改过的函数至少有一行在；没动到的存量函数不判（不产生噪音）。
- *   · 全量档（不带旗标；聚合档在平台剥掉 `--staged` 后跑的就是它）：**只出分布读数、恒退 0**。
- *     分布读数用来定阈值与排存量（P50 / P90 / P95 / P99）。
- *   · `--report`：同全量档的读数（单条脚本的盘点动作）。
- *
- * ## 用法
- *
- *   node scripts/gates/check-function-complexity.cjs --staged   # 钩子档（聚合档 D0 里以 --staged 调）
- *   node scripts/gates/check-function-complexity.cjs --report   # 分布读数
- *   node scripts/gates/check-function-complexity.cjs            # 全量档 = 读数（不判红）
+ * 判决面只判**改动到的**函数（行区间与本次暂存新增行有交集），全量档 / `--report` 只出分布读数恒退 0。
+ * 用法：`--staged` 钩子档；`--report` 分布读数；裸调用 = 全量读数（聚合档在平台剥掉 `--staged` 后跑它）。
  * 退出码：0 通过 / 读数；1 改动到的函数超过阈值；2 输入面取不到（不构成结论）。
  */
 const path = require("node:path");
-const { execFileSync } = require("node:child_process");
+const { execFileSync, spawnSync } = require("node:child_process");
 
 const ROOT = path.resolve(__dirname, "..", "..");
 
@@ -271,13 +250,23 @@ function violationsFor(rel, sourceFile, addedLines) {
  * @returns {Map<string, Set<number>> | null}
  */
 function stagedAddedLines() {
+  /* 合并提交中（MERGE_HEAD）：以被并入一侧为基准，别把它的改动算成本次新增行。 */
+  const mh = spawnSync("git", ["rev-parse", "--verify", "MERGE_HEAD"], {
+    cwd: ROOT,
+    encoding: "utf8",
+  });
+  const baseArgs = mh.status === 0 && mh.stdout.trim() !== "" ? [mh.stdout.trim()] : [];
   let out;
   try {
-    out = execFileSync("git", ["diff", "--cached", "-U0", "--no-color", "--diff-filter=ACMR"], {
-      cwd: ROOT,
-      encoding: "utf8",
-      maxBuffer: 64 * 1024 * 1024,
-    });
+    out = execFileSync(
+      "git",
+      ["diff", "--cached", ...baseArgs, "-U0", "--no-color", "--diff-filter=ACMR"],
+      {
+        cwd: ROOT,
+        encoding: "utf8",
+        maxBuffer: 64 * 1024 * 1024,
+      },
+    );
   } catch {
     return null;
   }
