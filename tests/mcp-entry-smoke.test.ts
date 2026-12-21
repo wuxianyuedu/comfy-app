@@ -20,6 +20,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { isRecord, isUnknownArray } from "../src/lib/is-record";
 import { killProcessTree } from "../src/lib/process/kill-process-tree";
+import { stripComments } from "./helpers/strip-comments";
 
 const ROOT = process.cwd();
 const TIMEOUT_MS = 30_000;
@@ -292,9 +293,7 @@ describe("工坊 MCP 真实入口冒烟", () => {
     const offenders: Array<string> = [];
     for (const dir of ["src/server/mcp", "src/server/workshop"]) {
       for (const file of sourceFiles(path.join(ROOT, dir))) {
-        const src = readFileSync(file, "utf8")
-          .replaceAll(/\/\*[\s\S]*?\*\//g, "")
-          .replaceAll(/^\s*\/\/.*$/gm, "");
+        const src = stripComments(readFileSync(file, "utf8"));
         if (/console\.log\s*\(/.test(src)) {
           offenders.push(path.relative(ROOT, file).split(path.sep).join("/"));
         }
