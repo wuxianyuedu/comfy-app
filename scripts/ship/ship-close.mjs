@@ -1,30 +1,25 @@
 #!/usr/bin/env node
 /**
- * ship-close.mjs —— 「单子关掉了没有」那一格：判断 + 效应（规范 §13.10.9 / §13.6，ISSUE #2199）。
+ * ship-close.mjs —— 「单子关掉了没有」那一格：判断 + 效应（规范 §13.10.9 / §13.6，ISSUE 2199）。
  *
- * 为什么单独一份（而不是接着往 `ship-core` 里加）：#2189 现场量过的那条 900 硬闸
+ * 为什么单独一份（而不是接着往 `ship-core` 里加）：2189 现场量过的那条 900 硬闸
  * （`check-infra-file-size.cjs`，无基线、无 `--update`，出口只有「拆」）不是只针对 `ship.mjs` ——
- * 把「人点名的号 + 平台侧落地证明」那一整套判断叠进 `ship-core.mjs`（当时 775 行）会把它推到
- * **917 行**，正好把 #2189 刚解掉的那个问题原样搬到隔壁文件上。所以这里按**变化方向**分家：
+ * 把「人点名的号 + 平台侧落地证明」那一整套判断叠进 `ship-core.mjs`（当时 775 行）会把它推到 **917 行**，
+ * 正好把 2189 刚解掉的那个问题原样搬到隔壁文件上。所以这里按**变化方向**分家：
  *   · `ship-core.mjs`     判的是外部执行者的形状（平台 build / PR / git 输出 → 三态结论）；
- *   · `ship-platform.mjs` 平台侧三段（PR / verdict / 合并并回读）+ 阶段 8 的分支清理，
- *     轮询那一格在 `ship-poll.mjs`；
- *   · **本文件**          「要不要关、关哪几张、凭什么关、关完回读什么」——
- *     它跟着**单子的落地证明口径**动（标题约定、squash 尾数、`is_merged` 的取法），
- *     不跟着 build 状态机的形状动。
+ *   · `ship-platform.mjs` 平台侧三段（PR / verdict / 合并并回读）+ 阶段 8 的分支清理，轮询那一格在 `ship-poll.mjs`；
+ *   · **本文件**          「要不要关、关哪几张、凭什么关、关完回读什么」——它跟着**单子的落地证明口径**动（标题约定、squash 尾数、`is_merged` 的取法），不跟着 build 状态机的形状动。
  * 判断与效应仍分两层：`decideCloseIssue` 是纯函数（给读数就给结论），`closeIssues` /
  * `findMergedPullProofs` 只经注入的 `run` 摸世界 —— 所以整段可被假执行者跑完。
  *
- * 三条不许（与 #2199 的「不许怎么修」同稿）：
+ * 三条不许（与 2199 的「不许怎么修」同稿）：
  *   1. **没有落地证明就不关**。`landedVerified` 那条判断是整个动作面里唯一挡着「假完成」的线，
  *      放宽它 = 一条红都没有而状态已经写给别人了。
- *   2. **不许把「查不到」念成「没落地」**，也不许把「cnb 没跑起来」念成「查不到」
- *      （三态：结论 / 没有结论 / 没跑起来）。
+ *   2. **不许把「查不到」念成「没落地」**，也不许把「cnb 没跑起来」念成「查不到」（三态：结论 / 没有结论 / 没跑起来）。
  *   3. **不加 `--force-close` 这类绕过口**：查不到该去修标题约定，不是把单子标成完成。
- *      `--as-merged <PR>`（ISSUE #2491）**不是**绕过口，别把它读成同一个东西：它不接受
- *      「人说什么就是什么」，人只许点名**一条凭据**，而那条 PR 合没合并仍由本文件去平台
- *      回读 `data.is_merged` 原值 —— 判断权还在执行者手里。它补的是另一个缺口：
- *      每日档**自动立案**的单子（提单人 `ci-daily`，标题里没有 `(#号)`）从不出现在任何 PR
+ *      `--as-merged <PR>`（ISSUE 2491）**不是**绕过口，别把它读成同一个东西：它不接受「人说什么就是什么」，
+ *      人只许点名**一条凭据**，而那条 PR 合没合并仍由本文件去平台回读 `data.is_merged` 原值 —— 判断权还在执行者手里。
+ *      它补的是另一个缺口：每日档**自动立案**的单子（提单人 `ci-daily`，标题里没有 `(#号)`）从不出现在任何 PR
  *      标题里，所以「按标题反查」那一路对它**结构上**永远查不到证明，只能人工绕过关单。
  */
 
@@ -48,9 +43,8 @@ export { claimNumbersFromTitle, pullTitleBody };
  *
  * ⚠️ **只许喂 squash 那一行的「标题本体」，不许喂拼完 PR 号的那一整行**：
  * `mergeAndVerify` 发给平台的是 `${title} (#${number})`，而那个尾数是 **PR 号**
- * （本仓 PR 号与 issue 号共用一套编号空间，`#2110` 既是一条 PR、也可能正好是
- * 某个人的 issue）。拿整行去提号就会把「关掉这个 PR」读成「关掉那张 issue」——
- * 而那是一张别人正在用的单子。同一件事的列表侧形态见 `pullTitleBody`。
+ * （本仓 PR 号与 issue 号共用一套编号空间，2110 这样的号既是一条 PR、也可能正好是某个人的 issue）。
+ * 拿整行去提号就会把「关掉这个 PR」读成「关掉那张 issue」——而那是一张别人正在用的单子。同一件事的列表侧形态见 `pullTitleBody`。
  *
  * @param {string} text 标题本体
  * @returns {number[]}
@@ -66,10 +60,9 @@ export function issueNumbersFromText(text) {
 }
 
 /**
- * 「像号，但不是认领形态」的那一半 —— 正文里裸写的引用（ISSUE #2646 的期望 2）。
+ * 「像号，但不是认领形态」的那一半 —— 正文里裸写的引用（ISSUE 2646 的期望 2）。
  *
- * 它**不参与关单**，只用来把那件事念成一次可读的**拒绝**：静默不关与静默关掉，
- * 对读者是同一种「不知道有没有处理」，而引用本身是有信息量的（「这格与 #730 同源」）。
+ * 它**不参与关单**，只用来把那件事念成一次可读的**拒绝**：静默不关与静默关掉，对读者是同一种「不知道有没有处理」，而引用本身是有信息量的（「这格与 730 同源」）。
  *
  * @param {string} text 标题本体
  * @returns {number[]}
@@ -84,12 +77,11 @@ export function referencedNotClaimed(text) {
  *
  * 两条通道，前提**刻意不同**（ISSUE #2199）：
  *   · **本轮号**（从落地那一行的标题本体取）：前提是「本轮合并已验真」—— #2070 那批的口径，一字未改；
- *   · **人点名的号**（`--close-issue 2179`）：本轮没合并时，前提换成「平台侧查得到它随某条
- *     **已合并**的 PR 落地」（`proofs` 那份读数）—— 这是给「早已落地却没关掉」的单子开的补关入口。
+ *   · **人点名的号**（`--close-issue 2179`）：本轮没合并时，前提换成「平台侧查得到它随某条 **已合并**的 PR 落地」（`proofs` 那份读数）—— 这是给「早已落地却没关掉」的单子开的补关入口。
  * 两条都不许在**没有任何落地证明**时关单（见文件头那条不许）。
  *
  * 退码口径沿用三态：要求了却没有结论 ⇒ `NOT_RUN`（2），不是静默跳过；`2` 压过 `0`，
- * 所以「误带旗标在轮询那一跳」当场就读得出来。
+ * 所以「误带旗标在轮询那一跳」当场就读得出来。**唯一例外**（ISSUE 7213）：本轮合并已验真、但落地行标题无认领号且人也没点名 —— 那是「按设计跳过」（无事可做），落 `SKIPPED`（9）且整链合码时被滤掉，不再与「没跑起来」同形。
  *
  * @param {{
  *   requested: boolean,
@@ -101,9 +93,8 @@ export function referencedNotClaimed(text) {
  *   proofRan?: boolean,
  *   asMerged?: {state: "merged" | "not-merged" | "unreadable", title: string, prNumber: number} | null,
  * }} input `proofRan` = 那一趟反查**跑起来了没有**（false ⇒ 取不到列表，不构成结论）；
- *   `asMerged` = 人点名那条 PR 的**平台回读结果**（ISSUE #2491，见 `fetchPullMergeProof`）——
- *   给了它就不必再走「按标题反查」那一路，三种状态各有出口
- * @returns {{act: boolean, code: number | null, numbers: number[], sources: Map<number, string>, unproven: number[], reason: string}}
+ *   `asMerged` = 人点名那条 PR 的**平台回读结果**（ISSUE 2491，见 `fetchPullMergeProof`）——给了它就不必再走「按标题反查」那一路，三种状态各有出口
+ * @returns {{act: boolean, skipped?: boolean, code: number | null, numbers: number[], sources: Map<number, string>, unproven: number[], reason: string}}
  */
 export function decideCloseIssue({
   requested,
@@ -144,9 +135,12 @@ export function decideCloseIssue({
     }
     const uniq = [...new Set(numbers)];
     if (uniq.length === 0) {
+      /* 按设计跳过（ISSUE 7213）：合并验真过，但没有任何号可关 —— 标题认领与
+       * 人点名都缺席 ⇒ 这一格的结论就是「无事可做」，不是「没跑起来」。 */
       return {
         act: false,
-        code: CODE.NOT_RUN,
+        skipped: true,
+        code: CODE.SKIPPED,
         numbers: [],
         sources,
         unproven: [],
@@ -252,14 +246,12 @@ export function decideCloseIssue({
 }
 
 /**
- * 「这张单是不是随某条**已合并**的 PR 落过地」—— 问平台，不问人（ISSUE #2199）。
+ * 「这张单是不是随某条**已合并**的 PR 落过地」—— 问平台，不问人（ISSUE 2199）。
  *
  * 两个坑都在这份读数的形状里：
  *   · `pulls list-pulls` 的 `--state` **没有** `merged` 这一档（实测只有 `open|closed|all`），
- *     而 `closed` 里混着「被合并」与「被关掉没合」两种 —— 所以只认逐条的 `is_merged`，
- *     不认列表页那个状态词（与「信封上的 `status` 是 HTTP」同一族取法）。
- *   · 平台在 squash 那一行末尾拼的 `(#<PR 号>)` 与 issue 号共用编号空间
- *     ⇒ 先 `pullTitleBody` 剥回标题本体，再提号。
+ *     而 `closed` 里混着「被合并」与「被关掉没合」两种 —— 所以只认逐条的 `is_merged`，不认列表页那个状态词（与「信封上的 `status` 是 HTTP」同一族取法）。
+ *   · 平台在 squash 那一行末尾拼的 `(#<PR 号>)` 与 issue 号共用编号空间 ⇒ 先 `pullTitleBody` 剥回标题本体，再提号。
  *
  * 只扫最近若干条（有界）：扫不到就如实报「在最近 N 条里查不到」，不念成「没落地」。
  *
@@ -323,19 +315,17 @@ export function findMergedPullProofs(ctx) {
 }
 
 /**
- * 人点名「随哪条 PR 落地」时，那条 PR 合没合并**仍去问平台**（ISSUE #2491）。
+ * 人点名「随哪条 PR 落地」时，那条 PR 合没合并**仍去问平台**（ISSUE 2491）。
  *
  * 这一格存在的原因：`findMergedPullProofs` 那一路只认「PR 标题里点名的 `(#号)`」，而每日档
  * 自动立案的单子（提单人 `ci-daily`，标题是「构建 sn · 事件 · 时刻 · 红在哪一格」）
- * 从不被任何 PR 标题点名 —— 于是**修法来自另一张人立的单**时，这张自动单结构上拿不到证明，
- * 只能人工绕过关单（本仓实测绕过一次）。人给的不是一条结论，只是一条**凭据编号**；
- * 结论仍从这里出：`pulls get-pull -v` 的 `data.is_merged` 原值。
+ * 从不被任何 PR 标题点名 —— 于是**修法来自另一张人立的单**时，这张自动单结构上拿不到证明，只能人工绕过关单（本仓实测绕过一次）。
+ * 人给的不是一条结论，只是一条**凭据编号**；结论仍从这里出：`pulls get-pull -v` 的 `data.is_merged` 原值。
  *
  * 三态出口（口径同 §13.6.4「拿不到测量 ≠ 测量结果是红的」）：
  *   · `merged`     —— `data.is_merged === true`（**只认这一格**；信封上的 HTTP `status` 与它无关）；
  *   · `not-merged` —— 取到了这条 PR 而 `is_merged` 是 `false` ⇒ 前提被推翻（那是**事实**，落红）；
- *   · `unreadable` —— 命令没起来 / 输出不是 JSON / 回读里没有 `is_merged` 那一格
- *     （含「那条 PR 不存在」这种平台不给对象的形状）⇒ **没有结论**，不猜。
+ *   · `unreadable` —— 命令没起来 / 输出不是 JSON / 回读里没有 `is_merged` 那一格（含「那条 PR 不存在」这种平台不给对象的形状）⇒ **没有结论**，不猜。
  *
  * @param {{run: CloseRun, slug: string, prNumber: number}} ctx
  * @returns {{state: "merged" | "not-merged" | "unreadable", title: string, prNumber: number}}
@@ -400,12 +390,9 @@ export function fetchPullMergeProof({ run, slug, prNumber }) {
  * }} ctx
  *   `handle` / `mkTmp` 是「关完之后补结束评论并撤处理人标签」那一格的执行面：
  *   未配留痕、或调用方没给临时文件落点时，那一格**跳过**（关单本身照常）。
- *   `asMerged` 是人点名的**凭据编号**（不是结论）—— 给了它就去回读那条 PR 的 `is_merged`，
- *   并**不再**扫「已合并 PR」那份列表（ISSUE #2491）。
- *   `dryRun` 是「预览就是预览」（ISSUE #2766）：这一族的读面（落地证明的回读、
- *   该不该关的判决、条目形态读数）照跑，**第一件写动作之前**停下并把要写什么念出来。
- *   过去「只补关」那一路没把它传进来，于是 `--dry-run --close-issue=<号>` 三件写动作
- *   （置 closed、发「开发结束」评论、撤处理人标签）一件不落 —— 预览一次就把单子真关了。
+ *   `asMerged` 是人点名的**凭据编号**（不是结论）—— 给了它就去回读那条 PR 的 `is_merged`，并**不再**扫「已合并 PR」那份列表（ISSUE 2491）。
+ *   `dryRun` 是「预览就是预览」（ISSUE 2766）：这一族的读面（落地证明的回读、该不该关的判决、条目形态读数）照跑，**第一件写动作之前**停下并把要写什么念出来。
+ *   过去「只补关」那一路没把它传进来，于是 `--dry-run --close-issue=<号>` 三件写动作（置 closed、发「开发结束」评论、撤处理人标签）一件不落 —— 预览一次就把单子真关了。
  * @returns {number} `CODE` 之一
  */
 export function closeIssues(ctx) {
@@ -417,8 +404,7 @@ export function closeIssues(ctx) {
     landed = null,
     explicit = [],
     handle = null,
-    /* 「我是谁」是不是**人填的**（ISSUE #2833）：false 时「不代发」那格要念出
-     * 「取的名字」这条因，不许让它长得像「处理人真是别人」。 */
+    /* 「我是谁」是不是**人填的**（ISSUE 2833）：false 时「不代发」那格要念出「取的名字」这条因，不许让它长得像「处理人真是别人」。 */
     handleExplicit = undefined,
     mkTmp = null,
     asMerged = null,
@@ -456,6 +442,18 @@ export function closeIssues(ctx) {
     asMerged: asMergedProof,
   });
   if (!plan.act) {
+    /* 按设计跳过（ISSUE 7213）：合并验真过但无号可关 —— 结论是「无事可做」，
+     * 落 SKIPPED（整链合码时滤掉），不再与「没跑起来」共用一个 2。标题里若有
+     * 裸写引用，顺手把它们与手动出口一并念出来（那一行往往就是该补关的单）。 */
+    if (plan.code === CODE.SKIPPED) {
+      log(`[ship] 关单：**按设计跳过**（不是失败）：${plan.reason}`);
+      for (const n of referencedNotClaimed(title)) {
+        log(
+          `[ship] 标题引用了 #${n}（非认领形态）⇒ 没关：补关请 --close-issue ${n} --as-merged <PR号>`,
+        );
+      }
+      return CODE.SKIPPED;
+    }
     if (plan.code === CODE.NOT_RUN) {
       log(`[ship] 关单这一格**没有执行**：${plan.reason}`);
       return CODE.NOT_RUN;
@@ -499,10 +497,7 @@ export function closeIssues(ctx) {
       codes.push(CODE.READOUT_MISSING);
       continue;
     }
-    log(
-      `[ship] #${number} **不关**：查不到它的落地证明 ⇒ 这一格对它没有结论` +
-        "（不是「它没落地」，也不是「请你手动」）",
-    );
+    log(`[ship] #${number} **不关**：查不到它的落地证明 ⇒ 没有结论（不判「没落地」）`);
   }
 
   /* 预览就是预览（ISSUE #2766）。上面那些行全是**判决**：凭据从平台回读、该不该关由
@@ -536,8 +531,7 @@ export function closeIssues(ctx) {
     ]);
     if (!put) {
       log(
-        `[ship] #${number}：关闭调用没有拿到 JSON 回执（cnb 不在 / 输出不是 JSON）` +
-          " ⇒ 记「没有执行者」，不去猜它成没成。",
+        `[ship] #${number}：关闭调用没拿到 JSON 回执（cnb 不在 / 输出非 JSON）⇒ 记「没有执行者」`,
       );
       codes.push(CODE.NOT_RUN);
       continue;
@@ -559,13 +553,10 @@ export function closeIssues(ctx) {
     const state = stateMissing ? (d ? "(缺键)" : "(取不到)") : String(d.state);
     const reason = d?.state_reason ?? "(无)";
     const at = d?.closed_at ?? "(无)";
-    log(
-      `[ship] #${number} 回读：state=${state} state_reason=${reason} closed_at=${at}${
-        landed?.sha
-          ? ` · 落地那一行 sha=${short(landed.sha)}`
-          : ` · 落地证明：${plan.sources.get(number) ?? "(未标注)"}`
-      }`,
-    );
+    const proof = landed?.sha
+      ? `落地那一行 sha=${short(landed.sha)}`
+      : `落地证明：${plan.sources.get(number) ?? "(未标注)"}`;
+    log(`[ship] #${number} 回读：state=${state} state_reason=${reason} closed_at=${at} · ${proof}`);
     /* 「走到哪了」（ISSUE #3083）：关单这一格的身份是 issue 号 + 回读的 state 两件
      * 原值 —— 关没关成从这一行就看得见，不用等到「结论：exit N」。 */
     reportStage(log, "关单", { issue: number, state, state_reason: reason, closed_at: at });

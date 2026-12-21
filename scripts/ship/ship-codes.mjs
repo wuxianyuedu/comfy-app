@@ -14,6 +14,10 @@
  *     （与 premerge-check.mjs / base-check.mjs 的三态同口径，2 的压栈语义不变）。
  *   - `3`–`8` 是 ship 对「没跑起来」与「树之外的原因」的细分：CI / 合并自动化可以
  *     照旧按「非零即不过」消费；人看退码直接定位是哪一类。
+ *   - `9` SKIPPED **不在**没跑起来家族里：它是「格子跑过了、结论是无事可做」
+ *     （ISSUE 7213：全托管下落地行标题无认领号时，关单格按设计跳过）——
+ *     合码时**不参与压栈**（压过红/绿会把它自己变成失败，正是那一单的病灶）；
+ *     它只作「格内结论」，整链出口经 `combineShipCodes` 过滤后仍按 0/1/2 家族落。
  *
  * 码表（与 CODE_TABLE 一一对应，对账测试锁死）：
  *   0 GREEN            走到终态且事实为绿
@@ -25,6 +29,7 @@
  *   6 GUARD_REFUSED    守卫拦住这一跳（已随 PR 落地 #2250 / 跑期内分支被切换 #2812）
  *   7 PREFLIGHT        本地前置不成立（非 git 检出 / 在 master 上 / 缺碎片 / 依赖没装）
  *   8 PUSH_REJECTED    push 被远端 ref 抢先（fetch first / non-fast-forward）—— 不是判据红
+ *   9 SKIPPED          按设计跳过（格子跑过、无事可做）—— 不计入失败，整链出口里被滤掉
  */
 
 /**
@@ -40,6 +45,7 @@ export const CODE = {
   GUARD_REFUSED: 6,
   PREFLIGHT: 7,
   PUSH_REJECTED: 8,
+  SKIPPED: 9,
 };
 
 /**
@@ -103,6 +109,12 @@ export const CODE_TABLE = Object.freeze([
     semantics: "push 被远端 ref 抢先（fetch first / non-fast-forward）—— 树之外的原因，不是判据红",
     next: "git fetch <远端> && git merge <远端>/<分支>（或 rebase）→ git push → 重跑 pnpm ship",
   },
+  {
+    code: CODE.SKIPPED,
+    name: "SKIPPED",
+    semantics: "按设计跳过（格子跑过了，结论是「无事可做」）—— 不计入失败（ISSUE 7213）",
+    next: "无；要补办时按日志里的手动出口点名（如 pnpm ship --close-issue <号> --as-merged <PR>）",
+  },
 ]);
 
 /** 码 → 名字（给错误文案带码用；取不到就照实念「?」，不猜）。 */
@@ -124,14 +136,19 @@ export function codeTag(code) {
  * 理由与三态时代相同：「没拿到测量」与「测量结果是红的」是两件事，混起来就是
  * 静默失效；同族取**最早**那一格（codes 按阶段序排，越靠前越靠近根因）。
  *
+ * `SKIPPED`（9）**不参与压栈**（ISSUE 7213）：它不是「没拿到测量」，而是
+ * 「格子跑过了、结论是无事可做」—— 让它压过红/绿，等于把「按设计跳过」读成失败。
+ * 过滤后照常算；一格结论都没有剩下 ⇒ `GREEN`（没有一格是红的或没跑起来的）。
+ *
  * @param {number[]} codes
  * @returns {number}
  */
 export function combineShipCodes(codes) {
-  const [firstNotRun] = codes.filter((c) => c >= CODE.NOT_RUN);
+  const rest = codes.filter((c) => c !== CODE.SKIPPED);
+  const [firstNotRun] = rest.filter((c) => c >= CODE.NOT_RUN);
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   if (firstNotRun !== undefined) {
     return firstNotRun;
   }
-  return codes.includes(CODE.RED) ? CODE.RED : CODE.GREEN;
+  return rest.includes(CODE.RED) ? CODE.RED : CODE.GREEN;
 }

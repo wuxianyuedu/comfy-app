@@ -333,17 +333,26 @@ describe("combineShipCodes：2 压过 1", () => {
     expect(combineShipCodes([])).toBe(CODE.GREEN);
   });
 
+  it("SKIPPED 不进压栈（7213）：按设计跳过不算失败，压过红/绿会把它自己变成失败", () => {
+    expect(combineShipCodes([CODE.GREEN, CODE.SKIPPED])).toBe(CODE.GREEN);
+    expect(combineShipCodes([CODE.SKIPPED])).toBe(CODE.GREEN);
+    /* 跳过不掩盖真红、也不掩盖真没跑起来 —— 过滤它，其余照常压。 */
+    expect(combineShipCodes([CODE.SKIPPED, CODE.RED])).toBe(CODE.RED);
+    expect(combineShipCodes([CODE.SKIPPED, CODE.NOT_RUN])).toBe(CODE.NOT_RUN);
+    expect(combineShipCodes([CODE.SKIPPED, CODE.RED, CODE.NOT_RUN])).toBe(CODE.NOT_RUN);
+  });
+
   it("三态的字面值钉住（0 绿 / 1 红 / 2 没跑起来），与 premerge-check 同口径", () => {
     expect([CODE.GREEN, CODE.RED, CODE.NOT_RUN]).toEqual([0, 1, 2]);
   });
 });
 
 describe("ISSUE #3083：码表对账 —— 出口散落了谁的码，这条先红", () => {
-  it("CODE 与 CODE_TABLE 一一对应：0–8 连续、名字唯一、每个码都有语义与下一步", () => {
+  it("CODE 与 CODE_TABLE 一一对应：0–9 连续、名字唯一、每个码都有语义与下一步", () => {
     /* 用户拍板「看到退码就知道是什么问题」：这张表是码↔语义的唯一出处
      * （`scripts/ship/ship-codes.mjs`），后续新增出口若绕开它写魔数、或加了码不补
      * 语义行，这条先红 —— 不许出现「有码没名字」或「两码同名」。 */
-    expect(CODE_TABLE.map((r) => r.code)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(CODE_TABLE.map((r) => r.code)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
     const names = CODE_TABLE.map((r) => r.name);
     expect(new Set(names).size).toBe(names.length);
     for (const [key, value] of Object.entries(CODE)) {
@@ -658,14 +667,15 @@ describe("decideCloseIssue：要求了但没合并 ⇒ 不是「跳过」，是 
     expect(d.reason).toContain("没有");
   });
 
-  it("要求了、也合上了，但标题里没有号 ⇒ 也按 NOT_RUN，并说出喂进去的是哪一行", () => {
+  it("要求了、也合上了，但标题里没有号 ⇒ 按设计跳过（SKIPPED），不再与「没跑起来」同形（7213）", () => {
     const d = decideCloseIssue({
       requested: true,
       landedVerified: true,
       title: "docs(x): 这行没写号",
     });
     expect(d.act).toBe(false);
-    expect(d.code).toBe(CODE.NOT_RUN);
+    expect(d.skipped).toBe(true);
+    expect(d.code).toBe(CODE.SKIPPED);
     expect(d.reason).toContain("docs(x): 这行没写号");
   });
 
@@ -1865,6 +1875,42 @@ describe("closeIssues：回执不算结论，独立回读三件原值才算", ()
     expect(code).toBe(CODE.NOT_RUN);
     expect(f.calls).toEqual([]);
     expect(f.log.join("\n")).toContain("没有执行");
+  });
+
+  it("合上了但标题无号、人也没点名 ⇒ 按设计跳过（SKIPPED）：cnb 一次都不碰，不再读成失败（7213）", () => {
+    /* 全托管现场（ISSUE 7213）：合并 ✓、清分支 ✓、关单无事可做 —— 旧形状退 2，
+     * 屏幕结论行「有一步没跑起来」把一次成功交付读成失败。 */
+    const f = io({});
+    const code = closeIssues({
+      run: f.run,
+      log: (l) => f.log.push(l),
+      slug: "org/repo",
+      closeIssue: true,
+      landed: { title: "docs(x): 这行没写号", sha: "abc1234", verified: true },
+    });
+    expect(code, f.log.join("\n")).toBe(CODE.SKIPPED);
+    expect(f.calls).toEqual([]);
+    const all = f.log.join("\n");
+    expect(all).toContain("按设计跳过");
+    expect(all).toContain("不是失败");
+    expect(all).toContain("docs(x): 这行没写号");
+  });
+
+  it("跳过时标题里的裸引用顺手给补关出口：号与 --as-merged 都替人念出来（7213）", () => {
+    const f = io({});
+    const ref = 7115;
+    const code = closeIssues({
+      run: f.run,
+      log: (l) => f.log.push(l),
+      slug: "org/repo",
+      closeIssue: true,
+      landed: { title: `feat(docs): 与 #${ref} 同源的一格`, sha: "abc1234", verified: true },
+    });
+    expect(code, f.log.join("\n")).toBe(CODE.SKIPPED);
+    const all = f.log.join("\n");
+    expect(all).toContain(`标题引用了 #${ref}`);
+    expect(all).toContain(`--close-issue ${ref}`);
+    expect(all).toContain("--as-merged");
   });
 
   it("已经关着的单子再跑一次：幂等，回读带的是第一次那个时刻", () => {
