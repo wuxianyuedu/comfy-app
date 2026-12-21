@@ -9,7 +9,6 @@ function makeSettings(patch: Partial<AppSettings> = {}): AppSettings {
     comfyCliPython: "",
     comfyuiAutoStart: true,
     comfyuiPort: 0,
-    loginRequired: false,
     exitKillComfyui: false,
     exitKillOllama: true,
     closeKeepTray: false,

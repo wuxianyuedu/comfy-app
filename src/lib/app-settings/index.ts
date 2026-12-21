@@ -119,14 +119,6 @@ export type AppSettings = {
   exitKillComfyuiDefaultMigrated?: boolean;
   /** 同 exitKillComfyui，作用于应用拉起的 Ollama serve 进程。 */
   exitKillOllama: boolean;
-  /**
-   * 关闭主窗口时的行为（ISSUE #4680）：
-  /**
-   * 是否要求登录才能调用 REST 接口（自定义节点解析 / 素材 / 上传 /
-   * 日志 / LLM 配置等）。false（默认，本机单用户模式）= 未登录自动落到
-   * 演示用户，与 tRPC authedProcedure 的回退一致；true = 严格 401。
-   */
-  loginRequired: boolean;
 };
 
 export const DEFAULTS: AppSettings = {
@@ -141,7 +133,6 @@ export const DEFAULTS: AppSettings = {
   blenderPath: process.env.COMFYAPP_BLENDER ?? "",
   comfyuiAutoStart: true,
   comfyuiPort: 0,
-  loginRequired: false,
   exitKillComfyui: false,
   exitKillOllama: true,
   /** 关闭主窗 = 退出（默认）；true = 关窗后隐藏主窗、托盘保留、后台继续运行（#4680）。 */
