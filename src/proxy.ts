@@ -36,7 +36,9 @@ export function proxy(req: NextRequest) {
   /* 这条 rewrite 的职责变了，说清：产物根以前在 `public/generated/`，而 `public/**`
    * 由 Next **按静态文件直接发出**、不经过任何 route handler —— 于是把 URL 里的
    * `api/` 去掉就整条绕过，且绕得毫无动静（本机实测：同一份图静态形状 200、
-   * 带闸形状 401，`loginRequired` 开着、无会话）。那是一堵不存在的墙。
+   * 带闸形状 401）。那是一堵不存在的墙 —— 登录流程与那把闸今天都已移除，
+   * 产物统一由 `/api/generated/**` 那一处路由送达（做法是路径穿越判据，
+   * 不是按用户归属拦截）。
    *
    * 现在根搬到 `generated/`（`generatedRoot()`），静态通道**不存在了**：
    * `/generated/**` 不再对应磁盘上的真文件，这条 rewrite 因此从「安全上的必须」

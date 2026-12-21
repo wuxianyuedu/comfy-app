@@ -1,0 +1,3 @@
+## Fixed
+
+- **产品文档 16 处「状态」漂移按代码改对**（`docs/product/` + `docs/guide-console.md`）：落后于代码的一批（五锚与选段的界面已接、视觉评审已落地、集号 / 季号唯一约束已在、抽卡优选与 LoRA 绑定已上线、应用更新 / 剧本质量 / 资产上传的完成度被低估）与领先于代码的一批（CV-05 入口已退役却写已上线、三个审批停点只有阶段级实停、`runWouldExceedCap` 无调用方却写「上限判定已上线」、逐镜口型开关只在 MCP 调用入参上、两处「同一份真值」没写完成片产物除外）逐条改正。`docs/product/README.md` §5 新增「改状态的三问」（代码在哪 / 验收哪几条达标 / 承接单是否已合并），`feature-catalog.md` §3 的非已上线清单按状态列重排（补上灰度的 FR-AG-05 与 FR-CF-08、部分实现的 FR-AG-02 / 06 与 FR-AL-04），「实现侧已知问题：当前无」改成指向平台 open 单。`docs/guide-console.md` 与 `src/proxy.ts`、`src/app/api/tasks/[id]/stream/route.ts` 的过时注释改对：`loginRequired` 闸已随登录流程移除，控制台第二道会话闸今天恒通过。
