@@ -74,11 +74,13 @@ function registerMediaTools(server: McpServer, media: WorkshopMediaExecutor | un
       },
     },
     async (args) => {
-      const size =
-        toSizeSpec({ ratio: args.ratio, clarity: args.clarity, multiple: args.multiple }) ??
-        (args.characterId && !args.shotId
+      const hasSizeArg =
+        args.ratio !== undefined || args.clarity !== undefined || args.multiple !== undefined;
+      const size = hasSizeArg
+        ? toSizeSpec({ ratio: args.ratio, clarity: args.clarity, multiple: args.multiple })
+        : args.characterId && !args.shotId
           ? toSizeSpec({ ratio: "3:4", clarity: "2K" })
-          : undefined);
+          : toSizeSpec({});
       if (media)
         return json(
           await media.renderShotImage({
