@@ -17,7 +17,7 @@
  *
  * ── 它判什么（ISSUE #2513 把面收在调用点上；ISSUE #2562 扩规则与覆盖面）──────
  *
- * `scripts/` / `tools/` / `.storybook/` / `e2e/` 下的 `.mjs` `.cjs` `.ts` `.tsx` `.jsx` 里，
+ * `src/` / `scripts/` / `tools/` / `.storybook/` / `e2e/` 下的 `.mjs` `.cjs` `.ts` `.tsx` `.jsx` 里，
  * **剥掉注释、并在实参里跳过字符串内容之后**，收三类「起子进程走 shell」的形态：
  *
  *   ① `spawn` / `spawnSync` / `exec` / `execFile` / `execFileSync` / `fork` 的**实参对象字面量**
@@ -51,7 +51,6 @@
  *   · 不判「该不该起这个进程」（那是各调用方的事）；
  *   · 不做 AST（括号配平 + 跳过字符串对本仓这批扁平的选项对象足够，而 AST 会把这份判据
  *     钉在某个 parser 版本上）；
- *   · 不扫 `src/**`（那一侧的进程动作归硬规则 3 的 `kill-process-tree` 那一族，另有判据）；
  *   · 不追运行时拼出来的 `.cmd`/`.bat` 命令（如 `path.join(dir, "pnpm" + ".cmd")`，
  *     与整份脚本「不 AST」的取向一致 —— 那是判据的已知边界，静态面里它看不见）。
  *
@@ -358,10 +357,9 @@ function collect(dir, out = []) {
   return out;
 }
 
-/* 要扫的根下子目录（ISSUE #2562：从只扫 `scripts/` 扩到 `tools/` `.storybook/` `e2e/`）。
- * `src/**` 仍**不扫** —— 那一侧的进程动作归硬规则 3 的 `kill-process-tree` 那一族，
- * 另有判据；把两条判据的扫描面并到一起只会让它们互相污染。 */
-const SCAN_SUBDIRS = ["scripts", "tools", ".storybook", "e2e"];
+/* 要扫的根下子目录（从 `scripts/` 扩到 `src/` `tools/` `.storybook/` `e2e/`：
+ * 服务端 `src/**` 里的 `exec(` / 裸 shell 调用同样是起子进程形态，不能留盲区）。 */
+const SCAN_SUBDIRS = ["src", "scripts", "tools", ".storybook", "e2e"];
 
 /**
  * 扫一遍，给出违例清单。
@@ -392,8 +390,7 @@ export function findShellOptions(root = ROOT) {
 
 /* 直接执行时给人读的报告（`node scripts/gates/spawn-shell-scan.mjs [--root <dir>]`）。
  * `--root` 供阳性对照（canary）：在临时树里放一个已知违例，确认本脚本退出码非 0。 */
-// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
+if (import.meta.filename === path.resolve(process.argv.at(1) ?? "")) {
   const rootFlag = process.argv.indexOf("--root");
   const scanRoot = rootFlag === -1 ? ROOT : process.argv[rootFlag + 1];
   const offenders = findShellOptions(scanRoot);
@@ -409,7 +406,7 @@ if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.me
     process.exit(1);
   }
   const msg =
-    "[spawn-shell-scan] OK：scripts/ tools/ .storybook/ e2e/ 里没有起子进程走 shell 的形态（含 exec/execSync 与 .cmd/.bat 直接 spawn）";
+    "[spawn-shell-scan] OK：src/ scripts/ tools/ .storybook/ e2e/ 里没有起子进程走 shell 的形态（含 exec/execSync 与 .cmd/.bat 直接 spawn）";
   if (process.argv.includes("--json")) {
     process.stdout.write(JSON.stringify({ ok: true, offenders }));
   } else {

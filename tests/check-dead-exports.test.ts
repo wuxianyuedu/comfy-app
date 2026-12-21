@@ -226,4 +226,28 @@ describe("check-dead-exports.cjs（提交门槛）", () => {
       expect(result).toContain("有消费");
     }
   });
+
+  test("无关文件里的字符串、属性名、同名导出都不再算消费（图判据收紧识别面）", ({ repo }) => {
+    repo.write("src/lib/util.ts", "export function orphan(): number {\n  return 1;\n}\n");
+    repo.write(
+      "src/components/other.ts",
+      'const s = "orphan";\nconst obj = { orphan: 1 };\nexport const x = s + obj.orphan;\n',
+    );
+    repo.write("src/lib/same-name.ts", "export function orphan(): number {\n  return 2;\n}\n");
+    const { code, output } = repo.run();
+    expect(code).toBe(1);
+    expect(output).toContain("src/lib/util.ts#orphan");
+  });
+
+  test("export * 桶再导出：下游经桶消费仍算消费（图沿再导出传递）", ({ repo }) => {
+    repo.write("src/lib/parts.ts", "export function viaBarrel(): number {\n  return 1;\n}\n");
+    repo.write("src/lib/barrel.ts", 'export * from "./parts";\n');
+    repo.write(
+      "src/components/use.ts",
+      'import { viaBarrel } from "@/lib/barrel";\nexport const x = viaBarrel();\n',
+    );
+    const { code, output } = repo.run();
+    expect(code).toBe(0);
+    expect(output).toContain("零消费导出");
+  });
 });

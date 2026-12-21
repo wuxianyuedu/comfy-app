@@ -9,6 +9,9 @@
  * 抄三份 = 三处漂移，而漂移的形态是静默的（某一处漏了 `/index.ts`，判据就永远看不见
  * 那一类断链）。ISSUE #5441 就是把它收成一份的那一轮。
  *
+ * 识别面：静态 import、裸副作用 import、`export … from`（值 vs type）、字面量
+ * 动态 `import()` 与 `require()`；模板串含 `${}` 的说明符标 `unresolved` 交调用方
+ * 「需人工确认」。不识别：运行时拼接出的说明符（无法静态解析，按 unresolved 处理）。
  * 刻意**只做读**：解析说明符、判断落盘文件、去注释、抽 import。判据各自的
  * 「往哪走、走到谁停下」是它们自己的事（硬规则 24 的边界：共享内核里不放任何
  * 一侧的判据代码）。
@@ -60,16 +63,14 @@ export function stripComments(src) {
  * 调用方据此跳过 —— 类型导入不进运行时图。
  *
  * @param {string} src 已去注释的源码
- * @returns {Array<{ clause: string, spec: string }>}
+ * @returns {Array<{ clause: string, spec: string, unresolved?: boolean }>}
  */
 export function parseImports(src) {
-  /** @type {Array<{ clause: string, spec: string }>} */
+  /** @type {Array<{ clause: string, spec: string, unresolved?: boolean }>} */
   const out = [];
   const fromRe = /import\s+(?<clause>[\s\S]*?)\s+from\s+["'](?<spec>[^"']+)["']/g;
   let m;
   while ((m = fromRe.exec(src))) {
-    /* 两个命名组都是正则要求成立的（`from` 与引号内说明符都在模式里），
-     * 默认值只是把这件事写给类型检查器 —— 不是运行期分支。 */
     const clause = m.groups?.clause ?? "";
     const spec = m.groups?.spec ?? "";
     out.push({ clause: clause.replaceAll(/\s+/g, " ").trim(), spec });
@@ -78,6 +79,27 @@ export function parseImports(src) {
   while ((m = bareRe.exec(src))) {
     const spec = m.groups?.spec ?? "";
     out.push({ clause: "", spec });
+  }
+  /* 再导出（`export … from`）：值边与类型边分开；`export type … from` 的 clause
+   * 以 `type ` 开头，下游与 `import type` 同一条过滤。 */
+  const exportRe = /(?:^|\n)\s*export\s+(?<clause>[^;]*?)\s+from\s+["'](?<spec>[^"']+)["']/g;
+  while ((m = exportRe.exec(src))) {
+    const raw = (m.groups?.clause ?? "").replaceAll(/\s+/g, " ").trim();
+    if (raw === "") {
+      continue;
+    }
+    const spec = m.groups?.spec ?? "";
+    out.push({ clause: raw.startsWith("type ") ? raw : `export ${raw}`, spec });
+  }
+  /* 动态 `import("…")` / `require("…")`：字面量可解析；模板串含 `${}` 时说明符算不出，
+   * 标 `unresolved` 交给调用方按「需人工确认」处理，不冒充已判过。 */
+  const callRe =
+    /(?:^|[^\w$.])(?:import|require)\s*\(\s*(?<quote>["'`])(?<spec>[\s\S]*?)\k<quote>\s*\)/g;
+  while ((m = callRe.exec(src))) {
+    const quote = m.groups?.quote ?? "";
+    const spec = m.groups?.spec ?? "";
+    const unresolved = quote === "`" && spec.includes("${");
+    out.push({ clause: "dynamic", spec, ...(unresolved ? { unresolved: true } : {}) });
   }
   return out;
 }
