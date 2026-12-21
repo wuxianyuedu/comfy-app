@@ -1,12 +1,12 @@
 import type * as LoggerModule from "~/lib/core/logger";
 import type * as EnvfileModule from "~/lib/envfile";
-import type * as RawModule from "~/lib/comfyui/raw";
-import { readEnvVar } from "~/lib/envfile";
+
 import type * as AppSettingsModule from "~/lib/app-settings/app-settings.server";
 import type * as ImportSourceModule from "~/lib/comfyui/import-source";
+import type * as RawModule from "~/lib/comfyui/raw";
 /**
  * workflow.router 集成测试。mock 只限：db（`tests/helpers/test-db.ts` 内存替身）、better-auth `getSession`、logger（静音）、
- * envfile（屏蔽真 `.env` 的 `LOCAL_WORKFLOWS_PATH`）、importSource（免真实磁盘）、raw 的 `fetchObjectInfo` 钉 null
+ * envfile（屏蔽真 `.env`）、importSource（免真实磁盘）、raw 的 `fetchObjectInfo` 钉 null
  * （本机开 ComfyUI 时 COMBO 候选会变真数据，断言随开发机漂）。其余全走真实实现；导入链已无「转 API 图」，不需 mock 转换器。
  */
 import path from "node:path";
@@ -36,7 +36,8 @@ vi.mock("~/lib/envfile", async (importOriginal) => ({
 /* 本地工作流根目录由「设置里的 ComfyUI 路径」推导，而 data/app-settings.json 是
  * 每台机器各一份：不抹掉这层，判据就随开发机的真实安装目录而变（本机装了
  * ComfyUI 时 localRoots 非空，空库用例会假失败）。这里保留其余字段的真实取值，
- * 只把 comfyuiPath 清空。 */
+ * 把 comfyuiPath 清空，并用 rootStub 直接桩出推导结果（守卫用例据此放行/拒绝）。 */
+const rootStub = vi.hoisted(() => ({ allowed: "" }));
 vi.mock("~/lib/app-settings/app-settings.server", async (importOriginal) => {
   const mod = await importOriginal<typeof AppSettingsModule>();
   return {
@@ -45,6 +46,7 @@ vi.mock("~/lib/app-settings/app-settings.server", async (importOriginal) => {
       ...mod.getSettingsSync(),
       comfyuiPath: "",
     })),
+    deriveComfyuiWorkflowsDir: vi.fn(() => (rootStub.allowed === "" ? null : rootStub.allowed)),
   };
 });
 vi.mock("~/lib/comfyui/import-source", async (importOriginal) => ({
@@ -264,28 +266,18 @@ describe("workflow.list", () => {
 // ──────────────────────────────────── create ────────────────────────────────────
 
 /* 「本地文件导入」这两条用例的 fixture 必须落在**允许导入的根**里：create 先过一道
- * 路径闸（只允许 LOCAL_WORKFLOWS_PATH / ComfyUI workflows 目录之下的文件），根外的
- * 路径会在闸上被拦下，根本走不到用例要验的那两个分支（名称回退 / 失败透传）。
- * 根的出处与扫描器同源（`workflow-local-roots` 的 `readEnvVar` 口径）—— 这里
- * 通过被 mock 的 `readEnvVar` 播种，与生产里的取值链一致。 */
+ * 路径闸（只允许 ComfyUI workflows 目录之下的文件），根外的路径会在闸上被拦下，
+ * 根本走不到用例要验的那两个分支（名称回退 / 失败透传）。根由 `deriveComfyuiWorkflowsDir`
+ * 推导，测试里用 `rootStub` 直接桩出允许根（见文件头的 app-settings mock）。 */
 const WF_ALLOWED_ROOT = path.join(process.cwd(), "wf-allowed-root");
 
 describe("workflow.create", () => {
-  let previousRoots: string | undefined;
   beforeEach(() => {
     seedUser(tdb, { id: "user-a", email: "a@test.dev" });
-    previousRoots = process.env.LOCAL_WORKFLOWS_PATH;
-    process.env.LOCAL_WORKFLOWS_PATH = WF_ALLOWED_ROOT;
-    // 根的取值链已收口到 readEnvVar：播种走被 mock 的同一出处
-    vi.mocked(readEnvVar).mockReturnValue(WF_ALLOWED_ROOT);
+    rootStub.allowed = WF_ALLOWED_ROOT;
   });
   afterEach(() => {
-    vi.mocked(readEnvVar).mockReturnValue(null);
-    if (previousRoots === undefined) {
-      delete process.env.LOCAL_WORKFLOWS_PATH;
-    } else {
-      process.env.LOCAL_WORKFLOWS_PATH = previousRoots;
-    }
+    rootStub.allowed = "";
   });
 
   it("RAW 原件导入：默认名、坐标与原件一起落库", async () => {
@@ -359,7 +351,7 @@ describe("workflow.create", () => {
     const outside = path.join(process.cwd(), "elsewhere", "wf.json");
     const call = createCaller(makeCtx()).create({ sourcePath: outside });
     await expect(call).rejects.toMatchObject({ code: "BAD_REQUEST" });
-    await expect(call).rejects.toThrow(/只允许导入配置目录/);
+    await expect(call).rejects.toThrow(/只允许导入 ComfyUI workflows 目录/);
     expect(importFromLocalPath).not.toHaveBeenCalled();
   });
 
