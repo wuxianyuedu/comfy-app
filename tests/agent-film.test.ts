@@ -1,11 +1,17 @@
 // agent-film CLI 的离线单测：纯逻辑 + 轮询状态机（注入假 request，不发真网络）。
 // 被测模块是 @ts-nocheck 的 .mjs，但经 JSDoc 仍带类型，故测试里对 any 参数做窄标注。
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
+import { resolveAppPort, resolveRepoRoot } from "../scripts/app-port.mjs";
+import { stripComments } from "./helpers/strip-comments";
 import {
   buildStartCall,
   buildStatusCall,
-  DEFAULT_URL,
+  defaultBaseUrl,
+  describeConnectionFailure,
   driveFilmRun,
   formatStep,
   formatStatus,
@@ -17,11 +23,15 @@ import {
 const noopSleep = () => Promise.resolve(undefined);
 
 describe("parseArgs", () => {
-  it("默认值：approval=auto、url 兜底、dry-run=false", () => {
+  it("默认值：approval=auto、url 来自 resolveAppPort（不再写死 3000）、dry-run=false", () => {
     const o = parseArgs([]);
     expect(o.approval).toBe("auto");
-    expect(o.url).toBe(DEFAULT_URL);
+    expect(o.url).toBe(defaultBaseUrl());
+    expect(new URL(o.url).port).toBe(String(resolveAppPort(resolveRepoRoot())));
     expect(o.dryRun).toBe(false);
+  });
+  it("--url 显式覆盖默认解析值", () => {
+    expect(parseArgs(["--url", "http://127.0.0.1:3999"]).url).toBe("http://127.0.0.1:3999");
   });
   it("非法 approval 回落 auto；正常值透传", () => {
     expect(parseArgs(["--approval", "乱"]).approval).toBe("auto");
@@ -55,7 +65,7 @@ describe("build*Call（superjson 编码）", () => {
   it("start body = {json:{...}}，仅在有工作流时带对应键", () => {
     const onlyBase = buildStartCall(parseArgs(["--project", "proj_1", "--idea", "x"]));
     expect(onlyBase.method).toBe("POST");
-    expect(onlyBase.url).toBe(`${DEFAULT_URL}/api/trpc/run.start`);
+    expect(onlyBase.url).toBe(`${defaultBaseUrl()}/api/trpc/run.start`);
     expect(onlyBase.body).toEqual({
       json: { projectId: "proj_1", goal: "x", approvalMode: "auto", source: "cli" },
     });
@@ -210,5 +220,53 @@ describe("driveFilmRun（假 request 驱动轮询状态机）", () => {
     expect(lines.some((l) => l.includes("全流程完成，已出片"))).toBe(true);
     // step1 只在 start 打印一次，轮询不重复
     expect(lines.filter((l) => l.includes("已生成剧本（7 字）"))).toHaveLength(1);
+  });
+});
+
+describe("默认地址与端口解析链", () => {
+  it("设了 COMFYAPP_PORT 后默认地址跟着变", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "agent-film-port-"));
+    try {
+      writeFileSync(path.join(dir, ".env"), "COMFYAPP_PORT=3999\n");
+      expect(new URL(defaultBaseUrl(dir)).port).toBe("3999");
+      writeFileSync(path.join(dir, ".env"), "COMFYAPP_PORT=3211\n");
+      expect(new URL(defaultBaseUrl(dir)).port).toBe("3211");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("连接类失败念出端口与覆盖办法，非连接错误原样透传", () => {
+    const url = defaultBaseUrl();
+    const text = describeConnectionFailure(url, new Error("fetch failed"));
+    expect(text).toContain(url);
+    expect(text).toContain("--url");
+    expect(text).toContain("pnpm dev");
+    expect(text).toContain(new URL(url).port);
+    expect(describeConnectionFailure(url, new Error("HTTP 500"))).toBe("HTTP 500");
+  });
+});
+
+describe("CLI 不再自带默认应用端口", () => {
+  it("scripts/platform 下的 CLI 不得写死 127.0.0.1:<端口> 字面量", () => {
+    const root = path.resolve(import.meta.dirname, "../scripts/platform");
+    const files: Array<string> = [];
+    const walk = (dir: string): void => {
+      for (const item of readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, item.name);
+        if (item.isDirectory()) {
+          walk(full);
+        } else if (full.endsWith(".mjs")) {
+          files.push(full);
+        }
+      }
+    };
+    walk(root);
+    /* 只守 CLI 面：其它脚本合法写死非本应用的端口（如 ComfyUI 的 8188），
+     * 不该被这条「连应用」的契约误伤。 */
+    const offenders = files.filter((file) =>
+      /127\.0\.0\.1:\d+/.test(stripComments(readFileSync(file, "utf8"))),
+    );
+    expect(offenders.map((f) => path.relative(root, f))).toEqual([]);
   });
 });
