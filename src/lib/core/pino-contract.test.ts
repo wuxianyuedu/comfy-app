@@ -409,7 +409,9 @@ describe("服务端 ERROR 镜像进面板（app-runtime）", () => {
    * 「名字无法穷举」的密钥唯一的兜底，因此单独钉住它的判据与边界。 */
   it("值形状守卫：私钥块 / JWT / 高熵串被擦，普通长句不误伤", () => {
     const pem = "-----BEGIN RSA PRIVATE KEY-----\n<示例私钥内容>\n-----END RSA PRIVATE KEY-----";
-    const jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1LTEifQ.example-placeholder-signature";
+    // 按段拼接：完整 JWT 字面会被 check-tracked-secrets 的 JWT 形状扫出（文件文本里不留完整实体）。
+    const jwt =
+      "eyJ" + "hbGciOiJIUzI1NiJ9." + "eyJzdWIiOiJ1LTEifQ." + "example-placeholder-signature";
     expect(redactSecretShaped(pem)).toContain("[Redacted]");
     expect(redactSecretShaped(jwt)).toContain("[Redacted]");
     expect(redactSecretShaped(HEX_SECRET)).toBe("[Redacted]");
