@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import { ChevronDown } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
@@ -125,6 +125,11 @@ const SeedModeIcon = ({ value }: { value: string }) => {
   );
 };
 
+/** 表单级只读信号：`DynamicWorkflowForm` 整表单禁用时注入 true，chip 自动落只读档。
+ *  seed 行散在 widget / 端口两条渲染路径上，用上下文传比逐层加 `disabled` 参数少两处
+ *  改动面（那两条路径所在的大函数各贴着复杂度 / 长度棘轮的存量线）。 */
+export const SeedModeFormDisabledContext = createContext(false);
+
 /** 可点击的 seed 模式 chip（画布节点 → 数值 / seed 行内联）。浮层走 `~/components/ui/popover`（规范 16
  *  §16.2.3 P2）：此前自搓 `createPortal` + fixed 定位 + 遮罩 + 滚动重定位 + Esc；节点用 absolute + transform
  *  建了层叠上下文，`z-40` 会被别的节点盖住（ISSUE #349），而 popover 本身 portal 到 body 天然满足。
@@ -132,11 +137,16 @@ const SeedModeIcon = ({ value }: { value: string }) => {
 export const SeedModeButton = ({
   mode,
   onPick,
+  disabled = false,
 }: {
+  /** 只读态：整表单禁用时（如「编辑对外参数」页签的宿主卡片）这颗 chip 仍念得出
+   *  当前「控件后行为」，但不挂浮层 —— 改动入口留在「IO 预览」与实际使用。 */
+  disabled?: boolean;
   mode: string | undefined;
   onPick: (m: string) => void;
 }) => {
   const [open, setOpen] = useState(false);
+  const formDisabled = useContext(SeedModeFormDisabledContext);
   /* 「当前模式」单一口径：没选过就**如实显示「未设定」**。显示必须与下发同一口径 ——
    * 下发侧（workflow-model-test 的四态覆盖）对未设定的处理是「不覆盖，按工作流模板
    * 自带的 control_after_generate 原样下发」。此前缺省档回退成「固定值」来换面板
@@ -144,6 +154,18 @@ export const SeedModeButton = ({
    * 却是模板的 randomize，正是这份错位报出来的。面板里无选中项 = 未设定，同样一致。 */
   const currentSeedMode: SeedMode | undefined = isSeedMode(mode) ? mode : undefined;
   const current = seedModeLabel(currentSeedMode);
+
+  if (disabled || formDisabled) {
+    /* 与可点档同尺寸同底色（h-7 / border-border-strong / bg-canvas-deep），
+     * 去掉箭头与浮层：禁用表单里这一格读得出、点不动。 */
+    return (
+      <Hint label="控件后行为 · 此界面只读，到「IO 预览」设定">
+        <span className="border-border-strong bg-canvas-deep text-ink-faint text-2xs flex h-7 shrink-0 items-center rounded-md border px-2 font-medium">
+          {current}
+        </span>
+      </Hint>
+    );
+  }
 
   return (
     <Popover onOpenChange={setOpen} open={open}>
