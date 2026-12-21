@@ -80,6 +80,38 @@ const PREFIX_SHAPES = [
     re: /\bsk-[0-9A-Za-z]{20,}\b/g,
   },
   {
+    name: "Anthropic 形态密钥（sk-ant-）",
+    re: /\bsk-ant-[0-9A-Za-z_-]{20,}\b/g,
+  },
+  {
+    name: "Hugging Face token（hf_）",
+    re: /\bhf_[0-9A-Za-z]{30,}\b/g,
+  },
+  {
+    name: "GitHub OAuth token（gho_）",
+    re: /\bgho_[0-9A-Za-z]{36,}\b/g,
+  },
+  {
+    name: "GitHub user-to-server token（ghu_）",
+    re: /\bghu_[0-9A-Za-z]{36,}\b/g,
+  },
+  {
+    name: "GitHub server-to-server token（ghs_）",
+    re: /\bghs_[0-9A-Za-z]{36,}\b/g,
+  },
+  {
+    name: "GitHub refresh token（ghr_）",
+    re: /\bghr_[0-9A-Za-z]{36,}\b/g,
+  },
+  {
+    name: "JWT（eyJ 三段式）",
+    re: /\beyJ[0-9A-Za-z_-]{10,}\.eyJ[0-9A-Za-z_-]{10,}\.[0-9A-Za-z_-]{10,}\b/g,
+  },
+  {
+    name: "智谱 GLM 形态密钥（id.secret）",
+    re: /\b[0-9a-fA-F]{32}\.[0-9A-Za-z]{16,}\b/g,
+  },
+  {
     name: "私钥实体（PEM 头 + base64 段）",
     re: new RegExp(
       `-----BEGIN [A-Z ]*PRIVATE KEY-----[^\\n]*\\n?[A-Za-z0-9+/]{${PEM_ENTITY_MIN},}`,
@@ -96,6 +128,23 @@ const PREFIX_SHAPES = [
  * ② 赋值式：键名点明是凭据，值是一段够长的引号内字符串（长度下限跟着 `MIN_VALUE_LEN` 走）。
  * 值还要单独过「类别数」这一道：CI 占位值（全小写 + 连字符）只有两类，因而自然不命中。
  */
+const ASSIGNMENT_SHAPE = "赋值式凭据（键名含 SECRET / TOKEN / KEY / PASSWORD）";
+
+/**
+ * 内置 LLM 供应商 ⇄ 它的密钥形状（对照表）。
+ *
+ * 为什么要有这张表：形状名单是按「见过的签发方」写的，而供应商表（`src/lib/llm/builtin-providers.json`）
+ * 会换轮。用例双向对账——`builtin-providers.json` 多一家而这里没登记 ⇒ 红，催着把新家的
+ * 密钥形状补进 `PREFIX_SHAPES`（或显式写明它走赋值式兜底）。表里的值必须是 `PREFIX_SHAPES`
+ * 里的 `name` 之一。
+ */
+const PROVIDER_KEY_SHAPES = {
+  // 聚合网关，无公开专属前缀：靠赋值式兜底（键名含 KEY/TOKEN 一类）
+  agnes: [ASSIGNMENT_SHAPE],
+  openai: ["sk- 形态密钥（OpenAI / Stripe 一家）"],
+  anthropic: ["Anthropic 形态密钥（sk-ant-）"],
+  deepseek: ["sk- 形态密钥（OpenAI / Stripe 一家）"],
+};
 const ASSIGNMENT_RE = new RegExp(
   `\\b[A-Za-z0-9_]*(?:SECRET|TOKEN|API_KEY|ACCESS_KEY|PRIVATE_KEY|PASSWORD|PASSWD)` +
     `[A-Za-z0-9_]*\\s*[:=]\\s*(["'])((?:(?!\\1).){${MIN_VALUE_LEN},})\\1`,
@@ -165,7 +214,7 @@ function scanText(text) {
       continue;
     }
     hits.push({
-      shape: "赋值式凭据（键名含 SECRET / TOKEN / KEY / PASSWORD）",
+      shape: ASSIGNMENT_SHAPE,
       offset: m.index,
     });
   }
@@ -453,6 +502,9 @@ module.exports = {
   MIN_VALUE_CLASSES,
   PEM_ENTITY_MIN,
   MIN_URL_PASS_LEN,
+  PREFIX_SHAPES,
+  ASSIGNMENT_SHAPE,
+  PROVIDER_KEY_SHAPES,
 };
 
 if (require.main === module) {

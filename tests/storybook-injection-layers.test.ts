@@ -246,7 +246,13 @@ describe("Storybook 三层注入层的契约（ISSUE #1381）", () => {
     /* `.storybook/**` 是以点开头的目录 —— TS 与 lint 的 glob 默认都跳过它，
        不显式列就是「写了没人看」（ISSUE #1405 抓到的第一处）。 */
     const tsconfig = readFileSync(join(ROOT, "tsconfig.json"), "utf8");
-    const oxlintConfig = readFileSync(join(ROOT, "oxlint.parity.config.mjs"), "utf8");
+    const oxlintConfig = [
+      "oxlint.parity.config.mjs",
+      "scripts/lib/oxlint-parity-overrides-a.mjs",
+      "scripts/lib/oxlint-parity-overrides-b.mjs",
+    ]
+      .map((rel) => readFileSync(join(ROOT, rel), "utf8"))
+      .join("\n");
     expect(tsconfig).toContain(".storybook/**/*.tsx");
     expect(oxlintConfig).toContain(".storybook/**/*.{ts,tsx,mts,cts}");
     for (const file of ["store-sources", "flow-canvas", "screen-frame"]) {

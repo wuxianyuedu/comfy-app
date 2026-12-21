@@ -203,6 +203,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 ✅ node scripts/gates/check-env-contract.cjs # 环境变量三面一致：`src/env.js` 的 server/client ⇄ runtimeEnv 成对、每个键在 `.env.example` 有声明行、`src/**` 的 `NEXT_PUBLIC_*` 读取点在 client schema（ISSUE #5424，口径见脚本头）
 ✅ node scripts/gates/check-tracked-secrets.cjs --staged # 被跟踪的文字里的凭据形状：明文凭据进 `docs/**` / `.cnb.yml` / 夹具即红，只点名位置与形状、不回显内容，无基线无 `--allow`（见 launch-and-build.md §7.3 末节）
 ✅ node scripts/gates/check-ts-nocheck-ledger.cjs --staged # `@ts-nocheck` 台账双向对账：清单外新增 / 台账陈旧 / 条目没可读理由 各自红（ISSUE #5445，口径见 §13.5.14.2）；`--staged` 只收窄消息面，陈旧那一向仍全量判
+✅ node scripts/gates/check-issue-refs.mjs --staged # 仓库内容不留 tracker 号（硬规则 34 / §13.13）：本次暂存的新增行里出现「`#` 紧跟数字」即红；全仓 `--all` 是每日档的读数档（不判红）
 ✅ node scripts/gates/check-import-alias.cjs --staged # import 别名只有一种前缀 `~`（R13，见 §12.8.0）；`--staged` 见下 13.5.8.2
 ✅ node scripts/gates/check-app-port-vectors.cjs   # 端口推导跨语言一致性（见 launch-and-build §1.1）
 ✅ node scripts/gates/check-ui-primitives.cjs --staged # UI 基元复用棘轮（见 16 §16.2.3；`--staged` = 只碰了 `src/` 下的扫描根才扫，见下 13.5.8.2）

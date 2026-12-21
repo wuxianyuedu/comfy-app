@@ -11,7 +11,7 @@
 任何改动动手前，先按序完成下列前置阅读（缺一视为违规）：
 
 1. `README.md` — 项目是什么、技术栈、目录结构、常用命令与入口。
-2. `docs/README.md` — 文档中心统一索引：主规范与 standards 文档集（01~18 章）、
+2. `docs/README.md` — 文档中心统一索引：主规范与 standards 文档集（01~19 章）、
    各指南、冲突裁决链与「改动前先看对应章节」的定位方法。
    - 规范章节体量大、别整篇读：`pnpm doc:toc <章节> [关键词]` 打出「标题 → 行号」目录
      （可选过滤），并给出可直接照抄的 `Read(offset, limit)` 区间；默认读源（**唯一权威**），
@@ -35,7 +35,10 @@
   自跑一次并把读数写进 PR 描述；别让风险等到次日每日档红在 master 上。
   口径与边界见 [11-测试与可观测性.md](docs/standards/11-测试与可观测性.md) §11.3.1。
 - 前端业务 / 组件 / 状态 / 性能 / 类型 / 样式 / 测试 → `docs/standards/README.md`
-  总览，按主题进入 `docs/standards/01~18` 对应章节；
+  总览，按主题进入 `docs/standards/01~19` 对应章节；
+- **写新代码、加豁免、写 `catch`** → [19-代码质量最严规范.md](docs/standards/19-代码质量最严规范.md)
+  （新代码按目标值、存量只减不增、豁免一条是一条；「数字 ⇄ 执行者 ⇄ 状态」的唯一出处是它的
+  §19.3，`pnpm doc:toc 19` 打目录；硬规则 35）；
 - 产品功能 / 需求口径（做功能开发前对齐「这个功能是什么、验收是什么、什么状态」）
   → `docs/product/README.md`（索引：overview / feature-catalog / feature-specs，
   需求条目编号化；改用户可见行为的功能同批更新它，规则见该 README §5）；
@@ -129,6 +132,7 @@
 | 跨平台动作（新增/删除 `.ps1` 或 `.mjs` 入口、改 `package.json` 脚本） | `package.json`、`tools/**`、`scripts/*.ps1`、`scripts/*.mjs`                                                                                                                                                                    | §9.5（[launch-and-build.md](docs/standards/launch-and-build.md) 的**跨平台动作对照表**）+ §12.8；门禁 `scripts/gates/check-ps1-consistency.mjs`                                                                                                                                                                                         |
 | 跨平台行为 / 端口与文档                                               | 新增按平台分叉的逻辑、改动 `src/lib/process/kill-process-tree.ts` / `launch-path.ts` 的平台判据、动 `scripts/app-port.mjs` 或 `src-tauri/`（Cargo 的 windows/gate、sidecar 命名、shell 插件）、**在文档/README 里写具体端口号** | §1.1、§3.1、§3.3、§9（[launch-and-build.md](docs/standards/launch-and-build.md)）；端口「两条链路」见 [reference-facts.md](docs/reference-facts.md) §1.1                                                                                                                                                                                |
 | 构建与打包                                                            | `scripts/build-desktop.mjs`、`tools/**`                                                                                                                                                                                         | §7、§8                                                                                                                                                                                                                                                                                                                                  |
+| 代码质量（新代码与豁免）                                              | 新增 `src/**`、`scripts/**`、`tests/**` 下的文件或函数；新增禁用指令、`@ts-nocheck`、`.skip`、台账条目；写 `catch` 时                                                                                                           | §19（[19-代码质量最严规范.md](docs/standards/19-代码质量最严规范.md)）；数字 ⇄ 执行者 ⇄ 状态的唯一出处是它的 §19.3                                                                                                                                                                                                                      |
 | 复用/去重与常量收口                                                   | 抽共享模块、加/改默认地址与端口、写新的质量门禁、**动手前查有无现成实现 / 缺能力补地基**、**同一串手工命令被敲到第二次就收成入口**                                                                                              | §12.18（复用优先·写之前先查）、**§12.20（能做成工具的就做成工具）**、§12.12（跨文件重复）、§12.13（函数长度）、§12.14（端点收口）                                                                                                                                                                                                       |
 | 提交 / PR / 合并这条流程本身                                          | `scripts/ship*.mjs`、`.cnb.yml`（PR 与 push 两跑的清单）、`.github/workflows/`（每日 / 桌包定时档与 PR 镜像档，定时执行者已迁 GA）、`.qoder/skills/ship/SKILL.md`                                                               | §13.6（`pnpm ship` 那四条红线）、§13.5.25（本地跑哪几条）、§13.10（碎片与单子）、§13.6.5（**删分支前**：落地与否只认 PR 的 `is_merged`，三点 diff 不是判据）                                                                                                                                                                            |
 | E2E 判据与执行链路                                                    | `e2e/**`、`playwright.config.ts`、`src/lib/comfyui/**`、`scripts/build*`、`next.config.js`                                                                                                                                      | §11.3.1、§13.6（**合并前自跑相关 e2e**：`pnpm e2e:which` 按改动面给出相关 spec 与可复跑命令；PR 档不跑 E2E，读数写进 PR 描述）                                                                                                                                                                                                          |
@@ -288,6 +292,9 @@ jsPlugin 承接，`react-hooks/*` 12 条已随退役删除。oxlint 现已原生
    降档永远要被读出来，不许冒充「全套过了」）。§13.6.1 那句「平台拦 push、放行 PR 合并」
    由此比过去更承重，「PR 跑绿才合并」是纪律不是习惯。
    全部走 `pnpm exec`。
+   **PR 事实段里的「判据读数」是这条义务的凭据**（`pnpm ship` 拼的 PR 正文带「判据与豁免读数」小节：
+   本地只跑形态档 D0、其余组在平台；豁免净增 > 0 须在提交信息里带单号——`check-exemption-growth.cjs`
+   挂在 `prepare-commit-msg`，豁免族表在 `scripts/ship/ship-diff-facts.mjs`）：没有这一节 = 该 PR 没按义务披露。
    **两份生成物：一份本地读者自取，一份平台自检**（`docs/generated/**` 见 §13.5.5、
    `docs/api/**` 见 §13.5.5.1）：
    **`docs/generated/**` 自 #3586 起退出入库产物**（`.gitignore` 的 `/docs/generated/`，
@@ -594,6 +601,19 @@ jsPlugin 承接，`react-hooks/*` 12 条已随退役删除。oxlint 现已原生
     执行者：`scripts/gates/check-issue-refs.mjs`（纯文本、零网络；改动面只看新增行，命中即阻断；
     `--all` 是存量读数档，列出不判红；改动面取不到退 2，不冒充"都干净"）。
     口径与替代写法三条见 [13-提交与-code-review.md](docs/standards/13-提交与-code-review.md) §13.13。
+
+35. **代码按第 19 章的两把尺写：新代码按目标值，存量只减不增，豁免一条是一条**（规范正文见
+    [19-代码质量最严规范.md](docs/standards/19-代码质量最严规范.md)；数字 ⇄ 执行者 ⇄ 状态的
+    唯一出处是它的 §19.3）：新函数 ≤ 200 行、新文件 ≤ 500 行（测试与脚本同口径）；改到的
+    超线函数 / 文件不许变大。**豁免逐条给理由**（不少于 12 个字），新增禁用指令、`@ts-nocheck`、
+    `.skip`、台账条目要在提交说明里写明「加了几条、为什么、对应哪张单」；能用改代码解决的，
+    不用豁免解决。`catch` 只许三选一（抛出 / 留下原因 / 登记在册的有意忽略），只有一句注释
+    不算处理。往规范里写数字，同批在该章 §19.3 登记执行者或标「仅评审」——只写数字不登记的
+    条款不算落地。
+    **§19.3 里状态不是「硬闸」的条目，今天没有闸**：它约束的是写代码的人与代理，不是钩子；
+    把「规范里写了」读成「门禁会拦」是错的。给一条接上执行者是收紧方向、不需要签字；把硬闸
+    降回「仅评审」或把数字调松，走阈值账的签字（该章 §19.6）。不确定这次的新代码合不合线：
+    先读 §19.2 与 §19.4。
 
 ## 快速排障
 

@@ -194,7 +194,7 @@
 ## 3. 校验范围
 
 > `pnpm doc:check` 校验纳入 `SCOPED_DOCS` 的文档集合，现已**全量纳入** `docs/standards/`
-> 的规范正文（01~18 章）、`docs/guides/` 的规范指南与 `docs/product/` 的产品需求文档。
+> 的规范正文（01~19 章）、`docs/guides/` 的规范指南与 `docs/product/` 的产品需求文档。
 > **篇数不在这里记账**：
 > `scripts/docs/doc-facts.cjs` 的 `SCOPED_DOCS` 就是那份清单，多一篇少一篇都以它为准
 > （「全量」由 §3.1 的校验范围守卫机器判定：新增规范文档未登记即报错，不再靠人记得）：

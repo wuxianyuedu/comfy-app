@@ -1388,7 +1388,7 @@ describe("enrichWorkflowIO — 工作流原生 seed 行为默认值（defaultSee
     expect(e.defaultSeedMode).toBe("fixed");
   });
 
-  it("raw 没有哨兵槽时不沿用存档里旧的 defaultSeedMode", async () => {
+  it("raw 没有哨兵槽时不沿用存档旧值、按 ComfyUI 默认回落 random", async () => {
     const result = await enrichWorkflowIO(
       makeParams(
         {
@@ -1415,7 +1415,37 @@ describe("enrichWorkflowIO — 工作流原生 seed 行为默认值（defaultSee
         },
       ),
     );
-    expect(result["7::widget::seed"]!.defaultSeedMode).toBeUndefined();
+    // 存档里旧的 "fixed" 不沿用；raw 无 control_after_generate 时按 ComfyUI 事实默认回落 random。
+    expect(result["7::widget::seed"]!.defaultSeedMode).toBe("random");
+  });
+
+  it("子图封装暴露的 seed_1 不带 control_after_generate → 回落 ComfyUI 默认 random", async () => {
+    const result = await enrichWorkflowIO(
+      makeParams(
+        {
+          "30::widget::seed_1": {
+            direction: "input",
+            kind: "widget",
+            nodeId: "30",
+            name: "seed_1",
+          },
+        },
+        {
+          rawInputsById: {
+            "30": [
+              {
+                name: "seed_1",
+                type: "INT",
+                isConnection: false,
+                widget: { name: "seed_1" },
+                widgetValue: 42,
+              },
+            ],
+          },
+        },
+      ),
+    );
+    expect(result["30::widget::seed_1"]!.defaultSeedMode).toBe("random");
   });
 
   it("rawJson 的 control_after_generate 经解析一路进入 workflowIO", async () => {

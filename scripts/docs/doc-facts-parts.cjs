@@ -10,7 +10,7 @@ const SCOPED_DOCS = [
   "docs/standards/Comfy-APP-T3-项目开发规范.md",
   "docs/standards/16-shadcn-ui与表单校验.md",
   "docs/workshop-mcp.md",
-  // 全量：standards 规范正文（01~18 章，除已纳入的 16）
+  // 全量：standards 规范正文（01~19 章，除已纳入的 16）
   "docs/standards/01-架构与状态管理.md",
   "docs/standards/02-性能规范.md",
   "docs/standards/03-样式与-tailwind.md",
@@ -28,6 +28,9 @@ const SCOPED_DOCS = [
   "docs/standards/15-附录.md",
   "docs/standards/17-UI与逻辑分离.md",
   "docs/standards/18-lib层规范.md",
+  /* 代码质量最严规范：它点名的每个执行者（`scripts/gates/**` 的判据与读数入口）都是会失效的
+   * 路径，漂了就会指着一个不存在的判据说「有人守」—— 与其余各章同族，纳入校验。 */
+  "docs/standards/19-代码质量最严规范.md",
   // 全量：guides 规范指南（不含 reviews 评审归档、api 自动生成、superpowers 设计归档、audits 过程文件）
   // 功能流程图：与规范同样纳入，保证图里引用的路径 / 值不会随源码静默过期。
   "docs/guides/feature-workshop-flow.md",

@@ -257,6 +257,53 @@ export async function writeContentToProduction(
   await exec.update(production).set(patch).where(eq(production.id, projectId));
 }
 
+/** run 状态读取所需的最小列集（与 `~/lib/production/run-types` 的 `ProductionLike`
+ *  同形：规划器只看这几列，不碰内容列之外的字段）。此类型从 schema 的 `Production`
+ *  派生，列类型只有一处出处。 */
+export type ProductionRunRow = {
+  characters: Production["characters"];
+  progress: Production["progress"];
+  run: Production["run"];
+  scriptMarkdown: Production["scriptMarkdown"];
+  scriptReview: Production["scriptReview"];
+  shots: Production["shots"];
+};
+
+/** 只读读取绑定项目的 run 状态 + 规划器所需列（MCP 纯 Node 宿主路径）。
+ *  与 `readProductionContent` 同一条 `workshopDb` 通道、同一份 schema，刻意不经
+ *  `~/lib/core/repository-production` —— 那个模块带 `server-only`，stdio / HTTP
+ *  两个入口加载期就 throw。行不存在（被外部删掉）返回 null，调用方按缺省 run 处理。 */
+export async function readProductionRunRow(projectId: string): Promise<ProductionRunRow | null> {
+  const rows = await workshopDb
+    .select({
+      characters: production.characters,
+      progress: production.progress,
+      run: production.run,
+      scriptMarkdown: production.scriptMarkdown,
+      scriptReview: production.scriptReview,
+      shots: production.shots,
+    })
+    .from(production)
+    .where(eq(production.id, projectId))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+/** 只写 run 列（MCP 分阶段工具的活性上报），不动内容字段 —— 字段所有权与
+ *  `~/lib/core/repository-production.updateRunByProjectId` 同一口径：run 由 run 控制面
+ *  与 MCP 活性上报写，工坊自动保存写内容列，两条路互不覆盖。返回值 = 是否命中一行。 */
+export async function writeProductionRun(
+  projectId: string,
+  run: Production["run"],
+): Promise<boolean> {
+  const rows = await workshopDb
+    .update(production)
+    .set({ run, updatedAt: new Date() })
+    .where(eq(production.id, projectId))
+    .returning({ id: production.id });
+  return rows.length > 0;
+}
+
 /** 读会话绑定项目的内容面；行不存在（被外部删掉）返回 null，调用方回落会话行。 */
 export async function readProductionContent(projectId: string): Promise<SessionContent | null> {
   const rows = await workshopDb

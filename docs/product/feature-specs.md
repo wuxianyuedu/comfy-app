@@ -455,7 +455,7 @@
 
 #### FR-WP-07 服务端编排（5 阶段 orchestrator）
 
-- 状态：灰度（MCP 驱动）
+- 状态：灰度（仅 MCP 纯 Node 入口可达；stdio / http 双入口有真实进程冒烟判据）
 - 需求：服务侧有一条 5 阶段编排（脚本 / 角色 / 分镜 / 生图 / 生视频）+ 成片合成，
   由 MCP 工具调用；界面当前不直连它。
 - 行为与验收：编排是纯函数流水线（`src/server/workshop/orchestrator.ts`）；
@@ -2362,7 +2362,7 @@
 
 #### FR-MC-01 工坊 MCP
 
-- 状态：已上线（会话与界面共享同一份 production，#2482）
+- 状态：已上线（会话与界面共享同一份 production；stdio / http 双入口有真实进程冒烟判据）
 - 需求：外部 AI 客户端可经 MCP 端到端指挥工坊创作：17 个工具
   （会话 / 元信息 / 剧本 / 角色 / 分镜 / 生图 / 视频 / 合成 / 绑工作流）。
 - 行为与验收：两个 transport（stdio / http，`pnpm mcp:stdio` /
@@ -2371,7 +2371,10 @@
   （`workshop_create_session` 可带 `projectId` 绑既有项目，缺省新建一对
   project + production 行）：**同一份 production**——AI 写入界面刷新即见、
   界面改动 AI 下一次 `workshop_get_session` 就能读到；桥之前的遗留会话
-  首次写时桥接，只读不写的保持原样。
+  首次写时桥接，只读不写的保持原样。`workshop_get_run_status` 的 run 读取同样走桥的
+  `workshopDb`（只读写 `run` 列，不碰内容列）；MCP 是纯 Node 宿主，静态可达面内不许出现
+  `import "server-only"`（由 `tests/lib-node-only-declarations.test.ts` 判），两个入口的
+  `initialize + tools/list` 由 `tests/mcp-entry-smoke.test.ts` 起真子进程判。
 - 落点：`src/server/mcp/workshop-mcp.ts`、`src/server/workshop/production-bridge.ts`（桥）、
   `tools/workshop-mcp-stdio.ts`、`tools/workshop-mcp-http.ts`、`docs/workshop-mcp.md`
 
