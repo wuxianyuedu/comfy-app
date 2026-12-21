@@ -53,8 +53,18 @@ describe("runControlDecision", () => {
   it("所有写回都走 preserveProgress（引擎进度字段保留、currentStep 清空）", () => {
     const current = run("running");
     const decision = runControlDecision("pause", current);
-    expect(!decision.noop && decision.next).toEqual(
-      preserveProgress(current, { status: "paused" }),
-    );
+    // preserveProgress 每次调用各自取一次 new Date()（updatedAt），decision.next 与
+    // 这里第二次构造的期望值可能落在不同毫秒 —— GA 首跑就红在 updatedAt 差 1ms
+    // （同一棵树重跑全绿，坐实是毫秒时钟竞争不是断言写错）。
+    // 结构等价对比剔除时间戳，时间刷新单独断言。
+    if (decision.noop) {
+      throw new Error("pause 对 running 不应 noop");
+    }
+    const next = decision.next;
+    // 结构等价对比把 updatedAt 置 undefined（toEqual 忽略 undefined 键，等于剔除；
+    // 不用解构剔除 —— GA 的 typecheck 开 noUnusedLocals，弃置变量直接红）。
+    const expected = preserveProgress(current, { status: "paused" });
+    expect({ ...next, updatedAt: undefined }).toEqual({ ...expected, updatedAt: undefined });
+    expect(Date.parse(next.updatedAt)).not.toBeNaN();
   });
 });
