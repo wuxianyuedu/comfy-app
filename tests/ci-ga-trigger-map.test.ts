@@ -152,28 +152,62 @@ describe("GA workflow 结构真解析（接住退役的 actionlint 位，#3504�
     }
   });
 
-  /* ISSUE #6189：relay marker 的 `sha=` 是「这条日志属于哪一笔」。`CNB_PULL_REQUEST_MERGE_SHA`
+  /* ISSUE 6189：relay marker 的 `sha=` 是「这条日志属于哪一笔」。`CNB_PULL_REQUEST_MERGE_SHA`
    * 在某些派发形态下取到空串，而按需派发恒带 `inputs.head_sha`（= PR 的预合并 sha）——
-   * 末位兜它一格，否则 marker 是空 sha、本地读者一律不认（#6091），日志搬来了也读不到。
-   * 同样必须先判 `github.event_name`（`repository_dispatch` 上 `inputs` 不存在，#6133）。 */
-  it("pr-gate.yml：relay 的身份 sha 末位兜 `inputs.head_sha`（先按事件分形态）", () => {
+   * 末位兜它一格，否则 marker 是空 sha、本地读者一律不认（6091），日志搬来了也读不到。
+   * 同样必须先判 `github.event_name`（`repository_dispatch` 上 `inputs` 不存在，6133）。
+   * ISSUE 7220：同名键在两个 step 上语义**已分家**——relay 那枚兜 `inputs.head_sha`
+   * 只是**日志身份**（6189 原意，只进 marker 不进判决面）；结论回调那枚**不许兜**
+   * （按需档绿经兜底绑到源分支头 sha 的 commit-status，`belongsToOtherRun` 第二层
+   * 比本跑分支头认不下是别人 ⇒ 假绿直接翻掉承重红，PR 7205 现场）。守卫按格分形态。 */
+  it("pr-gate.yml：relay 的身份 sha 末位兜 `inputs.head_sha`，结论回调格不许兜（先按事件分形态）", () => {
     const text = read(".github/workflows/pr-gate.yml");
-    /** 每一处 `key:` 赋值（同名键在两个 step 上各有一枚，**两处都要兜**）。 */
-    const values = (key: string) =>
-      text
+    /** 按 step 切块（`      - name:` 起一行一块，块内含 env 赋值与旗标键）。 */
+    const steps = text.split(/^ {6}- name: /m).slice(1);
+    expect(steps.length, "pr-gate.yml 连 step 都切不出来，守卫失明").toBeGreaterThan(1);
+    /** 找出含指定 env 键赋值行的 step 块（行首以 `键:` 开头，注释行以 # 开头不算）。 */
+    const stepWith = (key: string) =>
+      steps.filter((s) => s.split("\n").some((l) => l.trim().startsWith(`${key}:`)));
+    /** 取块内该键的赋值行，并断言「先按事件分形态」这一公共前提。 */
+    const assignmentLine = (block: string, label: string) => {
+      const line = block
         .split("\n")
-        .filter((l) => l.trim().startsWith(`${key}:`))
-        .map((l) => l.trim());
-    for (const key of ["CNB_PULL_REQUEST_MERGE_SHA", "GA_LOG_MERGE_SHA"]) {
-      const hits = values(key);
-      expect(hits.length, `${key} 不在场`).toBeGreaterThan(0);
-      for (const value of hits) {
-        expect(value, `${key} 没先按事件分形态`).toContain(
-          "github.event_name == 'repository_dispatch'",
-        );
-        expect(value, `${key} 没有兜 inputs.head_sha`).toContain("inputs.head_sha");
-      }
-    }
+        .find((l) => l.trim().startsWith("CNB_PULL_REQUEST_MERGE_SHA:"));
+      expect(line, `${label}：赋值行不在场`).toBeTruthy();
+      expect(line, `${label} 没先按事件分形态`).toContain(
+        "github.event_name == 'repository_dispatch'",
+      );
+      return line as string;
+    };
+    // 结论回调格（带 GA_ON_DEMAND 旗标那枚）：恒按自动档取值，**不许**兜 inputs.head_sha。
+    const callbackSteps = stepWith("GA_ON_DEMAND");
+    expect(callbackSteps.length, "结论回调格找不到（GA_ON_DEMAND 旗标不在场）").toBe(1);
+    const callbackLine = assignmentLine(
+      callbackSteps[0] as string,
+      "结论回调格 CNB_PULL_REQUEST_MERGE_SHA",
+    );
+    expect(
+      callbackLine,
+      "结论回调格不许兜 inputs.head_sha（7220 fail-closed：兜底会把按需档假绿绑进承重 status）",
+    ).not.toContain("inputs.head_sha");
+    // relay 格（带 GA_LOG_ON_DEMAND 旗标那枚）：身份兜底保留（6189 原意，只进 marker）。
+    const relaySteps = stepWith("GA_LOG_ON_DEMAND");
+    expect(relaySteps.length, "relay 格找不到（GA_LOG_ON_DEMAND 旗标不在场）").toBe(1);
+    const relayLine = assignmentLine(
+      relaySteps[0] as string,
+      "relay 格 CNB_PULL_REQUEST_MERGE_SHA",
+    );
+    expect(relayLine, "relay 格没有兜 inputs.head_sha").toContain("inputs.head_sha");
+    // GA_LOG_MERGE_SHA：relay 脚本自己读的同源身份键，与 relay 格逐字同形态。
+    const logHits = text
+      .split("\n")
+      .filter((l) => l.trim().startsWith("GA_LOG_MERGE_SHA:"))
+      .map((l) => l.trim());
+    expect(logHits.length, "GA_LOG_MERGE_SHA 不在场").toBe(1);
+    expect(logHits[0], "GA_LOG_MERGE_SHA 没先按事件分形态").toContain(
+      "github.event_name == 'repository_dispatch'",
+    );
+    expect(logHits[0], "GA_LOG_MERGE_SHA 没有兜 inputs.head_sha").toContain("inputs.head_sha");
   });
 
   it("每日档与桌包档带定时（北京时间 01:37 / 03:37），cron 逐字", () => {
