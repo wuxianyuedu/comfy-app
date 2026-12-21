@@ -28,7 +28,7 @@ vi.mock("~/server/mcp/workshop-mcp", () => ({
   },
 }));
 
-vi.mock("~/server/mcp/app-media-executor", () => ({
+vi.mock("~/server/api/workshop-media-executor", () => ({
   createAppMediaExecutor: () => undefined,
 }));
 

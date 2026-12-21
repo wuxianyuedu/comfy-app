@@ -2,7 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 import { authedProcedure, createTRPCRouter } from "~/server/api/trpc";
-import { createAppMediaExecutor } from "~/server/workshop/app-media-executor";
+import { createAppMediaExecutor } from "~/server/api/workshop-media-executor";
 import { sizeSpecFromText, toSizeSpec } from "~/lib/media/size-presets";
 
 const sizeArgs = z
