@@ -95,7 +95,7 @@ export type UseWorkflowActionsArgs = {
     RouterInputs["workflow"]["exportForLocalEdit"],
     RouterOutputs["workflow"]["exportForLocalEdit"]
   >;
-  load: () => Promise<void> | void;
+  load: () => unknown;
   publishMut: MutateAsyncLike<
     RouterInputs["workflow"]["publishToOnline"],
     RouterOutputs["workflow"]["publishToOnline"]

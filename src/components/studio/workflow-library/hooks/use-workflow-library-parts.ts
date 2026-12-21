@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import type { ModelTagSummary } from "~/lib/workflow/workflow-list-types";
 import type {
   countBySource,
@@ -70,7 +70,7 @@ export type WorkflowLibraryController = {
   isResyncBusy: (id: string) => boolean;
   isToggleEnabledBusy: (id: string) => boolean;
   /* 动作 */
-  load: () => void;
+  load: () => Promise<unknown>;
   /* 错误：列表拉取失败（重新拉取成功即消失） */
   loadError: string | null;
   /* 列表仍在首次拉取中（未失败、未拿到数据）。视图据此区分「加载中」与
@@ -119,6 +119,8 @@ export type WorkflowLibraryController = {
   /** 过滤后的本地待载入项。 */
   pendingRows: Array<PendingRow>;
   refresh: () => void;
+  /** 手动刷新进行中：工具栏 ↻ 据此持续转圈并禁用防重复点。 */
+  refreshing: boolean;
   resolveConflict: (choice: LocalConflictChoice) => Promise<void>;
   resolveOnlineCopyConfirm: (strategy: "overwrite" | "create-new") => Promise<void>;
   resyncBusy: string | null;
@@ -170,6 +172,35 @@ export function usePatchModelTagsWithRefresh(
     },
     [actions, tagsQuery],
   );
+}
+
+/** 手动刷新（工具栏 ↻ / 提示条「重试」）的反馈通道：
+ *  - `refreshing` 在请求真正落地前恒为 true —— 视图据此让按钮持续转圈并防重复点；
+ *  - 拉取成功才提示一次「刷新成功」—— 失败不再补一条 toast，
+ *    错误由 `loadError` 横幅承担说明（§17.5.4 的错误通道）。
+ *  抽成独立 hook：`useWorkflowLibrary` 已贴着函数长度棘轮的存量线，不能再变长。 */
+export function useManualRefreshFeedback(
+  load: () => Promise<{ error?: unknown }>,
+  toast: { success: (title: string, description?: string) => string },
+  clearActionError: (value: null) => void,
+) {
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = useCallback(() => {
+    clearActionError(null);
+    setRefreshing(true);
+    void load().then(
+      (result) => {
+        setRefreshing(false);
+        if (!result.error) {
+          toast.success("刷新成功", "工作流列表已更新");
+        }
+      },
+      () => {
+        setRefreshing(false);
+      },
+    );
+  }, [clearActionError, load, toast]);
+  return { refresh, refreshing };
 }
 
 /** 列表首次拉取超过这个时长仍未返回，就认为「等太久了」：视图据此把
