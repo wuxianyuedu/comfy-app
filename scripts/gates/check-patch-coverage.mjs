@@ -317,7 +317,7 @@ export function main(argv, cwd = process.cwd()) {
       } catch {
         return found;
       }
-      for (const e of entries ?? []) {
+      for (const e of entries) {
         const p = path.join(dir, e.name);
         if (e.isDirectory()) {
           found = [...found, ...walk(p)];
