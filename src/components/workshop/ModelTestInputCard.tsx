@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Info, LocateFixed, Play, SlidersHorizontal, TriangleAlert } from "lucide-react";
+import { Info, Play, SlidersHorizontal, TriangleAlert } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
@@ -11,13 +11,19 @@ import { SelectChip } from "~/components/ui/select-chip";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import type { WorkshopInputType } from "~/lib/workshop/remote-model-adapter";
 import { cn } from "~/lib/utils";
-import { serializeModelTestJson, type ModelTestControl } from "./model-test-config";
+import {
+  serializeModelTestJson,
+  type ModelTestControl,
+  type ModelTestInputMode,
+} from "./model-test-config";
 import { modelTestIdentity } from "./model-test-identity";
 import { InputRow } from "./ModelTestInputRow";
 import { ModelTestChatParameterControls } from "./ModelTestChatParameterControls";
+import { ModelTestNativeIoForm } from "./ModelTestNativeIoForm";
 import { ModelTestProgressPanel } from "./ModelTestProgressPanel";
 import { ModelTestSizeField } from "./ModelTestSizeField";
-import { ReferenceImageField, RequiredBadge } from "./ReferenceImageField";
+import { ReferenceImageField } from "./ReferenceImageField";
+import { ContractRequiredBadge } from "./mode-contract/ContractRequiredBadge";
 import { SectionCard } from "./ModelTestSectionCard";
 import type { useModelTest } from "./hooks/use-model-test";
 import type { JsonApplyIssue } from "./hooks/use-model-test-json";
@@ -28,25 +34,32 @@ type ModelTestController = ReturnType<typeof useModelTest>;
 export const ModelTestInputCard = ({
   c,
   cancelled,
-  jsonMode,
+  inputMode,
   jsonText,
-  onLocateModel,
-  setJsonMode,
+  setInputMode,
   setJsonText,
   sizeFromReference,
 }: {
   c: ModelTestController;
   cancelled: boolean;
-  jsonMode: boolean;
+  inputMode: ModelTestInputMode;
   jsonText: string;
-  onLocateModel?: () => void;
-  setJsonMode: (value: boolean) => void;
+  setInputMode: (mode: ModelTestInputMode) => void;
   setJsonText: (value: string) => void;
   sizeFromReference: boolean;
 }) => {
+  const jsonMode = inputMode === "json";
   const selectedAdapter = c.adapters.find((a) => a.mode === c.mode) ?? null;
   const mappedTypes = new Set<WorkshopInputType>(
     (selectedAdapter?.inputs ?? []).map((row) => row.type),
+  );
+  /* 未映射的输入只在统一输入区顶部给一条汇总提示，不逐行重复同一句长文案。 */
+  const unmappedRows = c.inputRows.filter(
+    (row) =>
+      !row.disabled &&
+      row.valueKey !== null &&
+      selectedAdapter !== null &&
+      !mappedTypes.has(row.valueKey),
   );
   /* JSON 部分丢弃的确认态（#5710）：默认阻止按不完整参数继续；用户确认后
    * 才带着 allowPartial 再解析一次，并接着做原来那次动作（应用 / 生成）。 */
@@ -61,7 +74,7 @@ export const ModelTestInputCard = ({
     const parsed = c.applyJsonValues(jsonText);
     if (parsed.ok) {
       dismissJsonIssues();
-      setJsonMode(false);
+      setInputMode("unified");
       if (action === "generate") {
         void c.generate(undefined, parsed.values);
       }
@@ -85,7 +98,7 @@ export const ModelTestInputCard = ({
     }
     const action = jsonPendingAction;
     dismissJsonIssues();
-    setJsonMode(false);
+    setInputMode("unified");
     if (action === "generate") {
       void c.generate(undefined, parsed.values);
     }
@@ -100,23 +113,7 @@ export const ModelTestInputCard = ({
 
   return (
     <SectionCard
-      actions={
-        onLocateModel === undefined ? undefined : (
-          <Hint label={identity}>
-            <Button
-              aria-label="返回左树定位当前模型"
-              className="h-auto px-2 py-1"
-              onClick={onLocateModel}
-              size="sm"
-              variant="ghost"
-            >
-              <LocateFixed className="size-3.5" data-icon="inline-start" />
-            </Button>
-          </Hint>
-        )
-      }
       className="flex-1"
-      hint={jsonMode ? "JSON 输入 · 与工坊生成走同一份模式契约" : "与工坊生成走同一份模式契约"}
       icon={<SlidersHorizontal />}
       title={<TruncatedText className="truncate">{identity}</TruncatedText>}
     >
@@ -127,9 +124,9 @@ export const ModelTestInputCard = ({
               runJsonAction("apply");
               return;
             }
-            setJsonMode(false);
+            setInputMode("unified");
           }}
-          selected={!jsonMode}
+          selected={inputMode === "unified"}
           shape="pill"
         >
           统一输入
@@ -138,13 +135,24 @@ export const ModelTestInputCard = ({
           onClick={() => {
             setJsonText(serializeModelTestJson(c.mode, c.values));
             dismissJsonIssues();
-            setJsonMode(true);
+            setInputMode("json");
           }}
-          selected={jsonMode}
+          selected={inputMode === "json"}
           shape="pill"
         >
           JSON 输入
         </SelectChip>
+        {c.selectedWorkflow !== null && (
+          <SelectChip
+            onClick={() => {
+              setInputMode("native");
+            }}
+            selected={inputMode === "native"}
+            shape="pill"
+          >
+            原生 IO
+          </SelectChip>
+        )}
       </div>
       {jsonMode ? (
         <FormField
@@ -187,17 +195,27 @@ export const ModelTestInputCard = ({
             </div>
           )}
         </FormField>
+      ) : inputMode === "native" ? (
+        <ModelTestNativeIoForm c={c} />
       ) : (
         <div className="flex flex-col gap-4">
+          {unmappedRows.length > 0 && (
+            <p className="bg-subtle text-ink-muted flex items-start gap-1.5 rounded-lg px-3 py-2 text-xs leading-relaxed">
+              <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+              <span>
+                以下输入未在适配器里映射：
+                <span className="text-ink font-medium">
+                  {unmappedRows.map((row) => row.label).join("、")}
+                </span>
+                。本次生成不会带上这些输入；要带上请到「模型适配」配置字段映射。
+              </span>
+            </p>
+          )}
           {c.inputRows.map((row, i) => {
             if (row.control === "size") {
               return (
                 <FormField
-                  hint={
-                    row.disabled
-                      ? "API 通道暂未承接尺寸输入（工坊完整链路才有）"
-                      : "比例 / 像素（分辨率 · 百万像素）/ 倍数一次选完，与工作流库同款；已按最常用档预置默认值"
-                  }
+                  hint={row.disabled ? "API 通道暂未承接尺寸输入（工坊完整链路才有）" : undefined}
                   id={`model-test-size-${String(i)}`}
                   key={`${row.id}-${String(i)}`}
                   label={
@@ -205,7 +223,7 @@ export const ModelTestInputCard = ({
                       <TruncatedText className="truncate">
                         {row.disabled ? `${row.label}（未承接）` : row.label}
                       </TruncatedText>
-                      <RequiredBadge required={row.required} />
+                      <ContractRequiredBadge required={row.required} />
                     </span>
                   }
                   labelClassName="mb-1.5"
@@ -225,16 +243,9 @@ export const ModelTestInputCard = ({
             }
             const control: ModelTestControl = row.control;
             const id = `model-test-input-${row.id}`;
-            const unmapped =
-              !row.disabled &&
-              row.valueKey !== null &&
-              selectedAdapter !== null &&
-              !mappedTypes.has(row.valueKey);
             const hint = row.disabled
               ? "API 通道暂未承接这类输入（工坊完整链路才有）—— 填了也会被忽略"
-              : unmapped
-                ? "适配器没有映射这个输入 —— 本次生成不会带上它；要带上请到「模型适配」为它配字段映射"
-                : undefined;
+              : undefined;
             if (row.id === "reference-image" && control === "image") {
               return (
                 <ReferenceImageField
@@ -311,7 +322,7 @@ export const ModelTestInputCard = ({
           }
         >
           <Button
-            className="h-10 rounded-lg px-8"
+            className="h-10 justify-center rounded-lg px-8 has-data-[icon=inline-start]:pl-8"
             disabled={c.generating}
             onClick={() => {
               if (jsonMode) {

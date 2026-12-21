@@ -22,6 +22,10 @@ export type ModelTestSession = {
   error: string | null;
   generating: boolean;
   generatingSince: number | null;
+  /** 原生 IO 表单的 seed 四态覆盖（ioKey → 模式），随 IO 默认值播种。 */
+  nativeSeedModes: Record<string, string>;
+  /** 原生 IO 表单值（ioKey → 值；仅本地工作流候选使用，切模型不丢）。 */
+  nativeValues: Record<string, unknown>;
   notice: { kind: "ok" | "err"; text: string } | null;
   /** 该格的「实际请求」预览行（dry-run 产物；#4080 评论 20：生成中保持可见）。 */
   previewRows: Array<ApiCallDebugRow>;
@@ -50,6 +54,8 @@ export function emptyModelTestSession(): ModelTestSession {
     generating: false,
     generatingSince: null,
     notice: null,
+    nativeValues: {},
+    nativeSeedModes: {},
     values: {},
     previewRows: [],
     responseRows: [],

@@ -17,7 +17,6 @@ import {
   TableRow,
 } from "~/components/ui/table";
 import { cn } from "~/lib/utils";
-import { displayValue } from "~/lib/display-value";
 import { fixed } from "~/lib/number-format";
 import { unique } from "~/lib/ordered-set";
 import { formatUsageSummary } from "./model-test-usage";
@@ -34,52 +33,13 @@ function durationText(ms: number): string {
   return ms < 1000 ? `${String(ms)} ms` : `${fixed(ms / 1000, ms < 10_000 ? 1 : 0)} s`;
 }
 
-const VALUE_PREVIEW_MAX = 160;
-const CHAT_PARAMETER_KEYS = ["maxTokens", "systemPrompt", "temperature", "topP"] as const;
-
-function isChatParameterKey(key: string): key is (typeof CHAT_PARAMETER_KEYS)[number] {
-  return (CHAT_PARAMETER_KEYS as ReadonlyArray<string>).includes(key);
-}
-
-function parameterValue(run: ModelTestRun, key: string): string | undefined {
-  /* seed 行显示实际使用的 seed（执行侧落库真实值，读不到则回落输入值，#6602）。 */
-  if (key === "seed" && run.actualSeed !== undefined) {
-    return run.actualSeed;
-  }
-  if (isChatParameterKey(key)) {
-    const value = run.chatParameters?.[key];
-    return value === undefined ? undefined : String(value);
-  }
-  return isWorkshopInputType(key) ? run.values[key] : undefined;
-}
-
-function valueText(value: string | undefined): string {
-  if (value === undefined || value === "") {
-    return displayValue(value);
-  }
-  if (value.startsWith("data:")) {
-    return `[内嵌文件 · ${Math.ceil(value.length / 1024)} KB]`;
-  }
-  return clampText(value, { maxLength: VALUE_PREVIEW_MAX });
-}
-
-function referenceValueText(images: Array<string> | undefined): string {
-  if (images === undefined || images.length === 0) {
-    return displayValue(images?.[0]);
-  }
-  return `${String(images.length)} 张 · ${valueText(images[0])}`;
-}
-
-/** 参考图组是字符串数组：逐项比即可，避免 JSON.stringify 把 data: 大图整串拼一遍。 */
-function sameReferenceImages(a: Array<string> | undefined, b: Array<string> | undefined): boolean {
-  if (a === b) {
-    return true;
-  }
-  if (a === undefined || b === undefined || a.length !== b.length) {
-    return false;
-  }
-  return a.every((image, index) => image === b[index]);
-}
+import {
+  CHAT_PARAMETER_KEYS,
+  parameterValue,
+  referenceValueText,
+  sameReferenceImages,
+  valueText,
+} from "./model-test-run-values";
 
 const statusLabel = {
   cancelled: "已取消",
@@ -114,6 +74,7 @@ const ParamTable = ({ runs }: { runs: Array<ModelTestRun> }) => {
   const keys = unique(
     runs.flatMap((run) => [
       ...Object.keys(run.values).filter(isWorkshopInputType),
+      ...Object.keys(run.nativeValues ?? {}),
       ...(run.chatParameters === undefined ? [] : CHAT_PARAMETER_KEYS),
     ]),
   ).sort();
@@ -211,6 +172,7 @@ export const ModelTestRunHistory = ({
       unique(
         compared.flatMap((run) => [
           ...Object.keys(run.values).filter(isWorkshopInputType),
+          ...Object.keys(run.nativeValues ?? {}),
           ...(run.chatParameters === undefined ? [] : CHAT_PARAMETER_KEYS),
         ]),
       ).sort(),
@@ -222,7 +184,7 @@ export const ModelTestRunHistory = ({
     () =>
       runs.map((run) => ({
         clock: formatClock(run.startedAt),
-        prompt: (run.values.prompt ?? "").trim(),
+        prompt: run.inputMode === "native" ? "工作流原生 IO" : (run.values.prompt ?? "").trim(),
         run,
       })),
     [runs],
@@ -330,6 +292,7 @@ export const ModelTestRunHistory = ({
                   : ` · ${formatUsageSummary(run.usage) ?? ""}`}{" "}
                 ·{" "}
                 {Object.keys(run.values).filter((key) => key !== "seed-mode").length +
+                  Object.keys(run.nativeValues ?? {}).length +
                   (run.chatParameters === undefined ? 0 : CHAT_PARAMETER_KEYS.length)}{" "}
                 项参数
                 {run.referenceImages.length > 0

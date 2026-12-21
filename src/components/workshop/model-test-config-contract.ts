@@ -17,6 +17,9 @@ import { isWorkshopInputType } from "~/lib/workshop/remote-model-adapter";
 export const MODEL_TEST_KINDS = ["image", "video", "chat"] as const;
 export type ModelTestKind = (typeof MODEL_TEST_KINDS)[number];
 
+/** 测试页的输入方式：统一输入 / JSON 粘贴 / 工作流原生 IO（仅本地工作流候选）。 */
+export type ModelTestInputMode = "json" | "native" | "unified";
+
 /** 会话格键：用途 + 模式 + 模型（候选值 = 模型名 / `wf::<id>`）。并排对比与
  *  运行记录都靠它定位「哪一格」，格式只有这一处定义（#5716）。 */
 export function modelTestSessionKey(kind: ModelTestKind, mode: string, model: string): string {

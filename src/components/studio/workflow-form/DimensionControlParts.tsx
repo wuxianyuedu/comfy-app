@@ -49,6 +49,7 @@ export const RequiredChips = ({
   pins,
   onRequiredChange,
   mode,
+  rowBadge,
   visibilityMode,
   onVisibilityChange,
 }: {
@@ -57,12 +58,15 @@ export const RequiredChips = ({
   onRequiredChange?: (ioKey: string, required: boolean) => void;
   onVisibilityChange?: (ioKey: string, visible: boolean) => void;
   pins: Array<EnrichedWidget | undefined>;
+  /** 参数名旁的只读徽标（必填 / 可选等）；给了也会渲染这一行。 */
+  rowBadge?: (entry: EnrichedWidget) => ReactNode;
   /** IO 编辑态：按该模式解析可见性（undefined 不渲染 👁）。 */
   visibilityMode?: string | null;
 }) => {
   const live = useMemo(() => pins.filter((pin): pin is EnrichedWidget => !!pin), [pins]);
   const showAny =
     !!onRequiredChange ||
+    !!rowBadge ||
     (!!onVisibilityChange &&
       visibilityMode !== undefined &&
       visibilityMode !== null &&
@@ -89,6 +93,7 @@ export const RequiredChips = ({
                 {pin.label ?? pin.name}
               </span>
             </Hint>
+            {rowBadge?.(pin)}
             {onRequiredChange && (
               <Hint label={required ? "已标记为必填，点击切换为可选" : "点击将其标记为必填"}>
                 <Button

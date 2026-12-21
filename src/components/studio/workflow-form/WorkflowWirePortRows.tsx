@@ -9,6 +9,7 @@ import {
   resolveEntrySeedMode,
   typeDisplay,
   type ControlKind,
+  type EnrichedWidget,
   type WorkflowIOEntry,
 } from "../workflow-io";
 import { Button } from "~/components/ui/button";
@@ -39,6 +40,7 @@ export const WirePortRows = ({
   uploadTarget,
   seedModes,
   onSeedModeChange,
+  rowBadge,
   /** 画布 workflow 节点是叶节点，不会有下游接线；
    * 默认 false（即不展示 output 行）。CreatePanel / IO-edit 预览面板仍
    * 传 true。L583 调用处已按`showOutputs ? outputs : []` 过滤过 props，
@@ -69,6 +71,8 @@ export const WirePortRows = ({
   onSeedModeChange?: (ioKey: string, mode: string) => void;
   outputs: Array<WorkflowIOEntry & { ioKey: string }>;
   pickFile: (ioKey: string) => void;
+  /** 参数名旁的只读徽标（必填 / 可选等）；省略不渲染。 */
+  rowBadge?: (entry: EnrichedWidget) => React.ReactNode;
   /** 内联渲染在类 seed 的数值行上，好让
    * 用户不离开画布节点就能切 control_after_generate（固定值 / 递增值 / 递减值 / 随机值）。
    * 可选 —— 非画布调用方可以
@@ -208,6 +212,7 @@ export const WirePortRows = ({
               >
                 {label}
               </span>
+              {rowBadge?.(wireInput)}
               <div className="flex-1" />
               {/* `─ value +` 左右式 stepper 替换原生 <input type=number> 上下箭头，沿用共享 NumberField / AR/CR 行的视觉规范。
                   值严格 Number() 化：原件偶尔残留字面量字符串（control_after_generate="fixed"/"randomize" 走漏到数值行
@@ -272,11 +277,14 @@ export const WirePortRows = ({
               {/* subrow h=16：label 在左（pl-14 避让 Handle 圆点 -6），
  chip 在右（pr-14 贴 Card 右内缘）——chip 永远在 subrow 右端。*/}
               <div className="relative flex h-4 shrink-0 items-center justify-between gap-2.5 pr-3.5 pl-3.5">
-                <span
-                  className="text-ink-bright text-sm font-medium"
-                  style={{ fontFamily: "var(--font-sans)" }}
-                >
-                  {label}
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span
+                    className="text-ink-bright truncate text-sm font-medium"
+                    style={{ fontFamily: "var(--font-sans)" }}
+                  >
+                    {label}
+                  </span>
+                  {rowBadge?.(wireInput)}
                 </span>
                 <TypeChip size="md" style={chipStyle} tone="none">
                   {typeDisplay(wireInput.type)}

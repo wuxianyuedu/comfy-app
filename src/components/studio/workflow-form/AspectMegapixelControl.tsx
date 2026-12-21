@@ -88,6 +88,7 @@ export const AspectMegapixelControl = ({
   narrow,
   onRequiredChange,
   mode,
+  rowBadge,
   visibilityMode,
   onVisibilityChange,
 }: {
@@ -97,6 +98,7 @@ export const AspectMegapixelControl = ({
   narrow?: boolean;
   onRequiredChange?: (ioKey: string, required: boolean) => void;
   onVisibilityChange?: (ioKey: string, visible: boolean) => void;
+  rowBadge?: (entry: EnrichedWidget) => React.ReactNode;
   setMany: (patch: Record<string, unknown>) => void;
   values: Record<string, unknown>;
   visibilityMode?: string | null;
@@ -357,6 +359,7 @@ export const AspectMegapixelControl = ({
                     <TruncatedText className="text-ink-bright min-w-0 truncate font-sans text-xs font-medium">
                       {entry.label ?? entry.name}
                     </TruncatedText>
+                    {rowBadge?.(entry)}
                     <TypeChip size="xs">{typeDisplay(entry.type)}</TypeChip>
                   </div>
                 ))}
@@ -411,6 +414,7 @@ export const AspectMegapixelControl = ({
               onRequiredChange={onRequiredChange}
               onVisibilityChange={onVisibilityChange}
               pins={[aspect, megapixels, multiple]}
+              rowBadge={rowBadge}
               visibilityMode={visibilityMode}
             />
           </div>
