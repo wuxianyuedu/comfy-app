@@ -1,3 +1,4 @@
+/* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 /**
  * REST 路由的请求体入口（规范 16 §16.2.4.44）：分歧在**畸形 JSON 算什么** —— 收口前 5 个文件回 400「请求格式错误」，而 `custom-nodes` / `llm/test` / `workshop/logs` 用 `.catch(() => ({}))` 静默当空对象，于是同一个坏请求在一种写法下给出准确原因、另一种走到「字段缺失」回一句与病因无关的话。用例把这条分歧钉死。
  */
@@ -62,7 +63,6 @@ describe("readJsonRecord", () => {
 
   it("字符串 / 数字 / null 正文同样回 400", async () => {
     for (const raw of ['"x"', "42", "null"]) {
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       const result = await readJsonRecord(reqWith(raw));
       expect(isErrorResponse(result), raw).toBe(true);
     }

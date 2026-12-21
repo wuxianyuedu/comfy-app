@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：逐张上传，失败不拖垮整批 */
 // ── 「测试模型能力」本地工作流通道（#4080 评论 4）──────────────────────────
 // 工作流提供的图片/视频模型（工作流库条目）也进测试页：选中后不走 API 中继，
 // 而是走**工坊同款本地通道**（buildLibraryWorkflowInput 封装 → generate.generate
@@ -113,7 +114,6 @@ async function uploadToLocalInputs(
       throw new Error("已取消生成");
     }
     try {
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：逐张上传，失败不拖垮整批
       const filename = await prepareLocalInputImage(url);
       files.push(filename);
     } catch {

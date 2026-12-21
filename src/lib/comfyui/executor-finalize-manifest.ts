@@ -82,7 +82,7 @@ export async function loadWorkshopMeta(
     const tagRows = await repo.workflowModelTagRepository.getTemplateTagRows([templateId]);
     /* 两处 `??` 是对**库里那一行**的防御：模板行的 `defaultMode` / `taskType`
      * 在类型上可缺（历史行由不同版本写入）。 */
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 历史模板行可能缺字段
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据 / 历史行可能缺该字段，保留运行期防御守卫
     const modeCode = tpl.defaultMode ?? tpl.taskType ?? null;
     return {
       defaultMode: tpl.defaultMode ?? null,

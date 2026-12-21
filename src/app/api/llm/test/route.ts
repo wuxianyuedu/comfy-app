@@ -1,3 +1,4 @@
+/* sequential-await: 逐个格式探测：前一种通了就不再发（省掉无谓请求） */
 import { type NextRequest, NextResponse } from "next/server";
 import { isRecord } from "~/lib/is-record";
 import { requireRequestUser } from "~/server/auth/request-user";
@@ -229,7 +230,6 @@ export async function POST(req: NextRequest) {
   let firstFailure: ProbeOutcome | null = null;
   let firstOk: Extract<ProbeOutcome, { kind: "ok" }> | null = null;
   for (const format of formats) {
-    // oxlint-disable-next-line no-await-in-loop -- 逐个格式探测：前一种通了就不再发（省掉无谓请求）
     const outcome = await probeWithFormat(baseUrl, format, apiKey, model);
     if (outcome.kind === "ok") {
       firstOk = outcome;

@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 // ComfyUI 生命周期管理：探测、按配置路径启动、等待就绪。
 //
 // 背景：任务只有在本进程与 ComfyUI 的 WS 连上后才会出队
@@ -212,7 +213,6 @@ export async function stopComfyUiProcess(options: { force?: boolean } = {}): Pro
   const matched = "error" in plan ? [] : await findPidsForMainPy(plan.mainPy);
   const targets = new Set<number>([pid, ...matched, ...portPids]);
   for (const target of targets) {
-    // oxlint-disable-next-line no-await-in-loop -- 逐个回收，顺序执行避免互相踩进程表查询
     const kill = await killProcessTree({
       pid: target,
       detached: st.childDetached === true,
@@ -228,9 +228,7 @@ export async function stopComfyUiProcess(options: { force?: boolean } = {}): Pro
   // （«最后一轮是否仍可达» 即「关了没有」），避免把判据散在循环与收尾两处。
   const stopProbes: Array<string | null> = [];
   for (let i = 0; i < COMFY_STOP_PROBE.maxAttempts; i++) {
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     await sleep(COMFY_STOP_PROBE.baseMs);
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     const probe = await probeComfyUi(800);
     stopProbes.push(probe);
     if (probe === null) {
@@ -399,7 +397,7 @@ async function startOnce(
     manualStop: st.manualStop === true,
     autoStart: !!settings.comfyuiAutoStart,
     /* 外部设置文件的防御：类型写了必有，但那份 JSON 可能来自旧版本应用。 */
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部设置文件可能缺键
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据 / 历史行可能缺该字段，保留运行期防御守卫
     comfyuiPath: settings.comfyuiPath ?? "",
   });
   if (decision.kind === "already-up") {

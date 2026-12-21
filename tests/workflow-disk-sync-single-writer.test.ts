@@ -29,7 +29,7 @@ vi.mock("~/lib/app-settings/app-settings.server", async (importOriginal) => {
     ...mod,
     /* 桩只回本用例关心的那一格（autoSyncLocalWorkflow），不是完整设置面 —— 故意不满型。
        类型层不让直说，就地豁免这一格（B5 清账：文件级豁免收到行级）。 */
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 类型层无法表达此处形状（测试夹具或边界已自行校验），刻意断言
     getSettingsSync: getSettingsMock as unknown as typeof mod.getSettingsSync,
   };
 });

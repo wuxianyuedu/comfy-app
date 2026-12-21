@@ -1,3 +1,4 @@
+/* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 /**
  * llm.router 的闸门用例（体检清单 ⑨ 第二刀）：router 层 zod 闸此前没有执行者。地址闸只许 http/https，非法
  * `baseUrl` 必须在 `upsertSingleton` 前挡下（SSRF 入口）；枚举闸静默回退比报错更坏；`extraModels` 缺省须 `undefined`
@@ -244,7 +245,6 @@ describe("configSave —— 写库之前的地址与枚举闸", () => {
     const upsert = vi.spyOn(llmConfigRepository, "upsertSingleton");
     // oxlint-disable-next-line no-script-url -- 测试数据：这条 scheme 就是被测对象（清洗 / 白名单必须拒它），不是站内可点的链接
     for (const bad of ["javascript:alert(1)", "file:///etc/passwd", "http://", "not-a-url"]) {
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       expect(await codeOf(caller().configSave({ baseUrl: bad }))).toBe("BAD_REQUEST");
     }
     expect(upsert).not.toHaveBeenCalled();
@@ -480,7 +480,6 @@ describe("providers —— 供应商 / 模型的入参闸与全量回读（#3501
       { name: "   " },
       { apiFormat: "grpc" },
     ]) {
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序
       expect(await codeOf(saveProvider(patch))).toBe("BAD_REQUEST");
     }
     expect(tdb.$tables.llmProviders).toEqual([]);
@@ -631,7 +630,7 @@ describe("providers —— 供应商 / 模型的入参闸与全量回读（#3501
       { capabilities: ["telepathy"] },
       { reasoningParamMapping: { param: "x", values: { low: 1 } } },
     ]) {
-      // oxlint-disable-next-line no-await-in-loop, typescript/no-unsafe-type-assertion -- 逐轮 await 保顺序；故意喂非法入参
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 逐轮 await 保顺序；故意喂非法入参
       expect(await codeOf(caller().modelSave({ ...base, ...patch } as never))).toBe("BAD_REQUEST");
     }
     expect(tdb.$tables.remoteModels).toEqual([]);
@@ -901,7 +900,6 @@ describe("workshopAdapters —— 适配器形状与大写归一", () => {
 
   it("概览对整批模型只读一次基线文件（#5199），结果仍按模型名逐条对号", async () => {
     for (let i = 0; i < 25; i += 1) {
-      // oxlint-disable-next-line no-await-in-loop -- 用例准备数据逐条 seed，与被测并发无关
       await Promise.resolve();
       seedRemoteModel(tdb, {
         name: `model-${i}`,
@@ -1183,7 +1181,6 @@ describe("workshopAdaptersPreview / workshopAdaptersTest —— 联调验证两�
           return Promise.reject(new Error(message));
         },
       );
-      // oxlint-disable-next-line no-await-in-loop -- 逐轮 await 以保持断言顺序与桩状态
       const res = await caller().workshopAdaptersTest({ model: "gpt-x", mode: "TXT2IMG" });
       expect(res).toMatchObject({ ok: false, errorKind: kind, status });
     }

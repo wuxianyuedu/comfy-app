@@ -37,9 +37,9 @@ export function matchSceneHeading(line: string): SceneHeadingInfo | null {
   if (a && (a.groups?.scene !== undefined || a.groups?.indoor !== undefined)) {
     return {
       heading: s,
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 同上，命名组可能缺失
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据 / 历史行可能缺该字段，保留运行期防御守卫
       marker: normalizeMarker(a.groups?.indoor),
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 同上
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据 / 历史行可能缺该字段，保留运行期防御守卫
       tail: (a.groups?.rest ?? "").trim(),
     };
   }

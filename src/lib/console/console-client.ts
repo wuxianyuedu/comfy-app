@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 // ── 应用内控制台的**浏览器侧客户端**（规范 17 §17.2 第②层的网络部分）───────
 //
 // 视图层不出现 `fetch`（硬规则 10 / 门禁 S1）：这条 SSE 的发起、逐帧解析、
@@ -181,7 +182,6 @@ export async function runConsoleCommand(opts: RunConsoleOptions): Promise<RunCon
   let buffer = "";
   try {
     for (;;) {
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       const { done, value } = await reader.read();
       if (done) {
         break;

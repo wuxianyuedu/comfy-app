@@ -1,3 +1,4 @@
+/* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 /**
  * C 组「启动那一步」的四条判据：分块不丢不重、每块在 cmd.exe 8191 字符命令行预算内（单词路径超预算要点名红）、
  * 启动器不经 shell（`spawnSync(process.execPath, …)`，无 `shell:true`）、空清单阻断。事故是 22 文件清单 10840 字符
@@ -794,7 +795,6 @@ describe("受影响用例的启动器 —— 整条判决链（超时 ⇒ 等待
     const codes: Array<number> = [];
     for (const s of [settledLow, () => Promise.resolve(settled)]) {
       const { spawn } = fakeSpawn([TIMEOUT, TIMEOUT]);
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       const { code } = await runCapturing({
         entry: "vitest.mjs",
         spawn,
@@ -897,7 +897,6 @@ describe("受影响用例的启动器 —— 整条判决链（超时 ⇒ 等待
       [TIMEOUT, REAL_RED],
     ];
     for (const results of cases) {
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       codes.push((await once(results)).code);
     }
     expect(codes).toEqual([0, 0, 0, 1, 1]);
@@ -996,7 +995,7 @@ describe("钩子档并发：兜底由调用点注入（唯一出处 ci-load）�
       expect(
         /* 故意喂非数（bad 的每个值都不是 number）——判的就是「兜底必须停手」。
            类型层不让直说，就地豁免这一格（B5 清账：文件级豁免收到行级）。 */
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 类型层无法表达此处形状（测试夹具或边界已自行校验），刻意断言
         () => resolveMaxWorkers("2", bad as unknown as number),
         `兜底 ${String(bad)} 必须停手`,
       ).toThrow(/兜底/);

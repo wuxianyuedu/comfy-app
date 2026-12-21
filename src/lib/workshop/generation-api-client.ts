@@ -1,4 +1,5 @@
 "use client";
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 
 // ── 工坊生成客户端 · API 中继通道（/api/workshop-api/generate）────────────
 // 从 generation-client.ts 按 §12.6 文件行数上限拆出：local（ComfyUI）链路留在
@@ -290,13 +291,11 @@ export async function pollVideoUntilDone(args: {
     if (args.signal.aborted) {
       throw new Error("已取消生成");
     }
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一轮轮询用前一轮的结果
     await sleep(TEST_VIDEO_POLL_INTERVAL_MS);
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
     if (args.signal.aborted) {
       throw new Error("已取消生成");
     }
-    // oxlint-disable-next-line no-await-in-loop -- 同上
     const round = await apiPollVideo(args.taskId, {
       debug: true,
       mode: args.mode,
@@ -403,7 +402,6 @@ export async function prepareShotReferences(
       continue;
     }
     try {
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       const filename = await prepareLocalInputImage(url);
       if (referenceUploadCache.size >= REFERENCE_UPLOAD_CACHE_MAX) {
         referenceUploadCache.clear();

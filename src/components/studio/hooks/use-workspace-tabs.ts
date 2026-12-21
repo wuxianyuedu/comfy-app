@@ -142,7 +142,7 @@ export function useWorkspaceTabs(): WorkspaceTabsController {
     const restored = readTabsState();
     if (restored) {
       // 跳过 hydration 窗口后恢复，避免对 SSR 渲染树造成级联 setState。
-      // oxlint-disable-next-line react/set-state-in-effect
+      // oxlint-disable-next-line react/set-state-in-effect -- 该处同步回写状态是受控派生的刻意写法，不送入渲染循环（规范 §8 边界）
       setTabsState(restored);
     }
     setHydrated(true);

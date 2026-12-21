@@ -501,7 +501,7 @@ export function createTestDb(): TestDb {
    * `get` 那一支返回的是单行对象。按声明写会把 `.get()` 恒读成 undefined（宿主形状错、报错却指不到宿主，正是
    * #2586 这一族）。断言的目标类型取 `RemoteCallback`，让「哪里不对」只出现在这一行。
    * 库的类型说谎是**既定事实**，就地行级豁免并保留上面的因果（B5 清账：文件级豁免收到行级）。 */
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 类型层无法表达此处形状（测试夹具或边界已自行校验），刻意断言
   const db = drizzle(sqliteProxyHost(sqlite) as unknown as RemoteCallback, { schema });
 
   const workflowTemplatesWithTags = (): Array<Row> => {

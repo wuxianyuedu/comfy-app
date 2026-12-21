@@ -1,4 +1,5 @@
 "use client";
+/* sequential-await: 逐条入库要按条汇总成败，不能并发吞错 */
 
 /**
  * 素材库结果网格的「批量入库（远端候选）」（维度 C · Stage 3）：与 `use-asset-library`
@@ -32,7 +33,6 @@ export function useAddManyCandidates() {
       const failed: Array<{ id: string; message: string }> = [];
       for (const item of args.candidates) {
         try {
-          // oxlint-disable-next-line no-await-in-loop -- 逐条入库要按条汇总成败，不能并发吞错
           await urlMutation.mutateAsync({
             category: args.category,
             ...(item.modelName === undefined ? {} : { modelName: item.modelName }),

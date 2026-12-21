@@ -248,7 +248,7 @@ export const NodeCardList = ({
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
   // 与 ModelLibrary / ProjectOutputs 同一条误报豁免：virtualizer 的读数只在
   // 本组件 render 内消费，不外传给被 memo 的子组件。
-  // oxlint-disable-next-line react/incompatible-library
+  // oxlint-disable-next-line react/incompatible-library -- 库返回可变对象且只在渲染期只读，此调用刻意豁免
   const virtualizer = useVirtualizer({
     count: nodeTypeList.length,
     getScrollElement: () => scrollEl,

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* sequential-await: 逐个 job 串行取日志：并行会打乱正文顺序 */
 /**
  * `ci-ga-logs-relay.mjs` —— GA 收尾 job 把**失败 job 的日志正文**搬到 CNB 侧（ISSUE #3437）。
  *
@@ -294,7 +295,6 @@ export async function collectFailedJobLogs(io) {
       log(`[ga-logs-relay] job「${name}」没有 id ⇒ 跳过正文`);
       continue;
     }
-    // oxlint-disable-next-line no-await-in-loop -- 逐个 job 串行取日志：并行会打乱正文顺序
     const lr = await requestText(reqIo, jobLogUrl(ctx.ghRepo, String(id)), `job「${name}」日志`);
     if (!lr.ok) {
       log(`[ga-logs-relay] job「${name}」日志取不到 ⇒ 跳过这一份（缺的只是日志）`);

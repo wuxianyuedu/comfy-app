@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 // Drizzle Studio 生命周期管理：探测、拉起 `drizzle-kit studio`、等待本地端口就绪。
 //
 // 背景：Drizzle Studio 的界面托管在远端 beta 页面（https://local.drizzle.studio），
@@ -308,9 +309,7 @@ export async function stopDrizzleStudio(
   logger.info(`[drizzle-studio] 回收进程树：${kill.via}`);
   st.child = undefined;
   for (let i = 0; i < DRIZZLE_STOP_PROBE.maxAttempts; i++) {
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     await sleep(DRIZZLE_STOP_PROBE.baseMs);
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     if (!(await probeDrizzleStudio(port))) {
       return { ok: true, detail: "Drizzle Studio 已关闭" };
     }

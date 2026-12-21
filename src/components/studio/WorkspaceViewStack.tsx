@@ -365,7 +365,7 @@ export const WorkspaceViewStack = ({
    * effect 里：渲染期调用 `performance.now()` 属 React 的不纯调用，effect 里合规。 */
   const [opened, setOpened] = useState<{ at: number; view: WorkspaceView } | null>(null);
   useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect
+    // oxlint-disable-next-line react/set-state-in-effect -- 该处同步回写状态是受控派生的刻意写法，不送入渲染循环（规范 §8 边界）
     setOpened({ view: activeView, at: performance.now() });
   }, [activeView]);
 

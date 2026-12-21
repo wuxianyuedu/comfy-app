@@ -1,3 +1,4 @@
+/* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 // @vitest-environment jsdom
 /**
  * a11y 自动化的**执行者**（台账 E6 第三格）：把 `src/components/ui/*.stories.tsx` 每个故事按 Storybook 语义渲染、在 jsdom 跑 axe-core，
@@ -281,7 +282,6 @@ describe("a11y 自动化：ui 基元的每个故事过 axe", () => {
            * React 与 `ErrorBoundary.componentDidCatch` 各自打一段 stderr，那是**现场**、
            * 不是缺陷 —— 但它和真错误在 CI 日志里长得一样（ISSUE #6500）。收掉之后
            * **必须**还判一次「这些故事声明过没有」，见本段末尾那段断言。 */
-          // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
           const { value: results, captured } = await captureConsole(async () => {
             const mounted = render(tree);
             mountedView.current = mounted;

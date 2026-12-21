@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* sequential-await: 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序 */
 // `executor-host.mjs` — ComfyUI 执行器独立宿主（P3 §5 第 2 期·Phase 3-B0）
 // ===========================================================================
 //
@@ -268,10 +269,9 @@ async function reconcileCancelled(runtime) {
   /* 快照迭代是**刻意的**：循环体内会 `cliProcs.delete(taskId)`，直接迭代活的
    * Map 会在删除时跳键。unicorn/no-useless-spread 不看循环体的突变，属误报，
    * 禁用一行（台账：全仓此形态仅本处）。 */
-  // oxlint-disable-next-line unicorn/no-useless-spread -- 快照，见上
+  // oxlint-disable-next-line unicorn/no-useless-spread -- 展开是刻意克隆快照，避免引用共享（与上方同形）
   for (const taskId of [...cliProcs.keys()]) {
     try {
-      // oxlint-disable-next-line no-await-in-loop -- 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序
       const st = await hostRepo.findStatusAndPromptById(taskId);
       if (st?.status !== "CANCELLED") {
         continue;
@@ -284,7 +284,6 @@ async function reconcileCancelled(runtime) {
        * 的再导出取用——入口不逐个 import src/lib 的 TS 源（图只在 host-runtime
        * 一处声明，契约见 executor-host-artifact.test.ts）。 */
       try {
-        // oxlint-disable-next-line no-await-in-loop -- 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序
         await runtime.killProcessTree({ pid: proc.pid, detached: false, force: true });
       } catch {
         /* ignore：与 cancelTask 同形——进程可能已自己退了 */
@@ -296,7 +295,6 @@ async function reconcileCancelled(runtime) {
        * 就会「取消后继续出图」。失败不致命：状态已经是 CANCELLED。 */
       let interruptState = "sent";
       try {
-        // oxlint-disable-next-line no-await-in-loop -- 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序
         await runtime.interrupt();
       } catch (error) {
         /* 同一个文件里另一处 catch（`claim-tick 异常` 那一句）用的就是这条判据，

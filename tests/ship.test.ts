@@ -1,3 +1,4 @@
+/* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 /**
  * `pnpm ship`（`scripts/ship*.mjs` 族）的取数判据：只测「从外部执行者把结论读对」，流程本身各有判据不重测（AGENTS 24）。
  * 最贵的失效是读错字段却不报错：`status:200` 当终态、并行会话挑错 build、「没列表」≠「没我这条」（ISSUE #2027 实测）。
@@ -2878,9 +2879,9 @@ describe("issueItemShapes：一张单子正文里的条目形态（#2251 —— 
     expect(issueItemShapes("").total).toBe(0);
     /* 故意喂非串（undefined / null）——判的就是「非字符串输入归零而不是抛」。
        类型层不让直说，就地豁免这一格（B5 清账：文件级豁免收到行级）。 */
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 类型层无法表达此处形状（测试夹具或边界已自行校验），刻意断言
     expect(issueItemShapes(undefined as never).total).toBe(0);
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 类型层无法表达此处形状（测试夹具或边界已自行校验），刻意断言
     expect(issueItemShapes(null as never).total).toBe(0);
   });
 
@@ -5868,7 +5869,7 @@ describe("findMergedPullForHeadSha：这一笔是不是已经随某条已合并�
     expect(
       /* 故意喂非串（undefined）——判的就是「sha 缺席要落 null」。
          类型层不让直说，就地豁免这一格（B5 清账：文件级豁免收到行级）。 */
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 类型层无法表达此处形状（测试夹具或边界已自行校验），刻意断言
       findMergedPullForHeadSha(CLOSED, undefined as never),
     ).toBeNull();
   });
@@ -9421,7 +9422,6 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
     for (const phase of ["poll", "verdict", "merge"]) {
       const { run, calls } = fake();
       expect(
-        // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
         await main({ ...quiet, run, args: [`--only=${phase}`] }),
         `--only=${phase} 不该被当成「跑过了且没问题」`,
       ).toBe(CODE.NOT_RUN);
@@ -9479,7 +9479,6 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
       const heard: Array<string> = [];
       const { run, calls } = fake();
       expect(
-        // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
         await main({
           root: process.cwd(),
           run,

@@ -1,3 +1,4 @@
+/* sequential-await: 事务内顺序写入，保证 sortOrder 连续 */
 /**
  * `repository-task-writes.ts` — Task 仓储的**建行**两件（#6444 从 `repository-task.ts` 拆出）。
  *
@@ -179,7 +180,6 @@ export function createTaskWritesSection(db: TaskRepoDb) {
               if (!item) {
                 continue;
               }
-              // oxlint-disable-next-line no-await-in-loop -- 事务内顺序写入，保证 sortOrder 连续
               await tx
                 .update(task)
                 .set({ sortOrder: i + 1 })

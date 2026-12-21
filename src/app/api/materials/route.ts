@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { type NextRequest, NextResponse } from "next/server";
@@ -190,7 +191,6 @@ async function writeUniqueMaterial(dir: string, safeName: string, buf: Buffer): 
   let finalName = safeName;
   for (let attempt = 0; ; attempt += 1) {
     try {
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       await fs.writeFile(path.join(dir, finalName), buf, { flag: "wx" });
       return finalName;
     } catch (error) {

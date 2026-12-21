@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：每条各自收口，串行避免与派发循环抢同一个槽 */
 import { upperToken } from "~/lib/upper-token";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
@@ -247,7 +248,6 @@ export const taskRouter = createTRPCRouter({
       let scanned = 0;
       let exhausted = false;
       for (let round = 0; round < MAX_ROUNDS; round += 1) {
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         const page = await scanOnce(input.cursor + round * PAGE, PAGE);
         scanned += page.length;
         if (page.length < PAGE) {
@@ -331,7 +331,6 @@ export const taskRouter = createTRPCRouter({
     let failed = 0;
     for (const id of ids) {
       try {
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：每条各自收口，串行避免与派发循环抢同一个槽
         await cancelExecutorTask(id);
         cancelled += 1;
       } catch (error) {

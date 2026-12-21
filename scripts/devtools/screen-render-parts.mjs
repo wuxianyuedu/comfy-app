@@ -1,3 +1,4 @@
+/* sequential-await: 走 Tab 天然是串行的：下一站取决于上一站之后焦点落在哪 */
 import path from "node:path";
 import {
   DEFAULT_HEIGHT,
@@ -191,7 +192,6 @@ export async function walkFocus(page, maxTabs, options) {
     for (let pressed = 0; pressed < maxTabs && step; pressed += 1) {
       if (step.inFrame) {
         framesSkipped += 1;
-        // oxlint-disable-next-line no-await-in-loop -- 走 Tab 天然是串行的：下一站取决于上一站之后焦点落在哪
         step = await page.evaluate(probes.focusAfterFrames);
         continue;
       }
@@ -203,12 +203,10 @@ export async function walkFocus(page, maxTabs, options) {
       const verdict = derive.judgeFocus(step, base.get(step.path));
       let visible = verdict.visible;
       if (visible === null) {
-        // oxlint-disable-next-line no-await-in-loop -- 同上
         visible = derive.judgeBlurCompare(await page.evaluate(probes.blurCompare));
       }
       const kind = derive.focusKindOf(step.tag, step.role);
       if (visible === false) {
-        // oxlint-disable-next-line no-await-in-loop -- 同上：这一处此刻正被聚焦着，截完再往下走
         const shot = await shootFocused(page, step, options, candidates.length);
         candidates.push({
           h: step.h,
@@ -225,9 +223,7 @@ export async function walkFocus(page, maxTabs, options) {
           w: step.w,
         });
       }
-      // oxlint-disable-next-line no-await-in-loop -- 同上
       await page.keyboard.press("Tab");
-      // oxlint-disable-next-line no-await-in-loop -- 同上：按完才读得到当前焦点
       step = await page.evaluate(probes.readActive);
     }
   } finally {

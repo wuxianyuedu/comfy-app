@@ -1,3 +1,4 @@
+/* sequential-await: 候选文件逐个尝试，顺序有意义 */
 /**
  * `model-files.server.ts` — 模型行 → 磁盘文件的定位（#5817 模型详情侧栏）。
  *
@@ -126,7 +127,6 @@ export async function resolveModelFileRoots(comfyuiPath: string): Promise<Array<
   ]) {
     let text: string;
     try {
-      // oxlint-disable-next-line no-await-in-loop -- 候选文件逐个尝试，顺序有意义
       text = await fs.promises.readFile(candidate, "utf8");
     } catch {
       continue;
@@ -168,7 +168,6 @@ export async function findModelFile(
       if (!isWithinRoot(root, candidate)) {
         continue;
       }
-      // oxlint-disable-next-line no-await-in-loop -- 候选逐个探测，命中即停
       const stat = await probe(candidate);
       if (stat?.isFile) {
         return {

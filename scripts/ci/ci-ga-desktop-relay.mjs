@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* sequential-await: 逐个串行上传：共享同一个 release_id，且失败即停不并发放大 */
 /**
  * `ci-ga-desktop-relay.mjs` —— GA 桌包档收尾把**构建成品**回传到 CNB 侧（ISSUE #3607）。
  *
@@ -442,7 +443,6 @@ export async function putAsset(io, job) {
   let lastDetail = "";
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
-      // oxlint-disable-next-line no-await-in-loop -- 上传按份串行（共享 release_id），失败才重试，不并发放大
       const res = await io.fetchImpl(job.uploadUrl, {
         body,
         headers: {
@@ -468,7 +468,6 @@ export async function putAsset(io, job) {
         `[ga-desktop-relay] [${job.assetName}] PUT 第 ${String(attempt)}/${String(maxAttempts)} 次` +
           ` 网络层没通 ⇒ ${String(wait / 1000)}s 后重试（超时 / 断流类重试；HTTP 应答不重试）`,
       );
-      // oxlint-disable-next-line no-await-in-loop -- 退避后串行重试同一份 PUT，顺序即判据
       await sleep(wait);
     }
   }
@@ -587,7 +586,6 @@ export async function main(io = {}) {
     return CODE.FAIL;
   }
   for (const file of files) {
-    // oxlint-disable-next-line no-await-in-loop -- 逐个串行上传：共享同一个 release_id，且失败即停不并发放大
     const done = await uploadAsset(wiring, release.id, file);
     if (!done.ok) {
       log(`[ga-desktop-relay] 回传失败：${done.detail}`);

@@ -65,6 +65,10 @@ describe("已清零 oxlint 规则集闸（#3016）", () => {
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     expect(r.status, `stderr: ${r.stderr ?? ""}`).toBe(0);
     expect(r.stdout).toContain("0 命中");
+    /* 结论行对每条已清规则同时报「报错数 / 豁免数」；报错 0 而豁免 > 0 必须写「未清」。 */
+    expect(r.stdout).toContain("每条已清规则：报错数 / 豁免数");
+    expect(r.stdout).toMatch(/报错 0 \/ 豁免 \d+ 条/);
+    expect(r.stdout).toContain("未清：豁免");
   });
 
   it("负控：判空三元否定侧在前（`x !== undefined ? x : 兜底`）必须判红", () => {
@@ -276,6 +280,13 @@ describe("门槛接线", () => {
   it("清单里登记着 #3016 这条的源头规则（no-negated-condition）", () => {
     const src = readFileSync(SCRIPT, "utf8");
     expect(src).toContain('"unicorn/no-negated-condition"');
+  });
+
+  it("头注释不手写清单条数（条数现读 ZERO_RULES.length，防再次漂移）", () => {
+    const src = readFileSync(SCRIPT, "utf8");
+    const header = src.slice(0, src.indexOf("*/") + 2);
+    expect(header).not.toMatch(/\d+\s*条/);
+    expect(header).toContain("ZERO_RULES.length");
   });
 });
 

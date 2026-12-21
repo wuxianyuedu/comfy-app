@@ -1,3 +1,4 @@
+/* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 /**
  * `setting.backupList` / `backupCreate` / `backupRestore` / `backupImportFromDir` 的契约（D6 / ISSUE #1611 / #3732）。都不是「调了函数就完事」：
  * ① `backupCreate` 失败**返回 `{ ok: false, reason }` 而不抛**（磁盘满/库被独占是可预期一档，界面要能看见为什么没成）；② `backupRestore` **只写待恢复标记、绝不就地换文件**（多进程持库，就地覆盖不可逆；同时断言库文件一字节没动）；
@@ -123,7 +124,6 @@ describe("setting.backupRestore", () => {
       "not-a-backup.sqlite",
       "db-backup-19990101-000000.sqlite",
     ]) {
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       const result = await caller.backupRestore({ name: bad });
       expect(result.ok, `${bad} 不该被接受`).toBe(false);
     }

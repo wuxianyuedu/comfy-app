@@ -1,3 +1,4 @@
+/* sequential-await: 回滚清理必须逐个等待，失败被 catch 吞掉 */
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createId } from "@paralleldrive/cuid2";
@@ -69,7 +70,6 @@ export const assetCreateProcedures = {
               const projectId = input.scope === "project" ? (input.projectId ?? null) : null;
               /* 同一目录（分类 + 归属）里已收过这张产物时跳过（相关记录）：
                  查重放在复制之前，重复加入不再产生多余的资产文件。 */
-              // oxlint-disable-next-line no-await-in-loop -- 与下面的串行链同一条
               const isDuplicate = await assetRepository.findDuplicate(
                 {
                   userId: ctx.user.id,
@@ -87,7 +87,6 @@ export const assetCreateProcedures = {
               }
               /* 逐张「复制 → 插行」必须串行（oxlint no-await-in-loop 豁免）：复制成功
                  才插行，且每张的目录互不相干；SQLite 单写者下并行也不会更快。 */
-              // oxlint-disable-next-line no-await-in-loop -- 复制成功才插行，顺序依赖
               const storedUrl = await copyIntoAssetStore(image.localPath, id);
               if (storedUrl === null) {
                 /* 单张复制失败不阻断整批：已入库的保留，失败的跳过并计数，
@@ -95,7 +94,6 @@ export const assetCreateProcedures = {
                 continue;
               }
               writtenAssetIds.push(id);
-              // oxlint-disable-next-line no-await-in-loop -- 与上面的复制同一条串行链
               const rows = await assetRepository.createMany(
                 [
                   {
@@ -129,7 +127,6 @@ export const assetCreateProcedures = {
       } catch (error) {
         /* 事务回滚了库行，但已复制的文件不会跟着回滚 —— 逐个清理，回收失败不盖原始错误。 */
         for (const id of writtenAssetIds) {
-          // oxlint-disable-next-line no-await-in-loop -- 回滚清理必须逐个等待，失败被 catch 吞掉
           await removeAssetStoreDir(id).catch(() => undefined);
         }
         throw error;

@@ -1,3 +1,4 @@
+/* sequential-await: 逐个失败档串行验，互不并发 */
 /**
  * `scripts/ci/ci-ga-logs-relay.mjs` 的判据（ISSUE #3437 GA 侧搬运）。
  *
@@ -181,7 +182,6 @@ describe("② 前提：缺一件就是没判过", () => {
     ]) {
       const env = Object.fromEntries(Object.entries(BASE_ENV).filter(([k]) => k !== key));
       const { out, log } = lines();
-      // oxlint-disable-next-line no-await-in-loop -- 逐个前提串行验「缺一件就退 2」，顺序即读数
       const code = await main({ argv: [], env, fetchImpl: neverFetch, log });
       expect(code).toBe(CODE.NO_FACT);
       expect(out.join("\n")).toContain("前提不成立");
@@ -412,7 +412,6 @@ describe("④ relayLogs：上传 → PUT → 发评论三步，base64 载体（�
     for (const fail of ["upload", "put", "comment"] as const) {
       const { fetchImpl } = cnbFetch({ fail });
       const { log } = lines();
-      // oxlint-disable-next-line no-await-in-loop -- 逐个失败档串行验，互不并发
       const code = await relayLogs(
         { ctx: CTX, fetchImpl, log, gzipSync },
         { jobs: 1, text: "log" },
@@ -659,7 +658,6 @@ describe("⑨ PR 描述镜像：读改写只换自己那块（ISSUE #3454）", (
     for (const fail of ["get", "no-body"] as const) {
       const { calls, fetchImpl } = cnbFetch({ fail });
       const { out, log } = lines();
-      // oxlint-disable-next-line no-await-in-loop -- 逐个失败档串行验，互不并发
       await mirrorRelayDescription(
         {
           ctx: {
@@ -716,7 +714,6 @@ describe("⑨ PR 描述镜像：读改写只换自己那块（ISSUE #3454）", (
     for (const fail of ["get", "patch"] as const) {
       const { fetchImpl } = cnbFetch({ fail });
       const { out, log } = lines();
-      // oxlint-disable-next-line no-await-in-loop -- 逐个失败档串行验，互不并发
       const code = await relayLogs(
         { ctx: CTX, fetchImpl, log, gzipSync },
         { jobs: 1, text: "log" },
@@ -941,7 +938,6 @@ describe("⑪ 身份读数：写者侧不再对「认不出哪一笔」沉默（
       ["", "本跑没有身份"],
     ] as const) {
       const { out, log } = lines();
-      // oxlint-disable-next-line no-await-in-loop -- 两态串行各跑一趟，读数分开收
       const code = await main({
         argv: [],
         env: { ...BASE_ENV, CNB_PULL_REQUEST_MERGE_SHA: sha },

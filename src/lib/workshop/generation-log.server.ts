@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 // ── 工坊生成执行日志：服务端落盘 / 读取（规范 17 §17.2 服务端网络层）──
 // 条目形状与归一化在 ./generation-log（纯函数）；本文件只做 fs 编排：
 //   · append：按天追加 JSONL（log/workshop/generation-YYYY-MM-DD.log，
@@ -93,7 +94,6 @@ export async function readGenerationLogs(
     for (const name of names) {
       let text: string;
       try {
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         text = await fs.readFile(path.join(WORKSHOP_LOG_DIR, name), "utf8");
       } catch {
         continue; // 文件恰被轮转/锁住：跳过该天，继续回溯

@@ -58,7 +58,7 @@ export const ModelDetailPanel = ({
   const hasPath = path !== "";
   const scanSource = model.scannedAt ?? null;
   // scannedAt 来自磁盘扫描的外部数据，可能为 null；`?? null` 之后 `=== null` 是真分支。
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部扫描数据边界
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据 / 历史行可能缺该字段，保留运行期防御守卫
   const hasScan = scanSource === null || scanSource === undefined;
   const scanText = displayValue(
     hasScan ? null : `${formatDate(scanSource)} ${formatClock(scanSource)}`,

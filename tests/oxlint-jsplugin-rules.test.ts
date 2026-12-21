@@ -210,6 +210,7 @@ describe("② 两份 oxlint 配置的清单逐字一致", () => {
     expect(parityPlugins).toEqual([
       ["boundaries", "eslint-plugin-boundaries"],
       ["eslint-js", "oxlint-plugin-eslint"],
+      ["local", "./scripts/lib/oxlint-local-plugin.mjs"],
       ["nextjs-js", "@next/eslint-plugin-next"],
       ["react-doctor", "oxlint-plugin-react-doctor"],
       ["react-js", "eslint-plugin-react"],

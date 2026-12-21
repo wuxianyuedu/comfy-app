@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 /**
  * `sqlite-busy-retry.ts` — 「撞锁就按预算重试」这一半的唯一实现（ISSUE #2586）
  *
@@ -73,7 +74,6 @@ export async function runWithSqliteBusyRetry<T>(
     });
   for (let attempt = 0; ; attempt++) {
     try {
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       return await op();
     } catch (error) {
       const lastTry = attempt + 1 >= maxAttempts;
@@ -82,7 +82,6 @@ export async function runWithSqliteBusyRetry<T>(
         throw error;
       }
       reportBusy(attempt, error);
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       await sleep(backoffDelayMs({ ...backoff, attempt }));
     }
   }

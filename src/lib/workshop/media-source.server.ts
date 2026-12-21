@@ -1,3 +1,4 @@
+/* sequential-await: 流式读取必须逐块等待，无法并行 */
 // ── 工坊服务端媒体源解析 ───────────────────────────────────────────────
 // 把图片引用（data URL / 本地生成路径 / 绝对 URL）解析成原始字节，
 // 从而可以 (a) 作为 data URL 转发给远程 API 通道，
@@ -37,7 +38,6 @@ async function readBodyBuffer(body: ReadableStream<Uint8Array>): Promise<Buffer>
   let total = 0;
   try {
     for (;;) {
-      // oxlint-disable-next-line eslint/no-await-in-loop -- 流式读取必须逐块等待，无法并行
       const { done, value } = await reader.read();
       if (done) {
         break;

@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 /**
  * `series-character.ts` — 系列角色库段（FR-SR-03）的 procedures。从 series.ts 按
  * §12.6 文件行数上限拆出（先例：series-generation.ts 的同一刀）；以**对象**而非
@@ -317,7 +318,6 @@ export const seriesCharacterProcedures = {
             if (!name) {
               continue;
             }
-            // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
             const [existing] = await tx
               .select()
               .from(character)
@@ -325,7 +325,6 @@ export const seriesCharacterProcedures = {
               .limit(1);
             let charId: string;
             if (existing) {
-              // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
               await tx
                 .update(character)
                 .set(productionCharacterToLibrary(pc))
@@ -333,7 +332,6 @@ export const seriesCharacterProcedures = {
               updated += 1;
               charId = existing.id;
             } else {
-              // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
               const [row] = await tx
                 .insert(character)
                 .values({
@@ -349,7 +347,6 @@ export const seriesCharacterProcedures = {
               charId = row.id;
             }
             if (!linkedIds.has(charId)) {
-              // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
               await tx
                 .insert(episodeCharacter)
                 .values({ id: createId(), episodeId: ep.id, characterId: charId, role: "" })

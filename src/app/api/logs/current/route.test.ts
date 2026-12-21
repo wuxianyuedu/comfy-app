@@ -1,3 +1,4 @@
+/* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 /**
  * /api/logs/current 的增量读取契约（ISSUE #262 的根因回归：尾部窗口太窄且与内存上限无关，
  * 文件超过窗口后首帧只能拿到最后一段）。钉三条：首帧回行对齐的尾部窗口（不截半行）；
@@ -190,7 +191,6 @@ describe("GET /api/logs/current 增量读取", () => {
   it("runtime 来源不下发会话起点（一份文件只属于一次启动）", async () => {
     writeLines(1);
     for (const source of ["app-runtime"]) {
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       const data = await read(source, 0);
       expect(data.sessionStart).toBeNull();
     }
@@ -202,7 +202,6 @@ describe("GET /api/logs/current 增量读取", () => {
   it("覆盖重建的来源（launcher / dev-launcher）不下发会话起点", async () => {
     fs.writeFileSync(path.join(tmp, "dev-launcher.log"), "x", "utf8");
     for (const source of ["launcher", "dev-launcher", "dev"]) {
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       const data = await read(source, 0);
       expect(data.sessionStart).toBeNull();
     }
@@ -216,7 +215,6 @@ describe("GET /api/logs/current 增量读取", () => {
     fs.writeFileSync(shellLogFile, "x", "utf8");
     fs.writeFileSync(shellLaunchLogFile, "x", "utf8");
     for (const source of ["shell", "shell-launch"]) {
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       const data = await read(source, 0);
       expect(data.sessionStart).toBeNull();
     }

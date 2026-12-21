@@ -222,7 +222,12 @@ function violationsFor(rel, sourceFile, addedLines) {
       if (l >= f.startLine && l <= f.endLine) {
         /* 只改注释（整行注释）不会改变复杂度 ⇒ 不算「改动到函数」。 */
         const text = (sourceLines[l - 1] ?? "").trim();
-        if (text.startsWith("//") || text.startsWith("/*") || text.startsWith("*")) {
+        if (
+          text.startsWith("//") ||
+          text.startsWith("/*") ||
+          text.startsWith("*") ||
+          text.startsWith("{/*")
+        ) {
           continue;
         }
         touched = true;

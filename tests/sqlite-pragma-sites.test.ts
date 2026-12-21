@@ -1,3 +1,4 @@
+/* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 /**
  * PRAGMA / 等锁预算的「站点同源」判据（ISSUE #1250，驱动形状重定于 #3171）：①**漂移** —— 库级 PRAGMA 有四处站点（Next 主库、工坊库、执行宿主、非 TS 启动器）要一致，三处 TS 侧 import 同一份清单，启动器只能照抄，故这里逐条核对。
  * ②**形状** —— 运行时已从 `@libsql/client`（`file:` 客户端是连接池，开机 PRAGMA 只落在当时借到的那条连接上）换成 `node:sqlite`（一个进程只有一条 `DatabaseSync` 连接，ISSUE #3171）。单连接下 `PRAGMA busy_timeout` 本身就能覆盖每一条后续语句，所以宿主侧预算已改回顾 PRAGMA；Next 侧仍然不设。下面第 4、5 条用例当场把「有预算 / 没预算」两种形状量出来。
@@ -284,7 +285,6 @@ describe("开机 PRAGMA 撞锁有界重试，当场量出来", () => {
     async () => {
       const rounds: Array<RaceRound> = [];
       for (let round = 0; round < RACE_CONTROL_ROUNDS; round++) {
-        // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
         const r = await racePragmaBoot("bare");
         rounds.push(r);
         /* 见一次抛就收工：常态下第一轮就够（约 3s），只有「今天一直没抛」那种轮次才会跑满。 */
@@ -318,7 +318,6 @@ describe("开机 PRAGMA 撞锁有界重试，当场量出来", () => {
       const STABILIZE_ROUNDS = 3;
       const rounds: Array<RaceRound> = [];
       for (let round = 0; round < STABILIZE_ROUNDS; round++) {
-        // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
         const r = await racePragmaBoot("retry");
         rounds.push(r);
         if (r.arrived === RACE_PROCS && r.outcomes.every((o) => o === "ok")) {
@@ -379,7 +378,6 @@ async function bareLoop(
   pragmas: ReadonlyArray<string>,
 ): Promise<void> {
   for (const pragma of pragmas) {
-    // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
     await target.execute(pragma);
   }
 }
@@ -534,7 +532,6 @@ async function waitForArrivals(startFile: string, expectCount: number): Promise<
     if (arrived >= expectCount) {
       return arrived;
     }
-    // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
     await sleep(10);
   }
   return arrived;

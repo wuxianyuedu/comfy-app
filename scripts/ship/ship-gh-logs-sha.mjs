@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* sequential-await: 逐个 job 串行取日志：并行会打乱屏幕顺序，也更容易撞限流 */
 /**
  * `ship-gh-logs-sha.mjs` —— `--gh-logs sha:<sha>` 形态：按**提交**找那一跑的 GA 失败日志
  * （ISSUE #5890）。
@@ -378,7 +379,6 @@ async function readRunJobLogs(ctx) {
       log(`[ship]   job「${jobName}」没有 id ⇒ 跳过日志（只回读 conclusion）`);
       continue;
     }
-    // oxlint-disable-next-line no-await-in-loop -- 逐个 job 串行取日志：并行会打乱屏幕顺序，也更容易撞限流
     const logRes = await requestText(
       reqIo,
       jobLogUrl(ghRepo, String(job.id)),

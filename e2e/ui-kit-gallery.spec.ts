@@ -1,3 +1,4 @@
+/* sequential-await: e2e 按轮次串行取元素/断言，并行会让失败归因与截图错位 */
 import { expect, test, type Page } from "@playwright/test";
 
 /**
@@ -109,7 +110,6 @@ test.describe("UI 控件总览", () => {
   test("纯图标档（icon / icon-sm / icon-xs）的图标居中、内边距对称、盒子方形", async ({ page }) => {
     await page.goto("/ui-kit");
     for (const name of ["下载", "收藏", "压缩"] as const) {
-      // oxlint-disable-next-line no-await-in-loop -- e2e 按轮次串行取元素/断言，并行会让失败归因与截图错位
       await expectIconOnlyCentered(page, name);
     }
   });

@@ -1,3 +1,4 @@
+/* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 /**
  * `GET /api/logs/sessions` 的读取契约：一次启动一份文件（ISSUE #1326）且跨运行包（ISSUE #1587）。六条：列表 = 本次运行（新→旧恒在最前）
  * + 各历史包（包名倒序），只列本来源；正文 = 选中那份整份；归档份 id 带包名（`<包名>/<文件名>`）；截断如实回报 `total`；
@@ -449,7 +450,6 @@ describe("跨包：列表含历史包里的份，正文按包取", () => {
       "a/b/c.log",
       "2026-10-04_140000-bbbbbb/",
     ]) {
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       const { status, data } = await get(
         `source=comfyui-runtime&session=${encodeURIComponent(dirty)}`,
       );

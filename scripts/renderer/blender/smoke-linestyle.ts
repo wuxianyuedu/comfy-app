@@ -1,3 +1,4 @@
+/* sequential-await: 逐样式顺序渲染，产物目录与读数互不覆盖 */
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -155,7 +156,6 @@ async function main() {
     const job = compileBlenderJob(contract, "s1");
     writeFileSync(path.join(dir, "job.json"), JSON.stringify(job, null, 2), "utf8");
     const start = Date.now();
-    // oxlint-disable-next-line no-await-in-loop -- 逐样式顺序渲染，产物目录与读数互不覆盖
     const result = await renderBlender(job, item.name, {
       blenderBin: () => blender,
       root: () => dir,

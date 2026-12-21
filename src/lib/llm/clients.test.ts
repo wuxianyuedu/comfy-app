@@ -1,3 +1,4 @@
+/* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 /**
  * `llm` 子域三个**网络客户端**模块的测试（ISSUE #565 覆盖率爬坡）：
  *   · `ollama-client.ts`   —— 探测 / 启动 / 停止 Ollama（浏览器侧）
@@ -102,7 +103,6 @@ describe("ollama-client", () => {
   it("2xx 但 models 缺失 / 不是数组 → 运行中但 0 个模型", async () => {
     for (const body of [{}, { models: "x" }]) {
       fetchMock.mockResolvedValue(jsonResponse(body));
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       await expect(probeOllama("http://x/v1")).resolves.toEqual({
         up: true,
         models: [],

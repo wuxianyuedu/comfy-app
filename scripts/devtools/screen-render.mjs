@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* sequential-await: 逐状态**串行**：并开两个浏览器会与 dev server 抢核 */
 /**
  * screen-render.mjs — 逐界面设计审计的**渲染态层**（`pnpm design:audit:render`，ISSUE #6134）。
  *
@@ -432,7 +433,6 @@ async function runAll(browser, plans, env, args) {
     }
   }
   for (const state of states) {
-    // oxlint-disable-next-line no-await-in-loop -- 逐状态**串行**：并开两个浏览器会与 dev server 抢核
     const context = await browser.newContext({
       forcedColors: state.forcedColors ? "active" : "none",
       locale: "zh-CN",
@@ -440,10 +440,8 @@ async function runAll(browser, plans, env, args) {
       viewport: { height: args.height, width: args.width },
     });
     try {
-      // oxlint-disable-next-line no-await-in-loop -- 同上
       await context.addInitScript(probes.installDomRuntime);
       /* 主题走 `next-themes` 的持久化键（与 `screenshot.mjs` 同一处）：首帧前写好 ⇒ 渲染出来就是那一态。 */
-      // oxlint-disable-next-line no-await-in-loop -- 同上
       await context.addInitScript((/** @type {string} */ wanted) => {
         try {
           window.localStorage.setItem("theme", wanted);
@@ -451,14 +449,11 @@ async function runAll(browser, plans, env, args) {
           /* 隐私模式等场景下写不进去：读到默认态，不当成失败。 */
         }
       }, state.theme);
-      // oxlint-disable-next-line no-await-in-loop -- 同上
       const page = await context.newPage();
       for (const plan of plans) {
-        // oxlint-disable-next-line no-await-in-loop -- 逐屏串行：后一屏要复用前一屏已编译好的路由
         await probePlanForState({ page, plan, state, args, env, byId });
       }
     } finally {
-      // oxlint-disable-next-line no-await-in-loop -- 同上
       await context.close();
     }
   }
