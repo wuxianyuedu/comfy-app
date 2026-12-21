@@ -282,7 +282,7 @@ import "@/styles/json-viewer.css";
 `src/app/globals.css` 里的 `固定暗色清单（Fixed-dark inventory）` 注释块。
 本节只规定判据与维护方式，条目以 `globals.css` 为准。
 
-> 本应用**没有任何界面是「暗色品牌页」**：登录页、错误页、404 一类的独立
+> 本应用**没有任何界面是「暗色品牌页」**：错误页、404 一类的独立
 > 视觉页面同样走 token，不得以「品牌页」为由豁免。整屏或结构性表面（页面
 > 底、卡片、面板、控件、状态栏）一律不进清单。
 
@@ -302,7 +302,7 @@ import "@/styles/json-viewer.css";
 | ReactFlow 缩放/适配/锁定控件 `.react-flow__controls-button`                                                                                            | `--color-node` / `--color-border-strong` / `--color-ink-muted`                                                                                                                                                                                                                                                                                                             |
 | MiniMap 背景 / 非视口遮罩（`maskColor`）                                                                                                               | `--color-canvas-minimap-bg` / `--color-canvas-minimap-mask`                                                                                                                                                                                                                                                                                                                |
 | 原生 `<select>` / `<option>` 与滚动条                                                                                                                  | `color-scheme` + `--color-node` / `--color-ink-field`                                                                                                                                                                                                                                                                                                                      |
-| 登录页整屏底 + 极光                                                                                                                                    | `--color-bg` + 两态极光                                                                                                                                                                                                                                                                                                                                                    |
+| 整屏路由页整屏底 + 极光（错误页 / 404，登录页已移除）                                                                                                  | `--color-bg` + 两态极光                                                                                                                                                                                                                                                                                                                                                    |
 | 端口圆点描边 / 内圈高光（`border-(--color-canvas)` + 25% 白 `inset`）                                                                                  | `--color-port-surface`                                                                                                                                                                                                                                                                                                                                                     |
 | 端口内圈光晕（`flow-focus-endpoints` 的 `portDotGlow`）                                                                                                | `--color-port-halo-ring` / `--color-port-halo-ring-weak`                                                                                                                                                                                                                                                                                                                   |
 | 项目画布 MiniMap / Background / Controls（`#0D0818` / `#0B0712` / 25% 白点阵）                                                                         | `--color-canvas-minimap-bg` / `--color-canvas-minimap-mask` / `--color-canvas-grid-dot` + `.react-flow__controls*` token 规则                                                                                                                                                                                                                                              |
@@ -651,6 +651,7 @@ props 下的形态与明暗两态）与 `getComputedStyle` 类断言（§11.3，
 
 **判据一句话**：这行色值是「**表面/文字/状态的语义**」还是「**内容自身的颜色**」？
 前者一律写语义类名（§3.1.1 已禁内联变量写法），后者才进 §3.6.1 的类型色例外。
+执行者 = `scripts/gates/check-theme-colors.cjs`（字面色值硬闸）与 `scripts/gates/check-design-slop.cjs`（调色板裸类棘轮）。
 
 ```tsx
 // ❌ 语义色写死：改品牌色时这行不会跟着变

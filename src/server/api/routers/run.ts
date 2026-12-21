@@ -18,7 +18,7 @@ import {
   toRunView,
   type RunAction,
 } from "~/lib/production/run-types";
-import { preserveProgress } from "~/lib/production/run-control";
+import { preserveProgress, runControlDecision } from "~/lib/production/run-control";
 import {
   applyHumanCharacterVerdict,
   applyHumanRating,
@@ -97,15 +97,9 @@ export const runRouter = createTRPCRouter({
   pause: authedProcedure
     .input(z.object({ projectId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
-      const result = await applyControlMutation(ctx.user.id, input.projectId, (current) => {
-        if (current.status !== "running" && current.status !== "awaiting_approval") {
-          return { noop: true, run: current };
-        }
-        return {
-          noop: false,
-          next: preserveProgress(current, { status: "paused" }),
-        };
-      });
+      const result = await applyControlMutation(ctx.user.id, input.projectId, (current) =>
+        runControlDecision("pause", current),
+      );
       return { action: result.action, run: result.run };
     }),
 
@@ -113,15 +107,9 @@ export const runRouter = createTRPCRouter({
   resume: authedProcedure
     .input(z.object({ projectId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
-      const result = await applyControlMutation(ctx.user.id, input.projectId, (current) => {
-        if (current.status !== "paused") {
-          return { noop: true, run: current };
-        }
-        return {
-          noop: false,
-          next: preserveProgress(current, { status: "running" }),
-        };
-      });
+      const result = await applyControlMutation(ctx.user.id, input.projectId, (current) =>
+        runControlDecision("resume", current),
+      );
       if (result.wrote) {
         kickEngine(ctx.user.id, input.projectId);
       }
@@ -132,15 +120,9 @@ export const runRouter = createTRPCRouter({
   approve: authedProcedure
     .input(z.object({ projectId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
-      const result = await applyControlMutation(ctx.user.id, input.projectId, (current) => {
-        if (current.status !== "awaiting_approval") {
-          return { noop: true, run: current };
-        }
-        return {
-          noop: false,
-          next: preserveProgress(current, { status: "running", awaitingStage: null }),
-        };
-      });
+      const result = await applyControlMutation(ctx.user.id, input.projectId, (current) =>
+        runControlDecision("approve", current),
+      );
       if (result.wrote) {
         kickEngine(ctx.user.id, input.projectId);
       }
@@ -151,21 +133,9 @@ export const runRouter = createTRPCRouter({
   cancel: authedProcedure
     .input(z.object({ projectId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
-      const result = await applyControlMutation(ctx.user.id, input.projectId, (current) => {
-        /* 终态幂等（ISSUE #3901）：done / failed 已收尾，取消不改写终态、
-         * 原样回显；重复取消（已 cancelled）同样幂等返回。 */
-        if (
-          current.status === "done" ||
-          current.status === "failed" ||
-          current.status === "cancelled"
-        ) {
-          return { noop: true, run: current };
-        }
-        return {
-          noop: false,
-          next: preserveProgress(current, { status: "cancelled", awaitingStage: null }),
-        };
-      });
+      const result = await applyControlMutation(ctx.user.id, input.projectId, (current) =>
+        runControlDecision("cancel", current),
+      );
       return { action: result.action, run: result.run };
     }),
 

@@ -22,7 +22,7 @@ import {
   pollVideoUntilDone,
 } from "~/lib/workshop/generation-client";
 
-import { runWorkflowModelTest } from "./workflow-model-test";
+import { runWorkflowCandidateTest } from "./model-test-workflow-run";
 import { missingRequiredLabels } from "./model-test-session";
 
 import type { ChatParameters, ModelTestValues } from "../model-test-config";
@@ -51,9 +51,11 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
     chatTest,
     contract,
     getPreviewRows,
+    inputMode,
     inputRows,
     kind,
     mode,
+    native,
     onRunRecord,
     referenceGroup,
     selectedCandidate,
@@ -80,6 +82,16 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
        * 点击里直接进生成，绕开「先 setState 再读旧闭包」的时序坑）。 */
       const effective = valuesOverride ?? values;
       const effectiveChatParameters = chatParametersOverride ?? chatParameters;
+      const workflow = selectedCandidate?.workflow;
+      const nativeMode = inputMode === "native" && workflow !== undefined;
+      const nativeArg =
+        nativeMode && native.io !== null
+          ? { io: native.io, seedModes: native.seedModes, values: native.values }
+          : null;
+      if (nativeMode && nativeArg === null) {
+        patchSession(sessionKey, { error: "工作流原生 IO 尚未加载完成，请稍候再试" });
+        return;
+      }
       const referenceImages =
         referenceImagesOverride ??
         (referenceGroup.images.length > 0
@@ -88,17 +100,19 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
             ? [effective.image.trim()]
             : []);
       const prompt = effective.prompt?.trim() ?? "";
-      if (prompt === "") {
-        patchSession(sessionKey, { error: "请填写提示词" });
-        return;
-      }
-      /* 必备口校验（ISSUE #3778）：契约标了必备、通道又承接得住的行，空着就
-       * 拦下 —— 与「必备 / 可选」标识同一份读数，别让用户点生成才被上游打回。
-       * 参考图行（#3949 需求 6/7）按数组判空。 */
-      const missing = missingRequiredLabels(inputRows, effective, referenceImages.length);
-      if (missing.length > 0) {
-        patchSession(sessionKey, { error: `请填写必备输入：${missing.join("、")}` });
-        return;
+      if (!nativeMode) {
+        if (prompt === "") {
+          patchSession(sessionKey, { error: "请填写提示词" });
+          return;
+        }
+        /* 必备口校验：契约标了必备、通道又承接得住的行，空着就
+         * 拦下 —— 与「必备 / 可选」标识同一份读数，别让用户点生成才被上游打回。
+         * 参考图行按数组判空。 */
+        const missing = missingRequiredLabels(inputRows, effective, referenceImages.length);
+        if (missing.length > 0) {
+          patchSession(sessionKey, { error: `请填写必备输入：${missing.join("、")}` });
+          return;
+        }
       }
       /* 新一轮测试：清掉这一格上一次的响应 / 日志 / 进度 / 产物。 */
       patchSession(sessionKey, {
@@ -139,76 +153,39 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
           startedAt,
           status,
           usage: runUsage ?? undefined,
-          values: effective,
+          values: nativeMode ? {} : effective,
+          ...(nativeArg === null
+            ? {}
+            : {
+                inputMode: "native" as const,
+                nativeSeedModes: nativeArg.seedModes,
+                nativeValues: nativeArg.values,
+              }),
         });
       };
-      const workflow = selectedCandidate?.workflow;
       /* 工作流候选（#4080 评论 4）：走工坊本地 ComfyUI 通道（封装 → 入队 →
-       * SSE 观察），不走图片/视频的 API 中继。 */
+       * SSE 观察），不走图片/视频的 API 中继；原生 IO 模式直接按 workflowIO 表单值
+       * 组装 workflowInputs，不经封装映射。 */
       if (workflow !== undefined && kind !== "chat") {
-        const firstFrameRaw = effective["first-frame"]?.trim();
-        const controller = new AbortController();
-        setCancelController(sessionKey, controller);
-        const action = await runAsyncAction(
-          async () => {
-            try {
-              const res = await runWorkflowModelTest({
-                contractIds: contract?.inputs,
-                firstFrameDataUrl: firstFrameRaw === "" ? undefined : firstFrameRaw,
-                kind,
-                mode,
-                onDebug: (rows) => {
-                  capture.collectResponseRows(rows);
-                },
-                onLog: (entry) => {
-                  /* 执行日志逐条进测试页的「执行日志」区块（#4080 评论 8）。 */
-                  capture.collectTaskLog(entry);
-                },
-                onTaskId: (taskId) => {
-                  /* 任务 id 落进当前格会话：「大屏查看日志」按钮按它挂弹窗（#4743）。 */
-                  capture.setTaskId(taskId);
-                  patchSession(sessionKey, { taskId });
-                },
-                onNotice: (text) => {
-                  patchSession(sessionKey, { notice: { kind: "err", text } });
-                },
-                onSubmissionRow: (row) => {
-                  /* 本地提交行升级为封装实况（workflowInputs 落点清单）。 */
-                  capture.setSubmissionRow(row);
-                  patchSession(sessionKey, { submissionRow: row });
-                },
-                onProgress: (progress) => {
-                  /* 高频 SSE 进度按闸门节流后再落 state（P64 / §16.2.4.68）。 */
-                  if (!gateFor(sessionKey).allow(sessionKey)) {
-                    return;
-                  }
-                  patchSession(sessionKey, { workflowProgress: progress });
-                },
-                /* 参考图组优先；只填了单图行时并成一组的兜底（与 relay 组装
-                 * 的 firstRef 优先级一致）。 */
-                referenceImages,
-                signal: controller.signal,
-                values: effective,
-                workflow,
-              });
-              runResult = { kind: res.kind, url: res.url };
-              seedMeta.actualSeed = res.actualSeed;
-              seedMeta.seedMode = res.seedMode;
-              patchSession(sessionKey, { result: runResult });
-              return { ok: true as const };
-            } finally {
-              setCancelController(sessionKey, null);
-            }
+        const action = await runWorkflowCandidateTest({
+          capture,
+          contractIds: contract?.inputs,
+          effective,
+          gateFor,
+          kind,
+          mode,
+          native: nativeArg,
+          onResult: (res) => {
+            runResult = { kind: res.kind, url: res.url };
+            seedMeta.actualSeed = res.actualSeed;
+            seedMeta.seedMode = res.seedMode;
           },
-          {
-            report: (k, text) => {
-              if (k === "err") {
-                patchSession(sessionKey, { error: text });
-              }
-            },
-            failureText: "生成失败",
-          },
-        );
+          patchSession,
+          referenceImages,
+          sessionKey,
+          setCancelController,
+          workflow,
+        });
         finishRunRecord(record, action);
         return;
       }
@@ -383,9 +360,11 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
       contract,
       gateFor,
       getPreviewRows,
+      inputMode,
       inputRows,
       kind,
       mode,
+      native,
       onRunRecord,
       patchSession,
       referenceGroup.images,

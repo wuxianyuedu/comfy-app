@@ -1879,3 +1879,163 @@ describe("候选目录取数失败（#5709）", () => {
     expect(result.current.selectedModel).toBe("agnes-image");
   });
 });
+
+/* 工作流原生 IO 输入：直接按 workflowIO 表单值组装 payload，
+ * 不走模式契约 / 适配器映射。 */
+describe("useModelTest：工作流原生 IO", () => {
+  const WF_IMAGE: WorkshopWorkflowOption = {
+    category: "image",
+    encapsulationReady: true,
+    id: "wf-1",
+    modelTags: ["workflow-image"],
+    modes: ["T2I"],
+    name: "工作流·生图A",
+    source: "disk",
+    taskType: "T2I",
+  };
+  const WF_NATIVE_IO = {
+    "3::widget::prompt": {
+      defaultValue: "工作流默认提示词",
+      direction: "input",
+      kind: "widget",
+      label: "提示词",
+      name: "prompt",
+      nodeId: "3",
+      type: "STRING",
+    },
+    "3::widget::steps": {
+      defaultValue: 20,
+      direction: "input",
+      kind: "widget",
+      label: "步数",
+      name: "steps",
+      nodeId: "3",
+      required: true,
+      type: "INT",
+    },
+    "3::widget::seed": {
+      defaultValue: 42,
+      direction: "input",
+      kind: "widget",
+      label: "种子",
+      name: "seed",
+      nodeId: "3",
+      seedMode: "fixed",
+      type: "INT",
+    },
+    "9::output::image": {
+      direction: "output",
+      kind: "output",
+      label: "图像",
+      name: "image",
+      nodeId: "9",
+      type: "IMAGE",
+    },
+  };
+
+  function seedNativeDetail() {
+    detailFullState = { data: { paramMap: {}, workflowIO: WF_NATIVE_IO } };
+  }
+
+  it("选中工作流且详情到位：播种原生 IO 默认值与 seed 四态，输入方式可切 native", () => {
+    workflowsData = [WF_IMAGE];
+    seedNativeDetail();
+    const { result } = renderModelTest();
+    act(() => {
+      result.current.selectModel("wf::wf-1");
+    });
+    expect(result.current.workflowIO).not.toBeNull();
+    expect(result.current.nativeValues).toMatchObject({
+      "3::widget::prompt": "工作流默认提示词",
+      "3::widget::seed": 42,
+      "3::widget::steps": 20,
+    });
+    expect(result.current.nativeSeedModes).toEqual({ "3::widget::seed": "fixed" });
+    act(() => {
+      result.current.setInputMode("native");
+    });
+    expect(result.current.inputMode).toBe("native");
+  });
+
+  it("原生 IO 点生成：直接按 workflowIO 组装 workflowInputs，不经封装映射", async () => {
+    workflowsData = [WF_IMAGE];
+    seedNativeDetail();
+    startLocalGenerateMock.mockResolvedValue("task-native01");
+    watchTaskMock.mockImplementation((_taskId: string, handlers: TaskWatchHandlers) => {
+      handlers.onLog?.({ t: Date.now(), level: "info", msg: "[watchTask] 原生 IO" });
+      handlers.onOutput?.({ kind: "image", url: "http://local/native.png" });
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
+      handlers.onSettled?.({ ok: true });
+      return () => undefined;
+    });
+    const { result } = renderModelTest();
+    act(() => {
+      result.current.selectModel("wf::wf-1");
+    });
+    act(() => {
+      result.current.setInputMode("native");
+      result.current.setNativeValues({
+        "3::widget::prompt": "原生提示词",
+        "3::widget::seed": 42,
+        "3::widget::steps": 30,
+      });
+      result.current.setNativeSeedMode("3::widget::seed", "random");
+    });
+    await act(async () => {
+      await result.current.generate();
+    });
+
+    expect(buildLibraryWorkflowInputMock).not.toHaveBeenCalled();
+    expect(startLocalGenerateMock).toHaveBeenCalledTimes(1);
+    expect(startLocalGenerateMock.mock.calls[0]?.[0]).toEqual({
+      workflow: "wf-1",
+      workflowInputs: [
+        { name: "prompt", nodeId: "3", value: "原生提示词" },
+        { name: "steps", nodeId: "3", value: 30 },
+        { name: "seed", nodeId: "3", value: 42 },
+        { name: "control_after_generate", nodeId: "3", value: "randomize" },
+      ],
+    });
+    expect(result.current.result).toEqual({ kind: "image", url: "http://local/native.png" });
+    expect(result.current.runs[0]?.inputMode).toBe("native");
+    expect(result.current.runs[0]?.nativeValues).toMatchObject({ "3::widget::steps": 30 });
+  });
+
+  it("原生 IO 缺必填参数：本地拦下并点名，不发起任务", async () => {
+    workflowsData = [WF_IMAGE];
+    seedNativeDetail();
+    const { result } = renderModelTest();
+    act(() => {
+      result.current.selectModel("wf::wf-1");
+    });
+    act(() => {
+      result.current.setInputMode("native");
+      result.current.setNativeValues({
+        "3::widget::prompt": "p",
+        "3::widget::steps": undefined,
+      });
+    });
+    await act(async () => {
+      await result.current.generate();
+    });
+    expect(startLocalGenerateMock).not.toHaveBeenCalled();
+    expect(result.current.error).toContain("请填写必备输入：步数");
+  });
+
+  it("原生 IO 详情未到：点生成给出可读错误而非落回统一输入校验", async () => {
+    workflowsData = [WF_IMAGE];
+    detailFullState = { pending: true };
+    const { result } = renderModelTest();
+    act(() => {
+      result.current.selectModel("wf::wf-1");
+    });
+    act(() => {
+      result.current.setInputMode("native");
+    });
+    await act(async () => {
+      await result.current.generate();
+    });
+    expect(startLocalGenerateMock).not.toHaveBeenCalled();
+    expect(result.current.error).toContain("工作流原生 IO 尚未加载完成");
+  });
+});

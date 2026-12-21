@@ -93,6 +93,16 @@ describe("ModelTestResultPanel 的运行状态", () => {
     expect(screen.queryByText("已取消", { exact: true })).toBeNull();
   });
 
+  it("状态徽标与「产物」标题同一行，不再显示「状态」标签", () => {
+    renderState(null);
+    expect(screen.queryByText("状态")).toBeNull();
+    const header = screen.getByText("产物").parentElement;
+    if (header === null) {
+      throw new Error("产物标题缺少标题行容器");
+    }
+    expect(within(header).getByText("待生成")).toBeTruthy();
+  });
+
   it("图像结果 + 本次有参考图 ⇒ 产物区给「原图对比」；没参考图时不给", () => {
     renderState(null, null, {
       referenceImages: ["data:image/png;base64,aaa"],
@@ -103,6 +113,16 @@ describe("ModelTestResultPanel 的运行状态", () => {
     cleanup();
     renderState(null, null, { resultUrl: "https://x/out.png" });
     expect(screen.queryByRole("radiogroup", { name: "对比方式" })).toBeNull();
+  });
+});
+
+describe("LogsCard 的空态描述", () => {
+  it("无日志时不显示「点「生成」后实时显示」，有日志时仍显示最近条数", () => {
+    const view = render(<LogsCard logs={[]} />);
+    expect(screen.queryByText("点「生成」后实时显示")).toBeNull();
+
+    view.rerender(<LogsCard logs={[line("第一条", 1), line("第二条", 2)]} />);
+    expect(screen.getByText("最近 2 行")).toBeTruthy();
   });
 });
 

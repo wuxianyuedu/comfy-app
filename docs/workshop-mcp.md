@@ -1,8 +1,13 @@
 # 工坊 MCP（Model Context Protocol）支持
 
 让 AI 客户端能**端到端指挥工坊创作全流程**：脚本 → 角色 → 分镜 → 生图 → 生视频。
-同一份工具定义同时提供 **stdio** 与 **HTTP(Streamable)** 两种 transport，可由外部 AI
-客户端（Claude Desktop / Cline 等）或应用内 agent 连接。
+同一份工具定义由**应用内 HTTP(Streamable) 路由**与**开发检出的 stdio / HTTP 两个入口**共用，
+可由外部 AI 客户端（Claude Desktop / Cline 等）或应用内 agent 连接。
+
+> **哪条入口随包分发**：桌包里只有两条 —— 应用内 `POST /api/mcp`（随应用启停、与应用同端口、
+> 只监听回环）与随包 CLI `scripts/platform/agent-film.mjs`（终端里 `node <该脚本> --help` 即可，
+> 不需要检出 / pnpm）。`pnpm mcp:stdio` / `pnpm mcp:http` 需要 `tsx` 与 `tools/` 下的 TS 源码，
+> **只在开发检出里可用**，不在分发形态内；设置页「AI 指挥」一节展示前两条并支持一键复制。
 
 > **占位符约定**：本文中 `{{...}}` 形式的占位符代表文档引用的真实值（如端口），
 > 真实值由 `pnpm doc:check` 运行时从源码/配置动态提取并核对。占位符语义见
@@ -41,6 +46,19 @@
 
 ## 运行
 
+### 分发形态（桌面包 / 已启动的应用）
+
+先正常启动应用，然后二选一：
+
+- **MCP**：外部 AI 客户端把服务器地址填成当前应用的 `<应用地址>/api/mcp`（Streamable HTTP，
+  `POST`，无状态；与 `/api/*` 同端口、同回环约束、同一条写端点同源闸）。地址可从设置页
+  「AI 指挥」一节复制。
+- **CLI**：在应用载荷目录执行 `node scripts/platform/agent-film.mjs --help`；发起一次成片用
+  `node scripts/platform/agent-film.mjs --project <proj_xxx> --idea "<创意>"`。它走应用同款端口
+  解析器（`scripts/app-port.mjs`），不需要 devDependencies。
+
+### 开发检出
+
 ```bash
 # 1) 确保 workshopSession 表已建（启动器会自动 push；手动也可）：
 pnpm db:push            # 或 pnpm exec drizzle-kit push --force
@@ -54,6 +72,8 @@ pnpm mcp:stdio
 
 # HTTP：独立服务，默认 http://127.0.0.1:{{mcp.http.port}}/mcp（Streamable，无状态）
 pnpm mcp:http
+
+# 应用内 MCP：随应用启动即可，地址 <应用地址>/api/mcp（无独立端口）
 ```
 
 > **可达面只有本机回环**。这组工具会写库、删会话、发起出图/出视频（花的是本机额度），
@@ -63,7 +83,8 @@ pnpm mcp:http
 > （逗号分隔，不做通配），命中才回该 origin；形状由
 > `tests/mcp-http-entry-loopback.test.ts` 钉住（绑回环 + 不许通配），改回去就红。
 
-Claude Desktop 示例（`claude_desktop_config.json`）：
+Claude Desktop 示例（`claude_desktop_config.json`；**开发检出专用**，桌包改用上面的
+`/api/mcp` HTTP 地址）：
 
 ```json
 {
@@ -75,28 +96,32 @@ Claude Desktop 示例（`claude_desktop_config.json`）：
 
 ## 工具清单（条数以 `src/server/mcp/workshop-mcp.ts` 的 `registerTool` 为准，下表逐条列全 —— 故意不写死数字）
 
-| 工具                          | 作用                                                                                                                                                                                                      |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `workshop_create_session`     | 新建会话（可带 `projectId` 绑定界面侧**既有**项目；缺省新建一对 project + production 行），返回 `sessionId`。**幂等边界**：同参数重试在 5 分钟窗口内返回同一会话、不重复建（#3852）；要开新会话换参数即可 |
-| `workshop_list_sessions`      | 列出会话摘要                                                                                                                                                                                              |
-| `workshop_get_session`        | 取完整状态（idea/剧本/场景/角色/分镜/阶段）                                                                                                                                                               |
-| `workshop_delete_session`     | 删除会话                                                                                                                                                                                                  |
-| `workshop_set_meta`           | 改标题/类型/基调/梗概                                                                                                                                                                                     |
-| `workshop_set_idea`           | 写灵感                                                                                                                                                                                                    |
-| `workshop_generate_script`    | LLM 把灵感扩写为剧本 + 解析场景                                                                                                                                                                           |
-| `workshop_set_script`         | 直接写剧本（可同步解析场景）                                                                                                                                                                              |
-| `workshop_extract_characters` | LLM 从剧本提取角色卡                                                                                                                                                                                      |
-| `workshop_set_characters`     | 直接写角色卡（重算提示词）                                                                                                                                                                                |
-| `workshop_build_storyboard`   | LLM 拆分分镜（匹配场景/角色，重算提示词）                                                                                                                                                                 |
-| `workshop_set_storyboard`     | 直接写分镜                                                                                                                                                                                                |
-| `workshop_generate_image`     | 为镜头/角色生图（`channel: "api"`）                                                                                                                                                                       |
-| `workshop_submit_video`       | 提交图生/文生视频任务                                                                                                                                                                                     |
-| `workshop_poll_video`         | 轮询视频任务，完成时回写 `clipUrl`                                                                                                                                                                        |
-| `workshop_compose_final`      | 成片合成：写出合成清单 JSON（`render:true` 且 ffmpeg 可用时合成 mp4）                                                                                                                                     |
-| `workshop_set_comfy_workflow` | 配置 ComfyUI 通道（默认模型 / 自定义生图 / 图生视频工作流模板）                                                                                                                                           |
-| `codefilm_generate_contract`  | 把剧本交给 LLM 编译为制片合同（共享地图 / 镜头表 / 时间轴 / 动作节拍），最多 3 次有界 QA 修复重试                                                                                                         |
-| `codefilm_validate_contract`  | 合同静态 QA：时间轴连续性 / 实体引用 / 节拍顺序 / 成本上限，逐条返回字段路径                                                                                                                              |
-| `codefilm_preview_shots`      | 合同 → 工坊镜头表 + 逐镜生成入参（不落库、不入队）；真正入队走应用内 `codeFilm.render`                                                                                                                    |
+| 工具                             | 作用                                                                                                                                                                                             |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `workshop_create_session`        | 新建会话（可带 `projectId` 绑定界面侧**既有**项目；缺省新建一对 project + production 行），返回 `sessionId`。**幂等边界**：同参数重试在 5 分钟窗口内返回同一会话、不重复建；要开新会话换参数即可 |
+| `workshop_list_sessions`         | 列出会话摘要                                                                                                                                                                                     |
+| `workshop_get_session`           | 取完整状态（idea/剧本/场景/角色/分镜/阶段）                                                                                                                                                      |
+| `workshop_delete_session`        | 删除会话                                                                                                                                                                                         |
+| `workshop_set_meta`              | 改标题/类型/基调/梗概                                                                                                                                                                            |
+| `workshop_set_idea`              | 写灵感                                                                                                                                                                                           |
+| `workshop_generate_script`       | LLM 把灵感扩写为剧本 + 解析场景                                                                                                                                                                  |
+| `workshop_set_script`            | 直接写剧本（可同步解析场景）                                                                                                                                                                     |
+| `workshop_extract_characters`    | LLM 从剧本提取角色卡                                                                                                                                                                             |
+| `workshop_set_characters`        | 直接写角色卡（重算提示词）                                                                                                                                                                       |
+| `workshop_build_storyboard`      | LLM 拆分分镜（匹配场景/角色，重算提示词）                                                                                                                                                        |
+| `workshop_set_storyboard`        | 直接写分镜                                                                                                                                                                                       |
+| `workshop_generate_image`        | 为镜头/角色生图（`channel: "api"`）                                                                                                                                                              |
+| `workshop_submit_video`          | 提交图生/文生视频任务                                                                                                                                                                            |
+| `workshop_poll_video`            | 轮询视频任务，完成时回写 `clipUrl`                                                                                                                                                               |
+| `workshop_compose_final`         | 成片合成：写出合成清单 JSON（`render:true` 且 ffmpeg 可用时合成 mp4）                                                                                                                            |
+| `workshop_set_comfy_workflow`    | 配置 ComfyUI 通道（默认模型 / 自定义生图 / 图生视频工作流模板）                                                                                                                                  |
+| `codefilm_generate_contract`     | 把剧本交给 LLM 编译为制片合同（共享地图 / 镜头表 / 时间轴 / 动作节拍），最多 3 次有界 QA 修复重试                                                                                                |
+| `codefilm_validate_contract`     | 合同静态 QA：时间轴连续性 / 实体引用 / 节拍顺序 / 成本上限，逐条返回字段路径                                                                                                                     |
+| `codefilm_preview_shots`         | 合同 → 工坊镜头表 + 逐镜生成入参（不落库、不入队）；真正入队走应用内 `codeFilm.render`                                                                                                           |
+| `workshop_preview_script_impact` | 只读：给定新剧本回答「哪些镜头会受影响」（`replanShotIds` / `reimageShotIds` / `untouchedShotIds` / `tier`），不写库、不起生成                                                                   |
+| `workshop_apply_script_impact`   | 把剧本改动落成选择性重生成：受影响镜头标 stale 并重指向新场景，未受影响镜头原样返回                                                                                                              |
+| `workshop_estimate_run`          | 只读：按当前镜头数投影生图 / 生视频次数与费用（与事后归集同一把尺）；`localOnly=true` 时费用如实落 `null`                                                                                        |
+| `workshop_get_run_status`        | 只读：返回绑定项目的 run 状态与下一步动作（含 `currentStep` / `source` / `liveActivity` / `log`）；未绑定项目返回 `idle`                                                                         |
 
 ## AI 指挥全流程（推荐顺序）
 

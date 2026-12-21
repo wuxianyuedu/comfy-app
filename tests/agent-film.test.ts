@@ -6,21 +6,31 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import { resolveAppPort, resolveRepoRoot } from "../scripts/app-port.mjs";
+import { isRecord } from "../src/lib/is-record";
 import { stripComments } from "./helpers/strip-comments";
+import { driveFilmRun } from "../scripts/platform/agent-film.mjs";
 import {
+  buildControlCall,
   buildStartCall,
   buildStatusCall,
+  CONTROL_VERBS,
+  controlVerbOf,
   defaultBaseUrl,
   describeConnectionFailure,
-  driveFilmRun,
+  EXIT_CODES,
   formatStep,
   formatStatus,
+  nextCommandHint,
   parseArgs,
   parseSuperjsonEnvelope,
+  resolveOutcome,
   validateArgs,
-} from "../scripts/platform/agent-film.mjs";
+} from "../scripts/platform/agent-film-lib.mjs";
 
 const noopSleep = () => Promise.resolve(undefined);
+
+/** mock.calls 的元素对 TS 是 any：统一经 isRecord 窄化取 url，不让 any 传播。 */
+const callUrl = (call: unknown): string => (isRecord(call) ? String(call.url) : "");
 
 describe("parseArgs", () => {
   it("默认值：approval=auto、url 来自 resolveAppPort（不再写死 3000）、dry-run=false", () => {
@@ -59,6 +69,18 @@ describe("validateArgs", () => {
   it("status 模式只要求 project", () => {
     expect(validateArgs({ ...parseArgs(["--status"]), project: "p", idea: "" })).toEqual([]);
   });
+  it("控制动词只要求 project；与 --idea / --status 互斥；四动词互斥", () => {
+    expect(validateArgs({ ...parseArgs(["--pause"]), project: "p", idea: "" })).toEqual([]);
+    expect(
+      validateArgs({ ...parseArgs(["--approve", "--idea", "i"]), project: "p", idea: "i" }),
+    ).toHaveLength(1);
+    expect(
+      validateArgs({ ...parseArgs(["--cancel", "--status"]), project: "p", idea: "" }),
+    ).toHaveLength(1);
+    expect(
+      validateArgs({ ...parseArgs(["--pause", "--resume"]), project: "p", idea: "" }),
+    ).toHaveLength(1);
+  });
 });
 
 describe("build*Call（superjson 编码）", () => {
@@ -93,6 +115,72 @@ describe("build*Call（superjson 编码）", () => {
     expect(decodeURIComponent(c.url.split("input=")[1]!)).toBe(
       JSON.stringify({ json: { projectId: "proj_9" } }),
     );
+  });
+  it.for(CONTROL_VERBS)("控制动词 %s → POST run.<动词>，body 只带 projectId", (verb) => {
+    const c = buildControlCall(verb, parseArgs(["--project", "proj_5", `--${verb}`]));
+    expect(c.method).toBe("POST");
+    expect(c.url).toBe(`${defaultBaseUrl()}/api/trpc/run.${verb}`);
+    expect(c.body).toEqual({ json: { projectId: "proj_5" } });
+  });
+});
+
+describe("controlVerbOf / 退码表 / 下一步命令提示", () => {
+  it("controlVerbOf：单动词命中、多动词=null、无动词=null", () => {
+    expect(controlVerbOf(parseArgs(["--pause"]))).toBe("pause");
+    expect(controlVerbOf(parseArgs(["--resume", "--cancel"]))).toBe(null);
+    expect(controlVerbOf(parseArgs([]))).toBe(null);
+  });
+  it("退码表：done=0 failed=1 awaiting_approval=10 paused=11 cancelled=12 timeout=3", () => {
+    expect(resolveOutcome({ run: { status: "done" } }, false)).toEqual({
+      code: 0,
+      outcome: "done",
+    });
+    expect(resolveOutcome({ run: { status: "failed" } }, false)).toEqual({
+      code: 1,
+      outcome: "failed",
+    });
+    expect(resolveOutcome({ run: { status: "awaiting_approval" } }, false)).toEqual({
+      code: 10,
+      outcome: "awaiting_approval",
+    });
+    expect(resolveOutcome({ run: { status: "paused" } }, false)).toEqual({
+      code: 11,
+      outcome: "paused",
+    });
+    expect(resolveOutcome({ run: { status: "cancelled" } }, false)).toEqual({
+      code: 12,
+      outcome: "cancelled",
+    });
+    expect(resolveOutcome({ run: { status: "running" } }, true)).toEqual({
+      code: 3,
+      outcome: "timeout",
+    });
+    expect(resolveOutcome({}, false)).toEqual({ code: 1, outcome: "unknown" });
+    expect(EXIT_CODES.done).toBe(0);
+  });
+  it("停点给下一步命令；非停点返回 null", () => {
+    expect(nextCommandHint({ run: { status: "awaiting_approval" } }, "proj_1")).toContain(
+      "pnpm agent:film --project proj_1 --approve",
+    );
+    expect(nextCommandHint({ run: { status: "paused" } }, "proj_1")).toContain(
+      "pnpm agent:film --project proj_1 --resume",
+    );
+    expect(nextCommandHint({ run: { status: "done" } }, "proj_1")).toBe(null);
+    expect(nextCommandHint(null, "proj_1")).toBe(null);
+  });
+  it("引擎已有动作全部念得出名字（不再落 default「空闲」）", () => {
+    const cases = [
+      ["revise_script", "改剧本"],
+      ["review_script", "评审剧本"],
+      ["redo_character", "重出角色卡"],
+      ["render_character_refs", "定妆参考"],
+      ["render_character_three_views", "三视图"],
+      ["review_shots", "评审镜头"],
+      ["render_videos", "生视频"],
+    ] as const;
+    for (const [kind, expectText] of cases) {
+      expect(formatStep({ run: { status: "running" }, action: { kind } })).toContain(expectText);
+    }
   });
 });
 
@@ -181,6 +269,74 @@ describe("driveFilmRun（假 request 驱动轮询状态机）", () => {
     );
     expect(timedOut).toBe(true);
     expect(request.mock.calls.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("轮询到 awaiting_approval → 停下返回（默认不自动批准）", async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(envelope(snap("running", { kind: "plan_storyboard" })))
+      .mockResolvedValue(envelope(snap("awaiting_approval", { kind: "await_approval" })));
+    const { snapshot } = await driveFilmRun(
+      opts({ project: "p", idea: "i", pollMs: 1, timeoutMs: 1000 }),
+      { request, doSleep: noopSleep },
+    );
+    expect(snapshot?.run?.status).toBe("awaiting_approval");
+    expect(
+      request.mock.calls.some(([c]) => isRecord(c) && String(c.url).includes("run.approve")),
+    ).toBe(false);
+  });
+
+  it("--auto-approve：停点自动发 approve 并继续观察到 done", async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(envelope(snap("running", { kind: "plan_storyboard" })))
+      .mockResolvedValueOnce(envelope(snap("awaiting_approval", { kind: "await_approval" })))
+      .mockResolvedValueOnce(envelope(snap("running", { kind: "render_images" })))
+      .mockResolvedValue(envelope(snap("done", { kind: "done" })));
+    const lines: Array<string> = [];
+    const { snapshot, timedOut } = await driveFilmRun(
+      opts({ project: "p", idea: "i", pollMs: 1, timeoutMs: 10_000, autoApprove: true }),
+      { request, doSleep: noopSleep, log: (s: string) => lines.push(s) },
+    );
+    expect(snapshot?.run?.status).toBe("done");
+    expect(timedOut).toBe(false);
+    expect(
+      request.mock.calls.some(([c]) => isRecord(c) && String(c.url).includes("run.approve")),
+    ).toBe(true);
+    expect(lines.some((l) => l.includes("自动批准"))).toBe(true);
+  });
+
+  it.for(["approve", "resume"] as const)(
+    "%s 动词：先发控制调用，再观察到下一个终态",
+    async (verb) => {
+      const request = vi
+        .fn()
+        .mockResolvedValueOnce(envelope(snap("running", { kind: "idle" })))
+        .mockResolvedValue(envelope(snap("done", { kind: "done" })));
+      const { snapshot, polls } = await driveFilmRun(
+        opts({ project: "p", pollMs: 1, timeoutMs: 1000, [verb]: true }),
+        { request, doSleep: noopSleep },
+      );
+      expect(snapshot?.run?.status).toBe("done");
+      expect(callUrl(request.mock.calls[0]?.[0])).toContain(`run.${verb}`);
+      expect(polls).toBeGreaterThanOrEqual(1);
+    },
+  );
+
+  it.for(["pause", "cancel"] as const)("%s 动词：发完即回，不轮询", async (verb) => {
+    const request = vi
+      .fn()
+      .mockResolvedValue(
+        envelope(snap(verb === "pause" ? "paused" : "cancelled", { kind: "idle" })),
+      );
+    const { snapshot, polls, timedOut } = await driveFilmRun(
+      opts({ project: "p", pollMs: 1, timeoutMs: 1000, [verb]: true }),
+      { request, doSleep: noopSleep },
+    );
+    expect(polls).toBe(0);
+    expect(timedOut).toBe(false);
+    expect(snapshot?.run?.status).toBe(verb === "pause" ? "paused" : "cancelled");
+    expect(request.mock.calls).toHaveLength(1);
   });
 
   it("打印引擎执行日志（run.log 新增条目，去重）", async () => {

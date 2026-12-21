@@ -1,15 +1,18 @@
 import type { ApiCallDebugRow } from "~/lib/workshop/api-channel-shared";
 import { debugBodyOf } from "~/lib/workshop/api-channel-shared";
+import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 
 import {
   relayDebugRow,
   workflowPreviewBody,
   type buildRequestBodies,
   type ChatParameters,
+  type ModelTestInputMode,
   type ModelTestKind,
   type ModelTestValues,
   type TestCandidate,
 } from "../model-test-config";
+import { buildNativeWorkflowInputs } from "../model-test-native";
 
 /** 「本地提交」行的派生本体（ISSUE #3995）：对话 / 本地工作流 / API 中继
  * 三条通道各给一行；工作流候选在封装后升级为带 workflowInputs 落点清单的
@@ -17,14 +20,29 @@ import {
 export function deriveLocalPreviewRow(args: {
   buildBodies: (values: ModelTestValues) => ReturnType<typeof buildRequestBodies>;
   chatParameters: ChatParameters;
+  inputMode: ModelTestInputMode;
   kind: ModelTestKind;
   mode: string;
+  native: {
+    io: WorkflowIOMap | null;
+    seedModes: Record<string, string>;
+    values: Record<string, unknown>;
+  };
   selectedCandidate: TestCandidate | null;
   selectedModel: string;
   values: ModelTestValues;
 }): ApiCallDebugRow | null {
-  const { buildBodies, chatParameters, kind, mode, selectedCandidate, selectedModel, values } =
-    args;
+  const {
+    buildBodies,
+    chatParameters,
+    inputMode,
+    kind,
+    mode,
+    native,
+    selectedCandidate,
+    selectedModel,
+    values,
+  } = args;
   if (selectedModel === "") {
     return null;
   }
@@ -50,6 +68,28 @@ export function deriveLocalPreviewRow(args: {
   }
   const workflow = selectedCandidate?.workflow;
   if (workflow !== undefined) {
+    if (inputMode === "native") {
+      const workflowInputs =
+        native.io === null
+          ? []
+          : buildNativeWorkflowInputs(native.io, native.values, native.seedModes);
+      return {
+        body: debugBodyOf({
+          kind,
+          debug: true,
+          workflow: workflow.name,
+          mode,
+          inputMode: "native",
+          workflowInputs,
+        }),
+        durationMs: null,
+        endpoint: "generate.generate（本地 ComfyUI）",
+        excerpt: null,
+        ok: true,
+        phase: "relay" as const,
+        status: null,
+      };
+    }
     return {
       body: debugBodyOf({
         kind,

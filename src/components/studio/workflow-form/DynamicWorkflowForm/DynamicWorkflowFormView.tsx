@@ -42,6 +42,8 @@ type DynamicWorkflowFormViewProps = {
   onRequiredChange?: (ioKey: string, required: boolean) => void;
   onSeedModeChange?: (ioKey: string, mode: string) => void;
   onVisibilityChange?: (ioKey: string, visible: boolean) => void;
+  /** 参数名旁的只读徽标（如必填 / 可选标记）；省略不渲染。 */
+  rowBadge?: (entry: EnrichedWidget) => ReactNode;
   /** 行尾附加的只读徽标（工作流库画布节点用它标出每个参数连到的「对外参数」）。 */
   rowTrailing?: (entry: EnrichedWidget) => ReactNode;
   seedModes?: Record<string, string>;
@@ -68,6 +70,7 @@ export const DynamicWorkflowFormView = ({
   onVisibilityChange,
   onReorder,
   mode,
+  rowBadge,
   rowTrailing,
 }: DynamicWorkflowFormViewProps) => {
   if (loading) {
@@ -126,6 +129,7 @@ export const DynamicWorkflowFormView = ({
     return (
       <WidgetInputRow
         allPins={allPins}
+        badge={rowBadge?.(rowEntry)}
         compact={compact}
         dimmed={
           visibilityMode !== undefined &&
@@ -318,6 +322,7 @@ export const DynamicWorkflowFormView = ({
           onChange={onChange}
           onRequiredChange={onRequiredChange}
           onVisibilityChange={onVisibilityChange}
+          rowBadge={rowBadge}
           values={values}
           video={groups.video}
           visibilityMode={visibilityMode}
@@ -373,6 +378,7 @@ export const DynamicWorkflowFormView = ({
               onSeedModeChange={onSeedModeChange}
               outputs={showOutputs ? outputs : []}
               pickFile={pickFile}
+              rowBadge={rowBadge}
               seedModes={seedModes}
               set={set}
               /* 双层守卫：外层已按 showOutputs 过滤 outputs，这里再显式透传，

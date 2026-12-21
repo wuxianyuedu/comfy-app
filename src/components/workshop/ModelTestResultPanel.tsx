@@ -105,7 +105,7 @@ export const LogsCard = ({
   const hasLogs = logs.length > 0;
   return (
     <CollapsiblePanel
-      hint={hasLogs ? `最近 ${String(logs.length)} 行` : "点「生成」后实时显示"}
+      hint={hasLogs ? `最近 ${String(logs.length)} 行` : undefined}
       icon={<ScrollText />}
       storageKey="workshop:model-test-logs-collapse:v1"
       title="执行日志"

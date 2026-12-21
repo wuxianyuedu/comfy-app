@@ -15,6 +15,7 @@ import { Alert, AlertAction, AlertDescription, AlertTitle } from "~/components/u
 import { DataLocationBadge } from "~/components/data-location/DataLocationBadge";
 import type { Section, ReadySettingsPageController } from "./hooks/use-settings-page";
 
+import { AgentCommandSection } from "./components/AgentCommandSection";
 import { AppUpdateSection } from "./components/AppUpdateSection";
 import { BackupSection } from "./components/BackupSection";
 import { AppearanceSection } from "./components/AppearanceSection";
@@ -68,6 +69,8 @@ export const SettingsPageView = ({
         dataLocation: <DataLocationSection />,
         sizePresets: <SizePresetSection />,
         exit: <ExitSection c={c} />,
+        /* AI 指挥入口：自取数（仅读浏览器 origin，不挂 TRPCProvider），不进主 hook。 */
+        agent: <AgentCommandSection />,
         logs: <LogCategorySection />,
         /* object_info 缓存查看：自取数，不进主 hook（首屏不额外发查询）。 */
         objectInfoCache: <ObjectInfoCacheSection />,

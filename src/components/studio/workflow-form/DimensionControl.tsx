@@ -44,7 +44,7 @@ import {
   SizeTableFooter,
   type SizeGroup,
 } from "./DimensionControlParts";
-import type { DimensionGroup } from "../workflow-io";
+import type { DimensionGroup, EnrichedWidget } from "../workflow-io";
 
 const DimensionSizeControl = ({
   group,
@@ -56,6 +56,7 @@ const DimensionSizeControl = ({
   narrow,
   onRequiredChange,
   mode,
+  rowBadge,
   visibilityMode,
   onVisibilityChange,
 }: {
@@ -65,6 +66,8 @@ const DimensionSizeControl = ({
   narrow?: boolean;
   onRequiredChange?: (ioKey: string, required: boolean) => void;
   onVisibilityChange?: (ioKey: string, visible: boolean) => void;
+  /** 参数名旁的只读徽标（必填 / 可选等）；省略不渲染。 */
+  rowBadge?: (entry: EnrichedWidget) => React.ReactNode;
   set: (ioKey: string, v: unknown) => void;
   setMany: (patch: Record<string, unknown>) => void;
   values: Record<string, unknown>;
@@ -287,6 +290,7 @@ const DimensionSizeControl = ({
           onRequiredChange={onRequiredChange}
           onVisibilityChange={onVisibilityChange}
           pins={[group.width, group.height]}
+          rowBadge={rowBadge}
           visibilityMode={visibilityMode}
         />
       </div>
@@ -347,6 +351,7 @@ const DimensionControl = ({
   narrow,
   onRequiredChange,
   mode,
+  rowBadge,
   visibilityMode,
   onVisibilityChange,
 }: {
@@ -359,6 +364,8 @@ const DimensionControl = ({
   narrow?: boolean;
   onRequiredChange?: (ioKey: string, required: boolean) => void;
   onVisibilityChange?: (ioKey: string, visible: boolean) => void;
+  /** 参数名旁的只读徽标（必填 / 可选等）；省略不渲染。 */
+  rowBadge?: (entry: EnrichedWidget) => React.ReactNode;
   set: (ioKey: string, v: unknown) => void;
   setMany: (patch: Record<string, unknown>) => void;
   values: Record<string, unknown>;
@@ -375,6 +382,7 @@ const DimensionControl = ({
         narrow={narrow}
         onRequiredChange={onRequiredChange}
         onVisibilityChange={onVisibilityChange}
+        rowBadge={rowBadge}
         set={set}
         setMany={setMany}
         values={values}
@@ -392,6 +400,7 @@ const DimensionControl = ({
         narrow={narrow}
         onRequiredChange={onRequiredChange}
         onVisibilityChange={onVisibilityChange}
+        rowBadge={rowBadge}
         setMany={setMany}
         values={values}
         visibilityMode={visibilityMode}

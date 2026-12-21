@@ -4,6 +4,7 @@ import { sizeSpecFromText, toSizeSpec } from "~/lib/media/size-presets";
 import type { SizePresetTable, SizeSpec } from "~/lib/media/size-presets";
 import * as orchestrator from "~/server/workshop/orchestrator";
 import { registerWorkshopRunStatusTool } from "~/server/mcp/workshop-run-status-tool";
+import { registerWorkshopRunControlTool } from "~/server/mcp/workshop-run-control-tool";
 
 /**
  * 注册「剧本改动影响面 + 执行前预估」三件分析工具（相关记录 / 相关记录）。
@@ -73,6 +74,7 @@ export function registerRunAnalysisTools(
       ),
   );
   registerWorkshopRunStatusTool(server, orchestrator);
+  registerWorkshopRunControlTool(server, orchestrator);
 }
 
 /** 工具入参 → 尺寸表达；一个都没给时返回 undefined（各通道走自己的默认档）。
@@ -115,4 +117,7 @@ export const SERVER_INSTRUCTIONS = `工坊（Workshop）创作流水线工具集
 7) workshop_compose_final 把分镜按序合成为成片（JSON 清单，render=true 且 ffmpeg 可用时合成 mp4）
 所有写操作都需要 sessionId 参数（来自 create_session 的返回）。
 每个会话绑定一个界面项目（projectId）：人与 AI 读写同一份 production——
-外部 AI 写入的内容在界面刷新即见，界面里的改动 AI 下一次 get_session 就能读到。`;
+外部 AI 写入的内容在界面刷新即见，界面里的改动 AI 下一次 get_session 就能读到。
+自主执行的 run 可观测也可干预：workshop_get_run_status 看状态与停点原因，
+workshop_run_pause / resume / approve / cancel 四个动词写回与界面同一份 run
+（approve/resume 转入 running 后应用内宿主会拉起引擎推进）。`;

@@ -49,7 +49,8 @@ import { cnbJson } from "./ship-exec.mjs";
  *
  * @typedef {Object} RelayMeta
  * @property {string} run GA run id
- * @property {string} sha 这笔 relay 属于哪一笔提交
+ * @property {string} sha 这笔 relay 属于哪一笔提交（预合并 sha）
+ * @property {string} headSha 源分支头（marker `head_sha=`；老 marker 缺席为空串）
  * @property {string} pr PR 号
  * @property {number} jobs 搬进来的 job 数
  * @property {number} bytes 正文原始字节数
@@ -68,7 +69,7 @@ export const COMMENT_PAGE_SIZE = 50;
  * 这一跳，这里只是把它暴露给「只想拿路径」的调用方 / 单测。
  *
  * @param {string} body 评论正文
- * @returns {{run:string,sha:string,pr:string,jobs:number,bytes:number,assetPath:string,scope:string} | null}
+ * @returns {{run:string,sha:string,headSha:string,pr:string,jobs:number,bytes:number,assetPath:string,scope:string} | null}
  */
 export function readRelayMarker(body) {
   return parseRelayComment(body);
@@ -89,7 +90,7 @@ export function readRelayMarker(body) {
  * @param {(cmd:string,args:string[])=>import("./ship-exec.mjs").ExecResult} run 执行者
  * @param {string} slug 仓库路径
  * @param {number} number PR 号
- * @returns {{hits:Array<{run:string,sha:string,pr:string,jobs:number,bytes:number,assetPath:string,scope:string}>, read:boolean}}
+ * @returns {{hits:Array<{run:string,sha:string,headSha:string,pr:string,jobs:number,bytes:number,assetPath:string,scope:string}>, read:boolean}}
  *   `hits` 旧→新（空数组 = 列表读到了但没有 marker）；`read=false` = 列表根本没读到
  */
 export function listRelayComments(run, slug, number) {
@@ -132,7 +133,7 @@ export function listRelayComments(run, slug, number) {
  * @param {(cmd:string,args:string[])=>import("./ship-exec.mjs").ExecResult} run 执行者
  * @param {string} slug 仓库路径
  * @param {number} number PR 号
- * @returns {{run:string,sha:string,pr:string,jobs:number,bytes:number,assetPath:string,scope:string} | null}
+ * @returns {{run:string,sha:string,headSha:string,pr:string,jobs:number,bytes:number,assetPath:string,scope:string} | null}
  */
 export function findRelayComment(run, slug, number) {
   const { hits } = listRelayComments(run, slug, number);
@@ -185,14 +186,19 @@ export function pickRelayForSha(hits, sha) {
     if (!hit) {
       continue;
     }
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    const s = String(hit.sha ?? "").toLowerCase();
-    if (s === "") {
-      continue;
-    }
-    const n = Math.min(s.length, target.length);
-    if (s.slice(0, n) === target.slice(0, n)) {
-      return { match: hit, shas: seen };
+    /* 双身份认领：marker 的 `sha=` 绑预合并 sha，`head_sha=` 绑源分支头（自动档补写，
+     * 老marker 缺席为空串）。本地认领口径是源分支头 —— 任一字段命中即认领，
+     * 两个都按既有的前缀匹配口径（短 sha 也认）。 */
+    for (const candidate of [hit.sha, hit.headSha]) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值），与上面 sha 同一豁免
+      const s = (candidate ?? "").toLowerCase();
+      if (s === "") {
+        continue;
+      }
+      const n = Math.min(s.length, target.length);
+      if (s.slice(0, n) === target.slice(0, n)) {
+        return { match: hit, shas: seen };
+      }
     }
   }
   return { match: null, shas: seen };
@@ -365,7 +371,7 @@ export function decodeRelayPayload(b64, gunzip = gunzipSync) {
  * 调用方要能分别念出来。
  *
  * @param {{run:(cmd:string,args:string[])=>import("./ship-exec.mjs").ExecResult, slug:string, number:number, sha?:string|null}} io
- * @returns {{meta:{run:string,sha:string,pr:string,jobs:number,bytes:number,assetPath:string,scope:string}, text:string} | null}
+ * @returns {{meta:{run:string,sha:string,headSha:string,pr:string,jobs:number,bytes:number,assetPath:string,scope:string}, text:string} | null}
  *   读到正文时给它 + 身份读数；任一跳没读到回 null
  */
 export function readRelayLogs(io) {
@@ -392,7 +398,7 @@ export function readRelayLogs(io) {
  * **有 marker 且附件读不回**（读失败）。合成一个 null 时这三种长得一样。
  *
  * @param {{run:(cmd:string,args:string[])=>import("./ship-exec.mjs").ExecResult, slug:string, number:number, sha?:string|null}} io
- * @returns {{run:string,sha:string,pr:string,jobs:number,bytes:number,assetPath:string,scope:string} | null}
+ * @returns {{run:string,sha:string,headSha:string,pr:string,jobs:number,bytes:number,assetPath:string,scope:string} | null}
  */
 export function pickRelayMeta(io) {
   const { hits } = listRelayComments(io.run, io.slug, io.number);
@@ -417,7 +423,7 @@ export function pickRelayMeta(io) {
  * @returns {{
  *   listed: boolean,
  *   shas: string[],
- *   meta: {run:string,sha:string,pr:string,jobs:number,bytes:number,assetPath:string,scope:string} | null,
+ *   meta: {run:string,sha:string,headSha:string,pr:string,jobs:number,bytes:number,assetPath:string,scope:string} | null,
  *   text: string | null,
  *   failed: "none" | "no-marker" | "sha-mismatch" | "attachment" | "payload",
  *   why: string | null,
@@ -453,7 +459,7 @@ export function resolveRelayLogs(io) {
  * 读一条 marker 的附件并解码（`resolveRelayLogs` 的内层）。
  *
  * @param {{run:(cmd:string,args:string[])=>import("./ship-exec.mjs").ExecResult, slug:string}} io
- * @param {{run:string,sha:string,pr:string,jobs:number,bytes:number,assetPath:string,scope:string}} meta marker
+ * @param {{run:string,sha:string,headSha:string,pr:string,jobs:number,bytes:number,assetPath:string,scope:string}} meta marker
  * @param {string[]} shas 列表里出现过的 sha（新→旧）
  * @param {boolean} listed 评论列表读到了没有
  * @returns {{listed:boolean, shas:string[], meta:any, text:string|null, failed:"none"|"attachment"|"payload", why:string|null}}

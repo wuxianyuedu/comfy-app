@@ -17,7 +17,8 @@ import { TruncatedText } from "~/components/ui/truncated-text";
 import { useDropZone } from "~/components/ui/use-drop-zone";
 import { cn } from "~/lib/utils";
 
-import { DROP_ACTIVE_CLASSES, RequiredBadge } from "./ReferenceImageField";
+import { DROP_ACTIVE_CLASSES } from "./ReferenceImageField";
+import { ContractRequiredBadge } from "./mode-contract/ContractRequiredBadge";
 import type { ModelTestControl } from "./model-test-config";
 
 /** 图片输入行（ISSUE #4975）：整行都是投放目标 —— 空值时是带虚线框与
@@ -158,7 +159,7 @@ export const InputRow = ({
   const labelNode = (
     <span className="flex min-w-0 items-center gap-1.5">
       <TruncatedText className="truncate">{label}</TruncatedText>
-      <RequiredBadge required={required} />
+      <ContractRequiredBadge required={required} />
     </span>
   );
   if (control === "prompt" || control === "negative") {

@@ -2,6 +2,7 @@
 import type { ApiCallDebugRow } from "~/lib/workshop/api-channel-shared";
 import type { RemoteModeAdapter } from "~/lib/workshop/remote-model-adapter";
 import type { TaskLogEntry, WorkshopWorkflowOption } from "~/lib/workshop/generation-client";
+import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 import type { ModelTestRetryPayload } from "~/components/studio/history/history-detail-derive";
 
 import type { ModelTestRun } from "../model-test-runs";
@@ -9,6 +10,7 @@ import type { ModelTestResult, ModelTestUsage } from "../model-test-result";
 import type {
   ChatParameters,
   ModelTestCatalogErrors,
+  ModelTestInputMode,
   ModelTestInputRow,
   ModelTestKind,
   ModelTestValues,
@@ -70,6 +72,8 @@ export type ModelTestController = ModelTestWorkflowTarget & {
   generatingModels: ReadonlySet<string>;
   /** 当前格生成发起的时刻（ms；null = 不在生成中）：请求详情的已过时间按它走秒。 */
   generatingSince: number | null;
+  /** 当前输入方式：统一输入 / JSON 粘贴 / 工作流原生 IO。 */
+  inputMode: ModelTestInputMode;
   /** 统一输入行清单（ISSUE #3778：来自当前模式契约，带必备标记与承接状态）。 */
   inputRows: Array<ModelTestInputRow>;
   /** 当前用途（图片 / 视频 / 对话页签）。 */
@@ -83,7 +87,11 @@ export type ModelTestController = ModelTestWorkflowTarget & {
   mode: string;
   /** 左栏「所有模式」页签：当前用途的全部生成类模式 + 各自配了适配器的候选数。 */
   modeTabs: Array<ModeTab>;
-  /** 当前格的反馈位（如「已交给系统浏览器打开」）：下一次动作或重置时清除。 */
+  /** 原生 IO 表单的 seed 四态覆盖（ioKey → 模式）。 */
+  nativeSeedModes: Record<string, string>;
+  /** 原生 IO 表单值（ioKey → 值）；仅本地工作流候选使用。 */
+  nativeValues: Record<string, unknown>;
+  /** 当前格反馈位（如「已交给系统浏览器打开」）：下一次动作或重置时清除。 */
   notice: { kind: "ok" | "err"; text: string } | null;
   /** 外链动作忙碌位（打开中禁用按钮）。 */
   openBusy: boolean;
@@ -119,6 +127,8 @@ export type ModelTestController = ModelTestWorkflowTarget & {
   /** 重新取候选三份来源（#5709）：失败 / 部分失败后的重试入口。
    *  保留当前用途、模式与选中模型，不重置表单。 */
   retryCatalog: () => void;
+  /** 重取选中工作流的详情（原生 IO 读取失败时的重试入口）。 */
+  retryWorkflowDetail: () => void;
   /** 当前格最近运行记录（最多 30 条），用于摘要与参数对比。 */
   runs: Array<ModelTestRun>;
   saveChatPreset: (name: string) => void;
@@ -132,9 +142,12 @@ export type ModelTestController = ModelTestWorkflowTarget & {
   sessions: Record<string, ModelTestSession>;
   /** 图片输入行选完文件后由视图调用：读成 data URL 存进表单值。 */
   setInputFromFile: (type: "first-frame" | "image", file: File) => Promise<void>;
+  setInputMode: (mode: ModelTestInputMode) => void;
   /** 切换用途页签（候选 / 选中 / 表单随之重置）。 */
   setKind: (kind: ModelTestKind) => void;
   setMode: (mode: string) => void;
+  setNativeSeedMode: (ioKey: string, seedMode: string) => void;
+  setNativeValues: (next: Record<string, unknown>) => void;
   /** 往当前格反馈位写一条错误读数（拖拽上传等输入侧错误与生成失败同一条
    *  通道，#4975）。 */
   showNotice: (text: string) => void;
@@ -147,6 +160,11 @@ export type ModelTestController = ModelTestWorkflowTarget & {
   values: ModelTestValues;
   /** 运行记录「查看该次运行」（#6576）：把该次运行的参数 / 参考图 / 产物 / 日志与请求响应载入界面，不发起新生成。 */
   viewRun: (run: ModelTestRun) => void;
+  /** 选中工作流候选的详情读取失败文案；未失败 / 非工作流为 null。 */
+  workflowDetailError: string | null;
+  workflowDetailLoading: boolean;
+  /** 选中工作流候选的富化 workflowIO（原生 IO 表单的唯一数据源）；未选 / 未到为 null。 */
+  workflowIO: WorkflowIOMap | null;
   /** 当前格本地工作流任务的进度（SSE state 帧；仅工作流候选生成中非空）。
    *  value/max 是采样步数（ComfyUI progress 帧），进度面板拿它算速度与剩余。 */
   workflowProgress: { label?: string; max?: number; pct: number; value?: number } | null;

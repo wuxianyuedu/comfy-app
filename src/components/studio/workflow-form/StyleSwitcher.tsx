@@ -61,7 +61,13 @@ export const StyleSwitcher = ({
   );
 };
 
-export const Field = ({ label, children }: { children: React.ReactNode; label: string }) => {
+export const Field = ({
+  label,
+  children,
+}: {
+  children: React.ReactNode;
+  label: React.ReactNode;
+}) => {
   return (
     <div className="flex flex-col gap-1">
       <span className="text-ink-muted text-3xs">{label}</span>
