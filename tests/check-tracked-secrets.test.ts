@@ -3,10 +3,9 @@
  * 写在脚本文件头，是判据存在的前提）。负控制才是主体：`Bearer <token>`、PEM 头 + 短正文、CI 占位值、`user:pass@host` 四类今天全仓都在，
  * 任何误报的下一动作都是加旁路，而旁路比没有判据更坏。末条判出口：只许点名「哪儿 + 哪一类」，**不许回显内容**（抄进输出即第二次泄漏）。
  */
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import bundledProviders from "../src/lib/llm/builtin-providers.json";
 import {
   MIN_VALUE_CLASSES,
   PREFIX_SHAPES,
@@ -318,18 +317,13 @@ describe("签发方前缀 · 第二轮（sk-ant- / hf_ / GitHub OAuth 族 / JWT 
 
 describe("内置 LLM 供应商 ⇄ 密钥形状对照表", () => {
   it("供应商表每家一行、引用的形状名都在 PREFIX_SHAPES 里（新增供应商不登记即红）", () => {
-    const doc = JSON.parse(
-      readFileSync(
-        resolve(import.meta.dirname, "..", "src", "lib", "llm", "builtin-providers.json"),
-        "utf8",
-      ),
-    ) as { providers: Array<{ slug: string }> };
-    const slugs = doc.providers.map((p) => p.slug).sort();
+    const slugs = bundledProviders.providers.map((p) => p.slug).sort();
+    expect(slugs.length).toBeGreaterThan(0);
     expect(Object.keys(PROVIDER_KEY_SHAPES).sort()).toEqual(slugs);
     const names = new Set(PREFIX_SHAPES.map((s: { name: string }) => s.name));
     names.add("赋值式凭据（键名含 SECRET / TOKEN / KEY / PASSWORD）");
     for (const [slug, shapes] of Object.entries(PROVIDER_KEY_SHAPES)) {
-      for (const shape of shapes as Array<string>) {
+      for (const shape of shapes) {
         expect(names.has(shape), `${slug} → ${shape}`).toBe(true);
       }
     }
