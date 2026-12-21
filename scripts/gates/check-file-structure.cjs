@@ -89,6 +89,12 @@ const SPLIT_HINT_LINES = 900;
 const R5_RECOMMENDED_LINES = 500;
 
 /**
+ * **新建文件目标值**：基线里不存在的新文件须 ≤ 此值（源码 / 测试 / 脚本同口径；
+ * 脚本与 tools 侧由 `check-infra-file-size.cjs` 用同一个数判，账 `new-file-target-lines` 组内必须同数）。
+ */
+const NEW_FILE_MAX_LINES = 500;
+
+/**
  * **收缩建议的台阶**（ISSUE #6511 立，#6601 起降级为读数）：建议上限 = `max(推荐, 基线 − 本值)`，
  * 只进 `[structure]` 那一行读数、**不进退码** —— 拦不拦只看有没有超过基线。
  * 保留它是为了让「朝推荐收敛」仍有节奏，而不是把拆分工作量强塞进每一笔不相关的触碰。
@@ -124,10 +130,8 @@ const {
 const { gateFail, gatePass } = require("../ci/ci-log.mjs");
 const { renderProximityLines } = require("./file-size-proximity.cjs");
 const {
-  baseLineCount,
-  changedModifiedFiles,
-  ratchetCeiling,
-  ratchetTarget,
+  addedFilesOverLimit,
+  judgeTouchedFiles,
   resolveBaseRef,
 } = require("./file-size-ratchet.cjs");
 const { checkProxyConvention, scanScriptEntries } = require("./file-structure-scan-rules.cjs");
@@ -484,55 +488,51 @@ for (const [f, n] of Object.entries(oversizedFiles).sort((a, b) => b[1] - a[1]))
   problems.push(`R5 超限文件(${f} → ${n} 行,阈值 ${SPLIT_HINT_LINES})。拆分(规范 §12.6 R5)`);
 }
 
-// ── R5 的「改动不得增长」棘轮(ISSUE #6511 立，#6601 改判)──
-// 900 是硬上限、不是目标:本次改动**修改过**的、基线 > 推荐的文件,**不许改大**(上限就是基线)。
-// 触碰但一行没变长 ⇒ 放行,只出「建议收到 ≤ N 行」的读数 —— 原口径要求每笔触碰至少降 30 行,
-// 把纯改档的 PR 也硬拦了(master 上 >500 行的 src/** 有 150 个;现网 PR #6571 连红七次,#6601)。
-// 基线取自 git 合并基线(无账本 JSON ⇒ 没有「改账本登记存量」的后门);不碰不受限(不是第二道尺寸闸);
-// 取不到基线(非 git / 沙箱无 origin / 新增文件)时跳过、不误伤。
+// ── R5 的「改动不得增长」棘轮与新文件目标值 ──
+// 改动过的、基线 > 推荐规模的文件不许改大（上限就是基线；源码与测试同口径，不再排除 .test.）；
+// 新文件（基线不存在）须 ≤ NEW_FILE_MAX_LINES。触碰但没改长只出收缩建议读数。
+// 基线取自 git 合并基线（无账本 JSON）；取不到基线（非 git / 新增文件）时跳过、不误伤。
 const ratchetReadings = [];
-(function ratchetOversizedOnTouch() {
-  const base = resolveBaseRef();
-  if (base === null) {
-    return;
-  }
-  const changed = changedModifiedFiles(base, ["src"]);
-  if (changed === null) {
-    return;
-  }
-  for (const rel of changed) {
-    if (!/\.(?:ts|tsx|mjs|cjs|js)$/.test(rel)) {
-      continue;
-    }
-    if (/\.test\.[cm]?[jt]sx?$/.test(rel) || rel.endsWith(".d.ts")) {
-      continue;
-    }
-    const text = readForScan(rel);
-    if (text === null) {
-      continue;
-    }
-    const now = text.split("\n").length;
-    const was = baseLineCount(base, rel);
-    if (was === null) {
-      continue;
-    }
-    const ceiling = ratchetCeiling(was, R5_RECOMMENDED_LINES);
-    if (now > ceiling) {
-      const suggest = ratchetTarget(was, R5_RECOMMENDED_LINES, R5_SHRINK_STEP);
+const ratchetAccept = (rel) => /\.(?:ts|tsx|mjs|cjs|js)$/.test(rel) && !rel.endsWith(".d.ts");
+const sizeBase = resolveBaseRef();
+if (sizeBase !== null) {
+  const touched = judgeTouchedFiles({
+    base: sizeBase,
+    pathspecs: ["src"],
+    recommended: R5_RECOMMENDED_LINES,
+    shrinkStep: R5_SHRINK_STEP,
+    accept: ratchetAccept,
+    readText: readForScan,
+  });
+  if (touched !== null) {
+    for (const v of touched.violations) {
       problems.push(
-        `R5 收缩棘轮(${rel}: 基线 ${was} 行 > 推荐 ${R5_RECOMMENDED_LINES},不得增长(上限 ${was} 行),当前 ${now})。把改动落到更小的模块 / 抽子文件(规范 §12.6 R5;建议本次收到 ≤ ${suggest} 行)`,
+        `R5 收缩棘轮(${v.rel}: 基线 ${v.was} 行 > 推荐 ${R5_RECOMMENDED_LINES},不得增长(上限 ${v.was} 行),当前 ${v.now})。把改动落到更小的模块 / 抽子文件(规范 §12.6 R5;建议本次收到 ≤ ${v.suggest} 行)`,
       );
-    } else if (Number.isFinite(ceiling)) {
-      const suggest = ratchetTarget(was, R5_RECOMMENDED_LINES, R5_SHRINK_STEP);
+    }
+    for (const r of touched.readings) {
       ratchetReadings.push(
-        `  · ${rel}（基线 ${was} 行 > 推荐 ${R5_RECOMMENDED_LINES}，本次 ${now} 行；建议收到 ≤ ${suggest} 行）`,
+        `  · ${r.rel}（基线 ${r.was} 行 > 推荐 ${R5_RECOMMENDED_LINES}，本次 ${r.now} 行；建议收到 ≤ ${r.suggest} 行）`,
       );
     }
   }
-})();
+  const overLimit = addedFilesOverLimit(
+    sizeBase,
+    ["src", "tests"],
+    NEW_FILE_MAX_LINES,
+    ratchetAccept,
+  );
+  if (overLimit !== null) {
+    for (const f of overLimit) {
+      problems.push(
+        `R5 新文件目标值(${f.rel} → ${f.lines} 行,阈值 ${NEW_FILE_MAX_LINES})。新建文件须 ≤ ${NEW_FILE_MAX_LINES} 行(规范 §12.6 R5 / 第 19 章 §19.2)`,
+      );
+    }
+  }
+}
 if (ratchetReadings.length > 0) {
   console.log(
-    `[structure] ⚠️ R5 棘轮读数（改过的超限文件，只读数、不阻断；不得增长才拦 —— #6601）：${ratchetReadings.length} 个`,
+    `[structure] ⚠️ R5 棘轮读数（改过的超限文件，只读数、不阻断；不得增长才拦）：${ratchetReadings.length} 个`,
   );
   for (const line of ratchetReadings) {
     console.log(line);

@@ -1,41 +1,36 @@
 #!/usr/bin/env node
 // @ts-nocheck -- 提交门槛脚本:函数长度扫描(供 .githooks/pre-commit 与 CI 调用)
 /**
- * 函数长度扫描 —— 规范见 docs/standards/12-代码组织与文件结构.md §12.13。
+ * 函数长度扫描 —— 规范见 docs/standards/12-代码组织与文件结构.md §12.13 与第 19 章 §19.2。
  *
- * 背景(ISSUE #536 P4)：文件行数有 R5 守着(超 900 行提醒)，**函数**没有 ——
- * 于是 `settings/SettingsPageView.tsx` 的 `SettingsPageView` 单函数 2186 行
- * 一路合法存在：它塞了约 15 个设置分区，任何改动都要先在这两千行里定位，
- * 而「能不能拆」这件事**没有任何机器信号**。R5 看见了文件，看不见函数。
+ * 两把尺：
+ *   · **硬闸**：函数体超过 `HINT_LINES`(400) 行即阻断（全量档；增量档只扫本次改动的文件）。
+ *   · **新代码目标值**：新写的函数超过 `NEW_FUNCTION_LINES`(200) 行阻断；合并基线里已超过
+ *     目标值的函数，被本次改动碰到时不得比基线更长（函数级增长棘轮）。基线用同一套扫描器在
+ *     `git show <base>:<file>` 上现算，函数按「文件 + 名字 + 首次出现序号」对位，对不上的按
+ *     新函数判。没被碰到的存量函数不判（不会让一批老函数一起亮）。
  *
- * 本脚本判 **`HINT_LINES`(400) 行以上的函数**，**硬闸**：命中即阻断。
- * 清单始终打印（「排期拆分」时唯一要看的那张表），但**判据成立即退 1** ——
- * 巨型函数的存量已清零，不得静默长出第二个。
+ * 判定的是函数体行数（声明行到配对右括号），匿名块体（IIFE / 回调 / 闭包）同受约束：
+ *   · 认 `function f(...) {`、`export async function f(...) {`、`const f = (...) => {` 等形态；
+ *   · 括号配对定位函数尾，字符串 / 模板 / 注释里的括号与 TSX 里不配平的尖括号不参与；
+ *   · 测试文件不扫（用例之间雷同、个别用例长是正常的）。
  *
- * ## 为什么是硬闸而不是棘轮
- *
- * 本判据此前是**棘轮**：每个文件的「超阈值函数数」记进
- * `scripts/.function-length-baseline.json`，`--update` 收紧、`--strict` 要求下降，
- * 而**默认档只提示不阻断**。但存量已拆到 **0 个**（基线 `files: {}`），于是两层
- * 都退化：棘轮无事可收紧、默认档恒绿。判据口径与扫描面一字未改，只把
- * 「有存量、逐批治理」那一层皮收掉 —— **新增一个 400 行以上的函数即阻断**。
- *
- * 判定的是**函数体行数**(声明行到配对右括号)，不是文件行数：
- *  · 认 `function f(...) {`、`export async function f(...) {`、
- *    `const f = (...) => {`、`const f = async (...) => {` 几种声明形态；
- *  · 用**括号配对**定位函数尾 —— 比缩进可靠(本项目 2 空格缩进，但模板字符串
- *    与 JSX 里的括号不参与计数，靠括号字符流即可)；
- *  · 跳过小函数与测试文件(用例之间雷同是正常的)。
- *
- * 用法:
- *   node scripts/gates/check-function-length.cjs           # 检查(硬闸:命中即退 1)
- *   node scripts/gates/check-function-length.cjs --report  # 只出清单不判失败(盘点用)
- *   --staged(钩子用)仅当暂存改动落在扫描面(`src/**`)内才扫，口径见 §13.5.8.2
+ * 用法：
+ *   node scripts/gates/check-function-length.cjs           # 检查（硬闸 + 改动面目标值 / 棘轮）
+ *   node scripts/gates/check-function-length.cjs --report  # 只出清单不判失败（盘点用）
+ *   node scripts/gates/check-function-length.cjs --staged  # 钩子用：只扫本次暂存改动落在 src/** 的源文件
  */
 const fs = require("node:fs");
 const path = require("node:path");
 const { readStagedPaths, skipUnlessStagedTouches } = require("./gate-scan-read.cjs");
 const { gateFail, gatePass, indentItems } = require("../ci/ci-log.mjs");
+const { addedFiles, changedModifiedFiles, resolveBaseRef } = require("./file-size-ratchet.cjs");
+const { scanFunctions } = require("./function-length-scan.cjs");
+const {
+  addedLineNumbers,
+  judgeFunctionTargets,
+  readBaseContent,
+} = require("./function-length-ratchet.cjs");
 
 const ROOT = path.resolve(__dirname, "../..");
 const ARGS = new Set(process.argv.slice(2));
@@ -50,26 +45,13 @@ const isTestFile = (rel) =>
   /\.test\.[cm]?[jt]sx?$/.test(rel) || rel.endsWith(".snap") || rel.includes("/__tests__/");
 
 if (STAGED && !REPORT_ONLY) {
-  /* 共享短路器（`--staged` 那一族门禁的「未命中输入面即跳过」只有这一份实现，
-     §13.5.8.2）：暂存面没碰 `src/**` 就跳过 —— 高频提交（只加碎片 / 只改文档 /
-     只动 `scripts/`）在这一条上白付全库那份扫描。 */
+  /* 暂存面没碰 src/** 就跳过（共享短路器）。 */
   skipUnlessStagedTouches({ roots: [SCAN_DIR], tag: "[function-length]" });
 }
 
 /**
- * 增量档（`--staged`）要扫的那几份文件：**本次暂存改动**里落在扫描面
- * （`src/**`）上的源文件。
- *
- * 为什么不是「命中扫描面就扫全库」（本脚本此前的形态）：全库那一档每次都付 1.5s
- * 上下，而本判据要回答的问题**只关于这次改的文件** —— 函数长度是**单个文件内部**
- * 的性质（一个函数多少行与别的文件无关），所以按文件收窄不会漏判：全仓存量已清零
- * （硬闸无基线），未改动的文件里不存在超限函数；改动面里的超限函数正是这次要抓的
- * 那一个。
- *
- * 读的是**工作树**的内容（与其它 `--staged` 族判据同一口径）：暂存面与工作树
- * 不一致时判的是工作树那份 —— 提交那一刻落地的工作树才是要判的形态。
- *
- * 读不到暂存清单 = 判据没跑成（fail-closed，退 2），不冒充「没有改动」。
+ * 增量档要扫的文件：本次暂存改动里落在扫描面（`src/**`）的源文件（不含测试）。
+ * 读不到暂存清单 = 判据没跑成（fail-closed，退 2）。
  */
 function changedSourceFiles() {
   const staged = readStagedPaths(ROOT);
@@ -89,7 +71,6 @@ function changedSourceFiles() {
     if (!SOURCE_EXT.test(rel) || rel.endsWith(".d.ts") || isTestFile(rel)) {
       continue;
     }
-    /* 被删掉的文件：磁盘上已经没有它，扫不到也不该报。 */
     if (!fs.existsSync(path.join(ROOT, rel))) {
       continue;
     }
@@ -98,84 +79,53 @@ function changedSourceFiles() {
   return out;
 }
 
-/** 超过这个行数的函数进「拆分候选」清单(与 R5 的文件阈值同性质：提示级)。
- *
- *  400 不是拍的：本项目 400 行以上的函数共 19 个，正好是「人工排期拆得完」的
- *  规模；降到 200 会让 40 个函数一起亮，清单变成噪音，没人会照它排期。 */
+/** 硬闸阈值：函数体超过（含等于）此值即阻断。 */
 const HINT_LINES = 400;
+/** 新代码目标值：新写的函数 / 被改动到的超线存量函数按此判。 */
+const NEW_FUNCTION_LINES = 200;
 
-/** 括号字符流需要跳过的部分：字符串 / 模板 / 注释 / 正则里的括号不算配对。
- *  逐字符状态机(与 check-theme-colors 的 stripComments 同思路，这里保留原
- *  字符以便定位)。 */
-function bracketDepths(lines) {
-  /** 每行结束时的括号深度(从函数起始行开始累计)。 */
-  const depthAtLine = Array.from({ length: lines.length }, () => 0);
-  let depth = 0;
-  /** 跨行的块注释/模板字符串状态。 */
-  let inBlock = false;
-  let inTemplate = 0;
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    let inStr = null;
-    for (let j = 0; j < line.length; j++) {
-      const ch = line[j];
-      const nx = line[j + 1];
-      if (inBlock) {
-        if (ch === "*" && nx === "/") {
-          inBlock = false;
-          j++;
-        }
-        continue;
-      }
-      if (inTemplate > 0) {
-        if (ch === "\\") {
-          j++;
-          continue;
-        }
-        if (ch === "`") {
-          inTemplate--;
-        }
-        continue;
-      }
-      if (inStr) {
-        if (ch === "\\") {
-          j++;
-          continue;
-        }
-        if (ch === inStr) {
-          inStr = null;
-        }
-        continue;
-      }
-      if (ch === "/" && nx === "/") {
-        break;
-      } // 行注释
-      if (ch === "/" && nx === "*") {
-        inBlock = true;
-        j++;
-        continue;
-      }
-      if (ch === '"' || ch === "'") {
-        inStr = ch;
-        continue;
-      }
-      if (ch === "`") {
-        inTemplate++;
-        continue;
-      }
-      /* 只认 `()` `{}` `[]`：`<` `>` **不参与配对** —— TSX 里的泛型参数
-       * (`TaskProgressNode | undefined`) 与 JSX 标签都会被当成不配平的尖括号，
-       * 累计下去整文件深度漂成负数，函数尾永远找不到(实测泄漏为「一个 TSX 文件
-       * 只报 0~1 个巨型函数」)。这三种括号在 TS/TSX 里总是配平的。 */
-      if (ch === "{" || ch === "(" || ch === "[") {
-        depth++;
-      } else if (ch === "}" || ch === ")" || ch === "]") {
-        depth--;
-      }
+/** 全量档要判目标值 / 棘轮的改动面：相对合并基线的修改 + 新增 src 源文件（不含测试与 .d.ts）。 */
+function changedTargets(baseRef) {
+  const modified = changedModifiedFiles(baseRef, [SCAN_DIR]) ?? [];
+  const added = addedFiles(baseRef, [SCAN_DIR]) ?? [];
+  return [...new Set([...modified, ...added])].filter(
+    (rel) =>
+      SOURCE_EXT.test(rel) &&
+      !rel.endsWith(".d.ts") &&
+      !isTestFile(rel) &&
+      fs.existsSync(path.join(ROOT, rel)),
+  );
+}
+
+/**
+ * 判一个改动文件的函数目标值 / 增长棘轮，违规文案写进 out。
+ * @param {string} rel
+ * @param {string} baseRef
+ * @param {Array<{ line: number, name: string, lines: number, start: number, end: number, named: boolean }>} fns
+ * @param {string[]} out
+ */
+function judgeTargetViolations(rel, baseRef, fns, out) {
+  const baseText = readBaseContent(baseRef, rel, ROOT);
+  const baseFns = baseText === null ? [] : scanFunctions(baseText);
+  const added = addedLineNumbers(baseRef, rel, ROOT);
+  const violations = judgeFunctionTargets({
+    rel,
+    currentFns: fns,
+    baseFns,
+    addedLines: added,
+    targetLines: NEW_FUNCTION_LINES,
+  });
+  for (const v of violations) {
+    if (v.kind === "new") {
+      out.push(
+        `新函数超目标值(${rel}:${v.line} ${v.name})：${v.now} 行 > ${NEW_FUNCTION_LINES} 行（新写的函数须 ≤ ${NEW_FUNCTION_LINES} 行，按职责拆子函数）`,
+      );
+    } else {
+      out.push(
+        `函数增长棘轮(${rel}:${v.line} ${v.name})：基线 ${v.base} 行 > ${NEW_FUNCTION_LINES}，被改动后不得增长（当前 ${v.now} 行）`,
+      );
     }
-    depthAtLine[i] = depth;
   }
-  return depthAtLine;
 }
 
 function walk(dir, out = []) {
@@ -199,246 +149,10 @@ const relOf = (p) =>
     .join("/")
     .replace(`${ROOT.split(path.sep).join("/")}/`, "");
 
-/* ── 采集 ────────────────────────────────────────────────── */
-
-/** 具名函数头的**开头**：签名可能跨行（`export async function f(\n  opts…`），
- *  所以这里只认开头，函数体 `{` 由 findBodyBrace 向后配平 `()` 找。 */
-const NAMED_HEAD_RE =
-  /(?:^|[\s;{}()])(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s+(?<name>[A-Za-z_$][\w$]*)\s*[(<]/;
-/** `const f = (` / `const f = async (` / `const f: T = function (` 三种赋值形态。 */
-const ASSIGN_HEAD_RE =
-  /(?:^|[\s;{}()])(?:export\s+)?const\s+(?<name>[A-Za-z_$][\w$]*)\s*(?::[^=\n]*?)?=\s*(?:async\s*)?(?:\(\s*\)|\([^()\n]*\)\s*(?::[^=\n]*?)?=>|function\b)/;
-
-/** 中文、字符串、模板与注释里的 `=>` / `function` / `const x = (` 会误报：
- *  采集前先把它们按字符换成空格（**保留长度与列号**，行号不受影响）。 */
-function stripNonCode(lines) {
-  const out = [];
-  let inBlock = false;
-  let inTemplate = 0;
-  for (const line of lines) {
-    let res = "";
-    let inStr = null;
-    for (let j = 0; j < line.length; j++) {
-      const ch = line[j];
-      const nx = line[j + 1];
-      if (inBlock) {
-        if (ch === "*" && nx === "/") {
-          inBlock = false;
-          j++;
-        }
-        res += "  ";
-        continue;
-      }
-      if (inTemplate > 0) {
-        if (ch === "\\") {
-          j++;
-          res += "  ";
-          continue;
-        }
-        if (ch === "`") {
-          inTemplate--;
-        }
-        res += " ";
-        continue;
-      }
-      if (inStr) {
-        if (ch === "\\") {
-          j++;
-          res += "  ";
-          continue;
-        }
-        if (ch === inStr) {
-          inStr = null;
-        }
-        res += " ";
-        continue;
-      }
-      if (ch === "/" && nx === "/") {
-        res += " ".repeat(line.length - j);
-        break;
-      }
-      if (ch === "/" && nx === "*") {
-        inBlock = true;
-        j++;
-        res += "  ";
-        continue;
-      }
-      if (ch === '"' || ch === "'") {
-        inStr = ch;
-        res += " ";
-        continue;
-      }
-      if (ch === "`") {
-        inTemplate++;
-        res += " ";
-        continue;
-      }
-      res += ch;
-    }
-    out.push(res);
-  }
-  return out;
-}
-
-/** 从 (line, col) 处的 `(` 起配平，返回紧跟其后的函数体 `{` 坐标；找不到返回 null。
- *  只配 `()` 与 `[]`（`<>` 与 bracketDepths 同一取舍：TSX 里不配平）。 */
-function findBodyBrace(codeLines, line, col) {
-  let depth = 0;
-  let seenClose = false;
-  for (let i = line; i < codeLines.length; i++) {
-    const text = codeLines[i];
-    for (let j = i === line ? col : 0; j < text.length; j++) {
-      const ch = text[j];
-      if (ch === "(" || ch === "[") {
-        depth++;
-      } else if (ch === ")" || ch === "]") {
-        depth--;
-        if (ch === ")") {
-          seenClose = true;
-        }
-      } else if (depth <= 0 && ch === "{") {
-        /* 必须已见过 `)` —— 否则 `function f({a, b}) {` 的解构参数会被当函数体。 */
-        return seenClose ? { line: i, col: j } : null;
-      } else if (depth < 0) {
-        return null;
-      }
-    }
-  }
-  return null;
-}
-
-/** 找出一行里所有**匿名**块体：`=> {` 与无名字的 `function (…) {`。 */
-function findAnonHeads(codeLines, i) {
-  const text = codeLines[i];
-  const heads = [];
-  const arrow = /=>\s*\{/g;
-  let m;
-  while (arrow.exec(text) !== null) {
-    heads.push({ decl: i, body: i, name: null });
-  }
-  const fnAnon = /(?:^|[\s(=,:;[{])(?:async\s+)?function\s*\(/g;
-  while ((m = fnAnon.exec(text)) !== null) {
-    const brace = findBodyBrace(codeLines, i, m.index + m[0].length - 1);
-    if (brace) {
-      heads.push({ decl: i, body: brace.line, name: null });
-    }
-  }
-  return heads;
-}
-
-/** 扫描一个文件里的全部函数头。具名头的签名区间不再参与匿名识别 ——
- *  否则 `(msg: string) => void` 这种类型注解会被当成回调。 */
-function collectHeads(codeLines) {
-  const byPos = new Map();
-  /* 同一个函数体只留一条（键 = 函数体所在行）：签名跨行时声明行与函数体行不同，
-   *  但函数体只有一个。具名优先于匿名（名字比「(匿名块体)」有信息量），
-   *  `decl` 取最小（函数头真正开始的那一行）。 */
-  const push = (h) => {
-    const key = h.body;
-    const prev = byPos.get(key);
-    if (!prev) {
-      byPos.set(key, h);
-      return;
-    }
-    if (prev.name && !h.name) {
-      return;
-    }
-    byPos.set(key, {
-      decl: Math.min(prev.decl, h.decl),
-      body: h.body,
-      name: h.name ?? prev.name,
-    });
-  };
-  for (let i = 0; i < codeLines.length; i++) {
-    const line = codeLines[i];
-    let namedEnd = -1;
-    for (const re of [NAMED_HEAD_RE, ASSIGN_HEAD_RE]) {
-      const m = re.exec(line);
-      if (!m) {
-        continue;
-      }
-      const parenAt = line.indexOf("(", m.index + m[0].length - 1);
-      const brace = findBodyBrace(codeLines, i, parenAt === -1 ? 0 : parenAt);
-      if (!brace) {
-        continue;
-      }
-      push({ decl: i, body: brace.line, name: m.groups?.name });
-      namedEnd = brace.line;
-      break;
-    }
-    for (const h of findAnonHeads(codeLines, i)) {
-      /* 落在具名签名区间内的匿名头是类型注解 / 参数默认值的一部分，跳过。 */
-      if (namedEnd >= i && h.body <= namedEnd) {
-        continue;
-      }
-      push(h);
-    }
-  }
-  return [...byPos.values()].sort((a, b) => a.decl - b.decl || a.body - b.body);
-}
-
-/** 扫描一个文件，返回超阈值函数清单。
- *
- *  **嵌套两层都报**：外层具名函数与它内部的无名字块体各自超阈值时是两条记录
- *  —— 它们要拆的方式不同（前者按职责切分支，后者直接提成具名函数），只报外层
- *  会让内块继续在「外层已经很糟」的掩护下膨胀。完全相同的区间才去重。 */
-function scanFile(rel, source) {
-  const lines = source.split("\n");
-  const codeLines = stripNonCode(lines);
-  const depthAtLine = bracketDepths(lines);
-  const rows = [];
-
-  for (const head of collectHeads(codeLines)) {
-    /* 函数尾：函数体 `{` 所在行(含 `{`)结束时的深度为 D，函数体内容在
-     *  D 之上；配平回 `D - 1` 的那一行就是函数尾（含它的 `}`）。 */
-    const bodyDepth = depthAtLine[head.body];
-    let end = -1;
-    for (let j = head.body; j < lines.length; j++) {
-      if (depthAtLine[j] < bodyDepth) {
-        end = j;
-        break;
-      }
-    }
-    if (end < 0) {
-      continue;
-    }
-    /* 长度从**声明行**算起（签名占了 7 行时那 7 行也属这个函数）。 */
-    const size = end - head.decl + 1;
-    if (size < HINT_LINES) {
-      continue;
-    }
-    rows.push({
-      rel,
-      line: head.decl + 1,
-      name: head.name ?? "(匿名块体)",
-      lines: size,
-      start: head.decl,
-      end,
-      named: !!head.name,
-    });
-  }
-
-  rows.sort((a, b) => a.start - b.start || b.lines - a.lines);
-  /* 去重只对**完全相同**的区间生效（同一函数被多个形态命中）。嵌套两条
-   *  （外层具名 405 行、内层 IIFE 288 行）**都保留**：两条都要拆，只报外层会
-   *  让内层继续在「外层已经很糟」的掩护下膨胀。 */
-  const kept = [];
-  const seen = new Set();
-  for (const f of rows) {
-    const key = `${f.start}:${f.end}`;
-    if (seen.has(key)) {
-      continue;
-    }
-    seen.add(key);
-    kept.push(f);
-  }
-  return kept.map(({ start, end, named, ...rest }) => rest);
-}
-
 const longFunctions = [];
-/* 扫描面：全量档 = `src/**` 全树；增量档（`--staged`）= 本次暂存改动里的那几份
-   源文件（函数长度是单文件内部的性质 ⇒ 按文件收窄不漏判，见 changedSourceFiles
-   的注释）。`--report` 恒走全量（那是人的盘点动作，要整张清单）。 */
+const targetItems = [];
+/* 扫描面：全量档 = src/** 全树；增量档（--staged）= 本次暂存改动里的那几份源文件；
+   --report 恒走全量（人的盘点动作，要整张清单）。 */
 let scannedSubject = `${SCAN_DIR}/**`;
 let sourceFiles;
 if (STAGED && !REPORT_ONLY) {
@@ -451,14 +165,25 @@ if (STAGED && !REPORT_ONLY) {
 } else {
   sourceFiles = walk(path.join(ROOT, SCAN_DIR)).map(relOf);
 }
+
+const baseRef = REPORT_ONLY ? null : resolveBaseRef();
+const targets =
+  baseRef === null ? new Set() : new Set(STAGED ? sourceFiles : changedTargets(baseRef));
+
 for (const rel of sourceFiles) {
-  if (!SOURCE_EXT.test(rel) || rel.endsWith(".d.ts")) {
+  if (!SOURCE_EXT.test(rel) || rel.endsWith(".d.ts") || isTestFile(rel)) {
     continue;
   }
-  if (isTestFile(rel)) {
-    continue;
+  const source = fs.readFileSync(path.join(ROOT, rel), "utf8");
+  const fns = scanFunctions(source);
+  for (const f of fns) {
+    if (f.lines >= HINT_LINES) {
+      longFunctions.push({ rel, line: f.line, name: f.name, lines: f.lines });
+    }
   }
-  longFunctions.push(...scanFile(rel, fs.readFileSync(path.join(ROOT, rel), "utf8")));
+  if (baseRef !== null && targets.has(rel)) {
+    judgeTargetViolations(rel, baseRef, fns, targetItems);
+  }
 }
 
 longFunctions.sort((a, b) => b.lines - a.lines || a.rel.localeCompare(b.rel));
@@ -466,10 +191,6 @@ longFunctions.sort((a, b) => b.lines - a.lines || a.rel.localeCompare(b.rel));
 const fmt = (f) => `${f.lines} 行  ${f.rel}:${f.line}  ${f.name}`;
 
 /* ── 报告 / 判定 ────────────────────────────────────────── */
-/* 判决行的形状只有一处出处：`scripts/ci/ci-log.mjs`（ISSUE #2506）。
- * 从前这一份自己拼了四种形状（`扫描…N 个：` 表头 / `--report 模式 …✓` /
- * `[function-length] OK` / 红的 `巨型函数（规范 §12.13）：`），同一个跑批里
- * 与别的判据并排放着，读者要逐条认。 */
 
 if (REPORT_ONLY) {
   if (longFunctions.length) {
@@ -490,13 +211,22 @@ if (REPORT_ONLY) {
   process.exit(0);
 }
 
-if (longFunctions.length) {
-  gateFail("函数长度", longFunctions.map(fmt), {
+if (longFunctions.length || targetItems.length) {
+  const items = [...longFunctions.map(fmt), ...targetItems];
+  const parts = [];
+  if (longFunctions.length) {
+    parts.push(`超过 ${HINT_LINES} 行的函数 ${longFunctions.length} 个`);
+  }
+  if (targetItems.length) {
+    parts.push(`目标值 / 增长棘轮违规 ${targetItems.length} 条`);
+  }
+  gateFail("函数长度", items, {
     subject: scannedSubject,
-    detail: `超过 ${HINT_LINES} 行的函数 ${longFunctions.length} 个`,
+    detail: parts.join("；"),
     hint:
-      `判据：函数体超过 ${HINT_LINES} 行即应拆分（按职责切子函数 / 子组件 / 子 hook），\n` +
-      `不是靠「在一个函数里加注释分段」（规范 §12.13）。\n` +
+      `判据：函数体超过 ${HINT_LINES} 行即应拆分；新写的函数超过 ${NEW_FUNCTION_LINES} 行即阻断；\n` +
+      `合并基线里已超过 ${NEW_FUNCTION_LINES} 行的函数被改动时不得再长（函数增长棘轮）。\n` +
+      `按职责切子函数 / 子组件 / 子 hook，不是靠「在一个函数里加注释分段」（规范 §12.13 / 第 19 章 §19.2）。\n` +
       `本判据是硬闸（无基线、无 --update）：巨型函数存量已清零，新增即阻断。`,
   });
   process.exit(1);

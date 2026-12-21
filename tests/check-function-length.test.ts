@@ -248,6 +248,55 @@ describe("匿名块体（IIFE / 回调 / 闭包）同受约束（ISSUE #570 第 
   });
 });
 
+describe("新代码目标值与存量函数增长棘轮（两把尺）", () => {
+  /** 把当前工作树提交为基线（沙箱无 origin ⇒ 判据 resolveBaseRef 回落 HEAD）。 */
+  function commitBase(repo: GateRepo): void {
+    repo.git("add", "-A");
+    repo.commit("chore: base");
+  }
+
+  test("新写的函数 201 行 → 阻断并点名（目标值 200）", ({ repo }) => {
+    writeFunction(repo, "src/fresh.ts", "fresh", 198); // 声明 + 198 + return + } = 201 行
+    repo.git("add", "src/fresh.ts");
+    const { code, output } = repo.run(["--staged"]);
+    expect(code).toBe(1);
+    expect(output).toContain("新函数超目标值");
+    expect(output).toContain("fresh");
+    expect(output).toContain("201 行");
+  });
+
+  test("新写的函数 200 行整 → 放行（边界）", ({ repo }) => {
+    writeFunction(repo, "src/edge.ts", "edge", 197); // 200 行
+    repo.git("add", "src/edge.ts");
+    const { code, output } = repo.run(["--staged"]);
+    expect(code).toBe(0);
+    expect(output).not.toContain("新函数超目标值");
+  });
+
+  test("基线 380 行的函数改到 381 行 → 增长棘轮阻断", ({ repo }) => {
+    writeFunction(repo, "src/ratchet.ts", "legacy", 377); // 380 行
+    commitBase(repo);
+    writeFunction(repo, "src/ratchet.ts", "legacy", 378); // 381 行
+    repo.git("add", "src/ratchet.ts");
+    const { code, output } = repo.run(["--staged"]);
+    expect(code).toBe(1);
+    expect(output).toContain("函数增长棘轮");
+    expect(output).toContain("基线 380 行");
+    expect(output).toContain("当前 381 行");
+  });
+
+  test("没被改到的 399 行存量函数 → 不红（只判改动到的函数）", ({ repo }) => {
+    writeFunction(repo, "src/untouched.ts", "oldBig", 396); // 399 行
+    commitBase(repo);
+    const src = repo.read("src/untouched.ts");
+    repo.write("src/untouched.ts", `${src}\n// 配套改动不碰函数体\n`);
+    repo.git("add", "src/untouched.ts");
+    const { code, output } = repo.run(["--staged"]);
+    expect(output).not.toContain("函数增长棘轮");
+    expect(code).toBe(0);
+  });
+});
+
 /** 追加用的第二段函数体（与 writeFunction 同形，不写文件）。 */
 function writeFunctionBody(name: string, bodyLines: number): string {
   const body = Array.from({ length: bodyLines }, (_, i) => `  const w${i} = ${i};`).join("\n");
