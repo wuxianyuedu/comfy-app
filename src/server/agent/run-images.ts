@@ -68,11 +68,9 @@ async function generateOneShotImage(
   const shotImages = shot.referenceImages ?? [];
   const roles = normalizeReferenceRoles(shot.referenceRoles, shotImages.length);
   const references = orderedReferences({
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     performance: performanceRefsOf(row.characters, shot.characterIds ?? []),
     shotImages,
     shotRoles: roles,
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     threeViews: threeViewRefsOf(row.characters, shot.characterIds ?? []),
   });
   const annotation = referenceRoleAnnotation(
@@ -143,7 +141,6 @@ export async function execImages(
     if (!want.has(shot.id)) {
       continue;
     }
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     const result = await generateOneShotImage(shot, row, {
       projectId,
       userId,

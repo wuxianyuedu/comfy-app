@@ -60,7 +60,6 @@ export async function execCharacterRefs(
   const made = new Map<string, string>();
   for (const character of targets) {
     try {
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：逐个角色复用同一张图类工作流
       const { imageUrl } = await synthesizeFirstFrame({
         negative: buildCharacterNegative(character),
         projectId,
@@ -166,7 +165,6 @@ export async function execCharacterThreeViews(
       continue;
     }
     try {
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：逐个角色复用同一张图类工作流
       const { imageUrl } = await synthesizeFirstFrame({
         negative: buildCharacterNegative(character),
         projectId,
