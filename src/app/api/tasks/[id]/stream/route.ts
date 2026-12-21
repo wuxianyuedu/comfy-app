@@ -26,7 +26,8 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   const id = params.id;
 
   // 原生 Route Handler —— 取代了旧的 `defineRoute` 包装器。
-  // 鉴权契约保持一致（`loginRequired` 打开且未登录时返回结构化的 401 信封）。
+  // 鉴权走 REST 面唯一入口 `requireRequestUser`：今天无会话一律回落演示用户（恒有值），
+  // 下一行只是形状上的兜底（未登录时回结构化的 401 信封）。
   const user = await requireRequestUser();
   if (!user) {
     return unauthorizedResponse();
