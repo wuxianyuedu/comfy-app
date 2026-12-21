@@ -1,38 +1,15 @@
 #!/usr/bin/env node
 /**
- * check-patch-coverage.mjs — 「这次 diff 里新增/改动的行有没有被测过」的**读数档**
- * （ISSUE #2687 / 规范 §11.7）。
+ * check-patch-coverage.mjs — 「这次 diff 里新增/改动的行有没有被测过」的判据（规范 §11.7）。
  *
- * ── 它判什么 ────────────────────────────────────────────────────────────
+ * 分母口径写死在这里并被用例钉住：`src/` 下 ts/tsx 的新增/改动非空非注释行 ∩ lcov
+ * 可执行行（`DA:`）；不含测试自身、`.d.ts`、`src/generated/`、`docs/api/`。lcov 整份缺失
+ * 的文件全部改动行算未覆盖（「没进报告」≠「测过了」）；行内 `// coverage-exempt: <理由 ≥ 12 字>`
+ * 计入已解释并单独报。
  *
- * 整体 / 目录级覆盖率门槛撤档之后（ISSUE #2669），覆盖率这一维在 PR 上没有任何会红的
- * 判据；业主给的出路是 **patch coverage** —— 只量「这次 diff 的新增/改动行 ∩ 未被覆盖
- * 的行」。本工具就是那一格的**读数档**：红了要能指到「哪几行没被测」，否则它只是把
- * #2669 那种红换个尺寸。
- *
- * 三条边界（单子明令）：
- *   · **分母口径写死在这里**并被用例钉住：`src/` 下的 `.ts`/`.tsx`，**不含**
- *     测试自身（`.test.`）、声明文件（`.d.ts`）、生成物（`src/generated/`、`docs/api/`）。
- *     行 = 本次 diff 新增/改动的非空非注释行 ∩ lcov 可执行行（`DA:` 条目）——
- *     注释与空行天然不在 DA 里，交点自动剔除。
- *   · **先读数不判红**：默认退 0（哪怕 0%）；`--strict <pct>` 才按阈值判红，
- *     且**没有任何入口默认带它** —— 分母口径还没经业主拍板翻硬闸（§13.5 那批
- *     「先看清存量再清零再升硬闸」的顺序）。
- *   · **不依赖每日全量**：lcov 从哪来由调用方给（受影响链 `COMFY_PATCH_COVERAGE=1`
- *     逐块落 `coverage-patch/`；全量档落 `coverage/`）—— 本工具只读不跑。
- *
- * ── 三态退出码（与 `.githooks` / `base-check.mjs` 同口径）─────────────────
- *
- *   · `0` = 读了且给出读数（哪怕 0%——读数档不判红）；
- *   · `1` = `--strict <pct>` 在场且实覆盖率低于它（唯一会红的形状）；
- *   · `2` = 没跑起来（lcov 读不到 / base 解析不了）—— 「没结论」不许读成「绿」。
- *
- * ── 用法 ─────────────────────────────────────────────────────────────────
- *
- *   node scripts/gates/check-patch-coverage.mjs                       # lcov=coverage/lcov.info，base=origin/master
- *   node scripts/gates/check-patch-coverage.mjs --lcov coverage-patch/0/lcov.info --base origin/master
- *   node scripts/gates/check-patch-coverage.mjs --lcov-dir coverage-patch   # 多块 lcov 合并（逐行取最大命中）
- *   node scripts/gates/check-patch-coverage.mjs --strict 80           # 显式开阈值判红
+ * 退出码：0 = 读了且给出读数（默认退 0，哪怕 0%）；1 = `--strict <pct>` 在场且低于阈值；
+ * 2 = 没跑起来（lcov 读不到 / base 解析不了）。PR 档由 GA `pr-gate.yml` 的受影响用例显式
+ * 带 `--strict`，脚本本身不设默认阈值；`--lcov-dir` 无数据但 diff 无分母内代码行时退 0。
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -72,6 +49,27 @@ export function inDenominator(rel) {
 function isCodeLine(line) {
   const t = line.trim();
   return t !== "" && !/^(?:\/\/|\/\*|\*|\*\/)/.test(t);
+}
+
+/** `// coverage-exempt: <理由 ≥ 12 字>` 的最小理由长度（与其它豁免理由同一把尺）。 */
+const COVERAGE_EXEMPT_MIN_REASON_CHARS = 12;
+
+/**
+ * 行内 `coverage-exempt` 标记的解析：只有带足量理由的标记才算「已解释」。
+ * @param {string} line
+ * @returns {string | null} 理由；没有标记或理由过短返回 null
+ */
+export function coverageExemptReason(line) {
+  const m = /(?:\/\/|\/\*)\s*coverage-exempt\s*:\s*(?<reason>.*?)\s*(?:\*\/)?\s*$/.exec(line);
+  const raw = m?.groups?.reason;
+  if (raw === undefined) {
+    return null;
+  }
+  const reason = raw
+    .trim()
+    .replace(/\s*\*\/$/, "")
+    .trim();
+  return [...reason].length >= COVERAGE_EXEMPT_MIN_REASON_CHARS ? reason : null;
 }
 
 /**
@@ -203,26 +201,32 @@ export function mergeLcovMaps(maps) {
  * （注释与空行天然不在 DA 里，交点自动剔除）。
  *
  * @param {{diffText: string, lcovMaps: Array<Map<string, Map<number, number>>>}} input
- * @returns {{perFile: Array<{file: string, changed: number, uncoveredCount: number, uncoveredLines: Array<number>, missing: boolean}>, total: number, covered: number}}
+ * @returns {{perFile: Array<{file: string, changed: number, uncoveredCount: number, uncoveredLines: Array<number>, exemptedCount: number, exemptedLines: Array<number>, missing: boolean}>, total: number, covered: number, exempted: number}}
  */
 export function computePatchCoverage({ diffText, lcovMaps }) {
   const changed = parseChangedLines(diffText);
   const lcov = mergeLcovMaps(lcovMaps);
-  /** @type {Array<{file: string, changed: number, uncoveredCount: number, uncoveredLines: Array<number>, missing: boolean}>} */
+  /** @type {Array<{file: string, changed: number, uncoveredCount: number, uncoveredLines: Array<number>, exemptedCount: number, exemptedLines: Array<number>, missing: boolean}>} */
   const perFile = [];
   let total = 0;
   let covered = 0;
+  let exempted = 0;
   for (const [file, lineMap] of changed) {
     if (!inDenominator(file)) {
       continue;
     }
     const daLines = lcov.get(file);
     const missing = daLines === undefined;
-    /** 代码行（非空、非纯注释）——两条口径在 isCodeLine 汇合。 */
     const codeLines = [...lineMap.entries()].filter(([, text]) => isCodeLine(text));
-    const denom = missing ? codeLines : codeLines.filter(([n]) => daLines.has(n));
+    const exemptedLines = codeLines
+      .filter(([, text]) => coverageExemptReason(text) !== null)
+      .map(([n]) => n)
+      .sort((a, b) => a - b);
+    const exemptSet = new Set(exemptedLines);
+    const needCover = codeLines.filter(([n]) => !exemptSet.has(n));
+    const denom = missing ? needCover : needCover.filter(([n]) => daLines.has(n));
     const uncoveredLines = missing
-      ? codeLines.map(([n]) => n)
+      ? needCover.map(([n]) => n)
       : denom
           .filter(([n]) => (daLines.get(n) ?? 0) === 0)
           .map(([n]) => n)
@@ -232,13 +236,16 @@ export function computePatchCoverage({ diffText, lcovMaps }) {
       changed: denom.length,
       uncoveredCount: uncoveredLines.length,
       uncoveredLines,
+      exemptedCount: exemptedLines.length,
+      exemptedLines,
       missing,
     });
     total += denom.length;
     covered += denom.length - uncoveredLines.length;
+    exempted += exemptedLines.length;
   }
   perFile.sort((a, b) => b.uncoveredCount - a.uncoveredCount || a.file.localeCompare(b.file));
-  return { perFile, total, covered };
+  return { perFile, total, covered, exempted };
 }
 
 /**
@@ -310,8 +317,7 @@ export function main(argv, cwd = process.cwd()) {
       } catch {
         return found;
       }
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-      for (const e of entries ?? []) {
+      for (const e of entries) {
         const p = path.join(dir, e.name);
         if (e.isDirectory()) {
           found = [...found, ...walk(p)];
@@ -323,6 +329,16 @@ export function main(argv, cwd = process.cwd()) {
     };
     const files = walk(path.resolve(cwd, lcovDirArg)).sort();
     if (files.length === 0) {
+      const emptyDiff = diffAgainstBase(cwd, baseRef);
+      if (
+        emptyDiff !== null &&
+        computePatchCoverage({ diffText: emptyDiff, lcovMaps: [] }).total === 0
+      ) {
+        process.stdout.write(
+          "[patch-coverage] 本次 diff 没有分母内的待覆盖代码行，且没有 coverage-patch 数据 ⇒ 无需判，退 0。\n",
+        );
+        return 0;
+      }
       process.stderr.write(
         `[patch-coverage] lcov 目录里没有 .info —— 没跑起来（受影响链要带 COMFY_PATCH_COVERAGE=1）。\n`,
       );
@@ -351,7 +367,7 @@ export function main(argv, cwd = process.cwd()) {
     return 2;
   }
 
-  const { perFile, total, covered } = computePatchCoverage({ diffText, lcovMaps });
+  const { perFile, total, covered, exempted } = computePatchCoverage({ diffText, lcovMaps });
   const pct = total === 0 ? null : (covered / total) * 100;
   const missingCount = perFile.filter((f) => f.missing).length;
 
@@ -362,7 +378,9 @@ export function main(argv, cwd = process.cwd()) {
   process.stdout.write(
     `[patch-coverage] 改动文件 ${perFile.length} 份在分母内${
       missingCount > 0 ? `（其中 ${missingCount} 份无覆盖读数——从未被任何用例加载）` : ""
-    }；改动代码行 ${total}，已覆盖 ${covered}${pct === null ? "" : ` = ${pct.toFixed(1)}%`}\n`,
+    }；改动代码行 ${total}，已覆盖 ${covered}${pct === null ? "" : ` = ${pct.toFixed(1)}%`}` +
+      `${exempted > 0 ? `；另有 ${exempted} 行用 coverage-exempt 标为已解释` : ""}
+`,
   );
   const offenders = perFile.filter((f) => f.uncoveredCount > 0);
   if (offenders.length === 0) {
@@ -380,7 +398,8 @@ export function main(argv, cwd = process.cwd()) {
     }
   }
   process.stdout.write(
-    `[patch-coverage] 读数档，不判红${strictPct === null ? "；分母口径经业主拍板前不开硬闸，见 #2687" : `（--strict ${strictPct} 在场才判）`}\n`,
+    `[patch-coverage] ${strictPct === null ? "未传 --strict：只出读数不判红" : `--strict ${strictPct} 在场：低于阈值判红`}
+`,
   );
   if (strictPct !== null && pct !== null && pct < strictPct) {
     process.stderr.write(
