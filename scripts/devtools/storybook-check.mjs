@@ -259,7 +259,7 @@ function changedStoryFiles() {
     process.stderr.write("[storybook] 读不到暂存区清单，本次只盘点、不判必填 props 那一档\n");
     return [];
   }
-  return String(result.stdout ?? "")
+  return String(result.stdout)
     .split("\n")
     .map((l) => l.trim())
     .filter((l) => l.endsWith(".stories.tsx"));
