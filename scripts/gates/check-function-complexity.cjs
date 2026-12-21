@@ -65,7 +65,9 @@ function measureFunction(fnNode) {
   let depth = 0;
   /** @param {number} d */
   const bump = (d) => {
-    if (d > depth) depth = d;
+    if (d > depth) {
+      depth = d;
+    }
   };
   const self = /** @type {unknown} */ (fnNode);
   /** @param {import("typescript").Node} n @param {number} d */
@@ -96,7 +98,9 @@ function measureFunction(fnNode) {
     ) {
       complexity += 1;
       bump(d + 1);
-      ts.forEachChild(n, (c) => walk(c, d + 1));
+      ts.forEachChild(n, (c) => {
+        walk(c, d + 1);
+      });
       return;
     }
     if (ts.isSwitchStatement(n)) {
@@ -105,7 +109,9 @@ function measureFunction(fnNode) {
         if (ts.isCaseClause(clause)) {
           complexity += 1;
         }
-        ts.forEachChild(clause, (c) => walk(c, d + 1));
+        ts.forEachChild(clause, (c) => {
+          walk(c, d + 1);
+        });
       }
       walk(n.expression, d);
       return;
@@ -113,20 +119,28 @@ function measureFunction(fnNode) {
     if (ts.isCatchClause(n)) {
       complexity += 1;
       bump(d + 1);
-      ts.forEachChild(n, (c) => walk(c, d + 1));
+      ts.forEachChild(n, (c) => {
+        walk(c, d + 1);
+      });
       return;
     }
     if (ts.isConditionalExpression(n)) {
       complexity += 1;
-      ts.forEachChild(n, (c) => walk(c, d));
+      ts.forEachChild(n, (c) => {
+        walk(c, d);
+      });
       return;
     }
     if (ts.isBinaryExpression(n) && decisionOps.has(n.operatorToken.kind)) {
       complexity += 1;
-      ts.forEachChild(n, (c) => walk(c, d));
+      ts.forEachChild(n, (c) => {
+        walk(c, d);
+      });
       return;
     }
-    ts.forEachChild(n, (c) => walk(c, d));
+    ts.forEachChild(n, (c) => {
+      walk(c, d);
+    });
   };
   const params = fnNode.parameters.length;
   if (!fnNode.body) {
@@ -394,6 +408,53 @@ function parseOne(rel) {
 }
 
 /**
+ * 函数行区间与新增行是否有交集。
+ * @param {{ startLine: number, endLine: number }} f
+ * @param {Set<number>} lines
+ * @returns {boolean}
+ */
+function touchedBy(f, lines) {
+  for (const l of lines) {
+    if (l >= f.startLine && l <= f.endLine) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * `--staged` 的逐文件判定：只看 `src/` 非测试 ts/tsx，取到 SourceFile（聚合档注入优先，否则单份解析）。
+ * @param {Map<string, Set<number>>} added
+ * @param {Map<string, import("typescript").SourceFile> | undefined} parsed
+ * @returns {{ hits: Array<{rel: string, name: string, line: number, bad: string[]}>, judged: number }}
+ */
+function collectStaged(added, parsed) {
+  /** @type {Array<{rel: string, name: string, line: number, bad: string[]}>} */
+  const hits = [];
+  let judged = 0;
+  for (const [rel, lines] of added) {
+    if (!rel.startsWith("src/") || !/\.(?:ts|tsx)$/.test(rel) || /\.test\./.test(rel)) {
+      continue;
+    }
+    let sf = parsed?.get(rel);
+    if (!sf) {
+      try {
+        sf = parseOne(rel);
+      } catch {
+        continue;
+      }
+    }
+    for (const f of functionsIn(sf)) {
+      if (touchedBy(f, lines)) {
+        judged += 1;
+      }
+    }
+    hits.push(...violationsFor(rel, sf, lines));
+  }
+  return { hits, judged };
+}
+
+/**
  * @param {Map<string, import("typescript").SourceFile>} [parsed] 聚合档注入的共享解析结果
  * @returns {number} 0 / 1 / 2
  */
@@ -408,31 +469,7 @@ function main(parsed) {
       );
       return 2;
     }
-    /** @type {Array<{rel: string, name: string, line: number, bad: string[]}>} */
-    const hits = [];
-    let judged = 0;
-    for (const [rel, lines] of added) {
-      if (!rel.startsWith("src/") || !/\.(?:ts|tsx)$/.test(rel) || /\.test\./.test(rel)) {
-        continue;
-      }
-      let sf = parsed?.get(rel);
-      if (!sf) {
-        try {
-          sf = parseOne(rel);
-        } catch {
-          continue;
-        }
-      }
-      for (const f of functionsIn(sf)) {
-        for (const l of lines) {
-          if (l >= f.startLine && l <= f.endLine) {
-            judged += 1;
-            break;
-          }
-        }
-      }
-      hits.push(...violationsFor(rel, sf, lines));
-    }
+    const { hits, judged } = collectStaged(added, parsed);
     if (hits.length === 0) {
       console.log(
         `[fn-complexity] ✓ 改动到的函数（${judged} 个）都在阈值内（圈复杂度 ≤ ${MAX_COMPLEXITY}、嵌套 ≤ ${MAX_NESTING_DEPTH}、参数 ≤ ${MAX_PARAMS}）。`,
