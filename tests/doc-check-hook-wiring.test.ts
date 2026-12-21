@@ -1077,6 +1077,9 @@ const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
   ["地基层零消费导出(硬闸)", "node scripts/gates/check-dead-exports.cjs --staged"],
   ["视图层自己取数的硬闸", "node scripts/gates/check-passive-view-io.cjs --staged"],
   ["import 别名统一(~ 前缀)", "node scripts/gates/check-import-alias.cjs --staged"],
+  /* 仓库内容不留 tracker 号（硬规则 34）：此前判红那一形没有自动执行者（「提交前人工跑」不是
+   * 执行者），进了 D0 才是真阻断 —— 纯文本、零网络，只看本次暂存的新增行。 */
+  ["仓库内容不留 tracker 号（新增行）", "node scripts/gates/check-issue-refs.mjs --staged"],
 ];
 
 /* ISSUE #5595：8 条全库扫描判据从串行 D0 原样挪进 D 组（命令一字未改）。

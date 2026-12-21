@@ -436,6 +436,9 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   run "地基层零消费导出(硬闸)" node scripts/gates/check-dead-exports.cjs --staged
   run "视图层自己取数的硬闸" node scripts/gates/check-passive-view-io.cjs --staged
   run "import 别名统一(~ 前缀)" node scripts/gates/check-import-alias.cjs --staged
+  # 为什么在 D0：纯文本、零网络、零子进程，只看本次暂存的**新增行**；硬规则 34 的判红形态
+  # 此前没有任何自动执行者（「提交前人工跑」不是执行者），这一行补上它。
+  run "仓库内容不留 tracker 号（新增行）" node scripts/gates/check-issue-refs.mjs --staged
 '
 
 # 立刻等这一组 —— 它存在的全部意义就是「在 A/B/C 启动之前先拿到结论」；往下继续并行

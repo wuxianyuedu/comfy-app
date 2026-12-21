@@ -34,9 +34,14 @@
 /**
  * 一条停用登记。
  *
+ * `issue` = 停用那一刻的单；`dueIssue` = 「恢复它」那张跟踪单的号（到期未恢复就在那张单里重排）；
+ * `dueBy` = 到期日（`YYYY-MM-DD`）。
+ *
  * @typedef {{
  *   test: string,
  *   issue: number,
+ *   dueIssue: number,
+ *   dueBy: string,
  *   why: string,
  *   resume: string,
  * }} SuspendedTest
@@ -57,6 +62,8 @@ export const SUSPENDED_GATE_TESTS = [
   {
     test: "tests/eslint-gate-canary.test.ts",
     issue: 2948,
+    dueIssue: 7148,
+    dueBy: "2026-03-31",
     why:
       "635.3s（平台实测，`scripts/affected-tests/.test-file-timing.json` 里入库读数是 238.5s）：它是 eslint 档位的" +
       "阳性对照，每次真起一次 eslint 冷启动（#2862 记过这一档的冷启动代价）",
@@ -70,6 +77,8 @@ export const SUSPENDED_GATE_TESTS = [
   {
     test: "tests/base-check.test.ts",
     issue: 2948,
+    dueIssue: 7148,
+    dueBy: "2026-03-31",
     why:
       "209.0s（平台实测，入库读数 103.7s）：在临时工作区里真起 `base-check.mjs` 复算五态，" +
       "每条用例一次子进程",
@@ -82,6 +91,8 @@ export const SUSPENDED_GATE_TESTS = [
   {
     test: "tests/check-bundle-budget.test.ts",
     issue: 2948,
+    dueIssue: 7148,
+    dueBy: "2026-03-31",
     why:
       "174.0s（平台实测，入库读数 247.2s）：把判据当黑盒跑在临时工作区里，`--update` / 拒绝话术" +
       "每一格一次真跑",

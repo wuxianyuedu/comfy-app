@@ -40,6 +40,8 @@ describe("停用台账的形状", () => {
   it("每条都写清「算在哪张单上、为什么、停用期间还剩谁在跑、判据本体在哪儿、怎么恢复」", () => {
     for (const entry of SUSPENDED_GATE_TESTS) {
       expect(entry.issue, `${entry.test} 缺 ISSUE 号`).toBeGreaterThan(0);
+      expect(entry.dueIssue, `${entry.test} 缺「恢复它」的到期单号`).toBeGreaterThan(0);
+      expect(entry.dueBy, `${entry.test} 缺到期日（YYYY-MM-DD）`).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(entry.why.length, `${entry.test} 没写清为什么停它`).toBeGreaterThan(20);
       expect(
         Array.isArray(entry.executorsNow),
