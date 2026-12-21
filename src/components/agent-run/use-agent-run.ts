@@ -81,7 +81,7 @@ export function useAgentRun(): AgentRunController {
           apply(snap, projectId);
         });
       } catch {
-        /* 拉取失败静默：轮询会再补 */
+        /* catch-ignore: 拉取失败静默：轮询会再补 */
       }
     })();
     return () => {

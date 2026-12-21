@@ -221,7 +221,7 @@ export function useCharacterLibrary(): CharacterLibraryController {
       await syncMut.mutateAsync();
       invalidateList();
     } catch {
-      // 对账失败不打断轮询：下一轮再试（任务仍在队列里推进）。
+      /* catch-ignore: 对账失败不打断轮询：下一轮再试（任务仍在队列里推进）。 */
     } finally {
       syncingRef.current = false;
     }

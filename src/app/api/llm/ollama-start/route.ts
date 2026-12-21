@@ -111,7 +111,7 @@ async function resolveOllamaExe(): Promise<string> {
         return c;
       }
     } catch {
-      // 忽略 —— 继续探测下一个候选
+      /* catch-ignore: 忽略 —— 继续探测下一个候选 */
     }
   }
   // 兜底：交给系统 PATH 解析

@@ -52,7 +52,7 @@ export function modelScopedProbe(roots: ReadonlyArray<string>): (candidate: stri
     try {
       realRoots.push(fs.realpathSync(path.resolve(root)));
     } catch {
-      /* 根不存在：不参与白名单（模型文件也不可能在它下面通过 realpath）。 */
+      /* catch-ignore: 根不存在：不参与白名单（模型文件也不可能在它下面通过 realpath）。 */
     }
   }
   return (candidate) => {

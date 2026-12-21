@@ -55,7 +55,7 @@ export function useWorkshopBootstrapData(input: {
           setStyles(list);
         });
       } catch {
-        /* 失败就是空列表，界面走各自的空态 */
+        /* catch-ignore: 失败就是空列表，界面走各自的空态 */
       }
     })();
     // API 直连通道(生图/视频)的脱敏配置视图;失败按未配置处理。
@@ -224,7 +224,7 @@ export function useWorkshopDraftRestore(input: {
           });
         }
       } catch {
-        /* 服务不可用：保持纯本地 */
+        /* catch-ignore: 服务不可用按纯本地降级，属预期路径 */
       } finally {
         guard.commit(() => {
           mountFns.current.onSettled();

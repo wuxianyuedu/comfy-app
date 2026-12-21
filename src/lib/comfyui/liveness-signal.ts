@@ -105,8 +105,7 @@ export function noteComfyExit(report: ComfyExitReport): ComfyLivenessSignal {
     try {
       subscription.onChange(signal);
     } catch {
-      /* 一个订阅者的回调抛错不得影响其它订阅者与退出路径本身：
-       * 这里在下游是进程退出事件，异常逃出去会盖掉真正的退出日志。 */
+      /* catch-ignore: 一个订阅者的回调抛错不得影响其它订阅者与退出路径本身： 这里在下游是进程退出事件，异常逃出去会盖掉真正的退出日志。 */
     }
   }
   return signal;

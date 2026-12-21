@@ -20,7 +20,7 @@ const psExe = (() => {
       execFileSync(candidate, ["-NoProfile", "-Command", "exit 0"], { stdio: "ignore" });
       return candidate;
     } catch {
-      // 试下一个候选
+      /* catch-ignore: 探测解释器候选失败时换下一个候选，测试清理可忽略 */
     }
   }
   return "";

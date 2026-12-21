@@ -81,7 +81,7 @@ async function readArgs(logFile: string, timeoutMs = 3000): Promise<string> {
   try {
     await expect.poll(() => readOnce().length > 0, { timeout: timeoutMs, interval: 25 }).toBe(true);
   } catch {
-    /* 超时：交给调用点断言（读到的就是空串）。 */
+    /* catch-ignore: 超时：交给调用点断言（读到的就是空串）。 */
   }
   return readOnce();
 }
@@ -280,7 +280,7 @@ describe("回收命令的派发与结果核实（#4332）", () => {
       try {
         process.kill(pid, "SIGKILL");
       } catch {
-        /* 已退出则忽略 */
+        /* catch-ignore: 进程已退出，终止操作失败可忽略 */
       }
     }
   });
@@ -299,7 +299,7 @@ describe("回收命令的派发与结果核实（#4332）", () => {
       try {
         process.kill(pid, "SIGKILL");
       } catch {
-        /* 已退出则忽略 */
+        /* catch-ignore: 进程已退出，终止操作失败可忽略 */
       }
     }
   });
@@ -318,7 +318,7 @@ describe("回收命令的派发与结果核实（#4332）", () => {
       try {
         process.kill(pid, "SIGKILL");
       } catch {
-        /* 已退出则忽略 */
+        /* catch-ignore: 进程已退出，终止操作失败可忽略 */
       }
     }
   });
@@ -350,7 +350,7 @@ describe("回收命令的派发与结果核实（#4332）", () => {
       try {
         process.kill(pid, "SIGKILL");
       } catch {
-        /* 已退出则忽略 */
+        /* catch-ignore: 进程已退出，终止操作失败可忽略 */
       }
     }
   });

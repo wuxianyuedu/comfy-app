@@ -202,7 +202,7 @@ export async function execFilm(
           errorMessage(error, "启动成片失败（已补偿清理）"),
         );
       } catch {
-        // 补偿失败不掩盖原始错误；起片权仍需释放以免卡死重试。
+        /* catch-ignore: 补偿失败不掩盖原始错误；起片权仍需释放以免卡死重试。 */
       }
     }
     await productionRepository.clearFilmStart(userId, projectId).catch((clearError: unknown) => {

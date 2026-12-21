@@ -73,7 +73,7 @@ const hosts = (() => {
       execFileSync(candidate, ["-NoProfile", "-Command", "exit 0"], { stdio: "ignore" });
       found.push(candidate);
     } catch {
-      // 这台机器上没有这个宿主
+      /* catch-ignore: 探测本机解释器时没有这个宿主，测试清理可直接忽略 */
     }
   }
   return found;

@@ -26,7 +26,7 @@ afterEach(() => {
     try {
       rmSync(dir, { recursive: true, force: true });
     } catch {
-      /* 临时目录清理尽力而为 */
+      /* catch-ignore: 测试后清理临时目录属尽力而为，失败可忽略 */
     }
   }
 });

@@ -111,7 +111,7 @@ export async function pruneTempWorkflowFiles(
             await fs.unlink(path.join(dir, name));
           }
         } catch {
-          /* 单个文件失败（被并发收口删掉 / 句柄占用）不影响其余 */
+          /* catch-ignore: 单个文件失败（被并发收口删掉 / 句柄占用）不影响其余 */
         }
       }),
   );

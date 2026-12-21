@@ -251,7 +251,7 @@ export function useDynamicWorkflowForm(
             event.dataTransfer.setData("text/plain", ioKey);
             event.dataTransfer.effectAllowed = "move";
           } catch {
-            /* 有些浏览器在用户手势之外调 setData 会抛异常；忽略即可。 */
+            /* catch-ignore: 有些浏览器在用户手势之外调 setData 会抛异常；忽略即可。 */
           }
         },
       onDragOver: (ioKey: string) => (event: DragEvent<HTMLDivElement>) => {

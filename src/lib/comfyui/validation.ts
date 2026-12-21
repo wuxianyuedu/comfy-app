@@ -179,7 +179,7 @@ export function parseValidationErrors(
       return parsed;
     }
   } catch {
-    /* fall through */
+    /* catch-ignore: fall through */
   }
   return null;
 }

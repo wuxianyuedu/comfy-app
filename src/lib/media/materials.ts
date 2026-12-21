@@ -248,7 +248,7 @@ export async function listFolderItems(scope: string, folder: string): Promise<Ar
         scope,
       });
     } catch {
-      // 单个文件 stat 失败（被占用 / 刚被删）不应让整个列表 500
+      /* catch-ignore: 单个文件 stat 失败（被占用 / 刚被删）不应让整个列表 500 */
     }
   }
   // 新的排前面

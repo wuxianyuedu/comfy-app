@@ -119,8 +119,7 @@ export function useGenerate({
           });
         }
       } catch {
-        /* 网络抖动 —— 静默忽略；用户重触发 / runner 恢复后，
-         *  GlobalStepLogPanel 的实时 SSE 会自己追上。 */
+        /* catch-ignore: 网络抖动 —— 静默忽略；用户重触发 / runner 恢复后， GlobalStepLogPanel 的实时 SSE 会自己追上。 */
       }
     })();
     return () => {

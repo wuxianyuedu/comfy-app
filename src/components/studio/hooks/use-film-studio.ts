@@ -212,7 +212,7 @@ export function useFilmStudio(): FilmStudioController {
         setFilm(filmRow);
       }
     } catch {
-      /* 拉详情失败静默忽略，下一次轮询会重试 */
+      /* catch-ignore: 拉详情失败静默忽略，下一次轮询会重试 */
     }
   }, []);
 
@@ -244,7 +244,7 @@ export function useFilmStudio(): FilmStudioController {
           setRecent(fData.films);
         });
       } catch {
-        /* 元信息拉取失败不影响成片生成，静默忽略 */
+        /* catch-ignore: 元信息拉取失败不影响成片生成，静默忽略 */
       }
     };
     const t = setTimeout(() => {

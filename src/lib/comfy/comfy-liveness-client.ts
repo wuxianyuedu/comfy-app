@@ -103,7 +103,7 @@ function ensureConnected(): void {
           deliver(signal);
         }
       } catch {
-        /* 坏帧不影响后续：一条解析不了的载荷不该把整条订阅拖死。 */
+        /* catch-ignore: 坏帧不影响后续：一条解析不了的载荷不该把整条订阅拖死。 */
       }
     };
     st.es = es;

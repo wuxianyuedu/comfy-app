@@ -119,7 +119,7 @@ async function resolveCurrentLog(source: string): Promise<string> {
       return sentinel;
     }
   } catch {
-    // sentinel 不存在或无效时回退到默认文件
+    /* catch-ignore: sentinel 不存在或无效时回退到默认文件 */
   }
   return DEV_LAUNCHER_LOG;
 }

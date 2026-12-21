@@ -51,7 +51,7 @@ export function createSseResponse(onOpen: (channel: SseChannel) => void): Respon
         try {
           controller.close();
         } catch {
-          /* 流已经关了 —— 忽略 */
+          /* catch-ignore: 流已经关闭，忽略写帧失败不影响业务 */
         }
       };
       cleanup = finish;

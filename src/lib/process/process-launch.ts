@@ -214,7 +214,7 @@ export async function waitForDetachMediator(
         try {
           child.kill?.();
         } catch {
-          // 中介已死等价于回收完成；kill 的同步异常不改变「超时回未知」的结论。
+          /* catch-ignore: 中介已死等价于回收完成；kill 的同步异常不改变「超时回未知」的结论。 */
         }
       },
     },
@@ -274,8 +274,7 @@ export function spawnManaged(opts: ManagedSpawnOptions): ManagedSpawnResult {
         try {
           closeSync(fd);
         } catch {
-          /* 关不掉不改变结论：子进程已经拿到自己的副本，这里是父侧的清理，
-           * 把它当失败上报只会让调用方误判「这次拉起没发生」。 */
+          /* catch-ignore: 关不掉不改变结论：子进程已经拿到自己的副本，这里是父侧的清理， 把它当失败上报只会让调用方误判「这次拉起没发生」。 */
         }
       }
     };

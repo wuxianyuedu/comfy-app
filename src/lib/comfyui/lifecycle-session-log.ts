@@ -97,8 +97,7 @@ function writeSessionMark(mark: ComfySessionMark): void {
     fs.writeFileSync(tmp, JSON.stringify(mark), "utf8");
     fs.renameSync(tmp, COMFY_SESSION_MARK);
   } catch {
-    /* 标记写不进去不该影响启动本身：最坏的结果只是下次启动少一条对账提示。
-       临时文件留在原地也只是本进程 pid 专属的一份，下次写同 pid 时覆盖。 */
+    /* catch-ignore: 标记写不进去不该影响启动本身：最坏的结果只是下次启动少一条对账提示。 临时文件留在原地也只是本进程 pid 专属的一份，下次写同 pid 时覆盖。 */
   }
 }
 

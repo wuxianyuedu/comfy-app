@@ -148,7 +148,7 @@ function writeAck(value: string): void {
   try {
     sessionStorage.setItem(ACK_KEY, value);
   } catch {
-    /* sessionStorage 被禁用（隐私模式）时放弃记录，最坏是多提示一次 */
+    /* catch-ignore: sessionStorage 被禁用（隐私模式）时放弃记录，最坏是多提示一次 */
   }
 }
 
@@ -204,8 +204,7 @@ export function useSchemaSyncStatus(): SchemaSyncStatus {
         canPush: record.canPush === true,
       });
     } catch {
-      /* 探测失败不动状态：瞬时断网不该把「正在同步」抹掉（与 dev server 存活
-       * 探测同口径，见 use-dev-server-liveness.ts 文件头）。 */
+      /* catch-ignore: 探测失败不动状态：瞬时断网不该把「正在同步」抹掉（与 dev server 存活 探测同口径，见 use-dev-server-liveness.ts 文件头）。 */
     }
   }, []);
 

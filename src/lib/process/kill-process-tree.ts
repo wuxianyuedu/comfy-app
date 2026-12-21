@@ -323,7 +323,7 @@ function executePosixPlan(plan: PosixKillPlan): {
       process.kill(plan.primary.target, plan.sig);
       return { ok: true, via: plan.primary.via };
     } catch {
-      // 组已回收 / 权限不足 → 落到按 pid 单杀。
+      /* catch-ignore: 组已回收 / 权限不足 → 落到按 pid 单杀。 */
     }
   }
   try {

@@ -47,7 +47,7 @@ function stageConflictingMerge(repo: GateRepo) {
   try {
     repo.git("merge", "feat/merge-me");
   } catch {
-    /* 冲突 → 正是要的现场 */
+    /* catch-ignore: 测试故意制造合并冲突以验证守卫，冲突属预期现场 */
   }
   repo.write("seed.txt", "resolved\n");
   repo.git("add", "seed.txt");

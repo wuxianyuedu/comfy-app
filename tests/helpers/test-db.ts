@@ -347,7 +347,7 @@ function parseRow(_table: string, row: Record<string, unknown>): Row {
       try {
         out[k] = JSON.parse(v);
       } catch {
-        /* 保留原值 */
+        /* catch-ignore: 测试夹具恢复环境时保留原值失败可忽略 */
       }
     } else if (
       // 日期列（finishedAt 等）经 repository 写回后是 ISO 字符串，旧记忆里是

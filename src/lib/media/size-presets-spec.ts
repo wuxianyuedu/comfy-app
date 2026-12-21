@@ -311,7 +311,7 @@ export function toSizeSpec(raw: unknown): SizeSpec {
           return normalizeSizeSpec(parsed);
         }
       } catch {
-        /* 非法 JSON 落回宽高文本解析。 */
+        /* catch-ignore: 非法 JSON 落回宽高文本解析。 */
       }
     }
     return sizeSpecFromText(raw);

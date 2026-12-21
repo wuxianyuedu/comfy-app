@@ -73,7 +73,7 @@ export async function GET(req: NextRequest) {
           });
         }
       } catch {
-        // /api/tags 不存在或超时 → 继续走 OpenAI 兼容 /models
+        /* catch-ignore: /api/tags 不存在或超时 → 继续走 OpenAI 兼容 /models */
       }
     }
 

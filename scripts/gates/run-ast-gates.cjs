@@ -127,6 +127,13 @@ const GATES = [
     roots: ["src"],
     parsedKey: "rel",
   },
+  {
+    script: "check-swallowed-errors.cjs",
+    tag: "[swallowed-errors]",
+    what: "吞异常（改动到的 catch 须 throw / 日志上报 / catch-ignore 标记 / 返回错误值）",
+    roots: ["src"],
+    parsedKey: "rel",
+  },
 ];
 
 /**

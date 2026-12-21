@@ -92,7 +92,7 @@ function emit(tag: LoggerTag, message: string): void {
   try {
     sink[tag](message);
   } catch {
-    /* 读数写不出去不影响探测结论 */
+    /* catch-ignore: 读数写不出去不影响探测结论 */
   }
 }
 
@@ -236,7 +236,7 @@ export function firstRunnableOrEmpty(options: FirstRunnableOptions): string {
   try {
     options.report?.(line);
   } catch {
-    /* 同 emit：读数写不出去不影响探测结论 */
+    /* catch-ignore: 同 emit：读数写不出去不影响探测结论 */
   }
   return "";
 }

@@ -62,13 +62,12 @@ async function tick(): Promise<void> {
         try {
           sub.onChange();
         } catch {
-          /* 单个订阅者回调抛错不得影响其余订阅者与 diff 循环本身。 */
+          /* catch-ignore: 单个订阅者回调抛错不得影响其余订阅者与 diff 循环本身。 */
         }
       }
     }
   } catch {
-    /* 探测失败不动基线：保留上一拍，下个周期再试（瞬时 ComfyUI 抖动不该把
-     * 事件通道搞挂）。 */
+    /* catch-ignore: 探测失败不动基线：保留上一拍，下个周期再试（瞬时 ComfyUI 抖动不该把 事件通道搞挂）。 */
   } finally {
     st.inflight = false;
   }

@@ -81,7 +81,7 @@ function writeSettingsCache(value: { llm?: QueryLlmConfig; settings?: Settings }
   try {
     sessionStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(value));
   } catch {
-    /* 隐私模式 / 配额超限：放弃持久化，兜底退化为「仅本次会话有效」 */
+    /* catch-ignore: 隐私模式 / 配额超限：放弃持久化，兜底退化为「仅本次会话有效」 */
   }
 }
 
