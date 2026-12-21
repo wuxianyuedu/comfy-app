@@ -55,6 +55,7 @@ async function waitExit(child: ReturnType<typeof spawn>): Promise<void> {
   if (child.exitCode !== null || child.signalCode !== null) {
     return;
   }
+  // sleep-ok: 等真实子进程退出是 OS 事件，不是赌条件收敛；句柄未放会锁住临时库目录
   await new Promise<void>((resolve) => {
     const done = () => {
       resolve();
