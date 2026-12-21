@@ -5,14 +5,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { readFileAsDataUrl } from "~/lib/file-io";
-import { runAsyncAction } from "~/lib/async-action";
-import { deriveLocalPreviewRow } from "./model-test-preview";
-
 import {
   emptyModelTestSession,
   useModelTestGenerate,
-  type ModelTestResult,
   type ModelTestSession,
 } from "./use-model-test-generate";
 import { useModelTestReprint } from "./use-model-test-reprint";
@@ -35,7 +30,6 @@ import {
   defaultSizeValues,
   modelTestSessionKey,
   pickWorkshopInputValues,
-  randomPromptFor,
   summarizeGeneratingSessions,
   workflowSupportsMode,
   type ChatParameters,
@@ -45,11 +39,13 @@ import {
 } from "../model-test-config";
 import type { ModelTestController } from "./model-test-controller";
 import { useWorkflowLocate } from "./use-workflow-locate";
+import { useModelTestFormActions } from "./use-model-test-form-actions";
+import { useModelTestNativeIo } from "./use-model-test-native-io";
+import { useModelTestPreviewRow } from "./use-model-test-preview-row";
 import { useWorkflowModeDefaults } from "./use-workflow-mode-defaults";
 
 /** 一次测试的结果（工坊同款输出：图片 URL / 视频 URL / 对话回复文本）。
- *  定义住在 use-model-test-generate（生成动作的产物类型），这里再导出。 */
-export type { ModelTestResult };
+ *  定义住在 use-model-test-generate（生成动作的产物类型）。 */
 export type { ModelTestController } from "./model-test-controller";
 
 // 对话 / 工作流 / 中继本地提交行派生见 model-test-preview.ts。
@@ -133,10 +129,30 @@ export function useModelTest(): ModelTestController {
   );
 
   /* 本地工作流候选的模式默认值与就绪位（#4633）：详情没 settle 前不摆通用默认。 */
-  const { workflowDefaults, workflowDefaultsReady } = useWorkflowModeDefaults(
-    selectedCandidate,
+  const {
+    retryWorkflowDetail,
+    workflowDefaults,
+    workflowDefaultsReady,
+    workflowDetailError,
+    workflowDetailLoading,
+    workflowIO,
+  } = useWorkflowModeDefaults(selectedCandidate, mode);
+  const {
+    inputMode,
+    nativeSeedModes,
+    nativeState,
+    nativeValues,
+    setInputMode,
+    setNativeSeedMode,
+    setNativeValues,
+  } = useModelTestNativeIo({
+    activeKeyRef,
+    activeSession,
     mode,
-  );
+    patchSession,
+    selectedCandidate,
+    workflowIO,
+  });
 
   /* 工作流库「测试」的落位（#6358）收在 useWorkflowLocate。 */
   const workflowTarget = useWorkflowLocate(allCandidates, workflowsReady);
@@ -156,6 +172,7 @@ export function useModelTest(): ModelTestController {
     dropReprintPrefill,
     patchSession,
     referenceGroup,
+    setInputMode,
     setKindState,
     setModeState,
     setSelectedModel,
@@ -217,51 +234,12 @@ export function useModelTest(): ModelTestController {
     /* 参考图不清（用户口径）：对比挑选要来回切模型，选好的跟着留 —— 它跟用途 / 模式走（切用途 / 切模式才清）。 */
   }, []);
 
-  const patchValue = useCallback(
-    (type: keyof ModelTestValues, value: string) => {
-      dropReprintPrefill();
-      patchSession(activeKeyRef.current, { values: { ...values, [type]: value } });
-    },
-    [dropReprintPrefill, patchSession, values],
-  );
-
-  /* 批量更新（尺寸下拉一次写回比例 / 百万像素 / 分辨率 / 倍数四个键）。 */
-  const patchValues = useCallback(
-    (patch: Partial<ModelTestValues>) => {
-      dropReprintPrefill();
-      patchSession(activeKeyRef.current, { values: { ...values, ...patch } });
-    },
-    [dropReprintPrefill, patchSession, values],
-  );
-
-  /* 提示词随机按钮（ISSUE #3742）：从常用样本里随机填一条。 */
-  const randomizePrompt = useCallback(() => {
-    dropReprintPrefill();
-    patchSession(activeKeyRef.current, { values: { ...values, prompt: randomPromptFor() } });
-  }, [dropReprintPrefill, patchSession, values]);
-
-  const setInputFromFile = useCallback(
-    async (type: "first-frame" | "image", file: File) => {
-      /* 失败反馈走 runAsyncAction（P27：try/catch + setError 的样板不手写）。 */
-      await runAsyncAction(
-        async () => {
-          const dataUrl = await readFileAsDataUrl(file);
-          dropReprintPrefill();
-          patchSession(activeKeyRef.current, { values: { ...values, [type]: dataUrl } });
-          return { ok: true as const };
-        },
-        {
-          report: (k, text) => {
-            if (k === "err") {
-              patchSession(activeKeyRef.current, { error: text });
-            }
-          },
-          failureText: "读取图片失败",
-        },
-      );
-    },
-    [dropReprintPrefill, patchSession, values],
-  );
+  const { patchValue, patchValues, randomizePrompt, setInputFromFile } = useModelTestFormActions({
+    activeKeyRef,
+    dropReprintPrefill,
+    patchSession,
+    values,
+  });
 
   const addReferenceImages = useCallback(
     (files: Array<File>) => referenceGroup.add(files),
@@ -292,9 +270,11 @@ export function useModelTest(): ModelTestController {
     chatTest,
     contract,
     getPreviewRows,
+    inputMode,
     inputRows,
     kind,
     mode,
+    native: nativeState,
     onRunRecord: runHistory.recordRun,
     referenceGroup,
     selectedCandidate,
@@ -363,19 +343,17 @@ export function useModelTest(): ModelTestController {
    * （buildBodies + relayDebugRow，两处各拼一套必然漂移）。派生本体收在
    * `deriveLocalPreviewRow`（§12.13：主 hook 越过函数长度硬闸，按职责搬出
    * 函数体），这里只剩接线。 */
-  const localPreviewRow = useMemo(
-    () =>
-      deriveLocalPreviewRow({
-        buildBodies,
-        chatParameters,
-        kind,
-        mode,
-        selectedCandidate,
-        selectedModel,
-        values,
-      }),
-    [buildBodies, chatParameters, kind, mode, selectedCandidate, selectedModel, values],
-  );
+  const localPreviewRow = useModelTestPreviewRow({
+    buildBodies,
+    chatParameters,
+    inputMode,
+    kind,
+    mode,
+    native: nativeState,
+    selectedCandidate,
+    selectedModel,
+    values,
+  });
   /* 当前格的请求行 = 本地提交 + 实际请求（#4080 评论 13：生成后保留，仅徽标
    * 翻转；实际请求来自该格会话的 dry-run 读数）。 */
   const requestRows = useMemo(() => {
@@ -416,6 +394,8 @@ export function useModelTest(): ModelTestController {
     removeReferenceImage,
     adapters,
     mode,
+    inputMode,
+    setInputMode,
     modeTabs,
     notice: activeSession.notice,
     /* 拖拽上传等输入侧错误与生成失败走同一条 notice 反馈位（#4975）：
@@ -429,6 +409,14 @@ export function useModelTest(): ModelTestController {
     selectedModel,
     selectedWorkflow: selectedCandidate?.workflow ?? null,
     sessions,
+    workflowIO,
+    workflowDetailLoading,
+    workflowDetailError,
+    retryWorkflowDetail,
+    nativeValues,
+    setNativeValues,
+    nativeSeedModes,
+    setNativeSeedMode,
     taskLogs: activeSession.taskLogs,
     taskId: activeSession.taskId,
     workflowProgress: activeSession.workflowProgress,

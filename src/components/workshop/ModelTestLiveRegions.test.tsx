@@ -38,9 +38,9 @@ function renderCard(controller: Controller, cancelled = false) {
     <ModelTestInputCard
       c={controller}
       cancelled={cancelled}
-      jsonMode={false}
+      inputMode="unified"
       jsonText=""
-      setJsonMode={vi.fn()}
+      setInputMode={vi.fn()}
       setJsonText={vi.fn()}
       sizeFromReference={false}
     />,
@@ -82,9 +82,9 @@ describe("ModelTestInputCard 的异步反馈实时区域（#5711）", () => {
       <ModelTestInputCard
         c={controller}
         cancelled={false}
-        jsonMode={false}
+        inputMode="unified"
         jsonText=""
-        setJsonMode={vi.fn()}
+        setInputMode={vi.fn()}
         setJsonText={vi.fn()}
         sizeFromReference={false}
       />,

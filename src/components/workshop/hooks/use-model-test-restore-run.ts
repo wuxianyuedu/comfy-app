@@ -9,12 +9,13 @@ import { useCallback } from "react";
 
 import type { ModelTestRun } from "../model-test-runs";
 import type { ModelTestSession } from "./use-model-test-generate";
-import type { ModelTestKind } from "../model-test-config";
+import type { ModelTestInputMode, ModelTestKind } from "../model-test-config";
 
 export function useModelTestRestoreRun(args: {
   dropReprintPrefill: () => void;
   patchSession: (key: string, patch: Partial<ModelTestSession>) => void;
   referenceGroup: { replaceAll: (urls: Array<string>) => void };
+  setInputMode: (mode: ModelTestInputMode) => void;
   setKindState: (kind: ModelTestKind) => void;
   setModeState: (mode: string) => void;
   setSelectedModel: (model: string) => void;
@@ -23,6 +24,7 @@ export function useModelTestRestoreRun(args: {
     dropReprintPrefill,
     patchSession,
     referenceGroup,
+    setInputMode,
     setKindState,
     setModeState,
     setSelectedModel,
@@ -35,6 +37,7 @@ export function useModelTestRestoreRun(args: {
       setKindState(run.kind);
       setSelectedModel(run.model);
       setModeState(run.mode);
+      setInputMode(run.inputMode === "native" ? "native" : "unified");
       referenceGroup.replaceAll(run.referenceImages);
       dropReprintPrefill();
       patchSession(run.sessionKey, {
@@ -44,6 +47,12 @@ export function useModelTestRestoreRun(args: {
           text: "参数已恢复，参考图已一并带回；确认后点「生成 / 发送」才会真正重跑",
         },
         values: run.values,
+        ...(run.inputMode === "native"
+          ? {
+              nativeSeedModes: run.nativeSeedModes ?? {},
+              nativeValues: run.nativeValues ?? {},
+            }
+          : {}),
         /* 对话参数同属「这次运行的参数」（#5720 起随运行记录保存）：有就恢复，
          * 老记录没有则保留当前格的值。 */
         ...(run.chatParameters === undefined ? {} : { chatParameters: run.chatParameters }),
@@ -53,6 +62,7 @@ export function useModelTestRestoreRun(args: {
       dropReprintPrefill,
       patchSession,
       referenceGroup,
+      setInputMode,
       setKindState,
       setModeState,
       setSelectedModel,
@@ -69,6 +79,7 @@ export function useModelTestRestoreRun(args: {
       setKindState(run.kind);
       setSelectedModel(run.model);
       setModeState(run.mode);
+      setInputMode(run.inputMode === "native" ? "native" : "unified");
       referenceGroup.replaceAll(run.referenceImages);
       dropReprintPrefill();
       patchSession(run.sessionKey, {
@@ -87,6 +98,12 @@ export function useModelTestRestoreRun(args: {
         taskLogs: Array.isArray(run.taskLogs) ? run.taskLogs : [],
         usage: run.usage ?? null,
         values: run.values,
+        ...(run.inputMode === "native"
+          ? {
+              nativeSeedModes: run.nativeSeedModes ?? {},
+              nativeValues: run.nativeValues ?? {},
+            }
+          : {}),
         workflowProgress: null,
         ...(run.chatParameters === undefined ? {} : { chatParameters: run.chatParameters }),
       });
@@ -95,6 +112,7 @@ export function useModelTestRestoreRun(args: {
       dropReprintPrefill,
       patchSession,
       referenceGroup,
+      setInputMode,
       setKindState,
       setModeState,
       setSelectedModel,

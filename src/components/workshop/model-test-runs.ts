@@ -17,9 +17,15 @@ export type ModelTestRun = {
   endpoint?: string;
   error: string | null;
   id: string;
+  /** 原生 IO 模式运行的标记；统一输入 / JSON 输入运行缺省。 */
+  inputMode?: "native";
   kind: ModelTestKind;
   mode: string;
   model: string;
+  /** 原生 IO 表单的 seed 四态覆盖（ioKey → 模式）；仅原生 IO 运行记录带。 */
+  nativeSeedModes?: Record<string, string>;
+  /** 原生 IO 表单值（ioKey → 值）；仅原生 IO 运行记录带。 */
+  nativeValues?: Record<string, unknown>;
   /** 该次运行的实际请求行（dry-run / 上游请求）；查看该次运行时恢复。 */
   previewRows?: Array<ApiCallDebugRow>;
   referenceImages: Array<string>;

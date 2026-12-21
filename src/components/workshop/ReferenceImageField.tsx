@@ -14,24 +14,11 @@ import { ViewableImage } from "~/components/ui/image-viewer";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { useDropZone } from "~/components/ui/use-drop-zone";
 import { cn } from "~/lib/utils";
+import { ContractRequiredBadge } from "./mode-contract/ContractRequiredBadge";
 
 /** 拖拽悬停高亮：沿剧本投放区（WorkshopStageBody）的既有形状。测试页的
  *  参考图行与单图输入行（ModelTestInputRow）共用这一个读数。 */
 export const DROP_ACTIVE_CLASSES = "outline-primary/60 outline-2 -outline-offset-2";
-
-/** 必备 / 可选标识（ISSUE #3778 问题 2）：来自模式契约的 required 生效集。 */
-export const RequiredBadge = ({ required }: { required: boolean }) => {
-  return (
-    <span
-      className={cn(
-        "shrink-0 rounded-full px-1.5 py-0.5 text-2xs",
-        required ? "bg-primary/12 text-primary-strong" : "bg-elevated text-ink-muted",
-      )}
-    >
-      {required ? "必填" : "可选"}
-    </span>
-  );
-};
 
 /** 参考图多选行：一个契约口（reference-image）收多张（上限由调用方的
  *  hook 把关，这里只负责展示与增删回调）。整行都是投放目标：一次可拖入
@@ -87,7 +74,7 @@ export const ReferenceImageField = ({
   const labelNode = (
     <span className="flex min-w-0 items-center gap-1.5">
       <TruncatedText className="truncate">{label}</TruncatedText>
-      <RequiredBadge required={required} />
+      <ContractRequiredBadge required={required} />
     </span>
   );
   return (
