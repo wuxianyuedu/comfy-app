@@ -139,7 +139,7 @@ describe("复合档 —— 判决面只在「本次改动」上的那一步（IS
     expect(got.reason).toContain("取不到");
   });
 
-  it("有「没判」的那一条 ⇒ 退 2，且逐条点名（不许默默算绿）", () => {
+  it("有「判据没跑」的那一条 ⇒ 退 1（红），且逐条点名（不许默默算绿）", () => {
     const lines: Array<string> = [];
     const code = main({
       cwd: dirWithHook(),
@@ -147,10 +147,11 @@ describe("复合档 —— 判决面只在「本次改动」上的那一步（IS
       env: {},
       log: (line: string) => lines.push(line),
     });
-    expect(code).toBe(2);
+    expect(code).toBe(1);
     const all = lines.join("\n");
     expect(all).toContain("没判");
     expect(all).toContain("桌面壳");
+    expect(all).toContain("判据没跑");
   });
 
   it("那一步自己报「没跑起来」（退 2）⇒ 这一格退 2，不读成「判红」", () => {
@@ -480,9 +481,8 @@ describe("复合档 —— 形态档的判决面（ISSUE #2265）", () => {
     expect(noTarget.ok).toBe(false);
   });
 
-  it("绿步一个字都不打 ⇒ 那一格**没判**（退 2，不许计入绿）", () => {
-    /* 造一条「退 0 但一个字都不打」的步骤：判据在场、结论静默变成放行 ——
-     * 这一档必须自己把它认出来，而不是靠人逐条核对。 */
+  it("绿步一个字都不打 ⇒ 那一格**判据没跑**（退 1 红，不许计入绿）", () => {
+    /* 造一条「退 0 但一个字都不打」的步骤：判据在场、结论静默变成放行。 */
     const dir = dirWithHook();
     writeFileSync(path.join(dir, "silent.mjs"), "process.exit(0);\n", "utf8");
     const hookPath = path.join(dir, ".githooks", "pre-commit");
@@ -495,11 +495,11 @@ describe("复合档 —— 形态档的判决面（ISSUE #2265）", () => {
       log: (line: string) => lines.push(line),
       changedFiles: null,
     });
-    expect(code).toBe(2);
+    expect(code).toBe(1);
     const all = lines.join("\n");
     expect(all).toContain("没判");
     expect(all).toContain("静默那一步");
-    /* 没判不许混进「绿」里。 */
+    expect(all).toContain("判据没跑");
     expect(all).not.toContain("绿 1");
   });
 });
