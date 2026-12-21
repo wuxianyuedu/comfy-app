@@ -467,14 +467,25 @@ jobs:
       - name: 受影响用例（cnb 同款判据一字不改）
         env:
           COMFY_AFFECTED_SEGMENT: affected
+          # 只让受影响这一跑产 patch lcov（固定结构那一格不产，避免两段混报）
+          COMFY_PATCH_COVERAGE: "1"
         run: node scripts/ci/ci-step-verdict.mjs --label "受影响用例" -- node scripts/ci/ci-affected-tests.mjs
+
+      - name: Patch 覆盖率门槛（PR 增量，漏测即红）
+        env:
+          MIRROR_BASE_SHA: ${{ github.event.client_payload.base_sha || github.event.inputs.base_sha || 'origin/master' }}
+          # 业主建议先 60（读数两周后可按实测 P50 上调）；阈值只在这一处显式给，脚本不设默认
+          COMFY_PATCH_COVERAGE_STRICT: "60"
+        run: node scripts/gates/check-patch-coverage.mjs --lcov-dir coverage-patch --base "$MIRROR_BASE_SHA" --strict "$COMFY_PATCH_COVERAGE_STRICT"
 
       - name: 失败时上传诊断产物
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: pr-gate-test-gates
-          path: coverage/
+          path: |
+            coverage/
+            coverage-patch/
           if-no-files-found: ignore
           retention-days: 7
 
