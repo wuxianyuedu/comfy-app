@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
-import { SeedModeButton } from "./seed-mode-button";
+import { SeedModeButton, SeedModeFormDisabledContext } from "./seed-mode-button";
 
 afterEach(cleanup);
 
@@ -68,6 +68,30 @@ describe("SeedModeButton", () => {
     expect(onPick).toHaveBeenCalledWith("decrement");
     /* 面板收了：选项文案不再留在文档里。 */
     expect(screen.queryByText("递减值")).toBeNull();
+  });
+});
+
+describe("SeedModeButton 只读态（编辑对外参数的宿主卡片）", () => {
+  it("disabled：仍念得出当前档位，但不再是按钮、点不出浮层", () => {
+    render(<SeedModeButton disabled mode="random" onPick={noop} />);
+    expect(screen.getByText("随机值")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("表单上下文整档禁用：同样落只读（DynamicWorkflowForm 整表单注入，不逐层传参）", () => {
+    render(
+      <SeedModeFormDisabledContext.Provider value>
+        <SeedModeButton mode="fixed" onPick={noop} />
+      </SeedModeFormDisabledContext.Provider>,
+    );
+    expect(screen.getByText("固定值")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("disabled 仍与可点档同刻度（h-7），布局不因只读而错位", () => {
+    render(<SeedModeButton disabled mode="fixed" onPick={noop} />);
+    const chip = screen.getByText("固定值");
+    expect(chip.className).toMatch(/\bh-7\b/);
   });
 });
 
