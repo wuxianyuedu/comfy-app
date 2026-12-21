@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 // ── 成片合成（MCP 本地）──────────────────────────────────────────
 // 复用界面 FinalComposer 的「合成清单」语义：把分镜按序拼成时间线，写出 JSON
 // 清单（data/workshop-compositions/<sessionId>.json）。当 ffmpeg 可用且片段为
@@ -174,7 +175,6 @@ export async function renderComposition(
             tmp,
           ];
     try {
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       await execFileP(ff, args, { timeout: 120_000 });
       segs.push(tmp);
     } catch {

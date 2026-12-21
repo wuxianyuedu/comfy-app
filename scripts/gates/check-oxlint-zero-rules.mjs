@@ -1,59 +1,23 @@
 #!/usr/bin/env node
 /**
- * check-oxlint-zero-rules.mjs —— 「已清零 oxlint 规则集」回潮硬闸（ISSUE #3016；台账属 #2777）。
+ * check-oxlint-zero-rules.mjs —— 「已清零 oxlint 规则集」回潮硬闸。
  *
- * 补的是这样一格：机械清零批（#2775 起）把一条条 oxlint 规则清到全仓 0 之后，
- * **没有任何东西在守** —— 下一批落地（#2917 一族）顺手就把同一形态带回来
- * （`unicorn/no-negated-condition` 在 #2977 清零后被 #3015 续清过一次、本单又清 14 处；
- * `perfectionist/sort-object-types` / `unicorn/numeric-separators-style` 由 #3037 续清）。
- * 「39 条已清零规则集」此前是人工复扫惯例、无在册清单；本单把它落成下面这份
- * ZERO_RULES（41 条 = 39 条全仓清零批 + #2776 的 eqeqeq / no-void），并配这条闸。
+ * ZERO_RULES 是唯一登记面（新增一条 = 加一行：规则名 + 清零/续清溯源）；清单条数
+ * 以 ZERO_RULES.length 现读，不在注释里手写。每轮运行现生成一份临时探针配置
+ * （extends 同一预设、categories 全关、只抬清单内规则为 error、带 --type-aware），
+ * 全仓扫一遍后按 plugin(rule) 诊断码过滤。清单只登记规则名，不给按调用点形状的豁免。
  *
- * **每清零一条新规则，就往 ZERO_RULES 加一行**（规则名 + 清零/续清的 issue 溯源）。
- * 判空三元的写法口径（`x === undefined ? 兜底 : 主路`，肯定侧在前）见规范 §13.5.32。
- * `typescript/no-unnecessary-type-arguments` 的「类型参数有默认值 ≠ 可交给空数组推断」
- * 例外（ISSUE #3441：`useEdgesState<Edge>([])` 省掉泛型会推成 `never[]`）也写在那里。
- * 清单只登记规则名，**不给这条规则加按调用点形状的豁免**：那要在探针里另写一套 AST
- * 扫描器，正是硬规则 24 末句与 `AGENTS.md`「不新造判据抓怪癖」明禁的形态。
+ * 结论行对每条已清规则并列报「报错数 / 豁免数」（行内禁用 + 文件级关闭，
+ * 读数实现见 ./lint-exemptions.mjs）：报错 0 且豁免 0 才叫「已清」；报错 0 而
+ * 豁免 > 0 记「未清：豁免 N 条」；有报错即「回潮」。
  *
- * ## 判据形态（为什么不是「把规则加进根级 oxlint.config.ts」）
- *
- * 根级 config 是评估尺（awesomeness 预设全量），把它收成闸 = 把未清零的存量一次端上来，
- * 与「按规则分批清零」的节奏相反（§13.5.32 的 L1 空格）。所以这里走的是**探针形态**：
- * 每次运行现生成一份临时配置（extends 同一预设、categories 全关、只抬清单内规则为
- * error），全仓 `--type-aware` 扫一遍，按 `plugin(rule)` 诊断码过滤 —— 预设里仍开着
- * 的规则级条目（categories 关不掉那一族）不会混进判决。
- *
- * 预设 `rules` 表里已有条目的（取它的选项、只抬 severity 为 error）与没条目的
- * （直接 `"error"`）都支持；`eslint/no-void` 按 #2776 的清零口径固定带
- * `{ allowAsStatement: true }`（语句位 `void foo();` 本来就合法）。
- *
- * 刻意不做的事：不 `--fix`（闸只判不改）、不判清单外的规则（那归清污批的节奏）、
- * 不把 eqeqeq 的 159 处台账禁用当命中（oxlint 原生禁用指令过滤后读数自然为 0，
- * 新增 `== null` 必须带台账禁用措辞，见 #2776 碎片）。
- *
- * ## 用法与退出码（三态，与 `.githooks` / `base-check.mjs` 同口径）
- *
+ * 用法：
  *   node scripts/gates/check-oxlint-zero-rules.mjs              # 全仓判定（--type-aware）
- *   node scripts/gates/check-oxlint-zero-rules.mjs <路径…>      # 契约自测档：只扫给定路径
- *   node scripts/gates/check-oxlint-zero-rules.mjs --staged     # 提交前置快检：暂存面（语法级）
- *
- *   0 = 清单内规则 0 命中；1 = 有回潮（逐条列 `文件:行:列`）；2 = **没跑起来**
- *   （oxlint 起不来 / 输出不是 JSON / 全仓档一份文件都没扫到）——「没跑起来」
- *   排在红前面：环境不可信时红与绿都不构成结论。
- *   扫描后还会核对 `number_of_files` 与输入面份数：少扫一份就退 2（ISSUE #5578：
- *   输入面点名了文件却没真正进扫描时，「0 命中」是「没扫到」的 0，不许冒充绿）。
- *
- *   `--staged` 只取本次暂存的新增 / 修改 / 重命名文件：它不是全仓档的替代，而是把
- *   「新文件带回禁用形态」这一格提前到提交时拦。暂存面没有可扫文件时按输入面跳过；
- *   与路径参数互斥（同时给 = 用法错退 2）。**快检不挂 `--type-aware`**（ISSUE #4884：
- *   类型感知的 TS 程序启动在共享机上能到分钟级、把 D0 串行预算吃穿），类型级规则的
- *   全量判定仍由 D 组全仓档（推送前复算）与平台 `ci-heavy-gates.mjs` 承担。
- *
- *   带路径参数时同样不挂 `--type-aware`：自测夹具在仓外临时目录、没有 tsconfig 可挂；
- *   负控因此只选语法级规则（`unicorn/no-negated-condition`、`import/no-duplicates`、
- *   `react/jsx-boolean-value` —— 后两条把 import / react 族的「探针真的在扫」
- *   也钉进契约，ISSUE #3340），见 `tests/check-oxlint-zero-rules.test.ts`。
+ *   node scripts/gates/check-oxlint-zero-rules.mjs <路径…>      # 契约自测档（不挂 type-aware）
+ *   node scripts/gates/check-oxlint-zero-rules.mjs --staged     # 提交前置快检（暂存面、语法级）
+ * 退出码：0 = 清单内规则 0 命中；1 = 回潮；2 = 没跑起来（配置失败 / 输出非 JSON / 一份没扫到）。
+ * --staged 与路径参数互斥（同时给 = 用法错退 2）。扫描后核对 number_of_files 与输入面份数，
+ * 少扫一份就退 2（「0 命中」不冒充绿）。
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -62,6 +26,7 @@ import path from "node:path";
 import awesomeness from "oxlint-config-awesomeness";
 
 import { fullRulesetScopeOverrides } from "../lib/oxlint-full-ruleset-stock.mjs";
+import { canonicalRule, exemptionReport, stepErrorOf } from "./lint-exemptions.mjs";
 import { resolveBinEntryByName } from "../lib/package-bin-entry.mjs";
 import { runGateStep } from "../launcher-core/shell.mjs";
 
@@ -509,11 +474,9 @@ function stagedSourcePaths() {
     maxBuffer: 64 * 1024 * 1024,
     timeoutMs: 30_000,
   });
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-  if ((res.error !== undefined && res.error !== null) || res.status !== 0) {
-    const reason =
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-      res.error !== undefined && res.error !== null ? res.error.message : String(res.stderr);
+  const stepError = stepErrorOf(res);
+  if (stepError || res.status !== 0) {
+    const reason = stepError ? stepError.message : String(res.stderr);
     console.error(`[没跑起来] 读不到暂存文件清单：${reason.trim()}`);
     process.exit(2);
   }
@@ -596,10 +559,10 @@ function main() {
     maxBuffer: 64 * 1024 * 1024,
     timeoutMs: 300_000,
   });
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-  if (res.error !== undefined && res.error !== null) {
+  const stepError = stepErrorOf(res);
+  if (stepError) {
     console.error(
-      `[没跑起来] oxlint 进程没起来${res.timedOut ? "（墙钟预算处被砍）" : ""}：${res.error.message}`,
+      `[没跑起来] oxlint 进程没起来${res.timedOut ? "（墙钟预算处被砍）" : ""}：${stepError.message}`,
     );
     process.exit(2);
   }
@@ -633,7 +596,22 @@ function main() {
   const hits = diagnostics.filter(
     (/** @type {{ code?: unknown }} */ d) => typeof d.code === "string" && codes.has(d.code),
   );
+  /* 每条已清规则的「报错数 / 豁免数」并列读数：报错 0 而豁免 > 0 记「未清」，
+   * 报错数与豁免都 0 才叫「已清」（规范 §19 第 4 条）。 */
+  const ruleByDiagnostic = new Map(
+    ZERO_RULES.map(({ rule }) => [diagnosticCode(rule), canonicalRule(rule)]),
+  );
+  const reading = exemptionReport({
+    rules: ZERO_RULES,
+    hits,
+    ruleForCode: ruleByDiagnostic,
+    root: ROOT,
+  });
   if (hits.length > 0) {
+    console.error("[zero-rules] 每条已清规则：报错数 / 豁免数（行内禁用 + 文件级关闭）：");
+    for (const line of reading.lines) {
+      console.error(line);
+    }
     console.error(
       `已清零 oxlint 规则集回潮：${hits.length} 处命中（清单 ${ZERO_RULES.length} 条，溯源见 scripts/gates/check-oxlint-zero-rules.mjs 的 ZERO_RULES）：`,
     );
@@ -644,17 +622,23 @@ function main() {
       console.error(`  ${where}  ${String(d.code)}  ${String(d.message).split("\n")[0]}`);
     }
     console.error(
-      "修法：按该规则清零批的既有形态改写（读数与形态见对应 changelog 碎片），不是抬基线、不是加禁用。",
+      `修法：按该规则清零批的既有形态改写（读数与形态见对应 changelog 碎片），不是抬基线、不是加禁用。${reading.redNote}`,
     );
     process.exit(1);
   }
+  if (!staged) {
+    console.log("[ok] 每条已清规则：报错数 / 豁免数（行内禁用 + 文件级关闭）：");
+    for (const line of reading.lines) {
+      console.log(line);
+    }
+  }
   console.log(
-    `[ok] 已清零 oxlint 规则集 ${ZERO_RULES.length} 条${staged ? "暂存面" : "全仓"} 0 命中（扫描 ${files} 份文件）。`,
+    `[ok] 已清零 oxlint 规则集 ${ZERO_RULES.length} 条${staged ? "暂存面" : "全仓"} 0 命中（扫描 ${files} 份文件）${reading.note}。`,
   );
 }
 
 /* 被测试 import 时只取纯函数，不能在这里把整条探针跑起来（同 ci-heavy-gates.mjs 的口径）。 */
-// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
+const entryArg = process.argv.at(1);
+if (entryArg !== undefined && path.resolve(entryArg) === import.meta.filename) {
   main();
 }

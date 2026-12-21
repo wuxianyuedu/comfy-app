@@ -1,3 +1,4 @@
+/* sequential-await: VRM 按序加载，保证稳定摆位 */
 /** Three.js 浏览器端渲染脚本（P3-B② + VRM 预览）。
  *
  *  这是被 esbuild bundle 后内联进 HTML 的固定脚本 —— **不是用户代码**。
@@ -109,7 +110,6 @@ async function loadVrms(): Promise<void> {
   loader.register((parser) => new VRMLoaderPlugin(parser));
   let index = 0;
   for (const c of chars) {
-    // oxlint-disable-next-line eslint/no-await-in-loop -- VRM 按序加载，保证稳定摆位
     const gltf = await loader.loadAsync(c.dataUrl);
     const rawVrm: unknown = gltf.userData.vrm;
     const vrm = asVrm(rawVrm);

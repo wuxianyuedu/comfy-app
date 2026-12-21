@@ -1,4 +1,5 @@
 "use client";
+/* sequential-await: 相关记录串行逐条，桌面壳 SQLite 单写者；逐条汇总成败不能并发吞错 */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -196,7 +197,6 @@ export function useAssetLibrary(): AssetLibraryController {
           const failed: AssetBatchReport["failed"] = [];
           for (const id of ids) {
             try {
-              // oxlint-disable-next-line no-await-in-loop -- 相关记录串行逐条，桌面壳 SQLite 单写者；逐条汇总成败不能并发吞错
               await deleteMutation.mutateAsync({ id });
               ok += 1;
             } catch (error) {

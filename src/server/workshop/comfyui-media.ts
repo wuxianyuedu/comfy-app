@@ -1,3 +1,4 @@
+/* sequential-await: 流式读取必须逐块等待，无法并行 */
 // #6444 拆件：本地 ComfyUI 通道的**媒体与设置写回层**（会话输出目录 / 远程媒体读取上限 /
 // 拉取到缓冲 / 设置持久化）。依赖设置层，方向单一。
 
@@ -41,7 +42,6 @@ export async function readResponseBufferCapped(res: Response, maxBytes: number):
   let total = 0;
   try {
     for (;;) {
-      // oxlint-disable-next-line eslint/no-await-in-loop -- 流式读取必须逐块等待，无法并行
       const { done, value } = await reader.read();
       if (done) {
         break;

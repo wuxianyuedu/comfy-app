@@ -1,3 +1,4 @@
+/* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 /**
  * 回归护栏：运行期「陈旧路由表」自愈探测（症状驱动 + 有界 + 懒归因）—— 曾经就绪过、连续 N 拍 `/api/health` 返 404、
  * 且页面 `/` 仍 200，才轻量重启 dev server。负例：health 200 零动作；冷启动 404 不算坏；非 404 交既有断开/恢复；
@@ -53,7 +54,6 @@ describe("createRuntimeRouteWatch：只认「页面 200 且接口 404」这一�
       threshold: 2,
     });
     for (let i = 0; i < 5; i += 1) {
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       await watch.tick();
     }
     expect(onHeal).not.toHaveBeenCalled();
@@ -84,7 +84,6 @@ describe("createRuntimeRouteWatch：只认「页面 200 且接口 404」这一�
         threshold: 2,
       });
       for (let i = 0; i < 5; i += 1) {
-        // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
         await watch.tick();
       }
       expect(onHeal).not.toHaveBeenCalled();

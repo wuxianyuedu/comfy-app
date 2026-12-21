@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 /**
  * `compose-film.ts` —— 服务端**出片**那半段：`composeFilm` 本体（ffmpeg 探测 / 执行 /
  * 合成 / 自检 / 落盘）。
@@ -233,7 +234,6 @@ export async function composeFilm(id: string) {
           ? (shot.duration ?? film.framesPerShot / fps)
           : Math.max(0.1, segment.end - segment.start);
       if (segment !== null) {
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：选段口径先留痕再合成
         await appendFilmLog(
           id,
           "info",
@@ -251,12 +251,10 @@ export async function composeFilm(id: string) {
       });
       if (film.subtitleOn) {
         // 台词优先 → 标题 → 提示词，口径与导出的整片 SRT 完全同源（ISSUE #5210）。
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         await fs.writeFile(srtPath, buildSrtBody({ text: srtText, dur }), "utf8");
       }
 
       const tryWithSub = film.subtitleOn;
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       let res = await runFFmpeg(
         buildNormalizeArgs({
           clip,
@@ -269,9 +267,7 @@ export async function composeFilm(id: string) {
         tmpDir,
       );
       if (res.code !== 0 && tryWithSub) {
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         await appendFilmLog(id, "warn", `镜头 ${i + 1} 字幕烧录失败，重试（无字幕）`);
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         res = await runFFmpeg(
           buildNormalizeArgs({ clip, vf, dur, out: segOut, start, srtPath: null }),
           tmpDir,
@@ -282,7 +278,6 @@ export async function composeFilm(id: string) {
           `镜头 ${i + 1} 归一化失败：${clampText(res.stderr, { maxLength: INLINE_SNIPPET_MAX, marker: "" })}`,
         );
       }
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       await appendFilmLog(id, "info", `镜头 ${i + 1}/${shots.length} 已就绪`);
     }
 

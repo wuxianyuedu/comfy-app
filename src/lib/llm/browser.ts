@@ -1,4 +1,5 @@
 "use client";
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 
 import type { LLMMessage, LLMRequestOptions } from "./types";
 import type { LlmApiFormat } from "./provider-types";
@@ -91,7 +92,6 @@ export async function streamChat({ messages, opts, onToken, signal }: ChatArgs):
   };
 
   while (true) {
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     const { done, value } = await reader.read();
     if (done) {
       break;

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* sequential-await: 就绪探测是「一次问一次等」的轮询，并发只会读到同一份答案 */
 /**
  * perf-trace.mjs — 「性能取证」的**执行入口**（ISSUE #3843）。
  *
@@ -222,8 +223,7 @@ export async function startDevServer(input) {
   const pid = child.pid ?? 0;
   const deadline = Date.now() + input.timeoutMs;
   const origin = `http://127.0.0.1:${input.port}`;
-  /* oxlint-disable no-await-in-loop -- 就绪探测是「一次问一次等」的轮询：并发发起
-   * 多个探测只会得到同一份答案，且会把 dev server 的首帧编译再挤一遍。 */
+
   while (Date.now() < deadline) {
     if (await isAppUp(origin)) {
       return { pid };
@@ -235,7 +235,6 @@ export async function startDevServer(input) {
     }
     await sleep(500);
   }
-  /* oxlint-enable no-await-in-loop */
   throw new Error(`等了 ${String(input.timeoutMs)}ms 应用仍未监听 ${origin}。`);
 }
 

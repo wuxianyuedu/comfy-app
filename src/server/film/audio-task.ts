@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：清任务 id 后再返回失败 */
 /**
  * 逐镜 TTS 任务与监看回写（ISSUE #5244）：把 #5213 落好的 `ttsParams` 接进任务链——
  * 建任务、按 `shouldRetryTts` 重试、成功后把产物地址写回 `filmShot.params.audioPath`。
@@ -107,7 +108,6 @@ export async function prepareShotAudio(input: {
   while (Date.now() < deadline) {
     /* 轮询任务行而不是订阅进程内事件：执行器可能在 host 进程（P3 §5 ADR §14 D1），
      * 库行是两宿主共同的收口源（与 `syncShotAudio` / 首帧等候同口径）。 */
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：每次都要拿到最新任务状态
     const rows = await taskRepository.findExecutionProgressMany([started.taskId]);
     const task = rows.find((row) => row.id === started.taskId);
     if (task?.status === "SUCCEEDED") {
@@ -116,15 +116,11 @@ export async function prepareShotAudio(input: {
       const localPath = typeof audio?.localPath === "string" ? audio.localPath : "";
       if (localPath === "") {
         const error = "TTS 任务成功但没有产物";
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：终态读数落库后再返回
         await filmShotRepository.patchParams(input.shotId, { audioError: error, audioTaskId: "" });
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：同一失败原因的可见留痕
         await appendFilmLog(input.filmId, "warn", `镜头对白音轨${error}`);
         return { audioPath: "", error };
       }
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：先写回产物再返回路径
       await filmShotRepository.patchParams(input.shotId, { audioPath: localPath });
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：成功留痕与写回同一格
       await appendFilmLog(
         input.filmId,
         "success",
@@ -134,13 +130,10 @@ export async function prepareShotAudio(input: {
     }
     if (task?.status === "FAILED" || task?.status === "CANCELLED") {
       const error = "TTS 任务失败";
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：清任务 id 后再返回失败
       await filmShotRepository.patchParams(input.shotId, { audioError: error, audioTaskId: "" });
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：失败原因的可见留痕
       await appendFilmLog(input.filmId, "warn", `镜头对白音轨失败，本镜回落图生视频：${error}`);
       return { audioPath: "", error };
     }
-    // oxlint-disable-next-line no-await-in-loop -- 轮询间隔：任务未到终态，等下一拍再看
     await sleep(AUDIO_WAIT_INTERVAL_MS);
   }
   const error = "等待对白音轨超时";

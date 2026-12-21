@@ -1,3 +1,4 @@
+/* sequential-await: 种子是顺序补缺（数量 < 15）；失败即停，不并发写表 */
 /**
  * 预置供应商 / 模型的补种入口（ISSUE #5660）：只在服务端读路径调用。
  *
@@ -42,7 +43,6 @@ export async function ensureBuiltinProviders(): Promise<void> {
   for (const provider of builtinProviders) {
     let providerReady = providerIds.has(provider.id);
     if (!providerReady && !providerNames.has(provider.name.trim().toLowerCase())) {
-      // oxlint-disable-next-line no-await-in-loop -- 种子是顺序补缺（数量 < 15）；失败即停，不并发写表
       providerReady = await llmProviderRepository.insertBuiltIn({
         id: provider.id,
         name: provider.name,
@@ -63,7 +63,6 @@ export async function ensureBuiltinProviders(): Promise<void> {
       if (modelIds.has(model.id) || modelNames.has(nameKey)) {
         continue;
       }
-      // oxlint-disable-next-line no-await-in-loop -- 同上：逐条补缺，撞名即跳过
       const inserted = await remoteModelRepository.insertBuiltIn({
         id: model.id,
         providerId: provider.id,

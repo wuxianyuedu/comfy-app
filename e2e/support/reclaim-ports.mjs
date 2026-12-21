@@ -1,3 +1,4 @@
+/* sequential-await: e2e 按轮次串行取元素/断言，并行会让失败归因与截图错位 */
 /**
  * 「上一跑漏下的替身还占着端口」这一格的执行者：两条证据（命令行点名本仓替身脚本 + `/system_stats` 替身形状）齐了才动手，
  * 走 `killProcessTree` 收整棵树（单杀 leader 会留下 `sh -c` 下的 node，端口照占；成因是 `shell: true` 下收不到 teardown、节点复用）。
@@ -56,7 +57,6 @@ export async function reclaimOwnFakePort(port, options = {}) {
   const byCmdline = pids.filter((pid) => isFakeServerCmdline(cmdlines.get(pid) ?? ""));
   const answers = new Map();
   for (const pid of byCmdline) {
-    // oxlint-disable-next-line no-await-in-loop -- e2e 按轮次串行取元素/断言，并行会让失败归因与截图错位
     answers.set(pid, await answersFake(pid));
   }
   const own = pickOwnFakePids(pids, {
@@ -65,7 +65,6 @@ export async function reclaimOwnFakePort(port, options = {}) {
   });
   const foreign = pids.filter((pid) => !own.includes(pid));
   for (const pid of own) {
-    // oxlint-disable-next-line no-await-in-loop -- e2e 按轮次串行取元素/断言，并行会让失败归因与截图错位
     await reap({ pid, detached: platform !== "win32", force: true });
   }
   return { reclaimed: own, foreign, free: false };
@@ -152,7 +151,6 @@ export async function reclaimOwnAppPort(port, root, options = {}) {
   const candidates = [];
   for (const pid of pids) {
     const cmdline = cmdlines.get(pid) ?? "";
-    // oxlint-disable-next-line no-await-in-loop -- e2e 按轮次串行取元素/断言，并行会让失败归因与截图错位
     if (isAppDevServerCmdline(cmdline, root) || (await inRoot(pid, root))) {
       candidates.push(pid);
     }
@@ -170,7 +168,6 @@ export async function reclaimOwnAppPort(port, root, options = {}) {
   });
   const foreign = pids.filter((pid) => !own.includes(pid));
   for (const pid of own) {
-    // oxlint-disable-next-line no-await-in-loop -- e2e 按轮次串行取元素/断言，并行会让失败归因与截图错位
     await reap({ pid, detached: platform !== "win32", force: true });
   }
   return { reclaimed: own, foreign, free: false };

@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 // ── Workshop MCP 本地 ComfyUI 通道 ──────────────────────────────
 // 不依赖 Next/rpc 的 SSE 链路（那套依赖浏览器与 server-only），直接调本地 ComfyUI HTTP API：
 // /api/prompt → /api/history → /api/view。工作流为「API 格式」图（节点平铺），默认内置一个
@@ -75,7 +76,6 @@ export async function resolveComfyBase(): Promise<string> {
   }
   for (let offset = 0; offset <= 5; offset++) {
     const base = `http://${host}:${port + offset}`;
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     if ((await probeBaseOnce(base, 800)) !== null) {
       resolvedBase = base;
       return base;
@@ -323,7 +323,6 @@ export async function runComfyWorkflow(
   let history: Record<string, unknown> = {};
   let timedOut = true;
   while (Date.now() < deadline) {
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     history = await getComfyHistory(promptId).catch(() => ({}));
     const entry = asRecord(history[promptId]);
     const status = asRecord(entry?.status);
@@ -333,7 +332,6 @@ export async function runComfyWorkflow(
       timedOut = false;
       break;
     }
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     await sleep(1500);
   }
 
@@ -362,11 +360,9 @@ export async function runComfyWorkflow(
       ? [...(nodeOut.images ?? []), ...(nodeOut.gifs ?? [])]
       : [];
     for (const item of items) {
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       const buf = await getComfyView(item.filename, item.subfolder, item.type);
       const outName = `comfy-${promptId}-${files.length}-${item.filename}`;
       const outPath = path.join(outDir, safeFileNameSegment(outName));
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       await fs.writeFile(outPath, buf);
       files.push(`file://${outPath}`);
     }

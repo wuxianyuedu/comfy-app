@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（串行路径） */
 /**
  * `scripts/ship/run-commit.mjs` 的真实行为（ISSUE #5579）：预算到点要**回收
  * git + 钩子进程树**并回读 HEAD，不许把「measurement 没发生」念成「门槛红」。
@@ -105,7 +106,6 @@ async function processGone(pid: number, budgetMs = 5000): Promise<boolean> {
       return true;
     }
     // sleep-ok: 轮询等钩子子进程真的退出（进程已死立即返回；不是等固定时长，也不是赌时间）
-    // oxlint-disable-next-line no-await-in-loop -- 同上，确定性轮询
     await new Promise((resolveWait) => {
       setTimeout(resolveWait, 100);
     });

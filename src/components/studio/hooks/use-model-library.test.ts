@@ -1,3 +1,4 @@
+/* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 // @vitest-environment jsdom
 // 工作室模型库逻辑层单测：hook 走真实 tRPC React 客户端（trpc.model.list /
 // trpc.model.sync 的 options），由 MSW 在网络层转发到可控测试 router，因此断言的是
@@ -201,7 +202,6 @@ describe("useModelLibrary", () => {
      * 引用上，这里会随之线性增长。 */
     for (let i = 0; i < 5; i++) {
       rerender();
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       await act(async () => {
         await Promise.resolve();
       });

@@ -1,4 +1,5 @@
 "use client";
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（串行路径） */
 
 // ── 测试模型页的参考图组（#3949 需求 6/7）────────────────────────────────
 // 多张取值（data URL）+ 追加 / 移除 / 清空。从 use-model-test 拆出
@@ -29,7 +30,6 @@ export function useReferenceImageGroup(onError: (text: string) => void): {
         async () => {
           const urls: Array<string> = [];
           for (const file of files) {
-            // oxlint-disable-next-line no-await-in-loop -- 顺序读文件，失败即停
             urls.push(await readFileAsDataUrl(file));
           }
           /* 上限 16 张（#4355：多参考图统一 1~16）。 */

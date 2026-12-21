@@ -55,7 +55,7 @@ describe("参考图装载预设存储", () => {
   it("形状不符的清单被拒且不写盘", async () => {
     const bad: unknown = [{ id: "", name: "", steps: [] }];
     await expect(
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 故意喂坏形状
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 类型层无法表达此处形状（测试夹具或边界已自行校验），刻意断言
       saveReferenceLoaderPresets(bad as Array<ReferenceLoaderPreset>),
     ).rejects.toThrow();
     const file = path.join(root, REFERENCE_LOADER_PRESETS_REL_PATH);

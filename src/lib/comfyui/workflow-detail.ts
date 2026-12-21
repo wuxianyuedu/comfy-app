@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 /**
  * 工作流详情 / 子图详情的构建器。
  *
@@ -312,7 +313,6 @@ export async function buildSubgraphDetail(
           continue;
         }
         if (
-          // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
           inferIsMultiline(await multilineForClassField(classType, entry.name), entry.widgetValue)
         ) {
           entry.multiline = true;

@@ -97,7 +97,7 @@ const WorkspacePage = () => {
   useEffect(() => {
     // 首帧后同步一次活跃项目 id（getActiveId 只在客户端可读，SSR 为 null）；
     // 与本文件恢复视图处同一约定。订阅回调里的 setState 属合规的外部同步。
-    // oxlint-disable-next-line react/set-state-in-effect
+    // oxlint-disable-next-line react/set-state-in-effect -- 该处同步回写状态是受控派生的刻意写法，不送入渲染循环（规范 §8 边界）
     refreshActiveProject();
     /* 自动保存（save）不动 active-id，跳过（ISSUE #4600）：编辑期每 500ms
      * 一拍都来重设同一个值只会白打重渲染。 */

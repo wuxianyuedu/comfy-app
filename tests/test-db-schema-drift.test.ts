@@ -1,3 +1,4 @@
+/* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 /**
  * `tests/helpers/test-db.ts` 的内联 DDL 必须跟 `src/server/db/schema.ts` 同步：测试库用的是手写 `CREATE TABLE`，加列时
  * 漏改 helper 报 `SqliteError: table task has no column named rawCli` 却指向 drizzle 栈（ADR §14 D1 4-B2 踩过）。只比列名
@@ -67,7 +68,6 @@ describe("测试库的表结构与 schema.ts 同步", () => {
       }
       const name = tableNameOf(table);
       const columns = Object.keys(getTableColumns(table));
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       const present = await columnsOf(name);
       if (present === null) {
         offenders.push(`${name}：测试库里没有这张表`);

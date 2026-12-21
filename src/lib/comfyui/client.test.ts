@@ -1,3 +1,4 @@
+/* sequential-await: 逐拍轮询的语义就是串行推进时钟；并行化会让拍序错乱 */
 // `resolveComfyBase()` / `probeComfyBase()` 的判据测试（ISSUE #344）。
 //
 // 为什么值得单独测：这两条链路的分工读代码看不出回归，而写错的表现是
@@ -374,7 +375,6 @@ describe("resolveComfyBase —— 启动中日志的逐拍聚合（ISSUE #4149�
     const dateSpy = vi.spyOn(Date, "now").mockImplementation(() => nowMs);
     try {
       for (let tick = 0; tick < 35; tick += 1) {
-        // oxlint-disable-next-line no-await-in-loop -- 逐拍轮询的语义就是串行推进时钟；并行化会让拍序错乱
         await resolveComfyBase();
         nowMs += 2000;
       }

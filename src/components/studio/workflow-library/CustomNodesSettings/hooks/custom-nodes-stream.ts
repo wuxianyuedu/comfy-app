@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 /**
  * 自定义节点设置的两条 ndjson 流的**读取器**（`use-custom-nodes-settings` 的拆分件）。
  *
@@ -44,7 +45,6 @@ export async function consumeSettingsStream(
   const paths: Array<string> = [];
 
   while (true) {
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     const { done, value } = await reader.read();
     if (done) {
       break;
@@ -199,7 +199,6 @@ export async function consumeParseStream(
     if (abortNow()) {
       return;
     }
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     const { done, value } = await reader.read();
     if (abortNow()) {
       return;
@@ -223,7 +222,6 @@ export async function consumeParseStream(
         if (!isParseStreamEvent(payload)) {
           continue;
         }
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：done 的收尾必须在本条流消费完之前跑（ndjson 的 done 是终止事件，至多一次）
         if (await applyParseEvent(payload, sinks, abortNow)) {
           return;
         }

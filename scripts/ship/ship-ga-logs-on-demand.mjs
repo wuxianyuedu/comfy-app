@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* sequential-await: 轮询本就是串行等待，并行没有意义 */
 /**
  * `ship-ga-logs-on-demand.mjs` —— 本地把「按需发起 → 等 CNB 站内回读」收进
  * 一条 `pnpm ship --gh-logs pr:<号>`（§12.20：同一串手工命令第二次就收成入口）。
@@ -720,7 +721,6 @@ export async function awaitOnDemandRelay(io) {
     io.log(
       `[ship] 等 GA 按需搬运回 CNB…（第 ${String(tries)} 眼 · 已 ${String(Math.round(elapsed / 1000))}s）`,
     );
-    // oxlint-disable-next-line no-await-in-loop -- 轮询本就是串行等待，并行没有意义
     await io.sleep(Math.min(intervalMs, maxMs - elapsed));
   }
 }

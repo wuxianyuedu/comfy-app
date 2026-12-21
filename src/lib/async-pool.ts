@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 // ── 有界并发的任务池（唯一出口，规范 §12.18 / §12.12）───────────────────────
 //
 // 按**形态**收的账：工坊的三个批量循环（镜头生图 / 视频生成 / 分镜批量）此前
@@ -45,7 +46,6 @@ export async function runWithConcurrency<T>(
         return;
       }
       try {
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         await worker(item, index);
       } catch (error) {
         failed = true;

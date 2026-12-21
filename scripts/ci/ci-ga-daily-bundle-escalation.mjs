@@ -1,3 +1,4 @@
+/* sequential-await: 逐跑串行回看 job 日志：并行同理，且每一跑的判决依赖上一跑的结论 */
 /**
  * `ci-ga-daily-bundle-escalation.mjs` —— GA 每日档失败立案里的「预算账陈旧度触发器」（ISSUE #2639 的 GA 落点）。
  *
@@ -155,7 +156,6 @@ export async function fetchGaBundleRedStreak({
     let text = reuse && typeof reuse.text === "string" ? stripAnsi(reuse.text) : null;
     if (text === null) {
       /** @type {any} */
-      // oxlint-disable-next-line no-await-in-loop -- 逐跑串行回看历史跑：并行会打乱「哪一跑算一天」的归属
       const jobs = await requestJson(reqIo, runJobsUrl(ghRepo, sn), `run ${sn} 的 job 列表`);
       if (!jobs.ok) {
         return {
@@ -175,7 +175,6 @@ export async function fetchGaBundleRedStreak({
           note: `run ${sn} 没有 conclusion=failure 的 job（不是红跑，或被重跑了）`,
         };
       }
-      // oxlint-disable-next-line no-await-in-loop -- 逐跑串行回看 job 日志：并行同理，且每一跑的判决依赖上一跑的结论
       const logs = await requestText(
         reqIo,
         jobLogUrl(ghRepo, String(job.id)),

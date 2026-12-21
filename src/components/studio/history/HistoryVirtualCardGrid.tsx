@@ -122,7 +122,7 @@ export const HistoryVirtualCardGrid = memo(
     /* 与队列列表同款：必须 render 期读，ref 回调里布局未定会量到 0，
      * 之后不再更新会让 scrollMargin 错位、列表顶部出现一大块空白。 */
     const scrollMargin = listRef.current?.offsetTop ?? 0;
-    // oxlint-disable-next-line react/incompatible-library
+    // oxlint-disable-next-line react/incompatible-library -- 库返回可变对象且只在渲染期只读，此调用刻意豁免
     const virtualizer = useVirtualizer({
       count: rows.length,
       getScrollElement: () => scrollEl,

@@ -1,3 +1,4 @@
+/* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 /**
  * `GET /api/health` 的 schema 就绪度断言（ISSUE #489）：此前只做 `SELECT 1`，而空库上它也成功，`db.sqlite` 留成 0 字节时照旧回
  * `db: "up"` —— 「表根本没建」被漏报成 200，只有业务路由 500（`no such table: user`）。四条契约：ready→200 `db:"up"`、
@@ -99,7 +100,6 @@ describe("GET /api/health 跨域面（D5）", () => {
       "http://tauri.localhost",
       "https://tauri.localhost",
     ]) {
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       const res = await GET(new Request(url, { headers: { origin } }));
       expect(res.headers.get("access-control-allow-origin"), origin).toBe(origin);
       /* 回显源 + `Vary` 两件都要：只给前者时，链路上的缓存会把第一个访问者的头
@@ -112,7 +112,6 @@ describe("GET /api/health 跨域面（D5）", () => {
     probeSchemaSync.mockReturnValue("ready");
     const { GET } = await import("./route");
     for (const origin of ["https://evil.example", "null"]) {
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       const res = await GET(new Request(url, { headers: { origin } }));
       expect(res.headers.get("access-control-allow-origin"), origin).toBeNull();
     }

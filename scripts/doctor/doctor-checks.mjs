@@ -1,3 +1,4 @@
+/* sequential-await: 十项顺序执行，读数的先后即报告的顺序 */
 /**
  * doctor-checks.mjs —— `pnpm doctor:env` 的**取数层**（ISSUE #5448）。
  *
@@ -532,7 +533,6 @@ export async function runChecks(root, overrides) {
     /* 顺序执行是**故意的**（十项里有三份会起子进程 / 读库，并发会让「哪一项慢」
      * 在读数里含糊）；`push` 而不是展开重建，是因为这一份最多十项、而读数要按
      * `plan` 的先后排。这一条豁免只针对 lint 的「循环里 await」形状。 */
-    // oxlint-disable-next-line no-await-in-loop -- 十项顺序执行，读数的先后即报告的顺序
     out.push(...(await safely(id, title, thunk)));
   }
   return out;

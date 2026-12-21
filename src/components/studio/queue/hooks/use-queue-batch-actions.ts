@@ -1,4 +1,5 @@
 "use client";
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（串行路径） */
 
 // 队列与运行 · 批量动作（#6471 从 `use-queue-monitor` 拆出）：
 // 勾选状态与「批量取消 / 批量置顶 / 重试全部失败」三条通道。
@@ -73,7 +74,6 @@ export function useQueueBatchActions({
       let ok = 0;
       let fail = 0;
       for (const id of ids) {
-        // oxlint-disable-next-line no-await-in-loop -- 批量取消逐条汇报
         const result = await runAsyncAction(() => cancelTask(id), {
           report: () => undefined,
           failureText: "取消失败",
@@ -100,7 +100,6 @@ export function useQueueBatchActions({
       let ok = 0;
       let fail = 0;
       for (const id of [...ids].reverse()) {
-        // oxlint-disable-next-line no-await-in-loop -- 保持相对顺序逐条移动
         const result = await runAsyncAction(() => reorderM.mutateAsync({ id, targetPosition: 1 }), {
           report: () => undefined,
           failureText: "移动失败",
@@ -127,7 +126,6 @@ export function useQueueBatchActions({
       let ok = 0;
       let fail = 0;
       for (const id of ids) {
-        // oxlint-disable-next-line no-await-in-loop -- 批量重试逐条汇报
         const result = await runAsyncAction(() => retryM.mutateAsync({ id }), {
           report: () => undefined,
           failureText: "重试失败",

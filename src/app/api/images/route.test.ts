@@ -1,3 +1,4 @@
+/* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 /**
  * `/api/images` 的闸门用例 —— 本机代理 ComfyUI `/api/view` 的那道门。此前根本没有 handler，`comfyImageUrl()` 把地址收在一处
  * 而落点没带过来，404 再被调用点 `catch {}` 咽成「没有图」，界面常年空态、判据全绿（台账 E3‴）。断言钉「碰上游之前被挡下」：
@@ -62,7 +63,6 @@ describe("会话闸", () => {
 describe("形状闸 —— 拒绝必须发生在交给上游之前", () => {
   it("缺 filename（含只有空白的）→ 400", async () => {
     for (const query of ["", "?filename=", "?filename=%20%20"]) {
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       expect((await GET(get(query))).status).toBe(400);
     }
     expect(getView).not.toHaveBeenCalled();
@@ -75,7 +75,6 @@ describe("形状闸 —— 拒绝必须发生在交给上游之前", () => {
       "?filename=a.png&subfolder=x/y",
       "?filename=a.png&subfolder=..",
     ]) {
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       expect((await GET(get(query))).status).toBe(400);
     }
     expect(getView).not.toHaveBeenCalled();

@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 // 服务端 run 执行引擎（Phase 6 · P6-2）：消费 P6-1 的 run + 规划器，把「AI 自主把整条流水线跑到成片」
 // 落成一次**可重入的推进循环**。每步重读 `production` + run 再决定动作、执行、写回，按 `approvalMode`
 // 决定是否停下；于是用户「暂停/取消」下一 tick 见 status≠running 即让位（引擎在服务端，不随视图切换
@@ -182,7 +183,6 @@ async function advanceRunLoopOnce(
   let filmWaitTicks = 0;
   try {
     for (let tick = 0; tick < MAX_TICKS; tick++) {
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       const row = await productionRepository.getForUser(userId, projectId);
       if (!row) {
         return;
@@ -202,7 +202,6 @@ async function advanceRunLoopOnce(
         return;
       }
       if (action.kind === "done") {
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         await saveRun(userId, projectId, {
           ...appendRunStep(run, {
             ts: nowIso(),
@@ -234,7 +233,6 @@ async function advanceRunLoopOnce(
           ...(totalShots > 0 ? { progress: { done: 0, total: totalShots, unit: "镜" } } : {}),
         },
       };
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       await saveRun(userId, projectId, run);
 
       let res: ExecResult = { ok: true };
@@ -242,47 +240,38 @@ async function advanceRunLoopOnce(
       const actionKindText = String(action.kind);
       switch (action.kind) {
         case "generate_script": {
-          // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
           res = await execScript(userId, projectId, run, row);
           break;
         }
         case "review_script": {
-          // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
           res = await execReviewScript(userId, projectId, run, row);
           break;
         }
         case "revise_script": {
-          // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
           res = await execReviseScript(userId, projectId, run);
           break;
         }
         case "extract_characters": {
-          // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
           res = await execCharacters(userId, projectId, row);
           break;
         }
         case "redo_character": {
-          // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
           res = await execCharacterRedo(userId, projectId, run, row, action);
           break;
         }
         case "render_character_refs": {
-          // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
           res = await execCharacterRefs(userId, projectId, run, row);
           break;
         }
         case "render_character_three_views": {
-          // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
           res = await execCharacterThreeViews(userId, projectId, run, row);
           break;
         }
         case "plan_storyboard": {
-          // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
           res = await execStoryboard(userId, projectId, run, row);
           break;
         }
         case "render_images": {
-          // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
           res = await execImages(userId, projectId, run, row, {
             view,
             shotIds: action.shotIds,
@@ -302,17 +291,14 @@ async function advanceRunLoopOnce(
           break;
         }
         case "review_shots": {
-          // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
           res = await execReviewShots(userId, projectId, run, view, action.shotIds);
           break;
         }
         case "render_videos": {
-          // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
           res = await execVideos(userId, projectId, run, view, action.shotIds);
           break;
         }
         case "render_film": {
-          // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
           res = await execFilm(userId, projectId, run);
           break;
         }
@@ -351,7 +337,6 @@ async function advanceRunLoopOnce(
         });
       }
       if (!res.ok) {
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         await saveRun(userId, projectId, {
           ...run,
           status: "failed",
@@ -365,7 +350,6 @@ async function advanceRunLoopOnce(
       if (action.kind === "render_film") {
         filmWaitTicks += 1;
         if (filmWaitTicks > filmWaitMaxTicks) {
-          // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
           await saveRun(userId, projectId, {
             ...run,
             status: "failed",
@@ -373,9 +357,7 @@ async function advanceRunLoopOnce(
           });
           return;
         }
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         await saveRun(userId, projectId, run);
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         await sleep(TICK_MS);
         tick -= 1; // 本拍只是等待，退还给执行步数预算
         continue;
@@ -383,7 +365,6 @@ async function advanceRunLoopOnce(
 
       const stage = gateStageFor(action) ?? run.stage;
       if (run.approvalMode !== "auto") {
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         await saveRun(userId, projectId, {
           ...run,
           stage,
@@ -392,7 +373,6 @@ async function advanceRunLoopOnce(
         });
         return;
       }
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       await saveRun(userId, projectId, { ...run, stage });
     }
     // 步数耗尽仍 running → 落 failed，避免僵尸 run。

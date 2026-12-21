@@ -1,3 +1,4 @@
+/* sequential-await: 流式读取必须逐块等待，无法并行 */
 // ── Workshop MCP 本地 API 通道（纯 Node 入口）─────────────────────────
 // 与 `~/lib/workshop/api-channel.server` 同能力双入口：那个跑 Next、必须 `import "server-only"`
 // （配置与 apiKey 不能进浏览器包）；这个跑 MCP stdio、**不能**碰 server-only（非 Next 环境直接抛错）。
@@ -118,7 +119,6 @@ async function readResponseBufferCapped(res: Response, maxBytes: number): Promis
   let total = 0;
   try {
     for (;;) {
-      // oxlint-disable-next-line eslint/no-await-in-loop -- 流式读取必须逐块等待，无法并行
       const { done, value } = await reader.read();
       if (done) {
         break;

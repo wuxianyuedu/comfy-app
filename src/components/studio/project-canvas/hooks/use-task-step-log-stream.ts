@@ -177,7 +177,7 @@ export function useTaskStepLogStream(taskId: string | null): TaskStepLogStream {
       esRef.current = null;
       // 与「无任务 → 连接已关」这一外部系统事实同步（非渲染级联）：
       // 关掉上一条 EventSource 后把连接指示复位。
-      // oxlint-disable-next-line react/set-state-in-effect
+      // oxlint-disable-next-line react/set-state-in-effect -- 该处同步回写状态是受控派生的刻意写法，不送入渲染循环（规范 §8 边界）
       setConnected(false);
       return;
     }

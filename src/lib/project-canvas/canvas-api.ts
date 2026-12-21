@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 /* ── 项目画布的网络客户端（第②层的网络部分）─────────────────────────────
  * 上传 / 启动生成 / 轮询任务三个请求集中在这里，视图层
  * （components/studio/project-canvas/**）不再直接 fetch 或调 vanillaApi
@@ -252,7 +253,6 @@ export async function pollTask(
       };
     }
     try {
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       const task = await vanillaApi.task.detail.query({ id: taskId });
       /* 把进度透到画布上（百分比 + 步数 + 开始时刻）。
        * 此前只透百分比 —— 步数（progressNode.value/max）与开始时刻
@@ -318,7 +318,6 @@ export async function pollTask(
     } catch {
       /* catch-ignore: 暂时性失败 —— 继续轮询 */
     }
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     await sleep(2000);
   }
 }

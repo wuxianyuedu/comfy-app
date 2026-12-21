@@ -153,7 +153,7 @@ export function probeExecutable(
      * 「没有码」（它会打出一句「起不来（）」），所以这里刻意不用 `??`。 */
     /* SAFETY: 类型断言已复核 */
     const errno = (probe.error as NodeJS.ErrnoException).code;
-    // oxlint-disable-next-line typescript/prefer-nullish-coalescing
+    // oxlint-disable-next-line typescript/prefer-nullish-coalescing -- 此处需保留 || 语义（空串 / 0 也回退），不能换 ??
     const code: string = errno || "UNKNOWN";
     if (code === "ETIMEDOUT") {
       return { ok: false, failure: { kind: "timeout", timeoutMs } };

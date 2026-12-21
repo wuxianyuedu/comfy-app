@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* sequential-await: 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序 */
 /**
  * ship-poll.mjs —— `pnpm ship` 的**轮询那一格**：一条 build 从「还没解析到」读到终态。
  *
@@ -370,7 +371,6 @@ export async function pollUntilTerminal(ctx) {
       buildState = "unknown";
       break;
     }
-    // oxlint-disable-next-line no-await-in-loop -- 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序
     await sleep(20_000);
   }
   return { buildState, buildSn, stop: null };

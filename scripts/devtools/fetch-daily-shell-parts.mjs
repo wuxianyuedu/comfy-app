@@ -1,3 +1,4 @@
+/* sequential-await: 顺序尝试匿名/鉴权下载与回退读取响应体，不能并行 */
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -223,7 +224,6 @@ export async function downloadToBuffer(url, io) {
 
   /** @type {Response | null} */
   let last = null;
-  /* oxlint-disable no-await-in-loop -- 顺序尝试匿名/鉴权下载与回退读取响应体，不能并行 */
   for (const attempt of attempts) {
     /** @type {Record<string, string>} */
     const headers = {};
@@ -254,7 +254,6 @@ export async function downloadToBuffer(url, io) {
       auth: attempt.auth,
     };
   }
-  /* oxlint-enable no-await-in-loop */
 
   if (last) {
     const detail = await safeReadText(last);

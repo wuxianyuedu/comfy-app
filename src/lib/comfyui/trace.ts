@@ -1,3 +1,4 @@
+/* sequential-await: 逐组串行是语义本身：写入顺序必须与产生顺序一致（链式 flush 只保证批间序，批内靠这里的 await） */
 /**
  * `trace.ts` — ComfyUI 原始回执通道（trace.log）
  * ===========================================================================
@@ -185,7 +186,6 @@ async function flushTraceLines(): Promise<void> {
     }
     if (group !== null) {
       try {
-        // oxlint-disable-next-line no-await-in-loop -- 逐组串行是语义本身：写入顺序必须与产生顺序一致（链式 flush 只保证批间序，批内靠这里的 await）
         await appendWithRotate(group.path, group.chunk);
       } catch {
         /* catch-ignore: trace 写入失败绝不阻塞业务主流程（可能是只读盘 / 路径被占）。 */

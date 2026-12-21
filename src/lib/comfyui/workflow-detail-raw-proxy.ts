@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 /**
  * RAW 详情构建器的「子图封装 → 内部节点」富化路径（`workflow-detail-raw-inputs` 的拆分件）。
  *
@@ -114,7 +115,6 @@ async function applyComboOptions(
 ): Promise<void> {
   for (const e of entries) {
     if (e.type === "COMBO" && Boolean(e.comboClass)) {
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       const opts = await comboOptionsForClassField(e.comboClass, e.comboField ?? "");
       if (opts) {
         e.comboOptions = opts;
@@ -367,7 +367,6 @@ export async function enrichSubgraphProxyWidgets(input: {
         if (e.type !== "STRING" || e.multiline === true) {
           continue;
         }
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         const declared = await multilineForClassField(
           e.comboClass ?? subNodeType,
           e.comboField ?? e.name,
@@ -380,7 +379,6 @@ export async function enrichSubgraphProxyWidgets(input: {
        *  只有是 COMBO 的封装 widget 输入才会拿到 `comboOptions` 数组，
        *  其余一律不动。ComfyUI 不可达时，这些临时字段直接丢掉，
        *  消费方回落到普通文本控件。 */
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       await applyComboOptions(updatedList, comboOptionsForClassField);
       rawInputsById[nodeId] = updatedList;
     }

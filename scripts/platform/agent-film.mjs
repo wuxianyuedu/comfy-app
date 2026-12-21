@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* sequential-await: 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序 */
 // ── agent-film —— 一条命令把「剧本 → 成片」跑到底（Phase 7 · AI 自主执行的对外入口）──
 //
 // 面向「让编码代理 / 人直接从一句话创意跑到成片」：对一个跑起来的 App（默认本机 dev 端口），
@@ -86,15 +87,12 @@ export async function driveFilmRun(opts, deps) {
     }
     if (snapshot.run.status === "awaiting_approval" && opts.autoApprove) {
       log("停点自动批准（--auto-approve）→ 继续观察");
-      // oxlint-disable-next-line no-await-in-loop -- 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序
       snapshot = parseSuperjsonEnvelope(await request(buildControlCall("approve", opts)));
       flushLog(snapshot);
       continue;
     }
-    // oxlint-disable-next-line no-await-in-loop -- 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序
     await doSleep(opts.pollMs);
     polls++;
-    // oxlint-disable-next-line no-await-in-loop -- 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序
     snapshot = parseSuperjsonEnvelope(await request(buildStatusCall(opts)));
     flushLog(snapshot);
   }

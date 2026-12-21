@@ -1,3 +1,4 @@
+/* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 /**
  * **跨宿主 `import` 的扩展名形态**（ISSUE #1961，实测红在平台侧 E2E）：Node 的 ESM 解析器不补扩展名，TS 侧惯例省略，
  * 故 `.mjs` 静态 import 一份 `.ts` 时必须写 `.ts`；写错侧本地能跑 —— `tsc` / `vitest` / `eslint` 各有解析规则，都看不见。
@@ -90,7 +91,6 @@ describe("跨宿主 import 的扩展名形态（ISSUE #1961）", () => {
     for (const host of MJS_HOSTS) {
       /* 只 `import()`，**不调用任何导出** —— 这些宿主里有带顶层副作用的
        * （读环境 / 建缓存），调用它们不是本判据的事。 */
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       await expect(
         import(path.join(ROOT, host)),
         `${host} 静态 import 链上有 Node 的 ESM 解析器找不到的说明符` +

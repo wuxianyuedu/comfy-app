@@ -70,7 +70,7 @@ type FixtureGraph = {
   nodes: Array<FixtureNode>;
 };
 const asGraph = (graph: unknown): FixtureGraph =>
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 测试夹具形状自控
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 类型层无法表达此处形状（测试夹具或边界已自行校验），刻意断言
   graph as FixtureGraph;
 
 /** 目标工作流：MiniMax 条件节点的 image_1 是未连线的张量入口。
@@ -251,7 +251,7 @@ describe("API 装载链生成", () => {
 
     expect(result.added).toBe(1);
     /* SAFETY: 引擎返回 unknown；夹具形状自控，就地收窄（行级豁免，B5 清账口径）。 */
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 类型层无法表达此处形状（测试夹具或边界已自行校验），刻意断言
     const root = result.graph as Record<string, ApiNode>;
     expect(Object.keys(root)).toHaveLength(4);
     expect(root["70"]!.class_type).toBe("LoadImage");
@@ -384,7 +384,7 @@ describe("V3 输入形状的装载链（#4404）", () => {
     const result = applyReferenceLoaderChainsApi(graph, overrides, plan, V3_CATALOG);
 
     expect(result.added).toBe(1);
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 类型层无法表达此处形状（测试夹具或边界已自行校验），刻意断言
     const root = result.graph as Record<string, ApiNode>;
     expect(root["71"]!.inputs).toMatchObject({
       input: ["70", 0],

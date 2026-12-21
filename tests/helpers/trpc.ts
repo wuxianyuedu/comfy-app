@@ -40,7 +40,7 @@ export function makeCtx(opts: { user?: TRPCUser | null } = {}): {
   return {
     /* test-db 的 TestDb 没有 $client（那是 ~/server/db 侧的句柄出口形状），两边差异是
        既定事实、ctx 只消费 db 的 Drizzle 面 —— 就地豁免这一格（B5 清账：文件级豁免收到行级）。 */
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 类型层无法表达此处形状（测试夹具或边界已自行校验），刻意断言
     db: getTestDb() as unknown as TestDb,
     session: null,
     user,

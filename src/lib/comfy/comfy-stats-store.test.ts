@@ -1,3 +1,4 @@
+/* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 // @vitest-environment jsdom
 /**
  * 系统指标 store 的单点持有者语义（这一刀存在的理由）。
@@ -288,7 +289,6 @@ describe("进程级判活（与 /api/comfy/queue 同口径）", () => {
 
     fetchMock.mockResolvedValue(ALIVE_BUT_NO_ANSWER);
     for (let i = 0; i < 5; i++) {
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       await refreshComfyStats();
     } // 远超离线阈值也不该翻
 
@@ -302,7 +302,6 @@ describe("进程级判活（与 /api/comfy/queue 同口径）", () => {
     subscribeComfyStats(noop);
     fetchMock.mockResolvedValue(ALIVE_BUT_NO_ANSWER);
     for (let i = 0; i < 5; i++) {
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       await refreshComfyStats();
     }
 

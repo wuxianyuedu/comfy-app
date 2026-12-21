@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 /* ── 远端异步视频任务：轮询取回产物 + 本地落盘（服务端专用）──────────
  * 「测试生成」的视频接口多为任务制：提交返回任务 ID，产物在几秒~几分钟后才
  * 就绪。本模块把「轮询任务状态 → 读到的媒体 URL 落盘到本地 temp」收敛到一处，
@@ -54,7 +55,6 @@ async function writeStreamCapped(
   try {
     for (;;) {
       /* 流分块必须按序读写，无法并行（no-await-in-loop 豁免：顺序依赖）。 */
-      // oxlint-disable-next-line no-await-in-loop -- 流分块必须按序读取
       const { done, value } = await reader.read();
       if (done) {
         break;
@@ -63,7 +63,6 @@ async function writeStreamCapped(
       if (total > MAX_MEDIA_BYTES) {
         throw new Error(`媒体超过 ${Math.round(MAX_MEDIA_BYTES / 1024 / 1024)}MB 上限，已中止下载`);
       }
-      // oxlint-disable-next-line no-await-in-loop -- 流分块必须按序写入
       await handle.write(value);
     }
     if (total === 0) {
@@ -197,10 +196,8 @@ export async function pollRemoteVideoTask(
   const pollUrls = [rest, ...(agnes === null ? [] : [agnes])];
   const deadline = Date.now() + VIDEO_POLL_TOTAL_MS;
   while (Date.now() < deadline) {
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     await sleep(VIDEO_POLL_INTERVAL_MS);
     for (const pollUrl of pollUrls) {
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       const url = await pollOnce(pollUrl, headers);
       if (url !== null) {
         return url;

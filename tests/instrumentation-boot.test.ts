@@ -1,3 +1,4 @@
+/* sequential-await: 这里的语义就是「逐跳排干微任务」，并行化反而排不干净 */
 /**
  * instrumentation 启动分支的接线行为（ISSUE #4137）。
  *
@@ -78,7 +79,6 @@ afterEach(() => {
  *  连排几轮宏任务把它们全部排干，别赌单跳深度。 */
 const flushAsync = async (): Promise<void> => {
   for (let hop = 0; hop < 6; hop += 1) {
-    // oxlint-disable-next-line no-await-in-loop -- 这里的语义就是「逐跳排干微任务」，并行化反而排不干净
     await new Promise<void>((resolve) => setImmediate(resolve));
   }
 };

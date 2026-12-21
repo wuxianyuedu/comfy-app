@@ -1,3 +1,4 @@
+/* sequential-await: e2e 按轮次串行取元素/断言，并行会让失败归因与截图错位 */
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { closeTempTab, openTempView, tempTabButtons, tempTabsOf } from "./support/sidebar-tabs";
@@ -106,7 +107,6 @@ test.describe("临时页签（侧栏）@critical", () => {
     await page.getByRole("button", { name: "首页", exact: true }).first().click();
 
     for (const view of ["home", "history", "workflows"]) {
-      // oxlint-disable-next-line no-await-in-loop -- e2e 按轮次串行取元素/断言，并行会让失败归因与截图错位
       await expect(
         page.locator(`[data-view="${view}"]`),
         `${view} 那一页被卸载了 —— 切回去会重新挂载`,
@@ -114,7 +114,6 @@ test.describe("临时页签（侧栏）@critical", () => {
     }
     await expect(page.locator('[data-view="home"]')).toBeVisible();
     for (const view of ["history", "workflows"]) {
-      // oxlint-disable-next-line no-await-in-loop -- e2e 按轮次串行取元素/断言，并行会让失败归因与截图错位
       await expect(page.locator(`[data-view="${view}"]`)).toBeHidden();
     }
 
@@ -151,7 +150,6 @@ test.describe("临时页签（侧栏）@critical", () => {
       });
 
     for (const dark of [true, false]) {
-      // oxlint-disable-next-line no-await-in-loop -- e2e 按轮次串行取元素/断言，并行会让失败归因与截图错位
       await page.evaluate((d) => {
         document.documentElement.classList.toggle("dark", d);
       }, dark);
@@ -161,12 +159,9 @@ test.describe("临时页签（侧栏）@critical", () => {
        * 采样早了读到的是中间值（CI 实测 0.54 / 0.82，断言未选中项色条应透明
        * 就会假红）。先轮询等未选中项收敛到透明，再取快照做下面的逐条断言 ——
        * 是「等动画收敛」，不是抬单次断言的超时。 */
-      // oxlint-disable-next-line no-await-in-loop -- 同上，串行轮次
       await expect.poll(async () => Number((await readState(idle)).barOpacity)).toBeLessThan(0.1);
 
-      // oxlint-disable-next-line no-await-in-loop -- 同上，串行轮次
       const on = await readState(current);
-      // oxlint-disable-next-line no-await-in-loop -- 同上，串行轮次
       const off = await readState(idle);
       expect(on.active, `${label}：当前页签没有 data-active`).toBe(true);
       expect(off.active, `${label}：对照的常驻项不该带 data-active`).toBe(false);

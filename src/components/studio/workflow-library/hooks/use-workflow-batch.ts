@@ -1,4 +1,5 @@
 "use client";
+/* sequential-await: 顺序执行：逐条汇总成败，失败不挡其余项 */
 
 // ── 工作流库：多选与批量动作（#5733）────────────────────────────────
 // 只编排既有单条实现：启用 / 停用、删除、模型标签都复用 controller 的 mutation；
@@ -68,7 +69,6 @@ export function useWorkflowBatch(args: {
       const succeeded = new Set<string>();
       for (const row of selectedRows) {
         try {
-          // oxlint-disable-next-line no-await-in-loop -- 顺序执行：逐条汇总成败，失败不挡其余项
           await applyEnabled(row.id, enabled);
           succeeded.add(row.id);
         } catch {
@@ -102,7 +102,6 @@ export function useWorkflowBatch(args: {
     const succeeded = new Set<string>();
     for (const row of selectedRows) {
       try {
-        // oxlint-disable-next-line no-await-in-loop -- 顺序执行：逐条汇总成败，失败不挡其余项
         await remove(row.id);
         succeeded.add(row.id);
       } catch {
@@ -132,7 +131,6 @@ export function useWorkflowBatch(args: {
       let ok = 0;
       for (const row of selectedRows) {
         const merged = [...new Set([...(row.modelTags ?? []), ...tagNames])];
-        // oxlint-disable-next-line no-await-in-loop -- 顺序执行：逐条汇总成败，失败不挡其余项
         const failure = await patchTags(row.id, merged);
         if (failure === null) {
           ok += 1;

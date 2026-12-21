@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* sequential-await: 截图必须串行：共用一个 page，并发会互相导航 */
 // 视觉回归（VRT）—— runner 稳定性复验（#5843 评估 / #5856 实施 / #5875 收窄为单动作）
 /**
  * 为什么要有这一件：十二条 UI 判据读的都是**源码**（类名、挡位、数值），拦得住「写了离档值」，
@@ -172,7 +173,6 @@ async function captureOne(page, baseUrl, id) {
 async function captureRound(page, baseUrl, ids) {
   const shots = [];
   for (const id of ids) {
-    // oxlint-disable-next-line no-await-in-loop -- 截图必须串行：共用一个 page，并发会互相导航
     shots.push(await captureOne(page, baseUrl, id));
   }
   return shots;

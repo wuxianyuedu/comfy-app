@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 /* ── 捕获进程输出流 → 应用日志面板（Node-only）──────────────────────────
  *
  * 面板「什么也没有」的三种成因里，最要命的一种是：**应用服务（Next dev
@@ -105,7 +106,6 @@ export async function latestPanelLogFile(dir = NEXTJS_LOG_DIR): Promise<string |
     const file = path.join(dir, name);
     let mtimeMs: number;
     try {
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       const stat = await fs.promises.stat(/*turbopackIgnore: true*/ file);
       mtimeMs = stat.mtimeMs;
     } catch {

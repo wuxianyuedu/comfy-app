@@ -1,3 +1,4 @@
+/* sequential-await: 重试上限只有「一次次顺序问」才判得出来；Promise.all 会一次问完，缓存那一档根本没被走到 */
 /**
  * `scripts/ci/ci-ga-verdict-annotation.mjs` —— 归属绑定注解那一格的判据。
  *
@@ -271,7 +272,6 @@ describe("bindChannel：先问主证据、按 sn 只问一次，未定案则逐�
     const c = channel({}, { http: 503 });
     const codes: Array<number> = [];
     for (let i = 0; i < 6; i += 1) {
-      // oxlint-disable-next-line no-await-in-loop -- 重试上限只有「一次次顺序问」才判得出来；Promise.all 会一次问完，缓存那一档根本没被走到
       codes.push(await c.binding.resolve({ sn: SN }, 1, 2));
     }
     expect(codes).toEqual([2, 2, 2, 2, 2, 2]);

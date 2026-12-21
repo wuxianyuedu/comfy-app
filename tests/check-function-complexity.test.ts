@@ -108,6 +108,10 @@ describe("只判改动到的函数（暂存新增行 ∩ 函数行区间）；�
     const lines = withIfs(15).split("\n");
     const withComment = [lines[0], "  // 只改了一行注释", ...lines.slice(1)].join("\n");
     expect(violationsFor("src/x.ts", parse(withComment), new Set([2]))).toEqual([]);
+    const withJsxComment = [lines[0], "  {/* 只改了一行 JSX 注释 */}", ...lines.slice(1)].join(
+      "\n",
+    );
+    expect(violationsFor("src/x.ts", parse(withJsxComment), new Set([2]))).toEqual([]);
   });
 
   it("嵌套深度 5 判红、4 不红", () => {

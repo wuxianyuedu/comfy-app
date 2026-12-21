@@ -200,7 +200,7 @@ export const DebugChainFooter = ({ modules }: { modules: Array<RenderChainModule
     <>
       {/* `onPointerDown` / `onMouseDown` / `onDragStart` 都是
           `stopPropagation` / `preventDefault` **守卫**，不是交互。 */}
-      {/* oxlint-disable-next-line jsx_a11y/no-static-element-interactions -- 三个都是守卫，不是交互 */}
+      {/* oxlint-disable-next-line jsx_a11y/no-static-element-interactions -- 三个都是守卫判断，不是用户交互行为，无需键盘等价物 */}
       <div
         onDragStart={(event) => {
           event.preventDefault();

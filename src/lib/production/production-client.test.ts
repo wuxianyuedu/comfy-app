@@ -1,3 +1,4 @@
+/* sequential-await: 逐档换桩再判，顺序即语义 */
 // fetchProduction 的契约（Phase 3c-1）：读回生产数据，失败/无行静默降级为 null。
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -247,7 +248,6 @@ describe("pushProduction 的三态结论（#5147）", () => {
     const results: Array<string> = [];
     for (const status of [400, 403, 500]) {
       stubResponse(status, { error: "不行" });
-      // oxlint-disable-next-line no-await-in-loop -- 逐档换桩再判，顺序即语义
       results.push(await pushProduction("proj_1", patch));
     }
     expect(results).toEqual(["failed", "failed", "failed"]);

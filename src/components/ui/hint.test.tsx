@@ -1,3 +1,4 @@
+/* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -57,7 +58,6 @@ describe("Hint", () => {
       ),
     );
     for (const name of ["甲", "乙", "丙"]) {
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       await user.hover(screen.getByRole("button", { name }));
       expect(document.querySelector('[data-slot="tooltip-content"]')).toBeNull();
     }

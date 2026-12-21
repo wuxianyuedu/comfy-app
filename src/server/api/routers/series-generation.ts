@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 /**
  * FR-SR-04 整季生成：进度聚合 + 整季/跨集一次提交生成（幂等断点续跑）。
  * 拆到独立子路由，避免 `series` 路由随功能增长越过文件行数上限（规范 §12.6）。
@@ -278,7 +279,6 @@ export const seriesGenerationRouter = createTRPCRouter({
             ...(refs.length > 0 ? { referenceImages: refs } : {}),
           };
           const params = buildWorkflowRunParams(runCtx, values);
-          // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
           const created = await taskRepository.createQueuedForShotIfNoActive({
             userId: ctx.user.id,
             type: runCtx.tpl.taskType,

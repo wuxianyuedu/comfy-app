@@ -1,3 +1,4 @@
+/* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 /**
  * 应用日志面板的**可见行为**（ISSUE #262）。用户诉求逐条对应断言：①「按时间顺序显示」——渲染行首时刻单调不减；②「不能翻页、锁死 2000 条」——页脚给出「第 N / M 页」，历史页内容与第 1 页不同；③「query 刷满、其他内容看不到」——来源筛选切「应用」能滤掉启动行；④「看不出有没有新增」——停在历史页时页脚出现「有新的日志 · 回到最新」，点击回到第 1 页。
  */
@@ -119,7 +120,6 @@ afterEach(async () => {
    * 两轮不再变化（该跑的回调都跑完了）再手工兜底清除，上限封顶防悬挂。 */
   let prevBody = "";
   for (let i = 0; i < 30; i++) {
-    // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
     await new Promise((resolve) => setTimeout(resolve, 0));
     const body = document.body.innerHTML;
     if (body === prevBody) {
