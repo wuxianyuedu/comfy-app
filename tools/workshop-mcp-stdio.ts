@@ -12,7 +12,9 @@ process.env.LOG_TO_STDERR = "1";
 
 async function main() {
   const { buildWorkshopMcpServer } = await import("@/server/mcp/workshop-mcp");
-  const server = buildWorkshopMcpServer();
+  const { createHttpMediaExecutor } = await import("@/server/workshop/app-client");
+  const baseUrl = process.env.COMFYAPP_URL ?? "http://127.0.0.1:3000";
+  const server = buildWorkshopMcpServer({ media: createHttpMediaExecutor(baseUrl) });
   const transport = new StdioServerTransport();
   await server.connect(transport);
   // 进程随 transport 读取 stdin 保持存活；错误走 stderr，不污染协议流。

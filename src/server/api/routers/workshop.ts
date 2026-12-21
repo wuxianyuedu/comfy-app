@@ -1,0 +1,107 @@
+import "server-only";
+
+import { z } from "zod";
+import { authedProcedure, createTRPCRouter } from "~/server/api/trpc";
+import { createAppMediaExecutor } from "~/server/api/workshop-media-executor";
+import { sizeSpecFromText, toSizeSpec } from "~/lib/media/size-presets";
+
+const sizeArgs = z
+  .object({
+    clarity: z.string().optional(),
+    multiple: z.number().int().optional(),
+    ratio: z.string().optional(),
+    size: z.string().optional(),
+  })
+  .optional();
+
+function parseSize(
+  args: { clarity?: string; multiple?: number; ratio?: string; size?: string } | undefined,
+) {
+  if (!args) {
+    return undefined;
+  }
+  if (
+    (args.ratio !== undefined && args.ratio !== "") ||
+    (args.clarity !== undefined && args.clarity !== "") ||
+    args.multiple !== undefined
+  ) {
+    return toSizeSpec({ clarity: args.clarity, multiple: args.multiple, ratio: args.ratio });
+  }
+  if (args.size !== undefined && args.size !== "") {
+    return sizeSpecFromText(args.size, "image");
+  }
+  return undefined;
+}
+
+export const workshopRouter = createTRPCRouter({
+  renderShotImage: authedProcedure
+    .input(
+      z.object({
+        sessionId: z.string().min(1),
+        shotId: z.string().optional(),
+        characterId: z.string().optional(),
+        prompt: z.string().optional(),
+        negative: z.string().optional(),
+        workflowId: z.string().optional(),
+        referenceImages: z.array(z.string()).optional(),
+        referenceRoles: z.array(z.string()).optional(),
+        seed: z.number().optional(),
+        force: z.boolean().optional(),
+        size: sizeArgs,
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      return media.renderShotImage({
+        sessionId: input.sessionId,
+        shotId: input.shotId,
+        characterId: input.characterId,
+        prompt: input.prompt,
+        negative: input.negative,
+        workflowId: input.workflowId,
+        referenceImages: input.referenceImages,
+        referenceRoles: input.referenceRoles,
+        seed: input.seed,
+        force: input.force,
+        size: parseSize(input.size ?? undefined),
+      });
+    }),
+
+  renderShotVideo: authedProcedure
+    .input(
+      z.object({
+        sessionId: z.string().min(1),
+        shotId: z.string().min(1),
+        prompt: z.string().optional(),
+        negative: z.string().optional(),
+        frames: z.number().optional(),
+        fps: z.number().optional(),
+        useFirstFrame: z.boolean().optional(),
+        force: z.boolean().optional(),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      return media.renderShotVideo(input);
+    }),
+
+  getVideoStatus: authedProcedure
+    .input(z.object({ sessionId: z.string().min(1), shotId: z.string().min(1) }))
+    .query(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      return media.getVideoStatus(input);
+    }),
+
+  composeFinal: authedProcedure
+    .input(
+      z.object({
+        sessionId: z.string().min(1),
+        render: z.boolean().optional(),
+        title: z.string().optional(),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      return media.compose(input);
+    }),
+});
