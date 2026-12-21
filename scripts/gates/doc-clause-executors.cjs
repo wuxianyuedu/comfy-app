@@ -142,7 +142,7 @@ function judgeClauses({ sources, ledger, existsFn }) {
  * @returns {string[]} 问题清单
  */
 function judgeLedgerGrowth({ baseCount, currentCount }) {
-  if (baseCount === null || baseCount === undefined) {
+  if (baseCount === null) {
     return [];
   }
   if (currentCount <= baseCount) {
