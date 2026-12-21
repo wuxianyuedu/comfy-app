@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use tauri::{Manager, Wry};
+use tauri::{Emitter, Manager, Wry};
 
 // ── 官方 first-party 插件 ──
 use tauri_plugin_window_state::StateFlags as WindowStateFlags;
@@ -96,6 +96,10 @@ struct AppState {
     /// 轮询 `get_launch_status`，借此把「服务已就绪，正在加载应用…」翻成可见的
     /// 失败/重试态，而不是无声地永远等下去。置位与清除都在 `spawn_renavigate`。
     renavigating: AtomicBool,
+    /// 退出前确认（ISSUE #7172）：前端上报的在跑任务数与挂起中的确认提示。
+    /// 判据钉在主窗 `CloseRequested`（未开 closeKeepTray 那支）与托盘「退出」，
+    /// 口径见 `ExitGuardState` 的注释与 launch-and-build.md §1.9。
+    exit_guard: Mutex<ExitGuardState>,
 }
 
 impl AppState {
@@ -114,6 +118,7 @@ impl AppState {
             standalone: Mutex::new(standalone),
             navigated: AtomicBool::new(false),
             renavigating: AtomicBool::new(false),
+            exit_guard: Mutex::new(ExitGuardState::default()),
         }
     }
 
@@ -547,6 +552,56 @@ struct WindowShowSnapshot {
 #[tauri::command]
 fn window_show_diagnostics(state: tauri::State<'_, AppState>) -> WindowShowSnapshot {
     state.window_show_snapshot()
+}
+
+/// 前端上报当前在跑任务数（ISSUE #7172，退出前确认的判据输入，口径见 [`ExitGuardState`]）。
+///
+/// 值由 `ExitConfirmGuard` 从 `/api/comfy/queue` 快照推出（与队列页 / 状态栏同源）；
+/// 归零时壳会一并撤掉挂起中的确认提示。
+#[tauri::command]
+fn report_active_tasks(state: tauri::State<'_, AppState>, count: u32) {
+    let mut guard = state
+        .exit_guard
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    guard.set_running_tasks(count);
+}
+
+/// 前端回声「退出确认框已显示」（ISSUE #7172）：回声之后壳不再按超时自动放行，
+/// 一直等 `confirm_exit` / `cancel_exit`。返回是否认这一声（序号过期 = false）。
+#[tauri::command]
+fn ack_exit_confirm(state: tauri::State<'_, AppState>, seq: u64) -> bool {
+    let mut guard = state
+        .exit_guard
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    guard.acknowledge(seq)
+}
+
+/// 用户在退出确认框点「仍然退出」（ISSUE #7172）：立即退出，`RunEvent::Exit` 的
+/// 进程树回收照旧。
+#[tauri::command]
+fn confirm_exit(app: tauri::AppHandle, state: tauri::State<'_, AppState>) {
+    {
+        let mut guard = state
+            .exit_guard
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        guard.cancel();
+    }
+    log::info!("[ComfyAPP] exit confirmed by user with running tasks");
+    app.exit(0);
+}
+
+/// 用户在退出确认框点「继续运行」/ 关掉弹框（ISSUE #7172）：撤掉挂起的提示，
+/// 应用继续运行；下一次退出请求会重新问。
+#[tauri::command]
+fn cancel_exit(state: tauri::State<'_, AppState>) {
+    let mut guard = state
+        .exit_guard
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    guard.cancel();
 }
 
 /// 供启动页读取当前应用目标 URL，用于自主探测后端是否就绪。
@@ -2568,6 +2623,185 @@ fn close_keep_tray_enabled(root: &str) -> bool {
         .unwrap_or(false)
 }
 
+/// 退出前确认（ISSUE #7172）。
+///
+/// ## 口径（与 docs/standards/launch-and-build.md §1.9 同一份）
+///
+/// 「有在跑任务」= 前端上报的在跑任务数 > 0（`report_active_tasks`；值是
+/// `GET /api/comfy/queue` 的 `running` + `queued` + `comfy.pending`，与队列页 /
+/// 状态栏同源）。**无任务 / 从未上报（页面还没起来 / 旧壳）= 不拦**，维持
+/// 「关窗即退出」。
+///
+/// 判据钉在主窗 `CloseRequested`（没开 `closeKeepTray` 那支）与托盘「退出」：
+/// 有在跑任务时 `api.prevent_close()` 拦下，向主窗发
+/// `shell:exit-confirm-requested` 让前端弹确认框：
+///   · 前端收到事件先 `ack_exit_confirm(seq)` 回声再弹框；回声前超过
+///     [`EXIT_CONFIRM_ACK_TIMEOUT`] 壳自动放行退出 —— 页面挂了 / 没挂监听器时
+///     不许把「关窗」变成「关不掉」；
+///   · 用户点「仍然退出」→ `confirm_exit` → `app.exit(0)`；点「继续运行」/关掉
+///     弹框 → `cancel_exit`（撤挂起，下次再请求退出会重新问）；
+///   · 弹框期间任务跑完（前端上报 0）→ 挂起自动撤掉，不再拦。
+#[derive(Default)]
+struct ExitGuardState {
+    /// 前端最近一次上报的在跑任务数（0 = 无在跑任务）。
+    running_tasks: u32,
+    /// 提示序号：每发一条新提示 +1，超时线程靠它认「这一轮提示还是不是当前那一轮」。
+    seq: u64,
+    /// 挂起中的确认提示（`None` = 当前没有在等用户确认）。
+    pending: Option<PendingExitPrompt>,
+}
+
+struct PendingExitPrompt {
+    seq: u64,
+    /// 前端已回声「确认框已显示」：回声之后不再自动放行，一直等用户决定。
+    acknowledged: bool,
+}
+
+/// 提示发出后等前端回声的上限（见 [`intercept_exit_for_running_tasks`]）。
+const EXIT_CONFIRM_ACK_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// 壳 → 前端的退出确认事件名（前端 `src/lib/shell/exit-guard-client.ts` 同一字面量）。
+const EXIT_CONFIRM_EVENT: &str = "shell:exit-confirm-requested";
+
+/// [`ExitGuardState::begin_prompt`] 的三态结果。
+enum ExitPromptDecision {
+    /// 不拦：没有在跑任务。
+    AllowExit,
+    /// 拦下并发出新提示：`seq` 给前端回声用、`running_tasks` 写进弹框文案。
+    Issue { seq: u64, running_tasks: u32 },
+    /// 已有一条挂起的提示：不重复发事件，但这次退出请求仍要拦下。
+    AlreadyPending,
+}
+
+impl ExitGuardState {
+    /// 前端上报在跑任务数。归零时顺手撤掉挂起的提示（任务都跑完了，没必要再问）。
+    fn set_running_tasks(&mut self, count: u32) {
+        self.running_tasks = count;
+        if count == 0 {
+            self.cancel();
+        }
+    }
+
+    /// 退出请求进门时的判决（见 [`ExitPromptDecision`]）。
+    fn begin_prompt(&mut self) -> ExitPromptDecision {
+        if self.running_tasks == 0 {
+            return ExitPromptDecision::AllowExit;
+        }
+        if self.pending.is_some() {
+            return ExitPromptDecision::AlreadyPending;
+        }
+        self.seq = self.seq.wrapping_add(1);
+        self.pending = Some(PendingExitPrompt {
+            seq: self.seq,
+            acknowledged: false,
+        });
+        ExitPromptDecision::Issue {
+            seq: self.seq,
+            running_tasks: self.running_tasks,
+        }
+    }
+
+    /// 前端回声「确认框已显示」。序号对得上才认（过期回声不误标新一轮）。
+    fn acknowledge(&mut self, seq: u64) -> bool {
+        match self.pending.as_mut() {
+            Some(pending) if pending.seq == seq => {
+                pending.acknowledged = true;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// 超时线程的判决：返回 `true` = 这一轮提示一直没人回声 ⇒ 自动放行退出。
+    /// 已回声 / 已撤销 / 已换成新一轮的提示一律 `false`（不替用户做决定）。
+    fn allow_after_ack_timeout(&mut self, seq: u64) -> bool {
+        match self.pending.as_ref() {
+            Some(pending) if pending.seq == seq && !pending.acknowledged => {
+                self.pending = None;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// 撤销挂起的提示（用户点「继续运行」/ 关掉弹框 / 任务清零）。
+    fn cancel(&mut self) {
+        self.pending = None;
+    }
+}
+
+/// 退出前二次确认（ISSUE #7172）：有在跑任务时拦下这次退出并让前端弹确认框。
+///
+/// 返回 `true` = 已拦下（`CloseRequested` 要 `api.prevent_close()`、托盘「退出」
+/// 不调 `app.exit(0)`）；`false` = 按原语义退出（无任务 / 从未上报 / 事件发不
+/// 出去）。口径与状态机见 [`ExitGuardState`]。
+fn intercept_exit_for_running_tasks(app: &tauri::AppHandle, source: &str) -> bool {
+    let decision = {
+        let state = app.state::<AppState>();
+        let mut guard = state
+            .exit_guard
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        guard.begin_prompt()
+    };
+    match decision {
+        ExitPromptDecision::AllowExit => false,
+        ExitPromptDecision::AlreadyPending => true,
+        ExitPromptDecision::Issue { seq, running_tasks } => {
+            log::info!(
+                "[ComfyAPP] exit requested with {running_tasks} active task(s) via {source}; waiting for user confirmation (seq={seq})"
+            );
+            // 确认框在主窗里：托盘退出时主窗可能已隐藏（closeKeepTray）或最小化，
+            // 不把它带出来，用户看不到问题、只能等 2 秒超时后静默退出。窗口已可见时
+            // 这次调用是幂等的（不重放显示动作）。
+            show_main_window_without_focus(app, true);
+            let payload = serde_json::json!({
+                "seq": seq,
+                "runningTasks": running_tasks,
+                "source": source,
+            });
+            if let Err(error) = app.emit_to(
+                tauri::EventTarget::webview_window("main"),
+                EXIT_CONFIRM_EVENT,
+                payload,
+            ) {
+                // 事件发不出去（主窗已不在 / 序列化失败）：前端根本收不到，白等
+                // 超时没有意义 —— 撤掉挂起并按原语义放行退出。
+                log::warn!(
+                    "[ComfyAPP] failed to emit {EXIT_CONFIRM_EVENT} ({error:?}); exiting without confirmation"
+                );
+                let state = app.state::<AppState>();
+                let mut guard = state
+                    .exit_guard
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                guard.cancel();
+                return false;
+            }
+            let handle = app.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(EXIT_CONFIRM_ACK_TIMEOUT);
+                let allow = {
+                    let state = handle.state::<AppState>();
+                    let mut guard = state
+                        .exit_guard
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    guard.allow_after_ack_timeout(seq)
+                };
+                if allow {
+                    log::warn!(
+                        "[ComfyAPP] exit confirmation was not acknowledged within {}ms; exiting anyway",
+                        EXIT_CONFIRM_ACK_TIMEOUT.as_millis()
+                    );
+                    handle.exit(0);
+                }
+            });
+            true
+        }
+    }
+}
+
 /// 系统托盘：应用以「不抢前台」方式显示时，用户从任务栏点开过就不需要它，
 /// 但「启动完成后窗口在任务栏、用户又切走了」这类场景需要一个稳定的唤起入口，
 /// 因此常驻一个最小托盘——左键单击把主窗口带回前台，右键给出显示/退出。
@@ -2595,6 +2829,9 @@ fn build_tray(app: &tauri::AppHandle) -> Result<(), String> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "open-main" => show_main_window_without_focus(app, true),
+            // 托盘「退出」与关窗同一条判据（ISSUE #7172）：有在跑任务时先弹确认
+            // （拦截成功 = 不退出，等用户决定），不直接 exit(0)。
+            "quit" if intercept_exit_for_running_tasks(app, "tray-quit") => {}
             "quit" => app.exit(0),
             _ => {}
         })
@@ -2988,6 +3225,10 @@ pub fn run() {
             activate_main_window,
             should_activate_on_launch,
             window_show_diagnostics,
+            report_active_tasks,
+            ack_exit_confirm,
+            confirm_exit,
+            cancel_exit,
             open_devtools,
             devtools_available
         ])
@@ -3437,13 +3678,22 @@ fn create_main_window(app: &mut tauri::App) -> tauri::Result<()> {
     let close_watch = _main_win.clone();
     _main_win.on_window_event(move |event| {
         if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-            let root = close_watch.app_handle().state::<AppState>().project_root();
+            let app_handle = close_watch.app_handle().clone();
+            let root = app_handle.state::<AppState>().project_root();
             if close_keep_tray_enabled(&root) {
                 api.prevent_close();
                 let _ = close_watch.hide();
                 log::info!(
                     "[ComfyAPP] main window close requested: kept running in tray (closeKeepTray)"
                 );
+                return;
+            }
+            // 退出前二次确认（ISSUE #7172，判据钉在这里）：有在跑任务（前端上报
+            // 数 > 0）时拦下这次关闭、让前端弹确认框；无任务 / 从未上报不拦，
+            // 维持「关窗即退」。拦下只 prevent_close，不 hide（留托盘是
+            // closeKeepTray 的语义，不是这里的）。
+            if intercept_exit_for_running_tasks(&app_handle, "window-close") {
+                api.prevent_close();
             }
         }
     });
@@ -3817,6 +4067,97 @@ mod close_keep_tray_tests {
             "{ not json"
         )));
         assert!(!close_keep_tray_enabled("Z:/definitely-not-here-4680"));
+    }
+}
+
+/// 退出前确认状态机（ISSUE #7172）：判据本体与 Tauri 运行时解耦，直接断言三态。
+#[cfg(test)]
+mod exit_guard_tests {
+    use super::*;
+
+    fn issued(decision: ExitPromptDecision) -> (u64, u32) {
+        match decision {
+            ExitPromptDecision::Issue { seq, running_tasks } => (seq, running_tasks),
+            ExitPromptDecision::AllowExit => panic!("期望 Issue，实际 AllowExit"),
+            ExitPromptDecision::AlreadyPending => panic!("期望 Issue，实际 AlreadyPending"),
+        }
+    }
+
+    #[test]
+    fn no_running_tasks_allows_exit_without_prompt() {
+        let mut guard = ExitGuardState::default();
+        assert!(matches!(
+            guard.begin_prompt(),
+            ExitPromptDecision::AllowExit
+        ));
+        guard.set_running_tasks(0);
+        assert!(matches!(
+            guard.begin_prompt(),
+            ExitPromptDecision::AllowExit
+        ));
+    }
+
+    #[test]
+    fn running_tasks_issue_once_and_second_exit_request_stays_blocked() {
+        let mut guard = ExitGuardState::default();
+        guard.set_running_tasks(2);
+        assert_eq!(issued(guard.begin_prompt()), (1, 2));
+        assert!(matches!(
+            guard.begin_prompt(),
+            ExitPromptDecision::AlreadyPending
+        ));
+    }
+
+    #[test]
+    fn acknowledged_prompt_is_not_auto_allowed_by_timeout() {
+        let mut guard = ExitGuardState::default();
+        guard.set_running_tasks(1);
+        let (seq, _) = issued(guard.begin_prompt());
+        assert!(!guard.acknowledge(seq.wrapping_add(7)), "过期序号不认");
+        assert!(guard.acknowledge(seq));
+        assert!(!guard.allow_after_ack_timeout(seq));
+        // 回声之后挂起仍在：用户还没决定时再点关闭仍要拦下（不重复弹框）。
+        assert!(matches!(
+            guard.begin_prompt(),
+            ExitPromptDecision::AlreadyPending
+        ));
+    }
+
+    #[test]
+    fn unacknowledged_prompt_allows_exit_on_timeout() {
+        let mut guard = ExitGuardState::default();
+        guard.set_running_tasks(3);
+        let (seq, _) = issued(guard.begin_prompt());
+        assert!(guard.allow_after_ack_timeout(seq));
+        // 超时只放行一次：挂起已清，同一 seq 不会被第二个线程重复消费。
+        assert!(!guard.allow_after_ack_timeout(seq));
+    }
+
+    #[test]
+    fn cancel_clears_pending_and_stale_timeout_is_ignored() {
+        let mut guard = ExitGuardState::default();
+        guard.set_running_tasks(1);
+        let (first, _) = issued(guard.begin_prompt());
+        guard.cancel();
+        assert!(!guard.allow_after_ack_timeout(first));
+        // 取消后再次请求退出：新一轮换新序号，旧超时线程认不出它。
+        let (second, _) = issued(guard.begin_prompt());
+        assert_ne!(first, second);
+        assert!(!guard.allow_after_ack_timeout(first));
+        assert!(guard.acknowledge(second));
+    }
+
+    #[test]
+    fn reporting_zero_tasks_clears_pending_and_stops_blocking() {
+        let mut guard = ExitGuardState::default();
+        guard.set_running_tasks(2);
+        let (seq, _) = issued(guard.begin_prompt());
+        guard.set_running_tasks(0);
+        assert!(!guard.allow_after_ack_timeout(seq));
+        assert!(matches!(
+            guard.begin_prompt(),
+            ExitPromptDecision::AllowExit
+        ));
     }
 }
 
