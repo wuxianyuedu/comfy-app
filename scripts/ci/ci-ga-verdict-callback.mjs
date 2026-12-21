@@ -39,24 +39,20 @@
  *    显式覆盖（手跑复验），环境变量保留给「payload 里没有这个键」的老形态。
  *    文件头第 3 条（payload 形状）与 `ci-mirror-payload.mjs` 的 `dispatchPayload` 同源。
  * 2. **回调与占位共用同一事件名** ⇒ 同一条 commit-status context，后写覆盖前写
- *    （探针 `cnb-edc-1k6subhok` 一族）。不同事件名 = 两条 context，占位的红会
- *    一直拉住聚合，回调的绿救不回来。
+ *    （探针 `cnb-edc-1k6subhok` 一族）。不同事件名 = 两条 context，占位的红会一直拉住聚合，回调的绿救不回来。
  * 3. **同 context 是「最后跑完者赢」**：转正后只有 callback 一个写者，共用
  *    `cancel-in-progress: true` 的锁只管「同 PR 连派发几次时后一条掐掉前一条」。
- *    骨架期那半个 `GA_ROLE=placeholder` 写者已退役，fail-closed 改由 CNB 侧
- *    `GA 回调结论回读` 自己承担（超时 / status 缺席即判红）。
+ *    骨架期那半个 `GA_ROLE=placeholder` 写者已退役，fail-closed 改由 CNB 侧 `GA 回调结论回读` 自己承担（超时 / status 缺席即判红）。
  *
  * ## 退出码只表「送达」，不表「判了什么」
  *
  * 这一跳是**信使**：把 GA 的 conclusion 折成 `GA_VERDICT` 送进 CNB 回调 build，
  * 由那条 build 读 `GA_VERDICT` 独立折红/折绿并挂进 commit-statuses（承重在那边）。
  * 所以本脚本的退出码只回答「结论送没送到」，不回答「GA 判绿还是判红」：
- * 前提齐全 + 成功拿回 `sn` ⇒ `0`（送达成功），与 `verdict` 是 success 还是
- * failure 无关；`--dry-run` 同口径。两格仍按 fail-closed 退 `2`（没判过 ≠ 判过）：
+ * 前提齐全 + 成功拿回 `sn` ⇒ `0`（送达成功），与 `verdict` 是 success 还是 failure 无关；`--dry-run` 同口径。两格仍按 fail-closed 退 `2`（没判过 ≠ 判过）：
  * 前提不全（sha / 结论 / 令牌 / 仓库缺席）、或起跑没拿回 `sn`（没发出去）——
  * 绝不把「没发出去」读成绿，也不把「GA 判红」读成「送达失败」。
- * 结论→`GA_VERDICT` 的折叠是三态（ISSUE #6546）：绿词（success / neutral / skipped）
- * ⇒ `success`；`cancelled`（被后来的一跑取代）⇒ `unknown`（未判定，判定端退 2）；
+ * 结论→`GA_VERDICT` 的折叠是三态（ISSUE 6546）：绿词（success / neutral / skipped）⇒ `success`；`cancelled`（被后来的一跑取代）⇒ `unknown`（未判定，判定端退 2）；
  * 其余（`startup_failure` / 空串 / 未认得的词）⇒ `failure`。
  *
  * GA 侧收尾 job 带 `continue-on-error: true`：这一跳是**送结论**，它自己发没
@@ -91,9 +87,7 @@ export const SHA_ENV_KEY = "GA_CALLBACK_SHA";
 /**
  * PR 标题进 `env` 的那枚键名（`pr-gate.yml` 送、本脚本读，只作请求体 `title` 的来源）。
  *
- * 为什么不直接读 `GITHUB_EVENT_PATH`：`pull_request.title` 只在 `pull_request` 事件上
- * 存在，而按需档（`workflow_dispatch`，#3667）没有它 —— 两条触发形态共用一个取值口，
- * 才不会有「按需档的回调又变回无标题」这种只修一半的形态。
+ * 为什么不直接读 `GITHUB_EVENT_PATH`：`pull_request.title` 只在 `pull_request` 事件上存在，而按需档（`workflow_dispatch`，3667）没有它 —— 两条触发形态共用一个取值口，才不会有「按需档的回调又变回无标题」这种只修一半的形态。
  */
 export const TITLE_ENV_KEY = "GA_PR_TITLE";
 
@@ -292,32 +286,22 @@ export function payloadField(payload, key) {
 /**
  * 收集这次回调的前提，缺哪件念哪件（fail-closed 的「读数」半边）。
  *
- * `readPayload` 是注入面（同本文件其余 `fetchImpl` 的做法）：只吃 payload 文件路径、
- * 回解析结果；默认真读 `GITHUB_EVENT_PATH`。
+ * `readPayload` 是注入面（同本文件其余 `fetchImpl` 的做法）：只吃 payload 文件路径、回解析结果；默认真读 `GITHUB_EVENT_PATH`。
  *
  * @param {{argv: string[], env: Record<string, string | undefined>, readPayload?: (eventPath: string) => unknown}} io
  * @returns {{ok: true, sha: string, pr: string, repo: string, conclusion: string, verdict: string, token: string, endpoint: string, dryRun: boolean, title: string} | {ok: false, reasons: string[]}}
  */
 export function resolveCallbackContext({ argv, env, readPayload = readEventPayload }) {
   const reasons = [];
-  /* 取值顺序：显式旗标（手跑复验）→ 派发 payload（自动档的唯一可信来源，
-   * 理由见文件头「承重的前提」第 1 条）→ 环境变量（老形态 / 按需档兜底）。 */
+  /* 取值顺序：显式旗标（手跑复验）→ 派发 payload（自动档的唯一可信来源，理由见文件头「承重的前提」第 1 条）→ 环境变量（老形态 / 按需档兜底）。 */
   const payload = readPayload(trimEnv(env.GITHUB_EVENT_PATH));
-  /* 按需档不送结论（ISSUE 7220，fail-closed）：workflow_dispatch 跑判的是点名提交
-   * 自身的树（分支头），不是自动档承重的合并预览树。它的绿若经 env 兜底绑到源分支头
-   * sha 的 commit-status，CNB 回读格的归属判据（`belongsToOtherRun` 第二层比本跑分支头）
-   * 认不下它是别人 ⇒ 假绿直接翻承重红。所以这一档在前提收口前就定案 —— 这不是
-   * 「前提坏了」，是设计语义；显式 `--sha`（手跑复验，旗标第一优先）不受影响。 */
-  const onDemand = String(env.GA_ON_DEMAND ?? "").trim() === "1";
-  if (onDemand && !readOption(argv, "--sha")) {
-    return {
-      ok: false,
-      reasons: [
-        "按需档不送结论（设计语义）：本跑判的是点名提交自身的树（非合并预览），" +
-          "verdict 不写 commit-status、不拦合 —— 按需档的本分是搬日志；" +
-          "要复验承重结论请走自动档（推空提交重跑镜像链），或手跑 `--sha <预合并 sha>` 显式复验。",
-      ],
-    };
+  /* 按需档不送结论（ISSUE 7220，fail-closed）：workflow_dispatch 判的是点名提交自身的树
+   * （非合并预览），绿若经 env 兜底绑进承重 status 会假绿翻承重红（PR 7205 现场）；
+   * 显式 `--sha`（手跑复验，旗标第一优先）不受影响。 */
+  if (String(env.GA_ON_DEMAND ?? "").trim() === "1" && !readOption(argv, "--sha")) {
+    const reason =
+      "按需档不送结论（设计语义）：本跑判的是点名提交自身的树（非合并预览），verdict 不写 commit-status、不拦合 —— 按需档的本分是搬日志；要复验承重结论请走自动档（推空提交重跑镜像链），或手跑 `--sha <预合并 sha>` 显式复验。";
+    return { ok: false, reasons: [reason] };
   }
   const sha = (
     readOption(argv, "--sha") ||
@@ -334,8 +318,7 @@ export function resolveCallbackContext({ argv, env, readPayload = readEventPaylo
     ""
   ).trim();
   const repo = (readOption(argv, "--repo") || env.CNB_REPO_SLUG || env.GA_REPO_SLUG || "").trim();
-  /* 标题是**可选**项：拼不出来就不送（不参与前提判定，也不进 reasons ——
-   * 缺标题只让这一列回落平台缺省，不该让一条本可送达的结论送不出去）。
+  /* 标题是**可选**项：拼不出来就不送（不参与前提判定，也不进 reasons —— 缺标题只让这一列回落平台缺省，不该让一条本可送达的结论送不出去）。
    * sha 写进标题是给回读侧留的身份出处（ISSUE #6550），不是给人看的装饰。 */
   const title = buildTitle(
     readOption(argv, "--title") || env[TITLE_ENV_KEY] || "",
