@@ -230,9 +230,9 @@ export const ModelTestView = ({
   /* 输入方式（ISSUE #4769）：统一输入表单 ⇄ JSON 粘贴，两栏内容双向同步
    * （ISSUE #4922）：切到 JSON 把当前生效值（含默认档 / 工作流默认 / 重试
    * 预填）序列化成 { mode, inputs } 预填进文本框；切回统一输入把 JSON 里
-   * 认得的键解析落回表单（解析失败留在 JSON 栏，错误落反馈位）。jsonText
+   * 认得的键解析落回表单（解析失败留在 JSON 栏，错误落反馈位）。输入方式
+   * 本身由 controller 持有（另含仅本地工作流候选可用的「原生 IO」）；jsonText
    * 是纯展示态，留在视图层；解析与应用在 controller（applyJsonValues）。 */
-  const [jsonMode, setJsonMode] = useState(false);
   const [jsonText, setJsonText] = useState("");
   /* 运行记录范围（#5716）：默认只看当前模型；切到「全部模型」跨模型对比。 */
   const [runScope, setRunScope] = useState<"all" | "current">("current");
@@ -388,36 +388,34 @@ export const ModelTestView = ({
                   <ModelTestInputCard
                     c={c}
                     cancelled={cancelled}
-                    jsonMode={jsonMode}
+                    inputMode={c.inputMode}
                     jsonText={jsonText}
-                    onLocateModel={() => {
-                      document
-                        .getElementById("model-test-left-column")
-                        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-                    }}
-                    setJsonMode={setJsonMode}
+                    setInputMode={c.setInputMode}
                     setJsonText={setJsonText}
                     sizeFromReference={sizeFromReference}
                   />
 
                   {/* 多模型并排对比（#5716）：复用同一组表单值并行触发各格生成，
-                      结果 / 耗时 / 状态 / 错误各格独立，单格可取消。 */}
-                  <ModelTestComparePanel
-                    candidates={c.candidates.map((candidate) => {
-                      const value = candidateValue(candidate);
-                      return { label: c.candidateLabels[value] ?? candidate.name, value };
-                    })}
-                    kind={c.kind}
-                    mode={c.mode}
-                    onCancel={c.cancelGenerate}
-                    onRun={(sessionKeys) => {
-                      for (const sessionKey of sessionKeys) {
-                        void c.generate(sessionKey, c.values, c.referenceImages);
-                      }
-                    }}
-                    runs={c.runs}
-                    sessions={c.sessions}
-                  />
+                      结果 / 耗时 / 状态 / 错误各格独立，单格可取消。原生 IO 表单
+                      按工作流各自暴露面填写，没有跨候选共用的一组值，故该模式不提供。 */}
+                  {c.inputMode !== "native" && (
+                    <ModelTestComparePanel
+                      candidates={c.candidates.map((candidate) => {
+                        const value = candidateValue(candidate);
+                        return { label: c.candidateLabels[value] ?? candidate.name, value };
+                      })}
+                      kind={c.kind}
+                      mode={c.mode}
+                      onCancel={c.cancelGenerate}
+                      onRun={(sessionKeys) => {
+                        for (const sessionKey of sessionKeys) {
+                          void c.generate(sessionKey, c.values, c.referenceImages);
+                        }
+                      }}
+                      runs={c.runs}
+                      sessions={c.sessions}
+                    />
+                  )}
 
                   {/* 执行日志放中栏：紧贴生成动作（进度 → 日志），列宽也容得下
                   等宽字体行，不再挤在窄右栏里 */}

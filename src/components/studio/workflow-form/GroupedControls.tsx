@@ -18,6 +18,7 @@ const GroupedControls = ({
   disabled,
   onRequiredChange,
   mode,
+  rowBadge,
   visibilityMode,
   onVisibilityChange,
   collapseGrouped,
@@ -34,6 +35,8 @@ const GroupedControls = ({
   /** 编辑态：组合行替代了独立参数行，把必填/可选切换透传进组合卡。 */
   onRequiredChange?: (ioKey: string, required: boolean) => void;
   onVisibilityChange?: (ioKey: string, visible: boolean) => void;
+  /** 参数名旁的只读徽标（必填 / 可选等）；省略不渲染。 */
+  rowBadge?: (entry: EnrichedWidget) => React.ReactNode;
 
   values: Record<string, unknown>;
   video: VideoGroup | null;
@@ -80,6 +83,7 @@ const GroupedControls = ({
             narrow={narrow}
             onRequiredChange={onRequiredChange}
             onVisibilityChange={onVisibilityChange}
+            rowBadge={rowBadge}
             set={set}
             setMany={setMany}
             values={values}
@@ -92,6 +96,7 @@ const GroupedControls = ({
             disabled={disabled}
             group={video}
             narrow={narrow}
+            rowBadge={rowBadge}
             set={set}
             values={values}
             workflowId={workflowId}

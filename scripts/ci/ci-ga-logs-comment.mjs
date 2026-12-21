@@ -57,12 +57,17 @@ export function relayIdentityReadout(c) {
 }
 
 /** 身份读数那一行（marker），评论与镜像共用同一形状。
- * @param {{pr:string, runId:string, sha:string, jobs:number, bytes:number, scope?:string}} c
+ * `headSha` 是**源分支头**（自动档 `client_payload.head_sha`，可缺席）：marker 的
+ * `sha=` 恒绑预合并 sha（verdict 同源），而本地 `--gh-logs` 的认领口径是源分支头 ——
+ * 两个 sha 都写上，本地按任一命中即可认领（缺席时整个字段不写，旧 marker 逐字不变）。
+ * @param {{pr:string, runId:string, sha:string, headSha?:string, jobs:number, bytes:number, scope?:string}} c
  * @returns {string} 一行 HTML 注释 marker
  */
 export function relayMarkerLine(c) {
   const scope = c.scope ?? RELAY_SCOPE.FAILED;
-  return `<!-- ${RELAY_MARKER} run=${c.runId} sha=${relayIdentitySha(c.sha)} pr=${c.pr} jobs=${String(c.jobs)} bytes=${String(c.bytes)} scope=${scope} -->`;
+  const headSha = relayIdentitySha(c.headSha);
+  const headToken = headSha === "" ? "" : ` head_sha=${headSha}`;
+  return `<!-- ${RELAY_MARKER} run=${c.runId} sha=${relayIdentitySha(c.sha)}${headToken} pr=${c.pr} jobs=${String(c.jobs)} bytes=${String(c.bytes)} scope=${scope} -->`;
 }
 
 /**
@@ -99,7 +104,7 @@ export function renderVerdictReadout(jobResults, names) {
 /**
  * PR 描述里那块「最新镜像」：marker 起 / 闭合标记止，中间是同源附件链与人读说明。
  *
- * @param {{pr:string, runId:string, sha:string, fileName:string, assetPath:string, jobs:number, bytes:number, scope?:string}} c
+ * @param {{pr:string, runId:string, sha:string, headSha?:string, fileName:string, assetPath:string, jobs:number, bytes:number, scope?:string}} c
  * @returns {string} 一块可整体替换的描述片段
  */
 export function renderRelayDescriptionBlock(c) {
@@ -155,7 +160,7 @@ export function mergeRelayDescription(previous, block) {
  *
  * 「送达 / 判决」那一段是只读解释，**不进 marker、不参与 parseRelayComment**。
  *
- * @param {{pr:string, runId:string, sha:string, fileName:string, assetPath:string, jobs:number, bytes:number, verdictReadout?:string, scope?:string}} c
+ * @param {{pr:string, runId:string, sha:string, headSha?:string, fileName:string, assetPath:string, jobs:number, bytes:number, verdictReadout?:string, scope?:string}} c
  * @returns {string} 评论正文（纯函数）
  */
 export function relayCommentBody(c) {
@@ -179,8 +184,11 @@ export function relayCommentBody(c) {
 /**
  * 从评论正文里认 marker，并取出 run / sha / 附件路径。
  *
+ * `headSha` 是 marker 上的第二身份（源分支头，缺席为空串）：老 marker 没有
+ * `head_sha=` 字段 ⇒ 空串，逐字兼容。key 正则带下划线（`head_sha` 不是 `[a-z]+`）。
+ *
  * @param {string | undefined} body 评论正文
- * @returns {{run:string, sha:string, pr:string, jobs:number, bytes:number, assetPath:string, scope:string} | null}
+ * @returns {{run:string, sha:string, headSha:string, pr:string, jobs:number, bytes:number, assetPath:string, scope:string} | null}
  */
 export function parseRelayComment(body) {
   const text = String(body ?? "");
@@ -189,7 +197,7 @@ export function parseRelayComment(body) {
   }
   /** @type {Record<string, string | undefined>} */
   const kv = {};
-  for (const m of text.matchAll(/(?<key>[a-z]+)=(?<val>[^\s>]+)/gu)) {
+  for (const m of text.matchAll(/(?<key>[a-z_]+)=(?<val>[^\s>]+)/gu)) {
     const key = m.groups?.key ?? "";
     if (key !== "") {
       kv[key] = m.groups?.val ?? "";
@@ -206,6 +214,7 @@ export function parseRelayComment(body) {
   return {
     assetPath: hit.groups?.tail ?? "",
     bytes: Number(kv.bytes ?? 0),
+    headSha: kv.head_sha ?? "",
     jobs: Number(kv.jobs ?? 0),
     pr: kv.pr ?? "",
     run: kv.run ?? "",

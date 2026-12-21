@@ -157,6 +157,10 @@
       "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "agent-film-lib.mjs": {
+      "what": "对外 CLI 的纯逻辑层：参数解析 / tRPC 调用构造 / 回包解析 / 展示与退码，被 agent-film.mjs 静态 import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
     "agent-film.mjs": {
       "what": "平台交互零件（会话报告 / 远端读取），由 ship 与 CI 入口装配",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -1873,6 +1877,10 @@
       "what": "文档事实表拆件分片（doc-facts.cjs 静态 require 的纯数据）",
       "why": "拆件分片模块：由原入口静态 require，纯数据表，本身没有独立入口或判决，所以不占判据表那一格。"
     },
+    "doc-facts-layout.cjs": {
+      "what": "产物布局事实的提取件（doc-facts.cjs 静态 require）：读 output-layout.ts / output-paths.ts 得到布局首段与固定子层",
+      "why": "拆件分片模块：由 doc-facts.cjs 静态 require，本身不判成败（判据在 check-doc-layout-and-links.cjs），拆出来只为 doc-facts.cjs 的 max-lines 400 行硬闸。"
+    },
     "thresholds-files-parts-2.mjs": {
       "what": "门禁脚本的拆件分片（原入口静态 import 的内部实现）",
       "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
@@ -1975,6 +1983,10 @@
     },
     "ui-primitives-gate-parts.cjs": {
       "what": "门禁拆件分片（原入口静态 require 的内部实现）",
+      "why": "拆件分片模块：由原入口静态 require，本身没有独立入口或判决（退出码只在原入口），所以不占判据表那一格。"
+    },
+    "doc-clause-executors.cjs": {
+      "what": "「规范条款要么点名在盘执行者、要么标仅评审并进清单」判据的拆件分片（check-doc-references.cjs 静态 require）",
       "why": "拆件分片模块：由原入口静态 require，本身没有独立入口或判决（退出码只在原入口），所以不占判据表那一格。"
     },
     "doc-references-gate-parts.cjs": {

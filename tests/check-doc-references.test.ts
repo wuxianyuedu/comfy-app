@@ -1097,6 +1097,62 @@ describe("门禁的步数也不许写进文档（ISSUE #1407，签字口径 (a)�
 });
 
 /**
+ * 条款执行者判据（规范 19 章 §19.2 第 5 条）：「**判据一句话**：」「**拆分阈值**：」起头的条款，
+ * 要么点名在盘执行者脚本，要么标「仅评审」并进 `scripts/gates/.review-only-clauses.json`。
+ * 纯函数两侧的真/假样本住在 `tests/check-doc-clause-executors.test.ts`；这里只钉「它真的接进了
+ * `doc:check` 这一跳」—— 不然纯函数全绿、判据却没被调用。
+ */
+describe("条款要么点名执行者、要么标仅评审（规范 19 章 §19.2 第 5 条）", () => {
+  const probe = "docs/guides/DEV-QUERIES.md";
+
+  function withClauseProbe(appended: string): { code: number; output: string } {
+    const abs = join(REPO_ROOT, probe);
+    const original = readFileSync(abs, "utf8");
+    writeText(abs, `${original}\n${appended}\n`);
+    try {
+      return runCheck();
+    } finally {
+      restoreText(abs, original);
+    }
+  }
+
+  it("已接入 main 流程（定义了却没人调用 = 假判据）", () => {
+    expect(checkSource()).toContain("checkClauseExecutors(problems)");
+    expect(isCalledInMain(checkSource(), "checkClauseExecutors(problems)")).toBe(true);
+  });
+
+  it("一段既没点名执行者、也没标「仅评审」的条款 → 红，并给出两条出路", () => {
+    const { code, output } = withClauseProbe("**判据一句话**：某条数字规则，超过 10 就要拆。");
+    expect(code).not.toBe(0);
+    expect(output).toContain(probe);
+    expect(output).toContain("没有第三种状态");
+    expect(output).toContain("仅评审");
+  });
+
+  it("标了「仅评审」却没进清单 → 红（清单是唯一出处）", () => {
+    const { code, output } = withClauseProbe(
+      "**拆分阈值**：超过 200 行 → 拆。\n**仅评审**：今天没有判据。",
+    );
+    expect(code).not.toBe(0);
+    expect(output).toContain("没进");
+  });
+
+  it("点名一个在盘的执行者脚本 → 放行", () => {
+    const { code, output } = withClauseProbe(
+      "**判据一句话**：某条数字规则。\n执行者 = `scripts/gates/check-format.cjs`。",
+    );
+    expect(output, `放行失败，doc:check 的现场：${output}`).toContain("[doc:check] ✓");
+    expect(code).toBe(0);
+  });
+
+  it("当前仓库基线为绿（每段条款都有执行者或已登记仅评审）", () => {
+    const { code, output } = runCheck();
+    expect(output).toContain("[doc:check] ✓");
+    expect(code).toBe(0);
+  });
+});
+
+/**
  * `pnpm doc:render` 的**自动修档**（`--check --autofix`，ISSUE #1981）：平台侧「生成态文档与源同步」跑的就是它 ——
  * 先判，红了就地重渲染再判。缺一件就变假绿：① 绿时一次都不许写；② 红了真能修好且结论来自**第二次 `--check`**
  * （不是「写入模式退 0 就算通过」）；③ 修不好必须红（产物多余时重渲染不删它）。现场是临时目录夹具仓库（#2415），不写真仓库入库文件。
@@ -1318,5 +1374,157 @@ describe("doc:render 的 scoped 档（--only，ISSUE #2527）", () => {
     expect(output).toContain("不在 SCOPED_DOCS 的名字");
     expect(readFileSync(genAbs("DEV-QUERIES.md"), "utf8")).toBe(mineBefore);
     expect(readFileSync(genAbs("TESTING.md"), "utf8")).toBe(othersBefore);
+  });
+});
+
+/* ── 产物目录布局：字面量对登记值（`docs/reference-facts.md` §1.9 / §3.10）────────
+ * 这一类漂移的现场：`generated/projects/<projectId>/<taskId>` 这种旧写法在
+ * `docs/product/**` 留了很久，而 reader 是照着文档去找文件的。判据的形状是
+ * **字面量对一份登记值**（布局首段 + 固定子层，权威源是代码），不是启发式。 */
+describe("产物路径布局的字面量核对（artifact.layout）", () => {
+  /** 往一份 SCOPED_DOCS 文档末尾追加一行探针，跑判据、还原。 */
+  function withDocProbe(doc: string, appended: string): { code: number; output: string } {
+    const target = join(REPO_ROOT, doc);
+    const original = readFileSync(target, "utf8");
+    writeText(target, `${original}\n${appended}\n`);
+    try {
+      return runCheck();
+    } finally {
+      restoreText(target, original);
+    }
+  }
+
+  it("已接入 main 流程（定义了却没人调用 = 没有执行者）", () => {
+    const script = checkSource();
+    expect(script).toContain("checkArtifactLayoutFacts(problems)");
+    expect(isCalledInMain(script, "checkArtifactLayoutFacts(problems)")).toBe(true);
+  });
+
+  it("FACTS 里登记了 artifact.layout，且 extract 读得出布局首段与固定子层", async () => {
+    const facts = await loadFacts();
+    const fact = facts.find((f) => f.key === "artifact.layout");
+    expect(fact?.kind).toBe("layout");
+    /* 外来值先落 `unknown`、过守卫再使用（不用类型断言 ——
+     * `typescript/no-unsafe-type-assertion` 会拦「比原类型更窄」的断言）。 */
+    const raw: unknown = fact?.extract();
+    expect(isRecord(raw)).toBe(true);
+    const layout = isRecord(raw) ? raw : {};
+    expect(layout.root).toBe("generated");
+    // 子层从他处现扫：至少含资产 / 角色 / 成片 / 素材（判据落空 = 恒绿）
+    const sublayers = Array.isArray(layout.sublayers) ? layout.sublayers : [];
+    for (const name of ["assets", "character-library", "films", "materials"]) {
+      expect(sublayers, `固定子层里缺 ${name}`).toContain(name);
+    }
+    const legacy = Array.isArray(layout.legacySubdirs) ? layout.legacySubdirs : [];
+    expect(legacy).toContain("projects");
+  });
+
+  it("旧布局写进文档 → doc:check 红，点名旧布局与当前布局", () => {
+    const { code, output } = withDocProbe(
+      "docs/product/overview.md",
+      "临时探针：产物落在 `generated/projects/<projectId>/<taskId>`。",
+    );
+    expect(code, "旧布局必须让 doc:check 红").not.toBe(0);
+    expect(output).toContain("docs/product/overview.md:L");
+    expect(output).toContain("旧布局");
+    expect(output).toContain("task.projectId");
+  });
+
+  it("首段不是登记值的产物路径同样红（不是只认 projects 这一个旧值）", () => {
+    const { code, output } = withDocProbe(
+      "docs/product/overview.md",
+      "临时探针：产物落在 `generated/nosuchlayer/<id>/`。",
+    );
+    expect(code).not.toBe(0);
+    expect(output).toContain("nosuchlayer");
+    expect(output).toContain("不是布局登记值");
+  });
+
+  it("合法形态零误报：布局首段占位、固定子层、通配 / 省略 / 路由段都不判", () => {
+    const { code, output } = withDocProbe(
+      "docs/product/overview.md",
+      [
+        "临时探针：",
+        "`generated/<媒体类型>/<模型名>/<模式码>/<taskId>/`、",
+        "`generated/assets/<assetId>/`、`generated/films/<id>.mp4`、",
+        "`generated/**`、`generated/*.json`、`generated/...`、`generated/[...path]`。",
+      ].join(""),
+    );
+    expect(code, output).toBe(0);
+    expect(output).toContain("[doc:check] ✓");
+  });
+
+  it("当前仓库基线为绿，且绿不是靠「面内没有这类字面量」换来的", () => {
+    const { code, output } = runCheck();
+    expect(code, output).toBe(0);
+    // 反向保护：扫描面上确实有 `generated/…` 字面量（有东西可判），否则这条绿是空转
+    const hits = docText("docs/product/feature-specs.md").match(/generated\/[^\s`]+/g) ?? [];
+    expect(hits.length).toBeGreaterThan(3);
+  });
+});
+
+/* ── 相对 markdown 链接的存在性（`docs/reference-facts.md` §3.9）─────────────────
+ * 现场：`docs/product/*.md` 里 3 处写 `guides/codefilm-usage.md` —— 从
+ * `docs/product/` 出发解析成 `docs/product/guides/…`，是死链；正确写法 `../guides/…`。
+ * 此前只有 AGENTS.md 有路径存在性判据，SCOPED_DOCS 一份都没有。 */
+describe("相对 markdown 链接的存在性（checkRelativeDocLinks）", () => {
+  function withDocProbe(doc: string, appended: string): { code: number; output: string } {
+    const target = join(REPO_ROOT, doc);
+    const original = readFileSync(target, "utf8");
+    writeText(target, `${original}\n${appended}\n`);
+    try {
+      return runCheck();
+    } finally {
+      restoreText(target, original);
+    }
+  }
+
+  it("已接入 main 流程（定义了却没人调用 = 没有执行者）", () => {
+    const script = checkSource();
+    expect(script).toContain("checkRelativeDocLinks(problems)");
+    expect(isCalledInMain(script, "checkRelativeDocLinks(problems)")).toBe(true);
+  });
+
+  it("从 docs/product/ 出发写 guides/… 的断链 → 红，并点出应写 ../", () => {
+    const { code, output } = withDocProbe(
+      "docs/product/feature-catalog.md",
+      "临时探针：[使用与排期](guides/codefilm-usage.md)。",
+    );
+    expect(code, "断链必须让 doc:check 红").not.toBe(0);
+    expect(output).toContain("docs/product/feature-catalog.md:L");
+    expect(output).toContain("guides/codefilm-usage.md");
+    expect(output).toContain("../");
+  });
+
+  it("同一链接写成 ../guides/…（解析得到的那一形）→ 放行", () => {
+    const { code, output } = withDocProbe(
+      "docs/product/feature-catalog.md",
+      "临时探针：[使用与排期](../guides/codefilm-usage.md)。",
+    );
+    expect(code, output).toBe(0);
+    expect(output).toContain("[doc:check] ✓");
+  });
+
+  it("不是链接的形态都不判：外部 URL / 锚点 / 行内代码 / 代码围栏 / 占位符", () => {
+    const { code, output } = withDocProbe(
+      "docs/product/feature-catalog.md",
+      [
+        "临时探针：[外链](https://example.com/x) [锚点](#section) ",
+        "`[代码](guides/__nope__.md)`\n",
+        "```md\n[围栏里](guides/__nope__.md)\n```\n",
+        "[占位](<path>) [占位2]({{x}})",
+      ].join("\n"),
+    );
+    expect(code, output).toBe(0);
+    expect(output).toContain("[doc:check] ✓");
+  });
+
+  it("当前仓库基线为绿，且面内确有相对链接（绿不是空转）", () => {
+    const { code, output } = runCheck();
+    expect(code, output).toBe(0);
+    const rel = [
+      ...docText("docs/product/feature-specs.md").matchAll(/\]\((?<t>\.\.\/[^)\s]+)\)/g),
+    ];
+    expect(rel.length).toBeGreaterThan(3);
   });
 });

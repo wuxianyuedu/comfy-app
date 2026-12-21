@@ -45,9 +45,18 @@ function ratchetTarget(base, recommended, step) {
   return Math.max(recommended, base - step);
 }
 
-/** 合并基线：优先 `merge-base HEAD origin/master`，退回 `origin/master`，再退回 `HEAD`。都取不到 → null。
+/** 合并基线：合并进行中（`MERGE_HEAD` 存在）优先 `MERGE_HEAD`（被并入的一侧，如 origin/master），
+ *  否则优先 `merge-base HEAD origin/master`，退回 `origin/master`，再退回 `HEAD`。都取不到 → null。
  *  @param {string} [root] @returns {string|null} */
 function resolveBaseRef(root = process.cwd()) {
+  const mergeHead = spawnSync("git", ["rev-parse", "--verify", "MERGE_HEAD"], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 15_000,
+  });
+  if (mergeHead.status === 0 && mergeHead.stdout.trim() !== "") {
+    return mergeHead.stdout.trim();
+  }
   const mb = spawnSync("git", ["merge-base", "HEAD", "origin/master"], {
     cwd: root,
     encoding: "utf8",

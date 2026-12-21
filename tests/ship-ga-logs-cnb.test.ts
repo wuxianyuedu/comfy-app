@@ -295,6 +295,7 @@ describe("⑤ 按 sha 挑 relay（ISSUE #5890）", () => {
     const base = {
       assetPath: "",
       bytes: 9,
+      headSha: "",
       jobs: 1,
       pr: "5868",
       run: "1",
@@ -310,6 +311,37 @@ describe("⑤ 按 sha 挑 relay（ISSUE #5890）", () => {
     const miss = pickRelayForSha(hits, "d".repeat(40));
     expect(miss.match).toBeNull();
     expect(miss.shas).toEqual([NEW_SHA, OLD_SHA]);
+  });
+
+  it("pickRelayForSha：head_sha=（源分支头）任一命中即认领；老 marker 无该字段照旧", () => {
+    const base = {
+      assetPath: "",
+      bytes: 9,
+      headSha: "",
+      jobs: 1,
+      pr: "7215",
+      run: "1",
+      scope: "failed",
+      sha: "",
+    };
+    const MERGE_SHA = "c".repeat(40);
+    const HEAD_SHA = "e".repeat(40);
+    const hits = [
+      /* 老 marker（旧）：没有 head_sha 字段 ⇒ 解析出空串，只按 sha 认。 */
+      { ...base, assetPath: "legacy", sha: MERGE_SHA },
+      /* 自动档（新）：marker `sha=` 绑预合并 sha，`head_sha=` 补源分支头。 */
+      { ...base, assetPath: "auto", sha: MERGE_SHA, headSha: HEAD_SHA },
+    ];
+    expect(pickRelayForSha(hits, HEAD_SHA).match?.assetPath).toBe("auto");
+    expect(pickRelayForSha(hits, MERGE_SHA).match?.assetPath).toBe("auto");
+    /* 老形态（headSha 空串）不因空字段误命中别的 sha。 */
+    expect(
+      pickRelayForSha([{ ...base, assetPath: "only-sha", sha: MERGE_SHA }], HEAD_SHA).match,
+    ).toBeNull();
+    expect(
+      pickRelayForSha([{ ...base, assetPath: "only-sha", sha: MERGE_SHA }], MERGE_SHA).match
+        ?.assetPath,
+    ).toBe("only-sha");
   });
 
   it("listRelayComments：列表读到但没有 marker ⇒ hits 空、read=true；列表读不到 ⇒ read=false", () => {

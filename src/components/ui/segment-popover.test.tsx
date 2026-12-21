@@ -55,7 +55,44 @@ describe("MultiSegmentPopover 的选中态", () => {
     const selected = option(panel, "16:9").className;
     expect(selected).toContain("data-pressed:");
     expect(selected).not.toContain("data-[state=");
-    /* 高亮的实际观感仍与收口前逐字一致（换的只是属性名，不是样式本身）。 */
     expect(selected).toContain("data-pressed:bg-selection-tone");
+    expect(selected).toContain("data-pressed:border-selection-edge");
+  });
+
+  it("未选中项有可见描边与轻底，不再透明无框", () => {
+    const panel = openPanel();
+
+    const unselected = option(panel, "1:1").className;
+    expect(unselected).toContain("border-border");
+    expect(unselected).toContain("bg-surface-1");
+    expect(unselected).not.toContain("bg-transparent");
+  });
+
+  it("分组标题用 text-xs，子分组标题用 text-2xs（不再是 3xs / 4xs 的微标签档）", () => {
+    render(
+      <MultiSegmentPopover
+        ariaLabel="尺寸"
+        sections={[
+          {
+            label: "像素",
+            value: "1k",
+            options: [
+              { value: "1k", label: "1k", subgroup: "分辨率" },
+              { value: "1M", label: "1M", subgroup: "百万像素" },
+            ],
+            onChange: vi.fn(),
+          },
+        ]}
+        triggerContent="1k"
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "尺寸" }));
+
+    const sectionLabel = screen.getByText("像素");
+    expect(sectionLabel.className).toContain("text-xs");
+    expect(sectionLabel.className).not.toContain("text-3xs");
+    const subgroupLabel = screen.getByText("分辨率");
+    expect(subgroupLabel.className).toContain("text-2xs");
+    expect(subgroupLabel.className).not.toContain("text-4xs");
   });
 });

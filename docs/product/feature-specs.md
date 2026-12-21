@@ -9,13 +9,15 @@
 
 ## 1. 工作区与导航（FR-WS）
 
-#### FR-WS-01 工作区容器与 25 视图注册表
+#### FR-WS-01 工作区容器与 28 视图注册表
 
 - 状态：已上线
 - 需求：产品主体是一个全屏工作区容器；所有主界面以「视图」在其中切换，
   视图清单只有一份注册表（侧栏 / 页签 / 顶栏标题 / 命令面板都读它）。
-- 行为与验收：`src/components/studio/NavItems.tsx` 的 `NAV_ITEMS` 是唯一
-  注册表；新增视图不同步登记它 = 该需求被破坏（入口会缺）。屏内页头标题
+- 行为与验收：`src/components/studio/NavItems.tsx` 的 `NAV_ITEMS` + `PROJECTS_ENTRY`
+  是唯一注册表（`WorkspaceView` 共 28 个：全局项 21 + 项目页签 6 + 项目入口 1；
+  侧栏列 19，配置面 20，见 `docs/product/overview.md` §4.1）；
+  新增视图不同步登记它 = 该需求被破坏（入口会缺）。屏内页头标题
   统一取 `pageHeaderTitle(view)`，视图内不再出现第二个名字
   （回归：`tests/page-name-single-source.test.ts`）。侧栏按 `NavItem.group`
   分「创作 / 运行 / 配置」三组（#5907）：组间只加分隔与间距，入口顺序与名称
@@ -155,7 +157,7 @@
   **切走即关**（切走就关、不在页签条上留位置），按项配置；配置落在 JSON 里，
   并可在设置中修改（ISSUE #3623 / #3798）。非侧栏的常驻界面（设置、UI 控件总览）
   同样受这一份配置管 —— 入口在顶栏菜单 / 命令面板，不改变「行为该能配」这件事。
-- 行为与验收：配置面 = `configurableTabViews()`，即首页以外的**全部 17 个全局视图**
+- 行为与验收：配置面 = `configurableTabViews()`，即首页以外的**全部 20 个全局视图**
   （首页是固定页签，不在配置面内）；判据 `isTransientView()` 只认配置面，项目默认
   为每一屏都显式写了档位：`uiKit` 出厂 `shared`（切走即关；#5003 起反转 #3798 的
   `independent` 档，同批 `models` 也转 `shared`、`model-adapters` / `model-test` /
@@ -317,7 +319,7 @@
   项目 id 客户端生成、服务端 upsert 不重发 id。
 - 删除级联（#4737）：删项目 = 删掉它在库与盘上的全部痕迹——production
   （工坊内容面）、工坊会话、成片（含镜头与 `films/<id>.mp4`）、任务（含产物图
-  与日志）及 `generated/projects/<projectId>/` 目录一并清理，不留孤儿行；
+  与日志）及任务产物目录（`generated/<媒体类型>/<模型名>/<模式码>/<taskId>/`）一并清理，不留孤儿行；
   他人 / 不存在的项目一行不动、仍回 ok。删除确认弹窗明示该范围。
 - 落点：`src/lib/project-canvas/canvas-store.ts`、
   `src/components/studio/CreateProjectDialog.tsx`、
@@ -473,6 +475,50 @@
   cancel / reviewShot / reviewCharacter / regenerateShot）；界面只投影不私存。
 - 落点：`src/server/api/routers/run.ts`、
   `src/components/studio/project-home/`
+
+#### FR-WP-09 剧本导入双入口
+
+- 状态：已上线
+- 需求：剧本阶段支持把本机 `.md` / `.txt` 剧本文件导进来：点「导入剧本」选文件，
+  或直接把文件拖到剧本页 —— 两个入口走同一个漏斗，失败一律保留现有剧本。
+- 行为与验收：① 两个入口共用 `useScriptImport` 的 `handleScriptFile`
+  （`src/components/workshop/hooks/use-script-import.ts`）；「导入剧本」按钮打开
+  `scriptPicker`，拖拽区由 `useDropZone` 提供（与工作流库导入同一份）；
+  ② 扩展名守卫：非 `.md` / `.txt` 不覆盖当前剧本并给提示；
+  ③ 空文件（trim 后为空）与读取失败都提示原因并**保留现有剧本**，不静默清空；
+  ④ 拖拽高亮沿投放区既有形状（`outline` + 文档流内提示条），不造绝对定位覆盖层。
+- 落点：`src/components/workshop/hooks/use-script-import.ts`、
+  `src/components/workshop/WorkshopStageBody.tsx`；
+  回归：`src/components/workshop/script-drag-import.test.ts`
+
+#### FR-WP-10 生成模型选择统一
+
+- 状态：已上线
+- 需求：工坊所有用模型的入口统一用同一个级联选择器（先选模式、再选模型），
+  候选与「测试模型」页同一份；本地 ComfyUI 工作流以「本地模型」候选出现。
+- 行为与验收：① 提取 / 定妆照 / 镜头生图 / 视频等入口共用 `ModelCascadeSelect`
+  （`src/components/workshop/ModelCascadeSelect.tsx`），不另立第二套选择器；
+  ② 候选经 `useModelCatalog` 装配，本地工作流取 `wf::<id>`、远端取模型名，
+  文本（`chat`）无模式维度只显示模型下拉；
+  ③ 无候选时给可行动提示（窄栏用 short 版文案）；
+  ④ 选中值随工坊草稿持久化。
+- 落点：`src/components/workshop/ModelCascadeSelect.tsx`、
+  `src/components/workshop/hooks/use-model-catalog.ts`；
+  回归：`src/components/workshop/model-cascade-wiring.test.ts`
+
+#### FR-WP-11 角色卡组成
+
+- 状态：已上线
+- 需求：角色卡由两块组成 —— 「角色描述」与「角色定妆照」，卡内各自成节；
+  角色提取或新建后引导去生成定妆照。
+- 行为与验收：① 角色卡编辑面有「角色描述」与「定妆照」两个小节标题
+  （`CharacterDesigner` 一族拆件后仍各在其位）；② 定妆照区挂
+  `CharacterPortraitStudio`，可生成 / 导入 / 从候选中挑选；
+  ③ 提取或新建角色后给出生成定妆照的引导。
+- 落点：`src/components/workshop/CharacterDesigner.tsx`、
+  `src/components/workshop/CharacterCardEditor.tsx`、
+  `src/components/workshop/CharacterPortraitStudio.tsx`；
+  回归：`src/components/workshop/model-cascade-wiring.test.ts`
 
 #### FR-WP-12 剧本阶段聚焦视图（ISSUE #5395）
 
@@ -1961,8 +2007,9 @@
     （#3778 改口径：契约是「统一对外参数」的权威来源，行序 = 契约口序，
     每行带**必填 / 可选**标识（随契约 `required` 的生效集）；必备且通道承接
     得住的行空着会在本地拦下并逐行点名，不再等上游打回；适配器只负责把它们
-    翻译成接口字段 —— 通道承接得住但适配器没映射的行有明示「本次生成不会
-    带上它」并指向「模型适配」补映射，不静默丢；通道未承接的类型显式标
+    翻译成接口字段 —— 通道承接得住但适配器没映射的行在统一输入顶部用一条汇总
+    提示列出输入名，明示「本次生成不会带上」并指向「模型适配」补映射，不静默丢；
+    通道未承接的类型显式标
     「未承接」并禁用，不静默丢弃）→ 生成走 `/api/workshop-api/generate`
     （与 ShotStudio / VideoStudio 同一条链），生图 / 视频通道**承接 seed**
     （#3778 / #3783：统一输入新增种子口端到端下发，无适配器时按通行字段名
@@ -2001,7 +2048,12 @@
     保留在预览里，默认**不**继续，用户点「仍按已识别参数生成 / 应用」确认后
     才生效（#5710）；解析成功自动切回统一输入，填进去的参数可见）。提示词框
     高度有上限、超长内容在框内滚动，不再把整页撑出滚动条；左栏候选树内容
-    未溢出时可滚动也不应发生（ISSUE #5091）。「按来源」布局与「按用途」同款
+    未溢出时不应出现滚动条。工作流原生 IO 测试：选中本地工作流
+    候选时输入方式另给「原生 IO」—— 直接按该工作流的 `workflowIO` 表单（同一个
+    `DynamicWorkflowForm`，含模式默认值 / 可见性 / 必填 / seed 四态）填写并生成，
+    `workflowInputs` 由原生表单值直接组装、不经模式契约 / 适配器映射；缺必填原生
+    参数时本地拦下并点名；请求预览、执行日志、产物、取消与运行记录复用本地工作流
+    测试链路。非工作流候选不出现该入口。「按来源」布局与「按用途」同款
     分组为磁盘 / 官方 / 云端 / 远端 / 本地，组内保留用途 → 模式 → 模型；
     「按模型」布局为模型 → 模式 → 来源 → 模型叶，各来源带数量角标（ISSUE #5092 / #5670）。
     **生成中的模型在左栏可见**（ISSUE #4838）：运行态按格隔离、多模型可同时
@@ -2056,7 +2108,7 @@
     运行记录与 A/B 对比；支持保存 / 应用 / 删除预设和恢复默认；不支持的系统消息 /
     Temperature / Top P / 最大 Token 能力显式禁用并说明；不传 `systemPrompt` 时行为不变。
   - 中栏输入与右栏结果固定重复当前模型名、来源与模式；长名截断并保留 tooltip；
-    可点击返回左树定位；JSON 模式下身份仍保留；切换模型同步更新。
+    JSON 模式下身份仍保留；切换模型同步更新。
 - 视觉层级与图标（#5942）：唯一实心主操作仍是统一输入卡的「生成」；多模型
   对比的并行入口降为 outline 并写明「会计费」，选择 2–4 个候选留在对比卡内前置。
   卡头图标统一 16px，引导卡正文改用与「三步开始」同义的图标（不再复用卡头
@@ -2363,8 +2415,8 @@
 #### FR-MC-01 工坊 MCP
 
 - 状态：已上线（会话与界面共享同一份 production；stdio / http 双入口有真实进程冒烟判据）
-- 需求：外部 AI 客户端可经 MCP 端到端指挥工坊创作：17 个工具
-  （会话 / 元信息 / 剧本 / 角色 / 分镜 / 生图 / 视频 / 合成 / 绑工作流）。
+- 需求：外部 AI 客户端可经 MCP 端到端指挥工坊创作：24 个工具
+  （会话 / 元信息 / 剧本 / 角色 / 分镜 / 生图 / 视频 / 合成 / 绑工作流 / 分析 / 状态 / codefilm）。
 - 行为与验收：两个 transport（stdio / http，`pnpm mcp:stdio` /
   `pnpm mcp:http`）；**只可达本机回环**；HTTP origin 逐条登记
   （`MCP_HTTP_ALLOWED_ORIGINS`，不做通配）。会话绑定界面项目
@@ -2571,6 +2623,8 @@
   ② 改剧本的基调后重跑分镜，镜头描述随之改变（证明基调进了提示词
   `src/lib/workshop/prompt-builder.ts`）；③ 无「长度失控 / 重复段落」的评审环节 ⇒ 本条未达标。
 
+#### FR-QA-02 角色一致性口径
+
 - 状态：已上线（定妆照锚定既有 + 视觉评审 #2479 + LoRA 绑定 #2622）
 - 需求：同一角色跨镜、跨集可辨 —— 这是「多剧集能不能接上」的关键一条。
 - 行为与验收：① 每个角色有且仅有一张**生效定妆照**（`portraitUrl`），缺锚定给出可见提示；
@@ -2584,7 +2638,7 @@
   `src/components/workshop/CharacterDesigner.tsx` + `hooks/use-character-lora-options.ts`（绑定 UI）、
   `src/lib/workflow/workflow-exposed-params.ts` / `workflow-param-classes.ts`（契约口）、
   `src/lib/workshop/workflow-encapsulation.ts`（值映射）、
-  `src/components/workshop/ShotStudio.tsx` / `hooks/use-workshop-generation.ts`（提交收集）t/review.ts` 等后续多模态能力）。
+  `src/components/workshop/ShotStudio.tsx` / `hooks/use-workshop-generation.ts`（提交收集）
 
 #### FR-QA-03 分镜质量口径
 
@@ -2817,7 +2871,7 @@
 
 - 状态：计划中
 - 需求：六阶段各有对应 MCP 工具，并有一个**复合工具**一次调用跑完指定阶段序列。
-- 行为与验收：① 六阶段工具齐备（现状：17 个工具已覆盖）；
+- 行为与验收：① 六阶段工具齐备（现状：24 个工具已覆盖）；
   ② 新增复合工具：一次调用指定阶段序列，返回**可轮询的 run id**（不是让外部 AI 自己编排）；
   ③ 工具清单与 `SERVER_INSTRUCTIONS` **一致**（#2475 已闭环：原说明谎称「成片合成暂未提供」，
   已补第 7 步 `workshop_compose_final`）。
@@ -2825,7 +2879,7 @@
 
 #### FR-AG-05 机器面可观测与干预
 
-- 状态：灰度
+- 状态：已上线（控制面三入口对齐：界面 / CLI / MCP 同一组动词、同一份 run）
 - 需求：AI 在跑什么、跑到哪、为什么停，人和外部 Agent 都**看得见、插得手**。
 - 行为与验收：① `run` 控制面已提供 `status` / `start` / `pause` / `resume` /
   `approve` / `cancel` / `reviewShot` / `regenerateShot`（`src/server/api/routers/run.ts`）；
@@ -2834,11 +2888,37 @@
   界面可见「AI 正在做什么」；MCP 分阶段工具执行时上报 `liveActivity`（不改 run.status），
   同样在控制条/全局指示器可见；
   ③ MCP 侧提供 `workshop_get_run_status`（按会话绑定项目返回 run+action，含
-  currentStep/source/log），可查运行中/停在哪一步/待审批/当前动作；起停/审批
-  控制面仍走 tRPC `run.*`；
-  ④ 干预只影响被干预的那一镜（不牵连已完成项）。
-- 落点：`src/server/api/routers/run.ts`、`src/server/agent/run-engine.ts`、
-  `src/server/mcp/workshop-mcp.ts`、`src/components/agent-run/*`
+  currentStep/source/log），可查运行中/停在哪一步/待审批/当前动作；控制面同批
+  暴露 `workshop_run_pause / resume / approve / cancel` 四动词（转移裁决与
+  tRPC 同一出处 `runControlDecision`，写回同一份 `production.run` 列；approve /
+  resume 转入 running 后应用内宿主拉起引擎，stdio 宿主返回
+  `engineKick=unavailable`，改走 CLI / 界面推进）；
+  ④ CLI（`pnpm agent:film`）同批具备四个控制动词，与 `--idea` / `--status` 互斥；
+  `--auto-approve` 在审批停点自动批准并继续观察（默认停点即退）；退码按终态可区分：
+  `0`=done、`1`=failed、`2`=用法错误、`3`=超时、`10`=awaiting_approval、
+  `11`=paused、`12`=cancelled；`--json` 输出始终带 `outcome` 字段；非 JSON 模式
+  在停点直接打印「下一步该跑的命令」；
+  ⑤ 干预只影响被干预的那一镜（不牵连已完成项）。
+- 落点：`src/server/api/routers/run.ts`、`src/lib/production/run-control.ts`、
+  `src/server/agent/run-engine.ts`、`src/server/mcp/workshop-mcp.ts`、
+  `src/server/mcp/workshop-run-control-tool.ts`、`scripts/platform/agent-film.mjs`、
+  `src/components/agent-run/*`
+
+#### FR-AG-06 自主成片执行前预估 + 花费上限判定
+
+- 状态：**部分实现**（预估已上线；上限判定 `runWouldExceedCap` 全仓无调用方、run 无累计花费记账）
+- 需求：自主成片开跑之前能回答「这一集预计要跑多少次生成、大概多少钱」，
+  并在花费将超上限时停住等审批 —— 与事后成本归集用**同一把尺**。
+- 行为与验收：① 预估走 `estimateRunCost`（`src/lib/production/cost-ledger.ts`），
+  与事后归集的 `costSummary` 共用 `priceCounts` 同一份单价口径；
+  ② 缺单价落 `null` + `unmeasured` 原因，本机 GPU 档（`localOnly`）不编造远端价；
+  ③ MCP 侧出口 `workshop_estimate_run`（`orchestrator.estimateRun`）只读、不起生成，
+  按镜头数 × (1 + `REVIEW_MAX_RETRY`) 投影生图次数；
+  ④ 花费上限判定 `runWouldExceedCap` 尚无调用方（预估路径未接），
+  run 循环也没有累计花费记账 —— 这一格未达标。
+- 落点：`src/lib/production/cost-ledger.ts`、
+  `src/server/workshop/orchestrator.ts`（`estimateRun`）、
+  `src/server/mcp/workshop-mcp-parts.ts`（`workshop_estimate_run`）
 
 #### FR-AL-01 资产库视图（公共 / 项目 + 目录树分类 + 大小滑块）
 
@@ -2870,7 +2950,7 @@
   再切换，但不破坏上述对外语义。
 - 落点：`src/components/studio/assets/AssetLibrary.tsx`（视图）、
   `src/components/studio/assets/hooks/use-asset-library.ts`（逻辑层）、
-  `src/components/studio/assets/AssetFolderTree.tsx` + `hooks/use-asset-folders.ts`（目录树，见 FR-AL-04）、
+  `src/components/studio/assets/AssetFolderTree.tsx` + `hooks/use-asset-folders.ts`（目录树，见 FR-AL-05）、
   `src/components/studio/NavItems.tsx`（导航转正）、
   `src/components/studio/WorkspaceViewStack.tsx` + `LazyViews.tsx`（渲染分支）
 
@@ -2904,7 +2984,22 @@
   `src/components/studio/assets/AssetDetailModal.tsx`、
   `src/components/studio/assets/asset-categories.ts`（`deriveAssetParamRows`）
 
-#### FR-AL-04 子目录树形管理
+#### FR-AL-04 按参数一键重生成与资产手工上传
+
+- 状态：**部分实现**（资产手工上传已上线，仅公共档；「用此参数生成」的预填入口尚未接）
+- 需求：资产库的两条补录 / 复用入口 —— 把一份资产按它随行保存的参数快照送回测试模型
+  预填再生成；以及把本机图片文件直接上传成一份资产。
+- 行为与验收：① 空态与工具栏的「上传文件」支持点选与拖拽图片，成功后进当前分类 / 目录
+  （`src/components/studio/assets/AssetLibrary.tsx`、`hooks/use-asset-library-parts.ts`）；
+  ② 上传只收图片、上限 20 MB、按来源键幂等（`asset.createFromUpload`，
+  `src/server/api/routers/asset-procedures-create.ts`）；项目档不提供上传，提示从历史页加入；
+  ③ 无参数快照的资产（如手工上传）详情如实显示「缺生成参数」，不编造；
+  ④ 按参数一键重生成（资产 → 测试模型预填）**尚未接**：资产详情只提供「复制参数 JSON」。
+- 落点：`src/components/studio/assets/AssetLibrary.tsx`、
+  `src/components/studio/assets/hooks/use-asset-library-parts.ts`、
+  `src/server/api/routers/asset-procedures-create.ts`（`createFromUpload`）
+
+#### FR-AL-05 子目录树形管理
 
 - 状态：已上线（#4943；#5915 收敛新建入口）
 - 需求：资产库左侧是文件夹式目录树——八个固定分类作根（不可增删改名），
@@ -3249,6 +3344,22 @@
 - 落点：`src/components/studio/assets/asset-categories.ts`、
   `src/components/studio/assets/ResearchResultCard.tsx`。
 
+#### FR-EF-04 通用调研视图的可选扩展位
+
+- 状态：已上线
+- 需求：脸库 / 风格库 / 服饰库 / 装饰库 / 特效库共用一份调研视图；个别页按需要
+  打开分类栏、补充提示词输入与制作流程说明，其余页的既有行为不变。
+- 行为与验收：① `ResearchLibraryView` 的可选配置位 `groups`（分类栏）、
+  `allowPromptNote`（补充提示词）、`processSteps`（制作流程说明）缺省不渲染；
+  ② 分类栏由 `groups` 决定，未配置即不显示（脸库 / 风格库 / 装饰库不显示，
+  服饰库 / 特效库显示）；③ 补充提示词只在 `allowPromptNote` 为真时出现（特效库）；
+  ④ 制作流程说明只在配了 `processSteps` 时渲染（特效库），空态展开成五格卡、
+  有内容时收成一行；
+  ⑤ 既有服饰 / 装饰 / 脸 / 风格库的行为与文案不因这些扩展位改变。
+- 落点：`src/components/studio/research/ResearchLibraryView.tsx`、
+  `src/components/studio/effects/EffectsLibrary.tsx`（三件都开）、
+  `src/components/studio/costumes/CostumeLibrary.tsx`（只开 `groups`）
+
 ## 24. 团队化架构（FR-TM）
 
 > 路线裁决见 [team-architecture-roadmap.md](team-architecture-roadmap.md)。本域全部 `计划中`：
@@ -3313,7 +3424,7 @@
 
 > 「合同即代码」的确定性成片层（工作台「代码成片」入口）：与工坊 FR-WP 的提示词
 > 驱动生成并列，同一份合同经静态 QA → 编译渲染计划 → 逐镜渲染 → 成片合成。
-> 优先级与取舍见 [使用与排期](guides/codefilm-usage.md)；成品验收清单见
+> 优先级与取舍见 [使用与排期](../guides/codefilm-usage.md)；成品验收清单见
 > [质量评审清单](../guides/codefilm-quality-review.md)；API 层的能力不默认等于
 > 工作台已可操作，状态逐条如实写在下面（词表见 catalog §1）。
 
@@ -3412,7 +3523,7 @@
 - 行为与验收：① 单价按 1080p 实测标定（干净档约 0.5 秒/帧），按线稿档位分档；
   ② 短样片会被固定启动成本摊成高单价，估算法明确以 ≥100 帧样片重测为准；
   ③ 估算是工作台读数，不是闸门，不影响是否允许渲染；④ 独立使用与排期文档见
-  [guides/codefilm-usage.md](guides/codefilm-usage.md)，其中的数值与实现同源。
+  [guides/codefilm-usage.md](../guides/codefilm-usage.md)，其中的数值与实现同源。
 - 落点：`src/lib/codefilm/render-budget.ts`、`docs/guides/codefilm-usage.md`。
 
 #### FR-CF-08 季合同拆集与逐集入队
