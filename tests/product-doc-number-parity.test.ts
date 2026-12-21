@@ -23,6 +23,7 @@
  *
  * 文档面的解析只看**代码块外的正文**（围栏代码块里的示例不是口径）。
  */
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -285,30 +286,96 @@ describe("目录 ↔ 规格的编号集合相等（同编号同标题）", () =>
   });
 });
 
+/** oxlint 原生规则表（`scope/value` 形态）：`oxlint --rules --format json` 一次，整进程共用。 */
+function nativeRuleTable(): Set<string> {
+  const bin = join(ROOT, "node_modules", "oxlint", "bin", "oxlint");
+  const stdout = readOxtlintRules(bin);
+  if (stdout === null) {
+    /* 起不来 ⇒ 空表：别名折叠折不了只会让规则数偏大、用例当场红（fail-visible），不静默放过。 */
+    return new Set();
+  }
+  const entries: unknown = JSON.parse(stdout);
+  const names = new Set<string>();
+  for (const entry of Array.isArray(entries) ? entries : []) {
+    if (!isRecord(entry)) {
+      continue;
+    }
+    const scope: unknown = entry.scope;
+    const value: unknown = entry.value;
+    if (typeof scope === "string" && typeof value === "string") {
+      names.add(`${scope}/${value}`);
+    }
+  }
+  return names;
+}
+
+/** 起一次 `oxlint --rules --format json`；起不来 / 超时返回 null（由调用方落空表）。 */
+function readOxtlintRules(bin: string): string | null {
+  try {
+    return execFileSync(process.execPath, [bin, "--rules", "--format", "json"], {
+      cwd: ROOT,
+      encoding: "utf8",
+      maxBuffer: 32 * 1024 * 1024,
+      timeout: 60_000,
+    });
+  } catch {
+    return null;
+  }
+}
+
+/** 未知值收窄成「可读键的对象」（外来模块的对象一律先过守卫，§19 / B5 清账口径）。 */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
 describe("lint 规则数：README / AGENTS == 判决配置", () => {
-  /** 判决配置里去重后「至少有一处非 off」的规则名数。 */
-  function enabledRuleCount(): number {
-    const config: unknown = oxlintParityConfig;
-    const root = typeof config === "object" && config !== null ? config : {};
-    const on = new Set<string>();
+  /**
+   * 判决配置里「至少有一处非 off」的规则名集合（**按 oxlint 自己的规范化**）。
+   *
+   * 两处折叠与 oxlint 自报的「with N rules」同口径（实测 `oxlint --type-aware`
+   * 报 819，而裸数键名是 820）：
+   *   · 裸名（`no-console`）在 oxlint 里就是 `eslint/no-console` —— 统一补前缀；
+   *   · `typescript/<名>` 在 TS 插件里没有这条、而 eslint 插件有同名规则时
+   *     （`typescript/no-unused-vars` 之类），oxlint 按 eslint 那条认。
+   */
+  function enabledRuleNames(): Set<string> {
+    const configured: unknown = oxlintParityConfig;
+    const root = isRecord(configured) ? configured : {};
+    const raw = new Set<string>();
     const collect = (rules: unknown): void => {
-      if (typeof rules !== "object" || rules === null) {
+      if (!isRecord(rules)) {
         return;
       }
       for (const [name, value] of Object.entries(rules)) {
         if (isOffValue(value)) {
           continue;
         }
-        on.add(name);
+        raw.add(name);
       }
     };
-    collect("rules" in root ? root.rules : undefined);
-    const overrides = "overrides" in root ? root.overrides : undefined;
+    collect(root.rules);
+    const overrides: unknown = root.overrides;
     for (const one of Array.isArray(overrides) ? overrides : []) {
-      collect(typeof one === "object" && one !== null && "rules" in one ? one.rules : undefined);
+      collect(isRecord(one) ? one.rules : undefined);
     }
-    expect(on.size, "一条规则都没读到 —— 配置形态变了？").toBeGreaterThan(0);
-    return on.size;
+    expect(raw.size, "一条规则都没读到 —— 配置形态变了？").toBeGreaterThan(0);
+
+    /* oxlint 原生规则表（`--rules --format json`）：拿它判「TS 插件有没有这条」。
+     * 不读盘、不起子进程 —— 表本身就在依赖里，`oxlint` 的 `--rules` 输出同源。 */
+    const table = nativeRuleTable();
+    return new Set(
+      [...raw].map((name) => {
+        if (!name.includes("/")) {
+          return `eslint/${name}`;
+        }
+        const [scope, ...rest] = name.split("/");
+        const tail = rest.join("/");
+        if (scope === "typescript" && !table.has(name) && table.has(`eslint/${tail}`)) {
+          return `eslint/${tail}`;
+        }
+        return name;
+      }),
+    );
   }
 
   /** 规则值是不是「关着」（字面量 `"off"` / `0` / `[ "off", … ]` / `{ severity: "off" }`）。 */
@@ -319,14 +386,15 @@ describe("lint 规则数：README / AGENTS == 判决配置", () => {
     if (Array.isArray(value)) {
       return isOffValue(value[0]);
     }
-    if (typeof value === "object" && value !== null && "severity" in value) {
-      return value.severity === "off" || value.severity === 0;
+    if (isRecord(value)) {
+      const severity: unknown = value.severity;
+      return severity === "off" || severity === 0;
     }
     return false;
   }
 
   it("README 与 AGENTS 写的规则数一致，且等于配置现场数", () => {
-    const live = enabledRuleCount();
+    const live = enabledRuleNames().size;
     const readme = numbersMatching(read("README.md"), /`lint:oxlint` \*\*(?<count>\d+)\s*条\*\*/g);
     const agents = numbersMatching(read("AGENTS.md"), /\*\*(?<count>\d+)\s*条规则\*\*/g);
     expect(readme.length, "README 里找不到 lint 规则数的表述").toBeGreaterThan(0);

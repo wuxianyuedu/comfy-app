@@ -10,8 +10,9 @@
   的全局项 21 / 侧栏列 19 / 配置面 20 三联数字同源，全局项表补上漏掉的 `codefilm`）；
   资产分类数统一到 8（`ASSET_CATEGORIES`，feature-catalog 的两处「七分类」改八并补列
   「特效」）；`docs/guide-console.md` 的「七组三十多条」改成「七组四十多条」
-  （`CONSOLE_PRESETS` 实测 7 组 42 条）；lint 规则数：README 的「384 条」与 AGENTS 的
-  「819 条」统一成 **820 条**（按判决配置去重后「至少有一处非 off」的规则名数）。
+  （`CONSOLE_PRESETS` 实测 7 组 42 条）；lint 规则数：README 的「384 条」过时、AGENTS 的「819 条」是对的
+  （按判决配置去重后「至少有一处非 off」的规则名数，与 oxlint 自报的 `with 819 rules` 同口径），
+  README 改成 819。
 
   **编号与结构**：`feature-specs.md` 补回被 `#2622` 那次改动吞掉的 `#### FR-QA-02
   角色一致性口径` 标题、删掉行尾粘着的一段残句；目录的 FR-AL 编号与规格统一（子目录
@@ -24,7 +25,8 @@
 - **新增 `tests/product-doc-number-parity.test.ts`**：承重数字与编号的确定性对账（不写死
   任何数字，全部从现场推导）—— 工具数 == `registerTool` 注册数且工具表逐行列全；视图数
   == 导航注册表（含 overview §4.1 的三联数字与全局项表）；分类数 == `ASSET_CATEGORIES`；
-  目录编号集合 == 规格标题编号集合；lint 规则数 == 判决配置现场数。
+  目录编号集合 == 规格标题编号集合；lint 规则数 == 判决配置现场数（按 oxlint 的规范化别名
+  折叠后 819）。
 
 ## Fixed
 
