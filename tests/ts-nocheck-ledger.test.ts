@@ -228,7 +228,7 @@ describe("纯判决：三个方向 + 理由判据", () => {
       ...baseLedger,
       [
         "scripts/new.mjs",
-        { kind: "未分类", reason: REASON_OK, movedFrom: 1, movedIssue: `#${"7110"}` },
+        { kind: "未分类", reason: REASON_OK, movedFrom: 1, movedIssue: "#" + "7110" },
       ],
     ]);
     vExpect(mod.judge({ found, ledger: signed, baseline }).growth).toEqual([]);
@@ -458,7 +458,7 @@ test("台账相对主干新增条目：无签字退 1，带 movedFrom + movedIss
         kind: "未分类",
         reason: "纯 Node 宿主：不在 Next 的模块图上",
         movedFrom: 1,
-        movedIssue: `#${"7110"}`,
+        movedIssue: "#" + "7110",
       },
     ],
   };

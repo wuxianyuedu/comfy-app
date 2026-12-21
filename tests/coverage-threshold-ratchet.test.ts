@@ -51,7 +51,7 @@ if (!isRatchetModule(loaded)) {
 const { analyzeCoverageThresholds, extractCoverageThresholds, loadCurrentCoverageThresholds } =
   loaded;
 
-const ISSUE = `#${"7110"}`;
+const ISSUE = "#" + "7110";
 
 describe("extractCoverageThresholds：从纯数据门槛表读出键与四个维度", () => {
   it("跳过注释与 spread，只认 COVERAGE_THRESHOLDS 的具名字符串键", () => {
