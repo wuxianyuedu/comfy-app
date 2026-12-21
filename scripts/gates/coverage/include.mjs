@@ -8,12 +8,12 @@
  */
 
 export const COVERAGE_INCLUDE = [
-  "src/server/api/middleware/**",
-  "src/server/film/**",
-  /* MCP 服务端：17 条工具是**外部 AI 客户端可写的入口**（整幅覆盖草稿角色卡与
-   * 分镜并落库），此前这一层既不在覆盖率面上也没有任何执行者。
-   * 与下面 `thresholds` 里的同名条目**两处同批**（只写一处 = 门槛静默失效）。 */
-  "src/server/mcp/**",
+  /* 服务端 12 个子域整体纳入覆盖率量程（agent / api / auth / better-auth /
+   * codefilm / db / feedback / film / lib / mcp / project / workshop）；
+   * 逐文件/子目录门槛仍由 thresholds-*.mjs 给出，未设门槛的域先只上报不拦。 */
+  "src/server/**",
+  /* API 路由层整体纳入量程（此前 125 份 app 文件几乎全在报告外）。 */
+  "src/app/api/**",
   "src/lib/**",
   /* ⚠️ 这里必须列出**每一个**被 thresholds 点名的 `ui/` 出口 ——
    * 阈值只对「出现在报告里的文件」生效，没进 `include` 的路径是一条
@@ -364,4 +364,4 @@ export const COVERAGE_INCLUDE = [
 ];
 
 /** 与 include 配套的排除项（保持原位语义：测试文件本身不计入分母）。 */
-export const COVERAGE_EXCLUDE = ["src/lib/**/*.test.ts"];
+export const COVERAGE_EXCLUDE = ["src/**/*.test.ts", "src/**/*.test.tsx"];
