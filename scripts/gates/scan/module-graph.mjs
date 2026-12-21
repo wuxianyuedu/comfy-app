@@ -63,7 +63,7 @@ export function stripComments(src) {
  * 调用方据此跳过 —— 类型导入不进运行时图。
  *
  * @param {string} src 已去注释的源码
- * @returns {Array<{ clause: string, spec: string }>}
+ * @returns {Array<{ clause: string, spec: string, unresolved?: boolean }>}
  */
 export function parseImports(src) {
   /** @type {Array<{ clause: string, spec: string, unresolved?: boolean }>} */
