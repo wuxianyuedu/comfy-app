@@ -4,6 +4,7 @@
  * 判据：stdio / http 两入口 loads 完以后都能完成 initialize（stdio）+ tools/list，
  * stderr 不含 `server-only`；任一环退非 0 或回不出工具清单即红。
  */
+// @affected-source src/lib/core/logger.ts
 // @affected-source src/server/mcp/workshop-mcp.ts
 // @affected-source src/server/workshop/orchestrator.ts
 // @affected-source src/server/workshop/orchestrator-activity.ts
@@ -12,13 +13,14 @@
 // @affected-source tools/workshop-mcp-http.ts
 
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { isRecord, isUnknownArray } from "../src/lib/is-record";
 import { killProcessTree } from "../src/lib/process/kill-process-tree";
+import { stripComments } from "./helpers/strip-comments";
 
 const ROOT = process.cwd();
 const TIMEOUT_MS = 30_000;
@@ -34,6 +36,20 @@ const INIT = JSON.stringify({
 });
 const INITIALIZED = JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" });
 const TOOLS_LIST = JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" });
+/* 故意给一个不自洽的镜头：coverageFromShotId 指向不存在的镜头 → 写侧先 logger.warn，
+ * 再由 orchestrator.setStoryboard 报会话不存在。两件事都在同一次 tools/call 里发生。 */
+const TOOLS_CALL_WARN = JSON.stringify({
+  jsonrpc: "2.0",
+  id: 3,
+  method: "tools/call",
+  params: {
+    name: "workshop_set_storyboard",
+    arguments: {
+      sessionId: "missing-session",
+      shots: [{ id: "s1", index: 0, coverageFromShotId: "not-in-table" }],
+    },
+  },
+});
 
 /** 行流：已收到的行 + 订阅接口，供事件驱动的等待器用（不轮询、不在循环里 await）。 */
 type LineSource = {
@@ -108,6 +124,20 @@ function lineSource(stream: NodeJS.ReadableStream): LineSource {
       return () => handlers.delete(handler);
     },
   };
+}
+
+/** 递归列某目录下的源码文件（用例不算 MCP 可达面）。 */
+function sourceFiles(dir: string): Array<string> {
+  const out: Array<string> = [];
+  for (const item of readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, item.name);
+    if (item.isDirectory()) {
+      out.push(...sourceFiles(full));
+    } else if (/\.tsx?$/.test(item.name) && !/\.(?:test|spec)\./.test(item.name)) {
+      out.push(full);
+    }
+  }
+  return out;
 }
 
 /** 起一个真入口子进程：detached 建独立进程组，收尾统一走 killProcessTree（硬规则 3）。 */
@@ -229,4 +259,46 @@ describe("工坊 MCP 真实入口冒烟", () => {
     expect(response.status).toBe(200);
     expectTools(entry, await response.json());
   }, 90_000);
+
+  it("stdio 触发 warn 后，stdout 仍只有 JSON-RPC 帧，warn 落 stderr", async () => {
+    const entry = startEntry("tools/workshop-mcp-stdio.ts", {}, true);
+    const stdin = entry.child.stdin;
+    if (stdin === null) {
+      throw new Error("stdio 入口没有可写 stdin");
+    }
+    stdin.write(`${[INIT, INITIALIZED, TOOLS_LIST, TOOLS_CALL_WARN].join("\n")}\n`);
+
+    await waitLine(
+      entry.stdout,
+      (line) => {
+        const parsed = parseFrame(line);
+        return parsed?.id === 3 ? parsed : null;
+      },
+      "stdio tools/call 响应",
+    );
+
+    /* stdout 是协议帧通道：每一行都得是合法 JSON-RPC 对象，应用日志一行都不能混进来。 */
+    expect(entry.stdout.lines.length).toBeGreaterThan(0);
+    for (const line of entry.stdout.lines) {
+      const frame = parseFrame(line);
+      expect(frame).not.toBeNull();
+      expect(isRecord(frame) && frame.jsonrpc === "2.0").toBe(true);
+    }
+    const stdoutText = entry.stdout.lines.join("\n");
+    expect(stdoutText).not.toContain("字段联动提示");
+    expect(entry.stderr.lines.join("\n")).toContain("字段联动提示");
+  }, 90_000);
+
+  it("MCP 可达面源码不得出现 console.log（stdout 是协议帧通道）", () => {
+    const offenders: Array<string> = [];
+    for (const dir of ["src/server/mcp", "src/server/workshop"]) {
+      for (const file of sourceFiles(path.join(ROOT, dir))) {
+        const src = stripComments(readFileSync(file, "utf8"));
+        if (/console\.log\s*\(/.test(src)) {
+          offenders.push(path.relative(ROOT, file).split(path.sep).join("/"));
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
 });

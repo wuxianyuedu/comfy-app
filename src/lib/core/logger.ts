@@ -172,6 +172,14 @@ export function createPinoLogger(opts: PinoLoggerOptions = {}) {
     return pino(base, destination);
   }
 
+  /* MCP stdio 等纯 Node 宿主：stdout 是 JSON-RPC 帧通道，应用日志一律走 fd 2。
+   * 开关由宿主在**加载本模块之前**设置（见 tools/workshop-mcp-stdio.ts 的动态 import）；
+   * 这里用 JSON 直写（与 production 同形），不启 pino-pretty 的 worker transport ——
+   * transport 的 worker 目的地默认落 fd 1，会再把日志漏进协议流。 */
+  if (process.env.LOG_TO_STDERR === "1") {
+    return pino(base, pino.destination({ fd: 2 }));
+  }
+
   // 生产：JSON 直写 stdout（采集端解析）。
   if (process.env.NODE_ENV === "production") {
     return pino(base);

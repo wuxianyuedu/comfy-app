@@ -1,11 +1,17 @@
 // ── Workshop MCP：stdio transport 入口（tools/workshop-mcp-stdio.ts）──
 // 供外部 AI 客户端（Claude Desktop / Cline / 自定义 agent）以 stdio 连接。
-// 用法：tsx tools/workshop-mcp-stdio.ts（或经 npx/pnpm exec）。
+// 用法：tsx tools/workshop-mcp-stdio.ts（或经 pnpm exec）。
 // 注意：所有日志必须走 stderr，stdout 仅用于 MCP 协议帧。
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { buildWorkshopMcpServer } from "@/server/mcp/workshop-mcp";
+
+/* 日志目的地钉到 fd 2，必须在加载 workshop-mcp（及其整条 logger 链）之前完成：
+ * ESM 静态 import 会提升，所以这里只静态引 SDK（不碰本仓 logger），MCP 侧用
+ * 动态 import() —— 顺序由运行时保证，不依赖「哪个 import 写在前」的编排纪律。
+ * 开关走近 `process.env` 而非 env.js：这是宿主级方向开关，不随包分发。 */
+process.env.LOG_TO_STDERR = "1";
 
 async function main() {
+  const { buildWorkshopMcpServer } = await import("@/server/mcp/workshop-mcp");
   const server = buildWorkshopMcpServer();
   const transport = new StdioServerTransport();
   await server.connect(transport);
