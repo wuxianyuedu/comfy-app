@@ -13,17 +13,17 @@ import {
   parseGenerationLogStage,
 } from "~/lib/workshop/generation-log";
 import { appendGenerationLogs, readGenerationLogs } from "~/lib/workshop/generation-log.server";
-import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
+import { rejectUnguardedWrite } from "~/server/lib/rest-write-guard";
 
 export async function POST(req: NextRequest) {
   const user = await requireRequestUser();
   if (!user) {
     return unauthorizedResponse();
   }
-  /* 同源闸（#4723）：写端点统一入口，判据见 ~/server/lib/same-origin。 */
-  const crossOrigin = rejectCrossOriginWrite(req);
-  if (crossOrigin !== null) {
-    return crossOrigin;
+  /* 写端点两道闸（同源 + 限流，写端点统一挂载）：运行日志批量回灌（前端按批 flush）（120 次 / 10s 滑动窗口）。 */
+  const blocked = rejectUnguardedWrite(req, "workshop-logs", 120);
+  if (blocked !== null) {
+    return blocked;
   }
   /* 入参收窄走唯一出口（规范 16 §16.2.4.44）：此前这里的 `isRecord` 被就地
    * 展开成 `typeof body === "object" && body !== null` —— 与别处同一条判据、

@@ -21,7 +21,12 @@ const { gateFail, gatePass } = require("../ci/ci-log.mjs");
 const ROOT = path.resolve(__dirname, "../..");
 const API_DIR = path.join(ROOT, "src", "app", "api");
 const WRITE_METHOD_RE = /export\s+(?:async\s+)?function\s+(?:POST|PUT|DELETE|PATCH)\s*\(/;
-const HELPER = "rejectCrossOriginWrite(";
+/**
+ * 两种合法形态：直接调同源闸，或调「同源 + 限流」的合成出口
+ * （`~/server/lib/rest-write-guard` 的 `rejectUnguardedWrite` —— 它内部第一个
+ * 判据就是同源闸，路由里只留一个分支，见该模块头注释）。
+ */
+const HELPERS = ["rejectCrossOriginWrite(", "rejectUnguardedWrite("];
 
 function walk(dir, out = []) {
   let entries;
@@ -48,7 +53,7 @@ for (const file of walk(API_DIR)) {
   if (!WRITE_METHOD_RE.test(src)) {
     continue;
   }
-  if (src.includes(HELPER)) {
+  if (HELPERS.some((h) => src.includes(h))) {
     continue;
   }
   /* 委托形态（#4723 收口后的 test-usage 两路由）：路由把入口段交给**同目录**
@@ -68,7 +73,7 @@ for (const file of walk(API_DIR)) {
         if (!candidate.startsWith(API_DIR) || !fs.existsSync(candidate)) {
           continue;
         }
-        if (fs.readFileSync(candidate, "utf8").includes(HELPER)) {
+        if (HELPERS.some((h) => fs.readFileSync(candidate, "utf8").includes(h))) {
           return true;
         }
       }

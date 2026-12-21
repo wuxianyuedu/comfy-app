@@ -4,6 +4,7 @@ import path from "node:path";
 import { isPlainRecord } from "~/lib/is-record";
 import { PERF_LOG_DIR } from "~/lib/log/log-paths";
 import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
+import { rejectOverRateLimit } from "~/server/lib/rest-rate-limit";
 import { isErrorResponse, readJsonRecord } from "~/server/lib/request-body";
 
 /**
@@ -68,6 +69,12 @@ export async function POST(req: Request): Promise<Response> {
   const crossOrigin = rejectCrossOriginWrite(req);
   if (crossOrigin !== null) {
     return crossOrigin;
+  }
+
+  /* 限流（写端点统一挂载）：性能采样上报，前端按帧段批量发（120 次 / 10s 滑动窗口）。 */
+  const limited = rejectOverRateLimit(req, "perf-collect", 120);
+  if (limited !== null) {
+    return limited;
   }
   if (!collectEnabled()) {
     return Response.json(

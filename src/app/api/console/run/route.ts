@@ -11,7 +11,7 @@ import { MAX_COMMAND_CHARS, MAX_RUN_MS } from "~/lib/console/console-limits";
 import { parseConsoleLine } from "~/lib/console/console-catalog";
 import { isLoopbackRequest } from "~/lib/console/console-guard";
 import { consoleSlot, recordConsoleHistory } from "~/lib/console/console-registry";
-import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
+import { rejectUnguardedWrite } from "~/server/lib/rest-write-guard";
 
 /**
  * 端点：POST /api/console/run —— 应用内控制台唯一执行入口（ISSUE #1327）：体 `{ command: string }`，回 SSE 流 `start`→`out`→`exit`，
@@ -32,10 +32,10 @@ export async function POST(req: NextRequest) {
   if (!user) {
     return unauthorizedResponse();
   }
-  /* 同源闸（#4723）：写端点统一入口，判据见 ~/server/lib/same-origin。 */
-  const crossOrigin = rejectCrossOriginWrite(req);
-  if (crossOrigin !== null) {
-    return crossOrigin;
+  /* 写端点两道闸（同源 + 限流，写端点统一挂载）：控制台执行入口，一次调用拉起一个子进程（20 次 / 10s 滑动窗口）。 */
+  const blocked = rejectUnguardedWrite(req, "console-run", 20);
+  if (blocked !== null) {
+    return blocked;
   }
 
   const body = await readJsonRecord(req);

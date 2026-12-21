@@ -13,7 +13,7 @@ import { isParseReport } from "./parse-guards";
 import { isErrorResponse, readJsonRecord } from "~/server/lib/request-body";
 import { apiErrorDetail } from "~/lib/api-error";
 import { errorResponse, unauthorizedResponse } from "~/server/lib/error-response";
-import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
+import { rejectUnguardedWrite } from "~/server/lib/rest-write-guard";
 
 import { buildPathMap, REPORT, getLocalWorkflowPaths, getPaths } from "./custom-nodes-paths";
 import { discoverCache, runDiscover, runDiscoverStreaming } from "./custom-nodes-discover";
@@ -149,15 +149,41 @@ function buildGetResponse(signal?: AbortSignal): Response {
   });
 }
 
+/**
+ * 客户端字符串 → 可进 spawn argv 的清单（台账 A6 的闸在 `safeSpawnArg` 这里，
+ * 拒绝必须发生在 spawn 之前）。parse 的包名与 discover 的父目录两路共用一份，
+ * 只在报错文案上分档。返回 `ok:false` 时 `error` 就是可直接透传的 400。
+ */
+function sanitizeSpawnArgs(
+  values: unknown,
+  label: string,
+):
+  | { args: Array<string>; error?: undefined; ok: true }
+  | { args?: undefined; error: Response; ok: false } {
+  const list: Array<string> = [];
+  for (const value of Array.isArray(values) ? values : []) {
+    const safe = safeSpawnArg(value);
+    if (safe === null) {
+      return { error: invalidArgsResponse(label), ok: false };
+    }
+    list.push(safe);
+  }
+  return { args: list, ok: true };
+}
+
+function invalidArgsResponse(label: string): Response {
+  return NextResponse.json({ error: `invalid ${label}`, ok: false }, { status: 400 });
+}
+
 export async function POST(req: NextRequest) {
   const user = await requireRequestUser();
   if (!user) {
     return unauthorizedResponse();
   }
-  /* 同源闸（#4723）：写端点统一入口，判据见 ~/server/lib/same-origin。 */
-  const crossOrigin = rejectCrossOriginWrite(req);
-  if (crossOrigin !== null) {
-    return crossOrigin;
+  /* 写端点两道闸（同源 + 限流，写端点统一挂载）：安装自定义节点包（外联 + 写盘 + 装依赖）（10 次 / 10s 滑动窗口）。 */
+  const blocked = rejectUnguardedWrite(req, "custom-nodes-install", 10);
+  if (blocked !== null) {
+    return blocked;
   }
 
   /* 入参收窄走唯一出口（规范 16 §16.2.4.44）：此前这里是
@@ -184,20 +210,12 @@ export async function POST(req: NextRequest) {
 
   if (action === "parse") {
     const paths = getPaths();
-    const rawPkgs = Array.isArray(rec.packages) ? rec.packages : undefined;
-    let onlyPkgs: Array<string> | undefined;
-    if (rawPkgs !== undefined && rawPkgs.length > 0) {
-      const sanitized: Array<string> = [];
-      for (const p of rawPkgs) {
-        const s = safeSpawnArg(p);
-        if (s === null) {
-          return NextResponse.json({ ok: false, error: "invalid package entry" }, { status: 400 });
-        }
-        sanitized.push(s);
-      }
-      onlyPkgs = sanitized;
+    const packages = sanitizeSpawnArgs(rec.packages, "package entry");
+    if (!packages.ok) {
+      return packages.error;
     }
-    if (onlyPkgs !== undefined && onlyPkgs.length > 0) {
+    const onlyPkgs = packages.args.length > 0 ? packages.args : undefined;
+    if (onlyPkgs !== undefined) {
       // 子集解析 —— 不必先设置 CUSTOM_NODES_PATH
       return streamParse(paths, onlyPkgs, req.signal);
     }
@@ -215,20 +233,15 @@ export async function POST(req: NextRequest) {
   }
 
   if (action === "discover") {
-    const parentsRaw = Array.isArray(rec.parents) ? rec.parents : [];
-    const parents: Array<string> = [];
-    for (const p of parentsRaw) {
-      const s = safeSpawnArg(p);
-      if (s === null) {
-        return NextResponse.json({ ok: false, error: "invalid parent path" }, { status: 400 });
-      }
-      parents.push(s);
+    const parents = sanitizeSpawnArgs(rec.parents, "parent path");
+    if (!parents.ok) {
+      return parents.error;
     }
     /* 空批不去起解释器：避免空目录/畸形入参白跑三轮 Python 退避。 */
-    if (parents.length === 0) {
+    if (parents.args.length === 0) {
       return NextResponse.json({ ok: true, packages: [] });
     }
-    const result = await runDiscover(parents);
+    const result = await runDiscover(parents.args);
     return NextResponse.json({ ok: true, packages: result });
   }
 

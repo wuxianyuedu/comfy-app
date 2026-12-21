@@ -13,7 +13,7 @@ import { apiErrorBody } from "~/lib/api-error";
 import { unauthorizedResponse } from "~/server/lib/error-response";
 import { uniqueStamp } from "~/lib/unique-id";
 import { extForMime } from "~/lib/media/mime-ext";
-import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
+import { rejectUnguardedWrite } from "~/server/lib/rest-write-guard";
 
 /* 未知 MIME 一律当图片存：ComfyUI 的 LoadImage 按扩展名认文件，
  * 没有扩展名会被拒；这里的入参已过 resolveMediaBytes 收窄（非图片会被拒在上游）。 */
@@ -24,10 +24,10 @@ export async function POST(req: NextRequest) {
   if (!user) {
     return unauthorizedResponse();
   }
-  /* 同源闸（#4723）：写端点统一入口，判据见 ~/server/lib/same-origin。 */
-  const crossOrigin = rejectCrossOriginWrite(req);
-  if (crossOrigin !== null) {
-    return crossOrigin;
+  /* 写端点两道闸（同源 + 限流，写端点统一挂载）：准备本地运行环境（拉进程 / 装依赖）（10 次 / 10s 滑动窗口）。 */
+  const blocked = rejectUnguardedWrite(req, "workshop-local-prepare", 10);
+  if (blocked !== null) {
+    return blocked;
   }
 
   const body = await readJsonRecord(req);

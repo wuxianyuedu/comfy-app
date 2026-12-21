@@ -9,7 +9,7 @@ import { uniqueStamp } from "~/lib/unique-id";
 import { safeDisplayName } from "~/lib/safe-name";
 import { extOfPath, stemOfPath } from "~/lib/media/mime-ext";
 import { filmBgmRoot } from "~/lib/media/output-paths";
-import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
+import { rejectUnguardedWrite } from "~/server/lib/rest-write-guard";
 
 // 安全（OWASP A04/A05）：白名单音频类型并限制大小。
 const ALLOWED_MIME = new Set([
@@ -26,10 +26,10 @@ export async function POST(req: NextRequest) {
   if (!(await requireRequestUser())) {
     return unauthorizedResponse();
   }
-  /* 同源闸（#4723）：写端点统一入口，判据见 ~/server/lib/same-origin。 */
-  const crossOrigin = rejectCrossOriginWrite(req);
-  if (crossOrigin !== null) {
-    return crossOrigin;
+  /* 写端点两道闸（同源 + 限流，写端点统一挂载）：背景音乐检索（外联第三方曲库）（10 次 / 10s 滑动窗口）。 */
+  const blocked = rejectUnguardedWrite(req, "film-bgm", 10);
+  if (blocked !== null) {
+    return blocked;
   }
   /* Content-Length 预拒（#4451）：挡住「先全量缓冲几 GB 再拒绝」的 OOM 形态；
    * 权威校验仍是解析后的 file.size。 */
