@@ -2873,7 +2873,7 @@
 
 #### FR-AG-05 机器面可观测与干预
 
-- 状态：灰度
+- 状态：已上线（控制面三入口对齐：界面 / CLI / MCP 同一组动词、同一份 run）
 - 需求：AI 在跑什么、跑到哪、为什么停，人和外部 Agent 都**看得见、插得手**。
 - 行为与验收：① `run` 控制面已提供 `status` / `start` / `pause` / `resume` /
   `approve` / `cancel` / `reviewShot` / `regenerateShot`（`src/server/api/routers/run.ts`）；
@@ -2882,11 +2882,21 @@
   界面可见「AI 正在做什么」；MCP 分阶段工具执行时上报 `liveActivity`（不改 run.status），
   同样在控制条/全局指示器可见；
   ③ MCP 侧提供 `workshop_get_run_status`（按会话绑定项目返回 run+action，含
-  currentStep/source/log），可查运行中/停在哪一步/待审批/当前动作；起停/审批
-  控制面仍走 tRPC `run.*`；
-  ④ 干预只影响被干预的那一镜（不牵连已完成项）。
-- 落点：`src/server/api/routers/run.ts`、`src/server/agent/run-engine.ts`、
-  `src/server/mcp/workshop-mcp.ts`、`src/components/agent-run/*`
+  currentStep/source/log），可查运行中/停在哪一步/待审批/当前动作；控制面同批
+  暴露 `workshop_run_pause / resume / approve / cancel` 四动词（转移裁决与
+  tRPC 同一出处 `runControlDecision`，写回同一份 `production.run` 列；approve /
+  resume 转入 running 后应用内宿主拉起引擎，stdio 宿主返回
+  `engineKick=unavailable`，改走 CLI / 界面推进）；
+  ④ CLI（`pnpm agent:film`）同批具备四个控制动词，与 `--idea` / `--status` 互斥；
+  `--auto-approve` 在审批停点自动批准并继续观察（默认停点即退）；退码按终态可区分：
+  `0`=done、`1`=failed、`2`=用法错误、`3`=超时、`10`=awaiting_approval、
+  `11`=paused、`12`=cancelled；`--json` 输出始终带 `outcome` 字段；非 JSON 模式
+  在停点直接打印「下一步该跑的命令」；
+  ⑤ 干预只影响被干预的那一镜（不牵连已完成项）。
+- 落点：`src/server/api/routers/run.ts`、`src/lib/production/run-control.ts`、
+  `src/server/agent/run-engine.ts`、`src/server/mcp/workshop-mcp.ts`、
+  `src/server/mcp/workshop-run-control-tool.ts`、`scripts/platform/agent-film.mjs`、
+  `src/components/agent-run/*`
 
 #### FR-AG-06 自主成片执行前预估 + 花费上限判定
 
