@@ -257,7 +257,9 @@ export function buildTxt2ImgWorkflow(input: {
   };
 }
 
-export { substitutePlaceholders } from "./comfyui-template";
+import { substitutePlaceholders } from "./comfyui-template";
+
+export { substitutePlaceholders };
 
 export type ComfyRunResult = {
   files: Array<string>;
