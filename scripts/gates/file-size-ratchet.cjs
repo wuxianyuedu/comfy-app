@@ -18,6 +18,8 @@
  * 无基线可比（非 git 环境 / 浅克隆 / 沙箱无 origin / 该文件在基线不存在 = 新增）时**跳过**，
  * 不误伤 —— 与硬闸不同，棘轮的前提是「有基线才谈收缩」。
  */
+const fs = require("node:fs");
+const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
 /** 纯判据：改动后该文件允许的最大行数。
@@ -106,9 +108,110 @@ function baseLineCount(baseRef, rel, root = process.cwd()) {
   return res.stdout.split("\n").length;
 }
 
+/** 相对 baseRef **新增**的文件（`--diff-filter=A`，含已暂存的新文件；未跟踪文件不在面内）。
+ *  @param {string} baseRef @param {string[]} pathspecs @param {string} [root]
+ *  @returns {string[]|null} 取不到 git → null */
+function addedFiles(baseRef, pathspecs, root = process.cwd()) {
+  const args = [
+    "-c",
+    "core.quotePath=false",
+    "diff",
+    "--name-only",
+    "--diff-filter=A",
+    baseRef,
+    "--",
+    ...pathspecs,
+  ];
+  const res = spawnSync("git", args, { cwd: root, encoding: "utf8", timeout: 30_000 });
+  if (res.status !== 0) {
+    return null;
+  }
+  return (res.stdout || "")
+    .split(/\r?\n/)
+    .filter(Boolean)
+    .map((f) => f.split("\\").join("/"));
+}
+
+/** 判相对 baseRef 被修改过的文件（按 pathspecs / accept 过滤）的增长棘轮。
+ *  返回 violations（改大即超基线）与 readings（触碰但没改大，只读建议）；取不到 git → null。
+ *  @param {{ base: string, pathspecs: string[], recommended: number, shrinkStep: number, accept: (rel: string) => boolean, readText: (rel: string) => string|null, root?: string }} input
+ *  @returns {{ violations: Array<{ rel: string, was: number, now: number, suggest: number }>, readings: Array<{ rel: string, was: number, now: number, suggest: number }> }|null} */
+function judgeTouchedFiles({
+  base,
+  pathspecs,
+  recommended,
+  shrinkStep,
+  accept,
+  readText,
+  root = process.cwd(),
+}) {
+  const changed = changedModifiedFiles(base, pathspecs, root);
+  if (changed === null) {
+    return null;
+  }
+  const violations = [];
+  const readings = [];
+  for (const rel of changed) {
+    if (!accept(rel)) {
+      continue;
+    }
+    const text = readText(rel);
+    if (text === null) {
+      continue;
+    }
+    const now = text.split("\n").length;
+    const was = baseLineCount(base, rel, root);
+    if (was === null) {
+      continue;
+    }
+    const ceiling = ratchetCeiling(was, recommended);
+    const suggest = ratchetTarget(was, recommended, shrinkStep) ?? recommended;
+    if (now > ceiling) {
+      violations.push({ rel, was, now, suggest });
+    } else if (Number.isFinite(ceiling)) {
+      readings.push({ rel, was, now, suggest });
+    }
+  }
+  return { violations, readings };
+}
+
+/** 新增文件里超过目标值的那些（基线里不存在 = 新文件；非 git / 取不到基线 → null 跳过）。
+ *  @param {string} baseRef @param {string[]} pathspecs @param {number} limit
+ *  @param {(rel: string) => boolean} accept @param {string} [root]
+ *  @returns {Array<{ rel: string, lines: number }>|null} */
+function addedFilesOverLimit(baseRef, pathspecs, limit, accept, root = process.cwd()) {
+  const added = addedFiles(baseRef, pathspecs, root);
+  if (added === null) {
+    return null;
+  }
+  const out = [];
+  for (const rel of added) {
+    if (!accept(rel)) {
+      continue;
+    }
+    let text;
+    try {
+      text = fs.readFileSync(path.join(root, rel), "utf8");
+    } catch (error) {
+      if (error?.code === "ENOENT") {
+        continue;
+      }
+      throw error;
+    }
+    const lines = text.split("\n").length;
+    if (lines > limit) {
+      out.push({ rel, lines });
+    }
+  }
+  return out;
+}
+
 module.exports = {
+  addedFiles,
+  addedFilesOverLimit,
   baseLineCount,
   changedModifiedFiles,
+  judgeTouchedFiles,
   ratchetCeiling,
   ratchetTarget,
   resolveBaseRef,

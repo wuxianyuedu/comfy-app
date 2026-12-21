@@ -937,6 +937,14 @@
       "what": "R5「改动即收缩」棘轮的纯判据 + git 读数共享件（供 check-file-structure.cjs require），自己不判成败",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "function-length-ratchet.cjs": {
+      "what": "函数目标值（新函数 ≤ 200 行）与存量函数增长棘轮的纯判据 + git 读数共享件（供 check-function-length.cjs require），自己不判成败",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "function-length-scan.cjs": {
+      "what": "函数长度扫描器的解析分片（括号配对 / 匿名块体 / 函数清单，供 check-function-length.cjs 与棘轮判据共用），自己不判成败",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
     "file-structure-rules.cjs": {
       "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"

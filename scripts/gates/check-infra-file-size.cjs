@@ -45,6 +45,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { discernRoots, skipUnlessStagedTouches, readStagedPaths } = require("./gate-scan-read.cjs");
 const { renderProximityLines } = require("./file-size-proximity.cjs");
+const {
+  addedFilesOverLimit,
+  judgeTouchedFiles,
+  resolveBaseRef,
+} = require("./file-size-ratchet.cjs");
 
 const ROOT = path.resolve(__dirname, "../..");
 const ARGS = new Set(process.argv.slice(2));
@@ -62,6 +67,18 @@ const SPLIT_HINT_LINES = 900;
  * 组内必须同数，只改一把 = 两边提醒时机脱钩）。
  */
 const PROXIMITY_WARN_LINES = 800;
+
+/**
+ * **推荐规模 / 棘轮触发线**：与 R5 同数（账 `r5-recommended-lines` 组内必须同数）。
+ * 基线已超过此值的脚本 / 工具文件被本次改动改大即拦（不得增长）；触碰但没改长只出收缩建议读数。
+ */
+const R5_RECOMMENDED_LINES = 500;
+
+/** 收缩建议台阶：与 R5 侧同数，只进读数、不进退码。 */
+const R5_SHRINK_STEP = 30;
+
+/** **新建文件目标值**：基线不存在的新脚本 / 新工具文件须 ≤ 此值（账 `new-file-target-lines` 组内必须同数）。 */
+const NEW_FILE_MAX_LINES = 500;
 
 /**
  * 扫描面：判据与入口自己住的两层。扩展名按层分 ——
@@ -210,20 +227,83 @@ function main() {
   })) {
     console.log(line);
   }
-  if (oversized.size === 0) {
+  /* 新代码目标值 / 存量增长棘轮（改动面）：基线取自 git 合并基线，无账本；
+   * 取不到基线（非 git / 沙箱无 origin）时同 R5 一样跳过、不误伤。 */
+  const sizeBase = resolveBaseRef(ROOT);
+  const acceptInfra = (rel) =>
+    SCAN_ROOTS.some(({ dir, ext }) => rel.startsWith(`${dir}/`) && ext.test(rel));
+  const ratchet =
+    sizeBase === null
+      ? null
+      : judgeTouchedFiles({
+          base: sizeBase,
+          pathspecs: SCAN_ROOTS.map((r) => r.dir),
+          recommended: R5_RECOMMENDED_LINES,
+          shrinkStep: R5_SHRINK_STEP,
+          accept: acceptInfra,
+          readText: (rel) => {
+            try {
+              return fs.readFileSync(path.join(ROOT, rel), "utf8");
+            } catch (error) {
+              if (error?.code === "ENOENT") {
+                return null;
+              }
+              throw error;
+            }
+          },
+          root: ROOT,
+        });
+  const newFiles =
+    sizeBase === null
+      ? null
+      : addedFilesOverLimit(
+          sizeBase,
+          SCAN_ROOTS.map((r) => r.dir),
+          NEW_FILE_MAX_LINES,
+          acceptInfra,
+          ROOT,
+        );
+  const ratchetViolations = ratchet?.violations ?? [];
+  const newFileViolations = newFiles ?? [];
+  for (const r of ratchet?.readings ?? []) {
+    console.log(
+      `  · 棘轮读数 ${r.rel}（基线 ${r.was} 行 > 推荐 ${R5_RECOMMENDED_LINES}，本次 ${r.now} 行；建议收到 ≤ ${r.suggest} 行）`,
+    );
+  }
+  if (oversized.size === 0 && ratchetViolations.length === 0 && newFileViolations.length === 0) {
     console.log("[infra-size] OK");
     return 0;
   }
 
-  console.error(
-    `[infra-size] 阻断：${oversized.size} 个文件超过 ${SPLIT_HINT_LINES} 行。这一层是**被执行的那部分代码** —— 它长到读不动时的表现是「这条判据恒绿」，不是报错（规范 §12.6 R5 / §12.13）。`,
-  );
-  for (const [rel, lines] of [...oversized.entries()].sort((a, b) => b[1] - a[1])) {
-    console.error(`  · ${rel}（${lines} 行）`);
+  if (oversized.size > 0) {
+    console.error(
+      `[infra-size] 阻断：${oversized.size} 个文件超过 ${SPLIT_HINT_LINES} 行。这一层是**被执行的那部分代码** —— 它长到读不动时的表现是「这条判据恒绿」，不是报错（规范 §12.6 R5 / §12.13）。`,
+    );
+    for (const [rel, lines] of [...oversized.entries()].sort((a, b) => b[1] - a[1])) {
+      console.error(`  · ${rel}（${lines} 行）`);
+    }
+    console.error(
+      "  出口只有一个：拆（按职责拆成模块，或把声明层与机制层分开）。存量已清零、无基线可登记。",
+    );
   }
-  console.error(
-    "  出口只有一个：拆（按职责拆成模块，或把声明层与机制层分开）。存量已清零、无基线可登记。",
-  );
+  if (ratchetViolations.length > 0) {
+    console.error(
+      `[infra-size] 阻断：${ratchetViolations.length} 个基线超过 ${R5_RECOMMENDED_LINES} 行的文件被改大（不得增长；规范 §12.6 R5 / 第 19 章 §19.2）。`,
+    );
+    for (const v of ratchetViolations) {
+      console.error(
+        `  · ${v.rel}（基线 ${v.was} 行 > 推荐 ${R5_RECOMMENDED_LINES}，当前 ${v.now} 行；建议收到 ≤ ${v.suggest} 行）`,
+      );
+    }
+  }
+  if (newFileViolations.length > 0) {
+    console.error(
+      `[infra-size] 阻断：${newFileViolations.length} 个新建文件超过目标值 ${NEW_FILE_MAX_LINES} 行（规范 §12.6 R5 / 第 19 章 §19.2）。`,
+    );
+    for (const f of newFileViolations) {
+      console.error(`  · ${f.rel}（${f.lines} 行）`);
+    }
+  }
   return 1;
 }
 
