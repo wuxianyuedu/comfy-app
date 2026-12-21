@@ -1,0 +1,62 @@
+/**
+ * workshop.router 用例：媒体相关 procedure 走应用侧执行器（MCP/UI 共用同一入口）。
+ */
+import { describe, expect, it, vi } from "vitest";
+
+const renderShotImage = vi.fn(async () => ({
+  imageUrl: "/api/generated/x.png",
+  status: "succeeded",
+  taskId: "t1",
+}));
+const renderShotVideo = vi.fn(async () => ({ status: "submitted", taskId: "t2" }));
+const getVideoStatus = vi.fn(async () => ({ status: "running", taskId: "t2" }));
+const compose = vi.fn(async () => ({ status: "succeeded", planPath: "/tmp/plan.json" }));
+
+vi.mock("~/server/db", async () => {
+  const { createTestDb } = await import("../../../../tests/helpers/test-db");
+  return { db: createTestDb() };
+});
+vi.mock("~/server/better-auth", () => ({ auth: { api: { getSession: vi.fn(() => null) } } }));
+vi.mock("~/lib/core/logger", () => ({
+  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+}));
+vi.mock("~/server/api/workshop-media-executor", () => ({
+  createAppMediaExecutor: () => ({ renderShotImage, renderShotVideo, getVideoStatus, compose }),
+}));
+
+import { createCallerFactory } from "~/server/api/trpc";
+import { workshopRouter } from "~/server/api/routers/workshop";
+import { makeCtx } from "../../../../tests/helpers/trpc";
+
+const createCaller = createCallerFactory(workshopRouter);
+const caller = () => createCaller(makeCtx());
+
+describe("workshop router media procedures", () => {
+  it("renderShotImage delegates to app media executor", async () => {
+    const res = await caller().renderShotImage({ sessionId: "s1", shotId: "shot-1", prompt: "p" });
+    expect(res.taskId).toBe("t1");
+    expect(renderShotImage).toHaveBeenCalledWith(
+      expect.objectContaining({ sessionId: "s1", shotId: "shot-1", prompt: "p" }),
+    );
+  });
+
+  it("renderShotVideo delegates to app media executor", async () => {
+    const res = await caller().renderShotVideo({ sessionId: "s1", shotId: "shot-1" });
+    expect(res.taskId).toBe("t2");
+    expect(renderShotVideo).toHaveBeenCalledWith(
+      expect.objectContaining({ sessionId: "s1", shotId: "shot-1" }),
+    );
+  });
+
+  it("getVideoStatus delegates to app media executor", async () => {
+    const res = await caller().getVideoStatus({ sessionId: "s1", shotId: "shot-1" });
+    expect(res.status).toBe("running");
+    expect(getVideoStatus).toHaveBeenCalledWith({ sessionId: "s1", shotId: "shot-1" });
+  });
+
+  it("composeFinal delegates to app media executor", async () => {
+    const res = await caller().composeFinal({ sessionId: "s1", render: false });
+    expect(res.status).toBe("succeeded");
+    expect(compose).toHaveBeenCalledWith({ sessionId: "s1", render: false, title: undefined });
+  });
+});
