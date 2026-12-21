@@ -107,6 +107,38 @@ describe("前提：缺一件就是没判过", () => {
   });
 });
 
+describe("按需档不送结论（ISSUE 7220，fail-closed）", () => {
+  it("GA_ON_DEMAND=1 且无显式 --sha ⇒ 定案不送，话术点名设计语义", () => {
+    const ctx = resolveCallbackContext({
+      argv: ["--conclusion", "success"],
+      env: { ...BASE_ENV, GA_ON_DEMAND: "1" },
+    });
+    expect(ctx.ok).toBe(false);
+    if (ctx.ok) {
+      throw new Error("unreachable：ok=false 已由上一行断言");
+    }
+    expect(ctx.reasons.join(" ")).toContain("按需档不送结论");
+    expect(ctx.reasons.join(" ")).toContain("非合并预览");
+    expect(ctx.reasons.join(" ")).toContain("不写 commit-status");
+  });
+
+  it("显式 --sha（手跑复验）不受按需档旗标影响，照旧可发起", () => {
+    const ctx = resolveCallbackContext({
+      argv: ["--conclusion", "success", "--sha", SHA],
+      env: { ...BASE_ENV, GA_ON_DEMAND: "1" },
+    });
+    expect(ctx.ok).toBe(true);
+  });
+
+  it("旗标缺席（自动档）照旧走原前提链，行为逐字不变", () => {
+    const ctx = resolveCallbackContext({
+      argv: ["--conclusion", "success"],
+      env: BASE_ENV,
+    });
+    expect(ctx.ok).toBe(true);
+  });
+});
+
 describe("前提取值口：payload 优先于环境变量（ISSUE #3998 现场）", () => {
   /* 现场：`CNB_PULL_REQUEST_MERGE_SHA` 是空的（镜像格那一刻 CNB 侧没给），而 payload
    * 里 `cnb_merge_sha` 是有的。workflow 的 `||` 兜底在自动档上不生效 ⇒ 脚本自己读。 */

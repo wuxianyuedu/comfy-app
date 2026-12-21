@@ -303,6 +303,22 @@ export function resolveCallbackContext({ argv, env, readPayload = readEventPaylo
   /* 取值顺序：显式旗标（手跑复验）→ 派发 payload（自动档的唯一可信来源，
    * 理由见文件头「承重的前提」第 1 条）→ 环境变量（老形态 / 按需档兜底）。 */
   const payload = readPayload(trimEnv(env.GITHUB_EVENT_PATH));
+  /* 按需档不送结论（ISSUE 7220，fail-closed）：workflow_dispatch 跑判的是点名提交
+   * 自身的树（分支头），不是自动档承重的合并预览树。它的绿若经 env 兜底绑到源分支头
+   * sha 的 commit-status，CNB 回读格的归属判据（`belongsToOtherRun` 第二层比本跑分支头）
+   * 认不下它是别人 ⇒ 假绿直接翻承重红。所以这一档在前提收口前就定案 —— 这不是
+   * 「前提坏了」，是设计语义；显式 `--sha`（手跑复验，旗标第一优先）不受影响。 */
+  const onDemand = String(env.GA_ON_DEMAND ?? "").trim() === "1";
+  if (onDemand && !readOption(argv, "--sha")) {
+    return {
+      ok: false,
+      reasons: [
+        "按需档不送结论（设计语义）：本跑判的是点名提交自身的树（非合并预览），" +
+          "verdict 不写 commit-status、不拦合 —— 按需档的本分是搬日志；" +
+          "要复验承重结论请走自动档（推空提交重跑镜像链），或手跑 `--sha <预合并 sha>` 显式复验。",
+      ],
+    };
+  }
   const sha = (
     readOption(argv, "--sha") ||
     payloadField(payload, "cnb_merge_sha") ||

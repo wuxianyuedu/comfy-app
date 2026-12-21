@@ -499,7 +499,11 @@ export async function main(io = {}) {
       {
         ctx: {
           ...ctx,
-          verdictReadout: renderVerdictReadout(env.GA_JOB_RESULTS ?? "", collected.names),
+          verdictReadout: renderVerdictReadout(env.GA_JOB_RESULTS ?? "", collected.names, {
+            /* ISSUE 7220：按需档（workflow_dispatch）判的是点名提交自身的树，结论
+             * 不写 commit-status、不拦合 —— 评论话术必须如实念「不承重」。 */
+            onDemand: String(env.GA_LOG_ON_DEMAND ?? "").trim() === "1",
+          }),
         },
         fetchImpl,
         gzipSync: io.gzipSync ?? gzipSync,
