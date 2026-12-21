@@ -11,7 +11,7 @@
 // 用法：
 //   pnpm agent:film --project <proj_..> --idea "一句话创意" \
 //       --image-workflow <图类工作流id> --video-workflow <视频工作流id> \
-//       [--approval auto|stage|shot] [--url http://127.0.0.1:3000] [--dry-run] [--json] ← 可选
+//       [--approval auto|stage|shot] [--url http://127.0.0.1:<端口>] [--dry-run] [--json] ← 可选
 //
 // 纯逻辑（parseArgs / build*Call / superjson 解析 / 轮询状态机）都单独导出，便于离线单测；
 // 真实网络只在 main() 里发生，`--dry-run` 只打印将要发出的请求。
@@ -20,7 +20,16 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
-export const DEFAULT_URL = "http://127.0.0.1:3000";
+import { resolveAppPort, resolveRepoRoot } from "../app-port.mjs";
+
+/**
+ * 默认目标地址：走与应用同一个端口解析器（scripts/app-port.mjs 是唯一事实源），
+ * CLI 不再自带一个会跟解析链脱钩的常量。`root` 可由用例注入一个临时检出（`.env` 里
+ * 写了 COMFYAPP_PORT 就跟着变），生产调用点用默认的仓库根。
+ * @param {string} [root] @returns {string} */
+export function defaultBaseUrl(root = resolveRepoRoot()) {
+  return `http://127.0.0.1:${resolveAppPort(root)}`;
+}
 
 /**
  * @typedef {"auto"|"stage"|"shot"} Approval
@@ -50,7 +59,7 @@ export const DEFAULT_URL = "http://127.0.0.1:3000";
 export function parseArgs(argv) {
   /** @type {FilmCliOpts} */
   const opts = {
-    url: DEFAULT_URL,
+    url: defaultBaseUrl(),
     project: "",
     idea: "",
     imageWorkflowId: "",
@@ -289,9 +298,25 @@ const HELP = `用法:
   pnpm agent:status --project <proj_..> [--url <appBase>] [--json]   # 只查询当前 run 状态
   --image-workflow <id> 逐镜生图  --video-workflow <id> 出片视频工作流
   --approval auto|stage|shot (默认 auto)  --auto-review 生图后自动评审、不合格抽卡重出
-  --url <appBase> (默认 ${DEFAULT_URL})
+  --url <appBase> (默认 ${defaultBaseUrl()}，来自 .env 的 COMFYAPP_PORT → 按检出路径推导 → 兜底)
   --poll <ms> (默认3000)  --timeout <ms> (默认1800000)  --dry-run  --json  --status
 `;
+
+/**
+ * fetch 失败时的可读归因：把连接类错误从一句 `fetch failed` 变成
+ * 「解析到的端口 + 怎么覆盖 + 怎么起应用」。非连接错误原样透传，别乱归因。
+ * @param {string} url @param {unknown} error @returns {string} */
+export function describeConnectionFailure(url, error) {
+  const msg = error instanceof Error ? error.message : String(error);
+  if (!/fetch failed|ECONNREFUSED|ECONNRESET|ENOTFOUND/i.test(msg)) {
+    return msg;
+  }
+  const port = /:(?<port>\d+)(?:$|\/)/.exec(url)?.groups?.port ?? "未知";
+  return (
+    `${msg}；应用未在 ${url} 监听（端口 ${port} 来自 .env 的 COMFYAPP_PORT → 按检出路径推导 → 兜底）。` +
+    `应用在别的端口时加 --url http://127.0.0.1:<端口>；先起应用 pnpm dev。`
+  );
+}
 
 /** @param {string[]} [argv] @returns {Promise<number>} 进程退出码 */
 export async function main(argv = process.argv.slice(2)) {
@@ -332,8 +357,7 @@ export async function main(argv = process.argv.slice(2)) {
       }
       return 0;
     } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
-      process.stderr.write(`agent-status 失败：${msg}\n`);
+      process.stderr.write(`agent-status 失败：${describeConnectionFailure(opts.url, error)}\n`);
       return 1;
     }
   }
@@ -374,8 +398,7 @@ export async function main(argv = process.argv.slice(2)) {
     const status = snapshot?.run?.status;
     return status === "failed" || timedOut ? 1 : 0;
   } catch (error) {
-    const msg = error instanceof Error ? error.message : String(error);
-    process.stderr.write(`agent-film 失败：${msg}\n`);
+    process.stderr.write(`agent-film 失败：${describeConnectionFailure(opts.url, error)}\n`);
     return 1;
   }
 }
