@@ -188,7 +188,7 @@ function asList(v) {
  * 不改三态）。两枚令牌分开取，是因为写评论要 `repo-notes:rw`、写描述要 `repo-pr:rw`，
  * 不给 `CNB_ISSUE_TOKEN` 扩权（ISSUE #3454 期望 3 的答案：另配写描述专用令牌）。
  *
- * @returns {{ok:true, token:string, prToken:string, repo:string, pr:string, sha:string, runId:string, ghToken:string, ghRepo:string, endpoint:string, scope:string} | {ok:false, reasons:string[]}}
+ * @returns {{ok:true, token:string, prToken:string, repo:string, pr:string, sha:string, headSha:string, runId:string, ghToken:string, ghRepo:string, endpoint:string, scope:string} | {ok:false, reasons:string[]}}
  */
 export function resolveRelayContext(env) {
   const token = String(env.CNB_ISSUE_TOKEN ?? env.CNB_TOKEN ?? "").trim();
@@ -200,6 +200,12 @@ export function resolveRelayContext(env) {
    * 读者侧一律不认（#6091），所以这里用同一次派发的目标提交兜底 —— 仍是「这条日志属于
    * 哪一笔」那一格，不另立变量、不改 marker 形状（`relayIdentitySha` 照旧归一）。 */
   const sha = String(env.CNB_PULL_REQUEST_MERGE_SHA || env.GA_LOG_MERGE_SHA || "").trim();
+  /* 源分支头（自动档 `client_payload.head_sha`，可缺席）：marker 的 `sha=` 恒绑预合并
+   * sha（verdict 同源），而本地 `--gh-logs` 的认领口径是源分支头 —— 两个身份都写进
+   * marker（`head_sha=`），本地按任一命中即可认领，自动档判红日志第一时刻可读，
+   * 不再为拿日志按需重跑。缺席（按需档 / 老 payload）⇒ 空串 ⇒ marker 不写该字段，
+   * 逐字兼容。**可选前提**：不进 REQUIREMENTS，缺席只是少一个身份，不改三态。 */
+  const headSha = String(env.GA_RELAY_HEAD_SHA ?? "").trim();
   /* ISSUE #3667：按需档可点名另一条已跑完的 run（含判绿的），搬它的 job 日志；
    * 缺省仍是本 run 的 GITHUB_RUN_ID ⇒ #3437 自动路径逐字不变。
    * 用 `||` 不用 `??`（ISSUE #3710）：workflow_dispatch 的 YAML 侧给缺席 input
@@ -229,7 +235,7 @@ export function resolveRelayContext(env) {
   }
   return reasons.length > 0
     ? { ok: false, reasons }
-    : { endpoint, ghRepo, ghToken, ok: true, pr, prToken, repo, runId, scope, sha, token };
+    : { endpoint, ghRepo, ghToken, headSha, ok: true, pr, prToken, repo, runId, scope, sha, token };
 }
 
 /**
@@ -324,7 +330,7 @@ export async function collectFailedJobLogs(io) {
  * 这一对，不会碰到评论那种单行 marker），再把新块补到末尾。同一 PR 永远只留最新一块。
  *
  * @param {{ctx:{endpoint:string,repo:string,prToken:string,pr:string}, fetchImpl:typeof fetch, log:(l:string)=>void}} io
- * @param {{pr:string, runId:string, sha:string, fileName:string, assetPath:string, jobs:number, bytes:number}} c 与评论同源的身份读数
+ * @param {{pr:string, runId:string, sha:string, headSha?:string, fileName:string, assetPath:string, jobs:number, bytes:number}} c 与评论同源的身份读数
  * @returns {Promise<void>} 永远不抛；失败也只记一行读数
  */
 export async function mirrorRelayDescription(io, c) {
@@ -363,7 +369,7 @@ export async function mirrorRelayDescription(io, c) {
 /**
  * 把一份已拼好的正文搬上 CNB：上传 → PUT → 发PR评论（发布）。
  *
- * @param {{ctx:{endpoint:string,repo:string,token:string,prToken:string,pr:string,runId:string,sha:string,scope?:string,verdictReadout?:string}, fetchImpl:typeof fetch, log:(l:string)=>void, gzipSync:(b:Buffer)=>Buffer}} io
+ * @param {{ctx:{endpoint:string,repo:string,token:string,prToken:string,pr:string,runId:string,sha:string,headSha?:string,scope?:string,verdictReadout?:string}, fetchImpl:typeof fetch, log:(l:string)=>void, gzipSync:(b:Buffer)=>Buffer}} io
  * @param {{text:string, jobs:number}} collected 目标 job 日志正文
  * @returns {Promise<number>} 0 送达成功 / 2 没判过（前提不全或没发出去）
  */
@@ -417,6 +423,7 @@ export async function relayLogs(io, collected) {
     assetPath: up.assetPath,
     bytes: gz.length,
     fileName: up.fileName,
+    headSha: ctx.headSha,
     jobs: collected.jobs,
     pr: ctx.pr,
     runId: ctx.runId,
