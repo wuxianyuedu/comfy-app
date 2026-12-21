@@ -25,6 +25,7 @@ const GATES = [
   "gates/check-form-field-wiring.cjs",
   "gates/check-click-keyboard.cjs",
   "gates/check-idempotency.cjs",
+  "gates/check-function-complexity.cjs",
 ];
 
 /** 跑一个脚本，归一成 `{code, output}`（stdout+stderr 合并）。 */
@@ -107,6 +108,7 @@ describe("run-ast-gates.cjs（AST 判据聚合档，ISSUE #1747 续）", () => {
       "[void-floats]",
       "[form-field-wiring]",
       "[click-keyboard]",
+      "[fn-complexity]",
     ]) {
       expect(output, `聚合档输出里没有 ${tag} 的行 —— 这一条没跑`).toContain(tag);
     }

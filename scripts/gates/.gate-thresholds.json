@@ -590,6 +590,33 @@
       "unit": "rem",
       "kind": "report",
       "why": "换算前提（0.25rem × 16px 根字号 = 4px），不是阻断阈值：脚本自己会断言项目没重定义 --spacing，被改只会让换算整体错档（ISSUE #5742 把它接进 pre-commit 暂存面后才进扫描面）。"
+    },
+    {
+      "file": "scripts/gates/check-function-complexity.cjs",
+      "const": "MAX_COMPLEXITY",
+      "value": 15,
+      "unit": "圈复杂度",
+      "kind": "threshold",
+      "strictness": "larger-is-looser",
+      "why": "改动到的函数圈复杂度上限（规范 §19.2 第 2 条）：全仓 P95=9 / P99=20，取 15（约 P97）；判「大于」、只判与暂存新增行相交的函数（存量约 300 个，全量档只出读数）。"
+    },
+    {
+      "file": "scripts/gates/check-function-complexity.cjs",
+      "const": "MAX_NESTING_DEPTH",
+      "value": 4,
+      "unit": "层",
+      "kind": "threshold",
+      "strictness": "larger-is-looser",
+      "why": "改动到的函数控制流嵌套深度上限：全仓最大 4、>4 存量 0；else-if 续写不加深（按同层算）。"
+    },
+    {
+      "file": "scripts/gates/check-function-complexity.cjs",
+      "const": "MAX_PARAMS",
+      "value": 5,
+      "unit": "个",
+      "kind": "threshold",
+      "strictness": "larger-is-looser",
+      "why": "改动到的函数形参个数上限：全仓最大 5、>5 存量 0；与 oxlint eslint/max-params 的 5 同值（两条判据同值不冲突）。"
     }
   ],
   "$notCovered": {

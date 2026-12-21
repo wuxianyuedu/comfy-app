@@ -120,6 +120,13 @@ const GATES = [
     roots: ["src"],
     parsedKey: "rel",
   },
+  {
+    script: "check-function-complexity.cjs",
+    tag: "[fn-complexity]",
+    what: "函数复杂度（圈复杂度 / 嵌套深度 / 参数；只判改动到的函数）",
+    roots: ["src"],
+    parsedKey: "rel",
+  },
 ];
 
 /**
