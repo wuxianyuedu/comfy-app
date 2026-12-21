@@ -35,7 +35,7 @@ function nativeValueText(value: unknown): string {
 }
 
 export function parameterValue(run: ModelTestRun, key: string): string | undefined {
-  /* seed 行显示实际使用的 seed（执行侧落库真实值，读不到则回落输入值，#6602）。 */
+  /* seed 行显示实际使用的 seed（执行侧落库真实值，读不到则回落输入值）。 */
   if (key === "seed" && run.actualSeed !== undefined) {
     return run.actualSeed;
   }

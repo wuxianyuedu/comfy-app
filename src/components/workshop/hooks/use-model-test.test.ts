@@ -1880,9 +1880,9 @@ describe("候选目录取数失败（#5709）", () => {
   });
 });
 
-/* 工作流原生 IO 输入（#7196）：直接按 workflowIO 表单值组装 payload，
+/* 工作流原生 IO 输入：直接按 workflowIO 表单值组装 payload，
  * 不走模式契约 / 适配器映射。 */
-describe("useModelTest：工作流原生 IO（#7196）", () => {
+describe("useModelTest：工作流原生 IO", () => {
   const WF_IMAGE: WorkshopWorkflowOption = {
     category: "image",
     encapsulationReady: true,

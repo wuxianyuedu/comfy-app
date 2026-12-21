@@ -105,9 +105,9 @@ export function useModelTestGenerate(args: ModelTestGenerateArgs): {
           patchSession(sessionKey, { error: "请填写提示词" });
           return;
         }
-        /* 必备口校验（ISSUE #3778）：契约标了必备、通道又承接得住的行，空着就
+        /* 必备口校验：契约标了必备、通道又承接得住的行，空着就
          * 拦下 —— 与「必备 / 可选」标识同一份读数，别让用户点生成才被上游打回。
-         * 参考图行（#3949 需求 6/7）按数组判空。 */
+         * 参考图行按数组判空。 */
         const missing = missingRequiredLabels(inputRows, effective, referenceImages.length);
         if (missing.length > 0) {
           patchSession(sessionKey, { error: `请填写必备输入：${missing.join("、")}` });

@@ -41,7 +41,7 @@ export function useModelTestFormActions(args: {
     [activeKeyRef, dropReprintPrefill, patchSession, values],
   );
 
-  /* 提示词随机按钮（ISSUE #3742）：从常用样本里随机填一条。 */
+  /* 提示词随机按钮：从常用样本里随机填一条。 */
   const randomizePrompt = useCallback(() => {
     dropReprintPrefill();
     patchSession(activeKeyRef.current, { values: { ...values, prompt: randomPromptFor() } });

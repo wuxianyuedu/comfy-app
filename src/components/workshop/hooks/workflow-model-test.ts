@@ -229,7 +229,7 @@ export async function runWorkflowModelTest(args: {
     });
 
     const built = await buildLibraryWorkflowInput(workflow.id, exposed, mode, args.contractIds);
-    /* 用户在 seed 行选了「控件后行为」四态（#6458）：把 buildLibraryWorkflowInput 已按
+    /* 用户在 seed 行选了「控件后行为」四态：把 buildLibraryWorkflowInput 已按
      * 「条目 > 契约」落好的 control_after_generate 覆盖成用户选择（最高优先）。 */
     built.input.workflowInputs = applySeedModeOverride(
       built.input.workflowInputs,
@@ -259,7 +259,7 @@ export async function runWorkflowModelTest(args: {
 
   const startedAt = Date.now();
   /* 本地提交行（与 relay 行同形）：发起前先上抛，请求详情的「本地提交」行
-   * 用它显示完整的落点清单（#4080 评论 8 / 评论 13）。 */
+   * 用它显示完整的落点清单。 */
   args.onSubmissionRow?.({
     body: debugBodyOf(submissionBody),
     durationMs: null,
