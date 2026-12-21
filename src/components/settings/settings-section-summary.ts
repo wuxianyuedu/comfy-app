@@ -16,7 +16,7 @@ export const TREE_GROUPS: Array<{
   { label: "模型", sections: ["llmLocal", "llmRemote"] },
   { label: "后端", sections: ["comfyui"] },
   { label: "数据", sections: ["database", "backup", "dataLocation", "sizePresets"] },
-  { label: "应用", sections: ["appearance", "sidebar", "appUpdate", "exit"] },
+  { label: "应用", sections: ["appearance", "sidebar", "appUpdate", "exit", "agent"] },
   { label: "诊断", sections: ["logs", "objectInfoCache"] },
 ];
 
@@ -40,6 +40,7 @@ const SECTION_SUMMARY: Record<Section, string> = {
   sidebar: "各界面点开后是切走保留还是切走即关（含设置与 UI 控件总览）",
   appUpdate: "检测并安装应用新版本",
   exit: "退出应用时后台服务是保活还是连带关闭",
+  agent: "应用内 MCP 地址与随包 CLI 路径、示例命令（一键复制）",
   logs: "日志面板里显示哪几类来源",
   objectInfoCache: "COMBO 候选的三层缓存、版本与来源，排查候选缺失",
 };

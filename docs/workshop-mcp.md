@@ -1,8 +1,13 @@
 # 工坊 MCP（Model Context Protocol）支持
 
 让 AI 客户端能**端到端指挥工坊创作全流程**：脚本 → 角色 → 分镜 → 生图 → 生视频。
-同一份工具定义同时提供 **stdio** 与 **HTTP(Streamable)** 两种 transport，可由外部 AI
-客户端（Claude Desktop / Cline 等）或应用内 agent 连接。
+同一份工具定义由**应用内 HTTP(Streamable) 路由**与**开发检出的 stdio / HTTP 两个入口**共用，
+可由外部 AI 客户端（Claude Desktop / Cline 等）或应用内 agent 连接。
+
+> **哪条入口随包分发**：桌包里只有两条 —— 应用内 `POST /api/mcp`（随应用启停、与应用同端口、
+> 只监听回环）与随包 CLI `scripts/platform/agent-film.mjs`（终端里 `node <该脚本> --help` 即可，
+> 不需要检出 / pnpm）。`pnpm mcp:stdio` / `pnpm mcp:http` 需要 `tsx` 与 `tools/` 下的 TS 源码，
+> **只在开发检出里可用**，不在分发形态内；设置页「AI 指挥」一节展示前两条并支持一键复制。
 
 > **占位符约定**：本文中 `{{...}}` 形式的占位符代表文档引用的真实值（如端口），
 > 真实值由 `pnpm doc:check` 运行时从源码/配置动态提取并核对。占位符语义见
@@ -41,6 +46,19 @@
 
 ## 运行
 
+### 分发形态（桌面包 / 已启动的应用）
+
+先正常启动应用，然后二选一：
+
+- **MCP**：外部 AI 客户端把服务器地址填成当前应用的 `<应用地址>/api/mcp`（Streamable HTTP，
+  `POST`，无状态；与 `/api/*` 同端口、同回环约束、同一条写端点同源闸）。地址可从设置页
+  「AI 指挥」一节复制。
+- **CLI**：在应用载荷目录执行 `node scripts/platform/agent-film.mjs --help`；发起一次成片用
+  `node scripts/platform/agent-film.mjs --project <proj_xxx> --idea "<创意>"`。它走应用同款端口
+  解析器（`scripts/app-port.mjs`），不需要 devDependencies。
+
+### 开发检出
+
 ```bash
 # 1) 确保 workshopSession 表已建（启动器会自动 push；手动也可）：
 pnpm db:push            # 或 pnpm exec drizzle-kit push --force
@@ -54,6 +72,8 @@ pnpm mcp:stdio
 
 # HTTP：独立服务，默认 http://127.0.0.1:{{mcp.http.port}}/mcp（Streamable，无状态）
 pnpm mcp:http
+
+# 应用内 MCP：随应用启动即可，地址 <应用地址>/api/mcp（无独立端口）
 ```
 
 > **可达面只有本机回环**。这组工具会写库、删会话、发起出图/出视频（花的是本机额度），
@@ -63,7 +83,8 @@ pnpm mcp:http
 > （逗号分隔，不做通配），命中才回该 origin；形状由
 > `tests/mcp-http-entry-loopback.test.ts` 钉住（绑回环 + 不许通配），改回去就红。
 
-Claude Desktop 示例（`claude_desktop_config.json`）：
+Claude Desktop 示例（`claude_desktop_config.json`；**开发检出专用**，桌包改用上面的
+`/api/mcp` HTTP 地址）：
 
 ```json
 {
