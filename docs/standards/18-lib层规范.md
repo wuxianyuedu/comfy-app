@@ -212,7 +212,7 @@ ISSUE #2669）；跑绿一次由 `node scripts/affected-tests/full-suite-run.mjs
 
 1. 先用 `pnpm test:coverage` 拿到子域**实测值**；
 2. 按实测值设门槛，**不设理想值**（设高了会让无关提交变红，设低了等于没设）；
-3. 之后只升不降；
+3. 之后只升不降（机器棘轮：`scripts/gates/check-gate-thresholds.cjs` 调 `scripts/gates/coverage-threshold-ratchet.cjs`，把全部 `thresholds-*.mjs` 当前表与 `origin/master` 表逐键逐维度比较；任一维度下降必须在 `scripts/gates/.coverage-thresholds-signed.json` 的 `drops` 里写匹配的 `key + metric + movedFrom + value + movedIssue`，否则阻断）；
 4. **抬门槛只改 `vitest.config.ts`，不在本文登记数字** —— 要留批次痕迹就写在 config
    的注释里（那里已经有「台账 E7」「F13′」这类指针，与门槛同源、同批改），
    本文只负责「口径 + 怎么复算」。把数字抄进本文的那一刻，它就成了第二本账。

@@ -82,7 +82,7 @@ export function ok(a: string | null): boolean {
 
   test("登记表只放行**登记过的**形状:换个变量名或组号照计", ({ repo }) => {
     /* 豁免若做成「凡是 `x[n]!` 就放过」,它立刻变成一块谁都能蹭的空地。
-     * 这里在临时工作区里原样复刻 `LEGIT_SITES` 的一条登记（变量名 `m`、组号 `1`），
+     * 这里在临时工作区里原样复刻 `LEGIT_SITES` 的一条登记（函数 `grab`、变量名 `m`、组号 `1`），
      * 再写一个**没登记**的版本 —— 后者必须被算进去。 */
     const scriptPath = "scripts/gates/check-non-null-assertions.cjs";
     repo.write(
@@ -90,7 +90,7 @@ export function ok(a: string | null): boolean {
       repo.read(scriptPath).replace(
         "const LEGIT_SITES = new Map([",
         `const LEGIT_SITES = new Map([
-  ["src/lib/legit.ts|m|1", "exec 第 1 组"],`,
+  ["src/lib/legit.ts|grab|m|1", "exec 第 1 组"],`,
       ),
     );
     writeSrcFile(
@@ -108,7 +108,7 @@ export function ok(a: string | null): boolean {
     expect(r.output).toMatch(/1 处/);
   });
 
-  test("登记键是「文件 + 变量名 + 组下标」,行号漂移不失效力", ({ repo }) => {
+  test("登记键是「文件 + 所在函数名 + 变量名 + 组下标」,行号漂移不失效力", ({ repo }) => {
     /* 行号做键的话,删掉上面几行注释就会让豁免静默失效 —— 也就等于没登记。
      * 这里把同一个函数往下垫 30 行,豁免照旧。 */
     repo.write(
@@ -116,7 +116,7 @@ export function ok(a: string | null): boolean {
       repo.read("scripts/gates/check-non-null-assertions.cjs").replace(
         "const LEGIT_SITES = new Map([",
         `const LEGIT_SITES = new Map([
-  ["src/lib/padded.ts|m|1", "exec 第 1 组"],`,
+  ["src/lib/padded.ts|grab|m|1", "exec 第 1 组"],`,
       ),
     );
     writeSrcFile(
@@ -130,6 +130,32 @@ export function ok(a: string | null): boolean {
     const r = repo.run(["--report"]);
     expect(r.code).toBe(0);
     expect(r.output).toMatch(/0 处/);
+  });
+
+  test("同名变量在不同函数里不再一刀放行（函数名锚点）", ({ repo }) => {
+    repo.write(
+      "scripts/gates/check-non-null-assertions.cjs",
+      repo.read("scripts/gates/check-non-null-assertions.cjs").replace(
+        "const LEGIT_SITES = new Map([",
+        `const LEGIT_SITES = new Map([
+  ["src/lib/anchored.ts|grab|m|1", "exec 第 1 组"],`,
+      ),
+    );
+    writeSrcFile(
+      repo,
+      "lib/anchored.ts",
+      `export function grab(re: RegExp, s: string): string {
+  const m = re.exec(s);
+  return m ? m[1]! : "";
+}
+export function other(re: RegExp, s: string): string {
+  const m = re.exec(s);
+  return m ? m[1]! : "";
+}`,
+    );
+    const r = repo.run(["--report"]);
+    expect(r.code).toBe(0);
+    expect(r.output).toMatch(/1 处/);
   });
 
   test("v2 起扫描覆盖到 src/components / src/app / src/server(视图与服务端不再是盲区)", ({

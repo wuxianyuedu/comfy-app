@@ -23,13 +23,22 @@ const SCRIPT_REL = "gates/check-ts-nocheck-ledger.cjs";
 /** 判据的导出面（与 `module.exports` 对齐）。 */
 type Verdict = {
   added: Array<string>;
+  growth: Array<{ path: string; why: string }>;
   reasonless: Array<{ path: string; why: string }>;
+  srcHits: Array<string>;
   stale: Array<string>;
+};
+type LedgerEntry = {
+  kind?: string;
+  movedFrom?: number;
+  movedIssue?: string;
+  reason: string;
 };
 type JudgeModule = {
   judge: (input: {
+    baseline?: ReadonlyMap<string, unknown> | null;
     found: Map<string, string>;
-    ledger: Map<string, { kind?: string; reason: string }>;
+    ledger: Map<string, LedgerEntry>;
   }) => Verdict;
   narrowToStaged: (verdict: Verdict, staged: Array<string> | null) => Verdict;
   parseNocheck: (text: string) => { hit: boolean; reason: string };
@@ -106,7 +115,13 @@ describe("纯判决：三个方向 + 理由判据", () => {
   pureTest("台账与事实相符 ⇒ 三个方向都空", () => {
     const found = new Map([["scripts/a.cjs", REASON_OK]]);
     const ledger = new Map([["scripts/a.cjs", { kind: "判据执行者", reason: REASON_OK }]]);
-    vExpect(mod.judge({ found, ledger })).toEqual({ added: [], stale: [], reasonless: [] });
+    vExpect(mod.judge({ found, ledger })).toEqual({
+      added: [],
+      growth: [],
+      reasonless: [],
+      srcHits: [],
+      stale: [],
+    });
   });
 
   pureTest("清单外新增 ⇒ added 点名；台账里多出来的那份不被算进来", () => {
@@ -153,8 +168,10 @@ describe("纯判决：三个方向 + 理由判据", () => {
   pureTest("`--staged` 只收窄消息面：新增与理由按暂存面过滤，陈旧**仍然全量判**", () => {
     const v: Verdict = {
       added: ["scripts/a.cjs", "scripts/b.mjs"],
-      stale: ["scripts/gone.mjs"],
+      growth: [{ path: "scripts/new.mjs", why: "未签字" }],
       reasonless: [{ path: "scripts/a.cjs", why: "光秃" }],
+      srcHits: ["src/lib/x.ts"],
+      stale: ["scripts/gone.mjs"],
     };
     const narrowed = mod.narrowToStaged(v, ["scripts/a.cjs"]);
     vExpect(narrowed.added).toEqual(["scripts/a.cjs"]);
@@ -162,11 +179,64 @@ describe("纯判决：三个方向 + 理由判据", () => {
     /* 删掉源码的提交不带台账一起收敛，这张表从此就在说假话，而它不会再有下一次机会
      * 被发现 —— 所以这一向刻意不过滤。 */
     vExpect(narrowed.stale).toEqual(["scripts/gone.mjs"]);
+    vExpect(narrowed.growth).toEqual(v.growth);
+    vExpect(narrowed.srcHits).toEqual([]);
   });
 
   pureTest("暂存面为 null（不带 --staged）时原样放行", () => {
-    const v: Verdict = { added: ["a"], stale: ["b"], reasonless: [] };
+    const v: Verdict = {
+      added: ["a"],
+      growth: [],
+      reasonless: [],
+      srcHits: [],
+      stale: ["b"],
+    };
     vExpect(mod.narrowToStaged(v, null)).toEqual(v);
+  });
+
+  pureTest("src 下出现 @ts-nocheck ⇒ srcHits 点名（应用代码零容忍、台账也不认）", () => {
+    const found = new Map([
+      ["src/lib/a.ts", REASON_OK],
+      ["scripts/a.cjs", REASON_OK],
+    ]);
+    const ledger = new Map([["scripts/a.cjs", { kind: "判据执行者", reason: REASON_OK }]]);
+    const v = mod.judge({ found, ledger });
+    vExpect(v.srcHits).toEqual(["src/lib/a.ts"]);
+    const withLedgerSrc = mod.judge({
+      found,
+      ledger: new Map([...ledger, ["src/lib/a.ts", { kind: "判据执行者", reason: REASON_OK }]]),
+    });
+    vExpect(withLedgerSrc.srcHits).toEqual(["src/lib/a.ts"]);
+  });
+
+  pureTest("台账新增相对主干须签字：无签字红；movedFrom + movedIssue 匹配放行", () => {
+    const found = new Map([
+      ["scripts/a.cjs", REASON_OK],
+      ["scripts/new.mjs", REASON_OK],
+    ]);
+    const baseLedger = new Map([["scripts/a.cjs", { kind: "判据执行者", reason: REASON_OK }]]);
+    const baseline = new Map<string, unknown>([["scripts/a.cjs", true]]);
+    const unsigned = new Map<string, LedgerEntry>([
+      ...baseLedger,
+      ["scripts/new.mjs", { kind: "未分类", reason: REASON_OK }],
+    ]);
+    const bad = mod.judge({ found, ledger: unsigned, baseline });
+    vExpect(bad.growth).toHaveLength(1);
+    vExpect(bad.growth[0]?.path).toBe("scripts/new.mjs");
+    vExpect(bad.growth[0]?.why).toContain("movedFrom: 1");
+    const signed = new Map<string, LedgerEntry>([
+      ...baseLedger,
+      [
+        "scripts/new.mjs",
+        { kind: "未分类", reason: REASON_OK, movedFrom: 1, movedIssue: `#${"7110"}` },
+      ],
+    ]);
+    vExpect(mod.judge({ found, ledger: signed, baseline }).growth).toEqual([]);
+    const wrongIssue = new Map<string, LedgerEntry>([
+      ...baseLedger,
+      ["scripts/new.mjs", { kind: "未分类", reason: REASON_OK, movedFrom: 1, movedIssue: "7110" }],
+    ]);
+    vExpect(mod.judge({ found, ledger: wrongIssue, baseline }).growth).toHaveLength(1);
   });
 
   pureTest(
@@ -322,6 +392,85 @@ test("--update 只做加法：把**有理由**的新增收进台账，光秃的�
   const ledgerPaths = ledgerFiles.map((entry) => asRecord(entry)?.path);
   repoExpect(ledgerPaths).toContain("scripts/ok.mjs");
   repoExpect(ledgerPaths).not.toContain("scripts/bare.mjs");
+});
+
+test("src 下出现 @ts-nocheck ⇒ 退 1（应用代码零容忍）", ({ repo }) => {
+  writeLedger(repo);
+  repo.write(
+    "scripts/a.cjs",
+    `// @ts-nocheck -- ${REASON_OK}
+`,
+  );
+  repo.mkdir("src/lib");
+  repo.write(
+    "src/lib/bad.ts",
+    `// @ts-nocheck -- ${REASON_OK}
+`,
+  );
+  const r = repo.run();
+  expectGateRan(r);
+  repoExpect(r.code).toBe(1);
+  repoExpect(r.output).toContain("src 下出现 @ts-nocheck");
+  repoExpect(r.output).toContain("src/lib/bad.ts");
+});
+
+test("台账相对主干新增条目：无签字退 1，带 movedFrom + movedIssue 退 0", ({ repo }) => {
+  const baseLedger = {
+    why: "夹具台账",
+    files: [{ path: "scripts/a.cjs", kind: "判据执行者", reason: REASON_OK }],
+  };
+  repo.write(
+    "scripts/gates/.ts-nocheck-baseline.json",
+    `${JSON.stringify(baseLedger, null, 2)}
+`,
+  );
+  repo.write(
+    "scripts/a.cjs",
+    `// @ts-nocheck -- ${REASON_OK}
+`,
+  );
+  repo.git("add", "--all");
+  repo.git("commit", "-m", "baseline ledger");
+  repo.git("update-ref", "refs/remotes/origin/master", "HEAD");
+  repo.write("scripts/new.mjs", "// @ts-nocheck -- 纯 Node 宿主：不在 Next 的模块图上\n");
+  const unsigned = {
+    ...baseLedger,
+    files: [
+      ...baseLedger.files,
+      { path: "scripts/new.mjs", kind: "未分类", reason: "纯 Node 宿主：不在 Next 的模块图上" },
+    ],
+  };
+  repo.write(
+    "scripts/gates/.ts-nocheck-baseline.json",
+    `${JSON.stringify(unsigned, null, 2)}
+`,
+  );
+  const bad = repo.run();
+  expectGateRan(bad);
+  repoExpect(bad.code).toBe(1);
+  repoExpect(bad.output).toContain("新增未签字");
+  const signed = {
+    ...baseLedger,
+    files: [
+      ...baseLedger.files,
+      {
+        path: "scripts/new.mjs",
+        kind: "未分类",
+        reason: "纯 Node 宿主：不在 Next 的模块图上",
+        movedFrom: 1,
+        movedIssue: `#${"7110"}`,
+      },
+    ],
+  };
+  repo.write(
+    "scripts/gates/.ts-nocheck-baseline.json",
+    `${JSON.stringify(signed, null, 2)}
+`,
+  );
+  const ok = repo.run();
+  expectGateRan(ok);
+  repoExpect(ok.code).toBe(0);
+  repoExpect(ok.output).toContain("台账与事实相符");
 });
 
 test("真仓正控：本仓库的台账与事实相符（这一档今天不该红）", () => {
