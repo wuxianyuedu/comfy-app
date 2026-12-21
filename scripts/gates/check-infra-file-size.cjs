@@ -43,7 +43,12 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
-const { discernRoots, skipUnlessStagedTouches, readStagedPaths } = require("./gate-scan-read.cjs");
+const {
+  discernRoots,
+  skipUnlessStagedTouches,
+  readForScan,
+  readStagedPaths,
+} = require("./gate-scan-read.cjs");
 const { renderProximityLines } = require("./file-size-proximity.cjs");
 const {
   addedFilesOverLimit,
@@ -241,16 +246,7 @@ function main() {
           recommended: R5_RECOMMENDED_LINES,
           shrinkStep: R5_SHRINK_STEP,
           accept: acceptInfra,
-          readText: (rel) => {
-            try {
-              return fs.readFileSync(path.join(ROOT, rel), "utf8");
-            } catch (error) {
-              if (error?.code === "ENOENT") {
-                return null;
-              }
-              throw error;
-            }
-          },
+          readText: (rel) => readForScan(path.join(ROOT, rel)),
           root: ROOT,
         });
   const newFiles =
