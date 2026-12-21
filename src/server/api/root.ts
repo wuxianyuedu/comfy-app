@@ -18,6 +18,7 @@ import { assetRouter } from "~/server/api/routers/asset";
 import { characterLibraryRouter } from "~/server/api/routers/character-library";
 import { generationControlRouter } from "~/server/api/routers/generation-control";
 import { codeFilmRouter } from "~/server/api/routers/code-film";
+import { workshopRouter } from "~/server/api/routers/workshop";
 
 /**
  * 服务端主路由：`/api/routers` 新增路由须在此手工登记，登记即欠「执行者」（测试能真调用，E3 照出
@@ -44,6 +45,7 @@ export const appRouter = createTRPCRouter({
   characterLibrary: characterLibraryRouter,
   generationControl: generationControlRouter,
   codeFilm: codeFilmRouter,
+  workshop: workshopRouter,
 });
 
 // 对外导出 API 的类型定义

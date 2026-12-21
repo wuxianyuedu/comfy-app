@@ -22,11 +22,16 @@ import { logger } from "~/lib/core/logger";
 import { errorText } from "~/lib/error-message";
 import { uploadImage } from "./client";
 
+export type SynthesizeFirstFrameResult = {
+  imageUrl: string;
+  taskId: string;
+};
+
 export async function synthesizeFirstFrame(opts: {
   negative?: string;
   projectId?: string | null;
   prompt: string;
-  /** 表演参考视频（ISSUE #5296）：角色卡里已确认的表演参照地址，按参考图口下发，
+  /** 表演参考视频：角色卡里已确认的表演参照地址，按参考图口下发，
    *  让镜头生成拿到「会动会说话」的角色锚点；没配则工作流用既有参考图。 */
   referenceImages?: Array<string>;
   /** 采样种子：给了就落到工作流的「种子」口上（作者没连这一口则落不下去、用图内 seed）。
@@ -36,7 +41,7 @@ export async function synthesizeFirstFrame(opts: {
   userId: string;
   /** 用来合成首帧的**图类**工作流库工作流 id。 */
   workflowId: string;
-}): Promise<string> {
+}): Promise<SynthesizeFirstFrameResult> {
   const { userId, workflowId, prompt, negative, size, projectId, seed, referenceImages } = opts;
   const { taskId } = await createWorkflowRunTask({
     userId,
@@ -88,7 +93,7 @@ export async function synthesizeFirstFrame(opts: {
   if (res.name === undefined || res.name === "") {
     throw new Error("首帧上传失败");
   }
-  return res.name;
+  return { imageUrl: res.name, taskId };
 }
 // 成功时以第一张生成图的本地路径 resolve；出错/超时 reject。
 //

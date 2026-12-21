@@ -17,7 +17,7 @@ export async function generateShotPreview(opts: {
   workflowId: string;
 }): Promise<string | null> {
   try {
-    return await synthesizeFirstFrame({
+    const result = await synthesizeFirstFrame({
       negative: opts.negative,
       projectId: opts.projectId,
       prompt: opts.prompt,
@@ -26,6 +26,7 @@ export async function generateShotPreview(opts: {
       userId: opts.userId,
       workflowId: opts.workflowId,
     });
+    return result.imageUrl;
   } catch {
     return null;
   }

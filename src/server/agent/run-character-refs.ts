@@ -60,7 +60,7 @@ export async function execCharacterRefs(
   const made = new Map<string, string>();
   for (const character of targets) {
     try {
-      const url = await synthesizeFirstFrame({
+      const { imageUrl } = await synthesizeFirstFrame({
         negative: buildCharacterNegative(character),
         projectId,
         prompt: buildCharacterPrompt(character),
@@ -69,7 +69,7 @@ export async function execCharacterRefs(
         userId,
         workflowId: run.imageWorkflowId,
       });
-      made.set(character.id, url);
+      made.set(character.id, imageUrl);
     } catch {
       /* catch-ignore: 单角色失败：不影响其它角色与后续阶段；缺图仍能在工坊手动补。 */
     }
@@ -165,7 +165,7 @@ export async function execCharacterThreeViews(
       continue;
     }
     try {
-      const url = await synthesizeFirstFrame({
+      const { imageUrl } = await synthesizeFirstFrame({
         negative: buildCharacterNegative(character),
         projectId,
         prompt: threeViewPromptOf(character),
@@ -175,7 +175,7 @@ export async function execCharacterThreeViews(
         userId,
         workflowId: run.imageWorkflowId,
       });
-      made.set(character.id, url);
+      made.set(character.id, imageUrl);
     } catch {
       /* catch-ignore: 单角色失败：不影响其它角色与后续阶段；缺图仍能在工坊手动补。 */
     }
