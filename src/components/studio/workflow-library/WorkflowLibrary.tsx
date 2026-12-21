@@ -237,6 +237,7 @@ export const WorkflowLibrary = () => {
             }}
             pendingLoading={c.pendingLoading}
             pendingRows={c.pendingRows}
+            refreshing={c.refreshing}
             search={c.search}
             selectedId={c.selectedId}
             selectionMode={batchSelectionMode}

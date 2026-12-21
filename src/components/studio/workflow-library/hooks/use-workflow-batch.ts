@@ -25,7 +25,7 @@ export type WorkflowBatchController = {
 export function useWorkflowBatch(args: {
   applyEnabled: (id: string, enabled: boolean) => Promise<void>;
   patchTags: (id: string, names: Array<string>) => Promise<string | null>;
-  reload: () => void;
+  reload: () => unknown;
   remove: (id: string) => Promise<void>;
   rows: Array<WorkflowRow>;
   setRows: (updater: (rows: Array<WorkflowRow>) => Array<WorkflowRow>) => void;
