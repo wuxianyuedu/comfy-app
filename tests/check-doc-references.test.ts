@@ -1348,15 +1348,19 @@ describe("产物路径布局的字面量核对（artifact.layout）", () => {
     const facts = await loadFacts();
     const fact = facts.find((f) => f.key === "artifact.layout");
     expect(fact?.kind).toBe("layout");
-    const layout = fact?.extract() as
-      | { legacySubdirs: Array<string>; root: string; sublayers: Array<string> }
-      | undefined;
-    expect(layout?.root).toBe("generated");
+    /* 外来值先落 `unknown`、过守卫再使用（不用类型断言 ——
+     * `typescript/no-unsafe-type-assertion` 会拦「比原类型更窄」的断言）。 */
+    const raw: unknown = fact?.extract();
+    expect(isRecord(raw)).toBe(true);
+    const layout = isRecord(raw) ? raw : {};
+    expect(layout.root).toBe("generated");
     // 子层从他处现扫：至少含资产 / 角色 / 成片 / 素材（判据落空 = 恒绿）
+    const sublayers = Array.isArray(layout.sublayers) ? layout.sublayers : [];
     for (const name of ["assets", "character-library", "films", "materials"]) {
-      expect(layout?.sublayers, `固定子层里缺 ${name}`).toContain(name);
+      expect(sublayers, `固定子层里缺 ${name}`).toContain(name);
     }
-    expect(layout?.legacySubdirs).toContain("projects");
+    const legacy = Array.isArray(layout.legacySubdirs) ? layout.legacySubdirs : [];
+    expect(legacy).toContain("projects");
   });
 
   it("旧布局写进文档 → doc:check 红，点名旧布局与当前布局", () => {
