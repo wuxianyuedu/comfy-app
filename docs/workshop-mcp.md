@@ -113,6 +113,8 @@ Claude Desktop 示例（`claude_desktop_config.json`；**开发检出专用**，
 | `workshop_generate_image`        | 为镜头/角色生图（`channel: "api"`）                                                                                                                                                              |
 | `workshop_submit_video`          | 提交图生/文生视频任务                                                                                                                                                                            |
 | `workshop_poll_video`            | 轮询视频任务，完成时回写 `clipUrl`                                                                                                                                                               |
+| `workshop_get_task_status`       | 按任务 ID 查询生成任务状态（与应用任务同一账本）                                                                                                                                                 |
+| `workshop_cancel_task`           | 按任务 ID 取消生成任务（与应用任务同一账本）                                                                                                                                                     |
 | `workshop_compose_final`         | 成片合成：写出合成清单 JSON（`render:true` 且 ffmpeg 可用时合成 mp4）                                                                                                                            |
 | `workshop_set_comfy_workflow`    | 配置 ComfyUI 通道（默认模型 / 自定义生图 / 图生视频工作流模板）                                                                                                                                  |
 | `codefilm_generate_contract`     | 把剧本交给 LLM 编译为制片合同（共享地图 / 镜头表 / 时间轴 / 动作节拍），最多 3 次有界 QA 修复重试                                                                                                |
