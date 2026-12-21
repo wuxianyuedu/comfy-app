@@ -82,6 +82,7 @@ export type Section =
   | "dataLocation"
   | "sizePresets"
   | "exit"
+  | "agent"
   | "logs"
   | "objectInfoCache";
 export type OllamaStatus = "checking" | "starting" | "up" | "down";
@@ -287,6 +288,7 @@ export const SETTINGS_SECTIONS: Array<{ id: Section; label: string }> = [
   { id: "dataLocation", label: "数据存放位置" },
   { id: "sizePresets", label: "尺寸配置表" },
   { id: "exit", label: "退出与后台服务" },
+  { id: "agent", label: "AI 指挥" },
   { id: "logs", label: "日志" },
   { id: "objectInfoCache", label: "object_info 缓存" },
 ];

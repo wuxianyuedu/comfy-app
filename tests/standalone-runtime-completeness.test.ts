@@ -149,6 +149,50 @@ describe("产物缺失时的跳过逻辑（守卫自身的可运行性）", () =
  * "output: standalone" 那句警告读成拒绝而加了 standalone 分支，实测照常起、换入口后 E2E 几乎全红（检出里
  * standalone 载荷不完整：缺 .next/static ⇒ 前端不 hydrate，server.js chdir ⇒ 空库）。故 `scripts/start.mjs` 不许带该分支。
  */
+/**
+ * 随包分发的 AI 指挥 CLI：内置对话工具移除后，桌包里唯一能指挥应用的
+ * 机器入口就是 `node <载荷>/scripts/platform/agent-film.mjs`。它与应用内 MCP 路由
+ * 一起构成「分发版有 AI 指挥面」这件事；漏登记的表现是「分发版没有任何 AI 入口」，
+ * 而构建期不会报错。三条判据：① 剔除侧白名单（保住文件不被剪掉）；② 数产物侧
+ * 白名单（检出不许把它判成违规）；③ 装配断言（真的在载荷里）——三者同源，缺一即红。
+ */
+describe("随包 CLI：agent-film.mjs 必须进 standalone 产物", () => {
+  const CLI_REL = "platform/agent-film.mjs";
+  const stripSource = readCode("scripts/standalone-private-inputs.mjs");
+  const checkerSource = readCode("scripts/gates/check-standalone-contents.cjs");
+  const buildSource = readCode("scripts/build-desktop.mjs");
+
+  it("剔除侧 RUNTIME_SCRIPTS 登记了 CLI（与它 import 的 app-port.mjs 并列）", () => {
+    expect(stripSource).toContain(`"${CLI_REL}"`);
+    expect(stripSource).toContain('"app-port.mjs"');
+  });
+
+  it("数产物侧 ALLOWED_SCRIPTS 同源登记（集合相等由 dist-artifact-hygiene 守）", () => {
+    expect(checkerSource).toContain(`"${CLI_REL}"`);
+  });
+
+  it("build-desktop 的载荷必备件断言点名了 CLI", () => {
+    expect(buildSource).toContain(`"scripts/${CLI_REL}"`);
+  });
+
+  it("CLI 的 --help 是零依赖纯 Node 路径（不引 pnpm / tsx / 检出内 TS）", () => {
+    const cli = readCode(`scripts/${CLI_REL}`);
+    expect(cli).toContain('case "--help"');
+    expect(cli).not.toMatch(/from\s+["']~\//);
+    // 它只 import app-port.mjs 与 node: 内置模块 —— 后者已在上面被白名单覆盖。
+    expect(cli).toContain("../app-port.mjs");
+  });
+
+  /* 产物级：真数 CLI 与它的端口解析依赖在不在（与下面 Next 运行时脚本同一道产物门，
+   * 缺件在构建期静默，只有数产物才看得见）。没装配过时跳过，不把「没构建」说成「缺件」。 */
+  it.for([CLI_REL, "app-port.mjs"])("产物里 scripts/%s 在位（装配过才判）", (rel) => {
+    if (!existsSync(standaloneDir)) {
+      return;
+    }
+    expect(existsSync(join(standaloneDir, "scripts", rel))).toBe(true);
+  });
+});
+
 describe("`pnpm start` 的入口：仓库检出里必须走 `next start`（不换 standalone 入口）", () => {
   const source = readCode("scripts/start.mjs");
 
