@@ -21,7 +21,14 @@ vi.mock("~/lib/llm/prompts", () => ({
   buildScriptMarkdownMessages: () => [{ role: "user", content: "x" }],
 }));
 const synthesizeFirstFrame = vi.hoisted(() =>
-  vi.fn((_opts: unknown): string | Promise<string> => "/api/generated/shot.png"),
+  vi.fn(
+    (
+      _opts: unknown,
+    ): { imageUrl: string; taskId: string } | Promise<{ imageUrl: string; taskId: string }> => ({
+      imageUrl: "/api/generated/shot.png",
+      taskId: "task-mock-1",
+    }),
+  ),
 );
 vi.mock("~/lib/comfyui/firstframe", () => ({ synthesizeFirstFrame }));
 /* 草图预览（ISSUE #5216）是额外一条生图调用：默认返回「没出成」，保持既有「每镜一次正式生图」
@@ -735,7 +742,7 @@ describe("advanceRunLoop · 用户意图位不被引擎回写（#3893）", () =>
   it("生图动作执行期间用户取消：引擎收口不把 cancelled 回退成 running/done", async () => {
     synthesizeFirstFrame.mockImplementationOnce(async () => {
       await setUserStatus("cancelled")();
-      return "/api/generated/shot.png";
+      return { imageUrl: "/api/generated/shot.png", taskId: "task-mock-1" };
     });
     await seed(
       {
@@ -753,7 +760,7 @@ describe("advanceRunLoop · 用户意图位不被引擎回写（#3893）", () =>
   it("生图动作执行期间用户暂停：引擎收口写被跳过，run 停在 paused", async () => {
     synthesizeFirstFrame.mockImplementationOnce(async () => {
       await setUserStatus("paused")();
-      return "/api/generated/shot.png";
+      return { imageUrl: "/api/generated/shot.png", taskId: "task-mock-1" };
     });
     await seed(
       {

@@ -28,6 +28,10 @@ vi.mock("~/server/mcp/workshop-mcp", () => ({
   },
 }));
 
+vi.mock("~/server/mcp/app-media-executor", () => ({
+  createAppMediaExecutor: () => undefined,
+}));
+
 import { DELETE, GET, POST } from "./route";
 
 const URL = "http://127.0.0.1:4321/api/mcp";

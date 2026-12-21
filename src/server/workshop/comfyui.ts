@@ -257,16 +257,22 @@ export function buildTxt2ImgWorkflow(input: {
   };
 }
 
-/** 把模板里的 {{prompt}}/{{negative}}/{{image}} 替换为实际值。
+/** 把模板里的占位符替换为实际值。
  *
- *  先解析成结构、再对**字符串值**做替换（#4414）：此前在 JSON.stringify 的文本上
- *  做裸字符串手术——prompt / negative 里带 `"`、`\` 或换行（图像提示词里极常见）
- *  时，替换结果是非法 JSON，JSON.parse 抛 SyntaxError，整次生成失败。占位符
- *  位于 ComfyUI API 图节点的字符串字段内，按值遍历替换与原口径同范围（整树），
- *  但值本身不再需要是合法 JSON 片段。 */
+ *  先解析成结构、再对**字符串值**做替换：此前在 JSON.stringify 的文本上做裸字符串手术，
+ *  prompt / negative 里带引号、反斜杠或换行时会产出非法 JSON。占位符位于 ComfyUI API
+ *  图节点的字符串字段内，按值遍历替换与原口径同范围（整树）。 */
 export function substitutePlaceholders(
   template: unknown,
-  vars: { audio?: string; image?: string; negative?: string; prompt: string },
+  vars: {
+    audio?: string;
+    height?: number;
+    image?: string;
+    images?: Array<string>;
+    negative?: string;
+    prompt: string;
+    width?: number;
+  },
 ): unknown {
   let parsed: unknown = template;
   if (typeof template === "string") {
@@ -282,13 +288,29 @@ export function substitutePlaceholders(
 /** 深度遍历：字符串值做占位替换，数组 / 对象递归，其余原样返回。 */
 function substituteInValue(
   value: unknown,
-  vars: { audio?: string; image?: string; negative?: string; prompt: string },
+  vars: {
+    audio?: string;
+    height?: number;
+    image?: string;
+    images?: Array<string>;
+    negative?: string;
+    prompt: string;
+    width?: number;
+  },
 ): unknown {
   if (typeof value === "string") {
     let out = value.split("{{prompt}}").join(vars.prompt);
     out = out.split("{{negative}}").join(vars.negative ?? "");
-    out = out.split("{{image}}").join(vars.image ?? "");
-    return out.split("{{audio}}").join(vars.audio ?? "");
+    out = out.split("{{image}}").join(vars.image ?? vars.images?.[0] ?? "");
+    out = out.split("{{audio}}").join(vars.audio ?? "");
+    out = out.split("{{width}}").join(vars.width === undefined ? "" : String(vars.width));
+    out = out.split("{{height}}").join(vars.height === undefined ? "" : String(vars.height));
+    if (vars.images) {
+      for (let i = 0; i < vars.images.length; i++) {
+        out = out.split(`{{image${i + 1}}}`).join(vars.images[i] ?? "");
+      }
+    }
+    return out;
   }
   if (Array.isArray(value)) {
     return value.map((item) => substituteInValue(item, vars));
@@ -338,17 +360,11 @@ export async function runComfyWorkflow(
   }
 
   if (timedOut) {
-    /* 超时 ≠ 完成（ISSUE #3878）：原先把「10 分钟没等到」落进「完成但没有输出
-     * 文件」的失败分支，排障方向全错；且 ComfyUI 侧该 prompt 仍在消耗 GPU、
-     * 无人取消。这里单独报错，并尽力 /interrupt 停掉在跑的 prompt（尽力而为，
-     * 失败不掩盖主错误——interrupt 不区分 prompt，误伤面由「本应用单飞」兜住）。 */
-    void safeFetch(`${comfyBase()}/api/interrupt`, {
-      method: "POST",
-      signal: AbortSignal.timeout(5000),
-      scenario: "llm-upstream",
-    }).catch(() => undefined);
+    /* 超时 ≠ 完成：原先把「10 分钟没等到」落进「完成但没有输出文件」的失败分支，
+     * 排障方向全错。这里单独报错；不调 /api/interrupt —— 该接口不区分 prompt，
+     * 会误伤应用正在跑的任务（本 MCP 通道与应用不共享同一执行栈）。 */
     throw new Error(
-      `ComfyUI 任务 10 分钟仍未等到结果（已尽力中断 prompt ${promptId}）——请确认工作流规模 / 模型加载或 ComfyUI 负载后重试`,
+      `ComfyUI 任务 10 分钟仍未等到结果（prompt ${promptId}）——请确认工作流规模 / 模型加载或 ComfyUI 负载后重试`,
     );
   }
 
@@ -383,26 +399,42 @@ export async function runComfyWorkflow(
 export async function generateImageViaComfyUI(input: {
   negative?: string;
   prompt: string;
+  referenceImages?: Array<string>;
   sessionId?: string;
   /** 尺寸表达（比例 + 分辨率 / 比例 + 百万像素 + 倍数）；缺省走图片场景默认档。 */
   size?: SizeSpec;
 }): Promise<string> {
   const settings = loadSettings();
-  /* 生效的尺寸表现读磁盘（ISSUE #3972）：设置里改过的表、随代码更新过的项目
+  /* 生效的尺寸表现读磁盘：设置里改过的表、随代码更新过的项目
    * 默认，都在这份里 —— 宽高换算与界面同源。 */
   const sizeTable = await loadSizePresetTable();
-  const workflow =
-    settings.imageWorkflow !== undefined && settings.imageWorkflow !== null
-      ? substitutePlaceholders(settings.imageWorkflow, {
-          prompt: input.prompt,
-          negative: input.negative,
-        })
-      : buildTxt2ImgWorkflow({
-          prompt: input.prompt,
-          negative: input.negative,
-          size: input.size,
-          table: sizeTable,
-        });
+  const dims = sizeDimsForImage(input.size, sizeTable);
+  let workflow: unknown;
+  if (settings.imageWorkflow !== undefined && settings.imageWorkflow !== null) {
+    const images: Array<string> = [];
+    for (const ref of input.referenceImages ?? []) {
+      if (!ref) continue;
+      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
+      const buf = await fetchToBuffer(ref);
+      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
+      images.push(await uploadComfyImage(buf, `workshop-ref-${randomUUID().slice(0, 8)}.png`));
+    }
+    workflow = substitutePlaceholders(settings.imageWorkflow, {
+      prompt: input.prompt,
+      negative: input.negative,
+      image: images[0],
+      images,
+      width: dims.width,
+      height: dims.height,
+    });
+  } else {
+    workflow = buildTxt2ImgWorkflow({
+      prompt: input.prompt,
+      negative: input.negative,
+      size: input.size,
+      table: sizeTable,
+    });
+  }
   const { files } = await runComfyWorkflow(workflow, {
     sessionId: input.sessionId,
   });

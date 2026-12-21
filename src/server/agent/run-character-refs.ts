@@ -60,7 +60,7 @@ export async function execCharacterRefs(
   for (const character of targets) {
     try {
       // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：逐个角色复用同一张图类工作流
-      const url = await synthesizeFirstFrame({
+      const { imageUrl } = await synthesizeFirstFrame({
         negative: buildCharacterNegative(character),
         projectId,
         prompt: buildCharacterPrompt(character),
@@ -69,7 +69,7 @@ export async function execCharacterRefs(
         userId,
         workflowId: run.imageWorkflowId,
       });
-      made.set(character.id, url);
+      made.set(character.id, imageUrl);
     } catch {
       // 单角色失败：不影响其它角色与后续阶段；缺图仍能在工坊手动补。
     }
@@ -167,7 +167,7 @@ export async function execCharacterThreeViews(
     }
     try {
       // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：逐个角色复用同一张图类工作流
-      const url = await synthesizeFirstFrame({
+      const { imageUrl } = await synthesizeFirstFrame({
         negative: buildCharacterNegative(character),
         projectId,
         prompt: threeViewPromptOf(character),
@@ -177,7 +177,7 @@ export async function execCharacterThreeViews(
         userId,
         workflowId: run.imageWorkflowId,
       });
-      made.set(character.id, url);
+      made.set(character.id, imageUrl);
     } catch {
       // 单角色失败：不影响其它角色与后续阶段；缺图仍能在工坊手动补。
     }

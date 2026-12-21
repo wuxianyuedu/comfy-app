@@ -28,6 +28,95 @@ import { extractTailFrameUrl } from "./tail-frame";
 // 必须带**工作流库视频工作流 id**；没有首帧时用同一份 params 的**图类工作流 id** 本地合成一张再喂。
 // 种子口径与 Agent 逐镜生图一致：每次自主出图带新随机 seed，且只经「种子」对外参数下发（落已连的
 // seed / noise_seed 端口，未连则进 unmatched 用图内 seed），运行期绝不改写工作流节点。
+async function submitI2vTask(opts: {
+  duration: number;
+  effectivePrompt: string;
+  fps: number;
+  frames: number;
+  inputImage: string;
+  lipSyncFallback: string | null;
+  shot: { negative?: string | null };
+  size: ReturnType<typeof toSizeSpec>;
+  userId: string;
+  videoWorkflowId: string;
+}): Promise<{ lipSyncFallback?: string; taskId: string; via: "lipSync" | "i2v" }> {
+  if (!opts.videoWorkflowId) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "镜头缺少「工作流库视频工作流 id」，无法本地生成",
+    });
+  }
+  const { taskId } = await createWorkflowRunTask({
+    userId: opts.userId,
+    workflowId: opts.videoWorkflowId,
+    values: {
+      prompt: opts.effectivePrompt,
+      ...(opts.shot.negative !== null && opts.shot.negative !== ""
+        ? { negativePrompt: opts.shot.negative }
+        : {}),
+      firstFrame: opts.inputImage,
+      frames: opts.frames,
+      duration: opts.duration,
+      size: opts.size,
+      seed: randomSeed(),
+    },
+  });
+  const result: { lipSyncFallback?: string; taskId: string; via: "lipSync" | "i2v" } = {
+    taskId,
+    via: "i2v",
+  };
+  if (opts.lipSyncFallback !== null) result.lipSyncFallback = opts.lipSyncFallback;
+  return result;
+}
+
+function effectiveVideoPrompt(params: Record<string, unknown>, prompt: string): string {
+  const coverageFrom = typeof params.coverageFrom === "string" ? params.coverageFrom : "";
+  if (coverageFrom === "") return prompt;
+  return `${prompt}, ${coveragePromptSuffix(params.coveragePreset)}`;
+}
+
+async function resolveVideoInputImage(opts: {
+  params: Record<string, unknown>;
+  projectId?: string | null;
+  shot: { negative?: string | null; prompt: string };
+  size: ReturnType<typeof toSizeSpec>;
+  userId: string;
+}): Promise<string> {
+  const rawInputImage = opts.params.inputImage ?? opts.params.firstFrame;
+  let inputImage: string = typeof rawInputImage === "string" ? rawInputImage : "";
+  const coverageFrom = typeof opts.params.coverageFrom === "string" ? opts.params.coverageFrom : "";
+  const relayFrom =
+    coverageFrom === ""
+      ? typeof opts.params.tailFrameFrom === "string"
+        ? opts.params.tailFrameFrom
+        : ""
+      : coverageFrom;
+  if (relayFrom !== "") {
+    const tail = await extractTailFrameUrl(relayFrom);
+    if (tail !== null) inputImage = tail;
+  }
+  if (inputImage !== "") inputImage = await resolveFilmFirstFrame(inputImage);
+  if (inputImage) return inputImage;
+
+  const imageWorkflowId =
+    typeof opts.params.imageWorkflowId === "string" ? opts.params.imageWorkflowId : "";
+  if (!imageWorkflowId) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "镜头缺少首帧，且没有配置「工作流库图类工作流 id」可用于合成首帧",
+    });
+  }
+  const firstFrame = await synthesizeFirstFrame({
+    userId: opts.userId,
+    workflowId: imageWorkflowId,
+    prompt: opts.shot.prompt,
+    negative: opts.shot.negative ?? undefined,
+    size: opts.size,
+    seed: randomSeed(),
+  });
+  return firstFrame.imageUrl;
+}
+
 export async function generateVideoShot(
   userId: string,
   shot: { negative?: string | null; params?: unknown; prompt: string },
@@ -58,105 +147,41 @@ export async function generateVideoShot(
 
   const size = toSizeSpec(params.size ?? NATIVE_SHOT_VIDEO_SIZE);
 
-  // inputImage 为 "" 等 falsy 值时仍需走下方合成首帧分支：外来值不是字符串时
-  // 也按「没有首帧」回落（既有默认分支），不把脏值原样喂给工作流。
-  const rawInputImage = params.inputImage ?? params.firstFrame;
-  let inputImage: string = typeof rawInputImage === "string" ? rawInputImage : "";
-  /* 工坊定稿的分镜图是 `/api/generated/...` 产物地址（ISSUE #5141）：ComfyUI 的
-   * LoadImage 只认 input 目录里的文件名，先落盘读字节再上传，换成上传后的名字。 */
-  /* 跨镜接力优先于定稿图（ISSUE #5212）：上一镜片段的尾帧作本镜首帧；
-   * 抽帧失败回落定稿图，不阻断生成。 */
-  /* 机位覆盖（ISSUE #5297）：基础动作片段优先——从它抽末帧当覆盖镜的视觉锚点，
-   * 让同一动作在不同机位有同一姿态起点；抽帧失败回落普通尾帧/定稿图。 */
-  const coverageFrom = typeof params.coverageFrom === "string" ? params.coverageFrom : "";
-  const relayFrom =
-    coverageFrom === ""
-      ? typeof params.tailFrameFrom === "string"
-        ? params.tailFrameFrom
-        : ""
-      : coverageFrom;
-  if (relayFrom !== "") {
-    const tail = await extractTailFrameUrl(relayFrom);
-    if (tail !== null) {
-      inputImage = tail;
-    }
-  }
-  if (inputImage !== "") {
-    inputImage = await resolveFilmFirstFrame(inputImage);
-  }
-
-  if (!inputImage) {
-    const imageWorkflowId =
-      typeof params.imageWorkflowId === "string" ? params.imageWorkflowId : "";
-    if (!imageWorkflowId) {
-      throw new TRPCError({
-        code: "PRECONDITION_FAILED",
-        message: "镜头缺少首帧，且没有配置「工作流库图类工作流 id」可用于合成首帧",
-      });
-    }
-    inputImage = await synthesizeFirstFrame({
-      userId,
-      workflowId: imageWorkflowId,
-      prompt: shot.prompt,
-      negative: shot.negative ?? undefined,
-      size,
-      seed: randomSeed(),
-    });
-  }
-
+  const inputImage = await resolveVideoInputImage({
+    params,
+    projectId: refs.projectId,
+    shot,
+    size,
+    userId,
+  });
   const frames = typeof params.frames === "number" ? params.frames : 81;
   const fps = typeof params.fps === "number" && params.fps > 0 ? params.fps : 16;
   const duration = typeof params.duration === "number" ? params.duration : frames / fps;
-  /* 覆盖镜把机位约束接在镜头提示词之后：保留基础动作的站位/方向/服装。 */
-  const effectivePrompt =
-    coverageFrom === ""
-      ? shot.prompt
-      : `${shot.prompt}, ${coveragePromptSuffix(params.coveragePreset)}`;
-  /* 口型通道（ISSUE #6262）：有对白音轨 + 配了口型工作流时，落一条 API 口型任务；
-   * 缺任一项回落工作流库图生视频，并把回落读数交给调用方落日志 / params。 */
-  if (useLipSync) {
-    const taskId = await createLipSyncVideoTask({
-      audioRef: audioPath,
-      imageName: inputImage,
-      negative: shot.negative ?? undefined,
-      params: { duration, fps, frames, size },
-      projectId: refs.projectId,
-      prompt: effectivePrompt,
-      shotId: refs.shotId,
-      template: lipSyncTemplate,
-      userId,
-    });
-    return { taskId, via: "lipSync" };
-  }
-
-  if (!videoWorkflowId) {
-    throw new TRPCError({
-      code: "PRECONDITION_FAILED",
-      message: "镜头缺少「工作流库视频工作流 id」，无法本地生成",
-    });
-  }
-  const { taskId } = await createWorkflowRunTask({
-    userId,
-    workflowId: videoWorkflowId,
-    values: {
-      prompt: effectivePrompt,
-      ...(shot.negative !== null && shot.negative !== "" ? { negativePrompt: shot.negative } : {}),
-      firstFrame: inputImage,
-      frames,
-      /* 秒制时长口拿秒、帧制口拿帧（ISSUE #5139）；两种单位都随载荷下发，
-       * 由端口按自己的落点挑，不再把 49 帧当 49 秒。 */
+  const effectivePrompt = effectiveVideoPrompt(params, shot.prompt);
+  if (!useLipSync) {
+    return submitI2vTask({
       duration,
+      effectivePrompt,
+      fps,
+      frames,
+      inputImage,
+      lipSyncFallback,
+      shot,
       size,
-      seed: randomSeed(),
-    },
-  });
-
-  const result: { lipSyncFallback?: string; taskId: string; via: "lipSync" | "i2v" } = {
-    taskId,
-    via: "i2v",
-  };
-  if (lipSyncFallback !== null) {
-    result.lipSyncFallback = lipSyncFallback;
+      userId,
+      videoWorkflowId,
+    });
   }
-  return result;
+  const taskId = await createLipSyncVideoTask({
+    audioRef: audioPath,
+    imageName: inputImage,
+    negative: shot.negative ?? undefined,
+    params: { duration, fps, frames, size },
+    projectId: refs.projectId,
+    prompt: effectivePrompt,
+    shotId: refs.shotId,
+    template: lipSyncTemplate,
+    userId,
+  });
+  return { taskId, via: "lipSync" };
 }

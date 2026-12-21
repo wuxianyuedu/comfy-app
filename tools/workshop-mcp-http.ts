@@ -51,7 +51,9 @@ const httpServer = http.createServer((req, res) => {
 
 async function handlePost(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   try {
-    const mcp = buildWorkshopMcpServer();
+    const { createHttpMediaExecutor } = await import("@/server/workshop/app-client");
+    const baseUrl = process.env.COMFYAPP_URL ?? "http://127.0.0.1:3000";
+    const mcp = buildWorkshopMcpServer({ media: createHttpMediaExecutor(baseUrl) });
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
