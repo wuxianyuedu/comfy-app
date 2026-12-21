@@ -84,7 +84,6 @@ beforeEach(() => {
     exitKillComfyui: false,
     exitKillOllama: true,
     closeKeepTray: false,
-    loginRequired: false,
   });
   vi.mocked(resolveComfyLaunchPlan).mockReturnValue(plan);
   vi.mocked(findPidForMainPyDetailed).mockResolvedValue({
