@@ -186,17 +186,51 @@ export const publicProcedure = t.procedure.use(timingMiddleware);
 /**
  * 需用户身份的 procedure，保证 ctx.user 非 null。无登录流程时 `requireServerUser`
  * 始终回落演示用户（ISSUE #3827），因此这里不会因缺少会话而拒绝请求。
+ *
+ * 写过程（mutation）在这里**统一挂一层限流**：此前只有 3 个 procedure 走
+ * `rateLimitedProcedure`，其余约 200 个写过程没有任何频率约束，也没有登记。
+ * 全量这一档取宽预算（10 秒 120 次）—— 批量上传、逐镜生成、自动保存这类
+ * 用户动作会在一个窗口里发几十条 mutation，按敏感的 20 次会把正常操作打成 429；
+ * 敏感操作（删除 / 导出 / 提权）仍走下面更严的 `rateLimitedProcedure`，两档
+ * 各自独立计数、互不掩盖。
  */
-export const authedProcedure = t.procedure.use(timingMiddleware).use(async ({ ctx, next }) => {
-  const user = ctx.user ?? (await requireServerUser(ctx.session));
-  if (!user) {
-    throw new TRPCError({
-      code: "UNAUTHORIZED",
-      message: "需要登录后才能执行该操作",
-    });
-  }
-  return next({ ctx: { ...ctx, user } });
-});
+export const authedProcedure = t.procedure
+  .use(timingMiddleware)
+  .use(async ({ ctx, next }) => {
+    const user = ctx.user ?? (await requireServerUser(ctx.session));
+    if (!user) {
+      throw new TRPCError({
+        code: "UNAUTHORIZED",
+        message: "需要登录后才能执行该操作",
+      });
+    }
+    return next({ ctx: { ...ctx, user } });
+  })
+  .use(async ({ ctx, next, type }) => {
+    if (type !== "mutation") {
+      return next({ ctx });
+    }
+    const user = ctx.user;
+    if (user === null || user === undefined) {
+      return next({ ctx });
+    }
+    if (
+      !checkRateLimit(`mutation:${user.id}`, MUTATION_RATE_LIMIT_MAX, MUTATION_RATE_LIMIT_WINDOW_MS)
+    ) {
+      throw new TRPCError({
+        code: "TOO_MANY_REQUESTS",
+        message: "写操作过于频繁，请稍后再试",
+      });
+    }
+    return next({ ctx });
+  });
+
+/**
+ * 写过程的全局限流预算（判据与理由见 `authedProcedure`）：10 秒窗口 120 次。
+ * 敏感操作另有更严的一档（`rateLimitedProcedure`，走 `checkRateLimit` 默认预算）。
+ */
+const MUTATION_RATE_LIMIT_MAX = 120;
+const MUTATION_RATE_LIMIT_WINDOW_MS = 10_000;
 
 /**
  * 带限流的「需登录」procedure：对敏感操作（提权、删除、导出等）按 userId 做滑动窗口限流，防脚本暴力调用；

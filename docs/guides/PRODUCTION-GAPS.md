@@ -386,11 +386,15 @@
       里的 `public/generated/…`）不是路径构造、不在扫描面内 —— 视图层引不到这份纯 Node
       地基（`node:path` 会被客户端打包判据拦），所以它们只能跟着「搬根」那天一起改，
       已挂进 A13 残留那条。
-- [ ] **A9 限流覆盖面不全** —— [承接单 7165](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7165)：`middleware.ts` 那半已不成立（Next 16 约定名换成
+- [x] **A9 限流覆盖面不全（已收：REST 写路由 26/26 挂闸 + tRPC 写过程全量档 + 防复发硬闸）** —— [承接单 7165](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7165)：`middleware.ts` 那半已不成立（Next 16 约定名换成
       `src/proxy.ts`，只管 `/generated/**` 的 rewrite 兼容）；`trustedOrigins` 那半已收在
       `src/server/better-auth/origin-policy.ts`（判据 `tests/better-auth-origin-policy.test.ts`）。
-      **仍开放**：限流只挂在 3 个 tRPC 写过程（`project.delete` / `task.delete` / `workflow-mutations.ts`） + 6 条 REST 路由（`~/server/lib/rest-rate-limit` 的 `rejectOverRateLimit`）上，其余写端点没有统一挂载、
-      也没有「哪些该挂」的登记。细节与读数在单里。
+      本批收口：① tRPC 在 `authedProcedure` 的 mutation 分支上统一挂一档宽预算（10s / 120 次，
+      键 `mutation:<userId>`），敏感操作另有更严的 `rateLimitedProcedure`（10s / 20 次），两档
+      各自成键互不掩盖；② REST 侧 26 条带写方法的路由全部挂 `~/server/lib/rest-rate-limit`
+      （原先只有 6 条），预算按「这个端点有多贵 / 前端会不会连发」逐路由写死并在注释里说明；
+      ③ 防复发：`scripts/gates/check-write-rate-limit.cjs` 硬闸（漏挂红、豁免留着不撤也红），
+      豁免走 `scripts/gates/.write-rate-limit-exempt.json`（今天 0 条）。
 
 - [x] **A10 脚手架残留 `post.getSecretMessage` 不在路由表（已移除，本批复算勾销）**：
       `8740948` 一并删掉了它。（写这条时 `src/server/api/routers/post.ts` 还剩
@@ -1773,7 +1777,7 @@
 | P0-4 | [7162](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7162) | Sentry release / source map（含 D4 的 release/tags/离线缓冲）              |
 | P0-6 | [7163](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7163) | 代码签名 / 公证（两套外部凭据）                                            |
 | A1   | [7164](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7164) | `loginRequired` 是死字段（登录流程已移除、全仓无读者）                     |
-| A9   | [7165](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7165) | 限流覆盖面：3 个 tRPC 写过程 + 6 条 REST 路由，其余写端点无统一挂载        |
+| A9   | [7165](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7165) | 限流覆盖面：已收（REST 写路由 26/26、tRPC mutation 全量档、硬闸防复发）    |
 | B1   | [7166](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7166) | capability remote 源对回环通配 + updater/process 权限                      |
 | B2   | [7167](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7167) | 生产路径 2 处 expect/unwrap（`Builder::build` 与 `Url::parse`）            |
 | B3   | [7168](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7168) | 3 处 `std::process::Command` 直起进程，缺成文例外                          |

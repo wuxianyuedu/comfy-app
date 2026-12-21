@@ -450,6 +450,11 @@
       "reason": "写端点同源闸覆盖判据（供 .githooks/pre-commit 调用）"
     },
     {
+      "path": "scripts/gates/check-write-rate-limit.cjs",
+      "kind": "判据执行者",
+      "reason": "写端点限流覆盖判据（供 .githooks/pre-commit 与 CI 调用）"
+    },
+    {
       "path": "scripts/gates/file-size-proximity.cjs",
       "kind": "判据执行者",
       "reason": "门槛脚本共用件:文件规模「临近硬闸」的提醒读数(被两把尺寸闸共用,自己不判成败)"

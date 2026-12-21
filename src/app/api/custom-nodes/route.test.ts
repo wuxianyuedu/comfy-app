@@ -12,6 +12,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { customNodesManifestPath } from "~/lib/comfyui/custom-nodes-manifest.server";
 import { isRecord } from "~/lib/is-record";
 import { pythonCandidates } from "~/lib/process/python-candidates";
+import { resetRateLimitBuckets } from "~/server/api/middleware/rate-limit";
 
 type Cb = (...args: Array<unknown>) => void;
 type FakeChild = {
@@ -1357,5 +1358,19 @@ describe("流式探测的进程协议：解释器退避、stderr、PROGRESS 行�
     expect(hit, `没有那句带退出码的失败进度：${JSON.stringify(events)}`).toBeTruthy();
     expect(hit ? msgOf(hit) : "").toContain("3");
     expect(events.map((e) => e.type).at(-1)).toBe("done");
+  });
+});
+// ────────────────── POST 限流（写端点统一挂载）──────────────────
+
+describe("POST /api/custom-nodes 限流", () => {
+  it("窗口内超过 10 次 → 429（闸在解析请求体之前，畸形体也照样计数）", async () => {
+    resetRateLimitBuckets();
+    for (let i = 0; i < 10; i += 1) {
+      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以复现「同一窗口内的连点」
+      const res = await post({ action: "nope" });
+      expect(res.status).toBe(400);
+    }
+    const res = await post({ action: "nope" });
+    expect(res.status).toBe(429);
   });
 });

@@ -17,7 +17,7 @@ import {
 } from "~/server/workshop/draft-repository";
 import { apiErrorBody } from "~/lib/api-error";
 import { errorResponse, unauthorizedResponse } from "~/server/lib/error-response";
-import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
+import { rejectUnguardedWrite } from "~/server/lib/rest-write-guard";
 
 const UNAUTHORIZED = () => unauthorizedResponse();
 
@@ -60,10 +60,10 @@ export async function PUT(req: NextRequest) {
   if (!user) {
     return UNAUTHORIZED();
   }
-  /* 同源闸（#4723）：写端点统一入口，判据见 ~/server/lib/same-origin。 */
-  const crossOrigin = rejectCrossOriginWrite(req);
-  if (crossOrigin !== null) {
-    return crossOrigin;
+  /* 写端点两道闸（同源 + 限流，写端点统一挂载）：草稿自动保存（编辑期高频，但仍是写）（60 次 / 10s 滑动窗口）。 */
+  const blocked = rejectUnguardedWrite(req, "workshop-draft-save", 60);
+  if (blocked !== null) {
+    return blocked;
   }
 
   const body = await readJsonRecord(req);
@@ -109,10 +109,10 @@ export async function DELETE(req: NextRequest) {
   if (!user) {
     return UNAUTHORIZED();
   }
-  /* 同源闸（#4723）：写端点统一入口，判据见 ~/server/lib/same-origin。 */
-  const crossOrigin = rejectCrossOriginWrite(req);
-  if (crossOrigin !== null) {
-    return crossOrigin;
+  /* 写端点两道闸（同源 + 限流，写端点统一挂载）：删草稿（不可逆）（20 次 / 10s 滑动窗口）。 */
+  const blocked = rejectUnguardedWrite(req, "workshop-draft-delete", 20);
+  if (blocked !== null) {
+    return blocked;
   }
   const project = projectIdFrom(req.nextUrl.searchParams.get("project"));
   if (project === null || project === "") {

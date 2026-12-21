@@ -18,7 +18,7 @@ import {
   probeCnbCli,
   uploadFeedbackAsset,
 } from "~/server/feedback/cnb-cli";
-import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
+import { rejectUnguardedWrite } from "~/server/lib/rest-write-guard";
 
 /**
  * `/api/feedback/publish` —— 把已生成的本机反馈包提交到 CNB 仓库（#3384）。
@@ -60,10 +60,10 @@ export async function POST(request: Request) {
   if (!user) {
     return unauthorizedResponse();
   }
-  /* 同源闸（#4723）：写端点统一入口，判据见 ~/server/lib/same-origin。 */
-  const crossOrigin = rejectCrossOriginWrite(request);
-  if (crossOrigin !== null) {
-    return crossOrigin;
+  /* 写端点两道闸（同源 + 限流，写端点统一挂载）：向平台提单（外联、写他人可见的工单）（5 次 / 10s 滑动窗口）。 */
+  const blocked = rejectUnguardedWrite(request, "feedback-publish", 5);
+  if (blocked !== null) {
+    return blocked;
   }
 
   const body = await readJsonRecord(request);

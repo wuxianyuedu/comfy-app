@@ -1009,6 +1009,9 @@ const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
   /* 写端点同源闸 / 服务端出网收口（#4723 / #4724，#3904 子项）：均为硬闸、全量扫、
    * 毫秒级；进 D0 让每一次提交都过这两道安全闸。 */
   ["写端点同源闸覆盖", "node scripts/gates/check-write-origin-gate.cjs"],
+  /* 写端点限流覆盖（安全收口族子项）：与同源闸同一档 —— 硬闸、全量扫、毫秒级；
+   * 豁免走 scripts/gates/.write-rate-limit-exempt.json，台账双向对账。 */
+  ["写端点限流覆盖", "node scripts/gates/check-write-rate-limit.cjs"],
   ["服务端出网收口(裸 fetch 硬闸)", "node scripts/gates/check-server-bare-fetch.cjs"],
   ["产品版本号三处同步(D7)", "node scripts/gates/check-app-version.cjs"],
   ["ui/ 定制标记与台账（§16.8）", "node scripts/gates/check-ui-customizations.cjs"],
