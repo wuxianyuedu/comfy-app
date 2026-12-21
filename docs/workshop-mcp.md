@@ -31,6 +31,9 @@
   `~/env`** 的工坊本地模块，复用同一份 Drizzle schema 与 `llmConfig` 表、API 通道配置，
   因此 stdio（独立 Node 进程）与 Next HTTP 路由都能直接复用。
 - `tools/workshop-mcp-stdio.ts` / `tools/workshop-mcp-http.ts` — 两个 transport 入口。
+  stdio 入口在加载 MCP 依赖图**之前**把 `LOG_TO_STDERR` 置位，应用日志（pino）改走 fd 2，
+  stdout 只走 JSON-RPC 帧；`tests/mcp-entry-smoke.test.ts` 起真子进程触发一次 warn，
+  断言 stdout 每行仍是协议帧、warn 出现在 stderr。
 
 > 为什么需要本地模块：原 `api-channel.server.ts`、`llm/server.ts` 顶部 `import "server-only"`，
 > 该包在纯 Node 进程会抛错；所以 MCP 服务端用一套不触碰 `server-only` 的实现复用纯函数
