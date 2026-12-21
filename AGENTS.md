@@ -292,6 +292,9 @@ jsPlugin 承接，`react-hooks/*` 12 条已随退役删除。oxlint 现已原生
    降档永远要被读出来，不许冒充「全套过了」）。§13.6.1 那句「平台拦 push、放行 PR 合并」
    由此比过去更承重，「PR 跑绿才合并」是纪律不是习惯。
    全部走 `pnpm exec`。
+   **PR 事实段里的「判据读数」是这条义务的凭据**（`pnpm ship` 拼的 PR 正文带「判据与豁免读数」小节：
+   本地只跑形态档 D0、其余组在平台；豁免净增 > 0 须在提交信息里带单号——`check-exemption-growth.cjs`
+   挂在 `prepare-commit-msg`，豁免族表在 `scripts/ship/ship-diff-facts.mjs`）：没有这一节 = 该 PR 没按义务披露。
    **两份生成物：一份本地读者自取，一份平台自检**（`docs/generated/**` 见 §13.5.5、
    `docs/api/**` 见 §13.5.5.1）：
    **`docs/generated/**` 自 #3586 起退出入库产物**（`.gitignore` 的 `/docs/generated/`，

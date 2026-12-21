@@ -53,6 +53,10 @@
     ]
   },
   "notGates": {
+    "ship-diff-facts.mjs": {
+      "what": "ship 的 diff 现量纯函数模块：豁免增量（按族 +N/−M）、规模（文件数与增删行）、单号判定（hasIssueRef）",
+      "why": "没有 process.exit、不判成败；被 scripts/ship/ship-pull-body.mjs 与 scripts/gates/check-exemption-growth.cjs 静态 import —— 两份消费一份实现（硬规则 24），是共享件不是判据。"
+    },
     "affected-argv-budget.mjs": {
       "what": "受影响用例分块 spawn 的命令行长预算常量（SAFE_ARGV_BUDGET）与它的理由",
       "why": "纯数据：常量唯一出处。拆出来只为断 import/no-cycle（run-affected-tests → segments → spawn 回头要这个常量）；run-affected-tests 原样转出，导入路径不变。"

@@ -35,6 +35,7 @@ import { CODE, codeTag, readPullVerdict } from "./ship-core.mjs";
 import { normalizeImageAssetLinks } from "./ship-comment.mjs";
 import { cnbJson } from "./ship-exec.mjs";
 import { buildPullBody, PULL_BODY_LIMIT } from "./ship-pull-body.mjs";
+import { diffFacts } from "./ship-diff-facts.mjs";
 import { diffBaseRef } from "./ship-title.mjs";
 
 /**
@@ -109,8 +110,16 @@ export function planCreateBody({
   const diffstat = baseForDiff
     ? run("git", ["diff", "--stat", `${baseForDiff}...HEAD`]).stdout.trim()
     : "";
+  /* 豁免增量与规模：同一次区间再取 `--unified=0` 的行级 diff（纯文本、零网络）。取不到就
+   * 不传 facts ⇒ 那一节不出现（与从前逐字节相同），不编一份空读数充数。 */
+  const diffText = baseForDiff
+    ? String(
+        run("git", ["diff", "--unified=0", "--no-color", `${baseForDiff}...HEAD`]).stdout ?? "",
+      )
+    : "";
+  const facts = diffText.trim() === "" ? null : diffFacts(diffText);
   return cappedPlan(
-    buildPullBody({ root, fragments: frags, diffstat, handle, userBody: prBody }),
+    buildPullBody({ root, fragments: frags, diffstat, handle, userBody: prBody, facts }),
     prBody,
     verb,
   );
