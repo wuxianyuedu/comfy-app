@@ -648,6 +648,11 @@
       "path": "scripts/gates/file-structure-size-scan.cjs",
       "kind": "判据执行者",
       "reason": "结构判据的尺寸读数分片：由 check-file-structure.cjs 静态 require，本身不判成败"
+    },
+    {
+      "path": "scripts/platform/agent-film-lib.mjs",
+      "kind": "纯 Node 宿主",
+      "reason": "对外 CLI 的纯逻辑层（从 agent-film.mjs 拆出）：解析 tRPC 回包（形状由服务端路由决定，字段可缺），与主文件同一条豁免"
     }
   ],
   "whySelfExcluded": "判据自己的落点（`scripts/gates/check-ts-nocheck-ledger.cjs`）**不进扫描面也不进台账**：判据被拷进临时夹具时那一份自己就带着 `@ts-nocheck`，而台账登记的是「被豁免的业务脚本」，不是判据自身。不剔的话每一次夹具跑都多出一份「清单外新增」，与「这条判据自己是不是干净」根本不是一件事，以及它的同目录依赖 `scripts/gates/gate-scan-read.cjs`（夹具里由 `copyGateDeps()` 自动带来，同样带指令）。`SELF_FILES` 是这两条的唯一实现。"

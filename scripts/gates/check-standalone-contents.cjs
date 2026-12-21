@@ -89,6 +89,8 @@ const ALLOWED_SCRIPTS = new Set([
   // `node <载荷>/scripts/platform/agent-film.mjs --help` 用它指挥运行中的应用。
   // 它 import 的 app-port.mjs 已在上面；与 RUNTIME_SCRIPTS 同源，缺一份即红。
   "platform/agent-film.mjs",
+  // agent-film.mjs 的展示层，CLI 静态 import，同批放行。
+  "platform/agent-film-lib.mjs",
   // 「应用服务为什么结束」的落盘侧（ISSUE #1692），与 RUNTIME_SCRIPTS 同源。
   "app-service-exit.mjs",
   "devtools/env-preflight.mjs",
