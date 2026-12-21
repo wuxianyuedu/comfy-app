@@ -1869,6 +1869,10 @@
       "what": "文档事实表拆件分片（doc-facts.cjs 静态 require 的纯数据）",
       "why": "拆件分片模块：由原入口静态 require，纯数据表，本身没有独立入口或判决，所以不占判据表那一格。"
     },
+    "doc-facts-layout.cjs": {
+      "what": "产物布局事实的提取件（doc-facts.cjs 静态 require）：读 output-layout.ts / output-paths.ts 得到布局首段与固定子层",
+      "why": "拆件分片模块：由 doc-facts.cjs 静态 require，本身不判成败（判据在 check-doc-layout-and-links.cjs），拆出来只为 doc-facts.cjs 的 max-lines 400 行硬闸。"
+    },
     "thresholds-files-parts-2.mjs": {
       "what": "门禁脚本的拆件分片（原入口静态 import 的内部实现）",
       "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"

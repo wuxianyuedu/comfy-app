@@ -233,8 +233,9 @@ Next 路由只有登录与三个历史挂载点（§4.3）。
   - 模型与配置族：`model` / `userModelConfig` / `favorite` / `llmConfig` /
     `llmProvider` / `remoteModel` / `auditLog` / `post`（脚手架示例表：其 tRPC 口已按
     零消费治理退役，仓储层仍在）。
-- **产物落盘**：普通任务 `generated/<taskId>`，项目任务
-  `generated/projects/<projectId>/<taskId>`，成片 `generated/films/<id>.mp4`，
+- **产物落盘**：任务产物一律
+  `generated/<媒体类型>/<模型名>/<模式码>/<taskId>/`（三级分类，projectId 不进
+  路径，项目归属只留在 `task.projectId`），成片 `generated/films/<id>.mp4`，
   资产 `generated/assets/<assetId>`（#4868，入库时从任务产物复制）；
   读取经 `/api/generated/...`。路径规则唯一出处
   `src/lib/media/output-paths.ts` 与 `output-layout.ts`。

@@ -279,8 +279,8 @@ platformTest("同步入口在 Windows 上是 /PID …", ({ asPlatform }) => {
       最后 3 个零执行者的口（`custom-nodes` tRPC 侧 / `user` / `post`）没有被补成测试，
       而是**定性后删除** —— 给死口写用例等于把它焊死：`customNode.list` 的 `nodes` 是写死的
       `[]`（真实现在 REST `/api/custom-nodes`）还顺手回整个 settings；`post.getLatest`
-      的注释自称「要求已登录」，而 `loginRequired` 默认 `false` 让那句话等于没写，且它
-      没有 `createdById` 过滤；`user.me` 客户端从来不调（会话走 better-auth 的 `authClient`）。
+      的注释自称「要求已登录」（登录流程此后已移除），而 `loginRequired` 默认 `false` 让那句话
+      等于没写，且它没有 `createdById` 过滤；`user.me` 客户端从来不调（会话走 better-auth 的 `authClient`）。
       防线现在挂在**挂载动作**上：`tests/trpc-surface-executors.test.ts` 枚举 `appRouter`
       的每条 procedure，要求它出现在「import 了该 router 文件闭包」的测试里的调用形态，
       并自带四条反证（没测试 / 只 import 不调用 / 调用但没 import / 齐备）。

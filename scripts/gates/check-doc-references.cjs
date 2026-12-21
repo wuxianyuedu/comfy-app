@@ -48,6 +48,12 @@ const {
   checkGateStepCounts,
   checkGateChecklistMatchesHook,
 } = require("./check-doc-gate-refs.cjs");
+/* 「产物路径布局」与「相对链接存在性」两条（各一章 §3.9 / §3.10）：
+ * 与上面那一半判的不是一件事，合住一份文件会越过 §12.6 R5 的 900 行硬闸。 */
+const {
+  checkArtifactLayoutFacts,
+  checkRelativeDocLinks,
+} = require("./check-doc-layout-and-links.cjs");
 const {
   AGENTS_MD_PATH,
   checkCounts,
@@ -368,6 +374,8 @@ function main() {
   checkGateStepIndexRefs(problems);
   checkGateStepCounts(problems);
   checkGateChecklistMatchesHook(problems);
+  checkArtifactLayoutFacts(problems);
+  checkRelativeDocLinks(problems);
   checkPaths();
   checkAgentsMdDrift();
   for (const doc of SCOPED_DOCS) {

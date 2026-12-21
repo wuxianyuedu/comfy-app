@@ -29,6 +29,7 @@ import {
   isWithinGeneratedRoot,
   legacyGeneratedRoot,
   materialsRoot,
+  referenceLibraryRoot,
   taskDirFromLocalPath,
   taskOutputDir,
   taskOutputSegments,
@@ -221,7 +222,7 @@ describe("artifactDiskPath —— 写侧与读侧必须落在同一个文件上"
   });
 });
 
-describe("子层位置（materials / films / films+bgm）", () => {
+describe("子层位置（materials / films / films+bgm / reference-library）", () => {
   it("全部从产物根派生，不各拼一份 public/generated", () => {
     expect(materialsRoot(ROOT)).toBe(path.join(ROOT, "materials"));
     expect(filmsRoot(ROOT)).toBe(path.join(ROOT, "films"));
@@ -229,6 +230,8 @@ describe("子层位置（materials / films / films+bgm）", () => {
     // 素材的 folderDir 与成片的 bgm 是两个不同的格：越界判据同一份、根不同
     expect(isWithinGeneratedRoot(filmBgmRoot(ROOT), filmsRoot(ROOT))).toBe(true);
     expect(isWithinGeneratedRoot(materialsRoot(ROOT), filmsRoot(ROOT))).toBe(false);
+    // 参考素材库的落点也在这里定义（此前只有组件里的字面量，布局判据扫到时查无此层）
+    expect(referenceLibraryRoot(ROOT)).toBe(path.join(ROOT, "reference-library"));
   });
 });
 

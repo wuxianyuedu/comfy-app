@@ -385,8 +385,8 @@ Error: `headers` was called outside a request scope.
        https://nextjs.org/docs/messages/next-dynamic-api-wrong-context
 ```
 
-于是 `lib/auth-server.ts` 里那套「已登录取真实用户 / 未登录回落演示用户 /
-`loginRequired` 是唯一开关」的判决**一直写不出用例**：任何调用都会撞上上面这条
+于是 `lib/auth-server.ts` 里那套「已登录取真实用户 / 未登录回落演示用户」的判决
+**一直写不出用例**（当时它还认 `loginRequired` 这个开关，登录流程移除后开关已无读者）：任何调用都会撞上上面这条
 错误（这不是 mock 能绕的 —— 它发生在 `getSession` 内部，早于任何返回值）。
 
 **改法是「消息与判决分离」**，四步：
