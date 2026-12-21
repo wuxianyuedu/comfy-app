@@ -102,7 +102,9 @@ function resolveImagePrompt(
       referenceImages: refs.map((r) => r.url),
     };
   }
-  if (!character) throw new Error("renderShotImage 需要有效的 shotId 或 characterId");
+  if (!character) {
+    throw new Error("renderShotImage 需要有效的 shotId 或 characterId");
+  }
   return {
     prompt: input.prompt ?? buildCharacterPrompt(character),
     negative: input.negative ?? (buildCharacterNegative(character) || undefined),
@@ -118,7 +120,9 @@ async function writeBackImage(
   prompt: string,
 ): Promise<void> {
   const fresh = await workshopRepo.getSession(sessionId);
-  if (!fresh) return;
+  if (!fresh) {
+    return;
+  }
   if (shotId) {
     const target = fresh.shots.find((s) => s.id === shotId);
     if (target) {
@@ -127,7 +131,9 @@ async function writeBackImage(
     }
   } else if (characterId) {
     const target = fresh.characters.find((c) => c.id === characterId);
-    if (target) target.positivePrompt = prompt;
+    if (target) {
+      target.positivePrompt = prompt;
+    }
   }
   await workshopRepo.updateState(sessionId, fresh);
 }
@@ -137,13 +143,17 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor {
     async renderShotImage(input: RenderShotImageInput): Promise<RenderShotImageResult> {
       const { projectId, userId } = await resolveOwner(input.sessionId);
       const state = await workshopRepo.getSession(input.sessionId);
-      if (!state) return { status: "failed" };
+      if (!state) {
+        return { status: "failed" };
+      }
       const workflowId = resolveImageWorkflowId(input.workflowId);
       const shot = input.shotId ? state.shots.find((s) => s.id === input.shotId) : undefined;
       const character = input.characterId
         ? state.characters.find((c) => c.id === input.characterId)
         : undefined;
-      if (!shot && !character) throw new Error("renderShotImage 需要有效的 shotId 或 characterId");
+      if (!shot && !character) {
+        throw new Error("renderShotImage 需要有效的 shotId 或 characterId");
+      }
 
       const resolved = resolveImagePrompt(input, state, shot, character);
       const result = await synthesizeFirstFrame({

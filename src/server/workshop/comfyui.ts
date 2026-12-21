@@ -285,30 +285,32 @@ export function substitutePlaceholders(
   return substituteInValue(parsed, vars);
 }
 
+type SubVars = {
+  audio?: string;
+  height?: number;
+  image?: string;
+  images?: Array<string>;
+  negative?: string;
+  prompt: string;
+  width?: number;
+};
 /** 深度遍历：字符串值做占位替换，数组 / 对象递归，其余原样返回。 */
-function substituteInValue(
-  value: unknown,
-  vars: {
-    audio?: string;
-    height?: number;
-    image?: string;
-    images?: Array<string>;
-    negative?: string;
-    prompt: string;
-    width?: number;
-  },
-): unknown {
+function substituteInValue(value: unknown, vars: SubVars): unknown {
   if (typeof value === "string") {
-    let out = value.split("{{prompt}}").join(vars.prompt);
-    out = out.split("{{negative}}").join(vars.negative ?? "");
-    out = out.split("{{image}}").join(vars.image ?? vars.images?.[0] ?? "");
-    out = out.split("{{audio}}").join(vars.audio ?? "");
+    let out = value
+      .split("{{prompt}}")
+      .join(vars.prompt)
+      .split("{{negative}}")
+      .join(vars.negative ?? "");
+    out = out
+      .split("{{image}}")
+      .join(vars.image ?? vars.images?.[0] ?? "")
+      .split("{{audio}}")
+      .join(vars.audio ?? "");
     out = out.split("{{width}}").join(vars.width === undefined ? "" : String(vars.width));
     out = out.split("{{height}}").join(vars.height === undefined ? "" : String(vars.height));
-    if (vars.images) {
-      for (let i = 0; i < vars.images.length; i++) {
-        out = out.split(`{{image${i + 1}}}`).join(vars.images[i] ?? "");
-      }
+    for (let i = 0; i < (vars.images?.length ?? 0); i++) {
+      out = out.split(`{{image${i + 1}}}`).join(vars.images?.[i] ?? "");
     }
     return out;
   }
@@ -413,20 +415,16 @@ export async function generateImageViaComfyUI(input: {
   if (settings.imageWorkflow !== undefined && settings.imageWorkflow !== null) {
     const images: Array<string> = [];
     for (const ref of input.referenceImages ?? []) {
-      if (!ref) continue;
+      if (!ref) {
+        continue;
+      }
       // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       const buf = await fetchToBuffer(ref);
       // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       images.push(await uploadComfyImage(buf, `workshop-ref-${randomUUID().slice(0, 8)}.png`));
     }
-    workflow = substitutePlaceholders(settings.imageWorkflow, {
-      prompt: input.prompt,
-      negative: input.negative,
-      image: images[0],
-      images,
-      width: dims.width,
-      height: dims.height,
-    });
+    // oxfmt-ignore
+    workflow = substitutePlaceholders(settings.imageWorkflow, { prompt: input.prompt, negative: input.negative, image: images[0], images, width: dims.width, height: dims.height });
   } else {
     workflow = buildTxt2ImgWorkflow({
       prompt: input.prompt,

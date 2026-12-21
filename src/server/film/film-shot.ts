@@ -65,13 +65,17 @@ async function submitI2vTask(opts: {
     taskId,
     via: "i2v",
   };
-  if (opts.lipSyncFallback !== null) result.lipSyncFallback = opts.lipSyncFallback;
+  if (opts.lipSyncFallback !== null) {
+    result.lipSyncFallback = opts.lipSyncFallback;
+  }
   return result;
 }
 
 function effectiveVideoPrompt(params: Record<string, unknown>, prompt: string): string {
   const coverageFrom = typeof params.coverageFrom === "string" ? params.coverageFrom : "";
-  if (coverageFrom === "") return prompt;
+  if (coverageFrom === "") {
+    return prompt;
+  }
   return `${prompt}, ${coveragePromptSuffix(params.coveragePreset)}`;
 }
 
@@ -93,10 +97,16 @@ async function resolveVideoInputImage(opts: {
       : coverageFrom;
   if (relayFrom !== "") {
     const tail = await extractTailFrameUrl(relayFrom);
-    if (tail !== null) inputImage = tail;
+    if (tail !== null) {
+      inputImage = tail;
+    }
   }
-  if (inputImage !== "") inputImage = await resolveFilmFirstFrame(inputImage);
-  if (inputImage) return inputImage;
+  if (inputImage !== "") {
+    inputImage = await resolveFilmFirstFrame(inputImage);
+  }
+  if (inputImage) {
+    return inputImage;
+  }
 
   const imageWorkflowId =
     typeof opts.params.imageWorkflowId === "string" ? opts.params.imageWorkflowId : "";

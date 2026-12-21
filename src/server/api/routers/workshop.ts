@@ -17,7 +17,9 @@ const sizeArgs = z
 function parseSize(
   args: { clarity?: string; multiple?: number; ratio?: string; size?: string } | undefined,
 ) {
-  if (!args) return undefined;
+  if (!args) {
+    return undefined;
+  }
   if (
     (args.ratio !== undefined && args.ratio !== "") ||
     (args.clarity !== undefined && args.clarity !== "") ||

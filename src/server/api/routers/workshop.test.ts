@@ -3,11 +3,13 @@
  */
 import { describe, expect, it, vi } from "vitest";
 
-const renderShotImage = vi.fn(async () => ({
-  imageUrl: "/api/generated/x.png",
-  status: "succeeded",
-  taskId: "t1",
-}));
+const renderShotImage = vi.fn(() =>
+  Promise.resolve({
+    imageUrl: "/api/generated/x.png",
+    status: "succeeded" as const,
+    taskId: "t1",
+  }),
+);
 const renderShotVideo = vi.fn(() =>
   Promise.resolve({ status: "submitted" as const, taskId: "t2" }),
 );
