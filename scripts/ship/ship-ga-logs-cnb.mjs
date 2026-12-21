@@ -190,8 +190,8 @@ export function pickRelayForSha(hits, sha) {
      * 老marker 缺席为空串）。本地认领口径是源分支头 —— 任一字段命中即认领，
      * 两个都按既有的前缀匹配口径（短 sha 也认）。 */
     for (const candidate of [hit.sha, hit.headSha]) {
-      // oxlint-disable-next-line typescript/no-unnecessary-condition, typescript/no-unnecessary-type-conversion -- 运行期兜底保留（类型声明未覆盖未传/缺省值），与上面 sha 同一豁免
-      const s = String(candidate ?? "").toLowerCase();
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值），与上面 sha 同一豁免
+      const s = (candidate ?? "").toLowerCase();
       if (s === "") {
         continue;
       }
