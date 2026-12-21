@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 /**
  * RAW 详情构建器的「逐节点输入元数据」路径（`workflow-detail-raw` 的拆分件）。
  *
@@ -101,7 +102,6 @@ export async function buildRawInputs(
       if (!Array.isArray(rn.inputs)) {
         continue;
       }
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       const list = await entriesForNode({
         ensureWidgetOrderTable,
         multilineForClassField,

@@ -1,3 +1,4 @@
+/* sequential-await: e2e 按轮次串行断言，并行会让失败归因与截图错位 */
 import { expect, test, type Page } from "@playwright/test";
 
 import { createNamedProject, expectHomeReady } from "./support/home-anchors";
@@ -34,7 +35,6 @@ async function expectProjectContext(page: Page): Promise<void> {
   const rail = projectSections(page);
   await expect(rail).toBeVisible({ timeout: 30_000 });
   for (const label of PROJECT_SECTION_LABELS) {
-    // oxlint-disable-next-line no-await-in-loop -- e2e 按轮次串行断言，并行会让失败归因与截图错位
     await expect(
       rail.getByText(label, { exact: true }).first(),
       `项目分区里缺「${label}」`,

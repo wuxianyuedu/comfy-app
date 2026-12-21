@@ -78,7 +78,7 @@ export function parseCliJsonLine(message: string): { tag: CliLogTag; value: unkn
       return { tag: split.tag, value };
     }
   } catch {
-    /* 非法 JSON（截断 / 非 JSON 文本）：交由调用处按原文显示。 */
+    /* catch-ignore: 非法 JSON（截断 / 非 JSON 文本）：交由调用处按原文显示。 */
   }
   return null;
 }

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* sequential-await: 日志逐 job 串行取，并行会把输出顺序打乱 */
 /**
  * `ci-github-verdict-logs.mjs` —— 判决回读判红时，把**失败 job 的 Actions 日志**变成可排障的读数。
  *
@@ -554,7 +555,6 @@ export async function dumpFailingRunLogs(io, repo, runs, redConclusions) {
       io.log(
         `[verdict] ── run ${String(runId)} 的失败 job 日志${title === "" ? "" : `（${title}）`}──`,
       );
-      // oxlint-disable-next-line no-await-in-loop -- 回读逐 run 串行，并行会把输出顺序打乱
       const res = await requestJson(io, runJobsUrl(repo, String(runId)), "job 列表");
       if (!res.ok) {
         noteReadFailure(io.log, "job 列表", res);
@@ -585,7 +585,6 @@ export async function dumpFailingRunLogs(io, repo, runs, redConclusions) {
           io.log(`[verdict]   job「${name}」没有 id —— 跳过日志（只回读 conclusion）`);
           continue;
         }
-        // oxlint-disable-next-line no-await-in-loop -- 日志逐 job 串行取，并行会把输出顺序打乱
         const logRes = await requestText(io, jobLogUrl(repo, String(job.id)), `job「${name}」日志`);
         if (!logRes.ok) {
           noteReadFailure(io.log, `job「${name}」日志`, logRes);

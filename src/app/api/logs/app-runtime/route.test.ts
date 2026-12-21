@@ -1,3 +1,4 @@
+/* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 /**
  * POST /api/logs/app-runtime 的写入契约（ISSUE #4051）。钉四条：未登录一律 401 且不触达
  * logger；限流与 tRPC `rateLimitedProcedure` 同一套滑动窗口（窗口内超限 429）；
@@ -77,7 +78,6 @@ describe("POST /api/logs/app-runtime 校验", () => {
 
   it("msg 缺失 / 非字符串 / 空串 → 400 且不写", async () => {
     for (const bad of [{}, { msg: 1 }, { msg: "" }]) {
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       const res = await post({ ns: "app", level: "info", ...bad });
       expect(res.status).toBe(400);
     }
@@ -147,7 +147,6 @@ describe("POST /api/logs/app-runtime 体积钳制", () => {
 describe("POST /api/logs/app-runtime 限流", () => {
   it("窗口内超过 20 次 → 429（与 tRPC rateLimitedProcedure 同一套滑动窗口）", async () => {
     for (let i = 0; i < 20; i += 1) {
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       const res = await post({ ns: "app", level: "info", msg: `第 ${i} 条` });
       expect(res.status).toBe(200);
     }

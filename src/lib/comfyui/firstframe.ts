@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 /* 共享助手：为本机文生视频合成首帧 —— 先在本机 ComfyUI 上跑一遍文生图，
  * 再把结果上传进 ComfyUI 的 input 目录，供图生视频的工作流消费。
  * 不走云、不需要授权 —— 全程本地。 */
@@ -104,7 +105,6 @@ export async function synthesizeFirstFrame(opts: {
 async function waitForImage(taskId: string, timeoutMs: number): Promise<string> {
   const wait = firstFrameWaitFor(timeoutMs);
   for (let attempt = 0; attempt < wait.maxAttempts; attempt++) {
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     const row = await taskRepository.findExecutionProgress(taskId);
     /* 行读不到 = 这一跳的任务已被删（用户清了历史）。不静默续等：那样只会
      * 变成「首帧生成超时」，把一个明确的删除问题伪装成性能问题。 */
@@ -122,7 +122,6 @@ async function waitForImage(taskId: string, timeoutMs: number): Promise<string> 
       }
       return first.localPath;
     }
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     await new Promise((resolve) => setTimeout(resolve, backoffDelayMs({ ...wait, attempt })));
   }
   throw new Error("首帧生成超时");

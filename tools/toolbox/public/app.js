@@ -1,3 +1,4 @@
+/* sequential-await: 流式读取必须逐块等待，无法并行 */
 /* 独立工具台：无框架单页。所有工具说明来自服务端目录（GET /api/tools），
  * 运行只发工具 id（POST /api/run），命令行由服务端从目录里取。 */
 "use strict";
@@ -163,7 +164,6 @@ async function streamRun(tool, request, append) {
   let buffer = "";
   try {
     for (;;) {
-      // oxlint-disable-next-line eslint/no-await-in-loop -- 流式读取必须逐块等待，无法并行
       const { done, value } = await reader.read();
       if (done) {
         break;

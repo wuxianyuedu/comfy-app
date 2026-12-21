@@ -162,7 +162,7 @@ export const CharacterCardEditor = ({
             placeholder="如：厚涂、国风…"
             /* 旧项目里保存的角色可能没有 `styleTags`（同 `splitAttr` 上面那条注释）：
              * 类型上它是必有数组，读侧仍按「缺就给空」兜底。 */
-            // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部旧数据可能缺该字段
+            // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据 / 历史行可能缺该字段，保留运行期防御守卫
             value={character.styleTags ?? []}
           />
         </div>

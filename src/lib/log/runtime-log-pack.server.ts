@@ -215,7 +215,7 @@ export function openRuntimeLogWriter(
      * 要自己咽掉（日志子系统绝不阻塞业务，见各县志模块的硬约束）。 */
     fs.mkdirSync(/*turbopackIgnore: true*/ dir, { recursive: true });
   } catch {
-    /* 目录建不出来时后续 append 同样会失败并被咽掉 —— 退化为不写日志 */
+    /* catch-ignore: 目录建不出来时后续 append 同样会失败并被咽掉 —— 退化为不写日志 */
   }
   return {
     file,
@@ -223,7 +223,7 @@ export function openRuntimeLogWriter(
       try {
         fs.appendFileSync(/*turbopackIgnore: true*/ file, `${line}\n`, "utf8");
       } catch {
-        /* 日志写失败绝不影响业务主流程 */
+        /* catch-ignore: 日志写失败绝不影响业务主流程 */
       }
     },
   };
@@ -254,7 +254,7 @@ export function pruneRuntimeLogFiles(
         fs.rmSync(/*turbopackIgnore: true*/ entry.file, { force: true });
         removed += 1;
       } catch {
-        /* 单个删不掉（被占用是常见情况）不该影响别的 */
+        /* catch-ignore: 单个删不掉（被占用是常见情况）不该影响别的 */
       }
     }
   }

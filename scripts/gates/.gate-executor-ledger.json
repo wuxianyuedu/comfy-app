@@ -949,6 +949,14 @@
       "what": "函数长度扫描器的解析分片（括号配对 / 匿名块体 / 函数清单，供 check-function-length.cjs 与棘轮判据共用），自己不判成败",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "lint-exemptions.mjs": {
+      "what": "「已清规则」的豁免读数共享件（行内禁用按规则计数、文件级关闭 (规则, 文件) 对数、已清/未清/回潮汇总，供 check-oxlint-zero-rules.mjs import）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "oxlint-local-plugin.mjs": {
+      "what": "oxlint 本地 JS 插件（禁用指令理由 ≥ 12 字、循环 await 须有文件头 sequential-await 声明），由两份 oxlint 配置的 jsPlugins 加载",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
     "file-structure-rules.cjs": {
       "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"

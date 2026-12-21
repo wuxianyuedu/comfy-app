@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* sequential-await: 就绪探测与两态截图按轮次串行：并发只会读到同一刻状态或互抢编译核 */
 /**
  * screenshot.mjs — 「改后真实运行截图」的**执行入口**（ISSUE #3780 / 规范 §13.12）。
  *
@@ -353,8 +354,7 @@ export async function startDevServer(input) {
   const pid = child.pid ?? 0;
   const deadline = Date.now() + input.timeoutMs;
   const origin = `http://127.0.0.1:${input.port}`;
-  /* oxlint-disable no-await-in-loop -- 就绪探测是「一次问一次等」的轮询：并发发起
-   * 多个探测只会得到同一份答案，且会把 dev server 的首帧编译再挤一遍。 */
+
   while (Date.now() < deadline) {
     if (await isAppUp(origin, { fetchImpl })) {
       return { pid, log: () => lines.slice(-30).join("\n") };
@@ -366,7 +366,6 @@ export async function startDevServer(input) {
     }
     await sleep(500);
   }
-  /* oxlint-enable no-await-in-loop */
   throw new Error(
     `等了 ${String(input.timeoutMs)}ms 应用仍未监听 ${origin}。最后几行输出：\n${lines
       .slice(-30)
@@ -436,13 +435,11 @@ export const BLANK_PROBE_ATTEMPTS = 3;
  */
 export async function settleBlankProbe(page, intervalMs, attempts = BLANK_PROBE_ATTEMPTS) {
   let verdict = await probeBlankState(page);
-  /* oxlint-disable no-await-in-loop -- 有上限的重探就是「看一次、等一会、再看一次」的语义：
-   * 并发发多次只会读到同一刻的 DOM，还会把首屏编译再挤一遍。 */
+
   for (let taken = 1; taken < attempts && verdict.blank; taken += 1) {
     await sleep(intervalMs);
     verdict = await probeBlankState(page);
   }
-  /* oxlint-enable no-await-in-loop */
   return verdict;
 }
 
@@ -623,8 +620,6 @@ export async function main(io = {}) {
   /** @type {string[]} */
   const suspicious = [];
   try {
-    /* oxlint-disable no-await-in-loop -- 两态**依次**截：第二态要复用第一态已编译好的
-     * 路由（首帧编译是最贵的一段），而且并开两个 chromium 会与 dev server 抢核。 */
     for (const theme of effectiveThemes) {
       const out = outputPathFor({ root, route: args.route, theme, out: args.out });
       process.stdout.write(`[screenshot] 截 ${args.route}（${theme}）…\n`);
@@ -658,7 +653,6 @@ export async function main(io = {}) {
       written.push(out);
       process.stdout.write(`[screenshot] ✓ ${out}\n`);
     }
-    /* oxlint-enable no-await-in-loop */
   } catch (error) {
     /* 失败时把**已经抓到的现场**一起念出来（#6470）：dev server 日志 + 浏览器 error 级。
      * 此前这里只有一句 playwright 的 timeout —— 「路由写错 / 停在骨架 / 后端报错」三者

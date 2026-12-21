@@ -1,3 +1,4 @@
+/* sequential-await: 逐镜必须按 index 顺序入队，保证多镜连续的时序 */
 /** 代码驱动影片的服务端编排：合同 → 落 production.shots → 逐镜入队。
  *
  * 复用现成地基，不新建队列 / 不新建产物体系：
@@ -100,7 +101,6 @@ export async function runCodeFilm(
   const created: Array<{ shotId: string; taskId: string }> = [];
   try {
     for (const run of runs) {
-      // oxlint-disable-next-line eslint/no-await-in-loop -- 逐镜必须按 index 顺序入队，保证多镜连续的时序
       const { taskId } = await enqueue({
         projectId: input.projectId,
         shotId: run.shotId,
@@ -113,7 +113,6 @@ export async function runCodeFilm(
   } catch (error) {
     for (const item of created) {
       try {
-        // oxlint-disable-next-line eslint/no-await-in-loop -- 补偿取消逐条收尾，失败只记日志不影响其余
         await cancel(item.taskId);
       } catch (cancelError) {
         log.warn("入队失败后的补偿取消未成功", {

@@ -1,3 +1,4 @@
+/* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 /**
  * `repository-task-impl.ts` 的 16 个 exec-chain 方法的契约测（12 方法主体来自
  * P3 §5 Phase 2-A-1；`claimNextQueued` 为 Phase 3-A 追加，见下方专组；
@@ -138,9 +139,7 @@ describe("updateProgress（compare-and-set：终态行不改写）", () => {
 
   it("三种终态（SUCCEEDED / FAILED / CANCELLED）都返 false、行不变（迟到进度帧被丢弃）", async () => {
     for (const status of ["SUCCEEDED", "FAILED", "CANCELLED"]) {
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       const id = await seed({ status, progress: 88 });
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       expect(await impl.updateProgress(id, 50), `status=${status}`).toBe(false);
       expect(readRow(id)?.progress).toBe(88);
     }
@@ -814,7 +813,6 @@ describe("任务日志增量（#4605）：appendLogs / readLogsSince / readAllLo
     expect(LOGS_MAX_LINES).toBe(5000);
     const id = await seed({ status: "RUNNING" });
     for (let base = 0; base < 6; base += 1) {
-      // oxlint-disable-next-line no-await-in-loop -- 分批是刻意串行：批边界触发裁剪，乱序会破坏 cadence 与主键顺序
       await impl.appendLogs(
         id,
         Array.from({ length: 1000 }, (_, i) => ({

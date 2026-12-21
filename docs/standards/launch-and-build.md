@@ -713,6 +713,41 @@ dev 档的首屏编译此前每次都要重来，是因为 `next.config.js` 把 
 结论：**要「不编译」就用预编译档（1.8.1），要「改了立刻生效」就用开发档。**
 把两边拼起来的那条路在本仓是净负债。
 
+### 1.9 退出语义与退出前确认
+
+**结论：只在「有任务正在运行或排队」时，退出前才二次确认；没在跑任务时保持原语义
+（关主窗即退 / 托盘「退出」直接 `app.exit(0)`）**—— 日常关窗不该凭空多一步。
+「未保存的草稿」这一半不加全局确认框：编辑器自己已有轻提示
+（`src/components/ui/use-exit-reminder.tsx`），把「没在跑任务也拦一下」做成全局模态
+是在给每一次退出加税。
+
+判据与实现（一处口径，三端引用）：
+
+- **在跑任务数**：前端按 `/api/comfy/queue` 快照算 `activeTaskCount`
+  （`src/lib/shell/exit-guard.ts`）＝ `running` 记 1 ＋ `queued` ＋ `comfy.pending`
+  （ComfyUI 原生队列也数：退出会连带关掉非保活模式的 ComfyUI），与状态栏
+  `comfyQueueNotice` 的 `waiting` 口径同源。靠 `report_active_tasks` 上报给壳；
+  壳读最后一次上报，**从未上报 = 0 = 不拦**。
+- **两处退出入口都判**：主窗 `CloseRequested` 分支（`closeKeepTray` 命中时仍先走
+  「拦下 + 隐藏到托盘」那一支，不问）与托盘 `"quit"` 分支，共用
+  `intercept_exit_for_running_tasks(app, source)`（`src-tauri/src/lib.rs`，口径注释
+  就在该函数上）。有在跑任务时：关窗那一支 `api.prevent_close()`、托盘那一支不调
+  `app.exit(0)`；两边都先把主窗带出来（托盘退出时主窗可能隐藏/最小化，不带出来
+  用户看不见问题），再 `emit_to` 主窗事件 `shell:exit-confirm-requested`
+  （payload `{ seq, runningTasks, source }`，`source` = `window-close` | `tray-quit`）。
+- **回声闸门（2 秒）**：前端收到事件先 `ack_exit_confirm(seq)` 再弹确认框
+  （`ExitConfirmGuard`，`ConfirmDialog` 危险态、初始焦点在「继续运行」）；壳收到回声
+  才一直等用户决定 —— **没有回声（页面死了 / 旧前端 / 卡死）2 秒后自动
+  `app.exit(0)`**：页面异常不许把关窗变成关不掉。
+- **用户决定**：`confirm_exit`（「仍然退出」）→ 记日志 + `app.exit(0)`；`cancel_exit`
+  （「继续运行」/ 关掉框）→ 撤掉挂起。弹框期间在跑数归零（上报 0）壳自动撤挂起，
+  前端同时收起已过期的弹框（不必再问）。
+- **重复请求**：已有挂起提示时再来的退出请求仍被拦下、不重复发事件，等原来的决定。
+- **判据落点**：壳侧状态机单测 `exit_guard_tests`（`src-tauri/src/lib.rs`，6 条）；
+  源码形态判据 `tests/check-file-structure.test.ts`；前端 `src/lib/shell/exit-guard*.test.ts`
+  与 `src/components/exit-confirm/ExitConfirmGuard.test.tsx`。设置页「关闭窗口时最小化到
+  托盘」说明（`src/app/(main)/settings/components/ExitSection.tsx`）同步写明这一行为。
+
 ## 2. 启动预检（dev-launcher.mjs，新增于 2026-09-02）
 
 预检分两段：**工具链门禁**在壳起编排器**之前**执行，只做只读致命快检——命中即

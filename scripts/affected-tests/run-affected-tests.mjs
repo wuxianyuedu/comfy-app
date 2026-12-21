@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* sequential-await: 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序 */
 // @ts-nocheck -- 提交门槛脚本：无类型消费方，tsc 面在 src/**
 /**
  * run-affected-tests.mjs — 把「固定清单 + 受影响用例」真正起起来的那一步
@@ -463,7 +464,6 @@ async function main(argv) {
      * 出来的事实**，用它判「剩下这几块还开不起来」才不含猜的成分。 */
     const perFileMs = doneFiles > 0 && doneMs > 0 ? Math.round(doneMs / doneFiles) : 0;
     const chunkStartedAt = Date.now();
-    // oxlint-disable-next-line no-await-in-loop -- 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序
     const code = await runChunk(chunk.files, {
       entry,
       workers,

@@ -196,7 +196,7 @@ export function watchTask(taskId: string, h: TaskWatchHandlers): () => void {
        *  EventEmitter 的年代（P3 §5 ADR §13-3C 之前）。流路由现在只发 `log` 与
        *  `state` 两种帧，终态一律由上面的 status 判回收口，两宿主同形。 */
     } catch {
-      /* SSE 帧格式错误 —— 忽略这一条消息 */
+      /* catch-ignore: SSE 帧格式错误 —— 忽略这一条消息 */
     }
   };
   es.onerror = () => {

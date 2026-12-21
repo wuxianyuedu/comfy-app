@@ -44,14 +44,14 @@ function requireProviders(v: unknown): SettingsProviders {
 
 /* 这两个只透传给子组件，本用例不读它们的字段：形状断言在这里是噪音，
  * 桩掉即可（兄弟用例 `LlmRemoteSection.test.tsx` 同款做法）。 */
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 只透传的桩
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 类型层无法表达此处形状（测试夹具或边界已自行校验），刻意断言
 const dialogs = {
   modelDialog: null,
   openAddModel: vi.fn(),
   openAddProvider: vi.fn(),
   providerDialog: null,
 } as unknown as ProviderModelDialogs;
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 只透传的桩
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 类型层无法表达此处形状（测试夹具或边界已自行校验），刻意断言
 const usage = { usageTest: null } as unknown as UsageTestDialogs;
 
 /** 一条预置供应商（视图形状；密钥只报「有没有配」）。 */

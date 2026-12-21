@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 // ── 工坊模式契约：服务端存储（规范 §17.2 服务端层）───────────────────────
 // 每种模式的统一输入是工坊全局口径（本地工作流按它配落点、远端模型按它
 // 建适配器）。读这一侧要合**两层**来源，顺序与「谁压谁」是这一层的全部内容：
@@ -225,7 +226,6 @@ export async function saveModeContractDefaults(
  *  读路径不产生副作用，迁不迁由人决定。 */
 async function readOverrideLayers(root: string): Promise<Array<ModeContract>> {
   for (const rel of [MODE_CONTRACTS_REL_PATH, LEGACY_CONFIG_REL_PATH]) {
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     const parsed = await readOverrideFile(path.join(/*turbopackIgnore: true*/ root, rel));
     if (parsed.length > 0) {
       return parsed;

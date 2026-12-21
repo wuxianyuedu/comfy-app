@@ -1,3 +1,4 @@
+/* sequential-await: 逐个前提串行验，顺序即读数 */
 /**
  * `scripts/ci/ci-ga-logs-on-demand.mjs` 的判据（ISSUE #3667 判绿按需发起）。
  *
@@ -48,7 +49,6 @@ describe("① 前提：缺令牌 / PR 号就是没判过", () => {
       { ...BASE_ENV, GA_LOG_PR_NUMBER: "pr-3667" },
     ]) {
       const { out, log } = lines();
-      // oxlint-disable-next-line no-await-in-loop -- 逐个前提串行验，顺序即读数
       const code = await main({
         argv: [],
         env,

@@ -1,3 +1,4 @@
+/* sequential-await: 与上面的复制同一条串行链 */
 /**
  * `character-library-generation.ts` — 角色库路由的**生成与对账** procedure（#6444 拆件）。
  *
@@ -94,7 +95,6 @@ export const characterLibraryGenerationProcedures = {
         task.status === "CANCELLED" ||
         (task.status === "SUCCEEDED" && task.images.length === 0)
       ) {
-        // oxlint-disable-next-line no-await-in-loop -- 对账逐行回写，SQLite 单写者并行无收益
         await characterProfileRepository.markFailed(character.id, ctx.user.id, character.taskId);
         failed += 1;
         continue;
@@ -108,10 +108,8 @@ export const characterLibraryGenerationProcedures = {
         pending += 1;
         continue;
       }
-      // oxlint-disable-next-line no-await-in-loop -- 复制成功才回写，顺序依赖
       const storedUrl = await copyIntoCharacterStore(image.localPath, character.id);
       if (storedUrl === null) {
-        // oxlint-disable-next-line no-await-in-loop -- 与上面的复制同一条串行链
         await characterProfileRepository.markFailed(character.id, ctx.user.id, character.taskId);
         failed += 1;
         continue;
@@ -121,7 +119,6 @@ export const characterLibraryGenerationProcedures = {
         { url: storedUrl, createdAt: Date.now(), taskId: task.id },
         ...portraits.filter((entry) => entry.url !== storedUrl),
       ].slice(0, MAX_PORTRAIT_CANDIDATES);
-      // oxlint-disable-next-line no-await-in-loop -- 与上面的复制同一条串行链
       await characterProfileRepository.markReady(character.id, ctx.user.id, {
         portraitUrl: storedUrl,
         portraits: nextPortraits,
@@ -186,14 +183,12 @@ export const characterLibraryGenerationProcedures = {
         continue;
       }
       /* 逐张读文件 → 打分 → 落库：一张失败不影响其余（部分成功语义）。 */
-      // oxlint-disable-next-line no-await-in-loop -- 逐张打分落库，SQLite 单写者并行无收益
       const file = await readArtifactBytes(row.portraitUrl);
       if (file === null) {
         unscored += 1;
         continue;
       }
       const quality = scorePortraitPng(file);
-      // oxlint-disable-next-line no-await-in-loop -- 与上面的读取同一条串行链
       await characterProfileRepository.updateQuality(
         row.id,
         ctx.user.id,
@@ -244,7 +239,6 @@ export const characterLibraryGenerationProcedures = {
         return { regenerated: 0, flagged: 0, workflowName: runCtx.tpl.name };
       }
       for (const row of flagged) {
-        // oxlint-disable-next-line no-await-in-loop -- 逐行退档，SQLite 单写者并行无收益
         await characterProfileRepository.resetToDraft(row.id, ctx.user.id);
       }
       const regenerated = await enqueueCharacters(flagged, runCtx, ctx.user.id);

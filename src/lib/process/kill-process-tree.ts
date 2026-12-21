@@ -1,3 +1,4 @@
+/* sequential-await: 有界轮询（预算封顶），串行等进程退出 */
 // 进程树回收的统一入口（AGENTS 硬规则 3：必须杀整棵树，禁止单杀）。
 //
 // 背景：Windows 与 POSIX 的「杀整棵树」是两套完全不同的机制，历史上散在
@@ -109,7 +110,6 @@ export async function waitForPidGone(
     if (Date.now() >= deadline) {
       return false;
     }
-    // oxlint-disable-next-line no-await-in-loop -- 有界轮询（预算封顶），串行等进程退出
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
   }
 }
@@ -323,7 +323,7 @@ function executePosixPlan(plan: PosixKillPlan): {
       process.kill(plan.primary.target, plan.sig);
       return { ok: true, via: plan.primary.via };
     } catch {
-      // 组已回收 / 权限不足 → 落到按 pid 单杀。
+      /* catch-ignore: 组已回收 / 权限不足 → 落到按 pid 单杀。 */
     }
   }
   try {

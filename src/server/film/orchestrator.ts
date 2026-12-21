@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 // ── 影片工坊编排器 ─────────────────────────────────
 // 一键完整影片管线：剧本 → 自动分镜（镜头）→ 逐镜视频生成（复用 ComfyUI 视频工作流）
 //  → ffmpeg 拼接（+ 字幕 / BGM）→ 一部成片。
@@ -62,10 +63,8 @@ export async function startFilm(id: string, opts: { skipCompose?: boolean } = {}
     /* 每轮先重读影片状态（ISSUE #3867）：用户在逐镜提交中途取消（或影片已因
      * 异常离场）时，剩余镜头不再向 ComfyUI 提交——原先不看状态一路提交完，
      * 取消后这些任务照常执行、白烧算力且无人取消。 */
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：提交下一镜之前必须拿到最新状态
     const current = await filmRepository.findById(id);
     if (current?.status !== "GENERATING") {
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：退出前留痕
       await appendFilmLog(id, "warn", "影片已不在生成中，停止提交剩余镜头");
       return;
     }
@@ -75,7 +74,6 @@ export async function startFilm(id: string, opts: { skipCompose?: boolean } = {}
       let shotParams = shot.params;
       let audioPrepError = "";
       if (wantLipSync) {
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：视频提交前必须拿到本镜音轨
         const prepared = await prepareShotAudio({
           filmId: id,
           params: shot.params,
@@ -88,7 +86,6 @@ export async function startFilm(id: string, opts: { skipCompose?: boolean } = {}
           audioPrepError = prepared.error;
         }
       }
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       const generated = await generateVideoShot(
         film.userId,
         {
@@ -103,17 +100,14 @@ export async function startFilm(id: string, opts: { skipCompose?: boolean } = {}
       }
       const taskId = generated.taskId;
       try {
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         await filmShotRepository.markQueued(shot.id, taskId);
         /* 片段生成通道留痕（ISSUE #6262）：lipSync = 真喂了音频，i2v = 回落；
          * 有对白没配口型工作流时同一条里带可见回落提示。 */
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：记账后同一镜的通道读数
         await filmShotRepository.patchParams(shot.id, {
           lipSyncNotice: generated.lipSyncFallback ?? "",
           videoVia: generated.via,
         });
         if (generated.lipSyncFallback !== undefined) {
-          // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：回落提示要落在该镜日志里
           await appendFilmLog(
             id,
             "warn",
@@ -123,15 +117,12 @@ export async function startFilm(id: string, opts: { skipCompose?: boolean } = {}
         /* 逐镜对白（ISSUE #5244）：有 ttsParams 才起任务，失败只记日志、不改视频镜头态。
          * 口型影片已在视频前等过音轨（上面的 prepareShotAudio），这里不再重复起任务。 */
         if (!wantLipSync) {
-          // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：视频任务排队后再起对白任务
           await ensureShotAudio(film.userId, id, shot.id, shot.params);
         }
       } catch (error) {
         /* 记账失败的补偿（ISSUE #3867）：任务行已真实建立、会被执行器领取——
          * 只把镜头标 FAILED 会留下一个照跑的孤儿任务。先取消它再记账。 */
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         await filmShotRepository.markFailed(shot.id);
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         await cancelTask(taskId).catch((cancelError: unknown) => {
           /* 补偿取消失败要看得见（ISSUE #4254）：任务行还是 QUEUED、会被
            * 派发照常执行——「已补偿取消任务」的日志不能掩盖这次失败。 */
@@ -143,7 +134,6 @@ export async function startFilm(id: string, opts: { skipCompose?: boolean } = {}
             `${errorText(error, `镜头 ${shot.order + 1} 记账失败`)}；补偿取消任务 ${taskId} 也失败（${detail}）——任务可能仍会被执行，请到 ComfyUI 侧手动中断。`,
           ).catch(() => undefined);
         });
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         await appendFilmLog(
           id,
           "error",
@@ -151,9 +141,7 @@ export async function startFilm(id: string, opts: { skipCompose?: boolean } = {}
         );
       }
     } catch (error) {
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       await filmShotRepository.markFailed(shot.id);
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       await appendFilmLog(id, "error", errorText(error, `镜头 ${shot.order + 1} 提交失败`));
     }
   }
@@ -175,7 +163,6 @@ export async function cancelFilm(id: string) {
   const shots = await filmShotRepository.listActiveWithTask(id);
   for (const s of shots) {
     if (s.taskId !== null && s.taskId !== "") {
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       await cancelTask(s.taskId).catch((cancelError: unknown) => {
         /* 补偿取消失败要看得见（ISSUE #4269，范式同 #4254）：取消影片时子任务
          * 撤单失败，任务仍会在 ComfyUI 侧继续执行烧 GPU——不能静默。 */

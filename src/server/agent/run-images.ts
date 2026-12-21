@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 /**
  * run 逐镜生图执行器（ISSUE #5216 从 run-engine 拆出）：它跟着「草图预览 / 镜头级审批 /
  * 正式生图怎么落盘」这一维动，run-engine 跟着循环控制动。先出草图再出正式图；
@@ -149,9 +150,9 @@ export async function execImages(
       workflowId: run.imageWorkflowId,
     });
     produced.set(shot.id, result);
+
     doneSoFar += 1;
     if (onProgress) {
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：进度回写要按镜次序上报
       await onProgress(doneSoFar, want.size);
     }
   }

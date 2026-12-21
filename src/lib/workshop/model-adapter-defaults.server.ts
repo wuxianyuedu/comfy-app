@@ -133,7 +133,7 @@ export async function saveModelAdaptersAsOfficial(
   try {
     existing = parseModelAdapterDefaults(JSON.parse(await fs.readFile(file, "utf8")) as unknown);
   } catch {
-    // 文件不在 / 坏了都当「空基线」起写（首次保存走这一支）。
+    /* catch-ignore: 文件不在 / 坏了都当「空基线」起写（首次保存走这一支）。 */
   }
   existing[name] = normalized;
   const text = `${JSON.stringify({ version: 1, models: existing }, null, 2)}\n`;

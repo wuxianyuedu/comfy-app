@@ -1,3 +1,4 @@
+/* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 // lifecycle 的「手动关闭后不自动启动」闩锁单测。
 // 覆盖 ISSUE #290：用户在设置页点「关闭 ComfyUI」后，WS 重连 / 状态轮询触发的
 // 自动启动（ensureComfyUiReady，manual=false）不应再把 ComfyUI 悄悄拉起；
@@ -907,15 +908,12 @@ describe("启动等待期不闪回「未运行」（ISSUE #442）", () => {
       { ...autoStartSettings, comfyuiPath: "" },
     ]) {
       resetComfyUiStatus();
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       const { resetComfyRuntimeSnapshot } = await import("./status");
       resetComfyRuntimeSnapshot();
       vi.mocked(getSettingsSync).mockReturnValue(settings);
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       expect((await ensureComfyUiReady({})).ok).toBe(false);
       /* 自动来源的两条 skip 分支都不该落窗口：窗口是给「拉起 → 就绪」那段
        * 空窗的缓冲，而这些分支连拉起都不做。 */
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       expect((await getComfyUiStatus({ force: true })).starting).toBe(false);
     }
   });

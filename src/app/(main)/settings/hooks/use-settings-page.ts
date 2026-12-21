@@ -81,7 +81,7 @@ function writeSettingsCache(value: { llm?: QueryLlmConfig; settings?: Settings }
   try {
     sessionStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(value));
   } catch {
-    /* 隐私模式 / 配额超限：放弃持久化，兜底退化为「仅本次会话有效」 */
+    /* catch-ignore: 隐私模式 / 配额超限：放弃持久化，兜底退化为「仅本次会话有效」 */
   }
 }
 
@@ -137,7 +137,7 @@ export function useSettingsPage(options?: {
     }
     /* 设置是**瞬时页签**（切走即退场），通常挂载时的初值就够。这一条 effect 只
      * 覆盖「设置已挂载时又跳进来一次」：登记待落定的目标，仍不在这里消费。 */
-    // oxlint-disable-next-line react/set-state-in-effect
+    // oxlint-disable-next-line react/set-state-in-effect -- 该处同步回写状态是受控派生的刻意写法，不送入渲染循环（规范 §8 边界）
     setPendingJump(requested);
     setSection(requested);
   }, [initialSection]);

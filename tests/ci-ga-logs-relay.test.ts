@@ -1,3 +1,4 @@
+/* sequential-await: 逐个失败档串行验，互不并发 */
 /**
  * `scripts/ci/ci-ga-logs-relay.mjs` 的判据（ISSUE #3437 GA 侧搬运）。
  *
@@ -181,7 +182,6 @@ describe("② 前提：缺一件就是没判过", () => {
     ]) {
       const env = Object.fromEntries(Object.entries(BASE_ENV).filter(([k]) => k !== key));
       const { out, log } = lines();
-      // oxlint-disable-next-line no-await-in-loop -- 逐个前提串行验「缺一件就退 2」，顺序即读数
       const code = await main({ argv: [], env, fetchImpl: neverFetch, log });
       expect(code).toBe(CODE.NO_FACT);
       expect(out.join("\n")).toContain("前提不成立");
@@ -412,7 +412,6 @@ describe("④ relayLogs：上传 → PUT → 发评论三步，base64 载体（�
     for (const fail of ["upload", "put", "comment"] as const) {
       const { fetchImpl } = cnbFetch({ fail });
       const { log } = lines();
-      // oxlint-disable-next-line no-await-in-loop -- 逐个失败档串行验，互不并发
       const code = await relayLogs(
         { ctx: CTX, fetchImpl, log, gzipSync },
         { jobs: 1, text: "log" },
@@ -474,6 +473,98 @@ describe("⑧ 送达/判决并列读数（ISSUE #3452）", () => {
     expect(comment?.body).toContain("GA_VERDICT=failure");
     expect(comment?.body).toContain("**送达**");
     expect(comment?.body).toContain(RELAY_MARKER);
+  });
+});
+
+describe("⑧b 按需档评论：不承重话术（ISSUE 7220）", () => {
+  it("onDemand：判绿也不念「允许合并」，明示结论不写 status、不拦合", () => {
+    const r = renderVerdictReadout("success,skipped,success", [], { onDemand: true });
+    expect(r).toContain("conclusion=success → GA_VERDICT=success");
+    expect(r).toContain("**不承重**");
+    expect(r).toContain("非合并预览");
+    expect(r).toContain("不写 commit-status");
+    expect(r).toContain("不拦合");
+    /* 冒充承重的那两句在按需档必须整段缺席。 */
+    expect(r).not.toContain("允许合并");
+    expect(r).not.toContain("拦截合并");
+    expect(r).not.toContain("**判决**");
+    expect(r).not.toContain("**送达**");
+  });
+  it("onDemand 判红：同样不承重，只念读数与失败 job", () => {
+    const r = renderVerdictReadout("success,failure", ["heavy-gates"], { onDemand: true });
+    expect(r).toContain("**本轮读数**");
+    expect(r).toContain("GA_VERDICT=failure");
+    expect(r).toContain("红在哪些 job**：heavy-gates");
+    expect(r).not.toContain("已生效拦截合并");
+  });
+  it("main 端到端：GA_LOG_ON_DEMAND=1 时评论换成不承重话术", async () => {
+    const { calls, fetchImpl } = cnbFetch();
+    const gaFetchImpl: typeof fetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url.includes("/actions/runs/4242/jobs")) {
+        return new Response(
+          JSON.stringify({ jobs: [{ conclusion: "failure", id: 2, name: "heavy-gates" }] }),
+          {
+            headers: { "content-type": "application/json" },
+            status: 200,
+          },
+        );
+      }
+      if (url.includes("/actions/jobs/")) {
+        return new Response("##[error]boom", { status: 200 });
+      }
+      return fetchImpl(input, init);
+    };
+    const { log } = lines();
+    const code = await main({
+      argv: [],
+      env: {
+        ...BASE_ENV,
+        GA_JOB_RESULTS: "success,failure,skipped",
+        GA_LOG_ON_DEMAND: "1",
+      },
+      fetchImpl: gaFetchImpl,
+      gzipSync,
+      log,
+    });
+    expect(code).toBe(CODE.OK);
+    const comment = calls.find((c) => c.method === "POST" && c.url.includes("/comments"));
+    expect(comment?.body).toContain("**不承重**");
+    expect(comment?.body).not.toContain("允许合并");
+    expect(comment?.body).not.toContain("已生效拦截合并");
+    expect(comment?.body).toContain(RELAY_MARKER);
+  });
+  it("自动档（GA_LOG_ON_DEMAND 缺席）逐字保持承重话术", async () => {
+    const { calls, fetchImpl } = cnbFetch();
+    const gaFetchImpl: typeof fetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url.includes("/actions/runs/4242/jobs")) {
+        return new Response(
+          JSON.stringify({ jobs: [{ conclusion: "failure", id: 2, name: "heavy-gates" }] }),
+          {
+            headers: { "content-type": "application/json" },
+            status: 200,
+          },
+        );
+      }
+      if (url.includes("/actions/jobs/")) {
+        return new Response("##[error]boom", { status: 200 });
+      }
+      return fetchImpl(input, init);
+    };
+    const { log } = lines();
+    const code = await main({
+      argv: [],
+      env: { ...BASE_ENV, GA_JOB_RESULTS: "success,failure,skipped" },
+      fetchImpl: gaFetchImpl,
+      gzipSync,
+      log,
+    });
+    expect(code).toBe(CODE.OK);
+    const comment = calls.find((c) => c.method === "POST" && c.url.includes("/comments"));
+    expect(comment?.body).toContain("**判决**");
+    expect(comment?.body).toContain("已生效拦截合并");
+    expect(comment?.body).not.toContain("**不承重**");
   });
 });
 
@@ -567,7 +658,6 @@ describe("⑨ PR 描述镜像：读改写只换自己那块（ISSUE #3454）", (
     for (const fail of ["get", "no-body"] as const) {
       const { calls, fetchImpl } = cnbFetch({ fail });
       const { out, log } = lines();
-      // oxlint-disable-next-line no-await-in-loop -- 逐个失败档串行验，互不并发
       await mirrorRelayDescription(
         {
           ctx: {
@@ -624,7 +714,6 @@ describe("⑨ PR 描述镜像：读改写只换自己那块（ISSUE #3454）", (
     for (const fail of ["get", "patch"] as const) {
       const { fetchImpl } = cnbFetch({ fail });
       const { out, log } = lines();
-      // oxlint-disable-next-line no-await-in-loop -- 逐个失败档串行验，互不并发
       const code = await relayLogs(
         { ctx: CTX, fetchImpl, log, gzipSync },
         { jobs: 1, text: "log" },
@@ -849,7 +938,6 @@ describe("⑪ 身份读数：写者侧不再对「认不出哪一笔」沉默（
       ["", "本跑没有身份"],
     ] as const) {
       const { out, log } = lines();
-      // oxlint-disable-next-line no-await-in-loop -- 两态串行各跑一趟，读数分开收
       const code = await main({
         argv: [],
         env: { ...BASE_ENV, CNB_PULL_REQUEST_MERGE_SHA: sha },

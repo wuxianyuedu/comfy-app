@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 /**
  * /api/custom-nodes 路由：GET 返回设置（paths）、清单摘要与上次解析报告；POST
  * { action: "parse" } 跑只读 AST 解析器（saveSettings 已废弃，路径从 ComfyUI 安装根自动推导）。
@@ -111,7 +112,6 @@ function buildGetResponse(signal?: AbortSignal): Response {
             phase: "queue",
             msg: `📂 [${idx}/${paths.length}] ${parent}`,
           });
-          // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
           discoveredByParent[parent] = await runDiscoverStreaming(parent, send, signal);
         }
         // 把伴随的本地工作流目录（ComfyUI workflows）列表沿同一条流送下去，
@@ -133,7 +133,7 @@ function buildGetResponse(signal?: AbortSignal): Response {
           try {
             controller.close();
           } catch {
-            /* 已关闭/已取消 */
+            /* catch-ignore: 流已被关闭或取消，帧写不出去属正常路径 */
           }
         }
       }

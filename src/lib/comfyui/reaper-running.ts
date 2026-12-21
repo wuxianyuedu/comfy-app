@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 // RUNNING 侧的对账 sweeper：一个任务确实到了 ComfyUI（promptId 已写），
 // 但内存执行器丢了（dev 冷重启 / 崩溃），就会永远卡在 RUNNING。
 //
@@ -53,11 +54,9 @@ export async function reapStaleRunningTasks(): Promise<void> {
     for (const t of stale) {
       const promptId = t.promptId;
       if (promptId === null) {
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         await handleNoPromptIdRow(t, taskRepository, s, noPromptThisRound);
         continue;
       }
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       await handleRunningRow({ ...t, promptId }, base, taskRepository, s);
     }
     /* 登记表整体换成本轮的结果：拿到 promptId 或已离开 RUNNING 的行不必再占着

@@ -1,3 +1,4 @@
+/* sequential-await: 逐屏串行：后一屏要复用前一屏已编译好的路由 */
 /**
  * 逐界面设计审计 · 渲染态层 —— **视口矩阵档**（ISSUE #6167）。
  *
@@ -179,9 +180,7 @@ export async function runMatrix(browser, plans, env, args) {
       if (plan.unreachable !== null) {
         continue;
       }
-      // oxlint-disable-next-line no-await-in-loop -- 逐屏串行：后一屏要复用前一屏已编译好的路由
       await page.setViewportSize(MATRIX_BASE_VIEWPORT);
-      // oxlint-disable-next-line no-await-in-loop -- 同上
       const opened = await openScreen(page, env.origin, plan, args.settleMs, {
         seed: args.seedEmptyProject,
       });
@@ -204,9 +203,7 @@ export async function runMatrix(browser, plans, env, args) {
         continue;
       }
       for (const size of MATRIX_SIZES) {
-        // oxlint-disable-next-line no-await-in-loop -- 逐档串行：后一档要在前一档布局稳定之后读
         await page.setViewportSize(size);
-        // oxlint-disable-next-line no-await-in-loop -- 等两帧再读，避免读到改视口当帧的旧布局
         await page.evaluate(
           () =>
             new Promise((/** @type {(value: unknown) => void} */ resolve) => {
@@ -217,7 +214,6 @@ export async function runMatrix(browser, plans, env, args) {
               );
             }),
         );
-        // oxlint-disable-next-line no-await-in-loop -- 同上
         const census = await page.evaluate(probes.censusDom);
         if (census === null) {
           matrix.rows.push({

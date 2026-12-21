@@ -1,4 +1,5 @@
 "use client";
+/* sequential-await: 逐条移动要按任务汇总成败，不能并发吞错 */
 
 // ── 资产库目录树：逻辑层（规范 17 §17.2 第②层）──────────────────────────
 // 目录树的取数（asset.folderTree 分组计数）、空目录声明（localStorage）、
@@ -287,7 +288,6 @@ export function useAssetFolders(input: {
         const failed: Array<{ id: string; message: string }> = [];
         for (const id of assetIds) {
           try {
-            // oxlint-disable-next-line no-await-in-loop -- 逐条移动要按任务汇总成败，不能并发吞错
             await moveMutation.mutateAsync({ id, ...(subdir === null ? {} : { subdir }) });
             ok += 1;
           } catch (error) {

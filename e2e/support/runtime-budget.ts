@@ -1,3 +1,4 @@
+/* sequential-await: e2e 按轮次串行取元素/断言，并行会让失败归因与截图错位 */
 /**
  * 页面级运行时读数的唯一落点（§11.8 / §13.5.4，ISSUE #1781）：判「下载完之后跑得多快」——bundle 没变而主线程打满时只有这里看得见。
  * 口径：每轮 `newPage()` + `close()`（同一 page 反复 goto 时 FCP 结构性缺失，实测 12/12 补齐），弃前 4 轮取稳态 `min`；只抓主线程 / 浏览器侧。
@@ -113,7 +114,6 @@ export async function collectSamples(
 ): Promise<Array<NavigationSample>> {
   const out: Array<NavigationSample> = [];
   for (let i = 0; i < ROUNDS; i++) {
-    // oxlint-disable-next-line no-await-in-loop -- e2e 按轮次串行取元素/断言，并行会让失败归因与截图错位
     out.push(await sampleOnce(context, url, i));
   }
   return out;
@@ -132,12 +132,9 @@ async function sampleOnce(
   round: number,
 ): Promise<NavigationSample> {
   for (let attempt = 0; ; attempt++) {
-    // oxlint-disable-next-line no-await-in-loop -- e2e 按轮次串行取元素/断言，并行会让失败归因与截图错位
     const page = await context.newPage();
     try {
-      // oxlint-disable-next-line no-await-in-loop -- e2e 按轮次串行取元素/断言，并行会让失败归因与截图错位
       await page.goto(url, { waitUntil: "load" });
-      // oxlint-disable-next-line no-await-in-loop -- e2e 按轮次串行取元素/断言，并行会让失败归因与截图错位
       const s = await readNavigationSample(page);
       return {
         loadEventEnd: s.loadEventEnd ?? Number.NaN,
@@ -157,7 +154,6 @@ async function sampleOnce(
           : error;
       }
     } finally {
-      // oxlint-disable-next-line no-await-in-loop -- e2e 按轮次串行取元素/断言，并行会让失败归因与截图错位
       await page.close();
     }
   }

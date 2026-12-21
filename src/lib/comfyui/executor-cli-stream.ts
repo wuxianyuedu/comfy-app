@@ -551,7 +551,7 @@ export function createCliFinisher(deps: CliFinisherDeps): CliFinisher {
               `⚠ 未从 comfy-cli envelope 解析出结构化校验错误，原始 envelope（截断）：${dump}`,
             );
           } catch {
-            /* stringify 可能因循环引用抛错 —— 忽略 */
+            /* catch-ignore: stringify 可能因循环引用抛错 —— 忽略 */
           }
         }
       } else {

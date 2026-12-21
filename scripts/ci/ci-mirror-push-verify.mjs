@@ -1,3 +1,4 @@
+/* sequential-await: 镜像格按跳串行：上一次请求没交账前不许发下一发（并发重试会打乱推送 / 派发顺序） */
 /**
  * 镜像格「推完之后的自证」：refs 回读 + LFS 对象存在性。
  *
@@ -328,10 +329,8 @@ export async function verifyLfsObjects(deps) {
     log(
       `[${prefix}] LFS 核对第 ${String(attempt - 1)}/${String(attemptsCap)} 次没通（${outcome.note ?? "瞬时失败"}）⇒ ${String(wait / 1000)}s 后试第 ${String(attempt)} 次（网络抖动 / 远端 5xx 重试；认证 / 权限类不重试）`,
     );
-    // oxlint-disable-next-line no-await-in-loop -- 镜像格按跳串行；并发重试会打乱推送 / 派发顺序
     await sleep(wait);
     attempts = attempt;
-    // oxlint-disable-next-line no-await-in-loop -- 镜像格按跳串行：上一次请求没交账前不许发下一发（并发重试会打乱推送 / 派发顺序）
     outcome = await requestLfsBatch({ fetchImpl, objects: parsed.objects, repo, token });
   }
   if (outcome.kind === "network") {

@@ -95,10 +95,14 @@ function readExemptions() {
 /** `--staged`：只判本次暂存面里的 route.ts（与同源闸同一档口径的收窄形态）。 */
 function stagedRoutes() {
   try {
-    const out = execFileSync("git", ["diff", "--cached", "--name-only", "--diff-filter=ACMR"], {
-      cwd: ROOT,
-      encoding: "utf8",
-    });
+    const out = execFileSync(
+      "git",
+      ["-c", "core.quotePath=false", "diff", "--cached", "--name-only", "--diff-filter=ACMR"],
+      {
+        cwd: ROOT,
+        encoding: "utf8",
+      },
+    );
     return new Set(
       out
         .split("\n")

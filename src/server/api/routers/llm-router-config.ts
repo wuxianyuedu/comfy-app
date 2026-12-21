@@ -58,7 +58,7 @@ export const configProcedures = {
         }
         /* 连接解析出来的 `entry` 来自仓储 / 远端模型行：类型写了必有，
          * 但旧行可能缺这个键，读侧按「缺就给空」兜底。 */
-        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 旧模型行可能缺该键
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据 / 历史行可能缺该字段，保留运行期防御守卫
         const capabilities = entry.capabilities ?? [];
         const capabilityEnabled = (name: string) =>
           capabilities.length === 0 || capabilities.includes(name);

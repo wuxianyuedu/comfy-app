@@ -44,7 +44,7 @@ function purgeStaleCache(): void {
       }
     }
   } catch {
-    /* sessionStorage 可能被禁用（隐私模式），静默跳过 */
+    /* catch-ignore: sessionStorage 可能被禁用（隐私模式），静默跳过 */
   }
 }
 
@@ -62,7 +62,7 @@ function clearWorkflowCache(): void {
       sessionStorage.removeItem(k);
     });
   } catch {
-    /* sessionStorage 可能被禁用（隐私模式），静默跳过 */
+    /* catch-ignore: sessionStorage 可能被禁用（隐私模式），静默跳过 */
   }
 }
 
@@ -86,7 +86,7 @@ function writeCache(key: string, data: WorkflowDetail): void {
   try {
     sessionStorage.setItem(key, JSON.stringify({ t: Date.now(), d: data }));
   } catch {
-    /* 配额超限，忽略 */
+    /* catch-ignore: 浏览器存储配额超限，放弃持久化即可 */
   }
 }
 

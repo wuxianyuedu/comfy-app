@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：逐个角色复用同一张图类工作流 */
 /**
  * 角色定妆照执行器（ISSUE #5218）：`extract_characters` 之后的可选一步，复用工坊定妆照
  * 的候选/选定封装，给每个角色出一张参考图并回写角色卡。单角色失败只记日志，
@@ -71,7 +72,7 @@ export async function execCharacterRefs(
       });
       made.set(character.id, imageUrl);
     } catch {
-      // 单角色失败：不影响其它角色与后续阶段；缺图仍能在工坊手动补。
+      /* catch-ignore: 单角色失败：不影响其它角色与后续阶段；缺图仍能在工坊手动补。 */
     }
   }
 
@@ -84,7 +85,6 @@ export async function execCharacterRefs(
       if (typeof portrait !== "string" || portrait === "" || !needsPerformance(character)) {
         continue;
       }
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：逐个角色复用同一条视频工作流
       const url = await generateActingReference({
         character: { ...character, portraitUrl: portrait },
         projectId,
@@ -179,7 +179,7 @@ export async function execCharacterThreeViews(
       });
       made.set(character.id, imageUrl);
     } catch {
-      // 单角色失败：不影响其它角色与后续阶段；缺图仍能在工坊手动补。
+      /* catch-ignore: 单角色失败：不影响其它角色与后续阶段；缺图仍能在工坊手动补。 */
     }
   }
 

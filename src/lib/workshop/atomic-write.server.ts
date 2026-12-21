@@ -42,7 +42,7 @@ export async function atomicWriteTextIfChanged(file: string, text: string): Prom
       return false;
     }
   } catch {
-    /* 读不到（不存在）→ 按「需要写」处理。 */
+    /* catch-ignore: 读不到（不存在）→ 按「需要写」处理。 */
   }
   await atomicWriteText(file, text);
   return true;

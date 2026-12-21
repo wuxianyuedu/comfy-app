@@ -152,7 +152,7 @@ export function serializeParamMapping(
    * 但旧版本落库的那一列可能缺这一层，读侧按「缺就给空」兜底。 */
   for (const [mode, byEntry] of Object.entries(mapping.manualByMode ?? {})) {
     const targets: Record<string, string | null> = {};
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 同上
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据 / 历史行可能缺该字段，保留运行期防御守卫
     for (const [id, target] of Object.entries(byEntry ?? {})) {
       /* 同上：旧 `paramMap` 里可能存着数字 / 对象（类型只写了 string | null），
        * 认不出的形状一律跳过，不把脏值原样回传出去。 */

@@ -85,8 +85,7 @@ export async function POST(req: NextRequest) {
         try {
           controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
         } catch {
-          /* 用户已经断开：`cancelOnClose` 那条路会回收命令，这里静默即可
-           * （往已关的 controller 写会抛，而那是正常路径，不是错误）。 */
+          /* catch-ignore: 用户已经断开：`cancelOnClose` 那条路会回收命令，这里静默即可 （往已关的 controller 写会抛，而那是正常路径，不是错误）。 */
         }
       };
 
@@ -125,7 +124,7 @@ export async function POST(req: NextRequest) {
         try {
           controller.close();
         } catch {
-          /* 已经关了 */
+          /* catch-ignore: 流已经关闭，写入失败属正常路径，无需上报 */
         }
       }
     },

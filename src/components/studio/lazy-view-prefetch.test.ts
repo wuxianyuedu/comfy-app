@@ -1,3 +1,4 @@
+/* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 /**
  * 懒加载分块空闲预热的行为判据：① 等空闲才开始（否则与首屏抢连接预算，同源 6 条的教训）；② **串行**，至多一条在途
  *（并发是 `ERR_INSUFFICIENT_RESOURCES` 事故同款成因）；③ 单个 loader 失败不挡后面的、不抛未处理拒绝（真失败由
@@ -29,7 +30,6 @@ afterEach(() => {
 async function drainIdle(): Promise<void> {
   while (idleQueue.length > 0) {
     idleQueue.shift()?.();
-    // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
     await flush();
   }
 }

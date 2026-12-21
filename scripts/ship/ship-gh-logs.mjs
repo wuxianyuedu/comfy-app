@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* sequential-await: 逐个 job 串行取日志：并行会打乱屏幕顺序，也更容易撞 GitHub 限流 */
 /**
  * `ship-gh-logs.mjs` —— ship 侧读 GitHub Actions（GA）失败日志的**取数与呈现**。
  *
@@ -561,7 +562,6 @@ export async function runGhLogs(io) {
         log(`[ship]   job「${jobName}」没有 id ⇒ 跳过日志（只回读 conclusion）`);
         continue;
       }
-      // oxlint-disable-next-line no-await-in-loop -- 逐个 job 串行取日志：并行会打乱屏幕顺序，也更容易撞 GitHub 限流
       const logRes = await requestText(
         reqIo,
         jobLogUrl(io.repo, String(job.id)),

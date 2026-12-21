@@ -1,3 +1,4 @@
+/* sequential-await: 补种是顺序补缺（数量少）；撞名即停，不并发写表 */
 /**
  * 内置模型标签的服务端入口（#5695）：现读注册表、按用户补种、开发版写回。
  *
@@ -31,7 +32,7 @@ export async function readBuiltinModelTagNames(
       return parsed.tags;
     }
   } catch {
-    /* 文件不在（正式包）/ 读不了 / 不是合法注册表 ⇒ 回落编译快照。 */
+    /* catch-ignore: 文件不在（正式包）/ 读不了 / 不是合法注册表 ⇒ 回落编译快照。 */
   }
   return [...BUILTIN_MODEL_TAG_NAMES];
 }
@@ -52,7 +53,6 @@ export async function ensureBuiltinModelTags(
     if (existingNames.has(key)) {
       continue;
     }
-    // oxlint-disable-next-line no-await-in-loop -- 补种是顺序补缺（数量少）；撞名即停，不并发写表
     const inserted = await workflowModelTagRepository.insertBuiltIn({
       id: `builtin:model-tag:${randomUUID()}`,
       userId,

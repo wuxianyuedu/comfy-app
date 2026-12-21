@@ -180,7 +180,7 @@ export async function hydrateSizePresetsFromServer(): Promise<void> {
       serverTable = tableRaw === undefined ? null : mergeSizePresetTable(tableRaw);
     }
   } catch {
-    /* 服务端读不到（应用服务未起等）：保持默认表，不影响生成。 */
+    /* catch-ignore: 服务端读不到（应用服务未起等）：保持默认表，不影响生成。 */
   }
   /* 旧键迁移：浏览器里还留着的自定义表比「服务端没有覆盖」要新 —— 用它压一格。 */
   let legacyTable: SizePresetTable | null = null;
@@ -190,7 +190,7 @@ export async function hydrateSizePresetsFromServer(): Promise<void> {
       legacyTable = mergeSizePresetTable(JSON.parse(raw), serverDefaults ?? undefined);
     }
   } catch {
-    /* 旧键损坏按没有处理。 */
+    /* catch-ignore: 旧存储键损坏按不存在处理，继续默认流程 */
   }
   const base = serverDefaults ?? DEFAULT_SIZE_PRESET_TABLE;
   const effective =
@@ -208,7 +208,7 @@ export async function hydrateSizePresetsFromServer(): Promise<void> {
     try {
       window.localStorage.removeItem(SIZE_PRESET_LEGACY_STORAGE_KEY);
     } catch {
-      /* 清不掉就算了：下次启动还会尝试迁移（幂等）。 */
+      /* catch-ignore: 清不掉就算了：下次启动还会尝试迁移（幂等）。 */
     }
   }
 }

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* sequential-await: 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序 */
 /**
  * `ci-github-verdict-read.mjs` —— 双远端镜像的**判决回读**一格（ISSUE #3051 期望第 3 条的前置）。
  *
@@ -489,7 +490,6 @@ export async function runVerdict(io) {
   for (;;) {
     /** 主路径被拒的 HTTP 状态（0 = 没被拒）—— 决定「权限」这句有没有资格说。 */
     let mainAuthStatus = 0;
-    // oxlint-disable-next-line no-await-in-loop -- 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序
     const main = await readMainPath(reqIo, ctx);
     /** @type {{completed: boolean, failing: string[], ok: string[], pending: string[], total: number} | null} */
     let summary = null;
@@ -520,7 +520,6 @@ export async function runVerdict(io) {
         /* 零条 run：第一次先做一次结构判定（仓库身份 / workflow / 事件条件），
          * 任一证据明确「不会有 run」⇒ 当场收工；判不出就走 5m 短窗口（#3153）。 */
         if (chain === null) {
-          // oxlint-disable-next-line no-await-in-loop -- 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序
           chain = await probeDispatchChain((url, label) => requestJson(reqIo, url, label), ctx);
           log(`[verdict] 零条 run 的结构判定：${chain.note}`);
         }
@@ -537,7 +536,6 @@ export async function runVerdict(io) {
       return reportEgressDown(log, "主路径（runs API）", main.error);
     }
     if (summary === null) {
-      // oxlint-disable-next-line no-await-in-loop -- 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序
       const fb = await readChecksPath(reqIo, ctx);
       if (fb.state === "data") {
         fbNote = "";
@@ -582,7 +580,6 @@ export async function runVerdict(io) {
          * 落盘失败都不改下面的三态判定与退码（见 `ci-github-verdict-logs.mjs` 文件头）。 */
         const mainRuns = main.state === "data" ? main.runs : undefined;
         if (Array.isArray(mainRuns)) {
-          // oxlint-disable-next-line no-await-in-loop -- 收口前只读一次，串行无并发需求
           await dumpFailingRunLogs(reqIo, ctx.repo, mainRuns, RED_RUN_CONCLUSIONS);
         } else {
           log(
@@ -611,7 +608,6 @@ export async function runVerdict(io) {
         return reportPendingBudgetSpent(log, fbNote);
       }
       if (chain === null) {
-        // oxlint-disable-next-line no-await-in-loop -- 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序
         chain = await probeDispatchChain((url, label) => requestJson(reqIo, url, label), ctx);
         log(`[verdict] 零条 run 的结构判定：${chain.note}`);
         if (chain.structural !== "") {
@@ -622,7 +618,6 @@ export async function runVerdict(io) {
         ? reportDispatchStateMissing(log, chain)
         : reportNoRunFound(log, ctx.headSha, chain, upstream);
     }
-    // oxlint-disable-next-line no-await-in-loop -- 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序
     await sleep(POLL_INTERVAL_MS);
   }
 }

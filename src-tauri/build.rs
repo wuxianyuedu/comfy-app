@@ -88,6 +88,13 @@ fn main() {
             "open_comfyui_window",
             "activate_main_window",
             "should_activate_on_launch",
+            // 退出前二次确认（ISSUE #7172）：有在跑任务时壳拦下退出、主窗弹确认框，
+            // 前端回报在跑任务数 / 回声 / 确认 / 取消。主窗是远程源，必须在这里
+            // 声明并在 capabilities/{remote,default}.json 授权。
+            "report_active_tasks",
+            "ack_exit_confirm",
+            "confirm_exit",
+            "cancel_exit",
         ]),
     ))
     .expect("tauri build failed");

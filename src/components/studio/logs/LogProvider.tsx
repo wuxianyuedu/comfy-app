@@ -1,4 +1,5 @@
 "use client";
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 
 /* oxlint-disable no-console -- LogProvider 是 console 拦截器本体：读取原始 console 方法并替换为日志转发 */
 
@@ -362,7 +363,6 @@ export const LogProvider = ({ children }: { children: React.ReactNode }) => {
         if (!mountedRef.current) {
           return;
         }
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         await pollSource(source);
       }
     } finally {

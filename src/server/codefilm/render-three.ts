@@ -1,3 +1,4 @@
+/* sequential-await: 帧文件逐张落盘，ffmpeg image2 按序读取 */
 /** Three.js headless 渲染执行器（P3-B②）。
  *
  *  流程：RenderPlan → esbuild bundle three 场景脚本 → 内联进 HTML →
@@ -264,7 +265,6 @@ export async function renderThree(input: RenderThreeInput, deps?: Partial<Render
     for (const [seq, frame] of frames.entries()) {
       /* 帧号是服务端从 RenderPlan 整数生成的，拼进表达式不含外来字符串；
        * playwright 的字符串 evaluate 按表达式求值，这样拿到的才是 dataURL。 */
-      // oxlint-disable-next-line eslint/no-await-in-loop -- 逐帧渲染须按帧序，下一帧覆盖上一帧画布
       const dataUrl = await session.page.evaluate(`window.renderFrame(${frame})`, undefined);
       const base64 = typeof dataUrl === "string" ? base64PayloadOf(dataUrl) : null;
       if (base64 === null) {
@@ -274,7 +274,6 @@ export async function renderThree(input: RenderThreeInput, deps?: Partial<Render
         });
       }
       const fileName = `frame_${String(seq).padStart(4, "0")}.png`;
-      // oxlint-disable-next-line eslint/no-await-in-loop -- 帧文件逐张落盘，ffmpeg image2 按序读取
       await fs.writeFile(path.join(tmpDir, fileName), Buffer.from(base64, "base64"));
     }
   } finally {

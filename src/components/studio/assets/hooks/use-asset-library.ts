@@ -1,4 +1,5 @@
 "use client";
+/* sequential-await: 逐条入库要按任务汇总成败，不能并发吞错 */
 
 // ── 资产库：逻辑层（规范 17 §17.2 第②层）──────────────────────────────
 // 承载列表查询（归属 / 分类 / 关键词）、卡片尺寸档（本地记忆）、详情弹层与删除。
@@ -106,7 +107,6 @@ export function useAddToAssetLibrary(onDone?: () => void) {
       const failed: Array<{ message: string; taskId: string }> = [];
       for (const taskId of args.taskIds) {
         try {
-          // oxlint-disable-next-line no-await-in-loop -- 逐条入库要按任务汇总成败，不能并发吞错
           await mutation.mutateAsync({
             category: args.category,
             ...(args.projectId === undefined ? {} : { projectId: args.projectId }),

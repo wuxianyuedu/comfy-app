@@ -1,15 +1,14 @@
 #!/usr/bin/env node
+/* sequential-await: 逐个 job 串行取日志：并行会打乱正文顺序 */
 /**
  * `ci-ga-logs-relay.mjs` —— GA 收尾 job 把**失败 job 的日志正文**搬到 CNB 侧（ISSUE #3437）。
  *
  * ## 为什么有这一格
  *
  * #3378 演进线把 GA 的**结论**改成「GA 入站送回 + CNB 站内读」，但**日志正文**一直
- * 留在 `pnpm ship --gh-logs` 从 `api.github.com` 出站拉。本地 / 自托管机到 github.com
- * 出网间歇不通，判红时想看「哪一步、哪一行」就卡在这一跳。
+ * 留在 `pnpm ship --gh-logs` 从 `api.github.com` 出站拉。本地 / 自托管机到 github.com 出网间歇不通，判红时想看「哪一步、哪一行」就卡在这一跳。
  *
- * 本格把日志正文也搬到 CNB：**产在 GA 侧（托管机，出网稳、有 actions: read）→ 存进
- * CNB（站内）→ 本地从 CNB 站内读**。与结论回调同一条「GA 写 / CNB 读」的分工。
+ * 本格把日志正文也搬到 CNB：**产在 GA 侧（托管机，出网稳、有 actions: read）→ 存进 CNB（站内）→ 本地从 CNB 站内读**。与结论回调同一条「GA 写 / CNB 读」的分工。
  *
  * ## 顺带治「回调成功为什么还是红」（ISSUE #3452）
  *
@@ -19,8 +18,7 @@
  * （Swagger 里三条 commit-status 路径全是 `get`，`StartBuildReq` 也没有该字段），
  * 承重退码更是一字不能动（§13.5.33.1）。于是把「送达」与「判决」两件事并列
  * 念进这条**本来就会发的 PR 评论**：复用 #3102 那族「红格可见性」思路，不另起
- * 一条判据、不新增一条 status。判绿时本就不发评论（没有失败 job），列表上不点开
- * 就能读出「回调已送达 / GA 判红」。
+ * 一条判据、不新增一条 status。判绿时本就不发评论（没有失败 job），列表上不点开就能读出「回调已送达 / GA 判红」。
  *
  * ## 载体（2026-11-09 探针逐格坐实，不是推断）
  *
@@ -297,7 +295,6 @@ export async function collectFailedJobLogs(io) {
       log(`[ga-logs-relay] job「${name}」没有 id ⇒ 跳过正文`);
       continue;
     }
-    // oxlint-disable-next-line no-await-in-loop -- 逐个 job 串行取日志：并行会打乱正文顺序
     const lr = await requestText(reqIo, jobLogUrl(ctx.ghRepo, String(id)), `job「${name}」日志`);
     if (!lr.ok) {
       log(`[ga-logs-relay] job「${name}」日志取不到 ⇒ 跳过这一份（缺的只是日志）`);
@@ -499,7 +496,10 @@ export async function main(io = {}) {
       {
         ctx: {
           ...ctx,
-          verdictReadout: renderVerdictReadout(env.GA_JOB_RESULTS ?? "", collected.names),
+          verdictReadout: renderVerdictReadout(env.GA_JOB_RESULTS ?? "", collected.names, {
+            // ISSUE 7220：按需档判的是点名树、结论不承重，评论话术须念「不承重」。
+            onDemand: String(env.GA_LOG_ON_DEMAND ?? "").trim() === "1",
+          }),
         },
         fetchImpl,
         gzipSync: io.gzipSync ?? gzipSync,
