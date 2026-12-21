@@ -157,3 +157,36 @@ describe("InputRow 的 seed「控件后行为」chip（#6458）", () => {
     expect(screen.queryByRole("button", { name: "未设定" })).toBeNull();
   });
 });
+
+describe("InputRow 的必填 / 可选标识", () => {
+  it("复用清晰的语义配色：必填红底、可选灰底带描边，不再用未定义的 bg-elevated", () => {
+    const view = render(
+      <InputRow
+        control="number"
+        id="model-test-input-required"
+        label="必填项"
+        onChange={vi.fn()}
+        required
+        value="1"
+      />,
+    );
+    const requiredBadge = screen.getByText("必填");
+    expect(requiredBadge.className).toContain("bg-destructive/15");
+    expect(requiredBadge.className).not.toContain("bg-elevated");
+
+    view.rerender(
+      <InputRow
+        control="number"
+        id="model-test-input-optional"
+        label="可选项"
+        onChange={vi.fn()}
+        required={false}
+        value=""
+      />,
+    );
+    const optionalBadge = screen.getByText("可选");
+    expect(optionalBadge.className).toContain("border-border-strong");
+    expect(optionalBadge.className).toContain("bg-subtle");
+    expect(optionalBadge.className).not.toContain("bg-elevated");
+  });
+});

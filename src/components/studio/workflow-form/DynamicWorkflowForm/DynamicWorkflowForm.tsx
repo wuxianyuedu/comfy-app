@@ -28,6 +28,7 @@ export const DynamicWorkflowForm = (props: DynamicWorkflowFormProps) => {
       onRequiredChange={props.onRequiredChange}
       onSeedModeChange={props.onSeedModeChange}
       onVisibilityChange={props.onVisibilityChange}
+      rowBadge={props.rowBadge}
       rowTrailing={props.rowTrailing}
       seedModes={props.seedModes}
       showOutputs={props.showOutputs ?? true}

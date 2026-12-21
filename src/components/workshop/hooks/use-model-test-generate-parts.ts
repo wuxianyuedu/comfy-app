@@ -2,6 +2,7 @@
 
 import type { ApiCallDebugRow } from "~/lib/workshop/api-channel-shared";
 import type { RouterInputs, RouterOutputs } from "~/trpc/react";
+import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 import type { ModelTestRunInput } from "../model-test-runs";
 import type { TaskLogEntry } from "~/lib/workshop/generation-client";
 import type { useReferenceImageGroup } from "./use-reference-image-group";
@@ -11,6 +12,7 @@ import type {
   buildRequestBodies,
   ChatParameters,
   contractTestRows,
+  ModelTestInputMode,
   ModelTestInputRow,
   ModelTestKind,
   ModelTestValues,
@@ -35,9 +37,17 @@ export type ModelTestGenerateArgs = {
   contract: Parameters<typeof contractTestRows>[0];
   /** 当前格已算出的实际请求行快照：生成结束时随运行记录一并保存，供「查看」恢复。 */
   getPreviewRows: (key: string) => Array<ApiCallDebugRow>;
+  /** 当前输入方式：只有 native 时下面的工作流分支走原生 IO。 */
+  inputMode: ModelTestInputMode;
   inputRows: ReadonlyArray<ModelTestInputRow>;
   kind: ModelTestKind;
   mode: string;
+  /** 原生 IO 状态（io 未加载时为 null；值/seed 四态按当前会话格持有）。 */
+  native: {
+    io: WorkflowIOMap | null;
+    seedModes: Record<string, string>;
+    values: Record<string, unknown>;
+  };
   onRunRecord: (run: ModelTestRunInput) => void;
   patchSession: (key: string, patch: Partial<ModelTestSession>) => void;
   referenceGroup: ReturnType<typeof useReferenceImageGroup>;

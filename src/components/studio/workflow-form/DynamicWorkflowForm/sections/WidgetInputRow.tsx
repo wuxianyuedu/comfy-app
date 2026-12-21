@@ -25,6 +25,8 @@ import { TypeChip } from "~/components/studio/TypeChip";
 type WidgetInputRowProps = {
   /** 全量 pin —— ioLabel() 靠它在标签撞名时回退到原始 name，保持可辨识。 */
   allPins: ReadonlyArray<WorkflowIOEntry>;
+  /** 标签旁的只读徽标（必填 / 可选等）；省略不渲染。 */
+  badge?: ReactNode;
   compact: boolean;
   /** 当前模式下被隐藏（IO 编辑预览置灰呈现，眼睛可恢复）。 */
   dimmed?: boolean;
@@ -61,6 +63,7 @@ type WidgetInputRowProps = {
 };
 
 export const WidgetInputRow = ({
+  badge,
   entry,
   allPins,
   value,
@@ -126,6 +129,7 @@ export const WidgetInputRow = ({
           onChange={onLabelChange}
           title={`#${entry.nodeId} · ${entry.nodeTitle ?? ""} · ${entry.name}`}
         />
+        {badge}
       </span>
       {/* 操作区：「必填 / 👁」与类型徽章始终固定在行右侧 —— 与编辑态与否无关，
           避免一进入改名输入态按钮就跑到输入框旁边。 */}

@@ -93,7 +93,7 @@ export const StatusChip = ({
   return (
     <span
       className={cn(
-        "ml-auto flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-2xs font-semibold",
+        "flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-2xs font-semibold",
         state === "done" && "bg-success/10 text-success-strong",
         state === "generating" && "bg-warning/10 text-warning-strong",
         state === "cancelled" && "bg-warning/10 text-warning-strong",
@@ -148,9 +148,8 @@ export const ResultCard = ({ c }: { c: ResultCardController }) => {
       <ImageIcon className="text-ink-muted/60 size-8" />
     );
   return (
-    <Panel icon={<ImageIcon />} title="产物">
-      <div className="flex items-center gap-2">
-        <span className="text-2xs text-ink-muted">状态</span>
+    <Panel
+      action={
         <StatusChip
           state={state}
           text={
@@ -165,8 +164,10 @@ export const ResultCard = ({ c }: { c: ResultCardController }) => {
                     : "待生成"
           }
         />
-      </div>
-
+      }
+      icon={<ImageIcon />}
+      title="产物"
+    >
       {latestResponse !== undefined && (
         <dl className="text-2xs grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
           <dt className="text-ink-muted">端点</dt>
