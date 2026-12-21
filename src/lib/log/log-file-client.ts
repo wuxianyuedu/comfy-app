@@ -256,6 +256,6 @@ export async function postAppRuntimeLog(
       body: JSON.stringify({ ns, level, msg, fields }),
     });
   } catch {
-    // 网络/服务端写入失败绝不阻塞业务主流程
+    /* catch-ignore: 网络/服务端写入失败绝不阻塞业务主流程 */
   }
 }

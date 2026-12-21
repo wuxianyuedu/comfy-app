@@ -228,7 +228,7 @@ export async function consumeParseStream(
           return;
         }
       } catch {
-        // 忽略非 JSON 行
+        /* catch-ignore: 非 JSON 行不是输出内容，跳过继续解析 */
       }
     }
   }

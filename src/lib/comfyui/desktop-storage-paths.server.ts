@@ -63,7 +63,7 @@ async function readExtraPathsFile(
       // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       return { file: candidate, content: await readFile(candidate, "utf8") };
     } catch {
-      // 换下一个候选；全都不存在时返回 null（这不是错误：没有 yaml 就是没有共享目录）。
+      /* catch-ignore: 换下一个候选；全都不存在时返回 null（这不是错误：没有 yaml 就是没有共享目录）。 */
     }
   }
   return null;
@@ -156,7 +156,7 @@ export async function resolveDesktopStoragePaths(
       }
       mergedEntries.push(...parsed.entries);
     } catch {
-      // 配置文件缺失/读不到：不是错误，按「没有这一份」处理。
+      /* catch-ignore: 配置文件缺失/读不到：不是错误，按「没有这一份」处理。 */
     }
   }
   const parsed: ExtraModelPathsFile = {

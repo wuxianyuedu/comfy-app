@@ -118,7 +118,7 @@ async function pruneExpiredMedia(): Promise<void> {
               await fs.rm(full, { force: true });
             }
           } catch {
-            /* 单个文件清不掉不影响其余。 */
+            /* catch-ignore: 单个文件清不掉不影响其余。 */
           }
         }),
       );

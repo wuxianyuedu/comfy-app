@@ -34,7 +34,7 @@ export function resolvePython(): PythonInvocation | null {
       resolved = { command: candidate, prefixArgs };
       return resolved;
     } catch {
-      // 试下一个候选（不存在、或存在但起不来 —— 两种都换）
+      /* catch-ignore: 试下一个候选（不存在、或存在但起不来 —— 两种都换） */
     }
   }
   resolved = null;

@@ -107,7 +107,7 @@ async function statMany(paths: Array<string>): Promise<Array<fs.Stats | null>> {
         // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         out[index] = await fs.promises.stat(target);
       } catch {
-        /* 单个条目读不到就跳过 —— 不中断整趟扫描 */
+        /* catch-ignore: 单个条目读不到就跳过 —— 不中断整趟扫描 */
       }
     }
   }

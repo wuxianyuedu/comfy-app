@@ -37,7 +37,7 @@ export function persistGenerationLogs(
       /* 落盘失败不影响生成流程 */
     });
   } catch {
-    /* 同上 */
+    /* catch-ignore: 与相邻 catch 同一忽略原因，不影响主流程 */
   }
 }
 

@@ -316,7 +316,7 @@ export async function pollTask(
         };
       }
     } catch {
-      /* 暂时性失败 —— 继续轮询 */
+      /* catch-ignore: 暂时性失败 —— 继续轮询 */
     }
     // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     await sleep(2000);

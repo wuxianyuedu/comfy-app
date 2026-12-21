@@ -216,7 +216,7 @@ function pnpmPackageDir(dropIn: string): string | null {
         return dir;
       }
     } catch {
-      /* 读不了就跳过这一格。 */
+      /* catch-ignore: 该候选路径读不到，跳过继续检查下一项 */
     }
   }
   return null;
@@ -298,7 +298,7 @@ export function pnpmJsInvocation({
           .sort((a, b) => compareVersionDesc(path.basename(a), path.basename(b))),
       );
     } catch {
-      /* 落点不存在（这台机没装 corepack / 没装 pnpm）：看下一个。 */
+      /* catch-ignore: 落点不存在（这台机没装 corepack / 没装 pnpm）：看下一个。 */
     }
     for (const dropIn of dropIns) {
       const entry = pnpmJsEntry(dropIn);

@@ -71,7 +71,7 @@ export async function execCharacterRefs(
       });
       made.set(character.id, url);
     } catch {
-      // 单角色失败：不影响其它角色与后续阶段；缺图仍能在工坊手动补。
+      /* catch-ignore: 单角色失败：不影响其它角色与后续阶段；缺图仍能在工坊手动补。 */
     }
   }
 
@@ -179,7 +179,7 @@ export async function execCharacterThreeViews(
       });
       made.set(character.id, url);
     } catch {
-      // 单角色失败：不影响其它角色与后续阶段；缺图仍能在工坊手动补。
+      /* catch-ignore: 单角色失败：不影响其它角色与后续阶段；缺图仍能在工坊手动补。 */
     }
   }
 

@@ -50,7 +50,7 @@ export async function recoverFilmStart(
     try {
       await filmRepository.markFailed(latest.id, "成片启动中断（影片未进入可恢复生成态）");
     } catch {
-      // 补偿尽力而为；仍需释放认领避免永久卡死。
+      /* catch-ignore: 补偿尽力而为；仍需释放认领避免永久卡死。 */
     }
     await release();
     return {

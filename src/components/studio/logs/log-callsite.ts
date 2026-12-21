@@ -163,7 +163,7 @@ export function locateInStack(stack: string | undefined): string | undefined {
       }
     }
   } catch {
-    // 解析失败不应影响日志记录
+    /* catch-ignore: 解析失败不应影响日志记录 */
   }
   return undefined;
 }

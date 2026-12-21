@@ -115,8 +115,7 @@ export function noteComfyStateChange(
     try {
       sub.onChange();
     } catch {
-      /* 一个订阅者的回调抛错不得影响其它订阅者与调用方（下游是进程退出 /
-       * 启动动作，异常逃出去会盖掉真正的业务日志）。 */
+      /* catch-ignore: 一个订阅者的回调抛错不得影响其它订阅者与调用方（下游是进程退出 / 启动动作，异常逃出去会盖掉真正的业务日志）。 */
     }
   }
   return change;

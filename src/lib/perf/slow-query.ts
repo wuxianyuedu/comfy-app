@@ -175,7 +175,7 @@ export function wrapProxyWithSlowQueryLogging(
             }),
           );
         } catch {
-          /* Observation is best-effort: never let it fail the query. */
+          /* catch-ignore: Observation is best-effort: never let it fail the query. */
         }
       }
     }

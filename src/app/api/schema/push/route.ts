@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
   try {
     current = JSON.parse(fs.readFileSync(file, "utf8"));
   } catch {
-    /* 读不到状态文件 → current 保持 null，下面的相位守卫会挡下。 */
+    /* catch-ignore: 读不到状态文件 → current 保持 null，下面的相位守卫会挡下。 */
   }
   const phase = isRecord(current) ? current.phase : null;
   if (phase !== "stale" && phase !== "missing") {

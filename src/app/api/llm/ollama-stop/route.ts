@@ -57,7 +57,7 @@ function appendTo(file: string, line: string): void {
   try {
     fs.appendFileSync(/*turbopackIgnore: true*/ file, `${line}\n`, "utf8");
   } catch {
-    /* 日志失败不影响主流程 */
+    /* catch-ignore: 日志写入失败不阻塞主流程，可静默忽略 */
   }
 }
 

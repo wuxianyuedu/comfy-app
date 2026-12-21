@@ -47,7 +47,7 @@ function componentSourceOf(story: string): string | null {
       readFileSync(cand);
       return cand;
     } catch {
-      /* 换下一个扩展名 */
+      /* catch-ignore: 探测扩展名失败时换下一个候选，测试清理可忽略 */
     }
   }
   return null;

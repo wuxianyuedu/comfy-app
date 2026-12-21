@@ -11,7 +11,7 @@
  * 退出码：0 通过 / 读数；1 改动到的函数超过阈值；2 输入面取不到（不构成结论）。
  */
 const path = require("node:path");
-const { execFileSync, spawnSync } = require("node:child_process");
+const { stagedAddedLinesByFile } = require("./gate-scan-read.cjs");
 
 const ROOT = path.resolve(__dirname, "..", "..");
 
@@ -213,12 +213,18 @@ function functionsIn(sourceFile) {
  * @returns {Array<{rel: string, name: string, line: number, bad: string[]}>}
  */
 function violationsFor(rel, sourceFile, addedLines) {
+  const sourceLines = sourceFile.text.split("\n");
   /** @type {Array<{rel: string, name: string, line: number, bad: string[]}>} */
   const hits = [];
   for (const f of functionsIn(sourceFile)) {
     let touched = false;
     for (const l of addedLines) {
       if (l >= f.startLine && l <= f.endLine) {
+        /* 只改注释（整行注释）不会改变复杂度 ⇒ 不算「改动到函数」。 */
+        const text = (sourceLines[l - 1] ?? "").trim();
+        if (text.startsWith("//") || text.startsWith("/*") || text.startsWith("*")) {
+          continue;
+        }
         touched = true;
         break;
       }
@@ -242,64 +248,6 @@ function violationsFor(rel, sourceFile, addedLines) {
     }
   }
   return hits;
-}
-
-/**
- * `git diff --cached -U0` 的新增行（文件 → 行号集合）。取不到返回 `null`（由调用方退 2）。
- *
- * @returns {Map<string, Set<number>> | null}
- */
-function stagedAddedLines() {
-  /* 合并提交中（MERGE_HEAD）：以被并入一侧为基准，别把它的改动算成本次新增行。 */
-  const mh = spawnSync("git", ["rev-parse", "--verify", "MERGE_HEAD"], {
-    cwd: ROOT,
-    encoding: "utf8",
-  });
-  const baseArgs = mh.status === 0 && mh.stdout.trim() !== "" ? [mh.stdout.trim()] : [];
-  let out;
-  try {
-    out = execFileSync(
-      "git",
-      ["diff", "--cached", ...baseArgs, "-U0", "--no-color", "--diff-filter=ACMR"],
-      {
-        cwd: ROOT,
-        encoding: "utf8",
-        maxBuffer: 64 * 1024 * 1024,
-      },
-    );
-  } catch {
-    return null;
-  }
-  /** @type {Map<string, Set<number>>} */
-  const byFile = new Map();
-  let file = "";
-  let line = 0;
-  for (const raw of out.split("\n")) {
-    if (raw.startsWith("+++ ")) {
-      const p = raw.slice(4).trim();
-      file = p.startsWith("b/") ? p.slice(2) : p;
-      line = 0;
-      continue;
-    }
-    const hunk = /^@@ -\d+(?:,\d+)? \+(?<start>\d+)(?:,\d+)? @@/.exec(raw);
-    if (hunk) {
-      line = Number(hunk.groups?.start) - 1;
-      continue;
-    }
-    if (!file) {
-      continue;
-    }
-    if (raw.startsWith("+")) {
-      line += 1;
-      if (!byFile.has(file)) {
-        byFile.set(file, new Set());
-      }
-      byFile.get(file)?.add(line);
-    } else if (!raw.startsWith("-")) {
-      line += 1;
-    }
-  }
-  return byFile;
 }
 
 /**
@@ -451,7 +399,7 @@ function main(parsed) {
   const argv = process.argv.slice(2);
   const staged = argv.includes("--staged");
   if (staged) {
-    const added = stagedAddedLines();
+    const added = stagedAddedLinesByFile(ROOT);
     if (added === null) {
       console.error(
         "[fn-complexity] `git diff --cached` 取不到输入面 ⇒ 不构成结论（不是「都合规」）。",

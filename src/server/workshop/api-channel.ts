@@ -54,7 +54,7 @@ export function getWorkshopApiSettingsSync(): WorkshopApiSettings {
     raw = readFileSync(filePathForTest ?? FILE, "utf8");
     fingerprint = hash("sha1", raw, "hex");
   } catch {
-    // 文件缺失 → 用默认值（指纹留空，必然与缓存不等）。
+    /* catch-ignore: 文件缺失 → 用默认值（指纹留空，必然与缓存不等）。 */
   }
   if (cache && fingerprint === cacheFingerprint) {
     return cache;
@@ -65,7 +65,7 @@ export function getWorkshopApiSettingsSync(): WorkshopApiSettings {
       const parsed: unknown = JSON.parse(raw);
       stored = isSettingsPatch(parsed) ? parsed : {};
     } catch {
-      // 损坏 → 默认
+      /* catch-ignore: 配置文件损坏时使用默认值，不影响启动 */
     }
   }
   cache = normalizeSettings(stored, DEFAULTS);

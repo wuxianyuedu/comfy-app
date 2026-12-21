@@ -138,13 +138,13 @@ export async function watchFilm(
             : `监看循环异常终止：${detail}`,
         );
       } catch {
-        /* 日志路径本身失败时不再冒泡 */
+        /* catch-ignore: 日志路径本身失败时不再冒泡 */
       }
       if (!transientLock) {
         try {
           await filmRepository.markFailed(id, detail);
         } catch {
-          /* 同上 */
+          /* catch-ignore: 与相邻 catch 同一忽略原因，不影响主流程 */
         }
       }
     })

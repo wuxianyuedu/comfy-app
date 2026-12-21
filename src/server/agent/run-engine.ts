@@ -417,7 +417,7 @@ async function advanceRunLoopOnce(
         });
       }
     } catch {
-      /* 落 failed 也失败：放弃，靠下一次 status 轮询暴露僵尸 run */
+      /* catch-ignore: 落 failed 也失败：放弃，靠下一次 status 轮询暴露僵尸 run */
     }
   }
 }
