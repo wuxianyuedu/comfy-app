@@ -21,6 +21,7 @@ import { AppContextMenu } from "~/components/app-context-menu/AppContextMenu";
 import { MessageCenterPanel } from "~/components/message-center/MessageCenterPanel";
 import { AiRunGlobalPoller } from "~/components/agent-run/AiRunGlobalPoller";
 import { AiRunIndicator } from "~/components/agent-run/AiRunIndicator";
+import { ExitConfirmGuard } from "~/components/exit-confirm/ExitConfirmGuard";
 
 /**
  * 根元数据。可见面：桌面壳窗口标题由壳侧设定（`src-tauri/src/lib.rs`）、页签行不读 `document.title`，真正取到它的是浏览器形态（页签文字、书签/历史名）。
@@ -82,6 +83,9 @@ const RootLayout = ({ children }: Readonly<{ children: React.ReactNode }>) => {
                   {/* AI 通过 CLI/MCP 发起 run 时，全局轮询发现并展示当前动作/来源。 */}
                   <AiRunGlobalPoller />
                   <AiRunIndicator />
+                  {/* 退出前确认：把在跑任务数报给 Desktop 壳，并在壳
+                      拦下「关主窗 / 托盘退出」时弹确认框。没在跑任务时什么都不弹。 */}
+                  <ExitConfirmGuard />
                 </ToastProvider>
               </LogProvider>
             </TRPCReactProvider>

@@ -11,6 +11,10 @@
     "core:window:allow-is-maximized",
     "core:window:allow-close",
     "allow-activate-main-window",
-    "allow-should-activate-on-launch"
+    "allow-should-activate-on-launch",
+    "allow-report-active-tasks",
+    "allow-ack-exit-confirm",
+    "allow-confirm-exit",
+    "allow-cancel-exit"
   ]
 }
