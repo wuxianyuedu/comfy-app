@@ -416,8 +416,8 @@ export const DATA_LOCATIONS: Record<DataLocationId, DataLocationEntry> = {
     kind: "workflow-library",
     kindLabel: "工作流库",
     migration:
-      "工作流的原件在用户自己配的目录（LOCAL_WORKFLOWS_PATH / ComfyUI 的 workflows 目录）里：迁移要把那个目录整个拷过去，并在新机器重新指到同一目录，否则只有记录没有原件。",
-    target: "LOCAL_WORKFLOWS_PATH / ComfyUI workflows 目录",
+      "工作流的原件在用户自己配的目录（ComfyUI 的 workflows 目录）里：迁移要把那个目录整个拷过去，并在新机器重新指到同一目录，否则只有记录没有原件。",
+    target: "ComfyUI workflows 目录",
   },
   "workflow-library-repo": {
     category: "repo-file",

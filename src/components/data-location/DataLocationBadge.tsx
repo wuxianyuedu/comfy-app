@@ -89,10 +89,16 @@ const HOVER_DEEPEN: Record<DataLocationCategory, string> = {
  */
 export const DataLocationBadge = ({
   format,
+  hint,
   id,
+  label,
 }: {
   format?: DataLocationRunFormat;
+  /** 覆盖悬浮说明（默认走 `badgeLabel(id)` = target / targetLines）。 */
+  hint?: string;
   id: DataLocationId;
+  /** 覆盖徽标可见文本（默认用类别名）；某处用类别名会误导时传更准的措辞。 */
+  label?: string;
 }) => {
   if (!isDataLocationVisible(id, format)) {
     return null;
@@ -103,7 +109,7 @@ export const DataLocationBadge = ({
     <span className="inline-flex items-center">
       {/* `side="top"`：徽标坐在设置卡片正文里，气泡向上让出下方那两行说明；
           与顶栏问号（`side="bottom"`）分档的理由是锚点在屏幕里的位置，不是风格。 */}
-      <Hint label={badgeLabel(id)} side="top">
+      <Hint label={hint ?? badgeLabel(id)} side="top">
         <Badge
           className={`${HOVER_DEEPEN[entry.category]} focus-visible:ring-ring/50 focus-visible:ring-3 focus-visible:outline-none`}
           size="sm"
@@ -111,7 +117,7 @@ export const DataLocationBadge = ({
           tone={category.tone}
         >
           <Icon name={category.icon} />
-          {category.label}
+          {label ?? category.label}
         </Badge>
       </Hint>
     </span>

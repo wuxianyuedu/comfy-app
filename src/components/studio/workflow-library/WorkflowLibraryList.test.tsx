@@ -170,7 +170,7 @@ describe("未载入页签（#6551）", () => {
 // 这一行答「里面是什么」—— 每个落点里的工作流按用途分堆后的条数，用户据此
 // 判断该往哪边找，不必先扫一遍整棵树。
 describe("列表头：两个落点各带一行「里面是什么」的简述", () => {
-  it("本机磁盘那行只数磁盘来源，数据库那行数库里那两份（云端 + 官方）", () => {
+  it("数据库那行数库里全部（磁盘导入 + 云端 + 官方），磁盘那行数未导入的 pending", () => {
     renderList({
       workflows: [
         row({
@@ -190,14 +190,14 @@ describe("列表头：两个落点各带一行「里面是什么」的简述", (
         row({ id: "c1", name: "云端一", taskType: "T2V", source: "cloud", origin: "cloud" }),
         row({ id: "o1", name: "官方一", taskType: "T2V", source: "official", origin: "official" }),
       ],
+      pendingRows: [{ id: "pending-a", name: "未导入一", sourcePath: "D:/w/x.json" }],
     });
 
-    /* 两枚徽标还在（徽标仍只说落点，不说内容）。 */
-    expect(screen.getByText("本机磁盘")).toBeInTheDocument();
-    expect(screen.getByText("数据库")).toBeInTheDocument();
-    /* 一行只报「这一落点共几个」；用途分堆已由树的分组标题承担（#5908），
-       完整明细仍在悬浮说明里。 */
-    expect(screen.getAllByText("共 2 个")).toHaveLength(2);
+    /* 数据库 = 库里全部 4 条；磁盘 = 目录里 2 个磁盘来源 + 1 个未导入 = 3 个。 */
+    expect(screen.getAllByText("数据库").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("磁盘").length).toBeGreaterThan(0);
+    expect(screen.getByText("共 4 个")).toBeInTheDocument();
+    expect(screen.getByText("共 3 个")).toBeInTheDocument();
   });
 
   it("一个都没有时那一行说「暂无工作流」，不悬空", () => {

@@ -16,13 +16,23 @@ import type { DataLocationId } from "~/lib/data-location/data-locations";
 import { formatStorageUsageDetail, type StorageUsage } from "./workflow-library-config";
 import { WorkflowBatchToggle } from "./WorkflowBatchBar";
 
-const StorageUsageLine = ({ id, usage }: { id: DataLocationId; usage: StorageUsage }) => {
+const StorageUsageLine = ({
+  hint,
+  id,
+  label,
+  usage,
+}: {
+  hint: string;
+  id: DataLocationId;
+  label: string;
+  usage: StorageUsage;
+}) => {
   /* 列表头只报「这一落点共几个」（#5908）：用途分堆的明细已由树的分组标题
      承担，再抄一遍会让同一份计数在同一屏出现两次。完整明细仍在悬浮说明里。 */
   const summary = usage.total === 0 ? "暂无工作流" : `共 ${String(usage.total)} 个`;
   return (
     <p className="flex min-w-0 items-center gap-1.5">
-      <DataLocationBadge id={id} />
+      <DataLocationBadge hint={hint} id={id} label={label} />
       <Hint label={formatStorageUsageDetail(usage)}>
         <TruncatedText className="text-ink-muted text-2xs min-w-0 flex-1 truncate">
           {summary}
@@ -78,8 +88,18 @@ export const WorkflowListHeader = ({
         className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1"
         data-testid="workflow-header-meta-row"
       >
-        <StorageUsageLine id="workflow-library-disk" usage={usage.disk} />
-        <StorageUsageLine id="workflow-library-db" usage={usage.database} />
+        <StorageUsageLine
+          hint="磁盘：ComfyUI workflows 目录里实际有几个工作流文件就显示几个，与是否已导入无关（已导入的在「数据库」里也各计一份）。"
+          id="workflow-library-disk"
+          label="磁盘"
+          usage={usage.disk}
+        />
+        <StorageUsageLine
+          hint="数据库：库里全部工作流记录——从本地磁盘导入的 + 官方内置 + 云端同步，都落在 workflowTemplate 表。"
+          id="workflow-library-db"
+          label="数据库"
+          usage={usage.database}
+        />
         {!empty && onToggleSelectionMode !== undefined && (
           <span className="ml-auto">
             <WorkflowBatchToggle onToggle={onToggleSelectionMode} selectionMode={selectionMode} />
