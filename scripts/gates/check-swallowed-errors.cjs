@@ -24,8 +24,6 @@ const SCAN_DIR = "src";
 /** 标记理由的最短字符数（< 即视为没写清）。 */
 const MIN_REASON_CHARS = 12;
 
-/** 注释提取（行注释与块注释）。 */
-const COMMENT_RE = /\/\/[^\n]*|\/\*[\s\S]*?\*\//g;
 /** 标记形状：`catch-ignore: <理由>`。 */
 const MARKER_RE = /catch-ignore\s*:\s*(?<reason>[^\n]*)/g;
 
@@ -158,9 +156,22 @@ function hasLogSinkCall(sf, block) {
  * @returns {string[]}
  */
 function markerReasons(blockText) {
+  const ts = tsLib();
+  const scanner = ts.createScanner(
+    ts.ScriptTarget.Latest,
+    false,
+    ts.LanguageVariant.Standard,
+    blockText,
+  );
   const reasons = [];
-  for (const cm of blockText.matchAll(COMMENT_RE)) {
-    for (const mm of cm[0].matchAll(MARKER_RE)) {
+  for (let token = scanner.scan(); token !== ts.SyntaxKind.EndOfFileToken; token = scanner.scan()) {
+    if (
+      token !== ts.SyntaxKind.SingleLineCommentTrivia &&
+      token !== ts.SyntaxKind.MultiLineCommentTrivia
+    ) {
+      continue;
+    }
+    for (const mm of scanner.getTokenText().matchAll(MARKER_RE)) {
       const reason = (mm.groups?.reason ?? "")
         .replace(/\*\/\s*$/, "")
         .replace(/\s*\*+\s*$/, "")
