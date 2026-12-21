@@ -5,6 +5,7 @@
  * 直投 ComfyUI/API（第二条执行栈）。
  */
 import { safeFetch } from "~/lib/network/outbound-url-core";
+import { isRecord } from "~/lib/is-record";
 
 import type {
   ComposeInput,
@@ -17,22 +18,15 @@ import type {
   WorkshopMediaExecutor,
 } from "~/server/mcp/media-executor";
 
-type TrpcEnvelope<T> = { result?: { data?: { json?: T } } } | T;
-
 function unwrap<T>(payload: unknown): T {
-  const obj =
-    typeof payload === "object" && payload !== null ? (payload as TrpcEnvelope<T>) : undefined;
-  const result =
-    obj && typeof obj === "object" && "result" in obj
-      ? (obj as { result?: { data?: { json?: T } } }).result
-      : undefined;
-  const data =
-    result && typeof result === "object" && "data" in result
-      ? (result as { data?: { json?: T } }).data
-      : undefined;
-  if (data && typeof data === "object" && "json" in data) {
-    return (data as { json: T }).json;
+  if (isRecord(payload) && isRecord(payload.result) && isRecord(payload.result.data)) {
+    const data = payload.result.data;
+    if (isRecord(data) && "json" in data) {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- HTTP JSON 边界：tRPC envelope 已按字段收窄
+      return data.json as T;
+    }
   }
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- HTTP JSON 边界：非 envelope 时按调用方声明的响应类型读取
   return payload as T;
 }
 
@@ -47,7 +41,8 @@ async function post<T>(base: string, path: string, input: unknown): Promise<T> {
   if (!res.ok) {
     throw new Error(`应用请求失败 (${res.status}): ${text.slice(0, 300)}`);
   }
-  return unwrap<T>(text ? JSON.parse(text) : null);
+  const parsed: unknown = text ? JSON.parse(text) : null;
+  return unwrap<T>(parsed);
 }
 
 async function get<T>(base: string, path: string, input: unknown): Promise<T> {
@@ -59,7 +54,8 @@ async function get<T>(base: string, path: string, input: unknown): Promise<T> {
   if (!res.ok) {
     throw new Error(`应用请求失败 (${res.status}): ${text.slice(0, 300)}`);
   }
-  return unwrap<T>(text ? JSON.parse(text) : null);
+  const parsed: unknown = text ? JSON.parse(text) : null;
+  return unwrap<T>(parsed);
 }
 
 export function createHttpMediaExecutor(baseUrl: string): WorkshopMediaExecutor {

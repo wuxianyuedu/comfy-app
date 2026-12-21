@@ -60,7 +60,9 @@ async function generateOneShotImage(
       userId: opts.userId,
       workflowId: opts.workflowId,
     });
-    if (preview !== null) previewUrl = preview;
+    if (preview !== null) {
+      previewUrl = preview;
+    }
   }
   const shotImages = shot.referenceImages ?? [];
   const roles = normalizeReferenceRoles(shot.referenceRoles, shotImages.length);
@@ -137,7 +139,9 @@ export async function execImages(
   >();
   let doneSoFar = 0;
   for (const shot of shots) {
-    if (!want.has(shot.id)) continue;
+    if (!want.has(shot.id)) {
+      continue;
+    }
     // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     const result = await generateOneShotImage(shot, row, {
       projectId,
@@ -156,7 +160,9 @@ export async function execImages(
     const freshShots = isShotArray(fresh?.shots) ? fresh.shots : [];
     const merged = freshShots.map((shot) => {
       const p = produced.get(shot.id);
-      if (p === undefined) return shot;
+      if (p === undefined) {
+        return shot;
+      }
       return {
         ...shot,
         ...(p.imageUrl === undefined ? {} : { imageUrl: p.imageUrl }),

@@ -8,9 +8,13 @@ const renderShotImage = vi.fn(async () => ({
   status: "succeeded",
   taskId: "t1",
 }));
-const renderShotVideo = vi.fn(async () => ({ status: "submitted", taskId: "t2" }));
-const getVideoStatus = vi.fn(async () => ({ status: "running", taskId: "t2" }));
-const compose = vi.fn(async () => ({ status: "succeeded", planPath: "/tmp/plan.json" }));
+const renderShotVideo = vi.fn(() =>
+  Promise.resolve({ status: "submitted" as const, taskId: "t2" }),
+);
+const getVideoStatus = vi.fn(() => Promise.resolve({ status: "running" as const, taskId: "t2" }));
+const compose = vi.fn(() =>
+  Promise.resolve({ status: "succeeded" as const, planPath: "/tmp/plan.json" }),
+);
 
 vi.mock("~/server/db", async () => {
   const { createTestDb } = await import("../../../../tests/helpers/test-db");

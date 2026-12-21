@@ -435,20 +435,30 @@ describe("工坊 MCP 工具面", () => {
   it("注入媒体执行器时，生图/生视频/轮询/合成走执行器而不是直投 orchestrator", async () => {
     resetCalls();
     const media = {
-      renderShotImage: vi.fn(async () => ({
-        status: "succeeded" as const,
-        imageUrl: "http://img/app.png",
-        taskId: "task-1",
-      })),
-      renderShotVideo: vi.fn(async () => ({ status: "submitted" as const, taskId: "task-v1" })),
-      compose: vi.fn(async () => ({ status: "succeeded" as const, planPath: "/tmp/plan.json" })),
-      getVideoStatus: vi.fn(async () => ({
-        taskId: "task-v1",
-        status: "running" as const,
-        pending: true,
-      })),
-      getTaskStatus: vi.fn(async () => ({ taskId: "task-1", status: "succeeded" as const })),
-      cancelTask: vi.fn(async () => ({ cancelled: true })),
+      renderShotImage: vi.fn(() =>
+        Promise.resolve({
+          status: "succeeded" as const,
+          imageUrl: "http://img/app.png",
+          taskId: "task-1",
+        }),
+      ),
+      renderShotVideo: vi.fn(() =>
+        Promise.resolve({ status: "submitted" as const, taskId: "task-v1" }),
+      ),
+      compose: vi.fn(() =>
+        Promise.resolve({ status: "succeeded" as const, planPath: "/tmp/plan.json" }),
+      ),
+      getVideoStatus: vi.fn(() =>
+        Promise.resolve({
+          taskId: "task-v1",
+          status: "running" as const,
+          pending: true,
+        }),
+      ),
+      getTaskStatus: vi.fn(() =>
+        Promise.resolve({ taskId: "task-1", status: "succeeded" as const }),
+      ),
+      cancelTask: vi.fn(() => Promise.resolve({ cancelled: true })),
     };
     const { buildWorkshopMcpServer } = await import("./workshop-mcp");
     const server = buildWorkshopMcpServer({ media });

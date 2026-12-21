@@ -8,14 +8,17 @@ import { z } from "zod";
 
 import { APP_VERSION } from "~/lib/app-version";
 
-import { loadSizePresetTable } from "~/lib/media/size-preset-fs.server";
 import { characterListInputSchema, isProjectType, shotListInputSchema } from "~/lib/workshop/types";
 import { storyboardFieldWarnings } from "~/lib/workshop/storyboard-field-warnings";
 import { logger } from "~/lib/core/logger";
 import { saveComfySettings } from "~/server/workshop/comfyui";
 import * as orchestrator from "~/server/workshop/orchestrator";
-import { registerRunAnalysisTools, sizeSpecOf, SERVER_INSTRUCTIONS } from "./workshop-mcp-parts";
-import { toSizeSpec } from "~/lib/media/size-presets";
+import {
+  registerMediaTools,
+  registerRunAnalysisTools,
+  registerTaskTools,
+  SERVER_INSTRUCTIONS,
+} from "./workshop-mcp-parts";
 import type { WorkshopMediaExecutor } from "./media-executor";
 
 export type WorkshopMcpServerOptions = {
@@ -23,237 +26,16 @@ export type WorkshopMcpServerOptions = {
   media?: WorkshopMediaExecutor;
 };
 
-/** 尺寸参数（两种类别任选其一）：
- *   · 比例 + 分辨率          —— `ratio` + `clarity`（"1k"/"2k"/"4k"）；
- *   · 比例 + 百万像素 + 倍数  —— `ratio` + `clarity`（"1M"/"2M"/"4M"）+ `multiple`。
- *  另外保留 `size`（"1024x1024"）作为老口径入参：识别得出比例/像素档就等价换算，
- *  识别不出（模型需要的怪尺寸）就回退默认档 —— 尺寸只有那两种表达，不再有第三套。 */
-const sizeArgs = {
-  ratio: z
-    .string()
-    .optional()
-    .describe('比例（16:9 / 3:4 / 1:1 …），与 clarity 一起构成尺寸；如 "16:9"'),
-  clarity: z
-    .string()
-    .optional()
-    .describe('像素档：分辨率 "1k"/"2k"/"4k"，或百万像素 "1M"/"2M"/"4M"'),
-  multiple: z.number().int().optional().describe("宽高对齐倍数（8/16/32/64），仅百万像素档使用"),
-  size: z
-    .string()
-    .optional()
-    .describe('老口径尺寸「宽x高」，如 "1024x1024"（能用 ratio + clarity 就别用它）'),
-};
-
 /** 构造并注册全部工坊工具的 MCP server。 */
-function registerMediaTools(server: McpServer, media: WorkshopMediaExecutor | undefined): void {
-  const json = (value: unknown) => ({
-    content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }],
-  });
-  server.registerTool(
-    "workshop_generate_image",
-    {
-      title: "生图",
-      description:
-        '为某个镜头或角色生成图片。channel 默认 "api"；"comfyui" 走本地 ComfyUI（需 ComfyUI 在运行，可选 data/workshop-comfy-settings.json 的 imageWorkflow 模板，默认内置 SDXL txt2img 图）。尺寸用「比例 + 分辨率（1k/2k/4k）」或「比例 + 百万像素（1M/2M/4M）+ 倍数」表达，具体像素按图片场景尺寸表算。',
-      inputSchema: {
-        sessionId: z.string(),
-        shotId: z.string().optional().describe("目标镜头 id（与 characterId 二选一）"),
-        characterId: z.string().optional().describe("目标角色 id（与 shotId 二选一）"),
-        channel: z.enum(["api", "comfyui"]).optional().describe("生图通道，默认 api"),
-        force: z.boolean().optional().describe("镜头已有图片时是否强制重新生成，默认 false"),
-        workflowId: z.string().optional().describe("图类工作流库 id（走应用执行器时用于创建任务）"),
-        referenceImages: z
-          .array(z.string())
-          .optional()
-          .describe("参考图 URL/数据地址列表（身份/场景/道具等）"),
-        referenceRoles: z
-          .array(z.string())
-          .optional()
-          .describe("参考图逐槽职责（identity/texture/background/wardrobe/prop）"),
-        ...sizeArgs,
-      },
-    },
-    async (args) => {
-      const hasSizeArg =
-        args.ratio !== undefined || args.clarity !== undefined || args.multiple !== undefined;
-      const size = hasSizeArg
-        ? toSizeSpec({ ratio: args.ratio, clarity: args.clarity, multiple: args.multiple })
-        : args.characterId && !args.shotId
-          ? toSizeSpec({ ratio: "3:4", clarity: "2K" })
-          : toSizeSpec({});
-      if (media)
-        return json(
-          await media.renderShotImage({
-            sessionId: args.sessionId,
-            shotId: args.shotId,
-            characterId: args.characterId,
-            force: args.force,
-            size,
-            workflowId: args.workflowId,
-            referenceImages: args.referenceImages,
-            referenceRoles: args.referenceRoles,
-          }),
-        );
-      return json(
-        await orchestrator.generateImage(args.sessionId, {
-          shotId: args.shotId,
-          characterId: args.characterId,
-          channel: args.channel,
-          size: sizeSpecOf(args, await loadSizePresetTable()),
-          force: args.force,
-        }),
-      );
-    },
-  );
-
-  server.registerTool(
-    "workshop_submit_video",
-    {
-      title: "提交视频生成",
-      description: '为镜头提交图生视频 / 文生视频任务（channel 默认 "api"）。可指定首帧图。',
-      inputSchema: {
-        sessionId: z.string(),
-        shotId: z.string().describe("目标镜头 id"),
-        channel: z.enum(["api", "comfyui"]).optional().describe("生视频通道，默认 api"),
-        prompt: z.string().optional().describe("视频提示词，默认用镜头描述"),
-        negative: z.string().optional(),
-        frames: z.number().optional(),
-        fps: z.number().optional(),
-        useFirstFrame: z.boolean().optional().describe("是否用该镜头已生成的图片作为首帧"),
-        useLipSync: z
-          .boolean()
-          .optional()
-          .describe(
-            "逐镜口型通道开关：缺省 = 镜头有对白音轨且配了口型工作流就走口型通道；false = 本镜强制走图生视频（不喂音频）",
-          ),
-        force: z
-          .boolean()
-          .optional()
-          .describe("镜头已有产物或在跑任务时是否强制重新提交，默认 false（重试安全）"),
-      },
-    },
-    async (args) => {
-      if (media)
-        return json(
-          await media.renderShotVideo({
-            sessionId: args.sessionId,
-            shotId: args.shotId,
-            prompt: args.prompt,
-            negative: args.negative,
-            useFirstFrame: args.useFirstFrame,
-            frames: args.frames,
-            fps: args.fps,
-            force: args.force,
-          }),
-        );
-      return json(
-        await orchestrator.submitVideo(args.sessionId, {
-          shotId: args.shotId,
-          channel: args.channel,
-          prompt: args.prompt,
-          negative: args.negative,
-          frames: args.frames,
-          fps: args.fps,
-          useFirstFrame: args.useFirstFrame,
-          useLipSync: args.useLipSync,
-          force: args.force,
-        }),
-      );
-    },
-  );
-
-  server.registerTool(
-    "workshop_poll_video",
-    {
-      title: "轮询视频任务",
-      description: "轮询某个镜头的异步视频任务状态；完成时回写 clipUrl。",
-      inputSchema: {
-        sessionId: z.string(),
-        shotId: z.string().describe("目标镜头 id"),
-      },
-    },
-    async (args) => {
-      if (media)
-        return json(await media.getVideoStatus({ sessionId: args.sessionId, shotId: args.shotId }));
-      return json(await orchestrator.pollVideo(args.sessionId, args.shotId));
-    },
-  );
-
-  server.registerTool(
-    "workshop_compose_final",
-    {
-      title: "成片合成",
-      description:
-        "把分镜按序合成为成片：写出合成清单（JSON）。render=true 且 ffmpeg 可用时额外合成 mp4。",
-      inputSchema: {
-        sessionId: z.string(),
-        render: z
-          .boolean()
-          .optional()
-          .describe("是否调用 ffmpeg 合成 mp4（需本地片段为文件路径），默认 false"),
-        title: z.string().optional().describe("成片标题，默认用会话标题"),
-      },
-    },
-    async (args) => {
-      if (media)
-        return json(
-          await media.compose({
-            sessionId: args.sessionId,
-            render: args.render,
-            title: args.title,
-          }),
-        );
-      return json(
-        await orchestrator.composeFinal(args.sessionId, { render: args.render, title: args.title }),
-      );
-    },
-  );
-}
-
-function registerTaskTools(server: McpServer, media: WorkshopMediaExecutor): void {
-  const json = (value: unknown) => ({
-    content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }],
-  });
-  server.registerTool(
-    "workshop_cancel_task",
-    {
-      title: "取消生成任务",
-      description: "取消一个由工坊媒体执行器提交的任务（taskId）。",
-      inputSchema: { taskId: z.string().describe("任务 id") },
-    },
-    async (args) => json(await media.cancelTask(args.taskId)),
-  );
-  server.registerTool(
-    "workshop_get_task_status",
-    {
-      title: "查询任务状态",
-      description: "查询一个由工坊媒体执行器提交的任务状态。",
-      inputSchema: { taskId: z.string().describe("任务 id") },
-    },
-    async (args) => json(await media.getTaskStatus(args.taskId)),
-  );
-}
-
 export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): McpServer {
   const media = opts.media;
-  /* 版本号不在源码里另写一份：它此前是硬编码的 `"0.1.0"`，而**没有人读它**
-   * （MCP 客户端只把它显示在 `serverInfo` 里），于是它和 package.json 的版本
-   * 各自漂移也无人发现 —— 同 D7（`scripts/gates/check-app-version.cjs`）治的是同一族
-   * 「同一个数手抄多处」的账。这里直接读发布版本，那三处由 D7 守着相等。 */
   const server = new McpServer(
     { name: "comfy-workshop", version: APP_VERSION },
     { instructions: SERVER_INSTRUCTIONS },
   );
   const json = (value: unknown) => ({
-    content: [
-      {
-        /* SAFETY: 类型断言已复核 */
-        type: "text" as const,
-        text: JSON.stringify(value, null, 2),
-      },
-    ],
+    content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }],
   });
-
   server.registerTool(
     "workshop_create_session",
     {
@@ -445,9 +227,10 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
     async (args) => json(await orchestrator.buildStoryboard(args.sessionId, args.force ?? false)),
   );
 
-  if (media) registerTaskTools(server, media);
+  if (media) {
+    registerTaskTools(server, media);
+  }
   registerRunAnalysisTools(server, json);
-
   server.registerTool(
     "workshop_set_storyboard",
     {
@@ -472,7 +255,6 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
   );
 
   registerMediaTools(server, media);
-
   server.registerTool(
     "workshop_set_comfy_workflow",
     {

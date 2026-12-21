@@ -41,8 +41,11 @@ function pickPrompt(shot: { description: string; negativePrompt?: string; prompt
   prompt: string;
 } {
   return {
-    prompt: shot.prompt || shot.description,
-    negative: shot.negativePrompt || undefined,
+    prompt: shot.prompt !== undefined && shot.prompt !== "" ? shot.prompt : shot.description,
+    negative:
+      shot.negativePrompt !== undefined && shot.negativePrompt !== ""
+        ? shot.negativePrompt
+        : undefined,
   };
 }
 
@@ -62,7 +65,7 @@ async function resolveOwner(sessionId: string): Promise<{ projectId: string; use
   return { projectId, userId: prod.userId };
 }
 
-async function resolveImageWorkflowId(explicit?: string): Promise<string> {
+function resolveImageWorkflowId(explicit?: string): string {
   if (explicit !== undefined && explicit !== "") {
     return explicit;
   }
@@ -135,7 +138,7 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor {
       const { projectId, userId } = await resolveOwner(input.sessionId);
       const state = await workshopRepo.getSession(input.sessionId);
       if (!state) return { status: "failed" };
-      const workflowId = await resolveImageWorkflowId(input.workflowId);
+      const workflowId = resolveImageWorkflowId(input.workflowId);
       const shot = input.shotId ? state.shots.find((s) => s.id === input.shotId) : undefined;
       const character = input.characterId
         ? state.characters.find((c) => c.id === input.characterId)
