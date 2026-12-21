@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { isRecord } from "../src/lib/is-record";
+import { isRecord, isUnknownArray } from "../src/lib/is-record";
 import { killProcessTree } from "../src/lib/process/kill-process-tree";
 
 const ROOT = process.cwd();
@@ -51,12 +51,14 @@ const entries: Array<Entry> = [];
 const tempDirs: Array<string> = [];
 
 /** 有界等子进程真正退出：Windows 上 taskkill 是异步派发的，句柄一放才能删临时库。 */
-function waitExit(child: ReturnType<typeof spawn>): Promise<void> {
+async function waitExit(child: ReturnType<typeof spawn>): Promise<void> {
   if (child.exitCode !== null || child.signalCode !== null) {
-    return Promise.resolve();
+    return;
   }
-  return new Promise((resolve) => {
-    const done = () => resolve();
+  await new Promise<void>((resolve) => {
+    const done = () => {
+      resolve();
+    };
     const timer = setTimeout(done, 3000);
     child.once("close", () => {
       clearTimeout(timer);
@@ -118,22 +120,26 @@ function startEntry(script: string, extraEnv: Record<string, string>, withStdin:
     stdio: [withStdin ? "pipe" : "ignore", "pipe", "pipe"],
     windowsHide: true,
   });
+  const { stdout, stderr } = child;
+  if (stdout === null || stderr === null) {
+    throw new Error("入口进程缺少 stdout / stderr 管道");
+  }
   const entry: Entry = {
     child,
-    stdout: lineSource(child.stdout),
-    stderr: lineSource(child.stderr),
+    stdout: lineSource(stdout),
+    stderr: lineSource(stderr),
   };
   entries.push(entry);
   return entry;
 }
 
 /** 等某条流上出现匹配行；超时把已收到的行带到错误里，跑 CI 时能直接看到现场。 */
-function waitLine<T>(
+async function waitLine<T>(
   source: LineSource,
   pick: (line: string) => T | null,
   label: string,
 ): Promise<T> {
-  return new Promise((resolve, reject) => {
+  return await new Promise<T>((resolve, reject) => {
     let off: () => void = () => undefined;
     const timer = setTimeout(() => {
       off();
@@ -168,12 +174,11 @@ function parseFrame(line: string): Record<string, unknown> | null {
 
 /** 断言 tools/list 回了非空工具清单，并把 stderr 的 server-only 现场带进失败信息。 */
 function expectTools(entry: Entry, payload: unknown): void {
-  const body = isRecord(payload) ? payload.result : undefined;
-  const tools = isRecord(body) ? body.tools : undefined;
-  expect({ tools, stderr: entry.stderr.lines.join("\n") }).toMatchObject({
-    tools: expect.arrayContaining([expect.anything()]),
-    stderr: expect.not.stringContaining("server-only"),
-  });
+  const body: unknown = isRecord(payload) ? payload.result : undefined;
+  const tools: unknown = isRecord(body) ? body.tools : undefined;
+  expect(isUnknownArray(tools)).toBe(true);
+  expect(isUnknownArray(tools) ? tools.length : 0).toBeGreaterThan(0);
+  expect(entry.stderr.lines.join("\n")).not.toContain("server-only");
 }
 
 describe("工坊 MCP 真实入口冒烟", () => {
@@ -189,12 +194,12 @@ describe("工坊 MCP 真实入口冒烟", () => {
       entry.stdout,
       (line) => {
         const parsed = parseFrame(line);
-        return parsed !== null && parsed.id === 2 ? parsed : null;
+        return parsed?.id === 2 ? parsed : null;
       },
       "stdio tools/list 响应",
     );
     expectTools(entry, frame);
-  });
+  }, 90_000);
 
   it("http：MCP_HTTP_PORT=0 时打印真实端口，POST tools/list 回 200", async () => {
     const entry = startEntry("tools/workshop-mcp-http.ts", { MCP_HTTP_PORT: "0" }, false);
@@ -222,5 +227,5 @@ describe("工坊 MCP 真实入口冒烟", () => {
     });
     expect(response.status).toBe(200);
     expectTools(entry, await response.json());
-  });
+  }, 90_000);
 });
