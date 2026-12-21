@@ -107,8 +107,8 @@ PATH 上查无可用形态时，回的是**点名那句命令**、说清「已�
 1. **回环检查**（`src/lib/console/console-guard.ts`）：`Host` 与 `Origin` 都必须是
    回环地址，否则 403。挡住的是「别的机器用本机 IP 访问这个服务」。
 2. **会话**：与其余 REST 面同一条闸（`requireRequestUser`）。⚠️ 这道闸今天**恒通过**：
-   登录页与登录开关已移除，无会话一律回落演示用户，不再按 `loginRequired` 返回 401
-   （`src/lib/auth-server.ts` 的 `requireServerUser`）；`loginRequired` 只剩设置字段，没有读它的判决。
+   登录页与登录开关已移除，无会话一律回落演示用户，不再有按设置返回 401 的判决
+   （`src/lib/auth-server.ts` 的 `requireServerUser`）；当年的 `loginRequired` 字段已随之退役。
 3. **入参形态**：走上面的解析器，命令长度上限 512 字符。
 
 **刻意不做「危险命令黑名单」**：那种清单拦不住 `node -e "…"`、`pnpm exec x`，

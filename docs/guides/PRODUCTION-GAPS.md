@@ -239,13 +239,16 @@
 > 「闸门坏了没人红」是这一族一直以来的说法；这一刀给它补了一个不是闸门的实例：
 > **没有执行者的地方，烂掉的不只是判据，还有功能本身**。
 
-- [ ] **A1 无会话回落演示用户 + `loginRequired` 死字段** —— [承接单 7164](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7164)：
+- [ ] **A1 无会话回落演示用户（`loginRequired` 死字段已退役）** —— [承接单 7164](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7164)：
       登录页与登录开关已移除，无会话一律回落演示用户（`src/lib/auth-server.ts` 的 `requireServerUser`、
       `src/server/auth/request-user.ts`；`authedProcedure` 在 `src/server/api/routers/*.ts` 出现 234 次）——
-      「本机单用户不做登录墙」这条**取舍已定**，剩下要收的是 `loginRequired` 这个字段还在
-      `AppSettings` 类型 / `DEFAULTS` 里但**全仓无读者**（原证据行号 `auth-server.ts:99-106` /
-      `app-settings/index.ts:96` 已漂）。
-
+      「本机单用户不做登录墙」这条**取舍已定**。字段侧已收：`AppSettings.loginRequired` 与
+      `DEFAULTS.loginRequired` 都已删除（读盘只保留 `DEFAULTS` 认识的键，老设置文件里残留的那一键
+      会在下一次保存时自然剥掉）。**仍未收的是这条取舍本身**：约 20 个 router 在多用户部署下
+      对匿名请求可写，需评估默认强鉴权或把「本机单用户」显式化。
+      ⚠️ 它同时是 A2/A3/A6/A7/A8 那一批「越权」的实际可达性前提：单用户本机部署下这些
+      洞打不到别人，但**多用户开了登录就是真洞**，所以判据一律按「越不过去」写，不按
+      「当前部署形不形得成」写。
 - [x] **A2 IDOR：`task.workflow` 无归属校验（已修 + 本批补判据）**：`8740948 fix(security): batch1 hardening`
       已把快照读取挡在归属判定之后（他人 id 与不存在的 id 走同一句 `NOT_FOUND`，不给探测用），
       但**台账没勾、也没有任何用例判它** —— 判据现在在 `src/server/api/routers/task.test.ts`

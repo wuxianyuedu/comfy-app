@@ -38,7 +38,7 @@ export function deriveLocalRootsHint(
   roots: ReadonlyArray<LocalWorkflowRoot> | null | undefined,
 ): string | null {
   if (!roots || roots.length === 0) {
-    return "没有解析到本地工作流目录：到「设置 → 创作后端」配置 ComfyUI 安装路径，或用上层目录 .env 里的 LOCAL_WORKFLOWS_PATH 指定目录。";
+    return "没有解析到本地工作流目录：到「设置 → 创作后端」配置 ComfyUI 安装路径（其下的 workflows 目录即本地工作流来源）。";
   }
   const paths = roots.map((root) => root.absPath).join("、");
   if (roots.every((root) => !root.exists)) {
@@ -105,7 +105,7 @@ export type WorkflowRow = {
    *  卡片，或后续临时导入）。写入后服务端跟踪该文件，
    *  磁盘上一有变化就重新导入。 */
   sourcePath?: string | null;
-  /** 这个文件落在哪个已配置的 LOCAL_WORKFLOWS_PATH（原样路径）下，服务端给每条
+  /** 这个文件落在哪个已配置的本地工作流目录（ComfyUI workflows，原样路径）下，服务端给每条
    *  已导入的本地工作流盖上这个戳。同一个配置根下的所有行取同一个值（卡片标注
    *  「📂 来自哪个目录」）；没匹配上任何根时为 undefined（在设置该路径之前完成的
    *  旧导入）。 */
@@ -385,7 +385,7 @@ export function countByType(workflows: Array<WorkflowRow>, pending: Array<Pendin
 
 /* ── 两个落点各自装了什么工作流（列表头那两枚徽标旁的一行简述）──────
  *
- * 列表头挂着两枚「数据存放位置」徽标：本机磁盘（LOCAL_WORKFLOWS_PATH /
+ * 列表头挂着两枚「数据存放位置」徽标：本机磁盘（ComfyUI workflows 目录 /
  * ComfyUI workflows 目录）与数据库（workflowTemplate 表）。徽标只答「存在
  * 哪儿」，不答「里面是什么」—— 用户要判断「我该往哪边找」，还得先扫一遍整棵树。
  * 这一层把每个落点里的工作流**按用途**（模式码的中文名，与树里「按用途」那
@@ -454,22 +454,18 @@ function usageOf(rows: Array<WorkflowRow>): StorageUsage {
 /**
  * 两个落点各自装了什么工作流（列表头那两行简述的数据来源）。
  *
- * 归口见上方注释：磁盘 = 磁盘来源那一档；数据库 = 库里的记录（云端 + 官方）。
+ * 归口：数据库 = 库里的**全部**记录（导入的本地磁盘工作流 + 云端 + 官方，都落 workflowTemplate 表）；
+ * 磁盘 = ComfyUI workflows 目录里**实际有几个文件**，与是否导入无关 —— 即「已导入的磁盘来源行」+
+ * 「还没导入的 pending」。未导入项没有 taskType，故磁盘那栏只报总数、不分用途堆。
  */
-export function storageUsageByLocation(workflows: Array<WorkflowRow>): StorageUsageByLocation {
-  const diskRows: Array<WorkflowRow> = [];
-  const databaseRows: Array<WorkflowRow> = [];
-  for (const workflow of workflows) {
-    const source = sourceOf(workflow);
-    if (source === "disk") {
-      diskRows.push(workflow);
-      continue;
-    }
-    databaseRows.push(workflow);
-  }
+export function storageUsageByLocation(
+  workflows: Array<WorkflowRow>,
+  pendingCount = 0,
+): StorageUsageByLocation {
+  const diskRows = workflows.filter((workflow) => sourceOf(workflow) === "disk");
   return {
-    database: usageOf(databaseRows),
-    disk: usageOf(diskRows),
+    database: usageOf(workflows),
+    disk: { kinds: [], total: diskRows.length + pendingCount },
   };
 }
 /**

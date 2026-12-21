@@ -4,6 +4,7 @@
 // 视图切换工具栏、网格视图、树的分支行、树的键盘导航。入口组件只负责把它们拼起来。
 
 import type { KeyboardEvent } from "react";
+import { useEffect } from "react";
 
 import { LayoutGrid, List, RefreshCw } from "lucide-react";
 
@@ -23,6 +24,64 @@ import {
   type WorkflowTreeNode,
 } from "./workflow-tree";
 import type { WorkflowTreeViewId } from "./workflow-library-views";
+
+/** 树扁平化后的一行（分支 / 空类占位 / 叶子）。 */
+export type FlatRow =
+  | { depth: number; kind: "branch"; node: WorkflowTreeNode }
+  | { depth: number; kind: "empty"; node: WorkflowTreeNode }
+  | { depth: number; kind: "leaf"; node: WorkflowTreeNode; workflow: WorkflowRow };
+
+/** 按展开态把树前序展平成可虚拟滚动的行序列（从列表组件抽出，降其圈复杂度）。 */
+export function buildFlatRows(
+  tree: Array<WorkflowTreeNode>,
+  expanded: Record<string, boolean>,
+): Array<FlatRow> {
+  const rows: Array<FlatRow> = [];
+  const walk = (nodes: Array<WorkflowTreeNode>, depth: number) => {
+    for (const node of nodes) {
+      const workflow = node.workflow;
+      if (workflow !== undefined) {
+        rows.push({ depth, kind: "leaf", node, workflow });
+        continue;
+      }
+      const open = expanded[node.key] ?? true;
+      rows.push({ depth, kind: "branch", node });
+      if (open) {
+        if (node.children.length === 0) {
+          /* 按来源的三大类恒定渲染：空类给一行占位，而不是一个
+           * 展开后啥都没有的标题 —— 那会被读成「折叠坏了」。 */
+          rows.push({ depth: depth + 1, kind: "empty", node });
+        } else {
+          walk(node.children, depth + 1);
+        }
+      }
+    }
+  };
+  walk(tree, 0);
+  return rows;
+}
+
+/** 搜索态下把焦点移进树里第一个 treeitem（从列表组件抽出，降其圈复杂度）。 */
+export function useTreeFocusOnSearch(
+  treeRef: { current: HTMLDivElement | null },
+  search: string,
+): void {
+  useEffect(() => {
+    if (!search) {
+      return;
+    }
+    const root = treeRef.current;
+    if (!root) {
+      return;
+    }
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!active || !root.contains(active)) {
+      return;
+    }
+    const first = root.querySelector<HTMLElement>('[role="treeitem"]');
+    first?.focus();
+  }, [search, treeRef]);
+}
 
 export const WorkflowListToolbar = ({
   layout,
