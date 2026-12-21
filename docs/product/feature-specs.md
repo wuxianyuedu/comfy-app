@@ -2295,11 +2295,19 @@
 #### FR-ST-03 退出与后台服务
 
 - 状态：已上线
-- 需求：退出应用时杀掉后台拉起的服务（ComfyUI / Ollama）。
+- 需求：退出应用时杀掉后台拉起的服务（ComfyUI / Ollama）；有任务正在运行或排队时，
+  退出前先二次确认。
 - 行为与验收：退出即杀（不等自然超时）；杀整棵树（平台判据收两处，
-  见 AGENTS 硬规则 3）。
+  见 AGENTS 硬规则 3）。**退出前确认只在有在跑任务时出现**：主窗关闭（未开
+  `closeKeepTray`）与托盘「退出」在在跑任务数 > 0 时先弹确认框（「继续运行」默认
+  聚焦 /「仍然退出」），点「仍然退出」才退出；没在跑任务保持原语义（关窗即退 /
+  托盘退出直接退，零打扰）。在跑任务数 = 队列快照的 `running`（记 1）+ `queued` +
+  `comfy.pending`。确认框 2 秒内未收到前端回声则壳自动放行退出（页面挂了不许把
+  关窗变成关不掉）。口径见 `launch-and-build.md` §1.9。
 - 落点：`src/server/api/routers/setting.ts`（exit 区）、
-  `src/lib/process/kill-process-tree.ts`
+  `src/lib/process/kill-process-tree.ts`；退出前确认：`src-tauri/src/lib.rs`
+  （`ExitGuardState` / `intercept_exit_for_running_tasks`）、`src/lib/shell/exit-guard*.ts`、
+  `src/components/exit-confirm/ExitConfirmGuard.tsx`（`layout.tsx` 根布局挂载）
 
 #### FR-ST-04 数据库工具
 
