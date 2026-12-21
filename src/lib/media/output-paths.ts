@@ -121,6 +121,15 @@ export function characterLibraryRoot(root: string = generatedRoot()): string {
   return path.join(root, "character-library");
 }
 
+/** 参考素材库子层（姿势 / 服装 / 人像三库）：素材一次性导入，按
+ *  `reference-library/<kind>/` 落盘（与资产库 `assets/`、角色库 `character-library/`
+ *  同口径，走产物根通道）。此前这一层只有一个组件里的字面量
+ *  `"generated/reference-library"`（`revealDataDir` 拿它调 `setting.revealPath`），
+ *  布局判据扫到时它不在任何登记里 —— 补成子层根函数，调用点改为从这取。 */
+export function referenceLibraryRoot(root: string = generatedRoot()): string {
+  return path.join(root, "reference-library");
+}
+
 /** 成片与配乐的子层。写侧（`compose-film`）、上传侧（`/api/film/bgm`）与归属判据
  *  （`output-access` 的 `films/bgm` 无主条目）都从这里派生。 */
 export function filmsRoot(root: string = generatedRoot()): string {

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // @ts-nocheck -- 文档事实提取共享件：`await import()` 的宿主模块形状逐条是 JSON 成品，类型面在各自宿主里
 const { SCOPED_DOCS } = require("./doc-facts-parts.cjs");
+const { extractArtifactLayout } = require("./doc-facts-layout.cjs");
 
 /**
  * doc-facts.cjs — 文档引用事实提取共享模块（供 doc:check / doc:render 复用）
@@ -485,6 +486,14 @@ const FACTS = [
     kind: "list",
     extract: extractResolveProbes,
   },
+  /* 产物目录布局（字面量对登记值）：文档里 `generated/<X>/…` 的 `<X>` 必须是
+   * 布局的第一段（媒体类型，占位形态 `generated/<mediaType>/…`）或一个固定子层。
+   * 权威源是 `output-layout.ts` 的形状与 `output-paths.ts` 的子层根函数，不另列名单。 */
+  {
+    key: "artifact.layout",
+    kind: "layout",
+    extract: extractArtifactLayout,
+  },
   // 路径类：核对文件存在
   { key: "path.tauri.conf", kind: "path", source: "src-tauri/tauri.conf.json" },
   { key: "path.lib.rs", kind: "path", source: "src-tauri/src/lib.rs" },
@@ -592,4 +601,5 @@ module.exports = {
   extractAsciiOnlyModules,
   extractResolveProbes,
   extractProductCatalogCounts,
+  extractArtifactLayout,
 };

@@ -1143,8 +1143,8 @@
       读取都要求已登录」，而 `loginRequired` 默认 `false` ⇒ `authedProcedure` 回落演示用户
       ⇒ 那句「要求登录」在默认配置下等于没写；`getLatest` 也没有 `createdById` 过滤，
       是跨用户读。零消费方；
-      · `user.me`：客户端取会话走的是 better-auth 的 `authClient`（`src/app/login/page.tsx`），
-      这口从没有被调用过。
+      · `user.me`：客户端取会话走的是 better-auth 的 `authClient`（当年的登录页，已随登录流程
+      删除），这口从没有被调用过。
       **判据落在挂载动作上**（`tests/trpc-surface-executors.test.ts`，已进
       `FIXED_STRUCTURAL_TESTS`）：枚举 `appRouter` 的全部 procedure（登记时 74 条，随后续批次增减），
       要求每条都出现在
