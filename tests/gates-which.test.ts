@@ -5,7 +5,7 @@
  * ISSUE #6066 追加：改动面按「基线 + 工作区」合并算（本仓常态是先改再开分支，HEAD==基线时工作区那半不能被抹掉）；「收窄面登记表为空」与「登记表有项、本次没碰到」在渲染层分开说，不再共用同一句话。
  */
 import { execFileSync, type spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 
@@ -279,10 +279,26 @@ describe("gates:which —— 用例那一半不重算 import 图", () => {
 });
 
 describe("gates:which —— 规范匹配（机器可读副本）", () => {
-  test("`src/lib/**` 命中两行 lib 登记；两条「按动作判断」的行永远单列", () => {
+  test("`src/lib/**` 命中两行 lib 登记；「按动作判断」的行永远单列", () => {
     const { matched, actionOnly } = matchDocReading(["src/lib/endpoints.ts"]);
     expect(matched.map((e) => e.scope)).toEqual(["lib 层边界与门禁", "lib 子域归属"]);
-    expect(actionOnly.map((e) => e.scope)).toEqual(["UI/逻辑分离", "复用/去重与常量收口"]);
+    expect(actionOnly.map((e) => e.scope)).toEqual([
+      "UI/逻辑分离",
+      "复用/去重与常量收口",
+      "代码质量",
+    ]);
+  });
+
+  test("「代码质量」按动作登记：新代码与豁免都指向第 19 章，且那份文档在盘", () => {
+    /* 这一行判的是「你在做什么」（新写文件 / 函数、加豁免），路径匹配不出来，
+     * 所以它必须永远出现在单列的那一段里，并且指到真实存在的一章。 */
+    const entry = DOC_READING_MAP.find((e) => e.scope === "代码质量");
+    expect(entry?.paths).toEqual([]);
+    expect(entry?.when).toContain("豁免");
+    expect(entry?.spec).toBe("§19");
+    expect(entry?.doc).toBe("docs/standards/19-代码质量最严规范.md");
+    expect(existsSync(join(process.cwd(), entry?.doc ?? ""))).toBe(true);
+    expect(matchDocReading([]).actionOnly.map((e) => e.scope)).toContain("代码质量");
   });
 
   test("反斜杠路径先归一（Windows 上 git 给的可能是 `\\`）", () => {
@@ -298,7 +314,7 @@ describe("gates:which —— 规范匹配（机器可读副本）", () => {
   test("空清单 ⇒ 路径行一行不命中、动作行照旧列出（不许静默消失）", () => {
     const { matched, actionOnly } = matchDocReading([]);
     expect(matched).toEqual([]);
-    expect(actionOnly).toHaveLength(2);
+    expect(actionOnly).toHaveLength(3);
   });
 });
 

@@ -16,9 +16,9 @@
  *
  *   · **路径行**：`paths` 非空，按改动路径匹配（glob 复用 `fixed-gate-input-faces.mjs`
  *     的 `faceMatches`，不另写一份通配语义）；
- *   · **动作行**：`paths` 为空 —— 那张表里有两条判的是「你在做什么」而不是「你改了哪个
- *     文件」（新增视图层 IO、抽共享模块）。它们匹配不出来，所以在输出里单列一段，
- *     不许因为「按路径没命中」就静默消失。
+ *   · **动作行**：`paths` 为空 —— 那张表里有几条判的是「你在做什么」而不是「你改了哪个
+ *     文件」（新增视图层 IO、抽共享模块、新写代码或加豁免）。它们匹配不出来，所以在输出里
+ *     单列一段，不许因为「按路径没命中」就静默消失。
  *
  * 本模块只被查询入口读，**不参与任何门禁判定**。
  */
@@ -128,6 +128,13 @@ export const DOC_READING_MAP = [
     doc: "docs/standards/12-代码组织与文件结构.md",
   },
   {
+    scope: "代码质量",
+    paths: [],
+    when: "新写源码 / 脚本 / 测试文件或函数、新增豁免（禁用指令 / @ts-nocheck / .skip / 台账条目）、写 catch 时",
+    spec: "§19",
+    doc: "docs/standards/19-代码质量最严规范.md",
+  },
+  {
     scope: "提交 / PR / 合并这条流程本身",
     paths: ["scripts/ship*.mjs", ".cnb.yml", ".qoder/skills/ship/SKILL.md"],
     spec: "§13.6、§13.5.25、§13.10、§13.6.5",
@@ -164,7 +171,7 @@ function hits(entry, file) {
  *
  * @param {Iterable<string>} changed 仓库相对路径（三种分隔符都归一成正斜杠）
  * @returns {{matched: DocReading[], actionOnly: DocReading[]}}
- *   `matched` 是碰到的路径行；`actionOnly` 是那两条「按动作判断」的行 —— 它们
+ *   `matched` 是碰到的路径行；`actionOnly` 是那几条「按动作判断」的行 —— 它们
  *   永远匹配不出来，所以调用点要把它们**显式印出来**，不能静默略过。
  */
 export function matchDocReading(changed) {
