@@ -123,10 +123,10 @@ export default defineConfig({
    * 其余存量按文件挂账在下面 3 个 override 块；这里只放「新代码必须遵守」的规则本体。
    * 依据与读数：`docs/audits/2026-11-04-oxlint-t1-burndown.md`（根目录探针，2026-11-04）。 */
   rules: {
-    /* ── vitest 原生插件批（issue #3180，台账 §六）：低噪声、抓真问题那批 ──
+    /* ── vitest 原生插件批（issue #3180，台账 §七）：低噪声、抓真问题那批 ──
      * `valid-expect` 必须配 `maxArgs: 2`：默认只认 1 参，会把 expect(a, b) 形态的
      * 合法双参断言成片误报（审计读数 555 处 / 137 份）。不开清单（方向反 / 误报 /
-     * 噪声档）见台账 §六，这里不列。 */
+     * 噪声档）见台账 §七，这里不列。 */
     "vitest/valid-expect": ["error", { maxArgs: 2 }],
     "vitest/no-conditional-expect": "error",
     "vitest/no-conditional-tests": "error",
@@ -144,7 +144,7 @@ export default defineConfig({
     /* ── T2 结构规模类第一批（issue #3179）：max-params 先开 ──
      * `max: 5` 是实测档（2026-11-10 全仓探针：6 参 9 处 + 8 参 1 处全部清零，5 参
      * 34 处合规不动——后者集中在启动链关键脚本，签名改造风险大；收 4 是后续候选
-     * 批次，见台账 §五）。complexity / max-depth / max-nested-calls 三条缓（阈值
+     * 批次，见台账 §六）。complexity / max-depth / max-nested-calls 三条缓（阈值
      * 待拍，本批不开）。 */
     "eslint/max-params": ["error", { max: 5 }],
     "no-await-in-loop": "error",

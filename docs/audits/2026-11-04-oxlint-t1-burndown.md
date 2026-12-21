@@ -1354,46 +1354,6 @@
 | `tests/workflow-disk-sync-single-writer.test.ts`                                                     | 1        | 已清 |
 | `tests/workshop-input-schema-derivation.test.ts`                                                     | 1        | 已清 |
 
-## 四、维护规则
-
-1. 清完一个文件 ⇒ 从 `oxlint.parity.config.mjs` 对应块删掉那一行，本台账该行状态改 `已清`；一个批次全清 ⇒ 删掉整块 override，并把规则名从「存量」段落移走。
-2. 新增代码不受这些豁免约束（名单是逐字路径，不是 glob）；新文件命中即 `lint` 红。
-3. 每条规则的「何时可移除」写在各块注释里；`scripts/gates/check-eslint-exemptions.cjs` 的对账名单未收这批（该脚本只认逐字路径台账，glob 形状会判「没结论」）。
-4. 别为了变绿把规则降级或扩大 `files` 名单；要豁免只能在对应批次块里逐文件登记，并写清处数。
-5. 名单里含 `[` / `]` 的路径（`src/app/api/**/[id]/…`、`[...path]/…`）必须写成 `String.raw` 模板字面量并转义方括号，否则 oxlint 会把它们当 glob 字符类、**匹配不到文件**（本轮 25 条诊断就是这么漏出来的）。
-
-## 五、T2 结构规模类（只审计，未开）
-
-| 规则                       | 预设口径      | 全仓命中 / 文件 | 放宽后的读数            | 建议                                                                                                                                                                   |
-| -------------------------- | ------------- | --------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `eslint/complexity`        | `{ max: 20 }` | 218 / 180       | `{ max: 30 }` → 82 / 76 | **不开**：命中是 `WidgetControl`(49)、`extractSubgraphAnnotations`(37)、`generateShot`(21) 这类状态机/解析器，降复杂度必须重写函数结构，放过半数也只是把阈值挪到 30    |
-| `eslint/max-depth`         | `{ max: 4 }`  | 76 / 28         | `{ max: 5 }` → 19 / 8   | **缓**：`max: 4` 的命中多为解析器/脚本 5–6 层缩进；`max: 5` 只剩 19 处 / 8 份，可作下一批候选，但要先拍阈值                                                            |
-| `eslint/max-params`        | `{ max: 4 }`  | 40 / 33         | `{ max: 5 }` → 9 / 9    | **已开（max: 5，2026-11-10）**：6 参 9 处 + 8 参 1 处全部清零（options 对象化，单 PR），5 参 34 处合规不动（集中在启动链关键脚本）；收 4 是后续候选批次                |
-| `unicorn/max-nested-calls` | 默认 `max: 3` | 727 / 94        | `max: 5` → 19 / 1       | **不开默认口径**：`max: 3` 把 `z.string().max(2000).optional()`、`expect(path.parse(...).root)` 这类链式调用全判违例；只认 `max: 5`（仅 1 份文件），若开必须显式调阈值 |
-
-三条建议（complexity / max-depth / max-nested-calls）都不是「改代码就能绿」的形态：这组规则会逼着重写函数结构，阈值本身有争议，等产品/架构侧拍口径（max-params 已先行落地，见上）。
-
-## 六、vitest 插件（评估面已注册，规则未开）
-
-- 插件名是 oxlint **原生** `vitest`（`node_modules` 里没有独立包，73 条规则），已加入
-  `oxlint.config.ts` 的 `plugins`；**2026-11-10 起判决面已启用「建议开」那批（15 条，`valid-expect` 配
-  `maxArgs: 2`）**，评估尺同批同步；存量 120 处清零（`no-conditional-expect` 107 处按
-  「分支收进期望值 / 死守卫 throw 化 / 数据分型拆双测 / 可缺席收合取」四种形态逐条改写，
-  另 13 处小存量同批清零）。**不开清单（相较最初建议的两处调整）**：`no-disabled-tests`（3/3 命中全是
-  `it.skipIf` 工厂创建的误报，本仓平台门控的既定习语；三元式 `it.skip` 反而漏判，无 options 可救）与
-  `valid-title`（4/4 命中全是成员访问 / 模板字面量标题——数据驱动测试的常规形态，微样本实证该实现
-  整类拒绝且无 options 放行）两条移入下方不建议开段；`no-standalone-expect`（279/23，全是
-  `tests/helpers/**` 里的共用断言 helper，属合法用法）、`expect-expect`(9/7，抽样 5 条全是
-  `it.skipIf` / `it(name, body)` 动态别名，误报)、`no-importing-vitest-globals`(859，仓库是
-  `globals: false`、必须显式 import，该规则默认按反方向判且**不接受 options**)、
-  `prefer-importing-vitest-globals`(53，同理方向不对)。
-- 试跑面：`src` / `tests` / `scripts` / `e2e` / `tools` / `.storybook`（2449 份，其中 875 份 test）。
-  仓库 `vitest.config.ts` 是 `globals: false`（显式 import），这点直接影响两条规则怎么判。
-- **建议开（低噪声、抓真问题）**：`valid-expect`（**必须配 `{ maxArgs: 2 }`**：默认只认 1 参会误报 555 处 / 137 份，配成 2 后只剩 5 / 1）、`no-conditional-expect`(99/40)、`no-disabled-tests`(3/3)、`no-duplicate-hooks`(3/3)、`valid-title`(4/3)、`no-conditional-tests`(2/1)、`no-identical-title`(1/1)、`consistent-vitest-vi`(1/1)、`no-alias-methods`(1/1)，以及 0 命中的 `no-focused-tests` / `valid-expect-in-promise` / `no-test-return-statement` / `require-awaited-expect-poll` / `no-mocks-import` / `no-interpolation-in-snapshots` / `no-import-node-test`。
-- **不建议开**：`no-standalone-expect`(279/23，全是 `tests/helpers/**` 里的共用断言 helper，属合法用法)、`expect-expect`(9/7，抽样 5 条全是 `it.skipIf` / `it(name, body)` 动态别名，误报)、`no-importing-vitest-globals`(859，仓库是 `globals: false`、必须显式 import，该规则默认按反方向判且**不接受 options**)、`prefer-importing-vitest-globals`(53，同理方向不对)。
-- 噪声档（命中 1300–10714，不建议）：`prefer-expect-assertions`(10714/841)、`require-test-timeout`(10590/837)、`prefer-strict-equal`(3179/476)、`prefer-to-be-truthy`(1868/445)、`prefer-to-be-falsy`(1756/386)、`no-conditional-in-test`(1453/307)、`require-mock-type-parameters`(1308/239)、`max-expects`(1213/232)、`no-hooks`(670/435)、`require-top-level-describe`(601/412)。
-- jest 插件与本仓无关（60 条），跳过。
-
 ## 四、全规则档缺口（ISSUE #6444，2026-12-10 读数）
 
 > 起因：单子「oxlint 全规则档 654 条需要启用」。仓库里查不到 654 这个口径（`git grep 654` 无命中），
@@ -2551,3 +2511,43 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
 **不翻案**：上一节判过「不开」的 `typescript/strict-void-return`（981 处里 546 处是 TS 合法的
 「返回值函数传给 void 回调」，规则没有对应选项）、与实现为空的 `unicorn/no-useless-length-check`，
 不因「全规则档」重启。
+
+## 五、维护规则
+
+1. 清完一个文件 ⇒ 从 `oxlint.parity.config.mjs` 对应块删掉那一行，本台账该行状态改 `已清`；一个批次全清 ⇒ 删掉整块 override，并把规则名从「存量」段落移走。
+2. 新增代码不受这些豁免约束（名单是逐字路径，不是 glob）；新文件命中即 `lint` 红。
+3. 每条规则的「何时可移除」写在各块注释里；`scripts/gates/check-eslint-exemptions.cjs` 的对账名单未收这批（该脚本只认逐字路径台账，glob 形状会判「没结论」）。
+4. 别为了变绿把规则降级或扩大 `files` 名单；要豁免只能在对应批次块里逐文件登记，并写清处数。
+5. 名单里含 `[` / `]` 的路径（`src/app/api/**/[id]/…`、`[...path]/…`）必须写成 `String.raw` 模板字面量并转义方括号，否则 oxlint 会把它们当 glob 字符类、**匹配不到文件**（本轮 25 条诊断就是这么漏出来的）。
+
+## 六、T2 结构规模类（只审计，未开）
+
+| 规则                       | 预设口径      | 全仓命中 / 文件 | 放宽后的读数            | 建议                                                                                                                                                                   |
+| -------------------------- | ------------- | --------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `eslint/complexity`        | `{ max: 20 }` | 218 / 180       | `{ max: 30 }` → 82 / 76 | **不开**：命中是 `WidgetControl`(49)、`extractSubgraphAnnotations`(37)、`generateShot`(21) 这类状态机/解析器，降复杂度必须重写函数结构，放过半数也只是把阈值挪到 30    |
+| `eslint/max-depth`         | `{ max: 4 }`  | 76 / 28         | `{ max: 5 }` → 19 / 8   | **缓**：`max: 4` 的命中多为解析器/脚本 5–6 层缩进；`max: 5` 只剩 19 处 / 8 份，可作下一批候选，但要先拍阈值                                                            |
+| `eslint/max-params`        | `{ max: 4 }`  | 40 / 33         | `{ max: 5 }` → 9 / 9    | **已开（max: 5，2026-11-10）**：6 参 9 处 + 8 参 1 处全部清零（options 对象化，单 PR），5 参 34 处合规不动（集中在启动链关键脚本）；收 4 是后续候选批次                |
+| `unicorn/max-nested-calls` | 默认 `max: 3` | 727 / 94        | `max: 5` → 19 / 1       | **不开默认口径**：`max: 3` 把 `z.string().max(2000).optional()`、`expect(path.parse(...).root)` 这类链式调用全判违例；只认 `max: 5`（仅 1 份文件），若开必须显式调阈值 |
+
+三条建议（complexity / max-depth / max-nested-calls）都不是「改代码就能绿」的形态：这组规则会逼着重写函数结构，阈值本身有争议，等产品/架构侧拍口径（max-params 已先行落地，见上）。
+
+## 七、vitest 插件（评估面已注册，规则未开）
+
+- 插件名是 oxlint **原生** `vitest`（`node_modules` 里没有独立包，73 条规则），已加入
+  `oxlint.config.ts` 的 `plugins`；**2026-11-10 起判决面已启用「建议开」那批（15 条，`valid-expect` 配
+  `maxArgs: 2`）**，评估尺同批同步；存量 120 处清零（`no-conditional-expect` 107 处按
+  「分支收进期望值 / 死守卫 throw 化 / 数据分型拆双测 / 可缺席收合取」四种形态逐条改写，
+  另 13 处小存量同批清零）。**不开清单（相较最初建议的两处调整）**：`no-disabled-tests`（3/3 命中全是
+  `it.skipIf` 工厂创建的误报，本仓平台门控的既定习语；三元式 `it.skip` 反而漏判，无 options 可救）与
+  `valid-title`（4/4 命中全是成员访问 / 模板字面量标题——数据驱动测试的常规形态，微样本实证该实现
+  整类拒绝且无 options 放行）两条移入下方不建议开段；`no-standalone-expect`（279/23，全是
+  `tests/helpers/**` 里的共用断言 helper，属合法用法）、`expect-expect`(9/7，抽样 5 条全是
+  `it.skipIf` / `it(name, body)` 动态别名，误报)、`no-importing-vitest-globals`(859，仓库是
+  `globals: false`、必须显式 import，该规则默认按反方向判且**不接受 options**)、
+  `prefer-importing-vitest-globals`(53，同理方向不对)。
+- 试跑面：`src` / `tests` / `scripts` / `e2e` / `tools` / `.storybook`（2449 份，其中 875 份 test）。
+  仓库 `vitest.config.ts` 是 `globals: false`（显式 import），这点直接影响两条规则怎么判。
+- **建议开（低噪声、抓真问题）**：`valid-expect`（**必须配 `{ maxArgs: 2 }`**：默认只认 1 参会误报 555 处 / 137 份，配成 2 后只剩 5 / 1）、`no-conditional-expect`(99/40)、`no-disabled-tests`(3/3)、`no-duplicate-hooks`(3/3)、`valid-title`(4/3)、`no-conditional-tests`(2/1)、`no-identical-title`(1/1)、`consistent-vitest-vi`(1/1)、`no-alias-methods`(1/1)，以及 0 命中的 `no-focused-tests` / `valid-expect-in-promise` / `no-test-return-statement` / `require-awaited-expect-poll` / `no-mocks-import` / `no-interpolation-in-snapshots` / `no-import-node-test`。
+- **不建议开**：`no-standalone-expect`(279/23，全是 `tests/helpers/**` 里的共用断言 helper，属合法用法)、`expect-expect`(9/7，抽样 5 条全是 `it.skipIf` / `it(name, body)` 动态别名，误报)、`no-importing-vitest-globals`(859，仓库是 `globals: false`、必须显式 import，该规则默认按反方向判且**不接受 options**)、`prefer-importing-vitest-globals`(53，同理方向不对)。
+- 噪声档（命中 1300–10714，不建议）：`prefer-expect-assertions`(10714/841)、`require-test-timeout`(10590/837)、`prefer-strict-equal`(3179/476)、`prefer-to-be-truthy`(1868/445)、`prefer-to-be-falsy`(1756/386)、`no-conditional-in-test`(1453/307)、`require-mock-type-parameters`(1308/239)、`max-expects`(1213/232)、`no-hooks`(670/435)、`require-top-level-describe`(601/412)。
+- jest 插件与本仓无关（60 条），跳过。
