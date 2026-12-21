@@ -24,6 +24,13 @@
  *   node scripts/gates/scan/lib-node-only-scan.mjs            # 人读报告
  *   node scripts/gates/scan/lib-node-only-scan.mjs --json     # 机器读（供契约测试）
  *   node scripts/gates/scan/lib-node-only-scan.mjs --strict   # 有发现即非零退出（CI）
+ *
+ * 第四格（MCP 纯 Node 入口）：从 `tools/workshop-mcp-{stdio,http}.ts` 与 `src/server/mcp/**`、
+ * `src/server/workshop/**` 出发沿静态 import 图 BFS，可达面里不许出现顶层
+ * `import "server-only"` —— 那会在两个入口的加载期直接 throw（冒烟用例在子进程里抓它）。
+ * 识别面：值 import、裸副作用 import、`export … from` / `export * from`、别名（~/、@/）与相对路径；
+ * 不识别：`export type … from` 与 `import type`（类型边运行期不存在）、动态 import()/require
+ * （运行时边，本判据刻意只守静态加载期）。夹具仓库没有 `tools/` 时这一格空跑，不影响其它三格。
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -38,6 +45,7 @@ import {
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
 const SRC = path.join(ROOT, "src");
+const TOOLS = path.join(ROOT, "tools");
 
 /** Node 内建模块名（评测口径与 `tests/client-bundle-node-builtins.test.ts` 一致）。 */
 const NODE_BUILTINS =
@@ -132,12 +140,43 @@ function analyze() {
     return d === "server-only" || d === "server-suffix";
   };
 
+  /** 默认边 reader：值 import + 裸副作用 import（type-only 不进运行时图）。
+   *  @param {string} src
+   *  @returns {string[]}
+   */
+  const valueImportSpecs = (src) =>
+    parseImports(src)
+      .filter((im) => !/^type\s/.test(im.clause))
+      .map((im) => im.spec);
+
+  /** MCP 入口的边 reader：在值 import 之外补 `export … from` / `export * from`。
+   *  `parseImports` 按设计只收 import（`module-graph.mjs` 文件头），而
+   *  `orchestrator.ts` 的 `export { publishLiveActivity } from "./orchestrator-activity"`
+   *  是**真运行时边**（tsx 会加载它）——漏掉它就漏掉整条 server-only 路径。
+   *  `export type … from` 是类型边，跳过；动态 import()/require 是运行时边，刻意不识别。
+   *  @param {string} src
+   *  @returns {string[]}
+   */
+  function mcpSpecs(src) {
+    const specs = valueImportSpecs(src);
+    const reExport = /export\s+(?!type\b)[\s\S]*?\bfrom\s+["'](?<spec>[^"']+)["']/g;
+    let m;
+    while ((m = reExport.exec(src))) {
+      const spec = m.groups?.spec ?? "";
+      if (spec !== "") {
+        specs.push(spec);
+      }
+    }
+    return specs;
+  }
+
   /** 从一组入口出发，找到「先撞上谁」。带分支，用于给出完整引用链。
    *
    * @param {string[]} entries
    * @param {(file: string, chain: string[]) => boolean} isTarget
+   * @param {(src: string) => string[]} [specsOf] 边的读法；MCP 格传 `mcpSpecs`（含再导出）
    */
-  function reach(entries, isTarget) {
+  function reach(entries, isTarget, specsOf = valueImportSpecs) {
     const seen = new Set();
     const hits = new Map();
     /**
@@ -158,11 +197,8 @@ function analyze() {
         return;
       }
       const src = stripComments(fs.readFileSync(file, "utf8"));
-      for (const im of parseImports(src)) {
-        if (/^type\s/.test(im.clause)) {
-          continue;
-        }
-        const next = resolveLocal(file, im.spec);
+      for (const spec of specsOf(src)) {
+        const next = resolveLocal(file, spec);
         if (next) {
           walk(next, [...chain, rel(file)]);
         }
@@ -242,10 +278,30 @@ function analyze() {
     .map(rel)
     .sort();
 
+  // ── 入口 D：MCP 纯 Node 宿主（stdio / http 两个 transport） ──────────
+  /* 两个入口在真实进程里由 tsx 加载，不带 Next 的 react-server 条件；
+   * 可达面上任何顶层 `import "server-only"` 都会在加载期 throw，连 tools/list 都回不出。 */
+  const mcpTools = fs.existsSync(TOOLS)
+    ? listModules(TOOLS).filter((f) => /(?:^|[\\/])workshop-mcp-(?:stdio|http)\.ts$/.test(f))
+    : [];
+  const mcpRoots = [
+    ...mcpTools,
+    ...files.filter((f) => {
+      const r = rel(f);
+      return r.startsWith("src/server/mcp/") || r.startsWith("src/server/workshop/");
+    }),
+  ];
+  const mcpServerOnlyReachable = reach(
+    mcpRoots,
+    (file) => decls.get(file) === "server-only",
+    mcpSpecs,
+  );
+
   return {
     unguarded,
     libOnlyReachable,
     clientReachable,
+    mcpServerOnlyReachable,
     counts: {
       modules: files.length,
       inScope: files.filter(IN_SCOPE).length,
@@ -273,11 +329,19 @@ if (asJson) {
     "",
     `客户端可达的 Node-only 模块：${report.clientReachable.length}`,
     ...report.clientReachable.map((h) => `  · ${h.module}\n      ${h.chain.join(" -> ")}`),
+    "",
+    `MCP 纯 Node 入口可达的 server-only 模块：${report.mcpServerOnlyReachable.length}`,
+    ...report.mcpServerOnlyReachable.map((h) => `  · ${h.module}\n      ${h.chain.join(" -> ")}`),
   ];
   console.log(lines.join("\n"));
 }
 
 const strict = process.argv.includes("--strict");
-if (strict && (report.libOnlyReachable.length > 0 || report.clientReachable.length > 0)) {
+if (
+  strict &&
+  (report.libOnlyReachable.length > 0 ||
+    report.clientReachable.length > 0 ||
+    report.mcpServerOnlyReachable.length > 0)
+) {
   process.exit(1);
 }

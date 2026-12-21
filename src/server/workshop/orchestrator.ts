@@ -10,7 +10,6 @@ import {
   type CostUnitPrices,
   type RunEstimate,
 } from "~/lib/production/cost-ledger";
-import { productionRepository } from "~/lib/core/repository-production";
 import {
   normalizeProductionRun,
   planNextRunAction,
@@ -26,6 +25,7 @@ import {
   parseExtractedCharacters,
   parseExtractedShots,
 } from "~/lib/workshop/script-parse";
+import { readProductionRunRow } from "./production-bridge";
 import { completeWorkshopLLM, getWorkshopLLMConfig } from "./llm";
 import * as repo from "./repository";
 import {
@@ -126,7 +126,7 @@ export async function getRunStatus(id: string) {
       action: { kind: "idle" as const },
     };
   }
-  const row = await productionRepository.getByProjectId(state.projectId);
+  const row = await readProductionRunRow(state.projectId);
   const run = normalizeProductionRun(row?.run);
   const action = planNextRunAction(toRunView(row ?? null), run);
   return { projectId: state.projectId, run, action };

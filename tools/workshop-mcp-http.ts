@@ -71,8 +71,12 @@ async function handlePost(req: http.IncomingMessage, res: http.ServerResponse): 
 }
 
 httpServer.listen(PORT, LOOPBACK_HOST, () => {
+  /* 端口打印实测值而不是回显入参：`MCP_HTTP_PORT=0` 时内核分配随机端口，
+   * 真实入口冒烟用例据此读回实际监听端口再发请求（回显 0 会连不上）。 */
+  const address = httpServer.address();
+  const listeningPort = typeof address === "object" && address !== null ? address.port : PORT;
   console.error(
-    `[workshop-mcp-http] Workshop MCP HTTP 服务已启动: http://${LOOPBACK_HOST}:${PORT}${ENDPOINT}（仅本机回环；跨源客户端需登记 MCP_HTTP_ALLOWED_ORIGINS）`,
+    `[workshop-mcp-http] Workshop MCP HTTP 服务已启动: http://${LOOPBACK_HOST}:${listeningPort}${ENDPOINT}（仅本机回环；跨源客户端需登记 MCP_HTTP_ALLOWED_ORIGINS）`,
   );
 });
 
