@@ -317,7 +317,7 @@
   项目 id 客户端生成、服务端 upsert 不重发 id。
 - 删除级联（#4737）：删项目 = 删掉它在库与盘上的全部痕迹——production
   （工坊内容面）、工坊会话、成片（含镜头与 `films/<id>.mp4`）、任务（含产物图
-  与日志）及 `generated/projects/<projectId>/` 目录一并清理，不留孤儿行；
+  与日志）及任务产物目录（`generated/<媒体类型>/<模型名>/<模式码>/<taskId>/`）一并清理，不留孤儿行；
   他人 / 不存在的项目一行不动、仍回 ok。删除确认弹窗明示该范围。
 - 落点：`src/lib/project-canvas/canvas-store.ts`、
   `src/components/studio/CreateProjectDialog.tsx`、
@@ -3313,7 +3313,7 @@
 
 > 「合同即代码」的确定性成片层（工作台「代码成片」入口）：与工坊 FR-WP 的提示词
 > 驱动生成并列，同一份合同经静态 QA → 编译渲染计划 → 逐镜渲染 → 成片合成。
-> 优先级与取舍见 [使用与排期](guides/codefilm-usage.md)；成品验收清单见
+> 优先级与取舍见 [使用与排期](../guides/codefilm-usage.md)；成品验收清单见
 > [质量评审清单](../guides/codefilm-quality-review.md)；API 层的能力不默认等于
 > 工作台已可操作，状态逐条如实写在下面（词表见 catalog §1）。
 
@@ -3412,7 +3412,7 @@
 - 行为与验收：① 单价按 1080p 实测标定（干净档约 0.5 秒/帧），按线稿档位分档；
   ② 短样片会被固定启动成本摊成高单价，估算法明确以 ≥100 帧样片重测为准；
   ③ 估算是工作台读数，不是闸门，不影响是否允许渲染；④ 独立使用与排期文档见
-  [guides/codefilm-usage.md](guides/codefilm-usage.md)，其中的数值与实现同源。
+  [guides/codefilm-usage.md](../guides/codefilm-usage.md)，其中的数值与实现同源。
 - 落点：`src/lib/codefilm/render-budget.ts`、`docs/guides/codefilm-usage.md`。
 
 #### FR-CF-08 季合同拆集与逐集入队

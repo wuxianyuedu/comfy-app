@@ -10,7 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTRPC } from "~/trpc/react";
 import { errorText } from "~/lib/error-message";
 import { ceilDiv } from "~/lib/page-window";
-import { artifactUrl } from "~/lib/media/output-layout";
+import { artifactUrl, ARTIFACT_ROOT_DIR } from "~/lib/media/output-layout";
 import { revealTaskFolder } from "~/lib/history-detail-actions";
 import { useDebouncedValue } from "~/components/ui/use-debounced-value";
 import { omitKey } from "~/lib/omit-key";
@@ -167,7 +167,9 @@ export function useReferenceLibrary(): ReferenceLibraryController {
   }, [listKey, queryClient]);
   const revealMutation = useMutation(trpc.setting.revealPath.mutationOptions());
   const revealDataDir = useCallback(async () => {
-    const res = await revealMutation.mutateAsync({ path: "generated/reference-library" });
+    const res = await revealMutation.mutateAsync({
+      path: `${ARTIFACT_ROOT_DIR}/reference-library`,
+    });
     return { ok: res.ok === true, detail: res.detail };
   }, [revealMutation]);
   const clearSearch = useCallback(() => {

@@ -1562,7 +1562,7 @@ story 不经 store 读）。
 
 | 原位置                                                                | 14 个文件的去向                       | 为什么是这里                                                                                                                                                                                           |
 | --------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `components/studio/ui/`（11 个）                                      | `components/ui/`，文件名转 kebab-case | 它们是**跨域**的通用件（`SelectMenu` / `ConfirmDialog` / `JsonViewer` / `MediaThumbnail` / `EditableLabel`…），不只 studio 用 —— `app/(main)/settings`、`app/login`、`components/workshop` 都在引      |
+| `components/studio/ui/`（11 个）                                      | `components/ui/`，文件名转 kebab-case | 它们是**跨域**的通用件（`SelectMenu` / `ConfirmDialog` / `JsonViewer` / `MediaThumbnail` / `EditableLabel`…），不只 studio 用 —— `app/(main)/settings`、`components/workshop` 都在引                   |
 | `components/studio/shared/` 的通用件（3 个）                          | `components/ui/`                      | 同上（`SegmentPopover` / `ValidationErrorList` / `SeedModeButton`）                                                                                                                                    |
 | `components/studio/shared/` 的表单件（19 个）+ `DynamicWorkflowForm/` | `components/studio/workflow-form/`    | 它们是**工作流参数表单专属**的复合件（`DimensionControl` / `GroupedControls` / `WorkflowFormControls` / `PortHandle`…）：域内共享，不是跨域基元 —— 搬进 `ui/` 只会让「ui/ 是 shadcn 基元」这条口径失真 |
 | `components/studio/shared/workflow-io.ts` / `use-mini-map-jump.ts`    | `components/studio/` 域根             | 前者是工作流 IO 的纯逻辑（52 处引用），后者是画布视图工具 —— 都不属于「参数表单」                                                                                                                      |
@@ -1762,11 +1762,11 @@ dark:text-emerald-300` 这类写死值）。
 
 ##### 第一档：有明确落点，欠治理（✅ 已接，见 §16.2.4.7）
 
-| 基元            | 库内实际的对应形态                                                                                                                                                                                                                                                                                                                                                           | 判断依据                                                                                                                                                                                                                                                                  |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tabs`          | `workflow-library` 详情面板三页签（自绘 `TabButton`：手动 `h-auto rounded-none` + 靠 `active` 条件渲染一条 `absolute inset-x-3 bottom-0 h-0.5` 渐变指示条）；应用级页签的**顶部页签栏已随 #4770 退役**，现形态是侧栏「临时页签」组（`SidebarTempTabs`：菜单按钮 + `data-active` 高亮，不是 `role="tab"` 语义）                                                               | 形态是**标准页签**：`ui/tabs` 的 `line` 变体本身就带 `after:` 指示条与方向键导航，`tabIndex` / `aria-selected` / 键盘三件套全在基元里                                                                                                                                     |
-| `alert`         | 至少 6 处「带语义色边框 + 图标 + 正文」的内联提示块：登录页 `notice`（`border-violet-500/30 bg-violet-500/10`）、训练页「未配置训练后端」横幅（`border-warning/30 bg-warning/10`）、画布节点 `ErrorPanel` 的参数提示（`border-warning/25 bg-warning/8`）、`CharacterPortraitStudio` 的 `role="alert"` 错误行（写死 `bg-red-100 text-red-800 dark:text-red-300`）、设置页若干 | 这正是 `ui/alert` 的 `variant=default\|destructive` 的形态；其中 `CharacterPortraitStudio` 那处**已经写了 `role="alert"`**，只差把外壳换成基元                                                                                                                            |
-| `dropdown-menu` | 两处自绘菜单：画布右键菜单 `CanvasContextMenu`（`fixed` + `style={{left:x,top:y}}` 手定位 + 自绘遮罩关闭 + 手写分组标题/分隔线）、项目切换器 `ProjectSwitcher`（`absolute top-10 left-0` 手定位 + 同样的遮罩与分组/分隔线）                                                                                                                                                  | 形态是**菜单**（一组命令项 + 分组标签 + 分隔线），不是选择框 —— `ui/select`（值选择）与 `ui/select-menu`（列表选择）都覆盖不了「点一项执行一个动作」。`ui/dropdown-menu`（base-ui `Menu`）自带 Portal / Positioner / Esc / 外点关闭 / 方向键 / `GroupLabel` / `Separator` |
+| 基元            | 库内实际的对应形态                                                                                                                                                                                                                                                                                               | 判断依据                                                                                                                                                                                                                                                                  |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tabs`          | `workflow-library` 详情面板三页签（自绘 `TabButton`：手动 `h-auto rounded-none` + 靠 `active` 条件渲染一条 `absolute inset-x-3 bottom-0 h-0.5` 渐变指示条）；应用级页签的**顶部页签栏已退役**，现形态是侧栏「临时页签」组（`SidebarTempTabs`：菜单按钮 + `data-active` 高亮，不是 `role="tab"` 语义）            | 形态是**标准页签**：`ui/tabs` 的 `line` 变体本身就带 `after:` 指示条与方向键导航，`tabIndex` / `aria-selected` / 键盘三件套全在基元里                                                                                                                                     |
+| `alert`         | 至少 5 处「带语义色边框 + 图标 + 正文」的内联提示块：训练页「未配置训练后端」横幅（`border-warning/30 bg-warning/10`）、画布节点 `ErrorPanel` 的参数提示（`border-warning/25 bg-warning/8`）、`CharacterPortraitStudio` 的 `role="alert"` 错误行（写死 `bg-red-100 text-red-800 dark:text-red-300`）、设置页若干 | 这正是 `ui/alert` 的 `variant=default\|destructive` 的形态；其中 `CharacterPortraitStudio` 那处**已经写了 `role="alert"`**，只差把外壳换成基元                                                                                                                            |
+| `dropdown-menu` | 两处自绘菜单：画布右键菜单 `CanvasContextMenu`（`fixed` + `style={{left:x,top:y}}` 手定位 + 自绘遮罩关闭 + 手写分组标题/分隔线）、项目切换器 `ProjectSwitcher`（`absolute top-10 left-0` 手定位 + 同样的遮罩与分组/分隔线）                                                                                      | 形态是**菜单**（一组命令项 + 分组标签 + 分隔线），不是选择框 —— `ui/select`（值选择）与 `ui/select-menu`（列表选择）都覆盖不了「点一项执行一个动作」。`ui/dropdown-menu`（base-ui `Menu`）自带 Portal / Positioner / Esc / 外点关闭 / 方向键 / `GroupLabel` / `Separator` |
 
 这三条的**共同点**：现状是「自绘外壳 + 手写交互语义」，而基元的交互语义是现成的；
 接上与 §16.2.4.2 第 9 条一致 —— **正确做法是同时删掉调用处那份手写语义**
@@ -1818,11 +1818,11 @@ dark:text-emerald-300` 这类写死值）。
 **接上基元的同时删掉调用处那份手写交互语义** —— 只换容器会留下两套 Esc /
 两套外点关闭同时生效（§16.2.4「P2 的做法」的原样）。
 
-| 基元            | 落点                                                                                                                                                                                                                                                                                                                      |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tabs`          | `workflow-library` 详情面板三页签：自绘 `TabButton` 删除，改 `ui/tabs` 的 `line` 变体；`DetailBody` 由「按 `activeTab` 分支」改成「每个页签各一个 `TabsContent` 面板」（base-ui 只挂载当前面板）。指示条颜色收进 `globals.css` 的 `.detail-tab-trigger::after`（token 渐变，不写死调色板）                                |
-| `alert`         | 六处：登录页 `notice`、训练页「未配置训练后端」横幅、设置页「读取失败」提示条、节点 `ErrorPanel` 参数提示、工坊 `CharacterPortraitStudio` / `ShotStudio` / `VideoStudio` 三处行内错误行。`ui/alert` 补出 `warning` / `info` / `success` / `danger` 四支语义变体（原先只有 `default` / `destructive`，而视图里全是语义色） |
-| `dropdown-menu` | 画布右键菜单 `CanvasContextMenu`（自绘遮罩 + `fixed` 手定位删除，改「零尺寸定位锚点 + 受控 `open`」）与项目切换器 `ProjectSwitcher`（触发器即原按钮，`modal={false}` 以容纳重命名输入框）                                                                                                                                 |
+| 基元            | 落点                                                                                                                                                                                                                                                                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tabs`          | `workflow-library` 详情面板三页签：自绘 `TabButton` 删除，改 `ui/tabs` 的 `line` 变体；`DetailBody` 由「按 `activeTab` 分支」改成「每个页签各一个 `TabsContent` 面板」（base-ui 只挂载当前面板）。指示条颜色收进 `globals.css` 的 `.detail-tab-trigger::after`（token 渐变，不写死调色板）                                                 |
+| `alert`         | 五处：训练页「未配置训练后端」横幅、设置页「读取失败」提示条、节点 `ErrorPanel` 参数提示、工坊 `CharacterPortraitStudio` / `ShotStudio` / `VideoStudio` 三处行内错误行（登录页 `notice` 已随登录页移除）。`ui/alert` 补出 `warning` / `info` / `success` / `danger` 四支语义变体（原先只有 `default` / `destructive`，而视图里全是语义色） |
+| `dropdown-menu` | 画布右键菜单 `CanvasContextMenu`（自绘遮罩 + `fixed` 手定位删除，改「零尺寸定位锚点 + 受控 `open`」）与项目切换器 `ProjectSwitcher`（触发器即原按钮，`modal={false}` 以容纳重命名输入框）                                                                                                                                                  |
 
 **这批新钉的五条口径（可直接照抄到下一批）**：
 
@@ -3362,7 +3362,7 @@ P26 因此**显式不数**「同一段里同时判了 `" "`（Space）」的块 
 
 | 写法                         | 代表落点                                                                                              |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `new URLSearchParams({...})` | 日志会话列表、素材列表、登录页读 `callbackUrl`、几处测试                                              |
+| `new URLSearchParams({...})` | 日志会话列表、素材列表、几处测试                                                                      |
 | 手拼模板串                   | `/api/images` 的 5 处、`/api/logs/current`、`/api/llm/models`、子图下钻、调试源码、工坊草稿、生成日志 |
 
 两种写法**都编译、都运行、类型都对**，差别在四个语义决定上：
@@ -5496,7 +5496,7 @@ useEffect(() => {
 `await` 之后那一行（`setXxx`、`load()`、`readNdjson` 的回调）抛出来就够了。
 
 实测 20 处分布在设置页 6 个启停动作、工坊两个批处理、影片台、训练页、
-登录页、历史详情、模型标签、工作流导入、工作流保存等处。
+历史详情、模型标签、工作流导入、工作流保存等处（登录页已移除）。
 
 ##### 出口：`~/components/ui/use-busy-action`
 
@@ -6113,7 +6113,6 @@ type SettingsShellProps = { section; onSelect; className?; banner? } & (
 | `studio/project-canvas/HistoryPanel` 作用域切换                                                     | `ui/tabs` `line`（#1925 第二批）            | ✅ 已收口 |
 | `workshop/ShotStudio`、`workshop/VideoStudio.parts`、`workshop/CharacterPortraitStudio`「生成通道」 | `segment` / `compact`（#1925 第三批）       | ✅ 已收口 |
 | `workshop/LLMContext` 提供方 + 模型清单                                                             | `segment` / `compact`（#1925 第三批）       | ✅ 已收口 |
-| `app/login/page`（登录 / 创建账号）                                                                 | `segment`（#1925 第三批）                   | ✅ 已收口 |
 | `studio/logs/TaskLogTimeline`、`studio/project-canvas/GlobalStepLogPanel` 级别筛选                  | `compact`（#1925 第三批）                   | ✅ 已收口 |
 | `studio/project-canvas/MaterialLibraryPanel` 作用域切换                                             | `ui/tabs` `line`（#1925 第三批）            | ✅ 已收口 |
 | `studio/project-canvas/CanvasPanelToolbar`（面板开关）                                              | **就地钉悬停值**（#1925 第三批）            | ✅ 已收口 |

@@ -163,6 +163,29 @@
 | `db.tables.count`          | `共 36 张表`           | 数据库表总数               | `src/server/db/schema*.ts` 的表定义 | 数 `export const … = sqliteTable(` 行 |
 | `db.tables.business.count` | `业务 32 张`           | 业务表数（非 better-auth） | 同上                                | 总数 − better-auth 四张               |
 
+### 1.9 产物目录布局（字面量核对类 / `kind: layout`）
+
+> **产物路径改过布局之后没有判据回头核**：`generated/projects/<projectId>/<taskId>`
+> 这种旧写法在 `docs/product/**` 留了很久（projectId 早已不进路径，项目归属只留在
+> `task.projectId` 上），而读者是照着文档去找文件的 —— 找不到时先怀疑自己。
+>
+> 判据的形态是「**字面量对一份登记值**」，不是启发式：文档里出现
+> `generated/<X>/…` 形态的路径字面量时，`<X>` 必须是布局的**第一段**（媒体类型，
+> 也就是 `generated/<mediaType>/<模型名>/<modeCode>/<taskId>/` 那一段）或一个
+> **固定子层**（`output-paths.ts` 里每个 `path.join(root, "<name>")` 就是一层）。
+> 占位写法（`<媒体类型>` / `<mediaType>`）、通配（`generated/**` / `generated/*.json`）、
+> 省略（`generated/...`）与路由段（`generated/[...path]`）不判。
+>
+> **权威源是代码，不是这份表**：布局首段从 `taskOutputSegments()` 的返回体读出，
+> 子层从 `output-paths.ts` 现扫，旧布局 `projects/` 从 `PROJECTS_SUBDIR` 读
+> （它只用来在文案里点名「这是旧布局」）。
+> **执行者**：`scripts/gates/check-doc-layout-and-links.cjs` 的 `checkArtifactLayoutFacts()`，
+> 由 `pnpm doc:check` 的 `main()` 调用。
+
+| key               | 文档形态                                           | meaning（可读语义）                                                  | source（权威定义文件）                                                                                                                             | extract                                                                                              |
+| ----------------- | -------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `artifact.layout` | `generated/<媒体类型>/<模型名>/<模式码>/<taskId>/` | 产物根目录布局：任务产物的第一段是什么、固定子层有哪些、旧布局叫什么 | `src/lib/media/output-layout.ts`（`ARTIFACT_ROOT_DIR` / `taskOutputSegments` / `PROJECTS_SUBDIR`）与 `src/lib/media/output-paths.ts`（子层根函数） | 读 `taskOutputSegments()` 的返回首段 + 每个 `path.join(root, "<name>")` 的子层名 + `PROJECTS_SUBDIR` |
+
 ---
 
 ## 2. 路径类引用（文件 / 目录路径）
@@ -394,6 +417,30 @@ node-gyp 编译它、缺 gcc 就失败」，而规范 §6.1 与 `docs/guides/syn
 dev-only 测试基建」念成红。「散文 ⇄ 散文互斥」要真做成判据，需要的是**另一种形状**（一个主题只许有一份关键句
 出处、其余文档写引用），那是登记制而不是扫描制；先量「现有文档里这种互斥说法命中多少、
 其中真违规占多少」再决定，别为一条没量过的判据开第二轮子（AGENTS 硬规则 24 末句 / 27 末段）。
+
+## 3.9 相对 markdown 链接的存在性（`checkRelativeDocLinks()`）
+
+> 判据 = `scripts/gates/check-doc-references.cjs` 的 `checkRelativeDocLinks()`（本体在
+> `scripts/gates/check-doc-layout-and-links.cjs`）。
+>
+> **判什么**：`SCOPED_DOCS` 里每一份文档的**相对 markdown 链接**，解析到该文档所在
+> 目录之后，那个路径必须存在（`#fragment` 之前那一段）。
+> **为什么**：`docs/product/*.md` 里 3 处写 `guides/codefilm-usage.md` —— 从
+> `docs/product/` 出发它解析成 `docs/product/guides/…`，那是**死的**，正确写法是
+> `../guides/…`。此前只有 AGENTS.md 有一份路径存在性判据（`checkAgentsMdPaths`），
+> `SCOPED_DOCS` 一份都没有。
+> **不判什么**：外部 URL / 锚点 / `mailto:` / 代码围栏内 / 行内反引号内的示例 /
+> 带 `<占位符>` 与 `{{占位符}}` 的形态 / 锚点（slug）本身是否存在。
+> **解析基准是该文档所在目录**（相对路径的语义），不是仓库根。
+
+## 3.10 产物路径布局的核对（`checkArtifactLayoutFacts()`）
+
+> 判据 = 同一文件里的 `checkArtifactLayoutFacts()`，读 `FACTS` 的 `artifact.layout`
+> （提取见 `scripts/docs/doc-facts.cjs` 的 `extractArtifactLayout()`，登记见本文件 §1.9）。
+> 命中时按两种情形给话术：命中旧布局（`generated/projects/…`）说清「projectId 不进
+> 路径」；命中未登记的首段说清允许哪些值。
+
+---
 
 ## 4. 维护规则
 

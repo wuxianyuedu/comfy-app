@@ -87,6 +87,11 @@
 
 ## 5. 核心模块清单
 
+> **落地态注记**：本表是 2026-11-28 的设计稿，落地名与工具名**以代码为准** ——
+> 代码成片的三个 MCP 工具落在 `src/server/mcp/codefilm-tools.ts`，名为
+> `codefilm_generate_contract` / `codefilm_validate_contract` / `codefilm_preview_shots`；
+> 渲染入队走应用内 `codeFilm.render`（MCP 侧没有渲染入队工具）。
+
 | 类型 | 模块（路径）                                                                | 职责                                                                                          |
 | ---- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | 新增 | `src/lib/codefilm/contract-schema.ts`                                       | 合同唯一 Zod schema（含 `ShotSpec` / `actionBeats`）；schema 是事实源，类型由 `z.output` 派生 |
