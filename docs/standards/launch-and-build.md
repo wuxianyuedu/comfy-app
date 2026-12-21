@@ -4193,6 +4193,7 @@ sidecar」两种不同形态的失败。
 
 **判据一句话**：注释一律中文；**只有「会被 `next-code-frame` 渲染到」的构建期模块**
 例外（英文注释并保持纯 ASCII），其余地方写英文注释即违规。
+执行者 = `scripts/gates/check-comment-language.cjs`（硬闸）。
 
 **为什么需要例外**：§5 那条 Rust panic 的根因是 **Next 的 code frame 按字节偏移切串**，
 高亮区间端点落在多字节字符内部时直接 panic，整个 `next build` 被一个与业务无关的

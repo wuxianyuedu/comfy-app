@@ -12407,6 +12407,7 @@ exec node scripts/gates/check-pending-merge-loss.mjs "$2"          # ② 内容�
 `Hook timed out in …`、`Failed to start forks worker`、`Timeout waiting for worker to
 respond`、本项目 `with-timeout` 出口的 `超时（Ns）`），那它**首先是一个负载读数**，
 不是一条结论 —— 先用 `--no-file-parallelism` 隔离复跑定性，再决定它是什么。
+执行者 = `scripts/gates/base-check.mjs`（第五态 `load-flake`）与 `scripts/affected-tests/run-affected-tests.mjs`（超时形态自动等负载回落 + 隔离复跑）。
 
 **为什么这件事在本仓库特别容易发生**：门禁用例普遍要**真起子进程**（Node / git /
 oxfmt / vitest worker），而它们与「等资源」争的是同一样东西 —— 核。于是同一条

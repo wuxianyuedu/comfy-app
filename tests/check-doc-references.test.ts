@@ -1097,6 +1097,62 @@ describe("门禁的步数也不许写进文档（ISSUE #1407，签字口径 (a)�
 });
 
 /**
+ * 条款执行者判据（规范 19 章 §19.2 第 5 条）：「**判据一句话**：」「**拆分阈值**：」起头的条款，
+ * 要么点名在盘执行者脚本，要么标「仅评审」并进 `scripts/gates/.review-only-clauses.json`。
+ * 纯函数两侧的真/假样本住在 `tests/check-doc-clause-executors.test.ts`；这里只钉「它真的接进了
+ * `doc:check` 这一跳」—— 不然纯函数全绿、判据却没被调用。
+ */
+describe("条款要么点名执行者、要么标仅评审（规范 19 章 §19.2 第 5 条）", () => {
+  const probe = "docs/guides/DEV-QUERIES.md";
+
+  function withClauseProbe(appended: string): { code: number; output: string } {
+    const abs = join(REPO_ROOT, probe);
+    const original = readFileSync(abs, "utf8");
+    writeText(abs, `${original}\n${appended}\n`);
+    try {
+      return runCheck();
+    } finally {
+      restoreText(abs, original);
+    }
+  }
+
+  it("已接入 main 流程（定义了却没人调用 = 假判据）", () => {
+    expect(checkSource()).toContain("checkClauseExecutors(problems)");
+    expect(isCalledInMain(checkSource(), "checkClauseExecutors(problems)")).toBe(true);
+  });
+
+  it("一段既没点名执行者、也没标「仅评审」的条款 → 红，并给出两条出路", () => {
+    const { code, output } = withClauseProbe("**判据一句话**：某条数字规则，超过 10 就要拆。");
+    expect(code).not.toBe(0);
+    expect(output).toContain(probe);
+    expect(output).toContain("没有第三种状态");
+    expect(output).toContain("仅评审");
+  });
+
+  it("标了「仅评审」却没进清单 → 红（清单是唯一出处）", () => {
+    const { code, output } = withClauseProbe(
+      "**拆分阈值**：超过 200 行 → 拆。\n**仅评审**：今天没有判据。",
+    );
+    expect(code).not.toBe(0);
+    expect(output).toContain("没进");
+  });
+
+  it("点名一个在盘的执行者脚本 → 放行", () => {
+    const { code, output } = withClauseProbe(
+      "**判据一句话**：某条数字规则。\n执行者 = `scripts/gates/check-format.cjs`。",
+    );
+    expect(output, `放行失败，doc:check 的现场：${output}`).toContain("[doc:check] ✓");
+    expect(code).toBe(0);
+  });
+
+  it("当前仓库基线为绿（每段条款都有执行者或已登记仅评审）", () => {
+    const { code, output } = runCheck();
+    expect(output).toContain("[doc:check] ✓");
+    expect(code).toBe(0);
+  });
+});
+
+/**
  * `pnpm doc:render` 的**自动修档**（`--check --autofix`，ISSUE #1981）：平台侧「生成态文档与源同步」跑的就是它 ——
  * 先判，红了就地重渲染再判。缺一件就变假绿：① 绿时一次都不许写；② 红了真能修好且结论来自**第二次 `--check`**
  * （不是「写入模式退 0 就算通过」）；③ 修不好必须红（产物多余时重渲染不删它）。现场是临时目录夹具仓库（#2415），不写真仓库入库文件。

@@ -1969,6 +1969,10 @@
       "what": "门禁拆件分片（原入口静态 require 的内部实现）",
       "why": "拆件分片模块：由原入口静态 require，本身没有独立入口或判决（退出码只在原入口），所以不占判据表那一格。"
     },
+    "doc-clause-executors.cjs": {
+      "what": "「规范条款要么点名在盘执行者、要么标仅评审并进清单」判据的拆件分片（check-doc-references.cjs 静态 require）",
+      "why": "拆件分片模块：由原入口静态 require，本身没有独立入口或判决（退出码只在原入口），所以不占判据表那一格。"
+    },
     "doc-references-gate-parts.cjs": {
       "what": "门禁拆件分片（原入口静态 require 的内部实现）",
       "why": "拆件分片模块：由原入口静态 require，本身没有独立入口或判决（退出码只在原入口），所以不占判据表那一格。"

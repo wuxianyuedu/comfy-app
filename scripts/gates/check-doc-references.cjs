@@ -48,6 +48,9 @@ const {
   checkGateStepCounts,
   checkGateChecklistMatchesHook,
 } = require("./check-doc-gate-refs.cjs");
+/* 「规范里的数字条款要么点名在盘执行者、要么标仅评审并进清单」那一颗（规范 19 章 §19.2 第 5 条）。
+ * 与上面那一半同样只往 `problems` 里 push，接入点仍在 `main()`。 */
+const { checkClauseExecutors } = require("./doc-clause-executors.cjs");
 const {
   AGENTS_MD_PATH,
   checkCounts,
@@ -368,6 +371,7 @@ function main() {
   checkGateStepIndexRefs(problems);
   checkGateStepCounts(problems);
   checkGateChecklistMatchesHook(problems);
+  checkClauseExecutors(problems);
   checkPaths();
   checkAgentsMdDrift();
   for (const doc of SCOPED_DOCS) {

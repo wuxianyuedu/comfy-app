@@ -605,6 +605,11 @@
       "reason": "UI 基元判据的拆件分片：由 check-ui-primitives.cjs 静态 require，本身不判成败"
     },
     {
+      "path": "scripts/gates/doc-clause-executors.cjs",
+      "kind": "判据执行者",
+      "reason": "文档条款执行者判据的拆件分片：由 check-doc-references.cjs 静态 require，本身不判成败"
+    },
+    {
       "path": "scripts/gates/doc-references-gate-parts.cjs",
       "kind": "判据执行者",
       "reason": "文档引用判据的拆件分片：由 check-doc-references.cjs 静态 require，本身不判成败"
