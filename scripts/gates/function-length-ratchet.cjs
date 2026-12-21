@@ -132,12 +132,16 @@ function readBaseContent(baseRef, rel, root = process.cwd()) {
  * @returns {Set<number> | null}
  */
 function addedLineNumbers(baseRef, rel, root = process.cwd()) {
-  const res = spawnSync("git", ["diff", "--unified=0", "--no-color", baseRef, "--", rel], {
-    cwd: root,
-    encoding: "utf8",
-    timeout: 15_000,
-    maxBuffer: 32 * 1024 * 1024,
-  });
+  const res = spawnSync(
+    "git",
+    ["-c", "core.quotePath=false", "diff", "--unified=0", "--no-color", baseRef, "--", rel],
+    {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 15_000,
+      maxBuffer: 32 * 1024 * 1024,
+    },
+  );
   if (res.status !== 0) {
     return null;
   }

@@ -296,7 +296,16 @@ function stagedAddedLinesByFile(root = process.cwd()) {
     mergeHead.status === 0 && mergeHead.stdout.trim() !== "" ? [mergeHead.stdout.trim()] : [];
   const res = spawnSync(
     "git",
-    ["diff", "--cached", ...mergeArgs, "-U0", "--no-color", "--diff-filter=ACMR"],
+    [
+      "-c",
+      "core.quotePath=false",
+      "diff",
+      "--cached",
+      ...mergeArgs,
+      "-U0",
+      "--no-color",
+      "--diff-filter=ACMR",
+    ],
     { cwd: root, encoding: "utf8", timeout: 30_000, maxBuffer: 64 * 1024 * 1024 },
   );
   if (res.status !== 0) {
