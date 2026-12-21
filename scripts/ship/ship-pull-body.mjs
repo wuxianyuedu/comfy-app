@@ -181,6 +181,48 @@ export function mentionsCloses(text) {
 }
 
 /**
+ * 「判据与豁免读数」那一节的行（`facts` 为 null ⇒ 空数组：不给 ⇒ 输出与从前逐字节相同）。
+ *
+ * @param {{exemption?: {rows: Array<{name:string,plus:number,minus:number,net:number}>, totalNet:number}, scale?: {files:number,plus:number,minus:number}} | null} facts
+ * @returns {string[]}
+ */
+function factsSection(facts) {
+  if (!facts) {
+    return [];
+  }
+  const lines = ["## 判据与豁免读数（本次 diff 现量）", ""];
+  lines.push(
+    "- **判据读数**：本地提交门槛只跑了形态档 D0（`pnpm ship` 的提交段）；" +
+      "组 A（tsc）/ B（oxlint）/ C（受影响用例）/ D（其余静态判据）本地默认不跑，执行者是平台 PR 流水线（规范 §13.5.25）——" +
+      "「提交过了」不等于「已校验」。",
+  );
+  const ex = facts.exemption;
+  if (ex) {
+    const grown = ex.rows.filter((r) => r.plus > 0 || r.minus > 0);
+    if (grown.length === 0) {
+      lines.push("- **豁免增量**：无（本次新增行与删除行里没有任何豁免标记）");
+    } else {
+      const deltaText = grown
+        .map((r) => `${r.name} +${r.plus} / −${r.minus}（净 ${r.net >= 0 ? "+" : ""}${r.net}）`)
+        .join("；");
+      lines.push(
+        ex.totalNet > 0
+          ? `- **豁免增量**：${deltaText} ⇒ **净增 > 0**：提交信息须有对应单号（check-exemption-growth）`
+          : `- **豁免增量**：${deltaText}`,
+      );
+    }
+  }
+  const sc = facts.scale;
+  if (sc) {
+    lines.push(
+      `- **规模**（不含锁文件与生成物）：${sc.files} 个文件 · +${sc.plus} / −${sc.minus} 行`,
+    );
+  }
+  lines.push("");
+  return lines;
+}
+
+/**
  * 把 `changelog.d/` 里的碎片标题拼成 PR 正文的**事实部分**。
  *
  * 只搬「盘上已有的字」：段落标题 + 碎片文件名。不写因果、不写「已验证」那类声明
@@ -195,11 +237,18 @@ export function mentionsCloses(text) {
  * 混成一坨）。不给时输出与从前**逐字节相同** —— 「不给旗标 ⇒ 行为不变」是这一格
  * 的硬约束，回归用例钉住开头/结尾两种形态。
  *
- * @param {{root:string,fragments:string[],diffstat:string,handle?:string|null,userBody?:string|null}} input 量到的事实
+ * @param {{root:string,fragments:string[],diffstat:string,handle?:string|null,userBody?:string|null,facts?:object|null}} input 量到的事实
  *   与这一跑的留痕短名（ISSUE #2204：正文开头一行 `**[评论人：<短名>]**`，未配写「未配」）
  * @returns {string} 正文
  */
-export function buildPullBody({ root, fragments, diffstat, handle = null, userBody = null }) {
+export function buildPullBody({
+  root,
+  fragments,
+  diffstat,
+  handle = null,
+  userBody = null,
+  facts = null,
+}) {
   /* 空串按「没给」处理：一份空文件注入进来只会把自动段顶到最上面，与不给旗标同形 ——
    * 而调用方已经先把「给了但为空」判成用法错，这里只是第二道兜底。 */
   const injected = String(userBody ?? "").replace(/\s+$/, "");
@@ -266,6 +315,7 @@ export function buildPullBody({ root, fragments, diffstat, handle = null, userBo
         "```",
         "",
         ...(capped.note ? [capped.note, ""] : []),
+        ...factsSection(facts),
         ...tail(hasFrag),
       ].join("\n"),
       handle,
