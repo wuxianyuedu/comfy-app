@@ -30,7 +30,9 @@ describe("非壳环境静默降级", () => {
     await expect(mod.cancelExit()).resolves.toBe(false);
     const off = await mod.onExitConfirmRequested(vi.fn());
     expect(typeof off).toBe("function");
-    expect(() => off()).not.toThrow();
+    expect(() => {
+      off();
+    }).not.toThrow();
     expect(invoke).not.toHaveBeenCalled();
     expect(listen).not.toHaveBeenCalled();
   });
@@ -88,7 +90,9 @@ describe("壳内调用", () => {
     expect(handler).toHaveBeenCalledWith({ seq: 2, runningTasks: 3, source: "window-close" });
     captured?.({ payload: { seq: "bad" } });
     expect(handler).toHaveBeenCalledTimes(1);
-    expect(() => off()).not.toThrow();
+    expect(() => {
+      off();
+    }).not.toThrow();
   });
 
   it("listen 失败返回空取消函数（不抛）", async () => {
@@ -99,6 +103,8 @@ describe("壳内调用", () => {
     const mod = await import("./exit-guard-client");
     const off = await mod.onExitConfirmRequested(vi.fn());
     expect(typeof off).toBe("function");
-    expect(() => off()).not.toThrow();
+    expect(() => {
+      off();
+    }).not.toThrow();
   });
 });

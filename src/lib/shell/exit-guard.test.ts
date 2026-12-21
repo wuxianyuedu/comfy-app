@@ -64,7 +64,7 @@ describe("parseExitConfirmRequest", () => {
     });
   });
 
-  it.each([
+  it.for([
     null,
     undefined,
     "text",
@@ -75,7 +75,7 @@ describe("parseExitConfirmRequest", () => {
     { seq: 1, runningTasks: "2" },
     { seq: Number.NaN, runningTasks: 2 },
     { seq: 1 },
-  ])("形状不对返回 null：%j", (payload) => {
+  ] as const)("形状不对返回 null：%j", (payload) => {
     expect(parseExitConfirmRequest(payload)).toBeNull();
   });
 });

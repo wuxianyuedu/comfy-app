@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { ComfyQueueView } from "~/components/studio/hooks/use-comfy-queue";
@@ -85,22 +85,31 @@ function renderGuard(v: ComfyQueueView) {
 }
 
 async function emitRequest(request: ExitConfirmRequest) {
-  await waitFor(() => expect(onRequestedMock).toHaveBeenCalled());
+  await expect.poll(() => onRequestedMock.mock.calls.length).toBeGreaterThan(0);
   act(() => {
     emit?.(request);
   });
 }
 
+async function expectReportedCount(expected: number) {
+  await expect.poll(() => reportMock.mock.calls.length).toBeGreaterThan(0);
+  expect(reportMock).toHaveBeenCalledWith(expected);
+}
+
+async function expectDialogClosed() {
+  await expect.poll(() => screen.queryByRole("dialog") === null).toBe(true);
+}
+
 describe("ExitConfirmGuard", () => {
   it("空闲（在跑 0）时上报 0 且不弹框", async () => {
     renderGuard(view());
-    await waitFor(() => expect(reportMock).toHaveBeenCalledWith(0));
+    await expectReportedCount(0);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("有任务在跑时上报在跑任务数（running 1 + queued 2 + comfy.pending 1 = 4）", async () => {
     renderGuard(view({ running: RUNNING, queued: 2, comfy: { running: 1, pending: 1 } }));
-    await waitFor(() => expect(reportMock).toHaveBeenCalledWith(4));
+    await expectReportedCount(4);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -126,7 +135,7 @@ describe("ExitConfirmGuard", () => {
 
     expect(confirmMock).toHaveBeenCalledTimes(1);
     expect(cancelMock).not.toHaveBeenCalled();
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await expectDialogClosed();
   });
 
   it("点「继续运行」→ 只调 cancelExit（不退出）并关掉确认框", async () => {
@@ -138,7 +147,7 @@ describe("ExitConfirmGuard", () => {
 
     expect(cancelMock).toHaveBeenCalledTimes(1);
     expect(confirmMock).not.toHaveBeenCalled();
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await expectDialogClosed();
   });
 
   it("弹框期间任务跑完（在跑数归零）→ 自动收起并撤回壳侧挂起，不调 confirmExit", async () => {
@@ -149,7 +158,7 @@ describe("ExitConfirmGuard", () => {
     queueMock.mockReturnValue(view());
     rerender(<ExitConfirmGuard />);
 
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await expectDialogClosed();
     expect(cancelMock).toHaveBeenCalled();
     expect(confirmMock).not.toHaveBeenCalled();
   });
