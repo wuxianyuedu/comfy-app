@@ -117,6 +117,7 @@ function isGateScript(name, chain) {
 
 const EXECUTOR_SOURCES = [
   ".githooks/pre-commit",
+  ".githooks/prepare-commit-msg",
   // `prepare-commit-msg` 是**第二个**本地钩子（相关记录）：「合并提交必须双亲」
   // 只能在这里判 —— `pre-commit` 看不到本次的消息（`COMMIT_EDITMSG` 在那一刻仍停在
   // 上一条提交上），而 prepare-commit-msg 的 `$2`(source) 能把 `--amend` 排除在外。
