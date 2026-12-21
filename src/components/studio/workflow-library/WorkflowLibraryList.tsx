@@ -53,6 +53,8 @@ type WorkflowLibraryListProps = {
   onToggleSelectionMode?: () => void;
   pendingLoading?: Record<string, boolean>;
   pendingRows?: Array<PendingRow>;
+  /** 手动刷新在飞（来自 controller）：工具栏 ↻ 持续转圈并防重复点。 */
+  refreshing?: boolean;
   search: string;
   selectedId?: string | null;
   selectionMode?: boolean;
@@ -90,6 +92,7 @@ export const WorkflowLibraryList = ({
   onImport,
   fileErr = null,
   pendingLoading = {},
+  refreshing,
 }: WorkflowLibraryListProps) => {
   const empty = workflows.length === 0 && pendingRows.length === 0;
   const {
@@ -117,7 +120,6 @@ export const WorkflowLibraryList = ({
     [pinned, view, workflows],
   );
   const tree = useMemo(() => buildWorkflowTree(layout, treeWorkflows), [layout, treeWorkflows]);
-  const usage = storageUsageByLocation(workflows, pendingRows.length);
   const favoriteRows = useMemo(
     () => workflows.filter((row) => favorites[row.id]),
     [favorites, workflows],
@@ -125,10 +127,8 @@ export const WorkflowLibraryList = ({
   const pinnedRows = useMemo(() => workflows.filter((row) => pinned[row.id]), [pinned, workflows]);
   const recentRows = useMemo(() => {
     const byId = new Map(workflows.map((row) => [row.id, row]));
-    return recents
-      .map((id) => byId.get(id))
-      .filter((row): row is WorkflowRow => !!row)
-      .slice(0, 20);
+    const found = recents.map((id) => byId.get(id)).filter((row): row is WorkflowRow => !!row);
+    return found.slice(0, 20);
   }, [recents, workflows]);
   /* 视图页签计数：全部 = 工作流总数；最近使用 / 收藏 = 各自平铺列表的行数；
    * 未载入（#6551）= 磁盘扫到但未载入的占位行数。 */
@@ -327,7 +327,7 @@ export const WorkflowLibraryList = ({
         onToggleSelectionMode={onToggleSelectionMode}
         search={search}
         selectionMode={selectionMode}
-        usage={usage}
+        usage={storageUsageByLocation(workflows, pendingRows.length)}
       />
       {dragActive && (
         <p
@@ -363,6 +363,7 @@ export const WorkflowLibraryList = ({
         <WorkflowListToolbar
           layout={layout}
           onRefresh={onRefresh}
+          refreshing={refreshing}
           setLayout={setLayout}
           setViewMode={setViewMode}
           view={view}

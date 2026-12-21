@@ -23,7 +23,7 @@ export type UseWorkflowImportArgs = {
   >;
   /** 现有工作流名（用于批量导入同名冲突检测）。 */
   existingNames?: Array<string>;
-  load: () => Promise<void> | void;
+  load: () => unknown;
 };
 
 // 拖放漏斗（useDropZone）已收进 `~/components/ui/use-drop-zone`：工坊剧本导入

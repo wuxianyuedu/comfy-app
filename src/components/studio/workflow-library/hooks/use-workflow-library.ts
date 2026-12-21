@@ -37,7 +37,11 @@ import { useWorkflowActions } from "./use-workflow-actions";
 import { useWorkflowImport } from "./use-workflow-import";
 import { useWorkflowBatch } from "./use-workflow-batch";
 import type { WorkflowLibraryController } from "./use-workflow-library-parts";
-import { usePatchModelTagsWithRefresh, LIST_STALL_MS } from "./use-workflow-library-parts";
+import {
+  usePatchModelTagsWithRefresh,
+  useManualRefreshFeedback,
+  LIST_STALL_MS,
+} from "./use-workflow-library-parts";
 
 export type { WorkflowLibraryController };
 export { LIST_STALL_MS };
@@ -131,11 +135,13 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
   const load = useCallback(() => {
     /* refetch 在 tRPC 抛错时可能 reject、也可能 resolve 一个带 error 的结果
      * （取决于 throwOnError 配置），故这里只负责打日志 + 兜底触发一次重试，
-     * 错误展示一律读 `listQ.error`。 */
-    void listQ.refetch().catch((error: unknown) => {
+     * 错误展示一律读 `listQ.error`。在飞 promise 原样返回：手动刷新的转圈 / 成功提示据此判落地。 */
+    const pending = listQ.refetch();
+    void pending.catch((error: unknown) => {
       // oxlint-disable-next-line no-console -- 客户端日志口：console 由 LogProvider 拦截进应用日志面板（规范 07 §7.6）
       console.warn("[WorkflowLibrary] 工作流列表拉取失败:", errorMessage(error, "未知错误"));
     });
+    return pending;
   }, [listQ]);
 
   const loadModelTags = useCallback(() => {
@@ -154,7 +160,7 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
     loadModelTagsRef.current = loadModelTags;
   });
   useEffect(() => {
-    loadRef.current();
+    void loadRef.current();
     loadModelTagsRef.current();
   }, []);
 
@@ -304,11 +310,8 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
     setRows: setWorkflows,
     toast,
   });
-  /** 重试：由发起动作的一方清 actionError（§17.5.4）。 */
-  const refresh = useCallback(() => {
-    setActionError(null);
-    load();
-  }, [load]);
+  /** 重试：清 actionError（§17.5.4）；转圈与成功提示见 `useManualRefreshFeedback`。 */
+  const { refresh, refreshing } = useManualRefreshFeedback(load, toast, setActionError);
   const toggleImport = useCallback(() => {
     /* 打开走 openImport（清陈旧告警 / 错误，#4457）；关闭保持原语义。 */
     if (importState.showImport) {
@@ -338,10 +341,8 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
         });
         if (result.ok) {
           setWorkflows((prev) => withEnabledState(prev, id, enabled));
-          await queryClient.invalidateQueries({
-            queryKey: trpc.workflow.list.queryKey(),
-          });
-          load();
+          await queryClient.invalidateQueries({ queryKey: trpc.workflow.list.queryKey() });
+          void load();
         }
       });
     },
@@ -435,6 +436,7 @@ export function useWorkflowLibrary(): WorkflowLibraryController {
     localRootsHint,
     load,
     refresh,
+    refreshing,
     loadModelTags,
     handleToggleEnabled,
     handleDeleteClick,

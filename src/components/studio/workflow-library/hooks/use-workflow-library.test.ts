@@ -271,7 +271,7 @@ describe("useWorkflowLibrary", () => {
 
     behavior = { workflows: [row()], localPending: [], tags: [] };
     act(() => {
-      result.current.load();
+      void result.current.load();
     });
     await expect.poll(() => result.current.loadError).toBeNull();
   });
@@ -297,7 +297,7 @@ describe("useWorkflowLibrary", () => {
     // 用户会以为删除成功了 —— §17.5.4 记录的就是这个坑）。
     behavior = { ...behavior, deleteError: undefined };
     act(() => {
-      result.current.load();
+      void result.current.load();
     });
     await expect.poll(() => result.current.workflows).toHaveLength(1);
     expect(result.current.actionError).toBe("删除失败：文件被占用");
@@ -365,6 +365,46 @@ describe("useWorkflowLibrary", () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
+  });
+});
+
+/* 手动刷新反馈：按钮在拉取落地前持续转圈；成功给一次提示，失败不补
+ * 第二条 toast（错误由 loadError 横幅承担）。 */
+describe("refresh 的转圈与成功提示", () => {
+  it("刷新成功：期间 refreshing 为 true，落地后停止并提示一次", async () => {
+    behavior = { workflows: [row()], localPending: [], tags: [] };
+    const { result } = renderHook(() => useWorkflowLibrary(), {
+      wrapper: makeWrapper(),
+    });
+    await expect.poll(() => result.current.workflows).toHaveLength(1);
+    expect(result.current.refreshing).toBe(false);
+
+    act(() => {
+      result.current.refresh();
+    });
+    /* 请求在飞：转圈不许提前停。 */
+    expect(result.current.refreshing).toBe(true);
+
+    await expect.poll(() => result.current.refreshing).toBe(false);
+    expect(toast.success).toHaveBeenCalledWith("刷新成功", "工作流列表已更新");
+  });
+
+  it("刷新失败：停止转圈、不报成功，错误走 loadError 通道", async () => {
+    behavior = { workflows: [row()], localPending: [], tags: [] };
+    const { result } = renderHook(() => useWorkflowLibrary(), {
+      wrapper: makeWrapper(),
+    });
+    await expect.poll(() => result.current.workflows).toHaveLength(1);
+
+    behavior = { ...behavior, listError: "磁盘扫描失败" };
+    act(() => {
+      result.current.refresh();
+    });
+    expect(result.current.refreshing).toBe(true);
+
+    await expect.poll(() => result.current.refreshing).toBe(false);
+    expect(toast.success).not.toHaveBeenCalled();
+    await expect.poll(() => result.current.loadError).toContain("磁盘扫描失败");
   });
 });
 
