@@ -2,7 +2,7 @@
 
 > 版本：v1.0 ｜ 适用仓库：`F:\AI\Other\Comfy-APP-T3` ｜ 维护者：yuedu
 > 本规范是项目开发、评审、提交的强制性基准；与既有《Comfy-APP-T3-命名规范》《Comfy-APP-T3-命名审计报告》《docs/guides/TESTING.md》配套使用。
-> 前端工程深度细则见《前端工程规范文档集》（docs/standards/，README + 01~18 章）；与文档集的章节映射、冲突处理见统一索引 [docs/README.md](../README.md)。
+> 前端工程深度细则见《前端工程规范文档集》（docs/standards/，README + 01~19 章）；与文档集的章节映射、冲突处理见统一索引 [docs/README.md](../README.md)。
 
 ---
 
