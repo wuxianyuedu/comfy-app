@@ -5,6 +5,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 
 import { logger } from "~/server/lib/logger";
 import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
+import { rejectOverRateLimit } from "~/server/lib/rest-rate-limit";
 import { buildWorkshopMcpServer } from "~/server/mcp/workshop-mcp";
 
 export const runtime = "nodejs";
@@ -18,6 +19,14 @@ export async function POST(request: Request): Promise<Response> {
   const denied = rejectCrossOriginWrite(request);
   if (denied) {
     return denied;
+  }
+  /* 限流收口（写端点限流覆盖硬闸的要求）：每个 POST 都新建一对 server/transport
+   * 并 connect，拉起一整套工坊工具注册面，属于「会拉进程面」的贵端点。默认预算
+   * （10s / 20 次）对单用户创作节奏足够宽，只拦连发滥用；GET/DELETE 是 405 桩，
+   * 没有可计费的动作，不挂。 */
+  const limited = rejectOverRateLimit(request, "workshop-mcp");
+  if (limited) {
+    return limited;
   }
   try {
     const transport = new WebStandardStreamableHTTPServerTransport({
