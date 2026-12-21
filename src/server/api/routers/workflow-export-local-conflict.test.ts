@@ -32,6 +32,7 @@ vi.mock("~/lib/envfile", async (importOriginal) => ({
   ...(await importOriginal<typeof EnvfileModule>()),
   readEnvVar: vi.fn(() => null),
 }));
+let workDir: string;
 vi.mock("~/lib/app-settings/app-settings.server", async (importOriginal) => {
   const mod = await importOriginal<typeof AppSettingsModule>();
   return {
@@ -72,8 +73,6 @@ const tdb: TestDb = getTestDb();
 const caller = () => createCaller(makeCtx());
 
 const RAW = { nodes: [{ id: "n1", type: "KSampler" }], links: [] };
-
-let workDir: string;
 
 beforeEach(() => {
   tdb.$reset();
