@@ -110,14 +110,20 @@ function analyze() {
   const files = listModules(SRC);
   const decls = new Map();
   const nodeImports = new Set();
+  /** 模板串动态说明符等算不出落点的边：交给人确认，不冒充已判。 */
+  const unresolved = [];
   for (const file of files) {
     const raw = fs.readFileSync(file, "utf8");
     const src = stripComments(raw);
     const decl = declarationOf(file, raw);
     decls.set(file, decl);
-    const hasNode = parseImports(src).some(
-      (im) => !/^type\s/.test(im.clause) && NODE_BUILTINS.test(im.spec),
-    );
+    const imports = parseImports(src);
+    for (const im of imports) {
+      if (im.unresolved) {
+        unresolved.push({ file: rel(file), spec: im.spec });
+      }
+    }
+    const hasNode = imports.some((im) => !/^type\s/.test(im.clause) && NODE_BUILTINS.test(im.spec));
     if (hasNode) {
       nodeImports.add(file);
     }
@@ -139,8 +145,7 @@ function analyze() {
     const d = decls.get(file);
     return d === "server-only" || d === "server-suffix";
   };
-
-  /** 默认边 reader：值 import + 裸副作用 import（type-only 不进运行时图）。
+  /** 默认边 reader：值 import + 裸副作用 import（含再导出与动态 import；type-only 不进运行时图）。
    *  @param {string} src
    *  @returns {string[]}
    */
@@ -149,25 +154,21 @@ function analyze() {
       .filter((im) => !/^type\s/.test(im.clause))
       .map((im) => im.spec);
 
-  /** MCP 入口的边 reader：在值 import 之外补 `export … from` / `export * from`。
-   *  `parseImports` 按设计只收 import（`module-graph.mjs` 文件头），而
-   *  `orchestrator.ts` 的 `export { publishLiveActivity } from "./orchestrator-activity"`
-   *  是**真运行时边**（tsx 会加载它）——漏掉它就漏掉整条 server-only 路径。
-   *  `export type … from` 是类型边，跳过；动态 import()/require 是运行时边，刻意不识别。
+  /** 静态边 reader（MCP 加载期判据只看静态图；动态 import 是运行期边，不在加载期 throw 面里）。
+   *  @param {string} src
+   *  @returns {string[]}
+   */
+  const staticSpecs = (src) =>
+    parseImports(src)
+      .filter((im) => !/^type\s/.test(im.clause) && im.clause !== "dynamic")
+      .map((im) => im.spec);
+
+  /** MCP 入口的边 reader：静态值 import 与再导出（`parseImports` 已统一收两者）。
    *  @param {string} src
    *  @returns {string[]}
    */
   function mcpSpecs(src) {
-    const specs = valueImportSpecs(src);
-    const reExport = /export\s+(?!type\b)[\s\S]*?\bfrom\s+["'](?<spec>[^"']+)["']/g;
-    let m;
-    while ((m = reExport.exec(src))) {
-      const spec = m.groups?.spec ?? "";
-      if (spec !== "") {
-        specs.push(spec);
-      }
-    }
-    return specs;
+    return staticSpecs(src);
   }
 
   /** 从一组入口出发，找到「先撞上谁」。带分支，用于给出完整引用链。
@@ -302,10 +303,12 @@ function analyze() {
     libOnlyReachable,
     clientReachable,
     mcpServerOnlyReachable,
+    unresolved,
     counts: {
       modules: files.length,
       inScope: files.filter(IN_SCOPE).length,
       nodeImports: nodeImports.size,
+      unresolved: unresolved.length,
       guardedServerOnly: [...decls.values()].filter((d) => d === "server-only").length,
       guardedServerSuffix: [...decls.values()].filter((d) => d === "server-suffix").length,
     },
@@ -344,4 +347,8 @@ if (
     report.mcpServerOnlyReachable.length > 0)
 ) {
   process.exit(1);
+}
+if (strict && report.unresolved.length > 0) {
+  console.error("[lib-node-only] 需人工确认的动态说明符存在 —— 不能读成已判过。");
+  process.exit(2);
 }
