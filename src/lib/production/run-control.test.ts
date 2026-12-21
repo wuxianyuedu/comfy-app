@@ -61,11 +61,10 @@ describe("runControlDecision", () => {
       throw new Error("pause 对 running 不应 noop");
     }
     const next = decision.next;
-    const { updatedAt: _nextAt, ...nextRest } = next;
-    const { updatedAt: _expectedAt, ...expectedRest } = preserveProgress(current, {
-      status: "paused",
-    });
-    expect(nextRest).toEqual(expectedRest);
+    // 结构等价对比把 updatedAt 置 undefined（toEqual 忽略 undefined 键，等于剔除；
+    // 不用解构剔除 —— GA 的 typecheck 开 noUnusedLocals，弃置变量直接红）。
+    const expected = preserveProgress(current, { status: "paused" });
+    expect({ ...next, updatedAt: undefined }).toEqual({ ...expected, updatedAt: undefined });
     expect(Date.parse(next.updatedAt)).not.toBeNaN();
   });
 });
