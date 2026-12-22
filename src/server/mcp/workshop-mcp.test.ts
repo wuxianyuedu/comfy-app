@@ -185,11 +185,9 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
   workshop_run_approve: SESSION,
   workshop_run_cancel: SESSION,
   workshop_run_to_next_stop: SESSION,
-  workshop_set_storyboard: {
-    ...SESSION,
-    shots: [{ id: "s1", index: 0, description: "猫走进雨里" }],
-  },
+  workshop_set_storyboard: { ...SESSION, shots: [{ id: "s1", index: 0 }] },
   workshop_generate_image: { ...SESSION, shotId: "s1" },
+  workshop_get_image: { url: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" },
   workshop_submit_video: { ...SESSION, shotId: "s1" },
   workshop_poll_video: { ...SESSION, shotId: "s1" },
   workshop_compose_final: SESSION,
@@ -203,9 +201,9 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
   codefilm_validate_contract: { contract: MIN_CONTRACT },
   codefilm_preview_shots: { contract: MIN_CONTRACT },
 };
-
 /** 纯函数工具：不经服务端出口，判据换成「结果信封里确实有内容」。 */
 const PURE_TOOLS = new Set(["codefilm_validate_contract", "codefilm_preview_shots"]);
+PURE_TOOLS.add("workshop_get_image");
 /** 需要应用内媒体执行器的工具：无 media 时必须是 isError（另有带 media 的用例覆盖成功路径）。 */
 const MEDIA_REQUIRED_TOOLS = new Set([
   "workshop_review_script",
@@ -264,6 +262,7 @@ const TOOL_TARGETS: Record<string, string> = {
    * 它们的期望调用数是 0（见下方断言），故这个桩本轮不会被调到。 */
   codefilm_validate_contract: "listSessions",
   codefilm_preview_shots: "listSessions",
+  workshop_get_image: "listSessions",
 };
 
 async function connect() {
@@ -320,7 +319,7 @@ describe("工坊 MCP 工具面", () => {
     const names = listed.tools.map((tool) => tool.name).sort();
     expect(names).toEqual(Object.keys(TOOL_CALLS).sort());
     /* 扫描面非空：表被清空时「两边都空」也长得像「都对上了」。 */
-    expect(names.length).toBe(41);
+    expect(names.length).toBe(42);
   });
 
   it.for(Object.keys(TOOL_CALLS).filter((t) => !MEDIA_REQUIRED_TOOLS.has(t)))(

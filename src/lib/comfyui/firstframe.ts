@@ -23,7 +23,10 @@ import { errorText } from "~/lib/error-message";
 import { uploadImage } from "./client";
 
 export type SynthesizeFirstFrameResult = {
+  /** 可取回的应用产物地址（/api/generated/...）；直接当图片地址写回角色/镜头。 */
   imageUrl: string;
+  /** 上传进 ComfyUI input 目录后的文件名；只有需要喂给后续工作流的调用方使用。 */
+  inputImageName: string;
   /** 入参传了 seed 时原样回传（与任务 values 中的 seed 一致，便于复现）。 */
   seed?: number;
   taskId: string;
@@ -95,7 +98,12 @@ export async function synthesizeFirstFrame(opts: {
   if (res.name === undefined || res.name === "") {
     throw new Error("首帧上传失败");
   }
-  return { imageUrl: res.name, taskId, ...(seed === undefined ? {} : { seed }) };
+  return {
+    imageUrl: localPath,
+    inputImageName: res.name,
+    taskId,
+    ...(seed === undefined ? {} : { seed }),
+  };
 }
 // 成功时以第一张生成图的本地路径 resolve；出错/超时 reject。
 //
