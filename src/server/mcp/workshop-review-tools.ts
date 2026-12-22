@@ -1,31 +1,12 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import * as workshopRepo from "~/server/workshop/repository";
-import { productionRepository } from "~/lib/core/repository-production";
-import {
-  autoselectShotImage,
-  regenerateShot,
-  reviewContent,
-  reviewScript,
-  reviewShotImage,
-  reviseScript,
-} from "~/server/agent/review";
 import type { WorkshopMediaExecutor } from "./media-executor";
 
-async function resolveOwner(sessionId: string): Promise<{ projectId: string; userId: string }> {
-  const state = await workshopRepo.getSession(sessionId);
-  if (!state) {
-    throw new Error(`工坊会话不存在：${sessionId}`);
+function requireMedia(media: WorkshopMediaExecutor | undefined): WorkshopMediaExecutor {
+  if (!media) {
+    throw new Error("评审/重出工具需要应用媒体执行器（请通过带执行器的 MCP 入口调用）");
   }
-  const projectId = state.projectId ?? null;
-  if (!projectId) {
-    throw new Error("工坊会话未绑定项目（projectId 为空），无法执行评审");
-  }
-  const prod = await productionRepository.getByProjectId(projectId);
-  if (!prod) {
-    throw new Error(`工坊会话绑定的项目不存在：${projectId}`);
-  }
-  return { projectId, userId: prod.userId };
+  return media;
 }
 
 export function registerReviewTools(
@@ -44,11 +25,7 @@ export function registerReviewTools(
         "对当前会话绑定项目的整份剧本做文本评审，判定写回 scriptReview（与界面同一份）。返回 verdict 与 history。",
       inputSchema: { sessionId: z.string().describe("会话 id") },
     },
-    async (args) => {
-      if (media) return json(await media.reviewScript({ sessionId: args.sessionId }));
-      const { userId, projectId } = await resolveOwner(args.sessionId);
-      return json(await reviewScript(userId, projectId));
-    },
+    async (args) => json(await requireMedia(media).reviewScript({ sessionId: args.sessionId })),
   );
 
   server.registerTool(
@@ -59,12 +36,7 @@ export function registerReviewTools(
         "按上一轮剧本评审的低分维度与问题定向改写剧本，旧版留档到 scriptReview.revisions（与界面同一份）。需先评审。",
       inputSchema: { sessionId: z.string().describe("会话 id") },
     },
-    async (args) => {
-      if (media) return json(await media.reviseScript({ sessionId: args.sessionId }));
-      const { userId, projectId } = await resolveOwner(args.sessionId);
-      const markdown = await reviseScript(userId, projectId);
-      return json({ markdown });
-    },
+    async (args) => json(await requireMedia(media).reviseScript({ sessionId: args.sessionId })),
   );
 
   server.registerTool(
@@ -77,13 +49,10 @@ export function registerReviewTools(
         shotId: z.string().describe("镜头 id"),
       },
     },
-    async (args) => {
-      if (media)
-        return json(await media.reviewShot({ sessionId: args.sessionId, shotId: args.shotId }));
-      const { userId, projectId } = await resolveOwner(args.sessionId);
-      const verdict = await reviewContent(userId, projectId, "shot", args.shotId);
-      return json({ verdict });
-    },
+    async (args) =>
+      json(
+        await requireMedia(media).reviewShot({ sessionId: args.sessionId, shotId: args.shotId }),
+      ),
   );
 
   server.registerTool(
@@ -97,16 +66,13 @@ export function registerReviewTools(
         shotId: z.string().describe("镜头 id"),
       },
     },
-    async (args) => {
-      if (media) {
-        return json(
-          await media.reviewShotImageReview({ sessionId: args.sessionId, shotId: args.shotId }),
-        );
-      }
-      const { userId, projectId } = await resolveOwner(args.sessionId);
-      const verdict = await reviewShotImage(userId, projectId, args.shotId);
-      return json({ verdict });
-    },
+    async (args) =>
+      json(
+        await requireMedia(media).reviewShotImageReview({
+          sessionId: args.sessionId,
+          shotId: args.shotId,
+        }),
+      ),
   );
 
   server.registerTool(
@@ -119,16 +85,13 @@ export function registerReviewTools(
         characterId: z.string().describe("角色 id"),
       },
     },
-    async (args) => {
-      if (media) {
-        return json(
-          await media.reviewCharacter({ sessionId: args.sessionId, characterId: args.characterId }),
-        );
-      }
-      const { userId, projectId } = await resolveOwner(args.sessionId);
-      const verdict = await reviewContent(userId, projectId, "character", args.characterId);
-      return json({ verdict });
-    },
+    async (args) =>
+      json(
+        await requireMedia(media).reviewCharacter({
+          sessionId: args.sessionId,
+          characterId: args.characterId,
+        }),
+      ),
   );
 
   server.registerTool(
@@ -143,19 +106,14 @@ export function registerReviewTools(
         taskIds: z.array(z.string().min(1)).min(2).max(4).describe("候选任务 id（2~4 个）"),
       },
     },
-    async (args) => {
-      if (media) {
-        return json(
-          await media.autoselectShot({
-            sessionId: args.sessionId,
-            shotId: args.shotId,
-            taskIds: args.taskIds,
-          }),
-        );
-      }
-      const { userId, projectId } = await resolveOwner(args.sessionId);
-      return json(await autoselectShotImage(userId, projectId, args.shotId, args.taskIds));
-    },
+    async (args) =>
+      json(
+        await requireMedia(media).autoselectShot({
+          sessionId: args.sessionId,
+          shotId: args.shotId,
+          taskIds: args.taskIds,
+        }),
+      ),
   );
 
   server.registerTool(
@@ -175,20 +133,14 @@ export function registerReviewTools(
           .describe("reprompt 时可选的新提示词（不给则据评审意见自动改写）"),
       },
     },
-    async (args) => {
-      if (media) {
-        return json(
-          await media.regenerateShot({
-            sessionId: args.sessionId,
-            shotId: args.shotId,
-            mode: args.mode,
-            newPrompt: args.newPrompt,
-          }),
-        );
-      }
-      const { userId, projectId } = await resolveOwner(args.sessionId);
-      await regenerateShot(userId, projectId, args.shotId, args.mode, args.newPrompt);
-      return json({ ok: true });
-    },
+    async (args) =>
+      json(
+        await requireMedia(media).regenerateShot({
+          sessionId: args.sessionId,
+          shotId: args.shotId,
+          mode: args.mode,
+          newPrompt: args.newPrompt,
+        }),
+      ),
   );
 }
