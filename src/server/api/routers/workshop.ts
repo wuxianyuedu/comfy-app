@@ -33,6 +33,15 @@ function parseSize(
   return undefined;
 }
 
+const composeArgs = {
+  sessionId: z.string().min(1),
+  render: z.boolean().optional(),
+  resolution: z.string().optional(),
+  fps: z.number().int().min(1).max(120).optional(),
+  strict: z.boolean().optional(),
+  title: z.string().optional(),
+};
+
 export const workshopRouter = createTRPCRouter({
   renderShotImage: authedProcedure
     .input(
@@ -92,18 +101,10 @@ export const workshopRouter = createTRPCRouter({
       return media.getVideoStatus(input);
     }),
 
-  composeFinal: authedProcedure
-    .input(
-      z.object({
-        sessionId: z.string().min(1),
-        render: z.boolean().optional(),
-        title: z.string().optional(),
-      }),
-    )
-    .mutation(async ({ input }) => {
-      const media = createAppMediaExecutor();
-      return media.compose(input);
-    }),
+  composeFinal: authedProcedure.input(z.object(composeArgs)).mutation(async ({ input }) => {
+    const media = createAppMediaExecutor();
+    return media.compose(input);
+  }),
 
   /* 提交即回（ISSUE 7032）：stdio 的 HTTP 执行器经这两个过程把提交交给应用内
    * 同一入口 —— 与 renderShotImage / composeFinal（阻塞版，UI 用）并存不互代。 */
@@ -140,18 +141,10 @@ export const workshopRouter = createTRPCRouter({
       });
     }),
 
-  submitCompose: authedProcedure
-    .input(
-      z.object({
-        sessionId: z.string().min(1),
-        render: z.boolean().optional(),
-        title: z.string().optional(),
-      }),
-    )
-    .mutation(async ({ input }) => {
-      const media = createAppMediaExecutor();
-      return media.submitCompose(input);
-    }),
+  submitCompose: authedProcedure.input(z.object(composeArgs)).mutation(async ({ input }) => {
+    const media = createAppMediaExecutor();
+    return media.submitCompose(input);
+  }),
 
   /* 统一任务状态查询：成片合成任务的账本在应用进程里（compose:<sessionId>），
    * stdio 那侧查不到 task 表 ⇒ 状态查询也收口到应用执行器（task.get 只认

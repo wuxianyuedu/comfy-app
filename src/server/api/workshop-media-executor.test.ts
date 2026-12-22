@@ -89,6 +89,26 @@ const film = vi.hoisted(() => ({
   createFilmFromProject: vi.fn(),
   startFilm: vi.fn(),
 }));
+const workshopCompose = vi.hoisted(() => ({
+  runWorkshopCompose: vi.fn<
+    (args: {
+      input: { fps?: number; resolution?: string; strict?: boolean; title?: string };
+      plan: unknown;
+      planPath: string;
+      projectId: string;
+      sessionId: string;
+      userId: string;
+    }) => Promise<{
+      error?: string;
+      filmId?: string;
+      missingShots: Array<{ order: number; reason: string; shotId: string }>;
+      outputPath?: string;
+      planPath: string;
+      renderNote?: string;
+      status: "failed" | "succeeded";
+    }>
+  >(),
+}));
 const enqueue = vi.hoisted(() => ({
   cancelTask: vi.fn<(taskId: string) => Promise<unknown>>(),
 }));
@@ -100,6 +120,7 @@ vi.mock("~/lib/workshop/workflow-run.server", () => workflowRun);
 vi.mock("~/server/workshop/orchestrator", () => orchestrator);
 vi.mock("~/server/workshop/orchestrator-activity", () => activity);
 vi.mock("~/server/film/orchestrator", () => film);
+vi.mock("~/server/film/workshop-compose", () => workshopCompose);
 vi.mock("~/lib/comfyui/enqueue", () => enqueue);
 vi.mock("~/lib/comfyui/firstframe", () => ({ synthesizeFirstFrame: vi.fn() }));
 
@@ -119,6 +140,16 @@ describe("app media executor：提交即回两段（ISSUE 7032）", () => {
     vi.clearAllMocks();
     workflowRepo.getSession.mockResolvedValue(sessionState());
     productionRepo.getByProjectId.mockResolvedValue({ userId: "u1" });
+    orchestrator.composeFinal.mockResolvedValue({
+      plan: {
+        exportedAt: "",
+        project: "猫",
+        segments: [],
+        totalDurationSec: 0,
+        totalShots: 0,
+      },
+      planPath: "/tmp/plan.json",
+    });
     workflowRun.createWorkflowRunTask.mockResolvedValue({
       taskId: "task-1",
       taskType: "image",
@@ -191,25 +222,84 @@ describe("app media executor：提交即回两段（ISSUE 7032）", () => {
 
   it("submitCompose：提交即回 compose 句柄并落活性；完成由后台段写账本", async () => {
     const media = createAppMediaExecutor();
-    orchestrator.composeFinal.mockResolvedValue({
-      plan: {},
-      planPath: "/tmp/plan.json",
+    workshopCompose.runWorkshopCompose.mockResolvedValue({
+      filmId: "film_1",
+      missingShots: [],
       outputPath: "/tmp/final.mp4",
+      planPath: "/tmp/plan.json",
+      status: "succeeded",
     });
-    const res = await media.submitCompose({ sessionId: "sess_1", render: true });
+    const res = await media.submitCompose({
+      fps: 30,
+      render: true,
+      resolution: "2k",
+      sessionId: "sess_1",
+    });
     expect(res.status).toBe("submitted");
     expect(res.taskId).toBe("compose:sess_1");
     expect(activity.publishLiveActivity).toHaveBeenCalledWith(
       "sess_1",
       expect.objectContaining({ kind: "compose_final" }),
     );
+    const passed = workshopCompose.runWorkshopCompose.mock.calls[0]?.[0];
+    expect(passed?.planPath).toBe("/tmp/plan.json");
+    expect(passed?.projectId).toBe("proj_1");
+    expect(passed?.userId).toBe("u1");
+    expect(passed?.input.fps).toBe(30);
+    expect(passed?.input.resolution).toBe("2k");
     await vi.waitFor(
       async () => {
         const st = await media.getTaskStatus("compose:sess_1");
         expect(st.status).toBe("succeeded");
         expect(st.videoUrl).toBe("/tmp/final.mp4");
+        expect(st.filmId).toBe("film_1");
       },
       { timeout: 3000 },
+    );
+  });
+
+  it("submitCompose：应用成片管线报缺镜时账本保留镜号与原因", async () => {
+    const media = createAppMediaExecutor();
+    workshopCompose.runWorkshopCompose.mockResolvedValue({
+      error: "缺镜，无法合成成片：第 2 镜（s2）：没有视频片段",
+      missingShots: [{ order: 2, reason: "没有视频片段", shotId: "s2" }],
+      planPath: "/tmp/plan.json",
+      status: "failed",
+    });
+    const res = await media.submitCompose({ render: true, sessionId: "sess_1" });
+    expect(res.status).toBe("submitted");
+    await vi.waitFor(
+      async () => {
+        const st = await media.getTaskStatus("compose:sess_1");
+        expect(st.status).toBe("failed");
+        expect(st.error).toContain("第 2 镜");
+        expect(st.missingShots).toEqual([{ order: 2, reason: "没有视频片段", shotId: "s2" }]);
+      },
+      { timeout: 3000 },
+    );
+  });
+
+  it("compose（阻塞版）返回应用成片结果的 filmId 与 outputPath", async () => {
+    const media = createAppMediaExecutor();
+    workshopCompose.runWorkshopCompose.mockResolvedValue({
+      filmId: "film_2",
+      missingShots: [],
+      outputPath: "/api/generated/films/film_2.mp4",
+      planPath: "/tmp/plan.json",
+      status: "succeeded",
+    });
+    const result = await media.compose({
+      fps: 24,
+      render: true,
+      resolution: "1080p",
+      sessionId: "sess_1",
+    });
+    expect(result).toEqual(
+      expect.objectContaining({
+        filmId: "film_2",
+        outputPath: "/api/generated/films/film_2.mp4",
+        status: "succeeded",
+      }),
     );
   });
 

@@ -134,7 +134,7 @@ export const SERVER_INSTRUCTIONS = `工坊（Workshop）创作流水线工具集
 5) workshop_generate_image 为镜头 / 角色生图（channel: "api"；提交即回 taskId，不等出图）
 6) workshop_submit_video 提交视频任务（channel: "api"，提交即回 taskId）
 7) workshop_poll_task 有界等待（waitSeconds≤60）任一已提交任务；未完成回 pending（超时不是失败），反复调用直到成功；视频也可 workshop_poll_video 按镜头查
-8) workshop_compose_final 把分镜按序合成为成片（render=true 时后台合成，提交即回 taskId）
+8) workshop_compose_final 把分镜按序交给应用内成片管线：render=true 时后台合成 mp4（可指定 resolution/fps，保留并混入音轨、字幕与 BGM，经 ffprobe 质量闸与交付自检；缺镜默认报错不产出）；提交即回 taskId，结果用 workshop_poll_task 查询
 所有写操作都需要 sessionId 参数（来自 create_session 的返回）。
 每个会话绑定一个界面项目（projectId）：人与 AI 读写同一份 production——
 外部 AI 写入的内容在界面刷新即见，界面里的改动 AI 下一次 get_session 就能读到。
@@ -331,33 +331,66 @@ export function registerMediaTools(
       return json(await orchestrator.pollVideo(args.sessionId, args.shotId));
     },
   );
+  registerWorkshopComposeTool(server, media);
+}
+
+const composeFinalInputSchema = {
+  sessionId: z.string(),
+  render: z
+    .boolean()
+    .optional()
+    .describe("是否经应用内成片管线合成 mp4，默认 false（只写出合成清单）"),
+  resolution: z
+    .string()
+    .optional()
+    .describe("成片分辨率：1k/2k/4k，或别名 720p/1080p/1440p/2160p/4K；默认 16:9 1k"),
+  fps: z
+    .number()
+    .int()
+    .min(1)
+    .max(120)
+    .optional()
+    .describe("成片帧率（1–120 的整数），默认沿用应用成片默认值"),
+  strict: z
+    .boolean()
+    .optional()
+    .describe(
+      "缺镜是否严格拒绝合成，默认 true（缺镜不产出并报出镜号）；false 时用其余镜头合成并回包列出缺镜",
+    ),
+  title: z.string().optional().describe("成片标题，默认用会话标题"),
+};
+
+function registerWorkshopComposeTool(
+  server: McpServer,
+  media: WorkshopMediaExecutor | undefined,
+): void {
+  const json = (value: unknown) => ({
+    content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }],
+  });
   server.registerTool(
     "workshop_compose_final",
     {
       title: "成片合成",
       description:
-        "把分镜按序合成为成片：写出合成清单（JSON）。render=true 且 ffmpeg 可用时后台合成 mp4（提交即回 taskId，结果用 workshop_poll_task 等待或查询）。",
-      inputSchema: {
-        sessionId: z.string(),
-        render: z
-          .boolean()
-          .optional()
-          .describe("是否调用 ffmpeg 合成 mp4（需本地片段为文件路径），默认 false"),
-        title: z.string().optional().describe("成片标题，默认用会话标题"),
-      },
+        "把分镜按序交给应用内成片管线（composeFilm）：写出合成清单（JSON）；render=true 时后台合成 mp4，可指定 resolution/fps，片段统一转码，保留并混入音轨，并带字幕/BGM、ffprobe 质量闸与交付自检。" +
+        "缺镜默认严格报错且不产出（回包里列出缺镜镜号与原因）；提交即回 taskId，结果用 workshop_poll_task 等待或查询。",
+      inputSchema: composeFinalInputSchema,
     },
     async (args) => {
       if (media) {
         const submitted = await media.submitCompose({
           sessionId: args.sessionId,
           render: args.render,
+          resolution: args.resolution,
+          fps: args.fps,
+          strict: args.strict,
           title: args.title,
         });
         return json({
           ...submitted,
           ...(submitted.taskId
             ? {
-                note: "合成已提交（render=true 时 ffmpeg 在后台跑）：用 workshop_poll_task(taskId, waitSeconds≤60) 等结果，超时不是失败",
+                note: "合成已提交（render=true 时应用内成片管线在后台跑）：用 workshop_poll_task(taskId, waitSeconds≤60) 等结果，超时不是失败",
               }
             : {}),
         });

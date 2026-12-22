@@ -49,14 +49,28 @@ export type RenderShotVideoResult = {
   videoUrl?: string;
 };
 
+export type ComposeMissingShot = {
+  order: number;
+  reason: string;
+  shotId: string;
+};
+
 export type ComposeInput = {
+  /** 成片帧率（1–120 的整数）；缺省沿用应用成片默认值。 */
+  fps?: number;
   render?: boolean;
+  /** 成片分辨率：1k/2k/4k，或别名 720p/1080p/1440p/2160p/4K；缺省 16:9 1k。 */
+  resolution?: string;
   sessionId: string;
+  /** 缺镜时是否严格拒绝合成；默认 true（缺镜不产出 mp4 并列出镜号）。 */
+  strict?: boolean;
   title?: string;
 };
 
 export type ComposeResult = {
+  error?: string;
   filmId?: string;
+  missingShots?: Array<ComposeMissingShot>;
   outputPath?: string;
   planPath?: string;
   renderNote?: string;
@@ -65,7 +79,9 @@ export type ComposeResult = {
 
 export type MediaTaskStatus = {
   error?: string;
+  filmId?: string;
   imageUrl?: string;
+  missingShots?: Array<ComposeMissingShot>;
   /** 0–100 的粗粒度进度；拿不到时缺省（执行器不强造数字）。 */
   progress?: number;
   status: "failed" | "pending" | "running" | "succeeded";
@@ -93,7 +109,7 @@ export type WorkshopMediaExecutor = {
   }): Promise<MediaTaskStatus & { pending?: boolean; url?: string }>;
   renderShotImage(input: RenderShotImageInput): Promise<RenderShotImageResult>;
   renderShotVideo(input: RenderShotVideoInput): Promise<RenderShotVideoResult>;
-  /** 提交即回（ISSUE 7032）：成片合成（render=true 含 ffmpeg）挂到后台跑，
+  /** 提交即回（ISSUE 7032）：成片合成（render=true 含应用成片管线）挂到后台跑，
    *  立刻返回 taskId；结果经 `getTaskStatus` 查询。 */
   submitCompose(input: ComposeInput): Promise<SubmitTaskResult>;
   /** 提交即回（ISSUE 7032）：把生图任务挂进应用任务系统后立刻返回 taskId，
