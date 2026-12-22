@@ -20,7 +20,7 @@ describe("/api/auth/[...all] route 同源闸", () => {
       new Request("http://127.0.0.1:3000/api/auth/sign-in", {
         method: "POST",
         headers: { origin: "https://evil.example", host: "127.0.0.1:3000" },
-      }) as never,
+      }),
     );
     expect(res.status).toBe(403);
     expect(postHandler).not.toHaveBeenCalled();
@@ -33,7 +33,7 @@ describe("/api/auth/[...all] route 同源闸", () => {
       new Request("http://127.0.0.1:3000/api/auth/sign-in", {
         method: "POST",
         headers: { origin: "http://127.0.0.1:3000", host: "127.0.0.1:3000" },
-      }) as never,
+      }),
     );
     expect(res.status).toBe(200);
     expect(postHandler).toHaveBeenCalledOnce();
@@ -42,7 +42,7 @@ describe("/api/auth/[...all] route 同源闸", () => {
   it("GET 直接透传（不加写方法同源闸）", async () => {
     getHandler.mockResolvedValue(new Response("ok"));
     const { GET } = await import("./route");
-    const res = await GET(new Request("http://127.0.0.1:3000/api/auth/session") as never);
+    const res = await GET(new Request("http://127.0.0.1:3000/api/auth/session"));
     expect(res.status).toBe(200);
     expect(getHandler).toHaveBeenCalledOnce();
   });
