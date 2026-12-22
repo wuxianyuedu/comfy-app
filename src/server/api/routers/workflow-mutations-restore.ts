@@ -83,18 +83,7 @@ export const resyncWorkflowMutation = authedProcedure
         return workflowTemplateRepository.update(
           latest.id,
           {
-            rawJson: parseJsonColumn("workflowTemplate.rawJson", update.rawJson, latest.id),
-            paramMap: parseJsonColumn("workflowTemplate.paramMap", remap.paramMap, latest.id),
-            workflowIO: parseNullableJsonColumn(
-              "workflowTemplate.workflowIO",
-              remap.workflowIO,
-              latest.id,
-            ),
-            positions: parseNullableJsonColumn(
-              "workflowTemplate.positions",
-              update.positions ?? latest.positions,
-              latest.id,
-            ),
+            ...resyncJsonPatch(latest.id, latest, update, remap),
             sourceMtime: update.sourceMtime,
             sourceChecksum: update.sourceChecksum,
             taskType: update.taskType,
@@ -189,3 +178,24 @@ export const updateFromJsonWorkflowMutation = authedProcedure
       };
     });
   });
+
+function resyncJsonPatch(
+  id: string,
+  latest: { positions: Record<string, unknown> | null },
+  update: {
+    positions: Record<string, [number, number]> | null;
+    rawJson: Record<string, unknown>;
+  },
+  remap: { paramMap: unknown; workflowIO: unknown },
+) {
+  return {
+    rawJson: parseJsonColumn("workflowTemplate.rawJson", update.rawJson, id),
+    paramMap: parseJsonColumn("workflowTemplate.paramMap", remap.paramMap, id),
+    workflowIO: parseNullableJsonColumn("workflowTemplate.workflowIO", remap.workflowIO, id),
+    positions: parseNullableJsonColumn(
+      "workflowTemplate.positions",
+      update.positions ?? latest.positions,
+      id,
+    ),
+  };
+}
