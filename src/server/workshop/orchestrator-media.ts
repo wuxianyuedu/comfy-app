@@ -16,12 +16,7 @@ import {
   submitVideoViaApi,
 } from "./api-channel";
 import { generateImageViaComfyUI, submitVideoViaComfyUI } from "./comfyui";
-import {
-  buildCompositionPlan,
-  renderComposition,
-  writeCompositionPlan,
-  type CompositionPlan,
-} from "./final-compose";
+import { buildCompositionPlan, writeCompositionPlan, type CompositionPlan } from "./final-compose";
 import * as repo from "./repository";
 import { extractRemoteTaskId, load, sessionMutationMutex } from "./orchestrator-core";
 import { withLiveActivity } from "./orchestrator-activity";
@@ -310,7 +305,8 @@ export type ComposeFinalResult = {
   renderNote?: string;
 };
 
-/** 把分镜按序合成为成片：写出合成清单（JSON），可选 ffmpeg 渲染成 mp4。 */
+/** 把分镜按序写出合成清单（JSON）。MP4 出片走应用内成片管线
+ *  （`runWorkshopCompose` → `composeFilm`），本函数不再直接拼 ffmpeg。 */
 export async function composeFinal(
   id: string,
   input: ComposeFinalInput = {},
@@ -327,16 +323,11 @@ async function composeFinalImpl(
   const { state, baseline } = await load(id);
   const plan = buildCompositionPlan(input.title ?? state.meta.title, state.shots);
   const planPath = await writeCompositionPlan(id, plan);
-  let outputPath: string | undefined;
-  let renderNote: string | undefined;
-  if (input.render === true) {
-    const r = await renderComposition(plan, `${id}-final`);
-    if (r.ok && r.outputPath !== undefined && r.outputPath !== "") {
-      outputPath = r.outputPath;
-    }
-    renderNote = r.note;
-  }
+  const renderNote =
+    input.render === true
+      ? "此入口只写出合成清单；成片渲染由应用内成片管线（workshop_compose_final）执行"
+      : undefined;
   state.stage = advancePipelineStage(state.stage, "final_edit");
   await repo.updateState(id, state, baseline);
-  return { plan, planPath, outputPath, renderNote };
+  return { plan, planPath, renderNote };
 }

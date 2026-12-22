@@ -155,7 +155,6 @@ vi.mock("./final-compose", () => ({
     })),
   })),
   writeCompositionPlan: vi.fn(() => "/data/workshop-compositions/x.json"),
-  renderComposition: vi.fn(() => ({ ok: false, note: "no ffmpeg" })),
 }));
 
 import * as orchestrator from "./orchestrator";
@@ -313,7 +312,7 @@ describe("workshop orchestrator 全流程", () => {
     expect(after?.shots[0]?.lipSyncNotice).toContain("已手动关闭口型同步");
   });
 
-  it("composeFinal 产出合成清单路径", async () => {
+  it("composeFinal 产出合成清单路径（渲染交给应用内成片管线）", async () => {
     // idea 与前几条错开：createSession 的重试去重（#3852）会按参数指纹合并。
     const { sessionId: id } = await orchestrator.createSession({ idea: "compose-z" });
     await orchestrator.setIdea(id, "x");
@@ -322,7 +321,8 @@ describe("workshop orchestrator 全流程", () => {
     await orchestrator.buildStoryboard(id);
     const r = await orchestrator.composeFinal(id, { render: true });
     expect(r.planPath).toBe("/data/workshop-compositions/x.json");
-    expect(r.renderNote).toBe("no ffmpeg");
+    expect(r.outputPath).toBeUndefined();
+    expect(r.renderNote).toContain("应用内成片管线");
   });
 });
 

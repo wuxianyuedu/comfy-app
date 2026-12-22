@@ -118,11 +118,11 @@ describe("工坊 MCP 媒体面：提交即回 + poll_task（ISSUE 7032）", () =
 
     const comp = await local.callTool({
       name: "workshop_compose_final",
-      arguments: { ...SESSION },
+      arguments: { ...SESSION, resolution: "4k", fps: 30 },
     });
     expect(comp.isError, textOf(comp)).toBeFalsy();
     expect(media.submitCompose).toHaveBeenCalledWith(
-      expect.objectContaining({ sessionId: "sess_1" }),
+      expect.objectContaining({ fps: 30, resolution: "4k", sessionId: "sess_1" }),
     );
     expect(orchestrator.composeFinal).not.toHaveBeenCalled();
     expect(textOf(comp)).toContain("compose:sess_1");

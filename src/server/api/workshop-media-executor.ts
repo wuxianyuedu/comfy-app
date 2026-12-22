@@ -28,7 +28,6 @@ import { errorText } from "~/lib/error-message";
 import { createFilmFromProject, startFilm } from "~/server/film/orchestrator";
 import { withLiveActivity, publishLiveActivity } from "~/server/workshop/orchestrator-activity";
 import * as workshopRepo from "~/server/workshop/repository";
-import * as orchestrator from "~/server/workshop/orchestrator";
 
 import type { Character, Shot } from "~/lib/workshop/types";
 import type {
@@ -42,6 +41,11 @@ import type {
   SubmitTaskResult,
   WorkshopMediaExecutor,
 } from "~/server/mcp/media-executor";
+import {
+  composeRecordOf,
+  executeWorkshopCompose,
+  type ComposeTaskRecord,
+} from "~/server/api/workshop-compose-runner";
 
 function pickPrompt(shot: { description: string; negativePrompt?: string; prompt?: string }): {
   negative?: string;
@@ -152,16 +156,7 @@ async function writeBackImage(
 /** 成片合成任务的进程内账本（`compose:<sessionId>` ⇒ 状态）：合成不是工作流库
  *  任务行（无 task 表行），taskRepository 查不到 ⇒ 单独记。键含会话号，同会话
  *  重复提交以最后一次为准（合成幂等覆盖成片产物）。 */
-const composeTasks = new Map<
-  string,
-  {
-    error?: string;
-    outputPath?: string;
-    planPath?: string;
-    renderNote?: string;
-    status: "failed" | "pending" | "running" | "succeeded";
-  }
->();
+const composeTasks = new Map<string, ComposeTaskRecord>();
 
 /** 生图任务提交后的后台等待 + 会话态回写（**不 await**）：任务行自己的超时
  *  （`resolveTaskTimeoutMs`，派发侧执行）保证行终会到终态；这里按固定上限轮询
@@ -206,6 +201,55 @@ function waitImageTaskAndWriteBack(
   ).catch((error: unknown) => {
     logger.warn(`[mcp-media] 生图任务 ${taskId} 后续处理失败：${errorText(error, "等待出图")}`);
   });
+}
+
+async function submitComposeTask(input: ComposeInput): Promise<SubmitTaskResult> {
+  const taskId = `compose:${input.sessionId}`;
+  let owner: { projectId: string; userId: string } | undefined;
+  if (input.render === true) {
+    try {
+      owner = await resolveOwner(input.sessionId);
+    } catch (error) {
+      return { error: errorText(error, "提交成片合成"), status: "failed" };
+    }
+  }
+  composeTasks.set(taskId, { status: "running" });
+  /* 先落「已提交」活性再返回（ISSUE 7032）：submit 的回包语义是「任务在场」，
+   * 界面 / run status 必须先于回包看到这条活性；后台段结束时清掉。 */
+  await publishLiveActivity(input.sessionId, {
+    kind: "compose_final",
+    label: "MCP 成片合成中",
+  });
+  void (async () => {
+    try {
+      const result = await executeWorkshopCompose(input.sessionId, owner, input);
+      composeTasks.set(taskId, composeRecordOf(result));
+    } catch (error) {
+      logger.warn(`[mcp-media] 成片合成任务 ${taskId} 失败：${errorText(error, "成片合成")}`);
+      composeTasks.set(taskId, { error: errorText(error, "成片合成"), status: "failed" });
+    } finally {
+      await publishLiveActivity(input.sessionId, null).catch(() => undefined);
+    }
+  })();
+  return { status: "submitted", taskId };
+}
+
+async function composeBlocking(input: ComposeInput): Promise<ComposeResult> {
+  try {
+    const owner = input.render === true ? await resolveOwner(input.sessionId) : undefined;
+    const result = await executeWorkshopCompose(input.sessionId, owner, input);
+    return {
+      ...(result.error === undefined ? {} : { error: result.error }),
+      ...(result.filmId === undefined ? {} : { filmId: result.filmId }),
+      ...(result.missingShots.length === 0 ? {} : { missingShots: result.missingShots }),
+      ...(result.outputPath === undefined ? {} : { outputPath: result.outputPath }),
+      planPath: result.planPath,
+      ...(result.renderNote === undefined ? {} : { renderNote: result.renderNote }),
+      status: result.status,
+    };
+  } catch (error) {
+    return { error: errorText(error, "成片合成"), status: "failed" };
+  }
 }
 
 export function createAppMediaExecutor(): WorkshopMediaExecutor {
@@ -301,47 +345,11 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor {
     },
 
     async submitCompose(input: ComposeInput): Promise<SubmitTaskResult> {
-      const taskId = `compose:${input.sessionId}`;
-      composeTasks.set(taskId, { status: "running" });
-      /* 先落「已提交」活性再返回（ISSUE 7032）：submit 的回包语义是「任务在场」，
-       * 界面 / run status 必须先于回包看到这条活性；后台段结束时清掉。 */
-      await publishLiveActivity(input.sessionId, {
-        kind: "compose_final",
-        label: "MCP 成片合成中",
-      });
-      void (async () => {
-        try {
-          const r = await orchestrator.composeFinal(input.sessionId, {
-            render: input.render,
-            title: input.title,
-          });
-          composeTasks.set(taskId, {
-            ...(r.outputPath === undefined ? {} : { outputPath: r.outputPath }),
-            planPath: r.planPath,
-            ...(r.renderNote === undefined ? {} : { renderNote: r.renderNote }),
-            status: "succeeded",
-          });
-        } catch (error) {
-          logger.warn(`[mcp-media] 成片合成任务 ${taskId} 失败：${errorText(error, "成片合成")}`);
-          composeTasks.set(taskId, { error: errorText(error, "成片合成"), status: "failed" });
-        } finally {
-          await publishLiveActivity(input.sessionId, null).catch(() => undefined);
-        }
-      })();
-      return { status: "submitted", taskId };
+      return submitComposeTask(input);
     },
 
     async compose(input: ComposeInput): Promise<ComposeResult> {
-      const r = await orchestrator.composeFinal(input.sessionId, {
-        render: input.render,
-        title: input.title,
-      });
-      return {
-        status: "succeeded",
-        outputPath: r.outputPath,
-        planPath: r.planPath,
-        renderNote: r.renderNote,
-      };
+      return composeBlocking(input);
     },
 
     async getVideoStatus(input: {
@@ -389,6 +397,8 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor {
         return {
           taskId,
           ...(compose.error === undefined ? {} : { error: compose.error }),
+          ...(compose.filmId === undefined ? {} : { filmId: compose.filmId }),
+          ...(compose.missingShots === undefined ? {} : { missingShots: compose.missingShots }),
           ...(compose.outputPath === undefined ? {} : { videoUrl: compose.outputPath }),
           status: compose.status,
         };
