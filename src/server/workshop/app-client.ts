@@ -8,13 +8,19 @@ import { safeFetch } from "~/lib/network/outbound-url-core";
 import { isRecord } from "~/lib/is-record";
 
 import type {
+  AutoselectShotInput,
   ComposeInput,
   ComposeResult,
   MediaTaskStatus,
+  RegenerateShotInput,
   RenderShotImageInput,
   RenderShotImageResult,
   RenderShotVideoInput,
   RenderShotVideoResult,
+  ReviewCharacterInput,
+  ReviewScriptInput,
+  ReviewShotInput,
+  ReviseScriptInput,
   StartRunInput,
   StartRunResult,
   SubmitTaskResult,
@@ -96,6 +102,27 @@ export function createHttpMediaExecutor(baseUrl: string): WorkshopMediaExecutor 
     async cancelTask(taskId: string): Promise<{ cancelled: boolean }> {
       await post(baseUrl, "/api/trpc/task.cancel", { id: taskId });
       return { cancelled: true };
+    },
+    async reviewScript(input: ReviewScriptInput): Promise<unknown> {
+      return post(baseUrl, "/api/trpc/workshop.reviewScript", input);
+    },
+    async reviseScript(input: ReviseScriptInput): Promise<unknown> {
+      return post(baseUrl, "/api/trpc/workshop.reviseScript", input);
+    },
+    async reviewShot(input: ReviewShotInput): Promise<unknown> {
+      return post(baseUrl, "/api/trpc/workshop.reviewShot", input);
+    },
+    async reviewShotImageReview(input: ReviewShotInput): Promise<unknown> {
+      return post(baseUrl, "/api/trpc/workshop.reviewShotImage", input);
+    },
+    async reviewCharacter(input: ReviewCharacterInput): Promise<unknown> {
+      return post(baseUrl, "/api/trpc/workshop.reviewCharacter", input);
+    },
+    async autoselectShot(input: AutoselectShotInput): Promise<unknown> {
+      return post(baseUrl, "/api/trpc/workshop.autoselectShot", input);
+    },
+    async regenerateShot(input: RegenerateShotInput): Promise<unknown> {
+      return post(baseUrl, "/api/trpc/workshop.regenerateShot", input);
     },
   };
 }

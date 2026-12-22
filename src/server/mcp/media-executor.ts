@@ -118,7 +118,40 @@ export type StartRunResult = {
   wrote: boolean;
 };
 
+export type ReviewShotInput = {
+  sessionId: string;
+  shotId: string;
+};
+
+export type ReviewCharacterInput = {
+  characterId: string;
+  sessionId: string;
+};
+
+export type ReviewScriptInput = {
+  sessionId: string;
+};
+
+export type ReviseScriptInput = {
+  sessionId: string;
+};
+
+export type AutoselectShotInput = {
+  sessionId: string;
+  shotId: string;
+  taskIds: Array<string>;
+};
+
+export type RegenerateShotInput = {
+  mode: "gacha" | "reprompt";
+  newPrompt?: string;
+  sessionId: string;
+  shotId: string;
+};
+
 export type WorkshopMediaExecutor = {
+  /** 对同一镜头多候选任务优选赢家。 */
+  autoselectShot(input: AutoselectShotInput): Promise<unknown>;
   cancelTask(taskId: string): Promise<{ cancelled: boolean }>;
   compose(input: ComposeInput): Promise<ComposeResult>;
   getTaskStatus(taskId: string): Promise<MediaTaskStatus>;
@@ -126,8 +159,20 @@ export type WorkshopMediaExecutor = {
     sessionId: string;
     shotId: string;
   }): Promise<MediaTaskStatus & { pending?: boolean; url?: string }>;
+  /** 评审不合格后重出单镜（gacha / reprompt）。 */
+  regenerateShot(input: RegenerateShotInput): Promise<unknown>;
   renderShotImage(input: RenderShotImageInput): Promise<RenderShotImageResult>;
   renderShotVideo(input: RenderShotVideoInput): Promise<RenderShotVideoResult>;
+  /** 文本评审一张角色卡（写回 character.review）。 */
+  reviewCharacter(input: ReviewCharacterInput): Promise<unknown>;
+  /** 评审整份剧本（写回 scriptReview）。 */
+  reviewScript(input: ReviewScriptInput): Promise<unknown>;
+  /** 文本评审一个分镜镜头（写回 shot.review）。 */
+  reviewShot(input: ReviewShotInput): Promise<unknown>;
+  /** 视觉评审一个分镜镜头的生图（写回 shot.imageReview）。 */
+  reviewShotImageReview(input: ReviewShotInput): Promise<unknown>;
+  /** 按上一轮剧本评审意见定向改写剧本。 */
+  reviseScript(input: ReviseScriptInput): Promise<unknown>;
   /** 启动 / 重启绑定项目的自主执行 run（应用内执行器会拉起推进引擎）。 */
   startRun(input: StartRunInput): Promise<StartRunResult>;
   /** 提交即回（ISSUE 7032）：成片合成（render=true 含应用成片管线）挂到后台跑，

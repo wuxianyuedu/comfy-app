@@ -22,6 +22,7 @@ import { registerTaskTools } from "./workshop-task-tools";
 import { registerComfyWorkflowTool } from "./workshop-comfy-workflow-tool";
 import { registerWorkshopRunToNextStopTool } from "./workshop-run-next-stop-tool";
 import { registerGetSessionTool } from "./workshop-session-tool";
+import { registerReviewTools } from "./workshop-review-tools";
 import type { WorkshopMediaExecutor } from "./media-executor";
 
 export type WorkshopMcpServerOptions = {
@@ -247,10 +248,10 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
       return json(await orchestrator.setStoryboard(args.sessionId, args.shots));
     },
   );
-
   registerMediaTools(server, media);
   registerWorkshopComposeTool(server, media);
   registerComfyWorkflowTool(server, json);
+  registerReviewTools(server, media);
   registerCodeFilmTools(server);
   return server;
 }

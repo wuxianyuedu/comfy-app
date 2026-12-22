@@ -157,6 +157,73 @@ export const workshopRouter = createTRPCRouter({
       return media.getTaskStatus(input.taskId);
     }),
 
+  reviewScript: authedProcedure
+    .input(z.object({ sessionId: z.string().min(1) }))
+    .mutation(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      return media.reviewScript(input);
+    }),
+
+  reviseScript: authedProcedure
+    .input(z.object({ sessionId: z.string().min(1) }))
+    .mutation(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      return media.reviseScript(input);
+    }),
+
+  reviewShot: authedProcedure
+    .input(z.object({ sessionId: z.string().min(1), shotId: z.string().min(1) }))
+    .mutation(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      return media.reviewShot(input);
+    }),
+
+  reviewShotImage: authedProcedure
+    .input(z.object({ sessionId: z.string().min(1), shotId: z.string().min(1) }))
+    .mutation(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      return media.reviewShotImageReview(input);
+    }),
+
+  reviewCharacter: authedProcedure
+    .input(
+      z.object({
+        sessionId: z.string().min(1),
+        characterId: z.string().min(1),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      return media.reviewCharacter(input);
+    }),
+
+  autoselectShot: authedProcedure
+    .input(
+      z.object({
+        sessionId: z.string().min(1),
+        shotId: z.string().min(1),
+        taskIds: z.array(z.string().min(1)).min(2).max(4),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      return media.autoselectShot(input);
+    }),
+
+  regenerateShot: authedProcedure
+    .input(
+      z.object({
+        sessionId: z.string().min(1),
+        shotId: z.string().min(1),
+        mode: z.enum(["gacha", "reprompt"]),
+        newPrompt: z.string().max(2000).optional(),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      return media.regenerateShot(input);
+    }),
+
   startRun: authedProcedure
     .input(
       z.object({

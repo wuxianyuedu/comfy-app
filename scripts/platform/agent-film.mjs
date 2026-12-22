@@ -19,6 +19,7 @@ import { pathToFileURL } from "node:url";
 
 import {
   buildControlCall,
+  buildReviewCall,
   buildStartCall,
   buildStatusCall,
   controlVerbOf,
@@ -30,6 +31,7 @@ import {
   parseArgs,
   parseSuperjsonEnvelope,
   resolveOutcome,
+  reviewActionOf,
   validateArgs,
 } from "./agent-film-lib.mjs";
 import {
@@ -111,6 +113,11 @@ const HELP = `用法:
   pnpm agent:status --project <proj_..> [--url <appBase>] [--json]   # 只查询当前 run 状态
   pnpm agent:film --list-projects [--url <appBase>]                  # 列出界面项目列表里的全部项目
   pnpm agent:film --new "一句话创意" [--url <appBase>]               # 自建项目后立即发起成片
+  评审/重出（需 --session <sessionId>，走应用内同一执行器）:
+  --review-script | --revise-script
+  --review-shot <shotId> | --review-shot-image <shotId> | --review-character <characterId>
+  --autoselect-shot <shotId> --task-ids <id1,id2,...>
+  --regenerate-shot <shotId> --mode gacha|reprompt [--new-prompt "..."]
   选项:
   --image-workflow <id> 逐镜生图  --video-workflow <id> 出片视频工作流
   --approval auto|stage|shot (默认 auto)  --auto-review 生图后自动评审、不合格抽卡重出
@@ -194,6 +201,25 @@ export async function main(argv = process.argv.slice(2)) {
       );
     } catch (error) {
       return fail(error);
+    }
+  }
+
+  const reviewAction = reviewActionOf(opts);
+  if (reviewAction !== null && reviewAction !== "__many__") {
+    const call = buildReviewCall(opts);
+    if (opts.dryRun) {
+      process.stdout.write(`${JSON.stringify(call, null, 2)}\n`);
+      return 0;
+    }
+    try {
+      const payload = await request(call);
+      const result = parseSuperjsonEnvelope(payload);
+      process.stdout.write(
+        `${JSON.stringify(opts.json ? result : (result ?? payload), null, 2)}\n`,
+      );
+      return 0;
+    } catch (error) {
+      return fail(error, "agent-review");
     }
   }
 

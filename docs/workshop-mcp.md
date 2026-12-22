@@ -200,11 +200,13 @@ CLI 自己也能站在项目这一侧：`pnpm agent:film --list-projects` 列出
   绑定界面侧已有项目**——不绑就新建一个（界面的项目列表里能看到它）。注意
   绑定后的第一次写动作以会话内容落库（会覆盖该项目原有内容，操作者自己把握；
   审批停点见 `FR-AG-02`）。
-- **剧本评审不暴露为 MCP 工具（#2478 评估结论）**：剧本质量闭环（`FR-QA-07`④）的
-  执行器（`run.reviewScript` / `run.reviseScript`）落在 **production 统一项目**的
-  `scriptReview` 列，而本 MCP 工具层只有 `sessionId` 语境（工坊会话与 production
-  是两套存储，见上一条），没有把判定写回 production 列的归属口径；外部 AI 要指挥
-  剧本打磨，走 run 控制面（`run.start` 的自动闭环已含剧本评审/改写轮次），不在本服务器复制第二份评审工具。
+- **评审与重出单镜**：`workshop_review_script` / `workshop_revise_script`（剧本）、
+  `workshop_review_shot`（镜头文本）/ `workshop_review_shot_image`（镜头生图视觉）/
+  `workshop_review_character`（角色卡）提供评审闭环，`workshop_regenerate_shot`
+  （`mode: gacha | reprompt`，可选 `newPrompt`）重出单镜，`workshop_autoselect_shot`
+  对同镜头多候选任务优选赢家。它们都经应用内同一执行器落到会话绑定项目的
+  production（与界面同一份 review 列），不在 MCP 复制评审逻辑；CLI 提供同名语义的
+  `review-*` / `regenerate-shot` / `autoselect-shot` 命令。
 - **run 状态查询**：`workshop_get_run_status`（只读，按 session 绑定项目返回 `run + action`，含 `currentStep/source/liveActivity/log`），供外部 AI 观察「当前在做什么 / 是否等待确认」。`liveActivity` 为 MCP 分阶段工具（生成剧本/提取角色/规划分镜/生图/视频/合成）上报的实时活性，不改变 `run.status`。`workshop_run_to_next_stop` 一次完成「启动同一份 run + 有界等到下一停点」，返回的 run 与界面控制条读的是同一份 `production.run`；工具面起停/审批仍可走 tRPC run 控制面与 MCP `workshop_run_pause / resume / approve / cancel`。
 - 本地 ComfyUI 必须**正在运行**（启动器会自动拉起；或手动启动），MCP 进程通过
   `COMFYUI_BASE`（默认 `http://127.0.0.1:{{comfyui.port}}`，带端口探测）连接。

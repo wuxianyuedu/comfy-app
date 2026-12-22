@@ -16,11 +16,13 @@ export function defaultBaseUrl(root = resolveRepoRoot()) {
 /**
  * @typedef {"auto"|"stage"|"shot"} Approval
  * @typedef {{
- *   url:string; project:string; idea:string; imageWorkflowId:string; videoWorkflowId:string;
+ *   url:string; project:string; sessionId:string; idea:string; imageWorkflowId:string; videoWorkflowId:string;
  *   approval:Approval; autoReview:boolean; autoApprove:boolean;
  *   pause:boolean; resume:boolean; approve:boolean; cancel:boolean;
  *   pollMs:number; timeoutMs:number; dryRun:boolean; json:boolean;
  *   status:boolean; listProjects:boolean; newProject:string;
+ *   reviewScript:boolean; reviseScript:boolean; reviewShot:string; reviewShotImage:string; reviewCharacter:string;
+ *   autoselectShot:string; taskIds:string[]; regenerateShot:string; regenMode:"gacha"|"reprompt"; newPrompt:string;
  *   help?:boolean; unknown?:string[];
  * }} FilmCliOpts
  * @typedef {{ method:"POST"|"GET"; url:string; body?:Record<string,unknown> }} HttpCall
@@ -45,6 +47,7 @@ export function parseArgs(argv) {
   const opts = {
     url: defaultBaseUrl(),
     project: "",
+    sessionId: "",
     idea: "",
     imageWorkflowId: "",
     videoWorkflowId: "",
@@ -62,6 +65,16 @@ export function parseArgs(argv) {
     status: false,
     listProjects: false,
     newProject: "",
+    reviewScript: false,
+    reviseScript: false,
+    reviewShot: "",
+    reviewShotImage: "",
+    reviewCharacter: "",
+    autoselectShot: "",
+    taskIds: [],
+    regenerateShot: "",
+    regenMode: "gacha",
+    newPrompt: "",
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -144,6 +157,54 @@ export function parseArgs(argv) {
         opts.newProject = next();
         break;
       }
+      case "--session": {
+        opts.sessionId = next();
+        break;
+      }
+      case "--review-script": {
+        opts.reviewScript = true;
+        break;
+      }
+      case "--revise-script": {
+        opts.reviseScript = true;
+        break;
+      }
+      case "--review-shot": {
+        opts.reviewShot = next();
+        break;
+      }
+      case "--review-shot-image": {
+        opts.reviewShotImage = next();
+        break;
+      }
+      case "--review-character": {
+        opts.reviewCharacter = next();
+        break;
+      }
+      case "--autoselect-shot": {
+        opts.autoselectShot = next();
+        break;
+      }
+      case "--task-ids": {
+        opts.taskIds = next()
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+        break;
+      }
+      case "--regenerate-shot": {
+        opts.regenerateShot = next();
+        break;
+      }
+      case "--mode": {
+        const v = next();
+        opts.regenMode = v === "reprompt" ? "reprompt" : "gacha";
+        break;
+      }
+      case "--new-prompt": {
+        opts.newPrompt = next();
+        break;
+      }
       case "--help":
       case "-h": {
         opts.help = true;
@@ -161,6 +222,20 @@ export function parseArgs(argv) {
 }
 /** run 控制面四动词：一次调用只给一个，且与 --idea / --status 互斥。 */
 export const CONTROL_VERBS = /** @type {const} */ (["pause", "resume", "approve", "cancel"]);
+
+/** 评审/重出类动作（一次只给一个，需要 --session）。 */
+export function reviewActionOf(opts) {
+  /** @type {Array<[string, boolean|string]>} */
+  const given = [];
+  if (opts.reviewScript) given.push(["review-script", true]);
+  if (opts.reviseScript) given.push(["revise-script", true]);
+  if (opts.reviewShot) given.push(["review-shot", opts.reviewShot]);
+  if (opts.reviewShotImage) given.push(["review-shot-image", opts.reviewShotImage]);
+  if (opts.reviewCharacter) given.push(["review-character", opts.reviewCharacter]);
+  if (opts.autoselectShot) given.push(["autoselect-shot", opts.autoselectShot]);
+  if (opts.regenerateShot) given.push(["regenerate-shot", opts.regenerateShot]);
+  return given.length === 1 ? given[0][0] : given.length === 0 ? null : "__many__";
+}
 /** @param {FilmCliOpts} opts @returns {"pause"|"resume"|"approve"|"cancel"|null} 命中的控制动词（多给=null，由 validateArgs 报错） */
 export function controlVerbOf(opts) {
   const given = CONTROL_VERBS.filter((v) => opts[v]);
@@ -170,18 +245,26 @@ export function controlVerbOf(opts) {
 export function validateArgs(opts) {
   const errors = [];
   const verbs = CONTROL_VERBS.filter((v) => opts[v]);
+  const reviewAction = reviewActionOf(opts);
   if (verbs.length > 1) {
     errors.push(
       `--pause / --resume / --approve / --cancel 一次只能给一个（给了 ${verbs.join(" ")}）`,
     );
   }
+  if (reviewAction === "__many__") {
+    errors.push("评审/重出动作一次只能给一个");
+  }
+  const hasReview = reviewAction !== null && reviewAction !== "__many__";
   const modes =
     Number(opts.listProjects) +
     Number(opts.newProject !== "") +
     Number(opts.status) +
-    Number(verbs.length === 1);
+    Number(verbs.length === 1) +
+    Number(hasReview);
   if (modes > 1) {
-    errors.push("一次只能用一种模式：--list-projects / --new / --status / 控制动词 / 发起");
+    errors.push(
+      "一次只能用一种模式：--list-projects / --new / --status / 控制动词 / 评审动作 / 发起",
+    );
     return errors;
   }
   if (opts.listProjects) {
@@ -190,6 +273,15 @@ export function validateArgs(opts) {
   if (opts.newProject) {
     if (opts.project) {
       errors.push("--new 自己建项目，不要再给 --project");
+    }
+    return errors;
+  }
+  if (hasReview) {
+    if (!opts.sessionId) {
+      errors.push("评审/重出动作需要 --session <sessionId>");
+    }
+    if (reviewAction === "autoselect-shot" && opts.taskIds.length < 2) {
+      errors.push("--autoselect-shot 需要 --task-ids <id1,id2,...>（2~4 个）");
     }
     return errors;
   }
@@ -249,6 +341,59 @@ export function buildControlCall(verb, opts) {
     url: `${opts.url.replace(/\/$/, "")}/api/trpc/run.${verb}`,
     body: { json: { projectId: opts.project } },
   };
+}
+
+/** 评审/重出动作的 tRPC 调用（走 workshop.*，与 MCP 同一执行器）。 */
+export function buildReviewCall(opts) {
+  const base = opts.url.replace(/\/$/, "");
+  const action = reviewActionOf(opts);
+  /** @type {Record<string, unknown>} */
+  let json = { sessionId: opts.sessionId };
+  let proc = "";
+  switch (action) {
+    case "review-script": {
+      proc = "workshop.reviewScript";
+      break;
+    }
+    case "revise-script": {
+      proc = "workshop.reviseScript";
+      break;
+    }
+    case "review-shot": {
+      proc = "workshop.reviewShot";
+      json = { sessionId: opts.sessionId, shotId: opts.reviewShot };
+      break;
+    }
+    case "review-shot-image": {
+      proc = "workshop.reviewShotImage";
+      json = { sessionId: opts.sessionId, shotId: opts.reviewShotImage };
+      break;
+    }
+    case "review-character": {
+      proc = "workshop.reviewCharacter";
+      json = { sessionId: opts.sessionId, characterId: opts.reviewCharacter };
+      break;
+    }
+    case "autoselect-shot": {
+      proc = "workshop.autoselectShot";
+      json = { sessionId: opts.sessionId, shotId: opts.autoselectShot, taskIds: opts.taskIds };
+      break;
+    }
+    case "regenerate-shot": {
+      proc = "workshop.regenerateShot";
+      json = {
+        sessionId: opts.sessionId,
+        shotId: opts.regenerateShot,
+        mode: opts.regenMode,
+        ...(opts.newPrompt ? { newPrompt: opts.newPrompt } : {}),
+      };
+      break;
+    }
+    default: {
+      throw new Error(`未知评审动作：${String(action)}`);
+    }
+  }
+  return { method: "POST", url: `${base}/api/trpc/${proc}`, body: { json } };
 }
 /** 从 superjson 的 tRPC 回包里取 .result.data.json（无信封原样返回）。 @param {unknown} payload @returns {RunSnapshot} */
 export function parseSuperjsonEnvelope(payload) {
