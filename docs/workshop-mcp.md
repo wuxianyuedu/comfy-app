@@ -139,6 +139,10 @@ Claude Desktop 示例（`claude_desktop_config.json`；**开发检出专用**，
 | `workshop_estimate_run`          | 只读：按当前镜头数投影生图 / 生视频次数与费用（与事后归集同一把尺）；`localOnly=true` 时费用如实落 `null`                                                                                                                                                       |
 | `workshop_get_run_status`        | 只读：返回绑定项目的 run 状态与下一步动作（含 `currentStep` / `source` / `liveActivity` / `log`）；未绑定项目返回 `idle`                                                                                                                                        |
 | `workshop_run_to_next_stop`      | 复合工具：薄封装应用内 `run.start`（经 `workshop.startRun` 应用执行器启动同一份 run），再用有界轮询等到 `awaiting_approval` / `done` / `failed` / `paused` / `cancelled` 停点返回当前 run 与 action；`waitSeconds` 默认 50、上限 60，到点未停回 `pending: true` |
+| `workshop_run_pause`             | 暂停绑定项目的自主执行 run（`running` / `awaiting_approval` → `paused`）；入参 `sessionId`，写回与界面操纵台同一份 `production.run`，界面刷新即见                                                                                                               |
+| `workshop_run_resume`            | 从 `paused` 恢复（`paused` → `running`）；入参 `sessionId`；应用内宿主拉起执行引擎，stdio 宿主返回 `engineKick=unavailable`，改用 `pnpm agent:film --resume` 或界面推进                                                                                         |
+| `workshop_run_approve`           | 对等待中的审批停点点头放行（`awaiting_approval` → `running`）；入参 `sessionId`；应用内宿主拉起执行引擎继续推进，stdio 宿主返回 `engineKick=unavailable`，改用 `pnpm agent:film --approve` 或界面点头                                                           |
+| `workshop_run_cancel`            | 取消绑定项目的自主执行 run（终态幂等：`done` / `failed` / `cancelled` 原样回显）；入参 `sessionId`，写回与界面同一份 `production.run`                                                                                                                           |
 
 ## AI 指挥全流程（推荐顺序）
 
