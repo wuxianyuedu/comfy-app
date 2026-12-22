@@ -12,10 +12,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { asRecord } from "~/lib/is-record";
+import { artifactDiskPath } from "~/lib/media/output-paths";
 import { mergeSizePresetTable } from "~/lib/media/size-presets";
 import type * as ComfySettingsModule from "./comfyui-settings";
 import {
@@ -61,6 +61,13 @@ afterEach(() => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+function removeArtifact(url: string): void {
+  const abs = artifactDiskPath(url);
+  if (abs !== null) {
+    rmSync(abs, { force: true });
+  }
+}
 
 /** fetch 替身：按路径分发。probe（/system_stats）与业务端点分开计数。 */
 function stubFetch(handler: (url: URL) => Response | Promise<Response>) {
@@ -329,7 +336,8 @@ describe("尺寸换算按生效表（ISSUE #3972）", () => {
     const first = await generateImageViaComfyUI({ prompt: "x", size: size169 });
     const second = await generateImageViaComfyUI({ prompt: "x", size: size169 });
     expect(typeof first.seed).toBe("number");
-    expect(first.url).toMatch(/^file:\/\//);
+    expect(first.url).toMatch(/^\/api\/generated\/workshop-outputs\//);
+    expect(() => new URL(first.url, "http://127.0.0.1")).not.toThrow();
     expect(second.seed).not.toBe(first.seed);
     expect(postedSeeds[0]).toBe(first.seed);
     expect(postedSeeds[1]).toBe(second.seed);
@@ -340,10 +348,10 @@ describe("尺寸换算按生效表（ISSUE #3972）", () => {
     expect(pinnedB.seed).toBe(4242);
     expect(postedSeeds.slice(2)).toEqual([4242, 4242]);
 
-    rmSync(fileURLToPath(first.url), { force: true });
-    rmSync(fileURLToPath(second.url), { force: true });
-    rmSync(fileURLToPath(pinnedA.url), { force: true });
-    rmSync(fileURLToPath(pinnedB.url), { force: true });
+    removeArtifact(first.url);
+    removeArtifact(second.url);
+    removeArtifact(pinnedA.url);
+    removeArtifact(pinnedB.url);
   });
 
   it("默认图缺失 checkpoint：报可行动指引（模型库 / search_models / workshop_set_comfy_workflow）", async () => {
@@ -440,7 +448,7 @@ describe("尺寸换算按生效表（ISSUE #3972）", () => {
       steps: 30,
       width: 1280,
     });
-    rmSync(fileURLToPath(result.url), { force: true });
+    removeArtifact(result.url);
   });
 
   it("generateImageViaComfyUI：先现读生效表，再按它算宽高", async () => {
