@@ -10,9 +10,8 @@ import type { WorkshopMediaExecutor } from "./media-executor";
 
 const orchestrator = vi.hoisted(() => ({
   generateImage: vi.fn(
-    async (_id: string, _payload: Record<string, unknown>): Promise<Record<string, unknown>> => ({
-      url: "file://comfy/1.png",
-    }),
+    (_id: string, _payload: Record<string, unknown>): Promise<Record<string, unknown>> =>
+      Promise.resolve({ url: "file://comfy/1.png" }),
   ),
 }));
 const saveComfySettings = vi.hoisted(() => vi.fn((patch: Record<string, unknown>) => patch));
