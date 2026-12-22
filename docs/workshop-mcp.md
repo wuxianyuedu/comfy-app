@@ -78,6 +78,17 @@ pnpm mcp:http
 # 应用内 MCP：随应用启动即可，地址 <应用地址>/api/mcp（无独立端口）
 ```
 
+**独立入口的端口与数据根契约**：`pnpm mcp:http` / `pnpm mcp:stdio` 只在开发检出里可用，
+不随桌包分发（分发形态见上节）。HTTP 端口不再写死：由 `scripts/app-port.mjs` 的
+`resolveMcpHttpPort` 按检出绝对路径推导到 `MCP_HTTP_PORT_BASE` 起的独立端口族（与 dev 端口
+族分离），`MCP_HTTP_PORT` 可显式覆盖；启动时把应用根、数据根、端口来源与 cwd 校准结果念到
+stderr。两个入口都会在加载 MCP 模块图前把 cwd 校准到入口所属检出根（`resolveRepoRoot()`），
+因此外部客户端给的 cwd 不对也不会让配置或产物分家；工坊数据根经
+`src/server/workshop/data-root.ts` 按应用同一口径解析（`COMFY_APP_DATA_DIR` 优先，否则
+`<应用根>/data`），两份检出并行时端口、配置与产物各归各的。若用 `tsx <检出>/tools/workshop-mcp-*.ts`
+从外部 cwd 直接起（如桌面客户端配置），还需给 `tsx` 指 `TSX_TSCONFIG_PATH=<检出>/tsconfig.json`
+以解析 `~` 路径别名；走 `pnpm mcp:http` / `pnpm mcp:stdio` 时 pnpm 已按检出根就位，无需另设。
+
 > **可达面只有本机回环**。这组工具会写库、删会话、发起出图/出视频（花的是本机额度），
 > 而入口本身没有鉴权 —— 所以「谁连得上」就是唯一的信任边界：监听地址固定取
 > `src/lib/endpoints.ts` 的 `LOOPBACK_HOST`，跨源默认**关闭**（本机原生 MCP 客户端不需要

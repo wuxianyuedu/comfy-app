@@ -6,7 +6,6 @@
 // 上游用 `res.json()`（Next 侧另有"非 JSON 即报错"更严实现）、生图不查 remoteModel 表（纯 Node 没有）。
 import { readFileSync } from "node:fs";
 import { hash } from "node:crypto";
-import path from "node:path";
 
 import { isInlineMedia, toDataUrl } from "~/lib/media/data-url";
 import { isPlainRecord } from "~/lib/is-record";
@@ -26,7 +25,9 @@ import {
   type WorkshopApiSettings,
 } from "~/lib/workshop/api-channel-core";
 
-const FILE = path.join(process.cwd(), "data", WORKSHOP_API_SETTINGS_FILE);
+import { workshopDataPath } from "./data-root";
+
+const FILE = workshopDataPath(WORKSHOP_API_SETTINGS_FILE);
 let filePathForTest: string | null = null;
 /** 只给用例：把配置文件指到测试自己的临时目录（cwd 相对路径不可注入）。 */
 export function configureWorkshopApiSettingsFileForTest(p: string): void {

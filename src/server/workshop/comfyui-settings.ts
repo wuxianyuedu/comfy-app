@@ -6,9 +6,10 @@ import path from "node:path";
 
 import { isPlainRecord } from "~/lib/is-record";
 import { AsyncMutex } from "~/lib/async-mutex";
+import { workshopDataPath } from "./data-root";
 
-export const OUTPUT_DIR = path.join(process.cwd(), "data", "workshop-outputs");
-const SETTINGS_FILE = path.join(process.cwd(), "data", "workshop-comfy-settings.json");
+export const OUTPUT_DIR = workshopDataPath("workshop-outputs");
+const SETTINGS_FILE = workshopDataPath("workshop-comfy-settings.json");
 
 export type ComfySettings = {
   checkpoint?: string;
