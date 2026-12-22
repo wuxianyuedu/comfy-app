@@ -2084,6 +2084,10 @@
     "ship-standalone-parts.mjs": {
       "what": "ship 单件动作的拆件分片（原入口静态 import 的内部实现）",
       "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决。"
+    },
+    "agent-film-review-lib.mjs": {
+      "what": "对外 CLI 的评审/重出纯逻辑层：评审动作解析与 tRPC 调用构造，被 agent-film.mjs / agent-film-lib.mjs 静态 import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     }
   }
 }
