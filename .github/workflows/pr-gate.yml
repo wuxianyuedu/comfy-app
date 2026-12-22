@@ -891,11 +891,16 @@ jobs:
           # 一处都不用（它才是 #6124 / #6133 两单反复修的那条病灶）。
           GA_LOG_SCOPE: ${{ github.event_name == 'repository_dispatch' && '' || inputs.relay_scope || '' }}
           GA_LOG_RUN_ID: ${{ github.event_name == 'repository_dispatch' && '' || inputs.run_id || '' }}
-          # 源分支头（自动档 payload 里的 head_sha）：marker 的 `sha=` 恒绑预合并 sha，
-          # 而本地 `--gh-logs` 的认领口径是源分支头 ⇒ 自动档判红日志一直认领不上、
-          # 只能按需重跑。把第二个身份写进 marker（`head_sha=`），本地按任一命中。
+          # 源分支头：marker 的 `sha=` 绑预合并 sha（verdict 同源），而本地 `--gh-logs`
+          # 的认领口径是 CNB 那条 `pull_request` build 绑的 sha = **源分支头** ⇒ 把第二个
+          # 身份写进 marker（`head_sha=`），本地按任一命中。
+          #
+          # ⚠️ 取 `cnb_commit` 不是 `head_sha`：payload 的 `head_sha` 是平台合成的 merge
+          # 提交（镜像工作区 HEAD，`merge(PR head, base)`），本地永远不会拿它当目标 sha ⇒
+          # 写了也认领不上，`sha-mismatch` 照旧、按需重跑照旧。`cnb_commit` 才是 GA 侧的
+          # `MIRROR_PR_HEAD_SHA`（源分支头），与 CNB build 那一行的 `sha` 逐字同一枚。
           # 按需档不带（其 marker `sha=` 已是本地点名目标，双写语义重复）。
-          GA_RELAY_HEAD_SHA: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.head_sha || '' }}
+          GA_RELAY_HEAD_SHA: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.cnb_commit || '' }}
           # ISSUE 7220：按需档旗标——relay 评论的「判决」段据此改念「不承重」话术
           # （按需跑判的是点名提交自身的树，结论不写 status、不拦合）。
           GA_LOG_ON_DEMAND: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}

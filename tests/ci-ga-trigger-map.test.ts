@@ -206,6 +206,31 @@ describe("GA workflow 结构真解析（接住退役的 actionlint 位，#3504�
     }
   });
 
+  /* 自动档 relay 的第二个身份（marker 的 `head_sha=`）必须取 `client_payload.cnb_commit`
+   * —— 那是源分支头（与 CNB `pull_request` build 那一行的 `sha` 逐字同一枚，也就是本地
+   * 认领口径）。payload 的 `head_sha` 是平台合成的 merge 提交（镜像工作区 HEAD），本地
+   * 永远不会拿它当目标 sha ⇒ 写进 marker 也认领不上，`sha-mismatch` 与随之而来的按需
+   * 重跑照旧。这一格把「取的是哪一枚」钉住：写回 `head_sha` 当场红。 */
+  it("pr-gate.yml：relay 的第二身份 `GA_RELAY_HEAD_SHA` 取 `client_payload.cnb_commit`（不是合成 merge 的 `head_sha`）", () => {
+    const text = read(".github/workflows/pr-gate.yml");
+    const hits = text
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l.startsWith("GA_RELAY_HEAD_SHA:"));
+    expect(hits.length, "GA_RELAY_HEAD_SHA 不在场 —— marker 的第二身份没人写").toBe(1);
+    const line = hits[0] ?? "";
+    expect(line, "第二身份没先按事件分形态（repository_dispatch 上 inputs 不存在）").toContain(
+      "github.event_name == 'repository_dispatch'",
+    );
+    expect(line, "第二身份取的是源分支头 `cnb_commit`").toContain(
+      "github.event.client_payload.cnb_commit",
+    );
+    expect(
+      line,
+      "第二身份不许取 payload 的 `head_sha` —— 那是平台合成 merge，本地认领口径里没有它",
+    ).not.toContain("client_payload.head_sha");
+  });
+
   it("每日档与桌包档带定时（北京时间 01:37 / 03:37），cron 逐字", () => {
     /** 定时 cron 的登记（档位 → cron 字面值）。 */
     const crons: Record<string, string> = { daily: "37 17 * * *", package: "37 19 * * *" };
