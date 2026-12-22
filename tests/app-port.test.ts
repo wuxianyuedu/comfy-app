@@ -10,15 +10,45 @@ import {
   parseDotEnvPortValue,
   readEnvFileValue,
   readEnvPort,
+  MCP_HTTP_PORT_BASE,
+  MCP_HTTP_PORT_SPAN,
   resolveAppPort,
   resolveAppPortWithSource,
   resolveRepoRoot,
+  resolveMcpHttpPort,
 } from "../scripts/app-port.mjs";
 
 /**
  * 应用端口解析契约（launch-and-build.md §1.1 / §1.4 多检出并行）。推导算法是多语言约定（PowerShell / Python / Rust 各有同型实现），
  * 这里锁住 Node 侧行为与固定校验向量——向量由真实路径生成，四侧对同一输入必须得出同一端口；改动算法前先想清楚多检出并行会怎么被破坏。
  */
+describe("HTTP MCP 独立进程端口（与 dev 端口族分离）", () => {
+  it("按检出路径稳定推导到 MCP 端口族，且两份检出不同", () => {
+    const a = resolveMcpHttpPort("F:/AI/Other/comfy-app-t3-branch", {});
+    const same = resolveMcpHttpPort(String.raw`F:\AI\Other\comfy-app-t3-branch`, {});
+    const b = resolveMcpHttpPort("F:/AI/Other/comfy-app-t3-branch2", {});
+    expect(a.source).toBe("derived");
+    expect(a).toEqual(same);
+    expect(a.port).toBeGreaterThanOrEqual(MCP_HTTP_PORT_BASE);
+    expect(a.port).toBeLessThan(MCP_HTTP_PORT_BASE + MCP_HTTP_PORT_SPAN);
+    expect(a.port).not.toBe(b.port);
+    /* dev 推导族 3200..3999，二者严格分离，端口监听检测不会误判成 dev server。 */
+    expect(a.port).toBeGreaterThan(3999);
+  });
+
+  it("MCP_HTTP_PORT 显式覆盖优先，含 0（内核随机端口）与非法回落", () => {
+    expect(resolveMcpHttpPort("F:/x", { MCP_HTTP_PORT: "4501" })).toEqual({
+      port: 4501,
+      source: "env",
+    });
+    expect(resolveMcpHttpPort("F:/x", { MCP_HTTP_PORT: "0" })).toEqual({
+      port: 0,
+      source: "env",
+    });
+    expect(resolveMcpHttpPort("F:/x", { MCP_HTTP_PORT: "乱" }).source).toBe("derived");
+  });
+});
+
 describe("app-port 端口解析", () => {
   it("路径规范化：反斜杠转正斜杠 + 转小写 + resolve", () => {
     expect(normalizeRootForPort(String.raw`F:\AI\Other\comfy-app-t3-branch`)).toBe(

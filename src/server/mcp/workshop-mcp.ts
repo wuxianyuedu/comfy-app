@@ -13,12 +13,12 @@ import { storyboardFieldWarnings } from "~/lib/workshop/storyboard-field-warning
 import { logger } from "~/lib/core/logger";
 import * as orchestrator from "~/server/workshop/orchestrator";
 import {
-  registerComfyWorkflowTool,
   registerMediaTools,
   registerRunAnalysisTools,
   registerTaskTools,
   SERVER_INSTRUCTIONS,
 } from "./workshop-mcp-parts";
+import { registerComfyWorkflowTool } from "./workshop-comfy-workflow-tool";
 import type { WorkshopMediaExecutor } from "./media-executor";
 
 export type WorkshopMcpServerOptions = {

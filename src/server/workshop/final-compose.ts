@@ -14,8 +14,9 @@ import { promisify } from "node:util";
 import { DEFAULT_SIZE_SPEC, sizeSpecToWxH, type SizeSpec } from "~/lib/media/size-presets";
 import { loadSizePresetTable } from "~/lib/media/size-preset-fs.server";
 import type { Shot } from "~/lib/workshop/types";
+import { workshopDataPath } from "./data-root";
 
-const COMPOSE_DIR = path.join(process.cwd(), "data", "workshop-compositions");
+const COMPOSE_DIR = workshopDataPath("workshop-compositions");
 const execFileP = promisify(execFile);
 
 /** 成片画幅：视频场景的 16:9 1k（= 1280×720）。

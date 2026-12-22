@@ -78,6 +78,17 @@ pnpm mcp:http
 # 应用内 MCP：随应用启动即可，地址 <应用地址>/api/mcp（无独立端口）
 ```
 
+**独立入口的端口与数据根契约**：`pnpm mcp:http` / `pnpm mcp:stdio` 只在开发检出里可用，
+不随桌包分发（分发形态见上节）。HTTP 端口不再写死：由 `scripts/app-port.mjs` 的
+`resolveMcpHttpPort` 按检出绝对路径推导到 `MCP_HTTP_PORT_BASE` 起的独立端口族（与 dev 端口
+族分离），`MCP_HTTP_PORT` 可显式覆盖；启动时把应用根、数据根、端口来源与 cwd 校准结果念到
+stderr。两个入口都会在加载 MCP 模块图前把 cwd 校准到入口所属检出根（`resolveRepoRoot()`），
+因此外部客户端给的 cwd 不对也不会让配置或产物分家；工坊数据根经
+`src/server/workshop/data-root.ts` 按应用同一口径解析（`COMFY_APP_DATA_DIR` 优先，否则
+`<应用根>/data`），两份检出并行时端口、配置与产物各归各的。若用 `tsx <检出>/tools/workshop-mcp-*.ts`
+从外部 cwd 直接起（如桌面客户端配置），还需给 `tsx` 指 `TSX_TSCONFIG_PATH=<检出>/tsconfig.json`
+以解析 `~` 路径别名；走 `pnpm mcp:http` / `pnpm mcp:stdio` 时 pnpm 已按检出根就位，无需另设。
+
 > **可达面只有本机回环**。这组工具会写库、删会话、发起出图/出视频（花的是本机额度），
 > 而入口本身没有鉴权 —— 所以「谁连得上」就是唯一的信任边界：监听地址固定取
 > `src/lib/endpoints.ts` 的 `LOOPBACK_HOST`，跨源默认**关闭**（本机原生 MCP 客户端不需要
@@ -112,12 +123,13 @@ Claude Desktop 示例（`claude_desktop_config.json`；**开发检出专用**，
 | `workshop_set_characters`        | 直接写角色卡（重算提示词）                                                                                                                                                                                                                        |
 | `workshop_build_storyboard`      | LLM 拆分分镜（匹配场景/角色，重算提示词）                                                                                                                                                                                                         |
 | `workshop_set_storyboard`        | 直接写分镜                                                                                                                                                                                                                                        |
-| `workshop_generate_image`        | 为镜头/角色生图（`channel: "api"`）                                                                                                                                                                                                               |
-| `workshop_submit_video`          | 提交图生/文生视频任务                                                                                                                                                                                                                             |
+| `workshop_generate_image`        | 为镜头/角色生图（`channel: "api"`）——提交即回 `taskId`，不在本次调用内等出图                                                                                                                                                                      |
+| `workshop_submit_video`          | 提交图生/文生视频任务（提交即回 `taskId`）                                                                                                                                                                                                        |
+| `workshop_poll_task`             | 有界等待一个已提交的任务（`waitSeconds ≤ 60`）：完成回结果，到点未完成回 pending 与进度 —— 超时不是失败，可反复调用继续等                                                                                                                         |
 | `workshop_poll_video`            | 轮询视频任务，完成时回写 `clipUrl`                                                                                                                                                                                                                |
 | `workshop_get_task_status`       | 按任务 ID 查询生成任务状态（与应用任务同一账本）                                                                                                                                                                                                  |
 | `workshop_cancel_task`           | 按任务 ID 取消生成任务（与应用任务同一账本）                                                                                                                                                                                                      |
-| `workshop_compose_final`         | 成片合成：写出合成清单 JSON（`render:true` 且 ffmpeg 可用时合成 mp4）                                                                                                                                                                             |
+| `workshop_compose_final`         | 成片合成：写出合成清单 JSON（`render:true` 且 ffmpeg 可用时后台合成 mp4，提交即回 `taskId`）                                                                                                                                                      |
 | `workshop_set_comfy_workflow`    | 配置 ComfyUI 通道（默认模型 / 自定义生图 / 图生视频工作流模板）                                                                                                                                                                                   |
 | `codefilm_generate_contract`     | 把剧本交给 LLM 编译为制片合同（共享地图 / 镜头表 / 时间轴 / 动作节拍），最多 3 次有界 QA 修复重试                                                                                                                                                 |
 | `codefilm_validate_contract`     | 合同静态 QA：时间轴连续性 / 实体引用 / 节拍顺序 / 成本上限，逐条返回字段路径                                                                                                                                                                      |

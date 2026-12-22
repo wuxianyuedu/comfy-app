@@ -83,11 +83,10 @@ describe("workshop_generate_image 的 seed 边界", () => {
   });
 
   it("媒体执行器分支透传 seed，并把执行器回包（含 seed）原样返回", async () => {
-    const renderShotImage = vi.fn(() =>
+    const submitShotImage = vi.fn(() =>
       Promise.resolve({
-        imageUrl: "http://img/app.png",
         seed: 777,
-        status: "succeeded" as const,
+        status: "submitted" as const,
         taskId: "task-1",
       }),
     );
@@ -96,8 +95,10 @@ describe("workshop_generate_image 的 seed 边界", () => {
       compose: () => Promise.resolve({ status: "succeeded" }),
       getTaskStatus: () => Promise.resolve({ status: "failed", taskId: "task-0" }),
       getVideoStatus: () => Promise.resolve({ status: "failed", taskId: "task-0" }),
-      renderShotImage,
+      renderShotImage: () => Promise.resolve({ status: "failed" }),
       renderShotVideo: () => Promise.resolve({ status: "failed" }),
+      submitCompose: () => Promise.resolve({ status: "submitted", taskId: "compose:1" }),
+      submitShotImage,
     };
     const client = await connect(media);
     const result = await client.callTool({
@@ -105,7 +106,7 @@ describe("workshop_generate_image 的 seed 边界", () => {
       arguments: { sessionId: "sess_1", shotId: "s1", workflowId: "wf-1", seed: 777 },
     });
     expect(result.isError, textOf(result)).toBeFalsy();
-    expect(renderShotImage).toHaveBeenCalledWith(
+    expect(submitShotImage).toHaveBeenCalledWith(
       expect.objectContaining({
         seed: 777,
         sessionId: "sess_1",

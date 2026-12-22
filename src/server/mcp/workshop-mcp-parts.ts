@@ -1,9 +1,9 @@
+/* sequential-await: poll_task 轮询必须逐轮等状态读数，轮内没有可并行的动作 */
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { sizeSpecFromText, toSizeSpec } from "~/lib/media/size-presets";
 import type { SizePresetTable, SizeSpec } from "~/lib/media/size-presets";
 import * as orchestrator from "~/server/workshop/orchestrator";
-import { saveComfySettings } from "~/server/workshop/comfyui";
 import { loadSizePresetTable } from "~/lib/media/size-preset-fs.server";
 import { registerWorkshopRunStatusTool } from "~/server/mcp/workshop-run-status-tool";
 import { registerWorkshopRunControlTool } from "~/server/mcp/workshop-run-control-tool";
@@ -131,9 +131,10 @@ export const SERVER_INSTRUCTIONS = `工坊（Workshop）创作流水线工具集
 2) workshop_generate_script 由灵感扩写为剧本（或 workshop_set_script 直接写入）
 3) workshop_extract_characters 从剧本提取角色卡（或 workshop_set_characters 直接写入）
 4) workshop_build_storyboard 拆分分镜（或 workshop_set_storyboard 直接写入）
-5) workshop_generate_image 为镜头 / 角色生图（channel: "api"）
-6) workshop_submit_video + workshop_poll_video 生成视频片段（channel: "api"）
-7) workshop_compose_final 把分镜按序合成为成片（JSON 清单，render=true 且 ffmpeg 可用时合成 mp4）
+5) workshop_generate_image 为镜头 / 角色生图（channel: "api"；提交即回 taskId，不等出图）
+6) workshop_submit_video 提交视频任务（channel: "api"，提交即回 taskId）
+7) workshop_poll_task 有界等待（waitSeconds≤60）任一已提交任务；未完成回 pending（超时不是失败），反复调用直到成功；视频也可 workshop_poll_video 按镜头查
+8) workshop_compose_final 把分镜按序合成为成片（render=true 时后台合成，提交即回 taskId）
 所有写操作都需要 sessionId 参数（来自 create_session 的返回）。
 每个会话绑定一个界面项目（projectId）：人与 AI 读写同一份 production——
 外部 AI 写入的内容在界面刷新即见，界面里的改动 AI 下一次 get_session 就能读到。
@@ -149,63 +150,42 @@ export function registerTaskTools(server: McpServer, media: WorkshopMediaExecuto
   server.registerTool("workshop_cancel_task", { title: "取消生成任务", description: "取消一个由工坊媒体执行器提交的任务（taskId）。", inputSchema: { taskId: z.string().describe("任务 id") } }, async (args) => json(await media.cancelTask(args.taskId)));
   // oxfmt-ignore
   server.registerTool("workshop_get_task_status", { title: "查询任务状态", description: "查询一个由工坊媒体执行器提交的任务状态。", inputSchema: { taskId: z.string().describe("任务 id") } }, async (args) => json(await media.getTaskStatus(args.taskId)));
-}
-
-export function registerComfyWorkflowTool(
-  server: McpServer,
-  json: (value: unknown) => { content: Array<{ text: string; type: "text" }> },
-): void {
   server.registerTool(
-    "workshop_set_comfy_workflow",
+    "workshop_poll_task",
     {
-      title: "配置 ComfyUI 工作流",
+      title: "等待 / 查询任务结果",
       description:
-        "保存 ComfyUI 通道配置：默认动漫向 SDXL txt2img 的 checkpoint/steps/cfg/samplerName/scheduler，以及自定义图（ComfyUI API 格式，支持 {{prompt}}/{{negative}}/{{image}}/{{width}}/{{height}}/{{seed}}/{{steps}}/{{cfg}}/{{checkpoint}}/{{samplerName}}/{{scheduler}} 占位）、i2v 视频图与口型工作流。视频通道必须有 videoWorkflow 才能用；口型通道还需 lipSyncWorkflow（含 {{audio}}）。",
+        "有界等待一个已提交的媒体任务（workshop_generate_image / workshop_compose_final 的返回 taskId）。" +
+        "到点仍未完成时回 pending 与当前进度 —— 超时不是失败，再次调用即可继续等。",
       inputSchema: {
-        checkpoint: z
-          .string()
+        taskId: z.string().describe("任务 id（提交类工具的返回）"),
+        waitSeconds: z
+          .number()
+          .int()
+          .min(1)
+          .max(60)
           .optional()
-          .describe(
-            "默认 txt2img 使用的模型文件名；缺省用动漫向预设 animagineXL40_v4.safetensors（缺失时报错会指引去模型库或 search_models 找可用动漫底模）",
-          ),
-        steps: z.number().positive().optional().describe("默认 txt2img 采样步数（缺省 28）"),
-        cfg: z.number().positive().optional().describe("默认 txt2img CFG（缺省 5.5）"),
-        samplerName: z.string().optional().describe("默认 txt2img 采样器（缺省 euler_ancestral）"),
-        scheduler: z
-          .string()
-          .optional()
-          .describe("默认 txt2img 调度器（缺省 normal；也可用 karras 等）"),
-        imageWorkflow: z
-          .unknown()
-          .optional()
-          .describe(
-            "自定义生图工作流（ComfyUI API 格式图，含 {{prompt}}/{{negative}} 及可选 {{seed}}/{{width}}/{{height}}/{{steps}}/{{cfg}}/{{checkpoint}} 等占位）",
-          ),
-        videoWorkflow: z
-          .unknown()
-          .optional()
-          .describe("自定义图生视频工作流（含 {{prompt}}/{{negative}}/{{image}}）"),
-        lipSyncWorkflow: z
-          .unknown()
-          .optional()
-          .describe(
-            "口型同步工作流（含 {{prompt}}/{{image}}/{{audio}} 占位）：镜头有对白音轨时优先用它驱动嘴部运动",
-          ),
+          .describe("本次最多等多少秒（≤60，默认 30）；MCP 客户端默认 60s 超时，别给满"),
       },
     },
-    async (args) =>
-      json(
-        await saveComfySettings({
-          ...(args.checkpoint === undefined ? {} : { checkpoint: args.checkpoint }),
-          ...(args.steps === undefined ? {} : { steps: args.steps }),
-          ...(args.cfg === undefined ? {} : { cfg: args.cfg }),
-          ...(args.samplerName === undefined ? {} : { samplerName: args.samplerName }),
-          ...(args.scheduler === undefined ? {} : { scheduler: args.scheduler }),
-          ...(args.imageWorkflow === undefined ? {} : { imageWorkflow: args.imageWorkflow }),
-          ...(args.videoWorkflow === undefined ? {} : { videoWorkflow: args.videoWorkflow }),
-          ...(args.lipSyncWorkflow === undefined ? {} : { lipSyncWorkflow: args.lipSyncWorkflow }),
-        }),
-      ),
+    async (args) => {
+      const budget = Math.min(args.waitSeconds ?? 30, 60);
+      const deadline = Date.now() + budget * 1000;
+      for (;;) {
+        const status = await media.getTaskStatus(args.taskId);
+        if (status.status === "succeeded" || status.status === "failed") {
+          return json(status);
+        }
+        if (Date.now() >= deadline) {
+          /* 超时 ≠ 失败（comfy-mcp 同款语义）：回 pending + 当前进度，等不等由客户端决定。 */
+          return json({
+            ...status,
+            note: "本次等待到点，任务仍在进行；再次调用 workshop_poll_task 继续等，取消用 workshop_cancel_task",
+          });
+        }
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+      }
+    },
   );
 }
 
@@ -221,7 +201,7 @@ export function registerMediaTools(
     {
       title: "生图",
       description:
-        '为某个镜头或角色生成图片。channel 默认 "api"；"comfyui" 走本地 ComfyUI（需 ComfyUI 在运行；默认内置动漫向 SDXL txt2img 图，seed 缺省随机、传 seed 可复现，回包带实际 seed；可用 data/workshop-comfy-settings.json 或 workshop_set_comfy_workflow 配置 checkpoint/steps/cfg/sampler 与自定义 imageWorkflow 模板）。尺寸用「比例 + 分辨率（1k/2k/4k）」或「比例 + 百万像素（1M/2M/4M）+ 倍数」表达，具体像素按图片场景尺寸表算。',
+        '为某个镜头或角色生成图片，提交即回 taskId（不在本次调用内等出图；结果用 workshop_poll_task 等待或查询）。channel 默认 "api"；"comfyui" 走本地 ComfyUI（需 ComfyUI 在运行；默认内置动漫向 SDXL txt2img 图，seed 缺省随机、传 seed 可复现，回包带实际 seed；可用 data/workshop-comfy-settings.json 或 workshop_set_comfy_workflow 配置 checkpoint/steps/cfg/sampler 与自定义 imageWorkflow 模板）。尺寸用「比例 + 分辨率（1k/2k/4k）」或「比例 + 百万像素（1M/2M/4M）+ 倍数」表达，具体像素按图片场景尺寸表算。',
       inputSchema: {
         sessionId: z.string(),
         shotId: z.string().optional().describe("目标镜头 id（与 characterId 二选一）"),
@@ -252,8 +232,27 @@ export function registerMediaTools(
           ? toSizeSpec({ ratio: "3:4", clarity: "2K" })
           : toSizeSpec({});
       if (media) {
-        // oxfmt-ignore
-        return json(await media.renderShotImage({ sessionId: args.sessionId, shotId: args.shotId, characterId: args.characterId, force: args.force, size, workflowId: args.workflowId, referenceImages: args.referenceImages, referenceRoles: args.referenceRoles, prompt: args.prompt, negative: args.negative, seed: args.seed }));
+        const submitted = await media.submitShotImage({
+          sessionId: args.sessionId,
+          shotId: args.shotId,
+          characterId: args.characterId,
+          force: args.force,
+          size,
+          workflowId: args.workflowId,
+          referenceImages: args.referenceImages,
+          referenceRoles: args.referenceRoles,
+          prompt: args.prompt,
+          negative: args.negative,
+          seed: args.seed,
+        });
+        return json({
+          ...submitted,
+          ...(submitted.taskId
+            ? {
+                note: "任务已提交（不在本次调用内等出图）：用 workshop_poll_task(taskId, waitSeconds≤60) 等结果或查进度，超时不是失败；取消用 workshop_cancel_task",
+              }
+            : {}),
+        });
       }
       return json(
         await orchestrator.generateImage(args.sessionId, {
@@ -269,7 +268,6 @@ export function registerMediaTools(
       );
     },
   );
-
   server.registerTool(
     "workshop_submit_video",
     {
@@ -316,7 +314,6 @@ export function registerMediaTools(
       );
     },
   );
-
   server.registerTool(
     "workshop_poll_video",
     {
@@ -334,13 +331,12 @@ export function registerMediaTools(
       return json(await orchestrator.pollVideo(args.sessionId, args.shotId));
     },
   );
-
   server.registerTool(
     "workshop_compose_final",
     {
       title: "成片合成",
       description:
-        "把分镜按序合成为成片：写出合成清单（JSON）。render=true 且 ffmpeg 可用时额外合成 mp4。",
+        "把分镜按序合成为成片：写出合成清单（JSON）。render=true 且 ffmpeg 可用时后台合成 mp4（提交即回 taskId，结果用 workshop_poll_task 等待或查询）。",
       inputSchema: {
         sessionId: z.string(),
         render: z
@@ -352,13 +348,19 @@ export function registerMediaTools(
     },
     async (args) => {
       if (media) {
-        return json(
-          await media.compose({
-            sessionId: args.sessionId,
-            render: args.render,
-            title: args.title,
-          }),
-        );
+        const submitted = await media.submitCompose({
+          sessionId: args.sessionId,
+          render: args.render,
+          title: args.title,
+        });
+        return json({
+          ...submitted,
+          ...(submitted.taskId
+            ? {
+                note: "合成已提交（render=true 时 ffmpeg 在后台跑）：用 workshop_poll_task(taskId, waitSeconds≤60) 等结果，超时不是失败",
+              }
+            : {}),
+        });
       }
       return json(
         await orchestrator.composeFinal(args.sessionId, { render: args.render, title: args.title }),
