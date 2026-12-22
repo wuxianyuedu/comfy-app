@@ -275,8 +275,13 @@ export function syntheticMergeRange(deps) {
   /** @param {string} tip @returns {string} */
   const forkPointOf = (tip) => (target === "" ? "" : git(["merge-base", target, tip]));
 
-  /* ── 形态一：合成合并预览（两个父，`CNB_COMMIT` 是其中一父）── */
-  if (parents.length >= 2) {
+  /* ── 形态一：合成合并预览（两个父，`CNB_COMMIT` 是其中一父）──
+   * `HEAD === CNB_COMMIT` 是「PR 头检出」的充要条件，与父数无关 —— 源分支 tip 自己可能是
+   * merge commit（同步主干后推上去），此时 HEAD 也有两个父，但 CNB_COMMIT 就是 HEAD 自己、
+   * 不会是它的某一父。这种形态要留给下面的「PR 头检出」那一支，不能在这里被父数截住再
+   * 误记成「认不出本 PR」。合成预览的 CNB_COMMIT 必然是 HEAD 的某一父（HEAD ≠ CNB_COMMIT），
+   * 两者互斥，加这一道守卫不改变合成预览那一支的原有行为。 */
+  if (parents.length >= 2 && head !== source) {
     const other = parents.find((sha) => sha !== source);
     if (!other || !parents.includes(source)) {
       return {
@@ -300,7 +305,7 @@ export function syntheticMergeRange(deps) {
       return {
         ok: false,
         reason:
-          "PR 头检出（HEAD 只有一个父）但没有 CNB_PULL_REQUEST_TARGET_SHA，算不出这个 PR 的区间 ⇒ 没有可用的判决面",
+          "PR 头检出但没有 CNB_PULL_REQUEST_TARGET_SHA，算不出这个 PR 的区间 ⇒ 没有可用的判决面",
       };
     }
     const forkPoint = forkPointOf(head);

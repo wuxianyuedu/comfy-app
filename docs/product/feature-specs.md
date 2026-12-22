@@ -2430,15 +2430,14 @@
 #### FR-MC-01 工坊 MCP
 
 - 状态：已上线（会话与界面共享同一份 production；stdio / http 双入口有真实进程冒烟判据）
-- 需求：外部 AI 客户端可经 MCP 端到端指挥工坊创作：33 个工具
+- 需求：外部 AI 客户端可经 MCP 端到端指挥工坊创作：37 个工具
   （会话 / 元信息 / 剧本 / 角色 / 分镜 / 生图 / 视频 / 合成 / 绑工作流 / 分析 / 状态 / 音频 / codefilm）。
 - 音频面：角色 `voiceId` 绑定音色（缺省回落 `voice.timbre`），新增
   `workshop_list_voices` / `workshop_set_shot_audio` / `workshop_upload_audio` /
   `workshop_set_bgm` / `workshop_set_subtitles` 五个工具；逐镜 TTS 复用工作流库任务链并回写
   `shot.audioUrl`；会话级 BGM / 字幕配置落 `data/workshop-audio/<sessionId>.json`；
   `workshop_compose_final` 接受 `audio { dialogue, bgm, loudnorm }`（BGM 缺省沿用会话设置），
-  合成后黑帧 / 冻结 / 静音观感自检读数随回包 `audit` 返回。
-- 行为与验收：两个 transport（stdio / http，`pnpm mcp:stdio` /
+  合成后黑帧 / 冻结 / 静音观感自检读数随回包 `audit` 返回。- 行为与验收：两个 transport（stdio / http，`pnpm mcp:stdio` /
   `pnpm mcp:http`）；**只可达本机回环**；HTTP origin 逐条登记
   （`MCP_HTTP_ALLOWED_ORIGINS`，不做通配）。会话绑定界面项目
   （`workshop_create_session` 可带 `projectId` 绑既有项目，缺省新建一对
@@ -2658,7 +2657,14 @@
   经标准契约口 `lora-name` / `lora-strength` 落到作者连线的 LoraLoader 端口——
   与 seed 口同款「连线才生效」口径，没连的工作流 unmatched 如实提示；
   ④ 视觉一致性评审可用（#2479：生图 rubric 对照定妆照）。
-- 落点：`src/lib/workshop/types.ts`（角色字段）、
+  ⑤ 自主 run 同样可达：拆镜时向模型要出场角色名，按已有角色名单匹配成 `characterIds`，
+  匹配不到的名字在 run 日志点名；逐镜生图在镜头无自带参考图时按出场顺序注入各角色定妆照
+  （identity 职责），镜头自带图时不抢槽位。
+- 落点：`src/server/agent/run-engine-execs-script.ts`（自主分镜角色关联）、
+  `src/lib/workshop/script-parse.ts`（角色名匹配共用规则）、
+  `src/lib/workshop/acting-reference.ts` + `src/lib/workshop/reference-roles.ts`（定妆照收集与回落）、
+  `src/server/agent/run-images.ts`（自主生图注入）、
+  `src/lib/workshop/types.ts`（角色字段）、
   `src/components/workshop/CharacterDesigner.tsx` + `hooks/use-character-lora-options.ts`（绑定 UI）、
   `src/lib/workflow/workflow-exposed-params.ts` / `workflow-param-classes.ts`（契约口）、
   `src/lib/workshop/workflow-encapsulation.ts`（值映射）、
@@ -2679,6 +2685,8 @@
   ⑧ 镜头版本（ISSUE #5503）：可「存一版」（原因必填、版本号严格递增）、锁定定稿（锁定版不能继续派生）、
   两版结构化 diff（提示词 / 参考图 / seed / 模型 / 结果图等键路径）、回滚（复制目标快照为新版本，不抹历史）、
   分支试拍（独立 branch 栈，不污染主线）。当前落本机版本库；项目内 JSON 列迁实体属 G-PROJ。
+  ⑨ 自主链路的逐镜生图在昂贵出图前复核角色引用：镜头指向不存在的角色 ⇒ 阻断本轮生图并把 run 落 failed，
+  其余质量口径（提示词未重算 / 时长 / 台词 / 轴线）仍只记日志。
 
 #### FR-QA-04 生图质量口径
 
