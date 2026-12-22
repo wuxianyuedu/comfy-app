@@ -17,7 +17,11 @@ import {
   characterIdsOf,
   checkStoryboardQuality,
 } from "~/lib/workshop/storyboard-quality";
-import { performanceRefsOf, threeViewRefsOf } from "~/lib/workshop/acting-reference";
+import {
+  performanceRefsOf,
+  portraitRefsOf,
+  threeViewRefsOf,
+} from "~/lib/workshop/acting-reference";
 import {
   normalizeReferenceRoles,
   orderedReferences,
@@ -69,6 +73,7 @@ async function generateOneShotImage(
   const roles = normalizeReferenceRoles(shot.referenceRoles, shotImages.length);
   const references = orderedReferences({
     performance: performanceRefsOf(row.characters, shot.characterIds),
+    portraits: portraitRefsOf(row.characters, shot.characterIds),
     shotImages,
     shotRoles: roles,
     threeViews: threeViewRefsOf(row.characters, shot.characterIds),
@@ -112,7 +117,8 @@ export async function execImages(
     return { ok: false, error: "缺少图类工作流（imageWorkflowId），无法逐镜生图" };
   }
   const shots = isShotArray(row.shots) ? row.shots : [];
-  /* 分镜质量口径：只读判据，问题只记日志不阻断——把「角色指向不到 / 提示词没重算 / 时长量级不对」挡在昂贵生图之前。 */
+  /* 分镜质量口径：其余问题只记日志；「镜头指向不存在的角色」在自主链路升级为阻断——
+   * 角色引用不可达时定妆照/三视图/表演参考全取不到，再花分钟级生图只会产出无一致性保障的图。 */
   const issues = checkStoryboardQuality({
     characterIds: characterIdsOf(row.characters),
     shots: shots.map((shot) => ({
@@ -128,6 +134,13 @@ export async function execImages(
   });
   if (issues.length > 0) {
     logger.warn(`分镜质量口径：${issues.map((issue) => issue.message).join("；")}`);
+  }
+  const unresolved = issues.filter((issue) => issue.kind === "unknown-character");
+  if (unresolved.length > 0) {
+    return {
+      ok: false,
+      error: `分镜角色引用不可达，停止逐镜生图：${unresolved.map((issue) => issue.message).join("；")}`,
+    };
   }
   const blocked = new Set(approvableShotIds(shots).blocked);
   const want = new Set(shotIds.filter((id) => !blocked.has(id)));

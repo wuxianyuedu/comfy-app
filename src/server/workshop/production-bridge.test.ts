@@ -89,7 +89,7 @@ describe("会话桥：create / update / get 与界面同一份真值", () => {
   });
 
   it("createSession 即绑定：会话行带 projectId，production 行在场", async () => {
-    const sessionId = await repo.createSession({
+    const { sessionId } = await repo.createSession({
       title: "桥测试",
       idea: "灵感",
     });
@@ -106,7 +106,7 @@ describe("会话桥：create / update / get 与界面同一份真值", () => {
   });
 
   it("AI 写 → production 与会话行镜像一致；界面直改 production → AI 下一次 get 读到", async () => {
-    const sessionId = await repo.createSession({ title: "双向" });
+    const { sessionId } = await repo.createSession({ title: "双向" });
     await repo.updateState(sessionId, {
       idea: "灵感",
       meta: {
@@ -249,7 +249,7 @@ describe("updateState 带变更基线（#4730）", () => {
   }
 
   it("慢 IO 期间界面改的剧本列保留，会话改的镜头列照常落库", async () => {
-    const sessionId = await repo.createSession({ title: "并发" });
+    const { sessionId } = await repo.createSession({ title: "并发" });
     const before = await repo.getSession(sessionId);
     if (!before) {
       throw new Error("会话不存在");
@@ -274,7 +274,7 @@ describe("updateState 带变更基线（#4730）", () => {
   });
 
   it("shots 按 shotId 叠加：会话覆盖同 id 镜头，界面新增的镜头保留", async () => {
-    const sessionId = await repo.createSession({ title: "镜头合并" });
+    const { sessionId } = await repo.createSession({ title: "镜头合并" });
     const before = await repo.getSession(sessionId);
     if (!before) {
       throw new Error("会话不存在");
@@ -302,7 +302,7 @@ describe("updateState 带变更基线（#4730）", () => {
   });
 
   it("相对基线无变化 → 不写 production，界面并发改动完整保留", async () => {
-    const sessionId = await repo.createSession({ title: "无变化" });
+    const { sessionId } = await repo.createSession({ title: "无变化" });
     const before = await repo.getSession(sessionId);
     if (!before) {
       throw new Error("会话不存在");
@@ -322,7 +322,7 @@ describe("updateState 带变更基线（#4730）", () => {
   });
 
   it("会话在慢 IO 期间被删 → 在途变更不再写 production（行检查在事务内）", async () => {
-    const sessionId = await repo.createSession({ title: "被删" });
+    const { sessionId } = await repo.createSession({ title: "被删" });
     const before = await repo.getSession(sessionId);
     if (!before) {
       throw new Error("会话不存在");

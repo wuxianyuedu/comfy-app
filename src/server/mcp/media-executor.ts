@@ -8,6 +8,7 @@
  */
 
 import type { SizeSpec } from "~/lib/media/size-presets";
+import type { ApprovalMode, ProductionRun, RunAction, RunSource } from "~/lib/production/run-types";
 
 export type RenderShotImageInput = {
   characterId?: string;
@@ -26,6 +27,8 @@ export type RenderShotImageInput = {
 
 export type RenderShotImageResult = {
   imageUrl?: string;
+  /** 本次实际使用的 seed（应用执行器缺省随机；原样传回可复现）。 */
+  seed?: number;
   status: "failed" | "submitted" | "succeeded";
   taskId?: string;
 };
@@ -47,14 +50,28 @@ export type RenderShotVideoResult = {
   videoUrl?: string;
 };
 
+export type ComposeMissingShot = {
+  order: number;
+  reason: string;
+  shotId: string;
+};
+
 export type ComposeInput = {
+  /** 成片帧率（1–120 的整数）；缺省沿用应用成片默认值。 */
+  fps?: number;
   render?: boolean;
+  /** 成片分辨率：1k/2k/4k，或别名 720p/1080p/1440p/2160p/4K；缺省 16:9 1k。 */
+  resolution?: string;
   sessionId: string;
+  /** 缺镜时是否严格拒绝合成；默认 true（缺镜不产出 mp4 并列出镜号）。 */
+  strict?: boolean;
   title?: string;
 };
 
 export type ComposeResult = {
+  error?: string;
   filmId?: string;
+  missingShots?: Array<ComposeMissingShot>;
   outputPath?: string;
   planPath?: string;
   renderNote?: string;
@@ -63,10 +80,42 @@ export type ComposeResult = {
 
 export type MediaTaskStatus = {
   error?: string;
+  filmId?: string;
   imageUrl?: string;
+  missingShots?: Array<ComposeMissingShot>;
+  /** 0–100 的粗粒度进度；拿不到时缺省（执行器不强造数字）。 */
+  progress?: number;
   status: "failed" | "pending" | "running" | "succeeded";
   taskId: string;
   videoUrl?: string;
+};
+
+/** 提交即回句柄的统一回包（ISSUE 7032）：提交那一刻就 resolve，
+ *  结果与进度走 `getTaskStatus` / MCP 的 `workshop_poll_task` 查询。 */
+export type SubmitTaskResult = {
+  error?: string;
+  /** 生图提交时实际使用的 seed（缺省随机；原样传回可复现）。 */
+  seed?: number;
+  status: "failed" | "submitted";
+  taskId?: string;
+};
+
+export type StartRunInput = {
+  approvalMode?: ApprovalMode;
+  autoReview?: boolean;
+  goal?: string;
+  imageWorkflowId?: string;
+  sessionId: string;
+  source?: RunSource;
+  videoWorkflowId?: string;
+};
+
+export type StartRunResult = {
+  action: RunAction;
+  engineKick: "kicked" | "unavailable";
+  projectId: string;
+  run: ProductionRun;
+  wrote: boolean;
 };
 
 export type WorkshopMediaExecutor = {
@@ -79,4 +128,13 @@ export type WorkshopMediaExecutor = {
   }): Promise<MediaTaskStatus & { pending?: boolean; url?: string }>;
   renderShotImage(input: RenderShotImageInput): Promise<RenderShotImageResult>;
   renderShotVideo(input: RenderShotVideoInput): Promise<RenderShotVideoResult>;
+  /** 启动 / 重启绑定项目的自主执行 run（应用内执行器会拉起推进引擎）。 */
+  startRun(input: StartRunInput): Promise<StartRunResult>;
+  /** 提交即回（ISSUE 7032）：成片合成（render=true 含应用成片管线）挂到后台跑，
+   *  立刻返回 taskId；结果经 `getTaskStatus` 查询。 */
+  submitCompose(input: ComposeInput): Promise<SubmitTaskResult>;
+  /** 提交即回（ISSUE 7032）：把生图任务挂进应用任务系统后立刻返回 taskId，
+   *  不在本次调用里等出图。产物与进度经 `getTaskStatus` 查询；会话态回写由
+   *  执行器在任务完成后自行补（对 MCP 客户端透明）。 */
+  submitShotImage(input: RenderShotImageInput): Promise<SubmitTaskResult>;
 };

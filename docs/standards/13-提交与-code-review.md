@@ -10802,6 +10802,40 @@ tag  同理，把 commit 换成 /-/git/tag-annotations/{tag}
 写死：`bindChannel` 收 `json` 旗标，机器档一行散文都不发（结论由那一行的 `code` 承载），
 并补了一条用例钉住「绑定命中时 `--json` 仍只有那行机器读数」。
 
+##### 13.5.33.16 2026-12-22 GA 判红/全量评论看不出成败、`--brief` 摘要漏判据级失败点（本仓）
+
+**改的是评论正文与摘要抽取，不动任何判定。** 一次判红/全量档的 PR 截图暴露一件事：GA 全量档
+（`scope=all`）那一条评论只写「GA 日志（run …）：4 个 job」+ 一行取回出口，读者读不出
+这一跑**是绿还是红**。同一次现场的两处根因：
+
+1. 上一轮删掉「判决 / 送达」两段解释时，`GA_JOB_RESULTS` 折出的结论也一起没了
+   （`ctx.verdictReadout` 传进 `relayLogs` 却没人读）⇒ 判绿与判红的评论只剩标题上
+   「个 job / 个失败 job」的差别，`scope=all` 那一档更是绿红同形；
+2. 摘要抽取面只认「文件(行,列) → 错误行」：判据级失败行（`[红] <判据>（退出码 …）`、
+   `[skip] <判据>（这一条没判：…）`）与整格红的日志**共用**那一形 —— 现场那一跑
+   77 条判据里「红 0、没判 1」，日志里一条编译器诊断都没有 ⇒ `extractFailureDigest`
+   回 0 条，`pnpm ship --gh-logs pr:<号> --brief` 与评论同时读成「没有失败点」；
+3. 摘要 0 条时评论直接跳过整块、什么都不说 —— 读者分不出「绿」还是「摘要没抽出来」。
+
+**落地的三件事**：
+
+| 面             | 动作                                                                                                                                                                                                                                                                                              |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 摘要抽取       | `extractFailureDigest` 补 `[红] <判据>（…）` 与 `[skip] <判据>（这一条没判：…）` 两形（`kind: gate-red` / `gate-skip`）；`renderCommentDigest` 标题带条数，与 `--brief` 同源                                                                                                                      |
+| 评论 / 描述    | `relayCommentBody` / `renderRelayDescriptionBlock` 各补一行 `relayVerdictLine`（判绿 / 判红 / 未判定 / `GA_JOB_RESULTS` 缺席，复用 `conclusionFromJobResults` / `verdictFromConclusion`）；按需档换标签为「本轮读数 · 不承重」；摘要 0 条时打 `RELAY_EMPTY_DIGEST_LINE`（「0 条可识别的失败行」） |
+| `--brief` 条数 | `renderBriefJob` 的条数改读 `digest.total`（去重后命中总数），不再拿 `rows.length` 比 —— 超上限时那行「…另有 N 条」会与它打架                                                                                                                                                                     |
+
+**边界**：评论里那一行是**只读读数**（`GA_JOB_RESULTS` 缺席时如实念「读不出」）；日志搬不到 /
+摘要抽 0 条都不改三态、不改本 run 的 conclusion、不拦合（与 §13.5.33.4 同口径）。marker 与
+附件链形状一字未动（本地读者只认这两件）。
+
+**逐笔对账**：`scripts/ship/ship-ga-logs-digest.mjs`（两种判据级形状 + 摘要标题）/
+`scripts/ci/ci-ga-logs-comment.mjs`（`relayVerdictLine` / `RELAY_EMPTY_DIGEST_LINE` /
+评论与描述各一行）/ `scripts/ci/ci-ga-logs-relay.mjs`（`jobResults` / `onDemand` 两项透传）/
+`scripts/ship/ship-gh-logs-render.mjs`（条数取 `total`）/ `tests/ci-ga-logs-relay.test.ts`
+（四档结论 + 绿红两形 + 空摘要 + 描述块同源）/ `tests/ship-ga-logs-digest.test.ts`
+（判据级两形 + 汇总噪声仍不冒充）/ `changelog.d/` 碎片。
+
 #### 13.5.34 2026-11-06 GA push 档：镜像仓 master 的文档链并行执行者（任务 3 并行期）
 
 新增 `.github/workflows/master-gate.yml`，在镜像仓 master 的 `push` 上跑文档链两格：
@@ -11619,7 +11653,7 @@ eslint 配置）：本机 1s 级；用库里那条 bin 的预算仍与 a11y 同�
   tsgolint 诉求面。
 - **复评触发**：同 #2638（全预设清零日），外加 tsgolint 引擎本身的大版本公告。
 
-**#2636 密钥扫描（gitleaks 之类）⇒ 不引入 gitleaks；且单子的「现状」读数不成立——判据已经在场。**
+**密钥扫描（gitleaks 之类）⇒ 不进 CI 常驻第二道闸；按需人工档另有一把 gitleaks 全历史扫描（见下），且单子的「现状」读数不成立——判据已经在场。**
 
 - 「仓内没有任何密钥扫描工具」搜漏了：`scripts/gates/check-tracked-secrets.cjs`（ISSUE #2157，
   launch-and-build.md §7.3 末节 / AGENTS 硬规则 17）就是这一格的执行者，两档都在岗——
@@ -11628,13 +11662,33 @@ eslint 配置）：本机 1s 级；用库里那条 bin 的预算仍与 a11y 同�
   **0 命中**。单子搜的是 `gitleaks / secret.?scan / 密钥扫描`，没搜 `tracked-secrets`
   这个名字——**搜不到 ≠ 不在场，判据 ⇄ 执行者以 `check-gate-executors.cjs` 的对账为准
   （§13.5.12）**。
-- gitleaks 相对现状的增量 = 更大的厂商签名库与熵检测；代价 = 二进制在这台节点的获取
-  （§13.5.3 那族下载根问题）+ 第二份规则源的去重口径（§13.5.29）+ 它必需的
-  allowlist/baseline——而现有判据**刻意没有**这三样（头注原话：那是「会被用来放走下一个
-  真凭据的通道」）。自研误报的学费仓里也付过一次：docs 里 redact 示例的占位密钥值曾被
-  通用密钥扫描器当真凭据误报。
-- **复评触发**：真实漏网事故且归因到形状缺口 ⇒ **扩现有判据的形状表**（`PREFIX_SHAPES`
-  一族），不引第二把尺。
+- **「不引入」的准确含义是不进 CI 常驻第二道闸**（不进 pre-commit、也不进 PR / 每日档流水线）：
+  密钥扫描这一格的**日常判决**只有一把尺 —— `check-tracked-secrets.cjs` 的三类形状表
+  （前缀锚定 / 赋值式 / URL 内嵌，形状名单是 `PREFIX_SHAPES` 一族）。
+- **按需人工档另有一把 gitleaks 全历史扫描**：`scripts/gates/check-secrets-history.mjs`
+  （`quality-gate.mjs` 的 `secretsHistory`，`run: false`；执行者登记在
+  `scripts/gates/.on-demand-duties.json` 的 `secrets-history` 行，不进钩子的理由同 §13.5.4
+  那条「全历史扫描与本次提交无关、且要外部 gitleaks 二进制」）。它扫的是**全历史**
+  （`git log --all`，配置在仓库根 `.gitleaks.toml`：默认规则 + 逐条核实过的白名单），
+  输出只报「提交 · 文件:行 · 规则名」、绝不回显内容；gitleaks 缺失或跑不起来退 2，
+  **不冒充「全历史干净」**。跑它的现场是整理依赖 / 安全巡检时的一次人工动作。
+- **两把尺的分工**：日常形状闸判「这次带进来的文字」（`--staged` 增量面 + `--all` 全仓被
+  跟踪文本）；按需 gitleaks 判「历史上提交过、后来删掉也仍在仓里」那一格。它相对现状的增量
+  = 更大的厂商签名库与熵检测；代价 = 二进制在这台节点的获取（§13.5.3 那族下载根问题）+
+  第二份规则源的去重口径（§13.5.29）+ 它必需的 allowlist —— 这三样只住在**按需档**里，
+  日常判据**刻意没有**（头注原话：那是「会被用来放走下一个真凭据的通道」）。自研误报的学费
+  仓里也付过一次：docs 里 redact 示例的占位密钥值曾被通用密钥扫描器当真凭据误报。
+- **复评触发**：日常形状闸那一格 = 真实漏网事故且归因到形状缺口 ⇒ 扩 `PREFIX_SHAPES`
+  一族；按需 gitleaks 那一格**仍不进 CI 常驻**（要它上闸先得有去重口径 §13.5.29 与另一条
+  独立读数）。
+- **两套名单不是互相矛盾的两套**：`PREFIX_SHAPES` 是**形状名单**（哪些形态算凭据，日常闸判它）；
+  `.gitleaks.toml` 是 **gitleaks 默认规则 + 白名单**（哪些已核实不是凭据，按需档用）——
+  两份东西回答的是两个不同的问题，刻意不互抄（形状缺口改 `PREFIX_SHAPES`，白名单只改
+  `.gitleaks.toml`）。白名单只收「逐条核实 + 最窄锚定」的写法：正则整串锚定（`^…$`）或
+  `regexTarget = "line"` 整行锚定，不写无界子串、不按整笔提交豁免（`commits = […]`）——
+  那两种写法会把同一行 / 同一笔里的真凭据一起放走（实测：`LLM_API_KEY=` 作无界子串时，
+  `api_key: LLM_API_KEY=<真凭据>` 那一行从命中变成 0 命中）。形态由
+  `tests/check-secrets-history.test.ts` 的三条守卫钉住。
 
 **#2635 vitest `--shard`（跨 job 分片）⇒ 维持现状（单子的方案 1）。**
 
@@ -13697,6 +13751,14 @@ pnpm ship --gh-logs pr:3195 --dry-run            # 只念计划（含按需触�
   判据 `tests/ship-ga-logs-on-demand.test.ts` ⑥ 组（空 sha 不认 / 判红档不冒充 / 短 sha 比前缀 /
   同附件不算新落地 / 整链念「没落地」不念「已落地」/ 触发带 `GA_LOG_MERGE_SHA`）+
   `tests/ci-ga-logs-on-demand.test.ts` ② 组。
+- **自动档的第二身份取的是源分支头，不是合成 merge**：marker 的 `sha=` 绑预合并 sha
+  （verdict 同源），而本地 `--gh-logs` 的认领口径是 CNB `pull_request` build 那一行的
+  `sha` = **源分支头**，两者恒不同 ⇒ 自动档判红 relay 认领不上、每次都退而发起一次按需
+  重跑。补写第二身份（marker 的 `head_sha=`）时取的是 `client_payload.cnb_commit`：payload
+  的 `head_sha` 是**平台合成的 merge 提交**（镜像工作区 HEAD），本地永远不会拿它当目标 sha，
+  写进去等于没写。守卫在 `tests/ci-ga-trigger-map.test.ts`（写回 `head_sha` 当场红）。
+  配套：`pickRelayForSha` 的 `shas` 读数两个身份都收 —— `sha-mismatch` 那一行只列 `sha=`
+  时，「第二身份写在了另一个 sha 上」这种形态在三行读数里看不出来。
   同批把 `pr:` 形态的站内优先分支按职责搬进 `ship-gh-logs-cnb-first.mjs`（`scripts/**`
   的文件长度是硬闸 900 行、无基线可登记，这一改把 `ship-gh-logs.mjs` 顶到 909 行）；
   判定一条没松，`shaMatches` / `shaVerdict` / `renderRelayLogs` 与 `renderHelpers()` 仍由

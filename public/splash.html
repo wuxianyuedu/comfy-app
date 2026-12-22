@@ -486,6 +486,21 @@
         throw new Error("tauri ipc unavailable");
       }
 
+      // 结构化壳错误的 code 读取（与 src/lib/shell/shell-command-error.ts 同形；
+      // 启动页是内联脚本不能 import，这里为分支保留最小解析）。旧壳纯文本 / 无 code
+      // 返回 null，调用方沿用原降级路径。
+      function shellErrorCode(error) {
+        try {
+          let value = error;
+          if (typeof value === "string") value = JSON.parse(value);
+          return value && typeof value === "object" && typeof value.code === "string"
+            ? value.code
+            : null;
+        } catch (e) {
+          return null;
+        }
+      }
+
       async function invoke(cmd, args) {
         try {
           return await invokeRaw(cmd, args);
@@ -732,6 +747,12 @@
           const data = await invokeRaw("get_server_activity");
           renderServerActivity(typeof data === "string" ? data.trim() : "");
         } catch (e) {
+          // 结构化壳错误 task_failed 是阻塞线程瞬时失败：继续轮询；旧壳没有
+          // 这条命令（无 code）或其它错误才让这一行永久退场。
+          if (shellErrorCode(e) === "shell.task_failed") {
+            console.warn("get_server_activity failed, will retry:", e);
+            return;
+          }
           serverActivityRetired = true;
           renderServerActivity("");
         }

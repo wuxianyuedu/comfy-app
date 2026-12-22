@@ -3,10 +3,12 @@
 
 import { z } from "zod";
 
+import { logger } from "~/lib/core/logger";
 import { productionRepository } from "~/lib/core/repository-production";
 import { completeLLM, completeLLMStructured, getLLMConfig } from "~/lib/llm/server";
 import { buildScriptMarkdownMessages } from "~/lib/llm/prompts";
 import { workshopUid } from "~/lib/workshop/script-parser";
+import { matchedCharacters } from "~/lib/workshop/script-parse";
 import {
   scriptDigestOf,
   REVIEW_MAX_RETRY,
@@ -19,6 +21,7 @@ import { fixed } from "~/lib/number-format";
 import { displayValue } from "~/lib/display-value";
 import { reviewScript, reviseScript } from "~/server/agent/review";
 import { errorMessage } from "~/lib/error-message";
+import { asRecord } from "~/lib/is-record";
 import { normalizeShotType, type Character, type Shot } from "~/lib/workshop/types";
 import type { Production } from "~/server/db/schema";
 
@@ -112,41 +115,73 @@ export async function execStoryboard(
     return { ok: false, error: "剧本为空，无法规划分镜" };
   }
   const cfg = await getLLMConfig();
+  /* 角色卡来自 JSON 列：逐项收窄成对象再喂给共用的名字匹配（界面通道同一条规则）。 */
+  const characters: Array<{ id?: unknown; name?: unknown }> = [];
+  if (Array.isArray(row.characters)) {
+    for (const item of row.characters) {
+      const rec = asRecord(item);
+      if (rec !== null) {
+        characters.push(rec);
+      }
+    }
+  }
+  const knownNames = characters
+    .filter((c) => typeof c.name === "string" && c.name !== "")
+    .map((c) => String(c.name));
   const items = await completeLLMStructured(
     cfg,
     [
       {
         role: "system",
         content:
-          '把剧本拆成分镜镜头序列，输出严格 JSON 数组，元素 {"sceneHeading":string,"description":string,"shotType"?:string}，不要多余文字。',
+          '把剧本拆成分镜镜头序列，输出严格 JSON 数组，元素 {"sceneHeading":string,"description":string,"shotType"?:string,"characterNames"?:string[]}；characterNames 只填已有角色名单里的名字，不要多余文字。',
       },
-      { role: "user", content: row.scriptMarkdown.slice(0, 8000) },
+      {
+        role: "user",
+        content: `已有角色名单（出场角色请从中取，名字原样返回）：${knownNames.join("、") || "(无)"}\n\n剧本：\n${row.scriptMarkdown.slice(0, 8000)}`,
+      },
     ],
     z.array(
       z.object({
         sceneHeading: z.string().optional(),
         description: z.string(),
         shotType: z.string().optional(),
+        characterNames: z.array(z.string()).optional(),
       }),
     ),
   );
   const shots: Array<Shot> = items
     .filter((it) => it.description.trim() !== "")
-    .map((it, i) => ({
-      id: workshopUid("shot"),
-      index: i,
-      sceneId: "",
-      sceneHeading: it.sceneHeading ?? "",
-      /* 外来景别值收进词表：缺省与非法值都回落默认档（normalizeShotType 的既定口径）。 */
-      shotType: normalizeShotType(it.shotType),
-      description: it.description,
-      characterIds: [],
-      prompt: it.description,
-      negativePrompt: "",
-      params: {},
-      status: "idle",
-      rev: 0,
-    }));
+    .map((it, i) => {
+      const names = it.characterNames ?? [];
+      const linked = matchedCharacters(names, characters);
+      const unmatched = names
+        .map((n) => n.trim())
+        .filter((n) => n !== "" && !linked.some((c) => c.name === n));
+      if (unmatched.length > 0) {
+        logger.warn(
+          `分镜第 ${i + 1} 镜的出场角色名未匹配到角色卡：${[...new Set(unmatched)].join("、")}`,
+        );
+      }
+      const characterIds = linked
+        .map((c) => (typeof c.id === "string" ? c.id : ""))
+        .filter((id) => id !== "");
+      return {
+        id: workshopUid("shot"),
+        index: i,
+        sceneId: "",
+        sceneHeading: it.sceneHeading ?? "",
+        /* 外来景别值收进词表：缺省与非法值都回落默认档（normalizeShotType 的既定口径）。 */
+        shotType: normalizeShotType(it.shotType),
+        description: it.description,
+        characterIds,
+        prompt: it.description,
+        negativePrompt: "",
+        params: {},
+        status: "idle",
+        rev: 0,
+      };
+    });
   if (shots.length === 0) {
     return { ok: false, error: "未解析出分镜镜头" };
   }

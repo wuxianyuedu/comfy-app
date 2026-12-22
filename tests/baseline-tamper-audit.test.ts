@@ -155,6 +155,12 @@ const AUDIT: Array<AuditEntry> = [
     reason: "棘轮已退役无成员（--update 写回空 rules）；手改 JSON 抬数不影响已翻硬闸的判据",
   },
   {
+    evidence:
+      "ui/ 基元登记（shadcn 原件 ⇄ 自写件两列），属登记表型；双向一致由 tests/ui-primitive-registry.test.ts 判",
+    file: "scripts/gates/.ui-primitive-registry.json",
+    kind: "registry",
+  },
+  {
     evidence: "视觉节奏角色与强调预算登记，属登记表型",
     file: "scripts/gates/.visual-rhythm.json",
     kind: "registry",

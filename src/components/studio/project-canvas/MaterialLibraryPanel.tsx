@@ -1,5 +1,9 @@
 "use client";
 
+/* 与资源库整页 `library/ResourceLibrary` 的剩余重合是外层骨架的 class 串：结果区同源
+ * （`MaterialLibraryContent`）、状态同源（`use-material-library`）。不合并的理由见那一侧
+ * 文件头：一个是整页、一个是画布抽屉，合起来要靠 props 猜「这屏在哪」。 */
+
 import { ChevronLeft, CircleHelp, Plus, Search, X } from "lucide-react";
 import { Hint } from "~/components/ui/hint";
 import { textHandler } from "~/lib/form-props";

@@ -1,0 +1,57 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+import * as orchestrator from "~/server/workshop/orchestrator";
+import {
+  DEFAULT_SHOT_LIMIT,
+  MAX_SHOT_LIMIT,
+  SESSION_INCLUDES,
+  projectWorkshopSession,
+} from "./workshop-session-projection";
+
+export function registerGetSessionTool(
+  server: McpServer,
+  json: (value: unknown) => { content: Array<{ text: string; type: "text" }> },
+): void {
+  server.registerTool(
+    "workshop_get_session",
+    {
+      title: "获取会话状态（按需投影）",
+      description:
+        "按 include 投影返回会话状态：默认只回镜头摘要（id / 序号 / 状态 / 有无图 / 有无片 / 评审结论），剧本、角色、场景按需取；镜头支持 shotOffset/shotLimit 分页，shotDetail=full 才回完整镜头。",
+      inputSchema: {
+        sessionId: z.string().describe("会话 id"),
+        include: z
+          .array(z.enum(SESSION_INCLUDES))
+          .optional()
+          .describe('要包含的集合：script / characters / scenes / shots；缺省 ["shots"]'),
+        shotDetail: z
+          .enum(["summary", "full"])
+          .optional()
+          .describe("镜头详情级别：summary 摘要（默认）/ full 完整镜头"),
+        shotOffset: z.number().int().min(0).optional().describe("镜头分页偏移，默认 0"),
+        shotLimit: z
+          .number()
+          .int()
+          .min(1)
+          .max(MAX_SHOT_LIMIT)
+          .optional()
+          .describe(`镜头分页大小，默认 ${DEFAULT_SHOT_LIMIT}，上限 ${MAX_SHOT_LIMIT}`),
+        offset: z.number().int().min(0).optional().describe("shotOffset 的别名"),
+        limit: z.number().int().min(1).max(MAX_SHOT_LIMIT).optional().describe("shotLimit 的别名"),
+      },
+    },
+    async (args) => {
+      const state = await orchestrator.getSession(args.sessionId);
+      if (!state) {
+        throw new Error(`工坊会话不存在：${args.sessionId}`);
+      }
+      const projected = projectWorkshopSession(state, {
+        include: args.include ?? ["shots"],
+        shotDetail: args.shotDetail ?? "summary",
+        shotOffset: args.shotOffset ?? args.offset ?? 0,
+        shotLimit: args.shotLimit ?? args.limit ?? DEFAULT_SHOT_LIMIT,
+      });
+      return json({ sessionId: args.sessionId, ...projected });
+    },
+  );
+}

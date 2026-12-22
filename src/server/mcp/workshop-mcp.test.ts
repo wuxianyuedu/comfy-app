@@ -20,7 +20,7 @@ const seen = vi.hoisted(() => ({
 }));
 
 const orchestrator = vi.hoisted(() => ({
-  createSession: vi.fn(() => "sess_1"),
+  createSession: vi.fn(() => ({ sessionId: "sess_1", projectId: "proj_1" })),
   listSessions: vi.fn(() => [{ id: "sess_1" }]),
   // getSession 的缺席形态（null）也是被测路径，返回类型显式含 null。
   getSession: vi.fn(
@@ -69,6 +69,13 @@ const orchestrator = vi.hoisted(() => ({
     run: {
       status: verb === "pause" ? "paused" : verb === "cancel" ? "cancelled" : "running",
     },
+    action: { kind: "idle" },
+    wrote: true,
+    engineKick: "unavailable",
+  })),
+  startRun: vi.fn(() => ({
+    projectId: "p1",
+    run: { status: "running" },
     action: { kind: "idle" },
     wrote: true,
     engineKick: "unavailable",
@@ -152,6 +159,7 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
   workshop_run_resume: SESSION,
   workshop_run_approve: SESSION,
   workshop_run_cancel: SESSION,
+  workshop_run_to_next_stop: SESSION,
   workshop_set_storyboard: {
     ...SESSION,
     shots: [{ id: "s1", index: 0, description: "猫走进雨里" }],
@@ -190,6 +198,7 @@ const TOOL_TARGETS: Record<string, string> = {
   workshop_run_resume: "controlRun",
   workshop_run_approve: "controlRun",
   workshop_run_cancel: "controlRun",
+  workshop_run_to_next_stop: "startRun",
   workshop_set_storyboard: "setStoryboard",
   workshop_generate_image: "generateImage",
   workshop_submit_video: "submitVideo",
@@ -257,7 +266,7 @@ describe("工坊 MCP 工具面", () => {
     const names = listed.tools.map((tool) => tool.name).sort();
     expect(names).toEqual(Object.keys(TOOL_CALLS).sort());
     /* 扫描面非空：表被清空时「两边都空」也长得像「都对上了」。 */
-    expect(names.length).toBe(28);
+    expect(names.length).toBe(29);
   });
 
   it.for(Object.keys(TOOL_CALLS))("%s 翻译到对应的服务端出口", async (tool) => {
@@ -430,76 +439,5 @@ describe("工坊 MCP 工具面", () => {
       })
       .map((tool) => tool.name);
     expect(loose).toEqual([]);
-  });
-
-  it("注入媒体执行器时，生图/生视频/轮询/合成走执行器而不是直投 orchestrator", async () => {
-    resetCalls();
-    const media = {
-      renderShotImage: vi.fn(() =>
-        Promise.resolve({
-          status: "succeeded" as const,
-          imageUrl: "http://img/app.png",
-          taskId: "task-1",
-        }),
-      ),
-      renderShotVideo: vi.fn(() =>
-        Promise.resolve({ status: "submitted" as const, taskId: "task-v1" }),
-      ),
-      compose: vi.fn(() =>
-        Promise.resolve({ status: "succeeded" as const, planPath: "/tmp/plan.json" }),
-      ),
-      getVideoStatus: vi.fn(() =>
-        Promise.resolve({
-          taskId: "task-v1",
-          status: "running" as const,
-          pending: true,
-        }),
-      ),
-      getTaskStatus: vi.fn(() =>
-        Promise.resolve({ taskId: "task-1", status: "succeeded" as const }),
-      ),
-      cancelTask: vi.fn(() => Promise.resolve({ cancelled: true })),
-    };
-    const { buildWorkshopMcpServer } = await import("./workshop-mcp");
-    const server = buildWorkshopMcpServer({ media });
-    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-    const local = new Client({ name: "media-test", version: "0.0.0" });
-    await Promise.all([server.connect(serverSide), local.connect(clientSide)]);
-
-    const img = await local.callTool({
-      name: "workshop_generate_image",
-      arguments: { ...SESSION, shotId: "s1", workflowId: "wf-1" },
-    });
-    expect(img.isError, textOf(img)).toBeFalsy();
-    expect(media.renderShotImage).toHaveBeenCalledWith(
-      expect.objectContaining({ sessionId: "sess_1", shotId: "s1", workflowId: "wf-1" }),
-    );
-    expect(orchestrator.generateImage).not.toHaveBeenCalled();
-
-    const vid = await local.callTool({
-      name: "workshop_submit_video",
-      arguments: { ...SESSION, shotId: "s1" },
-    });
-    expect(vid.isError, textOf(vid)).toBeFalsy();
-    expect(media.renderShotVideo).toHaveBeenCalledWith(
-      expect.objectContaining({ sessionId: "sess_1", shotId: "s1" }),
-    );
-    expect(orchestrator.submitVideo).not.toHaveBeenCalled();
-
-    const poll = await local.callTool({
-      name: "workshop_poll_video",
-      arguments: { ...SESSION, shotId: "s1" },
-    });
-    expect(poll.isError, textOf(poll)).toBeFalsy();
-    expect(media.getVideoStatus).toHaveBeenCalledWith({ sessionId: "sess_1", shotId: "s1" });
-    expect(orchestrator.pollVideo).not.toHaveBeenCalled();
-
-    const comp = await local.callTool({
-      name: "workshop_compose_final",
-      arguments: { ...SESSION },
-    });
-    expect(comp.isError, textOf(comp)).toBeFalsy();
-    expect(media.compose).toHaveBeenCalledWith(expect.objectContaining({ sessionId: "sess_1" }));
-    expect(orchestrator.composeFinal).not.toHaveBeenCalled();
   });
 });

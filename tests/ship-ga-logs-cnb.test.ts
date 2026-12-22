@@ -344,6 +344,29 @@ describe("⑤ 按 sha 挑 relay（ISSUE #5890）", () => {
     ).toBe("only-sha");
   });
 
+  /* 补写第二身份那一改（`head_sha=`）空转了一轮的原因：`sha-mismatch` 的读数只列 relay
+   * 的 `sha=`，读的人看不到「第二身份写在了另一个 sha 上」。列表里两个身份都收。 */
+  it("pickRelayForSha：`shas` 两个身份都收（sha= 与 head_sha=），sha-mismatch 才看得出写错对象", () => {
+    const base = {
+      assetPath: "",
+      bytes: 9,
+      headSha: "",
+      jobs: 1,
+      pr: "7266",
+      run: "1",
+      scope: "failed",
+      sha: "",
+    };
+    const MERGE_SHA = "c".repeat(40);
+    const HEAD_SHA = "e".repeat(40);
+    const miss = pickRelayForSha(
+      [{ ...base, assetPath: "auto", sha: MERGE_SHA, headSha: HEAD_SHA }],
+      "d".repeat(40),
+    );
+    expect(miss.match).toBeNull();
+    expect(miss.shas).toEqual([MERGE_SHA, HEAD_SHA]);
+  });
+
   it("listRelayComments：列表读到但没有 marker ⇒ hits 空、read=true；列表读不到 ⇒ read=false", () => {
     expect(
       listRelayComments(fakeRun({ "list-comments": envelope([{ body: "x", id: "1" }]) }), "a/b", 1),

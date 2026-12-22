@@ -17,6 +17,18 @@ const getVideoStatus = vi.fn(() => Promise.resolve({ status: "running" as const,
 const compose = vi.fn(() =>
   Promise.resolve({ status: "succeeded" as const, planPath: "/tmp/plan.json" }),
 );
+const submitShotImage = vi.fn(() =>
+  Promise.resolve({ status: "submitted" as const, taskId: "t-img" }),
+);
+const submitCompose = vi.fn(() =>
+  Promise.resolve({ status: "submitted" as const, taskId: "compose:s1" }),
+);
+const getTaskStatus = vi.fn(() =>
+  Promise.resolve({ taskId: "t-img", status: "running" as const, progress: 40 }),
+);
+const startRun = vi.fn(() =>
+  Promise.resolve({ engineKick: "kicked" as const, projectId: "p1", wrote: true }),
+);
 
 vi.mock("~/server/db", async () => {
   const { createTestDb } = await import("../../../../tests/helpers/test-db");
@@ -27,7 +39,16 @@ vi.mock("~/lib/core/logger", () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 vi.mock("~/server/api/workshop-media-executor", () => ({
-  createAppMediaExecutor: () => ({ renderShotImage, renderShotVideo, getVideoStatus, compose }),
+  createAppMediaExecutor: () => ({
+    renderShotImage,
+    renderShotVideo,
+    getVideoStatus,
+    compose,
+    submitShotImage,
+    submitCompose,
+    getTaskStatus,
+    startRun,
+  }),
 }));
 
 import { createCallerFactory } from "~/server/api/trpc";
@@ -64,5 +85,44 @@ describe("workshop router media procedures", () => {
     const res = await caller().composeFinal({ sessionId: "s1", render: false });
     expect(res.status).toBe("succeeded");
     expect(compose).toHaveBeenCalledWith({ sessionId: "s1", render: false, title: undefined });
+  });
+
+  it("submitShotImage delegates to app media executor（提交即回，ISSUE 7032）", async () => {
+    const res = await caller().submitShotImage({ sessionId: "s1", shotId: "shot-1" });
+    expect(res.status).toBe("submitted");
+    expect(res.taskId).toBe("t-img");
+    expect(submitShotImage).toHaveBeenCalledWith(
+      expect.objectContaining({ sessionId: "s1", shotId: "shot-1" }),
+    );
+  });
+
+  it("submitCompose delegates to app media executor（合成后台跑，ISSUE 7032）", async () => {
+    const res = await caller().submitCompose({ sessionId: "s1", render: true });
+    expect(res.status).toBe("submitted");
+    expect(res.taskId).toBe("compose:s1");
+    expect(submitCompose).toHaveBeenCalledWith({ sessionId: "s1", render: true });
+  });
+
+  it("getTaskStatus delegates to app media executor（progress 透传）", async () => {
+    const res = await caller().getTaskStatus({ taskId: "t-img" });
+    expect(res.status).toBe("running");
+    expect(res.progress).toBe(40);
+    expect(getTaskStatus).toHaveBeenCalledWith("t-img");
+  });
+
+  it("startRun delegates to app media executor", async () => {
+    const res = await caller().startRun({
+      sessionId: "s1",
+      approvalMode: "auto",
+      autoReview: true,
+      goal: "跑到分镜",
+    });
+    expect(res.engineKick).toBe("kicked");
+    expect(startRun).toHaveBeenCalledWith({
+      sessionId: "s1",
+      approvalMode: "auto",
+      autoReview: true,
+      goal: "跑到分镜",
+    });
   });
 });

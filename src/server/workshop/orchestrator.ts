@@ -16,7 +16,12 @@ import {
   REVIEW_MAX_RETRY,
   toRunView,
 } from "~/lib/production/run-types";
-import { runControlDecision, type RunControlVerb } from "~/lib/production/run-control";
+import {
+  runControlDecision,
+  runStartDecision,
+  type RunControlVerb,
+  type RunStartInput,
+} from "~/lib/production/run-control";
 import { fireAndForget } from "~/lib/async-action";
 import { parseIdeaToScenes } from "~/lib/workshop/script-parser";
 import {
@@ -27,7 +32,12 @@ import {
   parseExtractedCharacters,
   parseExtractedShots,
 } from "~/lib/workshop/script-parse";
-import { readProductionRunRow, resolveOwnerUserId, writeProductionRun } from "./production-bridge";
+import {
+  mutateProductionRun,
+  readProductionRunRow,
+  resolveOwnerUserId,
+  writeProductionRun,
+} from "./production-bridge";
 import { completeWorkshopLLM, getWorkshopLLMConfig } from "./llm";
 import * as repo from "./repository";
 import {
@@ -43,7 +53,8 @@ import type { WorkshopSessionState } from "./types";
 
 /** 会话创建的去重窗口与指纹账（ISSUE #3852，见 createSession 内注释）。 */
 const CREATE_DEDUP_TTL_MS = 5 * 60_000;
-type CreateFingerprintEntry = { at: number; session: Promise<string> };
+type CreatedSession = { projectId: string; sessionId: string };
+type CreateFingerprintEntry = { at: number; session: Promise<CreatedSession> };
 
 function createFingerprintStore(): Map<string, CreateFingerprintEntry> {
   /* 进程级的那一格用不带下划线的键名（#6444 清账）：它只是 globalThis 上的一个私有槽，
@@ -55,7 +66,7 @@ function createFingerprintStore(): Map<string, CreateFingerprintEntry> {
   return g.workshopCreateDedupV1;
 }
 
-export async function createSession(input: repo.CreateSessionInput = {}): Promise<string> {
+export async function createSession(input: repo.CreateSessionInput = {}): Promise<CreatedSession> {
   /* 重试去重（ISSUE #3852）：MCP 工具超时重试 / 模型对同一指令二次调用时，
    * 参数逐字相同——按参数指纹在短窗口内返回既有会话，不再重复建
    * 「会话 + 项目 + production」三件套。显式绑 projectId 的调用同样参与：
@@ -83,10 +94,10 @@ export async function createSession(input: repo.CreateSessionInput = {}): Promis
   if (hit !== undefined && now - hit.at < CREATE_DEDUP_TTL_MS) {
     /* 命中还要复核会话仍在：测试夹具会整库重置，生产侧也可能删会话；
      * 已消失的命中按未命中处理（重新创建）—— 去重不跨「会话已消失」。 */
-    const id = await hit.session;
-    const existing = await repo.getSession(id);
+    const created = await hit.session;
+    const existing = await repo.getSession(created.sessionId);
     if (existing) {
-      return id;
+      return created;
     }
     store.delete(dedupKey);
   }
@@ -150,6 +161,44 @@ async function kickEngineIfPossible(projectId: string): Promise<EngineKick> {
   } catch {
     return "unavailable";
   }
+}
+
+/** 启动 / 重启自主执行（MCP 复合工具薄封装 run.start）：与 tRPC run.start 共用
+ *  `runStartDecision` 裁决与同一份 `production.run` 列；应用内宿主会拉起推进引擎。 */
+export async function startRun(
+  id: string,
+  input: RunStartInput = {},
+): Promise<{
+  action: ReturnType<typeof planNextRunAction>;
+  engineKick: EngineKick;
+  projectId: string;
+  run: ReturnType<typeof normalizeProductionRun>;
+  wrote: boolean;
+}> {
+  const state = await repo.getSession(id);
+  if (!state) {
+    throw new Error(`工坊会话不存在：${id}`);
+  }
+  if (!state.projectId) {
+    throw new Error("会话未绑定项目，没有 run 可启动");
+  }
+  const outcome = await mutateProductionRun(state.projectId, (current) =>
+    runStartDecision(current, input, "mcp"),
+  );
+  if (!outcome) {
+    throw new Error("会话绑定的项目还没有生产数据（先在工坊产出内容再启动）");
+  }
+  const status = await getRunStatus(id);
+  const engineKick: EngineKick = outcome.wrote
+    ? await kickEngineIfPossible(state.projectId)
+    : "unavailable";
+  return {
+    action: status.action,
+    engineKick,
+    projectId: state.projectId,
+    run: outcome.next,
+    wrote: outcome.wrote,
+  };
 }
 
 /**

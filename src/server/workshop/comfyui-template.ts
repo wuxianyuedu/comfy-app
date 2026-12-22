@@ -7,11 +7,17 @@ export function substitutePlaceholders(
   template: unknown,
   vars: {
     audio?: string;
+    cfg?: number;
+    checkpoint?: string;
     height?: number;
     image?: string;
     images?: Array<string>;
     negative?: string;
     prompt: string;
+    samplerName?: string;
+    scheduler?: string;
+    seed?: number;
+    steps?: number;
     width?: number;
   },
 ): unknown {
@@ -28,32 +34,81 @@ export function substitutePlaceholders(
 
 type SubVars = {
   audio?: string;
+  cfg?: number;
+  checkpoint?: string;
   height?: number;
   image?: string;
   images?: Array<string>;
   negative?: string;
   prompt: string;
+  samplerName?: string;
+  scheduler?: string;
+  seed?: number;
+  steps?: number;
   width?: number;
 };
+
+/** 数字占位符整格命中时保留数字类型（ComfyUI 的 seed/steps/size 等节点字段吃 number）。 */
+function exactNumericPlaceholder(value: string, vars: SubVars): number | null {
+  if (value === "{{seed}}" && vars.seed !== undefined) {
+    return vars.seed;
+  }
+  if (value === "{{width}}" && vars.width !== undefined) {
+    return vars.width;
+  }
+  if (value === "{{height}}" && vars.height !== undefined) {
+    return vars.height;
+  }
+  if (value === "{{steps}}" && vars.steps !== undefined) {
+    return vars.steps;
+  }
+  if (value === "{{cfg}}" && vars.cfg !== undefined) {
+    return vars.cfg;
+  }
+  return null;
+}
+
+/** 可选数字按文本占位：缺省按空串替换。 */
+function optionalNumberText(value: number | undefined): string {
+  return value === undefined ? "" : String(value);
+}
+
+const PLACEHOLDER_RESOLVERS: Array<[string, (vars: SubVars) => string]> = [
+  ["{{prompt}}", (vars) => vars.prompt],
+  ["{{negative}}", (vars) => vars.negative ?? ""],
+  ["{{image}}", (vars) => vars.image ?? vars.images?.[0] ?? ""],
+  ["{{audio}}", (vars) => vars.audio ?? ""],
+  ["{{width}}", (vars) => optionalNumberText(vars.width)],
+  ["{{height}}", (vars) => optionalNumberText(vars.height)],
+  ["{{seed}}", (vars) => optionalNumberText(vars.seed)],
+  ["{{steps}}", (vars) => optionalNumberText(vars.steps)],
+  ["{{cfg}}", (vars) => optionalNumberText(vars.cfg)],
+  ["{{checkpoint}}", (vars) => vars.checkpoint ?? ""],
+  ["{{samplerName}}", (vars) => vars.samplerName ?? ""],
+  ["{{scheduler}}", (vars) => vars.scheduler ?? ""],
+];
+
+/** 字符串值：整格数字占位保留 number，其余按占位符表依次替换（含多图）。 */
+function substituteInString(value: string, vars: SubVars): unknown {
+  const numeric = exactNumericPlaceholder(value, vars);
+  if (numeric !== null) {
+    return numeric;
+  }
+  let out = value;
+  for (const [token, resolve] of PLACEHOLDER_RESOLVERS) {
+    out = out.split(token).join(resolve(vars));
+  }
+  const images = vars.images ?? [];
+  for (const [index, image] of images.entries()) {
+    out = out.split(`{{image${index + 1}}}`).join(image);
+  }
+  return out;
+}
+
 /** 深度遍历：字符串值做占位替换，数组 / 对象递归，其余原样返回。 */
 function substituteInValue(value: unknown, vars: SubVars): unknown {
   if (typeof value === "string") {
-    let out = value
-      .split("{{prompt}}")
-      .join(vars.prompt)
-      .split("{{negative}}")
-      .join(vars.negative ?? "");
-    out = out
-      .split("{{image}}")
-      .join(vars.image ?? vars.images?.[0] ?? "")
-      .split("{{audio}}")
-      .join(vars.audio ?? "");
-    out = out.split("{{width}}").join(vars.width === undefined ? "" : String(vars.width));
-    out = out.split("{{height}}").join(vars.height === undefined ? "" : String(vars.height));
-    for (let i = 0; i < (vars.images?.length ?? 0); i++) {
-      out = out.split(`{{image${i + 1}}}`).join(vars.images?.[i] ?? "");
-    }
-    return out;
+    return substituteInString(value, vars);
   }
   if (Array.isArray(value)) {
     return value.map((item) => substituteInValue(item, vars));

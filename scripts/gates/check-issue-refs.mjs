@@ -73,7 +73,14 @@ const REF_RE = /#[1-9]\d{2,}(?![-\w])/g;
 
 /** 不进扫描面的落点（机器生成 / 锁文件 / 非文本）。 */
 const SKIP_NAMES = new Set(["pnpm-lock.yaml", "package-lock.json", "yarn.lock"]);
-const SCAN_EXT_RE = /\.(?:mjs|cjs|js|jsx|ts|tsx|md|json|yml|yaml|ps1|sh|txt)$/;
+/**
+ * 进扫描面的扩展名：凡是团队会写注释 / 正文的源文件都要在册。
+ *
+ * Rust 壳的 `.rs` 没有例外 —— 扩展名名单漏掉一种，那种落点就整类静默放行：
+ * 同一句引用写在别处当场判红、写在壳里却没人管，口径就不一致了。名单是判据的一部分，
+ * 不是「顺手列几种」；新增源文件类型时先加这里，再谈豁免。
+ */
+const SCAN_EXT_RE = /\.(?:mjs|cjs|js|jsx|ts|tsx|md|json|yml|yaml|ps1|sh|txt|rs)$/;
 
 /**
  * 历史面：一份份「当时说了什么」的记录，不受本判据约束。

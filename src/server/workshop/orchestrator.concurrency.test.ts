@@ -48,7 +48,7 @@ vi.mock("./repository", () => {
       return sleep(delays.create).then(() => {
         const id = `sess_${calls.createSession}_${Math.random().toString(36).slice(2)}`;
         store.set(id, makeState(input));
-        return id;
+        return { sessionId: id, projectId: "proj_mock" };
       });
     }),
     getSession: vi.fn((id: string) =>
@@ -139,7 +139,7 @@ vi.mock("./api-channel", () => ({
 }));
 
 vi.mock("./comfyui", () => ({
-  generateImageViaComfyUI: vi.fn(() => Promise.resolve("file://comfy/1.png")),
+  generateImageViaComfyUI: vi.fn(() => Promise.resolve({ seed: 42, url: "file://comfy/1.png" })),
   submitVideoViaComfyUI: vi.fn(() => Promise.resolve({ url: "file://comfy/v.mp4" })),
   saveComfySettings: vi.fn((p: unknown) => p),
   resolveComfyBase: vi.fn(() => "http://127.0.0.1:8188"),
@@ -154,14 +154,13 @@ vi.mock("./final-compose", () => ({
     segments: [],
   })),
   writeCompositionPlan: vi.fn(() => Promise.resolve("/data/workshop-compositions/x.json")),
-  renderComposition: vi.fn(() => Promise.resolve({ ok: false, note: "no ffmpeg" })),
 }));
 
 import * as orchestrator from "./orchestrator";
 
 /** 走完整管线到一个「有分镜」的会话（镜头数来自分镜师 mock 的两条）。 */
 async function setupSessionWithShots(idea: string): Promise<string> {
-  const id = await orchestrator.createSession({ idea });
+  const { sessionId: id } = await orchestrator.createSession({ idea });
   await orchestrator.setIdea(id, idea);
   await orchestrator.generateScript(id);
   await orchestrator.extractCharacters(id);
@@ -250,19 +249,19 @@ describe("workshop orchestrator 有序性 / 并发回归", () => {
   it("#3908 创建失败撤掉占位：TTL 窗口内的下一次调用重新创建", async () => {
     flags.failNextCreate = true;
     await expect(orchestrator.createSession({ idea: "fail-then-ok" })).rejects.toThrow("建库失败");
-    const id = await orchestrator.createSession({ idea: "fail-then-ok" });
+    const { sessionId: id } = await orchestrator.createSession({ idea: "fail-then-ok" });
     expect(store.has(id)).toBe(true);
     expect(calls.createSession).toBe(2);
   });
 
   it("#3852 顺序重试仍走去重：命中返回同一会话；会话已消失则重建", async () => {
-    const first = await orchestrator.createSession({ idea: "seq-dedup" });
-    const again = await orchestrator.createSession({ idea: "seq-dedup" });
+    const { sessionId: first } = await orchestrator.createSession({ idea: "seq-dedup" });
+    const { sessionId: again } = await orchestrator.createSession({ idea: "seq-dedup" });
     expect(again).toBe(first);
     expect(calls.createSession).toBe(1);
 
     await orchestrator.deleteSession(first);
-    const rebuilt = await orchestrator.createSession({ idea: "seq-dedup" });
+    const { sessionId: rebuilt } = await orchestrator.createSession({ idea: "seq-dedup" });
     expect(rebuilt).not.toBe(first);
     expect(calls.createSession).toBe(2);
   });

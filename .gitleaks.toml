@@ -3,8 +3,14 @@ title = "ComfyAPP gitleaks policy"
 [extend]
 useDefault = true
 
+# ── 这份白名单的口径（规范 §13.5.32 的按需档）───────────────────────────────
+# 每条都必须「逐条核实过」且「最窄锚定」：正则要 ^…$ 整串锚定，或 regexTarget = "line"
+# 整行锚定；禁用无界子串（`LLM_API_KEY=` 那种写法会把写着真凭据的同一行一起放走）。
+# 不按整笔提交豁免（commits = [...]）：那等于把那一笔里所有真凭据一起放行，而「这一笔里
+# 只有某个字符串不是凭据」完全可以用窄正则说清。
+
 [[allowlists]]
-description = "测试夹具里的示例密钥 / 占位（逐条核实：均为测试断言用的假值，不是可用凭据）"
+description = "测试夹具里的示例密钥 / 占位：均为测试断言用的假值（逐段拼接构造，文件文本里没有完整实体）"
 paths = [
   '''^tests/ci-build-readout\.test\.ts$''',
   '''^tests/check-tracked-secrets\.test\.ts$''',
@@ -13,9 +19,10 @@ paths = [
 ]
 
 [[allowlists]]
-description = "CI 锁的 key 名（probe-2363-b-stage，不是凭据）与空的 LLM_API_KEY 示例行"
-regexes = ['''probe-2363-b-stage''', '''LLM_API_KEY=''']
+description = "两处非凭据的值：CI 锁的 key 名（probe-2363-b-stage）与历史里那个符号键名（__comfySilentProbeV1，该行后续已改）"
+regexes = ['''^probe-2363-b-stage$''', '''^__comfySilentProbeV1$''']
 
 [[allowlists]]
-description = "历史提交里已改掉的两处非凭据：SILENT_PROBE_KEY 是符号键（该行后续已改）；空的 LLM_API_KEY 示例（值本来就是空）"
-commits = ["d2b8d8cbb1c1f591bf3d770311f9ba373c5cf6c8", "0f80e38b8a0b99eab6f630a67335d0f697f3708f"]
+description = "空的 LLM_API_KEY 示例行（旧文档里的示例，值本来就是空）：整行锚定，只放行等号后为空的写法，填了值的行照旧命中"
+regexTarget = "line"
+regexes = ['''(?m)^\s*LLM_API_KEY=\s*$''']

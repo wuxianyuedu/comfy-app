@@ -46,8 +46,7 @@ function resolveCiSlotCacheRoot() {
       encoding: "utf8",
     });
     /* spawnSync 出参：起不来 / 无输出时 stdout 实测为 null，@types/node 按非空标，保留空串兜底。 */
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    const store = String(res.stdout ?? "").trim();
+    const store = typeof res.stdout === "string" ? res.stdout.trim() : "";
     if (res.status !== 0 || !store) {
       return null;
     }

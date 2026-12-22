@@ -132,7 +132,10 @@ export type CreateSessionInput = {
   userId?: string | null;
 };
 
-export async function createSession(input: CreateSessionInput = {}): Promise<string> {
+/** 新建会话并绑一对 project + production；回包带真实 projectId，供 MCP / CLI 直接交接（proj_*）。 */
+export async function createSession(
+  input: CreateSessionInput = {},
+): Promise<{ projectId: string; sessionId: string }> {
   const id = createId();
   // 桥（#2482）：每个新会话创建即绑定一份界面真值（project + production），
   // 外部 AI 写的内容从第一刻起就在界面上可见（FR-AG-01③）。
@@ -153,7 +156,7 @@ export async function createSession(input: CreateSessionInput = {}): Promise<str
     idea: input.idea ?? "",
   };
   await workshopDb.insert(workshopSession).values(insert);
-  return id;
+  return { projectId, sessionId: id };
 }
 
 export async function getSession(id: string): Promise<WorkshopSessionState | null> {

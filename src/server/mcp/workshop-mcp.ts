@@ -11,20 +11,28 @@ import { APP_VERSION } from "~/lib/app-version";
 import { characterListInputSchema, isProjectType, shotListInputSchema } from "~/lib/workshop/types";
 import { storyboardFieldWarnings } from "~/lib/workshop/storyboard-field-warnings";
 import { logger } from "~/lib/core/logger";
-import { saveComfySettings } from "~/server/workshop/comfyui";
 import * as orchestrator from "~/server/workshop/orchestrator";
 import {
-  registerMediaTools,
   registerRunAnalysisTools,
-  registerTaskTools,
+  registerWorkshopComposeTool,
   SERVER_INSTRUCTIONS,
 } from "./workshop-mcp-parts";
+import { registerMediaTools } from "./workshop-media-tools";
+import { registerTaskTools } from "./workshop-task-tools";
+import { registerComfyWorkflowTool } from "./workshop-comfy-workflow-tool";
+import { registerWorkshopRunToNextStopTool } from "./workshop-run-next-stop-tool";
+import { registerGetSessionTool } from "./workshop-session-tool";
 import type { WorkshopMediaExecutor } from "./media-executor";
 
 export type WorkshopMcpServerOptions = {
   /** 注入后，生图/生视频/轮询/合成/取消/任务状态走应用任务系统；缺省则走原直投编排。 */
   media?: WorkshopMediaExecutor;
 };
+
+/** create_session 工具说明（放在函数外：buildWorkshopMcpServer 受函数增长棘轮约束）。 */
+const CREATE_SESSION_DESCRIPTION =
+  "创建工坊会话，返回 sessionId 与真实 projectId（proj_*，可直接喂给 agent:film --project）。" +
+  "未传 projectId 时新建一对 project + production；同参重试 5 分钟内幂等，开新会话请换参数。";
 
 /** 构造并注册全部工坊工具的 MCP server。 */
 export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): McpServer {
@@ -40,9 +48,7 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
     "workshop_create_session",
     {
       title: "创建工坊会话",
-      description:
-        "创建一个新的工坊创作会话，返回 sessionId。可附带标题、类型、基调、梗概与灵感。" +
-        "幂等边界：同参数重试在 5 分钟窗口内返回同一会话、不重复建（#3852）；要开新会话请换参数。",
+      description: CREATE_SESSION_DESCRIPTION,
       inputSchema: {
         title: z.string().optional().describe("项目标题"),
         type: z
@@ -68,16 +74,17 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
       },
     },
     async (args) => {
-      const id = await orchestrator.createSession({
-        title: args.title,
-        type: args.type,
-        tone: args.tone,
-        logline: args.logline,
-        idea: args.idea,
-        userId: args.userId,
-        projectId: args.projectId,
-      });
-      return json({ sessionId: id, projectId: args.projectId ?? null });
+      return json(
+        await orchestrator.createSession({
+          title: args.title,
+          type: args.type,
+          tone: args.tone,
+          logline: args.logline,
+          idea: args.idea,
+          userId: args.userId,
+          projectId: args.projectId,
+        }),
+      );
     },
   );
 
@@ -91,21 +98,7 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
     async () => json(await orchestrator.listSessions()),
   );
 
-  server.registerTool(
-    "workshop_get_session",
-    {
-      title: "获取会话完整状态",
-      description: "返回某会话的完整流水线状态（idea / 剧本 / 场景 / 角色 / 分镜 / 阶段）。",
-      inputSchema: { sessionId: z.string().describe("会话 id") },
-    },
-    async (args) => {
-      const state = await orchestrator.getSession(args.sessionId);
-      if (!state) {
-        throw new Error(`工坊会话不存在：${args.sessionId}`);
-      }
-      return json(state);
-    },
-  );
+  registerGetSessionTool(server, json);
 
   server.registerTool(
     "workshop_delete_session",
@@ -231,6 +224,7 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
     registerTaskTools(server, media);
   }
   registerRunAnalysisTools(server, json);
+  registerWorkshopRunToNextStopTool(server, orchestrator, media);
   server.registerTool(
     "workshop_set_storyboard",
     {
@@ -255,44 +249,8 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
   );
 
   registerMediaTools(server, media);
-  server.registerTool(
-    "workshop_set_comfy_workflow",
-    {
-      title: "配置 ComfyUI 工作流",
-      description:
-        "保存 ComfyUI 通道配置：默认 SDXL txt2img 之外的自定义图（ComfyUI API 格式，支持 {{prompt}}/{{negative}}/{{image}} 占位）、i2v 视频图与口型工作流。视频通道必须有 videoWorkflow 才能用；口型通道还需 lipSyncWorkflow（含 {{audio}}）。",
-      inputSchema: {
-        checkpoint: z
-          .string()
-          .optional()
-          .describe("默认 txt2img 使用的模型文件名，如 sd_xl_base_1.0.safetensors"),
-        imageWorkflow: z
-          .unknown()
-          .optional()
-          .describe("自定义生图工作流（ComfyUI API 格式图，含 {{prompt}}/{{negative}}）"),
-        videoWorkflow: z
-          .unknown()
-          .optional()
-          .describe("自定义图生视频工作流（含 {{prompt}}/{{negative}}/{{image}}）"),
-        lipSyncWorkflow: z
-          .unknown()
-          .optional()
-          .describe(
-            "口型同步工作流（ISSUE #6262；含 {{prompt}}/{{image}}/{{audio}} 占位）：镜头有对白音轨时优先用它驱动嘴部运动",
-          ),
-      },
-    },
-    async (args) =>
-      json(
-        await saveComfySettings({
-          checkpoint: args.checkpoint,
-          imageWorkflow: args.imageWorkflow,
-          videoWorkflow: args.videoWorkflow,
-          lipSyncWorkflow: args.lipSyncWorkflow,
-        }),
-      ),
-  );
-
+  registerWorkshopComposeTool(server, media);
+  registerComfyWorkflowTool(server, json);
   registerCodeFilmTools(server);
   return server;
 }

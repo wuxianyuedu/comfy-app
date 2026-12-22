@@ -213,7 +213,8 @@ export function consumeMidFlags(a, argv, index, out) {
   } else if (a === "--gh-logs" || a.startsWith("--gh-logs=")) {
     /* 与 `--diagnose` 同一档：只读、一次只做一件。目标只收**一个** token（run id
      * 或 PR 号），所以这里不像 `--stage-log` 那样吃自由文本；两种写法（空格 / 等号）
-     * 共用这一支，避免「一种写法能用、另一种被当成未知旗标」。 */
+     * 共用这一支，避免「一种写法能用、另一种被当成未知旗标」。
+     * `--brief` 只打印失败点（文件/行号/错误行），不拉全量正文落盘。 */
     out.ghLogs = true;
     let tok = "";
     if (a.startsWith("--gh-logs=")) {

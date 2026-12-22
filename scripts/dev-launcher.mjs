@@ -40,6 +40,7 @@ import {
   reapAll,
   reapStaleSession,
   reconcilePort,
+  reportPortCollision,
   ensureSplashResource,
   spawnShell,
   openBrowser,
@@ -98,7 +99,6 @@ import {
 } from "./dev-launcher-facade.mjs";
 
 export * from "./dev-launcher-facade.mjs";
-
 /**
  * 主流程：回收孤儿 → 预检 → 端口 → 缓存 → 起服务 →（可选）起壳 → 等就绪 → 常驻。
  * @param {string[]} [argv] @returns {Promise<number>} 退出码（0 正常，非 0 已打印可行动作）
@@ -123,7 +123,6 @@ export async function run(argv = process.argv.slice(2)) {
    * @param {string} message 给用户看的说明
    *  @param {Partial<import("./launcher-core/orchestrator.mjs").LaunchStatusPayload>} [extra] 附加上报字段
    */
-
   const status = (phase, progress, message, extra = {}) =>
     writeLaunchStatus(ROOT, {
       phase,
@@ -134,7 +133,6 @@ export async function run(argv = process.argv.slice(2)) {
       timings: timeline.snapshot(),
       ...extra,
     });
-
   /** 逐阶段耗时落两处：dev-launcher.log 一行 + run.json 的 `timings` 字段。
    *  成功 / 超时 / 失败路径都调 —— 「时间花在哪」恰恰最常在没走完的路上被问起。
    *  run.json 由 patchRun 合并写入，随后随运行包归档进 log/runs/，跨运行可比。 */
@@ -235,10 +233,10 @@ export async function run(argv = process.argv.slice(2)) {
   // 新 dev server 会撞 `EADDRINUSE` 立刻退出，编排器随之 `await [dev]` 解析为 1 整体退出
   // （一次双击起不来的典型现场：两个窗口没了，应用也起不来）。残留是**上一次**启动的，
   // 不在这一次启动的单一实例假设里，因此端口族回收必须每次都跑。
-  let portSummary;
+  let portCheck;
   timeline.begin("port-reclaim", "端口残留回收");
   try {
-    portSummary = await reconcilePort(port, ROOT, {
+    portCheck = await reconcilePort(port, ROOT, {
       explicit: usesExplicitPort(portOrNull),
     });
     timeline.end("port-reclaim");
@@ -256,7 +254,10 @@ export async function run(argv = process.argv.slice(2)) {
     }
     throw error;
   }
-  log(`端口检查：${portSummary}`, "OK");
+  log(`端口检查：${portCheck.summary}`, "OK");
+  if (portCheck.blocked) {
+    return reportPortCollision(portCheck.blocked, { log, status, reportTimeline });
+  }
   /* #4333：回收派发与「清缓存 / 起服务」之间补一个**有界同步点** —— 旧进程
    * 没死透时清 .next 会 EBUSY、旧 server 还占口会让新 Next 顺延 +1（就绪探测
    * 只探原端口 → 180 秒假超时）。 */
@@ -337,7 +338,6 @@ export async function run(argv = process.argv.slice(2)) {
     nextErr,
     startedAt,
   });
-
   const devExitHealListener = createDevExitHealListener({
     log,
     mode: args.mode,

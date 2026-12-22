@@ -30,8 +30,6 @@ const ROOT = path.resolve(__dirname, "../..");
 const STANDALONE = path.join(ROOT, ".next", "standalone");
 /** build-desktop.mjs 的组装结果（最终被编译期内嵌进 exe）。 */
 const STATIC_DIR = path.join(ROOT, "src-tauri", "static");
-
-/** 不该出现在 standalone 里的东西：[标签, 相对路径正则] */
 const FORBIDDEN = [
   ["测试文件", /(?:^|\/)src\/.*\.test\.tsx?$/],
   ["变更碎片", /(?:^|\/)changelog\.d\/.*\.md$/],
@@ -152,6 +150,7 @@ const ALLOWED_SCRIPTS = new Set([
   "launcher-core/shell-ops.mjs",
   "launcher-core/misc-ops.mjs",
   "launcher-core/port-reap.mjs",
+  "launcher-core/port-collision.mjs",
   // 主流程按阶段拆出来的四份（ISSUE #1811 第五刀）：预检桥段、桌面壳阶段、
   // 起服务桥段、就绪等待。`dev-launcher.mjs` 顶层静态 import 它们 —— 缺任一份
   // 就是 `ERR_MODULE_NOT_FOUND`（ESM 加载期解析整张图），表现与上面那批一样。
