@@ -10836,6 +10836,43 @@ tag  同理，把 commit 换成 /-/git/tag-annotations/{tag}
 （四档结论 + 绿红两形 + 空摘要 + 描述块同源）/ `tests/ship-ga-logs-digest.test.ts`
 （判据级两形 + 汇总噪声仍不冒充）/ `changelog.d/` 碎片。
 
+##### 13.5.33.17 2026-12-22 按需档 GA 跑的 `CNB_COMMIT` 恒空 ⇒ 重档「格式化提交与行为改动分离」恒记没判 ⇒ 整格红
+
+**按需搬日志（`api_trigger_ga_logs` → `workflow_dispatch`）那一跑，`heavy-gates` 恒 `failure`。**
+现场：那张 PR 自己的 CI 已绿（build `cnb-ucs-1kaepr0j8` = success），而为取日志发起的按需跑
+`51053640028`（scope=all）里 `== 51053640028 / job「heavy-gates」（failure）==` 那一行是
+
+```text
+[skip] 格式化提交与行为改动分离（这一条没判：没有 CNB_COMMIT，判不出这一跑是不是平台合成的合并预览）
+[重档] 结论：红（判据没跑 1 条）
+```
+
+**根因**：`.github/workflows/pr-gate.yml` 的 `heavy-gates` 顶层 env 只从**镜像 payload** 取
+`CNB_COMMIT`（`client_payload.cnb_commit`），`workflow_dispatch` 没有 payload ⇒ 空串 ⇒
+`scripts/reformat/reformat-preview-range.mjs` 的 `syntheticMergeRange()` 第一句就命中
+「没有 CNB_COMMIT ⇒ 没有可用的判决面」⇒ `ci-heavy-gates` 按「没判 1 条」退 1 ⇒ 整格 failure。
+同一份 workflow 的 `GA_LOG_MERGE_SHA` / `CNB_PULL_REQUEST_MERGE_SHA` 早就有 `|| inputs.*` 的兜底，
+只有这一枚没有（顶层 `CNB_PULL_REQUEST_TARGET_SHA` 有 `|| inputs.base_sha`，那一枚却仍然空 ——
+按需派发过去从不送 `inputs.base_sha`）。
+
+**落地的两件事**：
+
+| 面                | 动作                                                                                                                                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CNB_COMMIT`      | `heavy-gates` 顶层改成 `client_payload.cnb_commit \|\| github.event.inputs.head_sha`，与顶层 `CNB_PULL_REQUEST_TARGET_SHA` 逐字同形（两种触发形态各取自己那一侧）                           |
+| `inputs.base_sha` | `scripts/ci/ci-ga-logs-on-demand.mjs` 新增 `readPullBaseSha()`：平台 PR 详情的 `data.base.sha`（`cnb pulls get-pull -v`，平台池自带 `cnb` CLI + `CNB_TOKEN`），读不到就念一行并**不**送空串 |
+
+**边界（刻意的）**：读不到基线时**不编一枚**（`inputs.base_sha` 缺席 ⇒ 判据照旧退「没判」，
+与它一直以来的行为一致）；`--dry-run` 也读那一次（只读动作），计划里念的 `base_sha` 就是
+真会发出去的那一枚；`GA_LOG_*` 那一族没新增枚数（`GA_LOG_BASE_SHA` 的写法试过，最后改在
+CNB 侧现读 —— 少一个要两半各写一次的契约）。
+
+**逐笔对账**：`.github/workflows/pr-gate.yml`（`CNB_COMMIT` 那一行）/
+`scripts/ci/ci-ga-logs-on-demand.mjs`（`readPullBaseSha` + `inputs.base_sha` + 计划行里的
+`base_sha`）/ `tests/ci-ga-logs-on-demand.test.ts`（读数据 + 形状不对回空串 + 请求体真带
+`base_sha`）/ `tests/ci-ga-trigger-map.test.ts`（两枚赋值行同形 + 不含已废弃键）/
+`changelog.d/7280-ga-on-demand-reformat-face.md`。
+
 #### 13.5.34 2026-11-06 GA push 档：镜像仓 master 的文档链并行执行者（任务 3 并行期）
 
 新增 `.github/workflows/master-gate.yml`，在镜像仓 master 的 `push` 上跑文档链两格：
