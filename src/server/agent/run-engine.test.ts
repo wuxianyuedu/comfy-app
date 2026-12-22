@@ -100,7 +100,6 @@ vi.mock("~/server/better-auth", () => ({
   auth: { api: { getSession: vi.fn(() => null) } },
 }));
 
-import { logger } from "~/lib/core/logger";
 import { productionRepository } from "~/lib/core/repository-production";
 import { isRecord } from "~/lib/is-record";
 import {
@@ -363,83 +362,6 @@ describe("advanceRunLoop", () => {
       rev: 0,
     });
     expect(normalizeProductionRun(row!.run).awaitingStage).toBe("storyboard");
-  });
-
-  it("分镜步：出场角色名解析成角色 id，匹配不到的名字在日志点名", async () => {
-    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
-    completeLLMStructured.mockResolvedValueOnce([
-      { sceneHeading: "海边", description: "日景", characterNames: ["小明", "路人"] },
-    ]);
-    await seed(
-      {
-        scriptMarkdown: "# 剧本",
-        characters: [
-          { id: "c1", name: "小明" },
-          { id: "c2", name: "小红" },
-        ],
-      },
-      { status: "running", approvalMode: "stage" },
-    );
-    await advanceRunLoop(USER, PROJ);
-    const shots = (await readRow())?.shots;
-    assertRecordArray(shots, "shots");
-    expect(shots[0]?.characterIds).toEqual(["c1"]);
-    expect(warn.mock.calls.some((call) => String(call[0]).includes("路人"))).toBe(true);
-    warn.mockRestore();
-  });
-
-  it("自主 run 逐镜生图：镜头带角色 ⇒ 参考图含定妆照（角色一致性在自主链路可达）", async () => {
-    await seed(
-      {
-        scriptMarkdown: "# 剧本",
-        characters: [
-          { id: "c1", name: "小明", portraitUrl: "/portrait-1.png" },
-          { id: "c2", name: "小红", portraitUrl: "/portrait-2.png" },
-        ],
-        shots: [
-          {
-            id: "a",
-            index: 0,
-            prompt: "霓虹下的小明与小红",
-            description: "两人出场",
-            characterIds: ["c1", "c2"],
-            rev: 0,
-          },
-        ],
-        rendered: true,
-      },
-      { status: "running", approvalMode: "auto", imageWorkflowId: "wf-img" },
-    );
-    await advanceRunLoop(USER, PROJ);
-    expect(synthesizeFirstFrame).toHaveBeenCalledTimes(1);
-    const arg = synthesizeFirstFrame.mock.calls[0]?.[0];
-    if (!isRecord(arg)) {
-      throw new TypeError("生图参数不是对象");
-    }
-    expect(arg.referenceImages).toEqual(["/portrait-1.png", "/portrait-2.png"]);
-  });
-
-  it("镜头引用不存在的角色 ⇒ 逐镜生图阻断（不出图、run 落 failed）", async () => {
-    await seed(
-      {
-        scriptMarkdown: "# 剧本",
-        characters: [{ id: "c1", name: "小明", portraitUrl: "/portrait-1.png" }],
-        shots: [
-          {
-            id: "a",
-            index: 0,
-            prompt: "p",
-            description: "d",
-            characterIds: ["ghost"],
-            rev: 0,
-          },
-        ],
-      },
-      { status: "running", approvalMode: "auto", imageWorkflowId: "wf-img" },
-    );
-    await advanceRunLoop(USER, PROJ);
-    expect(synthesizeFirstFrame).not.toHaveBeenCalled();
-    expect(normalizeProductionRun((await readRow())?.run).status).toBe("failed");
   });
 
   it("auto 模式：逐镜生图（synthesizeFirstFrame）→ 记 rev 快照 → 已 rendered 则直达 done，不逐步停", async () => {

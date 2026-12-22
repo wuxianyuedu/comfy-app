@@ -21,6 +21,7 @@ import { fixed } from "~/lib/number-format";
 import { displayValue } from "~/lib/display-value";
 import { reviewScript, reviseScript } from "~/server/agent/review";
 import { errorMessage } from "~/lib/error-message";
+import { asRecord } from "~/lib/is-record";
 import { normalizeShotType, type Character, type Shot } from "~/lib/workshop/types";
 import type { Production } from "~/server/db/schema";
 
@@ -114,10 +115,16 @@ export async function execStoryboard(
     return { ok: false, error: "剧本为空，无法规划分镜" };
   }
   const cfg = await getLLMConfig();
-  /* 角色卡来自 JSON 列：逐字段收窄后再喂给共用的名字匹配（界面通道同一条规则）。 */
-  const characters: Array<{ id?: unknown; name?: unknown }> = Array.isArray(row.characters)
-    ? row.characters
-    : [];
+  /* 角色卡来自 JSON 列：逐项收窄成对象再喂给共用的名字匹配（界面通道同一条规则）。 */
+  const characters: Array<{ id?: unknown; name?: unknown }> = [];
+  if (Array.isArray(row.characters)) {
+    for (const item of row.characters) {
+      const rec = asRecord(item);
+      if (rec !== null) {
+        characters.push(rec);
+      }
+    }
+  }
   const knownNames = characters
     .filter((c) => typeof c.name === "string" && c.name !== "")
     .map((c) => String(c.name));
