@@ -156,6 +156,7 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor {
       }
 
       const resolved = resolveImagePrompt(input, state, shot, character);
+      const seed = input.seed ?? randomSeed();
       const result = await synthesizeFirstFrame({
         userId,
         workflowId,
@@ -163,7 +164,7 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor {
         negative: resolved.negative,
         projectId,
         referenceImages: resolved.referenceImages.length > 0 ? resolved.referenceImages : undefined,
-        seed: input.seed ?? randomSeed(),
+        seed,
         size: input.size ?? (shot ? shotSizeFor(asRecord(shot.params)?.size) : undefined),
       });
       await writeBackImage(
@@ -173,7 +174,7 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor {
         result.imageUrl,
         resolved.prompt,
       );
-      return { status: "succeeded", imageUrl: result.imageUrl, taskId: result.taskId };
+      return { status: "succeeded", imageUrl: result.imageUrl, taskId: result.taskId, seed };
     },
 
     async renderShotVideo(input: RenderShotVideoInput): Promise<RenderShotVideoResult> {

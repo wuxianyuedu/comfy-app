@@ -110,13 +110,13 @@ Claude Desktop 示例（`claude_desktop_config.json`；**开发检出专用**，
 | `workshop_set_characters`        | 直接写角色卡（重算提示词）                                                                                                                                                                       |
 | `workshop_build_storyboard`      | LLM 拆分分镜（匹配场景/角色，重算提示词）                                                                                                                                                        |
 | `workshop_set_storyboard`        | 直接写分镜                                                                                                                                                                                       |
-| `workshop_generate_image`        | 为镜头/角色生图（`channel: "api"`）                                                                                                                                                              |
+| `workshop_generate_image`        | 为镜头/角色生图（`channel: "api"` / `"comfyui"`；`seed` 缺省随机、传值可复现，回包带实际 seed）                                                                                                  |
 | `workshop_submit_video`          | 提交图生/文生视频任务                                                                                                                                                                            |
 | `workshop_poll_video`            | 轮询视频任务，完成时回写 `clipUrl`                                                                                                                                                               |
 | `workshop_get_task_status`       | 按任务 ID 查询生成任务状态（与应用任务同一账本）                                                                                                                                                 |
 | `workshop_cancel_task`           | 按任务 ID 取消生成任务（与应用任务同一账本）                                                                                                                                                     |
 | `workshop_compose_final`         | 成片合成：写出合成清单 JSON（`render:true` 且 ffmpeg 可用时合成 mp4）                                                                                                                            |
-| `workshop_set_comfy_workflow`    | 配置 ComfyUI 通道（默认模型 / 自定义生图 / 图生视频工作流模板）                                                                                                                                  |
+| `workshop_set_comfy_workflow`    | 配置 ComfyUI 通道（checkpoint / steps / cfg / samplerName / scheduler、自定义生图 / 图生视频 / 口型工作流模板）                                                                                  |
 | `codefilm_generate_contract`     | 把剧本交给 LLM 编译为制片合同（共享地图 / 镜头表 / 时间轴 / 动作节拍），最多 3 次有界 QA 修复重试                                                                                                |
 | `codefilm_validate_contract`     | 合同静态 QA：时间轴连续性 / 实体引用 / 节拍顺序 / 成本上限，逐条返回字段路径                                                                                                                     |
 | `codefilm_preview_shots`         | 合同 → 工坊镜头表 + 逐镜生成入参（不落库、不入队）；真正入队走应用内 `codeFilm.render`                                                                                                           |
@@ -136,8 +136,17 @@ Claude Desktop 示例（`claude_desktop_config.json`；**开发检出专用**，
 - **生图 / 生视频双通道**：`channel: "api"` 走用户配置的可控 HTTP 端点（与界面设置 UI 共享
   `data/workshop-api-settings.json`）；`channel: "comfyui"` 直接调用本地 ComfyUI 的
   `/api/prompt` → `/api/history` → `/api/view`，纯 Node 进程可用。
-  - 生图：默认内置一个**模型无关**的 SDXL txt2img 图；可用 `workshop_set_comfy_workflow`
-    的 `imageWorkflow` 提供自定义图（支持 `{{prompt}}`/`{{negative}}` 占位）。
+  - 生图：默认内置**动漫向** SDXL txt2img 预设（`animagineXL40_v4.safetensors`，28 步 /
+    cfg 5.5 / `euler_ancestral` / `normal` + 动漫默认负面词）。`workshop_generate_image`
+    的 `seed` 缺省随机、显式传入可复现，回包带本次实际 `seed`；可用
+    `workshop_set_comfy_workflow` 配置 `checkpoint` / `steps` / `cfg` /
+    `samplerName` / `scheduler` 覆盖默认档。默认底模在 ComfyUI 中不存在时，报错会指引
+    到模型库或 `search_models` 找可用动漫底模，再通过 `workshop_set_comfy_workflow`
+    设置 `checkpoint`（也可配置 `imageWorkflow`）。
+  - 自定义 `imageWorkflow`（ComfyUI API 格式）支持 `{{prompt}}` / `{{negative}}` /
+    `{{image}}` / `{{imageN}}` / `{{width}}` / `{{height}}` / `{{seed}}` / `{{steps}}` /
+    `{{cfg}}` / `{{checkpoint}}` / `{{samplerName}}` / `{{scheduler}}` 占位符；
+    模板没写占位符时不会改动对应节点。
   - 生视频：需先在 `data/workshop-comfy-settings.json`（或 `workshop_set_comfy_workflow`
     的 `videoWorkflow`）配置 **图生视频(i2v) 工作流模板**（含 `{{prompt}}`/`{{negative}}`/
     `{{image}}` 占位，导出自 ComfyUI 的 API 按钮）——因为 i2v 依赖具体模型，无法内置通用图。

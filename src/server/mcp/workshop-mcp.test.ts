@@ -468,11 +468,11 @@ describe("工坊 MCP 工具面", () => {
 
     const img = await local.callTool({
       name: "workshop_generate_image",
-      arguments: { ...SESSION, shotId: "s1", workflowId: "wf-1" },
+      arguments: { ...SESSION, shotId: "s1", workflowId: "wf-1", seed: 777 },
     });
     expect(img.isError, textOf(img)).toBeFalsy();
     expect(media.renderShotImage).toHaveBeenCalledWith(
-      expect.objectContaining({ sessionId: "sess_1", shotId: "s1", workflowId: "wf-1" }),
+      expect.objectContaining({ sessionId: "sess_1", shotId: "s1", workflowId: "wf-1", seed: 777 }),
     );
     expect(orchestrator.generateImage).not.toHaveBeenCalled();
 

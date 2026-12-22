@@ -139,7 +139,7 @@ vi.mock("./api-channel", () => ({
 }));
 
 vi.mock("./comfyui", () => ({
-  generateImageViaComfyUI: vi.fn(() => Promise.resolve("file://comfy/1.png")),
+  generateImageViaComfyUI: vi.fn(() => Promise.resolve({ seed: 42, url: "file://comfy/1.png" })),
   submitVideoViaComfyUI: vi.fn(() => Promise.resolve({ url: "file://comfy/v.mp4" })),
   saveComfySettings: vi.fn((p: unknown) => p),
   resolveComfyBase: vi.fn(() => "http://127.0.0.1:8188"),

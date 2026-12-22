@@ -3,6 +3,7 @@ import { z } from "zod";
 import { sizeSpecFromText, toSizeSpec } from "~/lib/media/size-presets";
 import type { SizePresetTable, SizeSpec } from "~/lib/media/size-presets";
 import * as orchestrator from "~/server/workshop/orchestrator";
+import { saveComfySettings } from "~/server/workshop/comfyui";
 import { loadSizePresetTable } from "~/lib/media/size-preset-fs.server";
 import { registerWorkshopRunStatusTool } from "~/server/mcp/workshop-run-status-tool";
 import { registerWorkshopRunControlTool } from "~/server/mcp/workshop-run-control-tool";
@@ -150,6 +151,64 @@ export function registerTaskTools(server: McpServer, media: WorkshopMediaExecuto
   server.registerTool("workshop_get_task_status", { title: "查询任务状态", description: "查询一个由工坊媒体执行器提交的任务状态。", inputSchema: { taskId: z.string().describe("任务 id") } }, async (args) => json(await media.getTaskStatus(args.taskId)));
 }
 
+export function registerComfyWorkflowTool(
+  server: McpServer,
+  json: (value: unknown) => { content: Array<{ text: string; type: "text" }> },
+): void {
+  server.registerTool(
+    "workshop_set_comfy_workflow",
+    {
+      title: "配置 ComfyUI 工作流",
+      description:
+        "保存 ComfyUI 通道配置：默认动漫向 SDXL txt2img 的 checkpoint/steps/cfg/samplerName/scheduler，以及自定义图（ComfyUI API 格式，支持 {{prompt}}/{{negative}}/{{image}}/{{width}}/{{height}}/{{seed}}/{{steps}}/{{cfg}}/{{checkpoint}}/{{samplerName}}/{{scheduler}} 占位）、i2v 视频图与口型工作流。视频通道必须有 videoWorkflow 才能用；口型通道还需 lipSyncWorkflow（含 {{audio}}）。",
+      inputSchema: {
+        checkpoint: z
+          .string()
+          .optional()
+          .describe(
+            "默认 txt2img 使用的模型文件名；缺省用动漫向预设 animagineXL40_v4.safetensors（缺失时报错会指引去模型库或 search_models 找可用动漫底模）",
+          ),
+        steps: z.number().positive().optional().describe("默认 txt2img 采样步数（缺省 28）"),
+        cfg: z.number().positive().optional().describe("默认 txt2img CFG（缺省 5.5）"),
+        samplerName: z.string().optional().describe("默认 txt2img 采样器（缺省 euler_ancestral）"),
+        scheduler: z
+          .string()
+          .optional()
+          .describe("默认 txt2img 调度器（缺省 normal；也可用 karras 等）"),
+        imageWorkflow: z
+          .unknown()
+          .optional()
+          .describe(
+            "自定义生图工作流（ComfyUI API 格式图，含 {{prompt}}/{{negative}} 及可选 {{seed}}/{{width}}/{{height}}/{{steps}}/{{cfg}}/{{checkpoint}} 等占位）",
+          ),
+        videoWorkflow: z
+          .unknown()
+          .optional()
+          .describe("自定义图生视频工作流（含 {{prompt}}/{{negative}}/{{image}}）"),
+        lipSyncWorkflow: z
+          .unknown()
+          .optional()
+          .describe(
+            "口型同步工作流（含 {{prompt}}/{{image}}/{{audio}} 占位）：镜头有对白音轨时优先用它驱动嘴部运动",
+          ),
+      },
+    },
+    async (args) =>
+      json(
+        await saveComfySettings({
+          ...(args.checkpoint === undefined ? {} : { checkpoint: args.checkpoint }),
+          ...(args.steps === undefined ? {} : { steps: args.steps }),
+          ...(args.cfg === undefined ? {} : { cfg: args.cfg }),
+          ...(args.samplerName === undefined ? {} : { samplerName: args.samplerName }),
+          ...(args.scheduler === undefined ? {} : { scheduler: args.scheduler }),
+          ...(args.imageWorkflow === undefined ? {} : { imageWorkflow: args.imageWorkflow }),
+          ...(args.videoWorkflow === undefined ? {} : { videoWorkflow: args.videoWorkflow }),
+          ...(args.lipSyncWorkflow === undefined ? {} : { lipSyncWorkflow: args.lipSyncWorkflow }),
+        }),
+      ),
+  );
+}
+
 export function registerMediaTools(
   server: McpServer,
   media: WorkshopMediaExecutor | undefined,
@@ -162,7 +221,7 @@ export function registerMediaTools(
     {
       title: "生图",
       description:
-        '为某个镜头或角色生成图片。channel 默认 "api"；"comfyui" 走本地 ComfyUI（需 ComfyUI 在运行，可选 data/workshop-comfy-settings.json 的 imageWorkflow 模板，默认内置 SDXL txt2img 图）。尺寸用「比例 + 分辨率（1k/2k/4k）」或「比例 + 百万像素（1M/2M/4M）+ 倍数」表达，具体像素按图片场景尺寸表算。',
+        '为某个镜头或角色生成图片。channel 默认 "api"；"comfyui" 走本地 ComfyUI（需 ComfyUI 在运行；默认内置动漫向 SDXL txt2img 图，seed 缺省随机、传 seed 可复现，回包带实际 seed；可用 data/workshop-comfy-settings.json 或 workshop_set_comfy_workflow 配置 checkpoint/steps/cfg/sampler 与自定义 imageWorkflow 模板）。尺寸用「比例 + 分辨率（1k/2k/4k）」或「比例 + 百万像素（1M/2M/4M）+ 倍数」表达，具体像素按图片场景尺寸表算。',
       inputSchema: {
         sessionId: z.string(),
         shotId: z.string().optional().describe("目标镜头 id（与 characterId 二选一）"),
@@ -180,7 +239,7 @@ export function registerMediaTools(
           .describe("参考图逐槽职责（identity/texture/background/wardrobe/prop）"),
         prompt: z.string().optional().describe("覆盖镜头/角色的默认提示词"),
         negative: z.string().optional().describe("覆盖默认负面提示词"),
-        seed: z.number().optional().describe("固定 seed（可复现）"),
+        seed: z.number().optional().describe("固定 seed（可复现；缺省随机，回包返回实际 seed）"),
         ...sizeArgs,
       },
     },
@@ -201,6 +260,9 @@ export function registerMediaTools(
           shotId: args.shotId,
           characterId: args.characterId,
           channel: args.channel,
+          prompt: args.prompt,
+          negative: args.negative,
+          seed: args.seed,
           size: sizeSpecOf(args, await loadSizePresetTable()),
           force: args.force,
         }),

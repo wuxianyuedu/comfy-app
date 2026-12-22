@@ -26,6 +26,8 @@ export type RenderShotImageInput = {
 
 export type RenderShotImageResult = {
   imageUrl?: string;
+  /** 本次实际使用的 seed（应用执行器缺省随机；原样传回可复现）。 */
+  seed?: number;
   status: "failed" | "submitted" | "succeeded";
   taskId?: string;
 };

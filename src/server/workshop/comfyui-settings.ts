@@ -10,19 +10,78 @@ import { AsyncMutex } from "~/lib/async-mutex";
 export const OUTPUT_DIR = path.join(process.cwd(), "data", "workshop-outputs");
 const SETTINGS_FILE = path.join(process.cwd(), "data", "workshop-comfy-settings.json");
 
+/** 内置 txt2img 的动漫向默认档：Animagine XL 4.0 + 模型卡推荐采样参数。 */
+export const DEFAULT_ANIME_PRESET = {
+  checkpoint: "animagineXL40_v4.safetensors",
+  cfg: 5.5,
+  samplerName: "euler_ancestral",
+  scheduler: "normal",
+  steps: 28,
+} as const;
+
+/** 内置 txt2img 未显式给负面词时的动漫向默认负面词（质量 / 人体 / 水印）。 */
+export const DEFAULT_ANIME_NEGATIVE_PROMPT =
+  "lowres, bad anatomy, bad hands, text, error, missing finger, extra digits, fewer digits, cropped, worst quality, low quality, low score, bad score, average score, signature, watermark, username, blurry";
+
+/** 内置 txt2img 实际下发参数（设置覆盖默认档后计算出的完整值）。 */
+export type Txt2ImgParams = {
+  cfg: number;
+  checkpoint: string;
+  samplerName: string;
+  scheduler: string;
+  steps: number;
+};
+
 export type ComfySettings = {
+  /** 内置 txt2img 的采样参数；缺省走 DEFAULT_ANIME_PRESET。 */
+  cfg?: number;
   checkpoint?: string;
   imageWorkflow?: unknown;
   /** 口型同步工作流（ISSUE #6264/#6262）：镜头有对白音轨时优先用它，含 {{audio}} 占位；
    *  没配则回落 videoWorkflow 常规图生视频。 */
   lipSyncWorkflow?: unknown;
+  samplerName?: string;
+  scheduler?: string;
+  steps?: number;
   videoWorkflow?: unknown;
 };
 
+function isOptionalString(v: unknown): boolean {
+  return v === undefined || typeof v === "string";
+}
+
 // settings 文件是外来 JSON：非对象、或 checkpoint 不是字符串时按「空配置」回落
-// （与 IO 失败的 catch 同口径）；imageWorkflow/videoWorkflow 是任意值，原样留着。
+// （与 IO 失败的 catch 同口径）；其余字段由 resolveTxt2ImgParams 逐项校验类型，
+// 单个脏值只回落该字段的默认档，不连坐整份配置。imageWorkflow/videoWorkflow 原样留着。
 export function isComfySettings(v: unknown): v is ComfySettings {
-  return isPlainRecord(v) && (v.checkpoint === undefined || typeof v.checkpoint === "string");
+  return isPlainRecord(v) && isOptionalString(v.checkpoint);
+}
+
+function nonEmptyString(value: unknown, fallback: string): string {
+  return typeof value === "string" && value.trim() !== "" ? value : fallback;
+}
+
+function positiveNumber(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+function positiveInteger(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : fallback;
+}
+
+/** 把设置 / 环境变量折叠成内置 txt2img 的最终参数（设置 > 环境变量 > 动漫默认档）。 */
+export function resolveTxt2ImgParams(settings: ComfySettings = loadSettings()): Txt2ImgParams {
+  const envCheckpoint = nonEmptyString(process.env.WORKSHOP_COMFYUI_CHECKPOINT, "");
+  return {
+    checkpoint: nonEmptyString(
+      settings.checkpoint,
+      envCheckpoint === "" ? DEFAULT_ANIME_PRESET.checkpoint : envCheckpoint,
+    ),
+    cfg: positiveNumber(settings.cfg, DEFAULT_ANIME_PRESET.cfg),
+    samplerName: nonEmptyString(settings.samplerName, DEFAULT_ANIME_PRESET.samplerName),
+    scheduler: nonEmptyString(settings.scheduler, DEFAULT_ANIME_PRESET.scheduler),
+    steps: positiveInteger(settings.steps, DEFAULT_ANIME_PRESET.steps),
+  };
 }
 
 // /api/prompt 响应是外来 JSON：只认「对象且 error/prompt_id 是字符串或缺失」，

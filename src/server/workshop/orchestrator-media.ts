@@ -25,6 +25,7 @@ import {
 import * as repo from "./repository";
 import { extractRemoteTaskId, load, sessionMutationMutex } from "./orchestrator-core";
 import { withLiveActivity } from "./orchestrator-activity";
+import type { WorkshopSessionState } from "./types";
 
 // ── 阶段 4：生图 ───────────────────────────────────────────────
 
@@ -34,6 +35,11 @@ export type GenerateImageInput = {
   /** 显式重跑（ISSUE #3852）：镜头已有产物时，缺省直接返回既有图片，
    *  不重复执行外部生图调用。 */
   force?: boolean;
+  negative?: string;
+  /** 覆盖镜头 / 角色的默认提示词。 */
+  prompt?: string;
+  /** 固定 seed（可复现）；缺省随机，回包带本次实际 seed。 */
+  seed?: number;
   shotId?: string;
   /** 尺寸表达（比例 + 分辨率 / 比例 + 百万像素 + 倍数，见 `lib/size-presets`）。
    *  缺省各通道按自己的默认档走。调用方（MCP）若仍按老口径给 "1024x1024"，
@@ -41,64 +47,109 @@ export type GenerateImageInput = {
   size?: SizeSpec;
 };
 
-async function generateImageImpl(id: string, input: GenerateImageInput) {
-  const { state, baseline } = await load(id);
-  const channel = input.channel ?? "api";
-  let prompt: string;
-  let negative: string | undefined;
+type ShotRecord = WorkshopSessionState["shots"][number];
+type CharacterRecord = WorkshopSessionState["characters"][number];
+
+function findImageTarget(state: WorkshopSessionState, input: GenerateImageInput) {
   const shot =
     input.shotId === undefined ? undefined : state.shots.find((s) => s.id === input.shotId);
   const character =
     input.characterId === undefined
       ? undefined
       : state.characters.find((c) => c.id === input.characterId);
-  /* 幂等闸（ISSUE #3852）：镜头已有产物时，重试 / 二次指令不再重复执行外部
-   * 生图调用（重复费用 / GPU），也不再用新结果覆盖旧产物引用。角色卡不落
-   * 产物字段，无此闸。会话锁（sessionMutationMutex）保证闸与外部调用之间
-   * 没有并发插队 —— 锁内重读到的必是最新状态。 */
-  if (input.force !== true && shot && shot.imageUrl !== undefined && shot.imageUrl !== "") {
-    return { url: shot.imageUrl, channel };
+  return { character, shot };
+}
+
+function existingShotImageUrl(
+  input: GenerateImageInput,
+  shot: ShotRecord | undefined,
+): string | undefined {
+  const imageUrl = shot?.imageUrl;
+  if (input.force === true || imageUrl === undefined || imageUrl === "") {
+    return undefined;
   }
-  if (shot) {
-    prompt = shot.prompt || shot.description;
-    negative = shot.negativePrompt || undefined;
-  } else if (character) {
-    prompt = buildCharacterPrompt(character);
-    negative = buildCharacterNegative(character) || undefined;
-  } else {
-    throw new Error("generateImage 需要有效的 shotId 或 characterId");
+  return imageUrl;
+}
+
+function resolveImagePrompt(
+  input: GenerateImageInput,
+  shot: ShotRecord | undefined,
+  character: CharacterRecord | undefined,
+): { negative?: string; prompt: string } {
+  if (shot !== undefined) {
+    return {
+      negative: input.negative ?? (shot.negativePrompt || undefined),
+      prompt: input.prompt ?? (shot.prompt || shot.description),
+    };
   }
-  if (channel === "comfyui") {
-    const url = await generateImageViaComfyUI({
-      prompt,
-      negative,
-      size: input.size,
-      sessionId: id,
-    });
-    if (shot) {
-      shot.imageUrl = url;
-      shot.status = "done";
-    } else if (character) {
-      character.positivePrompt = prompt;
-    }
-    await repo.updateState(id, state, baseline);
-    return { url, channel: "comfyui" };
+  if (character !== undefined) {
+    return {
+      negative: input.negative ?? (buildCharacterNegative(character) || undefined),
+      prompt: input.prompt ?? buildCharacterPrompt(character),
+    };
   }
-  /* 尺寸换算用**生效的那份**表（ISSUE #3972）：现读项目默认 + 本机覆盖，
+  throw new Error("generateImage 需要有效的 shotId 或 characterId");
+}
+
+function applyGeneratedImage(
+  shot: ShotRecord | undefined,
+  character: CharacterRecord | undefined,
+  prompt: string,
+  url: string,
+): void {
+  if (shot !== undefined) {
+    shot.imageUrl = url;
+    shot.status = "done";
+    return;
+  }
+  if (character !== undefined) {
+    character.positivePrompt = prompt;
+  }
+}
+
+async function generateImageViaApiChannel(
+  input: GenerateImageInput,
+  prompt: string,
+  negative: string | undefined,
+): Promise<string> {
+  /* 尺寸换算用**生效的那份**表：现读项目默认 + 本机覆盖，
    * 与设置页 / 界面控件同源 —— 设置里改过的表在出图链路真的生效。 */
   const sizeTable = await loadSizePresetTable();
-  const url = await generateImageViaApi({
+  return generateImageViaApi({
     prompt,
     negative,
     /* 上游 images/generations 只认 "WxH" —— 尺寸表达在**外部 wire** 边界折算。 */
     ...(input.size ? { size: sizeSpecToWxH(input.size, "image", sizeTable) } : {}),
   });
-  if (shot) {
-    shot.imageUrl = url;
-    shot.status = "done";
-  } else if (character) {
-    character.positivePrompt = prompt;
+}
+
+async function generateImageImpl(id: string, input: GenerateImageInput) {
+  const { state, baseline } = await load(id);
+  const channel = input.channel ?? "api";
+  const { shot, character } = findImageTarget(state, input);
+  /* 幂等闸（ISSUE #3852）：镜头已有产物时，重试 / 二次指令不再重复执行外部
+   * 生图调用（重复费用 / GPU），也不再用新结果覆盖旧产物引用。角色卡不落
+   * 产物字段，无此闸。会话锁（sessionMutationMutex）保证闸与外部调用之间
+   * 没有并发插队 —— 锁内重读到的必是最新状态。 */
+  const existingUrl = existingShotImageUrl(input, shot);
+  if (existingUrl !== undefined) {
+    return { url: existingUrl, channel };
   }
+  const { prompt, negative } = resolveImagePrompt(input, shot, character);
+  if (channel === "comfyui") {
+    const result = await generateImageViaComfyUI({
+      prompt,
+      negative,
+      seed: input.seed,
+      size: input.size,
+      sessionId: id,
+    });
+    applyGeneratedImage(shot, character, prompt, result.url);
+    await repo.updateState(id, state, baseline);
+    return { url: result.url, channel: "comfyui", seed: result.seed };
+  }
+  const url = await generateImageViaApiChannel(input, prompt, negative);
+  applyGeneratedImage(shot, character, prompt, url);
   await repo.updateState(id, state, baseline);
   return { url };
 }
