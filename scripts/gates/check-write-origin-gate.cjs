@@ -24,11 +24,11 @@ const API_DIR = path.join(ROOT, "src", "app", "api");
 const WRITE_NAME = "(?:POST|PUT|DELETE|PATCH)";
 /** 可识别的“本文件导出了写方法”形态（函数导出 / 再导出 / const 导出）。 */
 const WRITE_EXPORT_RES = [
-  // export async function POST(
+  // 函数导出：`export async function POST(`
   new RegExp(`export\\s+(?:async\\s+)?function\\s+${WRITE_NAME}\\s*\\(`),
-  // export { handler as POST } / export { POST } / export { POST } from "..."
+  // 再导出：`export { handler as POST }` / `export { POST }`
   new RegExp(`export\\s*\\{[^}]*\\b${WRITE_NAME}\\b[^}]*\\}`),
-  // export const POST = ... / export const { GET, POST } = ...
+  // const 导出：`export const POST = ...` / `export const { GET, POST } = ...`
   new RegExp(`export\\s+const\\s+(?:\\{[^}]*\\b${WRITE_NAME}\\b[^}]*\\}|${WRITE_NAME}\\b)\\s*=`),
 ];
 /** 出现了写方法字样但没认出导出形态时，用于“需人工确认”（避免静默漏扫）。 */
