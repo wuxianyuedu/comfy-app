@@ -1,3 +1,5 @@
+import type { JsonColumnType } from "./json-columns";
+
 /** `schema.ts` — Drizzle SQLite schema（表定义与行类型）。表名严格对齐现有 `db.sqlite`，保证
  * `drizzle-kit push` 以 ALTER 方式同步、**不破坏已有数据**。列形态（改了就是改库文件格式）：
  * `DateTime` 一律 ISO 文本 TEXT + `dateNotNull`/`dateNull`（不用默认 integer timestamp，已有行是
@@ -123,8 +125,14 @@ export const project = sqliteTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
-    nodes: text("nodes", { mode: "json" }).notNull().default("[]"),
-    edges: text("edges", { mode: "json" }).notNull().default("[]"),
+    nodes: text("nodes", { mode: "json" })
+      .notNull()
+      .default("[]")
+      .$type<JsonColumnType<"project.nodes">>(),
+    edges: text("edges", { mode: "json" })
+      .notNull()
+      .default("[]")
+      .$type<JsonColumnType<"project.edges">>(),
     createdAt: dateNotNull("createdAt")
       .notNull()
       .$defaultFn(() => new Date()),
@@ -214,9 +222,11 @@ export const task = sqliteTable(
     type: text("type").notNull(),
     prompt: text("prompt").notNull(),
     negativePrompt: text("negativePrompt"),
-    params: text("params", { mode: "json" }).notNull(),
+    params: text("params", { mode: "json" }).notNull().$type<JsonColumnType<"task.params">>(),
     workflowName: text("workflowName").notNull(),
-    workflowSnapshot: text("workflowSnapshot", { mode: "json" }),
+    workflowSnapshot: text("workflowSnapshot", { mode: "json" }).$type<
+      JsonColumnType<"task.workflowSnapshot">
+    >(),
     projectId: text("projectId"),
     /**
      * 工坊镜头号：这条任务为「哪一镜」跑的；只有按镜生成（工坊镜头生图）才有值，其余 NULL。
@@ -224,7 +234,9 @@ export const task = sqliteTable(
      * 长期报假数。因此读侧口径是「NULL = 归属未知」，**不等于**「这一镜没出过图」。
      */
     shotId: text("shotId"),
-    referenceImages: text("referenceImages", { mode: "json" }),
+    referenceImages: text("referenceImages", { mode: "json" }).$type<
+      JsonColumnType<"task.referenceImages">
+    >(),
     /** 来源任务（#2483 · FR-QA-09）：重绘 / 放大等「带修改的重跑」指回原任务。
      *  只作追溯展示（产物面板「来源任务」），不参与执行；常规提交为 NULL。 */
     parentId: text("parentId"),
@@ -237,13 +249,15 @@ export const task = sqliteTable(
     sortOrder: integer("sortOrder").notNull().default(0),
     promptId: text("promptId"),
     progress: integer("progress").notNull().default(0),
-    resultImages: text("resultImages", { mode: "json" }),
-    logs: text("logs", { mode: "json" }),
+    resultImages: text("resultImages", { mode: "json" }).$type<
+      JsonColumnType<"task.resultImages">
+    >(),
+    logs: text("logs", { mode: "json" }).$type<JsonColumnType<"task.logs">>(),
     /** comfy-cli 的**完整原始输出**（不截断，P3 §5 ADR §14 D1 的 4-B2）：面板为防刷屏截断，
      *  「查看完整输出」要的是完整 JSON 与整段 traceback —— 此前只活在执行进程内存
      *  （`runnerState.rawCli`），host 执行的任务点进去永远为空。收口时整包落一次（成功/失败都写，
      *  只带归属守卫、不带终态守卫，尾随输出不该被挡）；行数上限由 `RAW_CLI_MAX_LINES` 兜着。 */
-    rawCli: text("rawCli", { mode: "json" }),
+    rawCli: text("rawCli", { mode: "json" }).$type<JsonColumnType<"task.rawCli">>(),
     error: text("error"),
     validationErrors: text("validationErrors"),
     createdAt: dateNotNull("createdAt")
@@ -264,12 +278,14 @@ export const task = sqliteTable(
      *  由它重建 Job，不经 `workflowName` 回查模板——模板被改/删也不影响在队任务
      *  执行「点运行时那一刻」的图。inline 路径不读它（仍走现查的同一份入参），
      *  但同样写入，保证两种模式下行形态一致、可事后复现。 */
-    execPayload: text("execPayload", { mode: "json" }),
+    execPayload: text("execPayload", { mode: "json" }).$type<JsonColumnType<"task.execPayload">>(),
     /** 当前执行节点的进度快照（P3 §5 ADR §13-3C 决定 D1）：
      *  `{ id, label?, value, max }`，由 executor-ws 的 progress 帧写入。
      *  SSE 改纯 DB 轮询后（D3），画布「当前节点 + 步数」展示在 inline/host
      *  两模式下走同一契约；无节点信息的进度帧不覆写本列（保留上一个）。 */
-    progressNode: text("progressNode", { mode: "json" }),
+    progressNode: text("progressNode", { mode: "json" }).$type<
+      JsonColumnType<"task.progressNode">
+    >(),
   },
   (t) => [
     index("task_user_created_idx").on(t.userId, t.createdAt),

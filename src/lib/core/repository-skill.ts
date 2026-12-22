@@ -6,6 +6,7 @@ import "server-only";
 
 import { db } from "~/lib/db";
 import { skill, type Skill } from "~/server/db/schema";
+import { parseOptionalJsonColumn } from "~/server/db/json-columns";
 import { DrizzleRepository } from "./repository-base";
 import { eq, and, like, or, asc, desc, count, inArray } from "drizzle-orm";
 import { firstRowRequired } from "./repository-row";
@@ -153,7 +154,11 @@ export class SkillRepository extends DrizzleRepository<Skill> {
         category: input.category,
         promptTemplate: input.promptTemplate,
         negativePrompt: input.negativePrompt ?? undefined,
-        defaultParams: input.defaultParams,
+        defaultParams: parseOptionalJsonColumn(
+          "skill.defaultParams",
+          input.defaultParams,
+          input.slug,
+        ),
         recommendedModel: input.recommendedModel ?? undefined,
         coverUrl: input.coverUrl ?? undefined,
         sortOrder: input.sortOrder,

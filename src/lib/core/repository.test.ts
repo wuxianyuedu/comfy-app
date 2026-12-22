@@ -171,28 +171,26 @@ describe("ProjectRepository", () => {
     await projectRepository.upsertForUser("u1", {
       id: "p1",
       name: "老项目",
-      nodes: JSON.stringify([{ id: "n1" }]),
-      edges: "[]",
+      nodes: [{ id: "n1" }],
+      edges: [],
     });
     await projectRepository.upsertForUser("u1", {
       id: "p2",
       name: "新项目",
     });
 
-    // nodes / edges 缺省写的是**字符串** "[]"（仓储层不做 JSON 解析，
-    // 读到什么类型由调用方 `parseGraphOrDefaults` 决定）—— 这里钉住原始类型，
-    // 免得后来者以为它已经是数组。
+    // nodes / edges 写入/读出都经登记 schema 校验，缺省是数组 []。
     const created = await projectRepository.findById("p2");
-    expect(created?.nodes).toBe("[]");
-    expect(created?.edges).toBe("[]");
+    expect(created?.nodes).toEqual([]);
+    expect(created?.edges).toEqual([]);
 
     const overwritten = await projectRepository.upsertForUser("u1", {
       id: "p1",
       name: "改名了",
-      nodes: JSON.stringify([{ id: "n2" }]),
+      nodes: [{ id: "n2" }],
     });
     expect(overwritten.name).toBe("改名了");
-    expect(overwritten.nodes).toBe(JSON.stringify([{ id: "n2" }]));
+    expect(overwritten.nodes).toEqual([{ id: "n2" }]);
 
     const list = await projectRepository.listByUser("u1");
     expect(list.map((r) => r.id).sort()).toEqual(["p1", "p2"]);

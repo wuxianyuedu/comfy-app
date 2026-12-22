@@ -13,6 +13,7 @@ import { and, desc, eq } from "drizzle-orm";
 
 import { db } from "~/lib/db";
 import { codeFilm, type CodeFilm } from "~/server/db/schema";
+import { parseJsonColumn } from "~/server/db/json-columns";
 import { DrizzleRepository } from "./repository-base";
 import { NotFoundError } from "./errors";
 
@@ -33,7 +34,7 @@ export class CodeFilmRepository extends DrizzleRepository<CodeFilm> {
     const rows = await db
       .insert(codeFilm)
       .values({
-        contract: input.contract,
+        contract: parseJsonColumn("codeFilm.contract", input.contract, userId),
         projectId: input.projectId ?? null,
         title: input.title,
         userId,
@@ -75,7 +76,7 @@ export class CodeFilmRepository extends DrizzleRepository<CodeFilm> {
       patch.projectId = input.projectId;
     }
     if (input.contract !== undefined) {
-      patch.contract = input.contract;
+      patch.contract = parseJsonColumn("codeFilm.contract", input.contract, id);
       patch.version = owned.version + 1;
     }
     const rows = await db.update(codeFilm).set(patch).where(eq(codeFilm.id, id)).returning();

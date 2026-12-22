@@ -35,6 +35,11 @@ import { and, eq, notInArray, sql } from "drizzle-orm";
 import { TERMINAL_TASK_STATUSES } from "../task-state";
 import { isVideoMode } from "~/lib/workflow/workflow-exposed-params";
 import { task, taskImage } from "~/server/db/schema";
+import {
+  parseJsonColumn,
+  parseNullableJsonColumn,
+  parseOptionalJsonColumn,
+} from "~/server/db/json-columns";
 import { createTaskLogSection } from "./repository-task-impl-logs";
 import { createQueueScanSection } from "./repository-task-impl-queue-scan";
 import {
@@ -74,6 +79,30 @@ const AUDIO_MODE_RE = /^(?:t2a|t2m|t2s)$/i;
  *  不另抄一份前缀表。 */
 export function isImageTaskType(type: string): boolean {
   return !isVideoMode(type) && !AUDIO_MODE_RE.test(type.trim());
+}
+
+type FinalizeJsonData = {
+  params: unknown;
+  resultImages: unknown;
+  workflowSnapshot?: unknown;
+};
+
+function finalizeJsonFields(
+  taskId: string,
+  data: FinalizeJsonData,
+): Partial<typeof task.$inferInsert> {
+  const fields: Partial<typeof task.$inferInsert> = {
+    resultImages: parseNullableJsonColumn("task.resultImages", data.resultImages, taskId),
+    params: parseJsonColumn("task.params", data.params, taskId),
+  };
+  if (data.workflowSnapshot !== undefined) {
+    fields.workflowSnapshot = parseOptionalJsonColumn(
+      "task.workflowSnapshot",
+      data.workflowSnapshot,
+      taskId,
+    );
+  }
+  return fields;
 }
 
 /** 归属谓词——领取（`claimNextQueued`）与 reaper 分片（`listStale*` 的 `owner`）
@@ -199,25 +228,14 @@ export function createTaskRepoImpl(db: TaskRepoDb, options: { owner: TaskClaimMo
     /** 成功收口：写 SUCCEEDED + progress=100 + finishedAt；有 workflowSnapshot
      *  时一并落，允许后续按产物完整复现（种子已经在 resultImages / params 里）。
      *  受 `writeGuard` 约束：已终态的行与不归本宿主的行都不改写（ADR §14 D4）。 */
-    async finalizeSuccess(
-      taskId: string,
-      data: {
-        params: unknown;
-        resultImages: unknown;
-        workflowSnapshot?: unknown;
-      },
-    ): Promise<TaskWriteOutcome> {
+    async finalizeSuccess(taskId: string, data: FinalizeJsonData): Promise<TaskWriteOutcome> {
       const updated = await db
         .update(task)
         .set({
           status: "SUCCEEDED",
           progress: 100,
           finishedAt: new Date(),
-          resultImages: data.resultImages,
-          params: data.params,
-          ...(data.workflowSnapshot === undefined
-            ? {}
-            : { workflowSnapshot: data.workflowSnapshot }),
+          ...finalizeJsonFields(taskId, data),
         })
         .where(writeGuard(taskId))
         .returning({ id: task.id });
@@ -231,11 +249,7 @@ export function createTaskRepoImpl(db: TaskRepoDb, options: { owner: TaskClaimMo
      *  下一轮对账（writeGuard 的归属/终态判据不变）。 */
     async finalizeSuccessWithImages(
       taskId: string,
-      data: {
-        params: unknown;
-        resultImages: unknown;
-        workflowSnapshot?: unknown;
-      },
+      data: FinalizeJsonData,
       images: Array<{
         height?: number | null;
         isCover: boolean;
@@ -254,11 +268,7 @@ export function createTaskRepoImpl(db: TaskRepoDb, options: { owner: TaskClaimMo
               status: "SUCCEEDED",
               progress: 100,
               finishedAt: new Date(),
-              resultImages: data.resultImages,
-              params: data.params,
-              ...(data.workflowSnapshot === undefined
-                ? {}
-                : { workflowSnapshot: data.workflowSnapshot }),
+              ...finalizeJsonFields(taskId, data),
             })
             .where(writeGuard(taskId))
             .returning({ id: task.id });
@@ -371,7 +381,7 @@ export function createTaskRepoImpl(db: TaskRepoDb, options: { owner: TaskClaimMo
     async replaceLogs(taskId: string, logs: Array<unknown>): Promise<void> {
       await db
         .update(task)
-        .set({ logs })
+        .set({ logs: parseJsonColumn("task.logs", logs, taskId) })
         .where(and(eq(task.id, taskId), ownedBy(owner)));
     },
 

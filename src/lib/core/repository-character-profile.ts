@@ -7,6 +7,7 @@ import "server-only";
 import { and, desc, eq, inArray, isNotNull, like, or, sql, type SQL } from "drizzle-orm";
 
 import { db } from "~/lib/db";
+import { parseOptionalJsonColumn } from "~/server/db/json-columns";
 import { compareText } from "~/lib/ordered-set";
 import { characterProfile, type CharacterProfile } from "~/server/db/schema";
 import { DrizzleRepository } from "./repository-base";
@@ -218,7 +219,11 @@ export class CharacterProfileRepository extends DrizzleRepository<CharacterProfi
   ): Promise<CharacterProfile | null> {
     const rows = await db
       .update(characterProfile)
-      .set({ status: "generating", taskId, params })
+      .set({
+        status: "generating",
+        taskId,
+        params: parseOptionalJsonColumn("characterProfile.params", params, id),
+      })
       .where(and(eq(characterProfile.id, id), eq(characterProfile.userId, userId)))
       .returning();
     return rows[0] ?? null;
@@ -245,7 +250,9 @@ export class CharacterProfileRepository extends DrizzleRepository<CharacterProfi
         portraits: fields.portraits,
         width: fields.width ?? null,
         height: fields.height ?? null,
-        ...(fields.params === undefined ? {} : { params: fields.params }),
+        ...(fields.params === undefined
+          ? {}
+          : { params: parseOptionalJsonColumn("characterProfile.params", fields.params, id) }),
         taskId: fields.taskId,
       })
       .where(and(eq(characterProfile.id, id), eq(characterProfile.userId, userId)))

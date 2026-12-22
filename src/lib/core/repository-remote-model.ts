@@ -15,6 +15,7 @@ import { decryptLlmKey, encryptLlmKey } from "~/lib/llm/secrets";
 import { type RemoteModelEntry, inferRemoteKindFromName } from "~/lib/llm/types";
 import { isLlmApiFormat } from "~/lib/llm/provider-types";
 import { remoteModel, type RemoteModel } from "~/server/db/schema";
+import { parseOptionalJsonColumn } from "~/server/db/json-columns";
 import { eq, inArray, sql } from "drizzle-orm";
 import { SETTINGS_DB_WRITE } from "~/lib/retry-policy";
 import { runWithSqliteBusyRetry } from "~/lib/sqlite-busy-retry";
@@ -134,6 +135,61 @@ function decryptRemoteRow(row: RemoteModel): RemoteModel {
   return { ...row, apiKey: decryptLlmKey(row.apiKey) };
 }
 
+function normalizeRemoteModelBase(input: RemoteModelInput): {
+  apiFormat: string | null;
+  baseUrl: string | null;
+  extraBody: string | null;
+  name: string;
+} {
+  const name = input.name.trim();
+  if (name === "") {
+    throw new Error("模型名称不能为空");
+  }
+  const baseUrl = input.baseUrl?.trim() ? input.baseUrl.trim() : null;
+  /* 格式是模型级配置：非法值折成 null = 跟随供应商，不在写侧猜一个格式
+   * （猜错的表现是「请求发到了一个不存在的端点」，比回落更难查）。 */
+  const apiFormat = isLlmApiFormat(input.apiFormat) ? input.apiFormat : null;
+  const extraBody =
+    typeof input.extraBody === "string" && input.extraBody.trim() !== ""
+      ? input.extraBody.trim()
+      : null;
+  return { name, baseUrl, apiFormat, extraBody };
+}
+
+function remoteModelDefaultColumns(
+  input: RemoteModelInput,
+  rowId: string,
+): Pick<
+  typeof remoteModel.$inferInsert,
+  | "capabilities"
+  | "contextWindow"
+  | "enabled"
+  | "inputTypes"
+  | "kind"
+  | "maxOutputTokens"
+  | "outputTypes"
+  | "reasoningLevels"
+  | "reasoningParamMapping"
+  | "smartConfig"
+> {
+  return {
+    kind: input.kind ?? "chat",
+    enabled: input.enabled ?? true,
+    contextWindow: input.contextWindow ?? null,
+    maxOutputTokens: input.maxOutputTokens ?? null,
+    inputTypes: input.inputTypes ?? null,
+    outputTypes: input.outputTypes ?? null,
+    capabilities: input.capabilities ?? null,
+    reasoningLevels: input.reasoningLevels ?? null,
+    reasoningParamMapping: parseOptionalJsonColumn(
+      "remoteModel.reasoningParamMapping",
+      input.reasoningParamMapping ?? null,
+      rowId,
+    ),
+    smartConfig: input.smartConfig ?? true,
+  };
+}
+
 export class RemoteModelRepository {
   /** 全部远端模型，按创建先后排序（配置视图稳定顺序）。读侧解密独立 apiKey
    *  （#3509：此前只在写侧加密，读侧把密文当密钥发给上游）。 */
@@ -174,7 +230,11 @@ export class RemoteModelRepository {
         outputTypes: input.outputTypes,
         capabilities: input.capabilities,
         reasoningLevels: input.reasoningLevels,
-        reasoningParamMapping: input.reasoningParamMapping,
+        reasoningParamMapping: parseOptionalJsonColumn(
+          "remoteModel.reasoningParamMapping",
+          input.reasoningParamMapping,
+          input.id,
+        ),
         enabled: input.enabled,
         smartConfig: true,
       })
@@ -259,37 +319,17 @@ export class RemoteModelRepository {
     input: RemoteModelInput,
     opts?: { workshopAdapters?: RemoteModelAdaptersDoc },
   ): Promise<RemoteModel> {
-    const name = input.name.trim();
-    if (name === "") {
-      throw new Error("模型名称不能为空");
-    }
-    const baseUrl = input.baseUrl?.trim() ? input.baseUrl.trim() : null;
-    /* 格式是模型级配置（#3517）：非法值折成 null = 跟随供应商，不在写侧猜一个格式
-     * （猜错的表现是「请求发到了一个不存在的端点」，比回落更难查）。 */
-    const apiFormat = isLlmApiFormat(input.apiFormat) ? input.apiFormat : null;
-    const extraBody =
-      typeof input.extraBody === "string" && input.extraBody.trim() !== ""
-        ? input.extraBody.trim()
-        : null;
+    const { name, baseUrl, apiFormat, extraBody } = normalizeRemoteModelBase(input);
     const values = {
-      name,
       providerId: input.providerId,
+      ...remoteModelDefaultColumns(input, input.id ?? name),
+      name,
       baseUrl,
       apiFormat,
       extraBody,
-      kind: input.kind ?? "chat",
-      enabled: input.enabled ?? true,
-      contextWindow: input.contextWindow ?? null,
-      maxOutputTokens: input.maxOutputTokens ?? null,
-      inputTypes: input.inputTypes ?? null,
-      outputTypes: input.outputTypes ?? null,
-      capabilities: input.capabilities ?? null,
-      reasoningLevels: input.reasoningLevels ?? null,
-      reasoningParamMapping: input.reasoningParamMapping ?? null,
-      smartConfig: input.smartConfig ?? true,
     };
     if (input.id !== undefined) {
-      const patch: Record<string, unknown> = { ...values, updatedAt: new Date() };
+      const patch: Partial<typeof remoteModel.$inferInsert> = { ...values, updatedAt: new Date() };
       if (opts?.workshopAdapters !== undefined) {
         patch.workshopAdapters = JSON.stringify(opts.workshopAdapters);
       }

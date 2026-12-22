@@ -60,7 +60,7 @@ const TASK_DETAIL_BASE: TaskDetail = {
 };
 
 function makeDetail(params: unknown, extra: Partial<TaskDetail> = {}): TaskDetail {
-  return { ...TASK_DETAIL_BASE, params, ...extra };
+  return Object.assign({ ...TASK_DETAIL_BASE, ...extra }, { params });
 }
 
 /** 造一份带作者标签的 IO 表（键是 ioKey：`<nodeId>::widget::<name>`）。 */

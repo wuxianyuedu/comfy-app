@@ -9,6 +9,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { jsonEquals } from "~/lib/production/json-equals";
 import type { Character, Scene, Shot } from "~/lib/workshop/types";
 import { production, project, user, type Production } from "~/server/db/schema";
+import { parseJsonColumn } from "~/server/db/json-columns";
 import { workshopDb } from "./db";
 
 /** 事务执行者：`workshopDb` 本体或 `workshopDb.transaction` 回调里的那条连接
@@ -298,7 +299,7 @@ export async function writeProductionRun(
 ): Promise<boolean> {
   const rows = await workshopDb
     .update(production)
-    .set({ run, updatedAt: new Date() })
+    .set({ run: parseJsonColumn("production.run", run, projectId), updatedAt: new Date() })
     .where(eq(production.id, projectId))
     .returning({ id: production.id });
   return rows.length > 0;

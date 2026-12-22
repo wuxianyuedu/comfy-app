@@ -15,6 +15,7 @@ import {
 import { parseWorkflowContent, reimportFromSource } from "~/lib/comfyui/import-source";
 import { invalidateWorkflowDetailCache } from "~/lib/comfyui/workflow-detail";
 import { remapForUpdate } from "~/lib/workflow/workflow-update-remap";
+import { parseJsonColumn, parseNullableJsonColumn } from "~/server/db/json-columns";
 import { WORKFLOW_VERSION_LIMIT } from "~/lib/workflow/workflow-version";
 
 import { assertOfficialWritable, syncOfficialFirmware } from "./workflow-official-guard.server";
@@ -82,10 +83,18 @@ export const resyncWorkflowMutation = authedProcedure
         return workflowTemplateRepository.update(
           latest.id,
           {
-            rawJson: update.rawJson ?? latest.rawJson,
-            paramMap: remap.paramMap,
-            workflowIO: remap.workflowIO,
-            positions: update.positions ?? latest.positions,
+            rawJson: parseJsonColumn("workflowTemplate.rawJson", update.rawJson, latest.id),
+            paramMap: parseJsonColumn("workflowTemplate.paramMap", remap.paramMap, latest.id),
+            workflowIO: parseNullableJsonColumn(
+              "workflowTemplate.workflowIO",
+              remap.workflowIO,
+              latest.id,
+            ),
+            positions: parseNullableJsonColumn(
+              "workflowTemplate.positions",
+              update.positions ?? latest.positions,
+              latest.id,
+            ),
             sourceMtime: update.sourceMtime,
             sourceChecksum: update.sourceChecksum,
             taskType: update.taskType,
@@ -159,9 +168,13 @@ export const updateFromJsonWorkflowMutation = authedProcedure
         return workflowTemplateRepository.update(
           existing.id,
           {
-            rawJson: parsed.rawJson,
-            paramMap: remap.paramMap,
-            workflowIO: remap.workflowIO,
+            rawJson: parseJsonColumn("workflowTemplate.rawJson", parsed.rawJson, existing.id),
+            paramMap: parseJsonColumn("workflowTemplate.paramMap", remap.paramMap, existing.id),
+            workflowIO: parseNullableJsonColumn(
+              "workflowTemplate.workflowIO",
+              remap.workflowIO,
+              existing.id,
+            ),
           },
           tx,
         );

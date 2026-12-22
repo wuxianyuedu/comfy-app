@@ -11,6 +11,7 @@ import {
   type WorkflowTemplate,
 } from "~/server/db/schema";
 import { isPlainRecord } from "~/lib/is-record";
+import { parseOptionalJsonColumn } from "~/server/db/json-columns";
 import { DrizzleRepository } from "./repository-base";
 import type { DbExecutor } from "./repository-executor-types";
 import { eq, and, desc, inArray, isNull, sql, type SQL } from "drizzle-orm";
@@ -271,17 +272,34 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
      *  封装底稿；常规导入不传，富化链照旧现派生）。 */
     workflowIO?: unknown;
   }): Promise<WorkflowTemplate> {
+    const rawJson = parseOptionalJsonColumn(
+      "workflowTemplate.rawJson",
+      input.rawJson,
+      input.userId,
+    );
     const rows = await db
       .insert(workflowTemplate)
       .values({
         userId: input.userId,
         name: input.name,
         taskType: input.taskType,
-        paramMap: input.paramMap,
-        workflowIO: input.workflowIO,
-        rawJson: input.rawJson,
-        hasRaw: listHasRaw(input.rawJson),
-        positions: input.positions,
+        paramMap: parseOptionalJsonColumn(
+          "workflowTemplate.paramMap",
+          input.paramMap,
+          input.userId,
+        ),
+        workflowIO: parseOptionalJsonColumn(
+          "workflowTemplate.workflowIO",
+          input.workflowIO,
+          input.userId,
+        ),
+        rawJson,
+        hasRaw: listHasRaw(rawJson),
+        positions: parseOptionalJsonColumn(
+          "workflowTemplate.positions",
+          input.positions,
+          input.userId,
+        ),
         sourcePath: input.sourcePath ?? undefined,
         sourceChecksum: input.sourceChecksum ?? undefined,
         sourceMtime: input.sourceMtime ?? undefined,
@@ -326,24 +344,27 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
     await db
       .insert(workflowTemplate)
       .values(
-        missing.map((s) => ({
-          id: s.id,
-          userId,
-          name: s.name,
-          taskType: s.taskType,
-          modes: JSON.stringify(s.modes),
-          defaultMode: s.defaultMode ?? undefined,
-          /* 仓库固件 = 官方工作流（#5394）：与用户自建的云端行用 origin 分开。 */
-          origin: "official",
-          rawJson: s.rawJson,
-          paramMap:
+        missing.map((s) => {
+          const paramMap =
             s.timeoutMs === null || s.timeoutMs === undefined || !isPlainRecord(s.paramMap)
               ? s.paramMap
-              : { ...s.paramMap, timeoutMs: s.timeoutMs },
-          workflowIO: s.workflowIO,
-          positions: s.positions ?? undefined,
-          hasRaw: s.hasRaw,
-        })),
+              : { ...s.paramMap, timeoutMs: s.timeoutMs };
+          return {
+            id: s.id,
+            userId,
+            name: s.name,
+            taskType: s.taskType,
+            modes: JSON.stringify(s.modes),
+            defaultMode: s.defaultMode ?? undefined,
+            /* 仓库固件 = 官方工作流：与用户自建的云端行用 origin 分开。 */
+            origin: "official",
+            rawJson: parseOptionalJsonColumn("workflowTemplate.rawJson", s.rawJson, s.id),
+            paramMap: parseOptionalJsonColumn("workflowTemplate.paramMap", paramMap, s.id),
+            workflowIO: parseOptionalJsonColumn("workflowTemplate.workflowIO", s.workflowIO, s.id),
+            positions: parseOptionalJsonColumn("workflowTemplate.positions", s.positions, s.id),
+            hasRaw: s.hasRaw,
+          };
+        }),
       )
       .onConflictDoNothing();
   }

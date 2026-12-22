@@ -8,6 +8,7 @@ import "server-only";
 
 import { db } from "~/lib/db";
 import { filmShot } from "~/server/db/schema";
+import { parseOptionalJsonColumn } from "~/server/db/json-columns";
 import type { DbExecutor } from "./repository-executor-types";
 import { eq, and, asc, inArray, isNotNull } from "drizzle-orm";
 
@@ -35,7 +36,7 @@ export class FilmShotRepository {
         prompt: shot.prompt,
         negative: shot.negative ?? null,
         status: "IDLE",
-        params: shot.params,
+        params: parseOptionalJsonColumn("filmShot.params", shot.params, `${filmId}:${shot.order}`),
       })),
     );
   }

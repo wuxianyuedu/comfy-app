@@ -11,6 +11,7 @@ import { firstRowOfExisting, firstRowRequired } from "./repository-row";
 import { decryptLlmKey, encryptLlmKey } from "~/lib/llm/secrets";
 import type { RawExtraModel } from "~/lib/llm/types";
 import { llmConfig, type LlmConfig } from "~/server/db/schema";
+import { parseNullableJsonColumn } from "~/server/db/json-columns";
 import { eq } from "drizzle-orm";
 import type { DbExecutor } from "./repository-executor-types";
 import { OLLAMA_DEFAULT_BASE_URL } from "~/lib/endpoints";
@@ -19,8 +20,7 @@ import { OLLAMA_DEFAULT_BASE_URL } from "~/lib/endpoints";
 function decryptRow(row: LlmConfig): LlmConfig {
   const apiKey = decryptLlmKey(row.apiKey);
   const extraModels = Array.isArray(row.extraModels)
-    ? row.extraModels.map((item: RawExtraModel) => {
-        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型说不可能，DB 的 JSON 列里历史数据可能带 null 条目：typeof null === "object" 会漏过 object 判据，随后 `"apiKey" in null` 当场抛
+    ? row.extraModels.map((item: unknown) => {
         if (typeof item === "object" && item !== null && "apiKey" in item) {
           const rec = { ...item };
           if (typeof rec.apiKey === "string") {
@@ -32,6 +32,45 @@ function decryptRow(row: LlmConfig): LlmConfig {
       })
     : row.extraModels;
   return { ...row, apiKey, extraModels };
+}
+
+type EncryptedLlmInput = {
+  apiKey: string | null | undefined;
+  extraModels: Array<RawExtraModel> | null | undefined;
+};
+
+function buildLlmPatch(
+  input: LlmConfigPatch,
+  extraModelsJson: Array<unknown> | null,
+  taskJson: Record<string, number> | null,
+  enc: EncryptedLlmInput,
+): Partial<LlmConfig> {
+  const patch: Partial<LlmConfig> = {};
+  if (input.provider !== undefined) {
+    patch.provider = input.provider;
+  }
+  if (input.baseUrl !== undefined) {
+    patch.baseUrl = input.baseUrl;
+  }
+  if (input.model !== undefined) {
+    patch.model = input.model;
+  }
+  if (input.extraModels !== undefined) {
+    patch.extraModels = extraModelsJson;
+  }
+  if (input.apiKey !== undefined) {
+    patch.apiKey = enc.apiKey ?? null;
+  }
+  if (input.temperature !== undefined) {
+    patch.temperature = input.temperature;
+  }
+  if (input.temperatureByTask !== undefined) {
+    patch.temperatureByTask = taskJson;
+  }
+  if (input.maxTokens !== undefined) {
+    patch.maxTokens = input.maxTokens;
+  }
+  return patch;
 }
 
 /** 落库前加密：apiKey 字段 + 每个远端条目的独立 apiKey。 */
@@ -95,7 +134,14 @@ export class LlmConfigRepository {
 
   async upsertSingleton(input: LlmConfigPatch, executor?: DbExecutor): Promise<LlmConfig> {
     const exec = executor ?? db;
-    const taskJson = input.temperatureByTask ?? null;
+    const taskJson =
+      input.temperatureByTask === undefined
+        ? null
+        : parseNullableJsonColumn(
+            "llmConfig.temperatureByTask",
+            input.temperatureByTask,
+            "singleton",
+          );
     const enc = encryptInput(input.apiKey, input.extraModels);
     const extraModelsJson = enc.extraModels ?? null;
     /* 读—改—写三条语句落在**同一个** executor 上：本方法自己是 read-modify-write，
@@ -119,31 +165,7 @@ export class LlmConfigRepository {
         .returning();
       return decryptRow(firstRowRequired(rows, "LLM 配置写入"));
     }
-    const patch: Partial<LlmConfig> = {};
-    if (input.provider !== undefined) {
-      patch.provider = input.provider;
-    }
-    if (input.baseUrl !== undefined) {
-      patch.baseUrl = input.baseUrl;
-    }
-    if (input.model !== undefined) {
-      patch.model = input.model;
-    }
-    if (input.extraModels !== undefined) {
-      patch.extraModels = extraModelsJson;
-    }
-    if (input.apiKey !== undefined) {
-      patch.apiKey = enc.apiKey ?? null;
-    }
-    if (input.temperature !== undefined) {
-      patch.temperature = input.temperature;
-    }
-    if (input.temperatureByTask !== undefined) {
-      patch.temperatureByTask = taskJson;
-    }
-    if (input.maxTokens !== undefined) {
-      patch.maxTokens = input.maxTokens;
-    }
+    const patch = buildLlmPatch(input, extraModelsJson, taskJson, enc);
     const rows = await exec
       .update(llmConfig)
       .set(patch)

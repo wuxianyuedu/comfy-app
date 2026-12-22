@@ -12,6 +12,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 
 import { clamp } from "~/lib/clamp";
 import { task, type Task } from "~/server/db/schema";
+import { parseJsonColumn, parseOptionalJsonColumn } from "~/server/db/json-columns";
 
 import type { TaskRepoDb } from "./repository-task-impl-types";
 import { firstRowRequired } from "./repository-row";
@@ -51,14 +52,26 @@ export function createTaskWritesSection(db: TaskRepoDb) {
           type: input.type,
           prompt: input.prompt,
           negativePrompt: input.negativePrompt ?? null,
-          params: input.params,
+          params: parseJsonColumn("task.params", input.params, input.userId),
           workflowName: input.workflowName,
           projectId: input.projectId ?? null,
           shotId: input.shotId ?? null,
-          referenceImages: input.referenceImages ?? undefined,
-          workflowSnapshot: input.workflowSnapshot ?? undefined,
+          referenceImages: parseOptionalJsonColumn(
+            "task.referenceImages",
+            input.referenceImages,
+            input.userId,
+          ),
+          workflowSnapshot: parseOptionalJsonColumn(
+            "task.workflowSnapshot",
+            input.workflowSnapshot,
+            input.userId,
+          ),
           claimedBy: input.claimedBy ?? null,
-          execPayload: input.execPayload ?? null,
+          execPayload: parseOptionalJsonColumn(
+            "task.execPayload",
+            input.execPayload ?? null,
+            input.userId,
+          ),
           parentId: input.parentId ?? null,
           status: "QUEUED",
         })
@@ -111,14 +124,26 @@ export function createTaskWritesSection(db: TaskRepoDb) {
               type: input.type,
               prompt: input.prompt,
               negativePrompt: input.negativePrompt ?? null,
-              params: input.params,
+              params: parseJsonColumn("task.params", input.params, input.userId),
               workflowName: input.workflowName,
               projectId: input.projectId,
               shotId: input.shotId,
-              referenceImages: input.referenceImages ?? undefined,
-              workflowSnapshot: input.workflowSnapshot ?? undefined,
+              referenceImages: parseOptionalJsonColumn(
+                "task.referenceImages",
+                input.referenceImages,
+                input.userId,
+              ),
+              workflowSnapshot: parseOptionalJsonColumn(
+                "task.workflowSnapshot",
+                input.workflowSnapshot,
+                input.userId,
+              ),
               claimedBy: input.claimedBy ?? null,
-              execPayload: input.execPayload ?? null,
+              execPayload: parseOptionalJsonColumn(
+                "task.execPayload",
+                input.execPayload ?? null,
+                input.userId,
+              ),
               parentId: input.parentId ?? null,
               status: "QUEUED",
             })
