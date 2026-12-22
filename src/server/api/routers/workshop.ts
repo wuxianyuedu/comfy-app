@@ -1,5 +1,6 @@
 import "server-only";
 
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { authedProcedure, createTRPCRouter } from "~/server/api/trpc";
 import { createAppMediaExecutor } from "~/server/api/workshop-media-executor";
@@ -35,6 +36,21 @@ function parseSize(
 }
 
 const composeArgs = {
+  audio: z
+    .object({
+      dialogue: z.boolean().optional(),
+      bgm: z
+        .union([
+          z.boolean(),
+          z.object({
+            ducking: z.boolean().optional(),
+            volume: z.number().min(0).max(2).optional(),
+          }),
+        ])
+        .optional(),
+      loudnorm: z.boolean().optional(),
+    })
+    .optional(),
   sessionId: z.string().min(1),
   render: z.boolean().optional(),
   resolution: z.string().optional(),
@@ -172,5 +188,62 @@ export const workshopRouter = createTRPCRouter({
     .mutation(async ({ input }) => {
       const media = createAppMediaExecutor();
       return media.startRun(input);
+    }),
+
+  listVoices: authedProcedure
+    .input(z.object({ sessionId: z.string().min(1) }))
+    .query(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      if (media.listVoices === undefined) {
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "应用媒体执行器未实现 listVoices",
+        });
+      }
+      return media.listVoices(input);
+    }),
+
+  synthesizeShotAudio: authedProcedure
+    .input(
+      z.object({
+        sessionId: z.string().min(1),
+        shotId: z.string().min(1),
+        text: z.string().optional(),
+        voiceId: z.string().optional(),
+        speed: z.number().positive().optional(),
+        ttsWorkflowId: z.string().optional(),
+        waitSeconds: z.number().int().min(1).max(55).optional(),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      if (media.synthesizeShotAudio === undefined) {
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "应用媒体执行器未实现 synthesizeShotAudio",
+        });
+      }
+      return media.synthesizeShotAudio(input);
+    }),
+
+  uploadShotAudio: authedProcedure
+    .input(
+      z.object({
+        sessionId: z.string().min(1),
+        shotId: z.string().min(1),
+        dataUrl: z.string().optional(),
+        path: z.string().optional(),
+        fileName: z.string().optional(),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      if (media.uploadShotAudio === undefined) {
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "应用媒体执行器未实现 uploadShotAudio",
+        });
+      }
+      return media.uploadShotAudio(input);
     }),
 });

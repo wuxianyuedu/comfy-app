@@ -27,6 +27,7 @@ function text(value: unknown): string | undefined {
 /** 外部 JSON → 受控声音绑定；形状不对的字段当没给，不猜。 */
 function normalizeVoice(raw: Record<string, unknown>): VoiceBinding {
   const dialect = text(raw.dialect);
+  const language = text(raw.language);
   const timbre = text(raw.timbre);
   const speed =
     typeof raw.speed === "number" && Number.isFinite(raw.speed) && raw.speed > 0
@@ -34,6 +35,7 @@ function normalizeVoice(raw: Record<string, unknown>): VoiceBinding {
       : undefined;
   return {
     ...(dialect === undefined ? {} : { dialect }),
+    ...(language === undefined ? {} : { language }),
     ...(speed === undefined ? {} : { speed }),
     ...(timbre === undefined ? {} : { timbre }),
   };
@@ -44,7 +46,7 @@ function normalizeVoice(raw: Record<string, unknown>): VoiceBinding {
  * 多个出场角色按顺序取第一个有绑定的。
  */
 export function resolveVoice(
-  characters: ReadonlyArray<{ id: string; voice?: unknown }>,
+  characters: ReadonlyArray<{ id: string; voice?: unknown; voiceId?: unknown }>,
   characterIds: ReadonlyArray<string>,
   shotVoice: unknown,
 ): VoiceBinding {
@@ -55,8 +57,16 @@ export function resolveVoice(
   for (const id of characterIds) {
     const match = characters.find((candidate) => candidate.id === id);
     const binding = asRecord(match?.voice);
+    const voiceId = text(match?.voiceId);
     if (binding !== null) {
-      return normalizeVoice(binding);
+      const normalized = normalizeVoice(binding);
+      if (normalized.timbre === undefined && voiceId !== undefined) {
+        return { ...normalized, timbre: voiceId };
+      }
+      return normalized;
+    }
+    if (voiceId !== undefined) {
+      return { timbre: voiceId };
     }
   }
   return {};
@@ -117,16 +127,80 @@ const DUCK_RELEASE_MS = 500;
 const DUCK_RATIO = 12;
 const DUCK_THRESHOLD = 0.01;
 
+function bgmInputOf(bgm: string | undefined): string | undefined {
+  return bgm !== undefined && bgm !== "" ? bgm : undefined;
+}
+
+function bgmVolumeOf(value: number | undefined): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
+}
+
+function appendDialogueFilters(
+  tracks: ReadonlyArray<DialogueTrack>,
+  filters: Array<string>,
+): Array<string> {
+  tracks.forEach((track, index) => {
+    const delay = Math.max(0, Math.round(track.start * 1000));
+    filters.push(`[${index + 1}:a]adelay=${delay}|${delay}[d${index}]`);
+  });
+  return tracks.map((_, index) => `[d${index}]`);
+}
+
+function appendBgmVolumeFilter(
+  filters: Array<string>,
+  bgmIndex: number,
+  volume: number | undefined,
+): string {
+  if (volume === undefined) {
+    return `[${bgmIndex}:a]`;
+  }
+  filters.push(`[${bgmIndex}:a]volume=${volume}[bgm]`);
+  return "[bgm]";
+}
+
+function appendMixFilters(
+  filters: Array<string>,
+  parts: {
+    bgm: string | undefined;
+    bgmLabel: string;
+    dialogueLabels: Array<string>;
+    ducking: boolean;
+  },
+): void {
+  const { bgm, bgmLabel, dialogueLabels, ducking } = parts;
+  const hasBgm = bgm !== undefined;
+  const dialogueLabelText = dialogueLabels.join("");
+  const dialogueCount = dialogueLabels.length;
+  if (hasBgm && dialogueCount > 0 && ducking) {
+    filters.push(
+      `${dialogueLabelText}amix=inputs=${dialogueCount}:dropout_transition=0:normalize=0[dg]`,
+    );
+    filters.push("[dg]asplit=2[dgout][dgsc]");
+    filters.push(
+      `${bgmLabel}[dgsc]sidechaincompress=threshold=${DUCK_THRESHOLD}:ratio=${DUCK_RATIO}:attack=${DUCK_ATTACK_MS}:release=${DUCK_RELEASE_MS}[ducked]`,
+    );
+    filters.push("[dgout][ducked]amix=inputs=2:dropout_transition=0[a]");
+  } else if (hasBgm && dialogueCount > 0) {
+    filters.push(`${dialogueLabelText}amix=inputs=${dialogueCount}:dropout_transition=0[dg]`);
+    filters.push(`[dg]${bgmLabel}amix=inputs=2:dropout_transition=0[a]`);
+  } else if (dialogueCount > 0) {
+    filters.push(`${dialogueLabelText}amix=inputs=${dialogueCount}:dropout_transition=0[a]`);
+  } else {
+    filters.push(`${bgmLabel}amix=inputs=1:dropout_transition=0[a]`);
+  }
+}
+
 /**
  * 逐镜对白轨 + BGM 混音的 ffmpeg 参数（纯函数）。
  * 每镜音轨按 start 用 adelay 对齐，没有产物的静音镜直接缺席；BGM 可缺省。
- * 对白与 BGM 同时在场时对白作 sidechain 触发 sidechaincompress，BGM 自动闪避（ISSUE #5307）；
- * 没有对白轨时保持原 amix 形状不变（老数据 / 静音镜不破）。
- * 只混音，画面 `-c:v copy` 原样透传。没有任何音轨时只复制画面。
+ * 对白与 BGM 同时在场时按 ducking 开关决定是否 sidechaincompress。
  */
 export function buildDialogueMixArgs(opts: {
   bgm?: string;
+  bgmVolume?: number;
   dialogueTracks: ReadonlyArray<DialogueTrack>;
+  ducking?: boolean;
+  loudnorm?: boolean;
   output: string;
   video: string;
 }): Array<string> {
@@ -135,39 +209,27 @@ export function buildDialogueMixArgs(opts: {
   for (const track of dialogueTracks) {
     args.push("-i", track.file);
   }
-  const hasBgm = bgm !== undefined && bgm !== "";
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-  if (hasBgm && bgm !== undefined) {
-    args.push("-i", bgm);
+  const bgmSource = bgmInputOf(bgm);
+  if (bgmSource !== undefined) {
+    args.push("-i", bgmSource);
   }
-  if (dialogueTracks.length === 0 && !hasBgm) {
+  if (dialogueTracks.length === 0 && bgmSource === undefined) {
     return [...args, "-map", "0:v", "-c", "copy", output];
   }
-
   const filters: Array<string> = [];
-  dialogueTracks.forEach((track, i) => {
-    const delay = Math.max(0, Math.round(track.start * 1000));
-    filters.push(`[${i + 1}:a]adelay=${delay}|${delay}[d${i}]`);
+  const dialogueLabels = appendDialogueFilters(dialogueTracks, filters);
+  const bgmLabel =
+    bgmSource === undefined
+      ? `[${dialogueTracks.length + 1}:a]`
+      : appendBgmVolumeFilter(filters, dialogueTracks.length + 1, bgmVolumeOf(opts.bgmVolume));
+  appendMixFilters(filters, {
+    bgm: bgmSource,
+    bgmLabel,
+    dialogueLabels,
+    ducking: opts.ducking !== false,
   });
-  const dialogueLabels = dialogueTracks.map((_, i) => `[d${i}]`);
-  const bgmIndex = dialogueTracks.length + 1;
-  if (hasBgm && dialogueTracks.length > 0) {
-    /* 先合并对白：一路作输出、一路作 sidechain（同一流在滤镜图里只能用一次，故 asplit）。 */
-    filters.push(
-      `${dialogueLabels.join("")}amix=inputs=${dialogueLabels.length}:dropout_transition=0:normalize=0[dg]`,
-    );
-    filters.push("[dg]asplit=2[dgout][dgsc]");
-    filters.push(
-      `[${bgmIndex}:a][dgsc]sidechaincompress=threshold=${DUCK_THRESHOLD}:ratio=${DUCK_RATIO}:attack=${DUCK_ATTACK_MS}:release=${DUCK_RELEASE_MS}[ducked]`,
-    );
-    filters.push("[dgout][ducked]amix=inputs=2:dropout_transition=0[a]");
-  } else if (dialogueTracks.length > 0) {
-    filters.push(
-      `${dialogueLabels.join("")}amix=inputs=${dialogueLabels.length}:dropout_transition=0[a]`,
-    );
-  } else {
-    /* 只有 BGM：保持原形状（ISSUE #5307：没有对白不引入 ducking）。 */
-    filters.push(`[${bgmIndex}:a]amix=inputs=1:dropout_transition=0[a]`);
+  if (opts.loudnorm === true) {
+    filters.push("[a]loudnorm=I=-16:TP=-1.5:LRA=11[al]");
   }
   return [
     ...args,
@@ -176,7 +238,7 @@ export function buildDialogueMixArgs(opts: {
     "-map",
     "0:v",
     "-map",
-    "[a]",
+    opts.loudnorm === true ? "[al]" : "[a]",
     "-c:v",
     "copy",
     "-c:a",

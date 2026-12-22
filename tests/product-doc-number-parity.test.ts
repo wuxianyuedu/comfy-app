@@ -46,6 +46,7 @@ const MCP_SOURCES = [
   "src/server/mcp/workshop-mcp-parts.ts",
   "src/server/mcp/workshop-session-tool.ts",
   "src/server/mcp/workshop-media-tools.ts",
+  "src/server/mcp/workshop-audio-tools.ts",
   "src/server/mcp/workshop-task-tools.ts",
   "src/server/mcp/workshop-run-next-stop-tool.ts",
   "src/server/mcp/workshop-comfy-workflow-tool.ts",

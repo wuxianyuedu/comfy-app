@@ -14,13 +14,6 @@ import { asRecord, isUnknownArray } from "~/lib/is-record";
 import { taskRepository } from "~/lib/core/repository-task";
 import { cancelTask } from "~/lib/comfyui/enqueue";
 import { productionRepository } from "~/lib/core/repository-production";
-import { buildCharacterNegative, buildCharacterPrompt } from "~/lib/workshop/prompt-builder";
-import {
-  normalizeReferenceRoles,
-  orderedReferences,
-  referenceRoleAnnotation,
-} from "~/lib/workshop/reference-roles";
-import { performanceRefsOf, threeViewRefsOf } from "~/lib/workshop/acting-reference";
 import { createWorkflowRunTask } from "~/lib/workshop/workflow-run.server";
 import { isTerminalTaskStatus } from "~/lib/task-state";
 import { logger } from "~/lib/core/logger";
@@ -29,8 +22,8 @@ import { createFilmFromProject, startFilm } from "~/server/film/orchestrator";
 import { startRun as startWorkshopRun } from "~/server/workshop/orchestrator";
 import { withLiveActivity, publishLiveActivity } from "~/server/workshop/orchestrator-activity";
 import * as workshopRepo from "~/server/workshop/repository";
+import { resolveImagePrompt } from "~/server/api/workshop-media-image-prompt";
 
-import type { Character, Shot } from "~/lib/workshop/types";
 import type {
   ComposeInput,
   ComposeResult,
@@ -47,19 +40,7 @@ import {
   executeWorkshopCompose,
   type ComposeTaskRecord,
 } from "~/server/api/workshop-compose-runner";
-
-function pickPrompt(shot: { description: string; negativePrompt?: string; prompt?: string }): {
-  negative?: string;
-  prompt: string;
-} {
-  return {
-    prompt: shot.prompt !== undefined && shot.prompt !== "" ? shot.prompt : shot.description,
-    negative:
-      shot.negativePrompt !== undefined && shot.negativePrompt !== ""
-        ? shot.negativePrompt
-        : undefined,
-  };
-}
+import { createAudioMediaMethods } from "~/server/api/workshop-audio-executor";
 
 async function resolveOwner(sessionId: string): Promise<{ projectId: string; userId: string }> {
   const state = await workshopRepo.getSession(sessionId);
@@ -82,46 +63,6 @@ function resolveImageWorkflowId(explicit?: string): string {
     return explicit;
   }
   throw new Error("缺少图类工作流：请在调用时传 workflowId");
-}
-
-function resolveImagePrompt(
-  input: RenderShotImageInput,
-  state: NonNullable<Awaited<ReturnType<typeof workshopRepo.getSession>>>,
-  shot: Shot | undefined,
-  character: Character | undefined,
-): { negative?: string; prompt: string; referenceImages: Array<string> } {
-  if (shot) {
-    const p = pickPrompt(shot);
-    const shotImages = input.referenceImages ?? shot.referenceImages ?? [];
-    const roles = normalizeReferenceRoles(
-      input.referenceRoles ?? shot.referenceRoles,
-      shotImages.length,
-    );
-    const refs = orderedReferences({
-      performance: performanceRefsOf(state.characters, shot.characterIds),
-      shotImages,
-      shotRoles: roles,
-      threeViews: threeViewRefsOf(state.characters, shot.characterIds),
-    });
-    const annotation = referenceRoleAnnotation(
-      refs.map((r) => r.role),
-      true,
-    );
-    const base = input.prompt ?? p.prompt;
-    return {
-      prompt: annotation === "" ? base : `${base}, ${annotation}`,
-      negative: input.negative ?? p.negative,
-      referenceImages: refs.map((r) => r.url),
-    };
-  }
-  if (!character) {
-    throw new Error("renderShotImage 需要有效的 shotId 或 characterId");
-  }
-  return {
-    prompt: input.prompt ?? buildCharacterPrompt(character),
-    negative: input.negative ?? (buildCharacterNegative(character) || undefined),
-    referenceImages: [],
-  };
 }
 
 async function writeBackImage(
@@ -240,6 +181,7 @@ async function composeBlocking(input: ComposeInput): Promise<ComposeResult> {
     const owner = input.render === true ? await resolveOwner(input.sessionId) : undefined;
     const result = await executeWorkshopCompose(input.sessionId, owner, input);
     return {
+      ...(result.audit === undefined ? {} : { audit: result.audit }),
       ...(result.error === undefined ? {} : { error: result.error }),
       ...(result.filmId === undefined ? {} : { filmId: result.filmId }),
       ...(result.missingShots.length === 0 ? {} : { missingShots: result.missingShots }),
@@ -352,6 +294,8 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor {
       return submitComposeTask(input);
     },
 
+    ...createAudioMediaMethods(resolveOwner),
+
     async compose(input: ComposeInput): Promise<ComposeResult> {
       return composeBlocking(input);
     },
@@ -400,6 +344,7 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor {
       if (compose) {
         return {
           taskId,
+          ...(compose.audit === undefined ? {} : { audit: compose.audit }),
           ...(compose.error === undefined ? {} : { error: compose.error }),
           ...(compose.filmId === undefined ? {} : { filmId: compose.filmId }),
           ...(compose.missingShots === undefined ? {} : { missingShots: compose.missingShots }),

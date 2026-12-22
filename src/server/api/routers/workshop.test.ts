@@ -29,6 +29,24 @@ const getTaskStatus = vi.fn(() =>
 const startRun = vi.fn(() =>
   Promise.resolve({ engineKick: "kicked" as const, projectId: "p1", wrote: true }),
 );
+const listVoices = vi.fn(() =>
+  Promise.resolve({
+    characters: [],
+    voices: [],
+    ttsWorkflows: [],
+    bgmTracks: [],
+  }),
+);
+const synthesizeShotAudio = vi.fn(() =>
+  Promise.resolve({ status: "submitted" as const, taskId: "tts-1", shotId: "shot-1" }),
+);
+const uploadShotAudio = vi.fn(() =>
+  Promise.resolve({
+    status: "succeeded" as const,
+    audioUrl: "/api/generated/audio/workshop/s1/shot-1.mp3",
+    shotId: "shot-1",
+  }),
+);
 
 vi.mock("~/server/db", async () => {
   const { createTestDb } = await import("../../../../tests/helpers/test-db");
@@ -48,6 +66,9 @@ vi.mock("~/server/api/workshop-media-executor", () => ({
     submitCompose,
     getTaskStatus,
     startRun,
+    listVoices,
+    synthesizeShotAudio,
+    uploadShotAudio,
   }),
 }));
 
@@ -124,5 +145,30 @@ describe("workshop router media procedures", () => {
       autoReview: true,
       goal: "跑到分镜",
     });
+  });
+
+  it("listVoices delegates to app media executor", async () => {
+    const res = await caller().listVoices({ sessionId: "s1" });
+    expect(res.ttsWorkflows).toEqual([]);
+    expect(listVoices).toHaveBeenCalledWith({ sessionId: "s1" });
+  });
+
+  it("synthesizeShotAudio delegates to app media executor", async () => {
+    const input = { sessionId: "s1", shotId: "shot-1", text: "你好", voiceId: "v1" };
+    const res = await caller().synthesizeShotAudio(input);
+    expect(res.status).toBe("submitted");
+    expect(res.taskId).toBe("tts-1");
+    expect(synthesizeShotAudio).toHaveBeenCalledWith(input);
+  });
+
+  it("uploadShotAudio delegates to app media executor", async () => {
+    const input = {
+      sessionId: "s1",
+      shotId: "shot-1",
+      dataUrl: "data:audio/mpeg;base64,AA==",
+    };
+    const res = await caller().uploadShotAudio(input);
+    expect(res.status).toBe("succeeded");
+    expect(uploadShotAudio).toHaveBeenCalledWith(input);
   });
 });
