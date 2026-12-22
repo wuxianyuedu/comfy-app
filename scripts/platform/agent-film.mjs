@@ -32,6 +32,12 @@ import {
   resolveOutcome,
   validateArgs,
 } from "./agent-film-lib.mjs";
+import {
+  buildCreateSessionCall,
+  buildListProjectsCall,
+  formatProjectList,
+  parseCreateSessionResult,
+} from "./agent-film-project.mjs";
 
 /** 纯逻辑层（参数 / 调用 / 解析 / 展示 / 退码）拆在 agent-film-lib.mjs，类型同源转发。 */
 /** @typedef {import("./agent-film-lib.mjs").RunSnapshot} RunSnapshot */
@@ -103,12 +109,14 @@ const HELP = `用法:
   pnpm agent:film --project <proj_..> --idea "创意" [选项]   # 发起并观察一次自主成片
   pnpm agent:film --project <proj_..> --pause|--resume|--approve|--cancel   # 控制一次在跑的 run
   pnpm agent:status --project <proj_..> [--url <appBase>] [--json]   # 只查询当前 run 状态
+  pnpm agent:film --list-projects [--url <appBase>]                  # 列出界面项目列表里的全部项目
+  pnpm agent:film --new "一句话创意" [--url <appBase>]               # 自建项目后立即发起成片
   选项:
   --image-workflow <id> 逐镜生图  --video-workflow <id> 出片视频工作流
   --approval auto|stage|shot (默认 auto)  --auto-review 生图后自动评审、不合格抽卡重出
   --auto-approve 审批停点自动批准并继续观察（默认停在停点、退码 10）
   --url <appBase> (默认 ${defaultBaseUrl()}，来自 .env 的 COMFYAPP_PORT → 按检出路径推导 → 兜底)
-  --poll <ms> (默认3000)  --timeout <ms> (默认1800000)  --dry-run  --json  --status
+  --poll <ms> (默认3000)  --timeout <ms> (默认1800000)  --dry-run  --json  --status  --list-projects  --new "<创意>"
   退出码: 0=done  1=failed  2=用法错误  3=超时  10=awaiting_approval  11=paused  12=cancelled
   --json 的输出始终带 outcome 字段（done / failed / timeout / awaiting_approval / paused / cancelled / unknown）。
 `;
@@ -125,24 +133,75 @@ export async function main(argv = process.argv.slice(2)) {
     process.stderr.write(`${errors.join("\n")}\n\n${HELP}`);
     return 2;
   }
+
+  /** 全模式共用的一次 HTTP 调用：superjson / MCP 的体原样发出去。 */
+  const request = async (call) => {
+    const res = await fetch(call.url, {
+      method: call.method,
+      headers: { "content-type": "application/json" },
+      ...(call.body ? { body: JSON.stringify(call.body) } : {}),
+    });
+    const text = await res.text();
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`);
+    }
+    return text ? JSON.parse(text) : null;
+  };
+  const fail = (error, label = "agent-film") => {
+    process.stderr.write(`${label} 失败：${describeConnectionFailure(opts.url, error)}\n`);
+    return 1;
+  };
+
+  /* 列项目：直接读项目路由的 list 过程（界面项目列表的同一份行），不带写副作用。 */
+  if (opts.listProjects) {
+    if (opts.dryRun) {
+      process.stdout.write(`${JSON.stringify(buildListProjectsCall(opts), null, 2)}\n`);
+      return 0;
+    }
+    try {
+      const lines = formatProjectList(await request(buildListProjectsCall(opts)));
+      process.stdout.write(`${lines}${lines === "" ? "" : "\n"}`);
+      return 0;
+    } catch (error) {
+      return fail(error, "agent-list-projects");
+    }
+  }
+
+  /* 自建项目：先经应用内 MCP 建会话拿到真实 projectId，再落到下面的 run 主流程。
+   * 与「MCP → CLI 交接」同一口径，不为 CLI 另立第二套建项目逻辑。 */
+  if (opts.newProject) {
+    /* --new 的创意同时是 run 的 goal；没另给 --idea 时就拿它当 goal。 */
+    opts.idea = opts.idea || opts.newProject;
+    if (opts.dryRun) {
+      process.stdout.write(
+        `${JSON.stringify(
+          {
+            createSession: buildCreateSessionCall(opts),
+            start: buildStartCall({ ...opts, project: "<回包 projectId>" }),
+            status: buildStatusCall({ ...opts, project: "<回包 projectId>" }),
+          },
+          null,
+          2,
+        )}\n`,
+      );
+      return 0;
+    }
+    try {
+      const created = parseCreateSessionResult(await request(buildCreateSessionCall(opts)));
+      opts.project = created.projectId;
+      process.stdout.write(
+        `已建项目 ${created.projectId}（会话 ${created.sessionId}），开始成片：\n`,
+      );
+    } catch (error) {
+      return fail(error);
+    }
+  }
+
   if (opts.status) {
     if (opts.dryRun) {
       process.stdout.write(`${JSON.stringify(buildStatusCall(opts), null, 2)}\n`);
       return 0;
     }
-    /** @type {(c:HttpCall)=>Promise<unknown>} */
-    const request = async (call) => {
-      const res = await fetch(call.url, {
-        method: call.method,
-        headers: { "content-type": "application/json" },
-        ...(call.body ? { body: JSON.stringify(call.body) } : {}),
-      });
-      const text = await res.text();
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`);
-      }
-      return text ? JSON.parse(text) : null;
-    };
     try {
       const snapshot = parseSuperjsonEnvelope(await request(buildStatusCall(opts)));
       if (opts.json) {
@@ -152,10 +211,10 @@ export async function main(argv = process.argv.slice(2)) {
       }
       return 0;
     } catch (error) {
-      process.stderr.write(`agent-status 失败：${describeConnectionFailure(opts.url, error)}\n`);
-      return 1;
+      return fail(error, "agent-status");
     }
   }
+
   const verb = controlVerbOf(opts);
   if (verb !== null && opts.dryRun) {
     process.stdout.write(`${JSON.stringify(buildControlCall(verb, opts), null, 2)}\n`);
@@ -171,25 +230,9 @@ export async function main(argv = process.argv.slice(2)) {
     );
     return 0;
   }
-  /** @type {(c:HttpCall)=>Promise<unknown>} */
-  const request = async (call) => {
-    const res = await fetch(call.url, {
-      method: call.method,
-      headers: { "content-type": "application/json" },
-      ...(call.body ? { body: JSON.stringify(call.body) } : {}),
-    });
-    const text = await res.text();
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`);
-    }
-    return text ? JSON.parse(text) : null;
-  };
-  const log = (/** @type {string} */ line) => process.stdout.write(`${line}\n`);
+  const log = (line) => process.stdout.write(`${line}\n`);
   try {
-    const { snapshot, timedOut, polls } = await driveFilmRun(opts, {
-      request,
-      log,
-    });
+    const { snapshot, timedOut, polls } = await driveFilmRun(opts, { request, log });
     const { outcome, code } = resolveOutcome(snapshot, timedOut);
     if (opts.json) {
       process.stdout.write(`${JSON.stringify({ outcome, ...snapshot })}\n`);
@@ -202,8 +245,7 @@ export async function main(argv = process.argv.slice(2)) {
     }
     return code;
   } catch (error) {
-    process.stderr.write(`agent-film 失败：${describeConnectionFailure(opts.url, error)}\n`);
-    return 1;
+    return fail(error);
   }
 }
 
