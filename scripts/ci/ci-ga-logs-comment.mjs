@@ -117,9 +117,42 @@ export function renderVerdictReadout(jobResults, names, opts = {}) {
 }
 
 /**
+ * 一行结论读数：这一跑 GA 到底判了绿还是红（评论里必须看得出来）。
+ *
+ * 上一轮把「判决 / 送达」两段解释删掉时，`GA_JOB_RESULTS` 折出的结论也一起没了 ⇒
+ * 判绿按需档（scope=all）与判红的评论标题只差「几个 job / 几个失败 job」，读者分不出
+ * 这一跑成没成。这里只补**一行**（复用 `conclusionFromJobResults` /
+ * `verdictFromConclusion`，不另抄结论词表），解释性长文仍不进评论。
+ *
+ * `opts.onDemand`（`GA_LOG_ON_DEMAND`）那一档判的是点名提交自身的树、结论不写
+ * commit-status、不拦合 ⇒ 话术换成「本轮读数」并明说「不承重」，不冒充承重判决。
+ *
+ * @param {string} [jobResults] `GA_JOB_RESULTS`（逗号分隔的 `needs.*.result`）
+ * @param {{onDemand?: boolean}} [opts] 按需档旗标
+ * @returns {string} 一行结论读数（纯函数；缺席时如实念「读不出」）
+ */
+export function relayVerdictLine(jobResults = "", opts = {}) {
+  const conclusion = conclusionFromJobResults(jobResults);
+  if (conclusion === "") {
+    return "**结论**：`GA_JOB_RESULTS` 缺席 ⇒ 本次结论读不出（看完整日志判断）";
+  }
+  const verdict = verdictFromConclusion(conclusion);
+  const word = verdict === "success" ? "判绿" : verdict === "unknown" ? "未判定" : "判红";
+  /* 按需档判的是点名提交自身的树、结论不写 status 也不拦合 ⇒ 换个标签并明说不承重，
+   * 但「判绿 / 判红」那个词照留 —— 读者第一眼要的就是成没成。 */
+  const tag = opts.onDemand === true ? "**本轮读数**" : "**结论**";
+  const note = opts.onDemand === true ? " · 按需跑、结论不承重、不拦合" : "";
+  return `${tag}：GA ${word}（conclusion=${conclusion}${note}）`;
+}
+
+/** 「摘要 0 条」那一行：判绿跑的正常形态，但判红时也要读得出来（不许留空白）。 */
+export const RELAY_EMPTY_DIGEST_LINE =
+  "**红在哪**：0 条可识别的失败行（摘要与 `--brief` 同源；要原文看完整日志）";
+
+/**
  * PR 描述里那块「最新镜像」：marker 起 / 闭合标记止，中间是同源附件链与人读说明。
  *
- * @param {{pr:string, runId:string, sha:string, headSha?:string, fileName:string, assetPath:string, jobs:number, bytes:number, scope?:string, logText?:string}} c
+ * @param {{pr:string, runId:string, sha:string, headSha?:string, fileName:string, assetPath:string, jobs:number, bytes:number, scope?:string, logText?:string, jobResults?:string, onDemand?:boolean}} c
  * @returns {string} 一块可整体替换的描述片段
  */
 export function renderRelayDescriptionBlock(c) {
@@ -131,8 +164,9 @@ export function renderRelayDescriptionBlock(c) {
     relayMarkerLine(c),
     title,
     "",
+    relayVerdictLine(c.jobResults ?? "", { onDemand: c.onDemand === true }),
     `run ${c.runId} · sha ${short} · ${String(c.jobs)} 个${scope === RELAY_SCOPE.ALL ? " job" : "失败 job"} · ${String(c.bytes)} 字节 gzip`,
-    ...(digest ? ["", digest] : []),
+    ...(digest ? ["", digest] : c.logText ? ["", RELAY_EMPTY_DIGEST_LINE] : []),
     "",
     `轻量直取：\`pnpm ship --gh-logs pr:${c.pr} --brief\` · 完整日志：${assetLink(c.fileName, c.assetPath)}`,
     "",
@@ -168,10 +202,11 @@ export function mergeRelayDescription(previous, block) {
  *
  * 「送达 / 判决」那一段是只读解释，**不进 marker、不参与 parseRelayComment**。
  *
- * 人读正文只留「红在哪（文件/行号/错误行）」+ 一行取回出口，附件链给要看全量的人。
- * 判决/送达那几行解释不再占篇幅（不承重、也不参与判定）。
+ * 人读正文只留「一行结论（这一跑判绿还是判红）」+「红在哪」（与 `--brief` 同源的
+ * 失败点清单）+ 一行取回出口，附件链给要看全量的人。解释性长文（判决/送达）不占篇幅。
+ * 摘要 0 条时明说 0 条，不留空白 —— 否则绿红两形在评论里同形。
  *
- * @param {{pr:string, runId:string, sha:string, headSha?:string, fileName:string, assetPath:string, jobs:number, bytes:number, verdictReadout?:string, scope?:string, logText?:string}} c
+ * @param {{pr:string, runId:string, sha:string, headSha?:string, fileName:string, assetPath:string, jobs:number, bytes:number, jobResults?:string, onDemand?:boolean, scope?:string, logText?:string}} c
  * @returns {string} 评论正文（纯函数）
  */
 export function relayCommentBody(c) {
@@ -185,7 +220,8 @@ export function relayCommentBody(c) {
   return [
     relayMarkerLine(c),
     headline,
-    ...(digest ? ["", digest] : []),
+    relayVerdictLine(c.jobResults ?? "", { onDemand: c.onDemand === true }),
+    ...(digest ? ["", digest] : c.logText ? ["", RELAY_EMPTY_DIGEST_LINE] : []),
     "",
     `轻量直取：\`pnpm ship --gh-logs pr:${c.pr} --brief\` · 完整日志：[${c.fileName}](/-/files/${c.assetPath})`,
   ].join("\n");

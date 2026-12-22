@@ -10802,6 +10802,40 @@ tag  同理，把 commit 换成 /-/git/tag-annotations/{tag}
 写死：`bindChannel` 收 `json` 旗标，机器档一行散文都不发（结论由那一行的 `code` 承载），
 并补了一条用例钉住「绑定命中时 `--json` 仍只有那行机器读数」。
 
+##### 13.5.33.16 2026-12-22 GA 判红/全量评论看不出成败、`--brief` 摘要漏判据级失败点（本仓）
+
+**改的是评论正文与摘要抽取，不动任何判定。** 一次判红/全量档的 PR 截图暴露一件事：GA 全量档
+（`scope=all`）那一条评论只写「GA 日志（run …）：4 个 job」+ 一行取回出口，读者读不出
+这一跑**是绿还是红**。同一次现场的两处根因：
+
+1. 上一轮删掉「判决 / 送达」两段解释时，`GA_JOB_RESULTS` 折出的结论也一起没了
+   （`ctx.verdictReadout` 传进 `relayLogs` 却没人读）⇒ 判绿与判红的评论只剩标题上
+   「个 job / 个失败 job」的差别，`scope=all` 那一档更是绿红同形；
+2. 摘要抽取面只认「文件(行,列) → 错误行」：判据级失败行（`[红] <判据>（退出码 …）`、
+   `[skip] <判据>（这一条没判：…）`）与整格红的日志**共用**那一形 —— 现场那一跑
+   77 条判据里「红 0、没判 1」，日志里一条编译器诊断都没有 ⇒ `extractFailureDigest`
+   回 0 条，`pnpm ship --gh-logs pr:<号> --brief` 与评论同时读成「没有失败点」；
+3. 摘要 0 条时评论直接跳过整块、什么都不说 —— 读者分不出「绿」还是「摘要没抽出来」。
+
+**落地的三件事**：
+
+| 面             | 动作                                                                                                                                                                                                                                                                                              |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 摘要抽取       | `extractFailureDigest` 补 `[红] <判据>（…）` 与 `[skip] <判据>（这一条没判：…）` 两形（`kind: gate-red` / `gate-skip`）；`renderCommentDigest` 标题带条数，与 `--brief` 同源                                                                                                                      |
+| 评论 / 描述    | `relayCommentBody` / `renderRelayDescriptionBlock` 各补一行 `relayVerdictLine`（判绿 / 判红 / 未判定 / `GA_JOB_RESULTS` 缺席，复用 `conclusionFromJobResults` / `verdictFromConclusion`）；按需档换标签为「本轮读数 · 不承重」；摘要 0 条时打 `RELAY_EMPTY_DIGEST_LINE`（「0 条可识别的失败行」） |
+| `--brief` 条数 | `renderBriefJob` 的条数改读 `digest.total`（去重后命中总数），不再拿 `rows.length` 比 —— 超上限时那行「…另有 N 条」会与它打架                                                                                                                                                                     |
+
+**边界**：评论里那一行是**只读读数**（`GA_JOB_RESULTS` 缺席时如实念「读不出」）；日志搬不到 /
+摘要抽 0 条都不改三态、不改本 run 的 conclusion、不拦合（与 §13.5.33.4 同口径）。marker 与
+附件链形状一字未动（本地读者只认这两件）。
+
+**逐笔对账**：`scripts/ship/ship-ga-logs-digest.mjs`（两种判据级形状 + 摘要标题）/
+`scripts/ci/ci-ga-logs-comment.mjs`（`relayVerdictLine` / `RELAY_EMPTY_DIGEST_LINE` /
+评论与描述各一行）/ `scripts/ci/ci-ga-logs-relay.mjs`（`jobResults` / `onDemand` 两项透传）/
+`scripts/ship/ship-gh-logs-render.mjs`（条数取 `total`）/ `tests/ci-ga-logs-relay.test.ts`
+（四档结论 + 绿红两形 + 空摘要 + 描述块同源）/ `tests/ship-ga-logs-digest.test.ts`
+（判据级两形 + 汇总噪声仍不冒充）/ `changelog.d/` 碎片。
+
 #### 13.5.34 2026-11-06 GA push 档：镜像仓 master 的文档链并行执行者（任务 3 并行期）
 
 新增 `.github/workflows/master-gate.yml`，在镜像仓 master 的 `push` 上跑文档链两格：
