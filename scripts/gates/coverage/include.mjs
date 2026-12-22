@@ -274,9 +274,13 @@ export const COVERAGE_INCLUDE = [
   /* 首页「模型概览」那一刀的两个文件随 #5418 撤下（卡片从首页删除）：
    * 收集项与门槛同批撤掉，留着就是两条指向不存在文件的登记。 */
   /* 侧栏「临时页签」组（ISSUE #4770，顶部页签条退役后的新家；**两处同批**登记）。
-   * 两个薄 hook（`use-workspace-tabs.ts` / `use-title-bar-tabs-active.ts`）刻意不登记：
+   * 两个薄 hook（`use-workspace-tabs.ts` / `use-title-bar-tabs-active.ts`）刻意不设门槛：
    * 规则与判据分别已在 `workspace-tabs.ts` 与壳的 derive 层有主，
-   * 给接线设门槛等于替别人记账。 */
+   * 给接线设门槛等于替别人记账。
+   * `use-workspace-tabs.ts` 仍须进 `coverage.include`（PR 档 patch coverage 的分母口径）：
+   * 不在收集面里的文件 lcov 里没有条目 ⇒ 改动行被判「读数缺失 = 全部未覆盖」，
+   * 与设门槛是两件事 —— 这里只让它进面，不立桶。 */
+  "src/components/studio/hooks/use-workspace-tabs.ts",
   "src/components/studio/SidebarTempTabs.tsx",
   /* 体检清单 ⑨ 的零执行者 router（台账 E3 从 7/16 抬到 11/16）：`film` /
    * `model` / `llm` —— 原来那一批里的 `train` 已随功能废弃、文件不在仓库里了，

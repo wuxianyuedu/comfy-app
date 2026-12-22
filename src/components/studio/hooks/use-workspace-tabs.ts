@@ -57,6 +57,9 @@ export const WORKSPACE_VIEWS: Array<WorkspaceView> = [
   "library",
   "history",
   "queue",
+  /* ComfyUI 屏（注册表里的全局项，见 `NavItems.tsx`）：漏登记的后果与上面几条同形
+     —— 存过这一页签的 sessionStorage 会被整份丢弃、`workspace:navigate` 发它也被静默收敛。 */
+  "comfyui",
   "film",
   "workflows",
   "outputs",
