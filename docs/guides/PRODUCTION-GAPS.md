@@ -628,7 +628,7 @@
 - [ ] **C5 `pnpm-workspace.yaml` 无 `packages:` 字段** —— [承接单 7175](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7175)：`sharp` 那半已被 `check-allow-builds` 实扫否掉（1113 个安装条目全覆盖、`sharp@0.35.5` 无 install/postinstall 脚本）；`packages:` 那半仍无。⚠️ 该文件是 AGENTS 硬规则 2 的**钉死项**所在（`minimumReleaseAge` / `allowBuilds` / `verifyDepsBeforeRun`）—— 动它之前先读规范 §6 并在提交说明给理由。
 - [ ] **C6 生产 CSP 仍 `'unsafe-inline'`** —— [承接单 7176](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7176)：`next.config.js` 的 `SCRIPT_SRC` 生产档与 `CSP` 列表缺 `object-src` / `upgrade-insecure-requests` / `report-uri`；壳内那份 `tauri.conf.json` 的 CSP 同口径。
 - [ ] **C7 未关 `poweredByHeader`；`ignoreBuildErrors` 是取舍** —— [承接单 7177](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7177)：`next.config.js` 无 `poweredByHeader`（默认发 `X-Powered-By`）；`typescript.ignoreBuildErrors: true` 有注释与独立 `tsc --noEmit` 门禁兜底。⚠️ `next.config.js` 的 `experimental.useTypeScriptCli: true` 是**钉死项**（AGENTS 硬规则 2），改配置前先读规范 §6。
-- [ ] **C8 `shadcn` CLI 钉在 devDependencies；`@formkit/auto-animate` 真未使用** —— [承接单 7178](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7178)：`pnpm deps:unused` 只报 `@formkit/auto-animate`（零引用），没报 shadcn（它是 `pnpm dlx` 用法还是钉版本，两种取法待判）。
+- [x] **C8 `shadcn` CLI 留在 devDependencies（钉版本）；`@formkit/auto-animate` 已移除** —— [承接单 7178](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7178)：`shadcn` 是按需 CLI（`src` 零 import、`components.json` 驱动生成），钉在 `devDependencies` 以固定生成器版本（不用 `dlx @latest` 漂版本）；`@formkit/auto-animate` 经 `pnpm deps:unused` 实报且仓内零引用，已从依赖与 lockfile 移除。
 - [x] **D1 日志无轮转无上限 —— 已闭合，且台账原描述本身是过时的（ISSUE #1611 阶段三 D 段盘点）**。
       **主通道**在 ISSUE #1326 就闭环了：一次启动一份文件（`<来源>-<YYYYMMDD-HHmmss>.log`）+ `pruneRuntimeLogFiles` 每来源留 20 份 + 用例 + 规范 07 §7.29 写明 ——
       台账那句「固定名 `app-runtime.log` 纯 append」说的**不是**主通道。
@@ -1794,7 +1794,6 @@
 | C5   | [7175](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7175) | `pnpm-workspace.yaml` 无 `packages:` 字段                                  |
 | C6   | [7176](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7176) | 生产 CSP 仍 `'unsafe-inline'` + 缺硬化指令                                 |
 | C7   | [7177](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7177) | 未关 `poweredByHeader`；`ignoreBuildErrors` 是取舍                         |
-| C8   | [7178](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7178) | `shadcn` CLI 钉在 devDependencies；`@formkit/auto-animate` 真未使用        |
 | D2   | [7179](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7179) | 日志级别只在启动期定一次                                                   |
 | D3   | [7180](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7180) | 日志不出用户机器（缺口 or 取舍待判）                                       |
 | D4   | [7162](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7162) | 同 P0-4                                                                    |
