@@ -18,6 +18,10 @@ import {
 } from "./accessory-presets";
 import type { AccessoryPreset } from "./accessory-presets";
 
+/* 与同族库（服饰 / 装饰 / 脸 / 特效）的重合只有这份 config 的**形状**：共享的生成 / 取消 /
+ * 入库已经全在 `useResearchLibrary` + `ResearchLibraryView`，这里剩下的是一张本库的数据表
+ * （预设、分类、文案）—— 各库的表内容不同，合并成一个工厂只会把五张表塞进一个文件。
+ * 定性：同构族的**配置**，不是两份实现（规范 §12.12 的修法已由共用引擎落地）。 */
 const config: ResearchLibraryViewConfig<AccessoryPreset> = {
   buildPrompt: buildAccessoryPrompt,
   category: "character",

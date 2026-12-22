@@ -6554,6 +6554,14 @@ shadcn add @comfy-app-t3/form @comfy-app-t3/select
   手写 `<button>` / 自建 portal / 自写 spinner）。需要覆盖样式就在使用处以
   `className` 覆盖或扩展 `cva` 变体，**不要**在原地另起一份实现。
 
+**`ui/` 基元登记**（`scripts/gates/.ui-primitive-registry.json`）：两列 —— `shadcn` 是
+shadcn 官方 registry 里的原件（本仓在官方版上加过定的那些仍归这一列），`local` 是本项目自写的
+基元 / 钩子 / UI 控件总览页组件。`ui/` 下每个 `.ts` / `.tsx`（不含 `.test` / `.stories`）都必须
+落在两列之一，登记 ⇄ 磁盘**双向一致**由 `tests/ui-primitive-registry.test.ts` 判（登记过期 =
+排除规则静默失效、漏登记 = 悄悄多出一份没人认领的文件）。它还是重复候选清单的判定输入：
+`pnpm code:dup-candidates` 按 `shadcn` 列排除原件之间的天然相似（口径见 §12.18 与
+`scripts/gates/check-code-duplication.cjs`）。
+
 ### 16.8 `ui/` 本地改动台账（覆盖前必读）
 
 `ui/` 是**工具生成目录**（§16.7：不手工编辑、界面变更靠 `shadcn add` 重生成）。
