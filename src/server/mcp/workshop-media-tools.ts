@@ -1,0 +1,252 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+import { sizeSpecFromText, toSizeSpec } from "~/lib/media/size-presets";
+import type { SizePresetTable, SizeSpec } from "~/lib/media/size-presets";
+import * as orchestrator from "~/server/workshop/orchestrator";
+import { loadSizePresetTable } from "~/lib/media/size-preset-fs.server";
+import type { WorkshopMediaExecutor } from "./media-executor";
+import { pollVideoBatch, runImageBatch, runVideoBatch } from "./workshop-media-batch-run";
+
+const sizeArgs = {
+  ratio: z
+    .string()
+    .optional()
+    .describe('比例（16:9 / 3:4 / 1:1 …），与 clarity 一起构成尺寸；如 "16:9"'),
+  clarity: z
+    .string()
+    .optional()
+    .describe('像素档：分辨率 "1k"/"2k"/"4k"，或百万像素 "1M"/"2M"/"4M"'),
+  multiple: z.number().int().optional().describe("宽高对齐倍数（8/16/32/64），仅百万像素档使用"),
+  size: z
+    .string()
+    .optional()
+    .describe('老口径尺寸「宽x高」，如 "1024x1024"（能用 ratio + clarity 就别用它）'),
+};
+
+/** 工具入参 → 尺寸表达；一个都没给时返回 undefined（各通道走自己的默认档）。
+ *
+ *  `table` 传生效的尺寸表：老口径 "WxH" 反解像素档时按它就近落档 ——
+ *  与后续「表达 → 宽高」的正向换算同一份表，来回去不会漂。 */
+export function sizeSpecOf(
+  args: {
+    clarity?: string;
+    multiple?: number;
+    ratio?: string;
+    size?: string;
+  },
+  table?: SizePresetTable,
+): SizeSpec | undefined {
+  if (
+    (args.ratio !== undefined && args.ratio !== "") ||
+    (args.clarity !== undefined && args.clarity !== "") ||
+    args.multiple !== undefined
+  ) {
+    return toSizeSpec({
+      ratio: args.ratio,
+      clarity: args.clarity,
+      multiple: args.multiple,
+    });
+  }
+  if (args.size !== undefined && args.size !== "") {
+    return sizeSpecFromText(args.size, "image", table);
+  }
+  return undefined;
+}
+
+export function registerMediaTools(
+  server: McpServer,
+  media: WorkshopMediaExecutor | undefined,
+): void {
+  const json = (value: unknown) => ({
+    content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }],
+  });
+  server.registerTool(
+    "workshop_generate_image",
+    {
+      title: "生图",
+      description:
+        "为某个镜头或角色生成图片，提交即回 taskId（不在本次调用内等出图；结果用 workshop_poll_task 等待或查询）。" +
+        '批量：传 shotIds 或 only:"missing"|"stale"（可单独用 = 全量过滤；stale 自动 force 重出），返回 { ok, failed:[{shotId,error}] }。' +
+        'channel 默认 "api"；"comfyui" 走本地 ComfyUI（需 ComfyUI 在运行；默认内置动漫向 SDXL txt2img 图，seed 缺省随机、传 seed 可复现，回包带实际 seed；可用 data/workshop-comfy-settings.json 或 workshop_set_comfy_workflow 配置 checkpoint/steps/cfg/sampler 与自定义 imageWorkflow 模板）。尺寸用「比例 + 分辨率（1k/2k/4k）」或「比例 + 百万像素（1M/2M/4M）+ 倍数」表达，具体像素按图片场景尺寸表算。',
+      inputSchema: {
+        sessionId: z.string(),
+        shotId: z
+          .string()
+          .optional()
+          .describe("单镜模式：目标镜头 id（与 characterId 二选一；批量模式改用 shotIds / only）"),
+        shotIds: z
+          .array(z.string())
+          .optional()
+          .describe("批量镜头 id 列表；逐镜提交并返回 ok / failed 汇总"),
+        only: z
+          .enum(["missing", "stale"])
+          .optional()
+          .describe(
+            "批量过滤：missing 仅无图镜头 / stale 仅需重跑镜头；不给 shotIds 时作用于全部镜头",
+          ),
+        characterId: z.string().optional().describe("目标角色 id（与 shotId 二选一，仅单次模式）"),
+        channel: z.enum(["api", "comfyui"]).optional().describe("生图通道，默认 api"),
+        force: z.boolean().optional().describe("镜头已有图片时是否强制重新生成，默认 false"),
+        workflowId: z.string().optional().describe("图类工作流库 id（走应用执行器时用于创建任务）"),
+        referenceImages: z
+          .array(z.string())
+          .optional()
+          .describe("参考图 URL/数据地址列表（身份/场景/道具等）"),
+        referenceRoles: z
+          .array(z.string())
+          .optional()
+          .describe("参考图逐槽职责（identity/texture/background/wardrobe/prop）"),
+        prompt: z.string().optional().describe("覆盖镜头/角色的默认提示词"),
+        negative: z.string().optional().describe("覆盖默认负面提示词"),
+        seed: z.number().optional().describe("固定 seed（可复现；缺省随机，回包返回实际 seed）"),
+        ...sizeArgs,
+      },
+    },
+    async (args) => {
+      const hasSizeArg =
+        args.ratio !== undefined || args.clarity !== undefined || args.multiple !== undefined;
+      const size = hasSizeArg
+        ? toSizeSpec({ ratio: args.ratio, clarity: args.clarity, multiple: args.multiple })
+        : args.characterId && !args.shotId
+          ? toSizeSpec({ ratio: "3:4", clarity: "2K" })
+          : toSizeSpec({});
+      if (args.shotIds !== undefined || args.only !== undefined) {
+        const directSize = media ? undefined : sizeSpecOf(args, await loadSizePresetTable());
+        return json(await runImageBatch(args, media, size, directSize));
+      }
+      if (media) {
+        const submitted = await media.submitShotImage({
+          sessionId: args.sessionId,
+          shotId: args.shotId,
+          characterId: args.characterId,
+          force: args.force,
+          size,
+          workflowId: args.workflowId,
+          referenceImages: args.referenceImages,
+          referenceRoles: args.referenceRoles,
+          prompt: args.prompt,
+          negative: args.negative,
+          seed: args.seed,
+        });
+        return json({
+          ...submitted,
+          ...(submitted.taskId
+            ? {
+                note: "任务已提交（不在本次调用内等出图）：用 workshop_poll_task(taskId, waitSeconds≤60) 等结果或查进度，超时不是失败；取消用 workshop_cancel_task",
+              }
+            : {}),
+        });
+      }
+      return json(
+        await orchestrator.generateImage(args.sessionId, {
+          shotId: args.shotId,
+          characterId: args.characterId,
+          channel: args.channel,
+          prompt: args.prompt,
+          negative: args.negative,
+          seed: args.seed,
+          size: sizeSpecOf(args, await loadSizePresetTable()),
+          force: args.force,
+        }),
+      );
+    },
+  );
+  server.registerTool(
+    "workshop_submit_video",
+    {
+      title: "提交视频生成",
+      description:
+        '为镜头提交图生视频 / 文生视频任务（channel 默认 "api"）。可指定首帧图。' +
+        '批量：传 shotIds 或 only:"missing"|"stale"（可单独用 = 全量过滤；stale 自动 force 重出），返回 { ok, failed:[{shotId,error}] }。',
+      inputSchema: {
+        sessionId: z.string(),
+        shotId: z
+          .string()
+          .optional()
+          .describe("单镜模式：目标镜头 id（批量模式改用 shotIds / only）"),
+        shotIds: z
+          .array(z.string())
+          .optional()
+          .describe("批量镜头 id 列表；逐镜提交并返回 ok / failed 汇总"),
+        only: z
+          .enum(["missing", "stale"])
+          .optional()
+          .describe(
+            "批量过滤：missing 仅无片镜头 / stale 仅需重跑镜头；不给 shotIds 时作用于全部镜头",
+          ),
+        channel: z.enum(["api", "comfyui"]).optional().describe("生视频通道，默认 api"),
+        prompt: z.string().optional().describe("视频提示词，默认用镜头描述"),
+        negative: z.string().optional(),
+        frames: z.number().optional(),
+        fps: z.number().optional(),
+        useFirstFrame: z.boolean().optional().describe("是否用该镜头已生成的图片作为首帧"),
+        useLipSync: z
+          .boolean()
+          .optional()
+          .describe(
+            "逐镜口型通道开关：缺省 = 镜头有对白音轨且配了口型工作流就走口型通道；false = 本镜强制走图生视频（不喂音频）",
+          ),
+        force: z
+          .boolean()
+          .optional()
+          .describe("镜头已有产物或在跑任务时是否强制重新提交，默认 false（重试安全）"),
+      },
+    },
+    async (args) => {
+      if (args.shotIds !== undefined || args.only !== undefined) {
+        return json(await runVideoBatch(args, media));
+      }
+      if (!args.shotId) {
+        throw new Error("单镜模式需要 shotId；批量请传 shotIds 或 only");
+      }
+      if (media) {
+        // oxfmt-ignore
+        return json(await media.renderShotVideo({ sessionId: args.sessionId, shotId: args.shotId, prompt: args.prompt, negative: args.negative, useFirstFrame: args.useFirstFrame, frames: args.frames, fps: args.fps, force: args.force }));
+      }
+      return json(
+        await orchestrator.submitVideo(args.sessionId, {
+          shotId: args.shotId,
+          channel: args.channel,
+          prompt: args.prompt,
+          negative: args.negative,
+          frames: args.frames,
+          fps: args.fps,
+          useFirstFrame: args.useFirstFrame,
+          useLipSync: args.useLipSync,
+          force: args.force,
+        }),
+      );
+    },
+  );
+  server.registerTool(
+    "workshop_poll_video",
+    {
+      title: "轮询视频任务",
+      description:
+        "轮询某个或批量镜头的异步视频任务状态；完成时回写 clipUrl。单个传 shotId，批量传 shotIds 返回 { ok, pending, failed:[{shotId,error}] }。",
+      inputSchema: {
+        sessionId: z.string(),
+        shotId: z.string().optional().describe("单个目标镜头 id（与 shotIds 二选一）"),
+        shotIds: z
+          .array(z.string())
+          .optional()
+          .describe("批量目标镜头 id 列表；逐镜汇总 ok / pending / failed"),
+      },
+    },
+    async (args) => {
+      if (args.shotIds !== undefined) {
+        if (args.shotId !== undefined) {
+          throw new Error("shotId 与 shotIds 不能同时提供");
+        }
+        return json(await pollVideoBatch(media, args.sessionId, args.shotIds));
+      }
+      if (!args.shotId) {
+        throw new Error("需要 shotId 或 shotIds");
+      }
+      if (media) {
+        return json(await media.getVideoStatus({ sessionId: args.sessionId, shotId: args.shotId }));
+      }
+      return json(await orchestrator.pollVideo(args.sessionId, args.shotId));
+    },
+  );
+}

@@ -70,4 +70,23 @@ describe("http media executor：提交即回三过程落点（ISSUE 7032）", ()
       expect.objectContaining({ scenario: "llm-upstream" }),
     );
   });
+
+  it("startRun POST 到 workshop.startRun", async () => {
+    safeFetch.mockResolvedValue(
+      jsonResponse({
+        result: {
+          data: {
+            json: { engineKick: "kicked", projectId: "proj_1", run: { status: "running" } },
+          },
+        },
+      }),
+    );
+    const media = createHttpMediaExecutor("http://127.0.0.1:3000");
+    const started = await media.startRun({ sessionId: "s1", approvalMode: "auto" });
+    expect(started.engineKick).toBe("kicked");
+    expect(safeFetch).toHaveBeenCalledWith(
+      "http://127.0.0.1:3000/api/trpc/workshop.startRun",
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
 });

@@ -13,12 +13,15 @@ import { storyboardFieldWarnings } from "~/lib/workshop/storyboard-field-warning
 import { logger } from "~/lib/core/logger";
 import * as orchestrator from "~/server/workshop/orchestrator";
 import {
-  registerMediaTools,
   registerRunAnalysisTools,
-  registerTaskTools,
+  registerWorkshopComposeTool,
   SERVER_INSTRUCTIONS,
 } from "./workshop-mcp-parts";
+import { registerMediaTools } from "./workshop-media-tools";
+import { registerTaskTools } from "./workshop-task-tools";
 import { registerComfyWorkflowTool } from "./workshop-comfy-workflow-tool";
+import { registerWorkshopRunToNextStopTool } from "./workshop-run-next-stop-tool";
+import { registerGetSessionTool } from "./workshop-session-tool";
 import type { WorkshopMediaExecutor } from "./media-executor";
 
 export type WorkshopMcpServerOptions = {
@@ -95,21 +98,7 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
     async () => json(await orchestrator.listSessions()),
   );
 
-  server.registerTool(
-    "workshop_get_session",
-    {
-      title: "获取会话完整状态",
-      description: "返回某会话的完整流水线状态（idea / 剧本 / 场景 / 角色 / 分镜 / 阶段）。",
-      inputSchema: { sessionId: z.string().describe("会话 id") },
-    },
-    async (args) => {
-      const state = await orchestrator.getSession(args.sessionId);
-      if (!state) {
-        throw new Error(`工坊会话不存在：${args.sessionId}`);
-      }
-      return json(state);
-    },
-  );
+  registerGetSessionTool(server, json);
 
   server.registerTool(
     "workshop_delete_session",
@@ -235,6 +224,7 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
     registerTaskTools(server, media);
   }
   registerRunAnalysisTools(server, json);
+  registerWorkshopRunToNextStopTool(server, orchestrator, media);
   server.registerTool(
     "workshop_set_storyboard",
     {
@@ -259,6 +249,7 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
   );
 
   registerMediaTools(server, media);
+  registerWorkshopComposeTool(server, media);
   registerComfyWorkflowTool(server, json);
   registerCodeFilmTools(server);
   return server;

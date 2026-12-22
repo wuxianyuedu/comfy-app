@@ -8,6 +8,7 @@
  */
 
 import type { SizeSpec } from "~/lib/media/size-presets";
+import type { ApprovalMode, ProductionRun, RunAction, RunSource } from "~/lib/production/run-types";
 
 export type RenderShotImageInput = {
   characterId?: string;
@@ -99,6 +100,24 @@ export type SubmitTaskResult = {
   taskId?: string;
 };
 
+export type StartRunInput = {
+  approvalMode?: ApprovalMode;
+  autoReview?: boolean;
+  goal?: string;
+  imageWorkflowId?: string;
+  sessionId: string;
+  source?: RunSource;
+  videoWorkflowId?: string;
+};
+
+export type StartRunResult = {
+  action: RunAction;
+  engineKick: "kicked" | "unavailable";
+  projectId: string;
+  run: ProductionRun;
+  wrote: boolean;
+};
+
 export type WorkshopMediaExecutor = {
   cancelTask(taskId: string): Promise<{ cancelled: boolean }>;
   compose(input: ComposeInput): Promise<ComposeResult>;
@@ -109,6 +128,8 @@ export type WorkshopMediaExecutor = {
   }): Promise<MediaTaskStatus & { pending?: boolean; url?: string }>;
   renderShotImage(input: RenderShotImageInput): Promise<RenderShotImageResult>;
   renderShotVideo(input: RenderShotVideoInput): Promise<RenderShotVideoResult>;
+  /** 启动 / 重启绑定项目的自主执行 run（应用内执行器会拉起推进引擎）。 */
+  startRun(input: StartRunInput): Promise<StartRunResult>;
   /** 提交即回（ISSUE 7032）：成片合成（render=true 含应用成片管线）挂到后台跑，
    *  立刻返回 taskId；结果经 `getTaskStatus` 查询。 */
   submitCompose(input: ComposeInput): Promise<SubmitTaskResult>;

@@ -7,12 +7,25 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { describe, expect, it, vi } from "vitest";
 import { asRecord, isUnknownArray } from "~/lib/is-record";
+import { normalizeProductionRun } from "~/lib/production/run-types";
 
 const orchestrator = vi.hoisted(() => ({
   generateImage: vi.fn(() => ({ taskId: "t1" })),
   submitVideo: vi.fn(() => ({ clipTaskId: "ct1" })),
   pollVideo: vi.fn(() => ({ status: "done" })),
   composeFinal: vi.fn(() => ({ filmUrl: "/api/generated/f.mp4" })),
+  getSession: vi.fn(() => ({
+    characters: [],
+    idea: "",
+    meta: { logline: "", scriptMarkdown: "", title: "", tone: "", type: "" },
+    projectId: "p1",
+    scenes: [],
+    shots: [
+      { id: "s1", imageUrl: "", status: "idle" },
+      { id: "s2", imageUrl: "http://img/s2.png", status: "stale" },
+    ],
+    stage: "storyboard",
+  })),
 }));
 
 vi.mock("~/server/workshop/orchestrator", () => orchestrator);
@@ -58,6 +71,15 @@ describe("工坊 MCP 媒体面：提交即回 + poll_task（ISSUE 7032）", () =
       ),
       renderShotVideo: vi.fn(() =>
         Promise.resolve({ status: "submitted" as const, taskId: "task-v1" }),
+      ),
+      startRun: vi.fn(() =>
+        Promise.resolve({
+          action: { kind: "idle" as const },
+          engineKick: "unavailable" as const,
+          projectId: "p1",
+          run: normalizeProductionRun(null),
+          wrote: true,
+        }),
       ),
       submitCompose: vi.fn(() =>
         Promise.resolve({ status: "submitted" as const, taskId: "compose:sess_1" }),

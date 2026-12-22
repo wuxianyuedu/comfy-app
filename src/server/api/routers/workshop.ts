@@ -4,6 +4,7 @@ import { z } from "zod";
 import { authedProcedure, createTRPCRouter } from "~/server/api/trpc";
 import { createAppMediaExecutor } from "~/server/api/workshop-media-executor";
 import { sizeSpecFromText, toSizeSpec } from "~/lib/media/size-presets";
+import { APPROVAL_MODES, RUN_SOURCES } from "~/lib/production/run-types";
 
 const sizeArgs = z
   .object({
@@ -154,5 +155,22 @@ export const workshopRouter = createTRPCRouter({
     .query(async ({ input }) => {
       const media = createAppMediaExecutor();
       return media.getTaskStatus(input.taskId);
+    }),
+
+  startRun: authedProcedure
+    .input(
+      z.object({
+        sessionId: z.string().min(1),
+        approvalMode: z.enum(APPROVAL_MODES).optional(),
+        autoReview: z.boolean().optional(),
+        goal: z.string().max(500).optional(),
+        imageWorkflowId: z.string().optional(),
+        videoWorkflowId: z.string().optional(),
+        source: z.enum(RUN_SOURCES).optional(),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      return media.startRun(input);
     }),
 });

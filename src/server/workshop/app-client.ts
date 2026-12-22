@@ -15,6 +15,8 @@ import type {
   RenderShotImageResult,
   RenderShotVideoInput,
   RenderShotVideoResult,
+  StartRunInput,
+  StartRunResult,
   SubmitTaskResult,
   WorkshopMediaExecutor,
 } from "~/server/mcp/media-executor";
@@ -69,6 +71,9 @@ export function createHttpMediaExecutor(baseUrl: string): WorkshopMediaExecutor 
     },
     async renderShotVideo(input: RenderShotVideoInput): Promise<RenderShotVideoResult> {
       return post<RenderShotVideoResult>(baseUrl, "/api/trpc/workshop.renderShotVideo", input);
+    },
+    async startRun(input: StartRunInput): Promise<StartRunResult> {
+      return post<StartRunResult>(baseUrl, "/api/trpc/workshop.startRun", input);
     },
     async submitCompose(input: ComposeInput): Promise<SubmitTaskResult> {
       return post<SubmitTaskResult>(baseUrl, "/api/trpc/workshop.submitCompose", input);
