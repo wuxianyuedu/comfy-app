@@ -13,7 +13,7 @@
 shadcn 的本质是**把组件源码复制进仓库**，而非引入一个版本锁死的 npm 包。因此：
 
 - `src/components/ui/*` 就是项目自有代码，可以（也应该）被阅读和按需改造。
-- 由工具按需生成：`pnpm dlx shadcn@latest add <comp>` 或项目已装的 `shadcn add <comp>`（见 `package.json` 的 `shadcn` 依赖 —— 它在 **`devDependencies`**）。
+- 由工具按需生成：优先用项目已钉版本的 `pnpm exec shadcn add <comp>`（`package.json` 的 `devDependencies.shadcn`，与 `components.json` 同仓维护，避免 `dlx @latest` 漂版本）；未装依赖的临时环境才用 `pnpm dlx shadcn@latest add <comp>`。
 
 ##### 16.1.1 `shadcn` 在 `devDependencies`：CLI 与运行时代码的分界（ISSUE #1803）
 
@@ -6357,9 +6357,9 @@ P91 的三条同时成立才计数（`countIconOnlyButtonBox`）：
 ### 16.3 新增一个组件的标准动作
 
 ```bash
-# 项目已装 shadcn，直接：
-shadcn add dialog form input select
-# 或显式锁定版本：
+# 优先用项目已钉版本（devDependencies.shadcn）：
+pnpm exec shadcn add dialog form input select
+# 未装依赖的临时环境才用 dlx（注意 @latest 会漂版本）：
 pnpm dlx shadcn@latest add dialog form input select
 ```
 
