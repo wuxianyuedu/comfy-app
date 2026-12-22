@@ -9,8 +9,12 @@
  * 解析的形状：
  *   · `##[error]` 行（GA 注解，含 `TS18048`）；
  *   · `[红] <判据名>（退出码 …）` 与其后缩进的 `· <文件> TSxxxx`；
+ *   · `[skip] <判据名>（这一条没判：…）`（判据没判 ⇒ 整格判红，是最常见的一种红）；
  *   · `FAIL <测试文件> > <用例>` 测试失败行；
  *   · `<文件>(<行>,<列>): error <码>: <消息>` 通用编译器诊断。
+ *
+ * 判据级那几行（`[红]` / `[skip]`）**没有文件行号**，但它们就是「红在哪」：判据整格
+ * 红的日志里可能一条编译器诊断都没有，只收文件行号会让摘要空着、读者分不出绿还是红。
  *
  * 与 `##[error]Process completed with exit code` / `重档静态判据 红` / vitest 点阵
  * 这类收尾噪声分开：它们只说明「有东西红了」，不指向可修的文件行。
@@ -45,6 +49,12 @@ const GATE_SUMMARY = /^\s*·\s*(?<file>\S+)\s+(?<code>[A-Z0-9]+):\s*(?<msg>.+)$/
 
 /** 判据红行：`[红] <名字>（退出码 …）`。 */
 const GATE_RED = /\[红\]\s*(?<name>.+?)（退出码/u;
+
+/** 判据红整行（含括注里的计数读数）：`[红] <名字>（退出码 1 · 81 行输出 · 12202ms）`。 */
+const GATE_RED_LINE = /^\[红\]\s*(?<name>.+?)（(?<detail>.+)）$/u;
+
+/** 判据没判整行：`[skip] <名字>（这一条没判：<原因>）`。 */
+const GATE_SKIP_LINE = /^\[skip\]\s*(?<name>.+?)（(?<why>.+)）$/u;
 
 /** vitest 失败行：`FAIL <文件> > <用例>`。 */
 const TEST_FAIL = /\bFAIL\s+(?<file>\S+\.test\.tsx?)\s*(?:>\s*(?<test>.+))?$/u;
@@ -137,6 +147,29 @@ function parsePoint(raw) {
       text: trimLine(line.replace(/^\s*·\s*/u, "")),
     };
   }
+  const red = GATE_RED_LINE.exec(line);
+  if (red?.groups) {
+    return {
+      code: "",
+      col: "",
+      file: "",
+      kind: "gate-red",
+      line: "",
+      text: trimLine(`判据红：${gv(red.groups, "name").trim()}（${gv(red.groups, "detail")}）`),
+    };
+  }
+  const skip = GATE_SKIP_LINE.exec(line);
+  if (skip?.groups) {
+    const why = gv(skip.groups, "why").replace(/^这一条没判：/u, "");
+    return {
+      code: "",
+      col: "",
+      file: "",
+      kind: "gate-skip",
+      line: "",
+      text: trimLine(`判据没判：${gv(skip.groups, "name").trim()} · ${why}`),
+    };
+  }
   const test = TEST_FAIL.exec(line);
   if (test?.groups) {
     return {
@@ -218,15 +251,19 @@ export function renderFailureDigestLines(digest) {
 }
 
 /**
- * 渲染 relay 评论正文里的「红在哪」摘要块（简洁、结构明了）。
+ * 渲染 relay 评论正文里的「红在哪」摘要块 —— 就是 `pnpm ship --gh-logs --brief` 那份
+ * 失败点清单（同一份抽取、同一条一条的行），标题带条数读数，读者一眼分得出
+ * 「有一条失败」与「没有可识别的失败行」。
  *
  * @param {ReturnType<typeof extractFailureDigest>} digest 摘要
- * @returns {string} 摘要块；没有失败点时回空串
+ * @returns {string} 摘要块；没有失败点时回空串（由调用方决定怎么念这一格）
  */
 export function renderCommentDigest(digest) {
   const lines = renderFailureDigestLines(digest);
   if (lines.length === 0) {
     return "";
   }
-  return ["**红在哪**：", ...lines].join("\n");
+  return [`**红在哪**（失败点 ${String(digest.total)} 条，与 \`--brief\` 同源）：`, ...lines].join(
+    "\n",
+  );
 }

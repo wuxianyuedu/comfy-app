@@ -21,7 +21,11 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 
 import { CODE } from "../scripts/ci/ci-github-mirror-push.mjs";
-import { relayMarkerLine } from "../scripts/ci/ci-ga-logs-comment.mjs";
+import {
+  RELAY_EMPTY_DIGEST_LINE,
+  relayMarkerLine,
+  relayVerdictLine,
+} from "../scripts/ci/ci-ga-logs-comment.mjs";
 import {
   collectFailedJobLogs,
   main,
@@ -425,6 +429,78 @@ describe("④ relayLogs：上传 → PUT → 发评论三步，base64 载体（�
   });
 });
 
+describe("⑧a 评论里必须分得出「这一跑成功了还是失败了」（本单）", () => {
+  const META = {
+    assetPath: "u/key/f.b64",
+    bytes: 99,
+    fileName: "f.b64",
+    jobs: 4,
+    pr: "7273",
+    runId: "51040946832",
+    sha: SHA,
+  };
+  it("relayVerdictLine：判绿 / 判红 / 未判定 / 缺席四档各有其词，不猜", () => {
+    expect(relayVerdictLine("success,success")).toContain("GA 判绿");
+    expect(relayVerdictLine("success,success")).toContain("conclusion=success");
+    expect(relayVerdictLine("success,failure")).toContain("GA 判红");
+    expect(relayVerdictLine("success,failure")).not.toContain("判绿");
+    /* 被取消 / 未跑完折成 unknown 那一档，不许冒充绿或红。 */
+    expect(relayVerdictLine("cancelled,success")).toContain("未判定");
+    expect(relayVerdictLine("cancelled,success")).not.toContain("判绿");
+    expect(relayVerdictLine("")).toContain("GA_JOB_RESULTS` 缺席");
+    expect(relayVerdictLine("")).not.toContain("判绿");
+    /* 按需档判的是点名提交自身的树、结论不拦合 ⇒ 换成「本轮读数」并明说不承重。 */
+    const onDemand = relayVerdictLine("success,success", { onDemand: true });
+    expect(onDemand).toContain("**本轮读数**");
+    expect(onDemand).toContain("判绿");
+    expect(onDemand).toContain("不承重");
+    expect(onDemand).not.toContain("允许合并");
+  });
+
+  it("评论正文：结论一行在，判绿与判红两形分得开（标题之外还有结论字）", () => {
+    const green = relayCommentBody({
+      ...META,
+      jobResults: "success,success",
+      scope: RELAY_SCOPE.ALL,
+    });
+    const red = relayCommentBody({ ...META, jobResults: "success,failure" });
+    expect(green).toContain("**结论**：GA 判绿");
+    expect(red).toContain("**结论**：GA 判红");
+    expect(green).not.toContain("GA 判红");
+    /* 解释性长文（判决 / 送达）仍不占评论篇幅。 */
+    expect(red).not.toContain("**判决**");
+    expect(red).not.toContain("**送达**");
+  });
+
+  it("摘要 0 条时明说 0 条，不留空白 —— 否则绿红两形在评论里同形", () => {
+    const none = relayCommentBody({
+      ...META,
+      jobResults: "success,success",
+      logText: "all green\nno errors here\n",
+      scope: RELAY_SCOPE.ALL,
+    });
+    expect(none).toContain(RELAY_EMPTY_DIGEST_LINE);
+    expect(none).toContain("0 条可识别的失败行");
+    /* 这一行是「摘要没抽出来」的读数，不是判据：marker 与附件链照旧。 */
+    expect(parseRelayComment(none)?.assetPath).toBe("u/key/f.b64");
+  });
+
+  it("描述镜像块同源带结论一行与同样的空摘要读数", () => {
+    const block = renderRelayDescriptionBlock({
+      ...META,
+      jobResults: "success,failure",
+      logText: "boom",
+    });
+    expect(block).toContain("**结论**：GA 判红");
+    const emptyBlock = renderRelayDescriptionBlock({
+      ...META,
+      jobResults: "success,success",
+      logText: "all green",
+    });
+    expect(emptyBlock).toContain(RELAY_EMPTY_DIGEST_LINE);
+  });
+});
+
 describe("⑧ 送达/判决并列读数（ISSUE #3452）", () => {
   it("判红：结论折叠复用 callback 那一族，明示「红 = GA 判红生效、不是回调挂了」", () => {
     const r = renderVerdictReadout("success,success,failure,skipped,success");
@@ -477,6 +553,44 @@ describe("⑧ 送达/判决并列读数（ISSUE #3452）", () => {
     expect(comment?.body).toContain("- boom");
     expect(comment?.body).not.toContain("**判决**");
     expect(comment?.body).toContain(RELAY_MARKER);
+    /* 结论一行：GA_JOB_RESULTS 折出的那一行必须在评论里（main 的接线这一格）。 */
+    expect(comment?.body).toContain("**结论**：GA 判红");
+  });
+
+  it("main 端到端：整格红却只有判据级失败行时，评论里也列得出这一条（本单现场）", async () => {
+    const { calls, fetchImpl } = cnbFetch();
+    const gaFetchImpl: typeof fetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url.includes("/actions/runs/4242/jobs")) {
+        return new Response(
+          JSON.stringify({ jobs: [{ conclusion: "failure", id: 2, name: "heavy-gates" }] }),
+          {
+            headers: { "content-type": "application/json" },
+            status: 200,
+          },
+        );
+      }
+      if (url.includes("/actions/jobs/")) {
+        return new Response(
+          "2026-12-22T10:44:08.6580009Z [skip] 格式化提交与行为改动分离（这一条没判：没有 CNB_COMMIT ⇒ 没有可用的判决面）",
+          { status: 200 },
+        );
+      }
+      return fetchImpl(input, init);
+    };
+    const { log } = lines();
+    const code = await main({
+      argv: [],
+      env: { ...BASE_ENV, GA_JOB_RESULTS: "success,failure" },
+      fetchImpl: gaFetchImpl,
+      gzipSync,
+      log,
+    });
+    expect(code).toBe(CODE.OK);
+    const comment = calls.find((c) => c.method === "POST" && c.url.includes("/comments"));
+    expect(comment?.body).toContain("**结论**：GA 判红");
+    expect(comment?.body).toContain("判据没判：格式化提交与行为改动分离");
+    expect(comment?.body).not.toContain(RELAY_EMPTY_DIGEST_LINE);
   });
 });
 

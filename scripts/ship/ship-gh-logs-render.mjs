@@ -193,8 +193,11 @@ export function shortRelaySha(sha) {
  * @returns {void}
  */
 export function renderBriefJob(log, clean, label = "") {
-  const rows = renderFailureDigestLines(extractFailureDigest(clean));
-  log(`[ship] ${label === "" ? "" : `${label} · `}失败点（${String(rows.length)} 条）：`);
+  const digest = extractFailureDigest(clean);
+  const rows = renderFailureDigestLines(digest);
+  /* 条数取 `digest.total`（去重后命中总数），不是 `rows.length` —— 超上限时那行
+   * 「…另有 N 条」让 rows 比 total-上限 多一条，两个数会打架。 */
+  log(`[ship] ${label === "" ? "" : `${label} · `}失败点（${String(digest.total)} 条）：`);
   for (const row of rows) {
     log(`[ship]     ${row}`);
   }
