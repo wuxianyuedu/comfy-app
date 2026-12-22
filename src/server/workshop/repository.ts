@@ -6,6 +6,7 @@ import { asRecord } from "~/lib/is-record";
 import { isProjectType } from "~/lib/workshop/types";
 import type { Character, PipelineStageId, Scene, Shot } from "~/lib/workshop/types";
 import {
+  parseJsonColumn,
   workshopSession,
   type WorkshopSession,
   type WorkshopSessionInsert,
@@ -268,9 +269,13 @@ export async function updateState(
       );
       // 会话行：idea / stage / projectId 是自己的权威字段；内容列写镜像，
       // 防「直接读表的人看到陈旧内容」的第二真值困惑（权威读始终在 production）。
+      const nextRow = stateToRow(state);
+      nextRow.scenes = parseJsonColumn("workshopSession.scenes", nextRow.scenes, id);
+      nextRow.characters = parseJsonColumn("workshopSession.characters", nextRow.characters, id);
+      nextRow.shots = parseJsonColumn("workshopSession.shots", nextRow.shots, id);
       await tx
         .update(workshopSession)
-        .set({ ...stateToRow(state), projectId })
+        .set({ ...nextRow, projectId })
         .where(eq(workshopSession.id, id));
     },
     { behavior: "immediate" },

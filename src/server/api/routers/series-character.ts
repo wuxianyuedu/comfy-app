@@ -50,9 +50,9 @@ export const seriesCharacterProcedures = {
         skillSlug: z.string().optional(),
         positivePrompt: z.string().max(8000).optional(),
         negativePrompt: z.string().max(8000).optional(),
-        params: z.unknown().optional(),
+        params: z.record(z.string(), z.unknown()).optional(),
         portraitUrl: z.string().optional(),
-        portraits: z.unknown().optional(),
+        portraits: z.array(z.unknown()).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -98,9 +98,9 @@ export const seriesCharacterProcedures = {
         skillSlug: z.string().optional(),
         positivePrompt: z.string().max(8000).optional(),
         negativePrompt: z.string().max(8000).optional(),
-        params: z.unknown().optional(),
+        params: z.record(z.string(), z.unknown()).optional(),
         portraitUrl: z.string().optional(),
-        portraits: z.unknown().optional(),
+        portraits: z.array(z.unknown()).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {

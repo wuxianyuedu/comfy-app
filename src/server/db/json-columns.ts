@@ -24,7 +24,7 @@ export const JSON_COLUMN_SCHEMAS = {
   "episode.delivery": jsonRecordSchema,
   "filmProject.logs": jsonArraySchema,
   "filmShot.params": jsonRecordSchema,
-  "llmConfig.extraModels": jsonStringArraySchema,
+  "llmConfig.extraModels": jsonArraySchema,
   "llmConfig.temperatureByTask": jsonNumberRecordSchema,
   "production.characters": jsonArraySchema,
   "production.progress": jsonRecordSchema,
@@ -45,7 +45,7 @@ export const JSON_COLUMN_SCHEMAS = {
   "task.logs": jsonArraySchema,
   "task.params": jsonRecordSchema,
   "task.progressNode": jsonRecordSchema,
-  "task.rawCli": jsonRecordSchema,
+  "task.rawCli": jsonStringArraySchema,
   "task.referenceImages": jsonArraySchema,
   "task.resultImages": jsonArraySchema,
   "task.workflowSnapshot": jsonRecordSchema,
@@ -99,6 +99,30 @@ function safeParseJson(text: string, key: string, rowId: string): unknown {
       cause: error,
     });
   }
+}
+
+/** 可空列的统一出口：null 保留为 null，其余按同一份 schema 校验。 */
+export function parseNullableJsonColumn<K extends JsonColumnKey>(
+  key: K,
+  value: unknown,
+  rowId: string,
+): JsonColumnType<K> | null {
+  if (value === null) {
+    return null;
+  }
+  return parseJsonColumn(key, value, rowId);
+}
+
+/** 可选可空列的出口：undefined 保持缺省，null 保持 null，其余按同一份 schema 校验。 */
+export function parseOptionalJsonColumn<K extends JsonColumnKey>(
+  key: K,
+  value: unknown,
+  rowId: string,
+): JsonColumnType<K> | null | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  return parseNullableJsonColumn(key, value, rowId);
 }
 
 /** 写侧统一出口：写入前按同一份 schema 校验。 */

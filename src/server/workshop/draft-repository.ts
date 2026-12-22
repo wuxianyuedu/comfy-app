@@ -6,6 +6,7 @@ import { and, desc, eq, isNull, or } from "drizzle-orm";
 import { asRecord } from "~/lib/is-record";
 import { parseDraftDto, type WorkshopDraftDto } from "~/lib/workshop/draft-sync-shared";
 import {
+  parseJsonColumn,
   workshopDraft,
   type WorkshopDraft as WorkshopDraftRow,
   type WorkshopDraftInsert,
@@ -132,9 +133,9 @@ export async function upsertDraft(
     tone: draft.meta.tone,
     logline: draft.meta.logline,
     scriptMarkdown: draft.scriptMarkdown,
-    scenes: draft.scenes,
-    characters: draft.characters,
-    shots: draft.shots,
+    scenes: parseJsonColumn("workshopDraft.scenes", draft.scenes, id),
+    characters: parseJsonColumn("workshopDraft.characters", draft.characters, id),
+    shots: parseJsonColumn("workshopDraft.shots", draft.shots, id),
   };
   await workshopDb
     .insert(workshopDraft)

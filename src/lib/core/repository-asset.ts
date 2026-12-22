@@ -8,7 +8,7 @@ import { and, desc, eq, inArray, isNull, like, or, sql, type SQL } from "drizzle
 
 import { db } from "~/lib/db";
 import { likePrefixPattern } from "~/lib/media/asset-folders";
-import { asset, type Asset } from "~/server/db/schema";
+import { asset, parseOptionalJsonColumn, type Asset } from "~/server/db/schema";
 import { DrizzleRepository } from "./repository-base";
 import type { DbExecutor } from "./repository-executor-types";
 
@@ -221,7 +221,7 @@ export class AssetRepository extends DrizzleRepository<Asset> {
           sourceTaskId: row.sourceTaskId ?? null,
           prompt: row.prompt ?? null,
           negativePrompt: row.negativePrompt ?? null,
-          params: row.params,
+          params: parseOptionalJsonColumn("asset.params", row.params, row.id ?? row.localPath),
           workflowName: row.workflowName ?? null,
         })),
       )

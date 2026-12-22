@@ -15,6 +15,7 @@ import {
 import { parseWorkflowContent, reimportFromSource } from "~/lib/comfyui/import-source";
 import { invalidateWorkflowDetailCache } from "~/lib/comfyui/workflow-detail";
 import { remapForUpdate } from "~/lib/workflow/workflow-update-remap";
+import { parseJsonColumn, parseNullableJsonColumn } from "~/server/db/json-columns";
 import { WORKFLOW_VERSION_LIMIT } from "~/lib/workflow/workflow-version";
 
 import { assertOfficialWritable, syncOfficialFirmware } from "./workflow-official-guard.server";
@@ -82,10 +83,7 @@ export const resyncWorkflowMutation = authedProcedure
         return workflowTemplateRepository.update(
           latest.id,
           {
-            rawJson: update.rawJson ?? latest.rawJson,
-            paramMap: remap.paramMap,
-            workflowIO: remap.workflowIO,
-            positions: update.positions ?? latest.positions,
+            ...resyncJsonPatch(latest.id, latest, update, remap),
             sourceMtime: update.sourceMtime,
             sourceChecksum: update.sourceChecksum,
             taskType: update.taskType,
@@ -159,9 +157,13 @@ export const updateFromJsonWorkflowMutation = authedProcedure
         return workflowTemplateRepository.update(
           existing.id,
           {
-            rawJson: parsed.rawJson,
-            paramMap: remap.paramMap,
-            workflowIO: remap.workflowIO,
+            rawJson: parseJsonColumn("workflowTemplate.rawJson", parsed.rawJson, existing.id),
+            paramMap: parseJsonColumn("workflowTemplate.paramMap", remap.paramMap, existing.id),
+            workflowIO: parseNullableJsonColumn(
+              "workflowTemplate.workflowIO",
+              remap.workflowIO,
+              existing.id,
+            ),
           },
           tx,
         );
@@ -176,3 +178,24 @@ export const updateFromJsonWorkflowMutation = authedProcedure
       };
     });
   });
+
+function resyncJsonPatch(
+  id: string,
+  latest: { positions: Record<string, unknown> | null },
+  update: {
+    positions: Record<string, [number, number]> | null;
+    rawJson: Record<string, unknown>;
+  },
+  remap: { paramMap: unknown; workflowIO: unknown },
+) {
+  return {
+    rawJson: parseJsonColumn("workflowTemplate.rawJson", update.rawJson, id),
+    paramMap: parseJsonColumn("workflowTemplate.paramMap", remap.paramMap, id),
+    workflowIO: parseNullableJsonColumn("workflowTemplate.workflowIO", remap.workflowIO, id),
+    positions: parseNullableJsonColumn(
+      "workflowTemplate.positions",
+      update.positions ?? latest.positions,
+      id,
+    ),
+  };
+}

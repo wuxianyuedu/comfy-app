@@ -6,7 +6,7 @@ import "server-only";
 
 import { TRPCError } from "@trpc/server";
 import { db } from "~/lib/db";
-import { project, type Project } from "~/server/db/schema";
+import { project, parseJsonColumn, type Project } from "~/server/db/schema";
 import { DrizzleRepository } from "./repository-base";
 import { eq, and, desc } from "drizzle-orm";
 import { firstRowOfExisting } from "./repository-row";
@@ -35,8 +35,8 @@ export class ProjectRepository extends DrizzleRepository<Project> {
       id: data.id,
       userId,
       name: data.name,
-      nodes: data.nodes ?? "[]",
-      edges: data.edges ?? "[]",
+      nodes: parseJsonColumn("project.nodes", data.nodes ?? [], data.id),
+      edges: parseJsonColumn("project.edges", data.edges ?? [], data.id),
     };
     const inserted = await db
       .insert(project)
