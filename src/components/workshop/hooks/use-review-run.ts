@@ -66,13 +66,13 @@ export function useReviewRun(): ReviewRun {
          * 吞异常（判据见 `check-swallowed-errors.cjs`）。 */
         const outcome = await action().then(
           (value) => ({ ok: true as const, value }),
-          (error: unknown) => ({ error, ok: false as const }),
+          (error_: unknown) => ({ error_, ok: false as const }),
         );
         if (!outcome.ok) {
           if (onFailure !== undefined) {
             guard.commit(onFailure);
           }
-          fail(guard, outcome.error, failureText);
+          fail(guard, outcome.error_, failureText);
           return;
         }
         guard.commit(() => {
