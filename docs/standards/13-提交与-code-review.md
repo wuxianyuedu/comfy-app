@@ -13717,6 +13717,14 @@ pnpm ship --gh-logs pr:3195 --dry-run            # 只念计划（含按需触�
   判据 `tests/ship-ga-logs-on-demand.test.ts` ⑥ 组（空 sha 不认 / 判红档不冒充 / 短 sha 比前缀 /
   同附件不算新落地 / 整链念「没落地」不念「已落地」/ 触发带 `GA_LOG_MERGE_SHA`）+
   `tests/ci-ga-logs-on-demand.test.ts` ② 组。
+- **自动档的第二身份取的是源分支头，不是合成 merge**：marker 的 `sha=` 绑预合并 sha
+  （verdict 同源），而本地 `--gh-logs` 的认领口径是 CNB `pull_request` build 那一行的
+  `sha` = **源分支头**，两者恒不同 ⇒ 自动档判红 relay 认领不上、每次都退而发起一次按需
+  重跑。补写第二身份（marker 的 `head_sha=`）时取的是 `client_payload.cnb_commit`：payload
+  的 `head_sha` 是**平台合成的 merge 提交**（镜像工作区 HEAD），本地永远不会拿它当目标 sha，
+  写进去等于没写。守卫在 `tests/ci-ga-trigger-map.test.ts`（写回 `head_sha` 当场红）。
+  配套：`pickRelayForSha` 的 `shas` 读数两个身份都收 —— `sha-mismatch` 那一行只列 `sha=`
+  时，「第二身份写在了另一个 sha 上」这种形态在三行读数里看不出来。
   同批把 `pr:` 形态的站内优先分支按职责搬进 `ship-gh-logs-cnb-first.mjs`（`scripts/**`
   的文件长度是硬闸 900 行、无基线可登记，这一改把 `ship-gh-logs.mjs` 顶到 909 行）；
   判定一条没松，`shaMatches` / `shaVerdict` / `renderRelayLogs` 与 `renderHelpers()` 仍由

@@ -57,7 +57,7 @@ export function relayIdentityReadout(c) {
 }
 
 /** 身份读数那一行（marker），评论与镜像共用同一形状。
- * `headSha` 是**源分支头**（自动档 `client_payload.head_sha`，可缺席）：marker 的
+ * `headSha` 是**源分支头**（自动档 `client_payload.cnb_commit`，可缺席）：marker 的
  * `sha=` 恒绑预合并 sha（verdict 同源），而本地 `--gh-logs` 的认领口径是源分支头 ——
  * 两个 sha 都写上，本地按任一命中即可认领（缺席时整个字段不写，旧 marker 逐字不变）。
  * @param {{pr:string, runId:string, sha:string, headSha?:string, jobs:number, bytes:number, scope?:string}} c
