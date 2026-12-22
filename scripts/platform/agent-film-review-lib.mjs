@@ -1,6 +1,6 @@
 /** 评审/重出动作的 CLI 解析与 tRPC 调用构造（从 agent-film-lib 拆出，控文件长度）。 */
 
-/** 评审/重出类动作（一次只给一个，需要 --session）。 */
+/** @param {{reviewScript:boolean;reviseScript:boolean;reviewShot:string;reviewShotImage:string;reviewCharacter:string;autoselectShot:string;regenerateShot:string}} opts */
 export function reviewActionOf(opts) {
   /** @type {Array<[string, boolean|string]>} */
   const given = [];
@@ -25,13 +25,14 @@ export function reviewActionOf(opts) {
   if (opts.regenerateShot) {
     given.push(["regenerate-shot", opts.regenerateShot]);
   }
-  if (given.length === 1) {
-    return given[0][0];
+  const first = given[0];
+  if (given.length === 1 && first) {
+    return first[0];
   }
   return given.length === 0 ? null : "__many__";
 }
 
-/** 评审/重出动作的 tRPC 调用（走 workshop.*，与 MCP 同一执行器）。 */
+/** 评审/重出动作的 tRPC 调用（走 workshop.*，与 MCP 同一执行器）。 @param {{url:string;sessionId:string;reviewScript:boolean;reviseScript:boolean;reviewShot:string;reviewShotImage:string;reviewCharacter:string;autoselectShot:string;taskIds:string[];regenerateShot:string;regenMode:"gacha"|"reprompt";newPrompt:string}} opts */
 export function buildReviewCall(opts) {
   const base = opts.url.replace(/\/$/, "");
   const action = reviewActionOf(opts);
