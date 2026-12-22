@@ -1,18 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 
 const review = vi.hoisted(() => ({
-  reviewScript: vi.fn(async () => ({ verdict: { pass: true }, history: [] })),
-  reviseScript: vi.fn(async () => "# revised"),
-  reviewContent: vi.fn(async () => ({ pass: true, score: 90 })),
-  reviewShotImage: vi.fn(async () => ({ pass: true, score: 88 })),
-  autoselectShotImage: vi.fn(async () => ({ winnerTaskId: "t2" })),
-  regenerateShot: vi.fn(async () => undefined),
+  reviewScript: vi.fn(() => Promise.resolve({ verdict: { pass: true }, history: [] })),
+  reviseScript: vi.fn(() => Promise.resolve("# revised")),
+  reviewContent: vi.fn(() => Promise.resolve({ pass: true, score: 90 })),
+  reviewShotImage: vi.fn(() => Promise.resolve({ pass: true, score: 88 })),
+  autoselectShotImage: vi.fn(() => Promise.resolve({ winnerTaskId: "t2" })),
+  regenerateShot: vi.fn(() => Promise.resolve(undefined)),
 }));
 
 const workshopRepo = vi.hoisted(() => ({
   getSession: vi.fn(),
   saveSession: vi.fn(),
-  updateState: vi.fn(async () => undefined),
+  updateState: vi.fn(() => Promise.resolve(undefined)),
 }));
 
 vi.mock("~/server/agent/review", () => review);
@@ -22,7 +22,7 @@ import { reviewMethods, writeBackImageToSession } from "./workshop-media-executo
 
 describe("workshop-media-executor-review", () => {
   it("reviewMethods delegates to review functions with resolved owner", async () => {
-    const resolveOwner = vi.fn(async () => ({ projectId: "p1", userId: "u1" }));
+    const resolveOwner = vi.fn(() => Promise.resolve({ projectId: "p1", userId: "u1" }));
     const m = reviewMethods(resolveOwner);
 
     await expect(m.reviewScript({ sessionId: "s1" })).resolves.toEqual({

@@ -6,11 +6,13 @@ import { createHttpMediaExecutor } from "./app-client";
 
 describe("createWorkshopHttpExecutor review methods", () => {
   it("posts to workshop review/regenerate tRPC endpoints", async () => {
-    const fetchMock = vi.fn(async () => ({
-      ok: true,
-      status: 200,
-      text: async () => JSON.stringify({ result: { data: { json: { ok: true } } } }),
-    }));
+    const fetchMock = vi.fn(() =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        text: () => Promise.resolve(JSON.stringify({ result: { data: { json: { ok: true } } } })),
+      }),
+    );
     vi.stubGlobal("fetch", fetchMock);
 
     const ex = createHttpMediaExecutor("http://app.local");
