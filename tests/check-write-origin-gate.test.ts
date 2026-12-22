@@ -42,3 +42,62 @@ test("只读路由（仅 GET）不要求过闸", ({ repo }) => {
   expectGateRan(r);
   expect(r.code).toBe(0);
 });
+
+test("再导出写方法但未过闸 → 红（负控）", ({ repo }) => {
+  repo.write(
+    "src/app/api/x/route.ts",
+    'const handler = (req: Request) => new Response("ok");\n' +
+      "export { handler as GET, handler as POST };\n",
+  );
+  const r = repo.run();
+  expectGateRan(r);
+  expect(r.code).toBe(1);
+  expect(r.output).toContain("src/app/api/x/route.ts");
+  expect(r.output).toContain("未过同源闸");
+});
+
+test("再导出写方法且已过闸 → 绿", ({ repo }) => {
+  repo.write(
+    "src/app/api/x/route.ts",
+    'import { rejectCrossOriginWrite } from "~/server/lib/same-origin";\n' +
+      "const handler = (req: Request) => {\n" +
+      "  const crossOrigin = rejectCrossOriginWrite(req);\n" +
+      "  if (crossOrigin !== null) return crossOrigin;\n" +
+      '  return new Response("ok");\n' +
+      "};\n" +
+      "export { handler as GET, handler as POST };\n",
+  );
+  const r = repo.run();
+  expectGateRan(r);
+  expect(r.code).toBe(0);
+  expect(r.output).toContain("含写方法 1 份");
+});
+
+test("const 导出写方法且已过闸 → 绿", ({ repo }) => {
+  repo.write(
+    "src/app/api/x/route.ts",
+    'import { rejectCrossOriginWrite } from "~/server/lib/same-origin";\n' +
+      "const handlers = { GET: (req: Request) => new Response('ok'), POST: (req: Request) => new Response('ok') };\n" +
+      "export const GET = handlers.GET;\n" +
+      "export const POST = (req: Request) => {\n" +
+      "  const crossOrigin = rejectCrossOriginWrite(req);\n" +
+      "  if (crossOrigin !== null) return crossOrigin;\n" +
+      "  return handlers.POST(req);\n" +
+      "};\n",
+  );
+  const r = repo.run();
+  expectGateRan(r);
+  expect(r.code).toBe(0);
+  expect(r.output).toContain("含写方法 1 份");
+});
+
+test("写方法字样存在但导出形态未识别 → 红并提示人工确认", ({ repo }) => {
+  repo.write(
+    "src/app/api/x/route.ts",
+    "const METHODS = { POST: true };\nexport default METHODS;\n",
+  );
+  const r = repo.run();
+  expectGateRan(r);
+  expect(r.code).toBe(1);
+  expect(r.output).toContain("需人工确认");
+});
