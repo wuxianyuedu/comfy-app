@@ -127,7 +127,7 @@ describe(".gitleaks.toml 白名单形态", () => {
 
   /** 取行内写着的全部正则字面量（`'''…'''` 形态）。 */
   function regexLiterals(): Array<string> {
-    return [...text.matchAll(/'''([^']*)'''/g)].map((m) => m[1] ?? "");
+    return [...text.matchAll(/'''(?<body>[^']*)'''/g)].map((m) => m.groups?.body ?? "");
   }
 
   it("每条正则都整串锚定（`^…$`）—— 无界子串会把同一行的真凭据一起放走", () => {
