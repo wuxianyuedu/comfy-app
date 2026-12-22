@@ -124,12 +124,15 @@ async function ensureProductionRow(
 }
 
 /** 会话内容列 → production 行的列值（不含 id / userId / 时间戳）。 */
-function contentColumns(content: SessionContent): {
-  characters: SessionContent["characters"];
+function contentColumns(
+  content: SessionContent,
+  rowId: string,
+): {
+  characters: Array<unknown>;
   logline: string;
-  scenes: SessionContent["scenes"];
+  scenes: Array<unknown>;
   scriptMarkdown: string;
-  shots: SessionContent["shots"];
+  shots: Array<unknown>;
   title: string;
   tone: string;
   type: string;
@@ -140,9 +143,9 @@ function contentColumns(content: SessionContent): {
     tone: content.tone,
     logline: content.logline,
     scriptMarkdown: content.scriptMarkdown,
-    scenes: content.scenes,
-    characters: content.characters,
-    shots: content.shots,
+    scenes: parseJsonColumn("production.scenes", content.scenes, rowId),
+    characters: parseJsonColumn("production.characters", content.characters, rowId),
+    shots: parseJsonColumn("production.shots", content.shots, rowId),
   };
 }
 
@@ -218,13 +221,17 @@ export async function writeContentToProduction(
 ): Promise<void> {
   const exec = executor ?? workshopDb;
   if (baseline === undefined) {
-    const values = { id: projectId, userId: fallbackOwnerId, ...contentColumns(content) };
+    const values = {
+      id: projectId,
+      userId: fallbackOwnerId,
+      ...contentColumns(content, projectId),
+    };
     await exec
       .insert(production)
       .values(values)
       .onConflictDoUpdate({
         target: production.id,
-        set: contentColumns(content),
+        set: contentColumns(content, projectId),
       });
     return;
   }
@@ -238,7 +245,11 @@ export async function writeContentToProduction(
     /* 行缺失（被外部删掉）：整行新建，无历史可覆盖。 */
     await exec
       .insert(production)
-      .values({ id: projectId, userId: fallbackOwnerId, ...contentColumns(content) })
+      .values({
+        id: projectId,
+        userId: fallbackOwnerId,
+        ...contentColumns(content, projectId),
+      })
       .onConflictDoNothing({ target: production.id });
     return;
   }
@@ -256,7 +267,17 @@ export async function writeContentToProduction(
   if (Object.keys(patch).length === 0) {
     return;
   }
-  await exec.update(production).set(patch).where(eq(production.id, projectId));
+  const checked: Partial<typeof production.$inferInsert> = { ...patch };
+  if (patch.scenes !== undefined) {
+    checked.scenes = parseJsonColumn("production.scenes", patch.scenes, projectId);
+  }
+  if (patch.characters !== undefined) {
+    checked.characters = parseJsonColumn("production.characters", patch.characters, projectId);
+  }
+  if (patch.shots !== undefined) {
+    checked.shots = parseJsonColumn("production.shots", patch.shots, projectId);
+  }
+  await exec.update(production).set(checked).where(eq(production.id, projectId));
 }
 
 /** run 状态读取所需的最小列集（与 `~/lib/production/run-types` 的 `ProductionLike`
@@ -315,7 +336,10 @@ export async function mutateProductionRun(
       }
       const updated = await tx
         .update(production)
-        .set({ run: decision.next, updatedAt: new Date() })
+        .set({
+          run: parseJsonColumn("production.run", decision.next, projectId),
+          updatedAt: new Date(),
+        })
         .where(eq(production.id, projectId))
         .returning({ id: production.id });
       return { current, next: decision.next, wrote: updated.length > 0 };

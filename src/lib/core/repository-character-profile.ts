@@ -10,6 +10,7 @@ import { db } from "~/lib/db";
 import { compareText } from "~/lib/ordered-set";
 import {
   characterProfile,
+  parseJsonColumn,
   parseOptionalJsonColumn,
   type CharacterProfile,
 } from "~/server/db/schema";
@@ -147,7 +148,7 @@ export class CharacterProfileRepository extends DrizzleRepository<CharacterProfi
           archetype: row.archetype ?? "",
           gender: row.gender ?? "",
           description: row.description ?? "",
-          tags: row.tags ?? [],
+          tags: parseJsonColumn("characterProfile.tags", row.tags ?? [], row.id ?? row.name),
           source: row.source ?? "seed",
         })),
       )
@@ -206,7 +207,9 @@ export class CharacterProfileRepository extends DrizzleRepository<CharacterProfi
         ...(fields.archetype === undefined ? {} : { archetype: fields.archetype }),
         ...(fields.gender === undefined ? {} : { gender: fields.gender }),
         ...(fields.description === undefined ? {} : { description: fields.description }),
-        ...(fields.tags === undefined ? {} : { tags: fields.tags }),
+        ...(fields.tags === undefined
+          ? {}
+          : { tags: parseJsonColumn("characterProfile.tags", fields.tags, id) }),
       })
       .where(and(eq(characterProfile.id, id), eq(characterProfile.userId, userId)))
       .returning();
@@ -250,7 +253,7 @@ export class CharacterProfileRepository extends DrizzleRepository<CharacterProfi
       .set({
         status: "ready",
         portraitUrl: fields.portraitUrl,
-        portraits: fields.portraits,
+        portraits: parseJsonColumn("characterProfile.portraits", fields.portraits, id),
         width: fields.width ?? null,
         height: fields.height ?? null,
         ...(fields.params === undefined
@@ -280,7 +283,10 @@ export class CharacterProfileRepository extends DrizzleRepository<CharacterProfi
   ): Promise<CharacterProfile | null> {
     const rows = await db
       .update(characterProfile)
-      .set({ qualityScore: score, qualityIssues: issues })
+      .set({
+        qualityScore: score,
+        qualityIssues: parseJsonColumn("characterProfile.qualityIssues", issues, id),
+      })
       .where(and(eq(characterProfile.id, id), eq(characterProfile.userId, userId)))
       .returning();
     return rows[0] ?? null;

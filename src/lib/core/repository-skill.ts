@@ -68,7 +68,7 @@ export class SkillRepository extends DrizzleRepository<Skill> {
           category: s.category,
           promptTemplate: s.promptTemplate,
           negativePrompt: s.negativePrompt,
-          defaultParams: s.defaultParams,
+          defaultParams: parseOptionalJsonColumn("skill.defaultParams", s.defaultParams, s.slug),
           recommendedModel: s.recommendedModel,
           coverUrl: s.coverUrl,
           sortOrder: s.sortOrder,

@@ -7,7 +7,7 @@
 import "server-only";
 
 import { db } from "~/lib/db";
-import { filmShot, parseOptionalJsonColumn } from "~/server/db/schema";
+import { filmShot, parseJsonColumn, parseOptionalJsonColumn } from "~/server/db/schema";
 import type { DbExecutor } from "./repository-executor-types";
 import { eq, and, asc, inArray, isNotNull } from "drizzle-orm";
 
@@ -114,7 +114,7 @@ export class FilmShotRepository {
       current !== null && typeof current === "object" && !Array.isArray(current) ? current : {};
     await db
       .update(filmShot)
-      .set({ params: { ...base, ...patch } })
+      .set({ params: parseJsonColumn("filmShot.params", { ...base, ...patch }, shotId) })
       .where(eq(filmShot.id, shotId));
   }
 

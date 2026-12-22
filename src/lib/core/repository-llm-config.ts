@@ -142,7 +142,11 @@ export class LlmConfigRepository {
             "singleton",
           );
     const enc = encryptInput(input.apiKey, input.extraModels);
-    const extraModelsJson = enc.extraModels ?? null;
+    const extraModelsJson = parseNullableJsonColumn(
+      "llmConfig.extraModels",
+      enc.extraModels ?? null,
+      "singleton",
+    );
     /* 读—改—写三条语句落在**同一个** executor 上：本方法自己是 read-modify-write，
      * 读若走模块级连接，被 `saveLlmSettings` 传进事务调用时就会读到提交前的旧行，
      * patch 也就按一份已经不存在的状态算出来（#2592 期望 2）。 */

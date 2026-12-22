@@ -207,7 +207,9 @@ export function createTaskRepoImpl(db: TaskRepoDb, options: { owner: TaskClaimMo
           progress: pct,
           status: "RUNNING",
           claimedAt: claimStamp(),
-          ...(node === undefined ? {} : { progressNode: node }),
+          ...(node === undefined
+            ? {}
+            : { progressNode: parseJsonColumn("task.progressNode", node, taskId) }),
         })
         .where(writeGuard(taskId))
         .returning({ id: task.id });
@@ -396,7 +398,7 @@ export function createTaskRepoImpl(db: TaskRepoDb, options: { owner: TaskClaimMo
     async replaceRawCli(taskId: string, lines: Array<string>): Promise<void> {
       await db
         .update(task)
-        .set({ rawCli: lines })
+        .set({ rawCli: parseJsonColumn("task.rawCli", lines, taskId) })
         .where(and(eq(task.id, taskId), ownedBy(owner)));
     },
 

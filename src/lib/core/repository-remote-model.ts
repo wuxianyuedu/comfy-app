@@ -14,7 +14,12 @@ import { isSqliteUniqueViolation } from "~/lib/sqlite-error";
 import { decryptLlmKey, encryptLlmKey } from "~/lib/llm/secrets";
 import { type RemoteModelEntry, inferRemoteKindFromName } from "~/lib/llm/types";
 import { isLlmApiFormat } from "~/lib/llm/provider-types";
-import { remoteModel, parseOptionalJsonColumn, type RemoteModel } from "~/server/db/schema";
+import {
+  remoteModel,
+  parseNullableJsonColumn,
+  parseOptionalJsonColumn,
+  type RemoteModel,
+} from "~/server/db/schema";
 import { eq, inArray, sql } from "drizzle-orm";
 import { SETTINGS_DB_WRITE } from "~/lib/retry-policy";
 import { runWithSqliteBusyRetry } from "~/lib/sqlite-busy-retry";
@@ -176,10 +181,22 @@ function remoteModelDefaultColumns(
     enabled: input.enabled ?? true,
     contextWindow: input.contextWindow ?? null,
     maxOutputTokens: input.maxOutputTokens ?? null,
-    inputTypes: input.inputTypes ?? null,
-    outputTypes: input.outputTypes ?? null,
-    capabilities: input.capabilities ?? null,
-    reasoningLevels: input.reasoningLevels ?? null,
+    inputTypes: parseNullableJsonColumn("remoteModel.inputTypes", input.inputTypes ?? null, rowId),
+    outputTypes: parseNullableJsonColumn(
+      "remoteModel.outputTypes",
+      input.outputTypes ?? null,
+      rowId,
+    ),
+    capabilities: parseNullableJsonColumn(
+      "remoteModel.capabilities",
+      input.capabilities ?? null,
+      rowId,
+    ),
+    reasoningLevels: parseNullableJsonColumn(
+      "remoteModel.reasoningLevels",
+      input.reasoningLevels ?? null,
+      rowId,
+    ),
     reasoningParamMapping: parseOptionalJsonColumn(
       "remoteModel.reasoningParamMapping",
       input.reasoningParamMapping ?? null,
@@ -225,10 +242,22 @@ export class RemoteModelRepository {
         apiFormat: input.apiFormat,
         contextWindow: input.contextWindow,
         maxOutputTokens: input.maxOutputTokens,
-        inputTypes: input.inputTypes,
-        outputTypes: input.outputTypes,
-        capabilities: input.capabilities,
-        reasoningLevels: input.reasoningLevels,
+        inputTypes: parseNullableJsonColumn("remoteModel.inputTypes", input.inputTypes, input.id),
+        outputTypes: parseNullableJsonColumn(
+          "remoteModel.outputTypes",
+          input.outputTypes,
+          input.id,
+        ),
+        capabilities: parseNullableJsonColumn(
+          "remoteModel.capabilities",
+          input.capabilities,
+          input.id,
+        ),
+        reasoningLevels: parseNullableJsonColumn(
+          "remoteModel.reasoningLevels",
+          input.reasoningLevels,
+          input.id,
+        ),
         reasoningParamMapping: parseOptionalJsonColumn(
           "remoteModel.reasoningParamMapping",
           input.reasoningParamMapping,

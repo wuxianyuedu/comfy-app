@@ -248,8 +248,29 @@ export class WorkflowTemplateRepository extends DrizzleRepository<WorkflowTempla
     patch: Partial<WorkflowTemplate>,
     executor?: DbExecutor,
   ): Promise<WorkflowTemplate> {
+    const checked: Partial<WorkflowTemplate> = { ...patch };
+    if (patch.rawJson !== undefined) {
+      checked.rawJson = parseOptionalJsonColumn("workflowTemplate.rawJson", patch.rawJson, id);
+    }
+    if (patch.paramMap !== undefined) {
+      checked.paramMap = parseOptionalJsonColumn("workflowTemplate.paramMap", patch.paramMap, id);
+    }
+    if (patch.workflowIO !== undefined) {
+      checked.workflowIO = parseOptionalJsonColumn(
+        "workflowTemplate.workflowIO",
+        patch.workflowIO,
+        id,
+      );
+    }
+    if (patch.positions !== undefined) {
+      checked.positions = parseOptionalJsonColumn(
+        "workflowTemplate.positions",
+        patch.positions,
+        id,
+      );
+    }
     const merged: Partial<WorkflowTemplate> =
-      patch.rawJson === undefined ? patch : { ...patch, hasRaw: listHasRaw(patch.rawJson) };
+      checked.rawJson === undefined ? checked : { ...checked, hasRaw: listHasRaw(checked.rawJson) };
     return super.update(id, merged, executor);
   }
 
