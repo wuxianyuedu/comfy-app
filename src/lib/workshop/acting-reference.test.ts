@@ -9,6 +9,7 @@ import {
   needsThreeView,
   performancePromptOf,
   performanceRefsOf,
+  portraitRefsOf,
   THREE_VIEW_CONSTRAINTS,
   threeViewPromptOf,
   threeViewRefsOf,
@@ -107,5 +108,23 @@ describe("threeViewRefsOf", () => {
       ),
     ).toEqual(["tv1.png"]);
     expect(threeViewRefsOf("x", ["c1"])).toEqual([]);
+  });
+});
+
+describe("portraitRefsOf", () => {
+  it("按角色卡顺序收本镜出场角色的定妆照，地址去重且只认字符串", () => {
+    expect(
+      portraitRefsOf(
+        [
+          { id: "c2", portraitUrl: "p2.png" },
+          { id: "c1", portraitUrl: "p1.png" },
+          { id: "c1", portraitUrl: "p1.png" },
+          { id: "c3", portraitUrl: 42 },
+          null,
+        ],
+        ["c1", "c2", "c3"],
+      ),
+    ).toEqual(["p2.png", "p1.png"]);
+    expect(portraitRefsOf("x", ["c1"])).toEqual([]);
   });
 });
