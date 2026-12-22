@@ -9,9 +9,11 @@ import { asRecord } from "~/lib/is-record";
 import type { WorkshopMediaExecutor } from "./media-executor";
 
 const orchestrator = vi.hoisted(() => ({
-  generateImage: vi.fn((_id: string, _payload: Record<string, unknown>) => ({
-    url: "file://comfy/1.png",
-  })),
+  generateImage: vi.fn(
+    async (_id: string, _payload: Record<string, unknown>): Promise<Record<string, unknown>> => ({
+      url: "file://comfy/1.png",
+    }),
+  ),
 }));
 const saveComfySettings = vi.hoisted(() => vi.fn((patch: Record<string, unknown>) => patch));
 
