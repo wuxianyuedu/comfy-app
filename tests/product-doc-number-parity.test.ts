@@ -40,10 +40,14 @@ const OVERVIEW = "docs/product/overview.md";
 /** 工具表（只列全名，不写死数字）。 */
 const MCP_DOC = "docs/workshop-mcp.md";
 
-/** MCP 工具注册的五个源文件（同一个 server 分文件注册）。 */
+/** MCP 工具注册的源文件（同一个 server 分文件注册）。 */
 const MCP_SOURCES = [
   "src/server/mcp/workshop-mcp.ts",
   "src/server/mcp/workshop-mcp-parts.ts",
+  "src/server/mcp/workshop-session-tool.ts",
+  "src/server/mcp/workshop-media-tools.ts",
+  "src/server/mcp/workshop-task-tools.ts",
+  "src/server/mcp/workshop-run-next-stop-tool.ts",
   "src/server/mcp/workshop-comfy-workflow-tool.ts",
   "src/server/mcp/workshop-run-status-tool.ts",
   "src/server/mcp/codefilm-tools.ts",

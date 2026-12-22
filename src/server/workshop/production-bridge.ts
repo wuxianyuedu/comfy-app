@@ -7,6 +7,7 @@ import { asc, eq } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
 
 import { jsonEquals } from "~/lib/production/json-equals";
+import { normalizeProductionRun, type ProductionRun } from "~/lib/production/run-types";
 import type { Character, Scene, Shot } from "~/lib/workshop/types";
 import { production, project, user, type Production } from "~/server/db/schema";
 import { workshopDb } from "./db";
@@ -287,6 +288,39 @@ export async function readProductionRunRow(projectId: string): Promise<Productio
     .where(eq(production.id, projectId))
     .limit(1);
   return rows[0] ?? null;
+}
+
+/** 原子读-改-写 run 列（MCP 复合工具启动 run 用）：事务内重读当前 run，
+ *  调用方给 next 才写回；行不存在返回 null。与 run 控制路由同一字段所有权。 */
+export async function mutateProductionRun(
+  projectId: string,
+  mutate: (current: ProductionRun) => { next: ProductionRun } | null,
+): Promise<{ current: ProductionRun; next: ProductionRun; wrote: boolean } | null> {
+  return workshopDb.transaction(
+    async (tx) => {
+      const rows = await tx
+        .select({ run: production.run })
+        .from(production)
+        .where(eq(production.id, projectId))
+        .limit(1);
+      const row = rows[0];
+      if (!row) {
+        return null;
+      }
+      const current = normalizeProductionRun(row.run);
+      const decision = mutate(current);
+      if (decision === null) {
+        return { current, next: current, wrote: false };
+      }
+      const updated = await tx
+        .update(production)
+        .set({ run: decision.next, updatedAt: new Date() })
+        .where(eq(production.id, projectId))
+        .returning({ id: production.id });
+      return { current, next: decision.next, wrote: updated.length > 0 };
+    },
+    { behavior: "immediate" },
+  );
 }
 
 /** 只写 run 列（MCP 分阶段工具的活性上报），不动内容字段 —— 字段所有权与

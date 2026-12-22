@@ -26,6 +26,9 @@ const submitCompose = vi.fn(() =>
 const getTaskStatus = vi.fn(() =>
   Promise.resolve({ taskId: "t-img", status: "running" as const, progress: 40 }),
 );
+const startRun = vi.fn(() =>
+  Promise.resolve({ engineKick: "kicked" as const, projectId: "p1", wrote: true }),
+);
 
 vi.mock("~/server/db", async () => {
   const { createTestDb } = await import("../../../../tests/helpers/test-db");
@@ -44,6 +47,7 @@ vi.mock("~/server/api/workshop-media-executor", () => ({
     submitShotImage,
     submitCompose,
     getTaskStatus,
+    startRun,
   }),
 }));
 
@@ -104,5 +108,21 @@ describe("workshop router media procedures", () => {
     expect(res.status).toBe("running");
     expect(res.progress).toBe(40);
     expect(getTaskStatus).toHaveBeenCalledWith("t-img");
+  });
+
+  it("startRun delegates to app media executor", async () => {
+    const res = await caller().startRun({
+      sessionId: "s1",
+      approvalMode: "auto",
+      autoReview: true,
+      goal: "跑到分镜",
+    });
+    expect(res.engineKick).toBe("kicked");
+    expect(startRun).toHaveBeenCalledWith({
+      sessionId: "s1",
+      approvalMode: "auto",
+      autoReview: true,
+      goal: "跑到分镜",
+    });
   });
 });

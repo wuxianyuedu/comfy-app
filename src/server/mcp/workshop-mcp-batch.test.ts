@@ -1,0 +1,250 @@
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { asRecord } from "~/lib/is-record";
+import { normalizeProductionRun } from "~/lib/production/run-types";
+import type { WorkshopMediaExecutor } from "./media-executor";
+
+const orchestrator = vi.hoisted(() => ({
+  getRunStatus: vi.fn(() => ({
+    action: { kind: "await_approval", stage: "storyboard" },
+    projectId: "p1",
+    run: { status: "awaiting_approval" },
+  })),
+  startRun: vi.fn(() => ({
+    action: { kind: "idle" },
+    engineKick: "unavailable",
+    projectId: "p1",
+    run: { status: "running" },
+    wrote: true,
+  })),
+  getSession: vi.fn((): unknown => ({
+    shots: [
+      { id: "s1", imageUrl: "", status: "idle" },
+      { id: "s2", imageUrl: "http://img/2.png", status: "idle" },
+      { id: "s3", imageUrl: "http://img/3.png", status: "stale" },
+      { id: "boom", imageUrl: "http://img/boom.png", status: "stale" },
+    ],
+  })),
+  generateImage: vi.fn(() => ({ url: "http://img/fallback.png" })),
+  submitVideo: vi.fn(() => ({ remoteTaskId: "remote-1" })),
+  pollVideo: vi.fn(() => ({ pending: false, url: "http://v/1.mp4" })),
+  composeFinal: vi.fn(() => ({ status: "succeeded" })),
+}));
+
+vi.mock("~/server/workshop/orchestrator", () => orchestrator);
+vi.mock("~/lib/media/size-preset-fs.server", async () => {
+  const { DEFAULT_SIZE_PRESET_TABLE } = await import("~/lib/media/size-presets");
+  return { loadSizePresetTable: () => Promise.resolve(DEFAULT_SIZE_PRESET_TABLE) };
+});
+
+function textOf(result: unknown): string {
+  const content = asRecord(result)?.content;
+  if (!Array.isArray(content)) {
+    return "";
+  }
+  const first = asRecord(content[0]);
+  return typeof first?.text === "string" ? first.text : "";
+}
+
+function jsonOf(result: unknown): Record<string, unknown> {
+  const parsed: unknown = JSON.parse(textOf(result));
+  return asRecord(parsed) ?? {};
+}
+
+async function connect(media?: WorkshopMediaExecutor) {
+  const { buildWorkshopMcpServer } = await import("./workshop-mcp");
+  const server = buildWorkshopMcpServer(media ? { media } : {});
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: "batch-test", version: "0.0.0" });
+  await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+  return client;
+}
+
+function makeMedia() {
+  return {
+    cancelTask: vi.fn(() => Promise.resolve({ cancelled: true })),
+    compose: vi.fn(() => Promise.resolve({ status: "succeeded" as const })),
+    getTaskStatus: vi.fn((taskId: string) => {
+      if (taskId === "t-fail") {
+        return Promise.resolve({ error: "炸了", status: "failed" as const, taskId });
+      }
+      return Promise.resolve({ status: "succeeded" as const, taskId });
+    }),
+    getVideoStatus: vi.fn(({ shotId }: { sessionId: string; shotId: string }) =>
+      Promise.resolve(
+        shotId === "s1"
+          ? { pending: true, status: "running" as const, taskId: "v1" }
+          : { pending: false, status: "succeeded" as const, taskId: "v2", url: "http://v/2.mp4" },
+      ),
+    ),
+    renderShotImage: vi.fn(() => Promise.resolve({ status: "failed" as const })),
+    renderShotVideo: vi.fn(() => Promise.resolve({ status: "submitted" as const, taskId: "v1" })),
+    startRun: vi.fn(() =>
+      Promise.resolve({
+        action: { kind: "await_approval" as const, stage: "storyboard" as const },
+        engineKick: "kicked" as const,
+        projectId: "p1",
+        run: normalizeProductionRun({ status: "running" }),
+        wrote: true,
+      }),
+    ),
+    submitCompose: vi.fn(() => Promise.resolve({ status: "submitted" as const, taskId: "c1" })),
+    submitShotImage: vi.fn((input: { shotId?: string }) =>
+      Promise.resolve(
+        input.shotId === "boom"
+          ? { error: "提交炸了", status: "failed" as const }
+          : { status: "submitted" as const, taskId: `t-${input.shotId ?? "x"}` },
+      ),
+    ),
+  };
+}
+
+describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
+  beforeEach(() => {
+    orchestrator.getSession.mockClear();
+    orchestrator.getRunStatus.mockClear();
+    orchestrator.startRun.mockClear();
+  });
+
+  it("generate_image 支持 only:missing 过滤并逐镜提交", async () => {
+    const media = makeMedia();
+    const client = await connect(media);
+    const result = await client.callTool({
+      name: "workshop_generate_image",
+      arguments: { sessionId: "sess_1", only: "missing" },
+    });
+    expect(result.isError, textOf(result)).toBeFalsy();
+    const data = jsonOf(result);
+    expect(media.submitShotImage).toHaveBeenCalledTimes(1);
+    expect(media.submitShotImage).toHaveBeenCalledWith(
+      expect.objectContaining({ force: false, sessionId: "sess_1", shotId: "s1" }),
+    );
+    const ok = Array.isArray(data.ok) ? data.ok : [];
+    expect(ok[0]).toMatchObject({ shotId: "s1", taskId: "t-s1" });
+    expect(data.failed).toEqual([]);
+  });
+
+  it("generate_image 批量按 shotIds + only:stale 过滤、保留缺失与失败明细", async () => {
+    const media = makeMedia();
+    const client = await connect(media);
+    const result = await client.callTool({
+      name: "workshop_generate_image",
+      arguments: {
+        sessionId: "sess_1",
+        only: "stale",
+        shotIds: ["s3", "nope", "s1", "boom"],
+      },
+    });
+    expect(result.isError, textOf(result)).toBeFalsy();
+    const data = jsonOf(result);
+    expect(media.submitShotImage).toHaveBeenCalledTimes(2);
+    expect(media.submitShotImage).toHaveBeenCalledWith(
+      expect.objectContaining({ force: true, shotId: "s3" }),
+    );
+    expect(media.submitShotImage).toHaveBeenCalledWith(
+      expect.objectContaining({ force: true, shotId: "boom" }),
+    );
+    expect(data.ok).toEqual([expect.objectContaining({ shotId: "s3" })]);
+    expect(data.failed).toEqual([
+      { error: "镜头不存在", shotId: "nope" },
+      { error: "提交炸了", shotId: "boom" },
+    ]);
+  });
+
+  it("submit_video 批量按 stale 选出镜头并透传 force", async () => {
+    const media = makeMedia();
+    const client = await connect(media);
+    const result = await client.callTool({
+      name: "workshop_submit_video",
+      arguments: { sessionId: "sess_1", only: "stale" },
+    });
+    expect(result.isError, textOf(result)).toBeFalsy();
+    expect(media.renderShotVideo).toHaveBeenCalledTimes(2);
+    expect(media.renderShotVideo).toHaveBeenCalledWith(
+      expect.objectContaining({ force: true, sessionId: "sess_1", shotId: "s3" }),
+    );
+    expect(media.renderShotVideo).toHaveBeenCalledWith(
+      expect.objectContaining({ force: true, sessionId: "sess_1", shotId: "boom" }),
+    );
+    const data = jsonOf(result);
+    const ok = Array.isArray(data.ok) ? data.ok : [];
+    expect(ok).toHaveLength(2);
+    expect(ok[0]).toMatchObject({ shotId: "s3", taskId: "v1" });
+    expect(data.failed).toEqual([]);
+  });
+
+  it("poll_task 批量逐项汇总 ok / failed", async () => {
+    const media = makeMedia();
+    const client = await connect(media);
+    const result = await client.callTool({
+      name: "workshop_poll_task",
+      arguments: { taskIds: ["t-ok", "t-fail"], waitSeconds: 1 },
+    });
+    expect(result.isError, textOf(result)).toBeFalsy();
+    const data = jsonOf(result);
+    expect(data.ok).toEqual([{ status: "succeeded", taskId: "t-ok" }]);
+    expect(data.failed).toEqual([{ error: "炸了", taskId: "t-fail" }]);
+    expect(data.pending).toEqual([]);
+  });
+
+  it("poll_video 批量逐项汇总 ok / pending", async () => {
+    const media = makeMedia();
+    const client = await connect(media);
+    const result = await client.callTool({
+      name: "workshop_poll_video",
+      arguments: { sessionId: "sess_1", shotIds: ["s1", "s2"] },
+    });
+    expect(result.isError, textOf(result)).toBeFalsy();
+    const data = jsonOf(result);
+    expect(data.ok).toEqual([expect.objectContaining({ shotId: "s2" })]);
+    expect(data.pending).toEqual([expect.objectContaining({ shotId: "s1" })]);
+    expect(data.failed).toEqual([]);
+  });
+
+  it("run_to_next_stop 经应用执行器 startRun 并回传停点状态", async () => {
+    const media = makeMedia();
+    const client = await connect(media);
+    const result = await client.callTool({
+      name: "workshop_run_to_next_stop",
+      arguments: { sessionId: "sess_1", approvalMode: "auto", waitSeconds: 5 },
+    });
+    expect(result.isError, textOf(result)).toBeFalsy();
+    expect(media.startRun).toHaveBeenCalledWith(
+      expect.objectContaining({ approvalMode: "auto", sessionId: "sess_1" }),
+    );
+    expect(orchestrator.getRunStatus).toHaveBeenCalledWith("sess_1");
+    const data = jsonOf(result);
+    expect(data.outcome).toBe("awaiting_approval");
+    expect(data.pending).toBe(false);
+    expect(data.engineKick).toBe("kicked");
+  });
+
+  it("get_session 默认投影为镜头摘要并支持分页", async () => {
+    orchestrator.getSession.mockReturnValueOnce({
+      characters: [],
+      idea: "猫",
+      meta: { logline: "", scriptMarkdown: "# 长剧本", title: "片", tone: "", type: "short_video" },
+      projectId: "p1",
+      scenes: [],
+      shots: [
+        { id: "s1", imageUrl: "http://i/1.png", status: "done" },
+        { id: "s2", clipUrl: "http://v/2.mp4", status: "done" },
+      ],
+      stage: "storyboard",
+    });
+    const client = await connect();
+    const result = await client.callTool({
+      name: "workshop_get_session",
+      arguments: { sessionId: "sess_1", include: ["shots"], shotLimit: 1, shotOffset: 0 },
+    });
+    expect(result.isError, textOf(result)).toBeFalsy();
+    const data = jsonOf(result);
+    const shots = Array.isArray(data.shots) ? data.shots : [];
+    expect(shots).toHaveLength(1);
+    expect(shots[0]).toMatchObject({ hasImage: true, id: "s1" });
+    expect(data.hasMore).toBe(true);
+    expect(textOf(result)).not.toContain("# 长剧本");
+  });
+});

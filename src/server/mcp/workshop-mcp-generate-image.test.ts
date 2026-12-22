@@ -6,6 +6,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { asRecord } from "~/lib/is-record";
+import { normalizeProductionRun } from "~/lib/production/run-types";
 import type { WorkshopMediaExecutor } from "./media-executor";
 
 const orchestrator = vi.hoisted(() => ({
@@ -97,6 +98,14 @@ describe("workshop_generate_image 的 seed 边界", () => {
       getVideoStatus: () => Promise.resolve({ status: "failed", taskId: "task-0" }),
       renderShotImage: () => Promise.resolve({ status: "failed" }),
       renderShotVideo: () => Promise.resolve({ status: "failed" }),
+      startRun: () =>
+        Promise.resolve({
+          action: { kind: "idle" },
+          engineKick: "unavailable",
+          projectId: "proj_1",
+          run: normalizeProductionRun(null),
+          wrote: true,
+        }),
       submitCompose: () => Promise.resolve({ status: "submitted", taskId: "compose:1" }),
       submitShotImage,
     };

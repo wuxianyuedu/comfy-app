@@ -18,7 +18,7 @@ import {
   toRunView,
   type RunAction,
 } from "~/lib/production/run-types";
-import { preserveProgress, runControlDecision } from "~/lib/production/run-control";
+import { runControlDecision, runStartDecision } from "~/lib/production/run-control";
 import {
   applyHumanCharacterVerdict,
   applyHumanRating,
@@ -73,20 +73,9 @@ export const runRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const result = await applyControlMutation(ctx.user.id, input.projectId, (current) => ({
-        noop: false,
-        next: preserveProgress(current, {
-          status: "running",
-          approvalMode: input.approvalMode ?? current.approvalMode,
-          goal: input.goal ?? current.goal,
-          imageWorkflowId: input.imageWorkflowId ?? current.imageWorkflowId,
-          videoWorkflowId: input.videoWorkflowId ?? current.videoWorkflowId,
-          autoReview: input.autoReview ?? current.autoReview,
-          source: input.source ?? current.source ?? "ui",
-          awaitingStage: null,
-          error: null,
-        }),
-      }));
+      const result = await applyControlMutation(ctx.user.id, input.projectId, (current) =>
+        runStartDecision(current, input),
+      );
       if (result.wrote) {
         kickEngine(ctx.user.id, input.projectId);
       }

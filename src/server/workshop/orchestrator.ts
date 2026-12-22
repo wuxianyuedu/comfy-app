@@ -16,7 +16,12 @@ import {
   REVIEW_MAX_RETRY,
   toRunView,
 } from "~/lib/production/run-types";
-import { runControlDecision, type RunControlVerb } from "~/lib/production/run-control";
+import {
+  runControlDecision,
+  runStartDecision,
+  type RunControlVerb,
+  type RunStartInput,
+} from "~/lib/production/run-control";
 import { fireAndForget } from "~/lib/async-action";
 import { parseIdeaToScenes } from "~/lib/workshop/script-parser";
 import {
@@ -27,7 +32,12 @@ import {
   parseExtractedCharacters,
   parseExtractedShots,
 } from "~/lib/workshop/script-parse";
-import { readProductionRunRow, resolveOwnerUserId, writeProductionRun } from "./production-bridge";
+import {
+  mutateProductionRun,
+  readProductionRunRow,
+  resolveOwnerUserId,
+  writeProductionRun,
+} from "./production-bridge";
 import { completeWorkshopLLM, getWorkshopLLMConfig } from "./llm";
 import * as repo from "./repository";
 import {
@@ -151,6 +161,44 @@ async function kickEngineIfPossible(projectId: string): Promise<EngineKick> {
   } catch {
     return "unavailable";
   }
+}
+
+/** 启动 / 重启自主执行（MCP 复合工具薄封装 run.start）：与 tRPC run.start 共用
+ *  `runStartDecision` 裁决与同一份 `production.run` 列；应用内宿主会拉起推进引擎。 */
+export async function startRun(
+  id: string,
+  input: RunStartInput = {},
+): Promise<{
+  action: ReturnType<typeof planNextRunAction>;
+  engineKick: EngineKick;
+  projectId: string;
+  run: ReturnType<typeof normalizeProductionRun>;
+  wrote: boolean;
+}> {
+  const state = await repo.getSession(id);
+  if (!state) {
+    throw new Error(`工坊会话不存在：${id}`);
+  }
+  if (!state.projectId) {
+    throw new Error("会话未绑定项目，没有 run 可启动");
+  }
+  const outcome = await mutateProductionRun(state.projectId, (current) =>
+    runStartDecision(current, input, "mcp"),
+  );
+  if (!outcome) {
+    throw new Error("会话绑定的项目还没有生产数据（先在工坊产出内容再启动）");
+  }
+  const status = await getRunStatus(id);
+  const engineKick: EngineKick = outcome.wrote
+    ? await kickEngineIfPossible(state.projectId)
+    : "unavailable";
+  return {
+    action: status.action,
+    engineKick,
+    projectId: state.projectId,
+    run: outcome.next,
+    wrote: outcome.wrote,
+  };
 }
 
 /**

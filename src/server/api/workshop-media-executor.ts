@@ -26,6 +26,7 @@ import { isTerminalTaskStatus } from "~/lib/task-state";
 import { logger } from "~/lib/core/logger";
 import { errorText } from "~/lib/error-message";
 import { createFilmFromProject, startFilm } from "~/server/film/orchestrator";
+import { startRun as startWorkshopRun } from "~/server/workshop/orchestrator";
 import { withLiveActivity, publishLiveActivity } from "~/server/workshop/orchestrator-activity";
 import * as workshopRepo from "~/server/workshop/repository";
 
@@ -300,6 +301,9 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor {
       return { status: "submitted", taskId: created.id };
     },
 
+    async startRun({ sessionId, ...runInput }) {
+      return startWorkshopRun(sessionId, runInput);
+    },
     async submitShotImage(input: RenderShotImageInput): Promise<SubmitTaskResult> {
       try {
         const { projectId, userId } = await resolveOwner(input.sessionId);
@@ -417,8 +421,7 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor {
             : row.status === "RUNNING"
               ? "running"
               : "pending";
-      const images = isUnknownArray(row.resultImages) ? row.resultImages : [];
-      const first = asRecord(images[0]);
+      const first = asRecord(isUnknownArray(row.resultImages) ? row.resultImages[0] : undefined);
       const url = typeof first?.localPath === "string" ? first.localPath : undefined;
       /* progress 是执行侧在写的 0–100 读数；0 视作「还没报」，不造数字。 */
       return {
