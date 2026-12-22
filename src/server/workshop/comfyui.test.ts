@@ -341,8 +341,9 @@ describe("尺寸换算按生效表（ISSUE #3972）", () => {
     expect(pinnedB.seed).toBe(4242);
     expect(postedSeeds.slice(2)).toEqual([4242, 4242]);
 
-    for (const u of [first.url, second.url, pinnedA.url, pinnedB.url])
+    for (const u of [first.url, second.url, pinnedA.url, pinnedB.url]) {
       rmSync(artifactDiskPath(u)!, { force: true });
+    }
   });
 
   it("默认图缺失 checkpoint：报可行动指引（模型库 / search_models / workshop_set_comfy_workflow）", async () => {
