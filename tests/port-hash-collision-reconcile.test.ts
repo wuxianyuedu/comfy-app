@@ -96,10 +96,13 @@ function expectReconcileResult(value: unknown): ReconcileResult {
   if (value.blocked === null) {
     return { summary: value.summary, blocked: null };
   }
-  if (!isRecord(value.blocked) || typeof value.blocked.kind !== "string") {
+  if (!isRecord(value.blocked)) {
     throw new Error(`blocked 形状不对：${JSON.stringify(value.blocked)}`);
   }
   const blocked = value.blocked;
+  if (typeof blocked.kind !== "string") {
+    throw new Error(`blocked 形状不对：${JSON.stringify(value.blocked)}`);
+  }
   return {
     summary: value.summary,
     blocked: {

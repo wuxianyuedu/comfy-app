@@ -257,7 +257,12 @@ describe("portCollisionNotice —— 直连入口（pnpm dev / pnpm start）起 
 describe("reportPortCollision —— 编排器出口（log + error 状态 + staleShell）", () => {
   it("把撞槽说明记 ERROR、把候选端口文案经 staleShell 写进 error 状态，并退 1", async () => {
     const logs: Array<string> = [];
-    const statuses: Array<{ extra: unknown; message: string; progress: number }> = [];
+    const statuses: Array<{
+      extra: unknown;
+      message: string;
+      phase: string;
+      progress: number;
+    }> = [];
     let timelineReports = 0;
     const code = await reportPortCollision(
       {
