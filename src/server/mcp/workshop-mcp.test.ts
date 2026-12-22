@@ -469,7 +469,6 @@ describe("工坊 MCP 工具面", () => {
     const listed = await client.listTools();
     const loose = listed.tools
       .filter((tool) => {
-        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
         const shape = JSON.stringify(tool.inputSchema ?? {});
         /* JSON Schema 里 `z.any()` 落成真空 schema（`{}`）或 `additionalProperties`
          * 全放的数组；这两形态都意味着「什么都收」。 */

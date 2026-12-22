@@ -26,7 +26,7 @@ export function reviewActionOf(opts) {
     given.push(["regenerate-shot", opts.regenerateShot]);
   }
   const first = given[0];
-  if (given.length === 1 && first) {
+  if (given.length === 1 && first !== undefined) {
     return first[0];
   }
   return given.length === 0 ? null : "__many__";
@@ -36,53 +36,54 @@ export function reviewActionOf(opts) {
 export function buildReviewCall(opts) {
   const base = opts.url.replace(/\/$/, "");
   const action = reviewActionOf(opts);
-  /** @type {Record<string, unknown>} */
-  let json;
-  let proc = "";
-  switch (action) {
-    case "review-script": {
-      proc = "workshop.reviewScript";
-      json = { sessionId: opts.sessionId };
-      break;
+  /** @type {{proc: string, json: Record<string, unknown>}} */
+  const call = (() => {
+    switch (action) {
+      case "review-script": {
+        return { proc: "workshop.reviewScript", json: { sessionId: opts.sessionId } };
+      }
+      case "revise-script": {
+        return { proc: "workshop.reviseScript", json: { sessionId: opts.sessionId } };
+      }
+      case "review-shot": {
+        return {
+          proc: "workshop.reviewShot",
+          json: { sessionId: opts.sessionId, shotId: opts.reviewShot },
+        };
+      }
+      case "review-shot-image": {
+        return {
+          proc: "workshop.reviewShotImage",
+          json: { sessionId: opts.sessionId, shotId: opts.reviewShotImage },
+        };
+      }
+      case "review-character": {
+        return {
+          proc: "workshop.reviewCharacter",
+          json: { sessionId: opts.sessionId, characterId: opts.reviewCharacter },
+        };
+      }
+      case "autoselect-shot": {
+        return {
+          proc: "workshop.autoselectShot",
+          json: { sessionId: opts.sessionId, shotId: opts.autoselectShot, taskIds: opts.taskIds },
+        };
+      }
+      case "regenerate-shot": {
+        return {
+          proc: "workshop.regenerateShot",
+          json: {
+            sessionId: opts.sessionId,
+            shotId: opts.regenerateShot,
+            mode: opts.regenMode,
+            ...(opts.newPrompt ? { newPrompt: opts.newPrompt } : {}),
+          },
+        };
+      }
+      default: {
+        throw new Error(`未知评审动作：${String(action)}`);
+      }
     }
-    case "revise-script": {
-      proc = "workshop.reviseScript";
-      json = { sessionId: opts.sessionId };
-      break;
-    }
-    case "review-shot": {
-      proc = "workshop.reviewShot";
-      json = { sessionId: opts.sessionId, shotId: opts.reviewShot };
-      break;
-    }
-    case "review-shot-image": {
-      proc = "workshop.reviewShotImage";
-      json = { sessionId: opts.sessionId, shotId: opts.reviewShotImage };
-      break;
-    }
-    case "review-character": {
-      proc = "workshop.reviewCharacter";
-      json = { sessionId: opts.sessionId, characterId: opts.reviewCharacter };
-      break;
-    }
-    case "autoselect-shot": {
-      proc = "workshop.autoselectShot";
-      json = { sessionId: opts.sessionId, shotId: opts.autoselectShot, taskIds: opts.taskIds };
-      break;
-    }
-    case "regenerate-shot": {
-      proc = "workshop.regenerateShot";
-      json = {
-        sessionId: opts.sessionId,
-        shotId: opts.regenerateShot,
-        mode: opts.regenMode,
-        ...(opts.newPrompt ? { newPrompt: opts.newPrompt } : {}),
-      };
-      break;
-    }
-    default: {
-      throw new Error(`未知评审动作：${String(action)}`);
-    }
-  }
-  return { method: "POST", url: `${base}/api/trpc/${proc}`, body: { json } };
+  })();
+  return { method: "POST", url: `${base}/api/trpc/${call.proc}`, body: { json: call.json } };
 }
