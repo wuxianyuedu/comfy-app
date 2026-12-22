@@ -98,7 +98,7 @@ export function classifyForeignPortOccupant(cmdline, root = "") {
   const base = normPathText(String(root)).replace(/\/+$/, "");
   const scriptMatch = text.match(CHECKOUT_APP_WIN_RE) ?? text.match(CHECKOUT_APP_POSIX_RE);
   if (scriptMatch) {
-    const scriptRoot = scriptMatch[1].replace(/\/+$/, "");
+    const scriptRoot = (scriptMatch[1] ?? "").replace(/\/+$/, "");
     if (scriptRoot) {
       if (scriptRoot === base) {
         return { kind: PORT_OCCUPANT_KIND.ownApp, otherRoot: null };
@@ -108,7 +108,7 @@ export function classifyForeignPortOccupant(cmdline, root = "") {
   }
   if (NEXT_DEV_START_RE.test(text) || text.includes("next-server")) {
     const binMatch = text.match(NEXT_BIN_WIN_RE) ?? text.match(NEXT_BIN_POSIX_RE);
-    const otherRoot = binMatch ? binMatch[1].replace(/\/+$/, "") : "";
+    const otherRoot = binMatch ? (binMatch[1] ?? "").replace(/\/+$/, "") : "";
     if (otherRoot && base && otherRoot === base) {
       return { kind: PORT_OCCUPANT_KIND.ownApp, otherRoot: null };
     }
@@ -120,7 +120,8 @@ export function classifyForeignPortOccupant(cmdline, root = "") {
   return { kind: PORT_OCCUPANT_KIND.otherProgram, otherRoot: null };
 }
 
-/** 拿命令行做预览（超长截断，免得把一整行日志糊到错误面板上）。 */
+/** 拿命令行做预览（超长截断，免得把一整行日志糊到错误面板上）。
+ * @param {unknown} cmdline */
 function previewCmdline(cmdline) {
   const text = String(cmdline ?? "")
     .replaceAll(/\s+/g, " ")

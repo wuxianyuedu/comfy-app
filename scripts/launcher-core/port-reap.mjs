@@ -348,7 +348,8 @@ export async function reconcilePort(ctx, port, root = process.cwd(), { explicit 
       continue;
     }
     summary.push(`${p} 被其它进程占用（PID ${decision.foreignPids.join(", ")}）`);
-    const cmdline = commandLines.get(decision.foreignPids[0]) ?? "";
+    const firstForeignPid = decision.foreignPids[0] ?? -1;
+    const cmdline = commandLines.get(firstForeignPid) ?? "";
     const classification = classifyForeignPortOccupant(cmdline, root);
     ctx.log(
       `端口 ${p} 被非本检出的进程占用（PID ${decision.foreignPids.join(", ")}）——多检出并行保护，不清理。` +
