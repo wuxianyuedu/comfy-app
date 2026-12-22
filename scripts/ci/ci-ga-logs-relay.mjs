@@ -327,7 +327,7 @@ export async function collectFailedJobLogs(io) {
  * 这一对，不会碰到评论那种单行 marker），再把新块补到末尾。同一 PR 永远只留最新一块。
  *
  * @param {{ctx:{endpoint:string,repo:string,prToken:string,pr:string}, fetchImpl:typeof fetch, log:(l:string)=>void}} io
- * @param {{pr:string, runId:string, sha:string, headSha?:string, fileName:string, assetPath:string, jobs:number, bytes:number}} c 与评论同源的身份读数
+ * @param {{pr:string, runId:string, sha:string, headSha?:string, fileName:string, assetPath:string, jobs:number, bytes:number, logText?:string}} c 与评论同源的身份读数
  * @returns {Promise<void>} 永远不抛；失败也只记一行读数
  */
 export async function mirrorRelayDescription(io, c) {
@@ -428,7 +428,7 @@ export async function relayLogs(io, collected) {
     sha: ctx.sha,
   };
   const posted = await cnbRequest({ ctx, fetchImpl }, "POST", `${api}/-/pulls/${ctx.pr}/comments`, {
-    json: { body: relayCommentBody({ ...meta, verdictReadout: ctx.verdictReadout }) },
+    json: { body: relayCommentBody({ ...meta, logText: collected.text }) },
   });
   if (!posted.ok) {
     log(
@@ -447,7 +447,7 @@ export async function relayLogs(io, collected) {
       fetchImpl,
       log,
     },
-    meta,
+    { ...meta, logText: collected.text },
   );
   return CODE.OK;
 }
