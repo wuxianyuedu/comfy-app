@@ -43,7 +43,8 @@ import type { WorkshopSessionState } from "./types";
 
 /** 会话创建的去重窗口与指纹账（ISSUE #3852，见 createSession 内注释）。 */
 const CREATE_DEDUP_TTL_MS = 5 * 60_000;
-type CreateFingerprintEntry = { at: number; session: Promise<string> };
+type CreatedSession = { projectId: string; sessionId: string };
+type CreateFingerprintEntry = { at: number; session: Promise<CreatedSession> };
 
 function createFingerprintStore(): Map<string, CreateFingerprintEntry> {
   /* 进程级的那一格用不带下划线的键名（#6444 清账）：它只是 globalThis 上的一个私有槽，
@@ -55,7 +56,7 @@ function createFingerprintStore(): Map<string, CreateFingerprintEntry> {
   return g.workshopCreateDedupV1;
 }
 
-export async function createSession(input: repo.CreateSessionInput = {}): Promise<string> {
+export async function createSession(input: repo.CreateSessionInput = {}): Promise<CreatedSession> {
   /* 重试去重（ISSUE #3852）：MCP 工具超时重试 / 模型对同一指令二次调用时，
    * 参数逐字相同——按参数指纹在短窗口内返回既有会话，不再重复建
    * 「会话 + 项目 + production」三件套。显式绑 projectId 的调用同样参与：
@@ -83,10 +84,10 @@ export async function createSession(input: repo.CreateSessionInput = {}): Promis
   if (hit !== undefined && now - hit.at < CREATE_DEDUP_TTL_MS) {
     /* 命中还要复核会话仍在：测试夹具会整库重置，生产侧也可能删会话；
      * 已消失的命中按未命中处理（重新创建）—— 去重不跨「会话已消失」。 */
-    const id = await hit.session;
-    const existing = await repo.getSession(id);
+    const created = await hit.session;
+    const existing = await repo.getSession(created.sessionId);
     if (existing) {
-      return id;
+      return created;
     }
     store.delete(dedupKey);
   }

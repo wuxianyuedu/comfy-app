@@ -3,15 +3,17 @@
 /**
  * `FaceLibrary` — 角色脸库页（ISSUE #5087）。
  *
- * 取数 / 复制 / 生成 / 取消仍在 `hooks/use-face-library`，视图布局与服饰库 / 装饰库
- * 共用 `research/ResearchLibraryView`（不再写第二套逐行重合的页面），本文件只给
- * 脸库自己的文案、分类和 controller 适配（规范 17 §17.2 第④层）。
+ * 取数 / 复制 / 生成 / 取消 / 入库与服饰库 / 装饰库 / 特效库共用一份引擎
+ * （`research/hooks/use-research-library` + `research/ResearchLibraryView`），
+ * 本文件只给脸库自己的文案、分类与提示词拼法（规范 17 §17.2 第④层）。
+ * 此前这里另有一份 `hooks/use-face-library`，与共用引擎逐行重合 58% —— 同一套
+ * 批量生成 / 取消 / 入库被写了两份，改一处漏一处；已按规范 §12.12 收口。
  */
 import {
   ResearchLibraryView,
   type ResearchLibraryViewConfig,
 } from "~/components/studio/research/ResearchLibraryView";
-import type { ResearchLibraryController } from "~/components/studio/research/hooks/use-research-library";
+import { useResearchLibrary } from "~/components/studio/research/hooks/use-research-library";
 
 import {
   buildFaceNegative,
@@ -21,7 +23,6 @@ import {
   faceGroupOf,
 } from "./face-presets";
 import type { FacePreset } from "./face-presets";
-import { useFaceLibrary } from "./hooks/use-face-library";
 
 const config: ResearchLibraryViewConfig<FacePreset> = {
   buildPrompt: buildFacePrompt,
@@ -43,29 +44,6 @@ const config: ResearchLibraryViewConfig<FacePreset> = {
 };
 
 export const FaceLibrary = () => {
-  const c = useFaceLibrary();
-  const controller: ResearchLibraryController<FacePreset> = {
-    batchError: "",
-    cancelOne: c.cancelOne,
-    clearAll: c.clearAll,
-    copy: c.copy,
-    filtered: c.filtered,
-    generate: c.generate,
-    generating: c.generating,
-    generationParams: c.generationParams,
-    modelSelection: c.modelSelection,
-    notice: c.notice,
-    prompt: c.prompt,
-    query: c.query,
-    results: c.results,
-    selectAll: c.selectAll,
-    selectVisible: c.selectVisible,
-    selectedIds: c.selectedIds,
-    selectedPresets: c.selectedPresets,
-    setGenerationParam: c.setGenerationParam,
-    setModelSelection: c.setModelSelection,
-    setQuery: c.setQuery,
-    togglePreset: c.toggleFace,
-  };
-  return <ResearchLibraryView config={config} controller={controller} />;
+  const controller = useResearchLibrary<FacePreset>(config);
+  return <ResearchLibraryView<FacePreset> config={config} controller={controller} />;
 };

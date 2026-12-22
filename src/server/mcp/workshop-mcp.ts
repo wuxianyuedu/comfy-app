@@ -26,6 +26,11 @@ export type WorkshopMcpServerOptions = {
   media?: WorkshopMediaExecutor;
 };
 
+/** create_session 工具说明（放在函数外：buildWorkshopMcpServer 受函数增长棘轮约束）。 */
+const CREATE_SESSION_DESCRIPTION =
+  "创建工坊会话，返回 sessionId 与真实 projectId（proj_*，可直接喂给 agent:film --project）。" +
+  "未传 projectId 时新建一对 project + production；同参重试 5 分钟内幂等，开新会话请换参数。";
+
 /** 构造并注册全部工坊工具的 MCP server。 */
 export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): McpServer {
   const media = opts.media;
@@ -40,9 +45,7 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
     "workshop_create_session",
     {
       title: "创建工坊会话",
-      description:
-        "创建一个新的工坊创作会话，返回 sessionId。可附带标题、类型、基调、梗概与灵感。" +
-        "幂等边界：同参数重试在 5 分钟窗口内返回同一会话、不重复建（#3852）；要开新会话请换参数。",
+      description: CREATE_SESSION_DESCRIPTION,
       inputSchema: {
         title: z.string().optional().describe("项目标题"),
         type: z
@@ -68,16 +71,17 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
       },
     },
     async (args) => {
-      const id = await orchestrator.createSession({
-        title: args.title,
-        type: args.type,
-        tone: args.tone,
-        logline: args.logline,
-        idea: args.idea,
-        userId: args.userId,
-        projectId: args.projectId,
-      });
-      return json({ sessionId: id, projectId: args.projectId ?? null });
+      return json(
+        await orchestrator.createSession({
+          title: args.title,
+          type: args.type,
+          tone: args.tone,
+          logline: args.logline,
+          idea: args.idea,
+          userId: args.userId,
+          projectId: args.projectId,
+        }),
+      );
     },
   );
 

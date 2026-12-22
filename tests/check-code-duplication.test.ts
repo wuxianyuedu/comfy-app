@@ -193,3 +193,88 @@ export default function TaskB({ taskId }) {
     expect(existsSync(join(repo.dir, "scripts", ".code-duplication-baseline.json"))).toBe(false);
   });
 });
+
+/* ── 候选面的第二条排除：shadcn 原件之间的天然相似 ────────────────────────
+ *
+ * base-ui 版的 `dropdown-menu` / `context-menu` / `menubar` 本就是同一套 menu
+ * 原语的三份官方封装、`hover-card` / `popover` / `tooltip` 同源 —— 它们互相像到
+ * 45%~70% 是上游形态，不是「同一件事被写了两遍」。登记在
+ * `scripts/gates/.ui-primitive-registry.json`（`ui/` 基元登记）的 `shadcn` 列里，
+ * 候选清单按它排除这一族，好让真正的「两份协议实现」显眼。
+ * 排除**只在候选面**、只在两边都是原件时生效：硬闸一字不动。 */
+describe("check-code-duplication.cjs —— 候选面按基元登记排除 shadcn 原件对", () => {
+  /** 造一件「shadcn 原件形状」的文件：共用骨架 + 各自那几行差异（落在候选带里）。 */
+  function writePrimitive(repo: GateRepo, name: string, mark: string): void {
+    const shared = [
+      'import * as React from "react";',
+      'import { cn } from "~/lib/utils";',
+      'import { Menu as MenuPrimitive } from "@base-ui/react/menu";',
+      "type MenuProps = React.ComponentProps<typeof MenuPrimitive.Item>;",
+      "const MenuItem = (props: MenuProps) => {",
+      '  return <MenuPrimitive.Item data-slot="menu-item" {...props} />;',
+      "};",
+      "const MenuGroup = (props: MenuProps) => {",
+      '  return <MenuPrimitive.Group data-slot="menu-group" {...props} />;',
+      "};",
+      "const MenuSeparator = (props: MenuProps) => {",
+      '  return <MenuPrimitive.Separator data-slot="menu-separator" {...props} />;',
+      "};",
+      "export const Menu = MenuItem;",
+      "export const Group = MenuGroup;",
+      "export const Separator = MenuSeparator;",
+    ];
+    /* 各自独有的那几行（10 行）—— 拉开到「像但不一样」的候选带（~60% 逐行可对应）。 */
+    const own = Array.from(
+      { length: 10 },
+      (_, i) => `const ${name.replaceAll("-", "")}_${mark}_${String(i)} = ${String(i)};`,
+    );
+    repo.write(`src/components/ui/${name}.tsx`, `${[...shared, ...own].join("\n")}\n`);
+  }
+
+  function writeRegistry(repo: GateRepo, shadcn: Array<string>): void {
+    repo.write(
+      "scripts/gates/.ui-primitive-registry.json",
+      JSON.stringify({ local: [], shadcn }, null, 2),
+    );
+  }
+
+  test("两件都在 shadcn 登记里 ⇒ 不进候选清单（原件之间的相似不是重复债）", ({ repo }) => {
+    writePrimitive(repo, "dropdown-menu", "A");
+    writePrimitive(repo, "menubar", "B");
+    writeRegistry(repo, ["dropdown-menu", "menubar"]);
+    const { code, output } = repo.run(["--candidates"]);
+    expect(code).toBe(0);
+    expect(output).toContain("（无）");
+  });
+
+  test("只有一件在登记里（或都不在）⇒ 照旧报出来（业务件与原件长得像仍值得看一眼）", ({ repo }) => {
+    writePrimitive(repo, "dropdown-menu", "A");
+    writePrimitive(repo, "biz-picker", "B");
+    writeRegistry(repo, ["dropdown-menu"]);
+    const { code, output } = repo.run(["--candidates"]);
+    expect(code).toBe(0);
+    expect(output).toContain("src/components/ui/biz-picker.tsx");
+    expect(output).toContain("src/components/ui/dropdown-menu.tsx");
+  });
+
+  test("登记文件读不到 ⇒ 不排除（退化回旧读数，不让 --candidates 崩）", ({ repo }) => {
+    writePrimitive(repo, "dropdown-menu", "A");
+    writePrimitive(repo, "menubar", "B");
+    const { code, output } = repo.run(["--candidates"]);
+    expect(code).toBe(0);
+    expect(output).toContain("src/components/ui/menubar.tsx");
+  });
+
+  test("排除只在候选面生效：原件之间真成孪生（≥75%）照旧被硬闸拦下", ({ repo }) => {
+    /* 两份逐行相同、各 70 行的原件（够硬闸的行数下限）—— 登记在册也照拦。 */
+    const body = Array.from({ length: 70 }, (_, i) => `const m${String(i)} = ${String(i)};`).join(
+      "\n",
+    );
+    repo.write("src/components/ui/dropdown-menu.tsx", `${body}\n`);
+    repo.write("src/components/ui/menubar.tsx", `${body}\n`);
+    writeRegistry(repo, ["dropdown-menu", "menubar"]);
+    const { code, output } = repo.run([]);
+    expect(code).toBe(1);
+    expect(output).toContain("跨文件孪生");
+  });
+});
