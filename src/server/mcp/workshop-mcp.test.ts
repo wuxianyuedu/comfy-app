@@ -20,7 +20,7 @@ const seen = vi.hoisted(() => ({
 }));
 
 const orchestrator = vi.hoisted(() => ({
-  createSession: vi.fn(() => "sess_1"),
+  createSession: vi.fn(() => ({ sessionId: "sess_1", projectId: "proj_1" })),
   listSessions: vi.fn(() => [{ id: "sess_1" }]),
   // getSession 的缺席形态（null）也是被测路径，返回类型显式含 null。
   getSession: vi.fn(
@@ -277,6 +277,39 @@ describe("工坊 MCP 工具面", () => {
       PURE_TOOLS.has(tool) ? 0 : 1,
     );
     expect(textOf(result).length > 0).toBe(true);
+  });
+
+  /* 交接判据：未传 projectId 建会话，回包必须带真实 projectId，且与 get_session
+   * 读到的同一份 —— 此前只回显入参（null），AI 只能再调 list/get 反查才能喂给 CLI。 */
+  it("create_session 不传 projectId：回包 projectId 非空，且等于 get_session 读到的值", async () => {
+    resetCalls();
+    orchestrator.createSession.mockResolvedValueOnce({
+      sessionId: "sess_new",
+      projectId: "proj_new",
+    });
+    const created = await client.callTool({
+      name: "workshop_create_session",
+      arguments: { idea: "一只猫" },
+    });
+    expect(created.isError).toBeFalsy();
+    const payload = asRecord(JSON.parse(textOf(created)));
+    expect(payload?.sessionId).toBe("sess_new");
+    expect(payload?.projectId).toBe("proj_new");
+    const projectId = payload?.projectId;
+
+    const state = {
+      characters: [],
+      id: "sess_new",
+      projectId,
+      shots: [],
+    };
+    orchestrator.getSession.mockResolvedValueOnce(state);
+    const got = await client.callTool({
+      name: "workshop_get_session",
+      arguments: { sessionId: "sess_new" },
+    });
+    expect(got.isError).toBeFalsy();
+    expect(asRecord(JSON.parse(textOf(got)))?.projectId).toBe(projectId);
   });
 
   it("set_characters 在边界上归一并补齐字段：单字符串标签收成数组、提示词由服务端重算", async () => {
