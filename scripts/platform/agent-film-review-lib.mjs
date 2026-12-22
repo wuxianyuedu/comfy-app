@@ -26,7 +26,7 @@ export function reviewActionOf(opts) {
     given.push(["regenerate-shot", opts.regenerateShot]);
   }
   const first = given[0];
-  if (given.length === 1 && first !== undefined) {
+  if (given.length === 1 && first) {
     return first[0];
   }
   return given.length === 0 ? null : "__many__";
@@ -86,4 +86,60 @@ export function buildReviewCall(opts) {
     }
   })();
   return { method: "POST", url: `${base}/api/trpc/${call.proc}`, body: { json: call.json } };
+}
+
+/** 解析 review 相关参数，命中返回 true。 @param {{sessionId:string;reviewScript:boolean;reviseScript:boolean;reviewShot:string;reviewShotImage:string;reviewCharacter:string;autoselectShot:string;taskIds:string[];regenerateShot:string;regenMode:"gacha"|"reprompt";newPrompt:string}} opts @param {string} a @param {() => string} next */
+export function parseReviewArg(opts, a, next) {
+  switch (a) {
+    case "--session": {
+      opts.sessionId = next();
+      return true;
+    }
+    case "--review-script": {
+      opts.reviewScript = true;
+      return true;
+    }
+    case "--revise-script": {
+      opts.reviseScript = true;
+      return true;
+    }
+    case "--review-shot": {
+      opts.reviewShot = next();
+      return true;
+    }
+    case "--review-shot-image": {
+      opts.reviewShotImage = next();
+      return true;
+    }
+    case "--review-character": {
+      opts.reviewCharacter = next();
+      return true;
+    }
+    case "--autoselect-shot": {
+      opts.autoselectShot = next();
+      return true;
+    }
+    case "--task-ids": {
+      opts.taskIds = next()
+        .split(",")
+        .map((/** @type {string} */ x) => x.trim())
+        .filter(Boolean);
+      return true;
+    }
+    case "--regenerate-shot": {
+      opts.regenerateShot = next();
+      return true;
+    }
+    case "--mode": {
+      opts.regenMode = next() === "reprompt" ? "reprompt" : "gacha";
+      return true;
+    }
+    case "--new-prompt": {
+      opts.newPrompt = next();
+      return true;
+    }
+    default: {
+      return false;
+    }
+  }
 }

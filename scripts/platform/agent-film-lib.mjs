@@ -5,7 +5,7 @@
 // @ts-nocheck -- 对外 CLI 逻辑层：读 tRPC 回包（形状由服务端路由决定）
 
 import { resolveAppPort, resolveRepoRoot } from "../app-port.mjs";
-import { reviewActionOf } from "./agent-film-review-lib.mjs";
+import { parseReviewArg, reviewActionOf } from "./agent-film-review-lib.mjs";
 /**
  * 默认目标地址：走与应用同一个端口解析器（scripts/app-port.mjs 是唯一事实源），
  * CLI 不再自带一个会跟解析链脱钩的常量。`root` 可由用例注入一个临时检出（`.env` 里
@@ -158,61 +158,17 @@ export function parseArgs(argv) {
         opts.newProject = next();
         break;
       }
-      case "--session": {
-        opts.sessionId = next();
-        break;
-      }
-      case "--review-script": {
-        opts.reviewScript = true;
-        break;
-      }
-      case "--revise-script": {
-        opts.reviseScript = true;
-        break;
-      }
-      case "--review-shot": {
-        opts.reviewShot = next();
-        break;
-      }
-      case "--review-shot-image": {
-        opts.reviewShotImage = next();
-        break;
-      }
-      case "--review-character": {
-        opts.reviewCharacter = next();
-        break;
-      }
-      case "--autoselect-shot": {
-        opts.autoselectShot = next();
-        break;
-      }
-      case "--task-ids": {
-        opts.taskIds = next()
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean);
-        break;
-      }
-      case "--regenerate-shot": {
-        opts.regenerateShot = next();
-        break;
-      }
-      case "--mode": {
-        const v = next();
-        opts.regenMode = v === "reprompt" ? "reprompt" : "gacha";
-        break;
-      }
-      case "--new-prompt": {
-        opts.newPrompt = next();
-        break;
-      }
       case "--help":
       case "-h": {
         opts.help = true;
         break;
       }
       default: {
-        opts.unknown = [...(opts.unknown ?? []), a];
+        if (parseReviewArg(opts, a, next)) {
+          break;
+        }
+        opts.unknown = opts.unknown ?? [];
+        opts.unknown.push(a);
       }
     }
   }

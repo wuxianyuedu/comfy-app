@@ -469,7 +469,7 @@ describe("工坊 MCP 工具面", () => {
     const listed = await client.listTools();
     const loose = listed.tools
       .filter((tool) => {
-        const shape = JSON.stringify(tool.inputSchema ?? {});
+        const shape = JSON.stringify(tool.inputSchema);
         /* JSON Schema 里 `z.any()` 落成真空 schema（`{}`）或 `additionalProperties`
          * 全放的数组；这两形态都意味着「什么都收」。 */
         return /"items":\s*\{\s*\}/.test(shape);

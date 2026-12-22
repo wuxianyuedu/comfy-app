@@ -8,6 +8,8 @@ import {
   reviewShotImage,
   reviseScript,
 } from "~/server/agent/review";
+import * as workshopRepo from "~/server/workshop/repository";
+
 import type {
   AutoselectShotInput,
   RegenerateShotInput,
@@ -67,4 +69,31 @@ export function reviewMethods(
       return { markdown };
     },
   };
+}
+
+/** 会话态回写：生图成功后把产物落回镜头/角色（与执行器共享）。 */
+export async function writeBackImageToSession(
+  sessionId: string,
+  shotId: string | undefined,
+  characterId: string | undefined,
+  imageUrl: string,
+  prompt: string,
+): Promise<void> {
+  const fresh = await workshopRepo.getSession(sessionId);
+  if (!fresh) {
+    return;
+  }
+  if (shotId) {
+    const target = fresh.shots.find((s) => s.id === shotId);
+    if (target) {
+      target.imageUrl = imageUrl;
+      target.status = "done";
+    }
+  } else if (characterId) {
+    const target = fresh.characters.find((c) => c.id === characterId);
+    if (target) {
+      target.positivePrompt = prompt;
+    }
+  }
+  await workshopRepo.updateState(sessionId, fresh);
 }
