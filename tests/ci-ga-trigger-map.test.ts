@@ -206,6 +206,45 @@ describe("GA workflow 结构真解析（接住退役的 actionlint 位，#3504�
     }
   });
 
+  /* 按需档（`workflow_dispatch`）没有 client_payload ⇒ `CNB_COMMIT` 此前恒空串 ⇒
+   * `syntheticMergeRange()` 命中「没有 CNB_COMMIT ⇒ 没有可用的判决面」⇒ 这一条记「没判」⇒
+   * `ci-heavy-gates` 按「没判 1 条」退 1 ⇒ 整格 failure（搬日志那一跑恒红，评论把
+   * 「按需跑的形态缺口」念成「GA 判红」）。
+   * 取值形状与顶层 `CNB_PULL_REQUEST_TARGET_SHA` **逐字同形**（`payload || inputs`）：自动档
+   * 读 payload 那一侧、按需档读 `github.event.inputs` 那一侧 —— 顶层那枚一直在这么写、
+   * 自动档也一直在这么跑，所以这里不另造第二种形态（`inputs` 上下文只在
+   * `workflow_dispatch` 上存在，`github.event.inputs` 才是两种事件都求值得出的键）。 */
+  it("pr-gate.yml：重档那一格的 CNB_COMMIT 按需档也有取值（与 CNB_PULL_REQUEST_TARGET_SHA 同形），不再恒空", () => {
+    const text = read(".github/workflows/pr-gate.yml");
+    const lines = text
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l.startsWith("CNB_COMMIT:"));
+    expect(lines.length, "CNB_COMMIT 赋值行不在场").toBe(1);
+    const line = lines[0] ?? "";
+    expect(line, "CNB_COMMIT 没有读 payload 的 cnb_commit（自动档的来源）").toContain(
+      "client_payload.cnb_commit",
+    );
+    expect(
+      line,
+      "CNB_COMMIT 没有按需档的取值（github.event.inputs.head_sha）⇒ 按需跑这一条判据恒记「没判」⇒ 整格红",
+    ).toContain("github.event.inputs.head_sha");
+    /* 基线（目标分支 sha）那一枚同一形态：按需档要 `inputs.base_sha`。 */
+    expect(text, "顶层 CNB_PULL_REQUEST_TARGET_SHA 没有按需档的取值").toContain(
+      "CNB_PULL_REQUEST_TARGET_SHA: ${{ github.event.client_payload.base_sha || github.event.inputs.base_sha",
+    );
+    /* 两枚的形态必须一致：只改一枚（按需档能取值、另一枚不能）就是只修一半。 */
+    const targetLines = text
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l.startsWith("CNB_PULL_REQUEST_TARGET_SHA:"));
+    expect(targetLines.length, "顶层 CNB_PULL_REQUEST_TARGET_SHA 不在场").toBe(1);
+    for (const l of [line, targetLines[0] ?? ""]) {
+      expect(l, "没有 `client_payload` 那一侧").toContain("github.event.client_payload.");
+      expect(l, "没有 `github.event.inputs` 那一侧（按需档）").toContain("github.event.inputs.");
+    }
+  });
+
   /* 自动档 relay 的第二个身份（marker 的 `head_sha=`）必须取 `client_payload.cnb_commit`
    * —— 那是源分支头（与 CNB `pull_request` build 那一行的 `sha` 逐字同一枚，也就是本地
    * 认领口径）。payload 的 `head_sha` 是平台合成的 merge 提交（镜像工作区 HEAD），本地

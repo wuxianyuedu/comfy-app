@@ -18,6 +18,7 @@ import {
   ON_DEMAND_SCOPE,
   ON_DEMAND_WORKFLOW,
   onDemandInputs,
+  readPullBaseSha,
   resolveOnDemandContext,
 } from "../scripts/ci/ci-ga-logs-on-demand.mjs";
 
@@ -176,6 +177,100 @@ describe("② 请求体：只带非空 inputs，复用 dispatchRequest", () => {
     });
     expect(c).toMatchObject({ headSha: "b".repeat(40), mergeSha: "a".repeat(40), ok: true });
     expect(resolveOnDemandContext(BASE_ENV)).toMatchObject({ mergeSha: "", ok: true });
+  });
+
+  /* 判决面基线从平台 PR 详情读（`data.base.sha`）：按需档没有 payload ⇒ 过去这一格
+   * 恒空 ⇒ 判据记「没判」⇒ 整格红。读不到 ⇒ 空串（判据照旧退「没判」，不编基线）。 */
+  it("readPullBaseSha：读 data.base.sha，形状不对/读不到回空串，slug 缺席不起子进程", () => {
+    const base = "b".repeat(40);
+    const withBase = (data: unknown) => (_cmd: string, _args: Array<string>) => ({
+      error: null,
+      stderr: "",
+      status: 0,
+      stdout: `status: 200\n${JSON.stringify({ status: 200, data })}`,
+    });
+    let calls = 0;
+    const count = (data: unknown) => {
+      const inner = withBase(data);
+      return (cmd: string, args: Array<string>) => {
+        calls += 1;
+        return inner(cmd, args);
+      };
+    };
+    expect(readPullBaseSha({ pr: "3667", run: count({ base: { sha: base } }), slug: "o/r" })).toBe(
+      base,
+    );
+    expect(calls, "get-pull 至少打一次").toBeGreaterThan(0);
+    /* 大写归一成小写；`base` / `sha` 缺键或形状不对 ⇒ 空串。 */
+    expect(
+      readPullBaseSha({
+        pr: "9",
+        run: withBase({ base: { sha: base.toUpperCase() } }),
+        slug: "o/r",
+      }),
+    ).toBe(base);
+    expect(readPullBaseSha({ pr: "9", run: withBase({ base: {} }), slug: "o/r" })).toBe("");
+    expect(readPullBaseSha({ pr: "9", run: withBase({}), slug: "o/r" })).toBe("");
+    expect(readPullBaseSha({ pr: "9", run: withBase({ base: { sha: "zzz" } }), slug: "o/r" })).toBe(
+      "",
+    );
+    /* 读不到（非 JSON / 子进程起不来）⇒ 空串，不猜。 */
+    const broken = (_c: string, _a: Array<string>) => ({
+      error: "ENOENT",
+      stderr: "",
+      status: 127,
+      stdout: "",
+    });
+    expect(readPullBaseSha({ pr: "9", run: broken, slug: "o/r" })).toBe("");
+    /* slug 缺席 ⇒ 一次子进程都不起。 */
+    calls = 0;
+    expect(readPullBaseSha({ pr: "9", run: count({ base: { sha: base } }), slug: "" })).toBe("");
+    expect(calls).toBe(0);
+  });
+
+  it("main：现读 PR 基线并把它送成 inputs.base_sha（请求体里读得到）", async () => {
+    const base = "b".repeat(40);
+    const { out, log } = lines();
+    const seen: Array<string> = [];
+    const code = await main({
+      argv: [],
+      env: { ...BASE_ENV, CNB_REPO_SLUG: "o/r" },
+      fetchImpl: (input, init) => {
+        const url = typeof input === "string" ? input : input instanceof URL ? input.href : "";
+        seen.push(url, typeof init?.body === "string" ? init.body : "");
+        return Promise.resolve(new Response(null, { status: 204 }));
+      },
+      log,
+      run: (_cmd: string, args: Array<string>) => {
+        if (args.includes("get-pull")) {
+          return {
+            error: null,
+            stderr: "",
+            status: 0,
+            stdout: `status: 200\n${JSON.stringify({ status: 200, data: { base: { sha: base } } })}`,
+          };
+        }
+        return { error: null, stderr: "", status: 0, stdout: "" };
+      },
+    });
+    expect(code).toBe(CODE.OK);
+    expect(seen.length).toBe(2);
+    /* 发出去的请求体里真有 `base_sha`（不是只在变量里存了一下）。 */
+    expect(seen[1]).toContain(`"base_sha":"${base}"`);
+    expect(out.join("\n")).not.toContain("判决面基线");
+  });
+
+  /* 按需档没有 client_payload ⇒ GA 侧 `CNB_PULL_REQUEST_TARGET_SHA` 恒空 ⇒
+   * 「格式化提交与行为改动分离」只记「没判」⇒ `重档静态判据` 整格红（搬日志那一跑本该绿）。
+   * `inputs.base_sha` 补的就是那条判决面基线（空串不带 —— 缺席 ≠ 填过空值）。 */
+  it("onDemandInputs 透传 base_sha（空串不带）", () => {
+    const base = "b".repeat(40);
+    expect(onDemandInputs({ baseSha: base, headSha: "x", pr: "3667", runId: "" })).toMatchObject({
+      base_sha: base,
+      pr_number: "3667",
+      relay_scope: "all",
+    });
+    expect(onDemandInputs({ headSha: "x", pr: "3667", runId: "" })).not.toHaveProperty("base_sha");
   });
 
   /* ISSUE #6189：`head_sha` 空串会覆盖 GA 的缺省 ⇒ 那一跑 checkout 到默认分支 HEAD，
