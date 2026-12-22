@@ -150,11 +150,11 @@ function extractRegistryDir() {
   return m.groups?.dir;
 }
 function extractMcpHttpPort() {
-  // Workshop MCP HTTP 服务端口，权威源 tools/workshop-mcp-http.ts 的 MCP_HTTP_PORT ?? 4300。
-  const t = readText("tools/workshop-mcp-http.ts");
-  const m = t.match(/MCP_HTTP_PORT\s*\?\?\s*(?<port>\d+)/);
+  // Workshop MCP HTTP 端口族基址，权威源 scripts/app-port.mjs 的 MCP_HTTP_PORT_BASE。
+  const t = readText("scripts/app-port.mjs");
+  const m = t.match(/MCP_HTTP_PORT_BASE\s*=\s*(?<port>\d+)/);
   if (!m) {
-    throw new Error("无法从 tools/workshop-mcp-http.ts 提取 MCP_HTTP_PORT 默认值");
+    throw new Error("无法从 scripts/app-port.mjs 提取 MCP_HTTP_PORT_BASE");
   }
   return m.groups?.port;
 }
