@@ -95,7 +95,7 @@ export class FilmRepository extends DrizzleRepository<FilmProject> {
     return rows[0] ?? null;
   }
 
-  async create(
+  override async create(
     input: {
       bgmName?: string | null;
       fps: number;

@@ -20,6 +20,8 @@ export const COVERAGE_INCLUDE = [
    * **静默失效**的条目（`ui/file-picker.tsx` / `ui/use-flash-state.ts`
    * 就是这样挂了一整轮：门槛写着 95/90/95/100，报告里查无此文件）。
    * 新增 `ui/` 出口门槛时**两处同批改**：本数组 + `thresholds`。 */
+  /* ErrorBoundary 的 override 改动进过 patch coverage 分母（无 include 会被判读数缺失） */
+  "src/components/ui/error-boundary.tsx",
   "src/components/ui/file-picker.tsx",
   "src/components/ui/use-flash-state.ts",
   "src/components/ui/expansion-set.ts",
