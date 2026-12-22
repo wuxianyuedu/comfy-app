@@ -27,6 +27,7 @@ import { logger } from "~/lib/core/logger";
 import { errorText } from "~/lib/error-message";
 import { createFilmFromProject, startFilm } from "~/server/film/orchestrator";
 import { startRun as startWorkshopRun } from "~/server/workshop/orchestrator";
+import { createAudioMediaMethods } from "~/server/api/workshop-audio-executor";
 import {
   reviewMethods,
   writeBackImageToSession as writeBackImage,

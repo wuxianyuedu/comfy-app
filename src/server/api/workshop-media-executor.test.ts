@@ -26,6 +26,7 @@ const workflowRepo = vi.hoisted(() => ({
       id: string;
       projectId: string;
       shots: Array<{
+        clipUrl?: string;
         description: string;
         id: string;
         imageUrl?: string;
@@ -40,6 +41,7 @@ const workflowRepo = vi.hoisted(() => ({
       state: {
         characters: Array<Record<string, unknown>>;
         shots: Array<{
+          clipUrl?: string;
           description: string;
           id: string;
           imageUrl?: string;

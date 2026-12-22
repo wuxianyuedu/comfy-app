@@ -23,7 +23,7 @@ describe("createWorkshopHttpExecutor review methods", () => {
     await ex.autoselectShot({ sessionId: "s1", shotId: "sh1", taskIds: ["t1", "t2"] });
     await ex.regenerateShot({ sessionId: "s1", shotId: "sh1", mode: "gacha" });
 
-    const urls = fetchMock.mock.calls.map((c) => String(c[0]));
+    const urls = (fetchMock.mock.calls as Array<Array<unknown>>).map((c) => String(c[0]));
     expect(urls).toEqual([
       "http://app.local/api/trpc/workshop.reviewScript",
       "http://app.local/api/trpc/workshop.reviseScript",
