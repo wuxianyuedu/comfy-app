@@ -1,8 +1,7 @@
 /**
  * 工坊 MCP 媒体面：提交即回 + poll_task 有界等待（ISSUE 7032）。
- * 从 `workshop-mcp.test.ts` 拆出（R5 棘轮：那份文件 >500 行不得增长）——
- * 这一组判的是「注入媒体执行器后，媒体工具走 submit/poll 两段」的翻译关系，
- * 与那份的工具面表格判据职责不同，测试 scaffold（orchestrator 桩）就近自持。
+ * 这一组判「注入媒体执行器后，媒体工具走 submit/poll 两段」的翻译关系；
+ * 工具面表格与 orchestrator 翻译判据在 workshop-mcp.test.ts，scaffold（orchestrator 桩）就近自持。
  */
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
