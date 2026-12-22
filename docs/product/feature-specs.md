@@ -2447,8 +2447,11 @@
   （导航后 2s 内页面失焦视为 OS 已接管，否则提示安装）；
   注册入口跨平台（`register-comfyapp-protocol.ps1` /
   `install-comfyapp-helper.ps1` / `api/helper/{install,status}`）。
-  已知风险：helper 由外部实现，需单独审计防任意网页利用本机路径
-  （P3 卫生条目）。
+  审计结论（台账原 P3 卫生「helper 需单独审计」已据此划掉）：helper 只认
+  `comfyapp://open?path=`，`GetFullPath` 归一后限定落在 `<root>\generated`
+  （多检出共享产物根 `COMFYAPP_GENERATED_ROOT` 与 TS 侧 `generatedRoot()` 同形），
+  越界即拒；白名单根与 `generatedRoot()` 的跨语言配对由
+  `tests/artifact-layout-single-source.test.ts` 守着。
 - 落点：`src/lib/external-open.ts`、
   `src/server/api/routers/task.ts`（`openFolder`）
 
