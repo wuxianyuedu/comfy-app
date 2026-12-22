@@ -432,9 +432,16 @@ describe("工坊 MCP 工具面", () => {
     expect(loose).toEqual([]);
   });
 
-  it("注入媒体执行器时，生图/生视频/轮询/合成走执行器而不是直投 orchestrator", async () => {
+  it("注入媒体执行器时，生图/合成走提交即回（submitShotImage/submitCompose），poll_task 有界等待", async () => {
     resetCalls();
+    let pollCalls = 0;
+    let pollMode: "flip" | "running" = "flip";
     const media = {
+      submitShotImage: vi.fn(() =>
+        Promise.resolve({ status: "submitted" as const, taskId: "task-1" }),
+      ),
+      /* 接口要求全量在场：阻塞版（UI 的 tRPC 面用）在 MCP 工具面已不被调到，
+       * 存根只为满足 WorkshopMediaExecutor 形状。 */
       renderShotImage: vi.fn(() =>
         Promise.resolve({
           status: "succeeded" as const,
@@ -444,6 +451,9 @@ describe("工坊 MCP 工具面", () => {
       ),
       renderShotVideo: vi.fn(() =>
         Promise.resolve({ status: "submitted" as const, taskId: "task-v1" }),
+      ),
+      submitCompose: vi.fn(() =>
+        Promise.resolve({ status: "submitted" as const, taskId: "compose:sess_1" }),
       ),
       compose: vi.fn(() =>
         Promise.resolve({ status: "succeeded" as const, planPath: "/tmp/plan.json" }),
@@ -455,9 +465,18 @@ describe("工坊 MCP 工具面", () => {
           pending: true,
         }),
       ),
-      getTaskStatus: vi.fn(() =>
-        Promise.resolve({ taskId: "task-1", status: "succeeded" as const }),
-      ),
+      getTaskStatus: vi.fn(() => {
+        pollCalls += 1;
+        return Promise.resolve(
+          pollMode === "running" || pollCalls === 1
+            ? ({ taskId: "task-1", status: "running", progress: 10 } as const)
+            : ({
+                taskId: "task-1",
+                status: "succeeded",
+                imageUrl: "/api/generated/a.png",
+              } as const),
+        );
+      }),
       cancelTask: vi.fn(() => Promise.resolve({ cancelled: true })),
     };
     const { buildWorkshopMcpServer } = await import("./workshop-mcp");
@@ -471,9 +490,13 @@ describe("工坊 MCP 工具面", () => {
       arguments: { ...SESSION, shotId: "s1", workflowId: "wf-1" },
     });
     expect(img.isError, textOf(img)).toBeFalsy();
-    expect(media.renderShotImage).toHaveBeenCalledWith(
+    expect(media.submitShotImage).toHaveBeenCalledWith(
       expect.objectContaining({ sessionId: "sess_1", shotId: "s1", workflowId: "wf-1" }),
     );
+    /* 回包带 taskId 与「别在本次调用里等出图」的指引（ISSUE 7032）。 */
+    const imgText = textOf(img);
+    expect(imgText).toContain("task-1");
+    expect(imgText).toContain("workshop_poll_task");
     expect(orchestrator.generateImage).not.toHaveBeenCalled();
 
     const vid = await local.callTool({
@@ -486,20 +509,48 @@ describe("工坊 MCP 工具面", () => {
     );
     expect(orchestrator.submitVideo).not.toHaveBeenCalled();
 
-    const poll = await local.callTool({
-      name: "workshop_poll_video",
-      arguments: { ...SESSION, shotId: "s1" },
-    });
-    expect(poll.isError, textOf(poll)).toBeFalsy();
-    expect(media.getVideoStatus).toHaveBeenCalledWith({ sessionId: "sess_1", shotId: "s1" });
-    expect(orchestrator.pollVideo).not.toHaveBeenCalled();
-
     const comp = await local.callTool({
       name: "workshop_compose_final",
       arguments: { ...SESSION },
     });
     expect(comp.isError, textOf(comp)).toBeFalsy();
-    expect(media.compose).toHaveBeenCalledWith(expect.objectContaining({ sessionId: "sess_1" }));
+    expect(media.submitCompose).toHaveBeenCalledWith(
+      expect.objectContaining({ sessionId: "sess_1" }),
+    );
     expect(orchestrator.composeFinal).not.toHaveBeenCalled();
+    expect(textOf(comp)).toContain("compose:sess_1");
+
+    /* poll_task：首轮 running、次轮 succeeded ⇒ 返回成功（不是 pending）。 */
+    const done = await local.callTool({
+      name: "workshop_poll_task",
+      arguments: { ...SESSION, taskId: "task-1", waitSeconds: 5 },
+    });
+    expect(done.isError, textOf(done)).toBeFalsy();
+    expect(media.getTaskStatus).toHaveBeenCalledWith("task-1");
+    expect(textOf(done)).toContain("succeeded");
+    expect(textOf(done)).not.toContain("仍在进行");
+
+    /* poll_task：一直 running ⇒ 到点回 pending + 进度，**超时不折成失败**。 */
+    pollMode = "running";
+    const pending = await local.callTool({
+      name: "workshop_poll_task",
+      arguments: { ...SESSION, taskId: "task-1", waitSeconds: 1 },
+    });
+    expect(pending.isError, textOf(pending)).toBeFalsy();
+    expect(textOf(pending)).toContain("running");
+    expect(textOf(pending)).toContain("仍在进行");
+  });
+
+  it("没注入媒体执行器时，poll_task 不注册（降级直投面没有统一句柄可等）", async () => {
+    const { buildWorkshopMcpServer } = await import("./workshop-mcp");
+    const server = buildWorkshopMcpServer();
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    const local = new Client({ name: "no-media-test", version: "0.0.0" });
+    await Promise.all([server.connect(serverSide), local.connect(clientSide)]);
+    const listed = await local.listTools();
+    const names = listed.tools.map((tool) => tool.name);
+    expect(names).toContain("workshop_generate_image");
+    expect(names).not.toContain("workshop_poll_task");
+    expect(names).not.toContain("workshop_cancel_task");
   });
 });

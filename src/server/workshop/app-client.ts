@@ -15,6 +15,7 @@ import type {
   RenderShotImageResult,
   RenderShotVideoInput,
   RenderShotVideoResult,
+  SubmitTaskResult,
   WorkshopMediaExecutor,
 } from "~/server/mcp/media-executor";
 
@@ -63,8 +64,14 @@ export function createHttpMediaExecutor(baseUrl: string): WorkshopMediaExecutor 
     async renderShotImage(input: RenderShotImageInput): Promise<RenderShotImageResult> {
       return post<RenderShotImageResult>(baseUrl, "/api/trpc/workshop.renderShotImage", input);
     },
+    async submitShotImage(input: RenderShotImageInput): Promise<SubmitTaskResult> {
+      return post<SubmitTaskResult>(baseUrl, "/api/trpc/workshop.submitShotImage", input);
+    },
     async renderShotVideo(input: RenderShotVideoInput): Promise<RenderShotVideoResult> {
       return post<RenderShotVideoResult>(baseUrl, "/api/trpc/workshop.renderShotVideo", input);
+    },
+    async submitCompose(input: ComposeInput): Promise<SubmitTaskResult> {
+      return post<SubmitTaskResult>(baseUrl, "/api/trpc/workshop.submitCompose", input);
     },
     async compose(input: ComposeInput): Promise<ComposeResult> {
       return post<ComposeResult>(baseUrl, "/api/trpc/workshop.composeFinal", input);
@@ -75,8 +82,11 @@ export function createHttpMediaExecutor(baseUrl: string): WorkshopMediaExecutor 
     }): Promise<MediaTaskStatus & { pending?: boolean; url?: string }> {
       return get(baseUrl, "/api/trpc/workshop.getVideoStatus", input);
     },
+    /* 状态查询收口到应用执行器（ISSUE 7032）：成片合成任务的账本在应用进程里
+     * （compose:<sessionId>），task.get 只认工作流任务行 —— 经 workshop.getTaskStatus
+     * 两条都查得到。 */
     async getTaskStatus(taskId: string): Promise<MediaTaskStatus> {
-      return get(baseUrl, "/api/trpc/task.get", { id: taskId });
+      return get(baseUrl, "/api/trpc/workshop.getTaskStatus", { taskId });
     },
     async cancelTask(taskId: string): Promise<{ cancelled: boolean }> {
       await post(baseUrl, "/api/trpc/task.cancel", { id: taskId });

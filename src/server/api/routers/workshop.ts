@@ -104,4 +104,62 @@ export const workshopRouter = createTRPCRouter({
       const media = createAppMediaExecutor();
       return media.compose(input);
     }),
+
+  /* 提交即回（ISSUE 7032）：stdio 的 HTTP 执行器经这两个过程把提交交给应用内
+   * 同一入口 —— 与 renderShotImage / composeFinal（阻塞版，UI 用）并存不互代。 */
+  submitShotImage: authedProcedure
+    .input(
+      z.object({
+        sessionId: z.string().min(1),
+        shotId: z.string().optional(),
+        characterId: z.string().optional(),
+        prompt: z.string().optional(),
+        negative: z.string().optional(),
+        workflowId: z.string().optional(),
+        referenceImages: z.array(z.string()).optional(),
+        referenceRoles: z.array(z.string()).optional(),
+        seed: z.number().optional(),
+        force: z.boolean().optional(),
+        size: sizeArgs,
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      return media.submitShotImage({
+        sessionId: input.sessionId,
+        shotId: input.shotId,
+        characterId: input.characterId,
+        prompt: input.prompt,
+        negative: input.negative,
+        workflowId: input.workflowId,
+        referenceImages: input.referenceImages,
+        referenceRoles: input.referenceRoles,
+        seed: input.seed,
+        force: input.force,
+        size: parseSize(input.size ?? undefined),
+      });
+    }),
+
+  submitCompose: authedProcedure
+    .input(
+      z.object({
+        sessionId: z.string().min(1),
+        render: z.boolean().optional(),
+        title: z.string().optional(),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      return media.submitCompose(input);
+    }),
+
+  /* 统一任务状态查询：成片合成任务的账本在应用进程里（compose:<sessionId>），
+   * stdio 那侧查不到 task 表 ⇒ 状态查询也收口到应用执行器（task.get 只认
+   * 工作流任务行）。 */
+  getTaskStatus: authedProcedure
+    .input(z.object({ taskId: z.string().min(1) }))
+    .query(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      return media.getTaskStatus(input.taskId);
+    }),
 });
