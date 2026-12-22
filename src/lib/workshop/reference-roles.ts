@@ -84,31 +84,58 @@ export function referenceRoleAnnotation(
     .join(", ");
 }
 
+type OrderedReference = { role: ReferenceRole; url: string };
+
+/** 按 identity 职责入槽：空地址跳过、满 16 张截断。三视图与定妆照回落共用这一小步。 */
+function appendIdentity(
+  result: Array<OrderedReference>,
+  urls: ReadonlyArray<string> | undefined,
+): void {
+  for (const url of urls ?? []) {
+    if (url !== "" && result.length < MAX_REFERENCE_IMAGES) {
+      result.push({ role: "identity", url });
+    }
+  }
+}
+
+/** 镜头自带图逐槽入槽：职责按槽位取，缺项回落 identity。 */
+function appendShotImages(
+  result: Array<OrderedReference>,
+  images: ReadonlyArray<string>,
+  roles: ReadonlyArray<ReferenceRole> | undefined,
+): void {
+  for (let i = 0; i < Math.min(images.length, MAX_REFERENCE_IMAGES - result.length); i++) {
+    const url = images[i] ?? "";
+    if (url !== "") {
+      result.push({ role: roles?.[i] ?? "identity", url });
+    }
+  }
+}
+
 /** 把镜头参考图与角色表演参考合成一条带职责的列表（身份在前，其余按槽位顺序）。 */
 export function orderedReferences(opts: {
   performance?: ReadonlyArray<string>;
+  /** 出场角色定妆照：镜头没自带参考图时按出场顺序回落，按 identity 职责入槽。 */
+  portraits?: ReadonlyArray<string>;
   shotImages?: ReadonlyArray<string>;
   shotRoles?: ReadonlyArray<ReferenceRole>;
   threeViews?: ReadonlyArray<string>;
-}): Array<{ role: ReferenceRole; url: string }> {
-  const result: Array<{ role: ReferenceRole; url: string }> = [];
+}): Array<OrderedReference> {
+  const result: Array<OrderedReference> = [];
+  /* 表演参考维持既有口径：调用方按角色数给出，不在这里另设上限。 */
   for (const url of opts.performance ?? []) {
     if (url !== "") {
       result.push({ role: "identity", url });
     }
   }
   /* 三视图（ISSUE #6264）：表演参考之后、镜头自带图之前入槽，按 identity 职责锁角色身份。 */
-  for (const url of opts.threeViews ?? []) {
-    if (url !== "" && result.length < MAX_REFERENCE_IMAGES) {
-      result.push({ role: "identity", url });
-    }
-  }
+  appendIdentity(result, opts.threeViews);
   const images = opts.shotImages ?? [];
-  for (let i = 0; i < Math.min(images.length, MAX_REFERENCE_IMAGES - result.length); i++) {
-    const url = images[i] ?? "";
-    if (url !== "") {
-      result.push({ role: opts.shotRoles?.[i] ?? "identity", url });
-    }
+  /* 定妆照回落：兑现 types.ts 对 referenceImages「留空 = 回落出场角色定妆照」的承诺，
+   * 与界面通道 prepareShotReferences 的回落同口径 —— 镜头自带图时绝不抢槽位。 */
+  if (!images.some((url) => url !== "")) {
+    appendIdentity(result, opts.portraits);
   }
+  appendShotImages(result, images, opts.shotRoles);
   return result;
 }

@@ -28,6 +28,8 @@ export type ShotQualityInput = {
 /** 一条可读问题：index=0 是整表级，否则是镜号（1 起）。 */
 export type StoryboardIssue = {
   index: number;
+  /** 可阻断的问题种类：自主链路在昂贵生图前据此停住；其余问题只记日志。 */
+  kind?: "unknown-character";
   message: string;
 };
 
@@ -63,7 +65,11 @@ export function checkStoryboardQuality(opts: {
     const no = i + 1;
     for (const id of shot.characterIds ?? []) {
       if (!known.has(id)) {
-        issues.push({ index: no, message: `第 ${no} 镜引用了不存在的角色 ${id}` });
+        issues.push({
+          index: no,
+          kind: "unknown-character",
+          message: `第 ${no} 镜引用了不存在的角色 ${id}`,
+        });
       }
     }
     const prompt = (shot.prompt ?? "").trim();
