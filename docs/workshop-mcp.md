@@ -168,8 +168,17 @@ CLI 自己也能站在项目这一侧：`pnpm agent:film --list-projects` 列出
 - **生图 / 生视频双通道**：`channel: "api"` 走用户配置的可控 HTTP 端点（与界面设置 UI 共享
   `data/workshop-api-settings.json`）；`channel: "comfyui"` 直接调用本地 ComfyUI 的
   `/api/prompt` → `/api/history` → `/api/view`，纯 Node 进程可用。
-  - 生图：默认内置一个**模型无关**的 SDXL txt2img 图；可用 `workshop_set_comfy_workflow`
-    的 `imageWorkflow` 提供自定义图（支持 `{{prompt}}`/`{{negative}}` 占位）。
+  - 生图：默认内置**动漫向** SDXL txt2img 预设（`animagineXL40_v4.safetensors`，28 步 /
+    cfg 5.5 / `euler_ancestral` / `normal` + 动漫默认负面词）。`workshop_generate_image`
+    的 `seed` 缺省随机、显式传入可复现，回包带本次实际 `seed`；可用
+    `workshop_set_comfy_workflow` 配置 `checkpoint` / `steps` / `cfg` /
+    `samplerName` / `scheduler` 覆盖默认档。默认底模在 ComfyUI 中不存在时，报错会指引
+    到模型库或 `search_models` 找可用动漫底模，再通过 `workshop_set_comfy_workflow`
+    设置 `checkpoint`（也可配置 `imageWorkflow`）。
+  - 自定义 `imageWorkflow`（ComfyUI API 格式）支持 `{{prompt}}` / `{{negative}}` /
+    `{{image}}` / `{{imageN}}` / `{{width}}` / `{{height}}` / `{{seed}}` / `{{steps}}` /
+    `{{cfg}}` / `{{checkpoint}}` / `{{samplerName}}` / `{{scheduler}}` 占位符；
+    模板没写占位符时不会改动对应节点。
   - 生视频：需先在 `data/workshop-comfy-settings.json`（或 `workshop_set_comfy_workflow`
     的 `videoWorkflow`）配置 **图生视频(i2v) 工作流模板**（含 `{{prompt}}`/`{{negative}}`/
     `{{image}}` 占位，导出自 ComfyUI 的 API 按钮）——因为 i2v 依赖具体模型，无法内置通用图。

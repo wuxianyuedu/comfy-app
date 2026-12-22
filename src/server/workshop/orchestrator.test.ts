@@ -10,7 +10,7 @@ import { isProjectType, type Character, type Shot } from "~/lib/workshop/types";
 import { asRecord } from "~/lib/is-record";
 import type { CreateSessionInput } from "./repository";
 import { generateImageViaApi } from "./api-channel";
-import { submitVideoViaComfyUI } from "./comfyui";
+import { generateImageViaComfyUI, submitVideoViaComfyUI } from "./comfyui";
 
 /* 生效表换桩（ISSUE #3972）：把 image 场景 16:9 / 1k 改成 1280×720（项目默认
  * 1024×576），验证 api 通道的 WxH 折算读的是现读的生效表。 */
@@ -128,7 +128,7 @@ vi.mock("./api-channel", () => ({
 }));
 
 vi.mock("./comfyui", () => ({
-  generateImageViaComfyUI: vi.fn(() => "file://comfy/1.png"),
+  generateImageViaComfyUI: vi.fn(() => ({ seed: 42, url: "file://comfy/1.png" })),
   submitVideoViaComfyUI: vi.fn(() => ({ url: "file://comfy/v.mp4" })),
   saveComfySettings: vi.fn((p: unknown) => p),
   resolveComfyBase: vi.fn(() => "http://127.0.0.1:8188"),
@@ -227,8 +227,11 @@ describe("workshop orchestrator 全流程", () => {
     const r = await orchestrator.generateImage(id, {
       shotId: shot.id,
       channel: "comfyui",
+      seed: 1234,
     });
     expect(r.url).toBe("file://comfy/1.png");
+    expect(r).toMatchObject({ channel: "comfyui", seed: 42 });
+    expect(generateImageViaComfyUI).toHaveBeenCalledWith(expect.objectContaining({ seed: 1234 }));
     const after = await orchestrator.getSession(id);
     expect(after?.shots[0]?.imageUrl).toBe("file://comfy/1.png");
   });

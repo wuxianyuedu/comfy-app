@@ -26,6 +26,8 @@ export type RenderShotImageInput = {
 
 export type RenderShotImageResult = {
   imageUrl?: string;
+  /** 本次实际使用的 seed（应用执行器缺省随机；原样传回可复现）。 */
+  seed?: number;
   status: "failed" | "submitted" | "succeeded";
   taskId?: string;
 };
@@ -75,6 +77,8 @@ export type MediaTaskStatus = {
  *  结果与进度走 `getTaskStatus` / MCP 的 `workshop_poll_task` 查询。 */
 export type SubmitTaskResult = {
   error?: string;
+  /** 生图提交时实际使用的 seed（缺省随机；原样传回可复现）。 */
+  seed?: number;
   status: "failed" | "submitted";
   taskId?: string;
 };

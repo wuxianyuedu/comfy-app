@@ -24,6 +24,8 @@ import { uploadImage } from "./client";
 
 export type SynthesizeFirstFrameResult = {
   imageUrl: string;
+  /** 入参传了 seed 时原样回传（与任务 values 中的 seed 一致，便于复现）。 */
+  seed?: number;
   taskId: string;
 };
 
@@ -93,7 +95,7 @@ export async function synthesizeFirstFrame(opts: {
   if (res.name === undefined || res.name === "") {
     throw new Error("首帧上传失败");
   }
-  return { imageUrl: res.name, taskId };
+  return { imageUrl: res.name, taskId, ...(seed === undefined ? {} : { seed }) };
 }
 // 成功时以第一张生成图的本地路径 resolve；出错/超时 reject。
 //

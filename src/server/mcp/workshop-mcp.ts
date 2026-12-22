@@ -11,7 +11,6 @@ import { APP_VERSION } from "~/lib/app-version";
 import { characterListInputSchema, isProjectType, shotListInputSchema } from "~/lib/workshop/types";
 import { storyboardFieldWarnings } from "~/lib/workshop/storyboard-field-warnings";
 import { logger } from "~/lib/core/logger";
-import { saveComfySettings } from "~/server/workshop/comfyui";
 import * as orchestrator from "~/server/workshop/orchestrator";
 import {
   registerMediaTools,
@@ -19,6 +18,7 @@ import {
   registerTaskTools,
   SERVER_INSTRUCTIONS,
 } from "./workshop-mcp-parts";
+import { registerComfyWorkflowTool } from "./workshop-comfy-workflow-tool";
 import type { WorkshopMediaExecutor } from "./media-executor";
 
 export type WorkshopMcpServerOptions = {
@@ -259,44 +259,7 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
   );
 
   registerMediaTools(server, media);
-  server.registerTool(
-    "workshop_set_comfy_workflow",
-    {
-      title: "配置 ComfyUI 工作流",
-      description:
-        "保存 ComfyUI 通道配置：默认 SDXL txt2img 之外的自定义图（ComfyUI API 格式，支持 {{prompt}}/{{negative}}/{{image}} 占位）、i2v 视频图与口型工作流。视频通道必须有 videoWorkflow 才能用；口型通道还需 lipSyncWorkflow（含 {{audio}}）。",
-      inputSchema: {
-        checkpoint: z
-          .string()
-          .optional()
-          .describe("默认 txt2img 使用的模型文件名，如 sd_xl_base_1.0.safetensors"),
-        imageWorkflow: z
-          .unknown()
-          .optional()
-          .describe("自定义生图工作流（ComfyUI API 格式图，含 {{prompt}}/{{negative}}）"),
-        videoWorkflow: z
-          .unknown()
-          .optional()
-          .describe("自定义图生视频工作流（含 {{prompt}}/{{negative}}/{{image}}）"),
-        lipSyncWorkflow: z
-          .unknown()
-          .optional()
-          .describe(
-            "口型同步工作流（ISSUE #6262；含 {{prompt}}/{{image}}/{{audio}} 占位）：镜头有对白音轨时优先用它驱动嘴部运动",
-          ),
-      },
-    },
-    async (args) =>
-      json(
-        await saveComfySettings({
-          checkpoint: args.checkpoint,
-          imageWorkflow: args.imageWorkflow,
-          videoWorkflow: args.videoWorkflow,
-          lipSyncWorkflow: args.lipSyncWorkflow,
-        }),
-      ),
-  );
-
+  registerComfyWorkflowTool(server, json);
   registerCodeFilmTools(server);
   return server;
 }

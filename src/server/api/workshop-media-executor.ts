@@ -224,8 +224,8 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor {
       if (!shot && !character) {
         throw new Error("renderShotImage 需要有效的 shotId 或 characterId");
       }
-
       const resolved = resolveImagePrompt(input, state, shot, character);
+      const seed = input.seed ?? randomSeed();
       const result = await synthesizeFirstFrame({
         userId,
         workflowId,
@@ -233,7 +233,7 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor {
         negative: resolved.negative,
         projectId,
         referenceImages: resolved.referenceImages.length > 0 ? resolved.referenceImages : undefined,
-        seed: input.seed ?? randomSeed(),
+        seed,
         size: input.size ?? (shot ? shotSizeFor(asRecord(shot.params)?.size) : undefined),
       });
       await writeBackImage(
@@ -243,9 +243,8 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor {
         result.imageUrl,
         resolved.prompt,
       );
-      return { status: "succeeded", imageUrl: result.imageUrl, taskId: result.taskId };
+      return { status: "succeeded", imageUrl: result.imageUrl, taskId: result.taskId, seed };
     },
-
     async renderShotVideo(input: RenderShotVideoInput): Promise<RenderShotVideoResult> {
       const { projectId, userId } = await resolveOwner(input.sessionId);
       const created = await createFilmFromProject({
@@ -273,6 +272,7 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor {
           return { status: "failed", error: "submitShotImage 需要有效的 shotId 或 characterId" };
         }
         const resolved = resolveImagePrompt(input, state, shot, character);
+        const seed = input.seed ?? randomSeed();
         const { taskId } = await createWorkflowRunTask({
           userId,
           workflowId,
@@ -285,7 +285,7 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor {
               : {
                   size: input.size ?? (shot ? shotSizeFor(asRecord(shot.params)?.size) : undefined),
                 }),
-            seed: input.seed ?? randomSeed(),
+            seed,
             ...(resolved.referenceImages.length === 0
               ? {}
               : { referenceImages: resolved.referenceImages }),
@@ -294,7 +294,7 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor {
         /* 回写挂在后台（不 await）：提交那一跳 2 秒内回 taskId（验收口径），
          * 产物落镜头 / 角色由后台等待补齐，对客户端透明。 */
         waitImageTaskAndWriteBack(taskId, input, resolved.prompt);
-        return { status: "submitted", taskId };
+        return { status: "submitted", taskId, seed };
       } catch (error) {
         return { status: "failed", error: errorText(error, "提交生图任务") };
       }

@@ -201,7 +201,7 @@ export function registerMediaTools(
     {
       title: "生图",
       description:
-        '为某个镜头或角色生成图片，提交即回 taskId（不在本次调用内等出图；结果用 workshop_poll_task 等待或查询）。channel 默认 "api"；"comfyui" 走本地 ComfyUI（需 ComfyUI 在运行，可选 data/workshop-comfy-settings.json 的 imageWorkflow 模板，默认内置 SDXL txt2img 图）。尺寸用「比例 + 分辨率（1k/2k/4k）」或「比例 + 百万像素（1M/2M/4M）+ 倍数」表达，具体像素按图片场景尺寸表算。',
+        '为某个镜头或角色生成图片，提交即回 taskId（不在本次调用内等出图；结果用 workshop_poll_task 等待或查询）。channel 默认 "api"；"comfyui" 走本地 ComfyUI（需 ComfyUI 在运行；默认内置动漫向 SDXL txt2img 图，seed 缺省随机、传 seed 可复现，回包带实际 seed；可用 data/workshop-comfy-settings.json 或 workshop_set_comfy_workflow 配置 checkpoint/steps/cfg/sampler 与自定义 imageWorkflow 模板）。尺寸用「比例 + 分辨率（1k/2k/4k）」或「比例 + 百万像素（1M/2M/4M）+ 倍数」表达，具体像素按图片场景尺寸表算。',
       inputSchema: {
         sessionId: z.string(),
         shotId: z.string().optional().describe("目标镜头 id（与 characterId 二选一）"),
@@ -219,7 +219,7 @@ export function registerMediaTools(
           .describe("参考图逐槽职责（identity/texture/background/wardrobe/prop）"),
         prompt: z.string().optional().describe("覆盖镜头/角色的默认提示词"),
         negative: z.string().optional().describe("覆盖默认负面提示词"),
-        seed: z.number().optional().describe("固定 seed（可复现）"),
+        seed: z.number().optional().describe("固定 seed（可复现；缺省随机，回包返回实际 seed）"),
         ...sizeArgs,
       },
     },
@@ -259,13 +259,15 @@ export function registerMediaTools(
           shotId: args.shotId,
           characterId: args.characterId,
           channel: args.channel,
+          prompt: args.prompt,
+          negative: args.negative,
+          seed: args.seed,
           size: sizeSpecOf(args, await loadSizePresetTable()),
           force: args.force,
         }),
       );
     },
   );
-
   server.registerTool(
     "workshop_submit_video",
     {
@@ -312,7 +314,6 @@ export function registerMediaTools(
       );
     },
   );
-
   server.registerTool(
     "workshop_poll_video",
     {
@@ -330,7 +331,6 @@ export function registerMediaTools(
       return json(await orchestrator.pollVideo(args.sessionId, args.shotId));
     },
   );
-
   server.registerTool(
     "workshop_compose_final",
     {
