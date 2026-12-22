@@ -20,7 +20,9 @@ vi.mock("~/lib/media/size-preset-fs.server", async () => {
 
 function textOf(result: unknown): string {
   const content = asRecord(result)?.content;
-  if (!isUnknownArray(content)) return "";
+  if (!isUnknownArray(content)) {
+    return "";
+  }
   return content
     .map((part) => {
       const text = asRecord(part)?.text;
@@ -61,7 +63,7 @@ describe("工坊 MCP 评审/重出工具", () => {
     };
 
     const { buildWorkshopMcpServer } = await import("./workshop-mcp");
-    const server = buildWorkshopMcpServer({ media: media as never });
+    const server = buildWorkshopMcpServer({ media });
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     const local = new Client({ name: "review-test", version: "0.0.0" });
     await Promise.all([server.connect(serverSide), local.connect(clientSide)]);

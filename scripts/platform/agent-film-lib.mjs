@@ -5,6 +5,7 @@
 // @ts-nocheck -- 对外 CLI 逻辑层：读 tRPC 回包（形状由服务端路由决定）
 
 import { resolveAppPort, resolveRepoRoot } from "../app-port.mjs";
+import { reviewActionOf } from "./agent-film-review-lib.mjs";
 /**
  * 默认目标地址：走与应用同一个端口解析器（scripts/app-port.mjs 是唯一事实源），
  * CLI 不再自带一个会跟解析链脱钩的常量。`root` 可由用例注入一个临时检出（`.env` 里
@@ -223,19 +224,6 @@ export function parseArgs(argv) {
 /** run 控制面四动词：一次调用只给一个，且与 --idea / --status 互斥。 */
 export const CONTROL_VERBS = /** @type {const} */ (["pause", "resume", "approve", "cancel"]);
 
-/** 评审/重出类动作（一次只给一个，需要 --session）。 */
-export function reviewActionOf(opts) {
-  /** @type {Array<[string, boolean|string]>} */
-  const given = [];
-  if (opts.reviewScript) given.push(["review-script", true]);
-  if (opts.reviseScript) given.push(["revise-script", true]);
-  if (opts.reviewShot) given.push(["review-shot", opts.reviewShot]);
-  if (opts.reviewShotImage) given.push(["review-shot-image", opts.reviewShotImage]);
-  if (opts.reviewCharacter) given.push(["review-character", opts.reviewCharacter]);
-  if (opts.autoselectShot) given.push(["autoselect-shot", opts.autoselectShot]);
-  if (opts.regenerateShot) given.push(["regenerate-shot", opts.regenerateShot]);
-  return given.length === 1 ? given[0][0] : given.length === 0 ? null : "__many__";
-}
 /** @param {FilmCliOpts} opts @returns {"pause"|"resume"|"approve"|"cancel"|null} 命中的控制动词（多给=null，由 validateArgs 报错） */
 export function controlVerbOf(opts) {
   const given = CONTROL_VERBS.filter((v) => opts[v]);
@@ -343,58 +331,6 @@ export function buildControlCall(verb, opts) {
   };
 }
 
-/** 评审/重出动作的 tRPC 调用（走 workshop.*，与 MCP 同一执行器）。 */
-export function buildReviewCall(opts) {
-  const base = opts.url.replace(/\/$/, "");
-  const action = reviewActionOf(opts);
-  /** @type {Record<string, unknown>} */
-  let json = { sessionId: opts.sessionId };
-  let proc = "";
-  switch (action) {
-    case "review-script": {
-      proc = "workshop.reviewScript";
-      break;
-    }
-    case "revise-script": {
-      proc = "workshop.reviseScript";
-      break;
-    }
-    case "review-shot": {
-      proc = "workshop.reviewShot";
-      json = { sessionId: opts.sessionId, shotId: opts.reviewShot };
-      break;
-    }
-    case "review-shot-image": {
-      proc = "workshop.reviewShotImage";
-      json = { sessionId: opts.sessionId, shotId: opts.reviewShotImage };
-      break;
-    }
-    case "review-character": {
-      proc = "workshop.reviewCharacter";
-      json = { sessionId: opts.sessionId, characterId: opts.reviewCharacter };
-      break;
-    }
-    case "autoselect-shot": {
-      proc = "workshop.autoselectShot";
-      json = { sessionId: opts.sessionId, shotId: opts.autoselectShot, taskIds: opts.taskIds };
-      break;
-    }
-    case "regenerate-shot": {
-      proc = "workshop.regenerateShot";
-      json = {
-        sessionId: opts.sessionId,
-        shotId: opts.regenerateShot,
-        mode: opts.regenMode,
-        ...(opts.newPrompt ? { newPrompt: opts.newPrompt } : {}),
-      };
-      break;
-    }
-    default: {
-      throw new Error(`未知评审动作：${String(action)}`);
-    }
-  }
-  return { method: "POST", url: `${base}/api/trpc/${proc}`, body: { json } };
-}
 /** 从 superjson 的 tRPC 回包里取 .result.data.json（无信封原样返回）。 @param {unknown} payload @returns {RunSnapshot} */
 export function parseSuperjsonEnvelope(payload) {
   const obj = typeof payload === "object" && payload !== null ? payload : undefined;

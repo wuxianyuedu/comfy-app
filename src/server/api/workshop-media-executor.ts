@@ -27,32 +27,19 @@ import { logger } from "~/lib/core/logger";
 import { errorText } from "~/lib/error-message";
 import { createFilmFromProject, startFilm } from "~/server/film/orchestrator";
 import { startRun as startWorkshopRun } from "~/server/workshop/orchestrator";
-import {
-  autoselectShotImage,
-  regenerateShot,
-  reviewContent,
-  reviewScript,
-  reviewShotImage,
-  reviseScript,
-} from "~/server/agent/review";
+import { reviewMethods } from "./workshop-media-executor-review";
 import { withLiveActivity, publishLiveActivity } from "~/server/workshop/orchestrator-activity";
 import * as workshopRepo from "~/server/workshop/repository";
 
 import type { Character, Shot } from "~/lib/workshop/types";
 import type {
-  AutoselectShotInput,
   ComposeInput,
   ComposeResult,
   MediaTaskStatus,
-  RegenerateShotInput,
   RenderShotImageInput,
   RenderShotImageResult,
   RenderShotVideoInput,
   RenderShotVideoResult,
-  ReviewCharacterInput,
-  ReviewScriptInput,
-  ReviewShotInput,
-  ReviseScriptInput,
   SubmitTaskResult,
   WorkshopMediaExecutor,
 } from "~/server/mcp/media-executor";
@@ -456,38 +443,6 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor {
         return { cancelled: false };
       }
     },
-    async reviewScript(input: ReviewScriptInput): Promise<unknown> {
-      const { userId, projectId } = await resolveOwner(input.sessionId);
-      return reviewScript(userId, projectId);
-    },
-    async reviseScript(input: ReviseScriptInput): Promise<unknown> {
-      const { userId, projectId } = await resolveOwner(input.sessionId);
-      const markdown = await reviseScript(userId, projectId);
-      return { markdown };
-    },
-    async reviewShot(input: ReviewShotInput): Promise<unknown> {
-      const { userId, projectId } = await resolveOwner(input.sessionId);
-      const verdict = await reviewContent(userId, projectId, "shot", input.shotId);
-      return { verdict };
-    },
-    async reviewShotImageReview(input: ReviewShotInput): Promise<unknown> {
-      const { userId, projectId } = await resolveOwner(input.sessionId);
-      const verdict = await reviewShotImage(userId, projectId, input.shotId);
-      return { verdict };
-    },
-    async reviewCharacter(input: ReviewCharacterInput): Promise<unknown> {
-      const { userId, projectId } = await resolveOwner(input.sessionId);
-      const verdict = await reviewContent(userId, projectId, "character", input.characterId);
-      return { verdict };
-    },
-    async autoselectShot(input: AutoselectShotInput): Promise<unknown> {
-      const { userId, projectId } = await resolveOwner(input.sessionId);
-      return autoselectShotImage(userId, projectId, input.shotId, input.taskIds);
-    },
-    async regenerateShot(input: RegenerateShotInput): Promise<unknown> {
-      const { userId, projectId } = await resolveOwner(input.sessionId);
-      await regenerateShot(userId, projectId, input.shotId, input.mode, input.newPrompt);
-      return { ok: true };
-    },
+    ...reviewMethods(resolveOwner),
   };
 }

@@ -19,7 +19,6 @@ import { pathToFileURL } from "node:url";
 
 import {
   buildControlCall,
-  buildReviewCall,
   buildStartCall,
   buildStatusCall,
   controlVerbOf,
@@ -31,9 +30,9 @@ import {
   parseArgs,
   parseSuperjsonEnvelope,
   resolveOutcome,
-  reviewActionOf,
   validateArgs,
 } from "./agent-film-lib.mjs";
+import { buildReviewCall, reviewActionOf } from "./agent-film-review-lib.mjs";
 import {
   buildCreateSessionCall,
   buildListProjectsCall,
