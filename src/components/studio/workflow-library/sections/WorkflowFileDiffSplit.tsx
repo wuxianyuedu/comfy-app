@@ -6,6 +6,8 @@
  * 「仅差异 / 完整 JSON」两档（#6353）住在这里而不是再起一个组件：两档是**同一份
  * hunk 的两个投影**（`mergeWorkflowFileFullRows` 只是把被折叠的上下文补回来），
  * 差异取数在纯函数里，渲染也共用这套行样式 —— 起第二个组件等于把行样式抄两遍。
+ * 与单栏视图共用的那四件（着色表 / 标记 / hunk 头 / 行内容 / 两档说明）在
+ * `WorkflowFileDiffShared` 里。
  */
 import { useMemo, useState } from "react";
 import { Columns2, ListTree } from "lucide-react";
@@ -19,51 +21,47 @@ import {
   type WorkflowFileDiffView,
   type WorkflowFileSplitRow,
 } from "~/lib/workflow/workflow-file-diff";
-import { clampText } from "~/lib/text-clamp";
 
 import { WorkflowFileDiffUnified } from "./WorkflowFileDiffUnified";
-import { diffOwnerLabel, InlineDiffByText, MAX_DIFF_LINE_CHARS } from "./WorkflowFileDiffShared";
+import {
+  DIFF_EMPTY_CELL_CLASS,
+  DIFF_MARKER,
+  DIFF_ROW_CLASS,
+  WorkflowDiffHunkHeader,
+  WorkflowDiffLineText,
+  WorkflowFileDiffNotice,
+} from "./WorkflowFileDiffShared";
 
+/** 一侧的格子着色：上下文 / 这一侧没有 / 有改动（表在 `DIFF_ROW_CLASS`）。 */
 function splitCellClass(row: WorkflowFileSplitRow, side: "after" | "before"): string {
   if (row.kind === "context") {
-    return "text-ink-faint";
+    return DIFF_ROW_CLASS.context;
   }
   if (side === "before") {
-    return row.kind === "added"
-      ? "bg-canvas-deep text-ink-fainter"
-      : "bg-danger/10 text-danger-strong";
+    return row.kind === "added" ? DIFF_EMPTY_CELL_CLASS : DIFF_ROW_CLASS.removed;
   }
-  return row.kind === "removed"
-    ? "bg-canvas-deep text-ink-fainter"
-    : "bg-success/10 text-success-strong";
+  return row.kind === "removed" ? DIFF_EMPTY_CELL_CLASS : DIFF_ROW_CLASS.added;
 }
 
+/** 一侧的标记：上下文留空格、改动行给 +/-、这一侧没有也留空格（列宽不跳）。 */
 function marker(row: WorkflowFileSplitRow, side: "after" | "before"): string {
   if (row.kind === "context") {
-    return " ";
+    return DIFF_MARKER.context;
   }
   if (side === "before") {
-    return row.kind === "added" ? " " : "-";
+    return row.kind === "added" ? DIFF_MARKER.context : DIFF_MARKER.removed;
   }
-  return row.kind === "removed" ? " " : "+";
+  return row.kind === "removed" ? DIFF_MARKER.context : DIFF_MARKER.added;
 }
 
-/** 一行两侧文本：改动行用词级差异标出真正变的词，普通行过长则折叠，避免整屏都是同一条长文。 */
+/** 一行两侧文本：成对改动走词级差异，普通行过长则折叠。 */
 const LineContent = ({ row, side }: { row: WorkflowFileSplitRow; side: "after" | "before" }) => {
   const text = side === "before" ? row.beforeText : row.afterText;
   if (row.kind === "changed") {
-    return (
-      <InlineDiffByText
-        counterpart={side === "before" ? (row.afterText ?? "") : (row.beforeText ?? "")}
-        side={side}
-        text={side === "before" ? (row.beforeText ?? "") : (row.afterText ?? "")}
-      />
-    );
+    const counterpart = side === "before" ? (row.afterText ?? "") : (row.beforeText ?? "");
+    return <WorkflowDiffLineText counterpart={counterpart} side={side} text={text ?? ""} />;
   }
-  if (text === null) {
-    return null;
-  }
-  return <>{clampText(text, { maxLength: MAX_DIFF_LINE_CHARS })}</>;
+  return <WorkflowDiffLineText side={side} text={text} />;
 };
 
 /**
@@ -81,16 +79,8 @@ export const WorkflowFileDiffSplit = ({
   const [layout, setLayout] = useState<"split" | "unified">("split");
   const rows = useMemo(() => splitWorkflowFileHunks(fileDiff.hunks), [fileDiff.hunks]);
 
-  if (fileDiff.identical) {
-    return <p className="text-ink-faint text-xs">两份原始 JSON 完全一致。</p>;
-  }
-  if (fileDiff.tooLarge) {
-    return (
-      <p className="text-ink-faint text-xs">
-        文件行数超过预算（前 {fileDiff.beforeLines} 行 / 后 {fileDiff.afterLines} 行），
-        未计算文件级差异；节点级差异仍可用。
-      </p>
-    );
+  if (fileDiff.identical || fileDiff.tooLarge) {
+    return <WorkflowFileDiffNotice fileDiff={fileDiff} />;
   }
 
   const hunks = view === "full" ? mergeWorkflowFileFullRows(fileDiff.hunks, fileDiff) : rows;
@@ -165,15 +155,12 @@ export const WorkflowFileDiffSplit = ({
           >
             {hunks.map((row, index) =>
               row.kind === "hunk" ? (
-                <div
-                  className="border-border-subtle bg-canvas-base text-ink-muted flex flex-wrap items-baseline gap-x-2 border-y px-2 py-0.5"
+                <WorkflowDiffHunkHeader
                   key={`hunk-${String(index)}`}
-                >
-                  <span className="text-info-strong">{row.header}</span>
-                  <span className="text-ink-faint">
-                    {diffOwnerLabel(row.nodes ?? [], row.section)}
-                  </span>
-                </div>
+                  nodes={row.nodes ?? []}
+                  section={row.section}
+                  text={row.header ?? ""}
+                />
               ) : (
                 <div
                   className="grid min-h-[1.4em] grid-cols-[2.5rem_minmax(0,1fr)_2.5rem_minmax(0,1fr)]"

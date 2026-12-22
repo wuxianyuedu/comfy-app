@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { subscribeAppEvent } from "~/lib/app-events";
 import { setActive } from "~/lib/project-canvas/canvas-store";
 import { MAIN_TAB_ID, useShellTabs } from "~/lib/shell/shell-tabs-store";
+import { NAV_ITEMS, PROJECTS_ENTRY } from "../NavItems";
 import { WS_TABS_KEY, parseWorkspaceTabs } from "../workspace-tabs";
 import type { WorkspaceTabsController } from "./use-workspace-tabs";
 import { WORKSPACE_VIEWS, useWorkspaceTabs } from "./use-workspace-tabs";
@@ -90,6 +91,33 @@ describe("资源库页在页签白名单里（ISSUE #5335）", () => {
       "home",
       ...LIBRARY_VIEWS,
     ]);
+  });
+});
+
+describe("视图白名单与导航注册表全集对账", () => {
+  /* 白名单是手抄清单，漏一项的后果不是报错而是「开得了、恢复不了」（整份页签被丢弃）。
+     这里做双向核对：`WORKSPACE_VIEWS` 的集合 == 注册表（`NAV_ITEMS` + `PROJECTS_ENTRY`）
+     的 id 集合 —— 新增视图只改注册表不改白名单，当场红。
+     `WorkspaceView` 联合类型与该注册表集合相等另有一处对账（产品文档计数那条）。 */
+  it("WORKSPACE_VIEWS 与 NAV_ITEMS + PROJECTS_ENTRY 的 id 集合相等，且无重复", () => {
+    const registry = [...NAV_ITEMS.map((item) => item.id), PROJECTS_ENTRY.id];
+    expect(new Set(WORKSPACE_VIEWS).size, "WORKSPACE_VIEWS 里有重复项").toBe(
+      WORKSPACE_VIEWS.length,
+    );
+    expect([...WORKSPACE_VIEWS].sort()).toEqual([...new Set(registry)].sort());
+  });
+
+  it("存着 ComfyUI 页签的存储值能原样恢复（不再整份丢弃）", () => {
+    const stored = JSON.stringify({
+      activeKey: "comfyui:",
+      tabs: [
+        ["home", null],
+        ["comfyui", null],
+      ],
+    });
+    const parsed = parseWorkspaceTabs(stored, WORKSPACE_VIEWS);
+    expect(parsed?.activeKey).toBe("comfyui:");
+    expect(parsed?.tabs.map((tab: { view: string }) => tab.view)).toEqual(["home", "comfyui"]);
   });
 });
 

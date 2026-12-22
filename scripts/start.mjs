@@ -17,6 +17,7 @@ import { echoCommandLine, formatCommandLine } from "./launcher-core/command-echo
 import { maybeSpawnExecutorHost } from "./launcher-core/executor-host-spawn.mjs";
 import { runStamp } from "./launcher-core/log.mjs";
 import { resolveNextBin } from "./launcher-core/next-bin.mjs";
+import { portCollisionNotice } from "./launcher-core/port-collision.mjs";
 
 const root = resolveRepoRoot();
 
@@ -39,6 +40,18 @@ process.stdout.write(`[start.mjs] COMFYAPP_PORT=${port}（来源：${sourceLabel
 // 放在这里的理由见 env-preflight.mjs —— 否则 Next 会先打印「✓ Ready」，
 // 用户看到的是「起来了但报错」，而事实是端口无人监听。
 exitIfEnvNotReady(root);
+
+/* 撞槽预检（承接单 7189，与 `dev.mjs` 同口径）：端口上已有监听者就在起 Next
+ * 之前说清楚并退 1；探测不可用一律放行（便利预检）。`PORT` 环境变量可能是
+ * 非数字字符串 —— 不是合法端口时跳过预检，让原有链路自己报。 */
+const numericPort = Number(port);
+if (Number.isInteger(numericPort) && numericPort >= 1 && numericPort <= 65_535) {
+  const collisionNotice = await portCollisionNotice({ port: numericPort, root });
+  if (collisionNotice) {
+    process.stderr.write(`[start.mjs] ✗ ${collisionNotice}\n`);
+    process.exit(1);
+  }
+}
 
 /* 待恢复的备份：同 `dev.mjs`，**必须**排在起 Next 之前（那时才满足「应用没在
  * 跑」）。空转是常态。 */

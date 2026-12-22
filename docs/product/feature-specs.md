@@ -2447,8 +2447,11 @@
   （导航后 2s 内页面失焦视为 OS 已接管，否则提示安装）；
   注册入口跨平台（`register-comfyapp-protocol.ps1` /
   `install-comfyapp-helper.ps1` / `api/helper/{install,status}`）。
-  已知风险：helper 由外部实现，需单独审计防任意网页利用本机路径
-  （P3 卫生条目）。
+  审计结论（台账原 P3 卫生「helper 需单独审计」已据此划掉）：helper 只认
+  `comfyapp://open?path=`，`GetFullPath` 归一后限定落在 `<root>\generated`
+  （多检出共享产物根 `COMFYAPP_GENERATED_ROOT` 与 TS 侧 `generatedRoot()` 同形），
+  越界即拒；白名单根与 `generatedRoot()` 的跨语言配对由
+  `tests/artifact-layout-single-source.test.ts` 守着。
 - 落点：`src/lib/external-open.ts`、
   `src/server/api/routers/task.ts`（`openFolder`）
 
@@ -3240,7 +3243,8 @@
   `/api/workshop-api/generate`，两条链路都不新造，有界并发 2；④ 失败有按条可读的出口；
   ⑤ 本地通道逐张结果记 taskId，「取消生成」打 `cancelTask` 后退订 SSE 并落到已取消；
   远端通道无任务行，按钮禁用并说明；脸库无持久化表，刷新后不恢复在途任务（本期范围外）。
-- 落点：`src/components/studio/faces/hooks/use-face-library.ts`（编排，规范 17 ②）、
+- 落点：`src/components/studio/research/hooks/use-research-library.ts`（编排，规范 17 ②；
+  脸库与服饰 / 装饰 / 特效库共用同一份引擎，脸库只给 `faces/FaceLibrary.tsx` 的配置）、
   `src/components/studio/hooks/use-library-selection.ts`（勾选态）、
   `src/components/studio/hooks/library-image-task.ts`（SSE 退订与取消落定）、
   `src/components/ui/use-copy-feedback.ts`（复制唯一出口）、

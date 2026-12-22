@@ -20,9 +20,10 @@ export function defaultBaseUrl(root = resolveRepoRoot()) {
  *   approval:Approval; autoReview:boolean; autoApprove:boolean;
  *   pause:boolean; resume:boolean; approve:boolean; cancel:boolean;
  *   pollMs:number; timeoutMs:number; dryRun:boolean; json:boolean;
- *   status:boolean; help?:boolean; unknown?:string[];
+ *   status:boolean; listProjects:boolean; newProject:string;
+ *   help?:boolean; unknown?:string[];
  * }} FilmCliOpts
- * @typedef {{ method:"POST"|"GET"; url:string; body?:{ json:Record<string,unknown> } }} HttpCall
+ * @typedef {{ method:"POST"|"GET"; url:string; body?:Record<string,unknown> }} HttpCall
  * 后端回包是**运行时数据**（tRPC `run.status`），缺字段、`log` 不是数组都发生过，
  * 所以整份按可缺声明：读的时候才需要 `?.`，标成必填会把这层防御判成多余条件。
  * RunState / RunSnapshot 两个形状也在本文件（展示与解析共用一份回包形状声明）。
@@ -59,6 +60,8 @@ export function parseArgs(argv) {
     dryRun: false,
     json: false,
     status: false,
+    listProjects: false,
+    newProject: "",
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -133,6 +136,14 @@ export function parseArgs(argv) {
         opts.status = true;
         break;
       }
+      case "--list-projects": {
+        opts.listProjects = true;
+        break;
+      }
+      case "--new": {
+        opts.newProject = next();
+        break;
+      }
       case "--help":
       case "-h": {
         opts.help = true;
@@ -158,14 +169,32 @@ export function controlVerbOf(opts) {
 /** @param {FilmCliOpts} opts @returns {string[]} 错误信息（空=通过） */
 export function validateArgs(opts) {
   const errors = [];
-  if (!opts.project) {
-    errors.push("缺少 --project <proj_..>");
-  }
   const verbs = CONTROL_VERBS.filter((v) => opts[v]);
   if (verbs.length > 1) {
     errors.push(
       `--pause / --resume / --approve / --cancel 一次只能给一个（给了 ${verbs.join(" ")}）`,
     );
+  }
+  const modes =
+    Number(opts.listProjects) +
+    Number(opts.newProject !== "") +
+    Number(opts.status) +
+    Number(verbs.length === 1);
+  if (modes > 1) {
+    errors.push("一次只能用一种模式：--list-projects / --new / --status / 控制动词 / 发起");
+    return errors;
+  }
+  if (opts.listProjects) {
+    return errors;
+  }
+  if (opts.newProject) {
+    if (opts.project) {
+      errors.push("--new 自己建项目，不要再给 --project");
+    }
+    return errors;
+  }
+  if (!opts.project) {
+    errors.push('缺少 --project <proj_..>（或给 --new "创意" 自建项目）');
   }
   if (verbs.length === 1 && opts.idea) {
     errors.push(`--${verbs[0]} 是控制动作，与 --idea（发起）互斥`);
@@ -174,7 +203,7 @@ export function validateArgs(opts) {
     errors.push(`--${verbs[0]} 是控制动作，与 --status（只查询）互斥`);
   }
   if (!opts.status && verbs.length === 0 && !opts.idea) {
-    errors.push('缺少 --idea "<一句话创意>"（或给 --status / 控制动词）');
+    errors.push('缺少 --idea "<一句话创意>"（或给 --status / 控制动词 / --new）');
   }
   return errors;
 }
