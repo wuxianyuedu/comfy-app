@@ -56,7 +56,28 @@ export type ComposeMissingShot = {
   shotId: string;
 };
 
+export type ComposeAudioInput = {
+  /** false 关闭 BGM；对象覆写音量 / 闪避；缺省沿用会话级 BGM 设置。 */
+  bgm?:
+    | boolean
+    | {
+        ducking?: boolean;
+        volume?: number;
+      };
+  /** true / false（缺省 true）：是否混入逐镜对白轨。 */
+  dialogue?: boolean;
+  /** 混音后是否加 loudnorm 响度归一化（默认 false）。 */
+  loudnorm?: boolean;
+};
+
+export type ComposeAudit = {
+  blackSeconds: number;
+  frozenLongest: number;
+  silentSeconds: number;
+};
+
 export type ComposeInput = {
+  audio?: ComposeAudioInput;
   /** 成片帧率（1–120 的整数）；缺省沿用应用成片默认值。 */
   fps?: number;
   render?: boolean;
@@ -69,6 +90,7 @@ export type ComposeInput = {
 };
 
 export type ComposeResult = {
+  audit?: ComposeAudit | null;
   error?: string;
   filmId?: string;
   missingShots?: Array<ComposeMissingShot>;
@@ -79,6 +101,7 @@ export type ComposeResult = {
 };
 
 export type MediaTaskStatus = {
+  audit?: ComposeAudit | null;
   error?: string;
   filmId?: string;
   imageUrl?: string;
@@ -88,6 +111,45 @@ export type MediaTaskStatus = {
   status: "failed" | "pending" | "running" | "succeeded";
   taskId: string;
   videoUrl?: string;
+};
+
+export type WorkshopVoiceCatalog = {
+  bgmTracks: Array<string>;
+  ttsWorkflows: Array<{ id: string; name: string; taskType: string }>;
+};
+
+export type SynthesizeShotAudioInput = {
+  sessionId: string;
+  shotId: string;
+  speed?: number;
+  text?: string;
+  ttsWorkflowId?: string;
+  voiceId?: string;
+  /** 本次工具调用最多等多久（秒）；到点未完成回 pending，后台继续写回。 */
+  waitSeconds?: number;
+};
+
+export type SynthesizeShotAudioResult = {
+  audioUrl?: string;
+  error?: string;
+  shotId: string;
+  status: "failed" | "pending" | "succeeded";
+  taskId?: string;
+};
+
+export type UploadShotAudioInput = {
+  dataUrl?: string;
+  fileName?: string;
+  path?: string;
+  sessionId: string;
+  shotId: string;
+};
+
+export type UploadShotAudioResult = {
+  audioUrl?: string;
+  error?: string;
+  shotId: string;
+  status: "failed" | "succeeded";
 };
 
 /** 提交即回句柄的统一回包（ISSUE 7032）：提交那一刻就 resolve，
@@ -159,6 +221,8 @@ export type WorkshopMediaExecutor = {
     sessionId: string;
     shotId: string;
   }): Promise<MediaTaskStatus & { pending?: boolean; url?: string }>;
+  /** 可用音频面：匹配 TTS 的工作流 + BGM 库文件。 */
+  listVoices?(input: { sessionId: string }): Promise<WorkshopVoiceCatalog>;
   /** 评审不合格后重出单镜（gacha / reprompt）。 */
   regenerateShot(input: RegenerateShotInput): Promise<unknown>;
   renderShotImage(input: RenderShotImageInput): Promise<RenderShotImageResult>;
@@ -182,4 +246,8 @@ export type WorkshopMediaExecutor = {
    *  不在本次调用里等出图。产物与进度经 `getTaskStatus` 查询；会话态回写由
    *  执行器在任务完成后自行补（对 MCP 客户端透明）。 */
   submitShotImage(input: RenderShotImageInput): Promise<SubmitTaskResult>;
+  /** 逐镜对白 TTS：提交工作流任务并回写 shot.audioUrl。 */
+  synthesizeShotAudio?(input: SynthesizeShotAudioInput): Promise<SynthesizeShotAudioResult>;
+  /** 上传 / 导入逐镜音频：落产物根并回写 shot.audioUrl。 */
+  uploadShotAudio?(input: UploadShotAudioInput): Promise<UploadShotAudioResult>;
 };

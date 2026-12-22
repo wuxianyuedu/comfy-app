@@ -241,6 +241,12 @@ describe("app media executor：提交即回两段（ISSUE 7032）", () => {
       "sess_1",
       expect.objectContaining({ kind: "compose_final" }),
     );
+    await vi.waitFor(
+      () => {
+        expect(workshopCompose.runWorkshopCompose).toHaveBeenCalled();
+      },
+      { timeout: 3000 },
+    );
     const passed = workshopCompose.runWorkshopCompose.mock.calls[0]?.[0];
     expect(passed?.planPath).toBe("/tmp/plan.json");
     expect(passed?.projectId).toBe("proj_1");

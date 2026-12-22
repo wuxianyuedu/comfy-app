@@ -10,7 +10,7 @@ import { sizeSpecDims, toSizeSpec } from "~/lib/media/size-presets";
 import type { CompositionPlan } from "~/server/workshop/final-compose";
 
 const deps = vi.hoisted(() => ({
-  composeFilm: vi.fn<(filmId: string) => Promise<void>>(),
+  composeFilm: vi.fn<(filmId: string) => Promise<{ audit: null; status: "done" }>>(),
   createFilmFromProject:
     vi.fn<
       (input: {
@@ -167,7 +167,7 @@ describe("workshop-compose：应用成片管线", () => {
 
   it("已有片段按应用成片管线合成：透传分辨率/帧率、复用片段、回填音轨并返回 filmId", async () => {
     deps.createFilmFromProject.mockResolvedValue({ id: "film_1", shots: 2 });
-    deps.composeFilm.mockResolvedValue(undefined);
+    deps.composeFilm.mockResolvedValue({ audit: null, status: "done" });
     deps.filmRepository.findById.mockResolvedValue({
       error: null,
       finalVideo: "/api/generated/films/film_1.mp4",
@@ -223,7 +223,7 @@ describe("workshop-compose：应用成片管线", () => {
   it("远程片段先经 safeFetch 落到产物根，再作为应用 Film 镜头参与合成", async () => {
     deps.network.safeFetch.mockResolvedValue(new Response("remote-video", { status: 200 }));
     deps.createFilmFromProject.mockResolvedValue({ id: "film_3", shots: 1 });
-    deps.composeFilm.mockResolvedValue(undefined);
+    deps.composeFilm.mockResolvedValue({ audit: null, status: "done" });
     deps.filmRepository.findById.mockResolvedValue({
       error: null,
       finalVideo: "/api/generated/films/film_3.mp4",
@@ -255,7 +255,7 @@ describe("workshop-compose：应用成片管线", () => {
       { id: "fs1", order: 0, shotId: "s1" },
       { id: "fs2", order: 1, shotId: "s2" },
     ]);
-    deps.composeFilm.mockResolvedValue(undefined);
+    deps.composeFilm.mockResolvedValue({ audit: null, status: "done" });
     deps.filmRepository.findById.mockResolvedValue({
       error: null,
       finalVideo: "/api/generated/films/film_2.mp4",

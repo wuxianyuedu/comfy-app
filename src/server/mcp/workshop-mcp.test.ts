@@ -101,6 +101,24 @@ const saveComfySettings = vi.hoisted(() => vi.fn(() => ({ saved: true })));
 
 vi.mock("~/server/workshop/orchestrator", () => orchestrator);
 vi.mock("~/server/workshop/comfyui", () => ({ saveComfySettings }));
+vi.mock("~/server/workshop/audio-settings", () => ({
+  DEFAULT_BGM_DUCKING: true,
+  DEFAULT_BGM_VOLUME: 0.35,
+  readAudioSettings: vi.fn(() =>
+    Promise.resolve({ bgm: null, subtitles: { language: "zh-CN", on: true, wordLevel: false } }),
+  ),
+  writeAudioSettings: vi.fn((_id: string, patch: Record<string, unknown>) =>
+    Promise.resolve({
+      bgm: patch.bgm ?? null,
+      subtitles: {
+        language: "zh-CN",
+        on: true,
+        wordLevel: false,
+        ...asRecord(patch.subtitles),
+      },
+    }),
+  ),
+}));
 /* codefilm 编译器桩复用 orchestrator 对象里的那份：翻译判据统一按「出口调用次数」口径。 */
 vi.mock("~/server/codefilm/mcp-compile", () => ({
   mcpCompileContract: orchestrator.mcpCompileContract,
@@ -175,6 +193,11 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
   workshop_submit_video: { ...SESSION, shotId: "s1" },
   workshop_poll_video: { ...SESSION, shotId: "s1" },
   workshop_compose_final: SESSION,
+  workshop_list_voices: SESSION,
+  workshop_set_shot_audio: { ...SESSION, shotId: "s1", text: "你好" },
+  workshop_upload_audio: { ...SESSION, shotId: "s1", path: "/tmp/a.mp3" },
+  workshop_set_bgm: { ...SESSION, preset: "none" },
+  workshop_set_subtitles: { ...SESSION, on: true },
   workshop_set_comfy_workflow: { checkpoint: "sd_xl.safetensors" },
   codefilm_generate_contract: { scriptMarkdown: "猫抬头看战舰降临" },
   codefilm_validate_contract: { contract: MIN_CONTRACT },
@@ -183,7 +206,7 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
 
 /** 纯函数工具：不经服务端出口，判据换成「结果信封里确实有内容」。 */
 const PURE_TOOLS = new Set(["codefilm_validate_contract", "codefilm_preview_shots"]);
-/** 评审/重出工具在无媒体执行器的直连面不可达（需注入执行器），只校验返回可读错误。 */
+/** 需要应用内媒体执行器的工具：无 media 时必须是 isError（另有带 media 的用例覆盖成功路径）。 */
 const MEDIA_REQUIRED_TOOLS = new Set([
   "workshop_review_script",
   "workshop_revise_script",
@@ -192,6 +215,8 @@ const MEDIA_REQUIRED_TOOLS = new Set([
   "workshop_review_character",
   "workshop_autoselect_shot",
   "workshop_regenerate_shot",
+  "workshop_set_shot_audio",
+  "workshop_upload_audio",
 ]);
 
 /** 工具名 → 应当被调到的 orchestrator 出口（`compose_final` 之类一对多的按实现取首跳）。 */
@@ -221,6 +246,11 @@ const TOOL_TARGETS: Record<string, string> = {
   workshop_submit_video: "submitVideo",
   workshop_poll_video: "pollVideo",
   workshop_compose_final: "composeFinal",
+  workshop_list_voices: "getSession",
+  workshop_set_shot_audio: "getSession",
+  workshop_upload_audio: "getSession",
+  workshop_set_bgm: "getSession",
+  workshop_set_subtitles: "getSession",
   workshop_set_comfy_workflow: "saveComfySettings",
   workshop_review_script: "listSessions",
   workshop_revise_script: "listSessions",
@@ -290,7 +320,7 @@ describe("工坊 MCP 工具面", () => {
     const names = listed.tools.map((tool) => tool.name).sort();
     expect(names).toEqual(Object.keys(TOOL_CALLS).sort());
     /* 扫描面非空：表被清空时「两边都空」也长得像「都对上了」。 */
-    expect(names.length).toBe(36);
+    expect(names.length).toBe(41);
   });
 
   it.for(Object.keys(TOOL_CALLS).filter((t) => !MEDIA_REQUIRED_TOOLS.has(t)))(
@@ -323,7 +353,7 @@ describe("工坊 MCP 工具面", () => {
       arguments: TOOL_CALLS[tool],
     });
     expect(result.isError).toBe(true);
-    expect(textOf(result)).toContain("应用媒体执行器");
+    expect(textOf(result)).toContain("媒体执行器");
   });
 
   it("set_characters 在边界上归一并补齐字段：单字符串标签收成数组、提示词由服务端重算", async () => {

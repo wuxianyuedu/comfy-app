@@ -23,6 +23,7 @@ import { registerComfyWorkflowTool } from "./workshop-comfy-workflow-tool";
 import { registerWorkshopRunToNextStopTool } from "./workshop-run-next-stop-tool";
 import { registerGetSessionTool } from "./workshop-session-tool";
 import { registerReviewTools } from "./workshop-review-tools";
+import { registerAudioTools } from "./workshop-audio-tools";
 import type { WorkshopMediaExecutor } from "./media-executor";
 
 export type WorkshopMcpServerOptions = {
@@ -34,6 +35,19 @@ export type WorkshopMcpServerOptions = {
 const CREATE_SESSION_DESCRIPTION =
   "创建工坊会话，返回 sessionId 与真实 projectId（proj_*，可直接喂给 agent:film --project）。" +
   "未传 projectId 时新建一对 project + production；同参重试 5 分钟内幂等，开新会话请换参数。";
+
+/** 注册剩余工具（放在函数外：buildWorkshopMcpServer 受函数增长棘轮约束）。 */
+function registerDefaultTools(
+  server: McpServer,
+  media: WorkshopMediaExecutor | undefined,
+  json: (value: unknown) => { content: Array<{ text: string; type: "text" }> },
+): void {
+  registerMediaTools(server, media);
+  registerAudioTools(server, media);
+  registerWorkshopComposeTool(server, media);
+  registerComfyWorkflowTool(server, json);
+  registerCodeFilmTools(server);
+}
 
 /** 构造并注册全部工坊工具的 MCP server。 */
 export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): McpServer {
@@ -248,10 +262,7 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
       return json(await orchestrator.setStoryboard(args.sessionId, args.shots));
     },
   );
-  registerMediaTools(server, media);
-  registerWorkshopComposeTool(server, media);
-  registerComfyWorkflowTool(server, json);
+  registerDefaultTools(server, media, json);
   registerReviewTools(server, media);
-  registerCodeFilmTools(server);
   return server;
 }

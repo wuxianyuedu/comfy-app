@@ -420,6 +420,7 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor {
         return { cancelled: false };
       }
     },
+    ...createAudioMediaMethods(resolveOwner),
     ...reviewMethods(resolveOwner),
   };
 }
