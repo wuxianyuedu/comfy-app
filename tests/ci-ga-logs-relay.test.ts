@@ -98,22 +98,26 @@ describe("① marker 评论：身份读数 + 附件链，且认得回", () => {
     expect(body).not.toContain("**判决**");
   });
 
-  it("给了 verdictReadout：正文并列念送达/判决，marker 与附件链形状不变（ISSUE #3452）", () => {
+  it("给了 logText：正文只列失败文件/行号，marker 与附件链形状不变", () => {
     const body = relayCommentBody({
       assetPath: "abc/def/ga-logs.b64",
       bytes: 1234,
       fileName: "ga-logs.b64",
       jobs: 2,
+      logText:
+        "== run 4242 / job「heavy-gates」（failure）==\n##[error]scripts/ship/demo.mjs(12,4): error TS18048: 'hit' is possibly 'undefined'.",
       pr: "3437",
       runId: "4242",
       sha: SHA,
-      verdictReadout: renderVerdictReadout("success,failure,skipped"),
     });
     expect(body).toContain(RELAY_MARKER);
-    expect(body).toContain("**送达**");
-    expect(body).toContain("**判决**");
-    expect(body).toContain("GA_VERDICT=failure");
-    expect(body).toContain("这条 commit-status 是**GA 判决结论的镜像**");
+    expect(body).toContain("**红在哪**");
+    expect(body).toContain(
+      "scripts/ship/demo.mjs(12,4) → error TS18048: 'hit' is possibly 'undefined'.",
+    );
+    expect(body).toContain("--brief");
+    expect(body).not.toContain("**判决**");
+    expect(body).not.toContain("**送达**");
     /* 本地读者只认 marker 与附件链：正文里多出来的解释不许改变这两件。 */
     const parsed = parseRelayComment(body);
     expect(parsed?.assetPath).toBe("abc/def/ga-logs.b64");
@@ -469,9 +473,9 @@ describe("⑧ 送达/判决并列读数（ISSUE #3452）", () => {
     });
     expect(code).toBe(CODE.OK);
     const comment = calls.find((c) => c.method === "POST" && c.url.includes("/comments"));
-    expect(comment?.body).toContain("**判决**");
-    expect(comment?.body).toContain("GA_VERDICT=failure");
-    expect(comment?.body).toContain("**送达**");
+    expect(comment?.body).toContain("**红在哪**");
+    expect(comment?.body).toContain("- boom");
+    expect(comment?.body).not.toContain("**判决**");
     expect(comment?.body).toContain(RELAY_MARKER);
   });
 });
@@ -529,9 +533,10 @@ describe("⑧b 按需档评论：不承重话术（ISSUE 7220）", () => {
     });
     expect(code).toBe(CODE.OK);
     const comment = calls.find((c) => c.method === "POST" && c.url.includes("/comments"));
-    expect(comment?.body).toContain("**不承重**");
-    expect(comment?.body).not.toContain("允许合并");
-    expect(comment?.body).not.toContain("已生效拦截合并");
+    expect(comment?.body).toContain("**红在哪**");
+    expect(comment?.body).toContain("- boom");
+    expect(comment?.body).not.toContain("**不承重**");
+    expect(comment?.body).not.toContain("**判决**");
     expect(comment?.body).toContain(RELAY_MARKER);
   });
   it("自动档（GA_LOG_ON_DEMAND 缺席）逐字保持承重话术", async () => {
@@ -562,8 +567,9 @@ describe("⑧b 按需档评论：不承重话术（ISSUE 7220）", () => {
     });
     expect(code).toBe(CODE.OK);
     const comment = calls.find((c) => c.method === "POST" && c.url.includes("/comments"));
-    expect(comment?.body).toContain("**判决**");
-    expect(comment?.body).toContain("已生效拦截合并");
+    expect(comment?.body).toContain("**红在哪**");
+    expect(comment?.body).toContain("- boom");
+    expect(comment?.body).not.toContain("**判决**");
     expect(comment?.body).not.toContain("**不承重**");
   });
 });
@@ -585,7 +591,7 @@ describe("⑨ PR 描述镜像：读改写只换自己那块（ISSUE #3454）", (
     expect(block).toContain(RELAY_MARKER);
     expect(block).toContain(RELAY_DESCRIPTION_END);
     expect(block).toContain("[f.b64](/-/files/u/key/f.b64)");
-    expect(block).toContain("挂在 PR 本体");
+    expect(block).toContain("--brief");
     /* 本地读者仍只认「评论 + marker + 附件链」：镜像块不是评论正文的替代品。 */
     expect(relayCommentBody(MIRROR_META)).toContain(RELAY_MARKER);
     expect(relayCommentBody(MIRROR_META)).not.toContain(RELAY_DESCRIPTION_END);
@@ -826,7 +832,7 @@ describe("⑩ 判绿按需全量（ISSUE #3667）", () => {
       sha: SHA,
     });
     expect(all).toContain("scope=all");
-    expect(all).toContain("按需全量");
+    expect(all).toContain("GA 日志（run");
     expect(parseRelayComment(all)?.scope).toBe(RELAY_SCOPE.ALL);
     const block = renderRelayDescriptionBlock({
       assetPath: "u/key/f.b64",
@@ -870,7 +876,7 @@ describe("⑩ 判绿按需全量（ISSUE #3667）", () => {
     expect(code).toBe(CODE.OK);
     const comment = calls.find((c) => c.method === "POST" && c.url.includes("/comments"));
     expect(comment?.body).toContain("scope=all");
-    expect(comment?.body).toContain("按需全量");
+    expect(comment?.body).toContain("GA 日志（run");
     expect(out.join("\n")).toContain("scope=all");
   });
 });
