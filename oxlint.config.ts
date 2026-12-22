@@ -171,6 +171,7 @@ export default defineConfig({
   jsPlugins: [
     { name: "boundaries", specifier: "eslint-plugin-boundaries" },
     { name: "eslint-js", specifier: "oxlint-plugin-eslint" },
+    { name: "local", specifier: "./scripts/lib/oxlint-local-plugin.mjs" },
     { name: "nextjs-js", specifier: "@next/eslint-plugin-next" },
     { name: "react-doctor", specifier: "oxlint-plugin-react-doctor" },
     { name: "react-js", specifier: "eslint-plugin-react" },
@@ -217,19 +218,13 @@ export default defineConfig({
     // 视图层 store selector 形态：禁止现拼对象 / 现造新数组（ISSUE #1780）。
     // 名单与两条规则项的唯一出处见 `scripts/lib/store-selector-hooks.mjs`。
     "eslint-js/no-restricted-syntax": ["error", ...storeSelectorEntries],
-    /* 组件声明形态：具名组件一律 `function` 声明，匿名 / 内联两类形态都收。
-     *
-     * 预设默认反着来（要求具名组件写成箭头 + 变量），在本仓等于要动 811 处 / 430 份 ——
-     * 而全仓 2402 份里 99% 早就是 `function` 声明，这条口径只是把既成事实写下来。
-     * `unnamedComponents` 收数组而不是单选：`function-expression` 会把
-     * `memo(function X(){…})` 这一族判成违例（25 处），`arrow-function` 又会反过来把
-     * `render={() => …}` 判成违例 —— 匿名那侧在 `memo` / `forwardRef` / 行内三种用法里
-     * 本就没有统一形态，两种都是对的。口径与逐条读数见 ISSUE #2920。 */
+    /* 组件声明形态：与 `oxlint.parity.config.mjs` 同一取值（`arrow-function`），
+     * 两侧配置面不再取相反值。 */
     "react/function-component-definition": [
       "error",
       {
-        namedComponents: "function-declaration",
-        unnamedComponents: ["function-expression", "arrow-function"],
+        namedComponents: "arrow-function",
+        unnamedComponents: "arrow-function",
       },
     ],
     /* ── T1 语义规则批（2026-11-04，与 `oxlint.parity.config.mjs` 同步）────────
@@ -266,7 +261,8 @@ export default defineConfig({
      * 批次，见台账 §五）。complexity / max-depth / max-nested-calls 三条缓（阈值
      * 待拍，本批不开）。 */
     "eslint/max-params": ["error", { max: 5 }],
-    "no-await-in-loop": "error",
+    "local/sequential-await": "error",
+    "local/disable-directive-reason": "error",
     "no-use-before-define": ["error", { functions: false }],
     "eslint/prefer-named-capture-group": "error",
     "typescript/require-await": "error",

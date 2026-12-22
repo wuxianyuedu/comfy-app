@@ -44,7 +44,7 @@ export const test = base.extend<PlatformFixtures & HostFixtures>({
    * FixtureParseError）；本 fixture 不依赖其它 fixture，空解构是 API 约束，
    * no-empty-pattern 在此属误报（台账见 tests/helpers/gate-repo.ts 那处）。
    */
-  // oxlint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line no-empty-pattern -- playwright fixture 签名要求空模式解构占位，框架约定
   realPlatform: async ({}, use) => {
     await use(process.platform);
   },

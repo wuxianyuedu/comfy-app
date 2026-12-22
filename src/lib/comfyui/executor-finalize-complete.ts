@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 /* ── `completeInner`：一次成功收口的完整实现（`executor-finalize` 的拆分件）──
  *
  * 拉 /history → 收取产物 → 下载落盘 → 写终态（+ 归档件）。这一条 300 多行，
@@ -272,44 +273,36 @@ export async function completeInner(
    * 文件命名与日志序号。 */
   // Images
   for (const [i, im] of images.entries()) {
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     const buf = await fetchArtifactBytes(getView, im);
     const ext = path.extname(im.filename) || ".png";
     const fname = `img_${i}${ext}`;
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     await fs.writeFile(path.join(dir, fname), buf);
     saved.push({ localPath: `${publicBase}/${fname}`, mediaType: "image" });
     log(taskId, "info", `下载第 ${i + 1} 张图像`);
   }
   // 视频（mp4 / gif / webm）
   for (const [i, v] of videos.entries()) {
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     const buf = await fetchArtifactBytes(getView, v);
     const ext = path.extname(v.filename) || ".mp4";
     const fname = `vid_${i}${ext}`;
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     await fs.writeFile(path.join(dir, fname), buf);
     saved.push({ localPath: `${publicBase}/${fname}`, mediaType: "video" });
     log(taskId, "info", `下载第 ${i + 1} 个视频`);
   }
   // 音频（SaveAudio / AudioComposite）
   for (const [i, a] of audios.entries()) {
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     const buf = await fetchArtifactBytes(getView, a);
     const ext = path.extname(a.filename) || ".wav";
     const fname = `aud_${i}${ext}`;
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     await fs.writeFile(path.join(dir, fname), buf);
     saved.push({ localPath: `${publicBase}/${fname}`, mediaType: "audio" });
     log(taskId, "info", `下载第 ${i + 1} 个音频`);
   }
   // 通用 3D / 未知文件产物（mesh、gltf、obj …）
   for (const [i, o] of others.entries()) {
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     const buf = await fetchArtifactBytes(getView, o);
     const ext = path.extname(o.filename) || ".bin";
     const fname = `file_${i}${ext}`;
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     await fs.writeFile(path.join(dir, fname), buf);
     saved.push({ localPath: `${publicBase}/${fname}`, mediaType: "other" });
     log(taskId, "info", `下载第 ${i + 1} 个文件`);
@@ -317,7 +310,6 @@ export async function completeInner(
   // 文本产物（ShowText）：存成 .txt，结果可读可查。
   for (const [i, text] of texts.entries()) {
     const fname = `txt_${i}.txt`;
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     await fs.writeFile(path.join(dir, fname), text, "utf8");
     saved.push({ localPath: `${publicBase}/${fname}`, mediaType: "text" });
     log(taskId, "info", `保存第 ${i + 1} 段文本`);

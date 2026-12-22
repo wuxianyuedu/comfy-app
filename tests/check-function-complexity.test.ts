@@ -104,6 +104,16 @@ describe("只判改动到的函数（暂存新增行 ∩ 函数行区间）；�
     expect(violationsFor("src/x.ts", parse(withIfs(15)), new Set([999]))).toEqual([]);
   });
 
+  it("新增行只是注释 → 不算改动到函数（注释不会改变复杂度）", () => {
+    const lines = withIfs(15).split("\n");
+    const withComment = [lines[0], "  // 只改了一行注释", ...lines.slice(1)].join("\n");
+    expect(violationsFor("src/x.ts", parse(withComment), new Set([2]))).toEqual([]);
+    const withJsxComment = [lines[0], "  {/* 只改了一行 JSX 注释 */}", ...lines.slice(1)].join(
+      "\n",
+    );
+    expect(violationsFor("src/x.ts", parse(withJsxComment), new Set([2]))).toEqual([]);
+  });
+
   it("嵌套深度 5 判红、4 不红", () => {
     const nested = (d: number) =>
       `export function f(a: boolean) {\n${Array.from({ length: d }, (_, i) => `${"  ".repeat(i + 1)}if (a) {`).join("\n")}\n${"  ".repeat(d + 1)}return;\n${Array.from({ length: d }, (_, i) => `${"  ".repeat(d - i)}}`).join("\n")}\n}`;

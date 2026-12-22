@@ -1,4 +1,5 @@
 "use client";
+/* sequential-await: 逐条取详情，失败要按任务点名 */
 
 // ── 历史列表的多选与批量动作（#5704）────────────────────────────────────
 // 选择集合 / 批量删除 / 复制 / 打开目录从 useHistoryList 拆出（§12.13：函数
@@ -125,7 +126,6 @@ export function useHistorySelection(args: {
       const failed: HistoryBatchReport["failed"] = [];
       for (const id of ids) {
         try {
-          // oxlint-disable-next-line no-await-in-loop -- 逐条删除要按任务汇总成败
           await deleteTask.mutateAsync({ id });
           okIds.push(id);
         } catch (error) {
@@ -186,7 +186,6 @@ export function useHistorySelection(args: {
     const failed: HistoryBatchReport["failed"] = [];
     for (const task of selectedTasks) {
       try {
-        // oxlint-disable-next-line no-await-in-loop -- 逐条取详情，失败要按任务点名
         const detail = await queryClient.fetchQuery(trpc.task.detail.queryOptions({ id: task.id }));
         payloads.push(
           buildReprintPayload({
@@ -231,7 +230,6 @@ export function useHistorySelection(args: {
     let ok = 0;
     const failed: HistoryBatchReport["failed"] = [];
     for (const task of selectedTasks) {
-      // oxlint-disable-next-line no-await-in-loop -- 逐条打开，按任务汇总成败
       const result = await revealTaskFolder(task.id);
       if (result.ok) {
         ok += 1;

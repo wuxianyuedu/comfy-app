@@ -1,0 +1,208 @@
+/**
+ * 工坊 MCP 媒体执行器接口（纯类型）。
+ *
+ * MCP 的媒体阶段（生图/生视频/成片）不在 MCP 进程里直投外部通道，而是把活
+ * 交给应用内同一执行栈：会话/剧本/角色/分镜仍走纯 Node 编排，这里只定义
+ * 「提交/查询/取消」的契约。传输层由入口注入（应用内路由直调服务端函数，
+ * stdio 经 HTTP 调运行中的应用）。
+ */
+
+import type { SizeSpec } from "~/lib/media/size-presets";
+import type { ApprovalMode, ProductionRun, RunAction, RunSource } from "~/lib/production/run-types";
+
+export type RenderShotImageInput = {
+  characterId?: string;
+  force?: boolean;
+  negative?: string;
+  prompt?: string;
+  referenceImages?: Array<string>;
+  referenceRoles?: Array<string>;
+  seed?: number;
+  sessionId: string;
+  shotId?: string;
+  size?: SizeSpec;
+  /** 走应用侧的工作流出图时使用；缺省由实现自行决定。 */
+  workflowId?: string;
+};
+
+export type RenderShotImageResult = {
+  imageUrl?: string;
+  /** 本次实际使用的 seed（应用执行器缺省随机；原样传回可复现）。 */
+  seed?: number;
+  status: "failed" | "submitted" | "succeeded";
+  taskId?: string;
+};
+
+export type RenderShotVideoInput = {
+  force?: boolean;
+  fps?: number;
+  frames?: number;
+  negative?: string;
+  prompt?: string;
+  sessionId: string;
+  shotId: string;
+  useFirstFrame?: boolean;
+};
+
+export type RenderShotVideoResult = {
+  status: "failed" | "submitted" | "succeeded";
+  taskId?: string;
+  videoUrl?: string;
+};
+
+export type ComposeMissingShot = {
+  order: number;
+  reason: string;
+  shotId: string;
+};
+
+export type ComposeAudioInput = {
+  /** false 关闭 BGM；对象覆写音量 / 闪避；缺省沿用会话级 BGM 设置。 */
+  bgm?:
+    | boolean
+    | {
+        ducking?: boolean;
+        volume?: number;
+      };
+  /** true / false（缺省 true）：是否混入逐镜对白轨。 */
+  dialogue?: boolean;
+  /** 混音后是否加 loudnorm 响度归一化（默认 false）。 */
+  loudnorm?: boolean;
+};
+
+export type ComposeAudit = {
+  blackSeconds: number;
+  frozenLongest: number;
+  silentSeconds: number;
+};
+
+export type ComposeInput = {
+  audio?: ComposeAudioInput;
+  /** 成片帧率（1–120 的整数）；缺省沿用应用成片默认值。 */
+  fps?: number;
+  render?: boolean;
+  /** 成片分辨率：1k/2k/4k，或别名 720p/1080p/1440p/2160p/4K；缺省 16:9 1k。 */
+  resolution?: string;
+  sessionId: string;
+  /** 缺镜时是否严格拒绝合成；默认 true（缺镜不产出 mp4 并列出镜号）。 */
+  strict?: boolean;
+  title?: string;
+};
+
+export type ComposeResult = {
+  audit?: ComposeAudit | null;
+  error?: string;
+  filmId?: string;
+  missingShots?: Array<ComposeMissingShot>;
+  outputPath?: string;
+  planPath?: string;
+  renderNote?: string;
+  status: "failed" | "succeeded";
+};
+
+export type MediaTaskStatus = {
+  audit?: ComposeAudit | null;
+  error?: string;
+  filmId?: string;
+  imageUrl?: string;
+  missingShots?: Array<ComposeMissingShot>;
+  /** 0–100 的粗粒度进度；拿不到时缺省（执行器不强造数字）。 */
+  progress?: number;
+  status: "failed" | "pending" | "running" | "succeeded";
+  taskId: string;
+  videoUrl?: string;
+};
+
+export type WorkshopVoiceCatalog = {
+  bgmTracks: Array<string>;
+  ttsWorkflows: Array<{ id: string; name: string; taskType: string }>;
+};
+
+export type SynthesizeShotAudioInput = {
+  sessionId: string;
+  shotId: string;
+  speed?: number;
+  text?: string;
+  ttsWorkflowId?: string;
+  voiceId?: string;
+  /** 本次工具调用最多等多久（秒）；到点未完成回 pending，后台继续写回。 */
+  waitSeconds?: number;
+};
+
+export type SynthesizeShotAudioResult = {
+  audioUrl?: string;
+  error?: string;
+  shotId: string;
+  status: "failed" | "pending" | "succeeded";
+  taskId?: string;
+};
+
+export type UploadShotAudioInput = {
+  dataUrl?: string;
+  fileName?: string;
+  path?: string;
+  sessionId: string;
+  shotId: string;
+};
+
+export type UploadShotAudioResult = {
+  audioUrl?: string;
+  error?: string;
+  shotId: string;
+  status: "failed" | "succeeded";
+};
+
+/** 提交即回句柄的统一回包（ISSUE 7032）：提交那一刻就 resolve，
+ *  结果与进度走 `getTaskStatus` / MCP 的 `workshop_poll_task` 查询。 */
+export type SubmitTaskResult = {
+  error?: string;
+  /** 生图提交时实际使用的 seed（缺省随机；原样传回可复现）。 */
+  seed?: number;
+  status: "failed" | "submitted";
+  taskId?: string;
+};
+
+export type StartRunInput = {
+  approvalMode?: ApprovalMode;
+  autoReview?: boolean;
+  goal?: string;
+  imageWorkflowId?: string;
+  sessionId: string;
+  source?: RunSource;
+  videoWorkflowId?: string;
+};
+
+export type StartRunResult = {
+  action: RunAction;
+  engineKick: "kicked" | "unavailable";
+  projectId: string;
+  run: ProductionRun;
+  wrote: boolean;
+};
+
+export type WorkshopMediaExecutor = {
+  cancelTask(taskId: string): Promise<{ cancelled: boolean }>;
+  compose(input: ComposeInput): Promise<ComposeResult>;
+  getTaskStatus(taskId: string): Promise<MediaTaskStatus>;
+  getVideoStatus(input: {
+    sessionId: string;
+    shotId: string;
+  }): Promise<MediaTaskStatus & { pending?: boolean; url?: string }>;
+  /** 可用音频面：匹配 TTS 的工作流 + BGM 库文件。 */
+  listVoices?(input: { sessionId: string }): Promise<WorkshopVoiceCatalog>;
+  renderShotImage(input: RenderShotImageInput): Promise<RenderShotImageResult>;
+  renderShotVideo(input: RenderShotVideoInput): Promise<RenderShotVideoResult>;
+  /** 启动 / 重启绑定项目的自主执行 run（应用内执行器会拉起推进引擎）。 */
+  startRun(input: StartRunInput): Promise<StartRunResult>;
+  /** 提交即回（ISSUE 7032）：成片合成（render=true 含应用成片管线）挂到后台跑，
+   *  立刻返回 taskId；结果经 `getTaskStatus` 查询。 */
+  submitCompose(input: ComposeInput): Promise<SubmitTaskResult>;
+  /** 提交即回（ISSUE 7032）：把生图任务挂进应用任务系统后立刻返回 taskId，
+   *  不在本次调用里等出图。产物与进度经 `getTaskStatus` 查询；会话态回写由
+   *  执行器在任务完成后自行补（对 MCP 客户端透明）。 */
+  submitShotImage(input: RenderShotImageInput): Promise<SubmitTaskResult>;
+  /** 逐镜对白 TTS：提交工作流任务并回写 shot.audioUrl。 */
+  synthesizeShotAudio?(input: SynthesizeShotAudioInput): Promise<SynthesizeShotAudioResult>;
+  /** 上传 / 导入逐镜音频：落产物根并回写 shot.audioUrl。 */
+  uploadShotAudio?(input: UploadShotAudioInput): Promise<UploadShotAudioResult>;
+};

@@ -62,52 +62,64 @@ const isTestFile = (rel) => /\.test\.[cm]?[jt]sx?$/.test(rel) || rel.includes("/
  *
  * 规范 §13.5.6 自己也写着「`arr[i]!` / `match[N]!` 是 `noUncheckedIndexedAccess`
  * 打开后的**合法惯用法**」。所以这一族不走「改造代码」,走**逐站点登记**:
- * 键是「文件 + 变量名 + 组下标」,值写明它为什么必然存在。**不用行号做键**
- * —— 行号会随无关改动漂移,漂了就等于没登记。
+ * 键是「文件 + 所在函数名 + 变量名 + 组下标」,值写明它为什么必然存在。**不用行号做键**
+ * —— 行号会随无关改动漂移,漂了就等于没登记；函数名锚点让同文件的同名变量不再一刀放行。
  *
- * `repository-skill.ts` 那条是同一族里的另一成员:drizzle 的 `or(...)` 在
- * 传入了判据时必有返回,而它的类型是 `SQL | undefined`。
- *
- * 新登记一条的门槛:必须能指着代码说出「这个下标/返回值在**结构上**必然存在」
- * (正则组的定义、被调方的返回契约),而不是「跑起来没出过问题」。 */
+ * 存量 14 条里只有 drizzle 那条还在命中，其余随命名捕获组迁移已无 `!`（死登记清掉）；
+ * 新站点按「文件 + 函数名 + 变量名 + 组下标」登记。 */
 const LEGIT_SITES = new Map([
-  /* PROGRESS::(scan|hash)|(.*) —— 第 2 组就是 `|` 之后的整段。 */
-  ["src/app/api/custom-nodes/route.ts|m|2", "exec 第 2 组"],
-  /* /\|?msg=([^|]*)/ —— 第 1 组必有（可以为空串）。 */
-  ["src/app/api/custom-nodes/route.ts|msgM|1", "exec 第 1 组"],
-  /* /\|?(discovered|done|total)=(\d+)/g —— 第 1/2 组都在模式里。 */
-  ["src/app/api/custom-nodes/route.ts|kv|1", "exec 第 1 组"],
-  ["src/app/api/custom-nodes/route.ts|kv|2", "exec 第 2 组"],
-  /* /^#{1,3}\s+(.+?)\s*$/ —— 第 1 组是标题文本。 */
-  ["src/components/studio/workflow-utils.ts|match|1", "exec 第 1 组"],
-  /* /frame-ancestors([^;]*)/i —— 第 1 组是指令值。 */
-  ["src/lib/comfy/comfy-embed.ts|directive|1", "exec 第 1 组"],
-  /* /\s*\(([^)]+)\)\s*$/ —— 第 1 组是括号里的库名。 */
-  ["src/lib/comfyui/node-titles.ts|parenMatch|1", "exec 第 1 组"],
-  /* /^\s*([\w.-]+)\s*=\s*(.*?)\s*$/ —— 第 2 组是值（可以为空串）。 */
-  ["src/lib/envfile.ts|match|2", "exec 第 2 组"],
-  /* /```(?:json)?\s*([\s\S]*?)```/i —— 第 1 组是围栏内容。 */
-  ["src/lib/llm/parse.ts|fence|1", "exec 第 1 组"],
-  /* 地点 / 时间词表 —— 第 1 组就是命中的词。 */
-  ["src/lib/workshop/script-parser.ts|locMatch|1", "exec 第 1 组"],
-  ["src/lib/workshop/script-parser.ts|timeMatch|1", "exec 第 1 组"],
   /* drizzle `or(...)`：传了判据必有返回（类型上是 `SQL | undefined`）。 */
-  ["src/lib/core/repository-skill.ts|call:or|", "drizzle or() 传入判据时必有返回"],
+  ["src/lib/core/repository-skill.ts|list|call:or|", "drizzle or() 传入判据时必有返回"],
 ]);
+
+/**
+ * 所在函数名锚点：变量/方法名或箭头函数所赋的变量名；找不到归属时回落 `<top>` / `<anonymous>`。
+ * 行号会漂、函数改名也会漂，但函数名是「站点在哪个函数里」的最小语义锚点。
+ *
+ * @param {import("typescript").Node} node
+ * @returns {string}
+ */
+function enclosingAnchor(node) {
+  let current = /** @type {import("typescript").Node | undefined} */ (node.parent);
+  while (current !== undefined) {
+    if (ts.isFunctionDeclaration(current) && current.name) {
+      return current.name.text;
+    }
+    if (ts.isMethodDeclaration(current)) {
+      return current.name.getText(current.getSourceFile());
+    }
+    if (ts.isArrowFunction(current) || ts.isFunctionExpression(current)) {
+      const parent = current.parent;
+      if (ts.isVariableDeclaration(parent) && ts.isIdentifier(parent.name)) {
+        return parent.name.text;
+      }
+      if (ts.isPropertyAssignment(parent)) {
+        return parent.name.getText(current.getSourceFile());
+      }
+      if (ts.isPropertyDeclaration(parent) && ts.isIdentifier(parent.name)) {
+        return parent.name.text;
+      }
+      return "<anonymous>";
+    }
+    current = current.parent;
+  }
+  return "<top>";
+}
 
 /**
  * 这条 `!` 是不是已登记的合法形态（见 {@link LEGIT_SITES}）?
  *
- * 判据只看**形状**，不看行号：`<ident>!` / `<ident>[<idx>]!` / `or(...)!`。
+ * 判据只看**形状 + 所在函数锚点**，不看行号：`<ident>!` / `<ident>[<idx>]!` / `or(...)!`。
  *
  * @param {string} rel 仓库根相对路径
  * @param {import("typescript").NonNullExpression} node
  * @returns {boolean}
  */
 function isLegitSite(rel, node) {
+  const anchor = enclosingAnchor(node);
   const expr = node.expression;
   if (ts.isCallExpression(expr) && ts.isIdentifier(expr.expression)) {
-    return LEGIT_SITES.has(`${rel}|call:${expr.expression.text}|`);
+    return LEGIT_SITES.has(`${rel}|${anchor}|call:${expr.expression.text}|`);
   }
   if (!ts.isElementAccessExpression(expr)) {
     return false;
@@ -119,7 +131,7 @@ function isLegitSite(rel, node) {
   /* `a!`（不带下标）是这个函数要放行的形态，而类型层仍把 `argumentExpression` 声明成必填；
    * 连 `?.` 一起写只会得到一个「多余可选链」的读数 —— 那念的是类型声明，不是这里的代码。 */
   const index = expr.argumentExpression.getText();
-  return LEGIT_SITES.has(`${rel}|${target.text}|${index}`);
+  return LEGIT_SITES.has(`${rel}|${anchor}|${target.text}|${index}`);
 }
 
 /** 递归收集 .ts/.tsx 文件(跳过测试与 .d.ts)。 */

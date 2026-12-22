@@ -9,7 +9,7 @@ import { contentLengthOverLimit } from "~/server/lib/upload-limit";
 import { uniqueStamp } from "~/lib/unique-id";
 import { extOfPath } from "~/lib/media/mime-ext";
 import { fixed } from "~/lib/number-format";
-import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
+import { rejectUnguardedWrite } from "~/server/lib/rest-write-guard";
 
 /** ComfyUI 不可达（未运行 / 端口不通）的判据：这些形态才值得触发自动启动。 */
 function isUnreachable(msg: string): boolean {
@@ -27,10 +27,10 @@ export async function POST(req: NextRequest) {
   if (!user) {
     return unauthorizedResponse();
   }
-  /* 同源闸（#4723）：写端点统一入口，判据见 ~/server/lib/same-origin。 */
-  const crossOrigin = rejectCrossOriginWrite(req);
-  if (crossOrigin !== null) {
-    return crossOrigin;
+  /* 写端点两道闸（同源 + 限流，写端点统一挂载）：素材上传（批量选图会连发，写盘 + 转码）（60 次 / 10s 滑动窗口）。 */
+  const blocked = rejectUnguardedWrite(req, "upload", 60);
+  if (blocked !== null) {
+    return blocked;
   }
 
   /* Content-Length 预拒（#4451）：挡住「先全量缓冲几 GB 再拒绝」的 OOM 形态；

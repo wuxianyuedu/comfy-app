@@ -221,6 +221,39 @@ describe("main：判红只给新增行，全仓档只出读数", () => {
   });
 });
 
+describe("扫描面：Rust 壳的 .rs 与别处同口径", () => {
+  it("改动面档：.rs 新增行里的引用会判红", () => {
+    const rel = "src-tauri/src/lib.rs";
+    const rows = new Map([[rel, [{ line: 101, text: `// 退出前确认 ${ref(7172)}` }]]]);
+    const result = main({
+      argv: ["--staged"],
+      cwd: workdir,
+      rows,
+      log: () => undefined,
+      run: gitOnlyRun().run,
+      env: {},
+    });
+    expect(result.code).toBe(1);
+    expect(result.files).toBe(1);
+    expect(result.problems).toEqual([`${rel}:101 — 出现了 tracker 引用 ${ref(7172)}`]);
+  });
+
+  it("整文件档：.rs 计入扫描面，不静默放行", () => {
+    const rel = write("src-tauri/src/lib.rs", `// 退出前确认 ${ref(7172)}\n`);
+    const result = main({
+      argv: [],
+      cwd: workdir,
+      files: [rel],
+      log: () => undefined,
+      run: gitOnlyRun().run,
+      env: {},
+    });
+    expect(result.files).toBe(1);
+    expect(result.code).toBe(1);
+    expect(result.problems).toEqual([`${rel}:1 — 出现了 tracker 引用 ${ref(7172)}`]);
+  });
+});
+
 describe("判据不是空转：它接在真实文件系统上", () => {
   it("读不到的落点计入扫描面，不静默当「这一份没引用」", () => {
     const result = main({

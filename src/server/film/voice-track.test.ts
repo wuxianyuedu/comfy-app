@@ -33,6 +33,29 @@ describe("resolveVoice", () => {
   it("脏值不猜：非对象 / 非数字语速被丢掉", () => {
     expect(resolveVoice([], [], { dialect: 42, speed: -1, timbre: "" })).toEqual({});
   });
+
+  it("角色 voiceId 在 voice 绑定缺 timbre 时补作音色", () => {
+    expect(
+      resolveVoice(
+        [
+          { id: "c1", voice: { dialect: "普通话", speed: 1.1 }, voiceId: "v-role" },
+          { id: "c2", voiceId: "v-only" },
+        ],
+        ["c1"],
+        undefined,
+      ),
+    ).toEqual({ dialect: "普通话", speed: 1.1, timbre: "v-role" });
+    expect(resolveVoice([{ id: "c2", voiceId: "v-only" }], ["c2"], undefined)).toEqual({
+      timbre: "v-only",
+    });
+  });
+
+  it("voice.language 参与归一与 TTS 载荷", () => {
+    expect(resolveVoice([], [], { language: "zh-CN", timbre: "v" })).toEqual({
+      language: "zh-CN",
+      timbre: "v",
+    });
+  });
 });
 
 describe("ttsParamsOf", () => {
@@ -143,6 +166,24 @@ describe("buildDialogueMixArgs", () => {
       "copy",
       "/tmp/out.mp4",
     ]);
+  });
+
+  it("BGM 音量倍率、关闭闪避与 loudnorm 进入滤镜图", () => {
+    const args = buildDialogueMixArgs({
+      bgm: "/tmp/bgm.mp3",
+      bgmVolume: 0.4,
+      dialogueTracks: [{ file: "/tmp/a.mp3", start: 0 }],
+      ducking: false,
+      loudnorm: true,
+      output: "/tmp/out.mp4",
+      video: "/tmp/concat.mp4",
+    });
+    const fc = args[args.indexOf("-filter_complex") + 1] ?? "";
+    expect(fc).toContain("[2:a]volume=0.4[bgm]");
+    expect(fc).not.toContain("sidechaincompress");
+    expect(fc).toContain("[dg][bgm]amix=inputs=2:dropout_transition=0[a]");
+    expect(fc).toContain("[a]loudnorm=I=-16:TP=-1.5:LRA=11[al]");
+    expect(args).toContain("[al]");
   });
 });
 

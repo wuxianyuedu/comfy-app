@@ -28,7 +28,7 @@ vi.mock("~/components/ui/media-thumbnail", () => ({
       }
       // 只在挂载时回调一次（真实 MediaThumbnail 也只在 load 事件触发一次）；
       // 依赖里带上每渲染重建的 onLoad 会死循环。
-      // oxlint-disable-next-line react-hooks/exhaustive-deps
+      // oxlint-disable-next-line react-hooks/exhaustive-deps -- 依赖数组刻意收窄，只随指定标识变化而重跑
     }, []);
     return null;
   },

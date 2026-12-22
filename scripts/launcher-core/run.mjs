@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* sequential-await: 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序 */
 // 「一次运行」的日志锚点：runId / run.json / current 目录 / 退出归档 / 保留 / 诊断包。
 //
 // 布局（规范 §4，改布局先读那里）：
@@ -530,7 +531,6 @@ export async function pruneRuns(root, { now = Date.now(), delete: del } = {}) {
     const dir = path.join(runsDir(root), name);
     try {
       if (dirSize(dir) > RETENTION.zipAboveBytes && name.endsWith(".zip") === false) {
-        // oxlint-disable-next-line no-await-in-loop -- 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序
         await zipDirectory(dir, `${dir}.zip`);
         zipped++;
       }
@@ -591,9 +591,7 @@ export async function zipSources(entries, outFile) {
   let count = 0;
   for (const { dir, prefix } of entries) {
     for (const rel of collectFiles(dir)) {
-      // oxlint-disable-next-line no-await-in-loop -- 同上：逐文件串行压缩
       const data = await fs.promises.readFile(path.join(dir, rel));
-      // oxlint-disable-next-line no-await-in-loop -- 压缩在线程池跑（见 zipDirectory 注释）
       const raw = await deflateRawAsync(data);
       // store 与 deflate 取更小的那个：已压缩内容（如 png）deflate 后可能更大。
       const useStore = raw.length >= data.length;

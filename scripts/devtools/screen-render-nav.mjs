@@ -1,3 +1,4 @@
+/* sequential-await: 热键在水合之后才挂上：没开就重按，这是「一次问一次等」的重试 */
 /**
  * 逐界面设计审计 · 渲染态层 —— **怎么走到某一屏**（ISSUE #6134）。
  *
@@ -214,13 +215,10 @@ async function openViewViaPalette(page, label, viewId) {
   try {
     const input = page.getByPlaceholder("搜索视图…");
     for (let attempt = 0; attempt < 12; attempt += 1) {
-      // oxlint-disable-next-line no-await-in-loop -- 热键在水合之后才挂上：没开就重按，这是「一次问一次等」的重试
       if (await input.isVisible()) {
         break;
       }
-      // oxlint-disable-next-line no-await-in-loop -- 同上
       await page.keyboard.press("Control+k");
-      // oxlint-disable-next-line no-await-in-loop -- 同上：给面板一点出现的时间再判
       await page.waitForTimeout(400);
     }
     await input.waitFor({ state: "visible", timeout: 10_000 });
@@ -254,13 +252,10 @@ async function openSurface(page, which) {
     if (which === "palette") {
       const input = page.getByPlaceholder("搜索视图…");
       for (let attempt = 0; attempt < 12; attempt += 1) {
-        // oxlint-disable-next-line no-await-in-loop -- 热键在水合之后才挂上：没开就重按，这是「一次问一次等」的重试
         if (await input.isVisible()) {
           break;
         }
-        // oxlint-disable-next-line no-await-in-loop -- 同上
         await page.keyboard.press("Control+k");
-        // oxlint-disable-next-line no-await-in-loop -- 同上：给面板一点出现的时间再判
         await page.waitForTimeout(400);
       }
       await input.waitFor({ state: "visible", timeout: 10_000 });
@@ -303,13 +298,10 @@ async function openSurface(page, which) {
  */
 async function closeSurfaces(page) {
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    // oxlint-disable-next-line no-await-in-loop -- 收浮层是「按一次、看一眼」的串行重试，并发没有意义
     if ((await page.getByRole("dialog").count()) === 0) {
       return;
     }
-    // oxlint-disable-next-line no-await-in-loop -- 同上
     await page.keyboard.press("Escape");
-    // oxlint-disable-next-line no-await-in-loop -- 同上：等浮层收下去再判
     await page.waitForTimeout(300);
   }
   /* 日志面板不吃 Escape（它是非模态的开关）—— 再按一次它的热键。 */

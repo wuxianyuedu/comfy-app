@@ -11,7 +11,7 @@ import { isRecord } from "~/lib/is-record";
 import { isErrorResponse, readJsonRecord } from "~/server/lib/request-body";
 import { apiErrorBody } from "~/lib/api-error";
 import { unauthorizedResponse } from "~/server/lib/error-response";
-import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
+import { rejectUnguardedWrite } from "~/server/lib/rest-write-guard";
 
 export async function GET() {
   const user = await requireRequestUser();
@@ -26,10 +26,10 @@ export async function POST(req: NextRequest) {
   if (!user) {
     return unauthorizedResponse();
   }
-  /* 同源闸（#4723）：写端点统一入口，判据见 ~/server/lib/same-origin。 */
-  const crossOrigin = rejectCrossOriginWrite(req);
-  if (crossOrigin !== null) {
-    return crossOrigin;
+  /* 写端点两道闸（同源 + 限流，写端点统一挂载）：写工坊配置（覆盖式保存）（20 次 / 10s 滑动窗口）。 */
+  const blocked = rejectUnguardedWrite(req, "workshop-config", 20);
+  if (blocked !== null) {
+    return blocked;
   }
 
   const body = await readJsonRecord(req);

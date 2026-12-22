@@ -114,7 +114,7 @@ function callerLoc(): string {
 
     // 栈的形状：lines[0] 是 "Error"，lines[1] 是 " at log (…)"，lines[2] 才是真正的调用方。
 
-    // oxlint-disable-next-line typescript/prefer-nullish-coalescing
+    // oxlint-disable-next-line typescript/prefer-nullish-coalescing -- 此处需保留 || 语义（空串 / 0 也回退），不能换 ??
     const frame = lines[2] || lines[1] || "";
 
     const match = /\((?<file>[^():]+):(?<line>\d+):(?<col>\d+)\)/.exec(frame);

@@ -163,7 +163,7 @@ function writeSession(key: string, value: string): void {
   try {
     sessionStorage.setItem(key, value);
   } catch {
-    /* sessionStorage 被禁用（隐私模式）时放弃持久化，标记仅本轮生效 */
+    /* catch-ignore: sessionStorage 被禁用（隐私模式）时放弃持久化，标记仅本轮生效 */
   }
 }
 

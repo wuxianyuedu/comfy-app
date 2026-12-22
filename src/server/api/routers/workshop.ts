@@ -1,0 +1,249 @@
+import "server-only";
+
+import { TRPCError } from "@trpc/server";
+import { z } from "zod";
+import { authedProcedure, createTRPCRouter } from "~/server/api/trpc";
+import { createAppMediaExecutor } from "~/server/api/workshop-media-executor";
+import { sizeSpecFromText, toSizeSpec } from "~/lib/media/size-presets";
+import { APPROVAL_MODES, RUN_SOURCES } from "~/lib/production/run-types";
+
+const sizeArgs = z
+  .object({
+    clarity: z.string().optional(),
+    multiple: z.number().int().optional(),
+    ratio: z.string().optional(),
+    size: z.string().optional(),
+  })
+  .optional();
+
+function parseSize(
+  args: { clarity?: string; multiple?: number; ratio?: string; size?: string } | undefined,
+) {
+  if (!args) {
+    return undefined;
+  }
+  if (
+    (args.ratio !== undefined && args.ratio !== "") ||
+    (args.clarity !== undefined && args.clarity !== "") ||
+    args.multiple !== undefined
+  ) {
+    return toSizeSpec({ clarity: args.clarity, multiple: args.multiple, ratio: args.ratio });
+  }
+  if (args.size !== undefined && args.size !== "") {
+    return sizeSpecFromText(args.size, "image");
+  }
+  return undefined;
+}
+
+const composeArgs = {
+  audio: z
+    .object({
+      dialogue: z.boolean().optional(),
+      bgm: z
+        .union([
+          z.boolean(),
+          z.object({
+            ducking: z.boolean().optional(),
+            volume: z.number().min(0).max(2).optional(),
+          }),
+        ])
+        .optional(),
+      loudnorm: z.boolean().optional(),
+    })
+    .optional(),
+  sessionId: z.string().min(1),
+  render: z.boolean().optional(),
+  resolution: z.string().optional(),
+  fps: z.number().int().min(1).max(120).optional(),
+  strict: z.boolean().optional(),
+  title: z.string().optional(),
+};
+
+export const workshopRouter = createTRPCRouter({
+  renderShotImage: authedProcedure
+    .input(
+      z.object({
+        sessionId: z.string().min(1),
+        shotId: z.string().optional(),
+        characterId: z.string().optional(),
+        prompt: z.string().optional(),
+        negative: z.string().optional(),
+        workflowId: z.string().optional(),
+        referenceImages: z.array(z.string()).optional(),
+        referenceRoles: z.array(z.string()).optional(),
+        seed: z.number().optional(),
+        force: z.boolean().optional(),
+        size: sizeArgs,
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      return media.renderShotImage({
+        sessionId: input.sessionId,
+        shotId: input.shotId,
+        characterId: input.characterId,
+        prompt: input.prompt,
+        negative: input.negative,
+        workflowId: input.workflowId,
+        referenceImages: input.referenceImages,
+        referenceRoles: input.referenceRoles,
+        seed: input.seed,
+        force: input.force,
+        size: parseSize(input.size ?? undefined),
+      });
+    }),
+
+  renderShotVideo: authedProcedure
+    .input(
+      z.object({
+        sessionId: z.string().min(1),
+        shotId: z.string().min(1),
+        prompt: z.string().optional(),
+        negative: z.string().optional(),
+        frames: z.number().optional(),
+        fps: z.number().optional(),
+        useFirstFrame: z.boolean().optional(),
+        force: z.boolean().optional(),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      return media.renderShotVideo(input);
+    }),
+
+  getVideoStatus: authedProcedure
+    .input(z.object({ sessionId: z.string().min(1), shotId: z.string().min(1) }))
+    .query(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      return media.getVideoStatus(input);
+    }),
+
+  composeFinal: authedProcedure.input(z.object(composeArgs)).mutation(async ({ input }) => {
+    const media = createAppMediaExecutor();
+    return media.compose(input);
+  }),
+
+  /* 提交即回（ISSUE 7032）：stdio 的 HTTP 执行器经这两个过程把提交交给应用内
+   * 同一入口 —— 与 renderShotImage / composeFinal（阻塞版，UI 用）并存不互代。 */
+  submitShotImage: authedProcedure
+    .input(
+      z.object({
+        sessionId: z.string().min(1),
+        shotId: z.string().optional(),
+        characterId: z.string().optional(),
+        prompt: z.string().optional(),
+        negative: z.string().optional(),
+        workflowId: z.string().optional(),
+        referenceImages: z.array(z.string()).optional(),
+        referenceRoles: z.array(z.string()).optional(),
+        seed: z.number().optional(),
+        force: z.boolean().optional(),
+        size: sizeArgs,
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      return media.submitShotImage({
+        sessionId: input.sessionId,
+        shotId: input.shotId,
+        characterId: input.characterId,
+        prompt: input.prompt,
+        negative: input.negative,
+        workflowId: input.workflowId,
+        referenceImages: input.referenceImages,
+        referenceRoles: input.referenceRoles,
+        seed: input.seed,
+        force: input.force,
+        size: parseSize(input.size ?? undefined),
+      });
+    }),
+
+  submitCompose: authedProcedure.input(z.object(composeArgs)).mutation(async ({ input }) => {
+    const media = createAppMediaExecutor();
+    return media.submitCompose(input);
+  }),
+
+  /* 统一任务状态查询：成片合成任务的账本在应用进程里（compose:<sessionId>），
+   * stdio 那侧查不到 task 表 ⇒ 状态查询也收口到应用执行器（task.get 只认
+   * 工作流任务行）。 */
+  getTaskStatus: authedProcedure
+    .input(z.object({ taskId: z.string().min(1) }))
+    .query(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      return media.getTaskStatus(input.taskId);
+    }),
+
+  startRun: authedProcedure
+    .input(
+      z.object({
+        sessionId: z.string().min(1),
+        approvalMode: z.enum(APPROVAL_MODES).optional(),
+        autoReview: z.boolean().optional(),
+        goal: z.string().max(500).optional(),
+        imageWorkflowId: z.string().optional(),
+        videoWorkflowId: z.string().optional(),
+        source: z.enum(RUN_SOURCES).optional(),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      return media.startRun(input);
+    }),
+
+  listVoices: authedProcedure
+    .input(z.object({ sessionId: z.string().min(1) }))
+    .query(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      if (media.listVoices === undefined) {
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "应用媒体执行器未实现 listVoices",
+        });
+      }
+      return media.listVoices(input);
+    }),
+
+  synthesizeShotAudio: authedProcedure
+    .input(
+      z.object({
+        sessionId: z.string().min(1),
+        shotId: z.string().min(1),
+        text: z.string().optional(),
+        voiceId: z.string().optional(),
+        speed: z.number().positive().optional(),
+        ttsWorkflowId: z.string().optional(),
+        waitSeconds: z.number().int().min(1).max(55).optional(),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      if (media.synthesizeShotAudio === undefined) {
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "应用媒体执行器未实现 synthesizeShotAudio",
+        });
+      }
+      return media.synthesizeShotAudio(input);
+    }),
+
+  uploadShotAudio: authedProcedure
+    .input(
+      z.object({
+        sessionId: z.string().min(1),
+        shotId: z.string().min(1),
+        dataUrl: z.string().optional(),
+        path: z.string().optional(),
+        fileName: z.string().optional(),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      if (media.uploadShotAudio === undefined) {
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "应用媒体执行器未实现 uploadShotAudio",
+        });
+      }
+      return media.uploadShotAudio(input);
+    }),
+});

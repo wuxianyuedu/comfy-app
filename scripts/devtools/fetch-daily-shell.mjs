@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* sequential-await: 退避重试必须逐次等待，不能并行 */
 /**
  * fetch-daily-shell.mjs — 从 CNB 站内每日成品（滚动 nightly Release）获取纯壳单文件，
  * 落到本地指定位置并按需补项目根快捷方式（ISSUE #3699）。
@@ -308,7 +309,6 @@ export async function writeFileAtomic(outAbs, bytes, opts = {}) {
   fs.writeFileSync(tmp, bytes);
   const delays = opts.delays ?? RENAME_RETRY_DELAYS_MS;
   const sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
-  /* oxlint-disable no-await-in-loop -- 退避重试必须逐次等待，不能并行 */
   for (let attempt = 0; ; attempt++) {
     try {
       fs.renameSync(tmp, outAbs);
@@ -328,7 +328,6 @@ export async function writeFileAtomic(outAbs, bytes, opts = {}) {
       await sleep(delays[attempt] ?? 0);
     }
   }
-  /* oxlint-enable no-await-in-loop */
 }
 
 /**

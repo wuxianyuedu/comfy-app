@@ -32,6 +32,14 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 const read = (rel: string) => readFileSync(path.join(ROOT, rel), "utf8");
 const CNB = read(".cnb.yml");
 
+/** 取 step 块内 `CNB_PULL_REQUEST_MERGE_SHA` 的赋值行，并断言「先按事件分形态」这一公共前提。 */
+const mergeShaAssignmentLine = (block: string, label: string) => {
+  const line = block.split("\n").find((l) => l.trim().startsWith("CNB_PULL_REQUEST_MERGE_SHA:"));
+  expect(line, `${label}：赋值行不在场`).toBeTruthy();
+  expect(line, `${label} 没先按事件分形态`).toContain("github.event_name == 'repository_dispatch'");
+  return line!;
+};
+
 /** 顶层键块：从 `^key:$` 到下一个**非注释**的顶格行（或 EOF）。 */
 const topLevelBlock = (text: string, key: string): string | null => {
   const lines = text.split("\n");
@@ -152,28 +160,114 @@ describe("GA workflow 结构真解析（接住退役的 actionlint 位，#3504�
     }
   });
 
-  /* ISSUE #6189：relay marker 的 `sha=` 是「这条日志属于哪一笔」。`CNB_PULL_REQUEST_MERGE_SHA`
+  /* ISSUE 6189：relay marker 的 `sha=` 是「这条日志属于哪一笔」。`CNB_PULL_REQUEST_MERGE_SHA`
    * 在某些派发形态下取到空串，而按需派发恒带 `inputs.head_sha`（= PR 的预合并 sha）——
-   * 末位兜它一格，否则 marker 是空 sha、本地读者一律不认（#6091），日志搬来了也读不到。
-   * 同样必须先判 `github.event_name`（`repository_dispatch` 上 `inputs` 不存在，#6133）。 */
-  it("pr-gate.yml：relay 的身份 sha 末位兜 `inputs.head_sha`（先按事件分形态）", () => {
+   * 末位兜它一格，否则 marker 是空 sha、本地读者一律不认（6091），日志搬来了也读不到。
+   * 同样必须先判 `github.event_name`（`repository_dispatch` 上 `inputs` 不存在，6133）。
+   * ISSUE 7220：同名键在两个 step 上语义**已分家**——relay 那枚兜 `inputs.head_sha`
+   * 只是**日志身份**（6189 原意，只进 marker 不进判决面）；结论回调那枚**不许兜**
+   * （按需档绿经兜底绑到源分支头 sha 的 commit-status，`belongsToOtherRun` 第二层
+   * 比本跑分支头认不下是别人 ⇒ 假绿直接翻掉承重红，PR 7205 现场）。守卫按格分形态。 */
+  it("pr-gate.yml：relay 的身份 sha 末位兜 `inputs.head_sha`，结论回调格不许兜（先按事件分形态）", () => {
     const text = read(".github/workflows/pr-gate.yml");
-    /** 每一处 `key:` 赋值（同名键在两个 step 上各有一枚，**两处都要兜**）。 */
-    const values = (key: string) =>
-      text
-        .split("\n")
-        .filter((l) => l.trim().startsWith(`${key}:`))
-        .map((l) => l.trim());
-    for (const key of ["CNB_PULL_REQUEST_MERGE_SHA", "GA_LOG_MERGE_SHA"]) {
-      const hits = values(key);
-      expect(hits.length, `${key} 不在场`).toBeGreaterThan(0);
-      for (const value of hits) {
-        expect(value, `${key} 没先按事件分形态`).toContain(
-          "github.event_name == 'repository_dispatch'",
-        );
-        expect(value, `${key} 没有兜 inputs.head_sha`).toContain("inputs.head_sha");
-      }
+    /** 按 step 切块（`      - name:` 起一行一块，块内含 env 赋值与旗标键）。 */
+    const steps = text.split(/^ {6}- name: /m).slice(1);
+    expect(steps.length, "pr-gate.yml 连 step 都切不出来，守卫失明").toBeGreaterThan(1);
+    /** 找出含指定 env 键赋值行的 step 块（行首以 `键:` 开头，注释行以 # 开头不算）。 */
+    const stepWith = (key: string) =>
+      steps.filter((s) => s.split("\n").some((l) => l.trim().startsWith(`${key}:`)));
+    // 结论回调格（带 GA_ON_DEMAND 旗标那枚）：恒按自动档取值，**不许**兜 inputs.head_sha。
+    const callbackSteps = stepWith("GA_ON_DEMAND");
+    expect(callbackSteps.length, "结论回调格找不到（GA_ON_DEMAND 旗标不在场）").toBe(1);
+    const callbackLine = mergeShaAssignmentLine(
+      callbackSteps[0]!,
+      "结论回调格 CNB_PULL_REQUEST_MERGE_SHA",
+    );
+    expect(
+      callbackLine,
+      "结论回调格不许兜 inputs.head_sha（7220 fail-closed：兜底会把按需档假绿绑进承重 status）",
+    ).not.toContain("inputs.head_sha");
+    // relay 格（带 GA_LOG_ON_DEMAND 旗标那枚）：身份兜底保留（6189 原意，只进 marker）。
+    const relaySteps = stepWith("GA_LOG_ON_DEMAND");
+    expect(relaySteps.length, "relay 格找不到（GA_LOG_ON_DEMAND 旗标不在场）").toBe(1);
+    const relayLine = mergeShaAssignmentLine(relaySteps[0]!, "relay 格 CNB_PULL_REQUEST_MERGE_SHA");
+    expect(relayLine, "relay 格没有兜 inputs.head_sha").toContain("inputs.head_sha");
+    // GA_LOG_MERGE_SHA：relay 脚本自己读的同源身份键，与 relay 格逐字同形态。
+    const logHits = text
+      .split("\n")
+      .filter((l) => l.trim().startsWith("GA_LOG_MERGE_SHA:"))
+      .map((l) => l.trim());
+    expect(logHits.length, "GA_LOG_MERGE_SHA 不在场").toBe(1);
+    for (const value of logHits) {
+      expect(value, "GA_LOG_MERGE_SHA 没先按事件分形态").toContain(
+        "github.event_name == 'repository_dispatch'",
+      );
+      expect(value, "GA_LOG_MERGE_SHA 没有兜 inputs.head_sha").toContain("inputs.head_sha");
     }
+  });
+
+  /* 按需档（`workflow_dispatch`）没有 client_payload ⇒ `CNB_COMMIT` 此前恒空串 ⇒
+   * `syntheticMergeRange()` 命中「没有 CNB_COMMIT ⇒ 没有可用的判决面」⇒ 这一条记「没判」⇒
+   * `ci-heavy-gates` 按「没判 1 条」退 1 ⇒ 整格 failure（搬日志那一跑恒红，评论把
+   * 「按需跑的形态缺口」念成「GA 判红」）。
+   * 取值形状与顶层 `CNB_PULL_REQUEST_TARGET_SHA` **逐字同形**（`payload || inputs`）：自动档
+   * 读 payload 那一侧、按需档读 `github.event.inputs` 那一侧 —— 顶层那枚一直在这么写、
+   * 自动档也一直在这么跑，所以这里不另造第二种形态（`inputs` 上下文只在
+   * `workflow_dispatch` 上存在，`github.event.inputs` 才是两种事件都求值得出的键）。 */
+  it("pr-gate.yml：重档那一格的 CNB_COMMIT 按需档也有取值（与 CNB_PULL_REQUEST_TARGET_SHA 同形），不再恒空", () => {
+    const text = read(".github/workflows/pr-gate.yml");
+    const lines = text
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l.startsWith("CNB_COMMIT:"));
+    expect(lines.length, "CNB_COMMIT 赋值行不在场").toBe(1);
+    const line = lines[0] ?? "";
+    expect(line, "CNB_COMMIT 没有读 payload 的 cnb_commit（自动档的来源）").toContain(
+      "client_payload.cnb_commit",
+    );
+    expect(
+      line,
+      "CNB_COMMIT 没有按需档的取值（github.event.inputs.head_sha）⇒ 按需跑这一条判据恒记「没判」⇒ 整格红",
+    ).toContain("github.event.inputs.head_sha");
+    /* 基线（目标分支 sha）那一枚同一形态：按需档要 `inputs.base_sha`。 */
+    expect(text, "顶层 CNB_PULL_REQUEST_TARGET_SHA 没有按需档的取值").toContain(
+      "CNB_PULL_REQUEST_TARGET_SHA: ${{ github.event.client_payload.base_sha || github.event.inputs.base_sha",
+    );
+    /* 两枚的形态必须一致：只改一枚（按需档能取值、另一枚不能）就是只修一半。 */
+    const targetLines = text
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l.startsWith("CNB_PULL_REQUEST_TARGET_SHA:"));
+    expect(targetLines.length, "顶层 CNB_PULL_REQUEST_TARGET_SHA 不在场").toBe(1);
+    for (const l of [line, targetLines[0] ?? ""]) {
+      expect(l, "没有 `client_payload` 那一侧").toContain("github.event.client_payload.");
+      expect(l, "没有 `github.event.inputs` 那一侧（按需档）").toContain("github.event.inputs.");
+    }
+  });
+
+  /* 自动档 relay 的第二个身份（marker 的 `head_sha=`）必须取 `client_payload.cnb_commit`
+   * —— 那是源分支头（与 CNB `pull_request` build 那一行的 `sha` 逐字同一枚，也就是本地
+   * 认领口径）。payload 的 `head_sha` 是平台合成的 merge 提交（镜像工作区 HEAD），本地
+   * 永远不会拿它当目标 sha ⇒ 写进 marker 也认领不上，`sha-mismatch` 与随之而来的按需
+   * 重跑照旧。这一格把「取的是哪一枚」钉住：写回 `head_sha` 当场红。 */
+  it("pr-gate.yml：relay 的第二身份 `GA_RELAY_HEAD_SHA` 取 `client_payload.cnb_commit`（不是合成 merge 的 `head_sha`）", () => {
+    const text = read(".github/workflows/pr-gate.yml");
+    const hits = text
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l.startsWith("GA_RELAY_HEAD_SHA:"));
+    expect(hits.length, "GA_RELAY_HEAD_SHA 不在场 —— marker 的第二身份没人写").toBe(1);
+    const line = hits[0] ?? "";
+    expect(line, "第二身份没先按事件分形态（repository_dispatch 上 inputs 不存在）").toContain(
+      "github.event_name == 'repository_dispatch'",
+    );
+    expect(line, "第二身份取的是源分支头 `cnb_commit`").toContain(
+      "github.event.client_payload.cnb_commit",
+    );
+    expect(
+      line,
+      "第二身份不许取 payload 的 `head_sha` —— 那是平台合成 merge，本地认领口径里没有它",
+    ).not.toContain("client_payload.head_sha");
   });
 
   it("每日档与桌包档带定时（北京时间 01:37 / 03:37），cron 逐字", () => {

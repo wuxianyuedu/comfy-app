@@ -195,6 +195,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 ✅ node scripts/gates/check-ui-logic-separation.cjs   # 视图层 IO 硬闸（命中即阻断，见 17）
 ✅ node scripts/gates/check-passive-view-io.cjs --staged # 视图层「组件体自己取数」硬闸：众视图共用的提示级组件（徽标 / 图标 / 小标签）里调 `useTRPC()` / `useQuery(` / `use<X>Format()` / 裸 `fetch(` 即红（#5472；规范 17 §17.3.1）。`check-ui-logic-separation` 判的是「视图文件里出现取数」，判不到「组件体自己另开一条通道」
 ✅ node scripts/gates/check-write-origin-gate.cjs   # 写端点同源闸覆盖硬闸：带 POST/PUT/DELETE/PATCH 的 REST 路由必须过 `~/server/lib/same-origin` 的统一同源出口（#4723；跨站「简单请求」不经 preflight，鉴权在单用户模式不构成边界）
+✅ node scripts/gates/check-write-rate-limit.cjs   # 写端点限流覆盖硬闸：带 POST/PUT/DELETE/PATCH 的 REST 路由必须挂 `~/server/lib/rest-rate-limit` 的滑动窗口（或直接 `checkRateLimit`），或经同目录委托模块挂上；确实不该挂的在 `scripts/gates/.write-rate-limit-exempt.json` 登记带理由的豁免，台账双向对账（漏挂红、豁免留着不撤也红）。tRPC 侧的全量档挂在 `authedProcedure` 的 mutation 分支上，敏感操作另有更严的 `rateLimitedProcedure`
 ✅ node scripts/gates/check-server-bare-fetch.cjs   # 服务端出网收口硬闸：src/server、src/app/api 与声明服务端身份的 src/lib 模块内出现绕过 safeFetch 的裸 `fetch(` 即红（#4724；safeFetch 本体不在扫描面）
 ✅ node scripts/gates/check-changelog-fragments.cjs
 ✅ node scripts/gates/check-changelog-versions.cjs # 待发段落的**来源锚** ⇄ 条目归属：锚写歪了 / 解析不出提交 / 同一 ISSUE 号跨锚分裂（见 §13.10.6）
@@ -5890,8 +5891,8 @@ pnpm run docs            # 只生成一份到本机 docs/api/（已 gitignore，
 `RegExpExecArray` 的捕获组（`m[2]!`、`match[1]!`）与 drizzle 的判据构造
 （`or(...)!`）：它们的下标/返回值**在结构上必然存在**，`!` 不是省略判据，而是
 唯一准确的表达（写 `?? ""` 会把「匹配到了但组是空」也吞掉）。键是
-**「文件 + 变量名 + 组下标」而不是行号**——行号会随无关改动漂移，漂了就等于
-没登记。
+**「文件 + 所在函数名 + 变量名 + 组下标」而不是行号**——行号会随无关改动漂移，漂了就等于
+没登记；函数名锚点让同文件的同名变量在不同函数里不再一刀放行。
 
 新登记一条的门槛：必须能指着代码说出「这个下标/返回值在**结构上**必然存在」
 （正则组的定义、被调方的返回契约），而不是「跑起来没出过问题」。
@@ -8015,13 +8016,15 @@ tsc 红」—— 被 `@ts-nocheck` 摘掉的那份**一条红都不会产生**�
 
 **这一档判什么**（`node scripts/gates/check-ts-nocheck-ledger.cjs`，退 0 / 1 / 2 = 过 / 阻断 / 没结论）：
 
-| 方向                   | 判据                                                                                 | 不做会怎样                                                                                                                          |
-| ---------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| **清单外新增**         | 源码里有 `@ts-nocheck`、台账 `scripts/gates/.ts-nocheck-baseline.json` 里没有它 ⇒ 红 | 「写一行就生效」的通道原样留着，这就是本单要关的那一格                                                                              |
-| **台账陈旧（双向拦）** | 台账里有、源码里已经没有了 ⇒ 红                                                      | 收紧一份却把条目留着，这张表就开始说假话，而它此后不会再有任何一次机会被发现（同 `check-eslint-exemptions.cjs` 判陈旧豁免那条理由） |
-| **逐条必须有理由**     | 源码那一行的 `-- <原因>` 与台账的 `reason` 都要过下限（12 字）且不是占位说法         | 「历史遗留」说的是「这件事还没有答案」，而这一格要的正是答案                                                                        |
+| 方向                   | 判据                                                                                                              | 不做会怎样                                                                                                                          |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| **清单外新增**         | 源码里有 `@ts-nocheck`、台账 `scripts/gates/.ts-nocheck-baseline.json` 里没有它 ⇒ 红                              | 「写一行就生效」的通道原样留着，这就是本单要关的那一格                                                                              |
+| **台账陈旧（双向拦）** | 台账里有、源码里已经没有了 ⇒ 红                                                                                   | 收紧一份却把条目留着，这张表就开始说假话，而它此后不会再有任何一次机会被发现（同 `check-eslint-exemptions.cjs` 判陈旧豁免那条理由） |
+| **逐条必须有理由**     | 源码那一行的 `-- <原因>` 与台账的 `reason` 都要过下限（12 字）且不是占位说法                                      | 「历史遗留」说的是「这件事还没有答案」，而这一格要的正是答案                                                                        |
+| **src 零容忍**         | 扫描面为 `src` / `scripts` / `tests` / `tools`；`src/**` 出现 `@ts-nocheck` 即红、不进台账                        | 应用代码没有豁免额度，出现即回到类型面                                                                                              |
+| **条数棘轮**           | 台账相对 `origin/master` 同名台账只减不增；新增条目须带 `movedFrom`（主干条数）+ `movedIssue`（单号），无签字即红 | 新增一条豁免必须显形为一次判断，不能写一行就生效                                                                                    |
 
-三条口径各有一处**刻意**：
+三条口径各有一处**刻意**（另加一条相对主干的条数棘轮，见上表）：
 
 - **台账里不记份数**。份数是**读数**（`parseNocheck` 每次现算），写进台账就是第二份会漂的
   副本 —— §13.5.14.1 的 `face` 字段 2026-11-01 一天里被 8 个人各改一次（#2939…#2955）就是
@@ -8054,10 +8057,10 @@ tsc 红」—— 被 `@ts-nocheck` 摘掉的那份**一条红都不会产生**�
 退 0 的语义是「额度已收到」，而一份也没进账 —— 那是假绿）。陈旧条目的清理是判断（删了？
 改名了？），让脚本自己删就是「手改一下就把额度腾出来」的另一条通道。
 
-规则自测：`tests/ts-nocheck-ledger.test.ts`（18 条）—— 纯判决（`judge` / `reasonDefect` /
-`parseNocheck` / `narrowToStaged` 四支各喂夹具）与临时夹具检出里的真子进程（新增红 / 陈旧红 /
-台账缺失退 2 / JSON 坏退 2 / 面为空退 2 / `--report` 不参与退码 / `--update` 只加不减且
-拒退 0），外加一条**真仓正控**（本仓台账今天必须对得上）。
+规则自测：`tests/ts-nocheck-ledger.test.ts`（24 条）—— 纯判决（`judge` / `reasonDefect` /
+`parseNocheck` / `narrowToStaged` 四支各喂夹具，含 src 零容忍与相对主干新增签字）与临时夹具
+检出里的真子进程（新增红 / 陈旧红 / src 下出现即红 / 未签字新增红 / 台账缺失退 2 / JSON 坏退 2 /
+面为空退 2 / `--report` 不参与退码 / `--update` 只加不减且拒退 0），外加一条**真仓正控**（本仓台账今天必须对得上）。
 
 #### 13.5.15 依赖构建脚本 ⇄ `allowBuilds` 对账（`node scripts/gates/check-allow-builds.cjs`）
 
@@ -10799,6 +10802,77 @@ tag  同理，把 commit 换成 /-/git/tag-annotations/{tag}
 写死：`bindChannel` 收 `json` 旗标，机器档一行散文都不发（结论由那一行的 `code` 承载），
 并补了一条用例钉住「绑定命中时 `--json` 仍只有那行机器读数」。
 
+##### 13.5.33.16 2026-12-22 GA 判红/全量评论看不出成败、`--brief` 摘要漏判据级失败点（本仓）
+
+**改的是评论正文与摘要抽取，不动任何判定。** 一次判红/全量档的 PR 截图暴露一件事：GA 全量档
+（`scope=all`）那一条评论只写「GA 日志（run …）：4 个 job」+ 一行取回出口，读者读不出
+这一跑**是绿还是红**。同一次现场的两处根因：
+
+1. 上一轮删掉「判决 / 送达」两段解释时，`GA_JOB_RESULTS` 折出的结论也一起没了
+   （`ctx.verdictReadout` 传进 `relayLogs` 却没人读）⇒ 判绿与判红的评论只剩标题上
+   「个 job / 个失败 job」的差别，`scope=all` 那一档更是绿红同形；
+2. 摘要抽取面只认「文件(行,列) → 错误行」：判据级失败行（`[红] <判据>（退出码 …）`、
+   `[skip] <判据>（这一条没判：…）`）与整格红的日志**共用**那一形 —— 现场那一跑
+   77 条判据里「红 0、没判 1」，日志里一条编译器诊断都没有 ⇒ `extractFailureDigest`
+   回 0 条，`pnpm ship --gh-logs pr:<号> --brief` 与评论同时读成「没有失败点」；
+3. 摘要 0 条时评论直接跳过整块、什么都不说 —— 读者分不出「绿」还是「摘要没抽出来」。
+
+**落地的三件事**：
+
+| 面             | 动作                                                                                                                                                                                                                                                                                              |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 摘要抽取       | `extractFailureDigest` 补 `[红] <判据>（…）` 与 `[skip] <判据>（这一条没判：…）` 两形（`kind: gate-red` / `gate-skip`）；`renderCommentDigest` 标题带条数，与 `--brief` 同源                                                                                                                      |
+| 评论 / 描述    | `relayCommentBody` / `renderRelayDescriptionBlock` 各补一行 `relayVerdictLine`（判绿 / 判红 / 未判定 / `GA_JOB_RESULTS` 缺席，复用 `conclusionFromJobResults` / `verdictFromConclusion`）；按需档换标签为「本轮读数 · 不承重」；摘要 0 条时打 `RELAY_EMPTY_DIGEST_LINE`（「0 条可识别的失败行」） |
+| `--brief` 条数 | `renderBriefJob` 的条数改读 `digest.total`（去重后命中总数），不再拿 `rows.length` 比 —— 超上限时那行「…另有 N 条」会与它打架                                                                                                                                                                     |
+
+**边界**：评论里那一行是**只读读数**（`GA_JOB_RESULTS` 缺席时如实念「读不出」）；日志搬不到 /
+摘要抽 0 条都不改三态、不改本 run 的 conclusion、不拦合（与 §13.5.33.4 同口径）。marker 与
+附件链形状一字未动（本地读者只认这两件）。
+
+**逐笔对账**：`scripts/ship/ship-ga-logs-digest.mjs`（两种判据级形状 + 摘要标题）/
+`scripts/ci/ci-ga-logs-comment.mjs`（`relayVerdictLine` / `RELAY_EMPTY_DIGEST_LINE` /
+评论与描述各一行）/ `scripts/ci/ci-ga-logs-relay.mjs`（`jobResults` / `onDemand` 两项透传）/
+`scripts/ship/ship-gh-logs-render.mjs`（条数取 `total`）/ `tests/ci-ga-logs-relay.test.ts`
+（四档结论 + 绿红两形 + 空摘要 + 描述块同源）/ `tests/ship-ga-logs-digest.test.ts`
+（判据级两形 + 汇总噪声仍不冒充）/ `changelog.d/` 碎片。
+
+##### 13.5.33.17 2026-12-22 按需档 GA 跑的 `CNB_COMMIT` 恒空 ⇒ 重档「格式化提交与行为改动分离」恒记没判 ⇒ 整格红
+
+**按需搬日志（`api_trigger_ga_logs` → `workflow_dispatch`）那一跑，`heavy-gates` 恒 `failure`。**
+现场：那张 PR 自己的 CI 已绿（build `cnb-ucs-1kaepr0j8` = success），而为取日志发起的按需跑
+`51053640028`（scope=all）里 `== 51053640028 / job「heavy-gates」（failure）==` 那一行是
+
+```text
+[skip] 格式化提交与行为改动分离（这一条没判：没有 CNB_COMMIT，判不出这一跑是不是平台合成的合并预览）
+[重档] 结论：红（判据没跑 1 条）
+```
+
+**根因**：`.github/workflows/pr-gate.yml` 的 `heavy-gates` 顶层 env 只从**镜像 payload** 取
+`CNB_COMMIT`（`client_payload.cnb_commit`），`workflow_dispatch` 没有 payload ⇒ 空串 ⇒
+`scripts/reformat/reformat-preview-range.mjs` 的 `syntheticMergeRange()` 第一句就命中
+「没有 CNB_COMMIT ⇒ 没有可用的判决面」⇒ `ci-heavy-gates` 按「没判 1 条」退 1 ⇒ 整格 failure。
+同一份 workflow 的 `GA_LOG_MERGE_SHA` / `CNB_PULL_REQUEST_MERGE_SHA` 早就有 `|| inputs.*` 的兜底，
+只有这一枚没有（顶层 `CNB_PULL_REQUEST_TARGET_SHA` 有 `|| inputs.base_sha`，那一枚却仍然空 ——
+按需派发过去从不送 `inputs.base_sha`）。
+
+**落地的两件事**：
+
+| 面                | 动作                                                                                                                                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CNB_COMMIT`      | `heavy-gates` 顶层改成 `client_payload.cnb_commit \|\| github.event.inputs.head_sha`，与顶层 `CNB_PULL_REQUEST_TARGET_SHA` 逐字同形（两种触发形态各取自己那一侧）                           |
+| `inputs.base_sha` | `scripts/ci/ci-ga-logs-on-demand.mjs` 新增 `readPullBaseSha()`：平台 PR 详情的 `data.base.sha`（`cnb pulls get-pull -v`，平台池自带 `cnb` CLI + `CNB_TOKEN`），读不到就念一行并**不**送空串 |
+
+**边界（刻意的）**：读不到基线时**不编一枚**（`inputs.base_sha` 缺席 ⇒ 判据照旧退「没判」，
+与它一直以来的行为一致）；`--dry-run` 也读那一次（只读动作），计划里念的 `base_sha` 就是
+真会发出去的那一枚；`GA_LOG_*` 那一族没新增枚数（`GA_LOG_BASE_SHA` 的写法试过，最后改在
+CNB 侧现读 —— 少一个要两半各写一次的契约）。
+
+**逐笔对账**：`.github/workflows/pr-gate.yml`（`CNB_COMMIT` 那一行）/
+`scripts/ci/ci-ga-logs-on-demand.mjs`（`readPullBaseSha` + `inputs.base_sha` + 计划行里的
+`base_sha`）/ `tests/ci-ga-logs-on-demand.test.ts`（读数据 + 形状不对回空串 + 请求体真带
+`base_sha`）/ `tests/ci-ga-trigger-map.test.ts`（两枚赋值行同形 + 不含已废弃键）/
+`changelog.d/7280-ga-on-demand-reformat-face.md`。
+
 #### 13.5.34 2026-11-06 GA push 档：镜像仓 master 的文档链并行执行者（任务 3 并行期）
 
 新增 `.github/workflows/master-gate.yml`，在镜像仓 master 的 `push` 上跑文档链两格：
@@ -11616,7 +11690,7 @@ eslint 配置）：本机 1s 级；用库里那条 bin 的预算仍与 a11y 同�
   tsgolint 诉求面。
 - **复评触发**：同 #2638（全预设清零日），外加 tsgolint 引擎本身的大版本公告。
 
-**#2636 密钥扫描（gitleaks 之类）⇒ 不引入 gitleaks；且单子的「现状」读数不成立——判据已经在场。**
+**密钥扫描（gitleaks 之类）⇒ 不进 CI 常驻第二道闸；按需人工档另有一把 gitleaks 全历史扫描（见下），且单子的「现状」读数不成立——判据已经在场。**
 
 - 「仓内没有任何密钥扫描工具」搜漏了：`scripts/gates/check-tracked-secrets.cjs`（ISSUE #2157，
   launch-and-build.md §7.3 末节 / AGENTS 硬规则 17）就是这一格的执行者，两档都在岗——
@@ -11625,13 +11699,33 @@ eslint 配置）：本机 1s 级；用库里那条 bin 的预算仍与 a11y 同�
   **0 命中**。单子搜的是 `gitleaks / secret.?scan / 密钥扫描`，没搜 `tracked-secrets`
   这个名字——**搜不到 ≠ 不在场，判据 ⇄ 执行者以 `check-gate-executors.cjs` 的对账为准
   （§13.5.12）**。
-- gitleaks 相对现状的增量 = 更大的厂商签名库与熵检测；代价 = 二进制在这台节点的获取
-  （§13.5.3 那族下载根问题）+ 第二份规则源的去重口径（§13.5.29）+ 它必需的
-  allowlist/baseline——而现有判据**刻意没有**这三样（头注原话：那是「会被用来放走下一个
-  真凭据的通道」）。自研误报的学费仓里也付过一次：docs 里 redact 示例的占位密钥值曾被
-  通用密钥扫描器当真凭据误报。
-- **复评触发**：真实漏网事故且归因到形状缺口 ⇒ **扩现有判据的形状表**（`PREFIX_SHAPES`
-  一族），不引第二把尺。
+- **「不引入」的准确含义是不进 CI 常驻第二道闸**（不进 pre-commit、也不进 PR / 每日档流水线）：
+  密钥扫描这一格的**日常判决**只有一把尺 —— `check-tracked-secrets.cjs` 的三类形状表
+  （前缀锚定 / 赋值式 / URL 内嵌，形状名单是 `PREFIX_SHAPES` 一族）。
+- **按需人工档另有一把 gitleaks 全历史扫描**：`scripts/gates/check-secrets-history.mjs`
+  （`quality-gate.mjs` 的 `secretsHistory`，`run: false`；执行者登记在
+  `scripts/gates/.on-demand-duties.json` 的 `secrets-history` 行，不进钩子的理由同 §13.5.4
+  那条「全历史扫描与本次提交无关、且要外部 gitleaks 二进制」）。它扫的是**全历史**
+  （`git log --all`，配置在仓库根 `.gitleaks.toml`：默认规则 + 逐条核实过的白名单），
+  输出只报「提交 · 文件:行 · 规则名」、绝不回显内容；gitleaks 缺失或跑不起来退 2，
+  **不冒充「全历史干净」**。跑它的现场是整理依赖 / 安全巡检时的一次人工动作。
+- **两把尺的分工**：日常形状闸判「这次带进来的文字」（`--staged` 增量面 + `--all` 全仓被
+  跟踪文本）；按需 gitleaks 判「历史上提交过、后来删掉也仍在仓里」那一格。它相对现状的增量
+  = 更大的厂商签名库与熵检测；代价 = 二进制在这台节点的获取（§13.5.3 那族下载根问题）+
+  第二份规则源的去重口径（§13.5.29）+ 它必需的 allowlist —— 这三样只住在**按需档**里，
+  日常判据**刻意没有**（头注原话：那是「会被用来放走下一个真凭据的通道」）。自研误报的学费
+  仓里也付过一次：docs 里 redact 示例的占位密钥值曾被通用密钥扫描器当真凭据误报。
+- **复评触发**：日常形状闸那一格 = 真实漏网事故且归因到形状缺口 ⇒ 扩 `PREFIX_SHAPES`
+  一族；按需 gitleaks 那一格**仍不进 CI 常驻**（要它上闸先得有去重口径 §13.5.29 与另一条
+  独立读数）。
+- **两套名单不是互相矛盾的两套**：`PREFIX_SHAPES` 是**形状名单**（哪些形态算凭据，日常闸判它）；
+  `.gitleaks.toml` 是 **gitleaks 默认规则 + 白名单**（哪些已核实不是凭据，按需档用）——
+  两份东西回答的是两个不同的问题，刻意不互抄（形状缺口改 `PREFIX_SHAPES`，白名单只改
+  `.gitleaks.toml`）。白名单只收「逐条核实 + 最窄锚定」的写法：正则整串锚定（`^…$`）或
+  `regexTarget = "line"` 整行锚定，不写无界子串、不按整笔提交豁免（`commits = […]`）——
+  那两种写法会把同一行 / 同一笔里的真凭据一起放走（实测：`LLM_API_KEY=` 作无界子串时，
+  `api_key: LLM_API_KEY=<真凭据>` 那一行从命中变成 0 命中）。形态由
+  `tests/check-secrets-history.test.ts` 的三条守卫钉住。
 
 **#2635 vitest `--shard`（跨 job 分片）⇒ 维持现状（单子的方案 1）。**
 
@@ -13745,6 +13839,14 @@ pnpm ship --gh-logs pr:3195 --dry-run            # 只念计划（含按需触�
   判据 `tests/ship-ga-logs-on-demand.test.ts` ⑥ 组（空 sha 不认 / 判红档不冒充 / 短 sha 比前缀 /
   同附件不算新落地 / 整链念「没落地」不念「已落地」/ 触发带 `GA_LOG_MERGE_SHA`）+
   `tests/ci-ga-logs-on-demand.test.ts` ② 组。
+- **自动档的第二身份取的是源分支头，不是合成 merge**：marker 的 `sha=` 绑预合并 sha
+  （verdict 同源），而本地 `--gh-logs` 的认领口径是 CNB `pull_request` build 那一行的
+  `sha` = **源分支头**，两者恒不同 ⇒ 自动档判红 relay 认领不上、每次都退而发起一次按需
+  重跑。补写第二身份（marker 的 `head_sha=`）时取的是 `client_payload.cnb_commit`：payload
+  的 `head_sha` 是**平台合成的 merge 提交**（镜像工作区 HEAD），本地永远不会拿它当目标 sha，
+  写进去等于没写。守卫在 `tests/ci-ga-trigger-map.test.ts`（写回 `head_sha` 当场红）。
+  配套：`pickRelayForSha` 的 `shas` 读数两个身份都收 —— `sha-mismatch` 那一行只列 `sha=`
+  时，「第二身份写在了另一个 sha 上」这种形态在三行读数里看不出来。
   同批把 `pr:` 形态的站内优先分支按职责搬进 `ship-gh-logs-cnb-first.mjs`（`scripts/**`
   的文件长度是硬闸 900 行、无基线可登记，这一改把 `ship-gh-logs.mjs` 顶到 909 行）；
   判定一条没松，`shaMatches` / `shaVerdict` / `renderRelayLogs` 与 `renderHelpers()` 仍由

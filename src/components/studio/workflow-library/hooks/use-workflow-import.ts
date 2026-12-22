@@ -1,4 +1,5 @@
 "use client";
+/* sequential-await: 批量导入按文件顺序处理，便于取消与逐条汇报 */
 
 /** 从 WorkflowLibrary 抽出的导入面板状态 + JSON 导入 / 拖放逻辑。hook 拥有全部
  *  面板 UI 状态（name / modes / json / errors / 帮助提示）、手动「粘贴 JSON」提交
@@ -23,7 +24,7 @@ export type UseWorkflowImportArgs = {
   >;
   /** 现有工作流名（用于批量导入同名冲突检测）。 */
   existingNames?: Array<string>;
-  load: () => Promise<void> | void;
+  load: () => unknown;
 };
 
 // 拖放漏斗（useDropZone）已收进 `~/components/ui/use-drop-zone`：工坊剧本导入
@@ -220,7 +221,6 @@ export function useWorkflowImport({ createMut, load, existingNames = [] }: UseWo
               `文件过大（${fixed(file.size / 1024 / 1024, 1) ?? "0"} MB），上限 5 MB`,
             );
           }
-          // oxlint-disable-next-line no-await-in-loop -- 批量导入按文件顺序处理，便于取消与逐条汇报
           const text = await readFileAsText(file);
           const parsed = JSON.parse(text) as unknown;
           if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
@@ -243,7 +243,6 @@ export function useWorkflowImport({ createMut, load, existingNames = [] }: UseWo
             }
             finalName = resolveUniqueName(baseName, known, batchStrategy);
           }
-          // oxlint-disable-next-line no-await-in-loop -- 批量导入按文件顺序处理，便于取消与逐条汇报
           await createMut.mutateAsync({
             name: finalName,
             modes: [],

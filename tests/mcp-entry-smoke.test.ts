@@ -13,6 +13,8 @@
 // @affected-source tools/workshop-mcp-http.ts
 
 import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -23,6 +25,10 @@ import { killProcessTree } from "../src/lib/process/kill-process-tree";
 import { stripComments } from "./helpers/strip-comments";
 
 const ROOT = process.cwd();
+/* 用绝对路径加载 tsx，使「从非应用根 cwd 启动」的用例不会先被 loader 解析挡住。 */
+const TSX_IMPORT = pathToFileURL(
+  createRequire(path.join(ROOT, "package.json")).resolve("tsx"),
+).href;
 const TIMEOUT_MS = 30_000;
 const INIT = JSON.stringify({
   jsonrpc: "2.0",
@@ -141,11 +147,16 @@ function sourceFiles(dir: string): Array<string> {
 }
 
 /** 起一个真入口子进程：detached 建独立进程组，收尾统一走 killProcessTree（硬规则 3）。 */
-function startEntry(script: string, extraEnv: Record<string, string>, withStdin: boolean): Entry {
+function startEntry(
+  script: string,
+  extraEnv: Record<string, string>,
+  withStdin: boolean,
+  cwd: string = ROOT,
+): Entry {
   const dir = mkdtempSync(path.join(tmpdir(), "mcp-entry-smoke-"));
   tempDirs.push(dir);
-  const child = spawn(process.execPath, ["--import", "tsx", script], {
-    cwd: ROOT,
+  const child = spawn(process.execPath, ["--import", TSX_IMPORT, path.join(ROOT, script)], {
+    cwd,
     env: { ...process.env, ...extraEnv, DATABASE_URL: `file:${path.join(dir, "smoke.sqlite")}` },
     detached: true,
     stdio: [withStdin ? "pipe" : "ignore", "pipe", "pipe"],
@@ -247,6 +258,50 @@ describe("工坊 MCP 真实入口冒烟", () => {
       "http 监听端口行",
     );
 
+    const response = await fetch(`http://127.0.0.1:${port}/mcp`, {
+      method: "POST",
+      headers: {
+        Accept: "application/json, text/event-stream",
+        "Content-Type": "application/json",
+        "MCP-Protocol-Version": "2024-11-05",
+      },
+      body: TOOLS_LIST,
+    });
+    expect(response.status).toBe(200);
+    expectTools(entry, await response.json());
+  }, 90_000);
+
+  it("从非应用根 cwd 启动：自动校准到应用根并念出数据根，工具面照常可用", async () => {
+    const foreign = mkdtempSync(path.join(tmpdir(), "mcp-foreign-cwd-"));
+    tempDirs.push(foreign);
+    const entry = startEntry(
+      "tools/workshop-mcp-http.ts",
+      /* 与 pnpm mcp:http 一致：tsx 从入口所属检出读 tsconfig 路径别名，
+       * 但子进程 cwd 故意留在外目录，以验入口自己的 cwd 校准。 */
+      { MCP_HTTP_PORT: "0", TSX_TSCONFIG_PATH: path.join(ROOT, "tsconfig.json") },
+      false,
+      foreign,
+    );
+    const startup = await waitLine(
+      entry.stderr,
+      (line) => (line.includes("数据根=") ? line : null),
+      "应用根 / 数据根读数",
+    );
+    expect(startup).toContain(`应用根=${ROOT}`);
+    expect(startup).toContain("cwd 已校准=true");
+    const expectedDataRoot = process.env.COMFY_APP_DATA_DIR
+      ? path.resolve(process.env.COMFY_APP_DATA_DIR)
+      : path.join(ROOT, "data");
+    expect(startup).toContain(`数据根=${expectedDataRoot}`);
+
+    const port = await waitLine(
+      entry.stderr,
+      (line) => {
+        const found = /http:\/\/127\.0\.0\.1:(?<port>\d+)\/mcp/.exec(line);
+        return found === null ? null : Number(found.groups?.port);
+      },
+      "http 监听端口行",
+    );
     const response = await fetch(`http://127.0.0.1:${port}/mcp`, {
       method: "POST",
       headers: {

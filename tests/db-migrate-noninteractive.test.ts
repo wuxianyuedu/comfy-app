@@ -1,3 +1,4 @@
+/* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 /** 回归护栏：**`db:migrate` 在前提不成立时会留下 0 字节库**（ISSUE #1624）。实测（无 TTY）：
  * `drizzle-kit migrate` 在 `drizzle/` 缺失时**先建库文件、再退 1** —— 调用方拿到「迁移失败」退出码
  * + 0 字节空壳，直到起应用才炸 `no such table`（同族 ISSUE #489 的 push 已修、migrate 这条路没有）。
@@ -216,7 +217,6 @@ describe("库地址形态：交给 drizzle-kit 的必须是 libsql 认的那一�
         /* 配置在 **import 时**读环境变量，所以每一档都要重新求值模块，
          * 否则第一档的常量会被 module 缓存带到后面四档去（那是自证式的假绿）。 */
         vi.resetModules();
-        // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
         const url = drizzleConfigUrl(await import("../drizzle.config"));
         if (typeof url !== "string" || url === "") {
           problems.push(`DATABASE_URL="${value}" → 配置里拿不到 dbCredentials.url`);

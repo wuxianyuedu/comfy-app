@@ -1,3 +1,4 @@
+/* sequential-await: 有界重试必须串行，修复提示依赖上一次的失败原因 */
 /** MCP 侧的合同编译器（纯 Node 宿主可用，不依赖 server-only）。
  *
  * 与 `src/lib/codefilm/contract-compiler.server.ts` 同一套合同 schema / QA / 提示词，
@@ -46,7 +47,6 @@ export async function mcpCompileContract(
       },
     ];
     try {
-      // oxlint-disable-next-line eslint/no-await-in-loop -- 有界重试必须串行，修复提示依赖上一次的失败原因
       const content = await completeWorkshopLLM(cfg, messages);
       const parsed = codeFilmContractSchema.safeParse(extractJson(content));
       if (!parsed.success) {

@@ -8,18 +8,21 @@
  */
 
 export const COVERAGE_INCLUDE = [
-  "src/server/api/middleware/**",
-  "src/server/film/**",
-  /* MCP 服务端：17 条工具是**外部 AI 客户端可写的入口**（整幅覆盖草稿角色卡与
-   * 分镜并落库），此前这一层既不在覆盖率面上也没有任何执行者。
-   * 与下面 `thresholds` 里的同名条目**两处同批**（只写一处 = 门槛静默失效）。 */
-  "src/server/mcp/**",
+  /* 服务端 12 个子域整体纳入覆盖率量程（agent / api / auth / better-auth /
+   * codefilm / db / feedback / film / lib / mcp / project / workshop）；
+   * 逐文件/子目录门槛仍由 thresholds-*.mjs 给出，未设门槛的域先只上报不拦。 */
+  "src/server/**",
+  /* API 路由层整体纳入量程（此前 125 份 app 文件几乎全在报告外）。 */
+  "src/app/api/**",
   "src/lib/**",
   /* ⚠️ 这里必须列出**每一个**被 thresholds 点名的 `ui/` 出口 ——
    * 阈值只对「出现在报告里的文件」生效，没进 `include` 的路径是一条
    * **静默失效**的条目（`ui/file-picker.tsx` / `ui/use-flash-state.ts`
    * 就是这样挂了一整轮：门槛写着 95/90/95/100，报告里查无此文件）。
    * 新增 `ui/` 出口门槛时**两处同批改**：本数组 + `thresholds`。 */
+  /* ErrorBoundary 的 override 改动进过 patch coverage 分母（无 include 会被判读数缺失） */
+  "src/server/db/json-columns.ts",
+  "src/components/ui/error-boundary.tsx",
   "src/components/ui/file-picker.tsx",
   "src/components/ui/use-flash-state.ts",
   "src/components/ui/expansion-set.ts",
@@ -271,9 +274,13 @@ export const COVERAGE_INCLUDE = [
   /* 首页「模型概览」那一刀的两个文件随 #5418 撤下（卡片从首页删除）：
    * 收集项与门槛同批撤掉，留着就是两条指向不存在文件的登记。 */
   /* 侧栏「临时页签」组（ISSUE #4770，顶部页签条退役后的新家；**两处同批**登记）。
-   * 两个薄 hook（`use-workspace-tabs.ts` / `use-title-bar-tabs-active.ts`）刻意不登记：
+   * 两个薄 hook（`use-workspace-tabs.ts` / `use-title-bar-tabs-active.ts`）刻意不设门槛：
    * 规则与判据分别已在 `workspace-tabs.ts` 与壳的 derive 层有主，
-   * 给接线设门槛等于替别人记账。 */
+   * 给接线设门槛等于替别人记账。
+   * `use-workspace-tabs.ts` 仍须进 `coverage.include`（PR 档 patch coverage 的分母口径）：
+   * 不在收集面里的文件 lcov 里没有条目 ⇒ 改动行被判「读数缺失 = 全部未覆盖」，
+   * 与设门槛是两件事 —— 这里只让它进面，不立桶。 */
+  "src/components/studio/hooks/use-workspace-tabs.ts",
   "src/components/studio/SidebarTempTabs.tsx",
   /* 体检清单 ⑨ 的零执行者 router（台账 E3 从 7/16 抬到 11/16）：`film` /
    * `model` / `llm` —— 原来那一批里的 `train` 已随功能废弃、文件不在仓库里了，
@@ -361,7 +368,24 @@ export const COVERAGE_INCLUDE = [
    * ⚠️ 不在 `src/lib/**` / `src/components/ui/**` 的通配里，只写门槛不进 `include`
    * 会让门槛静默失效（`ui/file-picker.tsx` 的前车之鉴）。 */
   "src/components/studio/ShellTabs.tsx",
+  /* 去重/抽共享这一批把重复实现合到共用件上（日志弹窗壳、导出按钮、评审 hook、
+   * 文件级 diff 共用件、脸库改走共用引擎），改动面落在 `src/components/**` ——
+   * 这些文件原先不在收集面里，PR 档 patch coverage 会把「没进报告」读成「全部未覆盖」。
+   * 这里只让它们进面（只上报、不立桶），与给 `ui/` 立门槛是两件事。 */
+  "src/components/studio/workflow-library/WorkflowRunLogModal.tsx",
+  "src/components/studio/logs/TaskLogModalShell.tsx",
+  "src/components/studio/queue/QueueTaskLogModal.tsx",
+  "src/components/studio/logs/LogExportActionButton.tsx",
+  "src/components/workshop/hooks/use-review-run.ts",
+  "src/components/studio/workflow-library/sections/WorkflowFileDiffShared.tsx",
+  "src/components/studio/workflow-library/sections/WorkflowFileDiffUnified.tsx",
+  "src/components/studio/workflow-library/sections/WorkflowFileDiffSplit.tsx",
+  "src/components/workshop/hooks/use-script-review.ts",
+  "src/components/workshop/hooks/use-character-review.ts",
+  "src/components/studio/logs/DiagnosticsButton.tsx",
+  "src/components/studio/logs/SaveExportButton.tsx",
+  "src/components/studio/faces/FaceLibrary.tsx",
 ];
 
 /** 与 include 配套的排除项（保持原位语义：测试文件本身不计入分母）。 */
-export const COVERAGE_EXCLUDE = ["src/lib/**/*.test.ts"];
+export const COVERAGE_EXCLUDE = ["src/**/*.test.ts", "src/**/*.test.tsx"];

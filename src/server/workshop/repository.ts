@@ -6,6 +6,7 @@ import { asRecord } from "~/lib/is-record";
 import { isProjectType } from "~/lib/workshop/types";
 import type { Character, PipelineStageId, Scene, Shot } from "~/lib/workshop/types";
 import {
+  parseJsonColumn,
   workshopSession,
   type WorkshopSession,
   type WorkshopSessionInsert,
@@ -132,7 +133,10 @@ export type CreateSessionInput = {
   userId?: string | null;
 };
 
-export async function createSession(input: CreateSessionInput = {}): Promise<string> {
+/** 新建会话并绑一对 project + production；回包带真实 projectId，供 MCP / CLI 直接交接（proj_*）。 */
+export async function createSession(
+  input: CreateSessionInput = {},
+): Promise<{ projectId: string; sessionId: string }> {
   const id = createId();
   // 桥（#2482）：每个新会话创建即绑定一份界面真值（project + production），
   // 外部 AI 写的内容从第一刻起就在界面上可见（FR-AG-01③）。
@@ -153,7 +157,7 @@ export async function createSession(input: CreateSessionInput = {}): Promise<str
     idea: input.idea ?? "",
   };
   await workshopDb.insert(workshopSession).values(insert);
-  return id;
+  return { projectId, sessionId: id };
 }
 
 export async function getSession(id: string): Promise<WorkshopSessionState | null> {
@@ -265,9 +269,13 @@ export async function updateState(
       );
       // 会话行：idea / stage / projectId 是自己的权威字段；内容列写镜像，
       // 防「直接读表的人看到陈旧内容」的第二真值困惑（权威读始终在 production）。
+      const nextRow = stateToRow(state);
+      nextRow.scenes = parseJsonColumn("workshopSession.scenes", nextRow.scenes, id);
+      nextRow.characters = parseJsonColumn("workshopSession.characters", nextRow.characters, id);
+      nextRow.shots = parseJsonColumn("workshopSession.shots", nextRow.shots, id);
       await tx
         .update(workshopSession)
-        .set({ ...stateToRow(state), projectId })
+        .set({ ...nextRow, projectId })
         .where(eq(workshopSession.id, id));
     },
     { behavior: "immediate" },

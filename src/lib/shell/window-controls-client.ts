@@ -32,7 +32,7 @@ export async function startWindowDrag(): Promise<void> {
     const { getCurrentWindow } = await import("@tauri-apps/api/window");
     await getCurrentWindow().startDragging();
   } catch {
-    // 拖拽失败（如权限缺失）不应影响页面，静默降级。
+    /* catch-ignore: 拖拽失败（如权限缺失）不应影响页面，静默降级。 */
   }
 }
 

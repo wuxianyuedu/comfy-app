@@ -630,6 +630,7 @@ const GATE_TIER_LEDGER: Array<LedgerEntry> = [
   { name: "ESLint 零警告（cnb 同款判据一字不改：pnpm run lint，不是 eslint .）", tier: "ga-pr" },
   { name: "lib Node-only 声明（cnb 同款判据一字不改）", tier: "ga-pr" },
   { name: "oxfmt 格式（cnb 同款判据一字不改；基线 = CNB_PULL_REQUEST_TARGET_SHA）", tier: "ga-pr" },
+  { name: "Patch 覆盖率门槛（PR 增量，漏测即红）", tier: "ga-pr" },
   {
     name: "oxfmt 格式（全量档：硬闸「未过 oxfmt 的文件一个都不许有」）",
     tier: "ga-pr",

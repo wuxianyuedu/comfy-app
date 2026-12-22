@@ -1,3 +1,4 @@
+/* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 /**
  * `pnpm ship`（`scripts/ship*.mjs` 族）的取数判据：只测「从外部执行者把结论读对」，流程本身各有判据不重测（AGENTS 24）。
  * 最贵的失效是读错字段却不报错：`status:200` 当终态、并行会话挑错 build、「没列表」≠「没我这条」（ISSUE #2027 实测）。
@@ -333,17 +334,26 @@ describe("combineShipCodes：2 压过 1", () => {
     expect(combineShipCodes([])).toBe(CODE.GREEN);
   });
 
+  it("SKIPPED 不进压栈（7213）：按设计跳过不算失败，压过红/绿会把它自己变成失败", () => {
+    expect(combineShipCodes([CODE.GREEN, CODE.SKIPPED])).toBe(CODE.GREEN);
+    expect(combineShipCodes([CODE.SKIPPED])).toBe(CODE.GREEN);
+    /* 跳过不掩盖真红、也不掩盖真没跑起来 —— 过滤它，其余照常压。 */
+    expect(combineShipCodes([CODE.SKIPPED, CODE.RED])).toBe(CODE.RED);
+    expect(combineShipCodes([CODE.SKIPPED, CODE.NOT_RUN])).toBe(CODE.NOT_RUN);
+    expect(combineShipCodes([CODE.SKIPPED, CODE.RED, CODE.NOT_RUN])).toBe(CODE.NOT_RUN);
+  });
+
   it("三态的字面值钉住（0 绿 / 1 红 / 2 没跑起来），与 premerge-check 同口径", () => {
     expect([CODE.GREEN, CODE.RED, CODE.NOT_RUN]).toEqual([0, 1, 2]);
   });
 });
 
 describe("ISSUE #3083：码表对账 —— 出口散落了谁的码，这条先红", () => {
-  it("CODE 与 CODE_TABLE 一一对应：0–8 连续、名字唯一、每个码都有语义与下一步", () => {
+  it("CODE 与 CODE_TABLE 一一对应：0–9 连续、名字唯一、每个码都有语义与下一步", () => {
     /* 用户拍板「看到退码就知道是什么问题」：这张表是码↔语义的唯一出处
      * （`scripts/ship/ship-codes.mjs`），后续新增出口若绕开它写魔数、或加了码不补
      * 语义行，这条先红 —— 不许出现「有码没名字」或「两码同名」。 */
-    expect(CODE_TABLE.map((r) => r.code)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(CODE_TABLE.map((r) => r.code)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
     const names = CODE_TABLE.map((r) => r.name);
     expect(new Set(names).size).toBe(names.length);
     for (const [key, value] of Object.entries(CODE)) {
@@ -658,14 +668,15 @@ describe("decideCloseIssue：要求了但没合并 ⇒ 不是「跳过」，是 
     expect(d.reason).toContain("没有");
   });
 
-  it("要求了、也合上了，但标题里没有号 ⇒ 也按 NOT_RUN，并说出喂进去的是哪一行", () => {
+  it("要求了、也合上了，但标题里没有号 ⇒ 按设计跳过（SKIPPED），不再与「没跑起来」同形（7213）", () => {
     const d = decideCloseIssue({
       requested: true,
       landedVerified: true,
       title: "docs(x): 这行没写号",
     });
     expect(d.act).toBe(false);
-    expect(d.code).toBe(CODE.NOT_RUN);
+    expect(d.skipped).toBe(true);
+    expect(d.code).toBe(CODE.SKIPPED);
     expect(d.reason).toContain("docs(x): 这行没写号");
   });
 
@@ -1867,6 +1878,42 @@ describe("closeIssues：回执不算结论，独立回读三件原值才算", ()
     expect(f.log.join("\n")).toContain("没有执行");
   });
 
+  it("合上了但标题无号、人也没点名 ⇒ 按设计跳过（SKIPPED）：cnb 一次都不碰，不再读成失败（7213）", () => {
+    /* 全托管现场（ISSUE 7213）：合并 ✓、清分支 ✓、关单无事可做 —— 旧形状退 2，
+     * 屏幕结论行「有一步没跑起来」把一次成功交付读成失败。 */
+    const f = io({});
+    const code = closeIssues({
+      run: f.run,
+      log: (l) => f.log.push(l),
+      slug: "org/repo",
+      closeIssue: true,
+      landed: { title: "docs(x): 这行没写号", sha: "abc1234", verified: true },
+    });
+    expect(code, f.log.join("\n")).toBe(CODE.SKIPPED);
+    expect(f.calls).toEqual([]);
+    const all = f.log.join("\n");
+    expect(all).toContain("按设计跳过");
+    expect(all).toContain("不是失败");
+    expect(all).toContain("docs(x): 这行没写号");
+  });
+
+  it("跳过时标题里的裸引用顺手给补关出口：号与 --as-merged 都替人念出来（7213）", () => {
+    const f = io({});
+    const ref = 7115;
+    const code = closeIssues({
+      run: f.run,
+      log: (l) => f.log.push(l),
+      slug: "org/repo",
+      closeIssue: true,
+      landed: { title: `feat(docs): 与 #${ref} 同源的一格`, sha: "abc1234", verified: true },
+    });
+    expect(code, f.log.join("\n")).toBe(CODE.SKIPPED);
+    const all = f.log.join("\n");
+    expect(all).toContain(`标题引用了 #${ref}`);
+    expect(all).toContain(`--close-issue ${ref}`);
+    expect(all).toContain("--as-merged");
+  });
+
   it("已经关着的单子再跑一次：幂等，回读带的是第一次那个时刻", () => {
     const f = io({ closedAt: "2026-10-21T07:02:02Z" });
     const code = closeIssues({
@@ -2832,9 +2879,9 @@ describe("issueItemShapes：一张单子正文里的条目形态（#2251 —— 
     expect(issueItemShapes("").total).toBe(0);
     /* 故意喂非串（undefined / null）——判的就是「非字符串输入归零而不是抛」。
        类型层不让直说，就地豁免这一格（B5 清账：文件级豁免收到行级）。 */
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 类型层无法表达此处形状（测试夹具或边界已自行校验），刻意断言
     expect(issueItemShapes(undefined as never).total).toBe(0);
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 类型层无法表达此处形状（测试夹具或边界已自行校验），刻意断言
     expect(issueItemShapes(null as never).total).toBe(0);
   });
 
@@ -4619,6 +4666,33 @@ describe("pollUntilTerminal：读数连着若干次一模一样就断流，不�
 
   const base = { slug: "org/repo", newSha: SHA };
 
+  it("轮询取数带 --sha 定向枚举（每一眼都是），掉出全量第一页的 build 照样钉住（2026-12-21 单子）", async () => {
+    /* 现场：CI 已绿等合并的 PR build 是几分钟前的跑，全量列表第一页（page-size 30）
+     * 滑过它 ⇒ 旧取数 `pickBuildForSha` 恒 null ⇒ 连续 10 眼「还没解析到」落
+     * CI_PENDING，merge / close-issue 两格一条都执行不到；同一 PR `--status` 却读
+     * 得到绿。定向枚举后窗口不存在——平台侧按 sha 过滤，没起跑就是真空列表。 */
+    const f = io({ statuses: ["success"], progress: ["1-1"] });
+    const out = await pollUntilTerminal({
+      run: f.run,
+      log: (s) => {
+        f.log.push(s);
+      },
+      ...base,
+      now: f.now,
+      sleep: f.sleep,
+    });
+    /* 钉住成功：按 sn 读状态，绿到终态（绿收口的 stop 是 null —— 「自然走完」）。 */
+    expect(out.buildSn).toBe("b1");
+    expect(out.buildState).toBe("green");
+    expect(out.stop).toBeNull();
+    /* 每一次列表取数都带 --sha 且值就是本跑的 40 位 sha（定向，不是全量翻页）。 */
+    const listCalls = f.calls.filter((c) => c.includes("get-build-logs"));
+    expect(listCalls.length).toBeGreaterThan(0);
+    for (const c of listCalls) {
+      expect(c).toContain(`--sha ${SHA}`);
+    }
+  });
+
   it("同一读数连续 10 次 ⇒ 断流、记「没有终态结论」（退 4 CI_PENDING，不是红）", async () => {
     const f = io({ statuses: ["pending"], progress: ["0-1"] });
     const out = await pollUntilTerminal({
@@ -5795,7 +5869,7 @@ describe("findMergedPullForHeadSha：这一笔是不是已经随某条已合并�
     expect(
       /* 故意喂非串（undefined）——判的就是「sha 缺席要落 null」。
          类型层不让直说，就地豁免这一格（B5 清账：文件级豁免收到行级）。 */
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 类型层无法表达此处形状（测试夹具或边界已自行校验），刻意断言
       findMergedPullForHeadSha(CLOSED, undefined as never),
     ).toBeNull();
   });
@@ -9348,7 +9422,6 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
     for (const phase of ["poll", "verdict", "merge"]) {
       const { run, calls } = fake();
       expect(
-        // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
         await main({ ...quiet, run, args: [`--only=${phase}`] }),
         `--only=${phase} 不该被当成「跑过了且没问题」`,
       ).toBe(CODE.NOT_RUN);
@@ -9406,7 +9479,6 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
       const heard: Array<string> = [];
       const { run, calls } = fake();
       expect(
-        // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
         await main({
           root: process.cwd(),
           run,

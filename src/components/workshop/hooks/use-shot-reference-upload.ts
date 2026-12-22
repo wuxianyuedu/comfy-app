@@ -1,4 +1,5 @@
 "use client";
+/* sequential-await: 逐张上传，单张失败不拖垮整批 */
 
 // ── 镜头参考图上传（#4355）────────────────────────────────────────────
 // 选中的本地文件先读成 data URL、经 /api/workshop-local/prepare 上传进
@@ -25,9 +26,7 @@ export function useShotReferenceUpload(onError: (text: string) => void): {
         let failed = 0;
         for (const file of files) {
           try {
-            // oxlint-disable-next-line no-await-in-loop -- 逐张上传，单张失败不拖垮整批
             const dataUrl = await readFileAsDataUrl(file);
-            // oxlint-disable-next-line no-await-in-loop -- 同上
             filenames.push(await prepareLocalInputImage(dataUrl));
           } catch {
             failed += 1;

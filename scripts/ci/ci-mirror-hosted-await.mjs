@@ -1,3 +1,4 @@
+/* sequential-await: 轮询本就是串行等待（命令行/进程编排），并行没有意义 */
 /**
  * `ci-mirror-hosted-await.mjs` —— 自托管主列「GitHub 镜像同步」的**等托管机**前置
  * （ISSUE #3346，托管机镜像实验的第二半）。
@@ -315,7 +316,6 @@ export async function maybeSkipViaHosted(io, extras = {}) {
         Math.round(elapsed / 1000),
       )}s）⇒ ${String(Math.round(HOSTED_AWAIT_POLL_INTERVAL_MS / 1000))}s 后再读`,
     );
-    // oxlint-disable-next-line no-await-in-loop -- 轮询本就是串行等待（命令行/进程编排），并行没有意义
     await sleep(HOSTED_AWAIT_POLL_INTERVAL_MS);
   }
 }

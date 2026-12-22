@@ -286,6 +286,11 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   # 必须过 `~/server/lib/same-origin` 的统一同源出口 —— 跨站「简单请求」不经
   # preflight，而鉴权在单用户模式下不构成边界。硬闸：缺一处即阻断，无基线、无豁免。
   run "写端点同源闸覆盖" node scripts/gates/check-write-origin-gate.cjs
+  # 写端点限流覆盖（#3904 子项）：凡带 POST/PUT/DELETE/PATCH 的 REST 路由必须挂
+  # `~/server/lib/rest-rate-limit` 的滑动窗口（或直接 `checkRateLimit`），或经同目录
+  # 委托模块挂上；确实不该挂的要在 `scripts/gates/.write-rate-limit-exempt.json`
+  # 登记带理由的豁免（台账双向对账：漏挂红、豁免留着不撤也红）。硬闸，无基线。
+  run "写端点限流覆盖" node scripts/gates/check-write-rate-limit.cjs
   # 服务端出网收口（#4724，#3904 子项）：src/server、src/app/api 与声明服务端身份
   # 的 src/lib 模块内出现绕过 safeFetch 的裸 fetch( 即阻断（safeFetch 本体不在扫描面）
   # —— 出网必须走 scheme / 内网与元数据 / 逐跳重定向的统一判据。硬闸，无基线、无豁免。

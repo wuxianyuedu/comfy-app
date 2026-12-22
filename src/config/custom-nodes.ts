@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（串行路径） */
 /**
  * customNodes.ts —— 读取生成好的自定义节点 manifest，
  * 并以 `NodeTypeConfig` 的形式供给工作流画布。
@@ -29,7 +30,6 @@ async function fetchManifestWithRetry(
   let lastResponse: Response | null = null;
   for (let attempt = 1; attempt <= opts.attempts; attempt++) {
     try {
-      // oxlint-disable-next-line eslint/no-await-in-loop -- 重试必须顺序执行
       const res = await fetch(`${base}/api/custom-nodes/manifest`, {
         signal: AbortSignal.timeout(opts.timeoutMs),
       });
@@ -42,7 +42,6 @@ async function fetchManifestWithRetry(
       lastError = error;
     }
     if (attempt < opts.attempts) {
-      // oxlint-disable-next-line eslint/no-await-in-loop -- 重试退避必须顺序等待
       await sleep(200 * attempt);
     }
   }

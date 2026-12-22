@@ -161,6 +161,10 @@
       "what": "对外 CLI 的纯逻辑层：参数解析 / tRPC 调用构造 / 回包解析 / 展示与退码，被 agent-film.mjs 静态 import",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "agent-film-project.mjs": {
+      "what": "对外 CLI 的项目入口纯逻辑层：project.list 调用构造、MCP 建会话调用构造与回包解析，被 agent-film.mjs 静态 import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
     "agent-film.mjs": {
       "what": "平台交互零件（会话报告 / 远端读取），由 ship 与 CI 入口装配",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -697,6 +701,14 @@
       "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "ts-nocheck-ledger-policy.cjs": {
+      "what": "@ts-nocheck 台账的纯解析与判决共享件（解析指令、理由判据、新增/陈旧/理由/src 零容忍/条数棘轮判决、暂存面收窄），供 check-ts-nocheck-ledger.cjs 调用并重导出给用例",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "coverage-threshold-ratchet.cjs": {
+      "what": "覆盖率门槛数值棘轮共享件：读当前与 origin/master 的 thresholds-*.mjs，逐键逐维度比较并校验下降签字（供 check-gate-thresholds.cjs 调用）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
     "cva-variant-source.mjs": {
       "what": "Storybook 检查的实现件，由 storybook-check.mjs 装配",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -941,6 +953,22 @@
       "what": "R5「改动即收缩」棘轮的纯判据 + git 读数共享件（供 check-file-structure.cjs require），自己不判成败",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "function-length-ratchet.cjs": {
+      "what": "函数目标值（新函数 ≤ 200 行）与存量函数增长棘轮的纯判据 + git 读数共享件（供 check-function-length.cjs require），自己不判成败",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "function-length-scan.cjs": {
+      "what": "函数长度扫描器的解析分片（括号配对 / 匿名块体 / 函数清单，供 check-function-length.cjs 与棘轮判据共用），自己不判成败",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "lint-exemptions.mjs": {
+      "what": "「已清规则」的豁免读数共享件（行内禁用按规则计数、文件级关闭 (规则, 文件) 对数、已清/未清/回潮汇总，供 check-oxlint-zero-rules.mjs import）",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "oxlint-local-plugin.mjs": {
+      "what": "oxlint 本地 JS 插件（禁用指令理由 ≥ 12 字、循环 await 须有文件头 sequential-await 声明），由两份 oxlint 配置的 jsPlugins 加载",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
     "file-structure-rules.cjs": {
       "what": "门禁的实现件与共享读取器（不是判据本体），由各判据 require/import",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -1164,6 +1192,10 @@
     "perf-trace.mjs": {
       "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "port-collision.mjs": {
+      "what": "800 槽路径哈希撞槽的判据与出口（占位者定性 / 撞槽说明 / 候选端口探测 / 编排器错误上报）",
+      "why": "模块件：被 dev-launcher.mjs / dev-launcher-facade.mjs / port-reap.mjs / dev.mjs / start.mjs import，是一段动作与纯函数组合，本身没有自己的判决（不读基线、不 exit、不点名）—— 不占判据表那一格。"
     },
     "port-reap.mjs": {
       "what": "scripts 下的实现件",
@@ -2052,6 +2084,18 @@
     "ship-standalone-parts.mjs": {
       "what": "ship 单件动作的拆件分片（原入口静态 import 的内部实现）",
       "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决。"
+    },
+    "ship-ga-logs-digest.mjs": {
+      "what": "GA 日志正文的失败点提取与排版纯函数（文件/行号/错误行），供 relay 评论与 ship --gh-logs --brief 共用",
+      "why": "纯文本解析模块：不 process.exit、不判成败；被 ci-ga-logs-comment.mjs 与 ship-gh-logs-render.mjs import —— 一份实现两处消费（硬规则 24），是共享件不是判据。"
+    },
+    "ship-gh-logs-render.mjs": {
+      "what": "ship --gh-logs 的屏幕呈现件（窗口/归因/落盘/摘要），从 ship-gh-logs.mjs 按职责拆出",
+      "why": "模块件：被 ship-gh-logs.mjs / ship-gh-logs-sha.mjs import，本身不是判据 —— 没有自己的判决（不判别的东西的成败），拆出只为断 max-lines 硬闸并保持呈现口径一份。"
+    },
+    "ship-gh-logs-url.mjs": {
+      "what": "GA run 网页 URL 的纯字符串构造函数",
+      "why": "纯数据：被 ship-gh-logs.mjs 与 ship-gh-logs-render.mjs import，断循环依赖用；没有 process.exit、不判成败，不是判据。"
     }
   }
 }

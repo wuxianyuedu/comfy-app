@@ -1,3 +1,4 @@
+/* sequential-await: 候选文件逐个尝试，顺序有意义 */
 /**
  * `model-files.server.ts` — 模型行 → 磁盘文件的定位（#5817 模型详情侧栏）。
  *
@@ -52,7 +53,7 @@ export function modelScopedProbe(roots: ReadonlyArray<string>): (candidate: stri
     try {
       realRoots.push(fs.realpathSync(path.resolve(root)));
     } catch {
-      /* 根不存在：不参与白名单（模型文件也不可能在它下面通过 realpath）。 */
+      /* catch-ignore: 根不存在：不参与白名单（模型文件也不可能在它下面通过 realpath）。 */
     }
   }
   return (candidate) => {
@@ -126,7 +127,6 @@ export async function resolveModelFileRoots(comfyuiPath: string): Promise<Array<
   ]) {
     let text: string;
     try {
-      // oxlint-disable-next-line no-await-in-loop -- 候选文件逐个尝试，顺序有意义
       text = await fs.promises.readFile(candidate, "utf8");
     } catch {
       continue;
@@ -168,7 +168,6 @@ export async function findModelFile(
       if (!isWithinRoot(root, candidate)) {
         continue;
       }
-      // oxlint-disable-next-line no-await-in-loop -- 候选逐个探测，命中即停
       const stat = await probe(candidate);
       if (stat?.isFile) {
         return {

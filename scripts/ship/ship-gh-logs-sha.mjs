@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* sequential-await: 逐个 job 串行取日志：并行会打乱屏幕顺序，也更容易撞限流 */
 /**
  * `ship-gh-logs-sha.mjs` —— `--gh-logs sha:<sha>` 形态：按**提交**找那一跑的 GA 失败日志
  * （ISSUE #5890）。
@@ -104,7 +105,7 @@ export function relayScopeOf(meta) {
  *
  * @param {string} text 还原后的日志正文
  * @param {{run:string,sha:string,pr:string,jobs:number,bytes:number,assetPath:string,scope?:string}} meta marker 身份读数（scope 缺省 failed，兼容 #3437 旧评论）
- * @param {{log: (l: string) => void, windowMaxBytes?: number, dir?: string}} io 注入面
+ * @param {{log: (l: string) => void, windowMaxBytes?: number, dir?: string, brief?: boolean}} io 注入面
  * @param {Record<string, any>} helpers 主模块回传的呈现件（窗口 / 归因 / 落盘）—— 两条取数
  *   路径产出的正文形状相同，呈现就该是同一套，不按入口各写一遍
  * @returns {void}
@@ -120,6 +121,12 @@ export function renderRelayLogs(text, meta, io, helpers) {
     SHIP_WINDOW_MAX_BYTES,
   } = helpers;
   const shortSha = meta.sha ? meta.sha.slice(0, 8) : "n/a";
+  /* `--brief`：只吐失败点，不打印窗口、不落全量盘（要详情再走不带 --brief 的同一条命令）。 */
+  if (io.brief === true) {
+    helpers.renderBriefJob(log, text, `run ${meta.run} · sha ${shortSha}`);
+    log(`[ship] 完整日志：\`pnpm ship --gh-logs pr:${meta.pr}\`（不带 --brief）`);
+    return;
+  }
   /* ISSUE #3667：`all` 是判绿按需全量档，正文里没有 `##[error]` 是**正常形态**
    * （绿跑本就没有失败注解），不许把「没有注解」念成「失败 job 缺了日志」。
    * 档位判定只有一份：`relayScopeOf`。 */
@@ -378,7 +385,6 @@ async function readRunJobLogs(ctx) {
       log(`[ship]   job「${jobName}」没有 id ⇒ 跳过日志（只回读 conclusion）`);
       continue;
     }
-    // oxlint-disable-next-line no-await-in-loop -- 逐个 job 串行取日志：并行会打乱屏幕顺序，也更容易撞限流
     const logRes = await requestText(
       reqIo,
       jobLogUrl(ghRepo, String(job.id)),
@@ -393,6 +399,10 @@ async function readRunJobLogs(ctx) {
       continue;
     }
     const clean = redactSecrets(logRes.text, token);
+    if (io.brief === true) {
+      helpers.renderBriefJob(log, clean, `job「${jobName}」`);
+      continue;
+    }
     const raw = extractFailureWindow(clean);
     if (raw.errors.length === 0) {
       log("[ship]   失败注解：没有 ##[error] 行（日志里没有注解）");
@@ -413,6 +423,10 @@ async function readRunJobLogs(ctx) {
       `== run ${runId} / job「${jobName}」（${String(job.conclusion)}）==`,
       cut.text,
     );
+  }
+  if (io.brief === true) {
+    log(`[ship] 完整日志：\`pnpm ship --gh-logs run:${runId}\`（或 pr 号）`);
+    return CODE.GREEN;
   }
   if (archiveFiles === 0) {
     log("[ship] 没有取到任何 job 日志正文 —— 不落盘（缺的只是日志）");

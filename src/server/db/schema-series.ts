@@ -1,3 +1,5 @@
+import type { JsonColumnType } from "./json-columns";
+
 /**
  * FR-SR 系列 / 季 / 集 / 角色库表（#2477）。schema.ts 触到 900 行硬闸（规范 §12.6）后「只拆不改」搬来，末尾
  * `export * from "./schema-series"` 原样再导出（导入方与 drizzle-kit push 均无损）。`db:push --force` 自动批准丢数据，
@@ -77,7 +79,7 @@ export const episode = sqliteTable(
     targetDurationSec: integer("targetDurationSec"),
     /** 集级交付清单（ISSUE #5217 / FR-SR-05）：封面 / 字幕 / 成片路径 + 镜头版本；
      *  外来 JSON，读侧逐字段收窄，不与 `production` 的 JSON 列共用真值。 */
-    delivery: text("delivery", { mode: "json" }),
+    delivery: text("delivery", { mode: "json" }).$type<JsonColumnType<"episode.delivery">>(),
     /** draft | producing | done。 */
     status: text("status").notNull().default("draft"),
     createdAt: dateNotNull("createdAt")
@@ -111,13 +113,22 @@ export const character = sqliteTable(
     costume: text("costume").notNull().default(""),
     personality: text("personality").notNull().default(""),
     temperament: text("temperament").notNull().default(""),
-    styleTags: text("styleTags", { mode: "json" }).notNull().default("[]"),
+    styleTags: text("styleTags", { mode: "json" })
+      .notNull()
+      .default("[]")
+      .$type<JsonColumnType<"character.styleTags">>(),
     skillSlug: text("skillSlug"),
     positivePrompt: text("positivePrompt").notNull().default(""),
     negativePrompt: text("negativePrompt").notNull().default(""),
-    params: text("params", { mode: "json" }).notNull().default("{}"),
+    params: text("params", { mode: "json" })
+      .notNull()
+      .default("{}")
+      .$type<JsonColumnType<"character.params">>(),
     portraitUrl: text("portraitUrl"),
-    portraits: text("portraits", { mode: "json" }).notNull().default("[]"),
+    portraits: text("portraits", { mode: "json" })
+      .notNull()
+      .default("[]")
+      .$type<JsonColumnType<"character.portraits">>(),
     createdAt: dateNotNull("createdAt")
       .notNull()
       .$defaultFn(() => new Date()),
@@ -179,7 +190,10 @@ export const seriesAsset = sqliteTable(
     /** 别名 / 变体名（同义引用，创作时用任一名字指到同一资产）。 */
     alias: text("alias"),
     /** 资产正文：风格锚配置 / 场景设定 / 镜头模板（外来 JSON，逐字段消费时校验）。 */
-    data: text("data", { mode: "json" }).notNull().default("{}"),
+    data: text("data", { mode: "json" })
+      .notNull()
+      .default("{}")
+      .$type<JsonColumnType<"seriesAsset.data">>(),
     version: integer("version").notNull().default(1),
     refCount: integer("refCount").notNull().default(0),
     createdAt: dateNotNull("createdAt")

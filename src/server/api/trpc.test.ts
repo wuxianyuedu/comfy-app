@@ -46,7 +46,7 @@ import {
   logTrpcError,
 } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
-import { checkRateLimit } from "~/server/api/middleware/rate-limit";
+import { checkRateLimit, resetRateLimitBuckets } from "~/server/api/middleware/rate-limit";
 import { getTestDb, seedUser, type Row } from "../../../tests/helpers/test-db";
 import { makeCtx } from "../../../tests/helpers/trpc";
 
@@ -55,6 +55,14 @@ const createCaller = createCallerFactory(
     whoami: publicProcedure.query(({ ctx }) => ({ user: ctx.user })),
     authedWhoami: authedProcedure.query(({ ctx }) => ({ user: ctx.user })),
     sensitive: rateLimitedProcedure.query(({ ctx }) => ({
+      ok: true,
+      userId: ctx.user.id,
+    })),
+    writeThing: authedProcedure.mutation(({ ctx }) => ({
+      ok: true,
+      userId: ctx.user.id,
+    })),
+    readThing: authedProcedure.query(({ ctx }) => ({
       ok: true,
       userId: ctx.user.id,
     })),
@@ -149,6 +157,50 @@ describe("rateLimitedProcedure 限流分支", () => {
       code: "TOO_MANY_REQUESTS",
     });
     await expect(callerB.sensitive()).resolves.toMatchObject({ ok: true });
+  });
+});
+
+// ─────────────────── authedProcedure 写过程统一限流 ───────────────────
+
+describe("authedProcedure 的写过程统一限流", () => {
+  beforeEach(() => {
+    resetRateLimitBuckets();
+  });
+
+  it("mutation 超出全量预算（10s / 120 次）→ TOO_MANY_REQUESTS", async () => {
+    // 与统一那一档共享桶：键是 `mutation:<userId>`，预填满 120 次。
+    for (let i = 0; i < 120; i++) {
+      expect(checkRateLimit("mutation:wm-u", 120, 10_000)).toBe(true);
+    }
+    const caller = createCaller(makeCtx({ user: { id: "wm-u", email: "wm@test.dev", name: "W" } }));
+    await expect(caller.writeThing()).rejects.toMatchObject({
+      code: "TOO_MANY_REQUESTS",
+    });
+  });
+
+  it("query 不吃写预算：写那一档灌满后读过程仍放行", async () => {
+    const caller = createCaller(makeCtx({ user: { id: "wm-r", email: "wr@test.dev", name: "R" } }));
+    // 灌满「写」那一档的桶（130 > 120）；读过程不吃这个键。
+    for (let i = 0; i < 130; i++) {
+      checkRateLimit("mutation:wm-r", 120, 10_000);
+    }
+    await expect(caller.readThing()).resolves.toMatchObject({ ok: true });
+    await expect(caller.writeThing()).rejects.toMatchObject({
+      code: "TOO_MANY_REQUESTS",
+    });
+  });
+
+  it("写预算按用户独立计数，且不影响敏感那一档（两档各自成键）", async () => {
+    const caller = createCaller(makeCtx({ user: { id: "wm-s", email: "ws@test.dev", name: "S" } }));
+    await expect(caller.writeThing()).resolves.toMatchObject({ ok: true });
+    // 敏感档的桶（键就是 userId）单独灌满 → 只拦 sensitive，不拦 mutation。
+    for (let i = 0; i < 20; i++) {
+      checkRateLimit("wm-s");
+    }
+    await expect(caller.sensitive()).rejects.toMatchObject({
+      code: "TOO_MANY_REQUESTS",
+    });
+    await expect(caller.writeThing()).resolves.toMatchObject({ ok: true });
   });
 });
 

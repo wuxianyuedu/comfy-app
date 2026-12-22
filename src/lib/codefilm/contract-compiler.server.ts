@@ -1,3 +1,4 @@
+/* sequential-await: 有界重试必须串行，修复提示依赖上一次的失败原因 */
 /** 从剧本 / 灵感生成制片合同（CodeFilm 编译器的 LLM 段）。
  *
  * 合同 schema 与静态 QA 都是纯函数（P0）；这里只补「让 LLM 产出符合它们的 JSON」
@@ -60,7 +61,6 @@ export async function compileContract(input: CompileContractInput): Promise<Comp
     ];
 
     try {
-      // oxlint-disable-next-line eslint/no-await-in-loop -- 有界重试必须串行，修复提示依赖上一次的失败原因
       const raw = await completeLLMStructured(cfg, messages, z.unknown(), input.signal);
       const contract = codeFilmContractSchema.parse(raw);
       const report = checkContract(contract);

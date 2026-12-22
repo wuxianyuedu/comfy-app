@@ -17,7 +17,7 @@ export class ErrorBoundary extends React.Component<
   },
   { error: Error | null; hasError: boolean }
 > {
-  state: { error: Error | null; hasError: boolean } = {
+  override state: { error: Error | null; hasError: boolean } = {
     hasError: false,
     error: null,
   };
@@ -26,7 +26,7 @@ export class ErrorBoundary extends React.Component<
     return { hasError: true, error };
   }
 
-  componentDidCatch(error: Error, info: React.ErrorInfo) {
+  override componentDidCatch(error: Error, info: React.ErrorInfo) {
     // 生产级：上报可观测性（pino 服务端 / Sentry 可选）
     if (typeof window !== "undefined") {
       // oxlint-disable-next-line no-console -- 客户端日志口：console 由 LogProvider 拦截进应用日志面板（规范 07 §7.6）
@@ -38,7 +38,7 @@ export class ErrorBoundary extends React.Component<
   /* 显式返回类型：`ReactNode` 在 React 19 里含 `Promise<ReactNode>` 一支 —— 不写注解时
    * `promise-function-async` 会把它读成「返回 Promise 的非 async 方法」（加 async 会破
    * 类组件契约，只能显式收窄）。 */
-  render(): React.ReactNode {
+  override render(): React.ReactNode {
     if (this.state.hasError) {
       /* 函数形态可能对某一类错误说「我不接管」（返回 `null`）：那时必须继续走到
        * 下面的默认降级 UI，而不是把它当成降级的全部内容 —— 后者渲染出来是**整块

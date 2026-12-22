@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* sequential-await: 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序 */
 /**
  * ship-poll.mjs —— `pnpm ship` 的**轮询那一格**：一条 build 从「还没解析到」读到终态。
  *
@@ -218,7 +219,25 @@ export async function pollUntilTerminal(ctx) {
      * 捎带消掉一个故障点：钉住之后列表的瞬时失败此前会把整跑掐成 NOT_RUN ——
      * 那一拉本来就是冗余的，它的失败不该有话语权。 */
     if (!buildSn) {
-      const logs = cnbJson(run, ["build", "get-build-logs", "--repo", slug, "-v"]);
+      /* 取数带 `--sha` 定向枚举，不做全量翻页（2026-12-21 单子）：此前只读第一页（默认
+       * page-size 30），而 CI 已经跑完等合并的 PR 往往是**几分钟前**的 build —— 一页
+       * 窗口滑过去（活跃仓一天几十跑），`pickBuildForSha` 就永远回 null，连续 10 眼
+       * 「按 sha 还没解析到 build」后落 CI_PENDING，merge / close-issue 两格一条都
+       * 执行不到；同一 PR 用 `--status` 却读得到绿（`ci-build-readout.mjs` 自己翻页）。
+       * 同一个「按 sha 归属哪一跑」的问题，轮询这一格少了翻页。定向枚举比翻页更省：
+       * 平台侧过滤后列表只含这一笔的 build（几种事件形态都在），`pickBuildForSha`
+       * 的 event 过滤与「多条取最新」照常工作；没起跑就是真空列表，既有话术不变。 */
+      const logs = cnbJson(run, [
+        "build",
+        "get-build-logs",
+        "--repo",
+        slug,
+        "--sha",
+        newSha,
+        "--page-size",
+        "50",
+        "-v",
+      ]);
       const builds = logs ? asArray(logs.json) : null;
       if (!builds) {
         log("[ship] 取不到 build 列表 ⇒ 没跑起来，不当成「还在跑」也不当成「绿」");
@@ -352,7 +371,6 @@ export async function pollUntilTerminal(ctx) {
       buildState = "unknown";
       break;
     }
-    // oxlint-disable-next-line no-await-in-loop -- 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序
     await sleep(20_000);
   }
   return { buildState, buildSn, stop: null };

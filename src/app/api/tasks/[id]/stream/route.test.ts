@@ -1,3 +1,4 @@
+/* sequential-await: 假定时器须逐拍推进，帧数到位即停 */
 /**
  * `GET /api/tasks/[id]/stream` —— SSE 执行流的归属闸（越权修复）与日志增量契约（#4605）。
  *
@@ -73,7 +74,6 @@ async function collectFrames(res: Response, sink: Array<Frame>): Promise<void> {
   let text = "";
   const pump = async (): Promise<void> => {
     for (;;) {
-      // oxlint-disable-next-line no-await-in-loop -- 流式读取只能逐块 await
       const { value, done } = await reader.read();
       if (done) {
         return;
@@ -113,7 +113,6 @@ function msgOf(frame: Frame): string {
 /** 假定时器下等帧：推进轮询节拍直到凑够 n 帧（有界，防挂死）。 */
 async function untilFrames(sink: Array<Frame>, n: number): Promise<void> {
   for (let i = 0; i < 40 && sink.length < n; i += 1) {
-    // oxlint-disable-next-line no-await-in-loop -- 假定时器须逐拍推进，帧数到位即停
     await vi.advanceTimersByTimeAsync(250);
   }
   expect(sink.length).toBeGreaterThanOrEqual(n);
@@ -246,7 +245,6 @@ describe("GET /api/tasks/[id]/stream 的任务消失出口（#4453 / #4606）", 
     /* 连续两拍（3s 轮询）读不到 → NOT_FOUND 帧；服务端随即收口、流关闭。
      * 客户端（#4606 起）认得这个终态值，不会再走到「重连 404 → 连接中断」。 */
     for (let i = 0; i < 40 && !sink.some((f) => f.status === "NOT_FOUND"); i += 1) {
-      // oxlint-disable-next-line no-await-in-loop -- 假定时器须逐拍推进，帧到位即停
       await vi.advanceTimersByTimeAsync(250);
     }
     expect(sink.some((f) => f.status === "NOT_FOUND")).toBe(true);

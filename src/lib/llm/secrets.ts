@@ -59,7 +59,7 @@ function syncSleep(ms: number): void {
   try {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
   } catch {
-    /* 个别宿主不让在主线程 wait：退化为立即重试，不影响正确性。 */
+    /* catch-ignore: 个别宿主不让在主线程 wait：退化为立即重试，不影响正确性。 */
   }
 }
 
@@ -82,7 +82,7 @@ function loadOrCreateKey(): Buffer {
     try {
       writeFileSync(KEY_FILE, fileKey, { encoding: "utf8", mode: 0o600, flag: "wx" });
     } catch {
-      /* EEXIST = 对方先建好了：不视为故障，落回下面的统一读取。 */
+      /* catch-ignore: EEXIST = 对方先建好了：不视为故障，落回下面的统一读取。 */
     }
     /* 回读带完整性校验 + 短退避重试（ISSUE #3877）：自己写入的文件当拍即完整；
      * 只有「对方先建、对方仍在写」的窄窗口会读到残缺内容，重试几拍即可等到

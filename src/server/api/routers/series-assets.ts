@@ -12,6 +12,7 @@ import { authedProcedure } from "~/server/api/trpc";
 import { uniqueConflict } from "./unique-conflict";
 import { assertEpisodeOwner, assertSeriesOwner, seasonSeriesId } from "./series-shared";
 import { episode, episodeAsset, season, seriesAsset, SERIES_ASSET_KINDS } from "~/server/db/schema";
+import { parseJsonColumn } from "~/server/db/json-columns";
 
 const assetKindSchema = z.enum(SERIES_ASSET_KINDS);
 const assetIdSchema = z.string().min(1);
@@ -58,15 +59,16 @@ export const seriesAssetProcedures = {
     .mutation(async ({ ctx, input }) => {
       await assertSeriesOwner(ctx, input.seriesId);
       try {
+        const id = createId();
         const [row] = await ctx.db
           .insert(seriesAsset)
           .values({
-            id: createId(),
+            id,
             seriesId: input.seriesId,
             kind: input.kind,
             name: input.name,
             alias: input.alias ?? null,
-            data: input.data ?? {},
+            data: parseJsonColumn("seriesAsset.data", input.data ?? {}, id),
           })
           .returning();
         return row;
@@ -98,7 +100,10 @@ export const seriesAssetProcedures = {
         if (input.data !== undefined) {
           await ctx.db
             .update(seriesAsset)
-            .set({ data: input.data, version: sql`${seriesAsset.version} + 1` })
+            .set({
+              data: parseJsonColumn("seriesAsset.data", input.data, input.id),
+              version: sql`${seriesAsset.version} + 1`,
+            })
             .where(eq(seriesAsset.id, input.id));
         }
         const patch: Partial<typeof seriesAsset.$inferInsert> = {};

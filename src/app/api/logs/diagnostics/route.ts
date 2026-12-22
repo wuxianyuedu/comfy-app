@@ -8,7 +8,7 @@ import { LOG_ROOT } from "~/lib/log/log-paths";
 import { toDisplayPath } from "~/lib/path-display";
 import { requireRequestUser } from "~/server/auth/request-user";
 import { unauthorizedResponse } from "~/server/lib/error-response";
-import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
+import { rejectUnguardedWrite } from "~/server/lib/rest-write-guard";
 
 /**
  * `POST /api/logs/diagnostics` —— 把「本次运行 + 最近几次历史」打成 zip（ISSUE #1326）：面板「保存到本地」只导出筛到的行，
@@ -24,10 +24,10 @@ export async function POST(req: NextRequest) {
   if (!user) {
     return unauthorizedResponse();
   }
-  /* 同源闸（#4723）：写端点统一入口，判据见 ~/server/lib/same-origin。 */
-  const crossOrigin = rejectCrossOriginWrite(req);
-  if (crossOrigin !== null) {
-    return crossOrigin;
+  /* 写端点两道闸（同源 + 限流，写端点统一挂载）：生成诊断包（跨模块汇总 + 写盘）（10 次 / 10s 滑动窗口）。 */
+  const blocked = rejectUnguardedWrite(req, "logs-diagnostics", 10);
+  if (blocked !== null) {
+    return blocked;
   }
 
   try {

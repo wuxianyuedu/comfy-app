@@ -114,6 +114,45 @@ const CANDIDATE_MIN_SHARED = 6;
 /** 候选面的额外排除：story 文件（理由见上）。 */
 const isStoryFile = (rel) => /\.stories\.[cm]?[jt]sx?$/.test(rel);
 
+/* ── 候选面的第二条排除：shadcn 原件之间的天然相似 ──────────────────────
+ *
+ * 登记表在 `scripts/gates/.ui-primitive-registry.json`（`ui/` 基元登记：哪些是
+ * shadcn 原件、哪些是本项目自写件）。**原件之间的相似不是重复债**：base-ui 版的
+ * `dropdown-menu` / `context-menu` / `menubar` 本就是同一套 menu 原语的三份官方封装，
+ * `hover-card` / `popover` / `tooltip` 同源，它们互相像到 45%~70% 是上游形态，
+ * 定性也改不动（覆盖即丢定制，§16.8）。把它们留在候选清单里等于让真正的「两份协议
+ * 实现」不显眼 —— 实测这 10 对占了候选清单的前十几行。
+ *
+ * 排除只在**候选面**（`--candidates`）、只在**两边都是 shadcn 原件**时生效；
+ * 硬闸（≥75%、两边 ≥60 行）一字不动：真原生成一对 75% 的孪生照样阻断。
+ * 登记文件读不到 / 形状不对 ⇒ 不排除（fail-open）：这是一层噪声过滤，读不到
+ * 只退化回旧读数，不该让 --candidates 直接崩。 */
+const PRIMITIVE_REGISTRY = "scripts/gates/.ui-primitive-registry.json";
+
+/** 读登记表里 `shadcn` 那一列（空串扩展名）；读不到返回 null（= 不做这层排除）。 */
+function loadShadcnPrimitives() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(path.join(ROOT, PRIMITIVE_REGISTRY), "utf8"));
+    if (!Array.isArray(parsed?.shadcn)) {
+      return null;
+    }
+    return new Set(parsed.shadcn.filter((name) => typeof name === "string"));
+  } catch {
+    return null;
+  }
+}
+
+const SHADCN_PRIMITIVES = loadShadcnPrimitives();
+
+/** 这份文件是不是登记在册的 shadcn 原件（`src/components/ui/<名>.ts`；tsx 同口径）。 */
+function isShadcnPrimitiveFile(rel) {
+  if (SHADCN_PRIMITIVES === null) {
+    return false;
+  }
+  const m = /^src\/components\/ui\/(?<name>[^/]+)\.tsx?$/.exec(rel);
+  return m !== null && SHADCN_PRIMITIVES.has(m.groups.name);
+}
+
 /** 测试/快照不算重复源：用例之间大量雷同是正常的。
  *
  * 这是一条**口径**，不是疏漏（ISSUE #2173 把它问了一遍，答案在这里）：本判据按
@@ -259,6 +298,10 @@ for (let i = 0; i < files.length; i++) {
       continue;
     }
     if (!CANDIDATES || ratio < CANDIDATE_MIN_SIMILARITY) {
+      continue;
+    }
+    /* 两个都是 shadcn 原件 ⇒ 天然相似，不是重复债（理由见上面的登记表那段）。 */
+    if (isShadcnPrimitiveFile(a.rel) && isShadcnPrimitiveFile(b.rel)) {
       continue;
     }
     const { shared, jaccard } = identityOverlap(identifiersOf(a.lines), identifiersOf(b.lines));

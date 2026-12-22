@@ -8,7 +8,7 @@
 import "server-only";
 
 import { db } from "~/lib/db";
-import { filmProject, filmShot, type FilmProject } from "~/server/db/schema";
+import { filmProject, filmShot, parseJsonColumn, type FilmProject } from "~/server/db/schema";
 import { DrizzleRepository } from "./repository-base";
 import type { DbExecutor } from "./repository-executor-types";
 import { tailWindow } from "~/lib/page-window";
@@ -95,7 +95,7 @@ export class FilmRepository extends DrizzleRepository<FilmProject> {
     return rows[0] ?? null;
   }
 
-  async create(
+  override async create(
     input: {
       bgmName?: string | null;
       fps: number;
@@ -157,7 +157,7 @@ export class FilmRepository extends DrizzleRepository<FilmProject> {
       arr.push(entry);
       await db
         .update(filmProject)
-        .set({ logs: tailWindow(arr, LOGS_MAX) })
+        .set({ logs: parseJsonColumn("filmProject.logs", tailWindow(arr, LOGS_MAX), id) })
         .where(eq(filmProject.id, id))
         .catch((writeError: unknown) => {
           /* 落库失败要看得见（ISSUE #4271）：成片时间线（含失败原因）无声缺行，

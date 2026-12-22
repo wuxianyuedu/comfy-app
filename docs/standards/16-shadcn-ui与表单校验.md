@@ -13,7 +13,7 @@
 shadcn 的本质是**把组件源码复制进仓库**，而非引入一个版本锁死的 npm 包。因此：
 
 - `src/components/ui/*` 就是项目自有代码，可以（也应该）被阅读和按需改造。
-- 由工具按需生成：`pnpm dlx shadcn@latest add <comp>` 或项目已装的 `shadcn add <comp>`（见 `package.json` 的 `shadcn` 依赖 —— 它在 **`devDependencies`**）。
+- 由工具按需生成：优先用项目已钉版本的 `pnpm exec shadcn add <comp>`（`package.json` 的 `devDependencies.shadcn`，与 `components.json` 同仓维护，避免 `dlx @latest` 漂版本）；未装依赖的临时环境才用 `pnpm dlx shadcn@latest add <comp>`。
 
 ##### 16.1.1 `shadcn` 在 `devDependencies`：CLI 与运行时代码的分界（ISSUE #1803）
 
@@ -6357,9 +6357,9 @@ P91 的三条同时成立才计数（`countIconOnlyButtonBox`）：
 ### 16.3 新增一个组件的标准动作
 
 ```bash
-# 项目已装 shadcn，直接：
-shadcn add dialog form input select
-# 或显式锁定版本：
+# 优先用项目已钉版本（devDependencies.shadcn）：
+pnpm exec shadcn add dialog form input select
+# 未装依赖的临时环境才用 dlx（注意 @latest 会漂版本）：
 pnpm dlx shadcn@latest add dialog form input select
 ```
 
@@ -6553,6 +6553,14 @@ shadcn add @comfy-app-t3/form @comfy-app-t3/select
 - **新增视图代码前先查 `ui/` 有没有现成基元**（§16.2.3 的棘轮会在提交阶段拦下
   手写 `<button>` / 自建 portal / 自写 spinner）。需要覆盖样式就在使用处以
   `className` 覆盖或扩展 `cva` 变体，**不要**在原地另起一份实现。
+
+**`ui/` 基元登记**（`scripts/gates/.ui-primitive-registry.json`）：两列 —— `shadcn` 是
+shadcn 官方 registry 里的原件（本仓在官方版上加过定的那些仍归这一列），`local` 是本项目自写的
+基元 / 钩子 / UI 控件总览页组件。`ui/` 下每个 `.ts` / `.tsx`（不含 `.test` / `.stories`）都必须
+落在两列之一，登记 ⇄ 磁盘**双向一致**由 `tests/ui-primitive-registry.test.ts` 判（登记过期 =
+排除规则静默失效、漏登记 = 悄悄多出一份没人认领的文件）。它还是重复候选清单的判定输入：
+`pnpm code:dup-candidates` 按 `shadcn` 列排除原件之间的天然相似（口径见 §12.18 与
+`scripts/gates/check-code-duplication.cjs`）。
 
 ### 16.8 `ui/` 本地改动台账（覆盖前必读）
 

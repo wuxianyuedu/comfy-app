@@ -147,7 +147,7 @@ function flush(): void {
       /* 采集器的失败不算产品失败 */
     });
   } catch {
-    /* 同上 */
+    /* catch-ignore: 与相邻 catch 同一忽略原因，不影响主流程 */
   }
 }
 
@@ -185,7 +185,7 @@ export function startPerfCollector(): void {
       });
       observer.observe({ type, buffered: false, ...options });
     } catch {
-      /* 不支持的类型 */
+      /* catch-ignore: 不支持的事件类型，跳过不参与统计 */
     }
   };
 
@@ -302,7 +302,7 @@ export function startPerfCollector(): void {
         });
       }
     } catch {
-      /* 跳过 */
+      /* catch-ignore: 该条目不可用，跳过并继续处理其余条目 */
     }
     flush();
   }, FLUSH_MS);

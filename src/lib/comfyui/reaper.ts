@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 // 孤儿任务回收（reaper），服务于 ComfyUI 执行器。
 //
 // 从历史的单文件 `runner.ts` 里拆出来的。本模块负责两个 DB 侧的清扫器：
@@ -154,7 +155,6 @@ export async function reapStaleQueuedTasks(): Promise<void> {
          *  上方注释 ISSUE #378）。取证放在抢锁**之前**（ISSUE #3865）：证据
          *  不足时不占任何一次性锁，下一 tick 才有可能真的重试。 */
         if (comfyEvidence === undefined) {
-          // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
           comfyEvidence = await comfyHasActiveWorkflow(null);
         }
         const comfyActive = comfyEvidence;
@@ -187,11 +187,9 @@ export async function reapStaleQueuedTasks(): Promise<void> {
          *  §13-3C 起只读库，进程内合成事件那条通道随 §14 D1 退役了。这里也**不**调
          *  kickQueue()——被回收的行已经落终态、不会再被领一次，我们也不希望把一个
          *  未知工作流重新入队。尾部的 persistLogs 把原因行与终态同批落库。 */
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         if (!(await finalizeDeadLetter(taskRepository, t.id, reason))) {
           continue;
         }
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         await persistLogs(t.id);
         /* 本进程若正握着这一条在飞，收口后必须归还槽位——否则一条被回收的死任务
          * 会把并发额度永久占住，领取循环从此不再往前走（内存队列时代这处只减计数器，
@@ -260,11 +258,9 @@ export async function reapDeadHostQueuedTasks(): Promise<void> {
           " —— 请查看宿主日志（log/current/services/executor-host.log）修复宿主后重新执行；" +
           "若本机并未打算用执行宿主，请把 COMFY_EXECUTOR 配回 inline";
         log(t.id, "error", reason);
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         if (!(await finalizeDeadHost(taskRepository, t.id, reason))) {
           continue;
         }
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         await persistLogs(t.id);
         releaseDispatchSlot(t.id);
       } finally {

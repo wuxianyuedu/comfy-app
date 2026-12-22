@@ -1,3 +1,4 @@
+/* sequential-await: 流式读取必须逐块等待，无法并行 */
 /**
  * `read-bounded-buffer.ts` — Response 体的**限流读 + 超限取消**唯一出口（ISSUE #6063）。
  * @module network/read-bounded-buffer
@@ -36,7 +37,6 @@ export async function readBoundedBuffer(
   let total = 0;
   try {
     for (;;) {
-      // oxlint-disable-next-line eslint/no-await-in-loop -- 流式读取必须逐块等待，无法并行
       const { done, value } = await reader.read();
       if (done) {
         break;

@@ -8,62 +8,61 @@ import { z } from "zod";
 
 import { APP_VERSION } from "~/lib/app-version";
 
-import { loadSizePresetTable } from "~/lib/media/size-preset-fs.server";
 import { characterListInputSchema, isProjectType, shotListInputSchema } from "~/lib/workshop/types";
 import { storyboardFieldWarnings } from "~/lib/workshop/storyboard-field-warnings";
 import { logger } from "~/lib/core/logger";
-import { saveComfySettings } from "~/server/workshop/comfyui";
 import * as orchestrator from "~/server/workshop/orchestrator";
-import { registerRunAnalysisTools, sizeSpecOf, SERVER_INSTRUCTIONS } from "./workshop-mcp-parts";
+import {
+  registerRunAnalysisTools,
+  registerWorkshopComposeTool,
+  SERVER_INSTRUCTIONS,
+} from "./workshop-mcp-parts";
+import { registerMediaTools } from "./workshop-media-tools";
+import { registerTaskTools } from "./workshop-task-tools";
+import { registerComfyWorkflowTool } from "./workshop-comfy-workflow-tool";
+import { registerWorkshopRunToNextStopTool } from "./workshop-run-next-stop-tool";
+import { registerGetSessionTool } from "./workshop-session-tool";
+import { registerAudioTools } from "./workshop-audio-tools";
+import type { WorkshopMediaExecutor } from "./media-executor";
 
-/** 尺寸参数（两种类别任选其一）：
- *   · 比例 + 分辨率          —— `ratio` + `clarity`（"1k"/"2k"/"4k"）；
- *   · 比例 + 百万像素 + 倍数  —— `ratio` + `clarity`（"1M"/"2M"/"4M"）+ `multiple`。
- *  另外保留 `size`（"1024x1024"）作为老口径入参：识别得出比例/像素档就等价换算，
- *  识别不出（模型需要的怪尺寸）就回退默认档 —— 尺寸只有那两种表达，不再有第三套。 */
-const sizeArgs = {
-  ratio: z
-    .string()
-    .optional()
-    .describe('比例（16:9 / 3:4 / 1:1 …），与 clarity 一起构成尺寸；如 "16:9"'),
-  clarity: z
-    .string()
-    .optional()
-    .describe('像素档：分辨率 "1k"/"2k"/"4k"，或百万像素 "1M"/"2M"/"4M"'),
-  multiple: z.number().int().optional().describe("宽高对齐倍数（8/16/32/64），仅百万像素档使用"),
-  size: z
-    .string()
-    .optional()
-    .describe('老口径尺寸「宽x高」，如 "1024x1024"（能用 ratio + clarity 就别用它）'),
+export type WorkshopMcpServerOptions = {
+  /** 注入后，生图/生视频/轮询/合成/取消/任务状态走应用任务系统；缺省则走原直投编排。 */
+  media?: WorkshopMediaExecutor;
 };
 
+/** create_session 工具说明（放在函数外：buildWorkshopMcpServer 受函数增长棘轮约束）。 */
+const CREATE_SESSION_DESCRIPTION =
+  "创建工坊会话，返回 sessionId 与真实 projectId（proj_*，可直接喂给 agent:film --project）。" +
+  "未传 projectId 时新建一对 project + production；同参重试 5 分钟内幂等，开新会话请换参数。";
+
+/** 注册剩余工具（放在函数外：buildWorkshopMcpServer 受函数增长棘轮约束）。 */
+function registerDefaultTools(
+  server: McpServer,
+  media: WorkshopMediaExecutor | undefined,
+  json: (value: unknown) => { content: Array<{ text: string; type: "text" }> },
+): void {
+  registerMediaTools(server, media);
+  registerAudioTools(server, media);
+  registerWorkshopComposeTool(server, media);
+  registerComfyWorkflowTool(server, json);
+  registerCodeFilmTools(server);
+}
+
 /** 构造并注册全部工坊工具的 MCP server。 */
-export function buildWorkshopMcpServer(): McpServer {
-  /* 版本号不在源码里另写一份：它此前是硬编码的 `"0.1.0"`，而**没有人读它**
-   * （MCP 客户端只把它显示在 `serverInfo` 里），于是它和 package.json 的版本
-   * 各自漂移也无人发现 —— 同 D7（`scripts/gates/check-app-version.cjs`）治的是同一族
-   * 「同一个数手抄多处」的账。这里直接读发布版本，那三处由 D7 守着相等。 */
+export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): McpServer {
+  const media = opts.media;
   const server = new McpServer(
     { name: "comfy-workshop", version: APP_VERSION },
     { instructions: SERVER_INSTRUCTIONS },
   );
   const json = (value: unknown) => ({
-    content: [
-      {
-        /* SAFETY: 类型断言已复核 */
-        type: "text" as const,
-        text: JSON.stringify(value, null, 2),
-      },
-    ],
+    content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }],
   });
-
   server.registerTool(
     "workshop_create_session",
     {
       title: "创建工坊会话",
-      description:
-        "创建一个新的工坊创作会话，返回 sessionId。可附带标题、类型、基调、梗概与灵感。" +
-        "幂等边界：同参数重试在 5 分钟窗口内返回同一会话、不重复建（#3852）；要开新会话请换参数。",
+      description: CREATE_SESSION_DESCRIPTION,
       inputSchema: {
         title: z.string().optional().describe("项目标题"),
         type: z
@@ -89,16 +88,17 @@ export function buildWorkshopMcpServer(): McpServer {
       },
     },
     async (args) => {
-      const id = await orchestrator.createSession({
-        title: args.title,
-        type: args.type,
-        tone: args.tone,
-        logline: args.logline,
-        idea: args.idea,
-        userId: args.userId,
-        projectId: args.projectId,
-      });
-      return json({ sessionId: id, projectId: args.projectId ?? null });
+      return json(
+        await orchestrator.createSession({
+          title: args.title,
+          type: args.type,
+          tone: args.tone,
+          logline: args.logline,
+          idea: args.idea,
+          userId: args.userId,
+          projectId: args.projectId,
+        }),
+      );
     },
   );
 
@@ -112,21 +112,7 @@ export function buildWorkshopMcpServer(): McpServer {
     async () => json(await orchestrator.listSessions()),
   );
 
-  server.registerTool(
-    "workshop_get_session",
-    {
-      title: "获取会话完整状态",
-      description: "返回某会话的完整流水线状态（idea / 剧本 / 场景 / 角色 / 分镜 / 阶段）。",
-      inputSchema: { sessionId: z.string().describe("会话 id") },
-    },
-    async (args) => {
-      const state = await orchestrator.getSession(args.sessionId);
-      if (!state) {
-        throw new Error(`工坊会话不存在：${args.sessionId}`);
-      }
-      return json(state);
-    },
-  );
+  registerGetSessionTool(server, json);
 
   server.registerTool(
     "workshop_delete_session",
@@ -248,8 +234,11 @@ export function buildWorkshopMcpServer(): McpServer {
     async (args) => json(await orchestrator.buildStoryboard(args.sessionId, args.force ?? false)),
   );
 
+  if (media) {
+    registerTaskTools(server, media);
+  }
   registerRunAnalysisTools(server, json);
-
+  registerWorkshopRunToNextStopTool(server, orchestrator, media);
   server.registerTool(
     "workshop_set_storyboard",
     {
@@ -273,150 +262,6 @@ export function buildWorkshopMcpServer(): McpServer {
     },
   );
 
-  server.registerTool(
-    "workshop_generate_image",
-    {
-      title: "生图",
-      description:
-        '为某个镜头或角色生成图片。channel 默认 "api"；"comfyui" 走本地 ComfyUI（需 ComfyUI 在运行，可选 data/workshop-comfy-settings.json 的 imageWorkflow 模板，默认内置 SDXL txt2img 图）。尺寸用「比例 + 分辨率（1k/2k/4k）」或「比例 + 百万像素（1M/2M/4M）+ 倍数」表达，具体像素按图片场景尺寸表算。',
-      inputSchema: {
-        sessionId: z.string(),
-        shotId: z.string().optional().describe("目标镜头 id（与 characterId 二选一）"),
-        characterId: z.string().optional().describe("目标角色 id（与 shotId 二选一）"),
-        channel: z.enum(["api", "comfyui"]).optional().describe("生图通道，默认 api"),
-        force: z.boolean().optional().describe("镜头已有图片时是否强制重新生成，默认 false"),
-        ...sizeArgs,
-      },
-    },
-    async (args) =>
-      json(
-        await orchestrator.generateImage(args.sessionId, {
-          shotId: args.shotId,
-          characterId: args.characterId,
-          channel: args.channel,
-          size: sizeSpecOf(args, await loadSizePresetTable()),
-          force: args.force,
-        }),
-      ),
-  );
-
-  server.registerTool(
-    "workshop_submit_video",
-    {
-      title: "提交视频生成",
-      description: '为镜头提交图生视频 / 文生视频任务（channel 默认 "api"）。可指定首帧图。',
-      inputSchema: {
-        sessionId: z.string(),
-        shotId: z.string().describe("目标镜头 id"),
-        channel: z.enum(["api", "comfyui"]).optional().describe("生视频通道，默认 api"),
-        prompt: z.string().optional().describe("视频提示词，默认用镜头描述"),
-        negative: z.string().optional(),
-        frames: z.number().optional(),
-        fps: z.number().optional(),
-        useFirstFrame: z.boolean().optional().describe("是否用该镜头已生成的图片作为首帧"),
-        useLipSync: z
-          .boolean()
-          .optional()
-          .describe(
-            "逐镜口型通道开关（ISSUE #6262）：缺省 = 镜头有对白音轨且配了口型工作流就走口型通道；false = 本镜强制走图生视频（不喂音频）",
-          ),
-        force: z
-          .boolean()
-          .optional()
-          .describe("镜头已有产物或在跑任务时是否强制重新提交，默认 false（重试安全）"),
-      },
-    },
-    async (args) =>
-      json(
-        await orchestrator.submitVideo(args.sessionId, {
-          shotId: args.shotId,
-          channel: args.channel,
-          prompt: args.prompt,
-          negative: args.negative,
-          frames: args.frames,
-          fps: args.fps,
-          useFirstFrame: args.useFirstFrame,
-          useLipSync: args.useLipSync,
-          force: args.force,
-        }),
-      ),
-  );
-
-  server.registerTool(
-    "workshop_poll_video",
-    {
-      title: "轮询视频任务",
-      description: "轮询某个镜头的异步视频任务状态；完成时回写 clipUrl。",
-      inputSchema: {
-        sessionId: z.string(),
-        shotId: z.string().describe("目标镜头 id"),
-      },
-    },
-    async (args) => json(await orchestrator.pollVideo(args.sessionId, args.shotId)),
-  );
-
-  server.registerTool(
-    "workshop_compose_final",
-    {
-      title: "成片合成",
-      description:
-        "把分镜按序合成为成片：写出合成清单（JSON）。render=true 且 ffmpeg 可用时额外合成 mp4。",
-      inputSchema: {
-        sessionId: z.string(),
-        render: z
-          .boolean()
-          .optional()
-          .describe("是否调用 ffmpeg 合成 mp4（需本地片段为文件路径），默认 false"),
-        title: z.string().optional().describe("成片标题，默认用会话标题"),
-      },
-    },
-    async (args) =>
-      json(
-        await orchestrator.composeFinal(args.sessionId, {
-          render: args.render,
-          title: args.title,
-        }),
-      ),
-  );
-
-  server.registerTool(
-    "workshop_set_comfy_workflow",
-    {
-      title: "配置 ComfyUI 工作流",
-      description:
-        "保存 ComfyUI 通道配置：默认 SDXL txt2img 之外的自定义图（ComfyUI API 格式，支持 {{prompt}}/{{negative}}/{{image}} 占位）、i2v 视频图与口型工作流。视频通道必须有 videoWorkflow 才能用；口型通道还需 lipSyncWorkflow（含 {{audio}}）。",
-      inputSchema: {
-        checkpoint: z
-          .string()
-          .optional()
-          .describe("默认 txt2img 使用的模型文件名，如 sd_xl_base_1.0.safetensors"),
-        imageWorkflow: z
-          .unknown()
-          .optional()
-          .describe("自定义生图工作流（ComfyUI API 格式图，含 {{prompt}}/{{negative}}）"),
-        videoWorkflow: z
-          .unknown()
-          .optional()
-          .describe("自定义图生视频工作流（含 {{prompt}}/{{negative}}/{{image}}）"),
-        lipSyncWorkflow: z
-          .unknown()
-          .optional()
-          .describe(
-            "口型同步工作流（ISSUE #6262；含 {{prompt}}/{{image}}/{{audio}} 占位）：镜头有对白音轨时优先用它驱动嘴部运动",
-          ),
-      },
-    },
-    async (args) =>
-      json(
-        await saveComfySettings({
-          checkpoint: args.checkpoint,
-          imageWorkflow: args.imageWorkflow,
-          videoWorkflow: args.videoWorkflow,
-          lipSyncWorkflow: args.lipSyncWorkflow,
-        }),
-      ),
-  );
-
-  registerCodeFilmTools(server);
+  registerDefaultTools(server, media, json);
   return server;
 }

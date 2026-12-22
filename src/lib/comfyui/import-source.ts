@@ -42,8 +42,8 @@ export type ParsedWorkflow = {
   format: "raw";
   /** 节点坐标：RAW 自带 `pos` 时原样取出；没有则 null（由客户端自动布局兜底）。 */
   positions: Record<string, [number, number]> | null;
-  /** 工作流(RAW)格式原件（逐字落库；格式不认识时为 null）。 */
-  rawJson: unknown;
+  /** 工作流(RAW)格式原件（逐字落库；schema 已保证根节点为对象）。 */
+  rawJson: Record<string, unknown>;
   taskType: string;
   warnings: Array<string>;
 };
@@ -111,7 +111,7 @@ export async function parseWorkflowContent(
         "请用 ComfyUI 的「导出(工作流格式)」，API 格式不受支持。",
     );
   }
-  const rawJson: unknown = parsed.data;
+  const rawJson: Record<string, unknown> = parsed.data;
   const rawView = asRawWorkflow(parsed.data);
   const extracted = rawView ? extractPositions(rawView) : {};
   const positions: Record<string, [number, number]> | null =
@@ -142,7 +142,7 @@ export async function parseWorkflowContent(
       );
     }
   } catch {
-    /* 预检不可用不阻断导入（与既有 logger 容错同口径）。 */
+    /* catch-ignore: 预检不可用不阻断导入（与既有 logger 容错同口径）。 */
   }
 
   /* 导入前预检（ISSUE #5148）：caption 扩写钉死 thinking / 过大 token 预算会让
@@ -190,7 +190,7 @@ export type ReimportResult = {
      *  类型按权威形状声明，不写一份自己的窄声明。 */
     paramMap: WorkflowParamMap | null;
     positions: Record<string, [number, number]> | null;
-    rawJson: unknown;
+    rawJson: Record<string, unknown>;
     sourceChecksum: string;
     sourceMtime: number;
     taskType: string;

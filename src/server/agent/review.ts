@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 // 服务端 AI 评审执行器（Phase 8 · P8-1a）：消费 `review-types` 判定模型与 `llm/prompts` 构建器，把
 // 「对分镜镜头 / 角色卡给过/不过判定」落成可测调用：读 `production` → 提炼文本 → 结构化补全 → 归一判定
 // → 写回 `shot.review` / `character.review`。重生成：gacha 走 `applyShotRedo`（清产物 + rev 自增，
@@ -114,7 +115,6 @@ export async function autoselectShotImage(
       candidates.push({ taskId, imageUrl: null, verdict: null });
       continue;
     }
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     const verdict = await scoreShotImage(row, rec, image.localPath);
     candidates.push({ taskId, imageUrl: image.localPath, verdict });
   }

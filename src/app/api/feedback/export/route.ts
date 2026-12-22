@@ -19,7 +19,7 @@ import { exportDiagnostics } from "../../../../../scripts/launcher-core/run.mjs"
 import { isErrorResponse, readJsonRecord } from "~/server/lib/request-body";
 import { unauthorizedResponse } from "~/server/lib/error-response";
 import { requireRequestUser } from "~/server/auth/request-user";
-import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
+import { rejectUnguardedWrite } from "~/server/lib/rest-write-guard";
 
 /**
  * `POST /api/feedback/export` —— 把应用内「运行反馈」打包落盘（ISSUE #3371）。
@@ -64,10 +64,10 @@ export async function POST(request: Request) {
   if (!user) {
     return unauthorizedResponse();
   }
-  /* 同源闸（#4723）：写端点统一入口，判据见 ~/server/lib/same-origin。 */
-  const crossOrigin = rejectCrossOriginWrite(request);
-  if (crossOrigin !== null) {
-    return crossOrigin;
+  /* 写端点两道闸（同源 + 限流，写端点统一挂载）：打包日志与诊断件（读盘 + 压缩）（10 次 / 10s 滑动窗口）。 */
+  const blocked = rejectUnguardedWrite(request, "feedback-export", 10);
+  if (blocked !== null) {
+    return blocked;
   }
 
   const body = await readJsonRecord(request);

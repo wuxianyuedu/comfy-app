@@ -135,6 +135,18 @@ describe("ProductionRepository", () => {
     expect(run.log).toHaveLength(1);
   });
 
+  it("写入不合 schema 形状的 JSON 列会被数据访问层拒绝并点名列", async () => {
+    seedUser(tdb, { id: "u1", email: "u1@test.dev" });
+    await expect(
+      productionRepository.upsertForUser("u1", {
+        id: "proj_bad",
+        title: "bad",
+        progress: "不是对象",
+      }),
+    ).rejects.toThrow(/production\.progress/);
+    expect(await productionRepository.getForUser("u1", "proj_bad")).toBeNull();
+  });
+
   it("clearFilmStart 对缺失行或已清空状态无副作用", async () => {
     seedUser(tdb, { id: "u1", email: "u1@test.dev" });
     await expect(productionRepository.clearFilmStart("u1", "missing")).resolves.toBeUndefined();

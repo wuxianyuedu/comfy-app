@@ -42,8 +42,7 @@ export function useStartupForeground(): void {
           await activateMainWindow();
         }
       } catch {
-        // 壳命令不可用 / 非壳环境由 `desktop-shell-client` 自行降级；这里只兜住
-        // 异常，不让启动期的补前台动作变成未处理的 rejection。
+        /* catch-ignore: 壳命令不可用 / 非壳环境由 `desktop-shell-client` 自行降级；这里只兜住；异常，不让启动期的补前台动作变成未处理的 rejection。 */
       }
     })();
     return () => {

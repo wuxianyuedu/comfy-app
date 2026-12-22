@@ -36,7 +36,7 @@ import {
 import { apiErrorBody } from "~/lib/api-error";
 import { isRecord } from "~/lib/is-record";
 import { unauthorizedResponse } from "~/server/lib/error-response";
-import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
+import { rejectUnguardedWrite } from "~/server/lib/rest-write-guard";
 import { audit } from "~/server/lib/audit";
 import { env } from "~/env";
 
@@ -145,15 +145,40 @@ export async function GET(req: NextRequest) {
   }
 }
 
+/**
+ * 保存写入的失败 → 响应（从 PUT 里抽出来，让 handler 只剩「取参 → 事务 → 留痕」主干）：
+ * 冲突是正常业务结果（回 `stale` 让 UI 提示刷新后重做，不静默覆盖），越权 403，
+ * 其余带原因 500。
+ */
+function saveFailureResponse(error: unknown): Response {
+  if (error instanceof StaleProductionWrite) {
+    return NextResponse.json({ ok: true, stale: true });
+  }
+  if (error instanceof TRPCError && error.code === "FORBIDDEN") {
+    return NextResponse.json({ error: error.message }, { status: 403 });
+  }
+  return NextResponse.json(apiErrorBody(error, "保存生产数据失败"), { status: 500 });
+}
+
+/** 保存被乐观并发挡下时的响应（与草稿镜像 ifNewer 同一形状）：200 + `stale: true`，库里一个字节都没动。 */
+function staleSaveResponse(row: { updatedAt: Date }): Response {
+  return NextResponse.json({
+    ok: true,
+    production: row,
+    stale: true,
+    updatedAt: row.updatedAt.toISOString(),
+  });
+}
+
 export async function PUT(req: NextRequest) {
   const user = await requireRequestUser();
   if (!user) {
     return unauthorizedResponse();
   }
-  /* 同源闸（#4723）：写端点统一入口，判据见 ~/server/lib/same-origin。 */
-  const crossOrigin = rejectCrossOriginWrite(req);
-  if (crossOrigin !== null) {
-    return crossOrigin;
+  /* 写端点两道闸（同源 + 限流，写端点统一挂载）：生产文档保存（编辑器会连续自动保存）（60 次 / 10s 滑动窗口）。 */
+  const blocked = rejectUnguardedWrite(req, "production-save", 60);
+  if (blocked !== null) {
+    return blocked;
   }
 
   const body = await readJsonRecord(req);
@@ -212,15 +237,9 @@ export async function PUT(req: NextRequest) {
       );
     }
     if (outcome.skipped) {
-      /* 与草稿镜像 `ifNewer` 同一形状（#4023）：200 + `stale: true`，
-       * 库里一个字节都没动。用 200 而不是 409 是刻意的 —— 这不是失败，
-       * 是「你基于的那版已经旧了，先看看服务端这份」。 */
-      return NextResponse.json({
-        ok: true,
-        stale: true,
-        updatedAt: outcome.row.updatedAt.toISOString(),
-        production: outcome.row,
-      });
+      /* 与草稿镜像 `ifNewer` 同一形状（与草稿镜像同形）：用 200 而不是 409 是刻意的 ——
+       * 这不是失败，是「你基于的那版已经旧了，先看看服务端这份」。 */
+      return staleSaveResponse(outcome.row);
     }
     return NextResponse.json({
       ok: true,
@@ -228,15 +247,6 @@ export async function PUT(req: NextRequest) {
       updatedAt: outcome.row.updatedAt.toISOString(),
     });
   } catch (error) {
-    if (error instanceof StaleProductionWrite) {
-      /* 冲突是正常业务结果，不是失败：回 stale 让 UI 提示刷新后重做，不静默覆盖。 */
-      return NextResponse.json({ ok: true, stale: true });
-    }
-    if (error instanceof TRPCError && error.code === "FORBIDDEN") {
-      return NextResponse.json({ error: error.message }, { status: 403 });
-    }
-    return NextResponse.json(apiErrorBody(error, "保存生产数据失败"), {
-      status: 500,
-    });
+    return saveFailureResponse(error);
   }
 }

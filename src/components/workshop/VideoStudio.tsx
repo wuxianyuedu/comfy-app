@@ -1,4 +1,5 @@
 "use client";
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 
 import React from "react";
 import { useThrottledProgressMap } from "~/components/ui/use-throttled-progress";
@@ -175,15 +176,12 @@ export const VideoStudio = ({
        * 页签切走后照发就是纯网络税。挂起等待、切回再继续问；任务真终态另有
        * SSE / 看门狗兜底，不因这条等待而丢。 */
       if (!tabActiveRef.current) {
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         await sleep(1000);
         continue;
       }
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       await sleep(3000);
       let r;
       try {
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         r = await apiPollVideo(remoteTaskId);
         consecutiveErrors = 0;
       } catch (error) {

@@ -253,7 +253,7 @@ export function socketInodesOfPid(pid: number): Set<string> {
         set.add(m.groups.inode);
       }
     } catch {
-      /* 单个 fd 读不到（如已关闭）不影响其余 */
+      /* catch-ignore: 单个 fd 读不到（如已关闭）不影响其余 */
     }
   }
   return set;

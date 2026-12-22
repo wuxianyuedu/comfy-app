@@ -1,4 +1,5 @@
 "use client";
+/* sequential-await: readEntries 分批顺序读取，目录条目天然串行 */
 
 // ── 「接收系统文件拖入」的唯一漏斗（§12.18 复用优先）──
 // 现有调用点：工作流库导入（列表区 + 导入面板）、工坊剧本导入（剧本阶段整页）、
@@ -25,7 +26,6 @@ async function readAllDirectoryEntries(
   const out: Array<FileSystemEntry> = [];
   // readEntries 可能分批返回，直到返回空数组。
   for (;;) {
-    // oxlint-disable-next-line no-await-in-loop -- readEntries 分批顺序读取，目录条目天然串行
     const chunk = await new Promise<Array<FileSystemEntry>>((resolve, reject) => {
       reader.readEntries(resolve, reject);
     });

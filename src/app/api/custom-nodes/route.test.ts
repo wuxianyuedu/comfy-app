@@ -1,3 +1,4 @@
+/* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 /**
  * `/api/custom-nodes` 的判据：POST 的 argv 闸门（台账 A6）+ GET 的只读侧（台账 E7 最后一格）。POST：客户端字符串会拼进
  * spawn argv，包名带 `--out=...` 就是任意文件覆写，判据收在 `safeSpawnArg()` 且拒绝必须发生在 spawn 之前；GET：摘要按
@@ -12,6 +13,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { customNodesManifestPath } from "~/lib/comfyui/custom-nodes-manifest.server";
 import { isRecord } from "~/lib/is-record";
 import { pythonCandidates } from "~/lib/process/python-candidates";
+import { resetRateLimitBuckets } from "~/server/api/middleware/rate-limit";
 
 type Cb = (...args: Array<unknown>) => void;
 type FakeChild = {
@@ -569,10 +571,8 @@ describe("POST discover —— parent 同样过闸门", () => {
       { action: "discover", parents: [] },
       { action: "discover", parents: "ComfyUI-Foo" },
     ]) {
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       const res = await post(body);
       expect(res.status).toBe(200);
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       expect(await res.json()).toEqual({ ok: true, packages: [] });
     }
     // 旧行为：空批照样按 python3 → python → py 轮三遍（各带一次超时与一次进程启动）
@@ -1357,5 +1357,18 @@ describe("流式探测的进程协议：解释器退避、stderr、PROGRESS 行�
     expect(hit, `没有那句带退出码的失败进度：${JSON.stringify(events)}`).toBeTruthy();
     expect(hit ? msgOf(hit) : "").toContain("3");
     expect(events.map((e) => e.type).at(-1)).toBe("done");
+  });
+});
+// ────────────────── POST 限流（写端点统一挂载）──────────────────
+
+describe("POST /api/custom-nodes 限流", () => {
+  it("窗口内超过 10 次 → 429（闸在解析请求体之前，畸形体也照样计数）", async () => {
+    resetRateLimitBuckets();
+    for (let i = 0; i < 10; i += 1) {
+      const res = await post({ action: "nope" });
+      expect(res.status).toBe(400);
+    }
+    const res = await post({ action: "nope" });
+    expect(res.status).toBe(429);
   });
 });

@@ -1,3 +1,4 @@
+/* sequential-await: e2e 按轮次串行断言，并行会让失败归因与截图错位 */
 import { expect, test, type Page } from "@playwright/test";
 
 import { openSettingsView } from "./support/settings-entry";
@@ -30,7 +31,6 @@ test.describe("设置作为一个视图 @critical", () => {
        这种半拉子改法也会被判红。反向验证正是这么发现缺口的：只判页签存在时，
        把 renderCenter 的 case 删掉，判据照样绿。 */
     for (const section of ["外观", "应用更新", "本地模型", "数据库"]) {
-      // oxlint-disable-next-line no-await-in-loop -- e2e 按轮次串行断言，并行会让失败归因与截图错位
       await expect(
         page.getByRole("button", { name: section, exact: true }).first(),
         `设置视图的分区导航里缺「${section}」`,

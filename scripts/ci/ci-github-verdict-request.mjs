@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* sequential-await: 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序 */
 /**
  * `ci-github-verdict-request.mjs` —— 判决回读那一族共用的**读一跳**（从
  * `ci-github-verdict-read.mjs` 拆出，ISSUE #3051 之后的 job 日志回读也要用）。
@@ -100,13 +101,10 @@ async function requestWithRetry(io, url, label, readBody) {
   let lastError = "";
   for (let attempt = 1; attempt <= REQUEST_MAX_ATTEMPTS; attempt += 1) {
     try {
-      // oxlint-disable-next-line no-await-in-loop -- 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序
       const res = await fetchWithTimeout(fetchImpl, url, token, label);
       if (res.status === 200) {
-        // oxlint-disable-next-line no-await-in-loop -- 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序
         return { body: await readBody(res), ok: true };
       }
-      // oxlint-disable-next-line no-await-in-loop -- 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序
       const text = await res.text().catch(() => "");
       const kind = res.status === 401 || res.status === 403 ? "auth" : "http";
       return { body: sanitize(text, token), kind, ok: false, status: res.status };
@@ -120,7 +118,6 @@ async function requestWithRetry(io, url, label, readBody) {
       log(
         `[verdict] ${label}读数第 ${String(attempt)}/${String(REQUEST_MAX_ATTEMPTS)} 次没通（egress 类）⇒ ${String(wait / 1000)}s 后试第 ${String(attempt + 1)} 次（网络抖动重试；认证 / 权限类不重试）`,
       );
-      // oxlint-disable-next-line no-await-in-loop -- 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序
       await sleep(wait);
     }
   }

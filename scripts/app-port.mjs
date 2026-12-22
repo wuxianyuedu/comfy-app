@@ -24,8 +24,14 @@ import path from "node:path";
 export const FALLBACK_PORT = 3100;
 export const DERIVED_PORT_BASE = 3200;
 export const DERIVED_PORT_SPAN = 800;
+/** HTTP MCP 独立进程端口族：与 dev 推导族（3200..3999）严格分离，
+ *  避免端口监听检测 / 端口清理把 MCP 误判成 dev server 实例。 */
+export const MCP_HTTP_PORT_BASE = 4300;
+export const MCP_HTTP_PORT_SPAN = 800;
 /** 环境变量名：.env 与进程环境、前端 tRPC 读的是同一个键（只此一处字面量）。 */
 export const APP_PORT_ENV_KEY = "COMFYAPP_PORT";
+/** HTTP MCP 端口覆盖键（显式值优先，含 `0` = 内核分配随机端口）。 */
+export const MCP_HTTP_PORT_ENV_KEY = "MCP_HTTP_PORT";
 
 /**
  * 规范化检出路径：转正斜杠 + 转小写 + 去尾斜杠（跨四语言约定，见 §1.1）。
@@ -209,5 +215,33 @@ export function resolveAppPortWithSource(root) {
     return { port: derivePortFromPath(root), source: "derived" };
   } catch {
     return { port: FALLBACK_PORT, source: "fallback" };
+  }
+}
+
+/**
+ * HTTP MCP 独立进程端口：同一条 `.env` / 路径推导链，但落在与 dev 端口族分离的区间。
+ *
+ * 取值优先级：`MCP_HTTP_PORT`（含 `0`，内核分配随机端口，供冒烟用例读回真实端口）→
+ * 按检出绝对路径稳定推导到 `[MCP_HTTP_PORT_BASE, +MCP_HTTP_PORT_SPAN)` → 兜底基址。
+ * 两份检出并行时各自推导出不同端口，且不与 dev 监听/`COMFYAPP_PORT` 轮询冲突。
+ *
+ * @param {string} root @param {Record<string, string | undefined>} [env]
+ * @returns {{ port: number, source: "env" | "derived" | "fallback" }}
+ */
+export function resolveMcpHttpPort(root, env = process.env) {
+  const raw = env[MCP_HTTP_PORT_ENV_KEY];
+  if (raw !== undefined && raw.trim() !== "") {
+    const port = raw.trim() === "0" ? 0 : parseDotEnvPortValue(raw);
+    if (port !== null) {
+      return { port, source: "env" };
+    }
+  }
+  try {
+    return {
+      port: MCP_HTTP_PORT_BASE + (fnv1a32(normalizeRootForPort(root)) % MCP_HTTP_PORT_SPAN),
+      source: "derived",
+    };
+  } catch {
+    return { port: MCP_HTTP_PORT_BASE, source: "fallback" };
   }
 }

@@ -72,7 +72,7 @@ export const QueueRowVirtualList = memo(
      * 是 0，之后不再更新会让 scrollMargin 与真实滚动容器错位，表现为列表顶部
      * 一大块空白、只露出最后一行。这点强制回流的代价远小于错位（#5132）。 */
     const scrollMargin = listRef.current?.offsetTop ?? 0;
-    // oxlint-disable-next-line react/incompatible-library
+    // oxlint-disable-next-line react/incompatible-library -- 库返回可变对象且只在渲染期只读，此调用刻意豁免
     const virtualizer = useVirtualizer({
       count: rows.length,
       getScrollElement: () => scrollEl,

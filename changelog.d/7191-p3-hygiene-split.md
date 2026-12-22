@@ -1,0 +1,3 @@
+## Changed
+
+台账「P3 卫生」一条按 #7191 拆成可逐条勾销的 5 项并逐项定性：删掉已不成立的两件（`package.json` 无 `engines` → `engines.node: >=26.12.1` 已在；`cn` / `lucide-react` 版本偏宽 → 现 `^0.4.0` / `^1.61.0`）；`.editorconfig` 判不做（格式判决面只有 `oxfmt` + `.oxfmtrc.json` + `check-format.cjs`，`.editorconfig` 无机器执行者）；`/api/update-check` 无鉴权定性为不挂同源闸（只读 GET、无写副作用、跨站读不到响应；同源闸口径只收写端点）；`comfyapp://` helper 按已有跨语言配对（`tests/artifact-layout-single-source.test.ts` + `generated/` 白名单根）划掉；双 TS 版本记为已定取舍（`next.config.js` `useTypeScriptCli` + `tests/turbopack-tracing-excludes.test.ts`）。唯一仍开放的一项（`exactOptionalPropertyTypes` / `noPropertyAccessFromIndexSignature` 两条关闭开关的专项评估）新立承接单 7247，台账与承接单索引同批改挂；顺带把台账里指向已不存在的「P3 卫生里的文案一致性」改为指向 `docs/standards/03-样式与-tailwind.md` 的文案一致性层，并把 `feature-specs` FR-MC-02 的「需单独审计」改为审计结论。

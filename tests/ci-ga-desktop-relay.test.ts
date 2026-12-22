@@ -1,3 +1,4 @@
+/* sequential-await: 逐个前提串行验「缺一件就退 2」，顺序即读数 */
 /**
  * `scripts/ci/ci-ga-desktop-relay.mjs` 的判据（ISSUE #3607 GA 桌包成品回传 CNB）。
  *
@@ -123,7 +124,6 @@ describe("① 前提 fail-closed：缺一件就是没判过", () => {
     for (const missing of ["CNB_RELEASE_TOKEN", "CNB_REPO_SLUG"] as const) {
       const env = { ...BASE_ENV, [missing]: "" };
       const { out, log } = lines();
-      // oxlint-disable-next-line no-await-in-loop -- 逐个前提串行验「缺一件就退 2」，顺序即读数
       const code = await main({ argv: [], cwd: os.tmpdir(), env, fetchImpl: neverFetch, log });
       expect(code).toBe(CODE.NO_FACT);
       expect(out.join("\n")).toContain(missing);
@@ -442,7 +442,6 @@ describe("⑤ 上传链：取地址 → PUT → 确认，PUT 不带 auth", () =>
       const file = fileFixture();
       const { fetchImpl } = cnbFetch({ fail });
       const { log } = lines();
-      // oxlint-disable-next-line no-await-in-loop -- 逐个失败档串行验，互不并发
       const r = await uploadAsset({ ctx: CTX, fetchImpl, log }, "77", file);
       expect(r.ok).toBe(false);
     }

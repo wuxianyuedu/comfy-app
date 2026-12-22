@@ -40,11 +40,18 @@ const OVERVIEW = "docs/product/overview.md";
 /** 工具表（只列全名，不写死数字）。 */
 const MCP_DOC = "docs/workshop-mcp.md";
 
-/** MCP 工具注册的四个源文件（同一个 server 分文件注册）。 */
+/** MCP 工具注册的源文件（同一个 server 分文件注册）。 */
 const MCP_SOURCES = [
   "src/server/mcp/workshop-mcp.ts",
   "src/server/mcp/workshop-mcp-parts.ts",
+  "src/server/mcp/workshop-session-tool.ts",
+  "src/server/mcp/workshop-media-tools.ts",
+  "src/server/mcp/workshop-audio-tools.ts",
+  "src/server/mcp/workshop-task-tools.ts",
+  "src/server/mcp/workshop-run-next-stop-tool.ts",
+  "src/server/mcp/workshop-comfy-workflow-tool.ts",
   "src/server/mcp/workshop-run-status-tool.ts",
+  "src/server/mcp/workshop-run-control-tool.ts",
   "src/server/mcp/codefilm-tools.ts",
 ];
 
@@ -75,13 +82,27 @@ function numbersMatching(markdown: string, pattern: RegExp): Array<number> {
   return tokensMatching(markdown, pattern).map(Number);
 }
 
-/** 现场：`server.registerTool("name", ...)` 的实际注册数。 */
+/**
+ * 现场：`server.registerTool(...)` 的实际注册数。
+ *
+ * 两种注册形态都要收：① 字符串字面量 `server.registerTool("workshop_xxx", ...)`；
+ * ② `VERBS` 表驱动 + 模板字面量 `server.registerTool(\`workshop_run_${item.verb}\`, ...)`
+ * （`workshop-run-control-tool.ts` 的 pause/resume/approve/cancel 四动词）。
+ * 早先只读字面量，恰好漏掉这四条 ⇒ 工具表漏列四行也没被本判据发现，正是这次要堵的盲区。
+ */
 function registeredToolCount(): number {
-  const names = MCP_SOURCES.flatMap((rel) =>
-    [...read(rel).matchAll(/server\.registerTool\(\s*"(?<name>[a-z_]+)"/g)].map(
+  const names = MCP_SOURCES.flatMap((rel) => {
+    const src = read(rel);
+    const literals = [...src.matchAll(/server\.registerTool\(\s*"(?<name>[a-z_]+)"/g)].map(
       (m) => m.groups?.name ?? "",
-    ),
-  );
+    );
+    const templated = src.includes("workshop_run_${item.verb}")
+      ? [...src.matchAll(/\bverb:\s*"(?<verb>[a-z_]+)"/g)].map(
+          (m) => `workshop_run_${m.groups?.verb ?? ""}`,
+        )
+      : [];
+    return [...literals, ...templated];
+  });
   expect(names.length, "一个 registerTool 都没扫到 —— 注册形态变了？").toBeGreaterThan(0);
   return new Set(names).size;
 }

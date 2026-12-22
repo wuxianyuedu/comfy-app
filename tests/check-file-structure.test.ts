@@ -1779,4 +1779,47 @@ describe("R5 棘轮：改超限文件不得增长（ISSUE #6511 / #6601）", () 
     expect(output).toContain("R5 超限文件");
     expect(code).toBe(1);
   });
+
+  it("测试文件同口径：src 下基线 > 推荐的 .test.ts 被改大 → 阻断", () => {
+    writeSrcLines("src/lib/comfyui/heavy.test.ts", 600);
+    commitBase();
+    writeSrcLines("src/lib/comfyui/heavy.test.ts", 610);
+    const { code, output } = run();
+    expect(code).toBe(1);
+    expect(output).toContain("R5 收缩棘轮");
+    expect(output).toContain("src/lib/comfyui/heavy.test.ts");
+  });
+
+  it("新建文件超过 500 行 → 阻断并点名（src 面）", () => {
+    commitBase();
+    writeSrcLines("src/lib/comfyui/fresh.ts", 501);
+    git(["add", "-A"]);
+    const { code, output } = run();
+    expect(code).toBe(1);
+    expect(output).toContain("R5 新文件目标值");
+    expect(output).toContain("src/lib/comfyui/fresh.ts");
+  });
+
+  it("新建文件 500 行整 → 放行（边界）", () => {
+    commitBase();
+    writeSrcLines("src/lib/comfyui/fresh.ts", 499);
+    git(["add", "-A"]);
+    const { code, output } = run();
+    expect(output).not.toContain("R5 新文件目标值");
+    expect(code).toBe(0);
+  });
+
+  it("tests/ 下新建超过 500 行的测试文件同口径阻断", () => {
+    commitBase();
+    mkdirSync(join(workdir, "tests"), { recursive: true });
+    writeFileSync(
+      join(workdir, "tests", "fresh.test.ts"),
+      Array.from({ length: 501 }, (_, i) => `// row ${i + 1}`).join("\n"),
+    );
+    git(["add", "-A"]);
+    const { code, output } = run();
+    expect(code).toBe(1);
+    expect(output).toContain("R5 新文件目标值");
+    expect(output).toContain("tests/fresh.test.ts");
+  });
 });

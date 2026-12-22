@@ -58,7 +58,7 @@ export async function launchKeepAliveMode(host: LaunchHost, ctx: EnsureCtx): Pro
         }
         lines.push(...fs.readFileSync(/*turbopackIgnore: true*/ file, "utf8").split(/\r?\n/));
       } catch {
-        /* 读不到就当没有这一份证据，不影响判死本身 */
+        /* catch-ignore: 读不到就当没有这一份证据，不影响判死本身 */
       }
     }
     return diagnoseComfyStartupFailure(lines);
@@ -184,7 +184,7 @@ export async function launchKeepAliveMode(host: LaunchHost, ctx: EnsureCtx): Pro
         }
       }
     } catch {
-      /* 文件尚未创建 / 读取抖动：下一轮再试 */
+      /* catch-ignore: 文件尚未创建 / 读取抖动：下一轮再试 */
     }
   };
 

@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 // ComfyUI 运行态快照：给设置页 / 状态「更及时、更准」的判据。
 //
 // 背景（ISSUE #339）：外部（Comfy 桌面版、自己的终端）已经拉起 ComfyUI，
@@ -450,7 +451,6 @@ export async function snapshotOnce(opts: { force?: boolean } = {}): Promise<Comf
       return {
         running: true,
         pid: lookup.pid,
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         port: await resolvePortFast(lookup.pid, configuredPort, configuredPortUp),
         via: candidate.via,
         commandLine: lookup.commandLine ?? null,

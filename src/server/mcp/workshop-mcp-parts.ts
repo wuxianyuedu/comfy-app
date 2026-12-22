@@ -1,13 +1,12 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { sizeSpecFromText, toSizeSpec } from "~/lib/media/size-presets";
-import type { SizePresetTable, SizeSpec } from "~/lib/media/size-presets";
 import * as orchestrator from "~/server/workshop/orchestrator";
 import { registerWorkshopRunStatusTool } from "~/server/mcp/workshop-run-status-tool";
 import { registerWorkshopRunControlTool } from "~/server/mcp/workshop-run-control-tool";
+import type { WorkshopMediaExecutor } from "./media-executor";
 
 /**
- * 注册「剧本改动影响面 + 执行前预估」三件分析工具（相关记录 / 相关记录）。
+ * 注册「剧本改动影响面 + 执行前预估」三件分析工具。
  * 从 `buildWorkshopMcpServer` 拆出来按职责切（规范 §12.13：巨型函数按职责拆子函数，
  * 不在一个函数里加注释分段）。`json` 信封由调用方注入，与主函数同一份。
  */
@@ -77,47 +76,113 @@ export function registerRunAnalysisTools(
   registerWorkshopRunControlTool(server, orchestrator);
 }
 
-/** 工具入参 → 尺寸表达；一个都没给时返回 undefined（各通道走自己的默认档）。
- *
- *  `table` 传**生效的**尺寸表（相关记录）：老口径 "WxH" 反解像素档时按它
- *  就近落档 —— 与后续「表达 → 宽高」的正向换算同一份表，来回去不会漂。 */
-export function sizeSpecOf(
-  args: {
-    clarity?: string;
-    multiple?: number;
-    ratio?: string;
-    size?: string;
-  },
-  table?: SizePresetTable,
-): SizeSpec | undefined {
-  if (
-    (args.ratio !== undefined && args.ratio !== "") ||
-    (args.clarity !== undefined && args.clarity !== "") ||
-    args.multiple !== undefined
-  ) {
-    return toSizeSpec({
-      ratio: args.ratio,
-      clarity: args.clarity,
-      multiple: args.multiple,
-    });
-  }
-  if (args.size !== undefined && args.size !== "") {
-    return sizeSpecFromText(args.size, "image", table);
-  }
-  return undefined;
-}
-
 export const SERVER_INSTRUCTIONS = `工坊（Workshop）创作流水线工具集。标准编排顺序：
 1) workshop_create_session 创建会话（可带 idea 灵感）
 2) workshop_generate_script 由灵感扩写为剧本（或 workshop_set_script 直接写入）
 3) workshop_extract_characters 从剧本提取角色卡（或 workshop_set_characters 直接写入）
 4) workshop_build_storyboard 拆分分镜（或 workshop_set_storyboard 直接写入）
-5) workshop_generate_image 为镜头 / 角色生图（channel: "api"）
-6) workshop_submit_video + workshop_poll_video 生成视频片段（channel: "api"）
-7) workshop_compose_final 把分镜按序合成为成片（JSON 清单，render=true 且 ffmpeg 可用时合成 mp4）
+5) workshop_generate_image 为镜头 / 角色生图（channel: "api"；提交即回 taskId，不等出图）；
+   批量传 shotIds 或 only:"missing"|"stale"（可单独用 = 全量过滤），逐镜返回 { ok, failed:[{shotId,error}] }
+6) workshop_submit_video 提交视频任务（channel: "api"，提交即回 taskId）；同样支持 shotIds 批量与 only 过滤
+7) workshop_poll_task（taskId 或 taskIds 批量）有界等待 waitSeconds≤60，未完成回 pending（超时不是失败）；
+   视频也可 workshop_poll_video 按 shotId / shotIds 批量查
+8) 音频面（有对白的镜头）：workshop_list_voices 看可用 TTS 工作流 / 角色音色 / BGM 曲目；
+   workshop_set_shot_audio 逐镜 TTS（台词缺省取 shot.dialogue，成功写回 shot.audioUrl）；
+   workshop_upload_audio 导入外部音频；workshop_set_bgm 设会话 BGM；workshop_set_subtitles 设字幕
+9) workshop_compose_final 把分镜按序交给应用内成片管线：render=true 时后台合成 mp4（可指定 resolution/fps/audio，保留并混入音轨、字幕与 BGM，经 ffprobe 质量闸、交付自检与黑帧/静音观感自检，审计读数随回包 audit 返回；缺镜默认报错不产出）；提交即回 taskId，结果用 workshop_poll_task 查询
+读会话先 workshop_get_session（默认只回镜头摘要）：include 选 script/characters/scenes/shots；
+镜头用 shotOffset/shotLimit 分页，镜头全文才用 shotDetail:"full"；不要每次都拉整份剧本与全部镜头全文。
+自主执行优先用复合工具 workshop_run_to_next_stop（薄封装 run.start + 有界轮询到下一停点），
+不必逐阶段手动串；也可 workshop_get_run_status 看状态，workshop_run_pause / resume / approve / cancel 干预同一份 run。
 所有写操作都需要 sessionId 参数（来自 create_session 的返回）。
 每个会话绑定一个界面项目（projectId）：人与 AI 读写同一份 production——
-外部 AI 写入的内容在界面刷新即见，界面里的改动 AI 下一次 get_session 就能读到。
-自主执行的 run 可观测也可干预：workshop_get_run_status 看状态与停点原因，
-workshop_run_pause / resume / approve / cancel 四个动词写回与界面同一份 run
-（approve/resume 转入 running 后应用内宿主会拉起引擎推进）。`;
+外部 AI 写入的内容在界面刷新即见，界面里的改动 AI 下一次 get_session 就能读到。`;
+
+const composeFinalInputSchema = {
+  sessionId: z.string(),
+  render: z
+    .boolean()
+    .optional()
+    .describe("是否经应用内成片管线合成 mp4，默认 false（只写出合成清单）"),
+  resolution: z
+    .string()
+    .optional()
+    .describe("成片分辨率：1k/2k/4k，或别名 720p/1080p/1440p/2160p/4K；默认 16:9 1k"),
+  fps: z
+    .number()
+    .int()
+    .min(1)
+    .max(120)
+    .optional()
+    .describe("成片帧率（1–120 的整数），默认沿用应用成片默认值"),
+  strict: z
+    .boolean()
+    .optional()
+    .describe(
+      "缺镜是否严格拒绝合成，默认 true（缺镜不产出并报出镜号）；false 时用其余镜头合成并回包列出缺镜",
+    ),
+  title: z.string().optional().describe("成片标题，默认用会话标题"),
+  audio: z
+    .object({
+      dialogue: z
+        .boolean()
+        .optional()
+        .describe("是否混入逐镜对白轨，默认 true（有 shot.audioUrl 才混入）"),
+      bgm: z
+        .union([
+          z.boolean(),
+          z.object({
+            ducking: z.boolean().optional().describe("对白下是否自动闪避，默认沿用会话设置"),
+            volume: z.number().min(0).max(2).optional().describe("BGM 音量倍率 0–2"),
+          }),
+        ])
+        .optional()
+        .describe("false 关闭 BGM；对象覆写音量/闪避；缺省沿用 workshop_set_bgm 的会话设置"),
+      loudnorm: z.boolean().optional().describe("混音后是否加 loudnorm（-16 LUFS），默认 false"),
+    })
+    .optional()
+    .describe("音频混音配置：dialogue / bgm / loudnorm"),
+};
+
+export function registerWorkshopComposeTool(
+  server: McpServer,
+  media: WorkshopMediaExecutor | undefined,
+): void {
+  const json = (value: unknown) => ({
+    content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }],
+  });
+  server.registerTool(
+    "workshop_compose_final",
+    {
+      title: "成片合成",
+      description:
+        "把分镜按序交给应用内成片管线（composeFilm）：写出合成清单（JSON）；render=true 时后台合成 mp4，可指定 resolution/fps 与 audio（dialogue/bgm/loudnorm），片段统一转码，保留并混入对白音轨，并带字幕/BGM、ffprobe 质量闸、交付自检与黑帧/静音观感自检（audit 随结果回包）；会话级 BGM/字幕由 workshop_set_bgm / workshop_set_subtitles 配置。" +
+        "缺镜默认严格报错且不产出（回包里列出缺镜镜号与原因）；提交即回 taskId，结果用 workshop_poll_task 等待或查询。",
+      inputSchema: composeFinalInputSchema,
+    },
+    async (args) => {
+      if (media) {
+        const submitted = await media.submitCompose({
+          sessionId: args.sessionId,
+          render: args.render,
+          resolution: args.resolution,
+          fps: args.fps,
+          strict: args.strict,
+          title: args.title,
+          audio: args.audio,
+        });
+        return json({
+          ...submitted,
+          ...(submitted.taskId
+            ? {
+                note: "合成已提交（render=true 时应用内成片管线在后台跑）：用 workshop_poll_task(taskId, waitSeconds≤60) 等结果，超时不是失败",
+              }
+            : {}),
+        });
+      }
+      return json(
+        await orchestrator.composeFinal(args.sessionId, { render: args.render, title: args.title }),
+      );
+    },
+  );
+}

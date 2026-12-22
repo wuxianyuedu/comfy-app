@@ -255,7 +255,7 @@ export function fireAndForget(task: Promise<unknown>, onError: (e: unknown) => v
     try {
       onError(error);
     } catch {
-      /* onError 内抛就不再向外冒，见上方文档。 */
+      /* catch-ignore: onError 内抛就不再向外冒，见上方文档。 */
     }
   });
 }

@@ -111,7 +111,7 @@ export function parseModesJson(raw: unknown): Array<string> {
         return arr.filter((x): x is string => typeof x === "string");
       }
     } catch {
-      /* fall through */
+      /* catch-ignore: fall through */
     }
   }
   return [];

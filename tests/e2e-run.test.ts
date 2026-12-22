@@ -1,3 +1,4 @@
+/* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 /**
  * 全量 e2e「按需通道 + 新鲜度账」的判据 —— 规范 §11.8 / §13.5.4（ISSUE #1545 / #1547）。立案：`pnpm test:e2e`
  * 此前「人记得就跑」，没有任何东西守它上一次是绿的（实测靠人手动跑才发现已红两天）。判三头：① 只有绿才记、
@@ -1041,7 +1042,6 @@ describe("开跑前的读数：按序说出来，再拦（ISSUE #1998）", () =>
         cwd: ROOT,
         browser: () => Promise.resolve(verdict),
       });
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       const result = await collectors.browser();
       expect(result.abort).toBeUndefined();
       expect(result.say).toContain("浏览器预检");

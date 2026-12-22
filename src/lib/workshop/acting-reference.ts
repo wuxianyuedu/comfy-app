@@ -36,10 +36,14 @@ export function needsPerformance(character: {
   );
 }
 
-/** 按角色 id 收本镜可用的表演参考地址（去重、只认字符串；外来 characters 逐字段收窄）。 */
-export function performanceRefsOf(
+/**
+ * 按角色 id 收某个资产字段的地址（去重、只认字符串；外来 characters 逐字段收窄）。
+ * 表演参考 / 三视图 / 定妆照共用这一条收窄规则，字段不同、口径一致。
+ */
+function refsOfField(
   characters: unknown,
   characterIds: ReadonlyArray<string>,
+  field: "performanceUrl" | "threeViewUrl" | "portraitUrl",
 ): Array<string> {
   if (!Array.isArray(characters)) {
     return [];
@@ -55,12 +59,28 @@ export function performanceRefsOf(
     if (typeof id !== "string" || !ids.has(id)) {
       continue;
     }
-    const url = rec.performanceUrl;
+    const url = rec[field];
     if (typeof url === "string" && url !== "") {
       urls.add(url);
     }
   }
   return [...urls];
+}
+
+/** 按角色 id 收本镜可用的表演参考地址。 */
+export function performanceRefsOf(
+  characters: unknown,
+  characterIds: ReadonlyArray<string>,
+): Array<string> {
+  return refsOfField(characters, characterIds, "performanceUrl");
+}
+
+/** 按角色 id 收本镜可用的定妆照地址（角色一致性身份锚点）：按角色卡出场顺序去重。 */
+export function portraitRefsOf(
+  characters: unknown,
+  characterIds: ReadonlyArray<string>,
+): Array<string> {
+  return refsOfField(characters, characterIds, "portraitUrl");
 }
 
 /* ── 角色三视图（ISSUE #6264）：正/侧/背角度锚点，比单张正面定妆照更能扛大角度变化 ── */
@@ -94,29 +114,10 @@ export function needsThreeView(character: {
   );
 }
 
-/** 按角色 id 收本镜可用的三视图地址（去重、只认字符串；外来 characters 逐字段收窄）。 */
+/** 按角色 id 收本镜可用的三视图地址。 */
 export function threeViewRefsOf(
   characters: unknown,
   characterIds: ReadonlyArray<string>,
 ): Array<string> {
-  if (!Array.isArray(characters)) {
-    return [];
-  }
-  const ids = new Set(characterIds);
-  const urls = new Set<string>();
-  for (const item of characters) {
-    const rec = asRecord(item);
-    if (rec === null) {
-      continue;
-    }
-    const id = rec.id;
-    if (typeof id !== "string" || !ids.has(id)) {
-      continue;
-    }
-    const url = rec.threeViewUrl;
-    if (typeof url === "string" && url !== "") {
-      urls.add(url);
-    }
-  }
-  return [...urls];
+  return refsOfField(characters, characterIds, "threeViewUrl");
 }

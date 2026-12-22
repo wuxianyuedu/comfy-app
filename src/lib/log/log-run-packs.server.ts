@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 /* ── 「运行包」的**服务端 IO**：列包里某一来源的启动日志（Node-only）────
  *
  * 纯判据在 `log-run-packs.ts`（不碰磁盘、能脱离文件系统单测）；这里只做两件
@@ -213,15 +214,12 @@ export async function scanRunPacks(options: ScanRunPacksOptions): Promise<{
   let total = 0;
   for (const name of sortPackNames(names)) {
     const dir = path.join(/*turbopackIgnore: true*/ runsDir, name);
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     const files = await listPackSourceFiles(dir, sourceDir, source);
     if (files.length === 0) {
       continue;
     }
     total += files.length;
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     const meta = await readPackMeta(dir, runJsonName);
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     const lastSession = await readLastSessionFacts(
       path.join(/*turbopackIgnore: true*/ dir, sourceDir),
       lastSessionFileName,

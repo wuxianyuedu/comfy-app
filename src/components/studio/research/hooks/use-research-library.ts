@@ -1,4 +1,5 @@
 "use client";
+/* sequential-await: 逐格串行重试：一格失败不拖累其余，并发重试会放大同一错误 */
 
 /**
  * 调研页（脸库 / 风格库 / 服饰库 / 装饰库）共用的生成逻辑层（规范 17 §17.2 ②）。
@@ -296,7 +297,6 @@ export function useResearchLibrary<P extends ResearchPreset>(config: ResearchLib
       .filter((preset) => results[preset.id]?.status === "failed")
       .map((preset) => preset.id);
     for (const id of ids) {
-      // oxlint-disable-next-line no-await-in-loop -- 逐格串行重试：一格失败不拖累其余，并发重试会放大同一错误
       await retryOne(id);
     }
   }, [config.presets, results, retryOne]);

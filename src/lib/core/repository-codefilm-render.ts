@@ -12,7 +12,12 @@ import "server-only";
 import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 
 import { db } from "~/lib/db";
-import { codeFilm, codeFilmRender, type CodeFilmRender } from "~/server/db/schema";
+import {
+  codeFilm,
+  codeFilmRender,
+  parseNullableJsonColumn,
+  type CodeFilmRender,
+} from "~/server/db/schema";
 import type { RenderStatus } from "~/lib/codefilm/render-status";
 import { DrizzleRepository } from "./repository-base";
 
@@ -112,9 +117,16 @@ export class CodeFilmRenderRepository extends DrizzleRepository<CodeFilmRender> 
       status: Exclude<RenderStatus, "PENDING" | "RUNNING">;
     },
   ): Promise<boolean> {
+    const { logs, ...rest } = patch;
     const rows = await db
       .update(codeFilmRender)
-      .set({ ...patch, finishedAt: new Date() })
+      .set({
+        ...rest,
+        ...(logs === undefined
+          ? {}
+          : { logs: parseNullableJsonColumn("codeFilmRender.logs", logs, id) }),
+        finishedAt: new Date(),
+      })
       .where(and(eq(codeFilmRender.id, id), inArray(codeFilmRender.status, ["PENDING", "RUNNING"])))
       .returning({ id: codeFilmRender.id });
     return rows.length > 0;
@@ -203,9 +215,13 @@ export class CodeFilmRenderRepository extends DrizzleRepository<CodeFilmRender> 
     from: Array<RenderStatus>,
     patch: Partial<typeof codeFilmRender.$inferInsert>,
   ): Promise<boolean> {
+    const checked =
+      patch.logs === undefined
+        ? patch
+        : { ...patch, logs: parseNullableJsonColumn("codeFilmRender.logs", patch.logs, id) };
     const rows = await db
       .update(codeFilmRender)
-      .set(patch)
+      .set(checked)
       .where(and(eq(codeFilmRender.id, id), inArray(codeFilmRender.status, from)))
       .returning({ id: codeFilmRender.id });
     return rows.length > 0;

@@ -1,3 +1,4 @@
+/* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 /**
  * `/api/materials` 的闸门用例 —— 素材库这一族**现在只有这一个入口**（tRPC `material.*` 因零消费方删掉，判据收在 `~/lib/media/materials.ts` 一处）。
  * 组织方式：读侧「越权与不存在同形」，写 / 删侧「拒绝发生在落盘之前」（两个入口曾各写一份 `resolveScopes`、两份都不判归属，那才是这段历史的意义）。
@@ -284,7 +285,6 @@ describe("POST /api/materials —— 上传", () => {
       { projectId: "", folder: "docs" },
     ];
     for (const init of cases) {
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       expect((await postWith(uploadForm(init))).status).toBe(400);
     }
     expect(disk.writeFile).toEqual([]);
@@ -339,7 +339,6 @@ describe("DELETE /api/materials —— 删除侧归属", () => {
 
   it("id 形状不对（段数 / 分类 / scope）→ 400，什么都不删", async () => {
     for (const id of ["", "a/b", "proj-a/../x.png", "proj-b/nope/mine.png"]) {
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       expect((await DELETE(reqOf(urlOf(`?id=${encodeURIComponent(id)}`)))).status).toBe(400);
     }
     expect(disk.unlink).toEqual([]);

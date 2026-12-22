@@ -1,12 +1,14 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 // ── Workshop MCP 本地 ComfyUI 通道 ──────────────────────────────
 // 不依赖 Next/rpc 的 SSE 链路（那套依赖浏览器与 server-only），直接调本地 ComfyUI HTTP API：
 // /api/prompt → /api/history → /api/view。工作流为「API 格式」图（节点平铺），默认内置一个
-// 模型无关的 SDXL txt2img；视频(i2v)与自定义图走 data/workshop-comfy-settings.json 模板，
-// 支持 {{prompt}}/{{negative}}/{{image}} 占位替换，从而与任意已安装模型解耦。
+// 动漫向 SDXL txt2img（seed 缺省随机、参数可配）；视频(i2v)与自定义图走 data/workshop-comfy-settings.json 模板，
+// 支持 {{prompt}}/{{negative}}/{{image}}/{{seed}}/{{steps}}/{{cfg}}/{{checkpoint}} 等占位替换，从而与任意已安装模型解耦。
 import { randomUUID } from "node:crypto";
 
 import { COMFYUI_DEFAULT_PORT, comfyUiBaseUrl, LOOPBACK_HOST } from "~/lib/endpoints";
 import { probeBaseOnce } from "~/lib/comfyui/probe";
+import { randomSeed } from "~/lib/comfyui/random-seed";
 import { safeFileNameSegment } from "~/lib/safe-name";
 import { sleep } from "~/lib/with-timeout";
 /* 本文件被 MCP/stdio 通道在纯 Node 宿主加载：出网判据走不带 server-only 的核心。 */
@@ -16,23 +18,31 @@ import path from "node:path";
 
 import { asRecord } from "~/lib/is-record";
 import { loadSizePresetTable } from "~/lib/media/size-preset-fs.server";
-import {
-  DEFAULT_SIZE_SPEC,
-  sizeSpecDims,
-  type SizePresetTable,
-  type SizeSpec,
-} from "~/lib/media/size-presets";
+import type { SizeSpec } from "~/lib/media/size-presets";
 
 /* #6444 拆件：设置层住 `-settings`、媒体层住 `-media`；本文件留网络层与工作流/运行层，
  * 并按原路径转出设置层与媒体层的公开符号（`~/server/workshop/comfyui` 导入面零改动）。 */
-import { isComfyNodeOutput, isComfyPromptResult, loadSettings } from "./comfyui-settings";
-import type { ComfyPromptResult } from "./comfyui-settings";
+import {
+  DEFAULT_ANIME_NEGATIVE_PROMPT,
+  isComfyNodeOutput,
+  isComfyPromptResult,
+  loadSettings,
+  resolveTxt2ImgParams,
+} from "./comfyui-settings";
+import type { ComfyPromptResult, Txt2ImgParams } from "./comfyui-settings";
 import { fetchToBuffer, outputDirForSession } from "./comfyui-media";
+import { buildTxt2ImgWorkflow, sizeDimsForImage } from "./comfyui-txt2img";
 
-export { isComfyNodeOutput, isComfyPromptResult, loadSettings };
-export { createSettingsFileMemo, lipSyncWorkflowTemplate } from "./comfyui-settings";
+export { isComfyNodeOutput, isComfyPromptResult, loadSettings, resolveTxt2ImgParams };
+export { buildTxt2ImgWorkflow, sizeDimsForImage };
+export {
+  createSettingsFileMemo,
+  DEFAULT_ANIME_NEGATIVE_PROMPT,
+  DEFAULT_ANIME_PRESET,
+  lipSyncWorkflowTemplate,
+} from "./comfyui-settings";
 export type { ComfyPromptResult };
-export type { ComfySettings, SettingsFileIo } from "./comfyui-settings";
+export type { ComfySettings, SettingsFileIo, Txt2ImgParams } from "./comfyui-settings";
 export { fetchToBuffer, outputDirForSession };
 export {
   MAX_REMOTE_MEDIA_BYTES,
@@ -75,7 +85,6 @@ export async function resolveComfyBase(): Promise<string> {
   }
   for (let offset = 0; offset <= 5; offset++) {
     const base = `http://${host}:${port + offset}`;
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     if ((await probeBaseOnce(base, 800)) !== null) {
       resolvedBase = base;
       return base;
@@ -185,121 +194,10 @@ export async function uploadComfyImage(buffer: Buffer, filename: string): Promis
 export function resetWorkshopComfyBase(): void {
   resolvedBase = null;
 }
-/** 尺寸表达 → 内置 SDXL 图的宽高。
- *
- *  服务端也吃同一套尺寸表达（比例 + 分辨率 / 比例 + 百万像素 + 倍数，见
- *  `lib/size-presets`）：缺省按图片场景的默认档（3:4 1k），不写像素字面量。
- *  查表用**生效的那份**（ISSUE #3972）：`table` 缺省才是编译进包的默认快照，
- *  调用方（`generateImageViaComfyUI`）先 `loadSizePresetTable()` 现读 ——
- *  设置里改过的表在 comfyui 通道真的生效。 */
-export function sizeDimsForImage(
-  spec?: SizeSpec,
-  table?: SizePresetTable,
-): {
-  height: number;
-  width: number;
-} {
-  return sizeSpecDims(spec ?? DEFAULT_SIZE_SPEC, "image", table);
-}
 
-/** 模型无关的默认 SDXL txt2img 图（SaveImage 输出，供 /api/view 取回）。 */
-export function buildTxt2ImgWorkflow(input: {
-  checkpoint?: string;
-  negative?: string;
-  prompt: string;
-  seed?: number;
-  size?: SizeSpec;
-  /** 生效的尺寸表（ISSUE #3972）：宽高按它查，不再用编译进包的默认快照。 */
-  table?: SizePresetTable;
-}): unknown {
-  const ckpt =
-    input.checkpoint ??
-    loadSettings().checkpoint ??
-    process.env.WORKSHOP_COMFYUI_CHECKPOINT ??
-    "sd_xl_base_1.0.safetensors";
-  const { width, height } = sizeDimsForImage(input.size, input.table);
-  return {
-    "3": {
-      class_type: "KSampler",
-      inputs: {
-        seed: input.seed ?? 0,
-        steps: 25,
-        cfg: 7,
-        sampler_name: "euler",
-        scheduler: "normal",
-        denoise: 1,
-        model: ["4", 0],
-        positive: ["6", 0],
-        negative: ["7", 0],
-      },
-    },
-    "4": { class_type: "CheckpointLoaderSimple", inputs: { ckpt_name: ckpt } },
-    "5": {
-      class_type: "EmptyLatentImage",
-      inputs: { width, height, batch_size: 1 },
-    },
-    "6": {
-      class_type: "CLIPTextEncode",
-      inputs: { text: input.prompt, clip: ["4", 1] },
-    },
-    "7": {
-      class_type: "CLIPTextEncode",
-      inputs: { text: input.negative ?? "", clip: ["4", 1] },
-    },
-    "8": {
-      class_type: "VAEDecode",
-      inputs: { samples: ["3", 0], vae: ["4", 2] },
-    },
-    "9": {
-      class_type: "SaveImage",
-      inputs: { images: ["8", 0], filename_prefix: "workshop" },
-    },
-  };
-}
+import { substitutePlaceholders } from "./comfyui-template";
 
-/** 把模板里的 {{prompt}}/{{negative}}/{{image}} 替换为实际值。
- *
- *  先解析成结构、再对**字符串值**做替换（#4414）：此前在 JSON.stringify 的文本上
- *  做裸字符串手术——prompt / negative 里带 `"`、`\` 或换行（图像提示词里极常见）
- *  时，替换结果是非法 JSON，JSON.parse 抛 SyntaxError，整次生成失败。占位符
- *  位于 ComfyUI API 图节点的字符串字段内，按值遍历替换与原口径同范围（整树），
- *  但值本身不再需要是合法 JSON 片段。 */
-export function substitutePlaceholders(
-  template: unknown,
-  vars: { audio?: string; image?: string; negative?: string; prompt: string },
-): unknown {
-  let parsed: unknown = template;
-  if (typeof template === "string") {
-    try {
-      parsed = JSON.parse(template);
-    } catch {
-      throw new Error("工作流模板不是合法 JSON：请重新导入该模板");
-    }
-  }
-  return substituteInValue(parsed, vars);
-}
-
-/** 深度遍历：字符串值做占位替换，数组 / 对象递归，其余原样返回。 */
-function substituteInValue(
-  value: unknown,
-  vars: { audio?: string; image?: string; negative?: string; prompt: string },
-): unknown {
-  if (typeof value === "string") {
-    let out = value.split("{{prompt}}").join(vars.prompt);
-    out = out.split("{{negative}}").join(vars.negative ?? "");
-    out = out.split("{{image}}").join(vars.image ?? "");
-    return out.split("{{audio}}").join(vars.audio ?? "");
-  }
-  if (Array.isArray(value)) {
-    return value.map((item) => substituteInValue(item, vars));
-  }
-  if (typeof value === "object" && value !== null) {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, substituteInValue(item, vars)]),
-    );
-  }
-  return value;
-}
+export { substitutePlaceholders };
 
 export type ComfyRunResult = {
   files: Array<string>;
@@ -323,7 +221,6 @@ export async function runComfyWorkflow(
   let history: Record<string, unknown> = {};
   let timedOut = true;
   while (Date.now() < deadline) {
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     history = await getComfyHistory(promptId).catch(() => ({}));
     const entry = asRecord(history[promptId]);
     const status = asRecord(entry?.status);
@@ -333,22 +230,13 @@ export async function runComfyWorkflow(
       timedOut = false;
       break;
     }
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     await sleep(1500);
   }
 
   if (timedOut) {
-    /* 超时 ≠ 完成（ISSUE #3878）：原先把「10 分钟没等到」落进「完成但没有输出
-     * 文件」的失败分支，排障方向全错；且 ComfyUI 侧该 prompt 仍在消耗 GPU、
-     * 无人取消。这里单独报错，并尽力 /interrupt 停掉在跑的 prompt（尽力而为，
-     * 失败不掩盖主错误——interrupt 不区分 prompt，误伤面由「本应用单飞」兜住）。 */
-    void safeFetch(`${comfyBase()}/api/interrupt`, {
-      method: "POST",
-      signal: AbortSignal.timeout(5000),
-      scenario: "llm-upstream",
-    }).catch(() => undefined);
+    /* 超时单独报错；不调 /api/interrupt（会误伤应用在跑任务）。 */
     throw new Error(
-      `ComfyUI 任务 10 分钟仍未等到结果（已尽力中断 prompt ${promptId}）——请确认工作流规模 / 模型加载或 ComfyUI 负载后重试`,
+      `ComfyUI 任务 10 分钟仍未等到结果（prompt ${promptId}）——请确认工作流规模 / 模型加载或 ComfyUI 负载后重试`,
     );
   }
 
@@ -362,11 +250,9 @@ export async function runComfyWorkflow(
       ? [...(nodeOut.images ?? []), ...(nodeOut.gifs ?? [])]
       : [];
     for (const item of items) {
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       const buf = await getComfyView(item.filename, item.subfolder, item.type);
       const outName = `comfy-${promptId}-${files.length}-${item.filename}`;
       const outPath = path.join(outDir, safeFileNameSegment(outName));
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       await fs.writeFile(outPath, buf);
       files.push(`file://${outPath}`);
     }
@@ -377,36 +263,139 @@ export async function runComfyWorkflow(
   return { files };
 }
 
-/**
- * 生成图（comfyui 通道）：有自定义 imageWorkflow 模板则用模板，否则用默认 SDXL 图。
- */
-export async function generateImageViaComfyUI(input: {
+export type GenerateImageViaComfyUIResult = {
+  /** 本次实际使用的 seed（原样作为 `seed` 再传即可复现）。 */
+  seed: number;
+  url: string;
+};
+
+function errorMessageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** ComfyUI 校验 /api/prompt 时对缺失 checkpoint 的报错形状（Civitai 常见英文键名）。 */
+function isMissingCheckpointError(message: string): boolean {
+  return /ckpt_name|checkpoint|value_not_in_list|not in list/i.test(message);
+}
+
+function missingCheckpointMessage(checkpoint: string, cause: string): string {
+  return (
+    `默认图使用的动漫底模「${checkpoint}」在 ComfyUI 中不可用：` +
+    "请到模型库下载/导入动漫向 SDXL 底模（如 Animagine XL / Illustrious / NoobAI-XL），" +
+    "或调用 search_models 查本机可用模型后，用 workshop_set_comfy_workflow 设置 checkpoint" +
+    `（也可配置自定义 imageWorkflow）；原始错误：${cause}`
+  );
+}
+
+type Txt2ImgOverrides = {
+  cfg?: number;
+  checkpoint?: string;
+  samplerName?: string;
+  scheduler?: string;
+  steps?: number;
+};
+
+type CustomWorkflowInput = {
   negative?: string;
   prompt: string;
+  referenceImages?: Array<string>;
+};
+
+function mergeTxt2ImgParams(input: Txt2ImgOverrides, preset: Txt2ImgParams): Txt2ImgParams {
+  return {
+    cfg: input.cfg ?? preset.cfg,
+    checkpoint: input.checkpoint ?? preset.checkpoint,
+    samplerName: input.samplerName ?? preset.samplerName,
+    scheduler: input.scheduler ?? preset.scheduler,
+    steps: input.steps ?? preset.steps,
+  };
+}
+
+function resolveSeed(seed: number | undefined): number {
+  return typeof seed === "number" && Number.isFinite(seed) ? Math.trunc(seed) : randomSeed();
+}
+
+function optionalWorkflow(value: unknown): unknown {
+  return value ?? undefined;
+}
+
+async function buildCustomImageWorkflow(
+  template: unknown,
+  input: CustomWorkflowInput,
+  txt2img: Txt2ImgParams,
+  dims: { height: number; width: number },
+  seed: number,
+): Promise<unknown> {
+  const images: Array<string> = [];
+  for (const ref of input.referenceImages ?? []) {
+    if (!ref) {
+      continue;
+    }
+    const buf = await fetchToBuffer(ref);
+    images.push(await uploadComfyImage(buf, `workshop-ref-${randomUUID().slice(0, 8)}.png`));
+  }
+  return substitutePlaceholders(template, {
+    ...txt2img,
+    prompt: input.prompt,
+    negative: input.negative,
+    image: images[0],
+    images,
+    width: dims.width,
+    height: dims.height,
+    seed,
+  });
+}
+
+/**
+ * 生成图（comfyui 通道）：有自定义 imageWorkflow 模板则用模板，否则用默认动漫向 txt2img 图。
+ * seed 缺省随机（同提示词可抽卡换图），显式传入则原样复现；回包带实际使用的 seed。
+ */
+export async function generateImageViaComfyUI(input: {
+  cfg?: number;
+  checkpoint?: string;
+  negative?: string;
+  prompt: string;
+  referenceImages?: Array<string>;
+  samplerName?: string;
+  scheduler?: string;
+  seed?: number;
   sessionId?: string;
   /** 尺寸表达（比例 + 分辨率 / 比例 + 百万像素 + 倍数）；缺省走图片场景默认档。 */
   size?: SizeSpec;
-}): Promise<string> {
+  steps?: number;
+}): Promise<GenerateImageViaComfyUIResult> {
   const settings = loadSettings();
-  /* 生效的尺寸表现读磁盘（ISSUE #3972）：设置里改过的表、随代码更新过的项目
+  const preset = resolveTxt2ImgParams(settings);
+  const seed = resolveSeed(input.seed);
+  /* 生效的尺寸表现读磁盘：设置里改过的表、随代码更新过的项目
    * 默认，都在这份里 —— 宽高换算与界面同源。 */
   const sizeTable = await loadSizePresetTable();
+  const dims = sizeDimsForImage(input.size, sizeTable);
+  const txt2img = mergeTxt2ImgParams(input, preset);
+  const customWorkflow = optionalWorkflow(settings.imageWorkflow);
   const workflow =
-    settings.imageWorkflow !== undefined && settings.imageWorkflow !== null
-      ? substitutePlaceholders(settings.imageWorkflow, {
+    customWorkflow === undefined
+      ? buildTxt2ImgWorkflow({
+          ...txt2img,
           prompt: input.prompt,
-          negative: input.negative,
-        })
-      : buildTxt2ImgWorkflow({
-          prompt: input.prompt,
-          negative: input.negative,
+          negative: input.negative ?? DEFAULT_ANIME_NEGATIVE_PROMPT,
+          seed,
           size: input.size,
           table: sizeTable,
-        });
-  const { files } = await runComfyWorkflow(workflow, {
-    sessionId: input.sessionId,
-  });
-  return files[0] ?? "";
+        })
+      : await buildCustomImageWorkflow(customWorkflow, input, txt2img, dims, seed);
+  try {
+    const { files } = await runComfyWorkflow(workflow, {
+      sessionId: input.sessionId,
+    });
+    return { seed, url: files[0] ?? "" };
+  } catch (error) {
+    const message = errorMessageOf(error);
+    if (customWorkflow === undefined && isMissingCheckpointError(message)) {
+      throw new Error(missingCheckpointMessage(txt2img.checkpoint, message), { cause: error });
+    }
+    throw error;
+  }
 }
 
 /**

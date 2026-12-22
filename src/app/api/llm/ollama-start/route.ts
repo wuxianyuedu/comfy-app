@@ -15,7 +15,7 @@ import { OLLAMA_DEFAULT_PORT, ollamaBaseUrl } from "~/lib/endpoints";
 import { withTimeoutResult } from "~/lib/with-timeout";
 import { errorMessage } from "~/lib/error-message";
 import { isRecord } from "~/lib/is-record";
-import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
+import { rejectUnguardedWrite } from "~/server/lib/rest-write-guard";
 import { safeFetch } from "~/lib/network/outbound-url.server";
 
 /** Ollama 默认端口；Base URL 可配置，但「点一下启动」的场景默认拉起的就是它。 */
@@ -111,7 +111,7 @@ async function resolveOllamaExe(): Promise<string> {
         return c;
       }
     } catch {
-      // 忽略 —— 继续探测下一个候选
+      /* catch-ignore: 忽略 —— 继续探测下一个候选 */
     }
   }
   // 兜底：交给系统 PATH 解析
@@ -273,10 +273,10 @@ export async function POST(_req: NextRequest) {
   if (!(await requireRequestUser())) {
     return unauthorizedResponse();
   }
-  /* 同源闸（#4723）：写端点统一入口，判据见 ~/server/lib/same-origin。 */
-  const crossOrigin = rejectCrossOriginWrite(_req);
-  if (crossOrigin !== null) {
-    return crossOrigin;
+  /* 写端点两道闸（同源 + 限流，写端点统一挂载）：拉起 Ollama 进程（重启动作本身昂贵）（5 次 / 10s 滑动窗口）。 */
+  const blocked = rejectUnguardedWrite(_req, "ollama-start", 5);
+  if (blocked !== null) {
+    return blocked;
   }
 
   // ── 已在运行就直接返回 ──

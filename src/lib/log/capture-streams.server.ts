@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 /* ── 捕获进程输出流 → 应用日志面板（Node-only）──────────────────────────
  *
  * 面板「什么也没有」的三种成因里，最要命的一种是：**应用服务（Next dev
@@ -63,7 +64,7 @@ export function panelCaptureLogPath(): string {
     // 进程启动标识：与 log-store 的会话边界配合，文件按次命名不覆盖旧的。
     boot = `${process.pid}-${Date.now()}`;
   } catch {
-    /* 极端环境下取不到也照写，文件名退化为固定值 */
+    /* catch-ignore: 极端环境下取不到也照写，文件名退化为固定值 */
   }
   target = path.join(NEXTJS_LOG_DIR, `${NEXTJS_PANEL_LOG_PREFIX}${boot}.log`);
   return target;
@@ -105,7 +106,6 @@ export async function latestPanelLogFile(dir = NEXTJS_LOG_DIR): Promise<string |
     const file = path.join(dir, name);
     let mtimeMs: number;
     try {
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       const stat = await fs.promises.stat(/*turbopackIgnore: true*/ file);
       mtimeMs = stat.mtimeMs;
     } catch {
@@ -245,7 +245,7 @@ function pruneOldFiles(): void {
     try {
       fs.unlinkSync(/*turbopackIgnore: true*/ file);
     } catch {
-      /* 被占用/已删除都无所谓 */
+      /* catch-ignore: 目录被占用或已删除都不影响日志写入 */
     }
   }
 }
@@ -254,7 +254,7 @@ function safeAppend(filePath: string, text: string): void {
   try {
     fs.appendFileSync(/*turbopackIgnore: true*/ filePath, text, "utf8");
   } catch {
-    /* 面板日志写失败绝不影响应用 */
+    /* catch-ignore: 面板日志写失败绝不影响应用 */
   }
 }
 
@@ -369,7 +369,7 @@ export function installStreamCapture(): void {
      * 就是一个进程的一次启动，不再需要横幅划边界。这里不再写它 —— 写了也没人
      * 读（读侧不再按横幅切分），而「没人读的写法」正是要被清掉的那一类。 */
   } catch {
-    /* 目录建不出来就不再转录（退化为原行为，不影响应用） */
+    /* catch-ignore: 目录建不出来就不再转录（退化为原行为，不影响应用） */
   }
 
   /* 退出时尽力刷掉未满缓冲：只能做同步写，避免把关闭路径变成异步竞态。 */
@@ -409,7 +409,7 @@ export function installStreamCapture(): void {
         const text = typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8");
         bufferedAppend(text);
       } catch {
-        /* 转录失败不吞掉输出本身 */
+        /* catch-ignore: 转录失败仅少一段日志，不影响原始输出 */
       }
       const done =
         typeof cb === "function"

@@ -16,7 +16,7 @@ import { isErrorResponse, readJsonRecord } from "~/server/lib/request-body";
 import { apiErrorBody } from "~/lib/api-error";
 import { unauthorizedResponse } from "~/server/lib/error-response";
 import { loadSizePresetLayers, saveSizePresetTable } from "~/lib/media/size-preset.server";
-import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
+import { rejectUnguardedWrite } from "~/server/lib/rest-write-guard";
 
 /** 项目默认那份 + 生效表。 */
 export async function GET() {
@@ -39,10 +39,10 @@ export async function PUT(req: NextRequest) {
   if (!user) {
     return unauthorizedResponse();
   }
-  /* 同源闸（#4723）：写端点统一入口，判据见 ~/server/lib/same-origin。 */
-  const crossOrigin = rejectCrossOriginWrite(req);
-  if (crossOrigin !== null) {
-    return crossOrigin;
+  /* 写端点两道闸（同源 + 限流，写端点统一挂载）：整表覆盖写本机尺寸预设（20 次 / 10s 滑动窗口）。 */
+  const blocked = rejectUnguardedWrite(req, "size-presets-save", 20);
+  if (blocked !== null) {
+    return blocked;
   }
   const body = await readJsonRecord(req);
   if (isErrorResponse(body)) {

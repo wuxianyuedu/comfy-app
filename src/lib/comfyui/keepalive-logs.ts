@@ -83,6 +83,6 @@ export function pruneKeepAliveLogs(): void {
       fs.unlinkSync(path.join(SERVICES_LOG_DIR, old.name));
     }
   } catch {
-    /* 清理失败不影响启动 */
+    /* catch-ignore: 启动期清理失败不影响启动流程 */
   }
 }

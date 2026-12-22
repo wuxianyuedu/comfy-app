@@ -29,7 +29,17 @@
       "kind": "threshold",
       "strictness": "larger-is-looser",
       "group": "r5-recommended-lines",
-      "why": "R5 推荐规模 / 棘轮触发线（#6511 立，#6601 改判）：基线 > 此值的 src 文件被本次改动改大时即拦（不得增长）；触碰但没改长 ⇒ 放行。调大 = 更少文件受棘轮（更松）。infra 姊妹档本期未接（见规范 §12.6：判据层自身先做 R5 逻辑外提再同数接入）。"
+      "why": "R5 推荐规模 / 棘轮触发线：基线 > 此值的 src 文件（含测试）被本次改动改大时即拦（不得增长）；触碰但没改长 ⇒ 放行。调大 = 更少文件受棘轮（更松）。infra 姊妹档（scripts/tools）同数接入。"
+    },
+    {
+      "file": "scripts/gates/check-file-structure.cjs",
+      "const": "NEW_FILE_MAX_LINES",
+      "value": 500,
+      "unit": "行",
+      "kind": "threshold",
+      "strictness": "larger-is-looser",
+      "group": "new-file-target-lines",
+      "why": "新建文件目标值（第 19 章 §19.2）：基线不存在的新文件须 ≤ 此值（调大 = 更松）；src 含测试、scripts/tools 同数。"
     },
     {
       "file": "scripts/gates/check-file-structure.cjs",
@@ -38,7 +48,36 @@
       "unit": "行",
       "kind": "report",
       "strictness": "n/a",
-      "why": "R5 棘轮的收缩建议台阶（#6511 立，#6601 起降级为读数）：建议上限 = max(推荐, 基线 − 本值)，只进 `[structure] ⚠️ R5 棘轮读数` 那一行，不进退出码 —— 拦合只看有没有超过基线（原口径把它当允许上限用，把纯触碰、一行没改长的 PR 也硬拦了，现网 PR #6571 连红七次）。只报不拦。infra 侧后续接入时须与本值同数。"
+      "why": "R5 棘轮的收缩建议台阶：建议上限 = max(推荐, 基线 − 本值)，只进 `[structure] ⚠️ R5 棘轮读数` 那一行，不进退出码 —— 拦合只看有没有超过基线（原口径把纯触碰、一行没改长的 PR 也硬拦了）。只报不拦；infra 侧同值接入。"
+    },
+    {
+      "file": "scripts/gates/check-infra-file-size.cjs",
+      "const": "R5_RECOMMENDED_LINES",
+      "value": 500,
+      "unit": "行",
+      "kind": "threshold",
+      "strictness": "larger-is-looser",
+      "group": "r5-recommended-lines",
+      "why": "基础设施层（scripts/tools）同维度增长棘轮的推荐线，与 R5 侧同数（组内必须同数）。"
+    },
+    {
+      "file": "scripts/gates/check-infra-file-size.cjs",
+      "const": "R5_SHRINK_STEP",
+      "value": 30,
+      "unit": "行",
+      "kind": "report",
+      "strictness": "n/a",
+      "why": "基础设施层收缩建议台阶（只进读数、不进退码），与 R5 侧同值。"
+    },
+    {
+      "file": "scripts/gates/check-infra-file-size.cjs",
+      "const": "NEW_FILE_MAX_LINES",
+      "value": 500,
+      "unit": "行",
+      "kind": "threshold",
+      "strictness": "larger-is-looser",
+      "group": "new-file-target-lines",
+      "why": "新建脚本 / 工具文件目标值（第 19 章 §19.2），与 src 侧同数（组内必须同数）。"
     },
     {
       "file": "scripts/gates/check-function-length.cjs",
@@ -48,6 +87,24 @@
       "kind": "threshold",
       "strictness": "larger-is-looser",
       "why": "函数长度硬闸（§12.13 / 硬规则 21）。注释里记着「降到 200 会让 40 个函数一起亮」——放宽容易，收紧是另一笔账。"
+    },
+    {
+      "file": "scripts/gates/check-function-length.cjs",
+      "const": "NEW_FUNCTION_LINES",
+      "value": 200,
+      "unit": "行",
+      "kind": "threshold",
+      "strictness": "larger-is-looser",
+      "why": "新函数目标值（第 19 章 §19.2）：新写的函数 > 此值阻断；合并基线已 > 此值的函数被本次改动碰到时不得增长（函数级增长棘轮）。调大 = 更松。"
+    },
+    {
+      "file": "scripts/gates/check-swallowed-errors.cjs",
+      "const": "MIN_REASON_CHARS",
+      "value": 12,
+      "unit": "字",
+      "kind": "threshold",
+      "strictness": "smaller-is-looser",
+      "why": "catch-ignore 标记理由的最短字符数（第 19 章 §19.2 第 6 条）：理由 < 此值视为没有写清；调小 = 更松。"
     },
     {
       "file": "scripts/gates/check-rust-function-length.cjs",
@@ -556,13 +613,22 @@
       "why": "命中列表的默认展示条数（--limit 可调）：改它只动输出长度，不参与判定。"
     },
     {
-      "file": "scripts/gates/check-ts-nocheck-ledger.cjs",
+      "file": "scripts/gates/ts-nocheck-ledger-policy.cjs",
       "const": "MIN_REASON_CHARS",
       "value": 12,
       "unit": "字",
       "kind": "threshold",
       "strictness": "smaller-is-stricter",
       "why": "`@ts-nocheck` 豁免理由的下限（ISSUE #5445 / §13.5.14.2）：调小就是把「历史遗留」这类占位说法放回来，而这一格要的正是答案。纯 ASCII 的理由只跳过长度这一档（构建期模块的英文一句已经完整），占位词表与光秃两项对它们照旧成立。"
+    },
+    {
+      "file": "scripts/gates/check-write-rate-limit.cjs",
+      "const": "MIN_REASON_CHARS",
+      "value": 12,
+      "unit": "字",
+      "kind": "threshold",
+      "strictness": "smaller-is-stricter",
+      "why": "写端点限流豁免台账的理由下限：调小等于允许「暂时不挂」这类占位理由进台账，而这张表的全部价值就在「每条豁免都说得出为什么」。与 `@ts-nocheck` 台账同一档尺度（那边 12 字 + 占位词表），两边刻意不各写一份数。"
     },
     {
       "file": "scripts/gates/recompute-lint.mjs",

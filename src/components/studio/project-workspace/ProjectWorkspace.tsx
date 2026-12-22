@@ -84,7 +84,7 @@ export const ProjectWorkspace = ({
   );
   useEffect(() => {
     const key = mountKeyOf(section);
-    // oxlint-disable-next-line react/set-state-in-effect
+    // oxlint-disable-next-line react/set-state-in-effect -- 该处同步回写状态是受控派生的刻意写法，不送入渲染循环（规范 §8 边界）
     setMounted((prev) => (prev.has(key) ? prev : new Set([...prev, key])));
   }, [section]);
 

@@ -1,3 +1,5 @@
+import type { JsonColumnType } from "./json-columns";
+
 /**
  * 工作流库四表（#6355）：`workflowTemplate` / 版本快照 / 模型标签 / 标签连接表。
  * schema.ts 触到 900 行文件行数硬闸（规范 §12.6）后「只拆不改」搬来，schema.ts 末尾
@@ -23,15 +25,21 @@ export const workflowTemplate = sqliteTable(
     origin: text("origin").notNull().default("cloud"),
     /* 启用态（#5676）：停用行不进 workflow.list、拒绝执行；默认 true（存量自动启用）。 */
     enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
-    paramMap: text("paramMap", { mode: "json" }),
-    workflowIO: text("workflowIO", { mode: "json" }),
-    rawJson: text("rawJson", { mode: "json" }),
+    paramMap: text("paramMap", { mode: "json" }).$type<
+      JsonColumnType<"workflowTemplate.paramMap">
+    >(),
+    workflowIO: text("workflowIO", { mode: "json" }).$type<
+      JsonColumnType<"workflowTemplate.workflowIO">
+    >(),
+    rawJson: text("rawJson", { mode: "json" }).$type<JsonColumnType<"workflowTemplate.rawJson">>(),
     /* 列表行的「RAW 原件有内容」物化列（#4557）：workflow.list 不再把 rawJson
      * 大列整批拉进列表（单行可达数 MB），hasRaw 由仓储在写入 rawJson 时物化
      * （与 hasRawContent 同一口径：rawJson.nodes 是非空数组）。存量行为 NULL，
      * 列表查询按用户惰性回填一次。 */
     hasRaw: integer("hasRaw", { mode: "boolean" }),
-    positions: text("positions", { mode: "json" }),
+    positions: text("positions", { mode: "json" }).$type<
+      JsonColumnType<"workflowTemplate.positions">
+    >(),
     sourcePath: text("sourcePath"),
     sourceChecksum: text("sourceChecksum"),
     sourceMtime: integer("sourceMtime"),
@@ -82,10 +90,18 @@ export const workflowTemplateVersion = sqliteTable(
      * 自由文本会在展示时静默变成一串英文标识符。 */
     reason: text("reason").notNull(),
     /** 覆盖前的 RAW 原件（逐字，不做任何格式转换 —— 与 rawJson 列同一口径）。 */
-    rawJson: text("rawJson", { mode: "json" }),
-    paramMap: text("paramMap", { mode: "json" }),
-    workflowIO: text("workflowIO", { mode: "json" }),
-    positions: text("positions", { mode: "json" }),
+    rawJson: text("rawJson", { mode: "json" }).$type<
+      JsonColumnType<"workflowTemplateVersion.rawJson">
+    >(),
+    paramMap: text("paramMap", { mode: "json" }).$type<
+      JsonColumnType<"workflowTemplateVersion.paramMap">
+    >(),
+    workflowIO: text("workflowIO", { mode: "json" }).$type<
+      JsonColumnType<"workflowTemplateVersion.workflowIO">
+    >(),
+    positions: text("positions", { mode: "json" }).$type<
+      JsonColumnType<"workflowTemplateVersion.positions">
+    >(),
     /** 这一版的校验和（SHA-1，与 `sourceChecksum` 同一算法）：还原到它之后
      *  主表的 sourceChecksum 也回填这个值，磁盘「有没有更新」的判据才对得上。 */
     sourceChecksum: text("sourceChecksum"),

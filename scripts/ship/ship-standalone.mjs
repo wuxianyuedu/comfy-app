@@ -186,10 +186,8 @@ export async function runStandaloneAction(io) {
   /* ── `--gh-logs <run-id|pr号>`：回读 GA 日志（规范 §13.6）─────────────────
    * 与主流程互斥、一次只做一件、排在 preflight 之前。**优先从 CNB 站内读 relay
    * 日志**（ISSUE #3437，站内、稳），缺席才走 GitHub API；不必等 ship 判红。
-   * §12.20（#3667 后续）：`pr:` 形态在 CNB 侧连 marker 都没有时，会代发一次
-   * `api_trigger_ga_logs` 把判绿日志搬进 CNB 再站内读回 —— 这一格是**平台侧写动作**，
-   * 所以 `--dry-run` 必须拦住它（`tests/ship.test.ts` 的 WRITE_SHAPES 钉着）。
-   * 判红自动回读那条路不给 `onDemand` ⇒ 逐字不变。没有令牌时只念一行，不改退码。 */
+   * §12.20：`pr:` 形态 CNB 无 marker 时自己代发 `api_trigger_ga_logs` 搬日志并站内读回 ——
+   * 这一格是平台侧写动作，`--dry-run` 必须拦住；判红自动回读不给 `onDemand` ⇒ 逐字不变。 */
   if (opt.ghLogs || opt.ghLogsBad.length > 0) {
     const clashes = namedActions(opt, "ghLogs");
     if (clashes.length > 0) {
@@ -207,6 +205,7 @@ export async function runStandaloneAction(io) {
       handled: true,
       code: settle([
         await runGhLogs({
+          brief: opt.ghLogsBrief === true,
           input: opt.ghLogsRef ?? "",
           /* GitHub 侧的仓库坐标与 CNB 的 `slug` 是两件事：`slug` 来自 origin
            * （`cnb.cool/<org>/<repo>`），拿去打 GitHub API 会 404。镜像仓坐标只认

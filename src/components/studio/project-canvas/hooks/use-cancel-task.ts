@@ -33,7 +33,7 @@ export function useCancelTask({ taskId, onFailed }: UseCancelTaskArgs): CancelTa
   // oxlint-disable-next-line react/refs -- 渲染期同步最新 props 到 ref，供异步取消回调读取（刻意模式）
   taskIdRef.current = taskId;
   const onFailedRef = useRef(onFailed);
-  // oxlint-disable-next-line react/refs -- 同上
+  // oxlint-disable-next-line react/refs -- 该 ref 只在事件回调中读写，不参与渲染期读取
   onFailedRef.current = onFailed;
 
   const cancel = useCallback(async () => {

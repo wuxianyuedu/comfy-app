@@ -1,4 +1,5 @@
 "use client";
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 
 // ── 素材库面板：逻辑层（规范 17 §17.2 第②层）────────────────────────────────
 // 承载搜索防抖、列表拉取、上传、删除与错误提示；MaterialLibraryPanel 视图
@@ -156,7 +157,6 @@ export function useMaterialLibrary({
       try {
         await uploadBusy.run(async () => {
           for (const file of files) {
-            // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
             await uploadMaterial(file, { folder: target, projectId });
           }
         });

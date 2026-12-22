@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* sequential-await: 轮询的本质是串行等待：读完一眼才睡到下一眼，并行化没有意义 */
 /**
  * wait-for-ship.mjs —— 「等 ship 出终态」的**确定性组件**（ISSUE #4118）。
  *
@@ -139,7 +140,6 @@ export async function waitForShip(io = {}) {
         if (now() >= deadline) {
           return { code: CODE.CI_PENDING, timedOut: true, reading };
         }
-        // oxlint-disable-next-line no-await-in-loop -- 同上：串行轮询，读完一眼才睡
         await sleep(intervalMs);
         continue;
       }
@@ -155,7 +155,6 @@ export async function waitForShip(io = {}) {
         `[wait-for-ship] 已等 ${Math.round((now() - (deadline - timeoutMs)) / 1000)}s · status=${r?.status ?? "无快照"} · 走到 ${stageCount} 格${r?.status === "running" ? ` · 等的是 startedAt=${r.startedAt} 这一跑` : ""}`,
       );
     }
-    // oxlint-disable-next-line no-await-in-loop -- 轮询的本质是串行等待：读完一眼才睡到下一眼，并行化没有意义
     await sleep(intervalMs);
   }
 }
