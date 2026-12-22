@@ -1621,7 +1621,7 @@
   ⚠️ 写它的过程中有**四处**断言自己先假绿过（`toContain` 被 import 行满足、
   被解释口径的注释满足、非贪婪正则从更前面那颗同标签起匹配）—— 四条现在都按
   「剥注释 + 定位到具体那一处」判，并做了七向变异实测，形状记在 §16.2.3.14。
-- [ ] **F7 metadata 缺 OG / manifest** —— [承接单 7187](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7187)：`title` / `description` / `icons` 已在（`src/app/layout.tsx`），原写「脚手架默认值」已过期；只缺 `openGraph` / `robots` / `manifest` / `sitemap`（桌面应用是否要做待判）。
+- [x] **F7 metadata 脚手架默认值（已判：不做 Web SEO / manifest，metadata 已保留最小三项）** —— [承接单 7187](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7187)：`src/app/layout.tsx` 根 `metadata` 已有 `title`（模板 `%s · Comfy-APP`，`settings` / `workshop` / `workspace` 三个 layout 与 `models` / `ui-kit` 两个 page 还各有自己的 `title`）、`description`、`icons`，原写「脚手架默认值」已过期；缺的只是 `openGraph` / `robots` / `manifest` / `sitemap`（`src/app` 0 命中）。结论是**不做**：本产品是 Tauri 桌面应用（`src-tauri/tauri.conf.json`，窗口标题由 `src-tauri/src/lib.rs` 设定），没有公网可索引页面 / 分享卡片 / PWA 安装面，浏览器形态仅开发态。口径与退出条件见 [overview §7.2](../product/overview.md)；证据：`src/app/layout.tsx`、`src-tauri/tauri.conf.json`、`src-tauri/src/lib.rs`。
 - [x] **F8 已上线（Onboarding —— FR-WS-14）**：`docs/product/feature-catalog.md` 的 FR-WS-14「新手引导」标「已上线」，代码在 `src/components/studio/onboarding/`；快捷键不是「仅一处命令面板」——`useHotkey` 的调用点 36 处。
 - [ ] **F9 更新无回滚** —— [承接单 7188](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7188)：通道 / 签名那半归 FR-MC-04（见 P0-2）；本单只追「回滚」——`installMode: passive` 失败 / 新版本起不来时没有回退。
 - [x] **F10 jsx-a11y 已显式启用**：判决配置 `oxlint.parity.config.mjs` 的 `plugins` 含 `jsx-a11y`，
@@ -1803,7 +1803,6 @@
 | F1   | [7182](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7182) | 零 i18n（做不做缺一次决策）                                                |
 | F2   | [7183](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7183) | 页面级骨架只有全屏那一档                                                   |
 | F5   | [7186](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7186) | 虚拟列表 / `next/dynamic` 数字已漂                                         |
-| F7   | [7187](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7187) | metadata 缺 OG / manifest                                                  |
 | F9   | [7188](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7188) | 更新无回滚（通道那半归 FR-MC-04）                                          |
 | F12  | [7190](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7190) | perf 采集已在 / busy_timeout 取舍 / 事务 42 处                             |
 | P3-2 | [7247](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7247) | tsconfig 两条关闭的严格开关缺专项评估                                      |

@@ -276,6 +276,12 @@ Next 路由只有登录与三个历史挂载点（§4.3）。
 
 界面状态在本机浏览器存储里的持久化是存储实现选择，不属于离线能力。
 
+### 7.2 Web SEO / Open Graph / Web App Manifest（取舍：不做）
+
+**结论：不做 Web SEO（`openGraph` / `robots` / `sitemap`），也不做 Web App Manifest** —— 本产品是 Tauri 桌面应用（`src-tauri/tauri.conf.json`），不是公网站点：没有可被搜索引擎索引的公开 URL、分享卡片落地页或 PWA 安装面；壳窗口标题由壳侧设定（`src-tauri/src/lib.rs`），页签行不读 `document.title`。浏览器形态只是开发态入口，不做对外分发。
+
+现有根 `metadata`（`src/app/layout.tsx`）只保留浏览器页签 / 书签需要的最小三项：`title`（模板 `%s · Comfy-APP`，子路由各自声明 `title`）、`description`、`icons`；`src/app` 下没有 `openGraph` / `robots` / `manifest` / `sitemap`。退出条件：将来若正式发布公网浏览器版本、需要分享卡片或可安装 PWA 时，再评估补 `openGraph` + `manifest` 并同批补判据。
+
 ## 8. 关联文档
 
 - 术语（强制口径）：`docs/glossary.md`
