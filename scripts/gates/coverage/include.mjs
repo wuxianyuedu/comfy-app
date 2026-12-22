@@ -368,6 +368,23 @@ export const COVERAGE_INCLUDE = [
    * ⚠️ 不在 `src/lib/**` / `src/components/ui/**` 的通配里，只写门槛不进 `include`
    * 会让门槛静默失效（`ui/file-picker.tsx` 的前车之鉴）。 */
   "src/components/studio/ShellTabs.tsx",
+  /* 去重/抽共享这一批把重复实现合到共用件上（日志弹窗壳、导出按钮、评审 hook、
+   * 文件级 diff 共用件、脸库改走共用引擎），改动面落在 `src/components/**` ——
+   * 这些文件原先不在收集面里，PR 档 patch coverage 会把「没进报告」读成「全部未覆盖」。
+   * 这里只让它们进面（只上报、不立桶），与给 `ui/` 立门槛是两件事。 */
+  "src/components/studio/workflow-library/WorkflowRunLogModal.tsx",
+  "src/components/studio/logs/TaskLogModalShell.tsx",
+  "src/components/studio/queue/QueueTaskLogModal.tsx",
+  "src/components/studio/logs/LogExportActionButton.tsx",
+  "src/components/workshop/hooks/use-review-run.ts",
+  "src/components/studio/workflow-library/sections/WorkflowFileDiffShared.tsx",
+  "src/components/studio/workflow-library/sections/WorkflowFileDiffUnified.tsx",
+  "src/components/studio/workflow-library/sections/WorkflowFileDiffSplit.tsx",
+  "src/components/workshop/hooks/use-script-review.ts",
+  "src/components/workshop/hooks/use-character-review.ts",
+  "src/components/studio/logs/DiagnosticsButton.tsx",
+  "src/components/studio/logs/SaveExportButton.tsx",
+  "src/components/studio/faces/FaceLibrary.tsx",
 ];
 
 /** 与 include 配套的排除项（保持原位语义：测试文件本身不计入分母）。 */
