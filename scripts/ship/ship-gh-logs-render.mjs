@@ -89,8 +89,8 @@ export function classifyFailureName(name) {
 export function classifyFailureOrigin(failures) {
   const list = Array.isArray(failures) ? failures : [];
   const kinds = new Set(list.map((item) => item.kind));
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底（列表可能为空）
   const first =
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底（列表可能为空）
     list.find((item) => item.kind !== "unknown")?.name ?? list[0]?.name ?? "(无名 step)";
   if (kinds.has("content") && kinds.has("environment")) {
     return `混合（既有环境侧也有内容判据；首个失败点名「${first}」）`;
