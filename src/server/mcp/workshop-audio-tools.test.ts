@@ -44,6 +44,13 @@ const deps = vi.hoisted(() => {
           status: "succeeded" as const,
         }),
       ),
+      reviewScript: vi.fn(),
+      reviseScript: vi.fn(),
+      reviewShot: vi.fn(),
+      reviewShotImageReview: vi.fn(),
+      reviewCharacter: vi.fn(),
+      autoselectShot: vi.fn(),
+      regenerateShot: vi.fn(),
     } satisfies WorkshopMediaExecutor,
     orchestrator: {
       getSession: vi.fn(() => ({
