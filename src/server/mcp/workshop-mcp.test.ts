@@ -20,7 +20,7 @@ const seen = vi.hoisted(() => ({
 }));
 
 const orchestrator = vi.hoisted(() => ({
-  createSession: vi.fn(() => "sess_1"),
+  createSession: vi.fn(() => ({ sessionId: "sess_1", projectId: "proj_1" })),
   listSessions: vi.fn(() => [{ id: "sess_1" }]),
   // getSession 的缺席形态（null）也是被测路径，返回类型显式含 null。
   getSession: vi.fn(
