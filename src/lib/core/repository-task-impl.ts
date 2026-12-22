@@ -34,12 +34,13 @@ import { and, eq, notInArray, sql } from "drizzle-orm";
 
 import { TERMINAL_TASK_STATUSES } from "../task-state";
 import { isVideoMode } from "~/lib/workflow/workflow-exposed-params";
-import { task, taskImage } from "~/server/db/schema";
 import {
   parseJsonColumn,
   parseNullableJsonColumn,
   parseOptionalJsonColumn,
-} from "~/server/db/json-columns";
+  task,
+  taskImage,
+} from "~/server/db/schema";
 import { createTaskLogSection } from "./repository-task-impl-logs";
 import { createQueueScanSection } from "./repository-task-impl-queue-scan";
 import {

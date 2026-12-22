@@ -7,8 +7,7 @@
 import "server-only";
 
 import { db } from "~/lib/db";
-import { filmShot } from "~/server/db/schema";
-import { parseOptionalJsonColumn } from "~/server/db/json-columns";
+import { filmShot, parseOptionalJsonColumn } from "~/server/db/schema";
 import type { DbExecutor } from "./repository-executor-types";
 import { eq, and, asc, inArray, isNotNull } from "drizzle-orm";
 

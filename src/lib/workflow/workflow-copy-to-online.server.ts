@@ -16,10 +16,13 @@ import "server-only";
 import { TRPCError } from "@trpc/server";
 
 import { workflowTemplateRepository } from "~/lib/core/repository";
-import { parseJsonColumn, parseNullableJsonColumn } from "~/server/db/json-columns";
 import { invalidateWorkflowDetailCache } from "~/lib/comfyui/workflow-detail";
 import { isPlainRecord } from "~/lib/is-record";
-import type { WorkflowTemplate } from "~/server/db/schema";
+import {
+  parseJsonColumn,
+  parseNullableJsonColumn,
+  type WorkflowTemplate,
+} from "~/server/db/schema";
 
 import { remapForUpdate, type BrokenWire } from "./workflow-update-remap";
 import { parseModesJson } from "./workflow-types";

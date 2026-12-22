@@ -12,8 +12,7 @@ import "server-only";
 import { and, desc, eq } from "drizzle-orm";
 
 import { db } from "~/lib/db";
-import { codeFilm, type CodeFilm } from "~/server/db/schema";
-import { parseJsonColumn } from "~/server/db/json-columns";
+import { codeFilm, parseJsonColumn, type CodeFilm } from "~/server/db/schema";
 import { DrizzleRepository } from "./repository-base";
 import { NotFoundError } from "./errors";
 

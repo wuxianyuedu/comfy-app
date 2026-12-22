@@ -8,8 +8,7 @@ import { and, desc, eq, inArray, isNull, like, or, sql, type SQL } from "drizzle
 
 import { db } from "~/lib/db";
 import { likePrefixPattern } from "~/lib/media/asset-folders";
-import { asset, type Asset } from "~/server/db/schema";
-import { parseOptionalJsonColumn } from "~/server/db/json-columns";
+import { asset, parseOptionalJsonColumn, type Asset } from "~/server/db/schema";
 import { DrizzleRepository } from "./repository-base";
 import type { DbExecutor } from "./repository-executor-types";
 

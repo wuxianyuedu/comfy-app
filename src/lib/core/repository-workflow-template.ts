@@ -6,12 +6,12 @@ import "server-only";
 
 import { db } from "~/lib/db";
 import {
+  parseOptionalJsonColumn,
   workflowTemplate,
   workflowModelTagToWorkflowTemplate,
   type WorkflowTemplate,
 } from "~/server/db/schema";
 import { isPlainRecord } from "~/lib/is-record";
-import { parseOptionalJsonColumn } from "~/server/db/json-columns";
 import { DrizzleRepository } from "./repository-base";
 import type { DbExecutor } from "./repository-executor-types";
 import { eq, and, desc, inArray, isNull, sql, type SQL } from "drizzle-orm";

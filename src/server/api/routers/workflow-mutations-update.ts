@@ -153,7 +153,11 @@ function buildRawPatch(
   input: Pick<UpdateWorkflowInput, "mergePositions" | "positions" | "resetPositionsScope">,
   groups: unknown,
   notes: unknown,
-): { positions: Record<string, unknown> | undefined; rawJson: Record<string, unknown> } | null {
+): {
+  positions: Record<string, unknown> | undefined;
+  rawJson: Record<string, unknown>;
+  writePositions: boolean;
+} | null {
   const nextRawJson = isPlainRecord(existing.rawJson) ? existing.rawJson : null;
   const writePositions = input.positions !== undefined && input.resetPositionsScope === undefined;
   if (!writePositions && groups === undefined && notes === undefined) {
@@ -178,7 +182,7 @@ function buildRawPatch(
   const positions = writePositions
     ? mergedPositions(existing, input.positions, input.mergePositions)
     : undefined;
-  return { rawJson: writable, positions };
+  return { rawJson: writable, positions, writePositions };
 }
 
 function hasDefinedPatch(patch: Partial<WorkflowTemplate>): boolean {
@@ -268,7 +272,9 @@ export const updateWorkflowMutation = authedProcedure
       const rawPatch = buildRawPatch(existing, input, groups, notes);
       if (rawPatch !== null) {
         patch.rawJson = rawPatch.rawJson;
-        patch.positions = rawPatch.positions;
+        if (rawPatch.writePositions) {
+          patch.positions = rawPatch.positions;
+        }
       }
 
       // drizzle 的 set() 遇到全 undefined 的 patch 会抛 "No values to set"。

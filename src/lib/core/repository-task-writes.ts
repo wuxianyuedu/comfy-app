@@ -11,8 +11,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 
 import { clamp } from "~/lib/clamp";
-import { task, type Task } from "~/server/db/schema";
-import { parseJsonColumn, parseOptionalJsonColumn } from "~/server/db/json-columns";
+import { task, parseJsonColumn, parseOptionalJsonColumn, type Task } from "~/server/db/schema";
 
 import type { TaskRepoDb } from "./repository-task-impl-types";
 import { firstRowRequired } from "./repository-row";

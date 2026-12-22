@@ -6,8 +6,7 @@ import "server-only";
 
 import { TRPCError } from "@trpc/server";
 import { db } from "~/lib/db";
-import { project, type Project } from "~/server/db/schema";
-import { parseJsonColumn } from "~/server/db/json-columns";
+import { project, parseJsonColumn, type Project } from "~/server/db/schema";
 import { DrizzleRepository } from "./repository-base";
 import { eq, and, desc } from "drizzle-orm";
 import { firstRowOfExisting } from "./repository-row";

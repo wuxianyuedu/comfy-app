@@ -444,3 +444,12 @@ export * from "./schema-workflow";
 export * from "./schema-llm";
 export * from "./schema-workshop";
 export * from "./schema-codefilm";
+
+// ── JSON 列读侧 schema 登记表出口：lib 侧数据层只允许经 schema 引用数据层成员。──
+export {
+  JSON_COLUMN_SCHEMAS,
+  parseJsonColumn,
+  parseNullableJsonColumn,
+  parseOptionalJsonColumn,
+  serializeJsonColumn,
+} from "./json-columns";

@@ -5,8 +5,7 @@
 import "server-only";
 
 import { db } from "~/lib/db";
-import { skill, type Skill } from "~/server/db/schema";
-import { parseOptionalJsonColumn } from "~/server/db/json-columns";
+import { skill, parseOptionalJsonColumn, type Skill } from "~/server/db/schema";
 import { DrizzleRepository } from "./repository-base";
 import { eq, and, like, or, asc, desc, count, inArray } from "drizzle-orm";
 import { firstRowRequired } from "./repository-row";

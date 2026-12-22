@@ -7,9 +7,12 @@ import "server-only";
 import { and, desc, eq, inArray, isNotNull, like, or, sql, type SQL } from "drizzle-orm";
 
 import { db } from "~/lib/db";
-import { parseOptionalJsonColumn } from "~/server/db/json-columns";
 import { compareText } from "~/lib/ordered-set";
-import { characterProfile, type CharacterProfile } from "~/server/db/schema";
+import {
+  characterProfile,
+  parseOptionalJsonColumn,
+  type CharacterProfile,
+} from "~/server/db/schema";
 import { DrizzleRepository } from "./repository-base";
 
 /** 预置 / 手工入库行。 */
