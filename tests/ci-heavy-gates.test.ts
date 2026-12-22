@@ -463,6 +463,50 @@ describe("复合档 —— 形态档的判决面（ISSUE #2265）", () => {
     expect(face.range).toBe(`${forkPoint}..${head}`);
   });
 
+  /**
+   * 源分支 tip 自己是 merge commit（同步主干后推上去）时，平台仍是「PR 头检出」——
+   * `HEAD === CNB_COMMIT`，只是父数 >= 2。旧实现按父数先判成合成预览、再因为 CNB_COMMIT
+   * 不在自己的父里误记成「没判」，整格 CI 红。钉住：这条仍按 PR 头检出给出区间，起点是分叉点。
+   */
+  it("PR 头本身是 merge commit（HEAD 有两父且等于 CNB_COMMIT）也递得出判决面", () => {
+    const { repo } = createGateRepo({
+      script: "gates/check-reformat-only.cjs",
+      workdir: "head-merge-face",
+      setup: initSandboxRepo,
+    });
+    const sha = (...args: Array<string>) =>
+      execFileSync("git", args, { cwd: repo.dir, encoding: "utf8" }).trim();
+
+    /* 主干在分叉之后自己再落一笔 —— 它必须留在 PR 的分母之外。 */
+    repo.git("checkout", "-q", "-b", "topic");
+    repo.write("pr.txt", "pr\n");
+    repo.git("add", ".");
+    repo.commit("pr change");
+    repo.git("checkout", "-q", "master");
+    repo.write("theirs.txt", "theirs\n");
+    repo.git("add", ".");
+    repo.commit("target moves on");
+    const target = sha("rev-parse", "HEAD");
+
+    /* 源分支把主干同步进来 => tip 是 merge commit，有两个父。 */
+    repo.git("checkout", "-q", "topic");
+    repo.git("merge", "-q", "--no-ff", "-m", "sync master", "master");
+    const head = sha("rev-parse", "HEAD");
+    expect(sha("rev-list", "--parents", "-n", "1", "HEAD").split(/\s+/).length).toBe(3);
+
+    /* 平台那一跑的形态：PR 头检出，CNB_COMMIT 就是 HEAD（不是合成预览的父）。 */
+    const face = syntheticMergeRange({
+      cwd: repo.dir,
+      env: { CNB_COMMIT: head, CNB_PULL_REQUEST_TARGET_SHA: target },
+    });
+    expect(face.ok, JSON.stringify(face)).toBe(true);
+    if (!face.ok) {
+      return;
+    }
+    expect(face.range).toBe(`${sha("merge-base", target, head)}..${head}`);
+    expect(face.landed).toBe(target);
+  });
+
   it("认不出形态时仍然记成「没判」，不退回 HEAD~1..HEAD（#3038）", () => {
     const { repo } = createGateRepo({
       script: "gates/check-reformat-only.cjs",
