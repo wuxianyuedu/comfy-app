@@ -2430,7 +2430,7 @@
 #### FR-MC-01 工坊 MCP
 
 - 状态：已上线（会话与界面共享同一份 production；stdio / http 双入口有真实进程冒烟判据）
-- 需求：外部 AI 客户端可经 MCP 端到端指挥工坊创作：28 个工具
+- 需求：外部 AI 客户端可经 MCP 端到端指挥工坊创作：32 个工具
   （会话 / 元信息 / 剧本 / 角色 / 分镜 / 生图 / 视频 / 合成 / 绑工作流 / 分析 / 状态 / codefilm）。
 - 行为与验收：两个 transport（stdio / http，`pnpm mcp:stdio` /
   `pnpm mcp:http`）；**只可达本机回环**；HTTP origin 逐条登记
