@@ -1629,7 +1629,7 @@
       规则开关 ⇄ 台账由 `scripts/gates/check-a11y-rules.cjs` 在 pre-commit 判（官方 recommended
       集合必须全开、每一处偏离都要在 `scripts/gates/.a11y-rule-ledger.json` 登记）。
       原证据写 `eslint.config.js:63-69` —— 该文件已删。
-- [ ] **F11 800 槽路径哈希分桶碰撞无兜底** —— [承接单 7189](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7189)：TOCTOU 那半已有兜底（`SIDECAR_PORT_ATTEMPTS = 3` 换端口重试，`src-tauri/src/lib.rs`）；碰撞那半才是真缺口（`single_instance.rs` 的 `3200 + fnv1a32 % 800`）。
+- [x] **F11 800 槽路径哈希分桶碰撞（已判并给出口，承接单 7189）**：TOCTOU 那半已有兜底（`SIDECAR_PORT_ATTEMPTS = 3` 换端口重试，`src-tauri/src/lib.rs` 定义、sidecar 启动循环里换端口）；碰撞那半（`single_instance.rs` / `app-port.mjs` 的 `3200 + fnv1a32 % 800`）不改四语言推导公式，改在起服务前识别占位者并快速失败：`reconcilePort()` 主端口被 `foreign` 占用时返回 `blocked`（`launcher-core/port-collision.mjs` 定性：另一份检出的应用服务 / 另一个 Next 应用服务 / 其它程序），编排器不继续起 Next、把撞槽说明与实测空闲的 `COMFYAPP_PORT=<候选>` 出口落进 `run/launch-status.json`（启动页可见）；`pnpm dev` / `pnpm start` 直连入口起 Next 之前同样预检。判据 `tests/port-hash-collision.test.ts` / `tests/port-hash-collision-reconcile.test.ts`。
 - [ ] **F12 三半现值各不相同** —— [承接单 7190](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7190)：① perf 采集已在（`src/lib/perf/runtime-collector.ts`，原生 PerformanceObserver 采 LoAF / 长任务 / 慢交互 / 慢资源）；② `PRAGMA busy_timeout` 只在执行宿主那侧（`src/lib/comfyui/host-runtime.ts`），Next 侧**刻意**不给（口径见 `src/lib/sqlite-pragmas.ts` 文件头）；③ 事务边界 `src` 非测试 42 处。
 - [x] **F13 `unknown` + `as never` 把「调用点形状错了」咽掉（本批补判据并清掉两处实例；实例已随 F13′ 收完）**：
       Prisma→Drizzle 迁移把仓储的投影参数写成 `select?: unknown`，交给 Drizzle 时
@@ -1805,7 +1805,6 @@
 | F5   | [7186](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7186) | 虚拟列表 / `next/dynamic` 数字已漂                                         |
 | F7   | [7187](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7187) | metadata 缺 OG / manifest                                                  |
 | F9   | [7188](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7188) | 更新无回滚（通道那半归 FR-MC-04）                                          |
-| F11  | [7189](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7189) | 800 槽路径哈希分桶碰撞无兜底                                               |
 | F12  | [7190](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7190) | perf 采集已在 / busy_timeout 取舍 / 事务 42 处                             |
 | P3-2 | [7247](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7247) | tsconfig 两条关闭的严格开关缺专项评估                                      |
 

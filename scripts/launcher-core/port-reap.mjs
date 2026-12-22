@@ -20,13 +20,10 @@ import {
   processCommandLines,
   runCapture,
 } from "./procs.mjs";
-import {
-  APP_DEV_SCRIPT_MARKER,
-  APP_START_SCRIPT_MARKER,
-  PORT_OWNERSHIP,
-  inspectPort,
-  portOwnershipVerdict,
-} from "./orchestrator.mjs";
+import { PORT_OWNERSHIP, inspectPort, portOwnershipVerdict } from "./orchestrator.mjs";
+import { classifyForeignPortOccupant, isAppDevServerCmdline } from "./port-collision.mjs";
+
+export { isAppDevServerCmdline };
 import {
   clearSession,
   isPidAlive,
@@ -282,45 +279,6 @@ export async function processCommandLine(pid) {
   }
 }
 
-/**
- * 命令行是否为本仓库应用服务的自证。
- *
- *  `pidBelongsToRoot` 只回答「命令行里有没有出现过检出根路径」——`node_modules`、
- *  缓存路径、用户传进来的相对路径参数都会带出检出根，于是「别的程序恰好从本检出
- *  目录启动」与「本检出上次留下的 dev server」在旧判据下不可区分，而两者的正确
- *  动作完全相反。这里再加一层：**跑的是本仓库的应用服务脚本或 next CLI**。
- *
- *  形状来自实测的链路：编排器起服务是 `pnpm dev -p N -H 127.0.0.1`
- *  接着 node 起 scripts/dev.mjs，再由它经 pnpm exec 起 next dev --turbopack
- *  → `node …/next/dist/bin/next dev` → `next-server`。端口上的监听者可能是其中
- *  任意一层，因此三种形状都认（都要求命令行含检出根路径）。
- *  @param {string} cmdline @param {string} [root] @returns {boolean} */
-export function isAppDevServerCmdline(cmdline, root = process.cwd()) {
-  /** @param {string} value */
-  const norm = (value) => value.replaceAll("\\", "/").toLowerCase();
-  const text = norm(cmdline);
-  const base = norm(root).replace(/\/+$/, "");
-  if (!text || !base || !text.includes(base)) {
-    return false;
-  }
-  if (text.includes(`${base}/scripts/${APP_DEV_SCRIPT_MARKER}`)) {
-    return true;
-  }
-  if (text.includes(`${base}/scripts/${APP_START_SCRIPT_MARKER}`)) {
-    return true;
-  }
-  /* Windows 的命令行会把脚本路径整个加引号：node 起 next 的 JS bin 时是
-   * `node "…\bin\next" dev --turbopack`——`next` 与 `dev` 之间隔了一个收尾引号。
-   * 此前 `\s+` 前不容许引号，这一最常见形态被卡在正则外（ISSUE #4552：端口被
-   * 裸 next dev 占着、`pnpm dev` 报 EADDRINUSE，归属读数却报「无实例」）。
-   * `["']?` 容许这个收尾引号；`dev|start` 后仍要 `\b`，`next devtools` /
-   * `next startup` 这类不会误中。 */
-  if (/next(?:\.cmd|\.ps1)?["']?\s+(?:dev|start)\b/.test(text)) {
-    return true;
-  }
-  return false;
-}
-
 /** 端口检查：空闲 / 自己的残留（回收）/ 别人的（只提示，绝不擅自杀）。
  *
  *  「只回收自己的」是多检出并行的保护线（§1.4），因此这里必须**问得出归属**
@@ -335,9 +293,19 @@ export function isAppDevServerCmdline(cmdline, root = process.cwd()) {
  *  @param {{ log: (m: string, l?: import("./log.mjs").LogLevel) => void }} ctx 日志出口
  *  @param {number} port @param {string} [root]
  *  @param {{ explicit?: boolean }} [options] explicit = 端口由调用方显式指定
- *  @returns {Promise<string>} 结论摘要 */
+ *  @returns {Promise<{ summary: string,
+ *                      blocked: { port: number, pids: number[], cmdline: string,
+ *                                 kind: string, otherRoot: string | null } | null }>}
+ *    `summary` 是结论摘要；`blocked` 只在**主端口**被 `foreign` 占用时非空
+ *    （承接单 7189：800 槽哈希撞槽的现场）—— 调用方据此在起服务前快速失败，
+ *    不抢不杀，按 `describePortCollision` 给出可行动作。+1/+2 探测位被占仍只是摘要里的提示。
+ * @typedef {{ port: number, pids: number[], cmdline: string, kind: string,
+ *             otherRoot: string | null }} BlockedPortOccupant
+ * @typedef {{ summary: string, blocked: BlockedPortOccupant | null }} ReconcilePortResult */
 export async function reconcilePort(ctx, port, root = process.cwd(), { explicit = false } = {}) {
   const summary = [];
+  /** @type {{ port: number, pids: number[], cmdline: string, kind: string, otherRoot: string | null } | null} */
+  let blocked = null;
   for (const p of scanPorts(port)) {
     // 自证只对「本次真正要用的那个端口」成立：扫描范围内的 +1/+2 是「Next 会不会
     // 顺延」的探测位，本次并不打算用它们，谈不上回收。
@@ -380,13 +348,26 @@ export async function reconcilePort(ctx, port, root = process.cwd(), { explicit 
       continue;
     }
     summary.push(`${p} 被其它进程占用（PID ${decision.foreignPids.join(", ")}）`);
+    const cmdline = commandLines.get(decision.foreignPids[0]) ?? "";
+    const classification = classifyForeignPortOccupant(cmdline, root);
     ctx.log(
       `端口 ${p} 被非本检出的进程占用（PID ${decision.foreignPids.join(", ")}）——多检出并行保护，不清理。` +
         `若与本检出冲突，请改 .env 的 COMFYAPP_PORT。`,
       "WARN",
     );
+    if (p === port) {
+      /* 主端口被外来进程占着：光在摘要里记一句、然后照样起 dev server，现场是
+       * EADDRINUSE 或被 Next 顺延到邻位（就绪探测命中别家服务）。把占位者定性
+       * 留给调用方快速失败 + 给出口（承接单 7189），这里只落数据。 */
+      blocked = {
+        port: p,
+        pids: [...decision.foreignPids],
+        cmdline,
+        ...classification,
+      };
+    }
   }
-  return summary.join("；");
+  return { summary: summary.join("；"), blocked };
 }
 
 /** 有界等待端口族**全部空闲**（#4333）：回收派发与「清缓存 / 起新服务」之间的

@@ -1,0 +1,3 @@
+## Fixed
+
+800 槽路径哈希撞槽（承接单 7189）此前只在 `reconcilePort()` 记一句 WARN 就照样起 dev server，第二份检出的现场是 `EADDRINUSE` 起不来、或被 Next 顺延到邻位后就绪探测命中别家的服务：现在主端口被外来进程占用时 `reconcilePort()` 返回 `blocked`，由 `launcher-core/port-collision.mjs` 给占位者定性（另一份检出的应用服务 / 另一个 Next 应用服务 / 其它程序），编排器不继续起服务并把撞槽说明与实测空闲的 `COMFYAPP_PORT=<候选>` 出口写进 `run/launch-status.json`（双击链路由启动页显示多行错误）；`pnpm dev` / `pnpm start` 直连入口起 Next 之前也走同一份预检（探测不可用时放行）。四语言端口推导公式与共享向量不变。台账 F11 两半订正为已勾销（TOCTOU 那半已有 `SIDECAR_PORT_ATTEMPTS = 3` 换端口重试兜底），规范 §1.1 / §1.6 / §1.7 同步撞槽口径，判据 `tests/port-hash-collision.test.ts` / `tests/port-hash-collision-reconcile.test.ts`。
