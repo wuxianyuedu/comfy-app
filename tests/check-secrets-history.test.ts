@@ -1,7 +1,8 @@
 /**
  * 全历史凭据扫描（ISSUE #5481）的自证：纯函数 + 注入 runner，不真跑 gitleaks。
- * 判的是三件事：① 摘要只留「位置 + 规则名」，绝不带 Secret / Match；② clean /
- * findings / not-run 三态分得开；③ 工具缺失时退「没跑起来」，不冒充「全历史干净」。
+ * 判的是四件事：① 摘要只留「位置 + 规则名」，绝不带 Secret / Match；② clean /
+ * findings / not-run 三态分得开；③ 工具缺失时退「没跑起来」，不冒充「全历史干净」；
+ * ④ `.gitleaks.toml` 的白名单是**最窄锚定**（无界子串、按整笔提交豁免都会把真凭据一起放走）。
  */
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -26,6 +27,7 @@ type Gate = {
 };
 
 const SCRIPT = path.resolve(import.meta.dirname, "../scripts/gates/check-secrets-history.mjs");
+const CONFIG = path.resolve(import.meta.dirname, "..", ".gitleaks.toml");
 const requireCjs = createRequire(import.meta.url);
 
 function isGate(value: unknown): value is Gate {
@@ -109,5 +111,46 @@ describe("check-secrets-history", () => {
       run: () => ({ status: null, error: { code: "ENOENT" } }),
     });
     expect(result.kind).toBe("not-run");
+  });
+});
+
+/**
+ * 白名单的口径（规范 §13.5.32 的按需档）：**最窄锚定**。
+ *
+ * 为什么这半边必须有判据：`regexes = ["LLM_API_KEY="]` 这种无界子串，会把
+ * `api_key: LLM_API_KEY=<真凭据>` 那一整行一起放走（实测：去掉整行锚定后，这一行与
+ * 一条 `key: probe-2363-b-stage<随机串>` 都从 0 命中变成命中）—— 白名单的写法
+ * 是「真凭据会不会被放走」的开关，不是排版偏好。
+ */
+describe(".gitleaks.toml 白名单形态", () => {
+  const text = fs.readFileSync(CONFIG, "utf8");
+
+  /** 取行内写着的全部正则字面量（`'''…'''` 形态）。 */
+  function regexLiterals(): Array<string> {
+    return [...text.matchAll(/'''([^']*)'''/g)].map((m) => m[1] ?? "");
+  }
+
+  it("每条正则都整串锚定（`^…$`）—— 无界子串会把同一行的真凭据一起放走", () => {
+    const literals = regexLiterals().filter((rx) => rx.trim() !== "");
+    expect(literals.length).toBeGreaterThan(0);
+    for (const rx of literals) {
+      // `(?m)` 是整行锚定需要的多行旗标，剥掉前缀再看两端。
+      const body = rx.replace(/^\(\?\w+\)/, "");
+      expect(body.startsWith("^") && body.endsWith("$"), `未整串锚定：${rx}`).toBe(true);
+    }
+  });
+
+  it("不按整笔提交豁免（`commits = [...]` 会放行那一笔里的所有真凭据）", () => {
+    expect(text).not.toMatch(/^\s*commits\s*=/m);
+  });
+
+  it('整行锚定（`regexTarget = "line"`）的那几块写明理由', () => {
+    /* 行级锚定是更强的写法（同一行里的其它内容也会过一遍正则），但读它的人得知道
+     * 为什么这一块用 line 而不是 secret —— 每块 allowlist 都要有 description。 */
+    const blocks = text.split("[[allowlists]]").slice(1);
+    expect(blocks.length).toBeGreaterThan(0);
+    for (const block of blocks) {
+      expect(block).toMatch(/description\s*=\s*"[^"]+"/);
+    }
   });
 });
