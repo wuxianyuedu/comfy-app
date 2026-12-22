@@ -534,6 +534,12 @@ describe("dev/start 在起 Next 之前预检", () => {
       "executor-host-spawn.mjs",
       "executor-mode.mjs",
       "worktree.mjs",
+      // 撞槽预检（承接单 7189）：`dev.mjs` / `start.mjs` 顶层静态 import
+      // `port-collision.mjs`，它又静态 import `orchestrator.mjs` 与 `procs.mjs`
+      // （`command-echo.mjs` 已在上方）。少一份就断在模块加载而不是预检结论。
+      "port-collision.mjs",
+      "orchestrator.mjs",
+      "procs.mjs",
     ]) {
       fs.mkdirSync(path.join(scriptsDir, "launcher-core"), { recursive: true });
       fs.copyFileSync(

@@ -22,6 +22,7 @@ import { echoCommandLine, formatCommandLine } from "./launcher-core/command-echo
 import { maybeSpawnExecutorHost } from "./launcher-core/executor-host-spawn.mjs";
 import { runStamp } from "./launcher-core/log.mjs";
 import { resolveNextBin } from "./launcher-core/next-bin.mjs";
+import { portCollisionNotice } from "./launcher-core/port-collision.mjs";
 
 const root = resolveRepoRoot();
 
@@ -113,6 +114,16 @@ if (process.env.COMFY_TURBOPACK_DEV_CACHE !== "0") {
 // 放在这里的理由见 env-preflight.mjs —— 否则 Next 会先打印「✓ Ready」，
 // 用户看到的是「起来了但报错」，而事实是端口无人监听。
 exitIfEnvNotReady(root);
+
+/* 撞槽预检（承接单 7189）：800 槽路径哈希撞上时端口上已经有监听者 —— 另一份
+ * 检出的应用服务 / 另一个 Next 服务 / 本检出上一次留下的服务。在起 Next 之前
+ * 说清楚并退 1，别让 Next 报一句 EADDRINUSE 或顺延到邻位让就绪探测命中别家。
+ * 探测不可用一律放行（便利预检；编排器那一路的 fail-closed 口径不在这里）。 */
+const collisionNotice = await portCollisionNotice({ port, root });
+if (collisionNotice) {
+  process.stderr.write(`[dev.mjs] ✗ ${collisionNotice}\n`);
+  process.exit(1);
+}
 
 /* 待恢复的备份：**必须在这里换文件**（Next 起来之前）。运行期有多个进程持有
  * 这个库，运行期覆盖 `db.sqlite` 等于在别人握着句柄时换掉文件（见

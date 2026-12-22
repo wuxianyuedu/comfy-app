@@ -94,7 +94,6 @@ import {
 } from "./dev-launcher-session.mjs";
 
 const ROOT = resolveRepoRoot();
-
 // 下面这些是「编排用的纯函数」的实现去处（launcher-core/*）：这里**再导出**，
 // 既让测试与其它调用方有一个稳定的门面（编排器就是这套能力的入口），也避免
 // 调用方各自去 import 内部模块造成路径散布。
@@ -266,10 +265,10 @@ export async function reapStaleSession(root = ROOT) {
 }
 
 export { processCommandLine, isAppDevServerCmdline } from "./launcher-core/port-reap.mjs";
-
+export { reportPortCollision } from "./launcher-core/port-collision.mjs";
 /** 端口归属与残留回收（实现见 `launcher-core/port-reap.mjs`）。
  * @param {number} port @param {string} [root]
- * @param {{ explicit?: boolean }} [options] @returns {Promise<string>} */
+ * @param {{ explicit?: boolean }} [options] @returns {Promise<import("./launcher-core/port-reap.mjs").ReconcilePortResult>} */
 export async function reconcilePort(port, root = ROOT, options = {}) {
   return portReapReconcilePort(portReapCtx, port, root, options);
 }

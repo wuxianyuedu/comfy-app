@@ -27,7 +27,6 @@
  */
 import { existsSync, lstatSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
-
 /**
  * 不得随分发包出去的开发机私有输入（相对产物根）。
  *
@@ -338,6 +337,7 @@ export const RUNTIME_SCRIPTS = [
   "launcher-core/shell-ops.mjs",
   "launcher-core/misc-ops.mjs",
   "launcher-core/port-reap.mjs",
+  "launcher-core/port-collision.mjs",
   // 主流程按阶段拆出来的四份（ISSUE #1811 第五刀）：预检桥段（孤儿回收 / 环境与
   // 工具链门禁 / 依赖对齐 / 备份恢复 / 端口）、桌面壳阶段、起服务桥段（缓存 /
   // dev server / 执行器宿主 / 会话锚点 / 后台 schema）、就绪等待（轮询 / 陈旧

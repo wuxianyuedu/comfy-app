@@ -1189,6 +1189,10 @@
       "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "port-collision.mjs": {
+      "what": "800 槽路径哈希撞槽的判据与出口（占位者定性 / 撞槽说明 / 候选端口探测 / 编排器错误上报）",
+      "why": "模块件：被 dev-launcher.mjs / dev-launcher-facade.mjs / port-reap.mjs / dev.mjs / start.mjs import，是一段动作与纯函数组合，本身没有自己的判决（不读基线、不 exit、不点名）—— 不占判据表那一格。"
+    },
     "port-reap.mjs": {
       "what": "scripts 下的实现件",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
