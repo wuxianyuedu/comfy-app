@@ -107,6 +107,16 @@ describe("workshop_generate_image 的 seed 边界", () => {
           wrote: true,
         }),
       submitCompose: () => Promise.resolve({ status: "submitted", taskId: "compose:1" }),
+      reviewScript: vi.fn(() => Promise.resolve({ verdict: { pass: true }, history: [] })),
+      reviseScript: vi.fn(() => Promise.resolve({ markdown: "" })),
+      reviewShot: vi.fn(() => Promise.resolve({ verdict: { pass: true } })),
+      reviewShotImageReview: vi.fn(() => Promise.resolve({ verdict: { pass: true } })),
+      reviewCharacter: vi.fn(() => Promise.resolve({ verdict: { pass: true } })),
+      autoselectShot: vi.fn(() =>
+        Promise.resolve({ winnerTaskId: "t1", winnerImageUrl: "", candidates: [] }),
+      ),
+      regenerateShot: vi.fn(() => Promise.resolve({ ok: true })),
+
       submitShotImage,
     };
     const client = await connect(media);

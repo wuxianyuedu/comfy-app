@@ -29,6 +29,15 @@ const getTaskStatus = vi.fn(() =>
 const startRun = vi.fn(() =>
   Promise.resolve({ engineKick: "kicked" as const, projectId: "p1", wrote: true }),
 );
+const reviewScript = vi.fn(() => Promise.resolve({ verdict: { pass: true }, history: [] }));
+const reviseScript = vi.fn(() => Promise.resolve({ markdown: "# revised" }));
+const reviewShot = vi.fn(() => Promise.resolve({ verdict: { pass: true } }));
+const reviewShotImageReview = vi.fn(() => Promise.resolve({ verdict: { pass: true } }));
+const reviewCharacter = vi.fn(() => Promise.resolve({ verdict: { pass: true } }));
+const autoselectShot = vi.fn(() =>
+  Promise.resolve({ winnerTaskId: "t2", winnerImageUrl: "http://img", candidates: [] }),
+);
+const regenerateShot = vi.fn(() => Promise.resolve({ ok: true }));
 const listVoices = vi.fn(() =>
   Promise.resolve({
     characters: [],
@@ -66,6 +75,13 @@ vi.mock("~/server/api/workshop-media-executor", () => ({
     submitCompose,
     getTaskStatus,
     startRun,
+    reviewScript,
+    reviseScript,
+    reviewShot,
+    reviewShotImageReview,
+    reviewCharacter,
+    autoselectShot,
+    regenerateShot,
     listVoices,
     synthesizeShotAudio,
     uploadShotAudio,
@@ -145,6 +161,66 @@ describe("workshop router media procedures", () => {
       autoReview: true,
       goal: "跑到分镜",
     });
+  });
+
+  it("reviewScript delegates to app media executor", async () => {
+    const res = await caller().reviewScript({ sessionId: "s1" });
+    expect(reviewScript).toHaveBeenCalledWith({ sessionId: "s1" });
+    expect(res).toEqual({ verdict: { pass: true }, history: [] });
+  });
+
+  it("reviseScript delegates to app media executor", async () => {
+    const res = await caller().reviseScript({ sessionId: "s1" });
+    expect(reviseScript).toHaveBeenCalledWith({ sessionId: "s1" });
+    expect(res).toEqual({ markdown: "# revised" });
+  });
+
+  it("reviewShot delegates to app media executor", async () => {
+    const res = await caller().reviewShot({ sessionId: "s1", shotId: "shot-1" });
+    expect(reviewShot).toHaveBeenCalledWith({ sessionId: "s1", shotId: "shot-1" });
+    expect(res).toEqual({ verdict: { pass: true } });
+  });
+
+  it("reviewShotImage delegates to app media executor", async () => {
+    const res = await caller().reviewShotImage({ sessionId: "s1", shotId: "shot-1" });
+    expect(reviewShotImageReview).toHaveBeenCalledWith({ sessionId: "s1", shotId: "shot-1" });
+    expect(res).toEqual({ verdict: { pass: true } });
+  });
+
+  it("reviewCharacter delegates to app media executor", async () => {
+    const res = await caller().reviewCharacter({ sessionId: "s1", characterId: "c1" });
+    expect(reviewCharacter).toHaveBeenCalledWith({ sessionId: "s1", characterId: "c1" });
+    expect(res).toEqual({ verdict: { pass: true } });
+  });
+
+  it("autoselectShot delegates to app media executor", async () => {
+    const res = await caller().autoselectShot({
+      sessionId: "s1",
+      shotId: "shot-1",
+      taskIds: ["t1", "t2"],
+    });
+    expect(autoselectShot).toHaveBeenCalledWith({
+      sessionId: "s1",
+      shotId: "shot-1",
+      taskIds: ["t1", "t2"],
+    });
+    expect(res).toMatchObject({ winnerTaskId: "t2" });
+  });
+
+  it("regenerateShot delegates to app media executor", async () => {
+    const res = await caller().regenerateShot({
+      sessionId: "s1",
+      shotId: "shot-1",
+      mode: "reprompt",
+      newPrompt: "更亮",
+    });
+    expect(regenerateShot).toHaveBeenCalledWith({
+      sessionId: "s1",
+      shotId: "shot-1",
+      mode: "reprompt",
+      newPrompt: "更亮",
+    });
+    expect(res).toEqual({ ok: true });
   });
 
   it("listVoices delegates to app media executor", async () => {

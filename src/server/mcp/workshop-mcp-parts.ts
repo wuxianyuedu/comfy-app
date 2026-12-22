@@ -94,6 +94,7 @@ export const SERVER_INSTRUCTIONS = `工坊（Workshop）创作流水线工具集
 镜头用 shotOffset/shotLimit 分页，镜头全文才用 shotDetail:"full"；不要每次都拉整份剧本与全部镜头全文。
 自主执行优先用复合工具 workshop_run_to_next_stop（薄封装 run.start + 有界轮询到下一停点），
 不必逐阶段手动串；也可 workshop_get_run_status 看状态，workshop_run_pause / resume / approve / cancel 干预同一份 run。
+评审与重出单镜：workshop_review_script / workshop_revise_script / workshop_review_shot / workshop_review_shot_image / workshop_review_character / workshop_autoselect_shot / workshop_regenerate_shot（mode=gacha|reprompt，可选 newPrompt）；裁决写回与界面同一份 production。
 所有写操作都需要 sessionId 参数（来自 create_session 的返回）。
 每个会话绑定一个界面项目（projectId）：人与 AI 读写同一份 production——
 外部 AI 写入的内容在界面刷新即见，界面里的改动 AI 下一次 get_session 就能读到。`;
