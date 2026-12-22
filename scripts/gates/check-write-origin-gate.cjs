@@ -71,7 +71,7 @@ function needsManualConfirm(src) {
   }
   // 去掉注释后再找：有 export + 写方法字样，但形态不在已知集合里
   const stripped = src
-    .replaceAll(/\/\*[\s\S]*?\*\//g, "")
+    .replaceAll(/\/\*[^]*?\*\//g, "")
     .replaceAll(/(?<prefix>^|[^:])\/\/.*$/gm, "$<prefix>");
   return EXPORT_RE.test(stripped) && WRITE_NAME_RE.test(stripped);
 }
