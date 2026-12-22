@@ -18,7 +18,12 @@ import type {
   StartRunInput,
   StartRunResult,
   SubmitTaskResult,
+  SynthesizeShotAudioInput,
+  SynthesizeShotAudioResult,
+  UploadShotAudioInput,
+  UploadShotAudioResult,
   WorkshopMediaExecutor,
+  WorkshopVoiceCatalog,
 } from "~/server/mcp/media-executor";
 
 function unwrap<T>(payload: unknown): T {
@@ -96,6 +101,15 @@ export function createHttpMediaExecutor(baseUrl: string): WorkshopMediaExecutor 
     async cancelTask(taskId: string): Promise<{ cancelled: boolean }> {
       await post(baseUrl, "/api/trpc/task.cancel", { id: taskId });
       return { cancelled: true };
+    },
+    async listVoices(input: { sessionId: string }): Promise<WorkshopVoiceCatalog> {
+      return get(baseUrl, "/api/trpc/workshop.listVoices", input);
+    },
+    async synthesizeShotAudio(input: SynthesizeShotAudioInput): Promise<SynthesizeShotAudioResult> {
+      return post(baseUrl, "/api/trpc/workshop.synthesizeShotAudio", input);
+    },
+    async uploadShotAudio(input: UploadShotAudioInput): Promise<UploadShotAudioResult> {
+      return post(baseUrl, "/api/trpc/workshop.uploadShotAudio", input);
     },
   };
 }

@@ -30,8 +30,22 @@ import { isUnsafeOutboundUrlError, safeFetch } from "~/lib/network/outbound-url-
 import * as workshopRepo from "~/server/workshop/repository";
 import type { CompositionPlan } from "~/server/workshop/final-compose";
 
-import { composeFilm } from "./compose-film";
-import { createFilmFromProject } from "./film-create";
+import {
+  composeOutcome,
+  createFilmForWorkshopCompose,
+  runComposeWithAudio,
+} from "./workshop-compose-helpers";
+
+export type {
+  WorkshopComposeInput,
+  WorkshopComposeOutcome,
+  WorkshopMissingShot,
+} from "./workshop-compose-types";
+import type {
+  WorkshopComposeInput,
+  WorkshopComposeOutcome,
+  WorkshopMissingShot,
+} from "./workshop-compose-types";
 
 const COMPOSE_RATIO = "16:9 横屏";
 const MAX_CLIP_BYTES = 512 * 1024 * 1024;
@@ -54,29 +68,6 @@ const FULL_HD_SIZE: SizeSpec = toSizeSpec({
   multiple: 8,
   ratio: COMPOSE_RATIO,
 });
-
-export type WorkshopComposeInput = {
-  fps?: number;
-  resolution?: string;
-  strict?: boolean;
-  title?: string;
-};
-
-export type WorkshopMissingShot = {
-  order: number;
-  reason: string;
-  shotId: string;
-};
-
-export type WorkshopComposeOutcome = {
-  error?: string;
-  filmId?: string;
-  missingShots: Array<WorkshopMissingShot>;
-  outputPath?: string;
-  planPath: string;
-  renderNote?: string;
-  status: "failed" | "succeeded";
-};
 
 /** 解析成片分辨率入参：支持尺寸表的 1k/2k/4k 与常见视频档位别名，缺省 16:9 1k。 */
 export function resolveComposeSizeSpec(resolution?: string): SizeSpec {
@@ -324,6 +315,19 @@ async function bindFilmShots(args: {
   }
 }
 
+type ComposeSetup = { fps: number | undefined; sizeSpec: SizeSpec };
+
+function resolveComposeSetup(input: WorkshopComposeInput): { error: string } | ComposeSetup {
+  try {
+    return {
+      fps: resolveComposeFps(input.fps),
+      sizeSpec: resolveComposeSizeSpec(input.resolution),
+    };
+  } catch (error) {
+    return { error: errorText(error, "成片参数无效") };
+  }
+}
+
 /**
  * 把工坊合成清单落到应用内成片管线。
  *
@@ -339,18 +343,9 @@ export async function runWorkshopCompose(args: {
   userId: string;
 }): Promise<WorkshopComposeOutcome> {
   const { input, plan, planPath, projectId, sessionId, userId } = args;
-  let sizeSpec: SizeSpec;
-  let fps: number | undefined;
-  try {
-    sizeSpec = resolveComposeSizeSpec(input.resolution);
-    fps = resolveComposeFps(input.fps);
-  } catch (error) {
-    return {
-      error: errorText(error, "成片参数无效"),
-      missingShots: [],
-      planPath,
-      status: "failed",
-    };
+  const setup = resolveComposeSetup(input);
+  if ("error" in setup) {
+    return { error: setup.error, missingShots: [], planPath, status: "failed" };
   }
   if (plan.segments.length === 0) {
     return {
@@ -370,67 +365,25 @@ export async function runWorkshopCompose(args: {
       status: "failed",
     };
   }
-
-  let filmId: string;
-  try {
-    const created = await createFilmFromProject({
-      ...(fps === undefined ? {} : { fps }),
-      projectId,
-      size: sizeSpec,
-      subtitleOn: true,
-      title: input.title,
-      userId,
-    });
-    filmId = created.id;
-  } catch (error) {
-    return {
-      error: errorText(error, "创建应用成片记录失败"),
-      missingShots: missing,
-      planPath,
-      status: "failed",
-    };
+  const created = await createFilmForWorkshopCompose({
+    fps: setup.fps,
+    input,
+    projectId,
+    sizeSpec: setup.sizeSpec,
+    userId,
+  });
+  if ("error" in created) {
+    return { error: created.error, missingShots: missing, planPath, status: "failed" };
   }
-
+  const filmId = created.filmId;
   try {
     await bindFilmShots({ clipByOrder, filmId, plan, sessionId });
-    await composeFilm(filmId);
+    const composed = await runComposeWithAudio(filmId, input.audio);
     const film = await filmRepository.findById(filmId);
-    const finalVideo = film?.finalVideo;
-    if (
-      film?.status === "DONE" &&
-      finalVideo !== null &&
-      finalVideo !== undefined &&
-      finalVideo !== ""
-    ) {
-      return {
-        filmId,
-        missingShots: missing,
-        outputPath: finalVideo,
-        planPath,
-        ...(missing.length > 0
-          ? {
-              renderNote: `缺镜 ${String(missing.length)} 镜；已按 strict=false 用其余镜头合成`,
-            }
-          : {}),
-        status: "succeeded",
-      };
-    }
-    return {
-      error: film?.error ?? `成片合成未完成（影片状态：${film?.status ?? "未知"}）`,
-      filmId,
-      missingShots: missing,
-      planPath,
-      status: "failed",
-    };
+    return composeOutcome({ audit: composed.audit, film, filmId, missing, planPath });
   } catch (error) {
     const message = errorText(error, "成片合成失败");
     await markFilmFailedQuietly(filmId, message);
-    return {
-      error: message,
-      filmId,
-      missingShots: missing,
-      planPath,
-      status: "failed",
-    };
+    return { error: message, filmId, missingShots: missing, planPath, status: "failed" };
   }
 }

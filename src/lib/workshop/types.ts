@@ -328,14 +328,14 @@ const characterBaseSchema = z.object({
     .describe("角色三视图（正/侧/背）地址；作为镜头生图的角度锚点，留空回落定妆照"),
   params: z.unknown().optional().transform(paramsObject), // 推荐生成参数
   /** 绑定的 LoRA 文件名（模型库 loras 目录，#2622 FR-QA-02③）。提交时取
-   *  出场角色里第一个绑定，落到工作流「lora-name」契约口（LoraLoader 的
-   *  lora_name）；没绑或工作流没连该口 → 用工作流图内 LoRA 配置。 */
+   *  出场角色里第一个绑定，落到工作流「lora-name」契约口（LoraLoader 的 lora_name）；
+   *  没绑或工作流没连该口 → 用工作流图内 LoRA 配置。 */
   loraName: z.string().optional(),
-  /** LoRA 强度（0~2，缺省 1 由工作流图内值兜底；只连 lora-name 不连
-   *  lora-strength 口时本值不生效）。 */
+  /** LoRA 强度（0~2，缺省 1 由工作流图内值兜底）。 */
   loraStrength: z.number().optional(),
   /** 角色声音绑定（ISSUE #5213）：逐镜配音沿用此音色 / 方言 / 语速，镜头可覆写。 */
   voice: voiceBindingSchema.optional(),
+  voiceId: z.string().optional(), // 角色音色，与 voice.timbre 同义，缺省回落
 });
 
 /**

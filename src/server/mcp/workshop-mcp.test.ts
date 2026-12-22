@@ -101,6 +101,24 @@ const saveComfySettings = vi.hoisted(() => vi.fn(() => ({ saved: true })));
 
 vi.mock("~/server/workshop/orchestrator", () => orchestrator);
 vi.mock("~/server/workshop/comfyui", () => ({ saveComfySettings }));
+vi.mock("~/server/workshop/audio-settings", () => ({
+  DEFAULT_BGM_DUCKING: true,
+  DEFAULT_BGM_VOLUME: 0.35,
+  readAudioSettings: vi.fn(() =>
+    Promise.resolve({ bgm: null, subtitles: { language: "zh-CN", on: true, wordLevel: false } }),
+  ),
+  writeAudioSettings: vi.fn((_id: string, patch: Record<string, unknown>) =>
+    Promise.resolve({
+      bgm: patch.bgm ?? null,
+      subtitles: {
+        language: "zh-CN",
+        on: true,
+        wordLevel: false,
+        ...asRecord(patch.subtitles),
+      },
+    }),
+  ),
+}));
 /* codefilm 编译器桩复用 orchestrator 对象里的那份：翻译判据统一按「出口调用次数」口径。 */
 vi.mock("~/server/codefilm/mcp-compile", () => ({
   mcpCompileContract: orchestrator.mcpCompileContract,
@@ -168,6 +186,11 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
   workshop_submit_video: { ...SESSION, shotId: "s1" },
   workshop_poll_video: { ...SESSION, shotId: "s1" },
   workshop_compose_final: SESSION,
+  workshop_list_voices: SESSION,
+  workshop_set_shot_audio: { ...SESSION, shotId: "s1", text: "你好" },
+  workshop_upload_audio: { ...SESSION, shotId: "s1", path: "/tmp/a.mp3" },
+  workshop_set_bgm: { ...SESSION, preset: "none" },
+  workshop_set_subtitles: { ...SESSION, on: true },
   workshop_set_comfy_workflow: { checkpoint: "sd_xl.safetensors" },
   codefilm_generate_contract: { scriptMarkdown: "猫抬头看战舰降临" },
   codefilm_validate_contract: { contract: MIN_CONTRACT },
@@ -176,6 +199,9 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
 
 /** 纯函数工具：不经服务端出口，判据换成「结果信封里确实有内容」。 */
 const PURE_TOOLS = new Set(["codefilm_validate_contract", "codefilm_preview_shots"]);
+
+/** 需要应用内媒体执行器的工具：无 media 时必须是 isError（另有带 media 的用例覆盖成功路径）。 */
+const MEDIA_REQUIRED_TOOLS = new Set(["workshop_set_shot_audio", "workshop_upload_audio"]);
 
 /** 工具名 → 应当被调到的 orchestrator 出口（`compose_final` 之类一对多的按实现取首跳）。 */
 const TOOL_TARGETS: Record<string, string> = {
@@ -204,6 +230,11 @@ const TOOL_TARGETS: Record<string, string> = {
   workshop_submit_video: "submitVideo",
   workshop_poll_video: "pollVideo",
   workshop_compose_final: "composeFinal",
+  workshop_list_voices: "getSession",
+  workshop_set_shot_audio: "getSession",
+  workshop_upload_audio: "getSession",
+  workshop_set_bgm: "getSession",
+  workshop_set_subtitles: "getSession",
   workshop_set_comfy_workflow: "saveComfySettings",
   codefilm_generate_contract: "mcpCompileContract",
   /* 两个纯函数工具没有出口；给一个合法的桩名只为让解析不抛，
@@ -266,7 +297,7 @@ describe("工坊 MCP 工具面", () => {
     const names = listed.tools.map((tool) => tool.name).sort();
     expect(names).toEqual(Object.keys(TOOL_CALLS).sort());
     /* 扫描面非空：表被清空时「两边都空」也长得像「都对上了」。 */
-    expect(names.length).toBe(29);
+    expect(names.length).toBe(34);
   });
 
   it.for(Object.keys(TOOL_CALLS))("%s 翻译到对应的服务端出口", async (tool) => {
@@ -275,16 +306,13 @@ describe("工坊 MCP 工具面", () => {
       name: tool,
       arguments: TOOL_CALLS[tool],
     });
-    /* 判 `isError` 而不是匹配文案：MCP 的失败就标在信封上，读文案会把
-     * 「工具报错」与「用例假设错了」混成一团（这条断言把实际文本带进失败信息）。 */
-    expect(result.isError, textOf(result)).toBeFalsy();
-    /* 有服务端出口的工具查「恰好调用一次」；两个纯函数工具（校验 / 预览）没有
-     * 可记账出口，改查结果信封非空。两条断言都无条件，避免条件 expect。 */
+    expect(Boolean(result.isError), textOf(result)).toBe(MEDIA_REQUIRED_TOOLS.has(tool));
+    /* 有服务端出口的工具查「恰好调用一次」；纯函数工具与需要 media 的工具
+     * （无 media 时前置失败，未到 orchestrator）期望 0 次。两条断言都无条件。 */
     const target = TOOL_TARGETS[tool];
     const fn = target === "saveComfySettings" ? saveComfySettings : pickOrchestratorTarget(target);
-    expect(PURE_TOOLS.has(tool) ? 0 : vi.mocked(fn).mock.calls.length).toBe(
-      PURE_TOOLS.has(tool) ? 0 : 1,
-    );
+    const expectedCalls = PURE_TOOLS.has(tool) || MEDIA_REQUIRED_TOOLS.has(tool) ? 0 : 1;
+    expect(vi.mocked(fn).mock.calls.length).toBe(expectedCalls);
     expect(textOf(result).length > 0).toBe(true);
   });
 

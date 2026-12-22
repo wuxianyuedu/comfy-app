@@ -86,7 +86,10 @@ export const SERVER_INSTRUCTIONS = `工坊（Workshop）创作流水线工具集
 6) workshop_submit_video 提交视频任务（channel: "api"，提交即回 taskId）；同样支持 shotIds 批量与 only 过滤
 7) workshop_poll_task（taskId 或 taskIds 批量）有界等待 waitSeconds≤60，未完成回 pending（超时不是失败）；
    视频也可 workshop_poll_video 按 shotId / shotIds 批量查
-8) workshop_compose_final 把分镜按序交给应用内成片管线：render=true 时后台合成 mp4（可指定 resolution/fps，保留并混入音轨、字幕与 BGM，经 ffprobe 质量闸与交付自检；缺镜默认报错不产出）；提交即回 taskId，结果用 workshop_poll_task 查询
+8) 音频面（有对白的镜头）：workshop_list_voices 看可用 TTS 工作流 / 角色音色 / BGM 曲目；
+   workshop_set_shot_audio 逐镜 TTS（台词缺省取 shot.dialogue，成功写回 shot.audioUrl）；
+   workshop_upload_audio 导入外部音频；workshop_set_bgm 设会话 BGM；workshop_set_subtitles 设字幕
+9) workshop_compose_final 把分镜按序交给应用内成片管线：render=true 时后台合成 mp4（可指定 resolution/fps/audio，保留并混入音轨、字幕与 BGM，经 ffprobe 质量闸、交付自检与黑帧/静音观感自检，审计读数随回包 audit 返回；缺镜默认报错不产出）；提交即回 taskId，结果用 workshop_poll_task 查询
 读会话先 workshop_get_session（默认只回镜头摘要）：include 选 script/characters/scenes/shots；
 镜头用 shotOffset/shotLimit 分页，镜头全文才用 shotDetail:"full"；不要每次都拉整份剧本与全部镜头全文。
 自主执行优先用复合工具 workshop_run_to_next_stop（薄封装 run.start + 有界轮询到下一停点），
@@ -119,6 +122,26 @@ const composeFinalInputSchema = {
       "缺镜是否严格拒绝合成，默认 true（缺镜不产出并报出镜号）；false 时用其余镜头合成并回包列出缺镜",
     ),
   title: z.string().optional().describe("成片标题，默认用会话标题"),
+  audio: z
+    .object({
+      dialogue: z
+        .boolean()
+        .optional()
+        .describe("是否混入逐镜对白轨，默认 true（有 shot.audioUrl 才混入）"),
+      bgm: z
+        .union([
+          z.boolean(),
+          z.object({
+            ducking: z.boolean().optional().describe("对白下是否自动闪避，默认沿用会话设置"),
+            volume: z.number().min(0).max(2).optional().describe("BGM 音量倍率 0–2"),
+          }),
+        ])
+        .optional()
+        .describe("false 关闭 BGM；对象覆写音量/闪避；缺省沿用 workshop_set_bgm 的会话设置"),
+      loudnorm: z.boolean().optional().describe("混音后是否加 loudnorm（-16 LUFS），默认 false"),
+    })
+    .optional()
+    .describe("音频混音配置：dialogue / bgm / loudnorm"),
 };
 
 export function registerWorkshopComposeTool(
@@ -133,7 +156,7 @@ export function registerWorkshopComposeTool(
     {
       title: "成片合成",
       description:
-        "把分镜按序交给应用内成片管线（composeFilm）：写出合成清单（JSON）；render=true 时后台合成 mp4，可指定 resolution/fps，片段统一转码，保留并混入音轨，并带字幕/BGM、ffprobe 质量闸与交付自检。" +
+        "把分镜按序交给应用内成片管线（composeFilm）：写出合成清单（JSON）；render=true 时后台合成 mp4，可指定 resolution/fps 与 audio（dialogue/bgm/loudnorm），片段统一转码，保留并混入对白音轨，并带字幕/BGM、ffprobe 质量闸、交付自检与黑帧/静音观感自检（audit 随结果回包）；会话级 BGM/字幕由 workshop_set_bgm / workshop_set_subtitles 配置。" +
         "缺镜默认严格报错且不产出（回包里列出缺镜镜号与原因）；提交即回 taskId，结果用 workshop_poll_task 等待或查询。",
       inputSchema: composeFinalInputSchema,
     },
@@ -146,6 +169,7 @@ export function registerWorkshopComposeTool(
           fps: args.fps,
           strict: args.strict,
           title: args.title,
+          audio: args.audio,
         });
         return json({
           ...submitted,
