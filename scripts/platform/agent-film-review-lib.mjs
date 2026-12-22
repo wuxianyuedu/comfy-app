@@ -25,9 +25,8 @@ export function reviewActionOf(opts) {
   if (opts.regenerateShot) {
     given.push(["regenerate-shot", opts.regenerateShot]);
   }
-  const first = given[0];
-  if (given.length === 1 && first) {
-    return first[0];
+  if (given.length === 1) {
+    return given[0]?.[0] ?? null;
   }
   return given.length === 0 ? null : "__many__";
 }
