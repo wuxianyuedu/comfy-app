@@ -97,7 +97,7 @@ const HOSTED_MIRROR_PIPELINES = [
   "GitHub master 镜像（平台池）",
 ] as const;
 
-/** 质量门禁（#3478 起平台池例外）：主列只剩站内回读一格，形态见专用 describe。 */
+/** 质量门禁（§13.5.36 迁平台池；2026-12-22 按业主指令迁回自托管 win，§13.5.40）：主列只剩站内回读一格，形态见专用 describe。 */
 const PR_GATE_PIPELINE = "质量门禁" as const;
 
 /** GA 判决回调（#3529 起平台池例外）：CNB 侧最后一条离开自托管的流水线。 */
@@ -110,14 +110,20 @@ function nextEventAt(text: string, from: number): number {
   return m ? from + 1 + m.index : text.length;
 }
 
-/** 从某个顶层锚点（`.xxx: &xxx`）起，收到**下一个顶层锚点**为止。
- *  `.gates` 这类 stage 清单锚点没有「下一个事件键」可截，用它取正文段。
+/** 从某个顶层锚点（`.xxx: &xxx`）起，收到**下一个顶层键**为止（剥注释后判：
+ *  顶层锚点与分支键（如 `master:`）都算 —— `.gates` 之后可以一个锚点都没有，
+ *  只到 `master:` 那一行；收到文件尾会把后面所有流水线的 script 行吞进来，
+ *  让「锚点段」判据对着全文件跑出假读数（2026-12-22 再反转批次的实测）。
  *  锚点名必须带**前导点**（`.gates:`），否则起始行自己的残段（「gates: &gates」）
  *  会当场命中、把正文段截成空。 */
 function nextAnchorAt(text: string, from: number): number {
-  const rest = text.slice(from + 1);
-  const m = /^\.[a-z][\w.-]*:\s*&/m.exec(rest);
-  return m ? from + 1 + m.index : text.length;
+  const nl = text.indexOf("\n", from);
+  if (nl === -1) {
+    return text.length;
+  }
+  const rest = text.slice(nl);
+  const m = /^[^\s#]/m.exec(rest);
+  return m ? nl + m.index : text.length;
 }
 
 /** 取某个事件键下那一段原文（到下一个 2 空格事件键为止）；取不到给空串。 */
@@ -1759,9 +1765,9 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     expect(runners.every((row) => row.declaredBy !== "没写")).toBe(true);
     // 引用形态 = 分支键、事件键下那层 `- <<: *anchor`；`<<:` 同层写两次是非法 YAML，所以只有流式这一种合法写法。
     const refs = text.match(/^\s+-\s*<<:\s*(?:\[\s*)?\*\w+/gm) ?? [];
-    /* 平台池流水线（镜像出口转正 / push 出口 / 主列迁平台池）是常驻例外：它们**刻意**
-     * 不吃任何共享模板（runner / docker / lock 全自带）—— 主列只剩一格站内回读，
-     * 自托管的算力与缓存对它没有对象。 */
+    /* 自声明流水线（镜像出口 ×2 / 判决回调 / 主列）是常驻例外：它们**刻意**
+     * 不吃任何共享模板（runner / lock 全自带）。前两条与判决回调在平台池
+     * （出网与可用性理由，§13.5.40），主列（质量门禁）2026-12-22 起在自托管 win。 */
     const poolPipelines = [...HOSTED_MIRROR_PIPELINES, PR_GATE_PIPELINE, VERDICT_PIPELINE].filter(
       (name) => text.includes(`- name: ${name}`),
     );
@@ -1772,37 +1778,50 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     ).toBe(stageLists.length);
   });
 
-  it("质量门禁（ISSUE #3478 迁平台池）：只剩站内回读一格，形态与镜像出口同族", () => {
+  it("质量门禁（2026-12-22 迁回自托管 win，§13.5.40）：只剩站内回读一格，Windows 形态", () => {
     /* 主列判据全在 GA（pr-gate.yml 五 job），CNB 这一侧只剩「站内回读结论」+「红了立案」
-     * 两件纯 API 动作 —— 不吃 node_modules、不碰 Windows 特性，留在自托管已无对象。
-     * 这是对 #1993「门禁主列永远自托管」的显式推翻，形态判据在这里钉死：
-     * 平台池标签、无 namespace: group、不吃锚点、script 无 PowerShell 前缀与 cp936 外壳、
-     * 锁仍是 pr-$CNB_PULL_REQUEST_IID 这把钥匙唯一的用户、endStages 是立案格。 */
+     * 两件纯 API 动作。2026-12-22 按业主指令迁回自托管 win 节点（核时配额：回读格按 GA
+     * 时长占 1 核，是 160 核时/月免费额度的大头）；镜像推送 / GA 派发 / 判决回调仍留
+     * 平台池（出网与可用性理由见 §13.5.40）。这是 §13.5.36 那次迁移的再反转，形态判据在这里钉死：
+     * namespace: group + tags [win]、无平台池标签、无 docker（不生效）、不吃锚点、
+     * script 带 PowerShell 前缀与 cp936 外壳、锁仍是 pr-$CNB_PULL_REQUEST_IID 这把钥匙
+     * 唯一的用户、endStages 是立案格。 */
     const text = readRegisteredConfig();
     const at = text.indexOf(`- name: ${PR_GATE_PIPELINE}`);
     expect(at, "质量门禁流水线找不到条目起点").toBeGreaterThan(-1);
+    /* 只截质量门禁自己那一条（到同层的下一条流水线为止）：它与镜像出口同住
+     * `pull_request`，截到下一个事件键会把镜像出口整条吞进来 —— 那条上 legitimately
+     * 有着平台池标签与 docker，混在一起判「无 cnb:arch:amd64」会假红。 */
+    const mirrorAt = text.indexOf("- name: GitHub 镜像同步（平台池）");
+    expect(mirrorAt, "镜像出口流水线找不到 —— 截段边界没了").toBeGreaterThan(at);
     const chunk = text
-      .slice(at, nextEventAt(text, at))
+      .slice(at, mirrorAt)
       .split("\n")
       .filter((line) => !line.trim().startsWith("#"))
       .join("\n");
-    expect(chunk, "质量门禁没有点名平台池标签").toMatch(/^\s+tags:\s*\n\s+-\s*cnb:arch:amd64\s*$/m);
+    expect(chunk, "质量门禁没有写 namespace: group —— 缺了会静默回落计费平台池，核时白花").toMatch(
+      /^\s+namespace:\s*group\s*$/m,
+    );
+    expect(chunk, "质量门禁没有点名 win 标签").toMatch(/^\s+tags:\s*\n\s+-\s*win\s*$/m);
     expect(
       chunk,
-      "质量门禁写了 namespace: group —— 主列已迁平台池，写回自托管等于整条回退",
-    ).not.toMatch(/namespace:\s*group\b/);
+      "质量门禁还挂着平台池标签 cnb:arch:amd64 —— 标签是「与」关系，挂着它会命中平台池节点",
+    ).not.toContain("cnb:arch:amd64");
+    expect(chunk, "质量门禁还留着 docker: —— 自托管上它不生效，只会骗读配置的人").not.toMatch(
+      /^\s+docker:/m,
+    );
     expect(
       chunk,
-      "质量门禁引用了 `*common` —— 它会继承自托管 runner（Windows 节点），迁移被静默撤销",
+      "质量门禁引用了 `*common` —— 它是早已零引用的锚点，引用会被当成自托管模板复活",
     ).not.toMatch(/<<:\s*(?:\[\s*)?\*\w+/);
-    /* 平台池是 Linux 容器（node 镜像 + cnb-cli 预装，#3457）：stage shell 是 `sh`，
-     * PowerShell 前缀会被拆碎、cp936 外壳在 Linux 上是多余一层 —— 与镜像出口同一组判据。
-     * stage 正文住在 `.gates` 锚点里（流水线侧是 `stages: *gates` 引用），所以 script 行
-     * 的判据对象是**锚点段**，不是流水线 chunk。 */
     expect(
       chunk,
       "质量门禁的 stages 不是 `.gates` 引用 —— 锚点结构变了，下面的 stage 判据落空",
     ).toContain("stages: *gates");
+    /* stage 正文住在 `.gates` 锚点里（流水线侧是 `stages: *gates` 引用），所以 script 行
+     * 的判据对象是**锚点段**，不是流水线 chunk。自托管 Windows 上子进程输出默认按 CP936
+     * 转发：每格 script 必须以 `$enc=` 前缀钉 UTF-8 读码（`[` 起头的纯量是流式序列，
+     * YAML 解析不过 —— 写成变量赋值形态），再包 ci-cp936-exit.mjs 按 936 写回。 */
     const gatesAt = text.indexOf(".gates: &gates");
     expect(gatesAt, "`.gates` 锚点找不到 —— stage 正文无从判起").toBeGreaterThan(-1);
     const gatesChunk = text
@@ -1815,25 +1834,25 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     for (const line of gateScriptLines) {
       expect(
         line,
-        "`.gates` 的 script 带了 Windows PowerShell 语法（[Text.Encoding]）",
-      ).not.toContain("[Text.Encoding]");
+        "`.gates` 的 script 丢了 PowerShell 编码前缀（[Text.Encoding]）—— 中文 Windows 宿主上 " +
+          "子进程输出会被 CP936 转码，平台上全是乱码（头注第 6 条）",
+      ).toContain("[Text.Encoding]");
       expect(
         line,
-        "`.gates` 的 script 还包着 ci-cp936-exit.mjs —— 平台池上它是多余一层",
-      ).not.toContain("ci-cp936-exit.mjs");
+        "`.gates` 的 script 没包 ci-cp936-exit.mjs —— 丢了按 936 写回那一跳，中文读数照旧乱码",
+      ).toContain("ci-cp936-exit.mjs");
     }
     /* 主列 stage 只剩一格：站内回读（fail-closed 承重锚，§13.6「PR 跑绿才合并」）。 */
-    expect(
-      gatesChunk,
-      "质量门禁的主列不是「GA 回调结论回读」一格 —— 又有格子回流自托管了",
-    ).toContain("- name: GA 回调结论回读");
+    expect(gatesChunk, "质量门禁的主列不是「GA 回调结论回读」一格 —— 主列多出了别的格子").toContain(
+      "- name: GA 回调结论回读",
+    );
     expect(gatesChunk, "质量门禁的回读脚本被改写 —— 站内回读是唯一承重形态").toContain(
       "node scripts/ci/ci-ga-verdict-readout.mjs",
     );
-    /* endStages 立案格内联在流水线里（sh 形态），锁仍是 pr-$IID 这把钥匙唯一的用户（镜像出口用 mirror-pr-$IID）。 */
+    /* endStages 立案格内联在流水线里（同样包 cp936 外壳），锁仍是 pr-$IID 这把钥匙唯一的用户（镜像出口用 mirror-pr-$IID）。 */
     expect(chunk, "质量门禁丢了 endStages 立案格 —— 红了没人立案").toContain("- name: PR 失败立案");
-    expect(chunk, "立案格 script 不是直跑形态").toContain(
-      "node scripts/ci/ci-pr-failure-issue.mjs --no-block",
+    expect(chunk, "立案格 script 没包 cp936 外壳 —— Windows 宿主上中文读数会乱码").toContain(
+      "node scripts/ci/ci-cp936-exit.mjs -- node scripts/ci/ci-pr-failure-issue.mjs --no-block",
     );
     /* 锁按**解出来的 key** 判，不按文本里那行字判（key 现在走 `lock: *lock_pr` 引用）。 */
     expect(

@@ -1,15 +1,21 @@
-# CNB 云原生构建流水线 —— 现役形态：**全部流水线跑在平台池（Linux）**，自托管节点已无用户
+# CNB 云原生构建流水线 —— 现役形态：**14 条跑在平台池（Linux）+ 1 条（质量门禁）跑回自托管 win 节点**
 #
 # ✅ 现状（逐条判据可读，见 `tests/ci-container-plan.test.ts` 的「现役配置」那一档）：
-#   15 条流水线全部 `runner.tags: [cnb:arch:amd64]`；4 条自身声明（质量门禁、两条镜像出口、
-#   GA 判决回调），11 条走 `.ga-dispatch: &ga_dispatch` 锚点展开。**没有任何一条**写
-#   `namespace: group`。
+#   15 条流水线里 14 条 `runner.tags: [cnb:arch:amd64]`；4 条自身声明（质量门禁、两条镜像出口、
+#   GA 判决回调），11 条走 `.ga-dispatch: &ga_dispatch` 锚点展开。质量门禁于 2026-12-22 按业主
+#   指令迁回自托管 win 节点（`namespace: group` + `tags: [win]`）：核时配额（免费 160 核时/月）
+#   的大头是回读格按 GA 时长占的 1 核，把它挪到不参与核时计费的自托管节点上。其余 14 条
+#   **刻意**留在平台池：镜像推送与 GA 派发要出网 github.com（自托管出网间歇不通，
+#   实测读数记在规范 §13.5.33.2），判决回调钉回自托管会复活「开发机睡着 = 全仓 PR
+#   判红」的现场（规范 §13.5.39）。逐笔理由与边界见规范 §13.5.40。
 #
-# ⚠️ 下面这一段（以及本文件里所有「自托管 Windows / PowerShell / cp936」的叙述）是
-#   **历史形态读法**，不是现形态：主列先迁平台池、触发口整批迁、判决回调最后迁（三次迁移的编号与理由记在规范里）
-#   —— 这是对该仓旧决定「门禁主列永远自托管」的**显式推翻**（理由与逐次迁移见规范 §13.5.33
-#   那一族；`.cnb.yml` 里质量门禁那段的注释也写着这句）。留着它的价值只有一个：那批形态差异
-#   是当年实测换来的，万一某条真回到自托管，不必再踩一遍。
+# ⚠️ 下面这一段（以及本文件里所有「自托管 Windows / PowerShell / cp936」的叙述）在
+#   2026-12-22 之前是**历史形态读法**：主列先迁平台池、触发口整批迁、判决回调最后迁
+#   （三次迁移的编号与理由记在规范里）—— 这是对该仓旧决定「门禁主列永远自托管」的
+#   **显式推翻**（理由与逐次迁移见规范 §13.5.33 那一族；`.cnb.yml` 里质量门禁那段的
+#   注释也写着这句）。质量门禁那一格的形态叙述随 §13.5.40 的迁回**重新现役**；其余
+#   叙述照旧是历史读法。留着它们的价值不变：那批形态差异是当年实测换来的，真回到
+#   自托管时不必再踩一遍 —— 而质量门禁正是第一条真的回来的。
 #
 # 历史背景：这份配置曾跑在自托管 Runner 上 —— 它走宿主机、不参与核时计费，与计费相关的
 # 平台池约束对那条路径不成立。官方文档
@@ -942,9 +948,12 @@
   # 「认得出、缺 sha」并退 `2`（认不出不是判据，缺证据也不是红），下一动作是补那条
   # 记录上的 sha（派发侧 `GA_CALLBACK_SHA`），不是补读权。
   - name: GA 回调结论回读
-    # 平台池 Linux 容器（#3478）：PowerShell 前缀与 cp936 外壳都不许带 —— sh 会把
-    # 前者拆碎当场退 127，后者在 Linux 上是直通的多余一层（契约由
-    # no-platform-ci-config 的质量门禁段钉住）。
+    # 自托管 Windows 宿主机（2026-12-22 迁回，§13.5.40）：stage shell 是 PowerShell、
+    # 子进程输出默认按 CP936 转发 —— 本格以 `$enc=` 前缀钉 UTF-8 读码，再包
+    # `ci-cp936-exit.mjs` 按 936 写回（形态与判据见头注第 6 条与
+    # no-platform-ci-config 的质量门禁段）。平台池时代（§13.5.36）「前缀与外壳都不许带」
+    # 的契约只对平台池格成立，随本格迁回同步反转。`cnb` CLI 由宿主机预装（缺席时
+    # 本格恒念「构建列表取不到」退 2 拦合 —— 读数与形态记在回读脚本头注）。
     #
     # ⚠️ **这段注释里别裸写别的门禁脚本的命令行**（ISSUE #6499 现场）：判据
     # `scripts/gates/check-gate-executors.cjs` 有**两套**判据，「有没有执行者」按子串比
@@ -954,7 +963,10 @@
     # 所以这里补的不是判据，而是「别把两种读数混成一句」。
     # 归属主证据显式传（脚本另有同名环境变量兜底，这里传是为了在不注入该变量的
     # 形态里也能读出「我绑的是哪笔」）：缺席时脚本退化成「只认 target_url 的 PR 号」。
-    script: node scripts/ci/ci-ga-verdict-readout.mjs --sha "${CNB_PULL_REQUEST_MERGE_SHA:-}" --pr "${CNB_PULL_REQUEST_IID:-}"
+    # ⚠️ **平台池回退原文**（2026-12-22 之前的 script，逐字保留供回退；回退步骤见
+    # 质量门禁流水线头上的「回退留档」段）：
+    # script: node scripts/ci/ci-ga-verdict-readout.mjs --sha "${CNB_PULL_REQUEST_MERGE_SHA:-}" --pr "${CNB_PULL_REQUEST_IID:-}"
+    script: $enc=[Text.Encoding]::UTF8; [Console]::OutputEncoding=$enc; node scripts/ci/ci-cp936-exit.mjs -- node scripts/ci/ci-ga-verdict-readout.mjs --sha "${CNB_PULL_REQUEST_MERGE_SHA:-}" --pr "${CNB_PULL_REQUEST_IID:-}"
     # 包住站内短轮询预算（脚本 DEFAULT_BUDGET_MS 70m = GA 最重 job 60m + 回调 5m +
     # 余量，对齐见 #3593；不变式由 ci-ga-verdict-readout.test.ts 现算 pr-gate.yml 钉住）
     # + 进程开销。旧 45m/60m 都会比 GA 的最坏路径先死 —— GA 正常跑满才回调时，
@@ -1203,43 +1215,77 @@
 master:
   # PR 端的全套门禁：PR 不合并就不该结束，这里一步不省。
   pull_request:
-    # ── 质量门禁（平台池 · #3478 起）─────────────────────────────
+    # ── 质量门禁（自托管 win 节点 · 2026-12-22 迁回）────────────────────
     #
     # 主列的判据全部在 GA（`pr-gate.yml` 五个 job），CNB 这一侧只剩「站内回读 GA 送回
-    # 的结论」+「红了立案」两件纯 API 动作 —— 不吃 `node_modules`、不碰 Windows 特性，
-    # 自托管节点的算力与缓存对它们已经没有对象（#3474 评估：主列只剩一格时，留在
-    # 自托管的唯一理由是惯性）。整条迁平台池后**自托管节点退出 PR 路径**：
-    # PR 期间开发机零打扰，代价是平台池 1 核 × 分钟级（与镜像出口同量级，
-    # #3429 四档实测无核数敏感度）。
+    # 的结论」+「红了立案」两件纯 API 动作 —— 不吃 `node_modules`、只说话给
+    # api.cnb.cool。§13.5.36 那批迁移曾把这一条交平台池（当时的理由：判据走光后自托管
+    # 没有对象，PR 期间开发机零打扰）；2026-12-22 按业主指令迁回，动机只有一个且可量化：
+    # **核时配额**。CNB 社区版免费额度 = 160 核时/月（超出 0.125 元/核时，且额度耗尽
+    # 流水线会被预冻结终止），本条是全仓唯一按 GA 时长占核的流水线（回读格预算 75m，
+    # 实际占用 ≈ GA pr-gate 全程 ≈ 每条 PR 事件 0.3–1.2 核时）——把它挪到「不参与核时
+    # 计费」的自托管节点上（官方 build-node.md 原文），省的就是这一大头。
     #
-    # 这是对 #1993「门禁主列永远自托管」的显式推翻：那条决定的射程是主列还扛着
-    # 三十七格重判据的时代（核时计费 + 并发挤占），判据走光之后顾虑随之消失；
-    # 「GA 回调没终态 ⇒ 判红」的 fail-closed 承重锚一字未动（§13.6「PR 跑绿才合并」）。
+    # **分流边界（同批决定，勿再扩大）**：镜像推送与 GA 派发要出网 github.com
+    # （自托管出网间歇不通，实测读数记在规范 §13.5.33.2 —— 留平台池）；GA 判决回调是
+    # 毫秒级、钉回自托管会复活「开发机睡着 = 全仓 PR 判红」的现场（§13.5.39 —— 留平台池）。
+    # 这是 §13.5.36 那次推翻（被推翻的原决定记在 §13.5.3.4.1.4）之后的**再反转**：理由与
+    # 逐笔对账记在规范 §13.5.40，§13.5.36 的结论自此只对「除质量门禁外」的流水线成立。
     #
-    # 形态与两条镜像出口同族（平台池标签、自带 runner / docker / lock、不吃 `*common`、
-    # 无 PowerShell 前缀与 cp936 外壳）—— 由 `tests/no-platform-ci-config.test.ts`
-    # 的质量门禁段逐条钉住；`cnb` 通道（立案格要的）由这份 Dockerfile 预装（#3457）。
+    # **可用性代价写在明处**：本条 fail-closed（回读超时即判「没判过」⇒ 拦合），
+    # win 节点不在线 = 所有 PR 无法合并 —— 这台机要按服务器养（禁休眠、断电自启、
+    # 心跳可观测）。节点离线时的改派行为（排队 / 改派回平台池 / prepare 死）以探针
+    # 读数为准（三种说法分见官方 build-node.md / 头注第 5 条 / §13.5.39 的现场）。
+    #
+    # ⚠️ 自托管形态三件事（历史读法即现役，头注第 1/3/6 条逐条生效）：
+    #   · 不写 `docker:` / `cpus:`（前者不生效只会骗人，后者无效）—— `cnb` CLI 由
+    #     **宿主机预装**（缺席时回读格恒念「构建列表取不到」退 2 拦合，读数记在回读
+    #     脚本头注）；
+    #   · stage shell 是 PowerShell（脚本写 PowerShell 原生语法）；
+    #   · 每格以 `$enc=` 前缀钉 UTF-8 读码 + 包 `ci-cp936-exit.mjs` 按 CP936 写回
+    #     （`[` 起头的纯量是流式序列，YAML 解析不过 —— 必须走 `$enc=` 变量形态）。
     #
     # ⚠️ 锁仍叫 `pr-$CNB_PULL_REQUEST_IID`：它是这把钥匙现在唯一的用户
     # （镜像出口用 `mirror-pr-$IID`，两把不共用 —— 同 key + cancel-in-progress 会把
     # 并行的另一条掐掉，#2114 同款）。
     - name: 质量门禁
+      # ── 回退留档（全平台池形态，2026-12-22 之前的原样）────────────────
+      # 业主要求这一格**随时可整体退回平台池**。回退动作共三步（做完跑
+      # `pnpm vitest run tests/no-platform-ci-config.test.ts tests/ci-container-plan.test.ts
+      #  tests/ci-console-encoding.test.ts` 复核）：
+      #   ① runner 换回下面注释里的平台池形态（含 docker.build —— 它把 `cnb` CLI 预装回镜像）；
+      #   ② 两处 script 摘掉 PowerShell 前缀与 cp936 外壳：`.gates` 的回读格换回注释里那条
+      #      原文、`endStages` 立案格换回 `node scripts/ci/ci-pr-failure-issue.mjs --no-block`；
+      #   ③ 三个判据文件恢复到本批之前的版本（git 恢复最快）：`no-platform-ci-config`
+      #      的质量门禁段、`ci-container-plan` 的现役档、`ci-console-encoding` 的平台池那条。
+      #      规范 §13.5.40 的「回退」段同步改回 §13.5.36 口径。
+      # runner:
+      #   # 平台池 = 云托管 Linux 节点（不写 namespace: group 就是它）。
+      #   tags:
+      #     - cnb:arch:amd64
+      #   # 站内轮询 + 立案都是网络 IO 动作，CPU 密集部分只有 node 启动；
+      #   # 与镜像出口同一份四档实测结论（读数记在规范 §13.5.36）⇒ 取核时最小的 1 核。
+      #   cpus: 1
+      # docker:
+      #   build:
+      #     dockerfile: .cnb/ci-image/Dockerfile
+      #     versionBy: .cnb/ci-image/Dockerfile
       runner:
-        # 平台池 = 云托管 Linux 节点（不写 namespace: group 就是它）。
+        # 自托管节点 = 根组织「构建节点」里标签含 win 的那台。`namespace: group`
+        # 缺了会**静默回落计费平台池**（核时白花还没有报错）；tags 与节点标签是
+        # 「与」关系，列出的每个 tag 都要出现在节点标签上（官方 build-node.md）。
+        namespace: group
         tags:
-          - cnb:arch:amd64
-        # 站内轮询 + 立案都是网络 IO 动作，CPU 密集部分只有 node 启动；
-        # 与镜像出口同一份四档实测结论（#3429）⇒ 取核时最小的 1 核。
-        cpus: 1
-      docker:
-        build:
-          dockerfile: .cnb/ci-image/Dockerfile
-          versionBy: .cnb/ci-image/Dockerfile
+          - win
       lock: *lock_pr
       stages: *gates
       endStages:
         - name: PR 失败立案
-          script: node scripts/ci/ci-pr-failure-issue.mjs --no-block
+          # 平台池回退原文：`node scripts/ci/ci-pr-failure-issue.mjs --no-block`
+          # （回退步骤见质量门禁流水线头上的「回退留档」段）。
+          # 自托管 Windows：PowerShell 前缀钉 UTF-8 读码 + cp936 外壳按 936 写回
+          # （形态与头注第 6 条同源；`node` 与 `cnb` CLI 都要宿主机预装）。
+          script: $enc=[Text.Encoding]::UTF8; [Console]::OutputEncoding=$enc; node scripts/ci/ci-cp936-exit.mjs -- node scripts/ci/ci-pr-failure-issue.mjs --no-block
           # 5m：三次读命令（列表 / 逐格详情 / 逐格日志，后者最多三格）+ 一次写 + 一次回读。
           # 取不到读数（连身份都认不出）时它**不重试也不写**，退 2 由话术说出来；
           # 构建列表被权限挡（`cnb_cli` 缺 `repo-cnb-history:r`，#3491）则回落环境变量
