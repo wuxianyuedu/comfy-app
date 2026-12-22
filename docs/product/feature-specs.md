@@ -462,8 +462,13 @@
   由 MCP 工具调用；界面当前不直连它。
 - 行为与验收：编排是纯函数流水线（`src/server/workshop/orchestrator.ts`）；
   会话落 `workshopSession` 表；界面多项目草稿与服务端创作结果是两套，
-  不互相写入。
-- 落点：`src/server/workshop/orchestrator.ts`、`src/server/mcp/workshop-mcp.ts`
+  不互相写入。成片入口 `workshop_compose_final` 复用应用内成片管线
+  （`src/server/film/workshop-compose.ts` → `composeFilm`）：默认只写合成清单，
+  `render:true` 时可指定 `resolution`（`1k`/`2k`/`4k`，别名 `720p`/`1080p`/`1440p`/`2160p`/`4K`）
+  与 `fps`（1–120），统一转码、保留并混入音轨/字幕/BGM、走 ffprobe 质量闸与交付自检；
+  缺镜默认 `strict:true` 不建片不产出并列出缺镜镜号与原因。
+- 落点：`src/server/workshop/orchestrator.ts`、`src/server/mcp/workshop-mcp.ts`、
+  `src/server/film/workshop-compose.ts`
 
 #### FR-WP-08 AI 自主执行 run（项目主页操纵台）
 
@@ -1459,7 +1464,9 @@
 - 状态：已上线
 - 需求：成片可合成出 mp4；可配 BGM。
 - 行为与验收：合成走服务端 ffmpeg（`compose-film.ts`）；缺 ffmpeg 时
-  **如实提示**「本次仅产出合成清单」，不静默降级；
+  **如实提示**「本次仅产出合成清单」，不静默降级；工坊 MCP 的
+  `workshop_compose_final(render:true)` 也走同一条 `composeFilm` 管线（`workshop-compose.ts`），
+  支持分辨率/帧率并复用已有镜头片段；
   BGM 上传 / 选择有独立入口（`/api/film/bgm`）。
 - 字幕同源（ISSUE #5210）：SRT 文本以镜头台词 `dialogue` 为首选，缺失回落标题、
   再回落提示词；烧录用逐镜 SRT，导出用同一份口径生成的整片 SRT

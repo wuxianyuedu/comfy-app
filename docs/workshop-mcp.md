@@ -129,7 +129,7 @@ Claude Desktop 示例（`claude_desktop_config.json`；**开发检出专用**，
 | `workshop_poll_video`            | 轮询视频任务，完成时回写 `clipUrl`                                                                                                                                                                                                                |
 | `workshop_get_task_status`       | 按任务 ID 查询生成任务状态（与应用任务同一账本）                                                                                                                                                                                                  |
 | `workshop_cancel_task`           | 按任务 ID 取消生成任务（与应用任务同一账本）                                                                                                                                                                                                      |
-| `workshop_compose_final`         | 成片合成：写出合成清单 JSON（`render:true` 且 ffmpeg 可用时后台合成 mp4，提交即回 `taskId`）                                                                                                                                                      |
+| `workshop_compose_final`         | 成片合成：写合成清单；`render:true` 时交给应用内成片管线（`composeFilm`）后台合成 mp4，可指定 `resolution` / `fps`，缺镜默认严格报错不产出；提交即回 `taskId`                                                                                     |
 | `workshop_set_comfy_workflow`    | 配置 ComfyUI 通道（默认模型 / 自定义生图 / 图生视频工作流模板）                                                                                                                                                                                   |
 | `codefilm_generate_contract`     | 把剧本交给 LLM 编译为制片合同（共享地图 / 镜头表 / 时间轴 / 动作节拍），最多 3 次有界 QA 修复重试                                                                                                                                                 |
 | `codefilm_validate_contract`     | 合同静态 QA：时间轴连续性 / 实体引用 / 节拍顺序 / 成本上限，逐条返回字段路径                                                                                                                                                                      |
@@ -183,9 +183,13 @@ CLI 自己也能站在项目这一侧：`pnpm agent:film --list-projects` 列出
     的 `videoWorkflow`）配置 **图生视频(i2v) 工作流模板**（含 `{{prompt}}`/`{{negative}}`/
     `{{image}}` 占位，导出自 ComfyUI 的 API 按钮）——因为 i2v 依赖具体模型，无法内置通用图。
     未配置时生视频会给出明确指引。
-- **成片合成**：`workshop_compose_final` 默认产出合成清单 JSON（与界面 FinalComposer 对齐）；
-  `render: true` 且本地有 `ffmpeg`（或 `FFMPEG_PATH`）时，把本地片段（视频按 duration 截断、
-  仅图片镜头以静帧占位，统一缩放 1280x720）合成为 mp4。
+- **成片合成**：`workshop_compose_final` 默认只产出合成清单 JSON（与界面 FinalComposer 对齐）；
+  `render: true` 时改走应用内成片管线（`createFilmFromProject` → 复用已有镜头片段 →
+  `composeFilm`），片段统一转码，保留并混入片段音轨/对白/BGM，带字幕、ffprobe 质量闸与交付自检，
+  产物落 `generated/films/<filmId>.mp4` 并回 `filmId`。`resolution` 支持 `1k` / `2k` / `4k`
+  （及 `720p` / `1080p` / `1440p` / `2160p` / `4K` 别名），`fps` 支持 1–120 整数；
+  上传远程/普通本地片段会先收进产物根。缺镜默认 `strict: true`：不建片、不产出 mp4，
+  回包列出缺镜的镜号与原因；`strict: false` 才用其余镜头合成并在回包保留缺镜清单。
 - 会话与界面共享同一份 production（#2482）：`workshopSession` 行带 `projectId`，
   内容权威读在 production；**推荐用 `workshop_create_session` 的 `projectId`
   绑定界面侧已有项目**——不绑就新建一个（界面的项目列表里能看到它）。注意

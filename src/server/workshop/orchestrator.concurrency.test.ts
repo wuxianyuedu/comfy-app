@@ -154,7 +154,6 @@ vi.mock("./final-compose", () => ({
     segments: [],
   })),
   writeCompositionPlan: vi.fn(() => Promise.resolve("/data/workshop-compositions/x.json")),
-  renderComposition: vi.fn(() => Promise.resolve({ ok: false, note: "no ffmpeg" })),
 }));
 
 import * as orchestrator from "./orchestrator";
