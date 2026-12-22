@@ -81,8 +81,10 @@ export const SERVER_INSTRUCTIONS = `工坊（Workshop）创作流水线工具集
 2) workshop_generate_script 由灵感扩写为剧本（或 workshop_set_script 直接写入）
 3) workshop_extract_characters 从剧本提取角色卡（或 workshop_set_characters 直接写入）
 4) workshop_build_storyboard 拆分分镜（或 workshop_set_storyboard 直接写入）
-5) workshop_generate_image 为镜头 / 角色生图（channel: "api"；提交即回 taskId，不等出图）；
+5) workshop_generate_image 为镜头 / 角色生图（channel: "api"；默认提交即回 taskId，不等出图）；
    批量传 shotIds 或 only:"missing"|"stale"（可单独用 = 全量过滤），逐镜返回 { ok, failed:[{shotId,error}] }
+   生图后可先 workshop_get_image(shotId/characterId 或 url) 把图作为 MCP image 内容取回来看看（默认最长边 ≤1024），
+   确认构图 / 角色一致后再决定是否重出；单镜也可直接 workshop_generate_image(returnImage: true) 同步取回 image 块
 6) workshop_submit_video 提交视频任务（channel: "api"，提交即回 taskId）；同样支持 shotIds 批量与 only 过滤
 7) workshop_poll_task（taskId 或 taskIds 批量）有界等待 waitSeconds≤60，未完成回 pending（超时不是失败）；
    视频也可 workshop_poll_video 按 shotId / shotIds 批量查

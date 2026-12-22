@@ -124,7 +124,7 @@ async function resolveVideoInputImage(opts: {
     size: opts.size,
     seed: randomSeed(),
   });
-  return firstFrame.imageUrl;
+  return firstFrame.inputImageName;
 }
 
 export async function generateVideoShot(
