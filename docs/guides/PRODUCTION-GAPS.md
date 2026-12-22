@@ -1017,7 +1017,7 @@
       → lint 与用例双红；把 `errorEnvelope` 退化成正则比消息 → 「同形」那条红。
       **没在本批做的**：`run.ts` 的覆盖率没进门槛（它的分支大头在别线的工坊编排里，本批只动到错误信封）；
       `workflow-detail` / `workflow-mutations` 的 `message: "Workflow not found"` 是**英文文案**
-      （码已经对，属另一条口径，见台账 P3 卫生里的文案一致性）。
+      （码已经对，属另一条口径，见 `docs/standards/03-样式与-tailwind.md` §3 的文案一致性层）。
       **一处门槛按实测下调并已留痕**：`material.ts` 的 `lines` 100 → 95（同文件
       `statements` 90 → 95、`branches` 75 → 80 顺带收紧，净一降两升）。原因是那两处
       `if (!dir)` 拆成多行 `TRPCError` 之后，不再被「条件行」顺带盖住 —— 它们本就是
@@ -1752,7 +1752,12 @@
       `src/components/workshop/DraftIntegrityHint{.tsx,.test.tsx}`、
       `src/components/workshop/{WorkshopStageBody.tsx,hooks/use-workshop-pipeline.ts}`、
       `src/lib/workshop/{draft-sync-shared.ts,draft-store.ts}`、`vitest.config.ts`。
-- [ ] **P3 卫生（拆成可逐条勾销的项）** —— [承接单 7191](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7191)：原文混了 7 件不相关的事，其中「`package.json` 无 `engines`」**不成立**（`engines.node: >=26.12.1` 已在）、「`cn` / `lucide-react` 版本偏宽」**不成立**（现 `^0.4.0` / `^1.61.0`）；仍成立：无 `.editorconfig`、tsconfig 缺 `exactOptionalPropertyTypes` 等、`/api/update-check` 无鉴权回显变更指纹、`comfyapp://` helper 需单独审计（后者已有 `tests/artifact-layout-single-source.test.ts` 跨语言成对）。
+- [x] **P3-1 无 `.editorconfig`（已判：不做）** —— 格式判决面只有 `oxfmt` 一处（`.oxfmtrc.json` + `pnpm exec oxfmt`，门禁 `scripts/gates/check-format.cjs` 在提交钩子上强制）；`.editorconfig` 在本仓没有任何机器执行者，只是编辑器提示，且 `oxfmt` 本身会读 `.editorconfig`，再加一份等于立第二个格式出处、冲突时谁优先没有判据。
+- [ ] **P3-2 tsconfig 两条关闭的严格开关缺专项评估** —— [承接单 7247](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7247)：`exactOptionalPropertyTypes` 关（实测 854 处存量，与 Zod / React 可选属性交互）、`noPropertyAccessFromIndexSignature` 关（实测 6683 处存量，`process.env` 风格访问），口径在 `docs/standards/05-类型安全.md` §5.0 编译器开关表（与 `tsconfig.json` 双向对账，`tests/tsconfig-switch-doc-parity.test.ts` 守着）；同表第三枚关着的 `isolatedDeclarations` 与 `allowJs` / `noEmit` 冲突、本仓不采用，不在评估面。
+- [x] **P3-3 `/api/update-check` 无鉴权回显变更指纹（已定性：不挂同源闸）** —— 只读 `GET`、无写副作用（首次请求只在本进程内存里定格基线，重启即重置）；跨站页面读不到响应（无 CORS 放行头），回显的也只有相对路径 + size / mtime 指纹，只对同源界面可见。全仓同源闸（`src/server/lib/same-origin.ts` 的 `rejectCrossOriginWrite` + `scripts/gates/check-write-origin-gate.cjs`）刻意只收写端点：单用户模式鉴权不构成边界，要拦的是跨站「简单请求」盲发写造成的**真实写副作用**；这条路由没有写副作用，故不挂闸，将来若长出写副作用再按写端点口径补。
+- [x] **P3-4 `comfyapp://` helper 需单独审计（已划掉：已有测试配对）** —— `scripts/devtools/comfyapp-open-folder.ps1` 只认 `comfyapp://open?path=` 形态，`GetFullPath` 归一后只允许落在 `<root>\generated`（多检出共享产物根 `COMFYAPP_GENERATED_ROOT` 与 TS 侧 `generatedRoot()` 同形），越界即拒；该白名单根与 `generatedRoot()` 的配对由 `tests/artifact-layout-single-source.test.ts` 跨语言守着（OS 侧第二道闸）。
+- [x] **P3-5 双 TS 版本导致构建 / 门禁语义不一致（已记取舍）** —— `typescript` 是 TS6 别名包（`npm:@typescript/typescript6`），Next 内嵌类型检查认不出别名包，所以 `next.config.js` 显式 `typescript.ignoreBuildErrors: true` 并用 `experimental.useTypeScriptCli: true` 钉住（Next 16.4.6 起按 bin 元数据解析、`tsc<N>` 兜底）；类型正确性由独立的 `tsc --noEmit`（TS7 native，CI 门禁）保证，`useTypeScriptCli` 的取值与解析到的 TS 能力配对由 `tests/turbopack-tracing-excludes.test.ts` 守着（AGENTS 硬规则 2 的钉死项）。
+- 原「P3 卫生」一条里的另两件（`package.json` 无 `engines`、`cn` / `lucide-react` 版本偏宽）**已不成立**，随拆分删掉、不占条目：`engines.node: >=26.12.1` 已在，`cn` / `lucide-react` 现为 `^0.4.0` / `^1.61.0`。
 
 ## 灰度与计划中（需求侧）索引
 
@@ -1802,7 +1807,7 @@
 | F9   | [7188](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7188) | 更新无回滚（通道那半归 FR-MC-04）                                          |
 | F11  | [7189](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7189) | 800 槽路径哈希分桶碰撞无兜底                                               |
 | F12  | [7190](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7190) | perf 采集已在 / busy_timeout 取舍 / 事务 42 处                             |
-| P3   | [7191](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7191) | P3 卫生拆成可逐条勾销的项                                                  |
+| P3-2 | [7247](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7247) | tsconfig 两条关闭的严格开关缺专项评估                                      |
 
 **怎么核对这张索引仍对吗**（只在平台上读，不新写扫描器）：`pnpm dev:next` 的「开放工单」那一格列的就是
 平台当前 open 的工单；`pnpm ship --status` 是同一条读路径对单张单的状态回读。
