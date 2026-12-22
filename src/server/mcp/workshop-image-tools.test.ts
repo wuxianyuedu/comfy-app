@@ -65,12 +65,19 @@ function textOf(result: unknown): string {
 
 function mediaExecutor(overrides: Partial<WorkshopMediaExecutor> = {}): WorkshopMediaExecutor {
   return {
+    autoselectShot: () => Promise.resolve({}),
     cancelTask: () => Promise.resolve({ cancelled: true }),
     compose: () => Promise.resolve({ status: "succeeded" }),
     getTaskStatus: () => Promise.resolve({ status: "failed", taskId: "task-0" }),
     getVideoStatus: () => Promise.resolve({ status: "failed", taskId: "task-0" }),
+    regenerateShot: () => Promise.resolve({}),
     renderShotImage: () => Promise.resolve({ status: "failed" }),
     renderShotVideo: () => Promise.resolve({ status: "failed" }),
+    reviewCharacter: () => Promise.resolve({}),
+    reviewScript: () => Promise.resolve({}),
+    reviewShot: () => Promise.resolve({}),
+    reviewShotImageReview: () => Promise.resolve({}),
+    reviseScript: () => Promise.resolve({}),
     startRun: () =>
       Promise.resolve({
         action: { kind: "idle" },

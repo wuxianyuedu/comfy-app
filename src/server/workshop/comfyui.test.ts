@@ -62,13 +62,6 @@ afterEach(() => {
   }
 });
 
-function removeArtifact(url: string): void {
-  const abs = artifactDiskPath(url);
-  if (abs !== null) {
-    rmSync(abs, { force: true });
-  }
-}
-
 /** fetch 替身：按路径分发。probe（/system_stats）与业务端点分开计数。 */
 function stubFetch(handler: (url: URL) => Response | Promise<Response>) {
   const counts = { probe: 0, prompt: 0 };
@@ -348,10 +341,8 @@ describe("尺寸换算按生效表（ISSUE #3972）", () => {
     expect(pinnedB.seed).toBe(4242);
     expect(postedSeeds.slice(2)).toEqual([4242, 4242]);
 
-    removeArtifact(first.url);
-    removeArtifact(second.url);
-    removeArtifact(pinnedA.url);
-    removeArtifact(pinnedB.url);
+    for (const u of [first.url, second.url, pinnedA.url, pinnedB.url])
+      rmSync(artifactDiskPath(u)!, { force: true });
   });
 
   it("默认图缺失 checkpoint：报可行动指引（模型库 / search_models / workshop_set_comfy_workflow）", async () => {
@@ -448,7 +439,7 @@ describe("尺寸换算按生效表（ISSUE #3972）", () => {
       steps: 30,
       width: 1280,
     });
-    removeArtifact(result.url);
+    rmSync(artifactDiskPath(result.url)!, { force: true });
   });
 
   it("generateImageViaComfyUI：先现读生效表，再按它算宽高", async () => {
