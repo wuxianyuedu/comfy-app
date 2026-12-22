@@ -11,6 +11,7 @@ import { eq } from "drizzle-orm";
 import type { SqliteRemoteDatabase } from "drizzle-orm/sqlite-proxy";
 import { TRPCError } from "@trpc/server";
 import { isPlainRecord } from "~/lib/is-record";
+import { parseJsonColumn } from "~/server/db/json-columns";
 import type * as schema from "~/server/db/schema";
 import { character, episode, season, series } from "~/server/db/schema";
 
@@ -52,15 +53,16 @@ export function productionCharacterToLibrary(pc: ProductionCharacter): {
   costume: string;
   name: string;
   negativePrompt: string;
-  params: unknown;
+  params: Record<string, unknown>;
   personality: string;
   portraits: Array<unknown>;
   portraitUrl: string | null;
   positivePrompt: string;
   skillSlug: string | null;
-  styleTags: Array<unknown>;
+  styleTags: Array<string>;
   temperament: string;
 } {
+  const rowId = pc.name ?? "production-character";
   return {
     name: pc.name ?? "",
     ageGender: pc.ageGender ?? "",
@@ -68,13 +70,13 @@ export function productionCharacterToLibrary(pc: ProductionCharacter): {
     costume: pc.costume ?? "",
     personality: pc.personality ?? "",
     temperament: pc.temperament ?? "",
-    styleTags: pc.styleTags ?? [],
+    styleTags: parseJsonColumn("character.styleTags", pc.styleTags ?? [], rowId),
     skillSlug: pc.skillSlug ?? null,
     positivePrompt: pc.positivePrompt ?? "",
     negativePrompt: pc.negativePrompt ?? "",
-    params: pc.params ?? {},
+    params: parseJsonColumn("character.params", pc.params ?? {}, rowId),
     portraitUrl: pc.portraitUrl ?? null,
-    portraits: pc.portraits ?? [],
+    portraits: parseJsonColumn("character.portraits", pc.portraits ?? [], rowId),
   };
 }
 

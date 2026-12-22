@@ -1,3 +1,5 @@
+import type { JsonColumnType } from "./json-columns";
+
 /**
  * 代码成片（P4-B）两表：`codeFilm`（合同持久化 + 版本）与 `codeFilmRender`（逐镜渲染历史）。
  *
@@ -30,7 +32,9 @@ export const codeFilm = sqliteTable(
     projectId: text("projectId"),
     title: text("title").notNull(),
     /** 制片合同（`codeFilmContractSchema` 解析后的规范化 JSON）。 */
-    contract: text("contract", { mode: "json" }).notNull(),
+    contract: text("contract", { mode: "json" })
+      .notNull()
+      .$type<JsonColumnType<"codeFilm.contract">>(),
     /** 保存版本号：每次 `saveFilm` 覆盖合同时 +1（新建为 1）。 */
     version: integer("version").notNull().default(1),
     /** 最近一次 `compose` 产出的成片地址（`/api/generated/films/…`）。 */
@@ -69,7 +73,7 @@ export const codeFilmRender = sqliteTable(
     /** 0–100：渲染阶段按驱动写出帧数推进（编码阶段 95，完成 100）。 */
     progress: integer("progress").notNull().default(0),
     /** 渲染日志（JSON 行数组，含失败尾段），上限由运行器截断。 */
-    logs: text("logs", { mode: "json" }),
+    logs: text("logs", { mode: "json" }).$type<JsonColumnType<"codeFilmRender.logs">>(),
     /** 产物地址（`/api/generated/films/…`）；失败 / 取消为 null。存 URL 而不是磁盘路径：
      *  历史面板 / SSE / 合成入口都直接消费它，磁盘→URL 的换算只在合成侧做一次
      *  （`artifactDiskPath`）。 */

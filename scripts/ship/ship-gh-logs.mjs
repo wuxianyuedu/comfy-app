@@ -42,10 +42,11 @@
  * `extractFailureWindow` / `shipFailureWindow` / `renderFailureWindow`，跑出来的
  * run / job / 注解 / 窗口 / 一行结论与 GitHub 链路同形。
  */
-import fs from "node:fs";
-import os from "node:os";
+
 import path from "node:path";
 
+import { normalizeSha } from "./ship-ga-logs-cnb.mjs";
+import { ghRunHtmlUrl } from "./ship-gh-logs-url.mjs";
 import { CODE } from "./ship-core.mjs";
 import { DEFAULT_REPO } from "../ci/ci-github-mirror-push.mjs";
 import { requestJson, requestText } from "../ci/ci-github-verdict-request.mjs";
@@ -58,7 +59,6 @@ import {
   truncateJobLog,
 } from "../ci/ci-github-verdict-logs.mjs";
 import { RED_RUN_CONCLUSIONS, workflowRunsUrl } from "../ci/ci-github-verdict-read.mjs";
-import { normalizeSha } from "./ship-ga-logs-cnb.mjs";
 import { runCnbFirstLogs } from "./ship-gh-logs-cnb-first.mjs";
 /* `sha:` 形态的执行体在 `ship-gh-logs-sha.mjs`（ISSUE #5890）：它跟着「按提交找那一跑」
  * 这一维动，与「按 PR 号读 relay」是两条取数路径。呈现与落盘仍回传本文件的既有实现，
@@ -68,23 +68,40 @@ import {
   SHIP_WINDOW_MAX_BYTES,
   parseGhLogsTarget,
   shipFailureWindow,
-  classifyFailureName,
 } from "./ship-gh-logs-parts.mjs";
+import {
+  GH_LOGS_DIR,
+  classifyFailureName,
+  classifyFailureOrigin,
+  noteReadFailure,
+  renderBriefJob,
+  renderFailureWindow,
+  renderHelpers,
+  shortRelaySha,
+  writeGhLogsFile,
+} from "./ship-gh-logs-render.mjs";
 
 export {
   SHIP_WINDOW_HEAD_LINES,
   SHIP_WINDOW_TAIL_LINES,
   GH_RUN_ID_MIN,
 } from "./ship-gh-logs-parts.mjs";
-export { SHIP_WINDOW_MAX_BYTES, parseGhLogsTarget, shipFailureWindow, classifyFailureName };
+export {
+  GH_LOGS_DIR,
+  SHIP_WINDOW_MAX_BYTES,
+  classifyFailureName,
+  classifyFailureOrigin,
+  parseGhLogsTarget,
+  renderFailureWindow,
+  shortRelaySha,
+  shipFailureWindow,
+  writeGhLogsFile,
+};
 
 /* `renderRelayLogs` 与它的档位判定 `relayScopeOf`（ISSUE #3667）的实现跟着「CNB 正文
  * 怎么排版」走、已随 `sha:` 形态一起住在 `ship-gh-logs-sha.mjs`；这里原样再导出，
  * 既有调用点（`ship-standalone`、按需发起方与用例）的 import 一字不用改。 */
 export { relayScopeOf, renderRelayLogs };
-
-/** 全量日志落点（系统临时目录；不进仓库）。 */
-export const GH_LOGS_DIR = path.join(os.tmpdir(), "comfy-ship-gh-logs");
 
 /** 本仓 `run-name` 的 PR 前缀（`.github/workflows/pr-gate.yml`：`PR #号 · [标题 · ]sha`）。 */
 const PR_TITLE_PREFIX = /PR #(?<num>\d+)(?![0-9])/u;
@@ -151,15 +168,6 @@ export function ghRunApiUrl(repo, runId) {
 }
 
 /**
- * @param {string} repo `owner/repo`
- * @param {number | string} runId run id
- * @returns {string} 网页 URL（人直接点开的那一条）
- */
-export function ghRunHtmlUrl(repo, runId) {
-  return `https://github.com/${repo}/actions/runs/${String(runId)}`;
-}
-
-/**
  * 这条 run 的标题是不是人点名的那个 PR。
  *
  * @param {unknown} run workflow_runs 里的一条
@@ -195,110 +203,6 @@ export function selectRunForPr(runs, number) {
   /** @param {unknown} run 一条 @returns {number} 排序用的 id */
   const idOf = (run) => (isRecord(run) ? Number(run.id ?? 0) : 0);
   return [...pool].sort((a, b) => idOf(b) - idOf(a))[0] ?? null;
-}
-
-/**
- * 把若干失败读数的侧别收成一行结论（内容判据 / 环境侧 / 混合 / 未判定）。
- *
- * @param {Array<{name: string, kind: "content" | "environment" | "unknown"}>} failures 失败读数
- * @returns {string} 一行结论正文
- */
-export function classifyFailureOrigin(failures) {
-  const list = Array.isArray(failures) ? failures : [];
-  const kinds = new Set(list.map((item) => item.kind));
-  const first =
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 索引访问/可选属性在 TS 类型下可能缺值，保留 ?? 兜底
-    list.find((item) => item.kind !== "unknown")?.name ?? list[0]?.name ?? "(无名 step)";
-  if (kinds.has("content") && kinds.has("environment")) {
-    return `混合（既有环境侧也有内容判据；首个失败点名「${first}」）`;
-  }
-  if (kinds.has("content")) {
-    return `内容判据（失败在判据步骤「${first}」—— 本轮改动要过的那一格没过去）`;
-  }
-  if (kinds.has("environment")) {
-    return `环境侧（失败在准备步骤「${first}」—— 判据可能还没跑到）`;
-  }
-  return `未判定（失败步骤「${first}」不在已知环境 / 判据清单，按原日志判断）`;
-}
-
-/**
- * 把一次取数失败翻成**一行缺因**（带 HTTP / 网络原文），并明确「判决不受影响」。
- *
- * @param {(line: string) => void} log 日志出口
- * @param {string} what 缺的是什么
- * @param {{kind?: string, status?: number, error?: string}} res 失败读数
- * @returns {void}
- */
-function noteReadFailure(log, what, res) {
-  if (res.kind === "auth") {
-    log(
-      `[ship] GH 日志回读：${what}取不到（HTTP ${String(res.status)}，令牌缺 actions: read）—— 缺的只是日志`,
-    );
-    return;
-  }
-  if (res.kind === "http") {
-    const hint = res.status === 404 ? "（run / job 不在，或日志已过期）" : "";
-    log(`[ship] GH 日志回读：${what}取不到（HTTP ${String(res.status)}${hint}）—— 缺的只是日志`);
-    return;
-  }
-  log(
-    `[ship] GH 日志回读：${what}取不到（网络没通：${String(res.error ?? "未知")}）—— 缺的只是日志`,
-  );
-}
-
-/**
- * 全量日志落盘：先清空上一次（单 run 只留一份），再写这一份；返回**绝对路径**。
- *
- * @param {string} text 已脱敏的全量正文
- * @param {number | string} runId run id（文件名里只用数字）
- * @param {string} [dir] 落点目录
- * @returns {string} 绝对路径
- */
-export function writeGhLogsFile(text, runId, dir = GH_LOGS_DIR) {
-  fs.rmSync(dir, { force: true, recursive: true });
-  fs.mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, `run-${String(runId).replaceAll(/[^0-9A-Za-z_-]/gu, "_")}.log`);
-  fs.writeFileSync(file, text, "utf8");
-  return path.resolve(file);
-}
-
-/**
- * 把失败窗口排版成屏幕上的那几行（带 head / tail 标记与准确省略行数）。
- *
- * @param {string} label 窗口标题（job / step）
- * @param {ReturnType<typeof shipFailureWindow>} win 窗口
- * @returns {string[]} 行
- */
-export function renderFailureWindow(label, win) {
-  const out = [
-    `[ship]   ── ${label}失败窗口（原文 ${String(win.totalLines)} 行 / ${String(win.totalBytes)} 字节；上限 ${String(win.maxBytes)} 字节）${win.truncated ? "【已截断】" : ""} 开始 ──`,
-  ];
-  if (win.truncated) {
-    out.push(`[ship]   [head ${String(win.headLines)} 行]`);
-    out.push(...win.head);
-    out.push(
-      `[ship]   …（已截断：省略 ${String(win.omittedLines)} 行；原文 ${String(win.totalLines)} 行，这里只示 head ${String(win.headLines)} + tail ${String(win.tailLines)}）…`,
-    );
-    out.push(`[ship]   [tail ${String(win.tailLines)} 行]`);
-    out.push(...win.tail);
-  } else {
-    out.push(...win.head);
-  }
-  out.push(
-    `[ship]   ── ${label}失败窗口结束（${win.truncated ? `已截断：省略 ${String(win.omittedLines)} 行` : "未截断"}${win.longLineTrimmed ? "；末行超长已截短" : ""}）──`,
-  );
-  return out;
-}
-
-/**
- * 短 sha（8 位）—— 屏幕上够认，又不把一行读数撑得太长。
- *
- * @param {unknown} sha 任意 sha 读数
- * @returns {string} 8 位短 sha；空串时 `n/a`
- */
-export function shortRelaySha(sha) {
-  const s = String(sha ?? "");
-  return s === "" ? "n/a" : s.slice(0, 8);
 }
 
 /**
@@ -339,22 +243,6 @@ export function shaVerdict(want, got = "") {
     : ` · 与目标 sha ${shortRelaySha(w)} **不一致**`;
 }
 
-/** 呈现件包（`renderRelayLogs` 与 `sha:` 形态共用的那一批）。 */
-function renderHelpers() {
-  return {
-    GH_LOGS_DIR,
-    SHIP_WINDOW_MAX_BYTES,
-    classifyFailureName,
-    classifyFailureOrigin,
-    ghRunHtmlUrl,
-    noteReadFailure,
-    renderFailureWindow,
-    shipFailureWindow,
-    shortRelaySha,
-    writeGhLogsFile,
-  };
-}
-
 /**
  * 真身回读：**永不抛异常、永不改三态**（输入认不出时退 2，那是用法错误）。
  *
@@ -368,6 +256,7 @@ function renderHelpers() {
  *   dryRun?: boolean,
  *   windowMaxBytes?: number,
  *   dir?: string,
+ *   brief?: boolean,
  *   cnbIo?: {run: (cmd: string, args: string[]) => {stdout:string,stderr:string,status:number,error:string|null}, slug: string} | undefined,
  *   sha?: string | null,
  *   headSha?: string | null,
@@ -576,6 +465,10 @@ export async function runGhLogs(io) {
         continue;
       }
       const clean = redactSecrets(logRes.text, token);
+      if (io.brief === true) {
+        renderBriefJob(log, clean);
+        continue;
+      }
       const raw = extractFailureWindow(clean);
       if (raw.errors.length === 0) {
         log("[ship]   失败注解：没有 ##[error] 行（日志里没有注解）");
@@ -600,6 +493,10 @@ export async function runGhLogs(io) {
           : `# ${String(cut.totalLines)} 行 / ${String(cut.bytes)} 字节`,
         cut.text,
       );
+    }
+    if (io.brief === true) {
+      log(`[ship] 完整日志：\`pnpm ship --gh-logs run:${runId}\`（或 pr 号）`);
+      return CODE.GREEN;
     }
     if (archiveFiles === 0) {
       log("[ship] 没有取到任何 job 日志正文 —— 不落盘（缺的只是日志）");

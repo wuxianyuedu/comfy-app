@@ -1,3 +1,5 @@
+import type { JsonColumnType } from "./json-columns";
+
 /**
  * 角色库表（ISSUE #5009）：跨项目沉淀的二次元角色档案，供动漫制作选角时检索与复用。
  *
@@ -39,11 +41,17 @@ export const characterProfile = sqliteTable(
     /** 详细描述：外形 / 发色发型 / 瞳色 / 服饰 / 配饰 / 性格 / 能力 / 背景。 */
     description: text("description").notNull().default(""),
     /** 从描述自动提取的特征标签（JSON 字符串数组，去重、封顶）。 */
-    tags: text("tags", { mode: "json" }).notNull().default("[]"),
+    tags: text("tags", { mode: "json" })
+      .notNull()
+      .default("[]")
+      .$type<JsonColumnType<"characterProfile.tags">>(),
     /** 主立绘地址（`/api/generated/character-library/<id>/<文件名>`）。 */
     portraitUrl: text("portraitUrl"),
     /** 候选立绘（JSON 数组，同工坊定妆照口径：一次生成不满意可累积多张再挑）。 */
-    portraits: text("portraits", { mode: "json" }).notNull().default("[]"),
+    portraits: text("portraits", { mode: "json" })
+      .notNull()
+      .default("[]")
+      .$type<JsonColumnType<"characterProfile.portraits">>(),
     /** draft | generating | ready | failed。 */
     status: text("status").notNull().default("draft"),
     /** seed | manual。 */
@@ -51,14 +59,16 @@ export const characterProfile = sqliteTable(
     /** 最近一次生图任务（对账回写用；不设外键——任务删除不应连带删角色档案）。 */
     taskId: text("taskId"),
     /** 最近一次生图的参数快照（按原样重新生成的充分输入，同资产库 `params` 口径）。 */
-    params: text("params", { mode: "json" }),
+    params: text("params", { mode: "json" }).$type<JsonColumnType<"characterProfile.params">>(),
     /** 生图宽高（产物元数据，列表页布局用）。 */
     width: integer("width"),
     height: integer("height"),
     /** 立绘质量分（0~100，确定性规则打分；null = 还没打过分）。 */
     qualityScore: integer("qualityScore"),
     /** 质量问题清单（JSON 字符串数组；空数组 / null = 没发现问题）。 */
-    qualityIssues: text("qualityIssues", { mode: "json" }),
+    qualityIssues: text("qualityIssues", { mode: "json" }).$type<
+      JsonColumnType<"characterProfile.qualityIssues">
+    >(),
     createdAt: dateNotNull("createdAt")
       .notNull()
       .$defaultFn(() => new Date()),

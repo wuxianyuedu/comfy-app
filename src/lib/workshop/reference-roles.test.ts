@@ -90,6 +90,39 @@ describe("orderedReferences", () => {
       { role: "identity", url: "tv.png" },
     ]);
   });
+
+  it("镜头无自带参考图时按出场顺序回落定妆照，按 identity 入槽", () => {
+    expect(orderedReferences({ portraits: ["p1.png", "p2.png"] })).toEqual([
+      { role: "identity", url: "p1.png" },
+      { role: "identity", url: "p2.png" },
+    ]);
+  });
+
+  it("镜头自带图时定妆照不抢槽位；空地址跳过且仍守 16 张上限", () => {
+    expect(orderedReferences({ portraits: ["p1.png"], shotImages: ["own.png"] })).toEqual([
+      { role: "identity", url: "own.png" },
+    ]);
+    expect(orderedReferences({ portraits: ["", "p2.png"] })).toEqual([
+      { role: "identity", url: "p2.png" },
+    ]);
+    expect(orderedReferences({ portraits: Array(20).fill("p.png") })).toHaveLength(
+      MAX_REFERENCE_IMAGES,
+    );
+  });
+
+  it("定妆照排在表演/三视图之后，兑现 types.ts 的回落承诺", () => {
+    expect(
+      orderedReferences({
+        performance: ["acting.mp4"],
+        portraits: ["p1.png"],
+        threeViews: ["tv.png"],
+      }),
+    ).toEqual([
+      { role: "identity", url: "acting.mp4" },
+      { role: "identity", url: "tv.png" },
+      { role: "identity", url: "p1.png" },
+    ]);
+  });
 });
 
 describe("配方槽位 → 统一职责映射（ISSUE #5336）", () => {

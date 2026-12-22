@@ -6,7 +6,7 @@ import "server-only";
 
 import { TRPCError } from "@trpc/server";
 import { db } from "~/lib/db";
-import { production, type Production } from "~/server/db/schema";
+import { production, parseJsonColumn, type Production } from "~/server/db/schema";
 import { DrizzleRepository } from "./repository-base";
 import type { DbExecutor } from "./repository-executor-types";
 import { and, eq } from "drizzle-orm";
@@ -27,6 +27,43 @@ export type ProductionInput = {
   tone?: string;
   type?: string;
 };
+
+type ProductionWriteValues = Partial<typeof production.$inferInsert> & { id: string };
+
+function productionWriteValues(data: ProductionInput): ProductionWriteValues {
+  const values: ProductionWriteValues = { id: data.id };
+  if (data.title !== undefined) {
+    values.title = data.title;
+  }
+  if (data.tone !== undefined) {
+    values.tone = data.tone;
+  }
+  if (data.type !== undefined) {
+    values.type = data.type;
+  }
+  if (data.logline !== undefined) {
+    values.logline = data.logline;
+  }
+  if (data.scriptMarkdown !== undefined) {
+    values.scriptMarkdown = data.scriptMarkdown;
+  }
+  if (data.characters !== undefined) {
+    values.characters = parseJsonColumn("production.characters", data.characters, data.id);
+  }
+  if (data.progress !== undefined) {
+    values.progress = parseJsonColumn("production.progress", data.progress, data.id);
+  }
+  if (data.scenes !== undefined) {
+    values.scenes = parseJsonColumn("production.scenes", data.scenes, data.id);
+  }
+  if (data.scriptReview !== undefined) {
+    values.scriptReview = parseJsonColumn("production.scriptReview", data.scriptReview, data.id);
+  }
+  if (data.shots !== undefined) {
+    values.shots = parseJsonColumn("production.shots", data.shots, data.id);
+  }
+  return values;
+}
 
 export class ProductionRepository extends DrizzleRepository<Production> {
   constructor() {
@@ -59,7 +96,7 @@ export class ProductionRepository extends DrizzleRepository<Production> {
   async updateRun(userId: string, id: string, run: ProductionRun): Promise<boolean> {
     const rows = await db
       .update(production)
-      .set({ run, updatedAt: new Date() })
+      .set({ run: parseJsonColumn("production.run", run, id), updatedAt: new Date() })
       .where(and(eq(production.id, id), eq(production.userId, userId)))
       .returning({ id: production.id });
     return rows.length > 0;
@@ -69,7 +106,7 @@ export class ProductionRepository extends DrizzleRepository<Production> {
   async updateRunByProjectId(id: string, run: ProductionRun): Promise<boolean> {
     const rows = await db
       .update(production)
-      .set({ run, updatedAt: new Date() })
+      .set({ run: parseJsonColumn("production.run", run, id), updatedAt: new Date() })
       .where(eq(production.id, id))
       .returning({ id: production.id });
     return rows.length > 0;
@@ -112,7 +149,7 @@ export class ProductionRepository extends DrizzleRepository<Production> {
         }
         await tx
           .update(production)
-          .set({ run: decided.next, updatedAt: new Date() })
+          .set({ run: parseJsonColumn("production.run", decided.next, id), updatedAt: new Date() })
           .where(and(eq(production.id, id), eq(production.userId, userId)));
         return { current, meta: decided.meta, next: decided.next, wrote: true };
       },
@@ -159,12 +196,16 @@ export class ProductionRepository extends DrizzleRepository<Production> {
           await tx
             .update(production)
             .set({
-              run: {
-                ...next,
-                status: "paused",
-                awaitingStage: null,
-                updatedAt: updatedAtIso,
-              },
+              run: parseJsonColumn(
+                "production.run",
+                {
+                  ...next,
+                  status: "paused",
+                  awaitingStage: null,
+                  updatedAt: updatedAtIso,
+                },
+                id,
+              ),
               updatedAt: new Date(updatedAtIso),
             })
             .where(and(eq(production.id, id), eq(production.userId, userId)));
@@ -173,7 +214,7 @@ export class ProductionRepository extends DrizzleRepository<Production> {
         await tx
           .update(production)
           .set({
-            run: { ...next, updatedAt: updatedAtIso },
+            run: parseJsonColumn("production.run", { ...next, updatedAt: updatedAtIso }, id),
             updatedAt: new Date(updatedAtIso),
           })
           .where(and(eq(production.id, id), eq(production.userId, userId)));
@@ -209,7 +250,10 @@ export class ProductionRepository extends DrizzleRepository<Production> {
         }
         await tx
           .update(production)
-          .set({ run: { ...run, filmStartedAt: ts }, updatedAt: new Date() })
+          .set({
+            run: parseJsonColumn("production.run", { ...run, filmStartedAt: ts }, id),
+            updatedAt: new Date(),
+          })
           .where(and(eq(production.id, id), eq(production.userId, userId)));
         return true;
       },
@@ -242,7 +286,10 @@ export class ProductionRepository extends DrizzleRepository<Production> {
         }
         await tx
           .update(production)
-          .set({ run: { ...run, filmStartedAt: "" }, updatedAt: new Date() })
+          .set({
+            run: parseJsonColumn("production.run", { ...run, filmStartedAt: "" }, id),
+            updatedAt: new Date(),
+          })
           .where(and(eq(production.id, id), eq(production.userId, userId)));
       },
       { behavior: "immediate" },
@@ -270,13 +317,13 @@ export class ProductionRepository extends DrizzleRepository<Production> {
       set.scriptMarkdown = patch.scriptMarkdown;
     }
     if (patch.characters !== undefined) {
-      set.characters = patch.characters;
+      set.characters = parseJsonColumn("production.characters", patch.characters, id);
     }
     if (patch.shots !== undefined) {
-      set.shots = patch.shots;
+      set.shots = parseJsonColumn("production.shots", patch.shots, id);
     }
     if (patch.scriptReview !== undefined) {
-      set.scriptReview = patch.scriptReview;
+      set.scriptReview = parseJsonColumn("production.scriptReview", patch.scriptReview, id);
     }
     const rows = await db
       .update(production)
@@ -300,10 +347,10 @@ export class ProductionRepository extends DrizzleRepository<Production> {
   ): Promise<boolean> {
     const set: Record<string, unknown> = { updatedAt: new Date() };
     if (patch.progress !== undefined) {
-      set.progress = patch.progress;
+      set.progress = parseJsonColumn("production.progress", patch.progress, id);
     }
     if (patch.shots !== undefined) {
-      set.shots = patch.shots;
+      set.shots = parseJsonColumn("production.shots", patch.shots, id);
     }
     const rows = await db
       .update(production)
@@ -322,9 +369,10 @@ export class ProductionRepository extends DrizzleRepository<Production> {
     executor?: DbExecutor,
   ): Promise<Production> {
     const exec = executor ?? db;
+    const checked = productionWriteValues(data);
     const inserted = await exec
       .insert(production)
-      .values({ ...data, userId })
+      .values({ ...checked, userId })
       .onConflictDoNothing({ target: production.id })
       .returning();
     if (inserted[0]) {
@@ -343,7 +391,7 @@ export class ProductionRepository extends DrizzleRepository<Production> {
     }
     const rows = await exec
       .update(production)
-      .set({ ...data, updatedAt: new Date() })
+      .set({ ...checked, updatedAt: new Date() })
       .where(and(eq(production.id, data.id), eq(production.userId, userId)))
       .returning();
     const row = rows[0];

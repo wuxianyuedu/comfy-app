@@ -199,6 +199,25 @@ export function matchSceneByHeading(heading: string, scenes: Array<Scene>): Scen
   );
 }
 
+/**
+ * 出场角色名 → 角色卡：按角色卡顺序取，名字去空白后精确匹配；空名与匹配不到的名字不进结果。
+ *
+ * 界面通道与自主 run 的分镜执行器共用这一处（自主链路此前把 characterIds 写死为空，
+ * 生图侧按 id 取参考图 ⇒ 定妆照/三视图/表演参考恒为零）。
+ */
+export function matchedCharacters<T extends { id?: unknown; name?: unknown }>(
+  names: ReadonlyArray<string>,
+  characters: ReadonlyArray<T>,
+): Array<T> {
+  const wanted = new Set(names.map((n) => n.trim()).filter((n) => n !== ""));
+  if (wanted.size === 0) {
+    return [];
+  }
+  return characters.filter(
+    (c) => typeof c.name === "string" && c.name !== "" && wanted.has(c.name),
+  );
+}
+
 /** 条目 → Shot(复用既有 prompt 重算链路;场景按标题匹配,匹配不到则留空 sceneId) */
 export function buildShotsFromEntries(
   entries: Array<ShotEntry>,
@@ -209,8 +228,7 @@ export function buildShotsFromEntries(
   const shots: Array<Shot> = [];
   entries.forEach((entry, i) => {
     const scene = matchSceneByHeading(entry.sceneHeading, scenes);
-    const names = new Set(entry.characterNames.map((n) => n.trim()).filter(Boolean));
-    const linked = characters.filter((c) => c.name !== "" && names.has(c.name));
+    const linked = matchedCharacters(entry.characterNames, characters);
     const heading = entry.sceneHeading.trim() || (scene?.heading ?? "") || "未命名场景";
     const shot: Shot = {
       id: workshopUid("shot"),

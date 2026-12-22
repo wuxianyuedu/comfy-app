@@ -118,7 +118,6 @@ import {
   relayIdentityReadout,
   relayIdentitySha,
   renderRelayDescriptionBlock,
-  renderVerdictReadout,
 } from "./ci-ga-logs-comment.mjs";
 
 export {
@@ -327,7 +326,7 @@ export async function collectFailedJobLogs(io) {
  * 这一对，不会碰到评论那种单行 marker），再把新块补到末尾。同一 PR 永远只留最新一块。
  *
  * @param {{ctx:{endpoint:string,repo:string,prToken:string,pr:string}, fetchImpl:typeof fetch, log:(l:string)=>void}} io
- * @param {{pr:string, runId:string, sha:string, headSha?:string, fileName:string, assetPath:string, jobs:number, bytes:number}} c 与评论同源的身份读数
+ * @param {{pr:string, runId:string, sha:string, headSha?:string, fileName:string, assetPath:string, jobs:number, bytes:number, logText?:string}} c 与评论同源的身份读数
  * @returns {Promise<void>} 永远不抛；失败也只记一行读数
  */
 export async function mirrorRelayDescription(io, c) {
@@ -366,7 +365,7 @@ export async function mirrorRelayDescription(io, c) {
 /**
  * 把一份已拼好的正文搬上 CNB：上传 → PUT → 发PR评论（发布）。
  *
- * @param {{ctx:{endpoint:string,repo:string,token:string,prToken:string,pr:string,runId:string,sha:string,headSha?:string,scope?:string,verdictReadout?:string}, fetchImpl:typeof fetch, log:(l:string)=>void, gzipSync:(b:Buffer)=>Buffer}} io
+ * @param {{ctx:{endpoint:string,repo:string,token:string,prToken:string,pr:string,runId:string,sha:string,headSha?:string,scope?:string,jobResults?:string,onDemand?:boolean}, fetchImpl:typeof fetch, log:(l:string)=>void, gzipSync:(b:Buffer)=>Buffer}} io
  * @param {{text:string, jobs:number}} collected 目标 job 日志正文
  * @returns {Promise<number>} 0 送达成功 / 2 没判过（前提不全或没发出去）
  */
@@ -421,14 +420,16 @@ export async function relayLogs(io, collected) {
     bytes: gz.length,
     fileName: up.fileName,
     headSha: ctx.headSha,
+    jobResults: ctx.jobResults ?? "",
     jobs: collected.jobs,
+    onDemand: ctx.onDemand === true,
     pr: ctx.pr,
     runId: ctx.runId,
     scope: ctx.scope ?? RELAY_SCOPE.FAILED,
     sha: ctx.sha,
   };
   const posted = await cnbRequest({ ctx, fetchImpl }, "POST", `${api}/-/pulls/${ctx.pr}/comments`, {
-    json: { body: relayCommentBody({ ...meta, verdictReadout: ctx.verdictReadout }) },
+    json: { body: relayCommentBody({ ...meta, logText: collected.text }) },
   });
   if (!posted.ok) {
     log(
@@ -447,7 +448,7 @@ export async function relayLogs(io, collected) {
       fetchImpl,
       log,
     },
-    meta,
+    { ...meta, logText: collected.text },
   );
   return CODE.OK;
 }
@@ -496,10 +497,9 @@ export async function main(io = {}) {
       {
         ctx: {
           ...ctx,
-          verdictReadout: renderVerdictReadout(env.GA_JOB_RESULTS ?? "", collected.names, {
-            // ISSUE 7220：按需档判的是点名树、结论不承重，评论话术须念「不承重」。
-            onDemand: String(env.GA_LOG_ON_DEMAND ?? "").trim() === "1",
-          }),
+          /* 结论一行由评论渲染族折出（复用同一份结论折叠）；按需档念「本轮读数 · 不拦合」。 */
+          jobResults: env.GA_JOB_RESULTS ?? "",
+          onDemand: String(env.GA_LOG_ON_DEMAND ?? "").trim() === "1",
         },
         fetchImpl,
         gzipSync: io.gzipSync ?? gzipSync,

@@ -16,6 +16,7 @@ import "server-only";
 
 import { db } from "~/lib/db";
 import {
+  parseOptionalJsonColumn,
   workflowTemplateVersion,
   type WorkflowTemplate,
   type WorkflowTemplateVersion,
@@ -53,7 +54,7 @@ export class WorkflowTemplateVersionRepository extends DrizzleRepository<Workflo
     limit: number,
     executor?: DbExecutor,
   ): Promise<WorkflowTemplateVersion | null> {
-    if (template.rawJson === null || template.rawJson === undefined) {
+    if (template.rawJson === null) {
       return null;
     }
     const run = async (tx: DbExecutor): Promise<WorkflowTemplateVersion | null> => {
@@ -63,10 +64,26 @@ export class WorkflowTemplateVersionRepository extends DrizzleRepository<Workflo
           workflowTemplateId: template.id,
           userId: template.userId,
           reason,
-          rawJson: template.rawJson,
-          paramMap: template.paramMap,
-          workflowIO: template.workflowIO,
-          positions: template.positions,
+          rawJson: parseOptionalJsonColumn(
+            "workflowTemplateVersion.rawJson",
+            template.rawJson,
+            template.id,
+          ),
+          paramMap: parseOptionalJsonColumn(
+            "workflowTemplateVersion.paramMap",
+            template.paramMap,
+            template.id,
+          ),
+          workflowIO: parseOptionalJsonColumn(
+            "workflowTemplateVersion.workflowIO",
+            template.workflowIO,
+            template.id,
+          ),
+          positions: parseOptionalJsonColumn(
+            "workflowTemplateVersion.positions",
+            template.positions,
+            template.id,
+          ),
           sourceChecksum: template.sourceChecksum,
           sourceMtime: template.sourceMtime,
           taskType: template.taskType,

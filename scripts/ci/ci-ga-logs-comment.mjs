@@ -13,6 +13,7 @@
  */
 import { assetLink } from "./ci-cnb-attachment.mjs";
 import { conclusionFromJobResults, verdictFromConclusion } from "./ci-ga-verdict-callback.mjs";
+import { extractFailureDigest, renderCommentDigest } from "../ship/ship-ga-logs-digest.mjs";
 
 /** 本地按 marker 认这条评论；版本号留着，将来换格式不会认错上一代。 */
 export const RELAY_MARKER = "GA_LOG_RELAY_V1";
@@ -116,31 +117,58 @@ export function renderVerdictReadout(jobResults, names, opts = {}) {
 }
 
 /**
+ * 一行结论读数：这一跑 GA 到底判了绿还是红（评论里必须看得出来）。
+ *
+ * 上一轮把「判决 / 送达」两段解释删掉时，`GA_JOB_RESULTS` 折出的结论也一起没了 ⇒
+ * 判绿按需档（scope=all）与判红的评论标题只差「几个 job / 几个失败 job」，读者分不出
+ * 这一跑成没成。这里只补**一行**（复用 `conclusionFromJobResults` /
+ * `verdictFromConclusion`，不另抄结论词表），解释性长文仍不进评论。
+ *
+ * `opts.onDemand`（`GA_LOG_ON_DEMAND`）那一档判的是点名提交自身的树、结论不写
+ * commit-status、不拦合 ⇒ 话术换成「本轮读数」并明说「不承重」，不冒充承重判决。
+ *
+ * @param {string} [jobResults] `GA_JOB_RESULTS`（逗号分隔的 `needs.*.result`）
+ * @param {{onDemand?: boolean}} [opts] 按需档旗标
+ * @returns {string} 一行结论读数（纯函数；缺席时如实念「读不出」）
+ */
+export function relayVerdictLine(jobResults = "", opts = {}) {
+  const conclusion = conclusionFromJobResults(jobResults);
+  if (conclusion === "") {
+    return "**结论**：`GA_JOB_RESULTS` 缺席 ⇒ 本次结论读不出（看完整日志判断）";
+  }
+  const verdict = verdictFromConclusion(conclusion);
+  const word = verdict === "success" ? "判绿" : verdict === "unknown" ? "未判定" : "判红";
+  /* 按需档判的是点名提交自身的树、结论不写 status 也不拦合 ⇒ 换个标签并明说不承重，
+   * 但「判绿 / 判红」那个词照留 —— 读者第一眼要的就是成没成。 */
+  const tag = opts.onDemand === true ? "**本轮读数**" : "**结论**";
+  const note = opts.onDemand === true ? " · 按需跑、结论不承重、不拦合" : "";
+  return `${tag}：GA ${word}（conclusion=${conclusion}${note}）`;
+}
+
+/** 「摘要 0 条」那一行：判绿跑的正常形态，但判红时也要读得出来（不许留空白）。 */
+export const RELAY_EMPTY_DIGEST_LINE =
+  "**红在哪**：0 条可识别的失败行（摘要与 `--brief` 同源；要原文看完整日志）";
+
+/**
  * PR 描述里那块「最新镜像」：marker 起 / 闭合标记止，中间是同源附件链与人读说明。
  *
- * @param {{pr:string, runId:string, sha:string, headSha?:string, fileName:string, assetPath:string, jobs:number, bytes:number, scope?:string}} c
+ * @param {{pr:string, runId:string, sha:string, headSha?:string, fileName:string, assetPath:string, jobs:number, bytes:number, scope?:string, logText?:string, jobResults?:string, onDemand?:boolean}} c
  * @returns {string} 一块可整体替换的描述片段
  */
 export function renderRelayDescriptionBlock(c) {
   const short = relayIdentitySha(c.sha).slice(0, 8) || "n/a";
   const scope = c.scope ?? RELAY_SCOPE.FAILED;
-  const title =
-    scope === RELAY_SCOPE.ALL
-      ? "### GA 日志附件（按需全量，挂在 PR 本体，ISSUE #3667）"
-      : "### GA 判红日志附件（挂在 PR 本体，ISSUE #3454）";
-  const what =
-    scope === RELAY_SCOPE.ALL
-      ? `本次按需全量（GA run ${c.runId} · sha ${short} · ${String(c.jobs)} 个 job · ${String(c.bytes)} 字节 gzip）的日志正文附件，与评论区同源：`
-      : `本次判红（GA run ${c.runId} · sha ${short} · ${String(c.jobs)} 个失败 job · ${String(c.bytes)} 字节 gzip）的日志正文附件，与评论区同源：`;
+  const digest = c.logText ? renderCommentDigest(extractFailureDigest(c.logText)) : "";
+  const title = scope === RELAY_SCOPE.ALL ? "### GA 日志附件（按需全量）" : "### GA 判红日志附件";
   return [
     relayMarkerLine(c),
     title,
     "",
-    what,
+    relayVerdictLine(c.jobResults ?? "", { onDemand: c.onDemand === true }),
+    `run ${c.runId} · sha ${short} · ${String(c.jobs)} 个${scope === RELAY_SCOPE.ALL ? " job" : "失败 job"} · ${String(c.bytes)} 字节 gzip`,
+    ...(digest ? ["", digest] : c.logText ? ["", RELAY_EMPTY_DIGEST_LINE] : []),
     "",
-    `- ${assetLink(c.fileName, c.assetPath)}`,
-    "",
-    `本地取回：\`pnpm ship --gh-logs pr:${c.pr}\`（评论列表是权威读源；PR 本体这份是最新镜像）。`,
+    `轻量直取：\`pnpm ship --gh-logs pr:${c.pr} --brief\` · 完整日志：${assetLink(c.fileName, c.assetPath)}`,
     "",
     RELAY_DESCRIPTION_END,
   ].join("\n");
@@ -174,24 +202,28 @@ export function mergeRelayDescription(previous, block) {
  *
  * 「送达 / 判决」那一段是只读解释，**不进 marker、不参与 parseRelayComment**。
  *
- * @param {{pr:string, runId:string, sha:string, headSha?:string, fileName:string, assetPath:string, jobs:number, bytes:number, verdictReadout?:string, scope?:string}} c
+ * 人读正文只留「一行结论（这一跑判绿还是判红）」+「红在哪」（与 `--brief` 同源的
+ * 失败点清单）+ 一行取回出口，附件链给要看全量的人。解释性长文（判决/送达）不占篇幅。
+ * 摘要 0 条时明说 0 条，不留空白 —— 否则绿红两形在评论里同形。
+ *
+ * @param {{pr:string, runId:string, sha:string, headSha?:string, fileName:string, assetPath:string, jobs:number, bytes:number, jobResults?:string, onDemand?:boolean, scope?:string, logText?:string}} c
  * @returns {string} 评论正文（纯函数）
  */
 export function relayCommentBody(c) {
   const short = relayIdentitySha(c.sha).slice(0, 8) || "n/a";
-  const readout = c.verdictReadout ?? "";
   const scope = c.scope ?? RELAY_SCOPE.FAILED;
+  const digest = c.logText ? renderCommentDigest(extractFailureDigest(c.logText)) : "";
   const headline =
     scope === RELAY_SCOPE.ALL
-      ? `GA 日志正文·按需全量（ISSUE #3667）：run ${c.runId} · sha ${short} · ${String(c.jobs)} 个 job（含判绿） · ${String(c.bytes)} 字节（gzip）。`
-      : `GA 判红日志正文（ISSUE #3437）：run ${c.runId} · sha ${short} · ${String(c.jobs)} 个失败 job · ${String(c.bytes)} 字节（gzip）。`;
+      ? `GA 日志（run ${c.runId} · sha ${short}）：${String(c.jobs)} 个 job`
+      : `GA 判红（run ${c.runId} · sha ${short}）：${String(c.jobs)} 个失败 job`;
   return [
     relayMarkerLine(c),
     headline,
-    ...(readout ? ["", readout] : []),
-    `本地取回：\`pnpm ship --gh-logs pr:${c.pr}\`（优先读本评论的附件，无需出站 github.com）。`,
+    relayVerdictLine(c.jobResults ?? "", { onDemand: c.onDemand === true }),
+    ...(digest ? ["", digest] : c.logText ? ["", RELAY_EMPTY_DIGEST_LINE] : []),
     "",
-    assetLink(c.fileName, c.assetPath),
+    `轻量直取：\`pnpm ship --gh-logs pr:${c.pr} --brief\` · 完整日志：[${c.fileName}](/-/files/${c.assetPath})`,
   ].join("\n");
 }
 

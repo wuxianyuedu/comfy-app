@@ -1,0 +1,269 @@
+#!/usr/bin/env node
+/**
+ * `ship-ga-logs-digest.mjs` —— 从 GA 日志正文里**只提失败点**（文件、行号、错误行），
+ * 供 relay 评论与 `pnpm ship --gh-logs` 共用（§12.18 一份实现）。
+ *
+ * 修问题要的是「哪个文件哪一行报了什么」，而不是 1.3 MB 的 runner 启动日志。
+ * 这里纯文本解析、零网络、零判定：抓不到已知形状时如实回空，由调用方给完整日志出口。
+ *
+ * 解析的形状：
+ *   · `##[error]` 行（GA 注解，含 `TS18048`）；
+ *   · `[红] <判据名>（退出码 …）` 与其后缩进的 `· <文件> TSxxxx`；
+ *   · `[skip] <判据名>（这一条没判：…）`（判据没判 ⇒ 整格判红，是最常见的一种红）；
+ *   · `FAIL <测试文件> > <用例>` 测试失败行；
+ *   · `<文件>(<行>,<列>): error <码>: <消息>` 通用编译器诊断。
+ *
+ * 判据级那几行（`[红]` / `[skip]`）**没有文件行号**，但它们就是「红在哪」：判据整格
+ * 红的日志里可能一条编译器诊断都没有，只收文件行号会让摘要空着、读者分不出绿还是红。
+ *
+ * 与 `##[error]Process completed with exit code` / `重档静态判据 红` / vitest 点阵
+ * 这类收尾噪声分开：它们只说明「有东西红了」，不指向可修的文件行。
+ */
+
+/** 单条失败点最多列多少行（超出给「还有 N 条」）。 */
+export const DIGEST_MAX_ITEMS = 40;
+
+/** 单条错误行最多保留多少字符（避免压缩成一行超长日志）。 */
+const MAX_LINE_CHARS = 300;
+
+/** ANSI 颜色码（vitest 输出带色）；控制字符走 `String.fromCharCode` 构造，不写字面量。 */
+const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "gu");
+
+/** 时间戳前缀 `2026-12-22T08:50:50.5163880Z `。 */
+const TS = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z\s+/u;
+
+/** 编译器诊断（用交替分组统一行列捕获，避免可选组 undefined 类型噪声）。 */
+const DIAG =
+  /(?<file>[\w./\\-]+\.(?:ts|tsx|mjs|cjs|js|jsx|json|rs|yml|yaml|css|md|ps1))(?:\((?<line>\d+),(?<col>\d+)\)|:(?<line2>\d+):(?<col2>\d+)):\s*error\s+(?<code>[A-Z0-9]+):\s*(?<msg>.+)$/u;
+
+/** 纯噪声行：vitest 点阵进度、进程收尾码、runner 警告。 */
+const NOISE = [
+  /^Process completed with exit code/u,
+  /^重档静态判据 红（退出码/u,
+  new RegExp(`^[.·${String.fromCharCode(27)}\\s]+(?:stdout\\s*\\||\\[\\d{4}-)`, "u"),
+  new RegExp(`^[.·${String.fromCharCode(27)}[0-9;m\\s]+$`, "u"),
+];
+
+/** 判据汇总行：`· <文件> TS18048: 基线 0 → 当前 2（新增 2 处）`。 */
+const GATE_SUMMARY = /^\s*·\s*(?<file>\S+)\s+(?<code>[A-Z0-9]+):\s*(?<msg>.+)$/u;
+
+/** 判据红行：`[红] <名字>（退出码 …）`。 */
+const GATE_RED = /\[红\]\s*(?<name>.+?)（退出码/u;
+
+/** 判据红整行（含括注里的计数读数）：`[红] <名字>（退出码 1 · 81 行输出 · 12202ms）`。 */
+const GATE_RED_LINE = /^\[红\]\s*(?<name>.+?)（(?<detail>.+)）$/u;
+
+/** 判据没判整行：`[skip] <名字>（这一条没判：<原因>）`。 */
+const GATE_SKIP_LINE = /^\[skip\]\s*(?<name>.+?)（(?<why>.+)）$/u;
+
+/** vitest 失败行：`FAIL <文件> > <用例>`。 */
+const TEST_FAIL = /\bFAIL\s+(?<file>\S+\.test\.tsx?)\s*(?:>\s*(?<test>.+))?$/u;
+
+/**
+ * 从一行里剥掉 ANSI 与时间戳。
+ *
+ * @param {string} raw 原始日志行
+ * @returns {string} 干净行
+ */
+function cleanLine(raw) {
+  return raw.replaceAll(ANSI, "").replace(TS, "").trimEnd();
+}
+
+/**
+ * 把一行压到可读长度。
+ *
+ * @param {string} line 干净行
+ * @returns {string} 压短后的行
+ */
+function trimLine(line) {
+  return line.length > MAX_LINE_CHARS ? `${line.slice(0, MAX_LINE_CHARS)}…` : line;
+}
+
+/**
+ * 命名捕获组转字符串（TS 的 `RegExpExecArray.groups` 值类型是 `string | undefined`，
+ * 命中即存在；这里统一收成 `string`，避免每处重复 `??` 触发 no-unnecessary-condition）。
+ *
+ * @param {Record<string, string | undefined>} groups 正则 groups
+ * @param {string} key 键名
+ * @returns {string} 值
+ */
+function gv(groups, key) {
+  return String(groups[key] ?? "");
+}
+
+/**
+ * 编译器诊断的归一字段（两组行列只可能命中一组）。
+ *
+ * @param {Record<string, string | undefined>} g 正则 groups
+ * @returns {{file:string, line:string, col:string, code:string, msg:string}} 归一诊断
+ */
+function diagFields(g) {
+  return {
+    code: gv(g, "code"),
+    col: gv(g, "col") || gv(g, "col2"),
+    file: gv(g, "file"),
+    line: gv(g, "line") || gv(g, "line2"),
+    msg: gv(g, "msg"),
+  };
+}
+
+/**
+ * 从一行里抽一条失败点（识别不了回 null）。
+ *
+ * @param {string} raw 原始日志行
+ * @returns {{file:string, line:string, col:string, code:string, text:string, kind:string} | null}
+ */
+function parsePoint(raw) {
+  const line = cleanLine(raw);
+  if (line === "" || NOISE.some((re) => re.test(line))) {
+    return null;
+  }
+  if (line.includes("##[error]")) {
+    const body = line.split("##[error]").slice(1).join("##[error]").trim();
+    const diag = DIAG.exec(body);
+    if (diag?.groups) {
+      const f = diagFields(diag.groups);
+      return {
+        ...f,
+        kind: "error",
+        text: `${f.file}(${f.line},${f.col}): error ${f.code}: ${f.msg}`,
+      };
+    }
+    return { code: "", col: "", file: "", kind: "error", line: "", text: body };
+  }
+  const diag = DIAG.exec(line);
+  if (diag?.groups) {
+    return { ...diagFields(diag.groups), kind: "diagnostic", text: trimLine(line) };
+  }
+  const summary = GATE_SUMMARY.exec(line);
+  if (summary?.groups) {
+    const g = summary.groups;
+    return {
+      code: gv(g, "code"),
+      col: "",
+      file: gv(g, "file"),
+      kind: "gate",
+      line: "",
+      text: trimLine(line.replace(/^\s*·\s*/u, "")),
+    };
+  }
+  const red = GATE_RED_LINE.exec(line);
+  if (red?.groups) {
+    return {
+      code: "",
+      col: "",
+      file: "",
+      kind: "gate-red",
+      line: "",
+      text: trimLine(`判据红：${gv(red.groups, "name").trim()}（${gv(red.groups, "detail")}）`),
+    };
+  }
+  const skip = GATE_SKIP_LINE.exec(line);
+  if (skip?.groups) {
+    const why = gv(skip.groups, "why").replace(/^这一条没判：/u, "");
+    return {
+      code: "",
+      col: "",
+      file: "",
+      kind: "gate-skip",
+      line: "",
+      text: trimLine(`判据没判：${gv(skip.groups, "name").trim()} · ${why}`),
+    };
+  }
+  const test = TEST_FAIL.exec(line);
+  if (test?.groups) {
+    return {
+      code: "",
+      col: "",
+      file: gv(test.groups, "file"),
+      kind: "test",
+      line: "",
+      text: trimLine(line),
+    };
+  }
+  return null;
+}
+
+/**
+ * 从 GA 日志正文抽失败点（按出现顺序去重，抓不到已知形状时回空表）。
+ *
+ * @param {string} text 已脱敏的 GA 日志正文
+ * @returns {{items: Array<{file:string, line:string, col:string, code:string, text:string, kind:string}>, redGates: string[], total: number}}
+ *   `items` 是去重后的失败点（封顶 {@link DIGEST_MAX_ITEMS}）；`redGates` 是 `[红]` 判据名；
+ *   `total` 是去重前的命中总数，供「还有 N 条」读数。
+ */
+export function extractFailureDigest(text) {
+  /** @type {Array<{file:string, line:string, col:string, code:string, text:string, kind:string}>} */
+  const items = [];
+  const seen = new Set();
+  /** @type {string[]} */
+  const redGates = [];
+  const lines = String(text).split("\n");
+  let total = 0;
+  for (const raw of lines) {
+    const line = cleanLine(raw);
+    const gate = GATE_RED.exec(line);
+    const gateName = gate?.groups ? gv(gate.groups, "name").trim() : "";
+    if (gateName !== "" && !redGates.includes(gateName)) {
+      redGates.push(gateName);
+    }
+    const point = parsePoint(raw);
+    if (!point || NOISE.some((re) => re.test(point.text))) {
+      continue;
+    }
+    total += 1;
+    const key = `${point.file}|${point.line}|${point.col}|${point.code}|${point.text}`;
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    if (items.length < DIGEST_MAX_ITEMS) {
+      items.push(point);
+    }
+  }
+  return { items, redGates, total };
+}
+
+/**
+ * 把失败点排成简洁列表（一条一行，带文件/行号/错误码）。
+ *
+ * @param {ReturnType<typeof extractFailureDigest>} digest 摘要
+ * @returns {string[]} 可直接打印的行（没有失败点时是空表）
+ */
+export function renderFailureDigestLines(digest) {
+  const out = [];
+  for (const item of digest.items) {
+    const loc = item.file
+      ? `${item.file}${item.line === "" ? "" : `(${item.line}${item.col === "" ? "" : `,${item.col}`})`}`
+      : "";
+    /* 编译器诊断行本身已带 `文件(行,列)`，前面不再重复贴一遍。 */
+    const body =
+      loc !== "" && item.text.startsWith(loc)
+        ? item.text.slice(loc.length).replace(/^\s*[:→\s]+/u, "")
+        : item.text;
+    out.push(`- ${loc === "" ? "" : `${loc} → `}${body}`);
+  }
+  const extra = digest.total - digest.items.length;
+  if (extra > 0) {
+    out.push(`- …另有 ${String(extra)} 条，完整日志见附件`);
+  }
+  return out;
+}
+
+/**
+ * 渲染 relay 评论正文里的「红在哪」摘要块 —— 就是 `pnpm ship --gh-logs --brief` 那份
+ * 失败点清单（同一份抽取、同一条一条的行），标题带条数读数，读者一眼分得出
+ * 「有一条失败」与「没有可识别的失败行」。
+ *
+ * @param {ReturnType<typeof extractFailureDigest>} digest 摘要
+ * @returns {string} 摘要块；没有失败点时回空串（由调用方决定怎么念这一格）
+ */
+export function renderCommentDigest(digest) {
+  const lines = renderFailureDigestLines(digest);
+  if (lines.length === 0) {
+    return "";
+  }
+  return [`**红在哪**（失败点 ${String(digest.total)} 条，与 \`--brief\` 同源）：`, ...lines].join(
+    "\n",
+  );
+}

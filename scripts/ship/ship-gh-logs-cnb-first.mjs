@@ -146,7 +146,7 @@ export async function runCnbFirstLogs(ctx) {
     helpers.renderRelayLogs(
       relay.text,
       relay.meta,
-      { dir: io.dir, log, windowMaxBytes: io.windowMaxBytes },
+      { brief: io.brief === true, dir: io.dir, log, windowMaxBytes: io.windowMaxBytes },
       helpers.renderHelpers(),
     );
   /* ISSUE #6138 / #6189：`pr:` 形态的认领与派发都以 **PR 的预合并 sha** 为目标，不是

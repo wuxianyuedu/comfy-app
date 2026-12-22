@@ -85,6 +85,37 @@ function collectWorkflowClassTypes(raw: ReturnType<typeof asRawWorkflow>): Array
   return [...classes];
 }
 
+type LocalSourceState = {
+  sourceMissing: boolean;
+  sourceOutdated: boolean;
+  sourcePath: string | null;
+};
+
+/** 本地文件工作流：只检出磁盘变更，不写库（判据与 workflow.list 的 diskDirty 同口径）。 */
+async function resolveLocalSourceState(
+  userId: string,
+  id: string,
+  cacheKey: string,
+): Promise<LocalSourceState> {
+  let sourceOutdated = false;
+  let sourceMissing = false;
+  let sourcePath: string | null = null;
+  const meta = await workflowTemplateRepository.findSourceMetaForUser(userId, id);
+  if (meta?.sourcePath !== null && meta?.sourcePath !== undefined) {
+    sourcePath = meta.sourcePath;
+    try {
+      const stat = fs.statSync(/*turbopackIgnore: true*/ sourcePath);
+      sourceOutdated =
+        typeof meta.sourceMtime === "number" && Math.floor(stat.mtimeMs / 1000) > meta.sourceMtime;
+    } catch {
+      /* catch-ignore: 文件不在了只影响「磁盘文件已丢失」提示，不阻断详情读取。 */
+      sourceMissing = true;
+      cacheDel(cacheKey);
+    }
+  }
+  return { sourceMissing, sourceOutdated, sourcePath };
+}
+
 export async function buildWorkflowDetailFull(
   userId: string,
   id: string,
@@ -119,22 +150,12 @@ export async function buildWorkflowDetailFull(
    *  判据与列表页 `workflow.list` 的 `diskDirty` **同一口径**（mtime 比大小）：
    *  两处判据一旦不同，就会出现「列表说有更新、详情说没有」这种自相矛盾。
    *  `meta` 是轻量查询，免得把（很大的）rawJson 拖两遍。 */
-  let sourceOutdated = false;
-  let sourceMissing = false;
-  let sourcePath: string | null = null;
-  const meta = await workflowTemplateRepository.findSourceMetaForUser(userId, id);
-  if (meta?.sourcePath !== null && meta?.sourcePath !== undefined) {
-    sourcePath = meta.sourcePath;
-    try {
-      const stat = fs.statSync(/*turbopackIgnore: true*/ sourcePath);
-      sourceOutdated =
-        typeof meta.sourceMtime === "number" && Math.floor(stat.mtimeMs / 1000) > meta.sourceMtime;
-    } catch {
-      /* 文件不在了：告诉界面（它会给「磁盘文件已丢失」而不是「有更新」）。 */
-      sourceMissing = true;
-      cacheDel(cacheKey);
-    }
-  }
+  const {
+    sourceMissing,
+    sourceOutdated: initialOutdated,
+    sourcePath,
+  } = await resolveLocalSourceState(userId, id, cacheKey);
+  let sourceOutdated = initialOutdated;
 
   /* 热路径：如果预序列化好的 detail 已在缓存里，直接返回 ——
    * 既跳过对（很大的）rawJson 的数据库读取，也省掉每次请求的 JSON.stringify。
@@ -174,7 +195,7 @@ export async function buildWorkflowDetailFull(
     if (reimported.missing !== true && reimported.update) {
       /* 先把字段落到内存里的 tpl：下面 buildWorkflowDetailJson 用的是 tpl，
        * 不在这里就地刷新，响应就会是同步前的旧内容（写库成功、界面没变）。 */
-      tpl.rawJson = reimported.update.rawJson ?? tpl.rawJson;
+      tpl.rawJson = reimported.update.rawJson;
       tpl.paramMap = reimported.update.paramMap ?? tpl.paramMap;
       tpl.positions = reimported.update.positions ?? tpl.positions;
       tpl.sourceMtime = reimported.update.sourceMtime;

@@ -1,3 +1,5 @@
+import type { JsonColumnType } from "./json-columns";
+
 /**
  * 模型与内容目录八表（#6444 拆件）：LLM 配置 / 供应商 / 远端模型目录 / 技能，以及成片
  * 项目与镜头、审计日志。触到 `schema.ts` 的 400 行口径后「只拆不改」搬来，schema.ts
@@ -15,10 +17,14 @@ export const llmConfig = sqliteTable("llmConfig", {
   model: text("model").notNull().default(""),
   /** 本地 Ollama 候选模型名（JSON，纯名字字符串数组）：设置页可勾选多个，
    *  供工坊本地组切换使用。本地模型不持有 apiKey；远端独立模型见 remoteModel 表。 */
-  extraModels: text("extraModels", { mode: "json" }),
+  extraModels: text("extraModels", { mode: "json" }).$type<
+    JsonColumnType<"llmConfig.extraModels">
+  >(),
   apiKey: text("apiKey"),
   temperature: real("temperature").notNull().default(0.7),
-  temperatureByTask: text("temperatureByTask", { mode: "json" }),
+  temperatureByTask: text("temperatureByTask", { mode: "json" }).$type<
+    JsonColumnType<"llmConfig.temperatureByTask">
+  >(),
   maxTokens: integer("maxTokens").notNull().default(2048),
   updatedAt: dateNotNull("updatedAt")
     .notNull()
@@ -92,15 +98,25 @@ export const remoteModel = sqliteTable(
     /** 最大输出 token；NULL = 未知 */
     maxOutputTokens: integer("maxOutputTokens"),
     /** 输入类型（JSON 数组：text / image / video / pdf） */
-    inputTypes: text("inputTypes", { mode: "json" }),
+    inputTypes: text("inputTypes", { mode: "json" }).$type<
+      JsonColumnType<"remoteModel.inputTypes">
+    >(),
     /** 输出类型（JSON 数组：text / image / video，#3577）；NULL = 未标注 */
-    outputTypes: text("outputTypes", { mode: "json" }),
+    outputTypes: text("outputTypes", { mode: "json" }).$type<
+      JsonColumnType<"remoteModel.outputTypes">
+    >(),
     /** 模型能力（JSON 数组：structured-output / native-web-search / system-messages / temperature / top-p / max-tokens） */
-    capabilities: text("capabilities", { mode: "json" }),
+    capabilities: text("capabilities", { mode: "json" }).$type<
+      JsonColumnType<"remoteModel.capabilities">
+    >(),
     /** 推理等级（JSON 数组；各家叫法不同，只做去重不做白名单） */
-    reasoningLevels: text("reasoningLevels", { mode: "json" }),
+    reasoningLevels: text("reasoningLevels", { mode: "json" }).$type<
+      JsonColumnType<"remoteModel.reasoningLevels">
+    >(),
     /** 推理参数映射（JSON：{ param, values }，见 `~/lib/llm/provider-types`） */
-    reasoningParamMapping: text("reasoningParamMapping", { mode: "json" }),
+    reasoningParamMapping: text("reasoningParamMapping", { mode: "json" }).$type<
+      JsonColumnType<"remoteModel.reasoningParamMapping">
+    >(),
     /** 「智能配置」：按模型名推断窗口 / 输出上限 / 输入类型（关掉 = 全部手填） */
     smartConfig: integer("smartConfig", { mode: "boolean" }).notNull().default(true),
     /** 工坊按模式的输入/输出适配器（JSON 数组字符串；RemoteModeAdapter[]）。
@@ -138,7 +154,9 @@ export const skill = sqliteTable(
     category: text("category").notNull().default("style"),
     promptTemplate: text("promptTemplate").notNull(),
     negativePrompt: text("negativePrompt"),
-    defaultParams: text("defaultParams", { mode: "json" }),
+    defaultParams: text("defaultParams", { mode: "json" }).$type<
+      JsonColumnType<"skill.defaultParams">
+    >(),
     recommendedModel: text("recommendedModel"),
     tags: text("tags").default("[]"),
     coverUrl: text("coverUrl"),
@@ -180,7 +198,7 @@ export const filmProject = sqliteTable(
     status: text("status").notNull().default("PARSING"),
     progress: integer("progress").notNull().default(0),
     finalVideo: text("finalVideo"),
-    logs: text("logs", { mode: "json" }),
+    logs: text("logs", { mode: "json" }).$type<JsonColumnType<"filmProject.logs">>(),
     error: text("error"),
     createdAt: dateNotNull("createdAt")
       .notNull()
@@ -210,7 +228,7 @@ export const filmShot = sqliteTable(
     heading: text("heading"),
     prompt: text("prompt").notNull(),
     negative: text("negative"),
-    params: text("params", { mode: "json" }),
+    params: text("params", { mode: "json" }).$type<JsonColumnType<"filmShot.params">>(),
     taskId: text("taskId"),
     status: text("status").notNull().default("IDLE"),
     progress: integer("progress").notNull().default(0),

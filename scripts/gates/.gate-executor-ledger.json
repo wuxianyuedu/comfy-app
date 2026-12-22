@@ -2088,6 +2088,18 @@
     "agent-film-review-lib.mjs": {
       "what": "对外 CLI 的评审/重出纯逻辑层：评审动作解析与 tRPC 调用构造，被 agent-film.mjs / agent-film-lib.mjs 静态 import",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ship-ga-logs-digest.mjs": {
+      "what": "GA 日志正文的失败点提取与排版纯函数（文件/行号/错误行），供 relay 评论与 ship --gh-logs --brief 共用",
+      "why": "纯文本解析模块：不 process.exit、不判成败；被 ci-ga-logs-comment.mjs 与 ship-gh-logs-render.mjs import —— 一份实现两处消费（硬规则 24），是共享件不是判据。"
+    },
+    "ship-gh-logs-render.mjs": {
+      "what": "ship --gh-logs 的屏幕呈现件（窗口/归因/落盘/摘要），从 ship-gh-logs.mjs 按职责拆出",
+      "why": "模块件：被 ship-gh-logs.mjs / ship-gh-logs-sha.mjs import，本身不是判据 —— 没有自己的判决（不判别的东西的成败），拆出只为断 max-lines 硬闸并保持呈现口径一份。"
+    },
+    "ship-gh-logs-url.mjs": {
+      "what": "GA run 网页 URL 的纯字符串构造函数",
+      "why": "纯数据：被 ship-gh-logs.mjs 与 ship-gh-logs-render.mjs import，断循环依赖用；没有 process.exit、不判成败，不是判据。"
     }
   }
 }
