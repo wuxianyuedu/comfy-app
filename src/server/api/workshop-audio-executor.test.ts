@@ -150,8 +150,8 @@ describe("工坊音频执行器：synthesizeShotAudio", () => {
       voiceId: "v-input",
     });
     const runInput = deps.workflowRun.createWorkflowRunTask.mock.calls[0]?.[0];
-    expect(runInput.workflowId).toBe("wf-saved");
-    expect(runInput.values).toMatchObject({
+    expect(runInput?.workflowId).toBe("wf-saved");
+    expect(runInput?.values).toMatchObject({
       dialect: "粤语",
       language: "zh-CN",
       speed: 1.2,

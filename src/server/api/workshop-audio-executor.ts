@@ -170,7 +170,11 @@ async function pollAudioTask(
 
 export function createAudioMediaMethods(
   resolveOwner: (sessionId: string) => Promise<{ projectId: string; userId: string }>,
-): Pick<WorkshopMediaExecutor, "listVoices" | "synthesizeShotAudio" | "uploadShotAudio"> {
+): {
+  listVoices: NonNullable<WorkshopMediaExecutor["listVoices"]>;
+  synthesizeShotAudio: NonNullable<WorkshopMediaExecutor["synthesizeShotAudio"]>;
+  uploadShotAudio: NonNullable<WorkshopMediaExecutor["uploadShotAudio"]>;
+} {
   return {
     async listVoices(input: { sessionId: string }): Promise<WorkshopVoiceCatalog> {
       let userId: string | undefined;
