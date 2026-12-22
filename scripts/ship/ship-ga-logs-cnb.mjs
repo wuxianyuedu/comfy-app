@@ -176,10 +176,11 @@ export function pickRelayForSha(hits, sha) {
   const target = sha.toLowerCase();
   /** @type {string[]} */
   const seen = [];
-  for (let i = hits.length - 1; i >= 0; i -= 1) {
-    const hit = hits[i];
+  /* 新→旧扫一遍（倒序拷贝：这一格只吃「新到旧」这个序，不写索引访问也就没有
+   * 「可能 undefined」那条守卫要加）。两个身份都收：`sha=` 与 `head_sha=`。 */
+  for (const hit of [...hits].reverse()) {
     for (const candidate of [hit.sha, hit.headSha]) {
-      const s = String(candidate).toLowerCase();
+      const s = candidate.toLowerCase();
       if (s !== "" && !seen.includes(s)) {
         seen.push(s);
       }
