@@ -9,6 +9,11 @@
  *
  * 三种跑法各有用例：纯判决 (`judge` / `reasonDefect` / `parseNocheck` 直喂)、
  * 真仓库 (`createGateRepo` 里的临时检出 + 真子进程)、真仓 (一条 `expectGateRan` 的正控)。
+ *
+ * 读数口径（复核结论，免得下次盘点再把差 2 当缺口）：判据输出的「带 @ts-nocheck N 份」是剔除
+ * `SELF_FILES` 后的业务份数，恒等于台账条数；全仓直接数带指令文件会比它多 2 份 —— `SELF_FILES`
+ * 里带该标记的判据自身 `scripts/gates/check-ts-nocheck-ledger.cjs` 与共享件
+ * `scripts/gates/gate-scan-read.cjs`（`gate-root.cjs` 同列 SELF_FILES 但无该标记）。
  */
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
@@ -482,4 +487,6 @@ test("真仓正控：本仓库的台账与事实相符（这一档今天不该�
     stdio: ["ignore", "pipe", "pipe"],
   });
   repoExpect(out).toContain("台账与事实相符");
+  const counts = /带 @ts-nocheck (?<scanned>\d+) 份 · 台账 (?<ledger>\d+) 条/.exec(out)?.groups;
+  repoExpect(counts?.scanned, "判据读数里带指令份数与台账条数应对得上").toBe(counts?.ledger);
 });
