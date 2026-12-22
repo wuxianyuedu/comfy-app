@@ -155,6 +155,13 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
   workshop_apply_script_impact: { ...SESSION, markdown: "# 改后的剧本" },
   workshop_estimate_run: { ...SESSION, localOnly: true },
   workshop_get_run_status: SESSION,
+  workshop_review_script: SESSION,
+  workshop_revise_script: SESSION,
+  workshop_review_shot: { ...SESSION, shotId: "s1" },
+  workshop_review_shot_image: { ...SESSION, shotId: "s1" },
+  workshop_review_character: { ...SESSION, characterId: "c1" },
+  workshop_autoselect_shot: { ...SESSION, shotId: "s1", taskIds: ["t1", "t2"] },
+  workshop_regenerate_shot: { ...SESSION, shotId: "s1", mode: "gacha" },
   workshop_run_pause: SESSION,
   workshop_run_resume: SESSION,
   workshop_run_approve: SESSION,
@@ -176,6 +183,16 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
 
 /** 纯函数工具：不经服务端出口，判据换成「结果信封里确实有内容」。 */
 const PURE_TOOLS = new Set(["codefilm_validate_contract", "codefilm_preview_shots"]);
+/** 评审/重出工具在无媒体执行器的直连面不可达（需注入执行器），只校验返回可读错误。 */
+const MEDIA_REQUIRED_TOOLS = new Set([
+  "workshop_review_script",
+  "workshop_revise_script",
+  "workshop_review_shot",
+  "workshop_review_shot_image",
+  "workshop_review_character",
+  "workshop_autoselect_shot",
+  "workshop_regenerate_shot",
+]);
 
 /** 工具名 → 应当被调到的 orchestrator 出口（`compose_final` 之类一对多的按实现取首跳）。 */
 const TOOL_TARGETS: Record<string, string> = {
@@ -205,6 +222,13 @@ const TOOL_TARGETS: Record<string, string> = {
   workshop_poll_video: "pollVideo",
   workshop_compose_final: "composeFinal",
   workshop_set_comfy_workflow: "saveComfySettings",
+  workshop_review_script: "listSessions",
+  workshop_revise_script: "listSessions",
+  workshop_review_shot: "listSessions",
+  workshop_review_shot_image: "listSessions",
+  workshop_review_character: "listSessions",
+  workshop_autoselect_shot: "listSessions",
+  workshop_regenerate_shot: "listSessions",
   codefilm_generate_contract: "mcpCompileContract",
   /* 两个纯函数工具没有出口；给一个合法的桩名只为让解析不抛，
    * 它们的期望调用数是 0（见下方断言），故这个桩本轮不会被调到。 */
@@ -266,7 +290,7 @@ describe("工坊 MCP 工具面", () => {
     const names = listed.tools.map((tool) => tool.name).sort();
     expect(names).toEqual(Object.keys(TOOL_CALLS).sort());
     /* 扫描面非空：表被清空时「两边都空」也长得像「都对上了」。 */
-    expect(names.length).toBe(29);
+    expect(names.length).toBe(36);
   });
 
   it.for(Object.keys(TOOL_CALLS))("%s 翻译到对应的服务端出口", async (tool) => {
@@ -275,6 +299,11 @@ describe("工坊 MCP 工具面", () => {
       name: tool,
       arguments: TOOL_CALLS[tool],
     });
+    if (MEDIA_REQUIRED_TOOLS.has(tool)) {
+      expect(result.isError).toBe(true);
+      expect(textOf(result)).toContain("应用媒体执行器");
+      return;
+    }
     /* 判 `isError` 而不是匹配文案：MCP 的失败就标在信封上，读文案会把
      * 「工具报错」与「用例假设错了」混成一团（这条断言把实际文本带进失败信息）。 */
     expect(result.isError, textOf(result)).toBeFalsy();

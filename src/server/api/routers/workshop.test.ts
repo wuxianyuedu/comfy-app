@@ -183,7 +183,7 @@ describe("workshop router media procedures", () => {
       shotId: "shot-1",
       taskIds: ["t1", "t2"],
     });
-    expect(res.winnerTaskId).toBe("t2");
+    expect(res).toMatchObject({ winnerTaskId: "t2" });
   });
 
   it("regenerateShot delegates to app media executor", async () => {
