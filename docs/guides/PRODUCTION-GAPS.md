@@ -1545,7 +1545,7 @@
 - [ ] **F1 零 i18n** —— [承接单 7182](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7182)：无 i18n 依赖、界面文案中文硬编码、`<html lang="zh-CN">` 写死（`src/app/layout.tsx` / `src/app/global-error.tsx`）。做不做缺一次决策。
 - [ ] **F2 页面级骨架只有全屏那一档** —— [承接单 7183](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7183)：`global-error.tsx` **已在**（`src/app/global-error.tsx`）、`error.tsx` 1 份 / `loading.tsx` 2 份（6 个 `page.tsx`）、`<Suspense>` 1 处；「站点级过渡」已判「不做，理由记档」（口径见 [02 §2.7.2](../standards/02-性能规范.md)）。
 - [ ] **F3 `next/image` 0 处 / 6 处 `<img` 未被规则报** —— [承接单 7184](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7184)：原证据写 `eslint.config.js:185-192`（**该文件已删**，判决面在 `oxlint.parity.config.mjs`）；`nextjs/no-img-element` 开着而 `src/` 有 6 处 `<img`（原因未读）；`next/image` 不迁的结论已评审过。
-- [ ] **F4 无离线能力** —— [承接单 7185](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7185)：无 service worker / `navigator.onLine` 判据 / 离线队列；`zustand/middleware` 的 `persist` 未用；`localStorage` 文件现在 **116** 份（原写 58）。
+- [x] **F4 无离线能力（已判：不做 PWA 式离线，离线语义已写清）** —— [承接单 7185](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7185)：结论是**不做 service worker / `navigator.onLine` 判据 / 离线队列**——桌面形态（壳 + 本机 Next 服务 + SQLite + 产物目录 + 随包静态资源）没有要缓存的外网站点，也没有等联网重发的持久任务（本地任务落 task 表由本地执行器排队，远端模型通道不产生任务行）。离线语义按三类对象写清：应用本体断网可用（`next/font` 构建期自托管，运行期不取 CDN）；本机服务可达性只看服务本身能否应答（本地应用服务 online / offline / stale 三态，ComfyUI 有生命周期与可达性判据）；远端 LLM / 工坊直连 / 更新检查 / 崩溃上报等可选远端能力不可达时如实报错、不静默降级。`zustand/middleware` 的 `persist` 未用与 `localStorage` 116 份属界面状态持久化实现选择，不是离线缺口，不做迁移。口径见 [overview §7.1](../product/overview.md)；证据：`src/app/layout.tsx`、`src/lib/llm/http-failure.ts`、`src/components/message-center/hooks/use-app-service-message-log.ts`、`src/lib/shell/app-update-client.ts`。
 - [ ] **F5 虚拟列表 / `next/dynamic` 的数字已漂** —— [承接单 7186](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7186)：`useVirtualizer` 7 份文件、`next/dynamic` 10 处（原文写 2 / 2）。
 - [~] **F6 Storybook 已接入（ISSUE #1381），可视回归仍未接**；UI 复用**存量已清零**（ISSUE #1811 收尾：P 系列 90 条全在 `HARD_GATE_RULES` 里，基线 `scripts/gates/.ui-primitives-baseline.json` 的 `total: 0` / `rules: {}`；此前记的「78 条违规」是历史读数、行号 `:18` 也已不存在）。证据：`.storybook/`、`package.json` 的 `storybook` / `storybook:build`、那份基线文件的现值。剩余的一格是**页面级视觉回归** —— 这一档已经整档撤掉（规范 11 §11.8），
   现在**没有任何自动判据**，靠 review 看图；Storybook 本来也不替代它。
@@ -1798,7 +1798,6 @@
 | F1   | [7182](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7182) | 零 i18n（做不做缺一次决策）                                                |
 | F2   | [7183](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7183) | 页面级骨架只有全屏那一档                                                   |
 | F3   | [7184](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7184) | `next/image` 0 处 / 6 处 `<img` 未被规则报                                 |
-| F4   | [7185](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7185) | 无离线能力（桌面应用离线语义未定义）                                       |
 | F5   | [7186](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7186) | 虚拟列表 / `next/dynamic` 数字已漂                                         |
 | F7   | [7187](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7187) | metadata 缺 OG / manifest                                                  |
 | F9   | [7188](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7188) | 更新无回滚（通道那半归 FR-MC-04）                                          |
