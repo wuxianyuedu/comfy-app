@@ -61,14 +61,14 @@
 > 与 dev 端口的「端口族 + 语义清晰」不同，这类端口是**独立语义**，文档里用语义化占位符
 > 替代裸值（与 `shell.*` 类一致），doc:render 替换成真实值。
 >
-> **MCP 端口约束**：MCP HTTP 服务与 dev server 分属不同用途，端口号必须**避开 dev 回落族**
+> **MCP 端口约束**：MCP HTTP 服务与 dev server 分属不同用途，端口族必须**避开 dev 回落族**
 > （`[COMFYAPP_PORT, +1, +2]`；端口缺省时由检出路径推导，故「默认族」不是固定的 `3100/3101/3102`
 > ——那只是兜底），否则脚本（如 `scripts/devtools/sync-lint.ps1` 的
 > 端口监听检测、doc:check 的 dev 端口族核对）会把 MCP 监听误判成 dev server 实例。因此 MCP
-> 默认端口刻意取在 dev 回落族之外，具体值由 `tools/workshop-mcp-http.ts` 单一权威定义，可通过环境变量
-> `MCP_HTTP_PORT` 覆盖（默认 `4300`）。
+> 端口经 `scripts/app-port.mjs` 的 `resolveMcpHttpPort` 按检出路径推导到 `MCP_HTTP_PORT_BASE`
+> 起的独立区间，可由环境变量 `MCP_HTTP_PORT` 覆盖；基址只在 `scripts/app-port.mjs` 定义一次。
 >
-> **同号与范围限定**：MCP 端口 `4300` 已避开 dev 回落族，ComfyUI 生态端口 `8188` 非本项目
+> **同号与范围限定**：MCP 端口族已避开 dev 回落族，ComfyUI 生态端口 `8188` 非本项目
 > 单一事实。为明确语义并避免跨文档误判，这二者均用占位符并经 **`onlyDocs` 限定**——仅在该
 > 事实声明的文档组内校验，不影响其它文档。`docs/standards/Comfy-APP-T3-项目开发规范.md` 的
 > 「开发端口」行是**同一值的第二引用点**，经 `otherDocs` 并入同一事实（而非把它挪出校验范围），
@@ -77,7 +77,7 @@
 | key             | placeholder         | meaning（可读语义）               | source（权威定义文件）                                  | extract                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | --------------- | ------------------- | --------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `registry.port` | `{{registry.port}}` | shadcn 本地团队 Registry 服务端口 | `tools/scripts/start-shadcn-registry.ps1` 的 `$Port`    | 读 `$Port` 值（`3874`）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `mcp.http.port` | `{{mcp.http.port}}` | Workshop MCP HTTP 服务端口        | `tools/workshop-mcp-http.ts` 的 `MCP_HTTP_PORT ?? 4300` | 读 `MCP_HTTP_PORT` 默认值（`4300`）；仅 `docs/workshop-mcp.md` 校验                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `mcp.http.port` | `{{mcp.http.port}}` | Workshop MCP HTTP 服务端口        | `scripts/app-port.mjs` 的 `MCP_HTTP_PORT_BASE` 默认基址 | 读 `MCP_HTTP_PORT_BASE` 的默认基址；仅 `docs/workshop-mcp.md` 校验                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `app.version`   | `{{app.version}}`   | 产品版本号（D7）                  | `package.json` 的 `version`                             | 读 `package.json` 的 `version`；**另两处**（`src-tauri/tauri.conf.json` / `src-tauri/Cargo.toml` 的 `[package]`）由 `scripts/gates/check-app-version.cjs` 守着与它逐字相等（规范 launch-and-build §7.1.1）。本行管的是**第四种抄法**：在文档里再写一遍具体版本号 —— 那会在下一次升版本时静默过期。校验范围刻意只在「引用产品版本」的两篇（`PRODUCTION-GAPS.md` / 主规范），不放开全量：被扫描文档里允许出现**别的**版本号（依赖 / Node / Rust），判「提到 `0.1.0` 就红」会误报一片                               |
 | `comfyui.port`  | `{{comfyui.port}}`  | ComfyUI 默认监听端口              | `src/lib/endpoints.ts` 的 `COMFYUI_DEFAULT_PORT` 常量   | 读常量的值（`8188`）；校验范围 = `onlyDocs`（`docs/workshop-mcp.md`）+ `otherDocs`（主规范「开发端口」行）。**权威源换过两次**：#536 P3 之前这个端口散落在 5 个文件里（`client.ts` 只是其中一处），先收敛成 `app-settings.ts` 的常量；#534 P1 再把**定义**搬到零依赖的 `endpoints.ts`（设置页视图也要读它，而 `app-settings.ts` 顶层 `import fs`，浏览器图一 import 就整页 500），`app-settings.ts` 只再导出同名。因此提取规则指向 `endpoints.ts` 的定义处（迁移原因与门禁见规范 launch-and-build §9.2 第 5 条） |
 
