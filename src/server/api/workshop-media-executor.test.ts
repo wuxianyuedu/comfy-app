@@ -327,4 +327,23 @@ describe("app media executor：提交即回两段（ISSUE 7032）", () => {
     expect(res.cancelled).toBe(true);
     expect(enqueue.cancelTask).toHaveBeenCalledWith("task-1");
   });
+
+  it("getVideoStatus：按镜头读取视频状态", async () => {
+    workflowRepo.getSession.mockResolvedValue({
+      ...sessionState(),
+      shots: [
+        {
+          id: "s1",
+          description: "猫抬头",
+          imageUrl: "",
+          status: "todo",
+          clipUrl: "http://video.mp4",
+        },
+      ],
+    });
+    const media = createAppMediaExecutor();
+    const res = await media.getVideoStatus({ sessionId: "sess_1", shotId: "s1" });
+    expect(res.status).toBe("succeeded");
+    expect(res.url).toBe("http://video.mp4");
+  });
 });
