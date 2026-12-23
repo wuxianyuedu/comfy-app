@@ -167,8 +167,8 @@ export function readDispatchEvidence({ run, slug, pr, log = () => {}, env = {} }
       );
     }
     return unknown(
-      "这一跑是 PR 事件，注入的令牌恒无 `repo-cnb-history:r`（#3491，PR 事件上没有开关 #2551）" +
-        "⇒ 本跑不发构建列表查询，无法判断派发发生没发生",
+      "这一跑是 PR 事件，注入的令牌按平台形态恒无 `repo-cnb-history:r`（结构性缺省，PR 档没有开关可改；" +
+        "实测表与结论记在本模块头注）⇒ 本跑不发构建列表查询，无法判断派发发生没发生",
     );
   }
   /** 候选：本 PR 的 `pull_request` 构建，新→旧。 */
@@ -196,8 +196,8 @@ export function readDispatchEvidence({ run, slug, pr, log = () => {}, env = {} }
     return unknown(
       readListDenied({ run: exec, pr, slug })
         ? "构建列表被读权挡回来了（403：PR 档令牌没有 `repo-cnb-history:r`）⇒ 无法判断派发发生没发生"
-        : "构建列表读不成（这一格上 `cnb build …` 没有可用应答：令牌缺 `repo-cnb-history:r` 时平台回 403 / 空体，" +
-            "见 #3491）⇒ 无法判断派发发生没发生",
+        : "构建列表读不成（这一格上 `cnb build …` 没有可用应答：令牌缺 `repo-cnb-history:r` 时平台回 403 / 空体）" +
+            "⇒ 无法判断派发发生没发生",
     );
   }
   if (candidates.length === 0) {
