@@ -23,7 +23,11 @@ import {
   type ReviewMode,
   type ReviewVerdict,
 } from "~/lib/production/review-types";
-import { renderRubricForPrompt, rubricFor } from "~/lib/production/review-rubrics";
+import {
+  applyRubricThreshold,
+  renderRubricForPrompt,
+  rubricFor,
+} from "~/lib/production/review-rubrics";
 import { applyReprompt, applyShotRedo } from "~/lib/production/sync";
 import { withProductionContentLock } from "~/lib/production/content-write-lock";
 import {
@@ -178,7 +182,7 @@ export async function reviewScript(
   }
 
   const cfg = await getLLMConfig({ taskType: "review" });
-  const rubric = rubricFor("script");
+  const rubric = rubricFor("script", row.type);
   const raw = await completeLLMStructured(
     cfg,
     buildScriptReviewMessages(
@@ -203,19 +207,20 @@ export async function reviewScript(
       message: "模型评审返回缺 pass 判据（无法归一成判定）",
     });
   }
+  const gated = applyRubricThreshold(verdict, rubric);
   /* 写回收进 per-project 内容写锁（ISSUE #3864）：锁内重读最新剧本评审位，
    * 叠加本轮判定——评审的模型调用（秒~分钟级）留在锁外。 */
   let history: Array<ReviewVerdict> = [];
   await withProductionContentLock(projectId, async () => {
     const fresh = await loadRow(userId, projectId);
-    const next = applyScriptReview(fresh.scriptReview, verdict);
-    history = [...next.history, next.review ?? verdict];
+    const next = applyScriptReview(fresh.scriptReview, gated);
+    history = [...next.history, next.review ?? gated];
     await productionRepository.patchContent(userId, projectId, {
       scriptReview: next,
     });
   });
   return {
-    verdict,
+    verdict: gated,
     history,
   };
 }

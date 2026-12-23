@@ -2787,9 +2787,13 @@
   角色一致性对照定妆照 / 构图景别 / 画面瑕疵），判定写回 `shot.imageReview`；自动 run 的
   `review_shots` 升级为「文本 + 图」双裁判（图没过 = 不过），不合格自动走 `gacha` /
   `reprompt`：抽卡达 `REVIEW_MAX_RETRY` 上限后自动改写提示词重出一次，仍不过转人工；
-  评审本身失败（文本 / 视觉抛错）记为未评审并停在人工停点，不冒充通过且写日志。
+  评审本身失败（文本 / 视觉抛错）记为未评审并停在人工停点，不冒充通过且写日志；
+  ⑥ 评测量表数据化：`src/lib/production/review-rubrics/*.json` 带 `version` / `appliesTo` / 硬维度阈值，
+  加载即校验；`type: "animation"` 默认选 `shotImage-anime-v1`（脸部完整度 / 线条 / 角色一致性 / 手部 /
+  透视与背景美术 / 赛璐璐着色六维），硬维度（脸部 / 手部 / 角色一致性）低于阈值即判不过，旧判定的
+  `rubricVersion` 仍可回看。
 - 落点（现状）：`src/lib/production/review-types.ts`（判定形状 + `applyImageReview`）、
-  `src/lib/production/review-rubrics.ts`（`shotImage` 量表）、
+  `src/lib/production/review-rubrics.ts` + `src/lib/production/review-rubrics/*.json`（默认量表与动漫专属 `shotImage-anime-v1`）、
   `src/server/agent/review.ts`（`reviewShotImage` 执行器）、`src/server/agent/run-engine.ts`
   （`review_shots` 双裁判阶段）、`src/lib/llm/server.ts`（多模态 `messagesToWire` +
   `getVisionLLMConfig`）、`src/lib/llm/prompts.ts`（视觉评审提示词）、
