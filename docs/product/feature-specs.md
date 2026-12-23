@@ -2822,8 +2822,9 @@
   评审弹窗），作为调 rubric 提示词的依据；④ 图像评审（FR-QA-07⑤）达上限转人工时，
   落到本条的裁决入口（`ShotReviewDialog` 内嵌 `HumanVerdictRow`）而不是无处可去。
 - 角色卡裁决（#2623）：角色卡评审弹窗内嵌同一 `HumanVerdictRow`，否决时可选
-  `reextract`（按剧本 + 角色名 + 理由重抽单张角色卡，清旧定妆照）或 `rewrite`
+  `reextract`（按剧本 + 角色名 + 理由重抽单张角色卡，清旧定妆照 / 表演参考 / 三视图）或 `rewrite`
   （据理由定向改写字段，保留人工微调）；两条都 `rev +1`，旧裁决随 rev 失效。
+  视觉字段变化时所有派生资产一起失效并重置三视图完成位，避免旧脸三视图继续注入后续生图。
   规划器自动评审下把「人否决且快照新鲜」的角色纳入 `redo_character`，人通过且新鲜
   则跳过返工。端点 `run.setHumanCharacterVerdict`，写回
   `applyHumanCharacterVerdict`；角色 `rev` 由工坊编辑 / AI 润色递增。

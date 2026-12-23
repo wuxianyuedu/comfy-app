@@ -8,7 +8,9 @@ import "server-only";
 
 import { synthesizeFirstFrame } from "~/lib/comfyui/firstframe";
 import { randomSeed } from "~/lib/comfyui/random-seed";
+import { logger } from "~/lib/core/logger";
 import { productionRepository } from "~/lib/core/repository-production";
+import { errorText } from "~/lib/error-message";
 import { shotSizeFor } from "~/lib/film/film-size";
 import { withProductionContentLock } from "~/lib/production/content-write-lock";
 import { appendRunStep, type ProductionRun } from "~/lib/production/run-types";
@@ -35,6 +37,24 @@ function isCharacterArray(v: unknown): v is Array<Character> {
   return Array.isArray(v);
 }
 
+function appendCharacterFailures(
+  run: ProductionRun,
+  kind: "render_character_refs" | "render_character_three_views",
+  failures: ReadonlyArray<string>,
+): ProductionRun {
+  let next = run;
+  const start = Date.now();
+  failures.forEach((detail, index) => {
+    next = appendRunStep(next, {
+      detail,
+      kind,
+      ok: false,
+      ts: new Date(start + index).toISOString(),
+    });
+  });
+  return next;
+}
+
 /** 主调用点：`render_character_refs` 动作。 */
 export async function execCharacterRefs(
   userId: string,
@@ -58,6 +78,7 @@ export async function execCharacterRefs(
   }
 
   const made = new Map<string, string>();
+  const failures: Array<string> = [];
   for (const character of targets) {
     try {
       const { imageUrl } = await synthesizeFirstFrame({
@@ -70,8 +91,11 @@ export async function execCharacterRefs(
         workflowId: run.imageWorkflowId,
       });
       made.set(character.id, imageUrl);
-    } catch {
-      /* catch-ignore: 单角色失败：不影响其它角色与后续阶段；缺图仍能在工坊手动补。 */
+    } catch (error: unknown) {
+      /* 单角色失败：不影响其它角色与后续阶段；缺图仍能在工坊手动补，但原因必须留痕。 */
+      const detail = `角色 ${character.id} ${errorText(error, "定妆照失败")}`;
+      logger.warn(`[run] project=${projectId} ${detail}`);
+      failures.push(detail);
     }
   }
 
@@ -118,18 +142,20 @@ export async function execCharacterRefs(
     ? `；表演参考：${performanceMade.size} 条`
     : "；未配视频工作流，跳过表演参考";
   const summary = `角色定妆照：${made.size}/${targets.length} 成功${performanceNote}`;
+  const runWithFailures = appendCharacterFailures(
+    { ...run, characterRefsDone: true },
+    "render_character_refs",
+    failures,
+  );
   return {
     ok: true,
     summary,
-    run: appendRunStep(
-      { ...run, characterRefsDone: true },
-      {
-        detail: summary,
-        kind: made.size === targets.length ? "info" : "warn",
-        ok: true,
-        ts: new Date().toISOString(),
-      },
-    ),
+    run: appendRunStep(runWithFailures, {
+      detail: summary,
+      kind: made.size === targets.length ? "info" : "warn",
+      ok: true,
+      ts: new Date().toISOString(),
+    }),
   };
 }
 
@@ -159,6 +185,7 @@ export async function execCharacterThreeViews(
   }
 
   const made = new Map<string, string>();
+  const failures: Array<string> = [];
   for (const character of targets) {
     const portrait = character.portraitUrl;
     if (typeof portrait !== "string" || portrait === "") {
@@ -176,8 +203,11 @@ export async function execCharacterThreeViews(
         workflowId: run.imageWorkflowId,
       });
       made.set(character.id, imageUrl);
-    } catch {
-      /* catch-ignore: 单角色失败：不影响其它角色与后续阶段；缺图仍能在工坊手动补。 */
+    } catch (error: unknown) {
+      /* 单角色失败：不影响其它角色与后续阶段；缺图仍能在工坊手动补，但原因必须留痕。 */
+      const detail = `角色 ${character.id} ${errorText(error, "三视图失败")}`;
+      logger.warn(`[run] project=${projectId} ${detail}`);
+      failures.push(detail);
     }
   }
 
@@ -192,17 +222,19 @@ export async function execCharacterThreeViews(
   });
 
   const summary = `角色三视图：${made.size}/${targets.length} 成功`;
+  const runWithFailures = appendCharacterFailures(
+    { ...run, characterThreeViewsDone: true },
+    "render_character_three_views",
+    failures,
+  );
   return {
     ok: true,
     summary,
-    run: appendRunStep(
-      { ...run, characterThreeViewsDone: true },
-      {
-        detail: summary,
-        kind: made.size === targets.length ? "info" : "warn",
-        ok: true,
-        ts: new Date().toISOString(),
-      },
-    ),
+    run: appendRunStep(runWithFailures, {
+      detail: summary,
+      kind: made.size === targets.length ? "info" : "warn",
+      ok: true,
+      ts: new Date().toISOString(),
+    }),
   };
 }
