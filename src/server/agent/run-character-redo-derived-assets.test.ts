@@ -15,6 +15,7 @@ vi.mock("~/server/db", async () => {
   return { db: createTestDb() };
 });
 
+import { isRecord } from "~/lib/is-record";
 import { productionRepository } from "~/lib/core/repository-production";
 import { normalizeProductionRun } from "~/lib/production/run-types";
 import { threeViewRefsOf } from "~/lib/workshop/acting-reference";
@@ -96,12 +97,15 @@ describe("execCharacterRedo · 视觉派生资产清理", () => {
     });
     expect(res.ok).toBe(true);
     const updated = await productionRepository.getForUser(USER, PROJ);
-    const characters = updated?.characters as Array<Record<string, unknown>>;
-    expect(characters[0]).toMatchObject({ appearance: "银发", costume: "黑风衣", rev: 2 });
-    expect(characters[0]?.portraits).toBeUndefined();
-    expect(characters[0]?.portraitUrl).toBeUndefined();
-    expect(characters[0]?.performanceUrl).toBeUndefined();
-    expect(characters[0]?.threeViewUrl).toBeUndefined();
+    const first = Array.isArray(updated?.characters) ? updated.characters[0] : undefined;
+    if (!isRecord(first)) {
+      throw new Error("角色未落库");
+    }
+    expect(first).toMatchObject({ appearance: "银发", costume: "黑风衣", rev: 2 });
+    expect(first.portraits).toBeUndefined();
+    expect(first.portraitUrl).toBeUndefined();
+    expect(first.performanceUrl).toBeUndefined();
+    expect(first.threeViewUrl).toBeUndefined();
     expect(threeViewRefsOf(updated?.characters, ["c1"])).toEqual([]);
     expect(res.run?.characterRefsDone).toBe(false);
     expect(res.run?.characterThreeViewsDone).toBe(false);
