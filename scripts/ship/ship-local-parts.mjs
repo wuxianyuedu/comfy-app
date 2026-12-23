@@ -116,6 +116,100 @@ export function probeRemoteRef(run, { remote, branch }) {
 }
 
 /**
+ * ref 冲突的**补一句读数**：本地跟踪引用与远端当前那一笔不一样时念出来。
+ *
+ * 分成一句单独的话而不是塞进 `classifyPushFailure` 的 note：后者是「下一动作」，这里
+ * 是「当时那两笔 sha 各是什么」—— 一条读数、一条出口，读的人不必在一句话里拆两件事。
+ * 两笔有一笔取不到、或本来就相同 ⇒ 一个字也不说（不冒充读数）。
+ *
+ * @param {{aheadCount: number | null, remoteSha: string | null, trackedSha: string | null}} probe
+ *   {@link probeRemoteRef} 的读数
+ * @param {{remote: string | null, branch: string}} ctx
+ * @returns {string | null} 念这一行的正文（不含 `[ship]` 前缀）；没读数时 null
+ */
+export function remoteRefMovedLine(probe, { remote, branch }) {
+  const { remoteSha, trackedSha } = probe;
+  if (!remote || !remoteSha || !trackedSha || remoteSha === trackedSha) {
+    return null;
+  }
+  return (
+    `这条 ref 的远端顶端是 ${short(remoteSha)}，而本地跟踪引用（refs/remotes/${remote}/${branch}）` +
+    `还停在 ${short(trackedSha)} —— 两份读数不一致，说明本地这份检出看到的不是远端现在那一笔` +
+    "（并发会话往同一条 ref 推过东西）。并哪几笔进来是人判，脚本不自动 pull / rebase。"
+  );
+}
+
+/**
+ * 「并行会话可能已在修同一处」的只读自查话术：远端顶端与本地跟踪引用不一致时给两行。
+ *
+ * 为什么要有这一格：CI 红派活可能同时落到两个同名短名的会话，后一个会话改完才在 push
+ * 撞 ref 冲突，白写一份等价补丁。修 CI 红的第一步（`--diagnose`）与每次 `ship` 阶段 0
+ * 都念一次这条读数：先 fetch 看远端那笔，若已经是同一处修复就别重写。
+ *
+ * 纯函数：读数取不到 / 两边一样 ⇒ 空数组（不编一条假告警）。
+ *
+ * @param {{aheadCount: number | null, remoteSha: string | null, trackedSha: string | null}} probe
+ * @param {{remote: string | null, branch: string}} ctx
+ * @returns {string[]}
+ */
+export function remoteMovedAdviceLines(probe, { remote, branch }) {
+  const moved = remoteRefMovedLine(probe, { remote, branch });
+  if (!moved || !remote || !probe.remoteSha) {
+    return [];
+  }
+  return [
+    `[ship] ⚠ 并行会话自查：${moved}`,
+    `[ship]   下一动作：先 \`git fetch ${remote}\` 再看远端那一笔` +
+      `（\`git log ${remote}/${branch} --not HEAD\` 或 \`git show ${short(probe.remoteSha)}\`）—— ` +
+      "若它已经是同一处修复（同文件 / 同根因），**不要重写、不要并轨**，直接复用远端那笔；" +
+      "只有确认是不同的改动，才走 merge / rebase。",
+  ];
+}
+
+/** 当前分支与它配的远端名（只读；配不到远端时回落 origin，本地跟踪引用不存在仍不会发 ls-remote）。 */
+export function currentBranchAndRemote(run) {
+  const branch = run("git", ["rev-parse", "--abbrev-ref", "HEAD"]).stdout.trim();
+  const remote =
+    run("git", ["config", "--get", `branch.${branch}.remote`]).stdout.trim() || "origin";
+  return { branch, remote };
+}
+
+/**
+ * 接线版并行会话自查：分支有本地跟踪引用时探一次远端，命中不一致就输出两行读数。
+ *
+ * 只读：只调 `probeRemoteRef`（`rev-parse` / `ls-remote` / `rev-list`），不 fetch、不改 ref、
+ * 不参与退码。新分支还没推过（没有跟踪引用）时不发 `ls-remote`。
+ *
+ * @param {{
+ *   run: (cmd: string, args: string[]) => {status: number, stdout: string},
+ *   log: (s: string) => void,
+ *   remote: string | null,
+ *   branch: string,
+ * }} ctx
+ * @returns {void}
+ */
+export function logParallelSessionAdvice({ run, log, remote, branch }) {
+  if (!remote || !branch || branch === "HEAD" || branch === "master") {
+    return;
+  }
+  const tracked = run("git", [
+    "rev-parse",
+    "--verify",
+    "--quiet",
+    `refs/remotes/${remote}/${branch}`,
+  ]);
+  if (tracked.status !== 0) {
+    return;
+  }
+  for (const line of remoteMovedAdviceLines(probeRemoteRef(run, { remote, branch }), {
+    remote,
+    branch,
+  })) {
+    log(line);
+  }
+}
+
+/**
  * 把 `git status --porcelain` 的输出**按列**分成「已暂存 / 未暂存（已修改）/ 未跟踪」三档。
  *
  * ⚠️ 必须按列取状态位，**绝不能先 `trim()`**：porcelain 每行是 `XY <路径>`，前两字符
