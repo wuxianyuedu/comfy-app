@@ -1,7 +1,8 @@
 import type { ApprovalMode, ProductionRun, RunSource, RunStatus } from "./run-types";
+import { applyRunFilmOptions, type RunFilmOptionsInput } from "./run-film-options";
 
 /** 启动 / 重启自主执行的请求字段（tRPC run.start 与 MCP 复合工具共用）。 */
-export type RunStartInput = {
+export type RunStartInput = RunFilmOptionsInput & {
   approvalMode?: ApprovalMode;
   autoReview?: boolean;
   /** 启动前把项目挂到这一集（episode.id）；只写归属，不进入 run 状态。 */
@@ -45,6 +46,7 @@ export function runStartDecision(
   return {
     noop: false,
     next: preserveProgress(current, {
+      ...applyRunFilmOptions(current, input),
       status: "running",
       approvalMode: input.approvalMode ?? current.approvalMode,
       goal: input.goal ?? current.goal,

@@ -175,47 +175,80 @@ async function selectionFor(opts: {
   });
 }
 
+/** 风格锚（skill slug）→ 提示词 / 负面；建片两条入口共用，查不到只保留 slug 不报错。 */
+async function resolveStyleAnchor(styleSlug?: string | null): Promise<{
+  negative?: string;
+  prompt?: string;
+}> {
+  if (styleSlug === undefined || styleSlug === null || styleSlug === "") {
+    return {};
+  }
+  const skill = await skillRepository.findBySlug(styleSlug);
+  if (!skill) {
+    return {};
+  }
+  return { prompt: skill.promptTemplate || undefined, negative: skill.negativePrompt ?? undefined };
+}
+
+/** 风格锚 + 视觉圣经 / 负面清单 → 剧本分镜提示词附加项（视觉圣经与风格锚同层汇入）。 */
+async function resolveCreateFilmStyle(
+  input: CreateFilmInput,
+): Promise<{ styleNegative?: string; stylePrompt?: string }> {
+  const anchor = await resolveStyleAnchor(input.styleSlug);
+  const visualBible = input.visualBible?.trim() ?? "";
+  const negativeExtra = input.negativeExtra?.trim() ?? "";
+  return {
+    stylePrompt: [anchor.prompt, visualBible].filter(Boolean).join(", ") || undefined,
+    styleNegative: [anchor.negative, negativeExtra].filter(Boolean).join(", ") || undefined,
+  };
+}
+
+/** 自由建片的持久化入参（缺省值集中于此，避免 createFilm 分支数超阈）。 */
+function buildCreateFilmPersistArgs(
+  input: CreateFilmInput,
+  context: {
+    fps: number;
+    framesPerShot: number;
+    selection: Awaited<ReturnType<typeof selectionFor>>;
+    shots: Awaited<ReturnType<typeof parseScriptToShots>>;
+    sizeSpec: ReturnType<typeof toSizeSpec>;
+  },
+) {
+  return {
+    userId: input.userId,
+    title: input.title,
+    script: input.script,
+    type: input.type ?? "short_video",
+    styleSlug: input.styleSlug ?? null,
+    sizeSpec: context.sizeSpec,
+    fps: context.fps,
+    framesPerShot: context.framesPerShot,
+    subtitleOn: input.subtitleOn ?? true,
+    bgmName: input.bgmName ?? null,
+    videoWorkflowId: input.videoWorkflowId ?? "",
+    imageWorkflowId: input.imageWorkflowId ?? "",
+    ttsWorkflowId: input.ttsWorkflowId ?? null,
+    wordSubtitleOn: input.wordSubtitleOn,
+    shotInputs: context.shots.map((shot) => ({
+      ...shot,
+      selection: context.selection ?? undefined,
+    })),
+  };
+}
+
 export async function createFilm(input: CreateFilmInput) {
   /* 成片画幅按尺寸表达存（数据库那一列是文本，存 JSON）；镜头侧存同一份尺寸表达
    * （工作流库工作流由封装层逐端口派值，不再折算成 "WxH"）。 */
   const sizeSpec = toSizeSpec(input.size ?? FILM_COMPOSE_SIZE);
   const fps = input.fps ?? 16;
   const framesPerShot = input.framesPerShot ?? 49;
-
-  let stylePrompt: string | undefined;
-  let styleNegative: string | undefined;
-  if (input.styleSlug !== undefined && input.styleSlug !== null && input.styleSlug !== "") {
-    const skill = await skillRepository.findBySlug(input.styleSlug);
-    if (skill) {
-      stylePrompt = skill.promptTemplate || undefined;
-      styleNegative = skill.negativePrompt ?? undefined;
-    }
-  }
-
-  /* 视觉圣经（ISSUE #5283）与风格锚同层汇入：风格锚给「画风」，视觉圣经给「这部剧的规矩」，
-   * 二者都不是新的提示词通道，只是 parseScriptToShots 已有的 stylePrompt/styleNegative 入参。 */
-  if (
-    input.visualBible !== undefined &&
-    input.visualBible !== null &&
-    input.visualBible.trim() !== ""
-  ) {
-    stylePrompt = [stylePrompt, input.visualBible.trim()].filter(Boolean).join(", ");
-  }
-  if (
-    input.negativeExtra !== undefined &&
-    input.negativeExtra !== null &&
-    input.negativeExtra.trim() !== ""
-  ) {
-    styleNegative = [styleNegative, input.negativeExtra.trim()].filter(Boolean).join(", ");
-  }
-
+  const { stylePrompt, styleNegative } = await resolveCreateFilmStyle(input);
   const shots = await parseScriptToShots(
     input.script,
     input.type ?? "short_video",
     stylePrompt,
     styleNegative,
   );
-
   const selection = await selectionFor({
     fps,
     frames: framesPerShot,
@@ -224,25 +257,9 @@ export async function createFilm(input: CreateFilmInput) {
     userId: input.userId,
     workflowId: input.videoWorkflowId ?? "",
   });
-
-  const filmId = await persistFilmWithShots({
-    userId: input.userId,
-    title: input.title,
-    script: input.script,
-    type: input.type ?? "short_video",
-    styleSlug: input.styleSlug ?? null,
-    sizeSpec,
-    fps,
-    framesPerShot,
-    subtitleOn: input.subtitleOn ?? true,
-    bgmName: input.bgmName ?? null,
-    videoWorkflowId: input.videoWorkflowId ?? "",
-    imageWorkflowId: input.imageWorkflowId ?? "",
-    ttsWorkflowId: input.ttsWorkflowId ?? null,
-    wordSubtitleOn: input.wordSubtitleOn,
-    shotInputs: shots.map((shot) => ({ ...shot, selection: selection ?? undefined })),
-  });
-
+  const filmId = await persistFilmWithShots(
+    buildCreateFilmPersistArgs(input, { fps, framesPerShot, selection, shots, sizeSpec }),
+  );
   await appendFilmLog(filmId, "success", `已生成分镜，共 ${shots.length} 个镜头`);
   if (selection !== null) {
     await appendFilmLog(filmId, "info", selectionSummary(selection));
@@ -263,9 +280,11 @@ export type CreateFilmFromProjectInput = {
   /** 只生成指定镜头（逐镜 retake）：缺省 = 全部镜头。 */
   shotIds?: Array<string>;
   size?: unknown;
+  /** 风格锚 slug（skill 模板）：并入逐镜提示词并落影片 styleSlug。 */
+  styleSlug?: string | null;
   subtitleOn?: boolean;
   title?: string;
-  /** 逐镜对白用的 T2S 工作流 id（ISSUE #5244）。 */
+  /** 逐镜对白用的 T2S 工作流 id。 */
   ttsWorkflowId?: string | null;
   type?: string;
   userId: string;
@@ -290,6 +309,19 @@ function resolveFilmPromptExtras(
   };
 }
 
+/** 项目建片的提示词附加项：风格锚与视觉圣经 / 禁止清单按同层顺序汇入。 */
+async function resolveProjectPromptExtras(
+  input: CreateFilmFromProjectInput,
+  row: Awaited<ReturnType<typeof productionRepository.getForUser>>,
+) {
+  const base = resolveFilmPromptExtras(input, row);
+  const style = await resolveStyleAnchor(input.styleSlug);
+  return {
+    visualBible: [style.prompt, base.visualBible.trim()].filter(Boolean).join(", "),
+    negativeExtra: [style.negative, base.negativeExtra.trim()].filter(Boolean).join(", "),
+  };
+}
+
 /** 组装建片持久化入参（缺省值集中于此，避免主流程圈复杂度超阈）。 */
 function buildProjectFilmPersistInput(
   input: CreateFilmFromProjectInput,
@@ -308,6 +340,7 @@ function buildProjectFilmPersistInput(
     title: input.title ?? row?.title ?? "未命名成片",
     script: row?.scriptMarkdown ?? "",
     type: input.type ?? row?.type ?? "short_video",
+    styleSlug: input.styleSlug ?? null,
     sizeSpec: resolved.sizeSpec,
     fps: resolved.fps,
     framesPerShot: resolved.framesPerShot,
@@ -350,7 +383,7 @@ export async function createFilmFromProject(input: CreateFilmFromProjectInput) {
    * 提示词强制清空，ISSUE #5536）；脏数据当没有绑定，不打断建片。 */
   const parsedCharacters = characterListSchema.safeParse(row?.characters);
   const characters = parsedCharacters.success ? parsedCharacters.data : [];
-  const { visualBible, negativeExtra } = resolveFilmPromptExtras(input, row);
+  const { visualBible, negativeExtra } = await resolveProjectPromptExtras(input, row);
 
   const shotInputs: Array<FilmShotInput> = shots.map((shot, i) => {
     const negative = appendPromptOnce(shot.negativePrompt, negativeExtra);

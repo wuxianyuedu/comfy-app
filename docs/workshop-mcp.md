@@ -193,6 +193,21 @@ CLI 自己也能站在项目这一侧：`pnpm agent:film --list-projects` 列出
 立即发起 run —— 它走应用内 MCP 的同一个 `workshop_create_session` 工具拿 projectId，
 不为 CLI 另立第二套建项目逻辑。两者都走与应用同端口的解析器，`--url` 可覆盖。
 
+照制作 playbook 走时，CLI 的成片参数与 `run.start` 同名贯通：
+
+```bash
+pnpm agent:film --project proj_... \
+  --visual-bible-file bible.md --negative-extra "no neon" \
+  --style <skill-slug> --size "16:9" --clarity 2k --fps 24 \
+  --episode ep_... --script-file script.md \
+  --image-workflow <img-wf> --video-workflow <vid-wf> --approval auto
+```
+
+`--script-file` 会在起跑前把剧本写进项目（跳过 LLM 从一句话扩写）；`--idea` 服务端上限
+500 字符，CLI 先校验并给可读错误。`--visual-bible-file` / `--negative-extra` 会并入逐镜生图
+与成片提示词；`--style` 走风格锚，`--size` / `--clarity` / `--fps` 落成片与逐镜参数；
+`--episode` 把项目挂到该集，成片随集归档。
+
 ## 范围与限制
 
 - **生图 / 生视频双通道**：`channel: "api"` 走用户配置的可控 HTTP 端点（与界面设置 UI 共享

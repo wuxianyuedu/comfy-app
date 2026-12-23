@@ -16,6 +16,7 @@ import { recoverFilmStart } from "~/server/agent/run-film-recovery";
 import { errorMessage, errorText } from "~/lib/error-message";
 
 import { nowIso, type ExecResult } from "./run-engine-execs-shared";
+import { filmOptionsFromRun } from "./run-film-options";
 
 /**
  * 一镜的**AI 双裁判**：文本评审必跑，视觉评审只在已出图时跑（没图就只看文本，
@@ -184,6 +185,7 @@ export async function execFilm(
   try {
     const { createFilmFromProject, startFilm } = await import("~/server/film/orchestrator");
     const created = await createFilmFromProject({
+      ...filmOptionsFromRun(run),
       userId,
       projectId,
       videoWorkflowId: run.videoWorkflowId || undefined,

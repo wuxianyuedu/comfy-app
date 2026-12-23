@@ -13,6 +13,7 @@ import {
   type ProductionRunView,
 } from "~/lib/production/run-types";
 import { errorMessage } from "~/lib/error-message";
+import { filmOptionsFromRun } from "./run-film-options";
 
 export type VideoExecResult = {
   error?: string;
@@ -64,6 +65,7 @@ export async function execVideos(
   try {
     const { createFilmFromProject, startFilm } = await import("~/server/film/orchestrator");
     const created = await createFilmFromProject({
+      ...filmOptionsFromRun(run),
       userId,
       projectId,
       videoWorkflowId: run.videoWorkflowId || undefined,

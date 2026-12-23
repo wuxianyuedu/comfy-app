@@ -1,0 +1,131 @@
+// createFilmFromProject 的成片参数：风格锚 / 视觉圣经 / 负面 / 画幅 / 帧率落进成片与镜头。
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+type CreatedShot = { negative?: unknown; params?: unknown; prompt?: unknown };
+
+const filmRepo = vi.hoisted(() => ({
+  create: vi.fn((_input: Record<string, unknown>, _tx?: unknown) => Promise.resolve({ id: "f1" })),
+  appendLog: vi.fn(() => undefined),
+}));
+const shotRepo = vi.hoisted(() => ({
+  createMany: vi.fn((_filmId: string, _shots: Array<CreatedShot>, _tx?: unknown) =>
+    Promise.resolve(undefined),
+  ),
+}));
+const skillRepo = vi.hoisted(() => ({
+  findBySlug: vi.fn(
+    (_slug: string): { negativePrompt?: string; promptTemplate: string } | null => null,
+  ),
+}));
+const workflowRepo = vi.hoisted(() => ({
+  listByUser: vi.fn(() => Promise.resolve([])),
+}));
+vi.mock("~/lib/core/repository", () => ({
+  filmRepository: filmRepo,
+  filmShotRepository: shotRepo,
+  skillRepository: skillRepo,
+  workflowTemplateRepository: workflowRepo,
+}));
+const prodRepo = vi.hoisted(() => ({
+  getForUser: vi.fn(),
+}));
+vi.mock("~/lib/core/repository-production", () => ({ productionRepository: prodRepo }));
+vi.mock("~/lib/db", () => ({
+  db: { transaction: async <T>(fn: (tx: unknown) => Promise<T>) => fn({}) },
+}));
+const logger = vi.hoisted(() => ({
+  debug: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+}));
+vi.mock("~/lib/core/logger", () => ({ logger }));
+
+import { createFilmFromProject } from "~/server/film/film-create";
+
+const PROD_ROW = {
+  title: "项目片",
+  type: "animation",
+  scriptMarkdown: "# 剧本",
+  visualBible: "",
+  negativeExtra: "",
+  characters: [],
+  shots: [
+    {
+      id: "s1",
+      index: 0,
+      prompt: "镜头提示",
+      negativePrompt: "原有负面",
+      characterIds: [],
+      params: {},
+      status: "idle",
+      rev: 0,
+    },
+  ],
+};
+
+function createdShotArgs(): Array<CreatedShot> {
+  return shotRepo.createMany.mock.calls[0]?.[1] ?? [];
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  prodRepo.getForUser.mockResolvedValue(PROD_ROW);
+  skillRepo.findBySlug.mockReturnValue(null);
+  filmRepo.create.mockResolvedValue({ id: "f1" });
+});
+
+describe("createFilmFromProject · 成片参数", () => {
+  it("风格锚 / 视觉圣经 / 负面 / 画幅 / 帧率写进影片与逐镜提示词", async () => {
+    skillRepo.findBySlug.mockReturnValue({
+      promptTemplate: "anime style",
+      negativePrompt: "no photo",
+    });
+    await createFilmFromProject({
+      userId: "u1",
+      projectId: "p1",
+      styleSlug: "anime",
+      visualBible: "冷蓝夜景",
+      negativeExtra: "no neon",
+      size: { ratio: "9:16", clarity: "2k" },
+      fps: 24,
+      videoWorkflowId: "vid",
+      imageWorkflowId: "img",
+    });
+    const filmInput = filmRepo.create.mock.calls[0]?.[0] ?? {};
+    expect(filmInput.styleSlug).toBe("anime");
+    expect(filmInput.fps).toBe(24);
+    expect(JSON.parse(String(filmInput.size))).toMatchObject({
+      ratio: "9:16 竖屏",
+      clarity: "2k",
+    });
+
+    const shots = createdShotArgs();
+    expect(shots).toHaveLength(1);
+    expect(String(shots[0]!.prompt)).toContain("镜头提示");
+    expect(String(shots[0]!.prompt)).toContain("anime style");
+    expect(String(shots[0]!.prompt)).toContain("冷蓝夜景");
+    expect(String(shots[0]!.negative)).toContain("原有负面");
+    expect(String(shots[0]!.negative)).toContain("no photo");
+    expect(String(shots[0]!.negative)).toContain("no neon");
+    expect(shots[0]!.params).toMatchObject({
+      fps: 24,
+      size: { ratio: "9:16 竖屏", clarity: "1M", multiple: 64 },
+    });
+  });
+
+  it("不传时沿用项目视觉圣经 / 负面，且不查风格锚", async () => {
+    prodRepo.getForUser.mockResolvedValue({
+      ...PROD_ROW,
+      visualBible: "项目圣经",
+      negativeExtra: "项目负面",
+    });
+    await createFilmFromProject({ userId: "u1", projectId: "p1" });
+    expect(skillRepo.findBySlug).not.toHaveBeenCalled();
+    const shots = createdShotArgs();
+    expect(String(shots[0]!.prompt)).toContain("项目圣经");
+    expect(String(shots[0]!.negative)).toContain("项目负面");
+    const filmInput = filmRepo.create.mock.calls[0]?.[0] ?? {};
+    expect(filmInput.styleSlug).toBeNull();
+  });
+});
