@@ -82,13 +82,13 @@ export function isImageTaskType(type: string): boolean {
   return !isVideoMode(type) && !AUDIO_MODE_RE.test(type.trim());
 }
 
-type FinalizeJsonData = {
+export type FinalizeJsonData = {
   params: unknown;
   resultImages: unknown;
   workflowSnapshot?: unknown;
 };
 
-type FinalizeImageRow = {
+export type FinalizeImageRow = {
   height?: number | null;
   isCover: boolean;
   localPath: string;
@@ -98,7 +98,7 @@ type FinalizeImageRow = {
   width?: number | null;
 };
 
-type ProgressNodeSnapshot = {
+export type ProgressNodeSnapshot = {
   classType?: string;
   id: string;
   label?: string;

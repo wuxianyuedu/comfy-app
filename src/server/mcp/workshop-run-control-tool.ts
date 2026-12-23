@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import type { RunControlVerb } from "~/lib/production/run-control";
 
-type WorkshopRunController = {
+export type WorkshopRunController = {
   controlRun(sessionId: string, verb: RunControlVerb): Promise<unknown>;
 };
 

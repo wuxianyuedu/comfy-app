@@ -6,7 +6,7 @@ import type { RunStartInput } from "~/lib/production/run-control";
 import { APPROVAL_MODES, type ProductionRun } from "~/lib/production/run-types";
 import type { StartRunResult, WorkshopMediaExecutor } from "./media-executor";
 
-type RunNextStopOrchestrator = {
+export type RunNextStopOrchestrator = {
   getRunStatus(sessionId: string): Promise<{
     action: unknown;
     projectId: string | null;

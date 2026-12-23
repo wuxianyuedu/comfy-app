@@ -7,7 +7,7 @@ import { state, log, persistLogs, persistRawCli, forgetTaskFootprint } from "./r
 import { kickQueue } from "./executor-continuation";
 import type { GetViewLike, resolveRuntimeLogger } from "./executor-finalize-deps";
 
-type SavedArtifact = { localPath: string; mediaType: string };
+export type SavedArtifact = { localPath: string; mediaType: string };
 
 /**
  * 读一个产物的字节：`subfolder` / `type` 来自 ComfyUI 的 history 回执（外部 JSON），

@@ -20,7 +20,7 @@ import type {
   WorkshopMediaExecutor,
 } from "~/server/mcp/media-executor";
 
-type Owner = { projectId: string; userId: string };
+export type Owner = { projectId: string; userId: string };
 
 export function reviewMethods(
   resolveOwner: (sessionId: string) => Promise<Owner>,

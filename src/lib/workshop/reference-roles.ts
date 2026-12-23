@@ -84,7 +84,7 @@ export function referenceRoleAnnotation(
     .join(", ");
 }
 
-type OrderedReference = { role: ReferenceRole; url: string };
+export type OrderedReference = { role: ReferenceRole; url: string };
 
 /** 按 identity 职责入槽：空地址跳过、满 16 张截断。三视图与定妆照回落共用这一小步。 */
 function appendIdentity(
