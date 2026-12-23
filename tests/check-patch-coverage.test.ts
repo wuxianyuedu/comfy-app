@@ -2,22 +2,24 @@
  * patch coverage 判据自测（ISSUE #2687 / §11.7 读数档）。
  *
  * 这一格判的是「这次 diff 的新增/改动行 ∩ 未被覆盖的行」—— #2669 撤掉整体门槛后
- * 覆盖率维度唯一的可行动红。三条契约在这里钉死：
- *   ① 分母口径写死在判据里（src/ 的 ts/tsx，不含测试自身 / 声明 / 生成物）；
- *   ② 「lcov 整份缺失」的文件 = 全部改动行未覆盖（「没进报告」≠「测过了」）；
- *   ③ 读数档默认退 0（哪怕 0%），`--strict` 显式在场才判红。
+ * 覆盖率维度唯一的可行动红。四条契约在这里钉死：
+ *   ① 分母口径写死在判据里并与 `coverage.include` 同源（不在收集面的源码单列、不判红）；
+ *   ② 「lcov 整份缺失」的在量程文件 = 全部改动行未覆盖（「没进报告」≠「测过了」）；
+ *   ③ 读数档默认退 0（哪怕 0%），`--strict` 显式在场才判红；
+ *   ④ 不在 `coverage.include` 量程内的改动文件单列读数，不折成 0% 未覆盖。
  */
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { gitSandboxEnv } from "./helpers/git-sandbox-env";
 import {
   computePatchCoverage,
   coverageExemptReason,
+  inCoverageScope,
   inDenominator,
   main,
   mergeLcovMaps,
@@ -57,15 +59,39 @@ function diffOf(files: Array<{ file: string; lines: Array<string>; newStart: num
 }
 
 describe("patch coverage —— 分母口径（写死在判据里，#2687）", () => {
-  it("src/ 的 ts/tsx 在分母内；测试自身 / 声明 / 生成物不在", () => {
+  it("分母 = src 的 ts/tsx ∩ coverage.include；测试自身 / 声明 / 生成物 / 量程外组件不在", () => {
+    expect(inCoverageScope("src/components/ui/error-boundary.tsx")).toBe(true);
+    expect(inCoverageScope("src/components/ui/bar.tsx")).toBe(false);
+    expect(inCoverageScope("src/app/workspace/page.tsx")).toBe(true);
+    expect(inCoverageScope("src/app/somewhere/page.tsx")).toBe(false);
     expect(inDenominator("src/lib/foo.ts")).toBe(true);
-    expect(inDenominator("src/components/ui/bar.tsx")).toBe(true);
+    expect(inDenominator("src/components/ui/error-boundary.tsx")).toBe(true);
+    expect(inDenominator("src/components/ui/bar.tsx")).toBe(false);
     expect(inDenominator("src/lib/foo.test.ts")).toBe(false);
     expect(inDenominator("tests/lib/foo.test.ts")).toBe(false);
     expect(inDenominator("src/lib/types.d.ts")).toBe(false);
     expect(inDenominator("src/generated/whatever.ts")).toBe(false);
     expect(inDenominator("docs/api/marker.ts")).toBe(false);
     expect(inDenominator("scripts/tool.mjs")).toBe(false);
+  });
+
+  it("不在 coverage.include 量程内的改动文件单列读数，不计入分母", () => {
+    const diffText = diffOf([
+      {
+        file: "src/components/studio/hooks/Unregistered.ts",
+        newStart: 1,
+        lines: ["export const x = 1;"],
+      },
+      { file: "src/lib/x.ts", newStart: 10, lines: ["const a = 1;"] },
+    ]);
+    const r = computePatchCoverage({
+      diffText,
+      lcovMaps: [parseLcov(lcov([["src/lib/x.ts", [[10, 1]]]]))],
+    });
+    expect(r.perFile.map((f) => f.file)).toEqual(["src/lib/x.ts"]);
+    expect(r.outOfScope).toEqual(["src/components/studio/hooks/Unregistered.ts"]);
+    expect(r.total).toBe(1);
+    expect(r.covered).toBe(1);
   });
 
   it("分母 = 代码行（空行与纯注释剔除）；有 DA 交点的档由 DA 再剔一层", () => {
@@ -156,8 +182,8 @@ describe("patch coverage —— CLI 三态", () => {
       env: gitSandboxEnv(),
     });
     const base = git("rev-parse", "HEAD");
-    mkdirSync(join(repo, "src"), { recursive: true });
-    writeFileSync(join(repo, "src", "probe.ts"), "export const p = 1;\n", "utf8");
+    mkdirSync(join(repo, "src", "lib"), { recursive: true });
+    writeFileSync(join(repo, "src", "lib", "probe.ts"), "export const p = 1;\n", "utf8");
     execFileSync("git", ["add", "-A"], { cwd: repo, env: gitSandboxEnv() });
     execFileSync("git", ["commit", "-q", "-m", "feat: probe"], { cwd: repo, env: gitSandboxEnv() });
     // lcov：该文件没有条目（从未被加载）⇒ 改动行全部未覆盖 = 0%
@@ -231,7 +257,7 @@ describe("PR 档接线与覆盖率量程", () => {
 
 describe("patch coverage —— --lcov-dir 无数据时的两态", () => {
   /** 造一个最小的临时 git 仓并返回 base sha；`changed` 决定这次提交改什么。 */
-  function repoWithChange(changed: "docs" | "src"): { base: string; repo: string } {
+  function repoWithChange(changed: "docs" | "src" | "outOfScope"): { base: string; repo: string } {
     const repo = mkdtempSync(join(tmpdir(), "patch-cov-empty-"));
     tmpDirs.push(repo);
     const git = (...args: Array<string>) =>
@@ -245,9 +271,16 @@ describe("patch coverage —— --lcov-dir 无数据时的两态", () => {
     const base = git("rev-parse", "HEAD");
     if (changed === "docs") {
       writeFileSync(join(repo, "README.md"), "changed\n", "utf8");
+    } else if (changed === "outOfScope") {
+      mkdirSync(join(repo, "src", "components"), { recursive: true });
+      writeFileSync(
+        join(repo, "src", "components", "Unregistered.tsx"),
+        "export const x = 1;\n",
+        "utf8",
+      );
     } else {
-      mkdirSync(join(repo, "src"), { recursive: true });
-      writeFileSync(join(repo, "src", "probe.ts"), "export const p = 1;\n", "utf8");
+      mkdirSync(join(repo, "src", "lib"), { recursive: true });
+      writeFileSync(join(repo, "src", "lib", "probe.ts"), "export const p = 1;\n", "utf8");
     }
     execFileSync("git", ["add", "-A"], { cwd: repo, env: gitSandboxEnv() });
     execFileSync("git", ["commit", "-q", "-m", "change"], { cwd: repo, env: gitSandboxEnv() });
@@ -262,5 +295,28 @@ describe("patch coverage —— --lcov-dir 无数据时的两态", () => {
   it("有分母内改动行却没有 coverage-patch/.info ⇒ 退 2（没跑起来不读成绿）", () => {
     const { repo, base } = repoWithChange("src");
     expect(main(["--lcov-dir", "coverage-patch", "--base", base], repo)).toBe(2);
+  });
+
+  it("只有 coverage.include 量程外文件改动 ⇒ 缺报告也不误红，读数单列量程外", () => {
+    const { repo, base } = repoWithChange("outOfScope");
+    const lcovDir = join(repo, "coverage");
+    mkdirSync(lcovDir, { recursive: true });
+    writeFileSync(join(lcovDir, "lcov.info"), lcov([]), "utf8");
+    const writes: Array<string> = [];
+    const spy = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      writes.push(String(chunk));
+      return true;
+    });
+    try {
+      expect(main(["--lcov", "coverage/lcov.info", "--base", base, "--strict", "60"], repo)).toBe(
+        0,
+      );
+    } finally {
+      spy.mockRestore();
+    }
+    const out = writes.join("");
+    expect(out).toContain("不在 coverage.include 量程内");
+    expect(out).toContain("src/components/Unregistered.tsx");
+    expect(out).not.toContain("读数缺失");
   });
 });

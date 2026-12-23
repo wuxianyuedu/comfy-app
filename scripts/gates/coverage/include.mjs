@@ -21,7 +21,7 @@ export const COVERAGE_INCLUDE = [
    * **静默失效**的条目（`ui/file-picker.tsx` / `ui/use-flash-state.ts`
    * 就是这样挂了一整轮：门槛写着 95/90/95/100，报告里查无此文件）。
    * 新增 `ui/` 出口门槛时**两处同批改**：本数组 + `thresholds`。 */
-  /* ErrorBoundary 的 override 改动进过 patch coverage 分母（无 include 会被判读数缺失） */
+  /* ErrorBoundary 的 override 进过覆盖率上报面（计入报告与后续门槛读数） */
   "src/server/db/json-columns.ts",
   "src/components/ui/error-boundary.tsx",
   "src/components/ui/file-picker.tsx",
@@ -278,8 +278,8 @@ export const COVERAGE_INCLUDE = [
    * 两个薄 hook（`use-workspace-tabs.ts` / `use-title-bar-tabs-active.ts`）刻意不设门槛：
    * 规则与判据分别已在 `workspace-tabs.ts` 与壳的 derive 层有主，
    * 给接线设门槛等于替别人记账。
-   * `use-workspace-tabs.ts` 仍须进 `coverage.include`（PR 档 patch coverage 的分母口径）：
-   * 不在收集面里的文件 lcov 里没有条目 ⇒ 改动行被判「读数缺失 = 全部未覆盖」，
+   * `use-workspace-tabs.ts` 仍保留在 `coverage.include`（进入上报面，便于读取执行读数）；
+   * PR 档 patch coverage 的分母已与本清单同源，量程外改动只单列提示、不再判红。
    * 与设门槛是两件事 —— 这里只让它进面，不立桶。 */
   "src/components/studio/hooks/use-workspace-tabs.ts",
   "src/components/studio/SidebarTempTabs.tsx",
@@ -370,9 +370,8 @@ export const COVERAGE_INCLUDE = [
    * 会让门槛静默失效（`ui/file-picker.tsx` 的前车之鉴）。 */
   "src/components/studio/ShellTabs.tsx",
   /* 去重/抽共享这一批把重复实现合到共用件上（日志弹窗壳、导出按钮、评审 hook、
-   * 文件级 diff 共用件、脸库改走共用引擎），改动面落在 `src/components/**` ——
-   * 这些文件原先不在收集面里，PR 档 patch coverage 会把「没进报告」读成「全部未覆盖」。
-   * 这里只让它们进面（只上报、不立桶），与给 `ui/` 立门槛是两件事。 */
+   * 文件级 diff 共用件、脸库改走共用引擎），改动面落在 `src/components/**`。
+   * 这里只让它们进覆盖率上报面（只上报、不立桶），与给 `ui/` 立门槛是两件事。 */
   "src/components/studio/workflow-library/WorkflowRunLogModal.tsx",
   "src/components/studio/logs/TaskLogModalShell.tsx",
   "src/components/studio/queue/QueueTaskLogModal.tsx",
