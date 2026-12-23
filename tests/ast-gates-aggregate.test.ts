@@ -16,7 +16,7 @@ const REPO_ROOT = resolve(".");
 const AGG = join(REPO_ROOT, "scripts", "gates", "run-ast-gates.cjs");
 const HOOK = join(REPO_ROOT, ".githooks", "pre-commit");
 
-/** 聚合档 / 单条脚本都需要的 6 条判据（**这张表与 `run-ast-gates.cjs` 的 GATES 同批**）。 */
+/** 聚合档 / 单条脚本都需要的判据（**这张表与 `run-ast-gates.cjs` 的 GATES 同批**）。 */
 const GATES = [
   "gates/check-react-updater-purity.cjs",
   "gates/check-non-null-assertions.cjs",
@@ -27,6 +27,7 @@ const GATES = [
   "gates/check-idempotency.cjs",
   "gates/check-function-complexity.cjs",
   "gates/check-swallowed-errors.cjs",
+  "gates/check-view-hotspots.cjs",
 ];
 
 /** 跑一个脚本，归一成 `{code, output}`（stdout+stderr 合并）。 */
@@ -46,7 +47,7 @@ function gateLines(output: string): Array<string> {
 }
 
 describe("run-ast-gates.cjs（AST 判据聚合档，ISSUE #1747 续）", () => {
-  it("`--list` 的清单与脚本里 GATES 表的 7 条一致（新增判据忘了登记会被这里抓住）", () => {
+  it("`--list` 的清单与脚本里 GATES 表一致（新增判据忘了登记会被这里抓住）", () => {
     const { code, output } = run(AGG, ["--list"]);
     expect(code).toBe(0);
     const listed = output

@@ -683,6 +683,33 @@
       "kind": "threshold",
       "strictness": "larger-is-looser",
       "why": "改动到的函数形参个数上限：全仓最大 5、>5 存量 0；与 oxlint eslint/max-params 的 5 同值（两条判据同值不冲突）。"
+    },
+    {
+      "file": "scripts/gates/check-view-hotspots.cjs",
+      "const": "MAX_IMPORTS",
+      "value": 25,
+      "unit": "条",
+      "kind": "threshold",
+      "strictness": "larger-is-looser",
+      "why": "视图热点增量档：触及文件的 import 声明上限；超限说明组件扇出过大，应收敛到控制器 hook / 展示件分层（存量未触及不阻断）。"
+    },
+    {
+      "file": "scripts/gates/check-view-hotspots.cjs",
+      "const": "MAX_FN_LINES",
+      "value": 200,
+      "unit": "行",
+      "kind": "threshold",
+      "strictness": "larger-is-looser",
+      "why": "视图热点增量档：触及文件中的 hook/组件函数本体行数上限；超限应按职责拆分（存量未触及不阻断）。"
+    },
+    {
+      "file": "scripts/gates/check-view-hotspots.cjs",
+      "const": "MAX_PROPS",
+      "value": 12,
+      "unit": "个",
+      "kind": "threshold",
+      "strictness": "larger-is-looser",
+      "why": "视图热点增量档：触及组件首参对象解构属性数上限；超限应按语义分组为 actions/selection 等子对象（存量未触及不阻断）。"
     }
   ],
   "$notCovered": {
