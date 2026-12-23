@@ -43,7 +43,7 @@ function isSettingsPatch(v: unknown): v is Partial<WorkshopApiSettings> {
 }
 
 let cache: WorkshopApiSettings | null = null;
-/** 缓存对应的文件指纹（#4231）：与 `~/lib/workshop/api-channel.server` 同一机制 ——
+/** 缓存对应的文件指纹：与 `~/lib/workshop/api-channel.server` 同一机制 ——
  * 原先缓存一旦建立就永不失效，设置页（Next 进程）对同一份文件的写入，MCP 这个
  * 长驻进程永远读不到：用户改了 apiKey/endpoint，MCP 工具拿到的还是旧值。 */
 let cacheFingerprint = "";
@@ -134,8 +134,8 @@ async function readResponseBufferCapped(res: Response, maxBytes: number): Promis
       }
     }
   } finally {
-    /* 超限抛出时取消流（收口在 `cancelBodyReader`，ISSUE #4796）：releaseLock
-     * 不停上游，剩余字节会继续进无人读取的 socket 直到超时（ISSUE #4218）；
+    /* 超限抛出时取消流（收口在 `cancelBodyReader`）：releaseLock
+     * 不停上游，剩余字节会继续进无人读取的 socket 直到超时；
      * 正常读完时 cancel 是无操作。 */
     cancelBodyReader(reader);
   }
@@ -149,7 +149,7 @@ export async function resolveMediaDataUrl(ref: string): Promise<string> {
   if (isInlineMedia(ref)) {
     return ref;
   }
-  /* 走与 Next 侧 safeFetch 同一份 SSRF 判据（#4452）：ref 会来自模型/客户端给的
+  /* 走与 Next 侧 safeFetch 同一份 SSRF 判据：ref 会来自模型/客户端给的
    * Shot.imageUrl，裸 fetch 等于让服务端代发对内网/云元数据的请求。scenario 用
    * remote-media（只放行公网目标）；超时预算维持 30s。 */
   const res = await safeFetch(ref, {

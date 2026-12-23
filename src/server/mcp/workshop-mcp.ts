@@ -272,7 +272,7 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
       },
     },
     async (args) => {
-      /* 联动校验只提示不阻断（ISSUE #5333）：形状合法但字段之间不自洽时记可读 warn。 */
+      /* 联动校验只提示不阻断：形状合法但字段之间不自洽时记可读 warn。 */
       const warnings = storyboardFieldWarnings(args.shots);
       if (warnings.length > 0) {
         logger.warn(`workshop_set_storyboard 字段联动提示：${warnings.join("；")}`);

@@ -139,7 +139,7 @@ export type CreateSessionInput = {
   idea?: string;
   logline?: string;
   /** 可选：绑定界面侧**既有**项目（proj_* = production.id）。缺省新建一对
-   *  project + production 行；给了就必须存在且归属一致（桥的口径，#2482）。 */
+   * project + production 行；给了就必须存在且归属一致（桥的口径）。 */
   projectId?: string | null;
   title?: string;
   tone?: string;
@@ -199,7 +199,7 @@ export async function createSession(
   input: CreateSessionInput = {},
 ): Promise<{ projectId: string; sessionId: string }> {
   const id = createId();
-  // 桥（#2482）：每个新会话创建即绑定一份界面真值（project + production），
+  // 桥：每个新会话创建即绑定一份界面真值（project + production），
   // 外部 AI 写的内容从第一刻起就在界面上可见（FR-AG-01③）。
   const ownerId = await resolveOwnerUserId(input.userId ?? null);
   const projectId = await ensureProductionProject(
@@ -235,7 +235,7 @@ export async function getSession(id: string): Promise<WorkshopSessionState | nul
     return null;
   }
   const state = rowToState(row);
-  // 桥（#2482）：绑定过的会话，内容权威读在 production——人在界面改了，
+  // 桥：绑定过的会话，内容权威读在 production——人在界面改了，
   // AI 下一次 get 读到的就是新的（FR-AG-01①「人改 AI 见」）。
   if (row.projectId !== null) {
     const content = await readProductionContent(row.projectId);
@@ -247,7 +247,7 @@ export async function getSession(id: string): Promise<WorkshopSessionState | nul
 }
 
 export async function listSessions(): Promise<Array<WorkshopSessionSummary>> {
-  /* #4421：列表只要摘要（summarize 只消费 id/title/长度/计数），内容 JSON 列
+  /* 列表只要摘要（summarize 只消费 id/title/长度/计数），内容 JSON 列
    * （idea / scriptMarkdown / scenes / characters / shots）整批拉回内存只留摘要
    * ——会话表没有清理路径、只增不减，列表随历史长度线性变慢。投影改按需取
    * 标量 + length() / json_array_length()；内容本体留给 getSession 的单行读。 */
@@ -298,14 +298,14 @@ export async function listSessions(): Promise<Array<WorkshopSessionSummary>> {
 export async function updateState(
   id: string,
   state: WorkshopSessionState,
-  /** 变更基线（ISSUE #4730）：会话加载时的状态快照。给出时 production 按列
+  /** 变更基线：会话加载时的状态快照。给出时 production 按列
    *  比对、只写会话真正改过的列（shots 按 shotId 叠加合并）——MCP 慢 IO 期间
    *  界面的并发改动不再被旧快照整列覆盖。 */
   baseline?: WorkshopSessionState,
 ): Promise<void> {
   await workshopDb.transaction(
     async (tx) => {
-      /* 行存在性检查移入事务内（ISSUE #4730）：会话在慢 IO 期间被删时，
+      /* 行存在性检查移入事务内：会话在慢 IO 期间被删时，
        * 在途变更不再把旧快照写进 production（原先事务外的检查 + 事务内
        * UPDATE 0 行会静默通过）。 */
       const rows = await tx
@@ -348,7 +348,7 @@ export async function updateState(
 
 export async function deleteSession(id: string): Promise<boolean> {
   const result = await workshopDb.delete(workshopSession).where(eq(workshopSession.id, id));
-  // node:sqlite 的 sqlite-proxy run 结果给 changes（libsql ResultSet 的 rowsAffected 已随驱动退场，#3171）：
+  // node:sqlite 的 sqlite-proxy run 结果给 changes（libsql ResultSet 的 rowsAffected 已随驱动退场）：
   // drizzle 的 SqliteRemoteResult 类型只声明 rows，故按驱动实际返回形状取一次；
   // 只有数字才认，外来/异常值按 0 回落。
   const changes = asRecord(result)?.changes;
