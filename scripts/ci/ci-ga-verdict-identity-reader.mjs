@@ -159,12 +159,12 @@ export function makeIdentityReader(io) {
           if (version === null) {
             version = io.run === null ? "(这一跑没有执行者)" : io.version(io.run) || "(读不到版本)";
           }
-          io.log(`[ga-readout]   执行者：cnb ${version}`);
-          /* 应答里有哪些键（只念键名）：`data` 在 ⇒ 平台答了、只是这一笔还没有正文；
-           * `data` 不在 ⇒ 读错了格，或应答形状变了。两者下一步相反，别念成同一句。 */
-          if (responseShape !== "") {
-            io.log(`[ga-readout]   应答顶层键：${responseShape}`);
-          }
+          /* 骨架档的两枚诊断合成一行（读数、不是判据）：执行者版本区分「容器里那份 cnb
+           * 与本机不同」；应答键区分「平台答了只是没正文」与「读错了格 / 形状变了」。 */
+          io.log(
+            `[ga-readout]   骨架诊断：执行者：cnb ${version} · 应答顶层键：${responseShape}` +
+              "（data 在 ⇒ 平台答了，只是这一笔还没正文）",
+          );
         }
       }
       /* 返回面把 `pending` 收成必填（缓存里那份也补过同一枚）：读者不必分「缓存命中

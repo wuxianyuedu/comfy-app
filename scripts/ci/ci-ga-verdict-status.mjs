@@ -737,8 +737,7 @@ export function readCallbackOwners({
       log(
         absent
           ? "[ga-readout] 归属：这台机器上没有 `cnb`（执行者不在场）⇒ 归属链一条都发不出去（照旧入账，不改判决）"
-          : "[ga-readout] 归属：这一跑是 PR 事件，注入的令牌按平台形态恒无 `repo-cnb-history:r`（结构性缺省，PR 档没有开关可改）" +
-              "⇒ 本跑一次构建列表查询都不发，归属走构建记录与标题那两路（照旧入账，不改判决）",
+          : "[ga-readout] 归属：PR 档令牌恒无 `repo-cnb-history:r` ⇒ 一次构建列表查询都不发，归属走剩余两路（照旧入账，不改判决）",
       );
     }
     if (!absent) {

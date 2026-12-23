@@ -641,12 +641,12 @@ export async function main(io = {}) {
        * （ISSUE #6491）：与 `finishLine` / `finishHints` 是同一个收工口的四句话，搬出去
        * 只为把这份文件从 `max-lines` 的余量上让开 —— 判据与退码一个字未改。 */
       return finishAndExit({
-        attributionLines,
+        attributionLines: (s, m, p) => attributionLines(s, m, p, bind.lastBinding()),
         code,
         codeWithOwner,
         emitNoFact,
         errorLogsHint,
-        greenCredentialLines,
+        greenCredentialLines: (s) => greenCredentialLines(s, bind.lastBinding()),
         hints: {
           notOurs,
           ownerIdentifiedBySelfReport,

@@ -5205,6 +5205,51 @@ describe("绿档念得出「凭什么是绿的」（ISSUE #6478）", () => {
     }
   });
 
+  it("绑定注解已定案 ⇒ 凭据念定案一行，不再误报「归属未认出」（读数层接上主证据）", () => {
+    /* 绑定注解里就带着回调自报的 PR 号（ga-pr）—— 凭据层直接消费它，不再走
+     * 「读回调日志正文」那条骨架路（PR 档上它结构性读不到）。
+     * （PR 号经变量拼进期望串：源码行不带 tracker 形态，§13.13。） */
+    const pr = "7291";
+    const lines = greenCredentialLines(
+      { present: true, state: "success" },
+      { decided: true, sn: "cnb-2so-1kagenqei", pr },
+    ).join("\n");
+    expect(lines).toContain("归属已由绑定注解定案");
+    expect(lines).toContain("回调 build=cnb-2so-1kagenqei");
+    expect(lines).toContain(`自报 PR #${pr}`);
+    expect(lines).toContain("属常态");
+    expect(lines).not.toContain("归属未认出");
+    expect(lines).not.toContain("零信息量");
+  });
+
+  it("绑定未定案 ⇒ 凭据保持警示一行（零信息量的绿要记账），判据不接绑定", () => {
+    const lines = greenCredentialLines(
+      { denied: true, present: true, state: "success" },
+      { decided: false, sn: "", pr: "" },
+    ).join("\n");
+    expect(lines).toContain("凭什么是绿的：**归属未认出**");
+    expect(lines).toContain("这是读数、不是判据");
+    expect(lines).toContain("403");
+  });
+
+  it("attributionLines：绑定定案时尾注念「归属已由绑定注解定案」，不再念「缺 sha 读数」", () => {
+    const status = {
+      context: "cnb/api_trigger_ga_verdict/pipeline-1(GA 判决回调（骨架·休眠）)",
+      sn: "cnb-2so-1kagenqei",
+      sha: "",
+      updatedAt: "",
+    };
+    const pr = "7291";
+    const lines = attributionLines(status, MERGE_SHA, "", {
+      decided: true,
+      sn: "cnb-2so-1kagenqei",
+      pr,
+    }).join("\n");
+    expect(lines).toContain("归属已由绑定注解定案");
+    expect(lines).toContain(`自报 PR #${pr}`);
+    expect(lines).not.toContain("归属不可判");
+  });
+
   it("主流程判绿 ⇒ 凭据那一行在，退码仍是 0（读数不改三态）", async () => {
     const lines: Array<string> = [];
     const code = await main({
@@ -5217,7 +5262,10 @@ describe("绿档念得出「凭什么是绿的」（ISSUE #6478）", () => {
     expect(code).toBe(0);
     const all = lines.join("\n");
     expect(all).toContain("凭什么是绿的");
-    expect(all).toContain("认出了归属");
+    /* 这一路（读权 403 + 自报骨架）落的是「归属未认出」档 —— 别拿「认出了归属」当
+     * 断言：旧小作文的否定句「不是本格认出了归属」恰好含这个子串，宽松包含把否定句
+     * 蒙混成了肯定（2026-12-23 话术压缩时现场实测）。 */
+    expect(all).toContain("这是读数、不是判据");
   });
 
   it("归属读不出来时绿照样是绿：退码 0，但凭据念「归属未认出」", async () => {

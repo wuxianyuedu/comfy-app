@@ -38,7 +38,7 @@
  * @param {string} [myPr] 本 PR 号（ISSUE #6442：自报 PR 号才是主证据，缺省时退回只看 sha）
  * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）；没得念时为空数组
  */
-export function attributionLines(status, mergeSha, myPr = "") {
+export function attributionLines(status, mergeSha, myPr = "", binding = null) {
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const sn = String(status?.sn ?? "");
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
@@ -87,7 +87,9 @@ export function attributionLines(status, mergeSha, myPr = "") {
         ? sha.toLowerCase() === mine
           ? "本跑"
           : "**不是本跑**"
-        : "(归属不可判：缺 sha 读数)";
+        : binding?.decided
+          ? `(归属已由绑定注解定案${binding.pr ? `，自报 PR #${binding.pr}` : ""}；sha 凭据 PR 档结构性缺席)`
+          : "(归属不可判：缺 sha 读数)";
   return [
     `[ga-readout] 这条读数属于：context=${context || "(空)"} · 回调 build=${sn || "(未标)"} · ` +
       `绑 sha=${short(sha)}${shownPr ? ` · 自报 PR #${shownPr}` : ""}` +
@@ -120,7 +122,7 @@ export function attributionLines(status, mergeSha, myPr = "") {
  *   absent?: boolean, denied?: boolean}} status 本族读数
  * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）；未认出归属时**恒有一行**
  */
-export function greenCredentialLines(status) {
+export function greenCredentialLines(status, binding = null) {
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
   const sn = String(status?.sn ?? "");
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
@@ -129,6 +131,16 @@ export function greenCredentialLines(status) {
     return [
       `[ga-readout] 凭什么是绿的：认出了归属 —— 这笔 \`success\` 自报 PR #${String(status.pr)}` +
         `${sn === "" ? "" : `（回调 build=${sn}）`}，是本跑送回来的结论（不是「恰好等到绿」）。`,
+    ];
+  }
+  /* 绑定注解已定案（主证据在）：绿不是零信息量，凭证链（自报 PR 号 /
+   * sha 比对）缺席只是 PR 档的结构性形态 —— 一行中性陈述，不摆成待办。 */
+  if (binding?.decided) {
+    const bindSn = String(binding.sn ?? "");
+    const bindPr = String(binding.pr ?? "");
+    return [
+      `[ga-readout] 绿的凭据：归属已由绑定注解定案（回调 build=${bindSn || "(未标)"}` +
+        `${bindPr ? ` · 自报 PR #${bindPr}` : ""}）—— 凭证链在 PR 档结构性缺席，属常态。`,
     ];
   }
   /* 五档的成因与下一动作：与判红那几支同一套词（`ci-ga-verdict-hints.mjs`）。
@@ -157,9 +169,7 @@ export function greenCredentialLines(status) {
   return [
     "[ga-readout] 凭什么是绿的：**归属未认出** —— 绿来自 GA 送回来的结论恰好是 " +
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-      `\`${String(status?.state ?? "success")}\`，不是本格认出了归属。`,
-    `[ga-readout]   成因：${why}。`,
-    "[ga-readout]   这是读数、不是判据：绿仍然算数（fail-closed 拦的是「没结论」，不是「信使的工牌没带」）；",
-    "[ga-readout]   但这一档要记账 —— 归属链连续读不出来时，同一条零信息量的绿会长出下一次红。",
+      `\`${String(status?.state ?? "success")}\`，成因：${why}。` +
+      "这是读数、不是判据：绿按结论收下（fail-closed 只拦「没结论」），但零信息量、要记账。",
   ];
 }

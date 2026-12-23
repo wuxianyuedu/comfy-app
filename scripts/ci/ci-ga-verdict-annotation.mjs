@@ -191,6 +191,9 @@ export function bindChannel(target, run) {
      * @type {{at: number, build: string, cls: BindClass}} */
     const unread = { at: 0, build: "", cls: "unknown" };
     const hit = answered ? classifyBind(read.map, { runStartMs: run.start, sn }) : unread;
+    /* 注解自报的 PR 号（ga-pr）：绑定命中时它在手，凭证层话术直接消费它，不再去读
+     * 回调日志正文（那是骨架档读不到的那条路）。 */
+    const pr = answered ? String(read.map["ga-pr"] ?? "") : "";
     const startSec = Math.floor(run.start / 1000);
     /** @type {string} 这一档要念的那一行（四个分支各自给一份，没有「不念」那一支了）。 */
     let line;
@@ -236,14 +239,20 @@ export function bindChannel(target, run) {
           );
         }
       }
-      bySn.set(sn, { ...hit, decided });
+      bySn.set(sn, { ...hit, decided, pr });
+      last = { decided, sn, build: hit.build, pr };
       return { cls: hit.cls, decided };
     }
     /* 没答成且还没到重试上限：不落缓存，下一轮再问（不把一次抖动钉成一整跑的缺席）。 */
+    last = { decided: false, sn, pr: "" };
     return { cls: hit.cls, decided: false };
   }
 
+  /* 最近一次问过的绑定读数（`decided` / 回调 build 号 / 注解自报的 PR 号）。
+   * 给凭证层话术用：绑定定案时「凭什么是绿的」该念定案，不该念「归属未认出」。 */
+  let last = { decided: false, sn: "", pr: "" };
   return {
+    lastBinding: () => last,
     /** 先问一次绑定：`decided` 为真 ⇒ 调用方可以**不发**自报身份链那一问（候选一降级）。 */
     async consult(status) {
       const asked = await ask(status);

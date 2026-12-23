@@ -438,13 +438,15 @@ export function finishReadings(io) {
   const out = [];
   /* 判红 / 判绿都把「这条 status 是谁的」念出来（ISSUE #6369）：判红时它是「这条红归谁」
    * 的唯一当场读数，判绿时它让「凭什么是绿的」也落得下证据。 */
-  out.push(...io.attributionLines(status, mergeSha, pr));
+  out.push(...io.attributionLines(status, mergeSha, pr, io.binding));
   /* 绿档单独补一行**凭据**（ISSUE #6478）：「认出了归属才绿」与「结论恰好是绿、归属
    * 没认出」在旧读数上长得一模一样，而后者是零信息量的绿 —— 同一条零信息量的绿连着
    * 长出了 #6469 / #6472 / #6479 那一族红。`unverifiedStatus()` 刻意不拦绿
-   * （fail-closed 拦的是「没结论」），所以这一支只把「凭什么是绿的」说明白。 */
+   * （fail-closed 拦的是「没结论」），所以这一支只把「凭什么是绿的」说明白。
+   * `io.binding` 是绑定注解通道的最近读数（decided / 回调 build 号 / 注解自报 PR 号）
+   * —— 定案时凭据层念定案，不再误报「归属未认出」。 */
   if (codeWithOwner === CODE.OK) {
-    out.push(...io.greenCredentialLines(status));
+    out.push(...io.greenCredentialLines(status, io.binding));
   }
   if (codeWithOwner === CODE.FAIL) {
     out.push(...io.errorLogsHint(pr));
