@@ -910,7 +910,7 @@ describe("⑩ 判绿按需全量（ISSUE #3667）", () => {
     expect(r?.text).toContain("job「static-gates」");
     expect(r?.text).toContain("job「heavy-gates」");
     expect(r?.text).not.toContain("job「skipped-job」");
-    expect(r?.text).toContain("按需全量");
+    expect(r?.text).toContain("全量");
   });
 
   it("collectFailedJobLogs：不给 scope（旧调用方 ci-ga-failure-logs）仍只收失败 job", async () => {
@@ -958,7 +958,7 @@ describe("⑩ 判绿按需全量（ISSUE #3667）", () => {
       scope: RELAY_SCOPE.ALL,
       sha: SHA,
     });
-    expect(block).toContain("按需全量");
+    expect(block).toContain("全量");
     /* #3437 老评论没有 scope ⇒ 本地按判红档读，逐字兼容，不需要数据迁移。 */
     const legacy = `<!-- ${RELAY_MARKER} run=8 sha=${SHA} pr=9 jobs=3 bytes=42 -->\n[f](/-/files/u/key/f.b64)`;
     expect(parseRelayComment(legacy)?.scope).toBe(RELAY_SCOPE.FAILED);

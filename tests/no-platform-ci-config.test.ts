@@ -2479,7 +2479,7 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
     expect(relay).toContain("relayScopeFromEnv");
     expect(relay).toContain("RELAY_SCOPE.ALL");
     expect(comment).toContain("scope=${scope}");
-    expect(comment).toContain("按需全量");
+    expect(comment).toContain("全量");
     /* CNB 侧：触发口在册、平台池形态、点的是专用脚本（不是 --preset）、有独占锁。 */
     const cnb = readRegisteredConfig();
     expect(cnb).toContain("api_trigger_ga_logs:");
@@ -2544,6 +2544,10 @@ describe("平台侧流水线配置：形态必须是「自托管 + 已登记」�
       expect(line, `${name} 的按需档没读 inputs.*`).toContain("inputs.");
     }
     expect(relayInputs.GA_LOG_SCOPE).toContain("inputs.relay_scope");
+    /* 自动档（repository_dispatch）也走 scope=all：判绿同样发评论，不再只有判红才有。 */
+    expect(relayInputs.GA_LOG_SCOPE).toMatch(
+      /github\.event_name == 'repository_dispatch' && 'all'/u,
+    );
     expect(relayInputs.GA_LOG_RUN_ID).toContain("inputs.run_id");
   });
 
