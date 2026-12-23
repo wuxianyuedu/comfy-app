@@ -8,6 +8,9 @@
  *
  * 解析的形状：
  *   · `##[error]` 行（GA 注解，含 `TS18048`）；
+ *   · `##[warning]<文件>:<行>:<列>: <消息>`（带位置的 GA 警告注解 —— `oxlint --deny-warnings`
+ *     让整格退 1 时，唯一的失败行就是这种 `##[warning]`：它不带 `##[error]` 也不带
+ *     `error <码>:`，只认上两形会让整份日志摘要回 0 条）；
  *   · `[红] <判据名>（退出码 …）` 与其后缩进的 `· <文件> TSxxxx`；
  *   · `[skip] <判据名>（这一条没判：…）`（判据没判 ⇒ 整格判红，是最常见的一种红）；
  *   · `FAIL [环境标签] <测试文件> > <套件> > <用例>` 及其后紧随的
@@ -36,6 +39,16 @@ const TS = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z\s+/u;
 /** 编译器诊断（用交替分组统一行列捕获，避免可选组 undefined 类型噪声）。 */
 const DIAG =
   /(?<file>[\w./\\-]+\.(?:ts|tsx|mjs|cjs|js|jsx|json|rs|yml|yaml|css|md|ps1))(?:\((?<line>\d+),(?<col>\d+)\)|:(?<line2>\d+):(?<col2>\d+)):\s*error\s+(?<code>[A-Z0-9]+):\s*(?<msg>.+)$/u;
+
+/**
+ * 带代码位置的 GA 警告注解：`##[warning]<文件>:<行>:<列>: <消息>`。
+ *
+ * 本仓 lint 是 `oxlint --deny-warnings`：警告会让整格以 exit 1 收尾，而 GA 在日志里
+ * 呈现的失败行就是这个形状（没有 `##[error]`、没有 `error <码>:`）。不带位置的
+ * `##[warning]`（runner / 缓存那类基础设施警告）不在此列，仍按噪声处理。
+ */
+const WARN_ANNOTATION =
+  /^##\[warning\](?<file>[\w./\\-]+\.(?:ts|tsx|mjs|cjs|js|jsx|json|rs|yml|yaml|css|md|ps1)):(?<line>\d+):(?<col>\d+):\s*(?<msg>.+)$/u;
 
 /** 纯噪声行：vitest 点阵进度（含夹在其中的 WARN 时间戳）、进程收尾码、runner 警告。 */
 const NOISE = [
@@ -145,6 +158,16 @@ function parsePoint(raw) {
       };
     }
     return { code: "", col: "", file: "", kind: "error", line: "", text: body };
+  }
+  const warn = WARN_ANNOTATION.exec(line);
+  if (warn?.groups) {
+    const g = warn.groups;
+    const f = { code: "", col: gv(g, "col"), file: gv(g, "file"), line: gv(g, "line") };
+    return {
+      ...f,
+      kind: "warning",
+      text: trimLine(`${f.file}(${f.line},${f.col}): warning: ${gv(g, "msg")}`),
+    };
   }
   const diag = DIAG.exec(line);
   if (diag?.groups) {

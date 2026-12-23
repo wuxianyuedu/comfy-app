@@ -8,7 +8,9 @@
  *   ④ 判据级失败（`[红] <判据>（…）` / `[skip] <判据>（这一条没判：…）`）也是失败点 ——
  *      整格红的日志里可能一条编译器诊断都没有，只收文件行号会让摘要空着；
  *   ⑤ vitest 的 `FAIL   node  <文件> > …` 带环境标签、紧随的 `AssertionError: …` 原因行
- *      与 `❯ <文件>:<行>:<列>` 堆栈首帧合并成一条失败点，点出具体文件、行号与失败原因。
+ *      与 `❯ <文件>:<行>:<列>` 堆栈首帧合并成一条失败点，点出具体文件、行号与失败原因；
+ *   ⑥ 带代码位置的 GA `##[warning]` 注解也是失败点（`oxlint --deny-warnings` 让整格退 1
+ *      时唯一的失败行就是它），不带位置的基础设施警告不在此列。
  */
 import { describe, expect, it } from "vitest";
 
@@ -173,5 +175,53 @@ describe("⑤ vitest 失败块：跳过环境标签，合并文件 / 行号 / �
       "tests/demo.test.ts(42,9) → 真正的失败 → AssertionError: expected 1 to be 2",
     );
     expect(lines.join("\n")).not.toContain("WARN:");
+  });
+});
+
+describe("⑥ GA 的 `##[warning]` 注解：带代码位置的那一行是失败点", () => {
+  /* 现场（一次 PR 的 GA 判红）：`typecheck-db-format` 整份日志唯一的失败行是
+   * `##[warning]src/lib/workshop/prompt-builder.ts:146:16: This loops over ...`，
+   * `oxlint --deny-warnings` 让它退 1；旧抽取面只认 `##[error]` 与 `error <码>:`，
+   * 于是摘要回 0 条、评论读成「0 条可识别的失败行」。 */
+  const TYPE_LINT_LOG = [
+    "2026-12-23T16:15:43.3045958Z $ oxlint --type-aware --deny-warnings --config oxlint.parity.config.mjs src tests",
+    "2026-12-23T16:16:16.4411332Z ##[warning]src/lib/workshop/prompt-builder.ts:146:16: This loops over your list twice because .filter().map() makes two passes, so do it in one pass with .reduce() or a for...of loop",
+    "2026-12-23T16:16:16.4419191Z Found 1 warning and 0 errors.",
+    "2026-12-23T16:16:16.5545038Z [ELIFECYCLE] Command failed with exit code 1.",
+    "2026-12-23T16:16:16.5575780Z ##[error]Process completed with exit code 1.",
+  ].join("\n");
+
+  it("带文件:行:列 的 ##[warning] 进失败点，点出文件与行号", () => {
+    const digest = extractFailureDigest(TYPE_LINT_LOG);
+    expect(digest.total).toBe(1);
+    expect(digest.items[0]).toMatchObject({
+      col: "16",
+      file: "src/lib/workshop/prompt-builder.ts",
+      kind: "warning",
+      line: "146",
+    });
+    const body = renderCommentDigest(digest);
+    expect(body).toContain("**红在哪**");
+    expect(body).toContain("src/lib/workshop/prompt-builder.ts(146,16) → warning:");
+    expect(body).toContain("loops over your list twice");
+    expect(body).not.toContain("Process completed with exit code");
+  });
+
+  it("不带代码位置的 ##[warning]（runner / 缓存那类）不冒充失败点", () => {
+    const digest = extractFailureDigest(
+      [
+        "##[warning]Node 20 actions are deprecated.",
+        "##[warning]Cache restore failed: unexpected EOF",
+        "##[error]Process completed with exit code 1.",
+      ].join("\n"),
+    );
+    expect(digest.items).toHaveLength(0);
+    expect(renderCommentDigest(digest)).toBe("");
+  });
+
+  it("同一行重复报的 ##[warning] 只留一条", () => {
+    const digest = extractFailureDigest(`${TYPE_LINT_LOG}\n${TYPE_LINT_LOG}`);
+    expect(digest.total).toBe(2);
+    expect(digest.items).toHaveLength(1);
   });
 });
