@@ -192,12 +192,12 @@ describe("Storybook 三层注入层的契约（ISSUE #1381）", () => {
   it("整屏层：场景里每条边的 handle 组合在真端口表里存在（否则边静默不渲染）", () => {
     /* 与上一条同族，判的是**另一层**（整屏容器）的端口条件性：真画布节点的
        端口不是「名字写对没写对」，而是**目标节点的 kind 有没有那个端口** ——
-       `image` / `video` / `movie` 都吃不到 `inputImage`（见 `CanvasNode.tsx`）。
+       `image` / `video` / `movie` 都吃不到 `inputImage`（见 `CanvasNodeBody.tsx`）。
        所以这一条不硬编码场景，逐条边去问「源节点有 `output`、目标的 kind 有
        `inputImage`」。 */
 
     const nodeSrc = readFileSync(
-      join(ROOT, "src/components/studio/project-canvas/CanvasNode/CanvasNode.tsx"),
+      join(ROOT, "src/components/studio/project-canvas/CanvasNode/CanvasNodeBody.tsx"),
       "utf8",
     );
     /* 端口表从真组件里读出来，不在这里抄一份（抄了就会各自漂）。 */
