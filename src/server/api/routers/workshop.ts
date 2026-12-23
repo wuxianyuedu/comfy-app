@@ -252,6 +252,17 @@ export const workshopRouter = createTRPCRouter({
         imageWorkflowId: z.string().optional(),
         videoWorkflowId: z.string().optional(),
         source: z.enum(RUN_SOURCES).optional(),
+        visualBible: z.string().max(8000).optional(),
+        negativeExtra: z.string().max(4000).optional(),
+        styleSlug: z.string().min(1).optional(),
+        size: z
+          .object({
+            ratio: z.string().min(1).optional(),
+            clarity: z.string().min(1).optional(),
+            multiple: z.number().int().positive().optional(),
+          })
+          .optional(),
+        fps: z.number().int().positive().optional(),
       }),
     )
     .mutation(async ({ input }) => {

@@ -89,6 +89,22 @@ film.create.mutate({
 `visualBible` 会并入每镜 `prompt`，`negativeExtra` 并入每镜 `negative`；styleSlug 风格锚仍可同时使用，
 两者不冲突。没有新列、没有新表。
 
+**CLI 的做法（照五步走）**：`pnpm agent:film` 与 `run.start` 同名贯通同一批参数 ——
+视觉圣经与禁用清单用文件 / 字符串传入，风格锚、画幅、帧率与集归属各给一枚旗标，
+剧本可直接从文件写入（跳过 LLM 从一句话扩写）：
+
+```bash
+pnpm agent:film --project proj_... \
+  --visual-bible-file docs/.../bible.md \
+  --negative-extra "no photorealistic, no neon, no text/watermark" \
+  --style <style-slug> --size "16:9" --clarity 2k --fps 24 \
+  --episode <episode-id> --script-file docs/.../script.md \
+  --image-workflow <image-wf> --video-workflow <video-wf> --approval auto
+```
+
+`--idea` 是可选的一句话执行目标（服务端上限 500 字符，CLI 先校验）；与 `--script-file`
+同用时剧本以文件为准。
+
 ## 3. 结构化镜头提示词（像给摄影指导下指令）
 
 每条 `filmShot.prompt` 按固定顺序写，缺项写「无」而不是省略：

@@ -8,7 +8,8 @@
  */
 
 import type { SizeSpec } from "~/lib/media/size-presets";
-import type { ApprovalMode, ProductionRun, RunAction, RunSource } from "~/lib/production/run-types";
+import type { RunStartInput } from "~/lib/production/run-control";
+import type { ProductionRun, RunAction } from "~/lib/production/run-types";
 
 export type RenderShotImageInput = {
   characterId?: string;
@@ -162,15 +163,8 @@ export type SubmitTaskResult = {
   taskId?: string;
 };
 
-export type StartRunInput = {
-  approvalMode?: ApprovalMode;
-  autoReview?: boolean;
-  episodeId?: string;
-  goal?: string;
-  imageWorkflowId?: string;
+export type StartRunInput = RunStartInput & {
   sessionId: string;
-  source?: RunSource;
-  videoWorkflowId?: string;
 };
 
 export type ListSeriesInput = { sessionId?: string };

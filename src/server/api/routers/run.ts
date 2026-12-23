@@ -72,24 +72,51 @@ export const runRouter = createTRPCRouter({
         videoWorkflowId: z.string().optional(),
         autoReview: z.boolean().optional(),
         source: z.enum(RUN_SOURCES).optional(),
+        /** 视觉圣经 / 禁止清单（与 film.create 同口径）：随 run 持久化并贯通到生图与成片。 */
+        visualBible: z.string().max(8000).optional(),
+        negativeExtra: z.string().max(4000).optional(),
+        /** 风格锚 slug（skill 模板）；建片时并入逐镜提示词并落影片 styleSlug。 */
+        styleSlug: z.string().min(1).optional(),
+        /** 成片 / 逐镜画幅（缺省项按成片默认画幅补齐）。 */
+        size: z
+          .object({
+            ratio: z.string().min(1).optional(),
+            clarity: z.string().min(1).optional(),
+            multiple: z.number().int().positive().optional(),
+          })
+          .optional(),
+        /** 成片 / 逐镜帧率（正整数）；缺省沿用建片默认。 */
+        fps: z.number().int().positive().optional(),
+        /** 直接写入项目剧本（跳过 generate_script 的 LLM 扩写，等价于先写剧本再起跑）。 */
+        scriptMarkdown: z.string().min(1).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      if (input.episodeId !== undefined) {
+      if (input.episodeId !== undefined || input.scriptMarkdown !== undefined) {
         const row = await productionRepository.getForUser(ctx.user.id, input.projectId);
         if (!row) {
           throw missingProductionError();
         }
-        try {
-          await bindEpisodeToProject({
-            episodeId: input.episodeId,
-            ownerId: ctx.user.id,
-            projectId: input.projectId,
-          });
-        } catch (error) {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: error instanceof Error ? error.message : String(error),
+        if (input.episodeId !== undefined) {
+          try {
+            await bindEpisodeToProject({
+              episodeId: input.episodeId,
+              ownerId: ctx.user.id,
+              projectId: input.projectId,
+            });
+          } catch (error) {
+            throw new TRPCError({
+              code: "BAD_REQUEST",
+              message: error instanceof Error ? error.message : String(error),
+            });
+          }
+        }
+        if (input.scriptMarkdown !== undefined) {
+          const scriptMarkdown = input.scriptMarkdown;
+          await withProductionContentLock(input.projectId, async () => {
+            await productionRepository.patchContent(ctx.user.id, input.projectId, {
+              scriptMarkdown,
+            });
           });
         }
       }
