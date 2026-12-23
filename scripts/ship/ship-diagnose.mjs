@@ -62,6 +62,7 @@ import {
   stallReadout as stalledStageReadout,
 } from "../ci/ci-build-readout.mjs";
 import { formatDurationMs } from "../../src/lib/time-format.ts";
+import { currentBranchAndRemote, logParallelSessionAdvice } from "./ship-local.mjs";
 
 /**
  * 连续两眼签名一致、且此刻没有一格在飞，要隔到多少分钟才念「疑似派发未出勤」。
@@ -254,6 +255,7 @@ export function diagnosePlan(slug, sn) {
  * @param {(line: string) => void} ctx.log 输出通道
  * @param {string | null} ctx.slug 仓库路径
  * @param {boolean} ctx.cnbOk cnb 在不在
+ * @param {string | null} [ctx.remote] 远端名（并行会话自查用；取不到就不发 ls-remote）
  * @param {string | null} [ctx.sn] 人点名的构建号
  * @param {string} [ctx.headSha] 当前 HEAD 的 sha（未点名构建号时用来归属）
  * @param {boolean} [ctx.dryRun] 只打印计划
@@ -267,6 +269,7 @@ export function runDiagnose({
   log,
   slug,
   cnbOk,
+  remote = null,
   sn = null,
   headSha = "",
   dryRun = false,
@@ -289,6 +292,7 @@ export function runDiagnose({
     log("[ship] --diagnose 没有执行者（cnb 不在）⇒ 没有结论，不猜这一跑绿没绿。");
     return CODE.NOT_RUN;
   }
+  const branch = run("git", ["rev-parse", "--abbrev-ref", "HEAD"]).stdout.trim();
   /* 「要读哪一跑」与 `--stage-log` 共用一份归属算法（`resolveBuildSn`）—— 两个入口
    * 各写一遍的漂移形态是「同一个 sha 落到不同的跑」，那两条读数就成了互相矛盾的证据。 */
   const target = resolveBuildSn({
@@ -304,7 +308,6 @@ export function runDiagnose({
      * （平台**永不**派生，出口是解冲突）与 sha 归属不上 / 平台延迟（出口是等或
      * 核 sha）。两者在读数上长得一样，不问一眼就落 2 会把前一种人留在「再等等」
      * 上。问不到（不在分支上 / 清单或回读没跑起来 / 缺键）⇒ 照实念「未知」，不猜。 */
-    const branch = run("git", ["rev-parse", "--abbrev-ref", "HEAD"]).stdout.trim();
     const scan = branch
       ? scanPullPages(
           { run, slug },
@@ -433,6 +436,14 @@ export function runDiagnose({
         gaReadoutExitReadout(got, { log, outcome });
       },
       prefix: "[ship]",
+    });
+    /* 修 CI 红的第一步先做一次并行会话只读自查：远端同一 ref 若已被另一会话
+     * 推过，可能同一处红已经被修掉 —— 先 fetch 看一眼，别直接重写一份等价补丁。 */
+    logParallelSessionAdvice({
+      run,
+      log,
+      remote: remote ?? currentBranchAndRemote(run).remote,
+      branch,
     });
     log(
       "[ship] 归因不在这一格（「红是我的还是主干的」）：node scripts/gates/base-check.mjs <拦住你的那条门禁>",

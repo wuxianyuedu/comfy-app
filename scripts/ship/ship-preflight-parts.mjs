@@ -1,4 +1,4 @@
-import { parsePorcelain } from "./ship-local.mjs";
+import { currentBranchAndRemote, logParallelSessionAdvice, parsePorcelain } from "./ship-local.mjs";
 
 /**
  * 合并态复算的结论：判据自己退 1 = 真红（压 RED 并停手）；零失败 = 绿；
@@ -24,6 +24,7 @@ export function mergeStateVerdict(failures) {
  * }} ctx
  */
 export function readWorktreeState({ run, log, baseRef }) {
+  logParallelSessionAdvice({ run, log, ...currentBranchAndRemote(run) });
   const shaRes = run("git", ["rev-parse", "HEAD"]);
   const sha = shaRes.stdout.trim();
   const dirty = run("git", ["-c", "core.quotePath=false", "status", "--porcelain"]);
