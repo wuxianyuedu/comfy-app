@@ -143,9 +143,12 @@ function collectShotNegative(
 }
 
 function shotReferences(characters: Array<Character>, scene: Scene | undefined): Array<string> {
-  const refs = characters
-    .filter((character) => character.name.trim() !== "")
-    .map((character) => `@${character.name}（只取外貌/服装）`);
+  const refs: Array<string> = [];
+  for (const character of characters) {
+    if (character.name.trim() !== "") {
+      refs.push(`@${character.name}（只取外貌/服装）`);
+    }
+  }
   if (scene !== undefined && scene.location !== "") {
     refs.push(`@${scene.location}（只取空间）`);
   }
