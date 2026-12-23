@@ -121,4 +121,21 @@ describe("execImages · run 成片参数", () => {
     expect(String(arg.prompt)).toContain("项目圣经");
     expect(String(arg.negative)).toContain("项目负面");
   });
+
+  it("单镜生图失败 → 留 warn 日志，并把镜头原因逐条写进 run 执行日志", async () => {
+    const row = await seedRow();
+    const run = normalizeProductionRun({ status: "running", imageWorkflowId: "wf_img" });
+    const view = toRunView(row);
+    synthesizeFirstFrame.mockRejectedValueOnce(new Error("图类工作流 500"));
+    const res = await execImages(USER, PROJ, run, row, { shotIds: ["a"], view });
+    expect(res.ok).toBe(true);
+    expect(res.summary).toContain("0 成功");
+    expect(res.summary).toContain("/ 1 失败");
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining("镜头 a 生图失败：图类工作流 500"),
+    );
+    expect(res.run?.log.some((step) => step.detail === "镜头 a 生图失败：图类工作流 500")).toBe(
+      true,
+    );
+  });
 });

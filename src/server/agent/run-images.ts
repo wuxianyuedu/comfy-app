@@ -10,6 +10,7 @@ import { logger } from "~/lib/core/logger";
 import { productionRepository } from "~/lib/core/repository-production";
 import { synthesizeFirstFrame } from "~/lib/comfyui/firstframe";
 import { randomSeed } from "~/lib/comfyui/random-seed";
+import { errorText } from "~/lib/error-message";
 import { shotSizeFor } from "~/lib/film/film-size";
 import type { SizeSpec } from "~/lib/media/size-presets";
 import { appendPromptOnce } from "~/lib/workshop/prompt-builder";
@@ -30,6 +31,7 @@ import {
   referenceRoleAnnotation,
 } from "~/lib/workshop/reference-roles";
 import {
+  appendRunStep,
   markActionProcessed,
   type ProductionRun,
   type ProductionRunView,
@@ -73,6 +75,38 @@ function summarizeWarnings(
   return { summary: `${baseSummary}；${list.join("；")}`, warnings: list };
 }
 
+type ShotImageOutcome = {
+  error?: string;
+  imageUrl?: string;
+  previewUrl?: string;
+  status: "done" | "failed";
+  warnings?: Array<string>;
+};
+
+function appendShotFailureSteps(
+  run: ProductionRun,
+  shots: ReadonlyArray<Shot>,
+  produced: ReadonlyMap<string, ShotImageOutcome>,
+): ProductionRun {
+  let next = run;
+  const start = Date.now();
+  let offset = 0;
+  for (const shot of shots) {
+    const item = produced.get(shot.id);
+    if (item?.status !== "failed" || item.error === undefined) {
+      continue;
+    }
+    next = appendRunStep(next, {
+      detail: `镜头 ${shot.id} ${item.error}`,
+      kind: "render_images",
+      ok: false,
+      ts: new Date(start + offset).toISOString(),
+    });
+    offset += 1;
+  }
+  return next;
+}
+
 async function generateOneShotImage(
   shot: Shot,
   row: Production,
@@ -85,6 +119,7 @@ async function generateOneShotImage(
     workflowId: string;
   },
 ): Promise<{
+  error?: string;
   imageUrl?: string;
   previewUrl?: string;
   status: "done" | "failed";
@@ -137,8 +172,10 @@ async function generateOneShotImage(
       status: "done",
       ...(warnings === undefined ? {} : { warnings }),
     };
-  } catch {
-    return { previewUrl, status: "failed" };
+  } catch (error: unknown) {
+    const reason = errorText(error, "生图失败");
+    logger.warn(`[run] project=${opts.projectId} 镜头 ${shot.id} ${reason}`);
+    return { error: reason, previewUrl, status: "failed" };
   }
 }
 
@@ -187,15 +224,7 @@ export async function execImages(
   const blocked = new Set(approvableShotIds(shots).blocked);
   const want = new Set(shotIds.filter((id) => !blocked.has(id)));
   /* 先收集本轮产出、不落库：生图是分钟级慢 IO，必须留在内容写锁外；锁内只做「重读最新 shots → 叠加本轮产出 → 写回」。 */
-  const produced = new Map<
-    string,
-    {
-      imageUrl?: string;
-      previewUrl?: string;
-      status: "done" | "failed";
-      warnings?: Array<string>;
-    }
-  >();
+  const produced = new Map<string, ShotImageOutcome>();
   const warnings = new Set<string>();
   let doneSoFar = 0;
   for (const shot of shots) {
@@ -239,9 +268,11 @@ export async function execImages(
   const failedCount = want.size - doneCount;
   const skippedCount = shotIds.length - want.size;
   const baseSummary = `逐镜生图：${doneCount} 成功${failedCount > 0 ? ` / ${failedCount} 失败` : ""}${skippedCount > 0 ? ` / ${skippedCount} 镜未批准已跳过` : ""}`;
+  const runBase = markActionProcessed(run, view, { kind: "render_images", shotIds: [...want] });
+  const runWithFailures = appendShotFailureSteps(runBase, shots, produced);
   return {
     ok: true,
     ...summarizeWarnings(baseSummary, warnings),
-    run: markActionProcessed(run, view, { kind: "render_images", shotIds: [...want] }),
+    run: runWithFailures,
   };
 }

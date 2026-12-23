@@ -20,12 +20,49 @@ export type CharacterRedoResult = {
   summary?: string;
 };
 
+/** 视觉字段变化后必须一起失效的派生资产（定妆照候选中 / 已选 / 表演参考 / 三视图）。 */
+const VISUAL_DERIVED_ASSET_FIELDS = [
+  "portraits",
+  "portraitUrl",
+  "performanceUrl",
+  "threeViewUrl",
+] as const;
+
+const REDO_PATCH_FIELDS = [
+  "name",
+  "ageGender",
+  "appearance",
+  "costume",
+  "personality",
+  "temperament",
+] as const;
+
+type RedoPatch = Partial<Record<(typeof REDO_PATCH_FIELDS)[number], string>>;
+
+/** 把模型返回的补丁字段裁剪成可回写形态（空名不覆盖、空串保留）。 */
+function normalizePatchFields(patch: RedoPatch): Partial<Character> {
+  const next: Partial<Character> = {};
+  for (const field of REDO_PATCH_FIELDS) {
+    const raw = patch[field];
+    if (raw === undefined) {
+      continue;
+    }
+    const value = raw.trim();
+    if (field === "name" && value === "") {
+      continue;
+    }
+    next[field] = value;
+  }
+  return next;
+}
+
 /**
  * 角色卡人工否决执行器（#2623）：按裁决时的 mode 走两条路——
  *   · reextract：以剧本 + 角色名 + 否决理由重抽**这一张**角色卡（不是全量提取），
- *     视觉字段可能全换，因此清掉旧定妆照 / 表演参考；
+ *     视觉字段可能全换，因此清掉旧定妆照 / 表演参考 / 三视图；
  *   · rewrite：只把否决理由涉及到的字段定向改写，其余人工微调保留。
- * 两条都 rev +1，旧裁决随 rev 失效；`characterRefsDone` 复位让定妆照重新生成。
+ * 两条都 rev +1，旧裁决随 rev 失效；`characterRefsDone` 复位让定妆照重新生成，
+ * 视觉变更时同时复位 `characterThreeViewsDone` 让三视图随新定妆照重生成。
  */
 export async function execCharacterRedo(
   userId: string,
@@ -81,25 +118,7 @@ export async function execCharacterRedo(
     }),
   );
 
-  const patchFields: Partial<Character> = {};
-  if (patch.name !== undefined && patch.name.trim() !== "") {
-    patchFields.name = patch.name.trim();
-  }
-  if (patch.ageGender !== undefined) {
-    patchFields.ageGender = patch.ageGender.trim();
-  }
-  if (patch.appearance !== undefined) {
-    patchFields.appearance = patch.appearance.trim();
-  }
-  if (patch.costume !== undefined) {
-    patchFields.costume = patch.costume.trim();
-  }
-  if (patch.personality !== undefined) {
-    patchFields.personality = patch.personality.trim();
-  }
-  if (patch.temperament !== undefined) {
-    patchFields.temperament = patch.temperament.trim();
-  }
+  const patchFields = normalizePatchFields(patch);
   if (Object.keys(patchFields).length === 0) {
     return { ok: false, error: `模型未返回可用的角色卡字段（${modeText}）` };
   }
@@ -130,10 +149,10 @@ export async function execCharacterRedo(
     };
     if (visualChanged) {
       /* 显式置 undefined 而不是 delete：下面按 `{ ...item, ...next }` 合并，缺键
-       * 不会清掉旧值；undefined 才能覆盖掉旧定妆照 / 表演参考。 */
-      next.portraits = undefined;
-      next.portraitUrl = undefined;
-      next.performanceUrl = undefined;
+       * 不会清掉旧值；undefined 才能覆盖掉旧定妆照 / 表演参考 / 三视图。 */
+      for (const field of VISUAL_DERIVED_ASSET_FIELDS) {
+        next[field] = undefined;
+      }
     }
     next.positivePrompt = buildCharacterPrompt(next);
     next.negativePrompt = buildCharacterNegative(next);
@@ -146,6 +165,10 @@ export async function execCharacterRedo(
   return {
     ok: true,
     summary: `已${modeText}角色「${patchFields.name ?? current.name}」（rev 已自增，旧裁决失效）`,
-    run: { ...run, characterRefsDone: false },
+    run: {
+      ...run,
+      characterRefsDone: false,
+      ...(visualChanged ? { characterThreeViewsDone: false } : {}),
+    },
   };
 }
