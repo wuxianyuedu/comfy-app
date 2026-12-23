@@ -79,12 +79,7 @@ import {
   renderDispatchEvidence,
 } from "../scripts/ci/ci-ga-verdict-evidence.mjs";
 import { relayCommentBody } from "../scripts/ci/ci-ga-logs-relay.mjs";
-import {
-  finalLookLines,
-  finishHints,
-  stopDecision,
-  terminalLookPending,
-} from "../scripts/ci/ci-ga-verdict-verdict.mjs";
+import { finishHints, stopDecision } from "../scripts/ci/ci-ga-verdict-verdict.mjs";
 
 const CTX = `${STATUS_PREFIX}/pipeline-1(GA 判决回调)`;
 const OWN = "cnb/pull_request/pipeline-1(质量门禁)";
@@ -1905,17 +1900,7 @@ describe("归属链两环都读不到时，读不出来 ≠ 它是本跑的（#6
     const states = ["pending", "pending", "success"];
     let polls = 0;
     const code = await main({
-      argv: [
-        "--pr",
-        "6372",
-        "--repo",
-        "moon-read/comfy-app-t3",
-        /* 这一条钉的是「等到终态才是结论」这件事本身，不是那一拍有多长：默认那一拍是
-         * 另一眼，用例会空等 10s 并撞上 30s 的用例预算（落终态之后还要再等一拍才收工，
-         * 见 #6519）。等待本身与它的读数由 #6519 那两条钉。 */
-        "--final-look-wait-ms",
-        "0",
-      ],
+      argv: ["--pr", "6372", "--repo", "moon-read/comfy-app-t3"],
       env: { CNB_TOKEN: "t" },
       fetchImpl: () => {
         const state = states[Math.min(polls, states.length - 1)] ?? "success";
@@ -4023,344 +4008,9 @@ describe("「回调自报身份」这条出路这一跑走到了哪一步（ISSU
     expect(code).toBe(1);
     expect(stageReads).toBeGreaterThan(1);
   });
-
-  /**
-   * 复现 ISSUE #6499 的现场（本单 #6510 要修的那一格）：**收工发生在「那一格」写完之前**。
-   *
-   * 线上三跑是同一形状：回调那一笔**一上来就是终态**（`state=error`），而自报身份要读的
-   * `stage-0` 那一刻只有一个骨架（`data` 在、`content` 不在）；9.8s 后同一格 89 行、第 86 行
-   * 就是 `[ga-verdict] callback self sha=… pr=6499`。
-   *
-   * 「骨架不落缓存」（#6500）只覆盖**未终态**那一半 —— 终态那一形当场收工，循环退出，
-   * 于是**再也没有第二眼**。这一条守的就是那一眼：落终态之后再读一次那一格。
-   *
-   * 判据与退码一个字不改：这一跑的红仍来自 `state=error` 本身，绿的场景同理。
-   *
-   * **一次性**：那一读是在**同一眼**里补的，不是下一拍 —— 这条不靠时钟推进。
-   */
-  it("回调已经落终态、那一格还是骨架 ⇒ 收工之前再读一眼（#6510 / #6499 现场）", async () => {
-    const mergeSha = `6396d538${"c".repeat(32)}`;
-    let skels = 0;
-    const run = (_cmd: string, args: Array<string>) => {
-      if (!args.includes("get-build-stage")) {
-        return { error: null, status: 1, stderr: "403 Forbidden", stdout: "" };
-      }
-      /* 首眼（含它内部的两次探测）全是骨架，**落终态之后补的那一读**才拿到正文 ——
-       * 就是现场那 9.8s。第三读是终态后那一读（第一读被 `identityOf` 那一跳用掉）。 */
-      skels += 1;
-      const data =
-        skels <= 3
-          ? { duration: 0, id: "stage-0", name: CALLBACK_STAGE_NAME }
-          : {
-              content: [`[ga-verdict] callback self sha=${mergeSha} pr=6499`],
-              id: "stage-0",
-              name: CALLBACK_STAGE_NAME,
-            };
-      return { error: null, status: 0, stderr: "", stdout: JSON.stringify({ data }) };
-    };
-    const lines: Array<string> = [];
-    const code = await main({
-      argv: [
-        "--pr",
-        "6499",
-        "--repo",
-        "moon-read/comfy-app-t3",
-        "--sha",
-        mergeSha,
-        "--budget-ms",
-        "1",
-        /* 这一条钉的是「读了几次」而不是「等了多久」：把那一拍收成 0，用例不必空等
-         * 10s（等待本身与它的读数由 #6519 那两条钉）。 */
-        "--final-look-wait-ms",
-        "0",
-      ],
-      env: { CNB_TOKEN: "t" },
-      fetchImpl: fakeFetch({
-        data: [
-          {
-            context: `${STATUS_PREFIX}/pipeline-1(GA 判决回调)`,
-            description: "error [0.1s]",
-            state: "error",
-            target_url:
-              "https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/cnb-u38-1k9hepfvb#001",
-            updated_at: "2026-12-11T02:27:23Z",
-          },
-        ],
-      }),
-      log: (line) => lines.push(line),
-      sleep: () => undefined,
-      run,
-    });
-    const text = lines.join("\n");
-    /* 那一格**在落终态之后又被读了一遍**（首眼两次 + 终态后一次），就是那一眼认出了
-     * 自报身份 —— 修复之前这里只会读到「没认出来」并当场退 2。 */
-    expect(skels).toBe(4);
-    expect(text).toContain("落终态之后再读一眼");
-    expect(text).toContain("pr=6499");
-    expect(text).toContain("自报行 命中");
-    /* 判据与退码一个字没动：认出了身份，但归属仍读不出来 ⇒ 仍是 `2`（fail-closed）。 */
-    expect(code).toBe(2);
-  });
-
-  it("终态之后那一读**只读一次**：仍是骨架也不反复读（#6510）", async () => {
-    const mergeSha = `6396d538${"c".repeat(32)}`;
-    let stageReads = 0;
-    const run = (_cmd: string, args: Array<string>) => {
-      if (!args.includes("get-build-stage")) {
-        return { error: null, status: 1, stderr: "403 Forbidden", stdout: "" };
-      }
-      stageReads += 1;
-      /* 全程骨架（已过清理期那一形）：重读也变不出正文 —— 不许每眼读一次。 */
-      return {
-        error: null,
-        status: 0,
-        stderr: "",
-        stdout: JSON.stringify({ data: { duration: 0, id: "stage-0", name: CALLBACK_STAGE_NAME } }),
-      };
-    };
-    const code = await main({
-      argv: [
-        "--pr",
-        "6499",
-        "--repo",
-        "moon-read/comfy-app-t3",
-        "--sha",
-        mergeSha,
-        "--budget-ms",
-        "1",
-        "--final-look-wait-ms",
-        "0",
-      ],
-      env: { CNB_TOKEN: "t" },
-      fetchImpl: fakeFetch({
-        data: [
-          {
-            context: `${STATUS_PREFIX}/pipeline-1(GA 判决回调)`,
-            description: "error [0.1s]",
-            state: "error",
-            target_url:
-              "https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/cnb-u38-1k9hepfvb#001",
-            updated_at: "2026-12-11T02:27:23Z",
-          },
-        ],
-      }),
-      log: () => undefined,
-      sleep: () => undefined,
-      run,
-    });
-    /* 首眼三读（`identityOf` 那一跳 + `callbackStageId()` 403 后的两读）+ 终态后那一读
-     * = 4；再多就是「每眼都读」。 */
-    expect(stageReads).toBe(4);
-    expect(code).toBe(2);
-  });
-
-  it("认得出身份时不再重读（收益为零的那一读不做，#6510）", async () => {
-    const mergeSha = `6396d538${"c".repeat(32)}`;
-    let stageReads = 0;
-    const run = (_cmd: string, args: Array<string>) => {
-      if (!args.includes("get-build-stage")) {
-        return { error: null, status: 1, stderr: "403 Forbidden", stdout: "" };
-      }
-      stageReads += 1;
-      return {
-        error: null,
-        status: 0,
-        stderr: "",
-        stdout: JSON.stringify({
-          data: { content: [`[ga-verdict] callback self sha=${mergeSha} pr=6499`] },
-        }),
-      };
-    };
-    const code = await main({
-      argv: [
-        "--pr",
-        "6499",
-        "--repo",
-        "moon-read/comfy-app-t3",
-        "--sha",
-        mergeSha,
-        "--budget-ms",
-        "1",
-      ],
-      env: { CNB_TOKEN: "t" },
-      fetchImpl: fakeFetch({
-        data: [
-          {
-            context: `${STATUS_PREFIX}/pipeline-1(GA 判决回调)`,
-            description: "error [0.1s]",
-            state: "error",
-            target_url:
-              "https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/cnb-u38-1k9hepfvb#001",
-            updated_at: "2026-12-11T02:27:23Z",
-          },
-        ],
-      }),
-      log: () => undefined,
-      sleep: () => undefined,
-      run,
-    });
-    /* 首眼就认出了 ⇒ 终态后不再读第二遍。 */
-    expect(stageReads).toBe(1);
-    expect(code).toBe(1);
-  });
-
-  it("terminalLookPending：三枚条件缺一不可，读过了就不再欠（#6510）", () => {
-    const io = (over = {}) => ({
-      at: { mark: IDENTITY_NO_CONTENT, pending: true },
-      done: false,
-      status: { terminal: true },
-      stop: { stop: true },
-      ...over,
-    });
-    expect(terminalLookPending(io())).toBe(true);
-    /* 没收工 ⇒ 下一眼本来就会重读（#6500 那一半），这里不该再抢一次。 */
-    expect(terminalLookPending(io({ stop: { stop: false } }))).toBe(false);
-    /* 未终态同理：等待链自己会读，轮不到这一枚。 */
-    expect(terminalLookPending(io({ status: { terminal: false } }))).toBe(false);
-    /* 那一眼认出来了（或读权被挡）⇒ 再读一次收益为零。 */
-    expect(terminalLookPending(io({ at: { mark: "(read)", pending: false } }))).toBe(false);
-    /* 已经读过一次 ⇒ 这一跑再也不会重读。 */
-    expect(terminalLookPending(io({ done: true }))).toBe(false);
-  });
-
-  /**
-   * ISSUE #6519：落终态之后那一读**仍然读在正文写完之前**，所以现在先等一拍再读。
-   *
-   * 现场（PR #6513 · build `cnb-kf1-1k9hjp6fn`）：落终态立刻读是骨架，隔几分钟本机读
-   * 同一格是 89 行。这一条钉的是「等」这件事本身 + 「等了几秒」那行读数 ——
-   * 判据一个字不动：认不出仍是 `2`。
-   */
-  it("终态后那一读先等一拍（pollMs）再读，并把等了几秒念出来（#6519）", async () => {
-    const mergeSha = `6396d538${"d".repeat(32)}`;
-    /** 这一跑里每一次「等」的毫秒数（收工那一格也要看得见）。 */
-    const slept: Array<number> = [];
-    let stageReads = 0;
-    const run = (_cmd: string, args: Array<string>) => {
-      if (!args.includes("get-build-stage")) {
-        return { error: null, status: 1, stderr: "403 Forbidden", stdout: "" };
-      }
-      stageReads += 1;
-      /* 首眼（含它内部的探测）全是骨架；**等到那一拍之后**才写上去 —— 现场那 9.8s。 */
-      const data =
-        slept.length === 0
-          ? { duration: 0, id: "stage-0", name: CALLBACK_STAGE_NAME }
-          : {
-              content: [`[ga-verdict] callback self sha=${mergeSha} pr=6519`],
-              id: "stage-0",
-              name: CALLBACK_STAGE_NAME,
-            };
-      return { error: null, status: 0, stderr: "", stdout: JSON.stringify({ data }) };
-    };
-    const lines: Array<string> = [];
-    const code = await main({
-      argv: [
-        "--pr",
-        "6519",
-        "--repo",
-        "moon-read/comfy-app-t3",
-        "--sha",
-        mergeSha,
-        /* 预算要装得下那一拍（2000ms 的等待），否则会退化成「等 0 毫秒」那一档。 */
-        "--budget-ms",
-        "30000",
-        /* 那一次等待是**单独一枚**旗标（#6519）：它只影响终态后那一读，后续各眼的间隔
-         * 与预算一个字不动 —— 所以这里把两个数都显式写出来，用例不必空等 10s。 */
-        "--poll-ms",
-        "2000",
-        "--final-look-wait-ms",
-        "2000",
-      ],
-      env: { CNB_TOKEN: "t" },
-      fetchImpl: fakeFetch({
-        data: [
-          {
-            context: `${STATUS_PREFIX}/pipeline-1(GA 判决回调)`,
-            description: "error [0.1s]",
-            state: "error",
-            target_url:
-              "https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/cnb-u38-1k9hepfvb#001",
-            updated_at: "2026-12-11T02:27:23Z",
-          },
-        ],
-      }),
-      log: (line) => lines.push(line),
-      sleep: (ms: number) => {
-        slept.push(ms);
-      },
-      run,
-    });
-    const text = lines.join("\n");
-    /* 落终态之后**等过一拍**才读（`pollMs` 那一档），不是立刻读。 */
-    expect(slept).toContain(2000);
-    /* 等到之后读过来了，自报行命中 —— 那一读有意义。 */
-    expect(text).toContain("pr=6519");
-    expect(text).toContain("自报行 命中");
-    /* 「等了几秒 / 读回什么形态」念成一行（#6519 期望第 1 条）。 */
-    expect(text).toMatch(/终态后那一读：等 2\.0s 再读 build cnb-u38-1k9hepfvb ⇒/);
-    /* 判据一个字不改：归属仍读不出来 ⇒ 仍是 `2`（fail-closed 拦合）。 */
-    expect(code).toBe(2);
-    expect(stageReads).toBeGreaterThan(1);
-  });
-
-  it("终态后那一读等 0 毫秒时也念出来（预算余量不够这一档，#6519）", async () => {
-    const mergeSha = `6396d538${"e".repeat(32)}`;
-    const lines: Array<string> = [];
-    const code = await main({
-      argv: [
-        "--pr",
-        "6519",
-        "--repo",
-        "moon-read/comfy-app-t3",
-        "--sha",
-        mergeSha,
-        "--budget-ms",
-        "1",
-      ],
-      env: { CNB_TOKEN: "t" },
-      fetchImpl: fakeFetch({
-        data: [
-          {
-            context: `${STATUS_PREFIX}/pipeline-1(GA 判决回调)`,
-            description: "error [0.1s]",
-            state: "error",
-            target_url:
-              "https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/cnb-u38-1k9hepfvb#001",
-            updated_at: "2026-12-11T02:27:23Z",
-          },
-        ],
-      }),
-      log: (line) => lines.push(line),
-      sleep: () => undefined,
-      run: (_cmd: string, args: Array<string>) => {
-        if (!args.includes("get-build-stage")) {
-          return { error: null, status: 1, stderr: "403 Forbidden", stdout: "" };
-        }
-        return {
-          error: null,
-          status: 0,
-          stderr: "",
-          stdout: JSON.stringify({
-            data: { duration: 0, id: "stage-0", name: CALLBACK_STAGE_NAME },
-          }),
-        };
-      },
-    });
-    /* 「等 0 毫秒」与「等了 10 秒仍读到骨架」的下一动作完全不同 —— 前者要加预算。 */
-    expect(lines.join("\n")).toContain("终态后那一读：等 0.0s");
-    expect(code).toBe(2);
-  });
-
-  it("finalLookLines：没走到那一支就一个字都不念（#6519）", () => {
-    expect(finalLookLines({ status: { sn: "cnb-x-1" } })).toEqual([]);
-    const line = finalLookLines({
-      finalLook: { mark: "(no-content)", waitedMs: 0 },
-      status: { sn: "cnb-x-1" },
-    });
-    expect(line).toHaveLength(1);
-    expect(line[0]).toContain("cnb-x-1");
-    expect(line[0]).toContain("等 0.0s");
-    expect(line[0]).toContain("(no-content)");
-  });
+  /* （终态后 +10s 补读与 finalLook 读数面已整条退役：回调日志传播是分钟级，
+   * 补读三跑全骨架——「拿不到还硬拿」的路不再走；身份由绑定注解通道在终态前供上。
+   * 本段原三份终态补读现场用例随特性一并移除。） */
 
   it("identityFromStage：格名与「算不算判定格」是原始读数，不参与认身份（#6500）", () => {
     const skeleton = identityFromStage({
@@ -5865,5 +5515,47 @@ describe("PR 档不发构建列表查询（ISSUE #6606）", () => {
     expect(code).toBe(2);
     expect(lines.filter((line) => line.includes("一次构建列表查询都不发"))).toHaveLength(1);
     expect(lines.join("\n")).not.toContain("回调构建列表读不成");
+  });
+
+  it("PR 档 ⇒ 自报身份那条路整条跳过：零认格 / 零读日志、终态后不补读（身份走绑定注解）", async () => {
+    /* 终态行在场（旧流程会：get-build-status 认格 → get-build-stage 读日志 → 落终态
+     * +10s 补读一眼）—— 三族全要构建历史读权，PR 档结构性 403，实测三跑全部空手。
+     * 短路后：一跳都不发、「自报身份」一行不打、+10s 补读窗不占。 */
+    const seen: Array<Array<string>> = [];
+    const lines: Array<string> = [];
+    let tick = 0;
+    const code = await main({
+      argv: ["--pr", "6606", "--repo", "moon-read/comfy-app-t3", "--sha", SHA, "--skip-evidence"],
+      env: { CNB_PULL_REQUEST_IID: "6606", CNB_TOKEN: "t" },
+      fetchImpl: () =>
+        Promise.resolve({
+          json: () =>
+            Promise.resolve({
+              data: [
+                {
+                  context: `${STATUS_PREFIX}/pipeline-1(GA 判决回调)`,
+                  description: "success [2s]",
+                  state: "success",
+                  target_url: `https://cnb.cool/moon-read/comfy-app-t3/-/build/logs/${buildSn(9)}#001`,
+                  updated_at: "2026-12-23T00:00:00Z",
+                },
+              ],
+            }),
+          ok: true,
+          status: 200,
+        }),
+      log: (line: string) => lines.push(line),
+      run: (_cmd: string, args: Array<string>) => {
+        seen.push(args);
+        return { error: null, status: 0, stderr: "", stdout: '{"data":{"data":[]}}' };
+      },
+      now: () => (tick++ === 0 ? 0 : 60_000),
+      sleep: () => undefined,
+    });
+    expect(code).toBe(0);
+    expect(seen.filter((args) => args.includes("get-build-status"))).toEqual([]);
+    expect(seen.filter((args) => args.includes("get-build-stage"))).toEqual([]);
+    expect(lines.join("\n")).not.toContain("自报身份");
+    expect(lines.join("\n")).not.toContain("落终态之后再读一眼");
   });
 });

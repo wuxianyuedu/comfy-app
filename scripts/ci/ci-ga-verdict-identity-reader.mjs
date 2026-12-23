@@ -23,6 +23,9 @@ import {
   isVerdictStageOf,
 } from "./ci-ga-verdict-owner.mjs";
 import { identityLine, shapeOf } from "./ci-ga-verdict-identity-hints.mjs";
+/* PR 档判据（与 evidence / 归属链同一出处）：PR 事件注入令牌结构性无构建历史读权，
+ * get-build-status / get-build-stage / get-build-logs 三族全 403 —— 本模块整条跳过。 */
+import { prTokenLacksHistoryScope } from "./ci-token-scopes.mjs";
 
 /**
  * 造一枚「按构建号读回调自报身份」的读取器（带缓存）。
@@ -70,6 +73,13 @@ export function makeIdentityReader(io) {
    *   认不出时靠它分「真没有那一行」与「有、只是判据没认下」；只喂话术）+ 这一读是不是骨架
    */
   return (sn) => {
+    /* PR 档 ⇒ 自报身份那条路整条跳过：认格（get-build-status）→ 读日志（get-build-stage）
+     * → 终态后补读三族全要构建历史读权、结构性 403，每跑注定空手 —— 一跳不发、一行
+     * 不打、补读窗不占。身份由绑定注解通道供给（ga-build / ga-pr 不经该读权，实测走得
+     * 通）；非 PR 档照旧。 */
+    if (prTokenLacksHistoryScope(io.env)) {
+      return { identity: { pr: "", sha: "" }, mark: IDENTITY_NO_INPUT, text: "", pending: false };
+    }
     const cached = cache.get(sn);
     /* 什么才落缓存，一条判据两半：**认出来了的**才认缓存（ISSUE #6493），而**骨架**
      * `(no-content)` 不落（ISSUE #6490 第三处）—— 它只是「那一笔还在跑 / 日志还没落全」

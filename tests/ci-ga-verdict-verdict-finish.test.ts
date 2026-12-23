@@ -7,7 +7,7 @@
  *
  * 为什么值得单独一批：它此前是这一族里最接近「零直连判据」的一块 —— `finishLine` 与
  * `finishReadings` 在 `tests/**` 里 **0 引用**，`finishHints` 只有 1 条（只钉了排序），
- * `finalLookLines` 只有 1 条 2 个断言，`finishAndExit` 只有一句
+ * `finishAndExit` 只有一句
  * `expect(source).toContain("finishAndExit")` 的**源码文本**断言。而这几行就是读者在
  * 日志末尾拿到的全部现场：`state=error` 曾被一律念成「还没判完」，判红时读者要的那句
  * 「日志去哪取」也由这里决定念不念。
@@ -32,7 +32,6 @@ import {
   unverifiedLines,
 } from "../scripts/ci/ci-ga-verdict-hints.mjs";
 import {
-  finalLookLines,
   finishAndExit,
   finishHints,
   finishLine,
@@ -68,6 +67,7 @@ function statusOf(over: Record<string, unknown> = {}) {
 function readingsIo(over: Record<string, unknown> = {}) {
   return {
     attributionLines: vi.fn(() => ["A"]),
+    binding: { decided: true, sn: "cnb-x-1", pr: "6487" },
     codeWithOwner: CODE.NO_FACT,
     errorLogsHint: vi.fn(() => ["E"]),
     greenCredentialLines: vi.fn(() => ["G"]),
@@ -206,12 +206,19 @@ describe("finishReadings：判绿 / 判红 / 没判过各念哪几段", () => {
     expect(io.errorLogsHint).not.toHaveBeenCalled();
   });
 
-  it("三段出口的参数原样透传（归属要 status + mergeSha + pr，日志入口只要 pr）", () => {
+  it("三段出口的参数原样透传（归属要 status + mergeSha + pr + 绑定，凭据要 status + 绑定，日志入口只要 pr）", () => {
     const status = { present: true, state: "failure" };
     const io = readingsIo({ codeWithOwner: CODE.FAIL, status });
     finishReadings(io);
-    expect(io.attributionLines).toHaveBeenCalledWith(status, MERGE_SHA, PR);
+    expect(io.attributionLines).toHaveBeenCalledWith(status, MERGE_SHA, PR, io.binding);
     expect(io.errorLogsHint).toHaveBeenCalledWith(PR);
+  });
+
+  it("判绿时凭据出口同样拿到绑定读数（定案就念定案，不误报「归属未认出」）", () => {
+    const status = { present: true, state: "success" };
+    const io = readingsIo({ codeWithOwner: CODE.OK, status });
+    finishReadings(io);
+    expect(io.greenCredentialLines).toHaveBeenCalledWith(status, io.binding);
   });
 });
 
@@ -290,34 +297,6 @@ describe("finishHints：七枚布尔的互斥优先（选错一支就把人指�
   it("`notVerifiable` 单独成立 ⇒ 念 `unverified` 那一档", () => {
     const io = hintsIo({ notVerifiable: true });
     expect(finishHints(io)).toEqual(unverifiedLines(io.status, MERGE_SHA, WHY));
-  });
-});
-
-describe("finalLookLines：终态后那一读等了多少、读回哪一档", () => {
-  it("没走到那一支（调用方没交读数）⇒ 一个字都不念", () => {
-    expect(finalLookLines({ status: { sn: "cnb-x-1" } })).toEqual([]);
-  });
-
-  it("负的等待时长 ⇒ 同样不念（那是没发生，不是「等了 0 秒」）", () => {
-    expect(finalLookLines({ finalLook: { mark: "(read)", waitedMs: -1 }, status: {} })).toEqual([]);
-  });
-
-  it("等了 0 秒 ⇒ 要念出来（预算余量不够与「等了 10s 没追上」的下一动作相反）", () => {
-    const lines = finalLookLines({
-      finalLook: { mark: "(no-content)", waitedMs: 0 },
-      status: { sn: "cnb-x-1" },
-    });
-    expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain("终态后那一读：等 0.0s");
-    expect(lines[0]).toContain("cnb-x-1");
-    expect(lines[0]).toContain("(no-content)");
-  });
-
-  it("等 10 秒、`mark` 是空串、`sn` 缺席 ⇒ 一档写 `(未读)`、一档写 `(未标)`", () => {
-    const lines = finalLookLines({ finalLook: { mark: "", waitedMs: 10_000 }, status: {} });
-    expect(lines[0]).toContain("等 10.0s");
-    expect(lines[0]).toContain("build (未标)");
-    expect(lines[0]).toContain("⇒ (未读)");
   });
 });
 

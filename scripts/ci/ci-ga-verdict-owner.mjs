@@ -664,10 +664,10 @@ function dataKeysOf(json) {
  *   留着只为兼容既有调用面的形状，恒空串。读不到时四枚全空 —— 调用方据此**不计数**
  *   （「没读到」不许被当成「没在动」，那会把它变成一条自己重跑自己的放大器）。
  */
-export function callbackBuildClockOf(exec, slug, sn) {
-  /** @type {{running: boolean, stageCn: string, stateCn: string, updateTime: string}} */
-  const none = { running: false, stageCn: "", stateCn: "", updateTime: "" };
-  if (typeof exec !== "function" || !slug || !sn) {
+export function callbackBuildClockOf(exec, slug, sn, { skipProbe = false } = {}) {
+  /** @type {{running: boolean, stageCn: string, stateCn: string, updateTime: string}} */ const none =
+    { running: false, stageCn: "", stateCn: "", updateTime: "" };
+  if (skipProbe || typeof exec !== "function" || !slug || !sn) {
     return none;
   }
   try {
