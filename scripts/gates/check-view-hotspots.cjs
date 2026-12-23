@@ -38,8 +38,9 @@ function isTestFile(file) {
 /** @param {string} rel */
 function inScanScope(rel) {
   const norm = rel.replaceAll("\\", "/");
-  if (!isUnderAny(norm, SCAN_ROOTS) && !/^src\/.*\/hooks\/[^/]+\.(?:tsx?|mts|cts)$/.test(norm))
+  if (!isUnderAny(norm, SCAN_ROOTS) && !/^src\/.*\/hooks\/[^/]+\.(?:tsx?|mts|cts)$/.test(norm)) {
     return false;
+  }
   return SCAN_EXT.test(norm) && !isTestFile(norm);
 }
 
@@ -56,14 +57,22 @@ function lineCount(sf, node) {
 /** @param {any} node */
 function fnName(node) {
   const ts = tsLib();
-  if (node.name && ts.isIdentifier(node.name)) return node.name.text;
+  if (node.name && ts.isIdentifier(node.name)) {
+    return node.name.text;
+  }
   const p = node.parent;
-  if (!p) return "";
-  if (ts.isVariableDeclaration(p) && ts.isIdentifier(p.name)) return p.name.text;
-  if (ts.isPropertyAssignment(p) && (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name)))
+  if (!p) {
+    return "";
+  }
+  if (ts.isVariableDeclaration(p) && ts.isIdentifier(p.name)) {
     return p.name.text;
-  if (ts.isPropertyDeclaration(p) && (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name)))
+  }
+  if (ts.isPropertyAssignment(p) && (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name))) {
     return p.name.text;
+  }
+  if (ts.isPropertyDeclaration(p) && (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name))) {
+    return p.name.text;
+  }
   return "";
 }
 
@@ -78,7 +87,9 @@ function isComponentName(name) {
 
 /** @param {string} name */
 function isTargetFn(name) {
-  if (isHookName(name) || isComponentName(name)) return true;
+  if (isHookName(name) || isComponentName(name)) {
+    return true;
+  }
   return false;
 }
 
@@ -86,7 +97,9 @@ function isTargetFn(name) {
 function countDestructuredProps(fnNode) {
   const ts = tsLib();
   const first = fnNode.parameters?.[0];
-  if (!first) return 0;
+  if (!first) {
+    return 0;
+  }
   if (ts.isObjectBindingPattern(first.name)) {
     // 只数具名属性槽位；rest 不额外计为“可见 prop 名”，但它代表透传面——按元素数计入。
     return first.name.elements.length;
@@ -99,7 +112,9 @@ function collectImports(sf) {
   const ts = tsLib();
   let n = 0;
   for (const stmt of sf.statements) {
-    if (ts.isImportDeclaration(stmt)) n += 1;
+    if (ts.isImportDeclaration(stmt)) {
+      n += 1;
+    }
   }
   return n;
 }
@@ -162,15 +177,20 @@ function scanFile(sf, rel) {
 /** @returns {string[] | null} */
 function collectStagedFiles() {
   const files = readStagedPaths(process.cwd());
-  if (files === null) return null;
+  if (files === null) {
+    return null;
+  }
   return files.filter(inScanScope).map((f) => f.replaceAll("\\", "/"));
 }
 
 /** @param {{kind:string, rel:string, name:string, value:number, max:number, line:number}} i */
 function printIssue(i) {
-  if (i.kind === "imports") return `${i.rel}:${i.line}  import ${i.value} 条（上限 ${i.max}）`;
-  if (i.kind === "fn-lines")
+  if (i.kind === "imports") {
+    return `${i.rel}:${i.line}  import ${i.value} 条（上限 ${i.max}）`;
+  }
+  if (i.kind === "fn-lines") {
     return `${i.rel}:${i.line}  ${i.name}() ${i.value} 行（上限 ${i.max}）`;
+  }
   return `${i.rel}:${i.line}  ${i.name}() 解构 props ${i.value} 个（上限 ${i.max}）`;
 }
 
@@ -209,7 +229,7 @@ function main(parsed, opts = {}) {
     /** @param {string} dir */
     const walk = (dir) => {
       /** @type {import("node:fs").Dirent[]} */
-      let entries = [];
+      let entries;
       try {
         entries = fs.readdirSync(dir, { withFileTypes: true });
       } catch {
@@ -221,14 +241,20 @@ function main(parsed, opts = {}) {
           walk(abs);
           continue;
         }
-        if (!ent.isFile()) continue;
+        if (!ent.isFile()) {
+          continue;
+        }
         const rel = path.relative(ROOT, abs).replaceAll("\\", "/");
-        if (!inScanScope(rel) || seen.has(rel)) continue;
+        if (!inScanScope(rel) || seen.has(rel)) {
+          continue;
+        }
         seen.add(rel);
         files.push(rel);
       }
     };
-    for (const root of roots) walk(root);
+    for (const root of roots) {
+      walk(root);
+    }
   }
 
   /** @type {Array<{kind:string, rel:string, name:string, value:number, max:number, line:number}>} */
@@ -239,7 +265,7 @@ function main(parsed, opts = {}) {
     if (!sourceFile) {
       const ts = tsLib();
       /** @type {string} */
-      let text = "";
+      let text;
       try {
         text = fs.readFileSync(abs, "utf8");
       } catch {
@@ -261,7 +287,9 @@ function main(parsed, opts = {}) {
     console.error(
       `[view-hotspots] ✗ 触及文件中发现 ${issues.length} 处热点超限（存量文件未被触及不在本次判决内）：`,
     );
-    for (const i of issues) console.error(`  - ${printIssue(i)}`);
+    for (const i of issues) {
+      console.error(`  - ${printIssue(i)}`);
+    }
     console.error(
       "[view-hotspots] 处置：拆控制器 hook / 分组 props / 拆文件；存量未触及文件不在本次判决内。",
     );
@@ -271,17 +299,27 @@ function main(parsed, opts = {}) {
   // report/full: 读数，不阻断
   const byKind = { imports: 0, "fn-lines": 0, props: 0 };
   for (const i of issues) {
-    if (i.kind === "imports") byKind.imports += 1;
-    else if (i.kind === "fn-lines") byKind["fn-lines"] += 1;
-    else if (i.kind === "props") byKind.props += 1;
+    if (i.kind === "imports") {
+      byKind.imports += 1;
+    } else if (i.kind === "fn-lines") {
+      byKind["fn-lines"] += 1;
+    } else if (i.kind === "props") {
+      byKind.props += 1;
+    }
   }
   console.log(
     `[view-hotspots] 读数（不阻断）：扫描 ${files.length} 个文件，超限 ${issues.length} 处（imports ${byKind.imports} / fn-lines ${byKind["fn-lines"]} / props ${byKind.props}）。`,
   );
-  for (const i of issues.slice(0, 40)) console.log(`  - ${printIssue(i)}`);
-  if (issues.length > 40) console.log(`  ... 其余 ${issues.length - 40} 处省略`);
+  for (const i of issues.slice(0, 40)) {
+    console.log(`  - ${printIssue(i)}`);
+  }
+  if (issues.length > 40) {
+    console.log(`  ... 其余 ${issues.length - 40} 处省略`);
+  }
   return 0;
 }
 
 module.exports = { main, scanFile, inScanScope };
-if (require.main === module) process.exit(main());
+if (require.main === module) {
+  process.exit(main());
+}
