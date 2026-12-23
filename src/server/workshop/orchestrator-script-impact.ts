@@ -62,7 +62,7 @@ async function applyScriptImpactImpl(id: string, newMarkdown: string) {
     return { ...shot, sceneId: newScene?.id ?? shot.sceneId, status: "stale" as const };
   });
   const rebuilt = new Map(
-    rebuildShotPrompts(repointed, newScenes, state.characters).map((s) => [s.id, s]),
+    rebuildShotPrompts(repointed, newScenes, state.characters, state.meta).map((s) => [s.id, s]),
   );
   state.shots = state.shots.map((shot) => rebuilt.get(shot.id) ?? shot);
   state.meta = { ...state.meta, scriptMarkdown: newMarkdown };

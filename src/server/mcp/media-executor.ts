@@ -165,11 +165,89 @@ export type SubmitTaskResult = {
 export type StartRunInput = {
   approvalMode?: ApprovalMode;
   autoReview?: boolean;
+  episodeId?: string;
   goal?: string;
   imageWorkflowId?: string;
   sessionId: string;
   source?: RunSource;
   videoWorkflowId?: string;
+};
+
+export type ListSeriesInput = { sessionId?: string };
+
+export type CreateSeriesInput = {
+  description?: string;
+  sessionId?: string;
+  styleSlug?: string;
+  title: string;
+};
+
+export type ListEpisodesInput = {
+  seasonId?: string;
+  seriesId?: string;
+  sessionId?: string;
+};
+
+export type CreateEpisodeInput = {
+  episodeNumber?: number;
+  seasonId?: string;
+  seriesId?: string;
+  sessionId?: string;
+  synopsis?: string;
+  title: string;
+};
+
+export type ListSeriesAssetsInput = {
+  kind?: "style" | "scene" | "shot";
+  seriesId: string;
+};
+
+export type CreateSeriesAssetInput = {
+  alias?: string;
+  data?: Record<string, unknown>;
+  kind: "style" | "scene" | "shot";
+  name: string;
+  seriesId: string;
+};
+
+export type LinkSeriesAssetInput = {
+  assetId: string;
+  episodeId?: string;
+  sessionId?: string;
+};
+
+export type PromoteCharacterToSeriesInput = {
+  characterId?: string;
+  sessionId: string;
+};
+
+export type ListAssetsInput = {
+  category?: string;
+  mediaType?: "all" | "audio" | "document" | "image" | "video";
+  projectId?: string;
+  q?: string;
+  scope?: "all" | "project" | "public";
+  sessionId?: string;
+  skip?: number;
+  subdirPrefix?: string;
+  take?: number;
+};
+
+export type AddToAssetLibraryInput = {
+  category?:
+    | "character"
+    | "document"
+    | "effect"
+    | "music"
+    | "reference"
+    | "scene"
+    | "storyboard"
+    | "style";
+  projectId?: string;
+  scope?: "public" | "project";
+  sessionId: string;
+  shotId: string;
+  subdir?: string;
 };
 
 export type StartRunResult = {
@@ -212,17 +290,37 @@ export type RegenerateShotInput = {
 };
 
 export type WorkshopMediaExecutor = {
+  /** 把已生成的镜头图复制进资产库（FR-AL-02 / ISSUE 7038）。 */
+  addToAssetLibrary?(input: AddToAssetLibraryInput): Promise<unknown>;
   /** 对同一镜头多候选任务优选赢家。 */
   autoselectShot(input: AutoselectShotInput): Promise<unknown>;
   cancelTask(taskId: string): Promise<{ cancelled: boolean }>;
   compose(input: ComposeInput): Promise<ComposeResult>;
+  /** 新建一集（缺省 seasonId 时按 seriesId 取首季 / 建首季）。 */
+  createEpisode?(input: CreateEpisodeInput): Promise<unknown>;
+  /** 新建系列。 */
+  createSeries?(input: CreateSeriesInput): Promise<unknown>;
+  /** 在系列资产库登记风格 / 场景 / 镜头资产。 */
+  createSeriesAsset?(input: CreateSeriesAssetInput): Promise<unknown>;
   getTaskStatus(taskId: string): Promise<MediaTaskStatus>;
   getVideoStatus(input: {
     sessionId: string;
     shotId: string;
   }): Promise<MediaTaskStatus & { pending?: boolean; url?: string }>;
+  /** 把系列资产挂到集（也支持用会话所在项目反查集）。 */
+  linkSeriesAsset?(input: LinkSeriesAssetInput): Promise<unknown>;
+  /** 列出当前用户的资产库（与界面资产库同一张表）。 */
+  listAssets?(input?: ListAssetsInput): Promise<unknown>;
+  /** 列出可挂载的集（按 seriesId / seasonId 过滤）。 */
+  listEpisodes?(input?: ListEpisodesInput): Promise<unknown>;
+  /** 列出当前用户的系列。 */
+  listSeries?(input?: ListSeriesInput): Promise<unknown>;
+  /** 列出某系列的跨集资产。 */
+  listSeriesAssets?(input: ListSeriesAssetsInput): Promise<unknown>;
   /** 可用音频面：匹配 TTS 的工作流 + BGM 库文件。 */
   listVoices?(input: { sessionId: string }): Promise<WorkshopVoiceCatalog>;
+  /** 把工坊会话里的角色卡提升 / 注入系列角色库。 */
+  promoteCharacterToSeries?(input: PromoteCharacterToSeriesInput): Promise<unknown>;
   /** 评审不合格后重出单镜（gacha / reprompt）。 */
   regenerateShot(input: RegenerateShotInput): Promise<unknown>;
   renderShotImage(input: RenderShotImageInput): Promise<RenderShotImageResult>;
@@ -248,6 +346,8 @@ export type WorkshopMediaExecutor = {
   submitShotImage(input: RenderShotImageInput): Promise<SubmitTaskResult>;
   /** 逐镜对白 TTS：提交工作流任务并回写 shot.audioUrl。 */
   synthesizeShotAudio?(input: SynthesizeShotAudioInput): Promise<SynthesizeShotAudioResult>;
+  /** 解除集与系列资产的关联。 */
+  unlinkSeriesAsset?(input: LinkSeriesAssetInput): Promise<unknown>;
   /** 上传 / 导入逐镜音频：落产物根并回写 shot.audioUrl。 */
   uploadShotAudio?(input: UploadShotAudioInput): Promise<UploadShotAudioResult>;
 };

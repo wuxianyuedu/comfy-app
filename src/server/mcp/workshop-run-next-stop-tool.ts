@@ -54,6 +54,11 @@ export function registerWorkshopRunToNextStopTool(
         "启动绑定项目的自主执行 run（与界面 run.start 同一份 run），再用有界轮询等到 awaiting_approval / done / failed / paused / cancelled 任一停点返回当前 run 与下一步动作。waitSeconds 默认 50、上限 60（单次 MCP 调用超时保护）；到点仍在跑会返回 pending=true，再次调用可继续等待。",
       inputSchema: {
         sessionId: z.string().min(1).describe("工坊会话 id"),
+        episodeId: z
+          .string()
+          .min(1)
+          .optional()
+          .describe("可选：启动前把会话项目挂到这一集（成片归到集）"),
         approvalMode: z
           .enum(APPROVAL_MODES)
           .optional()
@@ -75,6 +80,7 @@ export function registerWorkshopRunToNextStopTool(
       const runInput: RunStartInput = {
         approvalMode: args.approvalMode,
         autoReview: args.autoReview,
+        episodeId: args.episodeId,
         goal: args.goal,
         imageWorkflowId: args.imageWorkflowId,
         videoWorkflowId: args.videoWorkflowId,

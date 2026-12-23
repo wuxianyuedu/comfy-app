@@ -1,8 +1,22 @@
-import type { Character, Shot, Scene, StyleRef } from "./types";
+import type { Character, Shot, Scene, StyleRef, ProjectMeta } from "./types";
+
+export type PromptMeta = Partial<Pick<ProjectMeta, "visualBible" | "negativeExtra">>;
+
+/** 把跨镜头风格尾巴只拼一次：已包含同一段文本时不再重复追加。 */
+export function appendPromptOnce(base: string, extra?: string | null): string {
+  const piece = (extra ?? "").trim();
+  if (piece === "") {
+    return base;
+  }
+  if (base.includes(piece)) {
+    return base;
+  }
+  return base === "" ? piece : `${base}, ${piece}`;
+}
 
 /* 依据角色设定表与风格，拼出这个角色的 ComfyUI 正向提示词。
  */
-export function buildCharacterPrompt(c: Character, style?: StyleRef): string {
+export function buildCharacterPrompt(c: Character, style?: StyleRef, meta?: PromptMeta): string {
   const parts: Array<string> = [];
 
   // 核心身份特征
@@ -27,10 +41,10 @@ export function buildCharacterPrompt(c: Character, style?: StyleRef): string {
     parts.push(style.promptTemplate);
   }
 
-  return parts.filter(Boolean).join(", ");
+  return appendPromptOnce(parts.filter(Boolean).join(", "), meta?.visualBible);
 }
 
-export function buildCharacterNegative(_c: Character, style?: StyleRef): string {
+export function buildCharacterNegative(_c: Character, style?: StyleRef, meta?: PromptMeta): string {
   const base = [
     "ugly",
     "deformed",
@@ -45,7 +59,8 @@ export function buildCharacterNegative(_c: Character, style?: StyleRef): string 
   if (styleNegative !== undefined && styleNegative !== "") {
     base.push(styleNegative);
   }
-  return base.join(", ");
+  const negative = [...new Set(base)].join(", ");
+  return appendPromptOnce(negative, meta?.negativeExtra);
 }
 
 /* 依据场景 + 角色 + 风格，拼出分镜镜头的提示词。 */
@@ -65,6 +80,7 @@ export function buildShotPrompt(
   scene: Scene | undefined,
   characters: Array<Character>,
   style?: StyleRef,
+  meta?: PromptMeta,
 ): string {
   const parts: Array<string> = [];
 
@@ -100,10 +116,14 @@ export function buildShotPrompt(
     parts.push(style.promptTemplate);
   }
 
-  return parts.filter(Boolean).join(", ");
+  return appendPromptOnce(parts.filter(Boolean).join(", "), meta?.visualBible);
 }
 
-export function buildShotNegative(characters: Array<Character>, style?: StyleRef): string {
+export function buildShotNegative(
+  characters: Array<Character>,
+  style?: StyleRef,
+  meta?: PromptMeta,
+): string {
   const neg = [
     "ugly",
     "deformed",
@@ -123,7 +143,7 @@ export function buildShotNegative(characters: Array<Character>, style?: StyleRef
   if (styleNegative !== undefined && styleNegative !== "") {
     neg.push(styleNegative);
   }
-  return [...new Set(neg)].join(", ");
+  return appendPromptOnce([...new Set(neg)].join(", "), meta?.negativeExtra);
 }
 
 /* 合并风格与角色各自的推荐参数；冲突时以角色为准。 */

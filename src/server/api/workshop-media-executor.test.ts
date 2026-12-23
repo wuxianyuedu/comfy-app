@@ -132,6 +132,14 @@ function sessionState() {
   return {
     id: "sess_1",
     projectId: "proj_1",
+    meta: {
+      logline: "",
+      negativeExtra: "",
+      title: "",
+      tone: "",
+      type: "short_video",
+      visualBible: "",
+    },
     characters: [],
     shots: [{ id: "s1", description: "猫抬头", imageUrl: "", status: "todo" }],
   };

@@ -14,25 +14,25 @@
 生成次数多不等于乱抽卡。**先建资产库 → 立视觉圣经 → 像拍电影一样写每个镜头 → 上一镜交给下一镜**。
 本仓库已有对应地基，不需要新造一套：
 
-| 五步               | 仓库落点                                                                                                         | 当前状态                             |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| ① 资产库           | `character` / `seriesAsset` / `episodeAsset` / `asset` 表与 tRPC（`series-character`、`series-assets`、`asset`） | 表与 API 齐；本项目此前 0 行，需录入 |
-| ② 视觉圣经         | `seriesAsset(kind="style").data`；`film.create` 的 `visualBible` / `negativeExtra`（ISSUE #5283）                | 参数已接通，无需新列                 |
-| ③ 结构化镜头提示词 | `filmShot.prompt` / `negative` / `params.dialogue`；`prompt-builder.ts` 的景别与风格插槽                         | 已有拼装链，按本文件模板写           |
-| ④ 连续性接力       | `Shot.continuityFromShotId` → `filmShot.params.tailFrameFrom` → `tail-frame.ts` 抽尾帧                           | 机制在，默认关闭，需逐镜录入         |
-| ⑤ 废片留档         | `generated/` 产物树 + `asset` 表；不要删失败/废片文件                                                            | 按次产物天然留档                     |
+| 五步               | 仓库落点                                                                                                                                   | 当前状态                                                 |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| ① 资产库           | `character` / `seriesAsset` / `episodeAsset` / `asset` 表与 tRPC（`series-character`、`series-assets`、`asset`）                           | 表与 API 齐，MCP 目录工具已可达；本项目此前 0 行，需录入 |
+| ② 视觉圣经         | 会话 `visualBible` / `negativeExtra`（`workshop_set_meta`）；同步 `seriesAsset(kind="style")`；`film.create` 同名参数（ISSUE 5283 / 7038） | 已贯通提示词与成片                                       |
+| ③ 结构化镜头提示词 | `filmShot.prompt` / `negative` / `params.dialogue`；`prompt-builder.ts` 的景别与风格插槽                                                   | 已有拼装链，按本文件模板写                               |
+| ④ 连续性接力       | `Shot.continuityFromShotId` → `filmShot.params.tailFrameFrom` → `tail-frame.ts` 抽尾帧                                                     | 机制在，默认关闭，需逐镜录入                             |
+| ⑤ 废片留档         | `generated/` 产物树 + `asset` 表；不要删失败/废片文件                                                                                      | 按次产物天然留档                                         |
 
 ## 1. 资产库（先建，后拍）
 
 资产只生成一次，之后每镜从库里调用。目录/表对应：
 
-| 资产类                               | 库位置                                                                                        | 登记方式                                                          |
-| ------------------------------------ | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| 角色（三视图 / 面部特写 / 每套造型） | `character` 表：`appearance` / `costume` / `styleTags` / `portraitUrl` / `portraits`          | 系列角色库 UI 的「提升 / 注入」，或 tRPC `series.createCharacter` |
-| 场景                                 | `seriesAsset(kind="scene")`：`data.locations[]` 放场景名 + 参考图路径 + 光线口径              | `series.createSeriesAsset` → `linkSeriesAsset` 到集               |
-| 道具                                 | 同 `kind="scene"` 的 `data.props[]`（本仓没有独立 prop kind，不新造枚举）                     | 同上                                                              |
-| 风格锚 / 镜头模板                    | `kind="style"` / `kind="shot"`：`data` 放色板、提示词模板、禁止清单                           | 同上                                                              |
-| 跨项目参考图                         | `asset` 表（`asset.createFromTask` / `createFromUrl`），`localPath` 指向 `/api/generated/...` | 资产库 UI                                                         |
+| 资产类                               | 库位置                                                                                        | 登记方式                                                          | AI 的做法（MCP 工具名）                                                                                                         |
+| ------------------------------------ | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| 角色（三视图 / 面部特写 / 每套造型） | `character` 表：`appearance` / `costume` / `styleTags` / `portraitUrl` / `portraits`          | 系列角色库 UI 的「提升 / 注入」，或 tRPC `series.createCharacter` | 写角色卡后 `workshop_promote_character_to_series({ sessionId, characterId? })`                                                  |
+| 场景                                 | `seriesAsset(kind="scene")`：`data.locations[]` 放场景名 + 参考图路径 + 光线口径              | `series.createSeriesAsset` → `linkSeriesAsset` 到集               | `workshop_create_series_asset({ seriesId, kind:"scene", name, data })` → `workshop_link_series_asset({ episodeId, assetId })`   |
+| 道具                                 | 同 `kind="scene"` 的 `data.props[]`（本仓没有独立 prop kind，不新造枚举）                     | 同上                                                              | 同上（写进 `data.props`）                                                                                                       |
+| 风格锚 / 镜头模板                    | `kind="style"` / `kind="shot"`：`data` 放色板、提示词模板、禁止清单                           | 同上                                                              | `workshop_create_series_asset({ seriesId, kind:"style"                                                                          | "shot", name, data })`；查重用 `workshop_list_series_assets({ seriesId })` |
+| 跨项目参考图                         | `asset` 表（`asset.createFromTask` / `createFromUrl`），`localPath` 指向 `/api/generated/...` | 资产库 UI                                                         | `workshop_generate_image` 出图后 `workshop_add_to_asset_library({ sessionId, shotId, category? })`；查用 `workshop_list_assets` |
 
 **命名约定**：`角色/造型`（如 `炼-Look1-道服`）、`场景/时段`（如 `道场-夕` / `道场-夜`）、
 `道具/状态`（如 `竹刀-裂纹`）。测试素材与废片单独放，不与正式资产混放。
@@ -64,7 +64,14 @@
 
 ### 2.3 怎么让规矩真正生效
 
-建片时把上表压成一段文本传入（不再靠每镜重复写英文风格句）：
+建片时把上表压成一段文本传入（不再靠每镜重复写英文风格句）。
+
+**AI 的做法（MCP 工具名）**：建系列 / 集用 `workshop_create_series` → `workshop_create_episode`；
+建会话时 `workshop_create_session({ episodeId, title, idea })` 把项目挂到集；
+用 `workshop_set_meta({ sessionId, visualBible, negativeExtra })` 写入 §2 的圣经与禁止清单
+（服务端会重算角色与镜头提示词，并入后续生图 / 生视频 / 成片，项目已挂集时还会同步一份
+系列级 `kind=style` 资产，跨集用 `workshop_link_series_asset` 引用）；起跑用
+`workshop_run_to_next_stop({ sessionId, episodeId? })`。底层 `film.create` 仍同样接受这两个参数：
 
 ```ts
 film.create.mutate({
