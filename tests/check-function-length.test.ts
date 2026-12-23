@@ -48,7 +48,15 @@ describe("check-function-length.cjs（函数长度门禁）", () => {
     writeFunction(repo, "src/a.ts", "short", 5);
     const { code, output } = repo.run();
     expect(code).toBe(0);
-    expect(output).toContain("超过 400 行的函数 0 个");
+    expect(output).toContain("超过 300 行的函数 0 个");
+  });
+
+  test("硬闸阈值 300：299 行不进清单、300 行进清单（边界）", ({ repo }) => {
+    writeFunction(repo, "src/edge299.ts", "edge299", 296); // 299 行
+    writeFunction(repo, "src/edge300.ts", "edge300", 297); // 300 行
+    const { output } = repo.run(["--report"]);
+    expect(output).toContain("src/edge300.ts");
+    expect(output).not.toContain("src/edge299.ts");
   });
 
   test("超阈值函数进拆分候选清单（--report 列名字与行号）", ({ repo }) => {
@@ -273,20 +281,20 @@ describe("新代码目标值与存量函数增长棘轮（两把尺）", () => {
     expect(output).not.toContain("新函数超目标值");
   });
 
-  test("基线 380 行的函数改到 381 行 → 增长棘轮阻断", ({ repo }) => {
-    writeFunction(repo, "src/ratchet.ts", "legacy", 377); // 380 行
+  test("基线 250 行的函数改到 251 行 → 增长棘轮阻断", ({ repo }) => {
+    writeFunction(repo, "src/ratchet.ts", "legacy", 247); // 250 行
     commitBase(repo);
-    writeFunction(repo, "src/ratchet.ts", "legacy", 378); // 381 行
+    writeFunction(repo, "src/ratchet.ts", "legacy", 248); // 251 行
     repo.git("add", "src/ratchet.ts");
     const { code, output } = repo.run(["--staged"]);
     expect(code).toBe(1);
     expect(output).toContain("函数增长棘轮");
-    expect(output).toContain("基线 380 行");
-    expect(output).toContain("当前 381 行");
+    expect(output).toContain("基线 250 行");
+    expect(output).toContain("当前 251 行");
   });
 
-  test("没被改到的 399 行存量函数 → 不红（只判改动到的函数）", ({ repo }) => {
-    writeFunction(repo, "src/untouched.ts", "oldBig", 396); // 399 行
+  test("没被改到的 250 行存量函数 → 不红（只判改动到的函数）", ({ repo }) => {
+    writeFunction(repo, "src/untouched.ts", "oldBig", 247); // 250 行
     commitBase(repo);
     const src = repo.read("src/untouched.ts");
     repo.write("src/untouched.ts", `${src}\n// 配套改动不碰函数体\n`);

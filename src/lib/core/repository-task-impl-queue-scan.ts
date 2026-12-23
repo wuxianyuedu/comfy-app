@@ -20,7 +20,8 @@ import {
 } from "./repository-task-impl-ownership";
 import type { TaskRepoDb } from "./repository-task-impl-types";
 
-export function createQueueScanSection(db: TaskRepoDb, owner: TaskClaimMode) {
+/* ── 队列领取 / 队首窥视 / 生图暂停闸 ────────────────────────────────── */
+function createQueueClaimSection(db: TaskRepoDb) {
   return {
     /** 排队行的只读窥视（P3 §5 ADR §14 D1 的第二刀）：领取循环在「本进程现在还
      *  跑不动」时需要告诉用户它在等什么，而**不能**为此就把行领走（领了不跑正是
@@ -74,7 +75,7 @@ export function createQueueScanSection(db: TaskRepoDb, owner: TaskClaimMode) {
       return claimed.map((row) => row.id);
     },
 
-    /** 看一眼队首（**不领取**）：生图暂停闸（ISSUE #5055）用它判断「下一条
+    /** 看一眼队首（**不领取**）：生图暂停闸用它判断「下一条
      *  是不是生图任务」再决定这一拍领不领。与 `claimNextQueued` 同一归属谓词、
      *  同一队列序（sortOrder / createdAt / id），只是不写 RUNNING。 */
     async peekNextQueued(mode: TaskClaimMode): Promise<{ id: string; type: string } | null> {
@@ -87,7 +88,7 @@ export function createQueueScanSection(db: TaskRepoDb, owner: TaskClaimMode) {
       return rows[0] ?? null;
     },
 
-    /** 生图暂停状态（ISSUE #5055）：单行表，没行 = 未暂停。派发闸门每拍读一次
+    /** 生图暂停状态：单行表，没行 = 未暂停。派发闸门每拍读一次
      *  （单键点查，量可忽略）；应用重启后仍是库里那份，直到显式恢复。 */
     async getGenerationPauseState(): Promise<GenerationPauseState> {
       const rows = await db
@@ -117,7 +118,12 @@ export function createQueueScanSection(db: TaskRepoDb, owner: TaskClaimMode) {
         });
       return { paused, pausedAt };
     },
+  };
+}
 
+/* ── 宿主领取载荷的读取 / 排队行孤儿扫描 / 宿主排队行收口 ─────────────── */
+function createQueueStaleScanSection(db: TaskRepoDb, owner: TaskClaimMode) {
+  return {
     /** host 领取后重建 Job 的行读（P3 §5 ADR §13-3B1 决定 1）：执行载荷取
      *  `execPayload`（提交时刻的 RAW 原件）、覆盖项取 `params.workflowInputs`，
      *  **不经 workflowName 回查模板**——模板被改/删不影响在队任务执行提交时的图。
@@ -142,7 +148,7 @@ export function createQueueScanSection(db: TaskRepoDb, owner: TaskClaimMode) {
       return rows[0] ?? null;
     },
 
-    /** reaper 扫**死信** QUEUED 行（ISSUE #1204 起的口径）：QUEUED +
+    /** reaper 扫**死信** QUEUED 行（P3 §5 ADR §14 D1 第二刀起的口径）：QUEUED +
      *  `finishedAt IS NULL` + `createdAt < cutoff` + `promptId IS NULL` +
      *  **不属于任何已知归属片**。前四条不变，第五条从 `ownedBy(owner)` 换成它的补集：
      *  pull 模型（ADR §14 D1 第二刀）下「`QUEUED` 且无 `promptId`」只剩一个意思——
@@ -207,10 +213,10 @@ export function createQueueScanSection(db: TaskRepoDb, owner: TaskClaimMode) {
       return claimedRows;
     },
 
-    /** reaper 扫「宿主片排队超时」行（ISSUE #4604）：QUEUED + 未收口 + 年龄过
+    /** reaper 扫「宿主片排队超时」行：QUEUED + 未收口 + 年龄过
      *  cutoff + 归属 = 指定片。与上一条（`listStaleUnownedQueued`）互补：那条管
      *  「写着不认识的归属值」的畸形行，这条管「归属合法、但那一片已经没有活宿主」
-     *  的等待行——#1204 把本片排队行从死信判据里放出来（它们通常是健康等待），
+     *  的等待行——本片排队行从死信判据里放出来（它们通常是健康等待），
      *  「宿主是否还活着」的判定交回调用方（reaper 按宿主心跳判），这里只负责把
      *  候选行按片捞出来。 */
     async listStaleQueued(
@@ -242,9 +248,9 @@ export function createQueueScanSection(db: TaskRepoDb, owner: TaskClaimMode) {
         .limit(take);
     },
 
-    /** 宿主死亡后由回收器**代宿主**收口它的排队行（ISSUE #4604）——归属例外的
+    /** 宿主死亡后由回收器**代宿主**收口它的排队行——归属例外的
      *  第二处（第一处是 `cancel`）：死宿主不能自己收口，而它的 QUEUED 行
-     *  在 #1204 的口径里被刻意排除在死信判据之外（「本片排队行归领取循环管」），
+     *  在死信判据的口径里被刻意排除在外（「本片排队行归领取循环管」），
      *  不在这里开一个窄口就永远没有用户可见出口。守卫刻意收窄到这次要救的形状：
      *  `status='QUEUED'` 且 `claimedBy='host'`——inline 片与已进 RUNNING 的行
      *  一个都碰不到；行还停在 `QUEUED` 本身就保证未终态，不必再叠 notInArray。 */
@@ -273,8 +279,13 @@ export function createQueueScanSection(db: TaskRepoDb, owner: TaskClaimMode) {
       }
       return "skipped-terminal";
     },
+  };
+}
 
-    /** reaper 扫 RUNNING 孤儿（ISSUE #1184 起**不再要求 `promptId` 非空**）：
+/* ── RUNNING 孤儿扫描 / 产物落表 ─────────────────────────────────────── */
+function createQueueRunningAndImagesSection(db: TaskRepoDb) {
+  return {
+    /** reaper 扫 RUNNING 孤儿（**不再要求 `promptId` 非空**）：
      *  曾经带一条 `promptId IS NOT NULL`，于是「已被领取、但 comfy-cli 还没把
      *  `prompt_id` 回传落库」的 RUNNING 行两边都不匹配——`listStaleUnownedQueued` 只要
      *  `QUEUED`、本条不要空 promptId——宿主在那段窗口里崩溃就再没有任何回收兜底，
@@ -339,11 +350,19 @@ export function createQueueScanSection(db: TaskRepoDb, owner: TaskClaimMode) {
       );
     },
 
-    /** 人工评分 / 收藏写回一张产物图（#2480）。rating 给 null = 清除评分；
+    /** 人工评分 / 收藏写回一张产物图。rating 给 null = 清除评分；
      *  favorite 必给布尔。行按 id 命中；不命中（0 行更新）不报错，由调用方
      *  决定要不要把「图不存在」说给用户。 */
 
     /** 按 id 读一张产物图（连带 task 的归属 userId 做归属校验）；不存在 → null。 */
+  };
+}
+
+export function createQueueScanSection(db: TaskRepoDb, owner: TaskClaimMode) {
+  return {
+    ...createQueueClaimSection(db),
+    ...createQueueStaleScanSection(db, owner),
+    ...createQueueRunningAndImagesSection(db),
   };
 }
 /**
@@ -366,6 +385,6 @@ export function createQueueScanSection(db: TaskRepoDb, owner: TaskClaimMode) {
  *
  * `TaskRepoDb` 是结构最小约束（见 `./repository-task-impl-types`），只锁本
  * 文件用到的 `.select()/.update()/.insert()` 三条 builder；sqlite-proxy（运行时
- * node:sqlite，ISSUE #3171）与 better-sqlite3 两种 adapter 都天然满足，测试里
+ * node:sqlite）与 better-sqlite3 两种 adapter 都天然满足，测试里
  * 可以直接把 `createTestDb()` 传进来（走 `as unknown as TaskRepoDb` 一次性断言）。
  */
