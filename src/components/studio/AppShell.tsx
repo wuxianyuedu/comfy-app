@@ -4,20 +4,14 @@
 // #6444 拆件：侧栏「项目」分组与打开态胶片的 class 搬到 `AppShellSidebarProjects.tsx`，
 // 本文件只剩外壳本体与它自己的 props。
 
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { Separator } from "~/components/ui/separator";
 import { useHotkey } from "~/components/ui/use-hotkey";
 import { cn } from "~/lib/utils";
 import {
   Sidebar,
   SidebarContent,
-  SidebarGroup,
-  SidebarGroupContent,
   SidebarInset,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
   SidebarProvider,
   SidebarRail,
 } from "~/components/ui/sidebar";
@@ -25,9 +19,8 @@ import {
 import {
   sidebarPinnedViewIds,
   sidebarNavItems,
-  isProjectTab,
-  isSidebarLibraryItem,
   sidebarLibraryStartIndex,
+  isProjectTab,
   PROJECTS_ENTRY,
   type OpenableView,
   type WorkspaceView,
@@ -37,21 +30,14 @@ import { CommandPalette } from "./CommandPalette";
 import { TopBar } from "./TopBar";
 import { SidebarTempTabs } from "./SidebarTempTabs";
 import { SidebarLaunchTimingsButton } from "./SidebarLaunchTimingsButton";
-import { SidebarLibraryGroupHeader } from "./SidebarLibraryGroupHeader";
 import { ShellTabContent } from "./ShellTabContent";
 import { SidebarBrand } from "./SidebarBrand";
-import { SidebarRowClose } from "./SidebarRowClose";
 import { useTitleBarTabsActive } from "./hooks/use-title-bar-tabs-active";
 import { startPerfCollector } from "~/lib/perf/runtime-collector";
 import { useTitleBarSlot } from "./TitleBarSlot";
-import { isTabClosable, type ViewTab } from "./workspace-tabs";
-import {
-  COLLAPSED_SINGLE_SELECTION_CUE_CLASS,
-  OPEN_TAB_ACTIVE_SHADOW_CLASS,
-  OPEN_TAB_GLYPH_CLASS,
-  SidebarProjectsGroup,
-  type SidebarProject,
-} from "./AppShellSidebarProjects";
+import type { ViewTab } from "./workspace-tabs";
+import { SidebarProjectsGroup, type SidebarProject } from "./AppShellSidebarProjects";
+import { AppShellSidebarNav } from "./AppShellSidebarNav";
 import { ViewActionsProvider } from "./ViewActions";
 import { MAIN_TAB_ID, useShellTabs } from "~/lib/shell/shell-tabs-store";
 import { COMFYUI_SHELL_TAB_ID } from "~/lib/shell/comfyui-view-switch";
@@ -208,134 +194,17 @@ export const AppShell = ({
             ISSUE #6282）。判据收在 `ui/sidebar` 的容器上，这里只声明「本分组要出界」。 */}
           <SidebarContent className="pb-6" data-rail-overflow="visible">
             <SidebarBrand onHome={onSelect} />
-            <SidebarGroup>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  {navItems.map((item, itemIndex) => {
-                    const enabled = item.enabled !== false;
-                    const previousGroup = navItems[itemIndex - 1]?.group;
-                    const startsGroup =
-                      item.group !== undefined && itemIndex > 0 && item.group !== previousGroup;
-                    const subdued = item.group === "configure";
-                    /* 「素材库」组内行：收起时整行隐藏（`hidden` 落成 display:none，
-                       同时退出 Tab 序 —— 收起的组不该还能被键盘走进去）。组头自己
-                       就是分隔线，这一项前不再补一条 `Separator`（两条线夹一行文字）。 */
-                    const inLibraryGroup = isSidebarLibraryItem(item);
-                    const libraryRowHidden = inLibraryGroup && !libraryGroupOpen;
-                    const showsLibraryHeader = itemIndex === libraryGroupStart;
-                    /* 这一项的视图当前开着哪一页（ISSUE #3740）：侧栏顶部列的是全局项，
-                       无项目维度，取第一张命中的页签即可。首页是固定页签（恒在、不可关），
-                       `isTabClosable` 判它为不可关 ⇒ 不会拿到打开态。 */
-                    const openTab = viewTabs?.find(
-                      (tab) => tab.view === item.id && isTabClosable(tab),
-                    );
-                    return (
-                      <Fragment key={item.id}>
-                        {/* 「素材库」组头：插在组内第一项之前（下标取自注册表，
-                          新增一个库只改注册表那一行，组头会自动把它收进同一族）。 */}
-                        {showsLibraryHeader && (
-                          <SidebarLibraryGroupHeader
-                            onToggle={toggleLibraryGroup}
-                            open={libraryGroupOpen}
-                          />
-                        )}
-                        {startsGroup && !showsLibraryHeader && (
-                          <SidebarMenuItem aria-hidden className="pointer-events-none px-2 py-1">
-                            <Separator className="bg-border-subtle" />
-                          </SidebarMenuItem>
-                        )}
-                        <SidebarMenuItem className={cn(libraryRowHidden && "hidden")}>
-                          {/* 未上线的视图留在列表里但禁用：移除会让「以后有这个」这件事消失，
-                          禁用则给出「即将推出」（`tooltip` 里写明）。 */}
-                          <SidebarMenuButton
-                            className={cn(
-                              /* 关闭按钮悬停时行背景也带上悬停色（ISSUE #3740 追加反馈）：
-                               按钮是兄弟控件、盖在行右缘，光标落在它上面时行自身的 :hover
-                               不触发；用组悬停变量把整行接成悬停态。 */
-                              "group-hover/menu-item:bg-sidebar-accent group-hover/menu-item:text-sidebar-accent-foreground",
-                              /* 配置 / 诊断组弱化一档（#5907）：入口不删、顺序不改，
-                               只在同一列里让「日常创作」先被读到。 */
-                              subdued && "text-ink-muted hover:text-ink",
-                              /* 未上线的占位项要看着是禁用的：带 tooltip 的菜单按钮会被 Base UI
-                               包一层 TooltipTrigger，`disabled` 不会落成原生属性，变体里的
-                               `disabled:opacity-50` 因此不生效。这里显式置灰但不动
-                               pointer-events —— 悬停仍要能弹出「即将推出」提示。 */
-                              !enabled && "opacity-50",
-                              /* #5059：折叠态打开项要放得下向右拉宽的胶片（否则被
-                               按钮的 overflow-hidden 裁回 32px）。名称同批改 sr-only ——
-                               否则 overflow 一放开，轨外的文字会从按钮里漏出来；
-                               用 sr-only 而非 hidden，保留折叠态的可访问名。 */
-                              openTab !== undefined &&
-                                "group-data-[collapsible=icon]:overflow-visible",
-                              /* #6282：打开态项折叠档只留胶片框，撤外层框 + 左竖线。 */
-                              openTab !== undefined && COLLAPSED_SINGLE_SELECTION_CUE_CLASS,
-                            )}
-                            disabled={!enabled}
-                            /* 首页与其它导航项同一口径（#5689）：当前就停在这一页时
-                             要有选中态，不再把首页排除在外。 */
-                            isActive={active === item.id}
-                            onClick={() => {
-                              if (enabled) {
-                                onSelect(item.id);
-                              }
-                            }}
-                            tooltip={enabled ? item.label : `${item.label}（即将推出）`}
-                          >
-                            {openTab ? (
-                              /* 打开态（ISSUE #3740 追加反馈）：图标落进一枚品牌色浅底胶片
-                               （`primary-soft`，明暗两态自有值），读起来是「这一页在用」，
-                               不再像「有通知」的角点。与「当前在这页」的选中指示条
-                               （侧栏 `data-active`）是两个维度，互不替代。 */
-                              <span
-                                className={cn(
-                                  OPEN_TAB_GLYPH_CLASS,
-                                  /* 选中那一项的框画在这块底上（#5566）：折叠档的底不铺满
-                                   按钮，画在按钮上的框会与它错开半圈；悬停时底还是那块底，
-                                   框跟着一起变宽，不必再补 `shadow-none`。 */
-                                  active === item.id && OPEN_TAB_ACTIVE_SHADOW_CLASS,
-                                )}
-                                /* 选中框的类挂在底上，判据也被搬到这一层（#5566）：
-                                 `SidebarMenuButton` 的 `isActive` 只落成**按钮自己**的
-                                 `data-active`，不会往 render 出来的子元素上转发，所以这里
-                                 按同一个条件显式标一遍。 */
-                                data-active={active === item.id ? "" : undefined}
-                                data-open-state="true"
-                              >
-                                {item.icon}
-                              </span>
-                            ) : (
-                              item.icon
-                            )}
-                            <span className="group-data-[collapsible=icon]:sr-only">
-                              {item.label}
-                            </span>
-                            {item.id === "queue" && generationPaused ? (
-                              <span className="bg-warning/10 text-warning-strong text-2xs rounded px-1.5 py-0.5 font-medium group-data-[collapsible=icon]:hidden">
-                                暂停
-                              </span>
-                            ) : null}
-                          </SidebarMenuButton>
-                          {openTab ? (
-                            /* 关闭按钮（ISSUE #3740）：只在悬停 / 聚焦时浮现 —— 打开态
-                             已由图标胶片常驻表达，按钮不必一直占位。做成菜单按钮的
-                             **兄弟**而不是子元素（button 里不许再套 button）；挂
-                             `data-sidebar="menu-action"` 让按钮的
-                             `group-has-data-[sidebar=menu-action]:pr-8` 自动给文字让位。
-                             折叠成图标轨时收成图标右上角的角标（#4981），不再藏掉。 */
-                            <SidebarRowClose
-                              label={item.label}
-                              onClose={() => {
-                                onCloseViewTab?.(openTab.key);
-                              }}
-                            />
-                          ) : null}
-                        </SidebarMenuItem>
-                      </Fragment>
-                    );
-                  })}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
+            <AppShellSidebarNav
+              active={active}
+              generationPaused={generationPaused}
+              libraryGroupOpen={libraryGroupOpen}
+              libraryGroupStart={libraryGroupStart}
+              navItems={navItems}
+              onCloseViewTab={onCloseViewTab}
+              onSelect={onSelect}
+              toggleLibraryGroup={toggleLibraryGroup}
+              viewTabs={viewTabs}
+            />
 
             {/* 启动耗时侧栏常驻入口（ISSUE #5420）：落点配成「侧边栏常驻」时显示，
                 与顶栏菜单里的那一项共用同一份时间线面板。默认不显示（收在右上角）。 */}

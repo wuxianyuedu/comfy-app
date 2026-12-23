@@ -6,19 +6,44 @@
  * ════════════════════════════════════════════════════════════════════════ */
 import { useMemo, useState } from "react";
 import { Hint } from "~/components/ui/hint";
+import { WorkflowNodeJsonPopoverBody } from "./WorkflowNodeJsonPopoverBody";
 import { Popover, PopoverContent } from "~/components/ui/popover";
 import { Button } from "~/components/ui/button";
 import { useFlashState } from "~/components/ui/use-flash-state";
 import { copyFailureText, useCopyFeedback } from "~/components/ui/use-copy-feedback";
 import { anchorRectToVirtualElement } from "~/lib/dom-rect";
 import type { NodeJsonViewerRequest } from "./workflow-types";
-import { CHIP_NEUTRAL_COLOR, Chip } from "./RequiredSummary";
 import type { RawNodeJson, RawNodeView } from "./WorkflowNodeJsonPopoverParts";
 import { META_KEY, buildViewJson } from "./WorkflowNodeJsonPopoverParts";
 
 export type { RawNodeJson, RawNodeView };
 
 const MODE_KEY = "mode";
+
+function resolveNodeMode(json: RawNodeJson | null, nodeView: RawNodeView | null): number {
+  const metaMode = json?.[META_KEY]?.[MODE_KEY];
+  if (typeof nodeView?.raw?.mode === "number") {
+    return nodeView.raw.mode;
+  }
+  if (typeof metaMode === "number") {
+    return metaMode;
+  }
+  return typeof json?.mode === "number" ? json.mode : 0;
+}
+
+function nodeModeLabel(nodeMode: number): string {
+  if (nodeMode === 4) {
+    return "Bypass";
+  }
+  return nodeMode === 2 ? "Disabled" : "Normal";
+}
+
+function nodeModeColor(nodeMode: number): string {
+  if (nodeMode === 4) {
+    return "var(--color-accent-soft)";
+  }
+  return nodeMode === 2 ? "var(--color-ink-faint)" : "var(--color-success-strong)";
+}
 
 export const NodeJsonPopover = ({
   request,
@@ -85,22 +110,9 @@ export const NodeJsonPopover = ({
   /** 带透明度的 accent —— `var()` 不能拼 hex alpha，走 color-mix。 */
   const accentAlpha = (percent: number) => `color-mix(in srgb, ${accent} ${percent}%, transparent)`;
   const nodeClass = json?.class_type ?? "?";
-  const metaMode = json?.[META_KEY]?.[MODE_KEY];
-  const nodeMode =
-    typeof nodeView?.raw?.mode === "number"
-      ? nodeView.raw.mode
-      : typeof metaMode === "number"
-        ? metaMode
-        : typeof json?.mode === "number"
-          ? json.mode
-          : 0;
-  const modeLabel = nodeMode === 4 ? "Bypass" : nodeMode === 2 ? "Disabled" : "Normal";
-  const modeColor =
-    nodeMode === 4
-      ? "var(--color-accent-soft)"
-      : nodeMode === 2
-        ? "var(--color-ink-faint)"
-        : "var(--color-success-strong)";
+  const nodeMode = resolveNodeMode(json, nodeView);
+  const modeLabel = nodeModeLabel(nodeMode);
+  const modeColor = nodeModeColor(nodeMode);
 
   return (
     /* 浮层走 ui/popover（规范 16 §16.2.3 P2）：遮罩点击、Esc 关闭与**定位**都交 base-ui —— 这里把
@@ -240,164 +252,18 @@ export const NodeJsonPopover = ({
               </Button>
             </Hint>
           </div>
-          <div
-            aria-label="节点 JSON 视图切换"
-            role="tablist"
-            style={{
-              display: "flex",
-              gap: 4,
-              padding: "6px 10px 0 14px",
-              background: "var(--color-subtle)",
-              borderBottom: "1px solid var(--color-border-subtle)",
-            }}
-          >
-            {(["view", "saved"] as const).map((key) => {
-              /* 参数名**不能**叫 `tab`：它会遮蔽上面那个 `tab` state，使
-                 `active` 恒真 —— 两个页签于是永远同时高亮（旧写法是
-                 `const active = tab === tab`，自比较恒真）。 */
-              const active = tab === key;
-              return (
-                <Hint
-                  key={key}
-                  label={
-                    key === "saved"
-                      ? "执行条目：detail.graph[nodeId] —— 从工作流原件派生的节点条目；不含画布元数据"
-                      : "RAW 格式：detail.rawJson.nodes[id] —— 与整工作流「查看 JSON」RAW 逐字节一致"
-                  }
-                >
-                  <Button
-                    aria-selected={active}
-                    className="h-auto font-normal"
-                    onClick={() => {
-                      setTab(key);
-                    }}
-                    role="tab"
-                    style={{
-                      fontFamily: "var(--font-mono)",
-                      fontSize: 11,
-                      padding: "5px 10px",
-                      borderRadius: "6px 6px 0 0",
-                      border: `1px solid ${active ? accentAlpha(33) : "var(--color-border-subtle)"}`,
-                      borderBottom: active
-                        ? `1px solid ${accentAlpha(20)}`
-                        : "1px solid var(--color-border-subtle)",
-                      background: active ? accentAlpha(13) : "var(--color-subtle)",
-                      color: active ? "var(--color-ink)" : "var(--color-ink-muted)",
-                    }}
-                    variant="ghost"
-                  >
-                    {key === "saved" ? "执行 · 节点条目" : "RAW · 节点视图"}
-                  </Button>
-                </Hint>
-              );
-            })}
-          </div>
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 6,
-              padding: "8px 14px",
-              background: accentAlpha(7),
-              borderBottom: "1px solid var(--color-border-subtle)",
-            }}
-          >
-            <Chip color={modeColor} label={`mode ${nodeMode} · ${modeLabel}`} />
-            {tab === "saved" ? (
-              <>
-                {json && "widgets_values" in json && (
-                  <Chip
-                    color={CHIP_NEUTRAL_COLOR}
-                    label={`widgets: ${json.widgets_values?.length ?? 0} 项`}
-                  />
-                )}
-                {json && "inputs" in json && (
-                  <Chip
-                    color={CHIP_NEUTRAL_COLOR}
-                    label={`inputs: ${Object.keys(json.inputs ?? {}).length} 个`}
-                  />
-                )}
-                {json && "outputs" in json && (
-                  <Chip
-                    color={CHIP_NEUTRAL_COLOR}
-                    label={`outputs: ${json.outputs?.length ?? 0} 个`}
-                  />
-                )}
-                {!json && <Chip color="var(--color-warning)" label="节点未在派生图中" />}
-              </>
-            ) : (
-              <>
-                {viewObj?.inputs && (
-                  <Chip
-                    color={CHIP_NEUTRAL_COLOR}
-                    label={`inputs: ${Object.keys(viewObj.inputs ?? {}).length} 个`}
-                  />
-                )}
-                {viewObj?.outputs && Array.isArray(viewObj.outputs) && (
-                  <Chip
-                    color={CHIP_NEUTRAL_COLOR}
-                    label={`outputs: ${viewObj.outputs.length} 个`}
-                  />
-                )}
-                {viewObj?.widgets_values && Array.isArray(viewObj.widgets_values) && (
-                  <Chip
-                    color={CHIP_NEUTRAL_COLOR}
-                    label={`widgets: ${viewObj.widgets_values.length} 项`}
-                  />
-                )}
-                {viewObj?.properties && (
-                  <Chip
-                    color={CHIP_NEUTRAL_COLOR}
-                    label={`properties: ${Object.keys(viewObj.properties ?? {}).length} 项`}
-                  />
-                )}
-                {viewObj?.pos && Array.isArray(viewObj.pos) && (
-                  <Chip
-                    color={CHIP_NEUTRAL_COLOR}
-                    label={`pos: ${viewObj.pos.map((num) => Math.round(num)).join(", ")}`}
-                  />
-                )}
-                {!viewObj && (
-                  <Chip color="var(--color-warning)" label="无画布态数据 — 缺少工作流原件" />
-                )}
-              </>
-            )}
-          </div>
-          <pre
-            key={`${request.nodeId}-${request.kind}-${tab}-${pretty.length}`}
-            style={{
-              margin: 0,
-              padding: "12px 14px",
-              overflow: "auto",
-              flex: 1,
-              fontFamily: "var(--font-mono)",
-              fontSize: 11.5,
-              lineHeight: 1.55,
-              color: "var(--color-ink)",
-              background: "var(--color-subtle)",
-              whiteSpace: "pre",
-              userSelect: "text",
-            }}
-          >
-            {pretty}
-          </pre>
-          <div
-            style={{
-              padding: "6px 14px 8px",
-              fontSize: 10.5,
-              color: "var(--color-ink-muted)",
-              borderTop: "1px solid var(--color-border-subtle)",
-              display: "flex",
-              justifyContent: "space-between",
-            }}
-          >
-            <span>
-              {tab === "saved"
-                ? "展示的是从工作流原件派生的 `detail.graph[nodeId]` 条目。"
-                : "画布视图：聚合 raw 元数据 + 画布坐标；非导出字节 — 仅排查用。"}
-            </span>
-            <span style={{ fontFamily: "var(--font-mono)" }}>esc ×</span>
-          </div>
+          <WorkflowNodeJsonPopoverBody
+            accentAlpha={accentAlpha}
+            json={json}
+            modeColor={modeColor}
+            modeLabel={modeLabel}
+            nodeMode={nodeMode}
+            pretty={pretty}
+            request={request}
+            setTab={setTab}
+            tab={tab}
+            viewObj={viewObj}
+          />
         </div>
       </PopoverContent>
     </Popover>
