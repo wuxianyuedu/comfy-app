@@ -6,7 +6,9 @@
  *   ② 收尾噪声（exit code / 判据汇总红 / vitest 点阵）不混进失败点；
  *   ③ 同一处失败只列一次、超上限给「另有 N 条」；抓不到已知形状时回空；
  *   ④ 判据级失败（`[红] <判据>（…）` / `[skip] <判据>（这一条没判：…）`）也是失败点 ——
- *      整格红的日志里可能一条编译器诊断都没有，只收文件行号会让摘要空着。
+ *      整格红的日志里可能一条编译器诊断都没有，只收文件行号会让摘要空着；
+ *   ⑤ vitest 的 `FAIL   node  <文件> > …` 带环境标签、紧随的 `AssertionError: …` 原因行
+ *      与 `❯ <文件>:<行>:<列>` 堆栈首帧合并成一条失败点，点出具体文件、行号与失败原因。
  */
 import { describe, expect, it } from "vitest";
 
@@ -98,5 +100,78 @@ describe("② 边界：噪声不冒充失败点、超额有读数、空摘要回
     expect(digest.items).toHaveLength(DIGEST_MAX_ITEMS);
     expect(digest.total).toBe(DIGEST_MAX_ITEMS + 3);
     expect(renderFailureDigestLines(digest).at(-1)).toContain("另有 3 条");
+  });
+});
+
+/** ANSI 转义前缀（控制字符按码位构造，不写字面量）。 */
+const ESC = String.fromCharCode(27);
+
+/** vitest 真实失败块：环境标签 + 彩色 FAIL 行 + 断言原因 + diff + 堆栈首帧 + 收尾汇总。 */
+const VITEST_LOG = [
+  `2026-12-23T04:56:51.6841813Z ${ESC}[41m${ESC}[1m FAIL ${ESC}[22m${ESC}[49m ${ESC}[30m${ESC}[43m node ${ESC}[49m${ESC}[39m tests/trpc-surface-executors.test.ts${ESC}[2m > ${ESC}[22mtRPC 挂载面：每条 procedure 都要有执行者${ESC}[2m > ${ESC}[22m每条 procedure 都被某份测试调用过`,
+  `2026-12-23T04:56:51.6842451Z ${ESC}[31m${ESC}[1mAssertionError${ESC}[22m: expected [ 'workshop.addToAssetLibrary', …(10) ] to deeply equal []${ESC}[39m`,
+  "2026-12-23T04:56:51.6843103Z - []",
+  "2026-12-23T04:56:51.6849538Z  ❯ tests/trpc-surface-executors.test.ts:200:23",
+  `2026-12-23T04:56:51.6852207Z ${ESC}[31m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯${ESC}[39m`,
+  "2026-12-23T04:56:51.6860511Z [affected-launch] vitest 失败：退出码 1",
+  "2026-12-23T04:56:51.6917183Z [ci-affected] 收尾复述：并发 --maxWorkers=2（4 核，os）· 子进程原值退出码 1· 分文件读数 2 份",
+  "2026-12-23T04:56:51.6998524Z ##[error]固定结构用例 红（退出码 1）：[ci-affected] 收尾复述：并发 --maxWorkers=2（4 核，os）· 子进程原值退出码 1· 分文件读数 2 份",
+  "2026-12-23T04:56:51.7031321Z ##[error]Process completed with exit code 1.",
+].join("\n");
+
+describe("⑤ vitest 失败块：跳过环境标签，合并文件 / 行号 / 用例 / 断言原因", () => {
+  it("只有收尾汇总行时也能从 FAIL 行点出具体失败文件与原因", () => {
+    const digest = extractFailureDigest(VITEST_LOG);
+    /* 1 条测试失败（原因与堆栈首帧并入同一条）+ 1 条判据收尾红行。 */
+    expect(digest.total).toBe(2);
+    expect(digest.items).toHaveLength(2);
+    expect(digest.items[0]).toMatchObject({
+      file: "tests/trpc-surface-executors.test.ts",
+      line: "200",
+      col: "23",
+      kind: "test",
+    });
+    const body = renderCommentDigest(digest);
+    expect(body).toContain("tests/trpc-surface-executors.test.ts(200,23) →");
+    expect(body).toContain("每条 procedure 都被某份测试调用过");
+    expect(body).toContain(
+      "AssertionError: expected [ 'workshop.addToAssetLibrary', …(10) ] to deeply equal []",
+    );
+    expect(body).not.toContain("Process completed with exit code");
+    expect(body).not.toContain("- []");
+    expect(body).not.toContain("⎯");
+  });
+
+  it("连续两个失败块各自绑定自己的断言原因与堆栈行，不串台", () => {
+    const log = [
+      "FAIL   node  tests/a.test.ts > 第一条",
+      "AssertionError: 第一条的原因",
+      "  ❯ tests/a.test.ts:11:5",
+      "⎯⎯⎯⎯⎯[1/2]⎯",
+      "FAIL   jsdom  tests/b.test.tsx > 第二条",
+      "TypeError: 第二条的原因",
+      "  ❯ SomeClass.run src/lib/b.ts:22:9",
+      "⎯⎯⎯⎯⎯[2/2]⎯",
+    ].join("\n");
+    const lines = renderFailureDigestLines(extractFailureDigest(log));
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain("tests/a.test.ts(11,5) → 第一条 → AssertionError: 第一条的原因");
+    expect(lines[1]).toContain("src/lib/b.ts(22,9) → 第二条 → TypeError: 第二条的原因");
+  });
+
+  it("vitest 点阵进度里夹的 WARN 时间戳不是失败点", () => {
+    const log = [
+      "······[05:20:32.250] WARN: 代码成片渲染失败",
+      "····x···[05:20:41.352] WARN: COMBO 候选富化失败",
+      "FAIL   node  tests/demo.test.ts > 真正的失败",
+      "AssertionError: expected 1 to be 2",
+      "  ❯ tests/demo.test.ts:42:9",
+    ].join("\n");
+    const lines = renderFailureDigestLines(extractFailureDigest(log));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain(
+      "tests/demo.test.ts(42,9) → 真正的失败 → AssertionError: expected 1 to be 2",
+    );
+    expect(lines.join("\n")).not.toContain("WARN:");
   });
 });
