@@ -50,10 +50,13 @@ name: PR gate (mirror)
 # 三段各自可选、空串就不占位（`<标题> · <sha>` 而不是 `PR # ·  · <sha>`）：
 #   · `pr_label` —— 标签位：自动档是 `PR #<号>`，按需档由派发侧显式送（`pr_number` / `pr_label`）
 #   · 标题位 —— payload 的 `pr_title`；手动派发时读 `inputs.pr_title`
+#   · `cnb_short` —— 源分支头短 sha（镜像派发 payload / 按需派发 input）：GA 列表上直接把这一跑
+#     对到 CNB `pull_request` build 行的 `sha`（标题末尾的 `head_sha` 是合成 merge 提交，
+#     与 CNB 源提交同树不同 sha，光看它两者对不上）
 #   · sha 位 —— 恒在末尾、不截断（回读格靠整 sha 认领本跑）
 # ISSUE #6497：此前这一串在按需档上渲染成 `PR #manual · <sha>` —— 只有 sha，念不出
 # 「在修什么」，也读不出「这是按需档」与「自动档漏了 PR 号」的区别。
-run-name: "${{ github.event.client_payload.pr_label || (github.event.client_payload.pr_number && format('PR #{0}', github.event.client_payload.pr_number)) || github.event.inputs.pr_label }}${{ (github.event.client_payload.pr_title || github.event.inputs.pr_title) && format('{0}{1}', github.event.client_payload.pr_label || (github.event.client_payload.pr_number && format('PR #{0}', github.event.client_payload.pr_number)) || github.event.inputs.pr_label, ' · ') }}${{ github.event.client_payload.pr_title || github.event.inputs.pr_title }}${{ (github.event.client_payload.pr_title || github.event.inputs.pr_title) && ' · ' }}${{ github.event.client_payload.head_sha || github.event.inputs.head_sha || github.sha }}"
+run-name: "${{ (github.event.client_payload.pr_label || (github.event.client_payload.pr_number && format('PR #{0}', github.event.client_payload.pr_number)) || github.event.inputs.pr_label) && format('{0}{1}', github.event.client_payload.pr_label || (github.event.client_payload.pr_number && format('PR #{0}', github.event.client_payload.pr_number)) || github.event.inputs.pr_label, ' · ') || '' }}${{ (github.event.client_payload.pr_title || github.event.inputs.pr_title) && format('{0}{1}', github.event.client_payload.pr_title || github.event.inputs.pr_title, ' · ') || '' }}${{ (github.event.client_payload.cnb_short || github.event.inputs.cnb_short) && format('CNB {0}{1}', github.event.client_payload.cnb_short || github.event.inputs.cnb_short, ' · ') || '' }}${{ github.event.client_payload.head_sha || github.event.inputs.head_sha || github.sha }}"
 
 on:
   repository_dispatch:
@@ -62,6 +65,10 @@ on:
     inputs:
       head_sha:
         description: 要判的那一笔 sha（留空 = 当前默认分支 HEAD）
+        required: false
+        default: ""
+      cnb_short:
+        description: 源分支头短 sha（仅展示，用于把这一跑对到 CNB 构建）
         required: false
         default: ""
       base_sha:
