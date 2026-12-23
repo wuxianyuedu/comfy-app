@@ -1,6 +1,5 @@
 // ── 工坊共享类型 ─────────────────────────────────────────
 // 全链路创作流水线：剧本 → 角色 → 分镜 → 生成
-
 import { z } from "zod";
 
 import { isPlainRecord } from "~/lib/is-record";
@@ -10,13 +9,14 @@ import { videoQcReadingSchema } from "./video-qc";
 /* 整条流水线的项目元数据。 */
 export type ProjectMeta = {
   logline: string; // 一句话的卖点概述
+  negativeExtra?: string; // 额外负面提示词
   /** 用 Markdown 写的自由剧本全文（在剧本编辑器里可见）。 */
   scriptMarkdown?: string;
   title: string;
   tone: string; // e.g. "温暖治愈", "悬疑紧张"
   type: ProjectType;
+  visualBible?: string;
 };
-
 /** `ProjectType` 的运行期词表：union 与守卫同一出处，写法同 `SHOT_TYPES`。 */
 export const PROJECT_TYPES = [
   "short_video", // 短视频

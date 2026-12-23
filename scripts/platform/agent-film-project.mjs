@@ -4,7 +4,7 @@
 // 交接同一口径，不为 CLI 另立第二套建项目逻辑。纯函数不发网络、不碰 process。
 
 /** 只列本模块用到的字段（完整形状见 agent-film-lib.mjs 的 FilmCliOpts）。
- *  @typedef {{ url:string; idea:string; newProject:string }} FilmCliOpts */
+ *  @typedef {{ url:string; idea:string; newProject:string; episodeId?:string }} FilmCliOpts */
 /** @typedef {{ method:"POST"|"GET"; url:string; body?:Record<string,unknown> }} HttpCall */
 
 /** 列出界面项目清单（tRPC project.list，无入参）—— --list-projects 走这条。 @param {Pick<FilmCliOpts,"url">} opts @returns {HttpCall} */
@@ -27,7 +27,11 @@ export function buildCreateSessionCall(opts) {
       method: "tools/call",
       params: {
         name: "workshop_create_session",
-        arguments: { title: opts.newProject, idea: opts.idea || opts.newProject },
+        arguments: {
+          title: opts.newProject,
+          idea: opts.idea || opts.newProject,
+          ...(opts.episodeId ? { episodeId: opts.episodeId } : {}),
+        },
       },
     },
   };

@@ -4,6 +4,8 @@ import type { ApprovalMode, ProductionRun, RunSource, RunStatus } from "./run-ty
 export type RunStartInput = {
   approvalMode?: ApprovalMode;
   autoReview?: boolean;
+  /** 启动前把项目挂到这一集（episode.id）；只写归属，不进入 run 状态。 */
+  episodeId?: string;
   goal?: string;
   imageWorkflowId?: string;
   source?: RunSource;

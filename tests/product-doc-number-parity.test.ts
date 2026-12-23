@@ -52,6 +52,7 @@ const MCP_SOURCES = [
   "src/server/mcp/workshop-comfy-workflow-tool.ts",
   "src/server/mcp/workshop-run-status-tool.ts",
   "src/server/mcp/workshop-run-control-tool.ts",
+  "src/server/mcp/workshop-catalog-tools.ts",
   "src/server/mcp/codefilm-tools.ts",
 ];
 

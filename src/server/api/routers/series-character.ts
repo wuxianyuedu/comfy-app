@@ -272,7 +272,7 @@ export const seriesCharacterProcedures = {
    * 同名角色只更新不新建（重复跑安全）；新增的才建实体。
    */
   promoteFromProduction: authedProcedure
-    .input(z.object({ projectId: z.string().min(1) }))
+    .input(z.object({ projectId: z.string().min(1), characterId: z.string().min(1).optional() }))
     .mutation(async ({ ctx, input }) => {
       const [ep] = await ctx.db
         .select()
@@ -298,9 +298,12 @@ export const seriesCharacterProcedures = {
       if (epSeriesId === null) {
         throw new TRPCError({ code: "NOT_FOUND", message: "季未归属任何系列" });
       }
-      const prodChars = Array.isArray(prod.characters)
-        ? prod.characters.filter(isProductionCharacterRow)
-        : [];
+      const prodChars = (
+        Array.isArray(prod.characters) ? prod.characters.filter(isProductionCharacterRow) : []
+      ).filter((pc) => input.characterId === undefined || pc.id === input.characterId);
+      if (input.characterId !== undefined && prodChars.length === 0) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "角色不存在" });
+      }
       let created = 0;
       let updated = 0;
       let linked = 0;

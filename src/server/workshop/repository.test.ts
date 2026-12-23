@@ -15,6 +15,8 @@ describe("workshop repository 映射", () => {
     type: "short_video",
     tone: "温暖",
     logline: "梗概",
+    visualBible: "",
+    negativeExtra: "",
     idea: "灵感",
     scriptMarkdown: "# 剧本",
     scenes: [],
