@@ -3,7 +3,15 @@
 // 这里用穷举把形状钉死（数据文件回归）。
 import { describe, expect, it } from "vitest";
 
-import { REVIEW_RUBRICS, renderRubricForPrompt, rubricFor } from "./review-rubrics";
+import {
+  applyRubricThreshold,
+  passesRubricThreshold,
+  passThresholdFor,
+  REVIEW_RUBRIC_VARIANTS,
+  REVIEW_RUBRICS,
+  renderRubricForPrompt,
+  rubricFor,
+} from "./review-rubrics";
 
 /* SAFETY: 类型断言已复核 */
 const KINDS = ["script", "character", "shot", "shotImage"] as const;
@@ -61,5 +69,77 @@ describe("renderRubricForPrompt", () => {
 
   it("无维度 → 空串（调用方据此省略该块）", () => {
     expect(renderRubricForPrompt({ kind: "shot", version: "x", dimensions: [] })).toBe("");
+  });
+});
+
+describe("量表数据化与动漫专属量表", () => {
+  it("全部量表都来自 JSON 且有版本号 / 维度 key 唯一 / 锚点齐全", () => {
+    expect(REVIEW_RUBRIC_VARIANTS.length).toBeGreaterThanOrEqual(5);
+    for (const rubric of REVIEW_RUBRIC_VARIANTS) {
+      expect(rubric.version).toMatch(/^[A-Za-z-]+-v\d+$/);
+      const keys = rubric.dimensions.map((dimension) => dimension.key);
+      expect(keys).toEqual([...new Set(keys)]);
+      for (const dimension of rubric.dimensions) {
+        for (const score of [1, 2, 3, 4, 5] as const) {
+          expect(dimension.anchors[score].trim()).not.toBe("");
+        }
+      }
+    }
+  });
+
+  it("animation 选 shotImage-anime-v1：至少六维且覆盖脸部/线条/角色/手部/透视/赛璐璐", () => {
+    const anime = rubricFor("shotImage", "animation");
+    expect(anime?.version).toBe("shotImage-anime-v1");
+    expect(anime?.appliesTo).toContain("animation");
+    expect(anime?.dimensions.length).toBeGreaterThanOrEqual(6);
+    const labels = anime?.dimensions.map((dimension) => dimension.label).join("、") ?? "";
+    for (const term of ["脸部", "线条", "角色一致性", "手部", "透视", "赛璐璐"]) {
+      expect(labels).toContain(term);
+    }
+    expect(anime?.hardDimensions).toEqual(["faceIntegrity", "hands", "characterConsistency"]);
+    expect(passThresholdFor(anime ?? null)).toBe(3);
+  });
+
+  it("其它项目类型沿用默认 shotImage-v1；量表由 JSON 加载", () => {
+    expect(rubricFor("shotImage", "short_video")?.version).toBe("shotImage-v1");
+    expect(rubricFor("shotImage", "animation")?.version).not.toBe("shotImage-v1");
+    expect(rubricFor("script", "animation")?.version).toBe("script-v1");
+  });
+
+  it("硬维度低于阈值或缺失 → 阈值不通过；全部达标 → 通过", () => {
+    const anime = rubricFor("shotImage", "animation");
+    const base = {
+      faceIntegrity: { score: 4 },
+      hands: { score: 4 },
+      characterConsistency: { score: 4 },
+    };
+    expect(passesRubricThreshold(base, anime)).toBe(true);
+    expect(passesRubricThreshold({ ...base, faceIntegrity: { score: 2 } }, anime)).toBe(false);
+    expect(passesRubricThreshold({ ...base, hands: { score: 1 } }, anime)).toBe(false);
+    expect(passesRubricThreshold({ ...base, characterConsistency: { score: 2 } }, anime)).toBe(
+      false,
+    );
+    const withoutHands = {
+      faceIntegrity: base.faceIntegrity,
+      characterConsistency: base.characterConsistency,
+    };
+    expect(passesRubricThreshold(withoutHands, anime)).toBe(false);
+    expect(passesRubricThreshold(undefined, anime)).toBe(false);
+    expect(passesRubricThreshold(undefined, REVIEW_RUBRICS.shotImage)).toBe(true);
+
+    const failed = applyRubricThreshold(
+      { pass: true, scores: { ...base, faceIntegrity: { score: 2 } } },
+      anime,
+    );
+    expect(failed.pass).toBe(false);
+    expect(applyRubricThreshold({ pass: true, scores: base }, anime).pass).toBe(true);
+  });
+
+  it("动漫量表渲染进提示词：六维 + 硬性判据行", () => {
+    const text = renderRubricForPrompt(rubricFor("shotImage", "animation")!);
+    expect(text).toContain("脸部完整度");
+    expect(text).toContain("赛璐璐着色");
+    expect(text).toContain("硬性判据");
+    expect(text).toContain("低于 3 分即判不合格");
   });
 });

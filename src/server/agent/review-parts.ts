@@ -15,7 +15,11 @@ import {
   normalizeReviewVerdict,
 } from "~/lib/production/review-types";
 import type { ReviewVerdict } from "~/lib/production/review-types";
-import { renderRubricForPrompt, rubricFor } from "~/lib/production/review-rubrics";
+import {
+  applyRubricThreshold,
+  renderRubricForPrompt,
+  rubricFor,
+} from "~/lib/production/review-rubrics";
 import { withProductionContentLock } from "~/lib/production/content-write-lock";
 import type { Production } from "~/server/db/schema";
 
@@ -145,7 +149,7 @@ export async function reviewContent(
   const cfg = await getLLMConfig({ taskType: "review" });
   // 评审温度走 temperatureByTask 的 review 档（FR-QA-07 ③）：用户覆盖 → review 推荐
   // 默认（0.1）→ 全局。判定类任务要低温可复现，不再吃全局温度。
-  const rubric = rubricFor(kind);
+  const rubric = rubricFor(kind, row.type);
   const raw = await completeLLMStructured(
     cfg,
     buildReviewMessages(
@@ -171,19 +175,20 @@ export async function reviewContent(
       message: "模型评审返回缺 pass 判据（无法归一成判定）",
     });
   }
+  const gated = applyRubricThreshold(verdict, rubric);
   /* 写回收进 per-project 内容写锁（相关记录）：锁内重读最新列表，把判定落到
    * 最新数据上——评审的模型调用（秒~分钟级）留在锁外，不占其它写者的路。 */
   await withProductionContentLock(projectId, async () => {
     const fresh = await loadRow(userId, projectId);
     const freshList = listForKind(fresh, kind);
-    const nextList = applyReview(freshList, targetId, verdict);
+    const nextList = applyReview(freshList, targetId, gated);
     await productionRepository.patchContent(
       userId,
       projectId,
       kind === "shot" ? { shots: nextList } : { characters: nextList },
     );
   });
-  return verdict;
+  return gated;
 }
 
 /**
@@ -196,7 +201,7 @@ export async function reviewContent(
  * 无写副作用——调用方决定判定落到哪（原入口写 `shot.imageReview`，优选只取分）。
  */
 export async function scoreShotImage(
-  row: Production,
+  row: Pick<Production, "characters" | "type">,
   rec: Record<string, unknown>,
   imageUrl: string,
 ): Promise<ReviewVerdict> {
@@ -222,7 +227,7 @@ export async function scoreShotImage(
   }
 
   const cfg = await getVisionLLMConfig({ taskType: "review" });
-  const rubric = rubricFor("shotImage");
+  const rubric = rubricFor("shotImage", row.type);
   const raw = await completeLLMStructured(
     cfg,
     buildShotImageReviewMessages(
@@ -251,7 +256,7 @@ export async function scoreShotImage(
       message: "模型视觉评审返回缺 pass 判据（无法归一成判定）",
     });
   }
-  return verdict;
+  return applyRubricThreshold(verdict, rubric);
 }
 
 export async function reviewShotImage(
