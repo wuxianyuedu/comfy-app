@@ -5,7 +5,6 @@
 import React, { useCallback } from "react";
 import { ArrowLeft, RotateCw } from "lucide-react";
 import type { WorkflowDetail } from "../workflow-types";
-import { useToast } from "../ToastProvider";
 import { isNoteType } from "../workflow-utils";
 import { useDebugStore } from "../debug/debug-store";
 import {
@@ -17,13 +16,9 @@ import {
 } from "./WorkflowStores";
 import { Button } from "~/components/ui/button";
 import { lastSegments } from "~/lib/path-display";
-import {
-  TOP_BAR_BREADCRUMB_CLASS,
-  TOP_BAR_ROOT_CLASS,
-  topBarButtonClass,
-  topBarGroupClass,
-} from "./workflow-editor-topbar-config";
+import { TOP_BAR_BREADCRUMB_CLASS, TOP_BAR_ROOT_CLASS } from "./workflow-editor-topbar-config";
 import { Hint } from "~/components/ui/hint";
+import { WorkflowEditorTopBarControls } from "./WorkflowEditorTopBarControls";
 
 export type WorkflowEditorTopBarProps = {
   detail: WorkflowDetail;
@@ -57,6 +52,82 @@ export type WorkflowEditorTopBarProps = {
   subgraphStack: Array<{ name: string; nodeId: string; uid: string }>;
   /** 当前视图的宿主链（顶层为空串，下钻后 `4` / `4:5`）。 */
   viewHostNodeId: string;
+};
+
+function rootWorkflowLabel(rootWorkflowName: string, detailName: string): string {
+  return rootWorkflowName || detailName;
+}
+
+function rootCrumbHint(
+  rootWorkflowName: string,
+  detailName: string,
+  hasSubgraphs: boolean,
+): string {
+  const label = rootWorkflowLabel(rootWorkflowName, detailName);
+  return hasSubgraphs ? `${label}（返回顶层工作流）` : label;
+}
+
+function workflowStatsLabel(
+  detail: WorkflowDetail,
+  workflowIO: Record<string, unknown>,
+  subgraphStack: Array<{ name: string; nodeId: string; uid: string }>,
+): {
+  groupCount: number;
+  ioCount: number;
+  nodeCount: number;
+  noteCount: number;
+  subgraphUid: string | null;
+} {
+  return {
+    nodeCount: detail.nodes.filter((node) => !isNoteType(node.class_type)).length,
+    ioCount: Object.keys(workflowIO).length,
+    noteCount: detail.notes?.length ?? 0,
+    groupCount: detail.groups?.length ?? 0,
+    subgraphUid: subgraphStack.at(-1)?.uid ?? null,
+  };
+}
+
+function statsLabelText(stats: ReturnType<typeof workflowStatsLabel>): string {
+  const suffix = stats.subgraphUid === null ? "" : ` · 子工作流 #${stats.subgraphUid}`;
+  return `${stats.nodeCount} 个节点 · ${stats.ioCount} 个暴露 IO · ${stats.noteCount} 个注释 · ${stats.groupCount} 个分组${suffix}`;
+}
+
+const WorkflowSourceNotice = ({ detail }: { detail: WorkflowDetail }) => {
+  const sourcePath = detail.sourcePath;
+  if (sourcePath === undefined || sourcePath === null || sourcePath === "") {
+    return null;
+  }
+  if (detail.sourceMissing === true) {
+    return (
+      <p className="border-destructive/30 bg-destructive/10 text-danger-strong text-2xs mt-1 flex items-center gap-1.5 rounded-md border px-2 py-1">
+        <span className="font-semibold">本地文件已丢失：</span>
+        <Hint label={sourcePath}>
+          <span className="truncate font-mono">{lastSegments(sourcePath, 3)}</span>
+        </Hint>
+        <span className="text-danger-strong/80 ml-1 shrink-0">· 修改保存后刷新将自动重连</span>
+      </p>
+    );
+  }
+  if (detail.sourceOutdated === true) {
+    return (
+      <p className="border-warning/30 bg-warning/10 text-warning-strong text-2xs mt-1 flex items-center gap-1.5 rounded-md border px-2 py-1">
+        <span className="font-semibold">磁盘文件有更新</span>
+        <span className="opacity-80">· 回工作流库点「同步」拉取最新内容</span>
+        <Hint label={sourcePath}>
+          <span className="text-success-strong/80 truncate font-mono">
+            {lastSegments(sourcePath, 3)}
+          </span>
+        </Hint>
+      </p>
+    );
+  }
+  return (
+    <Hint label={sourcePath}>
+      <p className="border-success/20 bg-success/5 text-success-strong/80 text-2xs mt-1 truncate rounded-md border px-2 py-1">
+        已连接本地文件 · 文件改动后刷新即可同步
+      </p>
+    </Hint>
+  );
 };
 
 export const WorkflowEditorTopBar = React.memo(
@@ -107,9 +178,9 @@ export const WorkflowEditorTopBar = React.memo(
       },
       [ioApi],
     );
-    const toast = useToast();
     /* 顶栏 stats 行（节点数 / IO 数 / 注释 / 分组 / 子图层）—— 窄屏截断时展开提示取这一份全文。 */
-    const statsLabel = `${detail.nodes.filter((node) => !isNoteType(node.class_type)).length} 个节点 · ${Object.keys(workflowIO).length} 个暴露 IO · ${detail.notes?.length ?? 0} 个注释 · ${detail.groups?.length ?? 0} 个分组${subgraphStack.length > 0 ? ` · 子工作流 #${subgraphStack.at(-1)?.uid}` : ""}`;
+    const stats = workflowStatsLabel(detail, workflowIO, subgraphStack);
+    const statsLabel = statsLabelText(stats);
 
     return (
       <header
@@ -134,13 +205,7 @@ export const WorkflowEditorTopBar = React.memo(
               span + 紫色选择框 —— 点它会重入同一子图、把另一层压进 `subgraphStack`。
               `max-w` + `truncate` 截断，全名经悬停提示读到。 */}
             <div className="flex items-center gap-1.5 text-xs">
-              <Hint
-                label={
-                  subgraphStack.length
-                    ? `${rootWorkflowName || detail.name}（返回顶层工作流）`
-                    : rootWorkflowName || detail.name
-                }
-              >
+              <Hint label={rootCrumbHint(rootWorkflowName, detail.name, subgraphStack.length > 0)}>
                 <Button
                   /* 标题本身就是触发器：吃掉基元的高度/圆角/内边距（`h-auto`），
                    *  只留 hover 变色（16 §16.2.4.2）。 */
@@ -153,7 +218,7 @@ export const WorkflowEditorTopBar = React.memo(
                   }}
                   variant="ghost"
                 >
-                  {rootWorkflowName || detail.name}
+                  {rootWorkflowLabel(rootWorkflowName, detail.name)}
                 </Button>
               </Hint>
               {subgraphStack.map((crumb, i) => {
@@ -245,184 +310,44 @@ export const WorkflowEditorTopBar = React.memo(
             </div>
             <Hint label={statsLabel}>
               <p className="text-ink-soft text-2xs mt-0.5 truncate font-medium">
-                {detail.nodes.filter((node) => !isNoteType(node.class_type)).length} 个节点
+                {stats.nodeCount} 个节点
                 <span className="text-ink-fainter mx-1.5">·</span>
-                {Object.keys(workflowIO).length} 个暴露 IO
+                {stats.ioCount} 个暴露 IO
                 <span className="text-ink-fainter mx-1.5">·</span>
-                {detail.notes?.length ?? 0} 个注释
+                {stats.noteCount} 个注释
                 <span className="text-ink-fainter mx-1.5">·</span>
-                {detail.groups?.length ?? 0} 个分组
-                {subgraphStack.length > 0 && (
+                {stats.groupCount} 个分组
+                {stats.subgraphUid === null ? null : (
                   <>
                     <span className="text-ink-fainter mx-1.5">·</span>
-                    <span className="text-primary-strong">
-                      子工作流 #{subgraphStack.at(-1)?.uid}
-                    </span>
+                    <span className="text-primary-strong">子工作流 #{stats.subgraphUid}</span>
                   </>
                 )}
               </p>
             </Hint>
-            {detail.sourcePath !== undefined &&
-            detail.sourcePath !== null &&
-            detail.sourcePath !== "" ? (
-              detail.sourceMissing === true ? (
-                <p className="border-destructive/30 bg-destructive/10 text-danger-strong text-2xs mt-1 flex items-center gap-1.5 rounded-md border px-2 py-1">
-                  <span className="font-semibold">本地文件已丢失：</span>
-                  <Hint label={detail.sourcePath}>
-                    <span className="truncate font-mono">{lastSegments(detail.sourcePath, 3)}</span>
-                  </Hint>
-                  <span className="text-danger-strong/80 ml-1 shrink-0">
-                    · 修改保存后刷新将自动重连
-                  </span>
-                </p>
-              ) : detail.sourceOutdated === true ? (
-                <p className="border-warning/30 bg-warning/10 text-warning-strong text-2xs mt-1 flex items-center gap-1.5 rounded-md border px-2 py-1">
-                  <span className="font-semibold">磁盘文件有更新</span>
-                  <span className="opacity-80">· 回工作流库点「同步」拉取最新内容</span>
-                  <Hint label={detail.sourcePath}>
-                    <span className="text-success-strong/80 truncate font-mono">
-                      {lastSegments(detail.sourcePath, 3)}
-                    </span>
-                  </Hint>
-                </p>
-              ) : (
-                <Hint label={detail.sourcePath}>
-                  <p className="border-success/20 bg-success/5 text-success-strong/80 text-2xs mt-1 truncate rounded-md border px-2 py-1">
-                    已连接本地文件 · 文件改动后刷新即可同步
-                  </p>
-                </Hint>
-              )
-            ) : null}
+            <WorkflowSourceNotice detail={detail} />
           </div>
         </div>
 
-        <div className={topBarGroupClass("compact")}>
-          {/* 单一格式（不再区分 RAW / API 视图），节点布局统一由
-           *  detail.positions 决定；RAW / API 切换 UI 已移除。 */}
-          {/* 调试模式 — 节点卡片叠加显示渲染链路模块标签。
-           *  读写全局 debug-store（与项目画布共用同一开关），激活态高亮。
-           *  开启后 wf-node 卡片底部渲染 DebugChainFooter。 */}
-          <Hint label="调试模式：在节点卡片上叠加显示渲染链路模块标签（点击复制完整路径）">
-            <Button
-              className={topBarButtonClass(
-                "ghost",
-                "compact",
-                debugMode
-                  ? "bg-primary-500 text-primary-foreground hover:bg-primary-600 shadow"
-                  : "",
-              )}
-              onClick={toggleDebugMode}
-              variant="ghost"
-            >
-              {debugMode ? "✓ 调试中" : "调试"}
-            </Button>
-          </Hint>
-          {error && <span className="text-destructive text-xs">{error}</span>}
-          {/* 参考图挂载编辑态（ISSUE #4534）：只在顶层视图可用 —— 挂载节点是
-            工作流级配置，装载计划按顶层节点 id 解析，子图内部标记无法落库。 */}
-          {subgraphStack.length === 0 && (
-            <Hint
-              label="参考图挂载编辑：点击画布上的节点，把它标记为多参考图的挂载节点（其 image_0..N 图片口按序自动接线）；再次点击节点取消标记"
-              wrap
-            >
-              <Button
-                className={topBarButtonClass(refMountMode ? "ioOn" : "outline", "compact")}
-                onClick={onToggleRefMountMode}
-                variant="ghost"
-              >
-                {refMountMode ? "✓ 参考图挂载中" : "🔗 参考图挂载"}
-                {refMountCount > 0 && (
-                  <span className="bg-primary-500/30 text-primary-strong text-2xs ml-1 rounded-full px-1.5 font-bold">
-                    {refMountCount}
-                  </span>
-                )}
-              </Button>
-            </Hint>
-          )}
-          {/* 「编辑 IO」/「预览 IO」在**两层**都可用：子图本身没有独立 IO 契约，但**父
-            工作流**可以把参数暴露在子图内部的节点上（LoadImage `image`、PrimitiveInt
-            `value`…），下钻后仍能勾选，勾选时带上 `IoRef.hostNodeId`，运行期据此把内部
-            节点 id 还原成 comfy-cli 展开后的 `宿主id:内部id`。内层没有服务端富化
-            （子图路由不产出 workflowIO），预览按当前视图节点原始元数据就地派生。 */}
-          <Hint label="进入 IO 编辑模式：在每个节点参数前显示勾选框，勾选即把该参数暴露为工作流的外部输入或输出。退出编辑模式时会一并关闭 IO 预览">
-            <Button
-              className={topBarButtonClass(ioEditMode ? "ioOn" : "outline", "compact")}
-              onClick={() => {
-                setIoEditMode((value) => !value);
-              }}
-              variant="ghost"
-            >
-              {ioEditMode ? "✓ 编辑 IO 中" : "📌 编辑 IO"}
-              {ioEditMode && Object.keys(workflowIO).length > 0 && (
-                <span className="bg-warning/30 text-warning-strong text-2xs ml-1 rounded-full px-1.5 font-bold">
-                  {Object.keys(workflowIO).length}
-                </span>
-              )}
-            </Button>
-          </Hint>
-          {/* IO 预览开关，挨着「编辑 IO」放。编辑模式外禁用 —— 预览要有 IO 选择可渲染；
-            用户打开面板但还没进编辑模式时自动切进编辑，让复选框与预览一起可用。
-            两个方向都耦合：关预览一并退出编辑；关编辑也一并关预览。落在 store 的
-            `setIoEditMode` / `setIoPreviewOpen`，不在这里手写两处 setState。 */}
-          <Hint
-            label="预览当前勾选的 IO 在最终表单中的样子；预览面板中每个名称都可点击重命名。关闭预览时会一并退出 IO 编辑模式"
-            wrap
-          >
-            <Button
-              className={topBarButtonClass(
-                ioPreviewOpen ? "ioPreviewOn" : "outline",
-                "compact",
-                "disabled:opacity-40",
-              )}
-              disabled={!ioEditMode && !ioPreviewOpen && Object.keys(workflowIO).length === 0}
-              onClick={() => {
-                setIoPreviewOpen((value) => !value);
-              }}
-              variant="ghost"
-            >
-              {ioPreviewOpen ? "👁 关闭预览" : "👁 预览 IO"}
-            </Button>
-          </Hint>
-          {/* 顶部直达 JSON 源码查看器。复用 WorkflowLibrary
-           *  的 SourceModal —— 从缓存里的 disk snapshot 拿 graph/rawJson,
-           *  无需再 fetch。打开 modal 前判读 detail 是否已就绪,否则 toast 提醒。 */}
-          <Hint
-            label="查看当前工作流的 RAW 源码（基于磁盘已保存版本，未保存的画布修改不在内）"
-            wrap
-          >
-            <Button
-              className={topBarButtonClass("outline", "compact", "disabled:opacity-40")}
-              disabled={!detailReady}
-              onClick={() => {
-                if (!detailReady) {
-                  toast.info("工作流尚未加载完成");
-                  return;
-                }
-                setViewJsonOpen(true);
-              }}
-              variant="ghost"
-            >
-              📋 查看 JSON
-            </Button>
-          </Hint>
-          <Hint label="把所有节点恢复到进入工作流时的原始位置（撤销全部手动拖动）">
-            <Button
-              className={topBarButtonClass("outline", "compact")}
-              onClick={resetLayout}
-              variant="ghost"
-            >
-              重置布局
-            </Button>
-          </Hint>
-          <Button
-            className={topBarButtonClass("solid", "compact", "disabled:opacity-50")}
-            disabled={saving}
-            onClick={handleSave}
-            variant="ghost"
-          >
-            {saving ? "保存中…" : "💾 保存"}
-          </Button>
-        </div>
+        <WorkflowEditorTopBarControls
+          debugMode={debugMode}
+          detailReady={detailReady}
+          error={error}
+          handleSave={handleSave}
+          ioEditMode={ioEditMode}
+          ioPreviewOpen={ioPreviewOpen}
+          onToggleRefMountMode={onToggleRefMountMode}
+          refMountCount={refMountCount}
+          refMountMode={refMountMode}
+          resetLayout={resetLayout}
+          saving={saving}
+          setIoEditMode={setIoEditMode}
+          setIoPreviewOpen={setIoPreviewOpen}
+          setViewJsonOpen={setViewJsonOpen}
+          subgraphStack={subgraphStack}
+          toggleDebugMode={toggleDebugMode}
+          workflowIO={workflowIO}
+        />
       </header>
     );
   },
