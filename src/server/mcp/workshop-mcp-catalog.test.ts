@@ -1,0 +1,173 @@
+/* sequential-await: 目录工具用例逐条顺序调用各自工具并断言回包 */
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { describe, expect, it, vi } from "vitest";
+
+import { asRecord, isUnknownArray } from "~/lib/is-record";
+import { normalizeProductionRun } from "~/lib/production/run-types";
+import type { WorkshopMediaExecutor } from "./media-executor";
+
+const orchestrator = vi.hoisted(() => ({
+  createSession: vi.fn(() => ({ projectId: "proj_new", sessionId: "sess_new" })),
+  getRunStatus: vi.fn(() => ({
+    action: { kind: "done" },
+    projectId: "p1",
+    run: normalizeProductionRun({ status: "done" }),
+  })),
+  setMeta: vi.fn(() => ({ visualBible: "暖色胶片", negativeExtra: "lowres" })),
+}));
+
+vi.mock("~/server/workshop/orchestrator", () => orchestrator);
+vi.mock("~/lib/media/size-preset-fs.server", async () => {
+  const { DEFAULT_SIZE_PRESET_TABLE } = await import("~/lib/media/size-presets");
+  return { loadSizePresetTable: () => Promise.resolve(DEFAULT_SIZE_PRESET_TABLE) };
+});
+
+/** 必需的媒体执行器占位出口：目录工具用例只关心新增的可选目录方法。 */
+function requiredMediaStubs() {
+  return {
+    autoselectShot: vi.fn(),
+    cancelTask: vi.fn(),
+    compose: vi.fn(),
+    getTaskStatus: vi.fn(),
+    getVideoStatus: vi.fn(),
+    regenerateShot: vi.fn(),
+    renderShotImage: vi.fn(),
+    renderShotVideo: vi.fn(),
+    reviewCharacter: vi.fn(),
+    reviewScript: vi.fn(),
+    reviewShot: vi.fn(),
+    reviewShotImageReview: vi.fn(),
+    reviseScript: vi.fn(),
+    startRun: vi.fn(),
+    submitCompose: vi.fn(),
+    submitShotImage: vi.fn(),
+  };
+}
+
+function textOf(result: unknown): string {
+  const content = asRecord(result)?.content;
+  if (!isUnknownArray(content)) {
+    return "";
+  }
+  return content
+    .map((part) => {
+      const text = asRecord(part)?.text;
+      return typeof text === "string" ? text : "";
+    })
+    .join("\n");
+}
+
+describe("工坊 MCP 系列 / 资产目录工具", () => {
+  it("create_session 透传 episodeId，set_meta 透传视觉圣经与负面上限", async () => {
+    const media: WorkshopMediaExecutor = { ...requiredMediaStubs() };
+    const { buildWorkshopMcpServer } = await import("./workshop-mcp");
+    const server = buildWorkshopMcpServer({ media });
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "catalog-meta-test", version: "0.0.0" });
+    await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+
+    const created = await client.callTool({
+      name: "workshop_create_session",
+      arguments: { episodeId: "ep_1", idea: "一集" },
+    });
+    expect(created.isError, textOf(created)).toBeFalsy();
+    expect(orchestrator.createSession).toHaveBeenCalledWith(
+      expect.objectContaining({ episodeId: "ep_1" }),
+    );
+
+    const meta = await client.callTool({
+      name: "workshop_set_meta",
+      arguments: { negativeExtra: "lowres", sessionId: "s1", visualBible: "暖色胶片" },
+    });
+    expect(meta.isError, textOf(meta)).toBeFalsy();
+    expect(orchestrator.setMeta).toHaveBeenCalledWith("s1", {
+      logline: undefined,
+      negativeExtra: "lowres",
+      title: undefined,
+      tone: undefined,
+      type: undefined,
+      visualBible: "暖色胶片",
+    });
+  });
+
+  it("11 个目录工具经媒体执行器调用对应出口并透传入参", async () => {
+    const spies = {
+      addToAssetLibrary: vi.fn(() => Promise.resolve({ created: 1 })),
+      createEpisode: vi.fn(() => Promise.resolve({ id: "ep_1" })),
+      createSeries: vi.fn(() => Promise.resolve({ id: "sr_1" })),
+      createSeriesAsset: vi.fn(() => Promise.resolve({ id: "sa_1" })),
+      getRunStatus: vi.fn(),
+      linkSeriesAsset: vi.fn(() => Promise.resolve({ ok: true })),
+      listAssets: vi.fn(() => Promise.resolve({ items: [], total: 0 })),
+      listEpisodes: vi.fn(() => Promise.resolve([])),
+      listSeries: vi.fn(() => Promise.resolve([])),
+      listSeriesAssets: vi.fn(() => Promise.resolve([])),
+      promoteCharacterToSeries: vi.fn(() => Promise.resolve({ promoted: 1 })),
+      startRun: vi.fn(() =>
+        Promise.resolve({
+          action: { kind: "idle" as const },
+          engineKick: "unavailable" as const,
+          projectId: "p1",
+          run: normalizeProductionRun({ status: "done" }),
+          wrote: true,
+        }),
+      ),
+      unlinkSeriesAsset: vi.fn(() => Promise.resolve({ ok: true })),
+    };
+    const media: WorkshopMediaExecutor = { ...requiredMediaStubs(), ...spies };
+    const { buildWorkshopMcpServer } = await import("./workshop-mcp");
+    const server = buildWorkshopMcpServer({ media });
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "catalog-test", version: "0.0.0" });
+    await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+
+    const cases: Array<[string, Record<string, unknown>]> = [
+      ["workshop_list_series", { sessionId: "s1" }],
+      ["workshop_create_series", { title: "系列" }],
+      ["workshop_list_episodes", { seriesId: "sr_1" }],
+      ["workshop_create_episode", { seriesId: "sr_1", title: "第一集" }],
+      ["workshop_list_series_assets", { seriesId: "sr_1" }],
+      ["workshop_create_series_asset", { kind: "style", name: "风格", seriesId: "sr_1" }],
+      ["workshop_link_series_asset", { assetId: "sa_1", episodeId: "ep_1" }],
+      ["workshop_unlink_series_asset", { assetId: "sa_1", sessionId: "s1" }],
+      ["workshop_promote_character_to_series", { sessionId: "s1" }],
+      ["workshop_list_assets", { sessionId: "s1" }],
+      ["workshop_add_to_asset_library", { sessionId: "s1", shotId: "shot_1" }],
+    ];
+    for (const [name, args] of cases) {
+      const result = await client.callTool({ name, arguments: args });
+      expect(result.isError, `${name}: ${textOf(result)}`).toBeFalsy();
+    }
+    expect(spies.listSeries).toHaveBeenCalledWith({ sessionId: "s1" });
+    expect(spies.createSeries).toHaveBeenCalledWith({ title: "系列" });
+    expect(spies.listEpisodes).toHaveBeenCalledWith({ seriesId: "sr_1" });
+    expect(spies.createEpisode).toHaveBeenCalledWith({
+      seriesId: "sr_1",
+      title: "第一集",
+    });
+    expect(spies.listSeriesAssets).toHaveBeenCalledWith({ seriesId: "sr_1" });
+    expect(spies.createSeriesAsset).toHaveBeenCalledWith({
+      kind: "style",
+      name: "风格",
+      seriesId: "sr_1",
+    });
+    expect(spies.linkSeriesAsset).toHaveBeenCalledWith({ assetId: "sa_1", episodeId: "ep_1" });
+    expect(spies.unlinkSeriesAsset).toHaveBeenCalledWith({ assetId: "sa_1", sessionId: "s1" });
+    expect(spies.promoteCharacterToSeries).toHaveBeenCalledWith({ sessionId: "s1" });
+    expect(spies.listAssets).toHaveBeenCalledWith({ sessionId: "s1" });
+    expect(spies.addToAssetLibrary).toHaveBeenCalledWith({
+      sessionId: "s1",
+      shotId: "shot_1",
+    });
+
+    const started = await client.callTool({
+      name: "workshop_run_to_next_stop",
+      arguments: { episodeId: "ep_1", sessionId: "s1", waitSeconds: 1 },
+    });
+    expect(started.isError, textOf(started)).toBeFalsy();
+    expect(spies.startRun).toHaveBeenCalledWith(
+      expect.objectContaining({ episodeId: "ep_1", sessionId: "s1" }),
+    );
+  });
+});

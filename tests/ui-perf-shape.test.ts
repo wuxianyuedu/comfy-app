@@ -8,7 +8,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const view = fs.readFileSync(
-  path.join(process.cwd(), "src/components/studio/queue/QueueMonitorView.tsx"),
+  path.join(process.cwd(), "src/components/studio/queue/hooks/use-queue-monitor-view-state.ts"),
   "utf8",
 );
 

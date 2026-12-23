@@ -159,7 +159,7 @@ export function renderRelayDescriptionBlock(c) {
   const short = relayIdentitySha(c.sha).slice(0, 8) || "n/a";
   const scope = c.scope ?? RELAY_SCOPE.FAILED;
   const digest = c.logText ? renderCommentDigest(extractFailureDigest(c.logText)) : "";
-  const title = scope === RELAY_SCOPE.ALL ? "### GA 日志附件（按需全量）" : "### GA 判红日志附件";
+  const title = scope === RELAY_SCOPE.ALL ? "### GA 日志附件（全量）" : "### GA 判红日志附件";
   return [
     relayMarkerLine(c),
     title,

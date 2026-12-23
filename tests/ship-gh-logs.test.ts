@@ -573,7 +573,7 @@ describe("⑤ CNB 侧优先（ISSUE #3437）：站内读 relay，本地不出站
       input: "pr:3195",
     });
     expect(r.code).toBe(CODE.GREEN);
-    expect(r.text).toContain("CNB 侧 GA 日志·按需全量（ISSUE #3667）");
+    expect(r.text).toContain("CNB 侧 GA 日志·全量");
     expect(r.text).not.toContain("CNB 侧 GA 判红日志");
     expect(r.text).toContain("无 ##[error] 行（判绿 job 的正常形态");
     expect(r.text).toContain("全量日志已落盘");
@@ -674,7 +674,7 @@ describe("⑥ 按需档：一条 --gh-logs pr:<号> 自己发起搬运并站内�
     expect(io.calls.filter((c) => c.includes("start-build")).length).toBe(1);
     expect(r.text).toContain("按需触发已派发：build cnb-test-1k79abc");
     expect(r.text).toContain("站内回读命中");
-    expect(r.text).toContain("CNB 侧 GA 日志·按需全量（ISSUE #3667）");
+    expect(r.text).toContain("CNB 侧 GA 日志·全量");
     expect(r.text).toContain("lint ok");
     expect(r.text).toContain("全量日志已落盘");
     expect(ghCalls).toBe(0);
@@ -685,7 +685,7 @@ describe("⑥ 按需档：一条 --gh-logs pr:<号> 自己发起搬运并站内�
     const r = await runOnce({ input: "pr:3195", cnbIo: io, env: {} });
     expect(r.code).toBe(CODE.GREEN);
     expect(io.calls.filter((c) => c.includes("start-build")).length).toBe(0);
-    expect(r.text).toContain("CNB 侧 GA 日志·按需全量（ISSUE #3667）");
+    expect(r.text).toContain("CNB 侧 GA 日志·全量");
   });
 
   it("CNB 侧已有旧评论但附件读不回 ⇒ 不重复发起搬运（如实退回 GitHub 链路）", async () => {
@@ -1307,6 +1307,37 @@ describe("⑧ --brief：轻量直取失败点，不打印窗口、不落全量�
     expect(text).toContain("失败点（1 条）");
     expect(text).toContain("scripts/ship/demo.mjs(9,2) → error TS18048");
     expect(text).not.toContain("失败窗口");
+    expect(fs.readdirSync(dir)).toEqual([]);
+  });
+
+  it("vitest 判红时 --brief 直接点出失败文件、行号与断言原因", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ship-gh-logs-brief-"));
+    madeDirs.push(dir);
+    const lines: Array<string> = [];
+    const code = await runGhLogs({
+      brief: true,
+      dir,
+      env: { GITHUB_MIRROR_TOKEN: fakeValue },
+      fetchImpl: fakeGhFetch({
+        log: () =>
+          textResponse(
+            "FAIL   node  tests/demo.test.ts > 某条用例\n" +
+              "AssertionError: expected 1 to be 2\n" +
+              "  ❯ tests/demo.test.ts:42:9\n" +
+              "##[error]Process completed with exit code 1.",
+          ),
+      }),
+      input: `run:${String(RUN_ID)}`,
+      log: (l) => lines.push(l),
+      repo: "org/repo",
+    });
+    expect(code).toBe(CODE.GREEN);
+    const text = lines.join("\n");
+    expect(text).toContain("失败点（1 条）");
+    expect(text).toContain(
+      "tests/demo.test.ts(42,9) → 某条用例 → AssertionError: expected 1 to be 2",
+    );
+    expect(text).not.toContain("Process completed with exit code");
     expect(fs.readdirSync(dir)).toEqual([]);
   });
 });

@@ -3,7 +3,7 @@
 // 供 MCP 工具与（未来的）界面共享调用。仅依赖本目录下的本地模块 +
 // 纯函数模块（script-parser / script-parse / prompt-builder），不触碰
 // `server-only` / `~/env`，故 stdio 与 Next HTTP 双 transport 共用。
-import type { Character, ProjectMeta, Shot } from "~/lib/workshop/types";
+import type { Character, Shot } from "~/lib/workshop/types";
 import { advancePipelineStage } from "~/lib/workshop/types";
 import {
   estimateRunCost,
@@ -47,6 +47,7 @@ import {
   rebuildShotPrompts,
   sessionMutationMutex,
 } from "./orchestrator-core";
+import { bindEpisodeIfGiven } from "./orchestrator-visual-bible";
 import type { WorkshopSessionState } from "./types";
 
 // ── 阶段 0：会话与元信息 ───────────────────────────────────────
@@ -80,6 +81,7 @@ export async function createSession(input: repo.CreateSessionInput = {}): Promis
     input.tone ?? "",
     input.logline ?? "",
     input.idea ?? "",
+    input.episodeId ?? null,
   ]);
   const store = createFingerprintStore();
   /* 机会性清理过期且未再命中的指纹（ISSUE #3953 / #3850）：避免多样化/自动化
@@ -182,6 +184,7 @@ export async function startRun(
   if (!state.projectId) {
     throw new Error("会话未绑定项目，没有 run 可启动");
   }
+  await bindEpisodeIfGiven(input.episodeId, state.projectId);
   const outcome = await mutateProductionRun(state.projectId, (current) =>
     runStartDecision(current, input, "mcp"),
   );
@@ -290,22 +293,7 @@ export async function deleteSession(id: string) {
   return repo.deleteSession(id);
 }
 
-async function setMetaImpl(
-  id: string,
-  patch: Partial<Pick<ProjectMeta, "title" | "type" | "tone" | "logline">>,
-) {
-  const { state, baseline } = await load(id);
-  state.meta = { ...state.meta, ...patch };
-  await repo.updateState(id, state, baseline);
-  return state.meta;
-}
-
-export async function setMeta(
-  id: string,
-  patch: Partial<Pick<ProjectMeta, "title" | "type" | "tone" | "logline">>,
-) {
-  return sessionMutationMutex.run(id, () => setMetaImpl(id, patch));
-}
+export { setMeta } from "./orchestrator-visual-bible";
 
 async function setIdeaImpl(id: string, idea: string) {
   const { state, baseline } = await load(id);
@@ -422,7 +410,7 @@ export async function extractCharacters(id: string, force = false) {
 
 async function setCharactersImpl(id: string, characters: Array<Character>) {
   const { state, baseline } = await load(id);
-  state.characters = rebuildCharacterPrompts(characters);
+  state.characters = rebuildCharacterPrompts(characters, state.meta);
   state.stage = advancePipelineStage(state.stage, "character");
   await repo.updateState(id, state, baseline);
   return state.characters;
@@ -454,6 +442,7 @@ async function buildStoryboardImpl(id: string, force = false) {
     buildShotsFromEntries(entries, 0, state.scenes, state.characters),
     state.scenes,
     state.characters,
+    state.meta,
   );
   state.shots = shots;
   state.stage = advancePipelineStage(state.stage, "storyboard");
@@ -469,7 +458,7 @@ export async function buildStoryboard(id: string, force = false) {
 
 async function setStoryboardImpl(id: string, shots: Array<Shot>) {
   const { state, baseline } = await load(id);
-  state.shots = rebuildShotPrompts(shots, state.scenes, state.characters);
+  state.shots = rebuildShotPrompts(shots, state.scenes, state.characters, state.meta);
   state.stage = advancePipelineStage(state.stage, "storyboard");
   await repo.updateState(id, state, baseline);
   return state.shots;

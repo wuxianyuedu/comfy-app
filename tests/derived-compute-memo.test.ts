@@ -85,8 +85,14 @@ describe("ISSUE #5225 B 档：渲染期派生计算记忆化", () => {
 
   it("C 档重叠的三处 includes 换成 Set 查表", () => {
     const shotStudio = source("src/components/workshop/ShotStudio.tsx");
-    expect(shotStudio).toContain("const characterIds = new Set(shot.characterIds)");
+    const shotStudioParts = source("src/components/workshop/ShotStudioParts.tsx");
+    const shotStudioHelpers = source("src/components/workshop/shot-studio-helpers.ts");
+    expect(shotStudioHelpers).toContain("const wanted = new Set(ids)");
+    expect(shotStudioParts).toContain("charactersById(characters, shot.characterIds)");
     expect(shotStudio).not.toContain("characters.filter((c) => shot.characterIds.includes(c.id))");
+    expect(shotStudioParts).not.toContain(
+      "characters.filter((c) => shot.characterIds.includes(c.id))",
+    );
 
     const shotRow = source("src/components/workshop/StoryboardPlanner.parts.tsx");
     expect(shotRow).toContain("const characterIds = new Set(shot.characterIds)");

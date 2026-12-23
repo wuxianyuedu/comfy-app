@@ -81,6 +81,9 @@ export function dispatchPayload({
       base_sha: baseSha,
       branch: ref,
       cnb_commit: cnbCommit,
+      /* 源分支头的短 sha：GA run 列表按它直接对上 CNB `pull_request` build 行的 `sha`；
+       * 标题只留 8 位、完整 head_sha 仍放末尾给回读格认领。 */
+      cnb_short: cnbCommit.trim().slice(0, 8),
       cnb_merge_sha: cnbMergeSha,
       head_sha: headSha,
       merge_tree: mergeTree,
@@ -220,19 +223,23 @@ export function resolvePrTitle(io) {
  * 生产路径拿它打一行「这一跑会叫什么」的读数（派发前的自证）；cases 用它钉住
  * 「缺失回退 / 超长截断」两形。sha 放在末尾且不截断 —— 回读格靠它认领本跑。
  *
- * @param {{prNumber: string, sha: string, title?: string}} args
+ * @param {{prNumber: string, sha: string, title?: string, cnbCommit?: string}} args
  * @returns {string} run 标题
  */
-export function buildRunName({ prNumber, sha, title = "" }) {
+export function buildRunName({ prNumber, sha, title = "", cnbCommit = "" }) {
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const n = String(prNumber ?? "").trim();
   const t = normalizeRunTitle(title);
+  const c = normalizeRunTitle(cnbCommit).slice(0, 8);
   const parts = [];
   if (n !== "") {
     parts.push(`PR #${n}`);
   }
   if (t !== "") {
     parts.push(t);
+  }
+  if (c !== "") {
+    parts.push(`CNB ${c}`);
   }
   parts.push(sha);
   return parts.join(" · ");

@@ -5,14 +5,12 @@
  * use-workflow-viewport-fit（画布聚焦）、use-workflow-graph-derivation（detail →
  * 图节点）、use-io-modes-commit（IO 模式落库）；过渡屏与浮层在 Overlays。 */
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { useReactFlow, type Edge } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { refreshCustomNodes } from "~/config/custom-nodes";
-import { SourceModal } from "../SourceModal";
 import type { WorkflowDetail } from "../workflow-types";
 import { buildEdges } from "../workflow-utils";
+import { useReactFlow } from "@xyflow/react";
 import { useMiniMapJump } from "../use-mini-map-jump";
-import { CanvasSettingsPanel } from "../canvas/CanvasSettingsPanel";
 import { useCanvasSettings } from "../canvas/hooks/use-canvas-settings";
 import {
   WFStoresProvider,
@@ -28,9 +26,6 @@ import {
   createNodeJsonViewerStore,
 } from "./WorkflowStores";
 
-import { WorkflowEditorTopBar } from "./WorkflowEditorTopbar";
-import { WorkflowIoPreviewPanel } from "../WorkflowIOPreviewPanel";
-import { WorkflowEditorCanvas } from "./WorkflowEditorCanvas";
 import { useWorkflowDetailLoader } from "./hooks/use-workflow-detail-loader";
 import { useRfTableWriters } from "./hooks/use-rf-table-writers";
 import { useWorkflowGraphDerivation } from "./hooks/use-workflow-graph-derivation";
@@ -40,18 +35,9 @@ import { useIoEditActions } from "./hooks/use-io-edit-actions";
 import { useSubgraphSourceModal } from "./hooks/use-subgraph-source-modal";
 import { useWorkflowPersistence } from "./hooks/use-workflow-persistence";
 import { useWorkflowSaveMutation } from "./hooks/use-workflow-save";
-import { FullScreenLayer } from "../fullscreen/FullScreenLayer";
-import { zClass } from "~/lib/shell/overlay-z";
-import {
-  CanvasHintTooltip,
-  IoEditModeBanner,
-  RefMountModeBanner,
-  SubgraphErrorToast,
-  SubgraphLoadingOverlay,
-  WorkflowEditorErrorScreen,
-  WorkflowEditorLoadingScreen,
-} from "./WorkflowEditorCanvasOverlays";
 import { useReferenceMountMode } from "./hooks/use-reference-mount-mode";
+import { useEdgeClickActivation } from "./hooks/use-edge-click-activation";
+import { WorkflowEditorBodyView } from "./WorkflowEditorBodyView";
 
 /* 内层：全部既有逻辑。经 useIOEditApi/useRgthreeApi/useViewerApi 直读直写
  * store（hook 在 <WFStoresProvider> 之下才合法，故体逻辑用 *Api 访问）。 */
@@ -203,7 +189,6 @@ const WorkflowEditorBody = ({
    *  时落库「外层 + 内层」两个 id，运行期确定性还原成 `4:1670`（ISSUE #349 后续：
    *  不再靠「拿裸 id 扫一遍所有子图定义」兜底）。 */
   const viewHostNodeId = subgraphStack.at(-1)?.nodeId ?? "";
-
   /* 派生管线：raw meta / 按视图范围的详情 / 输出槽位名 / IO 富化数据源 /
    * 图节点；派生结果同时发布进 viewer / rgthree store
    * （详见 use-workflow-graph-derivation）。 */
@@ -277,17 +262,7 @@ const WorkflowEditorBody = ({
    *  都设成 false，未被动过的连线因此保持惰性；某条线第一次被点击时两个标志一起打开
    *（之后再点幂等），于是用户仍能像以前一样删除 / 重连它，
    * 而整张图不会为没人碰的连线白白付交互开销。 */
-  const onEdgeClick = useCallback(
-    (_event: React.MouseEvent, edge: Edge) => {
-      if (edge.deletable === true && edge.reconnectable === true) {
-        return;
-      }
-      rfSetEdges((eds) =>
-        eds.map((e) => (e.id === edge.id ? { ...e, deletable: true, reconnectable: true } : e)),
-      );
-    },
-    [rfSetEdges],
-  );
+  const onEdgeClick = useEdgeClickActivation(rfSetEdges);
 
   /* 对外参数卡片的「已连线目标」高亮：卡片行上没有端点，靠宿主节点那一行
    * 的自带端口体现；这里只需保证被映射到的端口所在行能拿到 targetHandle
@@ -315,7 +290,6 @@ const WorkflowEditorBody = ({
      *  `positions` 列里的键同口径（见 use-workflow-persistence 的说明）。 */
     hostNodeId: viewHostNodeId,
   });
-
   /* IO 预览面板的「模式集合变更」落库（编排细节见 use-io-modes-commit）。 */
   const handleModesChange = useIoModesCommit({
     ioApi,
@@ -325,119 +299,53 @@ const WorkflowEditorBody = ({
     workflowId,
   });
 
-  /* Loading state */
-  if (loading) {
-    return <WorkflowEditorLoadingScreen />;
-  }
-
-  if (error || !detail) {
-    return <WorkflowEditorErrorScreen error={error} onClose={onClose} />;
-  }
-
   return (
-    <FullScreenLayer className="bg-canvas flex flex-col pb-6" zClass={zClass("modal")}>
-      {/* ── Top bar ── */}
-      <WorkflowEditorTopBar
-        detail={detail}
-        error={error}
-        fetchDetail={fetchDetail}
-        forceReloadDetail={forceReloadDetail}
-        handleSave={handleSave}
-        onClose={onClose}
-        onExitSubgraph={onExitSubgraph}
-        onToggleRefMountMode={handleToggleRefMountMode}
-        refMountCount={mountedNodeIds.length}
-        refMountMode={refMountMode}
-        resetLayout={resetLayout}
-        rootWorkflowName={rootWorkflowName}
-        saving={saving}
-        setSubgraphStack={setSubgraphStack}
-        setViewJsonOpen={setViewJsonOpen}
-        subgraphStack={subgraphStack}
-        viewHostNodeId={viewHostNodeId}
-      />
-
-      {/* IO 编辑模式提示：顶栏下方的流内横条，不叠在画布上（ISSUE #3632）。 */}
-      {ioEditMode && <IoEditModeBanner />}
-      {/* 参考图挂载编辑态提示（ISSUE #4534）：同款流内横条。 */}
-      {refMountMode && <RefMountModeBanner count={mountedNodeIds.length} />}
-
-      {/* ── Canvas ── */}
-      <div className="relative min-h-0 flex-1">
-        {subgraphLoading && <SubgraphLoadingOverlay />}
-        {subgraphError && (
-          <SubgraphErrorToast
-            error={subgraphError}
-            onDismiss={() => {
-              setSubgraphError("");
-            }}
-          />
-        )}
-        {/* IO 预览侧栏：与 CreatePanel / 画布节点消费同一个 DynamicWorkflowForm，
-            数据来自**实时**的 `workflowIO`，勾一个复选框立刻看到新行。本地状态只有
-            toggleIO 写的身份字段（无 type/defaultValue/nodeTitle/multiline），必须叠加
-            `detail.workflowIO[key]` 的服务端富化，否则新勾的针脚退化成只读 `link`；
-            再叠本地 `label` 让未保存的重命名立即生效。 */}
-        {ioPreviewOpen && (
-          <WorkflowIoPreviewPanel
-            defaultMode={detail.defaultMode ?? null}
-            detailIOMap={ioDetailMap}
-            modes={detail.availableModes ?? []}
-            onClose={() => {
-              setIoPreviewOpen(false);
-            }}
-            onFocusNode={focusIONode}
-            onModesChange={handleModesChange}
-            workflowIO={workflowIO}
-          />
-        )}
-        <WorkflowEditorCanvas
-          canvasSettings={canvasSettings}
-          canvasSettingsHydrated={canvasSettingsHydrated}
-          defaultNodes={decoratedNodes}
-          onEdgeClick={onEdgeClick}
-          onMiniMapJump={onMiniMapJump}
-          onNodeClick={handleNodeClick}
-          onNodeDragStop={onNodeDragStop}
-          onOpenSettings={() => {
-            setCanvasSettingsOpen(true);
-          }}
-          onRecenter={recenterCanvas}
-          /* 选中节点后由画布把「相关连线」与「相关端口行」标记分别写回 edges /
-           * 节点 data（连线加粗提亮，落到的端口行同步提亮）。 */
-          setEdges={rfSetEdges}
-          setNodes={rfSetNodes}
-        />
-        <CanvasHintTooltip />
-        {/* 右边缘画布设置抽屉。面板自己把内容 portal 到
-         *  document.body，好让它压在
-         *  WorkflowCanvasEditor 根遮罩栈（`modal` 档）之上；只在
-         *  点击齿轮按钮时渲染。 */}
-        {canvasSettingsOpen && (
-          <CanvasSettingsPanel
-            onClose={() => {
-              setCanvasSettingsOpen(false);
-            }}
-            reset={resetCanvasSettings}
-            settings={canvasSettings}
-            update={updateCanvasSetting}
-          />
-        )}
-        {/* 工作流编辑画布是纯配置界面（不存在执行），不再挂执行日志入口；
-         *  执行期的日志仍由项目画布的 GlobalStepLogPanel 承担。 */}
-        {/* 顶部「📋 查看 JSON」触发的全屏 modal：派生数据由 `sourceModalData` 给出 ——
-            顶层 detail 用 detail 的 graph/rawJson；sub 视图用 sub-detail 的 graph，
-            rawJson 切自父级 `definitions.subgraphs[uid]`。关闭即清空 viewJsonOpen。 */}
-        {viewJsonOpen && sourceModalData && (
-          <SourceModal
-            data={sourceModalData}
-            onClose={() => {
-              setViewJsonOpen(false);
-            }}
-          />
-        )}
-      </div>
-    </FullScreenLayer>
+    <WorkflowEditorBodyView
+      canvasSettings={canvasSettings}
+      canvasSettingsHydrated={canvasSettingsHydrated}
+      canvasSettingsOpen={canvasSettingsOpen}
+      decoratedNodes={decoratedNodes}
+      detail={detail}
+      error={error}
+      fetchDetail={fetchDetail}
+      focusIONode={focusIONode}
+      forceReloadDetail={forceReloadDetail}
+      handleModesChange={handleModesChange}
+      handleNodeClick={handleNodeClick}
+      handleSave={handleSave}
+      handleToggleRefMountMode={handleToggleRefMountMode}
+      ioDetailMap={ioDetailMap}
+      ioEditMode={ioEditMode}
+      ioPreviewOpen={ioPreviewOpen}
+      loading={loading}
+      mountedNodeIds={mountedNodeIds}
+      onClose={onClose}
+      onEdgeClick={onEdgeClick}
+      onExitSubgraph={onExitSubgraph}
+      onMiniMapJump={onMiniMapJump}
+      onNodeDragStop={onNodeDragStop}
+      recenterCanvas={recenterCanvas}
+      refMountMode={refMountMode}
+      resetCanvasSettings={resetCanvasSettings}
+      resetLayout={resetLayout}
+      rfSetEdges={rfSetEdges}
+      rfSetNodes={rfSetNodes}
+      rootWorkflowName={rootWorkflowName}
+      saving={saving}
+      setCanvasSettingsOpen={setCanvasSettingsOpen}
+      setIoPreviewOpen={setIoPreviewOpen}
+      setSubgraphError={setSubgraphError}
+      setSubgraphStack={setSubgraphStack}
+      setViewJsonOpen={setViewJsonOpen}
+      sourceModalData={sourceModalData}
+      subgraphError={subgraphError}
+      subgraphLoading={subgraphLoading}
+      subgraphStack={subgraphStack}
+      updateCanvasSetting={updateCanvasSetting}
+      viewHostNodeId={viewHostNodeId}
+      viewJsonOpen={viewJsonOpen}
+      workflowIO={workflowIO}
+    />
   );
 };
 

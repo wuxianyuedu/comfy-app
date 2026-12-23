@@ -17,7 +17,7 @@ export function defaultBaseUrl(root = resolveRepoRoot()) {
 /**
  * @typedef {"auto"|"stage"|"shot"} Approval
  * @typedef {{
- *   url:string; project:string; sessionId:string; idea:string; imageWorkflowId:string; videoWorkflowId:string;
+ *   url:string; project:string; sessionId:string; episodeId:string; idea:string; imageWorkflowId:string; videoWorkflowId:string;
  *   approval:Approval; autoReview:boolean; autoApprove:boolean;
  *   pause:boolean; resume:boolean; approve:boolean; cancel:boolean;
  *   pollMs:number; timeoutMs:number; dryRun:boolean; json:boolean;
@@ -49,6 +49,7 @@ export function parseArgs(argv) {
     url: defaultBaseUrl(),
     project: "",
     sessionId: "",
+    episodeId: "",
     idea: "",
     imageWorkflowId: "",
     videoWorkflowId: "",
@@ -87,6 +88,10 @@ export function parseArgs(argv) {
       }
       case "--project": {
         opts.project = next();
+        break;
+      }
+      case "--episode": {
+        opts.episodeId = next();
         break;
       }
       case "--idea": {
@@ -260,6 +265,9 @@ export function buildStartCall(opts) {
   }
   if (opts.autoReview) {
     json.autoReview = true;
+  }
+  if (opts.episodeId) {
+    json.episodeId = opts.episodeId;
   }
   return {
     method: "POST",

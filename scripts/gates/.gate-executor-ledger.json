@@ -1477,6 +1477,10 @@
       "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "ship-ga-logs-on-demand-read.mjs": {
+      "what": "pnpm ship 实现件：按需日志的两条只读取数口（PR run 标题、pull_request build 的归属 sha），由 ship-ga-logs-on-demand.mjs import 并转导出",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），拆出只是为了 ship-ga-logs-on-demand.mjs 回到文件长度硬闸下，所以不占判据表那一格。"
+    },
     "ship-gh-logs-cnb-first.mjs": {
       "what": "`--gh-logs pr:<号>` 的站内优先分支（CNB relay 读回 → 呈现），由 `ship-gh-logs.mjs` 的 `runGhLogs` 调起",
       "why": "模块件：被判据 / 入口 import 并按上下文调起，本身不是判据 —— 它一次也不自己判红绿（每一格都回 `CODE.GREEN`，「取不到 ≠ 判红」），结论全部来自既有执行者 `resolveRelayLogs` / `ensureOnDemandLogs` / `renderRelayLogs`。从 `ship-gh-logs.mjs` 拆出只是因为 `scripts/**` 的文件长度是硬闸 900 行（ISSUE #6091 那一改把它顶到 909），不是新判据。"
@@ -2100,6 +2104,10 @@
     "ship-gh-logs-url.mjs": {
       "what": "GA run 网页 URL 的纯字符串构造函数",
       "why": "纯数据：被 ship-gh-logs.mjs 与 ship-gh-logs-render.mjs import，断循环依赖用；没有 process.exit、不判成败，不是判据。"
+    },
+    "include-components.mjs": {
+      "what": "覆盖率收集面里组件拆分文件的路径清单数据（被 include.mjs 展开进 COVERAGE_INCLUDE）",
+      "why": "纯数据数组：只列文件路径、没有判决（不读基线、不 exit），由 include.mjs 静态 import；拆份只为避开 include.mjs 的 400 行 lint 上限。"
     }
   }
 }

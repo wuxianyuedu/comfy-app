@@ -50,10 +50,13 @@ name: PR gate (mirror)
 # 三段各自可选、空串就不占位（`<标题> · <sha>` 而不是 `PR # ·  · <sha>`）：
 #   · `pr_label` —— 标签位：自动档是 `PR #<号>`，按需档由派发侧显式送（`pr_number` / `pr_label`）
 #   · 标题位 —— payload 的 `pr_title`；手动派发时读 `inputs.pr_title`
+#   · `cnb_short` —— 源分支头短 sha（镜像派发 payload / 按需派发 input）：GA 列表上直接把这一跑
+#     对到 CNB `pull_request` build 行的 `sha`（标题末尾的 `head_sha` 是合成 merge 提交，
+#     与 CNB 源提交同树不同 sha，光看它两者对不上）
 #   · sha 位 —— 恒在末尾、不截断（回读格靠整 sha 认领本跑）
 # ISSUE #6497：此前这一串在按需档上渲染成 `PR #manual · <sha>` —— 只有 sha，念不出
 # 「在修什么」，也读不出「这是按需档」与「自动档漏了 PR 号」的区别。
-run-name: "${{ github.event.client_payload.pr_label || (github.event.client_payload.pr_number && format('PR #{0}', github.event.client_payload.pr_number)) || github.event.inputs.pr_label }}${{ (github.event.client_payload.pr_title || github.event.inputs.pr_title) && format('{0}{1}', github.event.client_payload.pr_label || (github.event.client_payload.pr_number && format('PR #{0}', github.event.client_payload.pr_number)) || github.event.inputs.pr_label, ' · ') }}${{ github.event.client_payload.pr_title || github.event.inputs.pr_title }}${{ (github.event.client_payload.pr_title || github.event.inputs.pr_title) && ' · ' }}${{ github.event.client_payload.head_sha || github.event.inputs.head_sha || github.sha }}"
+run-name: "${{ (github.event.client_payload.pr_label || (github.event.client_payload.pr_number && format('PR #{0}', github.event.client_payload.pr_number)) || github.event.inputs.pr_label) && format('{0}{1}', github.event.client_payload.pr_label || (github.event.client_payload.pr_number && format('PR #{0}', github.event.client_payload.pr_number)) || github.event.inputs.pr_label, ' · ') || '' }}${{ (github.event.client_payload.pr_title || github.event.inputs.pr_title) && format('{0}{1}', github.event.client_payload.pr_title || github.event.inputs.pr_title, ' · ') || '' }}${{ (github.event.client_payload.cnb_short || github.event.inputs.cnb_short) && format('CNB {0}{1}', github.event.client_payload.cnb_short || github.event.inputs.cnb_short, ' · ') || '' }}${{ github.event.client_payload.head_sha || github.event.inputs.head_sha || github.sha }}"
 
 on:
   repository_dispatch:
@@ -62,6 +65,10 @@ on:
     inputs:
       head_sha:
         description: 要判的那一笔 sha（留空 = 当前默认分支 HEAD）
+        required: false
+        default: ""
+      cnb_short:
+        description: 源分支头短 sha（仅展示，用于把这一跑对到 CNB 构建）
         required: false
         default: ""
       base_sha:
@@ -839,7 +846,7 @@ jobs:
       # 与「结论回调」同一条「GA 入站推送 + CNB 站内读」分工，只是载荷从 conclusion
       # 换成日志正文。`if: always()` + step 级 `continue-on-error`：日志搬不到绝不
       # 反过来改本 run 的 conclusion（判红该拦的闸在 CNB 侧，与这一格无关）。
-      # 脚本自己判有没有失败 job（判绿时不发评论），无条件跑最不容易在 GA 表达式上出错。
+      # 脚本按 scope 收 job 日志：自动档 scope=all ⇒ 判红判绿都发评论。
       #
       # 令牌分两枚，不互相扩权（ISSUE #3454 期望 3：另配写描述专用令牌）：
       #   · `CNB_ISSUE_TOKEN`（`repo-notes:rw`，code-scanning-triage.yml 同一枚）：
@@ -860,7 +867,7 @@ jobs:
       # **GA 判决结论的镜像**（红 = GA 判红生效）。平台这格 description 没有写入口
       # （Swagger 三条 commit-status 路径全是 get），承重退码更一字不能动，
       # 于是把解释念进这条本来就会发的 PR 评论。`GA_JOB_RESULTS` 与结论回调
-      # 那一跳同源，脚本复用同一份结论折叠，不另立判据。判绿时不发评论（无失败 job）。
+      # 那一跳同源，脚本复用同一份结论折叠，不另立判据。自动档 scope=all ⇒ 判绿也发评论。
       # ISSUE #3710：这一步**不再带 step 级 continue-on-error** —— 前提不成立时
       # （按需档最典型：inputs 没送达 / PR 号不是数字）脚本会 0s 退出，此前被
       # 这枚旗标盖成绿色 ✓，与「跑过但没日志」在 run 列表里不可区分。摘掉后
@@ -882,7 +889,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           GA_JOB_RESULTS: ${{ join(needs.*.result, ',') }}
           # ISSUE #3667：按需档给 relay_scope=all ⇒ 判绿也把全部 job 搬进 CNB；
-          # 自动档（repository_dispatch）没有这个 input ⇒ 空串 ⇒ scope=failed，#3437 原样。
+          # 自动档同样走 all：判绿也发一条 PR 评论（带全量 job 日志附件），不再只有
+          # 判红才有评论。人工 workflow_dispatch 仍可通过 inputs.relay_scope 选 failed。
           #
           # ISSUE #6133：按需档的兜底面**必须先按事件分形态**，不能只写 `inputs.*`。
           # `inputs` 这个上下文由 GitHub 按事件派生：`workflow_dispatch` / `workflow_call`
@@ -892,10 +900,10 @@ jobs:
           # 一点红都不会出现。同族判据见 ISSUE #3998 记在 `CNB_PULL_REQUEST_IID` /
           # `MERGE_SHA` 两枚上的那一段（同样是「先判 `github.event_name`」）。
           #
-          # 语义不变：自动档恒空串 ⇒ `relayScopeFromEnv` 不认识 ⇒ scope=failed（#3437 原样）；
-          # 按需档照旧读 `inputs.*`。`github.event.inputs` 这个已废弃的键在本文件里
-          # 一处都不用（它才是 #6124 / #6133 两单反复修的那条病灶）。
-          GA_LOG_SCOPE: ${{ github.event_name == 'repository_dispatch' && '' || inputs.relay_scope || '' }}
+          # 自动档恒 'all'（判红判绿都发评论）；按需档照旧读 `inputs.relay_scope`。
+          # `github.event.inputs` 这个已废弃的键在本文件里一处都不用（它才是 relay input
+          # 上下文那两单反复修的病灶）。
+          GA_LOG_SCOPE: ${{ github.event_name == 'repository_dispatch' && 'all' || inputs.relay_scope || '' }}
           GA_LOG_RUN_ID: ${{ github.event_name == 'repository_dispatch' && '' || inputs.run_id || '' }}
           # 源分支头：marker 的 `sha=` 绑预合并 sha（verdict 同源），而本地 `--gh-logs`
           # 的认领口径是 CNB 那条 `pull_request` build 绑的 sha = **源分支头** ⇒ 把第二个

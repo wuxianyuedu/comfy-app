@@ -6,6 +6,7 @@ import { authedProcedure, createTRPCRouter } from "~/server/api/trpc";
 import { createAppMediaExecutor } from "~/server/api/workshop-media-executor";
 import { sizeSpecFromText, toSizeSpec } from "~/lib/media/size-presets";
 import { APPROVAL_MODES, RUN_SOURCES } from "~/lib/production/run-types";
+import { workshopCatalogProcedures } from "./workshop-catalog-procedures";
 
 const sizeArgs = z
   .object({
@@ -244,6 +245,7 @@ export const workshopRouter = createTRPCRouter({
     .input(
       z.object({
         sessionId: z.string().min(1),
+        episodeId: z.string().min(1).optional(),
         approvalMode: z.enum(APPROVAL_MODES).optional(),
         autoReview: z.boolean().optional(),
         goal: z.string().max(500).optional(),
@@ -313,4 +315,6 @@ export const workshopRouter = createTRPCRouter({
       }
       return media.uploadShotAudio(input);
     }),
+
+  ...workshopCatalogProcedures,
 });

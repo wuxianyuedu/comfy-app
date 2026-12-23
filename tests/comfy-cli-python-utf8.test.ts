@@ -20,7 +20,8 @@ const ROOT = path.resolve(__dirname, "..");
 function pythonEnvKeys(rel: string): { keys: Array<string>; name: string } {
   const src = stripComments(readFileSync(path.join(ROOT, rel), "utf8")).replaceAll("\r\n", "\n");
   const found: Array<{ keys: Array<string>; name: string }> = [];
-  const head = /(?:^|[\s,(])(?<name>env|stdioEnv|childEnv)\s*:\s*\{/g;
+  const head =
+    /(?:^|[\s,(])(?<name>env|stdioEnv|childEnv)\s*:\s*{|(?<helper>buildCliSpawnEnv)\s*\([^)]*\)[^{]*{/g;
   let m: RegExpExecArray | null;
   while ((m = head.exec(src))) {
     const start = src.indexOf("{", m.index);
@@ -42,7 +43,7 @@ function pythonEnvKeys(rel: string): { keys: Array<string>; name: string } {
     const body = src.slice(start + 1, i);
     const keys = [...body.matchAll(/(?<key>[A-Z][A-Z0-9_]*)\s*:/g)].map((k) => k.groups?.key ?? "");
     if (keys.some((k) => k.startsWith("PYTHON"))) {
-      found.push({ name: m.groups?.name ?? "", keys });
+      found.push({ name: m.groups?.name ?? m.groups?.helper ?? "", keys });
     }
   }
   expect(
@@ -56,7 +57,7 @@ function pythonEnvKeys(rel: string): { keys: Array<string>; name: string } {
 describe("Python 子进程必须被锁在 UTF-8（ISSUE #1164）", () => {
   it("comfy-cli 那条链路：两个编码键都在（行缓冲那一条也还在）", () => {
     const { name, keys } = pythonEnvKeys("src/lib/comfyui/executor-cli.ts");
-    expect(name, "comfy-cli 的 spawn 选项里这一份应当就叫 env").toBe("env");
+    expect(["env", "buildCliSpawnEnv"]).toContain(name);
     expect(keys).toContain("PYTHONUTF8");
     expect(keys).toContain("PYTHONIOENCODING");
     // #1184 那一条与这条是同一次 spawn 的兄弟判决，一起钉住免得后被改没
