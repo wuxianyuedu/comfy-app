@@ -60,7 +60,7 @@
  * §18.4 三选一：本模块是第三类（纯数据、零 Node 内建 import、零依赖），
  * 由 `.mjs` 配置在构建期静态 import，不带 `server-only`。
  */
-import { reactDoctorLedgerOverrides } from "./oxlint-react-doctor-ledger.mjs";
+import { reactDoctorLedgerBody } from "./oxlint-react-doctor-ledger.mjs";
 
 /**
  * 「全规则档」里今天 0 命中的那 10 条（ISSUE #6444）。
@@ -92,8 +92,8 @@ export const fullRulesetFreeTier = {
  *
  * 口径与取舍见本文件「插件面」一节；读数出处 = 2026-12-10 根级探针（只开这一族，
  * 扫 `src tests scripts e2e tools .storybook` + 根级 `*.config.*` 的同一张文件面）。
- * **有存量的 55 条不在这里**：它们按**逐字路径**挂账在
- * `scripts/lib/oxlint-react-doctor-ledger.mjs`（新增文件不继承豁免，清一份删一行）。
+ * **有存量的 55 条不在这里**：本体与逐字路径挂账同住 `scripts/lib/oxlint-react-doctor-ledger.mjs`
+ * 的 `reactDoctorLedgerBody`（本体补开；新增文件不继承豁免，清一份删一行）。
  *
  * 375 而不是 374 的那一条是 `no-async-event-handler-without-reentry-guard`：全仓只 1 处
  * 命中、落在 `src/**` 之外，而本批只判 `src/**` ⇒ 对判决面就是 0 命中。
@@ -504,7 +504,7 @@ export const reactDoctorFreeTier = {
 export const fullRulesetOverrides = [
   { files: ["**/*.{ts,tsx,js,jsx,mjs,cjs}"], rules: fullRulesetFreeTier },
   { files: ["src/**/*.{ts,tsx,js,jsx,mjs,cjs}"], rules: reactDoctorFreeTier },
-  /* 55 条有存量的按逐字路径挂账（`./oxlint-react-doctor-ledger.mjs`）：规则开给新代码，
-   * 存量那几份文件豁免；路径里的 `(` `)` 已转义成 glob 字面量。 */
-  ...reactDoctorLedgerOverrides,
+  /* 55 条有存量的「本体 + 逐字路径挂账」（`./oxlint-react-doctor-ledger.mjs` 的
+   * `reactDoctorLedgerBody`，本体补开）：本体先开给 `src/**` 新代码，逐字路径 `off` 后豁免存量。 */
+  ...reactDoctorLedgerBody,
 ];
