@@ -180,6 +180,68 @@ function reportPullConflict({ run, log, slug, number, baseRef, via }) {
 }
 
 /**
+ * 已落地守卫：这条分支或这一笔是不是已经随某条已合并 PR 进过主干。
+ *
+ * 阶段 0（推之前）与建 PR 之前共用这一份判据与话术：守卫若只住在平台段，
+ * push 段会先把已清理的远端分支重新推活，然后才退 6。
+ *
+ * @param {{run: PlatformIO["run"], log: PlatformIO["log"], slug: string, headSha: string, branch: string}} ctx
+ * @returns {{stop: number | null, landed: ReturnType<typeof findLandedPull>}} `stop` 非 null 时调用方以此码收口
+ */
+export function landedBranchGuard({ run, log, slug, headSha, branch }) {
+  const landed = findLandedPull({ run, slug, headSha, branch });
+  if (landed.prNumber && landed.kind === "sha") {
+    log(
+      `[ship] 不建新 PR：HEAD ${short(headSha)} 已随 PR #${landed.prNumber} 落地（平台逐条认的 \`is_merged\`；${codeTag(CODE.GUARD_REFUSED)}）。`,
+    );
+    log(
+      "[ship]   这一批内容已经在主干里 ⇒ 要接着改请开新分支（`pnpm ship --branch feat/<描述>`）。" +
+        "把同一批内容再合一次，主干上就多一笔重复提交，还白烧一轮 CI。",
+    );
+    return { stop: CODE.GUARD_REFUSED, landed };
+  }
+  if (landed.prNumber && landed.kind === "branch") {
+    /* squash 合并在同一条分支上补笔后 head.sha 对不上历史 PR（主干那笔是
+     * squash 出来的新 sha），只按 sha 认落地在这一形上失明 —— 开放清单又没有这条分支的
+     * PR，于是「没有就建」长出重复 PR。按 `head.ref` 认已合并的历史 PR 补上这一档：
+     * 命中同样停（守卫类退码），话术念的是「分支的历史 PR 已合并」，不是「这一笔已落地」。 */
+    log(
+      `[ship] 不建新 PR：这条分支已随 PR #${landed.prNumber} 落地（closed 清单按 \`head.ref\` 认的已合并历史 PR；${codeTag(CODE.GUARD_REFUSED)}）。`,
+    );
+    log(
+      "[ship]   同名分支重开 PR 会把旧落地的内容混进同一条（内容已落地的分支照样派生出" +
+        "重复 PR + 一轮白烧的红 CI）⇒ 要接着改请开新分支：`pnpm ship --branch feat/<描述>`。",
+    );
+    return { stop: CODE.GUARD_REFUSED, landed };
+  }
+  if (landed.unknownPr) {
+    /* sha 相同而 `is_merged` 缺键 ⇒ 没有读数；当「未落地」就会长出拦不住的幽灵 PR。 */
+    log(
+      `[ship] 落地判读缺数：closed 清单里 PR #${landed.unknownPr} 的 head.sha 与 HEAD 逐字相同，` +
+        `而 \`is_merged\` 缺键 ⇒ 落没落地**没有读数**，不按「未落地」建 PR（${codeTag(CODE.READOUT_MISSING)}）。核平台那条 PR 的页面；键补上了再重跑。`,
+    );
+    return { stop: CODE.READOUT_MISSING, landed };
+  }
+  return { stop: null, landed };
+}
+
+/**
+ * 阶段 0（commit / push 之前）的已落地守卫：push 段排在平台段之前，已落地就一个 ref 都不动地停。
+ * 命中时补一句「ref 没动」的读数，再返回守卫码。
+ *
+ * @param {{run: PlatformIO["run"], log: PlatformIO["log"], slug: string, headSha: string, branch: string}} ctx
+ * @returns {number | null}
+ */
+export function landedBranchStopAtPreflight(ctx) {
+  const guard = landedBranchGuard(ctx);
+  if (guard.stop === null) {
+    return null;
+  }
+  ctx.log("[ship] 已在阶段 0 拦下：提交与推送都未执行，远端 ref 没有变化。");
+  return guard.stop;
+}
+
+/**
  * 阶段 3：拿这条分支的 PR —— 已有开放的复用，**已落地的不建**，两种都不是才建。
  *
  * 幂等是必需的：同一条分支上第二次 `pnpm ship`（第一次只推到建 PR、CI 还没绿）
@@ -258,39 +320,11 @@ export function createOrReusePull(ctx) {
   }
   /* 开放清单里没有 ⇒ 还不能直接建：这条分支可能**已经合过了**（ISSUE #2250）。 */
   const headSha = run("git", ["rev-parse", "HEAD"]).stdout.trim();
-  const landed = findLandedPull({ run, slug, headSha, branch });
-  if (landed.prNumber && landed.kind === "sha") {
-    log(
-      `[ship] 不建新 PR：HEAD ${short(headSha)} 已随 PR #${landed.prNumber} 落地（平台逐条认的 \`is_merged\`；${codeTag(CODE.GUARD_REFUSED)}）。`,
-    );
-    log(
-      "[ship]   这一批内容已经在主干里 ⇒ 要接着改请开新分支（`pnpm ship --branch feat/<描述>`）。" +
-        "把同一批内容再合一次，主干上就多一笔重复提交，还白烧一轮 CI。",
-    );
-    return { number: null, stop: CODE.GUARD_REFUSED };
+  const guard = landedBranchGuard({ run, log, slug, headSha, branch });
+  if (guard.stop !== null) {
+    return { number: null, stop: guard.stop };
   }
-  if (landed.prNumber && landed.kind === "branch") {
-    /* ISSUE #3642：squash 合并在同一条分支上补笔后 head.sha 对不上历史 PR（主干那笔是
-     * squash 出来的新 sha），只按 sha 认落地在这一形上失明 —— 开放清单又没有这条分支的
-     * PR，于是「没有就建」长出重复 PR。按 `head.ref` 认已合并的历史 PR 补上这一档：
-     * 命中同样停（守卫类退码），话术念的是「分支的历史 PR 已合并」，不是「这一笔已落地」。 */
-    log(
-      `[ship] 不建新 PR：这条分支已随 PR #${landed.prNumber} 落地（closed 清单按 \`head.ref\` 认的已合并历史 PR；${codeTag(CODE.GUARD_REFUSED)}）。`,
-    );
-    log(
-      "[ship]   同名分支重开 PR 会把旧落地的内容混进同一条（#3642 现场：内容已落地的分支照样派生出" +
-        "重复 PR + 一轮白烧的红 CI）⇒ 要接着改请开新分支：`pnpm ship --branch feat/<描述>`。",
-    );
-    return { number: null, stop: CODE.GUARD_REFUSED };
-  }
-  if (landed.unknownPr) {
-    /* ISSUE #3059：sha 相同而 `is_merged` 缺键 ⇒ 没有读数；当「未落地」就会长出 #2250 拦的幽灵 PR。 */
-    log(
-      `[ship] 落地判读缺数：closed 清单里 PR #${landed.unknownPr} 的 head.sha 与 HEAD 逐字相同，` +
-        `而 \`is_merged\` 缺键 ⇒ 落没落地**没有读数**，不按「未落地」建 PR（${codeTag(CODE.READOUT_MISSING)}）。核平台那条 PR 的页面；键补上了再重跑。`,
-    );
-    return { number: null, stop: CODE.READOUT_MISSING };
-  }
+  const landed = guard.landed;
   if (!landed.ran) {
     log(
       "[ship] 落地判定没读到 closed 清单（平台没答）⇒ 按**未判定**处理，照旧建 PR：" +

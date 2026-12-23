@@ -10028,6 +10028,13 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
       const all = heard.join("\n");
       expect(all).toContain("已随 PR #2237 落地");
       expect(all).toContain("开新分支");
+      expect(all).toContain("已在阶段 0 拦下");
+      /* 守卫必须在 push 之前生效，别先把远端分支推活再退 6。 */
+      expect(
+        base.calls.some((c) => c.startsWith("git push")),
+        "已落地还在 push —— 远端会被重新推活",
+      ).toBe(false);
+      expect(base.calls.some((c) => c.startsWith("git commit"))).toBe(false);
       /* #3083 码表化：已落地守卫从泛化的 2 细分到 6 GUARD_REFUSED。 */
       expect(code).toBe(CODE.GUARD_REFUSED);
       /* 它确实去问了 closed 那一档，而不是拿 open 那份读数凑过去。 */
@@ -10127,6 +10134,14 @@ describe("main()：用注入的假执行者钉住「哪些命令真的会被跑�
       expect(all).toContain("已随 PR #3640 落地");
       expect(all).toContain("head.ref");
       expect(all).toContain("开新分支");
+      expect(all).toContain("已在阶段 0 拦下");
+      /* 现场：PR 合并后远端分支已清理，分支上补一笔重跑 ship；
+       * 必须停在 push 之前，不再把远端那条分支重新推活。 */
+      expect(
+        base.calls.some((c) => c.startsWith("git push")),
+        "已落地分支仍被 push 到远端 —— 孤儿分支就是这么回来的",
+      ).toBe(false);
+      expect(base.calls.some((c) => c.startsWith("git commit"))).toBe(false);
       expect(code).toBe(CODE.GUARD_REFUSED);
     } finally {
       fs.rmSync(tmpRoot, { recursive: true, force: true });

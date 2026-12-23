@@ -12954,6 +12954,10 @@ Rust / PowerShell 侧的锁引用仍在同一趟里判。判决本身是纯函�
 要真收掉那条 ref，得先重开这张 PR 再合并，或在平台上以合并以外的方式收掉它的记录 ——
 这一点写在这里，是因为下一个人一定会再撞一次。
 
+**已落地分支的重跑守卫在阶段 0 生效**：`ship` 在 commit / push 之前先按
+`findLandedPull` 查一次平台（sha 命中和同名分支命中都算已落地）。命中即退 `6`，不给已清理的
+远端分支重新推一条孤儿 ref；守卫判据与建 PR 那一格共用 `landedBranchGuard`，不另立第二套口径。
+
 **删的执行面**（ISSUE #5166）：`pnpm ship:branch-clean <分支名> [--yes]` 把上面这条读数接上删除 ——
 落地判据仍是 `branchLandingRows` 的 PR `is_merged`（窗口没取到退 2、未合并退 1），
 删与两边回读直接复用 `ship-platform.mjs` 的 `cleanBranch`，当前检出占着分支时删前
