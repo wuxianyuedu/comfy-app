@@ -300,7 +300,7 @@ function diffAgainstBase(cwd, baseRef) {
     stdio: ["ignore", "pipe", "ignore"],
     echo: false,
   });
-  const base = mb.status === 0 ? String(mb.stdout ?? "").trim() : "";
+  const base = mb.status === 0 ? String(mb.stdout).trim() : "";
   if (base === "") {
     return null;
   }
@@ -311,7 +311,7 @@ function diffAgainstBase(cwd, baseRef) {
     stdio: ["ignore", "pipe", "ignore"],
     echo: false,
   });
-  return diff.status === 0 ? String(diff.stdout ?? "") : null;
+  return diff.status === 0 ? String(diff.stdout) : null;
 }
 
 /** 输出末 N 行的截断（读数里的行号列表照同一条预算裁）。 */
