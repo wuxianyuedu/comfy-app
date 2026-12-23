@@ -1309,4 +1309,35 @@ describe("⑧ --brief：轻量直取失败点，不打印窗口、不落全量�
     expect(text).not.toContain("失败窗口");
     expect(fs.readdirSync(dir)).toEqual([]);
   });
+
+  it("vitest 判红时 --brief 直接点出失败文件、行号与断言原因", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ship-gh-logs-brief-"));
+    madeDirs.push(dir);
+    const lines: Array<string> = [];
+    const code = await runGhLogs({
+      brief: true,
+      dir,
+      env: { GITHUB_MIRROR_TOKEN: fakeValue },
+      fetchImpl: fakeGhFetch({
+        log: () =>
+          textResponse(
+            "FAIL   node  tests/demo.test.ts > 某条用例\n" +
+              "AssertionError: expected 1 to be 2\n" +
+              "  ❯ tests/demo.test.ts:42:9\n" +
+              "##[error]Process completed with exit code 1.",
+          ),
+      }),
+      input: `run:${String(RUN_ID)}`,
+      log: (l) => lines.push(l),
+      repo: "org/repo",
+    });
+    expect(code).toBe(CODE.GREEN);
+    const text = lines.join("\n");
+    expect(text).toContain("失败点（1 条）");
+    expect(text).toContain(
+      "tests/demo.test.ts(42,9) → 某条用例 → AssertionError: expected 1 to be 2",
+    );
+    expect(text).not.toContain("Process completed with exit code");
+    expect(fs.readdirSync(dir)).toEqual([]);
+  });
 });

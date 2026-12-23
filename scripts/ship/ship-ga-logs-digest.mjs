@@ -10,7 +10,8 @@
  *   · `##[error]` 行（GA 注解，含 `TS18048`）；
  *   · `[红] <判据名>（退出码 …）` 与其后缩进的 `· <文件> TSxxxx`；
  *   · `[skip] <判据名>（这一条没判：…）`（判据没判 ⇒ 整格判红，是最常见的一种红）；
- *   · `FAIL <测试文件> > <用例>` 测试失败行；
+ *   · `FAIL [环境标签] <测试文件> > <套件> > <用例>` 及其后紧随的
+ *     `<错误类型>: <原因>` 与 `❯ <文件>:<行>:<列>` 堆栈首帧（vitest 失败块）；
  *   · `<文件>(<行>,<列>): error <码>: <消息>` 通用编译器诊断。
  *
  * 判据级那几行（`[红]` / `[skip]`）**没有文件行号**，但它们就是「红在哪」：判据整格
@@ -36,16 +37,20 @@ const TS = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z\s+/u;
 const DIAG =
   /(?<file>[\w./\\-]+\.(?:ts|tsx|mjs|cjs|js|jsx|json|rs|yml|yaml|css|md|ps1))(?:\((?<line>\d+),(?<col>\d+)\)|:(?<line2>\d+):(?<col2>\d+)):\s*error\s+(?<code>[A-Z0-9]+):\s*(?<msg>.+)$/u;
 
-/** 纯噪声行：vitest 点阵进度、进程收尾码、runner 警告。 */
+/** 纯噪声行：vitest 点阵进度（含夹在其中的 WARN 时间戳）、进程收尾码、runner 警告。 */
 const NOISE = [
   /^Process completed with exit code/u,
   /^重档静态判据 红（退出码/u,
-  new RegExp(`^[.·${String.fromCharCode(27)}\\s]+(?:stdout\\s*\\||\\[\\d{4}-)`, "u"),
+  new RegExp(
+    `^[.·${String.fromCharCode(27)}\\s]+(?:stdout\\s*\\||\\[\\d{4}-|\\[\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?\\]|WARN:)`,
+    "u",
+  ),
   new RegExp(`^[.·${String.fromCharCode(27)}[0-9;m\\s]+$`, "u"),
 ];
 
-/** 判据汇总行：`· <文件> TS18048: 基线 0 → 当前 2（新增 2 处）`。 */
-const GATE_SUMMARY = /^\s*·\s*(?<file>\S+)\s+(?<code>[A-Z0-9]+):\s*(?<msg>.+)$/u;
+/** 判据汇总行：`· <文件> TS18048: 基线 0 → 当前 2（新增 2 处）`；文件名须带后缀，避免误吃点阵进度。 */
+const GATE_SUMMARY =
+  /^\s*·\s*(?<file>[\w./\\-]+\.[A-Za-z0-9]+)\s+(?<code>[A-Z0-9]+):\s*(?<msg>.+)$/u;
 
 /** 判据红行：`[红] <名字>（退出码 …）`。 */
 const GATE_RED = /\[红\]\s*(?<name>.+?)（退出码/u;
@@ -56,8 +61,18 @@ const GATE_RED_LINE = /^\[红\]\s*(?<name>.+?)（(?<detail>.+)）$/u;
 /** 判据没判整行：`[skip] <名字>（这一条没判：<原因>）`。 */
 const GATE_SKIP_LINE = /^\[skip\]\s*(?<name>.+?)（(?<why>.+)）$/u;
 
-/** vitest 失败行：`FAIL <文件> > <用例>`。 */
-const TEST_FAIL = /\bFAIL\s+(?<file>\S+\.test\.tsx?)\s*(?:>\s*(?<test>.+))?$/u;
+/** vitest 失败行：`FAIL   node  <文件> > <套件> > <用例>`（环境标签可省）。 */
+const TEST_FAIL =
+  /\bFAIL\s+(?:[A-Za-z0-9_-]+\s+)*(?<file>[\w./\\-]+\.test\.tsx?)(?:\s*>\s*(?<test>.+))?$/u;
+
+/** vitest 错误原因行：`AssertionError: ...` / `TypeError: ...` / `Error: ...`。 */
+const TEST_REASON = /^(?:[A-Za-z]+Error|Error):\s*(?<reason>.+)$/u;
+
+/** vitest 堆栈首帧：`❯ [函数名 ]<文件>:<行>:<列>`。 */
+const TEST_FRAME = /^\s*❯\s+(?:[^\s]+\s+)*(?<file>[\w./\\-]+):(?<line>\d+):(?<col>\d+)\s*$/u;
+
+/** vitest 失败块的分隔线（`⎯⎯⎯ Failed Tests …` / `⎯⎯⎯[1/1]⎯`）。 */
+const TEST_BLOCK_END = /⎯/u;
 
 /**
  * 从一行里剥掉 ANSI 与时间戳。
@@ -172,13 +187,14 @@ function parsePoint(raw) {
   }
   const test = TEST_FAIL.exec(line);
   if (test?.groups) {
+    const name = gv(test.groups, "test").trim();
     return {
       code: "",
       col: "",
       file: gv(test.groups, "file"),
       kind: "test",
       line: "",
-      text: trimLine(line),
+      text: trimLine(name === "" ? "（未命名用例）" : name),
     };
   }
   return null;
@@ -194,12 +210,12 @@ function parsePoint(raw) {
  */
 export function extractFailureDigest(text) {
   /** @type {Array<{file:string, line:string, col:string, code:string, text:string, kind:string}>} */
-  const items = [];
-  const seen = new Set();
+  const points = [];
+  /** @type {{file:string, line:string, col:string, code:string, text:string, kind:string} | null} */
+  let pendingTest = null;
   /** @type {string[]} */
   const redGates = [];
   const lines = String(text).split("\n");
-  let total = 0;
   for (const raw of lines) {
     const line = cleanLine(raw);
     const gate = GATE_RED.exec(line);
@@ -208,10 +224,33 @@ export function extractFailureDigest(text) {
       redGates.push(gateName);
     }
     const point = parsePoint(raw);
-    if (!point || NOISE.some((re) => re.test(point.text))) {
+    if (point && !NOISE.some((re) => re.test(point.text))) {
+      points.push(point);
+      pendingTest = point.kind === "test" ? point : null;
       continue;
     }
-    total += 1;
+    if (pendingTest === null) {
+      continue;
+    }
+    if (TEST_BLOCK_END.test(line)) {
+      pendingTest = null;
+      continue;
+    }
+    const reason = TEST_REASON.exec(line);
+    if (reason?.groups) {
+      pendingTest.text = trimLine(`${pendingTest.text} → ${line.trim()}`);
+      continue;
+    }
+    const frame = TEST_FRAME.exec(line);
+    if (frame?.groups) {
+      pendingTest.file = gv(frame.groups, "file");
+      pendingTest.line = gv(frame.groups, "line");
+      pendingTest.col = gv(frame.groups, "col");
+    }
+  }
+  const items = [];
+  const seen = new Set();
+  for (const point of points) {
     const key = `${point.file}|${point.line}|${point.col}|${point.code}|${point.text}`;
     if (seen.has(key)) {
       continue;
@@ -221,7 +260,7 @@ export function extractFailureDigest(text) {
       items.push(point);
     }
   }
-  return { items, redGates, total };
+  return { items, redGates, total: points.length };
 }
 
 /**
