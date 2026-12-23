@@ -27,6 +27,8 @@ export function preserveProgress(
     autoReview: patch.autoReview ?? current.autoReview,
     reviewedShotRev: current.reviewedShotRev,
     reviewAttempts: current.reviewAttempts,
+    repromptedShotIds: current.repromptedShotIds,
+    unreviewedShotIds: current.unreviewedShotIds,
     scriptReviewDigest: current.scriptReviewDigest,
     scriptReviewAttempts: current.scriptReviewAttempts,
     scriptRevisionPending: current.scriptRevisionPending,
