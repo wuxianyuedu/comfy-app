@@ -21,8 +21,8 @@ import {
 } from "./workflow-local-roots";
 import type { LocalWorkflowFile } from "~/lib/comfyui/local-workflows";
 
-type SortBy = "createdAt" | "updatedAt" | "name" | "source" | "taskType";
-type SortDir = "asc" | "desc";
+export type SortBy = "createdAt" | "updatedAt" | "name" | "source" | "taskType";
+export type SortDir = "asc" | "desc";
 
 export type WorkflowListInput =
   | {
@@ -40,7 +40,7 @@ export type WorkflowListInput =
 
 type LocalRoots = ReturnType<typeof getLocalWorkflowRoots>;
 type WorkflowTemplateList = Awaited<ReturnType<typeof WorkflowTemplateRepositoryType.listForUser>>;
-type RootedRow = WorkflowListRow & { sourceRoot: string | undefined };
+export type RootedRow = WorkflowListRow & { sourceRoot: string | undefined };
 
 function enabledWhereConditions(input: WorkflowListInput): Array<SQL> {
   if (input?.includeDisabled === true) {

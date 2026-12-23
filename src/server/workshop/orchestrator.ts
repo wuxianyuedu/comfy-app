@@ -54,7 +54,7 @@ import type { WorkshopSessionState } from "./types";
 
 /** 会话创建的去重窗口与指纹账（ISSUE #3852，见 createSession 内注释）。 */
 const CREATE_DEDUP_TTL_MS = 5 * 60_000;
-type CreatedSession = { projectId: string; sessionId: string };
+export type CreatedSession = { projectId: string; sessionId: string };
 type CreateFingerprintEntry = { at: number; session: Promise<CreatedSession> };
 
 function createFingerprintStore(): Map<string, CreateFingerprintEntry> {
@@ -150,7 +150,7 @@ export async function getRunStatus(id: string) {
 /** 引擎拉起的宿主能力读数：`kicked`=已 fire-and-forget 拉起推进循环；
  *  `unavailable`=当前宿主（stdio 纯 Node）加载不了 server-only 的引擎模块，
  *  run 已写回但不会自己推进，需要界面或 CLI 的下一次 start/resume/approve 推进。 */
-type EngineKick = "kicked" | "unavailable";
+export type EngineKick = "kicked" | "unavailable";
 
 /** 控制动词写回后转入 running 时的引擎拉起：动态 import（不在模块图静态拉 server-only，
  *  stdio 宿主才会走到这里）。import 失败只降级 engineKick 读数，不影响写回。 */
