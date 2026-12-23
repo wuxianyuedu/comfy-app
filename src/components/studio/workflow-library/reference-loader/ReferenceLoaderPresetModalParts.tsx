@@ -1,11 +1,17 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { ChevronRight, Trash2 } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
 import { Input } from "~/components/ui/input";
 import { SelectMenu } from "~/components/ui/select-menu";
-import type { ReferenceLoaderPreset } from "~/lib/workshop/reference-loader-preset";
+import { TruncatedText } from "~/components/ui/truncated-text";
+import type { ReferenceChainClassDef } from "~/lib/comfyui/reference-loader-catalog";
+import { selectedComboOption } from "~/lib/comfyui/reference-loader-catalog";
+import type {
+  ReferenceLoaderPreset,
+  ReferenceLoaderStep,
+} from "~/lib/workshop/reference-loader-preset";
 import { upperToken } from "~/lib/upper-token";
 
 /** 部件值 → 文本（控件显示用）：只有原始类型直转，其余给空串兜底。 */
@@ -94,6 +100,121 @@ export function widgetsAfterSelectorChange(
   out[name] = next;
   return out;
 }
+
+/** 装载链里的一张处理节点卡片：控件值就地编辑 + 动态 COMBO 子输入。 */
+export const ReferenceStepCard = ({
+  def,
+  index,
+  onPatchStep,
+  onRemove,
+  step,
+}: {
+  def: ReferenceChainClassDef | undefined;
+  index: number;
+  onPatchStep: (index: number, patch: Partial<ReferenceLoaderStep>) => void;
+  onRemove: (index: number) => void;
+  step: ReferenceLoaderStep;
+}) => {
+  return (
+    <div className="flex items-stretch gap-2" key={`${index}-${step.class}`}>
+      <ChevronRight className="text-ink-muted/50 my-auto size-4 shrink-0" />
+      <div className="border-border bg-panel w-52 rounded-lg border p-2">
+        <div className="mb-1 flex items-center justify-between gap-1">
+          {/* ComfyUI 类名常很长且 truncate 无出口（P2）——Hint 悬浮看全类名。 */}
+          <Hint label={step.class}>
+            <p className="text-ink text-3xs truncate font-semibold">
+              {def ? step.class : `${step.class}（类定义缺失）`}
+            </p>
+          </Hint>
+          <Button
+            aria-label={`移除第 ${index + 1} 级 ${step.class}`}
+            className="text-ink-muted hover:text-destructive size-6 shrink-0"
+            onClick={() => {
+              onRemove(index);
+            }}
+            size="icon"
+            variant="ghost"
+          >
+            <Trash2 className="size-4" data-icon="inline-start" />
+          </Button>
+        </div>
+        {def ? (
+          def.inputs
+            .filter((port) => !port.wire)
+            .map((port) => {
+              const rawValue = step.widgets?.[port.name] ?? def.defaults[port.name] ?? null;
+              const choices =
+                def.choices[port.name] ??
+                (upperToken(port.type) === "COMBO" && typeof rawValue === "string"
+                  ? [rawValue]
+                  : []);
+              /* 动态 COMBO：按选中项展开子输入（值存点号全名）。 */
+              const option = selectedComboOption(def, port.name, rawValue);
+              const wireSubs = option?.subs.filter((sub) => sub.wire) ?? [];
+              return (
+                <div className="mb-1" key={port.name}>
+                  <TruncatedText className="text-ink-muted/70 text-3xs block truncate">
+                    {port.name}
+                  </TruncatedText>
+                  <WidgetField
+                    choices={choices}
+                    name={port.name}
+                    onChange={(value) => {
+                      const patch = option
+                        ? widgetsAfterSelectorChange(step.widgets, port.name, value)
+                        : { ...step.widgets, [port.name]: value };
+                      onPatchStep(index, { widgets: patch });
+                    }}
+                    type={port.type}
+                    value={rawValue}
+                  />
+                  {option && option.subs.some((sub) => !sub.wire) && (
+                    <div className="border-border/50 mt-1 ml-2 border-l pl-2">
+                      {option.subs
+                        .filter((sub) => !sub.wire)
+                        .map((sub) => (
+                          <div className="mb-1" key={sub.name}>
+                            <TruncatedText className="text-ink-muted/70 text-3xs block truncate">
+                              {sub.name}
+                            </TruncatedText>
+                            <WidgetField
+                              choices={sub.choices}
+                              name={`${port.name}.${sub.name}`}
+                              onChange={(value) => {
+                                onPatchStep(index, {
+                                  widgets: {
+                                    ...step.widgets,
+                                    [`${port.name}.${sub.name}`]: value,
+                                  },
+                                });
+                              }}
+                              type={sub.type}
+                              value={
+                                step.widgets?.[`${port.name}.${sub.name}`] ?? sub.default ?? null
+                              }
+                            />
+                          </div>
+                        ))}
+                    </div>
+                  )}
+                  {wireSubs.length > 0 && (
+                    <p className="text-ink-muted/60 text-3xs mt-1">
+                      {wireSubs.map((sub) => sub.name).join("、")} 要连线输入，装载链接不了 ——
+                      生成时该端点回落裸装载。
+                    </p>
+                  )}
+                </div>
+              );
+            })
+        ) : (
+          <p className="text-destructive text-3xs">
+            节点类定义不可用（ComfyUI 未在线或类名不存在）
+          </p>
+        )}
+      </div>
+    </div>
+  );
+};
 
 /** 左列一行预设：选中态 + 超长名看全（相关记录 P2）+ 删除。抽成组件把弹窗壳
  *  保持在函数长度硬闸内（规范 §12.13），不是靠注释分段绕闸。 */
