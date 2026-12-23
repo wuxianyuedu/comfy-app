@@ -85,11 +85,13 @@ const reviewScript = vi.hoisted(() =>
   ),
 );
 const reviseScript = vi.hoisted(() => vi.fn((_u: string, _p: string) => "# 改写后的剧本"));
+const regenerateShot = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 vi.mock("~/server/agent/review", () => ({
   reviewContent,
   reviewScript,
   reviseScript,
   reviewShotImage,
+  regenerateShot,
 }));
 
 vi.mock("~/server/db", async () => {
@@ -519,7 +521,7 @@ describe("advanceRunLoop · 自动评审", () => {
     expect(run.status).toBe("done");
   });
 
-  it("评审持续不合格：抽卡重出封顶 REVIEW_MAX_RETRY 后保留、收敛到 done", async () => {
+  it("评审持续不合格：抽卡 2 次后改写提示词重出，再不过转人工停点", async () => {
     reviewContent.mockResolvedValue({
       pass: false,
       issues: ["含混"],
@@ -544,17 +546,16 @@ describe("advanceRunLoop · 自动评审", () => {
       },
     );
     await advanceRunLoop(USER, PROJ);
-    // REVIEW_MAX_RETRY=2 → 评审 3 次（fail→抽卡、fail→抽卡、达上限保留），抽卡 2 次。
-    expect(reviewContent).toHaveBeenCalledTimes(3);
+    expect(reviewContent).toHaveBeenCalledTimes(4);
     expect(synthesizeFirstFrame).toHaveBeenCalledTimes(2);
+    expect(regenerateShot).toHaveBeenCalledWith(USER, PROJ, "a", "reprompt");
     const run = normalizeProductionRun((await readRow())!.run);
-    expect(run.reviewAttempts).toEqual({ a: 2 });
-    expect(run.reviewedShotRev).toEqual({ a: 3 }); // 第 3 轮 rev 定稿
-    expect(run.status).toBe("done");
+    expect(run).toMatchObject({ awaitingStage: "shots", reviewAttempts: { a: 2 } });
+    expect(run).toMatchObject({ reviewedShotRev: {}, unreviewedShotIds: ["a"] });
+    expect(run.status).toBe("awaiting_approval");
   });
 
-  it("双裁判（P8-2）：文本过但视觉不过 → 镜头判不合格、抽卡重出直到达上限收敛", async () => {
-    // 文本评审明明说「过」，但视觉评审说「崩了」——判不合格的唯一来源是图。
+  it("双裁判（P8-2）：文本过但视觉不过 → 判不合格、返工耗尽后转人工停点", async () => {
     reviewContent.mockResolvedValue({
       pass: true,
       issues: [],
@@ -585,12 +586,11 @@ describe("advanceRunLoop · 自动评审", () => {
       },
     );
     await advanceRunLoop(USER, PROJ);
-    // 文本全过却仍被反复抽卡 ⇒ 视觉评审是唯一的判不合格轴；达上限后保留、收敛到 done。
     expect(reviewShotImage).toHaveBeenCalled();
+    expect(regenerateShot).toHaveBeenCalledWith(USER, PROJ, "a", "reprompt");
     const run = normalizeProductionRun((await readRow())!.run);
-    expect(run.reviewAttempts).toEqual({ a: 2 });
-    expect(run.reviewedShotRev).toEqual({ a: 3 }); // 第 3 轮 rev 定稿
-    expect(run.status).toBe("done");
+    expect(run).toMatchObject({ reviewAttempts: { a: 2 }, status: "awaiting_approval" });
+    expect(run).toMatchObject({ reviewedShotRev: {}, unreviewedShotIds: ["a"] });
   });
 });
 

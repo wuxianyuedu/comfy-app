@@ -2786,7 +2786,8 @@
   ⑤ 视觉评审可用（#2479 · P8-2 已落）：生图后按生图 rubric 打分（与提示词对齐 /
   角色一致性对照定妆照 / 构图景别 / 画面瑕疵），判定写回 `shot.imageReview`；自动 run 的
   `review_shots` 升级为「文本 + 图」双裁判（图没过 = 不过），不合格自动走 `gacha` /
-  `reprompt`，达 `REVIEW_MAX_RETRY` 上限不再自动重试、转人工（`FR-QA-08` 的裁决入口）。
+  `reprompt`：抽卡达 `REVIEW_MAX_RETRY` 上限后自动改写提示词重出一次，仍不过转人工；
+  评审本身失败（文本 / 视觉抛错）记为未评审并停在人工停点，不冒充通过且写日志。
 - 落点（现状）：`src/lib/production/review-types.ts`（判定形状 + `applyImageReview`）、
   `src/lib/production/review-rubrics.ts`（`shotImage` 量表）、
   `src/server/agent/review.ts`（`reviewShotImage` 执行器）、`src/server/agent/run-engine.ts`

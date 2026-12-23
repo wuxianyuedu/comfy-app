@@ -47,9 +47,11 @@ export type ProductionRun = RunFilmOptions & {
    * （换图 / 改提示词 / 退回），规划器据此把该镜重新纳入待办——这是「基于改动续跑」的判据。
    */
   processedShotRev: Record<string, number>;
-  /** 每个镜头已被自动抽卡重出的次数；达 `REVIEW_MAX_RETRY` 后保留当前结果、停止返工（避免无限循环）。 */
+  /** 已对哪些镜头走过一次自动 reprompt（改写提示词后重出）；避免返工死循环。 */
+  repromptedShotIds: Array<string>;
+  /** 每个镜头已被自动抽卡重出的次数；达 `REVIEW_MAX_RETRY` 后先走一次 reprompt，再不过转人工。 */
   reviewAttempts: Record<string, number>;
-  /** 每个镜头「上次被本 run 评审并定稿（通过 / 达重试上限保留）」时的 rev 快照。当前 rev > 快照 → 该镜需（再）评审。 */
+  /** 每个镜头「上次被本 run 评审通过并定稿」时的 rev 快照。当前 rev > 快照 → 该镜需（再）评审。 */
   reviewedShotRev: Record<string, number>;
   /** 已完成的剧本评审轮数（与镜头 `reviewAttempts` 同口径：达上限保留、停止返工）。 */
   scriptReviewAttempts: number;
@@ -73,6 +75,8 @@ export type ProductionRun = RunFilmOptions & {
    * （AI 改写定稿 / 人手改）→ 重排分镜，让下游真的吃到新剧本（仅 autoReview 生效）。
    */
   storyboardScriptDigest: string;
+  /** 评审未得出结论（文本 / 视觉评审失败）或自动返工耗尽后，停在人工停点的镜头 id。 */
+  unreviewedShotIds: Array<string>;
   updatedAt: string;
   /** 逐镜视频全部就绪的时间（非空=规划器可以进入成片合成阶段）。 */
   videoDoneAt: string;
@@ -132,6 +136,20 @@ function parseRunLog(raw: unknown): Array<RunStep> {
   return steps;
 }
 
+/** 外部 JSON → 去重字符串列表；非法值回落空数组。 */
+function parseStringList(raw: unknown): Array<string> {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const out = new Set<string>();
+  for (const item of raw) {
+    if (typeof item === "string" && item.trim() !== "") {
+      out.add(item);
+    }
+  }
+  return [...out];
+}
+
 /** 外部 JSON → 非负整数计数；非法值回落 0。 */
 function parseNonNegativeInt(raw: unknown): number {
   if (typeof raw !== "number" || !Number.isFinite(raw) || raw < 0) {
@@ -161,6 +179,8 @@ export const DEFAULT_PRODUCTION_RUN: ProductionRun = {
   skipCharacterRefs: false,
   reviewedShotRev: {},
   reviewAttempts: {},
+  repromptedShotIds: [],
+  unreviewedShotIds: [],
   scriptReviewDigest: "",
   scriptReviewAttempts: 0,
   scriptRevisionPending: false,
@@ -203,6 +223,8 @@ export function normalizeProductionRun(raw: unknown): ProductionRun {
     skipCharacterRefs: obj.skipCharacterRefs === true,
     reviewedShotRev: parseRevMap(obj.reviewedShotRev),
     reviewAttempts: parseRevMap(obj.reviewAttempts),
+    repromptedShotIds: parseStringList(obj.repromptedShotIds),
+    unreviewedShotIds: parseStringList(obj.unreviewedShotIds),
     scriptReviewDigest: stringOr(obj.scriptReviewDigest),
     scriptReviewAttempts: parseNonNegativeInt(obj.scriptReviewAttempts),
     scriptRevisionPending: obj.scriptRevisionPending === true,
