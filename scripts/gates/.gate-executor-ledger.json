@@ -2104,6 +2104,10 @@
     "ship-gh-logs-url.mjs": {
       "what": "GA run 网页 URL 的纯字符串构造函数",
       "why": "纯数据：被 ship-gh-logs.mjs 与 ship-gh-logs-render.mjs import，断循环依赖用；没有 process.exit、不判成败，不是判据。"
+    },
+    "include-components.mjs": {
+      "what": "覆盖率收集面里组件拆分文件的路径清单数据（被 include.mjs 展开进 COVERAGE_INCLUDE）",
+      "why": "纯数据数组：只列文件路径、没有判决（不读基线、不 exit），由 include.mjs 静态 import；拆份只为避开 include.mjs 的 400 行 lint 上限。"
     }
   }
 }
