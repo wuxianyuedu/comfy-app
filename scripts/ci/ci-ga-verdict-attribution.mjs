@@ -36,6 +36,8 @@
  *   本跑预合并 sha 做等号（ISSUE #6473）
  * @param {string} mergeSha 本跑的预合并 sha（缺失时为空串）
  * @param {string} [myPr] 本 PR 号（ISSUE #6442：自报 PR 号才是主证据，缺省时退回只看 sha）
+ * @param {{decided: boolean, sn: string, build: string, pr: string} | null} [binding]
+ *   绑定注解通道的最近读数（定案时 sha 凭据那一支改念「归属已由绑定定案」，不念「不可判」）
  * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）；没得念时为空数组
  */
 export function attributionLines(status, mergeSha, myPr = "", binding = null) {
@@ -120,6 +122,8 @@ export function attributionLines(status, mergeSha, myPr = "", binding = null) {
  * @param {{present?: boolean, state?: string, sn?: string, sha?: string, pr?: string,
  *   unverified?: boolean, ownerShaMissing?: boolean, unrecognizedTerminal?: boolean,
  *   absent?: boolean, denied?: boolean}} status 本族读数
+ * @param {{decided: boolean, sn: string, build: string, pr: string} | null} [binding]
+ *   绑定注解通道的最近读数（定案时凭据改念定案那一行，不误报「归属未认出」）
  * @returns {string[]} 逐行（每行自带 `[ga-readout]` 前缀）；未认出归属时**恒有一行**
  */
 export function greenCredentialLines(status, binding = null) {

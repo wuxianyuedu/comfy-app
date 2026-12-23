@@ -67,7 +67,7 @@ function statusOf(over: Record<string, unknown> = {}) {
 function readingsIo(over: Record<string, unknown> = {}) {
   return {
     attributionLines: vi.fn(() => ["A"]),
-    binding: { decided: true, sn: "cnb-x-1", pr: "6487" },
+    binding: { build: "cnb-x-1", decided: true, sn: "cnb-x-1", pr: "6487" },
     codeWithOwner: CODE.NO_FACT,
     errorLogsHint: vi.fn(() => ["E"]),
     greenCredentialLines: vi.fn(() => ["G"]),

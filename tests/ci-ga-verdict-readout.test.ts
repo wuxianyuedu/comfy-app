@@ -4862,7 +4862,7 @@ describe("绿档念得出「凭什么是绿的」（ISSUE #6478）", () => {
     const pr = "7291";
     const lines = greenCredentialLines(
       { present: true, state: "success" },
-      { decided: true, sn: "cnb-2so-1kagenqei", pr },
+      { build: "cnb-2so-1kagenqei", decided: true, sn: "cnb-2so-1kagenqei", pr },
     ).join("\n");
     expect(lines).toContain("归属已由绑定注解定案");
     expect(lines).toContain("回调 build=cnb-2so-1kagenqei");
@@ -4875,7 +4875,7 @@ describe("绿档念得出「凭什么是绿的」（ISSUE #6478）", () => {
   it("绑定未定案 ⇒ 凭据保持警示一行（零信息量的绿要记账），判据不接绑定", () => {
     const lines = greenCredentialLines(
       { denied: true, present: true, state: "success" },
-      { decided: false, sn: "", pr: "" },
+      { build: "", decided: false, sn: "", pr: "" },
     ).join("\n");
     expect(lines).toContain("凭什么是绿的：**归属未认出**");
     expect(lines).toContain("这是读数、不是判据");
@@ -4891,6 +4891,7 @@ describe("绿档念得出「凭什么是绿的」（ISSUE #6478）", () => {
     };
     const pr = "7291";
     const lines = attributionLines(status, MERGE_SHA, "", {
+      build: "cnb-2so-1kagenqei",
       decided: true,
       sn: "cnb-2so-1kagenqei",
       pr,

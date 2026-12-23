@@ -43,8 +43,9 @@ import { prTokenLacksHistoryScope } from "./ci-token-scopes.mjs";
  *
  * @param {{run: ((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult) | null,
  *   repo: string, json: boolean, log: (line: string) => void,
- *   version: (exec: any) => string}} io 平台执行者、仓库 slug、`--json` 档、日志出口、
- *   版本读数（只探一次、由本模块持有）
+ *   version: (exec: any) => string, env: Record<string, string | undefined>}} io 平台执行者、
+ *   仓库 slug、`--json` 档、日志出口、版本读数（只探一次、由本模块持有）、环境变量
+ *   （PR 档判定 `prTokenLacksHistoryScope` 的取数面）
  * @returns {(sn: string) => {identity: {pr: string, sha: string}, mark: string, text: string,
  *   pending: boolean}} 按构建号读那一份（认不出时两枚空串 + 那一路走到了哪一步）；
  *   `pending` 是**这一读是不是骨架**的原始读数（ISSUE #6510：收工口靠它决定
