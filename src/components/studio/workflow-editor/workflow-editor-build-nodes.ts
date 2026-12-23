@@ -6,7 +6,7 @@ import { friendlyNodeTitle } from "~/lib/comfyui/node-titles";
  * 的层叠上下文里互相比较。数值取自 Z.base（局部叠层下限），相对关系保持在
  * 本模块的常量里 —— 见下面 NODE_Z / SUBGRAPH_Z / NOTE_Z / GROUP_Z 的说明。 */
 import { MODE_KEY_PREFIX } from "~/lib/workflow/workflow-param-mapping";
-import type { RawInputMeta, ComfyGraphNode } from "../workflow-types";
+import type { RawInputMeta, ComfyGraphNode, WorkflowDetail } from "../workflow-types";
 import {
   NODE_TITLE_H,
   computeKahnLayout,
@@ -34,49 +34,23 @@ import {
   type GraphEntry,
 } from "./workflow-editor-build-boundary";
 
-export function buildInitialNodes(ctx: BuildInitialNodesCtx): Array<Node> {
-  const {
-    detail,
-    scopeDetail,
-    rawMetaById,
-    outSlotNameById,
-    paramMap,
-    onEnterSubgraph,
-    hostNodeId,
-  } = ctx;
+const NODE_ANCHOR_OFFSET_Y = NODE_TITLE_H;
 
-  if (!detail) {
-    return [];
-  }
-  if (!scopeDetail) {
-    return [];
-  }
-  const colW = 300;
-  const rowH = 220;
-  const padX = 80;
-  const padY = 80;
+type BoundaryNodeIndex = {
+  boundaryInputsByNodeId: Record<string, Set<string>>;
+  boundaryOutputsByNodeId: Record<string, Set<string>>;
+};
 
-  // 按 id 给节点建索引，才能把 [srcId, slot] 形态的输入解析成源节点标题。
-  const nodesById: Record<string, ComfyGraphNode> = {};
-  for (const n of scopeDetail.nodes) {
-    nodesById[n.id] = n;
-  }
-
-  /* 按 id 取每个节点的原始输入元数据（画布视图用） */
-  const rawById: Record<string, Array<RawInputMeta>> = {};
-  for (const n of scopeDetail.nodes) {
-    rawById[n.id] = n.raw_inputs ?? [];
-  }
-
-  /* 「本节点 OUTPUT 槽馈入子图边界」的**独立**视图（取 `detail.boundaryLinks` 里
-   * bl.kind === "output"）：服务端 `rawOutputs[].isBoundary` 盖章没传到（如命中旧
-   * sessionStorage 缓存形状）时，作 WfNode hasDownstream 的备用信号让边界连线照样渲染。
-   * v4 缓存修好后 RandomNoise 的 NOISE 输出 handle 仍被旧缓存掩过一次 —— 只挂服务端
-   * 盖章会整条静默失效。顶层工作流的 boundaryLinks 为 undefined → 返回空 map。 */
+/* 「本节点 OUTPUT 槽馈入子图边界」的**独立**视图（取 `detail.boundaryLinks` 里
+ * bl.kind === "output"）：服务端 `rawOutputs[].isBoundary` 盖章没传到（如命中旧
+ * sessionStorage 缓存形状）时，作 WfNode hasDownstream 的备用信号让边界连线照样渲染。
+ * v4 缓存修好后 RandomNoise 的 NOISE 输出 handle 仍被旧缓存掩过一次 —— 只挂服务端
+ * 盖章会整条静默失效。顶层工作流的 boundaryLinks 为 undefined → 返回空 map。
+ * 输入侧的镜像：bl.kind === "input" 把外层 pin 映射到「内部节点 + 输入槽名」。
+ *  WfNode 用它把（rawInputs 里没有 `link` 的）widget 行标成边界行，
+ *  这样陈旧缓存里缺 isBoundary 盖章时线也仍有落点。 */
+function indexBoundaryNodes(detail: WorkflowDetail): BoundaryNodeIndex {
   const boundaryOutputsByNodeId: Record<string, Set<string>> = {};
-  /* 输入侧的镜像：bl.kind === "input" 把外层 pin 映射到「内部节点 + 输入槽名」。
-   *  WfNode 用它把（rawInputs 里没有 `link` 的）widget 行标成边界行，
-   *  这样陈旧缓存里缺 isBoundary 盖章时线也仍有落点。 */
   const boundaryInputsByNodeId: Record<string, Set<string>> = {};
   if (Array.isArray(detail.boundaryLinks)) {
     for (const bl of detail.boundaryLinks) {
@@ -92,28 +66,41 @@ export function buildInitialNodes(ctx: BuildInitialNodesCtx): Array<Node> {
       }
     }
   }
+  return { boundaryInputsByNodeId, boundaryOutputsByNodeId };
+}
 
-  /* rawMetaById + outSlotNameById 提到了上面（边的构建要用）。 */
+type WfNodeBuilderDeps = {
+  boundaryInputsByNodeId: Record<string, Set<string>>;
+  boundaryOutputsByNodeId: Record<string, Set<string>>;
+  connectedOutputsById: Record<string, Set<string>>;
+  detail: WorkflowDetail;
+  graphById: Record<string, GraphEntry | undefined>;
+  hostNodeId?: string;
+  nodesById: Record<string, ComfyGraphNode>;
+  paramMap: Record<string, unknown>;
+  rawMetaById: BuildInitialNodesCtx["rawMetaById"];
+};
 
-  /* 预先算出每个节点有哪些输出被下游接了线。detail 加载时算一次就好 ——
-   *  之后每个 WfNode / WfSubgraphNode 只需问一句「这个输出接了吗」，
-   *  没接就把圆点藏掉，不必各自重扫一遍图。 */
-  const connectedOutputsById = buildConnectedOutputs(
-    scopeDetail,
+/* 真实 ComfyUI 图节点的共享构建器。锚点约定：React Flow `position` 是**卡片**左上角
+ *（标题栏顶部），主体画在下方 NODE_TITLE_H(=30px)；ComfyUI `pos[1]` 是**主体**顶部，
+ * 故 cardTop = bodyTop − 30，落库时 onNodeDragStop 反向加回，磁盘 `positions[id]`
+ * 始终是「主体顶部」约定，反复保存不累出 30px 偏移。给 `n.size` 时外框 = size[0] /
+ * `size[1] + NODE_TITLE_H`（size[1] 是主体内容高度，见 NODE_TITLE_H 注释）。 */
+function createWfNodeBuilder(
+  deps: WfNodeBuilderDeps,
+): (n: ComfyGraphNode, pos: { x: number; y: number }) => Node {
+  const {
+    boundaryInputsByNodeId,
+    boundaryOutputsByNodeId,
+    connectedOutputsById,
+    detail,
+    graphById,
+    hostNodeId,
     nodesById,
+    paramMap,
     rawMetaById,
-    outSlotNameById,
-  );
-
-  // 真实 ComfyUI 图节点的共享构建器。锚点约定：React Flow `position` 是**卡片**左上角
-  //（标题栏顶部），主体画在下方 NODE_TITLE_H(=30px)；ComfyUI `pos[1]` 是**主体**顶部，
-  // 故 cardTop = bodyTop − 30，落库时 onNodeDragStop 反向加回，磁盘 `positions[id]`
-  // 始终是「主体顶部」约定，反复保存不累出 30px 偏移。给 `n.size` 时外框 = size[0] /
-  // `size[1] + NODE_TITLE_H`（size[1] 是主体内容高度，见 NODE_TITLE_H 注释）。
-  const NODE_ANCHOR_OFFSET_Y = NODE_TITLE_H;
-  /* SAFETY: 类型断言已复核 */
-  const graphById = detail.graph as Record<string, GraphEntry | undefined>;
-  const buildWfNode = (n: ComfyGraphNode, pos: { x: number; y: number }): Node => ({
+  } = deps;
+  return (n: ComfyGraphNode, pos: { x: number; y: number }): Node => ({
     id: n.id,
     type: "wfNode",
     position: { x: pos.x, y: pos.y - NODE_ANCHOR_OFFSET_Y },
@@ -161,12 +148,25 @@ export function buildInitialNodes(ctx: BuildInitialNodesCtx): Array<Node> {
       size: n.size ? { w: n.size[0], h: n.size[1] } : undefined,
     },
   });
+}
 
-  /* 子图封装节点：class_type 是 UUID，ComfyUI 经 proxyWidgets 暴露输入，每个槽位带
-   * localised_name。父卡片**不再**渲染 IO 行，而是紧凑的「统计 + 下钻入口」芯片（见
-   * WfSubgraphNode）；下钻（双击 / 头部展开按钮）才加载内部图，其 IO 成员节点包进
-   * INPUTS / OUTPUTS wfGroup。 */
-  const buildSubgraphNode = (n: ComfyGraphNode, pos: { x: number; y: number }): Node => {
+type SubgraphNodeBuilderDeps = {
+  connectedOutputsById: Record<string, Set<string>>;
+  graphById: Record<string, GraphEntry | undefined>;
+  hostNodeId?: string;
+  onEnterSubgraph?: BuildInitialNodesCtx["onEnterSubgraph"];
+  rawMetaById: BuildInitialNodesCtx["rawMetaById"];
+};
+
+/* 子图封装节点：class_type 是 UUID，ComfyUI 经 proxyWidgets 暴露输入，每个槽位带
+ * localised_name。父卡片**不再**渲染 IO 行，而是紧凑的「统计 + 下钻入口」芯片（见
+ * WfSubgraphNode）；下钻（双击 / 头部展开按钮）才加载内部图，其 IO 成员节点包进
+ * INPUTS / OUTPUTS wfGroup。 */
+function createSubgraphNodeBuilder(
+  deps: SubgraphNodeBuilderDeps,
+): (n: ComfyGraphNode, pos: { x: number; y: number }) => Node {
+  const { connectedOutputsById, graphById, hostNodeId, onEnterSubgraph, rawMetaById } = deps;
+  return (n: ComfyGraphNode, pos: { x: number; y: number }): Node => {
     /* 有**外部**连线的子图输入，就是父工作流接进来的那些。判据取自
      *  detail.graph[子图节点id].inputs —— 这里的键，只要值是
      *  [srcId, slot] 元组，就算已连接。 */
@@ -205,8 +205,10 @@ export function buildInitialNodes(ctx: BuildInitialNodesCtx): Array<Node> {
       },
     };
   };
+}
 
-  /* ── 分组框（背景层，在所有内容之后）── */
+/* ── 分组框（背景层，在所有内容之后）── */
+function buildGroupNodes(detail: WorkflowDetail): Array<Node> {
   const groups = detail.groups ?? [];
   const groupDepth = computeGroupDepths(groups);
   /* ComfyUI 分组 id 是裸整数，既可能撞图节点 id，也可能**彼此**撞车（子图 `groups`
@@ -215,7 +217,7 @@ export function buildInitialNodes(ctx: BuildInitialNodesCtx): Array<Node> {
    * 这里按已用 id 去重、撞车补 `-${i}` 后缀；`groupDepth`（以原始 g.id 为键）与
    * WfGroupNode 的 data.title/color 都不受影响。 */
   const usedGroupIds = new Set<string>();
-  const groupNodes: Array<Node> = groups
+  return groups
     .filter((group) => group.bounding[2] > 0 && group.bounding[3] > 0)
     .map((group) => {
       const [x, y, w, h] = group.bounding;
@@ -239,10 +241,12 @@ export function buildInitialNodes(ctx: BuildInitialNodesCtx): Array<Node> {
         style: { width: w, height: h, pointerEvents: "none" },
       };
     });
+}
 
-  /* ── 便签 / MarkdownNote 注释节点 ── */
+/* ── 便签 / MarkdownNote 注释节点 ── */
+function buildNoteNodes(detail: WorkflowDetail): Array<Node> {
   const notes = detail.notes ?? [];
-  const noteNodes: Array<Node> = notes.map((note) => {
+  return notes.map((note) => {
     const title = extractNoteTitle(note.text, note.title);
     /* 锚点约定（与图节点相同）：React Flow 的 `position` 是卡片顶部
      *  （标题栏顶部），主体在它下面 NODE_TITLE_H 处。要让**主体**顶部落在
@@ -273,6 +277,96 @@ export function buildInitialNodes(ctx: BuildInitialNodesCtx): Array<Node> {
       },
     };
   });
+}
+
+function assembleCanvasNodes(
+  detail: WorkflowDetail,
+  groupNodes: Array<Node>,
+  noteNodes: Array<Node>,
+  middleNodes: Array<Node>,
+): Array<Node> {
+  /* SAFETY: 类型断言已复核 */
+  const middlePosById = Object.fromEntries(
+    middleNodes.map((middleNode) => [middleNode.id, middleNode.position]),
+  ) as Record<string, { x: number; y: number }>;
+  return [
+    ...groupNodes,
+    ...noteNodes,
+    ...middleNodes,
+    ...layoutBoundaryPins(detail, middlePosById),
+  ];
+}
+
+export function buildInitialNodes(ctx: BuildInitialNodesCtx): Array<Node> {
+  const {
+    detail,
+    scopeDetail,
+    rawMetaById,
+    outSlotNameById,
+    paramMap,
+    onEnterSubgraph,
+    hostNodeId,
+  } = ctx;
+
+  if (!detail) {
+    return [];
+  }
+  if (!scopeDetail) {
+    return [];
+  }
+  const colW = 300;
+  const rowH = 220;
+  const padX = 80;
+  const padY = 80;
+
+  // 按 id 给节点建索引，才能把 [srcId, slot] 形态的输入解析成源节点标题。
+  const nodesById: Record<string, ComfyGraphNode> = {};
+  for (const n of scopeDetail.nodes) {
+    nodesById[n.id] = n;
+  }
+
+  /* 按 id 取每个节点的原始输入元数据（画布视图用） */
+  const rawById: Record<string, Array<RawInputMeta>> = {};
+  for (const n of scopeDetail.nodes) {
+    rawById[n.id] = n.raw_inputs ?? [];
+  }
+
+  /* rawMetaById + outSlotNameById 提到了上面（边的构建要用）。 */
+  const { boundaryInputsByNodeId, boundaryOutputsByNodeId } = indexBoundaryNodes(detail);
+
+  /* 预先算出每个节点有哪些输出被下游接了线。detail 加载时算一次就好 ——
+   *  之后每个 WfNode / WfSubgraphNode 只需问一句「这个输出接了吗」，
+   *  没接就把圆点藏掉，不必各自重扫一遍图。 */
+  const connectedOutputsById = buildConnectedOutputs(
+    scopeDetail,
+    nodesById,
+    rawMetaById,
+    outSlotNameById,
+  );
+
+  /* SAFETY: 类型断言已复核 */
+  const graphById = detail.graph as Record<string, GraphEntry | undefined>;
+  const buildWfNode = createWfNodeBuilder({
+    boundaryInputsByNodeId,
+    boundaryOutputsByNodeId,
+    connectedOutputsById,
+    detail,
+    graphById,
+    hostNodeId,
+    nodesById,
+    paramMap,
+    rawMetaById,
+  });
+  const buildSubgraphNode = createSubgraphNodeBuilder({
+    connectedOutputsById,
+    graphById,
+    hostNodeId,
+    onEnterSubgraph,
+    rawMetaById,
+  });
+
+  const groupNodes = buildGroupNodes(detail);
+  const noteNodes = buildNoteNodes(detail);
 
   // 只处理真实的图节点（便签类节点在上面单独渲染）。
   const realNodes = scopeDetail.nodes.filter((node) => !isNoteType(node.class_type));
@@ -297,24 +391,17 @@ export function buildInitialNodes(ctx: BuildInitialNodesCtx): Array<Node> {
   /* positions 类型是 `Record | null`（不含 undefined），`!== undefined` 恒假。 */
   const useSavedPositions =
     savedPositions !== null && positionsCount > 0 && positionsCount >= realNodes.length;
+
+  const buildRealNode = (realNode: ComfyGraphNode, pos: { x: number; y: number }): Node =>
+    realNode.is_subgraph === true ? buildSubgraphNode(realNode, pos) : buildWfNode(realNode, pos);
+
   if (useSavedPositions && Boolean(savedPositions)) {
     const positionsById = savedPositions;
     const middleNodes = realNodes.map((realNode) => {
       const p = positionsById[realNode.id];
-      return realNode.is_subgraph === true
-        ? buildSubgraphNode(realNode, p ? { x: p[0], y: p[1] } : { x: padX, y: padY })
-        : buildWfNode(realNode, p ? { x: p[0], y: p[1] } : { x: padX, y: padY });
+      return buildRealNode(realNode, p ? { x: p[0], y: p[1] } : { x: padX, y: padY });
     });
-    /* SAFETY: 类型断言已复核 */
-    const middlePosById = Object.fromEntries(
-      middleNodes.map((middleNode) => [middleNode.id, middleNode.position]),
-    ) as Record<string, { x: number; y: number }>;
-    return [
-      ...groupNodes,
-      ...noteNodes,
-      ...middleNodes,
-      ...layoutBoundaryPins(detail, middlePosById),
-    ];
+    return assembleCanvasNodes(detail, groupNodes, noteNodes, middleNodes);
   }
 
   /* 3: hybrid — 「部分 saved-positions」兜底：positions 不足以覆盖 realNodes（典型：含
@@ -335,39 +422,17 @@ export function buildInitialNodes(ctx: BuildInitialNodesCtx): Array<Node> {
       } else {
         pos = { x: padX, y: padY };
       }
-      return realNode.is_subgraph === true
-        ? buildSubgraphNode(realNode, pos)
-        : buildWfNode(realNode, pos);
+      return buildRealNode(realNode, pos);
     });
-    /* SAFETY: 类型断言已复核 */
-    const middlePosById = Object.fromEntries(
-      middleNodes.map((middleNode) => [middleNode.id, middleNode.position]),
-    ) as Record<string, { x: number; y: number }>;
-    return [
-      ...groupNodes,
-      ...noteNodes,
-      ...middleNodes,
-      ...layoutBoundaryPins(detail, middlePosById),
-    ];
+    return assembleCanvasNodes(detail, groupNodes, noteNodes, middleNodes);
   }
 
   /* ── 2) Auto-layout via Kahn longest-path ── (raw 视图兜底，复用上面算好的 kahn) */
   const middleNodes = realNodes.map((realNode) => {
     const pos = kahn[realNode.id] ?? { x: padX, y: padY };
-    return realNode.is_subgraph === true
-      ? buildSubgraphNode(realNode, pos)
-      : buildWfNode(realNode, pos);
+    return buildRealNode(realNode, pos);
   });
-  /* SAFETY: 类型断言已复核 */
-  const middlePosById = Object.fromEntries(
-    middleNodes.map((middleNode) => [middleNode.id, middleNode.position]),
-  ) as Record<string, { x: number; y: number }>;
-  return [
-    ...groupNodes,
-    ...noteNodes,
-    ...middleNodes,
-    ...layoutBoundaryPins(detail, middlePosById),
-  ];
+  return assembleCanvasNodes(detail, groupNodes, noteNodes, middleNodes);
 }
 
 /* #6444 拆件：边界构建层的公开符号按原路径从本入口转出。 */

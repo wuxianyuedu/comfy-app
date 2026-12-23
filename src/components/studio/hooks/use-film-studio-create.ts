@@ -1,0 +1,116 @@
+"use client";
+
+// ── 成片工作室：两个「创建成片」动作（从 use-film-studio-actions 拆分）
+// create 走自由文本剧本，createFromProject 走统一项目的镜头；两者共用启动尾链。
+
+import { useCallback } from "react";
+import type { SizeSpec } from "~/lib/media/size-presets";
+import { vanillaApi } from "~/trpc/vanilla";
+import { useToast } from "../ToastProvider";
+
+export function useFilmStudioCreate({
+  activeProjectId,
+  bgmName,
+  fps,
+  frames,
+  imageWorkflowId,
+  launchFilm,
+  projectShotCount,
+  script,
+  size,
+  styleSlug,
+  subtitleOn,
+  title,
+  type,
+  videoWorkflowId,
+}: {
+  activeProjectId: string | null;
+  bgmName: string | null;
+  fps: number;
+  frames: number;
+  imageWorkflowId: string;
+  launchFilm: (mutate: () => Promise<{ id: string }>, successText: string) => Promise<void>;
+  projectShotCount: number;
+  script: string;
+  size: SizeSpec;
+  styleSlug: string;
+  subtitleOn: boolean;
+  title: string;
+  type: string;
+  videoWorkflowId: string;
+}) {
+  const { error: toastError } = useToast();
+
+  const create = useCallback(async () => {
+    if (!script.trim()) {
+      toastError("请先输入剧本或创意");
+      return;
+    }
+    await launchFilm(
+      () =>
+        vanillaApi.film.create.mutate({
+          title,
+          script,
+          type,
+          styleSlug: styleSlug || null,
+          size,
+          fps,
+          framesPerShot: frames,
+          subtitleOn,
+          bgmName,
+          ...(videoWorkflowId ? { videoWorkflowId } : {}),
+          ...(imageWorkflowId ? { imageWorkflowId } : {}),
+        }),
+      "已启动一键成片，正在逐镜生成…",
+    );
+  }, [
+    script,
+    title,
+    type,
+    styleSlug,
+    size,
+    fps,
+    frames,
+    subtitleOn,
+    bgmName,
+    videoWorkflowId,
+    imageWorkflowId,
+    launchFilm,
+    toastError,
+  ]);
+
+  const createFromProject = useCallback(async () => {
+    if (activeProjectId === null || activeProjectId === "" || projectShotCount === 0) {
+      toastError("当前项目还没有镜头，请先在工坊产出镜头");
+      return;
+    }
+    await launchFilm(
+      () =>
+        vanillaApi.film.createFromProject.mutate({
+          projectId: activeProjectId,
+          size,
+          fps,
+          framesPerShot: frames,
+          subtitleOn,
+          bgmName,
+          ...(videoWorkflowId ? { videoWorkflowId } : {}),
+          ...(imageWorkflowId ? { imageWorkflowId } : {}),
+        }),
+      "已用项目镜头启动成片，正在逐镜生成…",
+    );
+  }, [
+    activeProjectId,
+    projectShotCount,
+    size,
+    fps,
+    frames,
+    subtitleOn,
+    bgmName,
+    videoWorkflowId,
+    imageWorkflowId,
+    launchFilm,
+    toastError,
+  ]);
+
+  return { create, createFromProject };
+}

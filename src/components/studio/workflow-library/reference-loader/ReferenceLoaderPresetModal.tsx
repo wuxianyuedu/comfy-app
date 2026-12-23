@@ -11,21 +11,17 @@
 // 参考图装载链是线性的，线性表达覆盖issue里的完整流程。
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronRight, Plus, Trash2, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogContent } from "~/components/ui/dialog";
-import { Hint } from "~/components/ui/hint";
-import { TruncatedText } from "~/components/ui/truncated-text";
 import { Input } from "~/components/ui/input";
 import { OVERLAY_MAX_HEIGHT } from "~/components/ui/overlay-max-height";
 import type { ReferenceChainClassDef } from "~/lib/comfyui/reference-loader-catalog";
-import { selectedComboOption } from "~/lib/comfyui/reference-loader-catalog";
 import type {
   ReferenceLoaderPreset,
   ReferenceLoaderStep,
 } from "~/lib/workshop/reference-loader-preset";
-import { upperToken } from "~/lib/upper-token";
 import { nextId } from "~/lib/unique-id";
 
 import {
@@ -33,11 +29,7 @@ import {
   useReferenceLoaderPresets,
 } from "../hooks/use-reference-loader-presets";
 import { useToast } from "../../ToastProvider";
-import {
-  WidgetField,
-  widgetsAfterSelectorChange,
-  PresetRow,
-} from "./ReferenceLoaderPresetModalParts";
+import { PresetRow, ReferenceStepCard } from "./ReferenceLoaderPresetModalParts";
 
 /** 空目录常量：查询未就绪时的稳定回落（避免每次渲染新对象）。 */
 const EMPTY_CATALOG: Record<string, ReferenceChainClassDef> = {};
@@ -243,116 +235,16 @@ export const ReferenceLoaderPresetModal = ({ onClose, open }: Props) => {
                         参考图文件名在生成时写入，不用在这里配。
                       </p>
                     </div>
-                    {selected.steps.map((step, index) => {
-                      const def = defs[step.class];
-                      return (
-                        <div className="flex items-stretch gap-2" key={`${index}-${step.class}`}>
-                          <ChevronRight className="text-ink-muted/50 my-auto size-4 shrink-0" />
-                          <div className="border-border bg-panel w-52 rounded-lg border p-2">
-                            <div className="mb-1 flex items-center justify-between gap-1">
-                              {/* ComfyUI 类名常很长且 truncate 无出口（#5989 P2）——Hint 悬浮看全类名。 */}
-                              <Hint label={step.class}>
-                                <p className="text-ink text-3xs truncate font-semibold">
-                                  {def ? step.class : `${step.class}（类定义缺失）`}
-                                </p>
-                              </Hint>
-                              <Button
-                                aria-label={`移除第 ${index + 1} 级 ${step.class}`}
-                                className="text-ink-muted hover:text-destructive size-6 shrink-0"
-                                onClick={() => {
-                                  removeStep(index);
-                                }}
-                                size="icon"
-                                variant="ghost"
-                              >
-                                <Trash2 className="size-4" data-icon="inline-start" />
-                              </Button>
-                            </div>
-                            {def ? (
-                              def.inputs
-                                .filter((port) => !port.wire)
-                                .map((port) => {
-                                  const rawValue =
-                                    step.widgets?.[port.name] ?? def.defaults[port.name] ?? null;
-                                  const choices =
-                                    def.choices[port.name] ??
-                                    (upperToken(port.type) === "COMBO" &&
-                                    typeof rawValue === "string"
-                                      ? [rawValue]
-                                      : []);
-                                  /* 动态 COMBO：按选中项展开子输入（值存点号全名）。 */
-                                  const option = selectedComboOption(def, port.name, rawValue);
-                                  const wireSubs = option?.subs.filter((sub) => sub.wire) ?? [];
-                                  return (
-                                    <div className="mb-1" key={port.name}>
-                                      <TruncatedText className="text-ink-muted/70 text-3xs block truncate">
-                                        {port.name}
-                                      </TruncatedText>
-                                      <WidgetField
-                                        choices={choices}
-                                        name={port.name}
-                                        onChange={(value) => {
-                                          const patch = option
-                                            ? widgetsAfterSelectorChange(
-                                                step.widgets,
-                                                port.name,
-                                                value,
-                                              )
-                                            : { ...step.widgets, [port.name]: value };
-                                          patchStep(index, { widgets: patch });
-                                        }}
-                                        type={port.type}
-                                        value={rawValue}
-                                      />
-                                      {option && option.subs.some((sub) => !sub.wire) && (
-                                        <div className="border-border/50 mt-1 ml-2 border-l pl-2">
-                                          {option.subs
-                                            .filter((sub) => !sub.wire)
-                                            .map((sub) => (
-                                              <div className="mb-1" key={sub.name}>
-                                                <TruncatedText className="text-ink-muted/70 text-3xs block truncate">
-                                                  {sub.name}
-                                                </TruncatedText>
-                                                <WidgetField
-                                                  choices={sub.choices}
-                                                  name={`${port.name}.${sub.name}`}
-                                                  onChange={(value) => {
-                                                    patchStep(index, {
-                                                      widgets: {
-                                                        ...step.widgets,
-                                                        [`${port.name}.${sub.name}`]: value,
-                                                      },
-                                                    });
-                                                  }}
-                                                  type={sub.type}
-                                                  value={
-                                                    step.widgets?.[`${port.name}.${sub.name}`] ??
-                                                    sub.default ??
-                                                    null
-                                                  }
-                                                />
-                                              </div>
-                                            ))}
-                                        </div>
-                                      )}
-                                      {wireSubs.length > 0 && (
-                                        <p className="text-ink-muted/60 text-3xs mt-1">
-                                          {wireSubs.map((sub) => sub.name).join("、")}{" "}
-                                          要连线输入，装载链接不了 —— 生成时该端点回落裸装载。
-                                        </p>
-                                      )}
-                                    </div>
-                                  );
-                                })
-                            ) : (
-                              <p className="text-destructive text-3xs">
-                                节点类定义不可用（ComfyUI 未在线或类名不存在）
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
+                    {selected.steps.map((step, index) => (
+                      <ReferenceStepCard
+                        def={defs[step.class]}
+                        index={index}
+                        key={`${index}-${step.class}`}
+                        onPatchStep={patchStep}
+                        onRemove={removeStep}
+                        step={step}
+                      />
+                    ))}
                   </div>
 
                   {/* 加节点：按关键词搜 ComfyUI 节点目录 */}
