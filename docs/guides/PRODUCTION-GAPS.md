@@ -650,7 +650,7 @@
       （说写方是 `scripts/dev-launcher.ps1` 的 `Write-ShellStaleRuntimeLog`，
       而该函数在代码里根本不存在）一并纠偏。
 - [ ] **D2 日志级别不可运行时调整** —— [承接单 7179](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7179)：`LOG_LEVEL` 只在 `createPinoLogger` 构造期读一次（`src/lib/core/logger.ts`），运行期无调级别入口。
-- [ ] **D3 日志不出用户机器** —— [承接单 7180](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7180)：日志只落本机 `log/`（面板「保存到本地」与「诊断打包」都是本机 POST `/api/logs/export` / `/api/logs/diagnostics`），无上报通道 —— 这是缺口还是隐私取舍待判。
+- [x] **D3 日志不出用户机器（已取舍：隐私边界，非缺口）** —— 判定为取舍并已落规范 [07 §7.33](../standards/07-日志系统.md)：本机单用户桌面应用，日志含工作流/提示词、本机路径、密钥形状与 ComfyUI 回执，与隐私契约（硬规则 17、07 §7.18.2.1 / §7.18.8 / §7.18.9）一致，不出用户机器是期望而非遗漏。三条写入面（`src/lib/core/logger.ts`、`src/lib/log/log-file-client.ts`、`src/lib/perf/runtime-collector.ts`）全部只落本机 `log/`、无远端 transport；导出/诊断/perf 三个 POST 都指向本机回环端点并回传绝对路径，排障出口完备。唯一获批的对外通道是 Sentry 崩溃上报（P0-3 / P0-4，等 DSN，只送崩溃事件、经 `beforeSend` 脱敏）；若将来要给日志加远端上报，与 Sentry 同批、不另立第二条通道。原开放态承接单随本判定闭环。
 - [ ] **D4 Sentry 缺 release / tags / 用户上下文 / 离线缓冲** —— [承接单 7162](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7162)（与 P0-4 同单）：`src/sentry.edge.config.ts` 已随「无 Edge 消费者」删除（那半句无对象）。
 - [x] **D5 `/api/health` 的 CORS `*` 与回显运维命令 —— 已收窄（ISSUE #1611 阶段三 D 段）**。
       收窄的是 `*` 这一半：跨域放行现在只给**启动页那一族源**
@@ -1795,7 +1795,6 @@
 | C6   | [7176](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7176) | 生产 CSP 仍 `'unsafe-inline'` + 缺硬化指令                                 |
 | C7   | [7177](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7177) | 未关 `poweredByHeader`；`ignoreBuildErrors` 是取舍                         |
 | D2   | [7179](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7179) | 日志级别只在启动期定一次                                                   |
-| D3   | [7180](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7180) | 日志不出用户机器（缺口 or 取舍待判）                                       |
 | D4   | [7162](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7162) | 同 P0-4                                                                    |
 | E1   | [7181](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7181) | `readdir` 自扫的用例不在受影响用例图上                                     |
 | F1   | [7182](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7182) | 零 i18n（做不做缺一次决策）                                                |
