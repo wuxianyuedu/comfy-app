@@ -10873,6 +10873,34 @@ CNB 侧现读 —— 少一个要两半各写一次的契约）。
 `base_sha`）/ `tests/ci-ga-trigger-map.test.ts`（两枚赋值行同形 + 不含已废弃键）/
 `changelog.d/7280-ga-on-demand-reformat-face.md`。
 
+##### 13.5.33.18 2026-12-23 lint 的红是一行 `##[warning]` ⇒ 摘要回「0 条可识别的失败行」
+
+**只改摘要抽取面，不动任何判定。** 一次 PR 的 GA 判红现场：`typecheck-db-format` 这个 job
+是 failure，整份日志唯一的失败行是
+
+```text
+2026-12-23T16:16:16.4411332Z ##[warning]src/lib/workshop/prompt-builder.ts:146:16: This loops over your list twice because .filter().map() makes two passes, so do it in one pass with .reduce() or a for...of loop
+2026-12-23T16:16:16.4419191Z Found 1 warning and 0 errors.
+2026-12-23T16:16:16.5575780Z ##[error]Process completed with exit code 1.
+```
+
+本仓 `pnpm run lint` 是 `oxlint --type-aware --deny-warnings`，一条警告就让整格退 1；而 GA 在
+日志里把这条警告写成 `##[warning]<文件>:<行>:<列>: <消息>`。`extractFailureDigest` 此前只认三类
+形状（`##[error]` 注解、带 `error <码>:` 的编译器诊断、判据级 `[红]`/`[skip]` 与 vitest `FAIL`
+块），这一行落空 ⇒ `--brief`、relay 评论与 PR 描述镜像同时读成「0 条可识别的失败行」。
+
+| 面       | 动作                                                                                                                                                                                                                           |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 摘要抽取 | `parsePoint` 新增 `WARN_ANNOTATION` 分支：`^##[warning]<文件>:<行>:<列>: <消息>` ⇒ `kind: "warning"`、`text = <文件>(<行>,<列>): warning: <消息>`；不带代码位置的 `##[warning]`（runner / 缓存那类）仍按噪声丢弃，不冒充失败点 |
+| 用例     | `tests/ship-ga-logs-digest.test.ts` 第 ⑥ 组：带位置的警告进摘要且点出文件行号、无位置的基础设施警告回空、重复行只留一条                                                                                                        |
+
+**边界（刻意的）**：这一形只加读数，不改三态、不改退码、不拦合；`extractFailureWindow` 的
+失败窗口仍按 `##[error]` 取，不动（窗口是另一件事，摘要只回答「红在哪一行」）。
+
+**逐笔对账**：`scripts/ship/ship-ga-logs-digest.mjs`（`WARN_ANNOTATION` + `parsePoint` 新分支）/
+`tests/ship-ga-logs-digest.test.ts`（第 ⑥ 组三条用例）/
+`changelog.d/2026-12-23-ga-warning-annotation-digest.md`。
+
 #### 13.5.34 2026-11-06 GA push 档：镜像仓 master 的文档链并行执行者（任务 3 并行期）
 
 新增 `.github/workflows/master-gate.yml`，在镜像仓 master 的 `push` 上跑文档链两格：
