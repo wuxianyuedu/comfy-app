@@ -2430,7 +2430,7 @@
 #### FR-MC-01 工坊 MCP
 
 - 状态：已上线（会话与界面共享同一份 production；stdio / http 双入口有真实进程冒烟判据）
-- 需求：外部 AI 客户端可经 MCP 端到端指挥工坊创作：49 个工具
+- 需求：外部 AI 客户端可经 MCP 端到端指挥工坊创作；工具清单以 `docs/workshop-mcp.md` 为唯一出处（不在这里写死数字）
   （会话 / 元信息 / 剧本 / 角色 / 分镜 / 生图 / 视频 / 合成 / 绑工作流 / 分析 / 状态 / 音频 / 系列与资产目录 / codefilm）。
 - 系列与资产目录面（ISSUE 7038）：`workshop_list_series` / `workshop_create_series` /
   `workshop_list_episodes` / `workshop_create_episode` / `workshop_list_series_assets` /
@@ -2442,7 +2442,7 @@
   `add_to_asset_library` 读写的即界面资产库同一张表。
 - 音频面：角色 `voiceId` 绑定音色（缺省回落 `voice.timbre`），新增
   `workshop_list_voices` / `workshop_set_shot_audio` / `workshop_upload_audio` /
-  `workshop_set_bgm` / `workshop_set_subtitles` 五个工具；逐镜 TTS 复用工作流库任务链并回写
+  `workshop_set_bgm` / `workshop_set_subtitles`；逐镜 TTS 复用工作流库任务链并回写
   `shot.audioUrl`；会话级 BGM / 字幕配置落 `data/workshop-audio/<sessionId>.json`；
   `workshop_compose_final` 接受 `audio { dialogue, bgm, loudnorm }`（BGM 缺省沿用会话设置），
   合成后黑帧 / 冻结 / 静音观感自检读数随回包 `audit` 返回。
