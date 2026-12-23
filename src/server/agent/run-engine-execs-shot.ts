@@ -5,57 +5,149 @@
 import { logger } from "~/lib/core/logger";
 import { productionRepository } from "~/lib/core/repository-production";
 import {
+  appendRunStep,
   REVIEW_MAX_RETRY,
   type ProductionRun,
   type ProductionRunView,
 } from "~/lib/production/run-types";
 import { applyShotRedo } from "~/lib/production/sync";
 import { withProductionContentLock } from "~/lib/production/content-write-lock";
-import { reviewContent, reviewShotImage } from "~/server/agent/review";
+import { regenerateShot, reviewContent, reviewShotImage } from "~/server/agent/review";
 import { recoverFilmStart } from "~/server/agent/run-film-recovery";
 import { errorMessage, errorText } from "~/lib/error-message";
 
 import { nowIso, type ExecResult } from "./run-engine-execs-shared";
 import { filmOptionsFromRun } from "./run-film-options";
 
+/** 单镜的 AI 评审结果：通过 / 不通过 / 评审本身失败（未得出结论）。 */
+type ShotVerdictOutcome =
+  | { kind: "pass" }
+  | { kind: "fail" }
+  | { facet: "text" | "visual"; kind: "unreviewed"; reason: string };
+
+type ShotVerdict = { imageReviewed: number; outcome: ShotVerdictOutcome };
+
+type ShotDecision = {
+  detail: string;
+  kind: "fail" | "pass" | "unreviewed";
+};
+
+type ShotView = ProductionRunView["shots"][number];
+
 /**
- * 一镜的**AI 双裁判**：文本评审必跑，视觉评审只在已出图时跑（没图就只看文本，
- * 退化回旧行为）。返回 `null` 表示文本评审本身失败（传输 / 模型异常）——
- * 那种情形由调用方按「定稿保留」兜底，不当作「图没过」。
- *
- * 抽出来是为了守住 `max-depth`（4 层）：原写法把「文本 try → 视觉 try」两层
- * catch 摞在循环体里，第 5 层刚好越界；搬成一层函数调用后判据仍在同一处。
+ * 一镜的**AI 双裁判**：文本评审必跑，视觉评审只在已出图时跑（没图只按文本判）。
+ * 评审抛错不冒充通过：返回 `unreviewed` 与失败面 / 原因，由调用方记为未评审并停在人工停点。
  */
 async function aiShotVerdict(
   userId: string,
   projectId: string,
   shotId: string,
   hasImage: boolean,
-): Promise<{ imageReviewed: number; pass: boolean } | null> {
+): Promise<ShotVerdict> {
+  let textVerdict;
   try {
-    const textVerdict = await reviewContent(userId, projectId, "shot", shotId);
-    let imagePass: boolean | null = null;
-    let imageReviewed = 0;
-    if (hasImage) {
-      try {
-        imagePass = (await reviewShotImage(userId, projectId, shotId)).pass;
-        imageReviewed = 1;
-      } catch {
-        // 视觉评审传输/模型异常：不阻断、不当作「图没过」，按「未拿到图判据」处理
-        // （与文本同口径）—— 真的图崩会由模型给 pass=false 触发返工。
-        imagePass = null;
-      }
-    }
-    return { pass: textVerdict.pass && (imagePass ?? true), imageReviewed };
-  } catch {
-    return null;
+    textVerdict = await reviewContent(userId, projectId, "shot", shotId);
+  } catch (error: unknown) {
+    return {
+      imageReviewed: 0,
+      outcome: {
+        facet: "text",
+        kind: "unreviewed",
+        reason: errorMessage(error, "未知错误"),
+      },
+    };
   }
+  let imagePass: boolean | null = null;
+  let imageReviewed = 0;
+  if (hasImage) {
+    try {
+      imagePass = (await reviewShotImage(userId, projectId, shotId)).pass;
+      imageReviewed = 1;
+    } catch (error: unknown) {
+      return {
+        imageReviewed: 0,
+        outcome: {
+          facet: "visual",
+          kind: "unreviewed",
+          reason: errorMessage(error, "未知错误"),
+        },
+      };
+    }
+  }
+  const pass = textVerdict.pass && (imagePass ?? true);
+  return { imageReviewed, outcome: pass ? { kind: "pass" } : { kind: "fail" } };
+}
+
+/** 单镜评审判定：人工裁决优先，否则跑 AI 双裁判并归成 pass / fail / unreviewed。 */
+async function evaluateShot(
+  userId: string,
+  projectId: string,
+  shotId: string,
+  shotView: ShotView | undefined,
+  rev: number,
+): Promise<{ decision: ShotDecision; imageReviewed: number }> {
+  const human = shotView?.humanVerdict ?? null;
+  if (human?.rev === rev) {
+    return {
+      imageReviewed: 0,
+      decision: human.pass
+        ? { kind: "pass", detail: `镜头 ${shotId} 人工通过，定稿` }
+        : { kind: "fail", detail: `镜头 ${shotId} 人工否决` },
+    };
+  }
+  const verdict = await aiShotVerdict(userId, projectId, shotId, shotView?.hasImage ?? false);
+  if (verdict.outcome.kind === "unreviewed") {
+    const label = verdict.outcome.facet === "visual" ? "视觉评审失败" : "文本评审失败";
+    return {
+      imageReviewed: verdict.imageReviewed,
+      decision: {
+        kind: "unreviewed",
+        detail: `镜头 ${shotId} ${label}：${verdict.outcome.reason}`,
+      },
+    };
+  }
+  if (verdict.outcome.kind === "pass") {
+    return {
+      imageReviewed: verdict.imageReviewed,
+      decision: { kind: "pass", detail: `镜头 ${shotId} 评审通过` },
+    };
+  }
+  return {
+    imageReviewed: verdict.imageReviewed,
+    decision: { kind: "fail", detail: `镜头 ${shotId} 评审未通过` },
+  };
+}
+
+function buildReviewSummary(counts: {
+  exhausted: number;
+  imageReviewed: number;
+  passed: number;
+  reprompt: number;
+  reroll: number;
+  unreviewed: number;
+}): string {
+  const parts = [`${counts.passed} 通过`];
+  if (counts.reroll > 0) {
+    parts.push(`${counts.reroll} 抽卡重出`);
+  }
+  if (counts.reprompt > 0) {
+    parts.push(`${counts.reprompt} 改写重出`);
+  }
+  if (counts.unreviewed > 0) {
+    parts.push(`${counts.unreviewed} 未评审`);
+  }
+  if (counts.exhausted > 0) {
+    parts.push(`${counts.exhausted} 转人工`);
+  }
+  if (counts.imageReviewed > 0) {
+    parts.push(`${counts.imageReviewed} 已视觉评审`);
+  }
+  return `逐镜评审：${parts.join(" / ")}`;
 }
 
 /**
- * 自动评审执行器（Phase 8 · P8-1c + P8-2）：逐镜「文本 + 图」双裁判 —— `reviewContent` → `shot.review`、`reviewShotImage` → `shot.imageReview`（仅已出图），**都过**才算通过（FR-QA-07⑤）。
- * 通过 → 记 `reviewedShotRev[id]=rev` 定稿；不合格且未达上限 → `reviewAttempts[id]++` + `applyShotRedo`（清图 + rev 自增）回到待生图重审；已达 `REVIEW_MAX_RETRY` → 同样定稿保留、停止返工（保证收敛转人工）。
- * 评审本身失败（传输/模型异常）按「定稿保留」兜底，避免反复重试坏镜；文本意见仍供 reprompt 改写用。
+ * 自动评审执行器：逐镜双裁判，通过 → 定稿；不合格 → 抽卡重出，抽卡达上限后再自动改写提示词重出一次；
+ * 改写后仍不过、或评审本身失败 → 记为未评审并停在人工停点（不冒充通过）。每次评审结果都写进 run 日志。
  */
 export async function execReviewShots(
   userId: string,
@@ -66,54 +158,65 @@ export async function execReviewShots(
 ): Promise<ExecResult> {
   const reviewed = { ...run.reviewedShotRev };
   const attempts = { ...run.reviewAttempts };
+  const unreviewed = new Set(run.unreviewedShotIds);
+  const reprompted = new Set(run.repromptedShotIds);
   const revById = new Map(view.shots.map((s) => [s.id, s.rev]));
   const rerollIds: Array<string> = [];
+  const repromptIds: Array<string> = [];
+  let nextRun = run;
+  const logStep = (ok: boolean, detail: string): void => {
+    nextRun = appendRunStep(nextRun, { ts: nowIso(), kind: "review_shots", ok, detail });
+  };
   let passed = 0;
+  let unreviewedNow = 0;
   let exhausted = 0;
   let imageReviewed = 0;
 
   for (const shotId of shotIds) {
     const rev = revById.get(shotId) ?? 0;
     const shotView = view.shots.find((s) => s.id === shotId);
-    const hasImage = shotView?.hasImage ?? false;
-    // 人工裁决优先（#2480 · FR-AG-02）：裁决快照与当前 rev 相等才新鲜（有效）——
-    // 人通过 → 直接定稿（不花 AI 评审的调用）；人否决 → 判不合格走抽卡重出
-    // （rev 抬高后旧裁决自然失效，AI 评审兜底接管）。不新鲜 → AI 双裁判。
-    const human = shotView?.humanVerdict ?? null;
-    const humanFresh = human?.rev === rev;
-    let pass: boolean;
-    if (humanFresh && human.pass) {
-      reviewed[shotId] = rev;
-      passed++;
+    const { decision, imageReviewed: count } = await evaluateShot(
+      userId,
+      projectId,
+      shotId,
+      shotView,
+      rev,
+    );
+    imageReviewed += count;
+    if (decision.kind === "unreviewed") {
+      unreviewed.add(shotId);
+      unreviewedNow++;
+      logger.warn(`[run] project=${projectId} ${decision.detail}`);
+      logStep(false, decision.detail);
       continue;
     }
-    if (humanFresh && !human.pass) {
-      pass = false;
-    } else {
-      const verdict = await aiShotVerdict(userId, projectId, shotId, hasImage);
-      /* 文本评审本身失败：不阻断流水线，按「定稿保留」处理，避免反复重试坏镜。 */
-      if (verdict === null) {
-        reviewed[shotId] = rev;
-        continue;
-      }
-      pass = verdict.pass;
-      imageReviewed += verdict.imageReviewed;
-    }
-    if (pass) {
+    if (decision.kind === "pass") {
       reviewed[shotId] = rev;
+      unreviewed.delete(shotId);
       passed++;
-    } else if ((attempts[shotId] ?? 0) < REVIEW_MAX_RETRY) {
+      logStep(true, decision.detail);
+      continue;
+    }
+    if ((attempts[shotId] ?? 0) < REVIEW_MAX_RETRY) {
       attempts[shotId] = (attempts[shotId] ?? 0) + 1;
+      unreviewed.delete(shotId);
       rerollIds.push(shotId);
-    } else {
-      reviewed[shotId] = rev; // 达上限：保留当前结果、定稿，停止返工，转人工
+      logStep(false, `镜头 ${shotId} 评审未通过：第 ${attempts[shotId]} 次抽卡重出`);
+    } else if (reprompted.has(shotId)) {
+      unreviewed.add(shotId);
       exhausted++;
+      logStep(false, `镜头 ${shotId} 评审未通过且自动返工耗尽，转人工裁决`);
+    } else {
+      reprompted.add(shotId);
+      unreviewed.delete(shotId);
+      repromptIds.push(shotId);
+      logStep(false, `镜头 ${shotId} 评审未通过：抽卡重试已达上限，改写提示词后重出`);
     }
   }
 
   if (rerollIds.length > 0) {
-    /* 抽卡重出收进 per-project 内容写锁（ISSUE #3864）：锁内重读最新 shots
-     * 再叠 applyShotRedo，不与评审器 / 人工裁决 / 成片回写互相覆盖。 */
+    /* 抽卡重出收进 per-project 内容写锁：锁内重读最新 shots 再叠 applyShotRedo，
+     * 不与评审器 / 人工裁决 / 成片回写互相覆盖。 */
     await withProductionContentLock(projectId, async () => {
       const fresh = await productionRepository.getForUser(userId, projectId);
       let shots: Array<unknown> = fresh && Array.isArray(fresh.shots) ? fresh.shots : [];
@@ -123,21 +226,35 @@ export async function execReviewShots(
       await productionRepository.patchContent(userId, projectId, { shots });
     });
   }
+  for (const shotId of repromptIds) {
+    try {
+      await regenerateShot(userId, projectId, shotId, "reprompt");
+    } catch (error: unknown) {
+      unreviewed.add(shotId);
+      unreviewedNow++;
+      const detail = `镜头 ${shotId} ${errorText(error, "改写提示词失败")}，转人工裁决`;
+      logger.warn(`[run] project=${projectId} ${detail}`);
+      logStep(false, detail);
+    }
+  }
 
-  const parts = [`${passed} 通过`];
-  if (rerollIds.length > 0) {
-    parts.push(`${rerollIds.length} 抽卡重出`);
-  }
-  if (exhausted > 0) {
-    parts.push(`${exhausted} 达上限保留`);
-  }
-  if (imageReviewed > 0) {
-    parts.push(`${imageReviewed} 已视觉评审`);
-  }
   return {
     ok: true,
-    summary: `逐镜评审：${parts.join(" / ")}`,
-    run: { ...run, reviewedShotRev: reviewed, reviewAttempts: attempts },
+    summary: buildReviewSummary({
+      exhausted,
+      imageReviewed,
+      passed,
+      reprompt: repromptIds.length,
+      reroll: rerollIds.length,
+      unreviewed: unreviewedNow,
+    }),
+    run: {
+      ...nextRun,
+      reviewedShotRev: reviewed,
+      reviewAttempts: attempts,
+      repromptedShotIds: [...reprompted],
+      unreviewedShotIds: [...unreviewed],
+    },
   };
 }
 

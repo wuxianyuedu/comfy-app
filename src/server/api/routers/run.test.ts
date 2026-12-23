@@ -72,7 +72,6 @@ import { getTestDb, seedUser } from "../../../../tests/helpers/test-db";
 import { errorEnvelope, makeCtx } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(runRouter);
-
 /** production 行的 shots JSON 列按记录视图读：只判「数组且条目是对象」，
  *  字段交给 expect 断言（写入端是引擎自己；损坏条目不参与断言）。 */
 function shotRows(row: { shots: unknown } | null | undefined): Array<Record<string, unknown>> {
@@ -135,8 +134,7 @@ describe("run.status", () => {
 
 describe("run.start / 生命周期", () => {
   it("无生产数据 → PRECONDITION_FAILED + 可行动文案", async () => {
-    // 码必须是 4xx：写成裸 Error 会被归成 INTERNAL_SERVER_ERROR，界面只剩「出错了」，
-    // 而「先在工坊产出内容」这句可行动的提示到不了用户面前（硬规则 4）。
+    // 码必须是 4xx：写成裸 Error 会被归成 INTERNAL_SERVER_ERROR，而「先在工坊产出内容」这句可行动提示到不了用户面前。
     const env = await errorEnvelope(createCaller(makeCtx()).start({ projectId: "proj_x" }));
     expect(env.code).toBe("PRECONDITION_FAILED");
     expect(env.message).toContain("还没有生产数据");
@@ -498,6 +496,8 @@ describe("run 控制路由原子合并（#3960）", () => {
     ],
     processedShotRev: { s1: 2 },
     reviewedShotRev: { s1: 1 },
+    repromptedShotIds: [],
+    unreviewedShotIds: [],
     reviewAttempts: { s1: 1 },
     scriptReviewDigest: "abcd1234",
     scriptReviewAttempts: 1,
