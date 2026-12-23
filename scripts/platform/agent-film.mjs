@@ -107,7 +107,7 @@ export async function driveFilmRun(opts, deps) {
   return { snapshot, timedOut: false, polls };
 }
 
-const HELP = `用法:
+export const HELP = `用法:
   pnpm agent:film --project <proj_..> --idea "创意" [选项]   # 发起并观察一次自主成片
   pnpm agent:film --project <proj_..> --script-file 剧本.md [选项]  # 直接写剧本（跳过 LLM 扩写）
   pnpm agent:film --project <proj_..> --pause|--resume|--approve|--cancel   # 控制一次在跑的 run
@@ -129,6 +129,7 @@ const HELP = `用法:
   --auto-approve 审批停点自动批准并继续观察（默认停在停点、退码 10）
   --url <appBase> (默认 ${defaultBaseUrl()}，来自 .env 的 COMFYAPP_PORT → 按检出路径推导 → 兜底)
   --poll <ms> (默认3000)  --timeout <ms> (默认1800000)  --dry-run  --json  --status  --list-projects  --new "<创意>"
+  --help (或 -h) 打印本帮助
   注: --idea 服务端上限 500 字符（本地先校验并给可读错误）
   退出码: 0=done  1=failed  2=用法错误  3=超时  10=awaiting_approval  11=paused  12=cancelled
   --json 的输出始终带 outcome 字段（done / failed / timeout / awaiting_approval / paused / cancelled / unknown）。

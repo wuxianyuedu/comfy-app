@@ -417,6 +417,7 @@ tools\build\build-standalone.ps1   # 组装 standalone 资源（server.js + .nex
 
 ```bash
 pnpm dev          # 前端开发服务器
+pnpm agent:film   # 工坊 AI 自主成片 CLI（发起 / 控制 / 状态 / 评审；用法见 docs/guides/agent-film-cli.md）
 pnpm build        # Next.js 生产构建（standalone）
 pnpm check        # eslint + tsc --noEmit
 pnpm ship         # 交出去：提交 → push → 开 PR → 等 CI（--mode auto 全托管 / --mode confirm 关键步确认 / 合并要显式）
