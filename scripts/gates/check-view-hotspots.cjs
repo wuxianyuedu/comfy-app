@@ -185,11 +185,12 @@ function main(parsed, opts = {}) {
   /** @type {string[]} */
   let files = [];
   if (staged) {
-    files = collectStagedFiles();
-    if (files === null) {
+    const stagedFiles = collectStagedFiles();
+    if (stagedFiles === null) {
       console.error("[view-hotspots] ✗ 读不到暂存清单（git 失败）—— 这一格没判，不构成证据。");
       return 2;
     }
+    files = stagedFiles;
     if (files.length === 0) {
       console.log(
         "[view-hotspots] ✓ 本次提交未触及视图热点扫描面（src/components|src/hooks|src/features），跳过。",
@@ -198,15 +199,16 @@ function main(parsed, opts = {}) {
     }
   } else {
     // 全量读数：扫描固定范围。
-    const fs = require("node:fs");
     const roots = [
       path.join(ROOT, "src", "components"),
       path.join(ROOT, "src", "hooks"),
       path.join(ROOT, "src", "features"),
     ];
+    /** @type {Set<string>} */
     const seen = new Set();
-    files = [];
+    /** @param {string} dir */
     const walk = (dir) => {
+      /** @type {import("node:fs").Dirent[]} */
       let entries = [];
       try {
         entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -229,14 +231,13 @@ function main(parsed, opts = {}) {
     for (const root of roots) walk(root);
   }
 
+  /** @type {Array<{kind:string, rel:string, name:string, value:number, max:number, line:number}>} */
   const issues = [];
   for (const rel of files) {
     const abs = path.join(ROOT, rel);
-    const sf = parsed?.get(abs) ?? parsed?.get(rel) ?? null;
-    let sourceFile = sf;
+    let sourceFile = parsed?.get(abs) ?? parsed?.get(rel);
     if (!sourceFile) {
       const ts = tsLib();
-      const fs = require("node:fs");
       /** @type {string} */
       let text = "";
       try {
@@ -269,7 +270,11 @@ function main(parsed, opts = {}) {
 
   // report/full: 读数，不阻断
   const byKind = { imports: 0, "fn-lines": 0, props: 0 };
-  for (const i of issues) byKind[i.kind] = (byKind[i.kind] || 0) + 1;
+  for (const i of issues) {
+    if (i.kind === "imports") byKind.imports += 1;
+    else if (i.kind === "fn-lines") byKind["fn-lines"] += 1;
+    else if (i.kind === "props") byKind.props += 1;
+  }
   console.log(
     `[view-hotspots] 读数（不阻断）：扫描 ${files.length} 个文件，超限 ${issues.length} 处（imports ${byKind.imports} / fn-lines ${byKind["fn-lines"]} / props ${byKind.props}）。`,
   );

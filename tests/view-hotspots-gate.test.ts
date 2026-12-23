@@ -21,7 +21,8 @@ function runNode(cwd: string, args: Array<string>) {
     stdio: ["ignore", "pipe", "pipe"],
     env: { ...process.env, NODE_PATH: join(REPO_ROOT, "node_modules") },
   });
-  return { code: r.status ?? 1, output: `${r.stdout ?? ""}${r.stderr ?? ""}` };
+  const code = typeof r.status === "number" ? r.status : 1;
+  return { code, output: `${r.stdout}${r.stderr}` };
 }
 
 function initRepo() {
