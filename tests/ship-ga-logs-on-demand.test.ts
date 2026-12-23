@@ -29,6 +29,7 @@ import {
   onDemandTriggerArgs,
   pickOnDemandTargetSha,
   readOnDemandRunTitle,
+  readPullMergeBuildSha,
   resolveOnDemandTargetSha,
   reuseReadoutLines,
   triggerOnDemandLogs,
@@ -165,7 +166,7 @@ describe("① 触发命令形状：与 .cnb.yml 的触发口同源", () => {
       pull: { head: { sha: PR_MERGE_SHA }, number: PR, title: "fix(ci): 标题\n第二行" },
     });
     expect(readOnDemandRunTitle({ pr: PR, run, slug: SLUG })).toEqual({
-      label: `PR #${String(PR)}`,
+      label: `PR #${String(PR)} · 按需日志`,
       title: "fix(ci): 标题 第二行",
     });
     /* 回读没跑起来 / 没有标题 ⇒ 两段都空串（不编标题）。 */
@@ -175,9 +176,31 @@ describe("① 触发命令形状：与 .cnb.yml 的触发口同源", () => {
       pull: { head: { sha: PR_MERGE_SHA }, number: PR },
     });
     expect(readOnDemandRunTitle({ pr: PR, run: empty.run, slug: SLUG })).toEqual({
-      label: `PR #${String(PR)}`,
+      label: `PR #${String(PR)} · 按需日志`,
       title: "",
     });
+  });
+
+  it("readPullMergeBuildSha：跳过仍在跑的 build，认领最近一条已落终态的（不误发按需重跑）", () => {
+    const rows = [
+      {
+        eventUrl: `https://cnb.cool/${SLUG}/-/pulls/${String(PR)}`,
+        sha: "b".repeat(40),
+        status: "running",
+      },
+      {
+        eventUrl: `https://cnb.cool/${SLUG}/-/pulls/${String(PR)}`,
+        sha: "a".repeat(40),
+        status: "error",
+      },
+    ];
+    const run = () => ({
+      error: null,
+      stderr: "",
+      status: 0,
+      stdout: envelope(rows),
+    });
+    expect(readPullMergeBuildSha({ pr: PR, run, slug: SLUG })).toBe("a".repeat(40));
   });
 
   it("真触发那一跳把两段带出去，dry-run 也念得出来（只读）", () => {
