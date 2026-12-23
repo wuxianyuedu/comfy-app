@@ -39,14 +39,19 @@ async function submitI2vTask(opts: {
   size: ReturnType<typeof toSizeSpec>;
   userId: string;
   videoWorkflowId: string;
-}): Promise<{ lipSyncFallback?: string; taskId: string; via: "lipSync" | "i2v" }> {
+}): Promise<{
+  lipSyncFallback?: string;
+  taskId: string;
+  via: "lipSync" | "i2v";
+  warnings?: Array<string>;
+}> {
   if (!opts.videoWorkflowId) {
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
       message: "镜头缺少「工作流库视频工作流 id」，无法本地生成",
     });
   }
-  const { taskId } = await createWorkflowRunTask({
+  const { taskId, warnings } = await createWorkflowRunTask({
     userId: opts.userId,
     workflowId: opts.videoWorkflowId,
     values: {
@@ -61,10 +66,18 @@ async function submitI2vTask(opts: {
       seed: randomSeed(),
     },
   });
-  const result: { lipSyncFallback?: string; taskId: string; via: "lipSync" | "i2v" } = {
+  const result: {
+    lipSyncFallback?: string;
+    taskId: string;
+    via: "lipSync" | "i2v";
+    warnings?: Array<string>;
+  } = {
     taskId,
     via: "i2v",
   };
+  if (warnings !== undefined) {
+    result.warnings = warnings;
+  }
   if (opts.lipSyncFallback !== null) {
     result.lipSyncFallback = opts.lipSyncFallback;
   }
@@ -85,7 +98,7 @@ async function resolveVideoInputImage(opts: {
   shot: { negative?: string | null; prompt: string };
   size: ReturnType<typeof toSizeSpec>;
   userId: string;
-}): Promise<string> {
+}): Promise<{ inputImage: string; warnings?: Array<string> }> {
   const rawInputImage = opts.params.inputImage ?? opts.params.firstFrame;
   let inputImage: string = typeof rawInputImage === "string" ? rawInputImage : "";
   const coverageFrom = typeof opts.params.coverageFrom === "string" ? opts.params.coverageFrom : "";
@@ -105,7 +118,7 @@ async function resolveVideoInputImage(opts: {
     inputImage = await resolveFilmFirstFrame(inputImage);
   }
   if (inputImage) {
-    return inputImage;
+    return { inputImage };
   }
 
   const imageWorkflowId =
@@ -124,14 +137,82 @@ async function resolveVideoInputImage(opts: {
     size: opts.size,
     seed: randomSeed(),
   });
-  return firstFrame.inputImageName;
+  return {
+    inputImage: firstFrame.inputImageName,
+    ...(firstFrame.warnings === undefined ? {} : { warnings: firstFrame.warnings }),
+  };
+}
+
+type ShotVideoSubmissionInput = {
+  audioPath: string;
+  duration: number;
+  effectivePrompt: string;
+  fps: number;
+  frames: number;
+  inputImage: string;
+  lipSyncFallback: string | null;
+  lipSyncTemplate: unknown;
+  projectId?: string | null;
+  shot: { negative?: string | null };
+  shotId?: string | null;
+  size: ReturnType<typeof toSizeSpec>;
+  useLipSync: boolean;
+  userId: string;
+  videoWorkflowId: string;
+};
+
+async function submitVideoByChannel(opts: ShotVideoSubmissionInput): Promise<{
+  lipSyncFallback?: string;
+  taskId: string;
+  via: "lipSync" | "i2v";
+  warnings?: Array<string>;
+}> {
+  if (opts.useLipSync) {
+    const taskId = await createLipSyncVideoTask({
+      audioRef: opts.audioPath,
+      imageName: opts.inputImage,
+      negative: opts.shot.negative ?? undefined,
+      params: { duration: opts.duration, fps: opts.fps, frames: opts.frames, size: opts.size },
+      projectId: opts.projectId,
+      prompt: opts.effectivePrompt,
+      shotId: opts.shotId,
+      template: opts.lipSyncTemplate,
+      userId: opts.userId,
+    });
+    return { taskId, via: "lipSync" };
+  }
+  return submitI2vTask({
+    duration: opts.duration,
+    effectivePrompt: opts.effectivePrompt,
+    fps: opts.fps,
+    frames: opts.frames,
+    inputImage: opts.inputImage,
+    lipSyncFallback: opts.lipSyncFallback,
+    shot: opts.shot,
+    size: opts.size,
+    userId: opts.userId,
+    videoWorkflowId: opts.videoWorkflowId,
+  });
+}
+
+function mergeShotWarnings(
+  first: ReadonlyArray<string> | undefined,
+  second: ReadonlyArray<string> | undefined,
+): Array<string> | undefined {
+  const merged = [...new Set([...(first ?? []), ...(second ?? [])])];
+  return merged.length === 0 ? undefined : merged;
 }
 
 export async function generateVideoShot(
   userId: string,
   shot: { negative?: string | null; params?: unknown; prompt: string },
   refs: { projectId?: string | null; shotId?: string | null } = {},
-): Promise<{ lipSyncFallback?: string; taskId: string; via: "lipSync" | "i2v" }> {
+): Promise<{
+  lipSyncFallback?: string;
+  taskId: string;
+  via: "lipSync" | "i2v";
+  warnings?: Array<string>;
+}> {
   // params 是外来 JSON：当成宽松对象读，非对象按空对象处理（各字段仍逐字段 typeof 校验）。
   const params: Record<string, unknown> = asRecord(shot.params ?? {}) ?? {};
 
@@ -157,7 +238,7 @@ export async function generateVideoShot(
 
   const size = toSizeSpec(params.size ?? NATIVE_SHOT_VIDEO_SIZE);
 
-  const inputImage = await resolveVideoInputImage({
+  const { inputImage, warnings: firstFrameWarnings } = await resolveVideoInputImage({
     params,
     projectId: refs.projectId,
     shot,
@@ -168,30 +249,26 @@ export async function generateVideoShot(
   const fps = typeof params.fps === "number" && params.fps > 0 ? params.fps : 16;
   const duration = typeof params.duration === "number" ? params.duration : frames / fps;
   const effectivePrompt = effectiveVideoPrompt(params, shot.prompt);
-  if (!useLipSync) {
-    return submitI2vTask({
-      duration,
-      effectivePrompt,
-      fps,
-      frames,
-      inputImage,
-      lipSyncFallback,
-      shot,
-      size,
-      userId,
-      videoWorkflowId,
-    });
-  }
-  const taskId = await createLipSyncVideoTask({
-    audioRef: audioPath,
-    imageName: inputImage,
-    negative: shot.negative ?? undefined,
-    params: { duration, fps, frames, size },
+  const generated = await submitVideoByChannel({
+    audioPath,
+    duration,
+    effectivePrompt,
+    fps,
+    frames,
+    inputImage,
+    lipSyncFallback,
+    lipSyncTemplate,
     projectId: refs.projectId,
-    prompt: effectivePrompt,
+    shot,
     shotId: refs.shotId,
-    template: lipSyncTemplate,
+    size,
+    useLipSync,
     userId,
+    videoWorkflowId,
   });
-  return { taskId, via: "lipSync" };
+  const warnings = mergeShotWarnings(firstFrameWarnings, generated.warnings);
+  return {
+    ...generated,
+    ...(warnings === undefined ? {} : { warnings }),
+  };
 }

@@ -22,6 +22,7 @@ export type VideoExecResult = {
   /** 纯等待步不写执行日志，避免逐拍轮询刷屏。 */
   skipLog?: boolean;
   summary?: string;
+  warnings?: Array<string>;
 };
 
 /** 主调用点：`render_videos` 动作。 */
@@ -72,11 +73,14 @@ export async function execVideos(
       imageWorkflowId: run.imageWorkflowId || undefined,
       shotIds,
     });
-    await startFilm(created.id, { skipCompose: true });
+    const started = await startFilm(created.id, { skipCompose: true });
+    const warnings = started?.warnings ?? [];
+    const baseSummary = `已启动逐镜视频（${shotIds.length} 镜）`;
     return {
       ok: true,
-      summary: `已启动逐镜视频（${shotIds.length} 镜）`,
+      summary: warnings.length === 0 ? baseSummary : `${baseSummary}；${warnings.join("；")}`,
       run: { ...run, videoFilmId: created.id, videoStartedAt: new Date().toISOString() },
+      ...(warnings.length === 0 ? {} : { warnings }),
     };
   } catch (error: unknown) {
     return { ok: false, error: errorMessage(error, "启动逐镜视频失败") };

@@ -30,6 +30,8 @@ export type SynthesizeFirstFrameResult = {
   /** 入参传了 seed 时原样回传（与任务 values 中的 seed 一致，便于复现）。 */
   seed?: number;
   taskId: string;
+  /** 入队时未生效的参数提示（工作流没有对应端口，沿用默认值）。 */
+  warnings?: Array<string>;
 };
 
 export async function synthesizeFirstFrame(opts: {
@@ -48,7 +50,7 @@ export async function synthesizeFirstFrame(opts: {
   workflowId: string;
 }): Promise<SynthesizeFirstFrameResult> {
   const { userId, workflowId, prompt, negative, size, projectId, seed, referenceImages } = opts;
-  const { taskId } = await createWorkflowRunTask({
+  const { taskId, warnings } = await createWorkflowRunTask({
     userId,
     workflowId,
     projectId: projectId ?? null,
@@ -103,6 +105,7 @@ export async function synthesizeFirstFrame(opts: {
     inputImageName: res.name,
     taskId,
     ...(seed === undefined ? {} : { seed }),
+    ...(warnings === undefined ? {} : { warnings }),
   };
 }
 // 成功时以第一张生成图的本地路径 resolve；出错/超时 reject。

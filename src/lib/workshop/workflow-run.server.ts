@@ -31,6 +31,7 @@ import type { SizePresetTable } from "~/lib/media/size-presets";
 import {
   buildEncapsulatedInputs,
   describeBlockedComboInputs,
+  describeUnmatchedInputs,
   type WorkshopExposedValues,
 } from "./workflow-encapsulation";
 import { loadModeContracts } from "./mode-contract.server";
@@ -114,7 +115,7 @@ export function buildWorkflowRunParams(
   ctx: WorkflowRunContext,
   values: WorkshopExposedValues,
 ): Record<string, unknown> {
-  const { workflowInputs, blocked } = buildEncapsulatedInputs({
+  const { workflowInputs, unmatched, resolved, blocked } = buildEncapsulatedInputs({
     io: ctx.io,
     paramMap: ctx.tpl.paramMap,
     mode: ctx.mode,
@@ -130,6 +131,19 @@ export function buildWorkflowRunParams(
       `工作流校验未通过，已拦下入队，请修正后重新执行：\n${describeBlockedComboInputs(blocked)}`,
     );
   }
+  const warnings: Array<string> = [];
+  const unmatchedWarning = describeUnmatchedInputs(unmatched);
+  if (unmatchedWarning !== null) {
+    warnings.push(unmatchedWarning);
+  }
+  /* 无负向口时会把负向词折进正向词：不丢，但仍要留读数让用户知道
+   * 没走负向端口（否则「负向词没生效」仍查不出原因）。已被 unmatched 报过
+   * 的不重复补。 */
+  const negative = values.negativePrompt?.trim() ?? "";
+  const negativePortMissing = (resolved.negative ?? "") === "";
+  if (negative !== "" && negativePortMissing && !unmatched.includes("negative")) {
+    warnings.push("工作流没有连接负向提示词端口，负向词已改写为正向表述折进正向提示词");
+  }
   return {
     workflow: ctx.tpl.id,
     /* 按工作流独立超时（ISSUE #5378）：与 tRPC 生成入口同一份解析口径。 */
@@ -140,6 +154,8 @@ export function buildWorkflowRunParams(
     ...(values.prompt === undefined ? {} : { prompt: values.prompt }),
     ...(values.negativePrompt === undefined ? {} : { negative: values.negativePrompt }),
     ...(workflowInputs.length > 0 ? { workflowInputs } : {}),
+    /* 接不下去的参数不再静默丢弃：随任务参数落库，供任务详情 / run 日志 / MCP 回包消费。 */
+    ...(warnings.length === 0 ? {} : { warnings }),
   };
 }
 
@@ -149,14 +165,20 @@ export function buildWorkflowRunParams(
  *
  *  工作流不存在 / 不属于该用户时抛错 —— 没有内置模板可回落，静默失败会
  *  变成「任务创建了但没有图」，比直接报错难查。 */
-export async function createWorkflowRunTask(
-  input: RunWorkflowInput,
-): Promise<{ taskId: string; taskType: string; workflowName: string }> {
+export async function createWorkflowRunTask(input: RunWorkflowInput): Promise<{
+  taskId: string;
+  taskType: string;
+  warnings?: Array<string>;
+  workflowName: string;
+}> {
   const ctx = await prepareWorkflowRun(input.userId, input.workflowId);
   if (!ctx) {
     throw new Error(`工作流不存在：${input.workflowId}`);
   }
   const params = buildWorkflowRunParams(ctx, input.values);
+  const warnings = Array.isArray(params.warnings)
+    ? params.warnings.filter((item): item is string => typeof item === "string")
+    : [];
 
   const executorClaim = resolveExecutorClaim();
   /* 执行载荷恒为 RAW 原件 —— comfy-cli 按节点类定义做权威 UI→API 转换 +
@@ -187,5 +209,10 @@ export async function createWorkflowRunTask(
    * `executor-dispatch.ts` 那一条 pull；下面这一次 kick 纯粹是**省掉等节拍**
    * （不推进行内队列），行归对侧时它自然空转、不会双执行。 */
   kickQueue();
-  return { taskId: task.id, workflowName: ctx.tpl.name, taskType: ctx.tpl.taskType };
+  return {
+    taskId: task.id,
+    workflowName: ctx.tpl.name,
+    taskType: ctx.tpl.taskType,
+    ...(warnings.length === 0 ? {} : { warnings }),
+  };
 }

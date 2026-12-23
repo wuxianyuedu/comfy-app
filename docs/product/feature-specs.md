@@ -2901,7 +2901,8 @@
   ③ 任一停点可「重出单镜」（`regenerateShot`）而不回退整条链路；
   ④ 质量停点**默认停**（`approvalMode` 缺省 `stage`，不默认放行）；
   ⑤ 建片时把「用了哪个工作流、候选、来源（用户/推荐包）、帧数/fps/尺寸成本快照」写进影片日志与镜头参数，
-  失败复盘可查（ISSUE #5278），但不替用户改选、不内置模板。
+  失败复盘可查，但不替用户改选、不内置模板；服务端入队时接不下去的参数（`unmatched`）
+  写入任务参数 `warnings`，并透传到 run 摘要 / 影片日志 / MCP 回包，不静默沿用默认值。
 - 落点（现状）：`src/lib/production/run-types.ts`（`render_videos` 与 `videoShotRev` 快照）、
   `src/server/agent/run-engine.ts`（`execVideos` 起片不合成、`execFilm` 对同一份影片合成）、
   `src/server/film/orchestrator.ts` / `film-watch.ts`（`skipCompose` 透传）、
