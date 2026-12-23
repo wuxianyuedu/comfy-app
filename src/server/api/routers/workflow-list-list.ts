@@ -5,6 +5,7 @@ import { authedProcedure } from "~/server/api/trpc";
 import { logger } from "~/server/lib/logger";
 import { workflowTemplateRepository } from "~/lib/core/repository";
 import { ensureBuiltinWorkflows } from "~/lib/workflow/builtin-workflows/ensure.server";
+import type { WorkflowListRow } from "~/lib/workflow/workflow-list-types";
 import { getLocalWorkflowRoots } from "./workflow-local-roots";
 import { relinkLocalWorkflows, scanLocalRoots } from "./workflow-list-list-helpers";
 import {
@@ -56,7 +57,7 @@ export const workflowListList = {
         localRoots,
       });
       // ── 补上类型元数据与可执行形态 ──
-      const enriched = enrichWorkflowRows({
+      const enriched: Array<WorkflowListRow> = enrichWorkflowRows({
         diskMtimeByPath,
         list,
         renamedFromTo,

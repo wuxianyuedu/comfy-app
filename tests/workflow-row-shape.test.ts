@@ -14,7 +14,7 @@ import type { WorkflowParamMap } from "~/lib/workflow/workflow-param-map";
 
 const ROOT = path.resolve(__dirname, "..");
 const CONFIG = "src/components/studio/workflow-library/workflow-library-config.ts";
-const LIST_HOOK = "src/components/studio/workflow-library/hooks/use-workflow-library.ts";
+const LIST_HOOK = "src/components/studio/workflow-library/hooks/use-workflow-library-queries.ts";
 const ROUTE = "src/server/api/routers/workflow-list.ts";
 const ROUTE_PARTS = [
   ROUTE,
