@@ -3312,20 +3312,37 @@ pub fn run() {
         // setup 闭包要求 `'static`：它要活到应用退出，因此引用的局部变量必须**捕获
         // 所有权**（`move`），否则 `expect_slow_first_paint` 这类按值传入的局部量会在
         // 闭包借用检查时直接编译不过（`closure may outlive the current function`）。
-        .setup(move |app| {
-            startup_setup(
-                app,
-                &SetupParts {
-                    expect_slow_first_paint,
-                    launch_mode,
-                    project_root,
-                    self_launch,
-                },
-            );
-            Ok(())
+        .setup({
+            let project_root = project_root.clone();
+            move |app| {
+                startup_setup(
+                    app,
+                    &SetupParts {
+                        expect_slow_first_paint,
+                        launch_mode,
+                        project_root,
+                        self_launch,
+                    },
+                );
+                Ok(())
+            }
         })
-        .build(tauri::generate_context!())
-        .expect("error while building tauri application");
+        .build(tauri::generate_context!());
+
+    let app = match app {
+        Ok(app) => app,
+        Err(e) => {
+            let message = format!(
+                "Tauri 应用装配失败：{e}\n\
+             常见原因是 WebView2 运行时缺失/损坏或应用配置异常：请安装/修复 WebView2 Runtime \
+             （https://developer.microsoft.com/microsoft-edge/webview2/）后重试；\
+             详见 log/current/shell/shell.log。"
+            );
+            eprintln!("[ComfyAPP] tauri build failed: {e}");
+            shell_launch::mark_launch_failed(&project_root, &message);
+            std::process::exit(1);
+        }
+    };
 
     app.run(handle_run_event);
 }
@@ -3710,10 +3727,13 @@ fn create_splash_window(app: &mut tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
-fn create_main_window(app: &mut tauri::App) -> tauri::Result<()> {
+fn create_main_window(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    // about:blank 与 default_dev_url 都是静态合法 URL；解析失败在现实中不可达。
+    // 仍走 Result 而不是 panic：若运行时解析器行为异常，失败会进入既有的
+    // report_window_setup_failure 可见出口，而不是无声崩溃。
     let main_url: tauri::Url = "about:blank"
         .parse()
-        .unwrap_or_else(|_| tauri::Url::parse(&default_dev_url("127.0.0.1")).unwrap());
+        .or_else(|_| tauri::Url::parse(&default_dev_url("127.0.0.1")))?;
     let app_handle_for_page = app.handle().clone();
     let _main_win =
         tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::External(main_url))
