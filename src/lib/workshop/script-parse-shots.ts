@@ -1,7 +1,13 @@
 // ── 剧本 → 场景行 / 分镜草稿 + LLM 提取通道（#6444 从 script-parse.ts 拆出）──
 // 纯函数。依赖角色侧（script-parse-characters）的 asStr 与类型契约。
 import type { LLMMessage } from "~/lib/llm/types";
-import { matchCharacterNames, VALID_SHOT_TYPES } from "./script-parse-characters";
+import { matchCharacterNames } from "./script-parse-characters";
+import {
+  buildStoryboardScriptMessages,
+  buildStoryboardSystemPrompt,
+  DEFAULT_SHOT_DURATION_SEC,
+  type StoryboardPromptOptions,
+} from "./storyboard-prompt";
 import type { ParsedShotDraft, ShotEntry } from "./script-parse-characters";
 
 export type SceneHeadingInfo = {
@@ -210,9 +216,13 @@ export function draftToShotEntry(draft: ParsedShotDraft): ShotEntry {
   return {
     sceneHeading: draft.sceneHeading,
     shotType: draft.firstInScene ? "wide" : "medium",
+    cameraMove: "static",
     description: draft.description,
     characterNames: draft.characterNames,
     dialogue: draft.dialogue,
+    durationSec: DEFAULT_SHOT_DURATION_SEC,
+    promptHints: { light: "", exposure: "", texture: "" },
+    negativeHints: [],
   };
 }
 
@@ -238,23 +248,14 @@ export function buildExtractCharactersMessages(script: string): Array<LLMMessage
   ];
 }
 
-export const EXTRACT_SHOTS_SYSTEM = `你是分镜师。用户给出一段漫剧剧本 Markdown,请按剧本顺序把它拆解为镜头序列。
-只输出严格 JSON 数组,不要任何额外文字或代码围栏。每个元素:
-{ "sceneHeading": "所属场景标题(沿用剧本中的场景标题)", "shotType": "景别,取值之一:${VALID_SHOT_TYPES.join(" / ")}", "description": "该镜头画面描述(具象,含角色动作)", "characterNames": ["出场角色名,可空数组"], "dialogue": "该镜头的台词/旁白(可空字符串)" }
-景别要有变化,全程使用中文。`;
+export const EXTRACT_SHOTS_SYSTEM = buildStoryboardSystemPrompt();
 
 export function buildExtractShotsMessages(
   script: string,
   characterNames: Array<string> = [],
+  options: StoryboardPromptOptions = {},
 ): Array<LLMMessage> {
-  const names = characterNames.filter((n) => n.trim()).join("、");
-  return [
-    { role: "system", content: EXTRACT_SHOTS_SYSTEM },
-    {
-      role: "user",
-      content: `已有角色名单(优先使用这些名字):${names || "(无)"}\n\n剧本全文:\n${script.slice(0, SCRIPT_SLICE_LIMIT)}`,
-    },
-  ];
+  return buildStoryboardScriptMessages(script, characterNames, options);
 }
 
 /**

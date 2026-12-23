@@ -2,7 +2,7 @@
 // #6444 拆件：角色侧住 script-parse-characters、场景/分镜侧住 script-parse-shots；
 // 本文件留提取解析、合并与 matchSceneByHeading，并按原路径转出前两份的公开符号。
 import { extractJsonArray } from "~/lib/llm/parse";
-import { normalizeShotType, type Character, type Scene, type Shot, type StyleRef } from "./types";
+import type { Character, Scene, Shot, StyleRef } from "./types";
 import { asStr } from "./script-parse-characters";
 import type { ParsedCharacterDraft, ShotEntry } from "./script-parse-characters";
 import {
@@ -11,9 +11,11 @@ import {
   buildShotNegative,
   buildShotPrompt,
   mergeParams,
+  type PromptMeta,
 } from "./prompt-builder";
 import { workshopUid } from "./script-parser";
 import { isRecord } from "~/lib/is-record";
+import { parseStoryboardShots } from "./storyboard-prompt";
 
 export function parseExtractedCharacters(text: string): Array<ParsedCharacterDraft> {
   const arr = extractJsonArray(text);
@@ -45,35 +47,23 @@ export function parseExtractedCharacters(text: string): Array<ParsedCharacterDra
 
 /**
  * 解析「本地/API」通道(或分镜脚本 JSON 文件)返回的镜头数组。
- * 景别非法时回退 medium;缺 sceneHeading 与 description 的条目跳过
+ * 走统一分镜 schema;缺 sceneHeading 与 description 的条目跳过
  * (避免把角色卡等无关 JSON 误拆成空镜头)。
  */
 export function parseExtractedShots(text: string): Array<ShotEntry> {
-  const arr = extractJsonArray(text);
-  const out: Array<ShotEntry> = [];
-  for (const item of arr) {
-    if (!isRecord(item)) {
-      continue;
-    }
-    const sceneHeading = asStr(item.sceneHeading).trim();
-    const description = asStr(item.description).trim();
-    if (!sceneHeading && !description) {
-      continue;
-    }
-    const shotType = normalizeShotType(item.shotType);
-    const rawNames: unknown = item.characterNames;
-    const characterNames = Array.isArray(rawNames)
-      ? rawNames.filter((n): n is string => typeof n === "string")
-      : [];
-    out.push({
-      sceneHeading,
-      shotType,
-      description,
-      characterNames,
-      dialogue: asStr(item.dialogue),
-    });
-  }
-  return out;
+  return parseStoryboardShots(text)
+    .filter((item) => item.sceneHeading !== "" || item.description !== "")
+    .map((item) => ({
+      sceneHeading: item.sceneHeading,
+      shotType: item.shotType,
+      cameraMove: item.cameraMove,
+      description: item.description,
+      characterNames: item.characterNames.filter((name) => name.trim() !== ""),
+      dialogue: item.dialogue,
+      durationSec: item.durationSec,
+      promptHints: item.promptHints,
+      negativeHints: item.negativeHints,
+    }));
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -224,6 +214,7 @@ export function buildShotsFromEntries(
   startIndex: number,
   scenes: Array<Scene>,
   characters: Array<Character>,
+  meta?: PromptMeta,
 ): Array<Shot> {
   const shots: Array<Shot> = [];
   entries.forEach((entry, i) => {
@@ -236,16 +227,20 @@ export function buildShotsFromEntries(
       sceneId: scene?.id ?? "",
       sceneHeading: heading,
       shotType: entry.shotType,
+      cameraMove: entry.cameraMove ?? "static",
       description: entry.description,
+      promptHints: entry.promptHints,
+      negativeHints: entry.negativeHints,
       characterIds: linked.map((c) => c.id),
       prompt: "",
       negativePrompt: "",
       params: {},
       status: "idle",
       dialogue: entry.dialogue || undefined,
+      duration: entry.durationSec,
     };
-    const prompt = buildShotPrompt(shot, scene, linked, undefined);
-    const negativePrompt = buildShotNegative(linked, undefined);
+    const prompt = buildShotPrompt(shot, scene, linked, undefined, meta);
+    const negativePrompt = buildShotNegative(linked, undefined, meta);
     const params = mergeParams(undefined, undefined);
     shots.push({
       ...shot,

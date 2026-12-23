@@ -62,7 +62,6 @@ export const WorkshopStageViews = (props: WorkshopStageViewDeps) => {
     styles,
     tab,
   } = props;
-
   return (
     /* 段容器也吃满：`StageFrame` 之下到各段之间若退成内容高度，
        段内「贴到窗口底部」的区块就只剩内容高度可用（ISSUE #6218）。 */
@@ -130,6 +129,7 @@ export const WorkshopStageViews = (props: WorkshopStageViewDeps) => {
                   actions: storyboardExtractActions,
                 }}
                 generating={generating}
+                meta={meta}
                 onCharactersChange={setCharacters}
                 onGenerate={generateShot}
                 onShotsChange={setShots}

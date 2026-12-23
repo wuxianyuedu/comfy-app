@@ -15,6 +15,7 @@ import {
   buildShotPrompt,
 } from "~/lib/workshop/prompt-builder";
 import { KeyedAsyncMutex } from "~/lib/async-mutex";
+import { animeScriptGuidance } from "~/lib/workshop/storyboard-prompt";
 /* 只用于 `Parameters<typeof …>`：核心叶子不直接调 LLM，消息形状取自它的签名。 */
 import type { completeWorkshopLLM } from "./llm";
 import * as repo from "./repository";
@@ -35,8 +36,16 @@ export function buildScriptMessages(
   ]
     .filter(Boolean)
     .join("\n");
+  const animation = animeScriptGuidance(meta.type);
   return [
-    { role: "system", content: SCRIPT_SYSTEM },
+    {
+      role: "system",
+      content: animation
+        ? `${SCRIPT_SYSTEM}
+
+${animation}`
+        : SCRIPT_SYSTEM,
+    },
     { role: "user", content: brief },
   ];
 }

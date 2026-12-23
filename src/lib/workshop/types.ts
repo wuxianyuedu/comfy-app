@@ -3,6 +3,9 @@
 import { z } from "zod";
 
 import { isPlainRecord } from "~/lib/is-record";
+import { normalizeCameraMove, shotPromptHintsSchema } from "./shot-prompt-fields";
+
+export * from "./shot-prompt-fields";
 import { shotReviewSchema } from "./shot-review";
 import { videoQcReadingSchema } from "./video-qc";
 
@@ -26,15 +29,12 @@ export const PROJECT_TYPES = [
   "comic", // 漫画/漫剧
   "other",
 ] as const;
-
 export type ProjectType = (typeof PROJECT_TYPES)[number];
-
 /** `ProjectType` 的运行期守卫：外来值（DB 列、草稿 JSON）收进 union，
  *  不在词表里返回 false，由调用点按自己的口径回落（本文件不替业务选默认值）。 */
 export function isProjectType(v: unknown): v is ProjectType {
   return PROJECT_TYPES.some((candidate) => candidate === v);
 }
-
 /* 剧本里的一个场景。 */
 export type Scene = {
   action: string; // 画面/动作描述
@@ -45,10 +45,8 @@ export type Scene = {
   shotCount: number; // suggested number of shots
   time: string; // 时间
 };
-
 /** 定妆照来源通道：本机 ComfyUI 工作流 / 远端 API 直连 / 外部导入的现成图。 */
 export type PortraitSource = "local" | "remote" | "import";
-
 /**
  * 生成状态（图片与视频片段共用同一套）。写成联合类型三遍就是三份事实
  * （§12.12）：`Shot.status`、`Shot.clipStatus`、`Asset.status` 现在都指向这里，
@@ -98,12 +96,10 @@ export const SHOT_TYPES = [
   "poi", // 仰拍
   "pod", // 俯拍
 ] as const;
-
 export type ShotType = (typeof SHOT_TYPES)[number];
 
 /** 默认景别：清单里的那一档（`normalizeShotType` 的回落值）。 */
 export const DEFAULT_SHOT_TYPE: ShotType = "medium";
-
 /** 把**外来**的景别值（LLM 输出、解析出的 JSON、URL 参数）收进清单。
  *  不在清单里的一律回落默认档 —— 不抛错（一条镜头的景别写错不该毁掉整批解析），
  *  但也不放它进类型系统。 */
@@ -114,7 +110,6 @@ function isShotType(v: unknown): v is ShotType {
 export function normalizeShotType(raw: unknown): ShotType {
   return isShotType(raw) ? raw : DEFAULT_SHOT_TYPE;
 }
-
 export const SHOT_TYPE_LABELS: Record<ShotType, string> = {
   extreme_wide: "大远景",
   wide: "远景",
@@ -125,7 +120,6 @@ export const SHOT_TYPE_LABELS: Record<ShotType, string> = {
   poi: "仰拍",
   pod: "俯拍",
 };
-
 export const PROJECT_TYPE_LABELS: Record<ProjectType, string> = {
   short_video: "短视频",
   micro_film: "微电影",
@@ -392,7 +386,13 @@ const shotBaseSchema = z.object({
     .string()
     .default(DEFAULT_SHOT_TYPE)
     .transform((value) => normalizeShotType(value)),
+  cameraMove: z
+    .string()
+    .transform((value) => normalizeCameraMove(value))
+    .optional(),
   description: z.string().default(""), // 画面描述
+  promptHints: shotPromptHintsSchema.optional(), // 十段结构中的光线 / 曝光 / 质感
+  negativeHints: z.array(z.string()).optional(), // 十段结构中的避免项
   characterIds: stringList.default([]), // 关联角色
   skillSlug: z.string().optional(), // 风格 Skill
   status: z.enum(SHOT_STATUSES).default("idle"),

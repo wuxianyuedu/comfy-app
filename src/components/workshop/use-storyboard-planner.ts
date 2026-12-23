@@ -12,7 +12,13 @@ import { useItemErrors } from "~/components/ui/use-item-errors";
 import { useItemAction } from "~/components/ui/use-item-action";
 import { useBusyAction } from "~/components/ui/use-busy-action";
 import type { Shot, Scene, Character, StyleRef } from "~/lib/workshop/types";
-import { buildShotPrompt, buildShotNegative, mergeParams } from "~/lib/workshop/prompt-builder";
+import {
+  buildShotPrompt,
+  buildShotNegative,
+  mergeParams,
+  type PromptMeta,
+} from "~/lib/workshop/prompt-builder";
+import { ANIME_DRAWING_LANGUAGE_SLUG } from "~/lib/workshop/anime-guidance";
 import { setShotApproved as applyShotApproved } from "~/lib/workshop/storyboard-quality";
 import { workshopUid } from "~/lib/workshop/script-parser";
 import { runWithConcurrency } from "~/lib/async-pool";
@@ -23,7 +29,7 @@ import type {
   ExtractSessionActions,
 } from "~/components/workshop/hooks/use-workshop-pipeline";
 import { streamChat } from "~/lib/llm/browser";
-import { buildStoryboardMessages, parseStoryboard } from "~/lib/llm/prompts";
+import { buildStoryboardMessages, parseStoryboard, type RawShot } from "~/lib/llm/prompts";
 import { errorMessage } from "~/lib/error-message";
 import { useStoryboardExtractFlow } from "./use-storyboard-extract-flow";
 
@@ -36,6 +42,8 @@ export type Props = {
    *  未注入(遗留/独立使用)时退化为本 hook 局部会话。 */
   extract?: { actions: ExtractSessionActions; session: ExtractSession };
   generating: boolean;
+  /** 项目元信息（类型 / 视觉圣经 / 负面尾巴），供统一提示词拼装使用。 */
+  meta?: PromptMeta;
   /** 分镜阶段导入角色卡 JSON 时的角色写入口(可选,未接入时仅提示) */
   onCharactersChange?: (c: Array<Character>) => void;
   onGenerate: (shot: Shot) => Promise<void>;
@@ -55,9 +63,10 @@ function recompute(
   scene: Scene | undefined,
   chars: Array<Character>,
   style?: StyleRef,
+  meta?: PromptMeta,
 ): Shot {
-  const prompt = buildShotPrompt(shot, scene, chars, style);
-  const neg = buildShotNegative(chars, style);
+  const prompt = buildShotPrompt(shot, scene, chars, style, meta);
+  const neg = buildShotNegative(chars, style, meta);
   const params = mergeParams(style, undefined);
   return {
     ...shot,
@@ -65,6 +74,47 @@ function recompute(
     negativePrompt: neg,
     params: { ...shot.params, ...params },
   };
+}
+
+function defaultStoryboardStyle(styles: Array<StyleRef>, meta?: PromptMeta): StyleRef | undefined {
+  return meta?.type === "animation"
+    ? (styles.find((item) => item.slug === ANIME_DRAWING_LANGUAGE_SLUG) ?? styles[0])
+    : styles[0];
+}
+
+/** 逐幕拆镜的 LLM 条目 → 既有 Shot 结构（角色关联与提示词重算复用 recompute）。 */
+function shotFromRaw(
+  raw: RawShot,
+  scene: Scene,
+  index: number,
+  characters: Array<Character>,
+  options: { meta?: PromptMeta; style?: StyleRef },
+): Shot {
+  const rawNames = new Set(raw.characterNames);
+  const charIds = characters
+    .filter((character) => character.name !== "" && rawNames.has(character.name))
+    .map((character) => character.id);
+  const shot: Shot = {
+    id: workshopUid("shot"),
+    index,
+    sceneId: scene.id,
+    sceneHeading: scene.heading,
+    shotType: raw.shotType,
+    cameraMove: raw.cameraMove,
+    description: raw.description,
+    promptHints: raw.promptHints,
+    negativeHints: raw.negativeHints,
+    characterIds: charIds,
+    prompt: "",
+    negativePrompt: "",
+    dialogue: raw.dialogue || undefined,
+    duration: raw.durationSec,
+    params: {},
+    status: "idle",
+  };
+  const linkedIds = new Set(charIds);
+  const linkedChars = characters.filter((character) => linkedIds.has(character.id));
+  return recompute(shot, scene, linkedChars, options.style, options.meta);
 }
 
 export function useStoryboardPlanner(props: Props) {
@@ -78,6 +128,7 @@ export function useStoryboardPlanner(props: Props) {
     onGenerate,
     onCharactersChange,
     extract,
+    meta,
   } = props;
   /* 忙碌位走唯一出口（规范 16 §16.2.4.71）。 */
   const ai = useBusyAction();
@@ -112,6 +163,7 @@ export function useStoryboardPlanner(props: Props) {
     extract,
     config,
     openSettings,
+    meta,
   });
 
   // 从剧本导入镜头：每个场景 → shotCount 个镜头
@@ -136,7 +188,7 @@ export function useStoryboardPlanner(props: Props) {
           status: "idle",
         };
         // 自动构建提示词
-        recompute(shot, scene, [], undefined);
+        recompute(shot, scene, [], undefined, meta);
         built.push(shot);
       }
     });
@@ -154,7 +206,7 @@ export function useStoryboardPlanner(props: Props) {
         const characterIds = new Set(next.characterIds);
         const chars = characters.filter((character) => characterIds.has(character.id));
         const style = styles.find((st) => st.slug === next.skillSlug);
-        return recompute(next, scene, chars, style);
+        return recompute(next, scene, chars, style, meta);
       }),
     );
   }
@@ -201,6 +253,7 @@ export function useStoryboardPlanner(props: Props) {
       const built: Array<Shot> = [];
       let n = shots.length;
       const charNames = characters.map((character) => character.name).filter(Boolean);
+      const style = defaultStoryboardStyle(styles, meta);
       /* 「逐幕拆镜」这一整段套进忙碌位出口：复位绑在 finally 上，
        * 于是中途抛错（模型报错 / 解析失败）不会把「拆镜中」永远留在界面上。 */
       await ai.run(async () => {
@@ -209,32 +262,15 @@ export function useStoryboardPlanner(props: Props) {
         for (const [i, scene] of scenes.entries()) {
           setAiProgress(`正在拆镜 ${i + 1}/${scenes.length} · ${scene.heading}`);
           const full = await streamChat({
-            messages: buildStoryboardMessages(scene, charNames),
+            messages: buildStoryboardMessages(scene, charNames, style?.name, {
+              projectType: meta?.type,
+            }),
             /* onToken 不传即「无需逐 token 处理」（streamChat 内部 onToken?.() 调用） */
           });
           const raws = parseStoryboard(full);
           raws.forEach((raw) => {
             n += 1;
-            const rawNames = new Set(raw.characterNames);
-            const charIds = characters
-              .filter((character) => character.name !== "" && rawNames.has(character.name))
-              .map((character) => character.id);
-            const shot: Shot = {
-              id: workshopUid("shot"),
-              index: n,
-              sceneId: scene.id,
-              sceneHeading: scene.heading,
-              shotType: raw.shotType,
-              description: raw.description,
-              characterIds: charIds,
-              prompt: "",
-              negativePrompt: "",
-              params: {},
-              status: "idle",
-            };
-            const linkedIds = new Set(charIds);
-            const linkedChars = characters.filter((character) => linkedIds.has(character.id));
-            built.push(recompute(shot, scene, linkedChars, undefined));
+            built.push(shotFromRaw(raw, scene, n, characters, { meta, style }));
           });
         }
       });
