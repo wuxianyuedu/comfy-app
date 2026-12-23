@@ -67,6 +67,18 @@ export function registerWorkshopRunToNextStopTool(
         imageWorkflowId: z.string().optional(),
         videoWorkflowId: z.string().optional(),
         autoReview: z.boolean().optional().describe("生图后是否自动评审并抽卡重出"),
+        visualBible: z.string().max(8000).optional().describe("跨镜头统一的视觉圣经"),
+        negativeExtra: z.string().max(4000).optional().describe("跨镜头统一的额外负面提示词"),
+        styleSlug: z.string().min(1).optional().describe("风格锚 slug"),
+        size: z
+          .object({
+            ratio: z.string().min(1).optional(),
+            clarity: z.string().min(1).optional(),
+            multiple: z.number().int().positive().optional(),
+          })
+          .optional()
+          .describe("成片 / 逐镜画幅（比例 + 清晰度，缺省项按成片默认画幅补齐）"),
+        fps: z.number().int().positive().optional().describe("成片 / 逐镜帧率"),
         waitSeconds: z
           .number()
           .int()
@@ -84,6 +96,11 @@ export function registerWorkshopRunToNextStopTool(
         goal: args.goal,
         imageWorkflowId: args.imageWorkflowId,
         videoWorkflowId: args.videoWorkflowId,
+        visualBible: args.visualBible,
+        negativeExtra: args.negativeExtra,
+        styleSlug: args.styleSlug,
+        size: args.size,
+        fps: args.fps,
       };
       const started = media
         ? await media.startRun({ ...runInput, sessionId: args.sessionId })

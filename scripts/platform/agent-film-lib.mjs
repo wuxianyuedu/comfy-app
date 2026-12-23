@@ -6,6 +6,11 @@
 
 import { resolveAppPort, resolveRepoRoot } from "../app-port.mjs";
 import { parseReviewArg, reviewActionOf } from "./agent-film-review-lib.mjs";
+import {
+  parseRunOptionArg,
+  runOptionStartFields,
+  validateRunOptions,
+} from "./agent-film-options-lib.mjs";
 /**
  * 默认目标地址：走与应用同一个端口解析器（scripts/app-port.mjs 是唯一事实源），
  * CLI 不再自带一个会跟解析链脱钩的常量。`root` 可由用例注入一个临时检出（`.env` 里
@@ -18,6 +23,8 @@ export function defaultBaseUrl(root = resolveRepoRoot()) {
  * @typedef {"auto"|"stage"|"shot"} Approval
  * @typedef {{
  *   url:string; project:string; sessionId:string; episodeId:string; idea:string; imageWorkflowId:string; videoWorkflowId:string;
+ *   visualBibleFile:string; visualBible:string; negativeExtra:string; styleSlug:string; sizeRatio:string; clarity:string; fps?:number;
+ *   scriptFile:string; scriptMarkdown:string;
  *   approval:Approval; autoReview:boolean; autoApprove:boolean;
  *   pause:boolean; resume:boolean; approve:boolean; cancel:boolean;
  *   pollMs:number; timeoutMs:number; dryRun:boolean; json:boolean;
@@ -53,6 +60,15 @@ export function parseArgs(argv) {
     idea: "",
     imageWorkflowId: "",
     videoWorkflowId: "",
+    visualBibleFile: "",
+    visualBible: "",
+    negativeExtra: "",
+    styleSlug: "",
+    sizeRatio: "",
+    clarity: "",
+    fps: undefined,
+    scriptFile: "",
+    scriptMarkdown: "",
     approval: "auto",
     autoReview: false,
     autoApprove: false,
@@ -169,6 +185,9 @@ export function parseArgs(argv) {
         break;
       }
       default: {
+        if (parseRunOptionArg(opts, a, next)) {
+          break;
+        }
         if (parseReviewArg(opts, a, next)) {
           break;
         }
@@ -193,6 +212,7 @@ export function controlVerbOf(opts) {
 /** @param {FilmCliOpts} opts @returns {string[]} 错误信息（空=通过） */
 export function validateArgs(opts) {
   const errors = [];
+  errors.push(...validateRunOptions(opts));
   const verbs = CONTROL_VERBS.filter((v) => opts[v]);
   const reviewAction = reviewActionOf(opts);
   if (verbs.length > 1) {
@@ -243,8 +263,16 @@ export function validateArgs(opts) {
   if (verbs.length === 1 && opts.status) {
     errors.push(`--${verbs[0]} 是控制动作，与 --status（只查询）互斥`);
   }
-  if (!opts.status && verbs.length === 0 && !opts.idea) {
-    errors.push('缺少 --idea "<一句话创意>"（或给 --status / 控制动词 / --new）');
+  if (
+    !opts.status &&
+    verbs.length === 0 &&
+    !opts.idea &&
+    !opts.scriptMarkdown &&
+    !opts.scriptFile
+  ) {
+    errors.push(
+      '缺少 --idea "<一句话创意>"（或 --script-file <md> 直接写剧本；或给 --status / 控制动词 / --new）',
+    );
   }
   return errors;
 }
@@ -256,6 +284,7 @@ export function buildStartCall(opts) {
     goal: opts.idea,
     approvalMode: opts.approval,
     source: "cli",
+    ...runOptionStartFields(opts),
   };
   if (opts.imageWorkflowId) {
     json.imageWorkflowId = opts.imageWorkflowId;

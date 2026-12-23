@@ -2965,10 +2965,20 @@
   ⑥ 系列 / 资产目录面与集归属接入机器面（ISSUE 7038）：`workshop_create_session` / `run.start` /
   `workshop_run_to_next_stop` 支持 `episodeId`（把项目挂到集，成片随集归档）；系列 / 集 /
   系列资产 / 资产库的最小 MCP 工具集与 CLI `--episode` 贯通，与界面共享同一份数据。
+  ⑦ 成片参数贯通：`run.start` 接受 `visualBible` / `negativeExtra` / `styleSlug` /
+  `size`（`{ ratio, clarity, multiple? }`）/ `fps` 并随 run 持久化（旧 run 行缺字段回落默认）；
+  `execImages` 优先用 `run.size` 且把视觉圣经 / 负面并入逐镜生图提示词；`execFilm` / `execVideos`
+  将这些参数传给 `createFilmFromProject`（风格锚并入逐镜提示词并落影片 `styleSlug`）；CLI 提供
+  `--visual-bible-file` / `--negative-extra` / `--style` / `--size` + `--clarity` / `--fps` 与
+  `--script-file`（起跑前直写项目剧本，跳过 `generate_script`）；`--idea` 超过 500 字符在本地先报
+  可读错误。
 - 落点：`src/server/api/routers/run.ts`、`src/lib/production/run-control.ts`、
-  `src/server/agent/run-engine.ts`、`src/server/mcp/workshop-mcp.ts`、
+  `src/lib/production/run-types.ts`、`src/lib/production/run-film-options.ts`、
+  `src/server/agent/run-engine.ts`、`src/server/agent/run-images.ts`、
+  `src/server/film/film-create.ts`、`src/server/mcp/workshop-mcp.ts`、
   `src/server/mcp/workshop-run-control-tool.ts`、`src/server/mcp/workshop-catalog-tools.ts`、
-  `scripts/platform/agent-film.mjs`、`src/components/agent-run/*`
+  `scripts/platform/agent-film.mjs`、`scripts/platform/agent-film-lib.mjs`、
+  `scripts/platform/agent-film-options-lib.mjs`、`src/components/agent-run/*`
 
 #### FR-AG-06 自主成片执行前预估 + 花费上限判定
 
