@@ -9,6 +9,7 @@
  *
  * 全量档 / --report 只出读数，恒退 0（存量不动不判）。退出码：0 通过/读数；1 触及文件超限；2 输入面取不到。
  */
+const fs = require("node:fs");
 const path = require("node:path");
 const { readStagedPaths, isUnderAny } = require("./gate-scan-read.cjs");
 
@@ -24,6 +25,7 @@ function tsLib() {
   return require("typescript");
 }
 
+/** @param {string} file */
 function isTestFile(file) {
   const base = path.basename(file);
   return (
@@ -33,6 +35,7 @@ function isTestFile(file) {
   );
 }
 
+/** @param {string} rel */
 function inScanScope(rel) {
   const norm = rel.replaceAll("\\", "/");
   if (!isUnderAny(norm, SCAN_ROOTS) && !/^src\/.*\/hooks\/[^/]+\.(?:tsx?|mts|cts)$/.test(norm))
@@ -40,12 +43,17 @@ function inScanScope(rel) {
   return SCAN_EXT.test(norm) && !isTestFile(norm);
 }
 
+/**
+ * @param {import("typescript").SourceFile} sf
+ * @param {import("typescript").Node} node
+ */
 function lineCount(sf, node) {
   const start = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line;
   const end = sf.getLineAndCharacterOfPosition(node.getEnd()).line;
   return end - start + 1;
 }
 
+/** @param {any} node */
 function fnName(node) {
   const ts = tsLib();
   if (node.name && ts.isIdentifier(node.name)) return node.name.text;
@@ -59,18 +67,22 @@ function fnName(node) {
   return "";
 }
 
+/** @param {string} name */
 function isHookName(name) {
   return /^use[A-Z0-9]/.test(name);
 }
+/** @param {string} name */
 function isComponentName(name) {
   return /^[A-Z]/.test(name);
 }
 
-function isTargetFn(node, name) {
+/** @param {string} name */
+function isTargetFn(name) {
   if (isHookName(name) || isComponentName(name)) return true;
   return false;
 }
 
+/** @param {any} fnNode */
 function countDestructuredProps(fnNode) {
   const ts = tsLib();
   const first = fnNode.parameters?.[0];
@@ -82,6 +94,7 @@ function countDestructuredProps(fnNode) {
   return 0;
 }
 
+/** @param {import("typescript").SourceFile} sf */
 function collectImports(sf) {
   const ts = tsLib();
   let n = 0;
@@ -91,6 +104,10 @@ function collectImports(sf) {
   return n;
 }
 
+/**
+ * @param {import("typescript").SourceFile} sf
+ * @param {string} rel
+ */
 function scanFile(sf, rel) {
   const ts = tsLib();
   const issues = [];
@@ -114,7 +131,7 @@ function scanFile(sf, rel) {
       ts.isMethodDeclaration(node)
     ) {
       const name = fnName(node);
-      if (name && isTargetFn(node, name) && node.body && ts.isBlock(node.body)) {
+      if (name && isTargetFn(name) && node.body && ts.isBlock(node.body)) {
         const lines = lineCount(sf, node);
         if (lines > MAX_FN_LINES) {
           const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
@@ -142,12 +159,14 @@ function scanFile(sf, rel) {
   return issues;
 }
 
+/** @returns {string[] | null} */
 function collectStagedFiles() {
   const files = readStagedPaths(process.cwd());
   if (files === null) return null;
   return files.filter(inScanScope).map((f) => f.replaceAll("\\", "/"));
 }
 
+/** @param {{kind:string, rel:string, name:string, value:number, max:number, line:number}} i */
 function printIssue(i) {
   if (i.kind === "imports") return `${i.rel}:${i.line}  import ${i.value} 条（上限 ${i.max}）`;
   if (i.kind === "fn-lines")
@@ -155,12 +174,16 @@ function printIssue(i) {
   return `${i.rel}:${i.line}  ${i.name}() 解构 props ${i.value} 个（上限 ${i.max}）`;
 }
 
+/**
+ * @param {Map<string, import("typescript").SourceFile>} [parsed]
+ * @param {{staged?: boolean}} [opts]
+ */
 function main(parsed, opts = {}) {
   const argv = process.argv.slice(2);
-  const staged = argv.includes("--staged") || Boolean(opts && opts.staged);
-  const report = argv.includes("--report");
+  const staged = argv.includes("--staged") || opts.staged === true;
 
-  let files;
+  /** @type {string[]} */
+  let files = [];
   if (staged) {
     files = collectStagedFiles();
     if (files === null) {
@@ -214,7 +237,8 @@ function main(parsed, opts = {}) {
     if (!sourceFile) {
       const ts = tsLib();
       const fs = require("node:fs");
-      let text;
+      /** @type {string} */
+      let text = "";
       try {
         text = fs.readFileSync(abs, "utf8");
       } catch {
