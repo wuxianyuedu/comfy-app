@@ -134,6 +134,13 @@ const GATES = [
     roots: ["src"],
     parsedKey: "rel",
   },
+  {
+    script: "check-view-hotspots.cjs",
+    tag: "[view-hotspots]",
+    what: "视图热点增量（改动文件 import≤25 / hook·组件≤200行 / props≤12）",
+    roots: ["src/components", "src/hooks", "src/features"],
+    parsedKey: "rel",
+  },
 ];
 
 /**
@@ -225,13 +232,13 @@ function loadGate(gate) {
  * @param {Map<string, import("typescript").SourceFile>} parsed 共享解析结果
  * @returns {{tag:string, what:string, code:number, lines:string[]}}
  */
-function runGate(gate, parsed) {
+function runGate(gate, parsed, opts = {}) {
   const mod = loadGate(gate);
   const cap = captureOutput();
   const exit = captureProcessExit();
   let code = 0;
   try {
-    const returned = mod.main(parsed);
+    const returned = mod.main(parsed, opts);
     // 有的判据 `main()` 返回数字、有的靠 `process.exit`（上面接住了）。
     if (typeof returned === "number") {
       code = returned;
@@ -325,7 +332,7 @@ function main() {
   }
 
   const parsed = parseShared();
-  const results = runnable.map((g) => runGate(g, parsed));
+  const results = runnable.map((g) => runGate(g, parsed, { staged }));
   const failed = results.filter((r) => r.code !== 0);
 
   for (const g of skipped) {
