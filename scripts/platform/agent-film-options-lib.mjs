@@ -3,7 +3,9 @@
 // 纯函数零进程副作用（文件读取在主文件 main 侧完成，结果落回 opts 同名字段）。
 
 /** 解析一个成片选项旗标（命中返回 true，未命中返回 false 交给后面的解析器）。
- *  @param {Record<string, unknown>} opts @param {string} arg @param {() => string} next
+ *  @param {Record<string, unknown>} opts
+ *  @param {string} arg
+ *  @param {() => string} next
  *  @returns {boolean} */
 export function parseRunOptionArg(opts, arg, next) {
   switch (arg) {
