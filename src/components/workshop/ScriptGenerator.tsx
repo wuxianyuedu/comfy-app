@@ -45,6 +45,53 @@ const PROJECT_TYPES: Array<ProjectType> = [
   "other",
 ];
 
+const VisualBibleFields = ({
+  meta,
+  onMetaChange,
+}: {
+  meta: ProjectMeta;
+  onMetaChange: (m: ProjectMeta) => void;
+}) => {
+  return (
+    <>
+      <FormField
+        className="sm:col-span-2"
+        label="视觉圣经（可选）"
+        labelClassName="text-ink-muted mb-1 text-xs"
+      >
+        {(field) => (
+          <textarea
+            {...field}
+            className="border-border bg-bg focus:border-primary min-h-24 w-full rounded-lg border px-3 py-2 text-sm outline-none"
+            onChange={(event) => {
+              onMetaChange({ ...meta, visualBible: event.target.value });
+            }}
+            placeholder="跨镜头统一的画风、色调、镜头语言、角色/场景锚点…"
+            value={meta.visualBible ?? ""}
+          />
+        )}
+      </FormField>
+      <FormField
+        className="sm:col-span-2"
+        label="额外负面清单（可选）"
+        labelClassName="text-ink-muted mb-1 text-xs"
+      >
+        {(field) => (
+          <textarea
+            {...field}
+            className="border-border bg-bg focus:border-primary min-h-20 w-full rounded-lg border px-3 py-2 text-sm outline-none"
+            onChange={(event) => {
+              onMetaChange({ ...meta, negativeExtra: event.target.value });
+            }}
+            placeholder="不想出现的内容，如：no neon, no text, no watermark"
+            value={meta.negativeExtra ?? ""}
+          />
+        )}
+      </FormField>
+    </>
+  );
+};
+
 /** 剧本工具：输入灵感/梗概 → 产出完整剧本 markdown，直接写入剧本内容。
  * 拆解与场景维护属于后续阶段（角色卡 / 场景分镜），这里只负责产出与修改剧本。 */
 export const ScriptGenerator = ({
@@ -287,6 +334,7 @@ export const ScriptGenerator = ({
                 />
               )}
             </FormField>
+            <VisualBibleFields meta={meta} onMetaChange={onMetaChange} />
           </div>
         </Disclosure>
       </section>

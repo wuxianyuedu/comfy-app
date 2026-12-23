@@ -95,4 +95,14 @@ describe("execImages · run 成片参数", () => {
     const arg = synthesizeFirstFrame.mock.calls[0]?.[0] ?? {};
     expect(arg.size).toMatchObject({ ratio: "9:16 竖屏" });
   });
+
+  it("run 未带圣经/负面时回落项目行上的视觉圣经与负面清单", async () => {
+    const row = { ...(await seedRow()), visualBible: "项目圣经", negativeExtra: "项目负面" };
+    const run = normalizeProductionRun({ status: "running", imageWorkflowId: "wf_img" });
+    const view = toRunView(row);
+    await execImages(USER, PROJ, run, row, { shotIds: ["a"], view });
+    const arg = synthesizeFirstFrame.mock.calls[0]?.[0] ?? {};
+    expect(String(arg.prompt)).toContain("项目圣经");
+    expect(String(arg.negative)).toContain("项目负面");
+  });
 });

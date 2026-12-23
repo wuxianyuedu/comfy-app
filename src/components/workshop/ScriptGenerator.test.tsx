@@ -101,6 +101,36 @@ describe("ScriptGenerator 的主次与生成参考信息（#5949）", () => {
     expect(screen.getByText(/不填项目信息也能直接生成/)).toBeTruthy();
   });
 
+  it("可填写视觉圣经与额外负面清单并回传到 meta", () => {
+    const onMetaChange = vi.fn();
+    render(
+      <ScriptGenerator
+        hasScript={false}
+        meta={META}
+        onMetaChange={onMetaChange}
+        onRevealScript={vi.fn()}
+        onScriptChange={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByText("生成参考信息（可选）"));
+    fireEvent.change(
+      screen.getByPlaceholderText("跨镜头统一的画风、色调、镜头语言、角色/场景锚点…"),
+      {
+        target: { value: "冷蓝夜景" },
+      },
+    );
+    expect(onMetaChange).toHaveBeenLastCalledWith({ ...META, visualBible: "冷蓝夜景" });
+
+    fireEvent.change(
+      screen.getByPlaceholderText("不想出现的内容，如：no neon, no text, no watermark"),
+      {
+        target: { value: "no neon" },
+      },
+    );
+    expect(onMetaChange).toHaveBeenLastCalledWith({ ...META, negativeExtra: "no neon" });
+  });
+
   it("AI 生成按钮是次级档（左栏编辑 / 新建才是唯一主操作）", () => {
     renderGenerator();
     const button = screen.getByRole("button", { name: /AI 生成剧本/ });

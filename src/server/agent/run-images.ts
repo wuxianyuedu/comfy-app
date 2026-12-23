@@ -166,11 +166,11 @@ export async function execImages(
       continue;
     }
     const result = await generateOneShotImage(shot, row, {
-      negativeExtra: run.negativeExtra,
+      negativeExtra: run.negativeExtra || row.negativeExtra || "",
       projectId,
       size: run.size,
       userId,
-      visualBible: run.visualBible,
+      visualBible: run.visualBible || row.visualBible || "",
       workflowId: run.imageWorkflowId,
     });
     produced.set(shot.id, result);
