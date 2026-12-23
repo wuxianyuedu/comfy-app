@@ -166,6 +166,10 @@ export function bindChannel(target, run) {
   const attempts = new Map();
   /* 「这一轮为什么没问自报身份链」只念一次：降级动作要说得出，但不随轮询刷屏。 */
   const demoted = new Set();
+  /* 最近一次问过的绑定读数（`decided` / 回调 build 号 / 注解自报的 PR 号）。
+   * 给凭证层话术用：绑定定案时「凭什么是绿的」该念定案，不该念「归属未认出」。 */
+  /** @type {{decided: boolean, sn: string, build: string, pr: string}} */
+  let last = { decided: false, sn: "", build: "", pr: "" };
 
   /** 问一次、按 sn 缓存，并念出这一档的归属读数。`decided` = 绑定定案（命中且不与旧行矛盾）。
    * @param {{sn: string, stale?: {at: string} | null}} status 这一行 status 的读数
@@ -249,10 +253,6 @@ export function bindChannel(target, run) {
     return { cls: hit.cls, decided: false };
   }
 
-  /* 最近一次问过的绑定读数（`decided` / 回调 build 号 / 注解自报的 PR 号）。
-   * 给凭证层话术用：绑定定案时「凭什么是绿的」该念定案，不该念「归属未认出」。 */
-  /** @type {{decided: boolean, sn: string, build: string, pr: string}} */
-  let last = { decided: false, sn: "", build: "", pr: "" };
   return {
     lastBinding: () => last,
     /** 先问一次绑定：`decided` 为真 ⇒ 调用方可以**不发**自报身份链那一问（候选一降级）。 */

@@ -140,8 +140,8 @@ export function greenCredentialLines(status, binding = null) {
   /* 绑定注解已定案（主证据在）：绿不是零信息量，凭证链（自报 PR 号 /
    * sha 比对）缺席只是 PR 档的结构性形态 —— 一行中性陈述，不摆成待办。 */
   if (binding?.decided) {
-    const bindSn = String(binding.sn ?? "");
-    const bindPr = String(binding.pr ?? "");
+    const bindSn = String(binding.sn);
+    const bindPr = String(binding.pr);
     return [
       `[ga-readout] 绿的凭据：归属已由绑定注解定案（回调 build=${bindSn || "(未标)"}` +
         `${bindPr ? ` · 自报 PR #${bindPr}` : ""}）—— 凭证链在 PR 档结构性缺席，属常态。`,
