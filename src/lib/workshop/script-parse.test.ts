@@ -12,6 +12,8 @@ import {
   buildShotsFromEntries,
   buildExtractCharactersMessages,
   buildExtractShotsMessages,
+  EXTRACT_SHOTS_SYSTEM,
+  VALID_SHOT_TYPES,
 } from "./script-parse";
 import type { Character, Scene, StyleRef } from "./types";
 
@@ -366,6 +368,12 @@ describe("buildShotsFromEntries 条目写入分镜", () => {
 /* ── LLM 消息构建 ─────────────────────────────────────────── */
 
 describe("buildExtractCharactersMessages / buildExtractShotsMessages", () => {
+  it("导出的分镜系统提示词含统一字段与景别/运镜词表", () => {
+    expect(EXTRACT_SHOTS_SYSTEM).toContain("cameraMove");
+    expect(EXTRACT_SHOTS_SYSTEM).toContain("durationSec");
+    expect(VALID_SHOT_TYPES).toContain("medium");
+  });
+
   it("system+user 两段式消息,超长剧本截断到 8000 字符", () => {
     const long = "x".repeat(9000);
     const chars = buildExtractCharactersMessages(long);

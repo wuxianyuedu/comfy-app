@@ -1,6 +1,18 @@
-import type { Character, Shot, Scene, StyleRef, ProjectMeta } from "./types";
+import { ANIME_DRAWING_LANGUAGE_GUIDANCE } from "~/lib/workshop/anime-guidance";
+import { STORYBOARD_SECTION_LABELS } from "./storyboard-prompt";
+import {
+  CAMERA_MOVE_LABELS,
+  normalizeCameraMove,
+  type Character,
+  type ProjectMeta,
+  type Scene,
+  type Shot,
+  type StyleRef,
+} from "./types";
 
-export type PromptMeta = Partial<Pick<ProjectMeta, "visualBible" | "negativeExtra">>;
+export type PromptMeta = Partial<
+  Pick<ProjectMeta, "visualBible" | "negativeExtra" | "type" | "tone">
+>;
 
 /** 把跨镜头风格尾巴只拼一次：已包含同一段文本时不再重复追加。 */
 export function appendPromptOnce(base: string, extra?: string | null): string {
@@ -75,65 +87,49 @@ const SHOT_KEYWORDS: Record<string, string> = {
   pod: "high angle shot, looking down",
 };
 
-export function buildShotPrompt(
-  shot: Pick<Shot, "description" | "shotType">,
-  scene: Scene | undefined,
-  characters: Array<Character>,
-  style?: StyleRef,
-  meta?: PromptMeta,
-): string {
-  const parts: Array<string> = [];
+const CAMERA_MOVE_KEYWORDS: Record<string, string> = {
+  static: "static camera, locked-off shot",
+  pan: "panning camera, horizontal pan",
+  tilt: "tilting camera, vertical tilt",
+  dolly: "dolly in / out, smooth push-pull",
+  zoom: "zoom lens, focal length shift",
+  handheld: "handheld camera, subtle shake",
+  tracking: "tracking shot, following subject",
+  crane: "crane shot, rising / descending camera",
+};
 
-  // 镜头构图关键词
-  const shotKw = SHOT_KEYWORDS[shot.shotType] ?? "";
-  if (shotKw) {
-    parts.push(shotKw);
-  }
+const DEFAULT_SHOT_NEGATIVE = [
+  "ugly",
+  "deformed",
+  "bad anatomy",
+  "blurry",
+  "lowres",
+  "watermark",
+  "text",
+  "extra fingers",
+];
 
-  // 场景氛围
-  if (scene) {
-    const sceneBits = [scene.location, scene.time, scene.action].filter(Boolean).join(", ");
-    if (sceneBits) {
-      parts.push(sceneBits);
-    }
-  }
+type ShotPromptInput = Pick<Shot, "description" | "shotType"> &
+  Partial<Pick<Shot, "cameraMove" | "dialogue" | "negativeHints" | "promptHints">>;
 
-  // 该镜头特有的描述
-  if (shot.description) {
-    parts.push(shot.description);
-  }
-
-  // Character prompts
-  const charPrompts = characters
-    .map((character) => buildCharacterPrompt(character, style))
-    .filter(Boolean);
-  if (charPrompts.length) {
-    parts.push(`characters: ${charPrompts.join("; ")}`);
-  }
-
-  // Style wrapper
-  if (style !== undefined && style.promptTemplate !== "") {
-    parts.push(style.promptTemplate);
-  }
-
-  return appendPromptOnce(parts.filter(Boolean).join(", "), meta?.visualBible);
+function nonEmptyText(value: string | undefined, fallback: string): string {
+  const trimmed = value?.trim() ?? "";
+  return trimmed === "" ? fallback : trimmed;
 }
 
-export function buildShotNegative(
+/** 镜头负面词：默认项 + 角色 / 风格 / 额外负面 / 单镜避免项，去重后按逗号拼接。 */
+function collectShotNegative(
   characters: Array<Character>,
   style?: StyleRef,
   meta?: PromptMeta,
+  extraHints?: Array<string>,
 ): string {
-  const neg = [
-    "ugly",
-    "deformed",
-    "bad anatomy",
-    "blurry",
-    "lowres",
-    "watermark",
-    "text",
-    "extra fingers",
-  ];
+  const neg = [...DEFAULT_SHOT_NEGATIVE];
+  for (const hint of extraHints ?? []) {
+    if (hint.trim() !== "") {
+      neg.push(hint.trim());
+    }
+  }
   characters.forEach((character) => {
     if (character.negativePrompt) {
       neg.push(character.negativePrompt);
@@ -144,6 +140,105 @@ export function buildShotNegative(
     neg.push(styleNegative);
   }
   return appendPromptOnce([...new Set(neg)].join(", "), meta?.negativeExtra);
+}
+
+function shotReferences(characters: Array<Character>, scene: Scene | undefined): Array<string> {
+  const refs: Array<string> = [];
+  for (const character of characters) {
+    if (character.name.trim() !== "") {
+      refs.push(`@${character.name}（只取外貌/服装）`);
+    }
+  }
+  if (scene !== undefined && scene.location !== "") {
+    refs.push(`@${scene.location}（只取空间）`);
+  }
+  return refs;
+}
+
+function shotSpace(scene: Scene | undefined): string {
+  if (scene === undefined) {
+    return "按场景标题与画面描述";
+  }
+  const bits = [scene.location, scene.time, scene.action].filter(Boolean).join("，");
+  return bits === "" ? "按场景标题与画面描述" : bits;
+}
+
+function shotTexture(
+  shot: ShotPromptInput,
+  style: StyleRef | undefined,
+  meta: PromptMeta | undefined,
+): string {
+  const animation = meta?.type === "animation";
+  const hints = shot.promptHints ?? {};
+  const bits = [
+    hints.texture?.trim() ?? "",
+    animation ? ANIME_DRAWING_LANGUAGE_GUIDANCE : "",
+    style?.promptTemplate ?? "",
+  ].filter((piece) => piece !== "");
+  const texture = appendPromptOnce([...new Set(bits)].join("，"), meta?.visualBible);
+  if (texture !== "") {
+    return texture;
+  }
+  return animation ? ANIME_DRAWING_LANGUAGE_GUIDANCE : "按视觉圣经统一材质与细节";
+}
+
+function shotSound(shot: ShotPromptInput): string {
+  return shot.dialogue === undefined || shot.dialogue === ""
+    ? "环境音 / 无对白"
+    : "环境音；对白已写入 params.dialogue";
+}
+
+export function buildShotPrompt(
+  shot: ShotPromptInput,
+  scene: Scene | undefined,
+  characters: Array<Character>,
+  style?: StyleRef,
+  meta?: PromptMeta,
+): string {
+  const shotKw = SHOT_KEYWORDS[shot.shotType] ?? "";
+  const move = normalizeCameraMove(shot.cameraMove);
+  const moveLabel = CAMERA_MOVE_LABELS[move];
+  const moveKw = CAMERA_MOVE_KEYWORDS[move] ?? "";
+  const hints = shot.promptHints ?? {};
+  const light = nonEmptyText(
+    hints.light,
+    scene?.time ? `${scene.time}自然光，按场景设定主光方向` : "按场景设定主光方向与时段",
+  );
+  const exposure = nonEmptyText(hints.exposure, "保持暗部与高光层次，不过曝不死黑");
+  const negative = collectShotNegative(characters, style, meta, shot.negativeHints);
+
+  const [
+    widthLabel,
+    refLabel,
+    positionLabel,
+    spaceLabel,
+    actionLabel,
+    lightLabel,
+    exposureLabel,
+    textureLabel,
+    soundLabel,
+    avoidLabel,
+  ] = STORYBOARD_SECTION_LABELS;
+  return [
+    `${widthLabel} | 按成片画幅统一`,
+    `${refLabel} | ${shotReferences(characters, scene).join(" ") || "无"}`,
+    `${positionLabel} | ${shotKw || "按画面主体居中构图"}`,
+    `${spaceLabel} | ${shotSpace(scene)}`,
+    `${actionLabel} | ${shot.description || "无"}；运镜：${moveLabel}（${moveKw}）`,
+    `${lightLabel} | ${light}`,
+    `${exposureLabel} | ${exposure}`,
+    `${textureLabel} | ${shotTexture(shot, style, meta)}`,
+    `${soundLabel} | ${shotSound(shot)}`,
+    `${avoidLabel} | ${negative || "无"}`,
+  ].join("\n");
+}
+
+export function buildShotNegative(
+  characters: Array<Character>,
+  style?: StyleRef,
+  meta?: PromptMeta,
+): string {
+  return collectShotNegative(characters, style, meta);
 }
 
 /* 合并风格与角色各自的推荐参数；冲突时以角色为准。 */

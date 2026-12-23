@@ -1,13 +1,15 @@
 import { asRecord } from "~/lib/is-record";
 import {
-  SHOT_TYPES,
-  normalizeShotType,
-  type ProjectMeta,
-  type Scene,
-  type ShotType,
-} from "~/lib/workshop/types";
+  animeScriptGuidance,
+  buildStoryboardSceneMessages,
+  parseStoryboardShots,
+  STORYBOARD_SYSTEM_PROMPT,
+  type StoryboardPromptOptions,
+  type StoryboardShotDraft,
+} from "~/lib/workshop/storyboard-prompt";
+import type { ProjectMeta } from "~/lib/workshop/types";
 import type { LLMContentPart, LLMMessage } from "./types";
-import { extractJson, extractJsonArray } from "./parse";
+import { extractJson } from "./parse";
 
 // ─────────────────────────────────────────────────────────────
 // Script generation
@@ -54,8 +56,16 @@ export function buildScriptMarkdownMessages(
 一句话梗概：${meta.logline || "无"}
 灵感/粗稿：
 ${idea}`;
+  const animationGuidance = animeScriptGuidance(meta.type);
   return [
-    { role: "system", content: SCRIPT_MD_SYSTEM },
+    {
+      role: "system",
+      content: animationGuidance
+        ? `${SCRIPT_MD_SYSTEM}
+
+${animationGuidance}`
+        : SCRIPT_MD_SYSTEM,
+    },
     { role: "user", content: user },
   ];
 }
@@ -168,51 +178,21 @@ export function parseCharacterFull(text: string): RawCharacterFull {
 // ─────────────────────────────────────────────────────────────
 // Storyboard planning
 // ─────────────────────────────────────────────────────────────
-export const STORYBOARD_SYSTEM = `你是分镜师。给定一个场景描述和可选的角色名单、艺术风格，请把它拆成若干个镜头。
-只输出严格 JSON 数组，不要额外文字或代码围栏。每个元素：
-{ "shotType": "景别，取值之一：${SHOT_TYPES.join(" / ")}", "description": "该镜头画面描述（具象，含角色动作）", "characterNames": ["出场角色名，取自给定名单，可空数组"] }
-镜头数 2-5，景别要有变化。全程使用中文。`;
+export const STORYBOARD_SYSTEM = STORYBOARD_SYSTEM_PROMPT;
 
 export function buildStoryboardMessages(
-  scene: Pick<Scene, "heading" | "location" | "time" | "action" | "dialogue">,
+  scene: Parameters<typeof buildStoryboardSceneMessages>[0],
   characterNames: Array<string>,
   styleName?: string,
+  options: StoryboardPromptOptions = {},
 ): Array<LLMMessage> {
-  const user = `艺术风格：${styleName ?? "默认"}
-可选角色名单：${characterNames.join("、") || "（无）"}
-
-场景：
-标题：${scene.heading}
-地点：${scene.location}
-时间：${scene.time}
-画面：${scene.action}
-台词：${scene.dialogue}`;
-  return [
-    { role: "system", content: STORYBOARD_SYSTEM },
-    { role: "user", content: user },
-  ];
+  return buildStoryboardSceneMessages(scene, characterNames, styleName, options);
 }
 
-export type RawShot = {
-  characterNames: Array<string>;
-  description: string;
-  shotType: ShotType;
-};
+export type RawShot = StoryboardShotDraft;
 
 export function parseStoryboard(text: string): Array<RawShot> {
-  const data = extractJsonArray(text);
-  return data.map((datum) => {
-    const obj = asRecord(datum) ?? {};
-    const rawNames: unknown = obj.characterNames;
-
-    return {
-      shotType: normalizeShotType(obj.shotType),
-
-      description: asText(obj.description, ""),
-
-      characterNames: Array.isArray(rawNames) ? rawNames.map((n: unknown) => String(n)) : [],
-    };
-  });
+  return parseStoryboardShots(text);
 }
 
 // ─────────────────────────────────────────────────────────────
