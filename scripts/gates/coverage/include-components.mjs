@@ -180,6 +180,7 @@ export const COVERAGE_INCLUDE_COMPONENTS = [
   "src/components/workshop/ModelTestTreeToolbar.tsx",
   "src/components/workshop/ModelTestUnifiedInputs.tsx",
   "src/components/workshop/ScriptMarkdownEditor.tsx",
+  "src/components/workshop/ScriptGenerator.tsx",
   "src/components/workshop/ShotInspector.tsx",
   "src/components/workshop/ShotInspectorParts.tsx",
   "src/components/workshop/ShotStudio.tsx",
