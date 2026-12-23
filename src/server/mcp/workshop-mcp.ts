@@ -22,6 +22,8 @@ import { registerTaskTools } from "./workshop-task-tools";
 import { registerComfyWorkflowTool } from "./workshop-comfy-workflow-tool";
 import { registerWorkshopRunToNextStopTool } from "./workshop-run-next-stop-tool";
 import { registerGetSessionTool } from "./workshop-session-tool";
+import { registerReviewTools } from "./workshop-review-tools";
+import { registerCatalogTools } from "./workshop-catalog-tools";
 import { registerAudioTools } from "./workshop-audio-tools";
 import type { WorkshopMediaExecutor } from "./media-executor";
 
@@ -33,7 +35,7 @@ export type WorkshopMcpServerOptions = {
 /** create_session 工具说明（放在函数外：buildWorkshopMcpServer 受函数增长棘轮约束）。 */
 const CREATE_SESSION_DESCRIPTION =
   "创建工坊会话，返回 sessionId 与真实 projectId（proj_*，可直接喂给 agent:film --project）。" +
-  "未传 projectId 时新建一对 project + production；同参重试 5 分钟内幂等，开新会话请换参数。";
+  "未传 projectId 时新建一对 project + production；可传 episodeId 直接把项目挂到某一集。同参重试 5 分钟内幂等，开新会话请换参数。";
 
 /** 注册剩余工具（放在函数外：buildWorkshopMcpServer 受函数增长棘轮约束）。 */
 function registerDefaultTools(
@@ -46,6 +48,42 @@ function registerDefaultTools(
   registerWorkshopComposeTool(server, media);
   registerComfyWorkflowTool(server, json);
   registerCodeFilmTools(server);
+}
+
+/** 注册会话元信息工具（放在函数外：buildWorkshopMcpServer 受函数增长棘轮约束）。 */
+function registerMetaTools(
+  server: McpServer,
+  json: (value: unknown) => { content: Array<{ text: string; type: "text" }> },
+): void {
+  server.registerTool(
+    "workshop_set_meta",
+    {
+      title: "设置会话元信息",
+      description:
+        "更新标题 / 类型 / 基调 / 梗概 / 视觉圣经（visualBible）/ 额外负面清单（negativeExtra）。写视觉圣经会重算角色与镜头提示词；项目已挂集时同步落一份系列级风格资产。",
+      inputSchema: {
+        sessionId: z.string(),
+        title: z.string().optional(),
+        type: z.string().optional(),
+        tone: z.string().optional(),
+        logline: z.string().optional(),
+        visualBible: z.string().max(8000).optional().describe("跨镜头统一的视觉圣经"),
+        negativeExtra: z.string().max(4000).optional().describe("跨镜头统一的额外负面提示词"),
+      },
+    },
+    async (args) =>
+      json(
+        await orchestrator.setMeta(args.sessionId, {
+          title: args.title,
+          // type 入参是外来字符串：不在词表按「未给」回落（setMeta 的 patch 语义）。
+          type: isProjectType(args.type) ? args.type : undefined,
+          tone: args.tone,
+          logline: args.logline,
+          visualBible: args.visualBible,
+          negativeExtra: args.negativeExtra,
+        }),
+      ),
+  );
 }
 
 /** 构造并注册全部工坊工具的 MCP server。 */
@@ -72,6 +110,11 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
         tone: z.string().optional().describe("基调，如「温暖治愈」"),
         logline: z.string().optional().describe("一句话梗概"),
         idea: z.string().optional().describe("灵感 / 梗概，后续可由 LLM 扩写为剧本"),
+        episodeId: z
+          .string()
+          .nullable()
+          .optional()
+          .describe("可选：直接把会话项目挂到这一集（episode.id），成片随项目归到集"),
         userId: z
           .string()
           .nullable()
@@ -95,6 +138,7 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
           tone: args.tone,
           logline: args.logline,
           idea: args.idea,
+          episodeId: args.episodeId,
           userId: args.userId,
           projectId: args.projectId,
         }),
@@ -123,32 +167,7 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
     },
     async (args) => json({ deleted: await orchestrator.deleteSession(args.sessionId) }),
   );
-
-  server.registerTool(
-    "workshop_set_meta",
-    {
-      title: "设置会话元信息",
-      description: "更新标题 / 类型 / 基调 / 梗概。",
-      inputSchema: {
-        sessionId: z.string(),
-        title: z.string().optional(),
-        type: z.string().optional(),
-        tone: z.string().optional(),
-        logline: z.string().optional(),
-      },
-    },
-    async (args) =>
-      json(
-        await orchestrator.setMeta(args.sessionId, {
-          title: args.title,
-          // type 入参是外来字符串：不在词表按「未给」回落（setMeta 的 patch 语义）。
-          type: isProjectType(args.type) ? args.type : undefined,
-          tone: args.tone,
-          logline: args.logline,
-        }),
-      ),
-  );
-
+  registerMetaTools(server, json);
   server.registerTool(
     "workshop_set_idea",
     {
@@ -261,7 +280,8 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
       return json(await orchestrator.setStoryboard(args.sessionId, args.shots));
     },
   );
-
   registerDefaultTools(server, media, json);
+  registerReviewTools(server, media);
+  registerCatalogTools(server, media);
   return server;
 }

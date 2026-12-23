@@ -90,7 +90,8 @@ describe("synthesizeFirstFrame 等的是库里那一行", () => {
     mocks.rows.push(succeeded("/api/generated/ff-task/img_0.png"));
 
     await expect(mod.synthesizeFirstFrame(opts)).resolves.toEqual({
-      imageUrl: "ff_ff-task.png",
+      imageUrl: "/api/generated/ff-task/img_0.png",
+      inputImageName: "ff_ff-task.png",
       taskId: "ff-task",
     });
 
@@ -160,7 +161,11 @@ describe("synthesizeFirstFrame 等的是库里那一行", () => {
     const pending = mod.synthesizeFirstFrame(opts);
     await vi.advanceTimersByTimeAsync(2000);
 
-    await expect(pending).resolves.toEqual({ imageUrl: "ff_ff-task.png", taskId: "ff-task" });
+    await expect(pending).resolves.toEqual({
+      imageUrl: "/api/generated/ff-task/img_0.png",
+      inputImageName: "ff_ff-task.png",
+      taskId: "ff-task",
+    });
     expect(mocks.progress).toHaveBeenCalledTimes(2);
   });
 
@@ -175,7 +180,8 @@ describe("synthesizeFirstFrame 等的是库里那一行", () => {
     mocks.rows.push(succeeded("/api/generated/ff-task/img_0.png"));
 
     await expect(mod.synthesizeFirstFrame(opts)).resolves.toEqual({
-      imageUrl: "ff_ff-task.png",
+      imageUrl: "/api/generated/ff-task/img_0.png",
+      inputImageName: "ff_ff-task.png",
       taskId: "ff-task",
     });
     expect(mocks.cancelTask).not.toHaveBeenCalled();

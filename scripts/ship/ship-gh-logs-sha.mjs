@@ -133,7 +133,7 @@ export function renderRelayLogs(text, meta, io, helpers) {
   const scope = relayScopeOf(meta);
   const heading =
     scope === "all"
-      ? `[ship] CNB 侧 GA 日志·按需全量（ISSUE #3667）：run ${meta.run} · sha ${shortSha} · ${String(meta.jobs)} 个 job（含判绿） · 站内读取，未出站 github.com`
+      ? `[ship] CNB 侧 GA 日志·全量：run ${meta.run} · sha ${shortSha} · ${String(meta.jobs)} 个 job（含判绿） · 站内读取，未出站 github.com`
       : `[ship] CNB 侧 GA 判红日志（ISSUE #3437）：run ${meta.run} · sha ${shortSha} · ${String(meta.jobs)} 个失败 job · 站内读取，未出站 github.com`;
   log(heading);
   const sections = String(text).split(/^== run /mu);
@@ -142,7 +142,7 @@ export function renderRelayLogs(text, meta, io, helpers) {
   /** @type {string[]} */
   const archive = [
     scope === "all"
-      ? "# ship GA 日志回读·按需全量（CNB 侧 relay 正文，已脱敏）"
+      ? "# ship GA 日志回读·全量（CNB 侧 relay 正文，已脱敏）"
       : "# ship GA 失败日志回读（CNB 侧 relay 正文，已脱敏）",
     `# run ${meta.run} / sha ${meta.sha} / pr ${meta.pr} / jobs ${String(meta.jobs)} / scope ${scope}`,
   ];

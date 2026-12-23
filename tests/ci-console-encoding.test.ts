@@ -160,17 +160,20 @@ describe("控制台输出编码：流水线上真的在纠它", () => {
     expect(code).not.toContain("ci-console-encoding");
   });
 
-  it("平台池侧（质量门禁主列）：第一格的 script 不许带 PowerShell 编码前缀", () => {
-    /* 它在 Linux 上会被 sh 拆碎当场退 127（与 no-platform-ci-config 的质量门禁段
-     * 同一组判据）。#3504 起 `.gates` 里只剩回读格（Linux 容器），这一形态照旧成立。 */
+  it("自托管侧（质量门禁主列，2026-12-22 迁回，§13.5.40）：第一格的 script 必须带 PowerShell 编码前缀", () => {
+    /* 节点回到中文 Windows 宿主机后，子进程输出默认按 CP936 转发 —— 每格先钉
+     * `[Console]::OutputEncoding`（「构建日志乱码」那一格的判断面，本文件头注记着
+     * 现场），再包 ci-cp936-exit.mjs 按 936 写回
+     * （形态见 `.cnb.yml` 头注第 6 条与 no-platform-ci-config 的质量门禁段）。
+     * 平台池时代（§13.5.36）「前缀不许带」的契约只对平台池格成立，随主列迁回同步反转。 */
     const gatesLines = firstStageBody(read(".cnb.yml"), /^\.gates:[^\n]*$/m)
       .split("\n")
       .filter((l) => l.trim() !== "");
     const gatesScript = gatesLines.find((l) => /^\s+script:/.test(l)) ?? "";
     expect(
       gatesScript,
-      "`.gates` 第一格（平台池）带上了 PowerShell 编码前缀 —— sh 会当场退 127",
-    ).not.toContain("[Console]::OutputEncoding");
+      "`.gates` 第一格（自托管 Windows）丢了 PowerShell 编码前缀 —— 中文读数会被 CP936 转码成乱码",
+    ).toContain("[Console]::OutputEncoding");
   });
 
   it("「环境前提」把读数打出来（每一跑都能读到代码页，不靠人去猜）", () => {

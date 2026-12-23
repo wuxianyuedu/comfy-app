@@ -29,6 +29,15 @@ const getTaskStatus = vi.fn(() =>
 const startRun = vi.fn(() =>
   Promise.resolve({ engineKick: "kicked" as const, projectId: "p1", wrote: true }),
 );
+const reviewScript = vi.fn(() => Promise.resolve({ verdict: { pass: true }, history: [] }));
+const reviseScript = vi.fn(() => Promise.resolve({ markdown: "# revised" }));
+const reviewShot = vi.fn(() => Promise.resolve({ verdict: { pass: true } }));
+const reviewShotImageReview = vi.fn(() => Promise.resolve({ verdict: { pass: true } }));
+const reviewCharacter = vi.fn(() => Promise.resolve({ verdict: { pass: true } }));
+const autoselectShot = vi.fn(() =>
+  Promise.resolve({ winnerTaskId: "t2", winnerImageUrl: "http://img", candidates: [] }),
+);
+const regenerateShot = vi.fn(() => Promise.resolve({ ok: true }));
 const listVoices = vi.fn(() =>
   Promise.resolve({
     characters: [],
@@ -47,6 +56,17 @@ const uploadShotAudio = vi.fn(() =>
     shotId: "shot-1",
   }),
 );
+const listSeries = vi.fn(() => Promise.resolve([]));
+const createSeries = vi.fn(() => Promise.resolve({ id: "series-1" }));
+const listEpisodes = vi.fn(() => Promise.resolve([]));
+const createEpisode = vi.fn(() => Promise.resolve({ id: "episode-1" }));
+const listSeriesAssets = vi.fn(() => Promise.resolve([]));
+const createSeriesAsset = vi.fn(() => Promise.resolve({ id: "asset-1" }));
+const linkSeriesAsset = vi.fn(() => Promise.resolve({ ok: true }));
+const unlinkSeriesAsset = vi.fn(() => Promise.resolve({ ok: true }));
+const promoteCharacterToSeries = vi.fn(() => Promise.resolve({ created: 0 }));
+const listAssets = vi.fn(() => Promise.resolve({ rows: [], total: 0 }));
+const addToAssetLibrary = vi.fn(() => Promise.resolve({ id: "lib-1" }));
 
 vi.mock("~/server/db", async () => {
   const { createTestDb } = await import("../../../../tests/helpers/test-db");
@@ -66,9 +86,27 @@ vi.mock("~/server/api/workshop-media-executor", () => ({
     submitCompose,
     getTaskStatus,
     startRun,
+    reviewScript,
+    reviseScript,
+    reviewShot,
+    reviewShotImageReview,
+    reviewCharacter,
+    autoselectShot,
+    regenerateShot,
     listVoices,
     synthesizeShotAudio,
     uploadShotAudio,
+    listSeries,
+    createSeries,
+    listEpisodes,
+    createEpisode,
+    listSeriesAssets,
+    createSeriesAsset,
+    linkSeriesAsset,
+    unlinkSeriesAsset,
+    promoteCharacterToSeries,
+    listAssets,
+    addToAssetLibrary,
   }),
 }));
 
@@ -147,6 +185,66 @@ describe("workshop router media procedures", () => {
     });
   });
 
+  it("reviewScript delegates to app media executor", async () => {
+    const res = await caller().reviewScript({ sessionId: "s1" });
+    expect(reviewScript).toHaveBeenCalledWith({ sessionId: "s1" });
+    expect(res).toEqual({ verdict: { pass: true }, history: [] });
+  });
+
+  it("reviseScript delegates to app media executor", async () => {
+    const res = await caller().reviseScript({ sessionId: "s1" });
+    expect(reviseScript).toHaveBeenCalledWith({ sessionId: "s1" });
+    expect(res).toEqual({ markdown: "# revised" });
+  });
+
+  it("reviewShot delegates to app media executor", async () => {
+    const res = await caller().reviewShot({ sessionId: "s1", shotId: "shot-1" });
+    expect(reviewShot).toHaveBeenCalledWith({ sessionId: "s1", shotId: "shot-1" });
+    expect(res).toEqual({ verdict: { pass: true } });
+  });
+
+  it("reviewShotImage delegates to app media executor", async () => {
+    const res = await caller().reviewShotImage({ sessionId: "s1", shotId: "shot-1" });
+    expect(reviewShotImageReview).toHaveBeenCalledWith({ sessionId: "s1", shotId: "shot-1" });
+    expect(res).toEqual({ verdict: { pass: true } });
+  });
+
+  it("reviewCharacter delegates to app media executor", async () => {
+    const res = await caller().reviewCharacter({ sessionId: "s1", characterId: "c1" });
+    expect(reviewCharacter).toHaveBeenCalledWith({ sessionId: "s1", characterId: "c1" });
+    expect(res).toEqual({ verdict: { pass: true } });
+  });
+
+  it("autoselectShot delegates to app media executor", async () => {
+    const res = await caller().autoselectShot({
+      sessionId: "s1",
+      shotId: "shot-1",
+      taskIds: ["t1", "t2"],
+    });
+    expect(autoselectShot).toHaveBeenCalledWith({
+      sessionId: "s1",
+      shotId: "shot-1",
+      taskIds: ["t1", "t2"],
+    });
+    expect(res).toMatchObject({ winnerTaskId: "t2" });
+  });
+
+  it("regenerateShot delegates to app media executor", async () => {
+    const res = await caller().regenerateShot({
+      sessionId: "s1",
+      shotId: "shot-1",
+      mode: "reprompt",
+      newPrompt: "更亮",
+    });
+    expect(regenerateShot).toHaveBeenCalledWith({
+      sessionId: "s1",
+      shotId: "shot-1",
+      mode: "reprompt",
+      newPrompt: "更亮",
+    });
+    expect(res).toEqual({ ok: true });
+  });
+
   it("listVoices delegates to app media executor", async () => {
     const res = await caller().listVoices({ sessionId: "s1" });
     expect(res.ttsWorkflows).toEqual([]);
@@ -170,5 +268,35 @@ describe("workshop router media procedures", () => {
     const res = await caller().uploadShotAudio(input);
     expect(res.status).toBe("succeeded");
     expect(uploadShotAudio).toHaveBeenCalledWith(input);
+  });
+
+  it("catalog procedures delegate to app media executor", async () => {
+    const c = caller();
+    await c.listSeries({});
+    await c.createSeries({ title: "系列" });
+    await c.listEpisodes({ seriesId: "series-1" });
+    await c.createEpisode({ seriesId: "series-1", title: "第一集" });
+    await c.listSeriesAssets({ seriesId: "series-1" });
+    await c.createSeriesAsset({ seriesId: "series-1", kind: "style", name: "视觉圣经" });
+    await c.linkSeriesAsset({ assetId: "asset-1", episodeId: "episode-1" });
+    await c.unlinkSeriesAsset({ assetId: "asset-1", episodeId: "episode-1" });
+    await c.promoteCharacterToSeries({ sessionId: "s1" });
+    await c.listAssets({ sessionId: "s1" });
+    await c.addToAssetLibrary({ sessionId: "s1", shotId: "shot-1" });
+    expect(listSeries).toHaveBeenCalledWith({});
+    expect(createSeries).toHaveBeenCalledWith({ title: "系列" });
+    expect(listEpisodes).toHaveBeenCalledWith({ seriesId: "series-1" });
+    expect(createEpisode).toHaveBeenCalledWith({ seriesId: "series-1", title: "第一集" });
+    expect(listSeriesAssets).toHaveBeenCalledWith({ seriesId: "series-1" });
+    expect(createSeriesAsset).toHaveBeenCalledWith({
+      seriesId: "series-1",
+      kind: "style",
+      name: "视觉圣经",
+    });
+    expect(linkSeriesAsset).toHaveBeenCalledWith({ assetId: "asset-1", episodeId: "episode-1" });
+    expect(unlinkSeriesAsset).toHaveBeenCalledWith({ assetId: "asset-1", episodeId: "episode-1" });
+    expect(promoteCharacterToSeries).toHaveBeenCalledWith({ sessionId: "s1" });
+    expect(listAssets).toHaveBeenCalledWith({ sessionId: "s1" });
+    expect(addToAssetLibrary).toHaveBeenCalledWith({ sessionId: "s1", shotId: "shot-1" });
   });
 });

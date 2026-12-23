@@ -36,6 +36,7 @@ import {
   reviseScript,
 } from "~/server/agent/review";
 import { kickEngine, missingProductionError, applyControlMutation } from "./run-parts";
+import { bindEpisodeToProject } from "~/server/workshop/repository";
 
 const approvalModeEnum = z.enum(APPROVAL_MODES);
 const reviewModeEnum = z.enum(["gacha", "reprompt"]);
@@ -64,6 +65,7 @@ export const runRouter = createTRPCRouter({
     .input(
       z.object({
         projectId: z.string().min(1),
+        episodeId: z.string().min(1).optional(),
         goal: z.string().max(500).optional(),
         approvalMode: approvalModeEnum.optional(),
         imageWorkflowId: z.string().optional(),
@@ -73,6 +75,24 @@ export const runRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      if (input.episodeId !== undefined) {
+        const row = await productionRepository.getForUser(ctx.user.id, input.projectId);
+        if (!row) {
+          throw missingProductionError();
+        }
+        try {
+          await bindEpisodeToProject({
+            episodeId: input.episodeId,
+            ownerId: ctx.user.id,
+            projectId: input.projectId,
+          });
+        } catch (error) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: error instanceof Error ? error.message : String(error),
+          });
+        }
+      }
       const result = await applyControlMutation(ctx.user.id, input.projectId, (current) =>
         runStartDecision(current, input),
       );

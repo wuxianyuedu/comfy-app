@@ -106,6 +106,16 @@ describe("工坊 MCP 媒体面：提交即回 + poll_task（ISSUE 7032）", () =
               } as const),
         );
       }),
+      reviewScript: vi.fn(() => Promise.resolve({ verdict: { pass: true }, history: [] })),
+      reviseScript: vi.fn(() => Promise.resolve({ markdown: "" })),
+      reviewShot: vi.fn(() => Promise.resolve({ verdict: { pass: true } })),
+      reviewShotImageReview: vi.fn(() => Promise.resolve({ verdict: { pass: true } })),
+      reviewCharacter: vi.fn(() => Promise.resolve({ verdict: { pass: true } })),
+      autoselectShot: vi.fn(() =>
+        Promise.resolve({ winnerTaskId: "t1", winnerImageUrl: "", candidates: [] }),
+      ),
+      regenerateShot: vi.fn(() => Promise.resolve({ ok: true })),
+
       cancelTask: vi.fn(() => Promise.resolve({ cancelled: true })),
     };
     const { buildWorkshopMcpServer } = await import("./workshop-mcp");

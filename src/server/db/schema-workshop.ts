@@ -22,6 +22,8 @@ export const workshopSession = sqliteTable(
     type: text("type").notNull().default("short_video"),
     tone: text("tone").notNull().default(""),
     logline: text("logline").notNull().default(""),
+    visualBible: text("visualBible").notNull().default(""),
+    negativeExtra: text("negativeExtra").notNull().default(""),
     idea: text("idea").notNull().default(""),
     scriptMarkdown: text("scriptMarkdown").notNull().default(""),
     scenes: text("scenes", { mode: "json" })
@@ -109,6 +111,8 @@ export const production = sqliteTable(
     type: text("type").notNull().default("short_video"),
     tone: text("tone").notNull().default(""),
     logline: text("logline").notNull().default(""),
+    visualBible: text("visualBible").notNull().default(""),
+    negativeExtra: text("negativeExtra").notNull().default(""),
     scriptMarkdown: text("scriptMarkdown").notNull().default(""),
     scenes: text("scenes", { mode: "json" })
       .notNull()

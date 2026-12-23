@@ -64,6 +64,16 @@ async function connect(media?: WorkshopMediaExecutor) {
 
 function makeMedia() {
   return {
+    reviewScript: vi.fn(() => Promise.resolve({ verdict: { pass: true }, history: [] })),
+    reviseScript: vi.fn(() => Promise.resolve({ markdown: "" })),
+    reviewShot: vi.fn(() => Promise.resolve({ verdict: { pass: true } })),
+    reviewShotImageReview: vi.fn(() => Promise.resolve({ verdict: { pass: true } })),
+    reviewCharacter: vi.fn(() => Promise.resolve({ verdict: { pass: true } })),
+    autoselectShot: vi.fn(() =>
+      Promise.resolve({ winnerTaskId: "t1", winnerImageUrl: "", candidates: [] }),
+    ),
+    regenerateShot: vi.fn(() => Promise.resolve({ ok: true })),
+
     cancelTask: vi.fn(() => Promise.resolve({ cancelled: true })),
     compose: vi.fn(() => Promise.resolve({ status: "succeeded" as const })),
     getTaskStatus: vi.fn((taskId: string) => {

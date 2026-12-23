@@ -30,7 +30,7 @@ import {
   resolveTxt2ImgParams,
 } from "./comfyui-settings";
 import type { ComfyPromptResult, Txt2ImgParams } from "./comfyui-settings";
-import { fetchToBuffer, outputDirForSession } from "./comfyui-media";
+import { fetchToBuffer, outputArtifactUrlFor, outputDirForSession } from "./comfyui-media";
 import { buildTxt2ImgWorkflow, sizeDimsForImage } from "./comfyui-txt2img";
 
 export { isComfyNodeOutput, isComfyPromptResult, loadSettings, resolveTxt2ImgParams };
@@ -43,7 +43,7 @@ export {
 } from "./comfyui-settings";
 export type { ComfyPromptResult };
 export type { ComfySettings, SettingsFileIo, Txt2ImgParams } from "./comfyui-settings";
-export { fetchToBuffer, outputDirForSession };
+export { fetchToBuffer, outputDirForSession, outputArtifactUrlFor };
 export {
   MAX_REMOTE_MEDIA_BYTES,
   readResponseBufferCapped,
@@ -189,8 +189,7 @@ export async function uploadComfyImage(buffer: Buffer, filename: string): Promis
   }
 }
 
-/** 解析某工坊会话（项目）的产出目录：data/workshop-outputs/{safeSessionId}。
- *  sessionId 为空时退回公共根目录（兼容无项目历史调用）。 */
+/** 复位 ComfyUI base 探测缓存（测试用）。 */
 export function resetWorkshopComfyBase(): void {
   resolvedBase = null;
 }
@@ -204,8 +203,8 @@ export type ComfyRunResult = {
 };
 
 /**
- * 提交工作流、轮询历史、取回输出并落盘到 data/workshop-outputs[/{sessionId}]。
- * 返回 file:// 绝对路径数组（图片来自 images，视频来自 gifs）。
+ * 提交工作流、轮询历史、取回输出并落盘到产物根下 `generated/workshop-outputs[/{sessionId}]`。
+ * 返回可取回的应用产物 URL 数组（图片来自 images，视频来自 gifs），能被 `new URL()` 与 UI 统一消费。
  */
 export async function runComfyWorkflow(
   workflow: unknown,
@@ -254,7 +253,7 @@ export async function runComfyWorkflow(
       const outName = `comfy-${promptId}-${files.length}-${item.filename}`;
       const outPath = path.join(outDir, safeFileNameSegment(outName));
       await fs.writeFile(outPath, buf);
-      files.push(`file://${outPath}`);
+      files.push(outputArtifactUrlFor(outPath));
     }
   }
   if (files.length === 0) {

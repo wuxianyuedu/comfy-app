@@ -43,20 +43,24 @@ export function buildScriptMessages(
 
 // ── 纯函数：提示词重算（便于单测，无副作用）───────────────────
 
-/** 依据角色卡字段重算 positive / negative 提示词。 */
-export function rebuildCharacterPrompts(characters: Array<Character>): Array<Character> {
+/** 依据角色卡字段重算 positive / negative 提示词（并进会话视觉圣经 / 负面尾巴）。 */
+export function rebuildCharacterPrompts(
+  characters: Array<Character>,
+  meta?: ProjectMeta,
+): Array<Character> {
   return characters.map((c) => ({
     ...c,
-    positivePrompt: buildCharacterPrompt(c),
-    negativePrompt: buildCharacterNegative(c),
+    positivePrompt: buildCharacterPrompt(c, undefined, meta),
+    negativePrompt: buildCharacterNegative(c, undefined, meta),
   }));
 }
 
-/** 依据场景 / 角色重算每个镜头的 prompt / negativePrompt。 */
+/** 依据场景 / 角色重算每个镜头的 prompt / negativePrompt（并进视觉圣经 / 负面尾巴）。 */
 export function rebuildShotPrompts(
   shots: Array<Shot>,
   scenes: Array<Scene>,
   characters: Array<Character>,
+  meta?: ProjectMeta,
 ): Array<Shot> {
   return shots.map((shot) => {
     const scene = scenes.find((s) => s.id === shot.sceneId);
@@ -64,8 +68,8 @@ export function rebuildShotPrompts(
     const linked = characters.filter((c) => characterIds.has(c.id));
     return {
       ...shot,
-      prompt: buildShotPrompt(shot, scene, linked),
-      negativePrompt: buildShotNegative(linked),
+      prompt: buildShotPrompt(shot, scene, linked, undefined, meta),
+      negativePrompt: buildShotNegative(linked, undefined, meta),
     };
   });
 }

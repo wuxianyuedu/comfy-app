@@ -138,7 +138,7 @@ export function greenCredentialLines(status) {
     [
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       status?.denied === true,
-      "归属链被读权挡回来了（403：PR 档令牌没有 `repo-cnb-history:r`，#3491）",
+      "归属链被读权挡回来了（403：PR 档令牌按平台形态没有 `repo-cnb-history:r`，结构性缺省、无开关）",
     ],
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
     [status?.absent === true, "这一格没有 `cnb` CLI（spawn 层 ENOENT），归属链一条请求都发不出去"],

@@ -5,8 +5,13 @@
 // 供 MCP 工具与（未来的）界面共享调用。仅依赖本目录下的本地模块 +
 // 纯函数模块（script-parser / script-parse / prompt-builder），不触碰
 // `server-only` / `~/env`，故 stdio 与 Next HTTP 双 transport 共用。
+import type { ProjectMeta } from "~/lib/workshop/types";
 import { advancePipelineStage } from "~/lib/workshop/types";
-import { buildCharacterNegative, buildCharacterPrompt } from "~/lib/workshop/prompt-builder";
+import {
+  appendPromptOnce,
+  buildCharacterNegative,
+  buildCharacterPrompt,
+} from "~/lib/workshop/prompt-builder";
 import { sizeSpecToWxH, type SizeSpec } from "~/lib/media/size-presets";
 import { loadSizePresetTable } from "~/lib/media/size-preset-fs.server";
 import {
@@ -70,17 +75,29 @@ function resolveImagePrompt(
   input: GenerateImageInput,
   shot: ShotRecord | undefined,
   character: CharacterRecord | undefined,
+  meta: ProjectMeta,
 ): { negative?: string; prompt: string } {
   if (shot !== undefined) {
+    const negative = appendPromptOnce(
+      input.negative ?? (shot.negativePrompt || ""),
+      meta.negativeExtra,
+    );
     return {
-      negative: input.negative ?? (shot.negativePrompt || undefined),
-      prompt: input.prompt ?? (shot.prompt || shot.description),
+      negative: negative || undefined,
+      prompt: appendPromptOnce(input.prompt ?? (shot.prompt || shot.description), meta.visualBible),
     };
   }
   if (character !== undefined) {
+    const negative = appendPromptOnce(
+      input.negative ?? (buildCharacterNegative(character, undefined, meta) || ""),
+      meta.negativeExtra,
+    );
     return {
-      negative: input.negative ?? (buildCharacterNegative(character) || undefined),
-      prompt: input.prompt ?? buildCharacterPrompt(character),
+      negative: negative || undefined,
+      prompt: appendPromptOnce(
+        input.prompt ?? buildCharacterPrompt(character, undefined, meta),
+        meta.visualBible,
+      ),
     };
   }
   throw new Error("generateImage 需要有效的 shotId 或 characterId");
@@ -130,7 +147,7 @@ async function generateImageImpl(id: string, input: GenerateImageInput) {
   if (existingUrl !== undefined) {
     return { url: existingUrl, channel };
   }
-  const { prompt, negative } = resolveImagePrompt(input, shot, character);
+  const { prompt, negative } = resolveImagePrompt(input, shot, character, state.meta);
   if (channel === "comfyui") {
     const result = await generateImageViaComfyUI({
       prompt,
@@ -173,71 +190,67 @@ export type SubmitVideoInput = {
   useLipSync?: boolean;
 };
 
-async function submitVideoImpl(id: string, input: SubmitVideoInput) {
-  const { state, baseline } = await load(id);
-  const shot = state.shots.find((s) => s.id === input.shotId);
-  if (!shot) {
-    throw new Error(`镜头不存在：${input.shotId}`);
+async function submitComfyVideoBranch(
+  id: string,
+  state: WorkshopSessionState,
+  shot: ShotRecord,
+  input: SubmitVideoInput,
+) {
+  let imageDataUrl: string | undefined;
+  if (input.useFirstFrame === true && shot.imageUrl !== undefined && shot.imageUrl !== "") {
+    imageDataUrl = await resolveMediaDataUrl(shot.imageUrl);
   }
-  /* 幂等闸（ISSUE #3852）：镜头已有产物（done 的 url）或在跑的异步任务
-   * （`task:` 前缀）时，重试 / 二次指令不再重新提交外部计费调用，也不再用
-   * 新任务句柄覆盖旧的（旧的将无法轮询取回）。显式 force 才重跑。
-   * 会话锁（sessionMutationMutex）保证闸与外部计费提交之间没有并发插队
-   *（ISSUE #3895）—— 锁内重读到的必是最新状态。 */
-  if (input.force !== true && shot.clipUrl !== undefined && shot.clipUrl !== "") {
-    return { url: shot.clipUrl, channel: input.channel ?? "api", skipped: true };
+  /* 逐镜口型接线（ISSUE 6262）：有对白音轨时把音频真喂进口型通道；
+   * `useLipSync === false` 是逐镜关掉它的显式开关。 */
+  const hasAudio = shot.audioUrl !== undefined && shot.audioUrl !== "";
+  const audioDataUrl =
+    input.useLipSync === false || !hasAudio
+      ? undefined
+      : await resolveMediaDataUrl(String(shot.audioUrl));
+  const r = await submitVideoViaComfyUI({
+    prompt: appendPromptOnce(input.prompt ?? shot.description, state.meta.visualBible),
+    negative: appendPromptOnce(input.negative ?? shot.negativePrompt, state.meta.negativeExtra),
+    imageDataUrl,
+    audioDataUrl,
+    sessionId: id,
+  });
+  shot.videoVia = r.via;
+  if (input.useLipSync === false && hasAudio) {
+    shot.lipSyncNotice = "已手动关闭口型同步：本镜走图生视频，口型未由音频驱动。";
+  } else if (r.lipSyncFallback === undefined) {
+    delete shot.lipSyncNotice;
+  } else {
+    shot.lipSyncNotice = r.lipSyncFallback;
   }
-  if (input.channel === "comfyui") {
-    let imageDataUrl: string | undefined;
-    if (input.useFirstFrame === true && shot.imageUrl !== undefined && shot.imageUrl !== "") {
-      imageDataUrl = await resolveMediaDataUrl(shot.imageUrl);
-    }
-    /* 逐镜口型接线（ISSUE #6262）：有对白音轨时把音频真喂进口型通道；
-     * `useLipSync === false` 是逐镜关掉它的显式开关。 */
-    const hasAudio = shot.audioUrl !== undefined && shot.audioUrl !== "";
-    const audioDataUrl =
-      input.useLipSync === false || !hasAudio
-        ? undefined
-        : await resolveMediaDataUrl(String(shot.audioUrl));
-    const r = await submitVideoViaComfyUI({
-      prompt: input.prompt ?? shot.description,
-      negative: input.negative ?? shot.negativePrompt,
-      imageDataUrl,
-      audioDataUrl,
-      sessionId: id,
-    });
-    shot.videoVia = r.via;
-    if (input.useLipSync === false && hasAudio) {
-      shot.lipSyncNotice = "已手动关闭口型同步：本镜走图生视频，口型未由音频驱动。";
-    } else if (r.lipSyncFallback === undefined) {
-      delete shot.lipSyncNotice;
-    } else {
-      shot.lipSyncNotice = r.lipSyncFallback;
-    }
-    if (r.url !== undefined && r.url !== "") {
-      shot.clipUrl = r.url;
-      shot.clipStatus = "done";
-    }
-    await repo.updateState(id, state, baseline);
-    return {
-      url: r.url,
-      channel: "comfyui",
-      via: r.via,
-      ...(r.lipSyncFallback === undefined ? {} : { lipSyncFallback: r.lipSyncFallback }),
-    };
+  if (r.url !== undefined && r.url !== "") {
+    shot.clipUrl = r.url;
+    shot.clipStatus = "done";
   }
+  return {
+    url: r.url,
+    channel: "comfyui",
+    via: r.via,
+    ...(r.lipSyncFallback === undefined ? {} : { lipSyncFallback: r.lipSyncFallback }),
+  };
+}
+
+async function submitApiVideoBranch(
+  state: WorkshopSessionState,
+  shot: ShotRecord,
+  input: SubmitVideoInput,
+) {
   let imageDataUrl: string | undefined;
   if (input.useFirstFrame === true && shot.imageUrl !== undefined && shot.imageUrl !== "") {
     imageDataUrl = await resolveMediaDataUrl(shot.imageUrl);
   }
   const result = await submitVideoViaApi({
-    prompt: input.prompt ?? shot.description,
-    negative: input.negative ?? shot.negativePrompt,
+    prompt: appendPromptOnce(input.prompt ?? shot.description, state.meta.visualBible),
+    negative: appendPromptOnce(input.negative ?? shot.negativePrompt, state.meta.negativeExtra),
     imageDataUrl,
     frames: input.frames,
     fps: input.fps,
   });
-  /* API 通道不接口型工作流（ISSUE #6262）：有对白时如实标记「未同步」，
+  /* API 通道不接口型工作流（ISSUE 6262）：有对白时如实标记「未同步」，
    * 不把图生视频的产物冒充成口型通道产物。 */
   shot.videoVia = "i2v";
   if (shot.audioUrl !== undefined && shot.audioUrl !== "") {
@@ -252,6 +265,27 @@ async function submitVideoImpl(id: string, input: SubmitVideoInput) {
     shot.clipUrl = `task:${result.remoteTaskId}`;
     shot.clipStatus = "running";
   }
+  return result;
+}
+
+async function submitVideoImpl(id: string, input: SubmitVideoInput) {
+  const { state, baseline } = await load(id);
+  const shot = state.shots.find((s) => s.id === input.shotId);
+  if (!shot) {
+    throw new Error(`镜头不存在：${input.shotId}`);
+  }
+  /* 幂等闸（ISSUE 3852）：镜头已有产物（done 的 url）或在跑的异步任务
+   * （`task:` 前缀）时，重试 / 二次指令不再重新提交外部计费调用，也不再用
+   * 新任务句柄覆盖旧的（旧的将无法轮询取回）。显式 force 才重跑。
+   * 会话锁（sessionMutationMutex）保证闸与外部计费提交之间没有并发插队
+   *（ISSUE 3895）—— 锁内重读到的必是最新状态。 */
+  if (input.force !== true && shot.clipUrl !== undefined && shot.clipUrl !== "") {
+    return { url: shot.clipUrl, channel: input.channel ?? "api", skipped: true };
+  }
+  const result =
+    input.channel === "comfyui"
+      ? await submitComfyVideoBranch(id, state, shot, input)
+      : await submitApiVideoBranch(state, shot, input);
   await repo.updateState(id, state, baseline);
   return result;
 }

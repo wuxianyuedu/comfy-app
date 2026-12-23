@@ -214,8 +214,8 @@ export { errorLogsHint };
  * @param {number} budgetMs 总预算
  */
 export function waitedLabel(nowMs, deadlineMs, budgetMs) {
-  const waitedMin = Math.round(Math.max(0, nowMs - (deadlineMs - budgetMs)) / 60_000);
-  return `已等 ${waitedMin}m / 预算 ${Math.round(budgetMs / 60_000)}m`;
+  const waitedS = Math.max(0, Math.round((nowMs - (deadlineMs - budgetMs)) / 1000));
+  return `已等 ${waitedS >= 60 ? `${Math.floor(waitedS / 60)}m${waitedS % 60}s` : `${waitedS}s`} / 预算 ${Math.round(budgetMs / 60_000)}m`;
 }
 
 /**

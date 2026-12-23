@@ -29,12 +29,14 @@ export type WorkshopExecutor =
 export type SessionContent = {
   characters: Array<Character>;
   logline: string;
+  negativeExtra: string;
   scenes: Array<Scene>;
   scriptMarkdown: string;
   shots: Array<Shot>;
   title: string;
   tone: string;
   type: string;
+  visualBible: string;
 };
 
 // JSON 列只判「是数组」这一层（元素形状由写入端保证，读侧 draft-integrity 判；
@@ -130,18 +132,22 @@ function contentColumns(
 ): {
   characters: Array<unknown>;
   logline: string;
+  negativeExtra: string;
   scenes: Array<unknown>;
   scriptMarkdown: string;
   shots: Array<unknown>;
   title: string;
   tone: string;
   type: string;
+  visualBible: string;
 } {
   return {
     title: content.title,
     type: content.type,
     tone: content.tone,
     logline: content.logline,
+    visualBible: content.visualBible,
+    negativeExtra: content.negativeExtra,
     scriptMarkdown: content.scriptMarkdown,
     scenes: parseJsonColumn("production.scenes", content.scenes, rowId),
     characters: parseJsonColumn("production.characters", content.characters, rowId),
@@ -190,6 +196,12 @@ export function diffContentAgainstBaseline(
   }
   if (next.logline !== baseline.logline) {
     patch.logline = next.logline;
+  }
+  if (next.visualBible !== baseline.visualBible) {
+    patch.visualBible = next.visualBible;
+  }
+  if (next.negativeExtra !== baseline.negativeExtra) {
+    patch.negativeExtra = next.negativeExtra;
   }
   if (next.scriptMarkdown !== baseline.scriptMarkdown) {
     patch.scriptMarkdown = next.scriptMarkdown;
@@ -258,6 +270,8 @@ export async function writeContentToProduction(
     type: currentRow.type,
     tone: currentRow.tone,
     logline: currentRow.logline,
+    visualBible: currentRow.visualBible,
+    negativeExtra: currentRow.negativeExtra,
     scriptMarkdown: currentRow.scriptMarkdown,
     scenes: isSceneArray(currentRow.scenes) ? currentRow.scenes : [],
     characters: isCharacterArray(currentRow.characters) ? currentRow.characters : [],
@@ -379,6 +393,8 @@ export async function readProductionContent(projectId: string): Promise<SessionC
     type: row.type,
     tone: row.tone,
     logline: row.logline,
+    visualBible: row.visualBible,
+    negativeExtra: row.negativeExtra,
     scriptMarkdown: row.scriptMarkdown,
     scenes: isSceneArray(row.scenes) ? row.scenes : [],
     characters: isCharacterArray(row.characters) ? row.characters : [],

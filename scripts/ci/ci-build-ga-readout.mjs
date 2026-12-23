@@ -91,7 +91,7 @@ export function gaReadoutExitLines({ kind, otherFailed }) {
           "**不能据此说没有代码红**；下一动作是取 GA 判红日志：`pnpm ship --gh-logs pr:<号>`" +
           "（先读站内 relay 评论，取不到再读 PR 正文里那份「最新镜像」，两处都带同源附件链，" +
           "ISSUE #3454）。" +
-          `\n${tag}   \`repo-cnb-history:r\` 在 PR 档**结构性拿不到**（#3491，无开关 #2551）⇒ ` +
+          `\n${tag}   \`repo-cnb-history:r\` 在 PR 档**结构性拿不到**（平台形态，无开关可改）⇒ ` +
           "「补读权」不是下一动作；`GA_CALLBACK_SHA` 是派发侧接线，读日志的人不必动它。",
     ];
   }

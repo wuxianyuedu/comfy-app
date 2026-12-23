@@ -8,13 +8,29 @@ import { safeFetch } from "~/lib/network/outbound-url-core";
 import { isRecord } from "~/lib/is-record";
 
 import type {
+  AddToAssetLibraryInput,
+  CreateEpisodeInput,
+  CreateSeriesAssetInput,
+  CreateSeriesInput,
+  LinkSeriesAssetInput,
+  ListAssetsInput,
+  ListEpisodesInput,
+  ListSeriesAssetsInput,
+  ListSeriesInput,
+  PromoteCharacterToSeriesInput,
+  AutoselectShotInput,
   ComposeInput,
   ComposeResult,
   MediaTaskStatus,
+  RegenerateShotInput,
   RenderShotImageInput,
   RenderShotImageResult,
   RenderShotVideoInput,
   RenderShotVideoResult,
+  ReviewCharacterInput,
+  ReviewScriptInput,
+  ReviewShotInput,
+  ReviseScriptInput,
   StartRunInput,
   StartRunResult,
   SubmitTaskResult,
@@ -102,6 +118,27 @@ export function createHttpMediaExecutor(baseUrl: string): WorkshopMediaExecutor 
       await post(baseUrl, "/api/trpc/task.cancel", { id: taskId });
       return { cancelled: true };
     },
+    async reviewScript(input: ReviewScriptInput): Promise<unknown> {
+      return post(baseUrl, "/api/trpc/workshop.reviewScript", input);
+    },
+    async reviseScript(input: ReviseScriptInput): Promise<unknown> {
+      return post(baseUrl, "/api/trpc/workshop.reviseScript", input);
+    },
+    async reviewShot(input: ReviewShotInput): Promise<unknown> {
+      return post(baseUrl, "/api/trpc/workshop.reviewShot", input);
+    },
+    async reviewShotImageReview(input: ReviewShotInput): Promise<unknown> {
+      return post(baseUrl, "/api/trpc/workshop.reviewShotImage", input);
+    },
+    async reviewCharacter(input: ReviewCharacterInput): Promise<unknown> {
+      return post(baseUrl, "/api/trpc/workshop.reviewCharacter", input);
+    },
+    async autoselectShot(input: AutoselectShotInput): Promise<unknown> {
+      return post(baseUrl, "/api/trpc/workshop.autoselectShot", input);
+    },
+    async regenerateShot(input: RegenerateShotInput): Promise<unknown> {
+      return post(baseUrl, "/api/trpc/workshop.regenerateShot", input);
+    },
     async listVoices(input: { sessionId: string }): Promise<WorkshopVoiceCatalog> {
       return get(baseUrl, "/api/trpc/workshop.listVoices", input);
     },
@@ -110,6 +147,39 @@ export function createHttpMediaExecutor(baseUrl: string): WorkshopMediaExecutor 
     },
     async uploadShotAudio(input: UploadShotAudioInput): Promise<UploadShotAudioResult> {
       return post(baseUrl, "/api/trpc/workshop.uploadShotAudio", input);
+    },
+    async listSeries(input: ListSeriesInput = {}): Promise<unknown> {
+      return get(baseUrl, "/api/trpc/workshop.listSeries", input);
+    },
+    async createSeries(input: CreateSeriesInput): Promise<unknown> {
+      return post(baseUrl, "/api/trpc/workshop.createSeries", input);
+    },
+    async listEpisodes(input: ListEpisodesInput = {}): Promise<unknown> {
+      return get(baseUrl, "/api/trpc/workshop.listEpisodes", input);
+    },
+    async createEpisode(input: CreateEpisodeInput): Promise<unknown> {
+      return post(baseUrl, "/api/trpc/workshop.createEpisode", input);
+    },
+    async listSeriesAssets(input: ListSeriesAssetsInput): Promise<unknown> {
+      return get(baseUrl, "/api/trpc/workshop.listSeriesAssets", input);
+    },
+    async createSeriesAsset(input: CreateSeriesAssetInput): Promise<unknown> {
+      return post(baseUrl, "/api/trpc/workshop.createSeriesAsset", input);
+    },
+    async linkSeriesAsset(input: LinkSeriesAssetInput): Promise<unknown> {
+      return post(baseUrl, "/api/trpc/workshop.linkSeriesAsset", input);
+    },
+    async unlinkSeriesAsset(input: LinkSeriesAssetInput): Promise<unknown> {
+      return post(baseUrl, "/api/trpc/workshop.unlinkSeriesAsset", input);
+    },
+    async promoteCharacterToSeries(input: PromoteCharacterToSeriesInput): Promise<unknown> {
+      return post(baseUrl, "/api/trpc/workshop.promoteCharacterToSeries", input);
+    },
+    async listAssets(input: ListAssetsInput = {}): Promise<unknown> {
+      return get(baseUrl, "/api/trpc/workshop.listAssets", input);
+    },
+    async addToAssetLibrary(input: AddToAssetLibraryInput): Promise<unknown> {
+      return post(baseUrl, "/api/trpc/workshop.addToAssetLibrary", input);
     },
   };
 }

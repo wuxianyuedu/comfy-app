@@ -935,6 +935,7 @@ describe("纯函数", () => {
       base_sha: "a".repeat(40),
       branch: "cnb-pr-2649",
       cnb_commit: "b".repeat(40),
+      cnb_short: "bbbbbbbb",
       cnb_merge_sha: "c".repeat(40),
       head_sha: SHA,
       /* 树指纹（ISSUE #4300）：GA 侧配方格（ci-mirror-recipe.mjs）据此核对检出树。 */
@@ -1043,6 +1044,15 @@ describe("PR 标题（ci-mirror-payload）", () => {
     /* 缺失 / 空串都退回老格式 —— 不会出现 `PR #3156 ·  · sha` 这种空标题。 */
     expect(buildRunName({ prNumber: "3156", sha: SHA })).toBe(`PR #3156 · ${SHA}`);
     expect(buildRunName({ prNumber: "3156", sha: SHA, title: "   " })).toBe(`PR #3156 · ${SHA}`);
+    /* 带上 CNB 源分支头短 sha：GA 列表能直接对到 CNB build 行的 sha。 */
+    expect(
+      buildRunName({
+        prNumber: "3156",
+        sha: SHA,
+        title: "fix(ci): 本跑在修什么",
+        cnbCommit: "abcdef0123456789",
+      }),
+    ).toBe(`PR #${String(3156)} · fix(ci): 本跑在修什么 · CNB abcdef01 · ${SHA}`);
   });
 
   it("buildRunName：按需档没有 PR 号 ⇒ 标题与 sha 两段（`<标题> · <sha>`），不编 `manual`（#6497）", () => {
@@ -1171,7 +1181,11 @@ describe("PR 标题（ci-mirror-payload）", () => {
     expect(line).toContain("client_payload.pr_title");
     expect(line).toContain("github.event.inputs.pr_label");
     expect(line).toContain("github.event.inputs.pr_title");
+    expect(line).toContain("client_payload.cnb_short");
     expect(line).toContain("' · '");
+    /* 源分支头短 sha 排在 sha 之前、标题在 cnb_short 之前，便于一眼对上 CNB build 行。 */
+    expect(line.indexOf("client_payload.pr_title")).toBeLessThan(line.indexOf("cnb_short"));
+    expect(line.indexOf("cnb_short")).toBeLessThan(line.indexOf("head_sha"));
     /* sha 全量留在标题里，且排在标题之后（认领靠整 sha 子串匹配，截断动不到它）。 */
     expect(line).toContain("client_payload.head_sha");
     expect(line.indexOf("pr_title")).toBeLessThan(line.indexOf("head_sha"));

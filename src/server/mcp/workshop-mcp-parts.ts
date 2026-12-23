@@ -81,8 +81,10 @@ export const SERVER_INSTRUCTIONS = `工坊（Workshop）创作流水线工具集
 2) workshop_generate_script 由灵感扩写为剧本（或 workshop_set_script 直接写入）
 3) workshop_extract_characters 从剧本提取角色卡（或 workshop_set_characters 直接写入）
 4) workshop_build_storyboard 拆分分镜（或 workshop_set_storyboard 直接写入）
-5) workshop_generate_image 为镜头 / 角色生图（channel: "api"；提交即回 taskId，不等出图）；
+5) workshop_generate_image 为镜头 / 角色生图（channel: "api"；默认提交即回 taskId，不等出图）；
    批量传 shotIds 或 only:"missing"|"stale"（可单独用 = 全量过滤），逐镜返回 { ok, failed:[{shotId,error}] }
+   生图后可先 workshop_get_image(shotId/characterId 或 url) 把图作为 MCP image 内容取回来看看（默认最长边 ≤1024），
+   确认构图 / 角色一致后再决定是否重出；单镜也可直接 workshop_generate_image(returnImage: true) 同步取回 image 块
 6) workshop_submit_video 提交视频任务（channel: "api"，提交即回 taskId）；同样支持 shotIds 批量与 only 过滤
 7) workshop_poll_task（taskId 或 taskIds 批量）有界等待 waitSeconds≤60，未完成回 pending（超时不是失败）；
    视频也可 workshop_poll_video 按 shotId / shotIds 批量查
@@ -94,6 +96,7 @@ export const SERVER_INSTRUCTIONS = `工坊（Workshop）创作流水线工具集
 镜头用 shotOffset/shotLimit 分页，镜头全文才用 shotDetail:"full"；不要每次都拉整份剧本与全部镜头全文。
 自主执行优先用复合工具 workshop_run_to_next_stop（薄封装 run.start + 有界轮询到下一停点），
 不必逐阶段手动串；也可 workshop_get_run_status 看状态，workshop_run_pause / resume / approve / cancel 干预同一份 run。
+评审与重出单镜：workshop_review_script / workshop_revise_script / workshop_review_shot / workshop_review_shot_image / workshop_review_character / workshop_autoselect_shot / workshop_regenerate_shot（mode=gacha|reprompt，可选 newPrompt）；裁决写回与界面同一份 production。
 所有写操作都需要 sessionId 参数（来自 create_session 的返回）。
 每个会话绑定一个界面项目（projectId）：人与 AI 读写同一份 production——
 外部 AI 写入的内容在界面刷新即见，界面里的改动 AI 下一次 get_session 就能读到。`;
