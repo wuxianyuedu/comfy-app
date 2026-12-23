@@ -66,7 +66,7 @@ import { createCallerFactory } from "~/server/api/trpc";
 import { asRecord, isPlainRecord } from "~/lib/is-record";
 import { runRouter } from "~/server/api/routers/run";
 import { productionRepository } from "~/lib/core/repository-production";
-import { scriptDigestOf } from "~/lib/production/run-types";
+import { DEFAULT_RUN_FILM_OPTIONS, scriptDigestOf } from "~/lib/production/run-types";
 import { normalizeScriptReviewState } from "~/lib/production/review-types";
 import { getTestDb, seedUser } from "../../../../tests/helpers/test-db";
 import { errorEnvelope, makeCtx } from "../../../../tests/helpers/trpc";
@@ -484,9 +484,9 @@ describe("run.autoselectShot（FR-QA-04④ · #2612）", () => {
     expect(res.winnerImageUrl).toBe("/generated/task-w/1.png");
   });
 });
-
 describe("run 控制路由原子合并（#3960）", () => {
   const engineProgress = {
+    ...DEFAULT_RUN_FILM_OPTIONS,
     stage: "shots" as const,
     log: [
       {

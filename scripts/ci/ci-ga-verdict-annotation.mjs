@@ -151,20 +151,25 @@ export function classifyBind(map, win = {}) {
  * @param {{now: () => number, start: number, json?: boolean}} run 本跑运行窗口（起点 = 开跑时刻，毫秒）
  *   与输出档：`json` 为真时**一行散文都不发**（`--json` 的契约是「只给一行机器读数」，
  *   归属这一档的降级/矛盾话术属于散文，机器档里由那一行的 `code` 承载结论）
- * @returns {{consult: (status: {sn: string, stale?: {at: string} | null}) => Promise<{cls: string, decided: boolean}>, resolve: (status: {sn: string, stale?: {at: string} | null}, verdict: number, noFact: number) => Promise<number>, seen: () => number}}
+ * @returns {{consult: (status: {sn: string, stale?: {at: string} | null}) => Promise<{cls: string, decided: boolean}>, resolve: (status: {sn: string, stale?: {at: string} | null}, verdict: number, noFact: number) => Promise<number>, seen: () => number, lastBinding: () => {decided: boolean, sn: string, build: string, pr: string}}}
  *   `consult` 给「这一档绑定定没定案」（`decided` 为真 ⇒ 调用方可以省掉自报身份链那一问）；
  *   `resolve` 返回这一档该用的退码：绑定命中 ⇒ 调用方给的 `verdict`；其余 ⇒ 原样传回的
- *   `noFact`（本模块不 import 退码表，保持零依赖）。两者共用同一份按 sn 的缓存，只发一问。
+ *   `noFact`（本模块不 import 退码表，保持零依赖）；`lastBinding` 给最近一次问过的绑定
+ *   读数（凭证层话术消费：定案就念定案）。前两者共用同一份按 sn 的缓存，只发一问。
  */
 
 export function bindChannel(target, run) {
   const reader = { ...target, fetchImpl: target.fetch };
-  /** @type {Map<string, {cls: BindClass, build: string, at: number, decided: boolean}>} */
+  /** @type {Map<string, {cls: BindClass, build: string, at: number, decided: boolean, pr: string}>} */
   const bySn = new Map();
   /** 每个 sn 已经问过几次（只在传输失败时计数，用来给「不缓存」那一档设上限）。 */
   const attempts = new Map();
   /* 「这一轮为什么没问自报身份链」只念一次：降级动作要说得出，但不随轮询刷屏。 */
   const demoted = new Set();
+  /* 最近一次问过的绑定读数（`decided` / 回调 build 号 / 注解自报的 PR 号）。
+   * 给凭证层话术用：绑定定案时「凭什么是绿的」该念定案，不该念「归属未认出」。 */
+  /** @type {{decided: boolean, sn: string, build: string, pr: string}} */
+  let last = { decided: false, sn: "", build: "", pr: "" };
 
   /** 问一次、按 sn 缓存，并念出这一档的归属读数。`decided` = 绑定定案（命中且不与旧行矛盾）。
    * @param {{sn: string, stale?: {at: string} | null}} status 这一行 status 的读数
@@ -191,6 +196,9 @@ export function bindChannel(target, run) {
      * @type {{at: number, build: string, cls: BindClass}} */
     const unread = { at: 0, build: "", cls: "unknown" };
     const hit = answered ? classifyBind(read.map, { runStartMs: run.start, sn }) : unread;
+    /* 注解自报的 PR 号（ga-pr）：绑定命中时它在手，凭证层话术直接消费它，不再去读
+     * 回调日志正文（那是骨架档读不到的那条路）。 */
+    const pr = answered ? String(read.map["ga-pr"] ?? "") : "";
     const startSec = Math.floor(run.start / 1000);
     /** @type {string} 这一档要念的那一行（四个分支各自给一份，没有「不念」那一支了）。 */
     let line;
@@ -236,14 +244,17 @@ export function bindChannel(target, run) {
           );
         }
       }
-      bySn.set(sn, { ...hit, decided });
+      bySn.set(sn, { ...hit, decided, pr });
+      last = { decided, sn, build: hit.build, pr };
       return { cls: hit.cls, decided };
     }
     /* 没答成且还没到重试上限：不落缓存，下一轮再问（不把一次抖动钉成一整跑的缺席）。 */
+    last = { decided: false, sn, build: "", pr: "" };
     return { cls: hit.cls, decided: false };
   }
 
   return {
+    lastBinding: () => last,
     /** 先问一次绑定：`decided` 为真 ⇒ 调用方可以**不发**自报身份链那一问（候选一降级）。 */
     async consult(status) {
       const asked = await ask(status);

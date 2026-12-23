@@ -14,6 +14,7 @@
 // 真实网络只在 main() 里发生，`--dry-run` 只打印将要发出的请求。
 // @ts-nocheck -- 对外 CLI 入口：一次跑到底的编排，读 tRPC 回包（形状由服务端路由决定）
 
+import { readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
@@ -106,8 +107,9 @@ export async function driveFilmRun(opts, deps) {
   return { snapshot, timedOut: false, polls };
 }
 
-const HELP = `用法:
+export const HELP = `用法:
   pnpm agent:film --project <proj_..> --idea "创意" [选项]   # 发起并观察一次自主成片
+  pnpm agent:film --project <proj_..> --script-file 剧本.md [选项]  # 直接写剧本（跳过 LLM 扩写）
   pnpm agent:film --project <proj_..> --pause|--resume|--approve|--cancel   # 控制一次在跑的 run
   pnpm agent:status --project <proj_..> [--url <appBase>] [--json]   # 只查询当前 run 状态
   pnpm agent:film --list-projects [--url <appBase>]                  # 列出界面项目列表里的全部项目
@@ -119,14 +121,57 @@ const HELP = `用法:
   --regenerate-shot <shotId> --mode gacha|reprompt [--new-prompt "..."]
   选项:
   --episode <episodeId> 把项目挂到某一集（--new 经 create_session，否则经 run.start）
+  --visual-bible-file <md> 视觉圣经文件（并入逐镜提示词）  --negative-extra "…" 额外负面提示词
+  --style <slug> 风格锚  --size "16:9" --clarity 2k 画幅  --fps 24 帧率
+  --script-file <md> 直接写入剧本（跳过 LLM 扩写；--idea 仍可作执行目标，上限 500 字符）
   --image-workflow <id> 逐镜生图  --video-workflow <id> 出片视频工作流
   --approval auto|stage|shot (默认 auto)  --auto-review 生图后自动评审、不合格抽卡重出
   --auto-approve 审批停点自动批准并继续观察（默认停在停点、退码 10）
   --url <appBase> (默认 ${defaultBaseUrl()}，来自 .env 的 COMFYAPP_PORT → 按检出路径推导 → 兜底)
   --poll <ms> (默认3000)  --timeout <ms> (默认1800000)  --dry-run  --json  --status  --list-projects  --new "<创意>"
+  --help (或 -h) 打印本帮助
+  注: --idea 服务端上限 500 字符（本地先校验并给可读错误）
   退出码: 0=done  1=failed  2=用法错误  3=超时  10=awaiting_approval  11=paused  12=cancelled
   --json 的输出始终带 outcome 字段（done / failed / timeout / awaiting_approval / paused / cancelled / unknown）。
 `;
+
+/**
+ * 把文件类入参读进 opts（视觉圣经 / 剧本），返回可读错误列表。
+ * 读取放在主文件（纯逻辑层不发 IO）：读不到或空文件都按用法错返回，不等 tRPC 报错。
+ * @param {FilmCliOpts} opts @returns {string[]}
+ */
+export function loadInputFiles(opts) {
+  const errors = [];
+  if (opts.visualBibleFile) {
+    try {
+      const text = readFileSync(opts.visualBibleFile, "utf8");
+      if (text.trim() === "") {
+        errors.push(`视觉圣经文件为空：${opts.visualBibleFile}`);
+      } else {
+        opts.visualBible = text;
+      }
+    } catch (error) {
+      errors.push(
+        `读不到视觉圣经文件 ${opts.visualBibleFile}：${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+  if (opts.scriptFile) {
+    try {
+      const text = readFileSync(opts.scriptFile, "utf8");
+      if (text.trim() === "") {
+        errors.push(`剧本文件为空：${opts.scriptFile}`);
+      } else {
+        opts.scriptMarkdown = text;
+      }
+    } catch (error) {
+      errors.push(
+        `读不到剧本文件 ${opts.scriptFile}：${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+  return errors;
+}
 
 /** @param {string[]} [argv] @returns {Promise<number>} 进程退出码 */
 export async function main(argv = process.argv.slice(2)) {
@@ -135,7 +180,8 @@ export async function main(argv = process.argv.slice(2)) {
     process.stdout.write(HELP);
     return 0;
   }
-  const errors = validateArgs(opts);
+  const fileErrors = loadInputFiles(opts);
+  const errors = [...fileErrors, ...validateArgs(opts)];
   if (errors.length) {
     process.stderr.write(`${errors.join("\n")}\n\n${HELP}`);
     return 2;

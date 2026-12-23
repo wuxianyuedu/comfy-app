@@ -1,4 +1,4 @@
-// ── 工坊编排器的**共享叶子**（#6444 从 `orchestrator.ts` 拆出）─────────
+// ── 工坊编排器的**共享叶子**（从 `orchestrator.ts` 拆出）─────────
 // 提示词组装与派生（剧本系统提示 / 角色与镜头的 prompt 重算）、远端任务号解析、
 // 会话读取与变更基线（`load`）、会话级写互斥、场景重解析。
 // 这一份不 import 任何同族模块 —— 其余几份与入口都从这里取，方向单一无环。
@@ -90,14 +90,14 @@ export async function load(
   if (!state) {
     throw new Error(`工坊会话不存在：${id}`);
   }
-  /* 变更基线（ISSUE #4730）：改动前的内容快照。updateState 按列与它比对，
+  /* 变更基线：改动前的内容快照。updateState 按列与它比对，
    * 只把会话真正改过的列写进 production —— 慢 IO 期间界面改的其它列
    * （剧本 / 角色卡 / 镜头提示词…）不再被旧快照整列覆盖。 */
   const baseline = structuredClone(state);
   return { state, baseline };
 }
 
-/* 会话级写互斥（ISSUE #3891 / #3895）：下面每个变更函数的形状都是
+/* 会话级写互斥：下面每个变更函数的形状都是
  * 「load 快照 →（数秒到数分钟的）外部调用 → updateState 整包写回」，
  * 快照在读与写之间会过期 —— 并发调用（MCP 超时重试与首叫在飞交叠、
  * 同时给两个镜头生图）会以各自的旧快照互相覆盖（后写者抹掉先写者
@@ -109,7 +109,7 @@ export async function load(
  * 锁内不得再调其它带锁编排函数（会排队等自己 → 死锁）。 */
 export const sessionMutationMutex = new KeyedAsyncMutex();
 
-/* 场景重解析：剧本正文 → 场景数组（#6263 的选择性重生成与 setScript 共用）。 */
+/* 场景重解析：剧本正文 → 场景数组（的选择性重生成与 setScript 共用）。 */
 export function parseScenesFor(meta: ProjectMeta, markdown: string): Array<Scene> {
   return parseIdeaToScenes(markdown, {
     title: meta.title,

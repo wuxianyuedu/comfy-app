@@ -271,7 +271,7 @@ const { collectSizeReports } = require("./file-structure-size-scan.cjs");
 // .tsx 会让逻辑文件同样漏网。行数超了就该拆,与它是不是组件、落在哪一层都无关。
 // App Router 的保留文件(page/layout/route)一并计入。
 // 测试文件与 `.d.ts` 排除:用例体量不是可维护性信号。
-// 与函数长度门禁(check-function-length.cjs §12.13)的分工:那个管**函数**(400 行),
+// 与函数长度门禁(check-function-length.cjs §12.13)的分工:那个管**函数**(300 行),
 // 这个管**文件**(900 行);两条维度不可互相替代,也都是硬闸。
 const sizeScan = collectSizeReports();
 Object.assign(oversizedFiles, sizeScan.oversizedFiles);

@@ -161,6 +161,10 @@
       "what": "对外 CLI 的纯逻辑层：参数解析 / tRPC 调用构造 / 回包解析 / 展示与退码，被 agent-film.mjs 静态 import",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "agent-film-options-lib.mjs": {
+      "what": "对外 CLI 的成片选项纯逻辑层：风格 / 视觉圣经 / 画幅 / 帧率 / 剧本文件旗标解析与校验，被 agent-film-lib.mjs 静态 import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
     "agent-film-project.mjs": {
       "what": "对外 CLI 的项目入口纯逻辑层：project.list 调用构造、MCP 建会话调用构造与回包解析，被 agent-film.mjs 静态 import",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -2104,6 +2108,10 @@
     "ship-gh-logs-url.mjs": {
       "what": "GA run 网页 URL 的纯字符串构造函数",
       "why": "纯数据：被 ship-gh-logs.mjs 与 ship-gh-logs-render.mjs import，断循环依赖用；没有 process.exit、不判成败，不是判据。"
+    },
+    "include-components.mjs": {
+      "what": "覆盖率收集面里组件拆分文件的路径清单数据（被 include.mjs 展开进 COVERAGE_INCLUDE）",
+      "why": "纯数据数组：只列文件路径、没有判决（不读基线、不 exit），由 include.mjs 静态 import；拆份只为避开 include.mjs 的 400 行 lint 上限。"
     }
   }
 }

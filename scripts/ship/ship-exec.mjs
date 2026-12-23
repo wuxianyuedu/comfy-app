@@ -141,6 +141,7 @@ export function commitBudgetMs(env = process.env) {
  *
  * @typedef {{
  *   env?: Record<string, string>,
+ *   maxBuffer?: number,
  *   timeoutMs?: number,
  *   encoding?: "utf8" | "buffer",
  * }} RunnerOpts
@@ -290,6 +291,7 @@ export function makeRunner(cwd) {
       echo: false,
       env: opts.env ? { ...process.env, ...opts.env } : process.env,
       ...(opts.encoding === undefined ? {} : { encoding: opts.encoding }),
+      ...(opts.maxBuffer === undefined ? {} : { maxBuffer: opts.maxBuffer }),
       /* `git archive` 那一流是**整棵树**：本仓实测 79MB，而 `spawnSync` 的缺省上限是
        * 1MB —— 超限的形态不是抛错，是 `status: null`（看起来像「命令没跑成」，实为
        * 「输出太大」）。只在二进制档抬，文本档的既有预算一字不动。 */

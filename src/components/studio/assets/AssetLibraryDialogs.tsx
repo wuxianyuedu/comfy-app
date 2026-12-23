@@ -1,0 +1,65 @@
+"use client";
+
+import { ConfirmDialog } from "~/components/ui/confirm-dialog";
+
+import { AssetDetailModal } from "./AssetDetailModal";
+import type { AssetLibraryController, AssetRow } from "./hooks/use-asset-library";
+
+export type AssetLibraryDialogsProps = {
+  batchDeleteOpen: boolean;
+  controller: AssetLibraryController;
+  onBatchDeleteClose: () => void;
+  onBatchDeleteConfirm: () => void;
+  removeTargetAsset: AssetRow | null;
+  selectedCount: number;
+};
+
+/** 资产库的详情弹窗与两种删除确认（单份 / 多选批量）。 */
+export const AssetLibraryDialogs = ({
+  batchDeleteOpen,
+  controller: c,
+  onBatchDeleteClose,
+  onBatchDeleteConfirm,
+  removeTargetAsset,
+  selectedCount,
+}: AssetLibraryDialogsProps) => {
+  return (
+    <>
+      {/* ── 详情弹窗（完整生成参数） ── */}
+      <AssetDetailModal
+        asset={c.detail}
+        detailError={c.detailError}
+        onClose={c.closeDetail}
+        onRetry={c.retryDetail}
+        open={c.detailId !== null}
+      />
+
+      {/* ── 资产删除确认（非阻塞，与历史页同一纪律） ── */}
+      <ConfirmDialog
+        confirmLabel="删除"
+        danger
+        description={
+          removeTargetAsset === null
+            ? ""
+            : `即将删除「${removeTargetAsset.name}」。资产文件将一并从磁盘清除；原任务的产物不受影响。`
+        }
+        onClose={c.cancelRemove}
+        onConfirm={c.confirmRemove}
+        open={c.removeTarget !== null}
+        title="删除这份资产？"
+      />
+
+      {/* ── 多选批量删除确认（列出数量与磁盘影响） ── */}
+      <ConfirmDialog
+        confirmLabel="批量删除"
+        danger
+        description={`即将删除选中的 ${String(selectedCount)} 份资产。资产文件将一并从磁盘清除；原任务的产物不受影响。`}
+        onClose={onBatchDeleteClose}
+        onConfirm={onBatchDeleteConfirm}
+        open={batchDeleteOpen}
+        pending={c.removingMany}
+        title="删除选中的资产？"
+      />
+    </>
+  );
+};

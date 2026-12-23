@@ -107,7 +107,7 @@ Claude Desktop 示例（`claude_desktop_config.json`；**开发检出专用**，
 }
 ```
 
-## 工具清单（条数以 `src/server/mcp/workshop-mcp.ts` 的 `registerTool` 为准，下表逐条列全 —— 故意不写死数字）
+## 工具清单（以 `src/server/mcp/**` 的 `registerTool` 为权威源，下表逐条列全 —— 故意不写死数字）
 
 | 工具                                   | 作用                                                                                                                                                                                                                                                                                                                                  |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -130,6 +130,13 @@ Claude Desktop 示例（`claude_desktop_config.json`；**开发检出专用**，
 | `workshop_poll_video`                  | 轮询视频任务，完成时回写 `clipUrl`；批量传 `shotIds` 返回 `{ ok, pending, failed: [{ shotId, error }] }`                                                                                                                                                                                                                              |
 | `workshop_get_task_status`             | 按任务 ID 查询生成任务状态（与应用任务同一账本）                                                                                                                                                                                                                                                                                      |
 | `workshop_cancel_task`                 | 按任务 ID 取消生成任务（与应用任务同一账本）                                                                                                                                                                                                                                                                                          |
+| `workshop_review_script`               | 评审整份剧本（文本）：判定写回 `scriptReview`（与界面同一份），回包带 `verdict` 与 `history`                                                                                                                                                                                                                                          |
+| `workshop_revise_script`               | 按上一轮剧本评审的低分维度与问题定向改写剧本，旧版留档 `scriptReview.revisions`（与界面同一份）                                                                                                                                                                                                                                       |
+| `workshop_review_shot`                 | 对单个分镜镜头做文本评审，判定写回 `shot.review`（与界面同一份）                                                                                                                                                                                                                                                                      |
+| `workshop_review_shot_image`           | 对单个分镜镜头已生成图片做视觉评审（看图 + 定妆照），判定写回 `shot.imageReview`（需该镜头已有图片）                                                                                                                                                                                                                                  |
+| `workshop_review_character`            | 对单张角色卡做文本评审，判定写回 `character.review`（与界面同一份）                                                                                                                                                                                                                                                                   |
+| `workshop_autoselect_shot`             | 对同一镜头的 2~4 个候选生图任务逐张视觉评审，均分最高者胜；赢家判定写回 `shot.imageReview`（与界面同一份）                                                                                                                                                                                                                            |
+| `workshop_regenerate_shot`             | 评审不合格后重出单镜：`mode=gacha` 同提示词换种子，`mode=reprompt` 据评审意见改写提示词（可传 `newPrompt`）；镜头退回并 rev 自增（与界面同一份）                                                                                                                                                                                      |
 | `workshop_list_voices`                 | 列出会话内角色音色绑定（`voice` / `voiceId`）、去重音色、匹配 TTS 的工作流候选（`ttsWorkflows`）、BGM 库曲目（`bgmTracks`）与当前会话音频设置（`bgm` / `subtitles` / `ttsWorkflowId`）                                                                                                                                                |
 | `workshop_set_shot_audio`              | 逐镜配音（TTS）：文本取 `text` 或镜头 `dialogue`，音色取 `voiceId`（缺省沿用镜头覆写 / 角色 `voiceId` / `voice.timbre`），可传 `speed` / `ttsWorkflowId`；有界等待 `waitSeconds≤55`，成功回写 `shot.audioUrl`，超时回 `pending` + `taskId`（后台继续等并自动回写）                                                                    |
 | `workshop_upload_audio`                | 导入外部音频为镜头对白轨：`dataUrl`（`audio/*;base64`）或本机 `path`（MP3/WAV/M4A/AAC/FLAC/OGG/OPUS/WEBM，≤100MB），音频收进产物根下 `audio/workshop/<sessionId>/`（`generated/<媒体类型>/…` 布局）并回写 `shot.audioUrl`                                                                                                             |
@@ -192,6 +199,21 @@ CLI 自己也能站在项目这一侧：`pnpm agent:film --list-projects` 列出
 全部项目（id / 名称 / 上次更新），`pnpm agent:film --new "一句话创意"` 自建项目后
 立即发起 run —— 它走应用内 MCP 的同一个 `workshop_create_session` 工具拿 projectId，
 不为 CLI 另立第二套建项目逻辑。两者都走与应用同端口的解析器，`--url` 可覆盖。
+
+照制作 playbook 走时，CLI 的成片参数与 `run.start` 同名贯通：
+
+```bash
+pnpm agent:film --project proj_... \
+  --visual-bible-file bible.md --negative-extra "no neon" \
+  --style <skill-slug> --size "16:9" --clarity 2k --fps 24 \
+  --episode ep_... --script-file script.md \
+  --image-workflow <img-wf> --video-workflow <vid-wf> --approval auto
+```
+
+`--script-file` 会在起跑前把剧本写进项目（跳过 LLM 从一句话扩写）；`--idea` 服务端上限
+500 字符，CLI 先校验并给可读错误。`--visual-bible-file` / `--negative-extra` 会并入逐镜生图
+与成片提示词；`--style` 走风格锚，`--size` / `--clarity` / `--fps` 落成片与逐镜参数；
+`--episode` 把项目挂到该集，成片随集归档。
 
 ## 范围与限制
 

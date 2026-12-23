@@ -399,7 +399,7 @@ jsPlugin 承接，`react-hooks/*` 12 条已随退役删除。oxlint 现已原生
 
 20. **禁止跨文件复制实现（孪生对），默认地址不得各处硬编码**（ISSUE #536 / §12.12、§12.14）：逐行重合 ≥75% **且** 两边 ≥60 行即判定为孪生，由 `scripts/gates/check-code-duplication.cjs` **硬闸**阻断（存量已清零，无基线文件、无 `--update`）；修法是**抽共享模块让两边只留差异**（不是「两边一起改」），共享内核里不许放任何一侧的传输层代码（`server-only` / Next 落盘 / 纯 Node 读文件都由入口注入）。本机默认端口与回环地址只在 `src/lib/endpoints.ts` 定义一次，别处一律 import；回环主机写 `127.0.0.1` 不写 `localhost`（Node fetch 会先解析成 `::1`）。**同一段样板被抄进 N 个测试文件**不在这一层的量程里（判据按整文件算重合），它既不会红、把面扩到 `tests/**` 也不会抓到 —— 那种重复的出路是抽共享实现体（`vi.mock` 的声明留在各文件、工厂体共用，见 `tests/helpers/wire-mock-boundary.ts` 与 §12.12 那段边界）。
 
-21. **函数长度阈值 400 行（Rust 120 行）即阻断，硬闸**（ISSUE #536 / §12.13）：`scripts/gates/check-function-length.cjs` 命中即阻断（存量已清零，无基线文件、无 `--update`）。**Rust 壳同维度阈值 120 行**（`scripts/gates/check-rust-function-length.cjs` 扫 `src-tauri/src/**`；结构化编排的自然长度比 TSX 短）。R5 管**文件**行数、本条管**函数**行数，两条维度不可互相替代；括号与 Rust 字符串的识别细节见 §12.13 / §12.13.1。
+21. **函数长度阈值 300 行（Rust 120 行）即阻断，硬闸**（§12.13）：`scripts/gates/check-function-length.cjs` 命中即阻断（存量已清零，无基线文件、无 `--update`）。硬闸按 400 → 300 → 200 分步收紧，当前是 300 行（新代码目标值仍是 200 行，存量只减不增）。**Rust 壳同维度阈值 120 行**（`scripts/gates/check-rust-function-length.cjs` 扫 `src-tauri/src/**`；结构化编排的自然长度比 TSX 短）。R5 管**文件**行数、本条管**函数**行数，两条维度不可互相替代；括号与 Rust 字符串的识别细节见 §12.13 / §12.13.1。
 
 22. **`src/lib` 是门禁的一等公民，不是盲区**（ISSUE #575 / §18）：**lib 不得 import 视图层**（`src/components/**`、`src/app/**`）——`lib` 是被 `components` / `app` / `server` 共同依赖的地基；需要共享的类型下沉到 `src/lib` 下的类型模块（实例：`src/lib/workflow/workflow-io-types.ts`）。由 `oxlint.parity.config.mjs` / `oxlint.config.ts` 的 `boundaries` 强制，**元素顺序是语义**（`src/lib/core/**` 等数据层须排在 `src/lib/**` 之前，见 §18.3）。**Node-only 三选一，不许「都没有」**（§18.4）：全部出口只能服务端用 → `import "server-only"`；同领域服务端拆件 → `.server.ts`；纯 Node 宿主（由 `scripts/*.mjs` 动态加载，如 `src/lib/process/kill-process-tree.ts`）→ 两者都不加（给它加 `server-only` 会让启动编排直接崩，`server-only` 入口就是 `throw`）。**新增守卫前先查是否已有更强的一条**：客户端打包安全已由 `tests/client-bundle-node-builtins.test.ts`（从 `"use client"` 入口 DFS 可达性 + 完整引用链）守住，别再写「检查有没有 `server-only`」的第二判据。**R5 超 900 行文件即阻断**（**硬闸**，无基线、无 `--strict`、无 `--update`：存量已清零，
     「手改 JSON 就能登记新违规」那条通道已经收掉，所以判据就退化成一句「这份文件现在
@@ -599,7 +599,7 @@ jsPlugin 承接，`react-hooks/*` 12 条已随退役删除。oxlint 现已原生
     工具侧同批跟上：PR 标题不再带「`(` + `#` + 数字 + ``)`」、squash 提交信息因此不带 tracker 号、
     关单只由 `--close-issue` 参数驱动（标题取号只是它的并集来源之一，参数单独够用）。
     执行者：`scripts/gates/check-issue-refs.mjs`（纯文本、零网络；改动面只看新增行，命中即阻断；
-    `--all` 是存量读数档，列出不判红；改动面取不到退 2，不冒充"都干净"）。
+    `src/server/mcp/**`例外：工具描述原样外发给 AI 客户端，改动任一文件即整文件判、存量旧号也不放过；`--all` 是存量读数档，列出不判红；改动面取不到退 2，不冒充"都干净"）。
     口径与替代写法三条见 [13-提交与-code-review.md](docs/standards/13-提交与-code-review.md) §13.13。
 
 35. **代码按第 19 章的两把尺写：新代码按目标值，存量只减不增，豁免一条是一条**（规范正文见

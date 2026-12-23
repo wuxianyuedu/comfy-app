@@ -7,13 +7,8 @@
 import React from "react";
 
 import { Alert } from "~/components/ui/alert";
-import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
-import { MediaThumbnail } from "~/components/ui/media-thumbnail";
-import { ProgressBar } from "~/components/ui/progress-bar";
-import { SelectChip } from "~/components/ui/select-chip";
 import { StatusBadge as StatusBadgePrimitive } from "~/components/ui/status-badge";
-import { Textarea } from "~/components/ui/textarea";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { comfyImageUrl } from "~/lib/media/media-url";
 import type { ReferenceRole } from "~/lib/workshop/reference-roles";
@@ -29,6 +24,7 @@ import { ShotCoverageSection } from "./ShotCoverageSection";
 import { ShotSegmentsSection } from "./ShotSegmentsSection";
 import { ShotReferenceRolesSection } from "./ShotReferenceRolesSection";
 import { ShotJudgementSection } from "./ShotJudgementSection";
+import { ShotInspectorGenerateSection, ShotInspectorPromptSection } from "./ShotInspectorParts";
 import { formatShotIndex } from "./ShotFilmStrip";
 import { SHOT_STATUS_LABEL } from "./shot-status-config";
 import { REFERENCE_IMAGE_MAX } from "./hooks/use-reference-image-group";
@@ -132,61 +128,13 @@ export const ShotInspector = ({
         </span>
       </div>
 
-      <Disclosure
-        className="text-ink-bright justify-between px-3 py-2 text-xs font-medium"
-        defaultOpen
-        marker="chevron"
-        panelClassName="border-border/60 border-t px-3 py-2.5"
-        trigger="画面与提示词"
-      >
-        {shot.status === "running" && (
-          <ProgressBar
-            className="mb-2"
-            minVisible={4}
-            showValue={false}
-            trackClassName="bg-elevated h-1"
-            value={progress}
-          />
-        )}
-        <p className="text-ink-muted text-2xs mb-1.5">
-          {busyCount > 0 && shot.status === "running"
-            ? progress > 0
-              ? `生成中 ${Math.round(progress)}%`
-              : "排队中…"
-            : typeof shot.duration === "number"
-              ? `时长 ${shot.duration}s`
-              : "时长未定"}
-        </p>
-        {/* 画面在前、提示词在后：这一段里「现在长什么样」比「改了哪几个字」更该先看到。 */}
-        {shot.imageUrl !== undefined && shot.imageUrl !== "" ? (
-          <MediaThumbnail
-            alt={shot.sceneHeading}
-            className="border-border bg-bg mb-2 max-h-56 w-full rounded-lg border object-contain"
-            src={shot.imageUrl}
-          />
-        ) : (
-          <div className="border-border bg-bg text-ink-fainter text-2xs mb-2 grid aspect-video w-full place-items-center rounded-lg border border-dashed">
-            {shot.status === "running" ? "生成中…" : "尚未生成画面"}
-          </div>
-        )}
-        <Textarea
-          className="field-sizing-normal border-border bg-bg text-ink placeholder:text-ink-muted focus-visible:border-primary max-h-56 min-h-0 overflow-y-auto rounded-md px-2 py-1.5 text-xs"
-          onChange={(event) => {
-            onPromptChange(shot.id, event.target.value);
-          }}
-          placeholder="生图提示词（自动预填自分镜与角色卡，可手动修改）"
-          rows={4}
-          value={shot.prompt}
-        />
-        {error !== undefined && error !== "" && (
-          <Alert
-            className="text-2xs mt-1 block rounded-md border-transparent px-2 py-1"
-            variant="danger"
-          >
-            {error}
-          </Alert>
-        )}
-      </Disclosure>
+      <ShotInspectorPromptSection
+        busyCount={busyCount}
+        error={error}
+        onPromptChange={onPromptChange}
+        progress={progress}
+        shot={shot}
+      />
 
       <Disclosure
         className="text-ink-bright justify-between px-3 py-2 text-xs font-medium"
@@ -321,83 +269,19 @@ export const ShotInspector = ({
         />
       </Disclosure>
 
-      <Disclosure
-        className="text-ink-bright justify-between px-3 py-2 text-xs font-medium"
-        defaultOpen
-        marker="chevron"
-        panelClassName="border-border/60 border-t px-3 py-2.5"
-        trigger="生成"
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            className="h-auto rounded-lg px-4 py-1.5"
-            disabled={shot.status === "running" || !shot.prompt || !modelReady}
-            onClick={() => {
-              onGenerate(shot);
-            }}
-            size="xs"
-            variant="outline"
-          >
-            {shot.status === "running"
-              ? "生成中…"
-              : shot.imageUrl !== undefined && shot.imageUrl !== ""
-                ? "重新生成"
-                : "生成此镜头"}
-          </Button>
-          <span className="text-ink-muted text-2xs">先用这一镜试参数，确认后回上方批量出图。</span>
-          {isLocal && (
-            <>
-              <div aria-label="抽卡张数" className="flex items-center gap-1" role="radiogroup">
-                {[2, 3, 4].map((n) => (
-                  <SelectChip
-                    className="text-2xs"
-                    disabled={gachaBusy || shot.status === "running"}
-                    key={n}
-                    onClick={() => {
-                      setGachaCount(n);
-                    }}
-                    selected={gachaCount === n}
-                    shape="segment"
-                  >
-                    ×{n}
-                  </SelectChip>
-                ))}
-              </div>
-              <Button
-                className="h-auto rounded-lg px-3 py-1.5"
-                disabled={gachaBusy || shot.status === "running" || !shot.prompt || !modelReady}
-                onClick={() => {
-                  onGacha(shot, gachaCount);
-                }}
-                size="xs"
-                variant="secondary"
-              >
-                {gachaBusy ? "优选中…" : "抽卡优选"}
-              </Button>
-            </>
-          )}
-          {shot.status === "running" && shot.taskId !== undefined && shot.taskId !== "" && (
-            <Button
-              className="text-ink-muted hover:text-ink bg-subtle hover:bg-surface-2 h-auto rounded-lg px-3 py-1.5"
-              onClick={() => {
-                onCancel(shot);
-              }}
-              size="xs"
-              variant="secondary"
-            >
-              取消
-            </Button>
-          )}
-        </div>
-        {shot.taskId !== undefined && shot.taskId !== "" && (
-          <div className="mt-1.5 flex min-w-0 items-baseline gap-1">
-            <span className="text-faint text-3xs shrink-0">任务</span>
-            <TruncatedText className="text-faint text-3xs min-w-0 truncate">
-              {shot.taskId}
-            </TruncatedText>
-          </div>
-        )}
-      </Disclosure>
+      <ShotInspectorGenerateSection
+        gachaBusy={gachaBusy}
+        gachaCount={gachaCount}
+        isLocal={isLocal}
+        modelReady={modelReady}
+        onCancel={onCancel}
+        onGacha={onGacha}
+        onGachaCountChange={(count) => {
+          setGachaCount(count);
+        }}
+        onGenerate={onGenerate}
+        shot={shot}
+      />
     </aside>
   );
 };

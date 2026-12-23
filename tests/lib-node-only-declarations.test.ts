@@ -63,7 +63,10 @@ const PURE_NODE_HOSTS = [
   // （`-complete` 下载产物、`-manifest` 写 manifest/workflow.json），入口本身已无 Node 内建 import。
   // ⚠️ 传递闭包里 `./client`、`./executor-history`、`./executor-continuation` 仍静态引 server-only 侧，
   // 故登记**不是**「现在就能在纯 Node 里 import 本模块」的承诺，只是标迁移方向 + 消化 scanner 的 unguarded。
+  // 收口落盘辅助件（从 complete 拆出）：与 complete.ts 同一纯 Node 宿主，顶层只有
+  // node:fs / node:path，不引 server-only 侧模块，按第三类一起登记。
   "src/lib/comfyui/executor-finalize-complete.ts",
+  "src/lib/comfyui/executor-finalize-complete-helpers.ts",
   "src/lib/comfyui/executor-finalize-manifest.ts",
   // outbound-url-core.ts（#4452）：出网 SSRF 判据的唯一实现，须同时被 Next 服务端
   // （经 `outbound-url.server.ts` 薄再导出）与**纯 Node 宿主**（MCP/stdio 通道的

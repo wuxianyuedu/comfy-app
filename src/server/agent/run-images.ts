@@ -11,6 +11,8 @@ import { productionRepository } from "~/lib/core/repository-production";
 import { synthesizeFirstFrame } from "~/lib/comfyui/firstframe";
 import { randomSeed } from "~/lib/comfyui/random-seed";
 import { shotSizeFor } from "~/lib/film/film-size";
+import type { SizeSpec } from "~/lib/media/size-presets";
+import { appendPromptOnce } from "~/lib/workshop/prompt-builder";
 import { asRecord } from "~/lib/is-record";
 import {
   approvableShotIds,
@@ -53,15 +55,24 @@ function isShotArray(v: unknown): v is Array<Shot> {
 async function generateOneShotImage(
   shot: Shot,
   row: Production,
-  opts: { projectId: string; userId: string; workflowId: string },
+  opts: {
+    negativeExtra: string;
+    projectId: string;
+    size: SizeSpec | null;
+    userId: string;
+    visualBible: string;
+    workflowId: string;
+  },
 ): Promise<{ imageUrl?: string; previewUrl?: string; status: "done" | "failed" }> {
+  const prompt = appendPromptOnce(shot.prompt, opts.visualBible);
+  const negative = appendPromptOnce(shot.negativePrompt || "", opts.negativeExtra);
   let previewUrl: string | undefined;
   if (shot.previewUrl === undefined || shot.previewUrl === "") {
     const preview = await generateShotPreview({
-      negative: shot.negativePrompt || undefined,
+      negative: negative || undefined,
       params: shot.params,
       projectId: opts.projectId,
-      prompt: shot.prompt,
+      prompt,
       userId: opts.userId,
       workflowId: opts.workflowId,
     });
@@ -86,13 +97,13 @@ async function generateOneShotImage(
     const { imageUrl } = await synthesizeFirstFrame({
       userId: opts.userId,
       workflowId: opts.workflowId,
-      prompt: annotation === "" ? shot.prompt : `${shot.prompt}, ${annotation}`,
-      negative: shot.negativePrompt || undefined,
+      prompt: annotation === "" ? prompt : `${prompt}, ${annotation}`,
+      negative: negative || undefined,
       projectId: opts.projectId,
       referenceImages: references.map((reference) => reference.url),
       seed: randomSeed(),
-      /* 与逐镜视频任务同一份场景无关画幅：首帧与潜空间同尺寸。 */
-      size: shotSizeFor(asRecord(shot.params)?.size),
+      /* run 指定了画幅就优先用它；否则沿用镜头 params 里的尺寸表达。 */
+      size: shotSizeFor(opts.size ?? asRecord(shot.params)?.size),
     });
     return { imageUrl, previewUrl, status: "done" };
   } catch {
@@ -155,8 +166,11 @@ export async function execImages(
       continue;
     }
     const result = await generateOneShotImage(shot, row, {
+      negativeExtra: run.negativeExtra || row.negativeExtra || "",
       projectId,
+      size: run.size,
       userId,
+      visualBible: run.visualBible || row.visualBible || "",
       workflowId: run.imageWorkflowId,
     });
     produced.set(shot.id, result);

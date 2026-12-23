@@ -108,7 +108,7 @@ export function createHttpMediaExecutor(baseUrl: string): WorkshopMediaExecutor 
     }): Promise<MediaTaskStatus & { pending?: boolean; url?: string }> {
       return get(baseUrl, "/api/trpc/workshop.getVideoStatus", input);
     },
-    /* 状态查询收口到应用执行器（ISSUE 7032）：成片合成任务的账本在应用进程里
+    /* 状态查询收口到应用执行器：成片合成任务的账本在应用进程里
      * （compose:<sessionId>），task.get 只认工作流任务行 —— 经 workshop.getTaskStatus
      * 两条都查得到。 */
     async getTaskStatus(taskId: string): Promise<MediaTaskStatus> {

@@ -1,0 +1,108 @@
+// 逐镜生图带上 run 的视觉圣经 / 负面尾巴，并优先用 run.size 作为画幅。
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("~/server/db", async () => {
+  const { createTestDb } = await import("../../../tests/helpers/test-db");
+  return { db: createTestDb() };
+});
+const logger = vi.hoisted(() => ({
+  debug: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+}));
+vi.mock("~/lib/core/logger", () => ({ logger }));
+const synthesizeFirstFrame = vi.hoisted(() =>
+  vi.fn((_opts: Record<string, unknown>) =>
+    Promise.resolve({ imageUrl: "/api/generated/x.png", taskId: "t1" }),
+  ),
+);
+vi.mock("~/lib/comfyui/firstframe", () => ({ synthesizeFirstFrame }));
+const generateShotPreview = vi.hoisted(() => vi.fn(() => Promise.resolve(null)));
+vi.mock("~/server/film/preview", () => ({ generateShotPreview }));
+
+import { productionRepository } from "~/lib/core/repository-production";
+import { normalizeProductionRun, toRunView } from "~/lib/production/run-types";
+import { execImages } from "~/server/agent/run-images";
+import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
+
+const tdb = getTestDb();
+const USER = "user-a";
+const PROJ = "proj_img";
+
+async function seedRow() {
+  await productionRepository.upsertForUser(USER, {
+    id: PROJ,
+    title: "T",
+    type: "short_video",
+    tone: "",
+    logline: "",
+    scriptMarkdown: "# 剧本",
+    scenes: [],
+    characters: [],
+    shots: [
+      {
+        id: "a",
+        index: 0,
+        prompt: "原提示词",
+        negativePrompt: "原负面",
+        characterIds: [],
+        referenceImages: [],
+        params: { size: { ratio: "9:16 竖屏", clarity: "1M", multiple: 64 } },
+      },
+    ],
+    progress: { stage: "script", rendered: false },
+  });
+  const row = await productionRepository.getForUser(USER, PROJ);
+  if (!row) {
+    throw new Error("seed 失败");
+  }
+  return row;
+}
+
+beforeEach(() => {
+  tdb.$reset();
+  vi.clearAllMocks();
+  seedUser(tdb, { id: USER, email: "a@test.dev" });
+});
+
+describe("execImages · run 成片参数", () => {
+  it("生图 prompt 含 visualBible、negative 含 negativeExtra；size 优先 run.size 比例", async () => {
+    const row = await seedRow();
+    const run = normalizeProductionRun({
+      status: "running",
+      imageWorkflowId: "wf_img",
+      visualBible: "冷蓝夜景",
+      negativeExtra: "no neon",
+      size: { ratio: "16:9", clarity: "2k" },
+    });
+    const view = toRunView(row);
+    const res = await execImages(USER, PROJ, run, row, { shotIds: ["a"], view });
+    expect(res.ok).toBe(true);
+    const arg = synthesizeFirstFrame.mock.calls[0]?.[0] ?? {};
+    expect(String(arg.prompt)).toContain("原提示词");
+    expect(String(arg.prompt)).toContain("冷蓝夜景");
+    expect(String(arg.negative)).toContain("原负面");
+    expect(String(arg.negative)).toContain("no neon");
+    expect(arg.size).toEqual({ ratio: "16:9 横屏", clarity: "1M", multiple: 64 });
+  });
+
+  it("run 未给 size 时回落镜头 params 里的画幅", async () => {
+    const row = await seedRow();
+    const run = normalizeProductionRun({ status: "running", imageWorkflowId: "wf_img" });
+    const view = toRunView(row);
+    await execImages(USER, PROJ, run, row, { shotIds: ["a"], view });
+    const arg = synthesizeFirstFrame.mock.calls[0]?.[0] ?? {};
+    expect(arg.size).toMatchObject({ ratio: "9:16 竖屏" });
+  });
+
+  it("run 未带圣经/负面时回落项目行上的视觉圣经与负面清单", async () => {
+    const row = { ...(await seedRow()), visualBible: "项目圣经", negativeExtra: "项目负面" };
+    const run = normalizeProductionRun({ status: "running", imageWorkflowId: "wf_img" });
+    const view = toRunView(row);
+    await execImages(USER, PROJ, run, row, { shotIds: ["a"], view });
+    const arg = synthesizeFirstFrame.mock.calls[0]?.[0] ?? {};
+    expect(String(arg.prompt)).toContain("项目圣经");
+    expect(String(arg.negative)).toContain("项目负面");
+  });
+});

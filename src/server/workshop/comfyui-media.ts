@@ -1,5 +1,5 @@
 /* sequential-await: 流式读取必须逐块等待，无法并行 */
-// #6444 拆件：本地 ComfyUI 通道的**媒体与设置写回层**（会话输出目录 / 远程媒体读取上限 /
+// 拆件：本地 ComfyUI 通道的**媒体与设置写回层**（会话输出目录 / 远程媒体读取上限 /
 // 拉取到缓冲 / 设置持久化）。依赖设置层，方向单一。
 
 import { promises as fs } from "node:fs";
@@ -77,8 +77,8 @@ export async function readResponseBufferCapped(res: Response, maxBytes: number):
       chunks.push(value);
     }
   } finally {
-    /* 超限抛出时取消流（收口在 `cancelBodyReader`，ISSUE #4796）：releaseLock
-     * 不停上游，剩余字节会继续进无人读取的 socket 直到超时（ISSUE #4218）；
+    /* 超限抛出时取消流（收口在 `cancelBodyReader`）：releaseLock
+     * 不停上游，剩余字节会继续进无人读取的 socket 直到超时；
      * 正常读完时 cancel 是无操作。 */
     cancelBodyReader(reader);
   }
@@ -116,7 +116,7 @@ export async function fetchToBuffer(ref: string): Promise<Buffer> {
   }
   const res = await safeFetch(ref, {
     signal: AbortSignal.timeout(30_000),
-    /* 参考图引用按「远程媒体」口径校验：只放行公网目标（#4724）。 */
+    /* 参考图引用按「远程媒体」口径校验：只放行公网目标。 */
     scenario: "remote-media",
   });
   if (!res.ok) {

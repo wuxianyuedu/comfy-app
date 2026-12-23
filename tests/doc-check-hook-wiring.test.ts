@@ -758,7 +758,7 @@ const SECOND_TIER: ReadonlyArray<readonly [string, string, string]> = [
     "node scripts/gates/check-code-duplication.cjs --staged",
   ],
   [
-    "函数长度(硬闸，>400 行即阻断)",
+    "函数长度(硬闸，>300 行即阻断)",
     "check-function-length.cjs",
     "node scripts/gates/check-function-length.cjs --staged",
   ],
@@ -1051,7 +1051,7 @@ const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
    * 一次提交都不判它，于是「把某个函数写长」第一次被看见是在平台 CI（#5697 的现场）。
    * 它判的是**这次提交自身的形态**（暂存面里那些文件里的函数有多长），合 D0 第①条口径；
    * 成本靠 `--staged` 增量档压住（只扫这次改动的那几份文件，本机 0.33s）。 */
-  ["函数长度(硬闸，>400 行即阻断)", "node scripts/gates/check-function-length.cjs --staged"],
+  ["函数长度(硬闸，>300 行即阻断)", "node scripts/gates/check-function-length.cjs --staged"],
   /* 第二批挪进 D0 的七条（#5824）：此前也只在 D 组跑 —— 而**推送那一跳走的是 light
    * 档**（只跑 D0 那几条）⇒ 本地一次都不跑，红只能等平台 CI 那一次往返才现形。
    * 七条本来就都是增量档（`--staged`），也都判「这次提交自身的形态」；本机实测单条

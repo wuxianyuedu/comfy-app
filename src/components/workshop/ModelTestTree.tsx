@@ -10,20 +10,12 @@
 // （§16.2.4.39）；树构建在 model-test-tree.ts、取数在 hooks/use-model-test-tree.ts，
 // 本文件只管交互与渲染（§17 第③层：不出现 fetch / api.*）。
 
-import { useMemo, useRef, useState } from "react";
-import type { KeyboardEvent, ReactNode } from "react";
-import { Search, Star, Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import type { KeyboardEvent } from "react";
 
-import { Button } from "~/components/ui/button";
-import { Disclosure } from "~/components/ui/disclosure";
-import { Input } from "~/components/ui/input";
-import { SelectChip } from "~/components/ui/select-chip";
 import { Skeleton } from "~/components/ui/skeleton";
-import { stickyTreeHeaderClass, TreeChildren } from "~/components/ui/tree-rows";
-import { TruncatedText } from "~/components/ui/truncated-text";
 
 import { readStorageItem, writeStorageItem } from "~/lib/browser-storage";
-import { isKeyIn } from "~/lib/keyboard";
 import { normalizeNeedle } from "~/lib/list-filter";
 import { cn } from "~/lib/utils";
 
@@ -36,7 +28,6 @@ import {
   filterModelTreeEntries,
   MODEL_TREE_LAYOUTS,
   modelNameListFromStorage,
-  modelTreeCountOf,
   pushRecentModel,
   toggleModelName,
   type ModelTreeEntry,
@@ -44,7 +35,16 @@ import {
   type ModelTreeNode,
   type ModelTreePinnedGroup,
 } from "./model-test-tree";
-import { generatingCount, GeneratingBadge, SourceBadge } from "./ModelTestTreeParts";
+import { moveModelTreeLeafFocus, renderModelTreeBranch } from "./ModelTestTreeBranch";
+import { GeneratingBadge } from "./ModelTestTreeParts";
+import {
+  ModelTestTreeActions,
+  ModelTestTreeLayoutTabs,
+  ModelTestTreeSearchBar,
+  ModelTestTreeViewTabs,
+  MODEL_TREE_VIEWS,
+  type ModelTreeViewId,
+} from "./ModelTestTreeToolbar";
 
 export { GeneratingBadge };
 
@@ -55,16 +55,6 @@ const FAVORITES_STORAGE_KEY = "comfyapp:model-test:tree-favorites";
 const RECENT_STORAGE_KEY = "comfyapp:model-test:tree-recent";
 /** 左栏视图页签（#6361）：「模型 / 最近使用 / 收藏」三选一，也跟着持久化。 */
 const VIEW_STORAGE_KEY = "comfyapp:model-test:tree-view";
-
-/** 左栏的视图页签：完整树 / 最近使用 / 收藏。最近使用与收藏各自独占一个
- *  页签，不再作为置顶组混在完整树里（#6361）。 */
-type ModelTreeViewId = "all" | "favorites" | "recent";
-
-const MODEL_TREE_VIEWS: ReadonlyArray<{ id: ModelTreeViewId; label: string }> = [
-  { id: "all", label: "模型" },
-  { id: "recent", label: "最近使用" },
-  { id: "favorites", label: "收藏" },
-];
 
 function readStoredView(): ModelTreeViewId {
   const raw = readStorageItem(VIEW_STORAGE_KEY);
@@ -185,7 +175,6 @@ export const ModelTestTree = ({
 
   /* 单选组的 roving tabindex（#5714）：整棵树只有一个 Tab 停点 —— 当前选中的
    * 叶子；没有选中（或选中的叶子在折叠组里）时落在第一片可见叶子上。 */
-  const groupRef = useRef<HTMLDivElement | null>(null);
   /* 本次渲染的叶子顺序（DOM 顺序）：方向键据此从当前叶子推进到下一片。
    * 普通渲染期数组（不是 state）—— 它在事件发生前已填满，不触发额外渲染。 */
   const leavesInOrder: Array<ModelTreeEntry> = [];
@@ -228,241 +217,45 @@ export const ModelTestTree = ({
     writeStorageItem(RECENT_STORAGE_KEY, JSON.stringify(next));
   };
 
-  /* 单选组方向键（#5714，APG radio group）：四向 + Home / End 在**可见叶子**
-   * 之间移动并同时选中（选择跟随焦点）。分组展开 / 折叠按钮不在 `[role=radio]`
-   * 集合里，仍按 Tab 顺序可达；方向键不抢它们的焦点。 */
+  /* 单选组方向键（APG radio group）的实现在 ModelTestTreeBranch，
+     这里只把当前渲染的 DOM 引用与叶子顺序交过去。 */
   const handleLeafKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    const handledKeys = ["ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp", "Home", "End"];
-    if (!isKeyIn(event.key, handledKeys)) {
-      return;
-    }
-    const group = groupRef.current;
-    if (group === null) {
-      return;
-    }
-    const radios = [...group.querySelectorAll<HTMLElement>('[role="radio"]')];
-    const index = radios.indexOf(event.currentTarget);
-    if (index === -1) {
-      return;
-    }
-    event.preventDefault();
-    let nextIndex: number;
-    if (isKeyIn(event.key, ["Home"])) {
-      nextIndex = 0;
-    } else if (isKeyIn(event.key, ["End"])) {
-      nextIndex = radios.length - 1;
-    } else if (isKeyIn(event.key, ["ArrowDown", "ArrowRight"])) {
-      nextIndex = (index + 1) % radios.length;
-    } else {
-      nextIndex = (index - 1 + radios.length) % radios.length;
-    }
-    const nextEntry = leavesInOrder[nextIndex];
-    const nextRadio = radios[nextIndex];
-    if (nextEntry === undefined || nextRadio === undefined) {
-      return;
-    }
-    nextRadio.focus();
-    /* 方向键只回填三态，不改写「最近使用」：它在每次选择后会把该模型提到置顶组，
-     * 树随即重排、刚聚焦的叶子被卸载（#5714 的焦点跟随契约当场断掉）。「最近使用」
-     * 记录的是点选（handleLeafClick 里的那一路）。 */
-    onSelect(nextEntry.kind, nextEntry.mode, nextEntry.value);
+    const group = event.currentTarget.closest<HTMLElement>('[role="radiogroup"]');
+    moveModelTreeLeafFocus(event, group, leavesInOrder, onSelect);
   };
 
-  /* 递归渲染：分组节点 = Disclosure（chevron + 计数），叶子 = 可选按钮。
-     普通函数（非组件）递归，避免内联组件每轮重挂。 */
-  const renderBranch = (node: ModelTreeNode, depth: number): ReactNode => {
-    const entry = node.entry;
-    if (entry !== undefined) {
-      /* 同一取值会挂多片叶子（多模式 / 多工作流）：只亮「当前用途 + 模式」
-         那一片，与页面的会话格对得上。 */
-      const selected =
-        entry.value === selectedValue && entry.kind === currentKind && entry.mode === currentMode;
-      leavesInOrder.push(entry);
-      /* roving tabindex（#5714）：选中叶子是唯一 Tab 停点；没有可见选中时
-       * 第一片可见叶子兜底，保证 Tab 能一次进入树。 */
-      const tabIndex = selected || (!selectedVisible && leavesInOrder.length === 1) ? 0 : -1;
-      /* #6503：叶子标签本身就是来源名（asLeaf 折叠）、或来源已由顶层分组承担
-         （按来源布局）时，不再重复挂同一枚来源徽标；其余（对话列的远端 / 本地）
-         来源未被任何祖先分组表达，保留徽标便于扫读。 */
-      const showSourceBadge = node.labelIsSource !== true && layout !== "source";
-      /* 叶子是密集列表行：用 11px 具名档（text-2xs），否则长模型名（如
-       * MiniMax H3 Image）在侧栏里会被截成省略号（#5082）。 */
-      return (
-        <Button
-          aria-checked={selected}
-          className={cn(
-            "h-auto w-full justify-start gap-1.5 rounded-md px-2 py-1.5 font-normal",
-            /* 选中态 = 一圈品牌色框（ISSUE #5405 第三轮 / #5454）：树是密集列表，
-               整行品牌浅底读起来就是「一片紫」。 */
-            selected ? "u-selection text-ink" : "text-ink-muted hover:bg-subtle hover:text-ink",
-          )}
-          data-model-value={entry.value}
-          data-tree-key={node.key}
-          key={node.key}
-          onClick={() => {
-            handleLeafClick(entry);
-          }}
-          onKeyDown={handleLeafKeyDown}
-          role="radio"
-          tabIndex={tabIndex}
-          variant="ghost"
-        >
-          <TruncatedText className="text-2xs min-w-0 flex-1 truncate text-left">
-            {node.label}
-          </TruncatedText>
-          {generatingModels.has(entry.value) && <GeneratingBadge />}
-          {showSourceBadge ? <SourceBadge source={entry.source} /> : null}
-        </Button>
-      );
-    }
-    const open = expanded[node.key] ?? true;
-    const running = generatingCount(node, generatingModels);
-    /* 计数口径按节点角色分开（#5712）：模型 / 模式 / 用途组数**不同模型名**，
-     * 来源组数工作流变体 —— 同一模型挂磁盘 / 官方 / 云端三条工作流时，模型组
-     * 显示 1，来源组显示各自的 1 工作流，不再把来源副本当成多个模型。 */
-    const nodeCount = modelTreeCountOf(node);
-    /* 模型名级（聚合同名候选的那一层，label 就是模型名）不再显示「N 模型」计数
-       （本轮）：它本就代表一个模型，计数冗余，且模型名占的空间有限，让位给名字。
-       用途 / 模式 / 来源级仍按 #5712 口径计数。 */
-    const isModelNameNode = node.modelName !== undefined && node.mode === undefined;
-    return (
-      <Disclosure
-        className={cn(
-          /* 分组头吸顶（ISSUE #5622）：一级钉在显示区顶、二级叠在一级下沿 ——
-             长分组滚下去之后仍读得出这一片项目属于哪个用途 / 模式。底色取卡片底
-             （本件的外壳恒为 `SectionCard`），否则滚过去的行会从标签下面透出来。 */
-          stickyTreeHeaderClass(depth, "bg-surface"),
-          "rounded-md px-2 py-1.5 hover:bg-subtle",
-          depth === 0 ? "text-ink text-xs font-semibold" : "text-ink-muted text-xs font-medium",
-        )}
-        key={node.key}
-        marker="chevron"
-        onOpenChange={() => {
-          setExpanded((prev) => ({ ...prev, [node.key]: !open }));
-        }}
-        open={open}
-        panelClassName="mb-1"
-        trigger={
-          <span className="flex min-w-0 flex-1 items-center gap-1.5" data-tree-key={node.key}>
-            <TruncatedText className="min-w-0 flex-1 truncate text-left">
-              {node.label}
-            </TruncatedText>
-            {running > 0 && <GeneratingBadge count={running} />}
-            {/* 单来源已收起来源层的模型组（多工作流）：徽标提到组头，子叶不再重复。 */}
-            {node.source !== undefined && layout !== "source" && (
-              <SourceBadge source={node.source} />
-            )}
-            {!isModelNameNode && (
-              <span className="text-ink-muted text-2xs shrink-0 tabular-nums">
-                {nodeCount.count} {nodeCount.unit}
-              </span>
-            )}
-          </span>
-        }
-      >
-        <TreeChildren className="flex flex-col gap-0.5" depth={depth + 1}>
-          {node.children.map((child) => renderBranch(child, depth + 1))}
-        </TreeChildren>
-      </Disclosure>
-    );
+  /* 递归渲染的共享上下文（渲染实现见 ModelTestTreeBranch）：叶子顺序数组
+     在本次渲染期填满，方向键据此推进。 */
+  const branchContext = {
+    currentKind,
+    currentMode,
+    expanded,
+    generatingModels,
+    layout,
+    leavesInOrder,
+    onLeafClick: handleLeafClick,
+    onLeafKeyDown: handleLeafKeyDown,
+    onToggleExpand: (key: string, open: boolean) => {
+      setExpanded((prev) => ({ ...prev, [key]: !open }));
+    },
+    selectedValue,
+    selectedVisible,
   };
   return (
     <div className={cn("flex flex-col gap-2", className)}>
-      {/* 视图页签（#6361）：最近使用 / 收藏各自独占一列，不再当置顶组混进
-          完整树 —— 那样同一模型会同时出现在顶部组和下面的完整树里，每项显示
-          两遍。计数口径同分组头（不同模型名数，来源副本只算一个）。 */}
-      <div aria-label="切换模型视图" className="flex flex-wrap gap-1.5" role="radiogroup">
-        {MODEL_TREE_VIEWS.map((item) => {
-          const groupEntries =
-            item.id === "recent"
-              ? pinned.recent.entries
-              : item.id === "favorites"
-                ? pinned.favorites.entries
-                : [];
-          const count = new Set(groupEntries.map((entry) => entry.modelName)).size;
-          return (
-            <SelectChip
-              key={item.id}
-              onClick={() => {
-                setView(item.id);
-              }}
-              selected={view === item.id}
-              shape="pill"
-            >
-              {item.label}
-              {item.id === "all" ? "" : ` ${String(count)}`}
-            </SelectChip>
-          );
-        })}
-      </div>
-      {/* 搜索（#5717）：搜索始终落在完整树上，命中路径自然展开（树由过滤后的
-          条目重建）。 */}
-      <div className="relative">
-        <Search
-          aria-hidden
-          className="text-ink-fainter pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
-        />
-        <Input
-          aria-label="搜索模型"
-          className="bg-surface-1 h-8 pl-8 text-xs"
-          onChange={(event) => {
-            setQuery(event.target.value);
-          }}
-          placeholder="搜索模型、来源、用途…"
-          value={query}
-        />
-      </div>
+      <ModelTestTreeViewTabs activeView={view} onSelect={setView} pinned={pinned} />
+      <ModelTestTreeSearchBar onChange={setQuery} query={query} />
       {/* 来源 / 用途多选筛选（#6534）：只显示勾选集合，默认全勾。计数取全量条目（每档有多少看得见）。 */}
       <ModelTreeFacetBar entries={entries} facets={facets} onChange={applyFacets} />
-      {(selectedEntry !== undefined || recent.length > 0) && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {selectedEntry !== undefined && (
-            <Button
-              aria-label={selectedFavorite ? "取消收藏当前模型" : "收藏当前模型"}
-              className="text-2xs px-2"
-              onClick={toggleSelectedFavorite}
-              size="xs"
-              type="button"
-              variant="outline"
-            >
-              <Star
-                className={cn("size-4", selectedFavorite && "fill-current")}
-                data-icon="inline-start"
-              />
-              {selectedFavorite ? "取消收藏" : "收藏当前模型"}
-            </Button>
-          )}
-          {/* 「清除最近使用」只在那一列里有意义（#6361）：完整树里不再有最近
-              使用组，摆在上面会让人以为点一下能把模型从树上清掉。 */}
-          {recent.length > 0 && activePinned === pinned.recent && (
-            <Button
-              className="text-2xs px-2"
-              onClick={clearRecent}
-              size="xs"
-              type="button"
-              variant="ghost"
-            >
-              <Trash2 className="size-4" data-icon="inline-start" />
-              清除最近使用
-            </Button>
-          )}
-        </div>
-      )}
-      {/* 布局切换：三种布局共用同一份条目（#4916），就地挂在树上方。 */}
-      <div aria-label="切换树形布局" className="flex flex-wrap gap-1.5" role="radiogroup">
-        {MODEL_TREE_LAYOUTS.map((l) => (
-          <SelectChip
-            key={l.id}
-            onClick={() => {
-              setLayout(l.id);
-            }}
-            selected={layout === l.id}
-            shape="pill"
-          >
-            {l.label}
-          </SelectChip>
-        ))}
-      </div>
+      <ModelTestTreeActions
+        activePinnedIsRecent={activePinned === pinned.recent}
+        hasSelectedEntry={selectedEntry !== undefined}
+        onClearRecent={clearRecent}
+        onToggleFavorite={toggleSelectedFavorite}
+        recentCount={recent.length}
+        selectedFavorite={selectedFavorite}
+      />
+      <ModelTestTreeLayoutTabs layout={layout} onSelect={setLayout} />
       {loading ? (
         <div aria-label="加载中" className="flex flex-col gap-2" role="status">
           {[0, 1, 2].map((i) => (
@@ -479,8 +272,8 @@ export const ModelTestTree = ({
         /* 不自建滚动（ISSUE #4997 静态栏口径 / #5622）：这一列的高度随内容走，
            `overflow-y-auto` 只是给吸顶分组头造了一个**不会滚动的 scrollport** ——
            钉住的标签就永远钉不住。滚动交给页面那一层，吸顶相对页面滚动区生效。 */
-        <div aria-label="用途 / 模式 / 模型树" className="pr-0.5" ref={groupRef} role="radiogroup">
-          {tree.map((node) => renderBranch(node, 0))}
+        <div aria-label="用途 / 模式 / 模型树" className="pr-0.5" role="radiogroup">
+          {tree.map((node) => renderModelTreeBranch(node, 0, branchContext))}
         </div>
       )}
     </div>

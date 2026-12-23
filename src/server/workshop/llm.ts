@@ -65,7 +65,7 @@ export async function getWorkshopLLMConfig(): Promise<WorkshopLLMConfig> {
       }
     }
   } catch (error) {
-    // 表不存在 / 连接异常 → 使用 env 默认。回落保留，故障留读数（#4419 / 硬规则 4）：
+    // 表不存在 / 连接异常 → 使用 env 默认。回落保留，故障留读数（硬规则 4）：
     // 此前静默吞掉，用户在设置页配好的模型无声失效且排障时无任何 DB 故障读数。
     logger.warn(errorText(error, "[workshop-llm] 配置行读取失败，本次请求按 env 默认配置执行"));
   }

@@ -23,6 +23,9 @@ import {
   isVerdictStageOf,
 } from "./ci-ga-verdict-owner.mjs";
 import { identityLine, shapeOf } from "./ci-ga-verdict-identity-hints.mjs";
+/* PR 档判据（与 evidence / 归属链同一出处）：PR 事件注入令牌结构性无构建历史读权，
+ * get-build-status / get-build-stage / get-build-logs 三族全 403 —— 本模块整条跳过。 */
+import { prTokenLacksHistoryScope } from "./ci-token-scopes.mjs";
 
 /**
  * 造一枚「按构建号读回调自报身份」的读取器（带缓存）。
@@ -40,8 +43,9 @@ import { identityLine, shapeOf } from "./ci-ga-verdict-identity-hints.mjs";
  *
  * @param {{run: ((cmd: string, args: string[]) => import("../ship/ship-exec.mjs").ExecResult) | null,
  *   repo: string, json: boolean, log: (line: string) => void,
- *   version: (exec: any) => string}} io 平台执行者、仓库 slug、`--json` 档、日志出口、
- *   版本读数（只探一次、由本模块持有）
+ *   version: (exec: any) => string, env: Record<string, string | undefined>}} io 平台执行者、
+ *   仓库 slug、`--json` 档、日志出口、版本读数（只探一次、由本模块持有）、环境变量
+ *   （PR 档判定 `prTokenLacksHistoryScope` 的取数面）
  * @returns {(sn: string) => {identity: {pr: string, sha: string}, mark: string, text: string,
  *   pending: boolean}} 按构建号读那一份（认不出时两枚空串 + 那一路走到了哪一步）；
  *   `pending` 是**这一读是不是骨架**的原始读数（ISSUE #6510：收工口靠它决定
@@ -70,6 +74,13 @@ export function makeIdentityReader(io) {
    *   认不出时靠它分「真没有那一行」与「有、只是判据没认下」；只喂话术）+ 这一读是不是骨架
    */
   return (sn) => {
+    /* PR 档 ⇒ 自报身份那条路整条跳过：认格（get-build-status）→ 读日志（get-build-stage）
+     * → 终态后补读三族全要构建历史读权、结构性 403，每跑注定空手 —— 一跳不发、一行
+     * 不打、补读窗不占。身份由绑定注解通道供给（ga-build / ga-pr 不经该读权，实测走得
+     * 通）；非 PR 档照旧。 */
+    if (prTokenLacksHistoryScope(io.env)) {
+      return { identity: { pr: "", sha: "" }, mark: IDENTITY_NO_INPUT, text: "", pending: false };
+    }
     const cached = cache.get(sn);
     /* 什么才落缓存，一条判据两半：**认出来了的**才认缓存（ISSUE #6493），而**骨架**
      * `(no-content)` 不落（ISSUE #6490 第三处）—— 它只是「那一笔还在跑 / 日志还没落全」
@@ -159,12 +170,12 @@ export function makeIdentityReader(io) {
           if (version === null) {
             version = io.run === null ? "(这一跑没有执行者)" : io.version(io.run) || "(读不到版本)";
           }
-          io.log(`[ga-readout]   执行者：cnb ${version}`);
-          /* 应答里有哪些键（只念键名）：`data` 在 ⇒ 平台答了、只是这一笔还没有正文；
-           * `data` 不在 ⇒ 读错了格，或应答形状变了。两者下一步相反，别念成同一句。 */
-          if (responseShape !== "") {
-            io.log(`[ga-readout]   应答顶层键：${responseShape}`);
-          }
+          /* 骨架档的两枚诊断合成一行（读数、不是判据）：执行者版本区分「容器里那份 cnb
+           * 与本机不同」；应答键区分「平台答了只是没正文」与「读错了格 / 形状变了」。 */
+          io.log(
+            `[ga-readout]   骨架诊断：执行者：cnb ${version} · 应答顶层键：${responseShape}` +
+              "（data 在 ⇒ 平台答了，只是这一笔还没正文）",
+          );
         }
       }
       /* 返回面把 `pending` 收成必填（缓存里那份也补过同一枚）：读者不必分「缓存命中

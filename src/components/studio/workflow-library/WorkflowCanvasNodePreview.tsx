@@ -3,41 +3,24 @@
 /**
  * WorkflowCanvasNodePreview — 工作流库「画布样式预览」：单节点静态环境就地运行（SSE
  * 进度/结果图/错误内联），对外参数落点映射可编辑（三列画布见 WorkflowLibraryCanvas）。
- * 容器组件（§17.2 ④），状态与编排收在 hooks/：use-generation-runner /use-default-value-seeding / use-output-wiring。
+ * 容器组件（§17.2 ④），状态与编排收在 hooks/：use-workflow-canvas-node-preview 等。
  */
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useRef } from "react";
 
-import { resolveWorkflowMode } from "~/lib/workflow/workflow-types";
-import {
-  getMissingRequiredInputs,
-  inferGroups,
-  resolveEntrySeedMode,
-  splitWorkflowIO,
-  type WorkflowIOMap,
-} from "../workflow-io";
-import { useModeContracts } from "~/components/workshop/mode-contract/hooks/use-mode-contracts";
-import { useWorkflowEncapsulation } from "./hooks/use-workflow-encapsulation";
 import { DynamicWorkflowForm } from "~/components/studio/workflow-form/DynamicWorkflowForm";
-import { ParamOwnerTag } from "./ParamOwnerTag";
-import { deriveLibraryOutputCards, deriveLibraryParamCards } from "./workflow-library-param-cards";
-import { useReferenceImageArray } from "./hooks/use-reference-image-array";
-import { useParamWiring } from "./hooks/use-param-wiring";
-import { useSizeSource } from "./hooks/use-size-source";
-import { useGenerationRunner } from "./hooks/use-generation-runner";
-import { useDefaultValueSeeding } from "./hooks/use-default-value-seeding";
-import { useOutputWiring } from "./hooks/use-output-wiring";
-import { WorkflowLibraryCanvas } from "./WorkflowLibraryCanvas";
+import type { WorkflowIOMap } from "~/components/studio/workflow-io";
+import { useWorkflowCanvasNodePreview } from "./hooks/use-workflow-canvas-node-preview";
 import { LibraryHostCard } from "./LibraryHostCard";
-import { WorkflowPreviewUsePanel } from "./WorkflowPreviewUsePanel";
+import { ParamOwnerTag } from "./ParamOwnerTag";
+import { WorkflowLibraryCanvas } from "./WorkflowLibraryCanvas";
 import { WorkflowPreviewRunFeedback } from "./WorkflowPreviewRunFeedback";
+import { WorkflowPreviewUsePanel } from "./WorkflowPreviewUsePanel";
 import { WorkflowRunLogModal } from "./WorkflowRunLogModal";
-import { useCanvasSelection } from "./hooks/use-canvas-selection";
-import { useRunLogView } from "./hooks/use-run-log-view";
 
 type Props = {
   defaultMode?: string;
-  /** 多模式工作流：生效模式按它解析（切换收拢在画布面板左上角的模式行，#5351）。 */
+  /** 多模式工作流：生效模式按它解析（切换收拢在画布面板左上角的模式行）。 */
   modes?: Array<string>;
   /** 对外参数落点的持久化回调（库里拖圆点改落点，写回
    *  `paramMap.source.mode:<模式>`）。不传时卡片列只呈现当前落点、不可拖。 */
@@ -71,263 +54,90 @@ export const WorkflowCanvasNodePreview = ({
   onPatchParamMap,
   viewMode: viewModeProp,
 }: Props) => {
-  /* 视图模式归一：未指定按 "edit"（首个页签，见 Props 注释）。 */
-  const viewMode = viewModeProp ?? "edit";
-  /* 素材上传的可见出口：ComfyUI 未运行 / 正在启动 / 启动超时都落在这里。
-   * 上传位自身没有错误区，只记 console 用户看不到任何原因（ISSUE #345）。 */
-  const [uploadNotice, setUploadNotice] = useState<string | null>(null);
-  /* 画布选中态（左列卡片 / 右列输出口，互斥；回调引用稳定，#4467）。 */
   const {
-    selectOutput: handleSelectOutput,
-    selectParam: handleSelectParam,
+    canRun,
+    contractEntries,
+    contractStatusById,
+    debugOutputIds,
+    effectiveMode,
+    handleSelectOutput,
+    handleSelectParam,
+    inputs,
+    logView,
+    missingLabels,
+    nodeLabel,
+    notice,
+    onConnect,
+    onConnectOutput,
+    onDeleteWire,
+    onResetOutput,
+    onResetParam,
+    onSizeFromReferenceChange,
+    outputCards,
+    outputs,
+    paramCards,
+    paramEntries,
+    pct,
+    phase,
+    results,
+    run,
+    running,
+    seedModes,
     selectedOutputId,
     selectedParamId,
-  } = useCanvasSelection();
-  /* 调试用的部分执行目标（comfy-cli v1.24.0 `--output-node-ids`）：勾选的输出
-   *  节点（cli 展开后 id）。空 = 整图执行，与旧行为一致。 */
-  const [debugOutputIds, setDebugOutputIds] = useState<Array<string>>([]);
-
-  /* 生效模式与节点上的模式 chip 同一口径（defaultMode → modes[0] → taskType）——
-   * 卡片列、宿主表单、seed 模式、必填判定全都按它解析，不会再出现「chip 显示着
-   * 单图生视频、卡片却说需要先选模式」这类自相矛盾。 */
-  const effectiveMode = useMemo(
-    () => resolveWorkflowMode({ modes, defaultMode, taskType }),
-    [modes, defaultMode, taskType],
-  );
-
-  /* 输入值状态 + 模式默认值播种（见 use-default-value-seeding）。 */
-  const { values, setValues } = useDefaultValueSeeding({
+    setDebugOutputIds,
+    setUploadNotice,
+    setValuesAndClearFailure,
+    sizeFromReference,
+    uploadNotice,
+    values,
+    viewMode,
+  } = useWorkflowCanvasNodePreview({
+    defaultMode,
+    modes,
+    onPatchParamMap,
+    paramMap,
+    taskType,
+    usable,
+    viewModeProp,
     workflowId,
     workflowIO,
-    effectiveMode,
+    workflowName,
   });
 
-  /* 与画布 WorkflowNode 同源的双行结构：inputs 由 DynamicWorkflowForm(compact)
-   * 渲染（库内无 React Flow 上下文，不带端点），outputs 单独成段在表单之后。
-   * 拆一次按 workflowIO 记忆，供卡片派生 / 缺参标签 / 组合控件判定共用。 */
-  const { inputs, outputs, widgetInputs } = useMemo(
-    () => splitWorkflowIO(workflowIO),
-    [workflowIO],
-  );
-
-  const missing = useMemo(
-    () => (workflowIO ? getMissingRequiredInputs(workflowIO, values, effectiveMode) : []),
-    [workflowIO, values, effectiveMode],
-  );
-  /* 缺参提示人性化：ioKey（76::widget::text）→ 展示标签（pos text 等）。 */
-  const missingLabels = useMemo(
-    () =>
-      missing.map((ioKey) => {
-        const entry = workflowIO?.[ioKey];
-        if (!entry) {
-          return ioKey;
-        }
-        const fromInputs = inputs.find((input) => input.ioKey === ioKey);
-        return fromInputs?.label ?? fromInputs?.name ?? ioKey;
-      }),
-    [missing, inputs, workflowIO],
-  );
-
-  /* seed 类参数的「控件后行为」：按生效模式解析（模式覆盖优先，回退条目全局）。
-   *  没有模式时与旧行为一致，只读条目全局 seedMode。 */
-  const seedModes = useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const [ioKey, entry] of Object.entries(workflowIO ?? {})) {
-      const resolved = resolveEntrySeedMode(entry, effectiveMode);
-      if (resolved !== undefined && resolved !== "") {
-        map[ioKey] = resolved;
-      }
-    }
-    return map;
-  }, [workflowIO, effectiveMode]);
-
-  /* 组合控件（宽/高、比例/像素/倍数、时长/画质/比例）把这些端口收进同一块控件，
-   *  表单里因此**没有独立的一行**（窄版的组合控件仍把这几个端口摆成逐行参数，
-   *  各带自己的端点）。对外参数卡片据此不再重复列这些端口 —— 那块控件本身就是
-   *  它们的入口。判定与表单同一份（`inferGroups`），不另算一遍避免漂移。 */
-  const groupedKeys = useMemo(() => inferGroups(widgetInputs).groupedKeys, [widgetInputs]);
-
-  /* 生成运行器。`enabled` 是除「已在运行」外的可运行条件；载荷（含生效映射）
-   * 由下面的 run() 在点击时组装 —— 生效映射持有在 wiring 里，倒灌进运行器
-   * 会与 useParamWiring 的回调依赖互相成环。 */
-  const { phase, running, canRun, results, startRun, clearFailure } = useGenerationRunner({
-    workflowId,
-    enabled: usable && missing.length === 0 && viewMode === "use",
-  });
-
-  /* 失败态只保留到用户采取行动前：改输入值或改落点都算「采取了行动」。 */
-  const setValuesAndClearFailure = useCallback(
-    (
-      next: Record<string, unknown> | ((prev: Record<string, unknown>) => Record<string, unknown>),
-    ) => {
-      clearFailure();
-      setValues(next);
-    },
-    [clearFailure, setValues],
-  );
-  const handlePatchParamMap = useCallback(
-    (next: Record<string, unknown>) => {
-      clearFailure();
-      return onPatchParamMap?.(next);
-    },
-    [clearFailure, onPatchParamMap],
-  );
-
-  /* 本页签独立的「执行日志」入口：按钮带 canvas-node 来源过滤，弹窗同理。 */
-  const logView = useRunLogView(workflowId, "canvas-node");
-
-  const pct = phase.kind === "running" ? phase.pct : 0;
-  const nodeLabel =
-    phase.kind === "running" && phase.node?.label !== undefined && phase.node.label !== ""
-      ? phase.node.label
-      : null;
-
-  const { contracts: storedContracts, save: saveModeContracts } = useModeContracts();
-
-  /* ── 对外参数卡片列（映射可编辑，ISSUE #355）──
-   * 卡片说「由哪些端口组成」，表单行说「填什么值」；拖线改落点、选中后 ⌫ 断开、
-   * 卡片头 ↺ 恢复。落库形状 `paramMap.source.mode:<模式>` 与编辑器逐字一致。 */
   /* 宿主卡片此刻真的画得出来的端口（ioKey）：右侧候选圆点按它收窄，否则拖过去
    * 只会被落点解析拒绝。行集合随模式/折叠/IO 富化变化，故渲染后从 DOM 现收。 */
   const hostRef = useRef<HTMLDivElement | null>(null);
 
-  /* 映射编辑编排：本地 overlay + 落库。没有 `onPatchParamMap`（只读消费方）时
-   * 仍然派生正确的落点，只是拖不动。 */
-  const wiring = useParamWiring({
-    paramMap: paramMap ?? {},
-    mode: effectiveMode,
-    onPatchParamMap: handlePatchParamMap,
-  });
-  /* 重置 / 连线回调只依赖这些稳定的方法引用（#4467：内联箭头会击穿画布层 memo）。 */
-  const { connect: connectParam, resetMany: resetParamWires } = wiring;
-  /* 参考图数组编排（§17.2 ②层）：生效契约、连线追加槽位、写回契约与失败提示
-   * 都收在 hook 里；视图只消费返回值，避免本组件长成巨型函数（§12.13）。 */
-  const refArray = useReferenceImageArray({
-    connect: connectParam,
-    contracts: storedContracts,
-    effectiveMode,
-    io: workflowIO,
-    paramMap: wiring.effectiveParamMap,
-    resetMany: resetParamWires,
-    saveContracts: saveModeContracts,
-  });
-  const { contractEntries, effectiveContractIds, notice, onConnect, paramEntries, resetParam } =
-    refArray;
-  /* 契约口的「必填 / 可选 + 落点状态」（#5345）：原「工坊封装」页签的一览并入
-   * 这里 —— 卡片列每张卡挂徽标（随模式契约，与列表行 / 模式契约编辑器同一份
-   * 判据），必填口没落点再追加红「未落点」。判据与彼时的一览行同源
-   * （`useWorkflowEncapsulation` 的 targetIoKey），落点本体仍由连线表达。 */
-  const encapsulation = useWorkflowEncapsulation({
-    mode: effectiveMode,
-    io: workflowIO,
-    paramMap: wiring.effectiveParamMap,
-  });
-  const contractStatusById = useMemo(() => {
-    const map: Record<string, { required: boolean; resolved: boolean }> = {};
-    for (const entry of encapsulation.status.entries) {
-      map[entry.id] = { required: entry.required, resolved: entry.targetIoKey !== null };
-    }
-    return map;
-  }, [encapsulation.status.entries]);
-  /* 本地 overlay 已经并入 wiring 内部的生效 paramMap，但卡片列与连线要读的
-   * 是同一份 —— 故把 overlay 之后的 paramMap 回传给派生。`reportParamMap`
-   * 让 hook 把「生效的那一份」吐出来（见 useParamWiring 的 effectiveParamMap）。 */
-  const paramCards = useMemo(
-    () =>
-      deriveLibraryParamCards({
-        io: workflowIO,
-        paramMap: wiring.effectiveParamMap,
-        mode: effectiveMode,
-        groupedKeys,
-        /* 卡片列的口子清单与上面那份**同一份**（用户改过契约的模式必须按改过的
-         *  清单列 —— 用内置默认会多列出契约里没有的口，见 `deriveLibraryParamCards`）。 */
-        contractIds: effectiveContractIds,
-      }),
-    [workflowIO, wiring.effectiveParamMap, effectiveMode, groupedKeys, effectiveContractIds],
-  );
-  /* ── 对外输出参数（右列）──
-   * 与左列对称：左列是「对外要什么 → 落到哪一行」，右列是「对外给什么 →
-   * 从哪一行取值」。输出不参与**运行期**映射（没有 `source` 键空间），但它
-   * 从哪一行取值是作者能改的：拖圆点写 `paramMap.output.mode:<模式>`，卡片头
-   * ↺ 恢复默认 —— 手势与落库都经 `useOutputWiring`。 */
-  const outputCards = useMemo(
-    () =>
-      deriveLibraryOutputCards({
-        io: workflowIO,
-        paramMap: wiring.effectiveParamMap,
-        mode: effectiveMode,
-      }),
-    [workflowIO, wiring.effectiveParamMap, effectiveMode],
-  );
-  const outputWiring = useOutputWiring({
-    workflowIO,
-    effectiveMode,
-    onPatchParamMap,
-    outputCards,
-    effectiveParamMap: wiring.effectiveParamMap,
-    commitParamMap: wiring.commitParamMap,
-  });
-
-  const { onSizeFromReferenceChange, sizeFromReference } = useSizeSource({
-    commitParamMap: wiring.commitParamMap,
-    effectiveMode,
-    effectiveParamMap: wiring.effectiveParamMap,
-  });
-  /** 提交到本机生成并等待落定（相位与 SSE 订阅在 use-generation-runner）。 */
-  function run() {
-    if (!canRun) {
-      return;
-    }
-    startRun({
-      workflowId,
-      workflowName,
-      taskType,
-      workflowIO,
-      effectiveMode,
-      values,
-      effectiveParamMap: wiring.effectiveParamMap,
-      seedModes,
-      /* 调试：勾了输出就只跑这些分支（comfy-cli --output-node-ids）。 */
-      ...(debugOutputIds.length > 0 ? { outputNodeIds: debugOutputIds } : {}),
-    });
-  }
-
-  return (
-    <div
-      className={`flex h-full min-h-0 w-full flex-col items-center gap-3 ${
-        /* use 模式的产出（表单 + 进度 + 结果图 + 提示）比可视区高是常态，
-           而它所在的父级是 `overflow-y-hidden`（edit 模式的画布靠它兜住
-           React Flow 的撑高）—— 纵向滚动只能由本层自己出，否则结果图下半
-           截被裁掉且滚不到（用户实测：「产出内容看不全」）。 */
-        viewMode === "use" ? "custom-scrollbar overflow-y-auto" : ""
-      }`}
-    >
-      {/* ── edit 模式：参数连线画布（三列 React Flow） ── */}
-      {viewMode === "edit" && effectiveMode === null && onPatchParamMap !== undefined && (
-        /* 未配置模式的提示（ISSUE #4550 / #5658）：落点必须归属一个模式，没有
-         *  模式时两列无处归属、连线被拒 —— 现在连两列都不渲染，只留这句可操作
-         *  的出口（过去两列空摆着、拖线没反应）。只读消费方（无 onPatchParamMap）
-         *  不提示，但仍按 hasMode 收窄两列。 */
-        <p className="bg-warning/10 text-warning-strong text-2xs w-full rounded-lg px-3 py-2">
-          这条工作流还没有配置模式，对外输入 / 输出暂不显示（落点必须归属一个模式）。
-          到工作流编辑器顶栏「编辑 IO」配置模式集合后，回这里就能看到两列并拖卡片圆点连线。
-        </p>
-      )}
-      {viewMode === "edit" && notice !== null && (
-        <p className="bg-warning/10 text-warning-strong text-2xs w-full rounded-lg px-3 py-2">
-          {notice}
-        </p>
-      )}
-      {viewMode === "edit" && (
+  const renderEditPanel = () => {
+    const hasWiring = effectiveMode !== null && onPatchParamMap !== undefined;
+    return (
+      <>
+        {/* ── edit 模式：参数连线画布（三列 React Flow） ── */}
+        {effectiveMode === null && onPatchParamMap !== undefined && (
+          /* 未配置模式的提示：落点必须归属一个模式，没有
+           *  模式时两列无处归属、连线被拒 —— 现在连两列都不渲染，只留这句可操作
+           *  的出口（过去两列空摆着、拖线没反应）。只读消费方（无 onPatchParamMap）
+           *  不提示，但仍按 hasMode 收窄两列。 */
+          <p className="bg-warning/10 text-warning-strong text-2xs w-full rounded-lg px-3 py-2">
+            这条工作流还没有配置模式，对外输入 / 输出暂不显示（落点必须归属一个模式）。
+            到工作流编辑器顶栏「编辑 IO」配置模式集合后，回这里就能看到两列并拖卡片圆点连线。
+          </p>
+        )}
+        {notice !== null && (
+          <p className="bg-warning/10 text-warning-strong text-2xs w-full rounded-lg px-3 py-2">
+            {notice}
+          </p>
+        )}
         <WorkflowLibraryCanvas
-          canWire={effectiveMode !== null && !!onPatchParamMap}
+          canWire={hasWiring}
           contractEntries={contractEntries}
           /* 闸门（`isValidConnection`）按它判类型 —— 必须与卡片列**同一份**
-             契约（含作者自定义的口），否则自定义口的圆点拖到宿主行上会被判成
-             「这一行不收这个口子」，而卡片列明明画着它。 */
+                 契约（含作者自定义的口），否则自定义口的圆点拖到宿主行上会被判成
+                 「这一行不收这个口子」，而卡片列明明画着它。 */
           contractStatusById={contractStatusById}
           entries={paramEntries}
-          /* 未配置模式（#5658）：两列无处归属、不能连线，连空壳都不显示。
+          /* 未配置模式：两列无处归属、不能连线，连空壳都不显示。
            * 只读消费方同样收窄 —— 空壳对只读的人也是误导。 */
           hideSideColumns={effectiveMode === null}
           host={
@@ -358,23 +168,11 @@ export const WorkflowCanvasNodePreview = ({
             />
           }
           io={workflowIO}
-          onConnect={effectiveMode !== null && onPatchParamMap ? onConnect : undefined}
-          onConnectOutput={
-            effectiveMode !== null && onPatchParamMap ? outputWiring.connect : undefined
-          }
-          onDeleteWire={
-            effectiveMode !== null && onPatchParamMap
-              ? (namespace, entryId) => {
-                  if (namespace === "param") {
-                    wiring.disconnect(entryId);
-                  } else {
-                    outputWiring.disconnect(entryId);
-                  }
-                }
-              : undefined
-          }
-          onResetOutput={outputWiring.reset}
-          onResetParam={resetParam}
+          onConnect={hasWiring ? onConnect : undefined}
+          onConnectOutput={hasWiring ? onConnectOutput : undefined}
+          onDeleteWire={hasWiring ? onDeleteWire : undefined}
+          onResetOutput={onResetOutput}
+          onResetParam={onResetParam}
           onSelectOutput={handleSelectOutput}
           onSelectParam={handleSelectParam}
           onSizeFromReferenceChange={onSizeFromReferenceChange}
@@ -384,8 +182,21 @@ export const WorkflowCanvasNodePreview = ({
           selectedOutputId={selectedOutputId}
           sizeFromReference={sizeFromReference}
         />
-      )}
+      </>
+    );
+  };
 
+  return (
+    <div
+      className={`flex h-full min-h-0 w-full flex-col items-center gap-3 ${
+        /* use 模式的产出（表单 + 进度 + 结果图 + 提示）比可视区高是常态，
+           而它所在的父级是 `overflow-y-hidden`（edit 模式的画布靠它兜住
+           React Flow 的撑高）—— 纵向滚动只能由本层自己出，否则结果图下半
+           截被裁掉且滚不到（用户实测：「产出内容看不全」）。 */
+        viewMode === "use" ? "custom-scrollbar overflow-y-auto" : ""
+      }`}
+    >
+      {viewMode === "edit" && renderEditPanel()}
       {/* ── use 模式：简化视图（表单 + 生成按钮 + 日志入口 + 模式切换） ── */}
       {viewMode === "use" && (
         <WorkflowPreviewUsePanel
