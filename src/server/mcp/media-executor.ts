@@ -32,6 +32,8 @@ export type RenderShotImageResult = {
   seed?: number;
   status: "failed" | "submitted" | "succeeded";
   taskId?: string;
+  /** 入队时未生效的参数提示（工作流没有对应端口，沿用默认值）。 */
+  warnings?: Array<string>;
 };
 
 export type RenderShotVideoInput = {
@@ -49,6 +51,8 @@ export type RenderShotVideoResult = {
   status: "failed" | "submitted" | "succeeded";
   taskId?: string;
   videoUrl?: string;
+  /** 入队时未生效的参数提示（工作流没有对应端口，沿用默认值）。 */
+  warnings?: Array<string>;
 };
 
 export type ComposeMissingShot = {
@@ -161,6 +165,8 @@ export type SubmitTaskResult = {
   seed?: number;
   status: "failed" | "submitted";
   taskId?: string;
+  /** 入队时未生效的参数提示（工作流没有对应端口，沿用默认值）。 */
+  warnings?: Array<string>;
 };
 
 export type StartRunInput = RunStartInput & {

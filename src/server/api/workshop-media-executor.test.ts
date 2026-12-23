@@ -56,12 +56,14 @@ const productionRepo = vi.hoisted(() => ({
   getByProjectId: vi.fn<(projectId: string) => Promise<{ userId: string }>>(),
 }));
 const workflowRun = vi.hoisted(() => ({
-  createWorkflowRunTask:
-    vi.fn<
-      (
-        input: RunWorkflowInput,
-      ) => Promise<{ taskId: string; taskType: string; workflowName: string }>
-    >(),
+  createWorkflowRunTask: vi.fn<
+    (input: RunWorkflowInput) => Promise<{
+      taskId: string;
+      taskType: string;
+      warnings?: Array<string>;
+      workflowName: string;
+    }>
+  >(),
 }));
 const orchestrator = vi.hoisted(() => ({
   composeFinal:
@@ -88,8 +90,14 @@ const activity = vi.hoisted(() => ({
   ),
 }));
 const film = vi.hoisted(() => ({
-  createFilmFromProject: vi.fn(),
-  startFilm: vi.fn(),
+  createFilmFromProject: vi.fn<(input: unknown) => Promise<{ id: string }>>(),
+  startFilm:
+    vi.fn<
+      (
+        id: string,
+        opts?: { skipCompose?: boolean },
+      ) => Promise<{ warnings?: Array<string> } | undefined>
+    >(),
 }));
 const workshopCompose = vi.hoisted(() => ({
   runWorkshopCompose: vi.fn<
@@ -185,6 +193,35 @@ describe("app media executor：提交即回两段（ISSUE 7032）", () => {
     expect(call.projectId).toBe("proj_1");
     expect(call.values.prompt).toBe("猫抬头");
     expect(call.values.seed).toBeDefined();
+  });
+
+  it("submitShotImage：入队有未生效参数时 MCP 回包透传 warnings", async () => {
+    workflowRun.createWorkflowRunTask.mockResolvedValueOnce({
+      taskId: "task-warn",
+      taskType: "image",
+      workflowName: "文生图",
+      warnings: ["负向提示词未生效"],
+    });
+    const media = createAppMediaExecutor();
+    const res = await media.submitShotImage({
+      sessionId: "sess_1",
+      shotId: "s1",
+      workflowId: "wf1",
+    });
+    expect(res.status).toBe("submitted");
+    expect(res.warnings).toEqual(["负向提示词未生效"]);
+  });
+
+  it("renderShotVideo：成片管线入队有未生效参数时透传 warnings", async () => {
+    film.createFilmFromProject.mockResolvedValueOnce({ id: "film-warn" });
+    film.startFilm.mockResolvedValueOnce({ warnings: ["负向提示词未生效"] });
+    const media = createAppMediaExecutor();
+    const res = await media.renderShotVideo({ sessionId: "sess_1", shotId: "s1" });
+    expect(res).toEqual({
+      status: "submitted",
+      taskId: "film-warn",
+      warnings: ["负向提示词未生效"],
+    });
   });
 
   it("生图任务终态后由后台等待回写镜头产物（对客户端透明）", async () => {

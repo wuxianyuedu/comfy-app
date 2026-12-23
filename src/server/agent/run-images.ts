@@ -45,11 +45,32 @@ export type ImageExecResult = {
   run?: ProductionRun;
   skipLog?: boolean;
   summary?: string;
+  warnings?: Array<string>;
 };
 
 /** 与引擎同口径的镜头数组守卫（外来 JSON 只判数组这一层）。 */
 function isShotArray(v: unknown): v is Array<Shot> {
   return Array.isArray(v);
+}
+
+function collectWarnings(target: Set<string>, warnings: ReadonlyArray<string> | undefined): void {
+  if (warnings === undefined) {
+    return;
+  }
+  for (const warning of warnings) {
+    target.add(warning);
+  }
+}
+
+function summarizeWarnings(
+  baseSummary: string,
+  warnings: ReadonlySet<string>,
+): { summary: string; warnings?: Array<string> } {
+  const list = [...warnings];
+  if (list.length === 0) {
+    return { summary: baseSummary };
+  }
+  return { summary: `${baseSummary}；${list.join("；")}`, warnings: list };
 }
 
 async function generateOneShotImage(
@@ -63,7 +84,12 @@ async function generateOneShotImage(
     visualBible: string;
     workflowId: string;
   },
-): Promise<{ imageUrl?: string; previewUrl?: string; status: "done" | "failed" }> {
+): Promise<{
+  imageUrl?: string;
+  previewUrl?: string;
+  status: "done" | "failed";
+  warnings?: Array<string>;
+}> {
   const prompt = appendPromptOnce(shot.prompt, opts.visualBible);
   const negative = appendPromptOnce(shot.negativePrompt || "", opts.negativeExtra);
   let previewUrl: string | undefined;
@@ -94,7 +120,7 @@ async function generateOneShotImage(
     true,
   );
   try {
-    const { imageUrl } = await synthesizeFirstFrame({
+    const { imageUrl, warnings } = await synthesizeFirstFrame({
       userId: opts.userId,
       workflowId: opts.workflowId,
       prompt: annotation === "" ? prompt : `${prompt}, ${annotation}`,
@@ -105,7 +131,12 @@ async function generateOneShotImage(
       /* run 指定了画幅就优先用它；否则沿用镜头 params 里的尺寸表达。 */
       size: shotSizeFor(opts.size ?? asRecord(shot.params)?.size),
     });
-    return { imageUrl, previewUrl, status: "done" };
+    return {
+      imageUrl,
+      previewUrl,
+      status: "done",
+      ...(warnings === undefined ? {} : { warnings }),
+    };
   } catch {
     return { previewUrl, status: "failed" };
   }
@@ -158,8 +189,14 @@ export async function execImages(
   /* 先收集本轮产出、不落库：生图是分钟级慢 IO，必须留在内容写锁外；锁内只做「重读最新 shots → 叠加本轮产出 → 写回」。 */
   const produced = new Map<
     string,
-    { imageUrl?: string; previewUrl?: string; status: "done" | "failed" }
+    {
+      imageUrl?: string;
+      previewUrl?: string;
+      status: "done" | "failed";
+      warnings?: Array<string>;
+    }
   >();
+  const warnings = new Set<string>();
   let doneSoFar = 0;
   for (const shot of shots) {
     if (!want.has(shot.id)) {
@@ -174,6 +211,7 @@ export async function execImages(
       workflowId: run.imageWorkflowId,
     });
     produced.set(shot.id, result);
+    collectWarnings(warnings, result.warnings);
 
     doneSoFar += 1;
     if (onProgress) {
@@ -200,9 +238,10 @@ export async function execImages(
   const doneCount = [...produced.values()].filter((p) => p.status === "done").length;
   const failedCount = want.size - doneCount;
   const skippedCount = shotIds.length - want.size;
+  const baseSummary = `逐镜生图：${doneCount} 成功${failedCount > 0 ? ` / ${failedCount} 失败` : ""}${skippedCount > 0 ? ` / ${skippedCount} 镜未批准已跳过` : ""}`;
   return {
     ok: true,
-    summary: `逐镜生图：${doneCount} 成功${failedCount > 0 ? ` / ${failedCount} 失败` : ""}${skippedCount > 0 ? ` / ${skippedCount} 镜未批准已跳过` : ""}`,
+    ...summarizeWarnings(baseSummary, warnings),
     run: markActionProcessed(run, view, { kind: "render_images", shotIds: [...want] }),
   };
 }

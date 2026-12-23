@@ -13,9 +13,11 @@ const logger = vi.hoisted(() => ({
 }));
 vi.mock("~/lib/core/logger", () => ({ logger }));
 const synthesizeFirstFrame = vi.hoisted(() =>
-  vi.fn((_opts: Record<string, unknown>) =>
-    Promise.resolve({ imageUrl: "/api/generated/x.png", taskId: "t1" }),
-  ),
+  vi.fn<
+    (
+      _opts: Record<string, unknown>,
+    ) => Promise<{ imageUrl: string; taskId: string; warnings?: Array<string> }>
+  >(() => Promise.resolve({ imageUrl: "/api/generated/x.png", taskId: "t1" })),
 );
 vi.mock("~/lib/comfyui/firstframe", () => ({ synthesizeFirstFrame }));
 const generateShotPreview = vi.hoisted(() => vi.fn(() => Promise.resolve(null)));
@@ -94,6 +96,20 @@ describe("execImages · run 成片参数", () => {
     await execImages(USER, PROJ, run, row, { shotIds: ["a"], view });
     const arg = synthesizeFirstFrame.mock.calls[0]?.[0] ?? {};
     expect(arg.size).toMatchObject({ ratio: "9:16 竖屏" });
+  });
+
+  it("服务端入队出现未生效参数 → run 摘要与 warnings 都带上提示", async () => {
+    const row = await seedRow();
+    const run = normalizeProductionRun({ status: "running", imageWorkflowId: "wf_img" });
+    const view = toRunView(row);
+    synthesizeFirstFrame.mockResolvedValueOnce({
+      imageUrl: "/api/generated/x.png",
+      taskId: "t1",
+      warnings: ["负向提示词未生效"],
+    });
+    const res = await execImages(USER, PROJ, run, row, { shotIds: ["a"], view });
+    expect(res.warnings).toEqual(["负向提示词未生效"]);
+    expect(res.summary).toContain("负向提示词未生效");
   });
 
   it("run 未带圣经/负面时回落项目行上的视觉圣经与负面清单", async () => {
