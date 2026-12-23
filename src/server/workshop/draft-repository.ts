@@ -46,12 +46,12 @@ export function rowToDto(row: WorkshopDraftRow): WorkshopDraftDto {
       shots: row.shots,
     }),
     /* 行的 updatedAt（drizzle `$onUpdate`）透出成版本戳：GET 的消费方（挂载恢复
-     * 的对账）据此与本地草稿取较新一侧（#4023）。 */
+     * 的对账）据此与本地草稿取较新一侧。 */
     updatedAt: row.updatedAt.getTime(),
   };
 }
 
-/** 草稿可见性判据（ISSUE #4556）：本人或无主（userId 可空——开启登录门槛之前的
+/** 草稿可见性判据：本人或无主（userId 可空——开启登录门槛之前的
  *  历史行 / 单机行）可见。他人的草稿既读不到也删不掉，避免凭项目 id 跨用户存取。 */
 function draftVisibleTo(userId: string | null) {
   return or(eq(workshopDraft.userId, userId ?? ""), isNull(workshopDraft.userId));
@@ -116,7 +116,7 @@ export async function listDraftsByUser(userId: string | null): Promise<Array<Dra
 }
 
 /** 新增或覆盖某项目的镜像（写穿式：前端每次自动保存都 upsert）。
- *  单语句 `onConflictDoUpdate`（ISSUE #3835）：id 是前端 wsp_* 主键，自动保存
+ * 单语句 `onConflictDoUpdate`：id 是前端 wsp_* 主键，自动保存
  *  高频重复调用，「先查后插」在并发首存（双页签同时建项、保存与桥接赛跑）时
  *  会同抢主键让后到者 500 —— upsert 语义应当让重复执行成功且无害。 */
 export async function upsertDraft(
@@ -142,7 +142,7 @@ export async function upsertDraft(
     .values(insertRow)
     .onConflictDoUpdate({
       target: workshopDraft.id,
-      /* 归属守卫（ISSUE #4556）：只更新无主行或本人行，他人的草稿不动——
+      /* 归属守卫：只更新无主行或本人行，他人的草稿不动——
        * where 不命中 ⇒ 本语句零行更新、不报错。set 里的 userId 因此只可能
        * 是「无主行被认领」或「本人行原值回写」，不会把他人草稿接管成调用方。 */
       where: draftVisibleTo(userId),
@@ -163,12 +163,12 @@ export async function upsertDraft(
 }
 
 /** 删除某项目的镜像（前端删除项目时同步清掉，避免残留孤行）。
- *  只删本人或无主的行（ISSUE #4556）：他人的草稿删不动，返回 false（= unchanged）。 */
+ * 只删本人或无主的行：他人的草稿删不动，返回 false（= unchanged）。 */
 export async function deleteDraft(id: string, userId: string): Promise<boolean> {
   const result = await workshopDb
     .delete(workshopDraft)
     .where(and(eq(workshopDraft.id, id), draftVisibleTo(userId)));
-  // node:sqlite 的 sqlite-proxy run 结果给 changes（libsql ResultSet 的 rowsAffected 已随驱动退场，#3171）：
+  // node:sqlite 的 sqlite-proxy run 结果给 changes（libsql ResultSet 的 rowsAffected 已随驱动退场）：
   // drizzle 的 SqliteRemoteResult 类型只声明 rows，故按驱动实际返回形状取一次；
   // 只有数字才认，外来/异常值按 0 回落。
   const changes = asRecord(result)?.changes;

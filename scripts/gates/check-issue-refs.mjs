@@ -12,9 +12,11 @@
  * 变成一句**无法复核**的断言。更坏的一形是**判据把自己的修法寄存出去**：判红的消息里只有一句
  * 「修法见 ISSUE …」，而规范正文通篇没有那个词，站在终端前的人拿不到任何可执行信息。
  *
- * ## 判什么（只判新增的行）
+ * ## 判什么（只判新增的行；MCP 目录例外，整文件扫）
  *
  * 本次改动**新增的行**里出现 `#` 紧跟数字（裸号、`ISSUE` 前缀、`PR` 前缀同形）⇒ 红。
+ * `src/server/mcp/**` 例外：那里的工具名 / 描述会原样外发给 AI 客户端，
+ * 改动任一文件即整文件判（`FULL_SCAN_PREFIXES`），存量旧号也不放过。
  *
  * 只看新增行有两个理由，缺一不可：
  *
@@ -80,6 +82,13 @@ export function diffRunOpts(cmd, args, opts = {}) {
  * 下界三位（且首位非 0）：`#12` 一类多是列表编号 / 颜色 / 锚点，不是 tracker 引用。
  */
 const REF_RE = /#[1-9]\d{2,}(?![-\w])/g;
+
+/**
+ * 始终整文件扫描的目录前缀：这些路径里的字符串会原样外发给 AI 客户端
+ * （MCP 工具名 / 描述 / instructions），存量旧引用也不许留 —— 不能只看新增行。
+ * 改动面命中这里的文件时按整文件判（与 `--all` 同口径），其余仍只判新增行。
+ */
+export const FULL_SCAN_PREFIXES = ["src/server/mcp/"];
 
 /** 不进扫描面的落点（机器生成 / 锁文件 / 非文本）。 */
 const SKIP_NAMES = new Set(["pnpm-lock.yaml", "package-lock.json", "yarn.lock"]);
@@ -267,6 +276,18 @@ export function main(io = {}) {
       }
       scanned += 1;
       const judge = !isHistorySurface(rel);
+      if (FULL_SCAN_PREFIXES.some((prefix) => rel.startsWith(prefix))) {
+        const text = readForScan(path.join(cwd, rel));
+        if (text === null) {
+          vanished += 1;
+          continue;
+        }
+        const lines = text.split(/\r?\n/);
+        for (let i = 0; i < lines.length; i += 1) {
+          scanText(rel, lines[i] ?? "", i + 1, judge);
+        }
+        continue;
+      }
       for (const row of rows) {
         scanText(rel, row.text, row.line, judge);
       }

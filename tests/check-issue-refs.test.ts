@@ -9,7 +9,7 @@
  * 用例自己不能破例，也不靠 `issue-refs:allow` 豁免糊过去 —— 豁免是留给**必须引用反例原文**的
  * 规范正文的，不是给测试开免检的。
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import { afterAll, describe, expect, it } from "vitest";
@@ -256,6 +256,39 @@ describe("扫描面：Rust 壳的 .rs 与别处同口径", () => {
 });
 
 describe("判据不是空转：它接在真实文件系统上", () => {
+  it("MCP 目录改动触发整文件扫：未碰过的旧引用也判红", () => {
+    const rel = write("src/server/mcp/sample-tool.ts", `const flag = 1; // 旧 ${ref(7001)}\n`);
+    const rows = new Map([[rel, [{ line: 1, text: "const flag = 1;" }]]]);
+    const result = main({
+      argv: ["--staged"],
+      cwd: workdir,
+      rows,
+      log: () => undefined,
+      run: gitOnlyRun().run,
+      env: {},
+    });
+    expect(result.code).toBe(1);
+    expect(result.problems).toEqual([`${rel}:1 — 出现了 tracker 引用 ${ref(7001)}`]);
+  });
+
+  it("真实 src/server/mcp/** 全量档 0 命中（工具描述原样外发给 AI）", () => {
+    const dir = path.join(ROOT, "src/server/mcp");
+    const files = readdirSync(dir)
+      .filter((name) => name.endsWith(".ts"))
+      .map((name) => `src/server/mcp/${name}`);
+    expect(files.length).toBeGreaterThan(0);
+    const result = main({
+      argv: [],
+      cwd: ROOT,
+      files,
+      log: () => undefined,
+      run: gitOnlyRun().run,
+      env: {},
+    });
+    expect(result.problems).toEqual([]);
+    expect(result.files).toBe(files.length);
+  });
+
   it("读不到的落点计入扫描面，不静默当「这一份没引用」", () => {
     const result = main({
       argv: ["--all"],
