@@ -153,7 +153,7 @@ export type UploadShotAudioResult = {
   status: "failed" | "succeeded";
 };
 
-/** 提交即回句柄的统一回包（ISSUE 7032）：提交那一刻就 resolve，
+/** 提交即回句柄的统一回包：提交那一刻就 resolve，
  *  结果与进度走 `getTaskStatus` / MCP 的 `workshop_poll_task` 查询。 */
 export type SubmitTaskResult = {
   error?: string;
@@ -284,7 +284,7 @@ export type RegenerateShotInput = {
 };
 
 export type WorkshopMediaExecutor = {
-  /** 把已生成的镜头图复制进资产库（FR-AL-02 / ISSUE 7038）。 */
+  /** 把已生成的镜头图复制进资产库（FR-AL-02）。 */
   addToAssetLibrary?(input: AddToAssetLibraryInput): Promise<unknown>;
   /** 对同一镜头多候选任务优选赢家。 */
   autoselectShot(input: AutoselectShotInput): Promise<unknown>;
@@ -331,10 +331,10 @@ export type WorkshopMediaExecutor = {
   reviseScript(input: ReviseScriptInput): Promise<unknown>;
   /** 启动 / 重启绑定项目的自主执行 run（应用内执行器会拉起推进引擎）。 */
   startRun(input: StartRunInput): Promise<StartRunResult>;
-  /** 提交即回（ISSUE 7032）：成片合成（render=true 含应用成片管线）挂到后台跑，
+  /** 提交即回：成片合成（render=true 含应用成片管线）挂到后台跑，
    *  立刻返回 taskId；结果经 `getTaskStatus` 查询。 */
   submitCompose(input: ComposeInput): Promise<SubmitTaskResult>;
-  /** 提交即回（ISSUE 7032）：把生图任务挂进应用任务系统后立刻返回 taskId，
+  /** 提交即回：把生图任务挂进应用任务系统后立刻返回 taskId，
    *  不在本次调用里等出图。产物与进度经 `getTaskStatus` 查询；会话态回写由
    *  执行器在任务完成后自行补（对 MCP 客户端透明）。 */
   submitShotImage(input: RenderShotImageInput): Promise<SubmitTaskResult>;

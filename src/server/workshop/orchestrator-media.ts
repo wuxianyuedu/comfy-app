@@ -1,4 +1,4 @@
-// ── 生图 / 视频提交与轮询 / 成片合成（#6444 从 `orchestrator.ts` 拆出）──
+// ── 生图 / 视频提交与轮询 / 成片合成（从 `orchestrator.ts` 拆出）──
 // 三个外部通道（本机 ComfyUI、API 中继、成片 ffmpeg）的编排入口，共用核心里的
 // 会话锁、变更基线与远端任务号解析。
 
@@ -32,7 +32,7 @@ import type { WorkshopSessionState } from "./types";
 export type GenerateImageInput = {
   channel?: "api" | "comfyui";
   characterId?: string;
-  /** 显式重跑（ISSUE #3852）：镜头已有产物时，缺省直接返回既有图片，
+  /** 显式重跑：镜头已有产物时，缺省直接返回既有图片，
    *  不重复执行外部生图调用。 */
   force?: boolean;
   negative?: string;
@@ -139,7 +139,7 @@ async function generateImageImpl(id: string, input: GenerateImageInput) {
   const { state, baseline } = await load(id);
   const channel = input.channel ?? "api";
   const { shot, character } = findImageTarget(state, input);
-  /* 幂等闸（ISSUE #3852）：镜头已有产物时，重试 / 二次指令不再重复执行外部
+  /* 幂等闸：镜头已有产物时，重试 / 二次指令不再重复执行外部
    * 生图调用（重复费用 / GPU），也不再用新结果覆盖旧产物引用。角色卡不落
    * 产物字段，无此闸。会话锁（sessionMutationMutex）保证闸与外部调用之间
    * 没有并发插队 —— 锁内重读到的必是最新状态。 */
@@ -176,7 +176,7 @@ export async function generateImage(id: string, input: GenerateImageInput) {
 
 export type SubmitVideoInput = {
   channel?: "api" | "comfyui";
-  /** 显式重跑（ISSUE #3852）：镜头已有产物或在跑的异步任务时，缺省直接返回
+  /** 显式重跑：镜头已有产物或在跑的异步任务时，缺省直接返回
    *  既有引用，不重复提交外部计费调用。 */
   force?: boolean;
   fps?: number;
@@ -185,7 +185,7 @@ export type SubmitVideoInput = {
   prompt?: string;
   shotId: string;
   useFirstFrame?: boolean;
-  /** 逐镜口型通道开关（ISSUE #6262）：缺省 = 有对白音轨且配了口型工作流就走；
+  /** 逐镜口型通道开关：缺省 = 有对白音轨且配了口型工作流就走；
    *  false = 本镜强制走常规图生视频（不喂音频）。 */
   useLipSync?: boolean;
 };
@@ -200,7 +200,7 @@ async function submitComfyVideoBranch(
   if (input.useFirstFrame === true && shot.imageUrl !== undefined && shot.imageUrl !== "") {
     imageDataUrl = await resolveMediaDataUrl(shot.imageUrl);
   }
-  /* 逐镜口型接线（ISSUE 6262）：有对白音轨时把音频真喂进口型通道；
+  /* 逐镜口型接线：有对白音轨时把音频真喂进口型通道；
    * `useLipSync === false` 是逐镜关掉它的显式开关。 */
   const hasAudio = shot.audioUrl !== undefined && shot.audioUrl !== "";
   const audioDataUrl =
@@ -250,7 +250,7 @@ async function submitApiVideoBranch(
     frames: input.frames,
     fps: input.fps,
   });
-  /* API 通道不接口型工作流（ISSUE 6262）：有对白时如实标记「未同步」，
+  /* API 通道不接口型工作流：有对白时如实标记「未同步」，
    * 不把图生视频的产物冒充成口型通道产物。 */
   shot.videoVia = "i2v";
   if (shot.audioUrl !== undefined && shot.audioUrl !== "") {
@@ -274,11 +274,11 @@ async function submitVideoImpl(id: string, input: SubmitVideoInput) {
   if (!shot) {
     throw new Error(`镜头不存在：${input.shotId}`);
   }
-  /* 幂等闸（ISSUE 3852）：镜头已有产物（done 的 url）或在跑的异步任务
+  /* 幂等闸：镜头已有产物（done 的 url）或在跑的异步任务
    * （`task:` 前缀）时，重试 / 二次指令不再重新提交外部计费调用，也不再用
    * 新任务句柄覆盖旧的（旧的将无法轮询取回）。显式 force 才重跑。
    * 会话锁（sessionMutationMutex）保证闸与外部计费提交之间没有并发插队
-   *（ISSUE 3895）—— 锁内重读到的必是最新状态。 */
+   * —— 锁内重读到的必是最新状态。 */
   if (input.force !== true && shot.clipUrl !== undefined && shot.clipUrl !== "") {
     return { url: shot.clipUrl, channel: input.channel ?? "api", skipped: true };
   }
