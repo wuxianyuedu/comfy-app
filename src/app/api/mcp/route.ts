@@ -6,10 +6,9 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { logger } from "~/server/lib/logger";
 import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
 import { rejectOverRateLimit } from "~/server/lib/rest-rate-limit";
+import { mcpInternalErrorBody } from "~/server/mcp/mcp-json-rpc-error";
 import { buildWorkshopMcpServer } from "~/server/mcp/workshop-mcp";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
+import { createAppMediaExecutor } from "~/server/api/workshop-media-executor";
 
 /**
  * stateless 的 MCP POST 端点：每个请求新建一对 server/transport，没有会话存储、
@@ -33,20 +32,13 @@ export async function POST(request: Request): Promise<Response> {
       enableJsonResponse: true,
       sessionIdGenerator: undefined,
     });
-    const server = buildWorkshopMcpServer();
+    const server = buildWorkshopMcpServer({ media: createAppMediaExecutor() });
     await server.connect(transport);
     return await transport.handleRequest(request);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     logger.error(`[mcp] POST failed | ${reason}`);
-    return Response.json(
-      {
-        jsonrpc: "2.0",
-        error: { code: -32_603, message: "MCP request failed" },
-        id: null,
-      },
-      { status: 500 },
-    );
+    return Response.json(mcpInternalErrorBody("MCP request failed"), { status: 500 });
   }
 }
 

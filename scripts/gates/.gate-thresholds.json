@@ -98,6 +98,15 @@
       "why": "新函数目标值（第 19 章 §19.2）：新写的函数 > 此值阻断；合并基线已 > 此值的函数被本次改动碰到时不得增长（函数级增长棘轮）。调大 = 更松。"
     },
     {
+      "file": "scripts/gates/check-swallowed-errors.cjs",
+      "const": "MIN_REASON_CHARS",
+      "value": 12,
+      "unit": "字",
+      "kind": "threshold",
+      "strictness": "smaller-is-looser",
+      "why": "catch-ignore 标记理由的最短字符数（第 19 章 §19.2 第 6 条）：理由 < 此值视为没有写清；调小 = 更松。"
+    },
+    {
       "file": "scripts/gates/check-rust-function-length.cjs",
       "const": "HINT_LINES",
       "value": 120,
@@ -604,7 +613,7 @@
       "why": "命中列表的默认展示条数（--limit 可调）：改它只动输出长度，不参与判定。"
     },
     {
-      "file": "scripts/gates/check-ts-nocheck-ledger.cjs",
+      "file": "scripts/gates/ts-nocheck-ledger-policy.cjs",
       "const": "MIN_REASON_CHARS",
       "value": 12,
       "unit": "字",

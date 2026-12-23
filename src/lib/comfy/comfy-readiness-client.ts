@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 import { clamp } from "~/lib/clamp";
 import { readApiError } from "~/lib/api-error";
 import { errorMessage } from "~/lib/error-message";
@@ -110,7 +111,6 @@ export async function waitForComfyReady(
   let announced = false;
 
   for (;;) {
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     const r = await ensureOnce();
     if (r.ok) {
       return r;
@@ -126,7 +126,6 @@ export async function waitForComfyReady(
     if (Date.now() + pollMs >= deadline) {
       break;
     }
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     await sleep(pollMs);
   }
   return {

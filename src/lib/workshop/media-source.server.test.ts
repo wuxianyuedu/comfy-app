@@ -1,3 +1,4 @@
+/* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
 /**
  * `media-source.server.ts` 的媒体源解析判据。
  *
@@ -127,6 +128,19 @@ describe("resolveMediaBytes —— 本地产物地址", () => {
       "无法定位本地生成文件",
     );
   });
+
+  it("产物根内的 file:// 地址可读；根外 file:// 拒绝", async () => {
+    const file = path.join(ROOT, "t-1", "img_0.png");
+    const { pathToFileURL } = await import("node:url");
+    const got = await resolveMediaBytes(pathToFileURL(file).href, "http://127.0.0.1:3100");
+    expect(got.buffer.toString()).toBe("fake-png");
+    expect(got.mime).toBe("image/png");
+
+    const outside = path.join(TMP, "secrets.env");
+    await expect(
+      resolveMediaBytes(pathToFileURL(outside).href, "http://127.0.0.1:3100"),
+    ).rejects.toThrow("本地文件地址不在产物根内");
+  });
 });
 
 describe("resolveMediaBytes —— 内联 data URL", () => {
@@ -246,12 +260,11 @@ describe("resolveMediaBytes 的 http(s) 分支", () => {
     );
   });
 
-  it("只认三扇门：data URL / 产物根内 / http(s)。file: 之类一律拒", async () => {
-    /* 这一支的输入是用户粘的或上游给的地址。若允许 `file:`，
-     * 「参考图」就变成「读本机任意文件」——工坊会把它编码成 data URL 发去远程通道。 */
+  it("只认 data URL / 产物根内 / file://（根内）/ http(s)；javascript、ftp 之类一律拒", async () => {
+    /* 这一支的输入是用户粘的或上游给的地址。file:// 仅允许应用产物根内
+     *（ComfyUI 历史产物引用），根外与其它 scheme 一律拒，不给「读本机任意文件」留缝。 */
     // oxlint-disable-next-line no-script-url -- 测试数据：这条 scheme 就是被测对象（清洗 / 白名单必须拒它），不是站内可点的链接
-    for (const src of ["file:///etc/passwd", "javascript:alert(1)", "ftp://x/a.png"]) {
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
+    for (const src of ["javascript:alert(1)", "ftp://x/a.png"]) {
       await expect(resolveMediaBytes(src, "http://x")).rejects.toThrow("不支持的图片来源");
     }
   });
@@ -269,7 +282,6 @@ describe("resolveMediaBytes 的 http(s) 分支", () => {
       "http://[::1]/a.png",
     ];
     for (const src of blocked) {
-      // oxlint-disable-next-line no-await-in-loop -- 逐条断言可读的失败地址
       await expect(resolveMediaBytes(src, "http://x")).rejects.toThrow(/拉取参考图失败/);
     }
     expect(spy).not.toHaveBeenCalled();

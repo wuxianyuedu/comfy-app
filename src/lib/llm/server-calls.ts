@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 // ── LLM 服务端：调用层（#6444 从 server.ts 拆出）──
 // completeLLM / streamLLM / completeLLMStructured / completeLLMTools 等。
 // 依赖配置层（server-config）的 getLLMConfig / describeFetchFailure 等。
@@ -207,7 +208,6 @@ export async function streamLLM(
 
   try {
     while (true) {
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       const { done, value } = await reader.read();
       if (done) {
         break;
@@ -242,7 +242,7 @@ export async function streamLLM(
     try {
       void Promise.resolve(reader.cancel()).catch(() => undefined);
     } catch {
-      /* cancel 不可用时不影响既有的收尾 */
+      /* catch-ignore: cancel 不可用时不影响既有的收尾 */
     }
   }
 

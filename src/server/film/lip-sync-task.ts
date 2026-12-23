@@ -16,9 +16,7 @@ import { resolveExecutorClaim } from "~/lib/comfyui/executor-mode";
 import { taskRepository } from "~/lib/core/repository";
 import { isRecord } from "~/lib/is-record";
 import { artifactDiskPath } from "~/lib/media/output-paths";
-/* 占位替换是纯函数层（生图 / i2v / 口型任务共用一份语义）。 */
-import { substitutePlaceholders } from "~/lib/workshop/workflow-placeholder";
-import { fetchToBuffer, uploadComfyImage } from "~/server/workshop/comfyui";
+import { fetchToBuffer, substitutePlaceholders, uploadComfyImage } from "~/server/workshop/comfyui";
 
 export type LipSyncVideoTaskInput = {
   /** 对白音轨地址：`/api/generated/...` 本地产物或可公网读取的 URL。 */

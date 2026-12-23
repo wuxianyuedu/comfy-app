@@ -1,3 +1,4 @@
+/* sequential-await: 逐个失败档串行验，互不并发 */
 /**
  * `scripts/ci/ci-ga-logs-relay.mjs` 的判据（ISSUE #3437 GA 侧搬运）。
  *
@@ -20,7 +21,11 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 
 import { CODE } from "../scripts/ci/ci-github-mirror-push.mjs";
-import { relayMarkerLine } from "../scripts/ci/ci-ga-logs-comment.mjs";
+import {
+  RELAY_EMPTY_DIGEST_LINE,
+  relayMarkerLine,
+  relayVerdictLine,
+} from "../scripts/ci/ci-ga-logs-comment.mjs";
 import {
   collectFailedJobLogs,
   main,
@@ -97,22 +102,26 @@ describe("① marker 评论：身份读数 + 附件链，且认得回", () => {
     expect(body).not.toContain("**判决**");
   });
 
-  it("给了 verdictReadout：正文并列念送达/判决，marker 与附件链形状不变（ISSUE #3452）", () => {
+  it("给了 logText：正文只列失败文件/行号，marker 与附件链形状不变", () => {
     const body = relayCommentBody({
       assetPath: "abc/def/ga-logs.b64",
       bytes: 1234,
       fileName: "ga-logs.b64",
       jobs: 2,
+      logText:
+        "== run 4242 / job「heavy-gates」（failure）==\n##[error]scripts/ship/demo.mjs(12,4): error TS18048: 'hit' is possibly 'undefined'.",
       pr: "3437",
       runId: "4242",
       sha: SHA,
-      verdictReadout: renderVerdictReadout("success,failure,skipped"),
     });
     expect(body).toContain(RELAY_MARKER);
-    expect(body).toContain("**送达**");
-    expect(body).toContain("**判决**");
-    expect(body).toContain("GA_VERDICT=failure");
-    expect(body).toContain("这条 commit-status 是**GA 判决结论的镜像**");
+    expect(body).toContain("**红在哪**");
+    expect(body).toContain(
+      "scripts/ship/demo.mjs(12,4) → error TS18048: 'hit' is possibly 'undefined'.",
+    );
+    expect(body).toContain("--brief");
+    expect(body).not.toContain("**判决**");
+    expect(body).not.toContain("**送达**");
     /* 本地读者只认 marker 与附件链：正文里多出来的解释不许改变这两件。 */
     const parsed = parseRelayComment(body);
     expect(parsed?.assetPath).toBe("abc/def/ga-logs.b64");
@@ -181,7 +190,6 @@ describe("② 前提：缺一件就是没判过", () => {
     ]) {
       const env = Object.fromEntries(Object.entries(BASE_ENV).filter(([k]) => k !== key));
       const { out, log } = lines();
-      // oxlint-disable-next-line no-await-in-loop -- 逐个前提串行验「缺一件就退 2」，顺序即读数
       const code = await main({ argv: [], env, fetchImpl: neverFetch, log });
       expect(code).toBe(CODE.NO_FACT);
       expect(out.join("\n")).toContain("前提不成立");
@@ -412,13 +420,84 @@ describe("④ relayLogs：上传 → PUT → 发评论三步，base64 载体（�
     for (const fail of ["upload", "put", "comment"] as const) {
       const { fetchImpl } = cnbFetch({ fail });
       const { log } = lines();
-      // oxlint-disable-next-line no-await-in-loop -- 逐个失败档串行验，互不并发
       const code = await relayLogs(
         { ctx: CTX, fetchImpl, log, gzipSync },
         { jobs: 1, text: "log" },
       );
       expect(code).toBe(CODE.NO_FACT);
     }
+  });
+});
+
+describe("⑧a 评论里必须分得出「这一跑成功了还是失败了」（本单）", () => {
+  const META = {
+    assetPath: "u/key/f.b64",
+    bytes: 99,
+    fileName: "f.b64",
+    jobs: 4,
+    pr: "7273",
+    runId: "51040946832",
+    sha: SHA,
+  };
+  it("relayVerdictLine：判绿 / 判红 / 未判定 / 缺席四档各有其词，不猜", () => {
+    expect(relayVerdictLine("success,success")).toContain("GA 判绿");
+    expect(relayVerdictLine("success,success")).toContain("conclusion=success");
+    expect(relayVerdictLine("success,failure")).toContain("GA 判红");
+    expect(relayVerdictLine("success,failure")).not.toContain("判绿");
+    /* 被取消 / 未跑完折成 unknown 那一档，不许冒充绿或红。 */
+    expect(relayVerdictLine("cancelled,success")).toContain("未判定");
+    expect(relayVerdictLine("cancelled,success")).not.toContain("判绿");
+    expect(relayVerdictLine("")).toContain("GA_JOB_RESULTS` 缺席");
+    expect(relayVerdictLine("")).not.toContain("判绿");
+    /* 按需档判的是点名提交自身的树、结论不拦合 ⇒ 换成「本轮读数」并明说不承重。 */
+    const onDemand = relayVerdictLine("success,success", { onDemand: true });
+    expect(onDemand).toContain("**本轮读数**");
+    expect(onDemand).toContain("判绿");
+    expect(onDemand).toContain("不承重");
+    expect(onDemand).not.toContain("允许合并");
+  });
+
+  it("评论正文：结论一行在，判绿与判红两形分得开（标题之外还有结论字）", () => {
+    const green = relayCommentBody({
+      ...META,
+      jobResults: "success,success",
+      scope: RELAY_SCOPE.ALL,
+    });
+    const red = relayCommentBody({ ...META, jobResults: "success,failure" });
+    expect(green).toContain("**结论**：GA 判绿");
+    expect(red).toContain("**结论**：GA 判红");
+    expect(green).not.toContain("GA 判红");
+    /* 解释性长文（判决 / 送达）仍不占评论篇幅。 */
+    expect(red).not.toContain("**判决**");
+    expect(red).not.toContain("**送达**");
+  });
+
+  it("摘要 0 条时明说 0 条，不留空白 —— 否则绿红两形在评论里同形", () => {
+    const none = relayCommentBody({
+      ...META,
+      jobResults: "success,success",
+      logText: "all green\nno errors here\n",
+      scope: RELAY_SCOPE.ALL,
+    });
+    expect(none).toContain(RELAY_EMPTY_DIGEST_LINE);
+    expect(none).toContain("0 条可识别的失败行");
+    /* 这一行是「摘要没抽出来」的读数，不是判据：marker 与附件链照旧。 */
+    expect(parseRelayComment(none)?.assetPath).toBe("u/key/f.b64");
+  });
+
+  it("描述镜像块同源带结论一行与同样的空摘要读数", () => {
+    const block = renderRelayDescriptionBlock({
+      ...META,
+      jobResults: "success,failure",
+      logText: "boom",
+    });
+    expect(block).toContain("**结论**：GA 判红");
+    const emptyBlock = renderRelayDescriptionBlock({
+      ...META,
+      jobResults: "success,success",
+      logText: "all green",
+    });
+    expect(emptyBlock).toContain(RELAY_EMPTY_DIGEST_LINE);
   });
 });
 
@@ -470,10 +549,48 @@ describe("⑧ 送达/判决并列读数（ISSUE #3452）", () => {
     });
     expect(code).toBe(CODE.OK);
     const comment = calls.find((c) => c.method === "POST" && c.url.includes("/comments"));
-    expect(comment?.body).toContain("**判决**");
-    expect(comment?.body).toContain("GA_VERDICT=failure");
-    expect(comment?.body).toContain("**送达**");
+    expect(comment?.body).toContain("**红在哪**");
+    expect(comment?.body).toContain("- boom");
+    expect(comment?.body).not.toContain("**判决**");
     expect(comment?.body).toContain(RELAY_MARKER);
+    /* 结论一行：GA_JOB_RESULTS 折出的那一行必须在评论里（main 的接线这一格）。 */
+    expect(comment?.body).toContain("**结论**：GA 判红");
+  });
+
+  it("main 端到端：整格红却只有判据级失败行时，评论里也列得出这一条（本单现场）", async () => {
+    const { calls, fetchImpl } = cnbFetch();
+    const gaFetchImpl: typeof fetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url.includes("/actions/runs/4242/jobs")) {
+        return new Response(
+          JSON.stringify({ jobs: [{ conclusion: "failure", id: 2, name: "heavy-gates" }] }),
+          {
+            headers: { "content-type": "application/json" },
+            status: 200,
+          },
+        );
+      }
+      if (url.includes("/actions/jobs/")) {
+        return new Response(
+          "2026-12-22T10:44:08.6580009Z [skip] 格式化提交与行为改动分离（这一条没判：没有 CNB_COMMIT ⇒ 没有可用的判决面）",
+          { status: 200 },
+        );
+      }
+      return fetchImpl(input, init);
+    };
+    const { log } = lines();
+    const code = await main({
+      argv: [],
+      env: { ...BASE_ENV, GA_JOB_RESULTS: "success,failure" },
+      fetchImpl: gaFetchImpl,
+      gzipSync,
+      log,
+    });
+    expect(code).toBe(CODE.OK);
+    const comment = calls.find((c) => c.method === "POST" && c.url.includes("/comments"));
+    expect(comment?.body).toContain("**结论**：GA 判红");
+    expect(comment?.body).toContain("判据没判：格式化提交与行为改动分离");
+    expect(comment?.body).not.toContain(RELAY_EMPTY_DIGEST_LINE);
   });
 });
 
@@ -530,9 +647,10 @@ describe("⑧b 按需档评论：不承重话术（ISSUE 7220）", () => {
     });
     expect(code).toBe(CODE.OK);
     const comment = calls.find((c) => c.method === "POST" && c.url.includes("/comments"));
-    expect(comment?.body).toContain("**不承重**");
-    expect(comment?.body).not.toContain("允许合并");
-    expect(comment?.body).not.toContain("已生效拦截合并");
+    expect(comment?.body).toContain("**红在哪**");
+    expect(comment?.body).toContain("- boom");
+    expect(comment?.body).not.toContain("**不承重**");
+    expect(comment?.body).not.toContain("**判决**");
     expect(comment?.body).toContain(RELAY_MARKER);
   });
   it("自动档（GA_LOG_ON_DEMAND 缺席）逐字保持承重话术", async () => {
@@ -563,8 +681,9 @@ describe("⑧b 按需档评论：不承重话术（ISSUE 7220）", () => {
     });
     expect(code).toBe(CODE.OK);
     const comment = calls.find((c) => c.method === "POST" && c.url.includes("/comments"));
-    expect(comment?.body).toContain("**判决**");
-    expect(comment?.body).toContain("已生效拦截合并");
+    expect(comment?.body).toContain("**红在哪**");
+    expect(comment?.body).toContain("- boom");
+    expect(comment?.body).not.toContain("**判决**");
     expect(comment?.body).not.toContain("**不承重**");
   });
 });
@@ -586,7 +705,7 @@ describe("⑨ PR 描述镜像：读改写只换自己那块（ISSUE #3454）", (
     expect(block).toContain(RELAY_MARKER);
     expect(block).toContain(RELAY_DESCRIPTION_END);
     expect(block).toContain("[f.b64](/-/files/u/key/f.b64)");
-    expect(block).toContain("挂在 PR 本体");
+    expect(block).toContain("--brief");
     /* 本地读者仍只认「评论 + marker + 附件链」：镜像块不是评论正文的替代品。 */
     expect(relayCommentBody(MIRROR_META)).toContain(RELAY_MARKER);
     expect(relayCommentBody(MIRROR_META)).not.toContain(RELAY_DESCRIPTION_END);
@@ -659,7 +778,6 @@ describe("⑨ PR 描述镜像：读改写只换自己那块（ISSUE #3454）", (
     for (const fail of ["get", "no-body"] as const) {
       const { calls, fetchImpl } = cnbFetch({ fail });
       const { out, log } = lines();
-      // oxlint-disable-next-line no-await-in-loop -- 逐个失败档串行验，互不并发
       await mirrorRelayDescription(
         {
           ctx: {
@@ -716,7 +834,6 @@ describe("⑨ PR 描述镜像：读改写只换自己那块（ISSUE #3454）", (
     for (const fail of ["get", "patch"] as const) {
       const { fetchImpl } = cnbFetch({ fail });
       const { out, log } = lines();
-      // oxlint-disable-next-line no-await-in-loop -- 逐个失败档串行验，互不并发
       const code = await relayLogs(
         { ctx: CTX, fetchImpl, log, gzipSync },
         { jobs: 1, text: "log" },
@@ -829,7 +946,7 @@ describe("⑩ 判绿按需全量（ISSUE #3667）", () => {
       sha: SHA,
     });
     expect(all).toContain("scope=all");
-    expect(all).toContain("按需全量");
+    expect(all).toContain("GA 日志（run");
     expect(parseRelayComment(all)?.scope).toBe(RELAY_SCOPE.ALL);
     const block = renderRelayDescriptionBlock({
       assetPath: "u/key/f.b64",
@@ -873,7 +990,7 @@ describe("⑩ 判绿按需全量（ISSUE #3667）", () => {
     expect(code).toBe(CODE.OK);
     const comment = calls.find((c) => c.method === "POST" && c.url.includes("/comments"));
     expect(comment?.body).toContain("scope=all");
-    expect(comment?.body).toContain("按需全量");
+    expect(comment?.body).toContain("GA 日志（run");
     expect(out.join("\n")).toContain("scope=all");
   });
 });
@@ -941,7 +1058,6 @@ describe("⑪ 身份读数：写者侧不再对「认不出哪一笔」沉默（
       ["", "本跑没有身份"],
     ] as const) {
       const { out, log } = lines();
-      // oxlint-disable-next-line no-await-in-loop -- 两态串行各跑一趟，读数分开收
       const code = await main({
         argv: [],
         env: { ...BASE_ENV, CNB_PULL_REQUEST_MERGE_SHA: sha },

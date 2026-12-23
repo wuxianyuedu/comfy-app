@@ -1,3 +1,4 @@
+/* sequential-await: 逐张删盘，彼此独立，落库成功后才动文件 */
 /**
  * `character-library.ts` — 角色库路由（ISSUE #5009）：跨项目的二次元角色档案池。
  *
@@ -295,7 +296,6 @@ export const characterLibraryRouter = createTRPCRouter({
         portraits: remaining,
       });
       for (const portrait of removedPortraits) {
-        // oxlint-disable-next-line no-await-in-loop -- 逐张删盘，彼此独立，落库成功后才动文件
         await removeCharacterPortrait(portrait.url, row.id).catch(() => undefined);
       }
       return { portraitUrl: nextPortraitUrl, removed: removedPortraits.length };

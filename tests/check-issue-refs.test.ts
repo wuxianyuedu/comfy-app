@@ -19,6 +19,7 @@ import {
   isHistorySurface,
   main,
   refsInLine,
+  stagedDiffArgs,
 } from "../scripts/gates/check-issue-refs.mjs";
 
 const workdir = mkdtempSync(path.join(tmpdir(), "issue-refs-"));
@@ -156,6 +157,27 @@ describe("addedLinesFromDiff：只判本次新增的行", () => {
   });
 });
 
+describe("合并态：改动面对到 MERGE_HEAD，不把被并入一侧算成本次新增行", () => {
+  it("MERGE_HEAD 在场 ⇒ diff 以它为基准（合并提交只判解冲突带进来的行）", () => {
+    const probe = gitOnlyRun("cafebabe000000000000000000000000000000ab\n");
+    expect(stagedDiffArgs(probe.run)).toEqual([
+      "--cached",
+      "cafebabe000000000000000000000000000000ab",
+    ]);
+    expect(probe.calls[0]).toContain("MERGE_HEAD");
+  });
+
+  it("没有 MERGE_HEAD（普通提交）⇒ 维持原 `--cached` 对 HEAD 的面", () => {
+    const run = (cmd: string, args: Array<string>) => ({
+      error: "no such ref",
+      status: 1,
+      stdout: "",
+      stderr: "",
+    });
+    expect(stagedDiffArgs(run)).toEqual(["--cached"]);
+  });
+});
+
 describe("main：判红只给新增行，全仓档只出读数", () => {
   it("整文件档走 --all ⇒ 列存量不判红", () => {
     const rel = write("docs/c.md", `结论记录见 ${ref(5024)}。\n`);
@@ -218,6 +240,39 @@ describe("main：判红只给新增行，全仓档只出读数", () => {
     });
     expect(result.code).toBe(2);
     expect(lines.join("\n")).toContain("判据没跑成");
+  });
+});
+
+describe("扫描面：Rust 壳的 .rs 与别处同口径", () => {
+  it("改动面档：.rs 新增行里的引用会判红", () => {
+    const rel = "src-tauri/src/lib.rs";
+    const rows = new Map([[rel, [{ line: 101, text: `// 退出前确认 ${ref(7172)}` }]]]);
+    const result = main({
+      argv: ["--staged"],
+      cwd: workdir,
+      rows,
+      log: () => undefined,
+      run: gitOnlyRun().run,
+      env: {},
+    });
+    expect(result.code).toBe(1);
+    expect(result.files).toBe(1);
+    expect(result.problems).toEqual([`${rel}:101 — 出现了 tracker 引用 ${ref(7172)}`]);
+  });
+
+  it("整文件档：.rs 计入扫描面，不静默放行", () => {
+    const rel = write("src-tauri/src/lib.rs", `// 退出前确认 ${ref(7172)}\n`);
+    const result = main({
+      argv: [],
+      cwd: workdir,
+      files: [rel],
+      log: () => undefined,
+      run: gitOnlyRun().run,
+      env: {},
+    });
+    expect(result.files).toBe(1);
+    expect(result.code).toBe(1);
+    expect(result.problems).toEqual([`${rel}:1 — 出现了 tracker 引用 ${ref(7172)}`]);
   });
 });
 

@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：前一候选没读到就换下一个 */
 // ── Workshop API channel: 配置存储 + 上游调用的**唯一实现** ─────────────
 // 本模块把「按配置调一个 OpenAI 兼容端点」的全部逻辑收在一处：配置读取 /
 // 归一化 / 掩码视图 / 生图 / 生视频 / 轮询。
@@ -391,14 +392,12 @@ export async function callVideoPoll(
       let payload: unknown;
       const candidateStartedAt = Date.now();
       try {
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：前一候选没读到就换下一个
         const res = await safeFetch(pollUrl, {
           method: "GET",
           headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
           signal: AbortSignal.timeout(POLL_TIMEOUT_MS),
           scenario: "llm-upstream",
         });
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：同上，候选串行试
         payload = await (options.readJson ?? defaultJsonReader)(res);
         options.debug?.({
           body: { remoteTaskId },

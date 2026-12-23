@@ -65,7 +65,7 @@ describe("presetsGet / presetsSave", () => {
   it("形状不符的清单被入参判据拒掉", async () => {
     const bad: unknown = [{ id: "", name: "", steps: [] }];
     await expect(
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 故意喂坏形状
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 类型层无法表达此处形状（测试夹具或边界已自行校验），刻意断言
       caller().presetsSave(bad as Array<ReferenceLoaderPreset>),
     ).rejects.toThrow();
   });

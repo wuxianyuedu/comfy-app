@@ -5,6 +5,7 @@
 // @ts-nocheck -- 对外 CLI 逻辑层：读 tRPC 回包（形状由服务端路由决定）
 
 import { resolveAppPort, resolveRepoRoot } from "../app-port.mjs";
+import { parseReviewArg, reviewActionOf } from "./agent-film-review-lib.mjs";
 /**
  * 默认目标地址：走与应用同一个端口解析器（scripts/app-port.mjs 是唯一事实源），
  * CLI 不再自带一个会跟解析链脱钩的常量。`root` 可由用例注入一个临时检出（`.env` 里
@@ -16,13 +17,16 @@ export function defaultBaseUrl(root = resolveRepoRoot()) {
 /**
  * @typedef {"auto"|"stage"|"shot"} Approval
  * @typedef {{
- *   url:string; project:string; idea:string; imageWorkflowId:string; videoWorkflowId:string;
+ *   url:string; project:string; sessionId:string; episodeId:string; idea:string; imageWorkflowId:string; videoWorkflowId:string;
  *   approval:Approval; autoReview:boolean; autoApprove:boolean;
  *   pause:boolean; resume:boolean; approve:boolean; cancel:boolean;
  *   pollMs:number; timeoutMs:number; dryRun:boolean; json:boolean;
- *   status:boolean; help?:boolean; unknown?:string[];
+ *   status:boolean; listProjects:boolean; newProject:string;
+ *   reviewScript:boolean; reviseScript:boolean; reviewShot:string; reviewShotImage:string; reviewCharacter:string;
+ *   autoselectShot:string; taskIds:string[]; regenerateShot:string; regenMode:"gacha"|"reprompt"; newPrompt:string;
+ *   help?:boolean; unknown?:string[];
  * }} FilmCliOpts
- * @typedef {{ method:"POST"|"GET"; url:string; body?:{ json:Record<string,unknown> } }} HttpCall
+ * @typedef {{ method:"POST"|"GET"; url:string; body?:Record<string,unknown> }} HttpCall
  * 后端回包是**运行时数据**（tRPC `run.status`），缺字段、`log` 不是数组都发生过，
  * 所以整份按可缺声明：读的时候才需要 `?.`，标成必填会把这层防御判成多余条件。
  * RunState / RunSnapshot 两个形状也在本文件（展示与解析共用一份回包形状声明）。
@@ -44,6 +48,8 @@ export function parseArgs(argv) {
   const opts = {
     url: defaultBaseUrl(),
     project: "",
+    sessionId: "",
+    episodeId: "",
     idea: "",
     imageWorkflowId: "",
     videoWorkflowId: "",
@@ -59,6 +65,18 @@ export function parseArgs(argv) {
     dryRun: false,
     json: false,
     status: false,
+    listProjects: false,
+    newProject: "",
+    reviewScript: false,
+    reviseScript: false,
+    reviewShot: "",
+    reviewShotImage: "",
+    reviewCharacter: "",
+    autoselectShot: "",
+    taskIds: [],
+    regenerateShot: "",
+    regenMode: "gacha",
+    newPrompt: "",
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -70,6 +88,10 @@ export function parseArgs(argv) {
       }
       case "--project": {
         opts.project = next();
+        break;
+      }
+      case "--episode": {
+        opts.episodeId = next();
         break;
       }
       case "--idea": {
@@ -133,13 +155,25 @@ export function parseArgs(argv) {
         opts.status = true;
         break;
       }
+      case "--list-projects": {
+        opts.listProjects = true;
+        break;
+      }
+      case "--new": {
+        opts.newProject = next();
+        break;
+      }
       case "--help":
       case "-h": {
         opts.help = true;
         break;
       }
       default: {
-        opts.unknown = [...(opts.unknown ?? []), a];
+        if (parseReviewArg(opts, a, next)) {
+          break;
+        }
+        opts.unknown = opts.unknown ?? [];
+        opts.unknown.push(a);
       }
     }
   }
@@ -150,6 +184,7 @@ export function parseArgs(argv) {
 }
 /** run 控制面四动词：一次调用只给一个，且与 --idea / --status 互斥。 */
 export const CONTROL_VERBS = /** @type {const} */ (["pause", "resume", "approve", "cancel"]);
+
 /** @param {FilmCliOpts} opts @returns {"pause"|"resume"|"approve"|"cancel"|null} 命中的控制动词（多给=null，由 validateArgs 报错） */
 export function controlVerbOf(opts) {
   const given = CONTROL_VERBS.filter((v) => opts[v]);
@@ -158,14 +193,49 @@ export function controlVerbOf(opts) {
 /** @param {FilmCliOpts} opts @returns {string[]} 错误信息（空=通过） */
 export function validateArgs(opts) {
   const errors = [];
-  if (!opts.project) {
-    errors.push("缺少 --project <proj_..>");
-  }
   const verbs = CONTROL_VERBS.filter((v) => opts[v]);
+  const reviewAction = reviewActionOf(opts);
   if (verbs.length > 1) {
     errors.push(
       `--pause / --resume / --approve / --cancel 一次只能给一个（给了 ${verbs.join(" ")}）`,
     );
+  }
+  if (reviewAction === "__many__") {
+    errors.push("评审/重出动作一次只能给一个");
+  }
+  const hasReview = reviewAction !== null && reviewAction !== "__many__";
+  const modes =
+    Number(opts.listProjects) +
+    Number(opts.newProject !== "") +
+    Number(opts.status) +
+    Number(verbs.length === 1) +
+    Number(hasReview);
+  if (modes > 1) {
+    errors.push(
+      "一次只能用一种模式：--list-projects / --new / --status / 控制动词 / 评审动作 / 发起",
+    );
+    return errors;
+  }
+  if (opts.listProjects) {
+    return errors;
+  }
+  if (opts.newProject) {
+    if (opts.project) {
+      errors.push("--new 自己建项目，不要再给 --project");
+    }
+    return errors;
+  }
+  if (hasReview) {
+    if (!opts.sessionId) {
+      errors.push("评审/重出动作需要 --session <sessionId>");
+    }
+    if (reviewAction === "autoselect-shot" && opts.taskIds.length < 2) {
+      errors.push("--autoselect-shot 需要 --task-ids <id1,id2,...>（2~4 个）");
+    }
+    return errors;
+  }
+  if (!opts.project) {
+    errors.push('缺少 --project <proj_..>（或给 --new "创意" 自建项目）');
   }
   if (verbs.length === 1 && opts.idea) {
     errors.push(`--${verbs[0]} 是控制动作，与 --idea（发起）互斥`);
@@ -174,7 +244,7 @@ export function validateArgs(opts) {
     errors.push(`--${verbs[0]} 是控制动作，与 --status（只查询）互斥`);
   }
   if (!opts.status && verbs.length === 0 && !opts.idea) {
-    errors.push('缺少 --idea "<一句话创意>"（或给 --status / 控制动词）');
+    errors.push('缺少 --idea "<一句话创意>"（或给 --status / 控制动词 / --new）');
   }
   return errors;
 }
@@ -195,6 +265,9 @@ export function buildStartCall(opts) {
   }
   if (opts.autoReview) {
     json.autoReview = true;
+  }
+  if (opts.episodeId) {
+    json.episodeId = opts.episodeId;
   }
   return {
     method: "POST",
@@ -221,6 +294,7 @@ export function buildControlCall(verb, opts) {
     body: { json: { projectId: opts.project } },
   };
 }
+
 /** 从 superjson 的 tRPC 回包里取 .result.data.json（无信封原样返回）。 @param {unknown} payload @returns {RunSnapshot} */
 export function parseSuperjsonEnvelope(payload) {
   const obj = typeof payload === "object" && payload !== null ? payload : undefined;

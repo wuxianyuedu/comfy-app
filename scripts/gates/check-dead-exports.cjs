@@ -11,7 +11,9 @@
  * 判据(实测「导出但零外部引用」566 个 —— 绝大多数是同文件内使用的 props 类型，
  * 因此**不是**「导出即死」)：
  *
- *   只扫「地基层」（`src/lib/**` + `src/trpc/**`，见下），且只认**值导出**
+ *   识别面：导出符号按 import 说明符图判定消费（含 `export … from` / `export *`
+ *   再导出传递，复用 `scan/module-graph.mjs`）；不识别同文件内自用以外的静态字符串、
+ *   属性名或同名导出。只扫「地基层」（`src/lib/**` + `src/trpc/**`，见下），且只认**值导出**
  *   （函数 / 常量 / 类 / 枚举）——
  *   `type` / `interface` 一律不看：它们大多是「同文件内使用的 props 类型」，
  *   正是那份 566 个清单里 90% 的来源，纳入只会把判据变成噪音。
@@ -84,6 +86,7 @@ const {
   vanishedNote,
 } = require("./gate-scan-read.cjs");
 const { gateFail, gatePass, indentItems } = require("../ci/ci-log.mjs");
+const { parseImports, stripComments } = require("./scan/module-graph.mjs");
 
 const ROOT = process.cwd();
 const SRC = path.join(ROOT, "src");
@@ -131,10 +134,6 @@ function toPosix(p) {
   return p.split(path.sep).join("/");
 }
 
-function stripComments(src) {
-  return src.replaceAll(/\/\*[\s\S]*?\*\//g, "").replaceAll(/^\s*\/\/.*$/gm, "");
-}
-
 /**
  * 取出一个模块的**值导出**符号名。
  *
@@ -149,9 +148,13 @@ function exportedValues(src) {
   while ((m = re.exec(src))) {
     out.push(m.groups?.name ?? "");
   }
-  // `export { a, b as c }` 具名清单：只要别名（外部能引到的那个名字）
-  const listRe = /^export\s*\{(?<names>[^}]*)\}/gm;
+  // `export { a, b as c }` 具名清单：只要别名（外部能引到的那个名字）。
+  // 带 `from` 的是重导出（转发形态）：消费方在被转发模块侧判定，不算本模块的新声明。
+  const listRe = /^export\s*\{(?<names>[^}]*)\}(?<tail>[^\n]*)/gm;
   while ((m = listRe.exec(src))) {
+    if (/\bfrom\b/.test(m.groups?.tail ?? "")) {
+      continue;
+    }
     for (const part of (m.groups?.names ?? "").split(",")) {
       const seg = part.trim();
       if (!seg) {
@@ -184,22 +187,50 @@ function moduleKeys(absPathNoExt) {
 }
 
 /** 从源码抽出**归一后的 import 说明符**（与旧 `importsModule` 同一过滤 + 归一）。 */
-function importSpecs(src) {
+function normalizeSpec(spec, fromFile) {
+  if (!spec) {
+    return "";
+  }
+  let abs;
+  if (spec.startsWith("~/") || spec.startsWith("@/") || spec.startsWith("src/")) {
+    const bare = spec
+      .replace(/^~\//, "")
+      .replace(/^@\//, "")
+      .replace(/^src\//, "");
+    abs = path.join(ROOT, "src", bare);
+  } else if (spec.startsWith(".")) {
+    abs = path.resolve(path.dirname(fromFile), spec);
+  } else {
+    return "";
+  }
+  const rel = toPosix(path.relative(ROOT, abs)).replace(/\.tsx?$/, "");
+  return rel.startsWith("..") || rel === "" ? "" : rel;
+}
+
+function importSpecs(src, fromFile) {
   const out = [];
-  const re = /(?:from|import)\s*\(?\s*["'](?<specifier>[^"']+)["']/g;
-  let m;
-  while ((m = re.exec(src))) {
-    const spec = m.groups?.specifier ?? "";
-    if (
-      !spec ||
-      (!spec.startsWith(".") &&
-        !spec.startsWith("~") &&
-        !spec.startsWith("@") &&
-        !spec.startsWith("src/"))
-    ) {
+  for (const im of parseImports(src)) {
+    if (/^type\s/.test(im.clause) || im.unresolved) {
       continue;
     }
-    out.push(spec.replace(/\.tsx?$/, "").replace(/^src\//, ""));
+    const spec = normalizeSpec(im.spec, fromFile);
+    if (spec) {
+      out.push(spec);
+    }
+  }
+  return out;
+}
+
+function wildcardSpecs(src, fromFile) {
+  const out = [];
+  for (const im of parseImports(src)) {
+    if (!im.clause.startsWith("export *") || im.unresolved) {
+      continue;
+    }
+    const spec = normalizeSpec(im.spec, fromFile);
+    if (spec) {
+      out.push(spec);
+    }
   }
   return out;
 }
@@ -231,9 +262,9 @@ if (STAGED && !REPORT_ONLY && !verifyArg) {
 /** 「列到名字、读时已没」的文件数 —— 这一轮没读过它们，结论行必须带这个数。 */
 let vanishedFiles = 0;
 
-/** 生产语料的词元 → 出现次数（切一遍 src/scripts/e2e），替代逐符号 regex-split 全仓。 */
-const PROD_FREQ = (() => {
-  const freq = new Map();
+/** 生产语料预加载：每份文件的词元集与归一后的 import 说明符。 */
+const PROD_FILES = (() => {
+  const records = [];
   const files = [];
   for (const r of USAGE_ROOTS) {
     walk(path.join(ROOT, r), files);
@@ -244,15 +275,24 @@ const PROD_FREQ = (() => {
       vanishedFiles += 1;
       continue;
     }
-    const toks = stripComments(raw).match(/\w+/g);
-    if (!toks) {
-      continue;
+    const src = stripComments(raw);
+    const toks = src.match(/\w+/g) ?? [];
+    const isDecl = SCAN_ROOTS.some((root) => f === root || f.startsWith(root + path.sep));
+    const tokenFreq = new Map();
+    if (isDecl) {
+      for (const t of toks) {
+        tokenFreq.set(t, (tokenFreq.get(t) ?? 0) + 1);
+      }
     }
-    for (const t of toks) {
-      freq.set(t, (freq.get(t) ?? 0) + 1);
-    }
+    records.push({
+      rel: toPosix(path.relative(ROOT, f)),
+      tokens: new Set(toks),
+      tokenFreq,
+      specs: importSpecs(src, f),
+      wildcards: wildcardSpecs(src, f),
+    });
   }
-  return freq;
+  return records;
 })();
 
 /** 所有测试文件预加载一次：`{ rel, tokens:Set(词元), specs:归一 import 说明符 }`。
@@ -275,7 +315,7 @@ const TEST_FILES = (() => {
     list.push({
       rel: toPosix(path.relative(ROOT, abs)),
       tokens: new Set(src.match(/\w+/g) ?? []),
-      specs: importSpecs(src),
+      specs: importSpecs(src, abs),
     });
   };
   for (const f of walk(path.join(ROOT, "tests"))) {
@@ -314,17 +354,49 @@ function matchedTestFilesOf(relPath) {
   return hits;
 }
 
-/** 某符号在生产侧出现几次（词表 O(1)，与旧 `\b名\b` 计数等价）。 */
-function prodMentions(name) {
-  return PROD_FREQ.get(name) ?? 0;
+/** 某符号在**导入了它所在模块的**生产文件里出现几次（按 import 说明符建图；
+ *  `export *` 桶再导出沿图传递，不把无关文件里的字符串 / 属性名 / 同名导出算成消费）。 */
+function prodMentions(relPath, name) {
+  const seen = new Set([relPath]);
+  const queue = [relPath];
+  let count = 0;
+  const self = PROD_FILES.find((rec) => rec.rel === relPath);
+  if ((self?.tokenFreq.get(name) ?? 0) > 1) {
+    count += 1;
+  }
+  while (queue.length > 0) {
+    const cur = queue.shift();
+    if (cur === undefined) {
+      break;
+    }
+    const wanted = moduleKeys(path.join(ROOT, cur.replace(/\.tsx?$/, "")));
+    for (const rec of PROD_FILES) {
+      if (seen.has(rec.rel)) {
+        continue;
+      }
+      const direct = specsImport(rec.specs, wanted);
+      const wildcard = specsImport(rec.wildcards, wanted);
+      if (!direct && !wildcard) {
+        continue;
+      }
+      seen.add(rec.rel);
+      if (rec.tokens.has(name)) {
+        count += 1;
+      }
+      if (wildcard) {
+        queue.push(rec.rel);
+      }
+    }
+  }
+  return count;
 }
 
 /** 判定一个符号是否零消费，返回判定依据（供 `--verify` 打印）。 */
 function classify(relPath, name) {
-  const prod = prodMentions(name);
+  const prod = prodMentions(relPath, name);
   // 声明处自己也贡献 1 次计数；生产侧除声明外无人提及才继续看测试。
-  if (prod > 1) {
-    return { dead: false, why: `生产消费方引用 ${prod - 1} 处` };
+  if (prod > 0) {
+    return { dead: false, why: `生产消费方引用 ${prod} 处` };
   }
   const hits = matchedTestFilesOf(relPath);
   const testMentions = hits.reduce((n, tf) => n + (tf.tokens.has(name) ? 1 : 0), 0);
@@ -357,7 +429,7 @@ function collect() {
     // 消费测试文件集合按模块算一次（旧实现是拼测试语料，此处取词元命中等价）。
     let testHits = null;
     for (const name of names) {
-      if (prodMentions(name) > 1) {
+      if (prodMentions(rel, name) > 0) {
         continue;
       }
       testHits ??= matchedTestFilesOf(rel);

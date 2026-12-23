@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（串行路径） */
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { lookup } from "node:dns/promises";
 
@@ -84,7 +85,6 @@ describe("assertSafeOutboundUrl（统一出网约束，#3904/#4052）", () => {
       "http://[::1]/a.png",
     ];
     for (const url of blocked) {
-      // oxlint-disable-next-line no-await-in-loop -- 逐条给出失败样本
       await expect(assertSafeOutboundUrl(url, "remote-media")).rejects.toBeInstanceOf(
         UnsafeOutboundUrlError,
       );

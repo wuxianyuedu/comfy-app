@@ -1,0 +1,177 @@
+/**
+ * `scripts/ship/ship-ga-logs-digest.mjs` 的判据（轻量失败点直取）。
+ *
+ * 钉住四件事：
+ *   ① 能只凭 GA 正文列清「文件(行,列) → 错误行」，不靠完整日志；
+ *   ② 收尾噪声（exit code / 判据汇总红 / vitest 点阵）不混进失败点；
+ *   ③ 同一处失败只列一次、超上限给「另有 N 条」；抓不到已知形状时回空；
+ *   ④ 判据级失败（`[红] <判据>（…）` / `[skip] <判据>（这一条没判：…）`）也是失败点 ——
+ *      整格红的日志里可能一条编译器诊断都没有，只收文件行号会让摘要空着；
+ *   ⑤ vitest 的 `FAIL   node  <文件> > …` 带环境标签、紧随的 `AssertionError: …` 原因行
+ *      与 `❯ <文件>:<行>:<列>` 堆栈首帧合并成一条失败点，点出具体文件、行号与失败原因。
+ */
+import { describe, expect, it } from "vitest";
+
+import {
+  DIGEST_MAX_ITEMS,
+  extractFailureDigest,
+  renderCommentDigest,
+  renderFailureDigestLines,
+} from "../scripts/ship/ship-ga-logs-digest.mjs";
+
+/** 贴按需全量日志的真实错误行形状（TS 诊断 + 判据汇总 + 收尾噪声）。 */
+const REAL_LOG = [
+  "2026-12-22T08:50:50.5163880Z ##[error]scripts/ship/ship-ga-logs-cnb.mjs(181,30): error TS18048: 'hit' is possibly 'undefined'.",
+  "2026-12-22T08:50:50.5172832Z ##[error]scripts/ship/ship-ga-logs-cnb.mjs(181,39): error TS18048: 'hit' is possibly 'undefined'.",
+  "2026-12-22T08:50:53.9096755Z ##[error]Process completed with exit code 1.",
+  "2026-12-22T08:51:21.6960774Z [红] 脚本档类型检查(tsc 的 .mjs 全量面)（退出码 1 · 14 行输出 · 6124ms）",
+  "2026-12-22T08:51:21.6963399Z         · scripts/ship/ship-ga-logs-cnb.mjs TS18048: 基线 0 → 当前 2（新增 2 处）",
+  "2026-12-22T08:51:21.7014011Z ##[error]重档静态判据 红（退出码 1）：[重档] 合计：红 1、没判 1、判过 75（共 77 条）",
+  "2026-12-22T08:54:51.9617408Z \u001B[33m·\u001B[39m·\u001B[32m·\u001B[39mstdout | tests/ship.test.ts",
+].join("\n");
+
+describe("① 真实日志形状：一条一行点出文件与行号", () => {
+  it("TS 诊断带文件(行,列)与错误码，同一 job 重复报的只留一条", () => {
+    const digest = extractFailureDigest(REAL_LOG);
+    expect(digest.redGates).toEqual(["脚本档类型检查(tsc 的 .mjs 全量面)"]);
+    /* 2 条 TS 诊断 + 1 条判据汇总 + 1 条判据红行（`[红] …` 自己就是失败点）。 */
+    expect(digest.items).toHaveLength(4);
+    expect(digest.items[0]).toMatchObject({
+      code: "TS18048",
+      col: "30",
+      file: "scripts/ship/ship-ga-logs-cnb.mjs",
+      line: "181",
+    });
+    const body = renderCommentDigest(digest);
+    expect(body).toContain("**红在哪**");
+    expect(body).toContain("scripts/ship/ship-ga-logs-cnb.mjs(181,30) → error TS18048");
+    expect(body).toContain("scripts/ship/ship-ga-logs-cnb.mjs(181,39) → error TS18048");
+    expect(body).not.toContain("Process completed with exit code");
+    expect(body).not.toContain("重档静态判据 红");
+    expect(body).not.toContain("stdout |");
+    expect(body).toContain("判据红：脚本档类型检查(tsc 的 .mjs 全量面)");
+  });
+
+  it("vitest 的 FAIL 行与断言原文也能抽出来", () => {
+    const digest = extractFailureDigest(
+      "FAIL tests/foo.test.ts > ① 某条用例\nAssertionError: expected 1 to be 2",
+    );
+    expect(digest.items[0]?.file).toBe("tests/foo.test.ts");
+    expect(digest.items[0]?.kind).toBe("test");
+    expect(renderFailureDigestLines(digest).join("\n")).toContain("tests/foo.test.ts");
+  });
+});
+
+describe("② 边界：噪声不冒充失败点、超额有读数、空摘要回空串", () => {
+  it("只有收尾噪声时回空摘要（`重档静态判据 红` 那行是汇总噪声，不是失败点）", () => {
+    const digest = extractFailureDigest(
+      "##[error]Process completed with exit code 1.\n" +
+        "##[error]重档静态判据 红（退出码 1）：[重档] 合计：红 1、没判 0、判过 76（共 77 条）",
+    );
+    expect(digest.items).toHaveLength(0);
+    expect(renderCommentDigest(digest)).toBe("");
+    expect(renderFailureDigestLines(digest)).toEqual([]);
+  });
+
+  /* ④ 判据级失败点：现场（GA 那一跑）整格红只有 `[skip]` 那一行、没有编译器诊断
+   * ⇒ 旧抽取面回 0 条，`--brief` 与评论同时读成「没有失败点」。 */
+  it("`[skip] <判据>（这一条没判：…）` 与 `[红] <判据>（退出码 1）` 都进失败点", () => {
+    const digest = extractFailureDigest(
+      [
+        "2026-12-22T10:44:08.6580009Z [skip] 格式化提交与行为改动分离（这一条没判：没有 CNB_COMMIT ⇒ 没有可用的判决面）",
+        "2026-12-22T10:30:18.5322070Z [红] 已清零 oxlint 规则集（暂存面快检）（退出码 1 · 81 行输出 · 12202ms）",
+      ].join("\n"),
+    );
+    expect(digest.items).toHaveLength(2);
+    const text = renderFailureDigestLines(digest).join("\n");
+    expect(text).toContain("判据没判：格式化提交与行为改动分离");
+    expect(text).toContain("没有 CNB_COMMIT ⇒ 没有可用的判决面");
+    expect(text).toContain("判据红：已清零 oxlint 规则集（暂存面快检）");
+    /* 有失败点时那块摘要不再回空串：这就是评论里「红在哪」那一块。 */
+    expect(renderCommentDigest(digest)).toContain("失败点 2 条");
+  });
+
+  it("超过上限时保留前 N 条并给「另有 M 条」", () => {
+    const lines = Array.from(
+      { length: DIGEST_MAX_ITEMS + 3 },
+      (_, i) => `##[error]src/a.mjs(${String(i + 1)},1): error TS18048: msg ${String(i)}`,
+    );
+    const digest = extractFailureDigest(lines.join("\n"));
+    expect(digest.items).toHaveLength(DIGEST_MAX_ITEMS);
+    expect(digest.total).toBe(DIGEST_MAX_ITEMS + 3);
+    expect(renderFailureDigestLines(digest).at(-1)).toContain("另有 3 条");
+  });
+});
+
+/** ANSI 转义前缀（控制字符按码位构造，不写字面量）。 */
+const ESC = String.fromCharCode(27);
+
+/** vitest 真实失败块：环境标签 + 彩色 FAIL 行 + 断言原因 + diff + 堆栈首帧 + 收尾汇总。 */
+const VITEST_LOG = [
+  `2026-12-23T04:56:51.6841813Z ${ESC}[41m${ESC}[1m FAIL ${ESC}[22m${ESC}[49m ${ESC}[30m${ESC}[43m node ${ESC}[49m${ESC}[39m tests/trpc-surface-executors.test.ts${ESC}[2m > ${ESC}[22mtRPC 挂载面：每条 procedure 都要有执行者${ESC}[2m > ${ESC}[22m每条 procedure 都被某份测试调用过`,
+  `2026-12-23T04:56:51.6842451Z ${ESC}[31m${ESC}[1mAssertionError${ESC}[22m: expected [ 'workshop.addToAssetLibrary', …(10) ] to deeply equal []${ESC}[39m`,
+  "2026-12-23T04:56:51.6843103Z - []",
+  "2026-12-23T04:56:51.6849538Z  ❯ tests/trpc-surface-executors.test.ts:200:23",
+  `2026-12-23T04:56:51.6852207Z ${ESC}[31m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯${ESC}[39m`,
+  "2026-12-23T04:56:51.6860511Z [affected-launch] vitest 失败：退出码 1",
+  "2026-12-23T04:56:51.6917183Z [ci-affected] 收尾复述：并发 --maxWorkers=2（4 核，os）· 子进程原值退出码 1· 分文件读数 2 份",
+  "2026-12-23T04:56:51.6998524Z ##[error]固定结构用例 红（退出码 1）：[ci-affected] 收尾复述：并发 --maxWorkers=2（4 核，os）· 子进程原值退出码 1· 分文件读数 2 份",
+  "2026-12-23T04:56:51.7031321Z ##[error]Process completed with exit code 1.",
+].join("\n");
+
+describe("⑤ vitest 失败块：跳过环境标签，合并文件 / 行号 / 用例 / 断言原因", () => {
+  it("只有收尾汇总行时也能从 FAIL 行点出具体失败文件与原因", () => {
+    const digest = extractFailureDigest(VITEST_LOG);
+    /* 1 条测试失败（原因与堆栈首帧并入同一条）+ 1 条判据收尾红行。 */
+    expect(digest.total).toBe(2);
+    expect(digest.items).toHaveLength(2);
+    expect(digest.items[0]).toMatchObject({
+      file: "tests/trpc-surface-executors.test.ts",
+      line: "200",
+      col: "23",
+      kind: "test",
+    });
+    const body = renderCommentDigest(digest);
+    expect(body).toContain("tests/trpc-surface-executors.test.ts(200,23) →");
+    expect(body).toContain("每条 procedure 都被某份测试调用过");
+    expect(body).toContain(
+      "AssertionError: expected [ 'workshop.addToAssetLibrary', …(10) ] to deeply equal []",
+    );
+    expect(body).not.toContain("Process completed with exit code");
+    expect(body).not.toContain("- []");
+    expect(body).not.toContain("⎯");
+  });
+
+  it("连续两个失败块各自绑定自己的断言原因与堆栈行，不串台", () => {
+    const log = [
+      "FAIL   node  tests/a.test.ts > 第一条",
+      "AssertionError: 第一条的原因",
+      "  ❯ tests/a.test.ts:11:5",
+      "⎯⎯⎯⎯⎯[1/2]⎯",
+      "FAIL   jsdom  tests/b.test.tsx > 第二条",
+      "TypeError: 第二条的原因",
+      "  ❯ SomeClass.run src/lib/b.ts:22:9",
+      "⎯⎯⎯⎯⎯[2/2]⎯",
+    ].join("\n");
+    const lines = renderFailureDigestLines(extractFailureDigest(log));
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain("tests/a.test.ts(11,5) → 第一条 → AssertionError: 第一条的原因");
+    expect(lines[1]).toContain("src/lib/b.ts(22,9) → 第二条 → TypeError: 第二条的原因");
+  });
+
+  it("vitest 点阵进度里夹的 WARN 时间戳不是失败点", () => {
+    const log = [
+      "······[05:20:32.250] WARN: 代码成片渲染失败",
+      "····x···[05:20:41.352] WARN: COMBO 候选富化失败",
+      "FAIL   node  tests/demo.test.ts > 真正的失败",
+      "AssertionError: expected 1 to be 2",
+      "  ❯ tests/demo.test.ts:42:9",
+    ].join("\n");
+    const lines = renderFailureDigestLines(extractFailureDigest(log));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain(
+      "tests/demo.test.ts(42,9) → 真正的失败 → AssertionError: expected 1 to be 2",
+    );
+    expect(lines.join("\n")).not.toContain("WARN:");
+  });
+});

@@ -66,7 +66,7 @@ function startConflict(repo: GateRepo) {
   try {
     repo.git("merge", "feat");
   } catch {
-    /* 冲突 → 正是要的现场 */
+    /* catch-ignore: 测试故意制造合并冲突以验证守卫，冲突属预期现场 */
   }
 }
 
@@ -166,7 +166,7 @@ describe("check-pending-merge-loss —— 提交前档（整份取非 HEAD 侧�
     try {
       repo.git("merge", "feat");
     } catch {
-      /* 冲突现场 */
+      /* catch-ignore: 测试故意制造冲突现场，清理失败属预期可忽略 */
     }
     /* 结果：产物整份取 feat 版（常态，不判）；a.ts 正确保留两侧。 */
     repo.write("docs/api/modules/lib_x.html", "<html>v-feat</html>\n");

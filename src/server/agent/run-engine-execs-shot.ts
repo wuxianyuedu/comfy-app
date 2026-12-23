@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 // run 引擎的**镜头与成片侧执行器**（ISSUE #6455 从 `run-engine.ts` 拆出）：镜头评审 /
 // 成片启动。每个执行器只做一件事，写回走 `patchContent`。
 
@@ -88,7 +89,6 @@ export async function execReviewShots(
     if (humanFresh && !human.pass) {
       pass = false;
     } else {
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       const verdict = await aiShotVerdict(userId, projectId, shotId, hasImage);
       /* 文本评审本身失败：不阻断流水线，按「定稿保留」处理，避免反复重试坏镜。 */
       if (verdict === null) {
@@ -202,7 +202,7 @@ export async function execFilm(
           errorMessage(error, "启动成片失败（已补偿清理）"),
         );
       } catch {
-        // 补偿失败不掩盖原始错误；起片权仍需释放以免卡死重试。
+        /* catch-ignore: 补偿失败不掩盖原始错误；起片权仍需释放以免卡死重试。 */
       }
     }
     await productionRepository.clearFilmStart(userId, projectId).catch((clearError: unknown) => {

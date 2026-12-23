@@ -30,7 +30,7 @@ export async function GET() {
       totalMs = parsed.totalMs;
     }
   } catch {
-    /* 文件不存在 / JSON 坏了都归「没有读数」：消费方据此隐藏整卡。 */
+    /* catch-ignore: 文件不存在 / JSON 坏了都归「没有读数」：消费方据此隐藏整卡。 */
   }
   return NextResponse.json({ phases, totalMs }, { headers: { "Cache-Control": "no-store" } });
 }

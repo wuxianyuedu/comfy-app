@@ -259,8 +259,7 @@ function changedStoryFiles() {
     process.stderr.write("[storybook] 读不到暂存区清单，本次只盘点、不判必填 props 那一档\n");
     return [];
   }
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  return String(result.stdout ?? "")
+  return String(result.stdout)
     .split("\n")
     .map((l) => l.trim())
     .filter((l) => l.endsWith(".stories.tsx"));
@@ -388,7 +387,12 @@ function main() {
   }
 
   violations.push(...coverageViolations());
-  const surface = surfaceViolations(changedStoryFiles());
+  /* 平台侧 `--changed` 会被 heavy gates 换发成 `--all`（显式全量面）；
+   * 本地钩子仍按暂存面收窄。 */
+  const surfaceFiles = process.argv.includes("--all")
+    ? stories.map((story) => rel(story))
+    : changedStoryFiles();
+  const surface = surfaceViolations(surfaceFiles);
   violations.push(...surface.violations);
   process.stdout.write(`[storybook] ${surface.summary}\n`);
 

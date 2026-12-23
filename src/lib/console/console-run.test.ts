@@ -385,6 +385,6 @@ process.on("exit", () => {
   try {
     execFileSync("true", [], { stdio: "ignore" });
   } catch {
-    /* ignore */
+    /* catch-ignore: 测试清理阶段的失败可忽略，不影响断言 */
   }
 });

@@ -164,6 +164,10 @@ export function normalizeSha(raw) {
  * 比的是前缀：marker 里存的是 relay 收到的那一笔 sha（`CNB_PULL_REQUEST_MERGE_SHA`），
  * 命令行给的可能是短 sha，也可能更长 —— 两边取「较短的那个长度」比前缀即可。
  *
+ * `shas`（列表里出现过的 sha）**两个身份都收**（`sha=` 与 `head_sha=`）：这一格是
+ * `sha-mismatch` 时读者唯一能看的东西 —— 只列 `sha=` 时，「第二身份写在了另一个 sha 上」
+ * 这种形态在三行读数里一个字都露不出来（那正是补写第二身份那一改空转了一轮的原因）。
+ *
  * @param {RelayMeta[]} hits 旧→新的 marker 列表
  * @param {string} sha 目标 sha（已归一）
  * @returns {{match:RelayMeta|null, shas:string[]}} 命中的 marker；以及列表里出现过的 sha（去重，新→旧）
@@ -172,12 +176,14 @@ export function pickRelayForSha(hits, sha) {
   const target = sha.toLowerCase();
   /** @type {string[]} */
   const seen = [];
-  for (let i = hits.length - 1; i >= 0; i -= 1) {
-    const hit = hits[i];
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-    const s = String(hit?.sha ?? "").toLowerCase();
-    if (s !== "" && !seen.includes(s)) {
-      seen.push(s);
+  /* 新→旧扫一遍（倒序拷贝：这一格只吃「新到旧」这个序，不写索引访问也就没有
+   * 「可能 undefined」那条守卫要加）。两个身份都收：`sha=` 与 `head_sha=`。 */
+  for (const hit of [...hits].reverse()) {
+    for (const candidate of [hit.sha, hit.headSha]) {
+      const s = candidate.toLowerCase();
+      if (s !== "" && !seen.includes(s)) {
+        seen.push(s);
+      }
     }
   }
   for (let i = hits.length - 1; i >= 0; i -= 1) {

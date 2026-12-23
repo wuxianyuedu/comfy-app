@@ -35,7 +35,7 @@ export async function copyText(text: string): Promise<boolean> {
       return true;
     }
   } catch {
-    /* 继续走兜底 */
+    /* catch-ignore: 读取失败时继续走后续兜底逻辑，不影响结果 */
   }
   if (typeof document === "undefined") {
     return false;

@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 // ── 成片监看（#4595 拆分自 orchestrator.ts，文件行数硬闸）──────────
 // 职责：GENERATING 影片的无响应看门狗轮询、超时收口（撤在飞任务 + 落失败）、
 // 进程重启后的恢复扫描。方向单向：本模块 → compose-film / film-log / 仓储；
@@ -48,7 +49,6 @@ async function timeoutFinish(id: string, detail: string): Promise<void> {
   const active = await filmShotRepository.listActiveWithTask(id);
   for (const s of active) {
     if (s.taskId !== null && s.taskId !== "") {
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：逐个撤，单个失败不拦收口
       await cancelTask(s.taskId).catch((cancelError: unknown) => {
         /* 补偿取消失败要看得见（范式同 #4254 / #4269）：任务仍会在 ComfyUI 侧执行。 */
         logger.warn(
@@ -138,13 +138,13 @@ export async function watchFilm(
             : `监看循环异常终止：${detail}`,
         );
       } catch {
-        /* 日志路径本身失败时不再冒泡 */
+        /* catch-ignore: 日志路径本身失败时不再冒泡 */
       }
       if (!transientLock) {
         try {
           await filmRepository.markFailed(id, detail);
         } catch {
-          /* 同上 */
+          /* catch-ignore: 与相邻 catch 同一忽略原因，不影响主流程 */
         }
       }
     })
@@ -169,7 +169,6 @@ async function watchLoop(id: string, opts: { resumed?: boolean; skipCompose?: bo
   let idleIter = 0;
   let lastSnapshot: string | null = null;
   for (let i = 0; i < maxIter; i++) {
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     const film = await runWithSqliteBusyRetry(() => filmRepository.findById(id), {
       policy: FILM_WATCH_READ,
     });
@@ -180,7 +179,6 @@ async function watchLoop(id: string, opts: { resumed?: boolean; skipCompose?: bo
       // 已经走掉了（例如合成已开始）
     }
 
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     const shots = await runWithSqliteBusyRetry(() => filmShotRepository.listByFilm(id), {
       policy: FILM_WATCH_READ,
     });
@@ -189,9 +187,7 @@ async function watchLoop(id: string, opts: { resumed?: boolean; skipCompose?: bo
      * 非空），而 boot 续跑扫描会把它捡起来 —— 不判掉就是 `0/0` 的 NaN 进度，
      * 然后带着一条空时间线去合成。 */
     if (!shots.length) {
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       await filmRepository.markFailed(id, "没有可继续的镜头");
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       await appendFilmLog(
         id,
         "error",
@@ -201,7 +197,6 @@ async function watchLoop(id: string, opts: { resumed?: boolean; skipCompose?: bo
     }
     /* 对白音轨与视频分开跟（ISSUE #5244）：只查有 audioTaskId 的镜头，
      * 成功写回 params.audioPath 供成片合成混入；音频失败不动视频镜头状态。 */
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：先收音频产物再判视频进度
     await syncShotAudio(shots, id);
 
     let pending = 0;
@@ -241,7 +236,6 @@ async function watchLoop(id: string, opts: { resumed?: boolean; skipCompose?: bo
         taskIds.push(shot.taskId);
       }
     }
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     const progressRows = await runWithSqliteBusyRetry(
       () => taskRepository.findExecutionProgressMany(taskIds),
       { policy: FILM_WATCH_READ },
@@ -290,7 +284,6 @@ async function watchLoop(id: string, opts: { resumed?: boolean; skipCompose?: bo
       const nextProgress = task.progress;
       progressSum += nextProgress;
       if (shot.status !== next || shot.progress !== nextProgress) {
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         await filmShotRepository.updateFromTask(shot.id, {
           status: next,
           progress: nextProgress,
@@ -312,7 +305,6 @@ async function watchLoop(id: string, opts: { resumed?: boolean; skipCompose?: bo
     /* 续写/收口前重读影片状态（ISSUE #3867）：拍首读到的还不是 CANCELLED，
      * 用户可能在取进度期间点了取消——取消是用户终态，不再续写进度、
      * 也不进入判失败/合成那一段。 */
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：收口动作前必须拿到最新状态
     const current = await runWithSqliteBusyRetry(() => filmRepository.findById(id), {
       policy: FILM_WATCH_READ,
     });
@@ -320,26 +312,21 @@ async function watchLoop(id: string, opts: { resumed?: boolean; skipCompose?: bo
     if (status === undefined || status === "CANCELLED" || status === "FAILED") {
       return;
     }
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     await filmRepository.updateProgress(id, progress);
 
     if (pending === 0) {
       if (failed > 0 && done === 0) {
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         await filmRepository.markFailed(id, `${failed} 个镜头生成失败`);
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
         await appendFilmLog(id, "error", `影片生成失败：${failed} 个镜头失败`);
         return;
       }
       /* 逐镜视频阶段（ISSUE #5211）：片段齐了先停在 GENERATING，不自动合成；
        * 由 run 的 render_film 阶段显式调 composeFilm，片段审批才有停点。 */
       if (opts.skipCompose === true) {
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：收口前必须留痕（与既有串行路径同口径）
         await appendFilmLog(id, "info", "逐镜视频已就绪，等待成片阶段合成");
         return;
       }
       // 成功（或部分成功）→ 合成
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       await composeFilm(id);
       return;
     }
@@ -351,7 +338,6 @@ async function watchLoop(id: string, opts: { resumed?: boolean; skipCompose?: bo
     } else if (snapshot === lastSnapshot) {
       idleIter += 1;
       if (idleIter >= WATCH_IDLE_MAX_ITER) {
-        // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：收口必须在退场前完成（与既有串行路径同口径）
         await timeoutFinish(id, `生成超时：连续 ${WATCH_IDLE_MIN} 分钟没有任何进展`);
         return;
       }
@@ -359,7 +345,6 @@ async function watchLoop(id: string, opts: { resumed?: boolean; skipCompose?: bo
       idleIter = 0;
     }
     lastSnapshot = snapshot;
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     await sleep(WATCH_POLL_MS);
   }
   await timeoutFinish(
@@ -405,9 +390,7 @@ export async function resumeStalledFilms(): Promise<{
      * 判成 FAILED 才把出口接回来（FAILED 是 `composeFilm` 允许重跑的状态），
      * 而不是开机时静默重跑 ffmpeg（用户没要求却开始占 CPU 写文件）。 */
     for (const film of await filmRepository.listByStatus(["COMPOSING"])) {
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       await filmRepository.markFailed(film.id, "合成中断（进程在合成期间退出）");
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
       await appendFilmLog(
         film.id,
         "error",

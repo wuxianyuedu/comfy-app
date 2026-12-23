@@ -278,6 +278,72 @@ function readStagedPaths(root = process.cwd()) {
 }
 
 /**
+ * `git diff --cached -U0` 的新增行（文件 → 行号集合，行号 1 起）。
+ * 合并提交进行中（`MERGE_HEAD` 存在）以 `MERGE_HEAD` 为基准：`--cached` 对 `HEAD`
+ * 会把被并入一侧的全部改动都算成「本次新增行」，那不是本次提交要判的改动面。
+ * 取不到 git 输出返回 `null`（由调用方退 2 / 按没跑成处理）。
+ *
+ * @param {string} [root] 仓库根，默认 `process.cwd()`
+ * @returns {Map<string, Set<number>>|null}
+ */
+function stagedAddedLinesByFile(root = process.cwd()) {
+  const mergeHead = spawnSync("git", ["rev-parse", "--verify", "MERGE_HEAD"], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 15_000,
+  });
+  const mergeArgs =
+    mergeHead.status === 0 && mergeHead.stdout.trim() !== "" ? [mergeHead.stdout.trim()] : [];
+  const res = spawnSync(
+    "git",
+    [
+      "-c",
+      "core.quotePath=false",
+      "diff",
+      "--cached",
+      ...mergeArgs,
+      "-U0",
+      "--no-color",
+      "--diff-filter=ACMR",
+    ],
+    { cwd: root, encoding: "utf8", timeout: 30_000, maxBuffer: 64 * 1024 * 1024 },
+  );
+  if (res.status !== 0) {
+    return null;
+  }
+  /** @type {Map<string, Set<number>>} */
+  const byFile = new Map();
+  let file = "";
+  let line = 0;
+  for (const raw of String(res.stdout).split("\n")) {
+    if (raw.startsWith("+++ ")) {
+      const p = raw.slice(4).trim();
+      file = p.startsWith("b/") ? p.slice(2) : p;
+      line = 0;
+      continue;
+    }
+    const hunk = /^@@ -\d+(?:,\d+)? \+(?<start>\d+)(?:,\d+)? @@/.exec(raw);
+    if (hunk) {
+      line = Number(hunk.groups?.start) - 1;
+      continue;
+    }
+    if (!file) {
+      continue;
+    }
+    if (raw.startsWith("+")) {
+      line += 1;
+      if (!byFile.has(file)) {
+        byFile.set(file, new Set());
+      }
+      byFile.get(file)?.add(line);
+    } else if (!raw.startsWith("-")) {
+      line += 1;
+    }
+  }
+  return byFile;
+}
+
+/**
  * 给定路径是否落在任一目录根下（`dir === rel` 或 `rel` 以 `dir + "/"` 开头）。
  *
  * **根清单由调用方传既有配置**（`SCAN_DIRS` / `INPUT_RES` 那一类），这里不另存一份 ——
@@ -362,6 +428,7 @@ module.exports = {
   readStagedPaths,
   readdirForScan,
   skipUnlessStagedTouches,
+  stagedAddedLinesByFile,
   walkForScan,
   vanishedNote,
 };

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* sequential-await: 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序 */
 // 启动编排的共用件：进度快照、就绪等待、收尾证据判定（跨平台）。
 //
 // 「同一契约两套实现」是历史漂移的温床（Windows 侧的 .ps1 与 POSIX 侧的 .mjs
@@ -185,14 +186,12 @@ export async function waitForReady({
     if (isAlive && !isAlive()) {
       return false;
     }
-    // oxlint-disable-next-line no-await-in-loop -- 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序
     if ((await classifyProbe({ port, host, path: probePath })) === "ready") {
       return true;
     }
     if (onTick) {
       onTick(Math.round((deadline - Date.now()) / 1000));
     }
-    // oxlint-disable-next-line no-await-in-loop -- 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序
     await new Promise((r) => setTimeout(r, 1000));
   }
   return false;
@@ -364,7 +363,6 @@ export async function inspectPort(port, { listenPids, belongsToRoot, root }) {
   const ownPids = [];
   const foreignPids = [];
   for (const pid of pids) {
-    // oxlint-disable-next-line no-await-in-loop -- 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序
     if (await belongsToRoot(pid, root)) {
       ownPids.push(pid);
     } else {
@@ -453,7 +451,6 @@ export async function portOwnershipVerdict({ requestedPort, verdict, cmdlineOf, 
   const appPids = [];
   const restPids = [];
   for (const pid of verdict.foreignPids ?? []) {
-    // oxlint-disable-next-line no-await-in-loop -- 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序
     const cmdline = await cmdlineOf(pid);
     if (cmdline && isAppProcess(pid, cmdline)) {
       appPids.push(pid);

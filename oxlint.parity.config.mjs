@@ -99,6 +99,7 @@ export default defineConfig({
   jsPlugins: [
     { name: "boundaries", specifier: "eslint-plugin-boundaries" },
     { name: "eslint-js", specifier: "oxlint-plugin-eslint" },
+    { name: "local", specifier: "./scripts/lib/oxlint-local-plugin.mjs" },
     { name: "nextjs-js", specifier: "@next/eslint-plugin-next" },
     { name: "react-doctor", specifier: "oxlint-plugin-react-doctor" },
     { name: "react-js", specifier: "eslint-plugin-react" },
@@ -112,7 +113,9 @@ export default defineConfig({
   /* ── T1 语义规则批（2026-11-04，口径见下方挂账块）────────────────────
    * 六条 T1 里开 5 条（`strict-void-return` 单独不开：981 处里 546 处是 TS 合法的
    * 「返回值函数传给 void 回调」形态，规则没有对应选项，属结构性噪声，见台账）。
-   * `no-await-in-loop`（B2）已清完：逐行禁用 + 一行理由，判决面不再有该规则的文件级豁免。
+   * 循环里的 await 改由本地规则 `local/sequential-await` 判：文件头声明
+   * `sequential-await: <理由 ≥ 12 字>` 一次即可（不再用逐行禁用）；
+   * 所有禁用指令由 `local/disable-directive-reason` 要求 `-- <理由 ≥ 12 字>`。
    * `typescript/require-await`（B3）已清完：754 处 / 188 份全部摘 `async` 或改 `Promise.resolve(...)`，
    * 同样不再有文件级豁免。
    * 其余存量按文件挂账在下面 3 个 override 块；这里只放「新代码必须遵守」的规则本体。
@@ -142,7 +145,8 @@ export default defineConfig({
      * 批次，见台账 §五）。complexity / max-depth / max-nested-calls 三条缓（阈值
      * 待拍，本批不开）。 */
     "eslint/max-params": ["error", { max: 5 }],
-    "no-await-in-loop": "error",
+    "local/sequential-await": "error",
+    "local/disable-directive-reason": "error",
     "no-use-before-define": ["error", { functions: false }],
     "eslint/prefer-named-capture-group": "error",
     "typescript/require-await": "error",

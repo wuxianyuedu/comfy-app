@@ -619,8 +619,8 @@
 - [x] **B4 安装型部署回收退化（已修）**：`reap_process_tree` 在 `project_root` 为空（standalone 分发形态）时退 `reap_descendants_posix(pid)`（`src-tauri/src/lib.rs` 的 `#[cfg(unix)]` 分支），Windows 侧另有 `KILL_ON_JOB_CLOSE` job 兜底（`shell_launch::attach_sidecar_kill_on_close_job`）；`kill_sidecar` 是 `#[cfg(not(debug_assertions))]` 的 release-only 档，不是被排除。详见 `launch-and-build.md` §3.3 / §3.4。
 - [ ] **B5 sidecar 崩溃无重拉 / 退避** —— [承接单 7169](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7169)：`CommandEvent::Terminated` 只置位 `SIDECAR_TERMINATED`、落盘 `run/app-service-exit.json`；`spawn_sidecar` 只在 setup 阶段调用一次，没有重拉与退避。
 - [ ] **B6 跨平台出包未验证** —— [承接单 7170](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7170)：`src-tauri/binaries/` 已入 `.gitignore`（不再入库）、`build-desktop.mjs` 起构建时复制 `process.execPath`；**非 Windows 从未跑过 `tauri build`**。
-- [ ] **B7 无 panic hook / 错误全 `String` 化** —— [承接单 7171](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7171)：`panic::set_hook` 0 处；`Result<_, String>` 形式的 Tauri command 17 处；`Cargo.toml` 无 `thiserror` / `anyhow`。
-- [ ] **B8 退出无二次确认** —— [承接单 7172](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7172)：`CloseRequested` 只在 `closeKeepTray` 打开时 `api.prevent_close()`；托盘「退出」直接 `app.exit(0)`。
+- [x] **B7 无 panic hook / 错误全 `String` 化（已修）** —— [承接单 7171](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7171)：`panic::set_hook` 1 处（`lib.rs::install_panic_hook`，`run()` 开头装）：panic 摘要直接落 `shell.log` + `shell-launch.log`，并把 `run/launch-status.json` 写成 `error` / `shellLaunchFailed` / `panic` 状态（不经过 `log::`，避免 logger 锁重入）；Tauri command 的 `Result<_, String>` 17 处 → 0 处，统一为 `shell_error::ShellCommandError { code, message }`（稳定 `shell.*` 词表 9 条，TS 侧 `src/lib/shell/shell-command-error.ts` 与 Rust 词表双向核对，启动页 `get_server_activity` 按 `shell.task_failed` 分支继续轮询）；按取舍不引入 `thiserror` / `anyhow`。**边界**：非前端 IPC 的 3 处 `Result<_, String>` 保留（`lib.rs::build_tray` 内部构建、`detached_spawn::parse_request` / `take` 的 CLI 参数解析）；启动页内联脚本只做最小 `code` 解析，不共用 TS 模块；旧壳 / 无 `code` 的纯文本错误继续走原降级路径。
+- [x] **B8 退出无二次确认（已修）** —— [承接单 7172](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7172)：结论是**只在有在跑任务时**才在退出前确认，没任务保持「关主窗即退 / 托盘退出直接退」。判据钉在 `CloseRequested`（未开 `closeKeepTray` 那支）与托盘 `"quit"` 两处，共用 `intercept_exit_for_running_tasks`：在跑任务数 > 0 时拦下退出并向主窗发 `shell:exit-confirm-requested`，前端 `ExitConfirmGuard` 回声后弹确认框（「继续运行」默认聚焦 /「仍然退出」），2 秒未回声壳自动放行退出；在跑任务数由前端按 `/api/comfy/queue` 快照上报（`report_active_tasks`）。口径见 `launch-and-build.md` §1.9；单测 `src-tauri/src/lib.rs` 的 `exit_guard_tests` + `tests/check-file-structure.test.ts` + `src/lib/shell/exit-guard*.test.ts` + `src/components/exit-confirm/ExitConfirmGuard.test.tsx`。
 - [ ] **C1 仍缺 license 挂 CI 与 third-party notices** —— [承接单 7174](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7174)：`pnpm sbom:generate` / `pnpm license:check` 已在场（`scripts/devtools/license-sbom.mjs`，用例 `tests/license-sbom.test.ts`），但只按需跑、无定时执行者，桌包也不附 third-party notices。依赖漏洞扫描 / 自动提单 / 自动升级候选都已在场（`dependabot-triage.yml` / `code-scanning-triage.yml` / `dependency-updates.yml`）。
 - [ ] **C2 `minimumReleaseAge: 0` 关闭投毒时间窗** —— [承接单 7173](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7173)：钉死项（AGENTS 硬规则 2 / 规范 §6），改它之前先读 §6 并在提交说明给理由。
 - [x] **C3 `.env.production` / `.env.development` 未被忽略（已修）**：`.gitignore:53-55` 现为 `.env` + `.env.*` + `!.env.example`。
@@ -628,7 +628,7 @@
 - [ ] **C5 `pnpm-workspace.yaml` 无 `packages:` 字段** —— [承接单 7175](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7175)：`sharp` 那半已被 `check-allow-builds` 实扫否掉（1113 个安装条目全覆盖、`sharp@0.35.5` 无 install/postinstall 脚本）；`packages:` 那半仍无。⚠️ 该文件是 AGENTS 硬规则 2 的**钉死项**所在（`minimumReleaseAge` / `allowBuilds` / `verifyDepsBeforeRun`）—— 动它之前先读规范 §6 并在提交说明给理由。
 - [ ] **C6 生产 CSP 仍 `'unsafe-inline'`** —— [承接单 7176](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7176)：`next.config.js` 的 `SCRIPT_SRC` 生产档与 `CSP` 列表缺 `object-src` / `upgrade-insecure-requests` / `report-uri`；壳内那份 `tauri.conf.json` 的 CSP 同口径。
 - [ ] **C7 未关 `poweredByHeader`；`ignoreBuildErrors` 是取舍** —— [承接单 7177](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7177)：`next.config.js` 无 `poweredByHeader`（默认发 `X-Powered-By`）；`typescript.ignoreBuildErrors: true` 有注释与独立 `tsc --noEmit` 门禁兜底。⚠️ `next.config.js` 的 `experimental.useTypeScriptCli: true` 是**钉死项**（AGENTS 硬规则 2），改配置前先读规范 §6。
-- [ ] **C8 `shadcn` CLI 钉在 devDependencies；`@formkit/auto-animate` 真未使用** —— [承接单 7178](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7178)：`pnpm deps:unused` 只报 `@formkit/auto-animate`（零引用），没报 shadcn（它是 `pnpm dlx` 用法还是钉版本，两种取法待判）。
+- [x] **C8 `shadcn` CLI 留在 devDependencies（钉版本）；`@formkit/auto-animate` 已移除** —— [承接单 7178](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7178)：`shadcn` 是按需 CLI（`src` 零 import、`components.json` 驱动生成），钉在 `devDependencies` 以固定生成器版本（不用 `dlx @latest` 漂版本）；`@formkit/auto-animate` 经 `pnpm deps:unused` 实报且仓内零引用，已从依赖与 lockfile 移除。
 - [x] **D1 日志无轮转无上限 —— 已闭合，且台账原描述本身是过时的（ISSUE #1611 阶段三 D 段盘点）**。
       **主通道**在 ISSUE #1326 就闭环了：一次启动一份文件（`<来源>-<YYYYMMDD-HHmmss>.log`）+ `pruneRuntimeLogFiles` 每来源留 20 份 + 用例 + 规范 07 §7.29 写明 ——
       台账那句「固定名 `app-runtime.log` 纯 append」说的**不是**主通道。
@@ -1017,7 +1017,7 @@
       → lint 与用例双红；把 `errorEnvelope` 退化成正则比消息 → 「同形」那条红。
       **没在本批做的**：`run.ts` 的覆盖率没进门槛（它的分支大头在别线的工坊编排里，本批只动到错误信封）；
       `workflow-detail` / `workflow-mutations` 的 `message: "Workflow not found"` 是**英文文案**
-      （码已经对，属另一条口径，见台账 P3 卫生里的文案一致性）。
+      （码已经对，属另一条口径，见 `docs/standards/03-样式与-tailwind.md` §3 的文案一致性层）。
       **一处门槛按实测下调并已留痕**：`material.ts` 的 `lines` 100 → 95（同文件
       `statements` 90 → 95、`branches` 75 → 80 顺带收紧，净一降两升）。原因是那两处
       `if (!dir)` 拆成多行 `TRPCError` 之后，不再被「条件行」顺带盖住 —— 它们本就是
@@ -1543,10 +1543,10 @@
   的口径（本条目 E5 那批与 §11.18.4 都是这么做的），自动化变异这一格的落点与成本分层
   （跑不动进钩子）需要先定口径。
 - [ ] **F1 零 i18n** —— [承接单 7182](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7182)：无 i18n 依赖、界面文案中文硬编码、`<html lang="zh-CN">` 写死（`src/app/layout.tsx` / `src/app/global-error.tsx`）。做不做缺一次决策。
-- [ ] **F2 页面级骨架只有全屏那一档** —— [承接单 7183](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7183)：`global-error.tsx` **已在**（`src/app/global-error.tsx`）、`error.tsx` 1 份 / `loading.tsx` 2 份（6 个 `page.tsx`）、`<Suspense>` 1 处；「站点级过渡」已判「不做，理由记档」（口径见 [02 §2.7.2](../standards/02-性能规范.md)）。
-- [ ] **F3 `next/image` 0 处 / 6 处 `<img` 未被规则报** —— [承接单 7184](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7184)：原证据写 `eslint.config.js:185-192`（**该文件已删**，判决面在 `oxlint.parity.config.mjs`）；`nextjs/no-img-element` 开着而 `src/` 有 6 处 `<img`（原因未读）；`next/image` 不迁的结论已评审过。
-- [ ] **F4 无离线能力** —— [承接单 7185](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7185)：无 service worker / `navigator.onLine` 判据 / 离线队列；`zustand/middleware` 的 `persist` 未用；`localStorage` 文件现在 **116** 份（原写 58）。
-- [ ] **F5 虚拟列表 / `next/dynamic` 的数字已漂** —— [承接单 7186](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7186)：`useVirtualizer` 7 份文件、`next/dynamic` 10 处（原文写 2 / 2）。
+- [ ] **F2 页面级骨架仍缺（已取舍：不做整页过渡，要动它先补页面级 `loading.tsx`）** —— [承接单 7183](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7183)：`global-error.tsx` **已在**（`src/app/global-error.tsx`）；`error.tsx` 1 份 / `loading.tsx` 2 份（6 个 `page.tsx`，loading 仅根路由与 `/workspace` 全屏壳这一档）、`<Suspense>` 1 处，页面级骨架仍缺。整页过渡按原评估单 1437 已取舍为**不做**（口径见 [02 §2.7.2](../standards/02-性能规范.md)），要动它得先补页面级 `loading.tsx`。
+- [x] **F3 `next/image` 0 处 / 6 处 `<img`（已判：不迁 `next/image`；`no-img-element` 刻意 off，另有 P18 硬闸兜底）** —— [承接单 7184](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7184)：① 「不迁 `next/image`」的评审结论已回流（原评估单 6253 已关）：生产代码里 `<img>` 只有 `src/components/ui/media-thumbnail.tsx` 一处（唯一媒体出口，收口了原先 18 处裸写调用点），图片 `src` 是 ComfyUI 本机产物 / blob URL / 用户本地文件，不进 `/_next/image` 优化器，16.5 的实验安全模式在本仓没有可保护的对象；退出条件 = 将来需要服务端图片优化（多尺寸 / AVIF / 远端图片缓存）时再评估并在 `next.config.js` 记理由。② 旧证据 `eslint.config.js:185-192` 已随 eslint 退役删除；TS/TSX 判决面（`oxlint.parity.config.mjs` 的 TS 档 `scripts/lib/oxlint-parity-ts-rules-a.mjs`）里 **`nextjs/no-img-element` 是刻意关闭的**（不在 TS 规则清单里；只有 `scripts/lib/oxlint-parity-overrides-a.mjs` 对 `*.config.*` 与 `scripts/**/*.js` 两档开，不含 JSX 视图），不是「开着而没报」。③ 6 处 `<img` 的构成：`src/components/ui/media-thumbnail.tsx` 的出口 1 处 + 5 个 `*.test.tsx` 夹具（`SpriteSheetPreview.playback.test.tsx` / `SpriteSheetPreview.test.tsx` / `FaceLibrary.test.tsx` / `ResearchLibraryView.test.tsx` / `StyleLibrary.test.tsx`）；视图层裸写 `<img>` 的真正守卫是 `scripts/gates/check-ui-primitives.cjs` 的 **P18 硬闸**（命中即阻断，出口 `MediaThumbnail`；`components/ui/**` 基元自身与 `*.test.*` 不在扫描面），现行实测 90 条硬闸 0 命中，不是扫描面漏盖，无需另立单。
+- [x] **F4 无离线能力（已判：不做 PWA 式离线，离线语义已写清）** —— [承接单 7185](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7185)：结论是**不做 service worker / `navigator.onLine` 判据 / 离线队列**——桌面形态（壳 + 本机 Next 服务 + SQLite + 产物目录 + 随包静态资源）没有要缓存的外网站点，也没有等联网重发的持久任务（本地任务落 task 表由本地执行器排队，远端模型通道不产生任务行）。离线语义按三类对象写清：应用本体断网可用（`next/font` 构建期自托管，运行期不取 CDN）；本机服务可达性只看服务本身能否应答（本地应用服务 online / offline / stale 三态，ComfyUI 有生命周期与可达性判据）；远端 LLM / 工坊直连 / 更新检查 / 崩溃上报等可选远端能力不可达时如实报错、不静默降级。`zustand/middleware` 的 `persist` 未用与 `localStorage` 116 份属界面状态持久化实现选择，不是离线缺口，不做迁移。口径见 [overview §7.1](../product/overview.md)；证据：`src/app/layout.tsx`、`src/lib/llm/http-failure.ts`、`src/components/message-center/hooks/use-app-service-message-log.ts`、`src/lib/shell/app-update-client.ts`。
+- [x] **F5 虚拟列表 / `next/dynamic`（已判：不再写死数字，由规范 §2.6 接住；候选 List 已核）** —— [承接单 7186](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7186)：原写「虚拟滚动仅 2 处；`next/dynamic` 仅 2 处」是 2026-08 的旧读数，现已漂（本轮 `useVirtualizer` 7 份文件、`next/dynamic` 10 处命中，其中含注释 / 测试与 `lazyView` 工厂，不能当准确计数）。结论：**条目不承载数字** —— 大列表必须虚拟滚动由 [02 §2.6](../standards/02-性能规范.md) 接住；现有真正的大列表容器已落实（历史卡片网格 / 队列行 / 模型库 / 项目产出 / 工作流库 / 节点预览走 `useVirtualizer`，日志面板 `VirtualLogList` 走自研窗口计算）。`src/components/**/*List*.tsx` 候选逐一看过：其余为固定分组预设（`ConsolePresetList`）、表单错误（`validation-error-list`）、浮层选项（`option-list-popover`，自带 `max-h-72 overflow-y-auto`）、单集分镜左栏（`FilmStudioShotListPanel`）或列表子件（`WorkflowLibraryListParts` / `WorkflowList*` 等），不属于无上限大列表；未发现需要另立单的长列表缺口。退出条件：新增无上限 / 大批量列表时按 02 §2.6 虚拟化。
 - [~] **F6 Storybook 已接入（ISSUE #1381），可视回归仍未接**；UI 复用**存量已清零**（ISSUE #1811 收尾：P 系列 90 条全在 `HARD_GATE_RULES` 里，基线 `scripts/gates/.ui-primitives-baseline.json` 的 `total: 0` / `rules: {}`；此前记的「78 条违规」是历史读数、行号 `:18` 也已不存在）。证据：`.storybook/`、`package.json` 的 `storybook` / `storybook:build`、那份基线文件的现值。剩余的一格是**页面级视觉回归** —— 这一档已经整档撤掉（规范 11 §11.8），
   现在**没有任何自动判据**，靠 review 看图；Storybook 本来也不替代它。
   **已加的两层判据**（同批）：故事文件的**枚举来源**由
@@ -1621,7 +1621,7 @@
   ⚠️ 写它的过程中有**四处**断言自己先假绿过（`toContain` 被 import 行满足、
   被解释口径的注释满足、非贪婪正则从更前面那颗同标签起匹配）—— 四条现在都按
   「剥注释 + 定位到具体那一处」判，并做了七向变异实测，形状记在 §16.2.3.14。
-- [ ] **F7 metadata 缺 OG / manifest** —— [承接单 7187](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7187)：`title` / `description` / `icons` 已在（`src/app/layout.tsx`），原写「脚手架默认值」已过期；只缺 `openGraph` / `robots` / `manifest` / `sitemap`（桌面应用是否要做待判）。
+- [x] **F7 metadata 脚手架默认值（已判：不做 Web SEO / manifest，metadata 已保留最小三项）** —— [承接单 7187](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7187)：`src/app/layout.tsx` 根 `metadata` 已有 `title`（模板 `%s · Comfy-APP`，`settings` / `workshop` / `workspace` 三个 layout 与 `models` / `ui-kit` 两个 page 还各有自己的 `title`）、`description`、`icons`，原写「脚手架默认值」已过期；缺的只是 `openGraph` / `robots` / `manifest` / `sitemap`（`src/app` 0 命中）。结论是**不做**：本产品是 Tauri 桌面应用（`src-tauri/tauri.conf.json`，窗口标题由 `src-tauri/src/lib.rs` 设定），没有公网可索引页面 / 分享卡片 / PWA 安装面，浏览器形态仅开发态。口径与退出条件见 [overview §7.2](../product/overview.md)；证据：`src/app/layout.tsx`、`src-tauri/tauri.conf.json`、`src-tauri/src/lib.rs`。
 - [x] **F8 已上线（Onboarding —— FR-WS-14）**：`docs/product/feature-catalog.md` 的 FR-WS-14「新手引导」标「已上线」，代码在 `src/components/studio/onboarding/`；快捷键不是「仅一处命令面板」——`useHotkey` 的调用点 36 处。
 - [ ] **F9 更新无回滚** —— [承接单 7188](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7188)：通道 / 签名那半归 FR-MC-04（见 P0-2）；本单只追「回滚」——`installMode: passive` 失败 / 新版本起不来时没有回退。
 - [x] **F10 jsx-a11y 已显式启用**：判决配置 `oxlint.parity.config.mjs` 的 `plugins` 含 `jsx-a11y`，
@@ -1629,7 +1629,7 @@
       规则开关 ⇄ 台账由 `scripts/gates/check-a11y-rules.cjs` 在 pre-commit 判（官方 recommended
       集合必须全开、每一处偏离都要在 `scripts/gates/.a11y-rule-ledger.json` 登记）。
       原证据写 `eslint.config.js:63-69` —— 该文件已删。
-- [ ] **F11 800 槽路径哈希分桶碰撞无兜底** —— [承接单 7189](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7189)：TOCTOU 那半已有兜底（`SIDECAR_PORT_ATTEMPTS = 3` 换端口重试，`src-tauri/src/lib.rs`）；碰撞那半才是真缺口（`single_instance.rs` 的 `3200 + fnv1a32 % 800`）。
+- [x] **F11 800 槽路径哈希分桶碰撞（已判并给出口，承接单 7189）**：TOCTOU 那半已有兜底（`SIDECAR_PORT_ATTEMPTS = 3` 换端口重试，`src-tauri/src/lib.rs` 定义、sidecar 启动循环里换端口）；碰撞那半（`single_instance.rs` / `app-port.mjs` 的 `3200 + fnv1a32 % 800`）不改四语言推导公式，改在起服务前识别占位者并快速失败：`reconcilePort()` 主端口被 `foreign` 占用时返回 `blocked`（`launcher-core/port-collision.mjs` 定性：另一份检出的应用服务 / 另一个 Next 应用服务 / 其它程序），编排器不继续起 Next、把撞槽说明与实测空闲的 `COMFYAPP_PORT=<候选>` 出口落进 `run/launch-status.json`（启动页可见）；`pnpm dev` / `pnpm start` 直连入口起 Next 之前同样预检。判据 `tests/port-hash-collision.test.ts` / `tests/port-hash-collision-reconcile.test.ts`。
 - [ ] **F12 三半现值各不相同** —— [承接单 7190](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7190)：① perf 采集已在（`src/lib/perf/runtime-collector.ts`，原生 PerformanceObserver 采 LoAF / 长任务 / 慢交互 / 慢资源）；② `PRAGMA busy_timeout` 只在执行宿主那侧（`src/lib/comfyui/host-runtime.ts`），Next 侧**刻意**不给（口径见 `src/lib/sqlite-pragmas.ts` 文件头）；③ 事务边界 `src` 非测试 42 处。
 - [x] **F13 `unknown` + `as never` 把「调用点形状错了」咽掉（本批补判据并清掉两处实例；实例已随 F13′ 收完）**：
       Prisma→Drizzle 迁移把仓储的投影参数写成 `select?: unknown`，交给 Drizzle 时
@@ -1752,7 +1752,12 @@
       `src/components/workshop/DraftIntegrityHint{.tsx,.test.tsx}`、
       `src/components/workshop/{WorkshopStageBody.tsx,hooks/use-workshop-pipeline.ts}`、
       `src/lib/workshop/{draft-sync-shared.ts,draft-store.ts}`、`vitest.config.ts`。
-- [ ] **P3 卫生（拆成可逐条勾销的项）** —— [承接单 7191](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7191)：原文混了 7 件不相关的事，其中「`package.json` 无 `engines`」**不成立**（`engines.node: >=26.12.1` 已在）、「`cn` / `lucide-react` 版本偏宽」**不成立**（现 `^0.4.0` / `^1.61.0`）；仍成立：无 `.editorconfig`、tsconfig 缺 `exactOptionalPropertyTypes` 等、`/api/update-check` 无鉴权回显变更指纹、`comfyapp://` helper 需单独审计（后者已有 `tests/artifact-layout-single-source.test.ts` 跨语言成对）。
+- [x] **P3-1 无 `.editorconfig`（已判：不做）** —— 格式判决面只有 `oxfmt` 一处（`.oxfmtrc.json` + `pnpm exec oxfmt`，门禁 `scripts/gates/check-format.cjs` 在提交钩子上强制）；`.editorconfig` 在本仓没有任何机器执行者，只是编辑器提示，且 `oxfmt` 本身会读 `.editorconfig`，再加一份等于立第二个格式出处、冲突时谁优先没有判据。
+- [ ] **P3-2 tsconfig 两条关闭的严格开关缺专项评估** —— [承接单 7247](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7247)：`exactOptionalPropertyTypes` 关（实测 854 处存量，与 Zod / React 可选属性交互）、`noPropertyAccessFromIndexSignature` 关（实测 6683 处存量，`process.env` 风格访问），口径在 `docs/standards/05-类型安全.md` §5.0 编译器开关表（与 `tsconfig.json` 双向对账，`tests/tsconfig-switch-doc-parity.test.ts` 守着）；同表第三枚关着的 `isolatedDeclarations` 与 `allowJs` / `noEmit` 冲突、本仓不采用，不在评估面。
+- [x] **P3-3 `/api/update-check` 无鉴权回显变更指纹（已定性：不挂同源闸）** —— 只读 `GET`、无写副作用（首次请求只在本进程内存里定格基线，重启即重置）；跨站页面读不到响应（无 CORS 放行头），回显的也只有相对路径 + size / mtime 指纹，只对同源界面可见。全仓同源闸（`src/server/lib/same-origin.ts` 的 `rejectCrossOriginWrite` + `scripts/gates/check-write-origin-gate.cjs`）刻意只收写端点：单用户模式鉴权不构成边界，要拦的是跨站「简单请求」盲发写造成的**真实写副作用**；这条路由没有写副作用，故不挂闸，将来若长出写副作用再按写端点口径补。
+- [x] **P3-4 `comfyapp://` helper 需单独审计（已划掉：已有测试配对）** —— `scripts/devtools/comfyapp-open-folder.ps1` 只认 `comfyapp://open?path=` 形态，`GetFullPath` 归一后只允许落在 `<root>\generated`（多检出共享产物根 `COMFYAPP_GENERATED_ROOT` 与 TS 侧 `generatedRoot()` 同形），越界即拒；该白名单根与 `generatedRoot()` 的配对由 `tests/artifact-layout-single-source.test.ts` 跨语言守着（OS 侧第二道闸）。
+- [x] **P3-5 双 TS 版本导致构建 / 门禁语义不一致（已记取舍）** —— `typescript` 是 TS6 别名包（`npm:@typescript/typescript6`），Next 内嵌类型检查认不出别名包，所以 `next.config.js` 显式 `typescript.ignoreBuildErrors: true` 并用 `experimental.useTypeScriptCli: true` 钉住（Next 16.4.6 起按 bin 元数据解析、`tsc<N>` 兜底）；类型正确性由独立的 `tsc --noEmit`（TS7 native，CI 门禁）保证，`useTypeScriptCli` 的取值与解析到的 TS 能力配对由 `tests/turbopack-tracing-excludes.test.ts` 守着（AGENTS 硬规则 2 的钉死项）。
+- 原「P3 卫生」一条里的另两件（`package.json` 无 `engines`、`cn` / `lucide-react` 版本偏宽）**已不成立**，随拆分删掉、不占条目：`engines.node: >=26.12.1` 已在，`cn` / `lucide-react` 现为 `^0.4.0` / `^1.61.0`。
 
 ## 灰度与计划中（需求侧）索引
 
@@ -1783,28 +1788,21 @@
 | B3   | [7168](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7168) | 3 处 `std::process::Command` 直起进程，缺成文例外                          |
 | B5   | [7169](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7169) | sidecar 崩溃无重拉 / 退避 / 可见出口                                       |
 | B6   | [7170](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7170) | 跨平台出包未验证（非 Windows 从未跑过 `tauri build`）                      |
-| B7   | [7171](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7171) | 无 panic hook、Tauri command 错误全 `String`                               |
 | B8   | [7172](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7172) | 退出无二次确认                                                             |
 | C1   | [7174](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7174) | `license:check` / `sbom:generate` 无 CI 执行者 + 桌包无 notices            |
 | C2   | [7173](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7173) | `minimumReleaseAge: 0`（钉死项，缺决策记录）                               |
 | C5   | [7175](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7175) | `pnpm-workspace.yaml` 无 `packages:` 字段                                  |
 | C6   | [7176](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7176) | 生产 CSP 仍 `'unsafe-inline'` + 缺硬化指令                                 |
 | C7   | [7177](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7177) | 未关 `poweredByHeader`；`ignoreBuildErrors` 是取舍                         |
-| C8   | [7178](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7178) | `shadcn` CLI 钉在 devDependencies；`@formkit/auto-animate` 真未使用        |
 | D2   | [7179](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7179) | 日志级别只在启动期定一次                                                   |
 | D3   | [7180](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7180) | 日志不出用户机器（缺口 or 取舍待判）                                       |
 | D4   | [7162](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7162) | 同 P0-4                                                                    |
 | E1   | [7181](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7181) | `readdir` 自扫的用例不在受影响用例图上                                     |
 | F1   | [7182](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7182) | 零 i18n（做不做缺一次决策）                                                |
 | F2   | [7183](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7183) | 页面级骨架只有全屏那一档                                                   |
-| F3   | [7184](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7184) | `next/image` 0 处 / 6 处 `<img` 未被规则报                                 |
-| F4   | [7185](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7185) | 无离线能力（桌面应用离线语义未定义）                                       |
-| F5   | [7186](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7186) | 虚拟列表 / `next/dynamic` 数字已漂                                         |
-| F7   | [7187](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7187) | metadata 缺 OG / manifest                                                  |
 | F9   | [7188](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7188) | 更新无回滚（通道那半归 FR-MC-04）                                          |
-| F11  | [7189](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7189) | 800 槽路径哈希分桶碰撞无兜底                                               |
 | F12  | [7190](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7190) | perf 采集已在 / busy_timeout 取舍 / 事务 42 处                             |
-| P3   | [7191](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7191) | P3 卫生拆成可逐条勾销的项                                                  |
+| P3-2 | [7247](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7247) | tsconfig 两条关闭的严格开关缺专项评估                                      |
 
 **怎么核对这张索引仍对吗**（只在平台上读，不新写扫描器）：`pnpm dev:next` 的「开放工单」那一格列的就是
 平台当前 open 的工单；`pnpm ship --status` 是同一条读路径对单张单的状态回读。

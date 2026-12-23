@@ -6,7 +6,7 @@ import "server-only";
 
 import { db } from "~/lib/db";
 import { isRecord } from "~/lib/is-record";
-import { task, taskImage, type Task, type TaskImage } from "~/server/db/schema";
+import { task, taskImage, parseJsonColumn, type Task, type TaskImage } from "~/server/db/schema";
 import { NotFoundError } from "./errors";
 import { DrizzleRepository, type TaskWithCover } from "./repository-base";
 import { eq, and, inArray, notInArray, desc, asc, sql } from "drizzle-orm";
@@ -358,11 +358,11 @@ export class TaskRepository extends DrizzleRepository<Task> {
     await db
       .update(task)
       .set({
-        params: {
-          ...base,
-          retriedAt: new Date().toISOString(),
-          retriedTaskId: retryTaskId,
-        },
+        params: parseJsonColumn(
+          "task.params",
+          { ...base, retriedAt: new Date().toISOString(), retriedTaskId: retryTaskId },
+          id,
+        ),
       })
       .where(and(eq(task.id, id), eq(task.userId, userId)));
   }

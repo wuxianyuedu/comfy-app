@@ -1,3 +1,4 @@
+/* sequential-await: 逐集落库须按集号串行，跨集接力依赖上一集末镜 id */
 /** 整季编排（P2′）：季合同 → 逐集落库 production.shots → 交回 seasonId 入队。
  *
  *  刻意**不在这里重新实现入队**：`seriesGeneration.batchGenerateSeason` 已经是
@@ -94,7 +95,6 @@ export async function renderSeason(
       continue;
     }
     const shots = contractToShots(contract, previousLastShotId);
-    // oxlint-disable-next-line eslint/no-await-in-loop -- 逐集落库须按集号串行，跨集接力依赖上一集末镜 id
     const written = await patchShots(ep.projectId, shots, userId);
     if (!written) {
       throw new TRPCError({

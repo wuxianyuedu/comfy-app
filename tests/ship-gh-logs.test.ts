@@ -17,6 +17,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { parseArgs } from "../scripts/ship/ship-args.mjs";
 import { CODE } from "../scripts/ship/ship-core.mjs";
 import { redactSecrets } from "../scripts/ci/ci-github-verdict-logs.mjs";
+import { RELAY_MARKER } from "../scripts/ci/ci-ga-logs-relay.mjs";
 import {
   classifyFailureName,
   classifyFailureOrigin,
@@ -153,6 +154,7 @@ function fakeGhFetch(
  */
 async function runOnce(
   opts: {
+    brief?: boolean;
     cnbIo?:
       | {
           run: (
@@ -179,6 +181,7 @@ async function runOnce(
 ) {
   const lines: Array<string> = [];
   const code = await runGhLogs({
+    brief: opts.brief,
     input: opts.input ?? `run:${String(RUN_ID)}`,
     repo: "org/repo",
     env: opts.env ?? { GITHUB_MIRROR_TOKEN: fakeValue },
@@ -453,7 +456,6 @@ describe("一行结论：环境侧 / 内容判据 / 混合作业", () => {
 
 /** 造一条 CNB relay 附件正文（gzip→base64），与 GA 侧脚本同形。 */
 import { gzipSync as gzipNode } from "node:zlib";
-import { RELAY_MARKER } from "../scripts/ci/ci-ga-logs-relay.mjs";
 
 function relayB64(text: string): string {
   return Buffer.from(gzipNode(Buffer.from(text, "utf8"))).toString("base64");
@@ -1247,5 +1249,95 @@ describe("⑦ 按 sha 读 GA 日志（ISSUE #5890 / #6189）", () => {
     expect(r.text).toContain("##[error]Process completed with exit code 1.");
     /* 另一笔 sha 的 run（999）一次都没被读过。 */
     expect(seen.some((u) => u.includes("/actions/runs/999"))).toBe(false);
+  });
+});
+
+describe("⑧ --brief：轻量直取失败点，不打印窗口、不落全量盘", () => {
+  it("run: 形态只列文件/行号/错误行，并给出完整日志出口", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ship-gh-logs-brief-"));
+    madeDirs.push(dir);
+    const lines: Array<string> = [];
+    const code = await runGhLogs({
+      brief: true,
+      dir,
+      env: { GITHUB_MIRROR_TOKEN: fakeValue },
+      fetchImpl: fakeGhFetch({
+        log: () =>
+          textResponse(
+            "##[error]scripts/ship/demo.mjs(12,4): error TS18048: 'hit' is possibly 'undefined'.\n" +
+              "##[error]Process completed with exit code 1.",
+          ),
+      }),
+      input: `run:${String(RUN_ID)}`,
+      log: (l) => lines.push(l),
+      repo: "org/repo",
+    });
+    expect(code).toBe(CODE.GREEN);
+    const text = lines.join("\n");
+    expect(text).toContain("失败点（1 条）");
+    expect(text).toContain("scripts/ship/demo.mjs(12,4) → error TS18048");
+    expect(text).toContain("完整日志");
+    expect(text).not.toContain("失败窗口");
+    expect(text).not.toContain("Process completed with exit code");
+    expect(fs.readdirSync(dir)).toEqual([]);
+  });
+
+  it("CNB relay 形态也走同一份摘要（pr: 站内读，零出站）", async () => {
+    const cnbIo = {
+      run: fakeCnbIo(
+        "== run 4242 / job「heavy-gates」（failure）==\n" +
+          "##[error]scripts/ship/demo.mjs(9,2): error TS18048: 'hit' is possibly 'undefined'.",
+      ).run,
+      slug: "moon-read/comfy-app-t3",
+    };
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ship-gh-logs-brief-"));
+    madeDirs.push(dir);
+    const lines: Array<string> = [];
+    const code = await runGhLogs({
+      brief: true,
+      cnbIo,
+      dir,
+      env: {},
+      input: "pr:3195",
+      log: (l) => lines.push(l),
+      repo: "org/repo",
+    });
+    expect(code).toBe(CODE.GREEN);
+    const text = lines.join("\n");
+    expect(text).toContain("失败点（1 条）");
+    expect(text).toContain("scripts/ship/demo.mjs(9,2) → error TS18048");
+    expect(text).not.toContain("失败窗口");
+    expect(fs.readdirSync(dir)).toEqual([]);
+  });
+
+  it("vitest 判红时 --brief 直接点出失败文件、行号与断言原因", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ship-gh-logs-brief-"));
+    madeDirs.push(dir);
+    const lines: Array<string> = [];
+    const code = await runGhLogs({
+      brief: true,
+      dir,
+      env: { GITHUB_MIRROR_TOKEN: fakeValue },
+      fetchImpl: fakeGhFetch({
+        log: () =>
+          textResponse(
+            "FAIL   node  tests/demo.test.ts > 某条用例\n" +
+              "AssertionError: expected 1 to be 2\n" +
+              "  ❯ tests/demo.test.ts:42:9\n" +
+              "##[error]Process completed with exit code 1.",
+          ),
+      }),
+      input: `run:${String(RUN_ID)}`,
+      log: (l) => lines.push(l),
+      repo: "org/repo",
+    });
+    expect(code).toBe(CODE.GREEN);
+    const text = lines.join("\n");
+    expect(text).toContain("失败点（1 条）");
+    expect(text).toContain(
+      "tests/demo.test.ts(42,9) → 某条用例 → AssertionError: expected 1 to be 2",
+    );
+    expect(text).not.toContain("Process completed with exit code");
+    expect(fs.readdirSync(dir)).toEqual([]);
   });
 });

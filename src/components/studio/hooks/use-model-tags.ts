@@ -105,7 +105,7 @@ export function useModelTags({
         setTags(d.tags);
       }
     } catch {
-      /* 拉取失败保留旧列表，弹窗仍可用 */
+      /* catch-ignore: 拉取失败保留旧列表，弹窗仍可用 */
     }
   }, []);
 

@@ -165,4 +165,28 @@ describe("退役的那份一次性脚本（ISSUE #5441）", () => {
     );
     expect(src).not.toContain("writeFileSync");
   });
+
+  test("再导出 `export … from` 指向不存在落点 ⇒ 退 1（识别面补齐）", ({ repo }) => {
+    repo.write("src/a.ts", 'export { b } from "./nope";\n');
+    repo.write("src/b.ts", "export const b = 1;\n");
+    const r = repo.run();
+    expect(r.code, r.output).toBe(1);
+    expect(r.output).toContain('"./nope"');
+  });
+
+  test("字面量动态 import()/require() 指向不存在落点 ⇒ 退 1（识别面补齐）", ({ repo }) => {
+    repo.write("src/a.ts", 'export const load = () => import("./nope-dyn");\n');
+    repo.write("src/b.ts", 'export const req = () => require("./nope-cjs");\n');
+    const r = repo.run();
+    expect(r.code, r.output).toBe(1);
+    expect(r.output).toContain("./nope-dyn");
+    expect(r.output).toContain("./nope-cjs");
+  });
+
+  test("模板串动态说明符算不出落点 ⇒ 退 2 并念「需人工确认」，不冒充绿", ({ repo }) => {
+    repo.write("src/a.ts", "export const load = (name: string) => import(`./dir/${name}`);\n");
+    const r = repo.run();
+    expect(r.code, r.output).toBe(2);
+    expect(r.output).toContain("需人工确认");
+  });
 });

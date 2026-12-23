@@ -19,6 +19,7 @@ import {
 import { seriesCharacterProcedures } from "./series-character";
 import { seriesAssetProcedures } from "./series-assets";
 import { EPISODE_STATUSES, episode, season, series } from "~/server/db/schema";
+import { parseOptionalJsonColumn } from "~/server/db/json-columns";
 
 export const seriesRouter = createTRPCRouter({
   // ───────────────────────────── 系列 (FR-SR-01) ─────────────────────────────
@@ -266,7 +267,7 @@ export const seriesRouter = createTRPCRouter({
         patch.targetDurationSec = input.targetDurationSec;
       }
       if (input.delivery !== undefined) {
-        patch.delivery = input.delivery;
+        patch.delivery = parseOptionalJsonColumn("episode.delivery", input.delivery, input.id);
       }
       if (input.status !== undefined) {
         patch.status = input.status;

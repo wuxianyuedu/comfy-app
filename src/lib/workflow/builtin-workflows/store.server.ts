@@ -1,3 +1,4 @@
+/* sequential-await: 固件数量少、顺序读以便出错时定位文件 */
 /**
  * 内置工作流固件的服务端读写（#5869）：开发检出现读磁盘目录、可把「存为官方版」
  * 的整行内容写回版本库；正式包读不到 src/ ⇒ 回落编译进包的静态清单，且写回大声拒绝。
@@ -40,7 +41,6 @@ export async function readBuiltinWorkflowSeeds(
     const files = entries.filter((name) => name.endsWith(".json")).sort();
     const seeds: Array<BuiltinWorkflowSeed> = [];
     for (const file of files) {
-      // oxlint-disable-next-line no-await-in-loop -- 固件数量少、顺序读以便出错时定位文件
       const text = await readFile(path.join(dir, file), "utf8");
       seeds.push(parseBuiltinWorkflow(JSON.parse(text)));
     }

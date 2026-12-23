@@ -1,3 +1,4 @@
+/* sequential-await: 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序 */
 /**
  * `ci-mirror-retry-policy.mjs` —— 镜像格三跳 git 调用的**超时 / 次数 / 退避**常量，
  * 以及**带预算的重试执行器**（`runGitWithRetry`）与真 git 执行器（`realRunGit`）。
@@ -324,7 +325,6 @@ export async function runGitWithRetry(args, ctx) {
     log(
       `[${prefix}] ${label}第 ${String(attempt - 1)}/${String(maxAttempts)} 次没通（可重试类）⇒ ${String(wait / 1000)}s 后试第 ${String(attempt)} 次（网络抖动 / 远端 5xx 重试；认证 / 权限类不重试）`,
     );
-    // oxlint-disable-next-line no-await-in-loop -- 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序
     await sleep(wait);
     attempts = attempt;
     result = runGit(args, callOpts(left));

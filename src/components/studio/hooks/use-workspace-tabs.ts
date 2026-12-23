@@ -57,6 +57,9 @@ export const WORKSPACE_VIEWS: Array<WorkspaceView> = [
   "library",
   "history",
   "queue",
+  /* ComfyUI 屏（注册表里的全局项，见 `NavItems.tsx`）：漏登记的后果与上面几条同形
+     —— 存过这一页签的 sessionStorage 会被整份丢弃、`workspace:navigate` 发它也被静默收敛。 */
+  "comfyui",
   "film",
   "workflows",
   "outputs",
@@ -142,7 +145,7 @@ export function useWorkspaceTabs(): WorkspaceTabsController {
     const restored = readTabsState();
     if (restored) {
       // 跳过 hydration 窗口后恢复，避免对 SSR 渲染树造成级联 setState。
-      // oxlint-disable-next-line react/set-state-in-effect
+      // oxlint-disable-next-line react/set-state-in-effect -- 该处同步回写状态是受控派生的刻意写法，不送入渲染循环（规范 §8 边界）
       setTabsState(restored);
     }
     setHydrated(true);

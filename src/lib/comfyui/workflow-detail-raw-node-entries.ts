@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 /**
  * RAW 详情构建器的「单个原始节点 → 输入条目」这一趟（`workflow-detail-raw-inputs` 的拆分件）。
  *
@@ -295,7 +296,6 @@ async function appendOrderedWidgetRows(
       continue;
     }
     const type = inferInputType(rnClassType, w.name, w.value);
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     const declaredMultiline = await multilineForClassField(rnClassType, w.name);
     const multiline = type === "STRING" && inferIsMultiline(declaredMultiline, w.value);
     const seedMode = seedModes.get(w.name);
@@ -373,7 +373,6 @@ export async function entriesForNode(args: {
   const usedWidgetNames = new Set<string>();
   const list: Array<RawInputEntry> = [];
   for (const inp of shape.inputs) {
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     const entry = await entryForInput(inp, {
       byOrder,
       ensureWidgetOrderTable,

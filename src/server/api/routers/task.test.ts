@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一页的 cursor 来自前一页 */
 import type * as LoggerModule from "~/lib/core/logger";
 import type * as FsPromises from "node:fs/promises";
 /**
@@ -534,7 +535,6 @@ describe("task.list", () => {
     const seen: Array<string> = [];
     let cursor = 0;
     for (let page = 0; page < 5; page += 1) {
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一页的 cursor 来自前一页
       const res = await caller.list({ take: 2, cursor });
       seen.push(...res.tasks.map((t) => t.id));
       const expectedHasMore = page < 4;
@@ -645,7 +645,6 @@ describe("task.list", () => {
     const seen: Array<string> = [];
     let cursor = 0;
     for (let page = 0; page < 4; page += 1) {
-      // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一页的 cursor 来自前一页
       const res = await caller.list({ take: 2, cursor, media: "video" });
       seen.push(...res.tasks.map((t) => t.id));
       cursor = res.nextScanCursor;
@@ -944,7 +943,6 @@ describe("task.reorder", () => {
 
     const caller = createCaller(makeCtx());
     for (const id of ["running", "done", "foreign", "nope"]) {
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       const res = await caller.reorder({ id });
       expect(res).toEqual({ ok: false, detail: "这条已开跑或已结束，无法调整顺序" });
       /* 不存在的行取不到 sortOrder，按 0 兜底即可（这条用例判的是没被改过）。 */
@@ -1155,7 +1153,6 @@ describe("task.delete（rateLimitedProcedure）", () => {
     );
     // 前 20 次：命中 NOT_FOUND 分支（同时消耗限流配额）
     for (let i = 0; i < 20; i++) {
-      // oxlint-disable-next-line no-await-in-loop -- 用例逐轮 await 以保持断言顺序与桩状态
       await expect(caller.delete({ id: "task-a" })).rejects.toMatchObject({
         code: "NOT_FOUND",
       });

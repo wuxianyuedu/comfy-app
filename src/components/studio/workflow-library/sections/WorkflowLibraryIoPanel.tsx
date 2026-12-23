@@ -226,7 +226,7 @@ export const WorkflowLibraryIoPanel = ({
         settled.catch(() => undefined);
       }
     } catch {
-      // 同上：出口已经报过。
+      /* catch-ignore: 错误已由上方出口上报，此处不重复记录 */
     }
   }, [onPatchWorkflowIO]);
 

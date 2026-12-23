@@ -16,7 +16,7 @@
 // 第 ② 类缺陷漏过去的原因（`via` 报的 `kill -SIGTERM -2866（进程组）` 看着
 // 完全正确，实际根本没杀到）。
 
-import { execSync, spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { describe, expect, it, onTestFinished } from "vitest";
 import {
   isWindowsPlatform,
@@ -49,7 +49,7 @@ function isAlive(pid: number): boolean {
 function descendantPids(root: number): Array<number> {
   let out: string;
   try {
-    out = execSync("ps -eo pid,ppid", { encoding: "utf8" });
+    out = execFileSync("ps", ["-eo", "pid,ppid"], { encoding: "utf8" });
   } catch {
     return [];
   }
@@ -80,7 +80,7 @@ function descendantPids(root: number): Array<number> {
 
 function pgidOf(pid: number): number | null {
   try {
-    const out = execSync(`ps -o pgid= -p ${pid}`, { encoding: "utf8" });
+    const out = execFileSync("ps", ["-o", "pgid=", "-p", String(pid)], { encoding: "utf8" });
     const n = Number.parseInt(out.trim(), 10);
     return Number.isInteger(n) ? n : null;
   } catch {

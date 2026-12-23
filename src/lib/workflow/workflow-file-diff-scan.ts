@@ -154,7 +154,7 @@ function pushNodeSpan(input: {
       }
     }
   } catch {
-    /* 单个节点 parse 不开：只少这一条的归属，不影响 diff。 */
+    /* catch-ignore: 单个节点 parse 不开：只少这一条的归属，不影响 diff。 */
   }
 }
 

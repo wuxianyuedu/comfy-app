@@ -205,7 +205,7 @@ async function createRawImport(body: CreateInput, userId: string): Promise<Creat
     userId,
     name,
     taskType,
-    rawJson: parsed.rawJson ?? undefined,
+    rawJson: parsed.rawJson,
     positions: parsed.positions ?? undefined,
     modes,
     defaultMode,

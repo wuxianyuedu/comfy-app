@@ -15,23 +15,31 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { asRecord } from "~/lib/is-record";
+import { artifactDiskPath } from "~/lib/media/output-paths";
 import { mergeSizePresetTable } from "~/lib/media/size-presets";
-import {
-  collectPlaceholderTokens,
-  numericParamNotes,
-  substitutePlaceholders,
-} from "~/lib/workshop/workflow-placeholder";
+import type * as ComfySettingsModule from "./comfyui-settings";
+import { substitutePlaceholders } from "./comfyui-template";
 import {
   buildTxt2ImgWorkflow,
   createSettingsFileMemo,
+  DEFAULT_ANIME_PRESET,
   generateImageViaComfyUI,
   lipSyncFallbackNotice,
   postComfyPrompt,
   resetWorkshopComfyBase,
   resolveComfyBase,
+  resolveTxt2ImgParams,
   shouldUseLipSyncChannel,
   sizeDimsForImage,
 } from "./comfyui";
+
+/* 本例默认不读开发机 data/workshop-comfy-settings.json：避免本机配置把
+ * 默认动漫预设 / 自定义模板的判据带偏；需要模板的用例显式喂返回值。 */
+const loadSettingsMock = vi.hoisted(() => vi.fn(() => ({})));
+vi.mock("./comfyui-settings", async (importOriginal) => {
+  const actual = await importOriginal<typeof ComfySettingsModule>();
+  return { ...actual, loadSettings: loadSettingsMock };
+});
 
 /* 生效表换桩（ISSUE #3972）：把 image 场景 16:9 / 1k 改成 1280×720（项目默认
  * 1024×576）。出图链路的宽高换算必须读这份现读的生效表，而不是编译进包的
@@ -48,6 +56,7 @@ const tmpDirs: Array<string> = [];
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+  loadSettingsMock.mockReturnValue({});
   for (const dir of tmpDirs.splice(0)) {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -224,13 +233,214 @@ describe("尺寸换算按生效表（ISSUE #3972）", () => {
 
   it("buildTxt2ImgWorkflow：EmptyLatentImage 的宽高按生效表算", () => {
     const wf = asRecord(
-      buildTxt2ImgWorkflow({ prompt: "x", size: size169, table: effectiveTable() }),
+      buildTxt2ImgWorkflow({
+        prompt: "x",
+        seed: 123,
+        size: size169,
+        table: effectiveTable(),
+      }),
     );
     const latent = Object.values(wf ?? {}).find(
       (node) => asRecord(node)?.class_type === "EmptyLatentImage",
     );
     expect(asRecord(asRecord(latent)?.inputs)?.width).toBe(1280);
     expect(asRecord(asRecord(latent)?.inputs)?.height).toBe(720);
+  });
+
+  it("默认档为动漫向预设（checkpoint/steps/cfg/sampler），显式参数可覆盖", () => {
+    expect(resolveTxt2ImgParams({})).toEqual(DEFAULT_ANIME_PRESET);
+    expect(resolveTxt2ImgParams({ cfg: 6, steps: 30, samplerName: "euler" })).toMatchObject({
+      cfg: 6,
+      samplerName: "euler",
+      steps: 30,
+    });
+
+    const wf = asRecord(
+      buildTxt2ImgWorkflow({
+        cfg: 6.5,
+        checkpoint: "custom_anime.safetensors",
+        prompt: "x",
+        samplerName: "euler",
+        scheduler: "karras",
+        seed: 777,
+        steps: 32,
+        table: effectiveTable(),
+      }),
+    );
+    const ksampler = Object.values(wf ?? {}).find(
+      (node) => asRecord(node)?.class_type === "KSampler",
+    );
+    const loader = Object.values(wf ?? {}).find(
+      (node) => asRecord(node)?.class_type === "CheckpointLoaderSimple",
+    );
+    expect(asRecord(asRecord(ksampler)?.inputs)).toMatchObject({
+      cfg: 6.5,
+      sampler_name: "euler",
+      scheduler: "karras",
+      seed: 777,
+      steps: 32,
+    });
+    expect(asRecord(asRecord(loader)?.inputs)?.ckpt_name).toBe("custom_anime.safetensors");
+  });
+
+  it("generateImageViaComfyUI：缺省 seed 随机、显式 seed 可复现，回包带实际 seed", async () => {
+    resetWorkshopComfyBase();
+    const postedSeeds: Array<unknown> = [];
+    let promptId = "";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(
+          typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
+        );
+        if (url.pathname === "/system_stats") {
+          return new Response("{}", { status: 200 });
+        }
+        if (url.pathname === "/api/prompt") {
+          const body = typeof init?.body === "string" ? asRecord(JSON.parse(init.body)) : null;
+          const workflow = asRecord(body?.prompt);
+          const ksampler = Object.values(workflow ?? {}).find(
+            (node) => asRecord(node)?.class_type === "KSampler",
+          );
+          postedSeeds.push(asRecord(asRecord(ksampler)?.inputs)?.seed);
+          promptId = `p${postedSeeds.length}`;
+          return new Response(JSON.stringify({ prompt_id: promptId }), { status: 200 });
+        }
+        if (url.pathname.startsWith("/api/history/")) {
+          return new Response(
+            JSON.stringify({
+              [promptId]: {
+                outputs: {
+                  "9": { images: [{ filename: "img.png", subfolder: "", type: "output" }] },
+                },
+                status: { completed: true, status_str: "success" },
+              },
+            }),
+            { status: 200 },
+          );
+        }
+        if (url.pathname === "/api/view") {
+          return new Response(new Uint8Array([1, 2, 3]), { status: 200 });
+        }
+        return new Response("not found", { status: 404 });
+      }),
+    );
+
+    const first = await generateImageViaComfyUI({ prompt: "x", size: size169 });
+    const second = await generateImageViaComfyUI({ prompt: "x", size: size169 });
+    expect(typeof first.seed).toBe("number");
+    expect(first.url).toMatch(/^\/api\/generated\/workshop-outputs\//);
+    expect(() => new URL(first.url, "http://127.0.0.1")).not.toThrow();
+    expect(second.seed).not.toBe(first.seed);
+    expect(postedSeeds[0]).toBe(first.seed);
+    expect(postedSeeds[1]).toBe(second.seed);
+
+    const pinnedA = await generateImageViaComfyUI({ prompt: "x", seed: 4242, size: size169 });
+    const pinnedB = await generateImageViaComfyUI({ prompt: "x", seed: 4242, size: size169 });
+    expect(pinnedA.seed).toBe(4242);
+    expect(pinnedB.seed).toBe(4242);
+    expect(postedSeeds.slice(2)).toEqual([4242, 4242]);
+
+    for (const u of [first.url, second.url, pinnedA.url, pinnedB.url]) {
+      rmSync(artifactDiskPath(u)!, { force: true });
+    }
+  });
+
+  it("默认图缺失 checkpoint：报可行动指引（模型库 / search_models / workshop_set_comfy_workflow）", async () => {
+    resetWorkshopComfyBase();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        const url = new URL(
+          typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
+        );
+        if (url.pathname === "/system_stats") {
+          return new Response("{}", { status: 200 });
+        }
+        if (url.pathname === "/api/prompt") {
+          return new Response(
+            JSON.stringify({
+              node_errors: { "4": { errors: [{ type: "value_not_in_list" }] } },
+            }),
+            { status: 400 },
+          );
+        }
+        return new Response("not found", { status: 404 });
+      }),
+    );
+    await expect(generateImageViaComfyUI({ prompt: "x" })).rejects.toThrow(
+      /模型库.*search_models.*workshop_set_comfy_workflow/,
+    );
+  });
+
+  it("自定义 imageWorkflow：模板占位符消费 seed/尺寸/采样参数", async () => {
+    loadSettingsMock.mockReturnValue({
+      cfg: 6,
+      checkpoint: "anime.safetensors",
+      imageWorkflow: {
+        "3": {
+          class_type: "KSampler",
+          inputs: {
+            cfg: "{{cfg}}",
+            ckpt: "{{checkpoint}}",
+            height: "{{height}}",
+            seed: "{{seed}}",
+            steps: "{{steps}}",
+            width: "{{width}}",
+          },
+        },
+      },
+      samplerName: "euler",
+      scheduler: "karras",
+      steps: 30,
+    });
+    resetWorkshopComfyBase();
+    let postedWorkflow: unknown = null;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(
+          typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
+        );
+        if (url.pathname === "/system_stats") {
+          return new Response("{}", { status: 200 });
+        }
+        if (url.pathname === "/api/prompt") {
+          postedWorkflow = asRecord(
+            asRecord(typeof init?.body === "string" ? JSON.parse(init.body) : null)?.prompt,
+          );
+          return new Response(JSON.stringify({ prompt_id: "p-custom" }), { status: 200 });
+        }
+        if (url.pathname.startsWith("/api/history/")) {
+          return new Response(
+            JSON.stringify({
+              "p-custom": {
+                outputs: {
+                  "9": { images: [{ filename: "img.png", subfolder: "", type: "output" }] },
+                },
+                status: { completed: true, status_str: "success" },
+              },
+            }),
+            { status: 200 },
+          );
+        }
+        if (url.pathname === "/api/view") {
+          return new Response(new Uint8Array([1, 2, 3]), { status: 200 });
+        }
+        return new Response("not found", { status: 404 });
+      }),
+    );
+    const result = await generateImageViaComfyUI({ prompt: "x", seed: 99, size: size169 });
+    const inputs = asRecord(asRecord(asRecord(postedWorkflow)?.["3"])?.inputs);
+    expect(inputs).toEqual({
+      cfg: 6,
+      ckpt: "anime.safetensors",
+      height: 720,
+      seed: 99,
+      steps: 30,
+      width: 1280,
+    });
+    rmSync(artifactDiskPath(result.url)!, { force: true });
   });
 
   it("generateImageViaComfyUI：先现读生效表，再按它算宽高", async () => {
@@ -316,75 +526,6 @@ describe("substitutePlaceholders（#4414）", () => {
     const audioTemplate = { "3": { inputs: { audio: "{{audio}}" } } };
     const out = asRecord(substitutePlaceholders(audioTemplate, { prompt: "p" }))!;
     expect(asRecord(asRecord(out["3"])!.inputs)!.audio).toBe("");
-  });
-
-  it("数值档占位（{{duration}}/{{fps}}/{{frames}}/{{width}}/{{height}}/{{seed}}）按给定值注入", () => {
-    const numericTemplate = {
-      "4": {
-        class_type: "KSampler",
-        inputs: {
-          duration: "{{duration}}",
-          fps: "{{fps}}",
-          frames: "{{frames}}",
-          seed: "{{seed}}",
-        },
-      },
-      "5": { class_type: "EmptyVideoLatent", inputs: { width: "{{width}}", height: "{{height}}" } },
-    };
-    const out = asRecord(
-      substitutePlaceholders(numericTemplate, {
-        duration: 5,
-        fps: 24,
-        frames: 121,
-        height: 720,
-        prompt: "p",
-        seed: 42,
-        width: 1280,
-      }),
-    )!;
-    const inputs4 = asRecord(asRecord(out["4"])!.inputs)!;
-    expect(inputs4.duration).toBe("5");
-    expect(inputs4.fps).toBe("24");
-    expect(inputs4.frames).toBe("121");
-    expect(inputs4.seed).toBe("42");
-    const inputs5 = asRecord(asRecord(out["5"])!.inputs)!;
-    expect(inputs5.width).toBe("1280");
-    expect(inputs5.height).toBe("720");
-  });
-
-  it("数值档缺省时占位符原样保留：不把 {{seed}} 替成空串打断 INT 控件", () => {
-    const numericTemplate = { "4": { inputs: { seed: "{{seed}}", duration: "{{duration}}" } } };
-    const out = asRecord(substitutePlaceholders(numericTemplate, { duration: 5, prompt: "p" }))!;
-    const inputs4 = asRecord(asRecord(out["4"])!.inputs)!;
-    expect(inputs4.duration).toBe("5");
-    expect(inputs4.seed).toBe("{{seed}}");
-  });
-});
-
-describe("参数 ↔ 占位符对账（入参不被静默吞）", () => {
-  it("collectPlaceholderTokens：字符串模板先解析再扫，命中全部 {{token}} 名", () => {
-    const template = JSON.stringify({
-      "1": { inputs: { text: "{{prompt}}", seed: "{{seed}}", prefix: "wf-{{duration}}-x" } },
-    });
-    expect([...collectPlaceholderTokens(template)].sort()).toEqual(["duration", "prompt", "seed"]);
-  });
-
-  it("给了参数但模板没有占位符 ⇒ 明说「不生效」", () => {
-    const notes = numericParamNotes(collectPlaceholderTokens({ "1": { inputs: { a: "x" } } }), {
-      duration: 5,
-      seed: undefined,
-    });
-    expect(notes).toEqual([expect.stringContaining("模板没有 {{duration}}")]);
-  });
-
-  it("模板有占位符但没给参数 ⇒ 明说走模板默认；两边都有 ⇒ 不报", () => {
-    const tokens = collectPlaceholderTokens({
-      "1": { inputs: { s: "{{seed}}", d: "{{duration}}" } },
-    });
-    expect(numericParamNotes(tokens, { duration: 5 })).toEqual([
-      expect.stringContaining("模板有 {{seed}}"),
-    ]);
-    expect(numericParamNotes(tokens, { duration: 5, seed: 3 })).toEqual([]);
   });
 });
 

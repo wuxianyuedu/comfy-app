@@ -203,6 +203,7 @@ CREATE TABLE IF NOT EXISTS llmProvider (
 CREATE TABLE IF NOT EXISTS workshopSession (
   id TEXT PRIMARY KEY, userId TEXT, title TEXT NOT NULL DEFAULT '未命名工坊项目', type TEXT NOT NULL DEFAULT 'short_video',
   tone TEXT NOT NULL DEFAULT '', logline TEXT NOT NULL DEFAULT '', idea TEXT NOT NULL DEFAULT '',
+  visualBible TEXT NOT NULL DEFAULT '', negativeExtra TEXT NOT NULL DEFAULT '',
   scriptMarkdown TEXT NOT NULL DEFAULT '', scenes TEXT NOT NULL DEFAULT '[]', characters TEXT NOT NULL DEFAULT '[]',
   shots TEXT NOT NULL DEFAULT '[]', stage TEXT NOT NULL DEFAULT 'script', projectId TEXT, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
 );
@@ -222,6 +223,7 @@ CREATE TABLE IF NOT EXISTS asset (
 CREATE TABLE IF NOT EXISTS production (
   id TEXT PRIMARY KEY, userId TEXT NOT NULL, title TEXT NOT NULL DEFAULT '未命名项目', type TEXT NOT NULL DEFAULT 'short_video',
   tone TEXT NOT NULL DEFAULT '', logline TEXT NOT NULL DEFAULT '', scriptMarkdown TEXT NOT NULL DEFAULT '',
+  visualBible TEXT NOT NULL DEFAULT '', negativeExtra TEXT NOT NULL DEFAULT '',
   scenes TEXT NOT NULL DEFAULT '[]', characters TEXT NOT NULL DEFAULT '[]', shots TEXT NOT NULL DEFAULT '[]',
   progress TEXT NOT NULL DEFAULT '{}', run TEXT NOT NULL DEFAULT '{}', scriptReview TEXT NOT NULL DEFAULT '{}', createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
 );
@@ -347,7 +349,7 @@ function parseRow(_table: string, row: Record<string, unknown>): Row {
       try {
         out[k] = JSON.parse(v);
       } catch {
-        /* 保留原值 */
+        /* catch-ignore: 测试夹具恢复环境时保留原值失败可忽略 */
       }
     } else if (
       // 日期列（finishedAt 等）经 repository 写回后是 ISO 字符串，旧记忆里是
@@ -501,7 +503,7 @@ export function createTestDb(): TestDb {
    * `get` 那一支返回的是单行对象。按声明写会把 `.get()` 恒读成 undefined（宿主形状错、报错却指不到宿主，正是
    * #2586 这一族）。断言的目标类型取 `RemoteCallback`，让「哪里不对」只出现在这一行。
    * 库的类型说谎是**既定事实**，就地行级豁免并保留上面的因果（B5 清账：文件级豁免收到行级）。 */
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 类型层无法表达此处形状（测试夹具或边界已自行校验），刻意断言
   const db = drizzle(sqliteProxyHost(sqlite) as unknown as RemoteCallback, { schema });
 
   const workflowTemplatesWithTags = (): Array<Row> => {

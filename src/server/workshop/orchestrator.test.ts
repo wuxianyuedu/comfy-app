@@ -10,7 +10,7 @@ import { isProjectType, type Character, type Shot } from "~/lib/workshop/types";
 import { asRecord } from "~/lib/is-record";
 import type { CreateSessionInput } from "./repository";
 import { generateImageViaApi, submitVideoViaApi } from "./api-channel";
-import { submitVideoViaComfyUI } from "./comfyui";
+import { generateImageViaComfyUI, submitVideoViaComfyUI } from "./comfyui";
 import { extractRelayFrameDataUrl } from "./tail-relay";
 
 /* 生效表换桩（ISSUE #3972）：把 image 场景 16:9 / 1k 改成 1280×720（项目默认
@@ -53,7 +53,7 @@ vi.mock("./repository", () => {
       projectId: null,
     };
     store.set(id, state);
-    return id;
+    return { sessionId: id, projectId: "proj_mock" };
   });
   const getSession = vi.fn((id: string) => store.get(id) ?? null);
   const updateState = vi.fn((id: string, state: WorkshopSessionState) => {
@@ -133,7 +133,7 @@ vi.mock("./api-channel", () => ({
 }));
 
 vi.mock("./comfyui", () => ({
-  generateImageViaComfyUI: vi.fn(() => "file://comfy/1.png"),
+  generateImageViaComfyUI: vi.fn(() => ({ seed: 42, url: "file://comfy/1.png" })),
   submitVideoViaComfyUI: vi.fn(() => ({ url: "file://comfy/v.mp4" })),
   saveComfySettings: vi.fn((p: unknown) => p),
   resolveComfyBase: vi.fn(() => "http://127.0.0.1:8188"),
@@ -165,7 +165,6 @@ vi.mock("./final-compose", () => ({
     })),
   })),
   writeCompositionPlan: vi.fn(() => "/data/workshop-compositions/x.json"),
-  renderComposition: vi.fn(() => ({ ok: false, note: "no ffmpeg" })),
 }));
 
 import * as orchestrator from "./orchestrator";
@@ -176,7 +175,7 @@ describe("workshop orchestrator 全流程", () => {
   });
 
   it("脚本 → 角色 → 分镜 → 生图 → 生视频 串联", async () => {
-    const id = await orchestrator.createSession({ idea: "一个女孩在咖啡馆" });
+    const { sessionId: id } = await orchestrator.createSession({ idea: "一个女孩在咖啡馆" });
     await orchestrator.setIdea(id, "一个女孩在咖啡馆");
 
     const script = await orchestrator.generateScript(id);
@@ -207,6 +206,25 @@ describe("workshop orchestrator 全流程", () => {
     expect(polled.url).toBe("http://vid/1.mp4");
   });
 
+  it("setMeta 写视觉圣经与负面清单后重算角色与镜头提示词", async () => {
+    const { sessionId: id } = await orchestrator.createSession({ idea: "visual-bible-7038" });
+    await orchestrator.setIdea(id, "一个女孩在咖啡馆");
+    await orchestrator.generateScript(id);
+    await orchestrator.extractCharacters(id);
+    await orchestrator.buildStoryboard(id);
+
+    await orchestrator.setMeta(id, {
+      negativeExtra: "文字水印",
+      visualBible: "统一暖色调胶片颗粒",
+    });
+    const after = await orchestrator.getSession(id);
+    expect(after?.meta.visualBible).toBe("统一暖色调胶片颗粒");
+    expect(after?.characters[0]?.positivePrompt).toContain("统一暖色调胶片颗粒");
+    expect(after?.characters[0]?.negativePrompt).toContain("文字水印");
+    expect(after?.shots[0]?.prompt).toContain("统一暖色调胶片颗粒");
+    expect(after?.shots[0]?.negativePrompt).toContain("文字水印");
+  });
+
   it("rebuildCharacterPrompts 重算提示词含角色名", () => {
     const out = orchestrator.rebuildCharacterPrompts([
       {
@@ -228,7 +246,7 @@ describe("workshop orchestrator 全流程", () => {
   });
 
   it("generateImage comfyui 通道写入 imageUrl", async () => {
-    const id = await orchestrator.createSession({ idea: "x" });
+    const { sessionId: id } = await orchestrator.createSession({ idea: "x" });
     await orchestrator.setIdea(id, "x");
     await orchestrator.generateScript(id);
     await orchestrator.extractCharacters(id);
@@ -237,15 +255,18 @@ describe("workshop orchestrator 全流程", () => {
     const r = await orchestrator.generateImage(id, {
       shotId: shot.id,
       channel: "comfyui",
+      seed: 1234,
     });
     expect(r.url).toBe("file://comfy/1.png");
+    expect(r).toMatchObject({ channel: "comfyui", seed: 42 });
+    expect(generateImageViaComfyUI).toHaveBeenCalledWith(expect.objectContaining({ seed: 1234 }));
     const after = await orchestrator.getSession(id);
     expect(after?.shots[0]?.imageUrl).toBe("file://comfy/1.png");
   });
 
   it("submitVideo comfyui 通道写入 clipUrl", async () => {
     // idea 与上一条错开：createSession 的重试去重（#3852）会按参数指纹合并。
-    const id = await orchestrator.createSession({ idea: "submit-video-y" });
+    const { sessionId: id } = await orchestrator.createSession({ idea: "submit-video-y" });
     await orchestrator.setIdea(id, "x");
     await orchestrator.generateScript(id);
     await orchestrator.extractCharacters(id);
@@ -263,7 +284,7 @@ describe("workshop orchestrator 全流程", () => {
   });
 
   it("有对白音轨时把音频真喂进口型通道，并把 via / 回落读数写回镜头（ISSUE #6262）", async () => {
-    const id = await orchestrator.createSession({ idea: "lipsync-shot" });
+    const { sessionId: id } = await orchestrator.createSession({ idea: "lipsync-shot" });
     await orchestrator.setIdea(id, "x");
     await orchestrator.generateScript(id);
     await orchestrator.extractCharacters(id);
@@ -292,7 +313,7 @@ describe("workshop orchestrator 全流程", () => {
   });
 
   it("逐镜关掉口型通道 ⇒ 不喂音频、写可见提示（ISSUE #6262）", async () => {
-    const id = await orchestrator.createSession({ idea: "lipsync-off" });
+    const { sessionId: id } = await orchestrator.createSession({ idea: "lipsync-off" });
     await orchestrator.setIdea(id, "x");
     await orchestrator.generateScript(id);
     await orchestrator.extractCharacters(id);
@@ -320,16 +341,17 @@ describe("workshop orchestrator 全流程", () => {
     expect(after?.shots[0]?.lipSyncNotice).toContain("已手动关闭口型同步");
   });
 
-  it("composeFinal 产出合成清单路径", async () => {
+  it("composeFinal 产出合成清单路径（渲染交给应用内成片管线）", async () => {
     // idea 与前几条错开：createSession 的重试去重（#3852）会按参数指纹合并。
-    const id = await orchestrator.createSession({ idea: "compose-z" });
+    const { sessionId: id } = await orchestrator.createSession({ idea: "compose-z" });
     await orchestrator.setIdea(id, "x");
     await orchestrator.generateScript(id);
     await orchestrator.extractCharacters(id);
     await orchestrator.buildStoryboard(id);
     const r = await orchestrator.composeFinal(id, { render: true });
     expect(r.planPath).toBe("/data/workshop-compositions/x.json");
-    expect(r.renderNote).toBe("no ffmpeg");
+    expect(r.outputPath).toBeUndefined();
+    expect(r.renderNote).toContain("应用内成片管线");
   });
 });
 
@@ -338,7 +360,7 @@ describe("workshop orchestrator 全流程", () => {
 describe("generateImage 按生效表折算宽高（ISSUE #3972）", () => {
   it("api 通道：WxH 按现读的生效表算，不再用编译进包的默认", async () => {
     // idea 用独立值：createSession 的重试去重（#3852）会按参数指纹合并。
-    const id = await orchestrator.createSession({ idea: "size-table-3972" });
+    const { sessionId: id } = await orchestrator.createSession({ idea: "size-table-3972" });
     await orchestrator.setIdea(id, "x");
     await orchestrator.generateScript(id);
     await orchestrator.extractCharacters(id);
@@ -362,7 +384,7 @@ describe("generateImage 按生效表折算宽高（ISSUE #3972）", () => {
 describe("submitVideo 逐镜生成入参与尾帧接力", () => {
   /** 走满前四阶段拿分镜首镜；每条独立 idea，避开 createSession 的去重合并。 */
   async function seedShot(idea: string) {
-    const id = await orchestrator.createSession({ idea });
+    const { sessionId: id } = await orchestrator.createSession({ idea });
     await orchestrator.setIdea(id, "x");
     await orchestrator.generateScript(id);
     await orchestrator.extractCharacters(id);
@@ -544,7 +566,7 @@ V2 小满：今天真奇怪。`;
   }
 
   it("preview：改场景1 → 场景1 的镜进 replan、场景2 已定稿镜 untouched；不落任何写", async () => {
-    const id = await orchestrator.createSession({ idea: "impact-preview-6263" });
+    const { sessionId: id } = await orchestrator.createSession({ idea: "impact-preview-6263" });
     await seedTwoScenesTwoShots(id);
     const before = structuredClone(store.get(id)!);
 
@@ -558,7 +580,7 @@ V2 小满：今天真奇怪。`;
   });
 
   it("apply：受影响镜标 stale + 重指向新场景；未受影响镜（含已定稿）原样、绝不重算", async () => {
-    const id = await orchestrator.createSession({ idea: "impact-apply-6263" });
+    const { sessionId: id } = await orchestrator.createSession({ idea: "impact-apply-6263" });
     await seedTwoScenesTwoShots(id);
     const oldScene1Id = store.get(id)!.scenes.find((s) => s.heading.includes("天台"))!.id;
 
@@ -582,7 +604,7 @@ V2 小满：今天真奇怪。`;
   });
 
   it("apply：纯标点 / 空白改动 → 零镜被标 stale（不牵连，正文照常更新）", async () => {
-    const id = await orchestrator.createSession({ idea: "impact-none-6263" });
+    const { sessionId: id } = await orchestrator.createSession({ idea: "impact-none-6263" });
     await seedTwoScenesTwoShots(id);
     const punctuationOnly = NEW_SCRIPT.replace("你是谁", "你是谁。").replace(
       "冲上天台",

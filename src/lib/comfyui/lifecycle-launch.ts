@@ -81,9 +81,9 @@ export async function runEnsureLaunch(input: {
     comfyuiPath: settings.comfyuiPath,
     /* 两处 `??` 是**对外部设置文件的防御**：`getSettingsSync()` 的返回类型写了必有，
      * 但那份 JSON 可能来自旧版本应用（缺键）。读侧按「缺就给默认」兜底。 */
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部设置文件可能缺键
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据 / 历史行可能缺该字段，保留运行期防御守卫
     comfyuiPort: settings.comfyuiPort ?? 0,
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 同上
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据 / 历史行可能缺该字段，保留运行期防御守卫
     comfyuiExtraArgs: settings.comfyuiExtraArgs ?? "",
   });
   const args = buildSpawnArgs({
@@ -358,7 +358,7 @@ export async function probeChildReady(child: ReturnType<typeof spawn>): Promise<
       return base;
     }
   } catch {
-    /* HTTP 探测失败：进程在但 /system_stats 还没响应，继续等 */
+    /* catch-ignore: HTTP 探测失败：进程在但 /system_stats 还没响应，继续等 */
   }
   return null;
 }

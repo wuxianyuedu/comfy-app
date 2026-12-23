@@ -25,7 +25,7 @@ describe("buildSnFromOutput：start-build 的 sn 回读", () => {
     expect(
       /* 故意喂非串（undefined）——判的就是「解析不出来要落 null」。
          类型层不让直说，就地豁免这一格（B5 清账：文件级豁免收到行级）。 */
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 类型层无法表达此处形状（测试夹具或边界已自行校验），刻意断言
       buildSnFromOutput(undefined as unknown as string),
     ).toBeNull();
   });

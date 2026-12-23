@@ -1,3 +1,4 @@
+/* sequential-await: 重定向必须逐跳校验后再决定是否跟随 */
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 
@@ -384,7 +385,6 @@ export async function safeFetch(input: string | URL, init: SafeFetchInit): Promi
   let remaining = maxRedirects;
 
   for (;;) {
-    // oxlint-disable-next-line no-await-in-loop -- 重定向必须逐跳校验后再决定是否跟随
     const res = await fetch(currentUrl, { ...requestInit, signal, redirect: "manual" });
     if (!REDIRECT_STATUSES.has(res.status)) {
       return res;
@@ -421,7 +421,6 @@ export async function safeFetch(input: string | URL, init: SafeFetchInit): Promi
       }
     }
 
-    // oxlint-disable-next-line eslint/no-await-in-loop -- 重定向目标必须逐跳校验，不能并行
     currentUrl = await assertSafeOutboundUrl(location, scenario);
   }
 }

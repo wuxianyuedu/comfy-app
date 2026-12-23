@@ -97,7 +97,7 @@ export function ticketReading({ root, fragments = [] }) {
     if (!m) {
       continue;
     }
-    if (Number(m.groups?.ticketNumber) === 0) {
+    if (Number(m.groups?.ticketNumber) === 0 || /^(?:0-|\d{4}-\d{2}-\d{2}-)/.test(name)) {
       anonymous.push(name);
       const section = /^#{1,6}\s*(?<section>[A-Za-z]+)/.exec(fragmentHead(root, rel));
       if ((section?.groups?.section ?? "") === "Fixed") {

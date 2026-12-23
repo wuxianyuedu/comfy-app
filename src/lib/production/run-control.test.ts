@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 
 import { normalizeProductionRun } from "./run-types";
-import { preserveProgress, runControlDecision } from "./run-control";
+import { preserveProgress, runControlDecision, runStartDecision } from "./run-control";
 
 const run = (status: string, awaitingStage: string | null = null) =>
   normalizeProductionRun({
@@ -66,5 +66,36 @@ describe("runControlDecision", () => {
     const expected = preserveProgress(current, { status: "paused" });
     expect({ ...next, updatedAt: undefined }).toEqual({ ...expected, updatedAt: undefined });
     expect(Date.parse(next.updatedAt)).not.toBeNaN();
+  });
+});
+
+describe("runStartDecision", () => {
+  it("置 running、清审批停点与错误、保留引擎进度，并记录调用来源", () => {
+    const current = {
+      ...run("failed"),
+      approvalMode: "stage" as const,
+      autoReview: true,
+      goal: "旧目标",
+      imageWorkflowId: "wf-img",
+      source: "ui" as const,
+      videoWorkflowId: "wf-vid",
+    };
+    const decision = runStartDecision(
+      current,
+      { approvalMode: "auto", autoReview: false, goal: "新目标", source: "mcp" },
+      "ui",
+    );
+    expect(decision.next.status).toBe("running");
+    expect(decision.next.approvalMode).toBe("auto");
+    expect(decision.next.autoReview).toBe(false);
+    expect(decision.next.goal).toBe("新目标");
+    expect(decision.next.source).toBe("mcp");
+    expect(decision.next.error).toBe(null);
+    expect(decision.next.awaitingStage).toBe(null);
+    // 未给的字段沿用当前值；引擎进度字段原样保留。
+    expect(decision.next.imageWorkflowId).toBe("wf-img");
+    expect(decision.next.videoWorkflowId).toBe("wf-vid");
+    expect(decision.next.log).toEqual(current.log);
+    expect(decision.next.stage).toBe(current.stage);
   });
 });

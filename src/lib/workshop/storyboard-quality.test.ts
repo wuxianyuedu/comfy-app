@@ -43,6 +43,15 @@ describe("checkStoryboardQuality", () => {
     expect(issues[0]?.index).toBe(1);
   });
 
+  it("只有「角色指向不到」带可阻断标记，其余问题仍只记日志", () => {
+    const issues = checkStoryboardQuality({
+      characterIds: [],
+      shots: [{ characterIds: ["ghost"], description: "同一句", duration: 0, prompt: "同一句" }],
+    });
+    expect(issues.filter((i) => i.kind === "unknown-character")).toHaveLength(1);
+    expect(issues.filter((i) => i.kind === undefined)).toHaveLength(2);
+  });
+
   it("台词超过语速预算时逐镜点名（ISSUE #5305），不阻断", () => {
     const issues = checkStoryboardQuality({
       characterIds: [],

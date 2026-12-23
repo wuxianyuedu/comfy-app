@@ -6,6 +6,11 @@ import { asRecord } from "~/lib/is-record";
 import { isProjectType } from "~/lib/workshop/types";
 import type { Character, PipelineStageId, Scene, Shot } from "~/lib/workshop/types";
 import {
+  episode,
+  parseJsonColumn,
+  production,
+  season,
+  series,
   workshopSession,
   type WorkshopSession,
   type WorkshopSessionInsert,
@@ -56,6 +61,8 @@ export function stateToRow(state: WorkshopSessionState): Partial<WorkshopSession
     type: state.meta.type,
     tone: state.meta.tone,
     logline: state.meta.logline,
+    visualBible: state.meta.visualBible ?? "",
+    negativeExtra: state.meta.negativeExtra ?? "",
     scriptMarkdown: state.meta.scriptMarkdown ?? "",
     scenes: state.scenes,
     characters: state.characters,
@@ -71,6 +78,8 @@ function contentOf(state: WorkshopSessionState): SessionContent {
     type: state.meta.type,
     tone: state.meta.tone,
     logline: state.meta.logline,
+    visualBible: state.meta.visualBible ?? "",
+    negativeExtra: state.meta.negativeExtra ?? "",
     scriptMarkdown: state.meta.scriptMarkdown ?? "",
     scenes: state.scenes,
     characters: state.characters,
@@ -92,6 +101,8 @@ function applyContentToState(
       type: isProjectType(content.type) ? content.type : state.meta.type,
       tone: content.tone,
       logline: content.logline,
+      visualBible: content.visualBible,
+      negativeExtra: content.negativeExtra,
       scriptMarkdown: content.scriptMarkdown,
     },
     scenes: content.scenes,
@@ -110,6 +121,8 @@ export function rowToState(row: WorkshopSession): WorkshopSessionState {
       type: isProjectType(row.type) ? row.type : "short_video",
       tone: row.tone,
       logline: row.logline,
+      visualBible: row.visualBible,
+      negativeExtra: row.negativeExtra,
       scriptMarkdown: row.scriptMarkdown,
     },
     scenes: isSceneArray(row.scenes) ? row.scenes : [],
@@ -121,6 +134,8 @@ export function rowToState(row: WorkshopSession): WorkshopSessionState {
 }
 
 export type CreateSessionInput = {
+  /** 可选：建会话 / 绑项目时直接把项目归到这一集（episode.id）。 */
+  episodeId?: string | null;
   idea?: string;
   logline?: string;
   /** 可选：绑定界面侧**既有**项目（proj_* = production.id）。缺省新建一对
@@ -132,7 +147,57 @@ export type CreateSessionInput = {
   userId?: string | null;
 };
 
-export async function createSession(input: CreateSessionInput = {}): Promise<string> {
+/** 把项目挂到集（唯一归属）：校验集归属与项目归属一致，已绑本项目则幂等。 */
+export async function bindEpisodeToProject(input: {
+  episodeId: string;
+  ownerId?: string;
+  projectId: string;
+}): Promise<void> {
+  const rows = await workshopDb
+    .select({
+      episodeProjectId: episode.projectId,
+      seriesUserId: series.userId,
+    })
+    .from(episode)
+    .innerJoin(season, eq(episode.seasonId, season.id))
+    .innerJoin(series, eq(season.seriesId, series.id))
+    .where(eq(episode.id, input.episodeId))
+    .limit(1);
+  const row = rows[0];
+  if (!row) {
+    throw new Error(`集不存在：${input.episodeId}`);
+  }
+  if (input.ownerId !== undefined && row.seriesUserId !== input.ownerId) {
+    throw new Error(`集 ${input.episodeId} 不属于当前用户，拒绝挂载项目`);
+  }
+  const projectRows = await workshopDb
+    .select({ userId: production.userId })
+    .from(production)
+    .where(eq(production.id, input.projectId))
+    .limit(1);
+  const projectRow = projectRows[0];
+  if (!projectRow) {
+    throw new Error(`项目尚无生产数据：${input.projectId}`);
+  }
+  if (projectRow.userId !== row.seriesUserId) {
+    throw new Error("项目与集不属于同一用户，拒绝挂载");
+  }
+  if (row.episodeProjectId !== null && row.episodeProjectId !== input.projectId) {
+    throw new Error(`集 ${input.episodeId} 已绑定其他项目：${row.episodeProjectId}`);
+  }
+  if (row.episodeProjectId === input.projectId) {
+    return;
+  }
+  await workshopDb
+    .update(episode)
+    .set({ projectId: input.projectId })
+    .where(eq(episode.id, input.episodeId));
+}
+
+/** 新建会话并绑一对 project + production；回包带真实 projectId，供 MCP / CLI 直接交接（proj_*）。 */
+export async function createSession(
+  input: CreateSessionInput = {},
+): Promise<{ projectId: string; sessionId: string }> {
   const id = createId();
   // 桥（#2482）：每个新会话创建即绑定一份界面真值（project + production），
   // 外部 AI 写的内容从第一刻起就在界面上可见（FR-AG-01③）。
@@ -142,6 +207,9 @@ export async function createSession(input: CreateSessionInput = {}): Promise<str
     ownerId,
     input.title ?? "未命名工坊项目",
   );
+  if (input.episodeId !== undefined && input.episodeId !== null && input.episodeId !== "") {
+    await bindEpisodeToProject({ episodeId: input.episodeId, ownerId, projectId });
+  }
   const insert: WorkshopSessionInsert = {
     id,
     userId: input.userId ?? null,
@@ -153,7 +221,7 @@ export async function createSession(input: CreateSessionInput = {}): Promise<str
     idea: input.idea ?? "",
   };
   await workshopDb.insert(workshopSession).values(insert);
-  return id;
+  return { projectId, sessionId: id };
 }
 
 export async function getSession(id: string): Promise<WorkshopSessionState | null> {
@@ -265,9 +333,13 @@ export async function updateState(
       );
       // 会话行：idea / stage / projectId 是自己的权威字段；内容列写镜像，
       // 防「直接读表的人看到陈旧内容」的第二真值困惑（权威读始终在 production）。
+      const nextRow = stateToRow(state);
+      nextRow.scenes = parseJsonColumn("workshopSession.scenes", nextRow.scenes, id);
+      nextRow.characters = parseJsonColumn("workshopSession.characters", nextRow.characters, id);
+      nextRow.shots = parseJsonColumn("workshopSession.shots", nextRow.shots, id);
       await tx
         .update(workshopSession)
-        .set({ ...stateToRow(state), projectId })
+        .set({ ...nextRow, projectId })
         .where(eq(workshopSession.id, id));
     },
     { behavior: "immediate" },

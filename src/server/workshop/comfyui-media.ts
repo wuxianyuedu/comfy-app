@@ -1,21 +1,44 @@
+/* sequential-await: 流式读取必须逐块等待，无法并行 */
 // #6444 拆件：本地 ComfyUI 通道的**媒体与设置写回层**（会话输出目录 / 远程媒体读取上限 /
 // 拉取到缓冲 / 设置持久化）。依赖设置层，方向单一。
 
+import { promises as fs } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { cancelBodyReader } from "~/lib/network/cancel-body-reader";
 import { safeFetch } from "~/lib/network/outbound-url-core";
+import {
+  artifactDiskPath,
+  artifactUrl,
+  generatedRoot,
+  isWithinGeneratedRoot,
+} from "~/lib/media/output-paths";
 import { safeFileNameSegment } from "~/lib/safe-name";
 import { base64PayloadOf, isInlineMedia } from "~/lib/media/data-url";
 
-import { OUTPUT_DIR, type ComfySettings, settingsMemo } from "./comfyui-settings";
+import type { ComfySettings } from "./comfyui-settings";
+import { settingsMemo } from "./comfyui-settings";
 
+/** ComfyUI 产物落在应用产物根下（/api/generated/workshop-outputs[/{sessionId}]），
+ *  UI 与 MCP 都能直接用同一个产物地址取回（不再暴露 file:// 或读不到的 data/ 路径）。 */
 export function outputDirForSession(sessionId?: string): string {
+  const base = path.join(generatedRoot(), "workshop-outputs");
   if (sessionId !== undefined && sessionId !== "") {
     const safe = safeFileNameSegment(sessionId);
-    return path.join(OUTPUT_DIR, safe);
+    return path.join(base, safe);
   }
-  return OUTPUT_DIR;
+  return base;
+}
+
+/** 产物磁盘路径 → 应用产物 URL（根外抛错，防止把无关文件当产物回出去）。 */
+export function outputArtifactUrlFor(filePath: string): string {
+  const root = generatedRoot();
+  const rel = path.relative(root, filePath);
+  if (rel === "" || rel.startsWith("..") || path.isAbsolute(rel)) {
+    throw new Error(`ComfyUI 产物不在产物根内: ${filePath}`);
+  }
+  return artifactUrl(rel.split(path.sep).map(encodeURIComponent));
 }
 
 /** 远程媒体下载上限：只挡异常大体积，不改变正常参考图/首帧流程。 */
@@ -41,7 +64,6 @@ export async function readResponseBufferCapped(res: Response, maxBytes: number):
   let total = 0;
   try {
     for (;;) {
-      // oxlint-disable-next-line eslint/no-await-in-loop -- 流式读取必须逐块等待，无法并行
       const { done, value } = await reader.read();
       if (done) {
         break;
@@ -81,6 +103,17 @@ export async function fetchToBuffer(ref: string): Promise<Buffer> {
     }
     return buf;
   }
+  if (ref.startsWith("/") || ref.startsWith("file://")) {
+    const abs = localMediaPath(ref);
+    if (abs === null || !isWithinGeneratedRoot(abs)) {
+      throw new Error(`参考图不在产物根内: ${ref.slice(0, 80)}`);
+    }
+    const buf = await fs.readFile(abs);
+    if (buf.byteLength > MAX_REMOTE_MEDIA_BYTES) {
+      throw new Error(`媒体超过 ${Math.floor(MAX_REMOTE_MEDIA_BYTES / 1024 / 1024)}MB 上限`);
+    }
+    return buf;
+  }
   const res = await safeFetch(ref, {
     signal: AbortSignal.timeout(30_000),
     /* 参考图引用按「远程媒体」口径校验：只放行公网目标（#4724）。 */
@@ -95,4 +128,15 @@ export async function fetchToBuffer(ref: string): Promise<Buffer> {
 /** 持久化 ComfyUI 通道配置（checkpoint / 自定义图模板）。 */
 export async function saveComfySettings(patch: Partial<ComfySettings>): Promise<ComfySettings> {
   return settingsMemo.save(patch);
+}
+
+function localMediaPath(ref: string): string | null {
+  if (ref.startsWith("/")) {
+    return artifactDiskPath(ref);
+  }
+  try {
+    return fileURLToPath(ref);
+  } catch {
+    return null;
+  }
 }

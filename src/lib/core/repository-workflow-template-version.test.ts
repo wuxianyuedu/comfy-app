@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（串行路径） */
 /**
  * 工作流版本快照仓储（ISSUE #6355）—— 走 `tests/helpers/test-db.ts` 的
  * **内存 SQLite + 真 Drizzle**，理由与 `repository.test.ts` 相同：这一层的正确性
@@ -97,7 +98,6 @@ describe("workflowTemplateVersionRepository.snapshot", () => {
     /* 串行写是这一刻的语义（每次快照都在同一个事务里裁剪），不能并行：
      * 并行会同时按旧条数算裁剪，测的就不再是「写入时按上限裁剪」这件事。 */
     for (let i = 0; i < 5; i += 1) {
-      // oxlint-disable-next-line no-await-in-loop
       await workflowTemplateVersionRepository.snapshot(template, "resync", 3);
     }
 

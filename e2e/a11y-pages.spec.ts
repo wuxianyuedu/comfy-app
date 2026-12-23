@@ -1,3 +1,4 @@
+/* sequential-await: e2e 按场景串行跑 axe，并发会让报告归因与弹窗态互相干扰 */
 import { expect, test, type Page } from "@playwright/test";
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -57,13 +58,10 @@ test.describe("页面级 a11y 审计 @a11y-pages", () => {
     const details: Array<A11yViolationDetail> = [];
 
     for (const scene of scenes) {
-      // oxlint-disable-next-line no-await-in-loop -- e2e 按场景串行跑 axe，并发会让报告归因与弹窗态互相干扰
       await page.goto(scene.path, { waitUntil: "domcontentloaded" });
       if (scene === DIALOG_SCENE) {
-        // oxlint-disable-next-line no-await-in-loop -- 弹窗态必须串行打开，随后才能 analyze
         await openCommandPalette(page);
       }
-      // oxlint-disable-next-line no-await-in-loop -- 同上：逐场景串行 analyze
       const results = await auditPage(page);
       findings.push(...filterViolations(scene.name, results, A11Y_IMPACTS));
       for (const violation of results.violations) {

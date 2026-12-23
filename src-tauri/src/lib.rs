@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use tauri::{Manager, Wry};
+use tauri::{Emitter, Manager, Wry};
 
 // ── 官方 first-party 插件 ──
 use tauri_plugin_window_state::StateFlags as WindowStateFlags;
@@ -23,7 +23,9 @@ mod single_instance;
 // dev-launcher.mjs —— **这是唯一的启动入口形态**（Python 启动器已随本 ISSUE
 // 整体移除）。模块自带平台实现（Job Object / 环境块认亲只在 Windows 有），
 // 调用点因此不用分叉。
+mod shell_error;
 mod shell_launch;
+use shell_error::ShellCommandError;
 
 /// 生产模式 sidecar（Next standalone server）句柄，应用退出时回收。
 ///
@@ -96,6 +98,10 @@ struct AppState {
     /// 轮询 `get_launch_status`，借此把「服务已就绪，正在加载应用…」翻成可见的
     /// 失败/重试态，而不是无声地永远等下去。置位与清除都在 `spawn_renavigate`。
     renavigating: AtomicBool,
+    /// 退出前确认（ISSUE #7172）：前端上报的在跑任务数与挂起中的确认提示。
+    /// 判据钉在主窗 `CloseRequested`（未开 closeKeepTray 那支）与托盘「退出」，
+    /// 口径见 `ExitGuardState` 的注释与 launch-and-build.md §1.9。
+    exit_guard: Mutex<ExitGuardState>,
 }
 
 impl AppState {
@@ -114,6 +120,7 @@ impl AppState {
             standalone: Mutex::new(standalone),
             navigated: AtomicBool::new(false),
             renavigating: AtomicBool::new(false),
+            exit_guard: Mutex::new(ExitGuardState::default()),
         }
     }
 
@@ -319,7 +326,7 @@ fn inject_navigate_stalled(status: &str, stalled: bool) -> String {
 }
 
 #[tauri::command]
-async fn get_launch_status(state: tauri::State<'_, AppState>) -> Result<String, String> {
+async fn get_launch_status(state: tauri::State<'_, AppState>) -> Result<String, ShellCommandError> {
     let root = state.project_root();
     if root.is_empty() {
         // standalone 形态：安装目录里本来就没有检出，「没有状态文件」是设计如此，
@@ -371,10 +378,14 @@ async fn get_launch_status(state: tauri::State<'_, AppState>) -> Result<String, 
         ),
             ))
         }
-        Err(e) => Err(format!("无法读取启动状态文件：{} ({})", path.display(), e)),
+        Err(e) => Err(ShellCommandError::launch_status_read_failed(format!(
+            "无法读取启动状态文件：{} ({})",
+            path.display(),
+            e
+        ))),
     })
     .await
-    .map_err(|e| format!("启动状态读取任务失败：{e}"))?
+    .map_err(|e| ShellCommandError::task_failed(format!("启动状态读取任务失败：{e}")))?
 }
 
 /// 构造「没有状态文件」时的兜底状态（形态与编排器写的那份同域 + 多两个字段）。
@@ -441,7 +452,7 @@ fn close_splash_window(handle: &tauri::AppHandle) {
 fn navigate_to_app(
     state: tauri::State<'_, AppState>,
     app_handle: tauri::AppHandle,
-) -> Result<(), String> {
+) -> Result<(), ShellCommandError> {
     /* 一次性防重入（ISSUE #3857）：启动页的探测 tick 失败 3 秒后重试，本命令可能
      * 被反复 invoke；每次都重新导航（= 已加载页面整页重载）并新起两个看护线程。
      * 壳侧先抢标记：抢到才执行；导航失败把标记还回去，前端的重试闸照常生效。 */
@@ -458,18 +469,23 @@ fn navigate_to_app(
         Ok(parsed) => parsed,
         Err(e) => {
             state.navigated.store(false, Ordering::SeqCst);
-            return Err(format!("非法 URL {}: {e}", url));
+            return Err(ShellCommandError::invalid_url(format!(
+                "非法 URL {}: {e}",
+                url
+            )));
         }
     };
     if let Some(win) = app_handle.get_webview_window("main") {
         if let Err(e) = win.navigate(parsed) {
             state.navigated.store(false, Ordering::SeqCst);
-            return Err(format!("导航失败: {e:?}"));
+            return Err(ShellCommandError::navigate_failed(format!(
+                "导航失败: {e:?}"
+            )));
         }
         log::info!("[ComfyAPP] navigate_to_app: navigation dispatched");
     } else {
         state.navigated.store(false, Ordering::SeqCst);
-        return Err("找不到应用窗口 main".to_string());
+        return Err(ShellCommandError::window_not_found("main"));
     }
 
     // 安全网：若 150s 内「应用」窗口仍未就绪（on_page_load 未触发，极端情况下后端可响应
@@ -512,7 +528,7 @@ fn navigate_to_app(
 /// 用户显式唤起（托盘「打开主界面」、二次启动）时调用——这类场景不适用
 /// 「不打断」策略：用户就是想看它。
 #[tauri::command]
-fn activate_main_window(app_handle: tauri::AppHandle) -> Result<(), String> {
+fn activate_main_window(app_handle: tauri::AppHandle) -> Result<(), ShellCommandError> {
     show_main_window_without_focus(&app_handle, true);
     Ok(())
 }
@@ -549,6 +565,56 @@ fn window_show_diagnostics(state: tauri::State<'_, AppState>) -> WindowShowSnaps
     state.window_show_snapshot()
 }
 
+/// 前端上报当前在跑任务数（ISSUE #7172，退出前确认的判据输入，口径见 [`ExitGuardState`]）。
+///
+/// 值由 `ExitConfirmGuard` 从 `/api/comfy/queue` 快照推出（与队列页 / 状态栏同源）；
+/// 归零时壳会一并撤掉挂起中的确认提示。
+#[tauri::command]
+fn report_active_tasks(state: tauri::State<'_, AppState>, count: u32) {
+    let mut guard = state
+        .exit_guard
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    guard.set_running_tasks(count);
+}
+
+/// 前端回声「退出确认框已显示」（ISSUE #7172）：回声之后壳不再按超时自动放行，
+/// 一直等 `confirm_exit` / `cancel_exit`。返回是否认这一声（序号过期 = false）。
+#[tauri::command]
+fn ack_exit_confirm(state: tauri::State<'_, AppState>, seq: u64) -> bool {
+    let mut guard = state
+        .exit_guard
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    guard.acknowledge(seq)
+}
+
+/// 用户在退出确认框点「仍然退出」（ISSUE #7172）：立即退出，`RunEvent::Exit` 的
+/// 进程树回收照旧。
+#[tauri::command]
+fn confirm_exit(app: tauri::AppHandle, state: tauri::State<'_, AppState>) {
+    {
+        let mut guard = state
+            .exit_guard
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        guard.cancel();
+    }
+    log::info!("[ComfyAPP] exit confirmed by user with running tasks");
+    app.exit(0);
+}
+
+/// 用户在退出确认框点「继续运行」/ 关掉弹框（ISSUE #7172）：撤掉挂起的提示，
+/// 应用继续运行；下一次退出请求会重新问。
+#[tauri::command]
+fn cancel_exit(state: tauri::State<'_, AppState>) {
+    let mut guard = state
+        .exit_guard
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    guard.cancel();
+}
+
 /// 供启动页读取当前应用目标 URL，用于自主探测后端是否就绪。
 #[tauri::command]
 fn get_app_url(state: tauri::State<'_, AppState>) -> String {
@@ -567,9 +633,9 @@ fn get_app_url(state: tauri::State<'_, AppState>) -> String {
 /// 都会让另一种构建直接编译不过。
 #[cfg(feature = "devtools")]
 #[tauri::command]
-fn open_devtools(app_handle: tauri::AppHandle) -> Result<(), String> {
+fn open_devtools(app_handle: tauri::AppHandle) -> Result<(), ShellCommandError> {
     let Some(win) = app_handle.get_webview_window("main") else {
-        return Err("找不到应用窗口 main".to_string());
+        return Err(ShellCommandError::window_not_found("main"));
     };
     win.open_devtools();
     log::info!("[ComfyAPP] devtools opened (feature devtools)");
@@ -582,8 +648,8 @@ fn open_devtools(app_handle: tauri::AppHandle) -> Result<(), String> {
 /// 让用户点一个必然报错的按钮。
 #[cfg(not(feature = "devtools"))]
 #[tauri::command]
-fn open_devtools(_app_handle: tauri::AppHandle) -> Result<(), String> {
-    Err("当前壳未启用 devtools（重编时加 --features devtools）".to_string())
+fn open_devtools(_app_handle: tauri::AppHandle) -> Result<(), ShellCommandError> {
+    Err(ShellCommandError::devtools_disabled())
 }
 
 /// 这个壳是否带调试能力（= 编译期有没有 `devtools` feature）。
@@ -759,12 +825,15 @@ fn show_main_window_without_focus(app: &tauri::AppHandle, request_focus: bool) {
 /// 否则新建。仅当检测到运行在 Tauri 壳内时前端才调用本命令；浏览器 / dev
 /// 模式继续走 Node 端 openUrlInBrowser（见 open-in-browser.ts）。
 #[tauri::command]
-fn open_comfyui_window(app: tauri::AppHandle, url: String) -> Result<String, String> {
+fn open_comfyui_window(app: tauri::AppHandle, url: String) -> Result<String, ShellCommandError> {
     let parsed: tauri::Url = url
         .parse()
-        .map_err(|_| format!("非法 ComfyUI 地址：{}", url))?;
+        .map_err(|_| ShellCommandError::invalid_url(format!("非法 ComfyUI 地址：{}", url)))?;
     if !matches!(parsed.scheme(), "http" | "https") {
-        return Err(format!("仅支持 http(s) 地址：{}", url));
+        return Err(ShellCommandError::unsupported_url_scheme(format!(
+            "仅支持 http(s) 地址：{}",
+            url
+        )));
     }
     // 已有窗口：聚焦；目标地址变化则重新导航（重启可能换端口）。
     if let Some(win) = app.get_webview_window("comfyui") {
@@ -790,7 +859,9 @@ fn open_comfyui_window(app: tauri::AppHandle, url: String) -> Result<String, Str
         .center()
         .resizable(true)
         .build()
-        .map_err(|e| format!("打开 ComfyUI 窗口失败：{:?}", e))?;
+        .map_err(|e| {
+            ShellCommandError::window_build_failed(format!("打开 ComfyUI 窗口失败：{:?}", e))
+        })?;
     Ok(format!("已在壳内打开 ComfyUI（{}）", url))
 }
 
@@ -1153,7 +1224,7 @@ fn no_log_guidance(root: &str) -> String {
 /// 同步文件 IO（多份尾读 + 目录枚举）落在**阻塞线程池**而非 tokio worker
 /// （ISSUE #4335）——常驻轮询叠加阻塞 IO 会周期性占用 async worker。
 #[tauri::command]
-async fn get_launch_log(state: tauri::State<'_, AppState>) -> Result<String, String> {
+async fn get_launch_log(state: tauri::State<'_, AppState>) -> Result<String, ShellCommandError> {
     let root = state.project_root();
     if root.is_empty() {
         // 项目根为空时不再回一句「没设环境变量」：面板需要的是**能做点什么**，
@@ -1167,7 +1238,7 @@ async fn get_launch_log(state: tauri::State<'_, AppState>) -> Result<String, Str
     // tokio worker 做阻塞 IO；对调用方这里仍是异步等待，主线程同样不沾。
     tauri::async_runtime::spawn_blocking(move || collect_launch_log(&root))
         .await
-        .map_err(|e| format!("启动日志读取任务失败：{e}"))?
+        .map_err(|e| ShellCommandError::task_failed(format!("启动日志读取任务失败：{e}")))
 }
 
 /// 只读**其中一份**日志（ISSUE #6084：面板按份切换后，每份单独一屏）。
@@ -1182,7 +1253,7 @@ async fn get_launch_log(state: tauri::State<'_, AppState>) -> Result<String, Str
 async fn get_launch_log_section(
     state: tauri::State<'_, AppState>,
     id: String,
-) -> Result<String, String> {
+) -> Result<String, ShellCommandError> {
     let root = state.project_root();
     if root.is_empty() {
         return Ok(String::new());
@@ -1195,13 +1266,13 @@ async fn get_launch_log_section(
             .unwrap_or_default()
     })
     .await
-    .map_err(|e| format!("启动日志读取任务失败：{e}"))
+    .map_err(|e| ShellCommandError::task_failed(format!("启动日志读取任务失败：{e}")))
 }
 
 /// [`get_launch_log`] 的同步主体：多份日志尾读 + 目录枚举 + 拼面板文本。
 /// 只做 IO 与文本，不关心调用线程——由命令层决定跑在哪（ISSUE #4335 起
 /// 跑在阻塞线程池）。
-fn collect_launch_log(root: &str) -> Result<String, String> {
+fn collect_launch_log(root: &str) -> String {
     let sections = launch_log_sections(root);
     // 一条都没读到时，把壳在启动那一刻写下的报告附上（`startup_report()` 与
     // 日志里那份同源）。原由：编排器写自己的 `launch-status.json` 时会把壳的快照
@@ -1213,13 +1284,13 @@ fn collect_launch_log(root: &str) -> Result<String, String> {
             shell_launch::startup_report_section(root, "（读不到日志，这是壳接手时的快照）");
         // 「没了」这一步必须给出**下一步做什么**，否则用户唯一能做的就是把屏幕
         // 截图发出来（手验反馈正是如此）。
-        return Ok(format!("{}\n\n{}", report, no_log_guidance(root)));
+        return format!("{}\n\n{}", report, no_log_guidance(root));
     }
-    Ok(sections
+    sections
         .iter()
         .map(render_launch_log_section)
         .collect::<Vec<_>>()
-        .join("\n\n"))
+        .join("\n\n")
 }
 
 /// 日志面板里**一份日志**的位置：段头的 `title` 与取它的 `body`。
@@ -1446,7 +1517,9 @@ fn section_id_of(line: &str) -> Option<&str> {
 /// 一条有信息量的行都没有（服务还没产出输出 / 日志未落地 / 项目根推不出）时
 /// 回**空串**——启动页据此把这一行收起，而不是显示一句空话。
 #[tauri::command]
-async fn get_server_activity(state: tauri::State<'_, AppState>) -> Result<String, String> {
+async fn get_server_activity(
+    state: tauri::State<'_, AppState>,
+) -> Result<String, ShellCommandError> {
     let root = state.project_root();
     if root.is_empty() {
         return Ok(String::new());
@@ -1454,12 +1527,12 @@ async fn get_server_activity(state: tauri::State<'_, AppState>) -> Result<String
     // 与 get_launch_log 同一条理由：阻塞 IO 挪进阻塞线程池，不占 tokio worker。
     tauri::async_runtime::spawn_blocking(move || collect_server_activity(&root))
         .await
-        .map_err(|e| format!("服务动态读取任务失败：{e}"))?
+        .map_err(|e| ShellCommandError::task_failed(format!("服务动态读取任务失败：{e}")))
 }
 
 /// [`get_server_activity`] 的同步主体：逐份日志尾读 + 倒序挑行。
 /// stdout 里挑不出（全是噪声 / 为空）再试 stderr——报错行同样是「在做什么」。
-fn collect_server_activity(root: &str) -> Result<String, String> {
+fn collect_server_activity(root: &str) -> String {
     let nextjs_dir = shell_launch::nextjs_log_dir(root);
     for prefix in ["nextjs-stdout-", "nextjs-stderr-"] {
         let Some(path) = shell_launch::latest_prefixed_log(&nextjs_dir, prefix) else {
@@ -1467,11 +1540,11 @@ fn collect_server_activity(root: &str) -> Result<String, String> {
         };
         if let Some(tail) = tail_log_file(&path, 8 * 1024, 80) {
             if let Some(line) = shell_launch::latest_meaningful_server_line(&tail) {
-                return Ok(line);
+                return line;
             }
         }
     }
-    Ok(String::new())
+    String::new()
 }
 
 /// 读回「应用服务为什么结束」这条记录（ISSUE #1915）。
@@ -1491,7 +1564,9 @@ fn collect_server_activity(root: &str) -> Result<String, String> {
 /// 读不到（文件不存在 / 空的）回 `Ok(None)` 而不是 `Err`：这不是错误，而是
 /// 「没有原因可讲」这一正常状态。回 `Err` 会让界面把「没原因」显示成「接口挂了」。
 #[tauri::command]
-fn get_app_service_exit(state: tauri::State<'_, AppState>) -> Result<Option<String>, String> {
+fn get_app_service_exit(
+    state: tauri::State<'_, AppState>,
+) -> Result<Option<String>, ShellCommandError> {
     Ok(shell_launch::read_app_service_exit(&state.project_root()))
 }
 
@@ -1511,7 +1586,9 @@ fn get_app_service_exit(state: tauri::State<'_, AppState>) -> Result<Option<Stri
 /// 期间 HTTP 探活必然连续超时，而进程活得好好的。前端拿这个答案区分「真断开」
 /// （进程没了）与「暂时无响应」（进程在、忙）——后者不再把界面翻红。
 #[tauri::command]
-fn get_app_service_liveness(state: tauri::State<'_, AppState>) -> Result<Option<bool>, String> {
+fn get_app_service_liveness(
+    state: tauri::State<'_, AppState>,
+) -> Result<Option<bool>, ShellCommandError> {
     // 第一档读到结论就直接用：会话名单是编排器刚写下的当下事实，优先级恒在第二档
     // 之前。两档在运行期互斥（起 sidecar 的形态没有编排器），按序只是把「谁更权威」
     // 写明——万一将来出现两者并存的形态，这里不会静默换源。
@@ -1551,22 +1628,24 @@ fn sidecar_liveness() -> Option<bool> {
 /// 它同时是 Tauri window API 那条主路径的兜底（页面侧 `win_minimize` /
 /// `win_close` 探不到时给出「壳过期」的可见提示，见 docs/standards/07-日志系统.md §7.18.7）。
 #[tauri::command]
-fn win_close(app_handle: tauri::AppHandle) -> Result<(), String> {
+fn win_close(app_handle: tauri::AppHandle) -> Result<(), ShellCommandError> {
     let Some(win) = app_handle.get_webview_window("splash") else {
-        return Err("找不到启动页窗口 splash".to_string());
+        return Err(ShellCommandError::window_not_found("splash"));
     };
-    win.close()
-        .map_err(|e| format!("关闭启动页窗口失败: {:?}", e))
+    win.close().map_err(|e| {
+        ShellCommandError::window_operation_failed(format!("关闭启动页窗口失败: {:?}", e))
+    })
 }
 
 /// 最小化窗口（默认启动页）。语义与 `win_close` 成对，见其说明。
 #[tauri::command]
-fn win_minimize(app_handle: tauri::AppHandle) -> Result<(), String> {
+fn win_minimize(app_handle: tauri::AppHandle) -> Result<(), ShellCommandError> {
     let Some(win) = app_handle.get_webview_window("splash") else {
-        return Err("找不到启动页窗口 splash".to_string());
+        return Err(ShellCommandError::window_not_found("splash"));
     };
-    win.minimize()
-        .map_err(|e| format!("最小化启动页窗口失败: {:?}", e))
+    win.minimize().map_err(|e| {
+        ShellCommandError::window_operation_failed(format!("最小化启动页窗口失败: {:?}", e))
+    })
 }
 
 /// 启动页「收起 / 展开日志」时把窗口调到对应档位。
@@ -1575,9 +1654,12 @@ fn win_minimize(app_handle: tauri::AppHandle) -> Result<(), String> {
 /// 窗口多大），常量与开窗时的 `splash_window_size` 同源——两处各写一份，改一处
 /// 就会露出空白或裁掉内容。展开日志后日志面板按窗口高度撑满，单行日志也才放得开。
 #[tauri::command]
-fn set_splash_compact(app_handle: tauri::AppHandle, compact: bool) -> Result<(), String> {
+fn set_splash_compact(
+    app_handle: tauri::AppHandle,
+    compact: bool,
+) -> Result<(), ShellCommandError> {
     let Some(splash) = app_handle.get_webview_window("splash") else {
-        return Err("找不到启动页窗口 splash".to_string());
+        return Err(ShellCommandError::window_not_found("splash"));
     };
     let requested = if compact {
         SPLASH_WINDOW_SIZE
@@ -1587,7 +1669,9 @@ fn set_splash_compact(app_handle: tauri::AppHandle, compact: bool) -> Result<(),
     let (width, height) = clamp_to_monitor(&app_handle, requested);
     splash
         .set_size(tauri::LogicalSize::new(width, height))
-        .map_err(|e| format!("调整启动页尺寸失败: {:?}", e))?;
+        .map_err(|e| {
+            ShellCommandError::window_operation_failed(format!("调整启动页尺寸失败: {:?}", e))
+        })?;
     // 只调尺寸不挪位置，窗口左边缘会留在原地、看起来往右跑；重新居中一次。
     let _ = splash.center();
     Ok(())
@@ -2568,6 +2652,185 @@ fn close_keep_tray_enabled(root: &str) -> bool {
         .unwrap_or(false)
 }
 
+/// 退出前确认（ISSUE #7172）。
+///
+/// ## 口径（与 docs/standards/launch-and-build.md §1.9 同一份）
+///
+/// 「有在跑任务」= 前端上报的在跑任务数 > 0（`report_active_tasks`；值是
+/// `GET /api/comfy/queue` 的 `running` + `queued` + `comfy.pending`，与队列页 /
+/// 状态栏同源）。**无任务 / 从未上报（页面还没起来 / 旧壳）= 不拦**，维持
+/// 「关窗即退出」。
+///
+/// 判据钉在主窗 `CloseRequested`（没开 `closeKeepTray` 那支）与托盘「退出」：
+/// 有在跑任务时 `api.prevent_close()` 拦下，向主窗发
+/// `shell:exit-confirm-requested` 让前端弹确认框：
+///   · 前端收到事件先 `ack_exit_confirm(seq)` 回声再弹框；回声前超过
+///     [`EXIT_CONFIRM_ACK_TIMEOUT`] 壳自动放行退出 —— 页面挂了 / 没挂监听器时
+///     不许把「关窗」变成「关不掉」；
+///   · 用户点「仍然退出」→ `confirm_exit` → `app.exit(0)`；点「继续运行」/关掉
+///     弹框 → `cancel_exit`（撤挂起，下次再请求退出会重新问）；
+///   · 弹框期间任务跑完（前端上报 0）→ 挂起自动撤掉，不再拦。
+#[derive(Default)]
+struct ExitGuardState {
+    /// 前端最近一次上报的在跑任务数（0 = 无在跑任务）。
+    running_tasks: u32,
+    /// 提示序号：每发一条新提示 +1，超时线程靠它认「这一轮提示还是不是当前那一轮」。
+    seq: u64,
+    /// 挂起中的确认提示（`None` = 当前没有在等用户确认）。
+    pending: Option<PendingExitPrompt>,
+}
+
+struct PendingExitPrompt {
+    seq: u64,
+    /// 前端已回声「确认框已显示」：回声之后不再自动放行，一直等用户决定。
+    acknowledged: bool,
+}
+
+/// 提示发出后等前端回声的上限（见 [`intercept_exit_for_running_tasks`]）。
+const EXIT_CONFIRM_ACK_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// 壳 → 前端的退出确认事件名（前端 `src/lib/shell/exit-guard-client.ts` 同一字面量）。
+const EXIT_CONFIRM_EVENT: &str = "shell:exit-confirm-requested";
+
+/// [`ExitGuardState::begin_prompt`] 的三态结果。
+enum ExitPromptDecision {
+    /// 不拦：没有在跑任务。
+    AllowExit,
+    /// 拦下并发出新提示：`seq` 给前端回声用、`running_tasks` 写进弹框文案。
+    Issue { seq: u64, running_tasks: u32 },
+    /// 已有一条挂起的提示：不重复发事件，但这次退出请求仍要拦下。
+    AlreadyPending,
+}
+
+impl ExitGuardState {
+    /// 前端上报在跑任务数。归零时顺手撤掉挂起的提示（任务都跑完了，没必要再问）。
+    fn set_running_tasks(&mut self, count: u32) {
+        self.running_tasks = count;
+        if count == 0 {
+            self.cancel();
+        }
+    }
+
+    /// 退出请求进门时的判决（见 [`ExitPromptDecision`]）。
+    fn begin_prompt(&mut self) -> ExitPromptDecision {
+        if self.running_tasks == 0 {
+            return ExitPromptDecision::AllowExit;
+        }
+        if self.pending.is_some() {
+            return ExitPromptDecision::AlreadyPending;
+        }
+        self.seq = self.seq.wrapping_add(1);
+        self.pending = Some(PendingExitPrompt {
+            seq: self.seq,
+            acknowledged: false,
+        });
+        ExitPromptDecision::Issue {
+            seq: self.seq,
+            running_tasks: self.running_tasks,
+        }
+    }
+
+    /// 前端回声「确认框已显示」。序号对得上才认（过期回声不误标新一轮）。
+    fn acknowledge(&mut self, seq: u64) -> bool {
+        match self.pending.as_mut() {
+            Some(pending) if pending.seq == seq => {
+                pending.acknowledged = true;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// 超时线程的判决：返回 `true` = 这一轮提示一直没人回声 ⇒ 自动放行退出。
+    /// 已回声 / 已撤销 / 已换成新一轮的提示一律 `false`（不替用户做决定）。
+    fn allow_after_ack_timeout(&mut self, seq: u64) -> bool {
+        match self.pending.as_ref() {
+            Some(pending) if pending.seq == seq && !pending.acknowledged => {
+                self.pending = None;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// 撤销挂起的提示（用户点「继续运行」/ 关掉弹框 / 任务清零）。
+    fn cancel(&mut self) {
+        self.pending = None;
+    }
+}
+
+/// 退出前二次确认（ISSUE #7172）：有在跑任务时拦下这次退出并让前端弹确认框。
+///
+/// 返回 `true` = 已拦下（`CloseRequested` 要 `api.prevent_close()`、托盘「退出」
+/// 不调 `app.exit(0)`）；`false` = 按原语义退出（无任务 / 从未上报 / 事件发不
+/// 出去）。口径与状态机见 [`ExitGuardState`]。
+fn intercept_exit_for_running_tasks(app: &tauri::AppHandle, source: &str) -> bool {
+    let decision = {
+        let state = app.state::<AppState>();
+        let mut guard = state
+            .exit_guard
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        guard.begin_prompt()
+    };
+    match decision {
+        ExitPromptDecision::AllowExit => false,
+        ExitPromptDecision::AlreadyPending => true,
+        ExitPromptDecision::Issue { seq, running_tasks } => {
+            log::info!(
+                "[ComfyAPP] exit requested with {running_tasks} active task(s) via {source}; waiting for user confirmation (seq={seq})"
+            );
+            // 确认框在主窗里：托盘退出时主窗可能已隐藏（closeKeepTray）或最小化，
+            // 不把它带出来，用户看不到问题、只能等 2 秒超时后静默退出。窗口已可见时
+            // 这次调用是幂等的（不重放显示动作）。
+            show_main_window_without_focus(app, true);
+            let payload = serde_json::json!({
+                "seq": seq,
+                "runningTasks": running_tasks,
+                "source": source,
+            });
+            if let Err(error) = app.emit_to(
+                tauri::EventTarget::webview_window("main"),
+                EXIT_CONFIRM_EVENT,
+                payload,
+            ) {
+                // 事件发不出去（主窗已不在 / 序列化失败）：前端根本收不到，白等
+                // 超时没有意义 —— 撤掉挂起并按原语义放行退出。
+                log::warn!(
+                    "[ComfyAPP] failed to emit {EXIT_CONFIRM_EVENT} ({error:?}); exiting without confirmation"
+                );
+                let state = app.state::<AppState>();
+                let mut guard = state
+                    .exit_guard
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                guard.cancel();
+                return false;
+            }
+            let handle = app.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(EXIT_CONFIRM_ACK_TIMEOUT);
+                let allow = {
+                    let state = handle.state::<AppState>();
+                    let mut guard = state
+                        .exit_guard
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    guard.allow_after_ack_timeout(seq)
+                };
+                if allow {
+                    log::warn!(
+                        "[ComfyAPP] exit confirmation was not acknowledged within {}ms; exiting anyway",
+                        EXIT_CONFIRM_ACK_TIMEOUT.as_millis()
+                    );
+                    handle.exit(0);
+                }
+            });
+            true
+        }
+    }
+}
+
 /// 系统托盘：应用以「不抢前台」方式显示时，用户从任务栏点开过就不需要它，
 /// 但「启动完成后窗口在任务栏、用户又切走了」这类场景需要一个稳定的唤起入口，
 /// 因此常驻一个最小托盘——左键单击把主窗口带回前台，右键给出显示/退出。
@@ -2595,6 +2858,9 @@ fn build_tray(app: &tauri::AppHandle) -> Result<(), String> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "open-main" => show_main_window_without_focus(app, true),
+            // 托盘「退出」与关窗同一条判据（ISSUE #7172）：有在跑任务时先弹确认
+            // （拦截成功 = 不退出，等用户决定），不直接 exit(0)。
+            "quit" if intercept_exit_for_running_tasks(app, "tray-quit") => {}
             "quit" => app.exit(0),
             _ => {}
         })
@@ -2921,10 +3187,58 @@ fn exit_if_cli_detached() {
     }
 }
 
+static PANIC_HOOK_REPORTING: AtomicBool = AtomicBool::new(false);
+
+fn panic_payload_message(payload: &(dyn std::any::Any + Send)) -> &str {
+    if let Some(message) = payload.downcast_ref::<&str>() {
+        message
+    } else if let Some(message) = payload.downcast_ref::<String>() {
+        message.as_str()
+    } else {
+        "<non-string panic payload>"
+    }
+}
+
+fn format_panic_summary(
+    thread: &str,
+    location: Option<(&str, u32, u32)>,
+    payload: &(dyn std::any::Any + Send),
+) -> String {
+    let message = panic_payload_message(payload);
+    match location {
+        Some((file, line, column)) => {
+            format!("thread '{thread}' panicked at {file}:{line}:{column}: {message}")
+        }
+        None => format!("thread '{thread}' panicked: {message}"),
+    }
+}
+
+/// 装壳级 panic hook：panic 摘要直接落 `shell.log` + `run/launch-status.json`
+/// （release 没有控制台，默认 stderr 输出看不到），再交给原有默认 hook。
+fn install_panic_hook(project_root: String) {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        if PANIC_HOOK_REPORTING.swap(true, Ordering::SeqCst) {
+            previous(info);
+            return;
+        }
+        let thread = std::thread::current();
+        let thread_name = thread.name().unwrap_or("<unnamed>");
+        let location = info
+            .location()
+            .map(|loc| (loc.file(), loc.line(), loc.column()));
+        let summary = format_panic_summary(thread_name, location, info.payload());
+        shell_launch::record_shell_panic(&project_root, &summary);
+        PANIC_HOOK_REPORTING.store(false, Ordering::SeqCst);
+        previous(info);
+    }));
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     exit_if_cli_detached();
     let (resolved_root, self_launch) = claim_project_root_env();
+    install_panic_hook(resolved_root.clone());
 
     /* 运行模式必须在**建启动页之前**定下来：启动页从建窗那一刻起每 250ms 问一次
      * 状态，而定得太晚就只能按「项目根推不出来」回答（规范 §7.6 第 8 层）。 */
@@ -2988,6 +3302,10 @@ pub fn run() {
             activate_main_window,
             should_activate_on_launch,
             window_show_diagnostics,
+            report_active_tasks,
+            ack_exit_confirm,
+            confirm_exit,
+            cancel_exit,
             open_devtools,
             devtools_available
         ])
@@ -3437,13 +3755,22 @@ fn create_main_window(app: &mut tauri::App) -> tauri::Result<()> {
     let close_watch = _main_win.clone();
     _main_win.on_window_event(move |event| {
         if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-            let root = close_watch.app_handle().state::<AppState>().project_root();
+            let app_handle = close_watch.app_handle().clone();
+            let root = app_handle.state::<AppState>().project_root();
             if close_keep_tray_enabled(&root) {
                 api.prevent_close();
                 let _ = close_watch.hide();
                 log::info!(
                     "[ComfyAPP] main window close requested: kept running in tray (closeKeepTray)"
                 );
+                return;
+            }
+            // 退出前二次确认（ISSUE #7172，判据钉在这里）：有在跑任务（前端上报
+            // 数 > 0）时拦下这次关闭、让前端弹确认框；无任务 / 从未上报不拦，
+            // 维持「关窗即退」。拦下只 prevent_close，不 hide（留托盘是
+            // closeKeepTray 的语义，不是这里的）。
+            if intercept_exit_for_running_tasks(&app_handle, "window-close") {
+                api.prevent_close();
             }
         }
     });
@@ -3782,6 +4109,44 @@ fn handle_run_event(app: &tauri::AppHandle, event: tauri::RunEvent) {
     }
 }
 
+/// panic hook 摘要形状：必须同时带线程名、位置（有的话）与 payload 文本。
+#[cfg(test)]
+mod panic_hook_tests {
+    use super::*;
+
+    #[test]
+    fn summary_includes_location_thread_and_message() {
+        let payload: &(dyn std::any::Any + Send) = &"boom";
+        let summary = format_panic_summary("main", Some(("src/lib.rs", 42, 7)), payload);
+        assert_eq!(summary, "thread 'main' panicked at src/lib.rs:42:7: boom");
+    }
+
+    #[test]
+    fn summary_handles_owned_string_and_missing_location() {
+        let owned = String::from("owned boom");
+        let payload: &(dyn std::any::Any + Send) = &owned;
+        assert_eq!(
+            format_panic_summary("worker", None, payload),
+            "thread 'worker' panicked: owned boom"
+        );
+        let other: &(dyn std::any::Any + Send) = &42_u32;
+        assert_eq!(
+            format_panic_summary("worker", None, other),
+            "thread 'worker' panicked: <non-string panic payload>"
+        );
+    }
+
+    #[test]
+    fn panic_hook_is_installed_at_the_start_of_shell_run() {
+        let source = include_str!("lib.rs");
+        let run_body = source
+            .split("pub fn run()")
+            .nth(1)
+            .expect("lib.rs 里应有 run()");
+        assert!(run_body.contains("install_panic_hook(resolved_root.clone());"));
+    }
+}
+
 /// `close_keep_tray_enabled` 的读数判据（ISSUE #4680）：只有设置里显式
 /// `closeKeepTray: true` 才保留托盘；缺字段 / 坏 JSON / 文件缺失一律回落
 /// 「关窗即退出」——一份坏设置不许把「关窗」变成「关不掉」。
@@ -3817,6 +4182,97 @@ mod close_keep_tray_tests {
             "{ not json"
         )));
         assert!(!close_keep_tray_enabled("Z:/definitely-not-here-4680"));
+    }
+}
+
+/// 退出前确认状态机（ISSUE #7172）：判据本体与 Tauri 运行时解耦，直接断言三态。
+#[cfg(test)]
+mod exit_guard_tests {
+    use super::*;
+
+    fn issued(decision: ExitPromptDecision) -> (u64, u32) {
+        match decision {
+            ExitPromptDecision::Issue { seq, running_tasks } => (seq, running_tasks),
+            ExitPromptDecision::AllowExit => panic!("期望 Issue，实际 AllowExit"),
+            ExitPromptDecision::AlreadyPending => panic!("期望 Issue，实际 AlreadyPending"),
+        }
+    }
+
+    #[test]
+    fn no_running_tasks_allows_exit_without_prompt() {
+        let mut guard = ExitGuardState::default();
+        assert!(matches!(
+            guard.begin_prompt(),
+            ExitPromptDecision::AllowExit
+        ));
+        guard.set_running_tasks(0);
+        assert!(matches!(
+            guard.begin_prompt(),
+            ExitPromptDecision::AllowExit
+        ));
+    }
+
+    #[test]
+    fn running_tasks_issue_once_and_second_exit_request_stays_blocked() {
+        let mut guard = ExitGuardState::default();
+        guard.set_running_tasks(2);
+        assert_eq!(issued(guard.begin_prompt()), (1, 2));
+        assert!(matches!(
+            guard.begin_prompt(),
+            ExitPromptDecision::AlreadyPending
+        ));
+    }
+
+    #[test]
+    fn acknowledged_prompt_is_not_auto_allowed_by_timeout() {
+        let mut guard = ExitGuardState::default();
+        guard.set_running_tasks(1);
+        let (seq, _) = issued(guard.begin_prompt());
+        assert!(!guard.acknowledge(seq.wrapping_add(7)), "过期序号不认");
+        assert!(guard.acknowledge(seq));
+        assert!(!guard.allow_after_ack_timeout(seq));
+        // 回声之后挂起仍在：用户还没决定时再点关闭仍要拦下（不重复弹框）。
+        assert!(matches!(
+            guard.begin_prompt(),
+            ExitPromptDecision::AlreadyPending
+        ));
+    }
+
+    #[test]
+    fn unacknowledged_prompt_allows_exit_on_timeout() {
+        let mut guard = ExitGuardState::default();
+        guard.set_running_tasks(3);
+        let (seq, _) = issued(guard.begin_prompt());
+        assert!(guard.allow_after_ack_timeout(seq));
+        // 超时只放行一次：挂起已清，同一 seq 不会被第二个线程重复消费。
+        assert!(!guard.allow_after_ack_timeout(seq));
+    }
+
+    #[test]
+    fn cancel_clears_pending_and_stale_timeout_is_ignored() {
+        let mut guard = ExitGuardState::default();
+        guard.set_running_tasks(1);
+        let (first, _) = issued(guard.begin_prompt());
+        guard.cancel();
+        assert!(!guard.allow_after_ack_timeout(first));
+        // 取消后再次请求退出：新一轮换新序号，旧超时线程认不出它。
+        let (second, _) = issued(guard.begin_prompt());
+        assert_ne!(first, second);
+        assert!(!guard.allow_after_ack_timeout(first));
+        assert!(guard.acknowledge(second));
+    }
+
+    #[test]
+    fn reporting_zero_tasks_clears_pending_and_stops_blocking() {
+        let mut guard = ExitGuardState::default();
+        guard.set_running_tasks(2);
+        let (seq, _) = issued(guard.begin_prompt());
+        guard.set_running_tasks(0);
+        assert!(!guard.allow_after_ack_timeout(seq));
+        assert!(matches!(
+            guard.begin_prompt(),
+            ExitPromptDecision::AllowExit
+        ));
     }
 }
 
@@ -4768,7 +5224,7 @@ mod launch_log_section_tests {
                 ("shell-launch.log", "壳侧链路第一行\n"),
             ],
         );
-        let text = collect_launch_log(root.to_string_lossy().as_ref()).unwrap();
+        let text = collect_launch_log(root.to_string_lossy().as_ref());
         // 两段都在，且各自带着自己的段头（切换按钮数得出来的份数 = 这里的段数）。
         assert!(text.contains("[#launcher]"));
         assert!(text.contains("[#shell-launch]"));

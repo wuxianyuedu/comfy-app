@@ -467,14 +467,25 @@ jobs:
       - name: 受影响用例（cnb 同款判据一字不改）
         env:
           COMFY_AFFECTED_SEGMENT: affected
+          # 只让受影响这一跑产 patch lcov（固定结构那一格不产，避免两段混报）
+          COMFY_PATCH_COVERAGE: "1"
         run: node scripts/ci/ci-step-verdict.mjs --label "受影响用例" -- node scripts/ci/ci-affected-tests.mjs
+
+      - name: Patch 覆盖率门槛（PR 增量，漏测即红）
+        env:
+          MIRROR_BASE_SHA: ${{ github.event.client_payload.base_sha || github.event.inputs.base_sha || 'origin/master' }}
+          # 业主建议先 60（读数两周后可按实测 P50 上调）；阈值只在这一处显式给，脚本不设默认
+          COMFY_PATCH_COVERAGE_STRICT: "60"
+        run: node scripts/gates/check-patch-coverage.mjs --lcov-dir coverage-patch --base "$MIRROR_BASE_SHA" --strict "$COMFY_PATCH_COVERAGE_STRICT"
 
       - name: 失败时上传诊断产物
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: pr-gate-test-gates
-          path: coverage/
+          path: |
+            coverage/
+            coverage-patch/
           if-no-files-found: ignore
           retention-days: 7
 
@@ -487,12 +498,18 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     env:
-      # 「格式化提交与行为改动分离」判据（reformat-preview-range.mjs）认合成合并预览
-      # 时需要 CNB_COMMIT = 源分支 head（checkout 的 head_sha 是合成 merge，CNB_COMMIT
-      # 是它的另一父）。镜像脚本派发时把 CNB 侧的 CNB_COMMIT 写进 payload 的
-      # cnb_commit，这里同名注入 —— 只做 GitHub 侧映射，不改 CNB 侧语义；payload 缺席
-      # 时留空，该判据照旧退「没判」（与 CNB 侧缺变量的行为一致）。
-      CNB_COMMIT: ${{ github.event.client_payload.cnb_commit || '' }}
+      # 「格式化提交与行为改动分离」判据（reformat-preview-range.mjs）认判决面时需要
+      # CNB_COMMIT = 源分支 head（checkout 的 head_sha 是合成 merge，CNB_COMMIT 是它的
+      # 另一父；按需档 `workflow_dispatch` 检出的就是 PR 头 ⇒ CNB_COMMIT 应等于它）。
+      # 镜像脚本派发时把 CNB 侧的 CNB_COMMIT 写进 payload 的 cnb_commit，这里同名注入 ——
+      # 只做 GitHub 侧映射，不改 CNB 侧语义。
+      #
+      # 按需档（`workflow_dispatch`）没有 client_payload ⇒ 此前恒空串 ⇒ syntheticMergeRange()
+      # 直接命中「没有 CNB_COMMIT ⇒ 没有可用的判决面」⇒ 这一条判据记「没判」⇒ ci-heavy-gates
+      # 按「没判 1 条」退 1 ⇒ 整格 failure（按需搬日志那一跑恒红，`relayVerdictLine` 于是
+      # 念成「GA 判红」）。补 `|| inputs.head_sha`：按需派发恒带它（= PR 的预合并 sha），
+      # 检出的就是它 ⇒ HEAD === CNB_COMMIT 那一支（PR 头检出）判得出区间。
+      CNB_COMMIT: ${{ github.event.client_payload.cnb_commit || github.event.inputs.head_sha || '' }}
     steps:
       - name: 检出（按镜像 payload 的 sha）
         uses: actions/checkout@v7
@@ -880,11 +897,16 @@ jobs:
           # 一处都不用（它才是 #6124 / #6133 两单反复修的那条病灶）。
           GA_LOG_SCOPE: ${{ github.event_name == 'repository_dispatch' && '' || inputs.relay_scope || '' }}
           GA_LOG_RUN_ID: ${{ github.event_name == 'repository_dispatch' && '' || inputs.run_id || '' }}
-          # 源分支头（自动档 payload 里的 head_sha）：marker 的 `sha=` 恒绑预合并 sha，
-          # 而本地 `--gh-logs` 的认领口径是源分支头 ⇒ 自动档判红日志一直认领不上、
-          # 只能按需重跑。把第二个身份写进 marker（`head_sha=`），本地按任一命中。
+          # 源分支头：marker 的 `sha=` 绑预合并 sha（verdict 同源），而本地 `--gh-logs`
+          # 的认领口径是 CNB 那条 `pull_request` build 绑的 sha = **源分支头** ⇒ 把第二个
+          # 身份写进 marker（`head_sha=`），本地按任一命中。
+          #
+          # ⚠️ 取 `cnb_commit` 不是 `head_sha`：payload 的 `head_sha` 是平台合成的 merge
+          # 提交（镜像工作区 HEAD，`merge(PR head, base)`），本地永远不会拿它当目标 sha ⇒
+          # 写了也认领不上，`sha-mismatch` 照旧、按需重跑照旧。`cnb_commit` 才是 GA 侧的
+          # `MIRROR_PR_HEAD_SHA`（源分支头），与 CNB build 那一行的 `sha` 逐字同一枚。
           # 按需档不带（其 marker `sha=` 已是本地点名目标，双写语义重复）。
-          GA_RELAY_HEAD_SHA: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.head_sha || '' }}
+          GA_RELAY_HEAD_SHA: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.cnb_commit || '' }}
           # ISSUE 7220：按需档旗标——relay 评论的「判决」段据此改念「不承重」话术
           # （按需跑判的是点名提交自身的树，结论不写 status、不拦合）。
           GA_LOG_ON_DEMAND: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}

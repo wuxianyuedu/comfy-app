@@ -73,7 +73,14 @@ const REF_RE = /#[1-9]\d{2,}(?![-\w])/g;
 
 /** 不进扫描面的落点（机器生成 / 锁文件 / 非文本）。 */
 const SKIP_NAMES = new Set(["pnpm-lock.yaml", "package-lock.json", "yarn.lock"]);
-const SCAN_EXT_RE = /\.(?:mjs|cjs|js|jsx|ts|tsx|md|json|yml|yaml|ps1|sh|txt)$/;
+/**
+ * 进扫描面的扩展名：凡是团队会写注释 / 正文的源文件都要在册。
+ *
+ * Rust 壳的 `.rs` 没有例外 —— 扩展名名单漏掉一种，那种落点就整类静默放行：
+ * 同一句引用写在别处当场判红、写在壳里却没人管，口径就不一致了。名单是判据的一部分，
+ * 不是「顺手列几种」；新增源文件类型时先加这里，再谈豁免。
+ */
+const SCAN_EXT_RE = /\.(?:mjs|cjs|js|jsx|ts|tsx|md|json|yml|yaml|ps1|sh|txt|rs)$/;
 
 /**
  * 历史面：一份份「当时说了什么」的记录，不受本判据约束。
@@ -107,6 +114,22 @@ export function refsInLine(line) {
     m = REF_RE.exec(line);
   }
   return hits;
+}
+
+/**
+ * 合并态（`MERGE_HEAD` 在场）把判决面对到 `MERGE_HEAD`：`--cached` 对 `HEAD`（我方头）
+ * 会把**被并入一侧的全部改动**算成本次新增行 —— 对方存量里的号全记到本次合并头上（假红），
+ * 且 diff 涨到数 MB 让执行者整个读不到（退 2 把「合并提交」这条路直接焊死）。
+ * 口径同 `check-function-complexity.cjs` 的钩子与格式闸的合并收窄：
+ * 本次合并要判的只有**解冲突改写 / 本侧新增**的行。非合并态逐字保持 `["--cached"]`。
+ *
+ * @param {(cmd: string, args: string[]) => any} run 与判据同源的执行者（cwd 已绑）
+ * @returns {Array<string>}
+ */
+export function stagedDiffArgs(run) {
+  const r = run("git", ["rev-parse", "--verify", "MERGE_HEAD"]);
+  const sha = r?.status === 0 && typeof r.stdout === "string" ? r.stdout.trim() : "";
+  return sha === "" ? ["--cached"] : ["--cached", sha];
 }
 
 /**
@@ -187,7 +210,7 @@ export function main(io = {}) {
     if (readStagedPaths(cwd) === null) {
       scope = { mode: "files", files: [], reason: "读不到暂存清单（git diff --cached 失败）" };
     } else {
-      const rows = addedLinesFromDiff(run, ["--cached"]);
+      const rows = addedLinesFromDiff(run, stagedDiffArgs(run));
       scope =
         rows === null
           ? { mode: "files", files: [], reason: "读不到暂存改动的行级差异" }

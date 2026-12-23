@@ -305,7 +305,7 @@ describe("合并提交的壳采纳过滤（dropAdoptedShellInputs）", () => {
         stdio: "pipe",
       });
     } catch {
-      /* 期望冲突 */
+      /* catch-ignore: 测试断言期望合并冲突，清理时冲突可忽略 */
     }
     // 解决冲突：写一个既非 mine 也非 theirs 的版本
     write(dir, "src-tauri/splash-assets/index.html", "resolved-by-me");

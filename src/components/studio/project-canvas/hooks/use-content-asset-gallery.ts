@@ -63,7 +63,7 @@ export function useContentAssetGallery({
           });
         });
       } catch {
-        /* 静默：单图模式仍正常显示，见文件头 */
+        /* catch-ignore: 静默：单图模式仍正常显示，见文件头 */
       }
     })();
     return () => {

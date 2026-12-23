@@ -26,7 +26,7 @@ function resolveSpec(spec: string): string | null {
         return relative(ROOT, candidate).split("\\").join("/");
       }
     } catch {
-      /* 不存在就试下一个形态 */
+      /* catch-ignore: 探测导入形态不存在时换下一个，测试夹具清理可忽略 */
     }
   }
   return null;

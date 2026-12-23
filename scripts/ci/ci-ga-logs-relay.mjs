@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* sequential-await: 逐个 job 串行取日志：并行会打乱正文顺序 */
 /**
  * `ci-ga-logs-relay.mjs` —— GA 收尾 job 把**失败 job 的日志正文**搬到 CNB 侧（ISSUE #3437）。
  *
@@ -117,7 +118,6 @@ import {
   relayIdentityReadout,
   relayIdentitySha,
   renderRelayDescriptionBlock,
-  renderVerdictReadout,
 } from "./ci-ga-logs-comment.mjs";
 
 export {
@@ -197,11 +197,11 @@ export function resolveRelayContext(env) {
    * 读者侧一律不认（#6091），所以这里用同一次派发的目标提交兜底 —— 仍是「这条日志属于
    * 哪一笔」那一格，不另立变量、不改 marker 形状（`relayIdentitySha` 照旧归一）。 */
   const sha = String(env.CNB_PULL_REQUEST_MERGE_SHA || env.GA_LOG_MERGE_SHA || "").trim();
-  /* 源分支头（自动档 `client_payload.head_sha`，可缺席）：marker 的 `sha=` 恒绑预合并
-   * sha（verdict 同源），而本地 `--gh-logs` 的认领口径是源分支头 —— 两个身份都写进
-   * marker（`head_sha=`），本地按任一命中即可认领，自动档判红日志第一时刻可读，
-   * 不再为拿日志按需重跑。缺席（按需档 / 老 payload）⇒ 空串 ⇒ marker 不写该字段，
-   * 逐字兼容。**可选前提**：不进 REQUIREMENTS，缺席只是少一个身份，不改三态。 */
+  /* 源分支头（自动档 `client_payload.cnb_commit`，**不是** `head_sha`——那是平台合成的
+   * merge 提交，本地永不拿它当目标 sha）：marker 的 `sha=` 绑预合并 sha，而本地认领口径
+   * 是 CNB `pull_request` build 那一行的 sha（源分支头）⇒ 两个身份都写进 marker
+   * （`head_sha=`），任一命中即认领、不再为拿日志按需重跑。缺席（按需档 / 老 payload）
+   * ⇒ 空串 ⇒ 不写该字段，逐字兼容。**可选前提**：不进 REQUIREMENTS，不改三态。 */
   const headSha = String(env.GA_RELAY_HEAD_SHA ?? "").trim();
   /* ISSUE #3667：按需档可点名另一条已跑完的 run（含判绿的），搬它的 job 日志；
    * 缺省仍是本 run 的 GITHUB_RUN_ID ⇒ #3437 自动路径逐字不变。
@@ -294,7 +294,6 @@ export async function collectFailedJobLogs(io) {
       log(`[ga-logs-relay] job「${name}」没有 id ⇒ 跳过正文`);
       continue;
     }
-    // oxlint-disable-next-line no-await-in-loop -- 逐个 job 串行取日志：并行会打乱正文顺序
     const lr = await requestText(reqIo, jobLogUrl(ctx.ghRepo, String(id)), `job「${name}」日志`);
     if (!lr.ok) {
       log(`[ga-logs-relay] job「${name}」日志取不到 ⇒ 跳过这一份（缺的只是日志）`);
@@ -327,7 +326,7 @@ export async function collectFailedJobLogs(io) {
  * 这一对，不会碰到评论那种单行 marker），再把新块补到末尾。同一 PR 永远只留最新一块。
  *
  * @param {{ctx:{endpoint:string,repo:string,prToken:string,pr:string}, fetchImpl:typeof fetch, log:(l:string)=>void}} io
- * @param {{pr:string, runId:string, sha:string, headSha?:string, fileName:string, assetPath:string, jobs:number, bytes:number}} c 与评论同源的身份读数
+ * @param {{pr:string, runId:string, sha:string, headSha?:string, fileName:string, assetPath:string, jobs:number, bytes:number, logText?:string}} c 与评论同源的身份读数
  * @returns {Promise<void>} 永远不抛；失败也只记一行读数
  */
 export async function mirrorRelayDescription(io, c) {
@@ -366,7 +365,7 @@ export async function mirrorRelayDescription(io, c) {
 /**
  * 把一份已拼好的正文搬上 CNB：上传 → PUT → 发PR评论（发布）。
  *
- * @param {{ctx:{endpoint:string,repo:string,token:string,prToken:string,pr:string,runId:string,sha:string,headSha?:string,scope?:string,verdictReadout?:string}, fetchImpl:typeof fetch, log:(l:string)=>void, gzipSync:(b:Buffer)=>Buffer}} io
+ * @param {{ctx:{endpoint:string,repo:string,token:string,prToken:string,pr:string,runId:string,sha:string,headSha?:string,scope?:string,jobResults?:string,onDemand?:boolean}, fetchImpl:typeof fetch, log:(l:string)=>void, gzipSync:(b:Buffer)=>Buffer}} io
  * @param {{text:string, jobs:number}} collected 目标 job 日志正文
  * @returns {Promise<number>} 0 送达成功 / 2 没判过（前提不全或没发出去）
  */
@@ -421,14 +420,16 @@ export async function relayLogs(io, collected) {
     bytes: gz.length,
     fileName: up.fileName,
     headSha: ctx.headSha,
+    jobResults: ctx.jobResults ?? "",
     jobs: collected.jobs,
+    onDemand: ctx.onDemand === true,
     pr: ctx.pr,
     runId: ctx.runId,
     scope: ctx.scope ?? RELAY_SCOPE.FAILED,
     sha: ctx.sha,
   };
   const posted = await cnbRequest({ ctx, fetchImpl }, "POST", `${api}/-/pulls/${ctx.pr}/comments`, {
-    json: { body: relayCommentBody({ ...meta, verdictReadout: ctx.verdictReadout }) },
+    json: { body: relayCommentBody({ ...meta, logText: collected.text }) },
   });
   if (!posted.ok) {
     log(
@@ -447,7 +448,7 @@ export async function relayLogs(io, collected) {
       fetchImpl,
       log,
     },
-    meta,
+    { ...meta, logText: collected.text },
   );
   return CODE.OK;
 }
@@ -496,10 +497,9 @@ export async function main(io = {}) {
       {
         ctx: {
           ...ctx,
-          verdictReadout: renderVerdictReadout(env.GA_JOB_RESULTS ?? "", collected.names, {
-            // ISSUE 7220：按需档判的是点名树、结论不承重，评论话术须念「不承重」。
-            onDemand: String(env.GA_LOG_ON_DEMAND ?? "").trim() === "1",
-          }),
+          /* 结论一行由评论渲染族折出（复用同一份结论折叠）；按需档念「本轮读数 · 不拦合」。 */
+          jobResults: env.GA_JOB_RESULTS ?? "",
+          onDemand: String(env.GA_LOG_ON_DEMAND ?? "").trim() === "1",
         },
         fetchImpl,
         gzipSync: io.gzipSync ?? gzipSync,

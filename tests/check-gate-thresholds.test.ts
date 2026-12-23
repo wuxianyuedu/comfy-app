@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { analyze, isLooser, num } from "../scripts/gates/check-gate-thresholds.cjs";
+import { analyze, isLooser, num, scanJudgeFiles } from "../scripts/gates/check-gate-thresholds.cjs";
 import { gateChainPaths, gateChainScripts } from "../scripts/gates/gate-chain-scripts.cjs";
 
 /** 账里一条的形状（`group` / `movedFrom` / `movedIssue` 都是可选位）。 */
@@ -411,5 +411,12 @@ describe("扫描根：门禁链按名字调起的判定脚本也要进面（ISSU
     ]);
     expect(filesToScan.has("scripts/gates/shell-gate.mjs")).toBe(true);
     expect(filesToScan.has("scripts/gates/check-file-structure.cjs")).toBe(true);
+  });
+
+  it("覆盖率门槛分片（thresholds-*.mjs）也进扫描根，数值由棘轮逐键比较", () => {
+    const scanned = new Set(scanJudgeFiles());
+    expect(scanned.has("scripts/gates/coverage/thresholds-globs.mjs")).toBe(true);
+    expect(scanned.has("scripts/gates/coverage/thresholds-ui.mjs")).toBe(true);
+    expect(scanned.has("scripts/gates/coverage/thresholds-files-parts.mjs")).toBe(true);
   });
 });

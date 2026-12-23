@@ -315,7 +315,7 @@ async function claimAndDispatchOnceInner(options?: {
       for (const [key, value] of Object.entries(planRaw)) {
         if (isRecord(value) && Array.isArray(value.steps)) {
           /* 形状已粗检（对象 + steps 数组）；权威判据在提交口的 zod schema。 */
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 类型层无法表达此处形状（测试夹具或边界已自行校验），刻意断言
           (loaderPlan ??= {})[key] = value as NonNullable<Job["loaderPlan"]>[string];
         }
       }

@@ -1,4 +1,16 @@
-import type { ProductionRun, RunStatus } from "./run-types";
+import type { ApprovalMode, ProductionRun, RunSource, RunStatus } from "./run-types";
+
+/** 启动 / 重启自主执行的请求字段（tRPC run.start 与 MCP 复合工具共用）。 */
+export type RunStartInput = {
+  approvalMode?: ApprovalMode;
+  autoReview?: boolean;
+  /** 启动前把项目挂到这一集（episode.id）；只写归属，不进入 run 状态。 */
+  episodeId?: string;
+  goal?: string;
+  imageWorkflowId?: string;
+  source?: RunSource;
+  videoWorkflowId?: string;
+};
 
 /** 控制路由写回时保留引擎进度字段（控制态与进度态分治）；同时清空活性步骤。 */
 export function preserveProgress(
@@ -21,6 +33,28 @@ export function preserveProgress(
     filmStartedAt: current.filmStartedAt,
     currentStep: patch.currentStep ?? null,
     updatedAt: new Date().toISOString(),
+  };
+}
+
+/** 启动裁决：清审批停点与错误、状态置 running，保留引擎进度字段。 */
+export function runStartDecision(
+  current: ProductionRun,
+  input: RunStartInput,
+  defaultSource: RunSource = "ui",
+): { next: ProductionRun; noop: false } {
+  return {
+    noop: false,
+    next: preserveProgress(current, {
+      status: "running",
+      approvalMode: input.approvalMode ?? current.approvalMode,
+      goal: input.goal ?? current.goal,
+      imageWorkflowId: input.imageWorkflowId ?? current.imageWorkflowId,
+      videoWorkflowId: input.videoWorkflowId ?? current.videoWorkflowId,
+      autoReview: input.autoReview ?? current.autoReview,
+      source: input.source ?? current.source ?? defaultSource,
+      awaitingStage: null,
+      error: null,
+    }),
   };
 }
 

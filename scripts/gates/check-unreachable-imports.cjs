@@ -78,26 +78,34 @@ const isLocalSpec = (spec) =>
 function scanBrokenImports(graph) {
   /** @type {Array<{ file: string, line: number, spec: string }>} */
   const broken = [];
+  /** @type {Array<{ file: string, spec: string }>} */
+  const unresolved = [];
   for (const abs of graph.listModules(SRC)) {
     const raw = fs.readFileSync(abs, "utf8");
-    /* 行号要靠原文数：`stripComments` 会把整行注释删掉，行号就漂了。
-     * 去注释只用于「这一行是真 import 还是注释里的示例」这个判断。 */
     const stripped = graph.stripComments(raw);
     for (const im of graph.parseImports(stripped)) {
+      if (im.unresolved) {
+        unresolved.push({ file: rel(abs), spec: im.spec });
+        continue;
+      }
       if (!isLocalSpec(im.spec)) {
         continue;
       }
       if (graph.resolveLocal(abs, im.spec, SRC)) {
         continue;
       }
-      /* 只在被去注释的文本里找行号：注释里同一串说明符不该被报进来。 */
       const at = stripped
         .split("\n")
-        .findIndex((line) => line.includes(`"${im.spec}"`) || line.includes(`'${im.spec}'`));
+        .findIndex(
+          (line) =>
+            line.includes(`"${im.spec}"`) ||
+            line.includes(`'${im.spec}'`) ||
+            line.includes(`\`${im.spec}\``),
+        );
       broken.push({ file: rel(abs), line: at === -1 ? 0 : at + 1, spec: im.spec });
     }
   }
-  return broken;
+  return { broken, unresolved };
 }
 
 async function main() {
@@ -111,19 +119,31 @@ async function main() {
     process.exit(2);
   }
   const graph = await loadModuleGraph();
-  const broken = scanBrokenImports(graph);
-  if (broken.length === 0) {
+  const { broken, unresolved } = scanBrokenImports(graph);
+  if (unresolved.length > 0) {
+    console.log(
+      `[unreachable-imports] 需人工确认的动态说明符 ${unresolved.length} 处（模板串算不出落点）：\n${unresolved
+        .map((u) => `  · ${u.file} → ${u.spec}`)
+        .join("\n")}\n这条判据不猜落点，也不把这一类读成绿（退出码 2）。`,
+    );
+  }
+  if (broken.length === 0 && unresolved.length === 0) {
     console.log("[unreachable-imports] ✓ 没有断链 import（扫描 src/** 的本地说明符）。");
     process.exit(0);
   }
-  const lines = [
-    `[unreachable-imports] 断链 import ${broken.length} 处（说明符指向仓库内，磁盘上没有落点）：`,
-    ...broken.map((b) => `  · ${b.file}:${b.line} → "${b.spec}"`),
-    "",
-    "修法：把说明符改成磁盘上真实存在的那个（相对路径按所在文件算，别名以 src/ 为根）。",
-    "      这条判据只报不改 —— 批量改写没有自动化执行者，要的话先立单评估（ISSUE #5441）。",
-  ];
-  console.log(lines.join("\n"));
+  if (broken.length > 0) {
+    const lines = [
+      `[unreachable-imports] 断链 import ${broken.length} 处（说明符指向仓库内，磁盘上没有落点）：`,
+      ...broken.map((b) => `  · ${b.file}:${b.line} → "${b.spec}"`),
+      "",
+      "修法：把说明符改成磁盘上真实存在的那个（相对路径按所在文件算，别名以 src/ 为根）。",
+      "      这条判据只报不改 —— 批量改写没有自动化执行者，要的话先立单评估。",
+    ];
+    console.log(lines.join("\n"));
+  }
+  if (unresolved.length > 0) {
+    process.exit(REPORT_ONLY ? 0 : 2);
+  }
   process.exit(REPORT_ONLY ? 0 : 1);
 }
 

@@ -5,6 +5,7 @@ import { env } from "~/env";
 import { appRouter } from "~/server/api/root";
 import { createTRPCContext } from "~/server/api/trpc";
 import { logger } from "~/server/lib/logger";
+import { rejectCrossOriginWrite } from "~/server/lib/same-origin";
 
 /**
  * 它包住 `createTRPCContext` 辅助，在处理 HTTP 请求时
@@ -16,8 +17,14 @@ const createContext = async (req: NextRequest) => {
   });
 };
 
-const handler = (req: NextRequest) =>
-  fetchRequestHandler({
+const handler = (req: NextRequest) => {
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    const crossOrigin = rejectCrossOriginWrite(req);
+    if (crossOrigin !== null) {
+      return crossOrigin;
+    }
+  }
+  return fetchRequestHandler({
     endpoint: "/api/trpc",
     req,
     router: appRouter,
@@ -29,5 +36,6 @@ const handler = (req: NextRequest) =>
           }
         : undefined,
   });
+};
 
 export { handler as GET, handler as POST };

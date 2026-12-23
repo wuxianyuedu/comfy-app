@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 // ── 把 CPU 档位**施加**到已拉起的 ComfyUI 子进程上（平台副作用层）──────
 //
 // 判据（该上哪一档、翻成什么命令）在纯模块 `./cpu-limit`；这里只负责
@@ -96,7 +97,6 @@ export async function applyComfyCpuLimit(input: {
     if (!cmd) {
       continue;
     }
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     const r = await executed(cmd.command, cmd.args);
     results.push({ describe: cmd.describe, ok: r.ok, detail: r.detail });
   }

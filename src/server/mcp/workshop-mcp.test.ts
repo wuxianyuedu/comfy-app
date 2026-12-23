@@ -7,6 +7,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { asRecord, isPlainRecord, isUnknownArray } from "~/lib/is-record";
+import { CATALOG_TOOL_CALLS, MEDIA_REQUIRED_TOOLS } from "./workshop-mcp-catalog-fixtures";
 
 /** orchestrator 的全部出口换成记账用的桩：本文件判的是**翻译**，不是工坊逻辑
  *  （后者另有 `src/server/workshop/orchestrator.test.ts`）。 */
@@ -20,7 +21,7 @@ const seen = vi.hoisted(() => ({
 }));
 
 const orchestrator = vi.hoisted(() => ({
-  createSession: vi.fn(() => "sess_1"),
+  createSession: vi.fn(() => ({ sessionId: "sess_1", projectId: "proj_1" })),
   listSessions: vi.fn(() => [{ id: "sess_1" }]),
   // getSession 的缺席形态（null）也是被测路径，返回类型显式含 null。
   getSession: vi.fn(
@@ -73,6 +74,13 @@ const orchestrator = vi.hoisted(() => ({
     wrote: true,
     engineKick: "unavailable",
   })),
+  startRun: vi.fn(() => ({
+    projectId: "p1",
+    run: { status: "running" },
+    action: { kind: "idle" },
+    wrote: true,
+    engineKick: "unavailable",
+  })),
   setStoryboard: vi.fn((_id: string, list: Array<unknown>) => {
     seen.shots = list;
     return [{ id: "s1" }];
@@ -94,6 +102,24 @@ const saveComfySettings = vi.hoisted(() => vi.fn(() => ({ saved: true })));
 
 vi.mock("~/server/workshop/orchestrator", () => orchestrator);
 vi.mock("~/server/workshop/comfyui", () => ({ saveComfySettings }));
+vi.mock("~/server/workshop/audio-settings", () => ({
+  DEFAULT_BGM_DUCKING: true,
+  DEFAULT_BGM_VOLUME: 0.35,
+  readAudioSettings: vi.fn(() =>
+    Promise.resolve({ bgm: null, subtitles: { language: "zh-CN", on: true, wordLevel: false } }),
+  ),
+  writeAudioSettings: vi.fn((_id: string, patch: Record<string, unknown>) =>
+    Promise.resolve({
+      bgm: patch.bgm ?? null,
+      subtitles: {
+        language: "zh-CN",
+        on: true,
+        wordLevel: false,
+        ...asRecord(patch.subtitles),
+      },
+    }),
+  ),
+}));
 /* codefilm 编译器桩复用 orchestrator 对象里的那份：翻译判据统一按「出口调用次数」口径。 */
 vi.mock("~/server/codefilm/mcp-compile", () => ({
   mcpCompileContract: orchestrator.mcpCompileContract,
@@ -130,6 +156,7 @@ const MIN_CONTRACT = {
  * 新加工具却不写用例 = 红 —— 这正是这一层此前的状态（17 条零执行者）。
  */
 const TOOL_CALLS: Record<string, Record<string, unknown>> = {
+  ...CATALOG_TOOL_CALLS,
   workshop_create_session: { title: "测试片", idea: "一只猫" },
   workshop_list_sessions: {},
   workshop_get_session: SESSION,
@@ -148,26 +175,37 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
   workshop_apply_script_impact: { ...SESSION, markdown: "# 改后的剧本" },
   workshop_estimate_run: { ...SESSION, localOnly: true },
   workshop_get_run_status: SESSION,
+  workshop_review_script: SESSION,
+  workshop_revise_script: SESSION,
+  workshop_review_shot: { ...SESSION, shotId: "s1" },
+  workshop_review_shot_image: { ...SESSION, shotId: "s1" },
+  workshop_review_character: { ...SESSION, characterId: "c1" },
+  workshop_autoselect_shot: { ...SESSION, shotId: "s1", taskIds: ["t1", "t2"] },
+  workshop_regenerate_shot: { ...SESSION, shotId: "s1", mode: "gacha" },
   workshop_run_pause: SESSION,
   workshop_run_resume: SESSION,
   workshop_run_approve: SESSION,
   workshop_run_cancel: SESSION,
-  workshop_set_storyboard: {
-    ...SESSION,
-    shots: [{ id: "s1", index: 0, description: "猫走进雨里" }],
-  },
+  workshop_run_to_next_stop: SESSION,
+  workshop_set_storyboard: { ...SESSION, shots: [{ id: "s1", index: 0 }] },
   workshop_generate_image: { ...SESSION, shotId: "s1" },
+  workshop_get_image: { url: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" },
   workshop_submit_video: { ...SESSION, shotId: "s1" },
   workshop_poll_video: { ...SESSION, shotId: "s1" },
   workshop_compose_final: SESSION,
+  workshop_list_voices: SESSION,
+  workshop_set_shot_audio: { ...SESSION, shotId: "s1", text: "你好" },
+  workshop_upload_audio: { ...SESSION, shotId: "s1", path: "/tmp/a.mp3" },
+  workshop_set_bgm: { ...SESSION, preset: "none" },
+  workshop_set_subtitles: { ...SESSION, on: true },
   workshop_set_comfy_workflow: { checkpoint: "sd_xl.safetensors" },
   codefilm_generate_contract: { scriptMarkdown: "猫抬头看战舰降临" },
   codefilm_validate_contract: { contract: MIN_CONTRACT },
   codefilm_preview_shots: { contract: MIN_CONTRACT },
 };
-
 /** 纯函数工具：不经服务端出口，判据换成「结果信封里确实有内容」。 */
 const PURE_TOOLS = new Set(["codefilm_validate_contract", "codefilm_preview_shots"]);
+PURE_TOOLS.add("workshop_get_image");
 
 /** 工具名 → 应当被调到的 orchestrator 出口（`compose_final` 之类一对多的按实现取首跳）。 */
 const TOOL_TARGETS: Record<string, string> = {
@@ -190,17 +228,31 @@ const TOOL_TARGETS: Record<string, string> = {
   workshop_run_resume: "controlRun",
   workshop_run_approve: "controlRun",
   workshop_run_cancel: "controlRun",
+  workshop_run_to_next_stop: "startRun",
   workshop_set_storyboard: "setStoryboard",
   workshop_generate_image: "generateImage",
   workshop_submit_video: "submitVideo",
   workshop_poll_video: "pollVideo",
   workshop_compose_final: "composeFinal",
+  workshop_list_voices: "getSession",
+  workshop_set_shot_audio: "getSession",
+  workshop_upload_audio: "getSession",
+  workshop_set_bgm: "getSession",
+  workshop_set_subtitles: "getSession",
   workshop_set_comfy_workflow: "saveComfySettings",
+  workshop_review_script: "listSessions",
+  workshop_revise_script: "listSessions",
+  workshop_review_shot: "listSessions",
+  workshop_review_shot_image: "listSessions",
+  workshop_review_character: "listSessions",
+  workshop_autoselect_shot: "listSessions",
+  workshop_regenerate_shot: "listSessions",
   codefilm_generate_contract: "mcpCompileContract",
   /* 两个纯函数工具没有出口；给一个合法的桩名只为让解析不抛，
    * 它们的期望调用数是 0（见下方断言），故这个桩本轮不会被调到。 */
   codefilm_validate_contract: "listSessions",
   codefilm_preview_shots: "listSessions",
+  workshop_get_image: "listSessions",
 };
 
 async function connect() {
@@ -257,26 +309,40 @@ describe("工坊 MCP 工具面", () => {
     const names = listed.tools.map((tool) => tool.name).sort();
     expect(names).toEqual(Object.keys(TOOL_CALLS).sort());
     /* 扫描面非空：表被清空时「两边都空」也长得像「都对上了」。 */
-    expect(names.length).toBe(28);
+    expect(names.length).toBe(53);
   });
 
-  it.for(Object.keys(TOOL_CALLS))("%s 翻译到对应的服务端出口", async (tool) => {
+  it.for(Object.keys(TOOL_CALLS).filter((t) => !MEDIA_REQUIRED_TOOLS.has(t)))(
+    "%s 翻译到对应的服务端出口",
+    async (tool) => {
+      resetCalls();
+      const result = await client.callTool({
+        name: tool,
+        arguments: TOOL_CALLS[tool],
+      });
+      /* 判 `isError` 而不是匹配文案：MCP 的失败就标在信封上，读文案会把
+       * 「工具报错」与「用例假设错了」混成一团（这条断言把实际文本带进失败信息）。 */
+      expect(result.isError, textOf(result)).toBeFalsy();
+      /* 有服务端出口的工具查「恰好调用一次」；两个纯函数工具（校验 / 预览）没有
+       * 可记账出口，改查结果信封非空。两条断言都无条件，避免条件 expect。 */
+      const target = TOOL_TARGETS[tool];
+      const fn =
+        target === "saveComfySettings" ? saveComfySettings : pickOrchestratorTarget(target);
+      expect(PURE_TOOLS.has(tool) ? 0 : vi.mocked(fn).mock.calls.length).toBe(
+        PURE_TOOLS.has(tool) ? 0 : 1,
+      );
+      expect(textOf(result).length > 0).toBe(true);
+    },
+  );
+
+  it.for([...MEDIA_REQUIRED_TOOLS])("%s 无媒体执行器时返回可行动错误", async (tool) => {
     resetCalls();
     const result = await client.callTool({
       name: tool,
       arguments: TOOL_CALLS[tool],
     });
-    /* 判 `isError` 而不是匹配文案：MCP 的失败就标在信封上，读文案会把
-     * 「工具报错」与「用例假设错了」混成一团（这条断言把实际文本带进失败信息）。 */
-    expect(result.isError, textOf(result)).toBeFalsy();
-    /* 有服务端出口的工具查「恰好调用一次」；两个纯函数工具（校验 / 预览）没有
-     * 可记账出口，改查结果信封非空。两条断言都无条件，避免条件 expect。 */
-    const target = TOOL_TARGETS[tool];
-    const fn = target === "saveComfySettings" ? saveComfySettings : pickOrchestratorTarget(target);
-    expect(PURE_TOOLS.has(tool) ? 0 : vi.mocked(fn).mock.calls.length).toBe(
-      PURE_TOOLS.has(tool) ? 0 : 1,
-    );
-    expect(textOf(result).length > 0).toBe(true);
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain("媒体执行器");
   });
 
   it("set_characters 在边界上归一并补齐字段：单字符串标签收成数组、提示词由服务端重算", async () => {
@@ -422,8 +488,7 @@ describe("工坊 MCP 工具面", () => {
     const listed = await client.listTools();
     const loose = listed.tools
       .filter((tool) => {
-        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-        const shape = JSON.stringify(tool.inputSchema ?? {});
+        const shape = JSON.stringify(tool.inputSchema);
         /* JSON Schema 里 `z.any()` 落成真空 schema（`{}`）或 `additionalProperties`
          * 全放的数组；这两形态都意味着「什么都收」。 */
         return /"items":\s*\{\s*\}/.test(shape);

@@ -7,8 +7,10 @@ import { asc, eq } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
 
 import { jsonEquals } from "~/lib/production/json-equals";
+import { normalizeProductionRun, type ProductionRun } from "~/lib/production/run-types";
 import type { Character, Scene, Shot } from "~/lib/workshop/types";
 import { production, project, user, type Production } from "~/server/db/schema";
+import { parseJsonColumn } from "~/server/db/json-columns";
 import { workshopDb } from "./db";
 
 /** 事务执行者：`workshopDb` 本体或 `workshopDb.transaction` 回调里的那条连接
@@ -27,12 +29,14 @@ export type WorkshopExecutor =
 export type SessionContent = {
   characters: Array<Character>;
   logline: string;
+  negativeExtra: string;
   scenes: Array<Scene>;
   scriptMarkdown: string;
   shots: Array<Shot>;
   title: string;
   tone: string;
   type: string;
+  visualBible: string;
 };
 
 // JSON 列只判「是数组」这一层（元素形状由写入端保证，读侧 draft-integrity 判；
@@ -122,25 +126,32 @@ async function ensureProductionRow(
 }
 
 /** 会话内容列 → production 行的列值（不含 id / userId / 时间戳）。 */
-function contentColumns(content: SessionContent): {
-  characters: SessionContent["characters"];
+function contentColumns(
+  content: SessionContent,
+  rowId: string,
+): {
+  characters: Array<unknown>;
   logline: string;
-  scenes: SessionContent["scenes"];
+  negativeExtra: string;
+  scenes: Array<unknown>;
   scriptMarkdown: string;
-  shots: SessionContent["shots"];
+  shots: Array<unknown>;
   title: string;
   tone: string;
   type: string;
+  visualBible: string;
 } {
   return {
     title: content.title,
     type: content.type,
     tone: content.tone,
     logline: content.logline,
+    visualBible: content.visualBible,
+    negativeExtra: content.negativeExtra,
     scriptMarkdown: content.scriptMarkdown,
-    scenes: content.scenes,
-    characters: content.characters,
-    shots: content.shots,
+    scenes: parseJsonColumn("production.scenes", content.scenes, rowId),
+    characters: parseJsonColumn("production.characters", content.characters, rowId),
+    shots: parseJsonColumn("production.shots", content.shots, rowId),
   };
 }
 
@@ -186,6 +197,12 @@ export function diffContentAgainstBaseline(
   if (next.logline !== baseline.logline) {
     patch.logline = next.logline;
   }
+  if (next.visualBible !== baseline.visualBible) {
+    patch.visualBible = next.visualBible;
+  }
+  if (next.negativeExtra !== baseline.negativeExtra) {
+    patch.negativeExtra = next.negativeExtra;
+  }
   if (next.scriptMarkdown !== baseline.scriptMarkdown) {
     patch.scriptMarkdown = next.scriptMarkdown;
   }
@@ -216,13 +233,17 @@ export async function writeContentToProduction(
 ): Promise<void> {
   const exec = executor ?? workshopDb;
   if (baseline === undefined) {
-    const values = { id: projectId, userId: fallbackOwnerId, ...contentColumns(content) };
+    const values = {
+      id: projectId,
+      userId: fallbackOwnerId,
+      ...contentColumns(content, projectId),
+    };
     await exec
       .insert(production)
       .values(values)
       .onConflictDoUpdate({
         target: production.id,
-        set: contentColumns(content),
+        set: contentColumns(content, projectId),
       });
     return;
   }
@@ -236,7 +257,11 @@ export async function writeContentToProduction(
     /* 行缺失（被外部删掉）：整行新建，无历史可覆盖。 */
     await exec
       .insert(production)
-      .values({ id: projectId, userId: fallbackOwnerId, ...contentColumns(content) })
+      .values({
+        id: projectId,
+        userId: fallbackOwnerId,
+        ...contentColumns(content, projectId),
+      })
       .onConflictDoNothing({ target: production.id });
     return;
   }
@@ -245,6 +270,8 @@ export async function writeContentToProduction(
     type: currentRow.type,
     tone: currentRow.tone,
     logline: currentRow.logline,
+    visualBible: currentRow.visualBible,
+    negativeExtra: currentRow.negativeExtra,
     scriptMarkdown: currentRow.scriptMarkdown,
     scenes: isSceneArray(currentRow.scenes) ? currentRow.scenes : [],
     characters: isCharacterArray(currentRow.characters) ? currentRow.characters : [],
@@ -254,7 +281,17 @@ export async function writeContentToProduction(
   if (Object.keys(patch).length === 0) {
     return;
   }
-  await exec.update(production).set(patch).where(eq(production.id, projectId));
+  const checked: Partial<typeof production.$inferInsert> = { ...patch };
+  if (patch.scenes !== undefined) {
+    checked.scenes = parseJsonColumn("production.scenes", patch.scenes, projectId);
+  }
+  if (patch.characters !== undefined) {
+    checked.characters = parseJsonColumn("production.characters", patch.characters, projectId);
+  }
+  if (patch.shots !== undefined) {
+    checked.shots = parseJsonColumn("production.shots", patch.shots, projectId);
+  }
+  await exec.update(production).set(checked).where(eq(production.id, projectId));
 }
 
 /** run 状态读取所需的最小列集（与 `~/lib/production/run-types` 的 `ProductionLike`
@@ -289,6 +326,42 @@ export async function readProductionRunRow(projectId: string): Promise<Productio
   return rows[0] ?? null;
 }
 
+/** 原子读-改-写 run 列（MCP 复合工具启动 run 用）：事务内重读当前 run，
+ *  调用方给 next 才写回；行不存在返回 null。与 run 控制路由同一字段所有权。 */
+export async function mutateProductionRun(
+  projectId: string,
+  mutate: (current: ProductionRun) => { next: ProductionRun } | null,
+): Promise<{ current: ProductionRun; next: ProductionRun; wrote: boolean } | null> {
+  return workshopDb.transaction(
+    async (tx) => {
+      const rows = await tx
+        .select({ run: production.run })
+        .from(production)
+        .where(eq(production.id, projectId))
+        .limit(1);
+      const row = rows[0];
+      if (!row) {
+        return null;
+      }
+      const current = normalizeProductionRun(row.run);
+      const decision = mutate(current);
+      if (decision === null) {
+        return { current, next: current, wrote: false };
+      }
+      const updated = await tx
+        .update(production)
+        .set({
+          run: parseJsonColumn("production.run", decision.next, projectId),
+          updatedAt: new Date(),
+        })
+        .where(eq(production.id, projectId))
+        .returning({ id: production.id });
+      return { current, next: decision.next, wrote: updated.length > 0 };
+    },
+    { behavior: "immediate" },
+  );
+}
+
 /** 只写 run 列（MCP 分阶段工具的活性上报），不动内容字段 —— 字段所有权与
  *  `~/lib/core/repository-production.updateRunByProjectId` 同一口径：run 由 run 控制面
  *  与 MCP 活性上报写，工坊自动保存写内容列，两条路互不覆盖。返回值 = 是否命中一行。 */
@@ -298,7 +371,7 @@ export async function writeProductionRun(
 ): Promise<boolean> {
   const rows = await workshopDb
     .update(production)
-    .set({ run, updatedAt: new Date() })
+    .set({ run: parseJsonColumn("production.run", run, projectId), updatedAt: new Date() })
     .where(eq(production.id, projectId))
     .returning({ id: production.id });
   return rows.length > 0;
@@ -320,6 +393,8 @@ export async function readProductionContent(projectId: string): Promise<SessionC
     type: row.type,
     tone: row.tone,
     logline: row.logline,
+    visualBible: row.visualBible,
+    negativeExtra: row.negativeExtra,
     scriptMarkdown: row.scriptMarkdown,
     scenes: isSceneArray(row.scenes) ? row.scenes : [],
     characters: isCharacterArray(row.characters) ? row.characters : [],

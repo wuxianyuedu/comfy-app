@@ -12,7 +12,7 @@ import type { ZodRawShape } from "zod";
 export function throughJsonWire<T>(value: unknown): T {
   /* 这一处断言是**设计本身**（见上：形状判断力故意留给调用方），不是待清的存量 ——
      就地行级豁免并写明理由（B5 清账：文件级豁免收到行级）。 */
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 类型层无法表达此处形状（测试夹具或边界已自行校验），刻意断言
   return JSON.parse(JSON.stringify(value)) as T;
 }
 

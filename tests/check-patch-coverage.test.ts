@@ -8,7 +8,7 @@
  *   ③ 读数档默认退 0（哪怕 0%），`--strict` 显式在场才判红。
  */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -17,6 +17,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { gitSandboxEnv } from "./helpers/git-sandbox-env";
 import {
   computePatchCoverage,
+  coverageExemptReason,
   inDenominator,
   main,
   mergeLcovMaps,
@@ -167,5 +168,99 @@ describe("patch coverage —— CLI 三态", () => {
     expect(readout, "读数档默认不判红").toBe(0);
     const strict = main(["--lcov", "coverage/lcov.info", "--base", base, "--strict", "80"], repo);
     expect(strict, "0% < 80% ⇒ 显式开的阈值判红").toBe(1);
+  });
+});
+
+describe("patch coverage —— coverage-exempt 行标记", () => {
+  it("带足量理由的行标记计入已解释，不参与未覆盖与分母", () => {
+    const diffText = diffOf([
+      {
+        file: "src/lib/x.ts",
+        newStart: 10,
+        lines: [
+          "const a = 1; // coverage-exempt: 这个防御分支只能在进程被强杀时到达",
+          "const b = 2;",
+        ],
+      },
+    ]);
+    const r = computePatchCoverage({ diffText, lcovMaps: [parseLcov(lcov([]))] });
+    expect(r.exempted).toBe(1);
+    expect(r.total).toBe(1);
+    expect(r.perFile[0]?.exemptedLines).toEqual([10]);
+    expect(r.perFile[0]?.uncoveredLines).toEqual([11]);
+  });
+
+  it("理由过短 / 无标记不算已解释", () => {
+    expect(coverageExemptReason("const a = 1; // coverage-exempt: 太短")).toBeNull();
+    expect(
+      coverageExemptReason("const a = 1; // coverage-exempt: 这个防御分支无法构造出来"),
+    ).toContain("防御");
+    const diffText = diffOf([
+      {
+        file: "src/lib/x.ts",
+        newStart: 10,
+        lines: ["const a = 1; // coverage-exempt: 太短"],
+      },
+    ]);
+    const r = computePatchCoverage({ diffText, lcovMaps: [parseLcov(lcov([]))] });
+    expect(r.exempted).toBe(0);
+    expect(r.total).toBe(1);
+  });
+});
+
+describe("PR 档接线与覆盖率量程", () => {
+  it("GA pr-gate 的受影响用例开 COMFY_PATCH_COVERAGE，跑完接 --strict 门槛", () => {
+    const wf = readFileSync(
+      join(import.meta.dirname, "..", ".github/workflows/pr-gate.yml"),
+      "utf8",
+    );
+    expect(wf).toContain('COMFY_PATCH_COVERAGE: "1"');
+    expect(wf).toContain("check-patch-coverage.mjs --lcov-dir coverage-patch");
+    expect(wf).toContain('--strict "$COMFY_PATCH_COVERAGE_STRICT"');
+  });
+
+  it("覆盖率量程纳入 src/server 全域与 src/app/api", () => {
+    const inc = readFileSync(
+      join(import.meta.dirname, "..", "scripts/gates/coverage/include.mjs"),
+      "utf8",
+    );
+    expect(inc).toContain('"src/server/**"');
+    expect(inc).toContain('"src/app/api/**"');
+  });
+});
+
+describe("patch coverage —— --lcov-dir 无数据时的两态", () => {
+  /** 造一个最小的临时 git 仓并返回 base sha；`changed` 决定这次提交改什么。 */
+  function repoWithChange(changed: "docs" | "src"): { base: string; repo: string } {
+    const repo = mkdtempSync(join(tmpdir(), "patch-cov-empty-"));
+    tmpDirs.push(repo);
+    const git = (...args: Array<string>) =>
+      execFileSync("git", args, { cwd: repo, env: gitSandboxEnv(), encoding: "utf8" }).trim();
+    execFileSync("git", ["init", "-q", "-b", "main", "."], { cwd: repo, env: gitSandboxEnv() });
+    execFileSync("git", ["config", "user.email", "t@t"], { cwd: repo, env: gitSandboxEnv() });
+    execFileSync("git", ["config", "user.name", "t"], { cwd: repo, env: gitSandboxEnv() });
+    writeFileSync(join(repo, "README.md"), "base\n", "utf8");
+    execFileSync("git", ["add", "-A"], { cwd: repo, env: gitSandboxEnv() });
+    execFileSync("git", ["commit", "-q", "-m", "base"], { cwd: repo, env: gitSandboxEnv() });
+    const base = git("rev-parse", "HEAD");
+    if (changed === "docs") {
+      writeFileSync(join(repo, "README.md"), "changed\n", "utf8");
+    } else {
+      mkdirSync(join(repo, "src"), { recursive: true });
+      writeFileSync(join(repo, "src", "probe.ts"), "export const p = 1;\n", "utf8");
+    }
+    execFileSync("git", ["add", "-A"], { cwd: repo, env: gitSandboxEnv() });
+    execFileSync("git", ["commit", "-q", "-m", "change"], { cwd: repo, env: gitSandboxEnv() });
+    return { repo, base };
+  }
+
+  it("diff 没有分母内改动行（docs-only）⇒ 缺 coverage-patch 数据也退 0", () => {
+    const { repo, base } = repoWithChange("docs");
+    expect(main(["--lcov-dir", "coverage-patch", "--base", base], repo)).toBe(0);
+  });
+
+  it("有分母内改动行却没有 coverage-patch/.info ⇒ 退 2（没跑起来不读成绿）", () => {
+    const { repo, base } = repoWithChange("src");
+    expect(main(["--lcov-dir", "coverage-patch", "--base", base], repo)).toBe(2);
   });
 });

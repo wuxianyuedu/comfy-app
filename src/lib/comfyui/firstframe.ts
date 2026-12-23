@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 /* 共享助手：为本机文生视频合成首帧 —— 先在本机 ComfyUI 上跑一遍文生图，
  * 再把结果上传进 ComfyUI 的 input 目录，供图生视频的工作流消费。
  * 不走云、不需要授权 —— 全程本地。 */
@@ -21,11 +22,21 @@ import { logger } from "~/lib/core/logger";
 import { errorText } from "~/lib/error-message";
 import { uploadImage } from "./client";
 
+export type SynthesizeFirstFrameResult = {
+  /** 可取回的应用产物地址（/api/generated/...）；直接当图片地址写回角色/镜头。 */
+  imageUrl: string;
+  /** 上传进 ComfyUI input 目录后的文件名；只有需要喂给后续工作流的调用方使用。 */
+  inputImageName: string;
+  /** 入参传了 seed 时原样回传（与任务 values 中的 seed 一致，便于复现）。 */
+  seed?: number;
+  taskId: string;
+};
+
 export async function synthesizeFirstFrame(opts: {
   negative?: string;
   projectId?: string | null;
   prompt: string;
-  /** 表演参考视频（ISSUE #5296）：角色卡里已确认的表演参照地址，按参考图口下发，
+  /** 表演参考视频：角色卡里已确认的表演参照地址，按参考图口下发，
    *  让镜头生成拿到「会动会说话」的角色锚点；没配则工作流用既有参考图。 */
   referenceImages?: Array<string>;
   /** 采样种子：给了就落到工作流的「种子」口上（作者没连这一口则落不下去、用图内 seed）。
@@ -35,7 +46,7 @@ export async function synthesizeFirstFrame(opts: {
   userId: string;
   /** 用来合成首帧的**图类**工作流库工作流 id。 */
   workflowId: string;
-}): Promise<string> {
+}): Promise<SynthesizeFirstFrameResult> {
   const { userId, workflowId, prompt, negative, size, projectId, seed, referenceImages } = opts;
   const { taskId } = await createWorkflowRunTask({
     userId,
@@ -87,7 +98,12 @@ export async function synthesizeFirstFrame(opts: {
   if (res.name === undefined || res.name === "") {
     throw new Error("首帧上传失败");
   }
-  return res.name;
+  return {
+    imageUrl: localPath,
+    inputImageName: res.name,
+    taskId,
+    ...(seed === undefined ? {} : { seed }),
+  };
 }
 // 成功时以第一张生成图的本地路径 resolve；出错/超时 reject。
 //
@@ -99,7 +115,6 @@ export async function synthesizeFirstFrame(opts: {
 async function waitForImage(taskId: string, timeoutMs: number): Promise<string> {
   const wait = firstFrameWaitFor(timeoutMs);
   for (let attempt = 0; attempt < wait.maxAttempts; attempt++) {
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     const row = await taskRepository.findExecutionProgress(taskId);
     /* 行读不到 = 这一跳的任务已被删（用户清了历史）。不静默续等：那样只会
      * 变成「首帧生成超时」，把一个明确的删除问题伪装成性能问题。 */
@@ -117,7 +132,6 @@ async function waitForImage(taskId: string, timeoutMs: number): Promise<string> 
       }
       return first.localPath;
     }
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
     await new Promise((resolve) => setTimeout(resolve, backoffDelayMs({ ...wait, attempt })));
   }
   throw new Error("首帧生成超时");

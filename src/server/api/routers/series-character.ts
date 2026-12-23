@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果（既有串行路径） */
 /**
  * `series-character.ts` — 系列角色库段（FR-SR-03）的 procedures。从 series.ts 按
  * §12.6 文件行数上限拆出（先例：series-generation.ts 的同一刀）；以**对象**而非
@@ -49,9 +50,9 @@ export const seriesCharacterProcedures = {
         skillSlug: z.string().optional(),
         positivePrompt: z.string().max(8000).optional(),
         negativePrompt: z.string().max(8000).optional(),
-        params: z.unknown().optional(),
+        params: z.record(z.string(), z.unknown()).optional(),
         portraitUrl: z.string().optional(),
-        portraits: z.unknown().optional(),
+        portraits: z.array(z.unknown()).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -97,9 +98,9 @@ export const seriesCharacterProcedures = {
         skillSlug: z.string().optional(),
         positivePrompt: z.string().max(8000).optional(),
         negativePrompt: z.string().max(8000).optional(),
-        params: z.unknown().optional(),
+        params: z.record(z.string(), z.unknown()).optional(),
         portraitUrl: z.string().optional(),
-        portraits: z.unknown().optional(),
+        portraits: z.array(z.unknown()).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -271,7 +272,7 @@ export const seriesCharacterProcedures = {
    * 同名角色只更新不新建（重复跑安全）；新增的才建实体。
    */
   promoteFromProduction: authedProcedure
-    .input(z.object({ projectId: z.string().min(1) }))
+    .input(z.object({ projectId: z.string().min(1), characterId: z.string().min(1).optional() }))
     .mutation(async ({ ctx, input }) => {
       const [ep] = await ctx.db
         .select()
@@ -297,9 +298,12 @@ export const seriesCharacterProcedures = {
       if (epSeriesId === null) {
         throw new TRPCError({ code: "NOT_FOUND", message: "季未归属任何系列" });
       }
-      const prodChars = Array.isArray(prod.characters)
-        ? prod.characters.filter(isProductionCharacterRow)
-        : [];
+      const prodChars = (
+        Array.isArray(prod.characters) ? prod.characters.filter(isProductionCharacterRow) : []
+      ).filter((pc) => input.characterId === undefined || pc.id === input.characterId);
+      if (input.characterId !== undefined && prodChars.length === 0) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "角色不存在" });
+      }
       let created = 0;
       let updated = 0;
       let linked = 0;
@@ -317,7 +321,6 @@ export const seriesCharacterProcedures = {
             if (!name) {
               continue;
             }
-            // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
             const [existing] = await tx
               .select()
               .from(character)
@@ -325,7 +328,6 @@ export const seriesCharacterProcedures = {
               .limit(1);
             let charId: string;
             if (existing) {
-              // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
               await tx
                 .update(character)
                 .set(productionCharacterToLibrary(pc))
@@ -333,7 +335,6 @@ export const seriesCharacterProcedures = {
               updated += 1;
               charId = existing.id;
             } else {
-              // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
               const [row] = await tx
                 .insert(character)
                 .values({
@@ -349,7 +350,6 @@ export const seriesCharacterProcedures = {
               charId = row.id;
             }
             if (!linkedIds.has(charId)) {
-              // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果（既有串行路径）
               await tx
                 .insert(episodeCharacter)
                 .values({ id: createId(), episodeId: ep.id, characterId: charId, role: "" })

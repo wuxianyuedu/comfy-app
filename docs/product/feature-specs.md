@@ -462,8 +462,13 @@
   由 MCP 工具调用；界面当前不直连它。
 - 行为与验收：编排是纯函数流水线（`src/server/workshop/orchestrator.ts`）；
   会话落 `workshopSession` 表；界面多项目草稿与服务端创作结果是两套，
-  不互相写入。
-- 落点：`src/server/workshop/orchestrator.ts`、`src/server/mcp/workshop-mcp.ts`
+  不互相写入。成片入口 `workshop_compose_final` 复用应用内成片管线
+  （`src/server/film/workshop-compose.ts` → `composeFilm`）：默认只写合成清单，
+  `render:true` 时可指定 `resolution`（`1k`/`2k`/`4k`，别名 `720p`/`1080p`/`1440p`/`2160p`/`4K`）
+  与 `fps`（1–120），统一转码、保留并混入音轨/字幕/BGM、走 ffprobe 质量闸与交付自检；
+  缺镜默认 `strict:true` 不建片不产出并列出缺镜镜号与原因。
+- 落点：`src/server/workshop/orchestrator.ts`、`src/server/mcp/workshop-mcp.ts`、
+  `src/server/film/workshop-compose.ts`
 
 #### FR-WP-08 AI 自主执行 run（项目主页操纵台）
 
@@ -1459,7 +1464,9 @@
 - 状态：已上线
 - 需求：成片可合成出 mp4；可配 BGM。
 - 行为与验收：合成走服务端 ffmpeg（`compose-film.ts`）；缺 ffmpeg 时
-  **如实提示**「本次仅产出合成清单」，不静默降级；
+  **如实提示**「本次仅产出合成清单」，不静默降级；工坊 MCP 的
+  `workshop_compose_final(render:true)` 也走同一条 `composeFilm` 管线（`workshop-compose.ts`），
+  支持分辨率/帧率并复用已有镜头片段；
   BGM 上传 / 选择有独立入口（`/api/film/bgm`）。
 - 字幕同源（ISSUE #5210）：SRT 文本以镜头台词 `dialogue` 为首选，缺失回落标题、
   再回落提示词；烧录用逐镜 SRT，导出用同一份口径生成的整片 SRT
@@ -2295,11 +2302,19 @@
 #### FR-ST-03 退出与后台服务
 
 - 状态：已上线
-- 需求：退出应用时杀掉后台拉起的服务（ComfyUI / Ollama）。
+- 需求：退出应用时杀掉后台拉起的服务（ComfyUI / Ollama）；有任务正在运行或排队时，
+  退出前先二次确认。
 - 行为与验收：退出即杀（不等自然超时）；杀整棵树（平台判据收两处，
-  见 AGENTS 硬规则 3）。
+  见 AGENTS 硬规则 3）。**退出前确认只在有在跑任务时出现**：主窗关闭（未开
+  `closeKeepTray`）与托盘「退出」在在跑任务数 > 0 时先弹确认框（「继续运行」默认
+  聚焦 /「仍然退出」），点「仍然退出」才退出；没在跑任务保持原语义（关窗即退 /
+  托盘退出直接退，零打扰）。在跑任务数 = 队列快照的 `running`（记 1）+ `queued` +
+  `comfy.pending`。确认框 2 秒内未收到前端回声则壳自动放行退出（页面挂了不许把
+  关窗变成关不掉）。口径见 `launch-and-build.md` §1.9。
 - 落点：`src/server/api/routers/setting.ts`（exit 区）、
-  `src/lib/process/kill-process-tree.ts`
+  `src/lib/process/kill-process-tree.ts`；退出前确认：`src-tauri/src/lib.rs`
+  （`ExitGuardState` / `intercept_exit_for_running_tasks`）、`src/lib/shell/exit-guard*.ts`、
+  `src/components/exit-confirm/ExitConfirmGuard.tsx`（`layout.tsx` 根布局挂载）
 
 #### FR-ST-04 数据库工具
 
@@ -2415,8 +2430,26 @@
 #### FR-MC-01 工坊 MCP
 
 - 状态：已上线（会话与界面共享同一份 production；stdio / http 双入口有真实进程冒烟判据）
-- 需求：外部 AI 客户端可经 MCP 端到端指挥工坊创作：24 个工具
-  （会话 / 元信息 / 剧本 / 角色 / 分镜 / 生图 / 视频 / 合成 / 绑工作流 / 分析 / 状态 / codefilm）。
+- 需求：外部 AI 客户端可经 MCP 端到端指挥工坊创作：49 个工具
+  （会话 / 元信息 / 剧本 / 角色 / 分镜 / 生图 / 视频 / 合成 / 绑工作流 / 分析 / 状态 / 音频 / 系列与资产目录 / codefilm）。
+- 系列与资产目录面（ISSUE 7038）：`workshop_list_series` / `workshop_create_series` /
+  `workshop_list_episodes` / `workshop_create_episode` / `workshop_list_series_assets` /
+  `workshop_create_series_asset` / `workshop_link_series_asset` / `workshop_unlink_series_asset` /
+  `workshop_promote_character_to_series` / `workshop_list_assets` / `workshop_add_to_asset_library`；
+  `workshop_create_session` 与 `run.start`（含 `workshop_run_to_next_stop`）接受 `episodeId`
+  把项目挂到集；`workshop_set_meta` 可写 `visualBible` / `negativeExtra`，重算角色与镜头提示词并
+  并入生图 / 生视频 / 成片提示词，项目挂集时同步落系列级 `kind=style` 资产；`list_assets` /
+  `add_to_asset_library` 读写的即界面资产库同一张表。
+- 音频面：角色 `voiceId` 绑定音色（缺省回落 `voice.timbre`），新增
+  `workshop_list_voices` / `workshop_set_shot_audio` / `workshop_upload_audio` /
+  `workshop_set_bgm` / `workshop_set_subtitles` 五个工具；逐镜 TTS 复用工作流库任务链并回写
+  `shot.audioUrl`；会话级 BGM / 字幕配置落 `data/workshop-audio/<sessionId>.json`；
+  `workshop_compose_final` 接受 `audio { dialogue, bgm, loudnorm }`（BGM 缺省沿用会话设置），
+  合成后黑帧 / 冻结 / 静音观感自检读数随回包 `audit` 返回。
+- 视觉面：`workshop_get_image` 按 `sessionId + shotId` / `sessionId + characterId` / `url`
+  读取图片并回 MCP `image` 内容块（base64 + mimeType，默认最长边降采样到 1024）；`workshop_generate_image`
+  支持 `returnImage: true` 单镜同步取回 image 块；ComfyUI 产物与首帧/定妆照引用统一为可取回的应用产物地址
+  （`/api/generated/...`，回包引用可被 `new URL()` 解析）。
 - 行为与验收：两个 transport（stdio / http，`pnpm mcp:stdio` /
   `pnpm mcp:http`）；**只可达本机回环**；HTTP origin 逐条登记
   （`MCP_HTTP_ALLOWED_ORIGINS`，不做通配）。会话绑定界面项目
@@ -2427,7 +2460,8 @@
   `workshopDb`（只读写 `run` 列，不碰内容列）；MCP 是纯 Node 宿主，静态可达面内不许出现
   `import "server-only"`（由 `tests/lib-node-only-declarations.test.ts` 判），两个入口的
   `initialize + tools/list` 由 `tests/mcp-entry-smoke.test.ts` 起真子进程判。
-- 落点：`src/server/mcp/workshop-mcp.ts`、`src/server/workshop/production-bridge.ts`（桥）、
+- 落点：`src/server/mcp/workshop-mcp.ts`、`src/server/mcp/workshop-catalog-tools.ts`、
+  `src/server/api/workshop-catalog-executor.ts`、`src/server/workshop/production-bridge.ts`（桥）、
   `tools/workshop-mcp-stdio.ts`、`tools/workshop-mcp-http.ts`、`docs/workshop-mcp.md`
 
 #### FR-MC-02 comfyapp:// 深链
@@ -2439,8 +2473,11 @@
   （导航后 2s 内页面失焦视为 OS 已接管，否则提示安装）；
   注册入口跨平台（`register-comfyapp-protocol.ps1` /
   `install-comfyapp-helper.ps1` / `api/helper/{install,status}`）。
-  已知风险：helper 由外部实现，需单独审计防任意网页利用本机路径
-  （P3 卫生条目）。
+  审计结论（台账原 P3 卫生「helper 需单独审计」已据此划掉）：helper 只认
+  `comfyapp://open?path=`，`GetFullPath` 归一后限定落在 `<root>\generated`
+  （多检出共享产物根 `COMFYAPP_GENERATED_ROOT` 与 TS 侧 `generatedRoot()` 同形），
+  越界即拒；白名单根与 `generatedRoot()` 的跨语言配对由
+  `tests/artifact-layout-single-source.test.ts` 守着。
 - 落点：`src/lib/external-open.ts`、
   `src/server/api/routers/task.ts`（`openFolder`）
 
@@ -2556,6 +2593,10 @@
   `production.shots` JSON 列保留，逐项录入即可迁移，不自动改写存量。
   ⑤ 视觉圣经作为 `kind=style` 资产的 `data` 录入后，可通过 `film.create` 的 `visualBible` /
   `negativeExtra` 并入每镜正向 / 负向提示词（ISSUE #5283）——不新增 DB 列，与 `styleSlug` 风格锚可同时生效。
+  ⑥ **MCP·CLI 可达（ISSUE 7038）**：系列 / 季·集 / 系列资产 / 资产库均有 MCP 最小集
+  （列出 / 新建 / 引用 / 解除引用 / 角色提升 / 加入资产库）；会话 `visualBible` / `negativeExtra`
+  经 `workshop_set_meta` 写入后并进提示词与成片；`create_session` / `run.start` / CLI `--episode`
+  支持把项目挂到 `episodeId`，成片经 `episode.projectId` 归到集；`list_series_assets` 回的资产与界面资产库同源。
 - 落点（现状）：`character` 实体表与 `episode_character` 关联表（`series` 级角色库，字段对齐
   `Character`）；系列角色库 tRPC router（`characters` / `createCharacter` / `updateCharacter` /
   `deleteCharacter` / `episodeCharacters` / `characterEpisodes` / `linkCharacter` /
@@ -2634,7 +2675,14 @@
   经标准契约口 `lora-name` / `lora-strength` 落到作者连线的 LoraLoader 端口——
   与 seed 口同款「连线才生效」口径，没连的工作流 unmatched 如实提示；
   ④ 视觉一致性评审可用（#2479：生图 rubric 对照定妆照）。
-- 落点：`src/lib/workshop/types.ts`（角色字段）、
+  ⑤ 自主 run 同样可达：拆镜时向模型要出场角色名，按已有角色名单匹配成 `characterIds`，
+  匹配不到的名字在 run 日志点名；逐镜生图在镜头无自带参考图时按出场顺序注入各角色定妆照
+  （identity 职责），镜头自带图时不抢槽位。
+- 落点：`src/server/agent/run-engine-execs-script.ts`（自主分镜角色关联）、
+  `src/lib/workshop/script-parse.ts`（角色名匹配共用规则）、
+  `src/lib/workshop/acting-reference.ts` + `src/lib/workshop/reference-roles.ts`（定妆照收集与回落）、
+  `src/server/agent/run-images.ts`（自主生图注入）、
+  `src/lib/workshop/types.ts`（角色字段）、
   `src/components/workshop/CharacterDesigner.tsx` + `hooks/use-character-lora-options.ts`（绑定 UI）、
   `src/lib/workflow/workflow-exposed-params.ts` / `workflow-param-classes.ts`（契约口）、
   `src/lib/workshop/workflow-encapsulation.ts`（值映射）、
@@ -2655,6 +2703,8 @@
   ⑧ 镜头版本（ISSUE #5503）：可「存一版」（原因必填、版本号严格递增）、锁定定稿（锁定版不能继续派生）、
   两版结构化 diff（提示词 / 参考图 / seed / 模型 / 结果图等键路径）、回滚（复制目标快照为新版本，不抹历史）、
   分支试拍（独立 branch 栈，不污染主线）。当前落本机版本库；项目内 JSON 列迁实体属 G-PROJ。
+  ⑨ 自主链路的逐镜生图在昂贵出图前复核角色引用：镜头指向不存在的角色 ⇒ 阻断本轮生图并把 run 落 failed，
+  其余质量口径（提示词未重算 / 时长 / 台词 / 轴线）仍只记日志。
 
 #### FR-QA-04 生图质量口径
 
@@ -2869,13 +2919,26 @@
 
 #### FR-AG-04 MCP 工具面覆盖六阶段 + 一键跑完
 
-- 状态：计划中
-- 需求：六阶段各有对应 MCP 工具，并有一个**复合工具**一次调用跑完指定阶段序列。
-- 行为与验收：① 六阶段工具齐备（现状：24 个工具已覆盖）；
-  ② 新增复合工具：一次调用指定阶段序列，返回**可轮询的 run id**（不是让外部 AI 自己编排）；
-  ③ 工具清单与 `SERVER_INSTRUCTIONS` **一致**（#2475 已闭环：原说明谎称「成片合成暂未提供」，
-  已补第 7 步 `workshop_compose_final`）。
-- 落点：`src/server/mcp/workshop-mcp.ts`
+- 状态：已上线
+- 需求：六阶段各有对应 MCP 工具，并有一个**复合工具**一次调用跑完指定阶段序列；
+  长片批量工具不再产生每镜两次以上的工具往返。
+- 行为与验收：① 六阶段工具齐备（`workshop_generate_image` / `workshop_submit_video`
+  支持 `shotIds` 批量与 `only: "missing" | "stale"` 过滤，`workshop_poll_task` /
+  `workshop_poll_video` 支持批量，逐镜返回 `{ ok, failed: [{ shotId, error }] }`）；
+  ② 复合工具 `workshop_run_to_next_stop` 薄封装应用内 `run.start`，复用既有 run 引擎
+  与 `getRunStatus` 有界轮询到 `awaiting_approval / done / failed`（含 `paused` /
+  `cancelled`）停点返回当前 run 与 action；stdio 经应用执行器启动同一份 run，
+  应用内宿主拉起引擎；返回时与界面 run 状态一致；`waitSeconds` 有界（上限 60），
+  到点未停返回 `pending: true` 可再次调用；
+  ③ `workshop_get_session` 支持 `include?: ("script" | "characters" | "scenes" | "shots")[]`
+  投影（缺省只回镜头摘要：id / 序号 / 状态 / 有无图 / 有无片 / 评审结论），
+  镜头支持 `shotOffset` / `shotLimit` 分页，`shotDetail: "full"` 才回镜头全文；
+  ④ 工具清单与 `SERVER_INSTRUCTIONS` **一致**（含批量、投影与 `workshop_run_to_next_stop`
+  的推荐用法）。
+- 落点：`src/server/mcp/workshop-mcp.ts`、`src/server/mcp/workshop-mcp-parts.ts`、
+  `src/server/mcp/workshop-run-next-stop-tool.ts`、`src/server/mcp/workshop-session-projection.ts`、
+  `src/server/mcp/workshop-media-batch.ts`、`src/server/workshop/orchestrator.ts`、
+  `src/server/workshop/app-client.ts`、`src/server/api/routers/workshop.ts`
 
 #### FR-AG-05 机器面可观测与干预
 
@@ -2899,10 +2962,13 @@
   `11`=paused、`12`=cancelled；`--json` 输出始终带 `outcome` 字段；非 JSON 模式
   在停点直接打印「下一步该跑的命令」；
   ⑤ 干预只影响被干预的那一镜（不牵连已完成项）。
+  ⑥ 系列 / 资产目录面与集归属接入机器面（ISSUE 7038）：`workshop_create_session` / `run.start` /
+  `workshop_run_to_next_stop` 支持 `episodeId`（把项目挂到集，成片随集归档）；系列 / 集 /
+  系列资产 / 资产库的最小 MCP 工具集与 CLI `--episode` 贯通，与界面共享同一份数据。
 - 落点：`src/server/api/routers/run.ts`、`src/lib/production/run-control.ts`、
   `src/server/agent/run-engine.ts`、`src/server/mcp/workshop-mcp.ts`、
-  `src/server/mcp/workshop-run-control-tool.ts`、`scripts/platform/agent-film.mjs`、
-  `src/components/agent-run/*`
+  `src/server/mcp/workshop-run-control-tool.ts`、`src/server/mcp/workshop-catalog-tools.ts`、
+  `scripts/platform/agent-film.mjs`、`src/components/agent-run/*`
 
 #### FR-AG-06 自主成片执行前预估 + 花费上限判定
 
@@ -2964,9 +3030,13 @@
   产物文件复制进 `generated/assets/<assetId>/`（删除原任务不影响资产，反之亦然）；
   ④ 部分产物复制失败时如实回报「成功 n 条、跳过 m 条」，不是静默全成；
   ⑤ 查重 → 复制 → 插行在同一写事务内（#6062）：重复点击只落一行一份文件，插行失败时库行回滚并清理已复制文件。
+  ⑥ MCP 同源可达（ISSUE 7038）：`workshop_add_to_asset_library({ sessionId, shotId, category?, scope?, subdir? })`
+  走同一 `asset.createFromTask` 把镜头已生成图入库；`workshop_list_assets` 回界面资产库同一张表，
+  支持范围 / 分类 / 媒体类型 / 项目 / 关键词筛选。
 - 落点：`src/components/studio/history/HistoryTaskCard.tsx`（按钮）、
   `src/components/studio/assets/AddToAssetLibraryDialog.tsx`（弹窗）、
   `src/server/api/routers/asset.ts`（`asset.createFromTask`）、
+  `src/server/api/workshop-catalog-executor.ts`、`src/server/mcp/workshop-catalog-tools.ts`、
   `src/lib/media/asset-store.ts`（产物复制）
 
 #### FR-AL-03 完整生成参数快照
@@ -3232,7 +3302,8 @@
   `/api/workshop-api/generate`，两条链路都不新造，有界并发 2；④ 失败有按条可读的出口；
   ⑤ 本地通道逐张结果记 taskId，「取消生成」打 `cancelTask` 后退订 SSE 并落到已取消；
   远端通道无任务行，按钮禁用并说明；脸库无持久化表，刷新后不恢复在途任务（本期范围外）。
-- 落点：`src/components/studio/faces/hooks/use-face-library.ts`（编排，规范 17 ②）、
+- 落点：`src/components/studio/research/hooks/use-research-library.ts`（编排，规范 17 ②；
+  脸库与服饰 / 装饰 / 特效库共用同一份引擎，脸库只给 `faces/FaceLibrary.tsx` 的配置）、
   `src/components/studio/hooks/use-library-selection.ts`（勾选态）、
   `src/components/studio/hooks/library-image-task.ts`（SSE 退订与取消落定）、
   `src/components/ui/use-copy-feedback.ts`（复制唯一出口）、

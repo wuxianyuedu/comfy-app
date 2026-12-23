@@ -37,7 +37,7 @@ export const fileSink: SlowQuerySink = {
         return;
       }
     } catch {
-      /* stat 失败不阻断追加 */
+      /* catch-ignore: stat 失败不阻断追加 */
     }
     fs.appendFileSync(file, `${line}\n`, "utf8");
   },
@@ -67,7 +67,7 @@ export function createDbSlowQueryLogger(opts: {
     try {
       sink.appendLine(file, JSON.stringify(record));
     } catch {
-      /* 采集是旁路：写失败只少一条读数，绝不影响查询本身 */
+      /* catch-ignore: 采集是旁路：写失败只少一条读数，绝不影响查询本身 */
     }
   };
 }

@@ -16,7 +16,7 @@
 | 维度         | 选型                                  | 说明                                                                                                                           |
 | ------------ | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | 框架         | Next.js 16.5（App Router, Turbopack） | `next dev --turbopack` 开发                                                                                                    |
-| 语言         | TypeScript 7（strict）                | `tsc --noEmit` 零错误为提交门槛                                                                                                |
+| 语言         | TypeScript 6（strict）                | `tsc --noEmit` 零错误为提交门槛                                                                                                |
 | 全栈类型安全 | tRPC 11 + @tanstack/react-query       | superjson 序列化                                                                                                               |
 | ORM          | Drizzle ORM + SQLite                  | schema 在 `src/server/db/schema.ts`，服务端驱动以 `src/server/db.ts` 的 import 为准，数据访问收敛到 `src/lib/core/repository*` |
 | 认证         | better-auth                           | 会话接入 tRPC context；版本以 `package.json` 为准                                                                              |
@@ -357,7 +357,7 @@ CHANGELOG 写**对外差异**。完整细则见
 | 门禁     | 命令                                                                   | 要求                                                                    |
 | -------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | 类型     | `pnpm typecheck`（tsc --noEmit）                                       | 零错误                                                                  |
-| Lint     | `pnpm lint`（eslint 9）                                                | 零 error                                                                |
+| Lint     | `pnpm lint`（oxlint，判决配置 `oxlint.parity.config.mjs`）             | 零错误零警告（`--deny-warnings`）                                       |
 | 格式     | `pnpm format:check`（oxfmt，改动面）／`pnpm format:report`（全量盘点） | 改动面零 diff；printWidth 迁移存量用 `report` 查，见文档集 13 §13.5.1.1 |
 | 单测     | `pnpm test`（vitest）                                                  | 全绿；纯函数必须覆盖                                                    |
 | 生产构建 | `pnpm build`（next build）                                             | 涉及构建链改动时必跑                                                    |

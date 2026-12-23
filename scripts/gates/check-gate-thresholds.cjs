@@ -1,49 +1,26 @@
 #!/usr/bin/env node
 /**
- * check-gate-thresholds.cjs —— 「判据自己的数值」也要有账（ISSUE #2156）
+ * check-gate-thresholds.cjs —— 「判据自己的数值」也要有账。
  *
- * ── 为什么要有这一格 ──────────────────────────────────────────
- *
- * `scripts/check-*.cjs` 那几十份判据把「什么算违规」钉在源码里的一批数值上（R5 的 900、函数长度
- * 400、孪生 0.75 / 60…）。而**把这些数值调松，没有任何一格会红**：`check-file-structure.cjs`
- * 判的是「这份文件超没超 900」，不是「这条判据里的 900 还是不是 900」。于是一条只改阈值的
- * PR 本地全绿、CI 全绿、评审一眼看不出来，落进 `master` 之后那道闸对所有人事后失效 ——
- * 而且**没有一条红可查**。本判据把这层「没人看的放宽」变成「必须显形」：
- * 想放宽就得同时改源码与账，两处一起动才不红，而账里那一行会记下**从多少改到多少**。
- *
- * ── 账的形状与「方向逐条记」这条口径 ──────────────────────────
- *
- * 账里有多少条由脚本自己念（跑一次即知，散文里不抄 —— 抄一份就会与判据文件漂移）。三档是
- * **扫出来**才知道的，不是先设想好的：
- *   · `threshold` 阻断阈值：有的越大越松（R5 的 900），有的越大越严（孪生的 `MIN_LINES`）——
- *     所以方向**逐条记**在账里（`strictness`），不按全局符号推；
- *   · `floor` 防静默失效的地板（`MIN_DUTIES` / `MIN_ENTRIES` / `MIN_CHUNKS`…）：**变小**才是危险
- *     （提取坏了退化成「0 条、全绿」），方向与第一档相反；
- *   · `report` 不是松紧量（探测预算、搜索窗口、版本戳）：漂移只报不拦 —— 否则这条判据会因为
- *     一个无关的超时调整而红，那正是逼人去加旁路的头号成因。
- *
- * ── 它判的四件事 + 一件自证 ──────────────────────────────────
- *
- *   1. 账 ⇄ 源码 数值相等（漂移即红，并说出是**变松**还是变严）；
- *   2. 同组必须同数（R5 与 infra 那两把 900 —— 只改一把 = 半边失效）；
- *   3. 这些判据文件里出现、而账里没有的顶层数值 ⇒ 红（不承重的也以 `kind:"report"` 入账：
- *      入账这个动作本身就是那次判断）。**扫描根是磁盘现算的「门禁链按名字调起的判定脚本」
- *      ∪ `scripts/check-*.cjs` 名字族兜底**（ISSUE #2383），不是「账上点名的文件」—— 后者
- *      让整份没进账的新判据永远不被扫（ISSUE #2188 的立案现场）；而"顶层具名"两向都认
- *      `export`（ISSUE #2236：可见性不是承重与否的分界）。
- *   4. 相对主干账变松而未签字（`movedFrom` + `movedIssue`）⇒ 红；
- *   5. 自证：账非空、每条都定位得到 —— 正则写漂会让「比对了 0 条」与「全部一致」长得一样。
- *
+ * 判四件事：① 账 ⇄ 源码数值相等（漂移即红）；② 同组同数；③ 判据文件里未入账的
+ * 顶层数值 ⇒ 红（扫描根从磁盘现算，含门禁链脚本与 check-*.cjs）；④ 相对主干变松
+ * 未签字（movedFrom + movedIssue）⇒ 红。另外复算覆盖率门槛表（thresholds-*.mjs）
+ * 的键与维度：任何下降同样要签字（coverage-threshold-ratchet.cjs）。
  * 用法：node scripts/gates/check-gate-thresholds.cjs [--report|--json]
- * 退出码：0 一致；1 有漂移 / 未入账 / 组内不一致 / 变松未签字；2 账读不到（不构成结论）。
- * `analyze()` 与 IO 分开导出，是为了让「方向反了会不会红」这种判据能被真喂假值测出来
- * （同 `base-check` 那一家：判断是纯函数，效应才碰盘）。
+ * 退出码：0 一致；1 有漂移 / 未入账 / 组内不一致 / 变松未签字；2 账读不到。
+ * `analyze()` 与 IO 分开导出，便于喂假值测「方向反了会不会红」。
  */
 const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync, spawnSync } = require("node:child_process");
 
 const { gateChainPaths } = require("./gate-chain-scripts.cjs");
+const {
+  analyzeCoverageThresholds,
+  loadBaselineCoverageThresholds,
+  loadCurrentCoverageThresholds,
+  readSignedDrops,
+} = require("./coverage-threshold-ratchet.cjs");
 
 /* 仓库根可以被 `--root` 指到另一棵树（ISSUE #5560：`pnpm ship` 的阶段 0 在合并态上
  * 复算这一条）。解析只有一份实现（`gate-root.cjs`），缺值退 2 不许猜。 */
@@ -412,7 +389,14 @@ function scanJudgeFiles() {
         .filter((e) => e.isFile() && /^check-.*\.cjs$/.test(e.name))
         .map((e) => path.relative(ROOT, path.join(dir, e.name)).split(path.sep).join("/")),
   );
-  return [...new Set([...chain, ...checkFamily])];
+  const coverageDir = path.join(ROOT, "scripts", "gates", "coverage");
+  const coverageFiles = fs.existsSync(coverageDir)
+    ? fs
+        .readdirSync(coverageDir)
+        .filter((name) => /^thresholds-.*\.mjs$/.test(name))
+        .map((name) => `scripts/gates/coverage/${name}`)
+    : [];
+  return [...new Set([...chain, ...checkFamily, ...coverageFiles])];
 }
 
 /**
@@ -482,6 +466,22 @@ function main(argv = process.argv.slice(2)) {
     masterEntries: masterLedger(),
     scanFiles: scanJudgeFiles(),
   });
+  try {
+    const current = loadCurrentCoverageThresholds(ROOT).thresholds;
+    const baseline = loadBaselineCoverageThresholds(ROOT);
+    const coverage = analyzeCoverageThresholds({
+      current,
+      baseline: baseline === null ? null : baseline.thresholds,
+      signedDrops: readSignedDrops(ROOT),
+    });
+    problems.push(...coverage.problems);
+    notes.push(...coverage.notes);
+  } catch (error) {
+    process.stdout.write(
+      `[gate-thresholds] 覆盖率门槛读数失败：${error instanceof Error ? error.message : String(error)} ⇒ 不构成结论\n`,
+    );
+    return 2;
+  }
   if (absent.length > 0) {
     process.stdout.write(
       `[gate-thresholds] ${absent.length} 条账目的源文件不在这棵树上（合并态快照 / 稀疏检出，不算陈旧）：` +
@@ -513,7 +513,7 @@ function main(argv = process.argv.slice(2)) {
   return REPORT_ONLY ? 0 : 1;
 }
 
-module.exports = { analyze, isLooser, num, main, MIN_ENTRIES };
+module.exports = { analyze, isLooser, num, main, MIN_ENTRIES, scanJudgeFiles };
 
 if (require.main === module) {
   process.exit(main());

@@ -18,7 +18,11 @@ import { TRPCError } from "@trpc/server";
 import { workflowTemplateRepository } from "~/lib/core/repository";
 import { invalidateWorkflowDetailCache } from "~/lib/comfyui/workflow-detail";
 import { isPlainRecord } from "~/lib/is-record";
-import type { WorkflowTemplate } from "~/server/db/schema";
+import {
+  parseJsonColumn,
+  parseNullableJsonColumn,
+  type WorkflowTemplate,
+} from "~/server/db/schema";
 
 import { remapForUpdate, type BrokenWire } from "./workflow-update-remap";
 import { parseModesJson } from "./workflow-types";
@@ -109,8 +113,12 @@ export async function copyLocalWorkflowToOnline(input: {
       const updated = await workflowTemplateRepository.update(twin.id, {
         rawJson: existing.rawJson,
         positions: existing.positions,
-        paramMap: remap.paramMap,
-        workflowIO: remap.workflowIO,
+        paramMap: parseJsonColumn("workflowTemplate.paramMap", remap.paramMap, twin.id),
+        workflowIO: parseNullableJsonColumn(
+          "workflowTemplate.workflowIO",
+          remap.workflowIO,
+          twin.id,
+        ),
         taskType: existing.taskType,
         modes: existing.modes,
         defaultMode: existing.defaultMode,

@@ -68,6 +68,7 @@ const EXT_TO_MIME: Record<string, string> = {
   ogg: "audio/ogg",
   flac: "audio/flac",
   aac: "audio/aac",
+  opus: "audio/opus",
 };
 
 const MIME_TO_EXT: Record<string, string> = {
@@ -92,6 +93,8 @@ const MIME_TO_EXT: Record<string, string> = {
   "audio/mp4": "m4a",
   "audio/x-m4a": "m4a",
   "audio/ogg": "ogg",
+  "audio/webm": "webm",
+  "audio/opus": "opus",
   "audio/flac": "flac",
   "audio/aac": "aac",
 };

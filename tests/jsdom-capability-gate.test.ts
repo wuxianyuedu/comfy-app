@@ -93,7 +93,7 @@ describe("jsdom 能力缺口的处置（精确白名单 + 计数 + 原样转发�
         type: "not-implemented",
         /* 故意喂错型（message: 42）——判的就是「形状不对的输入不许炸处置器」。
            类型层不让直说，就地豁免这一格（B5 清账：文件级豁免收到行级）。 */
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 类型层无法表达此处形状（测试夹具或边界已自行校验），刻意断言
         message: 42 as unknown as string,
       }),
     ).toBe(false);

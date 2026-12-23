@@ -1,3 +1,5 @@
+import type { JsonColumnType } from "./json-columns";
+
 /**
  * 工坊四处持久化表（#6444 拆件）：MCP 会话 / 草稿 / production 主体 / 资产。触到
  * `schema.ts` 的 400 行口径后「只拆不改」搬来，schema.ts 末尾原样再导出。
@@ -20,11 +22,22 @@ export const workshopSession = sqliteTable(
     type: text("type").notNull().default("short_video"),
     tone: text("tone").notNull().default(""),
     logline: text("logline").notNull().default(""),
+    visualBible: text("visualBible").notNull().default(""),
+    negativeExtra: text("negativeExtra").notNull().default(""),
     idea: text("idea").notNull().default(""),
     scriptMarkdown: text("scriptMarkdown").notNull().default(""),
-    scenes: text("scenes", { mode: "json" }).notNull().default("[]"),
-    characters: text("characters", { mode: "json" }).notNull().default("[]"),
-    shots: text("shots", { mode: "json" }).notNull().default("[]"),
+    scenes: text("scenes", { mode: "json" })
+      .notNull()
+      .default("[]")
+      .$type<JsonColumnType<"workshopSession.scenes">>(),
+    characters: text("characters", { mode: "json" })
+      .notNull()
+      .default("[]")
+      .$type<JsonColumnType<"workshopSession.characters">>(),
+    shots: text("shots", { mode: "json" })
+      .notNull()
+      .default("[]")
+      .$type<JsonColumnType<"workshopSession.shots">>(),
     stage: text("stage").notNull().default("script"),
     /** 绑定的界面项目（#2482）：proj_* 即 production.id。非空 = 会话与界面共享
      *  同一份真值（权威读在 production，会话内容列退化为写时镜像）；
@@ -59,9 +72,18 @@ export const workshopDraft = sqliteTable(
     tone: text("tone").notNull().default(""),
     logline: text("logline").notNull().default(""),
     scriptMarkdown: text("scriptMarkdown").notNull().default(""),
-    scenes: text("scenes", { mode: "json" }).notNull().default("[]"),
-    characters: text("characters", { mode: "json" }).notNull().default("[]"),
-    shots: text("shots", { mode: "json" }).notNull().default("[]"),
+    scenes: text("scenes", { mode: "json" })
+      .notNull()
+      .default("[]")
+      .$type<JsonColumnType<"workshopDraft.scenes">>(),
+    characters: text("characters", { mode: "json" })
+      .notNull()
+      .default("[]")
+      .$type<JsonColumnType<"workshopDraft.characters">>(),
+    shots: text("shots", { mode: "json" })
+      .notNull()
+      .default("[]")
+      .$type<JsonColumnType<"workshopDraft.shots">>(),
     createdAt: dateNotNull("createdAt")
       .notNull()
       .$defaultFn(() => new Date()),
@@ -89,20 +111,40 @@ export const production = sqliteTable(
     type: text("type").notNull().default("short_video"),
     tone: text("tone").notNull().default(""),
     logline: text("logline").notNull().default(""),
+    visualBible: text("visualBible").notNull().default(""),
+    negativeExtra: text("negativeExtra").notNull().default(""),
     scriptMarkdown: text("scriptMarkdown").notNull().default(""),
-    scenes: text("scenes", { mode: "json" }).notNull().default("[]"),
-    characters: text("characters", { mode: "json" }).notNull().default("[]"),
-    shots: text("shots", { mode: "json" }).notNull().default("[]"),
+    scenes: text("scenes", { mode: "json" })
+      .notNull()
+      .default("[]")
+      .$type<JsonColumnType<"production.scenes">>(),
+    characters: text("characters", { mode: "json" })
+      .notNull()
+      .default("[]")
+      .$type<JsonColumnType<"production.characters">>(),
+    shots: text("shots", { mode: "json" })
+      .notNull()
+      .default("[]")
+      .$type<JsonColumnType<"production.shots">>(),
     /** 完成状态（阶段游标 + rendered 等），两侧一致展示的唯一来源（Phase 3d）。 */
-    progress: text("progress", { mode: "json" }).notNull().default("{}"),
+    progress: text("progress", { mode: "json" })
+      .notNull()
+      .default("{}")
+      .$type<JsonColumnType<"production.progress">>(),
     /** AI 自主执行 run 的协调状态（审批粒度 / 生命周期 / 每镜已处理 rev 快照，Phase 6）。
      *  由 run 控制端点单独写，不进工坊的 production 自动保存载荷（字段所有权）。 */
-    run: text("run", { mode: "json" }).notNull().default("{}"),
+    run: text("run", { mode: "json" })
+      .notNull()
+      .default("{}")
+      .$type<JsonColumnType<"production.run">>(),
     /** 整份剧本的 AI 评审判定 + 轮次历史（FR-QA-07 ② · #2477 的「剧本评审位」）。
      *  形状 `{ review, reviewHistory }`，归一在 `~/lib/production/review-types` 的
      *  `normalizeScriptReviewState`；写入口是 `server/agent/review.ts` 的 `reviewScript`
      *  （经 `patchContent` 的 `scriptReview`）。工坊自动保存不碰这列（字段所有权同 run）。 */
-    scriptReview: text("scriptReview", { mode: "json" }).notNull().default("{}"),
+    scriptReview: text("scriptReview", { mode: "json" })
+      .notNull()
+      .default("{}")
+      .$type<JsonColumnType<"production.scriptReview">>(),
     createdAt: dateNotNull("createdAt")
       .notNull()
       .$defaultFn(() => new Date()),
@@ -147,7 +189,7 @@ export const asset = sqliteTable(
     sourceTaskId: text("sourceTaskId"),
     prompt: text("prompt"),
     negativePrompt: text("negativePrompt"),
-    params: text("params", { mode: "json" }),
+    params: text("params", { mode: "json" }).$type<JsonColumnType<"asset.params">>(),
     workflowName: text("workflowName"),
     createdAt: dateNotNull("createdAt")
       .notNull()

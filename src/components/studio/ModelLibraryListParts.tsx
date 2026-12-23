@@ -219,7 +219,7 @@ export const ModelList = ({
   selectedId: string | null;
 }) => {
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
-  // oxlint-disable-next-line react/incompatible-library
+  // oxlint-disable-next-line react/incompatible-library -- 库返回可变对象且只在渲染期只读，此调用刻意豁免
   const virtualizer = useVirtualizer({
     count: items.length,
     getScrollElement: () => scrollEl,

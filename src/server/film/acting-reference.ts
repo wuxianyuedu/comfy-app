@@ -1,3 +1,4 @@
+/* sequential-await: 顺序依赖：后一步要用前一步的结果 */
 /**
  * 角色表演参考视频生成（ISSUE #5296）：把已确认的定妆照变成一条短参照（开口/转头/眨眼/
  * 呼吸 + 声音提示），供后续镜头作为表演锚点。复用图类工作流的首帧封装与视频工作流的
@@ -23,7 +24,6 @@ export const ACTING_REF_FPS = 16;
 
 async function waitForActingVideo(taskId: string): Promise<string> {
   for (let attempt = 0; attempt < FIRST_FRAME_WAIT.maxAttempts; attempt++) {
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：后一步要用前一步的结果
     const row = await taskRepository.findExecutionProgress(taskId);
     if (!row) {
       throw new Error("表演参考任务已不存在（可能被删除）");
@@ -39,7 +39,6 @@ async function waitForActingVideo(taskId: string): Promise<string> {
       }
       return video.localPath;
     }
-    // oxlint-disable-next-line no-await-in-loop -- 顺序依赖：退避后才再查
     await new Promise((resolve) =>
       setTimeout(resolve, backoffDelayMs({ ...FIRST_FRAME_WAIT, attempt })),
     );

@@ -1133,7 +1133,7 @@ describe("启动期重复判定的短路（ISSUE #1687）", () => {
 
   it("端口族残留回收不受自编排影响（reconcilePort 必须始终跑）", () => {
     const body = launcher.slice(
-      launcher.indexOf("let portSummary"),
+      launcher.indexOf('timeline.begin("port-reclaim"'),
       launcher.indexOf('status("port-ready"'),
     );
     expect(

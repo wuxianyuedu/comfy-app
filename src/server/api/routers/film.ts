@@ -107,6 +107,8 @@ export const filmRouter = createTRPCRouter({
     .input(
       z.object({
         projectId: z.string().min(1),
+        visualBible: z.string().max(8000).optional(),
+        negativeExtra: z.string().max(4000).optional(),
         videoWorkflowId: z.string().optional(),
         imageWorkflowId: z.string().optional(),
         /** 逐镜对白 T2S 工作流 id（ISSUE #5244）。 */

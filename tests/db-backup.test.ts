@@ -47,7 +47,7 @@ function seedDb(rows = ["a", "b"]): void {
     try {
       db.close();
     } catch {
-      /* 忽略 */
+      /* catch-ignore: 测试清理夹具的失败可忽略，不影响断言 */
     }
   }
 }

@@ -375,7 +375,25 @@ pub fn mark_launch_failed(project_root: &str, message: &str) {
     log_launch_line(project_root, "error", &format!("启动失败：{message}"));
     log_startup_report(project_root, "启动失败（上面的报告就是现场）");
 
-    let payload = serde_json::json!({
+    match write_launch_failure_status(project_root, message, false) {
+        Ok(()) => log::error!("[ComfyAPP] launch failed (reported on the splash): {message}"),
+        Err(e) => log::warn!(
+            "[ComfyAPP] cannot write {}: {e:?}",
+            status_file_path(project_root).display()
+        ),
+    }
+}
+
+/// 写启动失败状态文件；`panic` 为 true 时额外带上 `panic: true` 供启动页 / 诊断区分。
+///
+/// 不在这里写日志：panic hook 调用它时必须避免再碰 logger（panic 可能正发生在
+/// 持有日志锁的路径上）；普通失败路径的日志由 [`mark_launch_failed`] 负责。
+fn write_launch_failure_status(
+    project_root: &str,
+    message: &str,
+    panic: bool,
+) -> std::io::Result<()> {
+    let mut payload = serde_json::json!({
       // 判据与 `get_launch_status` 的消费方（启动页 `updateUI`）对齐：
       // `progress` 保持 < 1，否则页面会把 100% 的前缀画成「✓」——一次失败
       // 于是看起来像「成功但没打开」。
@@ -397,17 +415,39 @@ pub fn mark_launch_failed(project_root: &str, message: &str) {
       },
       "updatedAt": iso_timestamp(),
     });
+    if panic {
+        payload["panic"] = serde_json::Value::Bool(true);
+    }
     let path = status_file_path(project_root);
     if let Some(dir) = path.parent() {
-        if let Err(e) = std::fs::create_dir_all(dir) {
-            log::warn!("[ComfyAPP] cannot create {}: {e:?}", dir.display());
-            return;
-        }
+        std::fs::create_dir_all(dir)?;
     }
-    match atomic_write(&path, &payload.to_string()) {
-        Ok(()) => log::error!("[ComfyAPP] launch failed (reported on the splash): {message}"),
-        Err(e) => log::warn!("[ComfyAPP] cannot write {}: {e:?}", path.display()),
+    atomic_write(&path, &payload.to_string())
+}
+
+/// panic hook 的落盘出口：直接追加 `shell.log` / `shell-launch.log` 并写状态文件。
+///
+/// 全程只走文件 IO，不调用 `log::`：panic 可能发生在 logger 持锁期间，钩子里
+/// 再进 logger 有死锁风险。写失败不在这里继续抛（钩子自己不能再制造 panic）。
+pub fn record_shell_panic(project_root: &str, summary: &str) {
+    if project_root.is_empty() {
+        return;
     }
+    let shell_line = format!(
+        "[{}] [ERROR] [ComfyAPP] shell panic: {summary}\n",
+        local_timestamp()
+    );
+    let _ = write_shell_log_bytes(
+        &shell_log_path(project_root),
+        SHELL_LOG_MAX_BYTES,
+        shell_line.as_bytes(),
+    );
+    let _ = append_line(
+        &launch_log_path(project_root),
+        &launch_log_line("error", &format!("壳 panic：{summary}")),
+    );
+    let _ =
+        write_launch_failure_status(project_root, &format!("桌面壳发生 panic：{summary}"), true);
 }
 
 /// 「一次运行一包」的写点：`log/current/`（规范 §4）。
@@ -2614,6 +2654,40 @@ mod tests {
         });
         assert_eq!(json["fallback"], serde_json::json!(true));
         assert_eq!(json["progress"], serde_json::json!(0));
+    }
+
+    #[test]
+    fn panic_is_recorded_in_shell_log_and_status_file() {
+        let tmp = std::env::temp_dir().join(format!("comfyapp-shell-panic-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).unwrap();
+        let root = tmp.to_str().unwrap();
+        let summary = "thread 'main' panicked at src/lib.rs:42:7: boom";
+
+        record_shell_panic(root, summary);
+
+        let shell_log = std::fs::read_to_string(shell_log_path(root)).unwrap();
+        assert!(
+            shell_log.contains("[ERROR] [ComfyAPP] shell panic:"),
+            "{shell_log}"
+        );
+        assert!(shell_log.contains(summary), "{shell_log}");
+
+        let launch_log = std::fs::read_to_string(launch_log_path(root)).unwrap();
+        assert!(launch_log.contains("壳 panic："), "{launch_log}");
+
+        let status_raw = std::fs::read_to_string(status_file_path(root)).unwrap();
+        let status: serde_json::Value = serde_json::from_str(&status_raw).unwrap();
+        assert_eq!(status["error"], serde_json::json!(true));
+        assert_eq!(status["shellLaunchFailed"], serde_json::json!(true));
+        assert_eq!(status["panic"], serde_json::json!(true));
+        assert!(status["message"].as_str().unwrap().contains("boom"));
+        assert!(status["diagnostics"]["shellLog"]
+            .as_str()
+            .unwrap()
+            .ends_with("shell.log"));
+
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 
     #[test]

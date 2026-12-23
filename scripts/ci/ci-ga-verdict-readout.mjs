@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* sequential-await: 轮询本就是串行等待，并行没有意义 */
 /**
  * `ci-ga-verdict-readout.mjs` —— PR 主列末尾的**承重回读格**（ISSUE #3378 转正）。
  *
@@ -213,8 +214,8 @@ export { errorLogsHint };
  * @param {number} budgetMs 总预算
  */
 export function waitedLabel(nowMs, deadlineMs, budgetMs) {
-  const waitedMin = Math.round(Math.max(0, nowMs - (deadlineMs - budgetMs)) / 60_000);
-  return `已等 ${waitedMin}m / 预算 ${Math.round(budgetMs / 60_000)}m`;
+  const waitedS = Math.max(0, Math.round((nowMs - (deadlineMs - budgetMs)) / 1000));
+  return `已等 ${waitedS >= 60 ? `${Math.floor(waitedS / 60)}m${waitedS % 60}s` : `${waitedS}s`} / 预算 ${Math.round(budgetMs / 60_000)}m`;
 }
 
 /**
@@ -433,7 +434,6 @@ export async function main(io = {}) {
   for (;;) {
     let response;
     try {
-      // oxlint-disable-next-line no-await-in-loop -- 轮询本就是串行等待，并行没有意义
       response = await fetchImpl(url, {
         headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -453,7 +453,6 @@ export async function main(io = {}) {
       log(
         `[ga-readout] 请求失败（连续 ${requestFailures} 次，${Math.round(left / 1000)}s 后继续轮）：${String(error)}`,
       );
-      // oxlint-disable-next-line no-await-in-loop -- 轮询本就是串行等待，并行没有意义
       await sleep(Math.min(backoff, Math.max(0, deadline - now())));
       continue;
     }
@@ -463,7 +462,6 @@ export async function main(io = {}) {
     }
     let payload;
     try {
-      // oxlint-disable-next-line no-await-in-loop -- 轮询本就是串行等待，并行没有意义
       payload = await response.json();
     } catch {
       log("[ga-readout] 应答不是 JSON ⇒ 没取到读数");
@@ -561,14 +559,12 @@ export async function main(io = {}) {
     /* 回调自报身份那条路（#6476 / #6487）：只在本跑那一笔认出了构建号时才问（问的是它自己的日志）。
      * `text` 是实际读到的正文 —— 认不出时靠它把「真没有那一行」与「有、只是判据没认下」分开。
      * 绑定先问一次（按 sn 只发一问）：命中定案时这一问**不发**，缺席 / 未认下时照旧逐字相同。 */
-    // oxlint-disable-next-line no-await-in-loop -- 这一问按 sn 只发一次（缓存挡着），轮询本就串行：并行会把归属读数与状态读数打乱
     if (status.sn !== "" && !(await bind.consult(status)).decided) {
       const { mark = "", text = "" } = identityReadingOf(status.sn);
       lastIdentity = { identityMark: mark, identityText: text };
     }
     /* 「这一笔再等也不会动」⇒ 请 GA 侧再送一次（ISSUE #6506）：判据、累计、准入、发请求与
      * 那句读数全在 `handleStall()` 里（它要在这份文件里做的只有交读数与接回累计）。 */
-    // oxlint-disable-next-line no-await-in-loop -- 重送是轮询里的一步，串行才有意义
     rerunState = await handleStall({
       clockOf: (sn) => callbackBuildClockOf(ownersRun, repo, sn),
       /* 重送与派发那一跳**同一份**请求形状（§12.18）：`sendCallback` 就是那一条。 */
@@ -605,7 +601,6 @@ export async function main(io = {}) {
      * 后者是防假权威：重建不改分支 tip ⇒ 复用同一枚预合并 sha，上一跑的键名完全相同。
      * 每轮先问一次（上面 `consult` 已问过 ⇒ 这里复用缓存，不再发网络）；读不到 / 读失败 ⇒ 判决与改动前逐字相同。 */
     const fold = verdictFromStatus(status);
-    // oxlint-disable-next-line no-await-in-loop -- 按 sn 只发一问（命中轮次已由 consult 问过），轮询本就串行，与上面 status 那一问同一口径。
     const code = unverifiedStatus(status) ? await bind.resolve(status, fold, CODE.NO_FACT) : fold;
     const notOurs = onlyOthersRun(status);
     const stop = stopDecision({ status, code, deadline, at: now() });
@@ -630,7 +625,6 @@ export async function main(io = {}) {
        * （那不是「读作通过」，它仍按认不出折 `2`）。 */
       finalLookWaitedMs = Math.max(0, Math.min(finalLookWaitMs, deadline - now()));
       if (finalLookWaitedMs > 0) {
-        // oxlint-disable-next-line no-await-in-loop -- 这一等是本次重读序的一部分
         await sleep(finalLookWaitedMs);
       }
       if (!json) {
@@ -703,7 +697,6 @@ export async function main(io = {}) {
         `[ga-readout] ${STATUS_PREFIX}：${waiting}（未终态，${waitedLabel(now(), deadline, budgetMs)}），继续等`,
       );
     }
-    // oxlint-disable-next-line no-await-in-loop -- 轮询本就是串行等待，并行没有意义
     await sleep(Math.min(pollMs, Math.max(0, deadline - now())));
   }
 }

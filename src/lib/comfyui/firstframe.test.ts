@@ -89,7 +89,11 @@ describe("synthesizeFirstFrame 等的是库里那一行", () => {
   it("SUCCEEDED 带图：读本地文件、上传进 ComfyUI 的 input 目录", async () => {
     mocks.rows.push(succeeded("/api/generated/ff-task/img_0.png"));
 
-    await expect(mod.synthesizeFirstFrame(opts)).resolves.toBe("ff_ff-task.png");
+    await expect(mod.synthesizeFirstFrame(opts)).resolves.toEqual({
+      imageUrl: "/api/generated/ff-task/img_0.png",
+      inputImageName: "ff_ff-task.png",
+      taskId: "ff-task",
+    });
 
     expect(mocks.readFile).toHaveBeenCalledWith(
       // 精确到整条绝对路径：这一句就是在断言「地址 → 磁盘」走的是共用解析
@@ -157,7 +161,11 @@ describe("synthesizeFirstFrame 等的是库里那一行", () => {
     const pending = mod.synthesizeFirstFrame(opts);
     await vi.advanceTimersByTimeAsync(2000);
 
-    await expect(pending).resolves.toBe("ff_ff-task.png");
+    await expect(pending).resolves.toEqual({
+      imageUrl: "/api/generated/ff-task/img_0.png",
+      inputImageName: "ff_ff-task.png",
+      taskId: "ff-task",
+    });
     expect(mocks.progress).toHaveBeenCalledTimes(2);
   });
 
@@ -168,10 +176,14 @@ describe("synthesizeFirstFrame 等的是库里那一行", () => {
     expect(mocks.cancelTask).toHaveBeenCalledWith("ff-task");
   });
 
-  it("成功路径不触发补偿取消（#4222）", async () => {
+  it("成功路径不触发补偿取消", async () => {
     mocks.rows.push(succeeded("/api/generated/ff-task/img_0.png"));
 
-    await expect(mod.synthesizeFirstFrame(opts)).resolves.toBe("ff_ff-task.png");
+    await expect(mod.synthesizeFirstFrame(opts)).resolves.toEqual({
+      imageUrl: "/api/generated/ff-task/img_0.png",
+      inputImageName: "ff_ff-task.png",
+      taskId: "ff-task",
+    });
     expect(mocks.cancelTask).not.toHaveBeenCalled();
   });
 
