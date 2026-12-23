@@ -2430,8 +2430,16 @@
 #### FR-MC-01 工坊 MCP
 
 - 状态：已上线（会话与界面共享同一份 production；stdio / http 双入口有真实进程冒烟判据）
-- 需求：外部 AI 客户端可经 MCP 端到端指挥工坊创作：38 个工具
-  （会话 / 元信息 / 剧本 / 角色 / 分镜 / 生图 / 视频 / 合成 / 绑工作流 / 分析 / 状态 / 音频 / codefilm）。
+- 需求：外部 AI 客户端可经 MCP 端到端指挥工坊创作：49 个工具
+  （会话 / 元信息 / 剧本 / 角色 / 分镜 / 生图 / 视频 / 合成 / 绑工作流 / 分析 / 状态 / 音频 / 系列与资产目录 / codefilm）。
+- 系列与资产目录面（ISSUE 7038）：`workshop_list_series` / `workshop_create_series` /
+  `workshop_list_episodes` / `workshop_create_episode` / `workshop_list_series_assets` /
+  `workshop_create_series_asset` / `workshop_link_series_asset` / `workshop_unlink_series_asset` /
+  `workshop_promote_character_to_series` / `workshop_list_assets` / `workshop_add_to_asset_library`；
+  `workshop_create_session` 与 `run.start`（含 `workshop_run_to_next_stop`）接受 `episodeId`
+  把项目挂到集；`workshop_set_meta` 可写 `visualBible` / `negativeExtra`，重算角色与镜头提示词并
+  并入生图 / 生视频 / 成片提示词，项目挂集时同步落系列级 `kind=style` 资产；`list_assets` /
+  `add_to_asset_library` 读写的即界面资产库同一张表。
 - 音频面：角色 `voiceId` 绑定音色（缺省回落 `voice.timbre`），新增
   `workshop_list_voices` / `workshop_set_shot_audio` / `workshop_upload_audio` /
   `workshop_set_bgm` / `workshop_set_subtitles` 五个工具；逐镜 TTS 复用工作流库任务链并回写
@@ -2452,7 +2460,8 @@
   `workshopDb`（只读写 `run` 列，不碰内容列）；MCP 是纯 Node 宿主，静态可达面内不许出现
   `import "server-only"`（由 `tests/lib-node-only-declarations.test.ts` 判），两个入口的
   `initialize + tools/list` 由 `tests/mcp-entry-smoke.test.ts` 起真子进程判。
-- 落点：`src/server/mcp/workshop-mcp.ts`、`src/server/workshop/production-bridge.ts`（桥）、
+- 落点：`src/server/mcp/workshop-mcp.ts`、`src/server/mcp/workshop-catalog-tools.ts`、
+  `src/server/api/workshop-catalog-executor.ts`、`src/server/workshop/production-bridge.ts`（桥）、
   `tools/workshop-mcp-stdio.ts`、`tools/workshop-mcp-http.ts`、`docs/workshop-mcp.md`
 
 #### FR-MC-02 comfyapp:// 深链
@@ -2584,6 +2593,10 @@
   `production.shots` JSON 列保留，逐项录入即可迁移，不自动改写存量。
   ⑤ 视觉圣经作为 `kind=style` 资产的 `data` 录入后，可通过 `film.create` 的 `visualBible` /
   `negativeExtra` 并入每镜正向 / 负向提示词（ISSUE #5283）——不新增 DB 列，与 `styleSlug` 风格锚可同时生效。
+  ⑥ **MCP·CLI 可达（ISSUE 7038）**：系列 / 季·集 / 系列资产 / 资产库均有 MCP 最小集
+  （列出 / 新建 / 引用 / 解除引用 / 角色提升 / 加入资产库）；会话 `visualBible` / `negativeExtra`
+  经 `workshop_set_meta` 写入后并进提示词与成片；`create_session` / `run.start` / CLI `--episode`
+  支持把项目挂到 `episodeId`，成片经 `episode.projectId` 归到集；`list_series_assets` 回的资产与界面资产库同源。
 - 落点（现状）：`character` 实体表与 `episode_character` 关联表（`series` 级角色库，字段对齐
   `Character`）；系列角色库 tRPC router（`characters` / `createCharacter` / `updateCharacter` /
   `deleteCharacter` / `episodeCharacters` / `characterEpisodes` / `linkCharacter` /
@@ -2949,10 +2962,13 @@
   `11`=paused、`12`=cancelled；`--json` 输出始终带 `outcome` 字段；非 JSON 模式
   在停点直接打印「下一步该跑的命令」；
   ⑤ 干预只影响被干预的那一镜（不牵连已完成项）。
+  ⑥ 系列 / 资产目录面与集归属接入机器面（ISSUE 7038）：`workshop_create_session` / `run.start` /
+  `workshop_run_to_next_stop` 支持 `episodeId`（把项目挂到集，成片随集归档）；系列 / 集 /
+  系列资产 / 资产库的最小 MCP 工具集与 CLI `--episode` 贯通，与界面共享同一份数据。
 - 落点：`src/server/api/routers/run.ts`、`src/lib/production/run-control.ts`、
   `src/server/agent/run-engine.ts`、`src/server/mcp/workshop-mcp.ts`、
-  `src/server/mcp/workshop-run-control-tool.ts`、`scripts/platform/agent-film.mjs`、
-  `src/components/agent-run/*`
+  `src/server/mcp/workshop-run-control-tool.ts`、`src/server/mcp/workshop-catalog-tools.ts`、
+  `scripts/platform/agent-film.mjs`、`src/components/agent-run/*`
 
 #### FR-AG-06 自主成片执行前预估 + 花费上限判定
 
@@ -3014,9 +3030,13 @@
   产物文件复制进 `generated/assets/<assetId>/`（删除原任务不影响资产，反之亦然）；
   ④ 部分产物复制失败时如实回报「成功 n 条、跳过 m 条」，不是静默全成；
   ⑤ 查重 → 复制 → 插行在同一写事务内（#6062）：重复点击只落一行一份文件，插行失败时库行回滚并清理已复制文件。
+  ⑥ MCP 同源可达（ISSUE 7038）：`workshop_add_to_asset_library({ sessionId, shotId, category?, scope?, subdir? })`
+  走同一 `asset.createFromTask` 把镜头已生成图入库；`workshop_list_assets` 回界面资产库同一张表，
+  支持范围 / 分类 / 媒体类型 / 项目 / 关键词筛选。
 - 落点：`src/components/studio/history/HistoryTaskCard.tsx`（按钮）、
   `src/components/studio/assets/AddToAssetLibraryDialog.tsx`（弹窗）、
   `src/server/api/routers/asset.ts`（`asset.createFromTask`）、
+  `src/server/api/workshop-catalog-executor.ts`、`src/server/mcp/workshop-catalog-tools.ts`、
   `src/lib/media/asset-store.ts`（产物复制）
 
 #### FR-AL-03 完整生成参数快照

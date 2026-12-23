@@ -118,6 +118,7 @@ const HELP = `用法:
   --autoselect-shot <shotId> --task-ids <id1,id2,...>
   --regenerate-shot <shotId> --mode gacha|reprompt [--new-prompt "..."]
   选项:
+  --episode <episodeId> 把项目挂到某一集（--new 经 create_session，否则经 run.start）
   --image-workflow <id> 逐镜生图  --video-workflow <id> 出片视频工作流
   --approval auto|stage|shot (默认 auto)  --auto-review 生图后自动评审、不合格抽卡重出
   --auto-approve 审批停点自动批准并继续观察（默认停在停点、退码 10）

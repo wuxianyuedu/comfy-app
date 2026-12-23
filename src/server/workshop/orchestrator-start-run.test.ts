@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { normalizeProductionRun } from "~/lib/production/run-types";
 
 const repo = vi.hoisted(() => ({
+  bindEpisodeToProject: vi.fn(() => Promise.resolve()),
   getSession: vi.fn(),
 }));
 
@@ -21,6 +22,7 @@ import { startRun } from "./orchestrator";
 describe("orchestrator.startRun", () => {
   beforeEach(() => {
     repo.getSession.mockReset();
+    repo.bindEpisodeToProject.mockReset();
     bridge.mutateProductionRun.mockReset();
     bridge.readProductionRunRow.mockReset();
   });
@@ -61,6 +63,16 @@ describe("orchestrator.startRun", () => {
     expect(result.run.source).toBe("mcp");
     expect(result.wrote).toBe(true);
     expect(result.action).toBeTruthy();
+  });
+
+  it("传 episodeId 时先把项目挂到该集再写 run", async () => {
+    repo.getSession.mockResolvedValue({ projectId: "proj_1" });
+    bridge.mutateProductionRun.mockResolvedValue(null);
+    await expect(startRun("sess_1", { episodeId: "ep_1" })).rejects.toThrow("生产数据");
+    expect(repo.bindEpisodeToProject).toHaveBeenCalledWith({
+      episodeId: "ep_1",
+      projectId: "proj_1",
+    });
   });
 
   it("会话不存在 / 未绑定项目时直接报错", async () => {

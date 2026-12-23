@@ -7,6 +7,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { asRecord, isPlainRecord, isUnknownArray } from "~/lib/is-record";
+import { CATALOG_TOOL_CALLS, MEDIA_REQUIRED_TOOLS } from "./workshop-mcp-catalog-fixtures";
 
 /** orchestrator 的全部出口换成记账用的桩：本文件判的是**翻译**，不是工坊逻辑
  *  （后者另有 `src/server/workshop/orchestrator.test.ts`）。 */
@@ -155,6 +156,7 @@ const MIN_CONTRACT = {
  * 新加工具却不写用例 = 红 —— 这正是这一层此前的状态（17 条零执行者）。
  */
 const TOOL_CALLS: Record<string, Record<string, unknown>> = {
+  ...CATALOG_TOOL_CALLS,
   workshop_create_session: { title: "测试片", idea: "一只猫" },
   workshop_list_sessions: {},
   workshop_get_session: SESSION,
@@ -204,18 +206,6 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
 /** 纯函数工具：不经服务端出口，判据换成「结果信封里确实有内容」。 */
 const PURE_TOOLS = new Set(["codefilm_validate_contract", "codefilm_preview_shots"]);
 PURE_TOOLS.add("workshop_get_image");
-/** 需要应用内媒体执行器的工具：无 media 时必须是 isError（另有带 media 的用例覆盖成功路径）。 */
-const MEDIA_REQUIRED_TOOLS = new Set([
-  "workshop_review_script",
-  "workshop_revise_script",
-  "workshop_review_shot",
-  "workshop_review_shot_image",
-  "workshop_review_character",
-  "workshop_autoselect_shot",
-  "workshop_regenerate_shot",
-  "workshop_set_shot_audio",
-  "workshop_upload_audio",
-]);
 
 /** 工具名 → 应当被调到的 orchestrator 出口（`compose_final` 之类一对多的按实现取首跳）。 */
 const TOOL_TARGETS: Record<string, string> = {
@@ -319,7 +309,7 @@ describe("工坊 MCP 工具面", () => {
     const names = listed.tools.map((tool) => tool.name).sort();
     expect(names).toEqual(Object.keys(TOOL_CALLS).sort());
     /* 扫描面非空：表被清空时「两边都空」也长得像「都对上了」。 */
-    expect(names.length).toBe(42);
+    expect(names.length).toBe(53);
   });
 
   it.for(Object.keys(TOOL_CALLS).filter((t) => !MEDIA_REQUIRED_TOOLS.has(t)))(

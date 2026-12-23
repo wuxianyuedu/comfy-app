@@ -14,7 +14,11 @@ import { asRecord, isUnknownArray } from "~/lib/is-record";
 import { taskRepository } from "~/lib/core/repository-task";
 import { cancelTask } from "~/lib/comfyui/enqueue";
 import { productionRepository } from "~/lib/core/repository-production";
-import { buildCharacterNegative, buildCharacterPrompt } from "~/lib/workshop/prompt-builder";
+import {
+  appendPromptOnce,
+  buildCharacterNegative,
+  buildCharacterPrompt,
+} from "~/lib/workshop/prompt-builder";
 import {
   normalizeReferenceRoles,
   orderedReferences,
@@ -28,6 +32,10 @@ import { errorText } from "~/lib/error-message";
 import { createFilmFromProject, startFilm } from "~/server/film/orchestrator";
 import { startRun as startWorkshopRun } from "~/server/workshop/orchestrator";
 import { createAudioMediaMethods } from "~/server/api/workshop-audio-executor";
+import {
+  createCatalogMediaMethods,
+  type CatalogMediaMethods,
+} from "~/server/api/workshop-catalog-executor";
 import {
   reviewMethods,
   writeBackImageToSession as writeBackImage,
@@ -112,19 +120,27 @@ function resolveImagePrompt(
       refs.map((r) => r.role),
       true,
     );
-    const base = input.prompt ?? p.prompt;
+    const base = appendPromptOnce(input.prompt ?? p.prompt, state.meta.visualBible);
+    const negative = appendPromptOnce(input.negative ?? p.negative ?? "", state.meta.negativeExtra);
     return {
       prompt: annotation === "" ? base : `${base}, ${annotation}`,
-      negative: input.negative ?? p.negative,
+      negative: negative || undefined,
       referenceImages: refs.map((r) => r.url),
     };
   }
   if (!character) {
     throw new Error("renderShotImage 需要有效的 shotId 或 characterId");
   }
+  const characterNegative = appendPromptOnce(
+    input.negative ?? (buildCharacterNegative(character, undefined, state.meta) || ""),
+    state.meta.negativeExtra,
+  );
   return {
-    prompt: input.prompt ?? buildCharacterPrompt(character),
-    negative: input.negative ?? (buildCharacterNegative(character) || undefined),
+    prompt: appendPromptOnce(
+      input.prompt ?? buildCharacterPrompt(character, undefined, state.meta),
+      state.meta.visualBible,
+    ),
+    negative: characterNegative || undefined,
     referenceImages: [],
   };
 }
@@ -232,7 +248,7 @@ async function composeBlocking(input: ComposeInput): Promise<ComposeResult> {
   }
 }
 
-export function createAppMediaExecutor(): WorkshopMediaExecutor {
+export function createAppMediaExecutor(): WorkshopMediaExecutor & CatalogMediaMethods {
   return {
     async renderShotImage(input: RenderShotImageInput): Promise<RenderShotImageResult> {
       const { projectId, userId } = await resolveOwner(input.sessionId);
@@ -422,6 +438,7 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor {
       }
     },
     ...createAudioMediaMethods(resolveOwner),
+    ...createCatalogMediaMethods(),
     ...reviewMethods(resolveOwner),
   };
 }

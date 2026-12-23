@@ -196,6 +196,25 @@ describe("workshop orchestrator 全流程", () => {
     expect(polled.url).toBe("http://vid/1.mp4");
   });
 
+  it("setMeta 写视觉圣经与负面清单后重算角色与镜头提示词", async () => {
+    const { sessionId: id } = await orchestrator.createSession({ idea: "visual-bible-7038" });
+    await orchestrator.setIdea(id, "一个女孩在咖啡馆");
+    await orchestrator.generateScript(id);
+    await orchestrator.extractCharacters(id);
+    await orchestrator.buildStoryboard(id);
+
+    await orchestrator.setMeta(id, {
+      negativeExtra: "文字水印",
+      visualBible: "统一暖色调胶片颗粒",
+    });
+    const after = await orchestrator.getSession(id);
+    expect(after?.meta.visualBible).toBe("统一暖色调胶片颗粒");
+    expect(after?.characters[0]?.positivePrompt).toContain("统一暖色调胶片颗粒");
+    expect(after?.characters[0]?.negativePrompt).toContain("文字水印");
+    expect(after?.shots[0]?.prompt).toContain("统一暖色调胶片颗粒");
+    expect(after?.shots[0]?.negativePrompt).toContain("文字水印");
+  });
+
   it("rebuildCharacterPrompts 重算提示词含角色名", () => {
     const out = orchestrator.rebuildCharacterPrompts([
       {
