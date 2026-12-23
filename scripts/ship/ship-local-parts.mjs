@@ -166,7 +166,10 @@ export function remoteMovedAdviceLines(probe, { remote, branch }) {
   ];
 }
 
-/** 当前分支与它配的远端名（只读；配不到远端时回落 origin，本地跟踪引用不存在仍不会发 ls-remote）。 */
+/**
+ * 当前分支与它配的远端名（只读；配不到远端时回落 origin，本地跟踪引用不存在仍不会发 ls-remote）。
+ * @param {(cmd: string, args: string[]) => import("./ship-exec.mjs").ExecResult} run
+ */
 export function currentBranchAndRemote(run) {
   const branch = run("git", ["rev-parse", "--abbrev-ref", "HEAD"]).stdout.trim();
   const remote =
