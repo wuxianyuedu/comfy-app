@@ -44,3 +44,33 @@ export type ApiImageRequest = {
   seed?: number;
   size?: string;
 };
+
+/** 视频提交请求（同步 URL 与异步任务两种上游都走它）。 */
+export type ApiVideoSubmitRequest = {
+  /** 秒数（适配器 duration 输入的直接取值；工坊镜头链路继续传 frames/fps）。 */
+  duration?: number;
+  fps?: number;
+  frames?: number;
+  /* 图生视频用的参考首帧图（内联 data URL）。 */
+  imageDataUrl?: string;
+  /** 工坊模式码（T2V / I2V …）：远端模型有该模式适配器时按它翻译字段。 */
+  mode?: string;
+  /** 设置页「远端模型」的名字：按 remoteModel 表条目的连接参数直连。 */
+  model?: string;
+  negative?: string;
+  prompt: string;
+  /** 统一输入「种子」：非负整数；缺省 = 不带（上游自己摇）。
+   *  与生图 `ApiImageRequest.seed` 同口径。 */
+  seed?: number;
+  /** 画幅「WxH」（视频场景尺寸表折算）：与生图 `ApiImageRequest.size` 同口径；
+   *  适配器映射了 `size` 口就按映射下发，无适配器经 videoBody 直带。 */
+  size?: string;
+};
+
+/** 视频提交结果：同步返回 URL，或给一个待轮询的任务 id。 */
+export type ApiVideoSubmitResult = {
+  /* 上游是「任务式」接口时，用来轮询的任务 id（经 pollVideoViaApi）。 */
+  remoteTaskId?: string;
+  /* 上游同步返回成品视频时给出的直链 URL。 */
+  url?: string;
+};

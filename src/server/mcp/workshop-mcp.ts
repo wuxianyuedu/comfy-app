@@ -14,28 +14,13 @@ import { storyboardFieldWarnings } from "~/lib/workshop/storyboard-field-warning
 import { logger } from "~/lib/core/logger";
 import { saveComfySettings } from "~/server/workshop/comfyui";
 import * as orchestrator from "~/server/workshop/orchestrator";
-import { registerRunAnalysisTools, sizeSpecOf, SERVER_INSTRUCTIONS } from "./workshop-mcp-parts";
-
-/** 尺寸参数（两种类别任选其一）：
- *   · 比例 + 分辨率          —— `ratio` + `clarity`（"1k"/"2k"/"4k"）；
- *   · 比例 + 百万像素 + 倍数  —— `ratio` + `clarity`（"1M"/"2M"/"4M"）+ `multiple`。
- *  另外保留 `size`（"1024x1024"）作为老口径入参：识别得出比例/像素档就等价换算，
- *  识别不出（模型需要的怪尺寸）就回退默认档 —— 尺寸只有那两种表达，不再有第三套。 */
-const sizeArgs = {
-  ratio: z
-    .string()
-    .optional()
-    .describe('比例（16:9 / 3:4 / 1:1 …），与 clarity 一起构成尺寸；如 "16:9"'),
-  clarity: z
-    .string()
-    .optional()
-    .describe('像素档：分辨率 "1k"/"2k"/"4k"，或百万像素 "1M"/"2M"/"4M"'),
-  multiple: z.number().int().optional().describe("宽高对齐倍数（8/16/32/64），仅百万像素档使用"),
-  size: z
-    .string()
-    .optional()
-    .describe('老口径尺寸「宽x高」，如 "1024x1024"（能用 ratio + clarity 就别用它）'),
-};
+import {
+  registerRunAnalysisTools,
+  registerSubmitVideoTool,
+  SERVER_INSTRUCTIONS,
+  sizeArgs,
+  sizeSpecOf,
+} from "./workshop-mcp-parts";
 
 /** 构造并注册全部工坊工具的 MCP server。 */
 export function buildWorkshopMcpServer(): McpServer {
@@ -300,47 +285,8 @@ export function buildWorkshopMcpServer(): McpServer {
       ),
   );
 
-  server.registerTool(
-    "workshop_submit_video",
-    {
-      title: "提交视频生成",
-      description: '为镜头提交图生视频 / 文生视频任务（channel 默认 "api"）。可指定首帧图。',
-      inputSchema: {
-        sessionId: z.string(),
-        shotId: z.string().describe("目标镜头 id"),
-        channel: z.enum(["api", "comfyui"]).optional().describe("生视频通道，默认 api"),
-        prompt: z.string().optional().describe("视频提示词，默认用镜头描述"),
-        negative: z.string().optional(),
-        frames: z.number().optional(),
-        fps: z.number().optional(),
-        useFirstFrame: z.boolean().optional().describe("是否用该镜头已生成的图片作为首帧"),
-        useLipSync: z
-          .boolean()
-          .optional()
-          .describe(
-            "逐镜口型通道开关（ISSUE #6262）：缺省 = 镜头有对白音轨且配了口型工作流就走口型通道；false = 本镜强制走图生视频（不喂音频）",
-          ),
-        force: z
-          .boolean()
-          .optional()
-          .describe("镜头已有产物或在跑任务时是否强制重新提交，默认 false（重试安全）"),
-      },
-    },
-    async (args) =>
-      json(
-        await orchestrator.submitVideo(args.sessionId, {
-          shotId: args.shotId,
-          channel: args.channel,
-          prompt: args.prompt,
-          negative: args.negative,
-          frames: args.frames,
-          fps: args.fps,
-          useFirstFrame: args.useFirstFrame,
-          useLipSync: args.useLipSync,
-          force: args.force,
-        }),
-      ),
-  );
+  /* 阶段4-提交视频：注册体拆在 workshop-mcp-parts（文件长度闸；与 run 分析工具同法）。 */
+  registerSubmitVideoTool(server, json);
 
   server.registerTool(
     "workshop_poll_video",
@@ -384,7 +330,7 @@ export function buildWorkshopMcpServer(): McpServer {
     {
       title: "配置 ComfyUI 工作流",
       description:
-        "保存 ComfyUI 通道配置：默认 SDXL txt2img 之外的自定义图（ComfyUI API 格式，支持 {{prompt}}/{{negative}}/{{image}} 占位）、i2v 视频图与口型工作流。视频通道必须有 videoWorkflow 才能用；口型通道还需 lipSyncWorkflow（含 {{audio}}）。",
+        "保存 ComfyUI 通道配置：默认 SDXL txt2img 之外的自定义图（ComfyUI API 格式，支持 {{prompt}}/{{negative}}/{{image}} 占位）、i2v 视频图与口型工作流。视频通道必须有 videoWorkflow 才能用；口型通道还需 lipSyncWorkflow（含 {{audio}}）。i2v 图可选再写 {{duration}}/{{frames}}/{{fps}}/{{width}}/{{height}}/{{seed}} 占位承接逐镜生成入参（不写则该参数对本模板无效，提交时会回包提示）。",
       inputSchema: {
         checkpoint: z
           .string()

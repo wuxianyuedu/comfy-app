@@ -111,7 +111,7 @@ Claude Desktop 示例（`claude_desktop_config.json`；**开发检出专用**，
 | `workshop_build_storyboard`      | LLM 拆分分镜（匹配场景/角色，重算提示词）                                                                                                                                                        |
 | `workshop_set_storyboard`        | 直接写分镜                                                                                                                                                                                       |
 | `workshop_generate_image`        | 为镜头/角色生图（`channel: "api"`）                                                                                                                                                              |
-| `workshop_submit_video`          | 提交图生/文生视频任务                                                                                                                                                                            |
+| `workshop_submit_video`          | 提交图生/文生视频任务（时长 / 画幅 / 帧率帧数 / 种子两通道透传；comfyui 由模板数值占位承接、缺占位回包 `paramsNote` 对账；`continuityFromShotId` 尾帧接力）                                      |
 | `workshop_poll_video`            | 轮询视频任务，完成时回写 `clipUrl`                                                                                                                                                               |
 | `workshop_compose_final`         | 成片合成：写出合成清单 JSON（`render:true` 且 ffmpeg 可用时合成 mp4）                                                                                                                            |
 | `workshop_set_comfy_workflow`    | 配置 ComfyUI 通道（默认模型 / 自定义生图 / 图生视频工作流模板）                                                                                                                                  |
@@ -139,6 +139,10 @@ Claude Desktop 示例（`claude_desktop_config.json`；**开发检出专用**，
   - 生视频：需先在 `data/workshop-comfy-settings.json`（或 `workshop_set_comfy_workflow`
     的 `videoWorkflow`）配置 **图生视频(i2v) 工作流模板**（含 `{{prompt}}`/`{{negative}}`/
     `{{image}}` 占位，导出自 ComfyUI 的 API 按钮）——因为 i2v 依赖具体模型，无法内置通用图。
+    逐镜入参可再写 `{{duration}}`/`{{frames}}`/`{{fps}}`/`{{width}}`/`{{height}}`/`{{seed}}`
+    数值占位承接（画幅按视频场景尺寸表折算注入）；给了参数但模板没占位、或占位在而参数没给，
+    都在回包 `paramsNote` 注明，入参不被静默吞。`continuityFromShotId`（入参或分镜定稿存的）
+    指定来源镜头时，先抽其片段尾帧当本镜首帧，失败回落定稿首帧并回包 `continuityNotice`。
     未配置时生视频会给出明确指引。
 - **成片合成**：`workshop_compose_final` 默认产出合成清单 JSON（与界面 FinalComposer 对齐）；
   `render: true` 且本地有 `ffmpeg`（或 `FFMPEG_PATH`）时，把本地片段（视频按 duration 截断、

@@ -2,7 +2,8 @@
 // 不依赖 Next/rpc 的 SSE 链路（那套依赖浏览器与 server-only），直接调本地 ComfyUI HTTP API：
 // /api/prompt → /api/history → /api/view。工作流为「API 格式」图（节点平铺），默认内置一个
 // 模型无关的 SDXL txt2img；视频(i2v)与自定义图走 data/workshop-comfy-settings.json 模板，
-// 支持 {{prompt}}/{{negative}}/{{image}} 占位替换，从而与任意已安装模型解耦。
+// 支持 {{prompt}}/{{negative}}/{{image}} 与数值档 {{duration}}/{{frames}}/{{fps}}/{{width}}/{{height}}/{{seed}}
+// 占位替换，从而与任意已安装模型解耦。
 import { randomUUID } from "node:crypto";
 
 import { COMFYUI_DEFAULT_PORT, comfyUiBaseUrl, LOOPBACK_HOST } from "~/lib/endpoints";
@@ -16,6 +17,12 @@ import path from "node:path";
 
 import { asRecord } from "~/lib/is-record";
 import { loadSizePresetTable } from "~/lib/media/size-preset-fs.server";
+import {
+  collectPlaceholderTokens,
+  numericParamNotes,
+  type NumericPlaceholder,
+  substitutePlaceholders,
+} from "~/lib/workshop/workflow-placeholder";
 import {
   DEFAULT_SIZE_SPEC,
   sizeSpecDims,
@@ -257,49 +264,7 @@ export function buildTxt2ImgWorkflow(input: {
   };
 }
 
-/** 把模板里的 {{prompt}}/{{negative}}/{{image}} 替换为实际值。
- *
- *  先解析成结构、再对**字符串值**做替换（#4414）：此前在 JSON.stringify 的文本上
- *  做裸字符串手术——prompt / negative 里带 `"`、`\` 或换行（图像提示词里极常见）
- *  时，替换结果是非法 JSON，JSON.parse 抛 SyntaxError，整次生成失败。占位符
- *  位于 ComfyUI API 图节点的字符串字段内，按值遍历替换与原口径同范围（整树），
- *  但值本身不再需要是合法 JSON 片段。 */
-export function substitutePlaceholders(
-  template: unknown,
-  vars: { audio?: string; image?: string; negative?: string; prompt: string },
-): unknown {
-  let parsed: unknown = template;
-  if (typeof template === "string") {
-    try {
-      parsed = JSON.parse(template);
-    } catch {
-      throw new Error("工作流模板不是合法 JSON：请重新导入该模板");
-    }
-  }
-  return substituteInValue(parsed, vars);
-}
-
-/** 深度遍历：字符串值做占位替换，数组 / 对象递归，其余原样返回。 */
-function substituteInValue(
-  value: unknown,
-  vars: { audio?: string; image?: string; negative?: string; prompt: string },
-): unknown {
-  if (typeof value === "string") {
-    let out = value.split("{{prompt}}").join(vars.prompt);
-    out = out.split("{{negative}}").join(vars.negative ?? "");
-    out = out.split("{{image}}").join(vars.image ?? "");
-    return out.split("{{audio}}").join(vars.audio ?? "");
-  }
-  if (Array.isArray(value)) {
-    return value.map((item) => substituteInValue(item, vars));
-  }
-  if (typeof value === "object" && value !== null) {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, substituteInValue(item, vars)]),
-    );
-  }
-  return value;
-}
+/** 占位替换 / 对账语义在纯函数层 `~/lib/workshop/workflow-placeholder`（生图 / i2v / 口型共用）。 */
 
 export type ComfyRunResult = {
   files: Array<string>;
@@ -411,8 +376,9 @@ export async function generateImageViaComfyUI(input: {
 
 /**
  * 生成视频（comfyui 通道）：需要 i2v 工作流模板（data/workshop-comfy-settings.json
- * 的 videoWorkflow，含 {{prompt}}/{{negative}}/{{image}} 占位）。无模板则明确报错，
- * 因为 i2v 依赖具体模型，无法内置通用图。
+ * 的 videoWorkflow，含 {{prompt}}/{{negative}}/{{image}} 占位；可选再写
+ * {{duration}}/{{frames}}/{{fps}}/{{width}}/{{height}}/{{seed}} 承接逐镜入参）。
+ * 无模板则明确报错，因为 i2v 依赖具体模型，无法内置通用图。
  */
 /**
  * 口型通道选择判据（ISSUE #6262，纯函数）：镜头有对白音轨 **且** 配了口型工作流才走口型通道；
@@ -439,13 +405,41 @@ export function lipSyncFallbackNotice(input: {
   return "本镜有对白音轨，但未配置 lipSyncWorkflow ⇒ 本镜回落图生视频，口型未同步；在 data/workshop-comfy-settings.json 配置含 {{audio}} 的口型工作流后重出即可。";
 }
 
+/** 画幅按**视频场景**尺寸表折成宽高（与界面 / 成片同一张生效表）：只给 SizeSpec
+ *  才算，缺省返回空对象 —— 模板自身的 width/height 默认值继续生效。 */
+async function videoSizeValues(
+  size?: SizeSpec,
+): Promise<Partial<Record<"height" | "width", number>>> {
+  if (size === undefined) {
+    return {};
+  }
+  const dims = sizeSpecDims(size, "video", await loadSizePresetTable());
+  return { height: dims.height, width: dims.width };
+}
+
+/** 视频提交的回包读数：`paramsNote` 是「数值入参 ↔ 模板占位符」的对账提示（缺省 = 全对上）。 */
+export type ComfyVideoSubmitResult = {
+  lipSyncFallback?: string;
+  paramsNote?: string;
+  url?: string;
+  via?: "lipSync" | "i2v";
+};
+
 export async function submitVideoViaComfyUI(input: {
   audioDataUrl?: string;
+  /** 片段时长（秒）：模板含 {{duration}} 时注入。 */
+  duration?: number;
+  fps?: number;
+  frames?: number;
   imageDataUrl?: string;
   negative?: string;
   prompt: string;
+  /** 随机种子：模板含 {{seed}} 时注入。 */
+  seed?: number;
   sessionId?: string;
-}): Promise<{ lipSyncFallback?: string; url?: string; via?: "lipSync" | "i2v" }> {
+  /** 画幅表达（比例 + 像素档）：按视频场景尺寸表折算成 {{width}}/{{height}} 注入。 */
+  size?: SizeSpec;
+}): Promise<ComfyVideoSubmitResult> {
   const settings = loadSettings();
   /* 口型通道选择判据（ISSUE #6262）：镜头有对白音轨 + 配了口型工作流才走口型通道；
    * 缺一即回落常规图生视频（口径同「缺模型落没量到」，不冒充已同步）。 */
@@ -459,7 +453,7 @@ export async function submitVideoViaComfyUI(input: {
     throw new Error(
       useLipSync
         ? "comfyui 口型通道需要 lipSyncWorkflow 模板：请在 data/workshop-comfy-settings.json 配置 lipSyncWorkflow（含 {{prompt}}/{{image}}/{{audio}} 占位）。"
-        : "comfyui 视频通道需要 i2v 工作流模板：请在 data/workshop-comfy-settings.json 配置 videoWorkflow（ComfyUI API 格式图，含 {{prompt}}/{{negative}}/{{image}} 占位），导出方法：ComfyUI 里点「Queue Prompt」旁 API 按钮。",
+        : "comfyui 视频通道需要 i2v 工作流模板：请在 data/workshop-comfy-settings.json 配置 videoWorkflow（ComfyUI API 格式图，含 {{prompt}}/{{negative}}/{{image}} 占位；要让时长 / 画幅 / 种子入参生效，再在对应控件补 {{duration}}/{{width}}/{{height}}/{{seed}} 等占位），导出方法：ComfyUI 里点「Queue Prompt」旁 API 按钮。",
     );
   }
   let image: string | undefined;
@@ -472,21 +466,30 @@ export async function submitVideoViaComfyUI(input: {
     const buf = await fetchToBuffer(input.audioDataUrl);
     audio = await uploadComfyImage(buf, `workshop-audio-${randomUUID().slice(0, 8)}.wav`);
   }
+  const numericValues: Partial<Record<NumericPlaceholder, number | undefined>> = {
+    duration: input.duration,
+    fps: input.fps,
+    frames: input.frames,
+    seed: input.seed,
+    /* 画幅折宽高的口径在 `videoSizeValues`：缺省不注入，模板默认值继续生效。 */
+    ...(await videoSizeValues(input.size)),
+  };
   const workflow = substitutePlaceholders(template, {
     audio,
-    prompt: input.prompt,
-    negative: input.negative,
+    ...numericValues,
     image,
+    negative: input.negative,
+    prompt: input.prompt,
   });
+  /* 参数 ↔ 占位符对账（入参不静默吞）：缺谁多谁都在回包里说清楚。 */
+  const notes = numericParamNotes(collectPlaceholderTokens(template), numericValues);
   const { files } = await runComfyWorkflow(workflow, {
     sessionId: input.sessionId,
   });
-  const result: { lipSyncFallback?: string; url?: string; via?: "lipSync" | "i2v" } = {
+  return {
+    lipSyncFallback: fallback ?? undefined,
+    paramsNote: notes.length === 0 ? undefined : notes.join("；"),
     url: files[0],
     via: useLipSync ? "lipSync" : "i2v",
   };
-  if (fallback !== null) {
-    result.lipSyncFallback = fallback;
-  }
-  return result;
 }

@@ -459,7 +459,7 @@ const shotBaseSchema = z.object({
       "跨镜五锚（light/wardrobe/timeOfDay/geography/ambience）：相邻镜同一锚须逐字复制，留空不参与核对",
     ),
   /** 跨镜接力（ISSUE #5212）：从这一镜的尾帧抽图当本镜首帧；留空 = 用定稿图。
-   *  只在服务端建片时消费，用户手改不会破坏已有片段。 */
+   *  服务端建片与工坊 / MCP 生视频提交都消费它（生成本镜前真抽尾帧，不靠模型自觉）。 */
   continuityFromShotId: z.string().optional(),
   /** 机位覆盖（ISSUE #5297）：引用一条已成立的基础动作片段，换机位重拍同一动作；
    *  留空 = 常规逐镜生成。与 `continuityFromShotId`（时间接续）分工不同。 */

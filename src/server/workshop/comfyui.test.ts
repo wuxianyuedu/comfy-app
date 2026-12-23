@@ -17,6 +17,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { asRecord } from "~/lib/is-record";
 import { mergeSizePresetTable } from "~/lib/media/size-presets";
 import {
+  collectPlaceholderTokens,
+  numericParamNotes,
+  substitutePlaceholders,
+} from "~/lib/workshop/workflow-placeholder";
+import {
   buildTxt2ImgWorkflow,
   createSettingsFileMemo,
   generateImageViaComfyUI,
@@ -26,7 +31,6 @@ import {
   resolveComfyBase,
   shouldUseLipSyncChannel,
   sizeDimsForImage,
-  substitutePlaceholders,
 } from "./comfyui";
 
 /* 生效表换桩（ISSUE #3972）：把 image 场景 16:9 / 1k 改成 1280×720（项目默认
@@ -312,6 +316,75 @@ describe("substitutePlaceholders（#4414）", () => {
     const audioTemplate = { "3": { inputs: { audio: "{{audio}}" } } };
     const out = asRecord(substitutePlaceholders(audioTemplate, { prompt: "p" }))!;
     expect(asRecord(asRecord(out["3"])!.inputs)!.audio).toBe("");
+  });
+
+  it("数值档占位（{{duration}}/{{fps}}/{{frames}}/{{width}}/{{height}}/{{seed}}）按给定值注入", () => {
+    const numericTemplate = {
+      "4": {
+        class_type: "KSampler",
+        inputs: {
+          duration: "{{duration}}",
+          fps: "{{fps}}",
+          frames: "{{frames}}",
+          seed: "{{seed}}",
+        },
+      },
+      "5": { class_type: "EmptyVideoLatent", inputs: { width: "{{width}}", height: "{{height}}" } },
+    };
+    const out = asRecord(
+      substitutePlaceholders(numericTemplate, {
+        duration: 5,
+        fps: 24,
+        frames: 121,
+        height: 720,
+        prompt: "p",
+        seed: 42,
+        width: 1280,
+      }),
+    )!;
+    const inputs4 = asRecord(asRecord(out["4"])!.inputs)!;
+    expect(inputs4.duration).toBe("5");
+    expect(inputs4.fps).toBe("24");
+    expect(inputs4.frames).toBe("121");
+    expect(inputs4.seed).toBe("42");
+    const inputs5 = asRecord(asRecord(out["5"])!.inputs)!;
+    expect(inputs5.width).toBe("1280");
+    expect(inputs5.height).toBe("720");
+  });
+
+  it("数值档缺省时占位符原样保留：不把 {{seed}} 替成空串打断 INT 控件", () => {
+    const numericTemplate = { "4": { inputs: { seed: "{{seed}}", duration: "{{duration}}" } } };
+    const out = asRecord(substitutePlaceholders(numericTemplate, { duration: 5, prompt: "p" }))!;
+    const inputs4 = asRecord(asRecord(out["4"])!.inputs)!;
+    expect(inputs4.duration).toBe("5");
+    expect(inputs4.seed).toBe("{{seed}}");
+  });
+});
+
+describe("参数 ↔ 占位符对账（入参不被静默吞）", () => {
+  it("collectPlaceholderTokens：字符串模板先解析再扫，命中全部 {{token}} 名", () => {
+    const template = JSON.stringify({
+      "1": { inputs: { text: "{{prompt}}", seed: "{{seed}}", prefix: "wf-{{duration}}-x" } },
+    });
+    expect([...collectPlaceholderTokens(template)].sort()).toEqual(["duration", "prompt", "seed"]);
+  });
+
+  it("给了参数但模板没有占位符 ⇒ 明说「不生效」", () => {
+    const notes = numericParamNotes(collectPlaceholderTokens({ "1": { inputs: { a: "x" } } }), {
+      duration: 5,
+      seed: undefined,
+    });
+    expect(notes).toEqual([expect.stringContaining("模板没有 {{duration}}")]);
+  });
+
+  it("模板有占位符但没给参数 ⇒ 明说走模板默认；两边都有 ⇒ 不报", () => {
+    const tokens = collectPlaceholderTokens({
+      "1": { inputs: { s: "{{seed}}", d: "{{duration}}" } },
+    });
+    expect(numericParamNotes(tokens, { duration: 5 })).toEqual([
+      expect.stringContaining("模板有 {{seed}}"),
+    ]);
+    expect(numericParamNotes(tokens, { duration: 5, seed: 3 })).toEqual([]);
   });
 });
 

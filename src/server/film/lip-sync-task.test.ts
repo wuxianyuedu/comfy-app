@@ -31,8 +31,10 @@ vi.mock("~/lib/comfyui/executor-mode", () => ({
 vi.mock("~/lib/comfyui/executor-continuation", () => ({ kickQueue: kickQueueMock }));
 vi.mock("~/server/workshop/comfyui", () => ({
   fetchToBuffer: fetchToBufferMock,
-  substitutePlaceholders: substituteMock,
   uploadComfyImage: uploadMock,
+}));
+vi.mock("~/lib/workshop/workflow-placeholder", () => ({
+  substitutePlaceholders: substituteMock,
 }));
 
 import { createLipSyncVideoTask, lipSyncAudioFileName } from "./lip-sync-task";
