@@ -1,0 +1,198 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  buildScriptMarkdownMessages,
+  buildStoryboardMessages,
+  parseStoryboard,
+} from "~/lib/llm/prompts";
+import { BUILTIN_SKILLS } from "~/lib/skills-seed";
+import type { Character, Scene, Shot } from "./types";
+import { buildShotPrompt } from "./prompt-builder";
+import { buildExtractShotsMessages, parseExtractedShots } from "./script-parse";
+import {
+  buildStoryboardSystemPrompt,
+  normalizeStoryboardShot,
+  parseStoryboardShots,
+  STORYBOARD_SECTION_LABELS,
+  storyboardShotListSchema,
+  storyboardShotSchema,
+} from "./storyboard-prompt";
+
+const SCENE: Scene = {
+  action: "小满爬上天台",
+  dialogue: "你来了",
+  heading: "场景1 · 天台（黄昏）",
+  id: "sc1",
+  location: "旧城区天台",
+  shotCount: 1,
+  time: "黄昏",
+};
+
+const CHARACTER: Character = {
+  ageGender: "女，20岁",
+  appearance: "短发",
+  costume: "红裙",
+  id: "char_1",
+  name: "小满",
+  negativePrompt: "低质量",
+  params: {},
+  personality: "冷静",
+  positivePrompt: "",
+  styleTags: [],
+  temperament: "",
+};
+
+const DRAFT_PAYLOAD = JSON.stringify([
+  {
+    sceneHeading: "场景1 · 天台（黄昏）",
+    shotType: "close",
+    cameraMove: "dolly",
+    description: "小满回头，发梢被风掀起",
+    characterNames: ["小满"],
+    dialogue: "你来了",
+    durationSec: 4.5,
+    promptHints: {
+      light: "黄昏侧逆光",
+      exposure: "压暗背景",
+      texture: "赛璐璐二分阴影",
+    },
+    negativeHints: ["多余手指"],
+  },
+]);
+
+describe("分镜三条通道共用同一套字段", () => {
+  it("同一份 JSON 经界面拆镜 / 剧本提取 / 结构化 schema 解析后字段集合一致", () => {
+    const sceneSplit = parseStoryboard(DRAFT_PAYLOAD)[0]!;
+    const extracted = parseExtractedShots(DRAFT_PAYLOAD)[0]!;
+    const structured = storyboardShotListSchema.parse(JSON.parse(DRAFT_PAYLOAD))[0]!;
+    const expectedKeys = [
+      "cameraMove",
+      "characterNames",
+      "description",
+      "dialogue",
+      "durationSec",
+      "negativeHints",
+      "promptHints",
+      "sceneHeading",
+      "shotType",
+    ].sort();
+
+    expect(Object.keys(sceneSplit).sort()).toEqual(expectedKeys);
+    expect(Object.keys(extracted).sort()).toEqual(expectedKeys);
+    expect(Object.keys(structured).sort()).toEqual(expectedKeys);
+    expect(sceneSplit).toEqual(extracted);
+    expect(sceneSplit).toEqual(structured);
+    expect(sceneSplit).toMatchObject({
+      cameraMove: "dolly",
+      dialogue: "你来了",
+      durationSec: 4.5,
+      promptHints: { exposure: "压暗背景", light: "黄昏侧逆光", texture: "赛璐璐二分阴影" },
+      negativeHints: ["多余手指"],
+    });
+  });
+
+  it("越界景别与运镜回落默认值，缺失时长补默认时长，容错空元素", () => {
+    const draft = normalizeStoryboardShot({
+      cameraMove: "whip_pan",
+      description: "  画面  ",
+      durationSec: "not-a-number",
+      shotType: "god_view",
+    });
+    expect(draft).toMatchObject({
+      cameraMove: "static",
+      description: "画面",
+      durationSec: 3,
+      promptHints: { exposure: "", light: "", texture: "" },
+      shotType: "medium",
+    });
+    expect(storyboardShotSchema.parse({ description: "特写" })).toMatchObject({
+      cameraMove: "static",
+      durationSec: 3,
+      shotType: "medium",
+    });
+    expect(parseStoryboardShots("[null]")).toHaveLength(1);
+  });
+});
+
+describe("分镜提示词结构与动画指引", () => {
+  it("十段标签全部进入系统提示词，动画项目带运镜与作画术语", () => {
+    const prompt = buildStoryboardSystemPrompt({
+      projectType: "animation",
+      targetDurationSec: 60,
+    });
+    for (const label of STORYBOARD_SECTION_LABELS) {
+      expect(prompt).toContain(label);
+    }
+    expect(prompt).toContain("cameraMove");
+    expect(prompt).toContain("durationSec");
+    expect(prompt).toContain("60 秒");
+    expect(prompt).toContain("赛璐璐");
+    expect(prompt).toContain("线稿");
+    expect(prompt).toContain("透视");
+    expect(prompt).toContain("预备");
+    expect(prompt).toContain("发力");
+    expect(prompt).toContain("运镜");
+  });
+
+  it("逐幕拆镜消息带项目类型与风格，动画项目系统消息带动画专属指引", () => {
+    const [system, user] = buildStoryboardMessages(SCENE, ["小满"], "日系动漫", {
+      projectType: "animation",
+    });
+    expect(system!.content).toContain("赛璐璐");
+    expect(user!.content).toContain("动画");
+    expect(user!.content).toContain("日系动漫");
+    expect(user!.content).toContain("小满");
+  });
+
+  it("剧本提取消息也带统一字段、目标总时长与动画指引", () => {
+    const [system, user] = buildExtractShotsMessages("剧本正文", ["小满"], {
+      projectType: "animation",
+      targetDurationSec: 30,
+    });
+    expect(system!.content).toContain("cameraMove");
+    expect(system!.content).toContain("赛璐璐");
+    expect(system!.content).toContain("十段结构");
+    expect(user!.content).toContain("目标总时长：30 秒");
+  });
+
+  it("动画剧本提示词与内置技能种子都带作画术语", () => {
+    const [animationSystem] = buildScriptMarkdownMessages(
+      { logline: "", tone: "", type: "animation" },
+      "灵感",
+    );
+    expect(animationSystem!.content).toContain("预备");
+    expect(animationSystem!.content).toContain("作画");
+    const [filmSystem] = buildScriptMarkdownMessages(
+      { logline: "", tone: "", type: "micro_film" },
+      "灵感",
+    );
+    expect(filmSystem!.content).not.toContain("动画类型专属要求");
+    expect(BUILTIN_SKILLS.some((seed) => seed.slug === "anime-drawing-language")).toBe(true);
+  });
+
+  it("镜头提示词按十段顺序拼装，动画项目出现运镜、质感与视觉圣经", () => {
+    const shot: Pick<Shot, "description" | "shotType"> & {
+      cameraMove: "dolly";
+      dialogue: string;
+      negativeHints: Array<string>;
+      promptHints: { exposure: string; light: string; texture: string };
+    } = {
+      cameraMove: "dolly",
+      description: "小满转身",
+      dialogue: "你来了",
+      negativeHints: ["模糊"],
+      promptHints: { exposure: "压暗背景", light: "黄昏侧逆光", texture: "赛璐璐二分阴影" },
+      shotType: "close",
+    };
+    const prompt = buildShotPrompt(shot, SCENE, [CHARACTER], undefined, {
+      type: "animation",
+      visualBible: "统一暖色调胶片",
+    });
+    const lines = prompt.split("\n");
+    expect(lines.map((line) => line.split(" | ")[0])).toEqual([...STORYBOARD_SECTION_LABELS]);
+    expect(prompt).toContain("推拉移");
+    expect(prompt).toContain("赛璐璐");
+    expect(prompt).toContain("小满");
+    expect(prompt.split("统一暖色调胶片").length - 1).toBe(1);
+  });
+});

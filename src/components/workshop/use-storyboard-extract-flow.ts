@@ -6,6 +6,8 @@
  * 返回形状与主钩原 controller 逐字段一致（§12.18）。
  */
 import type { Character, Scene, Shot, StyleRef } from "~/lib/workshop/types";
+import type { PromptMeta } from "~/lib/workshop/prompt-builder";
+import { ANIME_DRAWING_LANGUAGE_SLUG } from "~/lib/workshop/anime-guidance";
 import {
   buildExtractShotsMessages,
   buildShotsFromEntries,
@@ -46,6 +48,7 @@ export function useStoryboardExtractFlow(input: {
   characters: Array<Character>;
   config: LLMConfigView | null;
   extract?: { actions: ExtractSessionActions; session: ExtractSession };
+  meta?: PromptMeta;
   onCharactersChange?: (c: Array<Character>) => void;
   onShotsChange: (s: Array<Shot>) => void;
   openSettings: () => void;
@@ -65,6 +68,7 @@ export function useStoryboardExtractFlow(input: {
     extract,
     config,
     openSettings,
+    meta,
   } = input;
 
   // ── 三通道提取(工具 / 本地模型 / 远端API)+ 外部导入 ──
@@ -102,7 +106,7 @@ export function useStoryboardExtractFlow(input: {
 
   /** 条目 → 既有 Shot 结构(场景/角色关联与提示词重算复用既有链路) */
   function appendShots(entries: Array<ShotEntry>) {
-    const built = buildShotsFromEntries(entries, shots.length, scenes, characters);
+    const built = buildShotsFromEntries(entries, shots.length, scenes, characters, meta);
     onShotsChange([...shots, ...built]);
     setExtractState({ status: `已提取 ${built.length} 个镜头` });
   }
@@ -140,7 +144,14 @@ export function useStoryboardExtractFlow(input: {
       ),
     ]);
     try {
-      const requestMessages = buildExtractShotsMessages(script, knownNames);
+      const style =
+        meta?.type === "animation"
+          ? (styles.find((item) => item.slug === ANIME_DRAWING_LANGUAGE_SLUG) ?? styles[0])
+          : styles[0];
+      const requestMessages = buildExtractShotsMessages(script, knownNames, {
+        projectType: meta?.type,
+        styleName: style?.name,
+      });
       appendLog(
         makeExtractLog(
           "request",

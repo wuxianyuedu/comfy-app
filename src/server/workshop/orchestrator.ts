@@ -435,7 +435,9 @@ async function buildStoryboardImpl(id: string, force = false) {
   const cfg = await getWorkshopLLMConfig();
   const text = await completeWorkshopLLM(
     cfg,
-    buildExtractShotsMessages(state.meta.scriptMarkdown, names),
+    buildExtractShotsMessages(state.meta.scriptMarkdown, names, {
+      projectType: state.meta.type,
+    }),
   );
   const entries = parseExtractedShots(text);
   const shots = rebuildShotPrompts(

@@ -341,13 +341,13 @@ describe("advanceRunLoop", () => {
     expect(synthesizeFirstFrame).toHaveBeenCalledTimes(1);
   });
 
-  it("分镜步：产出 shots（带 index/rev/prompt），停在分镜阶段", async () => {
+  it("分镜步：产出 shots（带 index/rev/prompt/台词/角色/时长），停在分镜阶段", async () => {
     completeLLMStructured.mockResolvedValueOnce([
-      { sceneHeading: "海边", description: "日景" },
+      { description: "日景", characterNames: ["A"], dialogue: "走", durationSec: 4 },
       { description: "特写" },
     ]);
     await seed(
-      { scriptMarkdown: "# 剧本", characters: [{ id: "c1" }] },
+      { scriptMarkdown: "# 剧本", characters: [{ id: "c1", name: "A" }] },
       { status: "running", approvalMode: "stage" },
     );
     await advanceRunLoop(USER, PROJ);
@@ -355,12 +355,10 @@ describe("advanceRunLoop", () => {
     const shots = row?.shots;
     assertRecordArray(shots, "shots");
     expect(shots).toHaveLength(2);
-    expect(shots[0]).toMatchObject({
-      index: 0,
-      prompt: "日景",
-      status: "idle",
-      rev: 0,
-    });
+    expect(shots[0]).toMatchObject({ index: 0, status: "idle", rev: 0 });
+    expect(String(shots[0]?.prompt)).toContain("日景");
+    expect(shots[0]).toMatchObject({ cameraMove: "static", dialogue: "走", duration: 4 });
+    expect(shots[0]?.characterIds).toEqual(["c1"]);
     expect(normalizeProductionRun(row!.run).awaitingStage).toBe("storyboard");
   });
 

@@ -16,13 +16,37 @@ import type { SkillSeed } from "~/lib/core/repository-skill";
 import { skillsSeedAnimeManga } from "./skills-seed-anime-manga";
 import { skillsSeedAnimeStudio } from "./skills-seed-anime-studio";
 import { skillsSeedAnimeWorld } from "./skills-seed-anime-world";
+import {
+  ANIME_DRAWING_LANGUAGE_GUIDANCE,
+  ANIME_DRAWING_LANGUAGE_SLUG,
+} from "./workshop/anime-guidance";
 
 /** 内置技能种子：108 条日系动漫画风细分（按工作室 / 题材 / 漫画流派拆文件）
- *  + 原有 12 条代表模板。新增画风只加一条数据；仓储 `ensureBuiltIns` 按 slug 补缺。 */
+ *  + 1 条动漫作画术语与镜头语言 + 原有 12 条代表模板。新增画风只加一条数据；
+ *  仓储 `ensureBuiltIns` 按 slug 补缺。 */
 export const BUILTIN_SKILLS: Array<SkillSeed> = [
   ...skillsSeedAnimeStudio,
   ...skillsSeedAnimeWorld,
   ...skillsSeedAnimeManga,
+  {
+    category: "style",
+    defaultParams: {
+      cfg: 7,
+      height: 1216,
+      sampler: "euler_ancestral",
+      scheduler: "normal",
+      steps: 30,
+      width: 832,
+    },
+    description: "动漫作画术语与镜头语言：赛璐璐二分阴影、线稿粗细、背景透视与预备发力关键帧",
+    icon: "sparkles",
+    name: "动漫作画术语与镜头语言",
+    negativePrompt: "low quality, blurry, deformed, extra limbs, watermark, text",
+    promptTemplate: `anime drawing language, ${ANIME_DRAWING_LANGUAGE_GUIDANCE}, dynamic camera language, {subject}, high detail`,
+    slug: ANIME_DRAWING_LANGUAGE_SLUG,
+    sortOrder: 136,
+    tags: ["日系动漫", "作画术语", "镜头语言", "赛璐璐", "运镜"],
+  },
   // ── Style / Art ──────────────────────────────────────
   {
     name: "皮克斯动画风格",
