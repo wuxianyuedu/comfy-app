@@ -1177,9 +1177,13 @@
       "what": "react-doctor 存量挂账名单的分份数据件（ISSUE #6444 第三批）：一份模块 = 若干条规则的逐字路径名单，由 `scripts/lib/oxlint-react-doctor-ledger.mjs` 拼回 `reactDoctorLedgerOverrides`。",
       "why": "纯数据：没有判决、没有 process.exit、也不被入口按名字调起（只有 `oxlint-react-doctor-ledger.mjs` 静态 import 三份之一）—— 分份只为守住 `max-lines` 400 行，不改变任何口径；它的「对不对」由 `pnpm lint` 判决口判。"
     },
+    "oxlint-react-doctor-ledger-p3.mjs": {
+      "what": "react-doctor 存量挂账名单的第 3 份数据件（本体补开时按当前主干重算增补的 92 个规则×文件命中，25 条规则）：由 `scripts/lib/oxlint-react-doctor-ledger.mjs` 拼回 `reactDoctorLedgerOverrides`。",
+      "why": "纯数据：没有判决、没有 process.exit、也不被入口按名字调起（只有 `oxlint-react-doctor-ledger.mjs` 静态 import 三份之一）—— 分份只为守住 `max-lines` 400 行，不改变任何口径；它的「对不对」由 `pnpm lint` 判决口判。"
+    },
     "oxlint-react-doctor-ledger.mjs": {
-      "what": "react-doctor 55 条有存量规则的逐字路径挂账（ISSUE #6444，纯数据）",
-      "why": "纯数据模块：只被 scripts/lib/oxlint-full-ruleset-batch.mjs 静态 import 当 overrides 的一份输入，自己不读文件、不判任何东西 —— 没有判决，所以不占判据表那一格。"
+      "what": "react-doctor 55 条有存量规则的「本体 + 逐字路径挂账」唯一出处（存量挂账 + 本体补开，纯数据）：本体 55 条按预设 severity 开给 `src/**` 新代码，三份逐字路径 `off` 挂账豁免存量，`reactDoctorLedgerBody` 排好顺序供 `oxlint-full-ruleset-batch.mjs` spread。",
+      "why": "纯数据模块：只被 scripts/lib/oxlint-full-ruleset-batch.mjs 静态 import 当 overrides 的一份输入，自己不读文件、不判任何东西 —— 没有判决，所以不占判据表那一格；它的「对不对」由 `pnpm lint` 判决口与 `tests/oxlint-react-doctor-ledger.test.ts` 判。"
     },
     "package-bin-entry.mjs": {
       "what": "脚本侧的通用实现（跨域复用的零件），由多个入口 import",

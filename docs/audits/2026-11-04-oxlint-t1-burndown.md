@@ -2554,6 +2554,15 @@ history 回执的 `subfolder`/`type`、`getWorkflowType` 查不到 —— 四类
   挂账在 `scripts/lib/oxlint-react-doctor-ledger.mjs`（名单连同块注释超过 `max-lines` 400 行
   ⇒ 数据按份切到同目录的 `-p1` / `-p2`，口径只写在那份模块的文件头）。做法与 T1 的 `typescript/no-unsafe-type-assertion`
   块、B5 清账批同一条：路径是字面量、不是 glob，**新增文件不自动继承豁免**；清一份删一行。
+  **⚠️ 2026-12-23 补正（承接单 7201）**：原落地时只写了 `files + rules: off` 的挂账块，
+  **漏了「规则本体开在 `src/**` 档」这一步** —— override 不会自己把规则开起来，于是这 55 条
+  从未启用（判决面 820 / 875），挂账成了死豁免。现已按预设 severity（48 warn + 7 error）
+  把本体补开进 `scripts/lib/oxlint-react-doctor-ledger.mjs` 的 `reactDoctorLedgerRules`
+  （与挂账同住，`reactDoctorLedgerBody` 排好「本体先开、逐字路径 `off` 后豁免」的顺序），
+  并补 92 个主干两周新增的「规则 × 文件」命中到 `-p3` 分份（25 条规则，380 → 472 条挂账）；
+  补开后判决面 876 / 876（本读数受主干期间新增规则影响，口径为「ledger 每条至少一处非 off」）。
+  确定性用例 `tests/oxlint-react-doctor-ledger.test.ts` 钉死「挂账每条在判决面至少一处非 off」
+  （范式同 `tests/oxlint-full-ruleset-stock.test.ts`，它守 35 条非插件面）。
 - `no-async-event-handler-without-reentry-guard` 全仓唯一那 1 处命中落在 `src` 之外 ⇒ 对判决面就是
   零命中，**并入零命中批**（375 条），不需要挂账。
 
