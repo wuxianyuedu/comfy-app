@@ -12,7 +12,8 @@
  * **写进文档的快照**，没有任何东西把它和代码对账 —— 抄错了没有判据会发现。
  *
  * 本文件按「同一口径比同一份权威源」钉住五件事，**计数一律从现场推导，不写死任何数字**：
- *   ① 工具数：文档里写的数 == `server.registerTool(` 的实际注册数；
+ *   ① 工具清单：产品文档不再写死工具数（权威清单是 `docs/workshop-mcp.md` 的工具表，
+ *      文档表 / 实际注册集合 / SERVER_INSTRUCTIONS 三处对账见 `src/server/mcp/workshop-mcp-inventory.test.ts`）；
  *   ② 视图数：文档里写的数 == `NAV_ITEMS` + `PROJECTS_ENTRY` 的条数，
  *      全局项 / 侧栏列 / 配置面三联数字同源；
  *   ③ 分类数：文档里写的数 == `ASSET_CATEGORIES` 的长度；
@@ -37,24 +38,8 @@ const ROOT = process.cwd();
 const CATALOG = "docs/product/feature-catalog.md";
 const SPECS = "docs/product/feature-specs.md";
 const OVERVIEW = "docs/product/overview.md";
-/** 工具表（只列全名，不写死数字）。 */
+/** 工坊 MCP 工具清单的唯一出处（工具表逐条列全，不写死数字）。 */
 const MCP_DOC = "docs/workshop-mcp.md";
-
-/** MCP 工具注册的源文件（同一个 server 分文件注册）。 */
-const MCP_SOURCES = [
-  "src/server/mcp/workshop-mcp.ts",
-  "src/server/mcp/workshop-mcp-parts.ts",
-  "src/server/mcp/workshop-session-tool.ts",
-  "src/server/mcp/workshop-media-tools.ts",
-  "src/server/mcp/workshop-audio-tools.ts",
-  "src/server/mcp/workshop-task-tools.ts",
-  "src/server/mcp/workshop-run-next-stop-tool.ts",
-  "src/server/mcp/workshop-comfy-workflow-tool.ts",
-  "src/server/mcp/workshop-run-status-tool.ts",
-  "src/server/mcp/workshop-run-control-tool.ts",
-  "src/server/mcp/workshop-catalog-tools.ts",
-  "src/server/mcp/codefilm-tools.ts",
-];
 
 /** 导航注册表的权威源。 */
 const NAV_ITEMS_SOURCE = "src/components/studio/NavItems.tsx";
@@ -83,36 +68,13 @@ function numbersMatching(markdown: string, pattern: RegExp): Array<number> {
   return tokensMatching(markdown, pattern).map(Number);
 }
 
-/**
- * 现场：`server.registerTool(...)` 的实际注册数。
- *
- * 两种注册形态都要收：① 字符串字面量 `server.registerTool("workshop_xxx", ...)`；
- * ② `VERBS` 表驱动 + 模板字面量 `server.registerTool(\`workshop_run_${item.verb}\`, ...)`
- * （`workshop-run-control-tool.ts` 的 pause/resume/approve/cancel 四动词）。
- * 早先只读字面量，恰好漏掉这四条 ⇒ 工具表漏列四行也没被本判据发现，正是这次要堵的盲区。
- */
-function registeredToolCount(): number {
-  const names = MCP_SOURCES.flatMap((rel) => {
-    const src = read(rel);
-    const literals = [...src.matchAll(/server\.registerTool\(\s*"(?<name>[a-z_]+)"/g)].map(
-      (m) => m.groups?.name ?? "",
-    );
-    const templated = src.includes("workshop_run_${item.verb}")
-      ? [...src.matchAll(/\bverb:\s*"(?<verb>[a-z_]+)"/g)].map(
-          (m) => `workshop_run_${m.groups?.verb ?? ""}`,
-        )
-      : [];
-    return [...literals, ...templated];
-  });
-  expect(names.length, "一个 registerTool 都没扫到 —— 注册形态变了？").toBeGreaterThan(0);
-  return new Set(names).size;
-}
-
-/** 工具表里逐行列出的工具名（`| \`名称\` |` 形态）。 */
+/** 工具表里逐行列出的工具名（`| \`名称\` |` 形态；只扫「工具清单」小节）。 */
 function documentedToolNames(): Array<string> {
-  return [...read(MCP_DOC).matchAll(/^\|\s*`(?<name>[a-z_]+)`\s*\|/gm)].map(
-    (m) => m.groups?.name ?? "",
-  );
+  const markdown = read(MCP_DOC);
+  const start = markdown.indexOf("## 工具清单");
+  const end = markdown.indexOf("\n## ", start + 1);
+  const section = markdown.slice(start, end === -1 ? undefined : end);
+  return [...section.matchAll(/^\|\s*`(?<name>[a-z_]+)`\s*\|/gm)].map((m) => m.groups?.name ?? "");
 }
 
 type NavFacts = {
@@ -172,26 +134,23 @@ function assetCategoryCount(): number {
   return keys.length;
 }
 
-describe("工坊 MCP 工具数：文档 == 实际注册数", () => {
-  it("文档里写的数与 `registerTool` 的实际注册数一致", () => {
-    const live = registeredToolCount();
+describe("工坊 MCP 工具清单：产品文档不写死数量", () => {
+  it("产品文档不再写死工具数（权威清单是 docs/workshop-mcp.md 工具表）", () => {
     for (const doc of [CATALOG, OVERVIEW, SPECS]) {
-      const stated = [
-        ...numbersMatching(read(doc), /工坊 MCP（(?<count>\d+)\s*工具/g),
-        ...numbersMatching(read(doc), /工坊 MCP (?<count>\d+)\s*工具/g),
-        ...numbersMatching(read(doc), /端到端指挥工坊创作：(?<count>\d+)\s*个工具/g),
-        ...numbersMatching(read(doc), /现状：(?<count>\d+)\s*个工具已覆盖/g),
-      ];
-      expect(stated.length, `${doc} 里找不到工具数的表述`).toBeGreaterThan(0);
-      expect(new Set(stated), `${doc} 的工具数与现场注册数不一致`).toEqual(new Set([live]));
+      expect(numbersMatching(read(doc), /工坊 MCP（(?<count>\d+)\s*工具/g), doc).toEqual([]);
+      expect(numbersMatching(read(doc), /工坊 MCP (?<count>\d+)\s*工具/g), doc).toEqual([]);
+      expect(
+        numbersMatching(read(doc), /端到端指挥工坊创作：(?<count>\d+)\s*个工具/g),
+        doc,
+      ).toEqual([]);
+      expect(numbersMatching(read(doc), /现状：(?<count>\d+)\s*个工具已覆盖/g), doc).toEqual([]);
     }
   });
 
-  it("工具表逐行列全：文档列的工具名集合 == 实际注册集合", () => {
+  it("文档工具表非空且无重名（集合对账见 workshop-mcp-inventory.test.ts）", () => {
     const documented = documentedToolNames();
     expect(documented.length, "工具表一行都没扫到 —— 表格形态变了？").toBeGreaterThan(0);
     expect(new Set(documented).size, "工具表里有重名行").toBe(documented.length);
-    expect(new Set(documented).size).toBe(registeredToolCount());
   });
 });
 

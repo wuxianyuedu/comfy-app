@@ -76,30 +76,18 @@ export function registerRunAnalysisTools(
   registerWorkshopRunControlTool(server, orchestrator);
 }
 
-export const SERVER_INSTRUCTIONS = `工坊（Workshop）创作流水线工具集。标准编排顺序：
-1) workshop_create_session 创建会话（可带 idea 灵感）
-2) workshop_generate_script 由灵感扩写为剧本（或 workshop_set_script 直接写入）
-3) workshop_extract_characters 从剧本提取角色卡（或 workshop_set_characters 直接写入）
-4) workshop_build_storyboard 拆分分镜（或 workshop_set_storyboard 直接写入）
-5) workshop_generate_image 为镜头 / 角色生图（channel: "api"；默认提交即回 taskId，不等出图）；
-   批量传 shotIds 或 only:"missing"|"stale"（可单独用 = 全量过滤），逐镜返回 { ok, failed:[{shotId,error}] }
-   生图后可先 workshop_get_image(shotId/characterId 或 url) 把图作为 MCP image 内容取回来看看（默认最长边 ≤1024），
-   确认构图 / 角色一致后再决定是否重出；单镜也可直接 workshop_generate_image(returnImage: true) 同步取回 image 块
-6) workshop_submit_video 提交视频任务（channel: "api"，提交即回 taskId）；同样支持 shotIds 批量与 only 过滤
-7) workshop_poll_task（taskId 或 taskIds 批量）有界等待 waitSeconds≤60，未完成回 pending（超时不是失败）；
-   视频也可 workshop_poll_video 按 shotId / shotIds 批量查
-8) 音频面（有对白的镜头）：workshop_list_voices 看可用 TTS 工作流 / 角色音色 / BGM 曲目；
-   workshop_set_shot_audio 逐镜 TTS（台词缺省取 shot.dialogue，成功写回 shot.audioUrl）；
-   workshop_upload_audio 导入外部音频；workshop_set_bgm 设会话 BGM；workshop_set_subtitles 设字幕
-9) workshop_compose_final 把分镜按序交给应用内成片管线：render=true 时后台合成 mp4（可指定 resolution/fps/audio，保留并混入音轨、字幕与 BGM，经 ffprobe 质量闸、交付自检与黑帧/静音观感自检，审计读数随回包 audit 返回；缺镜默认报错不产出）；提交即回 taskId，结果用 workshop_poll_task 查询
-读会话先 workshop_get_session（默认只回镜头摘要）：include 选 script/characters/scenes/shots；
-镜头用 shotOffset/shotLimit 分页，镜头全文才用 shotDetail:"full"；不要每次都拉整份剧本与全部镜头全文。
-自主执行优先用复合工具 workshop_run_to_next_stop（薄封装 run.start + 有界轮询到下一停点），
-不必逐阶段手动串；也可 workshop_get_run_status 看状态，workshop_run_pause / resume / approve / cancel 干预同一份 run。
-评审与重出单镜：workshop_review_script / workshop_revise_script / workshop_review_shot / workshop_review_shot_image / workshop_review_character / workshop_autoselect_shot / workshop_regenerate_shot（mode=gacha|reprompt，可选 newPrompt）；裁决写回与界面同一份 production。
-所有写操作都需要 sessionId 参数（来自 create_session 的返回）。
-每个会话绑定一个界面项目（projectId）：人与 AI 读写同一份 production——
-外部 AI 写入的内容在界面刷新即见，界面里的改动 AI 下一次 get_session 就能读到。`;
+export const SERVER_INSTRUCTIONS = `工坊（Workshop）创作流水线工具集。所有写操作都需要 sessionId（来自 workshop_create_session）。工具按族列出：
+一、会话与元信息：workshop_create_session（可带 projectId / episodeId）、workshop_list_sessions、workshop_get_session（按 include 投影，默认只回镜头摘要，可用 shotOffset / shotLimit 分页）、workshop_delete_session、workshop_set_idea、workshop_set_meta（标题 / 类型 / 基调 / 梗概 / visualBible / negativeExtra）。
+二、剧本 / 角色 / 分镜：workshop_generate_script、workshop_set_script、workshop_extract_characters、workshop_set_characters、workshop_build_storyboard、workshop_set_storyboard。
+三、剧本改动分析（改剧本前先跑）：workshop_preview_script_impact（只读预览受影响镜头与档位）、workshop_apply_script_impact（按影响面选择性重生成），确认后再重新生图 / 生视频。
+四、媒体生成与轮询（长任务提交即回 taskId）：workshop_generate_image（支持 shotIds / only 批量与 returnImage 同步取图）、workshop_get_image（按 shotId / characterId / url 取 MCP image 内容块）、workshop_submit_video（支持 shotIds / only 批量）、workshop_poll_task（waitSeconds ≤ 60 有界等待，超时回 pending，不是失败）、workshop_poll_video、workshop_get_task_status、workshop_cancel_task。
+五、音频与成片：workshop_list_voices、workshop_set_shot_audio（逐镜 TTS）、workshop_upload_audio、workshop_set_bgm、workshop_set_subtitles、workshop_compose_final（render=true 交应用内成片管线合成 mp4，提交即回 taskId，结果用 workshop_poll_task 查询）。
+六、评审与重出：workshop_review_script、workshop_revise_script、workshop_review_shot、workshop_review_shot_image、workshop_review_character、workshop_autoselect_shot、workshop_regenerate_shot（mode=gacha|reprompt，可选 newPrompt）。
+七、自主执行与费用：workshop_estimate_run（只读预估次数与费用，建议自主成片前先看）、workshop_get_run_status（只读查看 run 状态与下一步动作）、workshop_run_to_next_stop（启动并跑到下一停点）、workshop_run_pause、workshop_run_resume、workshop_run_approve、workshop_run_cancel。
+八、系列 / 集 / 资产目录：workshop_list_series、workshop_create_series、workshop_list_episodes、workshop_create_episode、workshop_list_series_assets、workshop_create_series_asset、workshop_link_series_asset、workshop_unlink_series_asset、workshop_promote_character_to_series、workshop_list_assets、workshop_add_to_asset_library。
+九、工作流与 codefilm：workshop_set_comfy_workflow（配置 ComfyUI 通道）、codefilm_generate_contract、codefilm_validate_contract、codefilm_preview_shots。
+推荐用法：自主成片前先 workshop_estimate_run；改剧本先 workshop_preview_script_impact 再 workshop_apply_script_impact；长任务（生图 / 视频 / 合成）用返回的 taskId 走 workshop_poll_task（超时不是失败，可继续等）或 workshop_get_task_status / workshop_cancel_task；生图后可用 workshop_get_image 或 returnImage 看图确认再决定是否重出。
+每个会话绑定一个界面项目（projectId）：人与 AI 读写同一份 production——外部 AI 写入的内容在界面刷新即见，界面里的改动 AI 下一次 workshop_get_session 就能读到。`;
 
 const composeFinalInputSchema = {
   sessionId: z.string(),
