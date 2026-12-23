@@ -308,7 +308,7 @@ export async function collectFailedJobLogs(io) {
   }
   const title =
     scope === RELAY_SCOPE.ALL
-      ? `# GA 日志正文·按需全量（run ${ctx.runId} · 已脱敏 · ISSUE #3667）`
+      ? `# GA 日志正文·全量（run ${ctx.runId} · 已脱敏）`
       : `# GA 判红日志正文（run ${ctx.runId} · 已脱敏 · ISSUE #3437）`;
   parts.unshift(title);
   return { jobs: names.length, names, text: parts.join("\n") };
