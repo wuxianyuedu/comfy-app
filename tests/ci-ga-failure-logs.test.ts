@@ -85,7 +85,8 @@ describe("红色失败窗口（至少贴红的那部分）", () => {
     expect(body).toContain("##[error]FAIL  tests/full-suite-run.test.ts");
     expect(body).toContain("AssertionError: expected 1 to be 0");
     expect(body).toContain("Run node scripts/affected-tests/full-suite-run.mjs");
-    expect(body).toContain("红的那部分");
+    expect(body).toContain("失败窗口");
+    expect(body).toContain("疑似关键行");
   });
 
   it("完整日志装得下就整份贴（读者不用跳 GA 页面）", () => {
@@ -111,7 +112,7 @@ describe("红色失败窗口（至少贴红的那部分）", () => {
     const huge = `##[error]${"x".repeat(2_000_000)}`;
     const body = readout({ text: huge });
     expect(Buffer.byteLength(body, "utf8")).toBeLessThanOrEqual(LOG_BODY_BUDGET);
-    expect(body).toContain("红的那部分");
+    expect(body).toContain("失败窗口");
     /* 超长单行先被形状归一（标出截断），窗口预算再压一次 —— 两种明示都要在。 */
     expect(body).toContain("本行已截到");
     expect(body).not.toContain("undefined");
@@ -145,6 +146,26 @@ describe("红色失败窗口（至少贴红的那部分）", () => {
     expect(WINDOW_BUDGET).toBeGreaterThan(1024);
     expect(WINDOW_BUDGET + ERROR_BUDGET).toBeLessThan(LOG_BODY_BUDGET);
     expect(capLogWindow({ errors: [], lines: ["x"], startLine: 1 }, 64).maxBytes).toBe(64);
+  });
+
+  it("会提取疑似关键行：注解只有 exit code 时也能看到真实错误", () => {
+    const body = readout({
+      text: [
+        "2026-12-21T08:09:39.6541935Z ##[group]Run pnpm tauri build",
+        "pnpm tauri build",
+        "Turbopack build encountered 28 warnings:",
+        "...noise...",
+        "Error: Turbopack build failed with 2 errors:",
+        "./src/app/api/mcp/route.ts:10:14",
+        'Error: Route segment config "runtime" is not compatible with `nextConfig.cacheComponents`.',
+        "2026-12-21T08:10:22.4474635Z ##[error]Process completed with exit code 1.",
+        "##[endgroup]",
+      ].join("\n"),
+    });
+    expect(body).toContain("疑似关键行");
+    expect(body).toContain("Turbopack build failed with 2 errors");
+    expect(body).toContain("Route segment config");
+    expect(body).toContain("Process completed with exit code 1");
   });
 });
 
