@@ -49,14 +49,14 @@ import {
 } from "./ship-merge-state.mjs";
 import { HANDLE_SOURCES } from "../platform/dev-handle.mjs";
 import { DEV_HANDLE_ENV_KEY, issueAuthoring, ticketReading } from "./ship-ticket.mjs";
-import { logInstanceReading } from "./ship-reap.mjs";
 import {
   noCommitModeReading,
   noCommitOutsideHeadReading,
   staleBaseReading,
 } from "./ship-local.mjs";
 import { envInitHint } from "../devtools/env-preflight.mjs";
-import { mergeStateVerdict, readWorktreeState } from "./ship-preflight-parts.mjs";
+import { logInstancesSafe, mergeStateVerdict, readWorktreeState } from "./ship-preflight-parts.mjs";
+import { landedBranchStopAtPreflight } from "./ship-platform.mjs";
 
 /**
  * 本检出应用实例的归属读数（形状由 `port-reap.mjs` 的 `runningAppInstances()` 给）。
@@ -250,14 +250,7 @@ export async function runPreflightStage(ctx) {
   /* 本检出的应用服务此刻在不在跑 —— 一格**读数**，不参与退码。放在这里是理由：这是
    * 整条链上唯一一处「还没动手、而机器的状态可以顺手交代」的时刻。真收在 `--reap`
    * （见 `ship.mjs` 的 `main`），两半共用同一条归属判据；读不出来就念「读不出来」，不圆成「无」。 */
-  try {
-    logInstanceReading(log, await readInstances(root));
-  } catch (error) {
-    log(
-      `[ship] 本检出应用实例：读不出来（${error instanceof Error ? error.message : String(error)}）` +
-        " ⇒ 这一格不构成结论，也不参与退码",
-    );
-  }
+  await logInstancesSafe(log, readInstances, root);
   /* `.env` 缺键的读数与启动器**同一份实现**（`envInitHint`，ISSUE #2205）：`pnpm dev` /
    * `pnpm start` 两个入口都会念，而 `pnpm ship` 这条常走的路此前不念 —— `.env` 缺键的人
    * 在这里只看到别的读数，看不到「跑一次 `env:init` 会补哪些键」（其中就有留痕那一行）。
@@ -335,6 +328,13 @@ export async function runPreflightStage(ctx) {
   if (!cnbOk) {
     log("[ship] 这台机器上没有可用的 cnb ⇒ 平台侧那几段（PR / 轮询 / 合并）没有执行者。");
     log("[ship] 本地两段照跑；跑完请自己开 PR。这一格记「没跑起来」，不记「已完成」。");
+  }
+  if (cnbOk) {
+    const stop = landedBranchStopAtPreflight({ run, log, slug, headSha: sha, branch });
+    if (stop !== null) {
+      codes.push(stop);
+      return { action: "finish", codes };
+    }
   }
 
   /* ── 依赖新鲜度（硬规则 25 / 规范 §13.5.13）────────────────────────
