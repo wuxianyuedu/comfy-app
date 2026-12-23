@@ -23,7 +23,7 @@ const filmRepo = vi.hoisted(() => ({
   claimGenerating: vi.fn((_id: string) => Promise.resolve(true)),
   claimComposing: vi.fn((_id: string) => Promise.resolve(true)),
   create: vi.fn<(input: { size: string }) => Promise<{ id: string }>>(),
-  appendLog: vi.fn((_id: string, _entry: { level: string; msg: string }) => undefined),
+  appendLog: vi.fn((_id: string, _entry: { level: string; msg: string; t?: number }) => undefined),
   /** 恢复扫描用的按状态查询（5-A）。默认「库里没有未收尾的影片」。 */
   listByStatus: vi.fn<
     (_statuses: ReadonlyArray<string>) => Promise<Array<{ id: string; status: string }>>
@@ -88,12 +88,28 @@ const createRunTaskMock = vi.hoisted(() =>
       userId: string;
       values: { seed?: number } & Record<string, unknown>;
       workflowId: string;
-    }) => Promise<{ taskId: string; taskType: string; workflowName: string }>
+    }) => Promise<{
+      taskId: string;
+      taskType: string;
+      warnings?: Array<string>;
+      workflowName: string;
+    }>
   >(() => Promise.resolve({ taskId: "task-1", workflowName: "wf", taskType: "T2V" })),
 );
 const synthFirstFrameMock = vi.hoisted(() =>
-  vi.fn<(opts: { seed?: number } & Record<string, unknown>) => Promise<string>>(() =>
-    Promise.resolve("firstframe.png"),
+  vi.fn<
+    (opts: { seed?: number } & Record<string, unknown>) => Promise<{
+      imageUrl: string;
+      inputImageName: string;
+      taskId: string;
+      warnings?: Array<string>;
+    }>
+  >(() =>
+    Promise.resolve({
+      imageUrl: "/api/generated/firstframe.png",
+      inputImageName: "firstframe.png",
+      taskId: "ff-task",
+    }),
   ),
 );
 
@@ -507,6 +523,41 @@ describe("startFilm — 自主成片逐镜生成默认带随机种子（走「�
     const videoSeed = createRunTaskMock.mock.calls[0]![0].values.seed;
     expect(typeof videoSeed).toBe("number");
     expect(Number.isFinite(videoSeed)).toBe(true);
+  });
+});
+
+describe("startFilm — 入队未生效参数写入影片日志", () => {
+  it("视频任务带回 warnings → 影片日志出现 warn 行（含字段与原因）", async () => {
+    filmRepo.findById
+      .mockResolvedValueOnce({ id: "f-warn", userId: "u1", status: "GENERATING" })
+      .mockResolvedValueOnce({ id: "f-warn", userId: "u1", status: "GENERATING" })
+      .mockResolvedValue({ id: "f-warn", userId: "u1", status: "CANCELLED" });
+    shotRepo.listByFilm.mockResolvedValue([
+      {
+        id: "s-warn",
+        order: 0,
+        prompt: "海边日落",
+        negative: "模糊",
+        params: { videoWorkflowId: "wf-v", firstFrame: "/api/generated/shot.png" },
+      },
+    ]);
+    resolveFirstFrameMock.mockResolvedValue("film_uploaded.png");
+    createRunTaskMock.mockResolvedValueOnce({
+      taskId: "task-warn",
+      taskType: "T2V",
+      workflowName: "wf-v",
+      warnings: ["负向提示词未生效：工作流没有连到对应端口的线"],
+    });
+
+    await startFilm("f-warn");
+
+    const warnLog = filmRepo.appendLog.mock.calls.find(
+      ([, entry]) =>
+        entry.level === "warn" &&
+        entry.msg === "镜头 1 参数未生效：负向提示词未生效：工作流没有连到对应端口的线",
+    );
+    expect(warnLog?.[0]).toBe("f-warn");
+    expect(typeof warnLog?.[1].t).toBe("number");
   });
 });
 
