@@ -87,6 +87,11 @@ function shotParamsOf(args: PersistFilmArgs, shot: FilmShotInput): Record<string
     ...optionalParam(SHOT_PARAM_KEYS.dialogue, shot.dialogue, true),
     /* 出场角色 id：合成前连续性核对从同一键读取，与 createFilmFromProject 共用约定的键名。 */
     ...optionalParam(SHOT_PARAM_KEYS.characterIds, shot.characterIds),
+    /* 场景标识：稳定首帧种子按「角色 + 场景」派生，逐镜覆盖 seed 仍优先。 */
+    ...optionalParam(SHOT_PARAM_KEYS.sceneId, shot.sceneId, true),
+    ...optionalParam(SHOT_PARAM_KEYS.sceneHeading, shot.heading, true),
+    ...optionalParam("referenceImages", shot.referenceImages),
+    ...optionalParam("referenceRoles", shot.referenceRoles),
     /* 单镜画幅用场景无关档：出图与视频两侧算出同一组宽高。 */
     size: shotSizeFor(args.sizeSpec),
     videoWorkflowId: args.videoWorkflowId,
@@ -96,7 +101,6 @@ function shotParamsOf(args: PersistFilmArgs, shot: FilmShotInput): Record<string
     /* 选型决策日志：只留痕，不改变实际使用的工作流。 */
     ...optionalParam("selection", shot.selection),
     ...optionalParam("firstFrame", shot.firstFrame, true),
-    ...optionalParam("tailFrameFrom", shot.tailFrameFrom, true),
     /* 跨镜五锚：有锚才落库，合成前逐字核对相邻镜。 */
     ...optionalParam(SHOT_PARAM_KEYS.anchors, shot.anchors),
     /* 生成选段：有选段才落库，合成时按第一段裁剪。 */
@@ -220,6 +224,7 @@ export async function createFilm(input: CreateFilmInput) {
     type,
     stylePrompt,
     styleNegative,
+    relay: input.relay,
   });
   const projectId = `proj_${createId()}`;
   const row: ProjectFilmRow = {
@@ -397,6 +402,9 @@ export async function createFilmFromProject(
       shotId: shot.id,
       anchors: shot.anchors ?? undefined,
       characterIds,
+      sceneId: shot.sceneId || undefined,
+      referenceImages: shot.referenceImages,
+      referenceRoles: shot.referenceRoles,
       transition: shot.transition ?? undefined,
       continuityFromShotId:
         typeof shot.continuityFromShotId === "string" && shot.continuityFromShotId !== ""
@@ -408,15 +416,6 @@ export async function createFilmFromProject(
       negative: negative || undefined,
       /* 工坊阶段④定稿的镜头图直接接到阶段⑤的首帧输入（ISSUE 5141）。 */
       firstFrame: shot.imageUrl ?? undefined,
-      /* 跨镜接力：上一镜已有片段才带来源，生成时抽尾帧覆盖首帧（ISSUE 5212）。 */
-      tailFrameFrom: (() => {
-        const from = shot.continuityFromShotId;
-        if (typeof from !== "string" || from === "") {
-          return undefined;
-        }
-        const prev = rawShots.find((candidate) => candidate.id === from);
-        return typeof prev?.clipUrl === "string" && prev.clipUrl !== "" ? prev.clipUrl : undefined;
-      })(),
       /* 覆盖机位（ISSUE 5297）：引用同一条已成立的基础动作，换机位重拍；
        * 有覆盖来源时优先于普通尾帧接力，两者不叠加。 */
       coverageFrom: (() => {

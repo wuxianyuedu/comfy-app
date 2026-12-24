@@ -193,7 +193,13 @@ describe("createFilmFromProject · 成片参数", () => {
     prodRepo.getForUser.mockResolvedValue({
       ...PROD_ROW,
       shots: [
-        { ...PROD_ROW.shots[0]!, id: "s1", index: 0, transition: "dissolve" },
+        {
+          ...PROD_ROW.shots[0]!,
+          id: "s1",
+          index: 0,
+          transition: "dissolve",
+          clipUrl: "/api/generated/prev.mp4",
+        },
         {
           ...PROD_ROW.shots[0]!,
           id: "s2",
@@ -210,6 +216,7 @@ describe("createFilmFromProject · 成片参数", () => {
       continuityFromShotId: "s1",
       transition: "fade",
     });
+    expect(shots[1]!.params).not.toHaveProperty("tailFrameFrom");
   });
 });
 

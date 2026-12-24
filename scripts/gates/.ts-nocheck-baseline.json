@@ -35,16 +35,6 @@
       "reason": "门禁共用件：`vitest.config.ts` 的 projects 解析与 glob 引擎（被 scripts/check-*.cjs 调用，自己不判成败）"
     },
     {
-      "path": "scripts/build/build-executor-host.mjs",
-      "kind": "纯 Node 宿主",
-      "reason": "build-time script: runs outside the Next module graph"
-    },
-    {
-      "path": "scripts/db/heal-db.cjs",
-      "kind": "一次性工具",
-      "reason": "自愈脚本（被 Sync-DatabaseSchema 调用）：SQLite 重建流程里的对象形状由 drizzle-kit 运行时决定，无一等类型"
-    },
-    {
       "path": "scripts/devtools/smoke-executor-host-standalone.mjs",
       "kind": "纯 Node 宿主",
       "reason": "build-time script: runs outside the Next module graph"
@@ -93,11 +83,6 @@
       "path": "scripts/gates/check-app-port-vectors.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：端口推导的跨语言一致性（供 .githooks/pre-commit / CI 调用）"
-    },
-    {
-      "path": "scripts/gates/check-app-version.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本：版本号三处同步（供 .githooks/pre-commit 的 D 组调用）"
     },
     {
       "path": "scripts/gates/check-barrel-heavy-deps.cjs",
@@ -180,11 +165,6 @@
       "reason": "`doc:check` 的第二半判据（由 check-doc-references.cjs 调用），读同一份文档事实表"
     },
     {
-      "path": "scripts/gates/check-doc-layout-and-links.cjs",
-      "kind": "判据执行者",
-      "reason": "`doc:check` 的第三半判据（产物路径布局的字面量核对 + 相对 markdown 链接存在性），由 check-doc-references.cjs 调用"
-    },
-    {
       "path": "scripts/gates/check-doc-references.cjs",
       "kind": "判据执行者",
       "reason": "`pnpm doc:check` 的唯一实现：判的是文档里的引用 ⇄ 权威源，输入是同目录的事实表"
@@ -228,11 +208,6 @@
       "path": "scripts/gates/check-gate-flag-claims.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：翻闸删掉的旗标 ⇄ 还在教人跑它们的散文（供 .githooks/pre-commit 的 D 组调用）"
-    },
-    {
-      "path": "scripts/gates/check-gate-repo-boilerplate.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:门禁自测的手搓临时仓库样板(供 .githooks/pre-commit 的 D 组调用)"
     },
     {
       "path": "scripts/gates/check-idempotency.cjs",
@@ -310,11 +285,6 @@
       "reason": "提交门槛脚本:用例的环境档与「环境早退」形态(供 .githooks/pre-commit 调用)"
     },
     {
-      "path": "scripts/gates/check-test-inventory.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:用例存量一致性(磁盘 ⇄ vitest.config.ts 的收集面,供 .githooks/pre-commit 调用)"
-    },
-    {
       "path": "scripts/gates/check-test-it-each.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本:`it.each` 存量棘轮与新增拦截(供 .githooks/pre-commit 的 D 组调用)"
@@ -355,11 +325,6 @@
       "reason": "同一属性指定两次的判定档（供 .githooks/pre-commit 的 D 组调用）"
     },
     {
-      "path": "scripts/gates/check-tsc-artifact-hint.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本：组 A 失败时的定性提示（供 .githooks/pre-commit 调用）"
-    },
-    {
       "path": "scripts/gates/check-tsc-diagnostic-executors.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：类型层「声明 ⇄ 执行者」的判定档（供 .githooks/pre-commit 调用）"
@@ -390,11 +355,6 @@
       "reason": "提交门槛脚本:`void someFn(...)` 语句计数棘轮(供 .githooks/pre-commit 与 CI 调用)"
     },
     {
-      "path": "scripts/gates/check-write-rate-limit.cjs",
-      "kind": "判据执行者",
-      "reason": "写端点限流覆盖判据（供 .githooks/pre-commit 与 CI 调用）"
-    },
-    {
       "path": "scripts/gates/file-size-ratchet.cjs",
       "kind": "判据执行者",
       "reason": "门禁共用件：R5「改动即收缩」棘轮的纯判据 + git 读数（供 check-file-structure.cjs 调用，自己不判成败）"
@@ -403,16 +363,6 @@
       "path": "scripts/gates/file-structure-rules.cjs",
       "kind": "判据执行者",
       "reason": "结构判据的**声明层**常量表(供 check-file-structure.cjs 与用例 import)"
-    },
-    {
-      "path": "scripts/gates/gate-ast-read.cjs",
-      "kind": "判据执行者",
-      "reason": "门禁扫描面的共用「读取 + 解析」（被 scripts/check-*.cjs 调用，自己不判成败）"
-    },
-    {
-      "path": "scripts/gates/idempotency-scan.cjs",
-      "kind": "判据执行者",
-      "reason": "幂等/并发判据的规则本体(五档识别口径与 classify,被 check-idempotency.cjs 与其自测调用)"
     },
     {
       "path": "scripts/gates/premerge-timing.mjs",

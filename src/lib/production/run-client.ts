@@ -8,6 +8,7 @@ import {
   normalizeProductionRun,
   type ApprovalMode,
   type ProductionRun,
+  type RelayMode,
   type RunAction,
   type RunSource,
 } from "~/lib/production/run-types";
@@ -49,6 +50,7 @@ export type StartRunInput = {
   autoReview?: boolean;
   goal?: string;
   imageWorkflowId?: string;
+  relay?: RelayMode;
   /** 触发来源（界面 / CLI / MCP）；界面据此标注谁在操作。 */
   source?: RunSource;
   videoWorkflowId?: string;
@@ -114,6 +116,15 @@ export async function reviewScript(projectId: string): Promise<{
  */
 export async function reviewShotImage(projectId: string, shotId: string): Promise<ReviewVerdict> {
   const res = await vanillaApi.run.reviewShotImage.mutate({
+    projectId,
+    shotId,
+  });
+  return res.verdict;
+}
+
+/** 视觉评审一个分镜镜头的视频（首 / 中 / 末三帧 + 定妆照），判定写回 videoQC / videoReview。 */
+export async function reviewShotVideo(projectId: string, shotId: string): Promise<ReviewVerdict> {
+  const res = await vanillaApi.run.reviewShotVideo.mutate({
     projectId,
     shotId,
   });

@@ -1525,6 +1525,7 @@
   影片记录「字幕未烧录」并把交付自检判失败。成片视图右栏提供「字幕」页签，可改文本 / 起止时间 /
   样式并保存，保存后「重新烧录字幕」只重跑字幕烧录段（读 `<id>.base.mp4` 底片，不重新编码镜头）。
 - 成片规格与母版档：缺省交付 16:9 1080p / 24 fps（逐镜视频模型仍按 16 fps / 49 帧生成，成片用 `fps` 滤镜做帧保持；只有显式 `interpolate` 才走 `minterpolate` 插帧）。项目级规格 `{ ratio, clarity, fps }` 存 `ProjectMeta.output` / `production.output`，CLI / MCP 的 `size` / `fps` 可覆盖；9:16 竖屏项目逐镜按竖屏出图与生成，成片不加黑边。重编码显式写 x264 预设：母版档 `-crf 17 -preset slow`、审片档 `-crf 20 -preset medium`（`src/lib/film/film-output.ts`）；镜头画幅与成片比例不一致时合成前写 warn 日志并按黑边兜底，不静默放行。
+- 跨镜一致性：成片首帧合成按 `buildShotReferenceInput` 复用角色参考图职责（表演代表帧 / 三视图 / 定妆照回落）与注解，角色定妆照随 `referenceImages` 下发；同角色同场景稳定首帧种子由 `stableShotSeed` 派生（逐镜 `params.seed` 可覆盖），自主 run 逐镜生图与成片首帧同源。视频工作流同时接收角色参考图、接力尾帧与表演参考视频；`reviewShotVideo` 抽首 / 中 / 末三帧对照定妆照做多模态评审，角色漂移写 `videoQC.characterDrift` / `identityScore` 进入现有 `IDENTITY_DRIFT` 返修队列并保留 `videoReview` 判定。
 - 超时语义：`retry-policy.ts` 只定义「无活动窗口」（缺省 10min，按工作流 `params.timeoutMs` 覆盖）与「绝对上限」（缺省 25min）两个数。WS 执行器按无活动窗口续期，CLI 看门狗读绝对上限；首帧等候每次读到进度变化就续期，连续无活动窗口或达到绝对上限才判超时并补偿撤单。执行器超时落任务终态 `TIMEOUT`，成片监看把镜头标 `TIMEOUT`、原因写超时，run 的逐镜重试摘要与失败文案也如实写「超时」；未知任务状态记一条 warn 后按排队处理，不静默吞掉。
 - 选段与时间轴：成片归一化、对白混音、字幕游标、质检期望时长与交付清单时长统一按同一「有效镜头时长」
   （有选段取 `end - start`，否则取整镜时长；源码 `src/lib/film/shot-timing.ts`），选段裁剪后不再逐镜漂移；
@@ -1535,8 +1536,11 @@
   `src/lib/film/shot-params.ts` 的键名常量），核对可取得真实角色数据，相邻两镜出场角色完全不同
   或五锚冲突时给出只读提示。自主 run 拆分镜每镜写入 `anchors` / `dialogue` / `continuityFromShotId`：
   同场景相邻镜五锚逐字继承上一镜、场景切换采用模型新值，缺键由场景标题 / 光线 / 角色服装补齐；
-  `continuityFromShotId` 按镜序指向上镜（首镜留空）；分镜提示词与 schema 含五锚字段（源码
-  `src/lib/workshop/storyboard-continuity.ts`）。
+  尾帧接力只在同一场景内 + 同角色 + 前一镜到本镜为硬切时自动把 `continuityFromShotId` 指向上镜
+  （首镜留空；run 的 `relay: "off"` 可关闭）；建片只透传 id，生成时 `generateVideoShot` 现场读同片
+  前序镜的 `videoPath` 抽尾帧，来源未完成时等待、不回落定稿图，抽帧失败 / 未产出才回落并把
+  `continuityNotice` 记在镜头 params 与影片日志（源码 `src/lib/workshop/storyboard-continuity.ts`、
+  `src/server/film/tail-frame.ts`、`shot-launch.ts`）。
 - 落点：`src/server/film/compose-film.ts`、
   `src/server/film/orchestrator.ts`、`src/app/api/film/bgm/route.ts`
 
@@ -2758,7 +2762,7 @@
   ⑤ 自主 run 同样可达：拆镜时向模型要出场角色名，按已有角色名单匹配成 `characterIds`，
   匹配不到的名字在 run 日志点名；逐镜生图在镜头无自带参考图时按出场顺序注入各角色定妆照
   （identity 职责），镜头自带图时不抢槽位；建片时 `characterIds` 同步写入镜头 params 供连续性核对读取，
-  拆出的分镜同时带齐五锚（同场景相邻镜逐字继承）、台词与尾帧接力来源。
+  拆出的分镜同时带齐五锚（同场景相邻镜逐字继承）、台词与尾帧接力来源（同场景 / 同角色 / 硬切才自动串链，`relay: "off"` 可关）。
   ⑥ 表演参考分图 / 视两路：生成表演参考视频时顺手抽中段代表帧写 `performanceFrameUrl`
   （旧数据只有视频时在角色定妆照阶段补抽）；逐镜生图只把代表帧按 `performance` 职责放进参考图槽，
   并在提示词标注「这是表演参考，只取神态与动作」，视频地址一律不进图片槽；

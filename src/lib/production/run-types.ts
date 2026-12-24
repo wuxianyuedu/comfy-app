@@ -25,6 +25,8 @@ export { APPROVAL_MODES, DEFAULT_PRODUCTION_RUN, normalizeProductionRun } from "
 export type { ApprovalMode, ProductionRun } from "./run-normalize";
 export { DEFAULT_RUN_FILM_OPTIONS, normalizeRunSize } from "./run-film-options";
 export type { RunFilmOptions, RunFilmOptionsInput, RunSizeInput } from "./run-film-options";
+export { RELAY_MODES } from "~/lib/workshop/storyboard-continuity";
+export type { RelayMode } from "~/lib/workshop/storyboard-continuity";
 import type { ProductionRun } from "./run-normalize";
 import { approvableShotIds } from "~/lib/workshop/storyboard-quality";
 import {

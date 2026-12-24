@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { stableShotSeed } from "~/lib/film/shot-consistency";
 import { planCharacterImage, planShotImage, shotPromptBase } from "./shot-media-plan";
 import { characterSchema, shotSchema } from "./types";
 
@@ -84,6 +85,20 @@ describe("planShotImage", () => {
     expect(shotPromptBase(shot)).toBe("女孩回眸");
     expect(shotPromptBase(polished)).toBe("已润色：女孩回眸");
     expect(planShotImage(polished, [character], meta).seed).toBe(77);
+  });
+
+  it("无已存种子时按角色 + 场景派生稳定种子（与成片首帧同源）", () => {
+    const withoutSeed = shotSchema.parse({ ...shot, params: {} });
+    const a = planShotImage(withoutSeed, [character], meta);
+    const b = planShotImage(withoutSeed, [character], meta);
+    expect(a.seed).toBe(b.seed);
+    expect(a.seed).toBe(
+      stableShotSeed({
+        characterIds: withoutSeed.characterIds,
+        sceneHeading: withoutSeed.sceneHeading,
+        sceneId: withoutSeed.sceneId,
+      }),
+    );
   });
 });
 

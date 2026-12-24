@@ -38,6 +38,7 @@ import { kickEngine, missingProductionError, applyControlMutation } from "./run-
 import { buildRunStartInput } from "./run-start-input";
 import { runScriptRevisionProcedures } from "./run-script-revisions";
 import { runCalibrationProcedure } from "./run-calibration";
+import { runVideoReviewProcedure } from "./run-video-review";
 import { validateRunStartWorkflows } from "~/server/agent/run-start-workflows";
 import { bindEpisodeToProject } from "~/server/workshop/repository";
 
@@ -69,6 +70,8 @@ export const runRouter = createTRPCRouter({
         episodeId: z.string().min(1).optional(),
         goal: z.string().max(500).optional(),
         approvalMode: approvalModeEnum.optional(),
+        /** 尾帧接力：auto 自动串同场景同角色硬切相邻镜，off 关闭。 */
+        relay: z.enum(["auto", "off"]).optional(),
         imageWorkflowId: z.string().optional(),
         videoWorkflowId: z.string().optional(),
         autoReview: z.boolean().optional(),
@@ -468,4 +471,5 @@ export const runRouter = createTRPCRouter({
     }),
 
   ...runCalibrationProcedure,
+  ...runVideoReviewProcedure,
 });

@@ -6,6 +6,7 @@
  * 只吃镜头 / 角色 / 项目元信息与显式覆写，不碰 IO、DB、随机源以外的全局。
  */
 import { randomSeed } from "~/lib/comfyui/random-seed";
+import { stableShotSeed } from "~/lib/film/shot-consistency";
 import { shotSizeFor } from "~/lib/film/film-size";
 import { asRecord } from "~/lib/is-record";
 import type { SizeSpec } from "~/lib/media/size-presets";
@@ -54,12 +55,28 @@ export function shotPromptBase(shot: Pick<Shot, "description" | "prompt">): stri
   return shot.prompt || shot.description;
 }
 
-/** 镜头种子：显式 seed > 镜头已存种子（草图 / 上次正式图）> 新随机。 */
+/** 镜头种子：显式 seed > 镜头已存种子（草图 / 上次正式图）> 角色 + 场景派生稳定种子。 */
 export function resolveShotSeed(
-  shot: Pick<Shot, "params"> | { params?: unknown },
+  shot: {
+    characterIds?: ReadonlyArray<string>;
+    params?: unknown;
+    sceneHeading?: string;
+    sceneId?: string;
+  },
   seed?: number,
 ): number {
-  return seed ?? shotSeedOf(shot.params) ?? randomSeed();
+  if (seed !== undefined) {
+    return seed;
+  }
+  const stored = shotSeedOf(shot.params);
+  if (stored !== null) {
+    return stored;
+  }
+  return stableShotSeed({
+    ...(shot.characterIds === undefined ? {} : { characterIds: shot.characterIds }),
+    ...(shot.sceneHeading === undefined ? {} : { sceneHeading: shot.sceneHeading }),
+    ...(shot.sceneId === undefined ? {} : { sceneId: shot.sceneId }),
+  });
 }
 
 /** 同一张分镜的生图计划：提示词、参考图（含职责注解 / 定妆照回落）、LoRA、负向词、种子、尺寸。 */

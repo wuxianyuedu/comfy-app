@@ -4,12 +4,15 @@ import { describe, expect, it } from "vitest";
 import { SHOT_PARAM_KEYS, readShotCharacterIds } from "./shot-params";
 
 describe("shot-params", () => {
-  it("键名常量覆盖连续性与对白核对读取的四个字段", () => {
+  it("键名常量覆盖连续性与对白核对读取的字段（含生成时接力来源键）", () => {
     expect(SHOT_PARAM_KEYS).toEqual({
       anchors: "anchors",
       characterIds: "characterIds",
       continuityFromShotId: "continuityFromShotId",
       dialogue: "dialogue",
+      sceneHeading: "sceneHeading",
+      sceneId: "sceneId",
+      tailFrameShotId: "tailFrameShotId",
     });
   });
 

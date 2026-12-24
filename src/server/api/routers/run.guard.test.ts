@@ -20,6 +20,7 @@ vi.mock("~/server/agent/review", () => ({
   reviewScript: vi.fn(),
   autoselectShotImage: vi.fn(),
   reviewShotImage: vi.fn(),
+  reviewShotVideo: vi.fn(),
   reviseScript: vi.fn(),
 }));
 

@@ -25,7 +25,7 @@ import {
   storyboardShotListSchema,
   type StoryboardShotDraft,
 } from "~/lib/workshop/storyboard-prompt";
-import { applyStoryboardContinuity } from "~/lib/workshop/storyboard-continuity";
+import { applyStoryboardContinuity, type RelayMode } from "~/lib/workshop/storyboard-continuity";
 import {
   isProjectType,
   type Character,
@@ -148,6 +148,7 @@ function buildShotsFromDrafts(
   scenes: Array<Scene>,
   characters: Array<Character>,
   meta: PromptMeta,
+  relay: RelayMode | undefined,
 ): Array<Shot> {
   const built = entries.map((entry, index) => {
     const scene = matchScene(entry.sceneHeading, scenes);
@@ -177,7 +178,7 @@ function buildShotsFromDrafts(
       negativePrompt: buildShotNegative(linked, undefined, meta),
     };
   });
-  return applyStoryboardContinuity(built, { characters });
+  return applyStoryboardContinuity(built, { characters, relay });
 }
 
 /** 自由剧本里以「角色名：台词」/「V1 角色名：台词」出现的说话人。 */
@@ -283,7 +284,13 @@ async function requestStoryboardDrafts(
 
 export async function planScriptStoryboard(
   script: string,
-  input: { styleNegative?: string; stylePrompt?: string; title: string; type?: string },
+  input: {
+    relay?: RelayMode;
+    styleNegative?: string;
+    stylePrompt?: string;
+    title: string;
+    type?: string;
+  },
 ): Promise<ScriptStoryboardPlan> {
   const type = normalizeProjectType(input.type);
   const scenes = parseIdeaToScenes(script, {
@@ -307,13 +314,13 @@ export async function planScriptStoryboard(
     if (drafts.length === 0) {
       throw new Error("模型未返回有效分镜");
     }
-    const shots = buildShotsFromDrafts(drafts, scenes, characters, promptMeta);
+    const shots = buildShotsFromDrafts(drafts, scenes, characters, promptMeta, input.relay);
     return { shots, scenes, characters, fallbackReason: null };
   } catch (error: unknown) {
     const reason = errorMessage(error, "分镜模型调用失败");
     logger.warn(`[film] 从剧本规划分镜失败，回落离线解析：${reason}`);
     const entries = offlineEntries(script, scenes, characterNames);
-    const shots = buildShotsFromDrafts(entries, scenes, characters, promptMeta);
+    const shots = buildShotsFromDrafts(entries, scenes, characters, promptMeta, input.relay);
     return { shots, scenes, characters, fallbackReason: reason };
   }
 }

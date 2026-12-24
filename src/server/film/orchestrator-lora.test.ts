@@ -98,7 +98,7 @@ describe("startFilm · 角色 LoRA 与表演参考", () => {
           { name: "lora-b", strength: 0.4 },
         ],
       }),
-      { projectId: "p-lora", shotId: "shot-1" },
+      { filmId: "f-lora", filmShotId: "fs-1", projectId: "p-lora", shotId: "shot-1" },
     );
   });
 
@@ -131,7 +131,43 @@ describe("startFilm · 角色 LoRA 与表演参考", () => {
     expect(generateVideoShotMock).toHaveBeenCalledWith(
       "u1",
       expect.objectContaining({ performanceVideos: ["/api/generated/acting.mp4"] }),
-      { projectId: "p-perf", shotId: "shot-1" },
+      { filmId: "f-perf", filmShotId: "fs-1", projectId: "p-perf", shotId: "shot-1" },
     );
+  });
+});
+
+describe("startFilm · 尾帧接力链调度", () => {
+  it("首次只提交链头镜头，后续接力镜等前序完成后再由监看调度", async () => {
+    filmRepo.findById.mockResolvedValue({
+      id: "f-relay",
+      projectId: null,
+      status: "GENERATING",
+      userId: "u1",
+    });
+    shotRepo.listByFilm.mockResolvedValue([
+      {
+        id: "fs1",
+        negative: null,
+        order: 0,
+        params: { videoWorkflowId: "wf-v" },
+        prompt: "镜头一",
+        shotId: "s1",
+        status: "IDLE",
+      },
+      {
+        id: "fs2",
+        negative: null,
+        order: 1,
+        params: { continuityFromShotId: "s1", videoWorkflowId: "wf-v" },
+        prompt: "镜头二",
+        shotId: "s2",
+        status: "IDLE",
+      },
+    ]);
+
+    await startFilm("f-relay");
+
+    expect(generateVideoShotMock).toHaveBeenCalledTimes(1);
+    expect(generateVideoShotMock.mock.calls[0]?.[2]).toMatchObject({ filmShotId: "fs1" });
   });
 });

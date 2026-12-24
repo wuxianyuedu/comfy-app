@@ -110,7 +110,7 @@ describe("planScriptStoryboard — 与工坊分镜链同一套提示词与解析
       expectFiveAnchors(shot.anchors);
     }
     expect(plan.shots[0]!.continuityFromShotId).toBeUndefined();
-    expect(plan.shots[1]!.continuityFromShotId).toBe(plan.shots[0]!.id);
+    expect(plan.shots[1]!.continuityFromShotId).toBeUndefined();
     const messages = llmStructured.mock.calls[0]?.[1] ?? [];
     expect(messages[0]?.content).toContain("你是分镜师");
     expect(messages[1]?.content).toContain("小明");

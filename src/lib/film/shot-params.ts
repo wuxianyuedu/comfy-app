@@ -9,6 +9,9 @@ export const SHOT_PARAM_KEYS = {
   characterIds: "characterIds",
   continuityFromShotId: "continuityFromShotId",
   dialogue: "dialogue",
+  sceneHeading: "sceneHeading",
+  sceneId: "sceneId",
+  tailFrameShotId: "tailFrameShotId",
 } as const;
 
 /** 从镜头 params 读取出场角色 id：只收字符串项，形状不对当没有。 */

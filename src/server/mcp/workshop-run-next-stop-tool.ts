@@ -3,7 +3,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
 import type { RunStartInput } from "~/lib/production/run-control";
-import { APPROVAL_MODES, type ProductionRun } from "~/lib/production/run-types";
+import { APPROVAL_MODES, RELAY_MODES, type ProductionRun } from "~/lib/production/run-types";
 import type { StartRunResult, WorkshopMediaExecutor } from "./media-executor";
 
 export type RunNextStopOrchestrator = {
@@ -67,6 +67,7 @@ export function registerWorkshopRunToNextStopTool(
         imageWorkflowId: z.string().optional(),
         videoWorkflowId: z.string().optional(),
         autoReview: z.boolean().optional().describe("生图后是否自动评审并抽卡重出"),
+        relay: z.enum(RELAY_MODES).optional().describe("尾帧接力：auto 自动串链，off 关闭"),
         visualBible: z.string().max(8000).optional().describe("跨镜头统一的视觉圣经"),
         negativeExtra: z.string().max(4000).optional().describe("跨镜头统一的额外负面提示词"),
         styleSlug: z.string().min(1).optional().describe("风格锚 slug"),
@@ -93,6 +94,7 @@ export function registerWorkshopRunToNextStopTool(
       const runInput: RunStartInput = {
         approvalMode: args.approvalMode,
         autoReview: args.autoReview,
+        relay: args.relay,
         episodeId: args.episodeId,
         goal: args.goal,
         imageWorkflowId: args.imageWorkflowId,

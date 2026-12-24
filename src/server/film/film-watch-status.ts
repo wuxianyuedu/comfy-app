@@ -6,11 +6,17 @@ import type { ShotStatus } from "~/lib/film/film-status";
 import { asRecord } from "~/lib/is-record";
 
 export type WatchShot = {
+  heading: string | null;
   id: string;
+  negative: string | null;
+  order: number;
   params: unknown;
   progress: number;
+  prompt: string;
+  shotId: string | null;
   status: string;
   taskId: string | null;
+  videoPath: string | null;
 };
 
 export type WatchTaskRow = {

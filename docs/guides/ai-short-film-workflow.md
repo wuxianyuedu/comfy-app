@@ -10,13 +10,13 @@
 生成次数多不等于乱抽卡。**先建资产库 → 立视觉圣经 → 像拍电影一样写每个镜头 → 上一镜交给下一镜**。
 本仓库已有对应地基，不需要新造一套：
 
-| 五步               | 仓库落点                                                                                                         | 新项目要做什么                                  |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| ① 资产库           | `character` / `seriesAsset` / `episodeAsset` / `asset` 表与 tRPC（`series-character`、`series-assets`、`asset`） | 建系列实体，把角色 / 场景 / 道具 / 参考图录进去 |
-| ② 视觉圣经         | `seriesAsset(kind="style").data`；`film.create` 的 `visualBible` / `negativeExtra`                               | 填下面 §2 的清单，建片时作为参数传              |
-| ③ 结构化镜头提示词 | `filmShot.prompt` / `negative` / `params.dialogue`；`prompt-builder.ts` 的风格插槽                               | 按 §3 十段模板写每镜                            |
-| ④ 连续性接力       | `Shot.continuityFromShotId` → `filmShot.params.tailFrameFrom` → `tail-frame.ts` 抽尾帧                           | 按需逐镜启用（默认关闭）                        |
-| ⑤ 废片留档         | `generated/` 产物树 + `asset` 表                                                                                 | 不删失败 / 废片，按次留档复盘                   |
+| 五步               | 仓库落点                                                                                                         | 新项目要做什么                                     |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| ① 资产库           | `character` / `seriesAsset` / `episodeAsset` / `asset` 表与 tRPC（`series-character`、`series-assets`、`asset`） | 建系列实体，把角色 / 场景 / 道具 / 参考图录进去    |
+| ② 视觉圣经         | `seriesAsset(kind="style").data`；`film.create` 的 `visualBible` / `negativeExtra`                               | 填下面 §2 的清单，建片时作为参数传                 |
+| ③ 结构化镜头提示词 | `filmShot.prompt` / `negative` / `params.dialogue`；`prompt-builder.ts` 的风格插槽                               | 按 §3 十段模板写每镜                               |
+| ④ 连续性接力       | `Shot.continuityFromShotId` → 生成时读同片前序镜片段 → `tail-frame.ts` 抽尾帧                                    | 同场景同角色硬切自动串链，可用 `relay: "off"` 关闭 |
+| ⑤ 废片留档         | `generated/` 产物树 + `asset` 表                                                                                 | 不删失败 / 废片，按次留档复盘                      |
 
 ## 1. 资产库（先建，后拍）
 
@@ -120,9 +120,11 @@ film.create.mutate({
 
 ## 4. 连续性：上一镜交给下一镜
 
-- 机制：`Shot.continuityFromShotId` 在建片时写成 `filmShot.params.tailFrameFrom`；
-  生成时 `generateVideoShot()` 从上一镜片段抽尾帧当本镜首帧，抽帧失败自动回落定稿首帧，不阻断生成。
-- 自主 run 拆分镜会按镜序自动写入 `continuityFromShotId`（首镜留空），供尾帧接力消费；界面手建分镜仍按需逐镜录入该字段。
+- 机制：建片只透传 `Shot.continuityFromShotId` 到镜头 params；生成时 `generateVideoShot()` 现场读同片
+  前序镜当前片段的末帧当本镜首帧（不再使用建片快照）。上一镜还没产出时本镜等待，接力链内串行、链之间并行；
+  抽帧失败 / 来源未产出时回落定稿首帧，并把 `continuityNotice` 记在镜头 params 与影片日志里，不静默。
+- 自主 run 拆分镜只对「同一场景内 + 同角色 + 前一镜到本镜非转场（硬切）」的相邻镜自动写
+  `continuityFromShotId`（首镜留空）；`run.start` 的 `relay: "off"` 可关闭自动串链。界面手建分镜仍按需逐镜录入。
 - 连续性靠**接力图**而不是「一句万能提示词」。选帧标准：人物位置清楚、道具完整、没有运动模糊。
 - 状态突变交给快速转场，别让模型慢慢演——慢镜头会把不可能演穿帮。
 
