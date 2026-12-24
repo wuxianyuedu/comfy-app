@@ -2164,6 +2164,10 @@
     "ci-heavy-gates-output.mjs": {
       "what": "重档门禁输出收口与注册表自证支撑（从 ci-heavy-gates.mjs 拆出）",
       "why": "被 ci-heavy-gates.mjs 复用；不是门禁入口。"
+    },
+    "ci-ga-verdict-status-read.mjs": {
+      "what": "GA verdict status 读数支撑（从 ci-ga-verdict-status.mjs 拆出）",
+      "why": "被 ci-ga-verdict-status.mjs 复用；不是门禁入口。"
     }
   }
 }
