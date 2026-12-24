@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { ToastProvider } from "~/components/studio/ToastProvider";
+import { ToastProvider } from "~/components/studio/panels/ToastProvider";
 
 import type { AssetLibraryController } from "./hooks/use-asset-library";
 import type { AssetFoldersController } from "./hooks/use-asset-folders";

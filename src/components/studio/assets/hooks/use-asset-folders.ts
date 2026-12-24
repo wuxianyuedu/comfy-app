@@ -29,7 +29,7 @@ import {
   type FolderNode,
 } from "~/lib/media/asset-folders";
 
-import { useToast } from "../../ToastProvider";
+import { useToast } from "../../panels/ToastProvider";
 import { useReentrancyLock } from "~/components/ui/use-reentrancy-lock";
 import { errorText } from "~/lib/error-message";
 import { useTRPC } from "~/trpc/react";

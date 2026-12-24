@@ -9,7 +9,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { derivedModeContract, type ModeContract } from "~/lib/workshop/model-mode-contract";
 
-import { AppRuntimeProvider, useReportAppRuntime } from "~/components/studio/AppRuntimeContext";
+import {
+  AppRuntimeProvider,
+  useReportAppRuntime,
+} from "~/components/studio/panels/AppRuntimeContext";
 
 import type { ModeContractEditorController } from "../hooks/use-mode-contract-editor";
 import { ModeContractEditorView } from "./ModeContractEditorView";

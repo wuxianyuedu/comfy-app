@@ -10,7 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { refreshComfyQueue } from "~/lib/comfy/comfy-queue-store";
 import { useTRPC, useTRPCClient } from "~/trpc/react";
 
-import { useToast } from "../../ToastProvider";
+import { useToast } from "../../panels/ToastProvider";
 import type { useQueueMonitorList } from "./use-queue-monitor-list";
 
 export function useQueueMonitorRefresh({

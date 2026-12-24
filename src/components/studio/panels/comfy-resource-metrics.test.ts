@@ -9,7 +9,7 @@ import {
   WAIT_FIRST_SAMPLE_NOTE,
   selectVisibleResourceMetrics,
 } from "./comfy-resource-metrics";
-import type { ComfyStatusViewModel } from "./hooks/use-comfy-readiness";
+import type { ComfyStatusViewModel } from "../hooks/use-comfy-readiness";
 
 const GIB = 1024 * 1024 * 1024;
 

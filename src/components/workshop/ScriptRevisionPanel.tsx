@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { Toggle } from "~/components/ui/toggle";
-import { useToast } from "~/components/studio/ToastProvider";
+import { useToast } from "~/components/studio/panels/ToastProvider";
 import { getActiveId } from "~/lib/project-canvas/canvas-store";
 import {
   describeScriptRevision,

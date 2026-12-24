@@ -8,8 +8,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import { AppShell } from "./AppShell";
-import { ToastProvider } from "../ToastProvider";
-import type { WorkspaceView } from "../NavItems";
+import { ToastProvider } from "../panels/ToastProvider";
+import type { WorkspaceView } from "../panels/NavItems";
 import { tabKey, type ViewTab } from "../canvas/workspace-tabs";
 
 /* CommandPalette 用 useRouter：测试环境没有 App Router 上下文，按既有用例的同一约定 mock。 */

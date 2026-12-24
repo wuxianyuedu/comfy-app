@@ -9,9 +9,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import { AppShell } from "./AppShell";
-import { ToastProvider } from "../ToastProvider";
-import { useSidebarLibraryGroupStore } from "../sidebar-library-group-store";
-import type { WorkspaceView } from "../NavItems";
+import { ToastProvider } from "../panels/ToastProvider";
+import { useSidebarLibraryGroupStore } from "../panels/sidebar-library-group-store";
+import type { WorkspaceView } from "../panels/NavItems";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined }) }));
 

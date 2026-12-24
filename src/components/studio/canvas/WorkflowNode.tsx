@@ -13,7 +13,7 @@ import { getWorkflowRenderChainModules } from "./workflow-render-chain";
 import { useCustomNodesRegistryVersion } from "./use-custom-nodes-registry";
 import { useDebugStore } from "../debug/debug-store";
 import { NODE_TITLE_H, resolveNodePackage } from "../workflow/workflow-utils";
-import { FrontendOnlyBadge } from "../RequiredSummary";
+import { FrontendOnlyBadge } from "../panels/RequiredSummary";
 import {
   RgthreeFastGroupsBypasserBody,
   RgthreePowerLoraLoaderBody,

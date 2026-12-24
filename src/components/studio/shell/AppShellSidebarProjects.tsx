@@ -16,7 +16,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
-import { RenameProjectDialog } from "../RenameProjectDialog";
+import { RenameProjectDialog } from "../panels/RenameProjectDialog";
 import { CanvasGlyph } from "~/components/ui/canvas-glyph";
 import { cn } from "~/lib/utils";
 import {
@@ -27,9 +27,9 @@ import {
   SidebarMenuItem,
 } from "~/components/ui/sidebar";
 
-import { PROJECTS_ENTRY, type WorkspaceView } from "../NavItems";
-import { SidebarRowClose } from "../SidebarRowClose";
-import { useToast } from "../ToastProvider";
+import { PROJECTS_ENTRY, type WorkspaceView } from "../panels/NavItems";
+import { SidebarRowClose } from "../panels/SidebarRowClose";
+import { useToast } from "../panels/ToastProvider";
 import { isTabClosable, type ViewTab } from "../canvas/workspace-tabs";
 
 /* 打开态胶片的 class（全局导航项 / 项目行共用，#5040 定位、#5059 悬浮拉宽、

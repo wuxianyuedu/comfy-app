@@ -7,7 +7,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { useTRPC } from "~/trpc/react";
 import { errorText as describeError } from "~/lib/error-message";
-import { useToast } from "~/components/studio/ToastProvider";
+import { useToast } from "~/components/studio/panels/ToastProvider";
 import { useItemAction } from "~/components/ui/use-item-action";
 
 export type AnimePackReadinessView = {

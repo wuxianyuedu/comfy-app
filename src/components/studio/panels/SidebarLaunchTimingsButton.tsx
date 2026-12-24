@@ -11,8 +11,8 @@ import { Timer } from "lucide-react";
 
 import { SidebarGroup, SidebarGroupContent, SidebarMenuButton } from "~/components/ui/sidebar";
 
-import { useLaunchTimingsEntryHydrate } from "./logs/use-launch-timings-entry";
-import { useLaunchTimingsEntryStore } from "./logs/launch-timings-entry-store";
+import { useLaunchTimingsEntryHydrate } from "../logs/use-launch-timings-entry";
+import { useLaunchTimingsEntryStore } from "../logs/launch-timings-entry-store";
 
 export const SidebarLaunchTimingsButton = () => {
   useLaunchTimingsEntryHydrate();

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { SidebarProvider } from "~/components/ui/sidebar";
 
-import { useLaunchTimingsEntryStore } from "./logs/launch-timings-entry-store";
+import { useLaunchTimingsEntryStore } from "../logs/launch-timings-entry-store";
 import { SidebarLaunchTimingsButton } from "./SidebarLaunchTimingsButton";
 
 if (typeof window.matchMedia !== "function") {

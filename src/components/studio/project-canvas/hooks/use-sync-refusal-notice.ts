@@ -10,7 +10,7 @@ import { useEffect, useRef } from "react";
 
 import { subscribeAppEvent } from "~/lib/app-events";
 import { listSyncNotices } from "~/lib/project-canvas/sync-notice";
-import { useToast } from "../../ToastProvider";
+import { useToast } from "../../panels/ToastProvider";
 
 /**
  * 拒收提示的停留时间（毫秒）。默认的 3.2s 是给「已经保存」这类回执用的；

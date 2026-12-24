@@ -4,7 +4,7 @@
  * token：Card #16161C / border #26262E / r14，端点 12px（in #4D4D59 / out #16161C），IMAGE/MASK #7C5CFC · VIDEO #FF5CA8 · STRING/INT #9A9AAD。
  */
 import { upperToken } from "~/lib/upper-token";
-import { TypeChip } from "~/components/studio/TypeChip";
+import { TypeChip } from "~/components/studio/panels/TypeChip";
 import {
   WorkflowNodeActionButton,
   WorkflowNodePill,

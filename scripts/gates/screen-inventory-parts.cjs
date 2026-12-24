@@ -23,11 +23,11 @@ const EXTRA_SURFACES = [
     label: "应用外壳（侧栏 / 顶栏 / 页签条）",
     files: [
       "src/components/studio/shell/AppShell.tsx",
-      "src/components/studio/TopBar.tsx",
+      "src/components/studio/panels/TopBar.tsx",
       "src/components/studio/shell/ShellTabs.tsx",
-      "src/components/studio/SidebarBrand.tsx",
+      "src/components/studio/panels/SidebarBrand.tsx",
       "src/components/studio/shell/TitleBar.tsx",
-      "src/components/studio/WindowTitleBar.tsx",
+      "src/components/studio/panels/WindowTitleBar.tsx",
     ],
   },
   {

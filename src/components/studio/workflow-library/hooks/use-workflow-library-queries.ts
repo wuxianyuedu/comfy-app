@@ -11,7 +11,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { errorMessage, errorText } from "~/lib/error-message";
 import type { ModelTagSummary } from "~/lib/workflow/workflow-list-types";
 import { useTRPC } from "~/trpc/react";
-import type { ToastContextValue } from "../../ToastProvider";
+import type { ToastContextValue } from "../../panels/ToastProvider";
 
 import {
   deriveLocalRootsHint,

@@ -6,7 +6,7 @@
 import { useCallback } from "react";
 import type { SizeSpec } from "~/lib/media/size-presets";
 import { vanillaApi } from "~/trpc/vanilla";
-import { useToast } from "../ToastProvider";
+import { useToast } from "../panels/ToastProvider";
 
 export function useFilmStudioCreate({
   activeProjectId,

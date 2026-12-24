@@ -11,7 +11,7 @@ import React from "react";
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
 import { ioLabel, typeDisplay } from "~/components/studio/workflow/workflow-io";
-import { TypeChip } from "~/components/studio/TypeChip";
+import { TypeChip } from "~/components/studio/panels/TypeChip";
 import { cn } from "~/lib/utils";
 import type { WorkflowIOEntry } from "~/components/studio/workflow/workflow-io";
 

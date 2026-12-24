@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { NAV_ITEMS, pageHeaderTitle } from "~/components/studio/NavItems";
+import { NAV_ITEMS, pageHeaderTitle } from "~/components/studio/panels/NavItems";
 
 const ROOT = process.cwd();
 

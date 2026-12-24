@@ -25,14 +25,14 @@ import { DisplayDensityToggle } from "~/components/ui/display-density-toggle";
 import { Hint } from "~/components/ui/hint";
 import { Input } from "~/components/ui/input";
 import { PageHeader } from "~/components/ui/page-header";
-import { ViewActions } from "~/components/studio/ViewActions";
+import { ViewActions } from "~/components/studio/panels/ViewActions";
 import { Spinner } from "~/components/ui/spinner";
 import { FilePicker, useFilePicker } from "~/components/ui/file-picker";
 import { MaterialLibraryContent } from "~/components/studio/project-canvas/MaterialLibraryContent";
 import type { MaterialScope } from "~/components/studio/project-canvas/hooks/use-material-library";
 import { textHandler } from "~/lib/form-props";
 
-import { pageHeaderTitle } from "../NavItems";
+import { pageHeaderTitle } from "../panels/NavItems";
 
 import { useResourceLibrary } from "./hooks/use-resource-library";
 

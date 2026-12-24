@@ -962,7 +962,7 @@ describe("调用点必须走档位（§Shapes / §Typography 的实现侧）", (
     },
     {
       name: "类型 chip",
-      owner: "src/components/studio/TypeChip.tsx",
+      owner: "src/components/studio/panels/TypeChip.tsx",
       use: "~/components/studio/TypeChip",
       marks: TYPE_CHIP_MARKS,
       sample:

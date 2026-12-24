@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ToastProvider } from "~/components/studio/ToastProvider";
+import { ToastProvider } from "~/components/studio/panels/ToastProvider";
 
 const io = vi.hoisted(() => ({
   copyText: vi.fn(() => Promise.resolve(true)),

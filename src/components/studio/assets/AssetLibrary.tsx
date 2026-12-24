@@ -10,7 +10,7 @@
  * 组合与弹层编排（规范 17 §17.2 第④层，不出现取数与业务规则）。
  */
 import { DocumentFrame } from "~/components/studio/shell/ViewContainer";
-import { pageHeaderTitle } from "~/components/studio/NavItems";
+import { pageHeaderTitle } from "~/components/studio/panels/NavItems";
 import { AuroraBackdrop } from "~/components/ui/aurora-background";
 import { FilePicker, useFilePicker } from "~/components/ui/file-picker";
 import { PageHeader } from "~/components/ui/page-header";

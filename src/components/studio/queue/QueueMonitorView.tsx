@@ -6,7 +6,7 @@ import { Boxes, ListChecks, WifiOff, X } from "lucide-react";
 
 import { AuroraBackdrop } from "~/components/ui/aurora-background";
 import { DocumentFrame } from "~/components/studio/shell/ViewContainer";
-import { pageHeaderTitle } from "~/components/studio/NavItems";
+import { pageHeaderTitle } from "~/components/studio/panels/NavItems";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { Button } from "~/components/ui/button";
 import { EmptyState } from "~/components/ui/empty-state";

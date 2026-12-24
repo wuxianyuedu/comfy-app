@@ -10,7 +10,7 @@ import { afterNextPaint } from "~/lib/next-frame";
 import type { WorkflowDetail, WorkflowIOParam } from "~/components/studio/workflow/workflow-types";
 import { NODE_TITLE_H, extractNoteTitle } from "~/components/studio/workflow/workflow-utils";
 import { MODE_KEY_PREFIX, runtimeNodeId } from "~/lib/workflow/workflow-param-mapping";
-import { useToast } from "../../ToastProvider";
+import { useToast } from "../../panels/ToastProvider";
 import type { WorkflowSaver } from "./use-workflow-save";
 
 /**

@@ -13,7 +13,7 @@
  */
 
 import { emitAppEvent } from "~/lib/app-events";
-import type { WorkspaceView } from "../NavItems";
+import type { WorkspaceView } from "../panels/NavItems";
 
 /** 工坊六阶段：直接沿用 `stage-config` 的阶段 id（草稿与 production.progress.stage 都用它）。 */
 export type WorkshopSection = "character" | "render" | "script" | "shots" | "storyboard" | "video";

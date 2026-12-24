@@ -3,7 +3,7 @@
  * 执行总控悬浮面板与首页「本机算力」卡展示同一组读数，措辞必须逐字一致（§12.12）。两条显存口径分开点名：
  * `smiVram`=nvidia-smi 物理专用显存，`cudaVram`=ComfyUI 的 CUDA 逻辑口径；缺读数的档整档隐藏，不渲染 0%。
  */
-import type { ComfyStatusViewModel } from "./hooks/use-comfy-readiness";
+import type { ComfyStatusViewModel } from "../hooks/use-comfy-readiness";
 
 /** 一档资源指标在视图里的身份。 */
 export type ResourceMetricKey = "smiVram" | "cudaVram" | "ram";

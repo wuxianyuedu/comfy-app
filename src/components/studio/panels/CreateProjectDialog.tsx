@@ -5,7 +5,7 @@
 // 本件只留新建自己的语义：确认即落库并推服务端（createProject），名称为空
 // 壳层不给确认，重名沿用 findNextAvailableName 的既有规则（壳层预览）。
 
-import { ProjectNameDialog } from "./canvas/ProjectNameDialog";
+import { ProjectNameDialog } from "../canvas/ProjectNameDialog";
 import { createProject, type CanvasProject } from "~/lib/project-canvas/canvas-store";
 
 export type CreateProjectDialogProps = {

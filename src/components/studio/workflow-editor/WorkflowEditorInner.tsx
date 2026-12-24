@@ -10,7 +10,7 @@ import { refreshCustomNodes } from "~/config/custom-nodes";
 import type { WorkflowDetail } from "../workflow/workflow-types";
 import { buildEdges } from "../workflow/workflow-utils";
 import { useReactFlow } from "@xyflow/react";
-import { useMiniMapJump } from "../use-mini-map-jump";
+import { useMiniMapJump } from "../panels/use-mini-map-jump";
 import { useCanvasSettings } from "../canvas/hooks/use-canvas-settings";
 import {
   WFStoresProvider,

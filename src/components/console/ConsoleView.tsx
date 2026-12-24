@@ -15,10 +15,10 @@ import { textHandler } from "~/lib/form-props";
 import { Input } from "~/components/ui/input";
 import { Kbd } from "~/components/ui/kbd";
 import { PageHeader } from "~/components/ui/page-header";
-import { ViewActions } from "~/components/studio/ViewActions";
+import { ViewActions } from "~/components/studio/panels/ViewActions";
 import { enterCommit } from "~/components/ui/use-enter-commit";
 import { DocumentFrame } from "~/components/studio/shell/ViewContainer";
-import { pageHeaderTitle } from "~/components/studio/NavItems";
+import { pageHeaderTitle } from "~/components/studio/panels/NavItems";
 import { cn } from "~/lib/utils";
 
 import { ConsoleAgentFilmForm } from "./ConsoleAgentFilmForm";

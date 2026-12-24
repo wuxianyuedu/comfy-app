@@ -9,7 +9,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import { CHROME_LAYOUT_FULL, WINDOW_CHROME_CLASS } from "~/lib/full-screen-layer";
 
-import { ShellFullPage } from "./shell/ShellFullPage";
+import { ShellFullPage } from "../shell/ShellFullPage";
 import { WindowTitleBar } from "./WindowTitleBar";
 
 /** 摆形态：`true` = 桌面壳（打 Tauri 注入的全局标记），`false` = 浏览器 / dev。 */

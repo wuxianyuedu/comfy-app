@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 
-import { PROJECTS_ENTRY, sidebarNavItems } from "../NavItems";
+import { PROJECTS_ENTRY, sidebarNavItems } from "../panels/NavItems";
 import { ShellFullPage } from "../shell/ShellFullPage";
 
 /** 停留多久还没就绪就给提示（正常路由切换远用不到这么久）。 */

@@ -9,10 +9,10 @@ import userEvent from "@testing-library/user-event";
 
 import { SidebarProvider } from "~/components/ui/sidebar";
 
-import { AppShell } from "./shell/AppShell";
+import { AppShell } from "../shell/AppShell";
 import { ToastProvider } from "./ToastProvider";
 import { TopBar } from "./TopBar";
-import { useLaunchTimingsEntryStore } from "./logs/launch-timings-entry-store";
+import { useLaunchTimingsEntryStore } from "../logs/launch-timings-entry-store";
 
 /* jsdom 没有 `matchMedia`，而 `ui/sidebar` 的窄窗判据（`use-mobile` /
  * `use-narrow-nav`）在挂载时就要读它 —— 缺了会当场抛。桩只回答「不窄」：

@@ -16,7 +16,7 @@ const toast = {
   toast: vi.fn(),
 };
 
-vi.mock("~/components/studio/ToastProvider", () => ({ useToast: () => toast }));
+vi.mock("~/components/studio/panels/ToastProvider", () => ({ useToast: () => toast }));
 
 /* 本文件只管拒收提示那一段；落盘三件套（防抖 / mutation / beforeunload）
  * 的写盘动作在这里必须是空气，否则每个用例都会真的发一次镜像请求。 */

@@ -6,10 +6,10 @@ import { Button } from "~/components/ui/button";
 import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { EmptyState } from "~/components/ui/empty-state";
-import { DocumentFrame } from "./shell/ViewContainer";
-import type { RecentProject } from "./hooks/use-recent-projects";
+import { DocumentFrame } from "../shell/ViewContainer";
+import type { RecentProject } from "../hooks/use-recent-projects";
 
-export type { RecentProject } from "./hooks/use-recent-projects";
+export type { RecentProject } from "../hooks/use-recent-projects";
 
 /* ── 首页 —— Updream 风全屏仪表盘（对齐 Ardot） ─
   深色主题首页：左侧栏导航（72px）+ 顶栏；内容只有一块「最近项目」区（继续大卡 + 小卡栅格 + 新建入口）。

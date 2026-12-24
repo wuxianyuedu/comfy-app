@@ -24,21 +24,21 @@ import {
   PROJECTS_ENTRY,
   type OpenableView,
   type WorkspaceView,
-} from "../NavItems";
-import { useSidebarLibraryGroupStore } from "../sidebar-library-group-store";
+} from "../panels/NavItems";
+import { useSidebarLibraryGroupStore } from "../panels/sidebar-library-group-store";
 import { CommandPalette } from "./CommandPalette";
-import { TopBar } from "../TopBar";
-import { SidebarTempTabs } from "../SidebarTempTabs";
-import { SidebarLaunchTimingsButton } from "../SidebarLaunchTimingsButton";
+import { TopBar } from "../panels/TopBar";
+import { SidebarTempTabs } from "../panels/SidebarTempTabs";
+import { SidebarLaunchTimingsButton } from "../panels/SidebarLaunchTimingsButton";
 import { ShellTabContent } from "./ShellTabContent";
-import { SidebarBrand } from "../SidebarBrand";
+import { SidebarBrand } from "../panels/SidebarBrand";
 import { useTitleBarTabsActive } from "../hooks/use-title-bar-tabs-active";
 import { startPerfCollector } from "~/lib/perf/runtime-collector";
 import { useTitleBarSlot } from "./TitleBarSlot";
 import type { ViewTab } from "../canvas/workspace-tabs";
 import { SidebarProjectsGroup, type SidebarProject } from "./AppShellSidebarProjects";
 import { AppShellSidebarNav } from "./AppShellSidebarNav";
-import { ViewActionsProvider } from "../ViewActions";
+import { ViewActionsProvider } from "../panels/ViewActions";
 import { MAIN_TAB_ID, useShellTabs } from "~/lib/shell/shell-tabs-store";
 import { COMFYUI_SHELL_TAB_ID } from "~/lib/shell/comfyui-view-switch";
 

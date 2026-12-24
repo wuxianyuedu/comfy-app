@@ -23,7 +23,7 @@
 import { useCallback, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { useToast } from "~/components/studio/ToastProvider";
+import { useToast } from "~/components/studio/panels/ToastProvider";
 import { openComfyAtUrl } from "~/components/studio/comfyui/hooks/use-comfyui-control";
 import { isDesktopShell } from "~/lib/shell/desktop-shell-client";
 import {

@@ -13,9 +13,9 @@ import {
   SidebarMenuItem,
 } from "~/components/ui/sidebar";
 
-import { isSidebarLibraryItem, type NavItem, type WorkspaceView } from "../NavItems";
-import { SidebarLibraryGroupHeader } from "../SidebarLibraryGroupHeader";
-import { SidebarRowClose } from "../SidebarRowClose";
+import { isSidebarLibraryItem, type NavItem, type WorkspaceView } from "../panels/NavItems";
+import { SidebarLibraryGroupHeader } from "../panels/SidebarLibraryGroupHeader";
+import { SidebarRowClose } from "../panels/SidebarRowClose";
 import { isTabClosable, type ViewTab } from "../canvas/workspace-tabs";
 import {
   COLLAPSED_SINGLE_SELECTION_CUE_CLASS,

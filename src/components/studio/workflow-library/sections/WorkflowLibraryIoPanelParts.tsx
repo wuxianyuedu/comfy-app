@@ -4,7 +4,7 @@
  * 只接 props 渲染；草稿、落库与派生状态全部在 use-workflow-library-io-panel hook 里。 */
 import { DynamicWorkflowForm } from "~/components/studio/workflow-form/DynamicWorkflowForm";
 import { defaultInputValues, type WorkflowIOMap } from "~/components/studio/workflow/workflow-io";
-import { RequiredSummary } from "~/components/studio/RequiredSummary";
+import { RequiredSummary } from "~/components/studio/panels/RequiredSummary";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
