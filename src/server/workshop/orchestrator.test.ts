@@ -11,6 +11,7 @@ import { asRecord } from "~/lib/is-record";
 import type { CreateSessionInput } from "./repository";
 import { generateImageViaApi } from "./api-channel";
 import { generateImageViaComfyUI, submitVideoViaComfyUI } from "./comfyui";
+import { completeWorkshopLLM } from "./llm";
 
 /* 生效表换桩（ISSUE #3972）：把 image 场景 16:9 / 1k 改成 1280×720（项目默认
  * 1024×576），验证 api 通道的 WxH 折算读的是现读的生效表。 */
@@ -213,6 +214,76 @@ describe("workshop orchestrator 全流程", () => {
     expect(after?.characters[0]?.negativePrompt).toContain("文字水印");
     expect(after?.shots[0]?.prompt).toContain("统一暖色调胶片颗粒");
     expect(after?.shots[0]?.negativePrompt).toContain("文字水印");
+  });
+
+  it("长剧本 6 场按场景分批：角色提取与分镜提取都能拿到第 6 场", async () => {
+    const original = vi.mocked(completeWorkshopLLM).getMockImplementation();
+    try {
+      const sceneTexts = Array.from({ length: 6 }, (_, i) => {
+        const n = i + 1;
+        return `## 场景${n} · 第${n}场\n独有标记${n}。角色${n}号登场。${"剧情".repeat(2000)}`;
+      });
+      const scriptMarkdown = sceneTexts.join("\n\n");
+      expect(scriptMarkdown.length).toBeGreaterThan(20_000);
+      const { sessionId } = await orchestrator.createSession({ idea: "长剧本分批" });
+      const state = store.get(sessionId);
+      if (state === undefined) {
+        throw new Error("测试会话不存在");
+      }
+      state.meta.type = "animation";
+      state.meta.scriptMarkdown = scriptMarkdown;
+      const sentUsers: Array<string> = [];
+      vi.mocked(completeWorkshopLLM).mockImplementation((_cfg, messages) => {
+        const sys = typeof messages[0]?.content === "string" ? messages[0].content : "";
+        const user = typeof messages[1]?.content === "string" ? messages[1].content : "";
+        sentUsers.push(user);
+        const scriptPart = user.split("本批剧本:")[1] ?? user;
+        const hits = [...scriptPart.matchAll(/独有标记(?<n>\d)/g)].map((m) => m.groups?.n ?? "1");
+        const nums = hits.length > 0 ? hits : ["1"];
+        if (sys.includes("剧本分析师")) {
+          return Promise.resolve(
+            JSON.stringify(
+              nums.map((n) => ({
+                name: `角色${n}号`,
+                ageGender: "未知",
+                appearance: "",
+                costume: "",
+                personality: "",
+                styleTags: [],
+              })),
+            ),
+          );
+        }
+        if (sys.includes("分镜师")) {
+          return Promise.resolve(
+            JSON.stringify(
+              nums.map((n) => ({
+                sceneHeading: `场景${n} · 第${n}场`,
+                shotType: "wide",
+                description: `第${n}场镜头`,
+                characterNames: [`角色${n}号`],
+                dialogue: "",
+              })),
+            ),
+          );
+        }
+        return Promise.resolve("");
+      });
+      const chars = await orchestrator.extractCharacters(sessionId);
+      expect(chars.total).toBe(6);
+      expect(chars.characters.map((c) => c.name)).toContain("角色6号");
+      const board = await orchestrator.buildStoryboard(sessionId);
+      expect(board.shotCount).toBe(6);
+      expect(board.shots.some((s) => s.description.includes("第6场镜头"))).toBe(true);
+      expect(sentUsers.some((text) => text.includes("独有标记6"))).toBe(true);
+      expect(sentUsers.some((text) => text.includes("前情摘要（上一场）："))).toBe(true);
+    } finally {
+      if (original === undefined) {
+        vi.mocked(completeWorkshopLLM).mockReset();
+      } else {
+        vi.mocked(completeWorkshopLLM).mockImplementation(original);
+      }
+    }
   });
 
   it("rebuildCharacterPrompts 重算提示词含角色名", () => {

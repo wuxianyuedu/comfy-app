@@ -39,6 +39,7 @@ import {
   writeProductionRun,
 } from "./production-bridge";
 import { completeWorkshopLLM, getWorkshopLLMConfig } from "./llm";
+import { runWorkshopScriptBatches } from "./orchestrator-script-batches";
 import * as repo from "./repository";
 import {
   buildScriptMessages,
@@ -389,19 +390,21 @@ async function extractCharactersImpl(id: string, force = false) {
       characters: state.characters,
     };
   }
-  const cfg = await getWorkshopLLMConfig();
-  const text = await completeWorkshopLLM(
-    cfg,
-    buildExtractCharactersMessages(state.meta.scriptMarkdown, {
-      projectType: state.meta.type,
-    }),
-  );
-  const drafts = parseExtractedCharacters(text);
+  const { items: drafts, notice } = await runWorkshopScriptBatches({
+    script: state.meta.scriptMarkdown,
+    buildMessages: (batch) =>
+      buildExtractCharactersMessages(batch.text, {
+        partLabel: batch.label,
+        previousSummary: batch.previousSummary,
+        projectType: state.meta.type,
+      }),
+    parse: parseExtractedCharacters,
+  });
   const { list, added, skipped } = mergeCharacterDrafts(state.characters, drafts, []);
   state.characters = list;
   state.stage = advancePipelineStage(state.stage, "character");
   await repo.updateState(id, state, baseline);
-  return { added, skipped, total: list.length, characters: list };
+  return { added, skipped, total: list.length, characters: list, notice };
 }
 
 export async function extractCharacters(id: string, force = false) {
@@ -434,14 +437,16 @@ async function buildStoryboardImpl(id: string, force = false) {
     return { shotCount: state.shots.length, shots: state.shots, skipped: true };
   }
   const names = state.characters.map((c) => c.name);
-  const cfg = await getWorkshopLLMConfig();
-  const text = await completeWorkshopLLM(
-    cfg,
-    buildExtractShotsMessages(state.meta.scriptMarkdown, names, {
-      projectType: state.meta.type,
-    }),
-  );
-  const entries = parseExtractedShots(text);
+  const { items: entries, notice } = await runWorkshopScriptBatches({
+    script: state.meta.scriptMarkdown,
+    buildMessages: (batch) =>
+      buildExtractShotsMessages(batch.text, names, {
+        partLabel: batch.label,
+        previousSummary: batch.previousSummary,
+        projectType: state.meta.type,
+      }),
+    parse: parseExtractedShots,
+  });
   const shots = rebuildShotPrompts(
     buildShotsFromEntries(entries, 0, state.scenes, state.characters),
     state.scenes,
@@ -451,7 +456,7 @@ async function buildStoryboardImpl(id: string, force = false) {
   state.shots = shots;
   state.stage = advancePipelineStage(state.stage, "storyboard");
   await repo.updateState(id, state, baseline);
-  return { shotCount: shots.length, shots };
+  return { shotCount: shots.length, shots, notice };
 }
 
 export async function buildStoryboard(id: string, force = false) {

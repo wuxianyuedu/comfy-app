@@ -23,6 +23,7 @@ import {
   rubricFor,
 } from "~/lib/production/review-rubrics";
 import { withProductionContentLock } from "~/lib/production/content-write-lock";
+import { findScriptSceneByHeading, splitScriptScenes } from "~/lib/workshop/script-parser";
 import type { Production } from "~/server/db/schema";
 
 /** 评审目标实体类型。文本评审当前覆盖镜头（分镜）与角色卡。 */
@@ -48,11 +49,6 @@ export const VERDICT_SCHEMA = z.object({
 /** reprompt 输出：改进后的镜头提示词。 */
 export const REPROMPT_SCHEMA = z.object({ prompt: z.string() });
 
-export const SCRIPT_EXCERPT_MAX = 4000;
-
-/** 剧本评审时送进模型的整份剧本上限（剧本本身是评审对象，比一致性节选放宽一倍）。 */
-export const SCRIPT_REVIEW_MAX = 8000;
-
 export const nowIso = () => new Date().toISOString();
 
 export function str(rec: Record<string, unknown>, key: string): string {
@@ -75,15 +71,60 @@ async function visionConfigOrThrow() {
   return cfg;
 }
 
-/** 创作上下文（判一致性用）：项目元信息 + 剧本节选（裁长防超窗）。 */
-export function reviewContext(row: Production): ContentReviewContext {
+/** 创作上下文（判一致性用）：项目元信息 + 按当前实体筛出的剧本节选（不再硬切前 4000 字）。 */
+export type ReviewContextTarget = {
+  characterName?: string;
+  sceneHeading?: string;
+};
+
+function reviewScriptExcerpt(row: Production, target: ReviewContextTarget): string {
+  const heading = target.sceneHeading?.trim() ?? "";
+  if (heading !== "") {
+    return findScriptSceneByHeading(row.scriptMarkdown, heading)?.text ?? "";
+  }
+  const name = target.characterName?.trim() ?? "";
+  if (name !== "") {
+    const matches = splitScriptScenes(row.scriptMarkdown).filter((scene) =>
+      scene.text.includes(name),
+    );
+    if (matches.length > 0) {
+      return matches.map((scene) => scene.text).join("\n\n");
+    }
+  }
+  return row.scriptMarkdown;
+}
+
+export function reviewContext(
+  row: Production,
+  target: ReviewContextTarget = {},
+): ContentReviewContext {
   return {
     title: row.title,
     type: row.type,
     tone: row.tone,
     logline: row.logline,
-    scriptExcerpt: row.scriptMarkdown.slice(0, SCRIPT_EXCERPT_MAX),
+    scriptExcerpt: reviewScriptExcerpt(row, target),
   };
+}
+
+/** 镜头记录所属场景标题：优先 sceneHeading，缺失时按 sceneId 反查 scenes。 */
+function shotSceneHeading(row: Production, rec: Record<string, unknown>): string {
+  const direct = str(rec, "sceneHeading").trim();
+  if (direct !== "") {
+    return direct;
+  }
+  const sceneId = str(rec, "sceneId");
+  if (sceneId === "") {
+    return "";
+  }
+  const scenes = Array.isArray(row.scenes) ? row.scenes : [];
+  for (const raw of scenes) {
+    const scene = asRecord(raw);
+    if (scene?.id === sceneId && typeof scene.heading === "string") {
+      return scene.heading;
+    }
+  }
+  return "";
 }
 
 /** 从镜头记录提炼可评审文本（景别 / 场景 / 画面 / 提示词）。 */
@@ -167,12 +208,16 @@ export async function reviewContent(
   // 评审温度走 temperatureByTask 的 review 档（FR-QA-07 ③）：用户覆盖 → review 推荐
   // 默认（0.1）→ 全局。判定类任务要低温可复现，不再吃全局温度。
   const rubric = rubricFor(kind, row.type);
+  const context =
+    kind === "shot"
+      ? reviewContext(row, { sceneHeading: shotSceneHeading(row, rec) })
+      : reviewContext(row, { characterName: str(rec, "name") });
   const raw = await completeLLMStructured(
     cfg,
     buildReviewMessages(
       KIND_LABEL[kind],
       reviewTextOf(kind, rec),
-      reviewContext(row),
+      context,
       rubric ? renderRubricForPrompt(rubric) : undefined,
     ),
     VERDICT_SCHEMA,
@@ -389,7 +434,7 @@ export async function revisePrompt(row: Production, rec: Record<string, unknown>
     buildShotRepromptMessages(
       str(rec, "prompt") || str(rec, "description"),
       { issues, suggestion },
-      reviewContext(row),
+      reviewContext(row, { sceneHeading: shotSceneHeading(row, rec) }),
     ),
     REPROMPT_SCHEMA,
   );

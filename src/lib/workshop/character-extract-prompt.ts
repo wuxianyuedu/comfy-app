@@ -72,6 +72,10 @@ const CHARACTER_FIELD_KEYS = Object.keys(characterExtractSchema.shape).filter(is
 
 /** 角色提取的可选上下文。 */
 export type CharacterExtractPromptOptions = {
+  /** 分批提取时的批次范围说明（如「第 1-2 场」）。 */
+  partLabel?: string;
+  /** 上一场两句话梗概，帮助跨批保持人物设定连贯。 */
+  previousSummary?: string;
   projectType?: string;
 };
 
@@ -121,19 +125,24 @@ export const CHARACTER_EXTRACT_SYSTEM = buildCharacterExtractSystemPrompt();
 /** 兼容既有导出名。 */
 export const EXTRACT_CHARACTERS_SYSTEM = CHARACTER_EXTRACT_SYSTEM;
 
-const SCRIPT_SLICE_LIMIT = 8000;
-
-/** 角色提取消息：界面通道与自主 run 共用；超长剧本截断到 8000 字符。 */
+/** 角色提取消息：界面通道与自主 run 共用；超长剧本由 `script-parser` 按场景装批，不再静默截断。 */
 export function buildExtractCharactersMessages(
   script: string,
   options: CharacterExtractPromptOptions = {},
 ): Array<LLMMessage> {
-  const user = [`项目类型：${projectTypeLabel(options.projectType)}`, "", "剧本全文:"];
+  const header = [`项目类型：${projectTypeLabel(options.projectType)}`];
+  if (options.partLabel) {
+    header.push(`本批范围：${options.partLabel}`);
+  }
+  if (options.previousSummary) {
+    header.push(`前情摘要（上一场）：${options.previousSummary}`);
+  }
+  header.push("", options.partLabel ? "本批剧本:" : "剧本全文:");
   return [
     { role: "system", content: buildCharacterExtractSystemPrompt(options) },
     {
       role: "user",
-      content: `${user.join("\n")}\n${script.slice(0, SCRIPT_SLICE_LIMIT)}`,
+      content: `${header.join("\n")}\n${script}`,
     },
   ];
 }
@@ -148,4 +157,32 @@ export function normalizeExtractedCharacter(raw: unknown): ExtractedCharacter | 
     return null;
   }
   return parsed.data;
+}
+
+/** 合并多批提取结果：同名角色只留一条，后出现的批次只补前批为空的字段并合并风格标签。 */
+export function mergeExtractedCharacters(
+  items: ReadonlyArray<ExtractedCharacter>,
+): Array<ExtractedCharacter> {
+  const byName = new Map<string, ExtractedCharacter>();
+  for (const item of items) {
+    const name = item.name.trim();
+    if (name === "") {
+      continue;
+    }
+    const existing = byName.get(name);
+    if (existing === undefined) {
+      byName.set(name, { ...item, name });
+      continue;
+    }
+    byName.set(name, {
+      name,
+      ageGender: existing.ageGender || item.ageGender,
+      appearance: existing.appearance || item.appearance,
+      costume: existing.costume || item.costume,
+      personality: existing.personality || item.personality,
+      temperament: existing.temperament || item.temperament,
+      styleTags: [...new Set([...existing.styleTags, ...item.styleTags])],
+    });
+  }
+  return [...byName.values()];
 }
