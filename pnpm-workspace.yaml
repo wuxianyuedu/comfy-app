@@ -179,7 +179,10 @@ overrides:
   #       随 ISSUE #3372 的 webpack → vite 迁移一起消失了（`@storybook/nextjs` 已移除，
   #       `pnpm why postcss-selector-parser` 现在只剩 shadcn 一条）。这条 override 留着
   #       ——它守的是**还在**的那条路径。
-  "postcss-selector-parser@7": "7.1.6"
+  #       7.1.6 → 7.1.8：Dependabot 一条 medium（告警 #49，
+  #       GHSA-67xj-gfww-g738）：选择器解析的二次复杂度可耗尽 CPU。
+  #       patched `>=7.1.8`，取最小可达修复版。
+  "postcss-selector-parser@7": "7.1.8"
   #     · fast-copy 4.0.4 → 4.1.0（`pino-pretty > fast-copy`，深拷贝深嵌套对象时栈耗尽）。
   #       本仓唯一一条**直接依赖链上**的（`pino-pretty` 在 dependencies 里）——
   #       但它仍只在**日志美化**那一面（`pino-pretty` 是开发期可读输出），
