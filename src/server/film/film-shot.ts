@@ -23,7 +23,7 @@ import type { CharacterLora } from "~/lib/workshop/character-loras";
 
 import { resolveFilmFirstFrame } from "./first-frame";
 import { createLipSyncVideoTask } from "./lip-sync-task";
-import { extractTailFrameUrl } from "./tail-frame";
+import { extractTailFrameUrl, resolveFilmTailFrameSource } from "./tail-frame";
 
 // ── 生成一个视频镜头 ──────────────────────────────────────
 // 视频这一跳没有内置模板（内置 img2video / txt2video 与 `__PROMPT__` token 替换已移除）：镜头 params
@@ -113,36 +113,72 @@ function withPerformanceAnnotation(prompt: string, videos: ReadonlyArray<string>
   return annotation === "" ? prompt : `${prompt}, ${annotation}`;
 }
 
-function relaySourceOf(params: Record<string, unknown>): string {
-  const coverageFrom = typeof params.coverageFrom === "string" ? params.coverageFrom : "";
+async function resolveRelayInput(opts: {
+  currentShotId?: string | null;
+  currentShotRowId?: string | null;
+  filmId?: string | null;
+  params: Record<string, unknown>;
+}): Promise<{ notice?: string; tailFrameUrl?: string }> {
+  const coverageFrom = typeof opts.params.coverageFrom === "string" ? opts.params.coverageFrom : "";
   if (coverageFrom !== "") {
-    return coverageFrom;
+    const tail = await extractTailFrameUrl(coverageFrom);
+    return tail === null ? {} : { tailFrameUrl: tail };
   }
-  return typeof params.tailFrameFrom === "string" ? params.tailFrameFrom : "";
+  const relayId =
+    typeof opts.params.tailFrameShotId === "string"
+      ? opts.params.tailFrameShotId.trim()
+      : typeof opts.params.continuityFromShotId === "string"
+        ? opts.params.continuityFromShotId.trim()
+        : "";
+  const legacy =
+    typeof opts.params.tailFrameFrom === "string" ? opts.params.tailFrameFrom.trim() : "";
+  if (relayId === "" && legacy === "") {
+    return {};
+  }
+  const resolved = await resolveFilmTailFrameSource({
+    currentShotId: opts.currentShotId,
+    currentShotRowId: opts.currentShotRowId,
+    filmId: opts.filmId,
+    params: opts.params,
+    wait: true,
+  });
+  if (resolved.clipUrl === undefined || resolved.clipUrl === "") {
+    return resolved.continuityNotice === undefined ? {} : { notice: resolved.continuityNotice };
+  }
+  const tail = await extractTailFrameUrl(resolved.clipUrl);
+  if (tail === null) {
+    return {
+      notice: `尾帧接力：来源镜头 ${resolved.sourceId ?? "?"} 的片段抽尾帧失败 ⇒ 回落定稿首帧。`,
+    };
+  }
+  return { tailFrameUrl: tail };
 }
 
 async function resolveVideoInputImage(opts: {
+  currentShotId?: string | null;
+  currentShotRowId?: string | null;
+  filmId?: string | null;
   loras?: ReadonlyArray<CharacterLora>;
   params: Record<string, unknown>;
   projectId?: string | null;
   shot: { negative?: string | null; prompt: string };
   size: ReturnType<typeof toSizeSpec>;
   userId: string;
-}): Promise<{ inputImage: string; warnings?: Array<string> }> {
+}): Promise<{ continuityNotice?: string; inputImage: string; warnings?: Array<string> }> {
   const rawInputImage = opts.params.inputImage ?? opts.params.firstFrame;
   let inputImage: string = typeof rawInputImage === "string" ? rawInputImage : "";
-  const relayFrom = relaySourceOf(opts.params);
-  if (relayFrom !== "") {
-    const tail = await extractTailFrameUrl(relayFrom);
-    if (tail !== null) {
-      inputImage = tail;
-    }
+  const relay = await resolveRelayInput(opts);
+  if (relay.tailFrameUrl !== undefined) {
+    inputImage = relay.tailFrameUrl;
   }
   if (inputImage !== "") {
     inputImage = await resolveFilmFirstFrame(inputImage);
   }
   if (inputImage) {
-    return { inputImage };
+    return {
+      inputImage,
+      ...(relay.notice === undefined ? {} : { continuityNotice: relay.notice }),
+    };
   }
 
   const imageWorkflowId =
@@ -164,6 +200,7 @@ async function resolveVideoInputImage(opts: {
   });
   return {
     inputImage: firstFrame.inputImageName,
+    ...(relay.notice === undefined ? {} : { continuityNotice: relay.notice }),
     ...(firstFrame.warnings === undefined ? {} : { warnings: firstFrame.warnings }),
   };
 }
@@ -235,6 +272,17 @@ async function submitVideoByChannel(opts: ShotVideoSubmissionInput): Promise<{
   });
 }
 
+function shotTimingOf(params: Record<string, unknown>): {
+  duration: number;
+  fps: number;
+  frames: number;
+} {
+  const frames = typeof params.frames === "number" ? params.frames : 81;
+  const fps = typeof params.fps === "number" && params.fps > 0 ? params.fps : 16;
+  const duration = typeof params.duration === "number" ? params.duration : frames / fps;
+  return { duration, fps, frames };
+}
+
 function mergeShotWarnings(
   first: ReadonlyArray<string> | undefined,
   second: ReadonlyArray<string> | undefined,
@@ -253,12 +301,15 @@ export async function generateVideoShot(
     prompt: string;
   },
   refs: {
+    filmId?: string | null;
+    filmShotId?: string | null;
     loras?: ReadonlyArray<CharacterLora>;
     performanceVideos?: ReadonlyArray<string>;
     projectId?: string | null;
     shotId?: string | null;
   } = {},
 ): Promise<{
+  continuityNotice?: string;
   lipSyncFallback?: string;
   taskId: string;
   via: "lipSync" | "i2v";
@@ -291,7 +342,14 @@ export async function generateVideoShot(
 
   const size = toSizeSpec(params.size ?? NATIVE_SHOT_VIDEO_SIZE);
 
-  const { inputImage, warnings: firstFrameWarnings } = await resolveVideoInputImage({
+  const {
+    continuityNotice,
+    inputImage,
+    warnings: firstFrameWarnings,
+  } = await resolveVideoInputImage({
+    currentShotId: refs.shotId,
+    currentShotRowId: refs.filmShotId,
+    filmId: refs.filmId,
     loras,
     params,
     projectId: refs.projectId,
@@ -299,9 +357,7 @@ export async function generateVideoShot(
     size,
     userId,
   });
-  const frames = typeof params.frames === "number" ? params.frames : 81;
-  const fps = typeof params.fps === "number" && params.fps > 0 ? params.fps : 16;
-  const duration = typeof params.duration === "number" ? params.duration : frames / fps;
+  const { duration, fps, frames } = shotTimingOf(params);
   const effectivePrompt = withPerformanceAnnotation(
     effectiveVideoPrompt(params, shot.prompt),
     performanceVideos,
@@ -328,6 +384,7 @@ export async function generateVideoShot(
   const warnings = mergeShotWarnings(firstFrameWarnings, generated.warnings);
   return {
     ...generated,
+    ...(continuityNotice === undefined ? {} : { continuityNotice }),
     ...(warnings === undefined ? {} : { warnings }),
   };
 }

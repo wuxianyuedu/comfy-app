@@ -69,6 +69,8 @@ export const runRouter = createTRPCRouter({
         episodeId: z.string().min(1).optional(),
         goal: z.string().max(500).optional(),
         approvalMode: approvalModeEnum.optional(),
+        /** 尾帧接力：auto 自动串同场景同角色硬切相邻镜，off 关闭。 */
+        relay: z.enum(["auto", "off"]).optional(),
         imageWorkflowId: z.string().optional(),
         videoWorkflowId: z.string().optional(),
         autoReview: z.boolean().optional(),

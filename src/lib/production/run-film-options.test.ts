@@ -19,6 +19,7 @@ describe("normalizeProductionRun · 成片选项", () => {
     expect(run.styleSlug).toBe("");
     expect(run.size).toBeNull();
     expect(run.fps).toBe(0);
+    expect(run.relay).toBe("auto");
     expect(run.ttsWorkflowId).toBe("");
   });
 
@@ -70,6 +71,7 @@ describe("normalizeRunSize / applyRunFilmOptions", () => {
 
   it("runStartDecision 写入新字段；后续启动未给的字段沿用当前值", () => {
     const started = runStartDecision(DEFAULT_PRODUCTION_RUN, {
+      relay: "off",
       visualBible: "圣经",
       negativeExtra: "no neon",
       styleSlug: "anime",
@@ -81,10 +83,12 @@ describe("normalizeRunSize / applyRunFilmOptions", () => {
     expect(started.next.styleSlug).toBe("anime");
     expect(started.next.size).toEqual({ ratio: "16:9 横屏", clarity: "2k", multiple: 64 });
     expect(started.next.fps).toBe(24);
+    expect(started.next.relay).toBe("off");
 
     const again = runStartDecision(started.next, { goal: "继续" });
     expect(again.next.goal).toBe("继续");
     expect(again.next.visualBible).toBe("圣经");
+    expect(again.next.relay).toBe("off");
     expect(again.next.styleSlug).toBe("anime");
     expect(again.next.size).toEqual(started.next.size);
     expect(again.next.fps).toBe(24);

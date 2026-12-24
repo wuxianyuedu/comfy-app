@@ -23,6 +23,7 @@ const generateVideoShotMock = vi.hoisted(() =>
       _shot: Record<string, unknown>,
       _opts?: Record<string, unknown>,
     ) => Promise<{
+      continuityNotice?: string;
       taskId: string;
       via: string;
       warnings?: Array<string>;
@@ -71,6 +72,45 @@ beforeEach(() => {
 });
 
 describe("startFilm — 入队未生效参数写入影片日志", () => {
+  it("尾帧接力回落读数写进镜头 params 与影片日志", async () => {
+    filmRepo.findById.mockResolvedValue({
+      id: "f-relay",
+      projectId: null,
+      status: "GENERATING",
+      userId: "u1",
+    });
+    shotRepo.listByFilm.mockResolvedValue([
+      {
+        id: "s-relay",
+        negative: null,
+        order: 0,
+        params: { continuityFromShotId: "s0", videoWorkflowId: "wf-v" },
+        prompt: "海边日落",
+        shotId: "shot-relay",
+        status: "IDLE",
+      },
+    ]);
+    generateVideoShotMock.mockResolvedValue({
+      taskId: "task-relay",
+      via: "i2v",
+      continuityNotice: "尾帧接力：来源镜头 s0 的片段抽尾帧失败 ⇒ 回落定稿首帧。",
+    });
+
+    await startFilm("f-relay");
+
+    expect(shotRepo.patchParams).toHaveBeenCalledWith(
+      "s-relay",
+      expect.objectContaining({
+        continuityNotice: "尾帧接力：来源镜头 s0 的片段抽尾帧失败 ⇒ 回落定稿首帧。",
+      }),
+    );
+    expect(appendLogMock).toHaveBeenCalledWith(
+      "f-relay",
+      "warn",
+      expect.stringContaining("尾帧接力"),
+    );
+  });
+
   it("视频任务带回 warnings → 影片日志出现 warn 行（含字段与原因）", async () => {
     filmRepo.findById.mockResolvedValue({
       id: "f-warn",

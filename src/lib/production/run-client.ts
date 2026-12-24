@@ -8,6 +8,7 @@ import {
   normalizeProductionRun,
   type ApprovalMode,
   type ProductionRun,
+  type RelayMode,
   type RunAction,
   type RunSource,
 } from "~/lib/production/run-types";
@@ -49,6 +50,7 @@ export type StartRunInput = {
   autoReview?: boolean;
   goal?: string;
   imageWorkflowId?: string;
+  relay?: RelayMode;
   /** 触发来源（界面 / CLI / MCP）；界面据此标注谁在操作。 */
   source?: RunSource;
   videoWorkflowId?: string;
