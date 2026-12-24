@@ -111,8 +111,9 @@ function scanFile(abs, rel) {
 const args = process.argv.slice(2);
 let root = path.resolve(__dirname, "../..");
 const rootIdx = args.indexOf("--root");
-if (rootIdx !== -1 && args[rootIdx + 1]) {
-  root = path.resolve(/** @type {string} */ (args[rootIdx + 1]));
+const rootArg = args[rootIdx + 1];
+if (rootIdx !== -1 && rootArg) {
+  root = path.resolve(rootArg);
 }
 
 /* `--staged`：扫描面是 SCAN_DIRS（`src` + `e2e`）；`--root` 是自测用法，不跳过。 */
