@@ -31,6 +31,7 @@ import {
   FILM_WATCH_TICK_MS as WATCH_POLL_MS,
 } from "~/lib/film/film-wait";
 import { appendFilmLog } from "./film-log";
+import { scheduleReadyRelayShots } from "./film-relay-schedule";
 import { syncShotAudio } from "./audio-task";
 import { composeFilm } from "./compose-film";
 
@@ -355,6 +356,13 @@ async function watchLoop(id: string, opts: { resumed?: boolean; skipCompose?: bo
     }
     /* 对白音轨与视频分开跟：只查有 audioTaskId 的镜头，失败不动视频镜头状态。 */
     await syncShotAudio(shots, id);
+    /* 接力链：来源镜已终态的后续 IDLE 镜头在此提交；未就绪的继续等下一拍。 */
+    await scheduleReadyRelayShots({
+      filmId: id,
+      projectId: film.projectId,
+      shots,
+      userId: film.userId,
+    });
     const counts = await collectShotCounts(shots);
     const progress = Math.round(
       ((counts.done + counts.failed + counts.timedOut) / shots.length) * 100,

@@ -1529,8 +1529,11 @@
   `src/lib/film/shot-params.ts` 的键名常量），核对可取得真实角色数据，相邻两镜出场角色完全不同
   或五锚冲突时给出只读提示。自主 run 拆分镜每镜写入 `anchors` / `dialogue` / `continuityFromShotId`：
   同场景相邻镜五锚逐字继承上一镜、场景切换采用模型新值，缺键由场景标题 / 光线 / 角色服装补齐；
-  `continuityFromShotId` 按镜序指向上镜（首镜留空）；分镜提示词与 schema 含五锚字段（源码
-  `src/lib/workshop/storyboard-continuity.ts`）。
+  尾帧接力只在同一场景内 + 同角色 + 前一镜到本镜为硬切时自动把 `continuityFromShotId` 指向上镜
+  （首镜留空；run 的 `relay: "off"` 可关闭）；建片只透传 id，生成时 `generateVideoShot` 现场读同片
+  前序镜的 `videoPath` 抽尾帧，来源未完成时等待、不回落定稿图，抽帧失败 / 未产出才回落并把
+  `continuityNotice` 记在镜头 params 与影片日志（源码 `src/lib/workshop/storyboard-continuity.ts`、
+  `src/server/film/tail-frame.ts`、`shot-launch.ts`）。
 - 落点：`src/server/film/compose-film.ts`、
   `src/server/film/orchestrator.ts`、`src/app/api/film/bgm/route.ts`
 
@@ -2752,7 +2755,7 @@
   ⑤ 自主 run 同样可达：拆镜时向模型要出场角色名，按已有角色名单匹配成 `characterIds`，
   匹配不到的名字在 run 日志点名；逐镜生图在镜头无自带参考图时按出场顺序注入各角色定妆照
   （identity 职责），镜头自带图时不抢槽位；建片时 `characterIds` 同步写入镜头 params 供连续性核对读取，
-  拆出的分镜同时带齐五锚（同场景相邻镜逐字继承）、台词与尾帧接力来源。
+  拆出的分镜同时带齐五锚（同场景相邻镜逐字继承）、台词与尾帧接力来源（同场景 / 同角色 / 硬切才自动串链，`relay: "off"` 可关）。
   ⑥ 表演参考分图 / 视两路：生成表演参考视频时顺手抽中段代表帧写 `performanceFrameUrl`
   （旧数据只有视频时在角色定妆照阶段补抽）；逐镜生图只把代表帧按 `performance` 职责放进参考图槽，
   并在提示词标注「这是表演参考，只取神态与动作」，视频地址一律不进图片槽；

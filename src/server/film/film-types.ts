@@ -6,6 +6,7 @@
  */
 
 import type { SelectionLog, SelectionSource } from "~/lib/production/selection-log";
+import type { RelayMode } from "~/lib/workshop/storyboard-continuity";
 
 import type { VoiceBinding } from "./voice-track";
 
@@ -37,8 +38,6 @@ export type FilmShotInput = {
   selection?: SelectionLog;
   /** 关联的统一镜头 id（Phase 5 逐镜回写用）；自由建片（剧本自解析）时无来源，留空。 */
   shotId?: string;
-  /** 跨镜接力的上一镜片段地址（ISSUE #5212）：生成时抽尾帧当本镜首帧。 */
-  tailFrameFrom?: string;
   /** 与下一镜的转场（cut / dissolve / fade）；缺省硬切。 */
   transition?: string;
   /** 已归一的逐镜声音绑定（ISSUE #5213）：随 params 落库，供 TTS 与换集复用。 */
@@ -57,6 +56,8 @@ export type CreateFilmInput = {
   imageWorkflowId?: string | null;
   /** 视觉圣经的禁止项，追加到每镜负向提示词（与 FILM_NEGATIVE 基底并列）。 */
   negativeExtra?: string | null;
+  /** 尾帧接力：auto 自动串同场景同角色硬切相邻镜，off 关闭。 */
+  relay?: RelayMode;
   script: string;
   /** 成片画幅（尺寸表达：比例 + 分辨率 / 比例 + 百万像素 + 倍数）。缺省走视频
    *  场景 16:9 1k；仍传 "1280x720" 这类老字符串时由 `toSizeSpec` 归一。 */

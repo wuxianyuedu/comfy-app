@@ -7,10 +7,15 @@ import { asRecord } from "~/lib/is-record";
 
 export type WatchShot = {
   id: string;
+  negative: string | null;
+  order: number;
   params: unknown;
   progress: number;
+  prompt: string;
+  shotId: string | null;
   status: string;
   taskId: string | null;
+  videoPath: string | null;
 };
 
 export type WatchTaskRow = {

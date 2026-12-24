@@ -289,7 +289,10 @@ export async function execStoryboard(
         negativePrompt: buildShotNegative(linkedFull, undefined, promptMeta),
       };
     });
-  const shots: Array<Shot> = applyStoryboardContinuity(drafted, { characters: fullCharacters });
+  const shots: Array<Shot> = applyStoryboardContinuity(drafted, {
+    characters: fullCharacters,
+    relay: run.relay,
+  });
   if (shots.length === 0) {
     return { ok: false, error: "未解析出分镜镜头" };
   }

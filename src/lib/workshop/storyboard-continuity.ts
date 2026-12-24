@@ -3,7 +3,8 @@
  *
  * 口径：同一场景内相邻镜逐字继承上一镜五锚（模型改字也以首镜为准）；
  * 场景切换时才采用模型给出的新五锚，缺键由场景标题 / 光线 / 角色服装补齐，
- * 保证机器面拆出的每个镜头都带齐五锚。尾帧接力来源按镜序指向上一镜（首镜留空）。
+ * 保证机器面拆出的每个镜头都带齐五锚。尾帧接力只在同一场景内、同角色且
+ * 前镜到本镜是硬切时自动串上一镜（首镜 / 转场边界 / relay=off 留空）。
  */
 import { CONTINUITY_ANCHORS, normalizeAnchors, type ShotAnchors } from "./segments";
 
@@ -13,6 +14,9 @@ export type StoryboardContinuityCharacter = {
   name?: unknown;
 };
 
+export const RELAY_MODES = ["auto", "off"] as const;
+export type RelayMode = (typeof RELAY_MODES)[number];
+
 export type StoryboardContinuityShot = {
   anchors?: unknown;
   characterIds?: ReadonlyArray<string>;
@@ -20,10 +24,12 @@ export type StoryboardContinuityShot = {
   promptHints?: { light?: string };
   sceneHeading?: string;
   sceneId?: string;
+  transition?: unknown;
 };
 
 export type StoryboardContinuityOptions = {
   characters?: ReadonlyArray<StoryboardContinuityCharacter>;
+  relay?: RelayMode;
 };
 
 export type StoryboardContinuityPatch = {
@@ -87,33 +93,59 @@ function completeAnchors(raw: unknown, fallback: ShotAnchors): ShotAnchors {
   return result;
 }
 
+function characterKeyOf(shot: StoryboardContinuityShot): string {
+  return JSON.stringify([...new Set(shot.characterIds ?? [])].sort());
+}
+
+function hasCutBoundary(shot: StoryboardContinuityShot): boolean {
+  return (
+    shot.transition === undefined ||
+    shot.transition === null ||
+    shot.transition === "" ||
+    shot.transition === "cut"
+  );
+}
+
 /** 逐镜补齐五锚并串联接力来源；返回新数组，不改输入镜头。 */
 export function applyStoryboardContinuity<T extends StoryboardContinuityShot>(
   shots: ReadonlyArray<T>,
   options: StoryboardContinuityOptions = {},
 ): Array<T & StoryboardContinuityPatch> {
   const characters = options.characters ?? [];
+  const relayEnabled = options.relay !== "off";
   const out: Array<T & StoryboardContinuityPatch> = [];
   let previousScene: string | null = null;
   let previousAnchors: ShotAnchors | null = null;
+  let previousCharacters = "";
   let previousId = "";
+  let previousHasCutBoundary = true;
   for (const shot of shots) {
     const heading = typeof shot.sceneHeading === "string" ? shot.sceneHeading.trim() : "";
     const sceneKey = heading === "" ? (shot.sceneId ?? "") : heading;
+    const sameScene = previousScene !== null && sceneKey === previousScene;
     let anchors: ShotAnchors;
-    if (previousScene !== null && sceneKey === previousScene && previousAnchors !== null) {
+    if (sameScene && previousAnchors !== null) {
       anchors = { ...previousAnchors };
     } else {
       anchors = completeAnchors(shot.anchors, fallbackAnchors(shot, characters));
     }
     const patch: StoryboardContinuityPatch = { anchors };
-    if (previousId !== "") {
+    const sameCharacters = previousCharacters === characterKeyOf(shot);
+    if (
+      relayEnabled &&
+      previousId !== "" &&
+      sameScene &&
+      sameCharacters &&
+      previousHasCutBoundary
+    ) {
       patch.continuityFromShotId = previousId;
     }
     out.push({ ...shot, ...patch });
     previousScene = sceneKey;
     previousAnchors = anchors;
+    previousCharacters = characterKeyOf(shot);
     previousId = shot.id;
+    previousHasCutBoundary = hasCutBoundary(shot);
   }
   return out;
 }

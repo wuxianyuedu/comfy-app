@@ -183,7 +183,7 @@ describe("advanceRunLoop · 自主链路出场角色与定妆照", () => {
     expect(shots[1]?.dialogue).toBe("停");
     expect(shots[0]?.continuityFromShotId).toBeUndefined();
     expect(shots[1]?.continuityFromShotId).toBe(shots[0]?.id);
-    expect(shots[2]?.continuityFromShotId).toBe(shots[1]?.id);
+    expect(shots[2]?.continuityFromShotId).toBeUndefined();
   });
 
   it("逐镜生图：镜头带角色 ⇒ 参考图含定妆照（角色一致性在自主链路可达）", async () => {

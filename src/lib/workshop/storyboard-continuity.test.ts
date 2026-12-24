@@ -46,7 +46,27 @@ describe("applyStoryboardContinuity", () => {
     expect(out[2]?.anchors).toEqual(ANCHORS_B);
     expect(out[0]?.continuityFromShotId).toBeUndefined();
     expect(out[1]?.continuityFromShotId).toBe("s1");
+    expect(out[2]?.continuityFromShotId).toBeUndefined();
+  });
+
+  it("不同角色 / 非硬切转场 / relay=off 不自动串尾帧接力", () => {
+    const shots = [
+      { characterIds: ["c1"], id: "s1", sceneHeading: "场景1 · 天台（黄昏）" },
+      { characterIds: ["c1", "c2"], id: "s2", sceneHeading: "场景1 · 天台（黄昏）" },
+      { characterIds: ["c1", "c2"], id: "s3", sceneHeading: "场景1 · 天台（黄昏）" },
+      { characterIds: ["c1", "c2"], id: "s4", sceneHeading: "场景1 · 天台（黄昏）" },
+    ];
+    const out = applyStoryboardContinuity([
+      { ...shots[0]!, transition: "dissolve" },
+      shots[1]!,
+      shots[2]!,
+      shots[3]!,
+    ]);
+    expect(out[1]?.continuityFromShotId).toBeUndefined();
     expect(out[2]?.continuityFromShotId).toBe("s2");
+    expect(out[3]?.continuityFromShotId).toBe("s3");
+    const off = applyStoryboardContinuity([shots[2]!, shots[3]!], { relay: "off" });
+    expect(off[1]?.continuityFromShotId).toBeUndefined();
   });
 
   it("模型缺五锚时由场景标题 / 光线 / 角色服装补齐，每个键都非空", () => {

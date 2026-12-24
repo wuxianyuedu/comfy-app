@@ -3,6 +3,7 @@
 import { resolveFilmSizeSpec } from "~/lib/film/film-output";
 import { asRecord } from "~/lib/is-record";
 import type { SizeSpec } from "~/lib/media/size-presets";
+import { RELAY_MODES, type RelayMode } from "~/lib/workshop/storyboard-continuity";
 
 /** run.start 的画幅入参（比例 / 清晰度 / 对齐倍数均可缺省，缺省按成片默认档补齐）。 */
 export type RunSizeInput = {
@@ -15,6 +16,8 @@ export type RunSizeInput = {
 export type RunFilmOptionsInput = {
   fps?: number;
   negativeExtra?: string;
+  /** 尾帧接力：auto 自动串同场景同角色硬切相邻镜，off 关闭。 */
+  relay?: RelayMode;
   size?: RunSizeInput | null;
   styleSlug?: string;
   /** 逐镜对白 TTS 工作流；缺省回落项目默认工作流。 */
@@ -27,6 +30,7 @@ export type RunFilmOptions = {
   /** 成片 / 逐镜帧率；0 = 未指定（沿用建片默认）。 */
   fps: number;
   negativeExtra: string;
+  relay: RelayMode;
   /** 画幅（尺寸表达）；null = 未指定（沿用镜头自身 / 成片默认）。 */
   size: SizeSpec | null;
   styleSlug: string;
@@ -37,6 +41,7 @@ export type RunFilmOptions = {
 export const DEFAULT_RUN_FILM_OPTIONS: RunFilmOptions = {
   fps: 0,
   negativeExtra: "",
+  relay: "auto",
   size: null,
   styleSlug: "",
   ttsWorkflowId: "",
@@ -75,6 +80,7 @@ export function normalizeRunFilmOptions(raw: unknown): RunFilmOptions {
   return {
     visualBible: typeof rec.visualBible === "string" ? rec.visualBible : "",
     negativeExtra: typeof rec.negativeExtra === "string" ? rec.negativeExtra : "",
+    relay: rec.relay === "off" ? "off" : "auto",
     styleSlug: typeof rec.styleSlug === "string" ? rec.styleSlug : "",
     ttsWorkflowId: typeof rec.ttsWorkflowId === "string" ? rec.ttsWorkflowId : "",
     size: normalizeRunSize(rec.size),
@@ -90,9 +96,16 @@ export function applyRunFilmOptions(
   const nextSize =
     input.size === undefined ? current.size : (normalizeRunSize(input.size) ?? current.size);
   const nextFps = input.fps === undefined ? current.fps : normalizeRunFps(input.fps) || current.fps;
+  const nextRelay =
+    input.relay === undefined
+      ? current.relay
+      : RELAY_MODES.includes(input.relay)
+        ? input.relay
+        : "auto";
   return {
     visualBible: input.visualBible ?? current.visualBible,
     negativeExtra: input.negativeExtra ?? current.negativeExtra,
+    relay: nextRelay,
     styleSlug: input.styleSlug ?? current.styleSlug,
     ttsWorkflowId:
       input.ttsWorkflowId === undefined ? current.ttsWorkflowId : input.ttsWorkflowId.trim(),
