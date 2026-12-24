@@ -20,7 +20,8 @@ import {
   withGenerationAttribution,
   type GenerateInput,
 } from "~/lib/workshop/generation-client";
-import { collectCharacterLoras } from "~/lib/workshop/character-loras";
+import { appendPromptOnce } from "~/lib/workshop/prompt-builder";
+import { buildShotReferenceInput, referenceRoleAnnotation } from "~/lib/workshop/reference-roles";
 import { describeUnmatchedInputs } from "~/lib/workshop/workflow-encapsulation";
 import type { Character, Shot } from "~/lib/workshop/types";
 import { omitKey } from "~/lib/omit-key";
@@ -54,6 +55,37 @@ export type WorkshopGenerationApi = {
   watchShotTask: (shotId: string, taskId: string, target?: "image" | "video") => Promise<void>;
 };
 
+/** 单镜本地生成请求组装：参考图与职责注解、LoRA、尺寸交给封装层，提示合并成一条。 */
+async function buildWorkshopShotInput(
+  shot: Shot,
+  workflowId: string,
+  characters: Array<Character>,
+): Promise<{ input: GenerateInput; unmatchedWarning: string | null }> {
+  const sizeSpec = parseShotSize(shot.params.size);
+  /* 参考图（流程 §4）：镜头级多选优先，留空回落出场角色定妆照；上传失败不拖垮生成。 */
+  const refs = await prepareShotReferences(shot, characters);
+  const referenceInput = buildShotReferenceInput(shot, characters);
+  const prompt = appendPromptOnce(shot.prompt, referenceRoleAnnotation(refs.roles, true));
+  const loras = referenceInput.loras;
+  const { input, unmatched, warnings } = await buildLibraryWorkflowInput(workflowId, {
+    prompt,
+    negativePrompt: shot.negativePrompt || undefined,
+    size: sizeSpec,
+    ...(refs.files.length > 0 ? { referenceImages: refs.files } : {}),
+    ...(loras.length > 0 ? { loras } : {}),
+  });
+  const notices = [
+    ...(refs.failedCount > 0 ? [`${refs.failedCount} 张参考图上传失败，本次生成未使用它们`] : []),
+    ...refs.warnings,
+    describeUnmatchedInputs(unmatched),
+    ...(warnings ?? []),
+  ].filter((part): part is string => part !== null && part !== "");
+  return {
+    input,
+    unmatchedWarning: notices.length === 0 ? null : [...new Set(notices)].join("；"),
+  };
+}
+
 export function useWorkshopGeneration({
   workflowId,
   characters,
@@ -79,36 +111,8 @@ export function useWorkshopGeneration({
    *  没落到任何端口的口随结果以提示文案返回 ——「给了值却没生效」必须让用户知道
    *（规范 10 §10.3.1），不静默丢。 */
   const buildShotInput = React.useCallback(
-    async (shot: Shot): Promise<{ input: GenerateInput; unmatchedWarning: string | null }> => {
-      /* 草稿里存的是尺寸表达（老数据可能是 "832x1216" 字符串，回读时归一）。 */
-      const sizeSpec = parseShotSize(shot.params.size);
-      /* 参考图（流程 §4 的口径，#4355）：镜头级多选（首张为主图）优先，
-       * 留空回落出场角色的定妆照；落到作者连给参考图口的行上；工作流没连
-       * 参考图口时进 unmatched，由下面的提示条告知。上传失败不拖垮生成，
-       * 只有失败数需要提示。 */
-      const refs = await prepareShotReferences(shot, characters);
-      if (refs.failedCount > 0) {
-        notify(`${refs.failedCount} 张参考图上传失败，本次生成未使用它们`);
-      }
-      /* 角色 LoRA：按出场顺序收集全部绑定（同名去重），经 lora-name-N 多槽下发；
-       * 工作流槽位不足时 built.warnings 说明截断。 */
-      const loras = collectCharacterLoras(characters, shot.characterIds);
-      const { input, unmatched, warnings } = await buildLibraryWorkflowInput(workflowId, {
-        prompt: shot.prompt,
-        negativePrompt: shot.negativePrompt || undefined,
-        size: sizeSpec,
-        ...(refs.files.length > 0 ? { referenceImages: refs.files } : {}),
-        ...(loras.length > 0 ? { loras } : {}),
-      });
-      const notices = [describeUnmatchedInputs(unmatched), ...(warnings ?? [])].filter(
-        (part): part is string => part !== null && part !== "",
-      );
-      return {
-        input,
-        unmatchedWarning: notices.length === 0 ? null : notices.join("；"),
-      };
-    },
-    [workflowId, characters, notify],
+    async (shot: Shot) => buildWorkshopShotInput(shot, workflowId, characters),
+    [workflowId, characters],
   );
 
   /** 观察一个本地任务直到落定，结果回写对应镜头（`target` 决定写生图还是视频字段）。

@@ -5,8 +5,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   MAX_REFERENCE_IMAGES,
+  buildShotReferenceInput,
   normalizeReferenceRoles,
   orderedReferences,
+  referenceLabelOf,
   referenceRoleAnnotation,
   referenceRecipeRoleOf,
   referenceRoleOf,
@@ -122,6 +124,71 @@ describe("orderedReferences", () => {
       { role: "identity", url: "tv.png" },
       { role: "identity", url: "p1.png" },
     ]);
+  });
+});
+
+describe("buildShotReferenceInput（界面与自主 run 共用的参考图注入口径）", () => {
+  it("按出场顺序合并表演/三视图/镜头参考图与职责注解，并带出角色 LoRA", () => {
+    const characters = [
+      {
+        id: "c1",
+        performanceUrl: "/act-c1.png",
+        threeViewUrl: "/tv-c1.png",
+        portraitUrl: "/p-c1.png",
+        loraName: "lora-c1",
+        loraStrength: 0.7,
+      },
+      { id: "c2", portraitUrl: "/p-c2.png" },
+    ];
+    const input = buildShotReferenceInput(
+      {
+        characterIds: ["c2", "c1"],
+        referenceImages: ["/shot-a.png", "/shot-b.png"],
+        referenceRoles: ["identity", "background"],
+      },
+      characters,
+    );
+
+    expect(input.references).toEqual([
+      { role: "identity", url: "/act-c1.png" },
+      { role: "identity", url: "/tv-c1.png" },
+      { role: "identity", url: "/shot-a.png" },
+      { role: "background", url: "/shot-b.png" },
+    ]);
+    expect(input.annotation).toContain("@image_1=identity");
+    expect(input.annotation).toContain("@image_4=background");
+    expect(input.loras).toEqual([{ name: "lora-c1", strength: 0.7 }]);
+    expect(input.warnings).toEqual([]);
+  });
+
+  it("镜头无自带参考图时按出场顺序回落定妆照，缺职责按 identity", () => {
+    const input = buildShotReferenceInput({ characterIds: ["c2", "c1"] }, [
+      { id: "c1", portraitUrl: "/p-c1.png" },
+      { id: "c2", portraitUrl: "/p-c2.png" },
+    ]);
+    expect(input.references).toEqual([
+      { role: "identity", url: "/p-c2.png" },
+      { role: "identity", url: "/p-c1.png" },
+    ]);
+    expect(input.annotation).toBe(
+      "@image_1=identity，不采用图片背景、图中其他人物与姿态, @image_2=identity，不采用图片背景、图中其他人物与姿态",
+    );
+  });
+
+  it("超过 16 槽上限时在 warnings 里说明被忽略数量", () => {
+    const input = buildShotReferenceInput(
+      { referenceImages: Array.from({ length: 18 }, (_, i) => `/r-${i + 1}.png`) },
+      [],
+    );
+    expect(input.references).toHaveLength(MAX_REFERENCE_IMAGES);
+    expect(input.warnings).toEqual(["参考图共 18 张，超过 16 张槽上限，已忽略 2 张"]);
+  });
+
+  it("被截断参考图的可读名取 URL 末段，data URL 用占位名", () => {
+    expect(referenceLabelOf("https://cdn.example.com/a/b.png?x=1")).toBe("b.png");
+    expect(referenceLabelOf("/api/generated/t/i9.png")).toBe("i9.png");
+    expect(referenceLabelOf("workshop-ref-abc.png")).toBe("workshop-ref-abc.png");
+    expect(referenceLabelOf("data:image/png;base64,AAAA")).toBe("data 图");
   });
 });
 

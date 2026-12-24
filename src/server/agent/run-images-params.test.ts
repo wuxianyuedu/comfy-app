@@ -49,6 +49,7 @@ async function seedRow(
     params?: Record<string, unknown>;
     previewUrl?: string;
     referenceImages?: Array<string>;
+    referenceRoles?: Array<string>;
   } = {},
 ) {
   await productionRepository.upsertForUser(USER, {
@@ -68,6 +69,7 @@ async function seedRow(
         negativePrompt: "原负面",
         characterIds: opts.characterIds ?? [],
         referenceImages: opts.referenceImages ?? [],
+        ...(opts.referenceRoles === undefined ? {} : { referenceRoles: opts.referenceRoles }),
         ...(opts.previewUrl === undefined ? {} : { previewUrl: opts.previewUrl }),
         params: {
           size: { ratio: "9:16 竖屏", clarity: "1M", multiple: 64 },
@@ -109,6 +111,32 @@ describe("execImages · run 成片参数", () => {
     expect(String(arg.negative)).toContain("原负面");
     expect(String(arg.negative)).toContain("no neon");
     expect(arg.size).toEqual({ ratio: "16:9 横屏", clarity: "1M", multiple: 64 });
+  });
+
+  it("逐镜生图注入参考图职责注解，角色 LoRA 与参考图顺序同源", async () => {
+    const row = await seedRow({
+      characterIds: ["c1"],
+      characters: [
+        {
+          id: "c1",
+          name: "小满",
+          portraitUrl: "/portrait-1.png",
+          loraName: "lora-a",
+          loraStrength: 0.5,
+        },
+      ],
+      referenceImages: ["/shot-1.png", "/shot-2.png"],
+      referenceRoles: ["identity", "background"],
+    });
+    const run = normalizeProductionRun({ status: "running", imageWorkflowId: "wf_img" });
+    const view = toRunView(row);
+    await execImages(USER, PROJ, run, row, { shotIds: ["a"], view });
+
+    const arg = synthesizeFirstFrame.mock.calls[0]?.[0] ?? {};
+    expect(String(arg.prompt)).toContain("@image_1=identity，不采用图片背景、图中其他人物与姿态");
+    expect(String(arg.prompt)).toContain("@image_2=background，不采用图中人物、前景物件与原有构图");
+    expect(arg.referenceImages).toEqual(["/shot-1.png", "/shot-2.png"]);
+    expect(arg.loras).toEqual([{ name: "lora-a", strength: 0.5 }]);
   });
 
   it("run 未给 size 时回落镜头 params 里的画幅", async () => {

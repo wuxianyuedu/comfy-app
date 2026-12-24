@@ -15,7 +15,9 @@ import {
   buildLibraryWorkflowInput,
   fetchWorkshopWorkflows,
   prepareShotReferences,
+  remoteReferenceSelection,
 } from "./generation-client";
+import { buildShotReferenceInput } from "./reference-roles";
 import type { Character, Shot } from "./types";
 import { isRecord } from "~/lib/is-record";
 
@@ -188,6 +190,32 @@ describe("prepareShotReferences", () => {
     expect(first.files).toEqual(["up-t11-a.png"]);
     expect(second.files).toEqual(["up-t11-a.png"]);
     expect(mock).toHaveBeenCalledTimes(1);
+  });
+
+  it("与自主 run 同口径：本地参考图文件、职责与注解逐项一致", async () => {
+    const characters = [makeCharacter("c1", "/api/generated/t12/p.png")];
+    const shot: Shot = {
+      ...makeShot(["shot-a.png", "shot-b.png"], ["c1"]),
+      referenceRoles: ["identity", "background"],
+    };
+
+    const input = buildShotReferenceInput(shot, characters);
+    const prepared = await prepareShotReferences(shot, characters);
+
+    expect(prepared.files).toEqual(input.references.map((reference) => reference.url));
+    expect(prepared.roles).toEqual(input.references.map((reference) => reference.role));
+    expect(prepared.warnings).toEqual(input.warnings);
+  });
+
+  it("远端通道超过 8 张：只发前 8 张，返回被忽略项与可见提示", () => {
+    const images = Array.from({ length: 10 }, (_, i) => `/api/generated/t13/i${i + 1}.png`);
+    const result = remoteReferenceSelection(makeShot(images, []), []);
+
+    expect(result.urls).toEqual(images.slice(0, 8));
+    expect(result.dropped).toEqual(["i9.png", "i10.png"]);
+    expect(result.annotation).not.toContain("@image_9");
+    expect(result.annotation).toContain("@image_8=identity");
+    expect(result.warnings).toEqual(["远端通道最多支持 8 张参考图，已忽略 2 张：i9.png、i10.png"]);
   });
 });
 

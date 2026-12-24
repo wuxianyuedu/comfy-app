@@ -48,23 +48,22 @@ function refsOfField(
   if (!Array.isArray(characters)) {
     return [];
   }
-  const ids = new Set(characterIds);
   const urls = new Set<string>();
-  for (const item of characters) {
-    const rec = asRecord(item);
-    if (rec === null) {
-      continue;
-    }
-    const id = rec.id;
-    if (typeof id !== "string" || !ids.has(id)) {
-      continue;
-    }
-    const url = rec[field];
-    if (typeof url === "string" && url !== "") {
-      urls.add(url);
+  const out: Array<string> = [];
+  for (const id of characterIds) {
+    for (const item of characters) {
+      const rec = asRecord(item);
+      if (rec === null || rec.id !== id) {
+        continue;
+      }
+      const url = rec[field];
+      if (typeof url === "string" && url !== "" && !urls.has(url)) {
+        urls.add(url);
+        out.push(url);
+      }
     }
   }
-  return [...urls];
+  return out;
 }
 
 /** 按角色 id 收本镜可用的表演参考地址。 */

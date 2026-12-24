@@ -14,7 +14,7 @@ import { errorText } from "~/lib/error-message";
 import { shotSizeFor } from "~/lib/film/film-size";
 import type { SizeSpec } from "~/lib/media/size-presets";
 import { appendPromptOnce } from "~/lib/workshop/prompt-builder";
-import { collectCharacterLoras } from "~/lib/workshop/character-loras";
+import { buildShotReferenceInput } from "~/lib/workshop/reference-roles";
 import { asRecord } from "~/lib/is-record";
 import {
   approvableShotIds,
@@ -22,16 +22,6 @@ import {
   checkStoryboardQuality,
   shotSeedOf,
 } from "~/lib/workshop/storyboard-quality";
-import {
-  performanceRefsOf,
-  portraitRefsOf,
-  threeViewRefsOf,
-} from "~/lib/workshop/acting-reference";
-import {
-  normalizeReferenceRoles,
-  orderedReferences,
-  referenceRoleAnnotation,
-} from "~/lib/workshop/reference-roles";
 import {
   appendRunStep,
   markActionProcessed,
@@ -88,10 +78,11 @@ type ShotImageOutcome = {
 };
 
 type ShotRenderPlan = {
-  loras: ReturnType<typeof collectCharacterLoras>;
+  loras: ReturnType<typeof buildShotReferenceInput>["loras"];
   negative: string;
   prompt: string;
   referenceImages: Array<string>;
+  warnings: Array<string>;
 };
 
 /** 草图与正式图共用同一份组装结果（提示词 + 角色标注 + LoRA + 参考图）。 */
@@ -102,28 +93,13 @@ function buildShotRenderPlan(
 ): ShotRenderPlan {
   const basePrompt = appendPromptOnce(shot.prompt, opts.visualBible);
   const negative = appendPromptOnce(shot.negativePrompt || "", opts.negativeExtra);
-  const loras = collectCharacterLoras(
-    Array.isArray(row.characters) ? row.characters : [],
-    shot.characterIds,
-  );
-  const shotImages = shot.referenceImages ?? [];
-  const roles = normalizeReferenceRoles(shot.referenceRoles, shotImages.length);
-  const references = orderedReferences({
-    performance: performanceRefsOf(row.characters, shot.characterIds),
-    portraits: portraitRefsOf(row.characters, shot.characterIds),
-    shotImages,
-    shotRoles: roles,
-    threeViews: threeViewRefsOf(row.characters, shot.characterIds),
-  });
-  const annotation = referenceRoleAnnotation(
-    references.map((reference) => reference.role),
-    true,
-  );
+  const input = buildShotReferenceInput(shot, Array.isArray(row.characters) ? row.characters : []);
   return {
-    loras,
+    loras: input.loras,
     negative,
-    prompt: annotation === "" ? basePrompt : `${basePrompt}, ${annotation}`,
-    referenceImages: references.map((reference) => reference.url),
+    prompt: appendPromptOnce(basePrompt, input.annotation),
+    referenceImages: input.references.map((reference) => reference.url),
+    warnings: input.warnings,
   };
 }
 
@@ -228,11 +204,12 @@ async function generateOneShotImage(
       /* run 指定了画幅就优先用它；否则沿用镜头 params 里的尺寸表达。 */
       size: finalSize,
     });
+    const allWarnings = [...plan.warnings, ...(warnings ?? [])];
     return {
       ...baseOutcome,
       imageUrl,
       status: "done",
-      ...(warnings === undefined ? {} : { warnings }),
+      ...(allWarnings.length === 0 ? {} : { warnings: allWarnings }),
     };
   } catch (error: unknown) {
     const reason = errorText(error, "生图失败");

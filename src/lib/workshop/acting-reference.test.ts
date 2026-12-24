@@ -112,7 +112,7 @@ describe("threeViewRefsOf", () => {
 });
 
 describe("portraitRefsOf", () => {
-  it("按角色卡顺序收本镜出场角色的定妆照，地址去重且只认字符串", () => {
+  it("按出场顺序收本镜出场角色的定妆照，地址去重且只认字符串", () => {
     expect(
       portraitRefsOf(
         [
@@ -124,7 +124,7 @@ describe("portraitRefsOf", () => {
         ],
         ["c1", "c2", "c3"],
       ),
-    ).toEqual(["p2.png", "p1.png"]);
+    ).toEqual(["p1.png", "p2.png"]);
     expect(portraitRefsOf("x", ["c1"])).toEqual([]);
   });
 });

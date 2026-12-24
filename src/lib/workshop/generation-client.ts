@@ -57,6 +57,7 @@ export type { TaskLogEntry } from "./task-log-progress";
 // generation-api-client.ts（§12.6 文件行数上限的同一刀法）。这里原样再导出，
 // 既有导入方（测试页 / 工坊各视图）的导入路径不变。
 export {
+  REMOTE_REFERENCE_LIMIT,
   apiGenerateImage,
   apiPollVideo,
   apiPreviewRequest,
@@ -65,7 +66,9 @@ export {
   pollVideoUntilDone,
   prepareLocalInputImage,
   prepareShotReferences,
+  remoteReferenceSelection,
   remoteReferenceUrls,
   type ApiVideoSubmitResult,
   type RelayDebugSink,
+  type RemoteReferenceSelection,
 } from "./generation-api-client";
