@@ -326,7 +326,8 @@ function absentInTree(rel) {
   if (cached.status !== 0) {
     return true;
   }
-  return fs.existsSync(path.join(ROOT, rel));
+  /* 在索引里：路径存在于这棵树，不算缺席；磁盘有无都不改变这一点。 */
+  return false;
 }
 
 /** 打印与退码。 */
