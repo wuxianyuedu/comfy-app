@@ -15,11 +15,6 @@
       "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
     },
     {
-      "path": "scripts/affected-tests/affected-launch-noise-reporter.mjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
-    },
-    {
       "path": "scripts/affected-tests/affected-launch-segments.mjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
@@ -145,11 +140,6 @@
       "reason": "bundle size budget（供 pnpm build 收尾与 pnpm check:bundle 调用）"
     },
     {
-      "path": "scripts/gates/check-changelog-fragments.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:CHANGELOG 碎片门禁(供 .githooks/pre-commit 与 CI 调用)"
-    },
-    {
       "path": "scripts/gates/check-changelog-versions.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本:待发段落的来源锚 ⇄ 条目归属(供 .githooks/pre-commit 调用)"
@@ -273,11 +263,6 @@
       "path": "scripts/gates/check-idempotency.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本:幂等/并发判据(先探测后写·内容写入闸·自递归重试·pending门,供 .githooks/pre-commit 的 AST 聚合档调用)"
-    },
-    {
-      "path": "scripts/gates/check-import-alias.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:import 别名统一(供 .githooks/pre-commit 与 CI 调用)"
     },
     {
       "path": "scripts/gates/check-infra-file-size.cjs",
@@ -445,11 +430,6 @@
       "reason": "提交门槛脚本:`void someFn(...)` 语句计数棘轮(供 .githooks/pre-commit 与 CI 调用)"
     },
     {
-      "path": "scripts/gates/check-write-origin-gate.cjs",
-      "kind": "判据执行者",
-      "reason": "写端点同源闸覆盖判据（供 .githooks/pre-commit 调用）"
-    },
-    {
       "path": "scripts/gates/check-write-rate-limit.cjs",
       "kind": "判据执行者",
       "reason": "写端点限流覆盖判据（供 .githooks/pre-commit 与 CI 调用）"
@@ -533,11 +513,6 @@
       "path": "scripts/ui-primitives/ui-primitives-rules-p59-p66.cjs",
       "kind": "判据执行者",
       "reason": "UI 基元判据的规则表分片：P59 ~ P66（事件收口 / 分页 / 节流 / 忙碌位 / 轮询 …）"
-    },
-    {
-      "path": "scripts/ui-primitives/ui-primitives-rules-p87.cjs",
-      "kind": "判据执行者",
-      "reason": "UI 基元判据的规则表分片：P87（整块容器自带 backdrop-blur）"
     },
     {
       "path": "scripts/ui-primitives/ui-primitives-scope.cjs",
