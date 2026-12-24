@@ -70,6 +70,7 @@ describe("performanceRefsOf", () => {
       ),
     ).toEqual(["a.mp4"]);
     expect(performanceRefsOf("x", ["c1"])).toEqual([]);
+    expect(performanceRefsOf([{ id: "c1", performanceUrl: "a.mp4" }], undefined)).toEqual([]);
   });
 });
 

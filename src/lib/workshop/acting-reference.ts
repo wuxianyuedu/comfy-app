@@ -42,10 +42,10 @@ export function needsPerformance(character: {
  */
 function refsOfField(
   characters: unknown,
-  characterIds: ReadonlyArray<string>,
+  characterIds: ReadonlyArray<string> | undefined,
   field: "performanceUrl" | "threeViewUrl" | "portraitUrl",
 ): Array<string> {
-  if (!Array.isArray(characters)) {
+  if (!Array.isArray(characters) || !Array.isArray(characterIds)) {
     return [];
   }
   const urls = new Set<string>();
@@ -69,7 +69,7 @@ function refsOfField(
 /** 按角色 id 收本镜可用的表演参考地址。 */
 export function performanceRefsOf(
   characters: unknown,
-  characterIds: ReadonlyArray<string>,
+  characterIds?: ReadonlyArray<string>,
 ): Array<string> {
   return refsOfField(characters, characterIds, "performanceUrl");
 }
@@ -77,7 +77,7 @@ export function performanceRefsOf(
 /** 按角色 id 收本镜可用的定妆照地址（角色一致性身份锚点）：按角色卡出场顺序去重。 */
 export function portraitRefsOf(
   characters: unknown,
-  characterIds: ReadonlyArray<string>,
+  characterIds?: ReadonlyArray<string>,
 ): Array<string> {
   return refsOfField(characters, characterIds, "portraitUrl");
 }
@@ -116,7 +116,7 @@ export function needsThreeView(character: {
 /** 按角色 id 收本镜可用的三视图地址。 */
 export function threeViewRefsOf(
   characters: unknown,
-  characterIds: ReadonlyArray<string>,
+  characterIds?: ReadonlyArray<string>,
 ): Array<string> {
   return refsOfField(characters, characterIds, "threeViewUrl");
 }
