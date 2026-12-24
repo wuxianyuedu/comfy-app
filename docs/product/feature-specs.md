@@ -450,7 +450,10 @@
 - 行为与验收：上传把本机图放进 ComfyUI 输入目录再引用
   （`prepareShotReferences`：镜头级多选优先，留空回落出场角色的定妆照）；
   失败有错误条，不静默丢图。多参考图按契约槽位逐张下发，张量图片入口由
-  执行期图增强自动补 LoadImage，不针对单个工作流做特殊处理。
+  执行期图增强自动补 LoadImage，不针对单个工作流做特殊处理。界面手动生图与自主 run
+  共用 `buildShotReferenceInput`（`src/lib/workshop/reference-roles.ts`）：参考图来源顺序、
+  逐槽职责注解与默认禁带项、角色 LoRA 同源；远端通道上限 8 张，截断时在生成面板列出
+  被忽略的参考图，超过本地 16 张槽位上限同样给出提示。
 - 落点：`src/app/api/workshop-local/prepare/route.ts`、
   `src/lib/workshop/`（shot references）、
   `src/lib/comfyui/reference-loader-augment.ts`
@@ -2755,6 +2758,9 @@
   最终生图请求使用覆盖后的 prompt。
   ⑪ 草图保真：草图只降清晰度（0.25M，保留正式目标画幅比例）、采样步数沿用工作流默认，
   不另换种子 / 参考图；审批界面写明清晰度与步数差异，避免「按草图批准、正式图却另一张」。
+  ⑫ 镜号统一 1 起：自主 run 拆镜与界面 planner / 剧本拆分共用同一序位（`Shot.index` 从 1 起），
+  界面、评审文本、导出与 MCP 回包一律经 `shotLabel` 取展示镜号；历史 0 号旧数据兜底为第 1 镜，
+  不再出现「镜号 0」。
 
 #### FR-QA-04 生图质量口径
 

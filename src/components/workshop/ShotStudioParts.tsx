@@ -5,8 +5,13 @@ import { randomSeed } from "~/lib/comfyui/random-seed";
 import { EmptyState } from "~/components/ui/empty-state";
 import { Button } from "~/components/ui/button";
 import type { Character, Scene, Shot, StyleRef } from "~/lib/workshop/types";
-import { buildShotNegative, buildShotPrompt } from "~/lib/workshop/prompt-builder";
-import { apiGenerateImage, remoteReferenceUrls } from "~/lib/workshop/generation-client";
+import {
+  appendPromptOnce,
+  buildShotNegative,
+  buildShotPrompt,
+} from "~/lib/workshop/prompt-builder";
+import { apiGenerateImage, remoteReferenceSelection } from "~/lib/workshop/generation-client";
+import type { RemoteReferenceSelection } from "~/lib/workshop/generation-client";
 import type { ModelSelection } from "./ModelCascadeSelect";
 import { shotSizeToParam, shotSizeToRelay } from "./shot-size-config";
 import type { ShotSizeState } from "./shot-size-config";
@@ -120,16 +125,23 @@ export function useAutoFillPrompts(
 export async function generateRemoteShot(input: {
   characters: Array<Character>;
   modelSelection: ModelSelection;
+  references?: RemoteReferenceSelection | null;
   seedInput: string;
   selectedCandidate: { name: string };
   shot: Shot;
   shotSize: ShotSizeState;
-}): Promise<string> {
-  const { characters, modelSelection, selectedCandidate, seedInput, shot, shotSize } = input;
+}): Promise<{ url: string; warnings: Array<string> }> {
+  const { characters, modelSelection, references, selectedCandidate, seedInput, shot, shotSize } =
+    input;
   const mode = modelSelection.mode === "" ? "T2I" : modelSelection.mode;
-  const referenceUrls = mode === "I2I" ? remoteReferenceUrls(shot, characters) : [];
-  return apiGenerateImage({
-    prompt: shot.prompt,
+  const refs =
+    references === undefined
+      ? mode === "I2I"
+        ? remoteReferenceSelection(shot, characters)
+        : null
+      : references;
+  const url = await apiGenerateImage({
+    prompt: appendPromptOnce(shot.prompt, refs?.annotation),
     negative: shot.negativePrompt || undefined,
     size:
       shot.params.size !== undefined && shot.params.size !== ""
@@ -137,8 +149,9 @@ export async function generateRemoteShot(input: {
         : shotSizeToParam(shotSize),
     model: selectedCandidate.name,
     mode,
-    ...(referenceUrls.length > 0 ? { images: referenceUrls } : {}),
+    ...(refs !== null && refs.urls.length > 0 ? { images: refs.urls } : {}),
     seed: resolveSeed(seedInput),
     ...shotSizeToRelay(shotSize),
   });
+  return { url, warnings: refs?.warnings ?? [] };
 }

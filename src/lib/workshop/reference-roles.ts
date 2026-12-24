@@ -1,3 +1,6 @@
+import { performanceFrameRefsOf, portraitRefsOf, threeViewRefsOf } from "./acting-reference";
+import { collectCharacterLoras, type CharacterLora } from "./character-loras";
+
 /**
  * 参考图职责化（ISSUE #5298）与负向边界（ISSUE #5306）：每张参考图只负责一件事
  * （身份 / 质感 / 背景 / 服装 / 道具），并写明「不采用什么」防素材污染，
@@ -140,7 +143,7 @@ function appendShotImages(
   images: ReadonlyArray<string>,
   roles: ReadonlyArray<ReferenceRole> | undefined,
 ): void {
-  for (let i = 0; i < Math.min(images.length, MAX_REFERENCE_IMAGES - result.length); i++) {
+  for (let i = 0; i < images.length && result.length < MAX_REFERENCE_IMAGES; i++) {
     const url = images[i] ?? "";
     if (url !== "" && !isVideoReferenceUrl(url)) {
       result.push({ role: roles?.[i] ?? "identity", url });
@@ -174,4 +177,74 @@ export function orderedReferences(opts: {
   }
   appendShotImages(result, images, opts.shotRoles);
   return result;
+}
+
+/** 界面与自主 run 共用同一份镜头参考图输入：来源、顺序、职责注解与角色 LoRA 都从这里取。 */
+export type ShotReferenceSource = {
+  characterIds?: ReadonlyArray<string>;
+  referenceImages?: ReadonlyArray<string>;
+  referenceRoles?: unknown;
+};
+
+export type ShotReferenceInput = {
+  /** 与 `references` 逐槽对齐的提示词注解（含默认禁带项）。 */
+  annotation: string;
+  loras: Array<CharacterLora>;
+  references: Array<OrderedReference>;
+  warnings: Array<string>;
+};
+
+/**
+ * 同一镜头的参考图注入口径：表演参考 → 三视图 → 定妆照回落 / 镜头参考图逐槽职责。
+ * 界面手动生图与自主 run 都调用这里，避免两边各拼一遍导致注解或顺序漂移。
+ */
+export function buildShotReferenceInput(
+  shot: ShotReferenceSource,
+  characters: ReadonlyArray<unknown>,
+): ShotReferenceInput {
+  const characterIds = shot.characterIds ?? [];
+  const shotImages = shot.referenceImages ?? [];
+  const performance = performanceFrameRefsOf(characters, characterIds);
+  const threeViews = threeViewRefsOf(characters, characterIds);
+  const portraits = portraitRefsOf(characters, characterIds);
+  const references = orderedReferences({
+    performance,
+    portraits,
+    shotImages,
+    shotRoles: normalizeReferenceRoles(shot.referenceRoles, shotImages.length),
+    threeViews,
+  });
+  const usable = (urls: ReadonlyArray<string>) =>
+    urls.filter((url) => url !== "" && !isVideoReferenceUrl(url)).length;
+  const candidates =
+    usable(performance) +
+    usable(threeViews) +
+    (shotImages.some((url) => url !== "" && !isVideoReferenceUrl(url))
+      ? usable(shotImages)
+      : usable(portraits));
+  const warnings: Array<string> = [];
+  if (candidates > references.length) {
+    warnings.push(
+      `参考图共 ${candidates} 张，超过 ${MAX_REFERENCE_IMAGES} 张槽上限，已忽略 ${candidates - references.length} 张`,
+    );
+  }
+  return {
+    annotation: referenceRoleAnnotation(
+      references.map((reference) => reference.role),
+      true,
+    ),
+    loras: collectCharacterLoras(characters, characterIds),
+    references,
+    warnings,
+  };
+}
+
+/** 被截断参考图的可读名：URL 取末段文件名，data URL 给占位名。 */
+export function referenceLabelOf(url: string): string {
+  if (url.startsWith("data:")) {
+    return "data 图";
+  }
+  const clean = url.split(/[?#]/)[0] ?? url;
+  const tail = clean.split("/").filter(Boolean).pop();
+  return tail !== undefined && tail !== "" ? tail : url;
 }

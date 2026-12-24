@@ -52,35 +52,34 @@ export function needsPerformance(character: {
  */
 function refsOfField(
   characters: unknown,
-  characterIds: ReadonlyArray<string>,
+  characterIds: ReadonlyArray<string> | undefined,
   field: "performanceFrameUrl" | "performanceUrl" | "threeViewUrl" | "portraitUrl",
 ): Array<string> {
-  if (!Array.isArray(characters)) {
+  if (!Array.isArray(characters) || !Array.isArray(characterIds)) {
     return [];
   }
-  const ids = new Set(characterIds);
   const urls = new Set<string>();
-  for (const item of characters) {
-    const rec = asRecord(item);
-    if (rec === null) {
-      continue;
-    }
-    const id = rec.id;
-    if (typeof id !== "string" || !ids.has(id)) {
-      continue;
-    }
-    const url = rec[field];
-    if (typeof url === "string" && url !== "") {
-      urls.add(url);
+  const out: Array<string> = [];
+  for (const id of characterIds) {
+    for (const item of characters) {
+      const rec = asRecord(item);
+      if (rec === null || rec.id !== id) {
+        continue;
+      }
+      const url = rec[field];
+      if (typeof url === "string" && url !== "" && !urls.has(url)) {
+        urls.add(url);
+        out.push(url);
+      }
     }
   }
-  return [...urls];
+  return out;
 }
 
 /** 按角色 id 收本镜可用的表演参考视频地址（视频生成阶段用整段）。 */
 export function performanceRefsOf(
   characters: unknown,
-  characterIds: ReadonlyArray<string>,
+  characterIds?: ReadonlyArray<string>,
 ): Array<string> {
   return refsOfField(characters, characterIds, "performanceUrl");
 }
@@ -88,7 +87,7 @@ export function performanceRefsOf(
 /** 按角色 id 收本镜可用的表演参考代表帧地址（图生图阶段用，绝不返回视频地址）。 */
 export function performanceFrameRefsOf(
   characters: unknown,
-  characterIds: ReadonlyArray<string>,
+  characterIds?: ReadonlyArray<string>,
 ): Array<string> {
   return refsOfField(characters, characterIds, "performanceFrameUrl");
 }
@@ -96,7 +95,7 @@ export function performanceFrameRefsOf(
 /** 按角色 id 收本镜可用的定妆照地址（角色一致性身份锚点）：按角色卡出场顺序去重。 */
 export function portraitRefsOf(
   characters: unknown,
-  characterIds: ReadonlyArray<string>,
+  characterIds?: ReadonlyArray<string>,
 ): Array<string> {
   return refsOfField(characters, characterIds, "portraitUrl");
 }
@@ -135,7 +134,7 @@ export function needsThreeView(character: {
 /** 按角色 id 收本镜可用的三视图地址。 */
 export function threeViewRefsOf(
   characters: unknown,
-  characterIds: ReadonlyArray<string>,
+  characterIds?: ReadonlyArray<string>,
 ): Array<string> {
   return refsOfField(characters, characterIds, "threeViewUrl");
 }

@@ -30,9 +30,9 @@ const state: WorkshopSessionState = {
     } satisfies Scene,
   ],
   shots: [
-    shot("s1", 0, { imageUrl: "http://img/1.png", review: { verdict: "approved" } }),
-    shot("s2", 1, { clipUrl: "http://v/2.mp4", clipStatus: "done" }),
-    shot("s3", 2, { status: "stale" }),
+    shot("s1", 1, { imageUrl: "http://img/1.png", review: { verdict: "approved" } }),
+    shot("s2", 2, { clipUrl: "http://v/2.mp4", clipStatus: "done" }),
+    shot("s3", 3, { status: "stale" }),
   ],
   stage: "storyboard",
 };
@@ -52,7 +52,7 @@ describe("projectWorkshopSession", () => {
       hasClip: false,
       hasImage: true,
       id: "s1",
-      index: 0,
+      index: 1,
       reviewVerdict: "approved",
       status: "idle",
     });
@@ -80,6 +80,16 @@ describe("projectWorkshopSession", () => {
     expect(page.shotLimit).toBe(2);
     expect(page.hasMore).toBe(false);
     expect(page.shotDetail).toBe("full");
+  });
+
+  it("分页摘要保留镜头自身镜号（不按页内偏移从 0 重编）", () => {
+    const page = projectWorkshopSession(state, {
+      include: ["shots"],
+      shotDetail: "summary",
+      shotLimit: 2,
+      shotOffset: 1,
+    });
+    expect(page.shots?.map((item) => ("index" in item ? item.index : null))).toEqual([2, 3]);
   });
 
   it("空 include 只回基础字段与计数", () => {

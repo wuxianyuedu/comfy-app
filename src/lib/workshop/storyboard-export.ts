@@ -10,6 +10,7 @@
  * 在导入侧留出 `unrecognized` 口径，本模块不替导入方做静默吞掉。
  */
 import type { Shot } from "./types";
+import { shotLabel, shotNumber } from "./shot-label";
 
 /** 可读导出行：从 Shot 归一后的字段子集（专业字段缺省即缺，不替填假值）。 */
 export type StoryboardExportRow = {
@@ -38,7 +39,7 @@ export function storyboardExportRows(shots: ReadonlyArray<Shot>): Array<Storyboa
     description: shot.description ?? "",
     dialogueTiming: shot.dialogueTiming,
     id: shot.id,
-    index: shot.index,
+    index: shotNumber(shot.index),
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     negativePrompt: shot.negativePrompt ?? "",
     notes: shot.notes,
@@ -135,7 +136,7 @@ export function editDecisionListExport(input: { shots: ReadonlyArray<Shot> }): s
   for (const shot of input.shots) {
     lines.push(
       [
-        `SHOT ${String(shot.index).padStart(3, "0")} ${shot.sceneHeading || "-"} "${shot.prompt || shot.description}"`,
+        `SHOT ${shotLabel(shot.index).padStart(3, "0")} ${shot.sceneHeading || "-"} "${shot.prompt || shot.description}"`,
       ].join(" "),
     );
   }

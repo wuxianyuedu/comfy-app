@@ -16,6 +16,12 @@ import type {
   ApiChannelsView,
 } from "./api-channel-shared";
 import type { Character, Shot } from "./types";
+import {
+  buildShotReferenceInput,
+  referenceLabelOf,
+  referenceRoleAnnotation,
+  type ReferenceRole,
+} from "./reference-roles";
 
 /* 从中继错误信封里取出可读信息
  *（形如 `{ error: string }`，或鉴权失败时的 `{ error: { message } }`）。 */
@@ -354,51 +360,93 @@ const REFERENCE_UPLOAD_CACHE_MAX = 32;
  *  是否提示（降级不得静默，规范 10 §10.3.1）。上限 16 张（#4355，与契约默认
  *  槽位数一致）。没有可用的参考图 → 空数组，调用方不给这个口。 */
 /**
- * 远端 API 通道的参考图（#5470）：与本地通道不同，远端不能直接读 ComfyUI
- * 输入目录里的文件名，只收可访问 URL / data URL。镜头级参考图优先，留空回落
- * 出场角色的定妆照；根相对路径补全当前站点 origin（本机 localhost 地址对远端
- * 不可达时，调用方应改用可公开访问的地址或 data URL）。
+ * 远端 API 通道的参考图上限（本地为 16 张）。超出的参考图不再静默丢弃，
+ * 由 `remoteReferenceSelection` 列出被忽略项供生成面板提示。
  */
+export const REMOTE_REFERENCE_LIMIT = 8;
+
+export type RemoteReferenceSelection = {
+  /** 与 `urls` 逐槽对齐的职责注解（仅描述实际发送的参考图）。 */
+  annotation: string;
+  /** 被 8 张上限截掉的参考图可读名（按原顺序）。 */
+  dropped: Array<string>;
+  urls: Array<string>;
+  warnings: Array<string>;
+};
+
+function publicReferenceUrl(url: string): string {
+  return url.startsWith("/") && typeof window !== "undefined"
+    ? `${window.location.origin}${url}`
+    : url;
+}
+
+/**
+ * 远端 API 通道的参考图（#5470）：与本地通道不同，远端不能直接读 ComfyUI
+ * 输入目录里的文件名，只收可访问 URL / data URL。来源、顺序与本地同口径
+ * 走 `buildShotReferenceInput`；根相对路径补全当前站点 origin（本机 localhost
+ * 地址对远端不可达时，调用方应改用可公开访问的地址或 data URL）。
+ */
+export function remoteReferenceSelection(
+  shot: Shot,
+  characters: Array<Character>,
+): RemoteReferenceSelection {
+  const input = buildShotReferenceInput(shot, characters);
+  const usable = input.references.filter((reference) =>
+    /^(?:data:|https?:|\/)/.test(reference.url),
+  );
+  const kept = usable.slice(0, REMOTE_REFERENCE_LIMIT);
+  const dropped = usable
+    .slice(REMOTE_REFERENCE_LIMIT)
+    .map((reference) => referenceLabelOf(reference.url));
+  const warnings = [
+    ...input.warnings,
+    ...(dropped.length === 0
+      ? []
+      : [
+          `远端通道最多支持 ${REMOTE_REFERENCE_LIMIT} 张参考图，已忽略 ${dropped.length} 张：${dropped.join("、")}`,
+        ]),
+  ];
+  return {
+    annotation: referenceRoleAnnotation(
+      kept.map((reference) => reference.role),
+      true,
+    ),
+    dropped,
+    urls: kept.map((reference) => publicReferenceUrl(reference.url)),
+    warnings,
+  };
+}
+
 export function remoteReferenceUrls(shot: Shot, characters: Array<Character>): Array<string> {
-  const picked =
-    shot.referenceImages && shot.referenceImages.length > 0
-      ? shot.referenceImages
-      : shot.characterIds
-          .map((id) => characters.find((c) => c.id === id)?.portraitUrl)
-          .filter((url): url is string => typeof url === "string" && url !== "");
-  return picked
-    .filter((url) => /^(?:data:|https?:|\/)/.test(url))
-    .slice(0, 8)
-    .map((url) =>
-      url.startsWith("/") && typeof window !== "undefined"
-        ? `${window.location.origin}${url}`
-        : url,
-    );
+  return remoteReferenceSelection(shot, characters).urls;
 }
 
 export async function prepareShotReferences(
   shot: Shot,
   characters: Array<Character>,
-): Promise<{ failedCount: number; files: Array<string> }> {
-  const picked =
-    shot.referenceImages && shot.referenceImages.length > 0
-      ? shot.referenceImages
-      : shot.characterIds
-          .map((id) => characters.find((c) => c.id === id)?.portraitUrl)
-          .filter((url): url is string => typeof url === "string" && url !== "");
-  const urls = picked.slice(0, 16);
+): Promise<{
+  failedCount: number;
+  files: Array<string>;
+  roles: Array<ReferenceRole>;
+  warnings: Array<string>;
+}> {
+  const input = buildShotReferenceInput(shot, characters);
   const files: Array<string> = [];
+  const roles: Array<ReferenceRole> = [];
   let failedCount = 0;
-  for (const url of urls) {
+  for (const reference of input.references) {
+    const url = reference.url;
     /* 已是 ComfyUI 输入目录里的**文件名**（镜头卡片上传后存的就是它，#4355）
      * → 直接用，不再二次上传；形如 data: / http(s): / 根相对 的才走上传通道。 */
     if (!/^(?:data:|https?:|\/)/.test(url)) {
       files.push(url);
+      roles.push(reference.role);
       continue;
     }
     const cached = referenceUploadCache.get(url);
     if (cached !== undefined) {
       files.push(cached);
+      roles.push(reference.role);
       continue;
     }
     try {
@@ -408,11 +456,12 @@ export async function prepareShotReferences(
       }
       referenceUploadCache.set(url, filename);
       files.push(filename);
+      roles.push(reference.role);
     } catch {
       failedCount += 1;
     }
   }
-  return { files, failedCount };
+  return { files, failedCount, roles, warnings: input.warnings };
 }
 
 function narrowChannel(v: unknown, fallbackPath: string): ApiChannelView {
