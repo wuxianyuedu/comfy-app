@@ -3,6 +3,9 @@
  * 漏 `globals.css` ⇒ 无样式裸 DOM；漏主题装饰器 ⇒ 只走 dark；启动脚本漏 `SKIP_ENV_VALIDATION` ⇒ 缺 `.env`
  * 的检出崩在 `next.config.js` 的 `import "./src/env.js"`。自动判据不红就会被改回去，所以把文本/AST 能判的契约机器化。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source .storybook/
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import { describe, expect, it } from "vitest";

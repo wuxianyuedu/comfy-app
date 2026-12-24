@@ -15,6 +15,9 @@
  * 取值用 `tests/helpers/theme-tokens.ts` 从**编译产物**真解析 —— 别改回
  * `getComputedStyle`（jsdom 不解析 `var()`，别名会返回字面量，断言全误报）。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source src/
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

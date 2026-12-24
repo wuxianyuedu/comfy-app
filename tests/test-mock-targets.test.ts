@@ -3,6 +3,10 @@
  * 解析失败时 `vi.mock` 不报错、工厂注册在无人 import 的路径 → 夹具写进真实 `log/services`，
  * 测试全绿、下次启动才报「上次会话无退出记录」。只查本仓说明符：`.` 起相对路径与 `~/`（→ `src/`）。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source src/
+// @affected-source tests/
 import fs from "node:fs";
 import path from "node:path";
 

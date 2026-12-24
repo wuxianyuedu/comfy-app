@@ -3,6 +3,9 @@
  * 的 `src/components/studio/canvas/WorkflowCanvasDecorations.tsx` —— **指错不报错**，只是从此不再豁免任何东西。
  * 口径：只查字符串字面量（注释里旧路径是有意叙述历史）；扫描面自动发现 `check-*.cjs`；产物层按 `PRODUCT_ROOT_LITERALS` 精确配对。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source scripts/
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";

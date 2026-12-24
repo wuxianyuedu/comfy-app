@@ -2,6 +2,17 @@
   "why": "声明载体 ⇄ 读者 ⇄ 执行者的索引（规范 §11.23）。新增一种「声明」机制时同批加一行：要么答出「谁在读它 + 执行者是谁、在哪」，要么承认它没有读者（那它就不该存在）。判据 scripts/gates/check-declaration-readers.cjs 核：读者脚本/用例文件存在、执行者真在门禁链里，双向。",
   "carriers": [
     {
+      "id": "affected-source-decl",
+      "name": "用例文件头 @affected-source 声明（readdir/拼路径读文件的消费）⇄ 受影响用例图",
+      "declaredAt": "tests/**/*.test.ts(x) 文件头的 `// @affected-source <仓库相对路径>`（把「运行期拼路径读文件 / readdir 遍历、但不是 import」的消费登记进图，规范 13 章 §13.5.8）",
+      "reader": "scripts/affected-tests/affected-graph.mjs",
+      "executor": {
+        "kind": "hook-step",
+        "label": "readdir 自扫声明对账"
+      },
+      "section": "13.5"
+    },
+    {
       "id": "declaration-index-itself",
       "name": "本索引自己（声明 ⇄ 读者）在位",
       "declaredAt": "scripts/gates/.declaration-readers.json 与规范 §11.23.3 的那张表",

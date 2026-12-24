@@ -12,6 +12,7 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 const EXPECTED = new Map<string, { args: Array<string>; face: string }>([
   ["scripts/gates/check-tracked-secrets.cjs", { args: [], face: "full-tree" }],
   ["scripts/gates/check-ts-nocheck-ledger.cjs", { args: [], face: "full-tree" }],
+  ["scripts/gates/check-affected-readdir.cjs", { args: [], face: "full-tree" }],
   ["scripts/tw4/tw4-spacing-canonical.mjs", { args: ["--check"], face: "full-tree" }],
   ["scripts/gates/check-deps-freshness.mjs", { args: ["--offline"], face: "offline" }],
   ["scripts/gates/check-allow-builds.cjs", { args: [], face: "full-tree" }],

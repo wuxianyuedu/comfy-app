@@ -10,6 +10,9 @@
  * 必须逐份落在两列之一，且两列里不许有磁盘上不存在的名字（登记过期 = 排除规则
  * 静默失效；漏登记 = ui/ 里悄悄多出一份没人认领的文件）。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source src/
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 

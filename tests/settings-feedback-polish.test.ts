@@ -11,6 +11,9 @@
  * ④ 供应商分区的控件边界在暗色下走 ink 档 —— `border-border`（#26262e）
  *    对行底 #24242f 几乎同色（「供应商这里暗色还是有些看不清」）。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source src/
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
