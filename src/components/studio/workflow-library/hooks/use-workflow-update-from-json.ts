@@ -10,7 +10,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { runAsyncAction, type ActionReport } from "~/lib/async/async-action";
 import type { BrokenWire } from "~/lib/workflow/workflow-update-remap";
-import { useToast } from "../../ToastProvider";
+import { useToast } from "../../panels/ToastProvider";
 import { useTRPC } from "~/trpc/react";
 
 /** 更新完成后的断线报告（空 = 全部保持）。 */

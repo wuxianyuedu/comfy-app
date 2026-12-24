@@ -5,7 +5,7 @@
 
 import { useCallback, type DragEvent } from "react";
 
-import { useToast } from "~/components/studio/ToastProvider";
+import { useToast } from "~/components/studio/panels/ToastProvider";
 import { downloadUrl } from "~/lib/browser-io";
 
 import { setAssetDragPayload } from "../asset-drag";

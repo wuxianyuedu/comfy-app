@@ -26,7 +26,7 @@ import {
 } from "~/components/studio/research/research-library-shared-actions";
 import { readPresetThumbs } from "~/components/studio/research/research-preset-thumbs";
 import { DocumentFrame } from "~/components/studio/shell/ViewContainer";
-import { pageHeaderTitle } from "~/components/studio/NavItems";
+import { pageHeaderTitle } from "~/components/studio/panels/NavItems";
 import { AuroraBackdrop } from "~/components/ui/aurora-background";
 import { PageHeader } from "~/components/ui/page-header";
 

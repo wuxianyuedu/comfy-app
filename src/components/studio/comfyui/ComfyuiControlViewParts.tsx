@@ -7,7 +7,7 @@
 import { ArrowRight, RefreshCcw } from "lucide-react";
 
 import { emitAppEvent } from "~/lib/app-events";
-import { ViewActions } from "~/components/studio/ViewActions";
+import { ViewActions } from "~/components/studio/panels/ViewActions";
 import { StatusDot } from "~/components/ui/status-dot";
 import { Button } from "~/components/ui/button";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";

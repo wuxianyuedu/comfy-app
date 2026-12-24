@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useTRPC } from "~/trpc/react";
 import { errorText } from "~/lib/error-message";
-import { useToast } from "~/components/studio/ToastProvider";
+import { useToast } from "~/components/studio/panels/ToastProvider";
 import {
   EMPTY_WORKFLOW_DEFAULTS,
   type ProjectWorkflowDefaults,

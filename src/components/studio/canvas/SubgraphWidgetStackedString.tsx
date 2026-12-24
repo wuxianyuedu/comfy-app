@@ -3,7 +3,7 @@
  * 行是 `flex-col gap-1.5 flex-1`，textarea 填满剩余竖向空间；原生 readOnly textarea 自动换行、
  * 溢出原生滚动（不依赖 Tailwind className —— 该子树对任意值编译不可靠）。
  * 子图包裹 widget 用 mono 字体；空值回落到「（空）」占位，仍占住 flex-1 容器。 */
-import { StringTextarea } from "../StringTextarea";
+import { StringTextarea } from "../panels/StringTextarea";
 import { IoCheckbox, type IOEditContextValue } from "./IOEditContext";
 import type { RawInputMeta } from "../workflow/workflow-types";
 import { Hint } from "~/components/ui/hint";

@@ -3,7 +3,7 @@ import { describe, expect, it, vi, type Mock } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 
 import type { WorkflowDetail } from "~/components/studio/workflow/workflow-types";
-import { ToastProvider } from "../../ToastProvider";
+import { ToastProvider } from "../../panels/ToastProvider";
 import { useWorkflowPersistence } from "./use-workflow-persistence";
 
 type SetDetail = (

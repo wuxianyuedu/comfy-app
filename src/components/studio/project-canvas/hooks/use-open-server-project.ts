@@ -9,7 +9,7 @@
 import { useCallback } from "react";
 
 import { hydrateProjectFromServer, setActive } from "~/lib/project-canvas/canvas-store";
-import type { WorkspaceView } from "../../NavItems";
+import type { WorkspaceView } from "../../panels/NavItems";
 
 /** 打开某个项目（先把服务端那一行拉到本机，再设为活跃并跳到项目主页）。 */
 export function useOpenServerProject(

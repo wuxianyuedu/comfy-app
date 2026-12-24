@@ -15,7 +15,7 @@
 
 import { WINDOW_CHROME_CLASS } from "~/lib/full-screen-layer";
 import { useStartupForeground } from "../hooks/use-startup-foreground";
-import { useTitleBarDrag, useWindowMaximized, WindowControls } from "../WindowControls";
+import { useTitleBarDrag, useWindowMaximized, WindowControls } from "../panels/WindowControls";
 
 /**
  * 窗口控制按钮（最小化 / 最大化-还原 / 关闭）在 `./WindowControls` ——

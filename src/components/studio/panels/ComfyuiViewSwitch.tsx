@@ -17,7 +17,7 @@ import { Globe, Monitor } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
 
-import { useComfyuiViewSwitch } from "./hooks/use-comfyui-view-switch";
+import { useComfyuiViewSwitch } from "../hooks/use-comfyui-view-switch";
 
 export const ComfyuiViewSwitch = () => {
   const c = useComfyuiViewSwitch();

@@ -9,7 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import type { ActionReport } from "~/lib/async/async-action";
 import { useViewTabActive } from "~/components/ui/view-tab-active";
-import { useToast } from "../../ToastProvider";
+import { useToast } from "../../panels/ToastProvider";
 import { useTRPC } from "~/trpc/react";
 
 import type { ModelTestRetryPayload } from "../history-detail-derive";

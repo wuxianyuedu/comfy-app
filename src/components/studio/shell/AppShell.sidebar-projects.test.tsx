@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import { AppShell } from "./AppShell";
-import { ToastProvider } from "../ToastProvider";
+import { ToastProvider } from "../panels/ToastProvider";
 import { tabKey, type ViewTab } from "../canvas/workspace-tabs";
 import { renameProject } from "~/lib/project-canvas/canvas-store";
 

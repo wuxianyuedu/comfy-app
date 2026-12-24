@@ -11,7 +11,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { runAsyncAction } from "~/lib/async/async-action";
 import { errorText } from "~/lib/error-message";
 
-import { useToast } from "../../ToastProvider";
+import { useToast } from "../../panels/ToastProvider";
 import { useTRPC } from "~/trpc/react";
 import { ASSET_SIZE_PRESETS, type AssetCategoryKey, type AssetSizeKey } from "../asset-categories";
 import type { AssetListItem } from "./use-asset-library-parts";

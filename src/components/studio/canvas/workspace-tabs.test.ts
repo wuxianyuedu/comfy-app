@@ -21,8 +21,8 @@ import {
   tabKey,
   type WorkspaceTabsState,
 } from "./workspace-tabs";
-import type { WorkspaceView } from "../NavItems";
-import { defaultSidebarTabConfig, makeTransientJudge } from "../NavItems";
+import type { WorkspaceView } from "../panels/NavItems";
+import { defaultSidebarTabConfig, makeTransientJudge } from "../panels/NavItems";
 
 const VIEWS: Array<WorkspaceView> = [
   "home",

@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { NAV_ITEMS, type WorkspaceView } from "../NavItems";
+import { NAV_ITEMS, type WorkspaceView } from "../panels/NavItems";
 import { isHeavyView } from "./heavy-view";
 
 describe("isHeavyView — 默认降级 + 显式例外", () => {

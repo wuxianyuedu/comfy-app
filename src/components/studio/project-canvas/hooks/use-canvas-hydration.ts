@@ -31,7 +31,7 @@ import { fetchProduction, type ProductionData } from "~/lib/production/productio
 import { normalizeProductionProgress, type ProductionProgress } from "~/lib/production/progress";
 import { beginStaleRun } from "~/lib/stale-run";
 import type { Shot } from "~/lib/workshop/types";
-import { useToast } from "~/components/studio/ToastProvider";
+import { useToast } from "~/components/studio/panels/ToastProvider";
 
 /** 落点函数的形状与 placeCanvasNode 的入参同源（不另立一份）。 */
 type PlaceFlowFn = Parameters<typeof placeCanvasNode>[0]["flow"]["screenToFlowPosition"];
