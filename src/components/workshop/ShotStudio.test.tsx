@@ -18,6 +18,7 @@ import {
   buildLibraryWorkflowInput,
   startLocalGenerate,
   observeTaskUntilSettled,
+  prepareShotReferences,
   type LibraryWorkflowBuildResult,
 } from "~/lib/workshop/generation-client";
 import type { TestCandidate } from "./model-test-config";
@@ -34,6 +35,8 @@ vi.mock("~/lib/workshop/generation-client", async (importOriginal) => {
     prepareShotReferences: vi.fn(() => ({
       files: [],
       failedCount: 0,
+      roles: [],
+      warnings: [],
     })),
   };
 });
@@ -82,6 +85,7 @@ const mockedApiGenerateImage = vi.mocked(apiGenerateImage);
 const mockedBuild = vi.mocked(buildLibraryWorkflowInput);
 const mockedStart = vi.mocked(startLocalGenerate);
 const mockedObserve = vi.mocked(observeTaskUntilSettled);
+const mockedPrepare = vi.mocked(prepareShotReferences);
 
 const scene: Scene = {
   id: "scene-1",
@@ -225,6 +229,10 @@ beforeEach(() => {
   mockedBuild.mockReset();
   mockedStart.mockReset();
   mockedObserve.mockReset();
+  mockedPrepare.mockReset();
+  mockedPrepare.mockImplementation(() =>
+    Promise.resolve({ files: [], failedCount: 0, roles: [], warnings: [] }),
+  );
 });
 
 afterEach(() => {
@@ -285,6 +293,39 @@ describe("ShotStudio 生图出口（按候选分流两条通道）", () => {
     expect(mockedApiGenerateImage).not.toHaveBeenCalled();
   });
 
+  it("本地工作流：请求 prompt 带参考图职责注解，与自主 run 同源", async () => {
+    const user = userEvent.setup();
+    renderStudio({
+      selection: { mode: "T2I", model: "wf::wf-1" },
+      shots: [
+        makeShot({
+          prompt: "a cat",
+          referenceImages: ["a.png"],
+          referenceRoles: ["background"],
+        }),
+      ],
+    });
+    mockedPrepare.mockResolvedValue({
+      files: ["ref-a.png"],
+      failedCount: 0,
+      roles: ["background"],
+      warnings: [],
+    });
+    mockedBuild.mockResolvedValue(buildResult());
+    mockedStart.mockResolvedValue("task-ref");
+    mockedObserve.mockImplementation((opts) => {
+      opts.onSettled({ ok: true });
+      return () => undefined;
+    });
+
+    await user.click(screen.getByRole("button", { name: "生成此镜头" }));
+    await expect.poll(() => mockedStart).toHaveBeenCalled();
+    expect(mockedBuild.mock.calls[0]?.[1]).toMatchObject({
+      prompt: "a cat, @image_1=background，不采用图中人物、前景物件与原有构图",
+      referenceImages: ["ref-a.png"],
+    });
+  });
+
   it("本地工作流：按出场顺序传全部角色 LoRA，并提示槽位截断 warnings", async () => {
     const user = userEvent.setup();
     const c2 = { ...character, id: "c2", name: "小红", loraName: "lora-b", loraStrength: 0.4 };
@@ -327,6 +368,32 @@ describe("ShotStudio 生图出口（按候选分流两条通道）", () => {
       mode: "I2I",
     });
     expect(mockedStart).not.toHaveBeenCalled();
+  });
+
+  it("远端 I2I 超过 8 张：只发前 8 张，注解只描述前 8 张并提示被忽略的参考图", async () => {
+    const user = userEvent.setup();
+    const images = Array.from({ length: 10 }, (_, i) => `https://example.com/i${i + 1}.png`);
+    const { onNotice } = renderStudio({
+      selection: { mode: "I2I", model: "gpt-image-2" },
+      shots: [makeShot({ prompt: "a cat", referenceImages: images })],
+    });
+    mockedApiGenerateImage.mockResolvedValue("/api/generated/remote.png");
+
+    await user.click(screen.getByRole("button", { name: "生成此镜头" }));
+    await expect.poll(() => mockedApiGenerateImage).toHaveBeenCalled();
+    const request = mockedApiGenerateImage.mock.calls[0]?.[0];
+    expect(request).toMatchObject({ mode: "I2I", images: images.slice(0, 8) });
+    expect(String(request?.prompt)).toContain("@image_8=identity");
+    expect(String(request?.prompt)).not.toContain("@image_9");
+    await expect
+      .poll(() => onNotice)
+      .toHaveBeenCalledWith(expect.stringContaining("最多支持 8 张参考图"));
+    expect(
+      onNotice.mock.calls.some((call) => {
+        const message = String(call[0]);
+        return message.includes("i9.png") && message.includes("i10.png");
+      }),
+    ).toBe(true);
   });
 
   it("远端 I2I：把镜头参考图整组作为 images 下发，不传单 image（#5470）", async () => {
