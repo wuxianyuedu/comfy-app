@@ -4,6 +4,7 @@
  */
 const {
   stripCommentsCached,
+  stripP71AllowBlocks,
   readJsxAttrsPastTag,
   countButtonTitle,
   isP81IconName,
