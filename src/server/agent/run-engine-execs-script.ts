@@ -1,3 +1,4 @@
+/* sequential-await: 逐角色顺序评审并写回，保证每个角色的判定与日志顺序稳定 */
 // run 引擎的**剧本侧执行器**（ISSUE #6455 从 `run-engine.ts` 拆出）：生成剧本 / 角色 /
 // 分镜 / 剧本评审 / 剧本返修。每个执行器只做一件事，写回走 `patchContent`。
 
@@ -11,6 +12,7 @@ import { buildShotNegative, buildShotPrompt, type PromptMeta } from "~/lib/works
 import { workshopUid } from "~/lib/workshop/script-parser";
 import { matchedCharacters } from "~/lib/workshop/script-parse";
 import {
+  appendRunStep,
   scriptDigestOf,
   REVIEW_MAX_RETRY,
   SCRIPT_REVIEW_SCORE_THRESHOLD,
@@ -20,9 +22,10 @@ import { reviewScoreMean } from "~/lib/production/review-types";
 import { withProductionContentLock } from "~/lib/production/content-write-lock";
 import { fixed } from "~/lib/number-format";
 import { displayValue } from "~/lib/display-value";
-import { reviewScript, reviseScript } from "~/server/agent/review";
-import { errorMessage } from "~/lib/error-message";
+import { reviewContent, reviewScript, reviseScript } from "~/server/agent/review";
+import { errorMessage, errorText } from "~/lib/error-message";
 import { asRecord } from "~/lib/is-record";
+import { omitKey } from "~/lib/omit-key";
 import {
   buildStoryboardScriptMessages,
   normalizeStoryboardShot,
@@ -109,6 +112,88 @@ export async function execCharacters(
     });
   });
   return { ok: true, summary: `已提取 ${created.length} 个角色` };
+}
+
+/**
+ * 角色卡文本评审执行器：逐角色复用 `reviewContent(..., "character", ...)`，
+ * 结果写回 run 的 reviewed / failed / unreviewed 状态；评审失败也留日志与人工停点。
+ */
+export async function execReviewCharacters(
+  userId: string,
+  projectId: string,
+  run: ProductionRun,
+  row: Production,
+  characterIds: Array<string>,
+): Promise<ExecResult> {
+  const revById = new Map<string, number>();
+  if (Array.isArray(row.characters)) {
+    for (const item of row.characters) {
+      const rec = asRecord(item);
+      if (rec !== null && typeof rec.id === "string") {
+        const rev = typeof rec.rev === "number" && Number.isFinite(rec.rev) ? rec.rev : 0;
+        revById.set(rec.id, rev);
+      }
+    }
+  }
+  const reviewed = { ...run.reviewedCharacterRev };
+  let failed = { ...run.failedCharacterReviewRev };
+  const unreviewed = new Set(run.unreviewedCharacterIds);
+  let nextRun = run;
+  const logStep = (ok: boolean, detail: string): void => {
+    nextRun = appendRunStep(nextRun, {
+      ts: new Date().toISOString(),
+      kind: "review_characters",
+      ok,
+      detail,
+    });
+  };
+  let passed = 0;
+  let failedCount = 0;
+  let unreviewedCount = 0;
+  for (const id of characterIds) {
+    try {
+      const verdict = await reviewContent(userId, projectId, "character", id);
+      const rev = revById.get(id) ?? 0;
+      const reason = [...verdict.issues, verdict.suggestion]
+        .filter((part) => part.trim() !== "")
+        .join("；");
+      if (verdict.pass) {
+        reviewed[id] = rev;
+        failed = omitKey(failed, id);
+        unreviewed.delete(id);
+        passed += 1;
+        logStep(true, `角色卡 ${id} 评审通过${reason ? `：${reason}` : ""}`);
+      } else {
+        failed[id] = rev;
+        unreviewed.delete(id);
+        failedCount += 1;
+        logStep(false, `角色卡 ${id} 评审未通过${reason ? `：${reason}` : ""}`);
+      }
+    } catch (error: unknown) {
+      const detail = errorText(error, `角色卡 ${id} 评审失败`);
+      logger.warn(`[run] project=${projectId} ${detail}`);
+      unreviewed.add(id);
+      unreviewedCount += 1;
+      logStep(false, detail);
+    }
+  }
+  const parts = [`${passed} 通过`];
+  if (failedCount > 0) {
+    parts.push(`${failedCount} 未通过`);
+  }
+  if (unreviewedCount > 0) {
+    parts.push(`${unreviewedCount} 未评审`);
+  }
+  return {
+    ok: true,
+    summary: `角色卡评审：${parts.join(" / ")}`,
+    run: {
+      ...nextRun,
+      reviewedCharacterRev: reviewed,
+      failedCharacterReviewRev: failed,
+      unreviewedCharacterIds: [...unreviewed],
+    },
+  };
 }
 
 export async function execStoryboard(

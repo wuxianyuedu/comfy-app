@@ -10,14 +10,17 @@ import { INLINE_SNIPPET_MAX, clampText } from "~/lib/text-clamp";
 import { extractStreamDelta, extractText, extractToolCalls, buildChatRequest } from "./api-format";
 import { parseExtraBodyObject } from "./extra-body";
 import type { LlmApiFormat } from "./provider-types";
-import { pickVisionModelName } from "./types";
+import { pickVisionModelName } from "./vision-model";
 import type { LLMConfig, LLMMessage, LLMRequestOptions, LLMTool } from "./types";
 import { ERR_NO_EFFECTIVE_MODEL, llmFailureMessage } from "./config-health";
 import { describeFetchFailure, getLLMConfig } from "./server-config";
 
-export async function getVisionLLMConfig(override?: LLMRequestOptions): Promise<LLMConfig> {
+export async function getVisionLLMConfig(override?: LLMRequestOptions): Promise<LLMConfig | null> {
   const cfg = await getLLMConfig(override);
   const visionModel = pickVisionModelName(cfg, override);
+  if (visionModel === null) {
+    return null;
+  }
   if (visionModel === cfg.model) {
     return cfg;
   }

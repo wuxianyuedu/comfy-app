@@ -19,6 +19,7 @@ import { execCharacterRedo } from "~/server/agent/run-character-redo";
 import { isShotArray, type ExecResult } from "./run-engine-execs-shared";
 import {
   execCharacters,
+  execReviewCharacters,
   execReviseScript,
   execReviewScript,
   execScript,
@@ -29,52 +30,48 @@ import { execFilm, execReviewShots } from "./run-engine-execs-shot";
 const TICK_MS = 4000;
 const nowIso = () => new Date().toISOString();
 
-/** 动作 kind → 日志里的动作名。 */
-function actionLabel(action: RunAction): string {
-  switch (action.kind) {
-    case "generate_script": {
-      return "生成剧本";
-    }
-    case "review_script": {
-      return "剧本评审";
-    }
-    case "revise_script": {
-      return "按评审意见改写剧本";
-    }
-    case "extract_characters": {
-      return "提取角色";
-    }
-    case "redo_character": {
-      return action.mode === "reextract" ? "重提取角色卡" : "定向改写角色卡";
-    }
-    case "render_character_refs": {
-      return "生成角色定妆照";
-    }
-    case "render_character_three_views": {
-      return "生成角色三视图";
-    }
-    case "plan_storyboard": {
-      return "规划分镜";
-    }
-    case "render_images": {
-      return `逐镜生图（${action.shotIds.length} 个）`;
-    }
-    case "review_shots": {
-      return `逐镜评审（${action.shotIds.length} 个）`;
-    }
-    case "render_videos": {
-      return `逐镜生成视频（${action.shotIds.length} 个）`;
-    }
-    case "render_film": {
-      return "合成成片";
-    }
-    default: {
-      return action.kind;
-    }
+const STATIC_ACTION_LABELS: Record<string, string> = {
+  generate_script: "生成剧本",
+  review_script: "剧本评审",
+  revise_script: "按评审意见改写剧本",
+  extract_characters: "提取角色",
+  render_character_refs: "生成角色定妆照",
+  render_character_three_views: "生成角色三视图",
+  plan_storyboard: "规划分镜",
+  render_images: "逐镜生图",
+  review_shots: "逐镜评审",
+  render_videos: "逐镜生成视频",
+  render_film: "合成成片",
+};
+
+function redoCharacterLabel(action: Extract<RunAction, { kind: "redo_character" }>): string {
+  if (action.asset === "portrait") {
+    return "重做角色定妆照";
   }
+  if (action.asset === "threeView") {
+    return "重做角色三视图";
+  }
+  return action.mode === "reextract" ? "重提取角色卡" : "定向改写角色卡";
 }
 
-/** 动作 → 完成后要 gate / 推进到的阶段。 */
+/** 动作 kind → 日志里的动作名。 */
+function actionLabel(action: RunAction): string {
+  if (action.kind === "review_characters") {
+    return `角色卡评审（${action.characterIds.length} 个）`;
+  }
+  if (action.kind === "redo_character") {
+    return redoCharacterLabel(action);
+  }
+  if (
+    action.kind === "render_images" ||
+    action.kind === "review_shots" ||
+    action.kind === "render_videos"
+  ) {
+    return `${STATIC_ACTION_LABELS[action.kind]}（${action.shotIds.length} 个）`;
+  }
+  return STATIC_ACTION_LABELS[action.kind] ?? action.kind;
+}
+
 export function gateStageFor(action: RunAction): ProductionStage | null {
   switch (action.kind) {
     case "generate_script":
@@ -83,6 +80,7 @@ export function gateStageFor(action: RunAction): ProductionStage | null {
       return "script";
     }
     case "extract_characters":
+    case "review_characters":
     case "redo_character":
     case "render_character_refs":
     case "render_character_three_views": {
@@ -134,6 +132,9 @@ function actionShotCount(action: RunAction): number {
   ) {
     return action.shotIds.length;
   }
+  if (action.kind === "review_characters") {
+    return action.characterIds.length;
+  }
   return 0;
 }
 
@@ -179,6 +180,9 @@ async function dispatchAction(
     }
     case "extract_characters": {
       return execCharacters(userId, projectId, row);
+    }
+    case "review_characters": {
+      return execReviewCharacters(userId, projectId, run, row, action.characterIds);
     }
     case "redo_character": {
       return execCharacterRedo(userId, projectId, run, row, action);

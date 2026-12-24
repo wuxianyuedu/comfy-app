@@ -1,5 +1,10 @@
 import type { ProductionStage } from "~/lib/production/progress";
-import type { CharacterVerdictMode, HumanVerdict } from "~/lib/production/review-types";
+import type { CharacterAssetKind } from "~/lib/production/character-asset-review";
+import type {
+  CharacterVerdictMode,
+  HumanVerdict,
+  ReviewVerdict,
+} from "~/lib/production/review-types";
 
 /** 规划器输出的「下一步动作」。 */
 export type RunAction =
@@ -10,7 +15,14 @@ export type RunAction =
   | { kind: "review_script" }
   | { kind: "revise_script" }
   | { kind: "extract_characters" }
-  | { characterId: string; kind: "redo_character"; mode: CharacterVerdictMode }
+  | { characterIds: Array<string>; kind: "review_characters" }
+  | {
+      asset?: CharacterAssetKind;
+      characterId: string;
+      kind: "redo_character";
+      mode: CharacterVerdictMode;
+      source?: "aiReview";
+    }
   | { kind: "render_character_refs" }
   | { kind: "render_character_three_views" }
   | { kind: "plan_storyboard" }
@@ -65,11 +77,20 @@ export type RunStep = {
 
 /** 规划器消费的角色卡视图（从 `production.characters` 的未知项归一）。 */
 export type CharacterRunView = {
+  /** 有可评审的角色卡文本（名字非空）；仅这类角色进入角色卡文本评审。 */
+  hasCard?: boolean;
+  hasPortrait?: boolean;
+  hasThreeView?: boolean;
   /** 人工裁决（相关记录）：`rev` 快照与角色当前 rev 相等才新鲜（有效）。 */
   humanVerdict?: HumanVerdict | null;
   id: string;
+  /** 定妆照 / 三视图视觉评审判定（缺省未评）。 */
+  portraitReview?: ReviewVerdict | null;
   /** 用户每改一次该角色就 +1；缺省 0。 */
   rev: number;
+  /** 角色卡文本评审判定（缺省未评）。 */
+  review?: ReviewVerdict | null;
+  threeViewReview?: ReviewVerdict | null;
 };
 
 /** 执行日志上限：只保留最近 N 条，避免 run 列无限膨胀。 */

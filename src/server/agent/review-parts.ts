@@ -3,6 +3,7 @@ import { z } from "zod";
 import { productionRepository } from "~/lib/core/repository-production";
 import { asRecord } from "~/lib/is-record";
 import { completeLLMStructured, getLLMConfig, getVisionLLMConfig } from "~/lib/llm/server";
+import { buildCharacterAssetReviewMessages } from "~/lib/llm/character-asset-prompts";
 import {
   buildReviewMessages,
   buildShotImageReviewMessages,
@@ -14,6 +15,7 @@ import {
   applyReview,
   normalizeReviewVerdict,
 } from "~/lib/production/review-types";
+import type { CharacterAssetKind } from "~/lib/production/character-asset-review";
 import type { ReviewVerdict } from "~/lib/production/review-types";
 import {
   applyRubricThreshold,
@@ -56,6 +58,21 @@ export const nowIso = () => new Date().toISOString();
 export function str(rec: Record<string, unknown>, key: string): string {
   const v = rec[key];
   return typeof v === "string" ? v : "";
+}
+
+/** 视觉评审没有可用多模态模型时的可行动错误文案（配置入口 + 模型例子）。 */
+export const VISION_MODEL_UNAVAILABLE_MESSAGE =
+  "未配置具备图像输入能力的多模态模型，无法做视觉评审。请到「设置 → 模型适配」把支持图片输入的模型（如 gpt-4o / Claude / Gemini / llava 等）的输入类型勾选「图片」并启用后重试。";
+
+async function visionConfigOrThrow() {
+  const cfg = await getVisionLLMConfig({ taskType: "review" });
+  if (cfg === null) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: VISION_MODEL_UNAVAILABLE_MESSAGE,
+    });
+  }
+  return cfg;
 }
 
 /** 创作上下文（判一致性用）：项目元信息 + 剧本节选（裁长防超窗）。 */
@@ -226,7 +243,7 @@ export async function scoreShotImage(
     }
   }
 
-  const cfg = await getVisionLLMConfig({ taskType: "review" });
+  const cfg = await visionConfigOrThrow();
   const rubric = rubricFor("shotImage", row.type);
   const raw = await completeLLMStructured(
     cfg,
@@ -237,6 +254,65 @@ export async function scoreShotImage(
         prompt: str(rec, "prompt") || str(rec, "description"),
         shotType: str(rec, "shotType"),
         characterNames,
+      },
+      rubric ? renderRubricForPrompt(rubric) : undefined,
+    ),
+    VERDICT_SCHEMA,
+  );
+  const verdict = normalizeReviewVerdict({
+    pass: raw.pass,
+    issues: raw.issues,
+    suggestion: raw.suggestion,
+    scoredAt: nowIso(),
+    ...(raw.scores ? { scores: raw.scores } : {}),
+    ...(rubric ? { rubricVersion: rubric.version } : {}),
+  });
+  if (!verdict) {
+    throw new TRPCError({
+      code: "UNPROCESSABLE_CONTENT",
+      message: "模型视觉评审返回缺 pass 判据（无法归一成判定）",
+    });
+  }
+  return applyRubricThreshold(verdict, rubric);
+}
+
+/** 角色资产（定妆照 / 三视图）视觉评审内核：无写副作用，调用方决定判定落到哪。 */
+export async function scoreCharacterAssetImage(
+  row: Pick<Production, "type">,
+  rec: Record<string, unknown>,
+  assetKind: CharacterAssetKind,
+): Promise<ReviewVerdict> {
+  const imageUrl = str(rec, assetKind === "portrait" ? "portraitUrl" : "threeViewUrl").trim();
+  if (imageUrl === "") {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message:
+        assetKind === "portrait"
+          ? "该角色还没有定妆照（先生成或导入定妆照，再做视觉评审）"
+          : "该角色还没有三视图（先生成三视图，再做视觉评审）",
+    });
+  }
+  const cfg = await visionConfigOrThrow();
+  const rubricKind = assetKind === "portrait" ? "characterPortrait" : "characterThreeView";
+  const rubric = rubricFor(rubricKind, row.type);
+  const profileText = [
+    str(rec, "ageGender") ? `年龄/性别：${str(rec, "ageGender")}` : "",
+    str(rec, "appearance") ? `外貌：${str(rec, "appearance")}` : "",
+    str(rec, "costume") ? `服装：${str(rec, "costume")}` : "",
+    str(rec, "personality") ? `性格：${str(rec, "personality")}` : "",
+    str(rec, "temperament") ? `气质：${str(rec, "temperament")}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const raw = await completeLLMStructured(
+    cfg,
+    buildCharacterAssetReviewMessages(
+      {
+        assetKind,
+        characterName: str(rec, "name"),
+        profileText,
+        imageUrl,
+        portraitUrl: str(rec, "portraitUrl") || undefined,
       },
       rubric ? renderRubricForPrompt(rubric) : undefined,
     ),

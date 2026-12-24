@@ -8,7 +8,9 @@
 
 import { z } from "zod";
 
+import characterPortraitRubric from "./review-rubrics/characterPortrait-v1.json";
 import characterRubric from "./review-rubrics/character-v1.json";
+import characterThreeViewRubric from "./review-rubrics/characterThreeView-v1.json";
 import scriptRubric from "./review-rubrics/script-v1.json";
 import shotRubric from "./review-rubrics/shot-v1.json";
 import shotImageAnimeRubric from "./review-rubrics/shotImage-anime-v1.json";
@@ -40,7 +42,14 @@ const reviewRubricDimensionSchema = z.object({
 export type ReviewRubricDimension = z.output<typeof reviewRubricDimensionSchema>;
 
 /** 评审对象：剧本 / 角色卡 / 分镜镜头文本 / 生图（视觉评审 P8-2）。 */
-export const REVIEW_RUBRIC_KINDS = ["script", "character", "shot", "shotImage"] as const;
+export const REVIEW_RUBRIC_KINDS = [
+  "script",
+  "character",
+  "characterPortrait",
+  "characterThreeView",
+  "shot",
+  "shotImage",
+] as const;
 export type ReviewRubricKind = (typeof REVIEW_RUBRIC_KINDS)[number];
 
 /** 一张评分量表：评审对象 + 版本 + 适用项目类型 + 维度集 + 可选硬性阈值。 */
@@ -89,6 +98,8 @@ function loadRubric(raw: unknown, fileName: string): ReviewRubric {
 export const REVIEW_RUBRIC_VARIANTS: ReadonlyArray<ReviewRubric> = [
   loadRubric(scriptRubric, "script-v1.json"),
   loadRubric(characterRubric, "character-v1.json"),
+  loadRubric(characterPortraitRubric, "characterPortrait-v1.json"),
+  loadRubric(characterThreeViewRubric, "characterThreeView-v1.json"),
   loadRubric(shotRubric, "shot-v1.json"),
   loadRubric(shotImageRubric, "shotImage-v1.json"),
   loadRubric(shotImageAnimeRubric, "shotImage-anime-v1.json"),
@@ -98,6 +109,8 @@ export const REVIEW_RUBRIC_VARIANTS: ReadonlyArray<ReviewRubric> = [
 export const REVIEW_RUBRICS: Record<ReviewRubricKind, ReviewRubric> = {
   script: defaultRubricFor("script"),
   character: defaultRubricFor("character"),
+  characterPortrait: defaultRubricFor("characterPortrait"),
+  characterThreeView: defaultRubricFor("characterThreeView"),
   shot: defaultRubricFor("shot"),
   shotImage: defaultRubricFor("shotImage"),
 };

@@ -27,7 +27,11 @@ export { DEFAULT_RUN_FILM_OPTIONS, normalizeRunSize } from "./run-film-options";
 export type { RunFilmOptions, RunFilmOptionsInput, RunSizeInput } from "./run-film-options";
 import type { ProductionRun } from "./run-normalize";
 import { approvableShotIds } from "~/lib/workshop/storyboard-quality";
-import { normalizeHumanRating, normalizeHumanVerdict } from "~/lib/production/review-types";
+import {
+  normalizeHumanRating,
+  normalizeHumanVerdict,
+  normalizeReviewVerdict,
+} from "~/lib/production/review-types";
 import type {
   RunAction,
   ShotRunView,
@@ -38,6 +42,7 @@ import type {
 } from "./run-types-parts";
 import { RUN_LOG_LIMIT, REVIEW_MAX_RETRY } from "./run-types-parts";
 import type { ProductionRunView } from "./run-types-parts-2";
+import { planCharacterPhase } from "./run-character-plan";
 
 export type { ProductionRunView };
 
@@ -56,40 +61,96 @@ export function appendRunStep(run: ProductionRun, step: RunStep): ProductionRun 
  * 剧本指纹（轻量 djb2 十六进制，纯 JS、无 Node 依赖——本文件同时被客户端消费）：
  * 只用于「变没变」的相等比较，不追求防碰撞加密强度。
  */
+function hasNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value !== "";
+}
+
+function readRev(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+
+function toShotRunView(item: unknown): ShotRunView | null {
+  const rec = asRecord(item);
+  if (!rec || typeof rec.id !== "string") {
+    return null;
+  }
+  return {
+    id: rec.id,
+    /* 镜头级审批：只认显式 false，缺省的历史镜头当已批准。 */
+    ...(rec.approved === false ? { approved: false } : {}),
+    rev: readRev(rec.rev),
+    hasImage: Boolean(rec.imageUrl),
+    hasClip: Boolean(rec.clipUrl),
+    humanVerdict: normalizeHumanVerdict(rec.humanVerdict),
+    humanRating: normalizeHumanRating(rec.humanRating),
+  };
+}
+
+function toCharacterRunView(item: unknown): CharacterRunView | null {
+  const rec = asRecord(item);
+  if (!rec || typeof rec.id !== "string") {
+    return null;
+  }
+  const view: CharacterRunView = {
+    id: rec.id,
+    rev: readRev(rec.rev),
+    humanVerdict: normalizeHumanVerdict(rec.humanVerdict),
+  };
+  if (typeof rec.name === "string" && rec.name.trim() !== "") {
+    view.hasCard = true;
+  }
+  if (hasNonEmptyString(rec.portraitUrl)) {
+    view.hasPortrait = true;
+  }
+  if (hasNonEmptyString(rec.threeViewUrl)) {
+    view.hasThreeView = true;
+  }
+  const review = normalizeReviewVerdict(rec.review);
+  if (review) {
+    view.review = review;
+  }
+  const portraitReview = normalizeReviewVerdict(rec.portraitReview);
+  if (portraitReview) {
+    view.portraitReview = portraitReview;
+  }
+  const threeViewReview = normalizeReviewVerdict(rec.threeViewReview);
+  if (threeViewReview) {
+    view.threeViewReview = threeViewReview;
+  }
+  return view;
+}
+
+function collectRunViews<T>(items: Array<unknown>, toView: (item: unknown) => T | null): Array<T> {
+  const views: Array<T> = [];
+  for (const item of items) {
+    const view = toView(item);
+    if (view !== null) {
+      views.push(view);
+    }
+  }
+  return views;
+}
+
+function isPortraitPendingCharacter(item: unknown): boolean {
+  const rec = asRecord(item);
+  return rec !== null && !hasNonEmptyString(rec.portraitUrl);
+}
+
+function isThreeViewPendingCharacter(item: unknown): boolean {
+  const rec = asRecord(item);
+  if (rec === null || !hasNonEmptyString(rec.portraitUrl)) {
+    return false;
+  }
+  return !hasNonEmptyString(rec.threeViewUrl);
+}
+
 /** 把 production 行归一成规划视图（无行 → 全空，等价「连剧本都还没有」）。 */
 export function toRunView(production: ProductionLike | null): ProductionRunView {
   const shotsRaw = production && Array.isArray(production.shots) ? production.shots : [];
-  const shots: Array<ShotRunView> = [];
-  for (const item of shotsRaw) {
-    const rec = asRecord(item);
-    if (!rec || typeof rec.id !== "string") {
-      continue;
-    }
-    shots.push({
-      id: rec.id,
-      /* 镜头级审批（ISSUE #5216）：只认显式 false，缺省的历史镜头当已批准。 */
-      ...(rec.approved === false ? { approved: false } : {}),
-      rev: typeof rec.rev === "number" && Number.isFinite(rec.rev) ? rec.rev : 0,
-      hasImage: Boolean(rec.imageUrl),
-      hasClip: Boolean(rec.clipUrl),
-      humanVerdict: normalizeHumanVerdict(rec.humanVerdict),
-      humanRating: normalizeHumanRating(rec.humanRating),
-    });
-  }
+  const shots = collectRunViews(shotsRaw, toShotRunView);
   const characters =
     production && Array.isArray(production.characters) ? production.characters : [];
-  const characterViews: Array<CharacterRunView> = [];
-  for (const item of characters) {
-    const rec = asRecord(item);
-    if (!rec || typeof rec.id !== "string") {
-      continue;
-    }
-    characterViews.push({
-      id: rec.id,
-      rev: typeof rec.rev === "number" && Number.isFinite(rec.rev) ? rec.rev : 0,
-      humanVerdict: normalizeHumanVerdict(rec.humanVerdict),
-    });
-  }
+  const characterViews = collectRunViews(characters, toCharacterRunView);
   const script = typeof production?.scriptMarkdown === "string" ? production.scriptMarkdown : "";
   const scriptReviewRaw = asRecord(production?.scriptReview);
   return {
@@ -97,19 +158,8 @@ export function toRunView(production: ProductionLike | null): ProductionRunView 
     scriptDigest: scriptDigestOf(script),
     characterCount: characters.length,
     characters: characterViews,
-    portraitPendingCount: characters.filter((c) => {
-      const rec = asRecord(c);
-      return rec !== null && !(typeof rec.portraitUrl === "string" && rec.portraitUrl !== "");
-    }).length,
-    threeViewPendingCount: characters.filter((c) => {
-      const rec = asRecord(c);
-      return (
-        rec !== null &&
-        typeof rec.portraitUrl === "string" &&
-        rec.portraitUrl !== "" &&
-        !(typeof rec.threeViewUrl === "string" && rec.threeViewUrl !== "")
-      );
-    }).length,
+    portraitPendingCount: characters.filter(isPortraitPendingCharacter).length,
+    threeViewPendingCount: characters.filter(isThreeViewPendingCharacter).length,
     shots,
     filmRendered: normalizeProductionProgress(production?.progress).rendered,
     scriptHumanVerdict: normalizeHumanVerdict(scriptReviewRaw?.humanVerdict),
@@ -147,42 +197,6 @@ function planScriptPhase(view: ProductionRunView, run: ProductionRun): RunAction
     view.scriptHumanVerdict?.pass === true && view.scriptHumanVerdict.digest === view.scriptDigest;
   if (run.scriptReviewDigest !== view.scriptDigest && !humanApproved) {
     return { kind: "review_script" };
-  }
-  return null;
-}
-
-function planCharacterPhase(view: ProductionRunView, run: ProductionRun): RunAction | null {
-  if (view.characterCount === 0) {
-    return { kind: "extract_characters" };
-  }
-  if (run.autoReview) {
-    const rejected = view.characters.find(
-      (character) =>
-        character.humanVerdict?.pass === false && character.humanVerdict.rev === character.rev,
-    );
-    if (rejected?.humanVerdict) {
-      return {
-        kind: "redo_character",
-        characterId: rejected.id,
-        mode: rejected.humanVerdict.mode ?? "rewrite",
-      };
-    }
-  }
-  const needPortrait =
-    !run.skipCharacterRefs &&
-    !run.characterRefsDone &&
-    (view.portraitPendingCount ?? 0) > 0 &&
-    run.imageWorkflowId !== "";
-  if (needPortrait) {
-    return { kind: "render_character_refs" };
-  }
-  const needThreeViews =
-    !run.skipCharacterRefs &&
-    !run.characterThreeViewsDone &&
-    (view.threeViewPendingCount ?? 0) > 0 &&
-    run.imageWorkflowId !== "";
-  if (needThreeViews) {
-    return { kind: "render_character_three_views" };
   }
   return null;
 }
