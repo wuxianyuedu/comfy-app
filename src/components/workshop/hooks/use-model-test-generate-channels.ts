@@ -4,7 +4,7 @@
 // 校验 / 重置会话 / 实际调用（本地工作流、对话、图片与视频中继）都收在这里，
 // 主 hook 只负责组装运行现场并把通道结果落成运行记录。
 
-import { runAsyncAction } from "~/lib/async-action";
+import { runAsyncAction } from "~/lib/async/async-action";
 import { debugBodyOf } from "~/lib/workshop/api-channel-shared";
 import {
   apiGenerateImage,

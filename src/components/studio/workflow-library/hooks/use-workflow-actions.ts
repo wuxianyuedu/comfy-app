@@ -8,7 +8,7 @@
 import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTRPC } from "~/trpc/react";
-import type { ActionReport } from "~/lib/async-action";
+import type { ActionReport } from "~/lib/async/async-action";
 import { useToast } from "../../ToastProvider";
 import { useOnlineCopyFlow, type UseWorkflowActionsArgs } from "./use-workflow-online-copy";
 import { useWorkflowActionsDownload } from "./use-workflow-actions-download";

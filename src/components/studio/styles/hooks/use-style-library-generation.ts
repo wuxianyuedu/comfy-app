@@ -18,8 +18,8 @@ import { useResearchSizeMemory } from "~/components/studio/research/use-research
 import type { ModelSelection } from "~/components/workshop/ModelCascadeSelect";
 import { useModelCatalog } from "~/components/workshop/hooks/use-model-catalog";
 import { workflowIdFromCandidateValue } from "~/components/workshop/model-test-config";
-import { runAsyncAction } from "~/lib/async-action";
-import { runWithConcurrency } from "~/lib/async-pool";
+import { runAsyncAction } from "~/lib/async/async-action";
+import { runWithConcurrency } from "~/lib/async/async-pool";
 import { cancelTask } from "~/lib/task-cancel-client";
 import { apiGenerateImage } from "~/lib/workshop/generation-api-client";
 import {

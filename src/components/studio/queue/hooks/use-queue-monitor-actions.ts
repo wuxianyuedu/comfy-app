@@ -9,7 +9,7 @@ import { useCallback, useMemo, useState } from "react";
 import type { useComfyQueue } from "~/components/studio/hooks/use-comfy-queue";
 import { useCopyResult } from "~/components/ui/use-copy-feedback";
 import { useItemAction } from "~/components/ui/use-item-action";
-import { runAsyncAction, type ActionReport } from "~/lib/async-action";
+import { runAsyncAction, type ActionReport } from "~/lib/async/async-action";
 import { revealTaskFolder } from "~/lib/history-detail-actions";
 import { formatSampleRateText, formatStepsText } from "~/lib/progress";
 import { cancelTask } from "~/lib/task-cancel-client";

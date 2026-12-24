@@ -32,7 +32,7 @@
  *
  * @module comfyui/executor-continuation — 调度层的两条回调总线（唯一注册点）
  */
-import { sqliteAwareErrorText } from "~/lib/sqlite-error";
+import { sqliteAwareErrorText } from "~/lib/sqlite/sqlite-error";
 import { logger } from "~/lib/core/logger";
 import type { LogEntry } from "./runner-state-shape";
 

@@ -61,6 +61,7 @@ const BLOCK_COMMENT_CLOSE = /\*\//;
  */
 const DOMAINS = [
   "agent",
+  "async",
   "app-settings",
   /* 角色库域（ISSUE #5009）：二次元角色档案池的纯逻辑（特征标签提取、组合式
    * 角色生成器、立绘提示词）与立绘落盘。它不属于 `workshop` —— 工坊角色挂在
@@ -72,6 +73,8 @@ const DOMAINS = [
    * 它不属于 `workshop` —— 那是六阶段创作管线，本域只管「声明式合同」这一中间
    * 表示及其门禁；也不属于 `film` —— 那是逐镜执行与成片编排。 */
   "codefilm",
+  "skills",
+  "sqlite",
   "comfyui",
   /* 应用内控制台（ISSUE #1327）：命令目录/解析、执行面、回环闸门、运行槽单例。
    * 它是「本机命令执行」这一件事的域 —— 与 `comfyui`（ComfyUI 编排）、
@@ -139,6 +142,9 @@ const DOMAINS = [
  * 新加一项 = 声明「这个模块不属于任何域」,与新增域同样是设计决定 ——
  * 因此这里只允许出现真正的单例,不接收「暂时没想好放哪」的模块。 */
 const DOMAIN_EXEMPT = new Set([
+  /* 兼容转发壳（原路径仍被大量消费）：实现已迁入 src/lib/async/，根目录只留 re-export。 */
+  "src/lib/async-action.ts",
+  "src/lib/async-pool.ts",
   // 共享工具与常量:整个 src 都在用,放进某个域会让那个域变成所有人的上游
   "src/lib/utils.ts",
   /* 「浅拷贝去掉一个键」的纯函数出口（ISSUE #6444）：消费方横跨设置页 / 画布生成 /
@@ -235,31 +241,26 @@ const DOMAIN_EXEMPT = new Set([
    * 引不到本模块，由 `tests/sqlite-pragma-sites.test.ts` 核两边同源。为什么必须在
    * 一处：`busy_timeout` 是**每条连接**的等待预算，漏在哪一侧就那一侧照旧撞锁报错
    * —— 与 `endpoints` / `retry-policy` 同款：顶层单例。 */
-  "src/lib/sqlite-pragmas.ts",
   /* 「把一条 node:sqlite 连接包成 drizzle 的 async 回调」的唯一适配器（ISSUE #3171）：
    * 三处连接站点（`src/server/db.ts`、`src/server/workshop/db.ts`、
    * `src/lib/comfyui/host-runtime.ts`）都用它，且它是 `src/server` 与 `src/lib/comfyui`
    * 两侧共用的**驱动面**（不是某个业务域的形状）—— 放进任何一侧的子域都会让其余侧
    * 反向依赖那个域。与 `sqlite-pragmas` / `sqlite-error` 同款：顶层单例。 */
-  "src/lib/sqlite-driver.ts",
   /* 「事务隔离守卫：事务打开期间拒绝链外语句插队」的唯一实现（ISSUE #4734）：
    * 消费方是驱动本身（`sqlite-driver.ts` 的语句入口）与两个 drizzle 实例
    *（`src/server/db.ts`、`src/server/workshop/db.ts` 的 `.transaction` 包装）——
    * 判据是「SQLite 的事务窗口 + 语句的异步链归属」，不是某个业务域的形状。
    * 与 `sqlite-pragmas` / `sqlite-error` 同款：顶层单例。 */
-  "src/lib/sqlite-tx-guard.ts",
   /* 「SQLite 写失败的原因怎么取出来、哪一族值得等一等再试」（ISSUE #1250）：
    * 收口写重试（`src/lib/comfyui/executor-write-retry.ts`）是现在的消费方，但判据是
    * **驱动的错误码族**、不是执行域的形状 —— 放进 `comfyui/` 会让「锁」这个 SQLite
    * 概念变成某个域的私有语义，下一个直连库的写路径就无法复用同款判断。同款顶层单例。 */
-  "src/lib/sqlite-error.ts",
   /* 「撞锁了就按预算再试一次」那一段循环体的唯一实现（ISSUE #2586）：
    * 开机 PRAGMA（`sqlite-pragmas.ts`）、终态库写（`comfyui/executor-write-retry.ts`）、
    * 远端模型整份同步的事务（`core/repository-user.ts`）三处都要它，而三处各自的
    * 域逻辑不同（逐条 PRAGMA / 穷尽后摘掉本进程足迹 / 用户点的一次保存）——
    * 放进任何一侧都会让另两侧反向依赖那个域。与 `sqlite-error` / `retry-policy`
    * 同款：判据是** SQLite 的锁族错误 + 具名退避预算**这一对，不是某个域的形状。 */
-  "src/lib/sqlite-busy-retry.ts",
   /* 「把一个数夹进一个区间」的唯一出口（ISSUE #672）：视图层（滑块填充比例、
    * 数值步进器、图片缩放倍数、画布缩放、镜头时长）与 `src/lib` / `src/server`
    *（日志字节切片、日志会话时间戳、序号夹取、VRAM 读数、影片镜头数、落库前
@@ -330,18 +331,8 @@ const DOMAIN_EXEMPT = new Set([
    * 「唯一持有者 + 任何域消费」的顶层单例。 */
   "src/lib/app-version.ts",
   // 应用级特性:skill 种子(与 agent 无关)、更新提醒(与桌面壳无关)
-  "src/lib/skills-seed.ts",
   // 风格库内置画风种子:按美术分类拆分的数据文件,与 skills-seed.ts 同属顶层种子出口
-  "src/lib/skills-seed-anime-studio.ts",
-  "src/lib/skills-seed-anime-world.ts",
-  "src/lib/skills-seed-anime-manga.ts",
   // #6444 拆件：三份种子各拆两段（数据太长的唯一出口），同样属顶层种子出口。
-  "src/lib/skills-seed-anime-manga-1.ts",
-  "src/lib/skills-seed-anime-manga-2.ts",
-  "src/lib/skills-seed-anime-studio-1.ts",
-  "src/lib/skills-seed-anime-studio-2.ts",
-  "src/lib/skills-seed-anime-world-1.ts",
-  "src/lib/skills-seed-anime-world-2.ts",
   "src/lib/update-check-client.ts",
   // 跨域 UI 与烘焙数据
   "src/lib/full-screen-layer.ts",
@@ -394,7 +385,6 @@ const DOMAIN_EXEMPT = new Set([
    * 影片工作室、画布拖放、工坊对话、模型目录配置
    * —— 横跨 `app/**` 与六个视图域，且「失败文案怎么归一」必须同一口径。
    * 进任何子域都会让另一个域反向依赖它 —— 与 `browser-io` / `file-io` 同款。 */
-  "src/lib/async-action.ts",
   /* 「一组值怎么写进查询串」的唯一出口（ISSUE #672）：`log` / `media` /
    * `llm` / `workflow` / `workshop` / `project-canvas` 的六个网络客户端、
    * 设置页与工作流编辑器的取数、以及登录页读回调目标**都在用它**。
@@ -445,19 +435,15 @@ const DOMAIN_EXEMPT = new Set([
    * 批量生成循环（镜头生图 / 视频生成 / 分镜批量）共用 —— 本地 ComfyUI 按队列
    * 串行执行，串行提交会在「落定 → 再提交」之间空转。与 `with-timeout` 同款：
    * 异步编排原语，进任何子域都会让其余消费方反向依赖它。顶层单例。 */
-  "src/lib/async-pool.ts",
   /* 进程内异步互斥（ISSUE #3832/#3833/#3836 审计地基）：「先读 → 判断 → 写」
    * 的多语句序列在并发下互相覆盖 / 重复落行，SQLite 单写者只保证单条语句原子。
    * 消费方横跨 `server/api/routers`（series-generation 批量入队）、`lib/core`
    * （repository-film 日志追加）、`lib/app-settings`（设置保存，即将接入）——
    * 进任何子域都会让其余消费方反向依赖它。与 `async-pool` / `with-timeout`
    * 同款：异步编排原语，顶层单例。 */
-  "src/lib/async-mutex.ts",
   /* `async-mutex` 的两个**内部拆件**（`max-classes-per-file`，ISSUE #6444）：入口
    * `async-mutex.ts` 已按上面那条登记为顶层单例，拆件只被入口 re-export、不被任何域
    * 直接消费 —— 放进某个子域会让那个域变成「锁」的上游，与 `endpoints` 同款。 */
-  "src/lib/async-mutex-core.ts",
-  "src/lib/async-mutex-keyed.ts",
 ]);
 
 /* R2 豁免:src/ 根下的 Next 约定文件。proxy.ts(Next 16 起取代 middleware.ts)

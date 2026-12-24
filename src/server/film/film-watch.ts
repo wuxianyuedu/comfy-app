@@ -13,8 +13,8 @@ import { sleep } from "~/lib/with-timeout";
 import { errorText } from "~/lib/error-message";
 import { asRecord } from "~/lib/is-record";
 import { FILM_WATCH_READ } from "~/lib/retry-policy";
-import { runWithSqliteBusyRetry } from "~/lib/sqlite-busy-retry";
-import { isSqliteBusyError, sqliteAwareErrorText } from "~/lib/sqlite-error";
+import { runWithSqliteBusyRetry } from "~/lib/sqlite/sqlite-busy-retry";
+import { isSqliteBusyError, sqliteAwareErrorText } from "~/lib/sqlite/sqlite-error";
 import type { ShotStatus } from "~/lib/film/film-status";
 import { classifyShotVideoFailure, shotVideoFailurePatch } from "~/lib/film/video-retry";
 import {

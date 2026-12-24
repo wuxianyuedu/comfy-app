@@ -17,7 +17,7 @@
  *   1. **生产代码**一律走**深路径**：`~/lib/core/repository`、`~/lib/core/errors`、
  *      `~/lib/core/logger`、`~/lib/core/config`。
  *   2. **只有在「类型 + 值」都来自同一层、且确实需要它们的合集时**才用本别名
- *      `~/lib/core`（现存一处：`src/lib/skills-seed.ts` 取 `SkillSeed`）。
+ *      `~/lib/core`（现存一处：`src/lib/skills/skills-seed.ts` 取 `SkillSeed`）。
  *      新代码请优先写深路径 —— 别名会让人看不出「这个模块到底依赖了哪一份」。
  *
  * 为什么本文件不再 `export *`

@@ -8,7 +8,7 @@
 import { useCallback, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { runAsyncAction } from "~/lib/async-action";
+import { runAsyncAction } from "~/lib/async/async-action";
 import { useTRPC } from "~/trpc/react";
 import { useItemAction } from "~/components/ui/use-item-action";
 import type { ToastContextValue } from "../../ToastProvider";

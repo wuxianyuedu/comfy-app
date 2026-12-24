@@ -12,7 +12,7 @@ import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import { useBusyAction } from "~/components/ui/use-busy-action";
-import { runAsyncAction, type ActionReport } from "~/lib/async-action";
+import { runAsyncAction, type ActionReport } from "~/lib/async/async-action";
 import { textHandler } from "~/lib/form-props";
 import type { HumanVerdict } from "~/lib/production/review-types";
 
@@ -101,7 +101,7 @@ export const HumanVerdictRow = ({
     setNote("");
   }
 
-  // 反馈通道（~/lib/async-action 的形状）：成功清掉行内错误块，失败落一句话。
+  // 反馈通道（~/lib/async/async-action 的形状）：成功清掉行内错误块，失败落一句话。
   const report: ActionReport = (kind, detail) => {
     setError(kind === "err" ? detail : "");
   };

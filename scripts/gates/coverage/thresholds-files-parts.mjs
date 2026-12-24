@@ -113,7 +113,7 @@ export const COVERAGE_THRESHOLDS = {
     statements: 92,
     branches: 92,
   },
-  "src/lib/async-action.ts": {
+  "src/lib/async/async-action.ts": {
     lines: 100,
     functions: 100,
     statements: 100,
@@ -305,7 +305,7 @@ export const COVERAGE_THRESHOLDS = {
    * 穷尽）各有用例，实测 11 statements、4 branches、1 function 全覆盖 ⇒ 按满档钉住。
    * 这条门槛要留的原因与 `sqlite-error` 同族：它是**判决路径**，掉一条分支就意味着
    * 某个「认不出原因就原样抛」的纪律没人再验了。 */
-  "src/lib/sqlite-busy-retry.ts": {
+  "src/lib/sqlite/sqlite-busy-retry.ts": {
     lines: 100,
     functions: 100,
     statements: 100,

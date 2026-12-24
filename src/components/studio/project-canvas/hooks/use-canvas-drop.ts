@@ -8,7 +8,7 @@
 import { useCallback, type Dispatch, type SetStateAction } from "react";
 import type { XYPosition } from "@xyflow/react";
 import { placeCanvasNode } from "~/lib/project-canvas/canvas-helpers";
-import { runAsyncAction } from "~/lib/async-action";
+import { runAsyncAction } from "~/lib/async/async-action";
 import { importOutputAsInput } from "~/lib/project-canvas/canvas-api";
 import { defaultData, type CanvasNodeType, type NodeKind } from "~/lib/project-canvas/canvas-types";
 import { isPlainRecord } from "~/lib/is-record";

@@ -41,9 +41,9 @@
 import WebSocket from "ws";
 import { errorText } from "~/lib/error-message";
 import { isRecord } from "~/lib/is-record";
-import { sqliteAwareErrorText } from "~/lib/sqlite-error";
-import { fireAndForget } from "~/lib/async-action";
-import { AsyncMutex } from "~/lib/async-mutex";
+import { sqliteAwareErrorText } from "~/lib/sqlite/sqlite-error";
+import { fireAndForget } from "~/lib/async/async-action";
+import { AsyncMutex } from "~/lib/async/async-mutex";
 import { logger } from "~/lib/core/logger";
 import {
   MAX_CONCURRENCY,

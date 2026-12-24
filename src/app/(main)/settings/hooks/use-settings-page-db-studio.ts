@@ -10,10 +10,10 @@ import { useCallback } from "react";
 import { useBusyAction } from "~/components/ui/use-busy-action";
 import { useExternalAction } from "~/components/ui/use-external-action";
 import { useViewTabActive } from "~/components/ui/view-tab-active";
-import { runAsyncAction } from "~/lib/async-action";
+import { runAsyncAction } from "~/lib/async/async-action";
 import { errorText } from "~/lib/error-message";
 import { useTRPC } from "~/trpc/react";
-import type { ActionReport } from "~/lib/async-action";
+import type { ActionReport } from "~/lib/async/async-action";
 import {
   useRuntimeLogSource,
   type RuntimeLogController,

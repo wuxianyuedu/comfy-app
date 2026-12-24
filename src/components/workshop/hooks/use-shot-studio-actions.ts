@@ -8,7 +8,7 @@ import { autoselectShot } from "~/lib/production/run-client";
 import { reviewScoreMean } from "~/lib/production/review-types";
 import { fixed } from "~/lib/number-format";
 import { WORKSHOP_BATCH_CONCURRENCY } from "~/lib/workshop/generation-client";
-import { runWithConcurrency } from "~/lib/async-pool";
+import { runWithConcurrency } from "~/lib/async/async-pool";
 import { errorMessage } from "~/lib/error-message";
 import type { Shot } from "~/lib/workshop/types";
 

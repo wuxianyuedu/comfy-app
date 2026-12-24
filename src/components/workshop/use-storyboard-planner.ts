@@ -20,7 +20,7 @@ import { ANIME_DRAWING_LANGUAGE_SLUG } from "~/lib/workshop/anime-guidance";
 import { setShotApproved as applyShotApproved } from "~/lib/workshop/storyboard-quality";
 import { nextPromptOverride, resolveShotPrompt } from "~/lib/workshop/prompt-override";
 import { workshopUid } from "~/lib/workshop/script-parser";
-import { runWithConcurrency } from "~/lib/async-pool";
+import { runWithConcurrency } from "~/lib/async/async-pool";
 import { WORKSHOP_BATCH_CONCURRENCY } from "~/lib/workshop/generation-client";
 import { useLLM } from "~/components/workshop/LLMContext";
 import type {

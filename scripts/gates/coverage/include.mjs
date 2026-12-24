@@ -44,7 +44,7 @@ export const COVERAGE_INCLUDE = [
   "src/lib/browser-storage.ts",
   /* 本批三条新出口（规范 16 §16.2.4.30 ~ §16.2.4.32）。
    * 与上面那批同款：**两处同批改**（`coverage.include` + `thresholds`）。 */
-  "src/lib/async-action.ts",
+  "src/lib/async/async-action.ts",
   "src/lib/query-string.ts",
   "src/lib/media/natural-size.ts",
   "src/lib/media/media-url.ts",

@@ -10,7 +10,7 @@ import {
   writeWorkshopDraft,
 } from "~/lib/workshop/draft-store";
 import { pushServerDraft } from "~/lib/workshop/draft-sync-client";
-import { fireAndForget } from "~/lib/async-action";
+import { fireAndForget } from "~/lib/async/async-action";
 import { isRecord } from "~/lib/is-record";
 import {
   fetchProduction,
@@ -27,7 +27,7 @@ vi.mock("~/lib/production/production-client", () => ({
 vi.mock("~/lib/workshop/draft-sync-client", () => ({
   pushServerDraft: vi.fn(() => Promise.resolve(undefined)),
 }));
-vi.mock("~/lib/async-action", () => ({
+vi.mock("~/lib/async/async-action", () => ({
   /* 现场真实现（`task.catch(onError)`）+ 记账，两件事一处分清：
      用例要的是「onError 被交给谁、它跑起来会不会抛」，不是「fireAndForget 自己怎么实现的」。 */
   fireAndForget: vi.fn((task: Promise<unknown>, onError: (e: unknown) => void) => {

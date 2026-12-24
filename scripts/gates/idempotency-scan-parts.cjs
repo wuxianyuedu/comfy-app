@@ -135,7 +135,7 @@ function readImports(sf) {
       }
       continue;
     }
-    if (spec === "~/lib/async-mutex") {
+    if (spec === "~/lib/async/async-mutex") {
       info.mutex = true;
     }
   }

@@ -6,8 +6,8 @@ import { drizzle } from "drizzle-orm/sqlite-proxy";
 import { sql } from "drizzle-orm";
 
 import { isRecord } from "~/lib/is-record";
-import { openNodeSqlite } from "~/lib/sqlite-driver";
-import { withSqliteTxGuard } from "~/lib/sqlite-tx-guard";
+import { openNodeSqlite } from "~/lib/sqlite/sqlite-driver";
+import { withSqliteTxGuard } from "~/lib/sqlite/sqlite-tx-guard";
 import * as schema from "~/server/db/schema";
 
 const handle = openNodeSqlite(":memory:");
@@ -69,9 +69,9 @@ describe("sqlite 事务隔离守卫", () => {
      * `guardStatement` 读的副本不是同一份 ⇒ 事务内语句全被误判。修法是把
      * 状态挂 globalThis 单例；这里用「两次求值出两份模块」复现当时的病灶。 */
     vi.resetModules();
-    const first = await import("~/lib/sqlite-tx-guard");
+    const first = await import("~/lib/sqlite/sqlite-tx-guard");
     vi.resetModules();
-    const second = await import("~/lib/sqlite-tx-guard");
+    const second = await import("~/lib/sqlite/sqlite-tx-guard");
     /* 前置断言：两份确实是不同的模块实例，否则本用例没在测「多副本」。 */
     expect(second.guardStatement).not.toBe(first.guardStatement);
 

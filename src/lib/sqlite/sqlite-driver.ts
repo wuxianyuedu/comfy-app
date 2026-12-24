@@ -19,7 +19,7 @@
  * The driver throws synchronously; this adapter returns a resolved promise and
  * lets the throw escape from inside the (async) drizzle call, so callers still
  * see a rejection. A lock error therefore reaches drizzle as `DrizzleQueryError`
- * with the driver error on `cause` -- `~/lib/sqlite-error` reads `errcode` /
+ * with the driver error on `cause` -- `~/lib/sqlite/sqlite-error` reads `errcode` /
  * `errstr` from there (the driver's own `code` is always `ERR_SQLITE_ERROR`).
  *
  * Keep this file ASCII-only: `src/server/db.ts` pulls it into every route's
@@ -27,7 +27,7 @@
  * character inside a rendered code frame panics `next build`
  * (AGENTS.md hard rule 16 / launch-and-build sec.5).
  *
- * @module lib/sqlite-driver
+ * @module lib/sqlite/sqlite-driver
  */
 import {
   DatabaseSync,
@@ -38,7 +38,7 @@ import {
 
 import type { RemoteCallback } from "drizzle-orm/sqlite-proxy";
 
-import { guardStatement, trackTxLifecycle } from "~/lib/sqlite-tx-guard";
+import { guardStatement, trackTxLifecycle } from "~/lib/sqlite/sqlite-tx-guard";
 
 /** What the three connection sites hand to drizzle and to the PRAGMA list. */
 export type NodeSqliteHandle = {

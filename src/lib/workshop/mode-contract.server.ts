@@ -28,7 +28,7 @@ import path from "node:path";
 import { errorText } from "~/lib/error-message";
 import { atomicWriteText, atomicWriteTextIfChanged } from "./atomic-write.server";
 import { isDevCheckout } from "~/lib/shell/dev-checkout.server";
-import { AsyncMutex } from "~/lib/async-mutex";
+import { AsyncMutex } from "~/lib/async/async-mutex";
 import { upperToken } from "~/lib/upper-token";
 import { projectDefaultsJsonFile } from "./mode-contract-export";
 

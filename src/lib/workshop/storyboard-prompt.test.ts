@@ -5,7 +5,7 @@ import {
   buildStoryboardMessages,
   parseStoryboard,
 } from "~/lib/llm/prompts";
-import { BUILTIN_SKILLS } from "~/lib/skills-seed";
+import { BUILTIN_SKILLS } from "~/lib/skills/skills-seed";
 import type { Character, Scene, Shot } from "./types";
 import { buildShotPrompt } from "./prompt-builder";
 import { buildExtractShotsMessages, parseExtractedShots } from "./script-parse";

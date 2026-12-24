@@ -253,7 +253,7 @@ function main(parsed) {
       `[void-floats] src/lib 里新增 \`void someFn(...)\` 语句(§18 lib 规范 + 类型安全审查 src/lib H-6):\n${problems.join(
         "\n",
       )}\n  默认修法:改用 \`fireAndForget(someFn(), (e) => { /* 明确失败通道 */ })\` ——\n` +
-        `  见 src/lib/async-action.ts。若被调函数**内部已经 catch**、这里就是刻意悬空,\n` +
+        `  见 src/lib/async/async-action.ts。若被调函数**内部已经 catch**、这里就是刻意悬空,\n` +
         `  也请在评审里说明这一点再 \`--update\` 收紧基线,不要悄悄写下。\n` +
         `  \`void fetch(...)\` / \`void someFn().catch(...)\` 这类形态不在本判据内,\n` +
         `  但同样是 fire-and-forget —— 优先迁到 fireAndForget。`,

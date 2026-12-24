@@ -15,7 +15,7 @@
 import { useCallback, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
-import { runAsyncAction } from "~/lib/async-action";
+import { runAsyncAction } from "~/lib/async/async-action";
 import { useToast } from "~/components/studio/ToastProvider";
 import { useTRPC } from "~/trpc/react";
 

@@ -14,7 +14,7 @@ import {
   buildShotNegative,
   buildShotPrompt,
 } from "~/lib/workshop/prompt-builder";
-import { KeyedAsyncMutex } from "~/lib/async-mutex";
+import { KeyedAsyncMutex } from "~/lib/async/async-mutex";
 import { animeScriptGuidance } from "~/lib/workshop/storyboard-prompt";
 import { resolveShotPrompt } from "~/lib/workshop/prompt-override";
 /* 只用于 `Parameters<typeof …>`：核心叶子不直接调 LLM，消息形状取自它的签名。 */

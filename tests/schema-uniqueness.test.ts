@@ -19,7 +19,7 @@ import { describe, expect, it } from "vitest";
 import { is, Table } from "drizzle-orm";
 import { getTableConfig } from "drizzle-orm/sqlite-core";
 import * as schema from "~/server/db/schema";
-import { isSqliteUniqueViolation } from "~/lib/sqlite-error";
+import { isSqliteUniqueViolation } from "~/lib/sqlite/sqlite-error";
 import { createTestDb } from "./helpers/test-db";
 
 /** 断言这条写入撞了唯一约束 —— 用生产同一个判据（沿 cause 链认 SQLITE_CONSTRAINT），

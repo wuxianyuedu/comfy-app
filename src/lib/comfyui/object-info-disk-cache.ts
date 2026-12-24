@@ -26,7 +26,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 
-import { fireAndForget } from "~/lib/async-action";
+import { fireAndForget } from "~/lib/async/async-action";
 import { isRecord } from "~/lib/is-record";
 import { compareText } from "~/lib/ordered-set";
 import type { ObjectInfo, ObjectInfoClassDef } from "~/lib/comfyui/raw";

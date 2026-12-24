@@ -110,7 +110,7 @@ module.exports = {
    *
    * 出口：`~/components/ui/use-copy-feedback` 的 `useCopyFeedback` —— 把
    * 「写剪贴板 → 按成败执行调用处给的反馈」收一次；反馈形态（flash / toast /
-   * 行内）仍由调用处决定（那是表现层选择，与 `~/lib/async-action` 同款口径）。
+   * 行内）仍由调用处决定（那是表现层选择，与 `~/lib/async/async-action` 同款口径）。
    */
   P40: {
     label:

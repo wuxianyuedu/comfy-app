@@ -11,7 +11,7 @@ import { LibraryTaskCancelledError } from "~/components/studio/hooks/library-ima
 import { rememberPresetThumb } from "~/components/studio/research/research-preset-thumbs";
 import { EVAL_SEP, splitEvalKey } from "~/components/studio/research/research-eval-key";
 import { errorMessage, generateOne } from "~/components/studio/research/research-generate-core";
-import { runWithConcurrency } from "~/lib/async-pool";
+import { runWithConcurrency } from "~/lib/async/async-pool";
 import { WORKSHOP_BATCH_CONCURRENCY } from "~/lib/workshop/generation-client";
 import {
   candidateValue,
