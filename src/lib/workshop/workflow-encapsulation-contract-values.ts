@@ -15,7 +15,8 @@ import { durationValueFor, negativeAsPositiveText } from "./workflow-encapsulati
 import { assignLoraContractValues } from "./workflow-encapsulation-loras";
 import type { WorkshopExposedValues } from "./workflow-encapsulation-types";
 
-type ContractEntry = { cls: string; id: string };
+/** 一条「控件 → 契约字段」映射项；公开签名（`ToContractValuesArgs`）引用它 ⇒ 导出。 */
+export type ContractEntry = { cls: string; id: string };
 
 export type ToContractValuesArgs = {
   entries: ReadonlyArray<ContractEntry>;
