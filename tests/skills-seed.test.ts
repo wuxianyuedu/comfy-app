@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { BUILTIN_SKILLS, CATEGORY_LABELS } from "~/lib/skills-seed";
+import { BUILTIN_SKILLS, CATEGORY_LABELS } from "~/lib/skills/skills-seed";
 
 describe("内置技能种子（Skill 系统唯一出口）", () => {
   it("至少 100 条内置画风，slug 全库唯一", () => {

@@ -25,7 +25,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 
 import { errorText } from "~/lib/error-message";
-import { AsyncMutex } from "~/lib/async-mutex";
+import { AsyncMutex } from "~/lib/async/async-mutex";
 
 import {
   diffSidebarTabConfig,

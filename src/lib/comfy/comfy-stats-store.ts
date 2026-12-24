@@ -36,7 +36,7 @@
 //     还该不该按在线渲染」，这台管「进程是不是崩了」，共用一台会让先跑的那条把
 //     另一条的失败清零。
 
-import { fireAndForget } from "~/lib/async-action";
+import { fireAndForget } from "~/lib/async/async-action";
 import { createOfflineGate } from "~/lib/offline-gate";
 import { startPollTimer } from "~/lib/poll-timer";
 import {

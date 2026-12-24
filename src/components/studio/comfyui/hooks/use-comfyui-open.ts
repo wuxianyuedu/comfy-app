@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
-import { runAsyncAction } from "~/lib/async-action";
+import { runAsyncAction } from "~/lib/async/async-action";
 import { useShellTabs } from "~/lib/shell/shell-tabs-store";
 import { isDesktopShell } from "~/lib/shell/desktop-shell-client";
 import { openComfyTab, type OpenComfyTabResult } from "~/lib/comfy/comfy-tab-client";

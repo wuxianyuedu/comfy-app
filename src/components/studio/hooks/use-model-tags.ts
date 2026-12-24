@@ -9,7 +9,7 @@ import { useCallback, useState } from "react";
 
 import { useItemErrors, type ItemErrors } from "~/components/ui/use-item-errors";
 import { useBusyAction } from "~/components/ui/use-busy-action";
-import { runAsyncAction } from "~/lib/async-action";
+import { runAsyncAction } from "~/lib/async/async-action";
 import type { ModelTagSummary } from "~/lib/workflow/workflow-list-types";
 import { vanillaApi } from "~/trpc/vanilla";
 

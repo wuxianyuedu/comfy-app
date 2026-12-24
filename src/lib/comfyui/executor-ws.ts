@@ -26,8 +26,8 @@ import WebSocket from "ws";
 // 本模块只用一个方法 `updateProgress`，其余 server-chain 依赖（logger 与
 // resolveComfyBase via ./client）都是第三类，静态引不再牵 server-only throw。
 import { errorText } from "~/lib/error-message";
-import { fireAndForget } from "~/lib/async-action";
-import { AsyncMutex } from "~/lib/async-mutex";
+import { fireAndForget } from "~/lib/async/async-action";
+import { AsyncMutex } from "~/lib/async/async-mutex";
 import { toPct } from "~/lib/progress";
 import { logger } from "~/lib/core/logger";
 import { probeComfyBase, resolveComfyBase, resetComfyBase, toWsBase } from "./client";

@@ -7,7 +7,7 @@
 import { useCallback, useMemo, useState } from "react";
 
 import type { useItemAction } from "~/components/ui/use-item-action";
-import { runAsyncAction, type ActionReport } from "~/lib/async-action";
+import { runAsyncAction, type ActionReport } from "~/lib/async/async-action";
 import { cancelTask } from "~/lib/task-cancel-client";
 
 import type { QueueRow } from "../queue-monitor-config";

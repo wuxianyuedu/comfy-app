@@ -8,7 +8,7 @@
 import { useCallback, useState } from "react";
 import type { useQueryClient } from "@tanstack/react-query";
 import type { RouterInputs, RouterOutputs, useTRPC } from "~/trpc/react";
-import { runAsyncAction, type ActionReport } from "~/lib/async-action";
+import { runAsyncAction, type ActionReport } from "~/lib/async/async-action";
 import { vanillaApi } from "~/trpc/vanilla";
 import type { WorkflowJsonDiff } from "~/lib/workflow/workflow-json-diff";
 import type { WorkflowRow } from "../workflow-library-config";

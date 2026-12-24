@@ -8,7 +8,7 @@
  * （一处要逐条 PRAGMA、一处在穷尽后摘掉本进程足迹、一处是用户点的一次保存），
  * 所以这里抽的**不是** `retryAsync` 那种「把循环体塞进回调」的通用件——
  * `retry-policy.ts` 文件头明确反对的就是那一种。这里只收三处**逐字相同**的那一半：
- *   ① 只认锁族错误（复用 `~/lib/sqlite-error` 沿 `cause` 取驱动码的那条判据）；
+ *   ① 只认锁族错误（复用 `~/lib/sqlite/sqlite-error` 沿 `cause` 取驱动码的那条判据）；
  *   ② 按具名策略退避（数字仍只有一份，在 `~/lib/retry-policy`）；
  *   ③ 穷尽或不可重试 ⇒ **原样抛出**（不吞、不改写消息——包装文案是调用处的事）。
  *
@@ -19,7 +19,7 @@
  */
 import { logger } from "~/lib/core/logger";
 import { backoffDelayMs, type BackoffShapeOptions } from "~/lib/retry-policy";
-import { isSqliteBusyError } from "~/lib/sqlite-error";
+import { isSqliteBusyError } from "~/lib/sqlite/sqlite-error";
 import { sleep } from "~/lib/with-timeout";
 
 /**

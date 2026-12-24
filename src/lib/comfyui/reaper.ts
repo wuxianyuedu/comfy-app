@@ -9,9 +9,9 @@
 // host 侧 `scripts/executor-host.mjs`，各一处 `startReaper()`；模块加载不再有副作用。
 // 常驻循环用 globalThis 键兜住，Next.js HMR 因此永远不会造出第二个定时器。
 
-import { sqliteAwareErrorText } from "~/lib/sqlite-error";
+import { sqliteAwareErrorText } from "~/lib/sqlite/sqlite-error";
 import { isSchemaReady } from "~/lib/db-schema-ready";
-import { fireAndForget } from "~/lib/async-action";
+import { fireAndForget } from "~/lib/async/async-action";
 import { logger } from "~/lib/core/logger";
 import { cliProcs, pruneTempWorkflowFiles } from "./executor-cli";
 import { isComfyStarting } from "./lifecycle";

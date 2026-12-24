@@ -33,9 +33,9 @@
 // Node 里加载」——那要等 client / repository / app-runtime-log 各自拆完。
 
 import { errorText } from "~/lib/error-message";
-import { sqliteAwareErrorText } from "~/lib/sqlite-error";
+import { sqliteAwareErrorText } from "~/lib/sqlite/sqlite-error";
 import { getSettingsSync } from "../app-settings/app-settings.server";
-import { fireAndForget } from "~/lib/async-action";
+import { fireAndForget } from "~/lib/async/async-action";
 import { tailWindow } from "~/lib/page-window";
 import { spawn, type ChildProcess } from "node:child_process";
 import { promises as fs } from "node:fs";

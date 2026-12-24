@@ -21,7 +21,7 @@ import {
 } from "~/lib/production/sync";
 import { readWorkshopDraft, writeWorkshopDraft } from "~/lib/workshop/draft-store";
 import { pushServerDraft } from "~/lib/workshop/draft-sync-client";
-import { fireAndForget } from "~/lib/async-action";
+import { fireAndForget } from "~/lib/async/async-action";
 import type { Shot } from "~/lib/workshop/types";
 
 /** 服务端 `shots` 列没有形状约束：只核「是不是数组」，元素原样留着（与草稿 store

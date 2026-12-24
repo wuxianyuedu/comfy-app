@@ -7,10 +7,10 @@
  */
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
-import { runAsyncAction } from "~/lib/async-action";
+import { runAsyncAction } from "~/lib/async/async-action";
 import { errorText } from "~/lib/error-message";
 import { useTRPC } from "~/trpc/react";
-import type { ActionReport } from "~/lib/async-action";
+import type { ActionReport } from "~/lib/async/async-action";
 
 /** 一份可选备份（与服务端 `listBackupEntries` 的形状同源）。 */
 export type BackupEntry = {

@@ -116,7 +116,7 @@ export function save(file: string, body: string): void {
   it("负控：模块内挂了 AsyncMutex → 放行", () => {
     const r = gate({
       "src/a.ts": `import { writeFileSync } from "node:fs";
-import { AsyncMutex } from "~/lib/async-mutex";
+import { AsyncMutex } from "~/lib/async/async-mutex";
 const mutex = new AsyncMutex();
 export function save(file: string, body: string): Promise<void> {
   return mutex.run(async () => {
@@ -179,7 +179,7 @@ export async function save(file: string, body: string): Promise<void> {
      * `AsyncMutex` 把 A 档的噪音关掉，只判 B 档有没有被误报。 */
     const r = gate({
       "src/a.ts": `import { existsSync, writeFileSync } from "node:fs";
-import { AsyncMutex } from "~/lib/async-mutex";
+import { AsyncMutex } from "~/lib/async/async-mutex";
 const mutex = new AsyncMutex();
 export function save(file: string, body: string): Promise<void> {
   return mutex.run(async () => {

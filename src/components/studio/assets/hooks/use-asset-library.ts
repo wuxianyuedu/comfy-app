@@ -8,7 +8,7 @@
 import { useCallback, type CSSProperties } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { runAsyncAction } from "~/lib/async-action";
+import { runAsyncAction } from "~/lib/async/async-action";
 import { errorText } from "~/lib/error-message";
 
 import { useToast } from "../../ToastProvider";

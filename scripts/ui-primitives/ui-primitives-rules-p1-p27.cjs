@@ -315,7 +315,7 @@ module.exports = {
   },
   P27: {
     label:
-      "自写「try/catch + 反馈通道(errorMessage)」样板（应使用 ~/lib/async-action 的 runAsyncAction）",
+      "自写「try/catch + 反馈通道(errorMessage)」样板（应使用 ~/lib/async/async-action 的 runAsyncAction）",
     count: (t) => {
       const t2 = stripCommentsCached(t);
       const blocks =

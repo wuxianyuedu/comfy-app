@@ -8,7 +8,7 @@
 import { useCallback, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { runAsyncAction, type ActionReport } from "~/lib/async-action";
+import { runAsyncAction, type ActionReport } from "~/lib/async/async-action";
 import type { BrokenWire } from "~/lib/workflow/workflow-update-remap";
 import { useToast } from "../../ToastProvider";
 import { useTRPC } from "~/trpc/react";

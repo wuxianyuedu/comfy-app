@@ -18,8 +18,12 @@ import { drizzle } from "drizzle-orm/sqlite-proxy";
 import { createTaskRepoImpl } from "../core/repository-task-impl";
 import { logger } from "../core/logger";
 import { isSchemaReady } from "../db-schema-ready";
-import { openNodeSqlite } from "../sqlite-driver";
-import { applySqlitePragmas, SQLITE_BUSY_TIMEOUT_MS, SQLITE_PRAGMAS } from "../sqlite-pragmas";
+import { openNodeSqlite } from "../sqlite/sqlite-driver";
+import {
+  applySqlitePragmas,
+  SQLITE_BUSY_TIMEOUT_MS,
+  SQLITE_PRAGMAS,
+} from "../sqlite/sqlite-pragmas";
 import { configureDispatch, claimAndDispatchOnce } from "./executor-dispatch";
 import { configureExecutorCli, cliProcs } from "./executor-cli";
 import { configureExecutorFinalize } from "./executor-finalize";
@@ -37,7 +41,7 @@ import type { TaskRepoImpl } from "../core/repository-task-impl";
  *
  *  `dbFile` 由入口算好传来（绝对路径判据在入口那侧：`ROOT` 与 `process.chdir` 都在
  *  它手里），这里不碰 `process.cwd()`，保证两种加载形态读到同一个库。
- *  PRAGMA 走 `~/lib/sqlite-pragmas` 那一份而不是本地再列两行：宿主与内嵌 server 写的
+ *  PRAGMA 走 `~/lib/sqlite/sqlite-pragmas` 那一份而不是本地再列两行：宿主与内嵌 server 写的
  *  是同一个库文件。等待预算则用 `PRAGMA busy_timeout`：node:sqlite 一个进程只有一条
  *  连接，这条 PRAGMA 对它之后的每条语句都生效（libsql `file:` 连接池那种「开机那条
  *  PRAGMA 只落在当时借到的一条连接上、池后开的连接没有预算」的坑不再存在，ISSUE #3171）。
