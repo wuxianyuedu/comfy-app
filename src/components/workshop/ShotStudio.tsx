@@ -3,41 +3,133 @@
 import React from "react";
 import { useThrottledProgressMap } from "~/components/ui/use-throttled-progress";
 import { Button } from "~/components/ui/button";
-import { useBusyAction } from "~/components/ui/use-busy-action";
-import { useItemAction } from "~/components/ui/use-item-action";
-import type { Shot } from "~/lib/workshop/types";
-import { autoselectShot } from "~/lib/production/run-client";
-import { reviewScoreMean } from "~/lib/production/review-types";
-import { fixed } from "~/lib/number-format";
-import { WORKSHOP_BATCH_CONCURRENCY } from "~/lib/workshop/generation-client";
-import { runWithConcurrency } from "~/lib/async-pool";
+import type { Character, Scene, Shot } from "~/lib/workshop/types";
+import { nextPromptOverride } from "~/lib/workshop/prompt-override";
 import { useModelCatalog } from "./hooks/use-model-catalog";
 import { parseShotSize, type ShotSizeState } from "./shot-size-config";
 import { useShotStudioGeneration } from "./hooks/use-shot-studio-generation";
+import { useShotBatch, useShotGacha, useShotStudioCounts } from "./hooks/use-shot-studio-actions";
 import { ShotFilmStrip } from "./ShotFilmStrip";
 import { ShotInspector } from "./ShotInspector";
-import { errorMessage } from "~/lib/error-message";
 import { ShotReviewDialog } from "~/components/agent-run/ShotReviewDialog";
 import { omitKey } from "~/lib/omit-key";
 import { ShotStudioToolbar } from "./ShotStudioToolbar";
 import type { Props } from "./ShotStudioParts";
 import { ShotStudioEmpty, useAutoFillPrompts } from "./ShotStudioParts";
 
-export const ShotStudio = ({
-  shots,
-  scenes,
-  characters,
-  styles,
-  modelSelection,
-  onModelSelectionChange,
-  projectId,
-  onOpenModelAdapters,
-  onShotsChange,
-  onNotice,
-  onCancelShot,
-  onNextStage,
-  onPrevStage,
-}: Props) => {
+function patchShotWithOverride(shots: Array<Shot>, id: string, p: Partial<Shot>): Array<Shot> {
+  return shots.map((s) => {
+    if (s.id !== id) {
+      return s;
+    }
+    const next = { ...s, ...p };
+    const override = nextPromptOverride(s.promptOverridden, p);
+    return override === s.promptOverridden ? next : { ...next, promptOverridden: override };
+  });
+}
+
+const ShotInspectorPanel = ({
+  actions,
+  state,
+}: {
+  actions: {
+    editedRef: { current: Set<string> };
+    gachaShot: (shot: Shot, count: number) => Promise<void>;
+    generateShot: (shot: Shot) => Promise<string | null>;
+    onCancelShot: (shot: Shot) => void;
+    patchShot: (id: string, patch: Partial<Shot>) => void;
+    setReviewShotId: (id: string | null) => void;
+  };
+  state: {
+    busyCount: number;
+    channelLabel: string;
+    characters: Array<Character>;
+    error: string | undefined;
+    gachaBusy: boolean;
+    isLocal: boolean;
+    modelReady: boolean;
+    progress: number;
+    scenes: Array<Scene>;
+    selectedShot: Shot;
+    shots: Array<Shot>;
+  };
+}) => {
+  const { editedRef, gachaShot, generateShot, onCancelShot, patchShot, setReviewShotId } = actions;
+  const {
+    busyCount,
+    characters,
+    channelLabel,
+    error,
+    gachaBusy,
+    isLocal,
+    modelReady,
+    progress,
+    scenes,
+    selectedShot,
+    shots,
+  } = state;
+  return (
+    <ShotInspector
+      allShots={shots}
+      busyCount={busyCount}
+      channelLabel={channelLabel}
+      characters={characters}
+      error={error}
+      gachaBusy={gachaBusy}
+      isLocal={isLocal}
+      modelReady={modelReady}
+      onAnchorsChange={(id, anchors) => {
+        patchShot(id, { anchors });
+      }}
+      onCancel={onCancelShot}
+      onCoverageChange={(id, patch) => {
+        patchShot(id, patch);
+      }}
+      onGacha={(s, n) => {
+        void gachaShot(s, n);
+      }}
+      onGenerate={(s) => {
+        void generateShot(s);
+      }}
+      onOpenReview={(s) => {
+        setReviewShotId(s.id);
+      }}
+      onPromptChange={(id, prompt) => {
+        editedRef.current.add(id);
+        patchShot(id, { prompt });
+      }}
+      onReferenceImagesChange={(id, images) => {
+        patchShot(id, { referenceImages: images });
+      }}
+      onRolesChange={(id, roles) => {
+        patchShot(id, { referenceRoles: roles });
+      }}
+      onSegmentsChange={(id, segments) => {
+        patchShot(id, { segments });
+      }}
+      progress={progress}
+      scenes={scenes}
+      shot={selectedShot}
+    />
+  );
+};
+
+export const ShotStudio = (props: Props) => {
+  const {
+    shots,
+    scenes,
+    characters,
+    styles,
+    modelSelection,
+    onModelSelectionChange,
+    projectId,
+    onOpenModelAdapters,
+    onShotsChange,
+    onNotice,
+    onCancelShot,
+    onNextStage,
+    onPrevStage,
+  } = props;
   /* 模型候选目录（#4834）：与测试模型页同一份读数；按选中模型分流本地 / 远端。 */
   const catalog = useModelCatalog("image", modelSelection.mode);
   const selectedCandidate = catalog.resolveCandidate(modelSelection.model);
@@ -54,39 +146,15 @@ export const ShotStudio = ({
    * 出口里，规范 16 §16.2.4.68）。此前这一行在两个文件里逐字相同。 */
   const { progress, report: reportProgress, flush: flushProgress } = useThrottledProgressMap();
   const [errors, setErrors] = React.useState<Record<string, string>>({});
-  /* 批处理的忙碌位走唯一出口（规范 16 §16.2.4.71）：它此前复位写在循环之后，
-   * 循环里抛错就永远停在「批处理中」。 */
-  const batch = useBusyAction();
   /** 提示词被用户手改过的镜头 —— 自动预填不得覆盖。 */
   const editedRef = React.useRef<Set<string>>(new Set());
-
-  const busyCount = React.useMemo(
-    () => shots.filter((s) => s.status === "running").length,
-    [shots],
-  );
-  const doneCount = React.useMemo(
-    () => shots.filter((s) => s.imageUrl !== undefined && s.imageUrl !== "").length,
-    [shots],
-  );
-  const failedCount = React.useMemo(
-    () => shots.filter((s) => s.status === "failed").length,
-    [shots],
-  );
-  const pending = React.useMemo(
-    () =>
-      shots.filter(
-        (s) =>
-          (s.imageUrl === undefined || s.imageUrl === "") &&
-          (s.status === "idle" || s.status === "failed"),
-      ),
-    [shots],
-  );
+  const { busyCount, doneCount, failedCount, pending } = useShotStudioCounts(shots);
 
   // ── 自动预填：分镜输出 → 图片提示词（逻辑收在 useAutoFillPrompts）──
   useAutoFillPrompts(shots, { scenes, characters, styles }, onShotsChange, editedRef);
 
   function patchShot(id: string, p: Partial<Shot>) {
-    onShotsChange((prev) => prev.map((s) => (s.id === id ? { ...s, ...p } : s)));
+    onShotsChange((prev) => patchShotWithOverride(prev, id, p));
   }
 
   function setShotError(id: string, message: string | undefined) {
@@ -116,38 +184,13 @@ export const ShotStudio = ({
    *  服务端逐张视觉评审选均分最高者；赢家 imageUrl / taskId / 评审判定
    *  patch 回镜头草稿（草稿自动保存落 production）。仅本地通道有任务行可评。
    *  忙标记走 useItemAction（P37 出口），不自己养一条「某一条在忙」。 */
-  const gachaAction = useItemAction();
-  const gachaShot = (shot: Shot, count: number): Promise<void> =>
-    gachaAction.run(shot.id, async () => {
-      const taskIds: Array<string> = [];
-      for (let i = 0; i < count; i++) {
-        const tid = await generateShot(shot);
-        if (tid !== null && tid !== "") {
-          taskIds.push(tid);
-        }
-      }
-      if (taskIds.length < 2) {
-        onNotice("有效候选不足 2 张（生成失败或无任务行），无法优选");
-        return;
-      }
-      try {
-        const res = await autoselectShot(projectId, shot.id, taskIds);
-        patchShot(shot.id, {
-          taskId: res.winnerTaskId,
-          imageUrl: res.winnerImageUrl,
-          status: "done",
-        });
-        const summary = res.candidates
-          .map((c) => {
-            const mean = c.verdict ? reviewScoreMean(c.verdict) : null;
-            return `${c.taskId.slice(-4)}：${mean === null ? "无产物" : (fixed(mean, 1) ?? "?")}`;
-          })
-          .join(" / ");
-        onNotice(`优选完成：…${res.winnerTaskId.slice(-4)} 胜出（${summary}）`);
-      } catch (error: unknown) {
-        onNotice(errorMessage(error, "优选失败"));
-      }
-    });
+  const { gachaAction, gachaShot } = useShotGacha({
+    generateShot,
+    onNotice,
+    patchShot,
+    projectId,
+  });
+  const { batch, generateBatch } = useShotBatch({ generateShot, pending });
 
   /* 当前检查器里的镜头（ISSUE #5324）：缺省落在第一镜，删镜后回落到新的第一镜。
    * 胶片条只负责选中，不再「滚动到卡片」——属性都在右侧检查器里。 */
@@ -157,22 +200,6 @@ export const ShotStudio = ({
   const [reviewShotId, setReviewShotId] = React.useState<string | null>(null);
   const reviewShot = shots.find((shot) => shot.id === reviewShotId) ?? null;
 
-  async function generateBatch() {
-    if (pending.length === 0) {
-      return;
-    }
-    await batch.run(() =>
-      /* 有界并发（见 WORKSHOP_BATCH_CONCURRENCY）：在跑的与排队的同存，
-       * 不再「await 一条到底再提交下一条」地空转。 */
-      runWithConcurrency([...pending], WORKSHOP_BATCH_CONCURRENCY, async (shot) => {
-        // 每轮重新检查存活 —— 用户可能在运行中编辑 / 删除。
-        if (shot.status === "running" || (shot.imageUrl !== undefined && shot.imageUrl !== "")) {
-          return;
-        }
-        await generateShot(shot);
-      }),
-    );
-  }
   return (
     <div className="flex flex-col gap-4">
       <ShotStudioToolbar
@@ -220,49 +247,28 @@ export const ShotStudio = ({
             </p>
           </div>
           {selectedShot !== null && (
-            <ShotInspector
-              allShots={shots}
-              busyCount={busyCount}
-              channelLabel={channelLabel}
-              characters={characters}
-              error={errors[selectedShot.id]}
-              gachaBusy={gachaAction.isBusy(selectedShot.id)}
-              isLocal={isLocal}
-              modelReady={selectedCandidate !== null}
-              onAnchorsChange={(id, anchors) => {
-                patchShot(id, { anchors });
+            <ShotInspectorPanel
+              actions={{
+                editedRef,
+                gachaShot,
+                generateShot,
+                onCancelShot,
+                patchShot,
+                setReviewShotId,
               }}
-              onCancel={(s) => {
-                onCancelShot(s);
+              state={{
+                busyCount,
+                characters,
+                channelLabel,
+                error: errors[selectedShot.id],
+                gachaBusy: gachaAction.isBusy(selectedShot.id),
+                isLocal,
+                modelReady: selectedCandidate !== null,
+                progress: progress[selectedShot.id] ?? 0,
+                scenes,
+                selectedShot,
+                shots,
               }}
-              onCoverageChange={(id, patch) => {
-                patchShot(id, patch);
-              }}
-              onGacha={(s, n) => {
-                void gachaShot(s, n);
-              }}
-              onGenerate={(s) => {
-                void generateShot(s);
-              }}
-              onOpenReview={(s) => {
-                setReviewShotId(s.id);
-              }}
-              onPromptChange={(id, prompt) => {
-                editedRef.current.add(id);
-                patchShot(id, { prompt });
-              }}
-              onReferenceImagesChange={(id, images) => {
-                patchShot(id, { referenceImages: images });
-              }}
-              onRolesChange={(id, roles) => {
-                patchShot(id, { referenceRoles: roles });
-              }}
-              onSegmentsChange={(id, segments) => {
-                patchShot(id, { segments });
-              }}
-              progress={progress[selectedShot.id] ?? 0}
-              scenes={scenes}
-              shot={selectedShot}
             />
           )}
         </div>

@@ -54,7 +54,9 @@ describe("ISSUE #5225 B 档：渲染期派生计算记忆化", () => {
 
   it("工坊计数：逐镜头 filter 派生走 useMemo，无 O(n²) includes", () => {
     expectMemo(source("src/components/workshop/VideoStudio.tsx"), ["doneCount", "pending"]);
-    expectMemo(source("src/components/workshop/ShotStudio.tsx"), [
+    // 逐镜头计数派生搬进 `useShotStudioCounts`（`ShotStudio` 函数长度棘轮要求的拆分）；
+    // 判据跟着落点走，仍然钉住 `busyCount` / `doneCount` / `pending` 必须记忆化。
+    expectMemo(source("src/components/workshop/hooks/use-shot-studio-actions.ts"), [
       "busyCount",
       "doneCount",
       "pending",

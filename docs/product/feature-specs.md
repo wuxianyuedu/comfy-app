@@ -2691,6 +2691,7 @@
 #### FR-QA-03 分镜质量口径
 
 - 状态：三条只读检查 + 低草图预览 + 审批停点已上线（ISSUE #5216）；镜头级审批 UI 按钮已落地（ISSUE #5491：分镜阶段「批准/驳回」写回 `Shot.approved`，不触发提示词重算）。
+- 提示词覆盖口径：「润色 / 手改」写入的 `shot.prompt` 带 `promptOverridden` 保留，改描述 / 景别 / 出场角色后恢复模板派生。
 - 需求：镜头表可执行：指向存在的角色、提示词随输入变化、时长可用；正式生图前有廉价试错层与镜头级批准停点。
 - 行为与验收：① 每镜的 `characterIds` 都指向存在的 `Character`（指向不存在 = 红）；
   ② 改场景 / 角色 / `skill` 任一输入后重跑，提示词必须变化（提示词与描述逐字相同 = 红）；
@@ -2705,6 +2706,11 @@
   分支试拍（独立 branch 栈，不污染主线）。当前落本机版本库；项目内 JSON 列迁实体属 G-PROJ。
   ⑨ 自主链路的逐镜生图在昂贵出图前复核角色引用：镜头指向不存在的角色 ⇒ 阻断本轮生图并把 run 落 failed，
   其余质量口径（提示词未重算 / 时长 / 台词 / 轴线）仍只记日志。
+  ⑩ 提示词覆盖：AI 润色或手改写入的 `Shot.prompt` 置 `promptOverridden: true`，
+  后续重算（描述 / 景别 / 角色等任何 patch）保留该 prompt、仍重算 negative / params；
+  改描述 / 景别 / 出场角色时清除标记并恢复模板派生；服务端 `rebuildShotPrompts` 与 MCP
+  `workshop_set_storyboard`（仅在显式 `promptOverridden: true` 且带非空 `prompt` 时保留）同口径，
+  最终生图请求使用覆盖后的 prompt。
 
 #### FR-QA-04 生图质量口径
 

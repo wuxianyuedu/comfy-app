@@ -16,6 +16,7 @@ import {
 } from "~/lib/workshop/prompt-builder";
 import { KeyedAsyncMutex } from "~/lib/async-mutex";
 import { animeScriptGuidance } from "~/lib/workshop/storyboard-prompt";
+import { resolveShotPrompt } from "~/lib/workshop/prompt-override";
 /* 只用于 `Parameters<typeof …>`：核心叶子不直接调 LLM，消息形状取自它的签名。 */
 import type { completeWorkshopLLM } from "./llm";
 import * as repo from "./repository";
@@ -77,7 +78,7 @@ export function rebuildShotPrompts(
     const linked = characters.filter((c) => characterIds.has(c.id));
     return {
       ...shot,
-      prompt: buildShotPrompt(shot, scene, linked, undefined, meta),
+      prompt: resolveShotPrompt(shot, buildShotPrompt(shot, scene, linked, undefined, meta)),
       negativePrompt: buildShotNegative(linked, undefined, meta),
     };
   });

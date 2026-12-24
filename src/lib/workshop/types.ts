@@ -7,6 +7,7 @@ import { normalizeCameraMove, shotPromptHintsSchema } from "./shot-prompt-fields
 
 export * from "./shot-prompt-fields";
 import { shotReviewSchema } from "./shot-review";
+import { normalizeShotPromptInput } from "./prompt-override";
 import { videoQcReadingSchema } from "./video-qc";
 
 /* 整条流水线的项目元数据。 */
@@ -219,9 +220,9 @@ export type Asset = {
  *   · **可缺省的补默认**（文本 → ""，列表 → []），因为下游是无条件读取它们；
  *   · **枚举按既有归一器走**：必填枚举（景别）认不出落默认档，可选枚举认不出
  *     **当没给** —— 一个拼错的可选字段不该把整批镜头拒收，脏值更不该落进草稿；
- *   · `positivePrompt` / `negativePrompt` / `prompt` 由服务端
- *     `rebuildCharacterPrompts` / `rebuildShotPrompts` **重算**，这里只给空串占位：
- *     输入里带什么都不信（否则外部可以绕过重算直接指定最终提示词）。
+ *   · `positivePrompt` / `negativePrompt` 由服务端 `rebuildCharacterPrompts` / `rebuildShotPrompts`
+ *     **重算**，这里只给空串占位；镜头的 `prompt` 默认也重算，只有显式带
+ *     `promptOverridden: true` 且给了非空 `prompt` 时才按覆盖值保留。
  *
  * zod 对未声明的键默认**丢弃**，所以"顺手多带一个字段"不会污染草稿；
  * 空数组是**合法**的（那是"清空这一阶段"，与上面的整幅覆盖语义一致）。
@@ -395,7 +396,8 @@ const shotBaseSchema = z.object({
   promptHints: shotPromptHintsSchema.optional(), // 十段结构中的光线 / 曝光 / 质感
   negativeHints: z.array(z.string()).optional(), // 十段结构中的避免项
   characterIds: stringList.default([]), // 关联角色
-  skillSlug: z.string().optional(), // 风格 Skill
+  skillSlug: z.string().optional(),
+  promptOverridden: z.boolean().optional(), // 风格 Skill / 提示词覆盖（重算保留显式 prompt，改描述等清标记）
   status: z.enum(SHOT_STATUSES).default("idle"),
   taskId: z.string().optional(),
   imageUrl: z.string().optional(),
@@ -503,12 +505,10 @@ export const shotSchema = shotBaseSchema.extend({
   negativePrompt: z.string().default(""),
 });
 
-/** MCP 写侧镜头入参契约（提示词由服务端 `rebuildShotPrompts` 重算，输入里带什么都不信）。 */
-export const shotInputSchema = shotBaseSchema.transform((shot) => ({
-  ...shot,
-  prompt: "",
-  negativePrompt: "",
-}));
+/** MCP 写侧镜头入参契约（prompt 默认由服务端 `rebuildShotPrompts` 重算，仅显式 `promptOverridden:true` 保留）。 */
+export const shotInputSchema = shotBaseSchema
+  .extend({ prompt: z.string().optional() })
+  .transform(normalizeShotPromptInput);
 
 /** 一份角色卡数组（MCP `workshop_set_characters` 的入参形状）。 */
 export const characterListInputSchema = z.array(characterInputSchema);
