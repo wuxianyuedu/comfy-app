@@ -25,7 +25,6 @@ import {
   applyHumanVerdict,
   applyScriptHumanVerdict,
 } from "~/lib/production/review-types";
-import { calibrateFromShots } from "~/lib/production/review-calibration";
 import { withProductionContentLock } from "~/lib/production/content-write-lock";
 import {
   regenerateShot,
@@ -37,6 +36,8 @@ import {
 } from "~/server/agent/review";
 import { kickEngine, missingProductionError, applyControlMutation } from "./run-parts";
 import { buildRunStartInput } from "./run-start-input";
+import { runScriptRevisionProcedures } from "./run-script-revisions";
+import { runCalibrationProcedure } from "./run-calibration";
 import { validateRunStartWorkflows } from "~/server/agent/run-start-workflows";
 import { bindEpisodeToProject } from "~/server/workshop/repository";
 
@@ -246,6 +247,8 @@ export const runRouter = createTRPCRouter({
       const markdown = await reviseScript(ctx.user.id, input.projectId);
       return { markdown };
     }),
+
+  ...runScriptRevisionProcedures,
 
   /** 抽卡优选（FR-QA-04④ · #2612）：对同一镜头的 2~4 个候选任务逐张视觉评审，
    *  均分最高者为赢家。返回赢家与全部候选分数；imageUrl / taskId 由客户端经
@@ -464,16 +467,5 @@ export const runRouter = createTRPCRouter({
       return { humanVerdict: verdict };
     }),
 
-  /**
-   * 校准读数（只读，#2480）：扫镜头上「AI 视觉判定 + 人评分」都齐全的样本，
-   * 聚合总体偏差（AI 均分 vs 人评、MAE、判定一致率）与按维度偏差——调 rubric /
-   * 评审提示词的依据。不写任何状态；样本不足时各读数 null。
-   */
-  reviewCalibration: authedProcedure
-    .input(z.object({ projectId: z.string().min(1) }))
-    .query(async ({ ctx, input }) => {
-      const row = await productionRepository.getForUser(ctx.user.id, input.projectId);
-      const shots: Array<unknown> = row && Array.isArray(row.shots) ? row.shots : [];
-      return calibrateFromShots(shots);
-    }),
+  ...runCalibrationProcedure,
 });

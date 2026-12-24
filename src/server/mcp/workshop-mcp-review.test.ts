@@ -53,6 +53,10 @@ describe("工坊 MCP 评审/重出工具", () => {
       cancelTask: vi.fn(),
       reviewScript: vi.fn(() => Promise.resolve({ verdict: { pass: true }, history: [] })),
       reviseScript: vi.fn(() => Promise.resolve({ markdown: "# new" })),
+      listScriptRevisions: vi.fn(() => Promise.resolve({ versions: [] })),
+      restoreScriptRevision: vi.fn(() =>
+        Promise.resolve({ undoRevisionId: "rev2", markdown: "# old", restoredId: "rev1" }),
+      ),
       reviewShot: vi.fn(() => Promise.resolve({ verdict: { pass: false, issues: ["x"] } })),
       reviewShotImageReview: vi.fn(() => Promise.resolve({ verdict: { pass: true } })),
       reviewCharacter: vi.fn(() => Promise.resolve({ verdict: { pass: true } })),
@@ -74,6 +78,8 @@ describe("工坊 MCP 评审/重出工具", () => {
       expect.arrayContaining([
         "workshop_review_script",
         "workshop_revise_script",
+        "workshop_list_script_revisions",
+        "workshop_restore_script_revision",
         "workshop_review_shot",
         "workshop_review_shot_image",
         "workshop_review_character",
@@ -95,6 +101,23 @@ describe("工坊 MCP 评审/重出工具", () => {
     });
     expect(rv.isError, textOf(rv)).toBeFalsy();
     expect(media.reviseScript).toHaveBeenCalledWith({ sessionId: "s1" });
+
+    const lrev = await local.callTool({
+      name: "workshop_list_script_revisions",
+      arguments: { sessionId: "s1" },
+    });
+    expect(lrev.isError, textOf(lrev)).toBeFalsy();
+    expect(media.listScriptRevisions).toHaveBeenCalledWith({ sessionId: "s1" });
+
+    const rrev = await local.callTool({
+      name: "workshop_restore_script_revision",
+      arguments: { sessionId: "s1", revisionId: "rev1" },
+    });
+    expect(rrev.isError, textOf(rrev)).toBeFalsy();
+    expect(media.restoreScriptRevision).toHaveBeenCalledWith({
+      sessionId: "s1",
+      revisionId: "rev1",
+    });
 
     const shot = await local.callTool({
       name: "workshop_review_shot",

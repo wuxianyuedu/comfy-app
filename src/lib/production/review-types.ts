@@ -236,6 +236,8 @@ export type ScriptReviewState = {
   history: Array<ReviewVerdict>;
   /** 人工裁决（#2480）：`digest` 记裁决时剧本指纹，剧本变过 → 裁决作废。 */
   humanVerdict: HumanVerdict | null;
+  /** 判定被作废的时间（回退到历史版本时旧判定失效）；重新评审后清除。 */
+  invalidatedAt?: string;
   /** 当前有效判定；没评过 / 列里判定非法 → null。 */
   review: ReviewVerdict | null;
   /** 改写前的旧剧本全文（旧→新，超限从头裁剪）；缺省 = 还没有过 AI 改写。 */
@@ -273,11 +275,16 @@ export function normalizeScriptReviewState(raw: unknown): ScriptReviewState {
     })
     .filter((item): item is ScriptRevision => item !== null)
     .slice(-SCRIPT_REVISION_LIMIT);
+  const invalidatedAt =
+    typeof obj.invalidatedAt === "string" && obj.invalidatedAt.trim() !== ""
+      ? obj.invalidatedAt
+      : undefined;
   return {
     review: normalizeReviewVerdict(obj.review),
     history,
     revisions,
     humanVerdict: normalizeHumanVerdict(obj.humanVerdict),
+    ...(invalidatedAt === undefined ? {} : { invalidatedAt }),
   };
 }
 
@@ -301,7 +308,28 @@ export function applyScriptReview(prev: unknown, verdict: ReviewVerdict): Script
  */
 export function applyScriptHumanVerdict(prev: unknown, verdict: HumanVerdict): ScriptReviewState {
   const state = normalizeScriptReviewState(prev);
-  return { ...state, humanVerdict: verdict };
+  return {
+    review: state.review,
+    history: state.history,
+    revisions: state.revisions,
+    humanVerdict: verdict,
+  };
+}
+
+/**
+ * 作废当前评审判定与人工裁决：回退到历史版本时调用。旧判定不再
+ * 作为当前有效判定（`review` / `humanVerdict` 清空、`history` 清空），只留下
+ * `invalidatedAt` 供界面念出「已作废」；被作废的那份快照另存在回退前的版本行里。
+ */
+export function invalidateScriptReviewState(prev: unknown, at: string): ScriptReviewState {
+  const state = normalizeScriptReviewState(prev);
+  return {
+    review: null,
+    history: [],
+    revisions: state.revisions,
+    humanVerdict: null,
+    invalidatedAt: at,
+  };
 }
 
 /**

@@ -31,6 +31,10 @@ const startRun = vi.fn(() =>
 );
 const reviewScript = vi.fn(() => Promise.resolve({ verdict: { pass: true }, history: [] }));
 const reviseScript = vi.fn(() => Promise.resolve({ markdown: "# revised" }));
+const listScriptRevisions = vi.fn(() => Promise.resolve({ versions: [] }));
+const restoreScriptRevision = vi.fn(() =>
+  Promise.resolve({ undoRevisionId: "rev2", markdown: "# old", restoredId: "rev1" }),
+);
 const reviewShot = vi.fn(() => Promise.resolve({ verdict: { pass: true } }));
 const reviewShotImageReview = vi.fn(() => Promise.resolve({ verdict: { pass: true } }));
 const reviewCharacter = vi.fn(() => Promise.resolve({ verdict: { pass: true } }));
@@ -88,6 +92,8 @@ vi.mock("~/server/api/workshop-media-executor", () => ({
     startRun,
     reviewScript,
     reviseScript,
+    listScriptRevisions,
+    restoreScriptRevision,
     reviewShot,
     reviewShotImageReview,
     reviewCharacter,
@@ -189,6 +195,26 @@ describe("workshop router media procedures", () => {
     const res = await caller().reviewScript({ sessionId: "s1" });
     expect(reviewScript).toHaveBeenCalledWith({ sessionId: "s1" });
     expect(res).toEqual({ verdict: { pass: true }, history: [] });
+  });
+
+  it("listScriptRevisions / restoreScriptRevision delegate to app media executor", async () => {
+    const listed = await caller().scriptRevisions({ sessionId: "s1" });
+    expect(listScriptRevisions).toHaveBeenCalledWith({ sessionId: "s1" });
+    expect(listed).toEqual({ versions: [] });
+
+    const restored = await caller().restoreScriptRevision({
+      sessionId: "s1",
+      revisionId: "rev1",
+    });
+    expect(restoreScriptRevision).toHaveBeenCalledWith({
+      sessionId: "s1",
+      revisionId: "rev1",
+    });
+    expect(restored).toEqual({
+      undoRevisionId: "rev2",
+      markdown: "# old",
+      restoredId: "rev1",
+    });
   });
 
   it("reviseScript delegates to app media executor", async () => {

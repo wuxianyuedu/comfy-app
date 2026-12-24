@@ -117,6 +117,8 @@ export const HELP = `用法:
   pnpm agent:film --new "一句话创意" [--url <appBase>]               # 自建项目后立即发起成片
   评审/重出（需 --session <sessionId>，走应用内同一执行器）:
   --review-script | --revise-script
+  --script-revisions                   列出剧本历史版本（读 workshop.scriptRevisions）
+  --restore-script-revision <versionId> 回退到指定历史版本（当前版先留档，旧判定作废）
   --review-shot <shotId> | --review-shot-image <shotId> | --review-character <characterId>
   --autoselect-shot <shotId> --task-ids <id1,id2,...>
   --regenerate-shot <shotId> --mode gacha|reprompt [--new-prompt "..."]

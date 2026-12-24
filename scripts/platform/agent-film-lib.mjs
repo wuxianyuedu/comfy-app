@@ -29,7 +29,8 @@ export function defaultBaseUrl(root = resolveRepoRoot()) {
  *   pause:boolean; resume:boolean; approve:boolean; cancel:boolean;
  *   pollMs:number; timeoutMs:number; dryRun:boolean; json:boolean;
  *   status:boolean; listProjects:boolean; newProject:string;
- *   reviewScript:boolean; reviseScript:boolean; reviewShot:string; reviewShotImage:string; reviewCharacter:string;
+ *   reviewScript:boolean; reviseScript:boolean; scriptRevisions:boolean; restoreScriptRevision:string;
+ *   reviewShot:string; reviewShotImage:string; reviewCharacter:string;
  *   autoselectShot:string; taskIds:string[]; regenerateShot:string; regenMode:"gacha"|"reprompt"; newPrompt:string;
  *   help?:boolean; unknown?:string[];
  * }} FilmCliOpts
@@ -85,6 +86,8 @@ export function parseArgs(argv) {
     newProject: "",
     reviewScript: false,
     reviseScript: false,
+    scriptRevisions: false,
+    restoreScriptRevision: "",
     reviewShot: "",
     reviewShotImage: "",
     reviewCharacter: "",

@@ -15,7 +15,15 @@ const workshopRepo = vi.hoisted(() => ({
   updateState: vi.fn(() => Promise.resolve(undefined)),
 }));
 
+const scriptRevisions = vi.hoisted(() => ({
+  listScriptRevisions: vi.fn(() => Promise.resolve({ versions: [] })),
+  restoreScriptRevision: vi.fn(() =>
+    Promise.resolve({ undoRevisionId: "rev2", markdown: "# old", restoredId: "rev1" }),
+  ),
+}));
+
 vi.mock("~/server/agent/review", () => review);
+vi.mock("~/server/agent/script-revisions", () => scriptRevisions);
 vi.mock("~/server/workshop/repository", () => workshopRepo);
 
 import { reviewMethods, writeBackImageToSession } from "./workshop-media-executor-review";
@@ -33,6 +41,14 @@ describe("workshop-media-executor-review", () => {
 
     await expect(m.reviseScript({ sessionId: "s1" })).resolves.toEqual({ markdown: "# revised" });
     expect(review.reviseScript).toHaveBeenCalledWith("u1", "p1");
+
+    await expect(m.listScriptRevisions?.({ sessionId: "s1" })).resolves.toEqual({ versions: [] });
+    expect(scriptRevisions.listScriptRevisions).toHaveBeenCalledWith("u1", "p1");
+
+    await expect(
+      m.restoreScriptRevision?.({ sessionId: "s1", revisionId: "rev1" }),
+    ).resolves.toEqual({ undoRevisionId: "rev2", markdown: "# old", restoredId: "rev1" });
+    expect(scriptRevisions.restoreScriptRevision).toHaveBeenCalledWith("u1", "p1", "rev1");
 
     await expect(m.reviewShot({ sessionId: "s1", shotId: "shot-1" })).resolves.toEqual({
       verdict: { pass: true, score: 90 },
