@@ -14,6 +14,12 @@ const TAIL_LINES = 15;
 /** 绿步引用判据自己的话时留多少字（一行判决要读得下去）。 */
 const CONCLUSION_MAX = 90;
 
+/**
+ * 把判据的结论句压成一行里读得完的长度。
+ *
+ * @param {string | null | undefined} line
+ * @returns {string}
+ */
 export function compact(line) {
   const s = String(line ?? "").trim();
   if (s.length <= CONCLUSION_MAX) {
