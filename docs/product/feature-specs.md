@@ -3676,8 +3676,15 @@
 - 行为与验收：① `renderShot` 建一行历史后交进程内串行运行器，立即返回 PENDING 行；
   ② 进度经 SSE 推送（`use-codefilm-render-streams`），不新增第二套状态体系；
   ③ `cancelRender` 对排队中与进行中都生效，进行中的进程树按宿主既有的回收出口整树收；
-  ④ `adoptRender` 只挪采用指针、不删历史；⑤ 工作台镜头卡展示逐镜历史与采用态。
+  ④ `adoptRender` 只挪采用指针、不删历史；⑤ 工作台镜头卡展示逐镜历史与采用态；
+  ⑥ 机器面同批可达：MCP 提供 `codefilm_start_render` / `codefilm_get_status` /
+  `codefilm_cancel` / `codefilm_get_film` 四个薄工具，CLI 提供 `pnpm agent:codefilm start`
+  与 `status` 两个子命令；合同可直接启动逐镜渲染、有界轮询进度（等待到上限回 `pending`，
+  与真实失败分开）、取消、取回成片地址 / 磁盘路径与各镜采用版本，不重建执行栈；
+  三个既有合同工具（生成 / 校验 / 预览）失败统一 `{ ok:false, error, issues }`。
 - 落点：`src/server/api/routers/code-film.ts`、`src/server/codefilm/render-runner.ts`、
+  `src/server/codefilm/machine-surface.ts`、`src/server/mcp/codefilm-tools.ts`、
+  `scripts/platform/agent-codefilm.mjs`、
   `src/components/studio/codefilm/hooks/use-codefilm-render-streams.ts`。
 
 #### FR-CF-05 渲染后端

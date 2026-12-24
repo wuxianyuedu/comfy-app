@@ -169,6 +169,14 @@
       "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "agent-codefilm-lib.mjs": {
+      "what": "代码成片 CLI 的纯逻辑层：参数解析 / tRPC 调用构造 / 回包解析 / 展示与退码，被 agent-codefilm.mjs 静态 import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "agent-codefilm.mjs": {
+      "what": "对外 CLI 的代码成片入口：start / status 动词，经运行中的应用机器接口入队、查状态并取成片路径",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
     "agent-film-http-lib.mjs": {
       "what": "对外 CLI 的 HTTP 错误解析纯逻辑层：从 tRPC 错误信封取完整可行动消息，被 agent-film-lib.mjs 静态 import",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"

@@ -31,6 +31,9 @@ vi.mock("~/server/mcp/workshop-mcp", () => ({
 vi.mock("~/server/api/workshop-media-executor", () => ({
   createAppMediaExecutor: () => undefined,
 }));
+vi.mock("~/server/api/codefilm-mcp-executor", () => ({
+  createAppCodeFilmExecutor: () => undefined,
+}));
 
 import { DELETE, GET, POST } from "./route";
 

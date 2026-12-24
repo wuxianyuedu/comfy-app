@@ -10,6 +10,7 @@
     "check:standalone": "node scripts/gates/check-standalone-cli.mjs",
     "agent:film": "node scripts/platform/agent-film.mjs",
     "agent:status": "node scripts/platform/agent-film.mjs --status",
+    "agent:codefilm": "node scripts/platform/agent-codefilm.mjs",
     "agent:index": "node scripts/platform/agent-index.mjs",
     "check": "pnpm run lint && pnpm run typecheck",
     "db:generate": "drizzle-kit generate",
