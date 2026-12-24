@@ -9,15 +9,16 @@ export function collectDialogueTracks(
   shots: Array<{ duration: number | null; params: unknown }>,
   fallbackDuration: number,
   enabled: boolean,
+  starts?: ReadonlyArray<number>,
 ): Array<DialogueTrack> {
   const tracks: Array<DialogueTrack> = [];
   let cursor = 0;
-  for (const shot of enabled ? shots : []) {
+  for (const [index, shot] of (enabled ? shots : []).entries()) {
     const audioUrl = audioPathOfParams(shot.params);
     if (audioUrl !== null) {
       const disk = artifactDiskPath(audioUrl, generatedRoot());
       if (disk !== null) {
-        tracks.push({ file: disk, start: cursor });
+        tracks.push({ file: disk, start: starts?.[index] ?? cursor });
       }
     }
     cursor += shot.duration ?? fallbackDuration;

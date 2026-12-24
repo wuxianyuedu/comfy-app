@@ -128,4 +128,27 @@ describe("createFilmFromProject · 成片参数", () => {
     const filmInput = filmRepo.create.mock.calls[0]?.[0] ?? {};
     expect(filmInput.styleSlug).toBeNull();
   });
+
+  it("把镜头的 transition 与 continuityFromShotId 带进镜头参数（合成转场可读取）", async () => {
+    prodRepo.getForUser.mockResolvedValue({
+      ...PROD_ROW,
+      shots: [
+        { ...PROD_ROW.shots[0]!, id: "s1", index: 0, transition: "dissolve" },
+        {
+          ...PROD_ROW.shots[0]!,
+          id: "s2",
+          index: 1,
+          continuityFromShotId: "s1",
+          transition: "fade",
+        },
+      ],
+    });
+    await createFilmFromProject({ userId: "u1", projectId: "p1" });
+    const shots = createdShotArgs();
+    expect(shots[0]!.params).toMatchObject({ transition: "dissolve" });
+    expect(shots[1]!.params).toMatchObject({
+      continuityFromShotId: "s1",
+      transition: "fade",
+    });
+  });
 });
