@@ -205,6 +205,84 @@ function collectStagedFiles() {
   return face;
 }
 
+/**
+ * 纯 import / 改名变化不构成「改动了视图热点」：目录搬迁与 import 路径更新会让整份
+ * 既有热点文件进入 touched 面，但函数体没变，不该拿存量超限来拦一次纯搬迁。
+ * 判据：当前内容与 HEAD 旧内容在去掉 import / export-from 语句后逐字相同 ⇒ 跳过。
+ *
+ * @param {string[]} files 暂存触及文件
+ * @returns {string[]} 需要判热点（函数体 / props / imports 有实质变化）的文件
+ */
+function substantiveFiles(files) {
+  const status = spawnSync(
+    "git",
+    ["-c", "core.quotePath=false", "diff", "--cached", "--name-status", "-M", "-z"],
+    { cwd: ROOT, encoding: "utf8", timeout: 15_000, maxBuffer: 64 * 1024 * 1024 },
+  );
+  /** @type {Map<string, string>} */
+  const renamedFrom = new Map();
+  if (status.status === 0) {
+    const tokens = String(status.stdout).split("\0");
+    for (let i = 0; i < tokens.length;) {
+      const code = tokens[i] ?? "";
+      if (code === "") {
+        i += 1;
+        continue;
+      }
+      if (code.startsWith("R")) {
+        renamedFrom.set(tokens[i + 2] ?? "", tokens[i + 1] ?? "");
+        i += 3;
+      } else {
+        i += 2;
+      }
+    }
+  }
+  /** @param {string} src */
+  const stripImports = (src) => {
+    const out = [];
+    let inBlock = false;
+    for (const line of src.split(/\r?\n/)) {
+      if (inBlock) {
+        if (/["'];?\s*$/.test(line)) {
+          inBlock = false;
+        }
+        continue;
+      }
+      if (/^\s*import\b/.test(line)) {
+        if (!/["'];?\s*$/.test(line)) {
+          inBlock = true;
+        }
+        continue;
+      }
+      if (/^\s*export\b.*\bfrom\s+["']/.test(line)) {
+        if (!/["'];?\s*$/.test(line)) {
+          inBlock = true;
+        }
+        continue;
+      }
+      out.push(line);
+    }
+    return out.join("\n");
+  };
+  return files.filter((rel) => {
+    const oldRel = renamedFrom.get(rel) ?? rel;
+    const old = spawnSync("git", ["show", `HEAD:${oldRel}`], {
+      cwd: ROOT,
+      encoding: "utf8",
+      timeout: 15_000,
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    if (old.status !== 0) {
+      return true;
+    }
+    const curPath = path.join(ROOT, rel);
+    if (!fs.existsSync(curPath)) {
+      return true;
+    }
+    return stripImports(fs.readFileSync(curPath, "utf8")) !== stripImports(String(old.stdout));
+  });
+}
+
 /** @param {{kind:string, rel:string, name:string, value:number, max:number, line:number}} i */
 function printIssue(i) {
   if (i.kind === "imports") {
@@ -232,7 +310,12 @@ function main(parsed, opts = {}) {
       console.error("[view-hotspots] ✗ 读不到暂存清单（git 失败）—— 这一格没判，不构成证据。");
       return 2;
     }
-    files = stagedFiles;
+    files = substantiveFiles(stagedFiles);
+    if (files.length !== stagedFiles.length) {
+      console.log(
+        `[view-hotspots] 仅改 import / 路径搬迁的 ${stagedFiles.length - files.length} 份文件不判热点（函数体未变）`,
+      );
+    }
     if (files.length === 0) {
       console.log(
         "[view-hotspots] ✓ 本次提交未触及视图热点扫描面（src/components|src/hooks|src/features），跳过。",

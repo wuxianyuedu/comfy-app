@@ -24,8 +24,12 @@ const APP_URL = process.env.COMFYAPP_URL ?? `http://${LOOPBACK_HOST}:${resolveAp
 
 async function main() {
   const { buildWorkshopMcpServer } = await import("@/server/mcp/workshop-mcp");
-  const { createHttpMediaExecutor } = await import("@/server/workshop/app-client");
-  const server = buildWorkshopMcpServer({ media: createHttpMediaExecutor(APP_URL) });
+  const { createHttpMediaExecutor, createHttpCodeFilmExecutor } =
+    await import("@/server/workshop/app-client");
+  const server = buildWorkshopMcpServer({
+    media: createHttpMediaExecutor(APP_URL),
+    codefilm: createHttpCodeFilmExecutor(APP_URL),
+  });
   const transport = new StdioServerTransport();
   await server.connect(transport);
   console.error(

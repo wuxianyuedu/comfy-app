@@ -106,7 +106,7 @@ export const SERVER_INSTRUCTIONS = `工坊（Workshop）创作流水线工具集
 六、评审与重出：workshop_review_script、workshop_revise_script、workshop_list_script_revisions、workshop_restore_script_revision、workshop_review_shot、workshop_review_shot_image、workshop_review_character、workshop_autoselect_shot、workshop_regenerate_shot（mode=gacha|reprompt，可选 newPrompt）。
 七、自主执行与费用：workshop_estimate_run（只读预估次数与费用，建议自主成片前先看）、workshop_get_run_status（只读查看 run 状态与下一步动作）、workshop_run_to_next_stop（启动并跑到下一停点）、workshop_run_pause、workshop_run_resume、workshop_run_approve、workshop_run_cancel。
 八、系列 / 集 / 资产目录：workshop_list_series、workshop_create_series、workshop_list_episodes、workshop_create_episode、workshop_list_series_assets、workshop_create_series_asset、workshop_link_series_asset、workshop_unlink_series_asset、workshop_promote_character_to_series、workshop_list_assets、workshop_add_to_asset_library。
-九、工作流与 codefilm：workshop_set_comfy_workflow（配置 ComfyUI 通道）、codefilm_generate_contract、codefilm_validate_contract、codefilm_preview_shots。
+九、工作流与 codefilm：workshop_set_comfy_workflow（配置 ComfyUI 通道）、codefilm_generate_contract、codefilm_validate_contract、codefilm_preview_shots、codefilm_start_render（保存合同并逐镜入队，立即回影片 id）、codefilm_get_status（可带 wait / waitSeconds 等完成，超时回 pending 不是失败）、codefilm_cancel（取消单次渲染或整片进行中的渲染）、codefilm_get_film（取成片地址 / 路径与各镜采用版本）。
 推荐用法：自主成片前先 workshop_estimate_run；改剧本先 workshop_preview_script_impact 再 workshop_apply_script_impact；长任务（生图 / 视频 / 合成）用返回的 taskId 走 workshop_poll_task（超时不是失败，可继续等）或 workshop_get_task_status / workshop_cancel_task；生图后可用 workshop_get_image 或 returnImage 看图确认再决定是否重出。
 每个会话绑定一个界面项目（projectId）：人与 AI 读写同一份 production——外部 AI 写入的内容在界面刷新即见，界面里的改动 AI 下一次 workshop_get_session 就能读到。`;
 

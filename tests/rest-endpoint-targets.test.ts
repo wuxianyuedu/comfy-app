@@ -3,6 +3,9 @@
  * 吞成「没有技能」，界面空态而判据全绿。判据：`src/**` 剥注释后每个 `/api/` 字面量须在 `src/app/…/route.ts`
  * 找到落点（段数对齐、`[x]`/`[...x]`/`${…}` 作通配）；`}` 形态也默认判，上游按整条地址登记放行（台账 E9）。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source src/
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";

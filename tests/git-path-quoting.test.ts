@@ -3,6 +3,9 @@
  * 本仓 38 份 `docs/` 文件名受影响。本机全局关了、CI runner 全默认 ⇒ 同份代码本机绿平台红且读数正常（PR #2270）。
  * 用例强制 `quotePath=true` 复现，不靠宿主机配置。三口径：改动面、`--staged` 暂存面、静态守卫（`-c core.quotePath=false` 或 `-z`，豁免登记）。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source scripts/
 import { execFileSync } from "node:child_process";
 import {
   existsSync,

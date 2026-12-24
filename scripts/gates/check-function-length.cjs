@@ -22,6 +22,7 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
+const { spawnSync } = require("node:child_process");
 const { readStagedPaths, skipUnlessStagedTouches } = require("./gate-scan-read.cjs");
 const { gateFail, gatePass, indentItems } = require("../ci/ci-log.mjs");
 const { addedFiles, changedModifiedFiles, resolveBaseRef } = require("./file-size-ratchet.cjs");
@@ -53,6 +54,78 @@ if (STAGED && !REPORT_ONLY) {
  * 增量档要扫的文件：本次暂存改动里落在扫描面（`src/**`）的源文件（不含测试）。
  * 读不到暂存清单 = 判据没跑成（fail-closed，退 2）。
  */
+const stripImportsForFace = (src) => {
+  const out = [];
+  let inBlock = false;
+  for (const line of src.split(/\r?\n/)) {
+    if (inBlock) {
+      if (/["'];?\s*$/.test(line)) {
+        inBlock = false;
+      }
+      continue;
+    }
+    if (/^\s*import\b/.test(line)) {
+      if (!/["'];?\s*$/.test(line)) {
+        inBlock = true;
+      }
+      continue;
+    }
+    if (/^\s*export\b.*\bfrom\s+["']/.test(line)) {
+      if (!/["'];?\s*$/.test(line)) {
+        inBlock = true;
+      }
+      continue;
+    }
+    out.push(line);
+  }
+  return out.join("\n");
+};
+
+/** 仅 import / 路径改名变化的文件不算「改动了函数」：目录搬迁不回头判存量长函数。 */
+function hasSubstantiveBodyChange(rel) {
+  const status = spawnSync(
+    "git",
+    ["-c", "core.quotePath=false", "diff", "--cached", "--name-status", "-M", "-z"],
+    { cwd: ROOT, encoding: "utf8", timeout: 15_000, maxBuffer: 64 * 1024 * 1024 },
+  );
+  let oldRel = rel;
+  if (status.status === 0) {
+    const tokens = String(status.stdout).split("\0");
+    for (let i = 0; i < tokens.length;) {
+      const code = tokens[i] ?? "";
+      if (code === "") {
+        i += 1;
+        continue;
+      }
+      if (code.startsWith("R")) {
+        if ((tokens[i + 2] ?? "") === rel) {
+          oldRel = tokens[i + 1] ?? rel;
+        }
+        i += 3;
+      } else {
+        i += 2;
+      }
+    }
+  }
+  const old = spawnSync("git", ["show", `HEAD:${oldRel}`], {
+    cwd: ROOT,
+    encoding: "utf8",
+    timeout: 15_000,
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  if (old.status !== 0) {
+    return true;
+  }
+  const curPath = path.join(ROOT, rel);
+  if (!fs.existsSync(curPath)) {
+    return true;
+  }
+  return (
+    stripImportsForFace(fs.readFileSync(curPath, "utf8")) !==
+    stripImportsForFace(String(old.stdout))
+  );
+}
+
 function changedSourceFiles() {
   const staged = readStagedPaths(ROOT);
   if (staged === null) {
@@ -72,6 +145,9 @@ function changedSourceFiles() {
       continue;
     }
     if (!fs.existsSync(path.join(ROOT, rel))) {
+      continue;
+    }
+    if (!hasSubstantiveBodyChange(rel)) {
       continue;
     }
     out.push(rel);

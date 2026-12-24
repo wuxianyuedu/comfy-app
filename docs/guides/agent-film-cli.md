@@ -8,7 +8,8 @@
 > `--help` 的旗标集合由 `tests/agent-film-options.test.ts` 对账。配套文档：
 > [工坊 MCP 支持](../workshop-mcp.md)（逐阶段工具与交接）、
 > [《出端之刃》制作 playbook](production-playbook-chuduan-zhi-ren.md)（五步工作流）、
-> [AI 短片五步工作流](ai-short-film-workflow.md)。
+> [AI 短片五步工作流](ai-short-film-workflow.md)、
+> [代码成片 CLI](agent-codefilm-cli.md)（`pnpm agent:codefilm`：合同 → 逐镜渲染 → 成片路径）。
 
 ## 1. 前置条件
 

@@ -1,12 +1,25 @@
+/* sequential-await: 有界轮询按间隔顺序等应用返回最新状态，避免并发重复请求 */
 /**
  * HTTP 工坊媒体执行器：供 stdio MCP 调用运行中的应用。
  *
  * 通过 tRPC HTTP 端点把媒体执行请求交给应用内的同一入口，避免在 MCP 进程里
  * 直投 ComfyUI/API（第二条执行栈）。
  */
+import { clamp } from "~/lib/clamp";
 import { safeFetch } from "~/lib/network/outbound-url-core";
 import { isRecord } from "~/lib/is-record";
 
+import type {
+  CodeFilmCancelInput,
+  CodeFilmCancelResult,
+  CodeFilmExecutor,
+  CodeFilmResult,
+  CodeFilmResultInput,
+  CodeFilmStartInput,
+  CodeFilmStartResult,
+  CodeFilmStatusInput,
+  CodeFilmStatusResult,
+} from "~/server/mcp/codefilm-executor";
 import type {
   AddToAssetLibraryInput,
   CreateEpisodeInput,
@@ -189,6 +202,65 @@ export function createHttpMediaExecutor(baseUrl: string): WorkshopMediaExecutor 
     },
     async addToAssetLibrary(input: AddToAssetLibraryInput): Promise<unknown> {
       return post(baseUrl, "/api/trpc/workshop.addToAssetLibrary", input);
+    },
+  };
+}
+
+const CODE_FILM_POLL_MS = 1000;
+
+async function codeFilmSleep(ms: number): Promise<void> {
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+/** stdio / 独立 HTTP MCP 的代码成片执行器：经 tRPC 调运行中的应用同一套服务函数。 */
+export function createHttpCodeFilmExecutor(baseUrl: string): CodeFilmExecutor {
+  async function readStatus(
+    filmId: string,
+    wait: boolean,
+    waitSeconds: number | undefined,
+  ): Promise<CodeFilmStatusResult> {
+    const wantsWait = wait || waitSeconds !== undefined;
+    const budget = clamp(waitSeconds ?? 50, 1, 60);
+    const deadline = Date.now() + (wantsWait ? budget * 1000 : 0);
+    let status = await get<CodeFilmStatusResult>(baseUrl, "/api/trpc/codeFilm.renderStatus", {
+      filmId,
+    });
+    if (wantsWait) {
+      while (status.pending && Date.now() < deadline) {
+        await codeFilmSleep(CODE_FILM_POLL_MS);
+        status = await get<CodeFilmStatusResult>(baseUrl, "/api/trpc/codeFilm.renderStatus", {
+          filmId,
+        });
+      }
+      return status.pending ? { ...status, timedOut: true } : status;
+    }
+    return status;
+  }
+
+  return {
+    async startRender(input: CodeFilmStartInput): Promise<CodeFilmStartResult> {
+      return post<CodeFilmStartResult>(baseUrl, "/api/trpc/codeFilm.startRender", {
+        contract: input.contract,
+        filmId: input.filmId,
+        projectId: input.projectId,
+        title: input.title,
+      });
+    },
+    async getStatus(input: CodeFilmStatusInput): Promise<CodeFilmStatusResult> {
+      return readStatus(input.filmId, input.wait === true, input.waitSeconds);
+    },
+    async cancel(input: CodeFilmCancelInput): Promise<CodeFilmCancelResult> {
+      return post<CodeFilmCancelResult>(baseUrl, "/api/trpc/codeFilm.cancelFilmRender", {
+        filmId: input.filmId,
+        renderId: input.renderId,
+      });
+    },
+    async getFilm(input: CodeFilmResultInput): Promise<CodeFilmResult> {
+      return get<CodeFilmResult>(baseUrl, "/api/trpc/codeFilm.filmResult", {
+        filmId: input.filmId,
+      });
     },
   };
 }

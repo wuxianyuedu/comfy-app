@@ -3,6 +3,9 @@
  * 为什么值得存在：同一布局曾有 7 份实现，两份对同一输入结论相反 —— `compose-steps.ts` 不剥 `api/` 段（合成必败），`firstframe.ts` 剥了（一直好）；修一处不等于修完。
  * `media-source.server.ts` 缺 `path.sep` 边界、`.ps1` 有异语言允许根（搬根不会跟动）；UI 文案的 `public/generated/` 不扫，#12 搬根须一起改。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source src/
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";

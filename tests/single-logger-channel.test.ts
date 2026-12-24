@@ -30,6 +30,9 @@
  * （「旧实现自己 `console.log` 拼行」就是一句解释），拿原文判 `not.toMatch` 会红在那句
  * 解释上；正向那半反过来 —— 针脚只住在注释里时它照样念绿。两边都是「判据在判解释文字」。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source src/
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";

@@ -3,6 +3,9 @@
  * 与 OAuth 占位都是空串（`emptyStringAsUndefined`），报错 `Invalid environment variables` 且发生在 `✓ Ready`
  * **之后**。钉两条契约：`pnpm env:init` 生成的内容真过 `checkEnvFile`；`dev.mjs`/`start.mjs` 起 Next 前预检退出。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source scripts/
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";

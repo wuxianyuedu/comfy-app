@@ -4,6 +4,9 @@
 // `fetchCache` / `dynamicParams` 一律报错；同步读文件 / 进程快照的 GET 不再自动
 // 动态，必须 `await connection()` 才是「等真实请求」。两条都是**构建期才会红**的
 // 形态，这里用源码契约提前钉住。
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source src/
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
