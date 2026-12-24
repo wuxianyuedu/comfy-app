@@ -39,6 +39,7 @@ type ButtonState = {
 };
 
 function buttonState(view: ComfyQueueView): ButtonState {
+  const external = view.external ?? 0;
   if (view.running !== null) {
     const waiting = view.queued + view.comfy.pending;
     return {
@@ -49,6 +50,9 @@ function buttonState(view: ComfyQueueView): ButtonState {
   const waiting = view.queued + view.comfy.pending;
   if (waiting > 0) {
     return { label: `排队 ${waiting}`, tone: "queued" };
+  }
+  if (external > 0) {
+    return { label: `外部任务 ${external}`, tone: "queued" };
   }
   return { label: "空闲", tone: "idle" };
 }
@@ -78,6 +82,11 @@ const DetailLines = ({ view }: { view: ComfyQueueView }) => {
         <span className="bg-subtle text-ink-soft rounded-full px-2 py-0.5">
           ComfyUI 排队 {view.comfy.pending}
         </span>
+        {(view.external ?? 0) > 0 ? (
+          <span className="bg-subtle text-ink-soft rounded-full px-2 py-0.5">
+            外部任务 {view.external}
+          </span>
+        ) : null}
         <span className="bg-subtle text-ink-soft rounded-full px-2 py-0.5">
           本应用排队 {view.queued}
         </span>

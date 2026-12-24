@@ -482,6 +482,7 @@ describe("comfy-queue-store", () => {
     expect(mod.getComfyQueueServerSnapshot()).toEqual({
       online: false,
       comfy: { running: 0, pending: 0 },
+      external: 0,
       running: null,
       queued: 0,
       elapsedMs: null,

@@ -76,6 +76,8 @@ function fakeRepo(overrides: Record<string, unknown> = {}) {
     finalizeFailure: vi.fn(() => Promise.resolve("written" as const)),
     /* SAFETY: 类型断言已复核 */
     listQueuedIds: vi.fn(() => Promise.resolve([] as Array<string>)),
+    /* SAFETY: 类型断言已复核 */
+    listActivePromptIds: vi.fn(() => Promise.resolve([] as Array<string>)),
     ...overrides,
   };
 }
@@ -131,7 +133,11 @@ beforeEach(() => {
   vi.mocked(fin.finalizeFailure).mockResolvedValue(undefined);
   vi.mocked(ws.connect).mockResolvedValue(undefined);
   // 每个用例默认注入一份「什么都领不到」的假仓储 + inline 归属。
-  mod.configureDispatch({ taskRepo: fakeRepo(), owner: "inline" });
+  mod.configureDispatch({
+    taskRepo: fakeRepo(),
+    owner: "inline",
+    readComfyQueue: () => Promise.resolve(null),
+  });
   runner.configureRunner({
     taskRepo: runnerPersist,
     log: { warn: runnerWarn },
@@ -306,6 +312,60 @@ describe("领取 → 提交（两种载荷都只交 comfy-cli）", () => {
     expect(state().pendingDispatch.has("t-raw")).toBe(true);
     expect(typeof state().startedAt.get("t-raw")).toBe("number");
     expect(logsOf("t-raw").some((m) => m.includes("任务已从队列领取"))).toBe(true);
+  });
+
+  it("入队前 /queue 里有非本应用 prompt：任务日志与应用日志都提示外部任务，且不阻断入队", async () => {
+    openWs();
+    const repo = fakeRepo({
+      claimNextQueued: vi.fn(() => Promise.resolve(["t-ext"])),
+      findExecJob: vi.fn((): Promise<ExecJobRow> =>
+        Promise.resolve({ workflowName: "w", execPayload: { nodes: [] }, params: {} }),
+      ),
+      listActivePromptIds: vi.fn(() => Promise.resolve(["own-prompt"])),
+    });
+    mod.configureDispatch({
+      taskRepo: repo,
+      owner: "inline",
+      readComfyQueue: () =>
+        Promise.resolve({
+          queue_running: [{ prompt_id: "own-prompt" }],
+          queue_pending: [{ prompt_id: "ext-1" }, { prompt_id: "ext-2" }],
+        }),
+    });
+
+    expect(await mod.claimAndDispatchOnce()).toBe("t-ext");
+    expect(cli.executeViaComfyCli).toHaveBeenCalled();
+    const taskLogs = logsOf("t-ext").join("\n");
+    expect(taskLogs).toContain("ComfyUI 里有外部任务");
+    expect(taskLogs).toContain("2 个非本应用提交的 prompt");
+    const { logger } = await import("~/lib/core/logger");
+    expect(
+      vi
+        .mocked(logger.warn)
+        .mock.calls.some(
+          (call) => typeof call[0] === "string" && call[0].includes("ComfyUI 里有外部任务"),
+        ),
+    ).toBe(true);
+  });
+
+  it("入队前 /queue 只有本应用自己的 prompt：不报外部任务", async () => {
+    openWs();
+    const repo = fakeRepo({
+      claimNextQueued: vi.fn(() => Promise.resolve(["t-own"])),
+      findExecJob: vi.fn((): Promise<ExecJobRow> =>
+        Promise.resolve({ workflowName: "w", execPayload: { nodes: [] }, params: {} }),
+      ),
+      listActivePromptIds: vi.fn(() => Promise.resolve(["own-prompt"])),
+    });
+    mod.configureDispatch({
+      taskRepo: repo,
+      owner: "inline",
+      readComfyQueue: () =>
+        Promise.resolve({ queue_running: [{ prompt_id: "own-prompt" }], queue_pending: [] }),
+    });
+
+    expect(await mod.claimAndDispatchOnce()).toBe("t-own");
+    expect(logsOf("t-own").some((m) => m.includes("ComfyUI 里有外部任务"))).toBe(false);
   });
 
   it("API 格式载荷（无 nodes）走 prompt 字段，不冒充 UI 图（ISSUE #6262）", async () => {

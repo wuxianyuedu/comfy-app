@@ -35,6 +35,7 @@ const COMFY_QUEUE_FALLBACK_MS = 15_000;
 const EMPTY: ComfyQueueStatus = {
   online: false,
   comfy: { running: 0, pending: 0 },
+  external: 0,
   running: null,
   queued: 0,
 };
@@ -74,6 +75,7 @@ function publish(next: ComfyQueueView): void {
     snapshot.queued === next.queued &&
     snapshot.comfy.running === next.comfy.running &&
     snapshot.comfy.pending === next.comfy.pending &&
+    (snapshot.external ?? 0) === (next.external ?? 0) &&
     sameRunning(snapshot.running, next.running) &&
     snapshot.elapsedMs === next.elapsedMs &&
     snapshot.syncedAt === next.syncedAt
@@ -141,6 +143,7 @@ function parseStatus(data: unknown): ComfyQueueStatus {
       running: numberOr(comfy.running, 0),
       pending: numberOr(comfy.pending, 0),
     },
+    external: numberOr(data.external, 0),
     running: parseRunning(data.running),
     queued: numberOr(data.queued, 0),
   };

@@ -8,6 +8,7 @@
 import { useSyncExternalStore } from "react";
 
 import { formatDurationMs } from "~/lib/progress";
+import { externalQueueNotice } from "~/lib/comfyui/external-queue";
 import {
   COMFY_QUEUE_POLL_MS,
   subscribeComfyQueue,
@@ -34,41 +35,65 @@ export type ComfyQueueNotice = {
   title: string;
 };
 
+function nonNullLines(parts: Array<string | null>): Array<string> {
+  return parts.filter((part): part is string => part !== null);
+}
+
+function pendingOnlyNotice(waiting: number, external: number): ComfyQueueNotice | null {
+  if (waiting === 0 && external === 0) {
+    return null;
+  }
+  const textParts = nonNullLines([
+    external > 0 ? `外部任务 ${String(external)}` : null,
+    waiting > 0 ? `排队 ${String(waiting)}` : null,
+  ]);
+  const titleParts = nonNullLines([
+    external > 0 ? externalQueueNotice(external) : null,
+    waiting > 0 ? `ComfyUI 队列里有 ${String(waiting)} 个任务待执行` : null,
+  ]);
+  return { text: textParts.join(" · "), title: titleParts.join("\n") };
+}
+
+function runningNotice(
+  view: ComfyQueueView,
+  running: NonNullable<ComfyQueueView["running"]>,
+  waiting: number,
+  external: number,
+): ComfyQueueNotice {
+  const elapsed = formatElapsed(view.elapsedMs ?? 0);
+  const head = nonNullLines([elapsed, running.workflowName ?? null, running.model ?? null]).filter(
+    (part) => part !== "",
+  );
+  const suffix = nonNullLines([
+    waiting > 0 ? `排队 ${String(waiting)}` : null,
+    external > 0 ? `外部任务 ${String(external)}` : null,
+  ]);
+  const base = `▶ ${head.join(" · ")}`;
+  const text = suffix.length > 0 ? `${base}（${suffix.join(" · ")}）` : base;
+  const title = nonNullLines([
+    `正在执行：${running.workflowName ?? "（未知工作流）"}`,
+    running.model === null ? "模型：未能从本次工作流里识别" : `模型：${running.model}`,
+    `已运行：${elapsed}　进度：${running.progress}%`,
+    running.nodeType === null ? null : `当前节点：${running.nodeType}`,
+    `ComfyUI 队列：运行 ${String(view.comfy.running)} · 排队 ${String(view.comfy.pending)}　本应用排队：${String(view.queued)}`,
+    external > 0 ? externalQueueNotice(external) : null,
+  ]);
+  return { text, title: title.join("\n") };
+}
+
 export function comfyQueueNotice(view: ComfyQueueView): ComfyQueueNotice | null {
   /* ComfyUI 离线时不占位：状态栏已有「ComfyUI 未运行，显存/内存暂不可用」那条
    * 降级提示，同一件事报两遍只会让那一行更吵。 */
   if (!view.online) {
     return null;
   }
-
   const waiting = view.queued + view.comfy.pending;
-
+  const external = view.external ?? 0;
   if (view.running === null) {
-    /* 没在跑但有排队：只报队列（应用刚提交、ComfyUI 还在预热的那一小段）。 */
-    if (waiting === 0) {
-      return null;
-    }
-    return {
-      text: `排队 ${waiting}`,
-      title: `ComfyUI 队列里有 ${waiting} 个任务待执行`,
-    };
+    /* 没在跑但有排队（或 ComfyUI 里只有外部任务）：只报队列，不编造一个「正在执行」。 */
+    return pendingOnlyNotice(waiting, external);
   }
-
-  const elapsed = formatElapsed(view.elapsedMs ?? 0);
-  const head = [elapsed, view.running.workflowName, view.running.model].filter(
-    (part): part is string => typeof part === "string" && part !== "",
-  );
-  const text = waiting > 0 ? `▶ ${head.join(" · ")}（排队 ${waiting}）` : `▶ ${head.join(" · ")}`;
-
-  const title = [
-    `正在执行：${view.running.workflowName ?? "（未知工作流）"}`,
-    view.running.model === null ? "模型：未能从本次工作流里识别" : `模型：${view.running.model}`,
-    `已运行：${elapsed}　进度：${view.running.progress}%`,
-    view.running.nodeType === null ? null : `当前节点：${view.running.nodeType}`,
-    `ComfyUI 队列：运行 ${view.comfy.running} · 排队 ${view.comfy.pending}　本应用排队：${view.queued}`,
-  ].filter((line): line is string => line !== null);
-
-  return { text, title: title.join("\n") };
+  return runningNotice(view, view.running, waiting, external);
 }
 
 /** 订阅同一份队列与运行快照（全页单点持有，见 `comfy-queue-store`）。 */

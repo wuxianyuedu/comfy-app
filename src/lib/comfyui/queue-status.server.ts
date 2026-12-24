@@ -29,19 +29,22 @@ import { taskRepository } from "../core/repository-task";
 import { readProgressNodeSteps } from "~/lib/progress";
 import { getComfyQueue } from "./client";
 import { primaryModelName } from "./executed-model";
+import { externalQueuePromptIds } from "./external-queue";
 import { getComfyRuntimeSnapshot } from "./status";
 import { queueTraceSummary } from "./trace";
 import type { ComfyQueueStatus, ComfyRunningTask } from "./queue-status-types";
 
 /** 采集一次状态栏那一格要的全部数据。 */
 export async function collectComfyQueueStatus(): Promise<ComfyQueueStatus> {
-  const [running, comfy, queued] = await Promise.all([
+  const [running, queueRaw, ownPromptIds, queued] = await Promise.all([
     describeRunning(),
-    describeComfy(),
+    getComfyQueue(),
+    taskRepository.listActivePromptIds(),
     taskRepository.countQueuedForStatusBar(),
   ]);
+  const comfy = describeComfy(queueRaw, ownPromptIds);
   if (comfy !== null) {
-    return { online: true, comfy, running, queued };
+    return { online: true, comfy: comfy.counts, external: comfy.external, running, queued };
   }
   /* HTTP 没读到：回落「进程在不在」。comfy 计数置 0 的含义是「这一拍没读到
    * ComfyUI 自己的口径」，不是「队列空了」——本应用的排队数（`queued`）来自库，
@@ -50,6 +53,7 @@ export async function collectComfyQueueStatus(): Promise<ComfyQueueStatus> {
   return {
     online: snap.running,
     comfy: { running: 0, pending: 0 },
+    external: 0,
     running,
     queued,
   };
@@ -98,17 +102,21 @@ async function describeRunning(): Promise<ComfyRunningTask | null> {
   };
 }
 
-/** ComfyUI 自己的排队口径；不可达时 null（调用方降级成「离线」）。 */
-async function describeComfy(): Promise<{
-  pending: number;
-  running: number;
-} | null> {
-  const raw = await getComfyQueue();
+/** ComfyUI 自己的排队口径；不可达时 null（调用方降级成「离线」）。
+ *  `ownPromptIds` 用来把 `/queue` 里本应用未收口的 prompt 扣出来，剩下的就是
+ *  外部任务（官方 comfy-mcp / ComfyUI 原生界面直投）的提示数。 */
+function describeComfy(
+  raw: unknown,
+  ownPromptIds: Array<string>,
+): { counts: { pending: number; running: number }; external: number } | null {
   if (raw === null) {
     return null;
   }
   /* 解析只走 `queueTraceSummary` 一处（reaper 的对账用的是同一份）——`/queue`
    * 的条目形态随版本变，两处各解一遍必然分叉。 */
   const { running, pending } = queueTraceSummary(raw);
-  return { running: running.length, pending: pending.length };
+  return {
+    counts: { running: running.length, pending: pending.length },
+    external: externalQueuePromptIds(raw, ownPromptIds).length,
+  };
 }
