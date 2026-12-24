@@ -997,9 +997,13 @@ describe("工具链自证：安装通道的注入面按结构判（ISSUE #1961�
   it("通道壳把注入面透传下去，而不是在内部直取模块级实现", () => {
     /* `viaScoop` 曾经直接用模块内的 `findExeUnder` —— 注入的 `findExe` 管不到它，
      * 于是「scoop 报成功」那条结论随宿主上有没有 Python 而变。 */
-    const scoop = script.slice(
-      script.indexOf("function viaScoop("),
-      script.indexOf("function viaEmbed("),
+    const pythonSupport = readFileSync(
+      path.join(process.cwd(), "scripts/ci/ci-toolchain-python-support.mjs"),
+      "utf8",
+    );
+    const scoop = pythonSupport.slice(
+      pythonSupport.indexOf("function viaScoop("),
+      pythonSupport.indexOf("function viaEmbed("),
     );
     expect(scoop, "viaScoop 没有接 findExeUnder 注入面").toContain("findExeUnder");
     expect(
