@@ -64,9 +64,9 @@ export function planBoundaryTransitions(
 
 /** 叠化实际重叠秒数：不超过两侧可用时长，极短镜头不会产出非法时长。 */
 export function dissolveOverlap(prevDuration: number, nextDuration: number): number {
-  const prev = prevDuration > 0 ? prevDuration : 0;
-  const next = nextDuration > 0 ? nextDuration : 0;
-  const cap = prev < next ? prev : next;
+  const prev = Math.max(0, prevDuration);
+  const next = Math.max(0, nextDuration);
+  const cap = Math.min(prev, next);
   if (!Number.isFinite(cap) || cap <= 0) {
     return 0;
   }
