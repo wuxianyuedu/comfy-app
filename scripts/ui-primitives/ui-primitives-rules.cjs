@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- UI 基元判据的**声明合并层**（规则表 RULES 与扫描面/豁免的重导出）
 /**
  * `check-ui-primitives.cjs` 的声明层门面（ISSUE #1811 拆 R5 超限文件）。
  *
