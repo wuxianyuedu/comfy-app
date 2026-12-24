@@ -6091,7 +6091,7 @@ describe("check-ui-primitives.cjs（提交门槛，规范 §16.2.3）", () => {
      * 漏的一步。漏了不会红、只是它不出现在任何分组里，所以必须由自检拦。
      * `RULE_TIER_IDS` 在 `ui-primitives-scope.cjs`，而 `RULES` 已按 P 区间切进四份
      * `ui-primitives-rules-p*.cjs`（ISSUE #1811）—— `P86` 住在 p67-p86 那一份。 */
-    const rel = "scripts/ui-primitives/ui-primitives-rules-p67-p86.cjs";
+    const rel = "scripts/ui-primitives/ui-primitives-rules-p67-p86b.cjs";
     let src = repo.read(rel);
     const next = src.replace(
       "  P86: {",
