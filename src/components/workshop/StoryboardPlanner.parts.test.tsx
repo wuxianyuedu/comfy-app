@@ -108,6 +108,13 @@ describe("ShotRow 镜头级人工审批", () => {
     expect(screen.getByRole("button", { name: "批准镜头 1" })).not.toBeDisabled();
   });
 
+  it("审批界面写明草图与正式图的差异（清晰度 / 步数 / 同种子与参考图）", () => {
+    renderRow(makeShot({ previewUrl: "/api/generated/preview.png" }), vi.fn());
+    const note = screen.getByText(/草图与正式图同种子、同参考图/);
+    expect(note).toHaveTextContent("清晰度");
+    expect(note).toHaveTextContent("步数");
+  });
+
   it("不传 onToggleApproval 时只渲染状态徽标、不渲染审批按钮", () => {
     renderRow(makeShot());
     expect(screen.queryByRole("button", { name: "批准镜头 1" })).not.toBeInTheDocument();

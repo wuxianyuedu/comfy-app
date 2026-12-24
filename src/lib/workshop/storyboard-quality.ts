@@ -146,3 +146,9 @@ export function previewSizeOf(params: unknown): SizeSpec {
   const size = toSizeSpec(asRecord(params)?.size);
   return { clarity: "0.25M", multiple: DEFAULT_ALIGN_MULTIPLE, ratio: size.ratio };
 }
+
+/** 镜头已持久化的草图/正式共用种子：非负安全整数才算有效，否则视为未定种。 */
+export function shotSeedOf(params: unknown): number | null {
+  const seed = asRecord(params)?.seed;
+  return typeof seed === "number" && Number.isSafeInteger(seed) && seed >= 0 ? seed : null;
+}

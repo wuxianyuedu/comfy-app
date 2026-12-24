@@ -10,6 +10,7 @@ import {
   checkStoryboardQuality,
   previewSizeOf,
   setShotApproved,
+  shotSeedOf,
 } from "./storyboard-quality";
 
 describe("characterIdsOf", () => {
@@ -139,5 +140,16 @@ describe("previewSizeOf", () => {
       ratio: "16:9 横屏",
     });
     expect(previewSizeOf(null).clarity).toBe("0.25M");
+  });
+});
+
+describe("shotSeedOf", () => {
+  it("只收非负安全整数，缺省 / 脏值当未定种", () => {
+    expect(shotSeedOf({ seed: 0 })).toBe(0);
+    expect(shotSeedOf({ seed: 42 })).toBe(42);
+    expect(shotSeedOf({ seed: -1 })).toBeNull();
+    expect(shotSeedOf({ seed: 1.5 })).toBeNull();
+    expect(shotSeedOf({ seed: "42" })).toBeNull();
+    expect(shotSeedOf(null)).toBeNull();
   });
 });
