@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 服务端出网收口判据（供 .githooks/pre-commit 调用）
 /**
  * 服务端出网收口（#4724，#3904 的子项）—— 硬闸，无基线、无豁免清单。
  *
@@ -28,6 +27,11 @@ const ROOT = path.resolve(__dirname, "../..");
 const BARE_FETCH_RE = /(?<![A-Za-z0-9_])fetch\s*\(/;
 const SERVER_ONLY_RE = /^import\s+"server-only";?/m;
 
+/**
+ * @param {string} dir
+ * @param {string[]} [out]
+ * @returns {string[]}
+ */
 function walk(dir, out = []) {
   let entries;
   try {
@@ -47,6 +51,7 @@ function walk(dir, out = []) {
   return out;
 }
 
+/** @param {string} file */
 function isServerMarkedLib(file) {
   if (file.endsWith(".server.ts")) {
     return true;
@@ -60,11 +65,12 @@ const scope = [
   ...walk(path.join(ROOT, "src", "lib")).filter(isServerMarkedLib),
 ].filter((f) => !f.endsWith(".test.ts") && !f.endsWith(".test.tsx"));
 
+/** @type {string[]} */
 const violations = [];
 for (const file of scope) {
   const rel = path.relative(ROOT, file);
   const lines = fs.readFileSync(file, "utf8").split("\n");
-  lines.forEach((line, i) => {
+  lines.forEach((/** @type {string} */ line, /** @type {number} */ i) => {
     if (!BARE_FETCH_RE.test(line)) {
       return;
     }

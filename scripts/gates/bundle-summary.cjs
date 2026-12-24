@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- bundle 读数写进 CI 摘要（供 check-bundle-budget.cjs --summary 调用，ISSUE #5391）
 /**
  * bundle 摘要读数 —— ISSUE #5391「CI 性能预算读数写进摘要」那一档。
  *
@@ -51,7 +50,7 @@ function writeSummary(opts) {
   /* 文件数是「个数」，不是字节 —— 用带符号整数，别套 delta()（那是字节格式化，会打出「+36 B」）。 */
   const filesDelta = netFiles === null ? "" : `（${netFiles > 0 ? "+" : ""}${netFiles}）`;
   const totalsLine = base
-    ? `gzip ${kb(now.gzip)}（${delta(netGzip)}） · 文件数 ${now.files}${filesDelta}` +
+    ? `gzip ${kb(now.gzip)}（${delta(netGzip ?? 0)}） · 文件数 ${now.files}${filesDelta}` +
       `；基线 ${kb(base.metric.gzip)} / ${base.metric.files} 个（生成于 ${base.generatedAt}）`
     : `gzip ${kb(now.gzip)} · 文件数 ${now.files}；基线缺失（先跑 --update）`;
 
@@ -95,7 +94,9 @@ function writeSummary(opts) {
       log(`[bundle-budget] ✓ 已写入 CI 摘要（${target}）`);
     } catch (error) {
       /* 写不进去只念读数、不改判定 —— 摘要是读数档，不因为平台接缝坏了而红。 */
-      log(`[bundle-budget] CI 摘要没写成（读数仍在日志里）：${String(error?.message ?? error)}`);
+      log(
+        `[bundle-budget] CI 摘要没写成（读数仍在日志里）：${String(error instanceof Error ? error.message : error)}`,
+      );
     }
   }
   return {

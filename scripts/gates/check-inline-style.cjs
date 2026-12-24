@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本：视图层不得动态注入 <style>（供 .githooks/pre-commit 与 CI 调用）
 /**
  * 内联样式注入门禁 —— 规范见 docs/standards/03-样式与-tailwind.md §3.5
  * （反模式速查表 T5）。
@@ -51,6 +50,11 @@ const EXEMPT = new Map([
    * 注释里不再出现这个字面量，因此不需要豁免。 */
 ]);
 
+/**
+ * @param {string} dir
+ * @param {string[]} [out]
+ * @returns {string[]}
+ */
 function walk(dir, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const abs = path.join(dir, entry.name);
@@ -66,6 +70,7 @@ function walk(dir, out = []) {
   return out;
 }
 
+/** @param {string} p */
 const rel = (p) => path.relative(ROOT, p).split(path.sep).join("/");
 
 /* `--staged`：扫描面就是 `SCAN_DIR`（`src/**`），未触及即跳过（§13.5.8.2）。 */
@@ -73,6 +78,7 @@ if (process.argv.includes("--staged")) {
   skipUnlessStagedTouches({ roots: [SCAN_DIR], tag: "[inline-style]" });
 }
 
+/** @type {string[]} */
 const problems = [];
 
 for (const abs of walk(path.join(ROOT, SCAN_DIR))) {
