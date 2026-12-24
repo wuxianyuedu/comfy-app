@@ -34,6 +34,7 @@
  */
 
 import { isRecord } from "~/lib/is-record";
+import { tryParseJsonUnknown } from "~/lib/core/json-parse";
 
 /** 应用服务结束的成因（写入侧与本模块共用的取值，不许各写一套）。 */
 export type AppServiceExitKind =
@@ -325,8 +326,7 @@ export function parseAppServiceExitRaw(raw: string | null): AppServiceExitRecord
     return null;
   }
   try {
-    /* SAFETY: 类型断言已复核 */
-    return parseAppServiceExitRecord(JSON.parse(raw) as unknown);
+    return parseAppServiceExitRecord(tryParseJsonUnknown(raw));
   } catch {
     return null;
   }

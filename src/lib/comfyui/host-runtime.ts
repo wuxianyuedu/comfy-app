@@ -55,6 +55,8 @@ export async function createHostRepo(dbFile: string): Promise<TaskRepoImpl> {
     ...SQLITE_PRAGMAS,
     `PRAGMA busy_timeout = ${SQLITE_BUSY_TIMEOUT_MS}`,
   ]);
+  /* 读侧 JSON 列校验的注入点在 `~/lib/sqlite/sqlite-json-columns`；执行宿主不注册校验器
+   * （注册实现住在数据层），只跑驱动本身。 */
   return createTaskRepoImpl(drizzle(handle.proxy), { owner: "host" });
 }
 

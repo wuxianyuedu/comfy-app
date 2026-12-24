@@ -162,9 +162,8 @@ const DOMAIN_EXEMPT = new Set([
    * 放进任何一侧的子域都会让另一侧反向依赖那个域 —— 与 `endpoints.ts` /
    * `progress.ts` 同款:「唯一持有者 + 任何域消费」的顶层单例。 */
   "src/lib/layout-budget.ts",
-  /* 两条轮询/去抖判据的本体:状态栏、首页、队列通道等多处都要用,而 lib 不能反向
-   * import components/**(硬规则 22),所以本体在这层、hook 只做外壳。与
-   * endpoints / progress 同款:「唯一持有者 + 任何域消费」的顶层单例。 */
+  /* 两条轮询/去抖判据的本体:状态栏、首页、队列通道多见；lib 不能反向 import
+   * components/**(硬规则 22)，本体在这层、hook 只做外壳。与 endpoints 同款顶层单例。 */
   "src/lib/poll-timer.ts",
   "src/lib/offline-gate.ts",
   /* 搜索关键字的归一化与分组过滤（ISSUE #672）：视图层（工坊多选、工作流库

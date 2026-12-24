@@ -17,6 +17,13 @@ import { gateProxyWithPragmas } from "~/lib/sqlite/sqlite-pragmas";
 import { withSqliteTxGuard } from "~/lib/sqlite/sqlite-tx-guard";
 import { drizzle } from "drizzle-orm/sqlite-proxy";
 import { sql } from "drizzle-orm";
+import { logger } from "~/lib/core/logger";
+import { setJsonColumnRowValidator } from "~/lib/sqlite/sqlite-json-columns";
+import {
+  createJsonColumnRowValidator,
+  setJsonColumnViolationReporter,
+  type JsonColumnViolation,
+} from "./db/json-column-read";
 import { createDbSlowQueryLogger } from "~/lib/perf/db-slow-logger.server";
 import {
   resolveDbSlowQueryEnabled,
@@ -52,6 +59,13 @@ const nodeSqlite = (globalThis.comfyNodeSqlite ??= openNodeSqlite(
   resolveDbPath(env.DATABASE_URL ?? DEFAULT_DB_FILE),
 ));
 
+/* Read-side JSON column validation reports here so the column name + row id
+ * survive the DrizzleQueryError wrapper that only keeps "Failed query: ...". */
+function reportJsonColumnViolation(violation: JsonColumnViolation): void {
+  logger.error(violation, "json_column_invalid");
+}
+setJsonColumnViolationReporter(reportJsonColumnViolation);
+setJsonColumnRowValidator(createJsonColumnRowValidator());
 // PRAGMA init must NOT be a top-level await (ISSUE #3252): TLA makes Turbopack
 // emit this module as an async module, and `db` is imported by
 // `repository-base` -- the base class of every `class X extends

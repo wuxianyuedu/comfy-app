@@ -1,5 +1,6 @@
 import type { WorkflowCategory, WorkflowTypeDefinition } from "./workflow-types-parts";
 import { ALL_WORKFLOW_TYPES } from "./workflow-types-parts";
+import { tryParseJsonUnknown } from "~/lib/core/json-parse";
 
 export {
   WORKFLOW_CATEGORIES,
@@ -98,20 +99,19 @@ export function resolveWorkflowMode(args: {
  * SQLite 没有标量数组列，故 WorkflowTemplate.modes 存为
  * JSON 字符串（与 Skill.tags 同构）。下面两个函数统一在「DB 列 ↔
  * TS 数组」之间转换，并在任何畸形输入下都安全降级为空数组 / 合法
- * JSON，绝不抛错（路由层吞异常比崩溃更安全）。 */
+ * JSON，绝不抛错（路由层吞异常比崩溃更安全）。
+ *
+ * 保留手写收窄（不迁 `JSON_COLUMN_SCHEMAS`）：`modes` 是普通 text 列、不是
+ * `mode: "json"` 列，登记表只覆盖后者；且这里的语义是「脏列当没有」而非
+ * 「脏列按数据损坏抛出」，两者刻意不同。 */
 export function parseModesJson(raw: unknown): Array<string> {
   if (Array.isArray(raw)) {
     return raw.filter((x): x is string => typeof x === "string");
   }
   if (typeof raw === "string" && raw.trim()) {
-    try {
-      /* SAFETY: 类型断言已复核 */
-      const arr = JSON.parse(raw) as unknown;
-      if (Array.isArray(arr)) {
-        return arr.filter((x): x is string => typeof x === "string");
-      }
-    } catch {
-      /* catch-ignore: fall through */
+    const arr = tryParseJsonUnknown(raw);
+    if (Array.isArray(arr)) {
+      return arr.filter((x): x is string => typeof x === "string");
     }
   }
   return [];

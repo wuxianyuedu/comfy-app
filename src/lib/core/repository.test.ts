@@ -154,11 +154,11 @@ describe("DrizzleRepository 基类", () => {
     });
 
     expect(created).toMatchObject({ id: "p-create", name: "基类写入" });
-    expect(created.nodes).toBe("[]");
-    expect(created.edges).toBe("[]");
+    expect(created.nodes).toEqual([]);
+    expect(created.edges).toEqual([]);
     expect(created.createdAt).toBeInstanceOf(Date);
     const raw = tdb.$tables.projects.find((r) => r.id === "p-create");
-    expect(raw?.nodes).toBe("[]");
+    expect(raw?.nodes).toEqual([]);
     expect((await repo.findById("p-create"))?.name).toBe("基类写入");
   });
 });
