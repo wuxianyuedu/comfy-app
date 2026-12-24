@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- build-time script: runs outside the Next module graph
 /**
  * 把执行器宿主的运行时图预编译进 standalone / 桌包产物。
  *
@@ -67,7 +66,7 @@ function loadEsbuild() {
     console.error(
       "[ERROR] esbuild is not resolvable from this script. Run `pnpm install` " +
         "(esbuild is a devDependency used only at build time; it must NOT be a " +
-        `production dependency). Underlying error: ${error?.message ?? error}`,
+        `production dependency). Underlying error: ${error instanceof Error ? error.message : String(error)}`,
     );
     process.exit(1);
   }
@@ -124,7 +123,7 @@ export async function buildExecutorHostBundle(targetDir = DEFAULT_TARGET) {
     plugins: [
       {
         name: "server-only-lazy-stub",
-        setup(build) {
+        setup(/** @type {any} */ build) {
           build.onResolve({ filter: /^server-only$/ }, () => ({
             path: "server-only",
             namespace: "server-only-stub",
@@ -189,7 +188,9 @@ if (invokedDirectly) {
         `bytes=${built.bytes} -> ${path.relative(ROOT, built.bundlePath)}`,
     );
   } catch (error) {
-    console.error(`[ERROR] ${error?.stack ?? error}`);
+    console.error(
+      `[ERROR] ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`,
+    );
     process.exit(1);
   }
 }
