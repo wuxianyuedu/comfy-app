@@ -77,6 +77,7 @@ const TABLES = [
   "workshopSession",
   "workshopDraft",
   "production",
+  "scriptRevision",
   "asset",
   "series",
   "season",
@@ -227,6 +228,13 @@ CREATE TABLE IF NOT EXISTS production (
   visualBible TEXT NOT NULL DEFAULT '', negativeExtra TEXT NOT NULL DEFAULT '',
   scenes TEXT NOT NULL DEFAULT '[]', characters TEXT NOT NULL DEFAULT '[]', shots TEXT NOT NULL DEFAULT '[]',
   progress TEXT NOT NULL DEFAULT '{}', run TEXT NOT NULL DEFAULT '{}', scriptReview TEXT NOT NULL DEFAULT '{}', workflowDefaults TEXT NOT NULL DEFAULT '{}', createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS scriptRevision (
+  id TEXT PRIMARY KEY, projectId TEXT NOT NULL, userId TEXT NOT NULL, at TEXT NOT NULL,
+  reason TEXT NOT NULL, markdown TEXT NOT NULL, reviewSnapshot TEXT NOT NULL DEFAULT '{}',
+  FOREIGN KEY (projectId) REFERENCES production(id) ON DELETE CASCADE,
+  FOREIGN KEY (userId) REFERENCES user(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS series (

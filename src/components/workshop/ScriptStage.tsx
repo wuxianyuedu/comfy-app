@@ -8,7 +8,8 @@ import { Button } from "~/components/ui/button";
 import { FilePicker } from "~/components/ui/file-picker";
 import { TrustedHtml } from "~/components/ui/trusted-html";
 import { SCROLLBAR_VISIBLE_CLASSES } from "~/components/workshop/ScriptMarkdownEditor.parts";
-import { ScriptReviewButton } from "~/components/workshop/ScriptReviewButton";
+import { ScriptRevisionPanel } from "~/components/workshop/ScriptRevisionPanel";
+import { ScriptStageHeader, type ScriptStageTab } from "~/components/workshop/ScriptStageHeader";
 import { StageBoundary, LazyScriptGenerator } from "./WorkshopStageChrome";
 import type { WorkshopStageViewProps } from "./workshop-stage-view-types";
 
@@ -47,6 +48,8 @@ export const ScriptStage = ({
     [scriptMarkdown],
   );
   const hasScript = scriptMarkdown.trim().length > 0;
+  /** 剧本区视图：正文阅读 / 历史版本。 */
+  const [scriptTab, setScriptTab] = React.useState<ScriptStageTab>("content");
   const scriptSectionRef = React.useRef<HTMLElement | null>(null);
   /* 生成成功后把视线带回左侧剧本：滚到内容区并把它设为焦点（#5949）。
    * 目标不是「编辑剧本」按钮 —— 那会顺手打开编辑器，用户只是来核对结果的。 */
@@ -95,30 +98,14 @@ export const ScriptStage = ({
               ref={scriptSectionRef}
               tabIndex={-1}
             >
-              <div className="border-border flex flex-wrap items-center gap-2 border-b px-5 py-3">
-                <h3 className="u-title">剧本内容</h3>
-                <span className="text-ink-muted bg-subtle text-2xs rounded-full px-2.5 py-0.5 tabular-nums">
-                  约 {scriptChars} 字
-                </span>
-                {scenes.length > 0 && (
-                  <span className="text-ink-muted bg-subtle text-2xs rounded-full px-2.5 py-0.5">
-                    场景 {scenes.length}
-                  </span>
-                )}
-                <div className="ml-auto flex items-center gap-2">
-                  {/* 剧本评审闭环入口（FR-QA-07 ④ · #2478）：改写成功把新剧本喂回编辑器。 */}
-                  <ScriptReviewButton onScriptRevised={setScriptMarkdown} />
-                  {/* 品牌渐变每屏只一处：与空态的「新建剧本」处在互斥分支上。 */}
-                  <Button
-                    className="px-4"
-                    onClick={openScriptEditor}
-                    type="button"
-                    variant="primary-solid"
-                  >
-                    编辑剧本
-                  </Button>
-                </div>
-              </div>
+              <ScriptStageHeader
+                onOpenEditor={openScriptEditor}
+                onScriptRevised={setScriptMarkdown}
+                onTabChange={setScriptTab}
+                scenesCount={scenes.length}
+                scriptChars={scriptChars}
+                scriptTab={scriptTab}
+              />
               {/* 阅读版心：正文行宽收在 70~76 字符，长剧本也按「一页纸」居中，
                   不再横向铺满整屏（行宽过宽会明显降低阅读速度）。
 
@@ -129,12 +116,19 @@ export const ScriptStage = ({
                   内容区底边，滚动条因此贴到窗口底部；剧本比一屏长时代滚动条仍照旧
                   出现。`min-h-80` 保住空 / 短剧本时的最小阅读高度（不必再加
                   `min-h-0`：`min-h-*` 是同一个属性，后者会把这 20rem 的最小高度盖掉）。 */}
-              <div className={`${SCROLLBAR_VISIBLE_CLASSES} bg-bg/40 min-h-80 flex-1 p-6`}>
-                <TrustedHtml
-                  className="text-ink-subtle mx-auto max-w-[74ch] text-sm leading-8"
-                  html={scriptPreviewHtml}
+              {scriptTab === "content" ? (
+                <div className={`${SCROLLBAR_VISIBLE_CLASSES} bg-bg/40 min-h-80 flex-1 p-6`}>
+                  <TrustedHtml
+                    className="text-ink-subtle mx-auto max-w-[74ch] text-sm leading-8"
+                    html={scriptPreviewHtml}
+                  />
+                </div>
+              ) : (
+                <ScriptRevisionPanel
+                  currentMarkdown={scriptMarkdown}
+                  onRestored={setScriptMarkdown}
                 />
-              </div>
+              )}
             </section>
           ) : (
             /* ── 暂无剧本：新建 / 导入 + 流程指引 ── */

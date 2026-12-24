@@ -2838,8 +2838,9 @@
   迭代，有界收敛（复用 `REVIEW_MAX_RETRY` 的有界思路），每轮分数可回看（分数曲线可查）
   （**#2478 已落地**：引擎 `review_script` / `revise_script` 两动作——剧本指纹
   （`scriptDigestOf`）≠ 评审收口快照即待评审，人改剧本同判据触发（人机接力）；达标 =
-  pass 且维度均分 ≥ `SCRIPT_REVIEW_SCORE_THRESHOLD`；改写前旧版留档
-  `scriptReview.revisions`（最近 3 版）；分镜联动 = `storyboardScriptDigest` 落后即重排
+  pass 且维度均分 ≥ `SCRIPT_REVIEW_SCORE_THRESHOLD`；改写前旧版留档到独立的
+  `scriptRevision` 表（缺省保留最近 30 版，环境变量 `COMFY_SCRIPT_REVISION_LIMIT`
+  可调，旧 `scriptReview.revisions` 的 JSON 留档首次访问一次性迁入）；分镜联动 = `storyboardScriptDigest` 落后即重排
   分镜（FR-QA-01「改剧本重跑分镜，镜头描述随之改变」的执行面）；工坊剧本面板
   「AI 评审剧本」入口（分数条 + 轮次曲线 + 按意见改写）；MCP 侧评估结论：本轮不暴露
   `workshop_review_script` / `workshop_revise_script`——MCP 工坊会话与 production
@@ -2858,7 +2859,15 @@
   模型时返回 null 并抛可行动错误（去「设置 → 模型适配」勾图片输入 + 示例模型），run 侧记为未评审并停在
   人工停点；角色卡文本评审作为 run 的 `review_characters` 动作（复用 `reviewContent(..., "character", ...)`），
   定妆照 / 三视图渲染后各跑一次 `characterPortrait` / `characterThreeView` 视觉评审，不过则走
-  `redo_character` 有界重做，次数耗尽转人工；资产判定写回 `character.portraitReview` / `character.threeViewReview`。
+  `redo_character` 有界重做，次数耗尽转人工；资产判定写回 `character.portraitReview` / `character.threeViewReview`；
+  ⑧ 剧本历史版本：AI 改写前与回退覆盖前均写入独立 `scriptRevision` 表（`id / projectId / at / reason / markdown / reviewSnapshot`，
+  缺省保留最近 30 版，上限可配）；工坊剧本阶段新增「历史版本」页签，列出版本列表与「当前 vs 选中版本」并排行级差异
+  （增删高亮），可回退到任一版本；回退写回选中版本并作废当前 AI 评审与人工裁决（`scriptReview.invalidatedAt`、
+  `review/history/humanVerdict` 清空，run 的剧本评审指纹清空待复评），且回退前版本已留档可「撤销回退」；
+  `run.scriptRevisions` / `run.restoreScriptRevision`、`workshop.scriptRevisions` / `workshop.restoreScriptRevision`、
+  MCP `workshop_list_script_revisions` / `workshop_restore_script_revision` 与 CLI
+  `--script-revisions` / `--restore-script-revision <id>` 均可达同一份落库语义；
+  验收：连续 4 次改写后 4 条版本记录都在（旧上限 3 不再截断），回退后剧本回到旧版且旧判定已作废、可再次回退撤销。
 - 落点（现状）：`src/lib/production/review-types.ts`（判定形状 + `applyImageReview`）、
   `src/lib/production/character-asset-review.ts`（角色资产判定写回）、
   `src/lib/production/review-rubrics.ts` + `src/lib/production/review-rubrics/*.json`（默认量表、动漫专属 `shotImage-anime-v1` 与角色资产量表）、
@@ -2869,7 +2878,10 @@
   `getVisionLLMConfig` 只选显式图片输入模型）、`src/lib/llm/prompts.ts` /
   `src/lib/llm/character-asset-prompts.ts`（视觉评审提示词）、
   `src/lib/production/run-types.ts` / `run-character-plan.ts`（剧本指纹与角色评审规划判据）、
-  `src/components/workshop/ScriptReviewButton.tsx`（工坊评审入口）
+  `src/components/workshop/ScriptReviewButton.tsx`（工坊评审入口）、
+  `src/lib/production/script-revision.ts` + `src/lib/core/repository-script-revision.ts` +
+  `src/server/agent/script-revisions.ts`（剧本历史版本纯逻辑 / 仓储 / 列表与回退服务）、
+  `src/components/workshop/ScriptRevisionPanel.tsx`（历史版本页签与并排对比）
 
 #### FR-QA-08 人工评分与校准
 

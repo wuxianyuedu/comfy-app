@@ -36,6 +36,7 @@ import {
   reviseScript,
 } from "~/server/agent/review";
 import { kickEngine, missingProductionError, applyControlMutation } from "./run-parts";
+import { runScriptRevisionProcedures } from "./run-script-revisions";
 import { validateRunStartWorkflows } from "~/server/agent/run-start-workflows";
 import { bindEpisodeToProject } from "~/server/workshop/repository";
 
@@ -247,6 +248,8 @@ export const runRouter = createTRPCRouter({
       const markdown = await reviseScript(ctx.user.id, input.projectId);
       return { markdown };
     }),
+
+  ...runScriptRevisionProcedures,
 
   /** 抽卡优选（FR-QA-04④ · #2612）：对同一镜头的 2~4 个候选任务逐张视觉评审，
    *  均分最高者为赢家。返回赢家与全部候选分数；imageUrl / taskId 由客户端经
