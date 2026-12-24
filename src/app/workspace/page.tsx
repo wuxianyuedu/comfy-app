@@ -6,6 +6,7 @@ import { VideoQueueModal, AppShell } from "~/components/studio";
 import { WORKSPACE_VIEWS, useWorkspaceTabs } from "~/components/studio/hooks/use-workspace-tabs";
 import { useSidebarProjects } from "~/components/studio/hooks/use-sidebar-projects";
 import { useRecentProjects } from "~/components/studio/hooks/use-recent-projects";
+import { useWorkspaceOpenProjectEvent } from "~/components/studio/hooks/use-workspace-open-project-event";
 import { useGenerationPauseState } from "~/components/studio/queue/hooks/use-generation-pause-state";
 import { useOpenServerProject } from "~/components/studio/project-canvas/hooks/use-open-server-project";
 import type { WorkspaceView } from "~/components/studio";
@@ -303,13 +304,7 @@ const WorkspacePage = () => {
   );
 
   const openServerProject = projects.handleOpenServerProject;
-  useEffect(
-    () =>
-      subscribeAppEvent("workspace:open-project", ({ projectId }) => {
-        void openServerProject(projectId);
-      }),
-    [openServerProject],
-  );
+  useWorkspaceOpenProjectEvent(openServerProject);
 
   const openableViews = useMemo(
     () => [
