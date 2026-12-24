@@ -27,11 +27,19 @@ export type ProductionRun = RunFilmOptions & {
   awaitingStage: ProductionStage | null;
   /** 角色定妆照步骤是否已尝试过（成功 / 失败都置位，避免失败时无限重出）。 */
   characterRefsDone?: boolean;
+  /** 每个角色已被自动文本评审返工（redo_character）的次数；有界收敛。 */
+  characterReviewAttempts: Record<string, number>;
   /** 角色三视图步骤是否已尝试过（成功 / 失败都置位，避免失败时无限重出）。 */
   characterThreeViewsDone?: boolean;
   /** 当前正在执行的动作（running 时有值）；界面据此展示「AI 正在做什么」。 */
   currentStep: RunCurrentStep | null;
   error: string | null;
+  /** 文本评审未通过的角色（id → rev 快照）；rev 变新后失效。 */
+  failedCharacterReviewRev: Record<string, number>;
+  /** 定妆照评审未通过的角色（id → rev 快照）；重出定妆照后清。 */
+  failedPortraitReviewRev: Record<string, number>;
+  /** 三视图评审未通过的角色（id → rev 快照）；重出三视图后清。 */
+  failedThreeViewReviewRev: Record<string, number>;
   /** 已触发出片的时间戳（非空=已 kick render，引擎下一步只等 rendered、不重复起）。 */
   filmStartedAt: string;
   /** 用户的一句话目标 / 意图（可选，供模型规划参考）。 */
@@ -42,6 +50,8 @@ export type ProductionRun = RunFilmOptions & {
   liveActivity: RunLiveActivity | null;
   /** 执行日志（引擎每步追加，有界；见 appendRunStep）。 */
   log: Array<RunStep>;
+  /** 每个角色定妆照评审重出次数；有界收敛。 */
+  portraitReviewAttempts: Record<string, number>;
   /**
    * 每个镜头「上次被本 run 处理完时」的 rev 快照。当前镜头 rev > 快照值 → 用户在之后改过
    * （换图 / 改提示词 / 退回），规划器据此把该镜重新纳入待办——这是「基于改动续跑」的判据。
@@ -51,6 +61,8 @@ export type ProductionRun = RunFilmOptions & {
   repromptedShotIds: Array<string>;
   /** 每个镜头已被自动抽卡重出的次数；达 `REVIEW_MAX_RETRY` 后先走一次 reprompt，再不过转人工。 */
   reviewAttempts: Record<string, number>;
+  /** 每个角色「上次被本 run 文本评审通过」时的 rev 快照；rev 变新 → 待（再）评审。 */
+  reviewedCharacterRev: Record<string, number>;
   /** 每个镜头「上次被本 run 评审通过并定稿」时的 rev 快照。当前 rev > 快照 → 该镜需（再）评审。 */
   reviewedShotRev: Record<string, number>;
   /** 已完成的剧本评审轮数（与镜头 `reviewAttempts` 同口径：达上限保留、停止返工）。 */
@@ -75,6 +87,10 @@ export type ProductionRun = RunFilmOptions & {
    * （AI 改写定稿 / 人手改）→ 重排分镜，让下游真的吃到新剧本（仅 autoReview 生效）。
    */
   storyboardScriptDigest: string;
+  /** 每个角色三视图评审重出次数；有界收敛。 */
+  threeViewReviewAttempts: Record<string, number>;
+  /** 自动评审未通过或返工耗尽后，停在人工停点的角色 id。 */
+  unreviewedCharacterIds: Array<string>;
   /** 评审未得出结论（文本 / 视觉评审失败）或自动返工耗尽后，停在人工停点的镜头 id。 */
   unreviewedShotIds: Array<string>;
   updatedAt: string;
@@ -175,11 +191,18 @@ export const DEFAULT_PRODUCTION_RUN: ProductionRun = {
   processedShotRev: {},
   autoReview: false,
   characterRefsDone: false,
+  characterReviewAttempts: {},
   characterThreeViewsDone: false,
+  failedCharacterReviewRev: {},
+  failedPortraitReviewRev: {},
+  failedThreeViewReviewRev: {},
   skipCharacterRefs: false,
+  reviewedCharacterRev: {},
   reviewedShotRev: {},
   reviewAttempts: {},
   repromptedShotIds: [],
+  threeViewReviewAttempts: {},
+  unreviewedCharacterIds: [],
   unreviewedShotIds: [],
   scriptReviewDigest: "",
   scriptReviewAttempts: 0,
@@ -187,6 +210,7 @@ export const DEFAULT_PRODUCTION_RUN: ProductionRun = {
   storyboardScriptDigest: "",
   liveActivity: null,
   log: [],
+  portraitReviewAttempts: {},
   currentStep: null,
   source: null,
   error: null,
@@ -219,11 +243,15 @@ export function normalizeProductionRun(raw: unknown): ProductionRun {
     processedShotRev: parseRevMap(obj.processedShotRev),
     autoReview: obj.autoReview === true,
     characterRefsDone: obj.characterRefsDone === true,
+    characterReviewAttempts: parseRevMap(obj.characterReviewAttempts),
     characterThreeViewsDone: obj.characterThreeViewsDone === true,
     skipCharacterRefs: obj.skipCharacterRefs === true,
+    reviewedCharacterRev: parseRevMap(obj.reviewedCharacterRev),
     reviewedShotRev: parseRevMap(obj.reviewedShotRev),
     reviewAttempts: parseRevMap(obj.reviewAttempts),
     repromptedShotIds: parseStringList(obj.repromptedShotIds),
+    threeViewReviewAttempts: parseRevMap(obj.threeViewReviewAttempts),
+    unreviewedCharacterIds: parseStringList(obj.unreviewedCharacterIds),
     unreviewedShotIds: parseStringList(obj.unreviewedShotIds),
     scriptReviewDigest: stringOr(obj.scriptReviewDigest),
     scriptReviewAttempts: parseNonNegativeInt(obj.scriptReviewAttempts),
@@ -231,6 +259,10 @@ export function normalizeProductionRun(raw: unknown): ProductionRun {
     storyboardScriptDigest: stringOr(obj.storyboardScriptDigest),
     liveActivity,
     log: parseRunLog(obj.log),
+    failedCharacterReviewRev: parseRevMap(obj.failedCharacterReviewRev),
+    failedPortraitReviewRev: parseRevMap(obj.failedPortraitReviewRev),
+    failedThreeViewReviewRev: parseRevMap(obj.failedThreeViewReviewRev),
+    portraitReviewAttempts: parseRevMap(obj.portraitReviewAttempts),
     currentStep,
     source,
     error: typeof obj.error === "string" ? obj.error : null,

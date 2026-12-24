@@ -13,6 +13,10 @@ import { productionRepository } from "~/lib/core/repository-production";
 import { completeLLM, completeLLMStructured, getLLMConfig } from "~/lib/llm/server";
 import { buildScriptReviewMessages, buildScriptRevisionMessages } from "~/lib/llm/prompts";
 import {
+  applyCharacterAssetReview,
+  type CharacterAssetKind,
+} from "~/lib/production/character-asset-review";
+import {
   applyImageReview,
   applyScriptReview,
   normalizeReviewVerdict,
@@ -39,6 +43,7 @@ import {
   nowIso,
   reviewContext,
   revisePrompt,
+  scoreCharacterAssetImage,
   scoreShotImage,
 } from "./review-parts";
 
@@ -278,6 +283,40 @@ export async function reviseScript(userId: string, projectId: string): Promise<s
     });
   });
   return md;
+}
+
+/**
+ * 评审一个角色资产（定妆照 / 三视图）：看图 + 角色卡描述（三视图另附定妆照参照），
+ * 判定写回 `character.portraitReview` / `character.threeViewReview`。
+ */
+export async function reviewCharacterAsset(
+  userId: string,
+  projectId: string,
+  characterId: string,
+  assetKind: CharacterAssetKind,
+): Promise<ReviewVerdict> {
+  const row = await loadRow(userId, projectId);
+  const rec = findRecord(listForKind(row, "character"), characterId);
+  if (!rec) {
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: `找不到要评审的角色（id=${characterId}）`,
+    });
+  }
+  const verdict = await scoreCharacterAssetImage(row, rec, assetKind);
+  await withProductionContentLock(projectId, async () => {
+    const fresh = await loadRow(userId, projectId);
+    const freshList = listForKind(fresh, "character");
+    if (!findRecord(freshList, characterId)) {
+      throw new TRPCError({
+        code: "NOT_FOUND",
+        message: `要评审的角色已不存在（id=${characterId}）`,
+      });
+    }
+    const nextList = applyCharacterAssetReview(freshList, characterId, assetKind, verdict);
+    await productionRepository.patchContent(userId, projectId, { characters: nextList });
+  });
+  return verdict;
 }
 
 /**

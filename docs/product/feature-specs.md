@@ -2791,13 +2791,22 @@
   ⑥ 评测量表数据化：`src/lib/production/review-rubrics/*.json` 带 `version` / `appliesTo` / 硬维度阈值，
   加载即校验；`type: "animation"` 默认选 `shotImage-anime-v1`（脸部完整度 / 线条 / 角色一致性 / 手部 /
   透视与背景美术 / 赛璐璐着色六维），硬维度（脸部 / 手部 / 角色一致性）低于阈值即判不过，旧判定的
-  `rubricVersion` 仍可回看。
+  `rubricVersion` 仍可回看；
+  ⑦ 视觉评审不再回落主文本模型：`getVisionLLMConfig` 只选显式声明图片输入的启用模型，没有可用多模态
+  模型时返回 null 并抛可行动错误（去「设置 → 模型适配」勾图片输入 + 示例模型），run 侧记为未评审并停在
+  人工停点；角色卡文本评审作为 run 的 `review_characters` 动作（复用 `reviewContent(..., "character", ...)`），
+  定妆照 / 三视图渲染后各跑一次 `characterPortrait` / `characterThreeView` 视觉评审，不过则走
+  `redo_character` 有界重做，次数耗尽转人工；资产判定写回 `character.portraitReview` / `character.threeViewReview`。
 - 落点（现状）：`src/lib/production/review-types.ts`（判定形状 + `applyImageReview`）、
-  `src/lib/production/review-rubrics.ts` + `src/lib/production/review-rubrics/*.json`（默认量表与动漫专属 `shotImage-anime-v1`）、
-  `src/server/agent/review.ts`（`reviewShotImage` 执行器）、`src/server/agent/run-engine.ts`
-  （`review_shots` 双裁判阶段）、`src/lib/llm/server.ts`（多模态 `messagesToWire` +
-  `getVisionLLMConfig`）、`src/lib/llm/prompts.ts`（视觉评审提示词）、
-  `src/lib/production/run-types.ts`（剧本指纹与规划器判据）、
+  `src/lib/production/character-asset-review.ts`（角色资产判定写回）、
+  `src/lib/production/review-rubrics.ts` + `src/lib/production/review-rubrics/*.json`（默认量表、动漫专属 `shotImage-anime-v1` 与角色资产量表）、
+  `src/server/agent/review.ts`（`reviewShotImage` / `reviewCharacterAsset` 执行器）、
+  `src/server/agent/run-engine.ts` / `run-engine-execs-script.ts` / `run-character-refs.ts`
+  （`review_shots` / `review_characters` 与角色资产评审接线）、
+  `src/lib/llm/server.ts` + `src/lib/llm/vision-model.ts`（多模态 `messagesToWire` +
+  `getVisionLLMConfig` 只选显式图片输入模型）、`src/lib/llm/prompts.ts` /
+  `src/lib/llm/character-asset-prompts.ts`（视觉评审提示词）、
+  `src/lib/production/run-types.ts` / `run-character-plan.ts`（剧本指纹与角色评审规划判据）、
   `src/components/workshop/ScriptReviewButton.tsx`（工坊评审入口）
 
 #### FR-QA-08 人工评分与校准

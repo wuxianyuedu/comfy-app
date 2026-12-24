@@ -30,8 +30,7 @@ export const PROJECT_TYPES = [
   "other",
 ] as const;
 export type ProjectType = (typeof PROJECT_TYPES)[number];
-/** `ProjectType` 的运行期守卫：外来值（DB 列、草稿 JSON）收进 union，
- *  不在词表里返回 false，由调用点按自己的口径回落（本文件不替业务选默认值）。 */
+/** `ProjectType` 运行期守卫：外来值收进 union，不在词表返回 false，由调用点按自己的口径回落。 */
 export function isProjectType(v: unknown): v is ProjectType {
   return PROJECT_TYPES.some((candidate) => candidate === v);
 }
@@ -302,8 +301,7 @@ const characterBaseSchema = z.object({
   temperament: z.string().default(""), // 气质
   styleTags: stringList.default([]), // 自由风格关键词（如 ["皮克斯", "厚涂"]）
   skillSlug: z.string().optional(), // 关联的画风 Skill
-  /** 定妆照候选（多次生成 / 外部导入累积，供挑选；上限见 character-portrait.ts）。
-   *  存在角色本身而非独立表 —— 角色随草稿 JSON 列一起持久化，新增字段无需迁移。 */
+  /** 定妆照候选（多次生成 / 外部导入累积；上限见 character-portrait.ts），随角色草稿 JSON 持久化。 */
   portraits: z.array(characterPortraitInputSchema).optional(),
   /** 已选定的定妆照（portraits 里的一张），后续分镜图以此作为参考图。 */
   portraitUrl: z.string().optional(),
@@ -330,6 +328,9 @@ const characterBaseSchema = z.object({
   /** 角色声音绑定（ISSUE #5213）：逐镜配音沿用此音色 / 方言 / 语速，镜头可覆写。 */
   voice: voiceBindingSchema.optional(),
   voiceId: z.string().optional(), // 角色音色，与 voice.timbre 同义，缺省回落
+  review: z.unknown().optional(),
+  portraitReview: z.unknown().optional(),
+  threeViewReview: z.unknown().optional(),
 });
 
 /**
@@ -491,8 +492,7 @@ const shotBaseSchema = z.object({
   notes: z.string().optional(),
   /** 分镜专业字段（ISSUE #5507 G-QA-FIELD / #5486）：镜头焦段（mm）；缺省不参与导出核对。 */
   cameraFocalLength: z.number().optional(),
-  /** 本机视频任务的 id（同 `taskId`：随草稿持久化，重挂载后据此恢复失联任务）。
-   *  API 直连通道的 remoteTaskId 是另一套体系，不落这里。 */
+  /** 本机视频任务 id（随草稿持久化，重挂载后恢复失联任务）；API 直连通道 remoteTaskId 不落这里。 */
   clipTaskId: z.string().optional(),
   params: z.unknown().optional().transform(paramsObject),
 });

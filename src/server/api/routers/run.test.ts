@@ -66,7 +66,8 @@ import { createCallerFactory } from "~/server/api/trpc";
 import { asRecord, isPlainRecord } from "~/lib/is-record";
 import { runRouter } from "~/server/api/routers/run";
 import { productionRepository } from "~/lib/core/repository-production";
-import { DEFAULT_RUN_FILM_OPTIONS, scriptDigestOf } from "~/lib/production/run-types";
+import { scriptDigestOf } from "~/lib/production/run-types";
+import { normalizeProductionRun } from "~/lib/production/run-normalize";
 import { normalizeScriptReviewState } from "~/lib/production/review-types";
 import { getTestDb, seedUser } from "../../../../tests/helpers/test-db";
 import { errorEnvelope, makeCtx } from "../../../../tests/helpers/trpc";
@@ -483,8 +484,7 @@ describe("run.autoselectShot（FR-QA-04④ · #2612）", () => {
   });
 });
 describe("run 控制路由原子合并（#3960）", () => {
-  const engineProgress = {
-    ...DEFAULT_RUN_FILM_OPTIONS,
+  const engineProgress = normalizeProductionRun({
     stage: "shots" as const,
     log: [
       {
@@ -507,7 +507,7 @@ describe("run 控制路由原子合并（#3960）", () => {
     currentStep: null,
     liveActivity: null,
     source: null,
-  };
+  });
 
   async function seedRunWithProgress(
     id: string,
@@ -519,6 +519,7 @@ describe("run 控制路由原子合并（#3960）", () => {
       shots: [{ id: "s1" }],
     });
     await productionRepository.updateRun("user-a", id, {
+      ...engineProgress,
       status,
       approvalMode: "stage",
       goal: "old-goal",
@@ -532,7 +533,6 @@ describe("run 控制路由原子合并（#3960）", () => {
       autoReview: false,
       error: status === "running" ? "old-err" : null,
       updatedAt: "2026-01-01T00:00:00.000Z",
-      ...engineProgress,
     });
   }
 
