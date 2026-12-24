@@ -1,4 +1,3 @@
-// @ts-nocheck -- 结构判据扫描分片：由 check-file-structure.cjs 静态 require，本身不判成败
 /**
  * `check-file-structure.cjs` 的扫描分片（R7/R8/R9/R11）：只收集问题与消失条目，
  * 不自己退出、不判成败，由主文件汇总进 `problems` / `vanished`。

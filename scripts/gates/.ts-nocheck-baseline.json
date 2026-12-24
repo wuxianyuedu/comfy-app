@@ -10,11 +10,6 @@
       "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
     },
     {
-      "path": "scripts/affected-tests/affected-launch-full-run.mjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
-    },
-    {
       "path": "scripts/affected-tests/affected-launch-isolated-timing.mjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
@@ -83,11 +78,6 @@
       "path": "scripts/docs/doc-facts.cjs",
       "kind": "纯 Node 宿主",
       "reason": "文档事实提取共享件：`await import()` 的宿主模块形状逐条是 JSON 成品，类型面在各自宿主里"
-    },
-    {
-      "path": "scripts/docs/doc-facts-layout.cjs",
-      "kind": "纯 Node 宿主",
-      "reason": "产物布局事实的提取件（doc-facts.cjs 静态 require，读 output-layout.ts / output-paths.ts 的字面量）；与 doc-facts.cjs 同族，拆出来只为守 max-lines 400 行"
     },
     {
       "path": "scripts/docs/render-doc-placeholders.cjs",
@@ -465,11 +455,6 @@
       "reason": "写端点限流覆盖判据（供 .githooks/pre-commit 与 CI 调用）"
     },
     {
-      "path": "scripts/gates/file-size-proximity.cjs",
-      "kind": "判据执行者",
-      "reason": "门槛脚本共用件:文件规模「临近硬闸」的提醒读数(被两把尺寸闸共用,自己不判成败)"
-    },
-    {
       "path": "scripts/gates/file-size-ratchet.cjs",
       "kind": "判据执行者",
       "reason": "门禁共用件：R5「改动即收缩」棘轮的纯判据 + git 读数（供 check-file-structure.cjs 调用，自己不判成败）"
@@ -623,16 +608,6 @@
       "path": "scripts/gates/reformat-only-report-parts.cjs",
       "kind": "判据执行者",
       "reason": "格式化提交分离报告函数分片：由 check-reformat-only.cjs 静态 require，本身不判成败"
-    },
-    {
-      "path": "scripts/gates/file-structure-scan-rules.cjs",
-      "kind": "判据执行者",
-      "reason": "结构判据的扫描分片：由 check-file-structure.cjs 静态 require，本身不判成败"
-    },
-    {
-      "path": "scripts/gates/file-structure-size-scan.cjs",
-      "kind": "判据执行者",
-      "reason": "结构判据的尺寸读数分片：由 check-file-structure.cjs 静态 require，本身不判成败"
     },
     {
       "path": "scripts/platform/agent-film-lib.mjs",
