@@ -83,3 +83,41 @@ describe("pip 源参数与调用点覆盖", () => {
     expect(example).toMatch(/^PIP_INDEX_URL=""/m);
   });
 });
+
+describe("网络步进度可见（双击窗口不再静默）", () => {
+  /* 现场：run-local 引导第 6 步「set-up comfy cli」长时间零输出，慢与挂死长得
+   * 一样（pip 步骤超时预算 600s/1800s，输出全被捕获进日志）。修法的形态钉住： */
+  it("runStep 默认直通窗口，捕获只留给解析输出的本地步（源码扫描）", () => {
+    const code = readFileSync(SCRIPT, "utf8");
+    expect(code).toContain('stdio: "inherit"');
+    // 默认直通：签名缺省即 stream = true，网络步无需逐个传参。
+    expect(code).toMatch(/\{ stream = true \} = \{\}/);
+    // 捕获档显式点名的本地步恰好两处：pip show 与 pip index versions（要解析 stdout）。
+    const captures = code.match(/\n\s+\{ stream: false \},\n/g) ?? [];
+    expect(captures).toHaveLength(2);
+    expect(code).toContain('"pip", "show", "comfy-cli"');
+    expect(code).toContain('"pip", "index", "versions"');
+  });
+
+  it("每步有开始/完成/超时三段回显，超时话术带换源出口（源码扫描）", () => {
+    const code = readFileSync(SCRIPT, "utf8");
+    expect(code).toContain("function sayConsole");
+    expect(code).toMatch(/执行中（预算最长/);
+    expect(code).toMatch(/完成（用时/);
+    expect(code).toMatch(/超时（\$\{budgetSec\}s 未返回）/);
+    // 超时的下一步动作必须出现在同一句里：换源键名与官方源回退。
+    const timeoutSite = code.indexOf("未返回）—— 多为网络问题");
+    expect(timeoutSite).toBeGreaterThan(-1);
+    expect(code.slice(timeoutSite, timeoutSite + 220)).toContain("PIP_INDEX_URL");
+    expect(code.slice(timeoutSite, timeoutSite + 220)).toContain("pypi.org/simple");
+  });
+
+  it("启动引导对第 6 步的提示念出日志路径（ps1 侧一句）", () => {
+    const ps1 = readFileSync(
+      fileURLToPath(new URL("../scripts/devtools/prepare-local-run.ps1", import.meta.url)),
+      "utf8",
+    );
+    expect(ps1).toContain("comfy-cli-setup.log");
+    expect(ps1).toContain("每一步的开始/结束与用时都会打在本窗口");
+  });
+});
