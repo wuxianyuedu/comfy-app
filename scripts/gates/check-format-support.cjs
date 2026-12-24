@@ -190,18 +190,16 @@ function oxfmtCheckTargets(entry, targets, subject) {
       `[format] 无法执行 oxfmt（${res.error.code ?? "UNKNOWN"}）：${res.error.message}\n` +
         `[format] 实际命令：${process.execPath} ${entry} ${args.join(" ")}`,
     );
-    const __e = new Error("FORMAT_FAIL_CLOSED");
-    /** @type {any} */ (__e).gateExit = 2;
-    throw __e;
+    const gateError = Object.assign(new Error("FORMAT_FAIL_CLOSED"), { gateExit: 2 });
+    throw gateError;
   }
   if (res.status === null) {
     console.error(
       `[format] oxfmt 被信号终止（${res.signal ?? "unknown"}），不是「没有差异」。\n` +
         `[format] 入口 ${entry}，${subject}。`,
     );
-    const __e = new Error("FORMAT_FAIL_CLOSED");
-    /** @type {any} */ (__e).gateExit = 2;
-    throw __e;
+    const gateError = Object.assign(new Error("FORMAT_FAIL_CLOSED"), { gateExit: 2 });
+    throw gateError;
   }
   /* 排查逃生口（默认关）：`COMFYAPP_FORMAT_DEBUG=1` 时把 oxfmt 的原始读数
    * 原样吐出来 —— 判据自测在「本地绿、CI 红」的形态下，没有这批读数就只能猜
@@ -235,9 +233,8 @@ function oxfmtCheckTargets(entry, targets, subject) {
     console.error(
       `[format] oxfmt 执行失败(exit ${res.status}):\n${res.stderr || res.stdout || ""}`,
     );
-    const __e = new Error("FORMAT_FAIL_CLOSED");
-    /** @type {any} */ (__e).gateExit = 2;
-    throw __e;
+    const gateError = Object.assign(new Error("FORMAT_FAIL_CLOSED"), { gateExit: 2 });
+    throw gateError;
   }
   if (res.status === 1 && lines.length === 0) {
     console.error(
@@ -248,9 +245,8 @@ function oxfmtCheckTargets(entry, targets, subject) {
     if (res.stderr) {
       console.error(`[format] stderr: ${String(res.stderr).trim()}`);
     }
-    const __e = new Error("FORMAT_FAIL_CLOSED");
-    /** @type {any} */ (__e).gateExit = 2;
-    throw __e;
+    const gateError = Object.assign(new Error("FORMAT_FAIL_CLOSED"), { gateExit: 2 });
+    throw gateError;
   }
   return lines;
 }
@@ -353,9 +349,8 @@ function entryMissing() {
       "`COMFYAPP_OXFMT_ENTRY` 也没给。\n" +
       "[format] 以 exit 2 结束 —— 判据没跑成不许读成「全库干净」。",
   );
-  const __e = new Error("FORMAT_FAIL_CLOSED");
-  /** @type {any} */ (__e).gateExit = 2;
-  throw __e;
+  const gateError = Object.assign(new Error("FORMAT_FAIL_CLOSED"), { gateExit: 2 });
+  throw gateError;
 }
 
 /** 三档共用的判决出口（红 ⇒ 退 1 并给修复出路；绿 ⇒ gatePass）。 */

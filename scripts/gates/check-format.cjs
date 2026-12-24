@@ -360,7 +360,8 @@ if (require.main === module) {
     main();
   } catch (error) {
     if (error && typeof error === "object" && "gateExit" in error) {
-      process.exit(/** @type {any} */ (error).gateExit);
+      const gateExit = /** @type {{ gateExit: number }} */ (error).gateExit;
+      process.exit(gateExit);
     }
     throw error;
   }
