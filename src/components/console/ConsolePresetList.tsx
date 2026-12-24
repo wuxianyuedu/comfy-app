@@ -13,16 +13,22 @@ import { Disclosure } from "~/components/ui/disclosure";
 import { useExpansionSet } from "~/components/ui/expansion-set";
 import { Hint } from "~/components/ui/hint";
 import { TruncatedText } from "~/components/ui/truncated-text";
-import { CONSOLE_PRESETS, type ConsolePreset } from "~/lib/console/console-catalog";
+import {
+  CONSOLE_PRESETS,
+  isActionPreset,
+  type ConsoleActionId,
+  type ConsolePreset,
+} from "~/lib/console/console-catalog";
 
 export type ConsolePresetListProps = {
-  /** 有命令在跑时禁用（避免用户以为点了就会插队执行）。 */
+  /** 有命令在跑或动作在提交时禁用（避免用户以为点了就会插队执行）。 */
   disabled: boolean;
+  onAction?: (action: ConsoleActionId) => void;
   onFill: (command: string) => void;
 };
 
 /**
- * 一条预设的悬停提示：展示名 + 说明小字 + 会填进输入框的命令。
+ * 一条预设的悬停提示：展示名 + 说明小字 + 命令型会填进输入框的命令 / 动作型会直接触发动作。
  * 三段都带：展示名可能截断、说明小字必然截断、命令从没露过面。
  */
 function presetHint(preset: ConsolePreset) {
@@ -30,12 +36,16 @@ function presetHint(preset: ConsolePreset) {
     <span className="flex flex-col gap-1 text-left">
       <span className="font-medium">{preset.label}</span>
       <span className="opacity-80">{preset.desc}</span>
-      <span className="font-mono opacity-80">{preset.command}</span>
+      {isActionPreset(preset) ? (
+        <span className="opacity-80">动作型预设：点击直接触发，不经过命令解析</span>
+      ) : (
+        <span className="font-mono opacity-80">{preset.command}</span>
+      )}
     </span>
   );
 }
 
-export const ConsolePresetList = ({ onFill, disabled }: ConsolePresetListProps) => {
+export const ConsolePresetList = ({ onFill, onAction, disabled }: ConsolePresetListProps) => {
   /* 展开集合走唯一出口：键是分组 id，缺键 = 未表态 = 折起
    * （`useExpansionSet` 的既定语义，正是这里要的默认值）。 */
   const groups = useExpansionSet();
@@ -85,6 +95,10 @@ export const ConsolePresetList = ({ onFill, disabled }: ConsolePresetListProps) 
                   data-testid={`console-preset-${item.id}`}
                   disabled={disabled}
                   onClick={() => {
+                    if (isActionPreset(item)) {
+                      onAction?.(item.action);
+                      return;
+                    }
                     onFill(item.command);
                   }}
                   variant="ghost"

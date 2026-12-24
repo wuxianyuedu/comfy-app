@@ -71,7 +71,7 @@ test.describe("控制台 · 常用命令分组头排布 @critical", () => {
     expect(p.width).toBeGreaterThan(listWidth * 0.8);
   });
 
-  test("整列折起时七组一屏放得下（不再是一条滚不到底的流水账）", async ({ page }) => {
+  test("整列折起时全部组一屏放得下（不再是一条滚不到底的流水账）", async ({ page }) => {
     await openConsole(page);
     const list = presetList(page);
     const { scrollHeight, clientHeight } = await list.evaluate((el) => ({

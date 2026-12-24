@@ -18,6 +18,12 @@
       "args": ["dlx", "@upstash/context7-mcp@4.3.0"],
       "description": "第三方库「当前版本」官方文档检索：按 libraryId + 主题拉取版本特定文档与代码示例，治模型训练数据滞后于 Next 16 / React 19 / drizzle 0.45 / tRPC 11 / better-auth 1.7 / Tauri 2 的 API 漂移。只回答「这个版本的 API 长什么样」，不回答「本仓的判据是什么」——判据仍只在 scripts/check-*.cjs 与 .githooks/pre-commit。"
     },
+    "comfy-workshop": {
+      "type": "stdio",
+      "command": "pnpm",
+      "args": ["mcp:stdio"],
+      "description": "本应用工坊 MCP（剧本 → 角色 → 分镜 → 生图 → 视频 → 成片全链路，以及会话/资产/视觉圣经与 run 控制）：做片走它；comfy-mcp 只用于探索 / 调试工作流。入口 tools/workshop-mcp-stdio.ts 只在开发检出可用，需应用在跑（工具经 HTTP 调应用）；stdout 只走 MCP 协议帧，日志落 stderr。"
+    },
     "comfy-mcp": {
       "type": "stdio",
       "command": "python-venv/comfy-cli/Scripts/comfy-mcp.exe",

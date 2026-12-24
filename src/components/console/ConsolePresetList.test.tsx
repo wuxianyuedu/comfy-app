@@ -3,7 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { TooltipProvider } from "~/components/ui/tooltip";
-import { CONSOLE_PRESETS } from "~/lib/console/console-catalog";
+import { CONSOLE_PRESETS, commandPresets } from "~/lib/console/console-catalog";
 
 import { ConsolePresetList } from "./ConsolePresetList";
 
@@ -12,7 +12,11 @@ afterEach(cleanup);
 function renderList(props: Partial<Parameters<typeof ConsolePresetList>[0]> = {}) {
   return render(
     <TooltipProvider delay={0}>
-      <ConsolePresetList disabled={props.disabled ?? false} onFill={props.onFill ?? vi.fn()} />
+      <ConsolePresetList
+        disabled={props.disabled ?? false}
+        onAction={props.onAction}
+        onFill={props.onFill ?? vi.fn()}
+      />
     </TooltipProvider>,
   );
 }
@@ -45,6 +49,25 @@ describe("ConsolePresetList", () => {
     expect(onFill).toHaveBeenCalledWith("pnpm exec tsc --noEmit");
   });
 
+  it("动作型预设直接触发 onAction，不走 onFill（不进入命令解析）", async () => {
+    const user = userEvent.setup();
+    const onFill = vi.fn();
+    const onAction = vi.fn();
+    renderList({ onAction, onFill });
+    await user.click(screen.getByTestId("console-preset-group-ai-film"));
+    await user.click(screen.getByTestId("console-preset-ai-film-start"));
+    expect(onAction).toHaveBeenCalledWith("ai-film-start");
+    expect(onFill).not.toHaveBeenCalled();
+  });
+
+  it("禁用时动作型预设也不触发（跑着命令/正在提交时不插队）", async () => {
+    const user = userEvent.setup();
+    const onAction = vi.fn();
+    renderList({ disabled: true, onAction });
+    await user.click(screen.getByTestId("console-preset-ai-film-open"));
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
   it("跑着命令时所有条目都禁用（不让用户以为点了会插队）", async () => {
     const user = userEvent.setup();
     const onFill = vi.fn();
@@ -58,7 +81,7 @@ describe("ConsolePresetList", () => {
     renderList();
     /* 「一键质量门禁」的说明小字在 240px 的侧栏里较长（#6159 起最多两行，
        仍放不下时才会截断），浮层必须能读到「跑的是哪个脚本」。 */
-    const preset = CONSOLE_PRESETS.flatMap((g) => g.items).find((i) => i.id === "check-all")!;
+    const preset = commandPresets().find((i) => i.id === "check-all")!;
     await user.hover(screen.getByTestId("console-preset-check-all"));
     const box = popup();
     expect(box).not.toBeNull();
