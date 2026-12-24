@@ -204,6 +204,10 @@ describe("workshop-compose：应用成片管线", () => {
     });
     expect(deps.filmShotRepository.patchParams).toHaveBeenCalledWith("fs1", {
       audioPath: "/api/generated/audio/s1.mp3",
+      transition: "cut",
+    });
+    expect(deps.filmShotRepository.patchParams).toHaveBeenCalledWith("fs2", {
+      transition: "cut",
     });
     expect(deps.filmShotRepository.updateFromTask).toHaveBeenCalledWith("fs1", {
       duration: 2.5,

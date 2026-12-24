@@ -14,6 +14,7 @@ import { isSafeBgmName } from "~/lib/film/bgm-name";
 import { errorText } from "~/lib/error-message";
 import { INLINE_SNIPPET_MAX, clampText } from "~/lib/text-clamp";
 import { buildFilmSrt, buildWordFilmSrt, subtitleTextOf } from "./compose-steps";
+import { filmDurationOf, planBoundaryTransitions, shotTimelineStarts } from "./compose-transitions";
 import { collectDialogueTracks, dialogueOfParams, wordTimingsOfParams } from "./compose-params";
 import { appendFilmLog } from "./film-log";
 import { checkFilmQuality, probeFilm } from "./film-quality";
@@ -64,10 +65,14 @@ export async function mixFilmAudio(args: {
   tmpDir: string;
 }): Promise<void> {
   const { concatPath, film, finalPath, id, options, shots, tmpDir } = args;
+  const fallbackDuration = film.framesPerShot / film.fps;
+  const durations = shots.map((shot) => shot.duration ?? fallbackDuration);
+  const starts = shotTimelineStarts(durations, planBoundaryTransitions(shots));
   const dialogueTracks = collectDialogueTracks(
     shots,
-    film.framesPerShot / film.fps,
+    fallbackDuration,
     options.audio?.dialogue !== false,
+    starts,
   );
   const bgm = await resolveComposeBgm(id, film);
   if (dialogueTracks.length === 0 && bgm === undefined) {
@@ -103,8 +108,12 @@ export async function writeFilmSubtitle(
   film: ComposeFilmRow,
   shots: ReadonlyArray<ComposeShotRow>,
 ): Promise<string> {
-  const srtItems = shots.map((shot) => ({
-    dur: shot.duration ?? film.framesPerShot / film.fps,
+  const fallbackDuration = film.framesPerShot / film.fps;
+  const durations = shots.map((shot) => shot.duration ?? fallbackDuration);
+  const starts = shotTimelineStarts(durations, planBoundaryTransitions(shots));
+  const srtItems = shots.map((shot, index) => ({
+    dur: durations[index] ?? fallbackDuration,
+    start: starts[index],
     text: subtitleTextOf({
       heading: shot.heading,
       prompt: shot.prompt,
@@ -136,11 +145,10 @@ export async function verifyComposeFilm(args: {
     return { audit: null, error: null, successLog: null };
   }
   hardIssues.push(...checkFilmQuality(probe, { height: size.height, width: size.width }));
+  const fallbackDuration = film.framesPerShot / film.fps;
+  const shotDurations = shots.map((shot) => shot.duration ?? fallbackDuration);
   const promise = {
-    expectedDuration: shots.reduce(
-      (total, shot) => total + (shot.duration ?? film.framesPerShot / film.fps),
-      0,
-    ),
+    expectedDuration: filmDurationOf(shotDurations, planBoundaryTransitions(shots)),
     expectSubtitle: film.subtitleOn,
     hasSubtitle: fullSrt !== "",
     height: size.height,
