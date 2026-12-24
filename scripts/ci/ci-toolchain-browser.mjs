@@ -39,6 +39,21 @@
  * 幂等：`playwright install` 对已存在的版本是 no-op（实测秒级返回）。
  */
 import { readdirSync } from "node:fs";
+import {
+  DEFAULT_DOWNLOAD_TIMEOUT_MS,
+  playwrightInstallHintFacts,
+  playwrightInstallHints,
+  playwrightDownloadRoots,
+  playwrightHostsToTry,
+} from "./ci-toolchain-browser-hints.mjs";
+
+export {
+  DEFAULT_DOWNLOAD_TIMEOUT_MS,
+  playwrightInstallHintFacts,
+  playwrightInstallHints,
+  playwrightDownloadRoots,
+  playwrightHostsToTry,
+};
 
 /* 探测那一层（「这个根到不到得了」）按职责拆到了 `ci-toolchain-browser-reach.mjs`
  * —— 本文件 900 行的硬闸（§12.6 R5）不容许它继续长在这里，而那一段的**消费者**
@@ -301,22 +316,6 @@ function noopSection() {}
  * 在 Playwright 里（`+(PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT || "0") ||
  * NET_DEFAULT_TIMEOUT`），本仓不重实现它 —— 这里只拿它当那条线的位置。
  */
-
-import {
-  DEFAULT_DOWNLOAD_TIMEOUT_MS,
-  playwrightInstallHintFacts,
-  playwrightInstallHints,
-  playwrightDownloadRoots,
-  playwrightHostsToTry,
-} from "./ci-toolchain-browser-hints.mjs";
-
-export {
-  DEFAULT_DOWNLOAD_TIMEOUT_MS,
-  playwrightInstallHintFacts,
-  playwrightInstallHints,
-  playwrightDownloadRoots,
-  playwrightHostsToTry,
-};
 
 /**
  * **装完复验**：按落点找这一档真正会用到的那一件（headless shell）在不在。
