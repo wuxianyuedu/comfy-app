@@ -16,8 +16,12 @@ export type VoiceBinding = {
 
 /** 一条逐镜对白音轨：文件地址与在成片中的起始秒数。 */
 export type DialogueTrack = {
+  /** 选段裁剪后保留的时长（秒）；缺省不裁尾。 */
+  duration?: number;
   file: string;
   start: number;
+  /** 选段在原始镜头里的起点（秒）；缺省从 0 开始。 */
+  trimStart?: number;
 };
 
 /** 只认非空字符串；脏值当没给。 */
@@ -136,13 +140,32 @@ function bgmNumberOf(value: number | undefined): number | undefined {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
 }
 
+function dialogueTrimPrefix(track: DialogueTrack): string {
+  const trimStart =
+    typeof track.trimStart === "number" && Number.isFinite(track.trimStart)
+      ? Math.max(0, track.trimStart)
+      : 0;
+  const duration =
+    typeof track.duration === "number" && Number.isFinite(track.duration) && track.duration > 0
+      ? track.duration
+      : 0;
+  if (trimStart === 0 && duration === 0) {
+    return "";
+  }
+  const parts = [`start=${fixed(trimStart, 2) ?? "0"}`];
+  if (duration > 0) {
+    parts.push(`end=${fixed(trimStart + duration, 2) ?? "0"}`);
+  }
+  return `atrim=${parts.join(":")},asetpts=PTS-STARTPTS,`;
+}
+
 function appendDialogueFilters(
   tracks: ReadonlyArray<DialogueTrack>,
   filters: Array<string>,
 ): Array<string> {
   tracks.forEach((track, index) => {
     const delay = Math.max(0, Math.round(track.start * 1000));
-    filters.push(`[${index + 1}:a]adelay=${delay}|${delay}[d${index}]`);
+    filters.push(`[${index + 1}:a]${dialogueTrimPrefix(track)}adelay=${delay}|${delay}[d${index}]`);
   });
   return tracks.map((_, index) => `[d${index}]`);
 }

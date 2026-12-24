@@ -125,6 +125,37 @@ describe("mixFilmAudio · BGM 设置进入混音", () => {
     expect(args).not.toContain("-stream_loop");
     expect(args.join(" ")).toContain("/tmp/preset-dusk.wav");
   });
+
+  it("选段镜头对白轨按选段区间裁剪，后续对白起点按有效时长推进", async () => {
+    await mixFilmAudio({
+      concatPath: "/tmp/concat.mp4",
+      film: { ...FILM, bgmName: null },
+      finalPath: "/tmp/out.mp4",
+      id: "f-seg",
+      options: {},
+      shots: [
+        { duration: 2, params: {} },
+        {
+          duration: 4,
+          params: {
+            audioPath: "/api/generated/audio/a.mp3",
+            segments: [{ end: 2, purpose: "选段", start: 1 }],
+          },
+        },
+        {
+          duration: 3,
+          params: { audioPath: "/api/generated/audio/b.mp3" },
+        },
+      ],
+      tmpDir: "/tmp",
+    });
+    const args = runFFmpeg.mock.calls[0]?.[0] ?? [];
+    const filter = args[args.indexOf("-filter_complex") + 1] ?? "";
+    expect(filter).toContain(
+      "[1:a]atrim=start=1.00:end=2.00,asetpts=PTS-STARTPTS,adelay=2000|2000[d0]",
+    );
+    expect(filter).toContain("[2:a]adelay=3000|3000[d1]");
+  });
 });
 
 describe("verifyComposeFilm · 音轨与响度自检", () => {
@@ -168,5 +199,33 @@ describe("verifyComposeFilm · 音轨与响度自检", () => {
       size: { height: 720, width: 1280 },
     });
     expect(result.error).toContain("成片缺少音轨");
+  });
+
+  it("期望时长按选段有效时长算（选段镜只算 1 秒）", async () => {
+    probeFilmMock.mockResolvedValueOnce({
+      duration: 20,
+      hasAudio: true,
+      hasVideo: true,
+      height: 720,
+      width: 1280,
+    });
+    const result = await verifyComposeFilm({
+      film: { ...film, bgmName: null },
+      finalPath: "/tmp/out.mp4",
+      fullSrt: "",
+      hasDialogue: true,
+      id: "f-seg-duration",
+      shots: [
+        {
+          duration: 5,
+          params: {
+            dialogue: "你好。",
+            segments: [{ end: 2, purpose: "选段", start: 1 }],
+          },
+        },
+      ],
+      size: { height: 720, width: 1280 },
+    });
+    expect(result.error).toContain("与请求 1s 不符");
   });
 });

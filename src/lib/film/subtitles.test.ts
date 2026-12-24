@@ -14,6 +14,7 @@ import {
   splitDialogueSentences,
   subtitleStylePreset,
   subtitleTextOf,
+  trimSubtitleWordTimings,
 } from "./subtitles";
 
 describe("subtitleTextOf", () => {
@@ -93,6 +94,20 @@ describe("buildFilmSubtitleCues / serializeSubtitlesToSrt", () => {
     expect(serializeSubtitlesToSrt([{ end: 1.25, start: 0.5, text: "你好" }])).toContain(
       "00:00:00,500 --> 00:00:01,250",
     );
+  });
+});
+
+describe("trimSubtitleWordTimings", () => {
+  it("按选段起点平移并把词轴裁到选段窗口内", () => {
+    const words = [
+      { end: 0.8, start: 0.2, text: "你" },
+      { end: 1.8, start: 1.2, text: "好" },
+      { end: 3.2, start: 2.4, text: "啊" },
+    ];
+    expect(trimSubtitleWordTimings(words, { duration: 1, offset: 1 })).toEqual([
+      { end: 0.8, start: 0.2, text: "好" },
+    ]);
+    expect(trimSubtitleWordTimings(words, { duration: 0, offset: 0 })).toEqual([]);
   });
 });
 
