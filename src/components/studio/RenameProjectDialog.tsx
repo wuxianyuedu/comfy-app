@@ -5,7 +5,7 @@
 // 改名自己的语义：预填当前名、重名查重排除自己、确认交给 canvas-store 的
 // renameProject（本地有的行走自动保存推送管道，服务端-only 行只 patch 名字）。
 
-import { ProjectNameDialog } from "./ProjectNameDialog";
+import { ProjectNameDialog } from "./canvas/ProjectNameDialog";
 import { renameProject } from "~/lib/project-canvas/canvas-store";
 
 export type RenameProjectDialogProps = {

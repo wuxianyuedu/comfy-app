@@ -13,7 +13,7 @@ import { displayValue, EMPTY_PLACEHOLDER } from "~/lib/display-value";
 import { TimeAgo } from "~/components/ui/time-ago";
 import { StatusBadge } from "~/components/ui/status-badge";
 import { TYPE_CHIP } from "./ProjectOutputsMetadataSheet";
-import type { ProjectOutputItem, ProjectOutputImage } from "./hooks/use-project-outputs";
+import type { ProjectOutputItem, ProjectOutputImage } from "../hooks/use-project-outputs";
 
 /** 单张产出卡（从 `outputs.map` 里原样提出 —— 虚拟化只改「哪几行在场」，
  * 不改卡本身的任何形态/行为）。 */

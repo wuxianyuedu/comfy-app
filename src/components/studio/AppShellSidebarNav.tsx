@@ -16,7 +16,7 @@ import {
 import { isSidebarLibraryItem, type NavItem, type WorkspaceView } from "./NavItems";
 import { SidebarLibraryGroupHeader } from "./SidebarLibraryGroupHeader";
 import { SidebarRowClose } from "./SidebarRowClose";
-import { isTabClosable, type ViewTab } from "./workspace-tabs";
+import { isTabClosable, type ViewTab } from "./canvas/workspace-tabs";
 import {
   COLLAPSED_SINGLE_SELECTION_CUE_CLASS,
   OPEN_TAB_ACTIVE_SHADOW_CLASS,

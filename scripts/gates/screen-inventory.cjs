@@ -47,7 +47,7 @@ const NAV_ITEMS_REL = "src/components/studio/NavItems.tsx";
 /** 视图 → 模块路径（懒加载声明）。 */
 const LAZY_VIEWS_REL = "src/components/studio/LazyViews.tsx";
 /** 视图 → 组件（非懒加载的那几个）。 */
-const VIEW_STACK_REL = "src/components/studio/WorkspaceViewStack.tsx";
+const VIEW_STACK_REL = "src/components/studio/canvas/WorkspaceViewStack.tsx";
 /** 设置分区 → 组件。 */
 const SETTINGS_PAGE_VIEW_REL = "src/app/(main)/settings/SettingsPageView.tsx";
 /** 设置分区 id → 中文名。 */
