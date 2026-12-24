@@ -16,10 +16,14 @@
   "searchInComments": true,
   "intentionallyNotExported": [
     "CpuTimesLike",
+    "NUMERIC_PLACEHOLDERS",
     "OnlineCopyOrigin",
     "OnlineCopyResult",
     "WorkshopOrchestrator",
-    "ZipEntry"
+    "ZipEntry",
+    "reviewRubricDimensionSchema",
+    "reviewRubricSchema",
+    "reviewScoreAnchorSchema"
   ],
   "externalSymbolLinkMappings": {
     "@types/node": {
