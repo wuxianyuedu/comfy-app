@@ -5,6 +5,7 @@ import { extractJsonArray } from "~/lib/llm/parse";
 import type { Character, Scene, Shot, StyleRef } from "./types";
 import { asStr } from "./script-parse-characters";
 import type { ParsedCharacterDraft, ShotEntry } from "./script-parse-characters";
+import { normalizeExtractedCharacter } from "./character-extract-prompt";
 import {
   buildCharacterNegative,
   buildCharacterPrompt,
@@ -21,26 +22,11 @@ export function parseExtractedCharacters(text: string): Array<ParsedCharacterDra
   const arr = extractJsonArray(text);
   const out: Array<ParsedCharacterDraft> = [];
   for (const item of arr) {
-    if (!isRecord(item)) {
+    const normalized = normalizeExtractedCharacter(item);
+    if (normalized === null) {
       continue;
     }
-    const name = asStr(item.name).trim();
-    if (!name) {
-      continue;
-    }
-    const rawTags: unknown = item.styleTags;
-    const styleTags = Array.isArray(rawTags)
-      ? rawTags.filter((t): t is string => typeof t === "string")
-      : [];
-    out.push({
-      name,
-      ageGender: asStr(item.ageGender),
-      appearance: asStr(item.appearance),
-      costume: asStr(item.costume),
-      personality: asStr(item.personality),
-      temperament: asStr(item.temperament),
-      styleTags,
-    });
+    out.push(normalized);
   }
   return out;
 }

@@ -379,7 +379,10 @@ describe("buildExtractCharactersMessages / buildExtractShotsMessages", () => {
     const chars = buildExtractCharactersMessages(long);
     expect(chars).toHaveLength(2);
     expect(chars[0]?.role).toBe("system");
-    expect(chars[1]?.content.length).toBeLessThanOrEqual(8000 + "剧本全文:\n".length);
+    expect(chars[0]?.content).toContain("temperament");
+    expect(chars[0]?.content).toContain("styleTags");
+    expect(chars[1]?.content).toContain("项目类型：未指定");
+    expect(chars[1]?.content.length).toBeLessThanOrEqual(8000 + 100);
     const shots = buildExtractShotsMessages("剧本", ["小满", " ", "阿声"]);
     expect(shots[1]?.content).toContain("小满、阿声");
   });
