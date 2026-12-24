@@ -18,7 +18,7 @@ const DOCUMENT_VIEWS = [
   path.join(STUDIO, "HomePage.tsx"),
   path.join(STUDIO, "project-home", "ProjectHomePage.tsx"),
   path.join(STUDIO, "WorksGallery.tsx"),
-  path.join(STUDIO, "ModelLibrary.tsx"),
+  path.join(STUDIO, "models", "ModelLibrary.tsx"),
   path.join(STUDIO, "history", "HistoryList.tsx"),
   path.join(STUDIO, "queue", "QueueMonitorView.tsx"),
   path.join(STUDIO, "library", "ResourceLibrary.tsx"),

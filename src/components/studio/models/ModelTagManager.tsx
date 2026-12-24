@@ -7,7 +7,7 @@ import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { Dialog, DialogContent } from "~/components/ui/dialog";
 import { DataLocationBadge } from "~/components/data-location/DataLocationBadge";
 
-import { useModelTags, type TagItem } from "./hooks/use-model-tags";
+import { useModelTags, type TagItem } from "../hooks/use-model-tags";
 import { ModelTagAddBar, ModelTagGroupHeader, ModelTagRow } from "./ModelTagManagerParts";
 
 /* 标签图标的**类型装饰色**——fuchsia 是"标签/tag"这套 UI 的既有身份色,

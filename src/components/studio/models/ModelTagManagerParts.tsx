@@ -10,7 +10,7 @@ import { Button } from "~/components/ui/button";
 import { enterCommit } from "~/components/ui/use-enter-commit";
 import { simpleKeyHandler } from "~/components/ui/simple-key-handler";
 
-import type { TagItem } from "./hooks/use-model-tags";
+import type { TagItem } from "../hooks/use-model-tags";
 
 /** 一行标签：内置 / 用户编辑两态共用骨架，差别只在「名称能不能编辑」与「有没有删除入口」。 */
 export const ModelTagRow = ({
