@@ -528,7 +528,14 @@ function main() {
   }
   const targets = staged ? stagedPaths : paths;
   let files = 0;
-  /** @type {{ code?: unknown }[]} */
+  /**
+   * @type {Array<{
+   *   code?: unknown,
+   *   filename?: unknown,
+   *   message?: unknown,
+   *   labels?: Array<{ span?: { line?: number, column?: number } }>,
+   * }>}
+   */
   const diagnostics = [];
   for (const batch of chunkPaths(targets)) {
     /* 预算 300s：全仓 type-aware 探针挂死（杀软锁文件等）不再无限
@@ -598,7 +605,7 @@ function main() {
       `已清零 oxlint 规则集回潮：${hits.length} 处命中（清单 ${ZERO_RULES.length} 条，溯源见 scripts/gates/check-oxlint-zero-rules.mjs 的 ZERO_RULES）：`,
     );
     for (const d of hits) {
-      const span = Array.isArray(d.labels) && d.labels.length > 0 ? d.labels[0].span : undefined;
+      const span = Array.isArray(d.labels) ? d.labels.at(0)?.span : undefined;
       const where =
         span === undefined ? String(d.filename) : `${d.filename}:${span.line}:${span.column}`;
       console.error(`  ${where}  ${String(d.code)}  ${String(d.message).split("\n")[0]}`);
