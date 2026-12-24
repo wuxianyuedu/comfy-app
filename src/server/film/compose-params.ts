@@ -6,7 +6,7 @@ import { audioPathOfParams, type DialogueTrack } from "./voice-track";
 /** 逐镜对白轨：只收有配音产物的镜头，按拼接时长累加起点；
  *  关闭对白时返回空数组，静音镜缺席，不让空音轨把整条 amix 拖成静音。 */
 export function collectDialogueTracks(
-  shots: Array<{ duration: number | null; params: unknown }>,
+  shots: ReadonlyArray<{ duration: number | null; params: unknown }>,
   fallbackDuration: number,
   enabled: boolean,
   starts?: ReadonlyArray<number>,

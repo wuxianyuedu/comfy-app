@@ -10,6 +10,7 @@ import { safeDisplayName } from "~/lib/safe-name";
 import { extOfPath, stemOfPath } from "~/lib/media/mime-ext";
 import { filmBgmRoot } from "~/lib/media/output-paths";
 import { rejectUnguardedWrite } from "~/server/lib/rest-write-guard";
+import { listBgmLibrary } from "~/server/film/bgm-library";
 
 // 安全（OWASP A04/A05）：白名单音频类型并限制大小。
 const ALLOWED_MIME = new Set([
@@ -21,6 +22,13 @@ const ALLOWED_MIME = new Set([
   "audio/ogg",
 ]);
 const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
+
+export async function GET() {
+  if (!(await requireRequestUser())) {
+    return unauthorizedResponse();
+  }
+  return NextResponse.json({ tracks: await listBgmLibrary() });
+}
 
 export async function POST(req: NextRequest) {
   if (!(await requireRequestUser())) {

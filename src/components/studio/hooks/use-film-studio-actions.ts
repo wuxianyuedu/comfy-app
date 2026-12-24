@@ -62,11 +62,16 @@ function isFilmView(value: unknown): value is Film {
 
 type FilmStudioActionsArgs = {
   activeProjectId: string | null;
+  bgmFadeIn: number;
+  bgmFadeOut: number;
+  bgmLoop: boolean;
   bgmName: string | null;
+  bgmVolume: number;
   fps: number;
   frames: number;
   imageWorkflowId: string;
   projectShotCount: number;
+  refreshBgmLibrary: () => Promise<void>;
   script: string;
   setBgmName: (value: string | null) => void;
   size: SizeSpec;
@@ -79,11 +84,16 @@ type FilmStudioActionsArgs = {
 
 export function useFilmStudioActions({
   activeProjectId,
+  bgmFadeIn,
+  bgmFadeOut,
+  bgmLoop,
   bgmName,
+  bgmVolume,
   fps,
   frames,
   imageWorkflowId,
   projectShotCount,
+  refreshBgmLibrary,
   script,
   setBgmName,
   size,
@@ -148,7 +158,11 @@ export function useFilmStudioActions({
 
   const { create, createFromProject } = useFilmStudioCreate({
     activeProjectId,
+    bgmFadeIn,
+    bgmFadeOut,
+    bgmLoop,
     bgmName,
+    bgmVolume,
     fps,
     frames,
     imageWorkflowId,
@@ -199,7 +213,10 @@ export function useFilmStudioActions({
        * `action` 里顺手写进 state，不由反馈通道承担。 */
       await runAsyncAction(
         async () => {
-          setBgmName(await uploadBgm(file));
+          const name = await uploadBgm(file);
+          setBgmName(name);
+          await refreshBgmLibrary();
+          return name;
         },
         {
           report: reportSuccess,
@@ -208,7 +225,7 @@ export function useFilmStudioActions({
         },
       );
     },
-    [reportSuccess, setBgmName],
+    [refreshBgmLibrary, reportSuccess, setBgmName],
   );
 
   const running = useMemo(() => !!film && isFilmRunning(film.status), [film]);

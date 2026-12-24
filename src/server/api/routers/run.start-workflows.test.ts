@@ -100,6 +100,7 @@ describe("run.start 工作流启动前校验", () => {
   it("未传参数时取项目默认，并把生效 id 写进 run", async () => {
     await seedProduction("proj_defaults", {
       imageWorkflowId: TEST_IMAGE_WORKFLOW_ID,
+      ttsWorkflowId: "wf-tts-default",
       videoWorkflowId: TEST_VIDEO_WORKFLOW_ID,
     });
     seedWorkflowTemplate(tdb, {
@@ -118,6 +119,7 @@ describe("run.start 工作流启动前校验", () => {
     expect(res.run.status).toBe("running");
     expect(res.run.imageWorkflowId).toBe(TEST_IMAGE_WORKFLOW_ID);
     expect(res.run.videoWorkflowId).toBe(TEST_VIDEO_WORKFLOW_ID);
+    expect(res.run.ttsWorkflowId).toBe("wf-tts-default");
   });
 
   it("显式入参覆盖项目默认", async () => {
@@ -146,8 +148,10 @@ describe("run.start 工作流启动前校验", () => {
     const res = await createCaller(makeCtx()).start({
       projectId: "proj_override",
       videoWorkflowId: "wf-video-override",
+      ttsWorkflowId: "wf-tts-input",
     });
     expect(res.run.videoWorkflowId).toBe("wf-video-override");
+    expect(res.run.ttsWorkflowId).toBe("wf-tts-input");
     expect(res.run.imageWorkflowId).toBe(TEST_IMAGE_WORKFLOW_ID);
   });
 });

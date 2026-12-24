@@ -139,3 +139,20 @@ export function runStartWorkflowError(args: {
     "MCP run.start 传 imageWorkflowId / videoWorkflowId。"
   );
 }
+
+/** 解析本次 run 生效的 TTS 工作流：入参 → run 现值 → 项目默认（空串 = 不配音）。 */
+export function resolveRunTtsWorkflowId(args: {
+  current: string;
+  defaults: ProjectWorkflowDefaults;
+  input: string | undefined;
+}): string {
+  const explicit = typeof args.input === "string" ? args.input.trim() : "";
+  if (explicit !== "") {
+    return explicit;
+  }
+  const fromRun = args.current.trim();
+  if (fromRun !== "") {
+    return fromRun;
+  }
+  return args.defaults.ttsWorkflowId;
+}

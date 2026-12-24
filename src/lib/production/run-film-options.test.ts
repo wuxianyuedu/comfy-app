@@ -19,6 +19,7 @@ describe("normalizeProductionRun · 成片选项", () => {
     expect(run.styleSlug).toBe("");
     expect(run.size).toBeNull();
     expect(run.fps).toBe(0);
+    expect(run.ttsWorkflowId).toBe("");
   });
 
   it("新字段合法值原样（画幅归一成尺寸表达）", () => {
@@ -26,6 +27,7 @@ describe("normalizeProductionRun · 成片选项", () => {
       visualBible: "冷蓝夜景",
       negativeExtra: "no neon",
       styleSlug: "anime",
+      ttsWorkflowId: "wf-tts",
       size: { ratio: "9:16", clarity: "2k" },
       fps: 24,
     });
@@ -34,6 +36,7 @@ describe("normalizeProductionRun · 成片选项", () => {
     expect(run.styleSlug).toBe("anime");
     expect(run.size).toEqual({ ratio: "9:16 竖屏", clarity: "2k", multiple: 64 });
     expect(run.fps).toBe(24);
+    expect(run.ttsWorkflowId).toBe("wf-tts");
   });
 
   it("非法画幅 / 帧率回落默认，不抛", () => {

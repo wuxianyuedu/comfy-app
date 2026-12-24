@@ -30,7 +30,7 @@ describe("auditArgs", () => {
       "-vf",
       "blackdetect=d=0.2:pix_th=0.10,freezedetect=n=-60dB:d=1.5",
       "-af",
-      "silencedetect=noise=-50dB:d=0.6",
+      "silencedetect=noise=-50dB:d=0.6,loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json",
       "-f",
       "null",
       "-",
@@ -39,7 +39,7 @@ describe("auditArgs", () => {
 });
 
 describe("parseAudit", () => {
-  it("累计黑帧/静音、取最长冻结段；脏行忽略", () => {
+  it("累计黑帧/静音、取最长冻结段与响度；脏行忽略", () => {
     const result = parseAudit(
       [
         "[blackdetect] black_start:0 black_end:1 black_duration:1",
@@ -47,14 +47,25 @@ describe("parseAudit", () => {
         "[freezedetect] freeze_start:2 freeze_end:4 freeze_duration:2",
         "[freezedetect] freeze_start:8 freeze_end:8.3 freeze_duration:0.3",
         "[silencedetect] silence_end:3 | silence_duration:3",
+        '{"input_i" : "-15.42", "input_tp" : "-1.20", "input_lra" : "4.10"}',
         "noise: garbage",
       ].join("\n"),
     );
-    expect(result).toEqual({ blackSeconds: 1.5, frozenLongest: 2, silentSeconds: 3 });
+    expect(result).toEqual({
+      blackSeconds: 1.5,
+      frozenLongest: 2,
+      loudnessLufs: -15.42,
+      silentSeconds: 3,
+    });
   });
 
   it("没有检测行时全 0", () => {
-    expect(parseAudit("")).toEqual({ blackSeconds: 0, frozenLongest: 0, silentSeconds: 0 });
+    expect(parseAudit("")).toEqual({
+      blackSeconds: 0,
+      frozenLongest: 0,
+      loudnessLufs: null,
+      silentSeconds: 0,
+    });
   });
 });
 
@@ -91,29 +102,49 @@ describe("checkDeliveryPromise", () => {
     expect(result.errors).toEqual([]);
     expect(result.warnings.join(" ")).toContain("带了字幕内容");
   });
+
+  it("应有音轨却缺音轨是交付硬错", () => {
+    const result = checkDeliveryPromise(
+      { duration: 20, hasAudio: false },
+      { ...promise, expectAudio: true },
+    );
+    expect(result.errors.join(" ")).toContain("成片缺少音轨");
+  });
 });
 
 describe("checkFilmAudit", () => {
   it("整片全黑 / 全程静音是硬错", () => {
-    const result = checkFilmAudit({ blackSeconds: 18, frozenLongest: 0, silentSeconds: 19 }, 20, {
-      hasAudio: true,
-    });
+    const result = checkFilmAudit(
+      { blackSeconds: 18, frozenLongest: 0, loudnessLufs: -16, silentSeconds: 19 },
+      20,
+      {
+        hasAudio: true,
+      },
+    );
     expect(result.errors.join(" ")).toContain("几乎全黑");
     expect(result.errors.join(" ")).toContain("几乎全程静音");
   });
 
   it("转场短黑短静音只告警，不误判成失败", () => {
-    const result = checkFilmAudit({ blackSeconds: 0.4, frozenLongest: 0, silentSeconds: 0.6 }, 20, {
-      hasAudio: true,
-    });
+    const result = checkFilmAudit(
+      { blackSeconds: 0.4, frozenLongest: 0, loudnessLufs: -16, silentSeconds: 0.6 },
+      20,
+      {
+        hasAudio: true,
+      },
+    );
     expect(result.errors).toEqual([]);
     expect(result.warnings.length).toBe(2);
   });
 
   it("长冻结段给幻灯片风险提示，但 allow 通过", () => {
-    const result = checkFilmAudit({ blackSeconds: 0, frozenLongest: 12, silentSeconds: 0 }, 20, {
-      hasAudio: false,
-    });
+    const result = checkFilmAudit(
+      { blackSeconds: 0, frozenLongest: 12, loudnessLufs: -16, silentSeconds: 0 },
+      20,
+      {
+        hasAudio: false,
+      },
+    );
     expect(result.errors).toEqual([]);
     expect(result.warnings.join(" ")).toContain("幻灯片感");
   });

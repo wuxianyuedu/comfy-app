@@ -150,7 +150,7 @@ const composeFinalInputSchema = {
         ])
         .optional()
         .describe("false 关闭 BGM；对象覆写音量/闪避；缺省沿用 workshop_set_bgm 的会话设置"),
-      loudnorm: z.boolean().optional().describe("混音后是否加 loudnorm（-16 LUFS），默认 false"),
+      loudnorm: z.boolean().optional().describe("混音后是否加 loudnorm（-16 LUFS），默认 true"),
     })
     .optional()
     .describe("音频混音配置：dialogue / bgm / loudnorm"),
