@@ -8,7 +8,7 @@
 
 import { ArrowUpDown, FolderInput, Sparkles, Tag } from "lucide-react";
 
-import { pageHeaderTitle } from "../NavItems";
+import { pageHeaderTitle } from "../panels/NavItems";
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
 import { SelectMenu } from "~/components/ui/select-menu";

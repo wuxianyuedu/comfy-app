@@ -313,7 +313,7 @@ export const COVERAGE_THRESHOLDS = {
    * 这类路由加门槛时同理；判据同「只写一处就静默失效」那一族。
    * 「本机算力」卡（`LocalComputeCard.tsx`）的另一半门槛随 #5418 整份撤下：
    * 卡片已从首页删除，门槛键留着就会指向不存在的文件。 */
-  "src/components/studio/comfy-resource-metrics.ts": {
+  "src/components/studio/panels/comfy-resource-metrics.ts": {
     lines: 100,
     functions: 100,
     statements: 100,
@@ -344,7 +344,7 @@ export const COVERAGE_THRESHOLDS = {
    * 数值取隔离实测向下取整到 5：未覆盖的 126-154 是几条兜底分支 ——
    * 「+」菜单 openableViews 为空、图标缺省回落 Globe、不可关页签不挂关闭钮；
    * jsdom 里下拉不展开，菜单点击那条路由 e2e 在真浏览器判到，不为此造夹具。 */
-  "src/components/studio/SidebarTempTabs.tsx": {
+  "src/components/studio/panels/SidebarTempTabs.tsx": {
     lines: 100,
     functions: 100,
     statements: 100,

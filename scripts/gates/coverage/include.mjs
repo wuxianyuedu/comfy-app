@@ -255,7 +255,7 @@ export const COVERAGE_INCLUDE = [
    * 门槛取实测（单跑 100/100/100/100，见用例）。
    * 「本机算力」卡（`LocalComputeCard.tsx`）随后随 #5418 从首页撤下并整份删除 ——
    * 卡片没了，它的收集项与门槛同批撤掉，否则这里会留下一条指向不存在文件的条目。 */
-  "src/components/studio/comfy-resource-metrics.ts",
+  "src/components/studio/panels/comfy-resource-metrics.ts",
   /* 体检清单 ⑦ 第四刀 · 产物读取口的归属（台账 A13）：
    *   · `media/output-access.ts` 是「这条产物能不能确定属于别人」的唯一判据。
    *     它按落点命名分三族（素材格 / 画布格走项目行、`films` 走出成片行、
@@ -282,7 +282,7 @@ export const COVERAGE_INCLUDE = [
    * PR 档 patch coverage 的分母已与本清单同源，量程外改动只单列提示、不再判红。
    * 与设门槛是两件事 —— 这里只让它进面，不立桶。 */
   "src/components/studio/hooks/use-workspace-tabs.ts",
-  "src/components/studio/SidebarTempTabs.tsx",
+  "src/components/studio/panels/SidebarTempTabs.tsx",
   /* 体检清单 ⑨ 的零执行者 router（台账 E3 从 7/16 抬到 11/16）：`film` /
    * `model` / `llm` —— 原来那一批里的 `train` 已随功能废弃、文件不在仓库里了，
    * 这条清单里的路径必须都能落到真实文件（`tests/coverage-targets-exist.test.ts`

@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { useTRPC } from "~/trpc/react";
-import { useToast } from "~/components/studio/ToastProvider";
+import { useToast } from "~/components/studio/panels/ToastProvider";
 import { errorText } from "~/lib/error-message";
 
 import {

@@ -192,7 +192,7 @@ const EXEMPT_TABLES = [
       "分组框护栏底色（#2A1F4A），与 WorkflowEditorNodes 的 GROUP_RAIL_COLOR / 项目画布同名样式同源",
   },
   {
-    file: "src/components/studio/HomePage.tsx",
+    file: "src/components/studio/panels/HomePage.tsx",
     exports: [],
     reason:
       "项目类别色（画布/生成/工作流/视频），与 canvas-types 的 NODE_META.color 同构；" +
@@ -211,7 +211,7 @@ const EXEMPT_TABLES = [
       "底色是 `colorFor(category)` 的类型色本身，叠在上面的白/黑蒙版是它的明暗档，不是可换主题的表面",
   },
   {
-    file: "src/components/studio/HomePage.tsx",
+    file: "src/components/studio/panels/HomePage.tsx",
     exports: ["KIND_CONFIG"],
     reason:
       "项目类别色（画布/生成/工作流/视频），与 canvas-types 的 NODE_META.color 同构；" +

@@ -10,7 +10,7 @@ import {
   type AppOriginOverride as AppOrigin,
 } from "./app-origin-defaults.ts";
 import { MessageCenterPanel } from "~/components/message-center/MessageCenterPanel";
-import { ToastProvider } from "~/components/studio/ToastProvider";
+import { ToastProvider } from "~/components/studio/panels/ToastProvider";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { trpcHttpLink } from "~/trpc/link";
 import { TRPCProvider, createTrpcClient } from "~/trpc/react";

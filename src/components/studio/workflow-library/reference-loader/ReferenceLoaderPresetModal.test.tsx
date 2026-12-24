@@ -36,7 +36,7 @@ vi.mock("../hooks/use-reference-loader-presets", () => ({
     data: args.search === undefined ? catalogHook.data : { catalog: {} },
   }),
 }));
-vi.mock("../../ToastProvider", () => ({
+vi.mock("../../panels/ToastProvider", () => ({
   useToast: () => toastSpy,
 }));
 

@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { CHROME_LAYOUT_FULL } from "~/lib/full-screen-layer";
 import { cn } from "~/lib/utils";
 
-import { WindowTitleBar } from "../WindowTitleBar";
+import { WindowTitleBar } from "../panels/WindowTitleBar";
 import { useTitleBarTabsActive } from "../hooks/use-title-bar-tabs-active";
 
 /**

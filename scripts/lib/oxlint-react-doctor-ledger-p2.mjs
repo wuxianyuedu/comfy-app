@@ -11,7 +11,7 @@ export const reactDoctorLedgerOverridesPart = [
   {
     /* `no-tiny-text`：6 份（2026-12-10 探针）。逐字路径，新增文件不继承。 */
     files: [
-      "src/components/studio/RequiredSummary.tsx",
+      "src/components/studio/panels/RequiredSummary.tsx",
       "src/components/studio/workflow/WorkflowNodeJsonPopover.tsx",
       "src/components/studio/canvas/PackageFooter.tsx",
       "src/components/studio/canvas/RgthreeBodies.tsx",
@@ -68,7 +68,7 @@ export const reactDoctorLedgerOverridesPart = [
   {
     /* `no-inline-exhaustive-style`：5 份（2026-12-10 探针）。逐字路径，新增文件不继承。 */
     files: [
-      "src/components/studio/RequiredSummary.tsx",
+      "src/components/studio/panels/RequiredSummary.tsx",
       "src/components/studio/workflow/WorkflowNodeJsonPopover.tsx",
       "src/components/studio/canvas/PackageFooter.tsx",
       "src/components/studio/canvas/RgthreeBodies.tsx",

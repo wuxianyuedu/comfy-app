@@ -13,7 +13,7 @@ import {
   type WorkflowIOEntry,
 } from "../workflow/workflow-io";
 import { Button } from "~/components/ui/button";
-import { TypeChip } from "~/components/studio/TypeChip";
+import { TypeChip } from "~/components/studio/panels/TypeChip";
 import { NumberField } from "~/components/ui/number-field";
 import { PortHandle, portChipStyle } from "./WorkflowPortHandle";
 import { useWirePortDrag } from "./hooks/use-wire-port-drag";

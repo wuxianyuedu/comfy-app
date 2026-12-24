@@ -3,7 +3,7 @@
 
 import type { RefObject } from "react";
 
-import type { SourceModalData } from "~/components/studio/SourceModal";
+import type { SourceModalData } from "~/components/studio/panels/SourceModal";
 import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io";
 import { isPlainRecord } from "~/lib/is-record";
 import { referenceSlotOf } from "~/lib/workshop/workflow-encapsulation";

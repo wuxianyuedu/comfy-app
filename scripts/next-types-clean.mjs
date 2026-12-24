@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- build-time script: runs outside the Next module graph
 /**
  * 清掉**陈旧**的 Next 类型生成物（`.next/types` 与 `.next/dev/types`）。
  *

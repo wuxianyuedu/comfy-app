@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:import 别名统一(供 .githooks/pre-commit 与 CI 调用)
 /**
  * import 别名门禁 —— 规范见 docs/standards/12-代码组织与文件结构.md §12.2 与
  * docs/standards/16-shadcn-ui与表单校验.md §16.2。
@@ -51,10 +50,17 @@ const SPEC_PATTERNS = [
 ];
 
 /** 整行注释:不参与判定(注释里解释漂移来由是 §12.4.1 要求的内容)。 */
+/** @param {string} line */
 const isCommentLine = (line) => /^\s*(?:\/\/|\*|\/\*)/.test(line);
 
+/** @type {string[]} */
 const problems = [];
 
+/**
+ * @param {string} dir
+ * @param {string[]} [out]
+ * @returns {string[]}
+ */
 function walk(dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
@@ -70,10 +76,14 @@ function walk(dir, out = []) {
   return out;
 }
 
+/**
+ * @param {string} abs
+ * @param {string} rel
+ */
 function scanFile(abs, rel) {
   const text = fs.readFileSync(abs, "utf8");
   const lines = text.split("\n");
-  lines.forEach((line, i) => {
+  lines.forEach((/** @type {string} */ line, /** @type {number} */ i) => {
     if (isCommentLine(line)) {
       return;
     }
@@ -101,8 +111,9 @@ function scanFile(abs, rel) {
 const args = process.argv.slice(2);
 let root = path.resolve(__dirname, "../..");
 const rootIdx = args.indexOf("--root");
-if (rootIdx !== -1 && args[rootIdx + 1]) {
-  root = path.resolve(args[rootIdx + 1]);
+const rootArg = args[rootIdx + 1];
+if (rootIdx !== -1 && rootArg) {
+  root = path.resolve(rootArg);
 }
 
 /* `--staged`：扫描面是 SCAN_DIRS（`src` + `e2e`）；`--root` 是自测用法，不跳过。 */

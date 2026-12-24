@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTRPC } from "~/trpc/react";
 import { runAsyncAction } from "~/lib/async/async-action";
 import { errorText } from "~/lib/error-message";
-import { useToast } from "~/components/studio/ToastProvider";
+import { useToast } from "~/components/studio/panels/ToastProvider";
 import { DEFAULT_FILM_OUTPUT_SPEC, type FilmOutputSpec } from "~/lib/film/film-output";
 
 export function useProjectFilmOutput(projectId: string | null) {

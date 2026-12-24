@@ -5,7 +5,7 @@ import type * as ShotWritebackModule from "~/lib/production/shot-writeback";
 import { subscribeAppEvent } from "~/lib/app-events";
 import { setActive } from "~/lib/project-canvas/canvas-store";
 import { vanillaApi } from "~/trpc/vanilla";
-import { ToastProvider } from "../ToastProvider";
+import { ToastProvider } from "../panels/ToastProvider";
 import { FilmStudio } from "./FilmStudio";
 
 /* FilmStudio 通过 vanilla tRPC 客户端拉数，测试里整体替换该模块：

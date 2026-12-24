@@ -30,7 +30,7 @@ import { Toggle } from "~/components/ui/toggle";
 import { Skeleton } from "~/components/ui/skeleton";
 import { copyFailureText, useCopyFeedback } from "~/components/ui/use-copy-feedback";
 import { useScrollFollow } from "~/components/ui/use-scroll-follow";
-import { useToast } from "~/components/studio/ToastProvider";
+import { useToast } from "~/components/studio/panels/ToastProvider";
 import { cn } from "~/lib/utils";
 import { TruncatedText } from "~/components/ui/truncated-text";
 

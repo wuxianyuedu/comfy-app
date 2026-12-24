@@ -11,7 +11,7 @@ import { KeyValueRows } from "~/components/ui/key-value-rows";
 import { Spinner } from "~/components/ui/spinner";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Button } from "~/components/ui/button";
-import type { WorkspaceView } from "../NavItems";
+import type { WorkspaceView } from "../panels/NavItems";
 import {
   STAGE_LABEL,
   type ProductionStage,

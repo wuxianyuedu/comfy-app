@@ -8,7 +8,7 @@ import { useCallback, useState } from "react";
 
 import { useBusyAction } from "~/components/ui/use-busy-action";
 import { useReviewGuard } from "~/components/ui/use-review-guard";
-import { useToast } from "~/components/studio/ToastProvider";
+import { useToast } from "~/components/studio/panels/ToastProvider";
 import { runAsyncAction, type ActionReport } from "~/lib/async/async-action";
 import {
   regenerateShot,

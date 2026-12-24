@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
 import { useTRPC } from "~/trpc/react";
-import { useToast } from "~/components/studio/ToastProvider";
+import { useToast } from "~/components/studio/panels/ToastProvider";
 import { useExternalAction } from "~/components/ui/use-external-action";
 import { copyFailureText, useCopyFeedback } from "~/components/ui/use-copy-feedback";
 import { useReentrancyLock } from "~/components/ui/use-reentrancy-lock";

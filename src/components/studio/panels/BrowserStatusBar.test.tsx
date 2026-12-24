@@ -12,10 +12,10 @@ import userEvent from "@testing-library/user-event";
 import { BrowserStatusBar } from "./BrowserStatusBar";
 import { TooltipProvider } from "~/components/ui/tooltip";
 
-import type { ComfyStatusViewModel } from "./hooks/use-comfy-readiness";
-import type * as FpsModule from "./hooks/use-fps";
-import type * as SchemaSyncModule from "./hooks/use-schema-sync-status";
-import type { DevServerStatusViewModel } from "./hooks/use-dev-server-status";
+import type { ComfyStatusViewModel } from "../hooks/use-comfy-readiness";
+import type * as FpsModule from "../hooks/use-fps";
+import type * as SchemaSyncModule from "../hooks/use-schema-sync-status";
+import type { DevServerStatusViewModel } from "../hooks/use-dev-server-status";
 
 const readinessMock = vi.hoisted(() => vi.fn());
 const fpsMock = vi.hoisted(() => vi.fn());
@@ -29,17 +29,17 @@ const schemaSyncMock = vi.hoisted(() =>
 /* 日志面板的计数可改：错误数 > 0 时按钮会出现数字徽标（#6181 的可访问名判据）。 */
 const logState = vi.hoisted(() => ({ error: 0, isOpen: false }));
 
-vi.mock("./hooks/use-comfy-readiness", () => ({
+vi.mock("../hooks/use-comfy-readiness", () => ({
   useComfyReadiness: readinessMock,
 }));
-vi.mock("./hooks/use-fps", async (importOriginal) => {
+vi.mock("../hooks/use-fps", async (importOriginal) => {
   const actual = await importOriginal<typeof FpsModule>();
   return { ...actual, useFps: fpsMock };
 });
 /* 状态栏还挂着 schema 同步周期源（有专用用例），这里换桩 ——
  * 不换则每条用例都真发请求，撞 `localhost:3000` 的 ECONNREFUSED，并在拆窗
  * 时把这些在飞请求打成 AbortError 噪声（ISSUE #2458：噪声来自别的文件）。 */
-vi.mock("./hooks/use-schema-sync-status", async (importOriginal) => {
+vi.mock("../hooks/use-schema-sync-status", async (importOriginal) => {
   const actual = await importOriginal<typeof SchemaSyncModule>();
   return {
     ...actual,
@@ -47,7 +47,7 @@ vi.mock("./hooks/use-schema-sync-status", async (importOriginal) => {
   };
 });
 // 状态栏需要 LogProvider 上下文；这里只关心指标项，换成透传壳。
-vi.mock("./logs/LogProvider", () => ({
+vi.mock("../logs/LogProvider", () => ({
   useLogPanel: <T,>(
     selector: (state: { counts: { error: number }; isOpen: boolean; toggleOpen: () => void }) => T,
   ) => selector({ isOpen: logState.isOpen, counts: { error: logState.error }, toggleOpen: noop }),
@@ -59,7 +59,7 @@ vi.mock("./logs/LogProvider", () => ({
 const devServerMock = vi.hoisted(() =>
   vi.fn<(over?: Partial<DevServerStatusViewModel>) => DevServerStatusViewModel>(),
 );
-vi.mock("./hooks/use-dev-server-status", () => ({
+vi.mock("../hooks/use-dev-server-status", () => ({
   useDevServerStatus: devServerMock,
 }));
 // 「断开 / 启动」记进消息中心那条接线也换桩：它会真的去打
@@ -84,7 +84,7 @@ vi.mock("~/components/feedback/FeedbackButton", () => ({
 // 地址栏复制（ISSUE #4810）的失败出口走 toast：换桩收住调用，断言「失败有可见
 // 报错」而不真起 ToastProvider（成功路径的「已复制」闪现不经过它）。
 const toastError = vi.hoisted(() => vi.fn());
-vi.mock("~/components/studio/ToastProvider", () => ({
+vi.mock("~/components/studio/panels/ToastProvider", () => ({
   useToast: () => ({
     toast: vi.fn(),
     success: vi.fn(),

@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:断链 import 判定(供 .githooks/pre-commit 与 CI 调用)
 /**
  * 断链 import 判定 —— 规范见 docs/standards/12-代码组织与文件结构.md §12.7.1。
  *
@@ -57,6 +56,7 @@ const REPORT_ONLY = ARGS.has("--report");
 const SCAN_DIRS = ["src"];
 
 /** 仓库根相对、正斜杠形态的路径（读数与归因都用这一形）。 */
+/** @param {string} file */
 const rel = (file) => path.relative(ROOT, file).split(path.sep).join("/");
 
 /**
@@ -97,7 +97,7 @@ function scanBrokenImports(graph) {
       const at = stripped
         .split("\n")
         .findIndex(
-          (line) =>
+          (/** @type {string} */ line) =>
             line.includes(`"${im.spec}"`) ||
             line.includes(`'${im.spec}'`) ||
             line.includes(`\`${im.spec}\``),

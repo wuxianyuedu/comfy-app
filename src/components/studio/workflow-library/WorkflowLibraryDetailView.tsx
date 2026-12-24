@@ -4,7 +4,7 @@
 // 规则，交互一律通过 controller.actions 上抛。
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { logSubviewOpen, markSubviewOpenStart } from "~/components/studio/subview-open-log";
+import { logSubviewOpen, markSubviewOpenStart } from "~/components/studio/panels/subview-open-log";
 import type { WorkflowLibraryDetailController } from "./hooks/use-workflow-library-detail";
 import { useWorkflowUpdateFromJson } from "./hooks/use-workflow-update-from-json";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";

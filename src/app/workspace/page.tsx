@@ -2,16 +2,16 @@
 
 import { subscribeAppEvent } from "~/lib/app-events";
 import { useMemo, useState, useCallback, useEffect } from "react";
-import { VideoQueueModal, AppShell } from "~/components/studio";
+import { VideoQueueModal, AppShell } from "~/components/studio/panels/index";
 import { WORKSPACE_VIEWS, useWorkspaceTabs } from "~/components/studio/hooks/use-workspace-tabs";
 import { useSidebarProjects } from "~/components/studio/hooks/use-sidebar-projects";
 import { useRecentProjects } from "~/components/studio/hooks/use-recent-projects";
 import { useWorkspaceOpenProjectEvent } from "~/components/studio/hooks/use-workspace-open-project-event";
 import { useGenerationPauseState } from "~/components/studio/queue/hooks/use-generation-pause-state";
 import { useOpenServerProject } from "~/components/studio/project-canvas/hooks/use-open-server-project";
-import type { WorkspaceView } from "~/components/studio";
+import type { WorkspaceView } from "~/components/studio/panels/index";
 import { WorkspaceViewStack } from "~/components/studio/canvas/WorkspaceViewStack";
-import { globalNavItems, projectTabs } from "~/components/studio/NavItems";
+import { globalNavItems, projectTabs } from "~/components/studio/panels/NavItems";
 import { ShellTabs } from "~/components/studio/shell/ShellTabs";
 import type { ModelTestRetryPayload } from "~/components/studio/history/history-detail-derive";
 import {
@@ -20,7 +20,7 @@ import {
   getProject,
   type CanvasProject,
 } from "~/lib/project-canvas/canvas-store";
-import { CreateProjectDialog } from "~/components/studio/CreateProjectDialog";
+import { CreateProjectDialog } from "~/components/studio/panels/CreateProjectDialog";
 import { OnboardingWizard } from "~/components/studio/onboarding/OnboardingWizard";
 
 /* ── 工作区页面 —— Updream 风全屏编辑器 ── */

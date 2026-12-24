@@ -16,7 +16,7 @@ import { useCallback, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
 import { runAsyncAction } from "~/lib/async/async-action";
-import { useToast } from "~/components/studio/ToastProvider";
+import { useToast } from "~/components/studio/panels/ToastProvider";
 import { useTRPC } from "~/trpc/react";
 
 export function useComfyFree() {

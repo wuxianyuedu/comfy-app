@@ -1,7 +1,7 @@
 "use client";
 
 import { PortHandle } from "~/components/studio/workflow-form/DynamicWorkflowForm";
-import { TypeChip } from "~/components/studio/TypeChip";
+import { TypeChip } from "~/components/studio/panels/TypeChip";
 import { Button } from "~/components/ui/button";
 import {
   ioLabel,

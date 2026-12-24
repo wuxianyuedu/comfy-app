@@ -85,7 +85,7 @@ describe("接线形状：三处导航点都接了子界面日志（ISSUE #4580�
   const read = (file: string): string => readFileSync(path.join(ROOT, file), "utf8");
 
   it("工作流库：点开一条工作流（选中且不同于当前）时记开始时刻", () => {
-    const src = read("workflow-library/WorkflowLibrary.tsx");
+    const src = read("../workflow-library/WorkflowLibrary.tsx");
     expect(src).toContain("const handleSelect = (id: string | null) => {");
     expect(src).toContain("detailOpenedAtRef.current = markSubviewOpenStart()");
     // 时刻只经 ref 递给详情，不走 controller（它不是详情的状态）。
@@ -93,7 +93,7 @@ describe("接线形状：三处导航点都接了子界面日志（ISSUE #4580�
   });
 
   it("工作流详情：数据落定记「子界面打开」，页签提交后记「页签切换」", () => {
-    const src = read("workflow-library/WorkflowLibraryDetailView.tsx");
+    const src = read("../workflow-library/WorkflowLibraryDetailView.tsx");
     expect(src).toContain('logSubviewOpen("子界面打开", "工作流详情"');
     expect(src).toContain('logSubviewOpen("页签切换", "工作流详情"');
     // 切换时刻取在 onValueChange（交互处理器），不在渲染期（purity 判据）。
@@ -103,7 +103,7 @@ describe("接线形状：三处导航点都接了子界面日志（ISSUE #4580�
   });
 
   it("工作流详情：数据落定同批记「子页签打开」，页签名取自 DETAIL_TABS（ISSUE #4592）", () => {
-    const src = read("workflow-library/WorkflowLibraryDetailView.tsx");
+    const src = read("../workflow-library/WorkflowLibraryDetailView.tsx");
     expect(src).toContain('logSubviewOpen("子页签打开", "工作流详情"');
     // 页签中文名从 DETAIL_TABS 派生（单一出处），不另抄一份「工坊封装」字面量。
     expect(src).toContain("DETAIL_TABS.find((tab) => tab.key === activeTab)?.label");
@@ -114,7 +114,7 @@ describe("接线形状：三处导航点都接了子界面日志（ISSUE #4580�
   });
 
   it("设置：分区切换经包装的 handleSectionSelect 记时刻与日志", () => {
-    const src = read("../settings/SettingsView.tsx");
+    const src = read("../../settings/SettingsView.tsx");
     expect(src).toContain("handleSectionSelect");
     expect(src).toContain('logSubviewOpen("页签切换", "设置"');
     // 同一分区的重复点击不记（没发生切换）。

@@ -4,7 +4,7 @@
 
 import React from "react";
 
-import type { SourceModalData } from "~/components/studio/SourceModal";
+import type { SourceModalData } from "~/components/studio/panels/SourceModal";
 import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io";
 import { DETAIL_LOADING_LABEL, type DetailTab } from "../workflow-library-detail-config";
 import type { WorkflowRow } from "../workflow-library-config";

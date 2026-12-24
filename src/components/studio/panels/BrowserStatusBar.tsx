@@ -5,26 +5,26 @@ import { formatClock } from "~/lib/time-format";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { FileText, FolderGit2, Lock } from "lucide-react";
-import { useLogPanel } from "./logs/LogProvider";
+import { useLogPanel } from "../logs/LogProvider";
 import { MessageCenterButton } from "~/components/message-center/MessageCenterButton";
 import { FeedbackButton } from "~/components/feedback/FeedbackButton";
 import { useAppServiceMessageLog } from "~/components/message-center/hooks/use-app-service-message-log";
-import { fpsTone, useFps } from "./hooks/use-fps";
-import { useDevServerStatus } from "./hooks/use-dev-server-status";
+import { fpsTone, useFps } from "../hooks/use-fps";
+import { useDevServerStatus } from "../hooks/use-dev-server-status";
 import { useReportAppRuntime } from "./AppRuntimeContext";
 import {
   schemaSyncNotice,
   useSchemaSyncStatus,
   type SchemaSyncNotice,
   type SchemaSyncStatus,
-} from "./hooks/use-schema-sync-status";
-import { useSchemaSyncPush } from "./hooks/use-schema-sync-push";
+} from "../hooks/use-schema-sync-status";
+import { useSchemaSyncPush } from "../hooks/use-schema-sync-push";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 
 import { Hint } from "~/components/ui/hint";
 import { copyFailureText, useCopyFeedback } from "~/components/ui/use-copy-feedback";
 import { useFlashState } from "~/components/ui/use-flash-state";
-import { useToast } from "~/components/studio/ToastProvider";
+import { useToast } from "~/components/studio/panels/ToastProvider";
 import { MAIN_TAB_ID, useShellTabs } from "~/lib/shell/shell-tabs-store";
 import { StatusDot } from "~/components/ui/status-dot";
 import { Button } from "~/components/ui/button";

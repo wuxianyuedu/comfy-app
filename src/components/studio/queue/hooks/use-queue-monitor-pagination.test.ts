@@ -104,7 +104,7 @@ vi.mock("~/components/studio/hooks/use-comfy-queue", () => ({
 }));
 
 vi.mock("~/components/ui/view-tab-active", () => ({ useViewTabActive: () => true }));
-vi.mock("~/components/studio/ToastProvider", () => ({
+vi.mock("~/components/studio/panels/ToastProvider", () => ({
   useToast: () => ({ error: vi.fn(), info: vi.fn() }),
 }));
 vi.mock("~/lib/comfy/comfy-queue-store", () => ({ refreshComfyQueue: vi.fn() }));

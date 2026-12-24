@@ -18,7 +18,7 @@ import { copyFailureText, useCopyFeedback } from "~/components/ui/use-copy-feedb
 import { useFlashState } from "~/components/ui/use-flash-state";
 import { cn } from "~/lib/utils";
 import { useLogPanel } from "~/components/studio/logs/LogProvider";
-import { logSubviewOpen, markSubviewOpenStart } from "~/components/studio/subview-open-log";
+import { logSubviewOpen, markSubviewOpenStart } from "~/components/studio/panels/subview-open-log";
 
 import { SettingsPageView } from "~/app/(main)/settings/SettingsPageView";
 import { useSettingsPage } from "~/app/(main)/settings/hooks/use-settings-page";

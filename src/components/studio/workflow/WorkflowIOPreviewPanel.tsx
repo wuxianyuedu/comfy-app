@@ -18,7 +18,7 @@ import { MultiModeSelect } from "~/components/ui/multi-mode-select";
 import { Button } from "~/components/ui/button";
 import { mergeExposedEntry } from "../workflow-editor/io-exposure";
 import type { WorkflowIODropPosition, WorkflowIOParam } from "./workflow-types";
-import { RequiredSummary } from "../RequiredSummary";
+import { RequiredSummary } from "../panels/RequiredSummary";
 import { useIOEditApi } from "../workflow-editor/WorkflowStores";
 
 /** 模式码 → 中文标签（标准任务类型）；非标准码原样显示，兼容历史自定义值。 */
