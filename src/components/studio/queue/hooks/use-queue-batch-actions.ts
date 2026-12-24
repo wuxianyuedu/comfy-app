@@ -117,7 +117,9 @@ export function useQueueBatchActions({
   }, [action, clearSelection, loadedRows, refresh, reorderM, report, selectedSet]);
   const batchRetryFailed = useCallback(async () => {
     const ids = loadedRows
-      .filter((row) => selectedSet.has(row.id) && row.status === "FAILED")
+      .filter(
+        (row) => selectedSet.has(row.id) && (row.status === "FAILED" || row.status === "TIMEOUT"),
+      )
       .map((row) => row.id);
     if (ids.length === 0) {
       return;

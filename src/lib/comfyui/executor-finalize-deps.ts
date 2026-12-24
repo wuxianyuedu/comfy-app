@@ -30,7 +30,7 @@ export async function loadRealTaskRepo() {
 }
 export type TaskRepoLike = Pick<
   Awaited<ReturnType<typeof loadRealTaskRepo>>,
-  "findExecutionMeta" | "finalizeSuccessWithImages" | "finalizeFailure"
+  "findExecutionMeta" | "finalizeSuccessWithImages" | "finalizeFailure" | "finalizeTimeout"
 >;
 export type GetViewLike = (filename: string, subfolder: string, type: string) => Promise<Buffer>;
 export type RuntimeLoggerLike = {

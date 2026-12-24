@@ -72,7 +72,15 @@ export async function fail(
   if (!claimSettle(taskId)) {
     return;
   }
-  await finalizeFailure(taskId, promptId, error, validationErrors);
+  await finalizeTerminalFailure(taskId, promptId, error, "FAILED", validationErrors);
+}
+
+/** 超时失败入口：与 `fail` 同形，但终态落 `TIMEOUT`，不混进普通失败。 */
+export async function failTimeout(taskId: string, promptId: string, error: unknown) {
+  if (!claimSettle(taskId)) {
+    return;
+  }
+  await finalizeTerminalFailure(taskId, promptId, error, "TIMEOUT");
 }
 
 /** 真正的失败收口。**不做 settled 判断** —— 调用方必须已经抢到终态。
@@ -85,13 +93,28 @@ export async function finalizeFailure(
   error: unknown,
   validationErrors?: Array<ValidationError>,
 ) {
+  await finalizeTerminalFailure(taskId, promptId, error, "FAILED", validationErrors);
+}
+
+/** 真正超时收口：不做 settled 判断，状态显式落 `TIMEOUT`。 */
+export async function finalizeTimeout(taskId: string, promptId: string, error: unknown) {
+  await finalizeTerminalFailure(taskId, promptId, error, "TIMEOUT");
+}
+
+async function finalizeTerminalFailure(
+  taskId: string,
+  promptId: string,
+  error: unknown,
+  status: "FAILED" | "TIMEOUT",
+  validationErrors?: Array<ValidationError>,
+) {
   // 与 completeInner 同一套 lazy 依赖，只取本函数用到的两条（getView 在成功分支
   // 才用，这里不 resolve）。taskRepository 是关键路径（拿不到 → reject 让 caller
   // 感知），taskRuntimeLog 是诊断通道（可 null、静默 skip）。
   const taskRepository = await resolveTaskRepo();
   const taskRuntimeLog = await resolveRuntimeLogger();
   const s = state();
-  const friendly = friendlyError(error) || "任务失败";
+  const friendly = friendlyError(error) || (status === "TIMEOUT" ? "任务超时" : "任务失败");
   /* 一次性落库锁：同一任务可能被 executor（complete/fail 的异常分支）、
    *  看门狗、reaper 多条路径同时尝试收口。首个写入者落库 + 写日志，其余
    *  直接跳过——否则后写入的原因会覆盖先写入的，SSE（执行日志）与
@@ -110,14 +133,22 @@ export async function finalizeFailure(
     startedAt === undefined
       ? ""
       : `（已运行 ${Math.max(0, Math.round((Date.now() - startedAt) / 100) / 10)}s）`;
-  log(taskId, "error", `✗ 生成失败：${friendly}${elapsedSuffix}`);
+  log(
+    taskId,
+    "error",
+    `✗ 生成${status === "TIMEOUT" ? "超时" : "失败"}：${friendly}${elapsedSuffix}`,
+  );
 
-  const outcome = await writeTerminal(taskId, "失败收口", () =>
-    taskRepository.finalizeFailure(
-      taskId,
-      friendly,
-      validationErrors !== undefined && validationErrors.length > 0 ? validationErrors : undefined,
-    ),
+  const outcome = await writeTerminal(taskId, status === "TIMEOUT" ? "超时收口" : "失败收口", () =>
+    status === "TIMEOUT"
+      ? taskRepository.finalizeTimeout(taskId, friendly)
+      : taskRepository.finalizeFailure(
+          taskId,
+          friendly,
+          validationErrors !== undefined && validationErrors.length > 0
+            ? validationErrors
+            : undefined,
+        ),
   );
   if (outcome !== "written") {
     /* 典型现场：用户先点取消（行已是 CANCELLED），随后被 kill 的执行进程走到
@@ -128,7 +159,7 @@ export async function finalizeFailure(
 
   await persistLogs(taskId);
   await persistRawCli(taskId);
-  taskRuntimeLog?.error(`任务失败 ${taskId}: ${friendly}`);
+  taskRuntimeLog?.error(`任务${status === "TIMEOUT" ? "超时" : "失败"} ${taskId}: ${friendly}`);
   /* 与成功分支同一份清理（键表见 runner-state）：`executedWorkflow` 过去只在成功
    * 分支清，失败分支一直留着 —— 既泄漏内存，又让「本进程还在执行这一行」被
    * reaper 的 `isTaskClaimedInProcess` 读成真的，把孤儿回收永久挡住。 */

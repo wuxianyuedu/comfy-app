@@ -286,6 +286,17 @@ describe("queueStatsFromCounts（#5073 全量口径，不受 take=200 截断）"
     ).toEqual({ failedToday: 2, queued: 737, running: 1, succeededToday: 4 });
   });
 
+  it("今日失败计数把显式 TIMEOUT 并入失败档", () => {
+    const fallback = { failedToday: 0, queued: 0, running: 0, succeededToday: 0 };
+    expect(
+      queueStatsFromCounts(
+        { FAILED: 2, QUEUED: 1, TIMEOUT: 3 },
+        { FAILED: 2, SUCCEEDED: 1, TIMEOUT: 3 },
+        fallback,
+      ),
+    ).toEqual({ failedToday: 5, queued: 1, running: 0, succeededToday: 1 });
+  });
+
   it("计数缺席（首帧）退回窗口版，不编数", () => {
     const fallback = { failedToday: 1, queued: 20, running: 2, succeededToday: 3 };
     expect(queueStatsFromCounts(undefined, undefined, fallback)).toEqual(fallback);

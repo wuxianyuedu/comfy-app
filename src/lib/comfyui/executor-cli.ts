@@ -43,7 +43,7 @@ import path from "node:path";
 import { comfyCliInterpreter, comfyCliMissingHint } from "./comfy-cli-python";
 import { state, log, appendRawCli, isCancellingHere } from "./runner-state";
 import type { Job } from "./runner-state";
-import { complete, fail } from "./executor-finalize";
+import { complete, fail, failTimeout } from "./executor-finalize";
 import {
   createCliEnvelopeParser,
   createCliFinisher,
@@ -85,7 +85,6 @@ function parseComfyTarget(base: string): { host: string; port: number } {
   }
   return { host, port };
 }
-
 /* 提前检查 Python 解释器是否存在，避免把原始 ENOENT 抛给用户。
  * 判据用**文件**而不是环境变量（§1.5 / §7.6 的取向：环境开关会撒谎，文件内容
  * 不会）——`pnpm-lock.yaml` 是产物护栏明令不许随包的形状
@@ -108,7 +107,6 @@ async function ensureCliPython(taskId: string, py: string): Promise<boolean> {
     return false;
   }
 }
-
 function logCliLaunch(params: {
   args: Array<string>;
   host: string;
@@ -151,7 +149,6 @@ function logCliLaunch(params: {
       : `→ 启动 comfy-cli 进程（API 图直接提交）`,
   );
 }
-
 /* `PYTHONUNBUFFERED=1`：非 TTY 的管道上 python 的 stdout 是**块缓冲**，事件会
  * 成批迟到。实测后果不是「不好看」而是两条真缺陷——`prompt_id` 与 progress
  * 要到收尾才落库，于是进度条整轮停在 0%，而这行 `RUNNING` 且 `promptId` 为空
@@ -200,9 +197,12 @@ function armCliWatchdog(params: {
     runState.settled = true;
     killCliTree(taskId, child);
     cliProcs.delete(taskId);
-    fireAndForget(fail(taskId, runState.promptId ?? "", "comfy-cli 执行超时（看门狗）"), (e) => {
-      cliWarn(`[comfyui] ${sqliteAwareErrorText(e, `fail(${taskId}) 看门狗收口异常`)}`);
-    });
+    fireAndForget(
+      failTimeout(taskId, runState.promptId ?? "", "comfy-cli 执行超时（看门狗）"),
+      (e) => {
+        cliWarn(`[comfyui] ${sqliteAwareErrorText(e, `failTimeout(${taskId}) 看门狗收口异常`)}`);
+      },
+    );
   }, cliWatchdogMs(timeoutMs));
 }
 

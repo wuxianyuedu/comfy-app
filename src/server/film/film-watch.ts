@@ -11,11 +11,19 @@ import { isSchemaReady } from "~/lib/db-schema-ready";
 import { cancelTask } from "~/lib/comfyui/enqueue";
 import { sleep } from "~/lib/with-timeout";
 import { errorText } from "~/lib/error-message";
-import { asRecord } from "~/lib/is-record";
 import { FILM_WATCH_READ } from "~/lib/retry-policy";
 import { runWithSqliteBusyRetry } from "~/lib/sqlite/sqlite-busy-retry";
 import { isSqliteBusyError, sqliteAwareErrorText } from "~/lib/sqlite/sqlite-error";
 import type { ShotStatus } from "~/lib/film/film-status";
+import {
+  TASK_STATUS_TO_SHOT,
+  failureDetailOf,
+  splitShots,
+  videoOutcomeOf,
+  type WatchCounts,
+  type WatchShot,
+  type WatchTaskRow,
+} from "./film-watch-status";
 import { classifyShotVideoFailure, shotVideoFailurePatch } from "~/lib/film/video-retry";
 import {
   FILM_WATCH_BASE_MAX_ITER as WATCH_BASE_MAX_ITER,
@@ -25,10 +33,6 @@ import {
 import { appendFilmLog } from "./film-log";
 import { syncShotAudio } from "./audio-task";
 import { composeFilm } from "./compose-film";
-
-function isResultImages(v: unknown): v is Array<{ localPath?: string; mediaType?: unknown }> {
-  return Array.isArray(v);
-}
 
 // ── watch + update ──────────────────────────────────────────
 /* 监看循环的预算常量。写在一起是因为**给用户看的预算文案必须与判据同源**。
@@ -164,19 +168,6 @@ export async function watchFilm(
   return loop;
 }
 
-type WatchShot = Awaited<ReturnType<typeof filmShotRepository.listByFilm>>[number];
-type WatchTaskRow = Awaited<ReturnType<typeof taskRepository.findExecutionProgressMany>>[number];
-
-const TASK_STATUS_TO_SHOT: Record<string, ShotStatus> = {
-  QUEUED: "QUEUED",
-  RUNNING: "RUNNING",
-  SUCCEEDED: "SUCCEEDED",
-  FAILED: "FAILED",
-  CANCELLED: "FAILED",
-};
-
-type WatchCounts = { done: number; failed: number; pending: number; progressSum: number };
-
 async function readWatchFilm(id: string) {
   return runWithSqliteBusyRetry(() => filmRepository.findById(id), {
     policy: FILM_WATCH_READ,
@@ -198,51 +189,10 @@ async function failEmptyFilm(id: string): Promise<void> {
   );
 }
 
-function splitShots(shots: ReadonlyArray<WatchShot>): {
-  awaiting: Array<{ shot: WatchShot; taskId: string }>;
-  done: number;
-  failed: number;
-  pending: number;
-} {
-  let done = 0;
-  let failed = 0;
-  let pending = 0;
-  const awaiting: Array<{ shot: WatchShot; taskId: string }> = [];
-  for (const shot of shots) {
-    /* **先判终态、再判 taskId**，顺序是判据：已终态但没有任务的镜头不能算还在等。 */
-    if (shot.status === "SUCCEEDED" || shot.status === "FAILED") {
-      if (shot.status === "SUCCEEDED") {
-        done += 1;
-      } else {
-        failed += 1;
-      }
-      continue;
-    }
-    if (shot.taskId === null || shot.taskId === "") {
-      pending += 1;
-      continue;
-    }
-    awaiting.push({ shot, taskId: shot.taskId });
-  }
-  return { awaiting, done, failed, pending };
-}
-
-function videoOutcomeOf(
-  task: WatchTaskRow,
-  shot: WatchShot,
-): { duration: number | undefined; videoPath: string | undefined } {
-  const imgs = isResultImages(task.resultImages) ? task.resultImages : [];
-  const vid = imgs.find((img) => img.mediaType === "video") ?? imgs[0];
-  const videoPath = vid?.localPath;
-  // 同 generateVideoShot：params 当成宽松对象读，帧数/fps 逐字段 typeof 校验。
-  const params: Record<string, unknown> = asRecord(shot.params ?? {}) ?? {};
-  const frames = typeof params.frames === "number" ? params.frames : 49;
-  const fps = typeof params.fps === "number" ? params.fps : 16;
-  const duration = typeof params.duration === "number" ? params.duration : frames / fps;
-  return { duration, videoPath };
-}
-
 async function applyTaskToShot(shot: WatchShot, task: WatchTaskRow): Promise<ShotStatus> {
+  if (!Object.hasOwn(TASK_STATUS_TO_SHOT, task.status)) {
+    logger.warn(`[film] 镜头任务 ${task.id} 返回未知状态「${task.status}」，按排队处理`);
+  }
   const next = TASK_STATUS_TO_SHOT[task.status] ?? "QUEUED";
   let videoPath: string | undefined;
   let duration: number | undefined;
@@ -261,11 +211,13 @@ async function applyTaskToShot(shot: WatchShot, task: WatchTaskRow): Promise<Sho
       duration: duration ?? null,
     });
   }
-  if (next === "FAILED") {
+  if (next === "FAILED" || next === "TIMEOUT") {
     const rawReason =
-      task.status === "CANCELLED"
-        ? "视频任务被取消"
-        : (task.error ?? "视频任务失败（执行器未记录原因）");
+      task.status === "TIMEOUT"
+        ? (task.error ?? "视频任务超时（执行器未记录原因）")
+        : task.status === "CANCELLED"
+          ? "视频任务被取消"
+          : (task.error ?? "视频任务失败（执行器未记录原因）");
     await filmShotRepository.patchParams(
       shot.id,
       shotVideoFailurePatch(classifyShotVideoFailure(rawReason)),
@@ -276,7 +228,7 @@ async function applyTaskToShot(shot: WatchShot, task: WatchTaskRow): Promise<Sho
 
 async function collectShotCounts(shots: ReadonlyArray<WatchShot>): Promise<WatchCounts> {
   const split = splitShots(shots);
-  let { done, failed, pending } = split;
+  let { done, failed, pending, timedOut } = split;
   const taskIds = split.awaiting.map((item) => item.taskId);
   const progressRows = await runWithSqliteBusyRetry(
     () => taskRepository.findExecutionProgressMany(taskIds),
@@ -299,13 +251,15 @@ async function collectShotCounts(shots: ReadonlyArray<WatchShot>): Promise<Watch
     const next = await applyTaskToShot(shot, task);
     if (next === "SUCCEEDED") {
       done += 1;
+    } else if (next === "TIMEOUT") {
+      timedOut += 1;
     } else if (next === "FAILED") {
       failed += 1;
     } else {
       pending += 1;
     }
   }
-  return { done, failed, pending, progressSum };
+  return { done, failed, pending, progressSum, timedOut };
 }
 
 async function finishNoPending(
@@ -313,20 +267,25 @@ async function finishNoPending(
   skipCompose: boolean,
   counts: WatchCounts,
 ): Promise<void> {
-  if (counts.failed > 0 && counts.done === 0) {
-    await filmRepository.markFailed(id, `${counts.failed} 个镜头生成失败`);
-    await appendFilmLog(id, "error", `影片生成失败：${counts.failed} 个镜头失败`);
+  const failedTotal = counts.failed + counts.timedOut;
+  const failureDetail = failureDetailOf(counts);
+  if (failedTotal > 0 && counts.done === 0) {
+    await filmRepository.markFailed(id, failureDetail);
+    const summary = counts.timedOut > 0 && counts.failed === 0 ? "影片生成超时" : "影片生成失败";
+    await appendFilmLog(id, "error", `${summary}：${failureDetail}`);
     return;
   }
   /* 逐镜视频阶段：片段齐了先停在 GENERATING，不自动合成；
    * 由 run 的 render_film 阶段显式调 composeFilm，片段审批才有停点。 */
   if (skipCompose) {
-    if (counts.failed > 0) {
-      await filmRepository.markFailed(id, `${counts.failed} 个镜头生成失败`);
+    if (failedTotal > 0) {
+      await filmRepository.markFailed(id, failureDetail);
       await appendFilmLog(
         id,
         "error",
-        `逐镜视频部分失败：${counts.failed} 个镜头失败、已成功镜头保留；重跑时只补失败镜头`,
+        counts.timedOut > 0
+          ? `逐镜视频部分超时：${failureDetail}、已成功镜头保留；重跑时只补失败或超时镜头`
+          : `逐镜视频部分失败：${failureDetail}、已成功镜头保留；重跑时只补失败镜头`,
       );
       return;
     }
@@ -397,7 +356,9 @@ async function watchLoop(id: string, opts: { resumed?: boolean; skipCompose?: bo
     /* 对白音轨与视频分开跟：只查有 audioTaskId 的镜头，失败不动视频镜头状态。 */
     await syncShotAudio(shots, id);
     const counts = await collectShotCounts(shots);
-    const progress = Math.round(((counts.done + counts.failed) / shots.length) * 100);
+    const progress = Math.round(
+      ((counts.done + counts.failed + counts.timedOut) / shots.length) * 100,
+    );
     /* 续写/收口前重读影片状态：用户可能在取进度期间点了取消。 */
     const current = await readWatchFilm(id);
     const status = current?.status;

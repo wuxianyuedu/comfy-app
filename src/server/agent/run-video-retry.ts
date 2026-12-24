@@ -30,8 +30,8 @@ export type VideoRetryDecision =
       summary: string;
     };
 
-function failText(label: string, reason: string, tail: string): string {
-  return `${label} 视频生成失败：${reason}（${tail}）；已保留影片与已成功镜头，修复后可重新启动 run 续跑`;
+function failText(label: string, reason: string, tail: string, timeout = false): string {
+  return `${label} ${timeout ? "视频生成超时" : "视频生成失败"}：${reason}（${tail}）；已保留影片与已成功镜头，修复后可重新启动 run 续跑`;
 }
 
 function retryDelayMs(previous: number): number {
@@ -50,12 +50,14 @@ export function decideVideoRetry(
   shots: ReadonlyArray<VideoRetryShot>,
   attempts: Record<string, number>,
 ): VideoRetryDecision | null {
-  const failedShots = shots.filter((shot) => shot.status === "FAILED");
+  const failedShots = shots.filter((shot) => shot.status === "FAILED" || shot.status === "TIMEOUT");
   if (failedShots.length === 0) {
     return null;
   }
 
   const maxAttempts = FILM_SHOT_VIDEO_RETRY.maxAttempts;
+  const hasTimeout = failedShots.some((shot) => shot.status === "TIMEOUT");
+  const retryScope = hasTimeout ? "失败或超时镜头" : "失败镜头";
   const nextAttempts: Record<string, number> = { ...attempts };
   const details: Array<string> = [];
   let delayMs = 0;
@@ -65,12 +67,13 @@ export function decideVideoRetry(
     const key = shotVideoAttemptKey(shot);
     const previous = attempts[key] ?? 0;
     const failure = shotVideoFailureOfParams(shot.params);
-    const reason = failure === null ? "原因未记录" : failure.reason;
+    const timeout = shot.status === "TIMEOUT";
+    const reason = failure === null ? (timeout ? "视频任务超时" : "原因未记录") : failure.reason;
     const label = `镜头 ${shot.order + 1}`;
 
     if (previous > 0 && failure?.nonRetryable === true) {
       return {
-        error: failText(label, reason, "前置条件错误，不会自动重试"),
+        error: failText(label, reason, "前置条件错误，不会自动重试", timeout),
         kind: "fail",
       };
     }
@@ -79,7 +82,8 @@ export function decideVideoRetry(
         error: failText(
           label,
           reason,
-          `连续 ${maxAttempts} 次生成失败，已达自动重试上限，不会自动重试`,
+          `连续 ${maxAttempts} 次生成${timeout ? "超时或失败" : "失败"}，已达自动重试上限，不会自动重试`,
+          timeout,
         ),
         kind: "fail",
       };
@@ -94,12 +98,12 @@ export function decideVideoRetry(
 
   const suffix =
     delayMs > 0
-      ? `已自动重试并只重跑失败镜头（第 ${nextAttemptMax}/${maxAttempts} 次尝试，退避 ${delayMs}ms）`
-      : `已重新提交并只重跑失败镜头（第 ${nextAttemptMax}/${maxAttempts} 次尝试）`;
+      ? `已自动重试并只重跑${retryScope}（第 ${nextAttemptMax}/${maxAttempts} 次尝试，退避 ${delayMs}ms）`
+      : `已重新提交并只重跑${retryScope}（第 ${nextAttemptMax}/${maxAttempts} 次尝试）`;
   return {
     delayMs,
     kind: "retry",
     nextAttempts,
-    summary: `逐镜视频部分失败（${details.join("；")}）；${suffix}`,
+    summary: `${hasTimeout ? "逐镜视频部分超时" : "逐镜视频部分失败"}（${details.join("；")}）；${suffix}`,
   };
 }

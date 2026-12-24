@@ -45,7 +45,9 @@ const isTaskCancellable = (taskId: string | null, status: string | null | undefi
   if (taskId === null || taskId === "") {
     return false;
   }
-  return status !== "SUCCEEDED" && status !== "FAILED" && status !== "CANCELLED";
+  return (
+    status !== "SUCCEEDED" && status !== "FAILED" && status !== "TIMEOUT" && status !== "CANCELLED"
+  );
 };
 
 const LogPanelHeader = ({

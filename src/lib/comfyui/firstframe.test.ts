@@ -24,14 +24,16 @@ type ProgressRow = {
  * 上，断言直接对着句柄写——从模块对象上取方法会踩 `unbound-method` 判据。 */
 const mocks = vi.hoisted(() => {
   const rows: Array<unknown> = [];
+  const defaultProgress = () => {
+    const row = rows.shift();
+    return row === undefined
+      ? { status: "RUNNING", progress: 0, resultImages: null, error: null }
+      : row;
+  };
   return {
     rows,
-    progress: vi.fn(() => {
-      const row = rows.shift();
-      return row === undefined
-        ? { status: "RUNNING", progress: 0, resultImages: null, error: null }
-        : row;
-    }),
+    defaultProgress,
+    progress: vi.fn(defaultProgress),
     createTask: vi.fn<(input: unknown) => Promise<{ taskId: string; warnings?: Array<string> }>>(
       () => Promise.resolve({ taskId: "ff-task" }),
     ),
@@ -77,7 +79,8 @@ const succeeded = (localPath: string | null): ProgressRow => ({
 
 beforeEach(() => {
   mocks.rows.length = 0;
-  mocks.progress.mockClear();
+  mocks.progress.mockReset();
+  mocks.progress.mockImplementation(mocks.defaultProgress);
   mocks.findById.mockClear();
   mocks.upload.mockClear();
   mocks.readFile.mockClear();
@@ -152,6 +155,73 @@ describe("synthesizeFirstFrame 等的是库里那一行", () => {
     });
 
     await expect(mod.synthesizeFirstFrame(opts)).rejects.toThrow("首帧生成失败（CANCELLED）");
+  });
+
+  it("总时长超过旧固定墙钟但持续有进度：等候方不放弃、不撤单，拿到产物", async () => {
+    vi.useFakeTimers();
+    mocks.progress.mockImplementation(() => {
+      const call = mocks.progress.mock.calls.length;
+      if (call >= 361) {
+        return succeeded("/api/generated/ff-task/img_0.png");
+      }
+      const elapsed = (call - 1) * 2000;
+      return {
+        status: "RUNNING",
+        progress: Math.floor(elapsed / 30_000) + 1,
+        resultImages: null,
+        error: null,
+      };
+    });
+
+    const pending = mod.synthesizeFirstFrame(opts);
+    await vi.advanceTimersByTimeAsync(730_000);
+    await expect(pending).resolves.toEqual({
+      imageUrl: "/api/generated/ff-task/img_0.png",
+      inputImageName: "ff_ff-task.png",
+      taskId: "ff-task",
+    });
+    expect(mocks.cancelTask).not.toHaveBeenCalled();
+  });
+
+  it("连续 11 分钟没有进度：等候方判超时并补偿撤单", async () => {
+    vi.useFakeTimers();
+    mocks.progress.mockResolvedValue({
+      status: "RUNNING",
+      progress: 0,
+      resultImages: null,
+      error: null,
+    });
+
+    const pending = mod.synthesizeFirstFrame(opts).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    await vi.advanceTimersByTimeAsync(660_000);
+    const error = await pending;
+    expect(String(error)).toMatch(/首帧生成超时/);
+    expect(mocks.cancelTask).toHaveBeenCalledWith("ff-task");
+  });
+
+  it("持续有进度但超过绝对上限：同样判超时并撤单", async () => {
+    vi.useFakeTimers();
+    mocks.progress.mockImplementation(() => {
+      const call = mocks.progress.mock.calls.length;
+      return {
+        status: "RUNNING",
+        progress: Math.floor((call * 2000) / 30_000) + 1,
+        resultImages: null,
+        error: null,
+      };
+    });
+
+    const pending = mod.synthesizeFirstFrame(opts).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    await vi.advanceTimersByTimeAsync(1_520_000);
+    const error = await pending;
+    expect(String(error)).toMatch(/绝对上限/);
+    expect(mocks.cancelTask).toHaveBeenCalledWith("ff-task");
   });
 
   it("RUNNING → SUCCEEDED：一轮没到终态就再问一次（不是订阅一次就等）", async () => {

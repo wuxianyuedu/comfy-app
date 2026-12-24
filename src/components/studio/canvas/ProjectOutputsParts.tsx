@@ -51,7 +51,11 @@ export const OutputCard = ({
           />
         ) : (
           <div className="text-ink-fainter grid h-full place-items-center text-xs">
-            {output.status === "FAILED" ? "生成失败" : "无预览"}
+            {output.status === "FAILED"
+              ? "生成失败"
+              : output.status === "TIMEOUT"
+                ? "生成超时"
+                : "无预览"}
           </div>
         )}
 

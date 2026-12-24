@@ -303,11 +303,13 @@ const HistoryListRow = ({
           {pill && (
             <span className={`text-4xs rounded px-1.5 py-0.5 ${pill.cls}`}>{pill.label}</span>
           )}
-          {task.status === "FAILED" && task.error !== null && task.error !== "" && (
-            <Hint label={task.error}>
-              <span className="text-destructive/80 text-3xs min-w-0 truncate">{task.error}</span>
-            </Hint>
-          )}
+          {(task.status === "FAILED" || task.status === "TIMEOUT") &&
+            task.error !== null &&
+            task.error !== "" && (
+              <Hint label={task.error}>
+                <span className="text-destructive/80 text-3xs min-w-0 truncate">{task.error}</span>
+              </Hint>
+            )}
         </div>
       </div>
 

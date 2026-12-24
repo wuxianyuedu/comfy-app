@@ -16,11 +16,11 @@ export const QUEUE_STATUS_QUERY: Record<QueueStatusFilter, string | undefined> =
   active: "QUEUED,RUNNING",
   all: undefined,
   cancelled: "CANCELLED",
-  failed: "FAILED",
+  failed: "FAILED,TIMEOUT",
   queued: "QUEUED",
   running: "RUNNING",
   succeeded: "SUCCEEDED",
-  terminal: "SUCCEEDED,FAILED,CANCELLED",
+  terminal: "SUCCEEDED,FAILED,TIMEOUT,CANCELLED",
 };
 
 /** 正在跑那条的展示卡（数值都已算成字符串或百分比，视图只渲染）。 */

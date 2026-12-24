@@ -144,6 +144,28 @@ describe("execVideos · 部分失败只补失败镜头", () => {
     expect(orchestrator.startFilm).not.toHaveBeenCalled();
   });
 
+  it("TIMEOUT 镜头同样进入重试，摘要与收口说明写超时", async () => {
+    filmRepo.findById.mockResolvedValue({ id: "film-1", status: "GENERATING" });
+    const shots = threeShotFilm({ videoError: "生成超时", videoNonRetryable: false });
+    const timedOut = shots.map((item) =>
+      item.shotId === "b" ? { ...item, status: "TIMEOUT" } : item,
+    );
+    shotRepo.listByFilm.mockResolvedValue(timedOut);
+    const run = runWithFilm({ a: 1, b: 1, c: 1 });
+
+    const res = await execVideos("u1", "p1", run, VIEW, ["a", "b", "c"]);
+
+    expect(res.ok).toBe(true);
+    expect(res.summary).toContain("逐镜视频部分超时");
+    expect(res.summary).toContain("镜头 2：生成超时");
+    expect(res.summary).toContain("只重跑失败或超时镜头");
+    expect(filmRepo.markFailed).toHaveBeenCalledWith(
+      "film-1",
+      "存在失败或超时镜头，准备只重跑失败或超时镜头",
+    );
+    expect(orchestrator.startFilm).toHaveBeenCalledWith("film-1", { skipCompose: true });
+  });
+
   it("显式重新启动 run（次数表清空）续跑旧影片：不等退避，直接从第 1 次重新提交", async () => {
     filmRepo.findById.mockResolvedValue({ id: "film-1", status: "FAILED" });
     shotRepo.listByFilm.mockResolvedValue(

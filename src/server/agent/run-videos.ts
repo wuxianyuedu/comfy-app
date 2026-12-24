@@ -87,7 +87,10 @@ async function retryFailedShots(
     await sleep(decision.delayMs);
   }
   if (film.status === "GENERATING") {
-    await filmRepository.markFailed(film.id, "存在失败镜头，准备只重跑失败镜头");
+    const retryScope = shots.some((shot) => shot.status === "TIMEOUT")
+      ? "失败或超时镜头"
+      : "失败镜头";
+    await filmRepository.markFailed(film.id, `存在${retryScope}，准备只重跑${retryScope}`);
   } else if (film.status !== "FAILED") {
     return { ok: false, error: `视频影片当前状态为 ${film.status}，无法自动重试` };
   }
@@ -122,7 +125,7 @@ async function resumeExistingFilm(
       }),
     };
   }
-  if (shots.some((shot) => shot.status === "FAILED")) {
+  if (shots.some((shot) => shot.status === "FAILED" || shot.status === "TIMEOUT")) {
     return retryFailedShots(run, film, shots);
   }
   if (film.status === "FAILED" && shots.some((shot) => shot.status === "IDLE")) {

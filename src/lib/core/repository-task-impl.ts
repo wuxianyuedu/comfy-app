@@ -320,17 +320,21 @@ async function finalizeSuccessWithImages(
  *  守卫前这里是**无条件 UPDATE**：host 把用户取消的行 SIGKILL 之后，被杀进程
  *  的 close 回调会走到这里，把 `CANCELLED` 改写回 `FAILED`（用户体感「点了
  *  取消却显示失败」）。见 ADR §14 签字前核实的事实 2。 */
-async function finalizeFailure(
-  db: TaskRepoDb,
-  owner: TaskClaimMode,
-  taskId: string,
-  error: string,
-  validationErrors?: Array<unknown>,
-): Promise<TaskWriteOutcome> {
+type FinalizeFailureInput = {
+  db: TaskRepoDb;
+  error: string;
+  owner: TaskClaimMode;
+  status: "FAILED" | "TIMEOUT";
+  taskId: string;
+  validationErrors?: Array<unknown>;
+};
+
+async function finalizeFailureStatus(input: FinalizeFailureInput): Promise<TaskWriteOutcome> {
+  const { db, owner, taskId, status, error, validationErrors } = input;
   const updated = await db
     .update(task)
     .set({
-      status: "FAILED",
+      status,
       error,
       validationErrors:
         validationErrors !== undefined && validationErrors.length > 0
@@ -341,6 +345,27 @@ async function finalizeFailure(
     .where(writeGuard(taskId, owner))
     .returning({ id: task.id });
   return updated.length > 0 ? "written" : classifySkipped(db, taskId, owner);
+}
+
+async function finalizeFailure(
+  db: TaskRepoDb,
+  owner: TaskClaimMode,
+  taskId: string,
+  error: string,
+  validationErrors?: Array<unknown>,
+): Promise<TaskWriteOutcome> {
+  return finalizeFailureStatus({ db, error, owner, status: "FAILED", taskId, validationErrors });
+}
+
+/** 超时收口：与失败同形，但状态写成显式 `TIMEOUT`，让任务/镜头/run 能如实
+ *  显示「超时」而不是笼统的「失败」。 */
+async function finalizeTimeout(
+  db: TaskRepoDb,
+  owner: TaskClaimMode,
+  taskId: string,
+  error: string,
+): Promise<TaskWriteOutcome> {
+  return finalizeFailureStatus({ db, error, owner, status: "TIMEOUT", taskId });
 }
 
 /** 用户取消：写 CANCELLED + finishedAt。
@@ -480,6 +505,7 @@ export function createTaskRepoImpl(db: TaskRepoDb, options: { owner: TaskClaimMo
     ) => finalizeSuccessWithImages(db, owner, taskId, data, images),
     finalizeFailure: (taskId: string, error: string, validationErrors?: Array<unknown>) =>
       finalizeFailure(db, owner, taskId, error, validationErrors),
+    finalizeTimeout: (taskId: string, error: string) => finalizeTimeout(db, owner, taskId, error),
     cancel: (taskId: string) => cancel(db, owner, taskId),
     finalizeFromReaper: (taskId: string, status: "SUCCEEDED" | "FAILED", error: string | null) =>
       finalizeFromReaper(db, owner, taskId, status, error),

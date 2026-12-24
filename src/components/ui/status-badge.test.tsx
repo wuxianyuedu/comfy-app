@@ -9,7 +9,7 @@ afterEach(cleanup);
  * 本文件钉住「配色只有一处」：① 常见状态键都有配色且互不相同；② 一律语义 token、不落原生调色板；③ 未知状态回退中性档；④ `dot` 可关。文案不在本文件：同一状态在不同界面叫法不同，那是业务文案。
  */
 /* SAFETY: 类型断言已复核 */
-const KNOWN = ["SUCCEEDED", "RUNNING", "QUEUED", "FAILED", "CANCELLED", "IDLE"] as const;
+const KNOWN = ["SUCCEEDED", "RUNNING", "QUEUED", "FAILED", "TIMEOUT", "CANCELLED", "IDLE"] as const;
 
 /** 与其他用例同款：从渲染结果里取「那个 span」的类名。 */
 function badgeClass(label: string): string {

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { isFilmRunning, formatShotDuration, productionShotsToShotList } from "./film-studio-config";
+import {
+  filmPreviewSummary,
+  formatShotDuration,
+  isFilmRunning,
+  productionShotsToShotList,
+  type Film,
+} from "./film-studio-config";
 
 describe("isFilmRunning", () => {
   it("解析 / 生成 / 合成三个阶段都算进行中", () => {
@@ -79,5 +85,52 @@ describe("productionShotsToShotList", () => {
     expect(list.map((s) => s.id)).toEqual(["c", "d"]);
     expect(list[0]!.status).toBe("FAILED");
     expect(list[1]!.status).toBe("IDLE");
+  });
+});
+
+describe("filmPreviewSummary", () => {
+  it("部分镜头超时同样计入失败镜头摘要", () => {
+    const film: Film = {
+      bgmName: null,
+      error: null,
+      finalVideo: null,
+      fps: 16,
+      framesPerShot: 49,
+      id: "f1",
+      logs: [],
+      progress: 100,
+      script: "",
+      shots: [
+        {
+          duration: 3,
+          heading: "开场",
+          id: "s0",
+          order: 0,
+          progress: 100,
+          prompt: "p",
+          status: "SUCCEEDED",
+          videoPath: null,
+        },
+        {
+          duration: null,
+          heading: "转折",
+          id: "s1",
+          order: 1,
+          progress: 0,
+          prompt: "p",
+          status: "TIMEOUT",
+          videoPath: null,
+        },
+      ],
+      size: "16:9 横屏 1k",
+      status: "DONE",
+      styleSlug: null,
+      subtitleOn: false,
+      title: "测试成片",
+      type: "short_video",
+    };
+    const summary = filmPreviewSummary(film);
+    expect(summary.failedShotCount).toBe(1);
+    expect(summary.partialFailed).toBe(true);
   });
 });

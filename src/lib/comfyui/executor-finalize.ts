@@ -54,4 +54,4 @@ export async function complete(taskId: string, promptId: string) {
     await finalizeFailure(taskId, promptId, failureMessage ?? "结果处理失败");
   }
 }
-export { fail, finalizeFailure } from "./executor-finalize-failure";
+export { fail, failTimeout, finalizeFailure, finalizeTimeout } from "./executor-finalize-failure";

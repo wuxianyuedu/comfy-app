@@ -23,6 +23,7 @@ const STATUS_TONE: Record<string, StatusTone> = {
   STARTING: "warning",
   // 失败/异常（走 shadcn 的 --destructive，与 Button 的 destructive 同源）
   FAILED: "danger",
+  TIMEOUT: "danger",
   ERROR: "danger",
   BANNED: "danger",
   STALE: "danger",
