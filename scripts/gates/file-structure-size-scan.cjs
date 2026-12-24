@@ -1,4 +1,3 @@
-// @ts-nocheck -- 结构判据尺寸扫描分片：由 check-file-structure.cjs 静态 require，本身不判成败
 /**
  * `check-file-structure.cjs` 的 R5 尺寸读数分片：扫描 `src/` 记录超限与临近提醒文件，
  * 只返回读数、不判成败，由主文件汇总。
