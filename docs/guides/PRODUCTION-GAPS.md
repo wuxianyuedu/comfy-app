@@ -625,7 +625,7 @@
 - [ ] **C2 `minimumReleaseAge: 0` 关闭投毒时间窗** —— [承接单 7173](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7173)：钉死项（AGENTS 硬规则 2 / 规范 §6），改它之前先读 §6 并在提交说明给理由。
 - [x] **C3 `.env.production` / `.env.development` 未被忽略（已修）**：`.gitignore:53-55` 现为 `.env` + `.env.*` + `!.env.example`。
 - [x] **C4 `Cargo.lock` 被忽略** → Rust 二进制依赖树不可复现。**已闭合（#4354，锁随 PR #4353 入库）**：`.gitignore` 摘掉忽略行、`src-tauri/Cargo.lock` 入库 —— shell-gate 的 `cargo test --locked`（#4317）在 fresh clone 上因此有锁可冻结；本机 cargo 1.98.0 / 1.99.1 双工具链 × 冷 `CARGO_HOME` × Linux target 实测 `--locked` 全过（#4356 为同一缺陷的重复单，已并入本条）。
-- [ ] **C5 `pnpm-workspace.yaml` 无 `packages:` 字段** —— [承接单 7175](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7175)：`sharp` 那半已被 `check-allow-builds` 实扫否掉（1113 个安装条目全覆盖、`sharp@0.35.5` 无 install/postinstall 脚本）；`packages:` 那半仍无。⚠️ 该文件是 AGENTS 硬规则 2 的**钉死项**所在（`minimumReleaseAge` / `allowBuilds` / `verifyDepsBeforeRun`）—— 动它之前先读规范 §6 并在提交说明给理由。
+- [x] **C5 `pnpm-workspace.yaml` 无 `packages:` 字段 —— 已闭合（判定：单包仓不需要）**：该文件自 pnpm 11 起同时承担项目级配置；缺 `packages:` 时 pnpm 12 把仓库根当唯一项目（`pnpm ls -r --depth -1` 实测只列根包，`pnpm install --frozen-lockfile` 与锁文件 `importers: .` 一致），不需要为了「补字段」去动这个钉死项文件。`sharp` 那半已被 `check-allow-builds` 实扫否掉（1113 个安装条目全覆盖、`sharp@0.35.5` 无 install/postinstall 脚本）。⚠️ 该文件是 AGENTS 硬规则 2 的**钉死项**所在（`minimumReleaseAge` / `allowBuilds` / `verifyDepsBeforeRun`）—— 动它之前先读规范 §6 并在提交说明给理由。
 - [ ] **C6 生产 CSP 仍 `'unsafe-inline'`** —— [承接单 7176](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7176)：`next.config.js` 的 `SCRIPT_SRC` 生产档与 `CSP` 列表缺 `object-src` / `upgrade-insecure-requests` / `report-uri`；壳内那份 `tauri.conf.json` 的 CSP 同口径。
 - [ ] **C7 未关 `poweredByHeader`；`ignoreBuildErrors` 是取舍** —— [承接单 7177](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7177)：`next.config.js` 无 `poweredByHeader`（默认发 `X-Powered-By`）；`typescript.ignoreBuildErrors: true` 有注释与独立 `tsc --noEmit` 门禁兜底。⚠️ `next.config.js` 的 `experimental.useTypeScriptCli: true` 是**钉死项**（AGENTS 硬规则 2），改配置前先读规范 §6。
 - [x] **C8 `shadcn` CLI 留在 devDependencies（钉版本）；`@formkit/auto-animate` 已移除** —— [承接单 7178](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7178)：`shadcn` 是按需 CLI（`src` 零 import、`components.json` 驱动生成），钉在 `devDependencies` 以固定生成器版本（不用 `dlx @latest` 漂版本）；`@formkit/auto-animate` 经 `pnpm deps:unused` 实报且仓内零引用，已从依赖与 lockfile 移除。
@@ -1791,7 +1791,6 @@
 | B8   | [7172](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7172) | 退出无二次确认                                                             |
 | C1   | [7174](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7174) | `license:check` / `sbom:generate` 无 CI 执行者 + 桌包无 notices            |
 | C2   | [7173](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7173) | `minimumReleaseAge: 0`（钉死项，缺决策记录）                               |
-| C5   | [7175](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7175) | `pnpm-workspace.yaml` 无 `packages:` 字段                                  |
 | C6   | [7176](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7176) | 生产 CSP 仍 `'unsafe-inline'` + 缺硬化指令                                 |
 | C7   | [7177](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7177) | 未关 `poweredByHeader`；`ignoreBuildErrors` 是取舍                         |
 | D2   | [7179](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7179) | 日志级别只在启动期定一次                                                   |
