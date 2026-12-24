@@ -118,8 +118,10 @@ function readVersion(src) {
   try {
     text = fs.readFileSync(path.join(ROOT, src.file), "utf8");
   } catch (error) {
-    const e = /** @type {any} */ (error);
-    return { error: `读不到 ${src.file}（${e?.code ?? e?.message ?? String(error)}）` };
+    const e = error && typeof error === "object" ? error : null;
+    const code = e && "code" in e ? String(e.code) : "";
+    const message = error instanceof Error ? error.message : String(error);
+    return { error: `读不到 ${src.file}（${code || message}）` };
   }
   const value = src.extract(text);
   if (value === null || value === undefined) {
