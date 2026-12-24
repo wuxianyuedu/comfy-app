@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:CHANGELOG 碎片门禁(供 .githooks/pre-commit 与 CI 调用)
 /**
  * CHANGELOG 碎片门禁 —— 规范见 docs/standards/13-提交与-code-review.md §13.10.5。
  *
@@ -42,8 +41,10 @@ const FILE_RE = /^#?(?:\d+)-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/;
 /** 非「一条变更」的文件:目录说明文档不参与形态校验。 */
 const IGNORED_FILES = new Set(["README.md"]);
 
+/** @type {string[]} */
 const problems = [];
 
+/** @param {string} relDir */
 function readDirSafe(relDir) {
   const abs = path.join(ROOT, relDir);
   if (!fs.existsSync(abs)) {
@@ -56,7 +57,12 @@ function readDirSafe(relDir) {
  * 校验单个碎片文件:文件名、首行段落标题、正文。
  * 返回 null 表示通过,否则返回问题描述。
  */
+/**
+ * @param {string} name
+ * @param {string} text
+ */
 function checkFragment(name, text) {
+  /** @type {string[]} */
   const fileProblems = [];
   if (!FILE_RE.test(name)) {
     fileProblems.push(
@@ -64,8 +70,8 @@ function checkFragment(name, text) {
         `issue 号取本次变更的 ISSUE,slug 用「-」分隔的小写英文;无 ISSUE 时用 0。`,
     );
   }
-  const lines = text.split("\n").map((l) => l.trimEnd());
-  const firstContent = lines.find((l) => l.trim() !== "") ?? "";
+  const lines = text.split("\n").map((/** @type {string} */ l) => l.trimEnd());
+  const firstContent = lines.find((/** @type {string} */ l) => l.trim() !== "") ?? "";
   const heading = firstContent.replace(/^#{1,6}\s*/, "").trim();
   if (!SECTIONS.includes(heading)) {
     fileProblems.push(
