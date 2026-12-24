@@ -16,6 +16,7 @@ import { loadSizePresetTable } from "~/lib/media/size-preset-fs.server";
 import { filmsRoot } from "~/lib/media/output-paths";
 import { INLINE_SNIPPET_MAX, clampText } from "~/lib/text-clamp";
 import { buildNormalizeArgs, buildSegmentVf, clipPathOf } from "./compose-steps";
+import { SHOT_PARAM_KEYS, readShotCharacterIds } from "~/lib/film/shot-params";
 import { FILM_EDGE_FADE_SEC, planBoundaryTransitions } from "./compose-transitions";
 import { assembleFilmClips } from "./compose-assemble";
 import { dialogueOfParams } from "./compose-params";
@@ -107,12 +108,7 @@ async function logContinuityIssues(
     characters: production.characters,
     scenes: production.scenes,
     shots: shots.map((shot) => ({
-      characterIds: (() => {
-        const raw = asRecord(shot.params)?.characterIds;
-        return Array.isArray(raw)
-          ? raw.filter((item): item is string => typeof item === "string")
-          : [];
-      })(),
+      characterIds: readShotCharacterIds(shot.params),
       dialogue: dialogueOfParams(shot.params) ?? undefined,
       duration: shot.duration ?? undefined,
       sceneId: shot.heading ?? undefined,
@@ -124,7 +120,7 @@ async function logContinuityIssues(
 /** 跨镜五锚：相邻镜同一锚都填却不同 / 只填一镜时给温和提示。 */
 async function logAnchorIssues(id: string, shots: ReadonlyArray<ComposeShotRow>): Promise<void> {
   const anchorWarnings = anchorIssues(
-    shots.map((shot) => normalizeAnchors(asRecord(shot.params)?.anchors)),
+    shots.map((shot) => normalizeAnchors(asRecord(shot.params)?.[SHOT_PARAM_KEYS.anchors])),
   );
   await Promise.all(anchorWarnings.map((issue) => appendFilmLog(id, "warn", issue)));
 }

@@ -4,6 +4,7 @@
  * 尾帧接力链上的镜头强制硬切；整片首尾淡入淡出只在首镜 / 末镜做一次。
  */
 import { clamp } from "~/lib/clamp";
+import { SHOT_PARAM_KEYS } from "~/lib/film/shot-params";
 import { asRecord } from "~/lib/is-record";
 import { fixed } from "~/lib/number-format";
 import type { Transition } from "~/lib/workshop/types";
@@ -35,7 +36,7 @@ export function transitionOfParams(params: unknown): Transition {
 
 /** `filmShot.params.continuityFromShotId`：非空字符串才算尾帧接力链上的镜头。 */
 export function continuityFromOfParams(params: unknown): string | null {
-  const value = asRecord(params)?.continuityFromShotId;
+  const value = asRecord(params)?.[SHOT_PARAM_KEYS.continuityFromShotId];
   return typeof value === "string" && value !== "" ? value : null;
 }
 

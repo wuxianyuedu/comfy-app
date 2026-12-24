@@ -111,6 +111,7 @@ describe("createFilmFromProject · 成片参数", () => {
     expect(shots[0]!.params).toMatchObject({
       fps: 24,
       size: { ratio: "9:16 竖屏", clarity: "1M", multiple: 64 },
+      characterIds: [],
     });
   });
 
@@ -183,6 +184,7 @@ describe("createFilmFromProject · 配音与 BGM 默认", () => {
       ttsWorkflowId: "wf-tts",
       voice: { speed: 1.1, timbre: "v-role" },
       ttsParams: { speed: 1.1, text: "你好。", timbre: "v-role" },
+      characterIds: ["c1"],
     });
   });
 

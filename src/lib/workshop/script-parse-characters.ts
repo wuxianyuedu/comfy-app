@@ -1,6 +1,7 @@
 // ── 剧本 → 角色卡 的确定性解析（#6444 从 script-parse.ts 拆出）──
 // 纯函数。类型契约与角色条目解析住这里，场景 / 分镜侧住同族另两份。
 import { SHOT_TYPES, type CameraMove, type ShotPromptHints, type ShotType } from "./types";
+import type { ShotAnchors } from "./segments";
 
 // 数据草稿类型(不改既有 Character / Shot 结构,仅作为提取中间态)
 // ─────────────────────────────────────────────────────────────
@@ -22,6 +23,7 @@ export type ParsedCharacterDraft = {
 
 /** 分镜条目:写入 Shot 前的中间态(含已校验的景别、运镜与十段提示信息) */
 export type ShotEntry = {
+  anchors?: ShotAnchors;
   cameraMove?: CameraMove;
   characterNames: Array<string>;
   description: string;

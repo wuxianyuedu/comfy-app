@@ -16,6 +16,7 @@ import {
 } from "./prompt-builder";
 import { workshopUid } from "./script-parser";
 import { isRecord } from "~/lib/is-record";
+import { normalizeAnchors } from "./segments";
 import { parseStoryboardShots } from "./storyboard-prompt";
 
 export function parseExtractedCharacters(text: string): Array<ParsedCharacterDraft> {
@@ -40,6 +41,7 @@ export function parseExtractedShots(text: string): Array<ShotEntry> {
   return parseStoryboardShots(text)
     .filter((item) => item.sceneHeading !== "" || item.description !== "")
     .map((item) => ({
+      anchors: item.anchors,
       sceneHeading: item.sceneHeading,
       shotType: item.shotType,
       cameraMove: item.cameraMove,
@@ -207,6 +209,7 @@ export function buildShotsFromEntries(
     const scene = matchSceneByHeading(entry.sceneHeading, scenes);
     const linked = matchedCharacters(entry.characterNames, characters);
     const heading = entry.sceneHeading.trim() || (scene?.heading ?? "") || "未命名场景";
+    const anchors = normalizeAnchors(entry.anchors);
     const shot: Shot = {
       id: workshopUid("shot"),
       index: startIndex + i + 1,
@@ -218,6 +221,7 @@ export function buildShotsFromEntries(
       promptHints: entry.promptHints,
       negativeHints: entry.negativeHints,
       characterIds: linked.map((c) => c.id),
+      ...(Object.keys(anchors).length > 0 ? { anchors } : {}),
       prompt: "",
       negativePrompt: "",
       params: {},

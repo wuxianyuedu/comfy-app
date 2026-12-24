@@ -1520,6 +1520,12 @@
   选段镜头的对白音轨按原片 `[start, end]` 区间裁剪并偏移到选段起点，词级字幕同步平移并裁到选段窗口内。
   工坊镜头检查器「生成选段」分区支持片段预览、拖动定位滑杆与「入点取当前 / 出点取当前」回填秒数；
   第一段仍为成片采用段，起止与用途也仍可手填。
+- 连续性与五锚：建片时逐镜 `params.characterIds` 写入出场角色 id（与合成前连续性核对共用
+  `src/lib/film/shot-params.ts` 的键名常量），核对可取得真实角色数据，相邻两镜出场角色完全不同
+  或五锚冲突时给出只读提示。自主 run 拆分镜每镜写入 `anchors` / `dialogue` / `continuityFromShotId`：
+  同场景相邻镜五锚逐字继承上一镜、场景切换采用模型新值，缺键由场景标题 / 光线 / 角色服装补齐；
+  `continuityFromShotId` 按镜序指向上镜（首镜留空）；分镜提示词与 schema 含五锚字段（源码
+  `src/lib/workshop/storyboard-continuity.ts`）。
 - 落点：`src/server/film/compose-film.ts`、
   `src/server/film/orchestrator.ts`、`src/app/api/film/bgm/route.ts`
 
@@ -2727,7 +2733,8 @@
   ④ 视觉一致性评审可用（#2479：生图 rubric 对照定妆照）。
   ⑤ 自主 run 同样可达：拆镜时向模型要出场角色名，按已有角色名单匹配成 `characterIds`，
   匹配不到的名字在 run 日志点名；逐镜生图在镜头无自带参考图时按出场顺序注入各角色定妆照
-  （identity 职责），镜头自带图时不抢槽位。
+  （identity 职责），镜头自带图时不抢槽位；建片时 `characterIds` 同步写入镜头 params 供连续性核对读取，
+  拆出的分镜同时带齐五锚（同场景相邻镜逐字继承）、台词与尾帧接力来源。
   ⑥ 表演参考分图 / 视两路：生成表演参考视频时顺手抽中段代表帧写 `performanceFrameUrl`
   （旧数据只有视频时在角色定妆照阶段补抽）；逐镜生图只把代表帧按 `performance` 职责放进参考图槽，
   并在提示词标注「这是表演参考，只取神态与动作」，视频地址一律不进图片槽；
