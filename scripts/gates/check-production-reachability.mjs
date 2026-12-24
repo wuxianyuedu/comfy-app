@@ -135,9 +135,7 @@ function readRegistry(projectRoot = ROOT) {
         : {};
     return new Map(
       Object.entries(entries).map(([p, meta]) => {
-        const reason =
-          typeof meta === "object" && meta !== null && "reason" in meta ? meta.reason : undefined;
-        return [p, typeof reason === "string" ? reason : ""];
+        return [p, typeof meta.reason === "string" ? meta.reason : ""];
       }),
     );
   } catch {
