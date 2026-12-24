@@ -14,6 +14,7 @@ import { errorText } from "~/lib/error-message";
 import { shotSizeFor } from "~/lib/film/film-size";
 import type { SizeSpec } from "~/lib/media/size-presets";
 import { appendPromptOnce } from "~/lib/workshop/prompt-builder";
+import { collectCharacterLoras } from "~/lib/workshop/character-loras";
 import { asRecord } from "~/lib/is-record";
 import {
   approvableShotIds,
@@ -127,9 +128,14 @@ async function generateOneShotImage(
 }> {
   const prompt = appendPromptOnce(shot.prompt, opts.visualBible);
   const negative = appendPromptOnce(shot.negativePrompt || "", opts.negativeExtra);
+  const loras = collectCharacterLoras(
+    Array.isArray(row.characters) ? row.characters : [],
+    shot.characterIds,
+  );
   let previewUrl: string | undefined;
   if (shot.previewUrl === undefined || shot.previewUrl === "") {
     const preview = await generateShotPreview({
+      ...(loras.length === 0 ? {} : { loras }),
       negative: negative || undefined,
       params: shot.params,
       projectId: opts.projectId,
@@ -158,6 +164,7 @@ async function generateOneShotImage(
     const { imageUrl, warnings } = await synthesizeFirstFrame({
       userId: opts.userId,
       workflowId: opts.workflowId,
+      ...(loras.length === 0 ? {} : { loras }),
       prompt: annotation === "" ? prompt : `${prompt}, ${annotation}`,
       negative: negative || undefined,
       projectId: opts.projectId,

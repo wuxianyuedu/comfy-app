@@ -20,6 +20,7 @@ import {
   withGenerationAttribution,
   type GenerateInput,
 } from "~/lib/workshop/generation-client";
+import { collectCharacterLoras } from "~/lib/workshop/character-loras";
 import { describeUnmatchedInputs } from "~/lib/workshop/workflow-encapsulation";
 import type { Character, Shot } from "~/lib/workshop/types";
 import { omitKey } from "~/lib/omit-key";
@@ -89,27 +90,23 @@ export function useWorkshopGeneration({
       if (refs.failedCount > 0) {
         notify(`${refs.failedCount} 张参考图上传失败，本次生成未使用它们`);
       }
-      /* 角色 LoRA（FR-QA-02③ · #2622）：出场角色里第一个绑定的生效；
-       * 工作流没连 lora 口 → unmatched 提示（describeUnmatchedInputs）。 */
-      const characterIds = new Set(shot.characterIds);
-      const loraChar = characters
-        .filter((c) => characterIds.has(c.id))
-        .find((c) => c.loraName !== undefined && c.loraName !== "");
-      const loraName = loraChar?.loraName;
-      const loraStrength = loraChar?.loraStrength;
-      const { input, unmatched } = await buildLibraryWorkflowInput(workflowId, {
+      /* 角色 LoRA：按出场顺序收集全部绑定（同名去重），经 lora-name-N 多槽下发；
+       * 工作流槽位不足时 built.warnings 说明截断。 */
+      const loras = collectCharacterLoras(characters, shot.characterIds);
+      const { input, unmatched, warnings } = await buildLibraryWorkflowInput(workflowId, {
         prompt: shot.prompt,
         negativePrompt: shot.negativePrompt || undefined,
         size: sizeSpec,
         ...(refs.files.length > 0 ? { referenceImages: refs.files } : {}),
-        ...(loraName !== undefined && loraName !== ""
-          ? {
-              loraName,
-              ...(loraStrength === undefined ? {} : { loraStrength }),
-            }
-          : {}),
+        ...(loras.length > 0 ? { loras } : {}),
       });
-      return { input, unmatchedWarning: describeUnmatchedInputs(unmatched) };
+      const notices = [describeUnmatchedInputs(unmatched), ...(warnings ?? [])].filter(
+        (part): part is string => part !== null && part !== "",
+      );
+      return {
+        input,
+        unmatchedWarning: notices.length === 0 ? null : notices.join("；"),
+      };
     },
     [workflowId, characters, notify],
   );

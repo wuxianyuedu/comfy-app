@@ -2671,9 +2671,10 @@
 - 行为与验收：① 每个角色有且仅有一张**生效定妆照**（`portraitUrl`），缺锚定给出可见提示；
   ② 镜头按 `characterIds` 收集定妆照作为 `referenceImages` 上传，生图请求里能查到该字段；
   ③ **角色 ↔ 模型（LoRA）可绑定**（#2622 已落）：角色卡带 `loraName` / `loraStrength`
-  （设计器下拉数据源 = 模型库 loras 目录）；提交时取出场角色第一个绑定，
-  经标准契约口 `lora-name` / `lora-strength` 落到作者连线的 LoraLoader 端口——
-  与 seed 口同款「连线才生效」口径，没连的工作流 unmatched 如实提示；
+  （设计器下拉数据源 = 模型库 loras 目录）；提交时按镜头出场顺序收集全部绑定（同名去重），
+  经标准契约口 `lora-name` / `lora-strength`（多槽依次 `-2`…）落到作者连线的 LoraLoader 端口——
+  界面手动生图、自主 run 逐镜生图、成片逐镜视频共用同一份封装；工作流槽位不足时按序截断并回
+  warnings，不静默丢；与 seed 口同款「连线才生效」口径，没连的工作流 unmatched 如实提示；
   ④ 视觉一致性评审可用（#2479：生图 rubric 对照定妆照）。
   ⑤ 自主 run 同样可达：拆镜时向模型要出场角色名，按已有角色名单匹配成 `characterIds`，
   匹配不到的名字在 run 日志点名；逐镜生图在镜头无自带参考图时按出场顺序注入各角色定妆照
@@ -2681,12 +2682,15 @@
 - 落点：`src/server/agent/run-engine-execs-script.ts`（自主分镜角色关联）、
   `src/lib/workshop/script-parse.ts`（角色名匹配共用规则）、
   `src/lib/workshop/acting-reference.ts` + `src/lib/workshop/reference-roles.ts`（定妆照收集与回落）、
-  `src/server/agent/run-images.ts`（自主生图注入）、
+  `src/server/agent/run-images.ts` + `src/lib/comfyui/firstframe.ts`（自主生图注入）、
+  `src/server/film/film-shot.ts` + `src/server/film/orchestrator.ts`（成片逐镜视频注入）、
+  `src/lib/workshop/character-loras.ts`（按出场顺序收集 / 去重）、
   `src/lib/workshop/types.ts`（角色字段）、
   `src/components/workshop/CharacterDesigner.tsx` + `hooks/use-character-lora-options.ts`（绑定 UI）、
-  `src/lib/workflow/workflow-exposed-params.ts` / `workflow-param-classes.ts`（契约口）、
-  `src/lib/workshop/workflow-encapsulation.ts`（值映射）、
-  `src/components/workshop/ShotStudio.tsx` / `hooks/use-workshop-generation.ts`（提交收集）
+  `src/lib/workflow/workflow-exposed-params.ts` / `workflow-param-classes.ts`（契约口与多槽序号）、
+  `src/lib/workshop/workflow-encapsulation.ts` + `workflow-encapsulation-loras.ts`（值映射与截断 warnings）、
+  `src/components/workshop/ShotStudio.tsx` / `hooks/use-workshop-generation.ts` /
+  `hooks/use-shot-studio-generation.ts`（提交收集）
 
 #### FR-QA-03 分镜质量口径
 

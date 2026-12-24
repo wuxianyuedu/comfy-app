@@ -21,6 +21,7 @@ import { cancelTask } from "~/lib/comfyui/enqueue";
 import { logger } from "~/lib/core/logger";
 import { errorText } from "~/lib/error-message";
 import { uploadImage } from "./client";
+import type { CharacterLora } from "~/lib/workshop/character-loras";
 
 export type SynthesizeFirstFrameResult = {
   /** 可取回的应用产物地址（/api/generated/...）；直接当图片地址写回角色/镜头。 */
@@ -35,6 +36,8 @@ export type SynthesizeFirstFrameResult = {
 };
 
 export async function synthesizeFirstFrame(opts: {
+  /** 角色 LoRA 绑定（按出场顺序收集；经封装层按工作流槽位下发 / 截断）。 */
+  loras?: ReadonlyArray<CharacterLora>;
   negative?: string;
   projectId?: string | null;
   prompt: string;
@@ -49,13 +52,15 @@ export async function synthesizeFirstFrame(opts: {
   /** 用来合成首帧的**图类**工作流库工作流 id。 */
   workflowId: string;
 }): Promise<SynthesizeFirstFrameResult> {
-  const { userId, workflowId, prompt, negative, size, projectId, seed, referenceImages } = opts;
+  const { userId, workflowId, prompt, negative, size, projectId, seed, referenceImages, loras } =
+    opts;
   const { taskId, warnings } = await createWorkflowRunTask({
     userId,
     workflowId,
     projectId: projectId ?? null,
     values: {
       prompt,
+      ...(loras === undefined || loras.length === 0 ? {} : { loras: [...loras] }),
       ...(negative === undefined ? {} : { negativePrompt: negative }),
       ...(size === undefined ? {} : { size }),
       ...(seed === undefined ? {} : { seed }),

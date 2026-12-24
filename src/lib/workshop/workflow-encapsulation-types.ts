@@ -26,6 +26,7 @@
 // #6444 拆件：对外值的形状契约住这一份（叶子，只依赖 `BlockedComboInput` 类型），
 // 其余四份都从这里取类型，方向单一。
 import type { BlockedComboInput } from "~/lib/workflow/workflow-param-mapping";
+import type { CharacterLora } from "./character-loras";
 
 /** 工坊这一次生成要落下去的对外参数（全部可选）。
  *
@@ -63,6 +64,9 @@ export type WorkshopExposedValues = {
    *  指向 LoraLoader 的 lora_name 端口的落点上；没连的工作流用其图内 LoRA
    *  配置（FR-QA-02③ · #2622）。 */
   loraName?: string;
+  /** 多角色 LoRA（按出场顺序去重）：首项落 `lora-name` / `lora-strength` 槽，
+   *  后续依次落带序号的槽；工作流槽位不足时按序截断并在 warnings 中说明。 */
+  loras?: Array<CharacterLora>;
   /** 角色 LoRA 强度（缺省 1.0 由工作流图内值兜底；只连 lora-name 不连强度时
    *  本值不生效）。 */
   loraStrength?: number;
@@ -104,6 +108,8 @@ export type EncapsulatedInputs = {
   /** 用户给了值、但落不到任何端口的口（未连线 / 作者显式断开 / 端口已消失）。
    *  以前这里会按名字猜一个端口兜住，现在如实上报 —— 没连线就是「未配置」。 */
   unmatched: Array<string>;
+  /** 非阻断性提醒（如角色 LoRA 超出工作流槽位被截断）；不静默丢。 */
+  warnings?: Array<string>;
   /** 下发给 generate.generate 的 workflowInputs（**只含作者连过线的口**）。 */
   workflowInputs: Array<{ name: string; nodeId: string; value: unknown }>;
 };

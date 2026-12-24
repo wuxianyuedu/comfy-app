@@ -7,8 +7,10 @@ import "server-only";
 import { synthesizeFirstFrame } from "~/lib/comfyui/firstframe";
 import { randomSeed } from "~/lib/comfyui/random-seed";
 import { previewSizeOf } from "~/lib/workshop/storyboard-quality";
+import type { CharacterLora } from "~/lib/workshop/character-loras";
 
 export async function generateShotPreview(opts: {
+  loras?: ReadonlyArray<CharacterLora>;
   negative?: string;
   params?: unknown;
   projectId: string;
@@ -18,6 +20,7 @@ export async function generateShotPreview(opts: {
 }): Promise<string | null> {
   try {
     const result = await synthesizeFirstFrame({
+      ...(opts.loras === undefined ? {} : { loras: opts.loras }),
       negative: opts.negative,
       projectId: opts.projectId,
       prompt: opts.prompt,

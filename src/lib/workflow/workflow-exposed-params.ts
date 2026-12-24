@@ -343,11 +343,33 @@ export function exposedParamDisplayLabel(id: string): string {
   if (!cls) {
     return id;
   }
-  const slot = referenceImageSlotIndex(id);
+  const slot = referenceImageSlotIndex(id) || loraSlotIndex(id);
   if (slot > 1) {
-    return `${EXPOSED_PARAM_DISPLAY_LABEL["reference-image"]} ${slot}`;
+    return `${EXPOSED_PARAM_DISPLAY_LABEL[cls]} ${slot}`;
   }
   return EXPOSED_PARAM_DISPLAY_LABEL[cls];
+}
+
+/** 角色 LoRA 口（`lora-name` / `lora-strength`，或带序号的 `-2`…）的槽位号：
+ *  第 1 槽无后缀返回 1，非 LoRA 口返回 0。 */
+export function loraSlotIndex(id: string): number {
+  const matched = /^lora-(?:name|strength)(?:-(?<index>\d+))?$/.exec(id);
+  if (!matched) {
+    return 0;
+  }
+  const slot = Number(matched.groups?.index ?? "1");
+  return Number.isFinite(slot) && slot > 0 ? slot : 0;
+}
+
+/** id 属于哪一类 LoRA 口（非 LoRA 返回 null）。 */
+export function loraClassOf(id: string): "lora-name" | "lora-strength" | null {
+  if (/^lora-name(?:-\d+)?$/.test(id)) {
+    return "lora-name";
+  }
+  if (/^lora-strength(?:-\d+)?$/.test(id)) {
+    return "lora-strength";
+  }
+  return null;
 }
 
 /** 带序号的参考图口的序号（`reference-image-2` → 2；其余口返回 0）。
@@ -361,6 +383,10 @@ export function referenceImageSlotIndex(id: string): number {
  *
  *  **界面不要用它**：请走 `exposedParamDisplayLabel`。 */
 export function exposedParamLabel(id: string): string {
+  const loraClass = loraClassOf(id);
+  if (loraClass !== null) {
+    return EXPOSED_PARAM_LABEL[loraClass];
+  }
   if (!isExposedParamClass(id)) {
     return id;
   }
@@ -373,6 +399,10 @@ export function exposedClassOf(id: string): ExposedParamClass | null {
   const custom = exposedCustomKindOf(id);
   if (custom) {
     return EXPOSED_CUSTOM_CLASS[custom];
+  }
+  const loraClass = loraClassOf(id);
+  if (loraClass !== null) {
+    return loraClass;
   }
   if (isExposedParamClass(id)) {
     return id;
