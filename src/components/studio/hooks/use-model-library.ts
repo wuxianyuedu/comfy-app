@@ -21,7 +21,7 @@ import {
   filterModels,
   foldersOf,
   sortModels,
-} from "../model-library-config";
+} from "../models/model-library-config.ts";
 
 /** 引用某个模型的工作流（详情侧栏 / 删除前置判据）。 */
 export type ModelReference = { id: string; name: string };

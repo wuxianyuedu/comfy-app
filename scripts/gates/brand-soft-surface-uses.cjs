@@ -104,7 +104,7 @@ const MARK_FILES = new Map(
     "src/components/settings/SettingsShell.tsx": "设置侧栏当前项",
     /* #6444 拆件：胶片的 class 常量随「项目分组」搬到侧栏一族那一份，登记跟着代码走。 */
     "src/components/studio/AppShellSidebarProjects.tsx": "侧栏打开态胶片（图标托底）",
-    "src/components/studio/ModelLibrary.tsx": "模型库当前项",
+    "src/components/studio/models/ModelLibrary.tsx": "模型库当前项",
     "src/components/studio/assets/AssetFolderTree.tsx": "资产目录树选中行",
     "src/components/studio/characters/CharacterDetailHistorySection.tsx": "立绘历史当前帧",
     "src/components/workshop/ModelTestTree.tsx": "模型树当前行",

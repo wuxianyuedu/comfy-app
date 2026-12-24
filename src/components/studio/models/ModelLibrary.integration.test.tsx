@@ -2,10 +2,10 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { setupTrpcServer } from "../../../tests/helpers/trpc-msw";
-import { createTestTRPC } from "../../../tests/helpers/test-trpc";
-import { renderWithProviders } from "../../../tests/helpers/render-with-providers";
-import { pageHeaderTitle } from "./NavItems";
+import { setupTrpcServer } from "../../../../tests/helpers/trpc-msw";
+import { createTestTRPC } from "../../../../tests/helpers/test-trpc";
+import { renderWithProviders } from "../../../../tests/helpers/render-with-providers";
+import { pageHeaderTitle } from "../NavItems";
 import { ModelLibrary } from "./ModelLibrary";
 
 /* #4236 起 hook 会读 ToastProvider（sync 失败 / 复制反馈 toast）：桩掉，断言不依赖浮层。 */

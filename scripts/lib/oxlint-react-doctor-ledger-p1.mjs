@@ -96,7 +96,7 @@ export const reactDoctorLedgerOverridesPart = [
       "src/app/workspace/page.tsx",
       "src/components/feedback/FeedbackDialog.tsx",
       "src/components/studio/AppShell.tsx",
-      "src/components/studio/ModelTagManager.tsx",
+      "src/components/studio/models/ModelTagManager.tsx",
       "src/components/studio/ProjectCanvas.tsx",
       "src/components/studio/WorkflowIOPreviewPanel.tsx",
       "src/components/studio/WorkflowNodeJsonPopover.tsx",
