@@ -3,6 +3,7 @@ import "server-only";
 import { findRelaySourceShot, relaySourceIdOfParams, relaySourceIsPending } from "./tail-frame";
 
 export type RelayScheduleShot = {
+  heading?: string | null;
   id: string;
   negative: string | null;
   order: number;
@@ -62,6 +63,7 @@ export async function scheduleReadyRelayShots(input: {
         production,
         projectId: input.projectId,
         shot: {
+          heading: shot.heading ?? null,
           id: shot.id,
           negative: shot.negative,
           order: shot.order,

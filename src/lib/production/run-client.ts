@@ -122,6 +122,15 @@ export async function reviewShotImage(projectId: string, shotId: string): Promis
   return res.verdict;
 }
 
+/** 视觉评审一个分镜镜头的视频（首 / 中 / 末三帧 + 定妆照），判定写回 videoQC / videoReview。 */
+export async function reviewShotVideo(projectId: string, shotId: string): Promise<ReviewVerdict> {
+  const res = await vanillaApi.run.reviewShotVideo.mutate({
+    projectId,
+    shotId,
+  });
+  return res.verdict;
+}
+
 /* ── 人工裁决与人工评分（FR-QA-07 人工侧 · #2480）─────────────────────────── */
 
 /** 人工裁决一条镜头 / 角色卡（approved / rejected + 一句话理由），返回落库后的裁决。 */

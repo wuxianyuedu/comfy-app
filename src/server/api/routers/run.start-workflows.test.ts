@@ -17,6 +17,7 @@ vi.mock("~/server/agent/review", () => ({
   reviewContent: vi.fn(),
   reviewScript: vi.fn(),
   reviewShotImage: vi.fn(),
+  reviewShotVideo: vi.fn(),
   reviseScript: vi.fn(),
 }));
 vi.mock("~/server/workshop/repository", () => ({ bindEpisodeToProject: vi.fn() }));

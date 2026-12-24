@@ -32,6 +32,11 @@ export type FilmShotInput = {
   negative?: string;
   order: number;
   prompt: string;
+  /** 镜头自带参考图与职责（工坊阶段④定稿）：随 params 进成片首帧与视频参考图槽。 */
+  referenceImages?: Array<string>;
+  referenceRoles?: unknown;
+  /** 镜头所属场景 id（稳定首帧种子与跨镜一致性派生用）；缺省按 sceneHeading 回落。 */
+  sceneId?: string;
   /** 生成选段（ISSUE #5299）：随镜头落 params，合成按第一段裁剪。 */
   segments?: unknown;
   /** 工作流选型决策日志（ISSUE #5278）：随 params 落库，复盘时回答「用了什么/花了多少」。 */

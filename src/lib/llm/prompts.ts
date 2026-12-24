@@ -439,6 +439,63 @@ export function buildShotImageReviewMessages(
   ];
 }
 
+export const SHOT_VIDEO_REVIEW_SYSTEM = `你是严格的 AI 视频镜头质检评审（多模态）。用户会给你同一镜头视频的首帧、中帧、末帧三张抽帧图（可能还有该镜头出场角色的定妆照作参照），以及该镜头的提示词与景别设定。请按以下维度判断它是否合格：
+- 角色一致性：三帧里的角色是否与定妆照一致（发色 / 瞳色 / 服装 / 配饰 / 脸型），出现角色漂移即不合格；
+- 动作与分镜：动作是否连贯、有没有肢体畸形、多手多脚、穿模或突然变形；
+- 画面稳定：是否明显闪烁、糊成一团、背景崩坏或出现可读文字水印；
+- 与提示词对齐：画面主体、动作、风格是否还原设定。
+只输出严格 JSON 对象，不要任何解释或代码围栏：
+{ "pass": true 或 false, "issues": ["逐条列出具体缺陷，合格则给空数组"], "suggestion": "不合格时给一句话改进方向（合格可留空）" }
+全程使用中文，判断从严但务实：角色能认出、动作说到底连贯、没崩即可合格，不因风格偏好判不合格。`;
+
+export type ShotVideoReviewInput = {
+  characterNames: Array<string>;
+  /** 视频抽帧图 URL（首帧 / 中帧 / 末帧；缺帧时按实际可用列出）。 */
+  frameUrls: Array<string>;
+  portraitUrls: Array<string>;
+  prompt: string;
+  shotType: string;
+};
+
+export function buildShotVideoReviewMessages(
+  input: ShotVideoReviewInput,
+  rubricText?: string,
+): Array<LLMMessage> {
+  const context = `【镜头设定】
+提示词：${input.prompt || "（无）"}
+景别：${input.shotType || "未指定"}
+出场角色：${input.characterNames.join("、") || "（无）"}
+视频抽帧（按首帧 / 中帧 / 末帧顺序）：${input.frameUrls.length} 张。
+
+请对照上面的提示词、抽帧与定妆照，评审这个视频镜头是否合格（重点看角色漂移、动作连贯与画面稳定）。`;
+  const imageParts: Array<LLMContentPart> = [
+    ...input.frameUrls
+      .filter((url) => url.trim() !== "")
+      .map((url) => ({
+        /* SAFETY: 类型断言已复核 */
+        type: "image_url" as const,
+        image_url: { url },
+      })),
+    ...input.portraitUrls
+      .filter((url) => url.trim() !== "")
+      .map((url) => ({
+        /* SAFETY: 类型断言已复核 */
+        type: "image_url" as const,
+        image_url: { url },
+      })),
+  ];
+  return [
+    {
+      role: "system",
+      content: SHOT_VIDEO_REVIEW_SYSTEM + scoringAddendum(rubricText ?? ""),
+    },
+    {
+      role: "user",
+      content: [{ type: "text", text: context }, ...imageParts],
+    },
+  ];
+}
+
 /** 评审意见的最小形状（与 `ReviewVerdict` 结构兼容；这里不 import production 域，避免跨域耦合）。 */
 export type RepromptFeedback = {
   issues: Array<string>;

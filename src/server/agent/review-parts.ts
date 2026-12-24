@@ -26,6 +26,7 @@ import {
 import { withProductionContentLock } from "~/lib/production/content-write-lock";
 import { findScriptSceneByHeading, splitScriptScenes } from "~/lib/workshop/script-parser";
 import type { Production } from "~/server/db/schema";
+import { characterRefsOf } from "./review-refs";
 
 /** 评审目标实体类型。文本评审当前覆盖镜头（分镜）与角色卡。 */
 export type ReviewKind = "shot" | "character";
@@ -61,7 +62,7 @@ export function str(rec: Record<string, unknown>, key: string): string {
 export const VISION_MODEL_UNAVAILABLE_MESSAGE =
   "未配置具备图像输入能力的多模态模型，无法做视觉评审。请到「设置 → 模型适配」把支持图片输入的模型（如 gpt-4o / Claude / Gemini / llava 等）的输入类型勾选「图片」并启用后重试。";
 
-async function visionConfigOrThrow() {
+export async function visionConfigOrThrow() {
   const cfg = await getVisionLLMConfig({ taskType: "review" });
   if (cfg === null) {
     throw new TRPCError({
@@ -270,27 +271,7 @@ export async function scoreShotImage(
   rec: Record<string, unknown>,
   imageUrl: string,
 ): Promise<ReviewVerdict> {
-  // 出场角色的生效定妆照（角色一致性对照用）。
-  /* SAFETY: 类型断言已复核 */
-  const characterIds = Array.isArray(rec.characterIds)
-    ? (rec.characterIds as Array<unknown>).filter((x): x is string => typeof x === "string")
-    : [];
-  const characters = Array.isArray(row.characters) ? row.characters : [];
-  const portraitUrls: Array<string> = [];
-  const characterNames: Array<string> = [];
-  for (const raw of characters) {
-    const c = asRecord(raw);
-    if (!c || !characterIds.includes(String(c.id))) {
-      continue;
-    }
-    if (typeof c.portraitUrl === "string" && c.portraitUrl.trim() !== "") {
-      portraitUrls.push(c.portraitUrl);
-    }
-    if (typeof c.name === "string" && c.name.trim() !== "") {
-      characterNames.push(c.name);
-    }
-  }
-
+  const { characterNames, portraitUrls } = characterRefsOf(row, rec);
   const cfg = await visionConfigOrThrow();
   const rubric = rubricFor("shotImage", row.type);
   const raw = await completeLLMStructured(
