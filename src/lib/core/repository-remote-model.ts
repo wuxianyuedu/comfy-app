@@ -23,7 +23,7 @@ import {
 import { eq, inArray, sql } from "drizzle-orm";
 import { SETTINGS_DB_WRITE } from "~/lib/retry-policy";
 import { runWithSqliteBusyRetry } from "~/lib/sqlite/sqlite-busy-retry";
-import { tryParseJsonUnknown } from "~/lib/json-parse";
+import { tryParseJsonUnknown } from "~/lib/core/json-parse";
 import type { DbExecutor } from "./repository-executor-types";
 import {
   parseRemoteModelAdaptersDoc,

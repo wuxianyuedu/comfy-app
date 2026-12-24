@@ -7,7 +7,7 @@
  * 调用方沿用原有降级路径。
  */
 
-import { tryParseJsonUnknown } from "~/lib/json-parse";
+import { tryParseJsonUnknown } from "~/lib/core/json-parse";
 
 export const SHELL_ERROR_CODES = {
   windowNotFound: "shell.window_not_found",

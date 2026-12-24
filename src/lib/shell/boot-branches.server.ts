@@ -15,7 +15,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 
 import { isRecord } from "~/lib/is-record";
-import { tryParseJsonUnknown } from "~/lib/json-parse";
+import { tryParseJsonUnknown } from "~/lib/core/json-parse";
 
 /** 影响功能的后台分支（观测类的 event-loop-watch / sentry 不在其中）。 */
 export const FUNCTIONAL_BRANCHES: ReadonlySet<string> = new Set([

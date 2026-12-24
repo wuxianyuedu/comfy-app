@@ -34,7 +34,7 @@
  */
 
 import { isRecord } from "~/lib/is-record";
-import { tryParseJsonUnknown } from "~/lib/json-parse";
+import { tryParseJsonUnknown } from "~/lib/core/json-parse";
 
 /** 应用服务结束的成因（写入侧与本模块共用的取值，不许各写一套）。 */
 export type AppServiceExitKind =

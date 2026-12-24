@@ -14,7 +14,7 @@ import { spawn } from "node:child_process";
 import { createStreamChildGuard, spawnCapture } from "./python-child";
 import { readDiscoveredPackages } from "./parse-guards";
 import { errorText } from "~/lib/error-message";
-import { parseJsonUnknown } from "~/lib/json-parse";
+import { parseJsonUnknown } from "~/lib/core/json-parse";
 import {
   forEachOutputLine,
   isInterpreterMiss,

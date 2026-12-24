@@ -1,6 +1,6 @@
 import type { WorkflowCategory, WorkflowTypeDefinition } from "./workflow-types-parts";
 import { ALL_WORKFLOW_TYPES } from "./workflow-types-parts";
-import { tryParseJsonUnknown } from "~/lib/json-parse";
+import { tryParseJsonUnknown } from "~/lib/core/json-parse";
 
 export {
   WORKFLOW_CATEGORIES,

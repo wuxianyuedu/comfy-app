@@ -155,7 +155,6 @@ const DOMAIN_EXEMPT = new Set([
   "src/lib/format-bytes.ts",
   "src/lib/display-value.ts",
   "src/lib/error-message.ts",
-  "src/lib/json-parse.ts", // 外部 JSON 解析出口，多域消费；进任一子域会让其余侧反向依赖（同 error-message 顶层单例）。
   "src/lib/browser-io.ts",
   "src/lib/time-format.ts",
   /* 壳层列宽与「左轨何时该自动收起」这笔账的唯一持有者:消费方横跨 `ui/`

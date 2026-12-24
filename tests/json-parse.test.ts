@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { parseJsonText, parseJsonUnknown, tryParseJsonUnknown } from "../src/lib/json-parse";
+import { parseJsonText, parseJsonUnknown, tryParseJsonUnknown } from "../src/lib/core/json-parse";
 
 describe("parseJsonUnknown", () => {
   it("合法 JSON 解析成 unknown", () => {

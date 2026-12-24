@@ -31,7 +31,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { isPlainRecord, isRecord } from "~/lib/is-record";
-import { tryParseJsonUnknown } from "~/lib/json-parse";
+import { tryParseJsonUnknown } from "~/lib/core/json-parse";
 import { classifyComfyInstall } from "./instance-kind";
 
 /** 桌面实例最终派生出的 headless 启动参数（不含解释器与 main.py 路径）。 */
