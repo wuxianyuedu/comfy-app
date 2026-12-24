@@ -24,7 +24,7 @@ import {
   orderedReferences,
   referenceRoleAnnotation,
 } from "~/lib/workshop/reference-roles";
-import { performanceRefsOf, threeViewRefsOf } from "~/lib/workshop/acting-reference";
+import { performanceFrameRefsOf, threeViewRefsOf } from "~/lib/workshop/acting-reference";
 import { createWorkflowRunTask } from "~/lib/workshop/workflow-run.server";
 import { isTerminalTaskStatus } from "~/lib/task-state";
 import { logger } from "~/lib/core/logger";
@@ -111,7 +111,7 @@ function resolveImagePrompt(
       shotImages.length,
     );
     const refs = orderedReferences({
-      performance: performanceRefsOf(state.characters, shot.characterIds),
+      performance: performanceFrameRefsOf(state.characters, shot.characterIds),
       shotImages,
       shotRoles: roles,
       threeViews: threeViewRefsOf(state.characters, shot.characterIds),

@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { continuityFromOf, tailFrameArgs } from "./tail-frame";
+import { continuityFromOf, midFrameArgs, tailFrameArgs } from "./tail-frame";
 
 describe("tailFrameArgs", () => {
   it("从片段尾部取一帧，不重编码整段", () => {
@@ -20,6 +20,24 @@ describe("tailFrameArgs", () => {
       "2",
       "/generated/films/tail/x.jpg",
     ]);
+  });
+});
+
+describe("midFrameArgs", () => {
+  it("从指定秒数取一帧（表演参考取中段代表帧）", () => {
+    expect(midFrameArgs("/api/generated/acting.mp4", "/generated/films/frames/x.jpg", 1)).toEqual([
+      "-y",
+      "-ss",
+      "1",
+      "-i",
+      "/api/generated/acting.mp4",
+      "-frames:v",
+      "1",
+      "-q:v",
+      "2",
+      "/generated/films/frames/x.jpg",
+    ]);
+    expect(midFrameArgs("clip.mp4", "out.jpg", -1)).toContain("0");
   });
 });
 

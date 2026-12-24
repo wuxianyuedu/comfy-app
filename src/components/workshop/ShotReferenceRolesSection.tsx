@@ -18,6 +18,7 @@ import { comfyImageUrl } from "~/lib/media/media-url";
 const ROLE_LABELS: Record<ReferenceRole, string> = {
   background: "背景",
   identity: "身份",
+  performance: "表演",
   prop: "道具",
   texture: "质感",
   wardrobe: "服装",

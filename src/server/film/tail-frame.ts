@@ -17,6 +17,12 @@ export function tailFrameArgs(clip: string, out: string): Array<string> {
   return ["-y", "-sseof", "-0.15", "-i", clip, "-frames:v", "1", "-q:v", "2", out];
 }
 
+/** ffmpeg 抽指定时间点一帧的参数（表演参考取中段代表帧等）。 */
+export function midFrameArgs(clip: string, out: string, seconds: number): Array<string> {
+  const offset = Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
+  return ["-y", "-ss", String(offset), "-i", clip, "-frames:v", "1", "-q:v", "2", out];
+}
+
 async function runFfmpeg(args: Array<string>): Promise<{ code: number }> {
   const bin = process.env.FFMPEG_BIN ?? "ffmpeg";
   return new Promise((resolve) => {
@@ -30,6 +36,29 @@ async function runFfmpeg(args: Array<string>): Promise<{ code: number }> {
   });
 }
 
+async function extractFrameUrl(
+  clipUrl: string,
+  argsFor: (clip: string, out: string) => Array<string>,
+  subdir: string,
+  prefix: string,
+  root: string,
+): Promise<string | null> {
+  const clip = artifactDiskPath(clipUrl, generatedRoot(root));
+  if (clip === null) {
+    return null;
+  }
+  const dir = path.join(generatedRoot(root), "films", subdir);
+  try {
+    await mkdir(dir, { recursive: true });
+  } catch {
+    return null;
+  }
+  const name = `${uniqueStamp(prefix)}.jpg`;
+  const out = path.join(dir, name);
+  const res = await runFfmpeg(argsFor(clip, out));
+  return res.code === 0 ? artifactUrl(["films", subdir, name]) : null;
+}
+
 /**
  * 从上一镜片段抽尾帧，返回可喂 `resolveFilmFirstFrame` 的产物地址；
  * 地址非法、ffmpeg 不在、抽帧失败都返回 null（调用方回落静态首帧）。
@@ -38,20 +67,25 @@ export async function extractTailFrameUrl(
   clipUrl: string,
   root: string = process.cwd(),
 ): Promise<string | null> {
-  const clip = artifactDiskPath(clipUrl, generatedRoot(root));
-  if (clip === null) {
-    return null;
-  }
-  const dir = path.join(generatedRoot(root), "films", "tail");
-  try {
-    await mkdir(dir, { recursive: true });
-  } catch {
-    return null;
-  }
-  const name = `${uniqueStamp("tail_")}.jpg`;
-  const out = path.join(dir, name);
-  const res = await runFfmpeg(tailFrameArgs(clip, out));
-  return res.code === 0 ? artifactUrl(["films", "tail", name]) : null;
+  return extractFrameUrl(clipUrl, tailFrameArgs, "tail", "tail_", root);
+}
+
+/**
+ * 从视频中段抽一张代表帧（表演参考用）；地址非法、ffmpeg 不在、抽帧失败返回 null。
+ * 图生图阶段只吃这张静态帧，绝不把整段视频塞进图片参考槽。
+ */
+export async function extractMidFrameUrl(
+  clipUrl: string,
+  seconds: number,
+  root: string = process.cwd(),
+): Promise<string | null> {
+  return extractFrameUrl(
+    clipUrl,
+    (clip, out) => midFrameArgs(clip, out, seconds),
+    "frames",
+    "frame_",
+    root,
+  );
 }
 
 /**

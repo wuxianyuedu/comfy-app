@@ -22,6 +22,16 @@ export function performancePromptOf(character: Character): string {
   return [identity, ...ACTING_CONSTRAINTS].filter((part) => part !== "").join(", ");
 }
 
+/** 已有表演参考视频但缺代表帧（旧数据 / 抽帧失败的修复条件）。 */
+export function needsPerformanceFrame(character: {
+  performanceFrameUrl?: unknown;
+  performanceUrl?: unknown;
+}): boolean {
+  const video = character.performanceUrl;
+  const frame = character.performanceFrameUrl;
+  return typeof video === "string" && video !== "" && !(typeof frame === "string" && frame !== "");
+}
+
 /** 有定妆照、还没有表演参考的角色才需要生成；脏值当没有。 */
 export function needsPerformance(character: {
   performanceUrl?: unknown;
@@ -43,7 +53,7 @@ export function needsPerformance(character: {
 function refsOfField(
   characters: unknown,
   characterIds: ReadonlyArray<string>,
-  field: "performanceUrl" | "threeViewUrl" | "portraitUrl",
+  field: "performanceFrameUrl" | "performanceUrl" | "threeViewUrl" | "portraitUrl",
 ): Array<string> {
   if (!Array.isArray(characters)) {
     return [];
@@ -67,12 +77,20 @@ function refsOfField(
   return [...urls];
 }
 
-/** 按角色 id 收本镜可用的表演参考地址。 */
+/** 按角色 id 收本镜可用的表演参考视频地址（视频生成阶段用整段）。 */
 export function performanceRefsOf(
   characters: unknown,
   characterIds: ReadonlyArray<string>,
 ): Array<string> {
   return refsOfField(characters, characterIds, "performanceUrl");
+}
+
+/** 按角色 id 收本镜可用的表演参考代表帧地址（图生图阶段用，绝不返回视频地址）。 */
+export function performanceFrameRefsOf(
+  characters: unknown,
+  characterIds: ReadonlyArray<string>,
+): Array<string> {
+  return refsOfField(characters, characterIds, "performanceFrameUrl");
 }
 
 /** 按角色 id 收本镜可用的定妆照地址（角色一致性身份锚点）：按角色卡出场顺序去重。 */

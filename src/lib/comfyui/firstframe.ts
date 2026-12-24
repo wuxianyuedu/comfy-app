@@ -41,8 +41,8 @@ export async function synthesizeFirstFrame(opts: {
   negative?: string;
   projectId?: string | null;
   prompt: string;
-  /** 表演参考视频：角色卡里已确认的表演参照地址，按参考图口下发，
-   *  让镜头生成拿到「会动会说话」的角色锚点；没配则工作流用既有参考图。 */
+  /** 参考图（已上传到 ComfyUI 输入目录）：包含角色定妆照 / 三视图 / 表演参考代表帧。
+   *  图生图只吃图片；表演参考整段视频只在视频生成阶段下发，绝不塞进这里。 */
   referenceImages?: Array<string>;
   /** 采样种子：给了就落到工作流的「种子」口上（作者没连这一口则落不下去、用图内 seed）。
    *  「抽卡重生成」传一个新的随机值，让同提示词也能换图。 */
