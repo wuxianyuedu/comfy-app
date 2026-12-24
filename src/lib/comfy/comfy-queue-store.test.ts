@@ -489,7 +489,6 @@ describe("comfy-queue-store", () => {
       syncedAt: null,
     });
   });
-
   describe("refreshComfyQueue", () => {
     it("并发调用复用同一个待定 Promise，fetch 只发一次", async () => {
       const request = deferred();

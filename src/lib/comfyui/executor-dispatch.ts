@@ -93,33 +93,20 @@ export type DispatchRepo = Pick<
 
 let repoOverride: DispatchRepo | null = null;
 let ownerOverride: TaskClaimMode | null = null;
-type DispatchQueueProbe = () => Promise<unknown>;
-let queueProbeOverride: DispatchQueueProbe | null = null;
 
 /** 宿主注入自带的 DB 句柄与归属声明（host 必调；Next 不调，走下方兜底）。
  *  `owner` 与 `createTaskRepoImpl(db, { owner })` 那次声明**必须同源**，
- *  否则领到的行与收口时的守卫判据不一致（同 reaper 那条约束）。
- *  `readComfyQueue` 只给测试 / 纯宿主替换 `/queue` 探测用；缺省懒加载 client。 */
-export function configureDispatch(next: {
-  owner?: TaskClaimMode;
-  readComfyQueue?: DispatchQueueProbe;
-  taskRepo?: DispatchRepo;
-}): void {
+ *  否则领到的行与收口时的守卫判据不一致（同 reaper 那条约束）。 */
+export function configureDispatch(next: { owner?: TaskClaimMode; taskRepo?: DispatchRepo }): void {
   if (next.taskRepo) {
     repoOverride = next.taskRepo;
   }
   if (next.owner) {
     ownerOverride = next.owner;
   }
-  if (next.readComfyQueue) {
-    queueProbeOverride = next.readComfyQueue;
-  }
 }
 
 async function readQueueSnapshot(): Promise<unknown> {
-  if (queueProbeOverride) {
-    return queueProbeOverride();
-  }
   const { getComfyQueue } = await import("./client");
   return getComfyQueue();
 }

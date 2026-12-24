@@ -469,8 +469,6 @@ export class TaskRepository extends DrizzleRepository<Task> {
   async countQueuedForStatusBar(): ReturnType<TaskReads["countQueuedForStatusBar"]> {
     return this.reads.countQueuedForStatusBar();
   }
-
-  /** 尚未收口任务的 prompt_id（/queue 外部任务识别用；实现见 queue-scan 段）。 */
   listActivePromptIds: TaskRepoImpl["listActivePromptIds"] = () => impl.listActivePromptIds();
 
   updateProgress: TaskRepoImpl["updateProgress"] = (taskId, pct, node) =>
@@ -478,7 +476,6 @@ export class TaskRepository extends DrizzleRepository<Task> {
 
   markRunning: TaskRepoImpl["markRunning"] = (taskId, promptId) =>
     impl.markRunning(taskId, promptId);
-
   finalizeSuccess: TaskRepoImpl["finalizeSuccess"] = (taskId, data) =>
     impl.finalizeSuccess(taskId, data);
 

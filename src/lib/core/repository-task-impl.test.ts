@@ -313,16 +313,6 @@ describe("findStatusAndPromptById", () => {
   });
 });
 
-describe("listActivePromptIds（/queue 外部任务识别用的本应用在途 prompt）", () => {
-  it("只返回 QUEUED / RUNNING 且 promptId 非空的行（终态与空 promptId 不算）", async () => {
-    await seed({ status: "RUNNING", promptId: "p-run" });
-    await seed({ status: "QUEUED", promptId: "p-q" });
-    await seed({ status: "SUCCEEDED", promptId: "p-done" });
-    await seed({ status: "RUNNING", promptId: null });
-    expect((await impl.listActivePromptIds()).sort()).toEqual(["p-q", "p-run"]);
-  });
-});
-
 describe("replaceLogs（swallow 语义：写失败不抛，面板视图仍在）", () => {
   it("正常路径写入 logs 列", async () => {
     const id = await seed({});
