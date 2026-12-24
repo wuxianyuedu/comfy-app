@@ -1,5 +1,5 @@
 /**
- * 「Playwright 的浏览器在不在」那一层 —— 给「E2E 之前」那一步用（ISSUE #1961）。
+ * 「Playwright 的浏览器在不在」那一层 —— 给「E2E 之前」那一步用。
  *
  * ## 它为什么是一份独立文件（而不是留在 `ci-toolchain-selfcheck.mjs` 里）
  *
@@ -137,7 +137,7 @@ export function playwrightOnly({
   section = noopSection,
 } = {}) {
   section("playwright");
-  /* **先按落点判一次，装过的就不装**（ISSUE #1961 第三跑）。
+  /* **先按落点判一次，装过的就不装**。
    *
    * 这不是省时间，是**让这一格在「网络不通」时仍然是绿的**：自托管节点是台长期存在的
    * 机器，浏览器一旦落地就一直在那儿，而下一次跑并不需要重新下载。原先是无条件
@@ -162,7 +162,7 @@ export function playwrightOnly({
   /* ⚠️ `pickRoots` 缺省是**活的**：把 `probe` 绑进去（`pickPlaywrightRoots` 自己的
    * `probe` 缺省是「一个都不量」，那是给判据用的安静档 —— 见它的头注）。少了这一行，
    * 「先量一次再挑根」那条路**永远不会走**，而装这一步看起来一切正常。 */
-  /* ── **先试一次「自己拉」**（ISSUE #1959 第七跑）──
+  /* ── **先试一次「自己拉」**──
    *
    * 上面那一支只在**那一件齐了**时提前返回；不齐时此前直接交给 `playwright install`，
    * 而它这条路上有一个结构性的短板：**它的重试没有续传**（`browserFetcher.ts` 每次
@@ -226,7 +226,7 @@ export function playwrightOnly({
     }
     /* 失败之后**当场量一次**「这台机器到底出得去哪些域名」。
      *
-     * 这是本格最贵的一次教训（ISSUE #1961 第四跑）：镜像那一行是**在别处**量出来能用的
+     * 这是本格最贵的一次教训：镜像那一行是**在别处**量出来能用的
      * （`cdn.npmmirror.com` 回 200、15s 收到 99 MiB），而它在**这台节点**上照旧
      * `timed out after 120000ms` —— 于是「换个镜像」这个动作**看起来做了、实际没解决**，
      * 下一次红的形态与前一次逐字相同，只换了个域名。
@@ -287,10 +287,23 @@ export function playwrightOnly({
  * @param {string} what
  * @returns {never}
  */
+function required(what) {
+  throw new Error(`ci-toolchain-browser：缺 ${what} 注入面（由调用方传入，见文件头）`);
+}
+
+/** 默认什么都不打的分节 —— 调用方不关心分节时就别硬塞一行。 */
+function noopSection() {}
+
+/**
+ * Playwright 下载时的**缺省**套接字超时（`NET_DEFAULT_TIMEOUT`）。
+ *
+ * 抄它只为**读话术**：判断「放宽超时」那一条出口是不是已经走过了。真正的超时算法
+ * 在 Playwright 里（`+(PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT || "0") ||
+ * NET_DEFAULT_TIMEOUT`），本仓不重实现它 —— 这里只拿它当那条线的位置。
+ */
 
 import {
   DEFAULT_DOWNLOAD_TIMEOUT_MS,
-  noopSection,
   playwrightInstallHintFacts,
   playwrightInstallHints,
   playwrightDownloadRoots,

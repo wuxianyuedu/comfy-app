@@ -2,20 +2,6 @@
 /**
  * ci-toolchain-browser-hints.mjs —— Playwright 安装失败提示与下载根选择（从 ci-toolchain-browser.mjs 拆出）。
  */
-function required(what) {
-  throw new Error(`ci-toolchain-browser：缺 ${what} 注入面（由调用方传入，见文件头）`);
-}
-
-/** 默认什么都不打的分节 —— 调用方不关心分节时就别硬塞一行。 */
-export function noopSection() {}
-
-/**
- * Playwright 下载时的**缺省**套接字超时（`NET_DEFAULT_TIMEOUT`）。
- *
- * 抄它只为**读话术**：判断「放宽超时」那一条出口是不是已经走过了。真正的超时算法
- * 在 Playwright 里（`+(PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT || "0") ||
- * NET_DEFAULT_TIMEOUT`），本仓不重实现它 —— 这里只拿它当那条线的位置。
- */
 export const DEFAULT_DOWNLOAD_TIMEOUT_MS = 30_000;
 
 /**
