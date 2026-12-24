@@ -76,6 +76,8 @@ export type WorkshopExposedValues = {
    *  按契约口顺序（`reference-image` / `reference-image-2`…）给值，各自落到作者
    *  连的那一行；未连线的槽不落。 */
   referenceImages?: Array<string>;
+  /** 参考视频（整段表演参考等）：只进视频生成阶段，绝不混入 referenceImages 图片槽。 */
+  referenceVideos?: Array<string>;
   /** 采样种子（INT）。落在作者连到「种子」口、指向工作流 seed / noise_seed 端口的
    *  那一行上。**没连种子口的工作流：这个值落不下去（进 unmatched），仍用其图内
    *  seed 配置** —— 实际是否可换由工作流决定。「抽卡重生成」= 给一个新的随机 seed。 */

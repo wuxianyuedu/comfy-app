@@ -12,6 +12,7 @@ import {
   referenceRoleOf,
   referenceRoleOfRecipe,
   roleAvoidOf,
+  videoPerformanceAnnotation,
 } from "./reference-roles";
 
 describe("referenceRoleOf / normalizeReferenceRoles", () => {
@@ -45,24 +46,55 @@ describe("referenceRoleAnnotation", () => {
     expect(text).toContain("@image_2=wardrobe，不采用人物面部、发型与背景");
   });
 
-  it("每个职责都有非空禁带文案", () => {
-    for (const role of ["background", "identity", "prop", "texture", "wardrobe"] as const) {
+  it("每个职责都有非空禁带文案；表演参考禁带背景与机位", () => {
+    for (const role of [
+      "background",
+      "identity",
+      "performance",
+      "prop",
+      "texture",
+      "wardrobe",
+    ] as const) {
       expect(roleAvoidOf(role).length).toBeGreaterThan(0);
     }
+    expect(roleAvoidOf("performance")).toContain("背景");
+    expect(roleAvoidOf("performance")).toContain("机位");
+  });
+
+  it("表演参考注解写明这是表演参考、只取神态与动作", () => {
+    const text = referenceRoleAnnotation(["performance"], true);
+    expect(text).toContain("@image_1=performance");
+    expect(text).toContain("这是表演参考，只取神态与动作");
+    expect(text).toContain("不采用背景、机位与服装变化");
   });
 });
 
 describe("orderedReferences", () => {
-  it("表演参考在前按 identity，镜头参考逐槽带职责，空地址跳过", () => {
+  it("表演参考代表帧在前按 performance，镜头参考逐槽带职责，空地址跳过", () => {
     const result = orderedReferences({
-      performance: ["acting.mp4"],
+      performance: ["acting-frame.jpg"],
       shotImages: ["face.png", "", "bg.png"],
       shotRoles: ["identity", "identity", "background"],
     });
     expect(result).toEqual([
-      { role: "identity", url: "acting.mp4" },
+      { role: "performance", url: "acting-frame.jpg" },
       { role: "identity", url: "face.png" },
       { role: "background", url: "bg.png" },
+    ]);
+  });
+
+  it("视频地址绝不进图生图参考槽（表演参考与其它槽都拦下）", () => {
+    const result = orderedReferences({
+      performance: ["acting.mp4", "frame.jpg"],
+      portraits: ["portrait.mp4", "p.png"],
+      shotImages: ["clip.webm", "face.png"],
+      shotRoles: ["identity", "identity"],
+      threeViews: ["turn.mov", "tv.png"],
+    });
+    expect(result).toEqual([
+      { role: "performance", url: "frame.jpg" },
+      { role: "identity", url: "tv.png" },
+      { role: "identity", url: "face.png" },
     ]);
   });
 
@@ -74,12 +106,12 @@ describe("orderedReferences", () => {
 
   it("三视图（ISSUE #6264）排在表演参考之后、镜头自带图之前，按 identity 锁身份", () => {
     const result = orderedReferences({
-      performance: ["acting.mp4"],
+      performance: ["acting-frame.jpg"],
       shotImages: ["face.png"],
       threeViews: ["tv.png"],
     });
     expect(result).toEqual([
-      { role: "identity", url: "acting.mp4" },
+      { role: "performance", url: "acting-frame.jpg" },
       { role: "identity", url: "tv.png" },
       { role: "identity", url: "face.png" },
     ]);
@@ -113,15 +145,26 @@ describe("orderedReferences", () => {
   it("定妆照排在表演/三视图之后，兑现 types.ts 的回落承诺", () => {
     expect(
       orderedReferences({
-        performance: ["acting.mp4"],
+        performance: ["acting-frame.jpg"],
         portraits: ["p1.png"],
         threeViews: ["tv.png"],
       }),
     ).toEqual([
-      { role: "identity", url: "acting.mp4" },
+      { role: "performance", url: "acting-frame.jpg" },
       { role: "identity", url: "tv.png" },
       { role: "identity", url: "p1.png" },
     ]);
+  });
+});
+
+describe("videoPerformanceAnnotation", () => {
+  it("视频阶段逐段标注表演参考职责与只取神态动作", () => {
+    const text = videoPerformanceAnnotation(2);
+    expect(text).toContain("@video_1=performance");
+    expect(text).toContain("@video_2=performance");
+    expect(text).toContain("这是表演参考，只取神态与动作");
+    expect(text).toContain("不采用背景、机位与服装变化");
+    expect(videoPerformanceAnnotation(0)).toBe("");
   });
 });
 

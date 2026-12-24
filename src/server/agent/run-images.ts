@@ -23,7 +23,7 @@ import {
   shotSeedOf,
 } from "~/lib/workshop/storyboard-quality";
 import {
-  performanceRefsOf,
+  performanceFrameRefsOf,
   portraitRefsOf,
   threeViewRefsOf,
 } from "~/lib/workshop/acting-reference";
@@ -109,7 +109,7 @@ function buildShotRenderPlan(
   const shotImages = shot.referenceImages ?? [];
   const roles = normalizeReferenceRoles(shot.referenceRoles, shotImages.length);
   const references = orderedReferences({
-    performance: performanceRefsOf(row.characters, shot.characterIds),
+    performance: performanceFrameRefsOf(row.characters, shot.characterIds),
     portraits: portraitRefsOf(row.characters, shot.characterIds),
     shotImages,
     shotRoles: roles,

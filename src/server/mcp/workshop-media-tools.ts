@@ -121,7 +121,7 @@ export function registerMediaTools(
         referenceRoles: z
           .array(z.string())
           .optional()
-          .describe("参考图逐槽职责（identity/texture/background/wardrobe/prop）"),
+          .describe("参考图逐槽职责（identity/texture/background/wardrobe/prop/performance）"),
         prompt: z.string().optional().describe("覆盖镜头/角色的默认提示词"),
         negative: z.string().optional().describe("覆盖默认负面提示词"),
         seed: z.number().optional().describe("固定 seed（可复现；缺省随机，回包返回实际 seed）"),

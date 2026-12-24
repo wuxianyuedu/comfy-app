@@ -55,6 +55,7 @@ async function seedCharacter(extra: Record<string, unknown>) {
         portraits: [{ url: "/old.png", source: "local" }],
         portraitUrl: "/old.png",
         performanceUrl: "/old-performance.mp4",
+        performanceFrameUrl: "/old-performance.jpg",
         threeViewUrl: "/old-three-view.png",
         rev: 1,
         humanVerdict: {
@@ -105,6 +106,7 @@ describe("execCharacterRedo · 视觉派生资产清理", () => {
     expect(first.portraits).toBeUndefined();
     expect(first.portraitUrl).toBeUndefined();
     expect(first.performanceUrl).toBeUndefined();
+    expect(first.performanceFrameUrl).toBeUndefined();
     expect(first.threeViewUrl).toBeUndefined();
     expect(threeViewRefsOf(updated?.characters, ["c1"])).toEqual([]);
     expect(res.run?.characterRefsDone).toBe(false);

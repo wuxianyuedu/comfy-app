@@ -159,6 +159,9 @@ export function buildWorkflowRunParams(
     }),
     ...(values.prompt === undefined ? {} : { prompt: values.prompt }),
     ...(values.negativePrompt === undefined ? {} : { negative: values.negativePrompt }),
+    ...(values.referenceVideos === undefined || values.referenceVideos.length === 0
+      ? {}
+      : { referenceVideos: values.referenceVideos }),
     ...(workflowInputs.length > 0 ? { workflowInputs } : {}),
     /* 接不下去的参数不再静默丢弃：随任务参数落库，供任务详情 / run 日志 / MCP 回包消费。 */
     ...(warnings.length === 0 ? {} : { warnings }),
