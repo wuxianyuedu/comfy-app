@@ -9,6 +9,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 
 import { INLINE_SNIPPET_MAX, clampText } from "~/lib/text-clamp";
+import type { FilmEncodeProfileId } from "~/lib/film/film-output";
 import type { Transition } from "~/lib/workshop/types";
 import { runFFmpeg } from "./compose-ffmpeg";
 import {
@@ -41,6 +42,7 @@ async function allSegmentsHaveAudio(segPaths: ReadonlyArray<string>): Promise<bo
 
 type MergeGroupArgs = {
   durations: ReadonlyArray<number>;
+  encodeProfile?: FilmEncodeProfileId;
   indexes: ReadonlyArray<number>;
   segPaths: ReadonlyArray<string>;
   tmpDir: string;
@@ -49,7 +51,7 @@ type MergeGroupArgs = {
 };
 
 async function mergeGroup(args: MergeGroupArgs): Promise<{ duration: number; file: string }> {
-  const { indexes, segPaths, durations, transitions, withAudio, tmpDir } = args;
+  const { indexes, segPaths, durations, encodeProfile, transitions, withAudio, tmpDir } = args;
   const firstIndex = indexes[0] ?? 0;
   let currentFile = segPaths[firstIndex] ?? "";
   let currentDuration = durations[firstIndex] ?? 0;
@@ -62,6 +64,7 @@ async function mergeGroup(args: MergeGroupArgs): Promise<{ duration: number; fil
     const out = path.join(tmpDir, `merge_${firstIndex}_${step}.mp4`);
     const res = await runFFmpeg(
       buildTransitionMergeArgs({
+        encodeProfile,
         first: currentFile,
         firstDuration: currentDuration,
         out,
@@ -93,14 +96,18 @@ function concatList(files: ReadonlyArray<string>): string {
 }
 
 async function runConcat(args: {
+  encodeProfile?: FilmEncodeProfileId;
   listPath: string;
   out: string;
   tmpDir: string;
   transitions: boolean;
   withAudio: boolean;
 }): Promise<void> {
-  const { listPath, out, transitions, withAudio, tmpDir } = args;
-  const res = await runFFmpeg(buildConcatArgs({ listPath, out, transitions, withAudio }), tmpDir);
+  const { encodeProfile, listPath, out, transitions, withAudio, tmpDir } = args;
+  const res = await runFFmpeg(
+    buildConcatArgs({ encodeProfile, listPath, out, transitions, withAudio }),
+    tmpDir,
+  );
   if (res.code !== 0) {
     throw new Error(
       `拼接失败：${clampText(res.stderr, { maxLength: INLINE_SNIPPET_MAX, marker: "" })}`,
@@ -111,11 +118,12 @@ async function runConcat(args: {
 /** 拼装全部已归一化镜头，返回成片拼接阶段的输出路径。 */
 export async function assembleFilmClips(args: {
   durations: ReadonlyArray<number>;
+  encodeProfile?: FilmEncodeProfileId;
   segPaths: ReadonlyArray<string>;
   tmpDir: string;
   transitions: ReadonlyArray<Transition>;
 }): Promise<string> {
-  const { segPaths, durations, transitions, tmpDir } = args;
+  const { encodeProfile, segPaths, durations, transitions, tmpDir } = args;
   const listPath = path.join(tmpDir, "segs.txt");
   const concatPath = path.join(tmpDir, "concat.mp4");
   const groups = groupShotIndexes(transitions);
@@ -123,6 +131,7 @@ export async function assembleFilmClips(args: {
   if (!hasTransitions) {
     await fs.writeFile(listPath, concatList(segPaths), "utf8");
     await runConcat({
+      encodeProfile,
       listPath,
       out: concatPath,
       transitions: false,
@@ -135,6 +144,7 @@ export async function assembleFilmClips(args: {
   const groupFiles: Array<string> = [];
   for (const indexes of groups) {
     const merged = await mergeGroup({
+      encodeProfile,
       indexes,
       segPaths,
       durations,
@@ -146,6 +156,7 @@ export async function assembleFilmClips(args: {
   }
   await fs.writeFile(listPath, concatList(groupFiles), "utf8");
   await runConcat({
+    encodeProfile,
     listPath,
     out: concatPath,
     transitions: true,

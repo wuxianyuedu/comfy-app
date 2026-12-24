@@ -3,6 +3,7 @@
 // meta 摊平 + 进度（阶段游标 + rendered）。这是「一份生产数据」的唯一组装口径，
 // 工坊与画布两侧都经它，避免各自拼一份导致字段漂移（§12.12 去重）。纯函数、无 IO。
 import { isRecord } from "~/lib/is-record";
+import { normalizeFilmOutputSpec } from "~/lib/film/film-output";
 import { jsonEquals } from "~/lib/production/json-equals";
 import type { ProductionPayload, ProductionWrite } from "~/lib/production/production-client";
 import type { ProductionStage } from "~/lib/production/progress";
@@ -24,6 +25,7 @@ export function buildProductionPayload(
     type: draft.meta.type,
     tone: draft.meta.tone,
     logline: draft.meta.logline,
+    output: normalizeFilmOutputSpec(draft.meta.output),
     scriptMarkdown: draft.scriptMarkdown,
     scenes: draft.scenes,
     characters: draft.characters,
@@ -52,6 +54,7 @@ const PRODUCTION_WRITE_FIELDS = [
   "type",
   "tone",
   "logline",
+  "output",
   "scriptMarkdown",
   "scenes",
   "characters",
@@ -150,7 +153,15 @@ export function shouldAdoptProduction(input: {
 
 export type ProductionContent = Pick<
   ProductionPayload,
-  "title" | "type" | "tone" | "logline" | "scriptMarkdown" | "scenes" | "characters" | "shots"
+  | "title"
+  | "type"
+  | "tone"
+  | "logline"
+  | "output"
+  | "scriptMarkdown"
+  | "scenes"
+  | "characters"
+  | "shots"
 >;
 
 /**
@@ -175,6 +186,7 @@ export function productionContentToDraft(
       type: content.type,
       tone: content.tone,
       logline: content.logline,
+      output: content.output,
     },
     scriptMarkdown: content.scriptMarkdown,
     scenes: content.scenes,
@@ -189,6 +201,7 @@ export function productionContentToDraft(
       type: dto.meta.type,
       tone: dto.meta.tone,
       logline: dto.meta.logline,
+      output: dto.meta.output,
     },
     scriptMarkdown: dto.scriptMarkdown,
     scenes: dto.scenes,
@@ -213,6 +226,7 @@ export function productionToContent(row: ProductionContent): ProductionContent {
     type: row.type,
     tone: row.tone,
     logline: row.logline,
+    output: row.output,
     scriptMarkdown: row.scriptMarkdown,
     scenes: row.scenes,
     characters: row.characters,

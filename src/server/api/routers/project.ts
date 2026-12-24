@@ -9,6 +9,11 @@ import {
   normalizeProjectWorkflowDefaults,
 } from "~/lib/production/workflow-defaults";
 import { logger } from "~/lib/core/logger";
+import {
+  DEFAULT_FILM_OUTPUT_SPEC,
+  mergeFilmOutputSpec,
+  normalizeFilmOutputSpec,
+} from "~/lib/film/film-output";
 import { asRecord } from "~/lib/is-record";
 import { deleteProjectCascade } from "~/server/project/delete-project-cascade";
 
@@ -151,6 +156,52 @@ export const projectRouter = createTRPCRouter({
         workflowDefaults: defaults,
       });
       return { defaults };
+    }),
+
+  /* 项目级成片规格（比例 / 清晰度 / 输出帧率）—— 建片与自主 run 缺省取它。 */
+  filmOutput: authedProcedure
+    .input(z.object({ projectId: z.string().min(1) }))
+    .query(async ({ ctx, input }) => {
+      const project = await projectRepository.findById(input.projectId);
+      if (project && project.userId !== ctx.user.id) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "项目不存在" });
+      }
+      const row = await productionRepository.getForUser(ctx.user.id, input.projectId);
+      return {
+        output: row ? normalizeFilmOutputSpec(row.output) : { ...DEFAULT_FILM_OUTPUT_SPEC },
+      };
+    }),
+
+  setFilmOutput: authedProcedure
+    .input(
+      z.object({
+        projectId: z.string().min(1),
+        clarity: z.string().max(32).optional(),
+        fps: z.number().int().min(1).max(120).optional(),
+        ratio: z.string().max(32).optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const [project, existing] = await Promise.all([
+        projectRepository.findById(input.projectId),
+        productionRepository.getForUser(ctx.user.id, input.projectId),
+      ]);
+      if ((project && project.userId !== ctx.user.id) || (!project && existing)) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "项目不存在" });
+      }
+      const current = existing
+        ? normalizeFilmOutputSpec(existing.output)
+        : { ...DEFAULT_FILM_OUTPUT_SPEC };
+      const output = mergeFilmOutputSpec(current, {
+        clarity: input.clarity,
+        fps: input.fps,
+        ratio: input.ratio,
+      });
+      await productionRepository.upsertForUser(ctx.user.id, {
+        id: input.projectId,
+        output,
+      });
+      return { output };
     }),
 
   /* GET /api/projects/[id]/outputs —— 读 */

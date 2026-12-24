@@ -4,6 +4,7 @@
 // 成片字幕统一烧录参数收成 `buildSubtitleBurnArgs`（字幕轨独立于镜头归一化阶段）。
 import { normalizeSlashes } from "~/lib/path-display";
 import { clamp } from "~/lib/clamp";
+import { filmVideoEncodeArgs, type FilmEncodeProfileId } from "~/lib/film/film-output";
 import { fixed } from "~/lib/number-format";
 import { artifactDiskPath, generatedRoot } from "~/lib/media/output-paths";
 
@@ -22,6 +23,8 @@ export function buildSegmentVf(opts: {
   fadeOut?: number;
   fps: number;
   height: number;
+  /** 显式要求运动插帧时才走 minterpolate；默认 fps 滤镜做帧保持（动漫一拍二 / 一拍三节奏）。 */
+  interpolate?: boolean;
   width: number;
 }): string {
   const { width: W, height: H, fps, duration } = opts;
@@ -29,7 +32,9 @@ export function buildSegmentVf(opts: {
     `scale=${W}:${H}:force_original_aspect_ratio=decrease`,
     `pad=${W}:${H}:(${W}-iw)/2:(${H}-ih)/2`,
     "setsar=1",
-    `fps=${fps}`,
+    opts.interpolate === true
+      ? `minterpolate=fps=${fps}:mi_mode=mci:mc_mode=aobmc:vsbmc=1`
+      : `fps=${fps}`,
   ];
   const fadeIn = Math.min(Math.max(0, opts.fadeIn ?? 0), Math.max(0, duration));
   if (fadeIn > 0) {
@@ -103,6 +108,8 @@ function subtitleFilter(srtPath: string, forceStyle?: string): string {
 export function buildNormalizeArgs(opts: {
   clip: string;
   dur: number;
+  /** 编码档：缺省母版档（-crf 17 -preset slow），review 为审片档。 */
+  encodeProfile?: FilmEncodeProfileId;
   /** 字幕样式（libass force_style）；空串 / 缺省 = 只烧字幕不覆盖样式。 */
   forceStyle?: string;
   out: string;
@@ -111,7 +118,7 @@ export function buildNormalizeArgs(opts: {
   start?: number;
   vf: string;
 }): Array<string> {
-  const { clip, vf, dur, out, srtPath, start, forceStyle } = opts;
+  const { clip, vf, dur, out, srtPath, start, forceStyle, encodeProfile } = opts;
   const vfWithSub = srtPath === null ? vf : `${vf},${subtitleFilter(srtPath, forceStyle)}`;
   return [
     "-y",
@@ -120,10 +127,7 @@ export function buildNormalizeArgs(opts: {
     clip,
     "-vf",
     vfWithSub,
-    "-c:v",
-    "libx264",
-    "-pix_fmt",
-    "yuv420p",
+    ...filmVideoEncodeArgs(encodeProfile),
     "-movflags",
     "+faststart",
     "-c:a",
@@ -140,6 +144,7 @@ export function buildNormalizeArgs(opts: {
 /** 成片级字幕烧录：只重编码视频并烧入整片 SRT，音频原样复制。
  *  与逐镜归一化解耦后，校对字幕只需重跑这一段，不重新编码镜头。 */
 export function buildSubtitleBurnArgs(opts: {
+  encodeProfile?: FilmEncodeProfileId;
   forceStyle: string;
   input: string;
   output: string;
@@ -151,10 +156,7 @@ export function buildSubtitleBurnArgs(opts: {
     opts.input,
     "-vf",
     subtitleFilter(opts.srtPath, opts.forceStyle),
-    "-c:v",
-    "libx264",
-    "-pix_fmt",
-    "yuv420p",
+    ...filmVideoEncodeArgs(opts.encodeProfile),
     "-c:a",
     "copy",
     "-movflags",

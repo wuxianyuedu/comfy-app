@@ -4,6 +4,7 @@
 // 生成的 wsp_* 项目 id，应用重启后稳定不变，天然支持多项目按 id upsert。
 import { and, desc, eq, isNull, or } from "drizzle-orm";
 import { asRecord } from "~/lib/is-record";
+import { normalizeFilmOutputSpec } from "~/lib/film/film-output";
 import { parseDraftDto, type WorkshopDraftDto } from "~/lib/workshop/draft-sync-shared";
 import {
   parseJsonColumn,
@@ -20,6 +21,7 @@ export function draftToRow(draft: WorkshopDraftDto): Partial<WorkshopDraftInsert
     type: draft.meta.type,
     tone: draft.meta.tone,
     logline: draft.meta.logline,
+    output: normalizeFilmOutputSpec(draft.meta.output),
     scriptMarkdown: draft.scriptMarkdown,
     scenes: draft.scenes,
     characters: draft.characters,
@@ -36,6 +38,7 @@ export function rowToDto(row: WorkshopDraftRow): WorkshopDraftDto {
         type: row.type,
         tone: row.tone,
         logline: row.logline,
+        output: row.output,
         scriptMarkdown: row.scriptMarkdown,
       },
       scriptMarkdown: row.scriptMarkdown,
@@ -132,6 +135,7 @@ export async function upsertDraft(
     type: draft.meta.type,
     tone: draft.meta.tone,
     logline: draft.meta.logline,
+    output: parseJsonColumn("workshopDraft.output", normalizeFilmOutputSpec(draft.meta.output), id),
     scriptMarkdown: draft.scriptMarkdown,
     scenes: parseJsonColumn("workshopDraft.scenes", draft.scenes, id),
     characters: parseJsonColumn("workshopDraft.characters", draft.characters, id),
@@ -153,6 +157,7 @@ export async function upsertDraft(
         type: insertRow.type,
         tone: insertRow.tone,
         logline: insertRow.logline,
+        output: insertRow.output,
         scriptMarkdown: insertRow.scriptMarkdown,
         scenes: insertRow.scenes,
         characters: insertRow.characters,

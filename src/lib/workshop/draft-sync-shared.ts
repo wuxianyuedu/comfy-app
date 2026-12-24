@@ -4,6 +4,7 @@
 // 与纯校验函数，同时被客户端 hook 与服务端 route/repository 引用，保证两侧
 // 只对齐一份契约（风格对齐 api-channel-shared.ts —— 纯函数、客户端可安全 import）。
 import { asRecord } from "~/lib/is-record";
+import { normalizeFilmOutputSpec } from "~/lib/film/film-output";
 import { isProjectType } from "~/lib/workshop/types";
 import type { Character, ProjectMeta, Scene, Shot } from "~/lib/workshop/types";
 
@@ -95,6 +96,7 @@ export function parseDraftDto(raw: unknown): WorkshopDraftDto {
       type: isProjectType(meta.type) ? meta.type : "short_video",
       tone: typeof meta.tone === "string" ? meta.tone : "",
       logline: typeof meta.logline === "string" ? meta.logline : "",
+      output: normalizeFilmOutputSpec(meta.output),
       scriptMarkdown: typeof meta.scriptMarkdown === "string" ? meta.scriptMarkdown : undefined,
     },
     scriptMarkdown: typeof obj.scriptMarkdown === "string" ? obj.scriptMarkdown : "",

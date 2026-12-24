@@ -4,6 +4,7 @@
 import "server-only";
 
 import type { filmRepository } from "~/lib/core/repository";
+import type { FilmEncodeProfileId } from "~/lib/film/film-output";
 import type { SizeSpec } from "~/lib/media/size-presets";
 import { errorText } from "~/lib/error-message";
 import { composeFilm } from "./compose-film";
@@ -43,18 +44,29 @@ export async function createFilmForWorkshopCompose(args: {
 
 export async function runComposeWithAudio(
   filmId: string,
-  audio: WorkshopComposeInput["audio"],
+  options: {
+    audio?: WorkshopComposeInput["audio"];
+    encodeProfile?: FilmEncodeProfileId;
+    interpolate?: boolean;
+  } = {},
 ): Promise<Awaited<ReturnType<typeof composeFilm>>> {
-  if (audio === undefined) {
+  const { audio, encodeProfile, interpolate } = options;
+  if (audio === undefined && encodeProfile === undefined && interpolate === undefined) {
     return composeFilm(filmId);
   }
   return composeFilm(filmId, {
-    audio: {
-      bgmDucking: audio.bgmDucking,
-      bgmVolume: audio.bgmVolume,
-      dialogue: audio.dialogue,
-      loudnorm: audio.loudnorm,
-    },
+    ...(audio === undefined
+      ? {}
+      : {
+          audio: {
+            bgmDucking: audio.bgmDucking,
+            bgmVolume: audio.bgmVolume,
+            dialogue: audio.dialogue,
+            loudnorm: audio.loudnorm,
+          },
+        }),
+    ...(encodeProfile === undefined ? {} : { encodeProfile }),
+    ...(interpolate === undefined ? {} : { interpolate }),
   });
 }
 

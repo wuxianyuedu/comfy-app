@@ -467,8 +467,9 @@
   会话落 `workshopSession` 表；界面多项目草稿与服务端创作结果是两套，
   不互相写入。成片入口 `workshop_compose_final` 复用应用内成片管线
   （`src/server/film/workshop-compose.ts` → `composeFilm`）：默认只写合成清单，
-  `render:true` 时可指定 `resolution`（`1k`/`2k`/`4k`，别名 `720p`/`1080p`/`1440p`/`2160p`/`4K`）
-  与 `fps`（1–120），统一转码、保留并混入音轨/字幕/BGM、走 ffprobe 质量闸与交付自检；
+  `render:true` 时可指定 `resolution`（`1k`/`2k`/`4k`，别名 `720p`/`1080p`/`1440p`/`2160p`/`4K`，缺省 16:9 1080p）
+  与 `fps`（1–120，缺省沿用项目规格 / 24 fps），并可显式指定 `encodeProfile`（`master` / `review`）与
+  `interpolate`；统一转码、保留并混入音轨/字幕/BGM、走 ffprobe 质量闸与交付自检；
   缺镜默认 `strict:true` 不建片不产出并列出缺镜镜号与原因。
 - 落点：`src/server/workshop/orchestrator.ts`、`src/server/mcp/workshop-mcp.ts`、
   `src/server/film/workshop-compose.ts`
@@ -1488,7 +1489,8 @@
   可起跑 / 取消。
 - 行为与验收：`filmProject` ↔ `filmShot` 一对多；逐镜关联
   `production.shots[].id` 与 taskId；从项目建片不复制素材、
-  只建关联。未接编辑历史前不露出播放 / 撤销 / 重做空操作；时间线明确
+  只建关联。项目级成片规格存 `ProjectMeta.output` / `production.output`
+  （缺省 16:9 / 1080p / 24 fps），项目画布设置可改，建片与自主 run 缺省取它。未接编辑历史前不露出播放 / 撤销 / 重做空操作；时间线明确
   标注只读示意；镜头属性按来源只读展示；底部状态栏只报可核实的
   ComfyUI 连接、视频工作流与 ffmpeg 条件（#5957）。空项目不拿样例冒充产出：
   项目来源且镜头数为 0 时左栏给空态（含去工坊「镜头生图」的出口）；剧本来源的
@@ -1515,6 +1517,7 @@
   （白字描边底部安全区 / 黄字黑边 / 竖排），经 `force_style` 下发。字幕烧录失败不再回退无字幕：
   影片记录「字幕未烧录」并把交付自检判失败。成片视图右栏提供「字幕」页签，可改文本 / 起止时间 /
   样式并保存，保存后「重新烧录字幕」只重跑字幕烧录段（读 `<id>.base.mp4` 底片，不重新编码镜头）。
+- 成片规格与母版档：缺省交付 16:9 1080p / 24 fps（逐镜视频模型仍按 16 fps / 49 帧生成，成片用 `fps` 滤镜做帧保持；只有显式 `interpolate` 才走 `minterpolate` 插帧）。项目级规格 `{ ratio, clarity, fps }` 存 `ProjectMeta.output` / `production.output`，CLI / MCP 的 `size` / `fps` 可覆盖；9:16 竖屏项目逐镜按竖屏出图与生成，成片不加黑边。重编码显式写 x264 预设：母版档 `-crf 17 -preset slow`、审片档 `-crf 20 -preset medium`（`src/lib/film/film-output.ts`）；镜头画幅与成片比例不一致时合成前写 warn 日志并按黑边兜底，不静默放行。
 - 选段与时间轴：成片归一化、对白混音、字幕游标、质检期望时长与交付清单时长统一按同一「有效镜头时长」
   （有选段取 `end - start`，否则取整镜时长；源码 `src/lib/film/shot-timing.ts`），选段裁剪后不再逐镜漂移；
   选段镜头的对白音轨按原片 `[start, end]` 区间裁剪并偏移到选段起点，词级字幕同步平移并裁到选段窗口内。

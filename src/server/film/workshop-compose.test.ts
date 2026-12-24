@@ -10,7 +10,8 @@ import { sizeSpecDims, toSizeSpec } from "~/lib/media/size-presets";
 import type { CompositionPlan } from "~/server/workshop/final-compose";
 
 const deps = vi.hoisted(() => ({
-  composeFilm: vi.fn<(filmId: string) => Promise<{ audit: null; status: "done" }>>(),
+  composeFilm:
+    vi.fn<(filmId: string, options?: unknown) => Promise<{ audit: null; status: "done" }>>(),
   createFilmFromProject:
     vi.fn<
       (input: {
@@ -95,7 +96,14 @@ function planOf(clips: Array<string | null>): CompositionPlan {
 
 describe("workshop-compose：分辨率口径", () => {
   it("1k/2k/4k 与 1080p 别名折算到目标宽高", () => {
-    expect(sizeSpecDims(resolveComposeSizeSpec(), "video")).toEqual({ height: 720, width: 1280 });
+    expect(sizeSpecDims(resolveComposeSizeSpec(), "video")).toEqual({
+      height: 1080,
+      width: 1920,
+    });
+    expect(sizeSpecDims(resolveComposeSizeSpec("720p"), "video")).toEqual({
+      height: 720,
+      width: 1280,
+    });
     expect(sizeSpecDims(resolveComposeSizeSpec("2k"), "video")).toEqual({
       height: 1440,
       width: 2560,
@@ -222,6 +230,29 @@ describe("workshop-compose：应用成片管线", () => {
       videoPath: "/api/generated/clips/s2.mp4",
     });
     expect(deps.composeFilm).toHaveBeenCalledWith("film_1");
+  });
+
+  it("审片档与显式插帧选项透传给 composeFilm；缺省仍只传 filmId", async () => {
+    deps.createFilmFromProject.mockResolvedValue({ id: "film_opt", shots: 1 });
+    deps.composeFilm.mockResolvedValue({ audit: null, status: "done" });
+    deps.filmRepository.findById.mockResolvedValue({
+      error: null,
+      finalVideo: "/api/generated/films/film_opt.mp4",
+      status: "DONE",
+    });
+    const outcome = await runWorkshopCompose({
+      input: { encodeProfile: "review", interpolate: true },
+      plan: planOf(["/api/generated/clips/s1.mp4"]),
+      planPath: "/data/plan.json",
+      projectId: "proj_1",
+      sessionId: "sess_1",
+      userId: "u1",
+    });
+    expect(outcome.status).toBe("succeeded");
+    expect(deps.composeFilm).toHaveBeenCalledWith("film_opt", {
+      encodeProfile: "review",
+      interpolate: true,
+    });
   });
 
   it("远程片段先经 safeFetch 落到产物根，再作为应用 Film 镜头参与合成", async () => {

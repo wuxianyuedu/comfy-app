@@ -114,6 +114,7 @@ describe("ffmpeg 参数构造", () => {
     expect(withAudio.join(" ")).toContain("acrossfade=d=0.50");
     expect(withAudio).toContain("[aout]");
     expect(withAudio).toContain("libx264");
+    expect(withAudio.join(" ")).toContain("-crf 17 -preset slow -pix_fmt yuv420p");
 
     const silent = buildTransitionMergeArgs({
       first: "a.mp4",
@@ -164,6 +165,7 @@ describe("ffmpeg 参数构造", () => {
     });
     expect(reencodeWithAudio).toContain("libx264");
     expect(reencodeWithAudio).toContain("aac");
+    expect(reencodeWithAudio.join(" ")).toContain("-crf 17 -preset slow -pix_fmt yuv420p");
     const silent = buildConcatArgs({
       listPath: "segs.txt",
       out: "out.mp4",

@@ -189,7 +189,8 @@ describe("useFilmStudio", () => {
       expect.objectContaining({
         title: "未命名成片",
         size: FILM_SIZE,
-        fps: 16,
+        fps: 24,
+        framesPerShot: 49,
       }),
     );
     expect(vanilla.film.start.mutate).toHaveBeenCalledWith({ id: "f-1" });
@@ -318,13 +319,11 @@ describe("useFilmStudio", () => {
       await result.current.createFromProject();
     });
 
-    expect(vanilla.film.createFromProject.mutate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        projectId: "proj_9",
-        size: FILM_SIZE,
-        fps: 16,
-      }),
-    );
+    const called: unknown = vanilla.film.createFromProject.mutate.mock.calls[0]?.[0];
+    expect(called).toMatchObject({ projectId: "proj_9" });
+    expect(called).not.toHaveProperty("size");
+    expect(called).not.toHaveProperty("fps");
+    expect(called).not.toHaveProperty("framesPerShot");
     expect(vanilla.film.create.mutate).not.toHaveBeenCalled();
     expect(vanilla.film.start.mutate).toHaveBeenCalledWith({ id: "f-1" });
     expect(vanilla.film.detail.query).toHaveBeenCalledWith({ id: "f-1" });

@@ -83,10 +83,14 @@ export type ComposeAudit = {
 
 export type ComposeInput = {
   audio?: ComposeAudioInput;
+  /** 编码档：master 母版（缺省）/ review 审片。 */
+  encodeProfile?: "master" | "review";
   /** 成片帧率（1–120 的整数）；缺省沿用应用成片默认值。 */
   fps?: number;
+  /** 显式开启 minterpolate 运动插帧；缺省按输出帧率做帧保持。 */
+  interpolate?: boolean;
   render?: boolean;
-  /** 成片分辨率：1k/2k/4k，或别名 720p/1080p/1440p/2160p/4K；缺省 16:9 1k。 */
+  /** 成片分辨率：1k/2k/4k，或别名 720p/1080p/1440p/2160p/4K；缺省 16:9 1080p。 */
   resolution?: string;
   sessionId: string;
   /** 缺镜时是否严格拒绝合成；默认 true（缺镜不产出 mp4 并列出镜号）。 */

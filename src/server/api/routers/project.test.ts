@@ -408,3 +408,38 @@ describe("project.outputs", () => {
     });
   });
 });
+
+// ─────────────────────────────── filmOutput / setFilmOutput ───────────────────────────────
+
+describe("project.filmOutput / setFilmOutput", () => {
+  it("缺省返回 16:9 / 1080p / 24 fps", async () => {
+    const res = await createCaller(makeCtx()).filmOutput({ projectId: "p-new" });
+    expect(res.output).toEqual({ clarity: "1080p", fps: 24, ratio: "16:9 横屏" });
+  });
+
+  it("局部更新持久化；短比例 / 清晰度别名归一后读回一致", async () => {
+    seedProject(tdb, { id: "p1", userId: "user-a", name: "我的" });
+    const saved = await createCaller(makeCtx()).setFilmOutput({
+      projectId: "p1",
+      ratio: "9:16",
+      clarity: "720p",
+      fps: 30,
+    });
+    expect(saved.output).toEqual({ clarity: "1k", fps: 30, ratio: "9:16 竖屏" });
+    const got = await createCaller(makeCtx()).filmOutput({ projectId: "p1" });
+    expect(got.output).toEqual(saved.output);
+    const prod = await tdb.select().from(schema.production);
+    expect(prod.find((row: { id: string }) => row.id === "p1")?.output).toEqual(saved.output);
+  });
+
+  it("他人项目读写均截断为 NOT_FOUND，且不改对方 production 行", async () => {
+    seedProject(tdb, { id: "p-b", userId: "user-b", name: "别人的" });
+    await expect(createCaller(makeCtx()).filmOutput({ projectId: "p-b" })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    await expect(
+      createCaller(makeCtx()).setFilmOutput({ projectId: "p-b", fps: 30 }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(await tdb.select().from(schema.production)).toEqual([]);
+  });
+});

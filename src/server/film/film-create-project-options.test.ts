@@ -95,6 +95,7 @@ describe("createFilmFromProject · 成片参数", () => {
     const filmInput = filmRepo.create.mock.calls[0]?.[0] ?? {};
     expect(filmInput.styleSlug).toBe("anime");
     expect(filmInput.fps).toBe(24);
+    expect(filmInput.framesPerShot).toBe(49);
     expect(JSON.parse(String(filmInput.size))).toMatchObject({
       ratio: "9:16 竖屏",
       clarity: "2k",
@@ -109,9 +110,67 @@ describe("createFilmFromProject · 成片参数", () => {
     expect(String(shots[0]!.negative)).toContain("no photo");
     expect(String(shots[0]!.negative)).toContain("no neon");
     expect(shots[0]!.params).toMatchObject({
-      fps: 24,
+      fps: 16,
       size: { ratio: "9:16 竖屏", clarity: "1M", multiple: 64 },
       characterIds: [],
+    });
+  });
+
+  it("缺省成片规格为 16:9 / 1080p / 24 fps，逐镜仍按 16 fps 生成", async () => {
+    await createFilmFromProject({ userId: "u1", projectId: "p1" });
+    const filmInput = filmRepo.create.mock.calls[0]?.[0] ?? {};
+    expect(filmInput.fps).toBe(24);
+    expect(filmInput.framesPerShot).toBe(49);
+    expect(JSON.parse(String(filmInput.size))).toEqual({
+      ratio: "16:9 横屏",
+      clarity: "2.0736M",
+      multiple: 8,
+    });
+    const shot = createdShotArgs()[0];
+    expect(shot?.params).toMatchObject({
+      fps: 16,
+      frames: 49,
+      duration: 49 / 16,
+      size: { ratio: "16:9 横屏", clarity: "1M", multiple: 64 },
+    });
+  });
+
+  it("项目 output 决定建片规格：9:16 竖屏逐镜按竖屏生成，显式 size / fps 可覆盖", async () => {
+    prodRepo.getForUser.mockResolvedValue({
+      ...PROD_ROW,
+      output: { ratio: "9:16 竖屏", clarity: "1080p", fps: 30 },
+    });
+    await createFilmFromProject({ userId: "u1", projectId: "p1" });
+    const filmInput = filmRepo.create.mock.calls[0]?.[0] ?? {};
+    expect(filmInput.fps).toBe(30);
+    expect(JSON.parse(String(filmInput.size))).toMatchObject({
+      ratio: "9:16 竖屏",
+      clarity: "2.0736M",
+      multiple: 8,
+    });
+    expect(createdShotArgs()[0]?.params).toMatchObject({
+      fps: 16,
+      size: { ratio: "9:16 竖屏", clarity: "1M", multiple: 64 },
+    });
+
+    filmRepo.create.mockClear();
+    shotRepo.createMany.mockClear();
+    await createFilmFromProject({
+      userId: "u1",
+      projectId: "p1",
+      size: { ratio: "16:9", clarity: "2k" },
+      fps: 25,
+    });
+    const overridden = filmRepo.create.mock.calls[0]?.[0] ?? {};
+    expect(overridden.fps).toBe(25);
+    expect(JSON.parse(String(overridden.size))).toMatchObject({
+      ratio: "16:9 横屏",
+      clarity: "2k",
+      multiple: 64,
+    });
+    expect(createdShotArgs()[0]?.params).toMatchObject({
+      fps: 16,
+      size: { ratio: "16:9 横屏", clarity: "1M", multiple: 64 },
     });
   });
 

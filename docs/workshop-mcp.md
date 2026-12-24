@@ -144,7 +144,7 @@ Claude Desktop 示例（`claude_desktop_config.json`；**开发检出专用**，
 | `workshop_upload_audio`                | 导入外部音频为镜头对白轨：`dataUrl`（`audio/*;base64`）或本机 `path`（MP3/WAV/M4A/AAC/FLAC/OGG/OPUS/WEBM，≤100MB），音频收进产物根下 `audio/workshop/<sessionId>/`（`generated/<媒体类型>/…` 布局）并回写 `shot.audioUrl`                                                                                                                                                                               |
 | `workshop_set_bgm`                     | 设置会话级 BGM：`trackId` 取 BGM 库文件名（库中不存在会拒收），`preset:"none"` 或 `trackId:""` 清空；`volume` 0–2（默认 0.35）、`ducking` 默认 true；落 `data/workshop-audio/<sessionId>.json`                                                                                                                                                                                                          |
 | `workshop_set_subtitles`               | 设置会话级字幕：`on`（默认 true）、`wordLevel`（默认 false）、`language`（默认 zh-CN，透传 TTS）；落 `data/workshop-audio/<sessionId>.json`，`compose_final` 建片时用于字幕烧录与整片 SRT                                                                                                                                                                                                               |
-| `workshop_compose_final`               | 成片合成：写合成清单；`render:true` 时交给应用内成片管线（`composeFilm`）后台合成 mp4，可指定 `resolution` / `fps` / `audio`（`{ dialogue, bgm, loudnorm }`，`bgm` 缺省沿用会话设置，`bgm:false` 关闭），缺镜默认严格报错不产出；合成后黑帧/静音观感自检读数随回包 `audit` 返回；提交即回 `taskId`                                                                                                      |
+| `workshop_compose_final`               | 成片合成：写合成清单；`render:true` 时交给应用内成片管线（`composeFilm`）后台合成 mp4，可指定 `resolution` / `fps` / `encodeProfile`（`master` 母版 / `review` 审片）/ `interpolate` / `audio`（`{ dialogue, bgm, loudnorm }`，`bgm` 缺省沿用会话设置，`bgm:false` 关闭），缺镜默认严格报错不产出；合成后黑帧/静音观感自检读数随回包 `audit` 返回；提交即回 `taskId`                                    |
 | `workshop_set_comfy_workflow`          | 配置 ComfyUI 通道（默认模型 / 自定义生图 / 图生视频工作流模板）                                                                                                                                                                                                                                                                                                                                         |
 | `codefilm_generate_contract`           | 把剧本交给 LLM 编译为制片合同（共享地图 / 镜头表 / 时间轴 / 动作节拍），最多 3 次有界 QA 修复重试                                                                                                                                                                                                                                                                                                       |
 | `codefilm_validate_contract`           | 合同静态 QA：时间轴连续性 / 实体引用 / 节拍顺序 / 成本上限，逐条返回字段路径                                                                                                                                                                                                                                                                                                                            |
@@ -249,7 +249,9 @@ pnpm agent:film --project proj_... \
   `render: true` 时改走应用内成片管线（`createFilmFromProject` → 复用已有镜头片段 →
   `composeFilm`），片段统一转码，保留并混入片段音轨/对白/BGM，带字幕、ffprobe 质量闸与交付自检，
   产物落 `generated/films/<filmId>.mp4` 并回 `filmId`。`resolution` 支持 `1k` / `2k` / `4k`
-  （及 `720p` / `1080p` / `1440p` / `2160p` / `4K` 别名），`fps` 支持 1–120 整数；
+  （及 `720p` / `1080p` / `1440p` / `2160p` / `4K` 别名，缺省取项目成片规格 / 16:9 1080p），`fps` 支持 1–120 整数
+  （缺省 24 fps）；`encodeProfile` 缺省母版档（`crf 17 / preset slow`），`review` 为审片档（`crf 20 / preset medium`）；
+  默认按输出帧率做帧保持，显式 `interpolate: true` 才开启 `minterpolate` 插帧；
   上传远程/普通本地片段会先收进产物根。缺镜默认 `strict: true`：不建片、不产出 mp4，
   回包列出缺镜的镜号与原因；`strict: false` 才用其余镜头合成并在回包保留缺镜清单。
 - 会话与界面共享同一份 production（#2482）：`workshopSession` 行带 `projectId`，

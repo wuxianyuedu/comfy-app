@@ -27,9 +27,15 @@ export type ShotTiming = {
 /** 选段最短可合成时长（秒），与逐镜归一化的下限保持一致。 */
 export const MIN_SEGMENT_DURATION = 0.1;
 
-/** 整镜时长缺省时按帧数 / 帧率折算；帧率非法给 0。 */
-export function fallbackShotDurationOf(film: FilmTimingSpec): number {
-  return film.fps > 0 && Number.isFinite(film.framesPerShot) ? film.framesPerShot / film.fps : 0;
+/** 整镜时长缺省时按帧数 / 帧率折算；帧率非法给 0。
+ *  优先读镜头 params.fps（生成帧率），缺省才回落 film.fps（成片时间轴帧率）。 */
+export function fallbackShotDurationOf(film: FilmTimingSpec, shot?: ShotTimingSource): number {
+  const paramFps = asRecord(shot?.params)?.fps;
+  const generationFps =
+    typeof paramFps === "number" && Number.isFinite(paramFps) && paramFps > 0 ? paramFps : film.fps;
+  return generationFps > 0 && Number.isFinite(film.framesPerShot)
+    ? film.framesPerShot / generationFps
+    : 0;
 }
 
 /** 镜头 params 里生效的第一段选段（形状收窄走 segments 的既有判据）。 */
@@ -51,7 +57,7 @@ export function shotTimingOf(shot: ShotTimingSource, film: FilmTimingSpec): Shot
   const effective =
     typeof duration === "number" && Number.isFinite(duration) && duration > 0
       ? duration
-      : fallbackShotDurationOf(film);
+      : fallbackShotDurationOf(film, shot);
   return { duration: effective, offset: 0, segment: null };
 }
 
