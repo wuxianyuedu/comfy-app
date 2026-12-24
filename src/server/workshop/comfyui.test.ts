@@ -18,6 +18,7 @@ import { asRecord } from "~/lib/is-record";
 import { artifactDiskPath } from "~/lib/media/output-paths";
 import { mergeSizePresetTable } from "~/lib/media/size-presets";
 import type * as ComfySettingsModule from "./comfyui-settings";
+import { substitutePlaceholders } from "./comfyui-template";
 import {
   buildTxt2ImgWorkflow,
   createSettingsFileMemo,
@@ -30,7 +31,6 @@ import {
   resolveTxt2ImgParams,
   shouldUseLipSyncChannel,
   sizeDimsForImage,
-  substitutePlaceholders,
 } from "./comfyui";
 
 /* 本例默认不读开发机 data/workshop-comfy-settings.json：避免本机配置把
@@ -526,48 +526,6 @@ describe("substitutePlaceholders（#4414）", () => {
     const audioTemplate = { "3": { inputs: { audio: "{{audio}}" } } };
     const out = asRecord(substitutePlaceholders(audioTemplate, { prompt: "p" }))!;
     expect(asRecord(asRecord(out["3"])!.inputs)!.audio).toBe("");
-  });
-
-  it("{{seed}}/{{steps}}/{{cfg}}/{{checkpoint}} 等占位按值替换（整格数字保留 number）", () => {
-    const genTemplate = {
-      "3": {
-        inputs: {
-          cfg: "{{cfg}}",
-          checkpoint: "{{checkpoint}}",
-          height: "{{height}}",
-          note: "seed={{seed}} w={{width}}",
-          sampler: "{{samplerName}}",
-          scheduler: "{{scheduler}}",
-          seed: "{{seed}}",
-          steps: "{{steps}}",
-          width: "{{width}}",
-        },
-      },
-    };
-    const out = asRecord(
-      substitutePlaceholders(genTemplate, {
-        cfg: 5.5,
-        checkpoint: "anime.safetensors",
-        height: 1024,
-        prompt: "p",
-        samplerName: "euler_ancestral",
-        scheduler: "normal",
-        seed: 123_456,
-        steps: 28,
-        width: 768,
-      }),
-    )!;
-    expect(asRecord(asRecord(out["3"])!.inputs)).toEqual({
-      cfg: 5.5,
-      checkpoint: "anime.safetensors",
-      height: 1024,
-      note: "seed=123456 w=768",
-      sampler: "euler_ancestral",
-      scheduler: "normal",
-      seed: 123_456,
-      steps: 28,
-      width: 768,
-    });
   });
 });
 

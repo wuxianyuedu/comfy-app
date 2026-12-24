@@ -9,6 +9,9 @@ export function substitutePlaceholders(
     audio?: string;
     cfg?: number;
     checkpoint?: string;
+    duration?: number;
+    fps?: number;
+    frames?: number;
     height?: number;
     image?: string;
     images?: Array<string>;
@@ -36,6 +39,9 @@ type SubVars = {
   audio?: string;
   cfg?: number;
   checkpoint?: string;
+  duration?: number;
+  fps?: number;
+  frames?: number;
   height?: number;
   image?: string;
   images?: Array<string>;
@@ -48,22 +54,25 @@ type SubVars = {
   width?: number;
 };
 
-/** 数字占位符整格命中时保留数字类型（ComfyUI 的 seed/steps/size 等节点字段吃 number）。 */
+/** 整格命中时保留 number 的数字档（ComfyUI 的 seed/steps/size 等节点字段吃 number）。 */
+const EXACT_NUMERIC_KEYS = [
+  "cfg",
+  "duration",
+  "fps",
+  "frames",
+  "height",
+  "seed",
+  "steps",
+  "width",
+] as const satisfies ReadonlyArray<keyof SubVars>;
+
+/** 数字占位符整格命中时保留数字类型；缺给的一律落空由后续文本档处理。 */
 function exactNumericPlaceholder(value: string, vars: SubVars): number | null {
-  if (value === "{{seed}}" && vars.seed !== undefined) {
-    return vars.seed;
-  }
-  if (value === "{{width}}" && vars.width !== undefined) {
-    return vars.width;
-  }
-  if (value === "{{height}}" && vars.height !== undefined) {
-    return vars.height;
-  }
-  if (value === "{{steps}}" && vars.steps !== undefined) {
-    return vars.steps;
-  }
-  if (value === "{{cfg}}" && vars.cfg !== undefined) {
-    return vars.cfg;
+  for (const key of EXACT_NUMERIC_KEYS) {
+    const n = vars[key];
+    if (value === `{{${key}}}` && typeof n === "number") {
+      return n;
+    }
   }
   return null;
 }
@@ -73,14 +82,24 @@ function optionalNumberText(value: number | undefined): string {
   return value === undefined ? "" : String(value);
 }
 
+/** 视频数值档缺省时**保留占位符原样**：把 {{seed}} / {{duration}} 替成空串会当场
+ *  打断 ComfyUI 的 INT/FLOAT 控件解析，保留原样让模板自身的默认值继续生效
+ *  （生图链路 seed/steps/cfg 恒有值，不受此档影响；缺没缺由 numericParamNotes 如实回包）。 */
+function givenNumberOrToken(token: string, value: number | undefined): string {
+  return value === undefined ? token : String(value);
+}
+
 const PLACEHOLDER_RESOLVERS: Array<[string, (vars: SubVars) => string]> = [
   ["{{prompt}}", (vars) => vars.prompt],
   ["{{negative}}", (vars) => vars.negative ?? ""],
   ["{{image}}", (vars) => vars.image ?? vars.images?.[0] ?? ""],
   ["{{audio}}", (vars) => vars.audio ?? ""],
-  ["{{width}}", (vars) => optionalNumberText(vars.width)],
-  ["{{height}}", (vars) => optionalNumberText(vars.height)],
-  ["{{seed}}", (vars) => optionalNumberText(vars.seed)],
+  ["{{width}}", (vars) => givenNumberOrToken("{{width}}", vars.width)],
+  ["{{height}}", (vars) => givenNumberOrToken("{{height}}", vars.height)],
+  ["{{seed}}", (vars) => givenNumberOrToken("{{seed}}", vars.seed)],
+  ["{{duration}}", (vars) => givenNumberOrToken("{{duration}}", vars.duration)],
+  ["{{frames}}", (vars) => givenNumberOrToken("{{frames}}", vars.frames)],
+  ["{{fps}}", (vars) => givenNumberOrToken("{{fps}}", vars.fps)],
   ["{{steps}}", (vars) => optionalNumberText(vars.steps)],
   ["{{cfg}}", (vars) => optionalNumberText(vars.cfg)],
   ["{{checkpoint}}", (vars) => vars.checkpoint ?? ""],
@@ -119,4 +138,60 @@ function substituteInValue(value: unknown, vars: SubVars): unknown {
     );
   }
   return value;
+}
+
+/** 数值占位符名单：参数 ↔ 占位符对账（模板 / 入参两边）都按这份口径点名。 */
+const NUMERIC_PLACEHOLDERS = ["duration", "fps", "frames", "height", "seed", "width"] as const;
+export type NumericPlaceholder = (typeof NUMERIC_PLACEHOLDERS)[number];
+
+/** 扫模板字符串值里出现过的 {{token}} 名（参数 ↔ 占位符对账用；JSON 串模板先解析）。 */
+export function collectPlaceholderTokens(template: unknown): Set<string> {
+  const tokens = new Set<string>();
+  const walk = (value: unknown): void => {
+    if (typeof value === "string") {
+      for (const hit of value.matchAll(/\{\{(?<token>\w+)\}\}/g)) {
+        const token = hit.groups?.token;
+        if (token !== undefined) {
+          tokens.add(token);
+        }
+      }
+      return;
+    }
+    if (Array.isArray(value)) {
+      value.forEach(walk);
+      return;
+    }
+    if (typeof value === "object" && value !== null) {
+      Object.values(value).forEach(walk);
+    }
+  };
+  if (typeof template === "string") {
+    try {
+      walk(JSON.parse(template));
+      return tokens;
+    } catch {
+      /* catch-ignore: 不是 JSON 串就按原文扫——替换阶段另有「非法 JSON」的明确报错 */
+    }
+  }
+  walk(template);
+  return tokens;
+}
+
+/** 数值参数与模板占位符的**对账读数**（可见即可诊断）：
+ *  给了参数但模板没占位符 ⇒ 该参数不生效；模板有占位符但没给参数 ⇒ 走模板默认。 */
+export function numericParamNotes(
+  tokens: Set<string>,
+  values: Partial<Record<NumericPlaceholder, number | undefined>>,
+): Array<string> {
+  const notes: Array<string> = [];
+  for (const key of NUMERIC_PLACEHOLDERS) {
+    const given = values[key] !== undefined;
+    const inTemplate = tokens.has(key);
+    if (given && !inTemplate) {
+      notes.push(`模板没有 {{${key}}} 占位符：${key} 入参不生效（要生效请在模板里补占位）`);
+    } else if (!given && inTemplate) {
+      notes.push(`模板有 {{${key}}} 但本次未传 ${key}：按模板自身默认值走`);
+    }
+  }
+  return notes;
 }

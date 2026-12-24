@@ -5,6 +5,27 @@ import { registerWorkshopRunStatusTool } from "~/server/mcp/workshop-run-status-
 import { registerWorkshopRunControlTool } from "~/server/mcp/workshop-run-control-tool";
 import type { WorkshopMediaExecutor } from "./media-executor";
 
+/** 尺寸参数（两种类别任选其一）：
+ *   · 比例 + 分辨率          —— `ratio` + `clarity`（"1k"/"2k"/"4k"）；
+ *   · 比例 + 百万像素 + 倍数  —— `ratio` + `clarity`（"1M"/"2M"/"4M"）+ `multiple`。
+ *  另外保留 `size`（"1024x1024"）作为老口径入参：识别得出比例/像素档就等价换算，
+ *  识别不出（模型需要的怪尺寸）就回退默认档 —— 尺寸只有那两种表达，不再有第三套。 */
+export const sizeArgs = {
+  ratio: z
+    .string()
+    .optional()
+    .describe('比例（16:9 / 3:4 / 1:1 …），与 clarity 一起构成尺寸；如 "16:9"'),
+  clarity: z
+    .string()
+    .optional()
+    .describe('像素档：分辨率 "1k"/"2k"/"4k"，或百万像素 "1M"/"2M"/"4M"'),
+  multiple: z.number().int().optional().describe("宽高对齐倍数（8/16/32/64），仅百万像素档使用"),
+  size: z
+    .string()
+    .optional()
+    .describe('老口径尺寸「宽x高」，如 "1024x1024"（能用 ratio + clarity 就别用它）'),
+};
+
 /**
  * 注册「剧本改动影响面 + 执行前预估」三件分析工具。
  * 从 `buildWorkshopMcpServer` 拆出来按职责切（规范 §12.13：巨型函数按职责拆子函数，
@@ -80,7 +101,7 @@ export const SERVER_INSTRUCTIONS = `工坊（Workshop）创作流水线工具集
 一、会话与元信息：workshop_create_session（可带 projectId / episodeId）、workshop_list_sessions、workshop_get_session（按 include 投影，默认只回镜头摘要，可用 shotOffset / shotLimit 分页）、workshop_delete_session、workshop_set_idea、workshop_set_meta（标题 / 类型 / 基调 / 梗概 / visualBible / negativeExtra）。
 二、剧本 / 角色 / 分镜：workshop_generate_script、workshop_set_script、workshop_extract_characters、workshop_set_characters、workshop_build_storyboard、workshop_set_storyboard。
 三、剧本改动分析（改剧本前先跑）：workshop_preview_script_impact（只读预览受影响镜头与档位）、workshop_apply_script_impact（按影响面选择性重生成），确认后再重新生图 / 生视频。
-四、媒体生成与轮询（长任务提交即回 taskId）：workshop_generate_image（支持 shotIds / only 批量与 returnImage 同步取图）、workshop_get_image（按 shotId / characterId / url 取 MCP image 内容块）、workshop_submit_video（支持 shotIds / only 批量）、workshop_poll_task（waitSeconds ≤ 60 有界等待，超时回 pending，不是失败）、workshop_poll_video、workshop_get_task_status、workshop_cancel_task。
+四、媒体生成与轮询（长任务提交即回 taskId）：workshop_generate_image（支持 shotIds / only 批量与 returnImage 同步取图）、workshop_get_image（按 shotId / characterId / url 取 MCP image 内容块）、workshop_submit_video（支持 shotIds / only 批量；逐镜 duration / 画幅（ratio+clarity，视频场景尺寸表折算）/ frames / fps / seed / continuityFromShotId 尾帧接力，comfyui 通道数值占位经 paramsNote 对账回包，入参不被静默吞）、workshop_poll_task（waitSeconds ≤ 60 有界等待，超时回 pending，不是失败）、workshop_poll_video、workshop_get_task_status、workshop_cancel_task。
 五、音频与成片：workshop_list_voices、workshop_set_shot_audio（逐镜 TTS）、workshop_upload_audio、workshop_set_bgm、workshop_set_subtitles、workshop_compose_final（render=true 交应用内成片管线合成 mp4，提交即回 taskId，结果用 workshop_poll_task 查询）。
 六、评审与重出：workshop_review_script、workshop_revise_script、workshop_review_shot、workshop_review_shot_image、workshop_review_character、workshop_autoselect_shot、workshop_regenerate_shot（mode=gacha|reprompt，可选 newPrompt）。
 七、自主执行与费用：workshop_estimate_run（只读预估次数与费用，建议自主成片前先看）、workshop_get_run_status（只读查看 run 状态与下一步动作）、workshop_run_to_next_stop（启动并跑到下一停点）、workshop_run_pause、workshop_run_resume、workshop_run_approve、workshop_run_cancel。

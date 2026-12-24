@@ -136,6 +136,22 @@ export function refsInLine(line) {
 }
 
 /**
+ * 合并态（`MERGE_HEAD` 在场）把判决面对到 `MERGE_HEAD`：`--cached` 对 `HEAD`（我方头）
+ * 会把**被并入一侧的全部改动**算成本次新增行 —— 对方存量里的号全记到本次合并头上（假红），
+ * 且 diff 涨到数 MB 让执行者整个读不到（退 2 把「合并提交」这条路直接焊死）。
+ * 口径同 `check-function-complexity.cjs` 的钩子与格式闸的合并收窄：
+ * 本次合并要判的只有**解冲突改写 / 本侧新增**的行。非合并态逐字保持 `["--cached"]`。
+ *
+ * @param {(cmd: string, args: string[]) => any} run 与判据同源的执行者（cwd 已绑）
+ * @returns {Array<string>}
+ */
+export function stagedDiffArgs(run) {
+  const r = run("git", ["rev-parse", "--verify", "MERGE_HEAD"]);
+  const sha = r?.status === 0 && typeof r.stdout === "string" ? r.stdout.trim() : "";
+  return sha === "" ? ["--cached"] : ["--cached", sha];
+}
+
+/**
  * 只取**本次新增的行**（`git diff -U0` 的 `+` 行）。
  *
  * 为什么按行不按文件：判据的对象是「这次带进来的引用」。整文件扫会把存量算到本次提交头上
@@ -217,7 +233,7 @@ export function main(io = {}) {
     if (readStagedPaths(cwd) === null) {
       scope = { mode: "files", files: [], reason: "读不到暂存清单（git diff --cached 失败）" };
     } else {
-      const rows = addedLinesFromDiff(run, ["--cached"]);
+      const rows = addedLinesFromDiff(run, stagedDiffArgs(run));
       scope =
         rows === null
           ? { mode: "files", files: [], reason: "读不到暂存改动的行级差异" }

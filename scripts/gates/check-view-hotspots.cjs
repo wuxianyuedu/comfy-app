@@ -11,7 +11,11 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
+const { spawnSync } = require("node:child_process");
 const { readStagedPaths, isUnderAny } = require("./gate-scan-read.cjs");
+
+/* 合并态两个读取手与 gate-scan-read 同理**保留裸 spawnSync、不引仓内模块**
+ * （沙箱拷贝自测只带判据本体，见 gate-repo-boilerplate 那条的口径）。 */
 
 const ROOT = path.resolve(__dirname, "..", "..");
 const MAX_IMPORTS = 25;
@@ -180,7 +184,25 @@ function collectStagedFiles() {
   if (files === null) {
     return null;
   }
-  return files.filter(inScanScope).map((f) => f.replaceAll("\\", "/"));
+  const scoped = files.filter(inScanScope).map((f) => f.replaceAll("\\", "/"));
+  /* 合并态（MERGE_HEAD 在场）：`--cached` 对第一父是**整份对方分支**的触及面 ⇒ 对方
+   * 存量视图热点（如 ScriptGenerator 的长组件）会被算成本次提交超限而焊死解冲突。
+   * 收窄到「与 MERGE_HEAD 不同」的落点 —— 口径同格式闸（先例立案与收口见其文件头注释）与
+   * issue-refs：对方带来的、对方 CI 已判过的内容不随本次合并重新背书；本侧改动与
+   * 解冲突改写 / 新建的文件照判。读数取不到 ⇒ null（fail-closed，不冒充未触及）。 */
+  if (!mergeInProgress()) {
+    return scoped;
+  }
+  const differing = stagedDifferingFromMergeHead();
+  if (differing === null) {
+    return null;
+  }
+  const face = scoped.filter((f) => differing.has(f));
+  console.log(
+    `[view-hotspots] 合并态（MERGE_HEAD 在场）：触及面 ${scoped.length} 份 → 收窄到 ${face.length} 份` +
+      "（剔掉与对方分支逐字相同的存量落点，对方的 CI 已判过；收窄口径同格式闸与 issue-refs）",
+  );
+  return face;
 }
 
 /** @param {{kind:string, rel:string, name:string, value:number, max:number, line:number}} i */
@@ -322,4 +344,35 @@ function main(parsed, opts = {}) {
 module.exports = { main, scanFile, inScanScope };
 if (require.main === module) {
   process.exit(main());
+}
+
+function mergeInProgress() {
+  const r = spawnSync("git", ["rev-parse", "--verify", "MERGE_HEAD"], {
+    cwd: ROOT,
+    encoding: "utf8",
+    timeout: 15_000,
+  });
+  return r.status === 0 && typeof r.stdout === "string" && r.stdout.trim() !== "";
+}
+
+/** @returns {Set<string> | null} 与 MERGE_HEAD 逐字不同的暂存路径；读不到 ⇒ null */
+function stagedDifferingFromMergeHead() {
+  const r = spawnSync(
+    "git",
+    ["-c", "core.quotePath=false", "diff", "--cached", "MERGE_HEAD", "--name-only"],
+    {
+      cwd: ROOT,
+      encoding: "utf8",
+      timeout: 30_000,
+    },
+  );
+  if (r.status !== 0) {
+    return null;
+  }
+  return new Set(
+    (r.stdout || "")
+      .split(/\r?\n/)
+      .filter(Boolean)
+      .map((f) => f.replaceAll("\\", "/")),
+  );
 }
