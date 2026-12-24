@@ -25,10 +25,11 @@ const NEXT_ENTRY_RE =
 const DYNAMIC_ENTRY_RE = /^src\/server\/codefilm\/three-page-script\.tsx?$/;
 const CLI_ROOTS = ["scripts", "tools", "e2e", ".storybook"];
 
-const isTestOrStory = (rel) => /\.(?:test|spec|stories)\.tsx?$/.test(rel);
-const isSource = (rel) => /\.(?:[cm]?js|jsx|ts|tsx)$/.test(rel) && !rel.endsWith(".d.ts");
+const isTestOrStory = (/** @type {string} */ rel) => /\.(?:test|spec|stories)\.tsx?$/.test(rel);
+const isSource = (/** @type {string} */ rel) =>
+  /\.(?:[cm]?js|jsx|ts|tsx)$/.test(rel) && !rel.endsWith(".d.ts");
 
-function walk(dir, out = []) {
+function walk(/** @type {string} */ dir, /** @type {string[]} */ out = []) {
   if (!fs.existsSync(dir)) {
     return out;
   }
@@ -43,7 +44,8 @@ function walk(dir, out = []) {
   return out;
 }
 
-const relOf = (root, abs) => path.relative(root, abs).replaceAll("\\", "/");
+const relOf = (/** @type {string} */ root, /** @type {string} */ abs) =>
+  path.relative(root, abs).replaceAll("\\", "/");
 
 /**
  * @param {string} projectRoot
@@ -78,11 +80,14 @@ export function computeProductionReachability(projectRoot = ROOT) {
     }
     deps.set(rel, set);
   }
-  const reach = (roots) => {
+  const reach = (/** @type {string[]} */ roots) => {
     const seen = new Set(roots);
     const queue = [...roots];
     while (queue.length > 0) {
       const current = queue.pop();
+      if (current === undefined) {
+        continue;
+      }
       for (const next of deps.get(current) ?? []) {
         if (!seen.has(next)) {
           seen.add(next);
@@ -129,10 +134,11 @@ function readRegistry(projectRoot = ROOT) {
         ? parsed.entries
         : {};
     return new Map(
-      Object.entries(entries).map(([p, meta]) => [
-        p,
-        typeof meta?.reason === "string" ? meta.reason : "",
-      ]),
+      Object.entries(entries).map(([p, meta]) => {
+        const reason =
+          typeof meta === "object" && meta !== null && "reason" in meta ? meta.reason : undefined;
+        return [p, typeof reason === "string" ? reason : ""];
+      }),
     );
   } catch {
     return null;
