@@ -35,7 +35,7 @@ export function run(cmd, args) {
    * `spawnSync` 不迁 `runGateStep`**：本文件头那条硬约束 —— 流水线第一步不许
    * import 任何仓库内模块（launcher-core 会拖进 src/lib 的 TS 模块图）。 */
   const r = spawnSync(cmd, args, { encoding: "utf8", windowsHide: true, timeout: 600_000 });
-  const out = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim();
+  const out = `${r.stdout}${r.stderr}`.trim();
   return { ok: r.status === 0 && !r.error, out };
 }
 

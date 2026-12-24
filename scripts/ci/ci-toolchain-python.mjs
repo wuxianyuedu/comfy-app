@@ -86,7 +86,7 @@ export function pythonForensics({
   account = currentAccount(),
   existing = (/** @type {string} */ p) => fs.existsSync(p),
   listDirs = listDirectories,
-} = {}) {
+} = /** @type {{ env?: Record<string, string | undefined>, account?: string, existing?: (p: string) => boolean, listDirs?: (p: string) => string[] }} */ ({})) {
   const lines = ["---- python 探测现场（供定位，非报错）----"];
   lines.push(`执行账号: ${account}`);
   lines.push("PATH 条目:");

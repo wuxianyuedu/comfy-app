@@ -2192,6 +2192,10 @@
     "ci-ga-verdict-owner-log.mjs": {
       "what": "GA verdict owner 日志/身份/归属读数支撑（从 ci-ga-verdict-owner.mjs 拆出）",
       "why": "被 ci-ga-verdict-owner.mjs 复用；不是门禁入口。"
+    },
+    "ci-toolchain-python-support.mjs": {
+      "what": "CI toolchain Python 支撑实现（从 ci-toolchain-python.mjs 拆出）",
+      "why": "被 ci-toolchain-python.mjs 复用；不是门禁入口。"
     }
   }
 }
