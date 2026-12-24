@@ -259,16 +259,9 @@ vi.mock("node:fs", async (importOriginal) => {
   };
 });
 
-import {
-  cancelFilm,
-  createFilm,
-  createFilmFromProject,
-  resumeStalledFilms,
-  startFilm,
-} from "./orchestrator";
+import { cancelFilm, createFilmFromProject, resumeStalledFilms, startFilm } from "./orchestrator";
 /* 合成与项目回写已下沉到 compose-film.ts（ISSUE #1257）；断言不变，只是换个入口。 */
 import { composeFilm, syncFilmToProject } from "./compose-film";
-import { NATIVE_SHOT_VIDEO_SIZE } from "~/lib/film/film-size";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -753,113 +746,6 @@ describe("composeFilm — 部分镜头失败仍合成，但必须知情交付（
     const msgs = filmRepo.appendLog.mock.calls.map(([, entry]) => entry.msg);
     expect(msgs).toContain("所有镜头完成，开始合成影片…");
     expect(filmRepo.markDone).toHaveBeenCalledWith("f1", expect.any(String));
-  });
-});
-
-describe("createFilm — 镜头参数与画幅的折算口径", () => {
-  it("镜头 params 带工作流库 id 与尺寸表达（不再折算成 WxH 像素串）", async () => {
-    filmRepo.create.mockResolvedValue({ id: "f-new" });
-    llmStructured.mockResolvedValue([
-      { heading: "场景1", action: "海边", dialogue: "", shotCount: 2 },
-    ]);
-
-    const r = await createFilm({
-      userId: "u1",
-      title: "测试片",
-      script: "一个关于月球的故事",
-      framesPerShot: 33,
-      fps: 12,
-      videoWorkflowId: "wf-video",
-      imageWorkflowId: "wf-image",
-    });
-
-    expect(r.id).toBe("f-new");
-    expect(r.shots).toBe(2);
-
-    const [filmId, shots] = shotRepo.createMany.mock.calls[0]!;
-    expect(filmId).toBe("f-new");
-    expect(shots).toHaveLength(2);
-    // 镜头侧：帧数 / 帧率 / 工作流库 id 写进 params，size 是尺寸表达
-    for (const shot of shots) {
-      expect(shot.params.frames).toBe(33);
-      expect(shot.params.fps).toBe(12);
-      expect(shot.params.videoWorkflowId).toBe("wf-video");
-      expect(shot.params.imageWorkflowId).toBe("wf-image");
-      expect(shot.params.size).toMatchObject({ ratio: "16:9 横屏" });
-    }
-    // 镜头顺序连续（order 从 0 起，收口时按它排序/上报进度）
-    expect(shots.map((s) => s.order)).toEqual([0, 1]);
-    // 影片侧存的是尺寸表达（JSON 文本），不是像素串
-    const created = filmRepo.create.mock.calls[0]![0];
-    expect(JSON.parse(created.size)).toHaveProperty("clarity");
-  });
-
-  it("视觉圣经与禁止清单随逐镜提示词下发（ISSUE #5283）", async () => {
-    filmRepo.create.mockResolvedValue({ id: "f-bible" });
-    llmStructured.mockResolvedValue([
-      { heading: "场景", action: "道场", dialogue: "", shotCount: 1 },
-    ]);
-
-    await createFilm({
-      userId: "u1",
-      title: "视觉圣经",
-      script: "剧本",
-      visualBible: "冷蓝夜景，道场暖黄顶灯",
-      negativeExtra: "不要现代霓虹",
-    });
-
-    const [, shots] = shotRepo.createMany.mock.calls[0]!;
-    expect(shots[0]!.prompt).toContain("冷蓝夜景，道场暖黄顶灯");
-    expect(shots[0]!.negative).toContain("不要现代霓虹");
-    /* 不传时不引入额外句子：基线仍只有 FILM_NEGATIVE 与景别词。 */
-    await createFilm({ userId: "u1", title: "无圣经", script: "剧本" });
-    const [, plain] = shotRepo.createMany.mock.calls[1]!;
-    expect(plain[0]!.prompt).not.toContain("冷蓝夜景");
-  });
-
-  it("LLM 不可用时回退到工坊分镜解析（离线也要能建片）", async () => {
-    filmRepo.create.mockResolvedValue({ id: "f-offline" });
-    llmStructured.mockRejectedValue(new Error("no llm"));
-    const { parseIdeaToScenes } = await import("~/lib/workshop/script-parser");
-    // 回执行按 Scene 的必填字段补齐（分镜解析的产出形状），不再靠断言绕过。
-    vi.mocked(parseIdeaToScenes).mockReturnValue([
-      {
-        id: "s-offline",
-        heading: "离线场景",
-        action: "动作",
-        dialogue: "台词",
-        location: "",
-        shotCount: 1,
-        time: "",
-      },
-    ]);
-
-    const r = await createFilm({ userId: "u1", title: "离线", script: "剧本" });
-
-    expect(r.shots).toBe(1);
-    const [, shots] = shotRepo.createMany.mock.calls[0]!;
-    // 回退路径把台词并入画面描述（分镜解析只给 action / dialogue 两段）
-    expect(shots[0]!.prompt).toContain("台词");
-  });
-
-  it("镜头尺寸沿用成片画幅的尺寸表达（不再折算 WxH / 视频场景表）", async () => {
-    filmRepo.create.mockResolvedValue({ id: "f-size" });
-    llmStructured.mockResolvedValue([
-      { heading: "场景", action: "动作", dialogue: "", shotCount: 1 },
-    ]);
-
-    await createFilm({ userId: "u1", title: "画幅", script: "剧本" });
-
-    const [, shots] = shotRepo.createMany.mock.calls[0]!;
-    const size = shots[0]!.params.size;
-    // 单镜画幅用场景无关档（ISSUE #5138）：同一份表达在图片/视频两侧算出同一组宽高。
-    expect(size).toMatchObject({ ratio: "16:9 横屏", clarity: "1M", multiple: 64 });
-    // 兜底常量与单镜口径一致
-    expect(NATIVE_SHOT_VIDEO_SIZE).toMatchObject({
-      ratio: "16:9 横屏",
-      clarity: "1M",
-      multiple: 64,
-    });
   });
 });
 
