@@ -114,10 +114,12 @@ describe("读侧驱动层校验（json-column-read）", () => {
       { table: "production", column: "id" },
       { table: "production", column: "scenes" },
     ]);
-    expect(() => validateJsonColumnRow(plan, ["proj-1", "[]"])).not.toThrow();
-    expect(() => validateJsonColumnRow(plan, ["proj-1", '{"bad":true}'])).toThrow(
-      /production\.scenes.*proj-1/,
-    );
+    expect(() => {
+      validateJsonColumnRow(plan, ["proj-1", "[]"]);
+    }).not.toThrow();
+    expect(() => {
+      validateJsonColumnRow(plan, ["proj-1", '{"bad":true}']);
+    }).toThrow(/production\.scenes.*proj-1/);
   });
 
   it("失败时把列名 / 行标识 / 原因交给上报口，再把错误抛出去", () => {
@@ -130,9 +132,9 @@ describe("读侧驱动层校验（json-column-read）", () => {
         { table: "production", column: "id" },
         { table: "production", column: "scenes" },
       ]);
-      expect(() => validateJsonColumnRow(plan, ["proj-2", "not-json"])).toThrow(
-        /production\.scenes/,
-      );
+      expect(() => {
+        validateJsonColumnRow(plan, ["proj-2", "not-json"]);
+      }).toThrow(/production\.scenes/);
       expect(seen).toHaveLength(1);
       expect(seen[0]?.key).toBe("production.scenes");
       expect(seen[0]?.rowId).toBe("proj-2");

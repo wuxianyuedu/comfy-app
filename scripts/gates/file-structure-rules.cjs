@@ -155,6 +155,7 @@ const DOMAIN_EXEMPT = new Set([
   "src/lib/format-bytes.ts",
   "src/lib/display-value.ts",
   "src/lib/error-message.ts",
+  "src/lib/json-parse.ts", // 外部 JSON 解析出口，多域消费；进任一子域会让其余侧反向依赖（同 error-message 顶层单例）。
   "src/lib/browser-io.ts",
   "src/lib/time-format.ts",
   /* 壳层列宽与「左轨何时该自动收起」这笔账的唯一持有者:消费方横跨 `ui/`
@@ -162,9 +163,8 @@ const DOMAIN_EXEMPT = new Set([
    * 放进任何一侧的子域都会让另一侧反向依赖那个域 —— 与 `endpoints.ts` /
    * `progress.ts` 同款:「唯一持有者 + 任何域消费」的顶层单例。 */
   "src/lib/layout-budget.ts",
-  /* 两条轮询/去抖判据的本体:状态栏、首页、队列通道等多处都要用,而 lib 不能反向
-   * import components/**(硬规则 22),所以本体在这层、hook 只做外壳。与
-   * endpoints / progress 同款:「唯一持有者 + 任何域消费」的顶层单例。 */
+  /* 两条轮询/去抖判据的本体:状态栏、首页、队列通道多见；lib 不能反向 import
+   * components/**(硬规则 22)，本体在这层、hook 只做外壳。与 endpoints 同款顶层单例。 */
   "src/lib/poll-timer.ts",
   "src/lib/offline-gate.ts",
   /* 搜索关键字的归一化与分组过滤（ISSUE #672）：视图层（工坊多选、工作流库

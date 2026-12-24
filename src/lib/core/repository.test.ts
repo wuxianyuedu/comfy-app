@@ -154,7 +154,6 @@ describe("DrizzleRepository 基类", () => {
     });
 
     expect(created).toMatchObject({ id: "p-create", name: "基类写入" });
-    /* JSON 列默认值由库补、读回即 schema 形状（数组），不是双编码的字符串。 */
     expect(created.nodes).toEqual([]);
     expect(created.edges).toEqual([]);
     expect(created.createdAt).toBeInstanceOf(Date);
