@@ -318,6 +318,52 @@ export {
   playwrightHostsToTry,
 };
 
+/**
+ * **装完复验**：按落点找这一档真正会用到的那一件（headless shell）在不在。
+ *
+ * ## 为什么「退 0」不够
+ *
+ * `playwright install` 是一条**下载**命令，而下载有三种「退 0 但东西没落地」的形态：
+ * 传输被截断、落点不可写（权限 / 只读盘）、CDN 回了一份错误页（HTTP 200 的 HTML，
+ * Playwright 不解析它，于是既没报错也没装上）。后两种在自托管节点上尤其现实
+ * —— 那是台长期存在的机器，盘满与代理拦都不是稀奇事。
+ *
+ * 这条判据是**活的**（真去落点看一眼），不是「命令跑了就算」—— 与
+ * `installAndReverify()` 的「装完必须回到 `findPython()` 再探一遍」逐字同一条口径：
+ * **装与判是两件事**，只有判那一步能发现「命令跑完了、东西没在」。
+ *
+ * ## 为什么按**形状**找，而不写死 revision 号
+ *
+ * 落点目录形如 `chromium_headless_shell-1243`，那个号随 Playwright 版本漂
+ * （本仓 `^1.63.0`，`browsers.json` 一升级它就变）—— 写死等于给下一次升级埋一条
+ * 「静默判缺件」的判据。所以只认前缀 `chromium_headless_shell-` + 文件名。
+ *
+ * ## 为什么不去 `import("@playwright/test")` 起一次真浏览器
+ *
+ * 本步在流水线上排在 `Install dependencies` **之后**，但那不是这里能赖的前提
+ * （顺序会变）。而这一条只回答「文件落没落地」——「能不能真起来」那一层由
+ * `e2e/support/preflight-browser.mjs`（`e2e-run.mjs` 起 Playwright 之前那一探，
+ * 判据是**真 launch**）与这份文件的用例（`tests/ci-toolchain-selfcheck.test.ts`
+ * 的「装完必须复验」那一组）守着，不在这里重判。
+ *
+ * ## 为什么要问**两个**根
+ *
+ * 生效落点扑空时再问一句平台默认 —— 这一问是为了把两件逐字同形的事分开：
+ * 「一件都没有」与「装在别处、这一跑看不见它」。
+ *
+ * 落点被**覆盖**时（自托管节点把浏览器放到开发盘就是这一档），装的那一处与运行时
+ * 看的那一处都由 `PLAYWRIGHT_BROWSERS_PATH` 决定 —— 它写在**流水线级** env 里时两边
+ * 一致；一旦被挪进某一格的 `env:`，装的那一格看得到、跑 E2E 的那一格看不到 ⇒
+ * **装好了，探不到**。而那两种红在日志里原本逐字同形（本仓最贵的那类红）。
+ *
+ * ⚠️ **判据本身一个字没改**：默认根里有、而生效落点里没有时，仍然判不过（`ok` 仍是假）
+ * —— 运行时只看生效落点，判过它才是假的。这一问只改**读数说的是什么**。
+ *
+ * @param {{platform?: NodeJS.Platform, env?: Record<string, string | undefined>,
+ *          list?: (dir: string) => string[]}} [options]
+ *   `list` 是注入面（默认 `readdirSync`），让两个方向都能被真跑一次。
+ * @returns {{ok: boolean, out: string}}
+ */
 export function browserExecutableExists({
   platform = process.platform,
   env = process.env,
