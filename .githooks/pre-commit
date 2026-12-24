@@ -832,6 +832,13 @@ run_group D "静态判据（结构/复用/棘轮/文档）" sh -c '
   # 上一步（判据执行者台账）管的是**脚本**有没有执行者；这一步管的是**声明**有没有读者，
   # 两者维度不同、互不替代（前者判 process.exit，后者判「读者 + 执行者在场」）。
   run "声明 ⇄ 读者索引" node scripts/gates/check-declaration-readers.cjs
+  # 「readdir 自扫仓库子树 ⇒ 必须写 @affected-source」对账（规范 13 章 §13.5.8 声明机制；ISSUE #7181）。
+  # 受影响用例图只看静态 import + 用例文件头 `// @affected-source`。一批门禁用例运行期用 readdir
+  # 遍历 src/scripts/docs/tests 做全树断言 —— 静态 import 图看不见这种消费，改了被扫目录这份
+  # 用例不会进「受影响用例」那一格，漂移只在全量档暴露（立案即台账 E1：88+ 份 readdir 用例只
+  # 个位数写了声明）。这一步把「声明」这件事从散文里收成机器账：readdir 遍历真实仓库子树的用例
+  # 必须声明对应目录；只扫沙盒（mkdtemp/tmpdir）与「数仓库根清单」那一形刻意不判（边界写死在脚本头）。
+  run "readdir 自扫声明对账" node scripts/gates/check-affected-readdir.cjs --staged
   # 「不进钩子」的按需档逐条答出「谁在什么时候跑它」（规范 §13.5.4）。
   # 判据「不进钩子」是**代价判据**（起 webServer / 十分钟量级 / 网络请求），
   # 它不回答「那谁在什么时候跑它」—— 缝里漏掉的正是代价最高那几条（只有一句

@@ -2,6 +2,9 @@
  * 基线/台账 JSON 的「手改抬数」归属核实表：逐张登记它是被自测拦、被登记为不拦，还是登记表型单列。
  * 验收口径：self-test 要有在盘用例；not-blocked 要有理由；registry 不按「抬数」判、单列。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source scripts/
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 

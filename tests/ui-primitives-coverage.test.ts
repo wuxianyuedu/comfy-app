@@ -3,6 +3,9 @@
  * 自建 portal（P1/P2/P3 棘轮）；② 目录归并（`ui-kit-single-home`）；③ **基元齐全但没人用**——棘轮对「什么都不写」
  * 天然无感。判据只钉已有落点、不要求穷尽（强行「为了用而用」会改坏外观，§16.2.4.2 第 9 条）：摘掉一条必须改本文件。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source src/
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";

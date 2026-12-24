@@ -3,6 +3,9 @@
  * **假账 + 假源码**跑 —— 真仓数值只证明「今天一致」，证明不了方向反了会不会红（A 档越大越松、B 档
  * 越小越危险，`strictness` 记错就会把收紧判成放宽）。`analyze()` 是纯函数，这里全走它。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source scripts/
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";

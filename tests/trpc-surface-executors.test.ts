@@ -3,6 +3,10 @@
  * 落到 procedure 粒度：`train.cancel`（500 零执行者，台账 F13）、`customNode.list`（`nodes` 写死 `[]` 且回吐 settings）曾全绿。
  * 两条腿不可省：import router 的文件闭包（procedure 拆在 `workflow-*.ts`）且同文件出现 `<procedureName>(`；「消费方」见 `ZERO_CONSUMER`。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source src/
+// @affected-source tests/
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";

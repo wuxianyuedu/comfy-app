@@ -4,6 +4,9 @@
  * 与 P61（`check-ui-primitives.cjs`）不重叠：它管「有没有走出口」，本条管「出口两端齐不齐」。
  */
 
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source src/
 import fs from "node:fs";
 import path from "node:path";
 
