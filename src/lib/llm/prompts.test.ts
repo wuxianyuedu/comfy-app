@@ -3,6 +3,7 @@ import {
   buildCharacterFromBriefMessages,
   buildCharacterMessages,
   buildReviewMessages,
+  STORYBOARD_SYSTEM,
   buildScriptMarkdownMessages,
   buildScriptReviewMessages,
   buildScriptRevisionMessages,
@@ -135,6 +136,23 @@ describe("parseCharacterFull", () => {
 });
 
 describe("buildStoryboardMessages", () => {
+  it("导出的系统提示词包含十段结构标签", () => {
+    for (const label of [
+      "画幅",
+      "参考",
+      "主体位置",
+      "空间",
+      "动作",
+      "光线",
+      "曝光",
+      "质感",
+      "声音",
+      "避免",
+    ]) {
+      expect(STORYBOARD_SYSTEM).toContain(label);
+    }
+  });
+
   it("场景信息与角色名单进 user 消息", () => {
     const [, user] = buildStoryboardMessages(
       {
@@ -164,11 +182,18 @@ describe("buildStoryboardMessages", () => {
 });
 
 describe("parseStoryboard", () => {
-  it("合法景别原样保留", () => {
+  it("合法景别原样保留，并补齐台词 / 运镜 / 时长等统一字段", () => {
     const got = parseStoryboard(
-      '[{"shotType":"close","description":"特写","characterNames":["阿离"]}]',
+      '[{"shotType":"close","cameraMove":"zoom","description":"特写","characterNames":["阿离"],"dialogue":"走","durationSec":2}]',
     );
-    expect(got).toEqual([{ shotType: "close", description: "特写", characterNames: ["阿离"] }]);
+    expect(got[0]).toMatchObject({
+      cameraMove: "zoom",
+      characterNames: ["阿离"],
+      description: "特写",
+      dialogue: "走",
+      durationSec: 2,
+      shotType: "close",
+    });
   });
 
   it("越界景别回落到 medium（不把非法值透给下游）", () => {

@@ -86,7 +86,9 @@ export function classifyPushFailure(stdout, stderr, ctx = {}) {
         `远端 ${remote}/${ref} 已经往前走过，本地这一笔接不上（远端比本地多 ` +
         `${aheadBehindReadout(ctx.aheadCount)}）—— 这是 **ref 冲突，不是判据红**：` +
         "push 根本没走完，pre-push 复算红不红与这句话无关。" +
-        `出口（要不要把远端那几笔并进来是人判，脚本不自动 pull / merge）：` +
+        `先 \`git fetch ${remote}\` 看一眼远端那几笔（git log ${remote}/${ref} --not HEAD / git show ${remote}/${ref}）：` +
+        "**若远端已经是同一处修复（同文件 / 同根因），不要重写、不要并轨，直接复用远端那笔**；" +
+        `只有确认是不同的改动才并轨（脚本不自动 pull / merge）：` +
         `git fetch ${remote} && git merge ${remote}/${ref}（或 git rebase ${remote}/${ref}）→ git push。`,
     };
   }

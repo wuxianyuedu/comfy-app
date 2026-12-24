@@ -8,6 +8,9 @@ const repo = vi.hoisted(() => ({
 }));
 
 const bridge = vi.hoisted(() => ({
+  findUsableWorkflowIds: vi.fn<(userId: string, ids: Array<string>) => Promise<Array<string>>>(() =>
+    Promise.resolve([]),
+  ),
   mutateProductionRun: vi.fn(),
   readProductionRunRow: vi.fn(),
   resolveOwnerUserId: vi.fn(() => Promise.resolve("u1")),
@@ -24,6 +27,8 @@ describe("orchestrator.startRun", () => {
     repo.getSession.mockReset();
     repo.bindEpisodeToProject.mockReset();
     bridge.mutateProductionRun.mockReset();
+    bridge.findUsableWorkflowIds.mockReset();
+    bridge.findUsableWorkflowIds.mockResolvedValue([]);
     bridge.readProductionRunRow.mockReset();
   });
 
@@ -35,6 +40,16 @@ describe("orchestrator.startRun", () => {
       error: "旧错误",
       status: "failed",
     });
+    bridge.readProductionRunRow.mockResolvedValue({
+      run: current,
+      workflowDefaults: { imageWorkflowId: "wf-i", videoWorkflowId: "wf-v" },
+      characters: [],
+      progress: null,
+      scriptMarkdown: "",
+      scriptReview: null,
+      shots: [],
+    });
+    bridge.findUsableWorkflowIds.mockResolvedValue(["wf-i", "wf-v"]);
     bridge.mutateProductionRun.mockImplementation(
       (_projectId: string, mutate: (run: typeof current) => { next: typeof current } | null) => {
         const decision = mutate(current);
@@ -61,6 +76,8 @@ describe("orchestrator.startRun", () => {
     expect(result.run.awaitingStage).toBe(null);
     expect(result.run.error).toBe(null);
     expect(result.run.source).toBe("mcp");
+    expect(result.run.imageWorkflowId).toBe("wf-i");
+    expect(result.run.videoWorkflowId).toBe("wf-v");
     expect(result.wrote).toBe(true);
     expect(result.action).toBeTruthy();
   });
@@ -73,6 +90,21 @@ describe("orchestrator.startRun", () => {
       episodeId: "ep_1",
       projectId: "proj_1",
     });
+  });
+
+  it("缺图类 / 视频类工作流时启动前就报错且不写 run", async () => {
+    repo.getSession.mockResolvedValue({ projectId: "proj_1" });
+    bridge.readProductionRunRow.mockResolvedValue({
+      run: normalizeProductionRun({}),
+      workflowDefaults: {},
+      characters: [],
+      progress: null,
+      scriptMarkdown: "",
+      scriptReview: null,
+      shots: [],
+    });
+    await expect(startRun("sess_1", {})).rejects.toThrow("缺少图类工作流");
+    expect(bridge.mutateProductionRun).not.toHaveBeenCalled();
   });
 
   it("会话不存在 / 未绑定项目时直接报错", async () => {

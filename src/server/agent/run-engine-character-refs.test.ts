@@ -58,6 +58,7 @@ import { productionRepository } from "~/lib/core/repository-production";
 import { isRecord } from "~/lib/is-record";
 import { normalizeProductionRun, type ProductionRun } from "~/lib/production/run-types";
 import { advanceRunLoop, resetRunLoopGuardsForTest } from "~/server/agent/run-engine";
+import { execCharacterRefs, execCharacterThreeViews } from "~/server/agent/run-character-refs";
 import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
 
 const tdb = getTestDb();
@@ -185,5 +186,65 @@ describe("advanceRunLoop · 自主链路出场角色与定妆照", () => {
     await advanceRunLoop(USER, PROJ);
     expect(synthesizeFirstFrame).not.toHaveBeenCalled();
     expect(normalizeProductionRun((await readRow())?.run).status).toBe("failed");
+  });
+
+  it("定妆照生成失败 ⇒ logger.warn 带角色 id 与原因，run 日志保留失败行", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    await seed(
+      {
+        scriptMarkdown: "# 剧本",
+        characters: [{ id: "c1", name: "小明", styleTags: [] }],
+      },
+      {},
+    );
+    const row = await readRow();
+    if (!row) {
+      throw new Error("seed 失败");
+    }
+    synthesizeFirstFrame.mockRejectedValueOnce(new Error("图类工作流 500"));
+    const res = await execCharacterRefs(
+      USER,
+      PROJ,
+      normalizeProductionRun({ status: "running", imageWorkflowId: "wf-img" }),
+      row,
+    );
+    expect(res.ok).toBe(true);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("角色 c1 定妆照失败：图类工作流 500"),
+    );
+    expect(res.run?.log.some((step) => step.detail === "角色 c1 定妆照失败：图类工作流 500")).toBe(
+      true,
+    );
+    warn.mockRestore();
+  });
+
+  it("三视图生成失败 ⇒ logger.warn 带角色 id 与原因，run 日志保留失败行", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    await seed(
+      {
+        scriptMarkdown: "# 剧本",
+        characters: [{ id: "c1", name: "小明", portraitUrl: "/portrait-1.png", styleTags: [] }],
+      },
+      {},
+    );
+    const row = await readRow();
+    if (!row) {
+      throw new Error("seed 失败");
+    }
+    synthesizeFirstFrame.mockRejectedValueOnce(new Error("三视图工作流 500"));
+    const res = await execCharacterThreeViews(
+      USER,
+      PROJ,
+      normalizeProductionRun({ status: "running", imageWorkflowId: "wf-img" }),
+      row,
+    );
+    expect(res.ok).toBe(true);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("角色 c1 三视图失败：三视图工作流 500"),
+    );
+    expect(
+      res.run?.log.some((step) => step.detail === "角色 c1 三视图失败：三视图工作流 500"),
+    ).toBe(true);
+    warn.mockRestore();
   });
 });

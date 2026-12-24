@@ -27,6 +27,7 @@ import { runRouter } from "~/server/api/routers/run";
 import { productionRepository } from "~/lib/core/repository-production";
 import { normalizeProductionRun } from "~/lib/production/run-types";
 import { getTestDb, seedUser } from "../../../../tests/helpers/test-db";
+import { seedProductionWithWorkflows } from "../../../../tests/helpers/run-workflows";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(runRouter);
@@ -39,18 +40,7 @@ beforeEach(() => {
 });
 
 async function seedProduction(id: string) {
-  await productionRepository.upsertForUser("user-a", {
-    id,
-    title: "T",
-    type: "short_video",
-    tone: "",
-    logline: "",
-    scriptMarkdown: "",
-    scenes: [],
-    characters: [],
-    shots: [],
-    progress: { stage: "script", rendered: false },
-  });
+  await seedProductionWithWorkflows(tdb, "user-a", id);
 }
 
 describe("run.start 成片参数", () => {

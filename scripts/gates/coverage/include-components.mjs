@@ -2,8 +2,8 @@
  * 本次大拆分落到 `src/components/**` 与设置页 / 工作区页的改动文件（覆盖收集面，**只上报不立桶**）。
  *
  * 这些路径不在 `src/lib/**` / `src/server/**` / `src/app/api/**` 的通配里，
- * 不进 `coverage.include` 时 PR 档 patch coverage 会把它们读成「从未被加载」= 全部未覆盖。
- * 与既有「去重/抽共享」那批同款：只让它们进面，不新增门槛。改到别的组件文件时把对应路径补进来。
+ * 登记后只进入覆盖率上报面（只上报不立桶），不用于决定 patch coverage 分母；
+ * 未登记的组件改动会单列为「不在 coverage.include 量程内」而不会判红。
  */
 export const COVERAGE_INCLUDE_COMPONENTS = [
   String.raw`src/app/(main)/settings/components/LlmLocalSection.tsx`,
@@ -180,6 +180,7 @@ export const COVERAGE_INCLUDE_COMPONENTS = [
   "src/components/workshop/ModelTestTreeToolbar.tsx",
   "src/components/workshop/ModelTestUnifiedInputs.tsx",
   "src/components/workshop/ScriptMarkdownEditor.tsx",
+  "src/components/workshop/ScriptGenerator.tsx",
   "src/components/workshop/ShotInspector.tsx",
   "src/components/workshop/ShotInspectorParts.tsx",
   "src/components/workshop/ShotStudio.tsx",

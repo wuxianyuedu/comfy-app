@@ -519,11 +519,15 @@
 - 行为与验收：① 角色卡编辑面有「角色描述」与「定妆照」两个小节标题
   （`CharacterDesigner` 一族拆件后仍各在其位）；② 定妆照区挂
   `CharacterPortraitStudio`，可生成 / 导入 / 从候选中挑选；
-  ③ 提取或新建角色后给出生成定妆照的引导。
+  ③ 提取或新建角色后给出生成定妆照的引导；
+  ④ 界面提取与自主 run 共用同一角色提取 schema 与提示词（字段含年龄 / 性别、外貌、服装、性格、气质、风格标签），
+  动画项目的 `appearance` 要求逐项写明发色 / 发型 / 瞳色 / 体型 / 标志性服饰，且可被角色特征标签提取器解析出发色与瞳色。
 - 落点：`src/components/workshop/CharacterDesigner.tsx`、
   `src/components/workshop/CharacterCardEditor.tsx`、
-  `src/components/workshop/CharacterPortraitStudio.tsx`；
-  回归：`src/components/workshop/model-cascade-wiring.test.ts`
+  `src/components/workshop/CharacterPortraitStudio.tsx`、
+  `src/lib/workshop/character-extract-prompt.ts`；
+  回归：`src/components/workshop/model-cascade-wiring.test.ts`、
+  `src/lib/workshop/character-extract-prompt.test.ts`
 
 #### FR-WP-12 剧本阶段聚焦视图（ISSUE #5395）
 
@@ -550,6 +554,25 @@
 - 落点：`src/components/workshop/StageFrame.tsx`（纯展示）、`WorkshopStageBody.tsx`（套壳）、
   `ShotStudioToolbar.tsx`（三层排布）、`ShotStudio.tsx`（收尾行与根布局）、
   `workshop-heading-structure.test.ts`（段级档唯一位置改指外壳）。
+
+#### FR-WP-14 长剧本按场景分批提取与评审
+
+- 状态：已上线
+- 需求：长剧本不再按 8000 / 4000 字符静默硬切，角色提取、分镜提取、镜头评审都按场景取上下文，
+  超长时向用户与 run 日志明确交代处理范围。
+- 行为与验收：① `src/lib/workshop/script-parser.ts` 提供 `splitScriptScenes` /
+  `planScriptExtraction` / `runScriptExtraction`，按场景标题切块并按 8000 字预算装批（不拆场景）；
+  ② 界面提取、服务端 orchestrator、自主 run 的 `execCharacters` / `execStoryboard` 都逐批调用并合并，
+  每批带上一场两句前情摘要；③ 单场超预算时只送该场前 8000 字并停止后续场景，
+  回包（`notice` / 状态）、`logger.warn` 与 run 步骤摘要点名「第 N 场之后未处理」「只处理了前 N 个场景」；
+  ④ 镜头评审与重写按镜头 `sceneHeading`（或 `sceneId` 反查）取所在场景块，角色评审按角色名筛选出现场景，
+  整本剧本评审与改写不再切 8000 字；⑤ 20000 字符 6 场剧本两条提取通道都能拿到第 6 场角色与镜头。
+- 落点：`src/lib/workshop/script-parser.ts`、`src/lib/workshop/character-extract-prompt.ts`、
+  `src/lib/workshop/storyboard-prompt.ts`、`src/components/workshop/hooks/use-character-flows.ts`、
+  `src/components/workshop/use-storyboard-extract-flow.ts`、`src/server/workshop/orchestrator.ts`、
+  `src/server/agent/run-engine-execs-script.ts`、`src/server/agent/review-parts.ts`、
+  `src/server/agent/review.ts`；回归：`src/lib/workshop/script-batches.test.ts`、
+  `src/server/agent/review-script-context.test.ts`。
 
 ---
 
@@ -1156,16 +1179,26 @@
   `deleteVersion`）、`src/components/studio/workflow-library/hooks/use-workflow-versions.ts`、
   `src/components/studio/workflow-library/sections/WorkflowVersionsTab.tsx`
 
-#### FR-WF-17 漫剧推荐工作流包只读分析（ISSUE #5219）
+#### FR-WF-17 漫剧推荐工作流包（分析 + 显式推荐目录）
 
-- 状态：已上线（ISSUE #5219 判据 + #5265 工作流库「导入」面板入口与一键落库）。
+- 状态：已上线（只读分析、工作流库「导入」面板入口、显式可下载推荐目录、local_check 与一键设为项目默认）。
 - 需求：首次使用门槛降低——不恢复内置模板、不改工作流库唯一来源的前提下，对用户**自己导入**的
-  RAW JSON 给出「这是哪种镜头工作流、还缺什么节点、会用到哪些模型」的导入前提示。
+  RAW JSON 给出导入前提示；同时提供一份**显式可下载**的推荐包目录（图像 / 视频 / 对口型 / TTS），
+  让全新安装也能知道该装什么，而不是把模板偷偷种成内置固件。
 - 行为与验收：① 识别 T2V / I2V / FLF2V 三种模式（`meta.mode` 优先，节点名兜底）；
   ② 按模式点名最小必需节点，缺件逐条列出，不静默放过；③ 列出 checkpoint / LoRA / 模型依赖
-  供人确认，**不自动下载**；④ 脏 JSON 按「无法判定」返回，不让一个坏文件打断整批扫描。
-- 落点：`src/lib/workshop/anime-workflow-pack.ts` + 同目录用例；扫描沿用
-  `scanLocalWorkflowRoots`，落库沿用既有工作流导入口（工作流库唯一来源）。
+  供人确认，**不自动下载**；④ 脏 JSON 按「无法判定」返回，不让一个坏文件打断整批扫描；
+  ⑤ 推荐目录每个包都标许可证、显存、模型总大小与必需节点，并给 `local_check`
+  （`runnable` / `missing_nodes` / `missing_models` / 显存 / 磁盘 / 安装指引），按
+  comfy-mcp 同口径保守判定（探针不可用不冒充通过）；⑥ 用户点「下载并导入」后才落工作流库，
+  可选同一步写入项目默认工作流；⑦ run.start 缺省取项目默认（图像 / 视频 / 对口型 / TTS），
+  缺图类或视频类、或 id 指向已删除 / 停用 / 他人工作流时在写 run 前抛可行动错误，列出缺类与
+  选择入口，不再跑到中段才失败。
+- 落点：`src/lib/workshop/anime-workflow-pack.ts` + 同目录用例；
+  `src/server/api/routers/workflow-anime.ts`、`src/server/api/routers/project.ts`（项目默认读写）、
+  `src/server/agent/run-start-workflows.ts` 与 `src/server/workshop/run-start-workflows.ts`（启动前校验）、
+  `src/components/studio/project-canvas/ProjectWorkflowDefaultsSection.tsx`、工作流库面板；
+  扫描沿用 `scanLocalWorkflowRoots`，落库沿用既有工作流导入口（工作流库唯一来源）。
 
 ---
 
@@ -2671,9 +2704,10 @@
 - 行为与验收：① 每个角色有且仅有一张**生效定妆照**（`portraitUrl`），缺锚定给出可见提示；
   ② 镜头按 `characterIds` 收集定妆照作为 `referenceImages` 上传，生图请求里能查到该字段；
   ③ **角色 ↔ 模型（LoRA）可绑定**（#2622 已落）：角色卡带 `loraName` / `loraStrength`
-  （设计器下拉数据源 = 模型库 loras 目录）；提交时取出场角色第一个绑定，
-  经标准契约口 `lora-name` / `lora-strength` 落到作者连线的 LoraLoader 端口——
-  与 seed 口同款「连线才生效」口径，没连的工作流 unmatched 如实提示；
+  （设计器下拉数据源 = 模型库 loras 目录）；提交时按镜头出场顺序收集全部绑定（同名去重），
+  经标准契约口 `lora-name` / `lora-strength`（多槽依次 `-2`…）落到作者连线的 LoraLoader 端口——
+  界面手动生图、自主 run 逐镜生图、成片逐镜视频共用同一份封装；工作流槽位不足时按序截断并回
+  warnings，不静默丢；与 seed 口同款「连线才生效」口径，没连的工作流 unmatched 如实提示；
   ④ 视觉一致性评审可用（#2479：生图 rubric 对照定妆照）。
   ⑤ 自主 run 同样可达：拆镜时向模型要出场角色名，按已有角色名单匹配成 `characterIds`，
   匹配不到的名字在 run 日志点名；逐镜生图在镜头无自带参考图时按出场顺序注入各角色定妆照
@@ -2681,22 +2715,26 @@
 - 落点：`src/server/agent/run-engine-execs-script.ts`（自主分镜角色关联）、
   `src/lib/workshop/script-parse.ts`（角色名匹配共用规则）、
   `src/lib/workshop/acting-reference.ts` + `src/lib/workshop/reference-roles.ts`（定妆照收集与回落）、
-  `src/server/agent/run-images.ts`（自主生图注入）、
+  `src/server/agent/run-images.ts` + `src/lib/comfyui/firstframe.ts`（自主生图注入）、
+  `src/server/film/film-shot.ts` + `src/server/film/orchestrator.ts`（成片逐镜视频注入）、
+  `src/lib/workshop/character-loras.ts`（按出场顺序收集 / 去重）、
   `src/lib/workshop/types.ts`（角色字段）、
   `src/components/workshop/CharacterDesigner.tsx` + `hooks/use-character-lora-options.ts`（绑定 UI）、
-  `src/lib/workflow/workflow-exposed-params.ts` / `workflow-param-classes.ts`（契约口）、
-  `src/lib/workshop/workflow-encapsulation.ts`（值映射）、
-  `src/components/workshop/ShotStudio.tsx` / `hooks/use-workshop-generation.ts`（提交收集）
+  `src/lib/workflow/workflow-exposed-params.ts` / `workflow-param-classes.ts`（契约口与多槽序号）、
+  `src/lib/workshop/workflow-encapsulation.ts` + `workflow-encapsulation-loras.ts`（值映射与截断 warnings）、
+  `src/components/workshop/ShotStudio.tsx` / `hooks/use-workshop-generation.ts` /
+  `hooks/use-shot-studio-generation.ts`（提交收集）
 
 #### FR-QA-03 分镜质量口径
 
 - 状态：三条只读检查 + 低草图预览 + 审批停点已上线（ISSUE #5216）；镜头级审批 UI 按钮已落地（ISSUE #5491：分镜阶段「批准/驳回」写回 `Shot.approved`，不触发提示词重算）。
+- 提示词覆盖口径：「润色 / 手改」写入的 `shot.prompt` 带 `promptOverridden` 保留，改描述 / 景别 / 出场角色后恢复模板派生。
 - 需求：镜头表可执行：指向存在的角色、提示词随输入变化、时长可用；正式生图前有廉价试错层与镜头级批准停点。
 - 行为与验收：① 每镜的 `characterIds` 都指向存在的 `Character`（指向不存在 = 红）；
   ② 改场景 / 角色 / `skill` 任一输入后重跑，提示词必须变化（提示词与描述逐字相同 = 红）；
   ③ 镜头时长之和与成片目标时长同量级（全为 0 或空 = 分镜不可用）；④ 镜头顺序可回读不丢；
   ⑤ `Shot.approved === false` 的镜头不进正式生图，全部未批准时规划器停在 `storyboard` 等点头
-  （缺省视为已批准，老分镜不突然停摆）；⑥ 每镜可出一张低草图（`previewUrl`，0.25M 预设），失败只记缺失不影响正式生图；
+  （缺省视为已批准，老分镜不突然停摆）；⑥ 每镜可出一张低草图（`previewUrl`，0.25M 预设），与正式图共用同一份提示词 / 角色标注 / 参考图 / 种子，种子写回 `Shot.params.seed`；已有草图且带种子时复用，旧草图缺种子则重出（重出失败清掉无法配对的旧草图）；失败只记缺失不影响正式生图；
   ⑦ 帧级评审（ISSUE #5502）：批注可锚到帧号 / 时间码 / 区域 / 台词，驳回与返修必须选原因模板并写必填说明，
   通过不需原因；结论写回 `Shot.review` 并驱动 `approved`（驳回/返修为 false）；评审报告可导出 CSV（逐镜结论 + 原因 + 未决批注数）。
   AI 只能提建议，终审由人签字（本机单用户形态下署名取当前操作者）；
@@ -2705,6 +2743,13 @@
   分支试拍（独立 branch 栈，不污染主线）。当前落本机版本库；项目内 JSON 列迁实体属 G-PROJ。
   ⑨ 自主链路的逐镜生图在昂贵出图前复核角色引用：镜头指向不存在的角色 ⇒ 阻断本轮生图并把 run 落 failed，
   其余质量口径（提示词未重算 / 时长 / 台词 / 轴线）仍只记日志。
+  ⑩ 提示词覆盖：AI 润色或手改写入的 `Shot.prompt` 置 `promptOverridden: true`，
+  后续重算（描述 / 景别 / 角色等任何 patch）保留该 prompt、仍重算 negative / params；
+  改描述 / 景别 / 出场角色时清除标记并恢复模板派生；服务端 `rebuildShotPrompts` 与 MCP
+  `workshop_set_storyboard`（仅在显式 `promptOverridden: true` 且带非空 `prompt` 时保留）同口径，
+  最终生图请求使用覆盖后的 prompt。
+  ⑪ 草图保真：草图只降清晰度（0.25M，保留正式目标画幅比例）、采样步数沿用工作流默认，
+  不另换种子 / 参考图；审批界面写明清晰度与步数差异，避免「按草图批准、正式图却另一张」。
 
 #### FR-QA-04 生图质量口径
 
@@ -2786,13 +2831,27 @@
   ⑤ 视觉评审可用（#2479 · P8-2 已落）：生图后按生图 rubric 打分（与提示词对齐 /
   角色一致性对照定妆照 / 构图景别 / 画面瑕疵），判定写回 `shot.imageReview`；自动 run 的
   `review_shots` 升级为「文本 + 图」双裁判（图没过 = 不过），不合格自动走 `gacha` /
-  `reprompt`，达 `REVIEW_MAX_RETRY` 上限不再自动重试、转人工（`FR-QA-08` 的裁决入口）。
+  `reprompt`：抽卡达 `REVIEW_MAX_RETRY` 上限后自动改写提示词重出一次，仍不过转人工；
+  评审本身失败（文本 / 视觉抛错）记为未评审并停在人工停点，不冒充通过且写日志；
+  ⑥ 评测量表数据化：`src/lib/production/review-rubrics/*.json` 带 `version` / `appliesTo` / 硬维度阈值，
+  加载即校验；`type: "animation"` 默认选 `shotImage-anime-v1`（脸部完整度 / 线条 / 角色一致性 / 手部 /
+  透视与背景美术 / 赛璐璐着色六维），硬维度（脸部 / 手部 / 角色一致性）低于阈值即判不过，旧判定的
+  `rubricVersion` 仍可回看；
+  ⑦ 视觉评审不再回落主文本模型：`getVisionLLMConfig` 只选显式声明图片输入的启用模型，没有可用多模态
+  模型时返回 null 并抛可行动错误（去「设置 → 模型适配」勾图片输入 + 示例模型），run 侧记为未评审并停在
+  人工停点；角色卡文本评审作为 run 的 `review_characters` 动作（复用 `reviewContent(..., "character", ...)`），
+  定妆照 / 三视图渲染后各跑一次 `characterPortrait` / `characterThreeView` 视觉评审，不过则走
+  `redo_character` 有界重做，次数耗尽转人工；资产判定写回 `character.portraitReview` / `character.threeViewReview`。
 - 落点（现状）：`src/lib/production/review-types.ts`（判定形状 + `applyImageReview`）、
-  `src/lib/production/review-rubrics.ts`（`shotImage` 量表）、
-  `src/server/agent/review.ts`（`reviewShotImage` 执行器）、`src/server/agent/run-engine.ts`
-  （`review_shots` 双裁判阶段）、`src/lib/llm/server.ts`（多模态 `messagesToWire` +
-  `getVisionLLMConfig`）、`src/lib/llm/prompts.ts`（视觉评审提示词）、
-  `src/lib/production/run-types.ts`（剧本指纹与规划器判据）、
+  `src/lib/production/character-asset-review.ts`（角色资产判定写回）、
+  `src/lib/production/review-rubrics.ts` + `src/lib/production/review-rubrics/*.json`（默认量表、动漫专属 `shotImage-anime-v1` 与角色资产量表）、
+  `src/server/agent/review.ts`（`reviewShotImage` / `reviewCharacterAsset` 执行器）、
+  `src/server/agent/run-engine.ts` / `run-engine-execs-script.ts` / `run-character-refs.ts`
+  （`review_shots` / `review_characters` 与角色资产评审接线）、
+  `src/lib/llm/server.ts` + `src/lib/llm/vision-model.ts`（多模态 `messagesToWire` +
+  `getVisionLLMConfig` 只选显式图片输入模型）、`src/lib/llm/prompts.ts` /
+  `src/lib/llm/character-asset-prompts.ts`（视觉评审提示词）、
+  `src/lib/production/run-types.ts` / `run-character-plan.ts`（剧本指纹与角色评审规划判据）、
   `src/components/workshop/ScriptReviewButton.tsx`（工坊评审入口）
 
 #### FR-QA-08 人工评分与校准
@@ -2817,8 +2876,9 @@
   评审弹窗），作为调 rubric 提示词的依据；④ 图像评审（FR-QA-07⑤）达上限转人工时，
   落到本条的裁决入口（`ShotReviewDialog` 内嵌 `HumanVerdictRow`）而不是无处可去。
 - 角色卡裁决（#2623）：角色卡评审弹窗内嵌同一 `HumanVerdictRow`，否决时可选
-  `reextract`（按剧本 + 角色名 + 理由重抽单张角色卡，清旧定妆照）或 `rewrite`
+  `reextract`（按剧本 + 角色名 + 理由重抽单张角色卡，清旧定妆照 / 表演参考 / 三视图）或 `rewrite`
   （据理由定向改写字段，保留人工微调）；两条都 `rev +1`，旧裁决随 rev 失效。
+  视觉字段变化时所有派生资产一起失效并重置三视图完成位，避免旧脸三视图继续注入后续生图。
   规划器自动评审下把「人否决且快照新鲜」的角色纳入 `redo_character`，人通过且新鲜
   则跳过返工。端点 `run.setHumanCharacterVerdict`，写回
   `applyHumanCharacterVerdict`；角色 `rev` 由工坊编辑 / AI 润色递增。
@@ -2901,7 +2961,8 @@
   ③ 任一停点可「重出单镜」（`regenerateShot`）而不回退整条链路；
   ④ 质量停点**默认停**（`approvalMode` 缺省 `stage`，不默认放行）；
   ⑤ 建片时把「用了哪个工作流、候选、来源（用户/推荐包）、帧数/fps/尺寸成本快照」写进影片日志与镜头参数，
-  失败复盘可查（ISSUE #5278），但不替用户改选、不内置模板。
+  失败复盘可查，但不替用户改选、不内置模板；服务端入队时接不下去的参数（`unmatched`）
+  写入任务参数 `warnings`，并透传到 run 摘要 / 影片日志 / MCP 回包，不静默沿用默认值。
 - 落点（现状）：`src/lib/production/run-types.ts`（`render_videos` 与 `videoShotRev` 快照）、
   `src/server/agent/run-engine.ts`（`execVideos` 起片不合成、`execFilm` 对同一份影片合成）、
   `src/server/film/orchestrator.ts` / `film-watch.ts`（`skipCompose` 透传）、

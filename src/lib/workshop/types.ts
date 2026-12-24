@@ -3,7 +3,11 @@
 import { z } from "zod";
 
 import { isPlainRecord } from "~/lib/is-record";
+import { normalizeCameraMove, shotPromptHintsSchema } from "./shot-prompt-fields";
+
+export * from "./shot-prompt-fields";
 import { shotReviewSchema } from "./shot-review";
+import { normalizeShotPromptInput } from "./prompt-override";
 import { videoQcReadingSchema } from "./video-qc";
 
 /* 整条流水线的项目元数据。 */
@@ -26,15 +30,11 @@ export const PROJECT_TYPES = [
   "comic", // 漫画/漫剧
   "other",
 ] as const;
-
 export type ProjectType = (typeof PROJECT_TYPES)[number];
-
-/** `ProjectType` 的运行期守卫：外来值（DB 列、草稿 JSON）收进 union，
- *  不在词表里返回 false，由调用点按自己的口径回落（本文件不替业务选默认值）。 */
+/** `ProjectType` 运行期守卫：外来值收进 union，不在词表返回 false，由调用点按自己的口径回落。 */
 export function isProjectType(v: unknown): v is ProjectType {
   return PROJECT_TYPES.some((candidate) => candidate === v);
 }
-
 /* 剧本里的一个场景。 */
 export type Scene = {
   action: string; // 画面/动作描述
@@ -45,10 +45,8 @@ export type Scene = {
   shotCount: number; // suggested number of shots
   time: string; // 时间
 };
-
 /** 定妆照来源通道：本机 ComfyUI 工作流 / 远端 API 直连 / 外部导入的现成图。 */
 export type PortraitSource = "local" | "remote" | "import";
-
 /**
  * 生成状态（图片与视频片段共用同一套）。写成联合类型三遍就是三份事实
  * （§12.12）：`Shot.status`、`Shot.clipStatus`、`Asset.status` 现在都指向这里，
@@ -98,12 +96,10 @@ export const SHOT_TYPES = [
   "poi", // 仰拍
   "pod", // 俯拍
 ] as const;
-
 export type ShotType = (typeof SHOT_TYPES)[number];
 
 /** 默认景别：清单里的那一档（`normalizeShotType` 的回落值）。 */
 export const DEFAULT_SHOT_TYPE: ShotType = "medium";
-
 /** 把**外来**的景别值（LLM 输出、解析出的 JSON、URL 参数）收进清单。
  *  不在清单里的一律回落默认档 —— 不抛错（一条镜头的景别写错不该毁掉整批解析），
  *  但也不放它进类型系统。 */
@@ -114,7 +110,6 @@ function isShotType(v: unknown): v is ShotType {
 export function normalizeShotType(raw: unknown): ShotType {
   return isShotType(raw) ? raw : DEFAULT_SHOT_TYPE;
 }
-
 export const SHOT_TYPE_LABELS: Record<ShotType, string> = {
   extreme_wide: "大远景",
   wide: "远景",
@@ -125,7 +120,6 @@ export const SHOT_TYPE_LABELS: Record<ShotType, string> = {
   poi: "仰拍",
   pod: "俯拍",
 };
-
 export const PROJECT_TYPE_LABELS: Record<ProjectType, string> = {
   short_video: "短视频",
   micro_film: "微电影",
@@ -226,9 +220,9 @@ export type Asset = {
  *   · **可缺省的补默认**（文本 → ""，列表 → []），因为下游是无条件读取它们；
  *   · **枚举按既有归一器走**：必填枚举（景别）认不出落默认档，可选枚举认不出
  *     **当没给** —— 一个拼错的可选字段不该把整批镜头拒收，脏值更不该落进草稿；
- *   · `positivePrompt` / `negativePrompt` / `prompt` 由服务端
- *     `rebuildCharacterPrompts` / `rebuildShotPrompts` **重算**，这里只给空串占位：
- *     输入里带什么都不信（否则外部可以绕过重算直接指定最终提示词）。
+ *   · `positivePrompt` / `negativePrompt` 由服务端 `rebuildCharacterPrompts` / `rebuildShotPrompts`
+ *     **重算**，这里只给空串占位；镜头的 `prompt` 默认也重算，只有显式带
+ *     `promptOverridden: true` 且给了非空 `prompt` 时才按覆盖值保留。
  *
  * zod 对未声明的键默认**丢弃**，所以"顺手多带一个字段"不会污染草稿；
  * 空数组是**合法**的（那是"清空这一阶段"，与上面的整幅覆盖语义一致）。
@@ -308,8 +302,7 @@ const characterBaseSchema = z.object({
   temperament: z.string().default(""), // 气质
   styleTags: stringList.default([]), // 自由风格关键词（如 ["皮克斯", "厚涂"]）
   skillSlug: z.string().optional(), // 关联的画风 Skill
-  /** 定妆照候选（多次生成 / 外部导入累积，供挑选；上限见 character-portrait.ts）。
-   *  存在角色本身而非独立表 —— 角色随草稿 JSON 列一起持久化，新增字段无需迁移。 */
+  /** 定妆照候选（多次生成 / 外部导入累积；上限见 character-portrait.ts），随角色草稿 JSON 持久化。 */
   portraits: z.array(characterPortraitInputSchema).optional(),
   /** 已选定的定妆照（portraits 里的一张），后续分镜图以此作为参考图。 */
   portraitUrl: z.string().optional(),
@@ -327,15 +320,17 @@ const characterBaseSchema = z.object({
     .optional()
     .describe("角色三视图（正/侧/背）地址；作为镜头生图的角度锚点，留空回落定妆照"),
   params: z.unknown().optional().transform(paramsObject), // 推荐生成参数
-  /** 绑定的 LoRA 文件名（模型库 loras 目录，#2622 FR-QA-02③）。提交时取
-   *  出场角色里第一个绑定，落到工作流「lora-name」契约口（LoraLoader 的 lora_name）；
-   *  没绑或工作流没连该口 → 用工作流图内 LoRA 配置。 */
+  /** 绑定的 LoRA 文件名（模型库 loras 目录）。提交时按镜头出场顺序收集全部绑定，
+   *  经 lora-name / lora-strength 契约口（多槽带序号）下发；没绑或槽位不足时回落图内配置。 */
   loraName: z.string().optional(),
   /** LoRA 强度（0~2，缺省 1 由工作流图内值兜底）。 */
   loraStrength: z.number().optional(),
   /** 角色声音绑定（ISSUE #5213）：逐镜配音沿用此音色 / 方言 / 语速，镜头可覆写。 */
   voice: voiceBindingSchema.optional(),
   voiceId: z.string().optional(), // 角色音色，与 voice.timbre 同义，缺省回落
+  review: z.unknown().optional(),
+  portraitReview: z.unknown().optional(),
+  threeViewReview: z.unknown().optional(),
 });
 
 /**
@@ -392,9 +387,16 @@ const shotBaseSchema = z.object({
     .string()
     .default(DEFAULT_SHOT_TYPE)
     .transform((value) => normalizeShotType(value)),
+  cameraMove: z
+    .string()
+    .transform((value) => normalizeCameraMove(value))
+    .optional(),
   description: z.string().default(""), // 画面描述
+  promptHints: shotPromptHintsSchema.optional(), // 十段结构中的光线 / 曝光 / 质感
+  negativeHints: z.array(z.string()).optional(), // 十段结构中的避免项
   characterIds: stringList.default([]), // 关联角色
-  skillSlug: z.string().optional(), // 风格 Skill
+  skillSlug: z.string().optional(),
+  promptOverridden: z.boolean().optional(), // 风格 Skill / 提示词覆盖（重算保留显式 prompt，改描述等清标记）
   status: z.enum(SHOT_STATUSES).default("idle"),
   taskId: z.string().optional(),
   imageUrl: z.string().optional(),
@@ -491,8 +493,7 @@ const shotBaseSchema = z.object({
   notes: z.string().optional(),
   /** 分镜专业字段（ISSUE #5507 G-QA-FIELD / #5486）：镜头焦段（mm）；缺省不参与导出核对。 */
   cameraFocalLength: z.number().optional(),
-  /** 本机视频任务的 id（同 `taskId`：随草稿持久化，重挂载后据此恢复失联任务）。
-   *  API 直连通道的 remoteTaskId 是另一套体系，不落这里。 */
+  /** 本机视频任务 id（随草稿持久化，重挂载后恢复失联任务）；API 直连通道 remoteTaskId 不落这里。 */
   clipTaskId: z.string().optional(),
   params: z.unknown().optional().transform(paramsObject),
 });
@@ -503,12 +504,10 @@ export const shotSchema = shotBaseSchema.extend({
   negativePrompt: z.string().default(""),
 });
 
-/** MCP 写侧镜头入参契约（提示词由服务端 `rebuildShotPrompts` 重算，输入里带什么都不信）。 */
-export const shotInputSchema = shotBaseSchema.transform((shot) => ({
-  ...shot,
-  prompt: "",
-  negativePrompt: "",
-}));
+/** MCP 写侧镜头入参契约（prompt 默认由服务端 `rebuildShotPrompts` 重算，仅显式 `promptOverridden:true` 保留）。 */
+export const shotInputSchema = shotBaseSchema
+  .extend({ prompt: z.string().optional() })
+  .transform(normalizeShotPromptInput);
 
 /** 一份角色卡数组（MCP `workshop_set_characters` 的入参形状）。 */
 export const characterListInputSchema = z.array(characterInputSchema);

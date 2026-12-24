@@ -495,29 +495,8 @@ export type LLMRequestOptions = {
   /** OpenAI 兼容 function calling 的工具列表（可选，Agent 指挥用）。 */
   tools?: Array<LLMTool>;
   /**
-   * 视觉评审专用模型（P8-2）：不传时回落到「远端候选里 kind=image 的那条」或主 `model`。
-   * 多模态评审需要的模型往往与文本对话模型不同（如 Ollama 的 llava / 远端 gpt-4o），
-   * 因此给它一个独立指定通道，缺省不强行要求用户配置。
+   * 视觉评审专用模型：不传时从候选里挑「输入类型明确的图片输入 + 文本输出」模型；
+   * 没有这样的模型就不做视觉评审（返回 null），不再回落主文本模型。
    */
   visionModel?: string;
 };
-
-/**
- * 选视觉评审模型名（P8-2）：优先级 = 调用方显式指定 → 远端候选里 `kind=image` 的那条
- * → 主 `model`（未单独配视觉模型时，同一模型既出文也出图，Ollama 多模态模型即此形态）。
- * 仅挑名字；连接参数（baseUrl / apiKey）由 `getVisionLLMConfig` 按名字回查远端条目补。
- */
-export function pickVisionModelName(
-  cfg: LLMConfig,
-  override?: { visionModel?: string | null },
-): string {
-  const explicit = override?.visionModel?.trim();
-  if (explicit !== undefined && explicit !== "") {
-    return explicit;
-  }
-  const imageEntry = cfg.extraModels?.find((e) => e.kind === "image");
-  if (imageEntry) {
-    return imageEntry.name;
-  }
-  return cfg.model;
-}

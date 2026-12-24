@@ -26,6 +26,17 @@ vi.mock("~/server/db", async () => {
 vi.mock("~/lib/comfyui/executor-continuation", () => ({
   kickQueue: kickMock,
 }));
+vi.mock("./mode-contract.server", () => ({
+  loadModeContracts: vi.fn(() =>
+    Promise.resolve([
+      {
+        inputs: ["prompt", "negative", "size", "seed", "lora-name", "lora-strength"],
+        mode: "T2I",
+        required: ["prompt"],
+      },
+    ]),
+  ),
+}));
 
 const wfRepoStub = vi.hoisted(() => ({
   findByIdForUser: vi.fn(),
@@ -129,6 +140,95 @@ describe("createWorkflowRunTask", () => {
     expect(createdRaw.execPayload).toBeDefined();
     expect(createdRaw.claimedBy).toBe("inline");
     expect(kickMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("工作流没有负向口但传入负向词 → 任务参数与回包都带 warnings，不静默丢弃", async () => {
+    wfRepoStub.findByIdForUser.mockResolvedValue({
+      id: "wf-no-neg",
+      name: "库生图",
+      taskType: "T2I",
+      modes: "[]",
+      defaultMode: null,
+      rawJson: { nodes: [{ id: "1", type: "KSampler" }] },
+      workflowIO: IO,
+      paramMap: { source: { "mode:T2I": { prompt: "1::widget::prompt" } } },
+    });
+    const res = await createWorkflowRunTask({
+      userId: "u1",
+      workflowId: "wf-no-neg",
+      values: { prompt: "一只猫", negativePrompt: "模糊, 低质量" },
+    });
+    expect(res.warnings).toHaveLength(1);
+    expect(res.warnings?.[0]).toContain("负向提示词");
+    const createdRaw = taskRepo.createQueued.mock.calls[0]?.[0];
+    if (!isRecord(createdRaw)) {
+      throw new TypeError("createQueued 首次调用必须带入参对象");
+    }
+    const createdParams = createdRaw.params;
+    if (!isRecord(createdParams)) {
+      throw new TypeError("createQueued 入参缺 params 对象");
+    }
+    expect(createdParams.warnings).toEqual(res.warnings);
+  });
+
+  it("角色 LoRA 只有一个槽 → 按序应用第一个，截断余项写 warnings 并随任务落账", async () => {
+    const loraIO = {
+      "10::widget::lora_name": {
+        direction: "input",
+        kind: "widget",
+        nodeId: "10",
+        name: "lora_name",
+        type: "STRING",
+        defaultValue: "",
+      },
+      "10::widget::strength_model": {
+        direction: "input",
+        kind: "widget",
+        nodeId: "10",
+        name: "strength_model",
+        type: "FLOAT",
+        defaultValue: 1,
+      },
+    };
+    wfRepoStub.findByIdForUser.mockResolvedValue({
+      id: "wf-lora",
+      name: "库生图",
+      taskType: "T2I",
+      modes: "[]",
+      defaultMode: null,
+      rawJson: { nodes: [{ id: "10", type: "LoraLoader" }] },
+      workflowIO: loraIO,
+      paramMap: {
+        source: {
+          "mode:T2I": {
+            "lora-name": "10::widget::lora_name",
+            "lora-strength": "10::widget::strength_model",
+          },
+        },
+      },
+    });
+    const res = await createWorkflowRunTask({
+      userId: "u1",
+      workflowId: "wf-lora",
+      values: {
+        loras: [
+          { name: "lora-a", strength: 0.8 },
+          { name: "lora-b", strength: 0.4 },
+        ],
+      },
+    });
+    expect(res.warnings?.join("")).toContain("只提供 1 个角色 LoRA 槽位");
+    expect(res.warnings?.join("")).toContain("lora-b");
+    const createdRaw = taskRepo.createQueued.mock.calls[0]?.[0];
+    if (!isRecord(createdRaw) || !isRecord(createdRaw.params)) {
+      throw new TypeError("createQueued 入参缺 params 对象");
+    }
+    expect(createdRaw.params.workflowInputs).toContainEqual({
+      nodeId: "10",
+      name: "lora_name",
+      value: "lora-a",
+    });
+    expect(createdRaw.params.warnings).toEqual(res.warnings);
   });
 
   it("COMBO 尺寸口用富化后的候选全称，不落裸比例（ISSUE #5137）", async () => {

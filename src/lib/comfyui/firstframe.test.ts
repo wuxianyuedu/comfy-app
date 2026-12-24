@@ -32,7 +32,9 @@ const mocks = vi.hoisted(() => {
         ? { status: "RUNNING", progress: 0, resultImages: null, error: null }
         : row;
     }),
-    createTask: vi.fn(() => ({ taskId: "ff-task" })),
+    createTask: vi.fn<(input: unknown) => Promise<{ taskId: string; warnings?: Array<string> }>>(
+      () => Promise.resolve({ taskId: "ff-task" }),
+    ),
     /* #5378：入队时把按工作流解析的超时写进 params，首帧等候读回它。 */
     findById: vi.fn(() => ({ params: {} })),
     upload: vi.fn(() => ({ name: "ff_ff-task.png" })),
@@ -52,6 +54,7 @@ vi.mock("~/lib/comfyui/enqueue", () => ({ cancelTask: mocks.cancelTask }));
 vi.mock("./client", () => ({ uploadImage: mocks.upload }));
 vi.mock("fs", () => ({ promises: { readFile: mocks.readFile } }));
 
+import { isRecord } from "~/lib/is-record";
 import { generatedRoot } from "~/lib/media/output-paths";
 
 const mod = await import("./firstframe");
@@ -199,5 +202,28 @@ describe("synthesizeFirstFrame 等的是库里那一行", () => {
     /* 原错误（CUDA out of memory）必须到达调用方，补偿的失败只被吞掉。 */
     await expect(mod.synthesizeFirstFrame(opts)).rejects.toThrow("CUDA out of memory");
     expect(mocks.cancelTask).toHaveBeenCalledWith("ff-task");
+  });
+});
+
+describe("synthesizeFirstFrame · 角色 LoRA", () => {
+  it("loras 随封装 values 下发，封装 warnings 原样回传", async () => {
+    mocks.rows.push(succeeded("/api/generated/ff-task/img_0.png"));
+    mocks.createTask.mockResolvedValueOnce({
+      taskId: "ff-task",
+      warnings: ["工作流只提供 1 个角色 LoRA 槽位，已按出场顺序应用前 1 个，忽略 1 个：lora-b"],
+    });
+    const loras = [
+      { name: "lora-a", strength: 0.9 },
+      { name: "lora-b", strength: 0.6 },
+    ];
+    const res = await mod.synthesizeFirstFrame({ ...opts, loras });
+    const input = mocks.createTask.mock.calls[0]?.[0];
+    if (!isRecord(input) || !isRecord(input.values)) {
+      throw new TypeError("createWorkflowRunTask 入参缺 values");
+    }
+    expect(input.values.loras).toEqual(loras);
+    expect(res.warnings).toEqual([
+      "工作流只提供 1 个角色 LoRA 槽位，已按出场顺序应用前 1 个，忽略 1 个：lora-b",
+    ]);
   });
 });

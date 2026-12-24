@@ -144,7 +144,7 @@
 
 | 档        | 命令                   | 配置                                                                       | 管什么                                                                                                                                                                                                                                                                                                                                                                                              |
 | --------- | ---------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 通用 lint | `pnpm run lint:oxlint` | `oxlint.parity.config.mjs`（判决配置；`oxlint.config.ts` 是同源的 IDE 面） | **820 条规则**的全量面：`src` / `tests` / `scripts` / `e2e` / `tools` / `.storybook` / 根配置文件（按判决配置去重后「至少有一处非 off」的规则名数；构成与逐批出处见 `docs/audits/2026-11-04-oxlint-t1-burndown.md` §四，文档里的这个数由 `tests/product-doc-number-parity.test.ts` 对着配置现场核对；「全规则档」那 35 条规则本体在 `scripts/lib/oxlint-full-ruleset-stock.mjs`，逐文件挂账已清零） |
+| 通用 lint | `pnpm run lint:oxlint` | `oxlint.parity.config.mjs`（判决配置；`oxlint.config.ts` 是同源的 IDE 面） | **875 条规则**的全量面：`src` / `tests` / `scripts` / `e2e` / `tools` / `.storybook` / 根配置文件（按判决配置去重后「至少有一处非 off」的规则名数；构成与逐批出处见 `docs/audits/2026-11-04-oxlint-t1-burndown.md` §四，文档里的这个数由 `tests/product-doc-number-parity.test.ts` 对着配置现场核对；「全规则档」那 35 条规则本体在 `scripts/lib/oxlint-full-ruleset-stock.mjs`，逐文件挂账已清零） |
 
 零警告语义由 oxlint `--deny-warnings` 承担。**#3438 起死 disable 指令也有执行者**：
 `oxlint.parity.config.mjs` 的 `options.reportUnusedDisableDirectives = "warn"` 让所有拿这份判决
@@ -599,7 +599,7 @@ jsPlugin 承接，`react-hooks/*` 12 条已随退役删除。oxlint 现已原生
     工具侧同批跟上：PR 标题不再带「`(` + `#` + 数字 + ``)`」、squash 提交信息因此不带 tracker 号、
     关单只由 `--close-issue` 参数驱动（标题取号只是它的并集来源之一，参数单独够用）。
     执行者：`scripts/gates/check-issue-refs.mjs`（纯文本、零网络；改动面只看新增行，命中即阻断；
-    `--all` 是存量读数档，列出不判红；改动面取不到退 2，不冒充"都干净"）。
+    `src/server/mcp/**`例外：工具描述原样外发给 AI 客户端，改动任一文件即整文件判、存量旧号也不放过；`--all` 是存量读数档，列出不判红；改动面取不到退 2，不冒充"都干净"）。
     口径与替代写法三条见 [13-提交与-code-review.md](docs/standards/13-提交与-code-review.md) §13.13。
 
 35. **代码按第 19 章的两把尺写：新代码按目标值，存量只减不增，豁免一条是一条**（规范正文见

@@ -172,6 +172,66 @@ export function failureLines(text, budget = WINDOW_BUDGET + ERROR_BUDGET) {
   };
 }
 
+/** 关键错误行的识别：命中这些形状的行通常就是「为什么红」的第一手证据。 */
+const KEY_LINE_RE =
+  /(?:##\[error\]|Error:|Build error occurred|Failed to compile|ELIFECYCLE|FAIL(?:\s|$)|AssertionError|TypeError|ReferenceError|SyntaxError|Cannot find module|ERR_MODULE_NOT_FOUND|ERR_PNPM|error TS\d+|\bERROR\b|panic\b|Caused by:|Traceback \(most recent call last\)|Process completed with exit code [1-9])/i;
+
+/** 关键行最多贴几条：只给定位线索，不把窗口再抄一遍。 */
+export const MAX_KEY_LINES = 12;
+
+/** 关键行总字节上限，避免超长堆栈把正文预算挤爆。 */
+export const KEY_LINES_BUDGET = 2 * 1024;
+
+/**
+ * 从日志里抽出“疑似关键行”（去重、限条数/字节）。
+ *
+ * @param {string} text 已脱敏/已归一的日志正文
+ * @param {number} [limit]
+ * @returns {string[]}
+ */
+export function extractKeyLines(text, limit = MAX_KEY_LINES) {
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（调用方可能传未声明空值）
+  const lines = String(text ?? "").split("\n");
+  /** @type {string[]} */
+  const picked = [];
+  const seen = new Set();
+  for (const raw of lines) {
+    const line = raw.trimEnd();
+    if (!line.trim()) {
+      continue;
+    }
+    if (!KEY_LINE_RE.test(line)) {
+      continue;
+    }
+    // 跳过纯噪声：GH 注解时间戳前缀后的 "Process completed..." 仍保留（它说明退出码），
+    // 但重复的同一行不重复贴。
+    const key = line.trim();
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    picked.push(
+      line.length > MAX_LINE_CHARS ? `${line.slice(0, MAX_LINE_CHARS)}…（本行已截短）` : line,
+    );
+    if (picked.length >= limit) {
+      break;
+    }
+  }
+  // 字节封顶
+  /** @type {string[]} */
+  const kept = [];
+  let bytes = 0;
+  for (const line of picked) {
+    const cost = Buffer.byteLength(line, "utf8") + 1;
+    if (bytes + cost > KEY_LINES_BUDGET) {
+      break;
+    }
+    kept.push(line);
+    bytes += cost;
+  }
+  return kept;
+}
+
 /**
  * 把一次日志取数渲染成正文里的两节：**失败行** + **完整日志**。
  *
@@ -232,18 +292,30 @@ export function renderLogReadout(
   /** @param {number} redBudget 红色那一节可用的字节 @param {boolean} inline 是否内联完整日志 @returns {string} 整段读数 */
   const build = (redBudget, inline) => {
     const win = failureLines(clean, redBudget);
+    const keyLines = extractKeyLines(clean);
     const head = [
       "## 失败日志（平台原样摘录，已脱敏）",
       "",
       `- 失败 job：${failed.map((j) => `「${String(j.name ?? "(未命名 job)")}」`).join("、") || "(读不到名字)"}`,
       `- 完整日志：${bytes} 字节 · ${String(clean.split("\n").length)} 行`,
       "",
-      "### 红的那部分（`##[error]` 注解 + 失败 step 窗口）",
+      "### 怎么看（先看关键行，再看窗口尾部）",
+      "",
+      "- `失败注解` 只收 `##[error]` 行，很多时候只有 `Process completed with exit code 1`；**真实根因通常在失败窗口尾部或下方关键行里**。",
+      "- 若窗口被截断，优先看“疑似关键行”和窗口尾部；完整证据见附件/完整日志。",
       "",
     ];
+    const keyBlock = keyLines.length
+      ? ["### 疑似关键行（自动提取，按出现顺序）", "", "```text", ...keyLines, "```", ""]
+      : [
+          "### 疑似关键行（自动提取，按出现顺序）",
+          "",
+          "未自动识别到明显错误行（可直接看下方失败窗口尾部/完整日志）。",
+          "",
+        ];
     const errors = win.errors.length
       ? [
-          "**失败注解**：",
+          "### 失败注解（`##[error]`）",
           "",
           "```text",
           ...win.errors,
@@ -253,9 +325,14 @@ export function renderLogReadout(
             ? [`其余 ${String(win.omittedErrors)} 条注解未贴（见完整日志）。`, ""]
             : []),
         ]
-      : ["**失败注解**：这一份日志里没认出 `##[error]` 行 —— 看下面的窗口与完整日志。", ""];
+      : [
+          "### 失败注解（`##[error]`）",
+          "",
+          "这一份日志里没认出 `##[error]` 行（这不代表没失败）；请以下方失败窗口/关键行为准。",
+          "",
+        ];
     const windowLines = [
-      `**失败窗口**（从第 ${String(win.startLine)} 行起 · 共 ${String(win.totalLines)} 行${win.truncated ? " · 已按字节预算截到首尾" : ""}）：`,
+      `### 失败窗口（从第 ${String(win.startLine)} 行起 · 共 ${String(win.totalLines)} 行${win.truncated ? " · 已按字节预算截到首尾" : ""}）`,
       "",
       "```text",
       ...win.lines,
@@ -292,7 +369,7 @@ export function renderLogReadout(
             "附件随本单发布后即可下载——**不需要出站 GitHub，也不需要 `gh`**；",
             "正文里的红色窗口不变，完整正文以附件为准。",
           ];
-    return [...head, ...errors, ...windowLines, ...tail].join("\n");
+    return [...head, ...keyBlock, ...errors, ...windowLines, ...tail].join("\n");
   };
   /* 红色那一节按预算逐次收紧，直到整段读数落进 LOG_BODY_BUDGET：静默超界会让
    * 建单 POST 直接被平台拒（正文硬上限，ISSUE #2248 的同一条量纲）。内联完整日志

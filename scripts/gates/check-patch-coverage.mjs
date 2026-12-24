@@ -2,20 +2,26 @@
 /**
  * check-patch-coverage.mjs — 「这次 diff 里新增/改动的行有没有被测过」的判据（规范 §11.7）。
  *
- * 分母口径写死在这里并被用例钉住：`src/` 下 ts/tsx 的新增/改动非空非注释行 ∩ lcov
- * 可执行行（`DA:`）；不含测试自身、`.d.ts`、`src/generated/`、`docs/api/`。lcov 整份缺失
- * 的文件全部改动行算未覆盖（「没进报告」≠「测过了」）；行内 `// coverage-exempt: <理由 ≥ 12 字>`
- * 计入已解释并单独报。
+ * 分母口径写死在这里并被用例钉住：`src/` 下 ts/tsx 的新增/改动非空非注释行 ∩
+ * `coverage.include`（与 vitest 收集面同源）∩ lcov 可执行行（`DA:`）；不含测试自身、
+ * `.d.ts`、`src/generated/`、`docs/api/`。不在 `coverage.include` 里的改动文件单列为
+ * 「不在覆盖率量程内」、不计分母；lcov 整份缺失的文件全部改动行算未覆盖（「没进报告」≠
+ * 「测过了」）；行内 `// coverage-exempt: <理由 ≥ 12 字>` 计入已解释并单独报。
  *
  * 退出码：0 = 读了且给出读数（默认退 0，哪怕 0%）；1 = `--strict <pct>` 在场且低于阈值；
  * 2 = 没跑起来（lcov 读不到 / base 解析不了）。PR 档由 GA `pr-gate.yml` 的受影响用例显式
  * 带 `--strict`，脚本本身不设默认阈值；`--lcov-dir` 无数据但 diff 无分母内代码行时退 0。
  */
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import process from "node:process";
 
 import { runGateStep } from "../launcher-core/shell.mjs";
+import { COVERAGE_EXCLUDE, COVERAGE_INCLUDE } from "./coverage/include.mjs";
+
+const require = createRequire(import.meta.url);
+const { globToRegExp } = require("./check-format.cjs");
 
 /** 分母口径的**目录/文件排除**（写死在这里 = 口径的唯一出处；用例钉住）。
  *  纯类型/常量模块没法机械识别 —— v8 对它们要么不产 DA 条目（天然出局），要么
@@ -30,12 +36,37 @@ const DENOMINATOR_EXCLUDES = [
 /** 分母口径的**包含**形状：`src/**` 的 ts/tsx（其它根不在 patch 的量程里）。 */
 const DENOMINATOR_INCLUDE = /^src\/.+\.tsx?$/;
 
+/** 配置里的 glob 是 gitignore 风格转义（圆括号/方括号），磁盘路径不是 —— 匹配前先脱转义。 */
+/** @param {string} g */
+const unescapeGlob = (g) => g.replaceAll("\\", "");
+const COVERAGE_INCLUDE_RES = COVERAGE_INCLUDE.map((g) => globToRegExp(unescapeGlob(g)));
+const COVERAGE_EXCLUDE_RES = COVERAGE_EXCLUDE.map((g) => globToRegExp(unescapeGlob(g)));
+
 /**
  * @param {string} rel POSIX 相对路径
- * @returns {boolean} 这份文件在不在 patch 覆盖率的分母里
+ * @returns {boolean} 这份文件在不在覆盖率收集面（`coverage.include`）里
+ */
+export function inCoverageScope(rel) {
+  return (
+    COVERAGE_INCLUDE_RES.some((re) => re.test(rel)) &&
+    !COVERAGE_EXCLUDE_RES.some((re) => re.test(rel))
+  );
+}
+
+/**
+ * @param {string} rel POSIX 相对路径
+ * @returns {boolean} 仅按路径形状判断是否属于 src 源码面（不看收集面）
+ */
+function inStructuralDenominator(rel) {
+  return DENOMINATOR_INCLUDE.test(rel) && !DENOMINATOR_EXCLUDES.some((re) => re.test(rel));
+}
+
+/**
+ * @param {string} rel POSIX 相对路径
+ * @returns {boolean} 这份文件在不在 patch 覆盖率的分母里（src 源码面 ∩ coverage.include）
  */
 export function inDenominator(rel) {
-  return DENOMINATOR_INCLUDE.test(rel) && !DENOMINATOR_EXCLUDES.some((re) => re.test(rel));
+  return inStructuralDenominator(rel) && inCoverageScope(rel);
 }
 
 /**
@@ -201,18 +232,24 @@ export function mergeLcovMaps(maps) {
  * （注释与空行天然不在 DA 里，交点自动剔除）。
  *
  * @param {{diffText: string, lcovMaps: Array<Map<string, Map<number, number>>>}} input
- * @returns {{perFile: Array<{file: string, changed: number, uncoveredCount: number, uncoveredLines: Array<number>, exemptedCount: number, exemptedLines: Array<number>, missing: boolean}>, total: number, covered: number, exempted: number}}
+ * @returns {{perFile: Array<{file: string, changed: number, uncoveredCount: number, uncoveredLines: Array<number>, exemptedCount: number, exemptedLines: Array<number>, missing: boolean}>, outOfScope: string[], total: number, covered: number, exempted: number}}
  */
 export function computePatchCoverage({ diffText, lcovMaps }) {
   const changed = parseChangedLines(diffText);
   const lcov = mergeLcovMaps(lcovMaps);
   /** @type {Array<{file: string, changed: number, uncoveredCount: number, uncoveredLines: Array<number>, exemptedCount: number, exemptedLines: Array<number>, missing: boolean}>} */
   const perFile = [];
+  /** @type {string[]} */
+  const outOfScope = [];
   let total = 0;
   let covered = 0;
   let exempted = 0;
   for (const [file, lineMap] of changed) {
-    if (!inDenominator(file)) {
+    if (!inStructuralDenominator(file)) {
+      continue;
+    }
+    if (!inCoverageScope(file)) {
+      outOfScope.push(file);
       continue;
     }
     const daLines = lcov.get(file);
@@ -245,7 +282,8 @@ export function computePatchCoverage({ diffText, lcovMaps }) {
     exempted += exemptedLines.length;
   }
   perFile.sort((a, b) => b.uncoveredCount - a.uncoveredCount || a.file.localeCompare(b.file));
-  return { perFile, total, covered, exempted };
+  outOfScope.sort();
+  return { perFile, outOfScope, total, covered, exempted };
 }
 
 /**
@@ -262,8 +300,7 @@ function diffAgainstBase(cwd, baseRef) {
     stdio: ["ignore", "pipe", "ignore"],
     echo: false,
   });
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  const base = mb.status === 0 ? String(mb.stdout ?? "").trim() : "";
+  const base = mb.status === 0 ? String(mb.stdout).trim() : "";
   if (base === "") {
     return null;
   }
@@ -274,8 +311,7 @@ function diffAgainstBase(cwd, baseRef) {
     stdio: ["ignore", "pipe", "ignore"],
     echo: false,
   });
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  return diff.status === 0 ? String(diff.stdout ?? "") : null;
+  return diff.status === 0 ? String(diff.stdout) : null;
 }
 
 /** 输出末 N 行的截断（读数里的行号列表照同一条预算裁）。 */
@@ -367,12 +403,16 @@ export function main(argv, cwd = process.cwd()) {
     return 2;
   }
 
-  const { perFile, total, covered, exempted } = computePatchCoverage({ diffText, lcovMaps });
+  const { perFile, outOfScope, total, covered, exempted } = computePatchCoverage({
+    diffText,
+    lcovMaps,
+  });
   const pct = total === 0 ? null : (covered / total) * 100;
   const missingCount = perFile.filter((f) => f.missing).length;
 
   process.stdout.write(
-    `[patch-coverage] 分母口径：src/** 的 .ts/.tsx（不含 *.test.*、*.d.ts、src/generated、docs/api）；` +
+    `[patch-coverage] 分母口径：src/** ∩ coverage.include 的 .ts/.tsx` +
+      "（不含 *.test.*、*.d.ts、src/generated、docs/api）；" +
       "行 = 本次 diff 新增/改动的代码行 ∩ lcov 可执行行（DA）\n",
   );
   process.stdout.write(
@@ -382,6 +422,13 @@ export function main(argv, cwd = process.cwd()) {
       `${exempted > 0 ? `；另有 ${exempted} 行用 coverage-exempt 标为已解释` : ""}
 `,
   );
+  if (outOfScope.length > 0) {
+    const shown = outOfScope.slice(0, 10).join("、");
+    process.stdout.write(
+      `[patch-coverage] 另有 ${outOfScope.length} 份改动文件不在 coverage.include 量程内（不计分母）：` +
+        `${shown}${outOfScope.length > 10 ? ` … 等 ${outOfScope.length} 份` : ""}\n`,
+    );
+  }
   const offenders = perFile.filter((f) => f.uncoveredCount > 0);
   if (offenders.length === 0) {
     process.stdout.write("[patch-coverage] 这次 diff 的改动行全部有读数且被覆盖。\n");

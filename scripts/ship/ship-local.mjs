@@ -35,10 +35,21 @@ import {
   rerunCiPreReadout,
   probeRemoteRef,
   classifyCommitBudgetTimeout,
+  remoteRefMovedLine,
+  remoteMovedAdviceLines,
+  logParallelSessionAdvice,
+  currentBranchAndRemote,
 } from "./ship-local-parts.mjs";
 
 export { parsePorcelain, staleBaseReading } from "./ship-local-parts.mjs";
-export { rerunCiPreReadout, probeRemoteRef };
+export {
+  rerunCiPreReadout,
+  probeRemoteRef,
+  remoteRefMovedLine,
+  remoteMovedAdviceLines,
+  logParallelSessionAdvice,
+  currentBranchAndRemote,
+};
 
 /**
  * push 失败那一行的**统一出口**（ISSUE #4753）：先分「被墙钟预算砍」这一形，
@@ -87,30 +98,6 @@ export function pushFailureCode(result, ctx) {
   return pushRejectedKind(classifyPushFailure(result?.stdout, result?.stderr, ctx))
     ? CODE.PUSH_REJECTED
     : CODE.RED;
-}
-
-/**
- * ref 冲突的**补一句读数**：本地跟踪引用与远端当前那一笔不一样时念出来（ISSUE #5490）。
- *
- * 分成一句单独的话而不是塞进 {@link pushFailureNote}：后者是「下一动作」，这里是
- * 「当时那两笔 sha 各是什么」—— 一条读数、一条出口，读的人不必在一句话里拆两件事。
- * 两笔有一笔取不到、或本来就相同 ⇒ 一个字也不说（不冒充读数）。
- *
- * @param {{aheadCount: number | null, remoteSha: string | null, trackedSha: string | null}} probe
- *   {@link probeRemoteRef} 的读数
- * @param {{remote: string | null, branch: string}} ctx
- * @returns {string | null} 念这一行的正文（不含 `[ship]` 前缀）；没读数时 null
- */
-export function remoteRefMovedLine(probe, { remote, branch }) {
-  const { remoteSha, trackedSha } = probe;
-  if (!remote || !remoteSha || !trackedSha || remoteSha === trackedSha) {
-    return null;
-  }
-  return (
-    `这条 ref 的远端顶端是 ${short(remoteSha)}，而本地跟踪引用（refs/remotes/${remote}/${branch}）` +
-    `还停在 ${short(trackedSha)} —— 两份读数不一致，说明本地这份检出看到的不是远端现在那一笔` +
-    "（并发会话往同一条 ref 推过东西）。并哪几笔进来是人判，脚本不自动 pull / rebase。"
-  );
 }
 
 /**

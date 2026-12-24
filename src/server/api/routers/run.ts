@@ -36,6 +36,7 @@ import {
   reviseScript,
 } from "~/server/agent/review";
 import { kickEngine, missingProductionError, applyControlMutation } from "./run-parts";
+import { validateRunStartWorkflows } from "~/server/agent/run-start-workflows";
 import { bindEpisodeToProject } from "~/server/workshop/repository";
 
 const approvalModeEnum = z.enum(APPROVAL_MODES);
@@ -92,11 +93,18 @@ export const runRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      const row = await productionRepository.getForUser(ctx.user.id, input.projectId);
+      if (!row) {
+        throw missingProductionError();
+      }
+      const currentRun = normalizeProductionRun(row.run);
+      const workflows = await validateRunStartWorkflows({
+        current: currentRun,
+        defaultsRaw: row.workflowDefaults,
+        input,
+        userId: ctx.user.id,
+      });
       if (input.episodeId !== undefined || input.scriptMarkdown !== undefined) {
-        const row = await productionRepository.getForUser(ctx.user.id, input.projectId);
-        if (!row) {
-          throw missingProductionError();
-        }
         if (input.episodeId !== undefined) {
           try {
             await bindEpisodeToProject({
@@ -120,8 +128,13 @@ export const runRouter = createTRPCRouter({
           });
         }
       }
+      const startInput = {
+        ...input,
+        imageWorkflowId: workflows.imageWorkflowId,
+        videoWorkflowId: workflows.videoWorkflowId,
+      };
       const result = await applyControlMutation(ctx.user.id, input.projectId, (current) =>
-        runStartDecision(current, input),
+        runStartDecision(current, startInput),
       );
       if (result.wrote) {
         kickEngine(ctx.user.id, input.projectId);

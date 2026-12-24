@@ -11,9 +11,11 @@
 import { TRPCError } from "@trpc/server";
 import { db } from "~/lib/db";
 import { filmRepository, filmShotRepository } from "~/lib/core/repository";
+import { productionRepository } from "~/lib/core/repository-production";
 import { logger } from "~/lib/core/logger";
 import { cancelTask } from "~/lib/comfyui/enqueue";
-import { asRecord } from "~/lib/is-record";
+import { asRecord, isRecord } from "~/lib/is-record";
+import { collectCharacterLoras } from "~/lib/workshop/character-loras";
 import { errorText } from "~/lib/error-message";
 
 import { appendFilmLog } from "./film-log";
@@ -27,7 +29,99 @@ export type { CreateFilmFromProjectInput } from "./film-create";
 export { createFilm, createFilmFromProject } from "./film-create";
 
 // ── start (autopilot) ───────────────────────────────────────
-export async function startFilm(id: string, opts: { skipCompose?: boolean } = {}) {
+function warningsResult(warnings: ReadonlySet<string>): { warnings?: Array<string> } | undefined {
+  if (warnings.size === 0) {
+    return undefined;
+  }
+  return { warnings: [...warnings] };
+}
+
+type StartFilmShot = Awaited<ReturnType<typeof filmShotRepository.listByFilm>>[number];
+type ProductionRow = NonNullable<Awaited<ReturnType<typeof productionRepository.getForUser>>>;
+
+function productionCharactersOf(row: ProductionRow | null): Array<unknown> {
+  return row !== null && Array.isArray(row.characters) ? row.characters : [];
+}
+
+function characterIdsForProductionShot(
+  row: ProductionRow | null,
+  shotId: StartFilmShot["shotId"],
+): Array<string> {
+  if (row === null || typeof shotId !== "string" || shotId === "" || !Array.isArray(row.shots)) {
+    return [];
+  }
+  for (const raw of row.shots) {
+    if (!isRecord(raw) || raw.id !== shotId) {
+      continue;
+    }
+    const ids = raw.characterIds;
+    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
+  }
+  return [];
+}
+
+async function loadFilmProduction(
+  userId: string,
+  projectId: string | null,
+): Promise<ProductionRow | null> {
+  if (!projectId) {
+    return null;
+  }
+  try {
+    return (await productionRepository.getForUser(userId, projectId)) ?? null;
+  } catch (error: unknown) {
+    logger.warn(
+      `[film] 读取项目角色 LoRA 失败（project=${projectId}）：${errorText(error, "读取失败")}`,
+    );
+    return null;
+  }
+}
+
+async function prepareStartFilmShot(input: {
+  filmId: string;
+  shot: StartFilmShot;
+  userId: string;
+  wantLipSync: boolean;
+}): Promise<{ audioPrepError: string; params: StartFilmShot["params"] }> {
+  if (input.wantLipSync) {
+    const prepared = await prepareShotAudio({
+      filmId: input.filmId,
+      params: input.shot.params,
+      shotId: input.shot.id,
+      userId: input.userId,
+    });
+    if (prepared.audioPath !== "") {
+      return {
+        audioPrepError: "",
+        params: { ...asRecord(input.shot.params), audioPath: prepared.audioPath },
+      };
+    }
+    if (prepared.error !== "") {
+      return { audioPrepError: prepared.error, params: input.shot.params };
+    }
+  }
+  return { audioPrepError: "", params: input.shot.params };
+}
+
+async function recordShotWarnings(
+  id: string,
+  shotOrder: number,
+  shotWarnings: ReadonlyArray<string> | undefined,
+  collected: Set<string>,
+): Promise<void> {
+  if (shotWarnings === undefined) {
+    return;
+  }
+  for (const warning of shotWarnings) {
+    collected.add(warning);
+    await appendFilmLog(id, "warn", `镜头 ${shotOrder + 1} 参数未生效：${warning}`);
+  }
+}
+
+export async function startFilm(
+  id: string,
+  opts: { skipCompose?: boolean } = {},
+): Promise<{ warnings?: Array<string> } | undefined> {
   const film = await filmRepository.findById(id);
   if (!film) {
     throw new TRPCError({ code: "NOT_FOUND", message: "影片不存在" });
@@ -58,6 +152,8 @@ export async function startFilm(id: string, opts: { skipCompose?: boolean } = {}
   /* 配了口型工作流的影片才走「先等对白音轨」的前置（ISSUE #6262）：没配的影片
    * 保持既有顺序（视频先起、TTS 后起），不为自己不消费的音频多等一轮。 */
   const wantLipSync = lipSyncWorkflowTemplate() !== null;
+  const warnings = new Set<string>();
+  const production = await loadFilmProduction(film.userId, film.projectId);
 
   for (const shot of shots) {
     /* 每轮先重读影片状态（ISSUE #3867）：用户在逐镜提交中途取消（或影片已因
@@ -66,32 +162,28 @@ export async function startFilm(id: string, opts: { skipCompose?: boolean } = {}
     const current = await filmRepository.findById(id);
     if (current?.status !== "GENERATING") {
       await appendFilmLog(id, "warn", "影片已不在生成中，停止提交剩余镜头");
-      return;
+      return warningsResult(warnings);
     }
     try {
       /* 口型前置（ISSUE #6262）：配了口型工作流时，先让本镜对白音轨落盘，
        * 再提交视频；TTS 失败 / 超时只记回落提示，视频照走 i2v。 */
-      let shotParams = shot.params;
-      let audioPrepError = "";
-      if (wantLipSync) {
-        const prepared = await prepareShotAudio({
-          filmId: id,
-          params: shot.params,
-          shotId: shot.id,
-          userId: film.userId,
-        });
-        if (prepared.audioPath !== "") {
-          shotParams = { ...asRecord(shot.params), audioPath: prepared.audioPath };
-        } else if (prepared.error !== "") {
-          audioPrepError = prepared.error;
-        }
-      }
+      const { audioPrepError, params: shotParams } = await prepareStartFilmShot({
+        filmId: id,
+        shot,
+        userId: film.userId,
+        wantLipSync,
+      });
+      const loras = collectCharacterLoras(
+        productionCharactersOf(production),
+        characterIdsForProductionShot(production, shot.shotId),
+      );
       const generated = await generateVideoShot(
         film.userId,
         {
           prompt: shot.prompt,
           negative: shot.negative,
           params: shotParams,
+          ...(loras.length === 0 ? {} : { loras }),
         },
         { projectId: film.projectId, shotId: shot.shotId },
       );
@@ -114,6 +206,7 @@ export async function startFilm(id: string, opts: { skipCompose?: boolean } = {}
             `镜头 ${shot.order + 1} 口型回落：${generated.lipSyncFallback}`,
           );
         }
+        await recordShotWarnings(id, shot.order, generated.warnings, warnings);
         /* 逐镜对白（ISSUE #5244）：有 ttsParams 才起任务，失败只记日志、不改视频镜头态。
          * 口型影片已在视频前等过音轨（上面的 prepareShotAudio），这里不再重复起任务。 */
         if (!wantLipSync) {
@@ -149,6 +242,7 @@ export async function startFilm(id: string, opts: { skipCompose?: boolean } = {}
   // 后台监看 → 合成（循环 rejection 的就地收口在 watchFilm 里那道 .catch，#4216；
   // 交接重读段的守卫见 watchFilm 开头，#4220 —— 两段合起来 watchFilm 不 reject）。
   void watchFilm(id, { skipCompose: opts.skipCompose === true });
+  return warningsResult(warnings);
 }
 
 // ── watch + update：拆到 film-watch.ts（文件行数硬闸，#4595）─────────

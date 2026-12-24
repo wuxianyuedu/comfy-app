@@ -29,8 +29,8 @@ import { createWorkflowRunTask } from "~/lib/workshop/workflow-run.server";
 import { isTerminalTaskStatus } from "~/lib/task-state";
 import { logger } from "~/lib/core/logger";
 import { errorText } from "~/lib/error-message";
-import { createFilmFromProject, startFilm } from "~/server/film/orchestrator";
 import { startRun as startWorkshopRun } from "~/server/workshop/orchestrator";
+import { renderWorkshopShotVideo, withWarnings } from "./workshop-media-video";
 import { createAudioMediaMethods } from "~/server/api/workshop-audio-executor";
 import {
   createCatalogMediaMethods,
@@ -283,17 +283,14 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor & CatalogMediaMe
         result.imageUrl,
         resolved.prompt,
       );
-      return { status: "succeeded", imageUrl: result.imageUrl, taskId: result.taskId, seed };
+      return withWarnings(
+        { status: "succeeded", imageUrl: result.imageUrl, taskId: result.taskId, seed },
+        result.warnings,
+      );
     },
     async renderShotVideo(input: RenderShotVideoInput): Promise<RenderShotVideoResult> {
-      const { projectId, userId } = await resolveOwner(input.sessionId);
-      const created = await createFilmFromProject({
-        userId,
-        projectId,
-        shotIds: [input.shotId],
-      });
-      await startFilm(created.id, { skipCompose: true });
-      return { status: "submitted", taskId: created.id };
+      const owner = await resolveOwner(input.sessionId);
+      return renderWorkshopShotVideo(input, owner);
     },
 
     async startRun({ sessionId, ...runInput }) {
@@ -316,7 +313,7 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor & CatalogMediaMe
         }
         const resolved = resolveImagePrompt(input, state, shot, character);
         const seed = input.seed ?? randomSeed();
-        const { taskId } = await createWorkflowRunTask({
+        const { taskId, warnings } = await createWorkflowRunTask({
           userId,
           workflowId,
           projectId,
@@ -337,7 +334,7 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor & CatalogMediaMe
         /* 回写挂在后台（不 await）：提交那一跳 2 秒内回 taskId（验收口径），
          * 产物落镜头 / 角色由后台等待补齐，对客户端透明。 */
         waitImageTaskAndWriteBack(taskId, input, resolved.prompt);
-        return { status: "submitted", taskId, seed };
+        return withWarnings({ status: "submitted", taskId, seed }, warnings);
       } catch (error) {
         return { status: "failed", error: errorText(error, "提交生图任务") };
       }

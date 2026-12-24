@@ -3,8 +3,7 @@
 // 供 MCP 工具与（未来的）界面共享调用。仅依赖本目录下的本地模块 +
 // 纯函数模块（script-parser / script-parse / prompt-builder），不触碰
 // `server-only` / `~/env`，故 stdio 与 Next HTTP 双 transport 共用。
-import type { Character, Shot } from "~/lib/workshop/types";
-import { advancePipelineStage } from "~/lib/workshop/types";
+import { advancePipelineStage, type Character, type Shot } from "~/lib/workshop/types";
 import {
   estimateRunCost,
   type CostUnitPrices,
@@ -38,7 +37,9 @@ import {
   resolveOwnerUserId,
   writeProductionRun,
 } from "./production-bridge";
+import { prepareStartRunInput } from "./run-start-workflows";
 import { completeWorkshopLLM, getWorkshopLLMConfig } from "./llm";
+import { runWorkshopScriptBatches } from "./orchestrator-script-batches";
 import * as repo from "./repository";
 import {
   buildScriptMessages,
@@ -52,13 +53,13 @@ import type { WorkshopSessionState } from "./types";
 
 // ── 阶段 0：会话与元信息 ───────────────────────────────────────
 
-/** 会话创建的去重窗口与指纹账（ISSUE #3852，见 createSession 内注释）。 */
+/** 会话创建的去重窗口与指纹账（见 createSession 内注释）。 */
 const CREATE_DEDUP_TTL_MS = 5 * 60_000;
 export type CreatedSession = { projectId: string; sessionId: string };
 type CreateFingerprintEntry = { at: number; session: Promise<CreatedSession> };
 
 function createFingerprintStore(): Map<string, CreateFingerprintEntry> {
-  /* 进程级的那一格用不带下划线的键名（#6444 清账）：它只是 globalThis 上的一个私有槽，
+  /* 进程级的那一格用不带下划线的键名（清账）：它只是 globalThis 上的一个私有槽，
    * 没有对外契约 —— 原来那两个前导下划线除了撞 `no-underscore-dangle` 没有别的作用。 */
   const g = globalThis as typeof globalThis & {
     workshopCreateDedupV1?: Map<string, CreateFingerprintEntry>;
@@ -68,7 +69,7 @@ function createFingerprintStore(): Map<string, CreateFingerprintEntry> {
 }
 
 export async function createSession(input: repo.CreateSessionInput = {}): Promise<CreatedSession> {
-  /* 重试去重（ISSUE #3852）：MCP 工具超时重试 / 模型对同一指令二次调用时，
+  /* 重试去重：MCP 工具超时重试 / 模型对同一指令二次调用时，
    * 参数逐字相同——按参数指纹在短窗口内返回既有会话，不再重复建
    * 「会话 + 项目 + production」三件套。显式绑 projectId 的调用同样参与：
    * 重试重复绑定无害，返回同一会话。进程内 Map 即可（MCP 服务端单进程），
@@ -84,7 +85,7 @@ export async function createSession(input: repo.CreateSessionInput = {}): Promis
     input.episodeId ?? null,
   ]);
   const store = createFingerprintStore();
-  /* 机会性清理过期且未再命中的指纹（ISSUE #3953 / #3850）：避免多样化/自动化
+  /* 机会性清理过期且未再命中的指纹：避免多样化/自动化
    * 创建流量下历史 key 永久驻留；只删已过 TTL 的条目，不影响窗口内复用语义。 */
   const now = Date.now();
   for (const [key, entry] of store.entries()) {
@@ -103,7 +104,7 @@ export async function createSession(input: repo.CreateSessionInput = {}): Promis
     }
     store.delete(dedupKey);
   }
-  /* 先占位后创建（ISSUE #3908）：指纹在创建完成**之前**就写进账本，
+  /* 先占位后创建：指纹在创建完成**之前**就写进账本，
    * 并发同参调用共享同一次创建（各拿到同一个 promise），不再各自建一套。
    * 创建失败要把占位撤掉，否则 TTL 窗口内的后续重试会拿到同一个 rejection。 */
   const session = Promise.resolve(repo.createSession(input));
@@ -184,9 +185,10 @@ export async function startRun(
   if (!state.projectId) {
     throw new Error("会话未绑定项目，没有 run 可启动");
   }
+  const effectiveInput = await prepareStartRunInput(state.projectId, input);
   await bindEpisodeIfGiven(input.episodeId, state.projectId);
   const outcome = await mutateProductionRun(state.projectId, (current) =>
-    runStartDecision(current, input, "mcp"),
+    runStartDecision(current, effectiveInput, "mcp"),
   );
   if (!outcome) {
     throw new Error("会话绑定的项目还没有生产数据（先在工坊产出内容再启动）");
@@ -249,7 +251,7 @@ export async function controlRun(
 }
 
 /**
- * 执行前预估（ISSUE #6265，只读）：按当前镜头数投影「这一集大概要跑多少次生成」，
+ * 执行前预估（只读）：按当前镜头数投影「这一集大概要跑多少次生成」，
  * 用与事后归集**同一把尺**（`estimateRunCost` 共享 `priceCounts`）折成费用。
  * 不写库、不起生成。每次生成的 GPU 秒 / API 次数由调用方给（本机 ComfyUI 档传 `localOnly`
  * ⇒ 费用如实落 null + 「本机 GPU，无按次成本」，不冒充 0 元 远端价）。
@@ -313,7 +315,7 @@ async function generateScriptImpl(id: string, force = false) {
   if (!state.idea.trim()) {
     throw new Error("请先设置 idea（灵感 / 梗概）再生成脚本");
   }
-  /* 幂等闸（ISSUE #3852）：已有剧本时，重试 / 二次指令不再重跑 LLM（重复
+  /* 幂等闸：已有剧本时，重试 / 二次指令不再重跑 LLM（重复
    * token 消耗 + 整幅覆盖）；显式 force 才重新生成。 */
   if (
     !force &&
@@ -379,7 +381,7 @@ async function extractCharactersImpl(id: string, force = false) {
   if (state.meta.scriptMarkdown === undefined || state.meta.scriptMarkdown.trim() === "") {
     throw new Error("请先生成 / 设置脚本再提取角色");
   }
-  /* 幂等闸（ISSUE #3852）：已有角色卡时重复调用不再重跑 LLM 提取（合并本身
+  /* 幂等闸：已有角色卡时重复调用不再重跑 LLM 提取（合并本身
    * 按 name 幂等，但外部调用是重复消耗）；显式 force 才重跑。 */
   if (!force && state.characters.length > 0) {
     return {
@@ -389,17 +391,21 @@ async function extractCharactersImpl(id: string, force = false) {
       characters: state.characters,
     };
   }
-  const cfg = await getWorkshopLLMConfig();
-  const text = await completeWorkshopLLM(
-    cfg,
-    buildExtractCharactersMessages(state.meta.scriptMarkdown),
-  );
-  const drafts = parseExtractedCharacters(text);
+  const { items: drafts, notice } = await runWorkshopScriptBatches({
+    script: state.meta.scriptMarkdown,
+    buildMessages: (batch) =>
+      buildExtractCharactersMessages(batch.text, {
+        partLabel: batch.label,
+        previousSummary: batch.previousSummary,
+        projectType: state.meta.type,
+      }),
+    parse: parseExtractedCharacters,
+  });
   const { list, added, skipped } = mergeCharacterDrafts(state.characters, drafts, []);
   state.characters = list;
   state.stage = advancePipelineStage(state.stage, "character");
   await repo.updateState(id, state, baseline);
-  return { added, skipped, total: list.length, characters: list };
+  return { added, skipped, total: list.length, characters: list, notice };
 }
 
 export async function extractCharacters(id: string, force = false) {
@@ -427,17 +433,21 @@ async function buildStoryboardImpl(id: string, force = false) {
   if (state.meta.scriptMarkdown === undefined || state.meta.scriptMarkdown.trim() === "") {
     throw new Error("请先生成 / 设置脚本再拆分分镜");
   }
-  /* 幂等闸（ISSUE #3852）：已有分镜时重复调用不再重跑 LLM；显式 force 才重拆。 */
+  /* 幂等闸：已有分镜时重复调用不再重跑 LLM；显式 force 才重拆。 */
   if (!force && state.shots.length > 0) {
     return { shotCount: state.shots.length, shots: state.shots, skipped: true };
   }
   const names = state.characters.map((c) => c.name);
-  const cfg = await getWorkshopLLMConfig();
-  const text = await completeWorkshopLLM(
-    cfg,
-    buildExtractShotsMessages(state.meta.scriptMarkdown, names),
-  );
-  const entries = parseExtractedShots(text);
+  const { items: entries, notice } = await runWorkshopScriptBatches({
+    script: state.meta.scriptMarkdown,
+    buildMessages: (batch) =>
+      buildExtractShotsMessages(batch.text, names, {
+        partLabel: batch.label,
+        previousSummary: batch.previousSummary,
+        projectType: state.meta.type,
+      }),
+    parse: parseExtractedShots,
+  });
   const shots = rebuildShotPrompts(
     buildShotsFromEntries(entries, 0, state.scenes, state.characters),
     state.scenes,
@@ -447,7 +457,7 @@ async function buildStoryboardImpl(id: string, force = false) {
   state.shots = shots;
   state.stage = advancePipelineStage(state.stage, "storyboard");
   await repo.updateState(id, state, baseline);
-  return { shotCount: shots.length, shots };
+  return { shotCount: shots.length, shots, notice };
 }
 
 export async function buildStoryboard(id: string, force = false) {
@@ -470,7 +480,7 @@ export async function setStoryboard(id: string, shots: Array<Shot>) {
 
 export type { WorkshopSessionState };
 
-/* #6444 拆件：核心叶子 / 剧本影响 / 媒体编排三份原样再导出，
+/* 拆件：核心叶子 / 剧本影响 / 媒体编排三份原样再导出，
  * `~/server/workshop/orchestrator` 的导入面零改动。 */
 export { rebuildCharacterPrompts, rebuildShotPrompts } from "./orchestrator-core";
 export * from "./orchestrator-media";

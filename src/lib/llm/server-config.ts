@@ -362,6 +362,6 @@ export function describeFetchFailure(e: unknown, cfg: LLMConfig): string {
 
 /**
  * 取「视觉评审」生效配置（P8-2）：模型名走 `pickVisionModelName`（显式指定 → 候选里
- * kind=image 那条 → 主 model），并按名字回查远端条目的连接参数（baseUrl / apiKey / 格式）。
- * 未单独配视觉模型时回落主 model，连接参数沿用主配置。
+ * 显式声明支持图片输入的模型），并按名字回查远端条目的连接参数（baseUrl / apiKey / 格式）。
+ * 没有任何能确认看图能力的模型时返回 null（调用方报可行动错误，不回落文本主模型）。
  */

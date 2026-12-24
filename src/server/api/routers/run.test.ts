@@ -66,13 +66,19 @@ import { createCallerFactory } from "~/server/api/trpc";
 import { asRecord, isPlainRecord } from "~/lib/is-record";
 import { runRouter } from "~/server/api/routers/run";
 import { productionRepository } from "~/lib/core/repository-production";
-import { DEFAULT_RUN_FILM_OPTIONS, scriptDigestOf } from "~/lib/production/run-types";
+import { scriptDigestOf } from "~/lib/production/run-types";
+import { normalizeProductionRun } from "~/lib/production/run-normalize";
 import { normalizeScriptReviewState } from "~/lib/production/review-types";
 import { getTestDb, seedUser } from "../../../../tests/helpers/test-db";
+import {
+  seedProductionWithWorkflows,
+  TEST_IMAGE_WORKFLOW_ID,
+  TEST_IMAGE_WORKFLOW_ID_ALT,
+  TEST_VIDEO_WORKFLOW_ID,
+} from "../../../../tests/helpers/run-workflows";
 import { errorEnvelope, makeCtx } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(runRouter);
-
 /** production 行的 shots JSON 列按记录视图读：只判「数组且条目是对象」，
  *  字段交给 expect 断言（写入端是引擎自己；损坏条目不参与断言）。 */
 function shotRows(row: { shots: unknown } | null | undefined): Array<Record<string, unknown>> {
@@ -92,7 +98,7 @@ beforeEach(() => {
   seedUser(tdb, { id: "user-a", email: "a@test.dev" });
 });
 
-/** 建一条生产数据行（工坊会写的那几列），返回其 id。 */
+/** 建一条生产数据行（工坊会写的那几列）+ 可用图类/视频类默认工作流，返回 id。 */
 async function seedProduction(
   id: string,
   over: Partial<{
@@ -101,19 +107,7 @@ async function seedProduction(
     shots: Array<unknown>;
   }> = {},
 ) {
-  await productionRepository.upsertForUser("user-a", {
-    id,
-    title: "T",
-    type: "short_video",
-    tone: "",
-    logline: "",
-    scriptMarkdown: over.scriptMarkdown ?? "",
-    scenes: [],
-    characters: over.characters ?? [],
-    shots: over.shots ?? [],
-    progress: { stage: "script", rendered: false },
-  });
-  return id;
+  return seedProductionWithWorkflows(tdb, "user-a", id, over);
 }
 
 describe("run.status", () => {
@@ -135,8 +129,7 @@ describe("run.status", () => {
 
 describe("run.start / 生命周期", () => {
   it("无生产数据 → PRECONDITION_FAILED + 可行动文案", async () => {
-    // 码必须是 4xx：写成裸 Error 会被归成 INTERNAL_SERVER_ERROR，界面只剩「出错了」，
-    // 而「先在工坊产出内容」这句可行动的提示到不了用户面前（硬规则 4）。
+    // 码必须是 4xx：写成裸 Error 会被归成 INTERNAL_SERVER_ERROR，而「先在工坊产出内容」这句可行动提示到不了用户面前。
     const env = await errorEnvelope(createCaller(makeCtx()).start({ projectId: "proj_x" }));
     expect(env.code).toBe("PRECONDITION_FAILED");
     expect(env.message).toContain("还没有生产数据");
@@ -159,7 +152,7 @@ describe("run.start / 生命周期", () => {
   it("图缺 → 启动后下一步 render_images（只列缺图的镜）", async () => {
     await seedProduction("proj_2", {
       scriptMarkdown: "# 剧本",
-      characters: [{ id: "c1" }],
+      characters: [{ id: "c1", portraitUrl: "/p.png", threeViewUrl: "/t.png" }],
       shots: [
         { id: "a", index: 1, prompt: "p", imageUrl: "/x.png" },
         { id: "b", index: 2, prompt: "p" },
@@ -273,12 +266,13 @@ describe("run.reviewShot / reviewCharacter / regenerateShot", () => {
   });
 
   it("regenerateShot：mode 非法被入参 schema 拒绝", async () => {
+    const badMode: unknown = "乱";
     await expect(
       createCaller(makeCtx()).regenerateShot({
         projectId: "proj_r",
         shotId: "s1",
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 故意喂不在枚举里的 mode：非法输入必须被闸拦下（线上载荷可绕过编译期类型）
-        mode: "乱" as "gacha",
+        // @ts-expect-error -- 故意传非法枚举值的运行期输入，验证 schema 闸门
+        mode: badMode,
       }),
     ).rejects.toThrow();
   });
@@ -485,8 +479,7 @@ describe("run.autoselectShot（FR-QA-04④ · #2612）", () => {
   });
 });
 describe("run 控制路由原子合并（#3960）", () => {
-  const engineProgress = {
-    ...DEFAULT_RUN_FILM_OPTIONS,
+  const engineProgress = normalizeProductionRun({
     stage: "shots" as const,
     log: [
       {
@@ -498,6 +491,8 @@ describe("run 控制路由原子合并（#3960）", () => {
     ],
     processedShotRev: { s1: 2 },
     reviewedShotRev: { s1: 1 },
+    repromptedShotIds: [],
+    unreviewedShotIds: [],
     reviewAttempts: { s1: 1 },
     scriptReviewDigest: "abcd1234",
     scriptReviewAttempts: 1,
@@ -507,7 +502,7 @@ describe("run 控制路由原子合并（#3960）", () => {
     currentStep: null,
     liveActivity: null,
     source: null,
-  };
+  });
 
   async function seedRunWithProgress(
     id: string,
@@ -519,12 +514,13 @@ describe("run 控制路由原子合并（#3960）", () => {
       shots: [{ id: "s1" }],
     });
     await productionRepository.updateRun("user-a", id, {
+      ...engineProgress,
       status,
       approvalMode: "stage",
       goal: "old-goal",
       awaitingStage: status === "awaiting_approval" ? "shots" : null,
-      imageWorkflowId: "img-old",
-      videoWorkflowId: "vid-old",
+      imageWorkflowId: TEST_IMAGE_WORKFLOW_ID,
+      videoWorkflowId: TEST_VIDEO_WORKFLOW_ID,
       videoFilmId: "",
       videoStartedAt: "",
       videoDoneAt: "",
@@ -532,7 +528,6 @@ describe("run 控制路由原子合并（#3960）", () => {
       autoReview: false,
       error: status === "running" ? "old-err" : null,
       updatedAt: "2026-01-01T00:00:00.000Z",
-      ...engineProgress,
     });
   }
 
@@ -558,12 +553,12 @@ describe("run 控制路由原子合并（#3960）", () => {
     const res = await createCaller(makeCtx()).start({
       projectId: "proj_s",
       goal: "new-goal",
-      imageWorkflowId: "img-new",
+      imageWorkflowId: TEST_IMAGE_WORKFLOW_ID_ALT,
       autoReview: true,
     });
     expect(res.run.status).toBe("running");
     expect(res.run.goal).toBe("new-goal");
-    expect(res.run.imageWorkflowId).toBe("img-new");
+    expect(res.run.imageWorkflowId).toBe(TEST_IMAGE_WORKFLOW_ID_ALT);
     expect(res.run.autoReview).toBe(true);
     expect(res.run.error).toBeNull();
     expect(res.run.stage).toBe("shots");

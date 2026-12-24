@@ -12,6 +12,8 @@ import {
   buildShotsFromEntries,
   buildExtractCharactersMessages,
   buildExtractShotsMessages,
+  EXTRACT_SHOTS_SYSTEM,
+  VALID_SHOT_TYPES,
 } from "./script-parse";
 import type { Character, Scene, StyleRef } from "./types";
 
@@ -366,12 +368,21 @@ describe("buildShotsFromEntries 条目写入分镜", () => {
 /* ── LLM 消息构建 ─────────────────────────────────────────── */
 
 describe("buildExtractCharactersMessages / buildExtractShotsMessages", () => {
-  it("system+user 两段式消息,超长剧本截断到 8000 字符", () => {
+  it("导出的分镜系统提示词含统一字段与景别/运镜词表", () => {
+    expect(EXTRACT_SHOTS_SYSTEM).toContain("cameraMove");
+    expect(EXTRACT_SHOTS_SYSTEM).toContain("durationSec");
+    expect(VALID_SHOT_TYPES).toContain("medium");
+  });
+
+  it("system+user 两段式消息，不再按 8000 字符硬切剧本（分批由上层处理）", () => {
     const long = "x".repeat(9000);
     const chars = buildExtractCharactersMessages(long);
     expect(chars).toHaveLength(2);
     expect(chars[0]?.role).toBe("system");
-    expect(chars[1]?.content.length).toBeLessThanOrEqual(8000 + "剧本全文:\n".length);
+    expect(chars[0]?.content).toContain("temperament");
+    expect(chars[0]?.content).toContain("styleTags");
+    expect(chars[1]?.content).toContain("项目类型：未指定");
+    expect(chars[1]?.content).toContain(long);
     const shots = buildExtractShotsMessages("剧本", ["小满", " ", "阿声"]);
     expect(shots[1]?.content).toContain("小满、阿声");
   });

@@ -10,14 +10,17 @@ import { logger } from "~/lib/core/logger";
 import { productionRepository } from "~/lib/core/repository-production";
 import { synthesizeFirstFrame } from "~/lib/comfyui/firstframe";
 import { randomSeed } from "~/lib/comfyui/random-seed";
+import { errorText } from "~/lib/error-message";
 import { shotSizeFor } from "~/lib/film/film-size";
 import type { SizeSpec } from "~/lib/media/size-presets";
 import { appendPromptOnce } from "~/lib/workshop/prompt-builder";
+import { collectCharacterLoras } from "~/lib/workshop/character-loras";
 import { asRecord } from "~/lib/is-record";
 import {
   approvableShotIds,
   characterIdsOf,
   checkStoryboardQuality,
+  shotSeedOf,
 } from "~/lib/workshop/storyboard-quality";
 import {
   performanceRefsOf,
@@ -30,6 +33,7 @@ import {
   referenceRoleAnnotation,
 } from "~/lib/workshop/reference-roles";
 import {
+  appendRunStep,
   markActionProcessed,
   type ProductionRun,
   type ProductionRunView,
@@ -45,6 +49,7 @@ export type ImageExecResult = {
   run?: ProductionRun;
   skipLog?: boolean;
   summary?: string;
+  warnings?: Array<string>;
 };
 
 /** 与引擎同口径的镜头数组守卫（外来 JSON 只判数组这一层）。 */
@@ -52,34 +57,55 @@ function isShotArray(v: unknown): v is Array<Shot> {
   return Array.isArray(v);
 }
 
-async function generateOneShotImage(
+function collectWarnings(target: Set<string>, warnings: ReadonlyArray<string> | undefined): void {
+  if (warnings === undefined) {
+    return;
+  }
+  for (const warning of warnings) {
+    target.add(warning);
+  }
+}
+
+function summarizeWarnings(
+  baseSummary: string,
+  warnings: ReadonlySet<string>,
+): { summary: string; warnings?: Array<string> } {
+  const list = [...warnings];
+  if (list.length === 0) {
+    return { summary: baseSummary };
+  }
+  return { summary: `${baseSummary}；${list.join("；")}`, warnings: list };
+}
+
+type ShotImageOutcome = {
+  clearPreview?: boolean;
+  error?: string;
+  imageUrl?: string;
+  previewUrl?: string;
+  seed?: number;
+  status: "done" | "failed";
+  warnings?: Array<string>;
+};
+
+type ShotRenderPlan = {
+  loras: ReturnType<typeof collectCharacterLoras>;
+  negative: string;
+  prompt: string;
+  referenceImages: Array<string>;
+};
+
+/** 草图与正式图共用同一份组装结果（提示词 + 角色标注 + LoRA + 参考图）。 */
+function buildShotRenderPlan(
   shot: Shot,
   row: Production,
-  opts: {
-    negativeExtra: string;
-    projectId: string;
-    size: SizeSpec | null;
-    userId: string;
-    visualBible: string;
-    workflowId: string;
-  },
-): Promise<{ imageUrl?: string; previewUrl?: string; status: "done" | "failed" }> {
-  const prompt = appendPromptOnce(shot.prompt, opts.visualBible);
+  opts: { negativeExtra: string; visualBible: string },
+): ShotRenderPlan {
+  const basePrompt = appendPromptOnce(shot.prompt, opts.visualBible);
   const negative = appendPromptOnce(shot.negativePrompt || "", opts.negativeExtra);
-  let previewUrl: string | undefined;
-  if (shot.previewUrl === undefined || shot.previewUrl === "") {
-    const preview = await generateShotPreview({
-      negative: negative || undefined,
-      params: shot.params,
-      projectId: opts.projectId,
-      prompt,
-      userId: opts.userId,
-      workflowId: opts.workflowId,
-    });
-    if (preview !== null) {
-      previewUrl = preview;
-    }
-  }
+  const loras = collectCharacterLoras(
+    Array.isArray(row.characters) ? row.characters : [],
+    shot.characterIds,
+  );
   const shotImages = shot.referenceImages ?? [];
   const roles = normalizeReferenceRoles(shot.referenceRoles, shotImages.length);
   const references = orderedReferences({
@@ -93,21 +119,125 @@ async function generateOneShotImage(
     references.map((reference) => reference.role),
     true,
   );
+  return {
+    loras,
+    negative,
+    prompt: annotation === "" ? basePrompt : `${basePrompt}, ${annotation}`,
+    referenceImages: references.map((reference) => reference.url),
+  };
+}
+
+async function previewForShot(
+  shot: Shot,
+  plan: ShotRenderPlan,
+  opts: {
+    finalSize: SizeSpec;
+    hasStoredSeed: boolean;
+    projectId: string;
+    seed: number;
+    userId: string;
+    workflowId: string;
+  },
+): Promise<{ clearPreview: boolean; previewUrl?: string }> {
+  const hasPreview = shot.previewUrl !== undefined && shot.previewUrl !== "";
+  /* 已有草图且带种子才复用；旧数据缺种子（无法证明与正式图同源）则用新种子重出一张。 */
+  if (hasPreview && opts.hasStoredSeed) {
+    return { clearPreview: false };
+  }
+  const preview = await generateShotPreview({
+    ...(plan.loras.length === 0 ? {} : { loras: plan.loras }),
+    negative: plan.negative || undefined,
+    ...(plan.referenceImages.length === 0 ? {} : { referenceImages: plan.referenceImages }),
+    seed: opts.seed,
+    size: opts.finalSize,
+    projectId: opts.projectId,
+    prompt: plan.prompt,
+    userId: opts.userId,
+    workflowId: opts.workflowId,
+  });
+  if (preview !== null) {
+    return { clearPreview: false, previewUrl: preview };
+  }
+  /* 重出失败且原草图无法配对时清掉旧草图，避免审批看到的仍是错配那张。 */
+  return { clearPreview: hasPreview };
+}
+
+function appendShotFailureSteps(
+  run: ProductionRun,
+  shots: ReadonlyArray<Shot>,
+  produced: ReadonlyMap<string, ShotImageOutcome>,
+): ProductionRun {
+  let next = run;
+  const start = Date.now();
+  let offset = 0;
+  for (const shot of shots) {
+    const item = produced.get(shot.id);
+    if (item?.status !== "failed" || item.error === undefined) {
+      continue;
+    }
+    next = appendRunStep(next, {
+      detail: `镜头 ${shot.id} ${item.error}`,
+      kind: "render_images",
+      ok: false,
+      ts: new Date(start + offset).toISOString(),
+    });
+    offset += 1;
+  }
+  return next;
+}
+
+async function generateOneShotImage(
+  shot: Shot,
+  row: Production,
+  opts: {
+    negativeExtra: string;
+    projectId: string;
+    size: SizeSpec | null;
+    userId: string;
+    visualBible: string;
+    workflowId: string;
+  },
+): Promise<ShotImageOutcome> {
+  const plan = buildShotRenderPlan(shot, row, opts);
+  const finalSize = shotSizeFor(opts.size ?? asRecord(shot.params)?.size);
+  const storedSeed = shotSeedOf(shot.params);
+  const seed = storedSeed ?? randomSeed();
+  const { clearPreview, previewUrl } = await previewForShot(shot, plan, {
+    finalSize,
+    hasStoredSeed: storedSeed !== null,
+    projectId: opts.projectId,
+    seed,
+    userId: opts.userId,
+    workflowId: opts.workflowId,
+  });
+  const baseOutcome = {
+    ...(clearPreview ? { clearPreview: true } : {}),
+    ...(previewUrl === undefined ? {} : { previewUrl }),
+    seed,
+  };
   try {
-    const { imageUrl } = await synthesizeFirstFrame({
+    const { imageUrl, warnings } = await synthesizeFirstFrame({
       userId: opts.userId,
       workflowId: opts.workflowId,
-      prompt: annotation === "" ? prompt : `${prompt}, ${annotation}`,
-      negative: negative || undefined,
+      ...(plan.loras.length === 0 ? {} : { loras: plan.loras }),
+      prompt: plan.prompt,
+      negative: plan.negative || undefined,
       projectId: opts.projectId,
-      referenceImages: references.map((reference) => reference.url),
-      seed: randomSeed(),
+      referenceImages: plan.referenceImages,
+      seed,
       /* run 指定了画幅就优先用它；否则沿用镜头 params 里的尺寸表达。 */
-      size: shotSizeFor(opts.size ?? asRecord(shot.params)?.size),
+      size: finalSize,
     });
-    return { imageUrl, previewUrl, status: "done" };
-  } catch {
-    return { previewUrl, status: "failed" };
+    return {
+      ...baseOutcome,
+      imageUrl,
+      status: "done",
+      ...(warnings === undefined ? {} : { warnings }),
+    };
+  } catch (error: unknown) {
+    const reason = errorText(error, "生图失败");
+    logger.warn(`[run] project=${opts.projectId} 镜头 ${shot.id} ${reason}`);
+    return { ...baseOutcome, error: reason, status: "failed" };
   }
 }
 
@@ -156,24 +286,23 @@ export async function execImages(
   const blocked = new Set(approvableShotIds(shots).blocked);
   const want = new Set(shotIds.filter((id) => !blocked.has(id)));
   /* 先收集本轮产出、不落库：生图是分钟级慢 IO，必须留在内容写锁外；锁内只做「重读最新 shots → 叠加本轮产出 → 写回」。 */
-  const produced = new Map<
-    string,
-    { imageUrl?: string; previewUrl?: string; status: "done" | "failed" }
-  >();
+  const produced = new Map<string, ShotImageOutcome>();
+  const warnings = new Set<string>();
   let doneSoFar = 0;
   for (const shot of shots) {
     if (!want.has(shot.id)) {
       continue;
     }
     const result = await generateOneShotImage(shot, row, {
-      negativeExtra: run.negativeExtra,
+      negativeExtra: run.negativeExtra || row.negativeExtra || "",
       projectId,
       size: run.size,
       userId,
-      visualBible: run.visualBible,
+      visualBible: run.visualBible || row.visualBible || "",
       workflowId: run.imageWorkflowId,
     });
     produced.set(shot.id, result);
+    collectWarnings(warnings, result.warnings);
 
     doneSoFar += 1;
     if (onProgress) {
@@ -188,10 +317,12 @@ export async function execImages(
       if (p === undefined) {
         return shot;
       }
+      const previewUrl = p.clearPreview === true ? "" : p.previewUrl;
       return {
         ...shot,
         ...(p.imageUrl === undefined ? {} : { imageUrl: p.imageUrl }),
-        ...(p.previewUrl === undefined ? {} : { previewUrl: p.previewUrl }),
+        ...(previewUrl === undefined ? {} : { previewUrl }),
+        ...(p.seed === undefined ? {} : { params: { ...shot.params, seed: p.seed } }),
         status: p.status,
       };
     });
@@ -200,9 +331,12 @@ export async function execImages(
   const doneCount = [...produced.values()].filter((p) => p.status === "done").length;
   const failedCount = want.size - doneCount;
   const skippedCount = shotIds.length - want.size;
+  const baseSummary = `逐镜生图：${doneCount} 成功${failedCount > 0 ? ` / ${failedCount} 失败` : ""}${skippedCount > 0 ? ` / ${skippedCount} 镜未批准已跳过` : ""}`;
+  const runBase = markActionProcessed(run, view, { kind: "render_images", shotIds: [...want] });
+  const runWithFailures = appendShotFailureSteps(runBase, shots, produced);
   return {
     ok: true,
-    summary: `逐镜生图：${doneCount} 成功${failedCount > 0 ? ` / ${failedCount} 失败` : ""}${skippedCount > 0 ? ` / ${skippedCount} 镜未批准已跳过` : ""}`,
-    run: markActionProcessed(run, view, { kind: "render_images", shotIds: [...want] }),
+    ...summarizeWarnings(baseSummary, warnings),
+    run: runWithFailures,
   };
 }

@@ -21,6 +21,7 @@ import { cancelTask } from "~/lib/comfyui/enqueue";
 import { logger } from "~/lib/core/logger";
 import { errorText } from "~/lib/error-message";
 import { uploadImage } from "./client";
+import type { CharacterLora } from "~/lib/workshop/character-loras";
 
 export type SynthesizeFirstFrameResult = {
   /** 可取回的应用产物地址（/api/generated/...）；直接当图片地址写回角色/镜头。 */
@@ -30,9 +31,13 @@ export type SynthesizeFirstFrameResult = {
   /** 入参传了 seed 时原样回传（与任务 values 中的 seed 一致，便于复现）。 */
   seed?: number;
   taskId: string;
+  /** 入队时未生效的参数提示（工作流没有对应端口，沿用默认值）。 */
+  warnings?: Array<string>;
 };
 
 export async function synthesizeFirstFrame(opts: {
+  /** 角色 LoRA 绑定（按出场顺序收集；经封装层按工作流槽位下发 / 截断）。 */
+  loras?: ReadonlyArray<CharacterLora>;
   negative?: string;
   projectId?: string | null;
   prompt: string;
@@ -47,13 +52,15 @@ export async function synthesizeFirstFrame(opts: {
   /** 用来合成首帧的**图类**工作流库工作流 id。 */
   workflowId: string;
 }): Promise<SynthesizeFirstFrameResult> {
-  const { userId, workflowId, prompt, negative, size, projectId, seed, referenceImages } = opts;
-  const { taskId } = await createWorkflowRunTask({
+  const { userId, workflowId, prompt, negative, size, projectId, seed, referenceImages, loras } =
+    opts;
+  const { taskId, warnings } = await createWorkflowRunTask({
     userId,
     workflowId,
     projectId: projectId ?? null,
     values: {
       prompt,
+      ...(loras === undefined || loras.length === 0 ? {} : { loras: [...loras] }),
       ...(negative === undefined ? {} : { negativePrompt: negative }),
       ...(size === undefined ? {} : { size }),
       ...(seed === undefined ? {} : { seed }),
@@ -103,6 +110,7 @@ export async function synthesizeFirstFrame(opts: {
     inputImageName: res.name,
     taskId,
     ...(seed === undefined ? {} : { seed }),
+    ...(warnings === undefined ? {} : { warnings }),
   };
 }
 // 成功时以第一张生成图的本地路径 resolve；出错/超时 reject。

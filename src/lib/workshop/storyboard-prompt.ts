@@ -1,0 +1,249 @@
+// ── 分镜提示词的单一出处：系统指令、用户消息与结构化输出 schema ──
+// run 引擎、界面逐幕拆镜、界面从剧本提取三条通道共用本模块，避免提示词各自生长。
+
+import { z } from "zod";
+
+import { clamp } from "~/lib/clamp";
+import { isRecord } from "~/lib/is-record";
+import { extractJsonArray } from "~/lib/llm/parse";
+import type { LLMMessage } from "~/lib/llm/types";
+import { ANIME_DRAWING_LANGUAGE_GUIDANCE } from "~/lib/workshop/anime-guidance";
+
+import {
+  CAMERA_MOVES,
+  PROJECT_TYPE_LABELS,
+  SHOT_TYPES,
+  isProjectType,
+  normalizeCameraMove,
+  normalizeShotType,
+  type CameraMove,
+  type Scene,
+  type ShotPromptHints,
+  type ShotType,
+} from "./types";
+
+/** 缺省单镜时长（秒）：模型漏填 durationSec 时使用，保证三个通道都带时长。 */
+export const DEFAULT_SHOT_DURATION_SEC = 3;
+
+/** 十段结构标签，顺序与制作流程的镜头提示词口径一致。 */
+export const STORYBOARD_SECTION_LABELS = [
+  "画幅",
+  "参考",
+  "主体位置",
+  "空间",
+  "动作",
+  "光线",
+  "曝光",
+  "质感",
+  "声音",
+  "避免",
+] as const;
+
+/** 分镜提示词可选上下文（项目类型 / 风格 / 目标总时长 / 分批上下文）。 */
+export type StoryboardPromptOptions = {
+  /** 分批提取时的批次范围说明（如「第 1-2 场」）。 */
+  partLabel?: string;
+  /** 上一场两句话梗概，帮助跨批保持镜头衔接。 */
+  previousSummary?: string;
+  projectType?: string;
+  singleScene?: boolean;
+  styleName?: string;
+  targetDurationSec?: number;
+};
+
+/** 三条通道归一后的单镜草稿（字段集固定，老字段缺失也会补齐）。 */
+export type StoryboardShotDraft = {
+  cameraMove: CameraMove;
+  characterNames: Array<string>;
+  description: string;
+  dialogue: string;
+  durationSec: number;
+  negativeHints: Array<string>;
+  promptHints: Required<ShotPromptHints>;
+  sceneHeading: string;
+  shotType: ShotType;
+};
+
+function textOf(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function namesOf(value: unknown): Array<string> {
+  return Array.isArray(value) ? value.map((item: unknown) => String(item)) : [];
+}
+
+function durationOf(value: unknown): number {
+  const parsed = typeof value === "number" ? value : Number(textOf(value));
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return DEFAULT_SHOT_DURATION_SEC;
+  }
+  return clamp(Math.round(parsed * 10) / 10, 0.5, 120);
+}
+
+/** 把外来镜头对象收进统一草稿：景别 / 运镜走词表归一，缺省字段补稳定默认值。 */
+export function normalizeStoryboardShot(raw: unknown): StoryboardShotDraft {
+  const record = isRecord(raw) ? raw : {};
+  const hints = isRecord(record.promptHints) ? record.promptHints : {};
+  return {
+    sceneHeading: textOf(record.sceneHeading),
+    shotType: normalizeShotType(record.shotType),
+    cameraMove: normalizeCameraMove(record.cameraMove),
+    description: textOf(record.description),
+    characterNames: namesOf(record.characterNames),
+    dialogue: textOf(record.dialogue),
+    durationSec: durationOf(record.durationSec),
+    promptHints: {
+      light: textOf(hints.light),
+      exposure: textOf(hints.exposure),
+      texture: textOf(hints.texture),
+    },
+    negativeHints: namesOf(record.negativeHints),
+  };
+}
+
+/** 单镜结构化 schema：字段与 `StoryboardShotDraft` 一一对应，解析后自动归一。 */
+export const storyboardShotSchema = z
+  .object({
+    sceneHeading: z.string().nullish(),
+    shotType: z.string().nullish(),
+    cameraMove: z.string().nullish(),
+    description: z.string().nullish(),
+    characterNames: z.array(z.unknown()).nullish(),
+    dialogue: z.string().nullish(),
+    durationSec: z.union([z.number(), z.string()]).nullish(),
+    promptHints: z
+      .object({
+        light: z.string().nullish(),
+        exposure: z.string().nullish(),
+        texture: z.string().nullish(),
+      })
+      .nullish(),
+    negativeHints: z.array(z.unknown()).nullish(),
+  })
+  .transform((raw) => normalizeStoryboardShot(raw));
+
+/** 镜头数组 schema：供 `completeLLMStructured` 与测试共用。 */
+export const storyboardShotListSchema = z
+  .array(z.unknown())
+  .transform((items) => items.map((item) => normalizeStoryboardShot(item)));
+
+/** 动画类型的分镜专属指引：运镜、作画术语与质感均要求显式落到字段。 */
+export function animeStoryboardGuidance(): string {
+  return `【动画类型专属指引】
+- 画面质感使用作画术语描述：${ANIME_DRAWING_LANGUAGE_GUIDANCE}；写入 promptHints.texture。
+- 动作按「预备—发力—缓冲」的关键帧描述法写清关键姿态与节奏，写入 description。
+- 运镜从 ${CAMERA_MOVES.join(" / ")} 中取值写入 cameraMove，并用 pan / tilt / dolly / zoom / handheld 等镜头语言描述运动方向与速度，景别与运镜都要有变化。`;
+}
+
+/** 动画类型的剧本生成指引：把作画节奏与镜头意识前置到剧本阶段。 */
+export function animeScriptGuidance(projectType?: string): string {
+  if (projectType !== "animation") {
+    return "";
+  }
+  return `动画类型专属要求：动作行写清关键动作的预备、发力与缓冲姿态；按镜头感拆分动作节拍，注明景别与运镜意图；画面质感使用作画术语（${ANIME_DRAWING_LANGUAGE_GUIDANCE}）。`;
+}
+
+/** 分镜系统提示词：统一字段、十段结构、时长约束与动画专属指引。 */
+export function buildStoryboardSystemPrompt(options: StoryboardPromptOptions = {}): string {
+  const sceneRule = options.singleScene
+    ? "镜头数 2-5，景别与运镜要有变化。"
+    : "按输入顺序拆出全部镜头，单场景镜头数 2-5，景别与运镜要有变化。";
+  const durationRule =
+    typeof options.targetDurationSec === "number" && options.targetDurationSec > 0
+      ? `目标总时长 ${options.targetDurationSec} 秒：各镜 durationSec 之和应接近该目标。`
+      : "每镜 durationSec 为正数秒（约 2-8 秒），按叙事节奏分配。";
+  const lines = [
+    "你是分镜师。把用户给出的剧本或场景拆解为按顺序排列的分镜镜头序列。",
+    "只输出严格 JSON 数组，不要任何额外文字或代码围栏。每个元素必须包含：",
+    `{ "sceneHeading": "所属场景标题", "shotType": "景别，取值之一：${SHOT_TYPES.join(" / ")}", "cameraMove": "运镜，取值之一：${CAMERA_MOVES.join(" / ")}", "description": "画面描述（具象，含主体动作与位置）", "characterNames": ["出场角色名，取自给定名单"], "dialogue": "该镜头的台词/旁白，可空字符串", "durationSec": 3, "promptHints": { "light": "光线（光源数量/方向/天气/时段）", "exposure": "曝光（压暗或提亮；保暗部或高光）", "texture": "质感（材质/赛璐璐/胶片颗粒等）" }, "negativeHints": ["本镜需要避免的内容"] }`,
+    `每镜按十段结构组织画面信息，顺序固定：${STORYBOARD_SECTION_LABELS.join(" / ")}。`,
+    "- 画幅由成片层统一；参考写 @角色（只取外貌/服装）与 @场景（只取空间）；主体位置写明谁在画面哪一格、占多大；空间写前景/中景/背景与留白；动作写怎么动、多快、镜头怎么运动；光线/曝光/质感分别落到 promptHints；声音写环境音与对白；避免列 negativeHints。",
+    "- 台词必须保留在 dialogue，不要塞进 description；出场角色名必须取自给定名单。",
+    `- ${durationRule}`,
+    `- ${sceneRule}`,
+    "- 全程使用中文。",
+  ];
+  if (options.projectType === "animation") {
+    lines.push("", animeStoryboardGuidance());
+  }
+  return lines.join("\n");
+}
+
+/** 默认系统提示词（未指定项目类型时）。 */
+export const STORYBOARD_SYSTEM_PROMPT = buildStoryboardSystemPrompt();
+
+function projectTypeLabel(projectType: string | undefined): string {
+  if (isProjectType(projectType)) {
+    return PROJECT_TYPE_LABELS[projectType];
+  }
+  return projectType === undefined || projectType === "" ? "未指定" : projectType;
+}
+
+function contextLines(options: StoryboardPromptOptions): Array<string> {
+  const lines = [`项目类型：${projectTypeLabel(options.projectType)}`];
+  if (typeof options.targetDurationSec === "number" && options.targetDurationSec > 0) {
+    lines.push(
+      `目标总时长：${options.targetDurationSec} 秒（各镜 durationSec 之和控制在目标附近）`,
+    );
+  }
+  return lines;
+}
+
+/** 界面逐幕拆镜消息：单个场景 → 镜头数组。 */
+export function buildStoryboardSceneMessages(
+  scene: Pick<Scene, "heading" | "location" | "time" | "action" | "dialogue">,
+  characterNames: Array<string>,
+  styleName?: string,
+  options: StoryboardPromptOptions = {},
+): Array<LLMMessage> {
+  const user = [
+    `艺术风格：${styleName ?? "默认"}`,
+    ...contextLines(options),
+    `可选角色名单：${characterNames.join("、") || "（无）"}`,
+    "",
+    "场景：",
+    `标题：${scene.heading}`,
+    `地点：${scene.location}`,
+    `时间：${scene.time}`,
+    `画面：${scene.action}`,
+    `台词：${scene.dialogue}`,
+  ].join("\n");
+  return [
+    { role: "system", content: buildStoryboardSystemPrompt({ ...options, singleScene: true }) },
+    { role: "user", content: user },
+  ];
+}
+
+/** 剧本全文拆镜消息：run 引擎与界面「从剧本提取」共用；超长剧本由 `script-parser` 按场景装批。 */
+export function buildStoryboardScriptMessages(
+  script: string,
+  characterNames: Array<string> = [],
+  options: StoryboardPromptOptions = {},
+): Array<LLMMessage> {
+  const names = characterNames.filter((name) => name.trim() !== "").join("、");
+  const lines = [
+    `已有角色名单(优先使用这些名字):${names || "(无)"}`,
+    ...contextLines(options),
+    options.styleName !== undefined && options.styleName !== ""
+      ? `艺术风格：${options.styleName}`
+      : "",
+    options.partLabel ? `本批范围：${options.partLabel}` : "",
+    options.previousSummary ? `前情摘要（上一场）：${options.previousSummary}` : "",
+    "",
+    options.partLabel ? "本批剧本:" : "剧本全文:",
+    script,
+  ].filter((line) => line !== "");
+  return [
+    { role: "system", content: buildStoryboardSystemPrompt(options) },
+    { role: "user", content: lines.join("\n") },
+  ];
+}
+
+/** 解析 LLM 返回的镜头 JSON 数组；非法元素按空镜头兜底，不炸整批。 */
+export function parseStoryboardShots(text: string): Array<StoryboardShotDraft> {
+  const data = extractJsonArray(text);
+  return data.map((item) => {
+    const parsed = storyboardShotSchema.safeParse(item);
+    return parsed.success ? parsed.data : normalizeStoryboardShot(item);
+  });
+}

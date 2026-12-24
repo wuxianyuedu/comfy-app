@@ -156,29 +156,16 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { createRequire } = require("node:module");
-/* 带预算的判据执行器（ISSUE #4601）：oxfmt / git 挂死不再无限卡住提交。 */
-const { runGateStep } = require("../launcher-core/shell.mjs");
+// runGateStep 不在本文件直接使用（由 support/staged 调用）
 const { gateFail, gatePass, indentItems } = require("../ci/ci-log.mjs");
-
-/* oxfmt 的调用**不经 pnpm 层**（口径同台账 E10：平台 shim 那一层正是
- * 「命令没跑成却被读成没问题」的藏身处；这条规矩是 prettier 时代立的，换 oxfmt 后照旧）。
- * 入口三级解析（实现见下方 `resolveOxfmtEntry`）：
- *   1. `COMFYAPP_OXFMT_ENTRY` —— 门禁自己的用例在临时目录里搭沙箱，那里没有
- *      `node_modules`，不给这条接缝就只能撞「入口取不到」；
- *   2. 按扫描根 resolve `oxfmt/package.json` → 同目录 `bin/oxfmt`；
- *   3. resolve 失败时回落按扫描根拼 `node_modules/oxfmt/bin/oxfmt`；再取不到 →
- *      exit 2 并说明「没跑成」。
- * **任何一档都不许回落成「0 个文件未过」** —— 那正是本脚本过去的 fail-open 形态。
- *
- * 取 ESM 判据模块（`launcher-core/shell.mjs`）的那段动态 import 随之删除：
- * 本脚本不再需要 pnpm 形态判定，`main()` 保持 async 只为收尾顺序不变。 */
+const support = require("./format-support.cjs");
+const staged = require("./format-staged.cjs");
 
 /* 扫描根取 cwd:门禁在仓库根被调用,而 oxfmt / git 都按 cwd 解析仓库
  * (与 check-circular-deps.cjs 同口径)。基线取 __dirname 旁,与脚本同目录。 */
 const ROOT = process.cwd();
 const ARGS = new Set(process.argv.slice(2));
 
-/** oxfmt 入口的三级解析（见上）。取不到返回 null，由 `main()` 以 exit 2 收尾。 */
 function resolveOxfmtEntry() {
   const fromEnv = process.env.COMFYAPP_OXFMT_ENTRY;
   if (fromEnv) {
@@ -201,449 +188,26 @@ const REPORT_ONLY = ARGS.has("--report");
 const STAGED = ARGS.has("--staged");
 const CHANGED = ARGS.has("--changed");
 
-/** 扫描范围与 package.json 的 format:write（以及 .oxfmtrc.json 的纳入面）逐字一致。
- * `mjs` / `cjs` 是 ISSUE #2979 加的：`scripts/**` 的入口与判据本来就是这两个扩展名，
- * 它们不进面 = 「这一仓自己的脚本从来没被格式判据看过」。
- * `md` / `json` 是 ISSUE #6737 加的：全库重排（#6706）落地后，主干新进的文档与台账
- * 立刻把这批扩展名重新带脏（实测 7 份），而两档判面都不含它们 ⇒ 「重排只能撑到
- * 下一次别人改文档」。台账 JSON（`scripts/gates/*.json`）是手改件（`--update` 现在
- * 会写丢 `notGates`，另见 #6740），跟进面之后它与生成者那一侧的分歧会当场红，不再静默。 */
-const GLOBS = ["**/*.{ts,tsx,js,jsx,mjs,cjs,mdx}", "**/*.md", "**/*.json"];
+const {
+  GLOBS,
+  IGNORE_GLOBS,
+  globToRegExp,
+  isIgnored,
+  isChangedFaceFile,
+  isScanned,
+  collectUnformatted,
+  collectUnformattedFiles,
+  entryMissing,
+} = support;
 
-/** 全量档的扫描根：**整仓一次扫**（ISSUE #6737）。
- *
- * 从前这里是五个目录（`src` / `.storybook` / `scripts` / `tools` / `e2e`），于是
- * `docs/**`、`changelog.d/**`、`drizzle/**`、`src-tauri/**` 与**根级文件**（`README.md`、
- * `AGENTS.md`、`knip.json` …）根本不在任何一个根下 —— 即使扩展名进了 `GLOBS` 也判不到，
- * 那正是「声明在哪判」与「实际判到哪」分家的形态（文件头 §13.5.12 那一族）。
- *
- * 改成 `.` 之后，扫描面由 oxfmt 自己认的 `.gitignore` 决定（实测扫 6971 份 / 跟踪 7152 份，
- * `.tmp` 之类未被跟踪的目录不进面），判决面照旧由下面同一份 `GLOBS` ∖ `IGNORE_GLOBS`
- * 收口（`isScanned()`）—— 只有一份真源，不再有「根没列进去 ⇒ 整类文件没人判」这个洞。
- * ⚠️ 这一半**只管全量档**（默认 / `--report`，ISSUE #2979）：`IGNORE_GLOBS` 是「存量迁移」
- * 的白名单，不是「这些文件不用管格式」的白名单 —— 改动面两档（`--staged` / `--changed`）
- * 的扫描面是**改动面 ∩ `GLOBS`**，不过 `IGNORE_GLOBS`（见 `isChangedFaceFile()`）。 */
-const SCAN_ROOTS = ["."];
+const {
+  mergeInProgress,
+  changedFaceOrExit,
+  stagedFiles,
+  unstagedOverlap,
+  stagedDifferingFromMergeHead,
+} = staged;
 
-/** 白名单(glob,相对仓库根):① 高频 churn 路径;② 非源码产物(构建输出)。见文件头注释。
- * ⚠️ 它**只对全量档生效**（默认 / `--report`，ISSUE #2979）：改这两档立论的时候
- * （棘轮时代「高频 churn 不想每次排障都带格式 diff」）硬闸还没来；翻成硬闸之后
- * （§13.5.1，ISSUE #1811）这条理由对「判本次改动」的两档已经不成立 —— 那两档
- * 对存量本来就不红（改动面收窄）。`scripts/` `tools/` `e2e/` 已于 ISSUE #3251
- * 从这一份移出（存量清零，全量档要开始判它们）；剩下的条目是「存量还没迁完」的
- * `tests/` `public/` 等，以及根级配置与非源码产物。所以改动面两档（`--staged` /
- * `--changed`）的扫描面不过这一份（`isChangedFaceFile()`），全量档照旧。 */
-const IGNORE_GLOBS = [
-  "tests/**",
-  "public/**",
-  "docs/api/**",
-  "docs/generated/**",
-  /* `drizzle/**` 是 `drizzle-kit generate` 写的快照（外部生成器，样式不由本仓决定）：
-   * 纳入判面等于「谁跑一次 generate 谁就得再跑一次 oxfmt」，而那批文件的内容本身
-   * 也不接受人手改。ISSUE #6737 加 `json` 时实测这批现在是干净的，先豁免以免
-   * 与外部工具互掐；要收的话得先确认旧版 drizzle-kit 的输出风格。 */
-  "drizzle/**",
-  /* ② 非源码产物:Rust 壳的构建输出(被嵌套的 src-tauri/.gitignore 忽略)。 */
-  "src-tauri/target/**",
-  /* 根级配置（ISSUE #3293）：`*.config.*` / `*.js` 是高频 churn 的一类，全量档整仓扫
-   * 之后**这一条真的改变判决面**了（#6737 之前逐五个目录跑，根级文件本就不在面内，
-   * 那条注释写的是「移不移出都不改变判决面」；整仓扫之后不再成立）。两份存量
-   * （`drizzle.config.ts` / `oxlint.config.ts`）已迁到 oxfmt 100 列；它们的实际判决面是
-   * `--changed` / `--staged`（被碰时才判），与全量档无关。 */
-  "*.config.{js,ts,mjs,cjs}",
-  "*.js",
-];
-
-function toPosix(p) {
-  return p.split(path.sep).join("/");
-}
-
-function escapeRe(s) {
-  return s.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
-}
-
-/** 把 glob 转成正则(支持 `**` / `*` / `?` / `{a,b}`):不引依赖,口径可控。 */
-function globToRegExp(glob) {
-  let out = "^";
-  for (let i = 0; i < glob.length; i++) {
-    const c = glob[i];
-    if (c === "*") {
-      if (glob.slice(i, i + 3) === "**/") {
-        out += "(?:.*/)?";
-        i += 2;
-      } else if (glob.slice(i, i + 2) === "**") {
-        out += ".*";
-        i += 1;
-      } else {
-        out += "[^/]*";
-      }
-    } else if (c === "?") {
-      out += "[^/]";
-    } else if (c === "{") {
-      const close = glob.indexOf("}", i);
-      if (close === -1) {
-        out += String.raw`\{`;
-        continue;
-      }
-      out += `(?:${glob
-        .slice(i + 1, close)
-        .split(",")
-        .map(escapeRe)
-        .join("|")})`;
-      i = close;
-    } else if (c === "/") {
-      out += "/";
-    } else {
-      out += escapeRe(c);
-    }
-  }
-  return new RegExp(`${out}$`);
-}
-
-const IGNORE_RES = IGNORE_GLOBS.map(globToRegExp);
-const GLOB_RES = GLOBS.map(globToRegExp);
-
-function isIgnored(rel) {
-  return IGNORE_RES.some((re) => re.test(rel));
-}
-
-/**
- * 扫描面的**正形态**:先由 `GLOBS` 认出「oxfmt 会看的文件」,再剔掉
- * `IGNORE_GLOBS`。两者是同一份白名单的两个方向,所以这里不重复任何目录名。
- * ⚠️ 只服务**全量档**（`SCAN_ROOTS` 的收口）；改动面两档走 `isChangedFaceFile()`。
- * @param {string} rel 仓库根相对 POSIX 路径
- */
-function isScanned(rel) {
-  return GLOB_RES.some((re) => re.test(rel)) && !isIgnored(rel);
-}
-
-/**
- * **改动面两档**（`--staged` / `--changed`）的扫描面：改动面 ∩ `GLOBS`，
- * **不过 `IGNORE_GLOBS`**（ISSUE #2979）。
- *
- * 为什么是两份判面：`IGNORE_GLOBS` 的立论是「高频 churn 路径纳入棘轮会让每次
- * 排障都产生格式 diff」—— 那是**棘轮时代**（存量冻结、`--write` 带整文件重排）的话。
- * 翻成硬闸之后，改动面两档对存量本来就不红（只判「这次改动带来的那批」），
- * 白名单在那两档上剩下的唯一效果就是「本仓自己的脚本 / 用例从来没被格式判据看过」
- * —— 而平台那一格真点到过 `scripts/**` 的文件（#2942 重跑现场：三份 `.mjs`/`.cjs`
- * 被点名），说明判据面**本该**含它。全量档照旧（存量迁移另有 #2710 的账；
- * #3251 迁完 scripts/tools/e2e 后，只剩 `tests/**` 与根级匹配 `GLOBS` 的文件不在
- * 全量档面内（2026-11-07 实测 tests 368 份 + 根级 7 份；其中根级 2 份的格式债已由
- * ISSUE #3293 清掉）—— 谁碰谁迁）。
- *
- * @param {string} rel 仓库根相对 POSIX 路径
- */
-function isChangedFaceFile(rel) {
-  return GLOB_RES.some((re) => re.test(rel));
-}
-
-/** 本次提交是不是一个**待落地的合并提交**（`$GIT_DIR/MERGE_HEAD` 在场）。
- * 判据只有一份：`git-dir.mjs` 的 `hasInProgressMerge` —— 那里写清了为什么只有这一个
- * 信号算数（`merge-base` / `--is-ancestor` 都看不出来，HEAD 还没动），以及为什么
- * 不能硬拼 `<根>/.git/MERGE_HEAD`（链接工作树里 `.git` 是个文件，拼出来的路径永远读不到）。
- * `require(esm)` 与下面 `--changed` 那一档同形（Node 24 认得了），而 `git-dir.mjs`
- * 只依赖 node 内置 —— 沙箱夹具那份依赖抄得动。 */
-function mergeInProgress() {
-  const { hasInProgressMerge } = require("../lib/git-dir.mjs");
-  return hasInProgressMerge(ROOT);
-}
-
-/**
- * 改动面先算（这是 git 的事，与 oxfmt 装没装无关）：拿不到 ⇒ exit 2，
- * 「没判」不冒充「干净」—— 与 ci-affected-tests 同一口径（§13.6.2）。
- * 判据实现只有一份出处：`changed-scope.mjs`（基线选取 / 三点 diff / quotePath
- * / 改名两侧都收），这里不抄第二份（§12.18）。`require(esm)` 与
- * `check-doc-mirror-pairing.cjs` 同形，`copyGateDeps` 按这一形态补沙箱依赖。
- */
-function changedFaceOrExit() {
-  const { resolveChangedFiles } = require("../lib/changed-scope.mjs");
-  /* `includeWorkingTree: true`（ISSUE #5628）：`--changed` 最常见的调用时机是
-   * 提交之前（`pnpm format:check` / `pnpm check:all`），那时改动还在 index / 工作区；
-   * 只读 `<基线>...HEAD` 会报「0 个改动文件」并跳过。平台侧工作区干净，这一档
-   * 读到空集，判决面与从前逐字相同。 */
-  const changed = resolveChangedFiles({ cwd: ROOT, includeWorkingTree: true });
-  if (!changed.ok) {
-    console.error(
-      `[format] 改动面没算出来：${changed.reason}\n` +
-        "[format]   按 fail-closed 判「没判」，以 exit 2 结束（不冒充「未触及扫描面」）。",
-    );
-    process.exit(2);
-  }
-  return changed;
-}
-
-/** 暂存改动清单(仓库根相对 POSIX 路径)。git 拿不到时返回 null —— 由调用方 fail-closed。 */
-function stagedFiles() {
-  /* `-c core.quotePath=false`:路径要原样(ISSUE #2272,机制见 scripts/lib/changed-scope.mjs 的
-   * 文件头「口径 ④」)。git 默认把含非 ASCII 字符的路径转义加引号,而本仓有 38 份文件名
-   * 带非 ASCII 的文件(全在 docs/ 下)⇒ 转义过的路径认不出来,那些文件会**不进 oxfmt**。 */
-  const res = runGateStep(
-    "git",
-    ["-c", "core.quotePath=false", "diff", "--cached", "--name-only"],
-    { cwd: ROOT, timeoutMs: 30_000 },
-  );
-  if (res.status !== 0) {
-    return null;
-  }
-  return (res.stdout || "").split(/\r?\n/).filter(Boolean).map(toPosix);
-}
-
-/**
- * 暂存面里「index ⇄ 工作区还不一致」的那批路径（ISSUE #3259）。
- *
- * `--staged` 把 `hits` 交给 `oxfmt --check <targets…>`，oxfmt 按路径读的是**工作区**
- * 文件，不是 index blob。于是判据自称判「暂存的那一批」，真判的却是「这批路径此刻
- * 在工作区长什么样」：暂存了脏内容、又把工作区改干净（AM）就能拿一个假绿，而
- * 提交进历史的是那份没过 oxfmt 的 blob；反过来（index 干净、工作区又改脏）会假红。
- *
- * 这一格只回答「判据此刻能不能替**要提交的字节**背书」。两边一致时判工作区等价于
- * 判 index blob，判绿才成立；不一致时按 §13.6.3 不给结论，交回人把两边对齐。
- *
- * 为什么用一次不带 `--` 的 `git diff --name-only` 再求交集：① 命令短，不受 Windows
- * 32K 命令行上限约束（一次提交可以带几百份）；② `git diff` 不列未跟踪文件，正好
- * 不碰「只判暂存的那一批」那条形；③ 交集只取 `hits`，面外任何没暂存的改动都不
- * 进这一格 —— 收窄面（ISSUE #1747 / #2979）与合并态收窄（ISSUE #2747）都不受影响。
- *
- * 与 `stagedFiles()` 同一把尺子：`core.quotePath=false` + POSIX 路径。
- * 读不出来返回 null ⇒ 调用方 fail-closed（「判据没跑成」≠「判过了且没问题」）。
- *
- * @param {string[]} hits 本次暂存面 ∩ GLOBS 的路径
- * @returns {string[] | null} 不一致的路径（排序后），或 null = 没读到读数
- */
-function unstagedOverlap(hits) {
-  const res = runGateStep("git", ["-c", "core.quotePath=false", "diff", "--name-only"], {
-    cwd: ROOT,
-    timeoutMs: 30_000,
-  });
-  if (res.status !== 0) {
-    return null;
-  }
-  const dirty = new Set((res.stdout || "").split(/\r?\n/).filter(Boolean).map(toPosix));
-  return hits.filter((rel) => dirty.has(rel)).sort();
-}
-
-/**
- * 合并态（`MERGE_HEAD` 在场）下，「暂存面里**不是原样来自对方分支**」的那批路径。
- *
- * 为什么要在合并态收窄（ISSUE #2747）：合并未提交时 `git diff --cached` 是**相对
- * 第一父提交（合并前的自己）**的全量差异 —— 也就是整份对方分支的改动面。对方分支上
- * 任何存量未格式化文件都会被点名为「本次带来的」而阻断一次与本 PR 无关的解冲突
- * （被点名的那些相对对方分支是**零 diff**）。
- *
- * 为什么判面 = 「与 MERGE_HEAD 逐字不同的那批」（ISSUE #4586 修掉的漏判）：#2747 的
- * 原始实现按「本分支相对分叉点以来的改动」（`resolveChangedFiles()`）求交集，但
- * 分叉点在对方分支前进之后就不含**解冲突时新建 / 新写**的文件 —— 那批文件在暂存面
- * （相对第一父）里、却不在分支改动面里，被悄悄滤出判据（现场：合并提交 48cea7615
- * 解冲突时新建的 `log-display-prefs.test.ts` 本地绿、GA 的 `--changed` 红）。改成
- * 直接与 `MERGE_HEAD` 逐字比对：对方带来的（index 与 MERGE_HEAD 相同，对方的 CI 已
- * 判过）剔掉；本侧改动、解冲突时改写 / 新建的文件全部留在判面里 —— 与 GA 侧
- * `--changed` 档（合并之后按 merge-base 三点 diff）对同一批文件给出同判。
- *
- * 实现：`git diff --cached MERGE_HEAD --name-only` 列出「index 与 MERGE_HEAD 不同」
- * 的路径；暂存面里不在这张清单里的就是原样来自对方的。与 `stagedFiles()` 同一把尺子
- * （`core.quotePath=false` + POSIX 路径）。读不出来返回 null ⇒ 调用方 fail-closed。
- *
- * @returns {Set<string> | null} 与 MERGE_HEAD 不同的暂存路径集合，或 null = 没读到读数
- */
-function stagedDifferingFromMergeHead() {
-  const res = runGateStep(
-    "git",
-    ["-c", "core.quotePath=false", "diff", "--cached", "MERGE_HEAD", "--name-only"],
-    { cwd: ROOT, timeoutMs: 30_000 },
-  );
-  if (res.status !== 0) {
-    return null;
-  }
-  return new Set((res.stdout || "").split(/\r?\n/).filter(Boolean).map(toPosix));
-}
-
-/**
- * oxfmt 调一次 `--check <targets…>` 的**共通壳**：三条 fail-closed 规则 +
- * 剥 ANSI + 抽文件名（两条收集器共用这一份，§12.12）。
- *
- * 三条 **fail-closed** 规则（本函数过去只有前两条的一半，因而存在一条
- * 「命令没跑成 → 报全库干净」的出路，见台账 E11）：
- *   · 子进程被信号杀掉（`status === null`，含超时被杀）→ exit 2；
- *   · 退出码不属于 {0, 1} → exit 2（配置写错 / 解析失败，oxfmt 会走这一档）；
- *   · **退出 1 却一行文件都没列出来** → exit 2。
- * 第三条是关键：`--list-different` 返回 1 的含义是「有差异，清单在 stdout」，
- * 而清单为空与「命令根本没跑成」（例如 `ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL
- * Command "prettier" not found`，退出码同样是 1 且 stdout 为空）在旧代码里
- * 长得一模一样 —— 于是门禁把「什么都没扫」读成「0 个文件未过（基线 0 个）/ OK」。
- *
- * @param {string} entry oxfmt 入口（已解析）
- * @param {string[]} targets 本次调用的目标（一个扫描根，或点名的一批文件）
- * @param {string} subject 报错/调试信息里的目标描述（如 `扫描根 src`、`点名的 7 份改动`）
- * @returns {string[]} 有差异的文件路径（oxfmt 原样交回的那批）
- */
-function oxfmtCheckTargets(entry, targets, subject) {
-  const args = ["--check", ...targets];
-  /* 预算保持 600s（ISSUE #4601 收口到 runGateStep，语义不变）。 */
-  const res = runGateStep(process.execPath, [entry, ...args], {
-    cwd: ROOT,
-    // 单文件清单在超大仓库里能到几百 KB；默认 1 MB 会把 stdout 截成空串，
-    // 那正好落进上面第三条要拦的形态 —— 宁可显式给大。
-    maxBuffer: 64 * 1024 * 1024,
-    timeoutMs: 600_000,
-  });
-  if (res.error) {
-    console.error(
-      `[format] 无法执行 oxfmt（${res.error.code ?? "UNKNOWN"}）：${res.error.message}\n` +
-        `[format]   实际命令：${process.execPath} ${entry} ${args.join(" ")}`,
-    );
-    process.exit(2);
-  }
-  if (res.status === null) {
-    console.error(
-      `[format] oxfmt 被信号终止（${res.signal ?? "unknown"}），不是「没有差异」。\n` +
-        `[format]   入口 ${entry}，${subject}。`,
-    );
-    process.exit(2);
-  }
-  /* 排查逃生口（默认关）：`COMFYAPP_FORMAT_DEBUG=1` 时把 oxfmt 的原始读数
-   * 原样吐出来 —— 判据自测在「本地绿、CI 红」的形态下，没有这批读数就只能猜
-   * （脏文件被判干净时，到底是没扫到还是没认出来，两种修法完全不同）。
-   * 走 **stdout** 而不是 stderr：夹具把成功那档的 `output` 折成纯 stdout，
-   * 打 stderr 这批读数在「判据成功退出」的用例里永远看不见。 */
-  if (process.env.COMFYAPP_FORMAT_DEBUG) {
-    /* `stdout` 实测在子进程起不来时是 `undefined`、失败时 `error` 才有值 —— 下面那个
-     * `?? ver.error` 就是为这一支写的（`@types/node` 把它们按 `encoding` 声明成非空）。 */
-    const ver = /** @type {{ stdout?: string, error?: unknown }} */ (
-      runGateStep(process.execPath, [entry, "--version"], { timeoutMs: 30_000 })
-    );
-    console.log(
-      `[format][debug] ROOT=${ROOT}\n` +
-        `[format][debug] oxfmt --version=${JSON.stringify(ver.stdout ?? ver.error)}\n` +
-        `[format][debug] oxfmt status=${res.status} stdout=${JSON.stringify(res.stdout)}\n` +
-        `[format][debug] oxfmt stderr=${JSON.stringify(res.stderr)}`,
-    );
-  }
-  const lines = (res.stdout || "")
-    // **先剥 ANSI 颜色码再解析**：oxfmt 会给文件名上色（实测 CI 侧
-    // `\u001b[38;2;…msrc/lib/fresh.ts\u001b[0m (0ms)`），带码的「文件名」
-    // 过不了 `isScanned` 的路径形态，整张清单会被悄悄滤成空 —— 门禁当场读成
-    // 「命中 0 个」（本地 stdout 不着色，所以这一档只在 CI 形态下暴露）。
-    .replaceAll(/\u001b\[[0-9;]*m/g, "")
-    .split("\n")
-    .map((line) => line.trim())
-    // 有差异行形如 `src/foo.ts (12ms)`；其余是 `Checking formatting...` /
-    // `Format issues found in above N files.` / `Finished in ...` 这类摘要行，
-    // 认不出的行一律丢掉（宁可漏报也不许把摘要行当成文件名）。
-    .map((line) => line.match(/^(?<label>.+?)\s+\(\d+(?:\.\d+)?(?:ms|s)\)$/)?.groups?.label ?? null)
-    .filter((line) => line && !line.startsWith("["));
-  if (res.status !== 0 && res.status !== 1) {
-    console.error(
-      `[format] oxfmt 执行失败(exit ${res.status}):\n${res.stderr || res.stdout || ""}`,
-    );
-    process.exit(2);
-  }
-  if (res.status === 1 && lines.length === 0) {
-    console.error(
-      "[format] oxfmt 退出 1（「有差异」）却没有列出任何文件 —— 按 fail-closed 判定为\n" +
-        "[format]   「命令没跑成」，不是「全库干净」。真实仓里出现这一行请贴出入口与\n" +
-        "[format]   下面这段 stderr。",
-    );
-    if (res.stderr) {
-      console.error(`[format]   stderr: ${String(res.stderr).trim()}`);
-    }
-    process.exit(2);
-  }
-  return lines;
-}
-
-/** 相对路径归一 + 白名单收口（两条收集器同一段，收在这里）。 */
-function keepScanned(f, found) {
-  const rel = toPosix(path.relative(ROOT, path.resolve(ROOT, f)));
-  // 传 `.` 给 oxfmt 会把它认识的语言（md / json / css / yaml / toml …）一并扫到，
-  // 本格的面仍是 `GLOBS` ∖ `IGNORE_GLOBS` —— 用 isScanned 收口。
-  if (!isScanned(rel)) {
-    return;
-  }
-  found.add(rel);
-}
-
-/**
- * 全库档：**整仓一次扫**（`SCAN_ROOTS`，ISSUE #6737），判决面由 `isScanned()` 收口。
- * 判据不变 —— 「未过 oxfmt 的文件一个都不许有」。
- */
-function collectUnformatted(entry) {
-  const found = new Set();
-  for (const root of SCAN_ROOTS) {
-    /* 不存在的根直接跳过：oxfmt 对「一个目标文件都没有」的根会报
-     * `Expected at least one target file...` 并以退出 2 收场 —— 那不是「有差异」
-     * 也不是「没跑成」，而是「这一根没有账可算」（判据自测的临时仓库就没有
-     * `.storybook`，实测把整条门打成了 fail-closed 的 exit 2）。真实仓两个根都在，
-     * 这条跳过不改真实仓的判决面。 */
-    if (!fs.existsSync(path.join(ROOT, root))) {
-      continue;
-    }
-    for (const f of oxfmtCheckTargets(entry, [root], `扫描根 ${root}`)) {
-      keepScanned(f, found);
-    }
-  }
-  return [...found].sort();
-}
-
-/**
- * 点名档：对**给定的一批文件**分批跑（`--changed` 与 `--staged` 共用）。
- *
- * 为什么要分批：改动面可以很大（实测一次注释批注 PR 带 717 份），Windows 的
- * 命令行长度上限约 32K 字符，整批塞一条命令会在半路被截 —— 200 份一批
- * （约 10K 字符）给足余量。fail-closed 规则**逐批**生效：任何一批被信号杀 /
- * 退出码越界 / 退出 1 却不交清单，整条门当场 exit 2，不许把「后半批没跑」
- * 读成「全干净」。
- *
- * 删除不进判面（ISSUE #4145）：改动面（`git diff` 的两档都一样）会把**删除**的
- * 路径一并列进来，而 oxfmt 按路径读**工作区** —— 删除项已无字节可判，靶子全剩
- * 不下时它以「Expected at least one target file」退出 2，纯删除的提交就被误拦
- * （#4142 删 14 份垫片当场被拦）。那不是「有差异」也不是「没跑成」，是「这一批
- * 没有账可算」，与全量档对不存在扫描根的跳过同一立论；剔掉几份必须念出来。
- */
-function collectUnformattedFiles(entry, files) {
-  const existing = files.filter((f) => fs.existsSync(path.join(ROOT, f)));
-  if (existing.length !== files.length) {
-    console.log(
-      `[format] ${files.length - existing.length} 份是删除（工作区已无该文件），不进格式判面；` +
-        `余 ${existing.length} 份照判。`,
-    );
-  }
-  if (!existing.length) {
-    return [];
-  }
-  const found = new Set();
-  const CHUNK = 200;
-  for (let i = 0; i < existing.length; i += CHUNK) {
-    const batch = existing.slice(i, i + CHUNK);
-    const subject = `点名 ${batch.length} 份（第 ${Math.floor(i / CHUNK) + 1} 批）`;
-    for (const f of oxfmtCheckTargets(entry, batch, subject)) {
-      /* 点名档的面 = `GLOBS` 减**空**（不过 `IGNORE_GLOBS`，ISSUE #2979）：
-       * `IGNORE_GLOBS` 是**全量档的存量豁免**（#2710 的迁移账），不是「这类文件
-       * 永远不许查」。这里若复用 `keepScanned()`，`scripts/**` / `tests/**` 的命中会被
-       * 静默滤掉，整张清单悄悄变成「命中 0 个」—— 正是 #2979 要治的那一格
-       * （单元用例 `tests/check-format.test.ts` 的「暂存 scripts/*.cjs」钉着）。 */
-      const rel = toPosix(path.relative(ROOT, path.resolve(ROOT, f)));
-      if (isChangedFaceFile(rel)) {
-        found.add(rel);
-      }
-    }
-  }
-  return [...found].sort();
-}
-
-/** 入口解析失败的统一出口（原文一字不改：有测试钉着「找不到 oxfmt 入口」这句）。 */
-function entryMissing() {
-  /* 「取不到格式化器(oxfmt)」与「全库都格式化好了」是两种结论，必须走不同的门。
-   * 旧代码在这一档会一路走到 `[format] OK`（空清单 = 0 个未过），
-   * 也就是门禁在依赖缺失 / 形态选错的机器上**静默放行**（台账 E11）。 */
-  console.error(
-    "[format] 找不到 oxfmt 入口：本地 node_modules 里没有它，" +
-      "`COMFYAPP_OXFMT_ENTRY` 也没给。\n" +
-      "[format]   以 exit 2 结束 —— 判据没跑成不许读成「全库干净」。",
-  );
-  process.exit(2);
-}
-
-/** 三档共用的判决出口（红 ⇒ 退 1 并给修复出路；绿 ⇒ gatePass）。 */
 function judge(current, scope) {
   if (current.length) {
     gateFail("oxfmt 格式", current, {
@@ -792,7 +356,17 @@ function main() {
 }
 
 if (require.main === module) {
-  main();
+  try {
+    main();
+  } catch (error) {
+    if (error && typeof error === "object" && "gateExit" in error) {
+      const gateExit = Reflect.get(error, "gateExit");
+      if (typeof gateExit === "number") {
+        process.exit(gateExit);
+      }
+    }
+    throw error;
+  }
 }
 
 /** 供测试引用:判据实现共用一份(§12.18),不跑 oxfmt 的纯判定入口

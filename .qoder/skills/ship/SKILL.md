@@ -71,7 +71,7 @@ pnpm ship --find-issues "工具 日志" [--state open|closed|all] [--label P2]
                                                    # 只读：开工前查重单（ISSUE #5167）；关键词是自由文本，
                                                    # 翻页取不满报「没取到」退 2，不读成「没有同类单」
 pnpm ship --rerun-ci                         # CI 红/未判定要重跑：在**当前 PR 分支**推一笔空提交重新派生流水线（平台侧没有 PR 重跑入口）；动手前有一层只读前置读数（ISSUE #3341）：在跑的提醒先等终态、红的念红在哪些格与「重跑不会改变 infra 故障」、被取消的念「重跑正是对的」—— 读数不是闸，空提交照推
-pnpm ship --diagnose cnb-xxx-yyy                  # CI 红了：只读取回失败格 + 失败行（带行号）+ 日志链接（不给 sn 按 HEAD 的 sha 归属）
+pnpm ship --diagnose cnb-xxx-yyy                  # CI 红了：只读取回失败格 + 失败行（带行号）+ 日志链接（不给 sn 按 HEAD 的 sha 归属）；判红时先念一次「并行会话自查」（远端顶端 ≠ 本地跟踪引用 ⇒ 先 fetch 看是否已是同一处修复，别重写）
 pnpm ship --gh-prs                                # 只读：列 GitHub 仓库侧（镜像仓 wuxianyuedu/comfy-app）的 PR —— 号 / 标题 / 作者 / 分支 / mergeable / URL；
                                                   #   dependabot[bot] 那类 PR 只在这一侧存在。值可选：缺省 = open；`open` / `closed` / `all` 按状态列；数字 = 单条详情
 pnpm ship --stage-log [cnb-xxx-yyy] <格名|格 id>   # 只读：念出某一格的日志正文（绿跑也能用）——按格名反查 stageId，认不出/命中多格退 2，不替你挑一格
@@ -111,8 +111,8 @@ pnpm ship --reap                 # 这一轮结束时收掉本检出**端口上�
    （已随 PR 落地 #2250 / 跑期内分支被切换 #2812）；`7` 本地前置不成立
    （非 git 检出 / 在 master 上 / 缺碎片 / 依赖没装）；`8` **push 被远端 ref 抢先**
    （`! [rejected] … (fetch first)` / `(non-fast-forward)`，ISSUE #5490）—— 这不是判据红：
-   `git push` 根本没走完，pre-push 复算红不红与它无关，出口是
-   `git fetch <远端> && git merge <远端>/<分支>`（或 `rebase`）再 push。`0` / `1` / `2` 的旧语义不变，
+   `git push` 根本没走完，先 `git fetch <远端>` 看远端那笔；**若已是同一处修复就不要重写**，
+   只有确认是不同改动才 `git merge <远端>/<分支>`（或 `rebase`）再 push。`0` / `1` / `2` 的旧语义不变，
    「没跑起来家族（≥2）压 1、1 压 0」的合码口径不变，CI 与自动化照旧按「非零即不过」消费。
    把非零读成「跑过了没问题」仍是这一族最贵的误读 —— 它和「测了，结果是绿的」
    在多数终端里长得一样。反过来把「没拿到结论」念成 `1`（有事实是红的）同样有害：

@@ -78,6 +78,67 @@ export const ShotListRow = ({
   );
 };
 
+const ShotApprovalBar = ({
+  onRemove,
+  onToggleApproval,
+  shot,
+}: {
+  onRemove: (id: string) => void;
+  onToggleApproval?: (id: string, approved: boolean) => void;
+  shot: Shot;
+}) => {
+  return (
+    /* 镜头级人工审批（FR-QA-03 ⑤）：approved===false 不进正式生图；缺省视为已批准 */
+    <div aria-label="镜头审批" className="ml-auto flex items-center gap-1.5" role="group">
+      <StatusBadge
+        className="text-3xs px-2 py-0.5"
+        dot={false}
+        label={shot.approved === false ? "已驳回" : shot.approved === true ? "已批准" : "待审"}
+        status={shot.approved === false ? "FAILED" : shot.approved === true ? "DONE" : "PENDING"}
+      />
+      {onToggleApproval !== undefined && (
+        <>
+          <Button
+            aria-label={`批准镜头 ${shot.index}`}
+            className="h-auto rounded-lg px-2 py-1"
+            disabled={shot.approved === true}
+            onClick={() => {
+              onToggleApproval(shot.id, true);
+            }}
+            size="xs"
+            variant="secondary"
+          >
+            批准
+          </Button>
+          <Button
+            aria-label={`驳回镜头 ${shot.index}`}
+            className="h-auto rounded-lg px-2 py-1"
+            disabled={shot.approved === false}
+            onClick={() => {
+              onToggleApproval(shot.id, false);
+            }}
+            size="xs"
+            variant="secondary"
+          >
+            驳回
+          </Button>
+        </>
+      )}
+      <Button
+        aria-label="删除镜头"
+        className="text-ink-muted hover:text-danger-strong"
+        onClick={() => {
+          onRemove(shot.id);
+        }}
+        size="icon-sm"
+        variant="ghost"
+      >
+        <Icon data-icon="inline-start" name="trash" size={16} />
+      </Button>
+    </div>
+  );
+};
+
 export const ShotRow = ({
   shot,
   characters,
@@ -112,57 +173,15 @@ export const ShotRow = ({
         <IndexDot index={shot.index} />
         <span className="text-ink-muted text-xs">{shot.sceneHeading}</span>
         <ShotStatusBadge status={shot.status} />
-        {/* 镜头级人工审批（FR-QA-03 ⑤）：approved===false 不进正式生图；缺省视为已批准 */}
-        <div aria-label="镜头审批" className="ml-auto flex items-center gap-1.5" role="group">
-          <StatusBadge
-            className="text-3xs px-2 py-0.5"
-            dot={false}
-            label={shot.approved === false ? "已驳回" : shot.approved === true ? "已批准" : "待审"}
-            status={
-              shot.approved === false ? "FAILED" : shot.approved === true ? "DONE" : "PENDING"
-            }
-          />
-          {onToggleApproval !== undefined && (
-            <>
-              <Button
-                aria-label={`批准镜头 ${shot.index}`}
-                className="h-auto rounded-lg px-2 py-1"
-                disabled={shot.approved === true}
-                onClick={() => {
-                  onToggleApproval(shot.id, true);
-                }}
-                size="xs"
-                variant="secondary"
-              >
-                批准
-              </Button>
-              <Button
-                aria-label={`驳回镜头 ${shot.index}`}
-                className="h-auto rounded-lg px-2 py-1"
-                disabled={shot.approved === false}
-                onClick={() => {
-                  onToggleApproval(shot.id, false);
-                }}
-                size="xs"
-                variant="secondary"
-              >
-                驳回
-              </Button>
-            </>
-          )}
-          <Button
-            aria-label="删除镜头"
-            className="text-ink-muted hover:text-danger-strong"
-            onClick={() => {
-              onRemove(shot.id);
-            }}
-            size="icon-sm"
-            variant="ghost"
-          >
-            <Icon data-icon="inline-start" name="trash" size={16} />
-          </Button>
-        </div>
+        <ShotApprovalBar onRemove={onRemove} onToggleApproval={onToggleApproval} shot={shot} />
       </div>
+
+      {onToggleApproval !== undefined && (
+        <p className="text-ink-muted text-2xs mb-2 leading-relaxed">
+          草图与正式图同种子、同参考图；草图仅把清晰度降到 0.25M 档（vs 正式图目标清晰度），
+          采样步数沿用工作流默认。
+        </p>
+      )}
 
       <div className="grid gap-2 sm:grid-cols-2">
         {/* Shot type */}

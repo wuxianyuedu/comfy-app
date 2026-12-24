@@ -13,6 +13,10 @@ import { productionRepository } from "~/lib/core/repository-production";
 import { completeLLM, completeLLMStructured, getLLMConfig } from "~/lib/llm/server";
 import { buildScriptReviewMessages, buildScriptRevisionMessages } from "~/lib/llm/prompts";
 import {
+  applyCharacterAssetReview,
+  type CharacterAssetKind,
+} from "~/lib/production/character-asset-review";
+import {
   applyImageReview,
   applyScriptReview,
   normalizeReviewVerdict,
@@ -23,11 +27,14 @@ import {
   type ReviewMode,
   type ReviewVerdict,
 } from "~/lib/production/review-types";
-import { renderRubricForPrompt, rubricFor } from "~/lib/production/review-rubrics";
+import {
+  applyRubricThreshold,
+  renderRubricForPrompt,
+  rubricFor,
+} from "~/lib/production/review-rubrics";
 import { applyReprompt, applyShotRedo } from "~/lib/production/sync";
 import { withProductionContentLock } from "~/lib/production/content-write-lock";
 import {
-  SCRIPT_REVIEW_MAX,
   VERDICT_SCHEMA,
   findRecord,
   listForKind,
@@ -35,6 +42,7 @@ import {
   nowIso,
   reviewContext,
   revisePrompt,
+  scoreCharacterAssetImage,
   scoreShotImage,
 } from "./review-parts";
 
@@ -178,11 +186,11 @@ export async function reviewScript(
   }
 
   const cfg = await getLLMConfig({ taskType: "review" });
-  const rubric = rubricFor("script");
+  const rubric = rubricFor("script", row.type);
   const raw = await completeLLMStructured(
     cfg,
     buildScriptReviewMessages(
-      row.scriptMarkdown.slice(0, SCRIPT_REVIEW_MAX),
+      row.scriptMarkdown,
       // 剧本本身就是评审对象：上下文里不再带剧本节选（避免同一段文本进两遍）。
       { ...reviewContext(row), scriptExcerpt: "" },
       rubric ? renderRubricForPrompt(rubric) : undefined,
@@ -203,19 +211,20 @@ export async function reviewScript(
       message: "模型评审返回缺 pass 判据（无法归一成判定）",
     });
   }
+  const gated = applyRubricThreshold(verdict, rubric);
   /* 写回收进 per-project 内容写锁（ISSUE #3864）：锁内重读最新剧本评审位，
    * 叠加本轮判定——评审的模型调用（秒~分钟级）留在锁外。 */
   let history: Array<ReviewVerdict> = [];
   await withProductionContentLock(projectId, async () => {
     const fresh = await loadRow(userId, projectId);
-    const next = applyScriptReview(fresh.scriptReview, verdict);
-    history = [...next.history, next.review ?? verdict];
+    const next = applyScriptReview(fresh.scriptReview, gated);
+    history = [...next.history, next.review ?? gated];
     await productionRepository.patchContent(userId, projectId, {
       scriptReview: next,
     });
   });
   return {
-    verdict,
+    verdict: gated,
     history,
   };
 }
@@ -246,7 +255,7 @@ export async function reviseScript(userId: string, projectId: string): Promise<s
     await completeLLM(
       cfg,
       buildScriptRevisionMessages(
-        row.scriptMarkdown.slice(0, SCRIPT_REVIEW_MAX),
+        row.scriptMarkdown,
         {
           issues: state.review.issues,
           suggestion: state.review.suggestion,
@@ -273,6 +282,40 @@ export async function reviseScript(userId: string, projectId: string): Promise<s
     });
   });
   return md;
+}
+
+/**
+ * 评审一个角色资产（定妆照 / 三视图）：看图 + 角色卡描述（三视图另附定妆照参照），
+ * 判定写回 `character.portraitReview` / `character.threeViewReview`。
+ */
+export async function reviewCharacterAsset(
+  userId: string,
+  projectId: string,
+  characterId: string,
+  assetKind: CharacterAssetKind,
+): Promise<ReviewVerdict> {
+  const row = await loadRow(userId, projectId);
+  const rec = findRecord(listForKind(row, "character"), characterId);
+  if (!rec) {
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: `找不到要评审的角色（id=${characterId}）`,
+    });
+  }
+  const verdict = await scoreCharacterAssetImage(row, rec, assetKind);
+  await withProductionContentLock(projectId, async () => {
+    const fresh = await loadRow(userId, projectId);
+    const freshList = listForKind(fresh, "character");
+    if (!findRecord(freshList, characterId)) {
+      throw new TRPCError({
+        code: "NOT_FOUND",
+        message: `要评审的角色已不存在（id=${characterId}）`,
+      });
+    }
+    const nextList = applyCharacterAssetReview(freshList, characterId, assetKind, verdict);
+    await productionRepository.patchContent(userId, projectId, { characters: nextList });
+  });
+  return verdict;
 }
 
 /**

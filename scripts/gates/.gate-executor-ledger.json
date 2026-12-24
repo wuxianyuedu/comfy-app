@@ -157,6 +157,10 @@
       "what": "受影响用例判决链的零件（静态 import 图 / JUnit 读取 / 重跑与超时策略），由 run-affected-tests.mjs 与 affected-tests.mjs 组装",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "agent-film-http-lib.mjs": {
+      "what": "对外 CLI 的 HTTP 错误解析纯逻辑层：从 tRPC 错误信封取完整可行动消息，被 agent-film-lib.mjs 静态 import",
+      "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
     "agent-film-lib.mjs": {
       "what": "对外 CLI 的纯逻辑层：参数解析 / tRPC 调用构造 / 回包解析 / 展示与退码，被 agent-film.mjs 静态 import",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -1177,9 +1181,13 @@
       "what": "react-doctor 存量挂账名单的分份数据件（ISSUE #6444 第三批）：一份模块 = 若干条规则的逐字路径名单，由 `scripts/lib/oxlint-react-doctor-ledger.mjs` 拼回 `reactDoctorLedgerOverrides`。",
       "why": "纯数据：没有判决、没有 process.exit、也不被入口按名字调起（只有 `oxlint-react-doctor-ledger.mjs` 静态 import 三份之一）—— 分份只为守住 `max-lines` 400 行，不改变任何口径；它的「对不对」由 `pnpm lint` 判决口判。"
     },
+    "oxlint-react-doctor-ledger-p3.mjs": {
+      "what": "react-doctor 存量挂账名单的第 3 份数据件（本体补开时按当前主干重算增补的 92 个规则×文件命中，25 条规则）：由 `scripts/lib/oxlint-react-doctor-ledger.mjs` 拼回 `reactDoctorLedgerOverrides`。",
+      "why": "纯数据：没有判决、没有 process.exit、也不被入口按名字调起（只有 `oxlint-react-doctor-ledger.mjs` 静态 import 三份之一）—— 分份只为守住 `max-lines` 400 行，不改变任何口径；它的「对不对」由 `pnpm lint` 判决口判。"
+    },
     "oxlint-react-doctor-ledger.mjs": {
-      "what": "react-doctor 55 条有存量规则的逐字路径挂账（ISSUE #6444，纯数据）",
-      "why": "纯数据模块：只被 scripts/lib/oxlint-full-ruleset-batch.mjs 静态 import 当 overrides 的一份输入，自己不读文件、不判任何东西 —— 没有判决，所以不占判据表那一格。"
+      "what": "react-doctor 55 条有存量规则的「本体 + 逐字路径挂账」唯一出处（存量挂账 + 本体补开，纯数据）：本体 55 条按预设 severity 开给 `src/**` 新代码，三份逐字路径 `off` 挂账豁免存量，`reactDoctorLedgerBody` 排好顺序供 `oxlint-full-ruleset-batch.mjs` spread。",
+      "why": "纯数据模块：只被 scripts/lib/oxlint-full-ruleset-batch.mjs 静态 import 当 overrides 的一份输入，自己不读文件、不判任何东西 —— 没有判决，所以不占判据表那一格；它的「对不对」由 `pnpm lint` 判决口与 `tests/oxlint-react-doctor-ledger.test.ts` 判。"
     },
     "package-bin-entry.mjs": {
       "what": "脚本侧的通用实现（跨域复用的零件），由多个入口 import",
@@ -2112,6 +2120,18 @@
     "include-components.mjs": {
       "what": "覆盖率收集面里组件拆分文件的路径清单数据（被 include.mjs 展开进 COVERAGE_INCLUDE）",
       "why": "纯数据数组：只列文件路径、没有判决（不读基线、不 exit），由 include.mjs 静态 import；拆份只为避开 include.mjs 的 400 行 lint 上限。"
+    },
+    "format-staged.cjs": {
+      "what": "check-format 的拆分实现件（扫描/暂存解析/oxfmt 收集），由 check-format.cjs 调用",
+      "why": "模块件：被判据 require，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "format-support.cjs": {
+      "what": "check-format 的拆分实现件（扫描/暂存解析/oxfmt 收集），由 check-format.cjs 调用",
+      "why": "模块件：被判据 require，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-cp936-exit-support.mjs": {
+      "what": "ci-cp936-exit 的拆分实现件（参数解析/转码/输出冲刷辅助），由 ci-cp936-exit.mjs 调用",
+      "why": "模块件：被入口脚本 import，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     }
   }
 }

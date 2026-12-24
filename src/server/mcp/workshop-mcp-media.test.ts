@@ -1,5 +1,5 @@
 /**
- * 工坊 MCP 媒体面：提交即回 + poll_task 有界等待（ISSUE 7032）。
+ * 工坊 MCP 媒体面：提交即回 + poll_task 有界等待。
  * 这一组判「注入媒体执行器后，媒体工具走 submit/poll 两段」的翻译关系；
  * 工具面表格与 orchestrator 翻译判据在 workshop-mcp.test.ts，scaffold（orchestrator 桩）就近自持。
  */
@@ -29,7 +29,7 @@ const orchestrator = vi.hoisted(() => ({
 }));
 
 vi.mock("~/server/workshop/orchestrator", () => orchestrator);
-/* 生效表换桩（ISSUE 3972 同款）：判据不随本机 data/size-presets.json 漂移。 */
+/* 生效表换桩：判据不随本机 data/size-presets.json 漂移。 */
 vi.mock("~/lib/media/size-preset-fs.server", async () => {
   const { DEFAULT_SIZE_PRESET_TABLE } = await import("~/lib/media/size-presets");
   return { loadSizePresetTable: () => Promise.resolve(DEFAULT_SIZE_PRESET_TABLE) };
@@ -51,7 +51,7 @@ function textOf(result: unknown): string {
     .join("\n");
 }
 
-describe("工坊 MCP 媒体面：提交即回 + poll_task（ISSUE 7032）", () => {
+describe("工坊 MCP 媒体面：提交即回 + poll_task", () => {
   it("注入媒体执行器时，生图/合成走提交即回（submitShotImage/submitCompose），poll_task 有界等待", async () => {
     resetCalls();
     let pollCalls = 0;
@@ -132,7 +132,7 @@ describe("工坊 MCP 媒体面：提交即回 + poll_task（ISSUE 7032）", () =
     expect(media.submitShotImage).toHaveBeenCalledWith(
       expect.objectContaining({ sessionId: "sess_1", shotId: "s1", workflowId: "wf-1" }),
     );
-    /* 回包带 taskId 与「别在本次调用里等出图」的指引（ISSUE 7032）。 */
+    /* 回包带 taskId 与「别在本次调用里等出图」的指引。 */
     const imgText = textOf(img);
     expect(imgText).toContain("task-1");
     expect(imgText).toContain("workshop_poll_task");

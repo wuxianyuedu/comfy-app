@@ -17,6 +17,106 @@ import {
 } from "./WorkshopStageChrome";
 import type { WorkshopStageViewDeps } from "./workshop-stage-view-types";
 
+/** 角色工具段：纯版面，成员原样取自 stage props。 */
+const CharacterStageView = (props: WorkshopStageViewDeps) => {
+  const {
+    characterExtract,
+    characterExtractActions,
+    characterPortrait,
+    characterPortraitActions,
+    characters,
+    meta,
+    modelSelections,
+    openModelAdapters,
+    prereq,
+    scriptMarkdown,
+    setCharacters,
+    setModelSelection,
+    setTab,
+    styles,
+  } = props;
+  return (
+    <>
+      <StagePrereqHint prereq={prereq} setTab={setTab} />
+      {/* 不再套「角色工具」外层卡片：角色卡自己就是主从双栏，外层再包一层
+          只会形成双边框、并把标题层级压成「工具 → 设计」两级。容器形态由
+          `StageShell` 一处承重，标题由段内组件自带。 */}
+      <StageShell>
+        <StageBoundary label="角色工具">
+          <LazyCharacterDesigner
+            characters={characters}
+            extract={{
+              session: characterExtract,
+              actions: characterExtractActions,
+            }}
+            onCharactersChange={setCharacters}
+            portrait={{
+              session: characterPortrait,
+              actions: characterPortraitActions,
+              modelSelection: modelSelections.portrait ?? { mode: "", model: "" },
+              onModelSelectionChange: (next) => {
+                setModelSelection("portrait", next);
+              },
+              onOpenModelAdapters: openModelAdapters,
+            }}
+            projectType={meta.type}
+            scriptMarkdown={scriptMarkdown}
+            styles={styles}
+          />
+        </StageBoundary>
+      </StageShell>
+    </>
+  );
+};
+
+/** 视频生成段：纯版面，成员原样取自 stage props。 */
+const VideoStageView = (props: WorkshopStageViewDeps) => {
+  const {
+    activeProjectId,
+    cancelShotTask,
+    modelSelections,
+    openModelAdapters,
+    prereq,
+    setModelSelection,
+    setShots,
+    setTab,
+    shots,
+    showNotice,
+  } = props;
+  return (
+    <>
+      <StagePrereqHint prereq={prereq} setTab={setTab} />
+      {/* 此前这里是自包一张卡 + 自写标题；生图 stage 立下的「外层不再包卡」
+          现在由 `StageShell` 承重，标题走壳的标题位 ——
+          VideoStudio 自己没有段级标题，这一格由壳给。 */}
+      <StageShell title="视频工具">
+        <StageBoundary label="视频工具">
+          <LazyVideoStudio
+            modelSelection={modelSelections.video ?? { mode: "", model: "" }}
+            onCancelShot={(shot) => {
+              void cancelShotTask(shot, "video");
+            }}
+            onModelSelectionChange={(next) => {
+              setModelSelection("video", next);
+            }}
+            onNextStage={() => {
+              setTab("render");
+            }}
+            onNotice={showNotice}
+            onOpenModelAdapters={openModelAdapters}
+            onPrevStage={() => {
+              setTab("shots");
+            }}
+            onShotsChange={setShots}
+            projectId={activeProjectId}
+            shots={shots}
+          />
+        </StageBoundary>
+      </StageShell>
+    </>
+  );
+};
+
 /**
  * 六个 stage 与剧本编辑器的 JSX 宿主。**纯版面**：controller 成员原样往下传，
  * 自己不取值、不判 IO（视图层零取数，规范 §17）。
@@ -25,10 +125,6 @@ export const WorkshopStageViews = (props: WorkshopStageViewDeps) => {
   const {
     activeProjectId,
     cancelShotTask,
-    characterExtract,
-    characterExtractActions,
-    characterPortrait,
-    characterPortraitActions,
     characters,
     closeScriptEditor,
     generateShot,
@@ -62,7 +158,6 @@ export const WorkshopStageViews = (props: WorkshopStageViewDeps) => {
     styles,
     tab,
   } = props;
-
   return (
     /* 段容器也吃满：`StageFrame` 之下到各段之间若退成内容高度，
        段内「贴到窗口底部」的区块就只剩内容高度可用（ISSUE #6218）。 */
@@ -82,39 +177,8 @@ export const WorkshopStageViews = (props: WorkshopStageViewDeps) => {
           />
         </StageShell>
       )}
-
       {/* ── Tab: Character ── */}
-      {tab === "character" && (
-        <>
-          <StagePrereqHint prereq={prereq} setTab={setTab} />
-          {/* 不再套「角色工具」外层卡片：角色卡自己就是主从双栏，外层再包一层
-              只会形成双边框、并把标题层级压成「工具 → 设计」两级。容器形态由
-              `StageShell` 一处承重（ISSUE #6139），标题由段内组件自带。 */}
-          <StageShell>
-            <StageBoundary label="角色工具">
-              <LazyCharacterDesigner
-                characters={characters}
-                extract={{
-                  session: characterExtract,
-                  actions: characterExtractActions,
-                }}
-                onCharactersChange={setCharacters}
-                portrait={{
-                  session: characterPortrait,
-                  actions: characterPortraitActions,
-                  modelSelection: modelSelections.portrait ?? { mode: "", model: "" },
-                  onModelSelectionChange: (next) => {
-                    setModelSelection("portrait", next);
-                  },
-                  onOpenModelAdapters: openModelAdapters,
-                }}
-                scriptMarkdown={scriptMarkdown}
-                styles={styles}
-              />
-            </StageBoundary>
-          </StageShell>
-        </>
-      )}
+      {tab === "character" && <CharacterStageView {...props} />}
 
       {/* ── Tab: Storyboard ── */}
       {tab === "storyboard" && (
@@ -130,6 +194,7 @@ export const WorkshopStageViews = (props: WorkshopStageViewDeps) => {
                   actions: storyboardExtractActions,
                 }}
                 generating={generating}
+                meta={meta}
                 onCharactersChange={setCharacters}
                 onGenerate={generateShot}
                 onShotsChange={setShots}
@@ -181,38 +246,7 @@ export const WorkshopStageViews = (props: WorkshopStageViewDeps) => {
       )}
 
       {/* ── Tab: Video generation (视频生成) ── */}
-      {tab === "video" && (
-        <>
-          <StagePrereqHint prereq={prereq} setTab={setTab} />
-          {/* 此前这里是自包一张卡 + 自写标题；生图 stage 立下的「外层不再包卡」
-              现在由 `StageShell` 承重（ISSUE #6139），标题走壳的标题位 ——
-              VideoStudio 自己没有段级标题，这一格由壳给。 */}
-          <StageShell title="视频工具">
-            <StageBoundary label="视频工具">
-              <LazyVideoStudio
-                modelSelection={modelSelections.video ?? { mode: "", model: "" }}
-                onCancelShot={(shot) => {
-                  void cancelShotTask(shot, "video");
-                }}
-                onModelSelectionChange={(next) => {
-                  setModelSelection("video", next);
-                }}
-                onNextStage={() => {
-                  setTab("render");
-                }}
-                onNotice={showNotice}
-                onOpenModelAdapters={openModelAdapters}
-                onPrevStage={() => {
-                  setTab("shots");
-                }}
-                onShotsChange={setShots}
-                projectId={activeProjectId}
-                shots={shots}
-              />
-            </StageBoundary>
-          </StageShell>
-        </>
-      )}
+      {tab === "video" && <VideoStageView {...props} />}
 
       {/* ── Tab: Final composition (成片合成) ── */}
       {tab === "render" && (

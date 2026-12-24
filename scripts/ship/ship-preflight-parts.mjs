@@ -1,4 +1,23 @@
-import { parsePorcelain } from "./ship-local.mjs";
+import { currentBranchAndRemote, logParallelSessionAdvice, parsePorcelain } from "./ship-local.mjs";
+import { logInstanceReading } from "./ship-reap.mjs";
+
+/**
+ * 本检出应用实例的读数入口（读不出来只念一句，不改退码）。
+ *
+ * @param {(s: string) => void} log
+ * @param {(root: string) => Promise<{running?: boolean, pids?: number[], via?: string|null}>} readInstances
+ * @param {string} root
+ */
+export async function logInstancesSafe(log, readInstances, root) {
+  try {
+    logInstanceReading(log, await readInstances(root));
+  } catch (error) {
+    log(
+      `[ship] 本检出应用实例：读不出来（${error instanceof Error ? error.message : String(error)}）` +
+        " ⇒ 这一格不构成结论，也不参与退码",
+    );
+  }
+}
 
 /**
  * 合并态复算的结论：判据自己退 1 = 真红（压 RED 并停手）；零失败 = 绿；
@@ -24,6 +43,7 @@ export function mergeStateVerdict(failures) {
  * }} ctx
  */
 export function readWorktreeState({ run, log, baseRef }) {
+  logParallelSessionAdvice({ run, log, ...currentBranchAndRemote(run) });
   const shaRes = run("git", ["rev-parse", "HEAD"]);
   const sha = shaRes.stdout.trim();
   const dirty = run("git", ["-c", "core.quotePath=false", "status", "--porcelain"]);

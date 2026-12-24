@@ -9,22 +9,18 @@ import type { WorkshopLLMConfig } from "./llm";
 import { isProjectType, type Character, type Shot } from "~/lib/workshop/types";
 import { asRecord } from "~/lib/is-record";
 import type { CreateSessionInput } from "./repository";
-import { generateImageViaApi, submitVideoViaApi } from "./api-channel";
+import { generateImageViaApi } from "./api-channel";
 import { generateImageViaComfyUI, submitVideoViaComfyUI } from "./comfyui";
-import { extractRelayFrameDataUrl } from "./tail-relay";
+import { completeWorkshopLLM } from "./llm";
 
 /* 生效表换桩（ISSUE #3972）：把 image 场景 16:9 / 1k 改成 1280×720（项目默认
- * 1024×576），验证 api 通道的 WxH 折算读的是现读的生效表；video 场景改成
- * 1920×1088，钉「生视频按视频档尺寸表折算、不误用图片档」。 */
+ * 1024×576），验证 api 通道的 WxH 折算读的是现读的生效表。 */
 vi.mock("~/lib/media/size-preset-fs.server", async () => {
   const { mergeSizePresetTable } = await import("~/lib/media/size-presets");
   return {
     loadSizePresetTable: () =>
       Promise.resolve(
-        mergeSizePresetTable({
-          image: { "16:9 横屏": { "1k": { width: 1280, height: 720 } } },
-          video: { "16:9 横屏": { "1k": { width: 1920, height: 1088 } } },
-        }),
+        mergeSizePresetTable({ image: { "16:9 横屏": { "1k": { width: 1280, height: 720 } } } }),
       ),
   };
 });
@@ -139,11 +135,6 @@ vi.mock("./comfyui", () => ({
   resolveComfyBase: vi.fn(() => "http://127.0.0.1:8188"),
 }));
 
-/* 尾帧接力抽帧换桩：默认「抽不到」（null）⇒ 走回落；命中用例逐条 mockResolvedValueOnce。 */
-vi.mock("./tail-relay", () => ({
-  extractRelayFrameDataUrl: vi.fn(() => Promise.resolve(null)),
-}));
-
 vi.mock("./final-compose", () => ({
   buildCompositionPlan: vi.fn((title: string, shots: Array<Shot>) => ({
     project: title,
@@ -223,6 +214,76 @@ describe("workshop orchestrator 全流程", () => {
     expect(after?.characters[0]?.negativePrompt).toContain("文字水印");
     expect(after?.shots[0]?.prompt).toContain("统一暖色调胶片颗粒");
     expect(after?.shots[0]?.negativePrompt).toContain("文字水印");
+  });
+
+  it("长剧本 6 场按场景分批：角色提取与分镜提取都能拿到第 6 场", async () => {
+    const original = vi.mocked(completeWorkshopLLM).getMockImplementation();
+    try {
+      const sceneTexts = Array.from({ length: 6 }, (_, i) => {
+        const n = i + 1;
+        return `## 场景${n} · 第${n}场\n独有标记${n}。角色${n}号登场。${"剧情".repeat(2000)}`;
+      });
+      const scriptMarkdown = sceneTexts.join("\n\n");
+      expect(scriptMarkdown.length).toBeGreaterThan(20_000);
+      const { sessionId } = await orchestrator.createSession({ idea: "长剧本分批" });
+      const state = store.get(sessionId);
+      if (state === undefined) {
+        throw new Error("测试会话不存在");
+      }
+      state.meta.type = "animation";
+      state.meta.scriptMarkdown = scriptMarkdown;
+      const sentUsers: Array<string> = [];
+      vi.mocked(completeWorkshopLLM).mockImplementation((_cfg, messages) => {
+        const sys = typeof messages[0]?.content === "string" ? messages[0].content : "";
+        const user = typeof messages[1]?.content === "string" ? messages[1].content : "";
+        sentUsers.push(user);
+        const scriptPart = user.split("本批剧本:")[1] ?? user;
+        const hits = [...scriptPart.matchAll(/独有标记(?<n>\d)/g)].map((m) => m.groups?.n ?? "1");
+        const nums = hits.length > 0 ? hits : ["1"];
+        if (sys.includes("剧本分析师")) {
+          return Promise.resolve(
+            JSON.stringify(
+              nums.map((n) => ({
+                name: `角色${n}号`,
+                ageGender: "未知",
+                appearance: "",
+                costume: "",
+                personality: "",
+                styleTags: [],
+              })),
+            ),
+          );
+        }
+        if (sys.includes("分镜师")) {
+          return Promise.resolve(
+            JSON.stringify(
+              nums.map((n) => ({
+                sceneHeading: `场景${n} · 第${n}场`,
+                shotType: "wide",
+                description: `第${n}场镜头`,
+                characterNames: [`角色${n}号`],
+                dialogue: "",
+              })),
+            ),
+          );
+        }
+        return Promise.resolve("");
+      });
+      const chars = await orchestrator.extractCharacters(sessionId);
+      expect(chars.total).toBe(6);
+      expect(chars.characters.map((c) => c.name)).toContain("角色6号");
+      const board = await orchestrator.buildStoryboard(sessionId);
+      expect(board.shotCount).toBe(6);
+      expect(board.shots.some((s) => s.description.includes("第6场镜头"))).toBe(true);
+      expect(sentUsers.some((text) => text.includes("独有标记6"))).toBe(true);
+      expect(sentUsers.some((text) => text.includes("前情摘要（上一场）："))).toBe(true);
+    } finally {
+      if (original === undefined) {
+        vi.mocked(completeWorkshopLLM).mockReset();
+      } else {
+        vi.mocked(completeWorkshopLLM).mockImplementation(original);
+      }
+    }
   });
 
   it("rebuildCharacterPrompts 重算提示词含角色名", () => {
@@ -374,132 +435,6 @@ describe("generateImage 按生效表折算宽高（ISSUE #3972）", () => {
     /* 桩里的生效表把 16:9 / 1k 改成了 1280×720 —— 上游收到的必须是它，
      * 而不是默认表的 1024×576。 */
     expect(payload?.size).toBe("1280x720");
-  });
-});
-
-/* ── 生视频逐镜入参（时长 / 画幅 / 种子 / 尾帧接力）────────────────────
- * 钉三件事：① comfyui 通道不再丢 frames/fps，duration/seed/size 一并透传；
- * ② api 通道透传 duration/seed，画幅按**视频场景**生效表折成 WxH；
- * ③ 尾帧接力在生成本镜前真抽来源片段尾帧，任何回落都回包注明、不静默。 */
-describe("submitVideo 逐镜生成入参与尾帧接力", () => {
-  /** 走满前四阶段拿分镜首镜；每条独立 idea，避开 createSession 的去重合并。 */
-  async function seedShot(idea: string) {
-    const { sessionId: id } = await orchestrator.createSession({ idea });
-    await orchestrator.setIdea(id, "x");
-    await orchestrator.generateScript(id);
-    await orchestrator.extractCharacters(id);
-    const board = await orchestrator.buildStoryboard(id);
-    return { id, shot: board.shots[0]! };
-  }
-
-  it("comfyui 通道：duration/frames/fps/seed/size 一并透传（不再通道侧丢弃）", async () => {
-    const { id, shot } = await seedShot("video-params-comfyui");
-    const r = await orchestrator.submitVideo(id, {
-      shotId: shot.id,
-      channel: "comfyui",
-      duration: 5,
-      frames: 121,
-      fps: 24,
-      seed: 42,
-      size: { clarity: "1k", multiple: 64, ratio: "16:9 横屏" },
-    });
-    expect(vi.mocked(submitVideoViaComfyUI).mock.calls.at(-1)?.[0]).toMatchObject({
-      duration: 5,
-      frames: 121,
-      fps: 24,
-      seed: 42,
-      size: { clarity: "1k", multiple: 64, ratio: "16:9 横屏" },
-    });
-    expect(r.url).toBe("file://comfy/v.mp4");
-  });
-
-  it("api 通道：duration/seed 透传，画幅按视频场景生效表折算", async () => {
-    const { id, shot } = await seedShot("video-params-api");
-    await orchestrator.submitVideo(id, {
-      shotId: shot.id,
-      duration: 6,
-      seed: 7,
-      size: { clarity: "1k", multiple: 64, ratio: "16:9 横屏" },
-    });
-    expect(vi.mocked(submitVideoViaApi).mock.calls.at(-1)?.[0]).toMatchObject({
-      duration: 6,
-      seed: 7,
-      // 桩里 video 场景 16:9 / 1k = 1920×1088 —— 必须折视频档，不是图片档的 1280×720。
-      size: "1920x1088",
-    });
-  });
-
-  it("参数缺省 ⇒ 不注入（行为与旧版一致，不回归）", async () => {
-    const { id, shot } = await seedShot("video-params-absent");
-    await orchestrator.submitVideo(id, { shotId: shot.id });
-    const req = vi.mocked(submitVideoViaApi).mock.calls.at(-1)?.[0];
-    expect(req?.duration).toBeUndefined();
-    expect(req?.seed).toBeUndefined();
-    expect(req?.size).toBeUndefined();
-  });
-
-  it("尾帧接力：分镜存的 continuityFromShotId 命中已完成片段 ⇒ 尾帧真当本镜首帧", async () => {
-    const { id, shot } = await seedShot("tail-relay-hit");
-    const state = store.get(id)!;
-    state.shots = [
-      { ...shot, clipStatus: "done", clipUrl: "file://comfy/prev.mp4", id: "prev_shot" },
-      {
-        ...shot,
-        continuityFromShotId: "prev_shot",
-        id: "next_shot",
-        imageUrl: "http://img/next.png",
-      },
-    ];
-    vi.mocked(extractRelayFrameDataUrl).mockResolvedValueOnce("data:image/jpeg;base64,TAIL");
-    await orchestrator.submitVideo(id, {
-      channel: "comfyui",
-      shotId: "next_shot",
-      useFirstFrame: true,
-    });
-    expect(vi.mocked(extractRelayFrameDataUrl).mock.calls.at(-1)?.[0]).toBe(
-      "file://comfy/prev.mp4",
-    );
-    expect(vi.mocked(submitVideoViaComfyUI).mock.calls.at(-1)?.[0]).toMatchObject({
-      imageDataUrl: "data:image/jpeg;base64,TAIL",
-    });
-  });
-
-  it("尾帧接力抽帧失败 ⇒ 回落定稿首帧并在回包 continuityNotice 注明（不静默）", async () => {
-    const { id, shot } = await seedShot("tail-relay-miss");
-    const state = store.get(id)!;
-    state.shots = [
-      { ...shot, clipStatus: "done", clipUrl: "file://comfy/prev.mp4", id: "prev_shot" },
-      {
-        ...shot,
-        continuityFromShotId: "prev_shot",
-        id: "next_shot",
-        imageUrl: "http://img/next.png",
-      },
-    ];
-    // 顶部桩默认抽帧返回 null（失败）。
-    const r = await orchestrator.submitVideo(id, {
-      channel: "comfyui",
-      shotId: "next_shot",
-      useFirstFrame: true,
-    });
-    expect(vi.mocked(submitVideoViaComfyUI).mock.calls.at(-1)?.[0]).toMatchObject({
-      imageDataUrl: "http://img/next.png",
-    });
-    expect(asRecord(r)?.continuityNotice).toContain("抽尾帧失败");
-  });
-
-  it("接力来源没有已完成片段 ⇒ 不跑抽帧、回包注明回落", async () => {
-    const { id, shot } = await seedShot("tail-relay-no-clip");
-    const state = store.get(id)!;
-    state.shots = [
-      { ...shot, id: "prev_shot" },
-      { ...shot, continuityFromShotId: "prev_shot", id: "next_shot" },
-    ];
-    const relay = vi.mocked(extractRelayFrameDataUrl);
-    relay.mockClear();
-    const r = await orchestrator.submitVideo(id, { channel: "comfyui", shotId: "next_shot" });
-    expect(relay).not.toHaveBeenCalled();
-    expect(asRecord(r)?.continuityNotice).toContain("尚无已完成片段");
   });
 });
 

@@ -39,6 +39,8 @@ type Props = {
   /** 定妆照会话与生成通道配置（同样收归 controller，经 props 注入）。
    * 未注入时不渲染定妆照区块，遗留/独立使用场景不受影响。 */
   portrait?: CharacterPortraitContext;
+  /** 项目类型：动画项目给角色提取追加写清发色 / 瞳色等外貌口径 */
+  projectType?: string;
   /** 工坊流水线的剧本 markdown(既有状态,经 props 传入,不改变数据归属) */
   scriptMarkdown?: string;
   styles: Array<StyleRef>; // available Skill styles
@@ -77,6 +79,7 @@ export const CharacterDesigner = ({
   styles,
   onCharactersChange,
   scriptMarkdown,
+  projectType,
   extract,
   portrait,
 }: Props) => {
@@ -113,6 +116,7 @@ export const CharacterDesigner = ({
     styles,
     onCharactersChange,
     scriptMarkdown,
+    projectType,
     extract,
     config,
     openSettings,

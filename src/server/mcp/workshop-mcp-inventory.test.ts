@@ -1,13 +1,15 @@
 // @affected-source docs/workshop-mcp.md
 /**
  * 工坊 MCP 工具清单对账：文档表 ⇄ 实际注册集合 ⇄ SERVER_INSTRUCTIONS。
- * 新增工具但漏改文档表 / instructions 提到未注册工具名，本用例红。
+ * 新增工具但漏改文档表 / instructions 提到未注册工具名，本用例红；
+ * 外发给 AI 的工具名 / 描述 / instructions 里出现 tracker 引用同样判红。
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { describe, expect, it, vi } from "vitest";
+import { refsInLine } from "../../../scripts/gates/check-issue-refs.mjs";
 import type { WorkshopMediaExecutor } from "./media-executor";
 
 vi.mock("~/server/workshop/orchestrator", () => ({}));
@@ -39,7 +41,7 @@ function mediaStub(): WorkshopMediaExecutor {
 }
 
 /** 实际注册集合：经真实 MCP 服务端走 tools/list（不是数源码）。 */
-async function registeredToolNames(): Promise<Array<string>> {
+async function registeredTools() {
   const { buildWorkshopMcpServer } = await import("./workshop-mcp");
   const server = buildWorkshopMcpServer({ media: mediaStub() });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
@@ -47,7 +49,7 @@ async function registeredToolNames(): Promise<Array<string>> {
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
   try {
     const listed = await client.listTools();
-    return listed.tools.map((tool) => tool.name).sort();
+    return listed.tools;
   } finally {
     await client.close();
     await server.close();
@@ -66,10 +68,11 @@ function documentedToolNames(): Array<string> {
 }
 
 describe("工坊 MCP 工具清单对账", () => {
-  it("文档工具表与 instructions 覆盖集合 == 实际注册工具集合", async () => {
+  it("文档工具表与 instructions 覆盖集合 == 实际注册工具集合，且外发文本无 tracker 引用", async () => {
     const { SERVER_INSTRUCTIONS } = await import("./workshop-mcp-parts");
-    const registered = await registeredToolNames();
-    expect(registered.length, "tools/list 回了空清单").toBeGreaterThan(0);
+    const tools = await registeredTools();
+    expect(tools.length, "tools/list 回了空清单").toBeGreaterThan(0);
+    const registered = tools.map((tool) => tool.name).sort();
 
     const documented = documentedToolNames();
     expect(documented.length, "文档工具表一行都没扫到 —— 表格形态变了？").toBeGreaterThan(0);
@@ -84,5 +87,12 @@ describe("工坊 MCP 工具清单对账", () => {
       ),
     ].sort();
     expect(mentioned).toEqual(registered);
+
+    const refOffenders = tools.flatMap((tool) => {
+      const text = `${tool.name}\n${tool.description ?? ""}\n${JSON.stringify(tool.inputSchema)}`;
+      return refsInLine(text).map((hit) => `${tool.name}: ${hit}`);
+    });
+    expect(refOffenders).toEqual([]);
+    expect(refsInLine(SERVER_INSTRUCTIONS)).toEqual([]);
   });
 });

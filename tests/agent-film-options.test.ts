@@ -1,11 +1,16 @@
-// agent:film 成片参数 CLI 单测：新旗标解析 / run.start 请求体 / 目标 500 字上限 / 文件读取。
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+// agent:film 成片参数 CLI 单测：新旗标解析 / run.start 请求体 / 目标 500 字上限 / 文件读取 / 帮助与指南旗标对账。
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { loadInputFiles } from "../scripts/platform/agent-film.mjs";
-import { buildStartCall, parseArgs, validateArgs } from "../scripts/platform/agent-film-lib.mjs";
+import { HELP, loadInputFiles } from "../scripts/platform/agent-film.mjs";
+import {
+  buildStartCall,
+  describeHttpFailure,
+  parseArgs,
+  validateArgs,
+} from "../scripts/platform/agent-film-lib.mjs";
 
 describe("agent:film 成片参数旗标", () => {
   it("parseArgs 认得视觉圣经 / 负面 / 风格 / 画幅 / 帧率 / 剧本文件", () => {
@@ -157,5 +162,67 @@ describe("agent:film 文件入参读取", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+const PLATFORM_DIR = path.resolve(import.meta.dirname, "../scripts/platform");
+const PARSER_FILES = [
+  "agent-film-lib.mjs",
+  "agent-film-options-lib.mjs",
+  "agent-film-review-lib.mjs",
+];
+
+/** parseArgs 实际认识的 `--` 旗标：收齐三个解析器里的 `case "--..."`。 */
+function parserFlags(): Array<string> {
+  const flags = new Set<string>();
+  for (const file of PARSER_FILES) {
+    const src = readFileSync(path.join(PLATFORM_DIR, file), "utf8");
+    for (const match of src.matchAll(/case\s+["'](?<flag>--[a-z0-9-]+)["']/g)) {
+      if (match.groups?.flag !== undefined) {
+        flags.add(match.groups.flag);
+      }
+    }
+  }
+  return [...flags].sort();
+}
+
+describe("agent:film 帮助与指南旗标对账", () => {
+  it("HELP 里出现的 `--旗标` 集合 === parseArgs 认识的旗标集合", () => {
+    const helpFlags = [
+      ...new Set([...HELP.matchAll(/(?<![\w-])--[a-z][a-z0-9-]*/g)].map((match) => match[0])),
+    ].sort();
+    expect(helpFlags).toEqual(parserFlags());
+  });
+
+  it("使用指南里点名的旗标集合 === parseArgs 认识的旗标集合", () => {
+    const guide = readFileSync(
+      path.resolve(import.meta.dirname, "../docs/guides/agent-film-cli.md"),
+      "utf8",
+    );
+    const guideFlags = [
+      ...new Set(
+        [...guide.matchAll(/`(?<flag>--[a-z][a-z0-9-]*)`/g)].map(
+          (match) => match.groups?.flag ?? "",
+        ),
+      ),
+    ]
+      .filter((flag) => flag !== "")
+      .sort();
+    expect(guideFlags).toEqual(parserFlags());
+  });
+});
+
+describe("describeHttpFailure", () => {
+  it("从 tRPC 错误信封取完整可行动消息，不被正文长度截断", () => {
+    const longMessage =
+      "无法启动自主执行：缺少图类工作流（imageWorkflowId）；缺少视频类工作流（videoWorkflowId）。" +
+      "请先到「工作流库」导入并启用对应工作流，再到项目设置的「默认工作流」里选择。";
+    const text = JSON.stringify({ error: { json: { message: longMessage } } });
+    expect(describeHttpFailure(400, text)).toBe(`HTTP 400: ${longMessage}`);
+  });
+
+  it("非 JSON 正文回落压缩后的前 500 字", () => {
+    expect(describeHttpFailure(502, "  bad   gateway\n")).toBe("HTTP 502: bad gateway");
+    expect(describeHttpFailure(500, "")).toBe("HTTP 500: 请求失败");
   });
 });

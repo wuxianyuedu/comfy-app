@@ -13,14 +13,19 @@ const logger = vi.hoisted(() => ({
 }));
 vi.mock("~/lib/core/logger", () => ({ logger }));
 const synthesizeFirstFrame = vi.hoisted(() =>
-  vi.fn((_opts: Record<string, unknown>) =>
-    Promise.resolve({ imageUrl: "/api/generated/x.png", taskId: "t1" }),
-  ),
+  vi.fn<
+    (
+      _opts: Record<string, unknown>,
+    ) => Promise<{ imageUrl: string; taskId: string; warnings?: Array<string> }>
+  >(() => Promise.resolve({ imageUrl: "/api/generated/x.png", taskId: "t1" })),
 );
 vi.mock("~/lib/comfyui/firstframe", () => ({ synthesizeFirstFrame }));
-const generateShotPreview = vi.hoisted(() => vi.fn(() => Promise.resolve(null)));
+const generateShotPreview = vi.hoisted(() =>
+  vi.fn<(opts: Record<string, unknown>) => Promise<string | null>>(() => Promise.resolve(null)),
+);
 vi.mock("~/server/film/preview", () => ({ generateShotPreview }));
 
+import { asRecord } from "~/lib/is-record";
 import { productionRepository } from "~/lib/core/repository-production";
 import { normalizeProductionRun, toRunView } from "~/lib/production/run-types";
 import { execImages } from "~/server/agent/run-images";
@@ -30,7 +35,22 @@ const tdb = getTestDb();
 const USER = "user-a";
 const PROJ = "proj_img";
 
-async function seedRow() {
+function savedShot(saved: unknown): { previewUrl?: unknown; seed?: unknown } {
+  const shots = asRecord(saved)?.shots;
+  const shot = Array.isArray(shots) ? asRecord(shots[0]) : null;
+  const params = asRecord(shot?.params);
+  return { previewUrl: shot?.previewUrl, seed: params?.seed };
+}
+
+async function seedRow(
+  opts: {
+    characterIds?: Array<string>;
+    characters?: Array<unknown>;
+    params?: Record<string, unknown>;
+    previewUrl?: string;
+    referenceImages?: Array<string>;
+  } = {},
+) {
   await productionRepository.upsertForUser(USER, {
     id: PROJ,
     title: "T",
@@ -39,16 +59,20 @@ async function seedRow() {
     logline: "",
     scriptMarkdown: "# 剧本",
     scenes: [],
-    characters: [],
+    characters: opts.characters ?? [],
     shots: [
       {
         id: "a",
         index: 0,
         prompt: "原提示词",
         negativePrompt: "原负面",
-        characterIds: [],
-        referenceImages: [],
-        params: { size: { ratio: "9:16 竖屏", clarity: "1M", multiple: 64 } },
+        characterIds: opts.characterIds ?? [],
+        referenceImages: opts.referenceImages ?? [],
+        ...(opts.previewUrl === undefined ? {} : { previewUrl: opts.previewUrl }),
+        params: {
+          size: { ratio: "9:16 竖屏", clarity: "1M", multiple: 64 },
+          ...opts.params,
+        },
       },
     ],
     progress: { stage: "script", rendered: false },
@@ -94,5 +118,162 @@ describe("execImages · run 成片参数", () => {
     await execImages(USER, PROJ, run, row, { shotIds: ["a"], view });
     const arg = synthesizeFirstFrame.mock.calls[0]?.[0] ?? {};
     expect(arg.size).toMatchObject({ ratio: "9:16 竖屏" });
+  });
+
+  it("服务端入队出现未生效参数 → run 摘要与 warnings 都带上提示", async () => {
+    const row = await seedRow();
+    const run = normalizeProductionRun({ status: "running", imageWorkflowId: "wf_img" });
+    const view = toRunView(row);
+    synthesizeFirstFrame.mockResolvedValueOnce({
+      imageUrl: "/api/generated/x.png",
+      taskId: "t1",
+      warnings: ["负向提示词未生效"],
+    });
+    const res = await execImages(USER, PROJ, run, row, { shotIds: ["a"], view });
+    expect(res.warnings).toEqual(["负向提示词未生效"]);
+    expect(res.summary).toContain("负向提示词未生效");
+  });
+
+  it("run 未带圣经/负面时回落项目行上的视觉圣经与负面清单", async () => {
+    const row = { ...(await seedRow()), visualBible: "项目圣经", negativeExtra: "项目负面" };
+    const run = normalizeProductionRun({ status: "running", imageWorkflowId: "wf_img" });
+    const view = toRunView(row);
+    await execImages(USER, PROJ, run, row, { shotIds: ["a"], view });
+    const arg = synthesizeFirstFrame.mock.calls[0]?.[0] ?? {};
+    expect(String(arg.prompt)).toContain("项目圣经");
+    expect(String(arg.negative)).toContain("项目负面");
+  });
+
+  it("单镜生图失败 → 留 warn 日志，并把镜头原因逐条写进 run 执行日志", async () => {
+    const row = await seedRow();
+    const run = normalizeProductionRun({ status: "running", imageWorkflowId: "wf_img" });
+    const view = toRunView(row);
+    synthesizeFirstFrame.mockRejectedValueOnce(new Error("图类工作流 500"));
+    const res = await execImages(USER, PROJ, run, row, { shotIds: ["a"], view });
+    expect(res.ok).toBe(true);
+    expect(res.summary).toContain("0 成功");
+    expect(res.summary).toContain("/ 1 失败");
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining("镜头 a 生图失败：图类工作流 500"),
+    );
+    expect(res.run?.log.some((step) => step.detail === "镜头 a 生图失败：图类工作流 500")).toBe(
+      true,
+    );
+  });
+
+  it("按出场顺序收集角色 LoRA（去重）并同时传给草图预览与正式首帧", async () => {
+    const row = await seedRow({
+      characters: [
+        {
+          id: "c2",
+          name: "小红",
+          loraName: "lora-b",
+          loraStrength: 0.4,
+          styleTags: [],
+          positivePrompt: "",
+          negativePrompt: "",
+          params: {},
+        },
+        {
+          id: "c1",
+          name: "小明",
+          loraName: "lora-a",
+          loraStrength: 0.8,
+          styleTags: [],
+          positivePrompt: "",
+          negativePrompt: "",
+          params: {},
+        },
+        {
+          id: "c3",
+          name: "小刚",
+          loraName: "lora-a",
+          loraStrength: 0.2,
+          styleTags: [],
+          positivePrompt: "",
+          negativePrompt: "",
+          params: {},
+        },
+      ],
+      characterIds: ["c1", "c2", "c3"],
+    });
+    const run = normalizeProductionRun({ status: "running", imageWorkflowId: "wf_img" });
+    const view = toRunView(row);
+    await execImages(USER, PROJ, run, row, { shotIds: ["a"], view });
+    const expected = [
+      { name: "lora-a", strength: 0.8 },
+      { name: "lora-b", strength: 0.4 },
+    ];
+    expect(generateShotPreview.mock.calls[0]?.[0]).toMatchObject({ loras: expected });
+    expect(synthesizeFirstFrame.mock.calls[0]?.[0]?.loras).toEqual(expected);
+  });
+
+  it("草图与正式图同种子、同参考图、同提示词，种子写回镜头 params", async () => {
+    const row = await seedRow({ referenceImages: ["/api/refs/one.png"] });
+    generateShotPreview.mockResolvedValueOnce("/api/generated/preview.png");
+    const run = normalizeProductionRun({ status: "running", imageWorkflowId: "wf_img" });
+    const view = toRunView(row);
+    await execImages(USER, PROJ, run, row, { shotIds: ["a"], view });
+
+    const preview = generateShotPreview.mock.calls[0]?.[0] ?? {};
+    const final = synthesizeFirstFrame.mock.calls[0]?.[0] ?? {};
+    expect(preview.seed).toEqual(expect.any(Number));
+    expect(final.seed).toBe(preview.seed);
+    expect(preview.referenceImages).toEqual(["/api/refs/one.png"]);
+    expect(final.referenceImages).toEqual(preview.referenceImages);
+    expect(preview.prompt).toBe(final.prompt);
+    expect(String(preview.prompt)).toContain("@image_1=identity");
+    const saved = await productionRepository.getForUser(USER, PROJ);
+    expect(savedShot(saved)).toEqual({
+      previewUrl: "/api/generated/preview.png",
+      seed: final.seed,
+    });
+  });
+
+  it("已有草图且带种子 → 复用草图，正式图沿用存储种子", async () => {
+    const row = await seedRow({
+      params: { seed: 12_345 },
+      previewUrl: "/api/generated/existing-preview.png",
+    });
+    const run = normalizeProductionRun({ status: "running", imageWorkflowId: "wf_img" });
+    const view = toRunView(row);
+    await execImages(USER, PROJ, run, row, { shotIds: ["a"], view });
+    expect(generateShotPreview).not.toHaveBeenCalled();
+    expect(synthesizeFirstFrame.mock.calls[0]?.[0]?.seed).toBe(12_345);
+    const saved = await productionRepository.getForUser(USER, PROJ);
+    expect(savedShot(saved)).toEqual({
+      previewUrl: "/api/generated/existing-preview.png",
+      seed: 12_345,
+    });
+  });
+
+  it("旧草图没有种子 → 用新种子重出草图并写回，正式图沿用同一种子", async () => {
+    const row = await seedRow({ previewUrl: "/api/generated/old-preview.png" });
+    generateShotPreview.mockResolvedValueOnce("/api/generated/new-preview.png");
+    const run = normalizeProductionRun({ status: "running", imageWorkflowId: "wf_img" });
+    const view = toRunView(row);
+    await execImages(USER, PROJ, run, row, { shotIds: ["a"], view });
+
+    const preview = generateShotPreview.mock.calls[0]?.[0] ?? {};
+    const final = synthesizeFirstFrame.mock.calls[0]?.[0] ?? {};
+    expect(preview.seed).toBe(final.seed);
+    const saved = await productionRepository.getForUser(USER, PROJ);
+    expect(savedShot(saved)).toEqual({
+      previewUrl: "/api/generated/new-preview.png",
+      seed: final.seed,
+    });
+  });
+
+  it("旧草图缺种子且重出失败 → 清掉无法配对的旧草图，正式图仍按新种子出", async () => {
+    const row = await seedRow({ previewUrl: "/api/generated/old-preview.png" });
+    const run = normalizeProductionRun({ status: "running", imageWorkflowId: "wf_img" });
+    const view = toRunView(row);
+    await execImages(USER, PROJ, run, row, { shotIds: ["a"], view });
+
+    const preview = generateShotPreview.mock.calls[0]?.[0] ?? {};
+    const final = synthesizeFirstFrame.mock.calls[0]?.[0] ?? {};
+    expect(preview.seed).toBe(final.seed);
+    const saved = await productionRepository.getForUser(USER, PROJ);
+    expect(savedShot(saved)).toEqual({ previewUrl: "", seed: final.seed });
   });
 });

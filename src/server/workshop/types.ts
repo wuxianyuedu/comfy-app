@@ -5,7 +5,7 @@
 import type { Character, PipelineStageId, ProjectMeta, Scene, Shot } from "~/lib/workshop/types";
 
 /** 一个工坊会话的完整流水线状态（内存视图，落库时拆列存储）。
- *  绑定过界面项目（projectId 非空，#2482）后，meta / scenes / characters / shots
+ * 绑定过界面项目（projectId 非空）后，meta / scenes / characters / shots
  *  的权威读在 production——本视图是「会话行 + production」的合并读数。 */
 export type WorkshopSessionState = {
   characters: Array<Character>;

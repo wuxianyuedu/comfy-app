@@ -21,7 +21,7 @@ import { asRecord } from "~/lib/is-record";
 import { loadSizePresetTable } from "~/lib/media/size-preset-fs.server";
 import type { SizeSpec } from "~/lib/media/size-presets";
 
-/* #6444 拆件：设置层住 `-settings`、媒体层住 `-media`；本文件留网络层与工作流/运行层，
+/* 拆件：设置层住 `-settings`、媒体层住 `-media`；本文件留网络层与工作流/运行层，
  * 并按原路径转出设置层与媒体层的公开符号（`~/server/workshop/comfyui` 导入面零改动）。 */
 import {
   DEFAULT_ANIME_NEGATIVE_PROMPT,
@@ -67,7 +67,7 @@ function guardNetworkFailure(e: unknown): never {
 }
 
 /** 解析 ComfyUI base（含端口探测；落 127.0.0.1 避免 localhost→IPv6 解析失败）。存活判据走
- * `~/lib/comfyui/probe` 的 `probeBaseOnce` 唯一口径（**连上即存活**，含 GPU OOM 的 500，#685）——
+ * `~/lib/comfyui/probe` 的 `probeBaseOnce` 唯一口径（**连上即存活**，含 GPU OOM 的 500）——
  * 此前这里自己判 `r.ok`，与设置页单点探测分叉：同一实例一边判活、这边判死。`probe.ts` 是零依赖
  * 叶子（只有 fetch + 地址拼接），本模块是纯 Node 宿主（MCP），import 安全。 */
 export async function resolveComfyBase(): Promise<string> {
@@ -93,7 +93,7 @@ export async function resolveComfyBase(): Promise<string> {
   }
   /* 探测全落空 ⇒ **不缓存**：缓存会把通道在进程生命周期里钉死在一个连不上的
    * 地址上（client.ts 那侧的注释原文：「谁都没应答」不缓存 —— 实例随时可能起来）。
-   * 此前这里 `resolvedBase = raw`，探空结果同样首读即定终身（ISSUE #2194）。 */
+   * 此前这里 `resolvedBase = raw`，探空结果同样首读即定终身。 */
   return raw;
 }
 
@@ -430,7 +430,7 @@ export async function submitVideoViaComfyUI(input: {
   size?: SizeSpec;
 }): Promise<ComfyVideoSubmitResult> {
   const settings = loadSettings();
-  /* 口型通道选择判据（ISSUE #6262）：镜头有对白音轨 + 配了口型工作流才走口型通道；
+  /* 口型通道选择判据：镜头有对白音轨 + 配了口型工作流才走口型通道；
    * 缺一即回落常规图生视频（口径同「缺模型落没量到」，不冒充已同步）。 */
   const hasAudio = input.audioDataUrl !== undefined && input.audioDataUrl !== "";
   const hasLipSyncWorkflow =

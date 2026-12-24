@@ -85,11 +85,13 @@ const reviewScript = vi.hoisted(() =>
   ),
 );
 const reviseScript = vi.hoisted(() => vi.fn((_u: string, _p: string) => "# 改写后的剧本"));
+const regenerateShot = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 vi.mock("~/server/agent/review", () => ({
   reviewContent,
   reviewScript,
   reviseScript,
   reviewShotImage,
+  regenerateShot,
 }));
 
 vi.mock("~/server/db", async () => {
@@ -203,16 +205,16 @@ describe("advanceRunLoop", () => {
     expect(normalizeProductionRun(row!.run)).toMatchObject({ status: "awaiting_approval" });
   });
 
-  it("角色步：completeLLMStructured 产出写入 characters 后停在角色阶段等确认", async () => {
-    completeLLMStructured.mockResolvedValueOnce([{ name: "阿宁", appearance: "短发" }]);
+  it("角色步：completeLLMStructured 产出按统一 schema 透传写入 characters 后停在角色阶段等确认", async () => {
+    // oxfmt-ignore
+    completeLLMStructured.mockResolvedValueOnce([{ name: "阿宁", ageGender: "女，22 岁", appearance: "银白色长发，金色瞳孔", costume: "黑风衣", personality: "冷静", temperament: "清冷", styleTags: ["厚涂"] }]);
     await seed({ scriptMarkdown: "# 剧本" }, { status: "running", approvalMode: "stage" });
     await advanceRunLoop(USER, PROJ);
     const row = await readRow();
     const characters = row?.characters;
     assertRecordArray(characters, "characters");
-    expect(characters[0]).toMatchObject({
-      name: "阿宁",
-    });
+    // oxfmt-ignore
+    expect(characters[0]).toMatchObject({ name: "阿宁", ageGender: "女，22 岁", appearance: "银白色长发，金色瞳孔", costume: "黑风衣", personality: "冷静", temperament: "清冷", styleTags: ["厚涂"] });
     expect(normalizeProductionRun(row!.run).awaitingStage).toBe("character");
   });
 
@@ -341,13 +343,13 @@ describe("advanceRunLoop", () => {
     expect(synthesizeFirstFrame).toHaveBeenCalledTimes(1);
   });
 
-  it("分镜步：产出 shots（带 index/rev/prompt），停在分镜阶段", async () => {
+  it("分镜步：产出 shots（带 index/rev/prompt/台词/角色/时长），停在分镜阶段", async () => {
     completeLLMStructured.mockResolvedValueOnce([
-      { sceneHeading: "海边", description: "日景" },
+      { description: "日景", characterNames: ["A"], dialogue: "走", durationSec: 4 },
       { description: "特写" },
     ]);
     await seed(
-      { scriptMarkdown: "# 剧本", characters: [{ id: "c1" }] },
+      { scriptMarkdown: "# 剧本", characters: [{ id: "c1", name: "A" }] },
       { status: "running", approvalMode: "stage" },
     );
     await advanceRunLoop(USER, PROJ);
@@ -355,12 +357,10 @@ describe("advanceRunLoop", () => {
     const shots = row?.shots;
     assertRecordArray(shots, "shots");
     expect(shots).toHaveLength(2);
-    expect(shots[0]).toMatchObject({
-      index: 0,
-      prompt: "日景",
-      status: "idle",
-      rev: 0,
-    });
+    expect(shots[0]).toMatchObject({ index: 0, status: "idle", rev: 0 });
+    expect(String(shots[0]?.prompt)).toContain("日景");
+    expect(shots[0]).toMatchObject({ cameraMove: "static", dialogue: "走", duration: 4 });
+    expect(shots[0]?.characterIds).toEqual(["c1"]);
     expect(normalizeProductionRun(row!.run).awaitingStage).toBe("storyboard");
   });
 
@@ -521,7 +521,7 @@ describe("advanceRunLoop · 自动评审", () => {
     expect(run.status).toBe("done");
   });
 
-  it("评审持续不合格：抽卡重出封顶 REVIEW_MAX_RETRY 后保留、收敛到 done", async () => {
+  it("评审持续不合格：抽卡 2 次后改写提示词重出，再不过转人工停点", async () => {
     reviewContent.mockResolvedValue({
       pass: false,
       issues: ["含混"],
@@ -546,17 +546,16 @@ describe("advanceRunLoop · 自动评审", () => {
       },
     );
     await advanceRunLoop(USER, PROJ);
-    // REVIEW_MAX_RETRY=2 → 评审 3 次（fail→抽卡、fail→抽卡、达上限保留），抽卡 2 次。
-    expect(reviewContent).toHaveBeenCalledTimes(3);
+    expect(reviewContent).toHaveBeenCalledTimes(4);
     expect(synthesizeFirstFrame).toHaveBeenCalledTimes(2);
+    expect(regenerateShot).toHaveBeenCalledWith(USER, PROJ, "a", "reprompt");
     const run = normalizeProductionRun((await readRow())!.run);
-    expect(run.reviewAttempts).toEqual({ a: 2 });
-    expect(run.reviewedShotRev).toEqual({ a: 3 }); // 第 3 轮 rev 定稿
-    expect(run.status).toBe("done");
+    expect(run).toMatchObject({ awaitingStage: "shots", reviewAttempts: { a: 2 } });
+    expect(run).toMatchObject({ reviewedShotRev: {}, unreviewedShotIds: ["a"] });
+    expect(run.status).toBe("awaiting_approval");
   });
 
-  it("双裁判（P8-2）：文本过但视觉不过 → 镜头判不合格、抽卡重出直到达上限收敛", async () => {
-    // 文本评审明明说「过」，但视觉评审说「崩了」——判不合格的唯一来源是图。
+  it("双裁判（P8-2）：文本过但视觉不过 → 判不合格、返工耗尽后转人工停点", async () => {
     reviewContent.mockResolvedValue({
       pass: true,
       issues: [],
@@ -587,12 +586,11 @@ describe("advanceRunLoop · 自动评审", () => {
       },
     );
     await advanceRunLoop(USER, PROJ);
-    // 文本全过却仍被反复抽卡 ⇒ 视觉评审是唯一的判不合格轴；达上限后保留、收敛到 done。
     expect(reviewShotImage).toHaveBeenCalled();
+    expect(regenerateShot).toHaveBeenCalledWith(USER, PROJ, "a", "reprompt");
     const run = normalizeProductionRun((await readRow())!.run);
-    expect(run.reviewAttempts).toEqual({ a: 2 });
-    expect(run.reviewedShotRev).toEqual({ a: 3 }); // 第 3 轮 rev 定稿
-    expect(run.status).toBe("done");
+    expect(run).toMatchObject({ reviewAttempts: { a: 2 }, status: "awaiting_approval" });
+    expect(run).toMatchObject({ reviewedShotRev: {}, unreviewedShotIds: ["a"] });
   });
 });
 

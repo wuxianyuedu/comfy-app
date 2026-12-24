@@ -6,6 +6,9 @@
  * 返回形状与主钩原 controller 逐字段一致（§12.18）。
  */
 import type { Character, Scene, Shot, StyleRef } from "~/lib/workshop/types";
+import type { PromptMeta } from "~/lib/workshop/prompt-builder";
+import { ANIME_DRAWING_LANGUAGE_SLUG } from "~/lib/workshop/anime-guidance";
+import { runScriptExtraction } from "~/lib/workshop/script-parser";
 import {
   buildExtractShotsMessages,
   buildShotsFromEntries,
@@ -28,7 +31,11 @@ import {
 } from "~/components/workshop/hooks/use-workshop-pipeline";
 import { streamChat } from "~/lib/llm/browser";
 import type { LLMConfigView } from "~/lib/llm/types";
-import { formatRequestMessages, makeExtractLog } from "~/lib/workshop/extraction-log";
+import {
+  formatRequestMessages,
+  makeExtractLog,
+  type ExtractLogEntry,
+} from "~/lib/workshop/extraction-log";
 import { errorMessage } from "~/lib/error-message";
 import { readFileAsText } from "~/lib/file-io";
 
@@ -42,10 +49,61 @@ function channelProvider(channel: ExtractChannel): "local" | "remote" {
   return channel === "local" ? "local" : "remote";
 }
 
+/** 逐批调用模型提取分镜：每批带批次范围与上一场前情摘要，返回合并后的条目与截断提示。 */
+async function extractShotsByBatches(input: {
+  appendLog: (entry: ExtractLogEntry) => void;
+  extractChannel: ExtractChannel;
+  extractChannelValue: string;
+  knownNames: Array<string>;
+  meta: PromptMeta | undefined;
+  onBatchStart: (batchLabel: string) => void;
+  onProgress: (token: string) => void;
+  script: string;
+  styleName: string | undefined;
+}): Promise<{ entries: Array<ShotEntry>; notice: string }> {
+  const { items: entries, plan } = await runScriptExtraction(
+    input.script,
+    async (batch, batchMeta) => {
+      const batchLabel = `第 ${batchMeta.batchNumber}/${batchMeta.batchCount} 批（${batchMeta.label}）`;
+      input.onBatchStart(batchLabel);
+      const requestMessages = buildExtractShotsMessages(batch.text, input.knownNames, {
+        partLabel: batchMeta.label,
+        previousSummary: batch.previousSummary,
+        projectType: input.meta?.type,
+        styleName: input.styleName,
+      });
+      input.appendLog(
+        makeExtractLog(
+          "request",
+          `${batchLabel}向模型发送请求（provider=${channelProvider(input.extractChannel)}, model=${parseChannelOption(input.extractChannelValue).model || "默认"}）`,
+          formatRequestMessages(requestMessages),
+        ),
+      );
+      const full = await streamChat({
+        messages: requestMessages,
+        opts: {
+          provider: channelProvider(input.extractChannel),
+          model: parseChannelOption(input.extractChannelValue).model,
+        },
+        onToken: input.onProgress,
+      });
+      input.appendLog(makeExtractLog("output", `${batchLabel}模型返回完成，正在解析…`, full));
+      return parseExtractedShots(full);
+    },
+  );
+  return { entries, notice: plan.notice };
+}
+
+// ── 三通道提取(工具 / 本地模型 / 远端API)+ 外部导入 ──
+// 下拉选项值形如 local::<model> | remote::<model>（通道与模型一并保存）。
+// 提取的 通道/忙闲/过程/状态/错误/执行日志 已收归工坊 controller(storyboardExtract)
+// 并经 props.extract 注入：展示读 session，写入走 actions；controller 跨页签常驻，
+// 切页签状态不丢。遗留/独立使用(未注入)时退化为本 hook 局部会话。
 export function useStoryboardExtractFlow(input: {
   characters: Array<Character>;
   config: LLMConfigView | null;
   extract?: { actions: ExtractSessionActions; session: ExtractSession };
+  meta?: PromptMeta;
   onCharactersChange?: (c: Array<Character>) => void;
   onShotsChange: (s: Array<Shot>) => void;
   openSettings: () => void;
@@ -65,13 +123,8 @@ export function useStoryboardExtractFlow(input: {
     extract,
     config,
     openSettings,
+    meta,
   } = input;
-
-  // ── 三通道提取(工具 / 本地模型 / 远端API)+ 外部导入 ──
-  // 下拉选项值形如 local::<model> | remote::<model>（通道与模型一并保存）。
-  // 提取的 通道/忙闲/过程/状态/错误/执行日志 已收归工坊 controller(storyboardExtract)
-  // 并经 props.extract 注入：展示读 session，写入走 actions；controller 跨页签常驻，
-  // 切页签状态不丢。遗留/独立使用(未注入)时退化为本 hook 局部会话。
   const localExtract = useExtractSession("local", "storyboard");
   const { session: extractSession, actions: extractActions } = extract ?? {
     session: localExtract[0],
@@ -101,10 +154,12 @@ export function useStoryboardExtractFlow(input: {
   const knownNames = characters.map((character) => character.name).filter(Boolean);
 
   /** 条目 → 既有 Shot 结构(场景/角色关联与提示词重算复用既有链路) */
-  function appendShots(entries: Array<ShotEntry>) {
-    const built = buildShotsFromEntries(entries, shots.length, scenes, characters);
+  function appendShots(entries: Array<ShotEntry>, notice = "") {
+    const built = buildShotsFromEntries(entries, shots.length, scenes, characters, meta);
     onShotsChange([...shots, ...built]);
-    setExtractState({ status: `已提取 ${built.length} 个镜头` });
+    setExtractState({
+      status: `已提取 ${built.length} 个镜头${notice === "" ? "" : `；${notice}`}`,
+    });
   }
 
   /** 提取入口：本地模型 / 远端 API 由 LLM 输出分镜 JSON，失败降级提示 */
@@ -140,35 +195,36 @@ export function useStoryboardExtractFlow(input: {
       ),
     ]);
     try {
-      const requestMessages = buildExtractShotsMessages(script, knownNames);
-      appendLog(
-        makeExtractLog(
-          "request",
-          `向模型发送请求（provider=${channelProvider(extractChannel)}, model=${parseChannelOption(extractChannelValue).model || "默认"}）`,
-          formatRequestMessages(requestMessages),
-        ),
-      );
-      const full = await streamChat({
-        messages: requestMessages,
-        opts: {
-          provider: channelProvider(extractChannel),
-          model: parseChannelOption(extractChannelValue).model,
+      const style =
+        meta?.type === "animation"
+          ? (styles.find((item) => item.slug === ANIME_DRAWING_LANGUAGE_SLUG) ?? styles[0])
+          : styles[0];
+      const { entries, notice } = await extractShotsByBatches({
+        appendLog,
+        extractChannel,
+        extractChannelValue,
+        knownNames,
+        meta,
+        onBatchStart: (batchLabel) => {
+          setExtractState({
+            progress: "",
+            status: `正在调用模型提取分镜（${batchLabel}）…`,
+          });
         },
-        onToken: (token) => {
-          setExtractAppendProgress(token);
-        },
+        onProgress: setExtractAppendProgress,
+        script,
+        styleName: style?.name,
       });
-      appendLog(makeExtractLog("output", "模型返回完成，正在解析…", full));
-      const entries = parseExtractedShots(full);
+      const noticeText = notice === "" ? "" : `；${notice}`;
       if (entries.length === 0) {
         appendLog(makeExtractLog("error", "模型未返回有效分镜 JSON，解析失败"));
         setExtractState({
-          error: "模型未返回有效分镜 JSON,解析失败。可重试,或调整脚本后重跑。",
+          error: `模型未返回有效分镜 JSON,解析失败。可重试,或调整脚本后重跑。${noticeText}`,
         });
         return;
       }
-      appendLog(makeExtractLog("result", `解析出 ${entries.length} 个分镜，准备写入`));
-      appendShots(entries);
+      appendLog(makeExtractLog("result", `解析出 ${entries.length} 个分镜${noticeText}，准备写入`));
+      appendShots(entries, notice);
     } catch (error: unknown) {
       appendLog(makeExtractLog("error", errorMessage(error, "提取失败")));
       setExtractState({

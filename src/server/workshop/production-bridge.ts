@@ -1,15 +1,19 @@
-// ── 会话 ⇄ 界面真值桥（#2482 · FR-AG-01③）────────────────────
+// ── 会话 ⇄ 界面真值桥（FR-AG-01③）────────────────────
 // 会话绑定 proj_*（即 production.id），内容权威读在 production；`workshopSession` 内容列只是写时镜像，
 // idea / stage / projectId 才是会话行的权威字段。本模块与 `./db` 一样直连 node:sqlite、复用同一份 Drizzle schema
 // （表是同一批），因 `~/lib/core` 带 `import "server-only"`，在 MCP stdio / 纯 Node 进程里会抛错。归属：
 // userId 可空（外部 AI 通常不带），显式给时必须存在，缺省落本机最早创建的用户；遗留会话（projectId 为 NULL）首次写时桥接，只读保持原读法。
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
 
 import { jsonEquals } from "~/lib/production/json-equals";
+import {
+  normalizeProjectWorkflowDefaults,
+  type ProjectWorkflowDefaults,
+} from "~/lib/production/workflow-defaults";
 import { normalizeProductionRun, type ProductionRun } from "~/lib/production/run-types";
 import type { Character, Scene, Shot } from "~/lib/workshop/types";
-import { production, project, user, type Production } from "~/server/db/schema";
+import { production, project, user, workflowTemplate, type Production } from "~/server/db/schema";
 import { parseJsonColumn } from "~/server/db/json-columns";
 import { workshopDb } from "./db";
 
@@ -20,7 +24,7 @@ import { workshopDb } from "./db";
  *
  *  必须导出：它在公开签名 `ensureProductionProject.executor` 里被引用，typedoc
  *  只收「从入口可达且带 export」的符号——不导出会让 API 文档自检报
- *  「referenced … but not included」（ISSUE #4407 / 修法先例 #2835）。 */
+ * 「referenced … but not included」（修法先例）。 */
 export type WorkshopExecutor =
   | typeof workshopDb
   | Parameters<Parameters<typeof workshopDb.transaction>[0]>[0];
@@ -80,7 +84,7 @@ export async function resolveOwnerUserId(explicit: string | null): Promise<strin
 
 /** 建 / 绑定项目：给 projectId 就校验存在与归属（缺失的 production 行补建）；
  *  不给就新建 proj_* 的 project + production 两行。返回最终 projectId。
- *  `executor`：由事务入口（updateState 的 immediate 事务，ISSUE #3852）传入，
+ * `executor`：由事务入口（updateState 的 immediate 事务）传入，
  *  读写都走事务里的连接（§18.10.1 的同一条纪律）。 */
 export async function ensureProductionProject(
   projectId: string | null,
@@ -110,7 +114,7 @@ export async function ensureProductionProject(
 }
 
 /** production 行缺失时补一行（绑定 UI 侧「只建过画布、没进过工坊」的项目）。
- *  单语句 `onConflictDoNothing`（ISSUE #3835）：ensure 语义 = 重复执行成功且
+ * 单语句 `onConflictDoNothing`：ensure 语义 = 重复执行成功且
  *  无害；先查后插在并发首存（MCP 桥接与工坊保存赛跑）会同抢主键让后到者 500。 */
 async function ensureProductionRow(
   projectId: string,
@@ -155,7 +159,7 @@ function contentColumns(
   };
 }
 
-/** shots 按 shotId 叠加合并（ISSUE #4730）：当前 production 为底，会话态逐 id
+/** shots 按 shotId 叠加合并：当前 production 为底，会话态逐 id
  *  覆盖 / 追加——慢 IO 期间界面新增的镜头（不在会话态里）得以保留，会话改过的
  *  镜头按锁内后写生效。 */
 export function mergeShotsById(current: Array<Shot>, mine: Array<Shot>): Array<Shot> {
@@ -174,7 +178,7 @@ export function mergeShotsById(current: Array<Shot>, mine: Array<Shot>): Array<S
   return merged;
 }
 
-/** 逐列与基线比对（ISSUE #4730）：只把会话真正改过的列放进补丁——慢 IO 期间
+/** 逐列与基线比对：只把会话真正改过的列放进补丁——慢 IO 期间
  *  界面改动的其它列（剧本 / 角色卡 / 镜头提示词…）不再被旧快照整列覆盖。
  *  shots 改过时按 shotId 与当前 production 叠加合并，而非整列替换。
  *  `current` 是写前 production 的内容面（行缺失传 null）。返回空补丁 = 相对
@@ -221,7 +225,7 @@ export function diffContentAgainstBaseline(
 /** 把会话内容写进 production。**只写内容列**——进度 / run / 评审是另外的字段
  *  所有者（画布 / run 引擎 / 评审器），桥不碰；行缺失时整行新建（带归属）。
  *  `executor` 供事务入口传入。
- *  `baseline`（ISSUE #4730）：会话加载时的内容快照。给出时按列比对、只写
+ * `baseline`：会话加载时的内容快照。给出时按列比对、只写
  *  会话真正改过的列（shots 按 shotId 叠加合并），并跳过「无变化」的写——
  *  MCP 慢 IO 期间界面的并发改动不再被旧快照整列覆盖。缺省整包写（兼容）。 */
 export async function writeContentToProduction(
@@ -304,6 +308,7 @@ export type ProductionRunRow = {
   scriptMarkdown: Production["scriptMarkdown"];
   scriptReview: Production["scriptReview"];
   shots: Production["shots"];
+  workflowDefaults?: Production["workflowDefaults"];
 };
 
 /** 只读读取绑定项目的 run 状态 + 规划器所需列（MCP 纯 Node 宿主路径）。
@@ -319,11 +324,46 @@ export async function readProductionRunRow(projectId: string): Promise<Productio
       scriptMarkdown: production.scriptMarkdown,
       scriptReview: production.scriptReview,
       shots: production.shots,
+      workflowDefaults: production.workflowDefaults,
     })
     .from(production)
     .where(eq(production.id, projectId))
     .limit(1);
   return rows[0] ?? null;
+}
+
+/** 读项目级默认工作流（纯 Node 通道）；行不存在返回 null，由调用方沿用「先有生产数据」的错误。 */
+export async function readProductionWorkflowDefaults(
+  projectId: string,
+): Promise<ProjectWorkflowDefaults | null> {
+  const rows = await workshopDb
+    .select({ workflowDefaults: production.workflowDefaults })
+    .from(production)
+    .where(eq(production.id, projectId))
+    .limit(1);
+  return rows[0] ? normalizeProjectWorkflowDefaults(rows[0].workflowDefaults) : null;
+}
+
+/** 在给定用户的工作流库里筛出「存在、启用且属于该用户」的模板 id。 */
+export async function findUsableWorkflowIds(
+  userId: string,
+  ids: ReadonlyArray<string>,
+): Promise<Array<string>> {
+  const unique = [...new Set(ids.filter((id) => id !== ""))];
+  if (unique.length === 0) {
+    return [];
+  }
+  const rows = await workshopDb
+    .select({ id: workflowTemplate.id })
+    .from(workflowTemplate)
+    .where(
+      and(
+        eq(workflowTemplate.userId, userId),
+        eq(workflowTemplate.enabled, true),
+        inArray(workflowTemplate.id, unique),
+      ),
+    );
+  return rows.map((row) => row.id);
 }
 
 /** 原子读-改-写 run 列（MCP 复合工具启动 run 用）：事务内重读当前 run，
