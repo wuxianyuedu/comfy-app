@@ -309,7 +309,7 @@ import { runFlow } from "./ship-flow.mjs";
  * 提前 return**（钩子拦下提交时 `return finish(codes)` 就发生在写完临时文件之后）——
  * 「用完顺手删一句」在这种形状下照样漏，而且漏的恰好是没人回头看的那几次。
  *
- * @param {Parameters<typeof runFlow>[0] & { shipResultResolve?: (cwd?: string) => string | null }} [deps] 注入点
+ * @param {{ root?: string, args?: string[], log?: (s: string) => void, env?: Record<string, string | undefined>, run?: any, resolveGitDir?: any, readInstances?: any, shipResultResolve?: ((cwd?: string) => string | null) | null, [key: string]: any }} [deps] 注入点
  *   （`shipResultResolve` 只由这一层消费：落盘回读点的落点；默认不给 ⇒ 不写盘，
  *    见下面 `main()` 里「不污染真实检出」那条说明）
  * @returns {Promise<number>} 进程退出码（三态）

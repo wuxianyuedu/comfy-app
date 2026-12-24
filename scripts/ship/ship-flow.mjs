@@ -23,11 +23,7 @@ import { runStandaloneAction } from "./ship-standalone.mjs";
 import { mentionsCloses } from "./ship-pull-body.mjs";
 import { resolveGitDir } from "../lib/git-dir.mjs";
 
-/**
- * @param {any} deps
- * @param {string[]} tmpFiles
- */
-export async function runFlow(deps, tmpFiles) {
+export async function runFlow(/** @type {any} */ deps, /** @type {string[]} */ tmpFiles) {
   const root = deps.root ?? process.cwd();
   /** 进程环境是外部输入，与 `run` / `probeCnb` 同一档注入：留痕短名从它读，
    *  用例靠这一格钉住「有 handle / 没 handle」两种现场，而不随开发机的 `.env` 漂。 */
