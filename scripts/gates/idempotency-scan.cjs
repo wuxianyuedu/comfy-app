@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 幂等/并发判据的**规则本体**（被 check-idempotency.cjs 与它的自测调用，自己不判成败）
 /**
  * 幂等 / 并发判据的**规则本体与识别口径** —— 文件头的判据说明在 `check-idempotency.cjs`。
  *
@@ -29,6 +28,7 @@ const { scanTree } = require("./idempotency-scan-parts.cjs");
 const RULE_VERSION = 1;
 const BASELINE = path.join(__dirname, ".idempotency-baseline.json");
 
+/** @param {string} rel */
 const isTestFile = (rel) => /\.test\.[cm]?[jt]sx?$/.test(rel) || rel.includes("/__tests__/");
 
 /**
@@ -37,7 +37,9 @@ const isTestFile = (rel) => /\.test\.[cm]?[jt]sx?$/.test(rel) || rel.includes("/
  * @returns {string[]}
  */
 function collectFiles() {
+  /** @type {string[]} */
   const out = [];
+  /** @param {string} relDir */
   const walk = (relDir) => {
     const abs = path.join(ROOT, relDir);
     if (!fs.existsSync(abs)) {
@@ -86,7 +88,9 @@ function scanFor(rel, parsed) {
   const { info, facts } = scanTree(sf);
   /* `lineOf()` 里的文件名在 `scanTree` 内部用 `?` 占位（那里拿不到 rel），
    * 这里统一换回真名 —— 一次性、不穿透到判定层。 */
-  const fix = (list) => list.map((x) => ({ ...x, line: String(x.line).replaceAll("?", rel) }));
+  /** @param {any[]} list */
+  const fix = (list) =>
+    list.map((/** @type {any} */ x) => ({ ...x, line: String(x.line).replaceAll("?", rel) }));
   return {
     rel,
     info,
@@ -103,15 +107,20 @@ function scanFor(rel, parsed) {
 }
 
 /**
+ * @typedef {{name?:string, contentNeutral?:boolean, appendOnly?:boolean, line?:string|number, paramText?:string, writeLine?:string, attr?:string, handler?:string}} Hit
+ * @typedef {{fsWrites: Hit[], exclusiveWrites: Hit[], atomicPublish: Hit[], mutexUses: Hit[], probeThenWrite: Hit[], selfRetry: Hit[], unguardedAction: Hit[]}} Facts
+ */
+/**
  * 把一份文件的扫描事实折成**四档各自的命中清单**。
  *
  * 这一层是**纯函数**（输入事实、输出清单），判定口径因此可以逐条判 —— 见
  * `tests/idempotency-gate.test.ts`。
  *
- * @param {{rel: string, info: any, facts: any}} scanned
+ * @param {{rel: string, info: any, facts: Facts}} scanned
  */
 function classify(scanned) {
   const { rel, info, facts } = scanned;
+  /** @type {{A:string[],B:string[],C:string[],D:string[],E:string[]}} */
   const out = { A: [], B: [], C: [], D: [], E: [] };
 
   /* A 档只判「这个文件里确实有 fs 把新内容写到盘上」的那一格：
@@ -121,24 +130,26 @@ function classify(scanned) {
    * 丢掉：它落到 E 档、进基线、只挡新增（见文件头 E 档那一节）。口径是「重复写不改结论，
    * 只多一行」—— 07 §7 已把 append-only 审计日志定为可接受语义，#3819 第一轮也把它
    * 「不立案」。把它们算成硬闸会让这条判据一上线就红八处全部合法日志。 */
-  const contentWrites = facts.fsWrites.filter((w) => !w.contentNeutral && !w.appendOnly);
+  const contentWrites = facts.fsWrites.filter(
+    (/** @type {any} */ w) => !w.contentNeutral && !w.appendOnly,
+  );
   if (contentWrites.length > 0) {
     const gated = info.mutex || facts.exclusiveWrites.length > 0 || facts.atomicPublish.length > 0;
     if (!gated) {
-      const names = [...new Set(contentWrites.map((w) => w.name))].join(" / ");
+      const names = [...new Set(contentWrites.map((/** @type {any} */ w) => w.name))].join(" / ");
       out.A.push(
-        `${contentWrites[0].line} · ${contentWrites.length} 处内容写入（${names}），` +
+        `${contentWrites[0]?.line ?? ""} · ${contentWrites.length} 处内容写入（${names}），` +
           '模块内既没有 AsyncMutex / KeyedAsyncMutex，也没有 flag: "wx" 或 rename 原子发布',
       );
     }
   }
 
   const appendOnlyWrites = facts.fsWrites.filter(
-    (w) => w.appendOnly && facts.atomicPublish.length === 0 && !info.mutex,
+    (/** @type {any} */ w) => w.appendOnly && facts.atomicPublish.length === 0 && !info.mutex,
   );
   if (appendOnlyWrites.length > 0) {
     out.E.push(
-      `${appendOnlyWrites[0].line} · ${appendOnlyWrites.length} 处追加型写入（append-only，重复写只多一行）`,
+      `${appendOnlyWrites[0]?.line ?? ""} · ${appendOnlyWrites.length} 处追加型写入（append-only，重复写只多一行）`,
     );
   }
 
