@@ -3056,6 +3056,9 @@
   `--visual-bible-file` / `--negative-extra` / `--style` / `--size` + `--clarity` / `--fps` 与
   `--script-file`（起跑前直写项目剧本，跳过 `generate_script`）；`--idea` 超过 500 字符在本地先报
   可读错误。
+  ⑧「从剧本直接建片」复用同一套分镜提示词 / schema（`storyboard-prompt.ts`）：`film.create`
+  先建工坊项目记录并逐镜规划（保留 `dialogue` / 角色 / 逐镜描述，不再机械轮转机位词），再走
+  `createFilmFromProject` 落片；模型失败时回落离线解析（不产生模板台词）并在影片日志记 warn。
 - 落点：`src/server/api/routers/run.ts`、`src/lib/production/run-control.ts`、
   `src/lib/production/run-types.ts`、`src/lib/production/run-film-options.ts`、
   `src/server/agent/run-engine.ts`、`src/server/agent/run-images.ts`、
