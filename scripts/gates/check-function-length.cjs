@@ -59,15 +59,21 @@ const stripImportsForFace = (src) => {
   let inBlock = false;
   for (const line of src.split(/\r?\n/)) {
     if (inBlock) {
-      if (/["'];?\s*$/.test(line)) inBlock = false;
+      if (/["'];?\s*$/.test(line)) {
+        inBlock = false;
+      }
       continue;
     }
     if (/^\s*import\b/.test(line)) {
-      if (!/["'];?\s*$/.test(line)) inBlock = true;
+      if (!/["'];?\s*$/.test(line)) {
+        inBlock = true;
+      }
       continue;
     }
     if (/^\s*export\b.*\bfrom\s+["']/.test(line)) {
-      if (!/["'];?\s*$/.test(line)) inBlock = true;
+      if (!/["'];?\s*$/.test(line)) {
+        inBlock = true;
+      }
       continue;
     }
     out.push(line);
@@ -92,9 +98,13 @@ function hasSubstantiveBodyChange(rel) {
         continue;
       }
       if (code.startsWith("R")) {
-        if ((tokens[i + 2] ?? "") === rel) oldRel = tokens[i + 1] ?? rel;
+        if ((tokens[i + 2] ?? "") === rel) {
+          oldRel = tokens[i + 1] ?? rel;
+        }
         i += 3;
-      } else i += 2;
+      } else {
+        i += 2;
+      }
     }
   }
   const old = spawnSync("git", ["show", `HEAD:${oldRel}`], {
@@ -103,9 +113,13 @@ function hasSubstantiveBodyChange(rel) {
     timeout: 15_000,
     maxBuffer: 64 * 1024 * 1024,
   });
-  if (old.status !== 0) return true;
+  if (old.status !== 0) {
+    return true;
+  }
   const curPath = path.join(ROOT, rel);
-  if (!fs.existsSync(curPath)) return true;
+  if (!fs.existsSync(curPath)) {
+    return true;
+  }
   return (
     stripImportsForFace(fs.readFileSync(curPath, "utf8")) !==
     stripImportsForFace(String(old.stdout))
