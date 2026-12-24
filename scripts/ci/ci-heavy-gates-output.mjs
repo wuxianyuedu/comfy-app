@@ -7,6 +7,13 @@
  */
 import { HEAVY_GATES } from "./ci-heavy-gates-parts.mjs";
 
+/** 红步输出的取舍口径：头 5 行 + 尾 15 行（见 `main()` 里那段理由）。 */
+const HEAD_LINES = 5;
+const TAIL_LINES = 15;
+
+/** 绿步引用判据自己的话时留多少字（一行判决要读得下去）。 */
+const CONCLUSION_MAX = 90;
+
 export function compact(line) {
   const s = String(line ?? "").trim();
   if (s.length <= CONCLUSION_MAX) {

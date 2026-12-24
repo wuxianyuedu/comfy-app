@@ -461,13 +461,6 @@ export function runHeavyGates(io = {}) {
   return { runs, skipped, notJudged, unreadable: false };
 }
 
-/** 红步输出的取舍口径：头 5 行 + 尾 15 行（见 `main()` 里那段理由）。 */
-const HEAD_LINES = 5;
-const TAIL_LINES = 15;
-
-/** 绿步引用判据自己的话时留多少字（一行判决要读得下去）。 */
-const CONCLUSION_MAX = 90;
-
 /**
  * 把判据的结论句压成**一行里读得完**的长度。
  *
