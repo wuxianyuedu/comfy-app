@@ -101,6 +101,10 @@ const { test, expect } = defineGateRepo({
       from: "scripts/lib/dependency-face.mjs",
       to: "scripts/lib/dependency-face.mjs",
     },
+    {
+      from: "scripts/gates/gate-scan-read.cjs",
+      to: "scripts/gates/gate-scan-read.cjs",
+    },
   ],
   setup: (repo) => {
     repo.git("init", "-q", "-b", "master", ".");

@@ -31,10 +31,17 @@ import { isRecord } from "~/lib/is-record";
 import { INLINE_SNIPPET_MAX, clampText } from "~/lib/text-clamp";
 /* 纯 Node 宿主（MCP stdio 通道）也加载本模块：出网判据走不带 server-only 的核心。 */
 import { safeFetch } from "~/lib/network/outbound-url-core";
-import type { ApiImageRequest } from "./api-channel-core-parts";
+import type {
+  ApiImageRequest,
+  ApiVideoSubmitRequest,
+  ApiVideoSubmitResult,
+} from "./api-channel-core-parts";
 import { sanitizeChannel } from "./api-channel-core-parts";
+import { videoBody } from "./api-channel-video-body";
 
-export type { ApiImageRequest };
+/* 视频请求 / 结果类型下沉到 core-parts 叶子模块：videoBody 与 callVideoSubmit
+ * 都要用它，留在这里会让 core⇄video-body 成环（§12.7 断环，同 ApiImageRequest）。 */
+export type { ApiImageRequest, ApiVideoSubmitRequest, ApiVideoSubmitResult };
 export { sanitizeChannel };
 
 /** 单个通道的配置（回导出：入口与用例都从这里取，避免各自 import 两个模块）。 */
@@ -51,33 +58,6 @@ export type ApiUpstreamTarget = {
   apiKey: string;
   endpoint: string;
   model: string;
-};
-
-/** 视频提交请求（同步 URL 与异步任务两种上游都走它）。 */
-export type ApiVideoSubmitRequest = {
-  /** 秒数（#3590：适配器 duration 输入的直接取值；工坊镜头链路继续传 frames/fps）。 */
-  duration?: number;
-  fps?: number;
-  frames?: number;
-  /* 图生视频用的参考首帧图（内联 data URL）。 */
-  imageDataUrl?: string;
-  /** 工坊模式码（T2V / I2V …，#3590）：远端模型有该模式适配器时按它翻译字段。 */
-  mode?: string;
-  /** 设置页「远端模型」的名字（#3590）：按 remoteModel 表条目的连接参数直连。 */
-  model?: string;
-  negative?: string;
-  prompt: string;
-  /** 统一输入「种子」（ISSUE #3783）：非负整数；缺省 = 不带（上游自己摇）。
-   *  与生图 `ApiImageRequest.seed`（#3778）同口径。 */
-  seed?: number;
-};
-
-/** 视频提交结果：同步返回 URL，或给一个待轮询的任务 id。 */
-export type ApiVideoSubmitResult = {
-  /* 上游是「任务式」接口时，用来轮询的任务 id（经 pollVideoViaApi）。 */
-  remoteTaskId?: string;
-  /* 上游同步返回成品视频时给出的直链 URL。 */
-  url?: string;
 };
 
 /** 按环境变量拼出两个通道的默认配置（两个入口共用同一套变量名）。 */
@@ -198,23 +178,6 @@ export function defaultImageBody(req: ApiImageRequest, model: string): Record<st
     ...(req.seed === undefined ? {} : { seed: req.seed }),
     n: 1,
     response_format: "url",
-  };
-}
-
-/** 视频提交请求体（同步 / 异步上游共用；image 双写兼容两种命名）。
- *  导出给「准备请求」预览用（#3949，同 defaultImageBody 的理由）。 */
-export function videoBody(req: ApiVideoSubmitRequest, model: string): Record<string, unknown> {
-  return {
-    model: model === "" ? undefined : model,
-    prompt: req.prompt,
-    negative_prompt: req.negative === "" ? undefined : req.negative,
-    image_url: req.imageDataUrl,
-    image: req.imageDataUrl,
-    frames: req.frames,
-    fps: req.fps,
-    /* 种子（ISSUE #3783）：填了才带，字段名用远端接口的通行名
-     * （与 defaultImageBody 的 seed 同口径）。 */
-    ...(req.seed === undefined ? {} : { seed: req.seed }),
   };
 }
 

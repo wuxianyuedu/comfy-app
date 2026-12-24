@@ -75,3 +75,15 @@ export type CreateFilmInput = {
   /** 选型来源（ISSUE #5278）：用户指定或推荐包导入，默认用户。 */
   workflowSource?: SelectionSource;
 };
+
+/** 建片前刚写入 / 刚读到的 production 行（只含成片映射消费的列）。 */
+export type ProjectFilmRow = {
+  characters?: unknown;
+  negativeExtra?: string | null;
+  scriptMarkdown?: string | null;
+  shots?: unknown;
+  title?: string | null;
+  type?: string | null;
+  visualBible?: string | null;
+  workflowDefaults?: unknown;
+};

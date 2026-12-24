@@ -6,6 +6,7 @@
  */
 
 import { TRPCError } from "@trpc/server";
+import { createId } from "@paralleldrive/cuid2";
 import { db } from "~/lib/db";
 import {
   filmRepository,
@@ -29,8 +30,8 @@ import { characterListSchema } from "~/lib/workshop/types";
 import type { Shot } from "~/lib/workshop/types";
 
 import { appendFilmLog } from "./film-log";
-import { parseScriptToShots } from "./film-script";
-import type { CreateFilmInput, FilmShotInput } from "./film-types";
+import { planScriptStoryboard } from "./film-script-storyboard";
+import type { CreateFilmInput, FilmShotInput, ProjectFilmRow } from "./film-types";
 import { resolveVoice, ttsParamsOf } from "./voice-track";
 import { resolveProjectBgm, resolveProjectTtsWorkflowId } from "./film-project-audio-defaults";
 import { resolveCreateFilmStyle, resolveProjectPromptExtras } from "./film-create-style";
@@ -197,72 +198,71 @@ async function selectionFor(opts: {
   });
 }
 
-/** 自由建片的持久化入参（缺省值集中于此，避免 createFilm 分支数超阈）。 */
-function buildCreateFilmPersistArgs(
-  input: CreateFilmInput,
-  context: {
-    fps: number;
-    framesPerShot: number;
-    selection: Awaited<ReturnType<typeof selectionFor>>;
-    shots: Awaited<ReturnType<typeof parseScriptToShots>>;
-    sizeSpec: ReturnType<typeof toSizeSpec>;
-  },
-) {
-  return {
-    userId: input.userId,
-    title: input.title,
-    script: input.script,
-    type: input.type ?? "short_video",
-    styleSlug: input.styleSlug ?? null,
-    sizeSpec: context.sizeSpec,
-    fps: context.fps,
-    framesPerShot: context.framesPerShot,
-    subtitleOn: input.subtitleOn ?? true,
-    bgmName: input.bgmName ?? null,
-    bgmVolume: input.bgmVolume,
-    bgmFadeIn: input.bgmFadeIn,
-    bgmFadeOut: input.bgmFadeOut,
-    bgmLoop: input.bgmLoop,
-    videoWorkflowId: input.videoWorkflowId ?? "",
-    imageWorkflowId: input.imageWorkflowId ?? "",
-    ttsWorkflowId: input.ttsWorkflowId ?? null,
-    wordSubtitleOn: input.wordSubtitleOn ?? true,
-    shotInputs: context.shots.map((shot) => ({
-      ...shot,
-      selection: context.selection ?? undefined,
-    })),
-  };
-}
-
+/** 剧本建片：建工坊项目 → 同一条分镜链规划 → 复用项目建片落库。 */
 export async function createFilm(input: CreateFilmInput) {
   /* 成片画幅按尺寸表达存（数据库那一列是文本，存 JSON）；镜头侧存同一份尺寸表达
    * （工作流库工作流由封装层逐端口派值，不再折算成 "WxH"）。 */
-  const sizeSpec = toSizeSpec(input.size ?? FILM_COMPOSE_SIZE);
-  const fps = input.fps ?? 16;
-  const framesPerShot = input.framesPerShot ?? 49;
+  const type = input.type ?? "short_video";
   const { stylePrompt, styleNegative } = await resolveCreateFilmStyle(input);
-  const shots = await parseScriptToShots(
-    input.script,
-    input.type ?? "short_video",
+  const plan = await planScriptStoryboard(input.script, {
+    title: input.title,
+    type,
     stylePrompt,
     styleNegative,
-  );
-  const selection = await selectionFor({
-    fps,
-    frames: framesPerShot,
-    size: JSON.stringify(sizeSpec),
-    source: input.workflowSource ?? "user",
-    userId: input.userId,
-    workflowId: input.videoWorkflowId ?? "",
   });
-  const filmId = await persistFilmWithShots(
-    buildCreateFilmPersistArgs(input, { fps, framesPerShot, selection, shots, sizeSpec }),
+  const projectId = `proj_${createId()}`;
+  const row: ProjectFilmRow = {
+    title: input.title,
+    type,
+    scriptMarkdown: input.script,
+    characters: plan.characters,
+    shots: plan.shots,
+    visualBible: input.visualBible ?? "",
+    negativeExtra: input.negativeExtra ?? "",
+  };
+  await productionRepository.upsertForUser(input.userId, {
+    id: projectId,
+    title: input.title,
+    type,
+    scriptMarkdown: input.script,
+    scenes: plan.scenes,
+    characters: plan.characters,
+    shots: plan.shots,
+  });
+  const result = await createFilmFromProject(
+    {
+      userId: input.userId,
+      projectId,
+      title: input.title,
+      type,
+      styleSlug: input.styleSlug ?? null,
+      size: input.size,
+      fps: input.fps,
+      framesPerShot: input.framesPerShot,
+      subtitleOn: input.subtitleOn,
+      bgmName: input.bgmName,
+      bgmVolume: input.bgmVolume,
+      bgmFadeIn: input.bgmFadeIn,
+      bgmFadeOut: input.bgmFadeOut,
+      bgmLoop: input.bgmLoop,
+      videoWorkflowId: input.videoWorkflowId,
+      imageWorkflowId: input.imageWorkflowId,
+      ttsWorkflowId: input.ttsWorkflowId,
+      wordSubtitleOn: input.wordSubtitleOn,
+      workflowSource: input.workflowSource,
+      visualBible: input.visualBible ?? undefined,
+      negativeExtra: input.negativeExtra ?? undefined,
+    },
+    row,
   );
-  await appendFilmLog(filmId, "success", `已生成分镜，共 ${shots.length} 个镜头`);
-  if (selection !== null) {
-    await appendFilmLog(filmId, "info", selectionSummary(selection));
+  if (plan.fallbackReason !== null) {
+    await appendFilmLog(
+      result.id,
+      "warn",
+      `分镜模型不可用，已回落离线解析：${plan.fallbackReason}`,
+    );
   }
-  return { id: filmId, shots: shots.length };
+  return result;
 }
 
 export type CreateFilmFromProjectInput = {
@@ -303,7 +303,7 @@ export type CreateFilmFromProjectInput = {
 /** 组装建片持久化入参（缺省值集中于此，避免主流程圈复杂度超阈）。 */
 function buildProjectFilmPersistInput(
   input: CreateFilmFromProjectInput,
-  row: Awaited<ReturnType<typeof productionRepository.getForUser>>,
+  row: ProjectFilmRow | null | undefined,
   resolved: {
     fps: number;
     framesPerShot: number;
@@ -340,8 +340,14 @@ function buildProjectFilmPersistInput(
 /** 从统一项目的 `production.shots` 直接建片（Phase 5 接入，设计 §6.3）：
  *  工坊已产出的镜头不再走「自建剧本 → LLM 平行分镜」，而是逐条映射为成片镜头。
  *  镜头的 prompt / negative 已是工坊定稿（含风格），这里不二次加工；顺序按镜号 index。 */
-export async function createFilmFromProject(input: CreateFilmFromProjectInput) {
-  const row = await productionRepository.getForUser(input.userId, input.projectId);
+export async function createFilmFromProject(
+  input: CreateFilmFromProjectInput,
+  preloadedRow?: ProjectFilmRow | null,
+) {
+  const row =
+    preloadedRow === undefined
+      ? await productionRepository.getForUser(input.userId, input.projectId)
+      : preloadedRow;
   const rawShots = row && isShotArray(row.shots) ? row.shots : [];
   const only = input.shotIds;
   const shots = [...rawShots]

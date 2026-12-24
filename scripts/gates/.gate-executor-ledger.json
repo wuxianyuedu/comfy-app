@@ -22,6 +22,18 @@
     }
   },
   "entrypoints": {
+    "check-production-reachability.mjs": [
+      {
+        "flags": [],
+        "judges": "从 Next 入口 + CLI 入口沿 import 图判生产可达性：登记之外的仅测试 / story 可达模块即红（只读读数入口是 --report，恒退 0）。",
+        "executors": [".githooks/pre-commit"]
+      },
+      {
+        "flags": ["--report"],
+        "judges": "只读读数嘴：列出当前仅测试 / story 可达的 src 模块候选，恒退 0。",
+        "executors": ["package.json"]
+      }
+    ],
     "check-deps-freshness.mjs": [
       {
         "flags": ["--staged"],
@@ -2148,6 +2160,14 @@
     "ci-toolchain-browser-hints.mjs": {
       "what": "Playwright 安装失败提示与下载根选择支撑（从 ci-toolchain-browser.mjs 拆出）",
       "why": "被 ci-toolchain-browser.mjs 复用；不是门禁入口。"
+    },
+    "ci-heavy-gates-output.mjs": {
+      "what": "重档门禁输出收口与注册表自证支撑（从 ci-heavy-gates.mjs 拆出）",
+      "why": "被 ci-heavy-gates.mjs 复用；不是门禁入口。"
+    },
+    "ci-ga-verdict-status-read.mjs": {
+      "what": "GA verdict status 读数支撑（从 ci-ga-verdict-status.mjs 拆出）",
+      "why": "被 ci-ga-verdict-status.mjs 复用；不是门禁入口。"
     }
   }
 }

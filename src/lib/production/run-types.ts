@@ -331,6 +331,7 @@ export function markActionProcessed(
   const next: ProductionRun = {
     ...run,
     processedShotRev: { ...run.processedShotRev },
+    videoAttempts: { ...run.videoAttempts },
     videoShotRev: { ...run.videoShotRev },
   };
   switch (action.kind) {
@@ -342,6 +343,11 @@ export function markActionProcessed(
           next.videoShotRev[shotId] = rev;
         }
       }
+      /* 这一镜的视频已按当前 rev 收口：重试预算清零，之后改镜头再出视频是新一轮。 */
+      const rendered = new Set(action.shotIds);
+      next.videoAttempts = Object.fromEntries(
+        Object.entries(run.videoAttempts).filter(([shotId]) => !rendered.has(shotId)),
+      );
       return next;
     }
     case "render_images": {

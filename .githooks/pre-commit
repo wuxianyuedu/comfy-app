@@ -439,6 +439,7 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   run "格式化提交与行为改动分离" node scripts/gates/check-reformat-only.cjs --staged
   run "浮层层级刻度硬闸" node scripts/gates/check-overlay-z.cjs --staged
   run "地基层零消费导出(硬闸)" node scripts/gates/check-dead-exports.cjs --staged
+  run "生产可达性(硬闸)" node scripts/gates/check-production-reachability.mjs
   run "视图层自己取数的硬闸" node scripts/gates/check-passive-view-io.cjs --staged
   run "import 别名统一(~ 前缀)" node scripts/gates/check-import-alias.cjs --staged
   # 为什么在 D0：纯文本、零网络、零子进程，只看本次暂存的**新增行**；硬规则 34 的判红形态

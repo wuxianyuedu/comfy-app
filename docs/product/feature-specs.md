@@ -2986,10 +2986,16 @@
   ④ 质量停点**默认停**（`approvalMode` 缺省 `stage`，不默认放行）；
   ⑤ 建片时把「用了哪个工作流、候选、来源（用户/推荐包）、帧数/fps/尺寸成本快照」写进影片日志与镜头参数，
   失败复盘可查，但不替用户改选、不内置模板；服务端入队时接不下去的参数（`unmatched`）
-  写入任务参数 `warnings`，并透传到 run 摘要 / 影片日志 / MCP 回包，不静默沿用默认值。
-- 落点（现状）：`src/lib/production/run-types.ts`（`render_videos` 与 `videoShotRev` 快照）、
+  写入任务参数 `warnings`，并透传到 run 摘要 / 影片日志 / MCP 回包，不静默沿用默认值；
+  ⑥ `render_videos` 部分镜头失败时**复用同一条影片、只重跑失败镜头**（已成功镜头保留不重出），
+  每镜最多 3 次尝试（含首次）、失败后指数退避 2s → 4s 自动重试；缺工作流 id / 缺首帧 /
+  工作流不存在等前置条件失败一次判失败，错误写明镜头、原因与「不会自动重试」并保留影片；
+  用满 3 次判失败并写明已达上限；失败原因落 `filmShot.params.videoError` / `videoNonRetryable`。
+- 落点（现状）：`src/lib/production/run-types.ts`（`render_videos`、`videoShotRev` 与 `videoAttempts` 快照）、
+  `src/lib/film/video-retry.ts` + `src/server/agent/run-video-retry.ts`（失败分类与重试判决）、
+  `src/server/agent/run-videos.ts`（复用影片只补失败镜头、次数与退避）、
   `src/server/agent/run-engine.ts`（`execVideos` 起片不合成、`execFilm` 对同一份影片合成）、
-  `src/server/film/orchestrator.ts` / `film-watch.ts`（`skipCompose` 透传）、
+  `src/server/film/orchestrator.ts` / `film-watch.ts`（`skipCompose` 透传、失败原因落盘与部分失败收口）、
   `src/server/api/routers/run.ts`（`approve` / `reviewShot` / `regenerateShot`）
 
 #### FR-AG-03 Skill 驱动的阶段策略
@@ -3057,6 +3063,9 @@
   `--visual-bible-file` / `--negative-extra` / `--style` / `--size` + `--clarity` / `--fps` 与
   `--script-file`（起跑前直写项目剧本，跳过 `generate_script`）；`--idea` 超过 500 字符在本地先报
   可读错误。
+  ⑧「从剧本直接建片」复用同一套分镜提示词 / schema（`storyboard-prompt.ts`）：`film.create`
+  先建工坊项目记录并逐镜规划（保留 `dialogue` / 角色 / 逐镜描述，不再机械轮转机位词），再走
+  `createFilmFromProject` 落片；模型失败时回落离线解析（不产生模板台词）并在影片日志记 warn。
 - 落点：`src/server/api/routers/run.ts`、`src/lib/production/run-control.ts`、
   `src/lib/production/run-types.ts`、`src/lib/production/run-film-options.ts`、
   `src/server/agent/run-engine.ts`、`src/server/agent/run-images.ts`、

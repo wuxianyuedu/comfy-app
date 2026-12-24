@@ -23,15 +23,20 @@ export type ImageBatchArgs = {
 
 export type VideoBatchArgs = {
   channel?: "api" | "comfyui";
+  /** 片段时长（秒）：两通道同语义（api 透传 / comfyui 走 {{duration}} 占位）。 */
+  duration?: number;
   force?: boolean;
   fps?: number;
   frames?: number;
   negative?: string;
   only?: "missing" | "stale";
   prompt?: string;
+  seed?: number;
   sessionId: string;
   shotId?: string;
   shotIds?: Array<string>;
+  /** 画幅表达（视频场景尺寸表）：批量共用一份，逐镜提交时同值下发。 */
+  size?: SizeSpec;
   useFirstFrame?: boolean;
   useLipSync?: boolean;
 };
@@ -299,6 +304,9 @@ async function submitVideoOne(
     negative: args.negative,
     frames: args.frames,
     fps: args.fps,
+    duration: args.duration,
+    seed: args.seed,
+    size: args.size,
     useFirstFrame: args.useFirstFrame,
     useLipSync: args.useLipSync,
     force,

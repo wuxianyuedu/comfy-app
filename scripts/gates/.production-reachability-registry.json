@@ -1,0 +1,55 @@
+{
+  "entries": {
+    "src/components/ui/form-rhf.tsx": {
+      "reason": "仅 story 与单测覆盖的旧表单桥接组件；当前无生产入口引用，保留供 storybook 覆盖与后续接线决策"
+    },
+    "src/lib/core/config.ts": {
+      "reason": "配置类型契约模块，当前仅被单测与契约用例引用；生产读取改走深路径/端点派生，保留为历史契约"
+    },
+    "src/lib/film/render-film-client.ts": {
+      "reason": "影片渲染客户端的单测夹具/客户端实现，当前生产链路未接上"
+    },
+    "src/lib/llm/model-catalog-client.ts": {
+      "reason": "模型目录客户端的单测覆盖对象，当前无生产入口引用"
+    },
+    "src/lib/media/output-access.ts": {
+      "reason": "媒体输出访问辅助模块，当前仅单测引用"
+    },
+    "src/lib/production/board-summary.ts": {
+      "reason": "制作看板辅助模块，仅单测锁住，尚未接上生产入口"
+    },
+    "src/lib/production/delivery-package.ts": {
+      "reason": "交付包辅助模块，仅单测锁住，尚未接上生产入口"
+    },
+    "src/lib/production/prompt-lint.ts": {
+      "reason": "提示词检查辅助模块，仅单测锁住，尚未接上生产入口"
+    },
+    "src/lib/production/skill-policy.ts": {
+      "reason": "技能策略辅助模块，仅单测锁住，尚未接上生产入口"
+    },
+    "src/lib/shell/shell-command-error.ts": {
+      "reason": "壳错误词表的 TS 契约镜像，由单测与词表对拍使用；生产侧直接消费 Rust 侧结构"
+    },
+    "src/lib/workshop/animatic.ts": {
+      "reason": "工作坊分镜辅助模块，仅单测覆盖，尚未接上生产入口（待后续裁决）"
+    },
+    "src/lib/workshop/api-channel-client.ts": {
+      "reason": "工作坊 API 通道客户端，仅单测覆盖，尚未接上生产入口（待后续裁决）"
+    },
+    "src/lib/workshop/audio-timeline.ts": {
+      "reason": "工作坊音频时间线辅助模块，仅单测覆盖，尚未接上生产入口（待后续裁决）"
+    },
+    "src/lib/workshop/localization-state.ts": {
+      "reason": "工作坊本地化状态辅助模块，仅单测覆盖，尚未接上生产入口（待后续裁决）"
+    },
+    "src/lib/workshop/nle-timeline.ts": {
+      "reason": "工作坊 NLE 时间线辅助模块，仅单测覆盖，尚未接上生产入口（待后续裁决）"
+    },
+    "src/lib/workshop/storyboard-export.ts": {
+      "reason": "工作坊故事板导出辅助模块，仅单测覆盖，尚未接上生产入口（待后续裁决）"
+    },
+    "src/server/mcp/workshop-mcp-catalog-fixtures.ts": {
+      "reason": "MCP 目录的测试夹具模块，故意放在 src 内供资格测试复用"
+    }
+  }
+}

@@ -5,7 +5,7 @@
 // 每个镜头走与手动「视频」页签同一条库工作流链（工作流库 id + 封装），所以不需要任何内置模板。
 //
 // 本文件是**入口**：只管起跑（`startFilm`）与取消（`cancelFilm`）这两条生命周期，
-// 建片在 `film-create.ts`、分镜解析在 `film-script.ts`、单镜生成在 `film-shot.ts`、
+// 建片在 `film-create.ts`、剧本分镜规划在 `film-script-storyboard.ts`、单镜生成在 `film-shot.ts`、
 // 监看在 `film-watch.ts`。下面原样转出公开面 —— 调用方的导入路径一字不变。
 
 import { TRPCError } from "@trpc/server";
@@ -18,6 +18,11 @@ import { asRecord, isRecord } from "~/lib/is-record";
 import { collectCharacterLoras } from "~/lib/workshop/character-loras";
 import { performanceRefsOf } from "~/lib/workshop/acting-reference";
 import { errorText } from "~/lib/error-message";
+import {
+  classifyShotVideoFailure,
+  SHOT_VIDEO_FAILURE_CLEAR_PATCH,
+  shotVideoFailurePatch,
+} from "~/lib/film/video-retry";
 
 import { appendFilmLog } from "./film-log";
 import { generateVideoShot } from "./film-shot";
@@ -38,6 +43,14 @@ function warningsResult(warnings: ReadonlySet<string>): { warnings?: Array<strin
 }
 
 type StartFilmShot = Awaited<ReturnType<typeof filmShotRepository.listByFilm>>[number];
+
+async function markShotFailedWithReason(shotId: string, error: unknown): Promise<void> {
+  await filmShotRepository.markFailed(shotId);
+  await filmShotRepository.patchParams(
+    shotId,
+    shotVideoFailurePatch(classifyShotVideoFailure(error)),
+  );
+}
 type ProductionRow = NonNullable<Awaited<ReturnType<typeof productionRepository.getForUser>>>;
 
 function productionCharactersOf(row: ProductionRow | null): Array<unknown> {
@@ -214,6 +227,7 @@ export async function startFilm(
         /* 片段生成通道留痕（ISSUE #6262）：lipSync = 真喂了音频，i2v = 回落；
          * 有对白没配口型工作流时同一条里带可见回落提示。 */
         await filmShotRepository.patchParams(shot.id, {
+          ...SHOT_VIDEO_FAILURE_CLEAR_PATCH,
           lipSyncNotice: generated.lipSyncFallback ?? "",
           videoVia: generated.via,
         });
@@ -233,7 +247,7 @@ export async function startFilm(
       } catch (error) {
         /* 记账失败的补偿（ISSUE #3867）：任务行已真实建立、会被执行器领取——
          * 只把镜头标 FAILED 会留下一个照跑的孤儿任务。先取消它再记账。 */
-        await filmShotRepository.markFailed(shot.id);
+        await markShotFailedWithReason(shot.id, error);
         await cancelTask(taskId).catch((cancelError: unknown) => {
           /* 补偿取消失败要看得见（ISSUE #4254）：任务行还是 QUEUED、会被
            * 派发照常执行——「已补偿取消任务」的日志不能掩盖这次失败。 */
@@ -252,7 +266,10 @@ export async function startFilm(
         );
       }
     } catch (error) {
-      await filmShotRepository.markFailed(shot.id);
+      logger.warn(
+        `[film] 镜头提交失败（film=${id} shot=${shot.id}）：${errorText(error, "提交失败")}`,
+      );
+      await markShotFailedWithReason(shot.id, error);
       await appendFilmLog(id, "error", errorText(error, `镜头 ${shot.order + 1} 提交失败`));
     }
   }

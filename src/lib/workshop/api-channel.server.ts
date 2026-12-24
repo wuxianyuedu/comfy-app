@@ -29,7 +29,6 @@ import {
   maskChannels,
   normalizeSettings,
   sanitizeChannel,
-  videoBody,
   WORKSHOP_API_SETTINGS_FILE,
   type ApiImageRequest,
   type ApiUpstreamTarget,
@@ -49,6 +48,7 @@ import {
 } from "./api-channel-shared";
 import { readUpstreamJson, resolveMediaDataUrl } from "./media-source.server";
 import { resolveRemoteModelConnection } from "./api-channel.server-parts";
+import { videoBody } from "./api-channel-video-body";
 
 const FILE = path.join(process.cwd(), "data", WORKSHOP_API_SETTINGS_FILE);
 

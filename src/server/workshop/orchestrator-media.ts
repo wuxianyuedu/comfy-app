@@ -25,6 +25,7 @@ import { buildCompositionPlan, writeCompositionPlan, type CompositionPlan } from
 import * as repo from "./repository";
 import { extractRemoteTaskId, load, sessionMutationMutex } from "./orchestrator-core";
 import { withLiveActivity } from "./orchestrator-activity";
+import { extractRelayFrameDataUrl } from "./tail-relay";
 import type { WorkshopSessionState } from "./types";
 
 // ── 阶段 4：生图 ───────────────────────────────────────────────
@@ -176,6 +177,12 @@ export async function generateImage(id: string, input: GenerateImageInput) {
 
 export type SubmitVideoInput = {
   channel?: "api" | "comfyui";
+  /** 尾帧接力：用来源镜头已生成片段的尾帧当本镜首帧（生成本镜时即抽帧，不靠模型自觉）。
+   *  缺省回落镜头上分镜定稿存的 continuityFromShotId；抽帧失败回落定稿首帧并在回包注明。 */
+  continuityFromShotId?: string;
+  /** 片段时长（秒），两通道同语义：api 直接透传（上游 / 统一输入 consumption），
+   *  comfyui 需模板含 {{duration}} 占位。缺省沿用上游 / 模板默认。 */
+  duration?: number;
   /** 显式重跑：镜头已有产物或在跑的异步任务时，缺省直接返回
    *  既有引用，不重复提交外部计费调用。 */
   force?: boolean;
@@ -183,23 +190,76 @@ export type SubmitVideoInput = {
   frames?: number;
   negative?: string;
   prompt?: string;
+  /** 随机种子：api 填了才透传上游；comfyui 需模板含 {{seed}} 占位。 */
+  seed?: number;
   shotId: string;
+  /** 画幅（比例 + 像素档，视频场景尺寸表折算）：api 折成 "WxH" 透传，
+   *  comfyui 折成 {{width}}/{{height}} 注入。缺省不注入（模板 / 上游默认继续生效）。 */
+  size?: SizeSpec;
   useFirstFrame?: boolean;
   /** 逐镜口型通道开关：缺省 = 有对白音轨且配了口型工作流就走；
    *  false = 本镜强制走常规图生视频（不喂音频）。 */
   useLipSync?: boolean;
 };
 
+/** impl 里解析一次、两个通道分支共用的首帧读数。 */
+type VideoFirstFrame = { continuityNotice?: string; firstFrameDataUrl?: string };
+
+/** 尾帧接力的首帧读数（两通道共用，impl 里解析一次）：来源镜头有已完成片段 ⇒
+ *  抽其尾帧当本镜首帧（生成本镜时真接上，不靠模型自觉）；无片段 / 抽帧失败 ⇒
+ *  回落定稿首帧（useFirstFrame 语义），并在回包注明，不静默。 */
+async function resolveContinuityFrame(
+  state: WorkshopSessionState,
+  shot: ShotRecord,
+  input: SubmitVideoInput,
+): Promise<VideoFirstFrame> {
+  const continuityId = input.continuityFromShotId ?? shot.continuityFromShotId;
+  let relayFrameDataUrl: string | undefined;
+  let continuityNotice: string | undefined;
+  if (continuityId !== undefined && continuityId !== "" && continuityId !== shot.id) {
+    const sourceClip = state.shots.find((s) => s.id === continuityId)?.clipUrl ?? "";
+    if (sourceClip === "" || sourceClip.startsWith("task:")) {
+      continuityNotice = `尾帧接力：来源镜头 ${continuityId} 尚无已完成片段 ⇒ 回落定稿首帧（或模板默认首帧）。`;
+    } else {
+      const tail = await extractRelayFrameDataUrl(sourceClip);
+      if (tail === null) {
+        continuityNotice = `尾帧接力：来源镜头 ${continuityId} 的片段抽尾帧失败（ffmpeg 缺失或解码失败）⇒ 回落定稿首帧（或模板默认首帧）。`;
+      } else {
+        relayFrameDataUrl = tail;
+      }
+    }
+  }
+  const firstFrameDataUrl =
+    relayFrameDataUrl ??
+    (input.useFirstFrame === true && shot.imageUrl !== undefined && shot.imageUrl !== ""
+      ? await resolveMediaDataUrl(shot.imageUrl)
+      : undefined);
+  return { continuityNotice, firstFrameDataUrl };
+}
+
+/** 口型提示落镜头：显式关闭 / 上游回落 / 全对上 三档，口径同 ISSUE 6262 判据。 */
+function applyComfyLipSyncNotice(
+  shot: ShotRecord,
+  input: SubmitVideoInput,
+  hasAudio: boolean,
+  lipSyncFallback: string | undefined,
+): void {
+  if (input.useLipSync === false && hasAudio) {
+    shot.lipSyncNotice = "已手动关闭口型同步：本镜走图生视频，口型未由音频驱动。";
+  } else if (lipSyncFallback === undefined) {
+    delete shot.lipSyncNotice;
+  } else {
+    shot.lipSyncNotice = lipSyncFallback;
+  }
+}
+
 async function submitComfyVideoBranch(
   id: string,
   state: WorkshopSessionState,
   shot: ShotRecord,
   input: SubmitVideoInput,
+  frame: VideoFirstFrame,
 ) {
-  let imageDataUrl: string | undefined;
-  if (input.useFirstFrame === true && shot.imageUrl !== undefined && shot.imageUrl !== "") {
-    imageDataUrl = await resolveMediaDataUrl(shot.imageUrl);
-  }
   /* 逐镜口型接线：有对白音轨时把音频真喂进口型通道；
    * `useLipSync === false` 是逐镜关掉它的显式开关。 */
   const hasAudio = shot.audioUrl !== undefined && shot.audioUrl !== "";
@@ -210,18 +270,17 @@ async function submitComfyVideoBranch(
   const r = await submitVideoViaComfyUI({
     prompt: appendPromptOnce(input.prompt ?? shot.description, state.meta.visualBible),
     negative: appendPromptOnce(input.negative ?? shot.negativePrompt, state.meta.negativeExtra),
-    imageDataUrl,
+    imageDataUrl: frame.firstFrameDataUrl,
     audioDataUrl,
+    duration: input.duration,
+    frames: input.frames,
+    fps: input.fps,
+    seed: input.seed,
+    size: input.size,
     sessionId: id,
   });
   shot.videoVia = r.via;
-  if (input.useLipSync === false && hasAudio) {
-    shot.lipSyncNotice = "已手动关闭口型同步：本镜走图生视频，口型未由音频驱动。";
-  } else if (r.lipSyncFallback === undefined) {
-    delete shot.lipSyncNotice;
-  } else {
-    shot.lipSyncNotice = r.lipSyncFallback;
-  }
+  applyComfyLipSyncNotice(shot, input, hasAudio, r.lipSyncFallback);
   if (r.url !== undefined && r.url !== "") {
     shot.clipUrl = r.url;
     shot.clipStatus = "done";
@@ -231,6 +290,8 @@ async function submitComfyVideoBranch(
     channel: "comfyui",
     via: r.via,
     ...(r.lipSyncFallback === undefined ? {} : { lipSyncFallback: r.lipSyncFallback }),
+    ...(r.paramsNote === undefined ? {} : { paramsNote: r.paramsNote }),
+    ...(frame.continuityNotice === undefined ? {} : { continuityNotice: frame.continuityNotice }),
   };
 }
 
@@ -238,17 +299,23 @@ async function submitApiVideoBranch(
   state: WorkshopSessionState,
   shot: ShotRecord,
   input: SubmitVideoInput,
+  frame: VideoFirstFrame,
 ) {
-  let imageDataUrl: string | undefined;
-  if (input.useFirstFrame === true && shot.imageUrl !== undefined && shot.imageUrl !== "") {
-    imageDataUrl = await resolveMediaDataUrl(shot.imageUrl);
-  }
+  /* API 通道：画幅按**视频场景**尺寸表折成 "WxH"（与界面 / 成片同一张生效表），
+   * 缺省不折 —— 上游默认继续生效。 */
+  const apiSize =
+    input.size === undefined
+      ? undefined
+      : sizeSpecToWxH(input.size, "video", await loadSizePresetTable());
   const result = await submitVideoViaApi({
     prompt: appendPromptOnce(input.prompt ?? shot.description, state.meta.visualBible),
     negative: appendPromptOnce(input.negative ?? shot.negativePrompt, state.meta.negativeExtra),
-    imageDataUrl,
+    imageDataUrl: frame.firstFrameDataUrl,
     frames: input.frames,
     fps: input.fps,
+    duration: input.duration,
+    seed: input.seed,
+    size: apiSize,
   });
   /* API 通道不接口型工作流：有对白时如实标记「未同步」，
    * 不把图生视频的产物冒充成口型通道产物。 */
@@ -265,7 +332,9 @@ async function submitApiVideoBranch(
     shot.clipUrl = `task:${result.remoteTaskId}`;
     shot.clipStatus = "running";
   }
-  return result;
+  return frame.continuityNotice === undefined
+    ? result
+    : { ...result, continuityNotice: frame.continuityNotice };
 }
 
 async function submitVideoImpl(id: string, input: SubmitVideoInput) {
@@ -282,10 +351,11 @@ async function submitVideoImpl(id: string, input: SubmitVideoInput) {
   if (input.force !== true && shot.clipUrl !== undefined && shot.clipUrl !== "") {
     return { url: shot.clipUrl, channel: input.channel ?? "api", skipped: true };
   }
+  const frame = await resolveContinuityFrame(state, shot, input);
   const result =
     input.channel === "comfyui"
-      ? await submitComfyVideoBranch(id, state, shot, input)
-      : await submitApiVideoBranch(state, shot, input);
+      ? await submitComfyVideoBranch(id, state, shot, input, frame)
+      : await submitApiVideoBranch(state, shot, input, frame);
   await repo.updateState(id, state, baseline);
   return result;
 }
