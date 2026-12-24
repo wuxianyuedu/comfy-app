@@ -86,10 +86,9 @@ export const FilmStudioSubtitlePanel = ({ c }: FilmStudioSubtitlePanelProps) => 
                   aria-label={`字幕 ${index + 1} 开始（秒）`}
                   className="bg-subtle h-7 px-1.5 font-mono text-xs"
                   min={0}
-                  onChange={numberHandler(
-                    (start) => c.updateSubtitleItem(index, { start }),
-                    item.start,
-                  )}
+                  onChange={numberHandler((start) => {
+                    c.updateSubtitleItem(index, { start });
+                  }, item.start)}
                   step={0.01}
                   type="number"
                   value={item.start}
@@ -99,7 +98,9 @@ export const FilmStudioSubtitlePanel = ({ c }: FilmStudioSubtitlePanelProps) => 
                   aria-label={`字幕 ${index + 1} 结束（秒）`}
                   className="bg-subtle h-7 px-1.5 font-mono text-xs"
                   min={0}
-                  onChange={numberHandler((end) => c.updateSubtitleItem(index, { end }), item.end)}
+                  onChange={numberHandler((end) => {
+                    c.updateSubtitleItem(index, { end });
+                  }, item.end)}
                   step={0.01}
                   type="number"
                   value={item.end}
@@ -108,7 +109,9 @@ export const FilmStudioSubtitlePanel = ({ c }: FilmStudioSubtitlePanelProps) => 
                   <Button
                     aria-label={`删除字幕 ${index + 1}`}
                     className="h-7 px-2 text-xs"
-                    onClick={() => c.removeSubtitleItem(index)}
+                    onClick={() => {
+                      c.removeSubtitleItem(index);
+                    }}
                     size="xs"
                     variant="outline"
                   >
@@ -119,7 +122,9 @@ export const FilmStudioSubtitlePanel = ({ c }: FilmStudioSubtitlePanelProps) => 
               <Textarea
                 aria-label={`字幕 ${index + 1} 文本`}
                 className="border-border bg-subtle text-ink-field min-h-14 resize-none rounded-lg text-xs leading-relaxed"
-                onChange={textHandler((text) => c.updateSubtitleItem(index, { text }))}
+                onChange={textHandler((text) => {
+                  c.updateSubtitleItem(index, { text });
+                })}
                 rows={2}
                 value={item.text}
               />
