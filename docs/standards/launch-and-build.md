@@ -2265,7 +2265,7 @@ dev server 一侧的固有事实：懒加载的 `import()` **不是**在页面�
 | ---------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pnpm-workspace.yaml`  | `minimumReleaseAge: 0`                 | lockfile 锁定的新包会被 pnpm 默认 24h 年龄门槛拒装                                                                                                            |
 | `pnpm-workspace.yaml`  | `allowBuilds` 名单（条数以该文件为准） | pnpm 未批准构建脚本时非交互 install exit 1                                                                                                                    |
-| `package.json`         | `packageManager: pnpm@12.4.1`          | 钉死 pnpm 大版本（corepack 经它切换）；`pnpm-workspace.yaml` 里无法识别的键在 12 下会**报错而非静默忽略**（`ERR_PNPM_UNRECOGNIZED_WORKSPACE_SETTINGS`）       |
+| `package.json`         | `packageManager: pnpm@12.30.1`         | 钉死 pnpm 大版本（corepack 经它切换）；`pnpm-workspace.yaml` 里无法识别的键在 12 下会**报错而非静默忽略**（`ERR_PNPM_UNRECOGNIZED_WORKSPACE_SETTINGS`）       |
 | `pnpm-workspace.yaml`  | `verifyDepsBeforeRun: false`           | 隐式 install 在 dev server 运行期必然 EPERM                                                                                                                   |
 | `next.config.js`       | `experimental.useTypeScriptCli: true`  | Next 16.3.2+ 默认档，显式写明防回退；16.4.6 起 CLI 入口按 bin 元数据解析并对 `tsc<N>` 兜底，TS6 别名（bin/tsc6）可用。曾因 16.3.x 误报缺失而钉 false（#4905） |
 | `.githooks/pre-commit` | `pnpm exec`（非 npx）                  | npm 11.19 在本机损坏                                                                                                                                          |
