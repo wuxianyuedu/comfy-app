@@ -30,14 +30,11 @@ import { canonicalRule, exemptionReport, stepErrorOf } from "./lint-exemptions.m
 import { resolveBinEntryByName } from "../lib/package-bin-entry.mjs";
 import { runGateStep } from "../launcher-core/shell.mjs";
 
-const ROOT = path.resolve(import.meta.dirname, "../..");
+import { chunkPaths, filterStagedSourcePaths } from "./oxlint-zero-rules-inputs.mjs";
 
-/**
- * `--staged` 快检只扫这些可被 oxlint 解析的源码扩展名；git 返回的删除项已被
- * `--diff-filter=ACMR` 排除，这里再把锁文件 / 文档 / 资源等无关路径滤掉。
- * @type {Set<string>}
- */
-const STAGED_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"]);
+export { chunkPaths, filterStagedSourcePaths };
+
+const ROOT = path.resolve(import.meta.dirname, "../..");
 
 /**
  * 已清零 oxlint 规则清单（本闸唯一登记面；新增 = 清零一条就往这里加一行）。
@@ -462,42 +459,20 @@ ${pluginsLine}${jsPluginsLines()}  categories: {
 }
 
 /**
- * `--staged` 的输入面：只取暂存区里新增 / 修改 / 重命名后的源码文件。
+ * `--staged` 的输入面：本次提交的判决面里可交给 oxlint 的源码文件。
  *
- * 用 `git diff --cached` 而不是 `git status`：后者会把未暂存改动混进来，快检就不再
- * 对应「这次提交带进来的内容」。删除项由 `--diff-filter=ACMR` 排除；扩展名过滤见
- * `STAGED_EXTENSIONS`。读不到暂存清单时报 2，不冒充「没有可扫文件」。
+ * 判决面取自 `gate-scan-read.cjs` 的 `readCommitFace`（合并态收窄的唯一出处）：合并未提交时 `git diff --cached` 是相对第一父的全量差异（对侧分支
+ * 1514 个文件），收窄后只留本侧改动 / 解冲突改写 / 新建的文件。删除项由 `--diff-filter=ACMR`
+ * 等价地排除（由扩展名过滤兜住）；读不到暂存清单时报 2，不冒充「没有可扫文件」。
  */
 function stagedSourcePaths() {
-  const res = runGateStep("git", ["diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z"], {
-    cwd: ROOT,
-    maxBuffer: 64 * 1024 * 1024,
-    timeoutMs: 30_000,
-  });
-  const stepError = stepErrorOf(res);
-  if (stepError || res.status !== 0) {
-    const reason = stepError ? stepError.message : String(res.stderr);
-    console.error(`[没跑起来] 读不到暂存文件清单：${reason.trim()}`);
+  const { readCommitFace } = createRequire(import.meta.url)("./gate-scan-read.cjs");
+  const face = readCommitFace(ROOT);
+  if (face === null) {
+    console.error("[没跑起来] 读不到暂存文件清单（git diff --cached 失败）。");
     process.exit(2);
   }
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  return filterStagedSourcePaths(String(res.stdout ?? ""));
-}
-
-/**
- * 暂存清单原文（`git diff --cached --name-only --diff-filter=ACMR -z` 的 stdout）
- * → 可交给 oxlint 的源码路径。
- *
- * 收成纯函数是为了可单测（#5578：暂存快检必须证明「新增文件整文件进了扫描」，
- * 而不是靠一次真实提交去验）；过滤口径只有 `STAGED_EXTENSIONS` 一份。
- *
- * @param {string} raw `-z` 分隔的清单原文
- * @returns {string[]}
- */
-export function filterStagedSourcePaths(raw) {
-  return raw
-    .split("\0")
-    .filter((file) => file !== "" && STAGED_EXTENSIONS.has(path.extname(file).toLowerCase()));
+  return filterStagedSourcePaths(face.files.join("\0"));
 }
 
 /**
@@ -547,39 +522,47 @@ function main() {
     );
     process.exit(2);
   }
-  const args = ["--config", configPath, "--format", "json"];
+  const baseArgs = ["--config", configPath, "--format", "json"];
   if (needsTypeAware(staged, paths)) {
-    args.push("--type-aware");
+    baseArgs.push("--type-aware");
   }
-  args.push(...(staged ? stagedPaths : paths));
-  /* 预算 300s（ISSUE #4601）：全仓 type-aware 探针挂死（杀软锁文件等）不再无限
-   * 卡住提交；超时走下方「没跑起来」出口落 2，不冒充判据红。 */
-  const res = runGateStep(process.execPath, [entry, ...args], {
-    cwd: ROOT,
-    maxBuffer: 64 * 1024 * 1024,
-    timeoutMs: 300_000,
-  });
-  const stepError = stepErrorOf(res);
-  if (stepError) {
-    console.error(
-      `[没跑起来] oxlint 进程没起来${res.timedOut ? "（墙钟预算处被砍）" : ""}：${stepError.message}`,
-    );
-    process.exit(2);
+  const targets = staged ? stagedPaths : paths;
+  let files = 0;
+  /** @type {{ code?: unknown }[]} */
+  const diagnostics = [];
+  for (const batch of chunkPaths(targets)) {
+    /* 预算 300s：全仓 type-aware 探针挂死（杀软锁文件等）不再无限
+     * 卡住提交；超时走下方「没跑起来」出口落 2，不冒充判据红。 */
+    const res = runGateStep(process.execPath, [entry, ...baseArgs, ...batch], {
+      cwd: ROOT,
+      maxBuffer: 64 * 1024 * 1024,
+      timeoutMs: 300_000,
+    });
+    const stepError = stepErrorOf(res);
+    if (stepError) {
+      console.error(
+        `[没跑起来] oxlint 进程没起来${res.timedOut ? "（墙钟预算处被砍）" : ""}：${stepError.message}`,
+      );
+      process.exit(2);
+    }
+    // oxlint 有诊断时退 1，所以 status 不是判决面；判决面只有 stdout 是不是 JSON。
+    let report;
+    try {
+      report = JSON.parse(String(res.stdout));
+    } catch {
+      console.error("[没跑起来] oxlint 输出不是 JSON（配置加载失败一类）。stderr 头部：");
+      console.error(String(res.stderr).slice(0, 2000));
+      process.exit(2);
+    }
+    files += typeof report.number_of_files === "number" ? report.number_of_files : 0;
+    if (Array.isArray(report.diagnostics)) {
+      diagnostics.push(...report.diagnostics);
+    }
   }
-  // oxlint 有诊断时退 1，所以 status 不是判决面；判决面只有 stdout 是不是 JSON。
-  let report;
-  try {
-    report = JSON.parse(String(res.stdout));
-  } catch {
-    console.error("[没跑起来] oxlint 输出不是 JSON（配置加载失败一类）。stderr 头部：");
-    console.error(String(res.stderr).slice(0, 2000));
-    process.exit(2);
-  }
-  const files = typeof report.number_of_files === "number" ? report.number_of_files : 0;
-  /* 输入面对账（#5578）：`number_of_files` 是**真正扫到**的份数。输入面点名了 N 份
+  /* 输入面对账：`number_of_files` 是**真正扫到**的份数。输入面点名了 N 份
    * 而它只扫了 M < N 份 ⇒ 有路径没进扫描（忽略规则 / 扩展名 / 配置拒绝），此时
    * 「0 命中」是「没扫到」的 0 —— 按「没跑起来」退 2，不许冒充绿。 */
-  const requestedFiles = staged ? stagedPaths.length : paths.length;
+  const requestedFiles = targets.length;
   if (requestedFiles > 0 && files < requestedFiles) {
     console.error(
       `[没跑起来] oxlint 只扫了 ${files} 份文件，而输入面有 ${requestedFiles} 份 —— ` +
@@ -592,7 +575,6 @@ function main() {
     process.exit(2);
   }
   const codes = new Set(ZERO_RULES.map(({ rule }) => diagnosticCode(rule)));
-  const diagnostics = Array.isArray(report.diagnostics) ? report.diagnostics : [];
   const hits = diagnostics.filter(
     (/** @type {{ code?: unknown }} */ d) => typeof d.code === "string" && codes.has(d.code),
   );

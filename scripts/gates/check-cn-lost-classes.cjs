@@ -71,7 +71,6 @@ const {
  */
 const fs = require("node:fs");
 const path = require("node:path");
-const { execFileSync } = require("node:child_process");
 const { registerHooks } = require("node:module");
 const { pathToFileURL } = require("node:url");
 
@@ -453,21 +452,16 @@ function stagedSkips() {
   if (!ARGS.has("--staged")) {
     return false;
   }
-  let list;
-  try {
-    list = execFileSync("git", ["-c", "core.quotePath=false", "diff", "--cached", "--name-only"], {
-      cwd: ROOT,
-      encoding: "utf8",
-    })
-      .split("\n")
-      .filter(Boolean);
-  } catch {
+  const { readCommitFace } = require("./gate-scan-read.cjs");
+  const face = readCommitFace(ROOT);
+  if (face === null) {
     /* 读不到暂存清单 = 判据没跑成，**不**放行（与 gate-scan-read 的 fail-closed 同口径）。 */
     console.error(
       "[cn-lost-classes] 读不到暂存清单（git diff --cached 失败）—— 按 fail-closed 退 2",
     );
     process.exit(2);
   }
+  const list = face.files;
   if (list.some((f) => SCAN_DIRS.some((root) => f.startsWith(`${root}/`)))) {
     return false;
   }

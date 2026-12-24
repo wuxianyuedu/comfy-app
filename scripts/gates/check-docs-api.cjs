@@ -65,7 +65,6 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
-const { runGateStep } = require("../launcher-core/shell.mjs");
 
 const ROOT = path.resolve(__dirname, "../..");
 
@@ -147,23 +146,11 @@ function matchedInputs(files) {
   return files.filter((f) => INPUT_RES.some((re) => re.test(f)));
 }
 
-/** 读暂存区文件清单。 */
+/** 读暂存区文件清单（合并态走共享收窄）。 */
 function stagedFiles() {
-  /* `-c core.quotePath=false`：路径要原样（ISSUE #2272，机制见 `scripts/lib/changed-scope.mjs`
-   * 的文件头「口径 ④」）。 */
-  const out = runGateStep(
-    "git",
-    ["-c", "core.quotePath=false", "diff", "--cached", "--name-only"],
-    {
-      cwd: ROOT,
-      timeoutMs: 30_000,
-      echo: false, // 暂存清单读数，不往本判据的 stdout 里掺命令行回显
-    },
-  );
-  if (out.status !== 0) {
-    return [];
-  }
-  return out.stdout.split(/\r?\n/).filter(Boolean);
+  const { readCommitFace } = require("./gate-scan-read.cjs");
+  const face = readCommitFace(ROOT);
+  return face === null ? [] : face.files;
 }
 
 /**
