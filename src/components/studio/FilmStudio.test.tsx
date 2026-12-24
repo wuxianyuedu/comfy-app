@@ -14,6 +14,10 @@ import { FilmStudio } from "./FilmStudio";
 vi.mock("./hooks/use-comfy-readiness", () => ({
   useComfyReadiness: () => ({ connecting: false, online: false }),
 }));
+vi.mock("~/lib/film/bgm-client", () => ({
+  fetchBgmLibrary: vi.fn().mockResolvedValue([]),
+  uploadBgm: vi.fn(),
+}));
 
 /* 活跃项目的镜头列表来源：默认无项目（回落剧本模式），来源相关用例在用例内改写返回值。
  * 保留模块其余真实导出（只替换取数与退回这两个出口）。 */

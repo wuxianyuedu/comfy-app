@@ -9,7 +9,7 @@ import type { useQueryClient } from "@tanstack/react-query";
 
 import type { QueueTaskLogTarget } from "~/components/studio/queue/QueueTaskLogModal";
 import { useItemAction } from "~/components/ui/use-item-action";
-import { runAsyncAction, type ActionReport } from "~/lib/async-action";
+import { runAsyncAction, type ActionReport } from "~/lib/async/async-action";
 /* 取消走集中出口（`task-cancel-client`）：这里此前自己挂了一份
  * `useMutation(trpc.task.cancel.mutationOptions())`，于是「取消失败怎么提示」在历史面板与画布
  * 面板各说一套（§12.14 端点收口）。取消的服务端语义见 ADR §14 D2。 */

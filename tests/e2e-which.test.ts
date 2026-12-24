@@ -87,7 +87,7 @@ describe("e2e:which —— 改动面映射", () => {
     expect(sel.execution).toBe(true);
     expect(EXECUTION_FACES).toContain("src/lib/comfyui/**");
 
-    const both = mapE2eSelection(["e2e/main-journey.spec.ts", "src/lib/sqlite-index.ts"]);
+    const both = mapE2eSelection(["e2e/main-journey.spec.ts", "src/lib/sqlite/sqlite-index.ts"]);
     expect(both.specs.filter((s) => s === "e2e/main-journey.spec.ts")).toHaveLength(1);
   });
 

@@ -201,6 +201,11 @@ export const filmProject = sqliteTable(
     /** 最近一次字幕烧录失败原因（非空 =「字幕未烧录」，交付自检判失败）。 */
     subtitleBurnError: text("subtitleBurnError"),
     bgmName: text("bgmName"),
+    /** BGM 音量倍率（0..2）、淡入 / 淡出秒数与循环开关（自主成片 / 曲库配乐共用）。 */
+    bgmVolume: real("bgmVolume").notNull().default(0.35),
+    bgmFadeIn: real("bgmFadeIn").notNull().default(0),
+    bgmFadeOut: real("bgmFadeOut").notNull().default(0),
+    bgmLoop: integer("bgmLoop", { mode: "boolean" }).notNull().default(true),
     status: text("status").notNull().default("PARSING"),
     progress: integer("progress").notNull().default(0),
     finalVideo: text("finalVideo"),

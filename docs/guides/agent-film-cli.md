@@ -83,6 +83,8 @@ pnpm agent:film --project proj_... --idea "..." --image-workflow <image-wf> \
 走应用内同一套工坊执行器（与 MCP 的工具同一落点）：
 
 - `--review-script` / `--revise-script`：评审整份剧本 / 按评审意见定向改写。
+- `--script-revisions`：列出剧本历史版本（新的在前，含正文与当时评审判定快照）。
+- `--restore-script-revision <versionId>`：回退到指定历史版本；当前剧本先留档（可撤销），旧评审与人工裁决作废。
 - `--review-shot <shotId>` / `--review-shot-image <shotId>` / `--review-character <characterId>`：
   单镜文本评审 / 单镜生图视觉评审 / 角色卡评审。
 - `--autoselect-shot <shotId> --task-ids <id1,id2,...>`：2~4 个候选生图任务里视觉优选。
@@ -118,6 +120,8 @@ pnpm agent:film --project proj_... --idea "..." --image-workflow <image-wf> \
 | `--new`                                                        | `"<创意>"`                   | 自建项目后立即发起成片                                                |
 | `--session`                                                    | `<sessionId>`                | 评审 / 重出动作所需的工坊会话 id                                      |
 | `--review-script` / `--revise-script`                          | 开关                         | 剧本评审 / 定向改写                                                   |
+| `--script-revisions`                                           | 开关                         | 列出剧本历史版本                                                      |
+| `--restore-script-revision`                                    | `<versionId>`                | 回退到指定剧本历史版本（当前版先留档，旧判定作废）                    |
 | `--review-shot` / `--review-shot-image` / `--review-character` | `<shotId>` / `<characterId>` | 单镜文本评审 / 单镜生图视觉评审 / 角色卡评审                          |
 | `--autoselect-shot`                                            | `<shotId>`                   | 抽卡优选（配合 `--task-ids`）                                         |
 | `--task-ids`                                                   | `<id1,id2,...>`              | 候选任务 id（2~4 个）                                                 |

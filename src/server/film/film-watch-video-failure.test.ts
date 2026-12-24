@@ -44,7 +44,7 @@ vi.mock("~/lib/core/logger", () => ({
 vi.mock("~/lib/db-schema-ready", () => ({ isSchemaReady: () => true }));
 vi.mock("~/lib/comfyui/enqueue", () => ({ cancelTask: vi.fn() }));
 vi.mock("~/lib/with-timeout", () => ({ sleep: vi.fn(() => Promise.resolve()) }));
-vi.mock("~/lib/sqlite-busy-retry", () => ({
+vi.mock("~/lib/sqlite/sqlite-busy-retry", () => ({
   runWithSqliteBusyRetry: (fn: () => Promise<unknown>) => fn(),
 }));
 vi.mock("./film-log", () => ({ appendFilmLog }));

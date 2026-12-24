@@ -3,10 +3,19 @@
 // ── 成片工作室：表单选项与元信息（从 use-film-studio 拆出）
 // 持有一段成片参数状态、工作流/技能列表状态与挂载时的元信息拉取。
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { isRecord } from "~/lib/is-record";
 import type { SizeSpec } from "~/lib/media/size-presets";
+import { fetchBgmLibrary } from "~/lib/film/bgm-client";
+import {
+  DEFAULT_BGM_SETTINGS,
+  MAX_BGM_FADE_SEC,
+  MAX_BGM_VOLUME,
+  PRESET_TRACKS,
+  type BgmTrackInfo,
+} from "~/lib/film/bgm-library";
+import { clamp } from "~/lib/clamp";
 import { beginStaleRun } from "~/lib/stale-run";
 import { vanillaApi } from "~/trpc/vanilla";
 
@@ -34,6 +43,15 @@ function pickWorkflows(rows: Array<unknown>, category: "video" | "image"): Array
     }
   }
   return picked;
+}
+
+async function readBgmLibrarySafe(): Promise<Array<BgmTrackInfo>> {
+  try {
+    return await fetchBgmLibrary();
+  } catch {
+    /* catch-ignore: 曲库读取失败不影响成片生成，元信息降级为空列表 */
+    return [];
+  }
 }
 
 function toSkillList(rows: Array<unknown>): Array<SkillOption> {
@@ -65,6 +83,11 @@ export function useFilmStudioOptions() {
   const [imageWorkflowId, setImageWorkflowId] = useState("");
   const [subtitleOn, setSubtitleOn] = useState(true);
   const [bgmName, setBgmName] = useState<string | null>(null);
+  const [bgmTracks, setBgmLibrary] = useState<Array<BgmTrackInfo>>([...PRESET_TRACKS]);
+  const [bgmVolume, setBgmVolumeRaw] = useState(DEFAULT_BGM_SETTINGS.volume);
+  const [bgmFadeIn, setBgmFadeInRaw] = useState(DEFAULT_BGM_SETTINGS.fadeInSec);
+  const [bgmFadeOut, setBgmFadeOutRaw] = useState(DEFAULT_BGM_SETTINGS.fadeOutSec);
+  const [bgmLoop, setBgmLoop] = useState(DEFAULT_BGM_SETTINGS.loop);
   const [ffmpegAvailable, setFfmpegAvailable] = useState(true);
 
   /** 未消费的技能列表：先取回来用于后续开放风格选择，暂不渲染。 */
@@ -78,10 +101,11 @@ export function useFilmStudioOptions() {
     const guard = beginStaleRun();
     const loadMeta = async () => {
       try {
-        const [sData, fData, wData] = await Promise.all([
+        const [sData, fData, wData, bgmData] = await Promise.all([
           vanillaApi.skill.list.query(),
           vanillaApi.film.list.query(),
           vanillaApi.workflow.list.query({}),
+          readBgmLibrarySafe(),
         ]);
         /* 工作流库列表：按内容类别分栏，逐镜生成只能选视频工作流、
          * 合成首帧只能选图类工作流（内置模板已移除）。 */
@@ -97,6 +121,9 @@ export function useFilmStudioOptions() {
           setSkills(toSkillList(list));
           setFfmpegAvailable(!!fData.ffmpegAvailable);
           setRecent(fData.films);
+          if (bgmData.length > 0) {
+            setBgmLibrary(bgmData);
+          }
         });
       } catch {
         /* catch-ignore: 元信息拉取失败不影响成片生成，静默忽略 */
@@ -109,6 +136,22 @@ export function useFilmStudioOptions() {
       guard.dispose();
       clearTimeout(t);
     };
+  }, []);
+
+  const refreshBgmLibrary = useCallback(async () => {
+    const tracks = await readBgmLibrarySafe();
+    if (tracks.length > 0) {
+      setBgmLibrary(tracks);
+    }
+  }, []);
+  const setBgmVolume = useCallback((value: number) => {
+    setBgmVolumeRaw(clamp(value, 0, MAX_BGM_VOLUME));
+  }, []);
+  const setBgmFadeIn = useCallback((value: number) => {
+    setBgmFadeInRaw(clamp(value, 0, MAX_BGM_FADE_SEC));
+  }, []);
+  const setBgmFadeOut = useCallback((value: number) => {
+    setBgmFadeOutRaw(clamp(value, 0, MAX_BGM_FADE_SEC));
   }, []);
 
   return {
@@ -130,6 +173,16 @@ export function useFilmStudioOptions() {
     setSubtitleOn,
     bgmName,
     setBgmName,
+    bgmTracks,
+    refreshBgmLibrary,
+    bgmVolume,
+    setBgmVolume,
+    bgmFadeIn,
+    setBgmFadeIn,
+    bgmFadeOut,
+    setBgmFadeOut,
+    bgmLoop,
+    setBgmLoop,
     ffmpegAvailable,
   };
 }

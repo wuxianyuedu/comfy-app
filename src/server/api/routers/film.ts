@@ -178,6 +178,10 @@ export const filmRouter = createTRPCRouter({
         framesPerShot: z.number().int().positive().optional(),
         subtitleOn: z.boolean().optional(),
         bgmName: bgmNameSchema.nullable().optional(),
+        bgmVolume: z.number().min(0).max(2).optional(),
+        bgmFadeIn: z.number().min(0).max(30).optional(),
+        bgmFadeOut: z.number().min(0).max(30).optional(),
+        bgmLoop: z.boolean().optional(),
         /** 逐镜生成用的工作流库视频工作流 id（本地链路唯一来源）。 */
         videoWorkflowId: z.string().optional(),
         /** 文生视频镜头合成首帧用的图类工作流 id。 */
@@ -207,6 +211,10 @@ export const filmRouter = createTRPCRouter({
         visualBible: input.visualBible,
         negativeExtra: input.negativeExtra,
         bgmName: input.bgmName,
+        bgmVolume: input.bgmVolume,
+        bgmFadeIn: input.bgmFadeIn,
+        bgmFadeOut: input.bgmFadeOut,
+        bgmLoop: input.bgmLoop,
         videoWorkflowId: input.videoWorkflowId,
         imageWorkflowId: input.imageWorkflowId,
         ttsWorkflowId: input.ttsWorkflowId,
@@ -240,6 +248,10 @@ export const filmRouter = createTRPCRouter({
         framesPerShot: z.number().int().positive().optional(),
         subtitleOn: z.boolean().optional(),
         bgmName: bgmNameSchema.nullable().optional(),
+        bgmVolume: z.number().min(0).max(2).optional(),
+        bgmFadeIn: z.number().min(0).max(30).optional(),
+        bgmFadeOut: z.number().min(0).max(30).optional(),
+        bgmLoop: z.boolean().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {

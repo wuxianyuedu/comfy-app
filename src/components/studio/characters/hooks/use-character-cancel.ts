@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useRef } from "react";
 
 import { useItemAction } from "~/components/ui/use-item-action";
-import { runAsyncAction, type ActionReport } from "~/lib/async-action";
+import { runAsyncAction, type ActionReport } from "~/lib/async/async-action";
 import { cancelTask } from "~/lib/task-cancel-client";
 
 /** 只取本动作要用的列表字段，避免与 controller 互相 import 成环。 */

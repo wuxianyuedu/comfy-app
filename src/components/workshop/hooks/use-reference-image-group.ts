@@ -8,7 +8,7 @@
 import { useCallback, useState } from "react";
 
 import { readFileAsDataUrl } from "~/lib/file-io";
-import { runAsyncAction } from "~/lib/async-action";
+import { runAsyncAction } from "~/lib/async/async-action";
 
 /** 参考图组上限：多参考图统一支持 1~16 张（#4355，含工坊镜头与测试页）。 */
 export const REFERENCE_IMAGE_MAX = 16;

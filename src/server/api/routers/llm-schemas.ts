@@ -22,7 +22,7 @@ import type { LlmProvider, RemoteModel } from "~/server/db/schema";
 import { isCustomContractInputId, isModeContractInputId } from "~/lib/workshop/model-mode-contract";
 import { isSeedMode } from "~/lib/workflow/seed-mode";
 import { WORKSHOP_INPUT_TYPES } from "~/lib/workshop/remote-model-adapter";
-import { KeyedAsyncMutex } from "~/lib/async-mutex";
+import { KeyedAsyncMutex } from "~/lib/async/async-mutex";
 import { isDevCheckout } from "~/lib/shell/dev-checkout.server";
 
 /* workshopAdapters 文档的「读整份 → 合并 → 整份写回」按模型名串行化（ISSUE #3871）：

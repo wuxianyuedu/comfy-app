@@ -22,7 +22,7 @@ import {
 } from "./lifecycle-derive";
 import { waitForComfyReady } from "./lifecycle-wait";
 import { decodeIncremental } from "~/lib/log/utf8-incremental";
-import { fireAndForget } from "~/lib/async-action";
+import { fireAndForget } from "~/lib/async/async-action";
 import {
   COMFY_KEEPALIVE_GRACE_MS,
   COMFY_KEEPALIVE_PROCESS_CHECK_INTERVAL_MS,

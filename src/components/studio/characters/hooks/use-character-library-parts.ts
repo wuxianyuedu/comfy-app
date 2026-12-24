@@ -7,7 +7,7 @@ import { useCallback, useMemo } from "react";
 import { useMutation, useQuery, type QueryClient } from "@tanstack/react-query";
 
 import { useLibrarySelection } from "~/components/studio/hooks/use-library-selection";
-import { runAsyncAction } from "~/lib/async-action";
+import { runAsyncAction } from "~/lib/async/async-action";
 import { errorText } from "~/lib/error-message";
 import type { useToast } from "../../ToastProvider";
 import type { useTRPC } from "~/trpc/react";

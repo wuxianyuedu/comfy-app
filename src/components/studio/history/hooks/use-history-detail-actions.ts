@@ -10,7 +10,7 @@ import { useCallback, useMemo } from "react";
 
 import { downloadJson } from "~/lib/browser-io";
 import { useBusyAction } from "~/components/ui/use-busy-action";
-import { runAsyncAction, type ActionReport } from "~/lib/async-action";
+import { runAsyncAction, type ActionReport } from "~/lib/async/async-action";
 
 import { useToast } from "../../ToastProvider";
 

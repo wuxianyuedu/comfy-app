@@ -5,6 +5,7 @@
 import { readApiError, readJsonBody } from "~/lib/api-error";
 import { asRecord } from "~/lib/is-record";
 import { fetchWithTimeout } from "~/lib/network/fetch-with-timeout";
+import type { BgmTrackInfo } from "~/lib/film/bgm-library";
 
 const ENDPOINT = "/api/film/bgm";
 
@@ -27,4 +28,65 @@ export async function uploadBgm(file: File): Promise<string> {
     throw new Error("BGM 上传失败：响应缺少文件名");
   }
   return name;
+}
+
+function stringArrayOf(value: unknown): Array<string> {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : [];
+}
+
+function trackOf(raw: unknown): BgmTrackInfo | null {
+  const rec = asRecord(raw);
+  if (
+    rec === null ||
+    typeof rec.id !== "string" ||
+    typeof rec.ref !== "string" ||
+    typeof rec.label !== "string" ||
+    (rec.source !== "preset" && rec.source !== "uploaded")
+  ) {
+    return null;
+  }
+  const durationSec =
+    typeof rec.durationSec === "number" && Number.isFinite(rec.durationSec)
+      ? rec.durationSec
+      : null;
+  return {
+    id: rec.id,
+    ref: rec.ref,
+    name: typeof rec.name === "string" ? rec.name : rec.ref,
+    label: rec.label,
+    source: rec.source,
+    durationSec,
+    tags: stringArrayOf(rec.tags),
+    loop: rec.loop === true,
+    loopStartSec:
+      typeof rec.loopStartSec === "number" && Number.isFinite(rec.loopStartSec)
+        ? rec.loopStartSec
+        : 0,
+    loopEndSec:
+      typeof rec.loopEndSec === "number" && Number.isFinite(rec.loopEndSec) ? rec.loopEndSec : null,
+    ...(typeof rec.description === "string" ? { description: rec.description } : {}),
+  };
+}
+
+/** 读取 BGM 曲库（内置程序化预设 + 上传曲目）。 */
+export async function fetchBgmLibrary(): Promise<Array<BgmTrackInfo>> {
+  const res = await fetchWithTimeout(ENDPOINT);
+  const body = await readJsonBody(res);
+  if (!res.ok) {
+    throw new Error(readApiError(body) ?? "读取 BGM 曲库失败");
+  }
+  const raw = asRecord(body)?.tracks;
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const tracks: Array<BgmTrackInfo> = [];
+  for (const item of raw) {
+    const track = trackOf(item);
+    if (track !== null) {
+      tracks.push(track);
+    }
+  }
+  return tracks;
 }

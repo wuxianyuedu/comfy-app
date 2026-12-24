@@ -8,6 +8,7 @@ import { isRecord } from "~/lib/is-record";
 import { extractJsonArray } from "~/lib/llm/parse";
 import type { LLMMessage } from "~/lib/llm/types";
 import { ANIME_DRAWING_LANGUAGE_GUIDANCE } from "~/lib/workshop/anime-guidance";
+import { ANCHOR_LABELS, CONTINUITY_ANCHORS, normalizeAnchors, type ShotAnchors } from "./segments";
 
 import {
   CAMERA_MOVES,
@@ -53,6 +54,7 @@ export type StoryboardPromptOptions = {
 
 /** 三条通道归一后的单镜草稿（字段集固定，老字段缺失也会补齐）。 */
 export type StoryboardShotDraft = {
+  anchors: ShotAnchors;
   cameraMove: CameraMove;
   characterNames: Array<string>;
   description: string;
@@ -85,6 +87,7 @@ export function normalizeStoryboardShot(raw: unknown): StoryboardShotDraft {
   const record = isRecord(raw) ? raw : {};
   const hints = isRecord(record.promptHints) ? record.promptHints : {};
   return {
+    anchors: normalizeAnchors(record.anchors),
     sceneHeading: textOf(record.sceneHeading),
     shotType: normalizeShotType(record.shotType),
     cameraMove: normalizeCameraMove(record.cameraMove),
@@ -104,6 +107,7 @@ export function normalizeStoryboardShot(raw: unknown): StoryboardShotDraft {
 /** 单镜结构化 schema：字段与 `StoryboardShotDraft` 一一对应，解析后自动归一。 */
 export const storyboardShotSchema = z
   .object({
+    anchors: z.unknown().nullish(),
     sceneHeading: z.string().nullish(),
     shotType: z.string().nullish(),
     cameraMove: z.string().nullish(),
@@ -152,13 +156,17 @@ export function buildStoryboardSystemPrompt(options: StoryboardPromptOptions = {
     typeof options.targetDurationSec === "number" && options.targetDurationSec > 0
       ? `目标总时长 ${options.targetDurationSec} 秒：各镜 durationSec 之和应接近该目标。`
       : "每镜 durationSec 为正数秒（约 2-8 秒），按叙事节奏分配。";
+  const anchorExample = `{ ${CONTINUITY_ANCHORS.map(
+    (key) => `"${key}": "${ANCHOR_LABELS[key]}"`,
+  ).join(", ")} }`;
   const lines = [
     "你是分镜师。把用户给出的剧本或场景拆解为按顺序排列的分镜镜头序列。",
     "只输出严格 JSON 数组，不要任何额外文字或代码围栏。每个元素必须包含：",
-    `{ "sceneHeading": "所属场景标题", "shotType": "景别，取值之一：${SHOT_TYPES.join(" / ")}", "cameraMove": "运镜，取值之一：${CAMERA_MOVES.join(" / ")}", "description": "画面描述（具象，含主体动作与位置）", "characterNames": ["出场角色名，取自给定名单"], "dialogue": "该镜头的台词/旁白，可空字符串", "durationSec": 3, "promptHints": { "light": "光线（光源数量/方向/天气/时段）", "exposure": "曝光（压暗或提亮；保暗部或高光）", "texture": "质感（材质/赛璐璐/胶片颗粒等）" }, "negativeHints": ["本镜需要避免的内容"] }`,
+    `{ "sceneHeading": "所属场景标题", "anchors": ${anchorExample}, "shotType": "景别，取值之一：${SHOT_TYPES.join(" / ")}", "cameraMove": "运镜，取值之一：${CAMERA_MOVES.join(" / ")}", "description": "画面描述（具象，含主体动作与位置）", "characterNames": ["出场角色名，取自给定名单"], "dialogue": "该镜头的台词/旁白，可空字符串", "durationSec": 3, "promptHints": { "light": "光线（光源数量/方向/天气/时段）", "exposure": "曝光（压暗或提亮；保暗部或高光）", "texture": "质感（材质/赛璐璐/胶片颗粒等）" }, "negativeHints": ["本镜需要避免的内容"] }`,
     `每镜按十段结构组织画面信息，顺序固定：${STORYBOARD_SECTION_LABELS.join(" / ")}。`,
     "- 画幅由成片层统一；参考写 @角色（只取外貌/服装）与 @场景（只取空间）；主体位置写明谁在画面哪一格、占多大；空间写前景/中景/背景与留白；动作写怎么动、多快、镜头怎么运动；光线/曝光/质感分别落到 promptHints；声音写环境音与对白；避免列 negativeHints。",
     "- 台词必须保留在 dialogue，不要塞进 description；出场角色名必须取自给定名单。",
+    `- anchors 五锚（${CONTINUITY_ANCHORS.join(" / ")}）：同一场景内相邻镜逐字沿用上一镜的五项取值，场景切换时才给新值；每个键都写非空字符串。`,
     `- ${durationRule}`,
     `- ${sceneRule}`,
     "- 全程使用中文。",

@@ -6,11 +6,9 @@
 
 import React from "react";
 
-import { Alert } from "~/components/ui/alert";
 import { Disclosure } from "~/components/ui/disclosure";
 import { StatusBadge as StatusBadgePrimitive } from "~/components/ui/status-badge";
 import { TruncatedText } from "~/components/ui/truncated-text";
-import { comfyImageUrl } from "~/lib/media/media-url";
 import type { ReferenceRole } from "~/lib/workshop/reference-roles";
 import {
   normalizeAnchors,
@@ -22,14 +20,12 @@ import { ShotAiReviewSection } from "./ShotAiReviewSection";
 import { ShotAnchorsSection } from "./ShotAnchorsSection";
 import { ShotCoverageSection } from "./ShotCoverageSection";
 import { ShotSegmentsSection } from "./ShotSegmentsSection";
+import { ShotInspectorReferenceSection } from "./ShotInspectorReferenceSection";
 import { ShotReferenceRolesSection } from "./ShotReferenceRolesSection";
 import { ShotJudgementSection } from "./ShotJudgementSection";
 import { ShotInspectorGenerateSection, ShotInspectorPromptSection } from "./ShotInspectorParts";
 import { formatShotIndex } from "./ShotFilmStrip";
 import { SHOT_STATUS_LABEL } from "./shot-status-config";
-import { REFERENCE_IMAGE_MAX } from "./hooks/use-reference-image-group";
-import { useShotReferenceUpload } from "./hooks/use-shot-reference-upload";
-import { ReferenceImageField } from "./ReferenceImageField";
 import type { Shot } from "~/lib/workshop/types";
 
 export type ShotInspectorProps = {
@@ -74,32 +70,31 @@ export type ShotInspectorProps = {
 };
 
 /** 单镜的属性检查器：选中哪镜就把哪镜的属性放进这里，字段按语义分区。 */
-export const ShotInspector = ({
-  allShots,
-  busyCount,
-  channelLabel,
-  characters,
-  error,
-  onAnchorsChange,
-  gachaBusy,
-  isLocal,
-  modelReady,
-  onCancel,
-  onCoverageChange,
-  onGacha,
-  onGenerate,
-  onOpenReview,
-  onPromptChange,
-  onReferenceImagesChange,
-  onRolesChange,
-  onSegmentsChange,
-  progress,
-  scenes,
-  shot,
-}: ShotInspectorProps) => {
+export const ShotInspector = (props: ShotInspectorProps) => {
+  const {
+    allShots,
+    busyCount,
+    channelLabel,
+    characters,
+    error,
+    gachaBusy,
+    isLocal,
+    modelReady,
+    onAnchorsChange,
+    onCancel,
+    onCoverageChange,
+    onGacha,
+    onGenerate,
+    onOpenReview,
+    onPromptChange,
+    onReferenceImagesChange,
+    onRolesChange,
+    onSegmentsChange,
+    progress,
+    scenes,
+    shot,
+  } = props;
   const [gachaCount, setGachaCount] = React.useState(2);
-  const [refError, setRefError] = React.useState<string | undefined>(undefined);
-  const refUpload = useShotReferenceUpload(setRefError);
   const referenceImages = shot.referenceImages ?? [];
   const shotsIndex = allShots.findIndex((item) => item.id === shot.id);
 
@@ -136,56 +131,12 @@ export const ShotInspector = ({
         shot={shot}
       />
 
-      <Disclosure
-        className="text-ink-bright justify-between px-3 py-2 text-xs font-medium"
-        defaultOpen
-        marker="chevron"
-        panelClassName="border-border/60 border-t px-3 py-2.5"
-        trigger="参考图与职责"
-      >
-        {isLocal ? (
-          <>
-            <ReferenceImageField
-              disabled={refUpload.busy || shot.status === "running"}
-              hint="首张为主图；每张可指定职责与禁带项（最多 16 张）"
-              id={`shot-ref-${shot.id}`}
-              images={referenceImages.map(
-                (filename) => comfyImageUrl({ filename, type: "input" }) ?? "",
-              )}
-              label="参考图"
-              onAdd={(files) => {
-                void refUpload.upload(files).then((names) => {
-                  if (names.length > 0) {
-                    onReferenceImagesChange(
-                      shot.id,
-                      [...referenceImages, ...names].slice(0, REFERENCE_IMAGE_MAX),
-                    );
-                  }
-                });
-              }}
-              onRemove={(index) => {
-                onReferenceImagesChange(
-                  shot.id,
-                  referenceImages.filter((_, i) => i !== index),
-                );
-              }}
-              required={false}
-            />
-            {refError !== undefined && refError !== "" && (
-              <Alert
-                className="text-2xs mt-1 block rounded-md border-transparent px-2 py-1"
-                variant="danger"
-              >
-                {refError}
-              </Alert>
-            )}
-          </>
-        ) : (
-          <p className="text-ink-soft text-2xs">
-            远端通道不接本地参考图口；先在模型选择里切到本地工作流再传图。
-          </p>
-        )}
-      </Disclosure>
+      <ShotInspectorReferenceSection
+        images={referenceImages}
+        isLocal={isLocal}
+        onChange={onReferenceImagesChange}
+        shot={shot}
+      />
 
       <Disclosure
         className="text-ink-bright justify-between px-3 py-2 text-xs font-medium"
@@ -237,7 +188,9 @@ export const ShotInspector = ({
           onChange={(segments) => {
             onSegmentsChange(shot.id, segments);
           }}
+          previewUrl={shot.clipUrl}
           segments={normalizeSegments(shot.segments)}
+          shotDuration={shot.duration}
         />
       </Disclosure>
 

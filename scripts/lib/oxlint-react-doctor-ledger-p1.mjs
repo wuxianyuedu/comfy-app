@@ -177,7 +177,7 @@ export const reactDoctorLedgerOverridesPart = [
       "src/lib/llm/types.ts",
       "src/lib/process/pnpm-resolve.ts",
       "src/lib/production/prompt-lint.ts",
-      "src/lib/sqlite-error.ts",
+      "src/lib/sqlite/sqlite-error.ts",
       "src/lib/workshop/controlled-rework.ts",
       "src/lib/workshop/model-mode-contract.ts",
       "src/lib/workshop/reference-loader-binding.ts",

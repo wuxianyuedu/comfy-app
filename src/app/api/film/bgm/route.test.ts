@@ -33,7 +33,7 @@ vi.mock("~/server/auth/request-user", () => ({
   requireRequestUser: userMock,
 }));
 
-import { POST } from "./route";
+import { GET, POST } from "./route";
 import { filmBgmRoot, generatedRoot } from "~/lib/media/output-paths";
 
 const TMP = path.resolve(`${path.sep}bgm-test-root`);
@@ -109,5 +109,25 @@ describe("POST /api/film/bgm", () => {
     expect(body).toEqual({
       error: "表单解析失败",
     });
+  });
+});
+
+describe("GET /api/film/bgm", () => {
+  it("返回曲库（至少含内置程序化预设与循环点）", async () => {
+    const res = await GET();
+    expect(res.status).toBe(200);
+    const body: unknown = await res.json();
+    if (!isRecord(body) || !Array.isArray(body.tracks)) {
+      throw new Error("响应体缺少 tracks");
+    }
+    const refs = body.tracks.map((item) => (isRecord(item) ? item.ref : null));
+    expect(refs).toContain("preset:dusk");
+    expect(refs).toContain("preset:night");
+    expect(body.tracks[0]).toMatchObject({ source: "preset", loop: true, loopStartSec: 0 });
+  });
+
+  it("无会话 → 401", async () => {
+    userMock.mockResolvedValue(null);
+    expect((await GET()).status).toBe(401);
   });
 });

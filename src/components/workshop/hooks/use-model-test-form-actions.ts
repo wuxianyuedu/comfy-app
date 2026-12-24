@@ -6,7 +6,7 @@
 
 import { useCallback } from "react";
 
-import { runAsyncAction } from "~/lib/async-action";
+import { runAsyncAction } from "~/lib/async/async-action";
 import { readFileAsDataUrl } from "~/lib/file-io";
 
 import { randomPromptFor, type ModelTestValues } from "../model-test-config";

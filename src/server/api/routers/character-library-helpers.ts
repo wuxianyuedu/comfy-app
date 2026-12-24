@@ -7,7 +7,7 @@
 import { z } from "zod";
 
 import { isRecord } from "~/lib/is-record";
-import { runWithConcurrency } from "~/lib/async-pool";
+import { runWithConcurrency } from "~/lib/async/async-pool";
 import { characterProfileRepository, taskRepository } from "~/lib/core/repository";
 import { buildEncapsulatedInputs } from "~/lib/workshop/workflow-encapsulation";
 import { buildPortraitPrompts } from "~/lib/character/portrait-prompt";

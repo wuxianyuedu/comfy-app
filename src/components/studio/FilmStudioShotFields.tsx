@@ -2,7 +2,6 @@
 /* 影片工坊右栏：镜头属性表单（镜头只读事实 + 成片流程配置）。 */
 import { textHandler } from "~/lib/form-props";
 
-import { Hint } from "~/components/ui/hint";
 import { Checkbox } from "~/components/ui/checkbox";
 import { SelectMenu } from "~/components/ui/select-menu";
 import { Separator } from "~/components/ui/separator";
@@ -13,6 +12,7 @@ import { Textarea } from "~/components/ui/textarea";
 import type { FilmStudioController } from "./hooks/use-film-studio";
 import type { ShotListItem } from "./film-studio-config";
 import { FilmStudioFormNotices } from "./FilmStudioFormNotices";
+import { FilmStudioBgmSection } from "./FilmStudioBgmSection";
 
 type FilmStudioShotFieldsProps = {
   c: FilmStudioController;
@@ -170,27 +170,7 @@ export const FilmStudioShotFields = ({ c, selectedShot }: FilmStudioShotFieldsPr
           }}
         />
       </FieldLabel>
-      {/* BGM upload */}
-      <div>
-        <span className="text-ink-faint text-2xs mb-1.5 block">背景音乐（可选）</span>
-        <input
-          accept="audio/*"
-          aria-label="背景音乐（可选）"
-          className="text-ink-fainter hover:text-primary-strong file:bg-subtle file:text-ink-field text-2xs file:text-2xs w-full file:mr-2 file:rounded-lg file:border-0 file:px-3 file:py-1.5"
-          onChange={(event) => {
-            const f = event.target.files?.[0];
-            if (f) {
-              void c.uploadBgmFile(f);
-            }
-          }}
-          type="file"
-        />
-        {c.bgmName !== null && c.bgmName !== "" && (
-          <Hint label={`已选：${c.bgmName}`}>
-            <p className="text-primary-strong text-2xs mt-1 truncate">已选：{c.bgmName}</p>
-          </Hint>
-        )}
-      </div>
+      <FilmStudioBgmSection c={c} />
       <FilmStudioFormNotices c={c} />
     </div>
   );

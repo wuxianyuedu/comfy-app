@@ -19,7 +19,7 @@ import { skillsSeedAnimeWorld } from "./skills-seed-anime-world";
 import {
   ANIME_DRAWING_LANGUAGE_GUIDANCE,
   ANIME_DRAWING_LANGUAGE_SLUG,
-} from "./workshop/anime-guidance";
+} from "../workshop/anime-guidance";
 
 /** 内置技能种子：108 条日系动漫画风细分（按工作室 / 题材 / 漫画流派拆文件）
  *  + 1 条动漫作画术语与镜头语言 + 原有 12 条代表模板。新增画风只加一条数据；

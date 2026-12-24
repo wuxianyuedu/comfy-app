@@ -1196,7 +1196,8 @@
   comfy-mcp 同口径保守判定（探针不可用不冒充通过）；⑥ 用户点「下载并导入」后才落工作流库，
   可选同一步写入项目默认工作流；⑦ run.start 缺省取项目默认（图像 / 视频 / 对口型 / TTS），
   缺图类或视频类、或 id 指向已删除 / 停用 / 他人工作流时在写 run 前抛可行动错误，列出缺类与
-  选择入口，不再跑到中段才失败。
+  选择入口，不再跑到中段才失败；TTS 工作流同样按「入参 → run 现值 → 项目默认」解析并随 run 落库，
+  建片时落到逐镜 `ttsWorkflowId` / `ttsParams`（音色取角色 `voiceId`），自主成片因此默认有配音。
 - 落点：`src/lib/workshop/anime-workflow-pack.ts` + 同目录用例；
   `src/server/api/routers/workflow-anime.ts`、`src/server/api/routers/project.ts`（项目默认读写）、
   `src/server/agent/run-start-workflows.ts` 与 `src/server/workshop/run-start-workflows.ts`（启动前校验）、
@@ -1503,7 +1504,10 @@
   **如实提示**「本次仅产出合成清单」，不静默降级；工坊 MCP 的
   `workshop_compose_final(render:true)` 也走同一条 `composeFilm` 管线（`workshop-compose.ts`），
   支持分辨率/帧率并复用已有镜头片段；
-  BGM 上传 / 选择有独立入口（`/api/film/bgm`）。
+  BGM 入口 `/api/film/bgm` 同时提供上传（POST）与曲库列表（GET：内置 `preset:dusk` / `preset:night`
+  程序化预设 + 上传曲目，带名字 / 时长 / 标签 / 循环点）；成片持久化 `bgmName` / `bgmVolume` /
+  `bgmFadeIn` / `bgmFadeOut` / `bgmLoop`，混音时循环输入（`-stream_loop -1`）、音量、淡入淡出进入滤镜图；
+  自主 run 建片未显式指定 BGM 时默认使用程序化配乐 `preset:dusk`；成片视图右栏可选曲、调音量 / 淡入淡出、设循环。
 - 字幕轨与样式：字幕文本只来自镜头台词（`dialogue`），没有台词时不出字幕且交付自检只记一条告警，
   绝不回退场景标题或生图提示词；独立字幕轨按「一句台词一条」生成，时间轴优先按 TTS / 配音词轴对齐，
   缺词轴时按句长在镜头时长内分配（源码 `src/lib/film/subtitles.ts`）。成片级统一烧录并写出整片 SRT
@@ -1511,6 +1515,17 @@
   （白字描边底部安全区 / 黄字黑边 / 竖排），经 `force_style` 下发。字幕烧录失败不再回退无字幕：
   影片记录「字幕未烧录」并把交付自检判失败。成片视图右栏提供「字幕」页签，可改文本 / 起止时间 /
   样式并保存，保存后「重新烧录字幕」只重跑字幕烧录段（读 `<id>.base.mp4` 底片，不重新编码镜头）。
+- 选段与时间轴：成片归一化、对白混音、字幕游标、质检期望时长与交付清单时长统一按同一「有效镜头时长」
+  （有选段取 `end - start`，否则取整镜时长；源码 `src/lib/film/shot-timing.ts`），选段裁剪后不再逐镜漂移；
+  选段镜头的对白音轨按原片 `[start, end]` 区间裁剪并偏移到选段起点，词级字幕同步平移并裁到选段窗口内。
+  工坊镜头检查器「生成选段」分区支持片段预览、拖动定位滑杆与「入点取当前 / 出点取当前」回填秒数；
+  第一段仍为成片采用段，起止与用途也仍可手填。
+- 连续性与五锚：建片时逐镜 `params.characterIds` 写入出场角色 id（与合成前连续性核对共用
+  `src/lib/film/shot-params.ts` 的键名常量），核对可取得真实角色数据，相邻两镜出场角色完全不同
+  或五锚冲突时给出只读提示。自主 run 拆分镜每镜写入 `anchors` / `dialogue` / `continuityFromShotId`：
+  同场景相邻镜五锚逐字继承上一镜、场景切换采用模型新值，缺键由场景标题 / 光线 / 角色服装补齐；
+  `continuityFromShotId` 按镜序指向上镜（首镜留空）；分镜提示词与 schema 含五锚字段（源码
+  `src/lib/workshop/storyboard-continuity.ts`）。
 - 落点：`src/server/film/compose-film.ts`、
   `src/server/film/orchestrator.ts`、`src/app/api/film/bgm/route.ts`
 
@@ -2718,7 +2733,8 @@
   ④ 视觉一致性评审可用（#2479：生图 rubric 对照定妆照）。
   ⑤ 自主 run 同样可达：拆镜时向模型要出场角色名，按已有角色名单匹配成 `characterIds`，
   匹配不到的名字在 run 日志点名；逐镜生图在镜头无自带参考图时按出场顺序注入各角色定妆照
-  （identity 职责），镜头自带图时不抢槽位。
+  （identity 职责），镜头自带图时不抢槽位；建片时 `characterIds` 同步写入镜头 params 供连续性核对读取，
+  拆出的分镜同时带齐五锚（同场景相邻镜逐字继承）、台词与尾帧接力来源。
   ⑥ 表演参考分图 / 视两路：生成表演参考视频时顺手抽中段代表帧写 `performanceFrameUrl`
   （旧数据只有视频时在角色定妆照阶段补抽）；逐镜生图只把代表帧按 `performance` 职责放进参考图槽，
   并在提示词标注「这是表演参考，只取神态与动作」，视频地址一律不进图片槽；
@@ -2810,14 +2826,17 @@
 
 #### FR-QA-06 合成质量口径
 
-- 状态：ffprobe 产物闸、逐镜配音混音、TTS 任务回写、交付承诺/观感自检、独立字幕轨（台词唯一来源 / 一句一条 / 词轴对齐 / 样式预设 / 校对页签 / 单独重烧）与烧录失败显性化已上线。
+- 状态：ffprobe 产物闸、逐镜配音混音、TTS 任务回写、项目默认 TTS / 角色 voiceId 贯通自主 run 建片、BGM 曲库与音量 / 淡入淡出 / 循环、统一 loudnorm 响度读数、交付承诺/观感自检、独立字幕轨（台词唯一来源 / 一句一条 / 词轴对齐 / 样式预设 / 校对页签 / 单独重烧）与烧录失败显性化已上线。
 - 需求：成片可交付：能播、时长对、缺镜不可合成、有黑帧 / 静音校验；有配音的镜头对白轨按起点对齐、与 BGM 分开混，静音镜可缺席。
 - 行为与验收：① 产出文件能播，时长按同一条转场时间线计算——默认每镜硬切，仅成片首镜淡入、末镜淡出各 0.5 秒（整片级，不是逐镜）；
   逐镜 `transition` 真正生效：`cut` 直接拼接、`dissolve` 相邻两镜 0.5 秒叠化（`xfade`，占下一镜开头）、`fade` 镜间插 0.4 秒黑场；
   尾帧接力链上的镜头强制 `cut`；硬切时相邻镜头之间无淡变黑场；
   ② **缺任一镜头的 `clipUrl` 时不可进入合成**（不是合成出一部缺镜的片）；
   ③ 合成失败能定位到「哪一镜没就绪」；④ 成片有基础校验（黑帧 / 静音 / 分辨率不符）；
-  ⑤ 工坊阶段⑥（客户端清单）与 `film`（服务端 MP4）**两条链路不混用**，且⑥有「去成片」的出口指引。
+  ⑤ 工坊阶段⑥（客户端清单）与 `film`（服务端 MP4）**两条链路不混用**，且⑥有「去成片」的出口指引；
+  ⑥ 成片默认过 EBU 响度归一（`loudnorm`），自检用 `loudnorm` 回读整片 LUFS 并写进质检日志；
+  有对白 / BGM 却缺音轨时交付自检硬失败。自主 run 建片透传项目默认 `ttsWorkflowId` 与角色 `voiceId`
+  生成逐镜配音载荷，默认带程序化 BGM。
 - 落点（现状）：`src/server/film/compose-film.ts`（真合成）、
   `src/components/workshop/FinalComposer.tsx`（清单）
 
@@ -2838,8 +2857,9 @@
   迭代，有界收敛（复用 `REVIEW_MAX_RETRY` 的有界思路），每轮分数可回看（分数曲线可查）
   （**#2478 已落地**：引擎 `review_script` / `revise_script` 两动作——剧本指纹
   （`scriptDigestOf`）≠ 评审收口快照即待评审，人改剧本同判据触发（人机接力）；达标 =
-  pass 且维度均分 ≥ `SCRIPT_REVIEW_SCORE_THRESHOLD`；改写前旧版留档
-  `scriptReview.revisions`（最近 3 版）；分镜联动 = `storyboardScriptDigest` 落后即重排
+  pass 且维度均分 ≥ `SCRIPT_REVIEW_SCORE_THRESHOLD`；改写前旧版留档到独立的
+  `scriptRevision` 表（缺省保留最近 30 版，环境变量 `COMFY_SCRIPT_REVISION_LIMIT`
+  可调，旧 `scriptReview.revisions` 的 JSON 留档首次访问一次性迁入）；分镜联动 = `storyboardScriptDigest` 落后即重排
   分镜（FR-QA-01「改剧本重跑分镜，镜头描述随之改变」的执行面）；工坊剧本面板
   「AI 评审剧本」入口（分数条 + 轮次曲线 + 按意见改写）；MCP 侧评估结论：本轮不暴露
   `workshop_review_script` / `workshop_revise_script`——MCP 工坊会话与 production
@@ -2858,7 +2878,15 @@
   模型时返回 null 并抛可行动错误（去「设置 → 模型适配」勾图片输入 + 示例模型），run 侧记为未评审并停在
   人工停点；角色卡文本评审作为 run 的 `review_characters` 动作（复用 `reviewContent(..., "character", ...)`），
   定妆照 / 三视图渲染后各跑一次 `characterPortrait` / `characterThreeView` 视觉评审，不过则走
-  `redo_character` 有界重做，次数耗尽转人工；资产判定写回 `character.portraitReview` / `character.threeViewReview`。
+  `redo_character` 有界重做，次数耗尽转人工；资产判定写回 `character.portraitReview` / `character.threeViewReview`；
+  ⑧ 剧本历史版本：AI 改写前与回退覆盖前均写入独立 `scriptRevision` 表（`id / projectId / at / reason / markdown / reviewSnapshot`，
+  缺省保留最近 30 版，上限可配）；工坊剧本阶段新增「历史版本」页签，列出版本列表与「当前 vs 选中版本」并排行级差异
+  （增删高亮），可回退到任一版本；回退写回选中版本并作废当前 AI 评审与人工裁决（`scriptReview.invalidatedAt`、
+  `review/history/humanVerdict` 清空，run 的剧本评审指纹清空待复评），且回退前版本已留档可「撤销回退」；
+  `run.scriptRevisions` / `run.restoreScriptRevision`、`workshop.scriptRevisions` / `workshop.restoreScriptRevision`、
+  MCP `workshop_list_script_revisions` / `workshop_restore_script_revision` 与 CLI
+  `--script-revisions` / `--restore-script-revision <id>` 均可达同一份落库语义；
+  验收：连续 4 次改写后 4 条版本记录都在（旧上限 3 不再截断），回退后剧本回到旧版且旧判定已作废、可再次回退撤销。
 - 落点（现状）：`src/lib/production/review-types.ts`（判定形状 + `applyImageReview`）、
   `src/lib/production/character-asset-review.ts`（角色资产判定写回）、
   `src/lib/production/review-rubrics.ts` + `src/lib/production/review-rubrics/*.json`（默认量表、动漫专属 `shotImage-anime-v1` 与角色资产量表）、
@@ -2869,7 +2897,10 @@
   `getVisionLLMConfig` 只选显式图片输入模型）、`src/lib/llm/prompts.ts` /
   `src/lib/llm/character-asset-prompts.ts`（视觉评审提示词）、
   `src/lib/production/run-types.ts` / `run-character-plan.ts`（剧本指纹与角色评审规划判据）、
-  `src/components/workshop/ScriptReviewButton.tsx`（工坊评审入口）
+  `src/components/workshop/ScriptReviewButton.tsx`（工坊评审入口）、
+  `src/lib/production/script-revision.ts` + `src/lib/core/repository-script-revision.ts` +
+  `src/server/agent/script-revisions.ts`（剧本历史版本纯逻辑 / 仓储 / 列表与回退服务）、
+  `src/components/workshop/ScriptRevisionPanel.tsx`（历史版本页签与并排对比）
 
 #### FR-QA-08 人工评分与校准
 
@@ -3056,6 +3087,9 @@
   `--visual-bible-file` / `--negative-extra` / `--style` / `--size` + `--clarity` / `--fps` 与
   `--script-file`（起跑前直写项目剧本，跳过 `generate_script`）；`--idea` 超过 500 字符在本地先报
   可读错误。
+  ⑧「从剧本直接建片」复用同一套分镜提示词 / schema（`storyboard-prompt.ts`）：`film.create`
+  先建工坊项目记录并逐镜规划（保留 `dialogue` / 角色 / 逐镜描述，不再机械轮转机位词），再走
+  `createFilmFromProject` 落片；模型失败时回落离线解析（不产生模板台词）并在影片日志记 warn。
 - 落点：`src/server/api/routers/run.ts`、`src/lib/production/run-control.ts`、
   `src/lib/production/run-types.ts`、`src/lib/production/run-film-options.ts`、
   `src/server/agent/run-engine.ts`、`src/server/agent/run-images.ts`、
@@ -3714,4 +3748,6 @@
 - 落点：`scripts/renderer/blender/engine/music.py`、`engine/score.py`、
   `scripts/renderer/blender/score.py`、`src/lib/codefilm/contract-schema.ts`、
   `src/lib/codefilm/draft-edit.ts`、`src/server/codefilm/compose-codefilm.ts`、
-  `src/components/studio/codefilm/AssetPalette.tsx`、`CodeFilmWorkspace.tsx`。
+  `src/components/studio/codefilm/AssetPalette.tsx`、`CodeFilmWorkspace.tsx`；
+  工坊成片复用同一组 `dusk` / `night` 预设名，由 `src/server/film/bgm-procedural.ts` 以确定性
+  48kHz 立体声 WAV 合成并提供 `preset:` 曲库条目（无 Blender 也可用）。

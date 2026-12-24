@@ -14,6 +14,8 @@ export type FilmShotInput = {
   anchors?: unknown;
   /** 逐镜配音产物地址（ISSUE #5213）：落 params.audioPath，成片合成混入对白轨。 */
   audioUrl?: string;
+  /** 出场角色 id（工坊 Shot.characterIds）：落 params.characterIds，供连续性核对读取。 */
+  characterIds?: Array<string>;
   /** 尾帧接力来源镜 id：接力链上的镜头合成时强制硬切。 */
   continuityFromShotId?: string;
   /** 机位覆盖（ISSUE #5297）：基础动作片段地址 + 机位预设。 */
@@ -44,7 +46,11 @@ export type FilmShotInput = {
 };
 
 export type CreateFilmInput = {
+  bgmFadeIn?: number;
+  bgmFadeOut?: number;
+  bgmLoop?: boolean;
   bgmName?: string | null;
+  bgmVolume?: number;
   fps?: number;
   framesPerShot?: number;
   /** 文生视频镜头合成首帧用的**图类工作流 id**；镜头自带首帧时不需要。 */
@@ -70,4 +76,16 @@ export type CreateFilmInput = {
   wordSubtitleOn?: boolean;
   /** 选型来源（ISSUE #5278）：用户指定或推荐包导入，默认用户。 */
   workflowSource?: SelectionSource;
+};
+
+/** 建片前刚写入 / 刚读到的 production 行（只含成片映射消费的列）。 */
+export type ProjectFilmRow = {
+  characters?: unknown;
+  negativeExtra?: string | null;
+  scriptMarkdown?: string | null;
+  shots?: unknown;
+  title?: string | null;
+  type?: string | null;
+  visualBible?: string | null;
+  workflowDefaults?: unknown;
 };

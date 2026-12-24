@@ -3,7 +3,7 @@
  * 前置（`hydrateProjectFromServer`）。本地索引的读写原语在
  * `canvas-store-internal`。 */
 
-import { fireAndForget } from "~/lib/async-action";
+import { fireAndForget } from "~/lib/async/async-action";
 import type { PersistedEdge, PersistedNode } from "~/lib/project-canvas/canvas-persistence-types";
 import {
   clearSyncFailure,
@@ -117,7 +117,7 @@ function persistProjectToServer(p: CanvasProject): void {
   lastPushedToServer.set(p.id, { name: p.name, nodes, edges });
   /* 走 `fireAndForget` 而不是 `void fn()`：那条地基的语义就是「不 await、不抛、
    * 失败必须落到一个显式 onError」，`onError` 没有默认值 —— 通道恰恰是这里
-   * 最不该被悄悄通用掉的东西（见 `~/lib/async-action`）。 */
+   * 最不该被悄悄通用掉的东西（见 `~/lib/async/async-action`）。 */
   fireAndForget(
     vanillaApi.project.upsert
       .mutate({

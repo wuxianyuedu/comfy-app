@@ -10,10 +10,10 @@
  * 为什么不在各仓储里逐处做：读点上百处，漏一处就是又一次「类型当真、运行时不管」。
  */
 import { JSON_COLUMN_SCHEMAS, parseJsonColumn, type JsonColumnKey } from "./json-columns";
-import type { JsonColumnMeta, JsonColumnRowValidator } from "~/lib/sqlite-json-columns";
+import type { JsonColumnMeta, JsonColumnRowValidator } from "~/lib/sqlite/sqlite-json-columns";
 
 /** 结果列的来源信息（`node:sqlite` 与 `better-sqlite3` 的 `columns()` 都提供这两格）。 */
-export type { JsonColumnMeta } from "~/lib/sqlite-json-columns";
+export type { JsonColumnMeta } from "~/lib/sqlite/sqlite-json-columns";
 
 /** 一条待校验列的读取计划：值下标、登记键、同一行里该表主键列的下标。 */
 export type JsonColumnReadPlanEntry = {
@@ -125,7 +125,7 @@ function planFor(columns: ReadonlyArray<JsonColumnMeta>): JsonColumnReadPlan {
 }
 
 /**
- * 交给驱动注入点（`~/lib/sqlite-json-columns`）的校验器：先按列来源算计划，再校验整行。
+ * 交给驱动注入点（`~/lib/sqlite/sqlite-json-columns`）的校验器：先按列来源算计划，再校验整行。
  * 宿主（Next 主库 / 工坊库 / 测试库）各注册一次，驱动因此不必认识 `JSON_COLUMN_SCHEMAS`。
  */
 export function createJsonColumnRowValidator(): JsonColumnRowValidator {

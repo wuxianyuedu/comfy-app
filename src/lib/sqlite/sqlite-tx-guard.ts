@@ -27,7 +27,7 @@
  * ASCII-only: it sits on the build-time module graph via `sqlite-pragmas.ts`
  * (AGENTS.md hard rule 16 / launch-and-build sec.5).
  *
- * @module lib/sqlite-tx-guard
+ * @module lib/sqlite/sqlite-tx-guard
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 

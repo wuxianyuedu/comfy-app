@@ -59,7 +59,7 @@ async function resolveComposeAudio(sessionId: string, input: ComposeInput) {
     bgmName,
     bgmVolume,
     dialogue: req?.dialogue ?? true,
-    loudnorm: req?.loudnorm ?? false,
+    loudnorm: req?.loudnorm ?? true,
     subtitleOn: settings.subtitles.on,
     ttsWorkflowId: settings.ttsWorkflowId ?? null,
     wordSubtitleOn: settings.subtitles.wordLevel,

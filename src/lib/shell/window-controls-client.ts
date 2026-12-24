@@ -9,7 +9,7 @@
 // 归属：壳交互（桌面侧能力）→ `src/lib/<domain>-client.ts`。
 
 import { isDesktopShell } from "./desktop-shell-client";
-import { fireAndForget } from "~/lib/async-action";
+import { fireAndForget } from "~/lib/async/async-action";
 
 /** 窗口最大化状态订阅的取消函数。 */
 export type UnlistenFn = () => void;

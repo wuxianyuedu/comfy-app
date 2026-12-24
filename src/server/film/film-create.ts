@@ -6,16 +6,17 @@
  */
 
 import { TRPCError } from "@trpc/server";
+import { createId } from "@paralleldrive/cuid2";
 import { db } from "~/lib/db";
 import {
   filmRepository,
   filmShotRepository,
-  skillRepository,
   workflowTemplateRepository,
 } from "~/lib/core/repository";
 import { logger } from "~/lib/core/logger";
 import { productionRepository } from "~/lib/core/repository-production";
 import { FILM_COMPOSE_SIZE, shotSizeFor } from "~/lib/film/film-size";
+import { SHOT_PARAM_KEYS } from "~/lib/film/shot-params";
 import { toSizeSpec } from "~/lib/media/size-presets";
 import {
   buildSelectionLog,
@@ -30,9 +31,11 @@ import { characterListSchema } from "~/lib/workshop/types";
 import type { Shot } from "~/lib/workshop/types";
 
 import { appendFilmLog } from "./film-log";
-import { parseScriptToShots } from "./film-script";
-import type { CreateFilmInput, FilmShotInput } from "./film-types";
+import { planScriptStoryboard } from "./film-script-storyboard";
+import type { CreateFilmInput, FilmShotInput, ProjectFilmRow } from "./film-types";
 import { resolveVoice, ttsParamsOf } from "./voice-track";
+import { resolveProjectBgm, resolveProjectTtsWorkflowId } from "./film-project-audio-defaults";
+import { resolveCreateFilmStyle, resolveProjectPromptExtras } from "./film-create-style";
 
 // production.shots 是 JSON 列（unknown）：只判「是数组」这层，元素形状由写入端
 // 保证、读侧 draft-integrity 判（认不出就丢等于静默删数据）。
@@ -73,7 +76,9 @@ function shotParamsOf(args: PersistFilmArgs, shot: FilmShotInput): Record<string
     duration: shot.duration ?? args.framesPerShot / args.fps,
     /* 台词随镜头落 params：字幕烧录与 SRT 导出都读这一份，
      * 不再让 heading/prompt 冒充对白。 */
-    ...optionalParam("dialogue", shot.dialogue, true),
+    ...optionalParam(SHOT_PARAM_KEYS.dialogue, shot.dialogue, true),
+    /* 出场角色 id：合成前连续性核对从同一键读取，与 createFilmFromProject 共用约定的键名。 */
+    ...optionalParam(SHOT_PARAM_KEYS.characterIds, shot.characterIds),
     /* 单镜画幅用场景无关档：出图与视频两侧算出同一组宽高。 */
     size: shotSizeFor(args.sizeSpec),
     videoWorkflowId: args.videoWorkflowId,
@@ -85,13 +90,13 @@ function shotParamsOf(args: PersistFilmArgs, shot: FilmShotInput): Record<string
     ...optionalParam("firstFrame", shot.firstFrame, true),
     ...optionalParam("tailFrameFrom", shot.tailFrameFrom, true),
     /* 跨镜五锚：有锚才落库，合成前逐字核对相邻镜。 */
-    ...optionalParam("anchors", shot.anchors),
+    ...optionalParam(SHOT_PARAM_KEYS.anchors, shot.anchors),
     /* 生成选段：有选段才落库，合成时按第一段裁剪。 */
     ...optionalParam("segments", shot.segments),
     /* 与下一镜的转场（cut / dissolve / fade）：合成拼装段消费。 */
     ...optionalParam("transition", shot.transition, true),
     /* 尾帧接力链标记：让合成段识别并强制该边界硬切。 */
-    ...optionalParam("continuityFromShotId", shot.continuityFromShotId, true),
+    ...optionalParam(SHOT_PARAM_KEYS.continuityFromShotId, shot.continuityFromShotId, true),
     /* 机位覆盖：来源片段与机位预设随镜头落库。 */
     ...optionalParam("coverageFrom", shot.coverageFrom, true),
     ...optionalParam("coveragePreset", shot.coveragePreset, true),
@@ -103,7 +108,11 @@ function shotParamsOf(args: PersistFilmArgs, shot: FilmShotInput): Record<string
 }
 
 type PersistFilmArgs = {
+  bgmFadeIn?: number;
+  bgmFadeOut?: number;
+  bgmLoop?: boolean;
   bgmName?: string | null;
+  bgmVolume?: number;
   fps: number;
   framesPerShot: number;
   imageWorkflowId: string;
@@ -140,6 +149,10 @@ async function persistFilmWithShots(args: PersistFilmArgs): Promise<string> {
           subtitleOn: args.subtitleOn,
           wordSubtitleOn: args.wordSubtitleOn ?? true,
           bgmName: args.bgmName ?? null,
+          bgmVolume: args.bgmVolume,
+          bgmFadeIn: args.bgmFadeIn,
+          bgmFadeOut: args.bgmFadeOut,
+          bgmLoop: args.bgmLoop,
         },
         tx,
       );
@@ -188,100 +201,79 @@ async function selectionFor(opts: {
   });
 }
 
-/** 风格锚（skill slug）→ 提示词 / 负面；建片两条入口共用，查不到只保留 slug 不报错。 */
-async function resolveStyleAnchor(styleSlug?: string | null): Promise<{
-  negative?: string;
-  prompt?: string;
-}> {
-  if (styleSlug === undefined || styleSlug === null || styleSlug === "") {
-    return {};
-  }
-  const skill = await skillRepository.findBySlug(styleSlug);
-  if (!skill) {
-    return {};
-  }
-  return { prompt: skill.promptTemplate || undefined, negative: skill.negativePrompt ?? undefined };
-}
-
-/** 风格锚 + 视觉圣经 / 负面清单 → 剧本分镜提示词附加项（视觉圣经与风格锚同层汇入）。 */
-async function resolveCreateFilmStyle(
-  input: CreateFilmInput,
-): Promise<{ styleNegative?: string; stylePrompt?: string }> {
-  const anchor = await resolveStyleAnchor(input.styleSlug);
-  const visualBible = input.visualBible?.trim() ?? "";
-  const negativeExtra = input.negativeExtra?.trim() ?? "";
-  return {
-    stylePrompt: [anchor.prompt, visualBible].filter(Boolean).join(", ") || undefined,
-    styleNegative: [anchor.negative, negativeExtra].filter(Boolean).join(", ") || undefined,
-  };
-}
-
-/** 自由建片的持久化入参（缺省值集中于此，避免 createFilm 分支数超阈）。 */
-function buildCreateFilmPersistArgs(
-  input: CreateFilmInput,
-  context: {
-    fps: number;
-    framesPerShot: number;
-    selection: Awaited<ReturnType<typeof selectionFor>>;
-    shots: Awaited<ReturnType<typeof parseScriptToShots>>;
-    sizeSpec: ReturnType<typeof toSizeSpec>;
-  },
-) {
-  return {
-    userId: input.userId,
-    title: input.title,
-    script: input.script,
-    type: input.type ?? "short_video",
-    styleSlug: input.styleSlug ?? null,
-    sizeSpec: context.sizeSpec,
-    fps: context.fps,
-    framesPerShot: context.framesPerShot,
-    subtitleOn: input.subtitleOn ?? true,
-    bgmName: input.bgmName ?? null,
-    videoWorkflowId: input.videoWorkflowId ?? "",
-    imageWorkflowId: input.imageWorkflowId ?? "",
-    ttsWorkflowId: input.ttsWorkflowId ?? null,
-    wordSubtitleOn: input.wordSubtitleOn ?? true,
-    shotInputs: context.shots.map((shot) => ({
-      ...shot,
-      selection: context.selection ?? undefined,
-    })),
-  };
-}
-
+/** 剧本建片：建工坊项目 → 同一条分镜链规划 → 复用项目建片落库。 */
 export async function createFilm(input: CreateFilmInput) {
   /* 成片画幅按尺寸表达存（数据库那一列是文本，存 JSON）；镜头侧存同一份尺寸表达
    * （工作流库工作流由封装层逐端口派值，不再折算成 "WxH"）。 */
-  const sizeSpec = toSizeSpec(input.size ?? FILM_COMPOSE_SIZE);
-  const fps = input.fps ?? 16;
-  const framesPerShot = input.framesPerShot ?? 49;
+  const type = input.type ?? "short_video";
   const { stylePrompt, styleNegative } = await resolveCreateFilmStyle(input);
-  const shots = await parseScriptToShots(
-    input.script,
-    input.type ?? "short_video",
+  const plan = await planScriptStoryboard(input.script, {
+    title: input.title,
+    type,
     stylePrompt,
     styleNegative,
-  );
-  const selection = await selectionFor({
-    fps,
-    frames: framesPerShot,
-    size: JSON.stringify(sizeSpec),
-    source: input.workflowSource ?? "user",
-    userId: input.userId,
-    workflowId: input.videoWorkflowId ?? "",
   });
-  const filmId = await persistFilmWithShots(
-    buildCreateFilmPersistArgs(input, { fps, framesPerShot, selection, shots, sizeSpec }),
+  const projectId = `proj_${createId()}`;
+  const row: ProjectFilmRow = {
+    title: input.title,
+    type,
+    scriptMarkdown: input.script,
+    characters: plan.characters,
+    shots: plan.shots,
+    visualBible: input.visualBible ?? "",
+    negativeExtra: input.negativeExtra ?? "",
+  };
+  await productionRepository.upsertForUser(input.userId, {
+    id: projectId,
+    title: input.title,
+    type,
+    scriptMarkdown: input.script,
+    scenes: plan.scenes,
+    characters: plan.characters,
+    shots: plan.shots,
+  });
+  const result = await createFilmFromProject(
+    {
+      userId: input.userId,
+      projectId,
+      title: input.title,
+      type,
+      styleSlug: input.styleSlug ?? null,
+      size: input.size,
+      fps: input.fps,
+      framesPerShot: input.framesPerShot,
+      subtitleOn: input.subtitleOn,
+      bgmName: input.bgmName,
+      bgmVolume: input.bgmVolume,
+      bgmFadeIn: input.bgmFadeIn,
+      bgmFadeOut: input.bgmFadeOut,
+      bgmLoop: input.bgmLoop,
+      videoWorkflowId: input.videoWorkflowId,
+      imageWorkflowId: input.imageWorkflowId,
+      ttsWorkflowId: input.ttsWorkflowId,
+      wordSubtitleOn: input.wordSubtitleOn,
+      workflowSource: input.workflowSource,
+      visualBible: input.visualBible ?? undefined,
+      negativeExtra: input.negativeExtra ?? undefined,
+    },
+    row,
   );
-  await appendFilmLog(filmId, "success", `已生成分镜，共 ${shots.length} 个镜头`);
-  if (selection !== null) {
-    await appendFilmLog(filmId, "info", selectionSummary(selection));
+  if (plan.fallbackReason !== null) {
+    await appendFilmLog(
+      result.id,
+      "warn",
+      `分镜模型不可用，已回落离线解析：${plan.fallbackReason}`,
+    );
   }
-  return { id: filmId, shots: shots.length };
+  return result;
 }
 
 export type CreateFilmFromProjectInput = {
+  bgmFadeIn?: number;
+  bgmFadeOut?: number;
+  bgmLoop?: boolean;
   bgmName?: string | null;
+  bgmVolume?: number;
   fps?: number;
   framesPerShot?: number;
   /** 文生视频镜头合成首帧用的图类工作流 id。 */
@@ -311,42 +303,20 @@ export type CreateFilmFromProjectInput = {
   workflowSource?: SelectionSource;
 };
 
-/** 解析视觉圣经与额外负面清单（入参优先，缺省沿用 production 同名列）。 */
-function resolveFilmPromptExtras(
-  input: CreateFilmFromProjectInput,
-  row: Awaited<ReturnType<typeof productionRepository.getForUser>>,
-) {
-  return {
-    visualBible: input.visualBible ?? row?.visualBible ?? "",
-    negativeExtra: input.negativeExtra ?? row?.negativeExtra ?? "",
-  };
-}
-
-/** 项目建片的提示词附加项：风格锚与视觉圣经 / 禁止清单按同层顺序汇入。 */
-async function resolveProjectPromptExtras(
-  input: CreateFilmFromProjectInput,
-  row: Awaited<ReturnType<typeof productionRepository.getForUser>>,
-) {
-  const base = resolveFilmPromptExtras(input, row);
-  const style = await resolveStyleAnchor(input.styleSlug);
-  return {
-    visualBible: [style.prompt, base.visualBible.trim()].filter(Boolean).join(", "),
-    negativeExtra: [style.negative, base.negativeExtra.trim()].filter(Boolean).join(", "),
-  };
-}
-
 /** 组装建片持久化入参（缺省值集中于此，避免主流程圈复杂度超阈）。 */
 function buildProjectFilmPersistInput(
   input: CreateFilmFromProjectInput,
-  row: Awaited<ReturnType<typeof productionRepository.getForUser>>,
+  row: ProjectFilmRow | null | undefined,
   resolved: {
     fps: number;
     framesPerShot: number;
     selection: Awaited<ReturnType<typeof selectionFor>>;
     shotInputs: Array<FilmShotInput>;
     sizeSpec: ReturnType<typeof toSizeSpec>;
+    ttsWorkflowId: string | null;
   },
 ) {
+  const bgm = resolveProjectBgm(input);
   return {
     userId: input.userId,
     projectId: input.projectId,
@@ -358,10 +328,10 @@ function buildProjectFilmPersistInput(
     fps: resolved.fps,
     framesPerShot: resolved.framesPerShot,
     subtitleOn: input.subtitleOn ?? true,
-    bgmName: input.bgmName ?? null,
+    ...bgm,
     videoWorkflowId: input.videoWorkflowId ?? "",
     imageWorkflowId: input.imageWorkflowId ?? "",
-    ttsWorkflowId: input.ttsWorkflowId ?? null,
+    ttsWorkflowId: resolved.ttsWorkflowId,
     wordSubtitleOn: input.wordSubtitleOn ?? true,
     shotInputs: resolved.shotInputs.map((shot) => ({
       ...shot,
@@ -373,8 +343,14 @@ function buildProjectFilmPersistInput(
 /** 从统一项目的 `production.shots` 直接建片（Phase 5 接入，设计 §6.3）：
  *  工坊已产出的镜头不再走「自建剧本 → LLM 平行分镜」，而是逐条映射为成片镜头。
  *  镜头的 prompt / negative 已是工坊定稿（含风格），这里不二次加工；顺序按镜号 index。 */
-export async function createFilmFromProject(input: CreateFilmFromProjectInput) {
-  const row = await productionRepository.getForUser(input.userId, input.projectId);
+export async function createFilmFromProject(
+  input: CreateFilmFromProjectInput,
+  preloadedRow?: ProjectFilmRow | null,
+) {
+  const row =
+    preloadedRow === undefined
+      ? await productionRepository.getForUser(input.userId, input.projectId)
+      : preloadedRow;
   const rawShots = row && isShotArray(row.shots) ? row.shots : [];
   const only = input.shotIds;
   const shots = [...rawShots]
@@ -390,6 +366,7 @@ export async function createFilmFromProject(input: CreateFilmFromProjectInput) {
   const sizeSpec = toSizeSpec(input.size ?? FILM_COMPOSE_SIZE);
   const fps = input.fps ?? 16;
   const framesPerShot = input.framesPerShot ?? 49;
+  const ttsWorkflowId = resolveProjectTtsWorkflowId(input.ttsWorkflowId, row?.workflowDefaults);
 
   /* 角色声音绑定的唯一入口（ISSUE #5213）：草稿里的 characters 是外来 JSON，
    * 用**读侧** schema 收一遍再喂归一器（保留持久化的提示词；写侧 schema 会把
@@ -400,10 +377,14 @@ export async function createFilmFromProject(input: CreateFilmFromProjectInput) {
 
   const shotInputs: Array<FilmShotInput> = shots.map((shot, i) => {
     const negative = appendPromptOnce(shot.negativePrompt, negativeExtra);
+    /* production.shots 是外部 JSON：历史行可能缺 characterIds；`?? []` 是读侧防御。 */
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部 JSON 的读侧防御
+    const characterIds = shot.characterIds ?? [];
     return {
       order: i,
       shotId: shot.id,
       anchors: shot.anchors ?? undefined,
+      characterIds,
       transition: shot.transition ?? undefined,
       continuityFromShotId:
         typeof shot.continuityFromShotId === "string" && shot.continuityFromShotId !== ""
@@ -437,10 +418,7 @@ export async function createFilmFromProject(input: CreateFilmFromProjectInput) {
       coveragePreset: shot.coveragePreset ?? undefined,
       segments: shot.segments ?? undefined,
       /* 声音归属：镜头覆写 > 出场角色绑定 > 空绑定（ISSUE 5213）。 */
-      /* production.shots 是外部 JSON：类型写了必有，历史行可能缺这个键；
-       * `?? []` 是读侧的防御，不是冗余。 */
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 见上（外部 JSON 的读侧防御）
-      voice: resolveVoice(characters, shot.characterIds ?? [], shot.voice),
+      voice: resolveVoice(characters, characterIds, shot.voice),
       audioUrl: shot.audioUrl ?? undefined,
       duration: shot.duration,
     };
@@ -468,6 +446,7 @@ export async function createFilmFromProject(input: CreateFilmFromProjectInput) {
       selection,
       shotInputs,
       sizeSpec,
+      ttsWorkflowId,
     }),
   );
 

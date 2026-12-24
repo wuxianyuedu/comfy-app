@@ -148,7 +148,7 @@ function toStyleRef(row: Record<string, unknown>): StyleRef | null {
 /** 拉取技能（风格卡）清单。
  *
  *  口是 tRPC 的 `skill.list`，与成片工作室同一扇门 —— 内置技能种子因此只有一份
- *  （`~/lib/skills-seed`，由仓储的 `ensureBuiltIns` 落库）。
+ *  （`~/lib/skills/skills-seed`，由仓储的 `ensureBuiltIns` 落库）。
  *
  *  这里原先发的是 `fetch("/api/skills")`，而仓库里**没有这个路由**：请求必然 404，
  *  404 的 HTML 又让 `res.json()` 抛错，被调用点那句 `catch {}` 吞成「没有技能」，

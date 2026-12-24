@@ -21,7 +21,7 @@ import {
   type RunControlVerb,
   type RunStartInput,
 } from "~/lib/production/run-control";
-import { fireAndForget } from "~/lib/async-action";
+import { fireAndForget } from "~/lib/async/async-action";
 import { parseIdeaToScenes } from "~/lib/workshop/script-parser";
 import {
   buildExtractCharactersMessages,

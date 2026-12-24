@@ -9,5 +9,6 @@ export function filmOptionsFromRun(run: ProductionRun) {
     styleSlug: run.styleSlug || undefined,
     size: run.size ?? undefined,
     fps: run.fps > 0 ? run.fps : undefined,
+    ttsWorkflowId: run.ttsWorkflowId || undefined,
   };
 }

@@ -1,7 +1,7 @@
 // createFilmFromProject 的成片参数：风格锚 / 视觉圣经 / 负面 / 画幅 / 帧率落进成片与镜头。
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-type CreatedShot = { negative?: unknown; params?: unknown; prompt?: unknown };
+type CreatedShot = { negative?: unknown; params?: Record<string, unknown>; prompt?: unknown };
 
 const filmRepo = vi.hoisted(() => ({
   create: vi.fn((_input: Record<string, unknown>, _tx?: unknown) => Promise.resolve({ id: "f1" })),
@@ -111,6 +111,7 @@ describe("createFilmFromProject · 成片参数", () => {
     expect(shots[0]!.params).toMatchObject({
       fps: 24,
       size: { ratio: "9:16 竖屏", clarity: "1M", multiple: 64 },
+      characterIds: [],
     });
   });
 
@@ -150,5 +151,74 @@ describe("createFilmFromProject · 成片参数", () => {
       continuityFromShotId: "s1",
       transition: "fade",
     });
+  });
+});
+
+describe("createFilmFromProject · 配音与 BGM 默认", () => {
+  it("项目默认 TTS 与角色 voiceId 落进逐镜配音载荷；未指定 BGM 时默认程序化配乐", async () => {
+    prodRepo.getForUser.mockResolvedValue({
+      ...PROD_ROW,
+      workflowDefaults: { ttsWorkflowId: "wf-tts" },
+      characters: [{ id: "c1", name: "小明", voiceId: "v-role", voice: { speed: 1.1 } }],
+      shots: [
+        {
+          ...PROD_ROW.shots[0]!,
+          id: "s1",
+          index: 0,
+          dialogue: "你好。",
+          characterIds: ["c1"],
+        },
+      ],
+    });
+    await createFilmFromProject({ userId: "u1", projectId: "p1" });
+    const filmInput = filmRepo.create.mock.calls[0]?.[0] ?? {};
+    expect(filmInput).toMatchObject({
+      bgmName: "preset:dusk",
+      bgmVolume: 0.35,
+      bgmFadeIn: 0,
+      bgmFadeOut: 0,
+      bgmLoop: true,
+    });
+    const shot = createdShotArgs()[0];
+    expect(shot?.params).toMatchObject({
+      ttsWorkflowId: "wf-tts",
+      voice: { speed: 1.1, timbre: "v-role" },
+      ttsParams: { speed: 1.1, text: "你好。", timbre: "v-role" },
+      characterIds: ["c1"],
+    });
+  });
+
+  it("显式 bgmName=null 不套默认配乐；bgm 音量 / 淡入淡出 / 循环归一后落库", async () => {
+    await createFilmFromProject({
+      userId: "u1",
+      projectId: "p1",
+      bgmName: null,
+      bgmVolume: 5,
+      bgmFadeIn: -2,
+      bgmFadeOut: 45,
+      bgmLoop: false,
+    });
+    const filmInput = filmRepo.create.mock.calls[0]?.[0] ?? {};
+    expect(filmInput).toMatchObject({
+      bgmName: null,
+      bgmVolume: 2,
+      bgmFadeIn: 0,
+      bgmFadeOut: 30,
+      bgmLoop: false,
+    });
+  });
+
+  it("显式 ttsWorkflowId 优先于项目默认", async () => {
+    prodRepo.getForUser.mockResolvedValue({
+      ...PROD_ROW,
+      workflowDefaults: { ttsWorkflowId: "wf-project" },
+    });
+    await createFilmFromProject({
+      userId: "u1",
+      projectId: "p1",
+      ttsWorkflowId: "wf-explicit",
+    });
+    const shot = createdShotArgs()[0];
+    expect(shot?.params?.ttsWorkflowId).toBe("wf-explicit");
   });
 });

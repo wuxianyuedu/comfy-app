@@ -2,7 +2,7 @@
  * #6444 拆件：本文件按「新建 / 删除 / 启停」与「更新 / 恢复 / 从 JSON 更新」分开，
  * 共用件（互斥锁与三个归一 helper）住 `-shared`；`workflowMutationProcedures` 的
  * 导出形状与各 procedure 的名字一字未变。 */
-import { KeyedAsyncMutex } from "~/lib/async-mutex";
+import { KeyedAsyncMutex } from "~/lib/async/async-mutex";
 import { isPlainRecord } from "~/lib/is-record";
 import { workflowTemplateRepository } from "~/lib/core/repository";
 import { logger } from "~/server/lib/logger";

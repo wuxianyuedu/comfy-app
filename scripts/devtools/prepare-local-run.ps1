@@ -234,6 +234,7 @@ if (Test-Path $comfyVenv) {
     Say-Warn "未找到 comfy-cli 安装脚本（$comfySetup），跳过检测。"
 } else {
     Say-Warn "未检测到 comfy-cli 运行环境，正在创建并安装（首次较慢，请勿关闭窗口）..."
+    Say-Info "每一步的开始/结束与用时都会打在本窗口（含 pip 自己的下载进度）；完整明细见 log\tools\comfy-cli-setup.log。"
     Write-Host ""
     try {
         Write-Host ">>> pwsh -ExecutionPolicy Bypass -File scripts\devtools\setup-comfy-cli-venv.ps1" -ForegroundColor Yellow

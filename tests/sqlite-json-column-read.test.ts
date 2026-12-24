@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { drizzle } from "drizzle-orm/sqlite-proxy";
 import { sqliteTable, text } from "drizzle-orm/sqlite-core";
 
-import { openNodeSqlite } from "~/lib/sqlite-driver";
-import { setJsonColumnRowValidator } from "~/lib/sqlite-json-columns";
+import { openNodeSqlite } from "~/lib/sqlite/sqlite-driver";
+import { setJsonColumnRowValidator } from "~/lib/sqlite/sqlite-json-columns";
 import { createJsonColumnRowValidator } from "~/server/db/json-column-read";
 
 const productionProbe = sqliteTable("production", {

@@ -5,7 +5,7 @@
 // 每个镜头走与手动「视频」页签同一条库工作流链（工作流库 id + 封装），所以不需要任何内置模板。
 //
 // 本文件是**入口**：只管起跑（`startFilm`）与取消（`cancelFilm`）这两条生命周期，
-// 建片在 `film-create.ts`、分镜解析在 `film-script.ts`、单镜生成在 `film-shot.ts`、
+// 建片在 `film-create.ts`、剧本分镜规划在 `film-script-storyboard.ts`、单镜生成在 `film-shot.ts`、
 // 监看在 `film-watch.ts`。下面原样转出公开面 —— 调用方的导入路径一字不变。
 
 import { TRPCError } from "@trpc/server";

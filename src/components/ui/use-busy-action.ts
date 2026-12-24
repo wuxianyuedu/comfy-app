@@ -12,7 +12,7 @@ export type BusyAction = {
   /** 这一刻忙不忙（给 `disabled` / 转圈 / 文案用）。 */
   busy: boolean;
   /**
-   * 跑一次动作：置忙 → 跑 → 无论如何复位。已经在跑时不拦（那是 `use-reentrancy-lock` 的账）；动作抛错时忙碌位照样落下，错误原样抛给调用处（失败文案归 `~/lib/async-action`）。返回动作的返回值。
+   * 跑一次动作：置忙 → 跑 → 无论如何复位。已经在跑时不拦（那是 `use-reentrancy-lock` 的账）；动作抛错时忙碌位照样落下，错误原样抛给调用处（失败文案归 `~/lib/async/async-action`）。返回动作的返回值。
    */
   run: <T>(action: () => Promise<T>) => Promise<T>;
   /** 手动置忙 / 复位（给「分两段、中间还要等别的 promise」的落点）。 */

@@ -1080,6 +1080,7 @@ const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
   ["格式化提交与行为改动分离", "node scripts/gates/check-reformat-only.cjs --staged"],
   ["浮层层级刻度硬闸", "node scripts/gates/check-overlay-z.cjs --staged"],
   ["地基层零消费导出(硬闸)", "node scripts/gates/check-dead-exports.cjs --staged"],
+  ["生产可达性(硬闸)", "node scripts/gates/check-production-reachability.mjs"],
   ["视图层自己取数的硬闸", "node scripts/gates/check-passive-view-io.cjs --staged"],
   ["import 别名统一(~ 前缀)", "node scripts/gates/check-import-alias.cjs --staged"],
   /* 仓库内容不留 tracker 号（硬规则 34）：此前判红那一形没有自动执行者（「提交前人工跑」不是

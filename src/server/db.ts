@@ -12,13 +12,13 @@ import path from "node:path";
 import type { SqliteRemoteDatabase } from "drizzle-orm/sqlite-proxy";
 
 import { env } from "~/env";
-import { openNodeSqlite, type NodeSqliteHandle } from "~/lib/sqlite-driver";
-import { gateProxyWithPragmas } from "~/lib/sqlite-pragmas";
-import { withSqliteTxGuard } from "~/lib/sqlite-tx-guard";
+import { openNodeSqlite, type NodeSqliteHandle } from "~/lib/sqlite/sqlite-driver";
+import { gateProxyWithPragmas } from "~/lib/sqlite/sqlite-pragmas";
+import { withSqliteTxGuard } from "~/lib/sqlite/sqlite-tx-guard";
 import { drizzle } from "drizzle-orm/sqlite-proxy";
 import { sql } from "drizzle-orm";
 import { logger } from "~/lib/core/logger";
-import { setJsonColumnRowValidator } from "~/lib/sqlite-json-columns";
+import { setJsonColumnRowValidator } from "~/lib/sqlite/sqlite-json-columns";
 import {
   createJsonColumnRowValidator,
   setJsonColumnViolationReporter,
@@ -107,7 +107,7 @@ declare global {
 /* Transaction isolation guard (ISSUE #4734 / ISSUE #3850): `.transaction()`
  * callbacks run inside a statement scope so interleaving statements from other
  * requests fail loudly instead of reading uncommitted data. See
- * `~/lib/sqlite-tx-guard` and lib-layer standards 18.10.2. */
+ * `~/lib/sqlite/sqlite-tx-guard` and lib-layer standards 18.10.2. */
 export const db = withSqliteTxGuard(globalThis.db ?? drizzle(gatedProxy, { schema }));
 
 /** The retired libsql driver exposed the client as `$client`; tests use that

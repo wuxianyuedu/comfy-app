@@ -183,6 +183,20 @@
       "when": 1798099226137,
       "tag": "0025_old_living_tribunal",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1798105776593,
+      "tag": "0026_lively_nekra",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "6",
+      "when": 1798117450451,
+      "tag": "0027_careless_norrin_radd",
+      "breakpoints": true
     }
   ]
 }

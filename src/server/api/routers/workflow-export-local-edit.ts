@@ -6,7 +6,7 @@ import path from "node:path";
 
 import { TRPCError } from "@trpc/server";
 
-import { AsyncMutex } from "~/lib/async-mutex";
+import { AsyncMutex } from "~/lib/async/async-mutex";
 import { workflowTemplateRepository } from "~/lib/core/repository";
 import { importFromLocalPath } from "~/lib/comfyui/import-source";
 import { invalidateWorkflowDetailCache } from "~/lib/comfyui/workflow-detail";

@@ -5,7 +5,7 @@ import {
   buildStoryboardMessages,
   parseStoryboard,
 } from "~/lib/llm/prompts";
-import { BUILTIN_SKILLS } from "~/lib/skills-seed";
+import { BUILTIN_SKILLS } from "~/lib/skills/skills-seed";
 import type { Character, Scene, Shot } from "./types";
 import { buildShotPrompt } from "./prompt-builder";
 import { buildExtractShotsMessages, parseExtractedShots } from "./script-parse";
@@ -45,6 +45,13 @@ const CHARACTER: Character = {
 const DRAFT_PAYLOAD = JSON.stringify([
   {
     sceneHeading: "场景1 · 天台（黄昏）",
+    anchors: {
+      ambience: "风声与远处车流",
+      geography: "旧城区天台",
+      light: "黄昏侧逆光",
+      timeOfDay: "黄昏",
+      wardrobe: "小满：红裙",
+    },
     shotType: "close",
     cameraMove: "dolly",
     description: "小满回头，发梢被风掀起",
@@ -66,6 +73,7 @@ describe("分镜三条通道共用同一套字段", () => {
     const extracted = parseExtractedShots(DRAFT_PAYLOAD)[0]!;
     const structured = storyboardShotListSchema.parse(JSON.parse(DRAFT_PAYLOAD))[0]!;
     const expectedKeys = [
+      "anchors",
       "cameraMove",
       "characterNames",
       "description",
@@ -83,6 +91,13 @@ describe("分镜三条通道共用同一套字段", () => {
     expect(sceneSplit).toEqual(extracted);
     expect(sceneSplit).toEqual(structured);
     expect(sceneSplit).toMatchObject({
+      anchors: {
+        ambience: "风声与远处车流",
+        geography: "旧城区天台",
+        light: "黄昏侧逆光",
+        timeOfDay: "黄昏",
+        wardrobe: "小满：红裙",
+      },
       cameraMove: "dolly",
       dialogue: "你来了",
       durationSec: 4.5,
@@ -99,6 +114,7 @@ describe("分镜三条通道共用同一套字段", () => {
       shotType: "god_view",
     });
     expect(draft).toMatchObject({
+      anchors: {},
       cameraMove: "static",
       description: "画面",
       durationSec: 3,
@@ -125,6 +141,9 @@ describe("分镜提示词结构与动画指引", () => {
     }
     expect(prompt).toContain("cameraMove");
     expect(prompt).toContain("durationSec");
+    expect(prompt).toContain("anchors");
+    expect(prompt).toContain("timeOfDay");
+    expect(prompt).toContain("同一场景内相邻镜逐字沿用上一镜");
     expect(prompt).toContain("60 秒");
     expect(prompt).toContain("赛璐璐");
     expect(prompt).toContain("线稿");

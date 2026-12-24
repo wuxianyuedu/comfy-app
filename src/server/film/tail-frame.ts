@@ -5,36 +5,16 @@
  */
 import "server-only";
 
-import { spawn } from "node:child_process";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 
 import { artifactDiskPath, artifactUrl, generatedRoot } from "~/lib/media/output-paths";
+/* 抽帧参数与 ffmpeg 执行只有一份（纯 Node 核，工坊 / MCP 通道共用同一判据）。 */
+import { midFrameArgs, runFrameFfmpeg, tailFrameArgs } from "~/lib/media/tail-frame.server";
 import { uniqueStamp } from "~/lib/unique-id";
 
-/** ffmpeg 抽最后一帧的参数（纯函数，便于用例钉住形状）。 */
-export function tailFrameArgs(clip: string, out: string): Array<string> {
-  return ["-y", "-sseof", "-0.15", "-i", clip, "-frames:v", "1", "-q:v", "2", out];
-}
-
-/** ffmpeg 抽指定时间点一帧的参数（表演参考取中段代表帧等）。 */
-export function midFrameArgs(clip: string, out: string, seconds: number): Array<string> {
-  const offset = Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
-  return ["-y", "-ss", String(offset), "-i", clip, "-frames:v", "1", "-q:v", "2", out];
-}
-
-async function runFfmpeg(args: Array<string>): Promise<{ code: number }> {
-  const bin = process.env.FFMPEG_BIN ?? "ffmpeg";
-  return new Promise((resolve) => {
-    const cp = spawn(/*turbopackIgnore: true*/ bin, args, { stdio: "ignore" });
-    cp.on("error", () => {
-      resolve({ code: -1 });
-    });
-    cp.on("close", (code) => {
-      resolve({ code: code ?? -1 });
-    });
-  });
-}
+/* 参数纯函数转出：成片侧既有导入面（tail-frame.test 与调用方）零改动。 */
+export { midFrameArgs, tailFrameArgs };
 
 async function extractFrameUrl(
   clipUrl: string,
@@ -55,8 +35,9 @@ async function extractFrameUrl(
   }
   const name = `${uniqueStamp(prefix)}.jpg`;
   const out = path.join(dir, name);
-  const res = await runFfmpeg(argsFor(clip, out));
-  return res.code === 0 ? artifactUrl(["films", subdir, name]) : null;
+  return (await runFrameFfmpeg(argsFor(clip, out))) === 0
+    ? artifactUrl(["films", subdir, name])
+    : null;
 }
 
 /**

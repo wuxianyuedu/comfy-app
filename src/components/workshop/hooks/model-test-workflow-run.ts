@@ -4,7 +4,7 @@
 // 负责 AbortController 生命周期、runWorkflowModelTest 回调接线与 runAsyncAction
 // 的错误反馈；统一输入与原生 IO 共用这一条本地 ComfyUI 通道。
 
-import { runAsyncAction } from "~/lib/async-action";
+import { runAsyncAction } from "~/lib/async/async-action";
 import type { WorkshopWorkflowOption } from "~/lib/workshop/generation-client";
 import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 

@@ -7,7 +7,7 @@
 import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
-import type { ActionReport } from "~/lib/async-action";
+import type { ActionReport } from "~/lib/async/async-action";
 import { useViewTabActive } from "~/components/ui/view-tab-active";
 import { useToast } from "../../ToastProvider";
 import { useTRPC } from "~/trpc/react";
@@ -40,7 +40,7 @@ export function useHistoryList(args: {
   const query = useHistoryListQuery({ isTabActive, trpc });
   const detail = useHistoryListDetail({ listQuery: query.tasksQ, trpc });
 
-  /* 反馈通道：成功 info、失败 error，文案统一走 ~/lib/async-action 的 errorMessage。 */
+  /* 反馈通道：成功 info、失败 error，文案统一走 ~/lib/async/async-action 的 errorMessage。 */
   const report: ActionReport = useCallback(
     (kind, message) => (kind === "ok" ? toast.info(message) : toast.error(message)),
     [toast],

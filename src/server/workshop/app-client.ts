@@ -124,6 +124,15 @@ export function createHttpMediaExecutor(baseUrl: string): WorkshopMediaExecutor 
     async reviseScript(input: ReviseScriptInput): Promise<unknown> {
       return post(baseUrl, "/api/trpc/workshop.reviseScript", input);
     },
+    async listScriptRevisions(input: { sessionId: string }): Promise<unknown> {
+      return get(baseUrl, "/api/trpc/workshop.scriptRevisions", input);
+    },
+    async restoreScriptRevision(input: {
+      revisionId: string;
+      sessionId: string;
+    }): Promise<unknown> {
+      return post(baseUrl, "/api/trpc/workshop.restoreScriptRevision", input);
+    },
     async reviewShot(input: ReviewShotInput): Promise<unknown> {
       return post(baseUrl, "/api/trpc/workshop.reviewShot", input);
     },

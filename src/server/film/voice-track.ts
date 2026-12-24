@@ -4,6 +4,7 @@
  * MiniMax H3 Director 的跨镜音频轨。
  */
 import { asRecord } from "~/lib/is-record";
+import { fixed } from "~/lib/number-format";
 
 /** 声音绑定：音色 / 方言 / 语速；顺序按字典排（perfectionist）。 */
 export type VoiceBinding = {
@@ -15,8 +16,12 @@ export type VoiceBinding = {
 
 /** 一条逐镜对白音轨：文件地址与在成片中的起始秒数。 */
 export type DialogueTrack = {
+  /** 选段裁剪后保留的时长（秒）；缺省不裁尾。 */
+  duration?: number;
   file: string;
   start: number;
+  /** 选段在原始镜头里的起点（秒）；缺省从 0 开始。 */
+  trimStart?: number;
 };
 
 /** 只认非空字符串；脏值当没给。 */
@@ -131,8 +136,27 @@ function bgmInputOf(bgm: string | undefined): string | undefined {
   return bgm !== undefined && bgm !== "" ? bgm : undefined;
 }
 
-function bgmVolumeOf(value: number | undefined): number | undefined {
+function bgmNumberOf(value: number | undefined): number | undefined {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
+}
+
+function dialogueTrimPrefix(track: DialogueTrack): string {
+  const trimStart =
+    typeof track.trimStart === "number" && Number.isFinite(track.trimStart)
+      ? Math.max(0, track.trimStart)
+      : 0;
+  const duration =
+    typeof track.duration === "number" && Number.isFinite(track.duration) && track.duration > 0
+      ? track.duration
+      : 0;
+  if (trimStart === 0 && duration === 0) {
+    return "";
+  }
+  const parts = [`start=${fixed(trimStart, 2) ?? "0"}`];
+  if (duration > 0) {
+    parts.push(`end=${fixed(trimStart + duration, 2) ?? "0"}`);
+  }
+  return `atrim=${parts.join(":")},asetpts=PTS-STARTPTS,`;
 }
 
 function appendDialogueFilters(
@@ -141,20 +165,40 @@ function appendDialogueFilters(
 ): Array<string> {
   tracks.forEach((track, index) => {
     const delay = Math.max(0, Math.round(track.start * 1000));
-    filters.push(`[${index + 1}:a]adelay=${delay}|${delay}[d${index}]`);
+    filters.push(`[${index + 1}:a]${dialogueTrimPrefix(track)}adelay=${delay}|${delay}[d${index}]`);
   });
   return tracks.map((_, index) => `[d${index}]`);
 }
 
-function appendBgmVolumeFilter(
+function appendBgmFilter(
   filters: Array<string>,
   bgmIndex: number,
-  volume: number | undefined,
+  opts: {
+    duration?: number;
+    fadeIn?: number | undefined;
+    fadeOut?: number | undefined;
+    volume?: number | undefined;
+  },
 ): string {
-  if (volume === undefined) {
+  const chain: Array<string> = [];
+  const volume = bgmNumberOf(opts.volume);
+  if (volume !== undefined) {
+    chain.push(`volume=${volume}`);
+  }
+  const fadeIn = bgmNumberOf(opts.fadeIn);
+  if (fadeIn !== undefined && fadeIn > 0) {
+    chain.push(`afade=t=in:st=0:d=${fixed(fadeIn, 2) ?? "0"}`);
+  }
+  const fadeOut = bgmNumberOf(opts.fadeOut);
+  const duration = bgmNumberOf(opts.duration);
+  if (fadeOut !== undefined && fadeOut > 0 && duration !== undefined && duration > 0) {
+    const start = Math.max(0, duration - fadeOut);
+    chain.push(`afade=t=out:st=${fixed(start, 2) ?? "0"}:d=${fixed(fadeOut, 2) ?? "0"}`);
+  }
+  if (chain.length === 0) {
     return `[${bgmIndex}:a]`;
   }
-  filters.push(`[${bgmIndex}:a]volume=${volume}[bgm]`);
+  filters.push(`[${bgmIndex}:a]${chain.join(",")}[bgm]`);
   return "[bgm]";
 }
 
@@ -197,9 +241,16 @@ function appendMixFilters(
  */
 export function buildDialogueMixArgs(opts: {
   bgm?: string;
+  bgmFadeIn?: number;
+  bgmFadeOut?: number;
+  /** BGM 是否循环铺满成片（默认 false；成片设置默认开启）。 */
+  bgmLoop?: boolean;
   bgmVolume?: number;
   dialogueTracks: ReadonlyArray<DialogueTrack>;
   ducking?: boolean;
+  /** 成片总时长（秒），用于 BGM 淡出起点。 */
+  duration?: number;
+  /** 混音后过 EBU 响度 loudnorm；默认 true。 */
   loudnorm?: boolean;
   output: string;
   video: string;
@@ -211,6 +262,9 @@ export function buildDialogueMixArgs(opts: {
   }
   const bgmSource = bgmInputOf(bgm);
   if (bgmSource !== undefined) {
+    if (opts.bgmLoop === true) {
+      args.push("-stream_loop", "-1");
+    }
     args.push("-i", bgmSource);
   }
   if (dialogueTracks.length === 0 && bgmSource === undefined) {
@@ -221,14 +275,20 @@ export function buildDialogueMixArgs(opts: {
   const bgmLabel =
     bgmSource === undefined
       ? `[${dialogueTracks.length + 1}:a]`
-      : appendBgmVolumeFilter(filters, dialogueTracks.length + 1, bgmVolumeOf(opts.bgmVolume));
+      : appendBgmFilter(filters, dialogueTracks.length + 1, {
+          volume: opts.bgmVolume,
+          fadeIn: opts.bgmFadeIn,
+          fadeOut: opts.bgmFadeOut,
+          duration: opts.duration,
+        });
   appendMixFilters(filters, {
     bgm: bgmSource,
     bgmLabel,
     dialogueLabels,
     ducking: opts.ducking !== false,
   });
-  if (opts.loudnorm === true) {
+  const loudnorm = opts.loudnorm !== false;
+  if (loudnorm) {
     filters.push("[a]loudnorm=I=-16:TP=-1.5:LRA=11[al]");
   }
   return [
@@ -238,7 +298,7 @@ export function buildDialogueMixArgs(opts: {
     "-map",
     "0:v",
     "-map",
-    opts.loudnorm === true ? "[al]" : "[a]",
+    loudnorm ? "[al]" : "[a]",
     "-c:v",
     "copy",
     "-c:a",

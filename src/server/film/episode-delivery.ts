@@ -15,6 +15,7 @@ import { artifactDiskPath, filmsRoot, generatedRoot } from "~/lib/media/output-p
 import { sizeSpecDims, toSizeSpec } from "~/lib/media/size-presets";
 import { loadSizePresetTable } from "~/lib/media/size-preset-fs.server";
 import type { SizePresetTable } from "~/lib/media/size-presets";
+import { effectiveShotDuration } from "~/lib/film/shot-timing";
 import { buildDeliveryManifest } from "~/lib/production/delivery-manifest";
 import type { Episode } from "~/server/db/schema";
 
@@ -22,7 +23,7 @@ import type { Episode } from "~/server/db/schema";
 export type EpisodeDeliveryManifest = {
   /** `buildDeliveryManifest` 的只读清单原样保留（封面 / 简介 / shotVersions / localizations …）。 */
   coverUrl: string;
-  /** 时长（秒，best-effort：sum shot.duration 或 framesPerShot/fps；缺则 null）。 */
+  /** 时长（秒，best-effort：sum 有效镜头时长（选段裁剪后）或 framesPerShot/fps；缺则 null）。 */
   durationSec: number | null;
   episodeId: string;
   episodeNumber: number;
@@ -68,6 +69,76 @@ function resolutionOf(
   }
 }
 
+type EpisodeFilm = NonNullable<Awaited<ReturnType<typeof filmRepository.findByProjectId>>>;
+type EpisodeFilmShot = Awaited<ReturnType<typeof filmShotRepository.listByFilm>>[number];
+
+function filmPathOf(film: EpisodeFilm | null): string | null {
+  const finalVideo = film?.finalVideo;
+  return typeof finalVideo === "string" && finalVideo !== "" ? finalVideo : null;
+}
+
+function effectiveDurationSecOf(
+  film: EpisodeFilm,
+  shots: ReadonlyArray<EpisodeFilmShot>,
+): number | null {
+  let total = 0;
+  let counted = 0;
+  for (const shot of shots) {
+    const dur = effectiveShotDuration(shot, film);
+    if (Number.isFinite(dur) && dur > 0) {
+      total += dur;
+      counted += 1;
+    }
+  }
+  return counted > 0 ? Math.round(total * 1000) / 1000 : null;
+}
+
+async function srtFileAt(stem: string): Promise<string | null> {
+  const srtPath = path.join(filmsRoot(), `${stem}.srt`);
+  const stat = await fs.stat(srtPath).catch(() => null);
+  return stat?.isFile() ? srtPath : null;
+}
+
+async function subtitleFileOf(
+  film: EpisodeFilm | null,
+  fallbackStem: unknown,
+): Promise<string | null> {
+  if (film?.subtitleOn === true) {
+    const own = await srtFileAt(film.id);
+    if (own !== null) {
+      return own;
+    }
+  }
+  if (
+    typeof fallbackStem !== "string" ||
+    fallbackStem === "" ||
+    !/^[A-Za-z0-9_-]+$/.test(fallbackStem)
+  ) {
+    return null;
+  }
+  return srtFileAt(fallbackStem);
+}
+
+function coverUrlOf(baseCover: unknown, shots: ReadonlyArray<{ params: unknown }>): string {
+  const base = typeof baseCover === "string" ? baseCover : "";
+  if (base !== "" || shots.length === 0) {
+    return base;
+  }
+  const firstShot = shots[0];
+  return firstShot === undefined ? "" : (firstShotKeyframeOf(firstShot) ?? "");
+}
+
+function resolutionFor(
+  film: EpisodeFilm | null,
+  sizeTable: SizePresetTable,
+): { height: number; width: number } | null {
+  return film === null ? null : resolutionOf(film.size, sizeTable);
+}
+
+function textOrEmpty(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
 /** 一集 → 交付清单条目（逐集并行不需要；调用方串行即可）。 */
 export async function buildEpisodeDeliveryManifest(
   episode: Episode,
@@ -79,84 +150,24 @@ export async function buildEpisodeDeliveryManifest(
     episode.projectId === null
       ? null
       : await filmRepository.findByProjectId(episode.projectId, userId);
-
-  // 成片路径：film.finalVideo（localPath / artifactUrl）；无成片 null
-  const finalVideo = film?.finalVideo;
-  const filmPath =
-    finalVideo !== null && finalVideo !== undefined && finalVideo !== "" ? finalVideo : null;
-
-  // 成片落盘路径 → `fs.stat` 读文件大小（安全，不需 ffprobe）；越界 / 读不到 null
+  const filmPath = filmPathOf(film);
   const disk = filmPath === null ? null : artifactDiskPath(filmPath, generatedRoot());
   const fileSizeBytes = await fileSizeBytesOf(disk);
-
   const shots = film === null ? [] : await filmShotRepository.listByFilm(film.id);
-
-  // 时长 best-effort：sum shot.duration，缺时回落 framesPerShot/fps；都取不到 null
-  let durationSec: number | null = null;
-  if (film !== null) {
-    const fallback = film.fps > 0 ? film.framesPerShot / film.fps : null;
-    let total = 0;
-    let counted = 0;
-    for (const shot of shots) {
-      const dur =
-        typeof shot.duration === "number" && Number.isFinite(shot.duration) && shot.duration > 0
-          ? shot.duration
-          : fallback;
-      if (dur !== null && Number.isFinite(dur)) {
-        total += dur;
-        counted += 1;
-      }
-    }
-    durationSec = counted > 0 ? Math.round(total * 1000) / 1000 : null;
-  }
-
-  // 字幕文件：subtitleOn 且同源 SRT 真的落了盘；否则 null
-  let subtitleFile: string | null = null;
-  if (film?.subtitleOn === true) {
-    const srtPath = path.join(filmsRoot(), `${film.id}.srt`);
-    const exists = await fs
-      .stat(srtPath)
-      .then((s) => s.isFile())
-      .catch(() => false);
-    if (exists) {
-      subtitleFile = srtPath;
-    }
-  }
-  // `episode.delivery.subtitlePath` stem 优先（同源 SRT stem，现读不另存）
-  if (subtitleFile === null && typeof base.subtitlePath === "string" && base.subtitlePath !== "") {
-    const stem = base.subtitlePath;
-    if (/^[A-Za-z0-9_-]+$/.test(stem)) {
-      const srtPath = path.join(filmsRoot(), `${stem}.srt`);
-      const exists = await fs
-        .stat(srtPath)
-        .then((s) => s.isFile())
-        .catch(() => false);
-      if (exists) {
-        subtitleFile = srtPath;
-      }
-    }
-  }
-
-  // 封面：delivery.coverUrl ?? episode.coverUrl ?? 空串；空时回落第一镜关键帧（合成侧确定默认，FR-SR-05 ②）
-  let coverUrl = typeof base.coverUrl === "string" ? base.coverUrl : "";
-  if (coverUrl === "" && shots.length > 0) {
-    const firstShot = shots[0];
-    if (firstShot !== undefined) {
-      coverUrl = firstShotKeyframeOf(firstShot) ?? coverUrl;
-    }
-  }
+  const durationSec = film === null ? null : effectiveDurationSecOf(film, shots);
+  const subtitleFile = await subtitleFileOf(film, base.subtitlePath);
 
   return {
-    coverUrl,
+    coverUrl: coverUrlOf(base.coverUrl, shots),
     durationSec,
     episodeId: episode.id,
     episodeNumber: episode.episodeNumber,
     fileSizeBytes,
     filmPath,
-    resolution: film === null ? null : resolutionOf(film.size, sizeTable),
+    resolution: resolutionFor(film, sizeTable),
     subtitleFile,
-    synopsis: typeof base.synopsis === "string" ? base.synopsis : "",
-    title: typeof base.title === "string" ? base.title : "",
+    synopsis: textOrEmpty(base.synopsis),
+    title: textOrEmpty(base.title),
   };
 }
 

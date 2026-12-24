@@ -29,6 +29,7 @@ vi.mock("~/server/better-auth", () => ({
 }));
 
 import { productionRepository } from "~/lib/core/repository-production";
+import { scriptRevisionRepository } from "~/lib/core/repository-script-revision";
 import { isRecord } from "~/lib/is-record";
 import { normalizeScriptReviewState } from "~/lib/production/review-types";
 import { REVIEW_RUBRICS } from "~/lib/production/review-rubrics";
@@ -251,7 +252,7 @@ describe("reviewScript", () => {
 });
 
 describe("reviseScript", () => {
-  it("消费低分维度定向改写：新剧本落 scriptMarkdown，旧版留档 revisions", async () => {
+  it("消费低分维度定向改写：新剧本落 scriptMarkdown，旧版留档独立副本表", async () => {
     await seed({ scriptMarkdown: "## 场景1 · 旧版剧本" });
     completeLLMStructured.mockResolvedValueOnce({
       pass: false,
@@ -265,12 +266,11 @@ describe("reviseScript", () => {
     expect(md).toBe("## 场景1 · 改写后的剧本");
     const row = await productionRepository.getForUser(USER, PROJ);
     expect(row?.scriptMarkdown).toBe("## 场景1 · 改写后的剧本");
-    const state = normalizeScriptReviewState(row?.scriptReview);
-    expect(state.revisions).toHaveLength(1);
-    expect(state.revisions[0]?.markdown).toBe("## 场景1 · 旧版剧本");
-    expect(state.revisions[0]?.at).toBeTruthy();
+    const revisions = await scriptRevisionRepository.listForProject(USER, PROJ);
+    expect(revisions).toMatchObject([{ markdown: "## 场景1 · 旧版剧本", reason: "ai-revise" }]);
+    expect(revisions[0]?.at).toBeTruthy();
     // 判定与轮次曲线不受留档影响
-    expect(state.review).not.toBeNull();
+    expect(normalizeScriptReviewState(row?.scriptReview).review).not.toBeNull();
     // 改写也走 review 温度档
     expect(getLLMConfig).toHaveBeenCalledWith({ taskType: "review" });
   });

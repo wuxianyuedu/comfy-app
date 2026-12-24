@@ -52,7 +52,7 @@ export const MODULE_SUFFIXES = [
  * @returns {string}
  */
 export function stripComments(src) {
-  return src.replaceAll(/\/\*[\s\S]*?\*\//g, "").replaceAll(/^\s*\/\/.*$/gm, "");
+  return src.replaceAll(/^\s*\/\/.*$/gm, "").replaceAll(/\/\*[\s\S]*?\*\//g, "");
 }
 
 /**

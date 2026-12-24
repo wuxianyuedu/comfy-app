@@ -15,7 +15,7 @@ import path from "node:path";
 
 import { errorText } from "~/lib/error-message";
 import { atomicWriteText } from "./atomic-write.server";
-import { AsyncMutex } from "~/lib/async-mutex";
+import { AsyncMutex } from "~/lib/async/async-mutex";
 import { parseReferenceLoaderPresets, type ReferenceLoaderPreset } from "./reference-loader-preset";
 
 /** 本机清单落点（相对应用根）。 */

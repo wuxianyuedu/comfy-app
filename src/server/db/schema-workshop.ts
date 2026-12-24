@@ -163,6 +163,39 @@ export const production = sqliteTable(
 );
 
 /**
+ * 剧本历史版本：AI 改写 / 回退覆盖之前，把旧剧本正文与当时的评审
+ * 判定快照留成独立一行（不再挤在 `production.scriptReview.revisions` 的 3 条上限里）。
+ * 上限由 `resolveScriptRevisionLimit` 配（缺省 30），写入时按项目裁剪最旧的。
+ */
+export const scriptRevision = sqliteTable(
+  "scriptRevision",
+  {
+    id: cuid(),
+    projectId: text("projectId")
+      .notNull()
+      .references(() => production.id, { onDelete: "cascade" }),
+    userId: text("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    at: dateNotNull("at")
+      .notNull()
+      .$defaultFn(() => new Date()),
+    /** 触发原因：ai-revise / restore / legacy / manual（词表见 script-revision.ts）。 */
+    reason: text("reason").notNull(),
+    markdown: text("markdown").notNull(),
+    /** 当时的评审判定快照 `{ review, history, humanVerdict }`。 */
+    reviewSnapshot: text("reviewSnapshot", { mode: "json" })
+      .notNull()
+      .default("{}")
+      .$type<JsonColumnType<"scriptRevision.reviewSnapshot">>(),
+  },
+  (t) => [
+    index("script_revision_project_at_idx").on(t.projectId, t.at),
+    index("script_revision_user_idx").on(t.userId),
+  ],
+);
+
+/**
  * 资产库（ISSUE #4868）：跨项目沉淀的图片 / 视频 / 音乐 / 文档资产。
  *
  * - `scope`：`public`（公共，所有项目可引用）| `project`（仅所属项目内）；

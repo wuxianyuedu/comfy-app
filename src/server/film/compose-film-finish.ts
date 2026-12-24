@@ -11,7 +11,11 @@ import { asRecord } from "~/lib/is-record";
 import { isFilmShotStatus } from "~/lib/film/film-status";
 import { filmBgmRoot, isWithinGeneratedRoot } from "~/lib/media/output-paths";
 import { isSafeBgmName } from "~/lib/film/bgm-name";
+import { normalizeBgmSettings, parseBgmRef } from "~/lib/film/bgm-library";
+import { effectiveShotDuration } from "~/lib/film/shot-timing";
+import { ensureProceduralBgmFile } from "./bgm-procedural";
 import { errorText } from "~/lib/error-message";
+import { fixed } from "~/lib/number-format";
 import { INLINE_SNIPPET_MAX, clampText } from "~/lib/text-clamp";
 import { filmDurationOf, planBoundaryTransitions, shotTimelineStarts } from "./compose-transitions";
 import { collectDialogueTracks } from "./compose-params";
@@ -23,53 +27,90 @@ import type { FilmAudit } from "./film-audit";
 import { runFFmpeg } from "./compose-ffmpeg";
 import { syncFilmToProject } from "./compose-project-sync";
 import type { ComposeFilmOptions } from "./compose-film-options";
-import {
-  applyFilmAudit,
-  type ComposeFilmRow,
-  type ComposeShotRow,
-  type ComposeSizeDims,
-} from "./compose-film-prepare";
+import { applyFilmAudit, type ComposeSizeDims } from "./compose-film-prepare";
 
-async function resolveComposeBgm(id: string, film: ComposeFilmRow): Promise<string | undefined> {
-  let bgm: string | undefined;
-  if (film.bgmName !== null && film.bgmName !== "") {
-    const candidate = path.resolve(filmBgmRoot(), film.bgmName);
-    const allowed = isSafeBgmName(film.bgmName) && isWithinGeneratedRoot(candidate, filmBgmRoot());
-    if (allowed) {
-      const exists = await fs
-        .stat(candidate)
-        .then(() => true)
-        .catch(() => false);
-      if (exists) {
-        bgm = candidate;
-      }
-    } else {
+export type AudioFilmRow = {
+  bgmFadeIn: number;
+  bgmFadeOut: number;
+  bgmLoop: boolean;
+  bgmName: string | null;
+  bgmVolume: number;
+  fps: number;
+  framesPerShot: number;
+};
+export type VerifyFilmRow = AudioFilmRow & {
+  subtitleBurnError: string | null;
+  subtitleOn: boolean;
+};
+export type AudioShotRow = { duration: number | null; params: unknown };
+
+async function resolveComposeBgm(
+  id: string,
+  film: { bgmName: string | null },
+): Promise<string | undefined> {
+  if (film.bgmName === null || film.bgmName === "") {
+    return undefined;
+  }
+  const parsed = parseBgmRef(film.bgmName);
+  if (parsed?.kind === "preset") {
+    try {
+      return await ensureProceduralBgmFile(parsed.preset);
+    } catch (error) {
+      /* catch-ignore: 预设配乐生成失败降级为无声，并写影片日志 warn 留痕 */
+      await appendFilmLog(
+        id,
+        "warn",
+        `程序化配乐生成失败，已跳过 BGM：${clampText(errorText(error, "配乐生成失败"), { maxLength: INLINE_SNIPPET_MAX, marker: "" })}`,
+      );
+      return undefined;
+    }
+  }
+  if (parsed?.kind === "file") {
+    const candidate = path.resolve(filmBgmRoot(), parsed.name);
+    const allowed = isSafeBgmName(parsed.name) && isWithinGeneratedRoot(candidate, filmBgmRoot());
+    if (!allowed) {
       await appendFilmLog(
         id,
         "warn",
         `BGM 文件名越界，已跳过配乐：${clampText(film.bgmName, { maxLength: INLINE_SNIPPET_MAX, marker: "" })}`,
       );
+      return undefined;
     }
+    const exists = await fs
+      .stat(candidate)
+      .then(() => true)
+      .catch(() => false);
+    if (exists) {
+      return candidate;
+    }
+    await appendFilmLog(id, "warn", `BGM 文件不存在，已跳过配乐：${parsed.name}`);
+    return undefined;
   }
-  return bgm;
+  await appendFilmLog(
+    id,
+    "warn",
+    `未知 BGM 标识，已跳过配乐：${clampText(film.bgmName, { maxLength: INLINE_SNIPPET_MAX, marker: "" })}`,
+  );
+  return undefined;
 }
 
 export async function mixFilmAudio(args: {
   concatPath: string;
-  film: ComposeFilmRow;
+  film: AudioFilmRow;
   finalPath: string;
   id: string;
   options: ComposeFilmOptions;
-  shots: Array<ComposeShotRow>;
+  shots: ReadonlyArray<AudioShotRow>;
   tmpDir: string;
 }): Promise<void> {
   const { concatPath, film, finalPath, id, options, shots, tmpDir } = args;
-  const fallbackDuration = film.framesPerShot / film.fps;
-  const durations = shots.map((shot) => shot.duration ?? fallbackDuration);
-  const starts = shotTimelineStarts(durations, planBoundaryTransitions(shots));
+  const durations = shots.map((shot) => effectiveShotDuration(shot, film));
+  const boundaries = planBoundaryTransitions(shots);
+  const starts = shotTimelineStarts(durations, boundaries);
+  const filmDuration = filmDurationOf(durations, boundaries);
   const dialogueTracks = collectDialogueTracks(
     shots,
-    fallbackDuration,
+    film,
     options.audio?.dialogue !== false,
     starts,
   );
@@ -78,10 +119,20 @@ export async function mixFilmAudio(args: {
     await fs.copyFile(concatPath, finalPath);
     return;
   }
+  const bgmSettings = normalizeBgmSettings({
+    volume: film.bgmVolume,
+    fadeInSec: film.bgmFadeIn,
+    fadeOutSec: film.bgmFadeOut,
+    loop: film.bgmLoop,
+  });
   const res = await runFFmpeg(
     buildDialogueMixArgs({
       bgm,
-      bgmVolume: options.audio?.bgmVolume,
+      bgmVolume: options.audio?.bgmVolume ?? bgmSettings.volume,
+      bgmFadeIn: options.audio?.bgmFadeIn ?? bgmSettings.fadeInSec,
+      bgmFadeOut: options.audio?.bgmFadeOut ?? bgmSettings.fadeOutSec,
+      bgmLoop: options.audio?.bgmLoop ?? bgmSettings.loop,
+      duration: filmDuration,
       dialogueTracks,
       ducking: options.audio?.bgmDucking,
       loudnorm: options.audio?.loudnorm,
@@ -103,12 +154,12 @@ export async function mixFilmAudio(args: {
 }
 
 export async function verifyComposeFilm(args: {
-  film: ComposeFilmRow;
+  film: VerifyFilmRow;
   finalPath: string;
   fullSrt: string;
   hasDialogue: boolean;
   id: string;
-  shots: ReadonlyArray<ComposeShotRow>;
+  shots: ReadonlyArray<AudioShotRow>;
   size: ComposeSizeDims;
 }): Promise<{ audit: FilmAudit | null; error: string | null; successLog: string | null }> {
   const { film, finalPath, fullSrt, hasDialogue, id, shots, size } = args;
@@ -120,10 +171,10 @@ export async function verifyComposeFilm(args: {
     return { audit: null, error: null, successLog: null };
   }
   hardIssues.push(...checkFilmQuality(probe, { height: size.height, width: size.width }));
-  const fallbackDuration = film.framesPerShot / film.fps;
-  const shotDurations = shots.map((shot) => shot.duration ?? fallbackDuration);
+  const shotDurations = shots.map((shot) => effectiveShotDuration(shot, film));
   const promise = {
     expectedDuration: filmDurationOf(shotDurations, planBoundaryTransitions(shots)),
+    expectAudio: hasDialogue || (film.bgmName !== null && film.bgmName !== ""),
     expectSubtitle: film.subtitleOn,
     hasDialogue,
     hasSubtitle: fullSrt !== "",
@@ -139,14 +190,21 @@ export async function verifyComposeFilm(args: {
   if (hardIssues.length > 0) {
     return { audit, error: `成片质检不合格：${hardIssues.join("；")}`, successLog: null };
   }
+  const loudness =
+    audit?.loudnessLufs !== undefined && audit.loudnessLufs !== null
+      ? ` · 响度 ${fixed(audit.loudnessLufs, 1) ?? String(audit.loudnessLufs)} LUFS`
+      : " · 响度未量到";
   return {
     audit,
     error: null,
-    successLog: `成片质检通过：${probe.width}×${probe.height} · ${String(probe.duration ?? "?")}s`,
+    successLog: `成片质检通过：${probe.width}×${probe.height} · ${String(probe.duration ?? "?")}s${loudness}`,
   };
 }
 
-export async function syncFilmProjectQuietly(id: string, film: ComposeFilmRow): Promise<void> {
+export async function syncFilmProjectQuietly(
+  id: string,
+  film: { projectId: string | null; userId: string },
+): Promise<void> {
   if (film.projectId === null) {
     return;
   }

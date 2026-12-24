@@ -276,6 +276,15 @@ export type ReviseScriptInput = {
   sessionId: string;
 };
 
+export type ListScriptRevisionsInput = {
+  sessionId: string;
+};
+
+export type RestoreScriptRevisionInput = {
+  revisionId: string;
+  sessionId: string;
+};
+
 export type AutoselectShotInput = {
   sessionId: string;
   shotId: string;
@@ -313,6 +322,8 @@ export type WorkshopMediaExecutor = {
   listAssets?(input?: ListAssetsInput): Promise<unknown>;
   /** 列出可挂载的集（按 seriesId / seasonId 过滤）。 */
   listEpisodes?(input?: ListEpisodesInput): Promise<unknown>;
+  /** 列出绑定项目的剧本历史版本。 */
+  listScriptRevisions?(input: ListScriptRevisionsInput): Promise<unknown>;
   /** 列出当前用户的系列。 */
   listSeries?(input?: ListSeriesInput): Promise<unknown>;
   /** 列出某系列的跨集资产。 */
@@ -325,6 +336,8 @@ export type WorkshopMediaExecutor = {
   regenerateShot(input: RegenerateShotInput): Promise<unknown>;
   renderShotImage(input: RenderShotImageInput): Promise<RenderShotImageResult>;
   renderShotVideo(input: RenderShotVideoInput): Promise<RenderShotVideoResult>;
+  /** 回退到指定剧本历史版本（旧评审与人工裁决作废；当前版本先留档可撤销）。 */
+  restoreScriptRevision?(input: RestoreScriptRevisionInput): Promise<unknown>;
   /** 文本评审一张角色卡（写回 character.review）。 */
   reviewCharacter(input: ReviewCharacterInput): Promise<unknown>;
   /** 评审整份剧本（写回 scriptReview）。 */

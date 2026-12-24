@@ -137,7 +137,7 @@ function expandIdea(
       location: "室内",
       time: "白天",
       action: `镜头缓缓推进，${base}。环境氛围${tone}，用光影交代人物处境。`,
-      dialogue: `（旁白）故事，从这一刻开始。`,
+      dialogue: ``,
       shotCount: 2,
     },
     {
@@ -145,7 +145,7 @@ function expandIdea(
       location: "室外",
       time: "黄昏",
       action: `冲突浮现，${base}的转折点在${tone}的基调中展开，人物做出关键选择。`,
-      dialogue: `（对白）你确定要这么做吗？`,
+      dialogue: ``,
       shotCount: 3,
     },
     {
@@ -153,7 +153,7 @@ function expandIdea(
       location: "室内",
       time: "夜晚",
       action: `情绪到达顶点，${base}迎来收束，留下余韵。`,
-      dialogue: `（旁白）有些故事，注定被记住。`,
+      dialogue: ``,
       shotCount: 2,
     },
   ];
