@@ -1,4 +1,13 @@
 {
   "why": "覆盖率门槛（scripts/gates/coverage/thresholds-*.mjs 的 COVERAGE_THRESHOLDS）下降签字表：由 scripts/gates/check-gate-thresholds.cjs 调 coverage-threshold-ratchet.cjs 对当前表 ⇄ origin/master 表逐键逐维度比较，任何维度下降必须在这里有一条 key + metric + movedFrom + value + movedIssue 全对齐的记录。",
-  "drops": []
+  "drops": [
+    {
+      "renamedFrom": "src/lib/async-action.ts",
+      "renamedTo": "src/lib/async/async-action.ts"
+    },
+    {
+      "renamedFrom": "src/lib/sqlite-busy-retry.ts",
+      "renamedTo": "src/lib/sqlite/sqlite-busy-retry.ts"
+    }
+  ]
 }

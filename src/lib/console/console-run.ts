@@ -34,7 +34,7 @@
 import { spawn } from "node:child_process";
 
 import { errorText } from "~/lib/error-message";
-import { fireAndForget } from "~/lib/async-action";
+import { fireAndForget } from "~/lib/async/async-action";
 import { killProcessTree } from "~/lib/process/kill-process-tree";
 import { resolveCommandInvocation } from "~/lib/process/pnpm-resolve";
 import { MAX_OUTPUT_CHARS } from "./console-limits";

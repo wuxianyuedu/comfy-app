@@ -9,7 +9,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { logger } from "../src/lib/core/logger";
-import { runWithSqliteBusyRetry } from "../src/lib/sqlite-busy-retry";
+import { runWithSqliteBusyRetry } from "../src/lib/sqlite/sqlite-busy-retry";
 
 const busyError = Object.assign(new Error("database is locked"), { code: "SQLITE_BUSY" });
 const policy = { shape: "fixed" as const, baseMs: 1, maxAttempts: 3 };

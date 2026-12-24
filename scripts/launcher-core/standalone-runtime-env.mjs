@@ -133,7 +133,7 @@ export function ensureStandaloneSchema({ appRoot, dbFile = standaloneDbFile(appR
           "(emitted by scripts/build-desktop.mjs); run `pnpm tauri build` (or node scripts/build-desktop.mjs) first",
       );
     }
-    // PRAGMA 清单的权威定义在 `src/lib/sqlite-pragmas.ts`（那条 TS 侧的共用清单）；
+    // PRAGMA 清单的权威定义在 `src/lib/sqlite/sqlite-pragmas.ts`（那条 TS 侧的共用清单）；
     // 本文件是非 TS 宿主、引不到它，所以照抄一份，由 `tests/sqlite-pragma-sites.test.ts`
     // 核两边一致。下面那条 busy_timeout 是**这一侧自己的**预算，故意比宿主的
     // `SQLITE_BUSY_TIMEOUT_MS`（250ms）长：这里是首启建表，一次跑完整个 schema 文件，

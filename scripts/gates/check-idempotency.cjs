@@ -23,7 +23,7 @@
  * 文件里 import 了 `node:fs` / `node:fs/promises` 的**可变写函数**（`writeFile*` /
  * `rename*` / `copyFile*` / `appendFile*` / `mkdir*` / `unlink*` / `rm*` / `truncate*` /
  * `chmod*` / `utimes*` / `symlink*` / `link*` / `writev*`），却在同一模块里**没有**
- * 挂一道显式的并发闸（`~/lib/async-mutex` 的 `AsyncMutex` / `KeyedAsyncMutex`、
+ * 挂一道显式的并发闸（`~/lib/async/async-mutex` 的 `AsyncMutex` / `KeyedAsyncMutex`、
  * 或 `writeFile*` 上的 `flag: "wx"` 独占创建）。
  *
  * 为什么这两件必须同框：单进程内的「先读-判断-再写」靠 mutex 串行化，跨进程的
@@ -238,7 +238,7 @@ function main(parsed) {
     /* 红的那一支同样走 `console.error` 整行（理由见下面 `console.log` 那段）：
      * 每一行一句，逐条证据缩 4 格，末尾给可执行的下一动作。 */
     const hint = [
-      "A 档：本进程内的读-改-写用 ~/lib/async-mutex 的 AsyncMutex / KeyedAsyncMutex 串起来；",
+      "A 档：本进程内的读-改-写用 ~/lib/async/async-mutex 的 AsyncMutex / KeyedAsyncMutex 串起来；",
       '跨进程「谁先建出来」用 writeFile(…, { flag: "wx" }) 或 rename 原子发布。',
       "B 档：把探测折进原子动作（wx / recursive / rename），或用同一把 mutex 覆盖整段跨度。",
       "C 档：迁到 ~/lib/retry-policy 的具名策略或 ~/lib/with-timeout 的预算，或给出 stop() 入口。",

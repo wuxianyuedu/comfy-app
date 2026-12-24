@@ -21,7 +21,7 @@
 // 换档（那会重放一次「立刻先跑」，正好多打一探测在高峰期）。细节见
 // {@link PollTimerOptions.ms}。
 
-import { fireAndForget } from "~/lib/async-action";
+import { fireAndForget } from "~/lib/async/async-action";
 import { isDesktopShell } from "~/lib/shell/desktop-shell-client";
 
 /** 启动一条轮询；返回停止函数。 */

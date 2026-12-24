@@ -12,7 +12,7 @@ import { Input } from "~/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "~/components/ui/select";
 import { registerUserFont } from "~/lib/appearance";
 import type { FontTier } from "~/lib/appearance";
-import { runAsyncAction } from "~/lib/async-action";
+import { runAsyncAction } from "~/lib/async/async-action";
 import {
   currentFontPlatform,
   describeFontPart,

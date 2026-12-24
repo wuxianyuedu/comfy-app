@@ -2,7 +2,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, authedProcedure } from "~/server/api/trpc";
 import { workflowModelTagRepository } from "~/lib/core/repository";
-import { isSqliteUniqueViolation } from "~/lib/sqlite-error";
+import { isSqliteUniqueViolation } from "~/lib/sqlite/sqlite-error";
 import { errorText } from "~/lib/error-message";
 import { isDevCheckout } from "~/lib/shell/dev-checkout.server";
 import {

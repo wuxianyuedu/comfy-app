@@ -15,7 +15,7 @@
  *  「实际请求」在请求中与生成后都保持可见（#4080 评论 20）。 */
 import { useEffect, useRef } from "react";
 
-import { runAsyncAction } from "~/lib/async-action";
+import { runAsyncAction } from "~/lib/async/async-action";
 import { apiPreviewRequest } from "~/lib/workshop/generation-client";
 
 import type { buildRequestBodies, ModelTestKind, ModelTestValues } from "../model-test-config";

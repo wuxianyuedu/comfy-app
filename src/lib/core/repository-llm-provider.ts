@@ -8,7 +8,7 @@ import "server-only";
 import { db } from "~/lib/db";
 import { firstRowOfExisting, firstRowRequired } from "./repository-row";
 import { AppError } from "./errors";
-import { isSqliteUniqueViolation } from "~/lib/sqlite-error";
+import { isSqliteUniqueViolation } from "~/lib/sqlite/sqlite-error";
 import { decryptLlmKey, encryptLlmKey } from "~/lib/llm/secrets";
 import { isLlmApiFormat } from "~/lib/llm/provider-types";
 import { llmProvider, remoteModel, type LlmProvider } from "~/server/db/schema";
@@ -16,7 +16,7 @@ import { eq, isNull } from "drizzle-orm";
 import { SETTINGS_DB_WRITE } from "~/lib/retry-policy";
 
 import { llmConfigRepository } from "./repository-llm-config";
-import { runWithSqliteBusyRetry } from "~/lib/sqlite-busy-retry";
+import { runWithSqliteBusyRetry } from "~/lib/sqlite/sqlite-busy-retry";
 
 export type LlmProviderInput = {
   /** 缺省 = 新建；更新时省略 = 不动既有（格式已下移到模型级，见 #3517）。 */

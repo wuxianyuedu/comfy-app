@@ -19,15 +19,15 @@
  * @module comfyui/executor-write-retry — 终态库写的重试与穷尽处置
  */
 import { TERMINAL_DB_WRITE } from "~/lib/retry-policy";
-import { describeSqliteWriteError } from "~/lib/sqlite-error";
-import { runWithSqliteBusyRetry } from "~/lib/sqlite-busy-retry";
+import { describeSqliteWriteError } from "~/lib/sqlite/sqlite-error";
+import { runWithSqliteBusyRetry } from "~/lib/sqlite/sqlite-busy-retry";
 import { kickQueue } from "./executor-continuation";
 import { forgetTaskClaimEntirely, log } from "./runner-state";
 
 /**
  * 跑一次终态库写，撞锁就按预算重试。
  *
- * 循环体在 `~/lib/sqlite-busy-retry`（ISSUE #2586 收的那一份），这里只留域逻辑：
+ * 循环体在 `~/lib/sqlite/sqlite-busy-retry`（该收口收的那一份），这里只留域逻辑：
  * 撞锁时念一行、穷尽后摘足迹、抛出时带上 SQLite 的原因。
  *
  * @param label 给人看的分支名（「成功收口」/「失败收口」），同时进行日志与抛错文案。

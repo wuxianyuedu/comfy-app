@@ -18,7 +18,7 @@
  */
 
 import { collectComfyQueueStatus } from "./queue-status.server";
-import { fireAndForget } from "~/lib/async-action";
+import { fireAndForget } from "~/lib/async/async-action";
 import type { ComfyQueueStatus } from "./queue-status-types";
 
 /** 服务端 diff 节奏：与旧客户端 2s 轮询同频，保证 ComfyUI 全局队列的变化延迟不退化。 */

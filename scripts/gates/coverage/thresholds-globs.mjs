@@ -424,4 +424,22 @@ export const COVERAGE_THRESHOLDS = {
    *     jsdom 到不了的真实指针捕获分支（`setPointerCapture` /
    *     `releasePointerCapture` 在 jsdom 里不存在，代码里就是 `typeof`
    *     守卫）与「滚轮到达倍数上限后提前返回」那一支。 */
+  "src/lib/async/**": {
+    lines: 50,
+    functions: 50,
+    statements: 50,
+    branches: 40,
+  },
+  "src/lib/skills/**": {
+    lines: 50,
+    functions: 50,
+    statements: 50,
+    branches: 40,
+  },
+  "src/lib/sqlite/**": {
+    lines: 50,
+    functions: 50,
+    statements: 50,
+    branches: 40,
+  },
 };

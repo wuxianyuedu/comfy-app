@@ -7,7 +7,7 @@
  * 两段进行态各配 ref（`startingRef` / `stoppingRef`）：轮询与关闭跨事件循环，state 判不出，进行期间探测不得覆盖状态行。
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { runAsyncAction, type ActionReport } from "~/lib/async-action";
+import { runAsyncAction, type ActionReport } from "~/lib/async/async-action";
 import { ollamaBaseUrl } from "~/lib/endpoints";
 import { parseOllamaLogText } from "~/lib/log/log-ansi";
 import {

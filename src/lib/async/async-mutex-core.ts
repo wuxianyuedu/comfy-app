@@ -15,7 +15,7 @@
  * 跨执行者 / 夹着不可入事务调用的序列用这里 mutex。两者都只在本进程内有效，
  * 跨进程的互斥要靠 DB 约束或锁文件，别用这层冒充。
  *
- * ## 重入契约（禁止重入，ISSUE #4350）
+ * ## 重入契约（禁止重入，ISSUE）
  *
  * 同一把锁上**禁止重入**：`run` 的 promise 链是 FIFO，`fn` 落定之前再对本锁调
  * `run`，内层会排在这轮**自己后面等自己**——内层一旦被 `await`，整条链循环等待，
@@ -51,7 +51,7 @@ export class AsyncMutex {
     if (this.dispatching) {
       throw new Error(
         "AsyncMutex 重入：同一把锁在 fn 落定前再次 run，会沿 FIFO 链等待自身而永久挂起。" +
-          "禁止重入——把锁内要调用的逻辑提成不入锁的私有函数（见 src/lib/async-mutex.ts 文件头，ISSUE #4350）。",
+          "禁止重入——把锁内要调用的逻辑提成不入锁的私有函数（见 src/lib/async/async-mutex.ts 文件头，ISSUE）。",
       );
     }
     const invoke = () => {

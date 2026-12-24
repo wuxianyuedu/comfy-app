@@ -5,7 +5,7 @@ import { promises as fs, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
 import { isPlainRecord } from "~/lib/is-record";
-import { AsyncMutex } from "~/lib/async-mutex";
+import { AsyncMutex } from "~/lib/async/async-mutex";
 import { workshopDataPath } from "./data-root";
 
 export const OUTPUT_DIR = workshopDataPath("workshop-outputs");

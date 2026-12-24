@@ -10,7 +10,7 @@ import "server-only";
 import { db } from "~/lib/db";
 import { firstRowOfExisting, firstRowRequired } from "./repository-row";
 import { AppError } from "./errors";
-import { isSqliteUniqueViolation } from "~/lib/sqlite-error";
+import { isSqliteUniqueViolation } from "~/lib/sqlite/sqlite-error";
 import { decryptLlmKey, encryptLlmKey } from "~/lib/llm/secrets";
 import { type RemoteModelEntry, inferRemoteKindFromName } from "~/lib/llm/types";
 import { isLlmApiFormat } from "~/lib/llm/provider-types";
@@ -22,7 +22,7 @@ import {
 } from "~/server/db/schema";
 import { eq, inArray, sql } from "drizzle-orm";
 import { SETTINGS_DB_WRITE } from "~/lib/retry-policy";
-import { runWithSqliteBusyRetry } from "~/lib/sqlite-busy-retry";
+import { runWithSqliteBusyRetry } from "~/lib/sqlite/sqlite-busy-retry";
 import type { DbExecutor } from "./repository-executor-types";
 import {
   parseRemoteModelAdaptersDoc,

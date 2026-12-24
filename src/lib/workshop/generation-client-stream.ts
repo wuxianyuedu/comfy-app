@@ -9,7 +9,7 @@
  * console 才不是绕过脱敏与 ERROR 镜像的那条路。
  */
 
-import { fireAndForget } from "~/lib/async-action";
+import { fireAndForget } from "~/lib/async/async-action";
 import { isRecord } from "~/lib/is-record";
 import { clampPct } from "~/lib/progress";
 import { isFailedTaskStreamStatus } from "~/lib/task-state";

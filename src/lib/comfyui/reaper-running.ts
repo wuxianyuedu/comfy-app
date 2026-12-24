@@ -7,7 +7,7 @@
 // 与它的零件：主循环只分派，两行各自的处理在下面（嵌套深度跟着降下来）。
 
 import { isRecord } from "~/lib/is-record";
-import { sqliteAwareErrorText } from "~/lib/sqlite-error";
+import { sqliteAwareErrorText } from "~/lib/sqlite/sqlite-error";
 import { logger } from "~/lib/core/logger";
 import { safeFetch } from "~/lib/network/outbound-url-core";
 import { resolveComfyBase } from "./client";

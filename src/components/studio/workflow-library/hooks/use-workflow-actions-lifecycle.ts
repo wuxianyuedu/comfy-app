@@ -2,7 +2,7 @@
 
 /** 从 `useWorkflowActions` 拆出的生命周期回调节点（删除 / 同步 / 载入待办）。 */
 import { useCallback } from "react";
-import { runAsyncAction, type ActionReport } from "~/lib/async-action";
+import { runAsyncAction, type ActionReport } from "~/lib/async/async-action";
 import { omitKey } from "~/lib/omit-key";
 import type { useToast } from "../../ToastProvider";
 import type { UseWorkflowActionsArgs } from "./use-workflow-online-copy";

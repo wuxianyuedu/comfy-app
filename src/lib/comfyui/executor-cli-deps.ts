@@ -3,8 +3,8 @@
 // lazy 通道、诊断用的 `cliWarn`、整树回收、临时工作流目录与它的保留窗清理、
 // 正在跑的 comfy-cli 子进程表。
 
-import { sqliteAwareErrorText } from "~/lib/sqlite-error";
-import { fireAndForget } from "~/lib/async-action";
+import { sqliteAwareErrorText } from "~/lib/sqlite/sqlite-error";
+import { fireAndForget } from "~/lib/async/async-action";
 import { killProcessTree } from "~/lib/process/kill-process-tree";
 import type { ChildProcess } from "node:child_process";
 import { promises as fs } from "node:fs";

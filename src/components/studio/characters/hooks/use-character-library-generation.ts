@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
 import { useInterval } from "~/components/ui/use-interval";
-import { runAsyncAction, type ActionReport } from "~/lib/async-action";
+import { runAsyncAction, type ActionReport } from "~/lib/async/async-action";
 import type { useToast } from "../../ToastProvider";
 import type { useTRPC } from "~/trpc/react";
 import { useCharacterCancel } from "./use-character-cancel";

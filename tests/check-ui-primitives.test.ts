@@ -1072,7 +1072,7 @@ describe("check-ui-primitives.cjs（提交门槛，规范 §16.2.3）", () => {
     repo.write(
       "src/components/studio/OkAsync.tsx",
       [
-        'import { runAsyncAction } from "~/lib/async-action";',
+        'import { runAsyncAction } from "~/lib/async/async-action";',
         'import { Button } from "~/components/ui/button";',
         "export function U({ toast }: { toast: { error: (s: string) => void } }) {",
         "  const save = () =>",

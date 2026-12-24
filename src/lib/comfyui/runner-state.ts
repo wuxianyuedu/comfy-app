@@ -33,7 +33,7 @@
 //
 
 import { errorText } from "~/lib/error-message";
-import { fireAndForget } from "~/lib/async-action";
+import { fireAndForget } from "~/lib/async/async-action";
 import { COMFY_JOB_TIMEOUT_MS, HISTORY_READ } from "../retry-policy";
 import { lastSegments } from "~/lib/path-display";
 import { createEmptyState, type LogEntry, type RunnerState } from "./runner-state-shape";
