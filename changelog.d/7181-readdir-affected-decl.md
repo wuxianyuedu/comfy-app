@@ -5,3 +5,4 @@
   - 刻意不判的边界写在判据头：只扫沙盒的（多数 readdir 用例）、「数仓库根清单」那一形（触发器是根布局，没有子树声明可写）、多跳变量/动态拼名（静态认不出即放行，宁漏不误报）；判据自己的用例带夹具字符串，走 `affected-readdir:ignore` 显式豁免（同 `issue-refs:allow` 口径）；
   - 本单同批把判据当时点名的 35 份补齐声明（逐份核对过 readdir 目标确为仓库子树），并把 `@affected-source` 登记进 `.declaration-readers.json`（读者 `affected-graph.mjs` ⇄ 本对账判据，§11.23 索引）；重档期望表登记平台形态（full-tree）；
   - 台账 E1 翻成已修：原文「`check:all` 只有 4 项」那半本就过期（现 18 项：10 在跑 / 8 按需），随本单删述。
+  - 判据接进受影响面后**当场抓出一批存量红**（正是该机制存在的意义）：`tests/ui-primitives-coverage.test.ts` 四条「基元应导出 X」的断言把声明形态钉死成 `function X`，而 lint 清零批早已把 `dialog` / `sheet` / `disclosure` / `option-list-popover` 改成 `const X = () => {}` + `export { … }` —— 该用例此前 readdir 自扫仓库却不写声明，改这些文件从不触发它，红一直藏在主干。断言改为按**导出面**判形态无关（`exportsSymbol`：function 形 / const 形 / export 块任一即过），守住「符号确实对外可 import」的原意。
