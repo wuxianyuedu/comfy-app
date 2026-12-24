@@ -20,7 +20,7 @@ import { parseImports, resolveLocal, stripComments } from "./scan/module-graph.m
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const REGISTRY_REL = "scripts/gates/.production-reachability-registry.json";
 const NEXT_ENTRY_RE =
-  /(^|\/)(page|route|layout|template|not-found|error|global-error|loading|default|instrumentation|opengraph-image|icon|sitemap|robots|manifest)\.(tsx?|jsx?)$/;
+  /(?:^|\/)(?:page|route|layout|template|not-found|error|global-error|loading|default|instrumentation|opengraph-image|icon|sitemap|robots|manifest)\.(?:tsx?|jsx?)$/;
 /** 运行时按字符串路径加载的模块（不是 import 边，但是生产入口）。 */
 const DYNAMIC_ENTRY_RE = /^src\/server\/codefilm\/three-page-script\.tsx?$/;
 const CLI_ROOTS = ["scripts", "tools", "e2e", ".storybook"];
