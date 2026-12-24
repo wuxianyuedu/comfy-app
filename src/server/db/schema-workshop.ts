@@ -88,7 +88,7 @@ export const workshopDraft = sqliteTable(
     /** 项目级成片规格（比例 / 清晰度 / 输出帧率）。 */
     output: text("output", { mode: "json" })
       .notNull()
-      .default("{}")
+      .default(sql`'{}'`)
       .$type<JsonColumnType<"workshopDraft.output">>(),
     createdAt: dateNotNull("createdAt")
       .notNull()
@@ -159,7 +159,7 @@ export const production = sqliteTable(
     /** 项目级成片规格（比例 / 清晰度 / 输出帧率）；建片与自主 run 缺省取它。 */
     output: text("output", { mode: "json" })
       .notNull()
-      .default("{}")
+      .default(sql`'{}'`)
       .$type<JsonColumnType<"production.output">>(),
     createdAt: dateNotNull("createdAt")
       .notNull()
@@ -196,7 +196,7 @@ export const scriptRevision = sqliteTable(
     /** 当时的评审判定快照 `{ review, history, humanVerdict }`。 */
     reviewSnapshot: text("reviewSnapshot", { mode: "json" })
       .notNull()
-      .default("{}")
+      .default(sql`'{}'`)
       .$type<JsonColumnType<"scriptRevision.reviewSnapshot">>(),
   },
   (t) => [
