@@ -116,48 +116,79 @@ export function anchorIssues(shots: ReadonlyArray<ShotAnchors>): Array<string> {
   return issues;
 }
 
+type ContinuityShot = {
+  characterIds?: Array<string>;
+  dialogue?: string;
+  duration?: number;
+  sceneId?: string;
+};
+
+function collectEntityIds(raw: unknown): Set<string> {
+  const ids = new Set<string>();
+  if (!Array.isArray(raw)) {
+    return ids;
+  }
+  for (const item of raw) {
+    const rec = asRecord(item);
+    if (rec !== null && typeof rec.id === "string" && rec.id !== "") {
+      ids.add(rec.id);
+    }
+  }
+  return ids;
+}
+
+function shotReferenceIssues(
+  shot: ContinuityShot,
+  ids: ReadonlySet<string>,
+  sceneIds: ReadonlySet<string>,
+): Array<string> {
+  const issues: Array<string> = [];
+  for (const id of shot.characterIds ?? []) {
+    if (!ids.has(id)) {
+      issues.push(`镜头引用了不存在的角色 ${id}`);
+    }
+  }
+  if (typeof shot.sceneId === "string" && shot.sceneId !== "" && !sceneIds.has(shot.sceneId)) {
+    issues.push(`镜头引用了不存在的场景 ${shot.sceneId}`);
+  }
+  return issues;
+}
+
+function adjacentCharacterIssue(
+  index: number,
+  shot: ContinuityShot,
+  previous: ContinuityShot | undefined,
+): string | null {
+  if (index <= 0 || previous === undefined) {
+    return null;
+  }
+  const prevIds = previous.characterIds ?? [];
+  const curIds = shot.characterIds ?? [];
+  const curSet = new Set(curIds);
+  if (prevIds.length === 0 || curIds.length === 0 || prevIds.some((id) => curSet.has(id))) {
+    return null;
+  }
+  return `第 ${index} 镜与第 ${index + 1} 镜出场角色完全不同（${prevIds.join("、")} → ${curIds.join("、")}）：请确认是否需要过渡或尾帧接力`;
+}
+
 /** 逐镜连续性只读检查：有数据才判，缺数据给温和提示，不阻断。 */
 export function continuityIssues(opts: {
   characters: unknown;
   scenes: unknown;
-  shots: ReadonlyArray<{
-    characterIds?: Array<string>;
-    dialogue?: string;
-    duration?: number;
-    sceneId?: string;
-  }>;
+  shots: ReadonlyArray<ContinuityShot>;
 }): Array<string> {
-  const ids = new Set<string>();
-  const sceneIds = new Set<string>();
-  if (Array.isArray(opts.characters)) {
-    for (const item of opts.characters) {
-      const rec = asRecord(item);
-      if (rec !== null && typeof rec.id === "string" && rec.id !== "") {
-        ids.add(rec.id);
-      }
-    }
-  }
-  if (Array.isArray(opts.scenes)) {
-    for (const item of opts.scenes) {
-      const rec = asRecord(item);
-      if (rec !== null && typeof rec.id === "string" && rec.id !== "") {
-        sceneIds.add(rec.id);
-      }
-    }
-  }
+  const ids = collectEntityIds(opts.characters);
+  const sceneIds = collectEntityIds(opts.scenes);
   const issues: Array<string> = [];
   let withDialogue = 0;
-  for (const shot of opts.shots) {
-    for (const id of shot.characterIds ?? []) {
-      if (!ids.has(id)) {
-        issues.push(`镜头引用了不存在的角色 ${id}`);
-      }
-    }
-    if (typeof shot.sceneId === "string" && shot.sceneId !== "" && !sceneIds.has(shot.sceneId)) {
-      issues.push(`镜头引用了不存在的场景 ${shot.sceneId}`);
-    }
+  for (const [index, shot] of opts.shots.entries()) {
+    issues.push(...shotReferenceIssues(shot, ids, sceneIds));
     if (typeof shot.dialogue === "string" && shot.dialogue.trim() !== "") {
       withDialogue += 1;
+    }
+    const message = adjacentCharacterIssue(index, shot, opts.shots[index - 1]);
+    if (message !== null) {
+      issues.push(message);
     }
   }
   if (opts.shots.length > 0 && withDialogue === 0) {

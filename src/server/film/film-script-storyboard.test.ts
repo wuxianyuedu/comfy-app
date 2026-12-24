@@ -85,6 +85,15 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
+function expectFiveAnchors(raw: unknown): void {
+  if (raw === null || typeof raw !== "object") {
+    throw new TypeError("anchors 缺失");
+  }
+  const values = Object.values(raw);
+  expect(values).toHaveLength(5);
+  expect(values.every((value) => typeof value === "string" && value !== "")).toBe(true);
+}
+
 describe("planScriptStoryboard — 与工坊分镜链同一套提示词与解析", () => {
   it("逐镜保留台词 / 角色 / 不同描述，提示词走统一分镜模板", async () => {
     llmStructured.mockResolvedValue(DRAFTS);
@@ -97,6 +106,11 @@ describe("planScriptStoryboard — 与工坊分镜链同一套提示词与解析
     expect(plan.shots[0]!.description).not.toBe(plan.shots[1]!.description);
     expect(plan.shots[0]!.characterIds).not.toEqual([]);
     expect(plan.shots[0]!.prompt).toContain("主体位置");
+    for (const shot of plan.shots) {
+      expectFiveAnchors(shot.anchors);
+    }
+    expect(plan.shots[0]!.continuityFromShotId).toBeUndefined();
+    expect(plan.shots[1]!.continuityFromShotId).toBe(plan.shots[0]!.id);
     const messages = llmStructured.mock.calls[0]?.[1] ?? [];
     expect(messages[0]?.content).toContain("你是分镜师");
     expect(messages[1]?.content).toContain("小明");
@@ -153,6 +167,8 @@ describe("createFilm — 从剧本建片与工坊分镜链同构", () => {
 
     const [, shots] = shotRepo.createMany.mock.calls[0]!;
     expect(shots.map((shot) => shot.params.dialogue)).toEqual(["你终于来了。", "我等了很久。"]);
+    expect(shots[0]?.params.characterIds).toEqual(expect.arrayContaining([expect.any(String)]));
+    expectFiveAnchors(shots[0]?.params.anchors);
     expect(shots[0]?.prompt).toContain("冷蓝雨夜");
     expect(shots[0]?.negative).toContain("不要霓虹");
     expect(shots[0]?.params.size).toMatchObject({ ratio: "16:9 横屏" });

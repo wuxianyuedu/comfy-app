@@ -16,6 +16,7 @@ import {
 import { logger } from "~/lib/core/logger";
 import { productionRepository } from "~/lib/core/repository-production";
 import { FILM_COMPOSE_SIZE, shotSizeFor } from "~/lib/film/film-size";
+import { SHOT_PARAM_KEYS } from "~/lib/film/shot-params";
 import { toSizeSpec } from "~/lib/media/size-presets";
 import {
   buildSelectionLog,
@@ -75,7 +76,9 @@ function shotParamsOf(args: PersistFilmArgs, shot: FilmShotInput): Record<string
     duration: shot.duration ?? args.framesPerShot / args.fps,
     /* 台词随镜头落 params：字幕烧录与 SRT 导出都读这一份，
      * 不再让 heading/prompt 冒充对白。 */
-    ...optionalParam("dialogue", shot.dialogue, true),
+    ...optionalParam(SHOT_PARAM_KEYS.dialogue, shot.dialogue, true),
+    /* 出场角色 id：合成前连续性核对从同一键读取，与 createFilmFromProject 共用约定的键名。 */
+    ...optionalParam(SHOT_PARAM_KEYS.characterIds, shot.characterIds),
     /* 单镜画幅用场景无关档：出图与视频两侧算出同一组宽高。 */
     size: shotSizeFor(args.sizeSpec),
     videoWorkflowId: args.videoWorkflowId,
@@ -87,13 +90,13 @@ function shotParamsOf(args: PersistFilmArgs, shot: FilmShotInput): Record<string
     ...optionalParam("firstFrame", shot.firstFrame, true),
     ...optionalParam("tailFrameFrom", shot.tailFrameFrom, true),
     /* 跨镜五锚：有锚才落库，合成前逐字核对相邻镜。 */
-    ...optionalParam("anchors", shot.anchors),
+    ...optionalParam(SHOT_PARAM_KEYS.anchors, shot.anchors),
     /* 生成选段：有选段才落库，合成时按第一段裁剪。 */
     ...optionalParam("segments", shot.segments),
     /* 与下一镜的转场（cut / dissolve / fade）：合成拼装段消费。 */
     ...optionalParam("transition", shot.transition, true),
     /* 尾帧接力链标记：让合成段识别并强制该边界硬切。 */
-    ...optionalParam("continuityFromShotId", shot.continuityFromShotId, true),
+    ...optionalParam(SHOT_PARAM_KEYS.continuityFromShotId, shot.continuityFromShotId, true),
     /* 机位覆盖：来源片段与机位预设随镜头落库。 */
     ...optionalParam("coverageFrom", shot.coverageFrom, true),
     ...optionalParam("coveragePreset", shot.coveragePreset, true),
@@ -374,10 +377,14 @@ export async function createFilmFromProject(
 
   const shotInputs: Array<FilmShotInput> = shots.map((shot, i) => {
     const negative = appendPromptOnce(shot.negativePrompt, negativeExtra);
+    /* production.shots 是外部 JSON：历史行可能缺 characterIds；`?? []` 是读侧防御。 */
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部 JSON 的读侧防御
+    const characterIds = shot.characterIds ?? [];
     return {
       order: i,
       shotId: shot.id,
       anchors: shot.anchors ?? undefined,
+      characterIds,
       transition: shot.transition ?? undefined,
       continuityFromShotId:
         typeof shot.continuityFromShotId === "string" && shot.continuityFromShotId !== ""
@@ -411,10 +418,7 @@ export async function createFilmFromProject(
       coveragePreset: shot.coveragePreset ?? undefined,
       segments: shot.segments ?? undefined,
       /* 声音归属：镜头覆写 > 出场角色绑定 > 空绑定（ISSUE 5213）。 */
-      /* production.shots 是外部 JSON：类型写了必有，历史行可能缺这个键；
-       * `?? []` 是读侧的防御，不是冗余。 */
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 见上（外部 JSON 的读侧防御）
-      voice: resolveVoice(characters, shot.characterIds ?? [], shot.voice),
+      voice: resolveVoice(characters, characterIds, shot.voice),
       audioUrl: shot.audioUrl ?? undefined,
       duration: shot.duration,
     };

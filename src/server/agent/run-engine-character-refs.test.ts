@@ -134,6 +134,58 @@ describe("advanceRunLoop · 自主链路出场角色与定妆照", () => {
     warn.mockRestore();
   });
 
+  it("分镜步：五锚同场景逐字继承、场景切换采用模型新值，并写台词与接力来源", async () => {
+    const anchors = {
+      ambience: "雨声",
+      geography: "天台",
+      light: "逆光",
+      timeOfDay: "黄昏",
+      wardrobe: "红外套",
+    };
+    const nextAnchors = { ...anchors, geography: "街道", light: "霓虹", timeOfDay: "夜晚" };
+    completeLLMStructured.mockResolvedValueOnce([
+      {
+        anchors,
+        sceneHeading: "场景1 · 天台（黄昏）",
+        description: "日景",
+        characterNames: ["小明"],
+        dialogue: "走",
+        durationSec: 4,
+      },
+      {
+        anchors: { ...anchors, light: "模型改字" },
+        sceneHeading: "场景1 · 天台（黄昏）",
+        description: "特写",
+        characterNames: ["小明"],
+        dialogue: "停",
+        durationSec: 3,
+      },
+      {
+        anchors: nextAnchors,
+        sceneHeading: "场景2 · 街道（夜晚）",
+        description: "转场",
+        characterNames: ["小明"],
+        durationSec: 2,
+      },
+    ]);
+    await seed(
+      { scriptMarkdown: "# 剧本", characters: [{ id: "c1", name: "小明" }] },
+      { status: "running", approvalMode: "stage" },
+    );
+    await advanceRunLoop(USER, PROJ);
+    const shots = (await readRow())?.shots;
+    assertRecordArray(shots, "shots");
+    expect(shots).toHaveLength(3);
+    expect(shots[0]?.anchors).toEqual(anchors);
+    expect(shots[1]?.anchors).toEqual(anchors);
+    expect(shots[2]?.anchors).toEqual(nextAnchors);
+    expect(shots[0]?.dialogue).toBe("走");
+    expect(shots[1]?.dialogue).toBe("停");
+    expect(shots[0]?.continuityFromShotId).toBeUndefined();
+    expect(shots[1]?.continuityFromShotId).toBe(shots[0]?.id);
+    expect(shots[2]?.continuityFromShotId).toBe(shots[1]?.id);
+  });
+
   it("逐镜生图：镜头带角色 ⇒ 参考图含定妆照（角色一致性在自主链路可达）", async () => {
     await seed(
       {
