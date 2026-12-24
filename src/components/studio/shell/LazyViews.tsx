@@ -20,9 +20,9 @@ import type { ComponentType } from "react";
 
 import { reloadOnceForChunkError } from "~/lib/shell/lazy-chunk-recovery";
 
-import { withViewOpenReport } from "./ViewOpenReport";
+import { withViewOpenReport } from "../ViewOpenReport";
 import { registerLazyViewLoader } from "./lazy-view-prefetch";
-import type { WorkspaceView } from "./NavItems";
+import type { WorkspaceView } from "../NavItems";
 
 /** 已登记的懒加载视图 —— WorkspaceViewStack 靠它免掉外层重复包一层打开计时。 */
 const LAZY_VIEWS = new Set<WorkspaceView>();

@@ -20,7 +20,7 @@ import {
   ProjectOutputs,
   ResourceLibrary,
   WorkshopPipeline,
-} from "~/components/studio/LazyViews";
+} from "~/components/studio/shell/LazyViews";
 import { useProjectHome } from "../project-home/hooks/use-project-home";
 import type { WorkspaceView } from "../NavItems";
 import type { Tab } from "~/components/workshop/stage-config";

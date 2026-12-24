@@ -16,7 +16,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
-import { RenameProjectDialog } from "./RenameProjectDialog";
+import { RenameProjectDialog } from "../RenameProjectDialog";
 import { CanvasGlyph } from "~/components/ui/canvas-glyph";
 import { cn } from "~/lib/utils";
 import {
@@ -27,10 +27,10 @@ import {
   SidebarMenuItem,
 } from "~/components/ui/sidebar";
 
-import { PROJECTS_ENTRY, type WorkspaceView } from "./NavItems";
-import { SidebarRowClose } from "./SidebarRowClose";
-import { useToast } from "./ToastProvider";
-import { isTabClosable, type ViewTab } from "./canvas/workspace-tabs";
+import { PROJECTS_ENTRY, type WorkspaceView } from "../NavItems";
+import { SidebarRowClose } from "../SidebarRowClose";
+import { useToast } from "../ToastProvider";
+import { isTabClosable, type ViewTab } from "../canvas/workspace-tabs";
 
 /* 打开态胶片的 class（全局导航项 / 项目行共用，#5040 定位、#5059 悬浮拉宽、
  * #5566 折叠档收成图标方形、#5649 折叠档不再变大、#6390 收进按钮内容盒）：

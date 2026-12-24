@@ -19,7 +19,7 @@ import { FolderOpen, Plus, Search, X } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { EmptyState } from "~/components/ui/empty-state";
-import { DocumentFrame } from "~/components/studio/ViewContainer";
+import { DocumentFrame } from "~/components/studio/shell/ViewContainer";
 import { BreadcrumbPath } from "~/components/ui/breadcrumb-path";
 import { DisplayDensityToggle } from "~/components/ui/display-density-toggle";
 import { Hint } from "~/components/ui/hint";

@@ -248,7 +248,7 @@ describe("验收：词表仍收敛「新建项目」，真仓库已清零（#635
       {
         "docs/PRODUCT.md": VOCAB,
         "src/components/studio/HomePage.tsx": "export const a = <span>新建画布项目</span>;",
-        "src/components/studio/WorksGallery.tsx": "export const b = <span>新建创作</span>;",
+        "src/components/studio/shell/WorksGallery.tsx": "export const b = <span>新建创作</span>;",
       },
       (root) => {
         const result = copy.collectCopyCandidates({ root });

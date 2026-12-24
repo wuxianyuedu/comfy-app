@@ -14,8 +14,8 @@
  * 拖拽区铺满标题栏，双击空白 = 最大化 / 还原（与系统标题栏一致）。 */
 
 import { WINDOW_CHROME_CLASS } from "~/lib/full-screen-layer";
-import { useStartupForeground } from "./hooks/use-startup-foreground";
-import { useTitleBarDrag, useWindowMaximized, WindowControls } from "./WindowControls";
+import { useStartupForeground } from "../hooks/use-startup-foreground";
+import { useTitleBarDrag, useWindowMaximized, WindowControls } from "../WindowControls";
 
 /**
  * 窗口控制按钮（最小化 / 最大化-还原 / 关闭）在 `./WindowControls` ——

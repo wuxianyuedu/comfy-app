@@ -95,7 +95,7 @@ export const reactDoctorLedgerOverridesPart = [
       "src/app/[(]main[)]/settings/components/ProviderModelDialog.tsx",
       "src/app/workspace/page.tsx",
       "src/components/feedback/FeedbackDialog.tsx",
-      "src/components/studio/AppShell.tsx",
+      "src/components/studio/shell/AppShell.tsx",
       "src/components/studio/models/ModelTagManager.tsx",
       "src/components/studio/canvas/ProjectCanvas.tsx",
       "src/components/studio/workflow/WorkflowIOPreviewPanel.tsx",
@@ -355,7 +355,7 @@ export const reactDoctorLedgerOverridesPart = [
   {
     /* `no-adjust-state-on-prop-change`：6 份（2026-12-10 探针）。逐字路径，新增文件不继承。 */
     files: [
-      "src/components/studio/HeavyViewGate.tsx",
+      "src/components/studio/shell/HeavyViewGate.tsx",
       "src/components/studio/characters/hooks/use-character-paging.ts",
       "src/components/studio/onboarding/OnboardingWizard.tsx",
       "src/components/studio/project-canvas/hooks/use-task-step-log-stream.ts",

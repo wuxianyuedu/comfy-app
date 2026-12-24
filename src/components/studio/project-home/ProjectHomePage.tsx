@@ -10,7 +10,7 @@ import { AuroraBackdrop } from "~/components/ui/aurora-background";
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
 import { ProgressBar } from "~/components/ui/progress-bar";
-import { DocumentFrame } from "~/components/studio/ViewContainer";
+import { DocumentFrame } from "~/components/studio/shell/ViewContainer";
 import { RunControlBar } from "~/components/agent-run/RunControlBar";
 import type { WorkspaceView } from "../NavItems";
 import { ProjectHomeStatus } from "./ProjectHomeStatus";

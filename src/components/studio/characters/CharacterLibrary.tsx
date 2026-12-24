@@ -10,7 +10,7 @@
  */
 import { useMemo, useState } from "react";
 
-import { DocumentFrame } from "~/components/studio/ViewContainer";
+import { DocumentFrame } from "~/components/studio/shell/ViewContainer";
 import { pageHeaderTitle } from "~/components/studio/NavItems";
 import { AuroraBackdrop } from "~/components/ui/aurora-background";
 import { PageHeader } from "~/components/ui/page-header";

@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 
-import { AppShell } from "~/components/studio/AppShell";
-import { WorksGallery } from "~/components/studio/WorksGallery";
-import { DocumentFrame, WorkspaceFrame } from "~/components/studio/ViewContainer";
+import { AppShell } from "~/components/studio/shell/AppShell";
+import { WorksGallery } from "~/components/studio/shell/WorksGallery";
+import { DocumentFrame, WorkspaceFrame } from "~/components/studio/shell/ViewContainer";
 import type { Edge } from "@xyflow/react";
 
 import {

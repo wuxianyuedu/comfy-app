@@ -99,7 +99,7 @@ export const reactDoctorLedgerOverridesPart = [
   },
   {
     files: [
-      "src/components/studio/AppShellSidebarProjects.tsx",
+      "src/components/studio/shell/AppShellSidebarProjects.tsx",
       "src/components/studio/assets/AddToAssetLibraryDialog.tsx",
       "src/components/studio/project-canvas/ContentAssetNode.tsx",
     ],

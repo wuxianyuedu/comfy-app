@@ -1,5 +1,5 @@
 import { UIKitGallery } from "~/components/ui/ui-kit-gallery";
-import { APP_VIEWPORT_HEIGHT_CLASS } from "~/components/studio/ViewContainer";
+import { APP_VIEWPORT_HEIGHT_CLASS } from "~/components/studio/shell/ViewContainer";
 
 // 只写本页那一段：根布局的 title.template 会把「· Comfy-APP」补上
 // （最终是「UI 控件总览 · Comfy-APP」），品牌统一在 `src/app/layout.tsx` 收口。

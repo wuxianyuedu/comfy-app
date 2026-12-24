@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
-import { WorksGallery } from "~/components/studio/WorksGallery";
-import { projectScene, useSeededProjects } from "../../../.storybook/screen-frame";
+import { WorksGallery } from "~/components/studio/shell/WorksGallery";
+import { projectScene, useSeededProjects } from "../../../../.storybook/screen-frame";
 
 /**
  * 「项目」页 —— 整屏容器这一族里最省前提的一屏（真读 `canvas-store`、零 tRPC），也是内容侧样板：

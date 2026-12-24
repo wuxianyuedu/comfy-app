@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 import { stripComments } from "../../../../tests/helpers/strip-comments";
 
 const STACK_FILE = path.join(process.cwd(), "src/components/studio/canvas/WorkspaceViewStack.tsx");
-const LAZY_FILE = path.join(process.cwd(), "src/components/studio/LazyViews.tsx");
+const LAZY_FILE = path.join(process.cwd(), "src/components/studio/shell/LazyViews.tsx");
 
 describe("懒加载视图都走分块失败自愈出口（出口在 LazyViews.tsx）", () => {
   const code = stripComments(fs.readFileSync(LAZY_FILE, "utf8"));
@@ -70,7 +70,7 @@ describe("WorkspaceViewStack — 重视图非活跃降级（ISSUE #4677 / #5196 
      * 栈里既不能有名单常量、也不能再按名单取视图，否则脱钩会重演。 */
     expect(code).not.toMatch(/HEAVY_VIEWS/);
     expect(code).toContain("isHeavyView(tab.view)");
-    expect(code).toContain('from "~/components/studio/heavy-view"');
+    expect(code).toContain('from "~/components/studio/shell/heavy-view"');
   });
 
   it("降级的屏经 HeavyViewGate 按页签活跃度降级", () => {

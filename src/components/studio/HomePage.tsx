@@ -6,7 +6,7 @@ import { Button } from "~/components/ui/button";
 import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { EmptyState } from "~/components/ui/empty-state";
-import { DocumentFrame } from "./ViewContainer";
+import { DocumentFrame } from "./shell/ViewContainer";
 import type { RecentProject } from "./hooks/use-recent-projects";
 
 export type { RecentProject } from "./hooks/use-recent-projects";

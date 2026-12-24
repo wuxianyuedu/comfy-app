@@ -8,7 +8,7 @@ import { HistoryListOverlays } from "./HistoryListOverlays";
 import { HistoryViewControls } from "./HistoryViewControls";
 import { estimateHistoryRowHeight, HistoryVirtualCardGrid } from "./HistoryVirtualCardGrid";
 import { AuroraBackdrop } from "~/components/ui/aurora-background";
-import { DocumentFrame } from "~/components/studio/ViewContainer";
+import { DocumentFrame } from "~/components/studio/shell/ViewContainer";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
 import { EmptyState } from "~/components/ui/empty-state";

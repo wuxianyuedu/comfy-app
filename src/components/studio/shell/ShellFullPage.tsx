@@ -5,8 +5,8 @@ import type { ReactNode } from "react";
 import { CHROME_LAYOUT_FULL } from "~/lib/full-screen-layer";
 import { cn } from "~/lib/utils";
 
-import { WindowTitleBar } from "./WindowTitleBar";
-import { useTitleBarTabsActive } from "./hooks/use-title-bar-tabs-active";
+import { WindowTitleBar } from "../WindowTitleBar";
+import { useTitleBarTabsActive } from "../hooks/use-title-bar-tabs-active";
 
 /**
  * 整屏路由页的外壳 —— 错误页 / 404 / 全局错误 / 登录页 / 挂载加载态共用。这些页面显示时替换掉 `app/layout` 的**整个 children**，`ShellTabs`（含 `TitleBar` 与右上角窗口按钮）跟着卸载：ISSUE #1794 的修法（`FULL_PAGE_CLEARANCE_CLASS` 的 `top-title-bar`）让出的是**已不在 DOM 里**的标题行 —— 按钮不是被盖住，是整排消失；正确形态是页面**自带**一条精简标题行（`WindowTitleBar`）。
