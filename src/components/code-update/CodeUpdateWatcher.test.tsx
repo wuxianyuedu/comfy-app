@@ -14,7 +14,7 @@ import {
 } from "~/lib/shell/stale-store-notify";
 
 const toastInfo = vi.hoisted(() => vi.fn());
-vi.mock("~/components/studio/ToastProvider", () => ({
+vi.mock("~/components/studio/panels/ToastProvider", () => ({
   useToast: () => ({
     toast: vi.fn(),
     success: vi.fn(),

@@ -19,9 +19,9 @@ import { Kbd, KbdGroup } from "~/components/ui/kbd";
 import { Separator } from "~/components/ui/separator";
 import { SidebarTrigger } from "~/components/ui/sidebar";
 
-import { useLaunchTimingsEntryHydrate } from "./logs/use-launch-timings-entry";
-import { useLaunchTimingsEntryStore } from "./logs/launch-timings-entry-store";
-import { LaunchTimingsPanel } from "./logs/LaunchTimingsPanel";
+import { useLaunchTimingsEntryHydrate } from "../logs/use-launch-timings-entry";
+import { useLaunchTimingsEntryStore } from "../logs/launch-timings-entry-store";
+import { LaunchTimingsPanel } from "../logs/LaunchTimingsPanel";
 import { ComfyuiViewSwitch } from "./ComfyuiViewSwitch";
 import { NAV_ITEMS, type WorkspaceView } from "./NavItems";
 import { useDevtoolsLauncher } from "./use-devtools-launcher";

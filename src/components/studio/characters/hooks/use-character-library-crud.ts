@@ -8,7 +8,7 @@ import { useCallback } from "react";
 import { useMutation, type QueryClient } from "@tanstack/react-query";
 
 import { runAsyncAction } from "~/lib/async/async-action";
-import type { useToast } from "../../ToastProvider";
+import type { useToast } from "../../panels/ToastProvider";
 import type { useTRPC } from "~/trpc/react";
 import type { CharacterListItem } from "./use-character-library-types";
 

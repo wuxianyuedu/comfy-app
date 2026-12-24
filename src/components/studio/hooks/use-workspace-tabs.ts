@@ -25,7 +25,7 @@ import {
   makeTransientJudge,
   type TransientJudge,
   type WorkspaceView,
-} from "../NavItems";
+} from "../panels/NavItems";
 import { requestProjectSection, sectionFromView } from "../project-workspace/project-sections";
 import type { SidebarTabConfig } from "~/lib/shell/sidebar-tab-behavior";
 import { readSessionStorageItem, writeSessionStorageItem } from "~/lib/browser-storage";

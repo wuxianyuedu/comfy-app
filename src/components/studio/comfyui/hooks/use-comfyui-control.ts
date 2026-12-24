@@ -16,7 +16,7 @@ import { useTRPC } from "~/trpc/react";
 import { useExternalAction } from "~/components/ui/use-external-action";
 import { useViewTabActive } from "~/components/ui/view-tab-active";
 import { useComfyQueue } from "~/components/studio/hooks/use-comfy-queue";
-import { useToast } from "~/components/studio/ToastProvider";
+import { useToast } from "~/components/studio/panels/ToastProvider";
 import { useRuntimeLogSource } from "~/components/studio/logs/use-runtime-log-source";
 import { useComfyStateEvents } from "./use-comfy-state-events";
 import { useComfyOpen } from "./use-comfyui-open";

@@ -9,7 +9,7 @@ import {
   type SegmentSection,
 } from "~/components/ui/segment-popover";
 import { TruncatedText } from "~/components/ui/truncated-text";
-import { TypeChip } from "~/components/studio/TypeChip";
+import { TypeChip } from "~/components/studio/panels/TypeChip";
 import type { AlignMultiple } from "~/lib/media/size-presets";
 
 import { typeDisplay, type EnrichedWidget } from "../workflow/workflow-io";

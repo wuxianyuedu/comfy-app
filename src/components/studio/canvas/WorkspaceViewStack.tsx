@@ -15,12 +15,12 @@ import {
   ModelLibrary,
   HistoryList,
   WorkflowLibrary,
-} from "~/components/studio";
-import type { RecentProject } from "~/components/studio";
+} from "~/components/studio/panels/index";
+import type { RecentProject } from "~/components/studio/panels/index";
 import { ProjectGate } from "~/components/studio/canvas/ProjectGate";
 import { HeavyViewGate } from "~/components/studio/shell/HeavyViewGate";
 import { isHeavyView } from "~/components/studio/shell/heavy-view";
-import { isProjectTab } from "~/components/studio/NavItems";
+import { isProjectTab } from "~/components/studio/panels/NavItems";
 import type { ModelTestRetryPayload } from "~/components/studio/history/history-detail-derive";
 import {
   AccessoryLibraryView,
@@ -44,9 +44,9 @@ import {
 } from "../shell/LazyViews";
 import { ProjectWorkspace } from "../project-workspace/ProjectWorkspace";
 import type { ViewTab } from "./workspace-tabs";
-import type { WorkspaceView } from "../NavItems";
-import { ViewTabActiveProvider } from "../ViewActions";
-import { ViewOpenReport, ViewOpenedAtContext } from "../ViewOpenReport";
+import type { WorkspaceView } from "../panels/NavItems";
+import { ViewTabActiveProvider } from "../panels/ViewActions";
+import { ViewOpenReport, ViewOpenedAtContext } from "../panels/ViewOpenReport";
 import { startLazyViewPrefetch } from "../shell/lazy-view-prefetch";
 
 /* 非活跃视图降级的判据收在 ./heavy-view（默认降级 + 显式例外）：#5196 起不再

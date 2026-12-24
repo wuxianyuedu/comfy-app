@@ -24,7 +24,7 @@ import { WorkflowModelFilterChip } from "./WorkflowModelFilterChip";
 import { WorkflowPickChip } from "./WorkflowPickChip";
 import { WorkflowModePickChip } from "./WorkflowModePickChip";
 import { nodeSeqOf } from "./node-seq";
-import { TypeChip } from "~/components/studio/TypeChip";
+import { TypeChip } from "~/components/studio/panels/TypeChip";
 import {
   WorkflowNodeActionButton,
   WorkflowNodePill,

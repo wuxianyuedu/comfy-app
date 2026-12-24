@@ -9,7 +9,7 @@
  * 放在 components/studio 而非 lib：它是视图栈自己的渲染策略，不构成跨层地基。
  */
 
-import type { WorkspaceView } from "../NavItems";
+import type { WorkspaceView } from "../panels/NavItems";
 
 /**
  * 隐藏期不做降级的视图 —— 默认降级，只有这三屏显式例外。

@@ -15,7 +15,7 @@ const STUDIO = path.join("src", "components", "studio");
 
 /** 已收口的文档型视图。新增同类视图时先加进这张表（漏加会被下面的存在性判据问住）。 */
 const DOCUMENT_VIEWS = [
-  path.join(STUDIO, "HomePage.tsx"),
+  path.join(STUDIO, "panels", "HomePage.tsx"),
   path.join(STUDIO, "project-home", "ProjectHomePage.tsx"),
   path.join(STUDIO, "shell", "WorksGallery.tsx"),
   path.join(STUDIO, "models", "ModelLibrary.tsx"),

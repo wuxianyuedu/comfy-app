@@ -18,7 +18,7 @@ import { Hint } from "~/components/ui/hint";
 import { ModelTestUnencapsulatedNotice } from "./ModelTestUnencapsulatedNotice";
 import { DocumentFrame } from "~/components/studio/shell/ViewContainer";
 import { PageHeader } from "~/components/ui/page-header";
-import { pageHeaderTitle } from "~/components/studio/NavItems";
+import { pageHeaderTitle } from "~/components/studio/panels/NavItems";
 import { sizeSourceForMode } from "~/lib/workflow/workflow-size-source";
 import { requestWorkflowOpen } from "~/lib/workflow/workflow-library-open";
 import { takePendingModelTestOpen } from "~/lib/workflow/model-test-open";

@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { ToastProvider } from "../ToastProvider";
+import { ToastProvider } from "../panels/ToastProvider";
 import { WorksGallery } from "./WorksGallery";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import type { ProjectListEntry } from "~/lib/project-canvas/canvas-store";

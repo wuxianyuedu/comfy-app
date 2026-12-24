@@ -1,6 +1,6 @@
 "use client";
 
-import { CHIP_NEUTRAL_COLOR, Chip } from "../RequiredSummary";
+import { CHIP_NEUTRAL_COLOR, Chip } from "../panels/RequiredSummary";
 import { Hint } from "~/components/ui/hint";
 import { Button } from "~/components/ui/button";
 import type { NodeJsonViewerRequest } from "./workflow-types";

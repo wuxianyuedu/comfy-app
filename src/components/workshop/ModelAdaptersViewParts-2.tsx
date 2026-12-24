@@ -14,7 +14,7 @@ import { ALL_WORKFLOW_TYPES } from "~/lib/workflow/workflow-types";
 import { WorkspaceFrame } from "~/components/studio/shell/ViewContainer";
 import { PageHeader } from "~/components/ui/page-header";
 import { DataLocationBadge } from "~/components/data-location/DataLocationBadge";
-import { pageHeaderTitle } from "~/components/studio/NavItems";
+import { pageHeaderTitle } from "~/components/studio/panels/NavItems";
 import { useModelAdapters } from "./hooks/use-model-adapters";
 import { ModelAdaptersMessageBlock, ModelAdaptersSideNav } from "./ModelAdaptersViewSections";
 import { AdapterCard } from "./model-adapters/AdapterEditorPanels";

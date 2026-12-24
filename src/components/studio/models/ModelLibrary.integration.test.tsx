@@ -5,12 +5,12 @@ import { z } from "zod";
 import { setupTrpcServer } from "../../../../tests/helpers/trpc-msw";
 import { createTestTRPC } from "../../../../tests/helpers/test-trpc";
 import { renderWithProviders } from "../../../../tests/helpers/render-with-providers";
-import { pageHeaderTitle } from "../NavItems";
+import { pageHeaderTitle } from "../panels/NavItems";
 import { ModelLibrary } from "./ModelLibrary";
 
 /* #4236 起 hook 会读 ToastProvider（sync 失败 / 复制反馈 toast）：桩掉，断言不依赖浮层。 */
 const toast = vi.hoisted(() => ({ error: vi.fn(), info: vi.fn(), success: vi.fn() }));
-vi.mock("~/components/studio/ToastProvider", () => ({ useToast: () => toast }));
+vi.mock("~/components/studio/panels/ToastProvider", () => ({ useToast: () => toast }));
 
 /* ModelLibrary 走 trpc.model.list / trpc.model.sync / trpc.model.configList 三条真实 tRPC 管线。
  * 用「可变 behavior」驱动测试 router 在 MSW 网络层提供可控数据/错误，

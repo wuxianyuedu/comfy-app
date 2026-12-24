@@ -18,7 +18,7 @@ const toast = {
   update: vi.fn(),
 };
 
-vi.mock("../../ToastProvider", () => ({ useToast: () => toast }));
+vi.mock("../../panels/ToastProvider", () => ({ useToast: () => toast }));
 
 /** 桩住下载出口与落点查询：这一组测的是「怎么说」，不是「怎么下」。 */
 const io = vi.hoisted(() => ({

@@ -34,8 +34,8 @@ import { useCanvasHydration } from "../project-canvas/hooks/use-canvas-hydration
 import { useProjectPersistence } from "../project-canvas/hooks/use-project-persistence";
 import { useCanvasConnections } from "../project-canvas/hooks/use-canvas-connections";
 import { useCanvasDrop } from "../project-canvas/hooks/use-canvas-drop";
-import { useToast } from "../ToastProvider";
-import { useMiniMapJump } from "../use-mini-map-jump";
+import { useToast } from "../panels/ToastProvider";
+import { useMiniMapJump } from "../panels/use-mini-map-jump";
 import { useRelatedEdgesHighlight } from "./hooks/use-related-edges-highlight";
 import { ProjectEdge } from "../project-canvas/ProjectEdge";
 import { ProjectCanvasOverlays } from "./ProjectCanvasOverlays";

@@ -16,7 +16,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { errorText } from "~/lib/error-message";
 import { useItemAction } from "~/components/ui/use-item-action";
 import type { WorkflowVersionSummary } from "~/lib/workflow/workflow-version";
-import { useToast } from "../../ToastProvider";
+import { useToast } from "../../panels/ToastProvider";
 import { useTRPC } from "~/trpc/react";
 
 export type WorkflowVersionsController = {

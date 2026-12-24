@@ -6,7 +6,7 @@
  */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTRPC } from "~/trpc/react";
-import { useToast } from "~/components/studio/ToastProvider";
+import { useToast } from "~/components/studio/panels/ToastProvider";
 import { runAsyncAction } from "~/lib/async/async-action";
 import { downloadJson } from "~/lib/browser-io";
 import { errorText } from "~/lib/error-message";

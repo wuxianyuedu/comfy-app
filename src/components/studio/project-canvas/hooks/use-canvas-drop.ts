@@ -12,7 +12,7 @@ import { runAsyncAction } from "~/lib/async/async-action";
 import { importOutputAsInput } from "~/lib/project-canvas/canvas-api";
 import { defaultData, type CanvasNodeType, type NodeKind } from "~/lib/project-canvas/canvas-types";
 import { isPlainRecord } from "~/lib/is-record";
-import { useToast } from "~/components/studio/ToastProvider";
+import { useToast } from "~/components/studio/panels/ToastProvider";
 import { MEDIA_DRAG_MIME, type MediaDragPayload } from "~/components/ui/media-drag-source";
 
 export type UseCanvasDropArgs = {

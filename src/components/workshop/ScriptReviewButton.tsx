@@ -11,7 +11,7 @@ import { getActiveId } from "~/lib/project-canvas/canvas-store";
 import { rubricFor } from "~/lib/production/review-rubrics";
 import type { HumanVerdict } from "~/lib/production/review-types";
 import { setScriptHumanVerdict } from "~/lib/production/run-client";
-import { useToast } from "~/components/studio/ToastProvider";
+import { useToast } from "~/components/studio/panels/ToastProvider";
 
 import { HumanVerdictRow } from "./HumanVerdictRow";
 import { ReviewVerdictDialogButton } from "./ReviewVerdictDialogButton";

@@ -8,7 +8,7 @@
 import { CanvasGlyph } from "~/components/ui/canvas-glyph";
 import { Trash2 } from "lucide-react";
 
-import { useToast } from "../ToastProvider";
+import { useToast } from "../panels/ToastProvider";
 import { AuroraBackdrop } from "~/components/ui/aurora-background";
 import { DocumentFrame } from "~/components/studio/shell/ViewContainer";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
@@ -19,7 +19,7 @@ import { TruncatedText } from "~/components/ui/truncated-text";
 import { TimeAgo } from "~/components/ui/time-ago";
 import { PageHeader } from "~/components/ui/page-header";
 import type { ProjectOrigin } from "~/lib/project-canvas/canvas-store";
-import { PROJECTS_ENTRY } from "../NavItems";
+import { PROJECTS_ENTRY } from "../panels/NavItems";
 import { useWorksGallery } from "../works/hooks/use-works-gallery";
 import { Hint } from "~/components/ui/hint";
 

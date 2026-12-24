@@ -26,7 +26,7 @@ const trpcStub = {
 const toast = { info: vi.fn(), error: vi.fn(), success: vi.fn() };
 
 vi.mock("~/trpc/react", () => ({ useTRPC: () => trpcStub }));
-vi.mock("../../ToastProvider", () => ({ useToast: () => toast }));
+vi.mock("../../panels/ToastProvider", () => ({ useToast: () => toast }));
 vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
   useQuery: () => ({ data: undefined, isSuccess: false, isPending: false, isFetching: false }),

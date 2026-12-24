@@ -48,7 +48,7 @@ const ANCHORS_FILE = "e2e/support/home-anchors.ts";
 
 /** 锚点常量 → 它锚的那一屏的产品源码（字符串级归属，一处一个出处）。 */
 const LABEL_TO_PRODUCT_SOURCE: Record<string, string> = {
-  HOME_ENTRY_CARD_LABEL: "src/components/studio/HomePage.tsx",
+  HOME_ENTRY_CARD_LABEL: "src/components/studio/panels/HomePage.tsx",
 };
 
 const anchorsSource = readFileSync(path.join(ROOT, ANCHORS_FILE), "utf8");

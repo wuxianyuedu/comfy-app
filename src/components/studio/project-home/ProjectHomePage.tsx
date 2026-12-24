@@ -12,7 +12,7 @@ import { Hint } from "~/components/ui/hint";
 import { ProgressBar } from "~/components/ui/progress-bar";
 import { DocumentFrame } from "~/components/studio/shell/ViewContainer";
 import { RunControlBar } from "~/components/agent-run/RunControlBar";
-import type { WorkspaceView } from "../NavItems";
+import type { WorkspaceView } from "../panels/NavItems";
 import { ProjectHomeStatus } from "./ProjectHomeStatus";
 import { SeriesOrganizer } from "./SeriesOrganizer";
 import { useProjectHome } from "./hooks/use-project-home";

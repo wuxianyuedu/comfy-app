@@ -10,7 +10,7 @@
 import { useState } from "react";
 
 import { DocumentFrame } from "~/components/studio/shell/ViewContainer";
-import { pageHeaderTitle } from "~/components/studio/NavItems";
+import { pageHeaderTitle } from "~/components/studio/panels/NavItems";
 import { PageHeader } from "~/components/ui/page-header";
 import { SettingsCard } from "~/components/ui/settings-card";
 import { RuntimeLogBox } from "~/components/studio/logs/RuntimeLogBox";

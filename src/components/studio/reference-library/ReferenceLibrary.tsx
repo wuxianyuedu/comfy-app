@@ -7,11 +7,11 @@ import { copyText } from "~/lib/browser-io";
 import { copyFailureText } from "~/components/ui/use-copy-feedback";
 
 import { DocumentFrame } from "~/components/studio/shell/ViewContainer";
-import { pageHeaderTitle } from "~/components/studio/NavItems";
+import { pageHeaderTitle } from "~/components/studio/panels/NavItems";
 import { AuroraBackdrop } from "~/components/ui/aurora-background";
 import { PageHeader } from "~/components/ui/page-header";
 
-import { useToast } from "~/components/studio/ToastProvider";
+import { useToast } from "~/components/studio/panels/ToastProvider";
 
 import { useReferenceLibrary } from "./hooks/use-reference-library";
 import {

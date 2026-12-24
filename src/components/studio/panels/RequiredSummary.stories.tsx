@@ -5,7 +5,7 @@ import {
   Chip,
   FrontendOnlyBadge,
   RequiredSummary,
-} from "~/components/studio/RequiredSummary";
+} from "~/components/studio/panels/RequiredSummary";
 import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 
 /**

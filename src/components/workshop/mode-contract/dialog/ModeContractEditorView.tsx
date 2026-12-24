@@ -10,7 +10,7 @@ import type { ModeContractEditorController } from "../hooks/use-mode-contract-ed
 import type { ModeUsage } from "../hooks/use-mode-contract-usage";
 import { PageHeader } from "~/components/ui/page-header";
 import { SectionLabel } from "~/components/ui/section-label";
-import { pageHeaderTitle } from "~/components/studio/NavItems";
+import { pageHeaderTitle } from "~/components/studio/panels/NavItems";
 import { SideNavShell } from "~/components/workshop/SideNavShell";
 import { ModeContractModeNav } from "./ModeContractModeNav";
 import { ModeContractDraftPanel } from "./ModeContractEditorViewParts-2";
