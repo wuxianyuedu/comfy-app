@@ -16,36 +16,6 @@ const { readStagedPaths, isUnderAny } = require("./gate-scan-read.cjs");
 
 /* 合并态两个读取手与 gate-scan-read 同理**保留裸 spawnSync、不引仓内模块**
  * （沙箱拷贝自测只带判据本体，见 gate-repo-boilerplate 那条的口径）。 */
-function mergeInProgress() {
-  const r = spawnSync("git", ["rev-parse", "--verify", "MERGE_HEAD"], {
-    cwd: ROOT,
-    encoding: "utf8",
-    timeout: 15_000,
-  });
-  return r.status === 0 && typeof r.stdout === "string" && r.stdout.trim() !== "";
-}
-
-/** @returns {Set<string> | null} 与 MERGE_HEAD 逐字不同的暂存路径；读不到 ⇒ null */
-function stagedDifferingFromMergeHead() {
-  const r = spawnSync(
-    "git",
-    ["-c", "core.quotePath=false", "diff", "--cached", "MERGE_HEAD", "--name-only"],
-    {
-      cwd: ROOT,
-      encoding: "utf8",
-      timeout: 30_000,
-    },
-  );
-  if (r.status !== 0) {
-    return null;
-  }
-  return new Set(
-    (r.stdout || "")
-      .split(/\r?\n/)
-      .filter(Boolean)
-      .map((f) => f.replaceAll("\\", "/")),
-  );
-}
 
 const ROOT = path.resolve(__dirname, "..", "..");
 const MAX_IMPORTS = 25;
@@ -374,4 +344,35 @@ function main(parsed, opts = {}) {
 module.exports = { main, scanFile, inScanScope };
 if (require.main === module) {
   process.exit(main());
+}
+
+function mergeInProgress() {
+  const r = spawnSync("git", ["rev-parse", "--verify", "MERGE_HEAD"], {
+    cwd: ROOT,
+    encoding: "utf8",
+    timeout: 15_000,
+  });
+  return r.status === 0 && typeof r.stdout === "string" && r.stdout.trim() !== "";
+}
+
+/** @returns {Set<string> | null} 与 MERGE_HEAD 逐字不同的暂存路径；读不到 ⇒ null */
+function stagedDifferingFromMergeHead() {
+  const r = spawnSync(
+    "git",
+    ["-c", "core.quotePath=false", "diff", "--cached", "MERGE_HEAD", "--name-only"],
+    {
+      cwd: ROOT,
+      encoding: "utf8",
+      timeout: 30_000,
+    },
+  );
+  if (r.status !== 0) {
+    return null;
+  }
+  return new Set(
+    (r.stdout || "")
+      .split(/\r?\n/)
+      .filter(Boolean)
+      .map((f) => f.replaceAll("\\", "/")),
+  );
 }
