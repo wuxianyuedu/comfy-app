@@ -100,7 +100,6 @@ export const parityOverridesB = [
   {
     files: [
       "scripts/gates/check-docs-api.cjs",
-      "scripts/gates/check-format.cjs",
       "scripts/gates/check-theme-colors.cjs",
       "scripts/ci/ci-build-readout.mjs",
       "scripts/ci/ci-toolchain-pnpm.mjs",

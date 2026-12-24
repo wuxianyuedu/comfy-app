@@ -649,9 +649,11 @@ describe("oxfmt 格式：本地判 + 本地修，平台只判（ISSUE #2610）",
     /* 这一条原住在上面那组里（与 `check-ui-primitives` 并列）；它随 ISSUE #2010
      * 跟着这一步一起搬过来 —— 判据自己的身体没变，与它在哪个执行者手里无关。 */
     const fmt = readFileSync(FORMAT_GATE, "utf8");
+    const support = readFileSync(join(REPO_ROOT, "scripts", "gates", "format-support.cjs"), "utf8");
+    const body = `${fmt}\n${support}`;
     expect(
-      fmt.includes("GLOB_RES.some") && fmt.includes("IGNORE_RES.some"),
-      "check-format.cjs 的扫描面判定没有由 GLOBS / IGNORE_GLOBS 现算 —— " +
+      body.includes("GLOB_RES.some") && body.includes("IGNORE_RES.some"),
+      "check-format 判据的扫描面判定没有由 GLOBS / IGNORE_GLOBS 现算 —— " +
         "手抄一份目录清单就会与 IGNORE_GLOBS 漂移",
     ).toBe(true);
   });
