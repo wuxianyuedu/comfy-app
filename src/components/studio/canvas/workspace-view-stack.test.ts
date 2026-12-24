@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 
 import { stripComments } from "../../../../tests/helpers/strip-comments";
 
-const STACK_FILE = path.join(process.cwd(), "src/components/studio/WorkspaceViewStack.tsx");
+const STACK_FILE = path.join(process.cwd(), "src/components/studio/canvas/WorkspaceViewStack.tsx");
 const LAZY_FILE = path.join(process.cwd(), "src/components/studio/LazyViews.tsx");
 
 describe("懒加载视图都走分块失败自愈出口（出口在 LazyViews.tsx）", () => {
