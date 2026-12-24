@@ -24,13 +24,8 @@ import type { probeFilm } from "./film-quality";
 import { checkFilmAudit, runFilmAudit } from "./film-audit";
 import type { FilmAudit } from "./film-audit";
 import { isFFmpegAvailable, runFFmpeg } from "./compose-ffmpeg";
-import {
-  anchorIssues,
-  continuityIssues,
-  normalizeAnchors,
-  normalizeSegments,
-  selectedSegment,
-} from "~/lib/workshop/segments";
+import { anchorIssues, continuityIssues, normalizeAnchors } from "~/lib/workshop/segments";
+import { effectiveShotDuration, selectedShotSegment } from "~/lib/film/shot-timing";
 
 type ComposeFilmRow = NonNullable<Awaited<ReturnType<typeof filmRepository.findById>>>;
 type ComposeShotRow = Awaited<ReturnType<typeof filmShotRepository.listByFilm>>[number];
@@ -206,12 +201,9 @@ async function renderOneShot(args: RenderShotArgs): Promise<number> {
     });
   }
   const segOut = path.join(tmpDir, `seg_${index}.mp4`);
-  const segment = selectedSegment(normalizeSegments(asRecord(shot.params)?.segments));
+  const segment = selectedShotSegment(shot);
   const start = segment?.start ?? 0;
-  const dur =
-    segment === null
-      ? (shot.duration ?? film.framesPerShot / film.fps)
-      : Math.max(0.1, segment.end - segment.start);
+  const dur = effectiveShotDuration(shot, film);
   if (segment !== null) {
     await appendFilmLog(
       id,

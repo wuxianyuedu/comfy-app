@@ -1,27 +1,36 @@
 import { asRecord } from "~/lib/is-record";
 import { artifactDiskPath, generatedRoot } from "~/lib/media/output-paths";
+import { shotTimingOf, type FilmTimingSpec } from "~/lib/film/shot-timing";
 import type { WordTiming } from "./compose-steps";
 import { audioPathOfParams, type DialogueTrack } from "./voice-track";
 
-/** 逐镜对白轨：只收有配音产物的镜头，按拼接时长累加起点；
- *  关闭对白时返回空数组，静音镜缺席，不让空音轨把整条 amix 拖成静音。 */
+/** 逐镜对白轨：只收有配音产物的镜头，按有效时长累加起点；选段镜头按同一区间
+ *  裁剪对白音轨（起点偏移 = 选段起点的原片秒数）。关闭对白时返回空数组，
+ *  静音镜缺席，不让空音轨把整条 amix 拖成静音。 */
 export function collectDialogueTracks(
   shots: ReadonlyArray<{ duration: number | null; params: unknown }>,
-  fallbackDuration: number,
+  film: FilmTimingSpec,
   enabled: boolean,
   starts?: ReadonlyArray<number>,
 ): Array<DialogueTrack> {
   const tracks: Array<DialogueTrack> = [];
   let cursor = 0;
   for (const [index, shot] of (enabled ? shots : []).entries()) {
+    const timing = shotTimingOf(shot, film);
     const audioUrl = audioPathOfParams(shot.params);
     if (audioUrl !== null) {
       const disk = artifactDiskPath(audioUrl, generatedRoot());
       if (disk !== null) {
-        tracks.push({ file: disk, start: starts?.[index] ?? cursor });
+        tracks.push({
+          file: disk,
+          start: starts?.[index] ?? cursor,
+          ...(timing.segment === null
+            ? {}
+            : { duration: timing.duration, trimStart: timing.offset }),
+        });
       }
     }
-    cursor += shot.duration ?? fallbackDuration;
+    cursor += timing.duration;
   }
   return tracks;
 }

@@ -269,6 +269,32 @@ export function buildSubtitleCuesForShot(input: {
   return splitDurationByWeight(sentences, duration, 0);
 }
 
+/** 选段裁剪后把相对原镜的词级时间轴平移并裁到选段窗口内（秒）。 */
+export function trimSubtitleWordTimings(
+  words: ReadonlyArray<SubtitleWordTiming>,
+  window: { duration: number; offset: number },
+): Array<SubtitleWordTiming> {
+  const offset = Number.isFinite(window.offset) && window.offset > 0 ? window.offset : 0;
+  const duration = Number.isFinite(window.duration) && window.duration > 0 ? window.duration : 0;
+  if (duration <= 0) {
+    return [];
+  }
+  const result: Array<SubtitleWordTiming> = [];
+  for (const word of words) {
+    const start = word.start - offset;
+    const end = word.end - offset;
+    if (end <= 0 || start >= duration) {
+      continue;
+    }
+    result.push({
+      end: roundSeconds(Math.min(duration, end)),
+      start: roundSeconds(Math.max(0, start)),
+      text: word.text,
+    });
+  }
+  return result;
+}
+
 /** 多镜字幕：按镜序累加全局时间轴，空台词镜不占字幕条但推进时间轴。 */
 export function buildFilmSubtitleCues(
   shots: ReadonlyArray<{
