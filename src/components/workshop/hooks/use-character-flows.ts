@@ -70,20 +70,23 @@ export function newCharacter(): Character {
     params: {},
   };
 }
+type ExtractPrecondition = { kind: "error"; message: string } | { kind: "settings" } | null;
+
 /** 提取前置条件：缺剧本 / 缺模型配置 / 未选生效模型时给出对应出口 */
 function resolveExtractPrecondition(input: {
   config: LLMConfigView | null;
   extractChannelValue: string;
   script: string;
-}): string | "settings" | null {
+}): ExtractPrecondition {
   if (!input.script) {
-    return "未获取到剧本文本,请先在「剧本」阶段编写或编辑剧本";
+    return { kind: "error", message: "未获取到剧本文本,请先在「剧本」阶段编写或编辑剧本" };
   }
   if (!input.config) {
-    return "settings";
+    return { kind: "settings" };
   }
   /* 没有生效文本模型时不发空 model 请求。 */
-  return effectiveModelError(input.extractChannelValue, input.config);
+  const missing = effectiveModelError(input.extractChannelValue, input.config);
+  return missing === null ? null : { kind: "error", message: missing };
 }
 
 export function useCharacterExtractFlow(input: {
@@ -138,12 +141,12 @@ export function useCharacterExtractFlow(input: {
       extractChannelValue,
       script,
     });
-    if (precondition === "settings") {
-      openSettings();
-      return;
-    }
     if (precondition !== null) {
-      cacheExtractPatch({ error: precondition });
+      if (precondition.kind === "settings") {
+        openSettings();
+      } else {
+        cacheExtractPatch({ error: precondition.message });
+      }
       return;
     }
     cacheExtractPatch({
