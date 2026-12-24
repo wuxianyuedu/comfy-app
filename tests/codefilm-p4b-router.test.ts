@@ -148,4 +148,23 @@ describe("codeFilm / P4-B 路由", () => {
     const result = await caller.compose({ filmId: film.id });
     expect(result.outputUrl).toContain("codefilm_");
   });
+
+  it("机器面四口：startRender / renderStatus / cancelFilmRender / filmResult", async () => {
+    const started = await caller.startRender({ contract: CONTRACT, title: "机器面" });
+    expect(started.ok).toBe(true);
+    expect(started.filmId).not.toBe("");
+    expect(started.shots.length).toBeGreaterThan(0);
+
+    const status = await caller.renderStatus({ filmId: started.filmId });
+    expect(status.ok).toBe(true);
+    expect(status.outcome).toBe("pending");
+
+    const cancelled = await caller.cancelFilmRender({ renderId: "render-1" });
+    expect(cancelled.ok).toBe(true);
+
+    const film = await caller.filmResult({ filmId: started.filmId });
+    expect(film.ok).toBe(true);
+    expect(film.filmId).toBe(started.filmId);
+    expect(Array.isArray(film.shots)).toBe(true);
+  });
 });
