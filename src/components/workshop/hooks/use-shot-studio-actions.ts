@@ -15,23 +15,22 @@ import type { Shot } from "~/lib/workshop/types";
 type GenerateShot = (shot: Shot) => Promise<string | null>;
 
 export function useShotStudioCounts(shots: Array<Shot>) {
-  return {
-    busyCount: useMemo(() => shots.filter((s) => s.status === "running").length, [shots]),
-    doneCount: useMemo(
-      () => shots.filter((s) => s.imageUrl !== undefined && s.imageUrl !== "").length,
-      [shots],
-    ),
-    failedCount: useMemo(() => shots.filter((s) => s.status === "failed").length, [shots]),
-    pending: useMemo(
-      () =>
-        shots.filter(
-          (s) =>
-            (s.imageUrl === undefined || s.imageUrl === "") &&
-            (s.status === "idle" || s.status === "failed"),
-        ),
-      [shots],
-    ),
-  };
+  const busyCount = useMemo(() => shots.filter((s) => s.status === "running").length, [shots]);
+  const doneCount = useMemo(
+    () => shots.filter((s) => s.imageUrl !== undefined && s.imageUrl !== "").length,
+    [shots],
+  );
+  const failedCount = useMemo(() => shots.filter((s) => s.status === "failed").length, [shots]);
+  const pending = useMemo(
+    () =>
+      shots.filter(
+        (s) =>
+          (s.imageUrl === undefined || s.imageUrl === "") &&
+          (s.status === "idle" || s.status === "failed"),
+      ),
+    [shots],
+  );
+  return { busyCount, doneCount, failedCount, pending };
 }
 
 export function useShotGacha({
