@@ -1617,15 +1617,28 @@
 
 ## 10. 控制台（FR-CS）
 
-#### FR-CS-01 预设命令七组
+#### FR-CS-01 预设与动作八组
 
 - 状态：已上线
-- 需求：控制台提供预设命令：质量门禁 / 数据库 / 启动与端口 / 版本库（只读）/
-  诊断 / 规范与文档等七组。
+- 需求：控制台提供预设：AI 成片（动作型）/ 质量门禁 / 数据库 / 启动与端口 / 版本库（只读）/
+  诊断 / 规范与文档 / 端到端与产物等八组。
 - 行为与验收：预设清单唯一出处 `console-catalog.ts`；版本库组全部只读
-  （不提供写操作的预设）。
+  （不提供写操作的预设）；动作型预设（`kind: "action"`）没有 `command`、不经过
+  `parseConsoleLine`，点击直接触发应用动作（如 `run.start`）。
 - 落点：`src/lib/console/console-catalog.ts`、
   `src/components/console/ConsoleView.tsx`
+
+#### FR-CS-06 应用内发起自主成片
+
+- 状态：已上线
+- 需求：不写代码的用户在控制台顶部最小表单里选项目、写一句话创意、选择是否自动评审后
+  一键发起自主成片，并跳到项目主页操纵台看进度；`run` 在服务端推进，不受单条命令
+  10 分钟上限与切走视图回收影响。
+- 行为与验收：发起走 tRPC `run.start`（不是控制台命令），成功跳到所选项目主页；
+  左侧「AI 成片」动作型预设与表单走同一条发起路径，不进入命令解析。
+- 落点：`src/components/console/ConsoleAgentFilmForm.tsx`、
+  `src/components/console/hooks/use-console-agent-film.ts`、
+  `docs/guide-non-developer.md`
 
 #### FR-CS-02 执行与 SSE 输出
 

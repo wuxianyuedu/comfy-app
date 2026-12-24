@@ -130,6 +130,12 @@ export type AppEvents = {
    * `src/lib`，不得反向依赖视图层（§18 硬规则 22）—— 合法性由订阅侧按已有枚举收敛。
    */
   "workspace:navigate": { section?: string; view: string };
+  /**
+   * 请求打开某个项目的项目主页（先水合服务端行、设活跃、落到「主页」页签）。
+   * 触发方是控制台的「AI 成片」动作型预设 / 表单，订阅侧在 `workspace/page.tsx`
+   * （它握有 `handleOpenServerProject`）；视图栈不为此多穿一层 props。
+   */
+  "workspace:open-project": { projectId: string };
 };
 
 /** 应用事件名的联合类型。 */
@@ -164,6 +170,8 @@ const PAYLOAD_VALIDATORS: { [K in AppEventName]: (value: unknown) => value is Ap
     isRecord(value) &&
     typeof value.view === "string" &&
     (value.section === undefined || typeof value.section === "string"),
+  "workspace:open-project": (value): value is AppEvents["workspace:open-project"] =>
+    isRecord(value) && typeof value.projectId === "string",
 };
 
 /**
