@@ -125,8 +125,6 @@ const NON_REQUEST_ADDRESS: Record<string, string> = {
  *  改按整条规范地址登记后，新写 `${...}/api/x` 会先红、由人判断是不是上游。段里 `*` 是模板插值折出
  *  的通配段（`/api/history/*`）且只能变短：本应用若在同名路径立了 handler，陈旧判据会把它点名。 */
 const UPSTREAM_SERVICE_ADDRESS: Record<string, string> = {
-  "/api/prompt":
-    "本机 ComfyUI 的提交队列口（`src/server/workshop/comfyui.ts` 把 prompt 图 POST 进去）。上游是 `http://127.0.0.1:<comfy port>`，不是本应用。",
   "/api/history/*":
     "本机 ComfyUI 的单条执行历史（`${comfyBase()}/api/history/${promptId}`，`client.ts` 与 `comfyui.ts` 两处）。尾段是 promptId，归上游的路由形状。",
   "/api/view":
@@ -171,7 +169,7 @@ function isUpstreamAddress(literal: string): boolean {
  *
  *  `}` 那一档是模板形态 `` `${base}/api/x` ``。它以前被整类豁免，理由是「前面是
  *  `}` 的一定是外部服务」—— 那次豁免放走了一条真事故（见文件头）。现在默认判，
- *  上游那十条由 `UPSTREAM_SERVICE_ADDRESS` 逐条放行。 */
+ *  上游那批由 `UPSTREAM_SERVICE_ADDRESS` 逐条放行。 */
 function endpointsOf(text: string): Array<string> {
   return [...text.matchAll(/["'`}]\/api\/[^"'`\s]*/g)].map((m) => m[0].slice(1));
 }
@@ -268,13 +266,15 @@ describe("REST 地址都要有落点：客户端写的每个 /api/... 必须命�
     expect(endpointsOf(stripComments('// 见 "/api/nope"'))).toEqual([]);
     /* 模板形态现在**进**扫描面：`}` 不再是整类豁免。这一条就是本次改动的判据面 ——
      * 上游那一档随后由 `UPSTREAM_SERVICE_ADDRESS` 逐条放行，而不是靠语法。 */
-    expect(endpointsOf("fetch(`${base}/api/prompt`)")).toEqual(["/api/prompt"]);
+    expect(endpointsOf("fetch(`${base}/api/history/${promptId}`)")).toEqual([
+      "/api/history/${promptId}",
+    ]);
     expect(endpointsOf('fetch(`${comfyBase()}/api/view?filename=a.png")')).toEqual([
       "/api/view?filename=a.png",
     ]);
     // 未登记的上游形态照旧要点名：登记表的粒度是整条地址，不是「有 `${` 就放过」
-    expect(isUpstreamAddress("/api/prompt")).toBe(true);
-    expect(isUpstreamAddress("/api/promptx")).toBe(false);
+    expect(isUpstreamAddress("/api/view")).toBe(true);
+    expect(isUpstreamAddress("/api/viewx")).toBe(false);
     expect(isUpstreamAddress("/api/history/${promptId}")).toBe(true);
     // 通配段不放宽前缀：`/api/history`（不带 id）没登记过，照样判
     expect(isUpstreamAddress("/api/history")).toBe(false);

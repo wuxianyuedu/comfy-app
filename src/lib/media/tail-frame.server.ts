@@ -32,8 +32,3 @@ export async function runFrameFfmpeg(args: Array<string>): Promise<number> {
     });
   });
 }
-
-/** 从本地片段文件抽尾帧到 outPath；ffmpeg 失败 ⇒ false。 */
-export async function extractTailFrame(clipPath: string, outPath: string): Promise<boolean> {
-  return (await runFrameFfmpeg(tailFrameArgs(clipPath, outPath))) === 0;
-}

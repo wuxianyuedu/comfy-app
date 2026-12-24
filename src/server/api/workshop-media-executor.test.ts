@@ -129,6 +129,11 @@ const workshopCompose = vi.hoisted(() => ({
 const enqueue = vi.hoisted(() => ({
   cancelTask: vi.fn<(taskId: string) => Promise<unknown>>(),
 }));
+const prodBridge = vi.hoisted(() => ({ readProductionRunRow: vi.fn() }));
+const coreRepo = vi.hoisted(() => ({
+  filmRepository: { findById: vi.fn((): Promise<unknown> => Promise.resolve(null)) },
+  filmShotRepository: { listByFilm: vi.fn((): Promise<Array<unknown>> => Promise.resolve([])) },
+}));
 
 vi.mock("~/lib/core/repository-task", () => ({ taskRepository: taskRepo }));
 vi.mock("~/server/workshop/repository", () => workflowRepo);
@@ -138,6 +143,8 @@ vi.mock("~/server/workshop/orchestrator", () => orchestrator);
 vi.mock("~/server/workshop/orchestrator-activity", () => activity);
 vi.mock("~/server/film/orchestrator", () => film);
 vi.mock("~/server/film/workshop-compose", () => workshopCompose);
+vi.mock("~/lib/core/repository", () => coreRepo);
+vi.mock("~/server/workshop/production-bridge", () => prodBridge);
 vi.mock("~/lib/comfyui/enqueue", () => enqueue);
 vi.mock("~/lib/comfyui/firstframe", () => ({ synthesizeFirstFrame: vi.fn() }));
 
@@ -165,6 +172,12 @@ describe("app media executor：提交即回两段（ISSUE 7032）", () => {
     vi.clearAllMocks();
     workflowRepo.getSession.mockResolvedValue(sessionState());
     productionRepo.getByProjectId.mockResolvedValue({ userId: "u1" });
+    prodBridge.readProductionRunRow.mockResolvedValue({
+      run: {},
+      workflowDefaults: { imageWorkflowId: "wf1", videoWorkflowId: "wf-video" },
+    });
+    coreRepo.filmRepository.findById.mockResolvedValue(null);
+    coreRepo.filmShotRepository.listByFilm.mockResolvedValue([]);
     orchestrator.composeFinal.mockResolvedValue({
       plan: {
         exportedAt: "",

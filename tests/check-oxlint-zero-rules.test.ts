@@ -166,6 +166,13 @@ describe("已清零 oxlint 规则集闸（#3016）", () => {
     ]);
   });
 
+  it("输入面过滤排除工作树已不存在的暂存删除路径", () => {
+    const exists = (file: string) => file !== "src/deleted.ts";
+    expect(filterStagedSourcePaths("src/a.ts\0src/deleted.ts\0docs/b.md\0", exists)).toEqual([
+      "src/a.ts",
+    ]);
+  });
+
   it("超长目标面按字符预算分批（合并态收窄）", () => {
     expect(chunkPaths([], 10)).toEqual([[]]);
     expect(chunkPaths(["aaaa", "bbbb", "cccc"], 11)).toEqual([["aaaa", "bbbb"], ["cccc"]]);

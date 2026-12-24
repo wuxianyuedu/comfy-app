@@ -19,7 +19,7 @@
  * --staged 与路径参数互斥（同时给 = 用法错退 2）。扫描后核对 number_of_files 与输入面份数，
  * 少扫一份就退 2（「0 命中」不冒充绿）。
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 
@@ -462,8 +462,8 @@ ${pluginsLine}${jsPluginsLines()}  categories: {
  * `--staged` 的输入面：本次提交的判决面里可交给 oxlint 的源码文件。
  *
  * 判决面取自 `gate-scan-read.cjs` 的 `readCommitFace`（合并态收窄的唯一出处）：合并未提交时 `git diff --cached` 是相对第一父的全量差异（对侧分支
- * 1514 个文件），收窄后只留本侧改动 / 解冲突改写 / 新建的文件。删除项由 `--diff-filter=ACMR`
- * 等价地排除（由扩展名过滤兜住）；读不到暂存清单时报 2，不冒充「没有可扫文件」。
+ * 1514 个文件），收窄后只留本侧改动 / 解冲突改写 / 新建的文件。删除项（工作树中已不存在的
+ * 文件）由存在性过滤排除，不能交给 oxlint 扫描；读不到暂存清单时报 2，不冒充「没有可扫文件」。
  */
 function stagedSourcePaths() {
   const { readCommitFace } = createRequire(import.meta.url)("./gate-scan-read.cjs");
@@ -472,7 +472,7 @@ function stagedSourcePaths() {
     console.error("[没跑起来] 读不到暂存文件清单（git diff --cached 失败）。");
     process.exit(2);
   }
-  return filterStagedSourcePaths(face.files.join("\0"));
+  return filterStagedSourcePaths(face.files.join("\0"), (rel) => existsSync(path.join(ROOT, rel)));
 }
 
 /**

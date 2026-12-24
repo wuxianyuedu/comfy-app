@@ -9,13 +9,9 @@ import "server-only";
 import { logger } from "~/lib/core/logger";
 import { productionRepository } from "~/lib/core/repository-production";
 import { synthesizeFirstFrame } from "~/lib/comfyui/firstframe";
-import { stableShotSeed } from "~/lib/film/shot-consistency";
 import { errorText } from "~/lib/error-message";
-import { shotSizeFor } from "~/lib/film/film-size";
 import type { SizeSpec } from "~/lib/media/size-presets";
-import { appendPromptOnce } from "~/lib/workshop/prompt-builder";
-import { buildShotReferenceInput } from "~/lib/workshop/reference-roles";
-import { asRecord } from "~/lib/is-record";
+import { planShotImage } from "~/lib/workshop/shot-media-plan";
 import {
   approvableShotIds,
   characterIdsOf,
@@ -78,28 +74,36 @@ type ShotImageOutcome = {
 };
 
 type ShotRenderPlan = {
-  loras: ReturnType<typeof buildShotReferenceInput>["loras"];
+  loras: ReturnType<typeof planShotImage>["loras"];
   negative: string;
   prompt: string;
   referenceImages: Array<string>;
+  seed: number;
+  size: SizeSpec;
   warnings: Array<string>;
 };
 
-/** 草图与正式图共用同一份组装结果（提示词 + 角色标注 + LoRA + 参考图）。 */
+/** 草图与正式图共用同一份组装结果（与 MCP / 界面共享 `planShotImage` 纯口径）。 */
 function buildShotRenderPlan(
   shot: Shot,
   row: Production,
-  opts: { negativeExtra: string; visualBible: string },
+  opts: { negativeExtra: string; size: SizeSpec | null; visualBible: string },
 ): ShotRenderPlan {
-  const basePrompt = appendPromptOnce(shot.prompt, opts.visualBible);
-  const negative = appendPromptOnce(shot.negativePrompt || "", opts.negativeExtra);
-  const input = buildShotReferenceInput(shot, Array.isArray(row.characters) ? row.characters : []);
+  const characters = Array.isArray(row.characters) ? row.characters : [];
+  const plan = planShotImage(
+    shot,
+    characters,
+    { negativeExtra: opts.negativeExtra, visualBible: opts.visualBible },
+    ...(opts.size === null ? [] : [{ size: opts.size }]),
+  );
   return {
-    loras: input.loras,
-    negative,
-    prompt: appendPromptOnce(basePrompt, input.annotation),
-    referenceImages: input.references.map((reference) => reference.url),
-    warnings: input.warnings,
+    loras: plan.loras,
+    negative: plan.negative ?? "",
+    prompt: plan.prompt,
+    referenceImages: plan.referenceImages,
+    seed: plan.seed,
+    size: plan.size,
+    warnings: plan.warnings,
   };
 }
 
@@ -175,15 +179,9 @@ async function generateOneShotImage(
   },
 ): Promise<ShotImageOutcome> {
   const plan = buildShotRenderPlan(shot, row, opts);
-  const finalSize = shotSizeFor(opts.size ?? asRecord(shot.params)?.size);
+  const finalSize = plan.size;
   const storedSeed = shotSeedOf(shot.params);
-  const seed =
-    storedSeed ??
-    stableShotSeed({
-      characterIds: shot.characterIds,
-      sceneHeading: shot.sceneHeading,
-      sceneId: shot.sceneId,
-    });
+  const seed = plan.seed;
   const { clearPreview, previewUrl } = await previewForShot(shot, plan, {
     finalSize,
     hasStoredSeed: storedSeed !== null,
