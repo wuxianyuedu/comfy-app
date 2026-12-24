@@ -11,7 +11,9 @@ const PROXIMITY_WARN_LINES = 800;
 
 /** 扫描 src/ 下超限与临近提醒文件。 */
 function collectSizeReports() {
+  /** @type {Record<string, number>} */
   const oversizedFiles = {};
+  /** @type {Record<string, number>} */
   const nearLimitFiles = {};
   let vanished = 0;
   (function walkHints(dir) {
