@@ -18,6 +18,7 @@ import {
   shouldUseLipSyncChannel,
 } from "~/server/workshop/comfyui";
 import { synthesizeFirstFrame } from "~/lib/comfyui/firstframe";
+import { videoPerformanceAnnotation } from "~/lib/workshop/reference-roles";
 import type { CharacterLora } from "~/lib/workshop/character-loras";
 
 import { resolveFilmFirstFrame } from "./first-frame";
@@ -37,6 +38,7 @@ async function submitI2vTask(opts: {
   inputImage: string;
   lipSyncFallback: string | null;
   loras?: ReadonlyArray<CharacterLora>;
+  performanceVideos?: ReadonlyArray<string>;
   shot: { negative?: string | null };
   size: ReturnType<typeof toSizeSpec>;
   userId: string;
@@ -59,6 +61,9 @@ async function submitI2vTask(opts: {
     values: {
       prompt: opts.effectivePrompt,
       ...(opts.loras === undefined || opts.loras.length === 0 ? {} : { loras: [...opts.loras] }),
+      ...(opts.performanceVideos === undefined || opts.performanceVideos.length === 0
+        ? {}
+        : { referenceVideos: [...opts.performanceVideos] }),
       ...(opts.shot.negative !== null && opts.shot.negative !== ""
         ? { negativePrompt: opts.shot.negative }
         : {}),
@@ -93,6 +98,19 @@ function effectiveVideoPrompt(params: Record<string, unknown>, prompt: string): 
     return prompt;
   }
   return `${prompt}, ${coveragePromptSuffix(params.coveragePreset)}`;
+}
+
+function performanceVideosOf(
+  shot: { performanceVideos?: ReadonlyArray<string> },
+  refs: { performanceVideos?: ReadonlyArray<string> },
+): Array<string> {
+  const raw = shot.performanceVideos ?? refs.performanceVideos ?? [];
+  return raw.filter((url) => typeof url === "string" && url.trim() !== "");
+}
+
+function withPerformanceAnnotation(prompt: string, videos: ReadonlyArray<string>): string {
+  const annotation = videoPerformanceAnnotation(videos.length);
+  return annotation === "" ? prompt : `${prompt}, ${annotation}`;
 }
 
 function relaySourceOf(params: Record<string, unknown>): string {
@@ -160,6 +178,7 @@ type ShotVideoSubmissionInput = {
   lipSyncFallback: string | null;
   lipSyncTemplate: unknown;
   loras?: ReadonlyArray<CharacterLora>;
+  performanceVideos: ReadonlyArray<string>;
   projectId?: string | null;
   shot: { negative?: string | null };
   shotId?: string | null;
@@ -187,14 +206,17 @@ async function submitVideoByChannel(opts: ShotVideoSubmissionInput): Promise<{
       template: opts.lipSyncTemplate,
       userId: opts.userId,
     });
-    const lipSyncWarnings =
-      opts.loras === undefined || opts.loras.length === 0
-        ? undefined
-        : ["口型工作流通道不走契约口映射，本次角色 LoRA 未下发"];
+    const lipSyncWarnings: Array<string> = [];
+    if (opts.loras !== undefined && opts.loras.length > 0) {
+      lipSyncWarnings.push("口型工作流通道不走契约口映射，本次角色 LoRA 未下发");
+    }
+    if (opts.performanceVideos.length > 0) {
+      lipSyncWarnings.push("口型工作流通道不走视频参考口映射，本次表演参考视频未下发");
+    }
     return {
       taskId,
       via: "lipSync",
-      ...(lipSyncWarnings === undefined ? {} : { warnings: lipSyncWarnings }),
+      ...(lipSyncWarnings.length === 0 ? {} : { warnings: lipSyncWarnings }),
     };
   }
   return submitI2vTask({
@@ -205,6 +227,7 @@ async function submitVideoByChannel(opts: ShotVideoSubmissionInput): Promise<{
     inputImage: opts.inputImage,
     lipSyncFallback: opts.lipSyncFallback,
     ...(opts.loras === undefined ? {} : { loras: opts.loras }),
+    ...(opts.performanceVideos.length === 0 ? {} : { performanceVideos: opts.performanceVideos }),
     shot: opts.shot,
     size: opts.size,
     userId: opts.userId,
@@ -226,10 +249,12 @@ export async function generateVideoShot(
     loras?: ReadonlyArray<CharacterLora>;
     negative?: string | null;
     params?: unknown;
+    performanceVideos?: ReadonlyArray<string>;
     prompt: string;
   },
   refs: {
     loras?: ReadonlyArray<CharacterLora>;
+    performanceVideos?: ReadonlyArray<string>;
     projectId?: string | null;
     shotId?: string | null;
   } = {},
@@ -242,6 +267,7 @@ export async function generateVideoShot(
   // params 是外来 JSON：当成宽松对象读，非对象按空对象处理（各字段仍逐字段 typeof 校验）。
   const params: Record<string, unknown> = asRecord(shot.params ?? {}) ?? {};
   const loras = shot.loras ?? refs.loras;
+  const performanceVideos = performanceVideosOf(shot, refs);
 
   const videoWorkflowId = typeof params.videoWorkflowId === "string" ? params.videoWorkflowId : "";
   /* 口型判据在入口算一次（ISSUE #6262）：只有确定既不接口型、又没有视频工作流时才
@@ -276,7 +302,10 @@ export async function generateVideoShot(
   const frames = typeof params.frames === "number" ? params.frames : 81;
   const fps = typeof params.fps === "number" && params.fps > 0 ? params.fps : 16;
   const duration = typeof params.duration === "number" ? params.duration : frames / fps;
-  const effectivePrompt = effectiveVideoPrompt(params, shot.prompt);
+  const effectivePrompt = withPerformanceAnnotation(
+    effectiveVideoPrompt(params, shot.prompt),
+    performanceVideos,
+  );
   const generated = await submitVideoByChannel({
     audioPath,
     duration,
@@ -287,6 +316,7 @@ export async function generateVideoShot(
     lipSyncFallback,
     lipSyncTemplate,
     ...(loras === undefined ? {} : { loras }),
+    performanceVideos,
     projectId: refs.projectId,
     shot,
     shotId: refs.shotId,

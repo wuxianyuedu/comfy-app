@@ -39,7 +39,8 @@ export const PerformanceRefBody = ({
   return (
     <>
       <p className="text-ink-soft text-2xs mb-2 leading-relaxed">
-        一段短视频参照，让逐镜生图沿用同一张脸的动态；AI run 也会自动生成。留空则回落定妆照。
+        一段短视频参照；AI run
+        生成时会自动抽一张中段代表帧供逐镜生图使用，整段视频只进视频生成阶段。留空则回落定妆照。
       </p>
       {hasRef && (
         <div className="border-border bg-canvas-deep mb-2 overflow-hidden rounded-lg border">
@@ -107,11 +108,11 @@ export const CharacterPerformanceRef = ({ character, onUpdate }: CharacterPerfor
         draftUrl={draftUrl}
         name={character.name}
         onClear={() => {
-          onUpdate(character.id, { performanceUrl: "" });
+          onUpdate(character.id, { performanceFrameUrl: "", performanceUrl: "" });
         }}
         onDraftChange={setDraftUrl}
         onSet={() => {
-          onUpdate(character.id, { performanceUrl: draftUrl.trim() });
+          onUpdate(character.id, { performanceFrameUrl: "", performanceUrl: draftUrl.trim() });
           setDraftUrl("");
         }}
         url={url}

@@ -1,4 +1,4 @@
-import { performanceRefsOf, portraitRefsOf, threeViewRefsOf } from "./acting-reference";
+import { performanceFrameRefsOf, portraitRefsOf, threeViewRefsOf } from "./acting-reference";
 import { collectCharacterLoras, type CharacterLora } from "./character-loras";
 
 /**
@@ -7,7 +7,14 @@ import { collectCharacterLoras, type CharacterLora } from "./character-loras";
  * 借鉴 Higgsfield「一张参考一个任务」与 liblibTv 工艺手册 1.4 素材职责行。
  * 纯函数：外来职责逐项收窄，缺项回落 identity；只产出可读对照与提示词注解，不碰 IO。
  */
-export const REFERENCE_ROLES = ["background", "identity", "prop", "texture", "wardrobe"] as const;
+export const REFERENCE_ROLES = [
+  "background",
+  "identity",
+  "performance",
+  "prop",
+  "texture",
+  "wardrobe",
+] as const;
 export type ReferenceRole = (typeof REFERENCE_ROLES)[number];
 export const MAX_REFERENCE_IMAGES = 16;
 
@@ -38,7 +45,11 @@ export function referenceRoleOfRecipe(role: ReferenceRecipeRole): ReferenceRole 
 
 /** 外来职责 → 受控职责；认不出一律 identity（老草稿没有这个字段，自动归位）。 */
 export function referenceRoleOf(raw: unknown): ReferenceRole {
-  return raw === "background" || raw === "texture" || raw === "wardrobe" || raw === "prop"
+  return raw === "background" ||
+    raw === "performance" ||
+    raw === "texture" ||
+    raw === "wardrobe" ||
+    raw === "prop"
     ? raw
     : "identity";
 }
@@ -57,10 +68,32 @@ export function normalizeReferenceRoles(raw: unknown, count: number): Array<Refe
 const ROLE_AVOID: Record<ReferenceRole, string> = {
   background: "图中人物、前景物件与原有构图",
   identity: "图片背景、图中其他人物与姿态",
+  performance: "背景、机位与服装变化",
   prop: "人物、服装与背景",
   texture: "人物、场景布局与形状",
   wardrobe: "人物面部、发型与背景",
 };
+
+/** 表演参考的职责说明：图生图用代表帧、视频阶段用整段，都只取神态与动作。 */
+export const PERFORMANCE_ROLE_NOTE = "这是表演参考，只取神态与动作";
+
+const VIDEO_REFERENCE_EXT_RE = /\.(?:mp4|webm|mov|mkv|avi|m4v)(?:[?#].*)?$/i;
+
+/** 地址看起来是视频文件（图生图参考槽必须拦下，避免把整段 mp4 当图片喂）。 */
+export function isVideoReferenceUrl(url: string): boolean {
+  return VIDEO_REFERENCE_EXT_RE.test(url.trim());
+}
+
+/** 视频阶段的表演参考职责注解（图生图用 referenceRoleAnnotation；两份共用同一条说明）。 */
+export function videoPerformanceAnnotation(count: number): string {
+  const parts: Array<string> = [];
+  for (let i = 0; i < count; i += 1) {
+    parts.push(
+      `@video_${i + 1}=performance（${PERFORMANCE_ROLE_NOTE}），不采用${ROLE_AVOID.performance}`,
+    );
+  }
+  return parts.join(", ");
+}
 
 /** 某职责的禁带文案（纯查表）。 */
 export function roleAvoidOf(role: ReferenceRole): string {
@@ -81,7 +114,10 @@ export function referenceRoleAnnotation(
   }
   return roles
     .map((role, index) => {
-      const base = `@image_${index + 1}=${role}`;
+      const base =
+        role === "performance"
+          ? `@image_${index + 1}=performance（${PERFORMANCE_ROLE_NOTE}）`
+          : `@image_${index + 1}=${role}`;
       return withAvoid ? `${base}，不采用${ROLE_AVOID[role]}` : base;
     })
     .join(", ");
@@ -95,7 +131,7 @@ function appendIdentity(
   urls: ReadonlyArray<string> | undefined,
 ): void {
   for (const url of urls ?? []) {
-    if (url !== "" && result.length < MAX_REFERENCE_IMAGES) {
+    if (url !== "" && !isVideoReferenceUrl(url) && result.length < MAX_REFERENCE_IMAGES) {
       result.push({ role: "identity", url });
     }
   }
@@ -109,7 +145,7 @@ function appendShotImages(
 ): void {
   for (let i = 0; i < images.length && result.length < MAX_REFERENCE_IMAGES; i++) {
     const url = images[i] ?? "";
-    if (url !== "") {
+    if (url !== "" && !isVideoReferenceUrl(url)) {
       result.push({ role: roles?.[i] ?? "identity", url });
     }
   }
@@ -125,10 +161,10 @@ export function orderedReferences(opts: {
   threeViews?: ReadonlyArray<string>;
 }): Array<OrderedReference> {
   const result: Array<OrderedReference> = [];
-  /* 表演参考维持既有口径：调用方按角色数给出，不在这里另设上限。 */
+  /* 表演参考维持既有口径：调用方给的是已抽出的代表帧（视频地址在这里也会被拦下）。 */
   for (const url of opts.performance ?? []) {
-    if (url !== "") {
-      result.push({ role: "identity", url });
+    if (url !== "" && !isVideoReferenceUrl(url)) {
+      result.push({ role: "performance", url });
     }
   }
   /* 三视图（ISSUE #6264）：表演参考之后、镜头自带图之前入槽，按 identity 职责锁角色身份。 */
@@ -168,7 +204,7 @@ export function buildShotReferenceInput(
 ): ShotReferenceInput {
   const characterIds = shot.characterIds ?? [];
   const shotImages = shot.referenceImages ?? [];
-  const performance = performanceRefsOf(characters, characterIds);
+  const performance = performanceFrameRefsOf(characters, characterIds);
   const threeViews = threeViewRefsOf(characters, characterIds);
   const portraits = portraitRefsOf(characters, characterIds);
   const references = orderedReferences({
@@ -178,11 +214,14 @@ export function buildShotReferenceInput(
     shotRoles: normalizeReferenceRoles(shot.referenceRoles, shotImages.length),
     threeViews,
   });
-  const nonEmpty = (urls: ReadonlyArray<string>) => urls.filter((url) => url !== "").length;
+  const usable = (urls: ReadonlyArray<string>) =>
+    urls.filter((url) => url !== "" && !isVideoReferenceUrl(url)).length;
   const candidates =
-    nonEmpty(performance) +
-    nonEmpty(threeViews) +
-    (shotImages.some((url) => url !== "") ? nonEmpty(shotImages) : nonEmpty(portraits));
+    usable(performance) +
+    usable(threeViews) +
+    (shotImages.some((url) => url !== "" && !isVideoReferenceUrl(url))
+      ? usable(shotImages)
+      : usable(portraits));
   const warnings: Array<string> = [];
   if (candidates > references.length) {
     warnings.push(

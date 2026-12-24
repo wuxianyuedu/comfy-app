@@ -467,6 +467,38 @@ describe("scripts/lib/package-bin-entry.mjs — 按垫片名字解析（#2572）
     );
   });
 
+  it("pnpm 12.30 起垫片把 `# cmd-shim-target=` 写成相对路径：按垫片目录解析", () => {
+    withFixture(
+      {
+        [targetRel]: "console.log(1)\n",
+        [shimRel]: '#!/bin/sh\nexec node elsewhere "$@"\n# cmd-shim-target=../pkg/bin/x\n',
+      },
+      (root) => {
+        expect(resolveBinEntryByName("x", { root })).toBe(targetOf(root));
+      },
+    );
+  });
+
+  it("第二层新书写：定位符带 `basedir_abs` 的 sh 垫片（声明不在场时）", () => {
+    withFixture(
+      {
+        [targetRel]: "console.log(1)\n",
+        [shimRel]: [
+          "#!/bin/sh",
+          'if [ -x "$basedir/node" ]; then',
+          `  exec "$basedir/node"  "$basedir_abs"/'../pkg/bin/x' "$@"`,
+          "else",
+          `  exec node  "$basedir_abs"/'../pkg/bin/x' "$@"`,
+          "fi",
+          "",
+        ].join("\n"),
+      },
+      (root) => {
+        expect(resolveBinEntryByName("x", { root })).toBe(targetOf(root));
+      },
+    );
+  });
+
   it("声明只认**行首注释**：缩进的那一行不算（垫片正文是人写的，不当键值对全文搜）", () => {
     withFixture(
       {

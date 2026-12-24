@@ -65,7 +65,7 @@ beforeEach(() => {
   prodRepo.getForUser.mockResolvedValue(null);
 });
 
-describe("startFilm · 角色 LoRA", () => {
+describe("startFilm · 角色 LoRA 与表演参考", () => {
   it("按 shot.characterIds 顺序收集角色卡 LoRA 并传给 generateVideoShot", async () => {
     const film = { id: "f-lora", projectId: "p-lora", status: "GENERATING", userId: "u1" };
     filmRepo.findById.mockResolvedValue(film);
@@ -99,6 +99,39 @@ describe("startFilm · 角色 LoRA", () => {
         ],
       }),
       { projectId: "p-lora", shotId: "shot-1" },
+    );
+  });
+
+  it("按 shot.characterIds 收集表演参考视频传给 generateVideoShot（不拿代表帧冒充视频）", async () => {
+    const film = { id: "f-perf", projectId: "p-perf", status: "GENERATING", userId: "u1" };
+    filmRepo.findById.mockResolvedValue(film);
+    shotRepo.listByFilm.mockResolvedValue([
+      {
+        id: "fs-1",
+        negative: null,
+        order: 0,
+        params: { firstFrame: "frame.png", videoWorkflowId: "wf-v" },
+        prompt: "镜头",
+        shotId: "shot-1",
+      },
+    ]);
+    prodRepo.getForUser.mockResolvedValue({
+      characters: [
+        {
+          id: "c1",
+          performanceUrl: "/api/generated/acting.mp4",
+          performanceFrameUrl: "/api/generated/acting-frame.jpg",
+        },
+      ],
+      shots: [{ id: "shot-1", characterIds: ["c1"] }],
+    });
+
+    await startFilm("f-perf");
+
+    expect(generateVideoShotMock).toHaveBeenCalledWith(
+      "u1",
+      expect.objectContaining({ performanceVideos: ["/api/generated/acting.mp4"] }),
+      { projectId: "p-perf", shotId: "shot-1" },
     );
   });
 });
