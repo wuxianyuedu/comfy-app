@@ -81,7 +81,7 @@ export const ORPHAN_ISOLATED_FLAG_NOTE =
  * 拿它当单份成本就是本单要修的那个错。它只能覆盖同来源的旧值（跨来源由 `mergeTimingLedger`
  * 按量纲挡），被拒的那几份**点名**输出。
  *
- * @param {{readings: {name: string, ms: number}[], cwd: string,
+ * @param {{readings?: {name: string, ms: number}[] | null, cwd: string,
  *   merge: (root: string, readings: {name: string, ms: number, source: "batch"}[]) => {written: boolean, rejected: string[]}}} deps
  * @returns {string} 要打到 stderr 的正文（调用点只负责 write）
  */
