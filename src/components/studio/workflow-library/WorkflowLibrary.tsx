@@ -11,7 +11,7 @@ import { WorkspaceFrame } from "../ViewContainer";
 import { markSubviewOpenStart } from "../subview-open-log";
 import { takePendingWorkflowOpen } from "~/lib/workflow/workflow-library-open";
 import { DeleteWorkflowModal } from "../DeleteWorkflowModal";
-import { WorkflowImportPanel } from "../WorkflowImportPanel";
+import { WorkflowImportPanel } from "../workflow/WorkflowImportPanel";
 import { AnimeWorkflowPackPanel } from "./sections/AnimeWorkflowPackPanel";
 import { WorkflowLibraryHeader } from "./WorkflowLibraryHeader";
 import { WorkflowLibraryList } from "./WorkflowLibraryList";

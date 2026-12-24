@@ -7,9 +7,9 @@ import { portColor } from "~/lib/comfyui/types";
 import { SelectMenu } from "~/components/ui/select-menu";
 import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { mediaPreviewUrl } from "~/lib/media/media-url";
-import { renderSubgraphWidgetValue, valueCellColor } from "../workflow-utils";
+import { renderSubgraphWidgetValue, valueCellColor } from "../workflow/workflow-utils";
 import { IoCheckbox, type IOEditContextValue } from "./IOEditContext";
-import type { RawInputMeta } from "../workflow-types";
+import type { RawInputMeta } from "../workflow/workflow-types";
 import { Hint } from "~/components/ui/hint";
 
 type SubgraphWidgetRowProps = {

@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { GroupedControls } from "~/components/studio/workflow-form/GroupedControls";
-import type { EnrichedWidget } from "~/components/studio/workflow-io";
+import type { EnrichedWidget } from "~/components/studio/workflow/workflow-io";
 import type { DynamicWorkflowFormController } from "./hooks/use-dynamic-workflow-form";
 
 type DragHandlers = NonNullable<DynamicWorkflowFormController["dragHandlers"]>;

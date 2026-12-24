@@ -3,7 +3,10 @@
  * 住在视图层：这里用到的三个助手读画布 IO 映射，而 lib 不许 import 视图（硬规则 22）。
  * `projectId` 由调用点注入（原为函数体内 `getActiveId()`），否则无法脱离人造上下文测试。
  */
-import { toWorkflowInputsPayload, type WorkflowIOMap } from "~/components/studio/workflow-io";
+import {
+  toWorkflowInputsPayload,
+  type WorkflowIOMap,
+} from "~/components/studio/workflow/workflow-io";
 import type { GenerateInput } from "~/lib/workflow/workflow-generate-input";
 import { getSizePresetTable } from "~/lib/media/size-preset-store";
 import {

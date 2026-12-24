@@ -5,7 +5,7 @@
 import { Handle, Position } from "@xyflow/react";
 import { portColor } from "~/lib/comfyui/types";
 import { IoCheckbox, type IOEditContextValue } from "./IOEditContext";
-import type { RawInputMeta, RawOutputMeta } from "../workflow-types";
+import type { RawInputMeta, RawOutputMeta } from "../workflow/workflow-types";
 import { Hint } from "~/components/ui/hint";
 
 type SubgraphPinRowsProps = {

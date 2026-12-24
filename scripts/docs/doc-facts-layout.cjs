@@ -1,4 +1,3 @@
-// @ts-nocheck -- 文档事实提取共享件（由 doc-facts.cjs 静态 require）：产物布局的现场提取
 /**
  * doc-facts-layout.cjs — `artifact.layout` 事实的提取（`doc:check` 的「产物路径布局」判据用它）
  *
@@ -13,6 +12,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const ROOT = path.resolve(__dirname, "..", "..");
+/** @param {string} p */
 const readText = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
 
 /* ── 产物目录布局（`generated/<媒体类型>/<模型名>/<模式码>/<taskId>/` + 固定子层）──

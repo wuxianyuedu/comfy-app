@@ -8,6 +8,10 @@
     {
       "renamedFrom": "src/lib/sqlite-busy-retry.ts",
       "renamedTo": "src/lib/sqlite/sqlite-busy-retry.ts"
+    },
+    {
+      "renamedFrom": "src/components/studio/workspace-tabs.ts",
+      "renamedTo": "src/components/studio/canvas/workspace-tabs.ts"
     }
   ]
 }

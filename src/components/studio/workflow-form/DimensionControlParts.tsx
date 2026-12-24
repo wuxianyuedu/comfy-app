@@ -17,7 +17,7 @@ import {
   type DimClarityPreset,
   type DimensionGroup,
   type EnrichedWidget,
-} from "../workflow-io";
+} from "../workflow/workflow-io";
 import { Hint } from "~/components/ui/hint";
 
 /** W/H 形态的尺寸组（比例 + 分辨率 / 百万像素 → 算宽高）。 */

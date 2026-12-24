@@ -319,7 +319,7 @@ describe("幽灵 token（引用了从未定义的 --color-*）", () => {
     );
     expect(grid).toContain("var(--color-canvas-grid-line)");
     for (const rel of [
-      "../src/components/studio/WorkflowCanvasDecorations.tsx",
+      "../src/components/studio/workflow/WorkflowCanvasDecorations.tsx",
       "../src/components/studio/workflow-library/WorkflowLibraryCanvas.tsx",
     ]) {
       /* 只判代码：注释里正当地会出现被禁的叙述本身（「此前这里写的是 rgba…」），

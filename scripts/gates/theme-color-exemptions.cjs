@@ -140,7 +140,7 @@ const EXEMPT_TABLES = [
     /* #6444 拆件：颜色换算五件搬到本文件。这里被扫到的都不是「写死的表面色」，
      * 而是**构造色值的模板**：`rgba(${r},${g},${b},${alpha})` / `rgb(${r},${g},${b})`
      * 的输出串，以及 hex 畸形时回落的那个中性石板色（解析失败的兜底，不是表面档位）。 */
-    file: "src/components/studio/workflow-utils-color.ts",
+    file: "src/components/studio/workflow/workflow-utils-color.ts",
     exports: [],
     reason:
       "颜色换算函数的输出模板（rgba/rgb 插值串）与 hex 解析失败时的中性兜底色 —— " +
@@ -149,7 +149,7 @@ const EXEMPT_TABLES = [
   {
     /* #6444 拆件后这几处色值随 `pseudoFrostPalette` 搬到 `-display.ts`，登记跟着代码走
      * （原来挂在 `workflow-utils.ts` 上，那一份只剩 `export *`）。 */
-    file: "src/components/studio/workflow-utils-display.ts",
+    file: "src/components/studio/workflow/workflow-utils-display.ts",
     exports: [],
     reason:
       "画布 3D 节点 rgthree 的「漏光」着色（Warm/Cool/Shadow 三层渐变 + 未受光角落），" +
@@ -199,7 +199,7 @@ const EXEMPT_TABLES = [
       "**底色**不再写死透明色 —— 由 `kindTint()` 的 color-mix 现取",
   },
   {
-    file: "src/components/studio/ProjectCanvas.tsx",
+    file: "src/components/studio/canvas/ProjectCanvas.tsx",
     exports: [],
     reason: "MiniMap 的未知节点兜底色，与 canvas-types 的 NODE_META.color 同一张类别色表",
   },

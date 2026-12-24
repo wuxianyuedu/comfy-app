@@ -322,7 +322,7 @@ export const COVERAGE_INCLUDE = [
   "src/server/api/routers/workflow-detail.ts",
   /* 视图页签 刀1 的状态模型（**两处同批**登记）。它是纯函数、判断力全在这里
    * （页签身份、开/关/回落、序列化的"整份可用否则整份放弃"），组件侧只是接线。 */
-  "src/components/studio/workspace-tabs.ts",
+  "src/components/studio/canvas/workspace-tabs.ts",
   /* 设置页「实例目录（只读）」这一刀的两个新出口（**两处同批**登记）。
    *   · `comfyui-storage-paths-config` 是六组目录的展示口径（顺序 / 空组 /
    *     覆盖来源），纯函数、无 React；

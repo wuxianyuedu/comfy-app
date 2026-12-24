@@ -7,8 +7,8 @@ import { FolderOpen, Languages, RotateCw } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
-import { extractNoteTitle } from "~/components/studio/workflow-utils";
-import type { WorkflowNote } from "~/components/studio/workflow-types";
+import { extractNoteTitle } from "~/components/studio/workflow/workflow-utils";
+import type { WorkflowNote } from "~/components/studio/workflow/workflow-types";
 import { useWorkflowNoteTranslation } from "../hooks/use-workflow-note-translation";
 
 type WorkflowNotesTabProps = {

@@ -16,7 +16,7 @@ export const reactDoctorLedgerOverridesPart = [
       "src/app/api/llm/models/route.ts",
       "src/app/workspace/page.tsx",
       "src/components/console/ConsoleOutput.tsx",
-      "src/components/studio/ProjectCanvas.tsx",
+      "src/components/studio/canvas/ProjectCanvas.tsx",
       "src/components/studio/accessories/accessory-presets.ts",
       "src/components/studio/canvas/WorkflowSubgraphNode.tsx",
       "src/components/studio/canvas/hooks/use-canvas-settings.ts",
@@ -97,9 +97,9 @@ export const reactDoctorLedgerOverridesPart = [
       "src/components/feedback/FeedbackDialog.tsx",
       "src/components/studio/AppShell.tsx",
       "src/components/studio/models/ModelTagManager.tsx",
-      "src/components/studio/ProjectCanvas.tsx",
-      "src/components/studio/WorkflowIOPreviewPanel.tsx",
-      "src/components/studio/WorkflowNodeJsonPopover.tsx",
+      "src/components/studio/canvas/ProjectCanvas.tsx",
+      "src/components/studio/workflow/WorkflowIOPreviewPanel.tsx",
+      "src/components/studio/workflow/WorkflowNodeJsonPopover.tsx",
       "src/components/studio/assets/AssetLibrary.tsx",
       "src/components/studio/characters/CharacterDetailModal.tsx",
       "src/components/studio/characters/CharacterLibrary.tsx",
@@ -195,8 +195,8 @@ export const reactDoctorLedgerOverridesPart = [
     files: [
       "src/app/[(]main[)]/settings/components/SettingsPrimitives.tsx",
       "src/app/[(]main[)]/settings/components/UsageTestDialog.tsx",
-      "src/components/studio/FilmStudioPreviewPanel.tsx",
-      "src/components/studio/FilmStudioTopBar.tsx",
+      "src/components/studio/film/FilmStudioPreviewPanel.tsx",
+      "src/components/studio/film/FilmStudioTopBar.tsx",
       "src/components/studio/assets/AddToAssetLibraryDialog.tsx",
       "src/components/studio/assets/AssetFolderTree.tsx",
       "src/components/studio/canvas/FlowNodeWidgetRows.tsx",
@@ -228,9 +228,9 @@ export const reactDoctorLedgerOverridesPart = [
   {
     /* `shadcn-icon-button-requires-label`：17 份（2026-12-10 探针）。逐字路径，新增文件不继承。 */
     files: [
-      "src/components/studio/FilmStudioShotListPanel.tsx",
+      "src/components/studio/film/FilmStudioShotListPanel.tsx",
       "src/components/studio/VideoQueueModal.tsx",
-      "src/components/studio/WorkflowIOPreviewPanel.tsx",
+      "src/components/studio/workflow/WorkflowIOPreviewPanel.tsx",
       "src/components/studio/library/ResourceLibrary.tsx",
       "src/components/studio/logs/LogPanelFooter.tsx",
       "src/components/studio/logs/LogPanelHeader.tsx",
@@ -273,8 +273,8 @@ export const reactDoctorLedgerOverridesPart = [
     /* `prefer-module-scope-pure-function`：11 份（2026-12-10 探针）。逐字路径，新增文件不继承。 */
     files: [
       "src/app/api/logs/history/route.ts",
-      "src/components/studio/WorkflowCanvasDecorations.tsx",
-      "src/components/studio/WorkflowIOPreviewPanel.tsx",
+      "src/components/studio/workflow/WorkflowCanvasDecorations.tsx",
+      "src/components/studio/workflow/WorkflowIOPreviewPanel.tsx",
       "src/components/studio/canvas/RgthreeBodies.tsx",
       "src/components/studio/effects/EffectSequenceControls.tsx",
       "src/components/studio/workflow-form/WorkflowWirePortRows.tsx",

@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchBgmLibrary, uploadBgm } from "~/lib/film/bgm-client";
 import { vanillaApi } from "~/trpc/vanilla";
 
-import { FILM_SIZE } from "../film-studio-config";
+import { FILM_SIZE } from "../film/film-studio-config";
 import { useFilmStudio } from "./use-film-studio";
 
 const toast = {

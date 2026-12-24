@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { WorkflowIOMap } from "~/components/studio/workflow-io";
+import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io";
 import { isRecord } from "~/lib/is-record";
 import {
   buildParamEntries,
@@ -14,7 +14,7 @@ import {
   sizeSubLabel,
 } from "~/lib/workflow/workflow-param-mapping";
 import { applyOutputBindingEdit } from "~/lib/workflow/workflow-output-binding";
-import { inferGroups, splitWorkflowIO } from "~/components/studio/workflow-io";
+import { inferGroups, splitWorkflowIO } from "~/components/studio/workflow/workflow-io";
 import { exposedParamDisplayLabel } from "~/lib/workflow/workflow-exposed-params";
 import { deriveLibraryOutputCards, deriveLibraryParamCards } from "./workflow-library-param-cards";
 

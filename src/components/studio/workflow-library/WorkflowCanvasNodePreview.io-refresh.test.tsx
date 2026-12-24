@@ -29,7 +29,7 @@ vi.mock("~/lib/workflow/workflow-run-store", () => {
   };
 });
 
-import type { WorkflowIOMap } from "~/components/studio/workflow-io";
+import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io";
 import { buildParamEntries } from "~/lib/workflow/workflow-param-mapping";
 import { exposedParamDisplayLabel } from "~/lib/workflow/workflow-exposed-params";
 import { WorkflowCanvasNodePreview } from "./WorkflowCanvasNodePreview";

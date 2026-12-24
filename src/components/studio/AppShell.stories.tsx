@@ -4,7 +4,7 @@ import { AppShell } from "~/components/studio/AppShell";
 import { ToastProvider } from "~/components/studio/ToastProvider";
 import { WorksGallery } from "~/components/studio/WorksGallery";
 import { projectScene, useSeededProjects } from "../../../.storybook/screen-frame";
-import { tabKey, type ViewTab } from "~/components/studio/workspace-tabs";
+import { tabKey, type ViewTab } from "~/components/studio/canvas/workspace-tabs";
 
 /**
  * 应用外壳 —— 第三层注入（整屏容器）的主现场。

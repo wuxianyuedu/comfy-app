@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- UI 基元判据的规则表分片：P90（本仓基元组件用原生 `title=`）
 /**
  * `ui-primitives-rules.cjs` 的规则表分片 —— 单条 P90。
  *
@@ -41,6 +40,6 @@ module.exports = {
   P90: {
     label:
       "本仓基元组件用原生 title=（应走 ~/components/ui/hint 的 <Hint label=…>；与 P82 <Button> / P88 host 标签同一条治理线）",
-    count: (t) => countPrimitiveTitle(t).violations,
+    count: (/** @type {string} */ t) => countPrimitiveTitle(t).violations,
   },
 };

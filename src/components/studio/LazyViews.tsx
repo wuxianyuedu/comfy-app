@@ -150,15 +150,15 @@ export const ResourceLibrary = lazyView("library", () =>
 
 /* 客户端上懒加载更重的画布 / 影片编辑器（ReactFlow 等）。 */
 export const FilmStudio = lazyView("film", () =>
-  import("~/components/studio/FilmStudio").then((mod) => mod.FilmStudio),
+  import("~/components/studio/film/FilmStudio").then((mod) => mod.FilmStudio),
 );
 export const ProjectCanvas = lazyView("canvas", () =>
-  import("~/components/studio/ProjectCanvas").then((mod) => mod.ProjectCanvas),
+  import("~/components/studio/canvas/ProjectCanvas").then((mod) => mod.ProjectCanvas),
 );
 
 /* 产出：项目生成了什么（图片 / 视频 / 成片清单）。 */
 export const ProjectOutputs = lazyView("outputs", () =>
-  import("~/components/studio/ProjectOutputs").then((mod) => mod.ProjectOutputs),
+  import("~/components/studio/canvas/ProjectOutputs").then((mod) => mod.ProjectOutputs),
 );
 
 /* 工坊管线：六阶段（剧本→角色卡→分镜→镜头生图→视频→成片合成）的容器。

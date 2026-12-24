@@ -13,7 +13,7 @@ import { subscribeAppEvent } from "~/lib/app-events";
 import { setActive } from "~/lib/project-canvas/canvas-store";
 import { MAIN_TAB_ID, useShellTabs } from "~/lib/shell/shell-tabs-store";
 import { NAV_ITEMS, PROJECTS_ENTRY } from "../NavItems";
-import { WS_TABS_KEY, parseWorkspaceTabs } from "../workspace-tabs";
+import { WS_TABS_KEY, parseWorkspaceTabs } from "../canvas/workspace-tabs";
 import type { WorkspaceTabsController } from "./use-workspace-tabs";
 import { WORKSPACE_VIEWS, useWorkspaceTabs } from "./use-workspace-tabs";
 

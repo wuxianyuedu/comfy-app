@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { WorkflowIOEntry } from "~/components/studio/workflow-io";
+import type { WorkflowIOEntry } from "~/components/studio/workflow/workflow-io";
 import { enrichFromViewNodes, mergeExposedEntry, resolveExposedLabel } from "./io-exposure";
 
 /** 服务端富化条目（workflow-detail-io 的输出形状）。 */

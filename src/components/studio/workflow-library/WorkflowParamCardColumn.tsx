@@ -15,7 +15,7 @@ import {
   type ParamEntry,
   type ParamOutputPort,
 } from "~/lib/workflow/workflow-param-mapping";
-import type { WorkflowIOMap } from "~/components/studio/workflow-io";
+import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io";
 import { exposedParamDisplayLabel } from "~/lib/workflow/workflow-exposed-params";
 import { useMemo, type ReactNode } from "react";
 import { Switch } from "~/components/ui/switch";

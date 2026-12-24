@@ -6,7 +6,7 @@
 // 模式契约口。值 / seed 四态住在 controller 的会话格里，本件只做展示与上抛。
 
 import { DynamicWorkflowForm } from "~/components/studio/workflow-form/DynamicWorkflowForm";
-import { resolveEntryRequired } from "~/components/studio/workflow-io";
+import { resolveEntryRequired } from "~/components/studio/workflow/workflow-io";
 import { Button } from "~/components/ui/button";
 
 import type { ModelTestController } from "./hooks/model-test-controller";

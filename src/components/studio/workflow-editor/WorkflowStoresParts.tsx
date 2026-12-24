@@ -8,7 +8,7 @@ import type {
   WorkflowIOParam,
   NodeJsonViewerContextValue,
   WorkflowIODropPosition,
-} from "../workflow-types";
+} from "../workflow/workflow-types";
 import type { WorkflowIOModeOverride } from "~/lib/workflow/workflow-io-types";
 import { isPlainRecord } from "~/lib/is-record";
 import { reportStaleStoreAction } from "~/lib/shell/stale-store-notify";

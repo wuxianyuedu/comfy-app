@@ -8,7 +8,7 @@ import {
   resolutionDims,
 } from "~/lib/media/size-presets";
 import type { sceneFromMode, AlignMultiple } from "~/lib/media/size-presets";
-import { CLARITY_SUBGROUP_OF_KIND } from "../workflow-io";
+import { CLARITY_SUBGROUP_OF_KIND } from "../workflow/workflow-io";
 import type { useSizePresetTable } from "./hooks/use-size-preset-table";
 
 /** 「像素」一栏的档位：分辨率（查场景表换算）与百万像素（直接给值）两行。 */

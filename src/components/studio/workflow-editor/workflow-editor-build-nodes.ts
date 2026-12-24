@@ -6,7 +6,7 @@ import { friendlyNodeTitle } from "~/lib/comfyui/node-titles";
  * 的层叠上下文里互相比较。数值取自 Z.base（局部叠层下限），相对关系保持在
  * 本模块的常量里 —— 见下面 NODE_Z / SUBGRAPH_Z / NOTE_Z / GROUP_Z 的说明。 */
 import { MODE_KEY_PREFIX } from "~/lib/workflow/workflow-param-mapping";
-import type { RawInputMeta, ComfyGraphNode, WorkflowDetail } from "../workflow-types";
+import type { RawInputMeta, ComfyGraphNode, WorkflowDetail } from "../workflow/workflow-types";
 import {
   NODE_TITLE_H,
   computeKahnLayout,
@@ -15,7 +15,7 @@ import {
   computeGroupDepths,
   extractNoteTitle,
   isNoteType,
-} from "../workflow-utils";
+} from "../workflow/workflow-utils";
 
 /**
  * 画布节点内部的相对层级（**不是**视口刻度），只在本容器层叠上下文里比较：

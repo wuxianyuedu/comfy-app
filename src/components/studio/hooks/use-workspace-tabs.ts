@@ -18,7 +18,7 @@ import {
   parseWorkspaceTabs,
   serializeWorkspaceTabs,
   type WorkspaceTabsState,
-} from "../workspace-tabs";
+} from "../canvas/workspace-tabs";
 import {
   defaultSidebarTabConfig,
   isProjectTab,

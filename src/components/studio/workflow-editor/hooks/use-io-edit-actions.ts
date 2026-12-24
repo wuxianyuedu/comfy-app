@@ -7,7 +7,7 @@
 import { useCallback } from "react";
 
 import type { useIOEditApi } from "../WorkflowStores";
-import type { WorkflowIOParam } from "../../workflow-types";
+import type { WorkflowIOParam } from "../../workflow/workflow-types";
 
 export function useIoEditActions(params: { ioApi: ReturnType<typeof useIOEditApi> }) {
   const { ioApi } = params;

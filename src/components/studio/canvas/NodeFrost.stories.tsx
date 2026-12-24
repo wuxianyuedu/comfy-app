@@ -9,7 +9,7 @@ import {
 /* 节点**角色色**（`computeNodePalette()` 的第二个入参）经端点的类型色出口取 ——
  * 与画布节点里那份同一来源，不在 story 里另写一遍 palette 字面量。 */
 import { portChipStyle } from "~/components/studio/workflow-form/WorkflowPortHandle";
-import type { WorkflowNodeData } from "~/components/studio/workflow-types";
+import type { WorkflowNodeData } from "~/components/studio/workflow/workflow-types";
 import { zClass } from "~/lib/shell/overlay-z";
 
 /** 一个真角色的颜色（`IMAGE` 档）；`NodeFrost` 的 `color` 入参就是这种值。 */

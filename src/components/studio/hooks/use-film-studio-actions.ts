@@ -15,7 +15,7 @@ import { vanillaApi } from "~/trpc/vanilla";
 
 import { useToast } from "../ToastProvider";
 import { useFilmStudioCreate } from "./use-film-studio-create";
-import { FILM_POLL_MS, type Film, isFilmRunning } from "../film-studio-config";
+import { FILM_POLL_MS, type Film, isFilmRunning } from "../film/film-studio-config";
 
 const FILM_STRING_FIELDS = ["id", "title", "script", "type", "size", "status"] as const;
 const FILM_NUMBER_FIELDS = ["fps", "framesPerShot", "progress"] as const;
