@@ -2144,6 +2144,10 @@
     "ci-toolchain-browser-hints.mjs": {
       "what": "Playwright 安装失败提示与下载根选择支撑（从 ci-toolchain-browser.mjs 拆出）",
       "why": "被 ci-toolchain-browser.mjs 复用；不是门禁入口。"
+    },
+    "ci-heavy-gates-output.mjs": {
+      "what": "重档门禁输出收口与注册表自证支撑（从 ci-heavy-gates.mjs 拆出）",
+      "why": "被 ci-heavy-gates.mjs 复用；不是门禁入口。"
     }
   }
 }
