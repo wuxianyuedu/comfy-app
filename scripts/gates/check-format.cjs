@@ -158,8 +158,8 @@ const path = require("node:path");
 const { createRequire } = require("node:module");
 // runGateStep 不在本文件直接使用（由 support/staged 调用）
 const { gateFail, gatePass, indentItems } = require("../ci/ci-log.mjs");
-const support = require("./check-format-support.cjs");
-const staged = require("./check-format-staged.cjs");
+const support = require("./format-support.cjs");
+const staged = require("./format-staged.cjs");
 
 /* 扫描根取 cwd:门禁在仓库根被调用,而 oxfmt / git 都按 cwd 解析仓库
  * (与 check-circular-deps.cjs 同口径)。基线取 __dirname 旁,与脚本同目录。 */

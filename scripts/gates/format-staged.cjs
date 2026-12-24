@@ -3,7 +3,7 @@
  * check-format 的 git 暂存/改动面解析（从 check-format.cjs 拆出）。
  */
 const { runGateStep } = require("../launcher-core/shell.mjs");
-const { toPosix } = require("./check-format-support.cjs");
+const { toPosix } = require("./format-support.cjs");
 
 const ROOT = process.cwd();
 

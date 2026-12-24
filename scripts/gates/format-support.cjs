@@ -7,7 +7,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { createRequire } = require("node:module");
 const { runGateStep } = require("../launcher-core/shell.mjs");
-// (no gate-log helpers needed here)
+// 本模块不需要 gate-log 辅助函数
 
 const ROOT = process.cwd();
 
