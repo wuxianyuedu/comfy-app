@@ -11,7 +11,6 @@ import { encryptLlmKey } from "~/lib/llm/secrets";
 import { isRecord, isUnknownArray } from "~/lib/is-record";
 
 export type Row = Record<string, unknown>;
-
 /** schema.ts 中声明为 `{ mode: "json" }` 的列（存为 JSON 字符串，读取需解析）。 */
 const jsonColumns = new Set<string>([
   "nodes",
@@ -38,6 +37,7 @@ const jsonColumns = new Set<string>([
   "progress",
   "run",
   "scriptReview",
+  "workflowDefaults",
   "styleTags",
   "tags",
   "qualityIssues",
@@ -225,7 +225,7 @@ CREATE TABLE IF NOT EXISTS production (
   tone TEXT NOT NULL DEFAULT '', logline TEXT NOT NULL DEFAULT '', scriptMarkdown TEXT NOT NULL DEFAULT '',
   visualBible TEXT NOT NULL DEFAULT '', negativeExtra TEXT NOT NULL DEFAULT '',
   scenes TEXT NOT NULL DEFAULT '[]', characters TEXT NOT NULL DEFAULT '[]', shots TEXT NOT NULL DEFAULT '[]',
-  progress TEXT NOT NULL DEFAULT '{}', run TEXT NOT NULL DEFAULT '{}', scriptReview TEXT NOT NULL DEFAULT '{}', createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
+  progress TEXT NOT NULL DEFAULT '{}', run TEXT NOT NULL DEFAULT '{}', scriptReview TEXT NOT NULL DEFAULT '{}', workflowDefaults TEXT NOT NULL DEFAULT '{}', createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS series (

@@ -70,6 +70,12 @@ import { scriptDigestOf } from "~/lib/production/run-types";
 import { normalizeProductionRun } from "~/lib/production/run-normalize";
 import { normalizeScriptReviewState } from "~/lib/production/review-types";
 import { getTestDb, seedUser } from "../../../../tests/helpers/test-db";
+import {
+  seedProductionWithWorkflows,
+  TEST_IMAGE_WORKFLOW_ID,
+  TEST_IMAGE_WORKFLOW_ID_ALT,
+  TEST_VIDEO_WORKFLOW_ID,
+} from "../../../../tests/helpers/run-workflows";
 import { errorEnvelope, makeCtx } from "../../../../tests/helpers/trpc";
 
 const createCaller = createCallerFactory(runRouter);
@@ -92,7 +98,7 @@ beforeEach(() => {
   seedUser(tdb, { id: "user-a", email: "a@test.dev" });
 });
 
-/** 建一条生产数据行（工坊会写的那几列），返回其 id。 */
+/** 建一条生产数据行（工坊会写的那几列）+ 可用图类/视频类默认工作流，返回 id。 */
 async function seedProduction(
   id: string,
   over: Partial<{
@@ -101,19 +107,7 @@ async function seedProduction(
     shots: Array<unknown>;
   }> = {},
 ) {
-  await productionRepository.upsertForUser("user-a", {
-    id,
-    title: "T",
-    type: "short_video",
-    tone: "",
-    logline: "",
-    scriptMarkdown: over.scriptMarkdown ?? "",
-    scenes: [],
-    characters: over.characters ?? [],
-    shots: over.shots ?? [],
-    progress: { stage: "script", rendered: false },
-  });
-  return id;
+  return seedProductionWithWorkflows(tdb, "user-a", id, over);
 }
 
 describe("run.status", () => {
@@ -158,7 +152,7 @@ describe("run.start / 生命周期", () => {
   it("图缺 → 启动后下一步 render_images（只列缺图的镜）", async () => {
     await seedProduction("proj_2", {
       scriptMarkdown: "# 剧本",
-      characters: [{ id: "c1" }],
+      characters: [{ id: "c1", portraitUrl: "/p.png", threeViewUrl: "/t.png" }],
       shots: [
         { id: "a", index: 1, prompt: "p", imageUrl: "/x.png" },
         { id: "b", index: 2, prompt: "p" },
@@ -276,7 +270,6 @@ describe("run.reviewShot / reviewCharacter / regenerateShot", () => {
       createCaller(makeCtx()).regenerateShot({
         projectId: "proj_r",
         shotId: "s1",
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 故意喂不在枚举里的 mode：非法输入必须被闸拦下（线上载荷可绕过编译期类型）
         mode: "乱" as "gacha",
       }),
     ).rejects.toThrow();
@@ -524,8 +517,8 @@ describe("run 控制路由原子合并（#3960）", () => {
       approvalMode: "stage",
       goal: "old-goal",
       awaitingStage: status === "awaiting_approval" ? "shots" : null,
-      imageWorkflowId: "img-old",
-      videoWorkflowId: "vid-old",
+      imageWorkflowId: TEST_IMAGE_WORKFLOW_ID,
+      videoWorkflowId: TEST_VIDEO_WORKFLOW_ID,
       videoFilmId: "",
       videoStartedAt: "",
       videoDoneAt: "",
@@ -558,12 +551,12 @@ describe("run 控制路由原子合并（#3960）", () => {
     const res = await createCaller(makeCtx()).start({
       projectId: "proj_s",
       goal: "new-goal",
-      imageWorkflowId: "img-new",
+      imageWorkflowId: TEST_IMAGE_WORKFLOW_ID_ALT,
       autoReview: true,
     });
     expect(res.run.status).toBe("running");
     expect(res.run.goal).toBe("new-goal");
-    expect(res.run.imageWorkflowId).toBe("img-new");
+    expect(res.run.imageWorkflowId).toBe(TEST_IMAGE_WORKFLOW_ID_ALT);
     expect(res.run.autoReview).toBe(true);
     expect(res.run.error).toBeNull();
     expect(res.run.stage).toBe("shots");

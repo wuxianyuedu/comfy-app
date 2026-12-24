@@ -3,13 +3,17 @@
 // idea / stage / projectId 才是会话行的权威字段。本模块与 `./db` 一样直连 node:sqlite、复用同一份 Drizzle schema
 // （表是同一批），因 `~/lib/core` 带 `import "server-only"`，在 MCP stdio / 纯 Node 进程里会抛错。归属：
 // userId 可空（外部 AI 通常不带），显式给时必须存在，缺省落本机最早创建的用户；遗留会话（projectId 为 NULL）首次写时桥接，只读保持原读法。
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
 
 import { jsonEquals } from "~/lib/production/json-equals";
+import {
+  normalizeProjectWorkflowDefaults,
+  type ProjectWorkflowDefaults,
+} from "~/lib/production/workflow-defaults";
 import { normalizeProductionRun, type ProductionRun } from "~/lib/production/run-types";
 import type { Character, Scene, Shot } from "~/lib/workshop/types";
-import { production, project, user, type Production } from "~/server/db/schema";
+import { production, project, user, workflowTemplate, type Production } from "~/server/db/schema";
 import { parseJsonColumn } from "~/server/db/json-columns";
 import { workshopDb } from "./db";
 
@@ -304,6 +308,7 @@ export type ProductionRunRow = {
   scriptMarkdown: Production["scriptMarkdown"];
   scriptReview: Production["scriptReview"];
   shots: Production["shots"];
+  workflowDefaults?: Production["workflowDefaults"];
 };
 
 /** 只读读取绑定项目的 run 状态 + 规划器所需列（MCP 纯 Node 宿主路径）。
@@ -319,11 +324,46 @@ export async function readProductionRunRow(projectId: string): Promise<Productio
       scriptMarkdown: production.scriptMarkdown,
       scriptReview: production.scriptReview,
       shots: production.shots,
+      workflowDefaults: production.workflowDefaults,
     })
     .from(production)
     .where(eq(production.id, projectId))
     .limit(1);
   return rows[0] ?? null;
+}
+
+/** 读项目级默认工作流（纯 Node 通道）；行不存在返回 null，由调用方沿用「先有生产数据」的错误。 */
+export async function readProductionWorkflowDefaults(
+  projectId: string,
+): Promise<ProjectWorkflowDefaults | null> {
+  const rows = await workshopDb
+    .select({ workflowDefaults: production.workflowDefaults })
+    .from(production)
+    .where(eq(production.id, projectId))
+    .limit(1);
+  return rows[0] ? normalizeProjectWorkflowDefaults(rows[0].workflowDefaults) : null;
+}
+
+/** 在给定用户的工作流库里筛出「存在、启用且属于该用户」的模板 id。 */
+export async function findUsableWorkflowIds(
+  userId: string,
+  ids: ReadonlyArray<string>,
+): Promise<Array<string>> {
+  const unique = [...new Set(ids.filter((id) => id !== ""))];
+  if (unique.length === 0) {
+    return [];
+  }
+  const rows = await workshopDb
+    .select({ id: workflowTemplate.id })
+    .from(workflowTemplate)
+    .where(
+      and(
+        eq(workflowTemplate.userId, userId),
+        eq(workflowTemplate.enabled, true),
+        inArray(workflowTemplate.id, unique),
+      ),
+    );
+  return rows.map((row) => row.id);
 }
 
 /** 原子读-改-写 run 列（MCP 复合工具启动 run 用）：事务内重读当前 run，

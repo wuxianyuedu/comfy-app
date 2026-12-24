@@ -9,6 +9,12 @@ export const jsonRecordSchema = z.record(z.string(), z.unknown());
 export const jsonArraySchema = z.array(z.unknown());
 export const jsonStringArraySchema = z.array(z.string());
 export const jsonNumberRecordSchema = z.record(z.string(), z.number());
+export const projectWorkflowDefaultsSchema = z.object({
+  imageWorkflowId: z.string().optional(),
+  lipSyncWorkflowId: z.string().optional(),
+  ttsWorkflowId: z.string().optional(),
+  videoWorkflowId: z.string().optional(),
+});
 
 export const JSON_COLUMN_SCHEMAS = {
   "asset.params": jsonRecordSchema,
@@ -32,6 +38,7 @@ export const JSON_COLUMN_SCHEMAS = {
   "production.scenes": jsonArraySchema,
   "production.scriptReview": jsonRecordSchema,
   "production.shots": jsonArraySchema,
+  "production.workflowDefaults": projectWorkflowDefaultsSchema,
   "project.edges": jsonArraySchema,
   "project.nodes": jsonArraySchema,
   "remoteModel.capabilities": jsonStringArraySchema,
