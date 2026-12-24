@@ -1,4 +1,22 @@
 export { shellSyntaxWarning } from "./console-catalog-parts";
+export {
+  CONSOLE_ACTIONS,
+  isActionPreset,
+  isCommandPreset,
+  type ConsoleActionId,
+  type ConsoleActionPreset,
+  type ConsoleCommandPreset,
+  type ConsolePreset,
+  type ConsolePresetGroup,
+} from "./console-preset-types";
+
+import { AI_FILM_PRESET_GROUP } from "./console-action-presets";
+import {
+  isCommandPreset,
+  type ConsoleCommandPreset,
+  type ConsolePreset,
+  type ConsolePresetGroup,
+} from "./console-preset-types";
 
 // ── 应用内控制台的**命令目录**（纯叶子：零 IO、零 React、零 server-only）─────
 //
@@ -18,31 +36,7 @@ export { shellSyntaxWarning } from "./console-catalog-parts";
 // 本模块刻意不做「危险命令黑名单」—— 那种黑名单既拦不住 `node -e "..."`，
 // 又会让用户以为它拦得住（同 §12.18 的判断反模式：会静默失效的清单）。
 
-/** 预设命令的一个分组（界面上按组分块展示）。 */
-export type ConsolePresetGroup = {
-  /** 一句话说明这一组是干什么的（分组标题下方的灰字）。 */
-  hint: string;
-  /** 分组机器名（也是 React key）。 */
-  id: string;
-  items: Array<ConsolePreset>;
-  /** 分组标题。 */
-  label: string;
-};
-
-/** 一条预设命令。 */
-export type ConsolePreset = {
-  /** 要填进输入框的完整命令行（**就是**用户会敲的那行文本）。 */
-  command: string;
-  /** 这条命令做什么、什么时候用它。 */
-  desc: string;
-  /** 预设机器名（界面上「填入」按钮的 key）。 */
-  id: string;
-  /** 展示名。 */
-  label: string;
-};
-
-/**
- * 预设命令表。
+/** 预设命令表。
  *
  * 口径：只列**这个仓库里真实存在**的入口（`package.json` 的 scripts 或
  * `scripts/*.mjs`），不列「你应该装个 xxx 然后用」——预设是快捷方式，
@@ -50,6 +44,7 @@ export type ConsolePreset = {
  * 同源（本项目禁止 npx / npm run：npm 11.19 解析 typescript 别名链会崩）。
  */
 export const CONSOLE_PRESETS: Array<ConsolePresetGroup> = [
+  AI_FILM_PRESET_GROUP,
   {
     id: "quality",
     label: "质量门禁",
@@ -356,6 +351,11 @@ export const CONSOLE_PRESETS: Array<ConsolePresetGroup> = [
 /** 全部预设的展平表（按 id 取值用）。 */
 export function allPresets(): Array<ConsolePreset> {
   return CONSOLE_PRESETS.flatMap((group) => group.items);
+}
+
+/** 仅命令型预设（可送入 `parseConsoleLine` 的那部分）。 */
+export function commandPresets(): Array<ConsoleCommandPreset> {
+  return allPresets().filter(isCommandPreset);
 }
 
 /** 一次「命令行 → 待执行计划」的解析结果。 */

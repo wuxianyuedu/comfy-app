@@ -21,12 +21,20 @@ import { DocumentFrame } from "~/components/studio/ViewContainer";
 import { pageHeaderTitle } from "~/components/studio/NavItems";
 import { cn } from "~/lib/utils";
 
+import { ConsoleAgentFilmForm } from "./ConsoleAgentFilmForm";
 import { ConsoleOutput } from "./ConsoleOutput";
 import { ConsolePresetList } from "./ConsolePresetList";
+import { useConsoleAgentFilm } from "./hooks/use-console-agent-film";
 import { useConsole } from "./hooks/use-console";
 
-export const ConsoleView = () => {
+export type ConsoleViewProps = {
+  /** 打开某个项目的项目主页（AI 自主成片操纵台所在处）；缺省走 `workspace:open-project` 事件。 */
+  onOpenProject?: (projectId: string) => void;
+};
+
+export const ConsoleView = ({ onOpenProject }: ConsoleViewProps = {}) => {
   const c = useConsole();
+  const film = useConsoleAgentFilm(onOpenProject);
   const running = c.phase === "running";
 
   const submit = useCallback(() => {
@@ -72,6 +80,14 @@ export const ConsoleView = () => {
         </Hint>
       </ViewActions>
 
+      {/* ── 顶部：不给终端党的最小表单（选项目 / 一句话创意 / 自动评审 → 发起）── */}
+      <ConsoleAgentFilmForm
+        controller={film}
+        onSubmit={() => {
+          void film.startAndOpen();
+        }}
+      />
+
       {/* ── 主体：左预设 + 右输出/输入。高度用 `h-[85vh]`（与全库长内容面板同一
              口径）：终端要有「一次看得见多少行」的稳定预期，让它随内容长短伸缩就
              成了一个会跳动的控件。窄屏下退化成单列堆叠。 ── */}
@@ -83,9 +99,13 @@ export const ConsoleView = () => {
         <aside className="border-border-subtle flex max-h-[45%] min-h-0 shrink-0 flex-col border-b lg:max-h-none lg:w-60 lg:border-r lg:border-b-0">
           <div className="text-ink-faint text-2xs border-border-subtle flex h-9 shrink-0 items-center gap-1.5 border-b px-3 font-medium">
             <Terminal aria-hidden size={16} />
-            常用命令（点击填入）
+            预设与动作
           </div>
-          <ConsolePresetList disabled={running} onFill={c.fill} />
+          <ConsolePresetList
+            disabled={running || film.busy}
+            onAction={film.triggerAction}
+            onFill={c.fill}
+          />
         </aside>
 
         {/* 右：输出 + 输入 */}

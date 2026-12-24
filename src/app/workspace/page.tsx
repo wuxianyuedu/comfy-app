@@ -302,6 +302,15 @@ const WorkspacePage = () => {
     [dialogs, projects],
   );
 
+  const openServerProject = projects.handleOpenServerProject;
+  useEffect(
+    () =>
+      subscribeAppEvent("workspace:open-project", ({ projectId }) => {
+        void openServerProject(projectId);
+      }),
+    [openServerProject],
+  );
+
   const openableViews = useMemo(
     () => [
       ...globalNavItems().map((item) => ({ view: item.id, label: item.label })),

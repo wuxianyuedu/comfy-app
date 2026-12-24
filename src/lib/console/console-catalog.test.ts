@@ -6,7 +6,11 @@ import { isRecord } from "~/lib/is-record";
 
 import {
   allPresets,
+  commandPresets,
+  CONSOLE_ACTIONS,
   CONSOLE_PRESETS,
+  isActionPreset,
+  isCommandPreset,
   parseConsoleLine,
   shellSyntaxWarning,
 } from "./console-catalog";
@@ -81,21 +85,39 @@ describe("预设命令表", () => {
     }
   });
 
-  it("每条预设都能被解析器拆开（预设本身必须是合法命令行）", () => {
-    for (const preset of allPresets()) {
+  it("每条命令型预设都能被解析器拆开（预设本身必须是合法命令行）", () => {
+    for (const preset of commandPresets()) {
       const parsed = parseConsoleLine(preset.command);
       expect(parsed.ok, `预设 ${preset.id} 解析失败：${preset.command}`).toBe(true);
     }
   });
 
+  it("每条动作型预设都没有 command 字段（不会被送进命令解析）", () => {
+    const actions = allPresets().filter(isActionPreset);
+    expect(actions.length).toBeGreaterThan(0);
+    for (const preset of actions) {
+      expect(CONSOLE_ACTIONS, `预设 ${preset.id} 的动作不在支持表里`).toContain(preset.action);
+      expect("command" in preset, `动作型预设 ${preset.id} 不该带 command`).toBe(false);
+    }
+  });
+
+  it("commandPresets 只收命令型：动作型一条都不混进命令表", () => {
+    const actions = allPresets().filter(isActionPreset);
+    const commands = commandPresets();
+    expect(commands).toHaveLength(allPresets().length - actions.length);
+    for (const preset of commands) {
+      expect(isCommandPreset(preset)).toBe(true);
+    }
+  });
+
   it("预设长度都在输入框上限内", () => {
-    for (const preset of allPresets()) {
+    for (const preset of commandPresets()) {
       expect(preset.command.length).toBeLessThanOrEqual(MAX_COMMAND_CHARS);
     }
   });
 
   it("预设只走本仓真实存在的入口（pnpm / git / node），不用 npx（硬规则 1）", () => {
-    for (const preset of allPresets()) {
+    for (const preset of commandPresets()) {
       const parsed = parseConsoleLine(preset.command);
       expect(parsed.ok).toBe(true);
       if (!parsed.ok) {
@@ -113,7 +135,7 @@ describe("预设命令表", () => {
      * 而界面上它长得完全正常。预设是给人点的，点下去必须真的跑通。 */
     /* 软断言：逐条预设各自独立 —— 一次把**所有**带控制符的预设都报出来，
        而不是修一条、再发现有下一条（§11.18）。 */
-    for (const preset of allPresets()) {
+    for (const preset of commandPresets()) {
       expect
         .soft(preset.command, `预设 ${preset.id} 含 shell 控制符`)
         .not.toMatch(/[;|&><]|\$\{?\w|%\(/);
@@ -132,7 +154,7 @@ describe("预设命令表", () => {
       throw new Error("package.json 缺少 scripts");
     }
     const scriptNames = new Set(Object.keys(scripts));
-    for (const preset of allPresets()) {
+    for (const preset of commandPresets()) {
       const parsed = parseConsoleLine(preset.command);
       if (!parsed.ok) {
         continue;
