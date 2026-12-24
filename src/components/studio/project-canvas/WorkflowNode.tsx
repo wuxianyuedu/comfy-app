@@ -16,7 +16,7 @@ import {
   splitWorkflowIO,
   ioLabel,
   typeDisplay,
-} from "~/components/studio/workflow-io";
+} from "~/components/studio/workflow/workflow-io.ts";
 import { type CanvasNodeData, NODE_META } from "~/lib/project-canvas/canvas-types";
 import type { WorkflowSourceFilter, WorkflowModesState } from "./workflow-node-types";
 import { WorkflowSourceFilterChip } from "./WorkflowSourceFilterChip";
@@ -24,7 +24,7 @@ import { WorkflowModelFilterChip } from "./WorkflowModelFilterChip";
 import { WorkflowPickChip } from "./WorkflowPickChip";
 import { WorkflowModePickChip } from "./WorkflowModePickChip";
 import { nodeSeqOf } from "./node-seq";
-import { TypeChip } from "~/components/studio/TypeChip";
+import { TypeChip } from "~/components/studio/panels/TypeChip.tsx";
 import {
   WorkflowNodeActionButton,
   WorkflowNodePill,

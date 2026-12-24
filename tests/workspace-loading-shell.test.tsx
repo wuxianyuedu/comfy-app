@@ -9,8 +9,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import RootLoading from "~/app/loading";
 import WorkspaceLoading from "~/app/workspace/loading";
-import { PROJECTS_ENTRY, sidebarNavItems } from "~/components/studio/NavItems";
-import { WorkspaceLoadingShell } from "~/components/studio/WorkspaceLoadingShell";
+import { PROJECTS_ENTRY, sidebarNavItems } from "~/components/studio/panels/NavItems.tsx";
+import { WorkspaceLoadingShell } from "~/components/studio/canvas/WorkspaceLoadingShell.tsx";
 
 afterEach(cleanup);
 

@@ -3,7 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 
 import { UI_KIT_CATEGORIES } from "~/components/ui/ui-kit-gallery-categories";
 import { UIKitGallery } from "~/components/ui/ui-kit-gallery";
-import { APP_VIEWPORT_HEIGHT_CLASS } from "~/components/studio/ViewContainer";
+import { APP_VIEWPORT_HEIGHT_CLASS } from "~/components/studio/shell/ViewContainer.tsx";
 
 afterEach(cleanup);
 

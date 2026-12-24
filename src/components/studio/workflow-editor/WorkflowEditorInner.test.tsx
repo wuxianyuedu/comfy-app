@@ -74,7 +74,7 @@ vi.mock("~/config/custom-nodes", async (importOriginal) => {
   };
 });
 
-import { ToastProvider } from "../ToastProvider";
+import { ToastProvider } from "../panels/ToastProvider.tsx";
 import { WorkflowEditorInner } from "./WorkflowEditorInner";
 
 afterEach(cleanup);

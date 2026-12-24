@@ -9,7 +9,7 @@
 import { useRef } from "react";
 
 import { DynamicWorkflowForm } from "~/components/studio/workflow-form/DynamicWorkflowForm";
-import type { WorkflowIOMap } from "~/components/studio/workflow-io";
+import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io.ts";
 import { useWorkflowCanvasNodePreview } from "./hooks/use-workflow-canvas-node-preview";
 import { LibraryHostCard } from "./LibraryHostCard";
 import { ParamOwnerTag } from "./ParamOwnerTag";

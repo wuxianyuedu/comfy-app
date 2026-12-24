@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { defaultInputValues } from "~/components/studio/workflow-io";
+import { defaultInputValues } from "~/components/studio/workflow/workflow-io.ts";
 import type { WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 
 import type { ModelTestInputMode, TestCandidate } from "../model-test-config";

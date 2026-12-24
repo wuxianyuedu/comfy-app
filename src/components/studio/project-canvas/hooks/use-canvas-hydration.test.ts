@@ -31,7 +31,7 @@ vi.mock("~/lib/project-canvas/canvas-store", () => store);
 vi.mock("~/lib/production/production-client", () => ({
   fetchProduction: fetchProductionMock,
 }));
-vi.mock("~/components/studio/ToastProvider", () => ({ useToast: () => toast }));
+vi.mock("~/components/studio/panels/ToastProvider.tsx", () => ({ useToast: () => toast }));
 
 import { useCanvasHydration } from "./use-canvas-hydration";
 

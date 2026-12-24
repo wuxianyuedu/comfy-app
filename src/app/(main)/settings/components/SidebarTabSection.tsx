@@ -20,7 +20,7 @@ import { Button } from "~/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
 import { Skeleton } from "~/components/ui/skeleton";
 import { SettingsCard, SETTINGS_ROW_CLASS } from "~/components/ui/settings-card";
-import { configurableTabViews } from "~/components/studio/NavItems";
+import { configurableTabViews } from "~/components/studio/panels/NavItems.tsx";
 import { useLaunchTimingsEntryHydrate } from "~/components/studio/logs/use-launch-timings-entry";
 import {
   LAUNCH_TIMINGS_ENTRY_LABEL,

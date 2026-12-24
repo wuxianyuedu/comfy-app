@@ -7,7 +7,7 @@
 import { useCallback, useMemo } from "react";
 
 import { useModeContracts } from "~/components/workshop/mode-contract/hooks/use-mode-contracts";
-import type { WorkflowIOMap } from "~/components/studio/workflow-io";
+import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io.ts";
 import { deriveLibraryOutputCards, deriveLibraryParamCards } from "../workflow-library-param-cards";
 
 import { useOutputWiring } from "./use-output-wiring";

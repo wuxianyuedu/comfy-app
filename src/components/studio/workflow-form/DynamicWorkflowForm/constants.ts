@@ -1,4 +1,4 @@
-import type { ControlKind } from "../../workflow-io";
+import type { ControlKind } from "../../workflow/workflow-io.ts";
 
 /** 输入框基础样式。取值来自设计稿规格：底色比卡片更深（#0F0F14 vs 卡片
  *  #16161C）、6px 圆角无描边、11pt 正文、四边 10px 内边距、relaxed 行高。

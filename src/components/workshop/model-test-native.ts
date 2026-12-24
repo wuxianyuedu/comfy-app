@@ -9,7 +9,7 @@ import {
   resolveEntrySeedMode,
   toWorkflowInputsPayload,
   type WorkflowIOMap,
-} from "~/components/studio/workflow-io";
+} from "~/components/studio/workflow/workflow-io.ts";
 import { seedModeOverrides } from "~/components/studio/project-canvas/CanvasNode/helpers";
 
 /** 原生 IO 表单的 seed 四态初值：按当前模式解析每个 seed 类端口的生效值。 */

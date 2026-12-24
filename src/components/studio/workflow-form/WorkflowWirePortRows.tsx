@@ -11,15 +11,15 @@ import {
   type ControlKind,
   type EnrichedWidget,
   type WorkflowIOEntry,
-} from "../workflow-io";
+} from "../workflow/workflow-io.ts";
 import { Button } from "~/components/ui/button";
-import { TypeChip } from "~/components/studio/TypeChip";
+import { TypeChip } from "~/components/studio/panels/TypeChip.tsx";
 import { NumberField } from "~/components/ui/number-field";
 import { PortHandle, portChipStyle } from "./WorkflowPortHandle";
 import { useWirePortDrag } from "./hooks/use-wire-port-drag";
 import { AutoResizeTextarea } from "./WorkflowFormTextarea";
 import { isSeedLike, SeedModeButton } from "~/components/ui/seed-mode-button";
-import type { WorkflowIODropPosition } from "../workflow-types";
+import type { WorkflowIODropPosition } from "../workflow/workflow-types.ts";
 
 /** 画布 workflow 节点的可连接端口行：连线型输入渲染骑左缘的句柄 + 卡片体
  *（STRING → 内联 textarea，IMAGE → 上传按钮，纯连线型 → 只有端口）；输出渲染右对齐名字贴类型章 + 骑右缘句柄。

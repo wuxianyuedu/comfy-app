@@ -1,6 +1,6 @@
 // @affected-source docs/product/
 // @affected-source docs/workshop-mcp.md
-// @affected-source src/components/studio/NavItems.tsx
+// @affected-source src/components/studio/panels/NavItems.tsx
 // @affected-source src/components/studio/assets/asset-categories.ts
 // @affected-source src/server/mcp/
 // @affected-source oxlint.parity.config.mjs
@@ -42,7 +42,7 @@ const OVERVIEW = "docs/product/overview.md";
 const MCP_DOC = "docs/workshop-mcp.md";
 
 /** 导航注册表的权威源。 */
-const NAV_ITEMS_SOURCE = "src/components/studio/NavItems.tsx";
+const NAV_ITEMS_SOURCE = "src/components/studio/panels/NavItems.tsx";
 /** 资产分类的权威源。 */
 const ASSET_CATEGORIES_SOURCE = "src/components/studio/assets/asset-categories.ts";
 

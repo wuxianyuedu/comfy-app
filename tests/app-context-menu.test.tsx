@@ -17,7 +17,7 @@ const toastSuccess = vi.hoisted(() => vi.fn());
 const toastError = vi.hoisted(() => vi.fn());
 const comfyFree = vi.hoisted(() => vi.fn());
 
-vi.mock("~/components/studio/ToastProvider", () => ({
+vi.mock("~/components/studio/panels/ToastProvider.tsx", () => ({
   useToast: () => ({
     toast: vi.fn(),
     success: toastSuccess,

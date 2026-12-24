@@ -8,7 +8,7 @@ import {
   DIM_RATIO_PRESETS,
   type EnrichedWidget,
   type VideoGroup,
-} from "../workflow-io";
+} from "../workflow/workflow-io.ts";
 import {
   MultiSegmentPopover,
   RatioIcon,

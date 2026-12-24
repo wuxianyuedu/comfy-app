@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { NAV_ITEMS, pageHeaderTitle } from "~/components/studio/NavItems";
+import { NAV_ITEMS, pageHeaderTitle } from "~/components/studio/panels/NavItems.tsx";
 
 const ROOT = process.cwd();
 
@@ -35,9 +35,9 @@ const PAGE_HEADER_CONSUMERS = [
   /* 路由壳 `app/(main)/models/page.tsx` 只留 `metadata` + 挂载 —— 页头在
    * 实现侧（`pageHeaderTitle` 是 client 侧的函数，server 壳调不到它）。
    * 浏览版退役后，壳上挂的就是这一份（`studio/ModelLibrary`）。 */
-  "src/components/studio/ModelLibrary.tsx",
-  "src/components/studio/ProjectOutputs.tsx",
-  "src/components/studio/WorksGallery.tsx",
+  "src/components/studio/models/ModelLibrary.tsx",
+  "src/components/studio/canvas/ProjectOutputs.tsx",
+  "src/components/studio/shell/WorksGallery.tsx",
   "src/components/studio/history/HistoryList.tsx",
   "src/components/studio/library/ResourceLibrary.tsx",
   "src/components/studio/queue/QueueMonitorView.tsx",
@@ -150,8 +150,8 @@ describe("屏名只有一个出处（ISSUE #1423）", () => {
        FilmStudioTopBar 收口前那个形状。 */
     const hits: Array<string> = [];
     for (const rel of [
-      "src/components/studio/FilmStudioTopBar.tsx",
-      "src/components/studio/ProjectOutputs.tsx",
+      "src/components/studio/film/FilmStudioTopBar.tsx",
+      "src/components/studio/canvas/ProjectOutputs.tsx",
       ...PAGE_HEADER_CONSUMERS,
     ]) {
       const text = read(rel);

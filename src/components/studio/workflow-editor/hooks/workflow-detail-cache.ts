@@ -1,7 +1,7 @@
 "use client";
 
 import { isPlainRecord } from "~/lib/is-record";
-import type { WorkflowDetail } from "~/components/studio/workflow-types";
+import type { WorkflowDetail } from "~/components/studio/workflow/workflow-types.ts";
 
 /** tRPC 查询返回的工作流详情载荷：在 WorkflowDetail 基础上，失败分支会带上
  *  `error` 字段（成功时缺省）。用它对全文件散落的 `(x as any)` 做类型收窄，

@@ -1,7 +1,7 @@
 "use client";
 
 import type { Dispatch, SetStateAction } from "react";
-import { useToast } from "../ToastProvider";
+import { useToast } from "../panels/ToastProvider.tsx";
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
 import { topBarButtonClass, topBarGroupClass } from "./workflow-editor-topbar-config";

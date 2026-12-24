@@ -16,7 +16,7 @@ import { useDraggablePosition } from "~/components/ui/use-draggable-position";
 import {
   selectVisibleResourceMetrics,
   STALE_RESOURCE_NOTE,
-} from "~/components/studio/comfy-resource-metrics";
+} from "~/components/studio/panels/comfy-resource-metrics.ts";
 import {
   useComfyReadiness,
   type ComfyStatusViewModel,

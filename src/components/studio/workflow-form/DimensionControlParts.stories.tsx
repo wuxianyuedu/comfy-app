@@ -6,7 +6,7 @@ import {
   RequiredChips,
   SizeTableFooter,
 } from "~/components/studio/workflow-form/DimensionControlParts";
-import type { EnrichedWidget } from "~/components/studio/workflow-io-groups";
+import type { EnrichedWidget } from "~/components/studio/workflow/workflow-io-groups.ts";
 
 /** 组合参数（尺寸/视频）弹层附属件。RequiredChips 是必填/显隐控制：grouped 行替代独立参数行，
  * 原必填/可选徽标与 👁 会消失 —— 这里按 pin 补回。只给 onRequiredChange → 只渲染必填/可选；

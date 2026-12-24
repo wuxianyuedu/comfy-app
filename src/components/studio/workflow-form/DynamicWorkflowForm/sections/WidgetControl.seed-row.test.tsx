@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
 import { WidgetControl } from "./WidgetControl";
-import type { EnrichedWidget } from "../../../workflow-io";
+import type { EnrichedWidget } from "../../../workflow/workflow-io.ts";
 
 afterEach(cleanup);
 

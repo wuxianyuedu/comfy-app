@@ -12,7 +12,7 @@ import {
   canApplyOutputBindingEdit,
   clearOutputBindingEdit,
 } from "~/lib/workflow/workflow-output-binding";
-import type { WorkflowIOMap } from "../../workflow-io";
+import type { WorkflowIOMap } from "../../workflow/workflow-io.ts";
 import type { deriveLibraryOutputCards } from "../workflow-library-param-cards";
 
 export function useOutputWiring(params: {

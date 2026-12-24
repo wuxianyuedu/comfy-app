@@ -18,14 +18,14 @@ import {
   parseWorkspaceTabs,
   serializeWorkspaceTabs,
   type WorkspaceTabsState,
-} from "../workspace-tabs";
+} from "../canvas/workspace-tabs.ts";
 import {
   defaultSidebarTabConfig,
   isProjectTab,
   makeTransientJudge,
   type TransientJudge,
   type WorkspaceView,
-} from "../NavItems";
+} from "../panels/NavItems.tsx";
 import { requestProjectSection, sectionFromView } from "../project-workspace/project-sections";
 import type { SidebarTabConfig } from "~/lib/shell/sidebar-tab-behavior";
 import { readSessionStorageItem, writeSessionStorageItem } from "~/lib/browser-storage";

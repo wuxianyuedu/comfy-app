@@ -6,7 +6,7 @@
  * 好让带标题的节点在网格上对齐。
  * 下钻入口不在标题栏 —— 新版 ComfyUI 的形态是卡片底部的进入条，
  * 见 SubgraphEnterFooter。 */
-import { mixHex, NODE_TITLE_H } from "../workflow-utils";
+import { mixHex, NODE_TITLE_H } from "../workflow/workflow-utils.ts";
 import { useCssColorToken } from "../hooks/use-css-color-token";
 import { Button } from "~/components/ui/button";
 import { IoCheckbox, NodeIdChip, type IOEditContextValue } from "./IOEditContext";

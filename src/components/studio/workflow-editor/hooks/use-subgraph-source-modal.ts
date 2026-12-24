@@ -7,7 +7,7 @@
 import { useMemo } from "react";
 
 import { isPlainRecord } from "~/lib/is-record";
-import type { WorkflowDetail } from "../../workflow-types";
+import type { WorkflowDetail } from "../../workflow/workflow-types.ts";
 
 /** 父级 rawJson 的 `definitions.subgraphs` 表；每层都按运行期形状收窄。 */
 function subgraphsOf(parentRawJson: unknown): Record<string, unknown> | undefined {

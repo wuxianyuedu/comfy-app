@@ -4,7 +4,7 @@ import { matchesNeedle, normalizeNeedle } from "~/lib/list-filter";
 import { trimmed } from "~/lib/number-format";
 import { compareText } from "~/lib/ordered-set";
 import { useRgthreeGroups } from "./IOEditContext";
-import type { WorkflowGroup } from "../workflow-types";
+import type { WorkflowGroup } from "../workflow/workflow-types.ts";
 import { Toggle } from "~/components/ui/toggle";
 import { Hint } from "~/components/ui/hint";
 

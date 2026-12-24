@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type React from "react";
-import type { WorkflowIODropPosition } from "../../workflow-types";
+import type { WorkflowIODropPosition } from "../../workflow/workflow-types.ts";
 
 /** 端口行与 widget 行同一守卫：可编辑控件（输入框 / 下拉 / 按钮）上起手
  * 不发起拖拽 —— 行级 draggable 会劫持文本选择，且从这些控件发起的原生

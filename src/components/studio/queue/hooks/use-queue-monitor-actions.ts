@@ -14,7 +14,7 @@ import { revealTaskFolder } from "~/lib/history-detail-actions";
 import { formatSampleRateText, formatStepsText } from "~/lib/progress";
 import { cancelTask } from "~/lib/task-cancel-client";
 
-import { useToast } from "../../ToastProvider";
+import { useToast } from "../../panels/ToastProvider.tsx";
 import {
   estimateRemainingMs,
   remainingText,

@@ -3,7 +3,7 @@
  *
  * 为什么在 `src/lib` 而不是 `src/server/film`：这两条联合类型**两侧都要**——
  * 服务端编排（`src/server/film/**`：建片 / 逐镜提交 / 监看 / 合成回写）与视图层
- * （`src/components/studio/film-studio-config.ts` 的状态徽标与阶段文案）。
+ * （`src/components/studio/film/film-studio-config.ts` 的状态徽标与阶段文案）。
  * `lib` 是被 `components` / `app` / `server` 共同依赖的地基，方向是单向的；
  * 放进 `server` 就会让视图层为了一个类型去引服务端（`eslint boundaries` 拦的就是这个）。
  *

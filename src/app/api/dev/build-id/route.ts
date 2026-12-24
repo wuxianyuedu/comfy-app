@@ -7,7 +7,7 @@ import { readDepsFreshness } from "~/lib/shell/deps-freshness.server";
 /** 本机源码改动是否已进入当前运行图 —— 被观测的模块（相对仓库根）。 */
 const WATCHED_MODULES = [
   "src/components/studio/workflow-editor/WorkflowStores.tsx",
-  "src/components/studio/ToastProvider.tsx",
+  "src/components/studio/panels/ToastProvider.tsx",
 ];
 
 /**

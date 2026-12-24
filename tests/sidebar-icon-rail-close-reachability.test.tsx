@@ -21,7 +21,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 
-import { SidebarRowClose } from "~/components/studio/SidebarRowClose";
+import { SidebarRowClose } from "~/components/studio/panels/SidebarRowClose.tsx";
 import {
   Sidebar,
   SidebarContent,

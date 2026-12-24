@@ -5,7 +5,10 @@
  * ioKey 渲染期重置、默认值播种 effect 与筛选失效 effect。节点数据与 `patch` 由父级显式传入。
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { reconcileInputValues, type WorkflowIOMap } from "~/components/studio/workflow-io";
+import {
+  reconcileInputValues,
+  type WorkflowIOMap,
+} from "~/components/studio/workflow/workflow-io.ts";
 import { parseModesJson } from "~/lib/workflow/workflow-types";
 import type {
   WorkflowModesState,

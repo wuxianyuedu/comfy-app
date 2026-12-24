@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import type { ComfyGraphNode, RawOutputMeta, WorkflowDetail } from "../workflow-types";
-import { inferSourceOutNames } from "../workflow-utils";
+import type { ComfyGraphNode, RawOutputMeta, WorkflowDetail } from "../workflow/workflow-types.ts";
+import { inferSourceOutNames } from "../workflow/workflow-utils.ts";
 
 /** 原始 ComfyUI 节点元数据 —— `widgets_values` 元素与 flags /
  *  properties 字典都是不透明的 raw-JSON 负载，保持 `unknown`（此前

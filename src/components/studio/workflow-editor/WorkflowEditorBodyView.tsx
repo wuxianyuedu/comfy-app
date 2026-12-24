@@ -4,11 +4,11 @@
  * 浮层上。逻辑与状态仍由 WorkflowEditorBody 持有。 */
 import { FullScreenLayer } from "../fullscreen/FullScreenLayer";
 import { zClass } from "~/lib/shell/overlay-z";
-import { SourceModal } from "../SourceModal";
-import type { WorkflowDetail } from "../workflow-types";
+import { SourceModal } from "../panels/SourceModal.tsx";
+import type { WorkflowDetail } from "../workflow/workflow-types.ts";
 import { CanvasSettingsPanel } from "../canvas/CanvasSettingsPanel";
 import { WorkflowEditorTopBar, type WorkflowEditorTopBarProps } from "./WorkflowEditorTopbar";
-import { WorkflowIoPreviewPanel } from "../WorkflowIOPreviewPanel";
+import { WorkflowIoPreviewPanel } from "../workflow/WorkflowIOPreviewPanel.tsx";
 import { WorkflowEditorCanvas } from "./WorkflowEditorCanvas";
 import {
   CanvasHintTooltip,

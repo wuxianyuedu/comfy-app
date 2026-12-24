@@ -15,7 +15,7 @@ import {
  * 它是「真的走了基元」的机器可读标记，也是棘轮清零后防止回退的锚点。
  * 顶栏本身依赖 IO store 与 debug store（有默认值，无需 provider），
  * 因此可以直接挂载。 */
-vi.mock("../ToastProvider", () => ({
+vi.mock("../panels/ToastProvider.tsx", () => ({
   useToast: () => ({ info: vi.fn(), error: vi.fn(), success: vi.fn() }),
 }));
 

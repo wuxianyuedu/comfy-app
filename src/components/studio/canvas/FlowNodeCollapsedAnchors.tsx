@@ -10,7 +10,7 @@ import { useTheme } from "next-themes";
 import { portColor } from "~/lib/comfyui/types";
 import { Z } from "~/lib/shell/overlay-z";
 import { resolveAnchorCylinder, type AnchorCylinderTheme } from "./workflow-node-palette";
-import type { WorkflowNodeData } from "../workflow-types";
+import type { WorkflowNodeData } from "../workflow/workflow-types.ts";
 
 /* 圆柱视觉高度随端口数缩放，夹在 16px..64px 之间，
  * 好让它永不盖过图标 / 标题栏。 */

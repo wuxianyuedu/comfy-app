@@ -17,7 +17,7 @@ import {
  */
 
 const NAV_SOURCE = fs.readFileSync(
-  path.resolve(import.meta.dirname, "../src/components/studio/NavItems.tsx"),
+  path.resolve(import.meta.dirname, "../src/components/studio/panels/NavItems.tsx"),
   "utf8",
 );
 

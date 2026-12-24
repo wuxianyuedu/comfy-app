@@ -31,7 +31,7 @@ vi.mock("~/lib/workflow/workflow-run-store", () => {
   };
 });
 
-import type { WorkflowIOMap } from "~/components/studio/workflow-io";
+import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io.ts";
 import { parseParamMapping, SIZE_SUB_IDS } from "~/lib/workflow/workflow-param-mapping";
 import { applyWireEdit } from "~/lib/workflow/workflow-param-wiring";
 import { WorkflowCanvasNodePreview } from "./WorkflowCanvasNodePreview";

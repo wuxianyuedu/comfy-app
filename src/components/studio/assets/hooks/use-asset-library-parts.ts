@@ -11,7 +11,7 @@ import type { RouterOutputs } from "~/trpc/react";
 import { useDebouncedValue } from "~/components/ui/use-debounced-value";
 import { useBusyAction } from "~/components/ui/use-busy-action";
 import { useReentrancyLock } from "~/components/ui/use-reentrancy-lock";
-import { useToast } from "../../ToastProvider";
+import { useToast } from "../../panels/ToastProvider.tsx";
 import { useTRPC } from "~/trpc/react";
 import { ASSET_CATEGORIES, assetCategoryLabel, isAssetSizeKey } from "../asset-categories";
 import type { AssetCategoryKey, AssetSizeKey } from "../asset-categories";

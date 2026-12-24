@@ -5,7 +5,7 @@ import type { Node } from "@xyflow/react";
  * 的层叠上下文里互相比较。数值取自 Z.base（局部叠层下限），相对关系保持在
  * 本模块的常量里 —— 见下面 NODE_Z / SUBGRAPH_Z / NOTE_Z / GROUP_Z 的说明。 */
 import { Z } from "~/lib/shell/overlay-z";
-import type { WorkflowDetail, WorkflowNodeData } from "../workflow-types";
+import type { WorkflowDetail, WorkflowNodeData } from "../workflow/workflow-types.ts";
 import type { RawNodeMeta } from "./workflow-editor-derived";
 import {
   IO_PORT_WIDTH,

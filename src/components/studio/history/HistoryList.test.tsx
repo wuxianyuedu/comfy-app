@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { ToastProvider } from "~/components/studio/ToastProvider";
+import { ToastProvider } from "~/components/studio/panels/ToastProvider.tsx";
 
 import { FILTERS, HISTORY_TASK_STATUSES } from "./history-types";
 

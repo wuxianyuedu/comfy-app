@@ -85,7 +85,8 @@ describe("check-import-alias", () => {
 
   it("拦下动态 import 与 vi.mock 里的 @/（非 import 语句的等价写法）", () => {
     const { run } = scanner({
-      "src/app/workspace/page.tsx": 'export const lazy = () => import("@/components/studio");\n',
+      "src/app/workspace/page.tsx":
+        'export const lazy = () => import("@/components/studio/panels/index.ts");\n',
       "src/components/studio/hooks/use-x.test.ts": 'vi.mock("@/lib/media/media", () => ({}));\n',
     });
     const { ok, output } = run();

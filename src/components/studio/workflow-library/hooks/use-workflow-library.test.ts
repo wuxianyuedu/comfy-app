@@ -29,7 +29,7 @@ const toast = {
   dismiss: vi.fn(),
 };
 
-vi.mock("../../ToastProvider", () => ({
+vi.mock("../../panels/ToastProvider.tsx", () => ({
   useToast: () => toast,
 }));
 

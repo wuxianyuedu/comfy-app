@@ -2,10 +2,10 @@
 /* FlowNode 头部栏：
  * 收起开关 + 状态圆点 + 标题 + 按节点 IO 复选框 + #id 章
  * + 角色徽标。与 ComfyUI 标题栏一样钉在 NODE_TITLE_H。 */
-import { colorToRgba, NODE_TITLE_H } from "../workflow-utils";
+import { colorToRgba, NODE_TITLE_H } from "../workflow/workflow-utils.ts";
 import { IoCheckbox, NodeIdChip, type IOEditContextValue } from "./IOEditContext";
 import { Button } from "~/components/ui/button";
-import type { WorkflowNodeData, IoRef } from "../workflow-types";
+import type { WorkflowNodeData, IoRef } from "../workflow/workflow-types.ts";
 import type { NodePalette } from "./workflow-node-palette";
 import { Hint } from "~/components/ui/hint";
 

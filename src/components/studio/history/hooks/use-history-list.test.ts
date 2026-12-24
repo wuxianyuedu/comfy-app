@@ -73,7 +73,7 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
 });
 
 vi.mock("~/components/ui/view-tab-active", () => ({ useViewTabActive: () => true }));
-vi.mock("../../ToastProvider", () => ({
+vi.mock("../../panels/ToastProvider.tsx", () => ({
   useToast: () => ({ error: vi.fn(), info: vi.fn() }),
 }));
 vi.mock("~/components/ui/use-copy-feedback", () => ({ useCopyResult: () => vi.fn() }));

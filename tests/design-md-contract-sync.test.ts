@@ -793,7 +793,7 @@ describe("调用点必须走档位（§Shapes / §Typography 的实现侧）", (
        * 另有 `ConsoleView` 左栏的 `max-h-[45%]` 不进这条 —— 百分比相对父容器而非视口，
        * 量的不是同一件事，正则也刻意不收它。 */
       "src/components/ui/overlay-max-height.ts",
-      "src/components/studio/WorkflowNodeJsonPopover.tsx",
+      "src/components/studio/workflow/WorkflowNodeJsonPopover.tsx",
     ]);
     const vhHits = scanProduct(vhCap);
     /* 白名单不许是「对着空集立的法」：两处 owner 必须真被扫到 —— 否则这条判据是在看不见
@@ -962,7 +962,7 @@ describe("调用点必须走档位（§Shapes / §Typography 的实现侧）", (
     },
     {
       name: "类型 chip",
-      owner: "src/components/studio/TypeChip.tsx",
+      owner: "src/components/studio/panels/TypeChip.tsx",
       use: "~/components/studio/TypeChip",
       marks: TYPE_CHIP_MARKS,
       sample:

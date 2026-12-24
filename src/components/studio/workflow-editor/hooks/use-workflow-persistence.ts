@@ -7,10 +7,13 @@ import type { Node } from "@xyflow/react";
 import { runAsyncAction, type ActionReport } from "~/lib/async-action";
 import { errorMessage } from "~/lib/error-message";
 import { afterNextPaint } from "~/lib/next-frame";
-import type { WorkflowDetail, WorkflowIOParam } from "~/components/studio/workflow-types";
-import { NODE_TITLE_H, extractNoteTitle } from "~/components/studio/workflow-utils";
+import type {
+  WorkflowDetail,
+  WorkflowIOParam,
+} from "~/components/studio/workflow/workflow-types.ts";
+import { NODE_TITLE_H, extractNoteTitle } from "~/components/studio/workflow/workflow-utils.ts";
 import { MODE_KEY_PREFIX, runtimeNodeId } from "~/lib/workflow/workflow-param-mapping";
-import { useToast } from "../../ToastProvider";
+import { useToast } from "../../panels/ToastProvider.tsx";
 import type { WorkflowSaver } from "./use-workflow-save";
 
 /**

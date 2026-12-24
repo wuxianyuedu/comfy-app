@@ -7,7 +7,7 @@
 
 import { useState } from "react";
 
-import { WorkspaceFrame } from "~/components/studio/ViewContainer";
+import { WorkspaceFrame } from "~/components/studio/shell/ViewContainer.tsx";
 import { Button } from "~/components/ui/button";
 import { LLMProvider } from "~/components/workshop/LLMContext";
 import { useWorkshopPipeline } from "~/components/workshop/hooks/use-workshop-pipeline";

@@ -15,7 +15,7 @@ import {
   type Edge,
 } from "@xyflow/react";
 import { CANVAS_CONTROLS_ARIA_LABELS } from "../canvas/canvas-controls-labels";
-import { CanvasGrid, ZoomIndicator, CanvasRulers } from "../WorkflowCanvasDecorations";
+import { CanvasGrid, ZoomIndicator, CanvasRulers } from "../workflow/WorkflowCanvasDecorations.tsx";
 import { CanvasSettingsButton } from "../canvas/CanvasSettingsButton";
 import { CanvasRecenterButton } from "../canvas/CanvasRecenterButton";
 import { isCustomCanvasSettings } from "../canvas/hooks/use-canvas-settings";

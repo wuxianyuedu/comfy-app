@@ -10,7 +10,7 @@ import { useCallback, useMemo, useState } from "react";
 import { exposedClassOf } from "~/lib/workflow/workflow-exposed-params";
 import { buildParamEntries, sizeGroupIds } from "~/lib/workflow/workflow-param-mapping";
 import { modeContractEntries, type ModeContract } from "~/lib/workshop/model-mode-contract";
-import type { WorkflowIOMap } from "~/components/studio/workflow-io";
+import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io.ts";
 
 import {
   nextReferenceSlotAfterConnect,

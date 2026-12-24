@@ -4,7 +4,7 @@
  * 本文件只保留可复用消费型组件 IoCheckbox / NodeIdChip，并再导出 store 的 hook/选择器/Provider。
  * 文件名沿用旧名：`useIOEditContext()` 仍是画布内多处入口，改名牵动一片调用点。 */
 import React from "react";
-import type { IoRef } from "../workflow-types";
+import type { IoRef } from "../workflow/workflow-types.ts";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import {

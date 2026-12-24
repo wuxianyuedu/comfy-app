@@ -1,6 +1,6 @@
 "use client";
 import { Z } from "~/lib/shell/overlay-z";
-import { pseudoFrostPalette, hexToRgba } from "../workflow-utils";
+import { pseudoFrostPalette, hexToRgba } from "../workflow/workflow-utils.ts";
 
 export const PSEUDO_FROST_NOISE_URL =
   // 180×180 的湍流噪声 tile；透明度约 0.55；内联 SVG ⇒ 不额外增加 HTTP 请求。

@@ -7,7 +7,7 @@
 import { useCallback, useState } from "react";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 
-import type { useToast } from "../../ToastProvider";
+import type { useToast } from "../../panels/ToastProvider.tsx";
 import type { useTRPC } from "~/trpc/react";
 import { useCharacterDetailExtras, useCharacterDialogActions } from "./use-character-library-parts";
 

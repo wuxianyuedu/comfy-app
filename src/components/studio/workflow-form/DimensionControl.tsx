@@ -19,7 +19,7 @@ import {
   dimsForRatio,
   normalizeAlignMultiple,
   pickClarityPreset,
-} from "../workflow-io";
+} from "../workflow/workflow-io.ts";
 import {
   ALIGN_MULTIPLE_OPTIONS,
   megapixelLabel,
@@ -44,7 +44,7 @@ import {
   SizeTableFooter,
   type SizeGroup,
 } from "./DimensionControlParts";
-import type { DimensionGroup, EnrichedWidget } from "../workflow-io";
+import type { DimensionGroup, EnrichedWidget } from "../workflow/workflow-io.ts";
 
 const DimensionSizeControl = ({
   group,

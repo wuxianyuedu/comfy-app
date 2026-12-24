@@ -2,8 +2,8 @@ import { createElement, type ReactNode } from "react";
 import { describe, expect, it, vi, type Mock } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 
-import type { WorkflowDetail } from "~/components/studio/workflow-types";
-import { ToastProvider } from "../../ToastProvider";
+import type { WorkflowDetail } from "~/components/studio/workflow/workflow-types.ts";
+import { ToastProvider } from "../../panels/ToastProvider.tsx";
 import { useWorkflowPersistence } from "./use-workflow-persistence";
 
 type SetDetail = (

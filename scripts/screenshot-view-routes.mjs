@@ -20,7 +20,7 @@
  * · **表是手写的第二份，故意如此**：`NavItems` 在 `src/**` 里是 TSX、还会 import
  *   `lucide-react` / `components/**`，脚本侧 `.mjs` 引不动它（引了就等于把整个视图层
  *   拖进 Node 宿主）。所以 view id / 标签在这里登记一份，由
- *   `tests/screenshot-view-routes.test.ts` 与 `src/components/studio/NavItems.tsx`
+ *   `tests/screenshot-view-routes.test.ts` 与 `src/components/studio/panels/NavItems.tsx`
  *   逐项对账 —— 漂移会被那次对账当场喊出来，不靠人记。
  * · **`route` 为空的是「只能靠点」的屏**：它们工作区内的住址就是 `/workspace` 上切 view。
  *   `route` 有值的是真路由（`/settings`），或者「切成它之前得先到的那一页」

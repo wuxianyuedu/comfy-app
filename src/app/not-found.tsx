@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ShellFullPage } from "~/components/studio/ShellFullPage";
+import { ShellFullPage } from "~/components/studio/shell/ShellFullPage.tsx";
 
 /* 与 `app/error.tsx` 同一个形态：整屏页面一旦显示，`ShellTabs`（含右上角
    窗口按钮）就整个卸载 —— 所以套 `ShellFullPage` 自带精简标题行，

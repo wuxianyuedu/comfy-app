@@ -25,8 +25,8 @@ import {
   persistResearchRecipe,
 } from "~/components/studio/research/research-library-shared-actions";
 import { readPresetThumbs } from "~/components/studio/research/research-preset-thumbs";
-import { DocumentFrame } from "~/components/studio/ViewContainer";
-import { pageHeaderTitle } from "~/components/studio/NavItems";
+import { DocumentFrame } from "~/components/studio/shell/ViewContainer.tsx";
+import { pageHeaderTitle } from "~/components/studio/panels/NavItems.tsx";
 import { AuroraBackdrop } from "~/components/ui/aurora-background";
 import { PageHeader } from "~/components/ui/page-header";
 

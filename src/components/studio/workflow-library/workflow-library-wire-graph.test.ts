@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import type { Edge } from "@xyflow/react";
 
-import type { WorkflowIOMap } from "~/components/studio/workflow-io";
+import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io.ts";
 import { buildParamEntries } from "~/lib/workflow/workflow-param-mapping";
 import {
   LIB_NODE_BACKDROP,

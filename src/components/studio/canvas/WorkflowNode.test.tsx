@@ -7,7 +7,11 @@ import userEvent from "@testing-library/user-event";
 import { renderWithFlow } from "../../../../tests/helpers/react-flow";
 import { FlowNode } from "./WorkflowNode";
 import { TooltipProvider } from "~/components/ui/tooltip";
-import type { ComfyGraphNode, WorkflowDetail, WorkflowNodeData } from "../workflow-types";
+import type {
+  ComfyGraphNode,
+  WorkflowDetail,
+  WorkflowNodeData,
+} from "../workflow/workflow-types.ts";
 import {
   WFStoresProvider,
   createIOEditStore,

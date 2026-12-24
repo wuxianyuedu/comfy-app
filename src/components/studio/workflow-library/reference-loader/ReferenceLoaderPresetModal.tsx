@@ -28,7 +28,7 @@ import {
   useNodeClassCatalog,
   useReferenceLoaderPresets,
 } from "../hooks/use-reference-loader-presets";
-import { useToast } from "../../ToastProvider";
+import { useToast } from "../../panels/ToastProvider.tsx";
 import { PresetRow, ReferenceStepCard } from "./ReferenceLoaderPresetModalParts";
 
 /** 空目录常量：查询未就绪时的稳定回落（避免每次渲染新对象）。 */

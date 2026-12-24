@@ -2,7 +2,7 @@
 // 与工坊 / 测试模型同口径；两者都没有则不下发（保持工作流图内自带值）。
 import { describe, expect, it } from "vitest";
 
-import type { WorkflowIOMap } from "~/components/studio/workflow-io";
+import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io.ts";
 import { defaultData, type CanvasNodeData } from "~/lib/project-canvas/canvas-types";
 
 import { buildCanvasGeneratePayload } from "./generate-payload";
