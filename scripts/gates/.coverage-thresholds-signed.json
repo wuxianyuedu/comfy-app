@@ -8,6 +8,26 @@
     {
       "renamedFrom": "src/lib/sqlite-busy-retry.ts",
       "renamedTo": "src/lib/sqlite/sqlite-busy-retry.ts"
+    },
+    {
+      "renamedFrom": "src/components/studio/comfy-resource-metrics.ts",
+      "renamedTo": "src/components/studio/panels/comfy-resource-metrics.ts"
+    },
+    {
+      "renamedFrom": "src/components/studio/ViewContainer.tsx",
+      "renamedTo": "src/components/studio/shell/ViewContainer.tsx"
+    },
+    {
+      "renamedFrom": "src/components/studio/ShellTabs.tsx",
+      "renamedTo": "src/components/studio/shell/ShellTabs.tsx"
+    },
+    {
+      "renamedFrom": "src/components/studio/SidebarTempTabs.tsx",
+      "renamedTo": "src/components/studio/panels/SidebarTempTabs.tsx"
+    },
+    {
+      "renamedFrom": "src/components/studio/workspace-tabs.ts",
+      "renamedTo": "src/components/studio/canvas/workspace-tabs.ts"
     }
   ]
 }

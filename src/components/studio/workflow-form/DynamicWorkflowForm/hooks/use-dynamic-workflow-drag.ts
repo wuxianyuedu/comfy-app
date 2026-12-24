@@ -6,7 +6,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { DragEvent } from "react";
 
-import type { WorkflowIODropPosition } from "~/components/studio/workflow-types";
+import type { WorkflowIODropPosition } from "~/components/studio/workflow/workflow-types.ts";
 import type { DynamicWorkflowFormProps } from "../dynamic-workflow-form-config";
 
 /** 在这些可编辑控件上起手不发起拖拽：输入框 / 下拉 / 按钮是「用」的地方，

@@ -12,7 +12,7 @@ import { downloadJson } from "~/lib/browser-io";
 import { useBusyAction } from "~/components/ui/use-busy-action";
 import { runAsyncAction, type ActionReport } from "~/lib/async/async-action";
 
-import { useToast } from "../../ToastProvider";
+import { useToast } from "../../panels/ToastProvider.tsx";
 
 /** 把 toast 适配成本模块的动作反馈通道（规范 16 §16.2.4.30）。
  *

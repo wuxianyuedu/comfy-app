@@ -3,8 +3,11 @@
 /* WorkflowLibraryIoPanel 的展示层子件：标题条、模式页签行、参数表单区与页脚提示。
  * 只接 props 渲染；草稿、落库与派生状态全部在 use-workflow-library-io-panel hook 里。 */
 import { DynamicWorkflowForm } from "~/components/studio/workflow-form/DynamicWorkflowForm";
-import { defaultInputValues, type WorkflowIOMap } from "~/components/studio/workflow-io";
-import { RequiredSummary } from "~/components/studio/RequiredSummary";
+import {
+  defaultInputValues,
+  type WorkflowIOMap,
+} from "~/components/studio/workflow/workflow-io.ts";
+import { RequiredSummary } from "~/components/studio/panels/RequiredSummary.tsx";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";

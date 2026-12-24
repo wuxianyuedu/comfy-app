@@ -12,15 +12,15 @@ import { DebugChainFooter } from "../debug/DebugChainFooter";
 import { getWorkflowRenderChainModules } from "./workflow-render-chain";
 import { useCustomNodesRegistryVersion } from "./use-custom-nodes-registry";
 import { useDebugStore } from "../debug/debug-store";
-import { NODE_TITLE_H, resolveNodePackage } from "../workflow-utils";
-import { FrontendOnlyBadge } from "../RequiredSummary";
+import { NODE_TITLE_H, resolveNodePackage } from "../workflow/workflow-utils.ts";
+import { FrontendOnlyBadge } from "../panels/RequiredSummary.tsx";
 import {
   RgthreeFastGroupsBypasserBody,
   RgthreePowerLoraLoaderBody,
   RgthreeLabelBody,
 } from "./RgthreeBodies";
 import { FrostLayer } from "./NodeFrost";
-import { WorkflowImagePreview } from "../WorkflowImagePreview";
+import { WorkflowImagePreview } from "../workflow/WorkflowImagePreview.tsx";
 import { useIOEditContext } from "./IOEditContext";
 import { useHoverElevation } from "../workflow-editor/HoverElevation";
 import { useFlowNodeEntries } from "./workflow-node-entries";
@@ -29,7 +29,7 @@ import { FlowNodeHeader } from "./FlowNodeHeader";
 import { FlowNodeCollapsedAnchors } from "./FlowNodeCollapsedAnchors";
 import { FlowNodePinRows } from "./FlowNodePinRows";
 import { FlowNodeWidgetRows } from "./FlowNodeWidgetRows";
-import type { WorkflowNodeData } from "../workflow-types";
+import type { WorkflowNodeData } from "../workflow/workflow-types.ts";
 
 /** 节点角色配色定义（assignedRole → 标签 + 强调色）。 */
 export const PORT_ROLES: Array<{

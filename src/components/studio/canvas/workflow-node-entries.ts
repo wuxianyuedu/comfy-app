@@ -2,8 +2,8 @@
 /* FlowNode 的输入 / 输出行计算：渲染器只编排布局，
  * 条目分桶逻辑归这个 hook 管。 */
 import { useMemo } from "react";
-import { inferOutputTypeAll } from "../workflow-utils";
-import type { WorkflowNodeData, RawInputMeta } from "../workflow-types";
+import { inferOutputTypeAll } from "../workflow/workflow-utils.ts";
+import type { WorkflowNodeData, RawInputMeta } from "../workflow/workflow-types.ts";
 
 export type FlowNodeEntries = {
   /** 组装好的输入行：先是 rawInputs（服务端配对的 widget 值），再是 data.inputs。 */

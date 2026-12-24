@@ -3,7 +3,7 @@
   "entries": ["src/app/workspace/page.tsx"],
   "heavyDeps": ["@xyflow/react", "shiki", "react18-json-view", "marked", "dompurify"],
   "lazyMustBeDynamicFromEntry": [
-    "src/components/studio/ProjectCanvas.tsx",
-    "src/components/studio/FilmStudio.tsx"
+    "src/components/studio/canvas/ProjectCanvas.tsx",
+    "src/components/studio/film/FilmStudio.tsx"
   ]
 }

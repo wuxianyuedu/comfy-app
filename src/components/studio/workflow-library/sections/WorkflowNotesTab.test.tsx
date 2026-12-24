@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ChatArgs } from "~/lib/llm/browser";
-import type { WorkflowNote } from "~/components/studio/workflow-types";
+import type { WorkflowNote } from "~/components/studio/workflow/workflow-types.ts";
 import { WorkflowNotesTab } from "./WorkflowNotesTab";
 
 /* LLM 网络层打桩：本文件只判页签渲染与翻译状态机，真链路在 /api/llm。

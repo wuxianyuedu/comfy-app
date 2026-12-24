@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Connection, Edge, Node, OnConnectEnd } from "@xyflow/react";
 
-import type { WorkflowIOMap } from "~/components/studio/workflow-io";
+import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io.ts";
 import type { ParamEntry } from "~/lib/workflow/workflow-param-mapping";
 import {
   LIB_NODE_BACKDROP,

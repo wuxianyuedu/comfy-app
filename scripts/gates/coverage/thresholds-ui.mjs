@@ -313,7 +313,7 @@ export const COVERAGE_THRESHOLDS = {
    * 这类路由加门槛时同理；判据同「只写一处就静默失效」那一族。
    * 「本机算力」卡（`LocalComputeCard.tsx`）的另一半门槛随 #5418 整份撤下：
    * 卡片已从首页删除，门槛键留着就会指向不存在的文件。 */
-  "src/components/studio/comfy-resource-metrics.ts": {
+  "src/components/studio/panels/comfy-resource-metrics.ts": {
     lines: 100,
     functions: 100,
     statements: 100,
@@ -322,7 +322,7 @@ export const COVERAGE_THRESHOLDS = {
   /* 外观偏好模块（与 coverage.include 同批）。数值取隔离实测向下取整到 5：
    * 行满档；未走到的两支是「档位表里找不到 id 时的兜底取值」，
    * 语义上已被「不认就整份回落」那组用例覆盖，不为凑分支数造夹具。 */
-  "src/components/studio/ViewContainer.tsx": {
+  "src/components/studio/shell/ViewContainer.tsx": {
     lines: 100,
     functions: 100,
     statements: 100,
@@ -334,7 +334,7 @@ export const COVERAGE_THRESHOLDS = {
    * 「复制地址」的成败两条回调，各自都有用例点到（`ShellTabs.test.tsx`）。
    * 这一格值得被数字看着：它掉一支，用户看到的就是一片空白页签，
    * 而全仓库不会有任何东西变红（ISSUE #1244 立案时的现场）。 */
-  "src/components/studio/ShellTabs.tsx": {
+  "src/components/studio/shell/ShellTabs.tsx": {
     lines: 100,
     functions: 100,
     statements: 100,
@@ -344,7 +344,7 @@ export const COVERAGE_THRESHOLDS = {
    * 数值取隔离实测向下取整到 5：未覆盖的 126-154 是几条兜底分支 ——
    * 「+」菜单 openableViews 为空、图标缺省回落 Globe、不可关页签不挂关闭钮；
    * jsdom 里下拉不展开，菜单点击那条路由 e2e 在真浏览器判到，不为此造夹具。 */
-  "src/components/studio/SidebarTempTabs.tsx": {
+  "src/components/studio/panels/SidebarTempTabs.tsx": {
     lines: 100,
     functions: 100,
     statements: 100,
@@ -369,7 +369,7 @@ export const COVERAGE_THRESHOLDS = {
   /* ── 体检清单 ⑨ 第三刀 · 错误信封（台账 E8）带出的三个 router ────────
    * 门槛取这批用例的实测值向下取整到 5；`workflow-model.ts` / `generate.ts`
    * 实测满档就登记满档（覆盖率只在**全量**这一档判，见 §11.7）。 */
-  "src/components/studio/workspace-tabs.ts": {
+  "src/components/studio/canvas/workspace-tabs.ts": {
     lines: 97,
     functions: 100,
     statements: 95,

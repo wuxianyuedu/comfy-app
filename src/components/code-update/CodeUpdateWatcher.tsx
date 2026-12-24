@@ -8,7 +8,7 @@
 
 import { useEffect } from "react";
 
-import { useToast } from "~/components/studio/ToastProvider";
+import { useToast } from "~/components/studio/panels/ToastProvider.tsx";
 import {
   useMessageCenterStore,
   type MessageKind,

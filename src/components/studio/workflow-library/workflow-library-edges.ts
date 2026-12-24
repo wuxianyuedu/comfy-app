@@ -9,7 +9,7 @@
 
 import type { Connection, Edge } from "@xyflow/react";
 
-import type { WorkflowIOMap } from "~/components/studio/workflow-io";
+import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io.ts";
 import { pinAcceptsEntry, type ParamEntry } from "~/lib/workflow/workflow-param-mapping";
 import {
   LIB_NODE_HOST,

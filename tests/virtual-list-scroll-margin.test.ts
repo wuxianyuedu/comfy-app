@@ -20,7 +20,7 @@ const ROOT = process.cwd();
 const files = [
   "src/components/studio/queue/QueueRowVirtualList.tsx",
   "src/components/studio/history/HistoryVirtualCardGrid.tsx",
-  "src/components/studio/ProjectOutputsParts.tsx",
+  "src/components/studio/canvas/ProjectOutputsParts.tsx",
 ];
 
 describe("虚拟列表 scrollMargin 取真实布局（#5132）", () => {

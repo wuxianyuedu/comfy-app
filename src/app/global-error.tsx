@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { Icon } from "~/components/ui/icon";
 import { Button } from "~/components/ui/button";
-import { ShellFullPage } from "~/components/studio/ShellFullPage";
+import { ShellFullPage } from "~/components/studio/shell/ShellFullPage.tsx";
 
 /* 「应用发生严重错误」——根布局崩掉时的兜底页：`global-error` 替换整个根布局（自带
  * `<html>`/`<body>`），拿不到根布局的 Provider，且窗口按钮随 `ShellTabs` 一起离开 DOM

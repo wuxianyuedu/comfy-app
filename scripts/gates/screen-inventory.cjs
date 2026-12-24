@@ -29,7 +29,7 @@ const { EXTRA_SURFACES } = require("./screen-inventory-parts.cjs");
  * 入口组件 + 它的**静态 import 闭包**（限视图层：`src/components/**` 与
  * `src/app/(main)/**`，排除基元库 `src/components/ui/**` 与测试 / 故事文件）。
  * 闭包**不穿过 barrel**（`index.ts` 只算一个文件，不沿它再展开）——
- * 否则一个 `import { HomePage } from "~/components/studio"` 就会把画布引擎整棵树拖进来。
+ * 否则一个 `import { HomePage } from "~/components/studio/panels/index.ts"` 就会把画布引擎整棵树拖进来。
  *
  * ## 边界（别把它读成「什么都管了」）
  *
@@ -43,11 +43,11 @@ const path = require("node:path");
 const ROOT = path.resolve(__dirname, "../..");
 
 /** 界面 id 的唯一出处。 */
-const NAV_ITEMS_REL = "src/components/studio/NavItems.tsx";
+const NAV_ITEMS_REL = "src/components/studio/panels/NavItems.tsx";
 /** 视图 → 模块路径（懒加载声明）。 */
-const LAZY_VIEWS_REL = "src/components/studio/LazyViews.tsx";
+const LAZY_VIEWS_REL = "src/components/studio/shell/LazyViews.tsx";
 /** 视图 → 组件（非懒加载的那几个）。 */
-const VIEW_STACK_REL = "src/components/studio/WorkspaceViewStack.tsx";
+const VIEW_STACK_REL = "src/components/studio/canvas/WorkspaceViewStack.tsx";
 /** 设置分区 → 组件。 */
 const SETTINGS_PAGE_VIEW_REL = "src/app/(main)/settings/SettingsPageView.tsx";
 /** 设置分区 id → 中文名。 */

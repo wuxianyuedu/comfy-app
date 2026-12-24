@@ -10,7 +10,7 @@ import {
   DEFAULT_DIM_RATIO_PRESET,
   DIM_RATIO_PRESETS,
   type EnrichedWidget,
-} from "../workflow-io";
+} from "../workflow/workflow-io.ts";
 import { Field } from "./StyleSwitcher";
 import {
   DEFAULT_VIDEO_DURATION_PRESET,

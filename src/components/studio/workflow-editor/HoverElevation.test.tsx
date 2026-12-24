@@ -17,7 +17,7 @@ import {
   createNodeJsonViewerStore,
   type WFStores,
 } from "./WorkflowStores";
-import type { WorkflowNodeData } from "../workflow-types";
+import type { WorkflowNodeData } from "../workflow/workflow-types.ts";
 
 /* 真画布要自己量尺寸，jsdom 没有 ResizeObserver。 */
 vi.stubGlobal(

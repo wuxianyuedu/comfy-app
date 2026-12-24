@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect } from "react";
 
-import { useToast } from "~/components/studio/ToastProvider";
+import { useToast } from "~/components/studio/panels/ToastProvider.tsx";
 import { useMessageCenterStore } from "~/components/message-center/message-center-store";
 import { useUpdateCheckStore } from "./update-check-store";
 import { useUpdateCheck } from "./hooks/use-update-check";

@@ -1,6 +1,6 @@
 /* 共享的预设常量 + 标签辅助函数 —— 从 GroupedControls.tsx 抽出。
  * 非组件模块（按项目规范用 kebab-case 命名）。 */
-import { DIM_RATIO_PRESETS } from "../workflow-io";
+import { DIM_RATIO_PRESETS } from "../workflow/workflow-io.ts";
 
 /** Strip a "16:9 横屏" → "16:9" short label for compact triggers and chips. */
 export function shortRatioLabel(label: string): string {

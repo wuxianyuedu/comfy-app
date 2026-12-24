@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Ban, Film, Pause, Play, RefreshCcw } from "lucide-react";
 
-import { ViewActions } from "~/components/studio/ViewActions";
+import { ViewActions } from "~/components/studio/panels/ViewActions.tsx";
 import { Button } from "~/components/ui/button";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { Spinner } from "~/components/ui/spinner";

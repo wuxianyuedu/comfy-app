@@ -11,7 +11,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { runAsyncAction } from "~/lib/async/async-action";
 import { useTRPC } from "~/trpc/react";
 import { useItemAction } from "~/components/ui/use-item-action";
-import type { ToastContextValue } from "../../ToastProvider";
+import type { ToastContextValue } from "../../panels/ToastProvider.tsx";
 
 import { withEnabledState } from "../workflow-library-row-state";
 import { useWorkflowActions } from "./use-workflow-actions";

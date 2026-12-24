@@ -18,7 +18,7 @@ import type {
   ResearchLibraryController,
   ResearchResult,
 } from "./hooks/use-research-library";
-import type { WorkspaceView } from "~/components/studio/NavItems";
+import type { WorkspaceView } from "~/components/studio/panels/NavItems.tsx";
 import type { AssetCategoryKey } from "~/components/studio/assets/asset-categories";
 import type { ResearchPreset } from "./research-preset-types";
 

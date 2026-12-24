@@ -22,18 +22,18 @@ const EXTRA_SURFACES = [
     id: "shell",
     label: "应用外壳（侧栏 / 顶栏 / 页签条）",
     files: [
-      "src/components/studio/AppShell.tsx",
-      "src/components/studio/TopBar.tsx",
-      "src/components/studio/ShellTabs.tsx",
-      "src/components/studio/SidebarBrand.tsx",
-      "src/components/studio/TitleBar.tsx",
-      "src/components/studio/WindowTitleBar.tsx",
+      "src/components/studio/shell/AppShell.tsx",
+      "src/components/studio/panels/TopBar.tsx",
+      "src/components/studio/shell/ShellTabs.tsx",
+      "src/components/studio/panels/SidebarBrand.tsx",
+      "src/components/studio/shell/TitleBar.tsx",
+      "src/components/studio/panels/WindowTitleBar.tsx",
     ],
   },
   {
     id: "command-palette",
     label: "命令面板",
-    files: ["src/components/studio/CommandPalette.tsx"],
+    files: ["src/components/studio/shell/CommandPalette.tsx"],
   },
   {
     id: "message-center",
@@ -63,7 +63,7 @@ const EXTRA_SURFACES = [
   {
     id: "project-gate",
     label: "项目入口闸",
-    files: ["src/components/studio/ProjectGate.tsx"],
+    files: ["src/components/studio/canvas/ProjectGate.tsx"],
   },
 ];
 

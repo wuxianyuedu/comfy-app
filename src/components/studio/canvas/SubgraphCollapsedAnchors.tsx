@@ -8,7 +8,7 @@ import { useTheme } from "next-themes";
 import { portColor } from "~/lib/comfyui/types";
 import { resolveAnchorCylinder } from "./workflow-node-palette";
 import { CollapsedAnchorCylinder, CollapsedPortHandles } from "./FlowNodeCollapsedAnchors";
-import type { RawInputMeta, RawOutputMeta } from "../workflow-types";
+import type { RawInputMeta, RawOutputMeta } from "../workflow/workflow-types.ts";
 
 type SubgraphCollapsedAnchorsProps = {
   connectedInputs?: Set<string>;

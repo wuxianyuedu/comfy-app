@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
-import type { WorkflowDetail, WorkflowIOParam } from "~/components/studio/workflow-types";
+import type {
+  WorkflowDetail,
+  WorkflowIOParam,
+} from "~/components/studio/workflow/workflow-types.ts";
 import { clearWorkflowCache, type WorkflowSubgraphStackEntry } from "./workflow-detail-cache";
 import { useWorkflowDetailFetcher } from "./use-workflow-detail-fetcher";
 

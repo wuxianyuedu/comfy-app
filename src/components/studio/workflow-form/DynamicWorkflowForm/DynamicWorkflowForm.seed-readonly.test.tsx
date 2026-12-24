@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
 import { DynamicWorkflowForm } from "./index";
-import type { WorkflowIOMap } from "../../workflow-io";
+import type { WorkflowIOMap } from "../../workflow/workflow-io.ts";
 
 afterEach(cleanup);
 

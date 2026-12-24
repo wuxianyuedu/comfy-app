@@ -12,7 +12,7 @@ import {
   outputTargetKind,
   splitWorkflowIO,
   type WorkflowIOMap,
-} from "~/components/studio/workflow-io";
+} from "~/components/studio/workflow/workflow-io.ts";
 import { type CanvasNodeData, defaultData } from "~/lib/project-canvas/canvas-types";
 import { makeNodeId, placeCanvasNode } from "~/lib/project-canvas/canvas-helpers";
 import { beginStaleRun } from "~/lib/stale-run";

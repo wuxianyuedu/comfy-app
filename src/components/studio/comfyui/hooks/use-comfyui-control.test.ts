@@ -34,7 +34,7 @@ const { toastSuccessMock, toastErrorMock } = vi.hoisted(() => ({
   toastSuccessMock: vi.fn<(title: string, description?: string) => void>(),
   toastErrorMock: vi.fn<(title: string, description?: string) => void>(),
 }));
-vi.mock("~/components/studio/ToastProvider", () => ({
+vi.mock("~/components/studio/panels/ToastProvider.tsx", () => ({
   useToast: () => ({
     success: toastSuccessMock,
     error: toastErrorMock,

@@ -5,8 +5,8 @@ import { memo } from "react";
 import { Boxes, ListChecks, WifiOff, X } from "lucide-react";
 
 import { AuroraBackdrop } from "~/components/ui/aurora-background";
-import { DocumentFrame } from "~/components/studio/ViewContainer";
-import { pageHeaderTitle } from "~/components/studio/NavItems";
+import { DocumentFrame } from "~/components/studio/shell/ViewContainer.tsx";
+import { pageHeaderTitle } from "~/components/studio/panels/NavItems.tsx";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { Button } from "~/components/ui/button";
 import { EmptyState } from "~/components/ui/empty-state";

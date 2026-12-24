@@ -255,7 +255,7 @@ export const COVERAGE_INCLUDE = [
    * 门槛取实测（单跑 100/100/100/100，见用例）。
    * 「本机算力」卡（`LocalComputeCard.tsx`）随后随 #5418 从首页撤下并整份删除 ——
    * 卡片没了，它的收集项与门槛同批撤掉，否则这里会留下一条指向不存在文件的条目。 */
-  "src/components/studio/comfy-resource-metrics.ts",
+  "src/components/studio/panels/comfy-resource-metrics.ts",
   /* 体检清单 ⑦ 第四刀 · 产物读取口的归属（台账 A13）：
    *   · `media/output-access.ts` 是「这条产物能不能确定属于别人」的唯一判据。
    *     它按落点命名分三族（素材格 / 画布格走项目行、`films` 走出成片行、
@@ -282,7 +282,7 @@ export const COVERAGE_INCLUDE = [
    * PR 档 patch coverage 的分母已与本清单同源，量程外改动只单列提示、不再判红。
    * 与设门槛是两件事 —— 这里只让它进面，不立桶。 */
   "src/components/studio/hooks/use-workspace-tabs.ts",
-  "src/components/studio/SidebarTempTabs.tsx",
+  "src/components/studio/panels/SidebarTempTabs.tsx",
   /* 体检清单 ⑨ 的零执行者 router（台账 E3 从 7/16 抬到 11/16）：`film` /
    * `model` / `llm` —— 原来那一批里的 `train` 已随功能废弃、文件不在仓库里了，
    * 这条清单里的路径必须都能落到真实文件（`tests/coverage-targets-exist.test.ts`
@@ -322,7 +322,7 @@ export const COVERAGE_INCLUDE = [
   "src/server/api/routers/workflow-detail.ts",
   /* 视图页签 刀1 的状态模型（**两处同批**登记）。它是纯函数、判断力全在这里
    * （页签身份、开/关/回落、序列化的"整份可用否则整份放弃"），组件侧只是接线。 */
-  "src/components/studio/workspace-tabs.ts",
+  "src/components/studio/canvas/workspace-tabs.ts",
   /* 设置页「实例目录（只读）」这一刀的两个新出口（**两处同批**登记）。
    *   · `comfyui-storage-paths-config` 是六组目录的展示口径（顺序 / 空组 /
    *     覆盖来源），纯函数、无 React；
@@ -361,14 +361,14 @@ export const COVERAGE_INCLUDE = [
   "src/lib/appearance.ts",
   /* 项目内视图的统一容器（**两处同批**登记）。收口后「外层滚动 + 居中列 +
    * 宽度档位」这套形状只有这一处，八个视图都只是调用 —— 值得单独有数字看着。 */
-  "src/components/studio/ViewContainer.tsx",
+  "src/components/studio/shell/ViewContainer.tsx",
   /* 壳内应用级页签容器（**两处同批**登记）。它承载 ISSUE #1244 那两条契约：
    * 可嵌 → 页签里渲染 iframe；不可嵌 → 同一个页签里给可读说明。此前这两条
    * **没有任何自动化看守**（浏览器形态里它不画应用内页签栏，e2e 量不到），
    * 于是「塞了一个注定空白的 iframe」或「说明没人渲染」都不会变红。
    * ⚠️ 不在 `src/lib/**` / `src/components/ui/**` 的通配里，只写门槛不进 `include`
    * 会让门槛静默失效（`ui/file-picker.tsx` 的前车之鉴）。 */
-  "src/components/studio/ShellTabs.tsx",
+  "src/components/studio/shell/ShellTabs.tsx",
   /* 去重/抽共享这一批把重复实现合到共用件上（日志弹窗壳、导出按钮、评审 hook、
    * 文件级 diff 共用件、脸库改走共用引擎），改动面落在 `src/components/**`。
    * 这里只让它们进覆盖率上报面（只上报、不立桶），与给 `ui/` 立门槛是两件事。 */

@@ -1,4 +1,4 @@
-import { WorkspaceLoadingShell } from "~/components/studio/WorkspaceLoadingShell";
+import { WorkspaceLoadingShell } from "~/components/studio/canvas/WorkspaceLoadingShell.tsx";
 
 /* /workspace 的路由级加载态（ISSUE #4073 复审第 2 条；ISSUE #4511 改版）。
  *

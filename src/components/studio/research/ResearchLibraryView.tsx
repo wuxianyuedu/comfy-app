@@ -25,8 +25,8 @@ import {
   type ResearchLibraryTarget,
   type ResearchResultMeta,
 } from "~/components/studio/assets/ResearchResultCard";
-import { DocumentFrame } from "~/components/studio/ViewContainer";
-import { pageHeaderTitle } from "~/components/studio/NavItems";
+import { DocumentFrame } from "~/components/studio/shell/ViewContainer.tsx";
+import { pageHeaderTitle } from "~/components/studio/panels/NavItems.tsx";
 import { AuroraBackdrop } from "~/components/ui/aurora-background";
 import { PageHeader } from "~/components/ui/page-header";
 

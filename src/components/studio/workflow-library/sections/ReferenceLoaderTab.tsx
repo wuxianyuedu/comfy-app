@@ -12,7 +12,7 @@
 import { FolderOpen, Waypoints } from "lucide-react";
 
 import { Hint } from "~/components/ui/hint";
-import type { WorkflowIOMap } from "~/components/studio/workflow-io";
+import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io.ts";
 import { hasReferenceSlots } from "../workflow-library-detail-config";
 import {
   referenceLoaderMountNodes,

@@ -4,8 +4,8 @@
  * 与 WorkflowEditorBody 同模式），因此本组件只接收 workflow/view/nav 类 props。 */
 import React, { useCallback } from "react";
 import { ArrowLeft, RotateCw } from "lucide-react";
-import type { WorkflowDetail } from "../workflow-types";
-import { isNoteType } from "../workflow-utils";
+import type { WorkflowDetail } from "../workflow/workflow-types.ts";
+import { isNoteType } from "../workflow/workflow-utils.ts";
 import { useDebugStore } from "../debug/debug-store";
 import {
   useIOEditApi,

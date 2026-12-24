@@ -12,7 +12,7 @@
 
 import type { RefObject } from "react";
 
-import type { WorkflowIOEntry } from "~/components/studio/workflow-io";
+import type { WorkflowIOEntry } from "~/components/studio/workflow/workflow-io.ts";
 import {
   WorkflowNodeOutputsRow,
   WorkflowNodeCardShell,

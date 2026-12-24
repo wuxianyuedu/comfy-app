@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
-import type { WorkflowIOMap, WorkflowIOEntry } from "~/components/studio/workflow-io";
+import type { WorkflowIOMap, WorkflowIOEntry } from "~/components/studio/workflow/workflow-io.ts";
 import { isPlainRecord } from "~/lib/is-record";
 import { WorkflowLibraryIoPanel } from "./WorkflowLibraryIoPanel";
 

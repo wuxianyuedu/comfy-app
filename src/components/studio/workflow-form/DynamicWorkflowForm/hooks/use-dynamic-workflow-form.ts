@@ -6,9 +6,13 @@
 import type { FilePicker } from "~/components/ui/file-picker";
 import type { ComponentProps } from "react";
 
-import type { EnrichedWidget, inferGroups, WorkflowIOEntry } from "~/components/studio/workflow-io";
+import type {
+  EnrichedWidget,
+  inferGroups,
+  WorkflowIOEntry,
+} from "~/components/studio/workflow/workflow-io.ts";
 import type { DynamicWorkflowFormProps } from "../dynamic-workflow-form-config";
-import type { WorkflowIODropPosition } from "~/components/studio/workflow-types";
+import type { WorkflowIODropPosition } from "~/components/studio/workflow/workflow-types.ts";
 import { useDynamicWorkflowDrag } from "./use-dynamic-workflow-drag";
 import type { RowDragHandlers } from "./use-dynamic-workflow-drag";
 import { useDynamicWorkflowFormDerived } from "./use-dynamic-workflow-form-derived";

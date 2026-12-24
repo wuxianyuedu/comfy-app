@@ -9,7 +9,7 @@ import { useMutation } from "@tanstack/react-query";
 
 import { useInterval } from "~/components/ui/use-interval";
 import { runAsyncAction, type ActionReport } from "~/lib/async/async-action";
-import type { useToast } from "../../ToastProvider";
+import type { useToast } from "../../panels/ToastProvider.tsx";
 import type { useTRPC } from "~/trpc/react";
 import { useCharacterCancel } from "./use-character-cancel";
 import type { CharacterListItem, WorkflowRow } from "./use-character-library-types";

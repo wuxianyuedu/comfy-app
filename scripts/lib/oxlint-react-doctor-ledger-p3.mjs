@@ -99,7 +99,7 @@ export const reactDoctorLedgerOverridesPart = [
   },
   {
     files: [
-      "src/components/studio/AppShellSidebarProjects.tsx",
+      "src/components/studio/shell/AppShellSidebarProjects.tsx",
       "src/components/studio/assets/AddToAssetLibraryDialog.tsx",
       "src/components/studio/project-canvas/ContentAssetNode.tsx",
     ],
@@ -110,7 +110,7 @@ export const reactDoctorLedgerOverridesPart = [
     rules: { "react-doctor/no-hover-only-reveal": "off" },
   },
   {
-    files: ["src/components/studio/WorkflowNodeJsonPopoverBody.tsx"],
+    files: ["src/components/studio/workflow/WorkflowNodeJsonPopoverBody.tsx"],
     rules: { "react-doctor/no-inline-exhaustive-style": "off" },
   },
   {
@@ -144,7 +144,7 @@ export const reactDoctorLedgerOverridesPart = [
     rules: { "react-doctor/no-small-form-control-text": "off" },
   },
   {
-    files: ["src/components/studio/WorkflowNodeJsonPopoverBody.tsx"],
+    files: ["src/components/studio/workflow/WorkflowNodeJsonPopoverBody.tsx"],
     rules: { "react-doctor/no-tiny-text": "off" },
   },
   {

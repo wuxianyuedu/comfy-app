@@ -11,7 +11,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, type ReactNode } from "r
 import { SETTINGS_SECTIONS, type Section } from "~/app/(main)/settings/hooks/use-settings-page";
 import { Button } from "~/components/ui/button";
 import { TreeChildren } from "~/components/ui/tree-rows";
-import { APP_VIEWPORT_HEIGHT_CLASS } from "~/components/studio/ViewContainer";
+import { APP_VIEWPORT_HEIGHT_CLASS } from "~/components/studio/shell/ViewContainer.tsx";
 import { cn } from "~/lib/utils";
 
 import {

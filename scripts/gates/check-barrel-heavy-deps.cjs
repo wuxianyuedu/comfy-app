@@ -6,7 +6,7 @@
  *
  * ## 立案现场
  *
- * `src/components/studio/index.ts` 是工作室组件库的 barrel，30 条转出口。
+ * `src/components/studio/panels/index.ts` 是工作室组件库的 barrel，30 条转出口。
  * `src/app/workspace/page.tsx`（应用入口）**静态** import 了它取三件便宜东西
  * （`HomePage` / `AppShell` / `VideoQueueModal` / `AuroraBackground`）。而 barrel
  * 里同时转出 `./ProjectCanvas`（`@xyflow/react` 画布）与 `./FilmStudio`。

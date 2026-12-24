@@ -6,7 +6,7 @@
  * 取值」写 `paramMap.output.mode:<模式>`（与输入侧同构、不同键空间）。端点由
  * 消费方注入 React Flow `<Handle>`（ISSUE #529），卡片列本身不碰 React Flow。 */
 
-import type { WorkflowIOEntry } from "~/components/studio/workflow-io";
+import type { WorkflowIOEntry } from "~/components/studio/workflow/workflow-io.ts";
 import type { ReactNode } from "react";
 
 import { WorkflowParamCard } from "../workflow-editor/WorkflowParamCard";

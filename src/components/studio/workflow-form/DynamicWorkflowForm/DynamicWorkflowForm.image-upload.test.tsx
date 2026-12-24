@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { DynamicWorkflowForm } from "./index";
-import type { WorkflowIOMap } from "../../workflow-io";
+import type { WorkflowIOMap } from "../../workflow/workflow-io.ts";
 
 /* 模拟 ComfyUI 未启动：上传直接抛错。用于验证「选完图先出本地预览、不依赖上传成功」。 */
 vi.mock("~/lib/project-canvas/canvas-api", () => ({

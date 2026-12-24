@@ -8,7 +8,7 @@ import { runAsyncAction, type ActionReport } from "~/lib/async/async-action";
 import { downloadJson as saveJsonFile } from "~/lib/browser-io";
 import { vanillaApi } from "~/trpc/vanilla";
 import { errorText } from "~/lib/error-message";
-import type { useToast } from "../../ToastProvider";
+import type { useToast } from "../../panels/ToastProvider.tsx";
 import {
   describeDownloadTarget,
   readDownloadDir,

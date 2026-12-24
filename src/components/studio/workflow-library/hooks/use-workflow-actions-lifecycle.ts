@@ -4,7 +4,7 @@
 import { useCallback } from "react";
 import { runAsyncAction, type ActionReport } from "~/lib/async/async-action";
 import { omitKey } from "~/lib/omit-key";
-import type { useToast } from "../../ToastProvider";
+import type { useToast } from "../../panels/ToastProvider.tsx";
 import type { UseWorkflowActionsArgs } from "./use-workflow-online-copy";
 
 type WorkflowActionLifecycleArgs = {

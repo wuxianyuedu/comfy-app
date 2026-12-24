@@ -25,7 +25,7 @@ let items: Array<{
 }> = [];
 
 vi.mock("~/lib/task-cancel-client", () => ({ cancelTask: cancelTaskMock }));
-vi.mock("~/components/studio/ToastProvider", () => ({ useToast: () => toast }));
+vi.mock("~/components/studio/panels/ToastProvider.tsx", () => ({ useToast: () => toast }));
 
 const stableTrpc = {
   characterLibrary: {

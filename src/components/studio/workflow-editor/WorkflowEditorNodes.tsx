@@ -9,8 +9,12 @@ import { WorkflowEdge } from "~/components/studio/canvas/WorkflowEdge";
 import { FlowNode } from "../canvas/WorkflowNode";
 import { TrustedHtml } from "~/components/ui/trusted-html";
 import { WorkflowSubgraphNode } from "../canvas/WorkflowSubgraphNode";
-import type { WorkflowGroupData, WorkflowIoPortData, WorkflowNoteData } from "../workflow-types";
-import { NODE_TITLE_H, lightenHex, hexToRgba, mixHex } from "../workflow-utils";
+import type {
+  WorkflowGroupData,
+  WorkflowIoPortData,
+  WorkflowNoteData,
+} from "../workflow/workflow-types.ts";
+import { NODE_TITLE_H, lightenHex, hexToRgba, mixHex } from "../workflow/workflow-utils.ts";
 import { useCssColorToken } from "../hooks/use-css-color-token";
 import { Hint } from "~/components/ui/hint";
 

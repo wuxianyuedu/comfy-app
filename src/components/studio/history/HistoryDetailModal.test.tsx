@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ToastProvider } from "~/components/studio/ToastProvider";
+import { ToastProvider } from "~/components/studio/panels/ToastProvider.tsx";
 import { TooltipProvider } from "~/components/ui/tooltip";
 
 import { HistoryDetailModal } from "./HistoryDetailModal";

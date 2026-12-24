@@ -1,14 +1,14 @@
 "use client";
 
 import { PortHandle } from "~/components/studio/workflow-form/DynamicWorkflowForm";
-import { TypeChip } from "~/components/studio/TypeChip";
+import { TypeChip } from "~/components/studio/panels/TypeChip.tsx";
 import { Button } from "~/components/ui/button";
 import {
   ioLabel,
   splitWorkflowIO,
   typeDisplay,
   type WorkflowIOMap,
-} from "~/components/studio/workflow-io";
+} from "~/components/studio/workflow/workflow-io.ts";
 import { Hint } from "~/components/ui/hint";
 
 /* ── 节点选中时才出现的悬浮工具条 ──

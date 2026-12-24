@@ -1,7 +1,7 @@
 "use client";
 
 import type React from "react";
-import type { WorkflowIOMap } from "~/components/studio/workflow-io";
+import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io.ts";
 import type { WorkflowModesState } from "./WorkflowNode";
 import type { CanvasNodeData } from "~/lib/project-canvas/canvas-types";
 

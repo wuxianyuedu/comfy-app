@@ -88,7 +88,7 @@ function routerClosure(entry: string, sources: Map<string, string>): Set<string>
   return closure;
 }
 
-/** 测试文件是否 import 了闭包里的某个 router 文件（`from "./workflow"`、
+/** 测试文件是否 import 了闭包里的某个 router 文件（`from "../src/components/studio/workflow"`、
  *  `from "~/server/api/routers/workflow"`、以及 `import("…")` 的动态形态都认）。 */
 function importsClosure(testText: string, closure: Set<string>): boolean {
   for (const m of testText.matchAll(/(?:from|import)\s*\(?\s*"(?<spec>[^"]+)"/g)) {

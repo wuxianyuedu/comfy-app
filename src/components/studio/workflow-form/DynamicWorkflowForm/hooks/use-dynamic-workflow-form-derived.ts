@@ -5,7 +5,11 @@
 
 import { useMemo } from "react";
 
-import { filterVisibleInMode, inferGroups, splitWorkflowIO } from "~/components/studio/workflow-io";
+import {
+  filterVisibleInMode,
+  inferGroups,
+  splitWorkflowIO,
+} from "~/components/studio/workflow/workflow-io.ts";
 import { isNumericWidget, type DynamicWorkflowFormProps } from "../dynamic-workflow-form-config";
 
 export function useDynamicWorkflowFormDerived(props: DynamicWorkflowFormProps) {

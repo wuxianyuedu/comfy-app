@@ -12,7 +12,7 @@
 
 import { useState } from "react";
 
-import { useToast } from "../../ToastProvider";
+import { useToast } from "../../panels/ToastProvider.tsx";
 import type { WorkflowLibraryController } from "./use-workflow-library-parts";
 import { LIST_STALL_MS } from "./use-workflow-library-parts";
 import { useWorkflowLibraryQueries } from "./use-workflow-library-queries";

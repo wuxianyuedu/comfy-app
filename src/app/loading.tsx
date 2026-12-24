@@ -1,4 +1,4 @@
-import { WorkspaceLoadingShell } from "~/components/studio/WorkspaceLoadingShell";
+import { WorkspaceLoadingShell } from "~/components/studio/canvas/WorkspaceLoadingShell.tsx";
 
 /* 根路由的挂载点级加载态（ISSUE #4511）。
  *

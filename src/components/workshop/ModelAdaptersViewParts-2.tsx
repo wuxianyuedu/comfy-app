@@ -11,10 +11,10 @@ import {
 } from "~/lib/workshop/remote-model-adapter";
 import { effectiveModeContract } from "~/components/workshop/mode-contract/mode-contract-config";
 import { ALL_WORKFLOW_TYPES } from "~/lib/workflow/workflow-types";
-import { WorkspaceFrame } from "~/components/studio/ViewContainer";
+import { WorkspaceFrame } from "~/components/studio/shell/ViewContainer.tsx";
 import { PageHeader } from "~/components/ui/page-header";
 import { DataLocationBadge } from "~/components/data-location/DataLocationBadge";
-import { pageHeaderTitle } from "~/components/studio/NavItems";
+import { pageHeaderTitle } from "~/components/studio/panels/NavItems.tsx";
 import { useModelAdapters } from "./hooks/use-model-adapters";
 import { ModelAdaptersMessageBlock, ModelAdaptersSideNav } from "./ModelAdaptersViewSections";
 import { AdapterCard } from "./model-adapters/AdapterEditorPanels";

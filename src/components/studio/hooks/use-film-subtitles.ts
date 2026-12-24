@@ -11,7 +11,7 @@ import { runAsyncAction, type ActionReport } from "~/lib/async/async-action";
 import { DEFAULT_SUBTITLE_STYLE_ID, type SubtitleCue } from "~/lib/film/subtitles";
 import { vanillaApi } from "~/trpc/vanilla";
 
-import { useToast } from "../ToastProvider";
+import { useToast } from "../panels/ToastProvider.tsx";
 
 type UseFilmSubtitlesArgs = {
   filmId: string | null;

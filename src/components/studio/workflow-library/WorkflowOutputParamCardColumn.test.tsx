@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
-import type { WorkflowIOEntry } from "~/components/studio/workflow-io";
+import type { WorkflowIOEntry } from "~/components/studio/workflow/workflow-io.ts";
 import { WorkflowOutputParamCardColumn } from "./WorkflowOutputParamCardColumn";
 import { outputPortLabel } from "./workflow-library-param-cards";
 

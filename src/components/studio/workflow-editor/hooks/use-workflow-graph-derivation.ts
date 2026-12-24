@@ -11,7 +11,7 @@ import { useWorkflowDerivedData } from "../workflow-editor-derived";
 import { enrichFromViewNodes } from "../io-exposure";
 import type { useViewerApi, useRgthreeApi } from "../WorkflowStores";
 import type { useWorkflowDetailLoader } from "./use-workflow-detail-loader";
-import type { WorkflowDetail } from "../../workflow-types";
+import type { WorkflowDetail } from "../../workflow/workflow-types.ts";
 
 export function useWorkflowGraphDerivation(params: {
   detail: WorkflowDetail | null;

@@ -82,7 +82,7 @@ const server = setupTrpcServer(mockRouter);
 
 /* #4236：sync 失败要给用户可见出口（toast）。ToastProvider 用桩替掉，断言打在桩上。 */
 const toast = vi.hoisted(() => ({ info: vi.fn(), error: vi.fn() }));
-vi.mock("~/components/studio/ToastProvider", () => ({ useToast: () => toast }));
+vi.mock("~/components/studio/panels/ToastProvider.tsx", () => ({ useToast: () => toast }));
 
 const ONE: Row = {
   id: "m1",

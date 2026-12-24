@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { subscribeAppEvent } from "~/lib/app-events";
-import { useToast } from "~/components/studio/ToastProvider";
+import { useToast } from "~/components/studio/panels/ToastProvider.tsx";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { ProjectHomePage } from "~/components/studio/project-home";
 import {
@@ -20,9 +20,9 @@ import {
   ProjectOutputs,
   ResourceLibrary,
   WorkshopPipeline,
-} from "~/components/studio/LazyViews";
+} from "~/components/studio/shell/LazyViews.tsx";
 import { useProjectHome } from "../project-home/hooks/use-project-home";
-import type { WorkspaceView } from "../NavItems";
+import type { WorkspaceView } from "../panels/NavItems.tsx";
 import type { Tab } from "~/components/workshop/stage-config";
 import { ProjectSectionRail } from "./ProjectSectionRail";
 import {

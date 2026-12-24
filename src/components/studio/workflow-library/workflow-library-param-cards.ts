@@ -15,7 +15,7 @@ import {
   splitWorkflowIO,
   type WorkflowIOEntry,
   type WorkflowIOMap,
-} from "~/components/studio/workflow-io";
+} from "~/components/studio/workflow/workflow-io.ts";
 import {
   defaultOutputSource,
   hasManualOutputBinding,

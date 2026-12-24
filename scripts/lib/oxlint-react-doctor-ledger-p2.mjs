@@ -11,8 +11,8 @@ export const reactDoctorLedgerOverridesPart = [
   {
     /* `no-tiny-text`：6 份（2026-12-10 探针）。逐字路径，新增文件不继承。 */
     files: [
-      "src/components/studio/RequiredSummary.tsx",
-      "src/components/studio/WorkflowNodeJsonPopover.tsx",
+      "src/components/studio/panels/RequiredSummary.tsx",
+      "src/components/studio/workflow/WorkflowNodeJsonPopover.tsx",
       "src/components/studio/canvas/PackageFooter.tsx",
       "src/components/studio/canvas/RgthreeBodies.tsx",
       "src/components/studio/debug/DebugChainFooter.tsx",
@@ -68,8 +68,8 @@ export const reactDoctorLedgerOverridesPart = [
   {
     /* `no-inline-exhaustive-style`：5 份（2026-12-10 探针）。逐字路径，新增文件不继承。 */
     files: [
-      "src/components/studio/RequiredSummary.tsx",
-      "src/components/studio/WorkflowNodeJsonPopover.tsx",
+      "src/components/studio/panels/RequiredSummary.tsx",
+      "src/components/studio/workflow/WorkflowNodeJsonPopover.tsx",
       "src/components/studio/canvas/PackageFooter.tsx",
       "src/components/studio/canvas/RgthreeBodies.tsx",
       "src/components/studio/debug/DebugChainFooter.tsx",
@@ -199,7 +199,7 @@ export const reactDoctorLedgerOverridesPart = [
   {
     /* `no-prop-callback-in-render`：2 份（2026-12-10 探针）。逐字路径，新增文件不继承。 */
     files: [
-      "src/components/studio/WorkflowNodeJsonPopover.tsx",
+      "src/components/studio/workflow/WorkflowNodeJsonPopover.tsx",
       "src/components/ui/use-draggable-position.test.tsx",
     ],
     rules: { "react-doctor/no-prop-callback-in-render": "off" },
@@ -255,7 +255,7 @@ export const reactDoctorLedgerOverridesPart = [
   },
   {
     /* `rendering-conditional-render`：1 份（2026-12-10 探针）。逐字路径，新增文件不继承。 */
-    files: ["src/components/studio/WorkflowImagePreview.tsx"],
+    files: ["src/components/studio/workflow/WorkflowImagePreview.tsx"],
     rules: { "react-doctor/rendering-conditional-render": "off" },
   },
   {
@@ -310,7 +310,7 @@ export const reactDoctorLedgerOverridesPart = [
   },
   {
     /* `prefer-dvh-over-vh`：1 份（2026-12-10 探针）。逐字路径，新增文件不继承。 */
-    files: ["src/components/studio/ShellTabs.tsx"],
+    files: ["src/components/studio/shell/ShellTabs.tsx"],
     rules: { "react-doctor/prefer-dvh-over-vh": "off" },
   },
   {

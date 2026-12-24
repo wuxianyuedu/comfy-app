@@ -46,7 +46,7 @@ vi.mock("~/lib/workflow/workflow-run-store", () => ({
   failWorkflowRun: vi.fn(),
 }));
 
-import type { WorkflowIOMap } from "~/components/studio/workflow-io";
+import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io.ts";
 import { WorkflowCanvasNodePreview } from "./WorkflowCanvasNodePreview";
 
 /* 预览卡片挂在 React Flow 画布上，jsdom 里没有 ResizeObserver。 */

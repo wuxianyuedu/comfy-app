@@ -13,10 +13,10 @@ import type {
   RgthreeGroupsContextValue,
   NodeJsonViewerRequest,
   NodeJsonViewerContextValue,
-} from "../workflow-types";
+} from "../workflow/workflow-types.ts";
 import { isPlainRecord } from "~/lib/is-record";
 import { rectToAnchorRect } from "~/lib/dom-rect";
-import { NodeJsonPopover } from "../WorkflowNodeJsonPopover";
+import { NodeJsonPopover } from "../workflow/WorkflowNodeJsonPopover.tsx";
 import { patchWorkflowSilently } from "~/lib/workflow/workflow-mutations";
 import {
   clearModeOverrides,

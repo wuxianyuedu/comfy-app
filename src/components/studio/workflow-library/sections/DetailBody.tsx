@@ -4,8 +4,8 @@
 
 import React from "react";
 
-import type { SourceModalData } from "~/components/studio/SourceModal";
-import type { WorkflowIOMap } from "~/components/studio/workflow-io";
+import type { SourceModalData } from "~/components/studio/panels/SourceModal.tsx";
+import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io.ts";
 import { DETAIL_LOADING_LABEL, type DetailTab } from "../workflow-library-detail-config";
 import type { WorkflowRow } from "../workflow-library-config";
 import { LazyJsonViewer } from "~/components/ui/lazy-json-viewer";

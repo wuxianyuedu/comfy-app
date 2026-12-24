@@ -6,12 +6,12 @@ import { useState } from "react";
 import { copyText } from "~/lib/browser-io";
 import { copyFailureText } from "~/components/ui/use-copy-feedback";
 
-import { DocumentFrame } from "~/components/studio/ViewContainer";
-import { pageHeaderTitle } from "~/components/studio/NavItems";
+import { DocumentFrame } from "~/components/studio/shell/ViewContainer.tsx";
+import { pageHeaderTitle } from "~/components/studio/panels/NavItems.tsx";
 import { AuroraBackdrop } from "~/components/ui/aurora-background";
 import { PageHeader } from "~/components/ui/page-header";
 
-import { useToast } from "~/components/studio/ToastProvider";
+import { useToast } from "~/components/studio/panels/ToastProvider.tsx";
 
 import { useReferenceLibrary } from "./hooks/use-reference-library";
 import {

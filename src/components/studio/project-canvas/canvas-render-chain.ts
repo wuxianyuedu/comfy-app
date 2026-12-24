@@ -11,7 +11,7 @@ import type { NodeKind } from "~/lib/project-canvas/canvas-types";
  *  scope: canvas=画布级（容器/编排/状态层），node=节点级（节点渲染/类型）。 */
 const CANVAS_COMMON: Array<RenderChainModule> = [
   {
-    file: "src/components/studio/ProjectCanvas.tsx",
+    file: "src/components/studio/canvas/ProjectCanvas.tsx",
     label: "ProjectCanvas",
     scope: "canvas",
   },

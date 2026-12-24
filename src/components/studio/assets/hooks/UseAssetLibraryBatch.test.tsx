@@ -34,7 +34,7 @@ const trpcMock = {
 };
 
 vi.mock("~/trpc/react", () => ({ useTRPC: () => trpcMock }));
-vi.mock("~/components/studio/ToastProvider", () => ({
+vi.mock("~/components/studio/panels/ToastProvider.tsx", () => ({
   useToast: () => ({ info: vi.fn(), error: vi.fn(), success: vi.fn() }),
 }));
 
