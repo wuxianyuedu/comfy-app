@@ -70,6 +70,13 @@ describe("runControlDecision", () => {
 });
 
 describe("runStartDecision", () => {
+  it("显式重新启动 run 时清零逐镜视频尝试次数，修好配置后能再续跑", () => {
+    const current = { ...run("failed"), videoAttempts: { a: 3, b: 1 }, videoFilmId: "film-1" };
+    const decision = runStartDecision(current, {});
+    expect(decision.next.videoAttempts).toEqual({});
+    expect(decision.next.videoFilmId).toBe("film-1");
+  });
+
   it("置 running、清审批停点与错误、保留引擎进度，并记录调用来源", () => {
     const current = {
       ...run("failed"),
