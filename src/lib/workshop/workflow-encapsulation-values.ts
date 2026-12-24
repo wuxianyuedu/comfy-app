@@ -25,7 +25,11 @@
  */
 // #6444 拆件：**对外值的读写**这一族 —— 契约口 id 与对外值字段的双向映射、
 // 写一个值、去掉空串、参考图槽位。
-import { exposedCustomKindOf } from "~/lib/workflow/workflow-exposed-params";
+import {
+  exposedCustomKindOf,
+  loraClassOf,
+  loraSlotIndex,
+} from "~/lib/workflow/workflow-exposed-params";
 import type { WorkshopExposedValues } from "./workflow-encapsulation-types";
 
 /** 契约口 id → 对外值里对应的参考图槽位（`reference-image` = 0，`-2` = 1…）。
@@ -47,27 +51,37 @@ export function referenceSlotOf(id: string): number {
  *  `negativePrompt`；口叫 `reference-image-2`，值是 `referenceImages[1]`。
  *  读写各写一遍会让「表单上显示的那一口」与「真正下发下去的值」对不上，
  *  所以两个方向共用这一份映射（尺寸 / 时长各有自己的控件，不走这里）。 */
+function loraValueOf(values: WorkshopExposedValues, id: string): string {
+  const slot = loraSlotIndex(id);
+  const loraClass = loraClassOf(id);
+  const item = values.loras?.[slot - 1];
+  if (loraClass === "lora-name") {
+    return item?.name ?? (slot === 1 ? (values.loraName ?? "") : "");
+  }
+  if (item !== undefined) {
+    return String(item.strength);
+  }
+  return slot === 1 && values.loraStrength !== undefined ? String(values.loraStrength) : "";
+}
+
+const EXPOSED_TEXT_FIELD_IDS: Readonly<Record<string, keyof WorkshopExposedValues>> = {
+  prompt: "prompt",
+  negative: "negativePrompt",
+  "first-frame": "firstFrame",
+  "last-frame": "lastFrame",
+};
+
 export function exposedValueOf(values: WorkshopExposedValues, id: string): string {
-  if (id === "prompt") {
-    return values.prompt ?? "";
-  }
-  if (id === "negative") {
-    return values.negativePrompt ?? "";
-  }
-  if (id === "first-frame") {
-    return values.firstFrame ?? "";
-  }
-  if (id === "last-frame") {
-    return values.lastFrame ?? "";
+  const textField = EXPOSED_TEXT_FIELD_IDS[id];
+  if (textField !== undefined) {
+    const value = values[textField];
+    return typeof value === "string" ? value : "";
   }
   if (id === "seed") {
     return values.seed === undefined ? "" : String(values.seed);
   }
-  if (id === "lora-name") {
-    return values.loraName ?? "";
-  }
-  if (id === "lora-strength") {
-    return values.loraStrength === undefined ? "" : String(values.loraStrength);
+  if (loraSlotIndex(id) > 0) {
+    return loraValueOf(values, id);
   }
   /* 自定义口：值按 id 收在 `custom` 里（界面按文本显示它的当前内容）。 */
   if (exposedCustomKindOf(id)) {
@@ -78,6 +92,55 @@ export function exposedValueOf(values: WorkshopExposedValues, id: string): strin
     return "";
   }
   return values.referenceImages?.[slot] ?? "";
+}
+
+function parseNumberText(next: string | number): number | undefined {
+  if (typeof next === "number") {
+    return Number.isFinite(next) ? next : undefined;
+  }
+  const trimmed = next.trim();
+  if (trimmed === "") {
+    return undefined;
+  }
+  const value = Number(trimmed);
+  return Number.isFinite(value) ? value : undefined;
+}
+
+function withSeedValue(
+  values: WorkshopExposedValues,
+  next: string | number,
+): WorkshopExposedValues {
+  if (typeof next === "number") {
+    return { ...values, seed: Number.isFinite(next) ? Math.trunc(next) : undefined };
+  }
+  const trimmed = next.trim();
+  if (trimmed === "") {
+    return { ...values, seed: undefined };
+  }
+  const parsed = Number(trimmed);
+  return { ...values, seed: Number.isFinite(parsed) ? Math.trunc(parsed) : undefined };
+}
+
+function withLoraValue(
+  values: WorkshopExposedValues,
+  loraClass: "lora-name" | "lora-strength",
+  slot: number,
+  next: string | number,
+  text: string,
+): WorkshopExposedValues {
+  if (slot === 1 && values.loras === undefined) {
+    if (loraClass === "lora-name") {
+      return { ...values, loraName: text === "" ? undefined : text };
+    }
+    return { ...values, loraStrength: parseNumberText(next) };
+  }
+  const loras = [...(values.loras ?? [])];
+  const current = loras[slot - 1] ?? { name: "", strength: 1 };
+  loras[slot - 1] =
+    loraClass === "lora-name"
+      ? { ...current, name: text }
+      : { ...current, strength: parseNumberText(next) ?? current.strength };
+  return { ...values, loras };
 }
 
 /** 把某个契约口的内容写回对外值（不可变返回；认不出的口原样返回）。
@@ -108,34 +171,13 @@ export function withExposedValue(
   }
   /* 种子是数值口：写数字（空串 / 非数字 → 清掉该值，回落工作流图内 seed）。 */
   if (id === "seed") {
-    if (typeof next === "number") {
-      return {
-        ...values,
-        seed: Number.isFinite(next) ? Math.trunc(next) : undefined,
-      };
-    }
-    const t = next.trim();
-    if (t === "") {
-      return { ...values, seed: undefined };
-    }
-    const n = Number(t);
-    return { ...values, seed: Number.isFinite(n) ? Math.trunc(n) : undefined };
+    return withSeedValue(values, next);
   }
-  /* 角色 LoRA：名字是文本；强度是数值口（0~1 浮点，不取整），空串 / 非数字
-   * → 清掉该值，回落工作流图内的 LoRA 配置。 */
-  if (id === "lora-name") {
-    return { ...values, loraName: text === "" ? undefined : text };
-  }
-  if (id === "lora-strength") {
-    if (typeof next === "number") {
-      return { ...values, loraStrength: Number.isFinite(next) ? next : undefined };
-    }
-    const t = next.trim();
-    if (t === "") {
-      return { ...values, loraStrength: undefined };
-    }
-    const n = Number(t);
-    return { ...values, loraStrength: Number.isFinite(n) ? n : undefined };
+  /* 角色 LoRA：名字是文本；强度是数值口（0~2 浮点，不取整），空串 / 非数字
+   * → 清掉该值，回落工作流图内的 LoRA 配置。带序号的槽写进 `loras` 数组。 */
+  const loraClass = loraClassOf(id);
+  if (loraClass !== null) {
+    return withLoraValue(values, loraClass, loraSlotIndex(id), next, text);
   }
   const slot = referenceSlotOf(id);
   if (slot < 0) {
@@ -146,6 +188,64 @@ export function withExposedValue(
   return { ...values, referenceImages: refs };
 }
 
+function pruneReferences(raw: Array<string> | undefined): Array<string> {
+  return (raw ?? []).filter((ref): ref is string => typeof ref === "string" && ref.trim() !== "");
+}
+
+function pruneLoraFields(values: WorkshopExposedValues): Partial<WorkshopExposedValues> {
+  const out: Partial<WorkshopExposedValues> = {};
+  if (values.loraName !== undefined && values.loraName.trim() !== "") {
+    out.loraName = values.loraName;
+  }
+  if (values.loraStrength !== undefined) {
+    out.loraStrength = values.loraStrength;
+  }
+  const loras: Array<{ name: string; strength: number }> = [];
+  for (const item of values.loras ?? []) {
+    const name = item.name.trim();
+    if (name === "") {
+      continue;
+    }
+    loras.push({ name, strength: Number.isFinite(item.strength) ? item.strength : 1 });
+  }
+  if (loras.length > 0) {
+    out.loras = loras;
+  }
+  return out;
+}
+
+function pruneCustomFields(
+  raw: Record<string, string | number> | undefined,
+): Record<string, string | number> {
+  const out: Record<string, string | number> = {};
+  for (const [id, value] of Object.entries(raw ?? {})) {
+    if (typeof value === "number") {
+      out[id] = value;
+      continue;
+    }
+    const trimmed = value.trim();
+    if (trimmed !== "") {
+      out[id] = trimmed;
+    }
+  }
+  return out;
+}
+
+function copyTextFields(values: WorkshopExposedValues, out: WorkshopExposedValues): void {
+  const fields = [
+    ["prompt", "prompt"],
+    ["negativePrompt", "negativePrompt"],
+    ["firstFrame", "firstFrame"],
+    ["lastFrame", "lastFrame"],
+  ] as const;
+  for (const [source, target] of fields) {
+    const value = values[source];
+    if (typeof value === "string" && value.trim() !== "") {
+      out[target] = value;
+    }
+  }
+}
+
 /** 提交前清洗：**空字符串一律当「没给」**。
  *
  *  工坊的封装口径是「没给的口用工作流图内的默认值」（见 `buildEncapsulatedInputs`），
@@ -154,26 +254,8 @@ export function withExposedValue(
  *  空串，所以这一层清洗必须在提交口做一次。 */
 export function pruneEmptyExposedValues(values: WorkshopExposedValues): WorkshopExposedValues {
   const out: WorkshopExposedValues = {};
-  const text = (v: string | undefined) => (v !== undefined && v.trim() !== "" ? v : undefined);
-  const prompt = text(values.prompt);
-  if (prompt !== undefined) {
-    out.prompt = prompt;
-  }
-  const negative = text(values.negativePrompt);
-  if (negative !== undefined) {
-    out.negativePrompt = negative;
-  }
-  const firstFrame = text(values.firstFrame);
-  if (firstFrame !== undefined) {
-    out.firstFrame = firstFrame;
-  }
-  const lastFrame = text(values.lastFrame);
-  if (lastFrame !== undefined) {
-    out.lastFrame = lastFrame;
-  }
-  const refs = (values.referenceImages ?? []).filter(
-    (ref): ref is string => typeof ref === "string" && ref.trim() !== "",
-  );
+  copyTextFields(values, out);
+  const refs = pruneReferences(values.referenceImages);
   if (refs.length > 0) {
     out.referenceImages = refs;
   }
@@ -186,31 +268,11 @@ export function pruneEmptyExposedValues(values: WorkshopExposedValues): Workshop
   if (values.frames !== undefined) {
     out.frames = values.frames;
   }
-  /* 种子：数字，`0` 是有效值，不能按假值剪掉；只在给了的时候保留。 */
   if (values.seed !== undefined) {
     out.seed = values.seed;
   }
-  /* 角色 LoRA：名字按文本剪空串；强度是数字，`0` 是有效值，只在给了的时候保留。 */
-  const loraName = text(values.loraName);
-  if (loraName !== undefined) {
-    out.loraName = loraName;
-  }
-  if (values.loraStrength !== undefined) {
-    out.loraStrength = values.loraStrength;
-  }
-  /* 自定义口：空串当「没给」（与上面几条同一口径）；数字原样保留 —— `0` 是
-   *  一个有效值，不能按「假值」剪掉。 */
-  const custom: Record<string, string | number> = {};
-  for (const [id, value] of Object.entries(values.custom ?? {})) {
-    if (typeof value === "number") {
-      custom[id] = value;
-      continue;
-    }
-    const trimmed = value.trim();
-    if (trimmed !== "") {
-      custom[id] = trimmed;
-    }
-  }
+  Object.assign(out, pruneLoraFields(values));
+  const custom = pruneCustomFields(values.custom);
   if (Object.keys(custom).length > 0) {
     out.custom = custom;
   }

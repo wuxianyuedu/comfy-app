@@ -10,6 +10,7 @@ import {
   observeTaskUntilSettled,
   type GenerateInput,
 } from "~/lib/workshop/generation-client";
+import { collectCharacterLoras } from "~/lib/workshop/character-loras";
 import { describeUnmatchedInputs } from "~/lib/workshop/workflow-encapsulation";
 import { isWantedOutput } from "~/lib/workshop/output-filter";
 import type { Shot } from "~/lib/workshop/types";
@@ -122,33 +123,26 @@ export function useShotStudioGeneration({
         /* 没有内置模板作为回落：本地通道必须先在工作流库选好一个生图工作流
          *（封装口径只暴露 提示词 / 尺寸 / 参考图，其余走工作流默认值），否则
          * 没有可执行的图。见 generateShot 入口的门禁。 */
-        /* 角色 LoRA（FR-QA-02③ ）：出场角色里第一个绑定的生效
-         * （多角色链式加载另立）；工作流没连 lora 口 → unmatched 提示。 */
-        const characterIds = new Set(shot.characterIds);
-        const loraChar = characters
-          .filter((c) => characterIds.has(c.id))
-          .find((c) => c.loraName !== undefined && c.loraName !== "");
-        const loraName = loraChar?.loraName;
-        const loraStrength = loraChar?.loraStrength;
+        /* 角色 LoRA：按出场顺序收集全部绑定（同名去重），经多槽契约口下发；
+         * 工作流槽位不足时 built.warnings 说明截断。 */
+        const loras = collectCharacterLoras(characters, shot.characterIds);
         const built = await buildLibraryWorkflowInput(localWorkflowId, {
           prompt: shot.prompt,
           negativePrompt: shot.negativePrompt || undefined,
           size: sizeSpec,
-          ...(loraName !== undefined && loraName !== ""
-            ? {
-                loraName,
-                ...(loraStrength === undefined ? {} : { loraStrength }),
-              }
-            : {}),
+          ...(loras.length > 0 ? { loras } : {}),
           // 高级 · 种子：默认随机（留空每次新 seed），填数字则 pin 住（见 resolveSeed）。
           seed: resolveSeed(seedInput),
           ...(refs.files.length > 0 ? { referenceImages: refs.files } : {}),
         });
         /* 没落到任何端口的口本次不生效（工作流用图内默认值）—— 静默就是
          * 「改了没反应」（规范 10 §10.3.1），走控制器提示条说清楚。 */
-        const unmatchedWarning = describeUnmatchedInputs(built.unmatched);
-        if (unmatchedWarning !== null && unmatchedWarning !== "") {
-          onNotice(unmatchedWarning);
+        const notices = [
+          describeUnmatchedInputs(built.unmatched),
+          ...(built.warnings ?? []),
+        ].filter((part): part is string => part !== null && part !== "");
+        if (notices.length > 0) {
+          onNotice(notices.join("；"));
         }
         const input: GenerateInput = built.input;
 

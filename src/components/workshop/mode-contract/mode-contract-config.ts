@@ -147,6 +147,12 @@ export function contractInputTypeInfo(
       type: custom.kind,
     };
   }
+  if (/^lora-name(?:-\d+)?$/.test(id)) {
+    return { description: "角色 LoRA 名称", type: "text" };
+  }
+  if (/^lora-strength(?:-\d+)?$/.test(id)) {
+    return { description: "LoRA 强度（0~2）", type: "number" };
+  }
   switch (id) {
     case "prompt": {
       return { description: "生成内容的描述", type: "text" };

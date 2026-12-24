@@ -115,7 +115,13 @@ export function buildWorkflowRunParams(
   ctx: WorkflowRunContext,
   values: WorkshopExposedValues,
 ): Record<string, unknown> {
-  const { workflowInputs, unmatched, resolved, blocked } = buildEncapsulatedInputs({
+  const {
+    workflowInputs,
+    unmatched,
+    resolved,
+    blocked,
+    warnings: encapsulatedWarnings,
+  } = buildEncapsulatedInputs({
     io: ctx.io,
     paramMap: ctx.tpl.paramMap,
     mode: ctx.mode,
@@ -131,7 +137,7 @@ export function buildWorkflowRunParams(
       `工作流校验未通过，已拦下入队，请修正后重新执行：\n${describeBlockedComboInputs(blocked)}`,
     );
   }
-  const warnings: Array<string> = [];
+  const warnings: Array<string> = [...(encapsulatedWarnings ?? [])];
   const unmatchedWarning = describeUnmatchedInputs(unmatched);
   if (unmatchedWarning !== null) {
     warnings.push(unmatchedWarning);

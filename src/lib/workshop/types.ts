@@ -320,9 +320,8 @@ const characterBaseSchema = z.object({
     .optional()
     .describe("角色三视图（正/侧/背）地址；作为镜头生图的角度锚点，留空回落定妆照"),
   params: z.unknown().optional().transform(paramsObject), // 推荐生成参数
-  /** 绑定的 LoRA 文件名（模型库 loras 目录，#2622 FR-QA-02③）。提交时取
-   *  出场角色里第一个绑定，落到工作流「lora-name」契约口（LoraLoader 的 lora_name）；
-   *  没绑或工作流没连该口 → 用工作流图内 LoRA 配置。 */
+  /** 绑定的 LoRA 文件名（模型库 loras 目录）。提交时按镜头出场顺序收集全部绑定，
+   *  经 lora-name / lora-strength 契约口（多槽带序号）下发；没绑或槽位不足时回落图内配置。 */
   loraName: z.string().optional(),
   /** LoRA 强度（0~2，缺省 1 由工作流图内值兜底）。 */
   loraStrength: z.number().optional(),

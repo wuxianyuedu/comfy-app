@@ -68,7 +68,7 @@ function makeShot(patch: Partial<Shot> = {}): Shot {
 }
 
 /** 预置一份带镜头的本地草稿（模拟「刷新前正在进行」的落盘现场）。 */
-function seedDraft(projectId: string, shots: Array<Shot>) {
+function seedDraft(projectId: string, shots: Array<Shot>, characters: Array<unknown> = []) {
   localStorage.setItem(
     `comfyapp.workshop.draft.${projectId}.v1`,
     JSON.stringify({
@@ -76,7 +76,7 @@ function seedDraft(projectId: string, shots: Array<Shot>) {
       meta: { title: "恢复测试", type: "short_video", tone: "", logline: "" },
       scriptMarkdown: "",
       scenes: [],
-      characters: [],
+      characters,
       shots,
       workflowId: "wf-1",
       videoWorkflowId: "",
@@ -348,15 +348,49 @@ describe("useWorkshopPipeline generateShot 的可靠性出口", () => {
       opts.onSettled({ ok: true });
       return () => undefined;
     });
-
     await act(async () => {
       await result.current.generateShot(result.current.shots[0]!);
     });
-
     expect(result.current.notice).toContain("种子");
     expect(result.current.shots[0]!.status).toBe("done");
   });
 
+  it("按出场顺序把全部角色 LoRA 传给工作流封装，并提示槽位截断 warnings", async () => {
+    const project = createProject();
+    seedDraft(
+      project.id,
+      [makeShot({ characterIds: ["c1", "c2"], status: "idle" })],
+      [
+        { id: "c2", name: "小红", loraName: "lora-b", loraStrength: 0.4 },
+        { id: "c1", name: "小明", loraName: "lora-a", loraStrength: 0.8 },
+      ],
+    );
+    const { result } = renderHook(() => useWorkshopPipeline());
+    await act(async () => {
+      await Promise.resolve();
+    });
+    vi.mocked(buildLibraryWorkflowInput).mockResolvedValue(
+      buildResult({ warnings: ["工作流只提供 1 个角色 LoRA 槽位"] }),
+    );
+    vi.mocked(startLocalGenerate).mockResolvedValue("task-lora");
+    observeTaskMock.mockImplementation((opts) => {
+      opts.onSettled({ ok: true });
+      return () => undefined;
+    });
+    await act(async () => {
+      await result.current.generateShot(result.current.shots[0]!);
+    });
+    expect(vi.mocked(buildLibraryWorkflowInput)).toHaveBeenCalledWith(
+      "wf-1",
+      expect.objectContaining({
+        loras: [
+          { name: "lora-a", strength: 0.8 },
+          { name: "lora-b", strength: 0.4 },
+        ],
+      }),
+    );
+    expect(result.current.notice).toContain("只提供 1 个角色 LoRA 槽位");
+  });
   it("SSE 30 分钟无响应：按失败收尾并退订（批量循环永不卡死在沉默的流上）", async () => {
     const project = createProject();
     seedDraft(project.id, [makeShot({ status: "idle" })]);
