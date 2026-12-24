@@ -145,6 +145,11 @@ export const production = sqliteTable(
       .notNull()
       .default("{}")
       .$type<JsonColumnType<"production.scriptReview">>(),
+    /** 项目级默认工作流（图像 / 视频 / 对口型 / TTS）；run.start 未显式传时按它回落。 */
+    workflowDefaults: text("workflowDefaults", { mode: "json" })
+      .notNull()
+      .default("{}")
+      .$type<JsonColumnType<"production.workflowDefaults">>(),
     createdAt: dateNotNull("createdAt")
       .notNull()
       .$defaultFn(() => new Date()),

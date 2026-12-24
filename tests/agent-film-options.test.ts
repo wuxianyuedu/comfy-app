@@ -5,7 +5,12 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { HELP, loadInputFiles } from "../scripts/platform/agent-film.mjs";
-import { buildStartCall, parseArgs, validateArgs } from "../scripts/platform/agent-film-lib.mjs";
+import {
+  buildStartCall,
+  describeHttpFailure,
+  parseArgs,
+  validateArgs,
+} from "../scripts/platform/agent-film-lib.mjs";
 
 describe("agent:film 成片参数旗标", () => {
   it("parseArgs 认得视觉圣经 / 负面 / 风格 / 画幅 / 帧率 / 剧本文件", () => {
@@ -204,5 +209,20 @@ describe("agent:film 帮助与指南旗标对账", () => {
       .filter((flag) => flag !== "")
       .sort();
     expect(guideFlags).toEqual(parserFlags());
+  });
+});
+
+describe("describeHttpFailure", () => {
+  it("从 tRPC 错误信封取完整可行动消息，不被正文长度截断", () => {
+    const longMessage =
+      "无法启动自主执行：缺少图类工作流（imageWorkflowId）；缺少视频类工作流（videoWorkflowId）。" +
+      "请先到「工作流库」导入并启用对应工作流，再到项目设置的「默认工作流」里选择。";
+    const text = JSON.stringify({ error: { json: { message: longMessage } } });
+    expect(describeHttpFailure(400, text)).toBe(`HTTP 400: ${longMessage}`);
+  });
+
+  it("非 JSON 正文回落压缩后的前 500 字", () => {
+    expect(describeHttpFailure(502, "  bad   gateway\n")).toBe("HTTP 502: bad gateway");
+    expect(describeHttpFailure(500, "")).toBe("HTTP 500: 请求失败");
   });
 });

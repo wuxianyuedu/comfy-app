@@ -38,7 +38,7 @@ vi.mock("~/server/agent/review", () => ({
 
 import { createCallerFactory } from "~/server/api/trpc";
 import { runRouter } from "~/server/api/routers/run";
-import { productionRepository } from "~/lib/core/repository-production";
+import { seedProductionWithWorkflows } from "../../../../tests/helpers/run-workflows";
 import { getTestDb, seedUser } from "../../../../tests/helpers/test-db";
 import { makeCtx } from "../../../../tests/helpers/trpc";
 
@@ -52,18 +52,7 @@ beforeEach(() => {
 
 describe("kickEngine 的动态 import 兜底（#4224）", () => {
   it("模块加载失败只落 error 日志（带定位信息），不冒 unhandledRejection", async () => {
-    await productionRepository.upsertForUser("user-a", {
-      id: "proj_kick",
-      title: "T",
-      type: "short_video",
-      tone: "",
-      logline: "",
-      scriptMarkdown: "",
-      scenes: [],
-      characters: [],
-      shots: [],
-      progress: { stage: "script", rendered: false },
-    });
+    await seedProductionWithWorkflows(tdb, "user-a", "proj_kick");
 
     const res = await createCaller(makeCtx()).start({ projectId: "proj_kick", goal: "g" });
     expect(res.run.status).toBe("running");
