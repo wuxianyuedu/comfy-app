@@ -12,14 +12,14 @@
     "src/app/api/perf/collect/route.ts": {
       "E": ["src/app/api/perf/collect/route.ts:90 · 1 处追加型写入（append-only，重复写只多一行）"]
     },
-    "src/components/studio/ProjectGate.tsx": {
+    "src/components/studio/canvas/ProjectGate.tsx": {
       "D": [
-        "src/components/studio/ProjectGate.tsx:55 · onClick={handleCreate} 未见 pending / busy 门"
+        "src/components/studio/canvas/ProjectGate.tsx:55 · onClick={handleCreate} 未见 pending / busy 门"
       ]
     },
-    "src/components/studio/ProjectNameDialog.tsx": {
+    "src/components/studio/canvas/ProjectNameDialog.tsx": {
       "D": [
-        "src/components/studio/ProjectNameDialog.tsx:102 · onClick={handleConfirm} 未见 pending / busy 门"
+        "src/components/studio/canvas/ProjectNameDialog.tsx:102 · onClick={handleConfirm} 未见 pending / busy 门"
       ]
     },
     "src/components/workshop/ModelTestUsageReadout.tsx": {

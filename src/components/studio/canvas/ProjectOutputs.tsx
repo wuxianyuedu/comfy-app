@@ -27,7 +27,7 @@ import {
   listProjects,
   type CanvasProject,
 } from "~/lib/project-canvas/canvas-store";
-import { useProjectOutputs } from "./hooks/use-project-outputs";
+import { useProjectOutputs } from "../hooks/use-project-outputs";
 import { VirtualizedOutputGrid, taskCover } from "./ProjectOutputsParts";
 
 /* 本屏只消费项目的 id/name：按内容比较决定要不要换引用（ISSUE #4600）。

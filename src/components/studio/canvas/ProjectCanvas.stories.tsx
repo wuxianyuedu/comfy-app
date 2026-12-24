@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
-import { ProjectCanvas } from "~/components/studio/ProjectCanvas";
+import { ProjectCanvas } from "~/components/studio/canvas/ProjectCanvas";
 import {
   projectScene,
   useSeededProjects,
   type ProjectSceneName,
-} from "../../../.storybook/screen-frame";
+} from "../../../../.storybook/screen-frame";
 
 /**
  * 项目画布 —— 整屏容器这一族的**主屏**（第三层注入）。它一个 prop 都不收（`seedNew` / `pendingWorkflow` 缺省即最常用那一档），从 `canvas-store` 读活跃项目、从 tRPC 读 production 进度；所以 story 要做的不是「给 props」，而是**先让 canvas-store 里真的有一个活跃项目** —— 走真 action `createProject()`（与用户点「新建项目」同一条路），不手拼 `CanvasProject` 字面量：名字撞不撞、有没有置活跃都在这套规则里，跳过它们正是「打开项目看到空白」的常见根因。

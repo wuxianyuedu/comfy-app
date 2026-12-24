@@ -36,7 +36,7 @@ const PAGE_HEADER_CONSUMERS = [
    * 实现侧（`pageHeaderTitle` 是 client 侧的函数，server 壳调不到它）。
    * 浏览版退役后，壳上挂的就是这一份（`studio/ModelLibrary`）。 */
   "src/components/studio/models/ModelLibrary.tsx",
-  "src/components/studio/ProjectOutputs.tsx",
+  "src/components/studio/canvas/ProjectOutputs.tsx",
   "src/components/studio/WorksGallery.tsx",
   "src/components/studio/history/HistoryList.tsx",
   "src/components/studio/library/ResourceLibrary.tsx",
@@ -151,7 +151,7 @@ describe("屏名只有一个出处（ISSUE #1423）", () => {
     const hits: Array<string> = [];
     for (const rel of [
       "src/components/studio/FilmStudioTopBar.tsx",
-      "src/components/studio/ProjectOutputs.tsx",
+      "src/components/studio/canvas/ProjectOutputs.tsx",
       ...PAGE_HEADER_CONSUMERS,
     ]) {
       const text = read(rel);

@@ -17,9 +17,9 @@ import "@xyflow/react/dist/style.css";
 
 import { downloadJson } from "~/lib/browser-io";
 import { isPlainRecord } from "~/lib/is-record";
-import { CANVAS_CONTROLS_ARIA_LABELS } from "./canvas/canvas-controls-labels";
-import { CanvasNode } from "./project-canvas/CanvasNode";
-import { WorkflowNodeArdot } from "./project-canvas/WorkflowNodeArdot";
+import { CANVAS_CONTROLS_ARIA_LABELS } from "./canvas-controls-labels";
+import { CanvasNode } from "../project-canvas/CanvasNode";
+import { WorkflowNodeArdot } from "../project-canvas/WorkflowNodeArdot";
 import {
   type CanvasNodeType,
   isCanvasNodeType,
@@ -28,16 +28,16 @@ import {
 } from "~/lib/project-canvas/canvas-types";
 import { makeFitViewScheduler } from "~/lib/project-canvas/canvas-helpers";
 import type { ProductionProgress } from "~/lib/production/progress";
-import type { CanvasPanelType } from "./project-canvas/CanvasPanelToolbar";
-import { useCanvasMenu } from "./project-canvas/hooks/use-canvas-menu";
-import { useCanvasHydration } from "./project-canvas/hooks/use-canvas-hydration";
-import { useProjectPersistence } from "./project-canvas/hooks/use-project-persistence";
-import { useCanvasConnections } from "./project-canvas/hooks/use-canvas-connections";
-import { useCanvasDrop } from "./project-canvas/hooks/use-canvas-drop";
-import { useToast } from "./ToastProvider";
-import { useMiniMapJump } from "./use-mini-map-jump";
-import { useRelatedEdgesHighlight } from "./canvas/hooks/use-related-edges-highlight";
-import { ProjectEdge } from "./project-canvas/ProjectEdge";
+import type { CanvasPanelType } from "../project-canvas/CanvasPanelToolbar";
+import { useCanvasMenu } from "../project-canvas/hooks/use-canvas-menu";
+import { useCanvasHydration } from "../project-canvas/hooks/use-canvas-hydration";
+import { useProjectPersistence } from "../project-canvas/hooks/use-project-persistence";
+import { useCanvasConnections } from "../project-canvas/hooks/use-canvas-connections";
+import { useCanvasDrop } from "../project-canvas/hooks/use-canvas-drop";
+import { useToast } from "../ToastProvider";
+import { useMiniMapJump } from "../use-mini-map-jump";
+import { useRelatedEdgesHighlight } from "./hooks/use-related-edges-highlight";
+import { ProjectEdge } from "../project-canvas/ProjectEdge";
 import { ProjectCanvasOverlays } from "./ProjectCanvasOverlays";
 
 /* nodeTypes 注册：

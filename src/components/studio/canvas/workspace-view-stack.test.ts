@@ -11,7 +11,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { stripComments } from "../../../tests/helpers/strip-comments";
+import { stripComments } from "../../../../tests/helpers/strip-comments";
 
 const STACK_FILE = path.join(process.cwd(), "src/components/studio/WorkspaceViewStack.tsx");
 const LAZY_FILE = path.join(process.cwd(), "src/components/studio/LazyViews.tsx");

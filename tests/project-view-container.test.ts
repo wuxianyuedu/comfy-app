@@ -30,7 +30,7 @@ const DOCUMENT_VIEWS = [
    *  真正持有 DocumentFrame 的是那个共享视图，薄壳页面不再重复一层容器。判据要跟着
    *  容器宿主走，挂到薄壳上只会得到「没抽出任何 className」的假红（ISSUE #5271）。 */
   path.join(STUDIO, "research", "ResearchLibraryView.tsx"),
-  path.join(STUDIO, "ProjectOutputs.tsx"),
+  path.join(STUDIO, "canvas", "ProjectOutputs.tsx"),
   // 这三屏是「浮层入口 → 视图」那一批改出来的，收口时漏登记，所以它们各自漏掉的
   // 约定（左右内边距）在这里第一次有了执行者。
   path.join("src", "components", "console", "ConsoleView.tsx"),

@@ -94,7 +94,7 @@ const TONE_ALLOW = new Set([
   "src/components/message-center/MessageCenterButton.tsx",
   "src/components/message-center/MessageCenterPanel.tsx",
   "src/components/studio/FilmStudioShotListPanel.tsx",
-  "src/components/studio/ProjectOutputsMetadataSheet.tsx",
+  "src/components/studio/canvas/ProjectOutputsMetadataSheet.tsx",
   "src/components/studio/VideoQueueModal.tsx",
   "src/components/studio/WorkflowImportPanel.tsx",
   "src/components/studio/assets/AddToAssetLibraryDialog.tsx",

@@ -32,7 +32,7 @@ import {
 
 import { NAV_ITEMS, viewTabLabel, type OpenableView, type WorkspaceView } from "./NavItems";
 import { SidebarRowClose } from "./SidebarRowClose";
-import { isTabClosable, type ViewTab } from "./workspace-tabs";
+import { isTabClosable, type ViewTab } from "./canvas/workspace-tabs";
 import type { ShellTab } from "~/lib/shell/shell-tabs-store";
 
 export type SidebarTempTabsProps = {

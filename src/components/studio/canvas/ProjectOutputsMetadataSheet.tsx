@@ -18,7 +18,7 @@ import { displayValue, EMPTY_PLACEHOLDER } from "~/lib/display-value";
 import { artifactDirDisplay } from "~/lib/media/output-layout";
 import { taxonomyFrom } from "~/lib/media/artifact-taxonomy";
 import { mediaPreviewUrl } from "~/lib/media/media-url";
-import type { ProjectOutputItem } from "./hooks/use-project-outputs";
+import type { ProjectOutputItem } from "../hooks/use-project-outputs";
 
 /** 任务类型 → 中文徽标文案（网格卡片与元数据抽屉同一份）。 */
 export const TYPE_CHIP: Record<string, string> = {
