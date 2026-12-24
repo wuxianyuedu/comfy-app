@@ -48,6 +48,12 @@ import { codeFilmRenderRepository, codeFilmRepository } from "~/lib/core/reposit
 import { isActiveRenderStatus } from "~/lib/codefilm/render-status";
 import { startShotRender, cancelShotRender } from "~/server/codefilm/render-runner";
 import { composeCodeFilm } from "~/server/codefilm/compose-codefilm";
+import {
+  cancelCodeFilmMachine,
+  getCodeFilmMachineResult,
+  getCodeFilmStatus,
+  startCodeFilmRender,
+} from "~/server/codefilm/machine-surface";
 
 /** 入参就是合同 JSON；用 z.unknown 接住后由 contract-schema 做唯一校验，
  *  这样 ZodError 的字段路径就是合同字段路径，不套一层 input 外壳。 */
@@ -385,4 +391,42 @@ export const codeFilmRouter = createTRPCRouter({
       }
       return composeCodeFilm(film);
     }),
+
+  /* ── 机器面：MCP / CLI 共用的启动 / 状态 / 取消 / 结果四口 ─────────────
+   * 全部转调 machine-surface 的服务函数，不另写执行栈；HTTP MCP 执行器与
+   * CLI 直接走这四个 procedure。 */
+
+  startRender: authedProcedure
+    .input(
+      z.object({
+        contract: contractInput.optional(),
+        filmId: z.string().min(1).optional(),
+        title: z.string().min(1).optional(),
+        projectId: z.string().optional(),
+      }),
+    )
+    .mutation(({ ctx, input }) => startCodeFilmRender({ ...input, userId: ctx.user.id })),
+
+  renderStatus: authedProcedure
+    .input(
+      z.object({
+        filmId: z.string().min(1),
+        wait: z.boolean().optional(),
+        waitSeconds: z.number().int().min(1).max(60).optional(),
+      }),
+    )
+    .query(({ ctx, input }) => getCodeFilmStatus({ ...input, userId: ctx.user.id })),
+
+  cancelFilmRender: authedProcedure
+    .input(
+      z.object({
+        filmId: z.string().min(1).optional(),
+        renderId: z.string().min(1).optional(),
+      }),
+    )
+    .mutation(({ ctx, input }) => cancelCodeFilmMachine({ ...input, userId: ctx.user.id })),
+
+  filmResult: authedProcedure
+    .input(z.object({ filmId: z.string().min(1) }))
+    .query(({ ctx, input }) => getCodeFilmMachineResult({ ...input, userId: ctx.user.id })),
 });
