@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:import 别名统一(供 .githooks/pre-commit 与 CI 调用)
 /**
  * import 别名门禁 —— 规范见 docs/standards/12-代码组织与文件结构.md §12.2 与
  * docs/standards/16-shadcn-ui与表单校验.md §16.2。

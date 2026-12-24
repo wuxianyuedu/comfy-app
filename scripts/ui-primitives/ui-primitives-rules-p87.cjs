@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- UI 基元判据的规则表分片：P87（整块容器自带 backdrop-blur）
 /**
  * `ui-primitives-rules.cjs` 的规则表分片 —— 单条 P87。
  *

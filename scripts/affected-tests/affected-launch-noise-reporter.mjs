@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本：无类型消费方，tsc 面在 src/**
 /**
  * affected-launch-noise-reporter.mjs — 「受影响用例」门在 CI 里的**良性 stderr 噪音屏蔽**
  *
@@ -88,15 +87,18 @@ export const NOISE_PATTERN =
 export const FIXTURE_NOISE_PATTERN =
   /^warning: in the working copy of |^Preparing worktree \(|^fatal: not a git repository \(or any of the parent directories\)|起不了 Playwright（|\*\*判据按设计造的失败\*\*|^\[(?:ports|python|schema|browser)\]\s*$|^\[ci-install-deps\] |One or more extensionless imports detected|^\s*│|]8;;|storybook\.js\.org\/docs\/faq|^x\s*$/;
 
-/** 一行是不是良性噪音（CI 里应被屏蔽）。两张清单任一命中即算。 */
+/** 一行是不是良性噪音（CI 里应被屏蔽）。两张清单任一命中即算。
+ * @param {unknown} line
+ */
 export function isNoiseLine(line) {
-  const s = line ?? "";
+  const s = typeof line === "string" ? line : "";
   return NOISE_PATTERN.test(s) || FIXTURE_NOISE_PATTERN.test(s);
 }
 
 /**
  * 把一段文本按行过滤掉噪音行（保留其余行，空行也保留 —— 不打乱 vitest 自己的排版）。
  * 用于 `spawnVitest` 抓到的 stdout / stderr，也便于单测直接断言。
+ * @param {unknown} text
  */
 export function filterNoiseText(text) {
   return String(text ?? "")
@@ -111,6 +113,7 @@ export function filterNoiseText(text) {
  * 照常看到这些日志）。
  * @returns {{enabled: boolean, note: string | null}}
  */
+/** @param {string | undefined} raw */
 export function resolveNoiseFilter(raw) {
   const enabled = raw === "1" || raw === "true";
   return {

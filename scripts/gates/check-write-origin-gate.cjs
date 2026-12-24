@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 写端点同源闸覆盖判据（供 .githooks/pre-commit 调用）
 /**
  * 写端点同源闸覆盖（硬闸，无基线、无豁免清单）。
  *

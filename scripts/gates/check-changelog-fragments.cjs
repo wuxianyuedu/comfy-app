@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:CHANGELOG 碎片门禁(供 .githooks/pre-commit 与 CI 调用)
 /**
  * CHANGELOG 碎片门禁 —— 规范见 docs/standards/13-提交与-code-review.md §13.10.5。
  *
