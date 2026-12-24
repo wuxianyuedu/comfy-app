@@ -25,6 +25,7 @@ import {
   controlVerbOf,
   defaultBaseUrl,
   describeConnectionFailure,
+  describeHttpFailure,
   formatStatus,
   formatStep,
   nextCommandHint,
@@ -196,7 +197,7 @@ export async function main(argv = process.argv.slice(2)) {
     });
     const text = await res.text();
     if (!res.ok) {
-      throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`);
+      throw new Error(describeHttpFailure(res.status, text));
     }
     return text ? JSON.parse(text) : null;
   };

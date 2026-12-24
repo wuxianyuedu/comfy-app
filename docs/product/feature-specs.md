@@ -1182,16 +1182,26 @@
   `deleteVersion`）、`src/components/studio/workflow-library/hooks/use-workflow-versions.ts`、
   `src/components/studio/workflow-library/sections/WorkflowVersionsTab.tsx`
 
-#### FR-WF-17 漫剧推荐工作流包只读分析（ISSUE #5219）
+#### FR-WF-17 漫剧推荐工作流包（分析 + 显式推荐目录）
 
-- 状态：已上线（ISSUE #5219 判据 + #5265 工作流库「导入」面板入口与一键落库）。
+- 状态：已上线（只读分析、工作流库「导入」面板入口、显式可下载推荐目录、local_check 与一键设为项目默认）。
 - 需求：首次使用门槛降低——不恢复内置模板、不改工作流库唯一来源的前提下，对用户**自己导入**的
-  RAW JSON 给出「这是哪种镜头工作流、还缺什么节点、会用到哪些模型」的导入前提示。
+  RAW JSON 给出导入前提示；同时提供一份**显式可下载**的推荐包目录（图像 / 视频 / 对口型 / TTS），
+  让全新安装也能知道该装什么，而不是把模板偷偷种成内置固件。
 - 行为与验收：① 识别 T2V / I2V / FLF2V 三种模式（`meta.mode` 优先，节点名兜底）；
   ② 按模式点名最小必需节点，缺件逐条列出，不静默放过；③ 列出 checkpoint / LoRA / 模型依赖
-  供人确认，**不自动下载**；④ 脏 JSON 按「无法判定」返回，不让一个坏文件打断整批扫描。
-- 落点：`src/lib/workshop/anime-workflow-pack.ts` + 同目录用例；扫描沿用
-  `scanLocalWorkflowRoots`，落库沿用既有工作流导入口（工作流库唯一来源）。
+  供人确认，**不自动下载**；④ 脏 JSON 按「无法判定」返回，不让一个坏文件打断整批扫描；
+  ⑤ 推荐目录每个包都标许可证、显存、模型总大小与必需节点，并给 `local_check`
+  （`runnable` / `missing_nodes` / `missing_models` / 显存 / 磁盘 / 安装指引），按
+  comfy-mcp 同口径保守判定（探针不可用不冒充通过）；⑥ 用户点「下载并导入」后才落工作流库，
+  可选同一步写入项目默认工作流；⑦ run.start 缺省取项目默认（图像 / 视频 / 对口型 / TTS），
+  缺图类或视频类、或 id 指向已删除 / 停用 / 他人工作流时在写 run 前抛可行动错误，列出缺类与
+  选择入口，不再跑到中段才失败。
+- 落点：`src/lib/workshop/anime-workflow-pack.ts` + 同目录用例；
+  `src/server/api/routers/workflow-anime.ts`、`src/server/api/routers/project.ts`（项目默认读写）、
+  `src/server/agent/run-start-workflows.ts` 与 `src/server/workshop/run-start-workflows.ts`（启动前校验）、
+  `src/components/studio/project-canvas/ProjectWorkflowDefaultsSection.tsx`、工作流库面板；
+  扫描沿用 `scanLocalWorkflowRoots`，落库沿用既有工作流导入口（工作流库唯一来源）。
 
 ---
 

@@ -4,6 +4,7 @@
  * 已有自己的完整设置抽屉（网格 / 标尺 / minimap / 缩放，那是工作流画布的关切），故这里不重复；
  * 项目画布只需调试模式开关，状态经同一个 `useCanvasSettings()` store 共享（localStorage `v1`），两边即时互通。
  */
+import { useState } from "react";
 import { Settings, X } from "lucide-react";
 
 import { useDebugMode } from "./canvas/hooks/use-canvas-settings";
@@ -13,6 +14,9 @@ import { Sheet, SheetContent, SheetTitle } from "~/components/ui/sheet";
 import { Button } from "~/components/ui/button";
 import { Switch } from "~/components/ui/switch";
 import { FieldLabel } from "~/components/ui/field";
+import { ProjectWorkflowDefaultsSection } from "./project-canvas/ProjectWorkflowDefaultsSection";
+import { useProjectWorkflowDefaults } from "./project-canvas/hooks/use-project-workflow-defaults";
+import { getActiveId } from "~/lib/project-canvas/canvas-store";
 
 /* ── 开关（内联，镜像 CanvasSettingsPanel 的 ToggleRow 观感） ── */
 const ToggleRow = ({
@@ -54,6 +58,8 @@ export const ProjectSettingsDrawer = ({ onClose }: { onClose: () => void }) => {
   const debugMode = useDebugStore((state) => state.debugMode);
   const toggleDebugMode = useDebugStore((state) => state.toggleDebugMode);
   const { debugMode: logPanelMode, setDebugMode: setLogPanelMode } = useDebugMode();
+  const [projectId] = useState<string | null>(() => getActiveId());
+  const workflowDefaults = useProjectWorkflowDefaults(projectId);
 
   /* 抽屉走 ui/sheet（规范 16 §16.2.3 P2）：Esc 关闭、点遮罩关闭、遮罩让出
      标题行此前是本文件手写的一份，`ui/sheet` 里还有一份同源实现。 */
@@ -94,6 +100,7 @@ export const ProjectSettingsDrawer = ({ onClose }: { onClose: () => void }) => {
 
         {/* Body */}
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+          <ProjectWorkflowDefaultsSection state={workflowDefaults} />
           <h3 className="text-ink-soft text-2xs px-1 font-semibold tracking-wider uppercase">
             调试
           </h3>
@@ -120,7 +127,7 @@ export const ProjectSettingsDrawer = ({ onClose }: { onClose: () => void }) => {
 
         {/* Footer */}
         <div className="border-border-strong text-ink-muted text-2xs flex shrink-0 items-center justify-between gap-2 border-t px-4 py-3">
-          <span>设置保存在本浏览器</span>
+          <span>默认工作流存项目；调试开关保存在本浏览器</span>
         </div>
       </SheetContent>
     </Sheet>

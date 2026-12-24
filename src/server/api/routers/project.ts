@@ -2,6 +2,12 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, authedProcedure, rateLimitedProcedure } from "~/server/api/trpc";
 import { projectRepository, taskRepository } from "~/lib/core/repository";
+import { productionRepository } from "~/lib/core/repository-production";
+import {
+  EMPTY_WORKFLOW_DEFAULTS,
+  mergeWorkflowDefaults,
+  normalizeProjectWorkflowDefaults,
+} from "~/lib/production/workflow-defaults";
 import { logger } from "~/lib/core/logger";
 import { asRecord } from "~/lib/is-record";
 import { deleteProjectCascade } from "~/server/project/delete-project-cascade";
@@ -95,6 +101,56 @@ export const projectRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       await deleteProjectCascade(ctx.user.id, input.projectId);
       return { ok: true };
+    }),
+
+  /* 项目级默认工作流（图像 / 视频 / 对口型 / TTS）—— run.start 未显式传时按它回落。 */
+  workflowDefaults: authedProcedure
+    .input(z.object({ projectId: z.string().min(1) }))
+    .query(async ({ ctx, input }) => {
+      const project = await projectRepository.findById(input.projectId);
+      if (project && project.userId !== ctx.user.id) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "项目不存在" });
+      }
+      const row = await productionRepository.getForUser(ctx.user.id, input.projectId);
+      return {
+        defaults: row
+          ? normalizeProjectWorkflowDefaults(row.workflowDefaults)
+          : { ...EMPTY_WORKFLOW_DEFAULTS },
+      };
+    }),
+
+  setWorkflowDefaults: authedProcedure
+    .input(
+      z.object({
+        projectId: z.string().min(1),
+        imageWorkflowId: z.string().max(100).optional(),
+        videoWorkflowId: z.string().max(100).optional(),
+        lipSyncWorkflowId: z.string().max(100).optional(),
+        ttsWorkflowId: z.string().max(100).optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const [project, existing] = await Promise.all([
+        projectRepository.findById(input.projectId),
+        productionRepository.getForUser(ctx.user.id, input.projectId),
+      ]);
+      if ((project && project.userId !== ctx.user.id) || (!project && existing)) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "项目不存在" });
+      }
+      const current = existing
+        ? normalizeProjectWorkflowDefaults(existing.workflowDefaults)
+        : { ...EMPTY_WORKFLOW_DEFAULTS };
+      const defaults = mergeWorkflowDefaults(current, {
+        imageWorkflowId: input.imageWorkflowId,
+        lipSyncWorkflowId: input.lipSyncWorkflowId,
+        ttsWorkflowId: input.ttsWorkflowId,
+        videoWorkflowId: input.videoWorkflowId,
+      });
+      await productionRepository.upsertForUser(ctx.user.id, {
+        id: input.projectId,
+        workflowDefaults: defaults,
+      });
+      return { defaults };
     }),
 
   /* GET /api/projects/[id]/outputs —— 读 */
