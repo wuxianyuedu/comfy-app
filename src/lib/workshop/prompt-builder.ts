@@ -109,7 +109,9 @@ const DEFAULT_SHOT_NEGATIVE = [
   "extra fingers",
 ];
 
-type ShotPromptInput = Pick<Shot, "description" | "shotType"> &
+/** `buildShotPrompt` 的入参形状：镜头必填两项，其余可缺。
+ *  导出 —— 公开函数的签名引用它，文档面必须收得进（API 文档判据的「该导出的导出」档）。 */
+export type ShotPromptInput = Pick<Shot, "description" | "shotType"> &
   Partial<Pick<Shot, "cameraMove" | "dialogue" | "negativeHints" | "promptHints">>;
 
 function nonEmptyText(value: string | undefined, fallback: string): string {

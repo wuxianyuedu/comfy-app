@@ -3,11 +3,12 @@
  * 显式写入后带 `promptOverridden: true`，重算时必须保留；只有影响提示词的
  * 基础字段（描述 / 景别 / 出场角色）变化时才清除覆盖并恢复派生。
  */
-type OverrideShot = { prompt: string; promptOverridden?: boolean };
+export type OverrideShot = { prompt: string; promptOverridden?: boolean };
 
 const PROMPT_INVALIDATING_FIELDS = ["description", "shotType", "characterIds"] as const;
 
-type PromptPatch = Partial<{
+/** 覆盖写入的补丁形状；`nextPromptOverride`（公开函数）的入参引用它 ⇒ 导出。 */
+export type PromptPatch = Partial<{
   characterIds: Array<string>;
   description: string;
   prompt: string;
