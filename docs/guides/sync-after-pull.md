@@ -10,12 +10,12 @@
 从 2026-09 起，本仓库把 pnpm 的项目级配置迁移到了 `pnpm-workspace.yaml`
 （详见 `docs/standards/launch-and-build.md` §6「工具链钉死项」），关键配置包括：
 
-| 配置                                           | 作用                                                                                                                                                                                           |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `minimumReleaseAge: 0`                         | 关闭 pnpm 默认的「新包 24h 拒装」供应链门槛                                                                                                                                                    |
-| `verifyDepsBeforeRun: false`                   | 关闭 pnpm 命令前的隐式自动 `pnpm install`                                                                                                                                                      |
-| `allowBuilds`                                  | 逐条回答含 postinstall 构建脚本的依赖：`true` 批准（如 esbuild、msw）、`false` **显式拒绝**（如 `better-sqlite3` —— v13 起随包附带 `prebuilds/`，install 阶段没有可跑的构建脚本，见规范 §6.1） |
-| `package.json` → `packageManager: pnpm@12.4.1` | 钉死 pnpm 版本（由 corepack 管理）                                                                                                                                                             |
+| 配置                                            | 作用                                                                                                                                                                                           |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `minimumReleaseAge: 0`                          | 关闭 pnpm 默认的「新包 24h 拒装」供应链门槛                                                                                                                                                    |
+| `verifyDepsBeforeRun: false`                    | 关闭 pnpm 命令前的隐式自动 `pnpm install`                                                                                                                                                      |
+| `allowBuilds`                                   | 逐条回答含 postinstall 构建脚本的依赖：`true` 批准（如 esbuild、msw）、`false` **显式拒绝**（如 `better-sqlite3` —— v13 起随包附带 `prebuilds/`，install 阶段没有可跑的构建脚本，见规范 §6.1） |
+| `package.json` → `packageManager: pnpm@12.30.1` | 钉死 pnpm 版本（由 corepack 管理）                                                                                                                                                             |
 
 这些配置**只影响新执行的 `pnpm install`**，不会自动作用到已装好的 `node_modules`。
 所以本地拉取到这类提交后，需要按下面的步骤让依赖环境与仓库配置对齐。
@@ -65,14 +65,14 @@ pnpm install
 
 ### pnpm 版本不对怎么办
 
-本仓库钉死 `pnpm@12.4.1`。若 `pnpm -v` 版本不一致或命令报错，用 Node 自带的
+本仓库钉死 `pnpm@12.30.1`。若 `pnpm -v` 版本不一致或命令报错，用 Node 自带的
 corepack 对齐（corepack 会读取 `package.json` 的 `packageManager` 字段自动切换）：
 
 > **启动器已自动处理**：从 2026-09 起，`tools/start/start-tauri.ps1`、`tools/start/start-tauri-dev.ps1`、`tools/start/start-web.ps1`、`tools/start/run-local.ps1` 启动时都会自动检测 pnpm 实际版本与 `package.json` 声明是否一致；不一致时若 corepack 可用会先自动 `corepack prepare` 对齐，失败才需要你手动执行下面的命令。
 
 ```powershell
 corepack enable
-corepack prepare pnpm@12.4.1 --activate
+corepack prepare pnpm@12.30.1 --activate
 ```
 
 ---
@@ -219,7 +219,7 @@ node scripts/lockfile/diff-cli.mjs --installed node_modules\.pnpm\lock.yaml --ro
 | `tsc` / `eslint` 报 `Cannot find module '某包'`，而两份 lockfile 看起来一致                     | `pnpm deps:sync`（见 §3.1：新加的依赖没提升出来，旧版本被别的包扣在自己私有层里）                                                                 |
 | `tsc` 报已删路由的 TS2307 / TS2344，来源指向 `.next/types/validator.ts`                         | `pnpm deps:sync`（只清类型生成物，不必全清 `.next`）                                                                                              |
 | install 报 `ERR_PNPM_IGNORED_BUILDS` / 年龄门槛错误                                             | 删除 `node_modules` 后重新 `pnpm install`                                                                                                         |
-| pnpm 版本与仓库要求（12.4.1）不一致                                                             | `corepack enable` + `corepack prepare pnpm@12.4.1 --activate`                                                                                     |
+| pnpm 版本与仓库要求（12.30.1）不一致                                                            | `corepack enable` + `corepack prepare pnpm@12.30.1 --activate`                                                                                    |
 | 双击脚本用户，拉取后启动报依赖错误                                                              | 删 `node_modules`，重双击 `run-local.ps1`                                                                                                         |
 | dev server 正在运行                                                                             | 不用自己判断、也不用手工关窗口：`pnpm deps:guard` 按归属认出本检出的应用在跑并拦下（判到即停，附 PID）。关掉那个窗口再装即可；判据本体见规范 §3.2 |
 | 不想关窗口，只想让界面用上刚拉到的新代码                                                        | 重载一次页面（`Ctrl+R`）即可；「应用一直开着导致界面比代码旧」的成因与处置见 [`../guide-stale-code.md`](../guide-stale-code.md)                   |

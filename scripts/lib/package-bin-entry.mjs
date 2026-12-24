@@ -188,16 +188,19 @@ function readDeclaredTarget(shimPath) {
   if (rawTarget === undefined) {
     return null;
   }
-  const target = path.resolve(rawTarget.trim());
+  /* 声明可能是绝对路径（老写法），也可能是相对垫片目录的路径（pnpm 12.30 起打包生成的
+   * 垫片写 `# cmd-shim-target=../<pkg>/bin/<name>`）—— 统一按垫片目录解析。 */
+  const target = path.resolve(path.dirname(shimPath), rawTarget.trim());
   return fs.existsSync(target) ? target : null;
 }
 
 /**
  * 从一份垫片里抠出「该交给 Node 的那个文件」—— 上面那个声明拿不到时的第二层。
  *
- * 两种垫片里「可执行位 + 目标」各占一行，两种都要认：
+ * 三种垫片里「可执行位 + 目标」各占一行，三种都要认：
  *   · `.cmd`：`"%~dp0\node.exe"  "%~dp0\..\@typescript\native\bin\tsc" %*`
  *   · sh：    `exec node  "$basedir/../@typescript/native/bin/tsc" "$@"`
+ *   · 新 sh（pnpm 12.30 起）：`exec "$basedir_abs"/'../<pkg>/bin/<name>' "$@"`
  * 取法是**逐个看引号里的路径**：先剔掉 basename 为 `node` / `node.exe` 的（那是可执行位
  * 本身），剩下第一个带 `%~dp0` / `$basedir` 的就是目标。不写"取第二个字段"那种正则，
  * 是因为 pnpm 在不同版本里改过空格数、分支嵌套，还给 POSIX 写过
@@ -221,28 +224,26 @@ function readShimTarget(shimPath) {
     return null;
   }
   const here = path.dirname(shimPath);
-  for (const raw of text.match(/"[^"]+"/g) ?? []) {
-    const token = raw.slice(1, -1).trim();
-    const isCmd = token.includes("%~dp0");
-    const isSh = token.includes("$basedir");
-    if (!isCmd && !isSh) {
-      continue;
-    }
-    const rel = isCmd ? token.split("%~dp0").pop() : token.replace(/^\$basedir(?:_win)?/, "");
-    if (rel === undefined || rel === "") {
-      continue;
-    }
-    /* 先剥掉前导分隔符再 resolve：`.cmd` 里那串是 `%~dp0\..\…`，`split("%~dp0")` 出来
-     * 带着**前导反斜杠**，而 `path.resolve` 会把以 `\` 开头的路径当**盘根相对**
-     * （`G:\..\…` ⇒ 直接指到别的卷目录上去，`existsSync` 一律 false，表现就是
-     * 「所有垫片都解析不到」）。sh 那份的 `$basedir/…` 同理带前导 `/`。 */
-    const target = path.resolve(here, rel.replace(/^[/\\]+/, "").replaceAll("\\", path.sep));
-    const base = path.basename(target).toLowerCase();
-    if (base === "node" || base === "node.exe") {
-      continue;
-    }
-    if (fs.existsSync(target)) {
-      return target;
+  /* 三种垫片书写都要认：老 `.cmd`（`%~dp0..…`）、老 sh（`$basedir/…`）、
+   * pnpm 12.30 起的新 sh（`"$basedir_abs"/'../…'`）。只取其里指向包真身的那条相对段。 */
+  const patterns = [
+    /%~dp0[/\\]+(?<rel>[^"\s]+)/g,
+    /\$(?:basedir|basedir_abs|basedir_win)['"]?[/\\]+['"]?(?<rel>[^'"\s]+)['"]?/g,
+  ];
+  for (const pattern of patterns) {
+    for (const match of text.matchAll(pattern)) {
+      const rel = match.groups?.rel;
+      if (rel === undefined || rel === "") {
+        continue;
+      }
+      const target = path.resolve(here, rel.replaceAll("\\", path.sep));
+      const base = path.basename(target).toLowerCase();
+      if (base === "node" || base === "node.exe") {
+        continue;
+      }
+      if (fs.existsSync(target)) {
+        return target;
+      }
     }
   }
   return null;
