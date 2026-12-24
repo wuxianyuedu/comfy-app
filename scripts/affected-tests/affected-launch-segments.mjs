@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本：无类型消费方，tsc 面在 src/**
 /**
  * affected-launch-segments.mjs — 「固定 / 受影响」两段怎么切、段开关怎么读（ISSUE #2845）。
  *

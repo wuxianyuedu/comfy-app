@@ -104,6 +104,21 @@ describe("QueueFloatingPanel", () => {
     expect(screen.getByText("CPU —")).toBeInTheDocument();
   });
 
+  it("ComfyUI 里只有外部任务时按钮与详情都明确提示", async () => {
+    const user = userEvent.setup();
+    renderPanel(
+      view({
+        comfy: { running: 1, pending: 0 },
+        external: 1,
+      }),
+    );
+
+    const button = screen.getByRole("button", { name: "执行总控：外部任务 1 CPU 32%" });
+    await user.click(button);
+    expect(screen.getAllByText("外部任务 1").length).toBeGreaterThan(0);
+    expect(screen.getByText(/ComfyUI 里有外部任务/)).toBeInTheDocument();
+  });
+
   it("运行中时按钮显示运行状态与排队数", () => {
     renderPanel(
       view({

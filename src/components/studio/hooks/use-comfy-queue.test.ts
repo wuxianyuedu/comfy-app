@@ -75,6 +75,26 @@ describe("comfyQueueNotice", () => {
     expect(notice?.title).toContain("排队 2");
   });
 
+  it("ComfyUI 里只有外部任务（应用没在跑）：不报空闲，也不编造「正在执行」", () => {
+    const notice = comfyQueueNotice(view({ external: 1, comfy: { running: 1, pending: 0 } }));
+    expect(notice?.text).toBe("外部任务 1");
+    expect(notice?.title).toContain("ComfyUI 里有外部任务");
+    expect(notice?.text).not.toContain("▶");
+  });
+
+  it("应用在跑且队列里混有外部任务：正文与 title 都点出外部任务", () => {
+    const notice = comfyQueueNotice(
+      view({
+        running: RUNNING,
+        elapsedMs: 1000,
+        external: 2,
+        comfy: { running: 1, pending: 2 },
+      }),
+    );
+    expect(notice?.text).toContain("外部任务 2");
+    expect(notice?.title).toContain("ComfyUI 里有外部任务");
+  });
+
   it("没在跑但有排队：只报队列，不编造一个「正在执行」", () => {
     const notice = comfyQueueNotice(view({ queued: 2, comfy: { running: 0, pending: 0 } }));
     expect(notice?.text).toBe("排队 2");

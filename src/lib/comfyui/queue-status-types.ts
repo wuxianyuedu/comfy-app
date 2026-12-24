@@ -28,6 +28,9 @@ export type ComfyRunningTask = {
 export type ComfyQueueStatus = {
   /** ComfyUI 自己的排队口径 —— **含不是本应用提交的任务**（用户在原生界面排的也在这里）。 */
   comfy: { pending: number; running: number };
+  /** `/queue` 里不属于本应用未收口任务的 prompt 数（官方 comfy-mcp / 原生界面直投）。
+   *  缺省 / 旧端点视为 0；只用于提示，不驱逐。 */
+  external?: number;
   /** ComfyUI 是否可达。不可达时其余字段一律是空值，前端显示「离线」。 */
   online: boolean;
   /** 本应用排队中（还没轮到）的任务数。 */

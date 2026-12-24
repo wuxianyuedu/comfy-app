@@ -88,6 +88,19 @@ function createQueueClaimSection(db: TaskRepoDb) {
       return rows[0] ?? null;
     },
 
+    /** 本应用尚未收口的任务行上记下的 ComfyUI prompt_id：给 `/queue` 区分
+     *  「本应用提交的」与「外部任务（comfy-mcp / ComfyUI 原生界面直投）」用。
+     *  只取 promptId 一列，不拉载荷与日志。 */
+    async listActivePromptIds(): Promise<Array<string>> {
+      const rows = await db
+        .select({ promptId: task.promptId })
+        .from(task)
+        .where(and(inArray(task.status, ["QUEUED", "RUNNING"]), isNotNull(task.promptId)));
+      return rows
+        .map((row) => row.promptId)
+        .filter((id): id is string => typeof id === "string" && id !== "");
+    },
+
     /** 生图暂停状态：单行表，没行 = 未暂停。派发闸门每拍读一次
      *  （单键点查，量可忽略）；应用重启后仍是库里那份，直到显式恢复。 */
     async getGenerationPauseState(): Promise<GenerationPauseState> {

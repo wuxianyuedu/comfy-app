@@ -27,6 +27,7 @@ vi.mock("./executor-cli", async (importOriginal) => {
 });
 vi.mock("./executor-ws", () => ({ connect: vi.fn() }));
 vi.mock("./executor-finalize", () => ({ finalizeFailure: vi.fn(), failTimeout: vi.fn() }));
+vi.mock("./client", () => ({ getComfyQueue: vi.fn(() => Promise.resolve(null)) }));
 /* Next 侧兜底会 dynamic import barrel；这里让它失败，用来验「未注入」那条路。 */
 vi.mock("../core/repository", () => {
   throw new Error("server-only in tests");
@@ -39,7 +40,6 @@ const fin = await import("./executor-finalize");
 const continuation = await import("./executor-continuation");
 const runner = await import("./runner-state");
 const { state, MAX_CONCURRENCY } = runner;
-
 /* `log()` 每写一行都排一个 200ms 防抖落库，而那次落库走 runner-state 的
  * `resolveDeps` → dynamic import barrel；本文件把 barrel mock 成「抛错」（用来验
  * 未注入那条路），所以不先把注入侧补上，每个用例都会留一串 unhandled rejection
@@ -76,6 +76,7 @@ function fakeRepo(overrides: Record<string, unknown> = {}) {
     finalizeFailure: vi.fn(() => Promise.resolve("written" as const)),
     /* SAFETY: 类型断言已复核 */
     listQueuedIds: vi.fn(() => Promise.resolve([] as Array<string>)),
+    listActivePromptIds: vi.fn(() => Promise.resolve<Array<string>>([])),
     ...overrides,
   };
 }
@@ -96,7 +97,6 @@ function openWsValue(): WebSocket {
 function openWs() {
   state().ws = openWsValue();
 }
-
 function resetRunnerState() {
   const s = state();
   s.pendingDispatch.clear();
