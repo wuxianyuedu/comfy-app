@@ -14,7 +14,7 @@ module.exports = {
   P78: {
     label:
       "视图层裸写 <label>（表单行应走 ~/components/ui/form-field 的 FormField 或 ~/components/ui/field 的 FieldLabel；checkbox/radio 点击区走 ~/components/ui/{checkbox,radio-group} 的 children 语义）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       return (t2.match(/<label[\s/>]/g) ?? []).length;
     },
@@ -50,7 +50,7 @@ module.exports = {
   P77: {
     label:
       "视图层手写 aria-pressed（2–7 项的选项组应走 ~/components/ui/toggle-group 的 ToggleGroup + ToggleGroupItem；shadcn forms.md）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       return (t2.match(/aria-pressed\s*=/g) ?? []).length;
     },
@@ -85,7 +85,7 @@ module.exports = {
   P79: {
     label:
       "视图层无 dark: 前缀的浅色原色板（应走语义 token，shadcn styling.md 原则 4；例外块走 p71-allow 与 P71 共享）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(stripP71AllowBlocks(t));
       /* 与 P71 同款前缀集 + 色名表，但**不带 `dark:` 前缀**。用 `(?!dark:)`
        * 前瞻把带前缀的排掉、避免与 P71 双计。 */
@@ -119,7 +119,7 @@ module.exports = {
   P80: {
     label:
       "视图层 w-N 与 h-N 同值（应换 size-N，shadcn styling.md「Use size-* when width and height are equal」）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       let n = 0;
       /* 扫每个 `className="…"` / `className='…'` / `className={\`…\`}` 字符串，
@@ -184,7 +184,7 @@ module.exports = {
   P81: {
     label:
       '视图层 <Button> 直接子 icon 缺 data-icon="inline-start|end"（shadcn composition.md；buttonVariants 的 has-data-[icon=*] 选择器只吃直接子级）',
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       let n = 0;
       for (const m of t2.matchAll(/<Button\b[^>]*>(?<inner>[\s\S]*?)<\/Button>/g)) {
@@ -262,7 +262,7 @@ module.exports = {
     /* 五档判定（见 countButtonTitle）：只有 static / dynamic 计入违规；
      * empty（空值等同没写）与 unknown（{...props} 展开、静态判不了）不进
      * 这条硬闸，后者单列人工抽查。 */
-    count: (t) => countButtonTitle(t).violations,
+    count: (/** @type {string} */ t) => countButtonTitle(t).violations,
   },
 
   /* ── P83「屏级标题不走字阶档 / 在 h1 上硬写字号」（硬闸）─────────────────
@@ -307,7 +307,7 @@ module.exports = {
   P83: {
     label:
       "屏级标题 <h1> 未走字阶档 u-title-page，或在 h1 上硬写字号（字号由档位给，不在调用点写）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       let n = 0;
       const re = /<h1(?=[\s/>])/g;
@@ -348,7 +348,7 @@ module.exports = {
   P84: {
     label:
       "视图层手搓面包屑（`/` 分隔 span + 段数组 map；应使用 ~/components/ui/breadcrumb-path 的 BreadcrumbPath）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* ① 分隔符 span：`<span …>` 的内容只有 `/`（允许前后空白）。
        *    属性段放开到 `[^>]*`，但**要求不以 `/` 结尾**（避开自闭合
@@ -385,7 +385,7 @@ module.exports = {
   P85: {
     label:
       "视图层手写 <table>（应使用 ~/components/ui/table 的 Table / TableHeader / TableRow / TableCell / TableHead）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       return (t2.match(/<table[\s/>]/g) ?? []).length;
     },
@@ -436,7 +436,7 @@ module.exports = {
   P86: {
     label:
       "视图层手搓屏级页头（`.u-title-page` 标题 + `mt-1 text-sm` 副说明同现；应使用 ~/components/ui/page-header 的 PageHeader）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       const lines = t2.split("\n");
       let n = 0;

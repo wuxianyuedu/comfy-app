@@ -8,7 +8,7 @@ module.exports = {
   P67: {
     label:
       "ui/ 层自造组件绕开已装 shadcn 基元（Badge / Progress / Slider / Empty / Field —— 规范 §16.2.3 / §12.18）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       let hits = 0;
 
@@ -111,7 +111,7 @@ module.exports = {
   P68: {
     label:
       "视图层手写 <input> 或 <textarea>（应使用 ~/components/ui/{input,textarea,number-field}）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       if (/from ["']~\/components\/ui\/(?:input|textarea|number-field)["']/.test(t2)) {
         return 0;
@@ -134,7 +134,7 @@ module.exports = {
   P69: {
     label:
       "视图层手写 <input type=checkbox|radio>（应使用 ~/components/ui/{checkbox,radio-group}）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       if (/from ["']~\/components\/ui\/(?:checkbox|radio-group)["']/.test(t2)) {
         return 0;
@@ -152,7 +152,7 @@ module.exports = {
    * 2026-09-24 一次治理把全库 107 处 `space-y-*` 清零，本条从此是硬闸。 */
   P70: {
     label: "视图层用 space-y-* / space-x-*（应使用 flex + gap-*，shadcn styling.md）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       return (t2.match(/space-[xy]-\d/g) ?? []).length;
     },
@@ -184,7 +184,7 @@ module.exports = {
    * 需逐案视觉核对，按域分片降基线。 */
   P71: {
     label: "视图层手写 dark:palette 色（应走语义 token，shadcn styling.md / §4.11.1）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(stripP71AllowBlocks(t));
       return (
         t2.match(
@@ -210,13 +210,15 @@ module.exports = {
   P72: {
     label:
       "视图层 <DialogContent>/<SheetContent> 缺可访问名（应加 <DialogTitle>/<SheetTitle> 或 aria-label/aria-labelledby，shadcn composition.md）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       let n = 0;
-      for (const [open, close, nameRe] of [
+      /** @type {[string, string, RegExp][]} */
+      const pairs = [
         ["<DialogContent", "</DialogContent>", /<DialogTitle\b/],
         ["<SheetContent", "</SheetContent>", /<SheetTitle\b/],
-      ]) {
+      ];
+      for (const [open, close, nameRe] of pairs) {
         /* `indexOf` 找不到回 `-1`，按游标推进直到找不到匹配。 */
         let cursor = 0;
         let start = t2.indexOf(open, cursor);
@@ -256,7 +258,7 @@ module.exports = {
   P73: {
     label:
       '视图层自闭合 <div className="border-{t|b|l|r}">（应使用 ~/components/ui/separator 的 <Separator>，shadcn composition.md）',
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 自闭合 div + className 含 border-{t|b|l|r}。用 `[^>]*?/>` 而非
        * `[^/>]*?/>` 是因为 className 值可能带 `/`（如 `w-1/2`），但 `>`
@@ -295,7 +297,7 @@ module.exports = {
   P75: {
     label:
       '视图层手搓空态卡 `<div className="border-dashed rounded-xl/2xl/3xl">`（应使用 ~/components/ui/empty-state 的 <EmptyState> 或 ~/components/ui/empty 的 <Empty>，shadcn composition.md）',
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       let n = 0;
       /* 扫每个 `<div>` 起始标签 · 三重条件命中才计一次。 */
@@ -365,7 +367,7 @@ module.exports = {
   P76: {
     label:
       "视图层裸写 <select>（应使用 ~/components/ui/native-select 的 NativeSelect 或 ~/components/ui/select-menu 的 SelectMenu）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 只数 `<select` 标签起始形态（后接空白、`>`、`/` 之外的字符），
        * 不误伤 `selectedValue` / `select-none` 这类同前缀的标识符与类名。 */
