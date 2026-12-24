@@ -2128,6 +2128,14 @@
     "ci-cp936-exit-support.mjs": {
       "what": "ci-cp936-exit 的拆分实现件（参数解析/转码/输出冲刷辅助），由 ci-cp936-exit.mjs 调用",
       "why": "模块件：被入口脚本 import，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-build-classify-support.mjs": {
+      "what": "CI 构建分类纯函数支撑（从 ci-build-classify.mjs 拆出）",
+      "why": "被 ci-build-classify / lookup 复用；不是门禁入口。"
+    },
+    "ci-build-classify-lookup.mjs": {
+      "what": "CI 构建阶段查找/停滞读数支撑（从 ci-build-classify.mjs 拆出）",
+      "why": "被 ci-build-classify.mjs 复用；不是门禁入口。"
     }
   }
 }
