@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- `doc:check` 的第三半判据（由 check-doc-references.cjs 调用），读同一份文档事实表
 /**
  * check-doc-layout-and-links.cjs — 文档里的「产物路径布局」与「相对链接」两条判据
  *
@@ -40,6 +39,7 @@ const SKIP_LINK_TARGET_RE = /^(?:[a-z]+:\/\/|#|mailto:)/i;
  *   · `generated/[...path]`（Next 路由段写法，它是 URL 不是磁盘路径）；
  *   · `<媒体类型>` / `<mediaType>` 这种占位符（两级写法都合法，判据认两者）。
  */
+/** @param {string} line */
 function artifactFirstSegmentsOf(line) {
   const out = [];
   for (const m of line.matchAll(/(?<![\w./-])generated\/(?<rest>[^\s`"'“”），。、；;]+)/g)) {
@@ -54,11 +54,13 @@ function artifactFirstSegmentsOf(line) {
 }
 
 /** 这一段是不是「不具名占位符」（`<媒体类型>` / `<mediaType>` / `<taskId>` …）。 */
+/** @param {string} seg */
 function isPlaceholderSegment(seg) {
   return /^<[^>]+>$/.test(seg);
 }
 
 /** 这一段是不是「通配 / 省略 / 路由段」形态（不判）。 */
+/** @param {string} seg */
 function isUnconstrainedSegment(seg) {
   return seg === "..." || /[*?{[]/.test(seg) || seg.startsWith("[");
 }
@@ -69,6 +71,7 @@ function isUnconstrainedSegment(seg) {
  * 判据对每个 SCOPED_DOCS 文档逐行扫。命中旧布局（`legacySubdirs`）时话术额外点出
  * 「projectId 不进路径」这半句 —— 那是这次立的这族漂移里最典型的一形。
  */
+/** @param {string[]} problems */
 function checkArtifactLayoutFacts(problems) {
   const fact = FACTS.find((f) => f.key === "artifact.layout");
   if (!fact) {
@@ -77,9 +80,15 @@ function checkArtifactLayoutFacts(problems) {
   }
   let layout;
   try {
+    if (typeof fact.extract !== "function") {
+      problems.push("artifact.layout 缺 extract()");
+      return;
+    }
     layout = fact.extract();
   } catch (error) {
-    problems.push(`无法提取 artifact.layout（${error.message}）`);
+    problems.push(
+      `无法提取 artifact.layout（${error instanceof Error ? error.message : String(error)}）`,
+    );
     return;
   }
   const allowed = new Set([...layout.sublayers, ...layout.legacySubdirs]);
@@ -128,6 +137,7 @@ function checkArtifactLayoutFacts(problems) {
  * 与文件存在性不是一件事）。解析基准是**该文档所在目录** —— 这正是 3 处断链的成因：
  * `docs/product/*.md` 里写 `guides/…` 是本目录下的 `docs/product/guides/…`，写错。
  */
+/** @param {string[]} problems */
 function checkRelativeDocLinks(problems) {
   for (const doc of SCOPED_DOCS) {
     if (!exists(doc)) {
@@ -152,7 +162,7 @@ function checkRelativeDocLinks(problems) {
         if (target.includes("<") || target.includes("{{") || target.includes("%")) {
           continue;
         }
-        const noFrag = target.split("#")[0];
+        const noFrag = target.split("#")[0] ?? "";
         if (noFrag === "" || noFrag === "...") {
           continue;
         }

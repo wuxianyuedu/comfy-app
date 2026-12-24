@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 判据执行者（供 .githooks/pre-commit 与 CI 调用）
 /**
  * 写端点限流覆盖（安全收口族子项）—— 硬闸。
  *
@@ -36,10 +35,16 @@ const MIN_REASON_CHARS = 12;
 /** 一眼就是占位的说法，长度够也不放行。 */
 const PLACEHOLDER_REASONS = ["历史遗留", "待补", "TODO", "暂时", "略"];
 
+/** @param {string} source */
 function isCovered(source) {
   return HELPERS.some((helper) => source.includes(helper));
 }
 
+/**
+ * @param {string} dir
+ * @param {string[]} [out]
+ * @returns {string[]}
+ */
 function walk(dir, out = []) {
   let entries;
   try {
@@ -60,6 +65,10 @@ function walk(dir, out = []) {
 }
 
 /** 委托形态：路由把入口段交给同目录共享模块，而那段里挂了闸。 */
+/**
+ * @param {string} file
+ * @param {string} src
+ */
 function delegateCovered(file, src) {
   for (const m of src.matchAll(/import\s[^;]*?from\s+"(?<spec>\.{1,2}\/[^"]+)"/g)) {
     const base = path.resolve(path.dirname(file), m.groups?.spec ?? "");

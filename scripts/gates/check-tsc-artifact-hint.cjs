@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本：组 A 失败时的定性提示（供 .githooks/pre-commit 调用）
 /**
  * `check-tsc-artifact-hint.cjs` —— 组 A（`tsc --noEmit`）失败时，把「报错其实全在构建
  * 生成物里」这一种情形当场点破（ISSUE #1182 的方案 3）。
@@ -35,6 +34,7 @@ const ERROR_LINE =
   /(?:^|[\s(])(?:"(?<quotedPath>[^"]+)"|(?<barePath>[^\s(]+))\((?:\d+),(?:\d+)\):\s+error\s+TS(?:\d+)/g;
 
 /** 归一化路径分隔符：tsc 在 Windows 上给反斜杠，日志里也可能出现绝对路径。 */
+/** @param {string} p */
 function toPosix(p) {
   return String(p).replaceAll("\\", "/");
 }
@@ -50,6 +50,7 @@ function toPosix(p) {
  *    「生成物里的报错」这一类形态仍然会以组 A 出现 —— 那一目录在盘上真实存在，
  *    按文件路径扫到的报错与「人写的源码」混在同一份清单里，认得出来就能少一轮怀疑自己。
  */
+/** @param {string} filePath */
 function isArtifact(filePath) {
   const p = toPosix(filePath);
   return /(?:^|\/)\.next\//.test(p) || /(?:^|\/)\.storybook\/generated\//.test(p);
@@ -62,6 +63,7 @@ function isArtifact(filePath) {
  * （真类型错、OOM、参数错），那时还给出生成物提示就是把人往错方向带（哭一次狼，
  * 之后这条提示就没人信了）。
  */
+/** @param {string} text */
 function classifyTscErrors(text) {
   const files = [];
   let total = 0;
@@ -87,6 +89,7 @@ function classifyTscErrors(text) {
  * 后者也验过：整目录没了不会引出新的红 —— `next-env.d.ts` 确实 import 了同目录的
  * `routes.d.ts`，但 tsc 对缺失的生成目录不报错（实测读数见同名测试）。
  */
+/** @param {{artifactFiles: string[]}} v */
 function buildHint(v) {
   const unique = [...new Set(v.artifactFiles.map(toPosix))];
   /* 两类生成物的成因不同，处置命令也不同：只给「两类都成立」的那条通用话术，
@@ -144,7 +147,8 @@ function main() {
   const fileIdx = argv.indexOf("--file");
   let text;
   try {
-    text = fs.readFileSync(fileIdx !== -1 && argv[fileIdx + 1] ? argv[fileIdx + 1] : 0, "utf8");
+    const fileArg = fileIdx === -1 ? undefined : argv[fileIdx + 1];
+    text = fileArg ? fs.readFileSync(fileArg, "utf8") : fs.readFileSync(0, "utf8");
   } catch {
     /* 读不到就安静退出：本脚本永远是附属信息，不该制造第二种失败形态。 */
     return 0;
