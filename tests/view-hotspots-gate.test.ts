@@ -102,6 +102,22 @@ describe("check-view-hotspots.cjs", () => {
     expect(r.output).toContain("import 26 条");
   });
 
+  it("纯改名 / 仅 import 变化的既有热点文件不判（目录搬迁放行）", () => {
+    const { dir, git } = initRepo();
+    const body = Array.from({ length: 205 }, (_, i) => `  const v${i} = ${i};`).join("\n");
+    writeFileSync(
+      join(dir, "src", "components", "useLongRename.ts"),
+      `export function useLongRename() {\n${body}\n  return v0;\n}\n`,
+    );
+    git("add", "-A");
+    git("commit", "-m", "long");
+    mkdirSync(join(dir, "src", "components", "moved"), { recursive: true });
+    git("mv", "src/components/useLongRename.ts", "src/components/moved/useLongRename.ts");
+    const r = runNode(dir, ["scripts/gates/check-view-hotspots.cjs", "--staged"]);
+    expect(r.code).toBe(0);
+    expect(r.output).toContain("仅改 import / 路径搬迁");
+  });
+
   it("staged hook > 200 行红", () => {
     const { dir, git } = initRepo();
     const body = Array.from({ length: 205 }, (_, i) => `  const v${i} = ${i};`).join("\n");
