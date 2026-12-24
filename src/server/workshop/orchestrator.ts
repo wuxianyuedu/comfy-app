@@ -3,8 +3,7 @@
 // 供 MCP 工具与（未来的）界面共享调用。仅依赖本目录下的本地模块 +
 // 纯函数模块（script-parser / script-parse / prompt-builder），不触碰
 // `server-only` / `~/env`，故 stdio 与 Next HTTP 双 transport 共用。
-import type { Character, Shot } from "~/lib/workshop/types";
-import { advancePipelineStage } from "~/lib/workshop/types";
+import { advancePipelineStage, type Character, type Shot } from "~/lib/workshop/types";
 import {
   estimateRunCost,
   type CostUnitPrices,

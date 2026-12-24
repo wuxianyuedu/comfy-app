@@ -337,29 +337,7 @@ export function parseSuperjsonEnvelope(payload) {
   // 这里刻意保留 ||：`data` 与 `payload` 都可能是假值（含空串 / 0），一律兜成空快照。
   return (data ?? payload) || {};
 }
-/**
- * HTTP 非 2xx 的可读错误：tRPC 错误信封里取 `error.json.message`（服务端可行动提示
- * 一字不丢），取不到才回落响应正文前 500 字。
- * @param {number} status @param {string} text @returns {string} */
-export function describeHttpFailure(status, text) {
-  let message = "";
-  try {
-    const body = JSON.parse(text);
-    const error = body && typeof body === "object" ? body.error : undefined;
-    const json = error && typeof error === "object" ? error.json : undefined;
-    if (json && typeof json === "object" && typeof json.message === "string") {
-      message = json.message.trim();
-    } else if (error && typeof error === "object" && typeof error.message === "string") {
-      message = error.message.trim();
-    }
-  } catch {
-    /* catch-ignore: 非 JSON 正文按纯文本截断 */
-  }
-  if (message === "") {
-    message = text.replaceAll(/\s+/g, " ").trim().slice(0, 500);
-  }
-  return `HTTP ${status}: ${message || "请求失败"}`;
-}
+export { describeHttpFailure } from "./agent-film-http-lib.mjs";
 
 /**
  * fetch 失败时的可读归因：把连接类错误从一句 `fetch failed` 变成

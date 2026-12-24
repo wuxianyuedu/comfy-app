@@ -266,11 +266,13 @@ describe("run.reviewShot / reviewCharacter / regenerateShot", () => {
   });
 
   it("regenerateShot：mode 非法被入参 schema 拒绝", async () => {
+    const badMode: unknown = "乱";
     await expect(
       createCaller(makeCtx()).regenerateShot({
         projectId: "proj_r",
         shotId: "s1",
-        mode: "乱" as "gacha",
+        // @ts-expect-error -- 故意传非法枚举值的运行期输入，验证 schema 闸门
+        mode: badMode,
       }),
     ).rejects.toThrow();
   });
