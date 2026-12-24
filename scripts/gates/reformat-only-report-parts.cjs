@@ -1,4 +1,3 @@
-// @ts-nocheck -- 格式化提交分离报告函数分片：由 check-reformat-only.cjs 静态 require，本身不判成败
 const { STAGED_DECLARATION_ENV } = require("../reformat/reformat-per-commit.mjs");
 
 const { gateFail, gatePass, indentItems } = require("../ci/ci-log.mjs");
@@ -26,6 +25,13 @@ function missingDeclarationNote(migration) {
 }
 
 /** 输出结论并按阈值决定是否阻断(两个口径共用,避免两份会各自漂移的判定)。 */
+/**
+ * @param {string[]} files
+ * @param {Set<string>} reformatOnly
+ * @param {number} limit
+ * @param {any} migration
+ * @param {any} perCommit
+ */
 function report(files, reformatOnly, limit, migration, perCommit) {
   /* 判决行的形状只有一处出处：`scripts/ci/ci-log.mjs`（相关记录）。
    * ⚠️ 两条分支**都要交回退出码**，调用点是 `process.exit(report(…))`：从前红的那
