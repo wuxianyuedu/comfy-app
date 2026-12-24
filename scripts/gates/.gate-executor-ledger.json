@@ -2168,6 +2168,14 @@
     "ci-ga-verdict-status-read.mjs": {
       "what": "GA verdict status 读数支撑（从 ci-ga-verdict-status.mjs 拆出）",
       "why": "被 ci-ga-verdict-status.mjs 复用；不是门禁入口。"
+    },
+    "ui-primitives-rules-p67-p86a.cjs": {
+      "what": "UI 基元规则 P67-P76 分片（从 ui-primitives-rules-p67-p86.cjs 拆出）",
+      "why": "被 ui-primitives-rules-p67-p86.cjs 聚合导出；不是门禁入口。"
+    },
+    "ui-primitives-rules-p67-p86b.cjs": {
+      "what": "UI 基元规则 P77-P86 分片（从 ui-primitives-rules-p67-p86.cjs 拆出）",
+      "why": "被 ui-primitives-rules-p67-p86.cjs 聚合导出；不是门禁入口。"
     }
   }
 }
