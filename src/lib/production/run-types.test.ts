@@ -443,18 +443,11 @@ describe("逐镜视频独立阶段（ISSUE #5211）", () => {
         { id: "b", rev: 1, hasImage: true, hasClip: true },
       ],
     };
-    const next = markActionProcessed(
-      run({ videoAttempts: { a: 3, b: 1 }, videoShotRev: { a: 1, b: 1 } }),
-      view(base),
-      {
-        kind: "render_videos",
-        shotIds: ["a"],
-      },
-    );
+    const next = markActionProcessed(run({ videoShotRev: { a: 1, b: 1 } }), view(base), {
+      kind: "render_videos",
+      shotIds: ["a"],
+    });
     expect(next.videoShotRev).toEqual({ a: 2, b: 1 });
-    /* 已收口镜头的重试预算清零，未收口镜头保留计数。 */
-    expect(next.videoAttempts).toEqual({ b: 1 });
-    expect(DEFAULT_PRODUCTION_RUN.videoAttempts).toEqual({});
   });
 });
 

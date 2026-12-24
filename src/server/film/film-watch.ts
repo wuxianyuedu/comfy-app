@@ -350,10 +350,11 @@ async function advanceWatchdog(
   tick: { i: number; snapshot: string; total: number },
 ): Promise<WatchdogState> {
   let { idleIter, lastSnapshot, maxIter } = state;
+  const { i, snapshot: currentSnapshot, total } = tick;
   let timedOut = false;
-  if (tick.i === 0) {
-    maxIter = WATCH_BASE_MAX_ITER + tick.total * WATCH_PER_SHOT_ITER;
-  } else if (tick.snapshot === lastSnapshot) {
+  if (i === 0) {
+    maxIter = WATCH_BASE_MAX_ITER + total * WATCH_PER_SHOT_ITER;
+  } else if (currentSnapshot === lastSnapshot) {
     idleIter += 1;
     if (idleIter >= WATCH_IDLE_MAX_ITER) {
       await timeoutFinish(id, `生成超时：连续 ${WATCH_IDLE_MIN} 分钟没有任何进展`);
@@ -362,7 +363,7 @@ async function advanceWatchdog(
   } else {
     idleIter = 0;
   }
-  lastSnapshot = tick.snapshot;
+  lastSnapshot = currentSnapshot;
   return { idleIter, lastSnapshot, maxIter, timedOut };
 }
 
@@ -374,14 +375,15 @@ async function watchLoop(id: string, opts: { resumed?: boolean; skipCompose?: bo
   }
   /* 绝对上限在首轮拿到镜头数后补足（底仓 + 每镜一档）；无响应看门狗从
    * 第二轮起判（首轮是基线，lastSnapshot 为 null 恒不等 ⇒ 先归零）。 */
+  let maxIter = WATCH_BASE_MAX_ITER;
   let watchdog: WatchdogState = {
     idleIter: 0,
     lastSnapshot: null,
-    maxIter: WATCH_BASE_MAX_ITER,
+    maxIter,
     timedOut: false,
   };
   let i = 0;
-  while (i < watchdog.maxIter) {
+  while (i < maxIter) {
     const film = await readWatchFilm(id);
     if (!film || film.status === "CANCELLED" || film.status === "FAILED") {
       return;
@@ -411,6 +413,7 @@ async function watchLoop(id: string, opts: { resumed?: boolean; skipCompose?: bo
     /* 看门狗：状态分布与进度总和连续 WATCH_IDLE_MAX_ITER 轮零变化判超时。 */
     const snapshot = `${counts.done}/${counts.failed}/${counts.pending}/${counts.progressSum}`;
     watchdog = await advanceWatchdog(id, watchdog, { i, snapshot, total: shots.length });
+    maxIter = watchdog.maxIter;
     if (watchdog.timedOut) {
       return;
     }
@@ -419,7 +422,7 @@ async function watchLoop(id: string, opts: { resumed?: boolean; skipCompose?: bo
   }
   await timeoutFinish(
     id,
-    `生成超时：监看达到绝对上限（约 ${Math.round((watchdog.maxIter * WATCH_POLL_MS) / 60_000)} 分钟）`,
+    `生成超时：监看达到绝对上限（约 ${Math.round((maxIter * WATCH_POLL_MS) / 60_000)} 分钟）`,
   );
 }
 

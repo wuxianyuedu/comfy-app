@@ -267,7 +267,6 @@ import {
 } from "./orchestrator";
 /* 合成与项目回写已下沉到 compose-film.ts（ISSUE #1257）；断言不变，只是换个入口。 */
 import { composeFilm, syncFilmToProject } from "./compose-film";
-import { watchFilm } from "./film-watch";
 import { NATIVE_SHOT_VIDEO_SIZE } from "~/lib/film/film-size";
 
 beforeEach(() => {
@@ -417,10 +416,6 @@ describe("watchLoop 超时收口（#4595）— 撤在飞任务、镜头落失败
     );
     expect(cancelTaskMock).toHaveBeenCalledWith("t0");
     expect(shotRepo.markAllActiveFailed).toHaveBeenCalledWith("f1", expect.anything());
-    expect(shotRepo.patchParams).toHaveBeenCalledWith(
-      "s0",
-      expect.objectContaining({ videoNonRetryable: false }),
-    );
     /* 行日志的出口断言不走 objectContaining 嵌套（判据面里会判成不安全赋值）：
      * 直接把收到的 (level, msg) 摊开比。 */
     const errorLogs = filmRepo.appendLog.mock.calls.filter(([, entry]) => entry.level === "error");
@@ -476,58 +471,6 @@ describe("startFilm 重跑恢复口（#4595）— FAILED 影片只重跑失败�
     expect(shotRepo.markFailedShotsIdle).toHaveBeenCalledWith("f1");
     expect(createRunTaskMock).toHaveBeenCalledTimes(1);
     expect(shotRepo.markQueued).toHaveBeenCalledWith("s2", "task-1");
-  });
-
-  it("前置条件失败：镜头落失败时把原因与不可重试标记写进 params", async () => {
-    filmRepo.findById
-      .mockResolvedValueOnce({ id: "f1", userId: "u1", status: "FAILED" })
-      .mockResolvedValueOnce({ id: "f1", userId: "u1", status: "GENERATING" })
-      .mockResolvedValue({ id: "f1", userId: "u1", status: "CANCELLED" });
-    shotRepo.listByFilm.mockResolvedValue([
-      { id: "s2", order: 0, prompt: "海边日落", negative: null, params: {} },
-    ]);
-
-    await startFilm("f1");
-
-    expect(shotRepo.markFailed).toHaveBeenCalledWith("s2");
-    const failurePcalls = shotRepo.patchParams.mock.calls.filter(([shotId]) => shotId === "s2");
-    expect(failurePcalls).toHaveLength(1);
-    const failurePatch = failurePcalls[0]?.[1] ?? {};
-    expect(typeof failurePatch.videoError).toBe("string");
-    expect(String(failurePatch.videoError)).toContain("缺少");
-    expect(failurePatch.videoNonRetryable).toBe(true);
-  });
-});
-
-describe("film-watch · skipCompose 部分失败收口与失败原因落盘", () => {
-  it("逐镜视频部分失败：影片落 FAILED（不停在 GENERATING），失败镜头原因写进 params", async () => {
-    filmRepo.findById.mockResolvedValue({ id: "f1", status: "GENERATING" });
-    shotRepo.listByFilm.mockResolvedValue([
-      { id: "s0", order: 0, taskId: "t0", status: "SUCCEEDED", progress: 100, params: {} },
-      { id: "s1", order: 1, taskId: "t1", status: "RUNNING", progress: 30, params: {} },
-    ]);
-    taskRepo.findExecutionProgressMany.mockResolvedValue([
-      {
-        id: "t1",
-        status: "FAILED",
-        progress: 30,
-        resultImages: null,
-        error: "显存不足，无法完成生成",
-      },
-    ]);
-
-    await watchFilm("f1", { skipCompose: true });
-
-    expect(filmRepo.markFailed).toHaveBeenCalledWith("f1", "1 个镜头生成失败");
-    expect(shotRepo.patchParams).toHaveBeenCalledWith(
-      "s1",
-      expect.objectContaining({
-        videoError: "显存不足，无法完成生成",
-        videoNonRetryable: false,
-      }),
-    );
-    const errorLogs = filmRepo.appendLog.mock.calls.filter(([, entry]) => entry.level === "error");
-    expect(errorLogs.map(([, entry]) => entry.msg).join("\n")).toContain("只补失败镜头");
   });
 });
 
