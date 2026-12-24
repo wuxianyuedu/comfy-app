@@ -274,6 +274,8 @@ export function buildFilmSubtitleCues(
   shots: ReadonlyArray<{
     dialogue?: string | null;
     duration: number;
+    /** 镜在整片时间线上的起点（含转场重叠 / 黑场间隔）；缺省按前镜结束累加。 */
+    start?: number;
     words?: ReadonlyArray<SubtitleWordTiming>;
   }>,
   opts: { wordAligned?: boolean } = {},
@@ -282,6 +284,7 @@ export function buildFilmSubtitleCues(
   const cues: Array<SubtitleCue> = [];
   for (const shot of shots) {
     const duration = Number.isFinite(shot.duration) && shot.duration > 0 ? shot.duration : 0;
+    const start = shot.start ?? cursor;
     const local = buildSubtitleCuesForShot({
       dialogue: shot.dialogue,
       duration,
@@ -289,12 +292,12 @@ export function buildFilmSubtitleCues(
     });
     for (const cue of local) {
       cues.push({
-        end: roundSeconds(cursor + cue.end),
-        start: roundSeconds(cursor + cue.start),
+        end: roundSeconds(start + cue.end),
+        start: roundSeconds(start + cue.start),
         text: cue.text,
       });
     }
-    cursor += duration;
+    cursor = start + duration;
   }
   return cues;
 }

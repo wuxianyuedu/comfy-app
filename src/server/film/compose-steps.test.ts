@@ -67,19 +67,36 @@ describe("词级字幕（ISSUE #5277）", () => {
 });
 
 describe("buildSegmentVf", () => {
-  it("拼出 scale/pad/fps + 首尾淡入淡出的滤镜串", () => {
+  it("只做 scale/pad/fps 归一化，缺省不写任何淡入淡出（逐镜默认硬切）", () => {
+    const vf = buildSegmentVf({ width: 1280, height: 720, fps: 24, duration: 3 });
+    expect(vf).toContain("scale=1280:720:force_original_aspect_ratio=decrease");
+    expect(vf).toContain("pad=1280:720:(1280-iw)/2:(720-ih)/2");
+    expect(vf).toContain("fps=24");
+    expect(vf).not.toContain("fade=");
+  });
+  it("显式传入 fadeIn / fadeOut 才拼淡变，起点按时长钳制并保留两位小数", () => {
     const vf = buildSegmentVf({
       width: 1280,
       height: 720,
       fps: 24,
-      fadeOut: 2.7,
+      duration: 3,
+      fadeIn: 0.5,
+      fadeOut: 0.5,
     });
-    expect(vf).toContain("scale=1280:720:force_original_aspect_ratio=decrease");
-    expect(vf).toContain("pad=1280:720:(1280-iw)/2:(720-ih)/2");
-    expect(vf).toContain("fps=24");
-    expect(vf).toContain("fade=t=in:st=0:d=0.3");
-    // fadeOut 按两位小数写（number-format）
-    expect(vf).toContain("fade=t=out:st=2.70:d=0.3");
+    expect(vf).toContain("fade=t=in:st=0:d=0.50");
+    expect(vf).toContain("fade=t=out:st=2.50:d=0.50");
+  });
+  it("淡变参数超过镜头时长时钳制在时长内且不出现负起点", () => {
+    const vf = buildSegmentVf({
+      width: 1280,
+      height: 720,
+      fps: 24,
+      duration: 0.8,
+      fadeIn: 1,
+      fadeOut: 1,
+    });
+    expect(vf).toContain("fade=t=in:st=0:d=0.80");
+    expect(vf).toContain("fade=t=out:st=0.00:d=0.80");
   });
 });
 
@@ -99,6 +116,16 @@ describe("字幕源与整片 SRT（ISSUE #5210）", () => {
       ]),
     ).toBe(
       "1\n00:00:00,000 --> 00:00:03,000\n第一句\n\n" + "2\n00:00:05,000 --> 00:00:08,000\n第二句\n",
+    );
+  });
+  it("传入转场时间线起点时从该起点排字幕，不再按镜头时长简单累加", () => {
+    expect(
+      buildFilmSrt([
+        { dur: 3, start: 0, text: "第一句" },
+        { dur: 3, start: 2.5, text: "第二句" },
+      ]),
+    ).toBe(
+      "1\n00:00:00,000 --> 00:00:03,000\n第一句\n\n" + "2\n00:00:02,000 --> 00:00:05,000\n第二句\n",
     );
   });
 });

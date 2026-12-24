@@ -200,13 +200,7 @@ const {
   entryMissing,
 } = support;
 
-const {
-  mergeInProgress,
-  changedFaceOrExit,
-  stagedFiles,
-  unstagedOverlap,
-  stagedDifferingFromMergeHead,
-} = staged;
+const { changedFaceOrExit, stagedFace, unstagedOverlap } = staged;
 
 function judge(current, scope) {
   if (current.length) {
@@ -226,43 +220,24 @@ function main() {
    * 没带来靶子内的文件」与「oxfmt 装没装」无关，不该被后者带崩（否则把依赖问题
    * 伪装成这一步的形态）。`--report` 与默认全库档照旧先解析入口。 */
   if (STAGED && !REPORT_ONLY) {
-    const files = stagedFiles();
-    if (files === null) {
+    /* 合并态收窄的唯一实现在 `gate-scan-read.cjs` 的 `readCommitFace`（合并态收窄）：`git merge` 解完冲突、提交还没落地时，`git diff --cached` 是
+     * 相对第一父的全量差异（整份对方分支）；收窄 = 剔掉与 MERGE_HEAD 逐字相同的批，
+     * 本侧改动与解冲突时改写 / 新建的文件照判。这里只负责把它念出来。 */
+    const faceInfo = stagedFace();
+    if (faceInfo === null) {
       console.error(
         "[format] --staged 模式读不到暂存清单（git diff --cached 失败）—— 按 fail-closed\n" +
           "[format]   判定为「判据没跑成」，以 exit 2 结束（不冒充「未触及扫描面」）。",
       );
       process.exit(2);
     }
-    /* 合并态下的暂存面**不是**「本次改动」（ISSUE #2747）：`git merge` 解完冲突、
-     * 提交还没落地时，`git diff --cached` 是**相对第一父提交（合并前的自己）**的全量
-     * 差异 —— 也就是整份对方分支的改动面（现场：901 份）。于是对方分支上任何存量
-     * 未格式化文件都会被点名为「本次带来的」而阻断一次与本 PR 无关的解冲突（被点名
-     * 的那些相对 `origin/master` 是**零 diff**）。
-     *
-     * 收窄判面 = 剔掉「与 MERGE_HEAD 逐字相同」的那批：那些是对方分支带来的、对方
-     * 的 CI 已判过的内容，不随本次解冲突重新背书；本侧改动、解冲突时改写 / **新建**
-     * 的文件全部照判。⚠️ 不能按「本分支相对分叉点以来的改动」求交集（#2747 的原始
-     * 实现，ISSUE #4586）：分叉点在对方分支前进之后，解冲突时新建的文件不在那份面里，
-     * 会被悄悄滤出判据（现场：48cea7615 里新建的 log-display-prefs.test.ts 本地绿、
-     * GA 的 `--changed` 红）。收窄后的面仍然**逐份判**：这不是降档，而是把面修回它
-     * 自称的那个东西（「本次提交带进来的改动」）。剔掉多少必须念出来。 */
-    let face = files;
-    if (mergeInProgress()) {
-      const differing = stagedDifferingFromMergeHead();
-      if (differing === null) {
-        console.error(
-          "[format] 合并态读不到「暂存面 ⇄ MERGE_HEAD」的差异（git diff --cached MERGE_HEAD 失败）" +
-            "—— 按 fail-closed 判定为「判据没跑成」，以 exit 2 结束（不冒充「未触及扫描面」）。",
-        );
-        process.exit(2);
-      }
-      face = files.filter((f) => differing.has(f));
+    const face = faceInfo.files;
+    if (faceInfo.mergeNarrowed) {
       console.log(
-        `[format] 合并态（MERGE_HEAD 在场）：暂存面 ${files.length} 份 → 收窄到 ${face.length} 份` +
-          `（剔掉与 MERGE_HEAD 逐字相同的 ${files.length - face.length} 份 —— 那是对方分支带来的、` +
+        `[format] 合并态（MERGE_HEAD 在场）：暂存面 ${faceInfo.rawCount} 份 → 收窄到 ${face.length} 份` +
+          `（剔掉与 MERGE_HEAD 逐字相同的 ${faceInfo.rawCount - face.length} 份 —— 那是对方分支带来的、` +
           "对方的 CI 已判过的内容，不随本次解冲突重新背书；本侧改动与解冲突时改写 / 新建的文件照判。" +
-          "ISSUE #2747 立、#4586 修掉按分叉点求交集时的漏判。）",
+          "历次合并态收窄口径。）",
       );
     }
     const hits = face.filter(isChangedFaceFile);

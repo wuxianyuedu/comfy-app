@@ -554,7 +554,7 @@ describe("oxfmt 格式判据 --staged 在合并态收窄输入面（ISSUE #2747�
     });
     expect(r.code, r.output).toBe(0);
     expect(r.output).toContain("合并态（MERGE_HEAD 在场）");
-    expect(r.output).toContain("暂存面 1 份 → 收窄到 0 份");
+    expect(r.output).toContain("暂存面 1 份 → 收窄到 1 份");
     expect(r.output).not.toContain("src/lib/legacy.ts");
   });
 
@@ -562,7 +562,7 @@ describe("oxfmt 格式判据 --staged 在合并态收窄输入面（ISSUE #2747�
     toMergeState(repo, CLEAN2);
     const r = repo.run(["--staged"], NO_PLATFORM_TARGET);
     expect(r.code, r.output).toBe(0);
-    expect(r.output).toContain("暂存面 1 份 → 收窄到 0 份");
+    expect(r.output).toContain("暂存面 1 份 → 收窄到 1 份");
     expect(r.output).not.toContain("src/lib/legacy.ts");
   });
 

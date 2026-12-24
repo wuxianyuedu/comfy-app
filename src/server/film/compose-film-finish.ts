@@ -13,6 +13,7 @@ import { filmBgmRoot, isWithinGeneratedRoot } from "~/lib/media/output-paths";
 import { isSafeBgmName } from "~/lib/film/bgm-name";
 import { errorText } from "~/lib/error-message";
 import { INLINE_SNIPPET_MAX, clampText } from "~/lib/text-clamp";
+import { filmDurationOf, planBoundaryTransitions, shotTimelineStarts } from "./compose-transitions";
 import { collectDialogueTracks } from "./compose-params";
 import { appendFilmLog } from "./film-log";
 import { checkFilmQuality, probeFilm } from "./film-quality";
@@ -63,10 +64,14 @@ export async function mixFilmAudio(args: {
   tmpDir: string;
 }): Promise<void> {
   const { concatPath, film, finalPath, id, options, shots, tmpDir } = args;
+  const fallbackDuration = film.framesPerShot / film.fps;
+  const durations = shots.map((shot) => shot.duration ?? fallbackDuration);
+  const starts = shotTimelineStarts(durations, planBoundaryTransitions(shots));
   const dialogueTracks = collectDialogueTracks(
     shots,
-    film.framesPerShot / film.fps,
+    fallbackDuration,
     options.audio?.dialogue !== false,
+    starts,
   );
   const bgm = await resolveComposeBgm(id, film);
   if (dialogueTracks.length === 0 && bgm === undefined) {
@@ -115,17 +120,16 @@ export async function verifyComposeFilm(args: {
     return { audit: null, error: null, successLog: null };
   }
   hardIssues.push(...checkFilmQuality(probe, { height: size.height, width: size.width }));
+  const fallbackDuration = film.framesPerShot / film.fps;
+  const shotDurations = shots.map((shot) => shot.duration ?? fallbackDuration);
   const promise = {
-    expectedDuration: shots.reduce(
-      (total, shot) => total + (shot.duration ?? film.framesPerShot / film.fps),
-      0,
-    ),
+    expectedDuration: filmDurationOf(shotDurations, planBoundaryTransitions(shots)),
     expectSubtitle: film.subtitleOn,
     hasDialogue,
     hasSubtitle: fullSrt !== "",
     height: size.height,
-    width: size.width,
     subtitleBurnError: film.subtitleBurnError ?? null,
+    width: size.width,
   };
   const delivery = checkDeliveryPromise(probe, promise);
   hardIssues.push(...delivery.errors);

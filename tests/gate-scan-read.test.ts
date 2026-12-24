@@ -29,6 +29,9 @@ const READER_PATH = fileURLToPath(new URL("../scripts/gates/gate-scan-read.cjs",
 const SCRIPTS_DIR = fileURLToPath(new URL("../scripts", import.meta.url));
 
 type ScanReader = {
+  readCommitFace: (
+    root: string,
+  ) => { files: Array<string>; mergeNarrowed: boolean; rawCount: number } | null;
   readdirForScan: (dir: string) => Array<Dirent> | null;
   readForScan: (abs: string) => string | null;
   vanishedNote: (count: number) => string;
@@ -45,9 +48,9 @@ function isScanReader(value: unknown): value is ScanReader {
     return false;
   }
   const keys = new Set(Object.keys(value));
-  return (["readdirForScan", "readForScan", "vanishedNote", "walkForScan"] as const).every((k) =>
-    keys.has(k),
-  );
+  return (
+    ["readCommitFace", "readdirForScan", "readForScan", "vanishedNote", "walkForScan"] as const
+  ).every((k) => keys.has(k));
 }
 
 const loadedReader: unknown = requireCjs(READER_PATH);
@@ -442,5 +445,58 @@ describe("回潮判据 —— 消失容错只许有一处实现", () => {
     expect(
       enumeratesTests('const SCAN_DIRS = ["src-tauri/src"];\nconst t = "tests" in name;'),
     ).toBe(false);
+  });
+});
+
+describe("readCommitFace —— 本次提交的判决面（合并态收窄）", () => {
+  const git = (dir: string, args: Array<string>) =>
+    execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+
+  function initRepo(): string {
+    const dir = mkdtempSync(path.join(tmpdir(), "commit-face-"));
+    made.push(dir);
+    git(dir, ["init", "-q"]);
+    git(dir, ["config", "user.name", "test"]);
+    git(dir, ["config", "user.email", "test@example.com"]);
+    git(dir, ["config", "commit.gpgsign", "false"]);
+    return dir;
+  }
+
+  it("合并态（MERGE_HEAD 在场）只留本侧 + 解冲突改动，不含对侧 100 份", () => {
+    const dir = initRepo();
+    writeFileSync(path.join(dir, "seed.ts"), "seed\n");
+    git(dir, ["add", "-A"]);
+    git(dir, ["commit", "-qm", "seed"]);
+    git(dir, ["branch", "-M", "master"]);
+    git(dir, ["checkout", "-q", "-b", "feat/x"]);
+    writeFileSync(path.join(dir, "mine-a.ts"), "a\n");
+    writeFileSync(path.join(dir, "mine-b.ts"), "b\n");
+    git(dir, ["add", "-A"]);
+    git(dir, ["commit", "-qm", "feat: two files"]);
+    git(dir, ["checkout", "-q", "master"]);
+    for (let i = 0; i < 100; i += 1) {
+      writeFileSync(path.join(dir, `other-${i}.ts`), `${i}\n`);
+    }
+    git(dir, ["add", "-A"]);
+    git(dir, ["commit", "-qm", "master: 100 files"]);
+    git(dir, ["checkout", "-q", "feat/x"]);
+    git(dir, ["merge", "--no-commit", "--no-edit", "master"]);
+    /* 模拟解冲突时改写对侧带来的一份文件并暂存。 */
+    writeFileSync(path.join(dir, "other-0.ts"), "resolved\n");
+    git(dir, ["add", "other-0.ts"]);
+    const face = reader.readCommitFace(dir);
+    expect(face).not.toBeNull();
+    expect(face?.mergeNarrowed).toBe(true);
+    expect(face?.rawCount).toBe(100);
+    expect([...(face?.files ?? [])].sort()).toEqual(["mine-a.ts", "mine-b.ts", "other-0.ts"]);
+  });
+
+  it("非合并态：判决面就是暂存面本身", () => {
+    const dir = initRepo();
+    writeFileSync(path.join(dir, "a.ts"), "a\n");
+    git(dir, ["add", "a.ts"]);
+    const face = reader.readCommitFace(dir);
+    expect(face?.mergeNarrowed).toBe(false);
+    expect(face?.files).toEqual(["a.ts"]);
   });
 });

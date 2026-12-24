@@ -14,6 +14,8 @@ export type FilmShotInput = {
   anchors?: unknown;
   /** 逐镜配音产物地址（ISSUE #5213）：落 params.audioPath，成片合成混入对白轨。 */
   audioUrl?: string;
+  /** 尾帧接力来源镜 id：接力链上的镜头合成时强制硬切。 */
+  continuityFromShotId?: string;
   /** 机位覆盖（ISSUE #5297）：基础动作片段地址 + 机位预设。 */
   coverageFrom?: string;
   coveragePreset?: string;
@@ -35,6 +37,8 @@ export type FilmShotInput = {
   shotId?: string;
   /** 跨镜接力的上一镜片段地址（ISSUE #5212）：生成时抽尾帧当本镜首帧。 */
   tailFrameFrom?: string;
+  /** 与下一镜的转场（cut / dissolve / fade）；缺省硬切。 */
+  transition?: string;
   /** 已归一的逐镜声音绑定（ISSUE #5213）：随 params 落库，供 TTS 与换集复用。 */
   voice?: VoiceBinding;
 };

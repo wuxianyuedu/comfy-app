@@ -12,22 +12,35 @@ function escapeFilter(s: string): string {
   return s.replaceAll("'", String.raw`\'`).replaceAll(":", String.raw`\:`);
 }
 
-/** 单个镜头归一化到统一画幅 / 帧率并首尾淡入淡出的 `vf` 滤镜串。
+/** 单个镜头归一化到统一画幅 / 帧率的 `vf` 滤镜串。
  *
- *  `fadeOut` 是淡出起始时刻（调用方已算好，保证 `-t` 与 fade 时刻同一口径）。 */
+ *  不再给每镜写死淡入淡出：只有整片首镜传 `fadeIn`、末镜传 `fadeOut`（0.5 秒），
+ *  其余镜头保持硬切；`duration` 用来把淡出起点钳在本镜时长内。 */
 export function buildSegmentVf(opts: {
-  fadeOut: number;
+  duration: number;
+  fadeIn?: number;
+  fadeOut?: number;
   fps: number;
   height: number;
   width: number;
 }): string {
-  const { width: W, height: H, fps, fadeOut } = opts;
-  return (
-    `scale=${W}:${H}:force_original_aspect_ratio=decrease,` +
-    `pad=${W}:${H}:(${W}-iw)/2:(${H}-ih)/2,setsar=1,` +
-    `fps=${fps},` +
-    `fade=t=in:st=0:d=0.3,fade=t=out:st=${fixed(fadeOut, 2) ?? "0"}:d=0.3`
-  );
+  const { width: W, height: H, fps, duration } = opts;
+  const filters = [
+    `scale=${W}:${H}:force_original_aspect_ratio=decrease`,
+    `pad=${W}:${H}:(${W}-iw)/2:(${H}-ih)/2`,
+    "setsar=1",
+    `fps=${fps}`,
+  ];
+  const fadeIn = Math.min(Math.max(0, opts.fadeIn ?? 0), Math.max(0, duration));
+  if (fadeIn > 0) {
+    filters.push(`fade=t=in:st=0:d=${fixed(fadeIn, 2) ?? "0"}`);
+  }
+  const fadeOut = Math.min(Math.max(0, opts.fadeOut ?? 0), Math.max(0, duration));
+  if (fadeOut > 0) {
+    const fadeOutStart = Math.max(0, duration - fadeOut);
+    filters.push(`fade=t=out:st=${fixed(fadeOutStart, 2) ?? "0"}:d=${fixed(fadeOut, 2) ?? "0"}`);
+  }
+  return filters.join(",");
 }
 
 /** 秒数 → SRT 时间戳 `hh:mm:ss,mmm`（按时 / 分 / 秒进位；毫秒沿用既有整秒口径，恒 000）。
@@ -55,21 +68,23 @@ export function buildSrtBody(opts: { dur: number; text: string }): string {
 export { subtitleTextOf } from "~/lib/film/subtitles";
 
 /** 多镜合并 SRT：逐镜时长累加成时间轴，与单镜烧录用同一份文本口径。
+ *  给了 `start`（含转场的整片时间线）就从该起点排字幕，缺省按累加游标。
  *  空文本的镜头跳过（不产出空字幕条目），全空时返回空串。 */
-export function buildFilmSrt(items: Array<{ dur: number; text: string }>): string {
+export function buildFilmSrt(items: Array<{ dur: number; start?: number; text: string }>): string {
   let cursor = 0;
   const blocks: Array<string> = [];
   let index = 1;
   for (const item of items) {
     const dur = Math.max(0, item.dur);
+    const start = item.start ?? cursor;
     const text = item.text.trim();
     if (text !== "") {
       blocks.push(
-        `${index}\n${formatSrtTimestamp(cursor)} --> ${formatSrtTimestamp(cursor + dur)}\n${text}\n`,
+        `${index}\n${formatSrtTimestamp(start)} --> ${formatSrtTimestamp(start + dur)}\n${text}\n`,
       );
       index += 1;
     }
-    cursor += dur;
+    cursor = start + dur;
   }
   return blocks.join("\n");
 }
@@ -220,24 +235,27 @@ export function splitWordTimings(text: string, dur: number): Array<WordTiming> {
  * 有外部词轴（TTS 回写）优先用；没有就按字数均匀切分，不让老分镜突然没字幕。
  */
 export function buildWordFilmSrt(
-  items: Array<{ dur: number; text: string; words?: Array<WordTiming> }>,
+  items: Array<{ dur: number; start?: number; text: string; words?: Array<WordTiming> }>,
 ): string {
   let cursor = 0;
   const blocks: Array<string> = [];
   let index = 1;
   for (const item of items) {
     const dur = Math.max(0, item.dur);
-    const supplied = item.words ?? [];
-    const words = supplied.length > 0 ? supplied : splitWordTimings(item.text, dur);
+    const start = item.start ?? cursor;
+    const words =
+      item.words !== undefined && item.words.length > 0
+        ? item.words
+        : splitWordTimings(item.text, dur);
     for (const word of words) {
-      const start = cursor + clamp(word.start, 0, dur);
-      const end = cursor + clamp(word.end, 0, dur);
+      const wordStart = start + clamp(word.start, 0, dur);
+      const wordEnd = start + clamp(word.end, 0, dur);
       blocks.push(
-        `${index}\n${formatSrtTimestampMs(start)} --> ${formatSrtTimestampMs(end)}\n${word.text}\n`,
+        `${index}\n${formatSrtTimestampMs(wordStart)} --> ${formatSrtTimestampMs(wordEnd)}\n${word.text}\n`,
       );
       index += 1;
     }
-    cursor += dur;
+    cursor = start + dur;
   }
   return blocks.join("\n");
 }

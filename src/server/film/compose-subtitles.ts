@@ -9,7 +9,6 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 
 import { filmRepository } from "~/lib/core/repository";
-import { asRecord } from "~/lib/is-record";
 import { filmsRoot } from "~/lib/media/output-paths";
 import { INLINE_SNIPPET_MAX, clampText } from "~/lib/text-clamp";
 import {
@@ -24,6 +23,7 @@ import {
 
 import { buildSubtitleBurnArgs } from "./compose-steps";
 import { dialogueOfParams, wordTimingsOfParams } from "./compose-params";
+import { planBoundaryTransitions, shotTimelineStarts } from "./compose-transitions";
 import { appendFilmLog } from "./film-log";
 import { runFFmpeg } from "./compose-ffmpeg";
 
@@ -52,14 +52,9 @@ export type SubtitleArtifacts = {
 };
 
 function shotDurationOf(shot: SubtitleSourceShot, fallback: number): number {
-  if (typeof shot.duration === "number" && Number.isFinite(shot.duration) && shot.duration > 0) {
-    return shot.duration;
-  }
-  const fromParams = asRecord(shot.params)?.duration;
-  if (typeof fromParams === "number" && Number.isFinite(fromParams) && fromParams > 0) {
-    return fromParams;
-  }
-  return fallback;
+  return typeof shot.duration === "number" && Number.isFinite(shot.duration) && shot.duration > 0
+    ? shot.duration
+    : fallback;
 }
 
 /** 生成 / 读取字幕轨并序列化为整片 SRT（只认台词；标题与提示词不参与）。 */
@@ -68,9 +63,15 @@ export function buildSubtitleArtifacts(
   shots: ReadonlyArray<SubtitleSourceShot>,
 ): SubtitleArtifacts {
   const fallbackDuration = film.fps > 0 ? film.framesPerShot / film.fps : 0;
-  const sourceShots = shots.map((shot) => ({
+  const durations = shots.map((shot) => shotDurationOf(shot, fallbackDuration));
+  const starts = shotTimelineStarts(
+    durations,
+    planBoundaryTransitions(shots.map((shot) => ({ params: shot.params ?? null }))),
+  );
+  const sourceShots = shots.map((shot, index) => ({
     dialogue: dialogueOfParams(shot.params),
-    duration: shotDurationOf(shot, fallbackDuration),
+    duration: durations[index] ?? fallbackDuration,
+    start: starts[index],
     words:
       film.wordSubtitleOn === false ? undefined : (wordTimingsOfParams(shot.params) ?? undefined),
   }));

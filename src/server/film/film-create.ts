@@ -41,9 +41,68 @@ function isShotArray(v: unknown): v is Array<Shot> {
 }
 
 // ── create ─────────────────────────────────────────────────
-/** 落库一份成片 + 其镜头行。`createFilm`（剧本自解析）与 `createFilmFromProject`
- *  （读统一项目 Shot[]）共用的唯一落点 —— 逐镜 params 的折算只此一处（§12.12）。 */
-async function persistFilmWithShots(args: {
+/** 只在值存在时产出一个 params 键；`skipEmpty` 时空串也跳过（历史参数口径）。 */
+function optionalParam(key: string, value: unknown, skipEmpty = false): Record<string, unknown> {
+  if (value === undefined) {
+    return {};
+  }
+  if (skipEmpty && value === "") {
+    return {};
+  }
+  return { [key]: value };
+}
+
+/** 声音绑定与 TTS 载荷成对落库。 */
+function voiceParamsOf(shot: FilmShotInput): Record<string, unknown> {
+  if (shot.voice === undefined) {
+    return {};
+  }
+  return {
+    voice: shot.voice,
+    ttsParams: ttsParamsOf({ dialogue: shot.dialogue ?? "", voice: shot.voice }),
+  };
+}
+
+/** 逐镜 params 的唯一折算点（建片全路径共用）。 */
+function shotParamsOf(args: PersistFilmArgs, shot: FilmShotInput): Record<string, unknown> {
+  return {
+    frames: args.framesPerShot,
+    fps: args.fps,
+    /* 时长口按秒、帧数口按帧：两种单位都随任务落库，
+     * 端口挑自己认的那个，监看侧算 -t / 字幕也用同一份秒值。 */
+    duration: shot.duration ?? args.framesPerShot / args.fps,
+    /* 台词随镜头落 params：字幕烧录与 SRT 导出都读这一份，
+     * 不再让 heading/prompt 冒充对白。 */
+    ...optionalParam("dialogue", shot.dialogue, true),
+    /* 单镜画幅用场景无关档：出图与视频两侧算出同一组宽高。 */
+    size: shotSizeFor(args.sizeSpec),
+    videoWorkflowId: args.videoWorkflowId,
+    imageWorkflowId: args.imageWorkflowId,
+    /* TTS 工作流 id：逐镜对白任务从 params 读它，不另起配置面。 */
+    ttsWorkflowId: args.ttsWorkflowId ?? "",
+    /* 选型决策日志：只留痕，不改变实际使用的工作流。 */
+    ...optionalParam("selection", shot.selection),
+    ...optionalParam("firstFrame", shot.firstFrame, true),
+    ...optionalParam("tailFrameFrom", shot.tailFrameFrom, true),
+    /* 跨镜五锚：有锚才落库，合成前逐字核对相邻镜。 */
+    ...optionalParam("anchors", shot.anchors),
+    /* 生成选段：有选段才落库，合成时按第一段裁剪。 */
+    ...optionalParam("segments", shot.segments),
+    /* 与下一镜的转场（cut / dissolve / fade）：合成拼装段消费。 */
+    ...optionalParam("transition", shot.transition, true),
+    /* 尾帧接力链标记：让合成段识别并强制该边界硬切。 */
+    ...optionalParam("continuityFromShotId", shot.continuityFromShotId, true),
+    /* 机位覆盖：来源片段与机位预设随镜头落库。 */
+    ...optionalParam("coverageFrom", shot.coverageFrom, true),
+    ...optionalParam("coveragePreset", shot.coveragePreset, true),
+    /* 逐镜配音：声音绑定与 TTS 载荷在建片时算一次落 params；
+     * 已有配音产物的镜头把地址一并落库，成片合成据此混入对白轨。 */
+    ...voiceParamsOf(shot),
+    ...optionalParam("audioPath", shot.audioUrl, true),
+  };
+}
+
+type PersistFilmArgs = {
   bgmName?: string | null;
   fps: number;
   framesPerShot: number;
@@ -60,7 +119,11 @@ async function persistFilmWithShots(args: {
   userId: string;
   videoWorkflowId: string;
   wordSubtitleOn?: boolean;
-}): Promise<string> {
+};
+
+/** 落库一份成片 + 其镜头行。`createFilm`（剧本自解析）与 `createFilmFromProject`
+ *  （读统一项目 Shot[]）共用的唯一落点 —— 逐镜 params 的折算只此一处（§12.12）。 */
+async function persistFilmWithShots(args: PersistFilmArgs): Promise<string> {
   return db.transaction(
     async (tx) => {
       const film = await filmRepository.create(
@@ -88,57 +151,7 @@ async function persistFilmWithShots(args: {
           heading: shot.heading ?? null,
           prompt: shot.prompt,
           negative: shot.negative ?? null,
-          params: {
-            frames: args.framesPerShot,
-            fps: args.fps,
-            /* 时长口按秒、帧数口按帧：两种单位都随任务落库（ISSUE #5139），
-             * 端口挑自己认的那个，监看侧算 -t / 字幕也用同一份秒值。 */
-            duration: shot.duration ?? args.framesPerShot / args.fps,
-            /* 台词随镜头落 params（ISSUE #5210）：字幕烧录与 SRT 导出都读这一份，
-             * 不再让 heading/prompt 冒充对白。 */
-            ...(shot.dialogue === undefined || shot.dialogue === ""
-              ? {}
-              : { dialogue: shot.dialogue }),
-            /* 单镜画幅用场景无关档（ISSUE #5138）：出图与视频两侧算出同一组宽高。 */
-            size: shotSizeFor(args.sizeSpec),
-            videoWorkflowId: args.videoWorkflowId,
-            imageWorkflowId: args.imageWorkflowId,
-            /* TTS 工作流 id（ISSUE #5244）：逐镜对白任务从 params 读它，不另起配置面。 */
-            ttsWorkflowId: args.ttsWorkflowId ?? "",
-            /* 选型决策日志（ISSUE #5278）：只留痕，不改变实际使用的工作流。 */
-            ...(shot.selection === undefined ? {} : { selection: shot.selection }),
-            ...(shot.firstFrame === undefined || shot.firstFrame === ""
-              ? {}
-              : { firstFrame: shot.firstFrame }),
-            ...(shot.tailFrameFrom === undefined || shot.tailFrameFrom === ""
-              ? {}
-              : { tailFrameFrom: shot.tailFrameFrom }),
-            /* 跨镜五锚（ISSUE #5304）：有锚才落库，合成前逐字核对相邻镜。 */
-            ...(shot.anchors === undefined ? {} : { anchors: shot.anchors }),
-            /* 生成选段（ISSUE #5299）：有选段才落库，合成时按第一段裁剪。 */
-            ...(shot.segments === undefined ? {} : { segments: shot.segments }),
-            /* 机位覆盖（ISSUE #5297）：来源片段与机位预设随镜头落库。 */
-            ...(shot.coverageFrom === undefined || shot.coverageFrom === ""
-              ? {}
-              : { coverageFrom: shot.coverageFrom }),
-            ...(shot.coveragePreset === undefined || shot.coveragePreset === ""
-              ? {}
-              : { coveragePreset: shot.coveragePreset }),
-            /* 逐镜配音（ISSUE #5213）：声音绑定与 TTS 载荷在建片时算一次落 params；
-             * 已有配音产物的镜头把地址一并落库，成片合成据此混入对白轨。 */
-            ...(shot.voice === undefined
-              ? {}
-              : {
-                  voice: shot.voice,
-                  ttsParams: ttsParamsOf({
-                    dialogue: shot.dialogue ?? "",
-                    voice: shot.voice,
-                  }),
-                }),
-            ...(shot.audioUrl === undefined || shot.audioUrl === ""
-              ? {}
-              : { audioPath: shot.audioUrl }),
-          },
+          params: shotParamsOf(args, shot),
         })),
         tx,
       );
@@ -391,6 +404,11 @@ export async function createFilmFromProject(input: CreateFilmFromProjectInput) {
       order: i,
       shotId: shot.id,
       anchors: shot.anchors ?? undefined,
+      transition: shot.transition ?? undefined,
+      continuityFromShotId:
+        typeof shot.continuityFromShotId === "string" && shot.continuityFromShotId !== ""
+          ? shot.continuityFromShotId
+          : undefined,
       heading: shot.sceneHeading || undefined,
       dialogue: shot.dialogue ?? undefined,
       prompt: appendPromptOnce(shot.prompt, visualBible),
