@@ -5,7 +5,7 @@
  * 与 `useCharacterAiFlow`（一句话生成 + 逐角色 AI 润色，规范 16 §16.2.4.40 / §16.2.4.33）。返回形状与原组件内联实现逐字段一致，视图与测试零感知（§12.18）。
  */
 import React from "react";
-import { workshopUid } from "~/lib/workshop/script-parser";
+import { runScriptExtraction, workshopUid } from "~/lib/workshop/script-parser";
 import { useBusyAction } from "~/components/ui/use-busy-action";
 import { useItemAction } from "~/components/ui/use-item-action";
 import { useItemErrors } from "~/components/ui/use-item-errors";
@@ -89,6 +89,49 @@ function resolveExtractPrecondition(input: {
   return missing === null ? null : { kind: "error", message: missing };
 }
 
+/** 汇总单次角色提取结果：写日志 / 回包错误 / 按重名合并后回写父级状态。 */
+function applyCharacterExtractionResult(input: {
+  appendLog: ExtractSessionActions["appendLog"];
+  cacheExtractPatch: ExtractSessionActions["patch"];
+  characters: Array<Character>;
+  drafts: Array<ParsedCharacterDraft>;
+  notice: string;
+  onCharactersChange: (list: Array<Character>) => void;
+  styles: Array<StyleRef>;
+}) {
+  const { appendLog, cacheExtractPatch, characters, drafts, notice, onCharactersChange, styles } =
+    input;
+  const noticeText = notice === "" ? "" : `；${notice}`;
+  if (noticeText !== "") {
+    appendLog(makeExtractLog("result", notice));
+  }
+  if (drafts.length === 0) {
+    appendLog(makeExtractLog("error", `模型未返回有效角色卡 JSON，解析失败${noticeText}`));
+    cacheExtractPatch({
+      error: `模型未返回有效角色卡 JSON,解析失败。可重试,或调整脚本后重跑。${noticeText}`,
+    });
+    return;
+  }
+  const res = mergeCharacterDrafts(characters, drafts, styles);
+  appendLog(
+    res.added === 0 && res.skipped > 0
+      ? makeExtractLog("skipped", `剧本中的角色均已存在，未新增角色卡${noticeText}`)
+      : makeExtractLog(
+          "result",
+          `已提取 ${res.added} 个角色卡${res.skipped > 0 ? `(跳过 ${res.skipped} 个重名)` : ""}${noticeText}`,
+        ),
+  );
+  if (res.added === 0 && res.skipped > 0) {
+    cacheExtractPatch({ error: `剧本中的角色均已存在,未新增角色卡${noticeText}` });
+    return;
+  }
+  // 把并入后的角色列表回写到父级（controller）状态，否则列表不刷新、提取结果只留在日志里
+  onCharactersChange(res.list);
+  cacheExtractPatch({
+    status: `已提取 ${res.added} 个角色卡${res.skipped > 0 ? `(跳过 ${res.skipped} 个重名)` : ""}${noticeText}`,
+  });
+}
+
 export function useCharacterExtractFlow(input: {
   characters: Array<Character>;
   config: LLMConfigView | null;
@@ -164,50 +207,48 @@ export function useCharacterExtractFlow(input: {
       ),
     ]);
     try {
-      const requestMessages = buildExtractCharactersMessages(script, { projectType });
-      appendLog(
-        makeExtractLog(
-          "request",
-          `向模型发送请求（provider=${channelProvider(extractChannel)}, model=${parseChannelOption(extractChannelValue).model || "默认"}）`,
-          formatRequestMessages(requestMessages),
-        ),
-      );
-      const full = await streamChat({
-        messages: requestMessages,
-        opts: {
-          provider: channelProvider(extractChannel),
-          model: parseChannelOption(extractChannelValue).model,
-        },
-        onToken: (token) => {
-          appendProgress(token);
-        },
-      });
-      appendLog(makeExtractLog("output", "模型返回完成，正在解析…", full));
-      const drafts = parseExtractedCharacters(full);
-      if (drafts.length === 0) {
-        appendLog(makeExtractLog("error", "模型未返回有效角色卡 JSON，解析失败"));
-        cacheExtractPatch({
-          error: "模型未返回有效角色卡 JSON,解析失败。可重试,或调整脚本后重跑。",
-        });
-        return;
-      }
-      const res = mergeCharacterDrafts(characters, drafts, styles);
-      appendLog(
-        res.added === 0 && res.skipped > 0
-          ? makeExtractLog("skipped", "剧本中的角色均已存在，未新增角色卡")
-          : makeExtractLog(
-              "result",
-              `已提取 ${res.added} 个角色卡${res.skipped > 0 ? `(跳过 ${res.skipped} 个重名)` : ""}`,
+      const { items: drafts, plan } = await runScriptExtraction(
+        script,
+        async (batch, batchMeta) => {
+          const batchLabel = `第 ${batchMeta.batchNumber}/${batchMeta.batchCount} 批（${batchMeta.label}）`;
+          cacheExtractPatch({
+            progress: "",
+            status: `正在调用模型提取角色卡（${batchLabel}）…`,
+          });
+          const requestMessages = buildExtractCharactersMessages(batch.text, {
+            partLabel: batchMeta.label,
+            previousSummary: batch.previousSummary,
+            projectType,
+          });
+          appendLog(
+            makeExtractLog(
+              "request",
+              `${batchLabel}向模型发送请求（provider=${channelProvider(extractChannel)}, model=${parseChannelOption(extractChannelValue).model || "默认"}）`,
+              formatRequestMessages(requestMessages),
             ),
+          );
+          const full = await streamChat({
+            messages: requestMessages,
+            opts: {
+              provider: channelProvider(extractChannel),
+              model: parseChannelOption(extractChannelValue).model,
+            },
+            onToken: (token) => {
+              appendProgress(token);
+            },
+          });
+          appendLog(makeExtractLog("output", `${batchLabel}模型返回完成，正在解析…`, full));
+          return parseExtractedCharacters(full);
+        },
       );
-      if (res.added === 0 && res.skipped > 0) {
-        cacheExtractPatch({ error: "剧本中的角色均已存在,未新增角色卡" });
-        return;
-      }
-      // 把并入后的角色列表回写到父级（controller）状态，否则列表不刷新、提取结果只留在日志里
-      onCharactersChange(res.list);
-      cacheExtractPatch({
-        status: `已提取 ${res.added} 个角色卡${res.skipped > 0 ? `(跳过 ${res.skipped} 个重名)` : ""}`,
+      applyCharacterExtractionResult({
+        appendLog,
+        cacheExtractPatch,
+        characters,
+        drafts,
+        notice: plan.notice,
+        onCharactersChange,
+        styles,
       });
     } catch (error: unknown) {
       appendLog(makeExtractLog("error", errorMessage(error, "提取失败")));

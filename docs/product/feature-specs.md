@@ -555,6 +555,25 @@
   `ShotStudioToolbar.tsx`（三层排布）、`ShotStudio.tsx`（收尾行与根布局）、
   `workshop-heading-structure.test.ts`（段级档唯一位置改指外壳）。
 
+#### FR-WP-14 长剧本按场景分批提取与评审
+
+- 状态：已上线
+- 需求：长剧本不再按 8000 / 4000 字符静默硬切，角色提取、分镜提取、镜头评审都按场景取上下文，
+  超长时向用户与 run 日志明确交代处理范围。
+- 行为与验收：① `src/lib/workshop/script-parser.ts` 提供 `splitScriptScenes` /
+  `planScriptExtraction` / `runScriptExtraction`，按场景标题切块并按 8000 字预算装批（不拆场景）；
+  ② 界面提取、服务端 orchestrator、自主 run 的 `execCharacters` / `execStoryboard` 都逐批调用并合并，
+  每批带上一场两句前情摘要；③ 单场超预算时只送该场前 8000 字并停止后续场景，
+  回包（`notice` / 状态）、`logger.warn` 与 run 步骤摘要点名「第 N 场之后未处理」「只处理了前 N 个场景」；
+  ④ 镜头评审与重写按镜头 `sceneHeading`（或 `sceneId` 反查）取所在场景块，角色评审按角色名筛选出现场景，
+  整本剧本评审与改写不再切 8000 字；⑤ 20000 字符 6 场剧本两条提取通道都能拿到第 6 场角色与镜头。
+- 落点：`src/lib/workshop/script-parser.ts`、`src/lib/workshop/character-extract-prompt.ts`、
+  `src/lib/workshop/storyboard-prompt.ts`、`src/components/workshop/hooks/use-character-flows.ts`、
+  `src/components/workshop/use-storyboard-extract-flow.ts`、`src/server/workshop/orchestrator.ts`、
+  `src/server/agent/run-engine-execs-script.ts`、`src/server/agent/review-parts.ts`、
+  `src/server/agent/review.ts`；回归：`src/lib/workshop/script-batches.test.ts`、
+  `src/server/agent/review-script-context.test.ts`。
+
 ---
 
 ## 5. 工作流库（FR-WF）
@@ -2715,7 +2734,7 @@
   ② 改场景 / 角色 / `skill` 任一输入后重跑，提示词必须变化（提示词与描述逐字相同 = 红）；
   ③ 镜头时长之和与成片目标时长同量级（全为 0 或空 = 分镜不可用）；④ 镜头顺序可回读不丢；
   ⑤ `Shot.approved === false` 的镜头不进正式生图，全部未批准时规划器停在 `storyboard` 等点头
-  （缺省视为已批准，老分镜不突然停摆）；⑥ 每镜可出一张低草图（`previewUrl`，0.25M 预设），失败只记缺失不影响正式生图；
+  （缺省视为已批准，老分镜不突然停摆）；⑥ 每镜可出一张低草图（`previewUrl`，0.25M 预设），与正式图共用同一份提示词 / 角色标注 / 参考图 / 种子，种子写回 `Shot.params.seed`；已有草图且带种子时复用，旧草图缺种子则重出（重出失败清掉无法配对的旧草图）；失败只记缺失不影响正式生图；
   ⑦ 帧级评审（ISSUE #5502）：批注可锚到帧号 / 时间码 / 区域 / 台词，驳回与返修必须选原因模板并写必填说明，
   通过不需原因；结论写回 `Shot.review` 并驱动 `approved`（驳回/返修为 false）；评审报告可导出 CSV（逐镜结论 + 原因 + 未决批注数）。
   AI 只能提建议，终审由人签字（本机单用户形态下署名取当前操作者）；
@@ -2729,6 +2748,8 @@
   改描述 / 景别 / 出场角色时清除标记并恢复模板派生；服务端 `rebuildShotPrompts` 与 MCP
   `workshop_set_storyboard`（仅在显式 `promptOverridden: true` 且带非空 `prompt` 时保留）同口径，
   最终生图请求使用覆盖后的 prompt。
+  ⑪ 草图保真：草图只降清晰度（0.25M，保留正式目标画幅比例）、采样步数沿用工作流默认，
+  不另换种子 / 参考图；审批界面写明清晰度与步数差异，避免「按草图批准、正式图却另一张」。
 
 #### FR-QA-04 生图质量口径
 

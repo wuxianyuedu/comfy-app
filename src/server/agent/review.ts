@@ -35,7 +35,6 @@ import {
 import { applyReprompt, applyShotRedo } from "~/lib/production/sync";
 import { withProductionContentLock } from "~/lib/production/content-write-lock";
 import {
-  SCRIPT_REVIEW_MAX,
   VERDICT_SCHEMA,
   findRecord,
   listForKind,
@@ -191,7 +190,7 @@ export async function reviewScript(
   const raw = await completeLLMStructured(
     cfg,
     buildScriptReviewMessages(
-      row.scriptMarkdown.slice(0, SCRIPT_REVIEW_MAX),
+      row.scriptMarkdown,
       // 剧本本身就是评审对象：上下文里不再带剧本节选（避免同一段文本进两遍）。
       { ...reviewContext(row), scriptExcerpt: "" },
       rubric ? renderRubricForPrompt(rubric) : undefined,
@@ -256,7 +255,7 @@ export async function reviseScript(userId: string, projectId: string): Promise<s
     await completeLLM(
       cfg,
       buildScriptRevisionMessages(
-        row.scriptMarkdown.slice(0, SCRIPT_REVIEW_MAX),
+        row.scriptMarkdown,
         {
           issues: state.review.issues,
           suggestion: state.review.suggestion,
