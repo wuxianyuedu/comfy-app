@@ -239,7 +239,6 @@ function analyzeCoverageThresholds({ current, baseline, signedDrops = [] }) {
     if (!currentMetrics) {
       const renamed = signedDrops.some(
         (d) =>
-          d &&
           typeof d === "object" &&
           "renamedFrom" in d &&
           d.renamedFrom === key &&

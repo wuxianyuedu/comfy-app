@@ -488,7 +488,9 @@ try {
 `;
 
 /** 被量子进程加载的模块：**绝对 file: URL**（见 worker 源码里那段说明）。 */
-const PRAGMA_MODULE_URL = pathToFileURL(path.join(ROOT, "src", "lib", "sqlite-pragmas.ts")).href;
+const PRAGMA_MODULE_URL = pathToFileURL(
+  path.join(ROOT, "src", "lib", "sqlite", "sqlite-pragmas.ts"),
+).href;
 
 /** 跑一轮 N 进程竞态，返回每个进程的结论（`ok` / `fail:CODE` / `exit:N`）**以及实际到位数**。流程：
  * 起 N 个子进程（各自在 `while (!existsSync(startFile))` 上自旋等发令）→ 等各回一个 `.arrived.<pid>`
