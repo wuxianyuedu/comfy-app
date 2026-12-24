@@ -43,6 +43,10 @@ import path from "node:path";
 
 import { isRecord } from "~/lib/is-record";
 import { redactSecretShaped } from "~/lib/core/redact-secret";
+
+/* `/queue` 解析已抽到无 Node 依赖的 `queue-summary.ts`（客户端也按它区分外部
+ * 任务）；这里原样转出，既有调用方的 import 路径不变。 */
+export { queueTraceSummary } from "./queue-summary";
 import { formatLocalStamp } from "~/lib/time-format";
 import { TRACE_LINE_MAX, clampText } from "~/lib/text-clamp";
 
@@ -260,10 +264,6 @@ export type HistoryVerdict = {
   statusStr?: string;
 };
 
-function nonEmptyArray(v: unknown): v is Array<unknown> {
-  return Array.isArray(v) && v.length > 0;
-}
-
 /**
  * 从 /history 条目里提炼「有没有结果、为什么没有」的结论（纯函数，便于单测）。
  *
@@ -327,39 +327,4 @@ export function historyOutputKeys(
     nodeId,
     keys: isRecord(v) ? Object.keys(v) : [],
   }));
-}
-
-/** /queue 快照摘要（在飞 + 排队 的 prompt_id 列表），用于「任务还在跑吗」。 */
-export function queueTraceSummary(qd: unknown): {
-  pending: Array<string>;
-  running: Array<string>;
-} {
-  /* ComfyUI /queue 的条目是 `[number, prompt_id, prompt, extra, outputs]` 元组；
-   *  也曾出现过 `{prompt_id}` 对象形态（第三方构建），两种都认。 */
-  const pick = (v: unknown): Array<string> => {
-    if (!nonEmptyArray(v)) {
-      return [];
-    }
-    const ids: Array<string> = [];
-    for (const it of v) {
-      if (Array.isArray(it)) {
-        if (typeof it[1] === "string" && it[1]) {
-          ids.push(it[1]);
-        }
-      } else if (it !== null && it !== undefined && typeof it === "object") {
-        /* SAFETY: 类型断言已复核 */
-        const id = (it as { prompt_id?: unknown }).prompt_id;
-        if (typeof id === "string" && id) {
-          ids.push(id);
-        }
-      }
-    }
-    return ids;
-  };
-  /* SAFETY: 类型断言已复核 */
-  const o = (qd ?? {}) as {
-    queue_pending?: unknown;
-    queue_running?: unknown;
-  };
-  return { running: pick(o.queue_running), pending: pick(o.queue_pending) };
 }

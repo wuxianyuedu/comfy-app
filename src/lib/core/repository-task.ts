@@ -469,13 +469,13 @@ export class TaskRepository extends DrizzleRepository<Task> {
   async countQueuedForStatusBar(): ReturnType<TaskReads["countQueuedForStatusBar"]> {
     return this.reads.countQueuedForStatusBar();
   }
+  listActivePromptIds: TaskRepoImpl["listActivePromptIds"] = () => impl.listActivePromptIds();
 
   updateProgress: TaskRepoImpl["updateProgress"] = (taskId, pct, node) =>
     impl.updateProgress(taskId, pct, node);
 
   markRunning: TaskRepoImpl["markRunning"] = (taskId, promptId) =>
     impl.markRunning(taskId, promptId);
-
   finalizeSuccess: TaskRepoImpl["finalizeSuccess"] = (taskId, data) =>
     impl.finalizeSuccess(taskId, data);
 

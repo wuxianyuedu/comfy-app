@@ -35,6 +35,7 @@ const stub = vi.hoisted(() => {
     state,
     findRunning: vi.fn((): Promise<unknown> => Promise.resolve(state.running)),
     countQueued: vi.fn(() => state.queued),
+    activePromptIds: vi.fn(() => Promise.resolve([] as Array<string>)),
     getQueue: vi.fn((): Promise<unknown> =>
       Promise.resolve({
         queue_running: [{ prompt_id: "p1" }],
@@ -49,6 +50,7 @@ vi.mock("~/lib/core/repository-task", () => ({
   taskRepository: {
     findRunningForStatusBar: stub.findRunning,
     countQueuedForStatusBar: stub.countQueued,
+    listActivePromptIds: stub.activePromptIds,
   },
 }));
 vi.mock("~/lib/comfyui/client", () => ({ getComfyQueue: stub.getQueue }));
@@ -100,6 +102,7 @@ beforeEach(() => {
   // 三条句柄在用例间不清零的话，「各发一次」那条会累计成 8 次。
   stub.findRunning.mockClear();
   stub.countQueued.mockClear();
+  stub.activePromptIds.mockReset().mockResolvedValue([]);
   stub.getQueue.mockReset().mockImplementation(() =>
     Promise.resolve({
       queue_running: [{ prompt_id: "p1" }],
@@ -116,6 +119,7 @@ describe("状态栏那一格的全部来源都是库", () => {
     expect(status).toEqual({
       online: true,
       comfy: { running: 1, pending: 2 },
+      external: 3,
       queued: 2,
       running: {
         taskId: "t-1",
@@ -226,6 +230,14 @@ describe("状态栏那一格的全部来源都是库", () => {
     expect(stub.findRunning).toHaveBeenCalledTimes(1);
     expect(stub.countQueued).toHaveBeenCalledTimes(1);
     expect(stub.getQueue).toHaveBeenCalledTimes(1);
+  });
+
+  it("本应用未收口的 prompt 不算外部任务，剩下的才计入 external", async () => {
+    stub.activePromptIds.mockResolvedValue(["p1", "p2"]);
+    const status = await mod.collectComfyQueueStatus();
+
+    expect(status.external).toBe(1);
+    expect(status.comfy).toEqual({ running: 1, pending: 2 });
   });
 
   it("源形态：这一格不再从执行进程的内存取数（这一刀的判据本身）", () => {

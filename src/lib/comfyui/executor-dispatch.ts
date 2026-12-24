@@ -64,6 +64,7 @@ import { executeViaComfyCli, sanitizeOutputNodeIds } from "./executor-cli";
 import { connect } from "./executor-ws";
 import { finalizeFailure } from "./executor-finalize";
 import { registerQueueAnnounce, registerQueueKick } from "./executor-continuation";
+import { externalQueueNotice, externalQueuePromptIds } from "./external-queue";
 import { clampText, TASK_ERROR_MAX } from "../text-clamp";
 import { summarizeWorkflowParams } from "./workflow-params-summary";
 import { resolveTaskTimeoutMs } from "~/lib/workflow/workflow-timeout";
@@ -86,6 +87,7 @@ export type DispatchRepo = Pick<
   | "getGenerationPauseState"
   | "findExecJob"
   | "finalizeFailure"
+  | "listActivePromptIds"
   | "listQueuedIds"
 >;
 
@@ -101,6 +103,35 @@ export function configureDispatch(next: { owner?: TaskClaimMode; taskRepo?: Disp
   }
   if (next.owner) {
     ownerOverride = next.owner;
+  }
+}
+
+async function readQueueSnapshot(): Promise<unknown> {
+  const { getComfyQueue } = await import("./client");
+  return getComfyQueue();
+}
+
+/** 入队前读一次 `/queue`：发现不属于本应用未收口任务的外部 prompt 时，只在本
+ *  任务日志与应用日志里提示（不驱逐、不阻断入队）。探测失败同样不阻断。 */
+async function warnExternalQueueBeforeEnqueue(taskId: string, repo: DispatchRepo): Promise<void> {
+  try {
+    const [queue, ownPromptIds] = await Promise.all([
+      readQueueSnapshot(),
+      repo.listActivePromptIds(),
+    ]);
+    if (queue === null) {
+      return;
+    }
+    const notice = externalQueueNotice(externalQueuePromptIds(queue, ownPromptIds).length);
+    if (notice === null) {
+      return;
+    }
+    log(taskId, "warn", notice);
+    logger.warn(`[comfyui] ${notice}`);
+  } catch (error) {
+    logger.warn(
+      `[comfyui] 入队前外部队列探测跳过（不阻断入队）：${errorText(error, "external queue")}`,
+    );
   }
 }
 
@@ -208,6 +239,134 @@ async function hintPausedTasks(repo: DispatchRepo, owner: TaskClaimMode) {
  *  互斥对象是纯 TS 的 `AsyncMutex`（无 Node 内建依赖），不破坏本模块的纯宿主形态。 */
 const claimMutex = new AsyncMutex();
 
+/** 领取前的门控（就绪 / 槽位 / 生图暂停闸）；返回 false 表示本轮不领。
+ *  与领取互斥锁内的记账分开，避免把分支堆进同一条长函数。 */
+async function gateBeforeClaim(
+  s: ReturnType<typeof state>,
+  repo: DispatchRepo,
+  owner: TaskClaimMode,
+  skipReadyGate: boolean | undefined,
+): Promise<boolean> {
+  if (skipReadyGate !== true && s.ws?.readyState !== WebSocket.OPEN) {
+    // 就绪前不领行；顺手把拉起 ComfyUI 的触发点带起来（原来挂在入队动作上）。
+    // 用 fireAndForget 而不是 `void connect()`：连接内部自己会重试，但「兜底通道
+    // 之外还抛出来」的那一条要有名字地落一行 warn，而不是变成 unhandled rejection。
+    fireAndForget(connect(), (err: unknown) => {
+      logger.warn(`[comfyui] ${errorText(err, "就绪探测（连接 ComfyUI）失败")}`);
+    });
+    await hintWaitingTasks(repo, owner);
+    return false;
+  }
+  if (s.pendingDispatch.size >= MAX_CONCURRENCY) {
+    return false;
+  }
+
+  /* 生图暂停闸（ISSUE #5055）：暂停期间不领生图类排队任务——正在跑的那条
+   * 照常收尾（本闸只挡「领新行」），恢复后由常驻循环按队列序继续。状态落库，
+   * 重启后仍是库里那份。视频 / 音频任务不受影响；队首是生图任务时整拍不领
+   * （FIFO 不跳发，队首让位给后面任务的那种「插队」不在本闸的语义里）。 */
+  const pauseState = await repo.getGenerationPauseState();
+  if (!pauseState.paused && s.pauseWaitLogged.size > 0) {
+    /* 恢复后清表：下一轮再卡住时提示要能重新出现（ISSUE #5143）。 */
+    s.pauseWaitLogged.clear();
+  }
+  if (pauseState.paused) {
+    const next = await repo.peekNextQueued(owner);
+    if (next !== null && isImageTaskType(next.type)) {
+      await hintPausedTasks(repo, owner);
+      return false;
+    }
+  }
+  return true;
+}
+
+type ExecJobRow = {
+  execPayload: unknown;
+  params: unknown;
+  workflowName: string;
+};
+
+/** 参考图装载计划：提交口已按 schema 收窄（端点 → 预设全量定义），
+ *  这里只做库列的形状兜底——`params` 是 JSON 列，旧行 / 异常行形状不作保证；
+ *  每个值须是带 steps 数组的对象，脏键丢弃（执行期该端点回落裸 LoadImage）。 */
+function parseLoaderPlan(paramsRaw: unknown): Job["loaderPlan"] | undefined {
+  const planRaw = isRecord(paramsRaw) ? paramsRaw.referenceLoaderPlan : undefined;
+  if (!isRecord(planRaw)) {
+    return undefined;
+  }
+  let loaderPlan: NonNullable<Job["loaderPlan"]> | undefined;
+  for (const [key, value] of Object.entries(planRaw)) {
+    if (isRecord(value) && Array.isArray(value.steps)) {
+      /* 形状已粗检（对象 + steps 数组）；权威判据在提交口的 zod schema。 */
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 类型层无法表达此处形状（测试夹具或边界已自行校验），刻意断言
+      (loaderPlan ??= {})[key] = value as NonNullable<Job["loaderPlan"]>[string];
+    }
+  }
+  return loaderPlan;
+}
+
+/** 由库里那一行重建执行载荷 Job（超时、参考图载荷计划、UI / API 两形态）。 */
+function buildDispatchJob(taskId: string, row: ExecJobRow): Job {
+  const paramsRaw = row.params;
+  /* 按工作流独立超时：入队时已解析并写进 params，这里只做
+   * 形状兜底（老行 / 脏行回退全局）。两份消费者（Job 与 WS 看门狗）同源。 */
+  const timeoutMs = resolveTaskTimeoutMs(paramsRaw);
+  setTaskTimeoutMs(taskId, timeoutMs);
+  const overridesRaw = isRecord(paramsRaw) ? paramsRaw.workflowInputs : undefined;
+  const loaderPlan = parseLoaderPlan(paramsRaw);
+  /* 部分执行目标（调试，comfy-cli `--output-node-ids`）：schema 在提交口已收窄成
+   * string[]，这里再过一次清洗 —— `params` 是库里的一列 JSON，旧行 / 异常行形状
+   * 不作保证；清完为空等价于「不传」= 整图执行。 */
+  const outputNodeIds = sanitizeOutputNodeIds(
+    isRecord(paramsRaw) ? paramsRaw.outputNodeIds : undefined,
+  );
+  /* 执行载荷两形态：工作流库的行是 RAW UI 格式（有 `nodes`），
+   * 口型通道这类直接由 API 格式图入队的行没有 `nodes`。UI 形态走 `rawJson`
+   *（comfy-cli 做 UI→API 转换），API 形态走 `prompt`（原样提交）——
+   * 两者在 `executeViaComfyCli` 里本来就是两条分支，这里只负责把载荷放到
+   * 对应字段上；拿错字段的表现是「UI 图被当 API 图直接提交」而不是报错。 */
+  const payload = row.execPayload;
+  const isUiGraph = isRecord(payload) && Array.isArray(payload.nodes);
+  const isApiGraph = isRecord(payload) && !isUiGraph;
+  return {
+    taskId,
+    timeoutMs,
+    workflowName: row.workflowName,
+    ...(isApiGraph ? { prompt: payload } : { rawJson: payload }),
+    overrides: Array.isArray(overridesRaw) ? overridesRaw : undefined,
+    ...(loaderPlan === undefined ? {} : { loaderPlan }),
+    ...(outputNodeIds === undefined ? {} : { outputNodeIds }),
+  };
+}
+
+/** 把本次提交的输入参数与工作流完整参数记进任务日志（排障现场）。 */
+function logDispatchJob(taskId: string, job: Job, payload: unknown): void {
+  /* 完整输入参数入日志（原 `processQueue` 里那条）：任务日志是复现与排障的唯一
+   * 现场，本次提交的 workflowInputs 全量进日志，执行面板与历史回放都能看到
+   * 当时到底填了什么。**按任务错误列的预算截断**：overrides
+   * 里可能有无上限的大字符串（画布端口值），全量进日志会落出 MB 级单行随
+   * persistLogs 落库——完整参数仍在 task.params 里，日志只是排障现场。 */
+  if (job.overrides !== undefined && job.overrides.length > 0) {
+    const text = clampText(JSON.stringify(job.overrides, null, 2), {
+      maxLength: TASK_ERROR_MAX,
+      annotation: "已截断，完整参数见任务记录",
+    });
+    log(taskId, "info", `输入参数（workflowInputs，${job.overrides.length} 项）：\n${text}`);
+  }
+  /* 工作流本身的完整参数：上面那条只落工坊覆盖的 workflowInputs，
+   * 看不到图里节点自带的其它参数（采样步数 / cfg / 模型名 / 分辨率选择器的比例·
+   * 像素·倍数…）。这里把执行载荷逐节点归一成命名参数再补一条，排障时能看到
+   * 「这张图实际带的所有参数」。长文本缩略、说明节点跳过、按错误列预算截断。 */
+  const paramNodes = summarizeWorkflowParams(payload);
+  if (paramNodes.length > 0) {
+    const paramsText = clampText(JSON.stringify(paramNodes, null, 2), {
+      annotation: "已截断，完整参数见任务记录",
+      maxLength: TASK_ERROR_MAX,
+    });
+    log(taskId, "info", `工作流完整参数（${String(paramNodes.length)} 个节点）：\n${paramsText}`);
+  }
+}
+
 export async function claimAndDispatchOnce(options?: {
   skipReadyGate?: boolean;
 }): Promise<string | null> {
@@ -224,35 +383,8 @@ async function claimAndDispatchOnceInner(options?: {
   }
   const { repo, owner } = resolved;
 
-  if (options?.skipReadyGate !== true && s.ws?.readyState !== WebSocket.OPEN) {
-    // 就绪前不领行；顺手把拉起 ComfyUI 的触发点带起来（原来挂在入队动作上）。
-    // 用 fireAndForget 而不是 `void connect()`：连接内部自己会重试，但「兜底通道
-    // 之外还抛出来」的那一条要有名字地落一行 warn，而不是变成 unhandled rejection。
-    fireAndForget(connect(), (err: unknown) => {
-      logger.warn(`[comfyui] ${errorText(err, "就绪探测（连接 ComfyUI）失败")}`);
-    });
-    await hintWaitingTasks(repo, owner);
+  if (!(await gateBeforeClaim(s, repo, owner, options?.skipReadyGate))) {
     return null;
-  }
-  if (s.pendingDispatch.size >= MAX_CONCURRENCY) {
-    return null;
-  }
-
-  /* 生图暂停闸（ISSUE #5055）：暂停期间不领生图类排队任务——正在跑的那条
-   * 照常收尾（本闸只挡「领新行」），恢复后由常驻循环按队列序继续。状态落库，
-   * 重启后仍是库里那份。视频 / 音频任务不受影响；队首是生图任务时整拍不领
-   * （FIFO 不跳发，队首让位给后面任务的那种「插队」不在本闸的语义里）。 */
-  const pauseState = await repo.getGenerationPauseState();
-  if (!pauseState.paused && s.pauseWaitLogged.size > 0) {
-    /* 恢复后清表：下一轮再卡住时提示要能重新出现（ISSUE #5143）。 */
-    s.pauseWaitLogged.clear();
-  }
-  if (pauseState.paused) {
-    const next = await repo.peekNextQueued(owner);
-    if (next !== null && isImageTaskType(next.type)) {
-      await hintPausedTasks(repo, owner);
-      return null;
-    }
   }
 
   let claimed: Array<string>;
@@ -300,76 +432,10 @@ async function claimAndDispatchOnceInner(options?: {
       return taskId;
     }
 
-    const paramsRaw = row.params;
-    /* 按工作流独立超时（ISSUE #5378）：入队时已解析并写进 params，这里只做
-     * 形状兜底（老行 / 脏行回退全局）。两份消费者（Job 与 WS 看门狗）同源。 */
-    const timeoutMs = resolveTaskTimeoutMs(paramsRaw);
-    setTaskTimeoutMs(taskId, timeoutMs);
-    const overridesRaw = isRecord(paramsRaw) ? paramsRaw.workflowInputs : undefined;
-    /* 参考图装载计划（#4376）：提交口已按 schema 收窄（端点 → 预设全量定义），
-     * 这里只做库列的形状兜底——`params` 是 JSON 列，旧行 / 异常行形状不作保证；
-     * 每个值须是带 steps 数组的对象，脏键丢弃（执行期该端点回落裸 LoadImage）。 */
-    let loaderPlan: NonNullable<Job["loaderPlan"]> | undefined;
-    const planRaw = isRecord(paramsRaw) ? paramsRaw.referenceLoaderPlan : undefined;
-    if (isRecord(planRaw)) {
-      for (const [key, value] of Object.entries(planRaw)) {
-        if (isRecord(value) && Array.isArray(value.steps)) {
-          /* 形状已粗检（对象 + steps 数组）；权威判据在提交口的 zod schema。 */
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 类型层无法表达此处形状（测试夹具或边界已自行校验），刻意断言
-          (loaderPlan ??= {})[key] = value as NonNullable<Job["loaderPlan"]>[string];
-        }
-      }
-    }
-    /* 部分执行目标（调试，comfy-cli `--output-node-ids`）：schema 在提交口已收窄成
-     * string[]，这里再过一次清洗 —— `params` 是库里的一列 JSON，旧行 / 异常行形状
-     * 不作保证；清完为空等价于「不传」= 整图执行。 */
-    const outputNodeIds = sanitizeOutputNodeIds(
-      isRecord(paramsRaw) ? paramsRaw.outputNodeIds : undefined,
-    );
-    /* 执行载荷两形态（ISSUE #6262）：工作流库的行是 RAW UI 格式（有 `nodes`），
-     * 口型通道这类直接由 API 格式图入队的行没有 `nodes`。UI 形态走 `rawJson`
-     *（comfy-cli 做 UI→API 转换），API 形态走 `prompt`（原样提交）——
-     * 两者在 `executeViaComfyCli` 里本来就是两条分支，这里只负责把载荷放到
-     * 对应字段上；拿错字段的表现是「UI 图被当 API 图直接提交」而不是报错。 */
-    const payload = row.execPayload;
-    const isUiGraph = isRecord(payload) && Array.isArray(payload.nodes);
-    const isApiGraph = isRecord(payload) && !isUiGraph;
-    const job: Job = {
-      taskId,
-      timeoutMs,
-      workflowName: row.workflowName,
-      ...(isApiGraph ? { prompt: payload } : { rawJson: payload }),
-      overrides: Array.isArray(overridesRaw) ? overridesRaw : undefined,
-      ...(loaderPlan === undefined ? {} : { loaderPlan }),
-      ...(outputNodeIds === undefined ? {} : { outputNodeIds }),
-    };
+    const job = buildDispatchJob(taskId, row);
+    logDispatchJob(taskId, job, row.execPayload);
 
-    /* 完整输入参数入日志（原 `processQueue` 里那条）：任务日志是复现与排障的唯一
-     * 现场，本次提交的 workflowInputs 全量进日志，执行面板与历史回放都能看到
-     * 当时到底填了什么。**按任务错误列的预算截断**（ISSUE #4255）：overrides
-     * 里可能有无上限的大字符串（画布端口值），全量进日志会落出 MB 级单行随
-     * persistLogs 落库——完整参数仍在 task.params 里，日志只是排障现场。 */
-    if (job.overrides !== undefined && job.overrides.length > 0) {
-      const text = clampText(JSON.stringify(job.overrides, null, 2), {
-        maxLength: TASK_ERROR_MAX,
-        annotation: "已截断，完整参数见任务记录",
-      });
-      log(taskId, "info", `输入参数（workflowInputs，${job.overrides.length} 项）：\n${text}`);
-    }
-
-    /* 工作流本身的完整参数（ISSUE #6615）：上面那条只落工坊覆盖的 workflowInputs，
-     * 看不到图里节点自带的其它参数（采样步数 / cfg / 模型名 / 分辨率选择器的比例·
-     * 像素·倍数…）。这里把执行载荷逐节点归一成命名参数再补一条，排障时能看到
-     * 「这张图实际带的所有参数」。长文本缩略、说明节点跳过、按错误列预算截断。 */
-    const paramNodes = summarizeWorkflowParams(payload);
-    if (paramNodes.length > 0) {
-      const paramsText = clampText(JSON.stringify(paramNodes, null, 2), {
-        annotation: "已截断，完整参数见任务记录",
-        maxLength: TASK_ERROR_MAX,
-      });
-      log(taskId, "info", `工作流完整参数（${String(paramNodes.length)} 个节点）：\n${paramsText}`);
-    }
-
+    await warnExternalQueueBeforeEnqueue(taskId, repo);
     /* fire-and-forget + `.catch`：`executeViaComfyCli` 若 reject（resolveComfyBase
      * throw、writeFile EACCES、spawn ENOENT…），不兜住就是 unhandled rejection，
      * 而在飞记账会永远占着那个槽（界面表现：任务永远 QUEUED 0%）。 */

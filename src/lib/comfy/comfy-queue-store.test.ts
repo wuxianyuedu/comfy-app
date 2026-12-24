@@ -482,13 +482,13 @@ describe("comfy-queue-store", () => {
     expect(mod.getComfyQueueServerSnapshot()).toEqual({
       online: false,
       comfy: { running: 0, pending: 0 },
+      external: 0,
       running: null,
       queued: 0,
       elapsedMs: null,
       syncedAt: null,
     });
   });
-
   describe("refreshComfyQueue", () => {
     it("并发调用复用同一个待定 Promise，fetch 只发一次", async () => {
       const request = deferred();
