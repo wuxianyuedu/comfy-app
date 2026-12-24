@@ -40,6 +40,24 @@ function isCharacterArray(v: unknown): v is Array<Character> {
   return Array.isArray(v);
 }
 
+function appendCharacterFailures(
+  run: ProductionRun,
+  kind: "render_character_refs" | "render_character_three_views",
+  failures: ReadonlyArray<string>,
+): ProductionRun {
+  let next = run;
+  const start = Date.now();
+  failures.forEach((detail, index) => {
+    next = appendRunStep(next, {
+      detail,
+      kind,
+      ok: false,
+      ts: new Date(start + index).toISOString(),
+    });
+  });
+  return next;
+}
+
 type AssetReviewOutcome = "skip" | "pass" | "fail" | "error";
 
 type AssetReviewResult = { detail: string; outcome: AssetReviewOutcome };
@@ -156,9 +174,9 @@ export async function execCharacterRefs(
   const targets = characters.filter(
     (character) => !(typeof character.portraitUrl === "string" && character.portraitUrl !== ""),
   );
-  let nextRun = run;
   let reviewTargets = characters;
   let summary = "角色定妆照已齐";
+  const failures: Array<string> = [];
 
   if (targets.length > 0) {
     const made = new Map<string, string>();
@@ -174,12 +192,16 @@ export async function execCharacterRefs(
           workflowId: run.imageWorkflowId,
         });
         made.set(character.id, imageUrl);
-      } catch {
-        /* catch-ignore: 单角色失败：不影响其它角色与后续阶段；缺图仍能在工坊手动补。 */
+      } catch (error: unknown) {
+        /* 单角色失败：不影响其它角色与后续阶段；缺图仍能在工坊手动补，但原因必须留痕。 */
+        const detail = `角色 ${character.id} ${errorText(error, "定妆照失败")}`;
+        logger.warn(`[run] project=${projectId} ${detail}`);
+        failures.push(detail);
       }
     }
 
-    /* 表演参考：定妆照齐了才做，复用视频工作流把静态图变成会动会说话的短参照。 */
+    /* 表演参考：定妆照齐了才做，复用视频工作流把静态图变成会动会说话的
+     * 短参照。失败只记缺失、回落定妆照，不阻断后续阶段；没配视频工作流则整步跳过。 */
     const performanceMade = new Map<string, string>();
     if (run.videoWorkflowId) {
       for (const character of characters) {
@@ -224,15 +246,22 @@ export async function execCharacterRefs(
     summary = `角色定妆照：${made.size}/${targets.length} 成功${performanceNote}`;
   }
 
-  nextRun = await reviewCharacterAssets(userId, projectId, nextRun, reviewTargets, "portrait");
+  const runWithFailures = appendCharacterFailures(run, "render_character_refs", failures);
+  const reviewed = await reviewCharacterAssets(
+    userId,
+    projectId,
+    runWithFailures,
+    reviewTargets,
+    "portrait",
+  );
   return {
     ok: true,
     summary,
     run: appendRunStep(
-      { ...nextRun, characterRefsDone: true },
+      { ...reviewed, characterRefsDone: true },
       {
         detail: summary,
-        kind: "info",
+        kind: failures.length === 0 ? "info" : "warn",
         ok: true,
         ts: new Date().toISOString(),
       },
@@ -261,9 +290,9 @@ export async function execCharacterThreeViews(
   }
   const characters = isCharacterArray(row.characters) ? row.characters : [];
   const targets = characters.filter((character) => needsThreeView(character));
-  let nextRun = run;
   let reviewTargets = characters;
   let summary = "角色三视图已齐";
+  const failures: Array<string> = [];
 
   if (targets.length > 0) {
     const made = new Map<string, string>();
@@ -284,8 +313,11 @@ export async function execCharacterThreeViews(
           workflowId: run.imageWorkflowId,
         });
         made.set(character.id, imageUrl);
-      } catch {
-        /* catch-ignore: 单角色失败：不影响其它角色与后续阶段；缺图仍能在工坊手动补。 */
+      } catch (error: unknown) {
+        /* 单角色失败：不影响其它角色与后续阶段；缺图仍能在工坊手动补，但原因必须留痕。 */
+        const detail = `角色 ${character.id} ${errorText(error, "三视图失败")}`;
+        logger.warn(`[run] project=${projectId} ${detail}`);
+        failures.push(detail);
       }
     }
 
@@ -302,15 +334,22 @@ export async function execCharacterThreeViews(
     summary = `角色三视图：${made.size}/${targets.length} 成功`;
   }
 
-  nextRun = await reviewCharacterAssets(userId, projectId, nextRun, reviewTargets, "threeView");
+  const runWithFailures = appendCharacterFailures(run, "render_character_three_views", failures);
+  const reviewed = await reviewCharacterAssets(
+    userId,
+    projectId,
+    runWithFailures,
+    reviewTargets,
+    "threeView",
+  );
   return {
     ok: true,
     summary,
     run: appendRunStep(
-      { ...nextRun, characterThreeViewsDone: true },
+      { ...reviewed, characterThreeViewsDone: true },
       {
         detail: summary,
-        kind: "info",
+        kind: failures.length === 0 ? "info" : "warn",
         ok: true,
         ts: new Date().toISOString(),
       },
