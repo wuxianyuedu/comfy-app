@@ -50,10 +50,17 @@ const SPEC_PATTERNS = [
 ];
 
 /** 整行注释:不参与判定(注释里解释漂移来由是 §12.4.1 要求的内容)。 */
+/** @param {string} line */
 const isCommentLine = (line) => /^\s*(?:\/\/|\*|\/\*)/.test(line);
 
+/** @type {string[]} */
 const problems = [];
 
+/**
+ * @param {string} dir
+ * @param {string[]} [out]
+ * @returns {string[]}
+ */
 function walk(dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
@@ -69,10 +76,14 @@ function walk(dir, out = []) {
   return out;
 }
 
+/**
+ * @param {string} abs
+ * @param {string} rel
+ */
 function scanFile(abs, rel) {
   const text = fs.readFileSync(abs, "utf8");
   const lines = text.split("\n");
-  lines.forEach((line, i) => {
+  lines.forEach((/** @type {string} */ line, /** @type {number} */ i) => {
     if (isCommentLine(line)) {
       return;
     }
@@ -101,7 +112,7 @@ const args = process.argv.slice(2);
 let root = path.resolve(__dirname, "../..");
 const rootIdx = args.indexOf("--root");
 if (rootIdx !== -1 && args[rootIdx + 1]) {
-  root = path.resolve(args[rootIdx + 1]);
+  root = path.resolve(/** @type {string} */ (args[rootIdx + 1]));
 }
 
 /* `--staged`：扫描面是 SCAN_DIRS（`src` + `e2e`）；`--root` 是自测用法，不跳过。 */

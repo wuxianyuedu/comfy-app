@@ -40,6 +40,11 @@ const EXPORT_RE = /\bexport\b/;
  */
 const HELPERS = ["rejectCrossOriginWrite(", "rejectUnguardedWrite("];
 
+/**
+ * @param {string} dir
+ * @param {string[]} [out]
+ * @returns {string[]}
+ */
 function walk(dir, out = []) {
   let entries;
   try {
@@ -59,11 +64,14 @@ function walk(dir, out = []) {
   return out;
 }
 
+/** @param {string} src */
 function hasWriteMethodExport(src) {
   return WRITE_EXPORT_RES.some((re) => re.test(src));
 }
 
-/** 有写方法字样且有 export，但没认出已知导出形态 → 需人工确认（不静默跳过）。 */
+/** 有写方法字样且有 export，但没认出已知导出形态 → 需人工确认（不静默跳过）。
+ * @param {string} src
+ */
 function needsManualConfirm(src) {
   if (hasWriteMethodExport(src)) {
     return false;
@@ -75,6 +83,10 @@ function needsManualConfirm(src) {
   return EXPORT_RE.test(stripped) && WRITE_NAME_RE.test(stripped);
 }
 
+/**
+ * @param {string} file
+ * @param {string} src
+ */
 function isDelegateCovered(file, src) {
   /* 委托形态：路由把入口段交给**同目录**共享模块，而那段入口里调用了同源闸 ——
    * 也算覆盖。只认同目录相对导入（./ 或 ../），并回读被委托模块的原文核实它真的

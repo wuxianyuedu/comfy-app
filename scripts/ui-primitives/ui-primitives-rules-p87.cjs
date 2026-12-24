@@ -51,7 +51,7 @@ module.exports = {
   P87: {
     label:
       "整块容器自带 backdrop-blur（卡片/弹窗/浮层下面没有活的内容，模糊 0 像素效果却整树多一个图层；贴边条要求两条对边贴齐且底色不带 /85~95 半透）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       let n = 0;
       for (const line of t2.split("\n")) {
