@@ -17,6 +17,8 @@ export type ProductionInput = {
   characters?: unknown;
   id: string;
   logline?: string;
+  /** 项目级成片规格（比例 / 清晰度 / 输出帧率）。 */
+  output?: unknown;
   progress?: unknown;
   scenes?: unknown;
   scriptMarkdown?: string;
@@ -69,6 +71,9 @@ function productionWriteValues(data: ProductionInput): ProductionWriteValues {
       data.workflowDefaults,
       data.id,
     );
+  }
+  if (data.output !== undefined) {
+    values.output = parseJsonColumn("production.output", data.output, data.id);
   }
   return values;
 }

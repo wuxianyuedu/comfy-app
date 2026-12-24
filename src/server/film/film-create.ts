@@ -15,9 +15,16 @@ import {
 } from "~/lib/core/repository";
 import { logger } from "~/lib/core/logger";
 import { productionRepository } from "~/lib/core/repository-production";
-import { FILM_COMPOSE_SIZE, shotSizeFor } from "~/lib/film/film-size";
+import { shotSizeFor } from "~/lib/film/film-size";
+import {
+  DEFAULT_FILM_FRAMES_PER_SHOT,
+  DEFAULT_SHOT_GENERATION_FPS,
+  filmOutputToSizeSpec,
+  normalizeFilmOutputSpec,
+  resolveFilmSizeSpec,
+} from "~/lib/film/film-output";
 import { SHOT_PARAM_KEYS } from "~/lib/film/shot-params";
-import { toSizeSpec } from "~/lib/media/size-presets";
+import type { SizeSpec } from "~/lib/media/size-presets";
 import {
   buildSelectionLog,
   selectionCandidatesOf,
@@ -70,10 +77,11 @@ function voiceParamsOf(shot: FilmShotInput): Record<string, unknown> {
 function shotParamsOf(args: PersistFilmArgs, shot: FilmShotInput): Record<string, unknown> {
   return {
     frames: args.framesPerShot,
-    fps: args.fps,
+    /* 视频模型仍按 16 fps 生成，成片时间轴按 film.fps（缺省 24）做帧保持。 */
+    fps: DEFAULT_SHOT_GENERATION_FPS,
     /* 时长口按秒、帧数口按帧：两种单位都随任务落库，
      * 端口挑自己认的那个，监看侧算 -t / 字幕也用同一份秒值。 */
-    duration: shot.duration ?? args.framesPerShot / args.fps,
+    duration: shot.duration ?? args.framesPerShot / DEFAULT_SHOT_GENERATION_FPS,
     /* 台词随镜头落 params：字幕烧录与 SRT 导出都读这一份，
      * 不再让 heading/prompt 冒充对白。 */
     ...optionalParam(SHOT_PARAM_KEYS.dialogue, shot.dialogue, true),
@@ -312,7 +320,7 @@ function buildProjectFilmPersistInput(
     framesPerShot: number;
     selection: Awaited<ReturnType<typeof selectionFor>>;
     shotInputs: Array<FilmShotInput>;
-    sizeSpec: ReturnType<typeof toSizeSpec>;
+    sizeSpec: SizeSpec;
     ttsWorkflowId: string | null;
   },
 ) {
@@ -363,9 +371,13 @@ export async function createFilmFromProject(
     });
   }
 
-  const sizeSpec = toSizeSpec(input.size ?? FILM_COMPOSE_SIZE);
-  const fps = input.fps ?? 16;
-  const framesPerShot = input.framesPerShot ?? 49;
+  const projectOutput = normalizeFilmOutputSpec(row?.output);
+  const sizeSpec =
+    input.size === undefined
+      ? filmOutputToSizeSpec(projectOutput)
+      : resolveFilmSizeSpec(input.size);
+  const fps = input.fps ?? projectOutput.fps;
+  const framesPerShot = input.framesPerShot ?? DEFAULT_FILM_FRAMES_PER_SHOT;
   const ttsWorkflowId = resolveProjectTtsWorkflowId(input.ttsWorkflowId, row?.workflowDefaults);
 
   /* 角色声音绑定的唯一入口（ISSUE #5213）：草稿里的 characters 是外来 JSON，

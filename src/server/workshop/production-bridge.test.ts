@@ -367,3 +367,37 @@ describe("run 状态桥：MCP 纯 Node 通道只读/只写 run 列", () => {
     expect(await writeProductionRun("proj_missing", { status: "idle" })).toBe(false);
   });
 });
+
+describe("project output 桥接", () => {
+  beforeEach(() => {
+    seedUser(tdb, { id: "user-a", email: "a@test.dev" });
+  });
+
+  it("production.output 经 getSession 读进 meta.output；会话更新写回 production", async () => {
+    const { sessionId } = await repo.createSession({ title: "规格桥" });
+    const rows = await workshopDb
+      .select()
+      .from(workshopSession)
+      .where(eq(workshopSession.id, sessionId));
+    const prodId = rows[0]?.projectId;
+    if (prodId === undefined || prodId === null) {
+      throw new Error("绑定失败：会话行没有 projectId");
+    }
+    const output = { ratio: "9:16 竖屏", clarity: "1080p", fps: 30 };
+    await workshopDb.update(production).set({ output }).where(eq(production.id, prodId));
+
+    const state = await repo.getSession(sessionId);
+    if (!state) {
+      throw new Error("会话不存在");
+    }
+    expect(state.meta.output).toEqual(output);
+
+    const next = {
+      ...state,
+      meta: { ...state.meta, output: { ratio: "9:16 竖屏", clarity: "1080p", fps: 25 } },
+    };
+    await repo.updateState(sessionId, next, state);
+    const prod = await workshopDb.select().from(production).where(eq(production.id, prodId));
+    expect(prod[0]?.output).toEqual({ ratio: "9:16 竖屏", clarity: "1080p", fps: 25 });
+  });
+});

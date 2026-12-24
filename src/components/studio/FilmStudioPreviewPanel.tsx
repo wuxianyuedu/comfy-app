@@ -9,7 +9,7 @@ import { Button } from "~/components/ui/button";
 import { ProgressBar } from "~/components/ui/progress-bar";
 import type { FilmStudioController } from "./hooks/use-film-studio";
 import { filmPreviewSummary, STAGE_LABEL } from "./film-studio-config";
-import { sizeSpecSummary } from "~/lib/media/size-presets";
+import { filmOutputSizeSummary } from "~/lib/film/film-output";
 
 export type FilmStudioPreviewPanelProps = {
   /** 面板只消费这四块控制器读数——按 Pick 收窄，测试桩与复用方都不必背整个控制器。 */
@@ -34,7 +34,7 @@ export const FilmStudioPreviewPanel = ({
     <div className="border-border-subtle bg-canvas-deep relative mb-3 flex min-h-80 flex-1 items-center justify-center overflow-hidden rounded-2xl border">
       {/* Resolution hint：写尺寸表达（比例 + 档位），与全项目的尺寸口径一致。 */}
       <span className="text-ink-fainter bg-canvas-deep text-3xs absolute top-2.5 left-3 rounded px-2 py-0.5 font-mono">
-        {sizeSpecSummary(c.size)} · {c.fps}fps
+        {filmOutputSizeSummary(c.size)} · {c.fps}fps
       </span>
 
       {/* 无成片且不在跑：不再留一整块空白画布（#6104）。 */}

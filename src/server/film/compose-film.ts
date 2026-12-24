@@ -48,7 +48,16 @@ export async function composeFilm(
   let audit: FilmAudit | null = null;
   let resultStatus: "done" | "failed" = "failed";
   try {
-    const concatPath = await renderNormalizedShots({ cwd, film, id, shots, size, tmpDir });
+    const concatPath = await renderNormalizedShots({
+      cwd,
+      encodeProfile: options.encodeProfile,
+      film,
+      id,
+      interpolate: options.interpolate,
+      shots,
+      size,
+      tmpDir,
+    });
     const finalPath = path.join(filmsRoot(), `${id}.mp4`);
     /* 无字幕底片保留下来：校对字幕后的重烧只重跑字幕烧录段，不重新编码镜头。 */
     const basePath = path.join(filmsRoot(), `${id}.base.mp4`);
@@ -57,7 +66,14 @@ export async function composeFilm(
     await mixFilmAudio({ concatPath, film, finalPath: basePath, id, options, shots, tmpDir });
     const artifacts = buildSubtitleArtifacts(film, shots);
     await writeSubtitleArtifact(id, artifacts);
-    await burnSubtitlesOntoVideo({ artifacts, basePath, film, finalPath, id });
+    await burnSubtitlesOntoVideo({
+      artifacts,
+      basePath,
+      encodeProfile: options.encodeProfile,
+      film,
+      finalPath,
+      id,
+    });
     const verified = await verifyComposeFilm({
       film,
       finalPath,

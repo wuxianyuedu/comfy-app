@@ -102,7 +102,14 @@ const film = vi.hoisted(() => ({
 const workshopCompose = vi.hoisted(() => ({
   runWorkshopCompose: vi.fn<
     (args: {
-      input: { fps?: number; resolution?: string; strict?: boolean; title?: string };
+      input: {
+        encodeProfile?: "master" | "review";
+        fps?: number;
+        interpolate?: boolean;
+        resolution?: string;
+        strict?: boolean;
+        title?: string;
+      };
       plan: unknown;
       planPath: string;
       projectId: string;
@@ -277,7 +284,9 @@ describe("app media executor：提交即回两段（ISSUE 7032）", () => {
       status: "succeeded",
     });
     const res = await media.submitCompose({
+      encodeProfile: "review",
       fps: 30,
+      interpolate: true,
       render: true,
       resolution: "2k",
       sessionId: "sess_1",
@@ -298,7 +307,9 @@ describe("app media executor：提交即回两段（ISSUE 7032）", () => {
     expect(passed?.planPath).toBe("/tmp/plan.json");
     expect(passed?.projectId).toBe("proj_1");
     expect(passed?.userId).toBe("u1");
+    expect(passed?.input.encodeProfile).toBe("review");
     expect(passed?.input.fps).toBe(30);
+    expect(passed?.input.interpolate).toBe(true);
     expect(passed?.input.resolution).toBe("2k");
     await vi.waitFor(
       async () => {

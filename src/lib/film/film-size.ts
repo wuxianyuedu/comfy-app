@@ -4,15 +4,14 @@
  *  倍数）；本模块只放短片特有的两个常量，前后端共用（故只依赖 size-presets，
  *  不把整个 orchestrator 拖进路由）。 */
 
-import { DEFAULT_SIZE_SPEC, toSizeSpec, type SizeSpec } from "~/lib/media/size-presets";
+import { toSizeSpec, type SizeSpec } from "~/lib/media/size-presets";
+import { DEFAULT_FILM_OUTPUT_SPEC, filmOutputToSizeSpec } from "./film-output";
 
-/** 成片画幅默认值：视频场景 16:9 1k（= 1280×720，与历史默认逐字相同）。
+/** 成片画幅默认值：视频场景 16:9 1080p（= 1920×1080，母版规格，缺省由项目规格决定）。
  *
- *  用户在「尺寸表配置」里改过视频场景的 16:9 1k，成片画幅跟着改。 */
-export const FILM_COMPOSE_SIZE: SizeSpec = {
-  ...DEFAULT_SIZE_SPEC,
-  ratio: "16:9 横屏",
-};
+ *  用户在「尺寸表配置」里改过视频场景的尺寸时，非 1080p 档按表算；1080p 用等价
+ *  2.0736M + 倍数 8 表达，换算结果恰为 1920×1080。 */
+export const FILM_COMPOSE_SIZE: SizeSpec = filmOutputToSizeSpec(DEFAULT_FILM_OUTPUT_SPEC);
 
 /** 单镜的**尺寸表达**（ISSUE #5138）：比例 + 1M + 倍数 64。
  *

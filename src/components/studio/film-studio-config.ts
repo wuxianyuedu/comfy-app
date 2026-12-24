@@ -2,6 +2,7 @@
 // 常量、类型与纯展示映射表 —— 与网络和状态代码分开，视图文件只剩渲染，
 // 视觉常量也可以被工具/测试直接引用。
 
+import { DEFAULT_FILM_FRAMES_PER_SHOT, DEFAULT_FILM_OUTPUT_SPEC } from "~/lib/film/film-output";
 import { FILM_COMPOSE_SIZE } from "~/lib/film/film-size";
 import { fixed } from "~/lib/number-format";
 import { isRecord } from "~/lib/is-record";
@@ -123,11 +124,11 @@ export type TimelineClip = {
 
 export const FILM_TITLE = "未命名成片";
 export const FILM_TYPE = "short_video";
-/** 成片画幅默认值（尺寸表达；视频场景 16:9 1k → 1280×720），单一出处见
- *  `lib/film/film-size`。 */
+/** 成片画幅默认值（16:9 1080p → 1920×1080），单一出处见 `lib/film/film-size`。 */
 export const FILM_SIZE = FILM_COMPOSE_SIZE;
-export const FILM_FPS = 16;
-export const FILM_FRAMES_PER_SHOT = 49;
+/** 成片默认输出帧率（24 fps）；视频模型仍按 16 fps 生成、合成时做帧保持。 */
+export const FILM_FPS = DEFAULT_FILM_OUTPUT_SPEC.fps;
+export const FILM_FRAMES_PER_SHOT = DEFAULT_FILM_FRAMES_PER_SHOT;
 export const DEFAULT_SCRIPT =
   "清晨，老咖啡馆里，一位老人正在擦拭相框。阳光斜照进来，他想起年轻时的约定。门外，一个熟悉的身影出现……";
 

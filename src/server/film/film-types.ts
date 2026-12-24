@@ -82,6 +82,8 @@ export type CreateFilmInput = {
 export type ProjectFilmRow = {
   characters?: unknown;
   negativeExtra?: string | null;
+  /** 项目级成片规格（比例 / 清晰度 / 输出帧率）；缺省 16:9 / 1080p / 24。 */
+  output?: unknown;
   scriptMarkdown?: string | null;
   shots?: unknown;
   title?: string | null;

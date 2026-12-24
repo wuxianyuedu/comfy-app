@@ -90,7 +90,9 @@ export async function executeWorkshopCompose(
   return runWorkshopCompose({
     input: {
       audio: await resolveComposeAudio(sessionId, input),
+      encodeProfile: input.encodeProfile,
       fps: input.fps,
+      interpolate: input.interpolate,
       resolution: input.resolution,
       strict: input.strict,
       title: input.title,

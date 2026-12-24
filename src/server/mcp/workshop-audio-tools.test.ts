@@ -216,6 +216,8 @@ describe("工坊音频 MCP 工具", () => {
       arguments: {
         sessionId: "sess_1",
         render: true,
+        encodeProfile: "review",
+        interpolate: true,
         audio: { dialogue: false, bgm: { ducking: false, volume: 0.2 }, loudnorm: true },
       },
     });
@@ -223,6 +225,8 @@ describe("工坊音频 MCP 工具", () => {
     expect(deps.media.submitCompose).toHaveBeenCalledWith(
       expect.objectContaining({
         audio: { dialogue: false, bgm: { ducking: false, volume: 0.2 }, loudnorm: true },
+        encodeProfile: "review",
+        interpolate: true,
         render: true,
         sessionId: "sess_1",
       }),

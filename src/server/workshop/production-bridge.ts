@@ -6,6 +6,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
 
+import { normalizeFilmOutputSpec, type FilmOutputSpec } from "~/lib/film/film-output";
 import { jsonEquals } from "~/lib/production/json-equals";
 import {
   normalizeProjectWorkflowDefaults,
@@ -14,7 +15,7 @@ import {
 import { normalizeProductionRun, type ProductionRun } from "~/lib/production/run-types";
 import type { Character, Scene, Shot } from "~/lib/workshop/types";
 import { production, project, user, workflowTemplate, type Production } from "~/server/db/schema";
-import { parseJsonColumn } from "~/server/db/json-columns";
+import { parseJsonColumn, type JsonColumnType } from "~/server/db/json-columns";
 import { workshopDb } from "./db";
 
 /** 事务执行者：`workshopDb` 本体或 `workshopDb.transaction` 回调里的那条连接
@@ -34,6 +35,7 @@ export type SessionContent = {
   characters: Array<Character>;
   logline: string;
   negativeExtra: string;
+  output: FilmOutputSpec;
   scenes: Array<Scene>;
   scriptMarkdown: string;
   shots: Array<Shot>;
@@ -137,6 +139,7 @@ function contentColumns(
   characters: Array<unknown>;
   logline: string;
   negativeExtra: string;
+  output: JsonColumnType<"production.output">;
   scenes: Array<unknown>;
   scriptMarkdown: string;
   shots: Array<unknown>;
@@ -152,6 +155,7 @@ function contentColumns(
     logline: content.logline,
     visualBible: content.visualBible,
     negativeExtra: content.negativeExtra,
+    output: parseJsonColumn("production.output", content.output, rowId),
     scriptMarkdown: content.scriptMarkdown,
     scenes: parseJsonColumn("production.scenes", content.scenes, rowId),
     characters: parseJsonColumn("production.characters", content.characters, rowId),
@@ -206,6 +210,9 @@ export function diffContentAgainstBaseline(
   }
   if (next.negativeExtra !== baseline.negativeExtra) {
     patch.negativeExtra = next.negativeExtra;
+  }
+  if (!jsonEquals(next.output, baseline.output)) {
+    patch.output = next.output;
   }
   if (next.scriptMarkdown !== baseline.scriptMarkdown) {
     patch.scriptMarkdown = next.scriptMarkdown;
@@ -276,6 +283,7 @@ export async function writeContentToProduction(
     logline: currentRow.logline,
     visualBible: currentRow.visualBible,
     negativeExtra: currentRow.negativeExtra,
+    output: normalizeFilmOutputSpec(currentRow.output),
     scriptMarkdown: currentRow.scriptMarkdown,
     scenes: isSceneArray(currentRow.scenes) ? currentRow.scenes : [],
     characters: isCharacterArray(currentRow.characters) ? currentRow.characters : [],
@@ -294,6 +302,9 @@ export async function writeContentToProduction(
   }
   if (patch.shots !== undefined) {
     checked.shots = parseJsonColumn("production.shots", patch.shots, projectId);
+  }
+  if (patch.output !== undefined) {
+    checked.output = parseJsonColumn("production.output", patch.output, projectId);
   }
   await exec.update(production).set(checked).where(eq(production.id, projectId));
 }
@@ -435,6 +446,7 @@ export async function readProductionContent(projectId: string): Promise<SessionC
     logline: row.logline,
     visualBible: row.visualBible,
     negativeExtra: row.negativeExtra,
+    output: normalizeFilmOutputSpec(row.output),
     scriptMarkdown: row.scriptMarkdown,
     scenes: isSceneArray(row.scenes) ? row.scenes : [],
     characters: isCharacterArray(row.characters) ? row.characters : [],

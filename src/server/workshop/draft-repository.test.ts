@@ -15,6 +15,7 @@ const row: WorkshopDraftRow = {
   type: "short_video",
   tone: "悬疑",
   logline: "一句话梗概",
+  output: { clarity: "1080p", fps: 24, ratio: "16:9 横屏" },
   scriptMarkdown: "# 剧本\n场景1",
   scenes: [],
   characters: [],
@@ -28,6 +29,7 @@ describe("draft-repository 映射", () => {
     const dto = rowToDto(row);
     expect(dto.meta.title).toBe("未命名项目");
     expect(dto.meta.tone).toBe("悬疑");
+    expect(dto.meta.output).toEqual(row.output);
     expect(dto.scriptMarkdown).toContain("场景1");
   });
 
@@ -36,12 +38,14 @@ describe("draft-repository 映射", () => {
     expect(r.title).toBe("未命名项目");
     expect(r.scriptMarkdown).toContain("场景1");
     expect(r.tone).toBe("悬疑");
+    expect(r.output).toEqual(row.output);
   });
 
   it("parseDraftDto 容忍损坏字段", () => {
     const dto = parseDraftDto({ meta: { title: 123 }, scenes: "oops" });
     expect(dto.meta.title).toBe("");
     expect(dto.meta.type).toBe("short_video");
+    expect(dto.meta.output).toEqual({ clarity: "1080p", fps: 24, ratio: "16:9 横屏" });
     expect(Array.isArray(dto.scenes)).toBe(true);
   });
 

@@ -15,6 +15,7 @@ import { sizeSpecDims, toSizeSpec } from "~/lib/media/size-presets";
 import { loadSizePresetTable } from "~/lib/media/size-preset-fs.server";
 import { filmsRoot } from "~/lib/media/output-paths";
 import { INLINE_SNIPPET_MAX, clampText } from "~/lib/text-clamp";
+import type { FilmEncodeProfileId } from "~/lib/film/film-output";
 import { buildNormalizeArgs, buildSegmentVf, clipPathOf } from "./compose-steps";
 import { SHOT_PARAM_KEYS, readShotCharacterIds } from "~/lib/film/shot-params";
 import { FILM_EDGE_FADE_SEC, planBoundaryTransitions } from "./compose-transitions";
@@ -170,9 +171,11 @@ export async function prepareComposeContext(id: string): Promise<{
 
 type RenderShotArgs = {
   cwd: string;
+  encodeProfile?: FilmEncodeProfileId;
   film: ComposeFilmRow;
   id: string;
   index: number;
+  interpolate?: boolean;
   shot: ComposeShotRow;
   shotsCount: number;
   size: ComposeSizeDims;
@@ -213,11 +216,25 @@ async function renderOneShot(args: RenderShotArgs): Promise<number> {
     fadeOut: index === shotsCount - 1 ? FILM_EDGE_FADE_SEC : 0,
     fps: film.fps,
     height: size.height,
+    interpolate: args.interpolate,
     width: size.width,
   });
+  const shotSize = asRecord(shot.params)?.size;
+  if (shotSize !== undefined) {
+    const shotRatio = toSizeSpec(shotSize).ratio;
+    const filmRatio = toSizeSpec(film.size).ratio;
+    if (shotRatio !== filmRatio) {
+      await appendFilmLog(
+        id,
+        "warn",
+        `镜头 ${index + 1} 画幅比例 ${shotRatio} 与成片 ${filmRatio} 不一致，合成时将加黑边兜底；建议按成片画幅重新生成该镜`,
+      );
+    }
+  }
   const res = await runFFmpeg(
     buildNormalizeArgs({
       clip,
+      encodeProfile: args.encodeProfile,
       vf,
       dur,
       out: segOut,
@@ -237,21 +254,25 @@ async function renderOneShot(args: RenderShotArgs): Promise<number> {
 
 export async function renderNormalizedShots(args: {
   cwd: string;
+  encodeProfile?: FilmEncodeProfileId;
   film: ComposeFilmRow;
   id: string;
+  interpolate?: boolean;
   shots: Array<ComposeShotRow>;
   size: ComposeSizeDims;
   tmpDir: string;
 }): Promise<string> {
-  const { cwd, film, id, shots, size, tmpDir } = args;
+  const { cwd, encodeProfile, film, id, interpolate, shots, size, tmpDir } = args;
   const durations: Array<number> = [];
   for (const [index, shot] of shots.entries()) {
     durations.push(
       await renderOneShot({
         cwd,
+        encodeProfile,
         film,
         id,
         index,
+        interpolate,
         shot,
         shotsCount: shots.length,
         size,
@@ -270,8 +291,9 @@ export async function renderNormalizedShots(args: {
     }
   }
   return assembleFilmClips({
-    segPaths: shots.map((_, index) => path.join(tmpDir, `seg_${index}.mp4`)),
     durations,
+    encodeProfile,
+    segPaths: shots.map((_, index) => path.join(tmpDir, `seg_${index}.mp4`)),
     transitions: boundaries.map((boundary) => boundary.effective),
     tmpDir,
   });

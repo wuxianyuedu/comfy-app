@@ -59,6 +59,11 @@ describe("normalizeRunSize / applyRunFilmOptions", () => {
       clarity: "2k",
       multiple: 64,
     });
+    expect(normalizeRunSize({ ratio: "9:16", clarity: "1080p" })).toEqual({
+      ratio: "9:16 竖屏",
+      clarity: "2.0736M",
+      multiple: 8,
+    });
     expect(normalizeRunSize(null)).toBeNull();
     expect(normalizeRunSize({})).toBeNull();
   });

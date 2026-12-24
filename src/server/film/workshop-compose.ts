@@ -16,8 +16,7 @@ import { fileURLToPath } from "node:url";
 import { filmRepository, filmShotRepository } from "~/lib/core/repository";
 import { logger } from "~/lib/core/logger";
 import { errorText } from "~/lib/error-message";
-import { FILM_COMPOSE_SIZE } from "~/lib/film/film-size";
-import { fixed } from "~/lib/number-format";
+import { DEFAULT_FILM_OUTPUT_SPEC, filmOutputToSizeSpec } from "~/lib/film/film-output";
 import { safeFileNameSegment } from "~/lib/safe-name";
 import {
   artifactDiskPath,
@@ -25,7 +24,7 @@ import {
   generatedRoot,
   isWithinGeneratedRoot,
 } from "~/lib/media/output-paths";
-import { toSizeSpec, type SizeSpec } from "~/lib/media/size-presets";
+import type { SizeSpec } from "~/lib/media/size-presets";
 import { isUnsafeOutboundUrlError, safeFetch } from "~/lib/network/outbound-url-core";
 import * as workshopRepo from "~/server/workshop/repository";
 import type { CompositionPlan } from "~/server/workshop/final-compose";
@@ -53,39 +52,30 @@ const MAX_CLIP_BYTES = 512 * 1024 * 1024;
 const VIDEO_EXTENSIONS = new Set(["m4v", "mkv", "mov", "mp4", "webm"]);
 
 const RESOLUTION_ALIASES: Record<string, string> = {
+  "1080p": "1080p",
+  "1440p": "2k",
   "1k": "1k",
-  "2k": "2k",
   "2160p": "4k",
+  "2k": "2k",
   "4k": "4k",
   "720p": "1k",
-  "1440p": "2k",
+  fhd: "1080p",
   uhd: "4k",
 };
 
-/* 1k/2k/4k 场景表没有 1080p 档；用等价「比例 + 百万像素 + 倍数 8」表达，
- * 换算结果恰为 1920×1080（不扩全局档位表，也不改其它场景的尺寸目录）。 */
-const FULL_HD_SIZE: SizeSpec = toSizeSpec({
-  clarity: `${fixed((1920 * 1080) / 1_000_000, 4) ?? "2.0736"}M`,
-  multiple: 8,
-  ratio: COMPOSE_RATIO,
-});
-
-/** 解析成片分辨率入参：支持尺寸表的 1k/2k/4k 与常见视频档位别名，缺省 16:9 1k。 */
+/** 解析成片分辨率入参：支持尺寸表的 1k/2k/4k 与常见视频档位别名（1080p / 720p …），缺省 16:9 1080p。 */
 export function resolveComposeSizeSpec(resolution?: string): SizeSpec {
   if (resolution === undefined || resolution.trim() === "") {
-    return FILM_COMPOSE_SIZE;
+    return filmOutputToSizeSpec(DEFAULT_FILM_OUTPUT_SPEC);
   }
   const key = resolution.trim().toLowerCase();
-  if (key === "1080p" || key === "fhd") {
-    return FULL_HD_SIZE;
-  }
-  const tier = RESOLUTION_ALIASES[key];
-  if (tier === undefined) {
+  const clarity = RESOLUTION_ALIASES[key] ?? RESOLUTION_ALIASES[resolution.trim()];
+  if (clarity === undefined) {
     throw new Error(
       `不支持的成片分辨率：${resolution}（可选 1k/2k/4k 或别名 720p/1080p/1440p/2160p/4K）`,
     );
   }
-  return toSizeSpec({ ratio: COMPOSE_RATIO, clarity: tier });
+  return filmOutputToSizeSpec({ clarity, fps: DEFAULT_FILM_OUTPUT_SPEC.fps, ratio: COMPOSE_RATIO });
 }
 
 function resolveComposeFps(fps?: number): number | undefined {
@@ -388,7 +378,11 @@ export async function runWorkshopCompose(args: {
   const filmId = created.filmId;
   try {
     await bindFilmShots({ clipByOrder, filmId, plan, sessionId });
-    const composed = await runComposeWithAudio(filmId, input.audio);
+    const composed = await runComposeWithAudio(filmId, {
+      audio: input.audio,
+      encodeProfile: input.encodeProfile,
+      interpolate: input.interpolate,
+    });
     const film = await filmRepository.findById(filmId);
     return composeOutcome({ audit: composed.audit, film, filmId, missing, planPath });
   } catch (error) {

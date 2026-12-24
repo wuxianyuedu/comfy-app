@@ -4,6 +4,7 @@
  * 尾帧接力链上的镜头强制硬切；整片首尾淡入淡出只在首镜 / 末镜做一次。
  */
 import { clamp } from "~/lib/clamp";
+import { filmVideoEncodeArgs, type FilmEncodeProfileId } from "~/lib/film/film-output";
 import { SHOT_PARAM_KEYS } from "~/lib/film/shot-params";
 import { asRecord } from "~/lib/is-record";
 import { fixed } from "~/lib/number-format";
@@ -157,7 +158,6 @@ function normalizedAudioLabel(inputIndex: number, outLabel: string): string {
   );
 }
 
-const VIDEO_ENCODE_ARGS = ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart"];
 const AUDIO_ENCODE_ARGS = ["-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2"];
 
 function dissolveFilters(opts: {
@@ -210,6 +210,7 @@ function fadeBlackFilters(opts: {
 
 /** 相邻两片段的一次转场合并参数（叠化 xfade / 黑场 fade），一次只吃两路输入。 */
 export function buildTransitionMergeArgs(opts: {
+  encodeProfile?: FilmEncodeProfileId;
   first: string;
   firstDuration: number;
   out: string;
@@ -234,13 +235,16 @@ export function buildTransitionMergeArgs(opts: {
     "-map",
     "[vout]",
     ...(withAudio ? ["-map", "[aout]", ...AUDIO_ENCODE_ARGS] : ["-an"]),
-    ...VIDEO_ENCODE_ARGS,
+    ...filmVideoEncodeArgs(opts.encodeProfile),
+    "-movflags",
+    "+faststart",
     out,
   ];
 }
 
 /** 片段拼装清单：全硬切沿用快路径（concat copy）；有转场时重编码成统一流参数。 */
 export function buildConcatArgs(opts: {
+  encodeProfile?: FilmEncodeProfileId;
   listPath: string;
   out: string;
   transitions: boolean;
@@ -258,7 +262,9 @@ export function buildConcatArgs(opts: {
     "0",
     "-i",
     listPath,
-    ...VIDEO_ENCODE_ARGS,
+    ...filmVideoEncodeArgs(opts.encodeProfile),
+    "-movflags",
+    "+faststart",
     ...(withAudio ? AUDIO_ENCODE_ARGS : ["-an"]),
     out,
   ];

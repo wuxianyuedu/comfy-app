@@ -1,8 +1,8 @@
 // ── 工坊共享类型 ─────────────────────────────────────────
 // 全链路创作流水线：剧本 → 角色 → 分镜 → 生成
 import { z } from "zod";
-
 import { isPlainRecord } from "~/lib/is-record";
+import type { FilmOutputSpec } from "~/lib/film/film-output";
 import { normalizeCameraMove, shotPromptHintsSchema } from "./shot-prompt-fields";
 
 export * from "./shot-prompt-fields";
@@ -13,6 +13,7 @@ import { videoQcReadingSchema } from "./video-qc";
 export type ProjectMeta = {
   logline: string; // 一句话的卖点概述
   negativeExtra?: string; // 额外负面提示词
+  output?: FilmOutputSpec; // 项目级成片规格（缺省 16:9 / 1080p / 24fps）
   /** 用 Markdown 写的自由剧本全文（在剧本编辑器里可见）。 */
   scriptMarkdown?: string;
   title: string;
@@ -62,7 +63,6 @@ export type MotionLevel = (typeof MOTION_LEVELS)[number];
 /* SAFETY: 类型断言已复核 */
 export const TRANSITIONS = ["cut", "dissolve", "fade"] as const;
 export type Transition = (typeof TRANSITIONS)[number];
-
 export const MOTION_LABELS: Record<MotionLevel, string> = {
   low: "轻运动",
   medium: "中运动",

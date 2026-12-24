@@ -377,3 +377,54 @@ describe("productionContentToDraft（#5147 采纳落地）", () => {
     expect(draft.meta.type).toBe(local.meta.type);
   });
 });
+
+describe("成片规格 output 的载荷与采纳", () => {
+  it("buildProductionPayload 带出归一后的项目 output", () => {
+    const draft = {
+      ...emptyWorkshopDraft(),
+      meta: {
+        ...emptyWorkshopDraft().meta,
+        output: { ratio: "9:16", clarity: "1080p", fps: 30 },
+      },
+    };
+    expect(buildProductionPayload(draft, "script", false).output).toEqual({
+      ratio: "9:16 竖屏",
+      clarity: "1080p",
+      fps: 30,
+    });
+  });
+
+  it("narrowProductionWrite 只在 output 变化时带上它", () => {
+    const base = {
+      ...buildProductionPayload(emptyWorkshopDraft(), "script", false),
+    };
+    expect(isProductionWriteEmpty(narrowProductionWrite(base, { ...base }))).toBe(true);
+    const next = {
+      ...base,
+      output: { ratio: "9:16 竖屏", clarity: "1080p", fps: 30 },
+    };
+    expect(narrowProductionWrite(base, next)).toEqual({ output: next.output });
+  });
+
+  it("productionContentToDraft 采纳服务端 output 并保留在 meta", () => {
+    const draft = productionContentToDraft(
+      {
+        title: "T",
+        type: "short_video",
+        tone: "",
+        logline: "",
+        output: { ratio: "9:16 竖屏", clarity: "1080p", fps: 30 },
+        scriptMarkdown: "",
+        scenes: [],
+        characters: [],
+        shots: [],
+      },
+      emptyWorkshopDraft(),
+    );
+    expect(draft.meta.output).toEqual({
+      ratio: "9:16 竖屏",
+      clarity: "1080p",
+      fps: 30,
+    });
+  });
+});
