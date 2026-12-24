@@ -44,7 +44,11 @@ export type FilmShotInput = {
 };
 
 export type CreateFilmInput = {
+  bgmFadeIn?: number;
+  bgmFadeOut?: number;
+  bgmLoop?: boolean;
   bgmName?: string | null;
+  bgmVolume?: number;
   fps?: number;
   framesPerShot?: number;
   /** 文生视频镜头合成首帧用的**图类工作流 id**；镜头自带首帧时不需要。 */

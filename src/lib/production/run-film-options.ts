@@ -17,6 +17,8 @@ export type RunFilmOptionsInput = {
   negativeExtra?: string;
   size?: RunSizeInput | null;
   styleSlug?: string;
+  /** 逐镜对白 TTS 工作流；缺省回落项目默认工作流。 */
+  ttsWorkflowId?: string;
   visualBible?: string;
 };
 
@@ -28,6 +30,7 @@ export type RunFilmOptions = {
   /** 画幅（尺寸表达）；null = 未指定（沿用镜头自身 / 成片默认）。 */
   size: SizeSpec | null;
   styleSlug: string;
+  ttsWorkflowId: string;
   visualBible: string;
 };
 
@@ -36,6 +39,7 @@ export const DEFAULT_RUN_FILM_OPTIONS: RunFilmOptions = {
   negativeExtra: "",
   size: null,
   styleSlug: "",
+  ttsWorkflowId: "",
   visualBible: "",
 };
 
@@ -72,6 +76,7 @@ export function normalizeRunFilmOptions(raw: unknown): RunFilmOptions {
     visualBible: typeof rec.visualBible === "string" ? rec.visualBible : "",
     negativeExtra: typeof rec.negativeExtra === "string" ? rec.negativeExtra : "",
     styleSlug: typeof rec.styleSlug === "string" ? rec.styleSlug : "",
+    ttsWorkflowId: typeof rec.ttsWorkflowId === "string" ? rec.ttsWorkflowId : "",
     size: normalizeRunSize(rec.size),
     fps: normalizeRunFps(rec.fps),
   };
@@ -89,6 +94,8 @@ export function applyRunFilmOptions(
     visualBible: input.visualBible ?? current.visualBible,
     negativeExtra: input.negativeExtra ?? current.negativeExtra,
     styleSlug: input.styleSlug ?? current.styleSlug,
+    ttsWorkflowId:
+      input.ttsWorkflowId === undefined ? current.ttsWorkflowId : input.ttsWorkflowId.trim(),
     size: nextSize,
     fps: nextFps,
   };

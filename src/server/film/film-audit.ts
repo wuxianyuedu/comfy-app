@@ -13,12 +13,16 @@ export type FilmAudit = {
   blackSeconds: number;
   /** 最长一段冻结（画面几乎不动）秒数——幻灯片风险的主要读数。 */
   frozenLongest: number;
+  /** loudnorm 读出的整片响度（LUFS）；没量到为 null。 */
+  loudnessLufs: number | null;
   /** 静音累计秒数。 */
   silentSeconds: number;
 };
 
 /** 用户请求兑现与否的受控快照；expectedDuration 由镜头时长累加得出。 */
 export type DeliveryPromise = {
+  /** 有对白或 BGM 时应存在音频流；缺音轨按交付失败。 */
+  expectAudio?: boolean;
   expectedDuration: number;
   expectSubtitle: boolean;
   /** 镜头里是否存在台词（用于区分「本来没台词」与「有台词却没产出字幕」）。 */
@@ -44,7 +48,7 @@ export function auditArgs(file: string): Array<string> {
     "-vf",
     "blackdetect=d=0.2:pix_th=0.10,freezedetect=n=-60dB:d=1.5",
     "-af",
-    "silencedetect=noise=-50dB:d=0.6",
+    "silencedetect=noise=-50dB:d=0.6,loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json",
     "-f",
     "null",
     "-",
@@ -60,9 +64,13 @@ export function parseAudit(stderr: string): FilmAudit {
   const sum = (pattern: RegExp): number =>
     Math.round(numbers(pattern).reduce((total, value) => total + value, 0) * 100) / 100;
   const freezes = numbers(/freeze_duration:\s*(?<seconds>[\d.]+)/g);
+  const loudMatch = /"input_i"\s*:\s*"(?<lufs>-?[\d.]+)"/.exec(stderr);
+  const parsedLoudness =
+    loudMatch?.groups?.lufs === undefined ? Number.NaN : Number(loudMatch.groups.lufs);
   return {
     blackSeconds: sum(/black_duration:\s*(?<seconds>[\d.]+)/g),
     frozenLongest: freezes.length === 0 ? 0 : Math.round(Math.max(...freezes) * 100) / 100,
+    loudnessLufs: Number.isFinite(parsedLoudness) ? parsedLoudness : null,
     silentSeconds: sum(/silence_duration:\s*(?<seconds>[\d.]+)/g),
   };
 }
@@ -72,11 +80,14 @@ export function parseAudit(stderr: string): FilmAudit {
  * 画幅的精确比对仍由 `checkFilmQuality` 承担，这里不重复。
  */
 export function checkDeliveryPromise(
-  probe: { duration: number | null },
+  probe: { duration: number | null; hasAudio?: boolean },
   promise: DeliveryPromise,
 ): AuditVerdict {
   const errors: Array<string> = [];
   const warnings: Array<string> = [];
+  if (promise.expectAudio === true && probe.hasAudio === false) {
+    errors.push("成片缺少音轨（对白 / BGM 未混入）");
+  }
   const tolerance = Math.max(2, promise.expectedDuration * 0.15);
   if (probe.duration !== null && Math.abs(probe.duration - promise.expectedDuration) > tolerance) {
     errors.push(

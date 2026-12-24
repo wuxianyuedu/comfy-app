@@ -7,6 +7,7 @@
 // 具体实现拆在同目录的 options / project / actions 三个子 hook 里，这里只做组合。
 
 import type { SizeSpec } from "~/lib/media/size-presets";
+import type { BgmTrackInfo } from "~/lib/film/bgm-library";
 import type { SubtitleCue } from "~/lib/film/subtitles";
 
 import type { Film, ShotListItem } from "../film-studio-config";
@@ -23,7 +24,12 @@ export type FilmStudioController = {
   activeProjectId: string | null;
   /** 字幕校对页签：新增一条字幕。 */
   addSubtitleItem: () => void;
+  bgmFadeIn: number;
+  bgmFadeOut: number;
+  bgmLoop: boolean;
   bgmName: string | null;
+  bgmTracks: Array<BgmTrackInfo>;
+  bgmVolume: number;
   cancel: () => Promise<void>;
   /* 动作 */
   create: () => Promise<void>;
@@ -58,6 +64,11 @@ export type FilmStudioController = {
   /** 字幕校对页签：保存条目与样式预设。 */
   saveSubtitles: () => Promise<boolean>;
   script: string;
+  setBgmFadeIn: (value: number) => void;
+  setBgmFadeOut: (value: number) => void;
+  setBgmLoop: (value: boolean) => void;
+  setBgmName: (value: string | null) => void;
+  setBgmVolume: (value: number) => void;
   setImageWorkflowId: (value: string) => void;
   setScript: (value: string) => void;
   setShotSource: (source: FilmShotSource) => void;
@@ -95,11 +106,16 @@ export function useFilmStudio(): FilmStudioController {
   const project = useFilmStudioProjectShots();
   const actions = useFilmStudioActions({
     activeProjectId: project.activeProjectId,
+    bgmFadeIn: options.bgmFadeIn,
+    bgmFadeOut: options.bgmFadeOut,
+    bgmLoop: options.bgmLoop,
     bgmName: options.bgmName,
+    bgmVolume: options.bgmVolume,
     fps: options.fps,
     frames: options.frames,
     imageWorkflowId: options.imageWorkflowId,
     projectShotCount: project.projectShotCount,
+    refreshBgmLibrary: options.refreshBgmLibrary,
     script: options.script,
     setBgmName: options.setBgmName,
     size: options.size,
@@ -134,6 +150,16 @@ export function useFilmStudio(): FilmStudioController {
     subtitleOn: options.subtitleOn,
     setSubtitleOn: options.setSubtitleOn,
     bgmName: options.bgmName,
+    setBgmName: options.setBgmName,
+    bgmTracks: options.bgmTracks,
+    bgmVolume: options.bgmVolume,
+    setBgmVolume: options.setBgmVolume,
+    bgmFadeIn: options.bgmFadeIn,
+    setBgmFadeIn: options.setBgmFadeIn,
+    bgmFadeOut: options.bgmFadeOut,
+    setBgmFadeOut: options.setBgmFadeOut,
+    bgmLoop: options.bgmLoop,
+    setBgmLoop: options.setBgmLoop,
     ffmpegAvailable: options.ffmpegAvailable,
     film: actions.film,
     running: actions.running,

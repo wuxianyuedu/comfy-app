@@ -7,7 +7,7 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { Mock } from "vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { uploadBgm } from "~/lib/film/bgm-client";
+import { fetchBgmLibrary, uploadBgm } from "~/lib/film/bgm-client";
 import { vanillaApi } from "~/trpc/vanilla";
 
 import { FILM_SIZE } from "../film-studio-config";
@@ -28,6 +28,7 @@ vi.mock("../ToastProvider", () => ({
 }));
 
 vi.mock("~/lib/film/bgm-client", () => ({
+  fetchBgmLibrary: vi.fn(),
   uploadBgm: vi.fn(),
 }));
 
@@ -59,10 +60,12 @@ vi.mock("~/trpc/vanilla", () => ({
       saveSubtitles: { mutate: vi.fn() },
       composeSubtitles: { mutate: vi.fn() },
     },
+    workflow: { list: { query: vi.fn() } },
   },
 }));
 
 const mockedUpload = vi.mocked(uploadBgm);
+const mockedLibrary = vi.mocked(fetchBgmLibrary);
 
 /* tRPC 的 resolver 类型是 Resolver<...>（不是 vi.Mock），测试里按 Mock 取用。
  * 模块工厂已用 vi.fn() 替换该客户端；这里先按运行期判据确认拿到的是 mock，再收窄成 Mock。 */
@@ -79,6 +82,7 @@ const mockOf = (fn: unknown): Mock => {
 
 const vanilla = {
   skill: { list: { query: mockOf(vanillaApi.skill.list.query) } },
+  workflow: { list: { query: mockOf(vanillaApi.workflow.list.query) } },
   film: {
     list: { query: mockOf(vanillaApi.film.list.query) },
     detail: { query: mockOf(vanillaApi.film.detail.query) },
@@ -125,6 +129,7 @@ beforeEach(() => {
   getActiveIdMock.mockReturnValue(null);
   fetchProductionMock.mockResolvedValue(null);
   vanilla.skill.list.query.mockResolvedValue({ skills: [] });
+  vanilla.workflow.list.query.mockResolvedValue([]);
   vanilla.film.list.query.mockResolvedValue({
     films: [],
     ffmpegAvailable: true,
@@ -143,6 +148,7 @@ beforeEach(() => {
   });
   vanilla.film.saveSubtitles.mutate.mockResolvedValue({ ok: true });
   vanilla.film.composeSubtitles.mutate.mockResolvedValue({ ok: true, error: null });
+  mockedLibrary.mockResolvedValue([]);
 });
 
 afterEach(cleanup);
@@ -374,5 +380,51 @@ describe("useFilmStudio · 字幕校对", () => {
     });
     expect(vanilla.film.composeSubtitles.mutate).toHaveBeenCalledWith({ id: "f-1" });
     expect(toast.info).toHaveBeenCalledWith("字幕已重新烧录");
+  });
+});
+
+describe("useFilmStudio · BGM 曲库与参数", () => {
+  it("选曲 / 音量 / 淡入淡出 / 循环随 create 下发，上传后刷新曲库", async () => {
+    mockedUpload.mockResolvedValue("bgm-1_主题.mp3");
+    mockedLibrary.mockResolvedValue([
+      {
+        id: "preset:dusk",
+        ref: "preset:dusk",
+        name: "dusk",
+        label: "程序化配乐 · 黄昏",
+        source: "preset",
+        durationSec: 12,
+        tags: ["程序化"],
+        loop: true,
+        loopStartSec: 0,
+        loopEndSec: 12,
+      },
+    ]);
+    const { result } = renderHook(() => useFilmStudio());
+    await expect.poll(() => mockedLibrary).toHaveBeenCalled();
+    act(() => {
+      result.current.setBgmName("preset:dusk");
+      result.current.setBgmVolume(0.6);
+      result.current.setBgmFadeIn(1.5);
+      result.current.setBgmFadeOut(2);
+      result.current.setBgmLoop(false);
+    });
+    await act(async () => {
+      await result.current.create();
+    });
+    expect(vanilla.film.create.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        bgmName: "preset:dusk",
+        bgmVolume: 0.6,
+        bgmFadeIn: 1.5,
+        bgmFadeOut: 2,
+        bgmLoop: false,
+      }),
+    );
+    await act(async () => {
+      await result.current.uploadBgmFile(new File(["x"], "主题.mp3"));
+    });
+    expect(result.current.bgmName).toBe("bgm-1_主题.mp3");
+    expect(mockedLibrary).toHaveBeenCalledTimes(2);
   });
 });

@@ -28,7 +28,11 @@ export type FilmShot = {
 };
 
 export type Film = {
+  bgmFadeIn?: number;
+  bgmFadeOut?: number;
+  bgmLoop?: boolean;
   bgmName: string | null;
+  bgmVolume?: number;
   error: string | null;
   finalVideo: string | null;
   fps: number;

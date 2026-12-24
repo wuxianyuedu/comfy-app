@@ -312,3 +312,52 @@ describe("film.subtitles / saveSubtitles / composeSubtitles", () => {
     expect(composeFilmSubtitles).toHaveBeenCalledWith("film-done");
   });
 });
+
+describe("film.create / createFromProject · BGM 曲库参数", () => {
+  it("选曲 + 音量 / 淡入淡出 / 循环透传给编排层；越界音量入口拒绝", async () => {
+    await caller().create({
+      title: "T",
+      script: "S",
+      type: "short_video",
+      bgmName: "preset:dusk",
+      bgmVolume: 0.6,
+      bgmFadeIn: 1.5,
+      bgmFadeOut: 2,
+      bgmLoop: false,
+    });
+    expect(orchestrator.createFilm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        bgmName: "preset:dusk",
+        bgmVolume: 0.6,
+        bgmFadeIn: 1.5,
+        bgmFadeOut: 2,
+        bgmLoop: false,
+      }),
+    );
+    await expect(
+      codeOf(
+        caller().create({
+          title: "T",
+          script: "S",
+          type: "short_video",
+          bgmVolume: 9,
+        }),
+      ),
+    ).resolves.toBe("BAD_REQUEST");
+    expect(orchestrator.createFilm).toHaveBeenCalledTimes(1);
+
+    await caller().createFromProject({
+      projectId: "proj_1",
+      bgmName: "preset:night",
+      bgmVolume: 0.4,
+      bgmLoop: true,
+    });
+    expect(orchestrator.createFilmFromProject).toHaveBeenCalledWith(
+      expect.objectContaining({
+        bgmName: "preset:night",
+        bgmVolume: 0.4,
+        bgmLoop: true,
+      }),
+    );
+  });
+});

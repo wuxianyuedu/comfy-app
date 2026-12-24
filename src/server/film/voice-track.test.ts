@@ -113,11 +113,12 @@ describe("buildDialogueMixArgs", () => {
         "[d0][d1]amix=inputs=2:dropout_transition=0:normalize=0[dg];" +
         "[dg]asplit=2[dgout][dgsc];" +
         "[3:a][dgsc]sidechaincompress=threshold=0.01:ratio=12:attack=300:release=500[ducked];" +
-        "[dgout][ducked]amix=inputs=2:dropout_transition=0[a]",
+        "[dgout][ducked]amix=inputs=2:dropout_transition=0[a];" +
+        "[a]loudnorm=I=-16:TP=-1.5:LRA=11[al]",
       "-map",
       "0:v",
       "-map",
-      "[a]",
+      "[al]",
       "-c:v",
       "copy",
       "-c:a",
@@ -147,7 +148,8 @@ describe("buildDialogueMixArgs", () => {
       output: "/tmp/out.mp4",
       video: "/tmp/concat.mp4",
     });
-    expect(args).toContain("[1:a]amix=inputs=1:dropout_transition=0[a]");
+    const fc = args[args.indexOf("-filter_complex") + 1] ?? "";
+    expect(fc).toContain("[1:a]amix=inputs=1:dropout_transition=0[a]");
   });
 
   it("没有任何音轨时只复制画面", () => {
@@ -166,6 +168,28 @@ describe("buildDialogueMixArgs", () => {
       "copy",
       "/tmp/out.mp4",
     ]);
+  });
+
+  it("BGM 循环、音量与淡入淡出进入输入参数与滤镜图", () => {
+    const args = buildDialogueMixArgs({
+      bgm: "/tmp/bgm.mp3",
+      bgmVolume: 0.5,
+      bgmFadeIn: 1,
+      bgmFadeOut: 2,
+      bgmLoop: true,
+      duration: 10,
+      dialogueTracks: [{ file: "/tmp/a.mp3", start: 0 }],
+      ducking: false,
+      loudnorm: false,
+      output: "/tmp/out.mp4",
+      video: "/tmp/concat.mp4",
+    });
+    expect(args).toContain("-stream_loop");
+    expect(args[args.indexOf("-stream_loop") + 1]).toBe("-1");
+    const fc = args[args.indexOf("-filter_complex") + 1] ?? "";
+    expect(fc).toContain("[2:a]volume=0.5,afade=t=in:st=0:d=1.00,afade=t=out:st=8.00:d=2.00[bgm]");
+    expect(fc).not.toContain("loudnorm");
+    expect(args).toContain("[a]");
   });
 
   it("BGM 音量倍率、关闭闪避与 loudnorm 进入滤镜图", () => {

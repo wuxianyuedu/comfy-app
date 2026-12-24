@@ -4,6 +4,7 @@
 import { Music } from "lucide-react";
 
 import { TruncatedText } from "~/components/ui/truncated-text";
+import { bgmDisplayName } from "~/lib/film/bgm-library";
 import { VIDEO_CLIPS } from "./film-studio-config";
 
 type FilmStudioTimelineProps = {
@@ -73,7 +74,7 @@ export const FilmStudioTimeline = ({
               size={16}
             />
             <TruncatedText className="text-primary-strong text-4xs truncate">
-              {bgmName ?? "背景音乐 · 氛围感配乐"}
+              {bgmDisplayName(bgmName) ?? "背景音乐 · 氛围感配乐"}
             </TruncatedText>
           </div>
         </div>

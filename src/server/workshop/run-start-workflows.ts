@@ -3,6 +3,7 @@ import type { RunStartInput } from "~/lib/production/run-control";
 import { normalizeProductionRun } from "~/lib/production/run-types";
 import {
   normalizeProjectWorkflowDefaults,
+  resolveRunTtsWorkflowId,
   resolveRunWorkflowSelection,
   runStartWorkflowError,
 } from "~/lib/production/workflow-defaults";
@@ -57,5 +58,10 @@ export async function prepareStartRunInput(
     ...input,
     imageWorkflowId: selection.imageWorkflowId,
     videoWorkflowId: selection.videoWorkflowId,
+    ttsWorkflowId: resolveRunTtsWorkflowId({
+      current: current.ttsWorkflowId,
+      defaults: selection.defaults,
+      input: input.ttsWorkflowId,
+    }),
   };
 }

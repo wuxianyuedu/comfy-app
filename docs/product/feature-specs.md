@@ -1196,7 +1196,8 @@
   comfy-mcp 同口径保守判定（探针不可用不冒充通过）；⑥ 用户点「下载并导入」后才落工作流库，
   可选同一步写入项目默认工作流；⑦ run.start 缺省取项目默认（图像 / 视频 / 对口型 / TTS），
   缺图类或视频类、或 id 指向已删除 / 停用 / 他人工作流时在写 run 前抛可行动错误，列出缺类与
-  选择入口，不再跑到中段才失败。
+  选择入口，不再跑到中段才失败；TTS 工作流同样按「入参 → run 现值 → 项目默认」解析并随 run 落库，
+  建片时落到逐镜 `ttsWorkflowId` / `ttsParams`（音色取角色 `voiceId`），自主成片因此默认有配音。
 - 落点：`src/lib/workshop/anime-workflow-pack.ts` + 同目录用例；
   `src/server/api/routers/workflow-anime.ts`、`src/server/api/routers/project.ts`（项目默认读写）、
   `src/server/agent/run-start-workflows.ts` 与 `src/server/workshop/run-start-workflows.ts`（启动前校验）、
@@ -1503,7 +1504,10 @@
   **如实提示**「本次仅产出合成清单」，不静默降级；工坊 MCP 的
   `workshop_compose_final(render:true)` 也走同一条 `composeFilm` 管线（`workshop-compose.ts`），
   支持分辨率/帧率并复用已有镜头片段；
-  BGM 上传 / 选择有独立入口（`/api/film/bgm`）。
+  BGM 入口 `/api/film/bgm` 同时提供上传（POST）与曲库列表（GET：内置 `preset:dusk` / `preset:night`
+  程序化预设 + 上传曲目，带名字 / 时长 / 标签 / 循环点）；成片持久化 `bgmName` / `bgmVolume` /
+  `bgmFadeIn` / `bgmFadeOut` / `bgmLoop`，混音时循环输入（`-stream_loop -1`）、音量、淡入淡出进入滤镜图；
+  自主 run 建片未显式指定 BGM 时默认使用程序化配乐 `preset:dusk`；成片视图右栏可选曲、调音量 / 淡入淡出、设循环。
 - 字幕轨与样式：字幕文本只来自镜头台词（`dialogue`），没有台词时不出字幕且交付自检只记一条告警，
   绝不回退场景标题或生图提示词；独立字幕轨按「一句台词一条」生成，时间轴优先按 TTS / 配音词轴对齐，
   缺词轴时按句长在镜头时长内分配（源码 `src/lib/film/subtitles.ts`）。成片级统一烧录并写出整片 SRT
@@ -2810,14 +2814,17 @@
 
 #### FR-QA-06 合成质量口径
 
-- 状态：ffprobe 产物闸、逐镜配音混音、TTS 任务回写、交付承诺/观感自检、独立字幕轨（台词唯一来源 / 一句一条 / 词轴对齐 / 样式预设 / 校对页签 / 单独重烧）与烧录失败显性化已上线。
+- 状态：ffprobe 产物闸、逐镜配音混音、TTS 任务回写、项目默认 TTS / 角色 voiceId 贯通自主 run 建片、BGM 曲库与音量 / 淡入淡出 / 循环、统一 loudnorm 响度读数、交付承诺/观感自检、独立字幕轨（台词唯一来源 / 一句一条 / 词轴对齐 / 样式预设 / 校对页签 / 单独重烧）与烧录失败显性化已上线。
 - 需求：成片可交付：能播、时长对、缺镜不可合成、有黑帧 / 静音校验；有配音的镜头对白轨按起点对齐、与 BGM 分开混，静音镜可缺席。
 - 行为与验收：① 产出文件能播，时长按同一条转场时间线计算——默认每镜硬切，仅成片首镜淡入、末镜淡出各 0.5 秒（整片级，不是逐镜）；
   逐镜 `transition` 真正生效：`cut` 直接拼接、`dissolve` 相邻两镜 0.5 秒叠化（`xfade`，占下一镜开头）、`fade` 镜间插 0.4 秒黑场；
   尾帧接力链上的镜头强制 `cut`；硬切时相邻镜头之间无淡变黑场；
   ② **缺任一镜头的 `clipUrl` 时不可进入合成**（不是合成出一部缺镜的片）；
   ③ 合成失败能定位到「哪一镜没就绪」；④ 成片有基础校验（黑帧 / 静音 / 分辨率不符）；
-  ⑤ 工坊阶段⑥（客户端清单）与 `film`（服务端 MP4）**两条链路不混用**，且⑥有「去成片」的出口指引。
+  ⑤ 工坊阶段⑥（客户端清单）与 `film`（服务端 MP4）**两条链路不混用**，且⑥有「去成片」的出口指引；
+  ⑥ 成片默认过 EBU 响度归一（`loudnorm`），自检用 `loudnorm` 回读整片 LUFS 并写进质检日志；
+  有对白 / BGM 却缺音轨时交付自检硬失败。自主 run 建片透传项目默认 `ttsWorkflowId` 与角色 `voiceId`
+  生成逐镜配音载荷，默认带程序化 BGM。
 - 落点（现状）：`src/server/film/compose-film.ts`（真合成）、
   `src/components/workshop/FinalComposer.tsx`（清单）
 
@@ -3708,4 +3715,6 @@
 - 落点：`scripts/renderer/blender/engine/music.py`、`engine/score.py`、
   `scripts/renderer/blender/score.py`、`src/lib/codefilm/contract-schema.ts`、
   `src/lib/codefilm/draft-edit.ts`、`src/server/codefilm/compose-codefilm.ts`、
-  `src/components/studio/codefilm/AssetPalette.tsx`、`CodeFilmWorkspace.tsx`。
+  `src/components/studio/codefilm/AssetPalette.tsx`、`CodeFilmWorkspace.tsx`；
+  工坊成片复用同一组 `dusk` / `night` 预设名，由 `src/server/film/bgm-procedural.ts` 以确定性
+  48kHz 立体声 WAV 合成并提供 `preset:` 曲库条目（无 Blender 也可用）。

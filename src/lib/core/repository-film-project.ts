@@ -97,7 +97,11 @@ export class FilmRepository extends DrizzleRepository<FilmProject> {
 
   override async create(
     input: {
+      bgmFadeIn?: number;
+      bgmFadeOut?: number;
+      bgmLoop?: boolean;
       bgmName?: string | null;
+      bgmVolume?: number;
       fps: number;
       framesPerShot: number;
       /** 关联的统一项目 id（proj_*）；纯文本自由建片时为空。 */
@@ -132,6 +136,10 @@ export class FilmRepository extends DrizzleRepository<FilmProject> {
         subtitleOn: input.subtitleOn,
         wordSubtitleOn: input.wordSubtitleOn ?? true,
         bgmName: input.bgmName ?? null,
+        bgmVolume: input.bgmVolume ?? 0.35,
+        bgmFadeIn: input.bgmFadeIn ?? 0,
+        bgmFadeOut: input.bgmFadeOut ?? 0,
+        bgmLoop: input.bgmLoop ?? true,
         status: "PARSING",
       })
       .returning();

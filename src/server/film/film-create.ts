@@ -10,7 +10,6 @@ import { db } from "~/lib/db";
 import {
   filmRepository,
   filmShotRepository,
-  skillRepository,
   workflowTemplateRepository,
 } from "~/lib/core/repository";
 import { logger } from "~/lib/core/logger";
@@ -33,6 +32,8 @@ import { appendFilmLog } from "./film-log";
 import { parseScriptToShots } from "./film-script";
 import type { CreateFilmInput, FilmShotInput } from "./film-types";
 import { resolveVoice, ttsParamsOf } from "./voice-track";
+import { resolveProjectBgm, resolveProjectTtsWorkflowId } from "./film-project-audio-defaults";
+import { resolveCreateFilmStyle, resolveProjectPromptExtras } from "./film-create-style";
 
 // production.shots 是 JSON 列（unknown）：只判「是数组」这层，元素形状由写入端
 // 保证、读侧 draft-integrity 判（认不出就丢等于静默删数据）。
@@ -103,7 +104,11 @@ function shotParamsOf(args: PersistFilmArgs, shot: FilmShotInput): Record<string
 }
 
 type PersistFilmArgs = {
+  bgmFadeIn?: number;
+  bgmFadeOut?: number;
+  bgmLoop?: boolean;
   bgmName?: string | null;
+  bgmVolume?: number;
   fps: number;
   framesPerShot: number;
   imageWorkflowId: string;
@@ -140,6 +145,10 @@ async function persistFilmWithShots(args: PersistFilmArgs): Promise<string> {
           subtitleOn: args.subtitleOn,
           wordSubtitleOn: args.wordSubtitleOn ?? true,
           bgmName: args.bgmName ?? null,
+          bgmVolume: args.bgmVolume,
+          bgmFadeIn: args.bgmFadeIn,
+          bgmFadeOut: args.bgmFadeOut,
+          bgmLoop: args.bgmLoop,
         },
         tx,
       );
@@ -188,34 +197,6 @@ async function selectionFor(opts: {
   });
 }
 
-/** 风格锚（skill slug）→ 提示词 / 负面；建片两条入口共用，查不到只保留 slug 不报错。 */
-async function resolveStyleAnchor(styleSlug?: string | null): Promise<{
-  negative?: string;
-  prompt?: string;
-}> {
-  if (styleSlug === undefined || styleSlug === null || styleSlug === "") {
-    return {};
-  }
-  const skill = await skillRepository.findBySlug(styleSlug);
-  if (!skill) {
-    return {};
-  }
-  return { prompt: skill.promptTemplate || undefined, negative: skill.negativePrompt ?? undefined };
-}
-
-/** 风格锚 + 视觉圣经 / 负面清单 → 剧本分镜提示词附加项（视觉圣经与风格锚同层汇入）。 */
-async function resolveCreateFilmStyle(
-  input: CreateFilmInput,
-): Promise<{ styleNegative?: string; stylePrompt?: string }> {
-  const anchor = await resolveStyleAnchor(input.styleSlug);
-  const visualBible = input.visualBible?.trim() ?? "";
-  const negativeExtra = input.negativeExtra?.trim() ?? "";
-  return {
-    stylePrompt: [anchor.prompt, visualBible].filter(Boolean).join(", ") || undefined,
-    styleNegative: [anchor.negative, negativeExtra].filter(Boolean).join(", ") || undefined,
-  };
-}
-
 /** 自由建片的持久化入参（缺省值集中于此，避免 createFilm 分支数超阈）。 */
 function buildCreateFilmPersistArgs(
   input: CreateFilmInput,
@@ -238,6 +219,10 @@ function buildCreateFilmPersistArgs(
     framesPerShot: context.framesPerShot,
     subtitleOn: input.subtitleOn ?? true,
     bgmName: input.bgmName ?? null,
+    bgmVolume: input.bgmVolume,
+    bgmFadeIn: input.bgmFadeIn,
+    bgmFadeOut: input.bgmFadeOut,
+    bgmLoop: input.bgmLoop,
     videoWorkflowId: input.videoWorkflowId ?? "",
     imageWorkflowId: input.imageWorkflowId ?? "",
     ttsWorkflowId: input.ttsWorkflowId ?? null,
@@ -281,7 +266,11 @@ export async function createFilm(input: CreateFilmInput) {
 }
 
 export type CreateFilmFromProjectInput = {
+  bgmFadeIn?: number;
+  bgmFadeOut?: number;
+  bgmLoop?: boolean;
   bgmName?: string | null;
+  bgmVolume?: number;
   fps?: number;
   framesPerShot?: number;
   /** 文生视频镜头合成首帧用的图类工作流 id。 */
@@ -311,30 +300,6 @@ export type CreateFilmFromProjectInput = {
   workflowSource?: SelectionSource;
 };
 
-/** 解析视觉圣经与额外负面清单（入参优先，缺省沿用 production 同名列）。 */
-function resolveFilmPromptExtras(
-  input: CreateFilmFromProjectInput,
-  row: Awaited<ReturnType<typeof productionRepository.getForUser>>,
-) {
-  return {
-    visualBible: input.visualBible ?? row?.visualBible ?? "",
-    negativeExtra: input.negativeExtra ?? row?.negativeExtra ?? "",
-  };
-}
-
-/** 项目建片的提示词附加项：风格锚与视觉圣经 / 禁止清单按同层顺序汇入。 */
-async function resolveProjectPromptExtras(
-  input: CreateFilmFromProjectInput,
-  row: Awaited<ReturnType<typeof productionRepository.getForUser>>,
-) {
-  const base = resolveFilmPromptExtras(input, row);
-  const style = await resolveStyleAnchor(input.styleSlug);
-  return {
-    visualBible: [style.prompt, base.visualBible.trim()].filter(Boolean).join(", "),
-    negativeExtra: [style.negative, base.negativeExtra.trim()].filter(Boolean).join(", "),
-  };
-}
-
 /** 组装建片持久化入参（缺省值集中于此，避免主流程圈复杂度超阈）。 */
 function buildProjectFilmPersistInput(
   input: CreateFilmFromProjectInput,
@@ -345,8 +310,10 @@ function buildProjectFilmPersistInput(
     selection: Awaited<ReturnType<typeof selectionFor>>;
     shotInputs: Array<FilmShotInput>;
     sizeSpec: ReturnType<typeof toSizeSpec>;
+    ttsWorkflowId: string | null;
   },
 ) {
+  const bgm = resolveProjectBgm(input);
   return {
     userId: input.userId,
     projectId: input.projectId,
@@ -358,10 +325,10 @@ function buildProjectFilmPersistInput(
     fps: resolved.fps,
     framesPerShot: resolved.framesPerShot,
     subtitleOn: input.subtitleOn ?? true,
-    bgmName: input.bgmName ?? null,
+    ...bgm,
     videoWorkflowId: input.videoWorkflowId ?? "",
     imageWorkflowId: input.imageWorkflowId ?? "",
-    ttsWorkflowId: input.ttsWorkflowId ?? null,
+    ttsWorkflowId: resolved.ttsWorkflowId,
     wordSubtitleOn: input.wordSubtitleOn ?? true,
     shotInputs: resolved.shotInputs.map((shot) => ({
       ...shot,
@@ -390,6 +357,7 @@ export async function createFilmFromProject(input: CreateFilmFromProjectInput) {
   const sizeSpec = toSizeSpec(input.size ?? FILM_COMPOSE_SIZE);
   const fps = input.fps ?? 16;
   const framesPerShot = input.framesPerShot ?? 49;
+  const ttsWorkflowId = resolveProjectTtsWorkflowId(input.ttsWorkflowId, row?.workflowDefaults);
 
   /* 角色声音绑定的唯一入口（ISSUE #5213）：草稿里的 characters 是外来 JSON，
    * 用**读侧** schema 收一遍再喂归一器（保留持久化的提示词；写侧 schema 会把
@@ -468,6 +436,7 @@ export async function createFilmFromProject(input: CreateFilmFromProjectInput) {
       selection,
       shotInputs,
       sizeSpec,
+      ttsWorkflowId,
     }),
   );
 

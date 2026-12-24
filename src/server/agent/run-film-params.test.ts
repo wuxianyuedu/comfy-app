@@ -46,6 +46,7 @@ const RUN = normalizeProductionRun({
   fps: 24,
   imageWorkflowId: "wf_img",
   videoWorkflowId: "wf_vid",
+  ttsWorkflowId: "wf_tts",
 });
 
 beforeEach(() => {
@@ -65,6 +66,7 @@ describe("execFilm / execVideos · 成片参数贯通", () => {
         projectId: "p1",
         videoWorkflowId: "wf_vid",
         imageWorkflowId: "wf_img",
+        ttsWorkflowId: "wf_tts",
         visualBible: "冷蓝夜景",
         negativeExtra: "no neon",
         styleSlug: "anime",
@@ -90,6 +92,7 @@ describe("execFilm / execVideos · 成片参数贯通", () => {
         userId: "u1",
         projectId: "p1",
         shotIds: ["a"],
+        ttsWorkflowId: "wf_tts",
         visualBible: "冷蓝夜景",
         negativeExtra: "no neon",
         styleSlug: "anime",
@@ -109,5 +112,6 @@ describe("execFilm / execVideos · 成片参数贯通", () => {
     expect(called.styleSlug).toBeUndefined();
     expect(called.size).toBeUndefined();
     expect(called.fps).toBeUndefined();
+    expect(called.ttsWorkflowId).toBeUndefined();
   });
 });
