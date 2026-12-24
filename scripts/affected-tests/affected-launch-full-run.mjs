@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本：无类型消费方，tsc 面在 src/**
 /**
  * affected-launch-full-run.mjs — 显式全量档（`--full`）那一格（ISSUE #1393 的签字出口）。
  *
