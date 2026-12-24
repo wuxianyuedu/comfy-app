@@ -1,5 +1,5 @@
 /**
- * 「Playwright 的浏览器在不在」那一层 —— 给「E2E 之前」那一步用（ISSUE #1961）。
+ * 「Playwright 的浏览器在不在」那一层 —— 给「E2E 之前」那一步用。
  *
  * ## 它为什么是一份独立文件（而不是留在 `ci-toolchain-selfcheck.mjs` 里）
  *
@@ -39,6 +39,21 @@
  * 幂等：`playwright install` 对已存在的版本是 no-op（实测秒级返回）。
  */
 import { readdirSync } from "node:fs";
+import {
+  DEFAULT_DOWNLOAD_TIMEOUT_MS,
+  playwrightInstallHintFacts,
+  playwrightInstallHints,
+  playwrightDownloadRoots,
+  playwrightHostsToTry,
+} from "./ci-toolchain-browser-hints.mjs";
+
+export {
+  DEFAULT_DOWNLOAD_TIMEOUT_MS,
+  playwrightInstallHintFacts,
+  playwrightInstallHints,
+  playwrightDownloadRoots,
+  playwrightHostsToTry,
+};
 
 /* 探测那一层（「这个根到不到得了」）按职责拆到了 `ci-toolchain-browser-reach.mjs`
  * —— 本文件 900 行的硬闸（§12.6 R5）不容许它继续长在这里，而那一段的**消费者**
@@ -137,7 +152,7 @@ export function playwrightOnly({
   section = noopSection,
 } = {}) {
   section("playwright");
-  /* **先按落点判一次，装过的就不装**（ISSUE #1961 第三跑）。
+  /* **先按落点判一次，装过的就不装**。
    *
    * 这不是省时间，是**让这一格在「网络不通」时仍然是绿的**：自托管节点是台长期存在的
    * 机器，浏览器一旦落地就一直在那儿，而下一次跑并不需要重新下载。原先是无条件
@@ -162,7 +177,7 @@ export function playwrightOnly({
   /* ⚠️ `pickRoots` 缺省是**活的**：把 `probe` 绑进去（`pickPlaywrightRoots` 自己的
    * `probe` 缺省是「一个都不量」，那是给判据用的安静档 —— 见它的头注）。少了这一行，
    * 「先量一次再挑根」那条路**永远不会走**，而装这一步看起来一切正常。 */
-  /* ── **先试一次「自己拉」**（ISSUE #1959 第七跑）──
+  /* ── **先试一次「自己拉」**──
    *
    * 上面那一支只在**那一件齐了**时提前返回；不齐时此前直接交给 `playwright install`，
    * 而它这条路上有一个结构性的短板：**它的重试没有续传**（`browserFetcher.ts` 每次
@@ -226,7 +241,7 @@ export function playwrightOnly({
     }
     /* 失败之后**当场量一次**「这台机器到底出得去哪些域名」。
      *
-     * 这是本格最贵的一次教训（ISSUE #1961 第四跑）：镜像那一行是**在别处**量出来能用的
+     * 这是本格最贵的一次教训：镜像那一行是**在别处**量出来能用的
      * （`cdn.npmmirror.com` 回 200、15s 收到 99 MiB），而它在**这台节点**上照旧
      * `timed out after 120000ms` —— 于是「换个镜像」这个动作**看起来做了、实际没解决**，
      * 下一次红的形态与前一次逐字相同，只换了个域名。
@@ -301,282 +316,6 @@ function noopSection() {}
  * 在 Playwright 里（`+(PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT || "0") ||
  * NET_DEFAULT_TIMEOUT`），本仓不重实现它 —— 这里只拿它当那条线的位置。
  */
-export const DEFAULT_DOWNLOAD_TIMEOUT_MS = 30_000;
-
-/**
- * 装浏览器失败时那几条**读数**（而不是又一句「网络不通或磁盘满」）。
- *
- * ## 现场（`cnb-rkr-1k510rsgg` 的 `浏览器安装` stage）
- *
- * 下载卡在这一句上：
- *
- *     （原文）Error: Request to https://cdn.playwright.dev/builds/cft/153.0.8010.12/win64/
- *     （原文）chrome-win64.zip timed out after 30000ms
- *
- * 那时这一步还退 0（退出码被守卫吞掉，见本笔的姐妹修法），所以「为什么没装上」
- * 在整条构建日志里一个字都读不到 —— 而 E2E 会照旧报缺件，两个读数互相矛盾。
- *
- * ## 为什么这两个成因必须分开
- *
- * `timed out after 30000ms` 里的 30s 是 Playwright 的默认**套接字**超时
- * （`NET_DEFAULT_TIMEOUT`），而包是 180 MiB —— 在慢链路上它不是「这个地址不通」
- * 的结论，是「这一次没量完」。两者的处置相反：
- *
- *   · 换镜像：`PLAYWRIGHT_DOWNLOAD_HOST=<镜像根>`；
- *   · 放宽多久算超时：`PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT=<更大的数>`。
- *
- * 两个都是 Playwright 自己的环境变量，本仓不发明第二套（§12.18）。
- * 只有真撞上「下载失败」字样时才打 —— 别的失败形态（pnpm 不可用、盘满）不需要
- * 这两条建议，凑上去只会让人往错的方向看。
- *
- * ⚠️ 到第四跑之后这两条建议只是**兜底的**：真要说下一步，看的是
- * `playwrightReachability()` 那份现场实测 —— 「哪个根到得了」只有从这台机器上
- * 量出来才算数（`cdn.npmmirror.com` 在别处量得到、在这台节点上照旧超时）。
- *
- * ## ⚠️ 读数必须知道**哪些动作已经做过了**（ISSUE #1966 的续集）
- *
- * `out` 只是 Playwright 打的字，它答不出「这个出口是不是早就走过了」。于是这里
- * 曾对着**已经配好的** `.cnb.yml` 逐字建议「配 `PLAYWRIGHT_DOWNLOAD_HOST`」与
- * 「放宽到 `120000`」—— 而现场那一跑两个都配了、失败的**正是**那个根、
- * 超时**就是** 120000ms：
- *
- *     （现场 `cnb-ald-1k51g8dt9`）下载根由 PLAYWRIGHT_DOWNLOAD_HOST 指定：
- *     https://cdn.npmmirror.com/binaries/playwright ……
- *     Error: Request to <同一个 URL> timed out after 120000ms
- *     读数：30s 是默认套接字超时（**错的，这次是 120s**）
- *     读数：放宽：PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT=120000（**已经就是它**）
- *
- * 「读数指向下一动作」是这一格反复栽的那条（§13.5.3.5.1）：把人指回一个**做过的**
- * 动作，比不给建议更贵 —— 他会照着做一遍、形状逐字不变地再红一次。所以调用方把
- * 「这一次生效的值」传进来（{@link playwrightInstallHintFacts}），话术按**已做的
- * 动作**分岔：做过的点名为「已经做过了」，只剩没做过的那些才给出去。
- *
- * @param {string} out `playwright install` 的输出
- * @param {{timeoutMs?: number | null, host?: string | null}} [facts]
- *   见 {@link playwrightInstallHintFacts}。`timeoutMs` 是 `PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT`
- *   解析出的**生效值**（`null` = 它没生效 / 解析不出，**不是**「等于缺省」），
- *   `host` 是配着的 `PLAYWRIGHT_DOWNLOAD_HOST`（`null` / 缺席 = 没配）。
- * @returns {string[]}
- */
-export function playwrightInstallHints(out, facts = {}) {
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  const text = out ?? "";
-  if (!/Failed to download|Download failure|timed out after/.test(text)) {
-    return [];
-  }
-  const observed = observedTimeoutMs(text) ?? facts.timeoutMs ?? null;
-  const host = stringOrNull(facts.host);
-  const urls = [
-    ...new Set(
-      [...text.matchAll(/Request to (?<url>\S+?) timed out/g)].map((m) => m.groups?.url ?? ""),
-    ),
-  ];
-  /* `Downloading … from <url>` 里给的是**真资源 URL**（根 + `builds/cft/<版本>/<档>/<包>`），
-   * 而配置面给的是**根** —— 拿前者去和 `PLAYWRIGHT_DOWNLOAD_HOST` 比逐字比对恒不相等
-   * （这个形态真的错过一次：话术于是把「配了根、且正是它失败」读成了「还没配」）。 */
-  const triedRoots = [
-    ...new Set(
-      [...text.matchAll(/Downloading (?:[^\n]+?) from (?<root>\S+)/g)]
-        .map((m) => downloadRootOf(m.groups?.root ?? ""))
-        .filter((h) => typeof h === "string"),
-    ),
-  ];
-  /* 「试过的根全是 Playwright 内置那一族」——现场那次正是它：5 条
-   * `Downloading … from cdn.playwright.dev` 之后 `Download failure, code=1`。
-   * 判的是**试过的根**（摘不到时退回「配着的那个根」，再退回「没有」）。 */
-  const triedForFamily = triedRoots.length > 0 ? triedRoots : host ? [host] : [];
-  const sameFamily = triedForFamily.length > 0 && triedForFamily.every(isPlaywrightFamilyRoot);
-  /* 配了一个根、而它正是被反复试的那一个 —— 这一档下「配一个根」这条出口已经是
-   * 既成事实，话术不许再把它当建议给出去。 */
-  const configuredRootFailed = host !== null && triedForFamily.includes(host);
-  return [
-    "---- 下载现场（供定位，非报错）----",
-    ...(urls.length > 0
-      ? urls.map((u) => `  超时的地址: ${u}`)
-      : ["  （没有摘到 'Request to … timed out' 那一行，见上面的原文）"]),
-    ...(observed === null
-      ? [
-          "  超时值没有从输出里摘到（Playwright 换了话术 / 输出被截断）——",
-          "  别按缺省的 30s 去读这一跑：`.cnb.yml` 给过的值以它为准。",
-        ]
-      : [
-          `  这一次生效的套接字超时是 ${observed}ms（Playwright 的 ` +
-            "`NET_DEFAULT_TIMEOUT` 缺省 30000ms）——",
-          "  它只关「多久放弃」，不是「这个地址不通」的结论：大包在慢链路上会被它按时掐断。",
-        ]),
-    ...hintActions({
-      sameFamily,
-      configuredRootFailed,
-      host,
-      triedRoots,
-      timeoutRaised: observed !== null && observed > DEFAULT_DOWNLOAD_TIMEOUT_MS,
-    }),
-    "  所有出口都只关「走哪条链路 / 多久放弃」，不改「装完能起才放行」那条判据。",
-    "------------------------------------",
-  ];
-}
-
-/**
- * 「这一跑里已经做过的动作」—— {@link playwrightInstallHints} 的话术据此分岔。
- *
- * ## 两条出口各自判一次「做过了没有」
- *
- *   · **换镜像**（`PLAYWRIGHT_DOWNLOAD_HOST`）—— 已配上时不再建议配，改说「要换就换
- *     这一行」（现场 `cnb-ald-1k51g8dt9` 就是配着的那个根失败了）；
- *   · **放宽超时**（`PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT`）—— 已经高于缺省
- *     （`DEFAULT_DOWNLOAD_TIMEOUT_MS`）时不再建议放宽：那正是现场那一跑「照它做、
- *     形状逐字不变地再红一次」的来源（它建议 `=120000`，而当时**就是** 120000）。
- *
- * 两档都不做时（没配根、超时还是缺省）照旧给全 —— 那才是真的还没走过。
- *
- * ⚠️ `configuredRootFailed` 压过其余两档：配着的根就是失败的那一个时，「换镜像」这条
- * 已不是「配一个根」而是「换掉它」，而剩下的出路在宿主机 / 网络侧
- * （换根 / 代理 / 预装进落点）。
- *
- * @param {{sameFamily: boolean, configuredRootFailed: boolean, host: string | null,
- *          triedRoots: string[], timeoutRaised: boolean}} ctx
- * @returns {string[]}
- */
-function hintActions({ sameFamily, configuredRootFailed, host, triedRoots, timeoutRaised }) {
-  if (configuredRootFailed) {
-    return [
-      `  配着的下载根就是失败的那一个（${host}）—— 这一跑里那两条常用出口${
-        timeoutRaised ? "**都已经做过了**" : "**已经做过一条**"
-      }：`,
-      "    · PLAYWRIGHT_DOWNLOAD_HOST **已经配了**（就是上面那一个）—— 要换只换这一行；",
-      ...(timeoutRaised
-        ? [
-            "    · 放宽套接字超时（`PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT`）**也做过了**",
-            "      （现场那一次就是放宽之后的读数），照它再做一遍不会有任何变化 ——",
-            "      它只关「多久放弃」，不改「字节能不能流」这件事。",
-          ]
-        : [
-            "    · 放宽套接字超时（`PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT`）**还没做过**",
-            "      （上面那个数还是缺省档）—— 可以先试一档，但别指望它：它只关「多久放弃」，",
-            "      不改「字节能不能流」这件事。",
-          ]),
-      "  这一档的成因是**连上了但 0 字节**（握手能成、大 body 停住，典型是代理 / MTU），",
-      "  所以剩下的出路在宿主机 / 网络侧，不在仓库里（下一步只有人能做）：",
-      "    · **换一个这台节点真能到的根** —— 用上面那份「下载根探测」里判通的那一个，",
-      "      写到 `.cnb.yml` 的 `浏览器安装` stage 的 `PLAYWRIGHT_DOWNLOAD_HOST` 上；",
-      "    · 或给这台节点配内网代理 / 放行镜像域；",
-      "    · 或**预先把 chromium-headless-shell 装进落点** —— 装过一次之后这一格就",
-      "      再也不碰网络（长期存在的机器上这是最省事的一条，",
-      "      落点见 `playwrightBrowsersRoot()`）。",
-    ];
-  }
-  if (sameFamily) {
-    return [
-      "  试过的根全是 " +
-        "cdn.playwright.dev / playwright.download.prss.microsoft.com 这一族" +
-        `（Playwright 的内置镜像**同族**，共试了 ${triedRoots.length} 条）——`,
-      "  这一族一起不通时，它自己的重试等于没有回退（实测 5 次全落在同一个域名族上）。",
-      "  这一档的出路是**从外面给一个能通的镜像根**，而不是再放宽多久算超时：",
-      "    · PLAYWRIGHT_DOWNLOAD_HOST=<镜像根>（配到 stage 的 env 上，本仓会优先用它）",
-    ];
-  }
-  return [
-    host
-      ? `  下载根**已经配了**（${host}）；要换只换这一行，别去动超时那个数字。`
-      : "  下载根 还没配 —— 这一档的出路是**从外面给一个能通的镜像根**。",
-    "  两条出口（都是 Playwright 自己的环境变量，本仓不发明第二套）：",
-    ...(host
-      ? ["    · 换一个能到的根：改 `PLAYWRIGHT_DOWNLOAD_HOST`（`浏览器安装` stage 的 env）"]
-      : ["    · 配镜像：PLAYWRIGHT_DOWNLOAD_HOST=<镜像根>（配到 stage 的 env 上）"]),
-    ...(timeoutRaised
-      ? [
-          "    · 放宽超时**这一跑已经做过了**（上面那个数比缺省的 30000ms 大）——" +
-            " 照它再做一遍不会有任何变化",
-        ]
-      : [
-          "    · 放宽：PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT=<更大的数>（缺省 30000ms 是套接字超时）",
-        ]),
-  ];
-}
-
-/**
- * 「这次失败时，那几个相关的值各是多少」—— 从 env 里取，唯一一处。
- *
- * `timeoutMs` 只认**解析得出的正数**：与 Playwright 自己的算法逐字同口径
- * （`+(v || "0") || NET_DEFAULT_TIMEOUT`）—— 拿 `0` / 空 / 非数字当真值会让话术
- * 报一个 Playwright 根本没用的数，而话术里那个数字必须与现场对得上。
- *
- * @param {Record<string, string | undefined>} env
- * @returns {{timeoutMs: number | null, host: string | undefined}}
- */
-export function playwrightInstallHintFacts(env = {}) {
-  const raw = env.PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT;
-  const parsed = Number(raw ?? "");
-  return {
-    timeoutMs: Number.isFinite(parsed) && parsed > 0 ? parsed : null,
-    host: env.PLAYWRIGHT_DOWNLOAD_HOST,
-  };
-}
-
-/**
- * 输出里那条 `timed out after <N>ms` 的 N —— 摘不到回 `null`。
- *
- * 它比 env 里的值**更权威**：它说的是这一跑**实际**用上的那个数（env 可能没传进
- * 子进程、也可能是 Playwright 自己的缺省），而话术里那个数字必须与现场对得上。
- *
- * @param {string} text
- * @returns {number | null}
- */
-function observedTimeoutMs(text) {
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  const m = /timed out after (?<ms>\d+)ms/.exec(text ?? "");
-  if (!m) {
-    return null;
-  }
-  const n = Number(m.groups?.ms);
-  return Number.isFinite(n) ? n : null;
-}
-
-/**
- * 这个根是不是 Playwright **自己那一族**（三个内置 CDN 的域名）。
- *
- * 判它只有一个用途：把「缺的是一条能通的**镜像**根」与「这条镜像也到不了」分开 ——
- * 两档的下一动作完全不同（前者配一行，后者在宿主机侧）。
- *
- * @param {string} root
- * @returns {boolean}
- */
-function isPlaywrightFamilyRoot(root) {
-  try {
-    return /(?:^|\.)(?:playwright\.dev|prss\.microsoft\.com)$/.test(new URL(root).hostname);
-  } catch {
-    /* 不是一个能解析的 URL（Playwright 换了话术 / 输出被截断）⇒ 不认这一档，
-     * 退到通用出口。**猜错方向比不猜更贵**。 */
-    return false;
-  }
-}
-
-/**
- * 真资源 URL 里「根」那一段 —— 砍掉 `builds/` 起的尾巴。
- *
- * `https://h/a/builds/cft/1/win64/x.zip` → `https://h/a`。摘不出（换过形状 / 被截断）
- * 就原样回传：这一处只服务**话术**，错的方向比不猜更贵，所以宁可回一个比不中的值。
- *
- * @param {string | undefined} url
- * @returns {string | undefined}
- */
-function downloadRootOf(url) {
-  if (typeof url !== "string") {
-    return undefined;
-  }
-  const i = url.indexOf("/builds/");
-  return i === -1 ? url : url.slice(0, i);
-}
-
-/**
- * 去空白后的字符串，空 / 非字符串回 `null`。
- *
- * @param {unknown} value
- * @returns {string | null}
- */
-function stringOrNull(value) {
-  return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
-}
 
 /**
  * **装完复验**：按落点找这一档真正会用到的那一件（headless shell）在不在。
@@ -790,50 +529,3 @@ export function runPlaywrightInstall({
  * @param {Record<string, string | undefined>} env
  * @returns {Array<string | undefined>}
  */
-export function playwrightHostsToTry(env) {
-  const configured = env.PLAYWRIGHT_DOWNLOAD_HOST;
-  return configured ? [configured] : [undefined];
-}
-
-/**
- * 装浏览器时**真去试的**那些下载根 —— 这一趟要起几次进程，由它说了算。
- *
- * ## 它与 `playwrightHostsToTry()` 为什么分成两个问题
- *
- * 原先只有一个函数，于是「外面给的那个 + 内置那族」被表达成了「按序试两个根」。
- * 而**这一族是同一个东西的两个名字**，逐次去试它不是「多一条出路」，是：
- *
- *   · 把**同一次不通**再花同样的时间重试一遍（镜像站不常见 4xx 时尤其亏：
- *     Playwright 自己的 `retryCount = 5` 在一个根上已经试够了）；
- *   · 让**读数撒谎** —— `playwrightInstallHints()` 分「同族被反复试」与「慢链路上
- *     没量完」两档，靠的是试过的根里有没有非 Playwright 族的。带上第三个根之后，
- *     实测那一档**再也不成立**（`cnb-g9d-1k515kvrq` 的真实形态被读成后者，
- *     而它要的下一动作恰恰相反）。
- *
- * ## 现场（`cnb-g9d-1k515kvrq`，本仓这一档的第四次红）
- *
- * 日志的形态逐字是这两行（原文见平台那次构建的 `浏览器安装` stage）：
- *
- *   1. 第一行：下载根由 `PLAYWRIGHT_DOWNLOAD_HOST` 指定，
- *      值就是 `.cnb.yml` 里那个 npmmirror 的根；
- *   2. 之后是**两条**「正在从 <同一个根> 下载 chromium 的 win64 zip」——
- *      同一段 URL 逐字重复；收尾是「装浏览器失败」+ 那件包
- *      `timed out after 120000ms`。
- *
- * 也就是说：**同一个根被拆成了两条**，而下一句「30s 是默认套接字超时」
- * 与逐次 120s 的实测直接矛盾 —— 人照它去改超时，而真正发生的事（这条链路对这一族
- * 就是不通）一个字都没读到。
- *
- * ## 「给上了就只用它」是一条判据，不是一句注释
- *
- * `PLAYWRIGHT_DOWNLOAD_HOST` 写进 `.cnb.yml` 的语义是「人已经知道该走哪儿」
- * （见 `tests/ci-toolchain-selfcheck.test.ts` 的「下载根由外面给」那组）。
- * 给上了还去试它替不掉的那一族，等于把那条判据降级成「多试一个根」。
- *
- * @param {Record<string, string | undefined>} env
- * @returns {Array<string | undefined>}
- */
-export function playwrightDownloadRoots(env) {
-  const configured = env.PLAYWRIGHT_DOWNLOAD_HOST;
-  return configured ? [configured] : [undefined];
-}
