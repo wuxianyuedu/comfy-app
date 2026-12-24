@@ -22,6 +22,8 @@ import {
   clipPathOf,
   subtitleTextOf,
 } from "./compose-steps";
+import { FILM_EDGE_FADE_SEC, planBoundaryTransitions } from "./compose-transitions";
+import { assembleFilmClips } from "./compose-assemble";
 import { dialogueOfParams } from "./compose-params";
 import { appendFilmLog } from "./film-log";
 import type { probeFilm } from "./film-quality";
@@ -192,8 +194,8 @@ type RenderShotArgs = {
   tmpDir: string;
 };
 
-/** 单镜归一化：选段裁剪 / 画面淡出 / 字幕烧录，失败时带上镜头序号与原因。 */
-async function renderOneShot(args: RenderShotArgs): Promise<void> {
+/** 单镜归一化：选段裁剪 / 整片首尾淡入淡出 / 字幕烧录，失败时带上镜头序号与原因。 */
+async function renderOneShot(args: RenderShotArgs): Promise<number> {
   const { cwd, film, id, index, shot, shotsCount, size, tmpDir } = args;
   const { videoPath } = shot;
   if (videoPath === null || videoPath === "") {
@@ -223,8 +225,14 @@ async function renderOneShot(args: RenderShotArgs): Promise<void> {
       `镜头 ${index + 1} 采用选段「${segment.purpose}」：${String(start)}s → ${String(segment.end)}s`,
     );
   }
-  const fadeOut = Math.max(0, dur - 0.3);
-  const vf = buildSegmentVf({ width: size.width, height: size.height, fps: film.fps, fadeOut });
+  const vf = buildSegmentVf({
+    duration: dur,
+    fadeIn: index === 0 ? FILM_EDGE_FADE_SEC : 0,
+    fadeOut: index === shotsCount - 1 ? FILM_EDGE_FADE_SEC : 0,
+    fps: film.fps,
+    height: size.height,
+    width: size.width,
+  });
   const srtPath = path.join(tmpDir, `seg_${index}.srt`);
   const srtText = subtitleTextOf({
     heading: shot.heading,
@@ -259,6 +267,7 @@ async function renderOneShot(args: RenderShotArgs): Promise<void> {
     );
   }
   await appendFilmLog(id, "info", `镜头 ${index + 1}/${shotsCount} 已就绪`);
+  return dur;
 }
 
 export async function renderNormalizedShots(args: {
@@ -270,32 +279,37 @@ export async function renderNormalizedShots(args: {
   tmpDir: string;
 }): Promise<string> {
   const { cwd, film, id, shots, size, tmpDir } = args;
+  const durations: Array<number> = [];
   for (const [index, shot] of shots.entries()) {
-    await renderOneShot({
-      cwd,
-      film,
-      id,
-      index,
-      shot,
-      shotsCount: shots.length,
-      size,
-      tmpDir,
-    });
-  }
-  const list = shots.map((_, index) => `file 'seg_${index}.mp4'`).join("\n");
-  const listPath = path.join(tmpDir, "segs.txt");
-  await fs.writeFile(listPath, list, "utf8");
-  const concatPath = path.join(tmpDir, "concat.mp4");
-  const res = await runFFmpeg(
-    ["-y", "-f", "concat", "-safe", "0", "-i", listPath, "-c", "copy", concatPath],
-    tmpDir,
-  );
-  if (res.code !== 0) {
-    throw new Error(
-      `拼接失败：${clampText(res.stderr, { maxLength: INLINE_SNIPPET_MAX, marker: "" })}`,
+    durations.push(
+      await renderOneShot({
+        cwd,
+        film,
+        id,
+        index,
+        shot,
+        shotsCount: shots.length,
+        size,
+        tmpDir,
+      }),
     );
   }
-  return concatPath;
+  const boundaries = planBoundaryTransitions(shots);
+  for (const [index, boundary] of boundaries.entries()) {
+    if (boundary.forcedCutByContinuity) {
+      await appendFilmLog(
+        id,
+        "info",
+        `镜头 ${index + 1} → ${index + 2} 属于尾帧接力链，转场强制为硬切（原 ${boundary.requested}）`,
+      );
+    }
+  }
+  return assembleFilmClips({
+    segPaths: shots.map((_, index) => path.join(tmpDir, `seg_${index}.mp4`)),
+    durations,
+    transitions: boundaries.map((boundary) => boundary.effective),
+    tmpDir,
+  });
 }
 
 /** BGM 根内包含校验：形状不安全或越出 films/bgm 时拒绝读取。 */
