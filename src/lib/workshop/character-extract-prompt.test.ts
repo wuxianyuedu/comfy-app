@@ -59,14 +59,24 @@ describe("角色提取 schema 与提示词单一出处", () => {
     );
   });
 
-  it("抽取消息带项目类型与截断后的剧本", () => {
-    const [system, user] = buildExtractCharactersMessages("x".repeat(9000), {
+  it("抽取消息带项目类型与完整剧本（不再硬切）", () => {
+    const script = "x".repeat(9000);
+    const [system, user] = buildExtractCharactersMessages(script, {
       projectType: "animation",
     });
     expect(system?.role).toBe("system");
     expect(system?.content).toContain("动画类型专属指引");
     expect(user?.content).toContain("项目类型：动画");
-    expect(user?.content.length).toBeLessThanOrEqual(8000 + 100);
+    expect(user?.content).toContain(script);
+  });
+
+  it("分批提示词带批次范围与上一场前情摘要", () => {
+    const [, user] = buildExtractCharactersMessages("第一场内容", {
+      partLabel: "第 2 场",
+      previousSummary: "场景1：前情一句。",
+    });
+    expect(user?.content).toContain("本批范围：第 2 场");
+    expect(user?.content).toContain("前情摘要（上一场）：场景1：前情一句。");
   });
 });
 
