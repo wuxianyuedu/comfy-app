@@ -154,11 +154,12 @@ describe("DrizzleRepository 基类", () => {
     });
 
     expect(created).toMatchObject({ id: "p-create", name: "基类写入" });
-    expect(created.nodes).toBe("[]");
-    expect(created.edges).toBe("[]");
+    /* JSON 列默认值由库补、读回即 schema 形状（数组），不是双编码的字符串。 */
+    expect(created.nodes).toEqual([]);
+    expect(created.edges).toEqual([]);
     expect(created.createdAt).toBeInstanceOf(Date);
     const raw = tdb.$tables.projects.find((r) => r.id === "p-create");
-    expect(raw?.nodes).toBe("[]");
+    expect(raw?.nodes).toEqual([]);
     expect((await repo.findById("p-create"))?.name).toBe("基类写入");
   });
 });

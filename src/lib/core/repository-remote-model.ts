@@ -23,6 +23,7 @@ import {
 import { eq, inArray, sql } from "drizzle-orm";
 import { SETTINGS_DB_WRITE } from "~/lib/retry-policy";
 import { runWithSqliteBusyRetry } from "~/lib/sqlite-busy-retry";
+import { tryParseJsonUnknown } from "~/lib/json-parse";
 import type { DbExecutor } from "./repository-executor-types";
 import {
   parseRemoteModelAdaptersDoc,
@@ -480,17 +481,21 @@ export type RemoteModelInput = {
   smartConfig?: boolean;
 };
 
-/** 解析 remoteModel.workshopAdapters JSON 列（模型级 envelope，坏数据按空档处理）。 */
+/** 解析 `remoteModel.workshopAdapters` 的 JSON 文本（模型级 envelope，坏数据按空档处理）。
+ *
+ *  保留手写收窄（不迁 `JSON_COLUMN_SCHEMAS`）：这一列是普通 text，不是
+ *  `mode: "json"` 列，登记表不覆盖；且坏数据这里刻意按「没有适配器」降级，
+ *  与 JSON 列「按数据损坏抛出」是两种语义。 */
 export function parseAdaptersDocJson(raw: string | null): RemoteModelAdaptersDoc {
   /* DB 读出的 JSON 列空串与 null 同义 = 没有数据 */
   if (raw === null || raw === "") {
     return { endpointPath: "", adapters: [] };
   }
-  try {
-    return parseRemoteModelAdaptersDoc(JSON.parse(raw));
-  } catch {
+  const parsed = tryParseJsonUnknown(raw);
+  if (parsed === undefined) {
     return { endpointPath: "", adapters: [] };
   }
+  return parseRemoteModelAdaptersDoc(parsed);
 }
 
 export const remoteModelRepository = new RemoteModelRepository();

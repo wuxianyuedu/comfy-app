@@ -14,6 +14,12 @@ import {
   parseOptionalJsonColumn,
   serializeJsonColumn,
 } from "../src/server/db/json-columns";
+import {
+  planJsonColumnRead,
+  setJsonColumnViolationReporter,
+  validateJsonColumnRow,
+  type JsonColumnViolation,
+} from "../src/server/db/json-column-read";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const SCHEMA_DIR = path.join(ROOT, "src/server/db");
@@ -89,5 +95,50 @@ describe("JSON 列读侧 schema 登记表", () => {
     ).toThrow(/characterProfile\.portraits/);
     expect(parseOptionalJsonColumn("characterProfile.params", undefined, "row-1")).toBeUndefined();
     expect(parseOptionalJsonColumn("characterProfile.params", { a: 1 }, "row-1")).toEqual({ a: 1 });
+  });
+});
+
+describe("读侧驱动层校验（json-column-read）", () => {
+  it("按结果列来源生成计划：登记列带主键下标，表达式列跳过", () => {
+    const plan = planJsonColumnRead([
+      { table: "production", column: "id" },
+      { table: "production", column: "scenes" },
+      { table: "production", column: "title" },
+      { table: null, column: null },
+    ]);
+    expect(plan).toEqual([{ idIndex: 0, index: 1, key: "production.scenes" }]);
+  });
+
+  it("合法值通过；坏形状抛错并带列名与行标识", () => {
+    const plan = planJsonColumnRead([
+      { table: "production", column: "id" },
+      { table: "production", column: "scenes" },
+    ]);
+    expect(() => validateJsonColumnRow(plan, ["proj-1", "[]"])).not.toThrow();
+    expect(() => validateJsonColumnRow(plan, ["proj-1", '{"bad":true}'])).toThrow(
+      /production\.scenes.*proj-1/,
+    );
+  });
+
+  it("失败时把列名 / 行标识 / 原因交给上报口，再把错误抛出去", () => {
+    const seen: Array<JsonColumnViolation> = [];
+    setJsonColumnViolationReporter((violation) => {
+      seen.push(violation);
+    });
+    try {
+      const plan = planJsonColumnRead([
+        { table: "production", column: "id" },
+        { table: "production", column: "scenes" },
+      ]);
+      expect(() => validateJsonColumnRow(plan, ["proj-2", "not-json"])).toThrow(
+        /production\.scenes/,
+      );
+      expect(seen).toHaveLength(1);
+      expect(seen[0]?.key).toBe("production.scenes");
+      expect(seen[0]?.rowId).toBe("proj-2");
+      expect(seen[0]?.message).toMatch(/production\.scenes/);
+    } finally {
+      setJsonColumnViolationReporter(null);
+    }
   });
 });

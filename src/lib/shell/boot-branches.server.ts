@@ -15,6 +15,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 
 import { isRecord } from "~/lib/is-record";
+import { tryParseJsonUnknown } from "~/lib/json-parse";
 
 /** 影响功能的后台分支（观测类的 event-loop-watch / sentry 不在其中）。 */
 export const FUNCTIONAL_BRANCHES: ReadonlySet<string> = new Set([
@@ -94,7 +95,7 @@ async function persistNow(): Promise<void> {
 /** 读取落盘的分支结果；文件不存在 / 坏了 = 还没记过或不可读，返回空。 */
 export async function readPersistedBootBranches(): Promise<Array<BootBranchOutcome>> {
   try {
-    const raw: unknown = JSON.parse(await fs.readFile(BOOT_BRANCHES_FILE, "utf8"));
+    const raw = tryParseJsonUnknown(await fs.readFile(BOOT_BRANCHES_FILE, "utf8"));
     const record = isRecord(raw) ? raw : {};
     const list: Array<unknown> = Array.isArray(record.branches) ? record.branches : [];
     return list.filter(isOutcome);

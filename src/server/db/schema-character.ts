@@ -17,7 +17,7 @@ import type { JsonColumnType } from "./json-columns";
  * - `source`：`seed`（预置生成器批量入库）| `manual`（手工创建）。
  */
 import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
-import { relations, type InferInsertModel, type InferSelectModel } from "drizzle-orm";
+import { relations, sql, type InferInsertModel, type InferSelectModel } from "drizzle-orm";
 import { cuid, dateNotNull, user } from "./schema-common";
 
 /** 角色档案状态词表（路由的 zod 与列的取值同源，不两处手抄）。 */
@@ -43,14 +43,14 @@ export const characterProfile = sqliteTable(
     /** 从描述自动提取的特征标签（JSON 字符串数组，去重、封顶）。 */
     tags: text("tags", { mode: "json" })
       .notNull()
-      .default("[]")
+      .default(sql`'[]'`)
       .$type<JsonColumnType<"characterProfile.tags">>(),
     /** 主立绘地址（`/api/generated/character-library/<id>/<文件名>`）。 */
     portraitUrl: text("portraitUrl"),
     /** 候选立绘（JSON 数组，同工坊定妆照口径：一次生成不满意可累积多张再挑）。 */
     portraits: text("portraits", { mode: "json" })
       .notNull()
-      .default("[]")
+      .default(sql`'[]'`)
       .$type<JsonColumnType<"characterProfile.portraits">>(),
     /** draft | generating | ready | failed。 */
     status: text("status").notNull().default("draft"),

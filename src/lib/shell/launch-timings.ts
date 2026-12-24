@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { tryParseJsonUnknown } from "~/lib/json-parse";
 
 /**
  * 启动耗时分解的应用内读数（#4327）：把 `run/launch-status.json` 的 `timings`
@@ -104,7 +105,7 @@ export function parseLaunchTimings(raw: unknown): LaunchTimings | null {
 /** 从文件原文解析；坏 JSON 归「没有读数」（与 last-exit 的容错同取向）。 */
 export function parseLaunchStatusText(text: string): LaunchTimings | null {
   try {
-    return parseLaunchTimings(JSON.parse(text) as unknown);
+    return parseLaunchTimings(tryParseJsonUnknown(text));
   } catch {
     return null;
   }

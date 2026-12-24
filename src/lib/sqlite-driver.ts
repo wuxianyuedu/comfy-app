@@ -39,6 +39,7 @@ import {
 import type { RemoteCallback } from "drizzle-orm/sqlite-proxy";
 
 import { guardStatement, trackTxLifecycle } from "~/lib/sqlite-tx-guard";
+import { runJsonColumnRowValidator } from "~/lib/sqlite-json-columns";
 
 /** What the three connection sites hand to drizzle and to the PRAGMA list. */
 export type NodeSqliteHandle = {
@@ -54,7 +55,10 @@ export type NodeSqliteHandle = {
 /** The subset of `StatementSync` used here. `close()` exists at runtime since
  *  Node 24 but the bundled `@types/node` 24.19 omits it, so it is declared
  *  optional rather than asserted -- a missing method is simply not called. */
-type RuntimeStatement = Pick<StatementSync, "all" | "get" | "run" | "setReturnArrays"> & {
+type RuntimeStatement = Pick<
+  StatementSync,
+  "all" | "get" | "run" | "setReturnArrays" | "columns"
+> & {
   readonly close?: () => void;
 };
 
@@ -89,9 +93,22 @@ function statementResult(
   }
   if (method === "get") {
     const row: unknown = stmt.get(...params);
-    return { rows: isRowArray(row) ? row : [] };
+    if (isRowArray(row)) {
+      runJsonColumnRowValidator(stmt.columns(), row);
+      return { rows: row };
+    }
+    return { rows: [] };
   }
-  return { rows: stmt.all(...params) };
+  const rows = stmt.all(...params);
+  if (rows.length > 0) {
+    const columns = stmt.columns();
+    for (const row of rows) {
+      if (isRowArray(row)) {
+        runJsonColumnRowValidator(columns, row);
+      }
+    }
+  }
+  return { rows };
 }
 
 /**

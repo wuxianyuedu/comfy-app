@@ -7,6 +7,8 @@ import Database from "better-sqlite3";
 import { drizzle, type RemoteCallback, type SqliteRemoteDatabase } from "drizzle-orm/sqlite-proxy";
 import * as schema from "~/server/db/schema";
 import { encryptLlmKey } from "~/lib/llm/secrets";
+import { runJsonColumnRowValidator, setJsonColumnRowValidator } from "~/lib/sqlite-json-columns";
+import { createJsonColumnRowValidator } from "~/server/db/json-column-read";
 
 import { isRecord, isUnknownArray } from "~/lib/is-record";
 
@@ -472,7 +474,11 @@ function sqliteProxyHost(client: Database.Database) {
     const stmt = client.prepare(sql);
     switch (method) {
       case "get": {
-        return Promise.resolve({ rows: stmt.raw().get(...params) });
+        const row = stmt.raw().get(...params);
+        if (Array.isArray(row)) {
+          runJsonColumnRowValidator(stmt.columns(), row);
+        }
+        return Promise.resolve({ rows: row });
       }
       case "run": {
         /* run 结果带上 changes/lastInsertRowid（与生产 `~/lib/sqlite-driver` 的
@@ -488,13 +494,24 @@ function sqliteProxyHost(client: Database.Database) {
       case "values":
       case "all":
       default: {
-        return Promise.resolve({ rows: stmt.raw().all(...params) });
+        const rows = stmt.raw().all(...params);
+        if (rows.length > 0) {
+          const columns = stmt.columns();
+          for (const row of rows) {
+            if (Array.isArray(row)) {
+              runJsonColumnRowValidator(columns, row);
+            }
+          }
+        }
+        return Promise.resolve({ rows });
       }
     }
   };
 }
 
 export function createTestDb(): TestDb {
+  /* 与生产同一条注入路径：读侧 JSON 列校验器由数据层创建、驱动层调用。 */
+  setJsonColumnRowValidator(createJsonColumnRowValidator());
   const sqlite = new Database(":memory:");
   sqlite.pragma("foreign_keys = OFF"); // 内存库独立插入，放宽外键
   sqlite.exec(CREATE_SQL);

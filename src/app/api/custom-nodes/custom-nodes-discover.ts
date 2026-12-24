@@ -14,6 +14,7 @@ import { spawn } from "node:child_process";
 import { createStreamChildGuard, spawnCapture } from "./python-child";
 import { readDiscoveredPackages } from "./parse-guards";
 import { errorText } from "~/lib/error-message";
+import { parseJsonUnknown } from "~/lib/json-parse";
 import {
   forEachOutputLine,
   isInterpreterMiss,
@@ -63,7 +64,7 @@ export async function runDiscover(parentDirs: ReadonlyArray<string>): Promise<Ar
       continue;
     }
     try {
-      const parsed: unknown = JSON.parse(stdout);
+      const parsed = parseJsonUnknown(stdout, "custom-nodes 发现脚本输出");
       const pkgs = readDiscoveredPackages(parsed);
       rememberDiscover(key, pkgs);
       return pkgs;

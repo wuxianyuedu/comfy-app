@@ -3,6 +3,8 @@
  * 也可能前后夹着散文。兜底做法是扫描第一个 `[` 或 `{`，
  * 以及与之配对的最后一个 `]` 或 `}`。
  */
+import { parseJsonUnknown } from "~/lib/json-parse";
+
 export function extractJson(text: string): unknown {
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   let trimmed = (text ?? "").trim();
@@ -27,7 +29,7 @@ export function extractJson(text: string): unknown {
     trimmed = trimmed.slice(start, end + 1);
   }
 
-  return JSON.parse(trimmed);
+  return parseJsonUnknown(trimmed, "LLM 回包");
 }
 
 /* 与 extractJson 相同，但一定返回数组（否则抛错）。 */

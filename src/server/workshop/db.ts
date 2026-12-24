@@ -12,6 +12,13 @@ import { drizzle, type SqliteRemoteDatabase } from "drizzle-orm/sqlite-proxy";
 import { openNodeSqlite, type NodeSqliteHandle } from "~/lib/sqlite-driver";
 import { gateProxyWithPragmas } from "~/lib/sqlite-pragmas";
 import { withSqliteTxGuard } from "~/lib/sqlite-tx-guard";
+import { logger } from "~/lib/core/logger";
+import { setJsonColumnRowValidator } from "~/lib/sqlite-json-columns";
+import {
+  createJsonColumnRowValidator,
+  setJsonColumnViolationReporter,
+  type JsonColumnViolation,
+} from "~/server/db/json-column-read";
 import * as schema from "~/server/db/schema";
 
 /** 未配置 `DATABASE_URL` 时与 drizzle-kit 同锚点的兜底库文件（相对进程 CWD）。 */
@@ -51,3 +58,11 @@ declare global {
 export const workshopDb = withSqliteTxGuard(
   (globalThis.comfyWorkshopDb ??= drizzle(gatedProxy, { schema })),
 );
+
+/* 读侧 JSON 列校验失败的上报口：驱动只抛错，日志落在本进程的 logger 上，
+ * 列名与行标识才不会随 DrizzleQueryError 的包装丢失。 */
+function reportJsonColumnViolation(violation: JsonColumnViolation): void {
+  logger.error(violation, "json_column_invalid");
+}
+setJsonColumnViolationReporter(reportJsonColumnViolation);
+setJsonColumnRowValidator(createJsonColumnRowValidator());
