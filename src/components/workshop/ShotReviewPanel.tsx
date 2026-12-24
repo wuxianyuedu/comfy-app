@@ -19,6 +19,7 @@ import {
   type ShotReviewVerdict,
 } from "~/lib/workshop/shot-review";
 import type { Shot } from "~/lib/workshop/types";
+import { shotLabel } from "~/lib/workshop/shot-label";
 import type { ShotReviewController } from "./hooks/use-shot-review";
 
 type Props = {
@@ -71,7 +72,7 @@ export const ShotReviewPanel = ({ c, onSelect, selectedId, shots }: Props) => {
   const labels = Object.fromEntries(
     shots.map((shot) => [
       shot.id,
-      `${typeof shot.index === "number" ? `镜 ${shot.index + 1}` : shot.id} · ${shot.description || shot.prompt || "（空镜头）"}`.slice(
+      `${typeof shot.index === "number" ? `镜 ${shotLabel(shot.index)}` : shot.id} · ${shot.description || shot.prompt || "（空镜头）"}`.slice(
         0,
         60,
       ),

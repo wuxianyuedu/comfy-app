@@ -11,6 +11,7 @@ import {
   type ShotQualityInput,
 } from "~/lib/workshop/storyboard-quality";
 import type { Shot } from "~/lib/workshop/types";
+import { shotNumber } from "~/lib/workshop/shot-label";
 
 export type ShotJudgementSectionProps = {
   /** 全片镜头（相邻判据与整表级判据的输入）。 */
@@ -60,7 +61,8 @@ export const ShotJudgementSection = ({
   });
 
   /* checkStoryboardQuality 的 index 是 1 起镜号；0 是整表级，两者都与该镜相关。 */
-  const mine = quality.filter((issue) => issue.index === 0 || issue.index === shot.index + 1);
+  const currentNo = shotNumber(shot.index);
+  const mine = quality.filter((issue) => issue.index === 0 || issue.index === currentNo);
   if (mine.length === 0 && continuity.length === 0) {
     return <p className="text-ink-muted text-2xs">当前镜未发现判据问题。</p>;
   }

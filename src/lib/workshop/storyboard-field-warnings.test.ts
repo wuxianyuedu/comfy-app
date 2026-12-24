@@ -8,7 +8,7 @@ import { storyboardFieldWarnings, type StoryboardFieldShot } from "./storyboard-
 
 const shot = (patch: Partial<StoryboardFieldShot> = {}): StoryboardFieldShot => ({
   id: "s1",
-  index: 0,
+  index: 1,
   ...patch,
 });
 
@@ -41,8 +41,8 @@ describe("storyboardFieldWarnings", () => {
 
   it("覆盖来源不在本片或排在本镜之后时提示", () => {
     const warnings = storyboardFieldWarnings([
-      shot({ index: 0, coverageFromShotId: "s2" }),
-      shot({ id: "s2", index: 1 }),
+      shot({ index: 1, coverageFromShotId: "s2" }),
+      shot({ id: "s2", index: 2 }),
     ]);
     expect(warnings.join(" ")).toContain("排在本镜之后");
     expect(storyboardFieldWarnings([shot({ coverageFromShotId: "ghost" })])[0]).toContain(

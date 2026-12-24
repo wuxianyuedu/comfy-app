@@ -357,7 +357,7 @@ describe("advanceRunLoop", () => {
     const shots = row?.shots;
     assertRecordArray(shots, "shots");
     expect(shots).toHaveLength(2);
-    expect(shots[0]).toMatchObject({ index: 0, status: "idle", rev: 0 });
+    expect(shots[0]).toMatchObject({ index: 1, status: "idle", rev: 0 });
     expect(String(shots[0]?.prompt)).toContain("日景");
     expect(shots[0]).toMatchObject({ cameraMove: "static", dialogue: "走", duration: 4 });
     expect(shots[0]?.characterIds).toEqual(["c1"]);
