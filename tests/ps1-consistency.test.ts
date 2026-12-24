@@ -3,6 +3,9 @@
  * 本条机器化「新增动作必须两侧都在」，并钉会「静默失效」的 `KNOWN_FAILED_FILES` 不许各写一份：它曾在 `quality-gate.ps1` 里由 `run-tests.ps1` 正则解析，改写法即静默返回空数组，看起来像「本来没有基线失败」。
  * 两种验证都做：正向（真仓库通过）+ 反向（临时仓库改坏后必失败）。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source tools/
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";

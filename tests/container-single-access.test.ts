@@ -3,6 +3,9 @@
  * 的注释却承诺「只通过 container 取用」—— 现状恰好相反。裁决：**移除容器、统一直接 import**；`src/` 里不许再出现 `container.resolve(` /
  * `lib/core/container`，新增取用走 `@/lib/core/repository`。两个前提（任一被推翻就该重裁）：① 两者取到同一对象（工厂返回模块单例，`register(..., mock)` 从未被用）；② 直接 import 是多数派且是全仓既有形态。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source src/
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";

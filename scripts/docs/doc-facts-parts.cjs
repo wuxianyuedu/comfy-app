@@ -60,6 +60,8 @@ const SCOPED_DOCS = [
   /* 工坊 CLI 使用指南：里面的命令 / 旗标 / 路径（`scripts/platform/agent-film*.mjs`、
    * `--help`、`generated/films/` 等）都来自源码，纳入校验才保证文档引用不随代码漂移。 */
   "docs/guides/agent-film-cli.md",
+  /* 代码成片 CLI 指南：`pnpm agent:codefilm` 子命令、脚本路径、HTTP 路由与退出码都来自源码。 */
+  "docs/guides/agent-codefilm-cli.md",
   /* 代码成片质量评审清单：命令、脚本路径与产品/术语引用都是会失效的落点，纳入校验。 */
   "docs/guides/codefilm-quality-review.md",
   /* 节点镜像的操作指南：它引用的四件落点（Playwright 的浏览器路径）与两条环境变量名

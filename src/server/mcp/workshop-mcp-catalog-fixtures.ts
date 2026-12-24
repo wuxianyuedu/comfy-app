@@ -17,6 +17,8 @@ export const CATALOG_TOOL_CALLS: Record<string, Record<string, unknown>> = {
 export const MEDIA_REQUIRED_TOOLS = new Set([
   "workshop_review_script",
   "workshop_revise_script",
+  "workshop_list_script_revisions",
+  "workshop_restore_script_revision",
   "workshop_review_shot",
   "workshop_review_shot_image",
   "workshop_review_character",

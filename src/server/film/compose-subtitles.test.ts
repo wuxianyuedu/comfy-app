@@ -110,6 +110,42 @@ describe("buildSubtitleArtifacts", () => {
     ]);
     expect(artifacts.cues[0]).toMatchObject({ end: 4, start: 0, text: "你好。" });
   });
+
+  it("中间镜选段后，后续字幕游标按选段有效时长推进（不再按整镜累加）", () => {
+    const artifacts = buildSubtitleArtifacts(film, [
+      { duration: 2, params: { dialogue: "第一镜。" } },
+      {
+        duration: 4,
+        params: {
+          dialogue: "第二镜。",
+          segments: [{ end: 2, purpose: "选段", start: 1 }],
+        },
+      },
+      { duration: 3, params: { dialogue: "第三镜。" } },
+    ]);
+    expect(artifacts.cues).toEqual([
+      { end: 2, start: 0, text: "第一镜。" },
+      { end: 3, start: 2, text: "第二镜。" },
+      { end: 6, start: 3, text: "第三镜。" },
+    ]);
+  });
+
+  it("选段镜头的词级时间轴平移到选段窗口内并裁掉窗口外词", () => {
+    const artifacts = buildSubtitleArtifacts(film, [
+      {
+        duration: 5,
+        params: {
+          audioWords: [
+            { end: 0.8, start: 0.2, text: "你" },
+            { end: 1.8, start: 1.2, text: "好" },
+          ],
+          dialogue: "你好。",
+          segments: [{ end: 2, purpose: "选段", start: 1 }],
+        },
+      },
+    ]);
+    expect(artifacts.cues).toEqual([{ end: 0.8, start: 0.2, text: "你好。" }]);
+  });
 });
 
 describe("writeSubtitleArtifact", () => {

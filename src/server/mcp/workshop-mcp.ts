@@ -26,8 +26,11 @@ import { registerReviewTools } from "./workshop-review-tools";
 import { registerCatalogTools } from "./workshop-catalog-tools";
 import { registerAudioTools } from "./workshop-audio-tools";
 import type { WorkshopMediaExecutor } from "./media-executor";
+import type { CodeFilmExecutor } from "./codefilm-executor";
 
 export type WorkshopMcpServerOptions = {
+  /** 注入后，代码成片执行面走应用内同一套服务端函数（逐镜渲染 / 状态 / 取消 / 成片）。 */
+  codefilm?: CodeFilmExecutor;
   /** 注入后，生图/生视频/轮询/合成/取消/任务状态走应用任务系统；缺省则走原直投编排。 */
   media?: WorkshopMediaExecutor;
 };
@@ -41,13 +44,14 @@ const CREATE_SESSION_DESCRIPTION =
 function registerDefaultTools(
   server: McpServer,
   media: WorkshopMediaExecutor | undefined,
+  codefilm: CodeFilmExecutor | undefined,
   json: (value: unknown) => { content: Array<{ text: string; type: "text" }> },
 ): void {
   registerMediaTools(server, media);
   registerAudioTools(server, media);
   registerWorkshopComposeTool(server, media);
   registerComfyWorkflowTool(server, json);
-  registerCodeFilmTools(server);
+  registerCodeFilmTools(server, codefilm);
 }
 
 /** 注册会话元信息工具（放在函数外：buildWorkshopMcpServer 受函数增长棘轮约束）。 */
@@ -89,6 +93,7 @@ function registerMetaTools(
 /** 构造并注册全部工坊工具的 MCP server。 */
 export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): McpServer {
   const media = opts.media;
+  const codefilm = opts.codefilm;
   const server = new McpServer(
     { name: "comfy-workshop", version: APP_VERSION },
     { instructions: SERVER_INSTRUCTIONS },
@@ -280,7 +285,7 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
       return json(await orchestrator.setStoryboard(args.sessionId, args.shots));
     },
   );
-  registerDefaultTools(server, media, json);
+  registerDefaultTools(server, media, codefilm, json);
   registerReviewTools(server, media);
   registerCatalogTools(server, media);
   return server;

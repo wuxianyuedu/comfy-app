@@ -3,6 +3,9 @@
  * `DynamicWorkflowForm/sections`；后两处被 §16.2.3 棘轮整体豁免 ⇒ 存量不进基线、新增无判据（§3.6.1）。归并后钉这两个目录
  * 不应再存在、白名单外不得再现同名基元 —— 撤 `EXEMPT_DIRS` 挡不住 `mkdir studio/ui`，目录存在本身才是信号。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source src/
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";

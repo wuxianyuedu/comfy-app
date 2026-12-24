@@ -3,6 +3,9 @@
  * 前四格落在**临时目录**（口径同 ISSUE #2415 对 `doc:render` 的改造）——为了防丢工作而拿真实工作区测这件事，自己就成了那次丢工作。
  * 后四格扫 `tests/**` 的**文本**：性质只住注释里下一个换写法就绕过去（§11.23）；其中两格是量具自证，三种被禁形状各自要认得出（含 `git checkout HEAD -- <文件>`），相邻正当写法不许误伤。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source tests/
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";

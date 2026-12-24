@@ -14,6 +14,8 @@ export type FilmShotInput = {
   anchors?: unknown;
   /** 逐镜配音产物地址（ISSUE #5213）：落 params.audioPath，成片合成混入对白轨。 */
   audioUrl?: string;
+  /** 出场角色 id（工坊 Shot.characterIds）：落 params.characterIds，供连续性核对读取。 */
+  characterIds?: Array<string>;
   /** 尾帧接力来源镜 id：接力链上的镜头合成时强制硬切。 */
   continuityFromShotId?: string;
   /** 机位覆盖（ISSUE #5297）：基础动作片段地址 + 机位预设。 */

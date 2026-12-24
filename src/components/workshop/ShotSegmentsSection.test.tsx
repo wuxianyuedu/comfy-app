@@ -29,4 +29,25 @@ describe("ShotSegmentsSection", () => {
     fireEvent.click(remove[0]!);
     expect(onChange).toHaveBeenCalledWith([{ end: 1, purpose: "挂断", start: 2 }]);
   });
+
+  it("有片段时显示预览与定位滑杆；当前画面可回填某段入点 / 出点", () => {
+    const onChange = vi.fn();
+    render(
+      <ShotSegmentsSection
+        onChange={onChange}
+        previewUrl="/api/generated/clip.mp4"
+        segments={[{ end: 3, purpose: "开场", start: 0 }]}
+        shotDuration={5}
+      />,
+    );
+    const video = screen.getByLabelText("镜头片段预览");
+    expect(screen.getByRole("group", { name: "选段预览定位" })).toBeTruthy();
+    Object.defineProperty(video, "currentTime", { configurable: true, value: 1.25 });
+    fireEvent.timeUpdate(video);
+    expect(screen.getByText(/1\.25s \/ 5\.00s/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "用当前画面作选段 1 起点" }));
+    expect(onChange).toHaveBeenLastCalledWith([{ end: 3, purpose: "开场", start: 1.25 }]);
+    fireEvent.click(screen.getByRole("button", { name: "用当前画面作选段 1 终点" }));
+    expect(onChange).toHaveBeenLastCalledWith([{ end: 1.25, purpose: "开场", start: 0 }]);
+  });
 });

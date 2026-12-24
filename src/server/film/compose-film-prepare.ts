@@ -16,6 +16,7 @@ import { loadSizePresetTable } from "~/lib/media/size-preset-fs.server";
 import { filmsRoot } from "~/lib/media/output-paths";
 import { INLINE_SNIPPET_MAX, clampText } from "~/lib/text-clamp";
 import { buildNormalizeArgs, buildSegmentVf, clipPathOf } from "./compose-steps";
+import { SHOT_PARAM_KEYS, readShotCharacterIds } from "~/lib/film/shot-params";
 import { FILM_EDGE_FADE_SEC, planBoundaryTransitions } from "./compose-transitions";
 import { assembleFilmClips } from "./compose-assemble";
 import { dialogueOfParams } from "./compose-params";
@@ -24,13 +25,8 @@ import type { probeFilm } from "./film-quality";
 import { checkFilmAudit, runFilmAudit } from "./film-audit";
 import type { FilmAudit } from "./film-audit";
 import { isFFmpegAvailable, runFFmpeg } from "./compose-ffmpeg";
-import {
-  anchorIssues,
-  continuityIssues,
-  normalizeAnchors,
-  normalizeSegments,
-  selectedSegment,
-} from "~/lib/workshop/segments";
+import { anchorIssues, continuityIssues, normalizeAnchors } from "~/lib/workshop/segments";
+import { effectiveShotDuration, selectedShotSegment } from "~/lib/film/shot-timing";
 
 type ComposeFilmRow = NonNullable<Awaited<ReturnType<typeof filmRepository.findById>>>;
 type ComposeShotRow = Awaited<ReturnType<typeof filmShotRepository.listByFilm>>[number];
@@ -112,12 +108,7 @@ async function logContinuityIssues(
     characters: production.characters,
     scenes: production.scenes,
     shots: shots.map((shot) => ({
-      characterIds: (() => {
-        const raw = asRecord(shot.params)?.characterIds;
-        return Array.isArray(raw)
-          ? raw.filter((item): item is string => typeof item === "string")
-          : [];
-      })(),
+      characterIds: readShotCharacterIds(shot.params),
       dialogue: dialogueOfParams(shot.params) ?? undefined,
       duration: shot.duration ?? undefined,
       sceneId: shot.heading ?? undefined,
@@ -129,7 +120,7 @@ async function logContinuityIssues(
 /** 跨镜五锚：相邻镜同一锚都填却不同 / 只填一镜时给温和提示。 */
 async function logAnchorIssues(id: string, shots: ReadonlyArray<ComposeShotRow>): Promise<void> {
   const anchorWarnings = anchorIssues(
-    shots.map((shot) => normalizeAnchors(asRecord(shot.params)?.anchors)),
+    shots.map((shot) => normalizeAnchors(asRecord(shot.params)?.[SHOT_PARAM_KEYS.anchors])),
   );
   await Promise.all(anchorWarnings.map((issue) => appendFilmLog(id, "warn", issue)));
 }
@@ -206,12 +197,9 @@ async function renderOneShot(args: RenderShotArgs): Promise<number> {
     });
   }
   const segOut = path.join(tmpDir, `seg_${index}.mp4`);
-  const segment = selectedSegment(normalizeSegments(asRecord(shot.params)?.segments));
+  const segment = selectedShotSegment(shot);
   const start = segment?.start ?? 0;
-  const dur =
-    segment === null
-      ? (shot.duration ?? film.framesPerShot / film.fps)
-      : Math.max(0.1, segment.end - segment.start);
+  const dur = effectiveShotDuration(shot, film);
   if (segment !== null) {
     await appendFilmLog(
       id,

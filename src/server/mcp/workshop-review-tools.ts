@@ -33,10 +33,52 @@ export function registerReviewTools(
     {
       title: "按评审改写剧本",
       description:
-        "按上一轮剧本评审的低分维度与问题定向改写剧本，旧版留档到 scriptReview.revisions（与界面同一份）。需先评审。",
+        "按上一轮剧本评审的低分维度与问题定向改写剧本，旧版留档到独立的剧本版本表（可用 workshop_list_script_revisions 查看并回退；与界面同一份）。需先评审。",
       inputSchema: { sessionId: z.string().describe("会话 id") },
     },
     async (args) => json(await requireMedia(media).reviseScript({ sessionId: args.sessionId })),
+  );
+
+  server.registerTool(
+    "workshop_list_script_revisions",
+    {
+      title: "列出剧本历史版本",
+      description:
+        "列出会话绑定项目的剧本历史版本（AI 改写 / 回退前留档，新的在前，含正文与当时的评审判定快照）。旧 JSON 留档首次访问自动迁入。",
+      inputSchema: { sessionId: z.string().describe("会话 id") },
+    },
+    async (args) => {
+      const executor = requireMedia(media);
+      if (!executor.listScriptRevisions) {
+        throw new Error("当前媒体执行器不支持列出剧本历史版本");
+      }
+      return json(await executor.listScriptRevisions({ sessionId: args.sessionId }));
+    },
+  );
+
+  server.registerTool(
+    "workshop_restore_script_revision",
+    {
+      title: "回退到剧本历史版本",
+      description:
+        "把指定历史版本写回项目剧本：当前内容先留档一版（可再次回退撤销），旧评审判定与人工裁决作废（invalidatedAt），run 的评审指纹清空待复评。",
+      inputSchema: {
+        sessionId: z.string().describe("会话 id"),
+        revisionId: z.string().describe("历史版本 id（先调用 workshop_list_script_revisions）"),
+      },
+    },
+    async (args) => {
+      const executor = requireMedia(media);
+      if (!executor.restoreScriptRevision) {
+        throw new Error("当前媒体执行器不支持剧本版本回退");
+      }
+      return json(
+        await executor.restoreScriptRevision({
+          sessionId: args.sessionId,
+          revisionId: args.revisionId,
+        }),
+      );
+    },
   );
 
   server.registerTool(

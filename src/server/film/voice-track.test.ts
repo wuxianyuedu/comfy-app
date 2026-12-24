@@ -209,6 +209,24 @@ describe("buildDialogueMixArgs", () => {
     expect(fc).toContain("[a]loudnorm=I=-16:TP=-1.5:LRA=11[al]");
     expect(args).toContain("[al]");
   });
+
+  it("选段对白轨先按原片区间裁剪再按成片起点对齐", () => {
+    const args = buildDialogueMixArgs({
+      dialogueTracks: [
+        { duration: 1, file: "/tmp/a.mp3", start: 2, trimStart: 1 },
+        { file: "/tmp/b.mp3", start: 3 },
+      ],
+      ducking: false,
+      loudnorm: false,
+      output: "/tmp/out.mp4",
+      video: "/tmp/concat.mp4",
+    });
+    const fc = args[args.indexOf("-filter_complex") + 1] ?? "";
+    expect(fc).toContain(
+      "[1:a]atrim=start=1.00:end=2.00,asetpts=PTS-STARTPTS,adelay=2000|2000[d0]",
+    );
+    expect(fc).toContain("[2:a]adelay=3000|3000[d1]");
+  });
 });
 
 describe("audioPathOfParams", () => {

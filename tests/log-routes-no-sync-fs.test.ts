@@ -4,6 +4,9 @@
  * 手抄清单（点名两处、实面五份 route）：手点数的东西没人守，新增 route 或退回同步写法账面不会红；形态确定（一目录下的 `route.ts`）、成本可控、能指到行，正合 AGENTS 硬规则 27。
  * 判的是调用不是叙述：注释里必须能出现 `statSync`，匹配前先过 `tests/helpers/strip-comments.ts`；覆盖面按目录取，新 route 自动进面、目录空则当场红（`length > 0` 防判据恒真）。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source src/
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";

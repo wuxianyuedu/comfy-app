@@ -3,6 +3,9 @@
  * （现场 `check-comment-language.cjs` 自称供钩子调用、文档也说它在报红，却一个执行者都没有）；②报告型脚本
  * 自称「供 pre-commit 调用」⇒ 红（报告档按定义恒 exit(0)，承诺必假；文档说谎而全绿比漏报更难发现）；③台账
  * 双向拦：登记了却其实有执行者 ⇒ 红（台账是负债，不是赦免名单）。用例在临时区拷真脚本跑（本仓临时文件会被并行 C 组 `vitest run` 看见）；临时区只放判据脚本，不放 `quality-gate.mjs` / `.githooks/` / `package.json`。 */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source scripts/
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";

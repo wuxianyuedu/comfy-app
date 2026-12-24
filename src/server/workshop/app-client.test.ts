@@ -19,6 +19,8 @@ describe("createWorkshopHttpExecutor review methods", () => {
 
     await ex.reviewScript({ sessionId: "s1" });
     await ex.reviseScript({ sessionId: "s1" });
+    await ex.listScriptRevisions?.({ sessionId: "s1" });
+    await ex.restoreScriptRevision?.({ sessionId: "s1", revisionId: "rev1" });
     await ex.reviewShot({ sessionId: "s1", shotId: "sh1" });
     await ex.reviewShotImageReview({ sessionId: "s1", shotId: "sh1" });
     await ex.reviewCharacter({ sessionId: "s1", characterId: "c1" });
@@ -29,6 +31,8 @@ describe("createWorkshopHttpExecutor review methods", () => {
     expect(urls).toEqual([
       "http://app.local/api/trpc/workshop.reviewScript",
       "http://app.local/api/trpc/workshop.reviseScript",
+      `http://app.local/api/trpc/workshop.scriptRevisions?input=${encodeURIComponent(JSON.stringify({ json: { sessionId: "s1" } }))}`,
+      "http://app.local/api/trpc/workshop.restoreScriptRevision",
       "http://app.local/api/trpc/workshop.reviewShot",
       "http://app.local/api/trpc/workshop.reviewShotImage",
       "http://app.local/api/trpc/workshop.reviewCharacter",

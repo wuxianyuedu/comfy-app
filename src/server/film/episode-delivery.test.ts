@@ -101,4 +101,28 @@ describe("buildEpisodeDeliveryManifest", () => {
     expect(out.durationSec).toBeCloseTo(6); // 2 × 30/10
     expect(out.resolution).toBeNull();
   });
+
+  it("镜头带选段时按有效时长汇总，不按整镜时长", async () => {
+    findByProjectIdMock.mockResolvedValue({
+      fps: 16,
+      framesPerShot: 48,
+      finalVideo: null,
+      id: "film1",
+      size: "",
+      subtitleOn: false,
+    });
+    listByFilmMock.mockResolvedValue([
+      {
+        duration: 5,
+        params: { segments: [{ end: 2, purpose: "选段", start: 1 }] },
+      },
+      { duration: 2, params: {} },
+    ]);
+    const out = await buildEpisodeDeliveryManifest(
+      makeEpisode({}),
+      DEFAULT_SIZE_PRESET_TABLE,
+      "u1",
+    );
+    expect(out.durationSec).toBeCloseTo(3);
+  });
 });

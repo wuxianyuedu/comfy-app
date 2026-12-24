@@ -19,6 +19,8 @@ import {
   reviewScript,
   reviewShot,
   reviewShotImage,
+  listScriptRevisions,
+  restoreScriptRevision,
   resumeRun,
   reviseScript,
   setHumanCharacterVerdict,
@@ -41,6 +43,8 @@ vi.mock("~/trpc/vanilla", () => ({
       reviewCharacter: { mutate: vi.fn() },
       reviewScript: { mutate: vi.fn() },
       reviseScript: { mutate: vi.fn() },
+      scriptRevisions: { query: vi.fn() },
+      restoreScriptRevision: { mutate: vi.fn() },
       regenerateShot: { mutate: vi.fn() },
       reviewShotImage: { mutate: vi.fn() },
       setHumanVerdict: { mutate: vi.fn() },
@@ -63,6 +67,8 @@ const reviewShotMutate = vi.mocked(vanillaApi.run.reviewShot.mutate);
 const reviewCharacterMutate = vi.mocked(vanillaApi.run.reviewCharacter.mutate);
 const reviewScriptMutate = vi.mocked(vanillaApi.run.reviewScript.mutate);
 const reviseScriptMutate = vi.mocked(vanillaApi.run.reviseScript.mutate);
+const scriptRevisionsQuery = vi.mocked(vanillaApi.run.scriptRevisions.query);
+const restoreScriptRevisionMutate = vi.mocked(vanillaApi.run.restoreScriptRevision.mutate);
 const regenerateShotMutate = vi.mocked(vanillaApi.run.regenerateShot.mutate);
 const reviewShotImageMutate = vi.mocked(vanillaApi.run.reviewShotImage.mutate);
 const setHumanVerdictMutate = vi.mocked(vanillaApi.run.setHumanVerdict.mutate);
@@ -189,6 +195,39 @@ describe("评审 / 重生成封装（P8-1b）", () => {
     const md = await reviseScript("proj_1");
     expect(reviseScriptMutate).toHaveBeenCalledWith({ projectId: "proj_1" });
     expect(md).toBe("## 场景1 · 改写后的剧本");
+  });
+
+  it("listScriptRevisions 透传 projectId；空 projectId 短路不发请求", async () => {
+    expect(await listScriptRevisions("")).toEqual({ versions: [] });
+    expect(scriptRevisionsQuery).not.toHaveBeenCalled();
+    const versions = [
+      {
+        id: "rev1",
+        at: "2026-01-01T00:00:00.000Z",
+        reason: "ai-revise" as const,
+        charCount: 4,
+        markdown: "旧版",
+        snapshot: { review: null, history: [], humanVerdict: null },
+      },
+    ];
+    scriptRevisionsQuery.mockResolvedValue({ versions });
+    const r = await listScriptRevisions("proj_1");
+    expect(scriptRevisionsQuery).toHaveBeenCalledWith({ projectId: "proj_1" });
+    expect(r.versions).toEqual(versions);
+  });
+
+  it("restoreScriptRevision 透传 projectId 与 revisionId", async () => {
+    restoreScriptRevisionMutate.mockResolvedValue({
+      undoRevisionId: "rev2",
+      markdown: "旧版",
+      restoredId: "rev1",
+    });
+    const r = await restoreScriptRevision("proj_1", "rev1");
+    expect(restoreScriptRevisionMutate).toHaveBeenCalledWith({
+      projectId: "proj_1",
+      revisionId: "rev1",
+    });
+    expect(r).toEqual({ undoRevisionId: "rev2", markdown: "旧版", restoredId: "rev1" });
   });
 
   it("regenerateShot(gacha) 不带 newPrompt 时不塞该字段", async () => {

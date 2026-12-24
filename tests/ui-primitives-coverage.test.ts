@@ -3,6 +3,9 @@
  * 自建 portal（P1/P2/P3 棘轮）；② 目录归并（`ui-kit-single-home`）；③ **基元齐全但没人用**——棘轮对「什么都不写」
  * 天然无感。判据只钉已有落点、不要求穷尽（强行「为了用而用」会改坏外观，§16.2.4.2 第 9 条）：摘掉一条必须改本文件。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source src/
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -97,6 +100,23 @@ function businessSources(): Array<{ rel: string; text: string }> {
     /* 基元之间互相引用不算「被业务用起来」。 */
     .filter((f) => !(f.rel.startsWith("components/ui/") && !f.rel.includes(".test.")));
   return businessSnapshot;
+}
+
+/**
+ * 「原语是否导出某符号」按**导出面**判，不锁声明关键词。
+ *
+ * 原语在 lint 清零批里从 `function Dialog() {}` 改成了 `const Dialog = () => {}` +
+ * 末尾 `export { Dialog, … }`；旧断言只认 `function <名>` 那一形，写法一切换这条
+ * 「基元被业务用起来」的用例就在主干悄悄红（ISSUE 7181 把它接进受影响面后才暴露——它此前
+ * readdir 自扫仓库却不写 @affected-source，改被扫目录从不触发）。三种形态都放过，
+ * 守住的原意不变：符号确实对外可 import。
+ */
+function exportsSymbol(mod: string, name: string): boolean {
+  return (
+    new RegExp(`function ${name}(?=[^A-Za-z])`).test(mod) ||
+    new RegExp(`const ${name}\\s*=`).test(mod) ||
+    new RegExp(`export\\s*\\{[^}]*\\b${name}\\b`, "s").test(mod)
+  );
 }
 
 /** 业务侧引用 `~/components/ui/<name>` 的文件数（不含 ui/ 内部互相引用）。 */
@@ -257,7 +277,7 @@ describe("UI 基元被业务用起来（规范 16 §16.2.4）", () => {
   it("ui/dialog 是模态浮层的出口，且已被多处业务引用", () => {
     const mod = readFileSync(join(SRC, "components", "ui", "dialog.tsx"), "utf8");
     for (const name of ["Dialog", "DialogContent"]) {
-      expect(mod, `dialog 应导出 ${name}`).toMatch(new RegExp(`function ${name}(?=[^A-Za-z])`));
+      expect(exportsSymbol(mod, name), `dialog 应导出 ${name}`).toBe(true);
     }
     /* 门槛留在现状之下（本批后是十处上下）：挡的是「掉回 0 / 掉回 1」。 */
     expect(
@@ -269,7 +289,7 @@ describe("UI 基元被业务用起来（规范 16 §16.2.4）", () => {
   it("ui/sheet 是抽屉形态的出口，且已被业务引用", () => {
     const mod = readFileSync(join(SRC, "components", "ui", "sheet.tsx"), "utf8");
     for (const name of ["Sheet", "SheetContent"]) {
-      expect(mod, `sheet 应导出 ${name}`).toMatch(new RegExp(`function ${name}(?=[^A-Za-z])`));
+      expect(exportsSymbol(mod, name), `sheet 应导出 ${name}`).toBe(true);
     }
     expect(
       consumerCount("sheet"),
@@ -288,9 +308,7 @@ describe("UI 基元被业务用起来（规范 16 §16.2.4）", () => {
   ] as const)("ui/%s 是「同一形态的唯一出口」且已被业务引用", ([name, ext, exports, min]) => {
     const mod = readFileSync(join(SRC, "components", "ui", `${name}.${ext}`), "utf8");
     for (const symbol of exports) {
-      expect(mod, `ui/${name} 应导出 ${symbol}`).toMatch(
-        new RegExp(`export (?:async )?function ${symbol}[^A-Za-z]`),
-      );
+      expect(exportsSymbol(mod, symbol), `ui/${name} 应导出 ${symbol}`).toBe(true);
     }
     const refs = consumerCount(name);
     expect(refs, `ui/${name} 的业务引用少于 ${min} 处（收口可能被回退）`).toBeGreaterThanOrEqual(

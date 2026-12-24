@@ -8,11 +8,17 @@ import {
   reviewShotImage,
   reviseScript,
 } from "~/server/agent/review";
+import {
+  listScriptRevisions as listScriptRevisionsForProject,
+  restoreScriptRevision as restoreScriptRevisionForProject,
+} from "~/server/agent/script-revisions";
 import * as workshopRepo from "~/server/workshop/repository";
 
 import type {
   AutoselectShotInput,
+  ListScriptRevisionsInput,
   RegenerateShotInput,
+  RestoreScriptRevisionInput,
   ReviewCharacterInput,
   ReviewScriptInput,
   ReviewShotInput,
@@ -27,7 +33,9 @@ export function reviewMethods(
 ): Pick<
   WorkshopMediaExecutor,
   | "autoselectShot"
+  | "listScriptRevisions"
   | "regenerateShot"
+  | "restoreScriptRevision"
   | "reviewCharacter"
   | "reviewScript"
   | "reviewShot"
@@ -35,6 +43,14 @@ export function reviewMethods(
   | "reviseScript"
 > {
   return {
+    async listScriptRevisions(input: ListScriptRevisionsInput): Promise<unknown> {
+      const { userId, projectId } = await resolveOwner(input.sessionId);
+      return listScriptRevisionsForProject(userId, projectId);
+    },
+    async restoreScriptRevision(input: RestoreScriptRevisionInput): Promise<unknown> {
+      const { userId, projectId } = await resolveOwner(input.sessionId);
+      return restoreScriptRevisionForProject(userId, projectId, input.revisionId);
+    },
     async autoselectShot(input: AutoselectShotInput): Promise<unknown> {
       const { userId, projectId } = await resolveOwner(input.sessionId);
       return autoselectShotImage(userId, projectId, input.shotId, input.taskIds);

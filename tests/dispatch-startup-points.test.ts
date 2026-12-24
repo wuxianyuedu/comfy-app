@@ -3,6 +3,10 @@
  * 任务永停 `QUEUED` 直到 reaper 判孤儿；两宿主各起一条 ⇒ 双执行（ADR §6 的「双 finalize 错乱」）；队列换形态长回来 ⇒ 两条循环并存、每次可能只跑到一条。
  * 三者都没有可单测的运行期入口，故钉源码形状（与 `tests/reaper-side-effect.test.ts` 同族）；行为判据在 `src/lib/comfyui/executor-dispatch.test.ts`，归属谓词见 `src/lib/core/repository-task-impl.test.ts` §6。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source scripts/
+// @affected-source src/
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";

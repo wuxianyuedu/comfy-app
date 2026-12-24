@@ -12,6 +12,7 @@ import { isFilmShotStatus } from "~/lib/film/film-status";
 import { filmBgmRoot, isWithinGeneratedRoot } from "~/lib/media/output-paths";
 import { isSafeBgmName } from "~/lib/film/bgm-name";
 import { normalizeBgmSettings, parseBgmRef } from "~/lib/film/bgm-library";
+import { effectiveShotDuration } from "~/lib/film/shot-timing";
 import { ensureProceduralBgmFile } from "./bgm-procedural";
 import { errorText } from "~/lib/error-message";
 import { fixed } from "~/lib/number-format";
@@ -103,14 +104,13 @@ export async function mixFilmAudio(args: {
   tmpDir: string;
 }): Promise<void> {
   const { concatPath, film, finalPath, id, options, shots, tmpDir } = args;
-  const fallbackDuration = film.framesPerShot / film.fps;
-  const durations = shots.map((shot) => shot.duration ?? fallbackDuration);
+  const durations = shots.map((shot) => effectiveShotDuration(shot, film));
   const boundaries = planBoundaryTransitions(shots);
   const starts = shotTimelineStarts(durations, boundaries);
   const filmDuration = filmDurationOf(durations, boundaries);
   const dialogueTracks = collectDialogueTracks(
     shots,
-    fallbackDuration,
+    film,
     options.audio?.dialogue !== false,
     starts,
   );
@@ -171,8 +171,7 @@ export async function verifyComposeFilm(args: {
     return { audit: null, error: null, successLog: null };
   }
   hardIssues.push(...checkFilmQuality(probe, { height: size.height, width: size.width }));
-  const fallbackDuration = film.framesPerShot / film.fps;
-  const shotDurations = shots.map((shot) => shot.duration ?? fallbackDuration);
+  const shotDurations = shots.map((shot) => effectiveShotDuration(shot, film));
   const promise = {
     expectedDuration: filmDurationOf(shotDurations, planBoundaryTransitions(shots)),
     expectAudio: hasDialogue || (film.bgmName !== null && film.bgmName !== ""),

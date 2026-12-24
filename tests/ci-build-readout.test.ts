@@ -3,6 +3,9 @@
  * 三份样本都照平台 JSON 原样抄（`get-build-status -v` 的 `data`），含平台自带那几格（`Prepare` / `BeforeEnd` / `DebugDetection` / `End`）—— 它们在真实读数里就在那儿，判据要把它们认出来。
  * 反向样本（缺了会静默全绿）：①只有信封上的 `status`（`data` 缺席）⇒ 不许当绿（那只是 HTTP 200）；②逐格读数缺席 ⇒ 退回构建级状态；③真红的那格与被取消的那格同时出现 ⇒ **真红优先**。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source scripts/
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";

@@ -58,6 +58,19 @@ describe("continuityIssues", () => {
     expect(issues.join(" ")).toContain("没有台词");
     expect(issues.join(" ")).toContain("请人工核对");
   });
+
+  it("相邻两镜出场角色完全没有交集时提示确认过渡 / 接力", () => {
+    const issues = continuityIssues({
+      characters: [{ id: "c1" }, { id: "c2" }],
+      scenes: [{ id: "s1" }],
+      shots: [
+        { characterIds: ["c1"], dialogue: "你好", sceneId: "s1" },
+        { characterIds: ["c2"], dialogue: "再见", sceneId: "s1" },
+      ],
+    });
+    expect(issues.join(" ")).toContain("第 1 镜与第 2 镜出场角色完全不同");
+    expect(issues.join(" ")).toContain("尾帧接力");
+  });
 });
 
 describe("normalizeAnchors", () => {

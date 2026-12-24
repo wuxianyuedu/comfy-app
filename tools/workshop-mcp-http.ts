@@ -64,11 +64,15 @@ const httpServer = http.createServer((req, res) => {
 async function handlePost(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   try {
     /* 动态 import 保证整条 MCP 模块图在 cwd 校准之后才求值（配置/产物路径按 cwd 起算）。 */
-    const [{ buildWorkshopMcpServer }, { createHttpMediaExecutor }] = await Promise.all([
-      import("@/server/mcp/workshop-mcp"),
-      import("@/server/workshop/app-client"),
-    ]);
-    const mcp = buildWorkshopMcpServer({ media: createHttpMediaExecutor(APP_URL) });
+    const [{ buildWorkshopMcpServer }, { createHttpMediaExecutor, createHttpCodeFilmExecutor }] =
+      await Promise.all([
+        import("@/server/mcp/workshop-mcp"),
+        import("@/server/workshop/app-client"),
+      ]);
+    const mcp = buildWorkshopMcpServer({
+      media: createHttpMediaExecutor(APP_URL),
+      codefilm: createHttpCodeFilmExecutor(APP_URL),
+    });
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,

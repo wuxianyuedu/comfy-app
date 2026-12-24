@@ -320,6 +320,7 @@ describe("buildShotsFromEntries 条目写入分镜", () => {
           description: "天台初遇",
           characterNames: ["小满"],
           dialogue: "小满:你好",
+          anchors: { light: "黄昏侧逆光" },
         },
         {
           sceneHeading: "场景2",
@@ -337,6 +338,7 @@ describe("buildShotsFromEntries 条目写入分镜", () => {
     expect(shots[0]?.index).toBe(4);
     expect(shots[0]?.sceneId).toBe("scene_1");
     expect(shots[0]?.characterIds).toEqual(["char_1"]);
+    expect(shots[0]?.anchors).toEqual({ light: "黄昏侧逆光" });
     expect(shots[0]?.dialogue).toBe("小满:你好");
     expect(shots[0]?.prompt).toContain("天台初遇");
     expect(shots[0]?.status).toBe("idle");

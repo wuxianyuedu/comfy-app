@@ -18,8 +18,10 @@ import {
   normalizeSubtitleTrack,
   serializeSubtitlesToSrt,
   subtitleStylePreset,
+  trimSubtitleWordTimings,
   type SubtitleCue,
 } from "~/lib/film/subtitles";
+import { shotTimingOf } from "~/lib/film/shot-timing";
 
 import { buildSubtitleBurnArgs } from "./compose-steps";
 import { dialogueOfParams, wordTimingsOfParams } from "./compose-params";
@@ -51,30 +53,37 @@ export type SubtitleArtifacts = {
   styleId: string;
 };
 
-function shotDurationOf(shot: SubtitleSourceShot, fallback: number): number {
-  return typeof shot.duration === "number" && Number.isFinite(shot.duration) && shot.duration > 0
-    ? shot.duration
-    : fallback;
-}
-
-/** 生成 / 读取字幕轨并序列化为整片 SRT（只认台词；标题与提示词不参与）。 */
+/** 生成 / 读取字幕轨并序列化为整片 SRT（只认台词；标题与提示词不参与）。
+ *  时长与游标用选段后的有效时长；选段镜头的词轴同步平移到选段窗口内。 */
 export function buildSubtitleArtifacts(
   film: SubtitleFilmRow,
   shots: ReadonlyArray<SubtitleSourceShot>,
 ): SubtitleArtifacts {
-  const fallbackDuration = film.fps > 0 ? film.framesPerShot / film.fps : 0;
-  const durations = shots.map((shot) => shotDurationOf(shot, fallbackDuration));
+  const timings = shots.map((shot) => shotTimingOf(shot, film));
+  const durations = timings.map((timing) => timing.duration);
   const starts = shotTimelineStarts(
     durations,
     planBoundaryTransitions(shots.map((shot) => ({ params: shot.params ?? null }))),
   );
-  const sourceShots = shots.map((shot, index) => ({
-    dialogue: dialogueOfParams(shot.params),
-    duration: durations[index] ?? fallbackDuration,
-    start: starts[index],
-    words:
-      film.wordSubtitleOn === false ? undefined : (wordTimingsOfParams(shot.params) ?? undefined),
-  }));
+  const sourceShots = shots.map((shot, index) => {
+    const timing = timings[index] ?? { duration: 0, offset: 0, segment: null };
+    const rawWords = film.wordSubtitleOn === false ? null : wordTimingsOfParams(shot.params);
+    const words =
+      rawWords === null
+        ? undefined
+        : timing.segment === null
+          ? rawWords
+          : trimSubtitleWordTimings(rawWords, {
+              duration: timing.duration,
+              offset: timing.offset,
+            });
+    return {
+      dialogue: dialogueOfParams(shot.params),
+      duration: timing.duration,
+      start: starts[index],
+      words,
+    };
+  });
   const hasDialogue = sourceShots.some((shot) => (shot.dialogue ?? "").trim() !== "");
   const saved = normalizeSubtitleTrack(film.subtitleTrack);
   const cues =

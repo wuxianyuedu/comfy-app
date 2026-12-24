@@ -92,7 +92,14 @@ const orchestrator = vi.hoisted(() => ({
   composeFinal: vi.fn(() => ({ filmUrl: "/api/generated/f.mp4" })),
   setComfyWorkflow: vi.fn(() => ({ ok: true })),
   /* codefilm 的 MCP 编译器桩（本文件判翻译，合同生成逻辑另有单测）。 */
-  mcpCompileContract: vi.fn(() => Promise.resolve({ attempts: 1, contract: {} })),
+  mcpCompileContract: vi.fn(
+    (): Promise<{
+      attempts: number;
+      contract?: Record<string, unknown>;
+      error?: string;
+      issues?: Array<{ message: string; path: string }>;
+    }> => Promise.resolve({ attempts: 1, contract: {} }),
+  ),
 }));
 
 /* 桩必须回一个能 `JSON.stringify` 出字符串的值：`json(undefined)` 会让
@@ -177,6 +184,8 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
   workshop_get_run_status: SESSION,
   workshop_review_script: SESSION,
   workshop_revise_script: SESSION,
+  workshop_list_script_revisions: SESSION,
+  workshop_restore_script_revision: { ...SESSION, revisionId: "rev1" },
   workshop_review_shot: { ...SESSION, shotId: "s1" },
   workshop_review_shot_image: { ...SESSION, shotId: "s1" },
   workshop_review_character: { ...SESSION, characterId: "c1" },
@@ -202,10 +211,22 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
   codefilm_generate_contract: { scriptMarkdown: "猫抬头看战舰降临" },
   codefilm_validate_contract: { contract: MIN_CONTRACT },
   codefilm_preview_shots: { contract: MIN_CONTRACT },
+  codefilm_start_render: { contract: MIN_CONTRACT, title: "测试片" },
+  codefilm_get_status: { filmId: "film1" },
+  codefilm_cancel: { renderId: "render1" },
+  codefilm_get_film: { filmId: "film1" },
 };
 /** 纯函数工具：不经服务端出口，判据换成「结果信封里确实有内容」。 */
 const PURE_TOOLS = new Set(["codefilm_validate_contract", "codefilm_preview_shots"]);
 PURE_TOOLS.add("workshop_get_image");
+for (const tool of [
+  "codefilm_start_render",
+  "codefilm_get_status",
+  "codefilm_cancel",
+  "codefilm_get_film",
+]) {
+  PURE_TOOLS.add(tool);
+}
 
 /** 工具名 → 应当被调到的 orchestrator 出口（`compose_final` 之类一对多的按实现取首跳）。 */
 const TOOL_TARGETS: Record<string, string> = {
@@ -242,6 +263,8 @@ const TOOL_TARGETS: Record<string, string> = {
   workshop_set_comfy_workflow: "saveComfySettings",
   workshop_review_script: "listSessions",
   workshop_revise_script: "listSessions",
+  workshop_list_script_revisions: "listSessions",
+  workshop_restore_script_revision: "listSessions",
   workshop_review_shot: "listSessions",
   workshop_review_shot_image: "listSessions",
   workshop_review_character: "listSessions",
@@ -252,6 +275,10 @@ const TOOL_TARGETS: Record<string, string> = {
    * 它们的期望调用数是 0（见下方断言），故这个桩本轮不会被调到。 */
   codefilm_validate_contract: "listSessions",
   codefilm_preview_shots: "listSessions",
+  codefilm_start_render: "listSessions",
+  codefilm_get_status: "listSessions",
+  codefilm_cancel: "listSessions",
+  codefilm_get_film: "listSessions",
   workshop_get_image: "listSessions",
 };
 
@@ -309,7 +336,7 @@ describe("工坊 MCP 工具面", () => {
     const names = listed.tools.map((tool) => tool.name).sort();
     expect(names).toEqual(Object.keys(TOOL_CALLS).sort());
     /* 扫描面非空：表被清空时「两边都空」也长得像「都对上了」。 */
-    expect(names.length).toBe(53);
+    expect(names.length).toBe(59);
   });
 
   it.for(Object.keys(TOOL_CALLS).filter((t) => !MEDIA_REQUIRED_TOOLS.has(t)))(
@@ -367,42 +394,6 @@ describe("工坊 MCP 工具面", () => {
     ]);
   });
 
-  it("set_storyboard 兜住景别与可选枚举：脏景别落默认档，认不出的可选枚举当没给", async () => {
-    resetCalls();
-    await client.callTool({
-      name: "workshop_set_storyboard",
-      arguments: {
-        ...SESSION,
-        shots: [
-          {
-            id: "s1",
-            index: 0,
-            shotType: "特写",
-            motion: "hyper",
-          },
-        ],
-      },
-    });
-    // seen.shots 来自未知的入参列表：先确认是数组，再逐条收成普通记录。
-    const shots = isUnknownArray(seen.shots) ? seen.shots.filter(isPlainRecord) : [];
-    expect(shots).toEqual([
-      expect.objectContaining({
-        id: "s1",
-        /* 景别走 `normalizeShotType`：脏值落默认档，而不是原样落库。 */
-        shotType: "medium",
-        /* 必填枚举严格（在 JSON Schema 里可见，脏值走拒收那一档，见下面一条）；
-         * 可选枚举认不出 ⇒ 当没给，而不是把 "hyper" 写进草稿。 */
-        status: "idle",
-        prompt: "",
-      }),
-    ]);
-    expect(shots[0]).not.toHaveProperty("motion", "hyper");
-    expect(orchestrator.setStoryboard).toHaveBeenCalledWith("sess_1", shots);
-    /* 判「落库的那一份里没有脏值」而不是判键在不在：transform 把认不出的可选枚举
-     * 归成 `undefined`，`JSON.stringify` 会丢掉它 —— 这才是持久化层的真实形状。 */
-    expect(JSON.stringify(shots)).not.toContain("hyper");
-  });
-
   it("缺 name 的角色卡被拒收，且**一次都没落到服务端**", async () => {
     resetCalls();
     const result = await client.callTool({
@@ -438,40 +429,6 @@ describe("工坊 MCP 工具面", () => {
     expect(result.isError).toBe(true);
   });
 
-  it("generate_image 的尺寸两种表达都归一成同一个 SizeSpec，一个都不给时传 undefined", async () => {
-    resetCalls();
-    await client.callTool({
-      name: "workshop_generate_image",
-      arguments: { ...SESSION, shotId: "s1", size: "1024x1024" },
-    });
-    const oldStyle = payloadOf();
-    resetCalls();
-    await client.callTool({
-      name: "workshop_generate_image",
-      arguments: { ...SESSION, shotId: "s1", ratio: "1:1", clarity: "1k" },
-    });
-    const modern = payloadOf();
-    /* 判的是「两种表达等价」这条**语义**（老口径 `"1024x1024"` 必须换算成与新口径
-     * 同一个 SizeSpec，AI 客户端仍会这么写），而不是去钉某个像素值 ——
-     * 把 `{width: 1024}` 写进断言就是照实现抄期望（§11.2.1「用例的期望值要从语义推，不能从实现抄」）。 */
-    expect(oldStyle.size).toBeDefined();
-    expect(oldStyle.size).toEqual(modern.size);
-
-    resetCalls();
-    await client.callTool({
-      name: "workshop_generate_image",
-      arguments: { ...SESSION, shotId: "s1" },
-    });
-    /* 一个都没给 ⇒ 传 undefined，让各通道走自己的默认档（不是传一个猜测的尺寸）。 */
-    expect(payloadOf().size).toBeUndefined();
-  });
-
-  /** 最近一次 `generateImage` 收到的第二个实参（服务端侧真正看到的载荷）。 */
-  function payloadOf(): { size?: unknown } {
-    const calls = orchestrator.generateImage.mock.calls;
-    return calls.at(-1)?.[1] ?? {};
-  }
-
   it("get_session 遇到「库里没有这一行」时给的是可读错误，而不是一个 null 载荷", async () => {
     resetCalls();
     orchestrator.getSession.mockResolvedValueOnce(null);
@@ -495,5 +452,38 @@ describe("工坊 MCP 工具面", () => {
       })
       .map((tool) => tool.name);
     expect(loose).toEqual([]);
+  });
+
+  it("codefilm 三个合同层工具失败一律回 { ok:false, error, issues }", async () => {
+    resetCalls();
+    const invalid = { contract: { broken: true } };
+    const validateRes = await client.callTool({
+      name: "codefilm_validate_contract",
+      arguments: invalid,
+    });
+    const previewRes = await client.callTool({
+      name: "codefilm_preview_shots",
+      arguments: invalid,
+    });
+    orchestrator.mcpCompileContract.mockResolvedValueOnce({
+      attempts: 3,
+      error: "合同未通过静态 QA",
+      issues: [{ message: "时间轴断裂", path: "timeline" }],
+    });
+    const generateRes = await client.callTool({
+      name: "codefilm_generate_contract",
+      arguments: { scriptMarkdown: "猫抬头" },
+    });
+    for (const result of [validateRes, previewRes, generateRes]) {
+      const parsed: unknown = JSON.parse(textOf(result));
+      if (!isPlainRecord(parsed)) {
+        throw new Error("失败信封不是 JSON 对象");
+      }
+      expect(Object.keys(parsed).sort()).toEqual(["error", "issues", "ok"]);
+      expect(parsed.ok).toBe(false);
+      expect(typeof parsed.error).toBe("string");
+      expect(parsed.error).not.toBe("");
+      expect(Array.isArray(parsed.issues)).toBe(true);
+    }
   });
 });

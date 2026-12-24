@@ -122,7 +122,7 @@ film.create.mutate({
 
 - 机制：`Shot.continuityFromShotId` 在建片时写成 `filmShot.params.tailFrameFrom`；
   生成时 `generateVideoShot()` 从上一镜片段抽尾帧当本镜首帧，抽帧失败自动回落定稿首帧，不阻断生成。
-- 当前**默认关闭**：需要时逐镜录入该字段，首镜留空；按 `index` 顺序把上一镜 id 填进 `continuityFromShotId`。
+- 自主 run 拆分镜会按镜序自动写入 `continuityFromShotId`（首镜留空），供尾帧接力消费；界面手建分镜仍按需逐镜录入该字段。
 - 连续性靠**接力图**而不是「一句万能提示词」。选帧标准：人物位置清楚、道具完整、没有运动模糊。
 - 状态突变交给快速转场，别让模型慢慢演——慢镜头会把不可能演穿帮。
 

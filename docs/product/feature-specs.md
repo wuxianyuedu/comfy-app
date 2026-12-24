@@ -1515,6 +1515,17 @@
   （白字描边底部安全区 / 黄字黑边 / 竖排），经 `force_style` 下发。字幕烧录失败不再回退无字幕：
   影片记录「字幕未烧录」并把交付自检判失败。成片视图右栏提供「字幕」页签，可改文本 / 起止时间 /
   样式并保存，保存后「重新烧录字幕」只重跑字幕烧录段（读 `<id>.base.mp4` 底片，不重新编码镜头）。
+- 选段与时间轴：成片归一化、对白混音、字幕游标、质检期望时长与交付清单时长统一按同一「有效镜头时长」
+  （有选段取 `end - start`，否则取整镜时长；源码 `src/lib/film/shot-timing.ts`），选段裁剪后不再逐镜漂移；
+  选段镜头的对白音轨按原片 `[start, end]` 区间裁剪并偏移到选段起点，词级字幕同步平移并裁到选段窗口内。
+  工坊镜头检查器「生成选段」分区支持片段预览、拖动定位滑杆与「入点取当前 / 出点取当前」回填秒数；
+  第一段仍为成片采用段，起止与用途也仍可手填。
+- 连续性与五锚：建片时逐镜 `params.characterIds` 写入出场角色 id（与合成前连续性核对共用
+  `src/lib/film/shot-params.ts` 的键名常量），核对可取得真实角色数据，相邻两镜出场角色完全不同
+  或五锚冲突时给出只读提示。自主 run 拆分镜每镜写入 `anchors` / `dialogue` / `continuityFromShotId`：
+  同场景相邻镜五锚逐字继承上一镜、场景切换采用模型新值，缺键由场景标题 / 光线 / 角色服装补齐；
+  `continuityFromShotId` 按镜序指向上镜（首镜留空）；分镜提示词与 schema 含五锚字段（源码
+  `src/lib/workshop/storyboard-continuity.ts`）。
 - 落点：`src/server/film/compose-film.ts`、
   `src/server/film/orchestrator.ts`、`src/app/api/film/bgm/route.ts`
 
@@ -2722,7 +2733,8 @@
   ④ 视觉一致性评审可用（#2479：生图 rubric 对照定妆照）。
   ⑤ 自主 run 同样可达：拆镜时向模型要出场角色名，按已有角色名单匹配成 `characterIds`，
   匹配不到的名字在 run 日志点名；逐镜生图在镜头无自带参考图时按出场顺序注入各角色定妆照
-  （identity 职责），镜头自带图时不抢槽位。
+  （identity 职责），镜头自带图时不抢槽位；建片时 `characterIds` 同步写入镜头 params 供连续性核对读取，
+  拆出的分镜同时带齐五锚（同场景相邻镜逐字继承）、台词与尾帧接力来源。
   ⑥ 表演参考分图 / 视两路：生成表演参考视频时顺手抽中段代表帧写 `performanceFrameUrl`
   （旧数据只有视频时在角色定妆照阶段补抽）；逐镜生图只把代表帧按 `performance` 职责放进参考图槽，
   并在提示词标注「这是表演参考，只取神态与动作」，视频地址一律不进图片槽；
@@ -2845,8 +2857,9 @@
   迭代，有界收敛（复用 `REVIEW_MAX_RETRY` 的有界思路），每轮分数可回看（分数曲线可查）
   （**#2478 已落地**：引擎 `review_script` / `revise_script` 两动作——剧本指纹
   （`scriptDigestOf`）≠ 评审收口快照即待评审，人改剧本同判据触发（人机接力）；达标 =
-  pass 且维度均分 ≥ `SCRIPT_REVIEW_SCORE_THRESHOLD`；改写前旧版留档
-  `scriptReview.revisions`（最近 3 版）；分镜联动 = `storyboardScriptDigest` 落后即重排
+  pass 且维度均分 ≥ `SCRIPT_REVIEW_SCORE_THRESHOLD`；改写前旧版留档到独立的
+  `scriptRevision` 表（缺省保留最近 30 版，环境变量 `COMFY_SCRIPT_REVISION_LIMIT`
+  可调，旧 `scriptReview.revisions` 的 JSON 留档首次访问一次性迁入）；分镜联动 = `storyboardScriptDigest` 落后即重排
   分镜（FR-QA-01「改剧本重跑分镜，镜头描述随之改变」的执行面）；工坊剧本面板
   「AI 评审剧本」入口（分数条 + 轮次曲线 + 按意见改写）；MCP 侧评估结论：本轮不暴露
   `workshop_review_script` / `workshop_revise_script`——MCP 工坊会话与 production
@@ -2865,7 +2878,15 @@
   模型时返回 null 并抛可行动错误（去「设置 → 模型适配」勾图片输入 + 示例模型），run 侧记为未评审并停在
   人工停点；角色卡文本评审作为 run 的 `review_characters` 动作（复用 `reviewContent(..., "character", ...)`），
   定妆照 / 三视图渲染后各跑一次 `characterPortrait` / `characterThreeView` 视觉评审，不过则走
-  `redo_character` 有界重做，次数耗尽转人工；资产判定写回 `character.portraitReview` / `character.threeViewReview`。
+  `redo_character` 有界重做，次数耗尽转人工；资产判定写回 `character.portraitReview` / `character.threeViewReview`；
+  ⑧ 剧本历史版本：AI 改写前与回退覆盖前均写入独立 `scriptRevision` 表（`id / projectId / at / reason / markdown / reviewSnapshot`，
+  缺省保留最近 30 版，上限可配）；工坊剧本阶段新增「历史版本」页签，列出版本列表与「当前 vs 选中版本」并排行级差异
+  （增删高亮），可回退到任一版本；回退写回选中版本并作废当前 AI 评审与人工裁决（`scriptReview.invalidatedAt`、
+  `review/history/humanVerdict` 清空，run 的剧本评审指纹清空待复评），且回退前版本已留档可「撤销回退」；
+  `run.scriptRevisions` / `run.restoreScriptRevision`、`workshop.scriptRevisions` / `workshop.restoreScriptRevision`、
+  MCP `workshop_list_script_revisions` / `workshop_restore_script_revision` 与 CLI
+  `--script-revisions` / `--restore-script-revision <id>` 均可达同一份落库语义；
+  验收：连续 4 次改写后 4 条版本记录都在（旧上限 3 不再截断），回退后剧本回到旧版且旧判定已作废、可再次回退撤销。
 - 落点（现状）：`src/lib/production/review-types.ts`（判定形状 + `applyImageReview`）、
   `src/lib/production/character-asset-review.ts`（角色资产判定写回）、
   `src/lib/production/review-rubrics.ts` + `src/lib/production/review-rubrics/*.json`（默认量表、动漫专属 `shotImage-anime-v1` 与角色资产量表）、
@@ -2876,7 +2897,10 @@
   `getVisionLLMConfig` 只选显式图片输入模型）、`src/lib/llm/prompts.ts` /
   `src/lib/llm/character-asset-prompts.ts`（视觉评审提示词）、
   `src/lib/production/run-types.ts` / `run-character-plan.ts`（剧本指纹与角色评审规划判据）、
-  `src/components/workshop/ScriptReviewButton.tsx`（工坊评审入口）
+  `src/components/workshop/ScriptReviewButton.tsx`（工坊评审入口）、
+  `src/lib/production/script-revision.ts` + `src/lib/core/repository-script-revision.ts` +
+  `src/server/agent/script-revisions.ts`（剧本历史版本纯逻辑 / 仓储 / 列表与回退服务）、
+  `src/components/workshop/ScriptRevisionPanel.tsx`（历史版本页签与并排对比）
 
 #### FR-QA-08 人工评分与校准
 
@@ -3652,8 +3676,15 @@
 - 行为与验收：① `renderShot` 建一行历史后交进程内串行运行器，立即返回 PENDING 行；
   ② 进度经 SSE 推送（`use-codefilm-render-streams`），不新增第二套状态体系；
   ③ `cancelRender` 对排队中与进行中都生效，进行中的进程树按宿主既有的回收出口整树收；
-  ④ `adoptRender` 只挪采用指针、不删历史；⑤ 工作台镜头卡展示逐镜历史与采用态。
+  ④ `adoptRender` 只挪采用指针、不删历史；⑤ 工作台镜头卡展示逐镜历史与采用态；
+  ⑥ 机器面同批可达：MCP 提供 `codefilm_start_render` / `codefilm_get_status` /
+  `codefilm_cancel` / `codefilm_get_film` 四个薄工具，CLI 提供 `pnpm agent:codefilm start`
+  与 `status` 两个子命令；合同可直接启动逐镜渲染、有界轮询进度（等待到上限回 `pending`，
+  与真实失败分开）、取消、取回成片地址 / 磁盘路径与各镜采用版本，不重建执行栈；
+  三个既有合同工具（生成 / 校验 / 预览）失败统一 `{ ok:false, error, issues }`。
 - 落点：`src/server/api/routers/code-film.ts`、`src/server/codefilm/render-runner.ts`、
+  `src/server/codefilm/machine-surface.ts`、`src/server/mcp/codefilm-tools.ts`、
+  `scripts/platform/agent-codefilm.mjs`、
   `src/components/studio/codefilm/hooks/use-codefilm-render-streams.ts`。
 
 #### FR-CF-05 渲染后端
