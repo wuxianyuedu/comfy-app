@@ -14,14 +14,14 @@ import { SelectMenu } from "~/components/ui/select-menu";
 import { Spinner } from "~/components/ui/spinner";
 import { EmptyState } from "~/components/ui/empty-state";
 import { PageHeader } from "~/components/ui/page-header";
-import { pageHeaderTitle } from "./NavItems";
+import { pageHeaderTitle } from "../NavItems";
 import { copyFailureText, useCopyFeedback } from "~/components/ui/use-copy-feedback";
 
-import { DocumentFrame } from "./ViewContainer";
-import { ViewActions } from "./ViewActions";
-import { useModelLibrary } from "./hooks/use-model-library";
+import { DocumentFrame } from "../ViewContainer";
+import { ViewActions } from "../ViewActions";
+import { useModelLibrary } from "../hooks/use-model-library";
 import { MODEL_SORTS, type ModelRow, isModelSortKey } from "./model-library-config";
-import { useToast } from "./ToastProvider";
+import { useToast } from "../ToastProvider";
 
 /**
  * 工作室模型库 —— 视图层（规范 17 §17.2 第③层）。
