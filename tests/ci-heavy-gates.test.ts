@@ -336,7 +336,7 @@ describe("复合档 —— 绿步的读数也要有出口（ISSUE #2256）", () 
      * 「红步的输出不许只念尾部」真跑一遍。两边各钉一头：
      *   · 只取最后一行 ⇒ 判决面（「改动面来自 …」）看不见，与「只转述一行」同病；
      *   · 只取尾部 12 行 ⇒ ISSUE #2367 的现场，红的那条连名字都没出现。 */
-    const src = readFileSync(path.join(ROOT, "scripts", "ci/ci-heavy-gates.mjs"), "utf8");
+    const src = readFileSync(path.join(ROOT, "scripts", "ci/ci-heavy-gates-output.mjs"), "utf8");
     expect(src).toContain("HEAD_LINES");
     expect(src).toContain("TAIL_LINES");
     expect(src).toContain(".slice(-TAIL_LINES)");
