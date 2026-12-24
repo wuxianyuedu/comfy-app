@@ -43,6 +43,7 @@ export type Film = {
   size: string;
   status: FilmStatus;
   styleSlug: string | null;
+  subtitleBurnError?: string | null;
   subtitleOn: boolean;
   title: string;
   type: string;
@@ -230,4 +231,73 @@ export const STAGE_LABEL: Record<FilmStatus, string> = {
 /** 成片是否仍在推进（决定进度条与「取消」按钮的显隐）。 */
 export function isFilmRunning(status: FilmStatus): boolean {
   return status === "GENERATING" || status === "COMPOSING" || status === "PARSING";
+}
+
+/** 成片工作室状态栏所需的读数（把条件收进配置层，视图组件只做渲染）。 */
+export type FilmStudioReadiness = { connecting: boolean; online: boolean };
+
+export function filmStudioStatusOf(
+  readiness: FilmStudioReadiness,
+  input: { ffmpegAvailable: boolean; running: boolean; videoWorkflowId: string },
+): {
+  canProduce: boolean;
+  comfyLabel: string;
+  statusDot: "up" | "busy" | "probing" | "down";
+  statusText: string;
+} {
+  const comfyLabel = readiness.connecting
+    ? "ComfyUI 连接中"
+    : readiness.online
+      ? "ComfyUI 在线"
+      : "ComfyUI 未连接";
+  const canProduce = readiness.online && input.videoWorkflowId !== "" && input.ffmpegAvailable;
+  const statusDot = readiness.connecting
+    ? "probing"
+    : readiness.online
+      ? canProduce
+        ? "up"
+        : "busy"
+      : "down";
+  const workflowLabel = input.videoWorkflowId === "" ? "未选择视频工作流" : "视频工作流已选择";
+  const ffmpegLabel = input.ffmpegAvailable ? "ffmpeg 可用" : "未检测到 ffmpeg";
+  const statusText = [
+    comfyLabel,
+    workflowLabel,
+    ffmpegLabel,
+    ...(input.running ? ["成片生成中"] : []),
+  ].join(" · ");
+  return { canProduce, comfyLabel, statusDot, statusText };
+}
+
+/** 时间轴左栏选中镜的三档兜底：选中项 → 当前列表首项 → 样例首项。 */
+export function pickFilmStudioShot(
+  listShots: ReadonlyArray<ShotListItem>,
+  sampleShots: ReadonlyArray<ShotListItem>,
+  selectedShotId: string,
+): ShotListItem {
+  const inList = listShots.find((shot) => shot.id === selectedShotId) ?? listShots.at(0);
+  const inSample = sampleShots.find((shot) => shot.id === selectedShotId) ?? sampleShots.at(0);
+  return inList ?? inSample ?? MOCK_SHOTS[0];
+}
+
+/** 非空字符串归一（空串 / 缺省 → null），供预览面板等展示层判状态。 */
+export function nonEmptyText(value: string | null | undefined): string | null {
+  return typeof value === "string" && value !== "" ? value : null;
+}
+
+/** 预览面板的镜头统计与字幕告警摘要。 */
+export function filmPreviewSummary(film: Film | null): {
+  failedShotCount: number;
+  partialFailed: boolean;
+  subtitleBurnError: string | null;
+  totalShotCount: number;
+} {
+  const totalShotCount = film?.shots.length ?? 0;
+  const failedShotCount = film?.shots.filter((shot) => shot.status === "FAILED").length ?? 0;
+  return {
+    failedShotCount,
+    partialFailed: film?.status === "DONE" && failedShotCount > 0,
+    subtitleBurnError: nonEmptyText(film?.subtitleBurnError),
+    totalShotCount,
+  };
 }

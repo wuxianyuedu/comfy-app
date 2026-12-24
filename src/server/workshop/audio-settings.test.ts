@@ -32,7 +32,7 @@ afterEach(async () => {
 });
 
 describe("workshop audio settings", () => {
-  it("缺文件时返回默认值（BGM 无、字幕开、词级关、zh-CN）", async () => {
+  it("缺文件时返回默认值（BGM 无、字幕开、词级开、zh-CN）", async () => {
     expect(await readAudioSettings("sess_a")).toEqual(defaultAudioSettings());
   });
 
@@ -71,7 +71,7 @@ describe("workshop audio settings", () => {
       }),
     ).toEqual({
       bgm: { ducking: true, name: "a.mp3", volume: 2 },
-      subtitles: { language: "zh-CN", on: true, wordLevel: false },
+      subtitles: { language: "zh-CN", on: true, wordLevel: true },
     });
     expect(normalizeAudioSettings({ bgm: { name: "" } }).bgm).toBeNull();
   });

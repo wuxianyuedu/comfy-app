@@ -5,7 +5,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { orchestrator, composeFilm, ffmpegAvailable } = vi.hoisted(() => ({
+const { orchestrator, composeFilm, composeFilmSubtitles, ffmpegAvailable } = vi.hoisted(() => ({
   orchestrator: {
     createFilm: vi.fn((_args: Record<string, unknown>) => ({
       id: "film-new",
@@ -18,6 +18,9 @@ const { orchestrator, composeFilm, ffmpegAvailable } = vi.hoisted(() => ({
     startFilm: vi.fn((_id: string) => undefined),
   },
   composeFilm: vi.fn((_id: string) => undefined),
+  composeFilmSubtitles: vi.fn((_id: string) =>
+    Promise.resolve({ audit: null, status: "done" as const }),
+  ),
   ffmpegAvailable: vi.fn(() => true),
 }));
 
@@ -40,11 +43,12 @@ vi.mock("~/server/film/compose-film", () => ({
   composeFilm,
   isFFmpegAvailable: ffmpegAvailable,
 }));
+vi.mock("~/server/film/compose-subtitles-reburn", () => ({ composeFilmSubtitles }));
 
 import { createCallerFactory } from "~/server/api/trpc";
 import { FILM_COMPOSE_SIZE } from "~/lib/film/film-size";
 import { filmRouter } from "~/server/api/routers/film";
-import { filmRepository } from "~/lib/core/repository";
+import { filmRepository, filmShotRepository } from "~/lib/core/repository";
 import {
   getTestDb,
   seedFilm,
@@ -224,5 +228,87 @@ describe("film.create / createFromProject —— 上下文只能来自会话", (
 describe("film.subtitleSrt（ISSUE #5210）", () => {
   it("成片不属于当前用户 → NOT_FOUND，与四个取片口同契约", async () => {
     expect(await codeOf(caller().subtitleSrt({ id: "film-missing" }))).toBe("NOT_FOUND");
+  });
+});
+
+describe("film.subtitles / saveSubtitles / composeSubtitles", () => {
+  it("subtitles：按镜头台词生成一句一条，不回退标题或提示词", async () => {
+    await filmShotRepository.createMany("film-a", [
+      {
+        heading: "场景一",
+        order: 0,
+        params: { dialogue: "第一句。第二句。", duration: 4 },
+        prompt: "PROMPT_SHOULD_NOT_APPEAR",
+      },
+    ]);
+    const shots = await filmShotRepository.listByFilm("film-a");
+    await filmShotRepository.updateFromTask(shots[0]!.id, {
+      duration: 4,
+      progress: 100,
+      status: "SUCCEEDED",
+    });
+    const res = await caller().subtitles({ id: "film-a" });
+    expect(res.items.map((item) => item.text)).toEqual(["第一句。", "第二句。"]);
+    expect(res.items[0]?.start).toBe(0);
+    expect(res.items[1]?.end).toBeCloseTo(4, 3);
+    expect(JSON.stringify(res.items)).not.toContain("场景一");
+    expect(JSON.stringify(res.items)).not.toContain("PROMPT_SHOULD_NOT_APPEAR");
+    expect(res.saved).toBe(false);
+  });
+
+  it("saveSubtitles：保存后可读回，重叠 / 空文本 / 越权都按契约拒绝", async () => {
+    await expect(
+      caller().saveSubtitles({
+        id: "film-a",
+        items: [
+          { end: 2, start: 0, text: "第一条" },
+          { end: 4, start: 1.5, text: "重叠" },
+        ],
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+    await expect(
+      caller().saveSubtitles({ id: "film-a", items: [], styleId: "anime-yellow" }),
+    ).resolves.toMatchObject({ ok: true, styleId: "anime-yellow" });
+
+    const saved = await caller().saveSubtitles({
+      id: "film-a",
+      items: [
+        { end: 2.2, start: 0.2, text: " 改后的台词 " },
+        { end: 4, start: 2.5, text: "第二条" },
+      ],
+      styleId: "anime-yellow",
+    });
+    expect(saved.items).toEqual([
+      { end: 2.2, start: 0.2, text: "改后的台词" },
+      { end: 4, start: 2.5, text: "第二条" },
+    ]);
+    const read = await caller().subtitles({ id: "film-a" });
+    expect(read).toMatchObject({
+      saved: true,
+      styleId: "anime-yellow",
+      items: [
+        { end: 2.2, start: 0.2, text: "改后的台词" },
+        { end: 4, start: 2.5, text: "第二条" },
+      ],
+    });
+    await expect(caller().saveSubtitles({ id: "film-b", items: [] })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+  });
+
+  it("composeSubtitles：越权 / 状态不允许时先拒，且不触发重烧", async () => {
+    await expect(codeOf(caller().composeSubtitles({ id: "film-b" }))).resolves.toBe("NOT_FOUND");
+    await expect(codeOf(caller().composeSubtitles({ id: "film-a" }))).resolves.toBe(
+      "PRECONDITION_FAILED",
+    );
+    expect(composeFilmSubtitles).not.toHaveBeenCalled();
+
+    seedFilm(tdb, { id: "film-done", status: "DONE", userId: "user-a" });
+    await expect(caller().composeSubtitles({ id: "film-done" })).resolves.toEqual({
+      ok: true,
+      error: null,
+    });
+    expect(composeFilmSubtitles).toHaveBeenCalledWith("film-done");
   });
 });

@@ -9,13 +9,12 @@ import path from "node:path";
 import { filmShotRepository } from "~/lib/core/repository";
 import { asRecord } from "~/lib/is-record";
 import { isFilmShotStatus } from "~/lib/film/film-status";
-import { filmBgmRoot, filmsRoot, isWithinGeneratedRoot } from "~/lib/media/output-paths";
+import { filmBgmRoot, isWithinGeneratedRoot } from "~/lib/media/output-paths";
 import { isSafeBgmName } from "~/lib/film/bgm-name";
 import { errorText } from "~/lib/error-message";
 import { INLINE_SNIPPET_MAX, clampText } from "~/lib/text-clamp";
-import { buildFilmSrt, buildWordFilmSrt, subtitleTextOf } from "./compose-steps";
 import { filmDurationOf, planBoundaryTransitions, shotTimelineStarts } from "./compose-transitions";
-import { collectDialogueTracks, dialogueOfParams, wordTimingsOfParams } from "./compose-params";
+import { collectDialogueTracks } from "./compose-params";
 import { appendFilmLog } from "./film-log";
 import { checkFilmQuality, probeFilm } from "./film-quality";
 import { buildDialogueMixArgs } from "./voice-track";
@@ -103,40 +102,16 @@ export async function mixFilmAudio(args: {
   }
 }
 
-export async function writeFilmSubtitle(
-  id: string,
-  film: ComposeFilmRow,
-  shots: ReadonlyArray<ComposeShotRow>,
-): Promise<string> {
-  const fallbackDuration = film.framesPerShot / film.fps;
-  const durations = shots.map((shot) => shot.duration ?? fallbackDuration);
-  const starts = shotTimelineStarts(durations, planBoundaryTransitions(shots));
-  const srtItems = shots.map((shot, index) => ({
-    dur: durations[index] ?? fallbackDuration,
-    start: starts[index],
-    text: subtitleTextOf({
-      heading: shot.heading,
-      prompt: shot.prompt,
-      dialogue: dialogueOfParams(shot.params),
-    }),
-    words: wordTimingsOfParams(shot.params) ?? undefined,
-  }));
-  const fullSrt = film.wordSubtitleOn ? buildWordFilmSrt(srtItems) : buildFilmSrt(srtItems);
-  if (fullSrt !== "") {
-    await fs.writeFile(path.join(filmsRoot(), `${id}.srt`), fullSrt, "utf8");
-  }
-  return fullSrt;
-}
-
 export async function verifyComposeFilm(args: {
   film: ComposeFilmRow;
   finalPath: string;
   fullSrt: string;
+  hasDialogue: boolean;
   id: string;
   shots: ReadonlyArray<ComposeShotRow>;
   size: ComposeSizeDims;
 }): Promise<{ audit: FilmAudit | null; error: string | null; successLog: string | null }> {
-  const { film, finalPath, fullSrt, id, shots, size } = args;
+  const { film, finalPath, fullSrt, hasDialogue, id, shots, size } = args;
   const hardIssues: Array<string> = [];
   const softIssues: Array<string> = [];
   const probe = await probeFilm(finalPath);
@@ -150,8 +125,10 @@ export async function verifyComposeFilm(args: {
   const promise = {
     expectedDuration: filmDurationOf(shotDurations, planBoundaryTransitions(shots)),
     expectSubtitle: film.subtitleOn,
+    hasDialogue,
     hasSubtitle: fullSrt !== "",
     height: size.height,
+    subtitleBurnError: film.subtitleBurnError ?? null,
     width: size.width,
   };
   const delivery = checkDeliveryPromise(probe, promise);

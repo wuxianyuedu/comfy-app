@@ -93,7 +93,6 @@ const TONE_ALLOW = new Set([
   "src/components/data-location/DataLocationBadge.tsx",
   "src/components/message-center/MessageCenterButton.tsx",
   "src/components/message-center/MessageCenterPanel.tsx",
-  "src/components/studio/FilmStudioPropertyPanel.tsx",
   "src/components/studio/FilmStudioShotListPanel.tsx",
   "src/components/studio/ProjectOutputsMetadataSheet.tsx",
   "src/components/studio/VideoQueueModal.tsx",

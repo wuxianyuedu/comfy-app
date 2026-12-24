@@ -8,9 +8,14 @@ import { VIDEO_CLIPS } from "./film-studio-config";
 
 type FilmStudioTimelineProps = {
   bgmName: string | null;
+  /** 首条字幕文本（只读示意；真实校对在右栏「字幕」页签）。 */
+  subtitleText?: string;
 };
 
-export const FilmStudioTimeline = ({ bgmName }: FilmStudioTimelineProps) => {
+export const FilmStudioTimeline = ({
+  bgmName,
+  subtitleText = "暂无字幕",
+}: FilmStudioTimelineProps) => {
   return (
     <div className="border-border-subtle bg-panel-deep mt-auto rounded-xl border p-3">
       {/* Time ruler：明确标注只读，避免把示意当成可拖剪的时间线。 */}
@@ -50,9 +55,7 @@ export const FilmStudioTimeline = ({ bgmName }: FilmStudioTimelineProps) => {
             className="bg-success/15 ring-success/25 flex h-6 flex-1 items-center rounded px-2.5 ring-1 ring-inset"
             style={{ width: "280px" }}
           >
-            <span className="text-info-strong text-4xs truncate">
-              「城市在晨光中苏醒，镜头缓缓推进…」
-            </span>
+            <span className="text-info-strong text-4xs truncate">{subtitleText}</span>
           </div>
         </div>
 

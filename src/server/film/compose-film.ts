@@ -13,17 +13,18 @@ import { errorMessage, errorText } from "~/lib/error-message";
 import { appendFilmLog } from "./film-log";
 import type { FilmAudit } from "./film-audit";
 import { prepareComposeContext, renderNormalizedShots } from "./compose-film-prepare";
+import { mixFilmAudio, syncFilmProjectQuietly, verifyComposeFilm } from "./compose-film-finish";
 import {
-  mixFilmAudio,
-  syncFilmProjectQuietly,
-  verifyComposeFilm,
-  writeFilmSubtitle,
-} from "./compose-film-finish";
+  buildSubtitleArtifacts,
+  burnSubtitlesOntoVideo,
+  writeSubtitleArtifact,
+} from "./compose-subtitles";
 
 /* 公开面原样转出（拆文件不改调用方）：ffmpeg 那一侧在 `./compose-ffmpeg`、
  * 回写在 `./compose-project-sync`。 */
 export { createStderrTailSink, isFFmpegAvailable, resetFFmpegProbeForTest } from "./compose-ffmpeg";
 export { syncFilmToProject, type FilmShotClip } from "./compose-project-sync";
+export { composeFilmSubtitles } from "./compose-subtitles-reburn";
 
 // ── compose ────────────────────────────────────────────────
 export type {
@@ -49,11 +50,23 @@ export async function composeFilm(
   try {
     const concatPath = await renderNormalizedShots({ cwd, film, id, shots, size, tmpDir });
     const finalPath = path.join(filmsRoot(), `${id}.mp4`);
+    /* 无字幕底片保留下来：校对字幕后的重烧只重跑字幕烧录段，不重新编码镜头。 */
+    const basePath = path.join(filmsRoot(), `${id}.base.mp4`);
     /* 地址与磁盘同一处派生（台账 A8 的同一族）。 */
     const localPath = artifactUrl(["films", `${id}.mp4`]);
-    await mixFilmAudio({ concatPath, film, finalPath, id, options, shots, tmpDir });
-    const fullSrt = await writeFilmSubtitle(id, film, shots);
-    const verified = await verifyComposeFilm({ film, finalPath, fullSrt, id, shots, size });
+    await mixFilmAudio({ concatPath, film, finalPath: basePath, id, options, shots, tmpDir });
+    const artifacts = buildSubtitleArtifacts(film, shots);
+    await writeSubtitleArtifact(id, artifacts);
+    await burnSubtitlesOntoVideo({ artifacts, basePath, film, finalPath, id });
+    const verified = await verifyComposeFilm({
+      film,
+      finalPath,
+      fullSrt: artifacts.fullSrt,
+      hasDialogue: artifacts.hasDialogue,
+      id,
+      shots,
+      size,
+    });
     audit = verified.audit;
     if (verified.error !== null) {
       throw new Error(verified.error);

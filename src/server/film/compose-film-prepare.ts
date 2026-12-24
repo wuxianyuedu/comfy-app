@@ -15,13 +15,7 @@ import { sizeSpecDims, toSizeSpec } from "~/lib/media/size-presets";
 import { loadSizePresetTable } from "~/lib/media/size-preset-fs.server";
 import { filmsRoot } from "~/lib/media/output-paths";
 import { INLINE_SNIPPET_MAX, clampText } from "~/lib/text-clamp";
-import {
-  buildNormalizeArgs,
-  buildSegmentVf,
-  buildSrtBody,
-  clipPathOf,
-  subtitleTextOf,
-} from "./compose-steps";
+import { buildNormalizeArgs, buildSegmentVf, clipPathOf } from "./compose-steps";
 import { FILM_EDGE_FADE_SEC, planBoundaryTransitions } from "./compose-transitions";
 import { assembleFilmClips } from "./compose-assemble";
 import { dialogueOfParams } from "./compose-params";
@@ -72,7 +66,7 @@ async function claimFilmForCompose(id: string): Promise<ComposeFilmRow | null> {
    * 两个 ffmpeg 同时写同一个临时目录与最终 mp4。改成单语句条件写：
    * 抢不到（已在 COMPOSING/DONE）就让位。 */
   const claimed = await filmRepository.claimComposing(id);
-  return claimed ? film : null;
+  return claimed ? { ...film, subtitleBurnError: null } : null;
 }
 
 /** 知情交付：缺段的片子先把失败镜头的原因写进影片日志。 */
@@ -194,7 +188,7 @@ type RenderShotArgs = {
   tmpDir: string;
 };
 
-/** 单镜归一化：选段裁剪 / 整片首尾淡入淡出 / 字幕烧录，失败时带上镜头序号与原因。 */
+/** 单镜归一化：选段裁剪 / 整片首尾淡入淡出（字幕统一在成片级烧录阶段处理），失败时带镜号与原因。 */
 async function renderOneShot(args: RenderShotArgs): Promise<number> {
   const { cwd, film, id, index, shot, shotsCount, size, tmpDir } = args;
   const { videoPath } = shot;
@@ -233,34 +227,17 @@ async function renderOneShot(args: RenderShotArgs): Promise<number> {
     height: size.height,
     width: size.width,
   });
-  const srtPath = path.join(tmpDir, `seg_${index}.srt`);
-  const srtText = subtitleTextOf({
-    heading: shot.heading,
-    prompt: shot.prompt,
-    dialogue: dialogueOfParams(shot.params),
-  });
-  if (film.subtitleOn) {
-    await fs.writeFile(srtPath, buildSrtBody({ text: srtText, dur }), "utf8");
-  }
-  const tryWithSub = film.subtitleOn;
-  let res = await runFFmpeg(
+  const res = await runFFmpeg(
     buildNormalizeArgs({
       clip,
       vf,
       dur,
       out: segOut,
       start,
-      srtPath: tryWithSub ? srtPath : null,
+      srtPath: null,
     }),
     tmpDir,
   );
-  if (res.code !== 0 && tryWithSub) {
-    await appendFilmLog(id, "warn", `镜头 ${index + 1} 字幕烧录失败，重试（无字幕）`);
-    res = await runFFmpeg(
-      buildNormalizeArgs({ clip, vf, dur, out: segOut, start, srtPath: null }),
-      tmpDir,
-    );
-  }
   if (res.code !== 0) {
     throw new Error(
       `镜头 ${index + 1} 归一化失败：${clampText(res.stderr, { maxLength: INLINE_SNIPPET_MAX, marker: "" })}`,

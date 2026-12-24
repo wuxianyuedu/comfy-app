@@ -1,8 +1,7 @@
 // ── 影片合成的纯步函数（ffmpeg 参数 / 滤镜 / 字幕构造）───────────────────
 // 从 `orchestrator.ts` 的 `composeFilm` 抽出的纯函数：只吃参数、吐字符串 / 数组，不碰 IO / DB / 时钟。
-// ① 逐镜归一化参数曾在合成循环写两遍（带字幕 / 烧录失败后的重试各一份，只差一个 `subtitles=` 滤镜，
-//    §12.12 孪生形状：改一个忘改另一个 ⇒ 有无字幕走两条编码参数），现收成 `buildNormalizeArgs`，以
-//    `srtPath` 是否为 null 决定接不接字幕滤镜；② 纯字符串算术下沉后，`composeFilm` 只留编排骨架。
+// 逐镜归一化参数收成 `buildNormalizeArgs`，以 `srtPath` 是否为 null 决定接不接字幕滤镜；
+// 成片字幕统一烧录参数收成 `buildSubtitleBurnArgs`（字幕轨独立于镜头归一化阶段）。
 import { normalizeSlashes } from "~/lib/path-display";
 import { clamp } from "~/lib/clamp";
 import { fixed } from "~/lib/number-format";
@@ -60,23 +59,13 @@ export function formatSrtTimestamp(seconds: number): string {
 
 /** 一条字幕的 SRT 文件内容（单条：0 → 镜头时长）。
  *
- *  `text` 由调用方传入（镜头标题或提示词，已截断），本函数只管时间轴与格式。 */
+ *  `text` 由调用方传入（旧接口）；成片字幕轨已改走 `~/lib/film/subtitles`。 */
 export function buildSrtBody(opts: { dur: number; text: string }): string {
   const { text, dur } = opts;
   return `1\n00:00:00,000 --> ${formatSrtTimestamp(dur)}\n${text}\n`;
 }
 
-/** 字幕文本的唯一取法（ISSUE #5210）：角色台词优先，标题次之，提示词兜底。
- *  此前成片只读 `heading`/`prompt`，`dialogue` 在工坊模型里有却进不了 MP4。 */
-export function subtitleTextOf(shot: {
-  dialogue?: string | null;
-  heading?: string | null;
-  prompt: string;
-}): string {
-  const pick = (v: string | null | undefined): string =>
-    typeof v === "string" && v.trim() !== "" ? v.trim() : "";
-  return (pick(shot.dialogue) || pick(shot.heading) || pick(shot.prompt)).slice(0, 80);
-}
+export { subtitleTextOf } from "~/lib/film/subtitles";
 
 /** 多镜合并 SRT：逐镜时长累加成时间轴，与单镜烧录用同一份文本口径。
  *  给了 `start`（含转场的整片时间线）就从该起点排字幕，缺省按累加游标。
@@ -102,21 +91,28 @@ export function buildFilmSrt(items: Array<{ dur: number; start?: number; text: s
 
 /** 逐镜归一化的 ffmpeg 参数（含 `-t` 时长）。
  *
- *  带字幕时（`srtPath` 非 null）在 `vf` 末尾接 `subtitles` 滤镜；字幕烧录失败
- *  后的重试传 `srtPath: null`，走同一份参数、只少这一个滤镜——正是把此前两份
- *  孪生参数数组合并为一的地方。 */
+ *  带字幕时（`srtPath` 非 null）在 `vf` 末尾接 `subtitles` 滤镜；成片合成
+ *  现在统一在成片级烧录（`buildSubtitleBurnArgs`），这里是兼容旧调用面的入口。 */
+function subtitleFilter(srtPath: string, forceStyle?: string): string {
+  const base = `subtitles='${escapeFilter(normalizeSlashes(srtPath))}'`;
+  return forceStyle === undefined || forceStyle === ""
+    ? base
+    : `${base}:force_style='${escapeFilter(forceStyle)}'`;
+}
+
 export function buildNormalizeArgs(opts: {
   clip: string;
   dur: number;
+  /** 字幕样式（libass force_style）；空串 / 缺省 = 只烧字幕不覆盖样式。 */
+  forceStyle?: string;
   out: string;
   srtPath: string | null;
   /** 选段起点秒（ISSUE #5299）：0 = 整段从头；非 0 时在 `-i` 前 `-ss` 定位。 */
   start?: number;
   vf: string;
 }): Array<string> {
-  const { clip, vf, dur, out, srtPath, start } = opts;
-  const vfWithSub =
-    srtPath === null ? vf : `${vf},subtitles='${escapeFilter(normalizeSlashes(srtPath))}'`;
+  const { clip, vf, dur, out, srtPath, start, forceStyle } = opts;
+  const vfWithSub = srtPath === null ? vf : `${vf},${subtitleFilter(srtPath, forceStyle)}`;
   return [
     "-y",
     ...(start !== undefined && start > 0 ? ["-ss", fixed(start, 2) ?? "0"] : []),
@@ -138,6 +134,32 @@ export function buildNormalizeArgs(opts: {
     "-t",
     fixed(dur, 2) ?? "0",
     out,
+  ];
+}
+
+/** 成片级字幕烧录：只重编码视频并烧入整片 SRT，音频原样复制。
+ *  与逐镜归一化解耦后，校对字幕只需重跑这一段，不重新编码镜头。 */
+export function buildSubtitleBurnArgs(opts: {
+  forceStyle: string;
+  input: string;
+  output: string;
+  srtPath: string;
+}): Array<string> {
+  return [
+    "-y",
+    "-i",
+    opts.input,
+    "-vf",
+    subtitleFilter(opts.srtPath, opts.forceStyle),
+    "-c:v",
+    "libx264",
+    "-pix_fmt",
+    "yuv420p",
+    "-c:a",
+    "copy",
+    "-movflags",
+    "+faststart",
+    opts.output,
   ];
 }
 

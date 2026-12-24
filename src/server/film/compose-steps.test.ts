@@ -11,6 +11,7 @@ import {
   buildSegmentVf,
   buildFilmSrt,
   buildSrtBody,
+  buildSubtitleBurnArgs,
   buildWordFilmSrt,
   clipPathOf,
   formatSrtTimestamp,
@@ -100,14 +101,11 @@ describe("buildSegmentVf", () => {
 });
 
 describe("字幕源与整片 SRT（ISSUE #5210）", () => {
-  it("台词优先于标题，标题优先于提示词；空白视作缺失", () => {
-    expect(
-      subtitleTextOf({ dialogue: "  你好，世界  ", heading: "场景一", prompt: "画面描述" }),
-    ).toBe("你好，世界");
-    expect(subtitleTextOf({ dialogue: "  ", heading: "场景一", prompt: "画面描述" })).toBe(
-      "场景一",
-    );
-    expect(subtitleTextOf({ dialogue: null, heading: "", prompt: "画面描述" })).toBe("画面描述");
+  it("字幕只取台词；没有台词时返回空串，不回退标题或提示词", () => {
+    expect(subtitleTextOf({ dialogue: "  你好，世界  " })).toBe("你好，世界");
+    expect(subtitleTextOf({ dialogue: "  " })).toBe("");
+    expect(subtitleTextOf({ dialogue: null })).toBe("");
+    expect(subtitleTextOf({})).toBe("");
   });
   it("整片 SRT 按镜头时长累加，空文本跳过且编号连续", () => {
     expect(
@@ -165,6 +163,18 @@ describe("buildNormalizeArgs", () => {
     expect(args[vfIdx + 1]).toContain(",subtitles='/tmp/seg_0.srt'");
   });
 
+  it("给定样式时把 force_style 接到 subtitles 滤镜", () => {
+    const args = buildNormalizeArgs({
+      ...base,
+      forceStyle: "FontName=Noto Sans CJK SC,FontSize=28,Outline=2",
+      srtPath: "/tmp/seg_0.srt",
+    });
+    const vfIdx = args.indexOf("-vf");
+    expect(args[vfIdx + 1]).toContain(
+      ":force_style='FontName=Noto Sans CJK SC,FontSize=28,Outline=2'",
+    );
+  });
+
   it("无字幕（srtPath=null）时不接 subtitles 滤镜", () => {
     const args = buildNormalizeArgs({ ...base, srtPath: null });
     const vfIdx = args.indexOf("-vf");
@@ -180,6 +190,24 @@ describe("buildNormalizeArgs", () => {
     expect(withSub.filter((_, i) => i !== vfIdx + 1)).toEqual(
       without.filter((_, i) => i !== vfIdx + 1),
     );
+  });
+});
+
+describe("buildSubtitleBurnArgs", () => {
+  it("字幕烧录只重编码视频并原样复制音频，带 force_style", () => {
+    const args = buildSubtitleBurnArgs({
+      forceStyle: "FontName=Noto Sans CJK SC,FontSize=28,Outline=2,MarginV=32",
+      input: "/tmp/base.mp4",
+      output: "/tmp/final.mp4",
+      srtPath: "/tmp/film.srt",
+    });
+    expect(args).toContain("/tmp/base.mp4");
+    expect(args.at(-1)).toBe("/tmp/final.mp4");
+    expect(args.join(" ")).toContain(
+      "force_style='FontName=Noto Sans CJK SC,FontSize=28,Outline=2,MarginV=32'",
+    );
+    expect(args.join(" ")).toContain("-c:a copy");
+    expect(args.join(" ")).not.toContain("aac");
   });
 });
 

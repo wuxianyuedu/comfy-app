@@ -138,7 +138,7 @@ async function persistFilmWithShots(args: PersistFilmArgs): Promise<string> {
           fps: args.fps,
           framesPerShot: args.framesPerShot,
           subtitleOn: args.subtitleOn,
-          wordSubtitleOn: args.wordSubtitleOn ?? false,
+          wordSubtitleOn: args.wordSubtitleOn ?? true,
           bgmName: args.bgmName ?? null,
         },
         tx,
@@ -241,7 +241,7 @@ function buildCreateFilmPersistArgs(
     videoWorkflowId: input.videoWorkflowId ?? "",
     imageWorkflowId: input.imageWorkflowId ?? "",
     ttsWorkflowId: input.ttsWorkflowId ?? null,
-    wordSubtitleOn: input.wordSubtitleOn,
+    wordSubtitleOn: input.wordSubtitleOn ?? true,
     shotInputs: context.shots.map((shot) => ({
       ...shot,
       selection: context.selection ?? undefined,
@@ -362,7 +362,7 @@ function buildProjectFilmPersistInput(
     videoWorkflowId: input.videoWorkflowId ?? "",
     imageWorkflowId: input.imageWorkflowId ?? "",
     ttsWorkflowId: input.ttsWorkflowId ?? null,
-    wordSubtitleOn: input.wordSubtitleOn,
+    wordSubtitleOn: input.wordSubtitleOn ?? true,
     shotInputs: resolved.shotInputs.map((shot) => ({
       ...shot,
       selection: resolved.selection ?? undefined,

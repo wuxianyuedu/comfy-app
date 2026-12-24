@@ -21,8 +21,12 @@ export type FilmAudit = {
 export type DeliveryPromise = {
   expectedDuration: number;
   expectSubtitle: boolean;
+  /** 镜头里是否存在台词（用于区分「本来没台词」与「有台词却没产出字幕」）。 */
+  hasDialogue: boolean;
   hasSubtitle: boolean;
   height: number;
+  /** 最近一次字幕烧录失败原因；非空时交付自检硬失败。 */
+  subtitleBurnError?: string | null;
   width: number;
 };
 
@@ -79,10 +83,17 @@ export function checkDeliveryPromise(
       `成片时长 ${probe.duration}s 与请求 ${promise.expectedDuration}s 不符（允许误差 ${Math.round(tolerance)}s）`,
     );
   }
-  if (promise.expectSubtitle && !promise.hasSubtitle) {
-    errors.push("请求开启字幕，但成片没有字幕内容");
-  }
-  if (promise.hasSubtitle && !promise.expectSubtitle) {
+  if (
+    promise.subtitleBurnError !== undefined &&
+    promise.subtitleBurnError !== null &&
+    promise.subtitleBurnError !== ""
+  ) {
+    errors.push(`字幕未烧录：${promise.subtitleBurnError}`);
+  } else if (promise.expectSubtitle && !promise.hasDialogue) {
+    warnings.push("开启字幕，但所有镜头都没有台词，未生成字幕");
+  } else if (promise.expectSubtitle && promise.hasDialogue && !promise.hasSubtitle) {
+    errors.push("请求开启字幕，但有台词却没有产出字幕内容");
+  } else if (promise.hasSubtitle && !promise.expectSubtitle) {
     warnings.push("请求未开字幕，但成片带了字幕内容");
   }
   return { errors, warnings };

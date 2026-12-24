@@ -191,11 +191,11 @@ export function registerAudioTools(
     {
       title: "设置会话字幕",
       description:
-        "设置会话级字幕配置：on 开关（默认 true）、wordLevel 词级字幕（默认 false）、language 目标语言（默认 zh-CN，透传给 TTS）。配置落 data/workshop-audio/<sessionId>.json，compose_final 建片时自动用于字幕烧录与整片 SRT。",
+        "设置会话级字幕配置：on 开关（默认 true）、wordLevel 词级字幕（默认 true）、language 目标语言（默认 zh-CN，透传给 TTS）。配置落 data/workshop-audio/<sessionId>.json，compose_final 建片时自动用于字幕烧录与整片 SRT。",
       inputSchema: {
         sessionId: z.string(),
         on: z.boolean().optional().describe("是否开启字幕，默认 true"),
-        wordLevel: z.boolean().optional().describe("是否输出词级字幕，默认 false"),
+        wordLevel: z.boolean().optional().describe("是否输出词级字幕，默认 true"),
         language: z.string().optional().describe("字幕 / 配音目标语言，默认 zh-CN"),
       },
     },
