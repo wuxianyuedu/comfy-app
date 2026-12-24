@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:门禁自测的手搓临时仓库样板(供 .githooks/pre-commit 的 D 组调用)
 /**
  * 门禁自测里「手搓临时仓库样板」的净数 —— 规范见
  * docs/standards/11-测试与可观测性.md §11.16.1。
@@ -86,6 +85,7 @@ const SHARED_IMPORT_RE = /helpers\/gate-repo/;
 const SPAWN_FROM_WORKDIR_RE = /execFileSync\([\s\S]{0,200}?join\(\s*workdir\b/;
 
 /** 枚举扫描面（消失容错与「只降级 ENOENT」的口径在 `gate-scan-read.cjs`）。 */
+/** @param {string} dir */
 function walk(dir) {
   return walkForScan(dir, TEST_FILE_RE);
 }
@@ -94,6 +94,7 @@ function walk(dir) {
  * 扫一个文件，返回它是否手搓了「临时仓库 + 从它拉脚本」这套样板；
  * 文件在「列目录 → 读内容」之间消失时返回 `null`（调用方必须计数，见 `main`）。
  */
+/** @param {string} abs */
 function scanFile(abs) {
   const raw = readForScan(abs);
   if (raw === null) {
