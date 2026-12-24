@@ -3,6 +3,9 @@
  * 「lib 不得 import components」，「lib 不得 import server」没写，于是 11 个文件直连 `~/server/lib/logger` 而 `pnpm lint`
  * 全绿。不一律禁止：`src/lib/core/**`、`src/lib/db.ts` 被声明为 element `server`（同层引用）。登记粒度是**边**不是
  * 源文件（旧写法 `!(e.from in REGISTERED)` 会放行此后任意新边，实测三例全绿）；清单只许变短，口径为源码串 + 目标路径。 */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source src/
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";

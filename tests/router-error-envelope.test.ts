@@ -3,6 +3,9 @@
  * ① 真扫 `src/server/api/routers/**`（先 `stripComments`，否则本文件注释里的裸 `throw new Error` 会把自己判红）并断言扫描面非空 —— 路径写错时「零命中」看起来就像「全都修好了」，这是这类清单最典型的死法；
  * ② 规则条目从 `oxlint.parity.config.mjs` 的导入对象取（#2777 迁 oxlint jsPlugin，不在测试里重抄）；③ 用真 oxlint CLI 最小探针验行为：裸 `throw new Error` 报、`throw new TRPCError` 不报，store selector 那条同样在响（#2777 修层覆盖前，后一层会整条替换前一层）——「有配置 ≠ 配置在跑」（§11.7 / 台账 E2）。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source src/
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";

@@ -3,6 +3,9 @@
  * 调用点留布尔投影时 tsc 不响、运行时生空投影 → SQL 语法错（`train.cancel` 自那次迁移起每次 500，零执行者故无人发现）。
  * 同族 `findByIdForUserSelect` 的 `_select` 是全列取；判形状：`as never` 逐处登记、投影参数不许 unknown/any、`.select(… as never)` 禁区。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source src/
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";

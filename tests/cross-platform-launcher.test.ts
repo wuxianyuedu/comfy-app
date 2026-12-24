@@ -3,6 +3,9 @@
  * 在 Linux/macOS 不可用且无等价入口。钉三条：① 自建进程组、收尾整组回收（否则孤儿残留，AGENTS
  * 硬规则 3）；② 会话锚点 = PID + 心跳，不由 PID 单独决定；③ `.next` 指纹只覆盖构建配置（源码交给 HMR）。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source scripts/
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";

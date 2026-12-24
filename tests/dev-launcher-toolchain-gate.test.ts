@@ -3,6 +3,9 @@
  * 旧实现用 `probe.status ?? "?"` 塌成一句；「stderr 空」恰与 corepack 缓存损坏（会打印 `Failed to switch pnpm to …`）相反，提示版本只是占位符。
  * 钉三条契约：不选「存在但跑不起来」的候选（含 PATHEXT 顺序与回退）、区分起不来与非零退出并带出 `error.code`、修复版本取自 `package.json` 且修完必须复核。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source scripts/
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";

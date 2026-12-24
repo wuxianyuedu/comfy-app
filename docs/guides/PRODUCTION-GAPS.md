@@ -785,7 +785,7 @@
 
 ### P2 — 成熟度与体验
 
-- [ ] **E1 受影响用例层看不见 readdir 自扫的判据** —— [承接单 7181](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7181)：`check:all` 已有 18 项（10 项在跑 / 8 项按需），原写「只有 4 项」那半已过期；**仍成立**的是 `readdir` 自扫扫描面的用例不在静态 import 图上（`tests/` 88 份用 `readdirSync`，只有 3 份写了 `@affected-source`）。
+- [x] **E1 受影响用例层看不见 readdir 自扫的判据** —— [承接单 7181](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7181) 已落判据：`scripts/gates/check-affected-readdir.cjs` 进 pre-commit D0（改到 `tests/**` 才对账），解析 readdir 的**目标**（仓库锚 / 派生变量 / walk 辅助一层 / 目录名数组），遍历真实仓库子树却没写 `@affected-source` 即红；只扫沙盒（mkdtemp/tmpdir）与「数仓库根清单」那一形刻意不判（边界写死在判据头，宁漏不误报）。本单同批把当时缺账的 35 份补齐声明，并把 `@affected-source` 登记进 `.declaration-readers.json`（读者 `affected-graph.mjs` ⇄ 本对账判据）。原记「`check:all` 只有 4 项」那半已过期（现为 18 项：10 在跑 / 8 按需），随本单一并删述。
 - [x] **E2 覆盖率门槛是死配置**：根因比「test 门无 `--coverage`」还深一层 —— 即使加上，
       v8 在任何用例红时默认**清数据、不产出报告**，门槛照样一条都不判（实测全量 464 文件 /
       2 败 → `coverage/` 是空的，终端只看得见那两条红）。两处一起修：两侧门禁

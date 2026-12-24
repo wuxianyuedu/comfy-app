@@ -3,6 +3,9 @@
  * 故 H1「lib 不得 import components」无机器判据（实测确有两处倒置）。本测试锁：`lib` → `components` 显式禁止、`src/lib/{core,db}/**`
  * 须排 `src/lib/**` 之前（顺序是语义，反了数据层归 `lib` 致 `server → components` 静默失效），以及真实仓库无越界 import。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source src/
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";

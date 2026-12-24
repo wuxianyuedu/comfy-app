@@ -3,6 +3,9 @@
  * 文本 grep 会把注释里描述历史用法/测试写法的字样一起数进来，不是代码处数；这里用 AST 只认
  * 「外层 `as T` 的表达式是 `as unknown`」的双跳断言，并按文件去重报文件数。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source src/
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 

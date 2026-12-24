@@ -3,6 +3,9 @@
  * 指向不存在文件的条目静默空转（本仓已撞两次，删 `train.ts` / `executor-scheduler.ts` 都留下悬空门槛）。
  * 判「键 ⇄ 磁盘」不判「键 ⇄ 报告」；键是 gitignore 风格转义需先脱转义；门槛取登记处具名导出，不读被开关摘空的默认档（#2669）。
  */
+// 本用例运行期用 readdir 遍历下列仓库子树做全树断言（不是 import）——显式登记给
+// 「受影响用例」增量面（规范 13 章 §13.5.8 声明机制；判据 scripts/gates/check-affected-readdir.cjs）：
+// @affected-source src/
 import { readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
