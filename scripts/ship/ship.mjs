@@ -414,7 +414,8 @@ export async function main(deps = {}) {
  * @returns {Promise<number>} 进程退出码（三态）
  */
 
-if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
+const argv1 = process.argv[1];
+if (typeof argv1 === "string" && path.resolve(argv1) === import.meta.filename) {
   /* CLI 是唯一把真实落点交进来的入口；编排层被 import 调用时默认不落盘。 */
   main({ shipResultResolve: resolveGitDir }).then((code) => process.exit(code));
 }

@@ -226,7 +226,7 @@ export async function runFlow(deps, tmpFiles) {
     slug = pf.slug;
     /* 落地验真的碎片面 = 本分支带进来的那几份（）：工作区在途的下一件差事
      * 的碎片不属于这次合并的证据，混进去会把下一次合并误判成「没验真」。 */
-    const mergeFrags = landableFrags ?? frags;
+    const mergeFrags = /** @type {string[] | undefined} */ (landableFrags) ?? frags;
     /* 「走到哪了」第一格：阶段名 + 关键身份。进度与退码是两套信息 ——
      * 这一行说「预检走完了」，结论那行才说「结果是什么」。 */
     reportStage(log, "预检通过", {

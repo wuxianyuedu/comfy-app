@@ -2204,6 +2204,10 @@
     "ci-toolchain-python-support.mjs": {
       "what": "CI toolchain Python 支撑实现（从 ci-toolchain-python.mjs 拆出）",
       "why": "被 ci-toolchain-python.mjs 复用；不是门禁入口。"
+    },
+    "ship-flow.mjs": {
+      "what": "ship 主流程支撑（从 ship.mjs 拆出）",
+      "why": "被 ship.mjs 复用；不是门禁入口。"
     }
   }
 }
