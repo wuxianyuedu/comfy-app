@@ -6,6 +6,7 @@
  * （ui/file-picker.tsx 的前车之鉴）。本文件按 900 行长度硬闸（§12.13）分份存放，
  * 新增条目进哪一份都行（键语义不变），别为省一次查找把它们合并回去。
  */
+import { COVERAGE_INCLUDE_COMPONENTS } from "./include-components.mjs";
 
 export const COVERAGE_INCLUDE = [
   /* 服务端 12 个子域整体纳入覆盖率量程（agent / api / auth / better-auth /
@@ -385,6 +386,7 @@ export const COVERAGE_INCLUDE = [
   "src/components/studio/logs/DiagnosticsButton.tsx",
   "src/components/studio/logs/SaveExportButton.tsx",
   "src/components/studio/faces/FaceLibrary.tsx",
+  ...COVERAGE_INCLUDE_COMPONENTS,
 ];
 
 /** 与 include 配套的排除项（保持原位语义：测试文件本身不计入分母）。 */

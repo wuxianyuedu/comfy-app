@@ -431,7 +431,10 @@ describe("画布节点页签：卡片列的口子清单取「生效契约」", (
    *  （`contractEntries`，用户改过的模式走注册表）真的传下去了 —— 传漏了就退回内置
    *  默认，两个表面又各说一份。判据容忍换行（prettier 会把调用拆成多行）。 */
   it("派生卡片列时把生效契约的 id 传下去", () => {
-    const preview = readFileSync(path.join(__dirname, "WorkflowCanvasNodePreview.tsx"), "utf8");
+    const preview = readFileSync(
+      path.join(__dirname, "hooks", "use-workflow-canvas-node-preview-mapping.ts"),
+      "utf8",
+    );
     const hook = readFileSync(
       path.join(__dirname, "hooks", "use-reference-image-array.ts"),
       "utf8",

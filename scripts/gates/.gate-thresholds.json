@@ -82,11 +82,11 @@
     {
       "file": "scripts/gates/check-function-length.cjs",
       "const": "HINT_LINES",
-      "value": 400,
+      "value": 300,
       "unit": "行",
       "kind": "threshold",
       "strictness": "larger-is-looser",
-      "why": "函数长度硬闸（§12.13 / 硬规则 21）。注释里记着「降到 200 会让 40 个函数一起亮」——放宽容易，收紧是另一笔账。"
+      "why": "函数长度硬闸（§12.13 / 硬规则 21）：400 → 300 收紧一档（超 300 行存量清零后落闸）；下一步 300 → 200 待超 200 行存量清到剩余可拆规模再走阈值账。"
     },
     {
       "file": "scripts/gates/check-function-length.cjs",

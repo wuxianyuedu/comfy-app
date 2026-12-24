@@ -26,30 +26,19 @@ import {
   NODE_META,
   type NodeKind,
 } from "~/lib/project-canvas/canvas-types";
-import {
-  historyTemplateDisplayName,
-  makeFitViewScheduler,
-} from "~/lib/project-canvas/canvas-helpers";
+import { makeFitViewScheduler } from "~/lib/project-canvas/canvas-helpers";
 import type { ProductionProgress } from "~/lib/production/progress";
-import { CanvasProgressIndicator } from "./project-canvas/CanvasProgressIndicator";
+import type { CanvasPanelType } from "./project-canvas/CanvasPanelToolbar";
 import { useCanvasMenu } from "./project-canvas/hooks/use-canvas-menu";
 import { useCanvasHydration } from "./project-canvas/hooks/use-canvas-hydration";
 import { useProjectPersistence } from "./project-canvas/hooks/use-project-persistence";
 import { useCanvasConnections } from "./project-canvas/hooks/use-canvas-connections";
 import { useCanvasDrop } from "./project-canvas/hooks/use-canvas-drop";
-import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { useToast } from "./ToastProvider";
 import { useMiniMapJump } from "./use-mini-map-jump";
-import { CanvasPanelToolbar, type CanvasPanelType } from "./project-canvas/CanvasPanelToolbar";
-import { MaterialLibraryPanel } from "./project-canvas/MaterialLibraryPanel";
-import { HistoryPanel } from "./project-canvas/HistoryPanel";
-import { ProjectSettingsButton, ProjectSettingsDrawer } from "./ProjectCanvasSettings";
-import { GlobalStepLogPanel } from "./project-canvas/GlobalStepLogPanel";
-import { CanvasContextMenu } from "./project-canvas/CanvasContextMenu";
 import { useRelatedEdgesHighlight } from "./canvas/hooks/use-related-edges-highlight";
 import { ProjectEdge } from "./project-canvas/ProjectEdge";
-import { CanvasToolbar } from "./project-canvas/CanvasToolbar";
-import { EmptyCanvasHint } from "./project-canvas/EmptyCanvasHint";
+import { ProjectCanvasOverlays } from "./ProjectCanvasOverlays";
 
 /* nodeTypes 注册：
  *  - canvasNode       ：原有逻辑节点（kind=image/video/script/agent/workflow/...）
@@ -353,109 +342,30 @@ const CanvasInner = () => {
         />
       </ReactFlow>
 
-      {/* 浮动工具栏（居中） */}
-      <CanvasToolbar
-        onAddNode={openAddMenu}
-        onClear={clearCanvas}
-        onExport={exportJson}
-        onFitView={() => fitView({ padding: 0.2, duration: 400 })}
-      />
-
-      {/* 生产进度（与工坊共读 production 行的 progress 一份，Phase 4b / §7）——
-          仅当该项目已有生产数据时展示；定位与 pointer-events 收在指示器内部。 */}
-      {progress && <CanvasProgressIndicator progress={progress} />}
-
-      {/* 项目画布设置（右上角齿轮）。从右边缘滑出抽屉，内含
-       *  「调试模式」开关。状态经 useDebugMode 与
-       *  工作流编辑器共享。 */}
-      <ProjectSettingsButton
-        onClick={() => {
-          setProjectSettingsOpen(true);
+      <ProjectCanvasOverlays
+        activePanel={activePanel}
+        applyClearCanvas={applyClearCanvas}
+        canvasEmpty={canvasEmpty}
+        clearCanvas={clearCanvas}
+        confirmClear={confirmClear}
+        createNode={createNode}
+        createTestWorkflowNode={createTestWorkflowNode}
+        exportJson={exportJson}
+        hydrating={hydrating}
+        menu={menu}
+        onFitView={() => {
+          void fitView({ padding: 0.2, duration: 400 });
         }}
+        openAddMenu={openAddMenu}
+        placeMediaNode={placeMediaNode}
+        progress={progress}
+        projectId={projectId}
+        projectSettingsOpen={projectSettingsOpen}
+        setActivePanel={setActivePanel}
+        setConfirmClear={setConfirmClear}
+        setMenu={setMenu}
+        setProjectSettingsOpen={setProjectSettingsOpen}
       />
-      {projectSettingsOpen && (
-        <ProjectSettingsDrawer
-          onClose={() => {
-            setProjectSettingsOpen(false);
-          }}
-        />
-      )}
-
-      {/* 项目画布也需要挂载执行日志入口：面板内部靠 useActiveTaskId()
-       *  自动跟随全工作区正在跑 / 刚跑完的任务。缺了这处挂载，在项目画布
-       *  里打开「日志面板」开关会毫无反应。 */}
-      <GlobalStepLogPanel />
-
-      {/* 空态提示 —— 加载中 / 建节点引导（仅当项目确实无内容且已加载完成时展示） */}
-      {hydrating && canvasEmpty && <EmptyCanvasHint loading onAddNode={openAddMenu} />}
-      {canvasEmpty && !hydrating && <EmptyCanvasHint loading={false} onAddNode={openAddMenu} />}
-
-      {menu && (
-        <CanvasContextMenu
-          onClose={() => {
-            setMenu(null);
-          }}
-          onPick={createNode}
-          onPickTest={createTestWorkflowNode}
-          x={menu.x}
-          y={menu.y}
-        />
-      )}
-
-      {/* ── 用自定义深色弹窗替换 window.confirm ── */}
-      <ConfirmDialog
-        cancelLabel="取消"
-        confirmLabel="清空"
-        danger
-        description="画布上的所有节点和连线将被移除，但项目本身会保留。"
-        onClose={() => {
-          setConfirmClear(false);
-        }}
-        onConfirm={applyClearCanvas}
-        open={confirmClear}
-        title="清空当前画布？"
-      />
-
-      {/* ── 画布面板系统：工具栏 + 滑出面板 ── */}
-      {activePanel ? (
-        /* 面板打开时：工具栏紧贴面板左侧，同一 flex 容器内 */
-        <div className="z-canvas-ui absolute inset-y-0 left-0 flex">
-          <CanvasPanelToolbar active={activePanel} floating={false} onSelect={setActivePanel} />
-          {activePanel === "materials" && (
-            <MaterialLibraryPanel
-              onClose={() => {
-                setActivePanel(null);
-              }}
-              onUse={(item) =>
-                placeMediaNode({
-                  url: item.url,
-                  displayName: item.name,
-                  mediaType: item.kind,
-                })
-              }
-              projectId={projectId}
-            />
-          )}
-          {activePanel === "history" && (
-            <HistoryPanel
-              onClose={() => {
-                setActivePanel(null);
-              }}
-              onUse={(template) =>
-                placeMediaNode({
-                  url: template.cover,
-                  displayName: historyTemplateDisplayName(template),
-                  mediaType: template.mediaType,
-                })
-              }
-              projectId={projectId}
-            />
-          )}
-        </div>
-      ) : (
-        /* 面板关闭时：工具栏独立浮动在画布左侧 */
-        <CanvasPanelToolbar active={null} onSelect={setActivePanel} />
-      )}
     </div>
   );
 };

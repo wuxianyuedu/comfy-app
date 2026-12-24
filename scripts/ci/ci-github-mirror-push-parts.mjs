@@ -254,7 +254,12 @@ export async function runMirror(io) {
    * 读不到标题时这一行就是老格式 —— 一眼能看出「标题没读到」而不是「标题渲染坏了」。
    * 按需档（没有 PR 号）交给工作流那侧的 `pr_label` 送词，这里只念「会叫什么」。 */
   log(
-    `[mirror] GitHub run 标题：${buildRunName({ prNumber: prLabel, sha: ctx.headSha, title: prTitle })}`,
+    `[mirror] GitHub run 标题：${buildRunName({
+      prNumber: prLabel,
+      sha: ctx.headSha,
+      title: prTitle,
+      cnbCommit: ctx.cnbCommit,
+    })}`,
   );
   if (dryRun) {
     log("[mirror] DRY-RUN：没推也没派发，payload 如下 ——");

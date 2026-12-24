@@ -59,6 +59,16 @@ const ROOT = path.resolve(import.meta.dirname, "../..");
 const TAG = "[issue-refs]";
 
 /**
+ * 默认执行器只给 git diff 抬输出上限，其余命令保持原样。
+ * @param {string} cmd
+ * @param {string[]} args
+ * @param {{ maxBuffer?: number, [key: string]: unknown }} [opts]
+ */
+export function diffRunOpts(cmd, args, opts = {}) {
+  return cmd === "git" && args[0] === "diff" ? { ...opts, maxBuffer: 64 * 1024 * 1024 } : opts;
+}
+
+/**
  * tracker 引用的形态：`#` 紧跟数字，且数字后面**不接 `-` 或字母数字**。
  *
  * 那条负向预查是必需的，不是讲究：文档里大量存在
@@ -179,7 +189,7 @@ export function addedLinesFromDiff(run, diffArgs) {
 /**
  * 主流程。
  *
- * @param {{argv?: Array<string>, run?: ((cmd: string, args: string[]) => any) | null, cwd?: string, log?: (line: string) => void, env?: Record<string, string | undefined>, files?: Array<string>, rows?: Map<string, Array<{line: number, text: string}>>}} [io]
+ * @param {{argv?: Array<string>, run?: ((cmd: string, args: string[], opts?: { maxBuffer?: number }) => any) | null, cwd?: string, log?: (line: string) => void, env?: Record<string, string | undefined>, files?: Array<string>, rows?: Map<string, Array<{line: number, text: string}>>}} [io]
  * @returns {{code: number, problems: Array<string>, hits: number, legacy: number, files: number}}
  */
 export function main(io = {}) {
@@ -187,8 +197,12 @@ export function main(io = {}) {
   const cwd = io.cwd ?? ROOT;
   const log = io.log ?? ((line) => process.stdout.write(`${line}\n`));
   const env = io.env ?? process.env;
-  /** @type {((cmd: string, args: string[]) => any) | null} */
-  const run = io.run ?? makeRunner(cwd);
+  /** @type {((cmd: string, args: string[], opts?: { maxBuffer?: number }) => any) | null} */
+  const baseRun = io.run ?? makeRunner(cwd);
+  /* 大 PR 的整段 diff 会超过 spawnSync 文本档 1MB 默认上限（超限是 status=null，
+   * 会被读成「读不到行级差异」退 2）—— 这里只给 git diff 抬输出上限。 */
+  const run =
+    io.run ?? ((cmd, args, opts = {}) => baseRun(cmd, args, diffRunOpts(cmd, args, opts)));
   const report = argv.includes("--all");
 
   /**

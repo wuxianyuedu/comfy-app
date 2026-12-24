@@ -9,15 +9,10 @@
 // 服务端引擎里消费这里的输出（P6-2）。run 落在 `production.run` 列，与 `progress` 一样是
 // 两侧共读的持久态；但它由 run 控制端点**单独写**，不进工坊的 production 自动保存载荷——
 // 否则工坊每次自动保存会覆盖掉 AI 的 run（字段所有权：工坊写内容字段、run 控制写 run）。
-import {
-  isProductionStage,
-  normalizeProductionProgress,
-  type ProductionStage,
-} from "~/lib/production/progress";
+import { normalizeProductionProgress } from "~/lib/production/progress";
 import { tailWindow } from "~/lib/page-window";
 import { asRecord } from "~/lib/is-record";
-import type { RunCurrentStep, RunLiveActivity, RunSource } from "./run-current-step";
-import { parseRunActiveFields, parseRevMap, RUN_SOURCES, scriptDigestOf } from "./run-current-step";
+import { RUN_SOURCES, scriptDigestOf } from "./run-current-step";
 
 export { RUN_SOURCES, scriptDigestOf };
 export type {
@@ -26,6 +21,11 @@ export type {
   RunSource,
   RunStepProgress,
 } from "./run-current-step";
+export { APPROVAL_MODES, DEFAULT_PRODUCTION_RUN, normalizeProductionRun } from "./run-normalize";
+export type { ApprovalMode, ProductionRun } from "./run-normalize";
+export { DEFAULT_RUN_FILM_OPTIONS, normalizeRunSize } from "./run-film-options";
+export type { RunFilmOptions, RunFilmOptionsInput, RunSizeInput } from "./run-film-options";
+import type { ProductionRun } from "./run-normalize";
 import { approvableShotIds } from "~/lib/workshop/storyboard-quality";
 import { normalizeHumanRating, normalizeHumanVerdict } from "~/lib/production/review-types";
 import type {
@@ -44,201 +44,12 @@ export type { ProductionRunView };
 export type { RunAction, ShotRunView, RunStatus, ProductionLike, RunStep, CharacterRunView };
 export { RUN_LOG_LIMIT, REVIEW_MAX_RETRY };
 
-export type ProductionRun = {
-  approvalMode: ApprovalMode;
-  /**
-   * 自动评审（Phase 8 · P8-1c）：生图后逐镜 AI 评审，不合格自动抽卡重生成（换种子），有界重试。
-   * 默认 false（不改既有 run 行为）；由 `run.start` 带入。
-   */
-  autoReview: boolean;
-  /** status=awaiting_approval 时，在等哪个阶段被确认。 */
-  awaitingStage: ProductionStage | null;
-  /** 角色定妆照步骤是否已尝试过（成功 / 失败都置位，避免失败时无限重出；#5218）。 */
-  characterRefsDone?: boolean;
-  /** 角色三视图步骤是否已尝试过（成功 / 失败都置位，避免失败时无限重出；#6264）。 */
-  characterThreeViewsDone?: boolean;
-  /** 当前正在执行的动作（running 时有值）；界面据此展示「AI 正在做什么」。 */
-  currentStep: RunCurrentStep | null;
-  error: string | null;
-  /** 已触发出片的时间戳（非空=已 kick render，引擎下一步只等 rendered、不重复起）。 */
-  filmStartedAt: string;
-  /** 用户的一句话目标 / 意图（可选，供模型规划参考）。 */
-  goal: string;
-  /** 逐镜生图 / 出片用的工作流库工作流 id（本地链路唯一来源，由 start 带入、存进 run）。 */
-  imageWorkflowId: string;
-  /** 分阶段工具的轻量活性上报（不改 status）；与引擎 currentStep 互补。 */
-  liveActivity: RunLiveActivity | null;
-  /** 执行日志（引擎每步追加，有界；见 appendRunStep）。 */
-  log: Array<RunStep>;
-  /**
-   * 每个镜头「上次被本 run 处理完时」的 rev 快照。当前镜头 rev > 快照值 → 用户在之后改过
-   * （换图 / 改提示词 / 退回），规划器据此把该镜重新纳入待办——这是「基于改动续跑」的判据。
-   */
-  processedShotRev: Record<string, number>;
-  /** 每个镜头已被自动抽卡重出的次数；达 `REVIEW_MAX_RETRY` 后保留当前结果、停止返工（避免无限循环）。 */
-  reviewAttempts: Record<string, number>;
-  /** 每个镜头「上次被本 run 评审并定稿（通过 / 达重试上限保留）」时的 rev 快照。当前 rev > 快照 → 该镜需（再）评审。 */
-  reviewedShotRev: Record<string, number>;
-  /** 已完成的剧本评审轮数（与镜头 `reviewAttempts` 同口径：达上限保留、停止返工）。 */
-  scriptReviewAttempts: number;
-  /**
-   * 剧本质量闭环（FR-QA-07 ④ · #2478）：上次剧本评审收口时的剧本指纹
-   * （`scriptDigestOf`）。与当前剧本指纹不等 → 剧本变过（AI 改写 / 人手改）→ 待（再）评审；
-   * 相等 → 剧本质量节点已收口。空串 = 还没评过。
-   */
-  scriptReviewDigest: string;
-  /** 评审提出改写、尚未改写 → true；规划器先出 `revise_script`，改完剧本变 → 回到待评审。 */
-  scriptRevisionPending: boolean;
-  /** 跳过角色定妆照步骤（#5218）：只到角色文本，继续分镜。 */
-  skipCharacterRefs?: boolean;
-  /** 触发来源（ui/cli/mcp）；界面据此标注「谁在操作」。 */
-  source: RunSource | null;
-  /** 当前阶段游标（与 progress.stage 同源，run 期间由引擎推进）。 */
-  stage: ProductionStage;
-  status: RunStatus;
-  /**
-   * 分镜联动：上次规划分镜时的剧本指纹。与当前不等 → 剧本在分镜之后变过
-   * （AI 改写定稿 / 人手改）→ 重排分镜，让下游真的吃到新剧本（仅 autoReview 生效）。
-   */
-  storyboardScriptDigest: string;
-  updatedAt: string;
-  /** 逐镜视频全部就绪的时间（非空=规划器可以进入成片合成阶段）。 */
-  videoDoneAt: string;
-  /** 逐镜视频阶段已建的影片 id（非空=视频在跑/已就绪，成片阶段只等合成）。 */
-  videoFilmId: string;
-  /** 每个镜头「视频已按当前 rev 生成」的快照；rev 变大 → 该镜需重出视频。 */
-  videoShotRev: Record<string, number>;
-  /** 逐镜视频认领时间（非空=本 run 已 kick 过视频，避免重复起管线）。 */
-  videoStartedAt: string;
-  videoWorkflowId: string;
-};
-
-export const DEFAULT_PRODUCTION_RUN: ProductionRun = {
-  status: "idle",
-  approvalMode: "stage",
-  stage: "script",
-  goal: "",
-  awaitingStage: null,
-  imageWorkflowId: "",
-  videoWorkflowId: "",
-  filmStartedAt: "",
-  videoFilmId: "",
-  videoStartedAt: "",
-  videoDoneAt: "",
-  videoShotRev: {},
-  processedShotRev: {},
-  autoReview: false,
-  characterRefsDone: false,
-  characterThreeViewsDone: false,
-  skipCharacterRefs: false,
-  reviewedShotRev: {},
-  reviewAttempts: {},
-  scriptReviewDigest: "",
-  scriptReviewAttempts: 0,
-  scriptRevisionPending: false,
-  storyboardScriptDigest: "",
-  liveActivity: null,
-  log: [],
-  currentStep: null,
-  source: null,
-  error: null,
-  updatedAt: "",
-};
-
 /** 剧本评审分数阈值（FR-QA-07 ④）：pass=true 且维度均分达线才算达标；未评分时只看 pass。 */
 export const SCRIPT_REVIEW_SCORE_THRESHOLD = 3.5;
 
 /** 追加一条执行日志（不可变，尾部追加、超上限从头裁剪）。 */
 export function appendRunStep(run: ProductionRun, step: RunStep): ProductionRun {
   return { ...run, log: tailWindow([...run.log, step], RUN_LOG_LIMIT) };
-}
-
-const RUN_STATUSES: ReadonlyArray<RunStatus> = [
-  "idle",
-  "running",
-  "awaiting_approval",
-  "paused",
-  "done",
-  "failed",
-  "cancelled",
-];
-/** 点头粒度词表（#4049）：导出给 zod 等校验派生，类型与判据不再各写一份。 */
-export const APPROVAL_MODES = ["auto", "stage", "shot"] as const;
-/** 点头粒度：全自动 / 每阶段确认 / 逐镜确认。默认 `stage`。 */
-export type ApprovalMode = (typeof APPROVAL_MODES)[number];
-const RUN_STATUS_SET = new Set<string>(RUN_STATUSES);
-const APPROVAL_MODE_SET = new Set<string>(APPROVAL_MODES);
-
-/** 外部 JSON → run 生命周期状态；不是已知取值 → false。 */
-function isRunStatus(value: unknown): value is RunStatus {
-  return typeof value === "string" && RUN_STATUS_SET.has(value);
-}
-/** 外部 JSON → 点头粒度；不是已知取值 → false。 */
-function isApprovalMode(value: unknown): value is ApprovalMode {
-  return typeof value === "string" && APPROVAL_MODE_SET.has(value);
-}
-
-/** 未知值（production.run 列）→ 规范化 ProductionProgress run；非法/缺字段回落默认，不抛。 */
-export function normalizeProductionRun(raw: unknown): ProductionRun {
-  const obj = asRecord(raw);
-  if (!obj) {
-    return { ...DEFAULT_PRODUCTION_RUN };
-  }
-  const status = isRunStatus(obj.status) ? obj.status : "idle";
-  const approvalMode = isApprovalMode(obj.approvalMode) ? obj.approvalMode : "stage";
-  const steps: Array<RunStep> = [];
-  if (Array.isArray(obj.log)) {
-    for (const step of obj.log) {
-      const rec = asRecord(step);
-      if (!rec || typeof rec.ts !== "string") {
-        continue;
-      }
-      steps.push({
-        ts: rec.ts,
-        kind: typeof rec.kind === "string" ? rec.kind : "info",
-        ok: rec.ok !== false,
-        detail: typeof rec.detail === "string" ? rec.detail : "",
-      });
-    }
-  }
-  const { currentStep, liveActivity, source } = parseRunActiveFields(obj, status);
-  return {
-    status,
-    approvalMode,
-    stage: isProductionStage(obj.stage) ? obj.stage : "script",
-    goal: typeof obj.goal === "string" ? obj.goal : "",
-    awaitingStage: isProductionStage(obj.awaitingStage) ? obj.awaitingStage : null,
-    imageWorkflowId: typeof obj.imageWorkflowId === "string" ? obj.imageWorkflowId : "",
-    videoWorkflowId: typeof obj.videoWorkflowId === "string" ? obj.videoWorkflowId : "",
-    filmStartedAt: typeof obj.filmStartedAt === "string" ? obj.filmStartedAt : "",
-    videoFilmId: typeof obj.videoFilmId === "string" ? obj.videoFilmId : "",
-    videoStartedAt: typeof obj.videoStartedAt === "string" ? obj.videoStartedAt : "",
-    videoDoneAt: typeof obj.videoDoneAt === "string" ? obj.videoDoneAt : "",
-    videoShotRev: parseRevMap(obj.videoShotRev),
-    processedShotRev: parseRevMap(obj.processedShotRev),
-    autoReview: obj.autoReview === true,
-    characterRefsDone: obj.characterRefsDone === true,
-    characterThreeViewsDone: obj.characterThreeViewsDone === true,
-    skipCharacterRefs: obj.skipCharacterRefs === true,
-    reviewedShotRev: parseRevMap(obj.reviewedShotRev),
-    reviewAttempts: parseRevMap(obj.reviewAttempts),
-    scriptReviewDigest: typeof obj.scriptReviewDigest === "string" ? obj.scriptReviewDigest : "",
-    scriptReviewAttempts:
-      typeof obj.scriptReviewAttempts === "number" &&
-      Number.isFinite(obj.scriptReviewAttempts) &&
-      obj.scriptReviewAttempts >= 0
-        ? Math.floor(obj.scriptReviewAttempts)
-        : 0,
-    scriptRevisionPending: obj.scriptRevisionPending === true,
-    storyboardScriptDigest:
-      typeof obj.storyboardScriptDigest === "string" ? obj.storyboardScriptDigest : "",
-    liveActivity,
-    log: steps,
-    currentStep,
-    source,
-    error: typeof obj.error === "string" ? obj.error : null,
-    updatedAt: typeof obj.updatedAt === "string" ? obj.updatedAt : "",
-  };
 }
 
 /**

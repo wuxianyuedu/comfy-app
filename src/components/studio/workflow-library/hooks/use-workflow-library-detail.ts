@@ -37,6 +37,8 @@ import type {
   MetaEditorController,
 } from "./use-workflow-library-detail-parts";
 import { resolveCanvasMounted } from "./use-workflow-library-detail-parts";
+import { useWorkflowLibraryDetailActions } from "./use-workflow-library-detail-actions";
+import { useWorkflowLibraryDetailMetaEditor } from "./use-workflow-library-detail-meta-editor";
 
 export type { WorkflowLibraryDetailActions, MetaEditorController };
 export { resolveCanvasMounted };
@@ -136,6 +138,102 @@ export type WorkflowLibraryDetailController = {
  *  与 `workflow.id` 都为空，`modeOverride?.workflowId === workflow?.id` 会是
  *  `undefined === undefined`，从而去读空的 `modeOverride` 直接抛错；② 分支可单测，
  *  不必挂载整个详情面板。 */
+function resolveDetailSettledId(
+  detailQuery: { data?: unknown; error?: unknown },
+  workflow: WorkflowRow | null,
+): string | null {
+  if (detailQuery.data) {
+    return workflow?.id ?? null;
+  }
+  if (detailQuery.error) {
+    return workflow?.id ?? null;
+  }
+  return null;
+}
+
+function resolveIsDetailLoading(
+  workflow: WorkflowRow | null,
+  detailSettledId: string | null,
+  enrichedSettled: boolean,
+): boolean {
+  return (
+    isDetailLoadingFor(workflow?.id ?? null, detailSettledId) || (!!workflow && !enrichedSettled)
+  );
+}
+
+function resolveWorkflowIO(
+  enriched: { workflowIO?: unknown } | null | undefined,
+  template: { workflowIO?: unknown } | null | undefined,
+) {
+  return normalizeWorkflowIO(enriched?.workflowIO) ?? normalizeWorkflowIO(template?.workflowIO);
+}
+
+function resolveSourceDataFor(
+  workflow: WorkflowRow | null,
+  template: Parameters<typeof buildSourceData>[1] | null | undefined,
+) {
+  return workflow ? buildSourceData(workflow, template) : null;
+}
+
+function resolveParamMapFor(
+  template: { paramMap?: unknown } | null | undefined,
+): Record<string, unknown> {
+  const raw = template?.paramMap;
+  return isPlainRecord(raw) ? raw : {};
+}
+
+function buildDevTimeout(
+  paramMap: Record<string, unknown>,
+  workflow: WorkflowRow | null,
+  onPatchParamMap: WorkflowLibraryDetailProps["onPatchParamMap"],
+) {
+  if (process.env.NODE_ENV !== "development") {
+    return undefined;
+  }
+  const raw = paramMap.timeoutMs;
+  const currentMs = typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? raw : null;
+  return {
+    currentMs,
+    patch: async (ms: number) => {
+      if (!workflow || !onPatchParamMap) {
+        return;
+      }
+      await onPatchParamMap(workflow.id, { ...paramMap, timeoutMs: ms });
+    },
+  };
+}
+
+function resolveFormatFlagsFor(workflow: WorkflowRow | null) {
+  return workflow ? deriveFormatFlags(workflow) : { hasRaw: false, usable: false };
+}
+
+function resolveSyncFlagsFor(workflow: WorkflowRow | null) {
+  return workflow ? deriveSyncFlags(workflow) : { canResync: false, dirty: false, missing: false };
+}
+
+function resolveDefaultModeFor(workflow: WorkflowRow | null) {
+  return resolveWorkflowMode({
+    modes: workflow?.modes ?? null,
+    defaultMode: workflow?.defaultMode ?? null,
+    taskType: workflow?.taskType ?? null,
+  });
+}
+
+function canConvertOfficialFor(canSnapshot: boolean, workflow: WorkflowRow | null): boolean {
+  return canSnapshot && workflow !== null && sourceOf(workflow) === "disk";
+}
+
+function canExportLocalFor(workflow: WorkflowRow | null): boolean {
+  return workflow !== null && (sourceOf(workflow) === "cloud" || sourceOf(workflow) === "official");
+}
+
+function isBusyFor(
+  workflow: WorkflowRow | null,
+  isBusy: ((id: string) => boolean) | undefined,
+): boolean {
+  return !!workflow && (isBusy?.(workflow.id) ?? false);
+}
+
 export function resolveActiveMode(
   override: { mode: string | null; workflowId: string } | null,
   workflowId: string | null,
@@ -247,35 +345,22 @@ export function useWorkflowLibraryDetail(
    *  `detailQuery.isLoading` 在「换工作流」和「后台 refetch」两种情况下都为
    *  真，但两者都不该让右侧闪一屏占位——前者问的是上一个 key，后者是后台刷新。
    *  判定搬进 config 里的纯函数，本文件只负责喂值。 */
-  const detailSettledId = detailQuery.data
-    ? (workflow?.id ?? null)
-    : detailQuery.error
-      ? (workflow?.id ?? null)
-      : null;
+  const detailSettledId = resolveDetailSettledId(detailQuery, workflow);
   const enrichedSettled = !!enrichedQuery.data || !!enrichedQuery.error;
   /* detailFull 是与 detail 并行的第二个请求；两者都排空才把表单交给预览，
    * 否则表单会先按空 IO 渲染再重排一次（左下「首次打开布局切换」）。 */
-  const isDetailLoading =
-    isDetailLoadingFor(workflow?.id ?? null, detailSettledId) || (!!workflow && !enrichedSettled);
+  const isDetailLoading = resolveIsDetailLoading(workflow, detailSettledId, enrichedSettled);
 
   const workflowIO = useMemo(
-    () =>
-      normalizeWorkflowIO(enrichedQuery.data?.workflowIO) ??
-      normalizeWorkflowIO(template?.workflowIO),
+    () => resolveWorkflowIO(enrichedQuery.data, template),
     [enrichedQuery.data, template],
   );
 
-  const sourceData = useMemo(
-    () => (workflow ? buildSourceData(workflow, template) : null),
-    [workflow, template],
-  );
+  const sourceData = useMemo(() => resolveSourceDataFor(workflow, template), [workflow, template]);
 
   /* paramMap 只有「画布节点」页签的对外参数标注用得上：以轻量 template 为底
    * 稿（它直读 DB 列，没有富化改写），缺省空对象。 */
-  const paramMap = useMemo<Record<string, unknown>>(() => {
-    const raw = template?.paramMap;
-    return isPlainRecord(raw) ? raw : {};
-  }, [template]);
+  const paramMap = useMemo<Record<string, unknown>>(() => resolveParamMapFor(template), [template]);
 
   /* 「存为官方 / 在线版」（#5664）：两条都是**开发期维护**入口 —— 把磁盘
    * 工作流复制成同名快照（SQLite INSERT/UPDATE，磁盘原文件一个字节不动）。
@@ -286,22 +371,10 @@ export function useWorkflowLibraryDetail(
   /* 开发版本机覆盖（#5386）：Next 在构建期把 NODE_ENV 内联成字面量，正式包里
    * 这段分支会被消掉。写回走既有的 patchParamMap 整列透传，只替换 timeoutMs，
    * 不抹掉对外参数连线 / 模式默认值 / 多参考图端点。 */
-  const devTimeout = useMemo(() => {
-    if (process.env.NODE_ENV !== "development") {
-      return undefined;
-    }
-    const raw = paramMap.timeoutMs;
-    const currentMs = typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? raw : null;
-    return {
-      currentMs,
-      patch: async (ms: number) => {
-        if (!workflow || !onPatchParamMap) {
-          return;
-        }
-        await onPatchParamMap(workflow.id, { ...paramMap, timeoutMs: ms });
-      },
-    };
-  }, [onPatchParamMap, paramMap, workflow]);
+  const devTimeout = useMemo(
+    () => buildDevTimeout(paramMap, workflow, onPatchParamMap),
+    [onPatchParamMap, paramMap, workflow],
+  );
 
   /* 参考图装载「追加端口」的候选（#4405）：detailFull 从 rawJson 现算的
    * 全图图片族连线口；详情未到 / 旧缓存没有该字段时按空处理。 */
@@ -325,155 +398,39 @@ export function useWorkflowLibraryDetail(
   const ioSource = ioResolution.source;
   const storedIO = useMemo<Record<string, unknown>>(() => ({ ...ioResolution.io }), [ioResolution]);
 
-  const formatFlags = useMemo(
-    () => (workflow ? deriveFormatFlags(workflow) : { hasRaw: false, usable: false }),
-    [workflow],
-  );
+  const formatFlags = useMemo(() => resolveFormatFlagsFor(workflow), [workflow]);
 
-  const syncFlags = useMemo(
-    () =>
-      workflow ? deriveSyncFlags(workflow) : { dirty: false, missing: false, canResync: false },
-    [workflow],
-  );
+  const syncFlags = useMemo(() => resolveSyncFlagsFor(workflow), [workflow]);
 
-  const actions = useMemo<WorkflowLibraryDetailActions>(
-    () => ({
-      toggleEnabled: (enabled: boolean) => {
-        if (workflow) {
-          void onToggleEnabled?.(workflow.id, enabled);
-        }
-      },
-      edit: () => {
-        if (workflow) {
-          onEdit(workflow.id);
-        }
-      },
-      remove: () => {
-        if (workflow) {
-          onDelete(workflow.id, workflow.name);
-        }
-      },
-      download: () => {
-        if (workflow) {
-          onDownload(workflow.id, workflow.name);
-        }
-      },
-      /* 与「下载」同一屏、不需要选中态的工作流上下文：下载是我们发起的动作，
-         「打开下载目录」是它的落点，用户在任何一行上点它都该到同一个地方去。 */
-      openDownloadDir: () => {
-        onOpenDownloadDir();
-      },
-      resync: () => {
-        if (workflow) {
-          onResync(workflow.id, workflow.name);
-        }
-      },
-      convertOfficial: () => {
-        if (workflow) {
-          onConvertToOfficial(workflow.id, workflow.name);
-        }
-      },
-      convert: () => {
-        if (workflow) {
-          onConvertToOnline(workflow.id, workflow.name);
-        }
-      },
-      publish: () => {
-        if (workflow) {
-          onPublishToOnline(workflow.id, workflow.name);
-        }
-      },
-      exportLocal: () => {
-        if (workflow) {
-          onExportForLocalEdit(workflow.id, workflow.name);
-        }
-      },
-    }),
-    [
-      workflow,
-      onToggleEnabled,
-      onEdit,
-      onDelete,
-      onDownload,
-      onOpenDownloadDir,
-      onResync,
-      onConvertToOnline,
-      onConvertToOfficial,
-      onPublishToOnline,
-      onExportForLocalEdit,
-    ],
-  );
-  const metaEditor = useMemo<MetaEditorController>(
-    () => ({
-      modes:
-        workflow?.modes && workflow.modes.length > 0
-          ? workflow.modes
-          : workflow
-            ? [workflow.taskType]
-            : [],
-      defaultMode: workflow?.defaultMode ?? workflow?.taskType ?? "",
-      modelTags: workflow?.modelTags ?? [],
-      allModelTags,
-      busy: !!workflow && (isBundleBusy(workflow.id) || isResyncBusy(workflow.id)),
-      patchModes: async (modes, defaultMode) => {
-        if (!workflow || !onPatchModes) {
-          return;
-        }
-        await onPatchModes(workflow.id, modes, defaultMode);
-      },
-      patchModelTags: async (names) => {
-        if (!workflow || !onPatchModelTags) {
-          return null;
-        }
-        return onPatchModelTags(workflow.id, names);
-      },
-      patchParamMap: async (next) => {
-        if (!workflow || !onPatchParamMap) {
-          return;
-        }
-        await onPatchParamMap(workflow.id, next);
-      },
-      patchSeedMode: async (ioKey, mode) => {
-        if (!workflow || !onPatchWorkflowIO) {
-          return;
-        }
-        /* 在模板原始 workflowIO 上只改目标条目的 seedMode，整体落库；
-         * 其余字段原样透传，避免用富化视图覆盖原始数据。 */
-        const stored = template?.workflowIO;
-        const raw: Record<string, unknown> = isPlainRecord(stored) ? stored : {};
-        const current = raw[ioKey];
-        const next: Record<string, unknown> = {
-          ...raw,
-          [ioKey]: { ...(isPlainRecord(current) ? current : {}), seedMode: mode },
-        };
-        await onPatchWorkflowIO(workflow.id, next);
-      },
-    }),
-    [
-      workflow,
-      allModelTags,
-      isBundleBusy,
-      isResyncBusy,
-      onPatchModes,
-      onPatchModelTags,
-      onPatchWorkflowIO,
-      onPatchParamMap,
-      template,
-    ],
-  );
+  const actions = useWorkflowLibraryDetailActions({
+    workflow,
+    onToggleEnabled,
+    onEdit,
+    onDelete,
+    onDownload,
+    onOpenDownloadDir,
+    onResync,
+    onConvertToOnline,
+    onConvertToOfficial,
+    onPublishToOnline,
+    onExportForLocalEdit,
+  });
+  const metaEditor = useWorkflowLibraryDetailMetaEditor({
+    workflow,
+    allModelTags,
+    isBundleBusy,
+    isResyncBusy,
+    onPatchModes,
+    onPatchModelTags,
+    onPatchWorkflowIO,
+    onPatchParamMap,
+    template,
+  });
 
   /* 生效模式：用户切过就用切过的，否则用该工作流的默认模式解析值。
    *  必须以 `workflow.id` 对齐 —— 只按「有没有 override」判会把上一条工作流的
    *  查看模式带到下一条（模式码恰好同名时更难发现）。 */
-  const defaultMode = useMemo(
-    () =>
-      resolveWorkflowMode({
-        modes: workflow?.modes ?? null,
-        defaultMode: workflow?.defaultMode ?? null,
-        taskType: workflow?.taskType ?? null,
-      }),
-    [workflow],
-  );
+  const defaultMode = useMemo(() => resolveDefaultModeFor(workflow), [workflow]);
   const activeMode = resolveActiveMode(modeOverride, workflow?.id ?? null, defaultMode);
 
   return {
@@ -505,22 +462,21 @@ export function useWorkflowLibraryDetail(
     /* 磁盘文件相对库里快照有改动（#6314）：对比页签据此决定要不要给「磁盘当前内容」这一目标。 */
     dirty: syncFlags.dirty,
     /* 存为官方版（#5394 / #5664）：开发版专属的复制入口（仅磁盘行）。 */
-    canConvertOfficial: canSnapshotToOnline && workflow !== null && sourceOf(workflow) === "disk",
+    canConvertOfficial: canConvertOfficialFor(canSnapshotToOnline, workflow),
     /* 存为在线版（#5338 / #5664）：同上，磁盘行 → 同名 cloud 快照。 */
-    canPublish: canSnapshotToOnline && workflow !== null && sourceOf(workflow) === "disk",
+    canPublish: canConvertOfficialFor(canSnapshotToOnline, workflow),
     /* 转本地编辑副本（#5341）：与推送同域的复制语义，方向相反（仅在线行）。 */
-    canExportLocal:
-      workflow !== null && (sourceOf(workflow) === "cloud" || sourceOf(workflow) === "official"),
+    canExportLocal: canExportLocalFor(workflow),
     missing: syncFlags.missing,
     isTechnical: !!workflow && isTechnicalName(workflow.name),
     /* 真实声明的模式，不做兜底 —— 消费方与口径见 controller 类型上的说明。 */
     workflowModes: workflow?.modes ?? [],
-    busyDownload: !!workflow && isBundleBusy(workflow.id),
-    busyResync: !!workflow && isResyncBusy(workflow.id),
-    busyToggleEnabled: !!workflow && (isToggleEnabledBusy?.(workflow.id) ?? false),
-    busyConvertOfficial: !!workflow && isConvertBusy(workflow.id),
-    busyPublish: !!workflow && isPublishBusy(workflow.id),
-    busyExport: !!workflow && isExportBusy(workflow.id),
+    busyDownload: isBusyFor(workflow, isBundleBusy),
+    busyResync: isBusyFor(workflow, isResyncBusy),
+    busyToggleEnabled: isBusyFor(workflow, isToggleEnabledBusy),
+    busyConvertOfficial: isBusyFor(workflow, isConvertBusy),
+    busyPublish: isBusyFor(workflow, isPublishBusy),
+    busyExport: isBusyFor(workflow, isExportBusy),
     actions,
   };
 }

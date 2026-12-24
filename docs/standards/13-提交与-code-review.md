@@ -199,7 +199,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 ✅ node scripts/gates/check-server-bare-fetch.cjs   # 服务端出网收口硬闸：src/server、src/app/api 与声明服务端身份的 src/lib 模块内出现绕过 safeFetch 的裸 `fetch(` 即红（#4724；safeFetch 本体不在扫描面）
 ✅ node scripts/gates/check-changelog-fragments.cjs
 ✅ node scripts/gates/check-changelog-versions.cjs # 待发段落的**来源锚** ⇄ 条目归属：锚写歪了 / 解析不出提交 / 同一 ISSUE 号跨锚分裂（见 §13.10.6）
-✅ node scripts/gates/check-gate-thresholds.cjs # 判据自身的数值 ⇄ 账：把 R5 的 900、函数长度 400 这类阈值**调松而不同批改 `scripts/gates/.gate-thresholds.json`** 即红（方向逐条记，见下 §13.5.26）
+✅ node scripts/gates/check-gate-thresholds.cjs # 判据自身的数值 ⇄ 账：把 R5 的 900、函数长度 300 这类阈值**调松而不同批改 `scripts/gates/.gate-thresholds.json`** 即红（方向逐条记，见下 §13.5.26）
 ✅ node scripts/gates/check-coverage-subdomain-thresholds.cjs # 覆盖率门槛的**覆盖面**：`src/lib` 的每个子域都得有门槛桶、且整目录在 `coverage.include` 里；零覆盖率数据依赖，所以「新增子域该设门槛」不必等次日全量（ISSUE #5444，口径见 11 §11.7 末节 / 18 §18.6）
 ✅ node scripts/gates/check-env-contract.cjs # 环境变量三面一致：`src/env.js` 的 server/client ⇄ runtimeEnv 成对、每个键在 `.env.example` 有声明行、`src/**` 的 `NEXT_PUBLIC_*` 读取点在 client schema（ISSUE #5424，口径见脚本头）
 ✅ node scripts/gates/check-tracked-secrets.cjs --staged # 被跟踪的文字里的凭据形状：明文凭据进 `docs/**` / `.cnb.yml` / 夹具即红，只点名位置与形状、不回显内容，无基线无 `--allow`（见 launch-and-build.md §7.3 末节）
@@ -9574,7 +9574,7 @@ PR 一轮的墙钟按上面的数约 ~20 分钟，且 `单元测试` 那格的 4
 
 #### 13.5.26 判据自身的数值也要有账：`node scripts/gates/check-gate-thresholds.cjs`（ISSUE #2156）
 
-上面每一格判据都把「什么算违规」钉在源码里的某个数值上（R5 的 900、函数长度 400、孪生 0.75/60、
+上面每一格判据都把「什么算违规」钉在源码里的某个数值上（R5 的 900、函数长度 300、孪生 0.75/60、
 注释语言的 3…）。**而把这些数值调松，此前没有任何一格会红** —— `check-file-structure.cjs`
 判的是「这份文件超没超 900」，不是「这条判据里的 900 还是不是 900」。于是一条只改阈值的 PR
 可以本地全绿、CI 全绿、评审一眼看不出来（那些数值就是各文件头部的一行 `const`，diff 里与旁边的
@@ -9848,7 +9848,7 @@ Pipeline prepare error: Pipeline was stoped，Pipeline: cnb-jpf-1k5qok15v-001 go
 
 | 动词                      | 什么时候用                          | 打出来的那一行                                                      |
 | ------------------------- | ----------------------------------- | ------------------------------------------------------------------- |
-| `gatePass(name, 读数)`    | 判过了，且干净                      | `[ok] 函数长度 · src/**（超过 400 行 0 个）`                        |
+| `gatePass(name, 读数)`    | 判过了，且干净                      | `[ok] 函数长度 · src/**（超过 300 行 0 个）`                        |
 | `gateSkip(name, 原因)`    | **没有判**（暂存区空 / 按面不适用） | `[skip] 生成态文档与源同步（暂存区是空的 …）`                       |
 | `gateFail(name, 证据, …)` | 判出问题                            | `[红] 跨文件重复块 · src/**（命中 2 条）` + `→ 下一动作` + 逐条证据 |
 

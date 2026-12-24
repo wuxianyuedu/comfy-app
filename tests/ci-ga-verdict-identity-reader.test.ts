@@ -63,6 +63,7 @@ function readerOf(reply: () => Receipt, options: { json?: boolean; run?: boolean
           return reply();
         };
   const read = makeIdentityReader({
+    env: {},
     json: options.json ?? false,
     log: (line: string) => log.push(line),
     repo: REPO,

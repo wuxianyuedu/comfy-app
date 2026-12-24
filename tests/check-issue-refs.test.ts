@@ -16,6 +16,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import {
   addedLinesFromDiff,
+  diffRunOpts,
   isHistorySurface,
   main,
   refsInLine,
@@ -168,7 +169,7 @@ describe("合并态：改动面对到 MERGE_HEAD，不把被并入一侧算成�
   });
 
   it("没有 MERGE_HEAD（普通提交）⇒ 维持原 `--cached` 对 HEAD 的面", () => {
-    const run = (cmd: string, args: Array<string>) => ({
+    const run = () => ({
       error: "no such ref",
       status: 1,
       stdout: "",
@@ -287,5 +288,15 @@ describe("判据不是空转：它接在真实文件系统上", () => {
     });
     expect(result.files).toBe(1);
     expect(result.problems).toHaveLength(0);
+  });
+});
+
+describe("diffRunOpts：大 diff 的输出上限", () => {
+  it("git diff 抬高 maxBuffer，其它命令原样", () => {
+    expect(diffRunOpts("git", ["diff", "--cached"], { timeoutMs: 1000 })).toEqual({
+      timeoutMs: 1000,
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    expect(diffRunOpts("git", ["status"], {})).toEqual({});
   });
 });

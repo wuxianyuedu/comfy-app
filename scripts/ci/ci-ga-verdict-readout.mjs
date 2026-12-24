@@ -95,7 +95,7 @@ import {
 /* 收工话术与收工判定住在 `ci-ga-verdict-verdict.mjs`（`finishAndExit` / `stopDecision` /
  * `terminalLookPending`，ISSUE #6491 / #6496 / #6510）：同一份读数的几个消费面，
  * 拆开住会把本文件顶到 `max-lines` 的余量上。 */
-import { finishAndExit, stopDecision, terminalLookPending } from "./ci-ga-verdict-verdict.mjs";
+import { finishAndExit, stopDecision } from "./ci-ga-verdict-verdict.mjs";
 import { RETRY_BACKOFF_MS } from "./ci-mirror-retry-policy.mjs";
 /* 「回调 build 不动了就再送一次」那一枚读数（ISSUE #6506）住在独立一份里：累计 / 准入 /
  * 该不该重跑 / 念什么，与轮询链隔开 —— 判据与退码一个字都不在那里。 */
@@ -103,6 +103,8 @@ import { handleStall } from "./ci-ga-verdict-rerun.mjs";
 /* 「回调自报身份」这条证据的读取与缓存（ISSUE #6506 从这份文件搬出去）：缓存规则是
  * **策略**，每多一种「这一读没认出来」的成因长的都是它，轮询链一个字都不用动。 */
 import { makeIdentityReader } from "./ci-ga-verdict-identity-reader.mjs";
+/* PR 档判据：注入令牌结构性无构建历史读权，get-build-status/stage/logs 三族全 403。 */
+import { prTokenLacksHistoryScope } from "./ci-token-scopes.mjs";
 import { readOption, sendCallback } from "./ci-ga-verdict-callback.mjs";
 /* 归属链每一跳的「谁去执行、准它挂多久」（ISSUE #6685）住在独立一份里：它治的是
  * `spawnSync` 的同步阻塞把 `--budget-ms` 变成摆设，与本文件的轮询判据无关。 */
@@ -274,13 +276,6 @@ export async function main(io = {}) {
   const pollRaw = Number(readOption(argv, "--poll-ms") || DEFAULT_POLL_MS);
   const budgetMs = Number.isFinite(budgetRaw) && budgetRaw > 0 ? budgetRaw : DEFAULT_BUDGET_MS;
   const pollMs = Number.isFinite(pollRaw) && pollRaw > 0 ? pollRaw : DEFAULT_POLL_MS;
-  /* 终态后那一读前先等多久（ISSUE #6519）：平台把那一格的正文写上去要时间，落终态立刻
-   * 读仍然读在写完之前（PR #6513 现场：落终态后那一读还是骨架，隔几分钟同一格 89 行）。
-   * 默认就是下一拍的间隔（10s）；单独一枚而不是复用 `pollMs`，是因为它只影响这一读 ——
-   * 后续各眼的间隔与预算一个字不动。 */
-  const finalLookRaw = Number(readOption(argv, "--final-look-wait-ms") || pollMs);
-  const finalLookWaitMs =
-    Number.isFinite(finalLookRaw) && finalLookRaw >= 0 ? finalLookRaw : pollMs;
   const json = argv.includes("--json");
   /* 仓库 slug 缺席 ⇒ 那几条 `cnb build …` 只会换回 404 / 空体，而它们在旧读数上与「读权
    * 403」「平台没答」长得一模一样（ISSUE #6479 现场为这绕了两跑）。**不是前提门禁**：
@@ -348,17 +343,6 @@ export async function main(io = {}) {
   let lastPresent;
   /* 回调自报身份那条路的读数（#6476 / #6487）：走到哪一步 + 实际读到的正文，只喂话术。 */
   let lastIdentity = { identityMark: "", identityText: "" };
-  /**
-   * 收工口要的那一份「终态后那一眼到底等了多久、读到了什么」（ISSUE #6519）。
-   *
-   * 三个数只有在这一读真发生过时才有值；没发生过就是「没等」，读者据此分开
-   * 「没等到正文」与「压根没等到」（后者是判据没走到那条路）。
-   *
-   * @param {{at: {mark?: string}, done: boolean, waitedMs: number}} io 这一读的状态
-   * @returns {{waitedMs: number, mark: string}} 读数（`done` 为假时 `mark` 是空串）
-   */
-  const lastFinalLook = ({ at, done, waitedMs }) =>
-    done ? { waitedMs, mark: at.mark ?? "" } : { waitedMs: 0, mark: "" };
   const seenOthers = new Set(); /* 已念过的「不入账」读数（同一笔每 10s 一次会淹掉日志） */
   /* 本跑窗口里两条归属读数（旧行 / 本跑期间出现），含「只说一次 + 不掺机器档」：
    * 话术与策略都在同族件，这里只拿一个出口（ISSUE #6624 / #6627，余量见 #6491）。 */
@@ -382,39 +366,26 @@ export async function main(io = {}) {
    * 这一轮重送了几次 / 距上一次重送过了几眼。四枚只由 `handleStall()` 改 —— 计数与准入的
    * 先后本身就是判据的一半（现场：`Pending` 12 次后转 `State=Failed`、`updateTime` 不动）。 */
   let rerunState = { reruns: 0, signature: "", sinceRerun: 0, stall: 0 };
-  /* 「上一读形态 / 终态后读过没」（ISSUE #6510）：收工之前要不要为那一格补一次读数，
-   * 靠 `terminalLookPending()` 拿这两枚判（判据住在 `ci-ga-verdict-verdict.mjs`）。 */
-  let finalLook = { mark: "", pending: false };
-  let finalLookDone = false;
-  /* 「这一次为终态后的那一眼等了几毫秒」（ISSUE #6519）：平台把那一格的正文写上去要时间，
-   * 落终态立刻读仍然读在写完之前。等一拍再读；这一枚只喂读数，不改判决 ——
-   * 读者要能分开「没等 / 等了但没读到 / 等了读到了」三件事。 */
-  let finalLookWaitedMs = 0;
-  /* 「回调自报身份」这条证据的读取与缓存搬去了 `ci-ga-verdict-identity-reader.mjs` 的
-   * `makeIdentityReader()`（ISSUE #6506）：缓存规则是**策略**，每多一种「这一读没认出来」
-   * 的成因长的都是它，轮询链一个字都不用动 —— 它要在这份文件里做的只有交几个出口。 */
   const readIdentity = makeIdentityReader({
     json,
     log,
     repo,
     run: ownersRun,
     version: executorVersionOf,
+    env,
   });
   /**
-   * 同一读再包一层，把「这一格这一刻是不是骨架」这枚**原始读数**交回给收工口
-   * （ISSUE #6510）：`terminalLookPending()` 要它决定「落终态之后要不要再读一眼」，
-   * 而读取与缓存那一份只认身份与话术。`pending` 不按 `mark` 反推 —— 认不出时
-   * `(no-content)` 之外还有 `(denied)` / `(broken)`，它们的下一动作不同。
+   * 同一读再包一层：`pending` 原交收工口决定「落终态之后要不要再读一眼」（该机制
+   * 已整条退役，收工口不再补读）。
+   * PR 档 ⇒ 自报身份路整条跳过（判定住在 reader：三族调用全要构建历史读权、结构性
+   * 403）—— 零请求、零日志、补读窗不占；身份由绑定注解通道供给（ga-build / ga-pr
+   * 不经该读权，实测走得通）。
    *
    * @param {string} sn 回调 build 的构建号
    * @returns {{identity: {pr: string, sha: string}, mark: string, text: string}} 与
    *   {@link makeIdentityReader} 同一份契约（逐字不加字段 —— 调用方按三枚消费）
    */
-  const identityReadingOf = (sn) => {
-    const reading = readIdentity(sn);
-    finalLook = { mark: reading.mark, pending: reading.pending === true };
-    return reading;
-  };
+  const identityReadingOf = (sn) => readIdentity(sn);
   /**
    * 不依赖构建历史读权的那一条归属证据（`get-build-stage` → 日志里那句 `callback`）。
    * 注入面优先（用例给假身份就不碰平台）；不注入时走同一份缓存（#6491）。
@@ -566,7 +537,8 @@ export async function main(io = {}) {
     /* 「这一笔再等也不会动」⇒ 请 GA 侧再送一次（ISSUE #6506）：判据、累计、准入、发请求与
      * 那句读数全在 `handleStall()` 里（它要在这份文件里做的只有交读数与接回累计）。 */
     rerunState = await handleStall({
-      clockOf: (sn) => callbackBuildClockOf(ownersRun, repo, sn),
+      clockOf: (sn) =>
+        callbackBuildClockOf(ownersRun, repo, sn, { skipProbe: prTokenLacksHistoryScope(env) }),
       /* 重送与派发那一跳**同一份**请求形状（§12.18）：`sendCallback` 就是那一条。 */
       send: (ctx) =>
         sendCallback({ ctx: { endpoint, repo, token, ...ctx }, fetchImpl: io.callbackFetch, log }),
@@ -616,37 +588,21 @@ export async function main(io = {}) {
      * 这个前提就不成立了 —— 话术必须跟着判决走，否则同一份日志里会同时出现「判红」与
      * 「绿红未知」两句打架的话。 */
     const notVerifiable = unverifiedStatus(status) && code === CODE.NO_FACT;
-    /* 终态之后那一眼（#6510 / #6499 现场）：`stopDecision()` 只看这一眼，而回调刚落终态时
-     * 「自报身份」那一格可能正好在这之后才写完。读完再走同一条收工判定（认不出仍是 `2`）。 */
-    if (terminalLookPending({ status, stop, at: finalLook, done: finalLookDone })) {
-      finalLookDone = true;
-      /* 先等一拍再读（ISSUE #6519）：落终态与那一格写完正文不是同一刻，立刻读还是骨架。
-       * 只等这一跑剩下的预算，不多花 —— 预算到顶时等 0 毫秒，读数如实念「没等」
-       * （那不是「读作通过」，它仍按认不出折 `2`）。 */
-      finalLookWaitedMs = Math.max(0, Math.min(finalLookWaitMs, deadline - now()));
-      if (finalLookWaitedMs > 0) {
-        await sleep(finalLookWaitedMs);
-      }
-      if (!json) {
-        log(
-          "[ga-readout] 回调已落终态，而「自报身份」那一格这一刻还是骨架 ⇒ 落终态之后再读一眼" +
-            `（${finalLook.mark || "(未读)"}；先等 ${Math.round(finalLookWaitedMs / 1000)}s 再读，` +
-            "这一读只为认身份，不改判决）",
-        );
-      }
-      identityReadingOf(status.sn);
-    }
+    /* 终态后的 +10s 补读已**整条退役**：回调 build 的日志传播是分钟级，10s 补读三跑
+     * 全骨架（2026-12-22/23 实测）——「拿不到还硬拿」的路不再走。身份由绑定注解通道
+     * 在终态**之前**就供上（ga-build / ga-pr 不经日志与构建历史读权）；绑定缺席且
+     * 凭证链缺席时，归属照旧按旁证兜底折「没判过」（fail-closed 一字未动）。 */
     if (stop.stop) {
       /* 收工那一刻念什么、退什么住在 `ci-ga-verdict-verdict.mjs` 的 `finishAndExit()`
        * （ISSUE #6491）：与 `finishLine` / `finishHints` 是同一个收工口的四句话，搬出去
        * 只为把这份文件从 `max-lines` 的余量上让开 —— 判据与退码一个字未改。 */
       return finishAndExit({
-        attributionLines,
+        attributionLines: (s, m, p) => attributionLines(s, m, p, bind.lastBinding()),
         code,
         codeWithOwner,
         emitNoFact,
         errorLogsHint,
-        greenCredentialLines,
+        greenCredentialLines: (s) => greenCredentialLines(s, bind.lastBinding()),
         hints: {
           notOurs,
           ownerIdentifiedBySelfReport,
@@ -668,11 +624,6 @@ export async function main(io = {}) {
         status,
         waited: waitedLabel(now(), deadline, budgetMs),
         waitedWall: Math.max(0, now() - (deadline - budgetMs)),
-        finalLook: lastFinalLook({
-          at: finalLook,
-          done: finalLookDone,
-          waitedMs: finalLookWaitedMs,
-        }),
       });
     }
     /* 「还没等到终态」有**两种形态**，话术必须分开（ISSUE #6617）：

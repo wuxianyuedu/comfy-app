@@ -244,10 +244,14 @@ const EXEMPT_TABLES = [
   {
     file: "src/components/studio/project-canvas/CanvasNode/CanvasNode.tsx",
     exports: [],
+    reason: "非选中态投影（rgba(0,0,0,0.25)）—— 判断同 CanvasNodePrimitives 的条目",
+  },
+  {
+    file: "src/components/studio/project-canvas/CanvasNode/CanvasNodeBody.tsx",
+    exports: [],
     reason:
-      "三处端口圆点的内圈高光（rgba(255,255,255,0.08)，与 PORT_STYLE 的 glow 成对出现）" +
-      "与非选中态投影（rgba(0,0,0,0.25)）—— 前者的判断同 CanvasNodePrimitives 的条目。" +
-      "（选中节点的高亮环与两层光晕已改取 `var(--color-primary)`，不在本条射程内）",
+      "三处端口圆点的内圈高光（rgba(255,255,255,0.08)，与 PORT_STYLE 的 glow 成对出现）—— " +
+      "判断同 CanvasNodePrimitives 的条目（选中节点的高亮环与两层光晕已改取 `var(--color-primary)`，不在本条射程内）",
   },
   {
     file: "src/components/ui/water-fill-progress.tsx",

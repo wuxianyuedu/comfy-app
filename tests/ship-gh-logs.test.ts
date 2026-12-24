@@ -573,7 +573,7 @@ describe("⑤ CNB 侧优先（ISSUE #3437）：站内读 relay，本地不出站
       input: "pr:3195",
     });
     expect(r.code).toBe(CODE.GREEN);
-    expect(r.text).toContain("CNB 侧 GA 日志·按需全量（ISSUE #3667）");
+    expect(r.text).toContain("CNB 侧 GA 日志·全量");
     expect(r.text).not.toContain("CNB 侧 GA 判红日志");
     expect(r.text).toContain("无 ##[error] 行（判绿 job 的正常形态");
     expect(r.text).toContain("全量日志已落盘");
@@ -674,7 +674,7 @@ describe("⑥ 按需档：一条 --gh-logs pr:<号> 自己发起搬运并站内�
     expect(io.calls.filter((c) => c.includes("start-build")).length).toBe(1);
     expect(r.text).toContain("按需触发已派发：build cnb-test-1k79abc");
     expect(r.text).toContain("站内回读命中");
-    expect(r.text).toContain("CNB 侧 GA 日志·按需全量（ISSUE #3667）");
+    expect(r.text).toContain("CNB 侧 GA 日志·全量");
     expect(r.text).toContain("lint ok");
     expect(r.text).toContain("全量日志已落盘");
     expect(ghCalls).toBe(0);
@@ -685,7 +685,7 @@ describe("⑥ 按需档：一条 --gh-logs pr:<号> 自己发起搬运并站内�
     const r = await runOnce({ input: "pr:3195", cnbIo: io, env: {} });
     expect(r.code).toBe(CODE.GREEN);
     expect(io.calls.filter((c) => c.includes("start-build")).length).toBe(0);
-    expect(r.text).toContain("CNB 侧 GA 日志·按需全量（ISSUE #3667）");
+    expect(r.text).toContain("CNB 侧 GA 日志·全量");
   });
 
   it("CNB 侧已有旧评论但附件读不回 ⇒ 不重复发起搬运（如实退回 GitHub 链路）", async () => {

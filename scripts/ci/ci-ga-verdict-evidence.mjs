@@ -167,8 +167,7 @@ export function readDispatchEvidence({ run, slug, pr, log = () => {}, env = {} }
       );
     }
     return unknown(
-      "这一跑是 PR 事件，注入的令牌按平台形态恒无 `repo-cnb-history:r`（结构性缺省，PR 档没有开关可改；" +
-        "实测表与结论记在本模块头注）⇒ 本跑不发构建列表查询，无法判断派发发生没发生",
+      "PR 档令牌恒无 `repo-cnb-history:r` ⇒ 本跑不发构建列表查询，无法判断派发发生没发生（照旧按预算等结论）",
     );
   }
   /** 候选：本 PR 的 `pull_request` 构建，新→旧。 */

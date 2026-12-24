@@ -2,16 +2,19 @@
 
 import { upperToken } from "~/lib/upper-token";
 import { useEffect, useMemo, useRef } from "react";
-import { Hint } from "~/components/ui/hint";
-import { Spinner } from "~/components/ui/spinner";
-import { SelectMenu } from "~/components/ui/select-menu";
 import { DynamicWorkflowForm } from "~/components/studio/workflow-form/DynamicWorkflowForm";
 /* 直接引基础件与结果卡（不再经 CanvasNode 目录 barrel）：barrel 会 re-export
  *`CanvasNode`，而 CanvasNode.tsx 又渲染本组件 —— 经 barrel 就成了
  *`CanvasNode → ImageGenerationPanel → index → CanvasNode` 的循环（规范 12.7）。 */
 import { Button } from "~/components/ui/button";
-import { Field, btnCls } from "./CanvasNode/CanvasNodePrimitives";
+import { btnCls } from "./CanvasNode/CanvasNodePrimitives";
 import { ResultCard } from "./CanvasNode/ResultCard";
+import {
+  ImagePanelGenerateActions,
+  ImagePanelModelField,
+  ImagePanelTypeField,
+  ImagePanelWorkflowField,
+} from "./ImageGenerationPanelFields";
 import {
   ALL_WORKFLOW_TYPES,
   IMAGE_WORKFLOW_TYPES,
@@ -20,6 +23,7 @@ import {
 } from "~/lib/workflow/workflow-types";
 import { setActiveTaskId } from "./active-task";
 import { useCancelTask } from "./hooks/use-cancel-task";
+import { useImageGenerationSelection } from "./hooks/use-image-generation-selection";
 import type { ImageGenerationPanelProps } from "./ImageGenerationPanelParts";
 
 export type { ImageGenerationPanelProps };
@@ -131,6 +135,56 @@ const EMPTY_WORKFLOWS: Array<{
   taskType?: string | null;
 }> = [];
 
+type WfList = ImageGenerationPanelProps["wfList"];
+
+function buildWorkflowTypeIndex(wfList: WfList): Map<string, Array<WfList[number]>> {
+  const index = new Map<string, Array<WfList[number]>>();
+  for (const workflow of wfList) {
+    const code = effectiveTaskType(workflow);
+    const bucket = index.get(code);
+    if (bucket) {
+      bucket.push(workflow);
+    } else {
+      index.set(code, [workflow]);
+    }
+  }
+  return index;
+}
+
+function filterWorkflowOptions(
+  workflows: Array<WfList[number]>,
+  genTag: string,
+): Array<WfList[number]> {
+  if (genTag === "") {
+    return workflows;
+  }
+  return workflows.filter((workflow) => (workflow.modelTags ?? []).includes(genTag));
+}
+
+function filterModelTagOptions(
+  modelTagLib: ImageGenerationPanelProps["modelTagLib"],
+  workflows: Array<WfList[number]>,
+): Array<ImageGenerationPanelProps["modelTagLib"][number]> {
+  const available = new Set<string>();
+  for (const workflow of workflows) {
+    for (const tag of workflow.modelTags ?? []) {
+      available.add(tag);
+    }
+  }
+  return modelTagLib.filter((tag) => available.has(tag.name));
+}
+
+function shouldShowResultCard(
+  kind: ImageGenerationPanelProps["kind"],
+  resultPath: ImageGenerationPanelProps["d"]["resultPath"],
+): boolean {
+  return kind !== "picture" && resultPath !== undefined && resultPath !== "";
+}
+
+function hasSelectedWorkflow(workflowId: ImageGenerationPanelProps["d"]["workflowId"]): boolean {
+  return workflowId !== undefined && workflowId !== "";
+}
+
 export const ImageGenerationPanel = ({
   kind,
   d,
@@ -179,19 +233,7 @@ export const ImageGenerationPanel = ({
   /* 一次遍历建「类型 → 工作流」索引，替代原先渲染期六次全量扫描：
    * typeOptions 用 filter+some 嵌套 O(类型×工作流)，外加三次按类型 filter、两次
    * 标签 for 循环（#5224 A1）。effectiveTaskType 对同一条 wf 只算一次。 */
-  const byType = useMemo(() => {
-    const index = new Map<string, Array<(typeof wfList)[number]>>();
-    for (const workflow of wfList) {
-      const code = effectiveTaskType(workflow);
-      const bucket = index.get(code);
-      if (bucket) {
-        bucket.push(workflow);
-      } else {
-        index.set(code, [workflow]);
-      }
-    }
-    return index;
-  }, [wfList]);
+  const byType = useMemo(() => buildWorkflowTypeIndex(wfList), [wfList]);
   // Q3=B：列出全部类型，但隐藏无对应工作流的页签
   const typeOptions = useMemo(
     () => typeList.filter((typeOption) => byType.has(typeOption.code)),
@@ -204,198 +246,73 @@ export const ImageGenerationPanel = ({
     byType.get(d.mode) ?? EMPTY_WORKFLOWS;
   // Q2=A：工作流同时按 taskType + 模型标签 严格匹配
   const workflowOptions = useMemo(
-    () =>
-      typeFilteredWorkflows.filter((workflow) =>
-        genTag ? (workflow.modelTags ?? []).includes(genTag) : true,
-      ),
+    () => filterWorkflowOptions(typeFilteredWorkflows, genTag),
     [genTag, typeFilteredWorkflows],
   );
   /* 模型 dropdown 按当前选中类型过滤 —
    * 源必须是 typeFilteredWorkflows（与 genTag 解耦）。 */
-  const modelTagOptions = useMemo(() => {
-    const availableModelTags = new Set<string>();
-    for (const w of typeFilteredWorkflows) {
-      for (const tag of w.modelTags ?? []) {
-        availableModelTags.add(tag);
-      }
-    }
-    return modelTagLib.filter((tag) => availableModelTags.has(tag.name));
-  }, [modelTagLib, typeFilteredWorkflows]);
+  const modelTagOptions = useMemo(
+    () => filterModelTagOptions(modelTagLib, typeFilteredWorkflows),
+    [modelTagLib, typeFilteredWorkflows],
+  );
 
-  const selectType = (code: string) => {
-    resetSeededFor();
-    setWfModes(null);
-    /* 切类型时若当前模型标签在新类型下没有工作流
-     * 也清掉，避免 SelectMenu 残留「幽灵选项」。如仍匹配则保留。 */
-    const newTypeWfs = byType.get(code) ?? [];
-    const newAvailTags = new Set<string>();
-    for (const w of newTypeWfs) {
-      for (const tag of w.modelTags ?? []) {
-        newAvailTags.add(tag);
-      }
-    }
-    const keepTag = genTag && newAvailTags.has(genTag) ? genTag : "";
-    patch({
-      mode: code,
-      genModelTag: keepTag,
-      workflowId: undefined,
-      workflowName: undefined,
-      workflowTaskType: undefined,
-      workflowInputs: {},
-      paramMap: undefined,
-      workflowSinkId: undefined,
-    });
-  };
-  const selectModelTag = (name: string) => {
-    resetSeededFor();
-    setWfModes(null);
-    // 该模型下若只剩 1 个工作流，就直接选它，避免
-    // 「选模型 → 再选工作流」两步。用户既然没歧义（只有 1 个），就不再让人
-    // 多点一次。注意保持与显式换工作流等同的清空（workflowInputs/sinkId），
-    // 并与下面 selectWorkflow 的字段集合完全一致；否则会出现「自动选的 wf
-    // 比用户手动选的 wf 字段少一截」的诡异状态。
-    const newTypeWfs = byType.get(d.mode) ?? [];
-    const candidateWfs = newTypeWfs.filter((workflow) =>
-      name ? (workflow.modelTags ?? []).includes(name) : true,
-    );
-    const onlyWf = candidateWfs.length === 1 ? candidateWfs[0] : null;
-    if (onlyWf) {
-      patch({
-        genModelTag: name,
-        workflowId: onlyWf.id,
-        workflowName: onlyWf.name,
-        workflowTaskType: onlyWf.taskType ?? undefined,
-        workflowInputs: {},
-        paramMap: undefined,
-        workflowSinkId: undefined,
-      });
-    } else {
-      patch({
-        genModelTag: name,
-        workflowId: undefined,
-        workflowName: undefined,
-        workflowTaskType: undefined,
-        workflowInputs: {},
-        paramMap: undefined,
-        workflowSinkId: undefined,
-      });
-    }
-  };
-  const selectWorkflow = (wfId: string) => {
-    const wf = wfList.find((item) => item.id === wfId);
-    resetSeededFor();
-    patch({
-      workflowId: wfId,
-      workflowName: wf?.name,
-      workflowTaskType: wf?.taskType ?? undefined,
-      workflowInputs: {},
-      paramMap: undefined,
-      workflowSinkId: undefined,
-    });
-  };
+  const { selectModelTag, selectType, selectWorkflow } = useImageGenerationSelection({
+    byType,
+    d,
+    genTag,
+    patch,
+    resetSeededFor,
+    setWfModes,
+    wfList,
+  });
 
   return (
     <div className="flex flex-col gap-2">
       {/* 生成结果预览（image/video 顶部常驻；picture 由节点主体承载，不重复渲染） */}
-      {kind !== "picture" && d.resultPath !== undefined && d.resultPath !== "" ? (
+      {shouldShowResultCard(kind, d.resultPath) ? (
         <ResultCard
           kind={kind}
           mediaType={d.resultMediaType}
           name={d.workflowName}
           onReplace={onReplaceResult ?? (() => undefined)}
-          path={d.resultPath}
+          path={d.resultPath ?? ""}
           status={d.status}
         />
       ) : null}
 
       {/* 步骤 1：类型（chip 列已改为 dropdown） */}
-      <Field label="类型">
-        {typeOptions.length ? (
-          <SelectMenu
-            labels={Object.fromEntries(
-              typeOptions.map((typeOption) => [typeOption.code, typeOption.label]),
-            )}
-            onChange={selectType}
-            options={typeOptions.map((typeOption) => typeOption.code)}
-            placeholder="选择类型"
-            value={typeKnown ? d.mode : ""}
-          />
-        ) : (
-          <div className="text-ink-muted text-2xs">暂无可用工作流类型</div>
-        )}
-      </Field>
+      <ImagePanelTypeField
+        onSelectType={selectType}
+        typeKnown={typeKnown}
+        typeOptions={typeOptions}
+        value={d.mode}
+      />
 
       {typeKnown ? (
         <>
           {/* 步骤 2：模型（按模型标签，与 workflow 筛选同源；空值 = 全部）
  只显示当前 type 下有工作流的模型标签，避免「文生图」下出现
  DaSiwaWan22 这种 video 模型。 */}
-          <Field label="模型">
-            {modelTagOptions.length ? (
-              <SelectMenu
-                labels={{
-                  "": <span className="text-ink-muted">全部模型</span>,
-                  ...Object.fromEntries(
-                    modelTagOptions.map((modelTagOption) => [
-                      modelTagOption.name,
-                      modelTagOption.name,
-                    ]),
-                  ),
-                }}
-                onChange={selectModelTag}
-                options={["", ...modelTagOptions.map((modelTagOption) => modelTagOption.name)]}
-                placeholder="选择模型"
-                value={genTag}
-              />
-            ) : (
-              <div className="text-ink-muted text-2xs flex items-center gap-1.5">
-                {wfListLoading ? (
-                  <>
-                    <Spinner className="size-3" />
-                    加载中…
-                  </>
-                ) : genTag ? (
-                  "当前模型下无工作流"
-                ) : (
-                  "该类型暂无工作流"
-                )}
-              </div>
-            )}
-          </Field>
+          <ImagePanelModelField
+            genTag={genTag}
+            modelTagOptions={modelTagOptions}
+            onSelectModelTag={selectModelTag}
+            wfListLoading={wfListLoading}
+          />
 
           {/* 步骤 3：工作流（chip 列已改为 dropdown） */}
-          <Field label="工作流">
-            {workflowOptions.length ? (
-              <SelectMenu
-                labels={Object.fromEntries(
-                  workflowOptions.map((workflowOption) => [workflowOption.id, workflowOption.name]),
-                )}
-                onChange={selectWorkflow}
-                options={workflowOptions.map((workflowOption) => workflowOption.id)}
-                placeholder="选择工作流"
-                value={d.workflowId ?? ""}
-              />
-            ) : (
-              <div className="text-ink-muted text-2xs flex items-center gap-1.5">
-                {wfListLoading ? (
-                  <>
-                    <Spinner className="size-3" />
-                    加载中…
-                  </>
-                ) : (
-                  <>
-                    {genTag ? `模型「${genTag}」下` : ""}
-                    暂无该类型工作流
-                  </>
-                )}
-              </div>
-            )}
-          </Field>
+          <ImagePanelWorkflowField
+            genTag={genTag}
+            onSelectWorkflow={selectWorkflow}
+            value={d.workflowId ?? ""}
+            wfListLoading={wfListLoading}
+            workflowOptions={workflowOptions}
+          />
         </>
       ) : null}
 
       {/* 选完工作流：按自定义工作流样式渲染参数 + CTA（Q1=B 必须选工作流）*/}
-      {d.workflowId !== undefined && d.workflowId !== "" ? (
+      {hasSelectedWorkflow(d.workflowId) ? (
         <>
           <DynamicWorkflowForm
             compact
@@ -412,35 +329,13 @@ export const ImageGenerationPanel = ({
             values={d.workflowInputs ?? {}}
             workflowId={d.workflowId}
           />
-          <div className="flex items-center justify-center gap-2">
-            <Button
-              className={`${btnCls} h-auto px-6`}
-              disabled={d.status === "running" || cancelling}
-              onClick={onGenerate}
-              variant="primary-solid"
-            >
-              {d.status === "running"
-                ? "生成中…"
-                : d.status === "error"
-                  ? "↻ 重新执行"
-                  : "▶ 用此工作流生成"}
-            </Button>
-            {/* 卡住任务的逃生通道：raw 路径占着在飞槽位时节点会永远停在「生成中…」。
-                调用 POST /api/tasks/{id}/cancel 标 CANCELLED 并释放活跃槽位，
-                SSE error 事件随后经普通失败路径把 d.status patch 成 "error"。 */}
-            {d.status === "running" && d.taskId !== undefined && d.taskId !== "" ? (
-              <Hint label="强制终止当前任务并释放活动槽位" wrap>
-                <Button
-                  className="border-destructive/30 bg-destructive/8 text-destructive/90 hover:bg-destructive/15 text-2xs h-auto rounded border px-2.5 py-1"
-                  disabled={cancelling}
-                  onClick={onCancel}
-                  variant="outline"
-                >
-                  {cancelling ? "× 取消中…" : "× 强制取消"}
-                </Button>
-              </Hint>
-            ) : null}
-          </div>
+          <ImagePanelGenerateActions
+            cancelling={cancelling}
+            onCancel={onCancel}
+            onGenerate={onGenerate}
+            status={d.status}
+            taskId={d.taskId}
+          />
           {/* 执行步骤日志不再在此节点内渲染——
            * 节点空间太小，且逐节点开关无法统一。请打开「调试模式」
            * （设置抽屉）+ 底部 GlobalStepLogPanel 查看每节点执行步骤、

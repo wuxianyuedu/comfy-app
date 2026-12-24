@@ -12,7 +12,7 @@ import { extractRelayFrameDataUrl } from "./tail-relay";
 const core = vi.hoisted(() => ({
   extractTailFrame: vi.fn((_clip: string, _out: string): Promise<boolean> => Promise.resolve(true)),
 }));
-vi.mock("~/lib/media/tail-frame", () => core);
+vi.mock("~/lib/media/tail-frame.server", () => core);
 
 /* 内联解析换桩：记录调用，返回可控 data URL。 */
 const api = vi.hoisted(() => ({

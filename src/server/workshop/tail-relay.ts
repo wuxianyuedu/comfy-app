@@ -1,7 +1,7 @@
 // ── 跨镜尾帧接力（工坊 / MCP 链路，纯 Node）───────────────────────
 // 把「上一镜的片段」抽出尾帧当本镜首帧：片段引用先落成本地文件
 // （file:// / 绝对路径直接用，data:/https 经 resolveMediaDataUrl 内联后暂存），
-// 再用与成片管线同源的抽帧核（`~/lib/media/tail-frame`）抽帧，回 JPEG data URL。
+// 再用与成片管线同源的抽帧核（`~/lib/media/tail-frame.server`）抽帧，回 JPEG data URL。
 // 任何一步失败都返回 null —— 调用方回落定稿首帧，不静默也不阻断。
 
 import { promises as fs } from "node:fs";
@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { toBase64, parseDataUrl, wrapBase64 } from "~/lib/media/data-url";
-import { extractTailFrame } from "~/lib/media/tail-frame";
+import { extractTailFrame } from "~/lib/media/tail-frame.server";
 import { resolveMediaDataUrl } from "./api-channel";
 
 /** 片段的本地直读路径：comfyui 通道落盘的 `file://`（comfyui.ts 的写出约定）

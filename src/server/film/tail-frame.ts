@@ -10,7 +10,7 @@ import path from "node:path";
 
 import { artifactDiskPath, artifactUrl, generatedRoot } from "~/lib/media/output-paths";
 /* 抽帧参数与 ffmpeg 执行只有一份（纯 Node 核，工坊 / MCP 通道共用同一判据）。 */
-import { extractTailFrame, tailFrameArgs } from "~/lib/media/tail-frame";
+import { extractTailFrame, tailFrameArgs } from "~/lib/media/tail-frame.server";
 import { uniqueStamp } from "~/lib/unique-id";
 
 export { tailFrameArgs };

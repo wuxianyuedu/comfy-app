@@ -283,7 +283,7 @@ describe("详情头部：启用开关与导入画布下线（#5675 / #5676）", 
   it("「导入画布」按钮已移除，头部不再有该入口", () => {
     renderHeader({ source: "disk" });
     expect(screen.queryByRole("button", { name: "导入画布" })).toBeNull();
-    const header = readFileSync(path.resolve(__dirname, "sections/DetailHeader.tsx"), "utf8");
+    const header = readFileSync(path.resolve(__dirname, "sections/DetailActions.tsx"), "utf8");
     expect(header).not.toContain("导入画布");
     expect(header).not.toContain("onUse");
   });
@@ -349,7 +349,7 @@ describe("详情头部：执行日志入口已下沉到各页签", () => {
   const read = (file: string) => readFileSync(path.join(ROOT, file), "utf8");
 
   it("详情头部不再集中放置统一入口（入口分散到画布节点 / 工坊封装页签）", () => {
-    expect(read("sections/DetailHeader.tsx")).not.toContain("WorkflowRunLogButton");
+    expect(read("sections/DetailActions.tsx")).not.toContain("WorkflowRunLogButton");
   });
 
   it("画布节点页签有独立入口，且带 canvas-node 来源过滤", () => {
@@ -740,7 +740,7 @@ describe("详情头部：测试入口（#6358）", () => {
   it("测试按钮不因状态置灰：跳不过去的理由要说在页面上，不是把按钮变灰", () => {
     /* 诉求原文「如果不能跳转要说明原因」（#6358）—— 置灰的按钮一句话都不说。
        判据读源码：`测试` 那一枚不许带 disabled。 */
-    const header = readFileSync(path.resolve(__dirname, "sections/DetailHeader.tsx"), "utf8");
+    const header = readFileSync(path.resolve(__dirname, "sections/DetailActions.tsx"), "utf8");
     const at = header.indexOf('label="测试"');
     expect(at).toBeGreaterThan(-1);
     const tag = header.slice(header.lastIndexOf("<ActionButton", at), at);
