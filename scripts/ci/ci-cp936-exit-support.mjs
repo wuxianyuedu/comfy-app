@@ -126,10 +126,8 @@
  *     「第一块到就发出去」那条判据仍然只判时机 —— 「被 kill 之后还能不能读到」
  *     在单测里没有对应的时刻，那件事由流式本身保证。
  */
-import { spawn } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
-import process from "node:process";
 
 /* ⚠️ **可执行形态的唯一判据**：Windows 上 `pnpm` 是 `.cmd`/`.ps1`
  * 垫片，Node 直接 `spawn("pnpm")` **起不来**（`.cmd` 只有 cmd.exe 会解释，Node 给
@@ -143,10 +141,6 @@ import { commandInvocation } from "../../src/lib/process/executable-resolve.ts";
 /* `resolveCommandInvocation` 住在同目录的 `pnpm-resolve.ts`（`executable-resolve.ts` 不再转出它，
  * 否则两份模块互相 import 成环）。两者都是跨宿主叶子，`.ts` 扩展名同样必写。 */
 import { resolveCommandInvocation } from "../../src/lib/process/pnpm-resolve.ts";
-import { describeGlyphReplacements, normalizeCp936Glyphs } from "./ci-cp936-glyphs.mjs";
-/* 写字节那一半（转码计划的实现体）住在新家，本文件只在默认参数里用它 ——
- * re-export 那一句见下方常量区的注释。 */
-import { writeCp936 } from "./ci-cp936-write.mjs";
 
 /* 这两个别名只为一件事：模块里那两兄弟的名字都长，而它们各自要表达的是**收什么**——
  * `resolveCommandInvocation` 收**名字**（PATH 查找 + 形态），`commandInvocation`
@@ -431,27 +425,3 @@ export function exitCodeFromTermination(code, signal) {
   const signalNumber = Object.entries(os.constants.signals).find(([name]) => name === signal)?.[1];
   return 128 + (typeof signalNumber === "number" ? signalNumber : 0);
 }
-
-/**
- * 起命令、抓输出、以 CP936 重发、转出退出码 —— 编排那一层（文件尾的直接执行入口调它）。
- *
- * **退出码是这条 Promise 的唯一值**：入口里那句 `process.exit(code)` 是本文件唯一把
- * 结论转出去的地方（下游 stage 靠它判红绿）。
- *
- * `resolve` 的出参按**可缺**声明：它是**注入面**，用例会拿故意坏掉的形状喂进来
- * （下面那段校验就是为这些写的：`undefined` 悄悄流下去只会变成 `spawn(undefined, …)`
- * 的 `ERR_INVALID_ARG_TYPE`）。按「一定是好形状」声明会让那段校验被判成多余条件。
- *
- * @param {string[]} argv
- * @param {{platform?: NodeJS.Platform,
- *          env?: NodeJS.ProcessEnv | Record<string, string | undefined>,
- *          spawnProc?: typeof spawn,
- *          write?: typeof writeCp936,
- *          resolve?: (cmd: string, args: string[], options?: {
- *            platform?: NodeJS.Platform,
- *            env?: NodeJS.ProcessEnv | Record<string, string | undefined>,
- *          }) => {command?: string, args?: string[], resolved?: boolean} | null | undefined,
- *          out?: (chunk: string) => void,
- *          postExitCloseIdleMs?: number}} [ports]
- * @returns {Promise<number>} 该转出去的退出码
- */

@@ -3,28 +3,47 @@
  * ci-cp936-exit.mjs — 子进程 CP936 出口包装器（入口与主流程）。
  * 纯辅助（解析/拆行/转码/失败格式化）在 ci-cp936-exit-support.mjs。
  */
-import { spawn, spawnSync } from "node:child_process";
-import os from "node:os";
+import { spawn } from "node:child_process";
 import path from "node:path";
 import process from "node:process";
-import { fileURLToPath } from "node:url";
 
 import { describeGlyphReplacements, normalizeCp936Glyphs } from "./ci-cp936-glyphs.mjs";
 
 import {
   POST_EXIT_CLOSE_IDLE_MS,
-  UNKNOWN_TERMINATION_EXIT,
   exitCodeFromTermination,
   formatSpawnFailure,
   parseInvocation,
   resolveShellInvocation,
   splitStreamChunk,
-  unwrapCp936,
   writeCp936,
 } from "./ci-cp936-exit-support.mjs";
 
 export * from "./ci-cp936-exit-support.mjs";
 
+/**
+ * 起命令、抓输出、以 CP936 重发、转出退出码 —— 编排那一层（文件尾的直接执行入口调它）。
+ *
+ * **退出码是这条 Promise 的唯一值**：入口里那句 `process.exit(code)` 是本文件唯一把
+ * 结论转出去的地方（下游 stage 靠它判红绿）。
+ *
+ * `resolve` 的出参按**可缺**声明：它是**注入面**，用例会拿故意坏掉的形状喂进来
+ * （下面那段校验就是为这些写的：`undefined` 悄悄流下去只会变成 `spawn(undefined, …)`
+ * 的 `ERR_INVALID_ARG_TYPE`）。按「一定是好形状」声明会让那段校验被判成多余条件。
+ *
+ * @param {string[]} argv
+ * @param {{platform?: NodeJS.Platform,
+ *          env?: NodeJS.ProcessEnv | Record<string, string | undefined>,
+ *          spawnProc?: typeof spawn,
+ *          write?: typeof writeCp936,
+ *          resolve?: (cmd: string, args: string[], options?: {
+ *            platform?: NodeJS.Platform,
+ *            env?: NodeJS.ProcessEnv | Record<string, string | undefined>,
+ *          }) => {command?: string, args?: string[], resolved?: boolean} | null | undefined,
+ *          out?: (chunk: string) => void,
+ *          postExitCloseIdleMs?: number}} [ports]
+ * @returns {Promise<number>} 该转出去的退出码
+ */
 export async function runWithCp936Exit(
   argv,
   {
