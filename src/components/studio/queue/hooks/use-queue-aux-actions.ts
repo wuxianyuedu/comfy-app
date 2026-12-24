@@ -7,7 +7,7 @@ import { useCallback, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import type { useItemAction } from "~/components/ui/use-item-action";
-import { runAsyncAction, type ActionReport } from "~/lib/async-action";
+import { runAsyncAction, type ActionReport } from "~/lib/async/async-action";
 import { cancelAllTasks } from "~/lib/task-cancel-client";
 import type { useTRPC, RouterOutputs } from "~/trpc/react";
 

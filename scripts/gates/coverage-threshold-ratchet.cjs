@@ -237,6 +237,17 @@ function analyzeCoverageThresholds({ current, baseline, signedDrops = [] }) {
   for (const [key, baseMetrics] of Object.entries(baseline)) {
     const currentMetrics = current[key];
     if (!currentMetrics) {
+      const renamed = signedDrops.some(
+        (d) =>
+          typeof d === "object" &&
+          "renamedFrom" in d &&
+          d.renamedFrom === key &&
+          typeof d.renamedTo === "string" &&
+          current[d.renamedTo] !== undefined,
+      );
+      if (renamed) {
+        continue;
+      }
       problems.push(
         `覆盖率门槛桶 ${key} 从门槛表消失 —— 删除门槛等于放弃该对象的覆盖率判据，须补签字并说明为什么`,
       );

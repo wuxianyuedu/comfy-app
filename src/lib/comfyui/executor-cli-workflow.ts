@@ -1,8 +1,8 @@
 // 提交前的**工作流准备**（#6444 从 `executor-cli.ts` 拆出）：参考图链路目录的解析，
 // 以及把 RAW / API 两种载荷整理成 comfy-cli 能吃的临时工作流文件。
 
-import { sqliteAwareErrorText } from "~/lib/sqlite-error";
-import { fireAndForget } from "~/lib/async-action";
+import { sqliteAwareErrorText } from "~/lib/sqlite/sqlite-error";
+import { fireAndForget } from "~/lib/async/async-action";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { primaryModelName } from "./executed-model";

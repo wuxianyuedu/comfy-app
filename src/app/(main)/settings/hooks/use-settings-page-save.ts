@@ -8,8 +8,8 @@
  */
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import { runAsyncAction } from "~/lib/async-action";
-import { AsyncMutex } from "~/lib/async-mutex";
+import { runAsyncAction } from "~/lib/async/async-action";
+import { AsyncMutex } from "~/lib/async/async-mutex";
 import type { RemoteModelEntry } from "~/lib/llm/types";
 import type { RouterInputs } from "~/trpc/react";
 import type { LlmConfig, Settings } from "./use-settings-page-types";

@@ -19,7 +19,7 @@ import {
   SQLITE_PRAGMAS,
   applySqlitePragmas,
   gateProxyWithPragmas,
-} from "../src/lib/sqlite-pragmas";
+} from "../src/lib/sqlite/sqlite-pragmas";
 import { SQLITE_PRAGMA_BOOT } from "../src/lib/retry-policy";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -125,7 +125,7 @@ describe("库级 PRAGMA 清单只有一份定义", () => {
        另外两处的读数一起藏起来（§11.18）。 */
     for (const rel of TS_SITES) {
       const src = code(rel);
-      /* 共用出口有两个形态，但都住在 `~/lib/sqlite-pragmas`、都走同一份清单与
+      /* 共用出口有两个形态，但都住在 `~/lib/sqlite/sqlite-pragmas`、都走同一份清单与
        * #1282 撞锁重试：宿主在 async 函数里直接 `await applySqlitePragmas`；
        * Next 两处为避开顶层 await（见下一条用例）走 `gateProxyWithPragmas`。
        * 三处站点要的是同一件事，各写一遍循环就必然漏一处。 */
@@ -488,7 +488,9 @@ try {
 `;
 
 /** 被量子进程加载的模块：**绝对 file: URL**（见 worker 源码里那段说明）。 */
-const PRAGMA_MODULE_URL = pathToFileURL(path.join(ROOT, "src", "lib", "sqlite-pragmas.ts")).href;
+const PRAGMA_MODULE_URL = pathToFileURL(
+  path.join(ROOT, "src", "lib", "sqlite", "sqlite-pragmas.ts"),
+).href;
 
 /** 跑一轮 N 进程竞态，返回每个进程的结论（`ok` / `fail:CODE` / `exit:N`）**以及实际到位数**。流程：
  * 起 N 个子进程（各自在 `while (!existsSync(startFile))` 上自旋等发令）→ 等各回一个 `.arrived.<pid>`
@@ -552,7 +554,7 @@ async function runOnce(
   return new Promise((resolve) => {
     /* 子进程**直接由 node 起 tsx**，不经 `pnpm exec`：Windows 上 `pnpm` 是 `.cmd`/`.ps1` 壳，而 Node ≥ 24 起批处理必须先经过 shell —— `spawn("pnpm.cmd", …)` 一律 `EINVAL`（ISSUE #638，`scripts/gates/check-format.cjs` 文件头就是它）。
      * 也不能改成复用 `pnpmInvocation()`：那条在本机解析成 pwsh 起 `pnpm.ps1`，每个子进程多一层 shell 启动抖动，而这里量的正是几毫秒窗口里的 PRAGMA 竞态。
-     * tsx 的入口按**它自己的 exports 表**解析（`tsx/cli`），不硬编码 `dist/cli.mjs`；CWD 仍是仓库根 —— 只有这样才能加载真模块（`src/lib/sqlite-pragmas.ts` 还要 import `~/lib/**`，别名由仓库根 tsconfig 解析）。 */
+     * tsx 的入口按**它自己的 exports 表**解析（`tsx/cli`），不硬编码 `dist/cli.mjs`；CWD 仍是仓库根 —— 只有这样才能加载真模块（`src/lib/sqlite/sqlite-pragmas.ts` 还要 import `~/lib/**`，别名由仓库根 tsconfig 解析）。 */
     const child = spawn(process.execPath, [TSX_CLI, worker, moduleUrl, startFile, file, mode], {
       cwd: ROOT,
       stdio: ["ignore", "pipe", "inherit"],

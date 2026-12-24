@@ -2,7 +2,7 @@
 
 /* 项目设置「默认工作流」区（展示件）：四类默认值各一个下拉；空值表示未设置。
  * 当前值不在可选列表里时仍保留在选项中并显式标注「已失效」，避免静默吞掉旧值。 */
-import { fireAndForget } from "~/lib/async-action";
+import { fireAndForget } from "~/lib/async/async-action";
 import { SelectMenu } from "~/components/ui/select-menu";
 import type { ProjectWorkflowDefaults } from "~/lib/production/workflow-defaults";
 import type { useProjectWorkflowDefaults } from "./hooks/use-project-workflow-defaults";

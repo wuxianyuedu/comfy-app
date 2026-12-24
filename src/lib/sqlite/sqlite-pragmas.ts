@@ -58,7 +58,7 @@
  * @module sqlite-pragmas
  */
 import { SQLITE_PRAGMA_BOOT } from "~/lib/retry-policy";
-import { runWithSqliteBusyRetry } from "~/lib/sqlite-busy-retry";
+import { runWithSqliteBusyRetry } from "~/lib/sqlite/sqlite-busy-retry";
 import type { RemoteCallback } from "drizzle-orm/sqlite-proxy";
 
 /** Lock-waiting budget for one connection, in ms. Applied at the host site
@@ -73,7 +73,7 @@ export const SQLITE_PRAGMAS: ReadonlyArray<string> = [
 
 /** 一次 PRAGMA 执行的最小形态。
  *
- *  只声明用到的那一个方法：调用方传 `~/lib/sqlite-driver` 的句柄（`execute`
+ *  只声明用到的那一个方法：调用方传 `~/lib/sqlite/sqlite-driver` 的句柄（`execute`
  *  走 `DatabaseSync.exec`，同步返回）或本测试里的假对象都成立 —— 这样本模块不必
  *  依赖驱动类型，`scripts/*.mjs` 那侧的可测性也不受影响。 */
 export type SqlitePragmaTarget = {
@@ -101,7 +101,7 @@ export type SqlitePragmaTarget = {
  * （执行宿主那侧有 `PRAGMA busy_timeout` 预算，Next 两处刻意没有 —— 预算的取舍见文件头，
  * 与「开机这几条要不要重试」是两个独立决定，后者三处都要）。
  *
- * @param target 已建好的连接（`~/lib/sqlite-driver` 的 `NodeSqliteHandle`）。
+ * @param target 已建好的连接（`~/lib/sqlite/sqlite-driver` 的 `NodeSqliteHandle`）。
  * @param pragmas 要应用的清单，默认就是本模块那份；只为测试留出注入点。
  * @throws 非锁族错误、或重试穷尽后，抛出原错误（调用方据此失败得看得见）。
  */
@@ -110,7 +110,7 @@ export async function applySqlitePragmas(
   pragmas: ReadonlyArray<string> = SQLITE_PRAGMAS,
 ): Promise<void> {
   for (const pragma of pragmas) {
-    /* The loop body moved into `~/lib/sqlite-busy-retry` (ISSUE #2586) — the same
+    /* The loop body moved into `~/lib/sqlite/sqlite-busy-retry` (ISSUE) — the same
      * eight lines were written a second time there and a third time at the new
      * transaction site. Rationale unchanged: rethrow as-is when the budget is
      * exhausted or the cause is not a lock, because "could not switch to WAL"

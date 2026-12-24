@@ -2,8 +2,8 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, authedProcedure } from "~/server/api/trpc";
 import { skillRepository } from "~/lib/core/repository";
-import { isSqliteUniqueViolation } from "~/lib/sqlite-error";
-import { BUILTIN_SKILLS, CATEGORY_LABELS } from "~/lib/skills-seed";
+import { isSqliteUniqueViolation } from "~/lib/sqlite/sqlite-error";
+import { BUILTIN_SKILLS, CATEGORY_LABELS } from "~/lib/skills/skills-seed";
 
 export const skillRouter = createTRPCRouter({
   /* GET /api/skills —— 读：public, with category summary */

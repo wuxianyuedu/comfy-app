@@ -10,7 +10,7 @@ import "server-only";
 import { db } from "~/lib/db";
 import { splitExtraModels } from "~/lib/llm/types";
 import { SETTINGS_DB_WRITE } from "~/lib/retry-policy";
-import { runWithSqliteBusyRetry } from "~/lib/sqlite-busy-retry";
+import { runWithSqliteBusyRetry } from "~/lib/sqlite/sqlite-busy-retry";
 
 import { llmConfigRepository } from "./repository-llm-config";
 import { syncRemoteModels } from "./repository-remote-model";

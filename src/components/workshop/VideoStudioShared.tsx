@@ -15,7 +15,7 @@ import { versionStackOf } from "~/lib/workshop/content-version";
 import { nextId } from "~/lib/unique-id";
 import type { Shot } from "~/lib/workshop/types";
 import { WORKSHOP_BATCH_CONCURRENCY } from "~/lib/workshop/generation-client";
-import { runWithConcurrency } from "~/lib/async-pool";
+import { runWithConcurrency } from "~/lib/async/async-pool";
 import type { ModelSelection } from "./ModelCascadeSelect";
 
 export type Props = {

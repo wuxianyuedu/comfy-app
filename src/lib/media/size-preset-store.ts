@@ -26,7 +26,7 @@
  * `src/lib/` 里发请求并非新起法（见 `lib/log/log-file-client` 的运行时日志上报），
  * 本模块只做存取与合并，不含 React。 */
 
-import { fireAndForget } from "~/lib/async-action";
+import { fireAndForget } from "~/lib/async/async-action";
 import { errorMessage } from "~/lib/error-message";
 import { isRecord } from "~/lib/is-record";
 import {

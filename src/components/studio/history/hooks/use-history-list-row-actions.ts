@@ -6,7 +6,7 @@
 import { useCallback } from "react";
 import type { useQueryClient } from "@tanstack/react-query";
 
-import { runAsyncAction, type ActionReport } from "~/lib/async-action";
+import { runAsyncAction, type ActionReport } from "~/lib/async/async-action";
 /* 输出目录 / 复制去重投：与队列页同一份实现 ——
  * 目录走 `revealTaskFolder`（comfyapp:// 深链 + 失败文案单一出处），
  * 复制走 `useCopyResult`；复制的载荷是**全量参数 JSON**（详情接口

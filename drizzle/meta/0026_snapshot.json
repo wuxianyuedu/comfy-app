@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "9964c1fd-6c73-4ed0-9b7f-d41ff4b93fbb",
+  "id": "3ccc3b06-681a-4cbd-b0cb-8e0666ee24e9",
   "prevId": "5bb401ad-3f14-4154-a27a-b07d1aef4ab5",
   "tables": {
     "account": {
@@ -2671,6 +2671,38 @@
           "notNull": false,
           "autoincrement": false
         },
+        "bgmVolume": {
+          "name": "bgmVolume",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0.35
+        },
+        "bgmFadeIn": {
+          "name": "bgmFadeIn",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "bgmFadeOut": {
+          "name": "bgmFadeOut",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "bgmLoop": {
+          "name": "bgmLoop",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
         "status": {
           "name": "status",
           "type": "text",
@@ -3669,96 +3701,6 @@
         "production_userId_user_id_fk": {
           "name": "production_userId_user_id_fk",
           "tableFrom": "production",
-          "tableTo": "user",
-          "columnsFrom": ["userId"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "scriptRevision": {
-      "name": "scriptRevision",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "projectId": {
-          "name": "projectId",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "userId": {
-          "name": "userId",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "at": {
-          "name": "at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "markdown": {
-          "name": "markdown",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "reviewSnapshot": {
-          "name": "reviewSnapshot",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'{}'"
-        }
-      },
-      "indexes": {
-        "script_revision_project_at_idx": {
-          "name": "script_revision_project_at_idx",
-          "columns": ["projectId", "at"],
-          "isUnique": false
-        },
-        "script_revision_user_idx": {
-          "name": "script_revision_user_idx",
-          "columns": ["userId"],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "scriptRevision_projectId_production_id_fk": {
-          "name": "scriptRevision_projectId_production_id_fk",
-          "tableFrom": "scriptRevision",
-          "tableTo": "production",
-          "columnsFrom": ["projectId"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "scriptRevision_userId_user_id_fk": {
-          "name": "scriptRevision_userId_user_id_fk",
-          "tableFrom": "scriptRevision",
           "tableTo": "user",
           "columnsFrom": ["userId"],
           "columnsTo": ["id"],

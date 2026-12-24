@@ -8,7 +8,7 @@
  * 调用方给（它最清楚自己的业务键）。
  */
 import { TRPCError } from "@trpc/server";
-import { isSqliteUniqueViolation, sqliteUniqueColumns } from "~/lib/sqlite-error";
+import { isSqliteUniqueViolation, sqliteUniqueColumns } from "~/lib/sqlite/sqlite-error";
 
 /**
  * @param error 捕获到的写库错误

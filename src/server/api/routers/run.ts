@@ -36,12 +36,12 @@ import {
   reviseScript,
 } from "~/server/agent/review";
 import { kickEngine, missingProductionError, applyControlMutation } from "./run-parts";
+import { buildRunStartInput } from "./run-start-input";
 import { runScriptRevisionProcedures } from "./run-script-revisions";
 import { validateRunStartWorkflows } from "~/server/agent/run-start-workflows";
 import { bindEpisodeToProject } from "~/server/workshop/repository";
 
 const approvalModeEnum = z.enum(APPROVAL_MODES);
-const reviewModeEnum = z.enum(["gacha", "reprompt"]);
 
 export const runRouter = createTRPCRouter({
   /** 当前 run + 下一步动作（两视图轮询/刷新读它）。 */
@@ -61,7 +61,6 @@ export const runRouter = createTRPCRouter({
       const run = normalizeProductionRun(row.run);
       return { run, action: planNextRunAction(toRunView(row), run) };
     }),
-
   /** 启动 / 重启自主执行。默认审批粒度沿用已存的（首次为 stage）。 */
   start: authedProcedure
     .input(
@@ -89,6 +88,7 @@ export const runRouter = createTRPCRouter({
           .optional(),
         /** 成片 / 逐镜帧率（正整数）；缺省沿用建片默认。 */
         fps: z.number().int().positive().optional(),
+        ttsWorkflowId: z.string().max(100).optional(),
         /** 直接写入项目剧本（跳过 generate_script 的 LLM 扩写，等价于先写剧本再起跑）。 */
         scriptMarkdown: z.string().min(1).optional(),
       }),
@@ -129,11 +129,13 @@ export const runRouter = createTRPCRouter({
           });
         }
       }
-      const startInput = {
-        ...input,
+      const startInput = buildRunStartInput({
+        currentRun,
         imageWorkflowId: workflows.imageWorkflowId,
+        input,
+        ttsDefault: workflows.defaults.ttsWorkflowId,
         videoWorkflowId: workflows.videoWorkflowId,
-      };
+      });
       const result = await applyControlMutation(ctx.user.id, input.projectId, (current) =>
         runStartDecision(current, startInput),
       );
@@ -142,7 +144,6 @@ export const runRouter = createTRPCRouter({
       }
       return { action: result.action, run: result.run };
     }),
-
   /** 用户主动暂停（画布/工坊的「暂停」按钮）。 */
   pause: authedProcedure
     .input(z.object({ projectId: z.string().min(1) }))
@@ -152,7 +153,6 @@ export const runRouter = createTRPCRouter({
       );
       return { action: result.action, run: result.run };
     }),
-
   /** 继续（从 paused 恢复）。awaiting_approval 的点头走 approve。 */
   resume: authedProcedure
     .input(z.object({ projectId: z.string().min(1) }))
@@ -165,7 +165,6 @@ export const runRouter = createTRPCRouter({
       }
       return { action: result.action, run: result.run };
     }),
-
   /** 对某步点头放行（awaiting_approval → running）。 */
   approve: authedProcedure
     .input(z.object({ projectId: z.string().min(1) }))
@@ -276,7 +275,7 @@ export const runRouter = createTRPCRouter({
       z.object({
         projectId: z.string().min(1),
         shotId: z.string().min(1),
-        mode: reviewModeEnum,
+        mode: z.enum(["gacha", "reprompt"]),
         newPrompt: z.string().max(2000).optional(),
       }),
     )

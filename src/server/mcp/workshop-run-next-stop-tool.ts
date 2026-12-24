@@ -79,6 +79,7 @@ export function registerWorkshopRunToNextStopTool(
           .optional()
           .describe("成片 / 逐镜画幅（比例 + 清晰度，缺省项按成片默认画幅补齐）"),
         fps: z.number().int().positive().optional().describe("成片 / 逐镜帧率"),
+        ttsWorkflowId: z.string().optional().describe("逐镜对白 TTS 工作流 id（缺省回落项目默认）"),
         waitSeconds: z
           .number()
           .int()
@@ -101,6 +102,7 @@ export function registerWorkshopRunToNextStopTool(
         styleSlug: args.styleSlug,
         size: args.size,
         fps: args.fps,
+        ttsWorkflowId: args.ttsWorkflowId,
       };
       const started = media
         ? await media.startRun({ ...runInput, sessionId: args.sessionId })

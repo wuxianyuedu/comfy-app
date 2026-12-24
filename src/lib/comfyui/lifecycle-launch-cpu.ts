@@ -10,7 +10,7 @@
 import { errorText } from "~/lib/error-message";
 import { applyComfyCpuLimit } from "./cpu-limit-apply";
 import type { CpuLimitMode } from "./cpu-limit";
-import { fireAndForget } from "~/lib/async-action";
+import { fireAndForget } from "~/lib/async/async-action";
 import { findPidForMainPyDetailed } from "./proc-detect";
 
 /**

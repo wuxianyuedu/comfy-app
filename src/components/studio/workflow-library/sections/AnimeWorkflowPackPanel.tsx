@@ -3,7 +3,7 @@
 /* 漫剧推荐包面板：上半区是显式可下载推荐目录（带许可证 / 显存 / 模型大小 / 必需节点 /
  * local_check 与一键导入并设项目默认）；下半区保留只读扫描本地工作流的一键导入口。
  * 业务逻辑在 hooks/use-anime-workflow-pack，本文件只做展示与动作触发。 */
-import { fireAndForget } from "~/lib/async-action";
+import { fireAndForget } from "~/lib/async/async-action";
 import { Button } from "~/components/ui/button";
 import { SelectMenu } from "~/components/ui/select-menu";
 import { ReadErrorState } from "~/components/ui/read-error-state";

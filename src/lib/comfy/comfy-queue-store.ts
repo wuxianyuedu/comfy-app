@@ -19,7 +19,7 @@
 import { startPollTimer } from "~/lib/poll-timer";
 import { createOfflineGate } from "~/lib/offline-gate";
 import { noteComfyBusy } from "~/lib/comfy/comfy-busy-store";
-import { fireAndForget } from "~/lib/async-action";
+import { fireAndForget } from "~/lib/async/async-action";
 import { isRecord } from "~/lib/is-record";
 import type { ComfyQueueStatus, ComfyRunningTask } from "~/lib/comfyui/queue-status-types";
 

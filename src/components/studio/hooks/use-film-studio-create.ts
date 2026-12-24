@@ -10,7 +10,11 @@ import { useToast } from "../ToastProvider";
 
 export function useFilmStudioCreate({
   activeProjectId,
+  bgmFadeIn,
+  bgmFadeOut,
+  bgmLoop,
   bgmName,
+  bgmVolume,
   fps,
   frames,
   imageWorkflowId,
@@ -25,7 +29,11 @@ export function useFilmStudioCreate({
   videoWorkflowId,
 }: {
   activeProjectId: string | null;
+  bgmFadeIn: number;
+  bgmFadeOut: number;
+  bgmLoop: boolean;
   bgmName: string | null;
+  bgmVolume: number;
   fps: number;
   frames: number;
   imageWorkflowId: string;
@@ -58,6 +66,10 @@ export function useFilmStudioCreate({
           framesPerShot: frames,
           subtitleOn,
           bgmName,
+          bgmVolume,
+          bgmFadeIn,
+          bgmFadeOut,
+          bgmLoop,
           ...(videoWorkflowId ? { videoWorkflowId } : {}),
           ...(imageWorkflowId ? { imageWorkflowId } : {}),
         }),
@@ -73,6 +85,10 @@ export function useFilmStudioCreate({
     frames,
     subtitleOn,
     bgmName,
+    bgmVolume,
+    bgmFadeIn,
+    bgmFadeOut,
+    bgmLoop,
     videoWorkflowId,
     imageWorkflowId,
     launchFilm,
@@ -93,6 +109,10 @@ export function useFilmStudioCreate({
           framesPerShot: frames,
           subtitleOn,
           bgmName,
+          bgmVolume,
+          bgmFadeIn,
+          bgmFadeOut,
+          bgmLoop,
           ...(videoWorkflowId ? { videoWorkflowId } : {}),
           ...(imageWorkflowId ? { imageWorkflowId } : {}),
         }),
@@ -106,6 +126,10 @@ export function useFilmStudioCreate({
     frames,
     subtitleOn,
     bgmName,
+    bgmVolume,
+    bgmFadeIn,
+    bgmFadeOut,
+    bgmLoop,
     videoWorkflowId,
     imageWorkflowId,
     launchFilm,

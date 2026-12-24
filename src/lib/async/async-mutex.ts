@@ -30,6 +30,6 @@
  */
 
 /** 两个类各自一份文件（`max-classes-per-file`，ISSUE #6444）：本文件是**唯一入口**，
- * 调用方照旧 `from "~/lib/async-mutex"`，不需要知道拆成了几份。 */
+ * 调用方照旧 `from "~/lib/async/async-mutex"`，不需要知道拆成了几份。 */
 export { AsyncMutex } from "./async-mutex-core";
 export { KeyedAsyncMutex } from "./async-mutex-keyed";

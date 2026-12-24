@@ -584,7 +584,7 @@ function main() {
         "  路径变成展示文本（相对化 / 分隔符归一 / 取末段 / 中段省略）→ ~/lib/path-display 的 toDisplayPath / stripPathPrefix / lastSegments / ellipsisMiddle / normalizeSlashes；\n" +
         "  透传 props 前剔掉自己的私有字段 → ~/lib/dom-props 的 OmitOwnProps（类型表）与 splitDomProps（运行时剥）；\n" +
         "  给异步结果加超时 → ~/lib/with-timeout 的 withTimeout / withTimeoutResult（共用一条「胜出即清定时器」的收尾）；\n" +
-        "  异步动作的反馈样板 → ~/lib/async-action 的 runAsyncAction（失败文案走 errorMessage）；\n" +
+        "  异步动作的反馈样板 → ~/lib/async/async-action 的 runAsyncAction（失败文案走 errorMessage）；\n" +
         "  读媒体自然尺寸 → ~/lib/media/natural-size 的 readNaturalSize / naturalAspectRatio / isPortraitMedia；\n" +
         "  手拼查询串 → ~/lib/query-string 的 buildQueryString / withQuery（媒体预览地址走 ~/lib/media/media-url）；\n" +
         "  按条目的错误位 → ~/components/ui/use-item-errors 的 useItemErrors（错误挂在**那一条**上）；\n" +

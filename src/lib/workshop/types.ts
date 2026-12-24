@@ -9,7 +9,6 @@ export * from "./shot-prompt-fields";
 import { shotReviewSchema } from "./shot-review";
 import { normalizeShotPromptInput } from "./prompt-override";
 import { videoQcReadingSchema } from "./video-qc";
-
 /* 整条流水线的项目元数据。 */
 export type ProjectMeta = {
   logline: string; // 一句话的卖点概述
@@ -18,6 +17,7 @@ export type ProjectMeta = {
   scriptMarkdown?: string;
   title: string;
   tone: string; // e.g. "温暖治愈", "悬疑紧张"
+  ttsWorkflowId?: string; // 项目级默认 TTS 工作流：自主 run 建片时给逐镜对白配音
   type: ProjectType;
   visualBible?: string;
 };
