@@ -195,8 +195,8 @@ export const reactDoctorLedgerOverridesPart = [
     files: [
       "src/app/[(]main[)]/settings/components/SettingsPrimitives.tsx",
       "src/app/[(]main[)]/settings/components/UsageTestDialog.tsx",
-      "src/components/studio/FilmStudioPreviewPanel.tsx",
-      "src/components/studio/FilmStudioTopBar.tsx",
+      "src/components/studio/film/FilmStudioPreviewPanel.tsx",
+      "src/components/studio/film/FilmStudioTopBar.tsx",
       "src/components/studio/assets/AddToAssetLibraryDialog.tsx",
       "src/components/studio/assets/AssetFolderTree.tsx",
       "src/components/studio/canvas/FlowNodeWidgetRows.tsx",
@@ -228,7 +228,7 @@ export const reactDoctorLedgerOverridesPart = [
   {
     /* `shadcn-icon-button-requires-label`：17 份（2026-12-10 探针）。逐字路径，新增文件不继承。 */
     files: [
-      "src/components/studio/FilmStudioShotListPanel.tsx",
+      "src/components/studio/film/FilmStudioShotListPanel.tsx",
       "src/components/studio/VideoQueueModal.tsx",
       "src/components/studio/WorkflowIOPreviewPanel.tsx",
       "src/components/studio/library/ResourceLibrary.tsx",

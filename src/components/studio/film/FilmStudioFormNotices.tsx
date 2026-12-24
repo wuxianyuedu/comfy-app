@@ -1,7 +1,7 @@
 "use client";
 /* 影片工坊右栏表单底部的错误与依赖提示（错误条 + ffmpeg 警告）。 */
 import { Button } from "~/components/ui/button";
-import type { FilmStudioController } from "./hooks/use-film-studio";
+import type { FilmStudioController } from "../hooks/use-film-studio";
 
 type FilmStudioFormNoticesProps = {
   c: Pick<FilmStudioController, "ffmpegAvailable" | "film" | "recompose">;

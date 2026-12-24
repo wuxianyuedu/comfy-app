@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { VideoQueueModal } from "./VideoQueueModal";
+import { VideoQueueModal } from "../VideoQueueModal";
 import type { VideoTask } from "~/lib/media/video-queue-client";
 
 const fetchVideoTasksMock = vi.fn<() => Promise<Array<VideoTask>>>(() => Promise.resolve([]));

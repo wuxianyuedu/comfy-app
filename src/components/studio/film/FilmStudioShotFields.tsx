@@ -9,7 +9,7 @@ import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import { FormField } from "~/components/ui/form-field";
 import { FieldLabel } from "~/components/ui/field";
 import { Textarea } from "~/components/ui/textarea";
-import type { FilmStudioController } from "./hooks/use-film-studio";
+import type { FilmStudioController } from "../hooks/use-film-studio";
 import type { ShotListItem } from "./film-studio-config";
 import { FilmStudioFormNotices } from "./FilmStudioFormNotices";
 import { FilmStudioBgmSection } from "./FilmStudioBgmSection";

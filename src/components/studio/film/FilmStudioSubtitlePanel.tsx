@@ -9,7 +9,7 @@ import { Hint } from "~/components/ui/hint";
 import { Input } from "~/components/ui/input";
 import { SelectMenu } from "~/components/ui/select-menu";
 import { Textarea } from "~/components/ui/textarea";
-import type { FilmStudioController } from "./hooks/use-film-studio";
+import type { FilmStudioController } from "../hooks/use-film-studio";
 
 type FilmStudioSubtitlePanelProps = {
   c: Pick<

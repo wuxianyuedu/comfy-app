@@ -2,7 +2,7 @@
 /* 影片工坊顶部工具栏 —— 项目名 / 导出成片 / 取消。 */
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
-import type { FilmStudioController } from "./hooks/use-film-studio";
+import type { FilmStudioController } from "../hooks/use-film-studio";
 
 type FilmStudioTopBarProps = {
   c: FilmStudioController;
