@@ -35,11 +35,11 @@ export const CODE = { GREEN: 0, RED: 1, NOT_RUN: 2 };
  *
  * @param {any} json
  */
-export function classifyBuildOutcome(json) {
+export function classifyBuildOutcome(/** @type {any} */ json) {
   return classifyBuildOutcomeCore(json);
 }
 
-export function progressReadout(json, sn = "") {
+export function progressReadout(/** @type {any} */ json, /** @type {string} */ sn = "") {
   const flying = inFlightStages(json);
   return {
     signature: buildSignature(json, sn),

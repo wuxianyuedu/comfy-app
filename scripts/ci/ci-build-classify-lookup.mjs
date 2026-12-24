@@ -36,9 +36,9 @@ export function stageInFlight(status) {
  * 按名/按 id 都点不到，根因就是它掉在这条口径外面。判决面（`state`、出勤的
  * `configured.length`）仍走 `configured`，两边不许混。
  *
- * @param {ReturnType<typeof classifyBuildOutcome>} outcome
+ * @param {ReturnType<typeof classifyBuildOutcomeCore>} outcome
  * @param {string} ref 人给的格名或格 id
- * @returns {{hits: Array<{pipeline: ReturnType<typeof classifyBuildOutcome>["pipelines"][number], stage: StageRef}>, near: StageRef[], examined: number}}
+ * @returns {{hits: Array<{pipeline: ReturnType<typeof classifyBuildOutcomeCore>["pipelines"][number], stage: ReturnType<typeof classifyBuildOutcomeCore>["configured"][number]}>, near: ReturnType<typeof classifyBuildOutcomeCore>["configured"][number][], examined: number}}
  * `hits` 逐字命中的那些；`hits` 为空时 `near` 是子串相近的候选（**只作提示，不构成结论**）；
  * `examined` 是比过几格 —— 念出来才能把「这一跑没这一格」与「没取到这一跑的格表」分开
  */
@@ -47,9 +47,9 @@ export function findStageMatches(outcome, ref) {
   const want = String(ref ?? "")
     .trim()
     .toLowerCase();
-  /** @type {Array<{pipeline: ReturnType<typeof classifyBuildOutcome>["pipelines"][number], stage: StageRef}>} */
+  /** @type {Array<{pipeline: ReturnType<typeof classifyBuildOutcomeCore>["pipelines"][number], stage: ReturnType<typeof classifyBuildOutcomeCore>["configured"][number]}>} */
   const hits = [];
-  /** @type {StageRef[]} */
+  /** @type {ReturnType<typeof classifyBuildOutcomeCore>["configured"][number][]} */
   const near = [];
   for (const pipeline of outcome.pipelines) {
     for (const stage of pipeline.diagnosable) {

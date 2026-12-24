@@ -98,7 +98,7 @@ export const ENDSTAGE_ID = /^stage-endStages-\d+$/;
  */
 export function classifyStages(stages) {
   /** @type {StagePools} */
-  const out = {
+  const out = /** @type {StagePools} */ ({
     failed: [],
     cancelled: [],
     skipped: [],
@@ -106,7 +106,7 @@ export function classifyStages(stages) {
     endStages: [],
     endFailed: [],
     diagnosable: [],
-  };
+  });
   if (!Array.isArray(stages)) {
     return out;
   }
@@ -378,7 +378,7 @@ export function classifyBuildOutcomeCore(json) {
    * 顺序：格状态 `cancel` → 格原话是「抢锁 / 被终止」→ 流水线级 `cancel`。
    * 前两条都由 `cancelledCause()` 判（唯一实现），第三条只读平台自己的词。
    *
-   * @type {ReturnType<typeof classifyBuildOutcome>["reasons"]}
+   * @type {ReturnType<typeof classifyBuildOutcomeCore>["reasons"]}
    */
   const reasons = [];
   for (const ref of configured) {
@@ -462,7 +462,7 @@ export function classifyBuildOutcomeCore(json) {
  * 那格之后的 `skipped` 才是「被它带下去的」；排在它之前的 `skipped` 是**平台自带**
  * 那一档（如 `DebugDetection`），与本次无关。
  *
- * @param {ReturnType<typeof classifyBuildOutcome>} outcome
+ * @param {ReturnType<typeof classifyBuildOutcomeCore>} outcome
  * @returns {StageRef[]}
  */
 export function downstreamSkipped(outcome) {
