@@ -392,7 +392,9 @@ async function extractCharactersImpl(id: string, force = false) {
   const cfg = await getWorkshopLLMConfig();
   const text = await completeWorkshopLLM(
     cfg,
-    buildExtractCharactersMessages(state.meta.scriptMarkdown),
+    buildExtractCharactersMessages(state.meta.scriptMarkdown, {
+      projectType: state.meta.type,
+    }),
   );
   const drafts = parseExtractedCharacters(text);
   const { list, added, skipped } = mergeCharacterDrafts(state.characters, drafts, []);

@@ -205,16 +205,16 @@ describe("advanceRunLoop", () => {
     expect(normalizeProductionRun(row!.run)).toMatchObject({ status: "awaiting_approval" });
   });
 
-  it("角色步：completeLLMStructured 产出写入 characters 后停在角色阶段等确认", async () => {
-    completeLLMStructured.mockResolvedValueOnce([{ name: "阿宁", appearance: "短发" }]);
+  it("角色步：completeLLMStructured 产出按统一 schema 透传写入 characters 后停在角色阶段等确认", async () => {
+    // oxfmt-ignore
+    completeLLMStructured.mockResolvedValueOnce([{ name: "阿宁", ageGender: "女，22 岁", appearance: "银白色长发，金色瞳孔", costume: "黑风衣", personality: "冷静", temperament: "清冷", styleTags: ["厚涂"] }]);
     await seed({ scriptMarkdown: "# 剧本" }, { status: "running", approvalMode: "stage" });
     await advanceRunLoop(USER, PROJ);
     const row = await readRow();
     const characters = row?.characters;
     assertRecordArray(characters, "characters");
-    expect(characters[0]).toMatchObject({
-      name: "阿宁",
-    });
+    // oxfmt-ignore
+    expect(characters[0]).toMatchObject({ name: "阿宁", ageGender: "女，22 岁", appearance: "银白色长发，金色瞳孔", costume: "黑风衣", personality: "冷静", temperament: "清冷", styleTags: ["厚涂"] });
     expect(normalizeProductionRun(row!.run).awaitingStage).toBe("character");
   });
 

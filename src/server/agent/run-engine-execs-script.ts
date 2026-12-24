@@ -2,13 +2,16 @@
 // run 引擎的**剧本侧执行器**（ISSUE #6455 从 `run-engine.ts` 拆出）：生成剧本 / 角色 /
 // 分镜 / 剧本评审 / 剧本返修。每个执行器只做一件事，写回走 `patchContent`。
 
-import { z } from "zod";
-
 import { logger } from "~/lib/core/logger";
 import { productionRepository } from "~/lib/core/repository-production";
 import { completeLLM, completeLLMStructured, getLLMConfig } from "~/lib/llm/server";
 import { buildScriptMarkdownMessages } from "~/lib/llm/prompts";
 import { buildShotNegative, buildShotPrompt, type PromptMeta } from "~/lib/workshop/prompt-builder";
+import {
+  buildExtractCharactersMessages,
+  characterExtractListSchema,
+  characterExtractSchema,
+} from "~/lib/workshop/character-extract-prompt";
 import { workshopUid } from "~/lib/workshop/script-parser";
 import { matchedCharacters } from "~/lib/workshop/script-parse";
 import {
@@ -67,37 +70,21 @@ export async function execCharacters(
     return { ok: false, error: "剧本为空，无法提取角色" };
   }
   const cfg = await getLLMConfig();
-  const briefs = await completeLLMStructured(
-    cfg,
-    [
-      {
-        role: "system",
-        content:
-          '从剧本提取主要角色，输出严格 JSON 数组，元素 {"name":string,"appearance"?:string,"costume"?:string,"personality"?:string}，不要多余文字。',
-      },
-      { role: "user", content: row.scriptMarkdown.slice(0, 8000) },
-    ],
-    z.array(
-      z.object({
-        name: z.string(),
-        appearance: z.string().optional(),
-        costume: z.string().optional(),
-        personality: z.string().optional(),
-      }),
-    ),
-  );
+  const meta = projectMeta(row);
+  const briefs = (
+    await completeLLMStructured(
+      cfg,
+      buildExtractCharactersMessages(row.scriptMarkdown, { projectType: meta.type }),
+      characterExtractListSchema,
+    )
+  ).map((item) => characterExtractSchema.parse(item));
   const created: Array<Character> = briefs
     .filter((c) => c.name.trim() !== "")
-    .map((c) => ({
+    .map(({ name, ...fields }) => ({
       id: workshopUid("char"),
-      name: c.name,
+      name,
       rev: 0,
-      ageGender: "",
-      appearance: c.appearance ?? "",
-      costume: c.costume ?? "",
-      personality: c.personality ?? "",
-      temperament: "",
-      styleTags: [],
+      ...fields,
       positivePrompt: "",
       negativePrompt: "",
       params: {},
