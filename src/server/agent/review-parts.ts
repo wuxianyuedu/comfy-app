@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { productionRepository } from "~/lib/core/repository-production";
 import { asRecord } from "~/lib/is-record";
+import { shotLabel } from "~/lib/workshop/shot-label";
 import { completeLLMStructured, getLLMConfig, getVisionLLMConfig } from "~/lib/llm/server";
 import { buildCharacterAssetReviewMessages } from "~/lib/llm/character-asset-prompts";
 import {
@@ -131,7 +132,9 @@ function shotSceneHeading(row: Production, rec: Record<string, unknown>): string
 export function shotReviewText(rec: Record<string, unknown>): string {
   // 镜号是数字：只在它是 number/string 基元时拼进模板，避免对 unknown 做隐式字符串化。
   const indexText =
-    typeof rec.index === "number" || typeof rec.index === "string" ? `镜号 ${rec.index}` : "";
+    typeof rec.index === "number" || typeof rec.index === "string"
+      ? `镜号 ${shotLabel(rec.index)}`
+      : "";
   const parts = [
     indexText,
     str(rec, "sceneHeading") ? `场景：${str(rec, "sceneHeading")}` : "",

@@ -10,12 +10,13 @@ import { displayValue } from "~/lib/display-value";
 import { asRecord } from "~/lib/is-record";
 import { normalizeReviewVerdict } from "~/lib/production/review-types";
 import type { Shot } from "~/lib/workshop/types";
+import { shotLabel } from "~/lib/workshop/shot-label";
 
 import { shotFrameView } from "./shot-status-config";
 
 /** 镜号统一成两位（`01`…`16`）：胶片带的意义是**扫**，宽度不齐就扫不动。 */
 export function formatShotIndex(index: number): string {
-  return String(index).padStart(2, "0");
+  return shotLabel(index).padStart(2, "0");
 }
 
 /** 评审通过谓词（ISSUE #5251）：复用 `shot.review`，共享 DB 下另一个检出审过的镜头一眼可见。
