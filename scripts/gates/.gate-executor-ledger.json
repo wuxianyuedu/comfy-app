@@ -2184,6 +2184,14 @@
     "ui-primitives-rules-p48-p58.cjs": {
       "what": "UI 基元规则 P48-P58 分片（从 ui-primitives-rules-p38-p58.cjs 拆出）",
       "why": "被 ui-primitives-rules-p38-p58.cjs 聚合导出；不是门禁入口。"
+    },
+    "ci-ga-verdict-owner-shared.mjs": {
+      "what": "GA verdict owner 共用常量/判定（从 ci-ga-verdict-owner.mjs 拆出）",
+      "why": "被 ci-ga-verdict-owner.mjs 与 log 支撑复用；不是门禁入口。"
+    },
+    "ci-ga-verdict-owner-log.mjs": {
+      "what": "GA verdict owner 日志/身份/归属读数支撑（从 ci-ga-verdict-owner.mjs 拆出）",
+      "why": "被 ci-ga-verdict-owner.mjs 复用；不是门禁入口。"
     }
   }
 }
