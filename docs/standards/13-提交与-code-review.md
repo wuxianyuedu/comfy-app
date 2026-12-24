@@ -256,6 +256,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 ✅ node scripts/gates/check-reformat-only.cjs --staged  # 格式化提交与行为改动分离（见下 13.5.2；`--staged` = 面上没有源文件时跳过，ISSUE #1993）
 ✅ node scripts/gates/check-gate-flag-claims.cjs  # 翻闸删掉的 `--update` / `--strict` 不许还在被人教着跑（见下 13.5.16）
 ✅ node scripts/gates/check-dead-exports.cjs --staged # src/lib + src/trpc 零消费导出硬闸（见 12 §12.16）；`--staged` 见下 13.5.8.2
+✅ node scripts/gates/check-production-reachability.mjs # 生产入口可达性：登记外仅测试 / story 可达的生产模块即红（见 19 §19.2 第 12 条；只读读数 `pnpm production:reachability`）
 ✅ node scripts/gates/check-ui-customizations.cjs  # ui/ 定制标记与台账（见 16 §16.8）
 ✅ node scripts/gates/check-visual-rhythm.cjs  # 间距挡位（离档值须登记角色，反向也判）+ 一屏一个实心主按钮（见 03 §3.14 / §3.15）
 ✅ node scripts/tw4/tw4-spacing-canonical.mjs --check --staged  # px 任意值 → spacing 倍数，只看暂存面；没碰 src 的 .ts/.tsx 就明说跳过（见 03 §3.14，ISSUE #5742）

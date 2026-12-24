@@ -105,6 +105,11 @@ const AUDIT: Array<AuditEntry> = [
     kind: "registry",
   },
   {
+    evidence: "仅测试 / story 可达生产模块的登记表，属登记表型",
+    file: "scripts/gates/.production-reachability-registry.json",
+    kind: "registry",
+  },
+  {
     evidence: "仅评审条款清单，属登记表型",
     file: "scripts/gates/.review-only-clauses.json",
     kind: "registry",
