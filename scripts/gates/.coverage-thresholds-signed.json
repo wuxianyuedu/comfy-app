@@ -12,6 +12,14 @@
     {
       "renamedFrom": "src/components/studio/workspace-tabs.ts",
       "renamedTo": "src/components/studio/canvas/workspace-tabs.ts"
+    },
+    {
+      "renamedFrom": "src/components/studio/ViewContainer.tsx",
+      "renamedTo": "src/components/studio/shell/ViewContainer.tsx"
+    },
+    {
+      "renamedFrom": "src/components/studio/ShellTabs.tsx",
+      "renamedTo": "src/components/studio/shell/ShellTabs.tsx"
     }
   ]
 }

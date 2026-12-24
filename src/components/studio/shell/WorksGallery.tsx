@@ -8,9 +8,9 @@
 import { CanvasGlyph } from "~/components/ui/canvas-glyph";
 import { Trash2 } from "lucide-react";
 
-import { useToast } from "./ToastProvider";
+import { useToast } from "../ToastProvider";
 import { AuroraBackdrop } from "~/components/ui/aurora-background";
-import { DocumentFrame } from "~/components/studio/ViewContainer";
+import { DocumentFrame } from "~/components/studio/shell/ViewContainer";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -19,8 +19,8 @@ import { TruncatedText } from "~/components/ui/truncated-text";
 import { TimeAgo } from "~/components/ui/time-ago";
 import { PageHeader } from "~/components/ui/page-header";
 import type { ProjectOrigin } from "~/lib/project-canvas/canvas-store";
-import { PROJECTS_ENTRY } from "./NavItems";
-import { useWorksGallery } from "./works/hooks/use-works-gallery";
+import { PROJECTS_ENTRY } from "../NavItems";
+import { useWorksGallery } from "../works/hooks/use-works-gallery";
 import { Hint } from "~/components/ui/hint";
 
 /* 作品/视频项目卡**类别装饰色**——cyan 在这套 UI 里代表"视频/作品"类别

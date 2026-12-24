@@ -45,7 +45,7 @@ const ROOT = path.resolve(__dirname, "../..");
 /** 界面 id 的唯一出处。 */
 const NAV_ITEMS_REL = "src/components/studio/NavItems.tsx";
 /** 视图 → 模块路径（懒加载声明）。 */
-const LAZY_VIEWS_REL = "src/components/studio/LazyViews.tsx";
+const LAZY_VIEWS_REL = "src/components/studio/shell/LazyViews.tsx";
 /** 视图 → 组件（非懒加载的那几个）。 */
 const VIEW_STACK_REL = "src/components/studio/canvas/WorkspaceViewStack.tsx";
 /** 设置分区 → 组件。 */

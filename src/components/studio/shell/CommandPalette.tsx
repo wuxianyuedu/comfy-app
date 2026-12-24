@@ -9,7 +9,7 @@ import {
   CommandList,
 } from "~/components/ui/command";
 
-import { globalNavItems, projectTabs, type WorkspaceView } from "./NavItems";
+import { globalNavItems, projectTabs, type WorkspaceView } from "../NavItems";
 
 export type CommandPaletteProps = {
   /** 当前视图：在面板里置顶并标记，与侧栏同一份数据源。 */

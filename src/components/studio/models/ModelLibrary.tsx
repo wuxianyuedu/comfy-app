@@ -17,7 +17,7 @@ import { PageHeader } from "~/components/ui/page-header";
 import { pageHeaderTitle } from "../NavItems";
 import { copyFailureText, useCopyFeedback } from "~/components/ui/use-copy-feedback";
 
-import { DocumentFrame } from "../ViewContainer";
+import { DocumentFrame } from "../shell/ViewContainer";
 import { ViewActions } from "../ViewActions";
 import { useModelLibrary } from "../hooks/use-model-library";
 import { MODEL_SORTS, type ModelRow, isModelSortKey } from "./model-library-config";

@@ -21,7 +21,7 @@ import { OverlaysSection } from "~/components/ui/ui-kit-gallery-overlays";
 import { PrimitivesOverviewSection } from "~/components/ui/ui-kit-gallery-primitives";
 import { StatusSection } from "~/components/ui/ui-kit-gallery-status";
 import { TokenWall } from "~/components/ui/ui-kit-gallery-tokens";
-import { DocumentFrame } from "~/components/studio/ViewContainer";
+import { DocumentFrame } from "~/components/studio/shell/ViewContainer";
 
 /**
  * UI 控件总览（`/ui-kit`，ISSUE #3525）—— 把项目里全部可视化基元摆到同一屏。

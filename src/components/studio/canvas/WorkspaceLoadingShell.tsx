@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { cn } from "~/lib/utils";
 
 import { PROJECTS_ENTRY, sidebarNavItems } from "../NavItems";
-import { ShellFullPage } from "../ShellFullPage";
+import { ShellFullPage } from "../shell/ShellFullPage";
 
 /** 停留多久还没就绪就给提示（正常路由切换远用不到这么久）。 */
 const STALLED_AFTER_MS = 30_000;

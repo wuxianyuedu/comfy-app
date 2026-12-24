@@ -8,16 +8,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { ToastProvider } from "./ToastProvider";
+import { ToastProvider } from "../ToastProvider";
 import { WorksGallery } from "./WorksGallery";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import type { ProjectListEntry } from "~/lib/project-canvas/canvas-store";
 import { defaultData, type CanvasNodeType } from "~/lib/project-canvas/canvas-types";
-import type { WorksGalleryController } from "./works/hooks/use-works-gallery";
+import type { WorksGalleryController } from "../works/hooks/use-works-gallery";
 
 const controllerMock = vi.hoisted(() => vi.fn<() => WorksGalleryController>());
 
-vi.mock("./works/hooks/use-works-gallery", () => ({
+vi.mock("../works/hooks/use-works-gallery", () => ({
   useWorksGallery: (): WorksGalleryController => controllerMock(),
 }));
 

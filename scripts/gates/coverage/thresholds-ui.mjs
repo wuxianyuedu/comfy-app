@@ -322,7 +322,7 @@ export const COVERAGE_THRESHOLDS = {
   /* 外观偏好模块（与 coverage.include 同批）。数值取隔离实测向下取整到 5：
    * 行满档；未走到的两支是「档位表里找不到 id 时的兜底取值」，
    * 语义上已被「不认就整份回落」那组用例覆盖，不为凑分支数造夹具。 */
-  "src/components/studio/ViewContainer.tsx": {
+  "src/components/studio/shell/ViewContainer.tsx": {
     lines: 100,
     functions: 100,
     statements: 100,
@@ -334,7 +334,7 @@ export const COVERAGE_THRESHOLDS = {
    * 「复制地址」的成败两条回调，各自都有用例点到（`ShellTabs.test.tsx`）。
    * 这一格值得被数字看着：它掉一支，用户看到的就是一片空白页签，
    * 而全仓库不会有任何东西变红（ISSUE #1244 立案时的现场）。 */
-  "src/components/studio/ShellTabs.tsx": {
+  "src/components/studio/shell/ShellTabs.tsx": {
     lines: 100,
     functions: 100,
     statements: 100,
