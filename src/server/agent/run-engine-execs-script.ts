@@ -36,6 +36,7 @@ import {
   normalizeStoryboardShot,
   storyboardShotListSchema,
 } from "~/lib/workshop/storyboard-prompt";
+import { applyStoryboardContinuity } from "~/lib/workshop/storyboard-continuity";
 import { characterListSchema, type Character, type Shot } from "~/lib/workshop/types";
 import type { Production } from "~/server/db/schema";
 
@@ -244,7 +245,7 @@ export async function execStoryboard(
   if (plan.notice !== "") {
     logger.warn(`[run] project=${projectId} 分镜规划：${plan.notice}`);
   }
-  const shots: Array<Shot> = items
+  const drafted: Array<Shot> = items
     .map((item) => normalizeStoryboardShot(item))
     .filter((it) => it.description !== "")
     .map((it, i) => {
@@ -267,6 +268,7 @@ export async function execStoryboard(
         index: Number(shotLabel(i + 1)),
         sceneId: "",
         sceneHeading: it.sceneHeading,
+        anchors: it.anchors,
         shotType: it.shotType,
         cameraMove: it.cameraMove,
         description: it.description,
@@ -287,6 +289,7 @@ export async function execStoryboard(
         negativePrompt: buildShotNegative(linkedFull, undefined, promptMeta),
       };
     });
+  const shots: Array<Shot> = applyStoryboardContinuity(drafted, { characters: fullCharacters });
   if (shots.length === 0) {
     return { ok: false, error: "未解析出分镜镜头" };
   }

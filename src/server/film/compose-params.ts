@@ -1,5 +1,6 @@
 import { asRecord } from "~/lib/is-record";
 import { artifactDiskPath, generatedRoot } from "~/lib/media/output-paths";
+import { SHOT_PARAM_KEYS } from "~/lib/film/shot-params";
 import { shotTimingOf, type FilmTimingSpec } from "~/lib/film/shot-timing";
 import type { WordTiming } from "./compose-steps";
 import { audioPathOfParams, type DialogueTrack } from "./voice-track";
@@ -42,7 +43,7 @@ export function dialogueOfParams(params: unknown): string | null {
     return null;
   }
   for (const [key, value] of Object.entries(params)) {
-    if (key === "dialogue" && typeof value === "string") {
+    if (key === SHOT_PARAM_KEYS.dialogue && typeof value === "string") {
       return value;
     }
   }

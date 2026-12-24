@@ -25,6 +25,7 @@ import {
   storyboardShotListSchema,
   type StoryboardShotDraft,
 } from "~/lib/workshop/storyboard-prompt";
+import { applyStoryboardContinuity } from "~/lib/workshop/storyboard-continuity";
 import {
   isProjectType,
   type Character,
@@ -148,7 +149,7 @@ function buildShotsFromDrafts(
   characters: Array<Character>,
   meta: PromptMeta,
 ): Array<Shot> {
-  return entries.map((entry, index) => {
+  const built = entries.map((entry, index) => {
     const scene = matchScene(entry.sceneHeading, scenes);
     const linked = matchedCharactersOf(entry.characterNames, characters);
     const shot: Shot = {
@@ -156,6 +157,7 @@ function buildShotsFromDrafts(
       index: index + 1,
       sceneId: scene?.id ?? "",
       sceneHeading: headingOf(entry, scene),
+      anchors: entry.anchors,
       shotType: entry.shotType,
       cameraMove: entry.cameraMove,
       description: entry.description,
@@ -175,6 +177,7 @@ function buildShotsFromDrafts(
       negativePrompt: buildShotNegative(linked, undefined, meta),
     };
   });
+  return applyStoryboardContinuity(built, { characters });
 }
 
 /** 自由剧本里以「角色名：台词」/「V1 角色名：台词」出现的说话人。 */
@@ -228,6 +231,7 @@ function offlineEntry(
   characterNames: Array<string>,
 ): StoryboardShotDraft {
   return {
+    anchors: {},
     sceneHeading: scene.heading,
     shotType: index === 0 ? "wide" : "medium",
     cameraMove: "static",
