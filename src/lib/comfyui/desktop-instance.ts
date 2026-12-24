@@ -31,6 +31,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { isPlainRecord, isRecord } from "~/lib/is-record";
+import { tryParseJsonUnknown } from "~/lib/core/json-parse";
 import { classifyComfyInstall } from "./instance-kind";
 
 /** 桌面实例最终派生出的 headless 启动参数（不含解释器与 main.py 路径）。 */
@@ -268,12 +269,7 @@ export function parseSharedDirsFromSettings(content: string): {
   inputDir: string | null;
   outputDir: string | null;
 } {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(content);
-  } catch {
-    return { inputDir: null, outputDir: null };
-  }
+  const parsed = tryParseJsonUnknown(content);
   if (!isRecord(parsed)) {
     return { inputDir: null, outputDir: null };
   }
@@ -354,12 +350,7 @@ export function parseDesktopLaunchArgs(
   fileContent: string,
   instanceId: string,
 ): DesktopLaunchArgs | null {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(fileContent);
-  } catch {
-    return null;
-  }
+  const parsed = tryParseJsonUnknown(fileContent);
   const entry = findInstallationById(parsed, instanceId);
   if (!entry) {
     return null;

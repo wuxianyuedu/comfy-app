@@ -49,6 +49,10 @@ function isSidebarTabMode(value: unknown): value is SidebarTabMode {
  *
  * 为什么不抛：这份文件是**可手改**的本机文件（同「模式契约」的覆盖文件），
  * 坏文件不该把整个工作区打成 500 —— 它回落下一层来源，界面照常可用。
+ *
+ * 保留手写收窄（不迁 `JSON_COLUMN_SCHEMAS`）：来源是壳的本机配置文件，不是
+ * 库里的 `mode: "json"` 列；「脏文件当没有」也是刻意容错，与 JSON 列按数据
+ * 损坏抛出不同。
  */
 export function parseSidebarTabConfig(raw: unknown): SidebarTabConfig {
   if (!isRecord(raw)) {

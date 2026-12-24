@@ -7,7 +7,7 @@ import type { JsonColumnType } from "./json-columns";
  */
 
 import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
-import { relations, type InferInsertModel, type InferSelectModel } from "drizzle-orm";
+import { relations, sql, type InferInsertModel, type InferSelectModel } from "drizzle-orm";
 import { cuid, dateNotNull, user } from "./schema-common";
 
 export const series = sqliteTable(
@@ -115,19 +115,19 @@ export const character = sqliteTable(
     temperament: text("temperament").notNull().default(""),
     styleTags: text("styleTags", { mode: "json" })
       .notNull()
-      .default("[]")
+      .default(sql`'[]'`)
       .$type<JsonColumnType<"character.styleTags">>(),
     skillSlug: text("skillSlug"),
     positivePrompt: text("positivePrompt").notNull().default(""),
     negativePrompt: text("negativePrompt").notNull().default(""),
     params: text("params", { mode: "json" })
       .notNull()
-      .default("{}")
+      .default(sql`'{}'`)
       .$type<JsonColumnType<"character.params">>(),
     portraitUrl: text("portraitUrl"),
     portraits: text("portraits", { mode: "json" })
       .notNull()
-      .default("[]")
+      .default(sql`'[]'`)
       .$type<JsonColumnType<"character.portraits">>(),
     createdAt: dateNotNull("createdAt")
       .notNull()
@@ -192,7 +192,7 @@ export const seriesAsset = sqliteTable(
     /** 资产正文：风格锚配置 / 场景设定 / 镜头模板（外来 JSON，逐字段消费时校验）。 */
     data: text("data", { mode: "json" })
       .notNull()
-      .default("{}")
+      .default(sql`'{}'`)
       .$type<JsonColumnType<"seriesAsset.data">>(),
     version: integer("version").notNull().default(1),
     refCount: integer("refCount").notNull().default(0),

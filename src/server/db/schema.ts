@@ -13,7 +13,7 @@ import {
   uniqueIndex,
   primaryKey,
 } from "drizzle-orm/sqlite-core";
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import { cuid, dateNotNull, dateNull, user } from "./schema-common";
 import type { InferSelectModel, InferInsertModel } from "drizzle-orm";
 /* 拆件后的表定义在 `schema-llm` / `schema-workshop`：**再导出**给消费方（`export *` 在文末），
@@ -127,11 +127,11 @@ export const project = sqliteTable(
     name: text("name").notNull(),
     nodes: text("nodes", { mode: "json" })
       .notNull()
-      .default("[]")
+      .default(sql`'[]'`)
       .$type<JsonColumnType<"project.nodes">>(),
     edges: text("edges", { mode: "json" })
       .notNull()
-      .default("[]")
+      .default(sql`'[]'`)
       .$type<JsonColumnType<"project.edges">>(),
     createdAt: dateNotNull("createdAt")
       .notNull()

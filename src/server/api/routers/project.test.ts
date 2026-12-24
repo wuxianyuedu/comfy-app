@@ -353,23 +353,30 @@ describe("project.outputs", () => {
     expect(out!.images.map((i: { id: string }) => i.id)).toEqual(["i1"]);
   });
 
-  it("params 是标量或整列为空时不炸，字段一律为 null", async () => {
+  it("params 是标量（数据损坏）时读侧按列名与行标识抛出", async () => {
     seedProject(tdb, { id: "p1", userId: "user-a", name: "我的" });
-    // 两种「不是对象」的形状都要走通：库里存的标量（脏数据）与整列 NULL（老行）
-    seedTask(tdb, {
-      id: "t-num",
-      userId: "user-a",
-      projectId: "p1",
-      params: 42,
-    });
-    seedTask(tdb, {
-      id: "t-null",
-      userId: "user-a",
-      projectId: "p1",
-      params: null,
-    });
+    seedTask(tdb, { id: "t-num", userId: "user-a", projectId: "p1", params: 42 });
+    const failure = await createCaller(makeCtx())
+      .outputs({ projectId: "p1" })
+      .then(
+        () => null,
+        (error: unknown) => error,
+      );
+    const messages: Array<string> = [];
+    let current: unknown = failure;
+    for (let depth = 0; depth < 6 && current instanceof Error; depth += 1) {
+      messages.push(current.message);
+      current = current.cause;
+    }
+    expect(messages.join(" | ")).toMatch(/task\.params.*t-num/);
+  });
+
+  it("params 是空对象时照常回落 null 字段", async () => {
+    seedProject(tdb, { id: "p1", userId: "user-a", name: "我的" });
+    /* `seedTask` 把 `params: null` 归一成 `{}`（列是 NOT NULL），这里测空对象这一态。 */
+    seedTask(tdb, { id: "t-null", userId: "user-a", projectId: "p1", params: null });
     const res = await createCaller(makeCtx()).outputs({ projectId: "p1" });
-    expect(res.outputs.map((o) => o.id).sort()).toEqual(["t-null", "t-num"]);
+    expect(res.outputs.map((o) => o.id)).toEqual(["t-null"]);
     for (const out of res.outputs) {
       expect(out).toMatchObject({
         seed: null,

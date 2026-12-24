@@ -252,7 +252,7 @@ export type ScriptRevision = {
   markdown: string;
 };
 
-/** 宽容读取 `production.scriptReview` 列（未知 JSON → 形状）；缺省/畸形不抛，回落「没评过」。 */
+/** 宽容读取 `production.scriptReview` 列（未知 JSON → 形状）；缺省/畸形不抛，回落「没评过」。保留手写收窄：该列登记为 `jsonRecordSchema`（只保证对象），这里做对象内部字段归一。 */
 export function normalizeScriptReviewState(raw: unknown): ScriptReviewState {
   const obj = asRecord(raw);
   if (!obj) {

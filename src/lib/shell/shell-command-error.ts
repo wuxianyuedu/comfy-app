@@ -7,6 +7,8 @@
  * 调用方沿用原有降级路径。
  */
 
+import { tryParseJsonUnknown } from "~/lib/core/json-parse";
+
 export const SHELL_ERROR_CODES = {
   windowNotFound: "shell.window_not_found",
   invalidUrl: "shell.invalid_url",
@@ -63,11 +65,7 @@ function knownCode(value: string): ShellErrorCode | null {
 
 function parseUnknown(raw: unknown): ShellCommandError | null {
   if (typeof raw === "string") {
-    try {
-      return parseUnknown(JSON.parse(raw) as unknown);
-    } catch {
-      return null;
-    }
+    return parseUnknown(tryParseJsonUnknown(raw));
   }
   if (typeof raw !== "object" || raw === null) {
     return null;

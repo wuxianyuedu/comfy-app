@@ -6,6 +6,7 @@
  * mock 断言调用次数测不到这些。
  */
 import { describe, expect, it, vi, beforeEach } from "vitest";
+import { sql } from "drizzle-orm";
 
 vi.mock("~/server/db", async () => {
   const { createTestDb } = await import("../../../tests/helpers/test-db");
@@ -133,6 +134,22 @@ describe("ProductionRepository", () => {
     expect(run.status).toBe("paused");
     expect(run.stage).toBe("render");
     expect(run.log).toHaveLength(1);
+  });
+
+  it("读侧按登记 schema 校验：库中坏形状带列名与行标识抛出（不回落默认值）", async () => {
+    seedUser(tdb, { id: "u1", email: "u1@test.dev" });
+    await productionRepository.upsertForUser("u1", { id: "proj_bad_read" });
+    /* 绕过写侧校验直接把坏形状写进库（历史 / 手工 / 迁移留下的那一类）。 */
+    await tdb.run(
+      sql`UPDATE production SET scenes = '{"not":"array"}' WHERE id = ${"proj_bad_read"}`,
+    );
+    const failure = await productionRepository.getForUser("u1", "proj_bad_read").then(
+      () => null,
+      (error: unknown) => error,
+    );
+    const cause = failure instanceof Error ? failure.cause : undefined;
+    const causeMessage = cause instanceof Error ? cause.message : String(failure);
+    expect(causeMessage).toMatch(/production\.scenes.*proj_bad_read/);
   });
 
   it("写入不合 schema 形状的 JSON 列会被数据访问层拒绝并点名列", async () => {
