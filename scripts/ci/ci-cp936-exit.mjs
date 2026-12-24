@@ -14,12 +14,9 @@ import { describeGlyphReplacements, normalizeCp936Glyphs } from "./ci-cp936-glyp
 import {
   POST_EXIT_CLOSE_IDLE_MS,
   UNKNOWN_TERMINATION_EXIT,
-  decodeCp936Mojibake,
   exitCodeFromTermination,
   formatSpawnFailure,
-  makeTrackedKill,
   parseInvocation,
-  resolveCommandInvocation,
   resolveShellInvocation,
   splitStreamChunk,
   unwrapCp936,
