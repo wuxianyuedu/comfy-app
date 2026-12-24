@@ -188,6 +188,37 @@ export const workshopRouter = createTRPCRouter({
       return media.reviseScript(input);
     }),
 
+  scriptRevisions: authedProcedure
+    .input(z.object({ sessionId: z.string().min(1) }))
+    .query(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      if (!media.listScriptRevisions) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "当前工坊执行器不支持剧本历史版本查询",
+        });
+      }
+      return media.listScriptRevisions(input);
+    }),
+
+  restoreScriptRevision: authedProcedure
+    .input(
+      z.object({
+        sessionId: z.string().min(1),
+        revisionId: z.string().min(1),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const media = createAppMediaExecutor();
+      if (!media.restoreScriptRevision) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "当前工坊执行器不支持剧本版本回退",
+        });
+      }
+      return media.restoreScriptRevision(input);
+    }),
+
   reviewShot: authedProcedure
     .input(z.object({ sessionId: z.string().min(1), shotId: z.string().min(1) }))
     .mutation(async ({ input }) => {

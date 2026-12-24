@@ -58,6 +58,7 @@ export const JSON_COLUMN_SCHEMAS = {
   "remoteModel.reasoningLevels": jsonStringArraySchema,
   "remoteModel.reasoningParamMapping": jsonRecordSchema,
   "seriesAsset.data": jsonRecordSchema,
+  "scriptRevision.reviewSnapshot": jsonRecordSchema,
   "skill.defaultParams": jsonRecordSchema,
   "task.execPayload": jsonRecordSchema,
   "task.logs": jsonArraySchema,

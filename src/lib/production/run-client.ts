@@ -17,6 +17,7 @@ import type {
   ReviewMode,
   ReviewVerdict,
 } from "~/lib/production/review-types";
+import type { ScriptRevisionView } from "~/lib/production/script-revision";
 
 export type RunSnapshot = {
   action: RunAction;
@@ -195,6 +196,32 @@ export async function fetchReviewCalibration(projectId: string) {
 export async function reviseScript(projectId: string): Promise<string> {
   const res = await vanillaApi.run.reviseScript.mutate({ projectId });
   return res.markdown;
+}
+
+export type ScriptRevisionsResult = {
+  versions: Array<ScriptRevisionView>;
+};
+
+export type RestoreScriptRevisionResult = {
+  markdown: string;
+  restoredId: string;
+  undoRevisionId: string | null;
+};
+
+/** 剧本历史版本列表；无活跃项目 → 空列表，不发请求。 */
+export async function listScriptRevisions(projectId: string): Promise<ScriptRevisionsResult> {
+  if (!projectId) {
+    return { versions: [] };
+  }
+  return vanillaApi.run.scriptRevisions.query({ projectId });
+}
+
+/** 回退到指定剧本历史版本；返回写回的剧本与可撤销版本 id。 */
+export async function restoreScriptRevision(
+  projectId: string,
+  revisionId: string,
+): Promise<RestoreScriptRevisionResult> {
+  return vanillaApi.run.restoreScriptRevision.mutate({ projectId, revisionId });
 }
 
 /**

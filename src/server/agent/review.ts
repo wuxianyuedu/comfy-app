@@ -10,6 +10,7 @@ import { TRPCError } from "@trpc/server";
 
 import { taskRepository } from "~/lib/core/repository";
 import { productionRepository } from "~/lib/core/repository-production";
+import { scriptRevisionRepository } from "~/lib/core/repository-script-revision";
 import { completeLLM, completeLLMStructured, getLLMConfig } from "~/lib/llm/server";
 import { buildScriptReviewMessages, buildScriptRevisionMessages } from "~/lib/llm/prompts";
 import {
@@ -21,7 +22,6 @@ import {
   applyScriptReview,
   normalizeReviewVerdict,
   normalizeScriptReviewState,
-  recordScriptRevision,
   reviewScoreMean,
   weakScoreEntries,
   type ReviewMode,
@@ -273,12 +273,34 @@ export async function reviseScript(userId: string, projectId: string): Promise<s
   }
 
   /* 写回收进 per-project 内容写锁（ISSUE #3864）：锁内重读最新剧本与评审位，
-   * 旧版留档基于**当前**剧本（不是读行时的旧快照）；改写的模型调用留在锁外。 */
+   * 旧版留档基于**当前**剧本（不是读行时的旧快照）；改写的模型调用留在锁外。
+   * 留档落独立 `scriptRevision` 行，不再挤 JSON 列的 3 条上限。 */
   await withProductionContentLock(projectId, async () => {
     const fresh = await loadRow(userId, projectId);
+    await scriptRevisionRepository.migrateLegacyRevisions(userId, projectId, fresh);
+    const freshState = normalizeScriptReviewState(fresh.scriptReview);
+    await scriptRevisionRepository.snapshot({
+      projectId,
+      userId,
+      reason: "ai-revise",
+      markdown: fresh.scriptMarkdown,
+      reviewSnapshot: {
+        review: freshState.review,
+        history: freshState.history,
+        humanVerdict: freshState.humanVerdict,
+      },
+    });
     await productionRepository.patchContent(userId, projectId, {
       scriptMarkdown: md,
-      scriptReview: recordScriptRevision(fresh.scriptReview, fresh.scriptMarkdown, nowIso()),
+      scriptReview: {
+        review: freshState.review,
+        history: freshState.history,
+        humanVerdict: freshState.humanVerdict,
+        revisions: [],
+        ...(freshState.invalidatedAt === undefined
+          ? {}
+          : { invalidatedAt: freshState.invalidatedAt }),
+      },
     });
   });
   return md;

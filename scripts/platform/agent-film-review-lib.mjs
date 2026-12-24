@@ -1,6 +1,6 @@
 /** 评审/重出动作的 CLI 解析与 tRPC 调用构造（从 agent-film-lib 拆出，控文件长度）。 */
 
-/** @param {{reviewScript:boolean;reviseScript:boolean;reviewShot:string;reviewShotImage:string;reviewCharacter:string;autoselectShot:string;regenerateShot:string}} opts */
+/** @param {{reviewScript:boolean;reviseScript:boolean;reviewShot:string;reviewShotImage:string;reviewCharacter:string;autoselectShot:string;regenerateShot:string;scriptRevisions:boolean;restoreScriptRevision:string}} opts */
 export function reviewActionOf(opts) {
   /** @type {Array<[string, boolean|string]>} */
   const given = [];
@@ -9,6 +9,12 @@ export function reviewActionOf(opts) {
   }
   if (opts.reviseScript) {
     given.push(["revise-script", true]);
+  }
+  if (opts.scriptRevisions) {
+    given.push(["script-revisions", true]);
+  }
+  if (opts.restoreScriptRevision) {
+    given.push(["restore-script-revision", opts.restoreScriptRevision]);
   }
   if (opts.reviewShot) {
     given.push(["review-shot", opts.reviewShot]);
@@ -31,10 +37,18 @@ export function reviewActionOf(opts) {
   return given.length === 0 ? null : "__many__";
 }
 
-/** 评审/重出动作的 tRPC 调用（走 workshop.*，与 MCP 同一执行器）。 @param {{url:string;sessionId:string;reviewScript:boolean;reviseScript:boolean;reviewShot:string;reviewShotImage:string;reviewCharacter:string;autoselectShot:string;taskIds:string[];regenerateShot:string;regenMode:"gacha"|"reprompt";newPrompt:string}} opts */
+/** 评审/重出动作的 tRPC 调用（走 workshop.*，与 MCP 同一执行器）。 @param {{url:string;sessionId:string;reviewScript:boolean;reviseScript:boolean;reviewShot:string;reviewShotImage:string;reviewCharacter:string;autoselectShot:string;taskIds:string[];regenerateShot:string;regenMode:"gacha"|"reprompt";newPrompt:string;scriptRevisions:boolean;restoreScriptRevision:string}} opts */
 export function buildReviewCall(opts) {
   const base = opts.url.replace(/\/$/, "");
   const action = reviewActionOf(opts);
+  if (action === "script-revisions") {
+    const input = encodeURIComponent(JSON.stringify({ json: { sessionId: opts.sessionId } }));
+    return {
+      method: "GET",
+      url: `${base}/api/trpc/workshop.scriptRevisions?input=${input}`,
+      body: undefined,
+    };
+  }
   /** @type {{proc: string, json: Record<string, unknown>}} */
   const call = (() => {
     switch (action) {
@@ -43,6 +57,12 @@ export function buildReviewCall(opts) {
       }
       case "revise-script": {
         return { proc: "workshop.reviseScript", json: { sessionId: opts.sessionId } };
+      }
+      case "restore-script-revision": {
+        return {
+          proc: "workshop.restoreScriptRevision",
+          json: { sessionId: opts.sessionId, revisionId: opts.restoreScriptRevision },
+        };
       }
       case "review-shot": {
         return {
@@ -87,7 +107,7 @@ export function buildReviewCall(opts) {
   return { method: "POST", url: `${base}/api/trpc/${call.proc}`, body: { json: call.json } };
 }
 
-/** 解析 review 相关参数，命中返回 true。 @param {{sessionId:string;reviewScript:boolean;reviseScript:boolean;reviewShot:string;reviewShotImage:string;reviewCharacter:string;autoselectShot:string;taskIds:string[];regenerateShot:string;regenMode:"gacha"|"reprompt";newPrompt:string}} opts @param {string} a @param {() => string} next */
+/** 解析 review 相关参数，命中返回 true。 @param {{sessionId:string;reviewScript:boolean;reviseScript:boolean;reviewShot:string;reviewShotImage:string;reviewCharacter:string;autoselectShot:string;taskIds:string[];regenerateShot:string;regenMode:"gacha"|"reprompt";newPrompt:string;scriptRevisions:boolean;restoreScriptRevision:string}} opts @param {string} a @param {() => string} next */
 export function parseReviewArg(opts, a, next) {
   switch (a) {
     case "--session": {
@@ -100,6 +120,14 @@ export function parseReviewArg(opts, a, next) {
     }
     case "--revise-script": {
       opts.reviseScript = true;
+      return true;
+    }
+    case "--script-revisions": {
+      opts.scriptRevisions = true;
+      return true;
+    }
+    case "--restore-script-revision": {
+      opts.restoreScriptRevision = next();
       return true;
     }
     case "--review-shot": {
