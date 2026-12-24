@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本：无类型消费方，tsc 面在 src/**
 /**
  * affected-launch-isolated-timing.mjs — 「逐份单跑取台账读数」那一档（ISSUE #3030）。
  *
@@ -82,14 +81,13 @@ export const ORPHAN_ISOLATED_FLAG_NOTE =
  * 拿它当单份成本就是本单要修的那个错。它只能覆盖同来源的旧值（跨来源由 `mergeTimingLedger`
  * 按量纲挡），被拒的那几份**点名**输出。
  *
- * @param {{readings: {name: string, ms: number}[], cwd: string,
+ * @param {{readings?: {name: string, ms: number}[] | null, cwd: string,
  *   merge: (root: string, readings: {name: string, ms: number, source: "batch"}[]) => {written: boolean, rejected: string[]}}} deps
  * @returns {string} 要打到 stderr 的正文（调用点只负责 write）
  */
 export function recordBatchTiming({ readings, cwd, merge }) {
   const { written, rejected } = merge(
     cwd,
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     (readings ?? []).map((r) => ({ ...r, source: "batch" })),
   );
   const head = written

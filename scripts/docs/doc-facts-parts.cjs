@@ -1,5 +1,3 @@
-// @ts-nocheck -- 文档事实提取共享件：`await import()` 的宿主模块形状逐条是 JSON 成品，类型面在各自宿主里
-
 const SCOPED_DOCS = [
   // 试点：启动链路类（首批纳入）
   "docs/standards/launch-and-build.md",
