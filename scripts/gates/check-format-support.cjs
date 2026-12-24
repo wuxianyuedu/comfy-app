@@ -75,15 +75,18 @@ const IGNORE_GLOBS = [
   "*.js",
 ];
 
+/** @param {string} p */
 function toPosix(p) {
   return p.split(path.sep).join("/");
 }
 
+/** @param {string} s */
 function escapeRe(s) {
   return s.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 }
 
 /** 把 glob 转成正则(支持 `**` / `*` / `?` / `{a,b}`):不引依赖,口径可控。 */
+/** @param {string} glob */
 function globToRegExp(glob) {
   let out = "^";
   for (let i = 0; i < glob.length; i++) {
@@ -115,7 +118,7 @@ function globToRegExp(glob) {
     } else if (c === "/") {
       out += "/";
     } else {
-      out += escapeRe(c);
+      out += escapeRe(c ?? "");
     }
   }
   return new RegExp(`${out}$`);
@@ -124,6 +127,7 @@ function globToRegExp(glob) {
 const IGNORE_RES = IGNORE_GLOBS.map(globToRegExp);
 const GLOB_RES = GLOBS.map(globToRegExp);
 
+/** @param {string} rel */
 function isIgnored(rel) {
   return IGNORE_RES.some((re) => re.test(rel));
 }
@@ -165,6 +169,12 @@ function isChangedFaceFile(rel) {
  * `require(esm)` 与下面 `--changed` 那一档同形（Node 24 认得了），而 `git-dir.mjs`
  * 只依赖 node 内置 —— 沙箱夹具那份依赖抄得动。 */
 
+/**
+ * @param {string} entry
+ * @param {string[]} targets
+ * @param {string} subject
+ * @returns {string[]}
+ */
 function oxfmtCheckTargets(entry, targets, subject) {
   const args = ["--check", ...targets];
   /* 预算保持 600s。 */
@@ -180,14 +190,18 @@ function oxfmtCheckTargets(entry, targets, subject) {
       `[format] 无法执行 oxfmt（${res.error.code ?? "UNKNOWN"}）：${res.error.message}\n` +
         `[format] 实际命令：${process.execPath} ${entry} ${args.join(" ")}`,
     );
-    process.exit(2);
+    const __e = new Error("FORMAT_FAIL_CLOSED");
+    /** @type {any} */ (__e).gateExit = 2;
+    throw __e;
   }
   if (res.status === null) {
     console.error(
       `[format] oxfmt 被信号终止（${res.signal ?? "unknown"}），不是「没有差异」。\n` +
         `[format] 入口 ${entry}，${subject}。`,
     );
-    process.exit(2);
+    const __e = new Error("FORMAT_FAIL_CLOSED");
+    /** @type {any} */ (__e).gateExit = 2;
+    throw __e;
   }
   /* 排查逃生口（默认关）：`COMFYAPP_FORMAT_DEBUG=1` 时把 oxfmt 的原始读数
    * 原样吐出来 —— 判据自测在「本地绿、CI 红」的形态下，没有这批读数就只能猜
@@ -207,24 +221,23 @@ function oxfmtCheckTargets(entry, targets, subject) {
         `[format][debug] oxfmt stderr=${JSON.stringify(res.stderr)}`,
     );
   }
+  /** @type {string[]} */
   const lines = (res.stdout || "")
-    // **先剥 ANSI 颜色码再解析**：oxfmt 会给文件名上色（实测 CI 侧
-    // `\u001b[38;2;…msrc/lib/fresh.ts\u001b[0m (0ms)`），带码的「文件名」
-    // 过不了 `isScanned` 的路径形态，整张清单会被悄悄滤成空 —— 门禁当场读成
-    // 「命中 0 个」（本地 stdout 不着色，所以这一档只在 CI 形态下暴露）。
+    // **先剥 ANSI 颜色码再解析**：oxfmt 会给文件名上色（实测 CI 侧 ESC 序列），
+    // 带码的「文件名」过不了 `isScanned` 的路径形态，整张清单会被悄悄滤成空。
     .replaceAll(new RegExp(`${String.fromCodePoint(0x1b)}\\[[0-9;]*m`, "g"), "")
     .split("\n")
     .map((line) => line.trim())
-    // 有差异行形如 `src/foo.ts (12ms)`；其余是 `Checking formatting...` /
-    // `Format issues found in above N files.` / `Finished in ...` 这类摘要行，
-    // 认不出的行一律丢掉（宁可漏报也不许把摘要行当成文件名）。
-    .map((line) => line.match(/^(?<label>.+?)\s+\(\d+(?:\.\d+)?(?:ms|s)\)$/)?.groups?.label ?? null)
-    .filter((line) => line && !line.startsWith("["));
+    // 有差异行形如 `src/foo.ts (12ms)`；其余是摘要行，认不出的行一律丢掉。
+    .map((line) => line.match(/^(?<label>.+?)\s+\(\d+(?:\.\d+)?(?:ms|s)\)$/)?.groups?.label ?? "")
+    .filter((line) => line !== "" && !line.startsWith("["));
   if (res.status !== 0 && res.status !== 1) {
     console.error(
       `[format] oxfmt 执行失败(exit ${res.status}):\n${res.stderr || res.stdout || ""}`,
     );
-    process.exit(2);
+    const __e = new Error("FORMAT_FAIL_CLOSED");
+    /** @type {any} */ (__e).gateExit = 2;
+    throw __e;
   }
   if (res.status === 1 && lines.length === 0) {
     console.error(
@@ -235,12 +248,18 @@ function oxfmtCheckTargets(entry, targets, subject) {
     if (res.stderr) {
       console.error(`[format] stderr: ${String(res.stderr).trim()}`);
     }
-    process.exit(2);
+    const __e = new Error("FORMAT_FAIL_CLOSED");
+    /** @type {any} */ (__e).gateExit = 2;
+    throw __e;
   }
   return lines;
 }
 
 /** 相对路径归一 + 白名单收口（两条收集器同一段，收在这里）。 */
+/**
+ * @param {string} f
+ * @param {Set<string>} found
+ */
 function keepScanned(f, found) {
   const rel = toPosix(path.relative(ROOT, path.resolve(ROOT, f)));
   // 传 `.` 给 oxfmt 会把它认识的语言（md / json / css / yaml / toml …）一并扫到，
@@ -255,6 +274,7 @@ function keepScanned(f, found) {
  * 全库档：**整仓一次扫**（`SCAN_ROOTS`，），判决面由 `isScanned()` 收口。
  * 判据不变 —— 「未过 oxfmt 的文件一个都不许有」。
  */
+/** @param {string} entry */
 function collectUnformatted(entry) {
   const found = new Set();
   for (const root of SCAN_ROOTS) {
@@ -287,6 +307,10 @@ function collectUnformatted(entry) {
  * 不下时它以「Expected at least one target file」退出 2，纯删除的提交就被误拦
  * （ 删 14 份垫片当场被拦）。那不是「有差异」也不是「没跑成」，是「这一批
  * 没有账可算」，与全量档对不存在扫描根的跳过同一立论；剔掉几份必须念出来。
+ */
+/**
+ * @param {string} entry
+ * @param {string[]} files
  */
 function collectUnformattedFiles(entry, files) {
   const existing = files.filter((f) => fs.existsSync(path.join(ROOT, f)));
@@ -329,7 +353,9 @@ function entryMissing() {
       "`COMFYAPP_OXFMT_ENTRY` 也没给。\n" +
       "[format] 以 exit 2 结束 —— 判据没跑成不许读成「全库干净」。",
   );
-  process.exit(2);
+  const __e = new Error("FORMAT_FAIL_CLOSED");
+  /** @type {any} */ (__e).gateExit = 2;
+  throw __e;
 }
 
 /** 三档共用的判决出口（红 ⇒ 退 1 并给修复出路；绿 ⇒ gatePass）。 */

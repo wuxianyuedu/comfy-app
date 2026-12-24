@@ -356,7 +356,14 @@ function main() {
 }
 
 if (require.main === module) {
-  main();
+  try {
+    main();
+  } catch (error) {
+    if (error && typeof error === "object" && "gateExit" in error) {
+      process.exit(/** @type {any} */ (error).gateExit);
+    }
+    throw error;
+  }
 }
 
 /** 供测试引用:判据实现共用一份(§12.18),不跑 oxfmt 的纯判定入口

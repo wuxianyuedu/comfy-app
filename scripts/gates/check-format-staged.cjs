@@ -31,7 +31,9 @@ function changedFaceOrExit() {
       `[format] 改动面没算出来：${changed.reason}\n` +
         "[format] 按 fail-closed 判「没判」，以 exit 2 结束（不冒充「未触及扫描面」）。",
     );
-    process.exit(2);
+    const __e = new Error("FORMAT_FAIL_CLOSED");
+    /** @type {any} */ (__e).gateExit = 2;
+    throw __e;
   }
   return changed;
 }
