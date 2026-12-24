@@ -2,7 +2,7 @@
 /* sequential-await: 轮询必须等上一次状态回包再决定是否续查（有界等待） */
 // ── agent:codefilm —— 代码成片的命令行入口（start / status）──
 //
-// 只经 HTTP 调运行中的应用 tRPC 机器面（codeFilm.startRender / renderStatus），
+// 只经 HTTP 调运行中的应用机器接口（开始渲染 / 状态查询），
 // 与服务端 MCP 工具共用同一套服务函数；不在本机跑 Blender / ffmpeg。
 
 import { readFileSync } from "node:fs";
@@ -42,7 +42,10 @@ export const HELP = `用法:
   退出码: 0=succeeded  1=failed  2=用法错误  3=pending/超时  12=cancelled
 `;
 
-/** @param {string} file @returns {unknown} */
+/** 读取并解析制片合同文件。
+ * @param {string} file 合同文件路径
+ * @returns {unknown} 解析后的合同 JSON
+ */
 function readContractFile(file) {
   const text = readFileSync(file, "utf8");
   return JSON.parse(text);
@@ -60,7 +63,10 @@ export async function main(argv = process.argv.slice(2)) {
     return 2;
   }
 
-  /** @param {{method:string;url:string;body?:unknown}} call @returns {Promise<unknown>} */
+  /** 向应用发一次 JSON 请求。
+   * @param {{method:string;url:string;body?:unknown}} call 调用描述
+   * @returns {Promise<unknown>} 回包解析结果
+   */
   const request = async (call) => {
     const res = await fetch(call.url, {
       method: call.method,
@@ -73,7 +79,11 @@ export async function main(argv = process.argv.slice(2)) {
     }
     return text ? JSON.parse(text) : null;
   };
-  /** @param {unknown} error @param {string} [label] @returns {number} */
+  /** 打印连接失败并返回失败退出码。
+   * @param {unknown} error 异常对象
+   * @param {string} [label] 动作名
+   * @returns {number} 退出码
+   */
   const fail = (error, label = "agent-codefilm") => {
     process.stderr.write(`${label} 失败：${describeConnectionFailure(opts.url, error)}\n`);
     return 1;
