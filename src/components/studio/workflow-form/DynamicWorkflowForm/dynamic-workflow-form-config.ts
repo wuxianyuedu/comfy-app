@@ -4,8 +4,12 @@
 import { upperToken } from "~/lib/upper-token";
 import type { ReactNode } from "react";
 
-import type { ControlKind, EnrichedWidget, WorkflowIOMap } from "~/components/studio/workflow-io";
-import type { WorkflowIODropPosition } from "~/components/studio/workflow-types";
+import type {
+  ControlKind,
+  EnrichedWidget,
+  WorkflowIOMap,
+} from "~/components/studio/workflow/workflow-io";
+import type { WorkflowIODropPosition } from "~/components/studio/workflow/workflow-types";
 
 /** 行 / 组合块拖拽重排的上抛契约。普通行只给 `fromKey`；尺寸 / 视频这类
  *  组合块在表单里只渲染成一块、底下压着多个 ioKey，拖动时必须在第 4 参把

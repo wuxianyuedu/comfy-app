@@ -6,9 +6,9 @@ import { useCallback } from "react";
 import { Handle, Position } from "@xyflow/react";
 import { portColor } from "~/lib/comfyui/types";
 import { friendlyInputName } from "~/lib/comfyui/node-titles";
-import { sanitizeComboLabel } from "../workflow-utils";
+import { sanitizeComboLabel } from "../workflow/workflow-utils";
 import { IoCheckbox, type IOEditContextValue } from "./IOEditContext";
-import type { WorkflowNodeData, RawInputMeta } from "../workflow-types";
+import type { WorkflowNodeData, RawInputMeta } from "../workflow/workflow-types";
 import {
   OUTPUT_PORT_HANDLE_PREFIX,
   PORT_ROW_TONES,

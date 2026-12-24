@@ -13,7 +13,7 @@ import {
   resolveEntrySeedMode,
   splitWorkflowIO,
   type WorkflowIOMap,
-} from "../../workflow-io";
+} from "../../workflow/workflow-io";
 
 import { useCanvasSelection } from "./use-canvas-selection";
 import { useDefaultValueSeeding } from "./use-default-value-seeding";

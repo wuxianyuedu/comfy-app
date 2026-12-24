@@ -14,8 +14,8 @@
 
 import { useMemo } from "react";
 
-import type { WorkflowIOMap } from "~/components/studio/workflow-io";
-import { inferGroups, splitWorkflowIO } from "~/components/studio/workflow-io";
+import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io";
+import { inferGroups, splitWorkflowIO } from "~/components/studio/workflow/workflow-io";
 import { PortHandle } from "~/components/studio/workflow-form/WorkflowPortHandle";
 import { isPlainRecord } from "~/lib/is-record";
 import {

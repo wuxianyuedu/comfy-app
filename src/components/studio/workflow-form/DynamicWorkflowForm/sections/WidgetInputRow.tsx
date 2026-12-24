@@ -15,7 +15,7 @@ import {
   typeDisplay,
   type EnrichedWidget,
   type WorkflowIOEntry,
-} from "~/components/studio/workflow-io";
+} from "~/components/studio/workflow/workflow-io";
 import { ACCENT } from "../constants";
 import { controlTypeFallback } from "../dynamic-workflow-form-config";
 import { WidgetControl } from "./WidgetControl";

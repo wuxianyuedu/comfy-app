@@ -96,7 +96,7 @@ const TONE_ALLOW = new Set([
   "src/components/studio/film/FilmStudioShotListPanel.tsx",
   "src/components/studio/canvas/ProjectOutputsMetadataSheet.tsx",
   "src/components/studio/VideoQueueModal.tsx",
-  "src/components/studio/WorkflowImportPanel.tsx",
+  "src/components/studio/workflow/WorkflowImportPanel.tsx",
   "src/components/studio/assets/AddToAssetLibraryDialog.tsx",
   "src/components/studio/canvas/IOEditContext.tsx",
   "src/components/studio/film/film-studio-config.ts",

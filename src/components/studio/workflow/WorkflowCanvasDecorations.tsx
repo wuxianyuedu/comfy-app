@@ -3,7 +3,7 @@ import React, { useState, useRef, useMemo, useEffect } from "react";
 import { digitsOnly, textHandler } from "~/lib/form-props";
 import { clamp } from "~/lib/clamp";
 import { useReactFlow, useStore, Background, BackgroundVariant } from "@xyflow/react";
-import { DEFAULT_CANVAS_SETTINGS, type CanvasSettings } from "./canvas/canvas-settings-types";
+import { DEFAULT_CANVAS_SETTINGS, type CanvasSettings } from "../canvas/canvas-settings-types";
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
 import { enterCommit } from "~/components/ui/use-enter-commit";
@@ -12,7 +12,7 @@ import {
   GRID_MAJOR_LAYER_ID,
   GRID_MINOR_LAYER_ID,
   gridLineColor,
-} from "./canvas/workflow-canvas-grid";
+} from "../canvas/workflow-canvas-grid";
 
 export const GRID_CELL = 10;
 export const GRID_MAJOR_EVERY = 10;

@@ -8,7 +8,7 @@ import type * as LoggerModule from "~/lib/core/logger";
 import type * as AppRuntimeLogModule from "~/lib/log/app-runtime-log";
 
 import { buildCanvasGeneratePayload } from "~/components/studio/project-canvas/CanvasNode/generate-payload";
-import type { WorkflowIOMap } from "~/components/studio/workflow-io";
+import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io";
 import type { CanvasNodeData } from "~/lib/project-canvas/canvas-types";
 import { defaultData } from "~/lib/project-canvas/canvas-types";
 import { generateInputSchema, parseGenerateInput } from "~/lib/workflow/workflow-generate-input";

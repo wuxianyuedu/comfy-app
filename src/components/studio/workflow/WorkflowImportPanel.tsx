@@ -24,7 +24,7 @@ import { FormField } from "~/components/ui/form-field";
 import { Button } from "~/components/ui/button";
 import { FilePicker, useFilePicker } from "~/components/ui/file-picker";
 import { SelectMenu } from "~/components/ui/select-menu";
-import type { useWorkflowImport } from "./workflow-library/hooks/use-workflow-import";
+import type { useWorkflowImport } from "../workflow-library/hooks/use-workflow-import";
 
 /* 导入面板的字段标签档：比设置页小一号（此处是密集的导入表单）。
  * 覆盖`FormField` 的默认`text-sm` —— tailwind-merge 同属性后者赢。 */

@@ -10,7 +10,7 @@ import {
   resolveEntrySeedMode,
   splitWorkflowIO,
   type WorkflowIOMap,
-} from "~/components/studio/workflow-io";
+} from "~/components/studio/workflow/workflow-io";
 import {
   clearModeOverrides,
   withIOGroupReordered,
@@ -18,7 +18,7 @@ import {
   withIOLabel,
   withModeOverride,
 } from "~/lib/workflow/workflow-io-edit";
-import type { WorkflowIODropPosition } from "~/components/studio/workflow-types";
+import type { WorkflowIODropPosition } from "~/components/studio/workflow/workflow-types";
 import { isPlainRecord } from "~/lib/is-record";
 
 /** 行 / 组合块拖拽重排的上抛契约（与 DynamicWorkflowForm 的 onReorder 同形）。 */

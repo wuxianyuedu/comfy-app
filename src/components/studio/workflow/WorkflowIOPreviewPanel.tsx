@@ -11,15 +11,15 @@ import {
   resolveEntrySeedMode,
   splitWorkflowIO,
   type WorkflowIOMap,
-} from "~/components/studio/workflow-io";
+} from "~/components/studio/workflow/workflow-io";
 import { ALL_WORKFLOW_TYPES } from "~/lib/workflow/workflow-types";
 import { Hint } from "~/components/ui/hint";
 import { MultiModeSelect } from "~/components/ui/multi-mode-select";
 import { Button } from "~/components/ui/button";
-import { mergeExposedEntry } from "./workflow-editor/io-exposure";
+import { mergeExposedEntry } from "../workflow-editor/io-exposure";
 import type { WorkflowIODropPosition, WorkflowIOParam } from "./workflow-types";
-import { RequiredSummary } from "./RequiredSummary";
-import { useIOEditApi } from "./workflow-editor/WorkflowStores";
+import { RequiredSummary } from "../RequiredSummary";
+import { useIOEditApi } from "../workflow-editor/WorkflowStores";
 
 /** 模式码 → 中文标签（标准任务类型）；非标准码原样显示，兼容历史自定义值。 */
 function modeLabel(code: string): string {

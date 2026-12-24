@@ -18,7 +18,7 @@ import {
   type WorkflowIOEntry,
   type WorkflowIOMap,
 } from "~/lib/workflow/workflow-io-types";
-import { splitWorkflowIO } from "../workflow-io";
+import { splitWorkflowIO } from "../workflow/workflow-io";
 import { graphDefaultOf } from "./graph-default-of";
 import type { TaskDetail } from "./history-types";
 import { findIoEntry } from "./history-detail-derive-parts";

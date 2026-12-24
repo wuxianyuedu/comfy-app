@@ -10,10 +10,10 @@ import React from "react";
 
 import { Button } from "~/components/ui/button";
 import { Hint } from "~/components/ui/hint";
-import { ioLabel, typeDisplay } from "~/components/studio/workflow-io";
+import { ioLabel, typeDisplay } from "~/components/studio/workflow/workflow-io";
 import { TypeChip } from "~/components/studio/TypeChip";
 import { cn } from "~/lib/utils";
-import type { WorkflowIOEntry } from "~/components/studio/workflow-io";
+import type { WorkflowIOEntry } from "~/components/studio/workflow/workflow-io";
 
 /** 卡片外壳：与 CanvasNode 持有的外壳完全一致（无 overflow-hidden，
  *  保护端点骑跨；底部按钮自带 rounded-b-node 贴合圆角）。 */

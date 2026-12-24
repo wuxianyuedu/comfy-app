@@ -16,7 +16,7 @@
  * 默认），不编造默认值。
  */
 
-import { defaultInputValues, resolveEntrySeedMode } from "~/components/studio/workflow-io";
+import { defaultInputValues, resolveEntrySeedMode } from "~/components/studio/workflow/workflow-io";
 import { buildEncapsulatedInputs } from "~/lib/workshop/workflow-encapsulation";
 import { parseWorkflowIOMap, type WorkflowIOMap } from "~/lib/workflow/workflow-io-types";
 import { isSeedMode } from "~/lib/workflow/seed-mode";

@@ -4,7 +4,7 @@ import { useCallback } from "react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { withTimeout } from "~/lib/with-timeout";
 import { vanillaApi } from "~/trpc/vanilla";
-import type { WorkflowDetail } from "~/components/studio/workflow-types";
+import type { WorkflowDetail } from "~/components/studio/workflow/workflow-types";
 import {
   CACHE_KEY_PREFIX,
   purgeStaleCache,

@@ -9,7 +9,7 @@ import { WorkflowImportPanel } from "./WorkflowImportPanel";
 import {
   useWorkflowImport,
   type UseWorkflowImportArgs,
-} from "./workflow-library/hooks/use-workflow-import";
+} from "../workflow-library/hooks/use-workflow-import";
 
 afterEach(cleanup);
 

@@ -3,7 +3,7 @@ import {
   typeDisplay,
   type EnrichedWidget,
   type WorkflowIOEntry,
-} from "../../../workflow-io";
+} from "../../../workflow/workflow-io";
 import { SectionHeader } from "../SectionHeader";
 import { PIN_ACCENT } from "../constants";
 import { Separator } from "~/components/ui/separator";

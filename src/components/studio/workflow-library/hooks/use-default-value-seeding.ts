@@ -6,7 +6,11 @@
  * 使预览初始即展示该模式的默认值。io 尚未就绪时跳过，用户后续可自由覆盖。 */
 import { useEffect, useRef, useState } from "react";
 
-import { defaultInputValues, mergeRefreshedDefaults, type WorkflowIOMap } from "../../workflow-io";
+import {
+  defaultInputValues,
+  mergeRefreshedDefaults,
+  type WorkflowIOMap,
+} from "../../workflow/workflow-io";
 
 export function useDefaultValueSeeding(params: {
   effectiveMode: string | null;

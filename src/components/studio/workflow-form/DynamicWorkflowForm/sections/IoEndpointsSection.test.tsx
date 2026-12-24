@@ -3,7 +3,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { IoEndpointsSection } from "./IoEndpointsSection";
 import { TooltipProvider } from "~/components/ui/tooltip";
-import type { EnrichedWidget, WorkflowIOEntry } from "../../../workflow-io";
+import type { EnrichedWidget, WorkflowIOEntry } from "../../../workflow/workflow-io";
 
 // vitest globals: false 下 RTL 不会自动 cleanup,需手动注册
 afterEach(cleanup);

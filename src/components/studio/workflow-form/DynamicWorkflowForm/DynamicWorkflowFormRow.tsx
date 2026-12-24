@@ -1,9 +1,12 @@
 "use client";
 
 import type { ReactNode } from "react";
-import type { EnrichedWidget, WorkflowIOEntry } from "~/components/studio/workflow-io";
+import type { EnrichedWidget, WorkflowIOEntry } from "~/components/studio/workflow/workflow-io";
 import type { DynamicWorkflowFormController } from "./hooks/use-dynamic-workflow-form";
-import { resolveEntryRequired, resolveEntrySeedMode } from "~/components/studio/workflow-io";
+import {
+  resolveEntryRequired,
+  resolveEntrySeedMode,
+} from "~/components/studio/workflow/workflow-io";
 import { WidgetInputRow } from "./sections/WidgetInputRow";
 
 type RowViewProps = {

@@ -4,12 +4,12 @@ import {
   CanvasGrid,
   CanvasRulers,
   ZoomIndicator,
-} from "~/components/studio/WorkflowCanvasDecorations";
+} from "~/components/studio/workflow/WorkflowCanvasDecorations";
 import {
   StorybookFlowCanvas,
   canvasScene,
   type CanvasSceneName,
-} from "../../../.storybook/flow-canvas";
+} from "../../../../.storybook/flow-canvas";
 import { DEFAULT_CANVAS_SETTINGS } from "~/components/studio/canvas/canvas-settings-types";
 
 /**

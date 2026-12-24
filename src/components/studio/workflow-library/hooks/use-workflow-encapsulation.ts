@@ -21,7 +21,7 @@ import {
   deriveEncapsulationStatus,
   type EncapsulationStatus,
 } from "~/lib/workshop/workshop-encapsulation-status";
-import type { WorkflowIOMap } from "~/components/studio/workflow-io";
+import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io";
 import { useModeContracts } from "~/components/workshop/mode-contract/hooks/use-mode-contracts";
 
 export type WorkflowEncapsulation = {

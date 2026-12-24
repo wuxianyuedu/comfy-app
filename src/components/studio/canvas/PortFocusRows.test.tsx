@@ -17,7 +17,7 @@ import {
   NODE_PORT_FOCUS_ACTIVE_KEY,
   NODE_PORT_FOCUS_DATA_KEY,
 } from "./hooks/use-related-edges-highlight";
-import type { WorkflowNodeData } from "../workflow-types";
+import type { WorkflowNodeData } from "../workflow/workflow-types";
 
 afterEach(cleanup);
 

@@ -19,7 +19,10 @@ import {
   parseParamMapping,
 } from "~/lib/workflow/workflow-param-mapping";
 import { appendWorkflowRunLog, registerWorkflowRun } from "~/lib/workflow/workflow-run-store";
-import { toWorkflowInputsPayload, type WorkflowIOMap } from "~/components/studio/workflow-io";
+import {
+  toWorkflowInputsPayload,
+  type WorkflowIOMap,
+} from "~/components/studio/workflow/workflow-io";
 import { seedModeOverrides } from "~/components/studio/project-canvas/CanvasNode/helpers";
 
 import {
