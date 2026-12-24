@@ -202,7 +202,7 @@ overrides:
   ip-address@10: 10.7.4
   hono@4: 4.13.26
   '@hono/node-server@2': 2.1.6
-  postcss-selector-parser@7: 7.1.6
+  postcss-selector-parser@7: 7.1.8
   fast-copy@4: 4.1.0
   minimatch@10: 11.0.10
   minimatch@11: 11.0.10
@@ -6722,8 +6722,8 @@ packages:
     resolution: {integrity: sha512-/+5VFTchJDoVj3bhoqi6UeymcD00DAwb1nJwamzPvHEszJ4FpF6SNNbUbOS8yI56qHzdV8eK0qEfOSiodkTdxg==}
     engines: {node: '>= 0.4'}
 
-  postcss-selector-parser@7.1.6:
-    resolution: {integrity: sha512-7qASPzhKF2l2KLboRZux8CCTRMdGiV08vWmyKzPz22qZ7ZjQBOeY7rNzNoCLSUiftJ7HUq0GERHmxw/t0dCdMw==}
+  postcss-selector-parser@7.1.8:
+    resolution: {integrity: sha512-4CrD1SdKVx3bWOXG6Mh5YI9s/NTEgMq4T+O0T4wj2JqGhxbi8BAPc8BJYDVrVOqXBbWGX7YMO3f3ldOSscdCew==}
     engines: {node: '>=4'}
 
   postcss@8.5.23:
@@ -13580,7 +13580,7 @@ snapshots:
 
   possible-typed-array-names@1.1.0: {}
 
-  postcss-selector-parser@7.1.6:
+  postcss-selector-parser@7.1.8:
     dependencies:
       cssesc: 3.0.0
       util-deprecate: 1.0.2
@@ -14030,7 +14030,7 @@ snapshots:
       open: 11.0.4
       ora: 8.2.0
       postcss: 8.5.31
-      postcss-selector-parser: 7.1.6
+      postcss-selector-parser: 7.1.8
       prompts: 2.4.2
       recast: 0.23.21
       socks: 2.8.10
