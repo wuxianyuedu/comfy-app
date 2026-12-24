@@ -20,6 +20,7 @@ import {
   isHistorySurface,
   main,
   refsInLine,
+  stagedDiffArgs,
 } from "../scripts/gates/check-issue-refs.mjs";
 
 const workdir = mkdtempSync(path.join(tmpdir(), "issue-refs-"));
@@ -154,6 +155,27 @@ describe("addedLinesFromDiff：只判本次新增的行", () => {
     expect(result.problems).toHaveLength(1);
     expect(result.problems[0]).toContain("docs/b.md:2");
     expect(result.problems.join("\n")).not.toContain(ref(1201));
+  });
+});
+
+describe("合并态：改动面对到 MERGE_HEAD，不把被并入一侧算成本次新增行", () => {
+  it("MERGE_HEAD 在场 ⇒ diff 以它为基准（合并提交只判解冲突带进来的行）", () => {
+    const probe = gitOnlyRun("cafebabe000000000000000000000000000000ab\n");
+    expect(stagedDiffArgs(probe.run)).toEqual([
+      "--cached",
+      "cafebabe000000000000000000000000000000ab",
+    ]);
+    expect(probe.calls[0]).toContain("MERGE_HEAD");
+  });
+
+  it("没有 MERGE_HEAD（普通提交）⇒ 维持原 `--cached` 对 HEAD 的面", () => {
+    const run = () => ({
+      error: "no such ref",
+      status: 1,
+      stdout: "",
+      stderr: "",
+    });
+    expect(stagedDiffArgs(run)).toEqual(["--cached"]);
   });
 });
 
