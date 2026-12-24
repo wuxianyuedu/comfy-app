@@ -84,7 +84,7 @@ describe("workshop-media-executor-review", () => {
       characters: [{ id: "c1", positivePrompt: "" }],
     });
 
-    await writeBackImageToSession("s1", "shot-1", undefined, "http://img", "p");
+    await writeBackImageToSession("s1", { shotId: "shot-1" }, "http://img", "p");
     expect(workshopRepo.updateState).toHaveBeenCalledWith(
       "s1",
       expect.objectContaining({
@@ -97,7 +97,7 @@ describe("workshop-media-executor-review", () => {
       shots: [],
       characters: [{ id: "c1", positivePrompt: "" }],
     });
-    await writeBackImageToSession("s1", undefined, "c1", "http://img2", "prompt2");
+    await writeBackImageToSession("s1", { characterId: "c1" }, "http://img2", "prompt2");
     expect(workshopRepo.updateState).toHaveBeenCalledWith(
       "s1",
       expect.objectContaining({
@@ -107,7 +107,7 @@ describe("workshop-media-executor-review", () => {
 
     workshopRepo.updateState.mockClear();
     workshopRepo.getSession.mockResolvedValue(null);
-    await writeBackImageToSession("s1", "shot-1", undefined, "x", "p");
+    await writeBackImageToSession("s1", { shotId: "shot-1" }, "x", "p");
     expect(workshopRepo.updateState).not.toHaveBeenCalled();
   });
 });

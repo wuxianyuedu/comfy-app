@@ -3,47 +3,31 @@
  *
  * 供 /api/mcp 路由注入；不在 MCP 纯 Node 入口里使用（那条路走 HTTP 客户端）。
  * 这里可以依赖 server-only 模块，因为只在 Next 服务端进程运行。
+ * 生图 / 生视频 / 查询 / 取消全部转交 `~/server/workshop-media/shot-media.server`
+ *（与 MCP 编排器共用同一条任务系统 / 成片管线）。
  */
-/* sequential-await: 生图任务轮询必须逐轮等终态读数，回写依赖轮内结果（无法并行） */
 import "server-only";
 
-import { randomSeed } from "~/lib/comfyui/random-seed";
-import { synthesizeFirstFrame } from "~/lib/comfyui/firstframe";
-import { shotSizeFor } from "~/lib/film/film-size";
-import { asRecord, isUnknownArray } from "~/lib/is-record";
 import { taskRepository } from "~/lib/core/repository-task";
-import { cancelTask } from "~/lib/comfyui/enqueue";
-import { productionRepository } from "~/lib/core/repository-production";
-import {
-  appendPromptOnce,
-  buildCharacterNegative,
-  buildCharacterPrompt,
-} from "~/lib/workshop/prompt-builder";
-import {
-  normalizeReferenceRoles,
-  orderedReferences,
-  referenceRoleAnnotation,
-} from "~/lib/workshop/reference-roles";
-import { performanceFrameRefsOf, threeViewRefsOf } from "~/lib/workshop/acting-reference";
-import { createWorkflowRunTask } from "~/lib/workshop/workflow-run.server";
-import { isTerminalTaskStatus } from "~/lib/task-state";
 import { logger } from "~/lib/core/logger";
 import { errorText } from "~/lib/error-message";
+import { asRecord, isUnknownArray } from "~/lib/is-record";
 import { startRun as startWorkshopRun } from "~/server/workshop/orchestrator";
-import { renderWorkshopShotVideo, withWarnings } from "./workshop-media-video";
+import {
+  cancelMediaTask,
+  getShotVideoStatus,
+  renderShotImage as renderShotImageTask,
+  resolveMediaOwner,
+  submitShotImage as submitShotImageTask,
+  submitShotVideo,
+} from "~/server/workshop-media/shot-media.server";
 import { createAudioMediaMethods } from "~/server/api/workshop-audio-executor";
 import {
   createCatalogMediaMethods,
   type CatalogMediaMethods,
 } from "~/server/api/workshop-catalog-executor";
-import {
-  reviewMethods,
-  writeBackImageToSession as writeBackImage,
-} from "./workshop-media-executor-review";
-import { withLiveActivity, publishLiveActivity } from "~/server/workshop/orchestrator-activity";
-import * as workshopRepo from "~/server/workshop/repository";
-
-import type { Character, Shot } from "~/lib/workshop/types";
+import { reviewMethods } from "./workshop-media-executor-review";
+import { publishLiveActivity } from "~/server/workshop/orchestrator-activity";
 import type {
   ComposeInput,
   ComposeResult,
@@ -61,90 +45,6 @@ import {
   type ComposeTaskRecord,
 } from "~/server/api/workshop-compose-runner";
 
-function pickPrompt(shot: { description: string; negativePrompt?: string; prompt?: string }): {
-  negative?: string;
-  prompt: string;
-} {
-  return {
-    prompt: shot.prompt !== undefined && shot.prompt !== "" ? shot.prompt : shot.description,
-    negative:
-      shot.negativePrompt !== undefined && shot.negativePrompt !== ""
-        ? shot.negativePrompt
-        : undefined,
-  };
-}
-
-async function resolveOwner(sessionId: string): Promise<{ projectId: string; userId: string }> {
-  const state = await workshopRepo.getSession(sessionId);
-  if (!state) {
-    throw new Error(`工坊会话不存在：${sessionId}`);
-  }
-  const projectId = state.projectId ?? null;
-  if (!projectId) {
-    throw new Error("工坊会话未绑定应用项目（projectId 为空），无法把生成任务提交到应用任务系统");
-  }
-  const prod = await productionRepository.getByProjectId(projectId);
-  if (!prod) {
-    throw new Error(`工坊会话绑定的项目不存在：${projectId}`);
-  }
-  return { projectId, userId: prod.userId };
-}
-
-function resolveImageWorkflowId(explicit?: string): string {
-  if (explicit !== undefined && explicit !== "") {
-    return explicit;
-  }
-  throw new Error("缺少图类工作流：请在调用时传 workflowId");
-}
-
-function resolveImagePrompt(
-  input: RenderShotImageInput,
-  state: NonNullable<Awaited<ReturnType<typeof workshopRepo.getSession>>>,
-  shot: Shot | undefined,
-  character: Character | undefined,
-): { negative?: string; prompt: string; referenceImages: Array<string> } {
-  if (shot) {
-    const p = pickPrompt(shot);
-    const shotImages = input.referenceImages ?? shot.referenceImages ?? [];
-    const roles = normalizeReferenceRoles(
-      input.referenceRoles ?? shot.referenceRoles,
-      shotImages.length,
-    );
-    const refs = orderedReferences({
-      performance: performanceFrameRefsOf(state.characters, shot.characterIds),
-      shotImages,
-      shotRoles: roles,
-      threeViews: threeViewRefsOf(state.characters, shot.characterIds),
-    });
-    const annotation = referenceRoleAnnotation(
-      refs.map((r) => r.role),
-      true,
-    );
-    const base = appendPromptOnce(input.prompt ?? p.prompt, state.meta.visualBible);
-    const negative = appendPromptOnce(input.negative ?? p.negative ?? "", state.meta.negativeExtra);
-    return {
-      prompt: annotation === "" ? base : `${base}, ${annotation}`,
-      negative: negative || undefined,
-      referenceImages: refs.map((r) => r.url),
-    };
-  }
-  if (!character) {
-    throw new Error("renderShotImage 需要有效的 shotId 或 characterId");
-  }
-  const characterNegative = appendPromptOnce(
-    input.negative ?? (buildCharacterNegative(character, undefined, state.meta) || ""),
-    state.meta.negativeExtra,
-  );
-  return {
-    prompt: appendPromptOnce(
-      input.prompt ?? buildCharacterPrompt(character, undefined, state.meta),
-      state.meta.visualBible,
-    ),
-    negative: characterNegative || undefined,
-    referenceImages: [],
-  };
-}
-
 // ── 提交即回（ISSUE 7032）：生图 / 成片合成的后台两段 ─────────────────────
 // MCP 客户端默认 60s 就超时；长任务不许在一次工具调用里同步等结果。提交那一跳
 // 只建任务行 / 挂后台，产物与进度经 `getTaskStatus` 查询（MCP 面 = poll_task）。
@@ -154,57 +54,12 @@ function resolveImagePrompt(
  *  重复提交以最后一次为准（合成幂等覆盖成片产物）。 */
 const composeTasks = new Map<string, ComposeTaskRecord>();
 
-/** 生图任务提交后的后台等待 + 会话态回写（**不 await**）：任务行自己的超时
- *  （`resolveTaskTimeoutMs`，派发侧执行）保证行终会到终态；这里按固定上限轮询
- *  是兜底，防止行被删 / 超时口径漂移时留下永不结束的活性条目。成功回写镜头 /
- *  角色产物（与阻塞版 `renderShotImage` 的 writeBackImage 同一落点）；失败只记
- *  日志不打断 —— MCP 客户端那侧经 poll 拿到的是任务行自己的失败原因。 */
-function waitImageTaskAndWriteBack(
-  taskId: string,
-  input: RenderShotImageInput,
-  prompt: string,
-): void {
-  void withLiveActivity(
-    input.sessionId,
-    { kind: "render_images", label: "MCP 生图任务进行中" },
-    async () => {
-      /* 上限取 30 分钟：比任何工作流默认超时都宽，只兜「行被删」之外的漂移。 */
-      const deadline = Date.now() + 30 * 60_000;
-      for (;;) {
-        const row = await taskRepository.findExecutionProgress(taskId);
-        if (!row) {
-          throw new Error("任务已不存在（可能被删除）");
-        }
-        if (isTerminalTaskStatus(row.status)) {
-          if (row.status !== "SUCCEEDED") {
-            throw new Error(row.error ?? `生图任务失败（${row.status}）`);
-          }
-          const images = isUnknownArray(row.resultImages) ? row.resultImages : [];
-          const first = asRecord(images.find((im) => asRecord(im)?.mediaType === "image"));
-          const url = typeof first?.localPath === "string" ? first.localPath : undefined;
-          if (url === undefined || url === "") {
-            throw new Error("生图任务无图像输出");
-          }
-          await writeBackImage(input.sessionId, input.shotId, input.characterId, url, prompt);
-          return;
-        }
-        if (Date.now() > deadline) {
-          throw new Error("生图任务后台等待超过 30 分钟上限（任务仍在跑，未被取消）");
-        }
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-      }
-    },
-  ).catch((error: unknown) => {
-    logger.warn(`[mcp-media] 生图任务 ${taskId} 后续处理失败：${errorText(error, "等待出图")}`);
-  });
-}
-
 async function submitComposeTask(input: ComposeInput): Promise<SubmitTaskResult> {
   const taskId = `compose:${input.sessionId}`;
   let owner: { projectId: string; userId: string } | undefined;
   if (input.render === true) {
     try {
-      owner = await resolveOwner(input.sessionId);
+      owner = await resolveMediaOwner(input.sessionId);
     } catch (error) {
       return { error: errorText(error, "提交成片合成"), status: "failed" };
     }
@@ -232,7 +87,7 @@ async function submitComposeTask(input: ComposeInput): Promise<SubmitTaskResult>
 
 async function composeBlocking(input: ComposeInput): Promise<ComposeResult> {
   try {
-    const owner = input.render === true ? await resolveOwner(input.sessionId) : undefined;
+    const owner = input.render === true ? await resolveMediaOwner(input.sessionId) : undefined;
     const result = await executeWorkshopCompose(input.sessionId, owner, input);
     return {
       ...(result.error === undefined ? {} : { error: result.error }),
@@ -262,93 +117,17 @@ function mediaTaskStatusOf(status: string): "failed" | "pending" | "running" | "
 export function createAppMediaExecutor(): WorkshopMediaExecutor & CatalogMediaMethods {
   return {
     async renderShotImage(input: RenderShotImageInput): Promise<RenderShotImageResult> {
-      const { projectId, userId } = await resolveOwner(input.sessionId);
-      const state = await workshopRepo.getSession(input.sessionId);
-      if (!state) {
-        return { status: "failed" };
-      }
-      const workflowId = resolveImageWorkflowId(input.workflowId);
-      const shot = input.shotId ? state.shots.find((s) => s.id === input.shotId) : undefined;
-      const character = input.characterId
-        ? state.characters.find((c) => c.id === input.characterId)
-        : undefined;
-      if (!shot && !character) {
-        throw new Error("renderShotImage 需要有效的 shotId 或 characterId");
-      }
-      const resolved = resolveImagePrompt(input, state, shot, character);
-      const seed = input.seed ?? randomSeed();
-      const result = await synthesizeFirstFrame({
-        userId,
-        workflowId,
-        prompt: resolved.prompt,
-        negative: resolved.negative,
-        projectId,
-        referenceImages: resolved.referenceImages.length > 0 ? resolved.referenceImages : undefined,
-        seed,
-        size: input.size ?? (shot ? shotSizeFor(asRecord(shot.params)?.size) : undefined),
-      });
-      await writeBackImage(
-        input.sessionId,
-        shot?.id,
-        character?.id,
-        result.imageUrl,
-        resolved.prompt,
-      );
-      return withWarnings(
-        { status: "succeeded", imageUrl: result.imageUrl, taskId: result.taskId, seed },
-        result.warnings,
-      );
+      return renderShotImageTask(input);
     },
     async renderShotVideo(input: RenderShotVideoInput): Promise<RenderShotVideoResult> {
-      const owner = await resolveOwner(input.sessionId);
-      return renderWorkshopShotVideo(input, owner);
+      return submitShotVideo(input);
     },
 
     async startRun({ sessionId, ...runInput }) {
       return startWorkshopRun(sessionId, runInput);
     },
     async submitShotImage(input: RenderShotImageInput): Promise<SubmitTaskResult> {
-      try {
-        const { projectId, userId } = await resolveOwner(input.sessionId);
-        const state = await workshopRepo.getSession(input.sessionId);
-        if (!state) {
-          return { status: "failed", error: `工坊会话不存在：${input.sessionId}` };
-        }
-        const workflowId = resolveImageWorkflowId(input.workflowId);
-        const shot = input.shotId ? state.shots.find((s) => s.id === input.shotId) : undefined;
-        const character = input.characterId
-          ? state.characters.find((c) => c.id === input.characterId)
-          : undefined;
-        if (!shot && !character) {
-          return { status: "failed", error: "submitShotImage 需要有效的 shotId 或 characterId" };
-        }
-        const resolved = resolveImagePrompt(input, state, shot, character);
-        const seed = input.seed ?? randomSeed();
-        const { taskId, warnings } = await createWorkflowRunTask({
-          userId,
-          workflowId,
-          projectId,
-          values: {
-            prompt: resolved.prompt,
-            ...(resolved.negative === undefined ? {} : { negativePrompt: resolved.negative }),
-            ...(input.size === undefined
-              ? {}
-              : {
-                  size: input.size ?? (shot ? shotSizeFor(asRecord(shot.params)?.size) : undefined),
-                }),
-            seed,
-            ...(resolved.referenceImages.length === 0
-              ? {}
-              : { referenceImages: resolved.referenceImages }),
-          },
-        });
-        /* 回写挂在后台（不 await）：提交那一跳 2 秒内回 taskId（验收口径），
-         * 产物落镜头 / 角色由后台等待补齐，对客户端透明。 */
-        waitImageTaskAndWriteBack(taskId, input, resolved.prompt);
-        return withWarnings({ status: "submitted", taskId, seed }, warnings);
-      } catch (error) {
-        return { status: "failed", error: errorText(error, "提交生图任务") };
-      }
+      return submitShotImageTask(input);
     },
 
     async submitCompose(input: ComposeInput): Promise<SubmitTaskResult> {
@@ -363,31 +142,7 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor & CatalogMediaMe
       sessionId: string;
       shotId: string;
     }): Promise<MediaTaskStatus & { pending?: boolean; url?: string }> {
-      const state = await workshopRepo.getSession(input.sessionId);
-      const shot = state?.shots.find((s) => s.id === input.shotId);
-      if (!shot) {
-        return { taskId: "", status: "failed", error: `镜头不存在：${input.shotId}` };
-      }
-      const clip = shot.clipUrl ?? "";
-      if (clip.startsWith("task:")) {
-        const taskId = clip.slice("task:".length);
-        const row = await taskRepository.findById(taskId);
-        if (!row) {
-          return { taskId, status: "failed", pending: false, error: "任务不存在" };
-        }
-        const pending = row.status === "QUEUED" || row.status === "RUNNING";
-        const status = mediaTaskStatusOf(row.status);
-        const images = isUnknownArray(row.resultImages) ? row.resultImages : [];
-        const first = asRecord(images[0]);
-        const url = typeof first?.localPath === "string" ? first.localPath : undefined;
-        return { taskId, status, pending, url };
-      }
-      return {
-        taskId: "",
-        status: clip ? "succeeded" : "pending",
-        pending: false,
-        url: clip || undefined,
-      };
+      return getShotVideoStatus(input);
     },
 
     async getTaskStatus(taskId: string): Promise<MediaTaskStatus> {
@@ -424,15 +179,10 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor & CatalogMediaMe
     },
 
     async cancelTask(taskId: string): Promise<{ cancelled: boolean }> {
-      try {
-        await cancelTask(taskId);
-        return { cancelled: true };
-      } catch {
-        return { cancelled: false };
-      }
+      return cancelMediaTask(taskId);
     },
-    ...createAudioMediaMethods(resolveOwner),
+    ...createAudioMediaMethods(resolveMediaOwner),
     ...createCatalogMediaMethods(),
-    ...reviewMethods(resolveOwner),
+    ...reviewMethods(resolveMediaOwner),
   };
 }

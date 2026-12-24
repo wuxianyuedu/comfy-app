@@ -8,7 +8,6 @@
 import React from "react";
 
 import { createThrottleGate } from "~/components/ui/use-throttled-progress";
-import { parseShotSize } from "~/components/workshop/shot-size-config";
 import { errorMessage } from "~/lib/error-message";
 import { isWantedOutput } from "~/lib/workshop/output-filter";
 import {
@@ -20,10 +19,9 @@ import {
   withGenerationAttribution,
   type GenerateInput,
 } from "~/lib/workshop/generation-client";
-import { appendPromptOnce } from "~/lib/workshop/prompt-builder";
-import { buildShotReferenceInput, referenceRoleAnnotation } from "~/lib/workshop/reference-roles";
 import { describeUnmatchedInputs } from "~/lib/workshop/workflow-encapsulation";
-import type { Character, Shot } from "~/lib/workshop/types";
+import { planShotImage } from "~/lib/workshop/shot-media-plan";
+import type { Character, ProjectMeta, Shot } from "~/lib/workshop/types";
 import { omitKey } from "~/lib/omit-key";
 
 /** 每个镜头节点的实时生成进度（pct + 当前 ComfyUI 节点类别）。 */
@@ -32,6 +30,8 @@ export type ShotProgressMap = Record<string, { label?: string; pct: number }>;
 export type WorkshopGenerationDeps = {
   /** 角色卡表：镜头相关角色选了定妆照时，按它取参考图下发（流程 §4）。 */
   characters: Array<Character>;
+  /** 项目元信息：视觉圣经 / 负向清单与 MCP、run 共用同一份提示词口径。 */
+  meta: Pick<ProjectMeta, "negativeExtra" | "visualBible">;
   /** 需要引起用户注意的失败/阻断文案通道（由主管线决定怎么渲染，不用 alert）。 */
   notify: (message: string | null) => void;
   /**
@@ -55,24 +55,24 @@ export type WorkshopGenerationApi = {
   watchShotTask: (shotId: string, taskId: string, target?: "image" | "video") => Promise<void>;
 };
 
-/** 单镜本地生成请求组装：参考图与职责注解、LoRA、尺寸交给封装层，提示合并成一条。 */
+/** 单镜本地生成请求组装：参考图与职责注解、LoRA、尺寸交给封装层，提示合并成一条。
+ * 提示词 / 负向词 / 参考图 / 尺寸 / 种子统一取自 `planShotImage`（与 MCP、run 同口径）。 */
 async function buildWorkshopShotInput(
   shot: Shot,
   workflowId: string,
   characters: Array<Character>,
-): Promise<{ input: GenerateInput; unmatchedWarning: string | null }> {
-  const sizeSpec = parseShotSize(shot.params.size);
+  meta: Pick<ProjectMeta, "negativeExtra" | "visualBible">,
+): Promise<{ input: GenerateInput; seed: number; unmatchedWarning: string | null }> {
+  const plan = planShotImage(shot, characters, meta);
   /* 参考图（流程 §4）：镜头级多选优先，留空回落出场角色定妆照；上传失败不拖垮生成。 */
   const refs = await prepareShotReferences(shot, characters);
-  const referenceInput = buildShotReferenceInput(shot, characters);
-  const prompt = appendPromptOnce(shot.prompt, referenceRoleAnnotation(refs.roles, true));
-  const loras = referenceInput.loras;
   const { input, unmatched, warnings } = await buildLibraryWorkflowInput(workflowId, {
-    prompt,
-    negativePrompt: shot.negativePrompt || undefined,
-    size: sizeSpec,
+    prompt: plan.prompt,
+    ...(plan.negative === undefined ? {} : { negativePrompt: plan.negative }),
+    size: plan.size,
+    seed: plan.seed,
     ...(refs.files.length > 0 ? { referenceImages: refs.files } : {}),
-    ...(loras.length > 0 ? { loras } : {}),
+    ...(plan.loras.length > 0 ? { loras: plan.loras } : {}),
   });
   const notices = [
     ...(refs.failedCount > 0 ? [`${refs.failedCount} 张参考图上传失败，本次生成未使用它们`] : []),
@@ -82,6 +82,7 @@ async function buildWorkshopShotInput(
   ].filter((part): part is string => part !== null && part !== "");
   return {
     input,
+    seed: plan.seed,
     unmatchedWarning: notices.length === 0 ? null : [...new Set(notices)].join("；"),
   };
 }
@@ -89,6 +90,7 @@ async function buildWorkshopShotInput(
 export function useWorkshopGeneration({
   workflowId,
   characters,
+  meta,
   projectId,
   setShots,
   notify,
@@ -111,8 +113,8 @@ export function useWorkshopGeneration({
    *  没落到任何端口的口随结果以提示文案返回 ——「给了值却没生效」必须让用户知道
    *（规范 10 §10.3.1），不静默丢。 */
   const buildShotInput = React.useCallback(
-    async (shot: Shot) => buildWorkshopShotInput(shot, workflowId, characters),
-    [workflowId, characters],
+    async (shot: Shot) => buildWorkshopShotInput(shot, workflowId, characters, meta),
+    [workflowId, characters, meta],
   );
 
   /** 观察一个本地任务直到落定，结果回写对应镜头（`target` 决定写生图还是视频字段）。
@@ -220,7 +222,13 @@ export function useWorkshopGeneration({
         prev.map((item) => (item.id === shot.id ? { ...item, status: "running" } : item)),
       );
       try {
-        const { input, unmatchedWarning } = await buildShotInput(shot);
+        const { input, seed, unmatchedWarning } = await buildShotInput(shot);
+        /* 种子随镜头落盘：界面 / MCP / run 下一次生成拿同一颗种子可复现同一张图。 */
+        setShots((prev) =>
+          prev.map((item) =>
+            item.id === shot.id ? { ...item, params: { ...item.params, seed } } : item,
+          ),
+        );
         /* 未生效的口在发起前提示：生成要跑几十秒到几十分钟，事后说就晚了。 */
         if (unmatchedWarning !== null && unmatchedWarning !== "") {
           notify(unmatchedWarning);

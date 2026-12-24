@@ -7,23 +7,20 @@ import type { LLMMessage } from "~/lib/llm/types";
 import type { WorkshopSessionState } from "./types";
 import type { WorkshopLLMConfig } from "./llm";
 import { isProjectType, type Character, type Shot } from "~/lib/workshop/types";
-import { asRecord } from "~/lib/is-record";
 import type { CreateSessionInput } from "./repository";
-import { generateImageViaApi } from "./api-channel";
-import { generateImageViaComfyUI, submitVideoViaComfyUI } from "./comfyui";
 import { completeWorkshopLLM } from "./llm";
 
-/* 生效表换桩（ISSUE #3972）：把 image 场景 16:9 / 1k 改成 1280×720（项目默认
- * 1024×576），验证 api 通道的 WxH 折算读的是现读的生效表。 */
-vi.mock("~/lib/media/size-preset-fs.server", async () => {
-  const { mergeSizePresetTable } = await import("~/lib/media/size-presets");
-  return {
-    loadSizePresetTable: () =>
-      Promise.resolve(
-        mergeSizePresetTable({ image: { "16:9 横屏": { "1k": { width: 1280, height: 720 } } } }),
-      ),
-  };
-});
+const { renderShotImage, submitShotVideo, getShotVideoStatus } = vi.hoisted(() => ({
+  renderShotImage: vi.fn(),
+  submitShotVideo: vi.fn(),
+  getShotVideoStatus: vi.fn(),
+}));
+
+vi.mock("~/server/workshop-media/shot-media.server", () => ({
+  renderShotImage,
+  submitShotVideo,
+  getShotVideoStatus,
+}));
 
 const { store } = vi.hoisted(() => ({
   store: new Map<string, WorkshopSessionState>(),
@@ -118,23 +115,6 @@ vi.mock("./llm", () => ({
   ),
 }));
 
-vi.mock("./api-channel", () => ({
-  generateImageViaApi: vi.fn(() => "http://img/1.png"),
-  submitVideoViaApi: vi.fn(() => ({ remoteTaskId: "task123" })),
-  pollVideoViaApi: vi.fn(() => ({
-    url: "http://vid/1.mp4",
-    pending: false,
-  })),
-  resolveMediaDataUrl: vi.fn((ref: string) => ref),
-}));
-
-vi.mock("./comfyui", () => ({
-  generateImageViaComfyUI: vi.fn(() => ({ seed: 42, url: "file://comfy/1.png" })),
-  submitVideoViaComfyUI: vi.fn(() => ({ url: "file://comfy/v.mp4" })),
-  saveComfySettings: vi.fn((p: unknown) => p),
-  resolveComfyBase: vi.fn(() => "http://127.0.0.1:8188"),
-}));
-
 vi.mock("./final-compose", () => ({
   buildCompositionPlan: vi.fn((title: string, shots: Array<Shot>) => ({
     project: title,
@@ -163,6 +143,10 @@ import * as orchestrator from "./orchestrator";
 describe("workshop orchestrator 全流程", () => {
   beforeEach(() => {
     store.clear();
+    vi.clearAllMocks();
+    renderShotImage.mockReset();
+    submitShotVideo.mockReset();
+    getShotVideoStatus.mockReset();
   });
 
   it("脚本 → 角色 → 分镜 → 生图 → 生视频 串联", async () => {
@@ -183,16 +167,45 @@ describe("workshop orchestrator 全流程", () => {
     expect(shot.prompt.length).toBeGreaterThan(0);
     expect(shot.sceneId).toBeTruthy();
 
+    renderShotImage.mockImplementation((input: { sessionId: string; shotId?: string }) => {
+      const state = store.get(input.sessionId);
+      const target = state?.shots.find((s) => s.id === input.shotId);
+      if (target) {
+        target.imageUrl = "http://img/1.png";
+      }
+      return Promise.resolve({
+        status: "succeeded",
+        imageUrl: "http://img/1.png",
+        seed: 42,
+      });
+    });
     const img = await orchestrator.generateImage(id, { shotId: shot.id });
     expect(img.url).toBe("http://img/1.png");
+    expect(renderShotImage).toHaveBeenCalledWith(
+      expect.objectContaining({ sessionId: id, shotId: shot.id }),
+    );
 
     const after = await orchestrator.getSession(id);
     expect(after?.shots[0]?.imageUrl).toBe("http://img/1.png");
 
+    submitShotVideo.mockImplementation((input: { sessionId: string; shotId: string }) => {
+      const state = store.get(input.sessionId);
+      const target = state?.shots.find((s) => s.id === input.shotId);
+      if (target) {
+        target.clipUrl = "film:film123";
+        target.clipStatus = "running";
+      }
+      return Promise.resolve({ status: "submitted", taskId: "film123" });
+    });
     const sub = await orchestrator.submitVideo(id, { shotId: shot.id });
-    // 各通道的回执形状不同，用宽松记录视图读 remoteTaskId。
-    expect(asRecord(sub)?.remoteTaskId).toBe("task123");
+    expect(sub.taskId).toBe("film123");
 
+    getShotVideoStatus.mockResolvedValue({
+      status: "succeeded",
+      taskId: "film123",
+      url: "http://vid/1.mp4",
+      pending: false,
+    });
     const polled = await orchestrator.pollVideo(id, shot.id);
     expect(polled.url).toBe("http://vid/1.mp4");
   });
@@ -306,100 +319,97 @@ describe("workshop orchestrator 全流程", () => {
     expect(out[0]?.negativePrompt.length ?? 0).toBeGreaterThan(0);
   });
 
-  it("generateImage comfyui 通道写入 imageUrl", async () => {
-    const { sessionId: id } = await orchestrator.createSession({ idea: "x" });
+  it("generateImage 把统一媒体服务返回的产物与种子写回回包", async () => {
+    const { sessionId: id } = await orchestrator.createSession({ idea: "gen-image-thin" });
     await orchestrator.setIdea(id, "x");
     await orchestrator.generateScript(id);
     await orchestrator.extractCharacters(id);
     const board = await orchestrator.buildStoryboard(id);
     const shot = board.shots[0]!;
+    renderShotImage.mockResolvedValueOnce({
+      status: "succeeded",
+      imageUrl: "file://task/1.png",
+      taskId: "t1",
+      seed: 1234,
+      warnings: ["未命中 seed 端口"],
+    });
     const r = await orchestrator.generateImage(id, {
       shotId: shot.id,
-      channel: "comfyui",
       seed: 1234,
+      prompt: "暖色胶片",
     });
-    expect(r.url).toBe("file://comfy/1.png");
-    expect(r).toMatchObject({ channel: "comfyui", seed: 42 });
-    expect(generateImageViaComfyUI).toHaveBeenCalledWith(expect.objectContaining({ seed: 1234 }));
-    const after = await orchestrator.getSession(id);
-    expect(after?.shots[0]?.imageUrl).toBe("file://comfy/1.png");
+    expect(r).toMatchObject({
+      url: "file://task/1.png",
+      seed: 1234,
+      taskId: "t1",
+      prompt: "暖色胶片",
+      warnings: ["未命中 seed 端口"],
+    });
+    expect(renderShotImage).toHaveBeenCalledWith(
+      expect.objectContaining({ sessionId: id, shotId: shot.id, seed: 1234, prompt: "暖色胶片" }),
+    );
   });
 
-  it("submitVideo comfyui 通道写入 clipUrl", async () => {
-    // idea 与上一条错开：createSession 的重试去重（#3852）会按参数指纹合并。
-    const { sessionId: id } = await orchestrator.createSession({ idea: "submit-video-y" });
+  it("generateImage 服务返回失败时抛错，不伪造空产物", async () => {
+    const { sessionId: id } = await orchestrator.createSession({ idea: "gen-image-fail" });
+    renderShotImage.mockResolvedValueOnce({ status: "failed" });
+    await expect(orchestrator.generateImage(id, { shotId: "shot_x" })).rejects.toThrow("生图失败");
+  });
+
+  it("submitVideo 走成片管线并透传强制重出与提示词覆写", async () => {
+    const { sessionId: id } = await orchestrator.createSession({ idea: "submit-video-film" });
     await orchestrator.setIdea(id, "x");
     await orchestrator.generateScript(id);
     await orchestrator.extractCharacters(id);
     const board = await orchestrator.buildStoryboard(id);
     const shot = board.shots[0]!;
-    await orchestrator.generateImage(id, { shotId: shot.id }); // api 通道填 imageUrl
+    submitShotVideo.mockResolvedValueOnce({
+      status: "submitted",
+      taskId: "film-9",
+      warnings: ["参数未命中端口"],
+    });
     const r = await orchestrator.submitVideo(id, {
       shotId: shot.id,
-      channel: "comfyui",
-      useFirstFrame: true,
+      prompt: "镜头推近",
+      negative: "糊",
+      frames: 96,
+      force: true,
     });
-    expect(r.url).toBe("file://comfy/v.mp4");
-    const after = await orchestrator.getSession(id);
-    expect(after?.shots[0]?.clipUrl).toBe("file://comfy/v.mp4");
+    expect(r).toMatchObject({ taskId: "film-9", warnings: ["参数未命中端口"] });
+    expect(submitShotVideo).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sessionId: id,
+        shotId: shot.id,
+        prompt: "镜头推近",
+        negative: "糊",
+        frames: 96,
+        force: true,
+      }),
+    );
   });
 
-  it("有对白音轨时把音频真喂进口型通道，并把 via / 回落读数写回镜头（ISSUE #6262）", async () => {
-    const { sessionId: id } = await orchestrator.createSession({ idea: "lipsync-shot" });
-    await orchestrator.setIdea(id, "x");
-    await orchestrator.generateScript(id);
-    await orchestrator.extractCharacters(id);
-    const board = await orchestrator.buildStoryboard(id);
-    const shot = board.shots[0]!;
-    await orchestrator.setStoryboard(id, [
-      { ...shot, audioUrl: "https://cdn.example/voice.mp3", dialogue: "雨，停。" },
-    ]);
-    vi.mocked(submitVideoViaComfyUI).mockResolvedValueOnce({
-      url: "file://comfy/lip.mp4",
-      via: "lipSync",
+  it("pollVideo 把成片状态映射为 pending / url / error", async () => {
+    const { sessionId: id } = await orchestrator.createSession({ idea: "poll-video-film" });
+    getShotVideoStatus.mockResolvedValueOnce({
+      status: "running",
+      taskId: "film-9",
+      pending: true,
     });
-
-    const r = await orchestrator.submitVideo(id, {
-      shotId: shot.id,
-      channel: "comfyui",
+    expect(await orchestrator.pollVideo(id, "shot_1")).toMatchObject({
+      pending: true,
+      status: "running",
+      taskId: "film-9",
     });
-
-    expect(r).toMatchObject({ via: "lipSync", url: "file://comfy/lip.mp4" });
-    expect(submitVideoViaComfyUI).toHaveBeenCalledWith(
-      expect.objectContaining({ audioDataUrl: "https://cdn.example/voice.mp3" }),
-    );
-    const after = await orchestrator.getSession(id);
-    expect(after?.shots[0]?.videoVia).toBe("lipSync");
-    expect(after?.shots[0]?.lipSyncNotice).toBeUndefined();
-  });
-
-  it("逐镜关掉口型通道 ⇒ 不喂音频、写可见提示（ISSUE #6262）", async () => {
-    const { sessionId: id } = await orchestrator.createSession({ idea: "lipsync-off" });
-    await orchestrator.setIdea(id, "x");
-    await orchestrator.generateScript(id);
-    await orchestrator.extractCharacters(id);
-    const board = await orchestrator.buildStoryboard(id);
-    const shot = board.shots[0]!;
-    await orchestrator.setStoryboard(id, [
-      { ...shot, audioUrl: "https://cdn.example/voice.mp3", dialogue: "雨，停。" },
-    ]);
-    vi.mocked(submitVideoViaComfyUI).mockResolvedValueOnce({
-      url: "file://comfy/i2v.mp4",
-      via: "i2v",
+    getShotVideoStatus.mockResolvedValueOnce({
+      status: "failed",
+      taskId: "film-9",
+      error: "视频任务超时",
     });
-
-    await orchestrator.submitVideo(id, {
-      shotId: shot.id,
-      channel: "comfyui",
-      useLipSync: false,
+    expect(await orchestrator.pollVideo(id, "shot_1")).toMatchObject({
+      pending: false,
+      status: "failed",
+      error: "视频任务超时",
     });
-
-    expect(submitVideoViaComfyUI).toHaveBeenCalledWith(
-      expect.objectContaining({ audioDataUrl: undefined }),
-    );
-    const after = await orchestrator.getSession(id);
-    expect(after?.shots[0]?.videoVia).toBe("i2v");
-    expect(after?.shots[0]?.lipSyncNotice).toContain("已手动关闭口型同步");
   });
 
   it("composeFinal 产出合成清单路径（渲染交给应用内成片管线）", async () => {
@@ -413,28 +423,6 @@ describe("workshop orchestrator 全流程", () => {
     expect(r.planPath).toBe("/data/workshop-compositions/x.json");
     expect(r.outputPath).toBeUndefined();
     expect(r.renderNote).toContain("应用内成片管线");
-  });
-});
-
-/* ── 尺寸换算按生效表（ISSUE #3972）────────────────────────────── */
-
-describe("generateImage 按生效表折算宽高（ISSUE #3972）", () => {
-  it("api 通道：WxH 按现读的生效表算，不再用编译进包的默认", async () => {
-    // idea 用独立值：createSession 的重试去重（#3852）会按参数指纹合并。
-    const { sessionId: id } = await orchestrator.createSession({ idea: "size-table-3972" });
-    await orchestrator.setIdea(id, "x");
-    await orchestrator.generateScript(id);
-    await orchestrator.extractCharacters(id);
-    const board = await orchestrator.buildStoryboard(id);
-    const shot = board.shots[0]!;
-    await orchestrator.generateImage(id, {
-      shotId: shot.id,
-      size: { ratio: "16:9 横屏", clarity: "1k", multiple: 64 },
-    });
-    const payload = vi.mocked(generateImageViaApi).mock.calls.at(-1)?.[0];
-    /* 桩里的生效表把 16:9 / 1k 改成了 1280×720 —— 上游收到的必须是它，
-     * 而不是默认表的 1024×576。 */
-    expect(payload?.size).toBe("1280x720");
   });
 });
 

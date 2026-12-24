@@ -13,15 +13,24 @@ import path from "node:path";
 const STAGED_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"]);
 
 /**
- * 暂存清单原文（`-z` 分隔）→ 可交给 oxlint 的源码路径（纯函数，可单测）。
+ * 暂存清单里的可交给 oxlint 的源码路径过滤：只保留 `.ts/.tsx/.js/.jsx/.mjs/.cjs`
+ * 且 `exists(file)` 为真的路径。
+ *
+ * `readCommitFace()` 来自 `git diff --cached`，其中包含删除项（`D`）；删除后的文件
+ * 工作树里已不存在，不能交给 oxlint 扫描，否则输入面份数大于实际扫描份数会触发对账
+ * 误红。扩展名过滤之外必须再用存在性过滤把删除项剔除。
  *
  * @param {string} raw `-z` 分隔的清单原文
+ * @param {(file: string) => boolean} [exists] 路径是否仍在工作树（单测可注入；默认都算存在）
  * @returns {string[]}
  */
-export function filterStagedSourcePaths(raw) {
+export function filterStagedSourcePaths(raw, exists = () => true) {
   return raw
     .split("\0")
-    .filter((file) => file !== "" && STAGED_EXTENSIONS.has(path.extname(file).toLowerCase()));
+    .filter(
+      (file) =>
+        file !== "" && STAGED_EXTENSIONS.has(path.extname(file).toLowerCase()) && exists(file),
+    );
 }
 
 /**

@@ -460,19 +460,25 @@
 
 #### FR-WP-07 服务端编排（5 阶段 orchestrator）
 
-- 状态：灰度（仅 MCP 纯 Node 入口可达；stdio / http 双入口有真实进程冒烟判据）
+- 状态：已上线（MCP 驱动，与 run 引擎同一条链路）
 - 需求：服务侧有一条 5 阶段编排（脚本 / 角色 / 分镜 / 生图 / 生视频）+ 成片合成，
-  由 MCP 工具调用；界面当前不直连它。
+  由 MCP 工具调用；媒体阶段与界面、自主 run 共用同一套服务端函数。
 - 行为与验收：编排是纯函数流水线（`src/server/workshop/orchestrator.ts`）；
-  会话落 `workshopSession` 表；界面多项目草稿与服务端创作结果是两套，
-  不互相写入。成片入口 `workshop_compose_final` 复用应用内成片管线
+  会话落 `workshopSession` 表。媒体阶段是薄封装：
+  ① 生图与界面 / run 共用 `planShotImage` 提示词、参考图、LoRA、负向词与种子口径，
+  经 `workflow-run.server` 入队应用任务系统（不再直连 ComfyUI 或外部 API 通道自轮询）；
+  ② 生视频走应用成片管线（`createFilmFromProject` + `startFilm`），镜头记 `film:<id>`，
+  查询 / 取消读同一张任务表与影片表；
+  ③ 同一张分镜经 MCP、界面、run 生成的提示词、参考图、负向词与种子一致。
+  成片入口 `workshop_compose_final` 复用应用内成片管线
   （`src/server/film/workshop-compose.ts` → `composeFilm`）：默认只写合成清单，
   `render:true` 时可指定 `resolution`（`1k`/`2k`/`4k`，别名 `720p`/`1080p`/`1440p`/`2160p`/`4K`，缺省 16:9 1080p）
   与 `fps`（1–120，缺省沿用项目规格 / 24 fps），并可显式指定 `encodeProfile`（`master` / `review`）与
   `interpolate`；统一转码、保留并混入音轨/字幕/BGM、走 ffprobe 质量闸与交付自检；
   缺镜默认 `strict:true` 不建片不产出并列出缺镜镜号与原因。
-- 落点：`src/server/workshop/orchestrator.ts`、`src/server/mcp/workshop-mcp.ts`、
-  `src/server/film/workshop-compose.ts`
+- 落点：`src/server/workshop/orchestrator.ts`、`src/server/workshop/orchestrator-media.ts`、
+  `src/server/workshop-media/shot-media.server.ts`、`src/server/workshop-media/shot-media-status.server.ts`、`src/lib/workshop/shot-media-plan.ts`、
+  `src/server/mcp/workshop-mcp.ts`、`src/server/film/workshop-compose.ts`
 
 #### FR-WP-08 AI 自主执行 run（项目主页操纵台）
 

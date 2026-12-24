@@ -9,7 +9,6 @@ import type { LLMMessage } from "~/lib/llm/types";
 import type { WorkshopSessionState } from "./types";
 import type { WorkshopLLMConfig } from "./llm";
 import { advancePipelineStage, isProjectType } from "~/lib/workshop/types";
-import { asRecord } from "~/lib/is-record";
 import type { CreateSessionInput } from "./repository";
 
 const { store, calls, delays, flags, imgUrls } = vi.hoisted(() => ({
@@ -126,23 +125,40 @@ vi.mock("./llm", () => ({
   ),
 }));
 
-vi.mock("./api-channel", () => ({
-  generateImageViaApi: vi.fn(() =>
-    sleep(6).then(() => imgUrls.shift() ?? "http://img/default.png"),
-  ),
-  submitVideoViaApi: vi.fn(() => {
-    calls.submitVideo += 1;
-    return sleep(6).then(() => ({ remoteTaskId: `task${calls.submitVideo}` }));
+vi.mock("~/server/workshop-media/shot-media.server", () => ({
+  renderShotImage: vi.fn(async (input: { sessionId: string; shotId?: string }) => {
+    await sleep(6);
+    const url = imgUrls.shift() ?? "http://img/default.png";
+    const state = structuredClone(store.get(input.sessionId)!);
+    const target = state.shots.find((s) => s.id === input.shotId);
+    if (target) {
+      target.imageUrl = url;
+    }
+    await sleep(delays.write);
+    store.set(input.sessionId, state);
+    return { status: "succeeded", imageUrl: url, seed: 42 };
   }),
-  pollVideoViaApi: vi.fn(() => Promise.resolve({ url: "http://vid/1.mp4", pending: false })),
-  resolveMediaDataUrl: vi.fn((ref: string) => ref),
-}));
-
-vi.mock("./comfyui", () => ({
-  generateImageViaComfyUI: vi.fn(() => Promise.resolve({ seed: 42, url: "file://comfy/1.png" })),
-  submitVideoViaComfyUI: vi.fn(() => Promise.resolve({ url: "file://comfy/v.mp4" })),
-  saveComfySettings: vi.fn((p: unknown) => p),
-  resolveComfyBase: vi.fn(() => "http://127.0.0.1:8188"),
+  submitShotVideo: vi.fn(async (input: { sessionId: string; shotId: string }) => {
+    const existing = store.get(input.sessionId)?.shots.find((s) => s.id === input.shotId);
+    if (existing?.clipUrl) {
+      return { status: "submitted", taskId: existing.clipUrl.slice("film:".length) };
+    }
+    calls.submitVideo += 1;
+    await sleep(6);
+    const taskId = `task${calls.submitVideo}`;
+    const state = structuredClone(store.get(input.sessionId)!);
+    const target = state.shots.find((s) => s.id === input.shotId);
+    if (target) {
+      target.clipUrl = `film:${taskId}`;
+      target.clipStatus = "running";
+    }
+    await sleep(delays.write);
+    store.set(input.sessionId, state);
+    return { status: "submitted", taskId };
+  }),
+  getShotVideoStatus: vi.fn(() =>
+    Promise.resolve({ status: "succeeded", url: "http://vid/1.mp4" }),
+  ),
 }));
 
 vi.mock("./final-compose", () => ({
@@ -210,9 +226,9 @@ describe("workshop orchestrator 有序性 / 并发回归", () => {
     ]);
 
     expect(calls.submitVideo).toBe(1);
-    expect(asRecord(first)?.remoteTaskId).toBe("task1");
-    expect(asRecord(second)?.skipped).toBe(true);
-    expect(asRecord(second)?.url).toBe("task:task1");
+    expect(first.taskId).toBe("task1");
+    expect(second.taskId).toBe("task1");
+    expect(store.get(id)?.shots[0]?.clipUrl).toBe("film:task1");
   });
 
   it("#3902 stage 只进不退：final_edit 之后补调 setScript 不把游标拉回去", async () => {
