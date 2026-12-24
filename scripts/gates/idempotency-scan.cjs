@@ -107,12 +107,16 @@ function scanFor(rel, parsed) {
 }
 
 /**
+ * @typedef {{name?:string, contentNeutral?:boolean, appendOnly?:boolean, line?:string|number, paramText?:string, writeLine?:string, attr?:string, handler?:string}} Hit
+ * @typedef {{fsWrites: Hit[], exclusiveWrites: Hit[], atomicPublish: Hit[], mutexUses: Hit[], probeThenWrite: Hit[], selfRetry: Hit[], unguardedAction: Hit[]}} Facts
+ */
+/**
  * 把一份文件的扫描事实折成**四档各自的命中清单**。
  *
  * 这一层是**纯函数**（输入事实、输出清单），判定口径因此可以逐条判 —— 见
  * `tests/idempotency-gate.test.ts`。
  *
- * @param {{rel: string, info: any, facts: any}} scanned
+ * @param {{rel: string, info: any, facts: Facts}} scanned
  */
 function classify(scanned) {
   const { rel, info, facts } = scanned;
@@ -134,7 +138,7 @@ function classify(scanned) {
     if (!gated) {
       const names = [...new Set(contentWrites.map((/** @type {any} */ w) => w.name))].join(" / ");
       out.A.push(
-        `${contentWrites[0].line} · ${contentWrites.length} 处内容写入（${names}），` +
+        `${contentWrites[0]?.line ?? ""} · ${contentWrites.length} 处内容写入（${names}），` +
           '模块内既没有 AsyncMutex / KeyedAsyncMutex，也没有 flag: "wx" 或 rename 原子发布',
       );
     }
@@ -145,22 +149,22 @@ function classify(scanned) {
   );
   if (appendOnlyWrites.length > 0) {
     out.E.push(
-      `${appendOnlyWrites[0].line} · ${appendOnlyWrites.length} 处追加型写入（append-only，重复写只多一行）`,
+      `${appendOnlyWrites[0]?.line ?? ""} · ${appendOnlyWrites.length} 处追加型写入（append-only，重复写只多一行）`,
     );
   }
 
-  for (const hit of /** @type {any[]} */ (facts.probeThenWrite)) {
+  for (const hit of facts.probeThenWrite) {
     out.B.push(
       `${hit.line} · 存在性探测「${hit.paramText}」与写入「${hit.writeLine}」之间隔着 await`,
     );
   }
 
-  for (const hit of /** @type {any[]} */ (facts.selfRetry)) {
+  for (const hit of facts.selfRetry) {
     out.C.push(`${hit.line} · ${hit.name}() 在函数体内用 setTimeout 调度自身，未见具名预算`);
   }
 
   if (rel.startsWith("src/components/")) {
-    for (const hit of /** @type {any[]} */ (facts.unguardedAction)) {
+    for (const hit of facts.unguardedAction) {
       out.D.push(`${hit.line} · ${hit.attr}={${hit.handler}} 未见 pending / busy 门`);
     }
   }
