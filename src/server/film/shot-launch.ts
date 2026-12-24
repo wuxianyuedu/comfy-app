@@ -13,6 +13,7 @@ import {
 } from "~/lib/film/video-retry";
 import { isRecord } from "~/lib/is-record";
 import { performanceRefsOf } from "~/lib/workshop/acting-reference";
+import { readShotCharacterIds } from "~/lib/film/shot-params";
 import { collectCharacterLoras } from "~/lib/workshop/character-loras";
 
 import { ensureShotAudio, prepareShotAudio } from "./audio-task";
@@ -20,6 +21,7 @@ import { appendFilmLog } from "./film-log";
 import { generateVideoShot } from "./film-shot";
 
 export type LaunchableFilmShot = {
+  heading?: string | null;
   id: string;
   negative: string | null;
   order: number;
@@ -54,20 +56,26 @@ function characterIdsForProductionShot(
 }
 
 type ShotCharacterFields = {
+  characterIds: Array<string>;
+  characters: Array<unknown>;
   loras?: Array<{ name: string; strength: number }>;
   performanceVideos?: Array<string>;
 };
 
-/** 按镜头出场角色汇总 LoRA 与表演参考视频，供 generateVideoShot 的统一下发字段。 */
+/** 按镜头出场角色汇总角色资产 / LoRA / 表演参考，供 generateVideoShot 统一下发。 */
 function shotCharacterFields(
   production: FilmProductionRow | null,
-  shotId: LaunchableFilmShot["shotId"],
+  shot: LaunchableFilmShot,
 ): ShotCharacterFields {
   const characters = productionCharactersOf(production);
-  const ids = characterIdsForProductionShot(production, shotId);
+  const paramIds = readShotCharacterIds(shot.params);
+  const ids =
+    paramIds.length > 0 ? paramIds : characterIdsForProductionShot(production, shot.shotId);
   const loras = collectCharacterLoras(characters, ids);
   const performanceVideos = performanceRefsOf(characters, ids);
   return {
+    characterIds: ids,
+    characters,
     ...(loras.length === 0 ? {} : { loras }),
     ...(performanceVideos.length === 0 ? {} : { performanceVideos }),
   };
@@ -190,13 +198,14 @@ export async function launchFilmShot(input: {
       userId: input.userId,
       wantLipSync: input.wantLipSync,
     });
-    const characterFields = shotCharacterFields(input.production, input.shot.shotId);
+    const characterFields = shotCharacterFields(input.production, input.shot);
     const generated = await generateVideoShot(
       input.userId,
       {
         prompt: input.shot.prompt,
         negative: input.shot.negative,
         params: shotParams,
+        sceneHeading: input.shot.heading ?? undefined,
         ...characterFields,
       },
       {

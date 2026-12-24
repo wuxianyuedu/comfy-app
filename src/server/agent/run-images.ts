@@ -9,7 +9,7 @@ import "server-only";
 import { logger } from "~/lib/core/logger";
 import { productionRepository } from "~/lib/core/repository-production";
 import { synthesizeFirstFrame } from "~/lib/comfyui/firstframe";
-import { randomSeed } from "~/lib/comfyui/random-seed";
+import { stableShotSeed } from "~/lib/film/shot-consistency";
 import { errorText } from "~/lib/error-message";
 import { shotSizeFor } from "~/lib/film/film-size";
 import type { SizeSpec } from "~/lib/media/size-presets";
@@ -177,7 +177,13 @@ async function generateOneShotImage(
   const plan = buildShotRenderPlan(shot, row, opts);
   const finalSize = shotSizeFor(opts.size ?? asRecord(shot.params)?.size);
   const storedSeed = shotSeedOf(shot.params);
-  const seed = storedSeed ?? randomSeed();
+  const seed =
+    storedSeed ??
+    stableShotSeed({
+      characterIds: shot.characterIds,
+      sceneHeading: shot.sceneHeading,
+      sceneId: shot.sceneId,
+    });
   const { clearPreview, previewUrl } = await previewForShot(shot, plan, {
     finalSize,
     hasStoredSeed: storedSeed !== null,

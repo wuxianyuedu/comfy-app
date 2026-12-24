@@ -7,6 +7,7 @@
 import "server-only";
 
 import { TRPCError } from "@trpc/server";
+import { asRecord } from "~/lib/is-record";
 
 import { taskRepository } from "~/lib/core/repository";
 import { productionRepository } from "~/lib/core/repository-production";
@@ -27,6 +28,7 @@ import {
   type ReviewMode,
   type ReviewVerdict,
 } from "~/lib/production/review-types";
+import { videoQcReadingFromReview } from "~/lib/workshop/video-qc";
 import {
   applyRubricThreshold,
   renderRubricForPrompt,
@@ -42,9 +44,11 @@ import {
   nowIso,
   reviewContext,
   revisePrompt,
+  str,
   scoreCharacterAssetImage,
   scoreShotImage,
 } from "./review-parts";
+import { scoreShotVideo } from "./review-video";
 
 export { reviewContent, reviewShotImage } from "./review-parts";
 export type { ReviewKind } from "./review-parts";
@@ -336,6 +340,54 @@ export async function reviewCharacterAsset(
     }
     const nextList = applyCharacterAssetReview(freshList, characterId, assetKind, verdict);
     await productionRepository.patchContent(userId, projectId, { characters: nextList });
+  });
+  return verdict;
+}
+
+/**
+ * 评审一条镜头的视频（多模态）：抽首 / 中 / 末三帧对照生效定妆照，判定写回
+ * `shot.videoQC`（角色漂移落 `IDENTITY_DRIFT` 进返修队列）与 `shot.videoReview`。
+ */
+export async function reviewShotVideo(
+  userId: string,
+  projectId: string,
+  shotId: string,
+  videoUrlOverride?: string,
+): Promise<ReviewVerdict> {
+  const row = await loadRow(userId, projectId);
+  const shots = listForKind(row, "shot");
+  const rec = findRecord(shots, shotId);
+  if (!rec) {
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: `找不到要评审的镜头（id=${shotId}）`,
+    });
+  }
+  const videoUrl = (videoUrlOverride ?? str(rec, "clipUrl")).trim();
+  if (videoUrl === "") {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "该镜头还没有生成视频（先生成视频再评审）",
+    });
+  }
+  const verdict = await scoreShotVideo(row, rec, videoUrl);
+  const reading = videoQcReadingFromReview(verdict, rec.videoQC);
+  await withProductionContentLock(projectId, async () => {
+    const fresh = listForKind(await loadRow(userId, projectId), "shot");
+    if (!findRecord(fresh, shotId)) {
+      throw new TRPCError({
+        code: "NOT_FOUND",
+        message: `要评审的镜头已不存在（id=${shotId}）`,
+      });
+    }
+    const next = fresh.map((raw) => {
+      const item = asRecord(raw);
+      if (!item || item.id !== shotId) {
+        return raw;
+      }
+      return { ...item, videoQC: reading, videoReview: verdict };
+    });
+    await productionRepository.patchContent(userId, projectId, { shots: next });
   });
   return verdict;
 }

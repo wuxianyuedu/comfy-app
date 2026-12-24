@@ -10,6 +10,8 @@ describe("shot-params", () => {
       characterIds: "characterIds",
       continuityFromShotId: "continuityFromShotId",
       dialogue: "dialogue",
+      sceneHeading: "sceneHeading",
+      sceneId: "sceneId",
       tailFrameShotId: "tailFrameShotId",
     });
   });

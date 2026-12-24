@@ -6,6 +6,7 @@ import type { ShotStatus } from "~/lib/film/film-status";
 import { asRecord } from "~/lib/is-record";
 
 export type WatchShot = {
+  heading: string | null;
   id: string;
   negative: string | null;
   order: number;

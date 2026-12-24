@@ -38,6 +38,7 @@ import { kickEngine, missingProductionError, applyControlMutation } from "./run-
 import { buildRunStartInput } from "./run-start-input";
 import { runScriptRevisionProcedures } from "./run-script-revisions";
 import { runCalibrationProcedure } from "./run-calibration";
+import { runVideoReviewProcedure } from "./run-video-review";
 import { validateRunStartWorkflows } from "~/server/agent/run-start-workflows";
 import { bindEpisodeToProject } from "~/server/workshop/repository";
 
@@ -470,4 +471,5 @@ export const runRouter = createTRPCRouter({
     }),
 
   ...runCalibrationProcedure,
+  ...runVideoReviewProcedure,
 });

@@ -6,7 +6,6 @@
  */
 
 import { TRPCError } from "@trpc/server";
-import { randomSeed } from "~/lib/comfyui/random-seed";
 import { asRecord } from "~/lib/is-record";
 import { NATIVE_SHOT_VIDEO_SIZE } from "~/lib/film/film-size";
 import { toSizeSpec } from "~/lib/media/size-presets";
@@ -17,19 +16,26 @@ import {
   lipSyncWorkflowTemplate,
   shouldUseLipSyncChannel,
 } from "~/server/workshop/comfyui";
-import { synthesizeFirstFrame } from "~/lib/comfyui/firstframe";
 import { videoPerformanceAnnotation } from "~/lib/workshop/reference-roles";
 import type { CharacterLora } from "~/lib/workshop/character-loras";
 
 import { resolveFilmFirstFrame } from "./first-frame";
 import { createLipSyncVideoTask } from "./lip-sync-task";
-import { extractTailFrameUrl, resolveFilmTailFrameSource } from "./tail-frame";
+import { appendPromptOnce } from "~/lib/workshop/prompt-builder";
+import {
+  mergeShotWarnings,
+  referencePlanOf,
+  resolveRelayInput,
+  seedOfShot,
+  shotTimingOf,
+  synthesizeFirstFrameForShot,
+  videoReferencePlanOf,
+} from "./film-shot-plan";
 
 // ── 生成一个视频镜头 ──────────────────────────────────────
 // 视频这一跳没有内置模板（内置 img2video / txt2video 与 `__PROMPT__` token 替换已移除）：镜头 params
 // 必须带**工作流库视频工作流 id**；没有首帧时用同一份 params 的**图类工作流 id** 本地合成一张再喂。
-// 种子口径与 Agent 逐镜生图一致：每次自主出图带新随机 seed，且只经「种子」对外参数下发（落已连的
-// seed / noise_seed 端口，未连则进 unmatched 用图内 seed），运行期绝不改写工作流节点。
+// 首帧与视频种子按「角色 + 场景」稳定派生（逐镜 seed 可覆盖），角色参考图按职责同时送进首帧与视频工作流。
 async function submitI2vTask(opts: {
   duration: number;
   effectivePrompt: string;
@@ -39,6 +45,8 @@ async function submitI2vTask(opts: {
   lipSyncFallback: string | null;
   loras?: ReadonlyArray<CharacterLora>;
   performanceVideos?: ReadonlyArray<string>;
+  referenceImages?: ReadonlyArray<string>;
+  seed: number;
   shot: { negative?: string | null };
   size: ReturnType<typeof toSizeSpec>;
   userId: string;
@@ -64,6 +72,9 @@ async function submitI2vTask(opts: {
       ...(opts.performanceVideos === undefined || opts.performanceVideos.length === 0
         ? {}
         : { referenceVideos: [...opts.performanceVideos] }),
+      ...(opts.referenceImages === undefined || opts.referenceImages.length === 0
+        ? {}
+        : { referenceImages: [...opts.referenceImages] }),
       ...(opts.shot.negative !== null && opts.shot.negative !== ""
         ? { negativePrompt: opts.shot.negative }
         : {}),
@@ -71,7 +82,7 @@ async function submitI2vTask(opts: {
       frames: opts.frames,
       duration: opts.duration,
       size: opts.size,
-      seed: randomSeed(),
+      seed: opts.seed,
     },
   });
   const result: {
@@ -113,47 +124,6 @@ function withPerformanceAnnotation(prompt: string, videos: ReadonlyArray<string>
   return annotation === "" ? prompt : `${prompt}, ${annotation}`;
 }
 
-async function resolveRelayInput(opts: {
-  currentShotId?: string | null;
-  currentShotRowId?: string | null;
-  filmId?: string | null;
-  params: Record<string, unknown>;
-}): Promise<{ notice?: string; tailFrameUrl?: string }> {
-  const coverageFrom = typeof opts.params.coverageFrom === "string" ? opts.params.coverageFrom : "";
-  if (coverageFrom !== "") {
-    const tail = await extractTailFrameUrl(coverageFrom);
-    return tail === null ? {} : { tailFrameUrl: tail };
-  }
-  const relayId =
-    typeof opts.params.tailFrameShotId === "string"
-      ? opts.params.tailFrameShotId.trim()
-      : typeof opts.params.continuityFromShotId === "string"
-        ? opts.params.continuityFromShotId.trim()
-        : "";
-  const legacy =
-    typeof opts.params.tailFrameFrom === "string" ? opts.params.tailFrameFrom.trim() : "";
-  if (relayId === "" && legacy === "") {
-    return {};
-  }
-  const resolved = await resolveFilmTailFrameSource({
-    currentShotId: opts.currentShotId,
-    currentShotRowId: opts.currentShotRowId,
-    filmId: opts.filmId,
-    params: opts.params,
-    wait: true,
-  });
-  if (resolved.clipUrl === undefined || resolved.clipUrl === "") {
-    return resolved.continuityNotice === undefined ? {} : { notice: resolved.continuityNotice };
-  }
-  const tail = await extractTailFrameUrl(resolved.clipUrl);
-  if (tail === null) {
-    return {
-      notice: `尾帧接力：来源镜头 ${resolved.sourceId ?? "?"} 的片段抽尾帧失败 ⇒ 回落定稿首帧。`,
-    };
-  }
-  return { tailFrameUrl: tail };
-}
-
 async function resolveVideoInputImage(opts: {
   currentShotId?: string | null;
   currentShotRowId?: string | null;
@@ -161,10 +131,18 @@ async function resolveVideoInputImage(opts: {
   loras?: ReadonlyArray<CharacterLora>;
   params: Record<string, unknown>;
   projectId?: string | null;
+  referenceAnnotation: string;
+  referenceImages: ReadonlyArray<string>;
+  seed: number;
   shot: { negative?: string | null; prompt: string };
   size: ReturnType<typeof toSizeSpec>;
   userId: string;
-}): Promise<{ continuityNotice?: string; inputImage: string; warnings?: Array<string> }> {
+}): Promise<{
+  continuityNotice?: string;
+  inputImage: string;
+  tailFrameUrl?: string;
+  warnings?: Array<string>;
+}> {
   const rawInputImage = opts.params.inputImage ?? opts.params.firstFrame;
   let inputImage: string = typeof rawInputImage === "string" ? rawInputImage : "";
   const relay = await resolveRelayInput(opts);
@@ -178,31 +156,23 @@ async function resolveVideoInputImage(opts: {
     return {
       inputImage,
       ...(relay.notice === undefined ? {} : { continuityNotice: relay.notice }),
+      ...(relay.tailFrameUrl === undefined ? {} : { tailFrameUrl: relay.tailFrameUrl }),
     };
   }
 
   const imageWorkflowId =
     typeof opts.params.imageWorkflowId === "string" ? opts.params.imageWorkflowId : "";
-  if (!imageWorkflowId) {
-    throw new TRPCError({
-      code: "PRECONDITION_FAILED",
-      message: "镜头缺少首帧，且没有配置「工作流库图类工作流 id」可用于合成首帧",
-    });
-  }
-  const firstFrame = await synthesizeFirstFrame({
-    userId: opts.userId,
-    workflowId: imageWorkflowId,
-    ...(opts.loras === undefined || opts.loras.length === 0 ? {} : { loras: opts.loras }),
-    prompt: opts.shot.prompt,
-    negative: opts.shot.negative ?? undefined,
+  return synthesizeFirstFrameForShot({
+    imageWorkflowId,
+    loras: opts.loras,
+    referenceAnnotation: opts.referenceAnnotation,
+    referenceImages: opts.referenceImages,
+    relay,
+    seed: opts.seed,
+    shot: opts.shot,
     size: opts.size,
-    seed: randomSeed(),
+    userId: opts.userId,
   });
-  return {
-    inputImage: firstFrame.inputImageName,
-    ...(relay.notice === undefined ? {} : { continuityNotice: relay.notice }),
-    ...(firstFrame.warnings === undefined ? {} : { warnings: firstFrame.warnings }),
-  };
 }
 
 type ShotVideoSubmissionInput = {
@@ -217,6 +187,8 @@ type ShotVideoSubmissionInput = {
   loras?: ReadonlyArray<CharacterLora>;
   performanceVideos: ReadonlyArray<string>;
   projectId?: string | null;
+  referenceImages?: ReadonlyArray<string>;
+  seed: number;
   shot: { negative?: string | null };
   shotId?: string | null;
   size: ReturnType<typeof toSizeSpec>;
@@ -250,6 +222,9 @@ async function submitVideoByChannel(opts: ShotVideoSubmissionInput): Promise<{
     if (opts.performanceVideos.length > 0) {
       lipSyncWarnings.push("口型工作流通道不走视频参考口映射，本次表演参考视频未下发");
     }
+    if (opts.referenceImages !== undefined && opts.referenceImages.length > 0) {
+      lipSyncWarnings.push("口型工作流通道不走契约口映射，本次参考图未下发");
+    }
     return {
       taskId,
       via: "lipSync",
@@ -265,6 +240,8 @@ async function submitVideoByChannel(opts: ShotVideoSubmissionInput): Promise<{
     lipSyncFallback: opts.lipSyncFallback,
     ...(opts.loras === undefined ? {} : { loras: opts.loras }),
     ...(opts.performanceVideos.length === 0 ? {} : { performanceVideos: opts.performanceVideos }),
+    ...(opts.referenceImages === undefined ? {} : { referenceImages: opts.referenceImages }),
+    seed: opts.seed,
     shot: opts.shot,
     size: opts.size,
     userId: opts.userId,
@@ -272,35 +249,23 @@ async function submitVideoByChannel(opts: ShotVideoSubmissionInput): Promise<{
   });
 }
 
-function shotTimingOf(params: Record<string, unknown>): {
-  duration: number;
-  fps: number;
-  frames: number;
-} {
-  const frames = typeof params.frames === "number" ? params.frames : 81;
-  const fps = typeof params.fps === "number" && params.fps > 0 ? params.fps : 16;
-  const duration = typeof params.duration === "number" ? params.duration : frames / fps;
-  return { duration, fps, frames };
-}
-
-function mergeShotWarnings(
-  first: ReadonlyArray<string> | undefined,
-  second: ReadonlyArray<string> | undefined,
-): Array<string> | undefined {
-  const merged = [...new Set([...(first ?? []), ...(second ?? [])])];
-  return merged.length === 0 ? undefined : merged;
-}
-
 export async function generateVideoShot(
   userId: string,
   shot: {
+    characterIds?: ReadonlyArray<string>;
+    characters?: ReadonlyArray<unknown>;
     loras?: ReadonlyArray<CharacterLora>;
     negative?: string | null;
     params?: unknown;
     performanceVideos?: ReadonlyArray<string>;
     prompt: string;
+    referenceImages?: ReadonlyArray<string>;
+    referenceRoles?: unknown;
+    sceneHeading?: string;
+    sceneId?: string;
   },
   refs: {
+    characters?: ReadonlyArray<unknown>;
     filmId?: string | null;
     filmShotId?: string | null;
     loras?: ReadonlyArray<CharacterLora>;
@@ -319,6 +284,14 @@ export async function generateVideoShot(
   const params: Record<string, unknown> = asRecord(shot.params ?? {}) ?? {};
   const loras = shot.loras ?? refs.loras;
   const performanceVideos = performanceVideosOf(shot, refs);
+  const referencePlan = referencePlanOf({
+    characterIds: shot.characterIds,
+    characters: shot.characters ?? refs.characters,
+    params,
+    referenceImages: shot.referenceImages,
+    referenceRoles: shot.referenceRoles,
+  });
+  const seed = seedOfShot(shot, params, referencePlan.characterIds);
 
   const videoWorkflowId = typeof params.videoWorkflowId === "string" ? params.videoWorkflowId : "";
   /* 口型判据在入口算一次（ISSUE #6262）：只有确定既不接口型、又没有视频工作流时才
@@ -345,6 +318,7 @@ export async function generateVideoShot(
   const {
     continuityNotice,
     inputImage,
+    tailFrameUrl,
     warnings: firstFrameWarnings,
   } = await resolveVideoInputImage({
     currentShotId: refs.shotId,
@@ -353,15 +327,20 @@ export async function generateVideoShot(
     loras,
     params,
     projectId: refs.projectId,
+    referenceAnnotation: referencePlan.annotation,
+    referenceImages: referencePlan.references.map((reference) => reference.url),
+    seed,
     shot,
     size,
     userId,
   });
   const { duration, fps, frames } = shotTimingOf(params);
-  const effectivePrompt = withPerformanceAnnotation(
+  const videoReferences = videoReferencePlanOf(referencePlan.references, tailFrameUrl);
+  const basePrompt = withPerformanceAnnotation(
     effectiveVideoPrompt(params, shot.prompt),
     performanceVideos,
   );
+  const effectivePrompt = appendPromptOnce(basePrompt, videoReferences.annotation);
   const generated = await submitVideoByChannel({
     audioPath,
     duration,
@@ -373,7 +352,9 @@ export async function generateVideoShot(
     lipSyncTemplate,
     ...(loras === undefined ? {} : { loras }),
     performanceVideos,
+    ...(videoReferences.images.length === 0 ? {} : { referenceImages: videoReferences.images }),
     projectId: refs.projectId,
+    seed,
     shot,
     shotId: refs.shotId,
     size,
@@ -381,7 +362,10 @@ export async function generateVideoShot(
     userId,
     videoWorkflowId,
   });
-  const warnings = mergeShotWarnings(firstFrameWarnings, generated.warnings);
+  const warnings = mergeShotWarnings(
+    mergeShotWarnings(referencePlan.warnings, firstFrameWarnings),
+    generated.warnings,
+  );
   return {
     ...generated,
     ...(continuityNotice === undefined ? {} : { continuityNotice }),

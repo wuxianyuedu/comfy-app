@@ -78,7 +78,8 @@ function effectiveValuesFor(args: {
 }
 
 function isReferenceUnlanded(args: {
-  hasFirstFrame: boolean;
+  hasExplicitFirstFrame: boolean;
+  hasFirstFramePort: boolean;
   referenceCapacity: number;
   refs: ReadonlyArray<string>;
   refSlotCount: number;
@@ -87,7 +88,12 @@ function isReferenceUnlanded(args: {
     return false;
   }
   if (args.refSlotCount === 0) {
-    return !args.hasFirstFrame;
+    if (!args.hasFirstFramePort) {
+      return true;
+    }
+    /* 只有「首张参考图当首帧回落」这一条落点：已显式给首帧时一张也接不住。 */
+    const consumed = args.hasExplicitFirstFrame ? 0 : 1;
+    return args.refs.length > consumed;
   }
   return args.refs.length > args.referenceCapacity;
 }
@@ -172,7 +178,8 @@ function collectReportedUnmatched(args: {
   const refSlotCount = args.entries.filter((entry) => entry.cls === "reference-image").length;
   const referenceCapacity = Math.max(refSlotCount, args.mountReferenceCapacity ?? 0);
   const refUnlanded = isReferenceUnlanded({
-    hasFirstFrame: hasEntry(args.entries, "first-frame"),
+    hasExplicitFirstFrame: args.effectiveValues.firstFrame !== undefined,
+    hasFirstFramePort: hasEntry(args.entries, "first-frame"),
     referenceCapacity,
     refSlotCount,
     refs,

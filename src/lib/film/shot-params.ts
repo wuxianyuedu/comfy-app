@@ -9,6 +9,8 @@ export const SHOT_PARAM_KEYS = {
   characterIds: "characterIds",
   continuityFromShotId: "continuityFromShotId",
   dialogue: "dialogue",
+  sceneHeading: "sceneHeading",
+  sceneId: "sceneId",
   tailFrameShotId: "tailFrameShotId",
 } as const;
 
