@@ -1,0 +1,1 @@
+ALTER TABLE `production` ADD `workflowDefaults` text DEFAULT '{}' NOT NULL;
