@@ -15,6 +15,16 @@ export const projectWorkflowDefaultsSchema = z.object({
   ttsWorkflowId: z.string().optional(),
   videoWorkflowId: z.string().optional(),
 });
+export const filmSubtitleTrackSchema = z.object({
+  items: z.array(
+    z.object({
+      end: z.number(),
+      start: z.number(),
+      text: z.string(),
+    }),
+  ),
+  styleId: z.string(),
+});
 
 export const JSON_COLUMN_SCHEMAS = {
   "asset.params": jsonRecordSchema,
@@ -29,6 +39,7 @@ export const JSON_COLUMN_SCHEMAS = {
   "codeFilmRender.logs": jsonArraySchema,
   "episode.delivery": jsonRecordSchema,
   "filmProject.logs": jsonArraySchema,
+  "filmProject.subtitleTrack": filmSubtitleTrackSchema,
   "filmShot.params": jsonRecordSchema,
   "llmConfig.extraModels": jsonArraySchema,
   "llmConfig.temperatureByTask": jsonNumberRecordSchema,

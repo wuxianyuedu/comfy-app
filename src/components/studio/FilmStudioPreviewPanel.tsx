@@ -8,7 +8,7 @@ import { EmptyState } from "~/components/ui/empty-state";
 import { Button } from "~/components/ui/button";
 import { ProgressBar } from "~/components/ui/progress-bar";
 import type { FilmStudioController } from "./hooks/use-film-studio";
-import { STAGE_LABEL } from "./film-studio-config";
+import { filmPreviewSummary, STAGE_LABEL } from "./film-studio-config";
 import { sizeSpecSummary } from "~/lib/media/size-presets";
 
 export type FilmStudioPreviewPanelProps = {
@@ -26,9 +26,9 @@ export const FilmStudioPreviewPanel = ({
 }: FilmStudioPreviewPanelProps) => {
   /* 知情交付（ISSUE #4609）：部分镜头失败的影片照样合成出片（DONE），预览区
    * 顶部露出缺失说明——缺了几镜、用了几镜，别让用户拿到缺段的片子还当它完整。 */
-  const totalShotCount = c.film?.shots.length ?? 0;
-  const failedShotCount = c.film?.shots.filter((shot) => shot.status === "FAILED").length ?? 0;
-  const partialFailed = c.film?.status === "DONE" && failedShotCount > 0;
+  const { totalShotCount, failedShotCount, partialFailed, subtitleBurnError } = filmPreviewSummary(
+    c.film,
+  );
 
   return (
     <div className="border-border-subtle bg-canvas-deep relative mb-3 flex min-h-80 flex-1 items-center justify-center overflow-hidden rounded-2xl border">
@@ -87,6 +87,16 @@ export const FilmStudioPreviewPanel = ({
           controls
           src={c.film.finalVideo}
         />
+      )}
+
+      {/* 字幕烧录失败不许静默：成片状态直接标出「字幕未烧录」。 */}
+      {subtitleBurnError !== null && (
+        <div
+          className="border-destructive/40 bg-destructive/20 text-destructive absolute right-3 bottom-3 left-3 rounded-lg border px-3 py-1.5 text-center text-xs font-medium"
+          role="alert"
+        >
+          字幕未烧录：{subtitleBurnError}
+        </div>
       )}
 
       {/* 部分镜头失败仍合成了成片：压在播放器上方的缺失说明（ISSUE #4609）。 */}

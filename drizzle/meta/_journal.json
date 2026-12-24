@@ -176,6 +176,13 @@
       "when": 1798089278597,
       "tag": "0024_unknown_titania",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1798099226137,
+      "tag": "0025_old_living_tribunal",
+      "breakpoints": true
     }
   ]
 }

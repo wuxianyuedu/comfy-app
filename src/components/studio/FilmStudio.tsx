@@ -8,7 +8,12 @@ import { ShotReviewDialog } from "~/components/agent-run/ShotReviewDialog";
 import { requestProjectSection } from "./project-workspace/project-sections";
 import { useComfyReadiness } from "./hooks/use-comfy-readiness";
 import { useFilmStudio } from "./hooks/use-film-studio";
-import { MOCK_SHOTS, type ShotListItem } from "./film-studio-config";
+import {
+  filmStudioStatusOf,
+  MOCK_SHOTS,
+  pickFilmStudioShot,
+  type ShotListItem,
+} from "./film-studio-config";
 import { FilmStudioTopBar } from "./FilmStudioTopBar";
 import { FilmStudioShotListPanel } from "./FilmStudioShotListPanel";
 import { FilmStudioPreviewPanel } from "./FilmStudioPreviewPanel";
@@ -40,12 +45,7 @@ export const FilmStudio = () => {
   const listShots = isProjectSource ? c.projectShots : shots;
   /* 三档兜底：选中的 → 当前列表首项 → 样例的首项（列表可能被删空，
    * `MOCK_SHOTS` 是常量、必有首项）。 */
-  const selectedShot =
-    listShots.find((shot) => shot.id === selectedShotId) ??
-    listShots.at(0) ??
-    shots.find((shot) => shot.id === selectedShotId) ??
-    shots.at(0) ??
-    MOCK_SHOTS[0];
+  const selectedShot = pickFilmStudioShot(listShots, shots, selectedShotId);
 
   const handleSelectShot = useCallback((id: string) => {
     setSelectedShotId(id);
@@ -73,25 +73,11 @@ export const FilmStudio = () => {
     }
   }, [c.activeProjectId]);
 
-  const comfyLabel = readiness.connecting
-    ? "ComfyUI 连接中"
-    : readiness.online
-      ? "ComfyUI 在线"
-      : "ComfyUI 未连接";
-  const canProduce = readiness.online && c.videoWorkflowId !== "" && c.ffmpegAvailable;
-  const statusDot = readiness.connecting
-    ? "probing"
-    : readiness.online
-      ? canProduce
-        ? "up"
-        : "busy"
-      : "down";
-  const statusText = [
-    comfyLabel,
-    c.videoWorkflowId === "" ? "未选择视频工作流" : "视频工作流已选择",
-    c.ffmpegAvailable ? "ffmpeg 可用" : "未检测到 ffmpeg",
-    ...(c.running ? ["成片生成中"] : []),
-  ].join(" · ");
+  const { statusDot, statusText } = filmStudioStatusOf(readiness, {
+    ffmpegAvailable: c.ffmpegAvailable,
+    running: c.running,
+    videoWorkflowId: c.videoWorkflowId,
+  });
 
   /* ── Render ── */
   return (
@@ -153,7 +139,10 @@ export const FilmStudio = () => {
               void (c.shotSource === "project" ? c.createFromProject() : c.create());
             }}
           />
-          <FilmStudioTimeline bgmName={c.bgmName} />
+          <FilmStudioTimeline
+            bgmName={c.bgmName}
+            subtitleText={c.subtitleItems.at(0)?.text ?? "暂无字幕"}
+          />
         </section>
 
         {/* ═══ 右：属性面板（280px） ═══ */}

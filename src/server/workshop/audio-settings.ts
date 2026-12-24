@@ -42,7 +42,7 @@ export function defaultAudioSettings(): WorkshopAudioSettings {
     subtitles: {
       language: DEFAULT_SUBTITLE_LANGUAGE,
       on: true,
-      wordLevel: false,
+      wordLevel: true,
     },
   };
 }

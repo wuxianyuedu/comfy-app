@@ -22,6 +22,7 @@ const filmRepo = vi.hoisted(() => ({
   /* 条件抢占（#3836）：startFilm / composeFilm 改为「抢到才继续」，默认抢到。 */
   claimGenerating: vi.fn((_id: string) => Promise.resolve(true)),
   claimComposing: vi.fn((_id: string) => Promise.resolve(true)),
+  setSubtitleBurnError: vi.fn((_id: string, _error: string | null) => undefined),
   create: vi.fn<(input: { size: string }) => Promise<{ id: string }>>(),
   appendLog: vi.fn((_id: string, _entry: { level: string; msg: string }) => undefined),
   /** 恢复扫描用的按状态查询（5-A）。默认「库里没有未收尾的影片」。 */
@@ -646,7 +647,6 @@ describe("composeFilm — 合成前置条件不满足时必须落 FAILED 且文�
     await composeFilm("f-missing");
     expect(filmRepo.claimComposing).not.toHaveBeenCalled();
     expect(filmRepo.markFailed).not.toHaveBeenCalled();
-
     /* 「已在合成或已完成」在新契约下 = 条件抢占抢不到（WHERE 排除 COMPOSING/DONE，
      * 0 行更新）：composeFilm 拿到 false 直接让位，不碰 ffmpeg 也不落 FAILED。 */
     filmRepo.findById.mockResolvedValue({ id: "f1", status: "DONE" });
@@ -655,7 +655,6 @@ describe("composeFilm — 合成前置条件不满足时必须落 FAILED 且文�
     expect(filmRepo.claimComposing).toHaveBeenCalledWith("f1");
     expect(filmRepo.markFailed).not.toHaveBeenCalled();
   });
-
   it("没有可用镜头：落 FAILED，且不去调 ffmpeg", async () => {
     filmRepo.findById.mockResolvedValue({
       id: "f1",
@@ -700,6 +699,7 @@ describe("composeFilm — 部分镜头失败仍合成，但必须知情交付（
     progress: 100,
     duration: 3,
     heading: "开场",
+    params: { dialogue: "你好，世界。" },
     prompt: "p",
   };
 

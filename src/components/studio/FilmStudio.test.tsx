@@ -45,6 +45,16 @@ vi.mock("~/trpc/vanilla", () => ({
       start: { mutate: vi.fn().mockResolvedValue({}) },
       cancel: { mutate: vi.fn().mockResolvedValue({}) },
       compose: { mutate: vi.fn().mockResolvedValue({}) },
+      subtitles: {
+        query: vi.fn().mockResolvedValue({
+          items: [],
+          styleId: "anime-outline",
+          saved: false,
+          burnError: null,
+        }),
+      },
+      saveSubtitles: { mutate: vi.fn().mockResolvedValue({ ok: true }) },
+      composeSubtitles: { mutate: vi.fn().mockResolvedValue({ ok: true, error: null }) },
     },
   },
 }));
@@ -85,6 +95,7 @@ describe("FilmStudio", () => {
       ["时间轴", "视频轨"],
       ["时间轴·字幕轨", "字幕轨"],
       ["属性区", "镜头属性"],
+      ["属性区·字幕页签", "字幕"],
     ] as const) {
       expect(screen.getByText(text), `${what}没渲染出来`).toBeInTheDocument();
     }

@@ -194,6 +194,12 @@ export const filmProject = sqliteTable(
     subtitleOn: integer("subtitleOn", { mode: "boolean" }).notNull().default(true),
     /** 词级字幕开关（ISSUE #5277）：打开后 SRT 按词打点，缺省仍用整句口径。 */
     wordSubtitleOn: integer("wordSubtitleOn", { mode: "boolean" }).notNull().default(false),
+    /** 独立字幕轨（校对后的条目与样式预设；NULL 表示按台词与配音词轴现场生成）。 */
+    subtitleTrack: text("subtitleTrack", { mode: "json" }).$type<
+      JsonColumnType<"filmProject.subtitleTrack">
+    >(),
+    /** 最近一次字幕烧录失败原因（非空 =「字幕未烧录」，交付自检判失败）。 */
+    subtitleBurnError: text("subtitleBurnError"),
     bgmName: text("bgmName"),
     status: text("status").notNull().default("PARSING"),
     progress: integer("progress").notNull().default(0),

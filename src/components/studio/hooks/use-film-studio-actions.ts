@@ -21,6 +21,7 @@ const FILM_STRING_FIELDS = ["id", "title", "script", "type", "size", "status"] a
 const FILM_NUMBER_FIELDS = ["fps", "framesPerShot", "progress"] as const;
 const FILM_BOOLEAN_FIELDS = ["subtitleOn"] as const;
 const FILM_NULLABLE_STRING_FIELDS = ["styleSlug", "bgmName", "error", "finalVideo"] as const;
+const FILM_OPTIONAL_NULLABLE_FIELDS = ["subtitleBurnError"] as const;
 
 /**
  * /api/film/[id] 返回原始 FilmProject 行，status / logs 等字段比本地
@@ -47,6 +48,12 @@ function isFilmView(value: unknown): value is Film {
   }
   for (const key of FILM_NULLABLE_STRING_FIELDS) {
     if (value[key] !== null && typeof value[key] !== "string") {
+      return false;
+    }
+  }
+  for (const key of FILM_OPTIONAL_NULLABLE_FIELDS) {
+    const field = value[key];
+    if (field !== undefined && field !== null && typeof field !== "string") {
       return false;
     }
   }
@@ -224,6 +231,7 @@ export function useFilmStudioActions({
     film,
     running,
     loading: actionBusy.busy,
+    refreshDetail: fetchDetail,
     create,
     createFromProject,
     cancel,

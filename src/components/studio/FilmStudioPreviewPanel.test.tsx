@@ -153,3 +153,11 @@ describe("FilmStudioPreviewPanel — 部分镜头失败的知情提示（#4609�
     expect(screen.queryByText(/镜失败/)).toBeNull();
   });
 });
+
+describe("FilmStudioPreviewPanel — 字幕未烧录状态", () => {
+  it("成片带 subtitleBurnError 时露出「字幕未烧录」告警", () => {
+    const c = controllerWith(filmWith({ subtitleBurnError: "No such filter" }));
+    render(<FilmStudioPreviewPanel c={c} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("字幕未烧录：No such filter");
+  });
+});

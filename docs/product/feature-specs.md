@@ -1504,9 +1504,13 @@
   `workshop_compose_final(render:true)` 也走同一条 `composeFilm` 管线（`workshop-compose.ts`），
   支持分辨率/帧率并复用已有镜头片段；
   BGM 上传 / 选择有独立入口（`/api/film/bgm`）。
-- 字幕同源（ISSUE #5210）：SRT 文本以镜头台词 `dialogue` 为首选，缺失回落标题、
-  再回落提示词；烧录用逐镜 SRT，导出用同一份口径生成的整片 SRT
-  （`film.subtitleSrt` 读 `generated/films/<id>.srt`），两者不会各写一份。
+- 字幕轨与样式：字幕文本只来自镜头台词（`dialogue`），没有台词时不出字幕且交付自检只记一条告警，
+  绝不回退场景标题或生图提示词；独立字幕轨按「一句台词一条」生成，时间轴优先按 TTS / 配音词轴对齐，
+  缺词轴时按句长在镜头时长内分配（源码 `src/lib/film/subtitles.ts`）。成片级统一烧录并写出整片 SRT
+  （`film.subtitleSrt` 读 `generated/films/<id>.srt`）；样式预设位于 `src/lib/film/subtitles.ts`
+  （白字描边底部安全区 / 黄字黑边 / 竖排），经 `force_style` 下发。字幕烧录失败不再回退无字幕：
+  影片记录「字幕未烧录」并把交付自检判失败。成片视图右栏提供「字幕」页签，可改文本 / 起止时间 /
+  样式并保存，保存后「重新烧录字幕」只重跑字幕烧录段（读 `<id>.base.mp4` 底片，不重新编码镜头）。
 - 落点：`src/server/film/compose-film.ts`、
   `src/server/film/orchestrator.ts`、`src/app/api/film/bgm/route.ts`
 
@@ -2677,7 +2681,7 @@
 - 行为与验收：① 导出清单逐集列出：成片路径、镜头版本、字幕 stem、封面与简介；
   `series.exportDeliveryManifest({ seasonId })` 逐集（`episodeNumber` 升序，取 `projectId` → `filmRepository.findByProjectId` 成片）聚合 `{ title, synopsis, coverUrl, filmPath, resolution(film.size), durationSec(best-effort：sum shot.duration / framesPerShot÷fps), fileSizeBytes(fs.stat，不需 ffprobe), subtitleFile(同源 SRT) }`，**缺的字段 null 不臆造**，`seasonId` 归属校验；界面「导出交付清单」下载 JSON；
   ② 封面可指定（`episode.coverUrl`，`series.updateEpisode` 可写），缺省回落集行 coverUrl（空串也有确定行为）；`series.exportDeliveryManifest` 在 `delivery.coverUrl` 与集行 coverUrl 皆空时回落第一镜关键帧（`filmShot.params.firstFrame` / `inputImage`），不指定时确定有默认；
-  ③ 字幕来自 `Shot.dialogue` 真对白（缺则回退 `heading||prompt`，`subtitleTextOf` 唯一取法），与成片同源（`film.subtitleOn` 时烧录 + 同份整片 SRT；清单只记 stem，`generated/films/<stem>.srt` 现读，改 `dialogue` 重新合成即更新）。
+  ③ 字幕来自 `Shot.dialogue` 真对白（没有台词就不出字幕，不回退标题或提示词），与成片同源：`film.subtitleOn` 时按独立字幕轨烧录并导出同份整片 SRT（一句台词一条、毫秒时间轴，词轴优先），清单只记 stem、`generated/films/<stem>.srt` 现读；校对页可编辑并单独重烧字幕段，字幕烧录失败会标记「字幕未烧录」并令交付自检失败。
 - 落点（现状）：`episode.delivery` 列 + `series.updateEpisode` 写入（含 `coverUrl` / `synopsis`）+
   `series.exportDeliveryManifest`（`src/server/film/episode-delivery.ts` + `src/lib/production/delivery-manifest.ts`）+
   `GET /api/episodes/[id]/delivery` 只读导出，
@@ -2806,7 +2810,7 @@
 
 #### FR-QA-06 合成质量口径
 
-- 状态：ffprobe 产物闸、逐镜配音混音、TTS 任务回写、交付承诺/观感自检与词级字幕已上线（ISSUE #5214 / #5213 / #5244 / #5276 / #5277）。
+- 状态：ffprobe 产物闸、逐镜配音混音、TTS 任务回写、交付承诺/观感自检、独立字幕轨（台词唯一来源 / 一句一条 / 词轴对齐 / 样式预设 / 校对页签 / 单独重烧）与烧录失败显性化已上线。
 - 需求：成片可交付：能播、时长对、缺镜不可合成、有黑帧 / 静音校验；有配音的镜头对白轨按起点对齐、与 BGM 分开混，静音镜可缺席。
 - 行为与验收：① 产出文件能播，时长等于各镜之和（含转场）；
   ② **缺任一镜头的 `clipUrl` 时不可进入合成**（不是合成出一部缺镜的片）；

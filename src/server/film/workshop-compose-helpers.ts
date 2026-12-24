@@ -33,7 +33,7 @@ export async function createFilmForWorkshopCompose(args: {
       title: input.title,
       ttsWorkflowId: audio?.ttsWorkflowId ?? null,
       userId,
-      wordSubtitleOn: audio?.wordSubtitleOn ?? false,
+      wordSubtitleOn: audio?.wordSubtitleOn ?? true,
     });
     return { filmId: created.id };
   } catch (error) {

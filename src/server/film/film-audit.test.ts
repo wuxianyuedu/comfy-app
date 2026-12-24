@@ -15,6 +15,7 @@ import {
 const promise: DeliveryPromise = {
   expectedDuration: 20,
   expectSubtitle: true,
+  hasDialogue: true,
   hasSubtitle: true,
   height: 720,
   width: 1280,
@@ -62,10 +63,27 @@ describe("checkDeliveryPromise", () => {
     expect(checkDeliveryPromise({ duration: 20 }, promise)).toEqual({ errors: [], warnings: [] });
   });
 
-  it("时长差超阈值与缺字幕都是硬错", () => {
+  it("时长差超阈值与有台词却缺字幕都是硬错", () => {
     const result = checkDeliveryPromise({ duration: 5 }, { ...promise, hasSubtitle: false });
     expect(result.errors.join(" ")).toContain("时长 5s 与请求 20s 不符");
-    expect(result.errors.join(" ")).toContain("没有字幕内容");
+    expect(result.errors.join(" ")).toContain("有台词却没有产出字幕");
+  });
+
+  it("没有台词时不产出字幕只告警，不判硬错", () => {
+    const result = checkDeliveryPromise(
+      { duration: 20 },
+      { ...promise, hasDialogue: false, hasSubtitle: false },
+    );
+    expect(result.errors).toEqual([]);
+    expect(result.warnings.join(" ")).toContain("所有镜头都没有台词");
+  });
+
+  it("字幕烧录失败是交付自检硬错", () => {
+    const result = checkDeliveryPromise(
+      { duration: 20 },
+      { ...promise, hasSubtitle: false, subtitleBurnError: "No such filter" },
+    );
+    expect(result.errors.join(" ")).toContain("字幕未烧录：No such filter");
   });
 
   it("额外字幕只告警不硬拦", () => {

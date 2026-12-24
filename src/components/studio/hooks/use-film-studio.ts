@@ -7,10 +7,12 @@
 // 具体实现拆在同目录的 options / project / actions 三个子 hook 里，这里只做组合。
 
 import type { SizeSpec } from "~/lib/media/size-presets";
+import type { SubtitleCue } from "~/lib/film/subtitles";
 
 import type { Film, ShotListItem } from "../film-studio-config";
 import { useFilmStudioActions } from "./use-film-studio-actions";
 import { useFilmStudioOptions } from "./use-film-studio-options";
+import { useFilmSubtitles } from "./use-film-subtitles";
 import type { FilmShotSource } from "./use-film-studio-project";
 import { useFilmStudioProjectShots } from "./use-film-studio-project";
 
@@ -19,6 +21,8 @@ export type { FilmShotSource } from "./use-film-studio-project";
 export type FilmStudioController = {
   /** 当前活跃统一项目 id（无则 null）。 */
   activeProjectId: string | null;
+  /** 字幕校对页签：新增一条字幕。 */
+  addSubtitleItem: () => void;
   bgmName: string | null;
   cancel: () => Promise<void>;
   /* 动作 */
@@ -39,25 +43,42 @@ export type FilmStudioController = {
   projectShotCount: number;
   /** 该项目镜头的真实列表（左栏渲染，含缩略图 / 状态）。 */
   projectShots: Array<ShotListItem>;
+  /** 字幕校对页签：按台词与配音重新对齐（丢弃当前未保存编辑）。 */
+  realignSubtitles: () => Promise<void>;
   recompose: () => Promise<void>;
+  /** 字幕校对页签：保存后只重跑字幕烧录段。 */
+  recomposeSubtitles: () => Promise<void>;
   /** 退回某镜（清产出 + rev 自增 + 刷新列表），让自主 run 重做该镜。 */
   redoShot: (shotId: string) => Promise<void>;
   /** 重载项目镜头列表（评审重生成后刷新左栏）。 */
   reloadProjectShots: () => Promise<void>;
+  /** 字幕校对页签：删除一条字幕。 */
+  removeSubtitleItem: (index: number) => void;
   running: boolean;
+  /** 字幕校对页签：保存条目与样式预设。 */
+  saveSubtitles: () => Promise<boolean>;
   script: string;
   setImageWorkflowId: (value: string) => void;
   setScript: (value: string) => void;
   setShotSource: (source: FilmShotSource) => void;
   setSubtitleOn: (value: boolean) => void;
+  /** 字幕校对页签：切换样式预设。 */
+  setSubtitleStyleId: (styleId: string) => void;
   setVideoWorkflowId: (value: string) => void;
   /** 镜头来源（项目镜头 / 剧本自动分镜）与当前活跃项目信息（Phase 5 接入）。 */
   shotSource: FilmShotSource;
   /** 成片画幅（尺寸表达：比例 + 分辨率 / 比例 + 百万像素 + 倍数）。 */
   size: SizeSpec;
+  /** 字幕校对页签：当前条目（仅经 hook 走 vanillaApi）。 */
+  subtitleItems: Array<SubtitleCue>;
   subtitleOn: boolean;
+  subtitlesLoading: boolean;
+  subtitlesSaved: boolean;
+  subtitlesSaving: boolean;
+  subtitleStyleId: string;
   /* 成片参数（目前为常量，保留 setter 以便后续开放编辑） */
   title: string;
+  updateSubtitleItem: (index: number, patch: Partial<SubtitleCue>) => void;
   uploadBgmFile: (file: File) => Promise<void>;
   videoWorkflowId: string;
   /** 工作流库里可选的视频工作流（逐镜生成用；本地链路唯一来源）。 */
@@ -87,6 +108,10 @@ export function useFilmStudio(): FilmStudioController {
     title: options.title,
     type: options.type,
     videoWorkflowId: options.videoWorkflowId,
+  });
+  const subtitles = useFilmSubtitles({
+    filmId: actions.film?.id ?? null,
+    refreshFilm: actions.refreshDetail,
   });
 
   return {
@@ -119,6 +144,18 @@ export function useFilmStudio(): FilmStudioController {
     reloadProjectShots: project.reloadProjectShots,
     cancel: actions.cancel,
     recompose: actions.recompose,
+    subtitleItems: subtitles.items,
+    subtitleStyleId: subtitles.styleId,
+    subtitlesLoading: subtitles.loading,
+    subtitlesSaving: subtitles.saving,
+    subtitlesSaved: subtitles.saved,
+    addSubtitleItem: subtitles.addItem,
+    removeSubtitleItem: subtitles.removeItem,
+    setSubtitleStyleId: subtitles.changeStyle,
+    updateSubtitleItem: subtitles.updateItem,
+    saveSubtitles: subtitles.save,
+    recomposeSubtitles: subtitles.recompose,
+    realignSubtitles: subtitles.realign,
     uploadBgmFile: actions.uploadBgmFile,
   };
 }

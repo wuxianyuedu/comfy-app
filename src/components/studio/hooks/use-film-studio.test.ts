@@ -55,6 +55,9 @@ vi.mock("~/trpc/vanilla", () => ({
       start: { mutate: vi.fn() },
       cancel: { mutate: vi.fn() },
       compose: { mutate: vi.fn() },
+      subtitles: { query: vi.fn() },
+      saveSubtitles: { mutate: vi.fn() },
+      composeSubtitles: { mutate: vi.fn() },
     },
   },
 }));
@@ -86,6 +89,9 @@ const vanilla = {
     start: { mutate: mockOf(vanillaApi.film.start.mutate) },
     cancel: { mutate: mockOf(vanillaApi.film.cancel.mutate) },
     compose: { mutate: mockOf(vanillaApi.film.compose.mutate) },
+    subtitles: { query: mockOf(vanillaApi.film.subtitles.query) },
+    saveSubtitles: { mutate: mockOf(vanillaApi.film.saveSubtitles.mutate) },
+    composeSubtitles: { mutate: mockOf(vanillaApi.film.composeSubtitles.mutate) },
   },
 };
 
@@ -129,6 +135,14 @@ beforeEach(() => {
   vanilla.film.start.mutate.mockResolvedValue({ ok: true });
   vanilla.film.cancel.mutate.mockResolvedValue({ ok: true });
   vanilla.film.compose.mutate.mockResolvedValue({ ok: true });
+  vanilla.film.subtitles.query.mockResolvedValue({
+    items: [],
+    styleId: "anime-outline",
+    saved: false,
+    burnError: null,
+  });
+  vanilla.film.saveSubtitles.mutate.mockResolvedValue({ ok: true });
+  vanilla.film.composeSubtitles.mutate.mockResolvedValue({ ok: true, error: null });
 });
 
 afterEach(cleanup);
@@ -319,5 +333,46 @@ describe("useFilmStudio", () => {
     });
     expect(vanilla.film.createFromProject.mutate).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledWith("当前项目还没有镜头，请先在工坊产出镜头");
+  });
+});
+
+describe("useFilmStudio · 字幕校对", () => {
+  it("成片就绪后拉取字幕；保存与重新烧录分别走 saveSubtitles / composeSubtitles", async () => {
+    vanilla.film.detail.query.mockResolvedValue({
+      film: { ...runningFilm(), status: "DONE", finalVideo: "/v.mp4" },
+    });
+    vanilla.film.subtitles.query.mockResolvedValue({
+      items: [{ end: 2, start: 0, text: "第一句。" }],
+      styleId: "anime-outline",
+      saved: false,
+      burnError: null,
+    });
+    const { result } = renderHook(() => useFilmStudio());
+    await act(async () => {
+      await result.current.create();
+    });
+    await expect.poll(() => result.current.subtitleItems.length).toBe(1);
+    expect(result.current.subtitleItems[0]?.text).toBe("第一句。");
+
+    act(() => {
+      result.current.updateSubtitleItem(0, { text: "改过的台词" });
+    });
+    await act(async () => {
+      await result.current.saveSubtitles();
+    });
+    expect(vanilla.film.saveSubtitles.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "f-1",
+        items: [{ end: 2, start: 0, text: "改过的台词" }],
+        styleId: "anime-outline",
+      }),
+    );
+    expect(toast.success).toHaveBeenCalledWith("字幕已保存");
+
+    await act(async () => {
+      await result.current.recomposeSubtitles();
+    });
+    expect(vanilla.film.composeSubtitles.mutate).toHaveBeenCalledWith({ id: "f-1" });
+    expect(toast.info).toHaveBeenCalledWith("字幕已重新烧录");
   });
 });

@@ -1,9 +1,18 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, authedProcedure } from "~/server/api/trpc";
-import { filmRepository } from "~/lib/core/repository";
+import { filmRepository, filmShotRepository } from "~/lib/core/repository";
 import { FILM_COMPOSE_SIZE } from "~/lib/film/film-size";
 import { isSafeBgmName } from "~/lib/film/bgm-name";
+import {
+  DEFAULT_SUBTITLE_STYLE_ID,
+  buildFilmSubtitleCues,
+  normalizeSubtitleItems,
+  normalizeSubtitleTrack,
+  subtitleStylePreset,
+} from "~/lib/film/subtitles";
+import { asRecord } from "~/lib/is-record";
+import { dialogueOfParams, wordTimingsOfParams } from "~/server/film/compose-params";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { filmsRoot } from "~/lib/media/output-paths";
@@ -45,6 +54,112 @@ export const filmRouter = createTRPCRouter({
         .readFile(path.join(filmsRoot(), `${input.id}.srt`), "utf8")
         .catch(() => "");
       return { srt };
+    }),
+
+  /* 字幕校对页：读取独立字幕轨（已保存优先；regenerate=true 时按台词与配音重算）。 */
+  subtitles: authedProcedure
+    .input(
+      z.object({
+        id: z.string().regex(/^[A-Za-z0-9_-]+$/),
+        regenerate: z.boolean().optional(),
+      }),
+    )
+    .query(async ({ ctx, input }) => {
+      const film = await filmRepository.findByIdForUser(ctx.user.id, input.id);
+      if (!film) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "成片不存在" });
+      }
+      const saved = normalizeSubtitleTrack(film.subtitleTrack);
+      if (saved !== null && input.regenerate !== true) {
+        return {
+          items: saved.items,
+          styleId: saved.styleId,
+          saved: true,
+          burnError: film.subtitleBurnError ?? null,
+        };
+      }
+      const shots = await filmShotRepository.listByFilm(input.id);
+      const fallbackDuration = film.fps > 0 ? film.framesPerShot / film.fps : 0;
+      const sourceShots = shots.map((shot) => {
+        const params = shot.params;
+        const rawDuration = asRecord(params)?.duration;
+        const duration =
+          typeof shot.duration === "number" && shot.duration > 0
+            ? shot.duration
+            : typeof rawDuration === "number" && rawDuration > 0
+              ? rawDuration
+              : fallbackDuration;
+        return {
+          dialogue: dialogueOfParams(params),
+          duration,
+          words:
+            film.wordSubtitleOn === false ? undefined : (wordTimingsOfParams(params) ?? undefined),
+        };
+      });
+      return {
+        items: buildFilmSubtitleCues(sourceShots, {
+          wordAligned: film.wordSubtitleOn !== false,
+        }),
+        styleId: saved?.styleId ?? DEFAULT_SUBTITLE_STYLE_ID,
+        saved: false,
+        burnError: film.subtitleBurnError ?? null,
+      };
+    }),
+
+  /* 保存校对后的字幕轨（条目文本 / 起止时间与样式预设）。 */
+  saveSubtitles: authedProcedure
+    .input(
+      z.object({
+        id: z.string().regex(/^[A-Za-z0-9_-]+$/),
+        items: z
+          .array(
+            z.object({
+              end: z.number(),
+              start: z.number(),
+              text: z.string().max(500),
+            }),
+          )
+          .max(1000),
+        styleId: z.string().max(64).optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const film = await filmRepository.findByIdForUser(ctx.user.id, input.id);
+      if (!film) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "成片不存在" });
+      }
+      const normalized = normalizeSubtitleItems(input.items);
+      if (normalized.error !== null) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: normalized.error });
+      }
+      const styleId = subtitleStylePreset(input.styleId).id;
+      await filmRepository.updateSubtitleTrack(input.id, {
+        items: normalized.items,
+        styleId,
+      });
+      return { ok: true, items: normalized.items, styleId };
+    }),
+
+  /* 字幕校对后只重跑字幕烧录段（读无字幕底片，不重新编码镜头）。 */
+  composeSubtitles: authedProcedure
+    .input(z.object({ id: z.string().regex(/^[A-Za-z0-9_-]+$/) }))
+    .mutation(async ({ ctx, input }) => {
+      const film = await filmRepository.findByIdForUser(ctx.user.id, input.id);
+      if (!film) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "成片不存在" });
+      }
+      if (film.status !== "DONE" && film.status !== "FAILED") {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "影片还在生成中，等成片落盘后再校对字幕",
+        });
+      }
+      const { composeFilmSubtitles } = await import("~/server/film/compose-subtitles-reburn");
+      const result = await composeFilmSubtitles(input.id);
+      return {
+        ok: result.status === "done",
+        error: result.error ?? null,
+      };
     }),
 
   /* POST /api/film —— 新建：create */

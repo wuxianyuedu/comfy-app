@@ -1301,8 +1301,7 @@ describe("FilmRepository / FilmShotRepository", () => {
     expect(list.find((r) => r.title === "短片乙")!.shotCount).toBe(2);
     expect(list.find((r) => r.title === "短片甲")!.shotCount).toBe(0);
     expect(await filmRepository.listByUser("u2")).toEqual([]);
-    expect(f1.status).toBe("PARSING");
-    expect(f1.subtitleOn).toBe(true);
+    expect(f1).toMatchObject({ status: "PARSING", subtitleOn: true, wordSubtitleOn: true });
   });
 
   it("成片+镜头创建在同一事务内：镜头插入失败时不残留孤儿成片（#3853/#3848）", async () => {

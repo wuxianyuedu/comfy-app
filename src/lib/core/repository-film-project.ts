@@ -130,7 +130,7 @@ export class FilmRepository extends DrizzleRepository<FilmProject> {
         fps: input.fps,
         framesPerShot: input.framesPerShot,
         subtitleOn: input.subtitleOn,
-        wordSubtitleOn: input.wordSubtitleOn ?? false,
+        wordSubtitleOn: input.wordSubtitleOn ?? true,
         bgmName: input.bgmName ?? null,
         status: "PARSING",
       })
@@ -255,7 +255,7 @@ export class FilmRepository extends DrizzleRepository<FilmProject> {
   async claimGenerating(id: string): Promise<boolean> {
     const rows = await db
       .update(filmProject)
-      .set({ status: "GENERATING", progress: 0, error: null })
+      .set({ status: "GENERATING", progress: 0, error: null, subtitleBurnError: null })
       .where(
         and(eq(filmProject.id, id), notInArray(filmProject.status, ["GENERATING", "COMPOSING"])),
       )
@@ -278,7 +278,7 @@ export class FilmRepository extends DrizzleRepository<FilmProject> {
   async claimComposing(id: string): Promise<boolean> {
     const rows = await db
       .update(filmProject)
-      .set({ status: "COMPOSING", progress: 90, error: null })
+      .set({ status: "COMPOSING", progress: 90, error: null, subtitleBurnError: null })
       .where(
         and(
           eq(filmProject.id, id),
@@ -289,12 +289,38 @@ export class FilmRepository extends DrizzleRepository<FilmProject> {
     return rows.length > 0;
   }
 
+  /** 字幕单独重烧抢锁：只允许 DONE / FAILED 进入 COMPOSING，避免与整片合成并发。 */
+  async claimSubtitleCompose(id: string): Promise<boolean> {
+    const rows = await db
+      .update(filmProject)
+      .set({ status: "COMPOSING", progress: 90, error: null, subtitleBurnError: null })
+      .where(and(eq(filmProject.id, id), inArray(filmProject.status, ["DONE", "FAILED"])))
+      .returning({ id: filmProject.id });
+    return rows.length > 0;
+  }
+
+  /** 保存校对后的字幕轨（条目与样式预设）。 */
+  async updateSubtitleTrack(
+    id: string,
+    track: { items: Array<{ end: number; start: number; text: string }>; styleId: string },
+  ): Promise<void> {
+    await db
+      .update(filmProject)
+      .set({ subtitleTrack: parseJsonColumn("filmProject.subtitleTrack", track, id) })
+      .where(eq(filmProject.id, id));
+  }
+
+  /** 记录 / 清除字幕烧录失败原因（非空 =「字幕未烧录」）。 */
+  async setSubtitleBurnError(id: string, error: string | null): Promise<void> {
+    await db.update(filmProject).set({ subtitleBurnError: error }).where(eq(filmProject.id, id));
+  }
+
   /** 合成完成（ISSUE #3867 / #3894）：仅当当前不是终态时写入 —— 取消是用户终态，
    *  不得被合成收口改判 DONE；DONE / FAILED 之间也不再互相改写。 */
   async markDone(id: string, finalVideo: string): Promise<void> {
     await db
       .update(filmProject)
-      .set({ status: "DONE", progress: 100, finalVideo, error: null })
+      .set({ status: "DONE", progress: 100, finalVideo, error: null, subtitleBurnError: null })
       .where(
         and(
           eq(filmProject.id, id),
