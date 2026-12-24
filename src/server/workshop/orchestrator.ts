@@ -3,8 +3,7 @@
 // 供 MCP 工具与（未来的）界面共享调用。仅依赖本目录下的本地模块 +
 // 纯函数模块（script-parser / script-parse / prompt-builder），不触碰
 // `server-only` / `~/env`，故 stdio 与 Next HTTP 双 transport 共用。
-import type { Character, Shot } from "~/lib/workshop/types";
-import { advancePipelineStage } from "~/lib/workshop/types";
+import { advancePipelineStage, type Character, type Shot } from "~/lib/workshop/types";
 import {
   estimateRunCost,
   type CostUnitPrices,
@@ -38,6 +37,7 @@ import {
   resolveOwnerUserId,
   writeProductionRun,
 } from "./production-bridge";
+import { prepareStartRunInput } from "./run-start-workflows";
 import { completeWorkshopLLM, getWorkshopLLMConfig } from "./llm";
 import { runWorkshopScriptBatches } from "./orchestrator-script-batches";
 import * as repo from "./repository";
@@ -185,9 +185,10 @@ export async function startRun(
   if (!state.projectId) {
     throw new Error("会话未绑定项目，没有 run 可启动");
   }
+  const effectiveInput = await prepareStartRunInput(state.projectId, input);
   await bindEpisodeIfGiven(input.episodeId, state.projectId);
   const outcome = await mutateProductionRun(state.projectId, (current) =>
-    runStartDecision(current, input, "mcp"),
+    runStartDecision(current, effectiveInput, "mcp"),
   );
   if (!outcome) {
     throw new Error("会话绑定的项目还没有生产数据（先在工坊产出内容再启动）");

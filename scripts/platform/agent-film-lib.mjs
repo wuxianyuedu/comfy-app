@@ -337,6 +337,8 @@ export function parseSuperjsonEnvelope(payload) {
   // 这里刻意保留 ||：`data` 与 `payload` 都可能是假值（含空串 / 0），一律兜成空快照。
   return (data ?? payload) || {};
 }
+export { describeHttpFailure } from "./agent-film-http-lib.mjs";
+
 /**
  * fetch 失败时的可读归因：把连接类错误从一句 `fetch failed` 变成
  * 「解析到的端口 + 怎么覆盖 + 怎么起应用」。非连接错误原样透传，别乱归因。

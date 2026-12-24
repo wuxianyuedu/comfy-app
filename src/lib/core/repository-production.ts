@@ -26,6 +26,7 @@ export type ProductionInput = {
   title?: string;
   tone?: string;
   type?: string;
+  workflowDefaults?: unknown;
 };
 
 type ProductionWriteValues = Partial<typeof production.$inferInsert> & { id: string };
@@ -61,6 +62,13 @@ function productionWriteValues(data: ProductionInput): ProductionWriteValues {
   }
   if (data.shots !== undefined) {
     values.shots = parseJsonColumn("production.shots", data.shots, data.id);
+  }
+  if (data.workflowDefaults !== undefined) {
+    values.workflowDefaults = parseJsonColumn(
+      "production.workflowDefaults",
+      data.workflowDefaults,
+      data.id,
+    );
   }
   return values;
 }
