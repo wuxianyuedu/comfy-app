@@ -545,19 +545,9 @@
       "reason": "UI 基元判据的**按文件豁免表**（EXEMPT_FILES）"
     },
     {
-      "path": "scripts/ui-primitives/ui-primitives-rules-p38-p58.cjs",
-      "kind": "判据执行者",
-      "reason": "UI 基元判据的规则表分片：P38 ~ P58（元素几何 / 客户端边界 / 帧调度 / 复制反馈 / 入参收窄 …）"
-    },
-    {
       "path": "scripts/ui-primitives/ui-primitives-rules-p59-p66.cjs",
       "kind": "判据执行者",
       "reason": "UI 基元判据的规则表分片：P59 ~ P66（事件收口 / 分页 / 节流 / 忙碌位 / 轮询 …）"
-    },
-    {
-      "path": "scripts/ui-primitives/ui-primitives-rules-p67-p86.cjs",
-      "kind": "判据执行者",
-      "reason": "UI 基元判据的规则表分片：P67 ~ P86（ui 层自身 / 表单与 token / 服务端出口 / 近几批接上的基元）"
     },
     {
       "path": "scripts/ui-primitives/ui-primitives-rules-p87.cjs",

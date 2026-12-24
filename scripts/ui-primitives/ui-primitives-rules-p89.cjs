@@ -34,6 +34,7 @@ module.exports = {
   P89: {
     label:
       "字面字号 text-[<数字>px]（应改用 globals.css 的字号档：text-4xs / text-3xs / text-2xs / text-xs / text-sm / .u-title）",
-    count: (t) => (stripCommentsCached(t).match(LITERAL_FONT_SIZE) ?? []).length,
+    count: (/** @type {string} */ t) =>
+      (stripCommentsCached(t).match(LITERAL_FONT_SIZE) ?? []).length,
   },
 };

@@ -44,6 +44,6 @@ module.exports = {
   P88: {
     label:
       "视图层 host 元素用原生 title=（应走 ~/components/ui/hint 的 <Hint label=…>；与 P82 <Button> 同一条治理线的另一面）",
-    count: (t) => countHostTitle(t).violations,
+    count: (/** @type {string} */ t) => countHostTitle(t).violations,
   },
 };
