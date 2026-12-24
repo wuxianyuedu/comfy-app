@@ -342,6 +342,15 @@ function installViaWinget({
  * 比对的，而「某天 latest 换了」会让同一个提交在两台节点上装出两个不同的 Python。
  */
 
+/**
+ * @param {{
+ *   run?: (cmd: string, args: string[]) => RunResult,
+ *   notes?: string[],
+ *   candidates?: string[],
+ *   probeArgs?: Record<string, string[]>,
+ * }} [opts]
+ * @returns {{ command: string, path: string | null, version: string } | null}
+ */
 export function findPython({
   run: runCmd = run,
   notes = /** @type {string[]} */ ([]),
