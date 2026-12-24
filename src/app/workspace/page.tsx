@@ -12,7 +12,7 @@ import { useOpenServerProject } from "~/components/studio/project-canvas/hooks/u
 import type { WorkspaceView } from "~/components/studio";
 import { WorkspaceViewStack } from "~/components/studio/canvas/WorkspaceViewStack";
 import { globalNavItems, projectTabs } from "~/components/studio/NavItems";
-import { ShellTabs } from "~/components/studio/ShellTabs";
+import { ShellTabs } from "~/components/studio/shell/ShellTabs";
 import type { ModelTestRetryPayload } from "~/components/studio/history/history-detail-derive";
 import {
   deleteProjectEverywhere,

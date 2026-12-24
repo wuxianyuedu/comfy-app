@@ -6,16 +6,16 @@ export type { HomePageProps, RecentProject } from "./HomePage";
 
 /* ── 壳层（规范 §12.1 的目录树 / §12.2 的 barrel 示例里一直写着这两个名字，
  *    本轮才真正落地）── */
-export { AppShell } from "./AppShell";
-export type { AppShellProps } from "./AppShell";
+export { AppShell } from "./shell/AppShell";
+export type { AppShellProps } from "./shell/AppShell";
 export { TopBar } from "./TopBar";
 export type { TopBarProps } from "./TopBar";
-export { CommandPalette } from "./CommandPalette";
-export type { CommandPaletteProps } from "./CommandPalette";
+export { CommandPalette } from "./shell/CommandPalette";
+export type { CommandPaletteProps } from "./shell/CommandPalette";
 /* 视图枚举的权威来源是 `NavItems`（`WorkspaceNav` 退役后不再有第二个入口）。 */
 export type { WorkspaceView } from "./NavItems";
 
-export { WorksGallery } from "./WorksGallery";
+export { WorksGallery } from "./shell/WorksGallery";
 export { ProjectOutputs } from "./canvas/ProjectOutputs";
 
 /* 资源库：素材管理从工坊右栏的计数卡提成项目页签（与本文件同层的一级视图）。 */

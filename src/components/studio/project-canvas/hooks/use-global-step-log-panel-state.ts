@@ -89,13 +89,15 @@ export function useGlobalStepLogPanelState() {
   const statusLabel =
     status === "SUCCEEDED"
       ? "完成"
-      : status === "FAILED"
-        ? "失败"
-        : status === "CANCELLED"
-          ? "已取消"
-          : status === "RUNNING"
-            ? `运行中 ${progress}%`
-            : displayValue(status);
+      : status === "TIMEOUT"
+        ? "超时"
+        : status === "FAILED"
+          ? "失败"
+          : status === "CANCELLED"
+            ? "已取消"
+            : status === "RUNNING"
+              ? `运行中 ${progress}%`
+              : displayValue(status);
   const errorCount = visibleAll.filter((l) => l.level === "error").length;
   const onClear = () => {
     clear();

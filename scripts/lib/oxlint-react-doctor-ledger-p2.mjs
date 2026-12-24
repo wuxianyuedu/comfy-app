@@ -310,7 +310,7 @@ export const reactDoctorLedgerOverridesPart = [
   },
   {
     /* `prefer-dvh-over-vh`：1 份（2026-12-10 探针）。逐字路径，新增文件不继承。 */
-    files: ["src/components/studio/ShellTabs.tsx"],
+    files: ["src/components/studio/shell/ShellTabs.tsx"],
     rules: { "react-doctor/prefer-dvh-over-vh": "off" },
   },
   {

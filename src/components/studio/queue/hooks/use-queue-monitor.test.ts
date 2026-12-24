@@ -538,7 +538,7 @@ describe("useQueueMonitor", () => {
     });
     expect(listInputMock).toHaveBeenLastCalledWith({
       take: 60,
-      status: "SUCCEEDED,FAILED,CANCELLED",
+      status: "SUCCEEDED,FAILED,TIMEOUT,CANCELLED",
     });
   });
 
@@ -579,7 +579,7 @@ describe("useQueueMonitor", () => {
     });
     expect(listInputMock).toHaveBeenLastCalledWith({
       dateFrom: midnight.toISOString(),
-      status: "FAILED",
+      status: "FAILED,TIMEOUT",
       take: 60,
     });
 

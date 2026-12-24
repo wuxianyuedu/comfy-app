@@ -381,8 +381,8 @@ export const taskRouter = createTRPCRouter({
     if (task?.userId !== ctx.user.id) {
       throw new TRPCError({ code: "NOT_FOUND", message: "任务不存在" });
     }
-    if (task.status !== "FAILED") {
-      throw new TRPCError({ code: "BAD_REQUEST", message: "只有失败任务可以重试" });
+    if (task.status !== "FAILED" && task.status !== "TIMEOUT") {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "只有失败或超时任务可以重试" });
     }
     const params = asRecord(task.params) ?? {};
     const created = await taskRepository.createQueued({

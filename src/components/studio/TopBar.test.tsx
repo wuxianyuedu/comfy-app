@@ -9,7 +9,7 @@ import userEvent from "@testing-library/user-event";
 
 import { SidebarProvider } from "~/components/ui/sidebar";
 
-import { AppShell } from "./AppShell";
+import { AppShell } from "./shell/AppShell";
 import { ToastProvider } from "./ToastProvider";
 import { TopBar } from "./TopBar";
 import { useLaunchTimingsEntryStore } from "./logs/launch-timings-entry-store";

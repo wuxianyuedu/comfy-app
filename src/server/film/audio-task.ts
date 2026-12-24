@@ -128,7 +128,7 @@ export async function prepareShotAudio(input: {
       );
       return { audioPath: localPath, error: "" };
     }
-    if (task?.status === "FAILED" || task?.status === "CANCELLED") {
+    if (task?.status === "FAILED" || task?.status === "TIMEOUT" || task?.status === "CANCELLED") {
       const error = "TTS 任务失败";
       await filmShotRepository.patchParams(input.shotId, { audioError: error, audioTaskId: "" });
       await appendFilmLog(input.filmId, "warn", `镜头对白音轨失败，本镜回落图生视频：${error}`);
@@ -185,7 +185,11 @@ export async function syncShotAudio(shots: Array<ShotWithParams>, filmId: string
         writes.push(filmShotRepository.patchParams(shot.id, { audioPath: localPath }));
         writes.push(appendFilmLog(filmId, "success", `镜头对白音轨已就绪：${localPath}`));
       }
-    } else if (task.status === "FAILED" || task.status === "CANCELLED") {
+    } else if (
+      task.status === "FAILED" ||
+      task.status === "TIMEOUT" ||
+      task.status === "CANCELLED"
+    ) {
       writes.push(
         filmShotRepository.patchParams(shot.id, {
           audioError: "TTS 任务失败",

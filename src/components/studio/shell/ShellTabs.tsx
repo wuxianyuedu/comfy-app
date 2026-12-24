@@ -15,7 +15,7 @@
  * 可见，切换器永远在场。
  */
 
-import { useTitleBarTabsActive } from "./hooks/use-title-bar-tabs-active";
+import { useTitleBarTabsActive } from "../hooks/use-title-bar-tabs-active";
 import { TitleBarSlotProvider } from "./TitleBarSlot";
 import { TitleBar } from "./TitleBar";
 

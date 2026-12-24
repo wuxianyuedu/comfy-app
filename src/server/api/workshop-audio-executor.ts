@@ -158,7 +158,7 @@ async function pollAudioTask(
       }
       return { audioUrl, status: "succeeded" };
     }
-    if (row.status === "FAILED" || row.status === "CANCELLED") {
+    if (row.status === "FAILED" || row.status === "TIMEOUT" || row.status === "CANCELLED") {
       return { error: row.error ?? `TTS 任务失败（${row.status}）`, status: "failed" };
     }
     if (Date.now() >= deadline) {

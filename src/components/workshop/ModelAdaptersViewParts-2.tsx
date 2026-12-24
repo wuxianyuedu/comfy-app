@@ -11,7 +11,7 @@ import {
 } from "~/lib/workshop/remote-model-adapter";
 import { effectiveModeContract } from "~/components/workshop/mode-contract/mode-contract-config";
 import { ALL_WORKFLOW_TYPES } from "~/lib/workflow/workflow-types";
-import { WorkspaceFrame } from "~/components/studio/ViewContainer";
+import { WorkspaceFrame } from "~/components/studio/shell/ViewContainer";
 import { PageHeader } from "~/components/ui/page-header";
 import { DataLocationBadge } from "~/components/data-location/DataLocationBadge";
 import { pageHeaderTitle } from "~/components/studio/NavItems";

@@ -1,12 +1,12 @@
 // comfy-cli 的**参数与清洗**（#6444 从 `executor-cli.ts` 拆出）：看门狗窗、
 // 输出节点 id 的清洗，以及 `python -m comfy_cli run …` 的完整参数清单（纯函数）。
 
-import { COMFY_JOB_TIMEOUT_MS } from "../retry-policy";
+import { COMFY_JOB_TIMEOUT_MS, comfyJobAbsoluteTimeoutMs } from "../retry-policy";
 
-/** 看门狗比单任务执行超时更宽一档（多出的 15 分钟留给 ComfyUI 收尾 / 队列排队）。
- *  按工作流独立超时（ISSUE #5378）时以任务值为准，缺省仍是全局档。 */
+/** CLI 看门狗用绝对上限（从提交时刻起的总等待上界），不再另写 `+15 分钟` 常数；
+ *  按工作流独立超时时同样由 retry-policy 的绝对上限派生。 */
 export function cliWatchdogMs(timeoutMs: number | undefined): number {
-  return (timeoutMs ?? COMFY_JOB_TIMEOUT_MS) + 15 * 60 * 1000;
+  return comfyJobAbsoluteTimeoutMs(timeoutMs ?? COMFY_JOB_TIMEOUT_MS);
 }
 
 /** 清洗来自任务 `params` 列的 `outputNodeIds`（部分执行目标，comfy-cli

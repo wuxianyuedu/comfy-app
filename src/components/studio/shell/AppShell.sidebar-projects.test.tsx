@@ -7,8 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import { AppShell } from "./AppShell";
-import { ToastProvider } from "./ToastProvider";
-import { tabKey, type ViewTab } from "./canvas/workspace-tabs";
+import { ToastProvider } from "../ToastProvider";
+import { tabKey, type ViewTab } from "../canvas/workspace-tabs";
 import { renameProject } from "~/lib/project-canvas/canvas-store";
 
 /* CommandPalette 新增的「其他」组用 useRouter 导航：测试环境没有 App Router 上下文，按

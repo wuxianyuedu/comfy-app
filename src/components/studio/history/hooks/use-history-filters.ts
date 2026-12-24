@@ -66,7 +66,8 @@ export function useHistoryFilters(args: {
   const listInput = useMemo(
     () => ({
       take: PAGE_SIZE,
-      status: filter === "ALL" ? HISTORY_TASK_STATUSES : filter,
+      status:
+        filter === "ALL" ? HISTORY_TASK_STATUSES : filter === "FAILED" ? "FAILED,TIMEOUT" : filter,
       countStatus: HISTORY_TASK_STATUSES,
       order: sort,
       ...(projectFilter === "" ? {} : { projectId: projectFilter }),

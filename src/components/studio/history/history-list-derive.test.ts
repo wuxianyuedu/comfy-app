@@ -49,6 +49,11 @@ describe("filterTasks", () => {
     expect(out.map((t) => t.id)).toEqual(["b"]);
   });
 
+  it("失败档同时包含显式 TIMEOUT 终态", () => {
+    const out = filterTasks([...tasks, task("c", "TIMEOUT", daysAgo(0))], "FAILED");
+    expect(out.map((t) => t.id)).toEqual(["b", "c"]);
+  });
+
   it("无命中返回空数组", () => {
     expect(filterTasks(tasks, "CANCELLED")).toEqual([]);
   });

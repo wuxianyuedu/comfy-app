@@ -127,8 +127,8 @@ export function createTaskReadsSection(db: TaskRepoDb) {
       const today = todayStartedAt.toISOString();
       const rows = await db
         .select({
-          failedToday: sql<number>`count(*) filter (where ${task.status} = 'FAILED' and ${task.finishedAt} >= ${today})`,
-          queued: sql<number>`count(*) filter (where ${task.status} not in ('RUNNING', 'SUCCEEDED', 'FAILED', 'CANCELLED'))`,
+          failedToday: sql<number>`count(*) filter (where ${task.status} in ('FAILED', 'TIMEOUT') and ${task.finishedAt} >= ${today})`,
+          queued: sql<number>`count(*) filter (where ${task.status} not in ('RUNNING', 'SUCCEEDED', 'FAILED', 'TIMEOUT', 'CANCELLED'))`,
           running: sql<number>`count(*) filter (where ${task.status} = 'RUNNING')`,
           succeededToday: sql<number>`count(*) filter (where ${task.status} = 'SUCCEEDED' and ${task.finishedAt} >= ${today})`,
         })

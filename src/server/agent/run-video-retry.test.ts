@@ -96,3 +96,37 @@ describe("decideVideoRetry", () => {
     expect(decision?.kind === "retry" ? decision.summary : "").toContain("镜头 2：原因未记录");
   });
 });
+
+describe("decideVideoRetry · TIMEOUT 镜头", () => {
+  const timeoutShots = (attempts: Record<string, number>) =>
+    decideVideoRetry(
+      [
+        shot({ id: "a", order: 0 }),
+        shot({
+          id: "b",
+          order: 1,
+          params: { videoError: "生成超时", videoNonRetryable: false },
+          status: "TIMEOUT",
+        }),
+        shot({ id: "c", order: 2 }),
+      ],
+      attempts,
+    );
+
+  it("局中重试摘要写「部分超时」并列出超时原因", () => {
+    const decision = timeoutShots({ a: 1, b: 1, c: 1 });
+    expect(decision?.kind).toBe("retry");
+    const summary = decision?.kind === "retry" ? decision.summary : "";
+    expect(summary).toContain("逐镜视频部分超时");
+    expect(summary).toContain("镜头 2：生成超时");
+    expect(summary).toContain("只重跑失败或超时镜头");
+  });
+
+  it("次数用尽判失败时写「视频生成超时」", () => {
+    const decision = timeoutShots({ b: 3 });
+    expect(decision?.kind).toBe("fail");
+    const error = decision?.kind === "fail" ? decision.error : "";
+    expect(error).toContain("镜头 2 视频生成超时：生成超时");
+    expect(error).toContain("不会自动重试");
+  });
+});

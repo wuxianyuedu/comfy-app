@@ -37,7 +37,7 @@ const PAGE_HEADER_CONSUMERS = [
    * 浏览版退役后，壳上挂的就是这一份（`studio/ModelLibrary`）。 */
   "src/components/studio/models/ModelLibrary.tsx",
   "src/components/studio/canvas/ProjectOutputs.tsx",
-  "src/components/studio/WorksGallery.tsx",
+  "src/components/studio/shell/WorksGallery.tsx",
   "src/components/studio/history/HistoryList.tsx",
   "src/components/studio/library/ResourceLibrary.tsx",
   "src/components/studio/queue/QueueMonitorView.tsx",

@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
-import { AppShell } from "~/components/studio/AppShell";
+import { AppShell } from "~/components/studio/shell/AppShell";
 import { ToastProvider } from "~/components/studio/ToastProvider";
-import { WorksGallery } from "~/components/studio/WorksGallery";
-import { projectScene, useSeededProjects } from "../../../.storybook/screen-frame";
+import { WorksGallery } from "~/components/studio/shell/WorksGallery";
+import { projectScene, useSeededProjects } from "../../../../.storybook/screen-frame";
 import { tabKey, type ViewTab } from "~/components/studio/canvas/workspace-tabs";
 
 /**

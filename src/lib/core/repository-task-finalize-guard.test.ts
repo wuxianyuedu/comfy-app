@@ -47,7 +47,7 @@ describe("taskRepository.updateProgress —— 只在非终态行生效", () => 
     expect(row.status).toBe("RUNNING");
   });
 
-  it.for(["SUCCEEDED", "FAILED", "CANCELLED"])(
+  it.for(["SUCCEEDED", "FAILED", "TIMEOUT", "CANCELLED"])(
     "%s 行：进度回写被丢弃，状态不被改回 RUNNING",
     async (terminal) => {
       seedTask(tdb, { id: "t-done", userId: "u1", status: terminal });
@@ -72,7 +72,7 @@ describe("taskRepository.markRunning —— 只在非终态行生效", () => {
     expect(row.promptId).toBe("pid-1");
   });
 
-  it.for(["SUCCEEDED", "FAILED", "CANCELLED"])(
+  it.for(["SUCCEEDED", "FAILED", "TIMEOUT", "CANCELLED"])(
     "%s 行：promptId 回传被丢弃 —— reaper 已判孤儿就不再复活它",
     async (terminal) => {
       seedTask(tdb, { id: "t-done", userId: "u1", status: terminal });
@@ -126,5 +126,20 @@ describe("taskRepository.createQueuedForShotIfNoActive —— 同镜头活动任
     });
     const created = await taskRepository.createQueuedForShotIfNoActive(base);
     expect(created?.status).toBe("QUEUED");
+  });
+});
+
+describe("taskRepository.finalizeTimeout —— 显式超时终态", () => {
+  it("落 TIMEOUT + 原因 + finishedAt，终态行不再被后续失败改写", async () => {
+    seedTask(tdb, { id: "t-timeout", userId: "u1", status: "RUNNING" });
+    await expect(taskRepository.finalizeTimeout("t-timeout", "生成超时")).resolves.toBe("written");
+    const row = tdb.$tables.tasks.find((t) => t.id === "t-timeout")!;
+    expect(row.status).toBe("TIMEOUT");
+    expect(row.error).toBe("生成超时");
+    expect(row.finishedAt).toBeTruthy();
+    await expect(taskRepository.finalizeFailure("t-timeout", "迟到的失败")).resolves.toBe(
+      "skipped-terminal",
+    );
+    expect(row.status).toBe("TIMEOUT");
   });
 });

@@ -222,6 +222,11 @@ export const STATUS_BADGE: Record<ShotStatus, { bg: string; label: string; text:
     text: "text-destructive",
     label: "失败",
   },
+  TIMEOUT: {
+    bg: "bg-destructive/10",
+    text: "text-destructive",
+    label: "超时",
+  },
 };
 
 export const STAGE_LABEL: Record<FilmStatus, string> = {
@@ -298,7 +303,8 @@ export function filmPreviewSummary(film: Film | null): {
   totalShotCount: number;
 } {
   const totalShotCount = film?.shots.length ?? 0;
-  const failedShotCount = film?.shots.filter((shot) => shot.status === "FAILED").length ?? 0;
+  const failedShotCount =
+    film?.shots.filter((shot) => shot.status === "FAILED" || shot.status === "TIMEOUT").length ?? 0;
   return {
     failedShotCount,
     partialFailed: film?.status === "DONE" && failedShotCount > 0,

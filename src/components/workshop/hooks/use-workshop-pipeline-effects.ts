@@ -135,7 +135,11 @@ export function useWorkshopTaskRecovery(input: {
         }
         return;
       }
-      if (snapshot.status === "FAILED" || snapshot.status === "CANCELLED") {
+      if (
+        snapshot.status === "FAILED" ||
+        snapshot.status === "TIMEOUT" ||
+        snapshot.status === "CANCELLED"
+      ) {
         patchIfOwned(isVideo ? { clipStatus: "failed" } : { status: "failed" });
         if (snapshot.error !== undefined && snapshot.error !== "") {
           const detail = snapshot.error;

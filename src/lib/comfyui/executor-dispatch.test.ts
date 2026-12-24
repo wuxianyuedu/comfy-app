@@ -26,7 +26,7 @@ vi.mock("./executor-cli", async (importOriginal) => {
   return { ...actual, executeViaComfyCli: vi.fn() };
 });
 vi.mock("./executor-ws", () => ({ connect: vi.fn() }));
-vi.mock("./executor-finalize", () => ({ finalizeFailure: vi.fn() }));
+vi.mock("./executor-finalize", () => ({ finalizeFailure: vi.fn(), failTimeout: vi.fn() }));
 vi.mock("./client", () => ({ getComfyQueue: vi.fn(() => Promise.resolve(null)) }));
 /* Next 侧兜底会 dynamic import barrel；这里让它失败，用来验「未注入」那条路。 */
 vi.mock("../core/repository", () => {

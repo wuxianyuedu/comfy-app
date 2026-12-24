@@ -484,7 +484,7 @@ export class TaskRepository extends DrizzleRepository<Task> {
 
   finalizeFailure: TaskRepoImpl["finalizeFailure"] = (taskId, error, validationErrors) =>
     impl.finalizeFailure(taskId, error, validationErrors);
-
+  finalizeTimeout: TaskRepoImpl["finalizeTimeout"] = impl.finalizeTimeout;
   /** 宿主死亡后由回收器代收口它的排队行（ISSUE #4604）：归属例外的第二处，
    *  守卫只认 QUEUED+host，理由与边界见 impl 同名方法。 */
   finalizeHostQueuedFailure: TaskRepoImpl["finalizeHostQueuedFailure"] = (taskId, error) =>

@@ -26,7 +26,7 @@ vi.mock("./runner-state", () => ({
   state: () => ({}),
   log: vi.fn(),
 }));
-vi.mock("./executor-finalize", () => ({ complete: vi.fn(), fail: vi.fn() }));
+vi.mock("./executor-finalize", () => ({ complete: vi.fn(), fail: vi.fn(), failTimeout: vi.fn() }));
 vi.mock("~/lib/core/logger", () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
