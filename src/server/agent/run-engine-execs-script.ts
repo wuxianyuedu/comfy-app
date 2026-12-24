@@ -3,6 +3,7 @@
 // 分镜 / 剧本评审 / 剧本返修。每个执行器只做一件事，写回走 `patchContent`。
 
 import { logger } from "~/lib/core/logger";
+import { shotLabel } from "~/lib/workshop/shot-label";
 import { productionRepository } from "~/lib/core/repository-production";
 import { completeLLM, completeLLMStructured, getLLMConfig } from "~/lib/llm/server";
 import { buildScriptMarkdownMessages } from "~/lib/llm/prompts";
@@ -254,7 +255,7 @@ export async function execStoryboard(
         .filter((n) => n !== "" && !linked.some((c) => c.name === n));
       if (unmatched.length > 0) {
         logger.warn(
-          `分镜第 ${i + 1} 镜的出场角色名未匹配到角色卡：${[...new Set(unmatched)].join("、")}`,
+          `分镜第 ${shotLabel(i + 1)} 镜的出场角色名未匹配到角色卡：${[...new Set(unmatched)].join("、")}`,
         );
       }
       const characterIds = linked
@@ -263,7 +264,7 @@ export async function execStoryboard(
       const linkedFull = matchedCharacters(names, fullCharacters);
       const base = {
         id: workshopUid("shot"),
-        index: i,
+        index: Number(shotLabel(i + 1)),
         sceneId: "",
         sceneHeading: it.sceneHeading,
         shotType: it.shotType,
