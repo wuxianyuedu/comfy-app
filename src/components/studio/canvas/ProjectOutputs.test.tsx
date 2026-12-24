@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import { ProjectOutputs } from "./ProjectOutputs";
-import type { ProjectOutputItem } from "./hooks/use-project-outputs";
+import type { ProjectOutputItem } from "../hooks/use-project-outputs";
 
 function makeOutputs(n: number): Array<ProjectOutputItem> {
   return Array.from<ProjectOutputItem, ProjectOutputItem>({ length: n }, (_, i) => ({
@@ -36,7 +36,7 @@ const state = vi.hoisted(() => ({
   loading: false,
   error: null as string | null,
 }));
-vi.mock("./hooks/use-project-outputs", () => ({
+vi.mock("../hooks/use-project-outputs", () => ({
   useProjectOutputs: () => ({
     outputs: outputsMock(),
     loading: state.loading,

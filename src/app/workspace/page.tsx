@@ -10,7 +10,7 @@ import { useWorkspaceOpenProjectEvent } from "~/components/studio/hooks/use-work
 import { useGenerationPauseState } from "~/components/studio/queue/hooks/use-generation-pause-state";
 import { useOpenServerProject } from "~/components/studio/project-canvas/hooks/use-open-server-project";
 import type { WorkspaceView } from "~/components/studio";
-import { WorkspaceViewStack } from "~/components/studio/WorkspaceViewStack";
+import { WorkspaceViewStack } from "~/components/studio/canvas/WorkspaceViewStack";
 import { globalNavItems, projectTabs } from "~/components/studio/NavItems";
 import { ShellTabs } from "~/components/studio/ShellTabs";
 import type { ModelTestRetryPayload } from "~/components/studio/history/history-detail-derive";

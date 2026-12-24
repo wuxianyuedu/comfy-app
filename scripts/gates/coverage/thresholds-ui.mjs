@@ -369,7 +369,7 @@ export const COVERAGE_THRESHOLDS = {
   /* ── 体检清单 ⑨ 第三刀 · 错误信封（台账 E8）带出的三个 router ────────
    * 门槛取这批用例的实测值向下取整到 5；`workflow-model.ts` / `generate.ts`
    * 实测满档就登记满档（覆盖率只在**全量**这一档判，见 §11.7）。 */
-  "src/components/studio/workspace-tabs.ts": {
+  "src/components/studio/canvas/workspace-tabs.ts": {
     lines: 97,
     functions: 100,
     statements: 95,

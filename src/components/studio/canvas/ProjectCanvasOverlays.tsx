@@ -3,18 +3,18 @@
 import type { Dispatch, SetStateAction } from "react";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import type { ProductionProgress } from "~/lib/production/progress";
-import { CanvasProgressIndicator } from "./project-canvas/CanvasProgressIndicator";
-import { CanvasPanelToolbar, type CanvasPanelType } from "./project-canvas/CanvasPanelToolbar";
-import { MaterialLibraryPanel } from "./project-canvas/MaterialLibraryPanel";
-import { HistoryPanel } from "./project-canvas/HistoryPanel";
+import { CanvasProgressIndicator } from "../project-canvas/CanvasProgressIndicator";
+import { CanvasPanelToolbar, type CanvasPanelType } from "../project-canvas/CanvasPanelToolbar";
+import { MaterialLibraryPanel } from "../project-canvas/MaterialLibraryPanel";
+import { HistoryPanel } from "../project-canvas/HistoryPanel";
 import { ProjectSettingsButton, ProjectSettingsDrawer } from "./ProjectCanvasSettings";
-import { GlobalStepLogPanel } from "./project-canvas/GlobalStepLogPanel";
-import { CanvasContextMenu } from "./project-canvas/CanvasContextMenu";
-import { CanvasToolbar } from "./project-canvas/CanvasToolbar";
-import { EmptyCanvasHint } from "./project-canvas/EmptyCanvasHint";
+import { GlobalStepLogPanel } from "../project-canvas/GlobalStepLogPanel";
+import { CanvasContextMenu } from "../project-canvas/CanvasContextMenu";
+import { CanvasToolbar } from "../project-canvas/CanvasToolbar";
+import { EmptyCanvasHint } from "../project-canvas/EmptyCanvasHint";
 import { historyTemplateDisplayName } from "~/lib/project-canvas/canvas-helpers";
-import type { useCanvasMenu } from "./project-canvas/hooks/use-canvas-menu";
-import type { useCanvasDrop } from "./project-canvas/hooks/use-canvas-drop";
+import type { useCanvasMenu } from "../project-canvas/hooks/use-canvas-menu";
+import type { useCanvasDrop } from "../project-canvas/hooks/use-canvas-drop";
 
 export const ProjectCanvasOverlays = ({
   activePanel,

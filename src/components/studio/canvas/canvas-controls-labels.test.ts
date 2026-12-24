@@ -15,7 +15,7 @@ import { CANVAS_CONTROLS_ARIA_LABELS } from "./canvas-controls-labels";
 
 const ROOT = process.cwd();
 const CANVASES = [
-  "src/components/studio/ProjectCanvas.tsx",
+  "src/components/studio/canvas/ProjectCanvas.tsx",
   "src/components/studio/workflow-editor/WorkflowEditorCanvas.tsx",
 ];
 

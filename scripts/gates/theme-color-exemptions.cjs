@@ -199,7 +199,7 @@ const EXEMPT_TABLES = [
       "**底色**不再写死透明色 —— 由 `kindTint()` 的 color-mix 现取",
   },
   {
-    file: "src/components/studio/ProjectCanvas.tsx",
+    file: "src/components/studio/canvas/ProjectCanvas.tsx",
     exports: [],
     reason: "MiniMap 的未知节点兜底色，与 canvas-types 的 NODE_META.color 同一张类别色表",
   },

@@ -7,17 +7,17 @@
 import { useState } from "react";
 import { Settings, X } from "lucide-react";
 
-import { useDebugMode } from "./canvas/hooks/use-canvas-settings";
-import { useDebugStore } from "./debug/debug-store";
+import { useDebugMode } from "./hooks/use-canvas-settings";
+import { useDebugStore } from "../debug/debug-store";
 import { Hint } from "~/components/ui/hint";
 import { Sheet, SheetContent, SheetTitle } from "~/components/ui/sheet";
 import { Button } from "~/components/ui/button";
 import { Switch } from "~/components/ui/switch";
 import { FieldLabel } from "~/components/ui/field";
-import { ProjectFilmOutputSection } from "./project-canvas/ProjectFilmOutputSection";
-import { ProjectWorkflowDefaultsSection } from "./project-canvas/ProjectWorkflowDefaultsSection";
-import { useProjectFilmOutput } from "./project-canvas/hooks/use-project-film-output";
-import { useProjectWorkflowDefaults } from "./project-canvas/hooks/use-project-workflow-defaults";
+import { ProjectFilmOutputSection } from "../project-canvas/ProjectFilmOutputSection";
+import { ProjectWorkflowDefaultsSection } from "../project-canvas/ProjectWorkflowDefaultsSection";
+import { useProjectFilmOutput } from "../project-canvas/hooks/use-project-film-output";
+import { useProjectWorkflowDefaults } from "../project-canvas/hooks/use-project-workflow-defaults";
 import { getActiveId } from "~/lib/project-canvas/canvas-store";
 
 /* ── 开关（内联，镜像 CanvasSettingsPanel 的 ToggleRow 观感） ── */

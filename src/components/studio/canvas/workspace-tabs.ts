@@ -11,7 +11,7 @@ import {
   makeTransientJudge,
   type TransientJudge,
   type WorkspaceView,
-} from "./NavItems";
+} from "../NavItems";
 
 /** 首页视图 id —— 固定页签，不可关闭。 */
 export const HOME_VIEW: WorkspaceView = "home";

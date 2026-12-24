@@ -63,7 +63,7 @@ const EXTRA_SURFACES = [
   {
     id: "project-gate",
     label: "项目入口闸",
-    files: ["src/components/studio/ProjectGate.tsx"],
+    files: ["src/components/studio/canvas/ProjectGate.tsx"],
   },
 ];
 
