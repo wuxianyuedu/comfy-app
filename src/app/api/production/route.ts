@@ -101,6 +101,9 @@ function productionPatchFrom(
   if (typeof production.scriptMarkdown === "string") {
     patch.scriptMarkdown = production.scriptMarkdown;
   }
+  if (production.output !== undefined) {
+    patch.output = production.output;
+  }
   if (Array.isArray(production.shots)) {
     const existingShots = existing && Array.isArray(existing.shots) ? existing.shots : [];
     patch.shots = inheritDerivedFields(production.shots, existingShots, SHOT_DERIVED_FIELDS);

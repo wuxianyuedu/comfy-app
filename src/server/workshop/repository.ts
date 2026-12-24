@@ -3,6 +3,7 @@
 import { desc, eq, sql } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
 import { asRecord } from "~/lib/is-record";
+import { normalizeFilmOutputSpec } from "~/lib/film/film-output";
 import { isProjectType } from "~/lib/workshop/types";
 import type { Character, PipelineStageId, Scene, Shot } from "~/lib/workshop/types";
 import {
@@ -80,6 +81,7 @@ function contentOf(state: WorkshopSessionState): SessionContent {
     logline: state.meta.logline,
     visualBible: state.meta.visualBible ?? "",
     negativeExtra: state.meta.negativeExtra ?? "",
+    output: normalizeFilmOutputSpec(state.meta.output),
     scriptMarkdown: state.meta.scriptMarkdown ?? "",
     scenes: state.scenes,
     characters: state.characters,
@@ -103,6 +105,7 @@ function applyContentToState(
       logline: content.logline,
       visualBible: content.visualBible,
       negativeExtra: content.negativeExtra,
+      output: content.output,
       scriptMarkdown: content.scriptMarkdown,
     },
     scenes: content.scenes,
@@ -123,6 +126,7 @@ export function rowToState(row: WorkshopSession): WorkshopSessionState {
       logline: row.logline,
       visualBible: row.visualBible,
       negativeExtra: row.negativeExtra,
+      output: normalizeFilmOutputSpec(undefined),
       scriptMarkdown: row.scriptMarkdown,
     },
     scenes: isSceneArray(row.scenes) ? row.scenes : [],

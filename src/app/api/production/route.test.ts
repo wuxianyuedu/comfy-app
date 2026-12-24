@@ -84,6 +84,20 @@ describe("PUT /api/production", () => {
     expect(got?.progress).toEqual({ stage: "storyboard", rendered: false });
   });
 
+  it("output 随 production 落库，窄写入缺键时不动已有成片规格", async () => {
+    const output = { ratio: "9:16 竖屏", clarity: "1080p", fps: 30 };
+    const res = await PUT(putRequest({ project: "proj_1", production: { title: "T", output } }));
+    expect(res.status).toBe(200);
+    let got = await productionRepository.getForUser("u1", "proj_1");
+    expect(got?.output).toEqual(output);
+
+    const res2 = await PUT(putRequest({ project: "proj_1", production: { title: "T2" } }));
+    expect(res2.status).toBe(200);
+    got = await productionRepository.getForUser("u1", "proj_1");
+    expect(got?.title).toBe("T2");
+    expect(got?.output).toEqual(output);
+  });
+
   it("ifUpdatedAt 与当前版本不符 → 回 stale:true 且不覆盖他人写入（ISSUE #5208）", async () => {
     await productionRepository.upsertForUser("u1", {
       id: "proj_1",

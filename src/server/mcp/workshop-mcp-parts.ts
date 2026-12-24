@@ -116,10 +116,18 @@ const composeFinalInputSchema = {
     .boolean()
     .optional()
     .describe("是否经应用内成片管线合成 mp4，默认 false（只写出合成清单）"),
+  encodeProfile: z
+    .enum(["master", "review"])
+    .optional()
+    .describe("编码档：master 母版（crf 17 / preset slow，默认）/ review 审片（crf 20 / medium）"),
   resolution: z
     .string()
     .optional()
-    .describe("成片分辨率：1k/2k/4k，或别名 720p/1080p/1440p/2160p/4K；默认 16:9 1k"),
+    .describe("成片分辨率：1k/2k/4k，或别名 720p/1080p/1440p/2160p/4K；默认 16:9 1080p"),
+  interpolate: z
+    .boolean()
+    .optional()
+    .describe("是否显式开启 minterpolate 运动插帧；默认 false（按输出帧率做帧保持）"),
   fps: z
     .number()
     .int()
@@ -168,7 +176,7 @@ export function registerWorkshopComposeTool(
     {
       title: "成片合成",
       description:
-        "把分镜按序交给应用内成片管线（composeFilm）：写出合成清单（JSON）；render=true 时后台合成 mp4，可指定 resolution/fps 与 audio（dialogue/bgm/loudnorm），片段统一转码，保留并混入对白音轨，并带字幕/BGM、ffprobe 质量闸、交付自检与黑帧/静音观感自检（audit 随结果回包）；会话级 BGM/字幕由 workshop_set_bgm / workshop_set_subtitles 配置。" +
+        "把分镜按序交给应用内成片管线（composeFilm）：写出合成清单（JSON）；render=true 时后台合成 mp4，可指定 resolution/fps/encodeProfile/interpolate 与 audio（dialogue/bgm/loudnorm），片段统一转码，保留并混入对白音轨，并带字幕/BGM、ffprobe 质量闸、交付自检与黑帧/静音观感自检（audit 随结果回包）；会话级 BGM/字幕由 workshop_set_bgm / workshop_set_subtitles 配置。" +
         "缺镜默认严格报错且不产出（回包里列出缺镜镜号与原因）；提交即回 taskId，结果用 workshop_poll_task 等待或查询。",
       inputSchema: composeFinalInputSchema,
     },
@@ -177,7 +185,9 @@ export function registerWorkshopComposeTool(
         const submitted = await media.submitCompose({
           sessionId: args.sessionId,
           render: args.render,
+          encodeProfile: args.encodeProfile,
           resolution: args.resolution,
+          interpolate: args.interpolate,
           fps: args.fps,
           strict: args.strict,
           title: args.title,

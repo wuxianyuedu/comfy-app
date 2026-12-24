@@ -84,6 +84,11 @@ export const workshopDraft = sqliteTable(
       .notNull()
       .default("[]")
       .$type<JsonColumnType<"workshopDraft.shots">>(),
+    /** 项目级成片规格（比例 / 清晰度 / 输出帧率）。 */
+    output: text("output", { mode: "json" })
+      .notNull()
+      .default("{}")
+      .$type<JsonColumnType<"workshopDraft.output">>(),
     createdAt: dateNotNull("createdAt")
       .notNull()
       .$defaultFn(() => new Date()),
@@ -150,6 +155,11 @@ export const production = sqliteTable(
       .notNull()
       .default("{}")
       .$type<JsonColumnType<"production.workflowDefaults">>(),
+    /** 项目级成片规格（比例 / 清晰度 / 输出帧率）；建片与自主 run 缺省取它。 */
+    output: text("output", { mode: "json" })
+      .notNull()
+      .default("{}")
+      .$type<JsonColumnType<"production.output">>(),
     createdAt: dateNotNull("createdAt")
       .notNull()
       .$defaultFn(() => new Date()),

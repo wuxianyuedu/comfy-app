@@ -104,9 +104,6 @@ export function useFilmStudioCreate({
       () =>
         vanillaApi.film.createFromProject.mutate({
           projectId: activeProjectId,
-          size,
-          fps,
-          framesPerShot: frames,
           subtitleOn,
           bgmName,
           bgmVolume,
@@ -121,9 +118,6 @@ export function useFilmStudioCreate({
   }, [
     activeProjectId,
     projectShotCount,
-    size,
-    fps,
-    frames,
     subtitleOn,
     bgmName,
     bgmVolume,

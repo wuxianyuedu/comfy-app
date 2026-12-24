@@ -1,4 +1,5 @@
 import type { FilmAudit } from "./film-audit";
+import type { FilmEncodeProfileId } from "~/lib/film/film-output";
 
 export type ComposeFilmAudioOptions = {
   /** BGM 闪避（对白下自动衰减）；默认 true。 */
@@ -19,6 +20,10 @@ export type ComposeFilmAudioOptions = {
 
 export type ComposeFilmOptions = {
   audio?: ComposeFilmAudioOptions;
+  /** 编码档：缺省母版档（crf 17 / preset slow），review 为审片档（crf 20 / medium）。 */
+  encodeProfile?: FilmEncodeProfileId;
+  /** 显式要求运动插帧（minterpolate）；默认 false，按输出 fps 做帧保持。 */
+  interpolate?: boolean;
 };
 
 export type ComposeFilmResult = {

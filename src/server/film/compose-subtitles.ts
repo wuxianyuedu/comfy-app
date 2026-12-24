@@ -9,6 +9,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 
 import { filmRepository } from "~/lib/core/repository";
+import type { FilmEncodeProfileId } from "~/lib/film/film-output";
 import { filmsRoot } from "~/lib/media/output-paths";
 import { INLINE_SNIPPET_MAX, clampText } from "~/lib/text-clamp";
 import {
@@ -116,11 +117,12 @@ export async function writeSubtitleArtifact(
 export async function burnSubtitlesOntoVideo(args: {
   artifacts: SubtitleArtifacts;
   basePath: string;
+  encodeProfile?: FilmEncodeProfileId;
   film: SubtitleFilmRow;
   finalPath: string;
   id: string;
 }): Promise<void> {
-  const { artifacts, basePath, film, finalPath, id } = args;
+  const { artifacts, basePath, encodeProfile, film, finalPath, id } = args;
   if (!film.subtitleOn || artifacts.cues.length === 0 || artifacts.fullSrt === "") {
     await filmRepository.setSubtitleBurnError(id, null);
     await fs.copyFile(basePath, finalPath);
@@ -130,6 +132,7 @@ export async function burnSubtitlesOntoVideo(args: {
   const preset = subtitleStylePreset(artifacts.styleId);
   const res = await runFFmpeg(
     buildSubtitleBurnArgs({
+      encodeProfile,
       forceStyle: buildSubtitleForceStyle(preset),
       input: basePath,
       output: finalPath,

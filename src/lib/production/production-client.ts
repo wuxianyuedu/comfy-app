@@ -5,6 +5,7 @@
 // 与 draft-sync-client 同款：静默失败，localStorage 仍是即时缓存，下次再补推。
 import { withQuery } from "~/lib/query-string";
 import { isRecord } from "~/lib/is-record";
+import { normalizeFilmOutputSpec, type FilmOutputSpec } from "~/lib/film/film-output";
 import { normalizeProductionProgress, type ProductionProgress } from "~/lib/production/progress";
 import { fetchWithTimeout } from "~/lib/network/fetch-with-timeout";
 
@@ -12,6 +13,8 @@ import { fetchWithTimeout } from "~/lib/network/fetch-with-timeout";
 export type ProductionPayload = {
   characters: Array<unknown>;
   logline: string;
+  /** 项目级成片规格（比例 / 清晰度 / 输出帧率）。 */
+  output?: FilmOutputSpec;
   /** 完成状态单一来源（Phase 4 / 设计 §7）：阶段游标 + rendered。 */
   progress: ProductionProgress;
   scenes: Array<unknown>;
@@ -71,6 +74,7 @@ function normalizeProductionData(raw: Record<string, unknown>): ProductionData {
     ...raw,
     characters: Array.isArray(raw.characters) ? raw.characters : [],
     logline: typeof raw.logline === "string" ? raw.logline : "",
+    output: normalizeFilmOutputSpec(raw.output),
     progress: normalizeProductionProgress(raw.progress),
     scenes: Array.isArray(raw.scenes) ? raw.scenes : [],
     scriptMarkdown: typeof raw.scriptMarkdown === "string" ? raw.scriptMarkdown : "",

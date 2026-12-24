@@ -1,3 +1,4 @@
+import type { FilmEncodeProfileId } from "~/lib/film/film-output";
 import type { FilmAudit } from "./film-audit";
 
 export type WorkshopComposeInput = {
@@ -12,7 +13,9 @@ export type WorkshopComposeInput = {
     ttsWorkflowId?: string | null;
     wordSubtitleOn?: boolean;
   };
+  encodeProfile?: FilmEncodeProfileId;
   fps?: number;
+  interpolate?: boolean;
   resolution?: string;
   strict?: boolean;
   title?: string;

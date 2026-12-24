@@ -14,7 +14,9 @@ import { Sheet, SheetContent, SheetTitle } from "~/components/ui/sheet";
 import { Button } from "~/components/ui/button";
 import { Switch } from "~/components/ui/switch";
 import { FieldLabel } from "~/components/ui/field";
+import { ProjectFilmOutputSection } from "./project-canvas/ProjectFilmOutputSection";
 import { ProjectWorkflowDefaultsSection } from "./project-canvas/ProjectWorkflowDefaultsSection";
+import { useProjectFilmOutput } from "./project-canvas/hooks/use-project-film-output";
 import { useProjectWorkflowDefaults } from "./project-canvas/hooks/use-project-workflow-defaults";
 import { getActiveId } from "~/lib/project-canvas/canvas-store";
 
@@ -59,6 +61,7 @@ export const ProjectSettingsDrawer = ({ onClose }: { onClose: () => void }) => {
   const toggleDebugMode = useDebugStore((state) => state.toggleDebugMode);
   const { debugMode: logPanelMode, setDebugMode: setLogPanelMode } = useDebugMode();
   const [projectId] = useState<string | null>(() => getActiveId());
+  const filmOutput = useProjectFilmOutput(projectId);
   const workflowDefaults = useProjectWorkflowDefaults(projectId);
 
   /* 抽屉走 ui/sheet（规范 16 §16.2.3 P2）：Esc 关闭、点遮罩关闭、遮罩让出
@@ -100,6 +103,7 @@ export const ProjectSettingsDrawer = ({ onClose }: { onClose: () => void }) => {
 
         {/* Body */}
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+          <ProjectFilmOutputSection state={filmOutput} />
           <ProjectWorkflowDefaultsSection state={workflowDefaults} />
           <h3 className="text-ink-soft text-2xs px-1 font-semibold tracking-wider uppercase">
             调试
@@ -127,7 +131,7 @@ export const ProjectSettingsDrawer = ({ onClose }: { onClose: () => void }) => {
 
         {/* Footer */}
         <div className="border-border-strong text-ink-muted text-2xs flex shrink-0 items-center justify-between gap-2 border-t px-4 py-3">
-          <span>默认工作流存项目；调试开关保存在本浏览器</span>
+          <span>成片规格与默认工作流存项目；调试开关保存在本浏览器</span>
         </div>
       </SheetContent>
     </Sheet>

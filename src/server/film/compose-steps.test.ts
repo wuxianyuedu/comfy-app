@@ -73,6 +73,20 @@ describe("buildSegmentVf", () => {
     expect(vf).toContain("pad=1280:720:(1280-iw)/2:(720-ih)/2");
     expect(vf).toContain("fps=24");
     expect(vf).not.toContain("fade=");
+    expect(vf).not.toContain("minterpolate");
+  });
+  it("显式 interpolate 才走 minterpolate 插帧；默认 fps 滤镜做帧保持", () => {
+    const held = buildSegmentVf({ width: 1920, height: 1080, fps: 24, duration: 3 });
+    expect(held).toContain("setsar=1,fps=24");
+    const interpolated = buildSegmentVf({
+      width: 1920,
+      height: 1080,
+      fps: 24,
+      duration: 3,
+      interpolate: true,
+    });
+    expect(interpolated).toContain("minterpolate=fps=24:mi_mode=mci");
+    expect(interpolated).not.toContain(",fps=24");
   });
   it("显式传入 fadeIn / fadeOut 才拼淡变，起点按时长钳制并保留两位小数", () => {
     const vf = buildSegmentVf({
@@ -191,6 +205,17 @@ describe("buildNormalizeArgs", () => {
       without.filter((_, i) => i !== vfIdx + 1),
     );
   });
+
+  it("默认母版档显式写 crf 17 / preset slow / pix_fmt yuv420p；审片档为 crf 20 / medium", () => {
+    const master = buildNormalizeArgs({ ...base, srtPath: null }).join(" ");
+    expect(master).toContain("-c:v libx264 -crf 17 -preset slow -pix_fmt yuv420p");
+    const review = buildNormalizeArgs({
+      ...base,
+      encodeProfile: "review",
+      srtPath: null,
+    }).join(" ");
+    expect(review).toContain("-c:v libx264 -crf 20 -preset medium -pix_fmt yuv420p");
+  });
 });
 
 describe("buildSubtitleBurnArgs", () => {
@@ -208,6 +233,18 @@ describe("buildSubtitleBurnArgs", () => {
     );
     expect(args.join(" ")).toContain("-c:a copy");
     expect(args.join(" ")).not.toContain("aac");
+    expect(args.join(" ")).toContain("-crf 17 -preset slow -pix_fmt yuv420p");
+  });
+
+  it("字幕烧录支持审片档编码预设", () => {
+    const args = buildSubtitleBurnArgs({
+      encodeProfile: "review",
+      forceStyle: "FontName=A",
+      input: "/tmp/base.mp4",
+      output: "/tmp/final.mp4",
+      srtPath: "/tmp/film.srt",
+    });
+    expect(args.join(" ")).toContain("-crf 20 -preset medium");
   });
 });
 

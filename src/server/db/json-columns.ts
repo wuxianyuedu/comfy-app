@@ -15,6 +15,11 @@ export const projectWorkflowDefaultsSchema = z.object({
   ttsWorkflowId: z.string().optional(),
   videoWorkflowId: z.string().optional(),
 });
+export const filmOutputSchema = z.object({
+  clarity: z.string().optional(),
+  fps: z.number().optional(),
+  ratio: z.string().optional(),
+});
 export const filmSubtitleTrackSchema = z.object({
   items: z.array(
     z.object({
@@ -44,6 +49,7 @@ export const JSON_COLUMN_SCHEMAS = {
   "llmConfig.extraModels": jsonArraySchema,
   "llmConfig.temperatureByTask": jsonNumberRecordSchema,
   "production.characters": jsonArraySchema,
+  "production.output": filmOutputSchema,
   "production.progress": jsonRecordSchema,
   "production.run": jsonRecordSchema,
   "production.scenes": jsonArraySchema,
@@ -77,6 +83,7 @@ export const JSON_COLUMN_SCHEMAS = {
   "workflowTemplateVersion.rawJson": jsonRecordSchema,
   "workflowTemplateVersion.workflowIO": jsonRecordSchema,
   "workshopDraft.characters": jsonArraySchema,
+  "workshopDraft.output": filmOutputSchema,
   "workshopDraft.scenes": jsonArraySchema,
   "workshopDraft.shots": jsonArraySchema,
   "workshopSession.characters": jsonArraySchema,

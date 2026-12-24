@@ -8,6 +8,7 @@
 // 纯浏览器侧：读写都经 ~/lib/browser-storage（SSR / 隐私模式读不到即当空草稿）。
 import { readStorageItem, writeStorageJson } from "~/lib/browser-storage";
 import { isRecord } from "~/lib/is-record";
+import { normalizeFilmOutputSpec } from "~/lib/film/film-output";
 import { emptyProject } from "~/lib/workshop/script-parser";
 import type { WorkshopDraftDto } from "~/lib/workshop/draft-sync-shared";
 import type { Character, ProjectMeta, Scene, Shot } from "~/lib/workshop/types";
@@ -136,7 +137,9 @@ function parseDraft(raw: string | null): WorkshopDraft {
     const parsed: unknown = JSON.parse(raw);
     const draft = isRecord(parsed) ? parsed : {};
     return {
-      meta: isProjectMeta(draft.meta) ? draft.meta : DEFAULT_META,
+      meta: isProjectMeta(draft.meta)
+        ? { ...draft.meta, output: normalizeFilmOutputSpec(draft.meta.output) }
+        : DEFAULT_META,
       scriptMarkdown: typeof draft.scriptMarkdown === "string" ? draft.scriptMarkdown : "",
       scenes: isSceneList(draft.scenes) ? draft.scenes : [],
       characters: isCharacterList(draft.characters) ? draft.characters : [],

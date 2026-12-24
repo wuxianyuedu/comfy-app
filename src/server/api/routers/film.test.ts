@@ -17,7 +17,7 @@ const { orchestrator, composeFilm, composeFilmSubtitles, ffmpegAvailable } = vi.
     })),
     startFilm: vi.fn((_id: string) => undefined),
   },
-  composeFilm: vi.fn((_id: string) => undefined),
+  composeFilm: vi.fn((_id: string, _options?: unknown) => undefined),
   composeFilmSubtitles: vi.fn((_id: string) =>
     Promise.resolve({ audit: null, status: "done" as const }),
   ),
@@ -136,6 +136,19 @@ describe("film.cancel / start / compose —— 拒绝必须发生在副作用之
     await caller().compose({ id: "film-failed" });
     expect(composeFilm).toHaveBeenCalledTimes(1);
     expect(composeFilm).toHaveBeenCalledWith("film-failed");
+  });
+
+  it("compose 支持显式审片档与运动插帧选项", async () => {
+    seedFilm(tdb, { id: "film-failed-opt", userId: "user-a", status: "FAILED" });
+    await caller().compose({
+      id: "film-failed-opt",
+      encodeProfile: "review",
+      interpolate: true,
+    });
+    expect(composeFilm).toHaveBeenCalledWith("film-failed-opt", {
+      encodeProfile: "review",
+      interpolate: true,
+    });
   });
 
   it("不可合成的状态入口即拒、不碰编排（#4736）：PARSING/GENERATING/COMPOSING/DONE/CANCELLED", async () => {

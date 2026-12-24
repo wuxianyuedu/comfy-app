@@ -1,8 +1,8 @@
 // run.start 的成片选项（视觉圣经 / 负面尾巴 / 风格锚 / 画幅 / 帧率）：
 // 形状、默认值与归一都收这里，run-types 只把字段并进 ProductionRun（守住文件长度目标值）。
-import { FILM_COMPOSE_SIZE } from "~/lib/film/film-size";
+import { resolveFilmSizeSpec } from "~/lib/film/film-output";
 import { asRecord } from "~/lib/is-record";
-import { toSizeSpec, type SizeSpec } from "~/lib/media/size-presets";
+import type { SizeSpec } from "~/lib/media/size-presets";
 
 /** run.start 的画幅入参（比例 / 清晰度 / 对齐倍数均可缺省，缺省按成片默认档补齐）。 */
 export type RunSizeInput = {
@@ -59,10 +59,10 @@ export function normalizeRunSize(raw: unknown): SizeSpec | null {
   if (!ratioOk && !clarityOk && !multipleOk) {
     return null;
   }
-  return toSizeSpec({
-    ratio: ratioOk ? rec.ratio : FILM_COMPOSE_SIZE.ratio,
-    clarity: clarityOk ? rec.clarity : FILM_COMPOSE_SIZE.clarity,
-    multiple: multipleOk ? rec.multiple : FILM_COMPOSE_SIZE.multiple,
+  return resolveFilmSizeSpec({
+    ratio: ratioOk ? rec.ratio : undefined,
+    clarity: clarityOk ? rec.clarity : undefined,
+    multiple: multipleOk ? rec.multiple : undefined,
   });
 }
 

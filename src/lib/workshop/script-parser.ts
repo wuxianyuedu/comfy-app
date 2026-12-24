@@ -1,5 +1,6 @@
 /* sequential-await: 场景批次必须按顺序串行调用模型，后续批次依赖前一批前情摘要并顺序合并结果 */
 import type { Scene, ProjectMeta, ProjectType } from "./types";
+import { DEFAULT_FILM_OUTPUT_SPEC } from "~/lib/film/film-output";
 import { nextId } from "~/lib/unique-id";
 import { clampText } from "~/lib/text-clamp";
 
@@ -202,7 +203,13 @@ function estimateShots(text: string): number {
 }
 
 export function emptyProject(type: ProjectType = "short_video"): ProjectMeta {
-  return { title: "未命名项目", type, tone: "", logline: "" };
+  return {
+    title: "未命名项目",
+    type,
+    tone: "",
+    logline: "",
+    output: { ...DEFAULT_FILM_OUTPUT_SPEC },
+  };
 }
 
 /* ── 长剧本按场景分批 ───────────────────────────────────────

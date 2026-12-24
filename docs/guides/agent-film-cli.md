@@ -103,9 +103,9 @@ pnpm agent:film --project proj_... --idea "..." --image-workflow <image-wf> \
 | `--visual-bible-file`                                          | `<md 文件>`                  | 视觉圣经文件（并入逐镜提示词）                                        |
 | `--negative-extra`                                             | `"<负面清单>"`               | 额外负面提示词（并入每镜 negative）                                   |
 | `--style`                                                      | `<slug>`                     | 风格锚（skill slug）                                                  |
-| `--size`                                                       | `"16:9"` 等                  | 画幅比例                                                              |
-| `--clarity`                                                    | `1k` / `2k` / `1M` 等        | 清晰度 / 像素档                                                       |
-| `--fps`                                                        | 正整数                       | 成片 / 逐镜帧率                                                       |
+| `--size`                                                       | `"16:9"` / `"9:16"` 等       | 画幅比例（缺省沿用项目成片规格 16:9）                                 |
+| `--clarity`                                                    | `1080p` / `1k` / `2k` 等     | 清晰度 / 像素档（缺省沿用项目规格 1080p）                             |
+| `--fps`                                                        | 正整数                       | 成片输出帧率（缺省沿用项目规格 24 fps；逐镜仍按 16 fps 生成）         |
 | `--image-workflow`                                             | `<id>`                       | 逐镜生图工作流 id                                                     |
 | `--video-workflow`                                             | `<id>`                       | 逐镜出片视频工作流 id                                                 |
 | `--approval`                                                   | `auto` / `stage` / `shot`    | 审批粒度（默认 `auto`）                                               |

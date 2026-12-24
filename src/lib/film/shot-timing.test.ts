@@ -27,6 +27,12 @@ describe("effectiveShotDuration", () => {
     expect(effectiveShotDuration({ params: {} }, { fps: 0, framesPerShot: 48 })).toBe(0);
   });
 
+  it("成片 24 fps 时间轴下优先用镜头 params.fps（生成 16 fps）折算缺省时长", () => {
+    const timeline = { fps: 24, framesPerShot: 49 };
+    expect(effectiveShotDuration({ params: { fps: 16 } }, timeline)).toBeCloseTo(49 / 16);
+    expect(effectiveShotDuration({ params: {} }, timeline)).toBeCloseTo(49 / 24);
+  });
+
   it("选段过短时钳到最小合成时长，偏移仍取段起点", () => {
     const timing = shotTimingOf(
       { duration: 5, params: { segments: [{ end: 1.02, start: 1 }] } },
