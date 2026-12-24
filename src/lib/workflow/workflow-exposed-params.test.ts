@@ -9,9 +9,12 @@ import { describe, expect, it } from "vitest";
 import { familyOfClass } from "./workflow-param-classes";
 import {
   exposedClassOf,
+  exposedParamDisplayLabel,
   exposedParamLabel,
   exposedParamsForMode,
   isVideoMode,
+  loraClassOf,
+  loraSlotIndex,
   modeUsesFirstFrame,
   modeUsesLastFrame,
 } from "./workflow-exposed-params";
@@ -138,6 +141,21 @@ describe("lora 契约口（FR-QA-02③ · #2622）", () => {
   it("familyOfClass：lora-name 走 text 族、lora-strength 走 number 族", () => {
     expect(familyOfClass("lora-name")).toBe("text");
     expect(familyOfClass("lora-strength")).toBe("number");
+  });
+});
+
+describe("带序号的 LoRA 契约口", () => {
+  it("lora-name-2 / lora-strength-2 归到对应类并带槽位序号", () => {
+    expect(loraSlotIndex("lora-name")).toBe(1);
+    expect(loraSlotIndex("lora-name-2")).toBe(2);
+    expect(loraSlotIndex("lora-strength-3")).toBe(3);
+    expect(loraSlotIndex("prompt")).toBe(0);
+    expect(loraClassOf("lora-name-2")).toBe("lora-name");
+    expect(loraClassOf("lora-strength-2")).toBe("lora-strength");
+    expect(exposedClassOf("lora-name-2")).toBe("lora-name");
+    expect(exposedClassOf("lora-strength-2")).toBe("lora-strength");
+    expect(exposedParamDisplayLabel("lora-name-2")).toBe("角色 LoRA 2");
+    expect(exposedParamDisplayLabel("lora-strength-2")).toBe("LoRA 强度 2");
   });
 });
 

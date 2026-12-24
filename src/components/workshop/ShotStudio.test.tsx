@@ -136,6 +136,7 @@ function buildResult(patch: Partial<LibraryWorkflowBuildResult> = {}): LibraryWo
 }
 
 type RenderOptions = {
+  characters?: Array<Character>;
   /** 初始模型选择；缺省 = 已选中本地工作流候选（wf::wf-1）。 */
   selection?: ModelSelection;
   shots?: Array<Shot>;
@@ -146,12 +147,14 @@ type ShotsSetter = (value: SetStateAction<Array<Shot>>) => void;
 
 /** 受控壳：模型选择在测试里真实可交互（点模式 / 换模型会写回 state）。 */
 const Harness = ({
+  characters,
   initialSelection,
   shots,
   onNotice,
   onShotsChange,
   onCancelShot,
 }: {
+  characters: Array<Character>;
   initialSelection: ModelSelection;
   onCancelShot: (shot: Shot) => void;
   onNotice: (m: string) => void;
@@ -161,7 +164,7 @@ const Harness = ({
   const [selection, setSelection] = React.useState<ModelSelection>(initialSelection);
   return (
     <ShotStudio
-      characters={[character]}
+      characters={characters}
       modelSelection={selection}
       onCancelShot={onCancelShot}
       onModelSelectionChange={setSelection}
@@ -184,6 +187,7 @@ function renderStudio(options: RenderOptions = {}) {
   const onCancelShot = vi.fn();
   const utils = render(
     <Harness
+      characters={options.characters ?? [character]}
       initialSelection={options.selection ?? { mode: "T2I", model: "wf::wf-1" }}
       onCancelShot={onCancelShot}
       onNotice={onNotice}
@@ -279,6 +283,33 @@ describe("ShotStudio 生图出口（按候选分流两条通道）", () => {
     expect(mockedBuild.mock.calls[0]?.[0]).toBe("wf-1");
     await expect.poll(() => onNotice).toHaveBeenCalledWith(expect.stringContaining("种子"));
     expect(mockedApiGenerateImage).not.toHaveBeenCalled();
+  });
+
+  it("本地工作流：按出场顺序传全部角色 LoRA，并提示槽位截断 warnings", async () => {
+    const user = userEvent.setup();
+    const c2 = { ...character, id: "c2", name: "小红", loraName: "lora-b", loraStrength: 0.4 };
+    const c1 = { ...character, id: "c1", name: "小明", loraName: "lora-a", loraStrength: 0.8 };
+    const { onNotice } = renderStudio({
+      characters: [c2, c1],
+      selection: { mode: "T2I", model: "wf::wf-1" },
+      shots: [makeShot({ prompt: "a cat", characterIds: ["c1", "c2"] })],
+    });
+    mockedBuild.mockResolvedValue(buildResult({ warnings: ["工作流只提供 1 个角色 LoRA 槽位"] }));
+    mockedStart.mockResolvedValue("task-lora");
+    mockedObserve.mockImplementation((opts) => {
+      opts.onSettled({ ok: true });
+      return () => undefined;
+    });
+
+    await user.click(screen.getByRole("button", { name: "生成此镜头" }));
+    await expect.poll(() => mockedStart).toHaveBeenCalled();
+    expect(mockedBuild.mock.calls[0]?.[1]).toMatchObject({
+      loras: [
+        { name: "lora-a", strength: 0.8 },
+        { name: "lora-b", strength: 0.4 },
+      ],
+    });
+    expect(onNotice).toHaveBeenCalledWith(expect.stringContaining("只提供 1 个角色 LoRA 槽位"));
   });
 
   it("远端模型候选：走 apiGenerateImage，带选中的 model + mode", async () => {

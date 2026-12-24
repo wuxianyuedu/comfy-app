@@ -8,7 +8,7 @@
 // 派生，并原样转出前两份 —— 消费方的 import 路径与出口名零改动。
 
 import { upperToken } from "~/lib/upper-token";
-import { exposedParamsForMode } from "~/lib/workflow/workflow-exposed-params";
+import { exposedParamsForMode, loraClassOf } from "~/lib/workflow/workflow-exposed-params";
 import type { SeedMode } from "~/lib/workflow/seed-mode";
 import type { WorkshopInputType } from "~/lib/workshop/remote-model-adapter";
 import {
@@ -67,10 +67,10 @@ export function contractControlFor(
   if (id === "duration") {
     return "duration";
   }
-  if (id === "prompt" || id === "negative" || id === "lora-name") {
+  if (id === "prompt" || id === "negative" || loraClassOf(id) === "lora-name") {
     return "text";
   }
-  if (id === "seed" || id === "lora-strength") {
+  if (id === "seed" || loraClassOf(id) === "lora-strength") {
     return "number";
   }
   if (

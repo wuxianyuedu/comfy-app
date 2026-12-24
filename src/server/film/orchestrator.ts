@@ -11,9 +11,11 @@
 import { TRPCError } from "@trpc/server";
 import { db } from "~/lib/db";
 import { filmRepository, filmShotRepository } from "~/lib/core/repository";
+import { productionRepository } from "~/lib/core/repository-production";
 import { logger } from "~/lib/core/logger";
 import { cancelTask } from "~/lib/comfyui/enqueue";
-import { asRecord } from "~/lib/is-record";
+import { asRecord, isRecord } from "~/lib/is-record";
+import { collectCharacterLoras } from "~/lib/workshop/character-loras";
 import { errorText } from "~/lib/error-message";
 
 import { appendFilmLog } from "./film-log";
@@ -35,6 +37,45 @@ function warningsResult(warnings: ReadonlySet<string>): { warnings?: Array<strin
 }
 
 type StartFilmShot = Awaited<ReturnType<typeof filmShotRepository.listByFilm>>[number];
+type ProductionRow = NonNullable<Awaited<ReturnType<typeof productionRepository.getForUser>>>;
+
+function productionCharactersOf(row: ProductionRow | null): Array<unknown> {
+  return row !== null && Array.isArray(row.characters) ? row.characters : [];
+}
+
+function characterIdsForProductionShot(
+  row: ProductionRow | null,
+  shotId: StartFilmShot["shotId"],
+): Array<string> {
+  if (row === null || typeof shotId !== "string" || shotId === "" || !Array.isArray(row.shots)) {
+    return [];
+  }
+  for (const raw of row.shots) {
+    if (!isRecord(raw) || raw.id !== shotId) {
+      continue;
+    }
+    const ids = raw.characterIds;
+    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
+  }
+  return [];
+}
+
+async function loadFilmProduction(
+  userId: string,
+  projectId: string | null,
+): Promise<ProductionRow | null> {
+  if (!projectId) {
+    return null;
+  }
+  try {
+    return (await productionRepository.getForUser(userId, projectId)) ?? null;
+  } catch (error: unknown) {
+    logger.warn(
+      `[film] 读取项目角色 LoRA 失败（project=${projectId}）：${errorText(error, "读取失败")}`,
+    );
+    return null;
+  }
+}
 
 async function prepareStartFilmShot(input: {
   filmId: string;
@@ -112,6 +153,7 @@ export async function startFilm(
    * 保持既有顺序（视频先起、TTS 后起），不为自己不消费的音频多等一轮。 */
   const wantLipSync = lipSyncWorkflowTemplate() !== null;
   const warnings = new Set<string>();
+  const production = await loadFilmProduction(film.userId, film.projectId);
 
   for (const shot of shots) {
     /* 每轮先重读影片状态（ISSUE #3867）：用户在逐镜提交中途取消（或影片已因
@@ -131,12 +173,17 @@ export async function startFilm(
         userId: film.userId,
         wantLipSync,
       });
+      const loras = collectCharacterLoras(
+        productionCharactersOf(production),
+        characterIdsForProductionShot(production, shot.shotId),
+      );
       const generated = await generateVideoShot(
         film.userId,
         {
           prompt: shot.prompt,
           negative: shot.negative,
           params: shotParams,
+          ...(loras.length === 0 ? {} : { loras }),
         },
         { projectId: film.projectId, shotId: shot.shotId },
       );

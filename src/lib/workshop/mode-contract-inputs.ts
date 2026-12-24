@@ -105,8 +105,8 @@ export type ModeContractCustomInput = {
   label: string;
 };
 
-/** 契约口 id 的完整值域：8 个基础口 +「参考图」第 2 张起带序号
- *  （`reference-image-2`）+ 自定义口（`custom-<类型>-<序号>`）。
+/** 契约口 id 的完整值域：8 个基础口 + 带序号的参考图 / LoRA 槽
+ *  （`reference-image-2` / `lora-name-2` / `lora-strength-2`）+ 自定义口（`custom-<类型>-<序号>`）。
  *
  *  与适配器侧的 WorkshopInputType 是**两套 id**，别混用：适配器口按接口请求体
  *  分得更细（契约的「尺寸」在适配器层拆成 aspect-ratio + megapixels + multiple），
@@ -114,6 +114,8 @@ export type ModeContractCustomInput = {
 export type ModeContractInputId =
   | ModeContractInputType
   | `reference-image-${number}`
+  | `lora-name-${number}`
+  | `lora-strength-${number}`
   | `custom-${ModeContractCustomKind}-${number}`;
 
 /** 自定义口 id 的简单类型（非自定义口返回 null）。
@@ -137,6 +139,9 @@ export function isModeContractInputId(v: unknown): v is ModeContractInputId {
     return true;
   }
   if (/^reference-image-\d+$/.test(v)) {
+    return true;
+  }
+  if (/^lora-(?:name|strength)-\d+$/.test(v)) {
     return true;
   }
   return isCustomContractInputId(v);

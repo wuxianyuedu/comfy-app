@@ -20,7 +20,9 @@ const synthesizeFirstFrame = vi.hoisted(() =>
   >(() => Promise.resolve({ imageUrl: "/api/generated/x.png", taskId: "t1" })),
 );
 vi.mock("~/lib/comfyui/firstframe", () => ({ synthesizeFirstFrame }));
-const generateShotPreview = vi.hoisted(() => vi.fn(() => Promise.resolve(null)));
+const generateShotPreview = vi.hoisted(() =>
+  vi.fn((_opts: Record<string, unknown>) => Promise.resolve(null)),
+);
 vi.mock("~/server/film/preview", () => ({ generateShotPreview }));
 
 import { productionRepository } from "~/lib/core/repository-production";
@@ -32,7 +34,7 @@ const tdb = getTestDb();
 const USER = "user-a";
 const PROJ = "proj_img";
 
-async function seedRow() {
+async function seedRow(opts: { characterIds?: Array<string>; characters?: Array<unknown> } = {}) {
   await productionRepository.upsertForUser(USER, {
     id: PROJ,
     title: "T",
@@ -41,14 +43,14 @@ async function seedRow() {
     logline: "",
     scriptMarkdown: "# 剧本",
     scenes: [],
-    characters: [],
+    characters: opts.characters ?? [],
     shots: [
       {
         id: "a",
         index: 0,
         prompt: "原提示词",
         negativePrompt: "原负面",
-        characterIds: [],
+        characterIds: opts.characterIds ?? [],
         referenceImages: [],
         params: { size: { ratio: "9:16 竖屏", clarity: "1M", multiple: 64 } },
       },
@@ -137,5 +139,52 @@ describe("execImages · run 成片参数", () => {
     expect(res.run?.log.some((step) => step.detail === "镜头 a 生图失败：图类工作流 500")).toBe(
       true,
     );
+  });
+
+  it("按出场顺序收集角色 LoRA（去重）并同时传给草图预览与正式首帧", async () => {
+    const row = await seedRow({
+      characters: [
+        {
+          id: "c2",
+          name: "小红",
+          loraName: "lora-b",
+          loraStrength: 0.4,
+          styleTags: [],
+          positivePrompt: "",
+          negativePrompt: "",
+          params: {},
+        },
+        {
+          id: "c1",
+          name: "小明",
+          loraName: "lora-a",
+          loraStrength: 0.8,
+          styleTags: [],
+          positivePrompt: "",
+          negativePrompt: "",
+          params: {},
+        },
+        {
+          id: "c3",
+          name: "小刚",
+          loraName: "lora-a",
+          loraStrength: 0.2,
+          styleTags: [],
+          positivePrompt: "",
+          negativePrompt: "",
+          params: {},
+        },
+      ],
+      characterIds: ["c1", "c2", "c3"],
+    });
+    const run = normalizeProductionRun({ status: "running", imageWorkflowId: "wf_img" });
+    const view = toRunView(row);
+    await execImages(USER, PROJ, run, row, { shotIds: ["a"], view });
+    const expected = [
+      { name: "lora-a", strength: 0.8 },
+      { name: "lora-b", strength: 0.4 },
+    ];
+    expect(generateShotPreview.mock.calls[0]?.[0]).toMatchObject({ loras: expected });
+    expect(synthesizeFirstFrame.mock.calls[0]?.[0]?.loras).toEqual(expected);
   });
 });
