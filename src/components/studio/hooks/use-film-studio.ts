@@ -10,7 +10,7 @@ import type { SizeSpec } from "~/lib/media/size-presets";
 import type { BgmTrackInfo } from "~/lib/film/bgm-library";
 import type { SubtitleCue } from "~/lib/film/subtitles";
 
-import type { Film, ShotListItem } from "../film-studio-config";
+import type { Film, ShotListItem } from "../film/film-studio-config";
 import { useFilmStudioActions } from "./use-film-studio-actions";
 import { useFilmStudioOptions } from "./use-film-studio-options";
 import { useFilmSubtitles } from "./use-film-subtitles";

@@ -5,9 +5,9 @@ import { useCallback, useState } from "react";
 import { AuroraGlow } from "~/components/ui/aurora-background";
 import { StatusDot } from "~/components/ui/status-dot";
 import { ShotReviewDialog } from "~/components/agent-run/ShotReviewDialog";
-import { requestProjectSection } from "./project-workspace/project-sections";
-import { useComfyReadiness } from "./hooks/use-comfy-readiness";
-import { useFilmStudio } from "./hooks/use-film-studio";
+import { requestProjectSection } from "../project-workspace/project-sections";
+import { useComfyReadiness } from "../hooks/use-comfy-readiness";
+import { useFilmStudio } from "../hooks/use-film-studio";
 import {
   filmStudioStatusOf,
   MOCK_SHOTS,

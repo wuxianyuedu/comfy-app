@@ -150,7 +150,7 @@ export const ResourceLibrary = lazyView("library", () =>
 
 /* 客户端上懒加载更重的画布 / 影片编辑器（ReactFlow 等）。 */
 export const FilmStudio = lazyView("film", () =>
-  import("~/components/studio/FilmStudio").then((mod) => mod.FilmStudio),
+  import("~/components/studio/film/FilmStudio").then((mod) => mod.FilmStudio),
 );
 export const ProjectCanvas = lazyView("canvas", () =>
   import("~/components/studio/canvas/ProjectCanvas").then((mod) => mod.ProjectCanvas),

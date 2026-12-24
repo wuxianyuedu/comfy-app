@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import { FilmStudioSubtitlePanel } from "./FilmStudioSubtitlePanel";
-import type { FilmStudioController } from "./hooks/use-film-studio";
+import type { FilmStudioController } from "../hooks/use-film-studio";
 
 type PanelController = Parameters<typeof FilmStudioSubtitlePanel>[0]["c"];
 

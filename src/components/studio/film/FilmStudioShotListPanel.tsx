@@ -9,7 +9,7 @@ import { EmptyState } from "~/components/ui/empty-state";
 import { Hint } from "~/components/ui/hint";
 import { TruncatedText } from "~/components/ui/truncated-text";
 import { MediaThumbnail } from "~/components/ui/media-thumbnail";
-import type { FilmStudioController } from "./hooks/use-film-studio";
+import type { FilmStudioController } from "../hooks/use-film-studio";
 import { MODE_LABELS, STATUS_BADGE, type ShotListItem } from "./film-studio-config";
 
 type FilmStudioShotListPanelProps = {

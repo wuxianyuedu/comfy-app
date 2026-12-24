@@ -2,7 +2,7 @@
 /* 影片工坊右栏：镜头属性 / 字幕两个页签。镜头表单在 FilmStudioShotFields，
  * 字幕校对在 FilmStudioSubtitlePanel；本文件只做页签外壳。 */
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
-import type { FilmStudioController } from "./hooks/use-film-studio";
+import type { FilmStudioController } from "../hooks/use-film-studio";
 import type { ShotListItem } from "./film-studio-config";
 import { FilmStudioShotFields } from "./FilmStudioShotFields";
 import { FilmStudioSubtitlePanel } from "./FilmStudioSubtitlePanel";

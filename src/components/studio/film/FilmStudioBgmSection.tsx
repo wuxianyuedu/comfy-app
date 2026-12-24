@@ -8,7 +8,7 @@ import { Checkbox } from "~/components/ui/checkbox";
 import { FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
 import { SelectMenu } from "~/components/ui/select-menu";
-import type { FilmStudioController } from "./hooks/use-film-studio";
+import type { FilmStudioController } from "../hooks/use-film-studio";
 
 type FilmStudioBgmSectionProps = {
   c: Pick<

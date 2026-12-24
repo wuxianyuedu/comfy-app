@@ -5,13 +5,13 @@ import type * as ShotWritebackModule from "~/lib/production/shot-writeback";
 import { subscribeAppEvent } from "~/lib/app-events";
 import { setActive } from "~/lib/project-canvas/canvas-store";
 import { vanillaApi } from "~/trpc/vanilla";
-import { ToastProvider } from "./ToastProvider";
+import { ToastProvider } from "../ToastProvider";
 import { FilmStudio } from "./FilmStudio";
 
 /* FilmStudio 通过 vanilla tRPC 客户端拉数，测试里整体替换该模块：
  * 只保留组件挂载路径用到的 skill.list / film.list，其余（create/start/
  * cancel/compose/detail）同样给出桩实现，避免误触发真实网络请求。 */
-vi.mock("./hooks/use-comfy-readiness", () => ({
+vi.mock("../hooks/use-comfy-readiness", () => ({
   useComfyReadiness: () => ({ connecting: false, online: false }),
 }));
 vi.mock("~/lib/film/bgm-client", () => ({

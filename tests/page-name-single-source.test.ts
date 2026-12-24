@@ -150,7 +150,7 @@ describe("屏名只有一个出处（ISSUE #1423）", () => {
        FilmStudioTopBar 收口前那个形状。 */
     const hits: Array<string> = [];
     for (const rel of [
-      "src/components/studio/FilmStudioTopBar.tsx",
+      "src/components/studio/film/FilmStudioTopBar.tsx",
       "src/components/studio/canvas/ProjectOutputs.tsx",
       ...PAGE_HEADER_CONSUMERS,
     ]) {

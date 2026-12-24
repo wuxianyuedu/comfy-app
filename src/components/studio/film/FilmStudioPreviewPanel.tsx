@@ -7,7 +7,7 @@ import { MediaThumbnail } from "~/components/ui/media-thumbnail";
 import { EmptyState } from "~/components/ui/empty-state";
 import { Button } from "~/components/ui/button";
 import { ProgressBar } from "~/components/ui/progress-bar";
-import type { FilmStudioController } from "./hooks/use-film-studio";
+import type { FilmStudioController } from "../hooks/use-film-studio";
 import { filmPreviewSummary, STAGE_LABEL } from "./film-studio-config";
 import { filmOutputSizeSummary } from "~/lib/film/film-output";
 

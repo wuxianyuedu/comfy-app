@@ -10,7 +10,7 @@ import { fetchProduction } from "~/lib/production/production-client";
 import { requestShotRedo } from "~/lib/production/shot-writeback";
 import { beginStaleRun } from "~/lib/stale-run";
 
-import { productionShotsToShotList, type ShotListItem } from "../film-studio-config";
+import { productionShotsToShotList, type ShotListItem } from "../film/film-studio-config";
 
 /** 成片镜头来源：统一项目的镜头（工坊产出），或自由文本剧本自动分镜。 */
 export type FilmShotSource = "project" | "script";

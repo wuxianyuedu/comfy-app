@@ -26,7 +26,7 @@ import {
   FILM_SIZE,
   FILM_TITLE,
   FILM_TYPE,
-} from "../film-studio-config";
+} from "../film/film-studio-config";
 
 type WorkflowOption = { id: string; name: string };
 type SkillOption = { name: string; slug: string };
