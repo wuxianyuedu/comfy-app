@@ -10,11 +10,6 @@
       "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
     },
     {
-      "path": "scripts/affected-tests/affected-launch-isolated-timing.mjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
-    },
-    {
       "path": "scripts/affected-tests/affected-launch-segments.mjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
@@ -65,11 +60,6 @@
       "reason": "故事文件的枚举来源门禁（供 .githooks/pre-commit 的 D 组调用）"
     },
     {
-      "path": "scripts/docs/doc-facts-parts.cjs",
-      "kind": "纯 Node 宿主",
-      "reason": "文档事实提取共享件：`await import()` 的宿主模块形状逐条是 JSON 成品，类型面在各自宿主里"
-    },
-    {
       "path": "scripts/docs/doc-facts.cjs",
       "kind": "纯 Node 宿主",
       "reason": "文档事实提取共享件：`await import()` 的宿主模块形状逐条是 JSON 成品，类型面在各自宿主里"
@@ -88,11 +78,6 @@
       "path": "scripts/gates/brand-soft-surface-uses.cjs",
       "kind": "判据执行者",
       "reason": "品牌浅底用法的判据（供 .githooks/pre-commit 调用；口径见规范 03 §3.6.5）"
-    },
-    {
-      "path": "scripts/gates/bundle-startup-groups.cjs",
-      "kind": "判据执行者",
-      "reason": "启动关键 chunk 分组读数（供 check-bundle-budget.cjs --summary 调用）"
     },
     {
       "path": "scripts/gates/bundle-summary.cjs",
@@ -420,11 +405,6 @@
       "reason": "UI 基元复用棘轮（供 .githooks/pre-commit 调用）"
     },
     {
-      "path": "scripts/gates/check-unreachable-imports.cjs",
-      "kind": "判据执行者",
-      "reason": "旧版结构断链 import 的判据（ISSUE #5441 接替 repair-imports）：读 tsc 输出与模块图，无类型消费方"
-    },
-    {
       "path": "scripts/gates/check-void-floats.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本:`void someFn(...)` 语句计数棘轮(供 .githooks/pre-commit 与 CI 调用)"
@@ -478,11 +458,6 @@
       "path": "scripts/launcher-core/standalone-runtime-env.mjs",
       "kind": "纯 Node 宿主",
       "reason": "纯 Node 宿主模块（launcher-core），不进 Next 的模块图"
-    },
-    {
-      "path": "scripts/next-types-clean.mjs",
-      "kind": "纯 Node 宿主",
-      "reason": "build-time script: runs outside the Next module graph"
     },
     {
       "path": "scripts/platform/agent-film.mjs",
