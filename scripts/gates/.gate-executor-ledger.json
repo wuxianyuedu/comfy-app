@@ -2121,6 +2121,10 @@
       "what": "覆盖率收集面里组件拆分文件的路径清单数据（被 include.mjs 展开进 COVERAGE_INCLUDE）",
       "why": "纯数据数组：只列文件路径、没有判决（不读基线、不 exit），由 include.mjs 静态 import；拆份只为避开 include.mjs 的 400 行 lint 上限。"
     },
+    "oxlint-zero-rules-inputs.mjs": {
+      "what": "check-oxlint-zero-rules 的输入面纯函数拆分件：源码扩展名过滤与目标路径分批",
+      "why": "模块件：被 check-oxlint-zero-rules.mjs 静态 import，本身不是判据（没有自己的判决）；拆出来是因为主判据基线超过 500 行不得再增长。"
+    },
     "format-staged.cjs": {
       "what": "check-format 的拆分实现件（扫描/暂存解析/oxfmt 收集），由 check-format.cjs 调用",
       "why": "模块件：被判据 require，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"

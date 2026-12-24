@@ -41,6 +41,7 @@
  *      阻断的那一份在钩子里，两者是同一条判据的两个读者。
  */
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import process from "node:process";
 
@@ -270,21 +271,11 @@ export function combineEvidence(committed, stagedHit, now) {
  *   `committedSinceMidnight` 同一口径：拿不到答案时不许让这一档白放行，也不许凭空加结论）
  */
 function stagedTouchesTrack(track) {
-  /* `-c core.quotePath=false`：路径要原样（ISSUE #2272，机制见 `scripts/lib/changed-scope.mjs`
-   * 的文件头「口径 ④」）。 */
-  const res = runGateStep(
-    "git",
-    ["-c", "core.quotePath=false", "diff", "--cached", "--name-only"],
-    {
-      cwd: ROOT,
-      timeoutMs: 30_000,
-      echo: false, // 暂存清单读数，回显不得混进本判据的 stdout
-    },
-  );
-  if (res.error || res.status !== 0 || typeof res.stdout !== "string") {
-    return null;
-  }
-  return stagedDirtiesTrack(track, res.stdout.split("\n"));
+  /* 合并态收窄的唯一出处（合并态收窄）：合并提交上的 `git diff --cached` 是对侧分支
+   * 的全量差异（`readCommitFace` 会把与 MERGE_HEAD 逐字相同的批剔掉）。 */
+  const { readCommitFace } = createRequire(import.meta.url)("../gates/gate-scan-read.cjs");
+  const face = readCommitFace(ROOT);
+  return face === null ? null : stagedDirtiesTrack(track, face.files);
 }
 
 /**

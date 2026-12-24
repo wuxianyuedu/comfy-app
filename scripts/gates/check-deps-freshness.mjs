@@ -81,6 +81,7 @@
  * 否则在任何别的目录里跑，读数都一样、且不会说出「你问的那个目录没被看过」。
  */
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import process from "node:process";
 
@@ -154,13 +155,11 @@ export function matchedDependencyFiles(files) {
  * @param {string} root
  * @returns {string[] | null} */
 function stagedFiles(root) {
-  /* `-c core.quotePath=false`：路径要原样（ISSUE #2272，机制见 `scripts/lib/changed-scope.mjs`
-   * 的文件头「口径 ④」—— git 默认把非 ASCII 路径转义加引号，而机器之间还不一样）。 */
-  const r = git(["-c", "core.quotePath=false", "diff", "--cached", "--name-only"], root);
-  if (!r.ok) {
-    return null;
-  }
-  return r.out.split(/\r?\n/).filter(Boolean);
+  /* 合并态收窄的唯一出处（合并态收窄）：`git diff --cached` 在合并提交上是对侧分支的
+   * 全量差异，这里的「本次暂存面」应取 `readCommitFace` 的收窄结果。 */
+  const { readCommitFace } = createRequire(import.meta.url)("./gate-scan-read.cjs");
+  const face = readCommitFace(root);
+  return face === null ? null : face.files;
 }
 
 /** 默认比对的远端引用（**只是兜底**：真实取法见 `resolveRemoteMasterRev()`）。 */

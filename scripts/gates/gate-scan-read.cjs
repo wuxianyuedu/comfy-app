@@ -254,27 +254,72 @@ function vanishedNote(count) {
  * @returns {string[]|null} 相对仓库根、正斜杠的路径；git 失败时 `null`
  */
 function readStagedPaths(root = process.cwd()) {
-  /* `-c core.quotePath=false`：路径要**原样**（ISSUE #2272，机制见
-   * `scripts/lib/changed-scope.mjs` 的文件头「口径 ④」）。git 默认（`core.quotePath=true`）
-   * 把含非 ASCII 字符的路径按 C 风格转义并**加引号** —— 本仓有 38 份文件名带非 ASCII 的
-   * 文件（全在 `docs/` 下）⇒ 转义过的路径**对不上扫描根前缀** ⇒ `skipUnlessStagedTouches()`
-   * 会**跳过整条判据**：判据在场却没跑，而机器之间还不一样（本机全局配了
-   * `core.quotepath=false`，CI runner 是 git 默认值）。 */
-  // **保留裸 `spawnSync` 不迁 `runGateStep`（#4679）**：本件是门禁共用的扫描读取器，
-  // 会被 `tests/gate-repo-boilerplate-gate.test.ts` 单独拷进沙箱临时仓库真跑（同批
-  // 只带判据本体与被测文件），不 import 仓库内模块 —— 预算在选项层显式给（30s 档）。
-  const res = spawnSync("git", ["-c", "core.quotePath=false", "diff", "--cached", "--name-only"], {
+  const face = readCommitFace(root);
+  return face === null ? null : face.files;
+}
+
+/**
+ * 跑一条 `git … --name-only` 并返回 POSIX 路径清单；失败返回 `null`。
+ *
+ * @param {string} root 仓库根
+ * @param {string[]} args 传给 git 的前置参数（不含 `--name-only`）
+ * @returns {string[]|null}
+ */
+function gitNameOnly(root, args) {
+  const res = spawnSync("git", ["-c", "core.quotePath=false", ...args, "--name-only"], {
     cwd: root,
     encoding: "utf8",
     timeout: 30_000,
+    maxBuffer: 64 * 1024 * 1024,
   });
   if (res.status !== 0) {
     return null;
   }
-  return (res.stdout || "")
+  return String(res.stdout || "")
     .split(/\r?\n/)
     .filter(Boolean)
     .map((f) => f.split("\\").join("/"));
+}
+
+/**
+ * 「本次提交的判决面」—— 暂存面 + 合并态收窄的唯一出处（合并态收窄）。
+ *
+ * 为什么要在合并态收窄：`git merge` 解完冲突、提交还没落地时（`MERGE_HEAD` 在场），
+ * `git diff --cached` 是相对**第一父**的全量差异 —— 也就是整个对侧分支带来的文件
+ * （现场 1514 个）。那批内容对方的 CI 已判过，不该随本次解冲突重新背书；但把它们
+ * 交给判据会撑爆命令行（Windows ENAMETOOLONG），所以合并态下判决面取
+ * `git diff --cached MERGE_HEAD` ∪ `git diff MERGE_HEAD`：本侧改动、解冲突改写 /
+ * 新建的文件全留着，与 MERGE_HEAD 逐字相同的剔掉（合并态收窄口径已用在
+ * `check-format`；现在所有 `--staged` 判据共用这一份）。
+ *
+ * **拿不到任何一条 git 读数就返回 `null`**（判据没跑成，不冒充「没有改动」）。
+ *
+ * @param {string} [root] 仓库根，默认 `process.cwd()`
+ * @returns {{files: string[], rawCount: number, mergeNarrowed: boolean}|null}
+ */
+function readCommitFace(root = process.cwd()) {
+  const raw = gitNameOnly(root, ["diff", "--cached"]);
+  if (raw === null) {
+    return null;
+  }
+  const mergeHead = spawnSync("git", ["rev-parse", "--verify", "--quiet", "MERGE_HEAD"], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 15_000,
+  });
+  if (mergeHead.status !== 0) {
+    return { files: raw, rawCount: raw.length, mergeNarrowed: false };
+  }
+  const stagedVsOther = gitNameOnly(root, ["diff", "--cached", "MERGE_HEAD"]);
+  const worktreeVsOther = gitNameOnly(root, ["diff", "MERGE_HEAD"]);
+  if (stagedVsOther === null || worktreeVsOther === null) {
+    return null;
+  }
+  return {
+    files: [...new Set([...stagedVsOther, ...worktreeVsOther])],
+    rawCount: raw.length,
+    mergeNarrowed: true,
+  };
 }
 
 /**
@@ -424,6 +469,7 @@ module.exports = {
   discernRoots,
   isUnderAny,
   readBytesForScan,
+  readCommitFace,
   readForScan,
   readStagedPaths,
   readdirForScan,
