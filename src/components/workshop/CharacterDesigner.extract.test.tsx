@@ -50,7 +50,17 @@ vi.mock("~/components/workshop/LLMContext", () => ({
 
 vi.mock("~/lib/llm/browser", () => ({
   streamChat: vi.fn(() => {
-    return JSON.stringify([{ name: "小满", appearance: "短黑发,清秀,白色连衣裙" }]);
+    return JSON.stringify([
+      {
+        name: "小满",
+        ageGender: "女，25 岁",
+        appearance: "短黑发,清秀,白色连衣裙",
+        costume: "白色连衣裙",
+        personality: "温柔",
+        temperament: "清冷",
+        styleTags: ["日系动漫"],
+      },
+    ]);
   }),
 }));
 
@@ -92,5 +102,7 @@ describe("CharacterDesigner 提取后回写角色列表", () => {
     const first = listArg?.[0];
     expect(first).toBeDefined();
     expect(first?.name).toBe("小满");
+    expect(first?.temperament).toBe("清冷");
+    expect(first?.styleTags).toEqual(["日系动漫"]);
   });
 });

@@ -519,11 +519,15 @@
 - 行为与验收：① 角色卡编辑面有「角色描述」与「定妆照」两个小节标题
   （`CharacterDesigner` 一族拆件后仍各在其位）；② 定妆照区挂
   `CharacterPortraitStudio`，可生成 / 导入 / 从候选中挑选；
-  ③ 提取或新建角色后给出生成定妆照的引导。
+  ③ 提取或新建角色后给出生成定妆照的引导；
+  ④ 界面提取与自主 run 共用同一角色提取 schema 与提示词（字段含年龄 / 性别、外貌、服装、性格、气质、风格标签），
+  动画项目的 `appearance` 要求逐项写明发色 / 发型 / 瞳色 / 体型 / 标志性服饰，且可被角色特征标签提取器解析出发色与瞳色。
 - 落点：`src/components/workshop/CharacterDesigner.tsx`、
   `src/components/workshop/CharacterCardEditor.tsx`、
-  `src/components/workshop/CharacterPortraitStudio.tsx`；
-  回归：`src/components/workshop/model-cascade-wiring.test.ts`
+  `src/components/workshop/CharacterPortraitStudio.tsx`、
+  `src/lib/workshop/character-extract-prompt.ts`；
+  回归：`src/components/workshop/model-cascade-wiring.test.ts`、
+  `src/lib/workshop/character-extract-prompt.test.ts`
 
 #### FR-WP-12 剧本阶段聚焦视图（ISSUE #5395）
 

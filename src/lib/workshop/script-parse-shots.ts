@@ -228,25 +228,15 @@ export function draftToShotEntry(draft: ParsedShotDraft): ShotEntry {
 
 // ─────────────────────────────────────────────────────────────
 // ②③ 本地模型 / 配置API 通道:prompt 构建 + JSON 回复解析
+// 角色提取提示词与 schema 的单一出处在 `character-extract-prompt`，
+// 这里按原路径转出，既有导入面零改动。
 // ─────────────────────────────────────────────────────────────
 
-/** 传入 LLM 的剧本上限(字符),防止超长剧本撑爆上下文 */
-const SCRIPT_SLICE_LIMIT = 8000;
-
-export const EXTRACT_CHARACTERS_SYSTEM = `你是剧本分析师。用户给出一段漫剧剧本 Markdown,请从中提取所有角色卡。
-只输出严格 JSON 数组,不要任何额外文字或代码围栏。每个元素:
-{ "name": "角色名", "ageGender": "年龄/性别(未知填空字符串)", "appearance": "外貌特征(发型/五官/身材,具象)", "costume": "服装(含颜色与材质)", "personality": "性格/气质关键词(逗号分隔)", "styleTags": ["画面风格标签,可空数组"] }
-只提取剧本中实际出现或被描述的角色,顺序按出场先后,全程使用中文。`;
-
-export function buildExtractCharactersMessages(script: string): Array<LLMMessage> {
-  return [
-    { role: "system", content: EXTRACT_CHARACTERS_SYSTEM },
-    {
-      role: "user",
-      content: `剧本全文:\n${script.slice(0, SCRIPT_SLICE_LIMIT)}`,
-    },
-  ];
-}
+export {
+  buildExtractCharactersMessages,
+  CHARACTER_EXTRACT_SYSTEM,
+  EXTRACT_CHARACTERS_SYSTEM,
+} from "./character-extract-prompt";
 
 export const EXTRACT_SHOTS_SYSTEM = buildStoryboardSystemPrompt();
 

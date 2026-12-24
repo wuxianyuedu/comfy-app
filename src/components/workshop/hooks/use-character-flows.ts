@@ -70,17 +70,42 @@ export function newCharacter(): Character {
     params: {},
   };
 }
+/** 提取前置条件：缺剧本 / 缺模型配置 / 未选生效模型时给出对应出口 */
+function resolveExtractPrecondition(input: {
+  config: LLMConfigView | null;
+  extractChannelValue: string;
+  script: string;
+}): string | "settings" | null {
+  if (!input.script) {
+    return "未获取到剧本文本,请先在「剧本」阶段编写或编辑剧本";
+  }
+  if (!input.config) {
+    return "settings";
+  }
+  /* 没有生效文本模型时不发空 model 请求。 */
+  return effectiveModelError(input.extractChannelValue, input.config);
+}
+
 export function useCharacterExtractFlow(input: {
   characters: Array<Character>;
   config: LLMConfigView | null;
   extract?: { actions: ExtractSessionActions; session: ExtractSession };
   onCharactersChange: (list: Array<Character>) => void;
   openSettings: () => void;
+  projectType?: string;
   scriptMarkdown?: string;
   styles: Array<StyleRef>;
 }) {
-  const { characters, styles, onCharactersChange, scriptMarkdown, extract, config, openSettings } =
-    input;
+  const {
+    characters,
+    styles,
+    onCharactersChange,
+    scriptMarkdown,
+    projectType,
+    extract,
+    config,
+    openSettings,
+  } = input;
 
   // ── 三通道提取(工具 / 本地模型 / 远端API)+ 外部导入 ──
   // 提取的 通道/忙闲/过程/状态/错误/执行日志 已收归工坊 controller（characterExtract）
@@ -108,20 +133,17 @@ export function useCharacterExtractFlow(input: {
   /** 提取入口：本地模型 / 远端 API 由 LLM 输出角色卡 JSON，失败降级提示 */
   async function handleExtract() {
     const script = (scriptMarkdown ?? "").trim();
-    if (!script) {
-      cacheExtractPatch({
-        error: "未获取到剧本文本,请先在「剧本」阶段编写或编辑剧本",
-      });
-      return;
-    }
-    if (!config) {
+    const precondition = resolveExtractPrecondition({
+      config,
+      extractChannelValue,
+      script,
+    });
+    if (precondition === "settings") {
       openSettings();
       return;
     }
-    /* 没有生效文本模型时不发空 model 请求（#5471）。 */
-    const missing = effectiveModelError(extractChannelValue, config);
-    if (missing !== null) {
-      cacheExtractPatch({ error: missing });
+    if (precondition !== null) {
+      cacheExtractPatch({ error: precondition });
       return;
     }
     cacheExtractPatch({
@@ -139,7 +161,7 @@ export function useCharacterExtractFlow(input: {
       ),
     ]);
     try {
-      const requestMessages = buildExtractCharactersMessages(script);
+      const requestMessages = buildExtractCharactersMessages(script, { projectType });
       appendLog(
         makeExtractLog(
           "request",
