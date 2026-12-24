@@ -164,7 +164,10 @@ overrides:
   #       patched 一律 `>=4.13.16`（css 助手未转义 / RegExpRouter 跳过通配 middleware /
   #       mount 前缀绕过 / form 校验跳过 / csrf 不查 text/ping）。按本文件纪律取
   #       **最小可达修复版** 4.13.16。
-  "hono@4": "4.13.16"
+  #       4.13.16 → 4.13.26：Dependabot 一条 low（告警 #48，
+  #       GHSA-fchq-xxfc-3c5m）：AWS Lambda 适配器把未校验的 `Host` 头拼进请求 URL，
+  #       ALB 后造成路径混淆。patched `>=4.13.26`，取最小可达修复版。
+  "hono@4": "4.13.26"
   #     · @hono/node-server 2.1.5 → 2.1.6（ISSUE #4310）：Dependabot 两条（#14/#15，
   #       medium，`@modelcontextprotocol/sdk > @hono/node-server`）：反斜杠路径被当作
   #       分隔符可绕过反代访问控制、WebSocket 升级期 ECONNRESET 未处理可打挂进程。
