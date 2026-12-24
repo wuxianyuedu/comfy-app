@@ -361,14 +361,14 @@ export const COVERAGE_INCLUDE = [
   "src/lib/appearance.ts",
   /* 项目内视图的统一容器（**两处同批**登记）。收口后「外层滚动 + 居中列 +
    * 宽度档位」这套形状只有这一处，八个视图都只是调用 —— 值得单独有数字看着。 */
-  "src/components/studio/ViewContainer.tsx",
+  "src/components/studio/shell/ViewContainer.tsx",
   /* 壳内应用级页签容器（**两处同批**登记）。它承载 ISSUE #1244 那两条契约：
    * 可嵌 → 页签里渲染 iframe；不可嵌 → 同一个页签里给可读说明。此前这两条
    * **没有任何自动化看守**（浏览器形态里它不画应用内页签栏，e2e 量不到），
    * 于是「塞了一个注定空白的 iframe」或「说明没人渲染」都不会变红。
    * ⚠️ 不在 `src/lib/**` / `src/components/ui/**` 的通配里，只写门槛不进 `include`
    * 会让门槛静默失效（`ui/file-picker.tsx` 的前车之鉴）。 */
-  "src/components/studio/ShellTabs.tsx",
+  "src/components/studio/shell/ShellTabs.tsx",
   /* 去重/抽共享这一批把重复实现合到共用件上（日志弹窗壳、导出按钮、评审 hook、
    * 文件级 diff 共用件、脸库改走共用引擎），改动面落在 `src/components/**`。
    * 这里只让它们进覆盖率上报面（只上报、不立桶），与给 `ui/` 立门槛是两件事。 */

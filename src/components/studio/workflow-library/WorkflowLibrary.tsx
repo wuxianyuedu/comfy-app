@@ -7,7 +7,7 @@ import { Button } from "~/components/ui/button";
 import { useViewTabActive } from "~/components/ui/view-tab-active";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "~/components/ui/resizable";
 import { ModelTagManager } from "../models/ModelTagManager.tsx";
-import { WorkspaceFrame } from "../ViewContainer";
+import { WorkspaceFrame } from "../shell/ViewContainer";
 import { markSubviewOpenStart } from "../subview-open-log";
 import { takePendingWorkflowOpen } from "~/lib/workflow/workflow-library-open";
 import { DeleteWorkflowModal } from "../DeleteWorkflowModal";

@@ -18,8 +18,8 @@ import {
 } from "~/components/studio";
 import type { RecentProject } from "~/components/studio";
 import { ProjectGate } from "~/components/studio/canvas/ProjectGate";
-import { HeavyViewGate } from "~/components/studio/HeavyViewGate";
-import { isHeavyView } from "~/components/studio/heavy-view";
+import { HeavyViewGate } from "~/components/studio/shell/HeavyViewGate";
+import { isHeavyView } from "~/components/studio/shell/heavy-view";
 import { isProjectTab } from "~/components/studio/NavItems";
 import type { ModelTestRetryPayload } from "~/components/studio/history/history-detail-derive";
 import {
@@ -41,13 +41,13 @@ import {
   StyleLibraryView,
   UIKitGalleryView,
   isLazyView,
-} from "../LazyViews";
+} from "../shell/LazyViews";
 import { ProjectWorkspace } from "../project-workspace/ProjectWorkspace";
 import type { ViewTab } from "./workspace-tabs";
 import type { WorkspaceView } from "../NavItems";
 import { ViewTabActiveProvider } from "../ViewActions";
 import { ViewOpenReport, ViewOpenedAtContext } from "../ViewOpenReport";
-import { startLazyViewPrefetch } from "../lazy-view-prefetch";
+import { startLazyViewPrefetch } from "../shell/lazy-view-prefetch";
 
 /* 非活跃视图降级的判据收在 ./heavy-view（默认降级 + 显式例外）：#5196 起不再
  * 在栈里手写白名单 —— 那份名单与注册表脱钩，漏掉了后来新增的六个资源库视图。 */

@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { Icon } from "~/components/ui/icon";
 import { Button } from "~/components/ui/button";
-import { ShellFullPage } from "~/components/studio/ShellFullPage";
+import { ShellFullPage } from "~/components/studio/shell/ShellFullPage";
 
 /* 「页面出错了」整屏页：桌面壳关掉了原生装饰，窗口按钮由 `ShellTabs` 标题行渲染，而本页
  * 是路由段 error boundary，一显示会替换 `app/layout` 的整个 children，标题行连同窗口按钮

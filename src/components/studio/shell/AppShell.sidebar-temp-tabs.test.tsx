@@ -13,9 +13,9 @@ import type { ReactNode } from "react";
 import { MAIN_TAB_ID, useShellTabs } from "~/lib/shell/shell-tabs-store";
 
 import { AppShell } from "./AppShell";
-import { ToastProvider } from "./ToastProvider";
-import type { WorkspaceView } from "./NavItems";
-import { tabKey, type ViewTab } from "./canvas/workspace-tabs";
+import { ToastProvider } from "../ToastProvider";
+import type { WorkspaceView } from "../NavItems";
+import { tabKey, type ViewTab } from "../canvas/workspace-tabs";
 
 /* CommandPalette 用 useRouter：测试环境没有 App Router 上下文，按既有用例的同一约定 mock。 */
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined }) }));

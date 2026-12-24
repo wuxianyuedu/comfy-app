@@ -9,7 +9,7 @@
 import { useMemo } from "react";
 
 import { SettingsShell } from "~/components/settings/SettingsShell";
-import { APP_VIEWPORT_HEIGHT_CLASS } from "~/components/studio/ViewContainer";
+import { APP_VIEWPORT_HEIGHT_CLASS } from "~/components/studio/shell/ViewContainer";
 import { Button } from "~/components/ui/button";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { DataLocationBadge } from "~/components/data-location/DataLocationBadge";

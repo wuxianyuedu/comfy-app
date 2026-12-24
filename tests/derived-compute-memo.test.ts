@@ -151,7 +151,7 @@ describe("ISSUE #5225 B 档：渲染期派生计算记忆化", () => {
   });
 
   it("其余渲染期派生（核心壳 / 弹窗 / 调试条 / 表单）走 useMemo", () => {
-    expectMemo(source("src/components/studio/AppShell.tsx"), ["iframeTabs"]);
+    expectMemo(source("src/components/studio/shell/AppShell.tsx"), ["iframeTabs"]);
     expectMemo(source("src/components/studio/VideoQueueModal.tsx"), ["runningCount"]);
     expectMemo(source("src/components/studio/debug/DebugChainFooter.tsx"), [
       "canvasModules",

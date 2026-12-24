@@ -31,9 +31,12 @@ describe("画布图标单一出处（#6102）", () => {
      * 「这几处界面有没有手写 svg、有没有引用共享 CanvasGlyph」，不问它住哪个文件。 */
     for (const family of [
       ["src/components/studio/NavItems.tsx"],
-      ["src/components/studio/AppShell.tsx", "src/components/studio/AppShellSidebarProjects.tsx"],
+      [
+        "src/components/studio/shell/AppShell.tsx",
+        "src/components/studio/shell/AppShellSidebarProjects.tsx",
+      ],
       ["src/components/studio/project-workspace/ProjectSectionRail.tsx"],
-      ["src/components/studio/WorksGallery.tsx"],
+      ["src/components/studio/shell/WorksGallery.tsx"],
     ]) {
       const label = family.join(" + ");
       const source = family.map((rel) => read(rel)).join("\n");

@@ -17,7 +17,7 @@ import { Kbd } from "~/components/ui/kbd";
 import { PageHeader } from "~/components/ui/page-header";
 import { ViewActions } from "~/components/studio/ViewActions";
 import { enterCommit } from "~/components/ui/use-enter-commit";
-import { DocumentFrame } from "~/components/studio/ViewContainer";
+import { DocumentFrame } from "~/components/studio/shell/ViewContainer";
 import { pageHeaderTitle } from "~/components/studio/NavItems";
 import { cn } from "~/lib/utils";
 

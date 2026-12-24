@@ -1,5 +1,5 @@
 /**
- * 「项目内视图收进统一容器」的执行者：判**视图有没有绕开容器**（容器本身由 `src/components/studio/ViewContainer.test.tsx` 在 DOM 上判）。
+ * 「项目内视图收进统一容器」的执行者：判**视图有没有绕开容器**（容器本身由 `src/components/studio/shell/ViewContainer.test.tsx` 在 DOM 上判）。
  * 理由：不配判据，下一个视图会照旁边文件再手抄一遍 div，形状又变成八份。钉四件事：清单视图真引了容器；源码里不许出现手写的
  * 「外层滚动 + 居中列 + 宽度上限」；`className` 不许 `max-w-*`（宽度只从 `width` 档位进来，两份类并存时生效取决于样式表顺序 = 未定义行为）；必须带无变体 `px-*`——容器刻意不管内边距（见 `ViewContainer` 文件头），漏写的表现是内容贴死容器边缘、窗口窄到 `max-w-wide` 不封顶时留白归零。判源码而非渲染结果：渲染判不出「有人手写」。
  */
@@ -17,7 +17,7 @@ const STUDIO = path.join("src", "components", "studio");
 const DOCUMENT_VIEWS = [
   path.join(STUDIO, "HomePage.tsx"),
   path.join(STUDIO, "project-home", "ProjectHomePage.tsx"),
-  path.join(STUDIO, "WorksGallery.tsx"),
+  path.join(STUDIO, "shell", "WorksGallery.tsx"),
   path.join(STUDIO, "models", "ModelLibrary.tsx"),
   path.join(STUDIO, "history", "HistoryList.tsx"),
   path.join(STUDIO, "queue", "QueueMonitorView.tsx"),
