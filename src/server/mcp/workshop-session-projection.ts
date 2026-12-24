@@ -1,5 +1,6 @@
 import { clampInt } from "~/lib/clamp";
 import type { Shot } from "~/lib/workshop/types";
+import { shotNumber } from "~/lib/workshop/shot-label";
 import type { WorkshopSessionState } from "~/server/workshop/types";
 
 export const SESSION_INCLUDES = ["script", "characters", "scenes", "shots"] as const;
@@ -56,10 +57,10 @@ export type ProjectedWorkshopSession = {
   stage: string;
 };
 
-function summarizeShot(shot: Shot, index: number): ShotSummary {
+function summarizeShot(shot: Shot, fallbackIndex: number): ShotSummary {
   return {
     id: shot.id,
-    index,
+    index: Number.isFinite(shot.index) ? shotNumber(shot.index) : fallbackIndex,
     status: typeof shot.status === "string" ? shot.status : "pending",
     hasImage: typeof shot.imageUrl === "string" && shot.imageUrl.trim() !== "",
     hasClip: typeof shot.clipUrl === "string" && shot.clipUrl.trim() !== "",
@@ -109,7 +110,10 @@ function projectShots(
   const page = shots.slice(offset, offset + limit);
   projected.shots =
     options.shotDetail === "full"
-      ? page
+      ? page.map((shot) => ({
+          ...shot,
+          ...(Number.isFinite(shot.index) ? { index: shotNumber(shot.index) } : {}),
+        }))
       : page.map((shot, pageIndex) => summarizeShot(shot, offset + pageIndex));
   projected.shotTotal = shots.length;
   projected.shotOffset = offset;

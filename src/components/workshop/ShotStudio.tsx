@@ -4,6 +4,7 @@ import React from "react";
 import { useThrottledProgressMap } from "~/components/ui/use-throttled-progress";
 import { Button } from "~/components/ui/button";
 import type { Character, Scene, Shot } from "~/lib/workshop/types";
+import { shotLabel } from "~/lib/workshop/shot-label";
 import { nextPromptOverride } from "~/lib/workshop/prompt-override";
 import { useModelCatalog } from "./hooks/use-model-catalog";
 import { parseShotSize, type ShotSizeState } from "./shot-size-config";
@@ -297,7 +298,7 @@ export const ShotStudio = (props: Props) => {
           projectId={projectId}
           shot={{
             id: reviewShot.id,
-            name: reviewShot.sceneHeading || `镜头 ${reviewShot.index + 1}`,
+            name: reviewShot.sceneHeading || `镜头 ${shotLabel(reviewShot.index)}`,
           }}
         />
       )}

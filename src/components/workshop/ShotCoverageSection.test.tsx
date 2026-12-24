@@ -29,14 +29,14 @@ describe("ShotCoverageSection", () => {
     const onChange = vi.fn();
     const base = makeShot({
       id: "base",
-      index: 0,
+      index: 1,
       clipUrl: "/api/generated/base.mp4",
       status: "done",
     });
-    const target = makeShot({ id: "shot-1", index: 1 });
+    const target = makeShot({ id: "shot-1", index: 2 });
     render(<ShotCoverageSection allShots={[base, target]} onChange={onChange} shot={target} />);
-    // base 的镜号是 #00（index 0 两位补零），作为候选可点
-    expect(screen.getByText("#00")).toBeTruthy();
+    // base 的镜号是 #01（1 起两位补零），作为候选可点
+    expect(screen.getByText("#01")).toBeTruthy();
     fireEvent.click(screen.getByText("低角度"));
     expect(onChange).toHaveBeenCalledWith("shot-1", { coveragePreset: "low" });
     cleanup();
