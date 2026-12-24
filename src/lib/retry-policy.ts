@@ -136,6 +136,15 @@ export const FILM_WATCH_READ = {
   maxAttempts: 8,
 } as const;
 
+/** 影片逐镜视频重试：每镜最多 3 次尝试（含首次），失败后按指数退避
+ *  2s → 4s 再补跑；前置条件类失败不进入重试，直接判失败并写明原因。 */
+export const FILM_SHOT_VIDEO_RETRY = {
+  shape: "exponential",
+  baseMs: 2000,
+  maxMs: 30_000,
+  maxAttempts: 3,
+} as const;
+
 /** Ollama 冷启动就绪：20 次 × 2s（共 40s）—— 覆盖冷启动的常见耗时。 */
 /* SAFETY: 类型断言已复核 */
 export const OLLAMA_READY = {

@@ -66,6 +66,8 @@ export function runStartDecision(
       source: input.source ?? current.source ?? defaultSource,
       awaitingStage: null,
       error: null,
+      /* 显式重新启动 run：每镜重试预算清零，修好配置后已用满 / 前置条件失败的镜头能再续跑。 */
+      videoAttempts: {},
     }),
   };
 }

@@ -94,6 +94,8 @@ export type ProductionRun = RunFilmOptions & {
   /** 评审未得出结论（文本 / 视觉评审失败）或自动返工耗尽后，停在人工停点的镜头 id。 */
   unreviewedShotIds: Array<string>;
   updatedAt: string;
+  /** 每个镜头已用掉的视频生成尝试次数（含首次提交）；值 ≥3 不再自动重试。 */
+  videoAttempts: Record<string, number>;
   /** 逐镜视频全部就绪的时间（非空=规划器可以进入成片合成阶段）。 */
   videoDoneAt: string;
   /** 逐镜视频阶段已建的影片 id（非空=视频在跑/已就绪，成片阶段只等合成）。 */
@@ -187,6 +189,7 @@ export const DEFAULT_PRODUCTION_RUN: ProductionRun = {
   videoFilmId: "",
   videoStartedAt: "",
   videoDoneAt: "",
+  videoAttempts: {},
   videoShotRev: {},
   processedShotRev: {},
   autoReview: false,
@@ -239,6 +242,7 @@ export function normalizeProductionRun(raw: unknown): ProductionRun {
     videoFilmId: stringOr(obj.videoFilmId),
     videoStartedAt: stringOr(obj.videoStartedAt),
     videoDoneAt: stringOr(obj.videoDoneAt),
+    videoAttempts: parseRevMap(obj.videoAttempts),
     videoShotRev: parseRevMap(obj.videoShotRev),
     processedShotRev: parseRevMap(obj.processedShotRev),
     autoReview: obj.autoReview === true,
