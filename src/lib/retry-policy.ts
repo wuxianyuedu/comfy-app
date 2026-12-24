@@ -154,28 +154,46 @@ export const OLLAMA_READY = {
 } as const;
 
 /**
- * 单个 ComfyUI 任务的执行超时（ISSUE #5140）：执行链用它下发 `--timeout`，
- * WS 执行器用它判任务超时，等候方按它算包络。此前执行链给 600s、等候方只等
- * 300s、runner-state 又写 5min —— 三处各写一份且不等，慢模型在正常生成时
- * 被等候方先放弃、随后补偿撤单。这里收成唯一一份权威值。
+ * 单个 ComfyUI 任务的**无活动窗口**（缺省 10 分钟）：执行链也把它作为单任务
+ * 超时下发，WS 执行器只在连续这么久毫无进度事件时才判超时；等候方用同一个
+ * 窗口判「任务还活着吗」，每次读到进度变化就续期。全库这一份定义。
  */
 export const COMFY_JOB_TIMEOUT_MS = 10 * 60 * 1000;
 
-/** 首帧（文生视频的第一跳）等库里收口：执行超时 + 1 分钟收尾余量。
- *
- *  与 `HISTORY_READ` 同为「固定间隔」而不是指数退避：这一等的对象是**自己刚提交
- *  的任务**，它一定会走到终态，退避只会让「图早就好了、调用方却很晚才知道」。
- *  包络必须 ≥ `COMFY_JOB_TIMEOUT_MS`，否则等候方会比执行链先放弃（#5140）。 */
-/** 按任务超时派生首帧包络（ISSUE #5378）：仍是「执行超时 + 1 分钟收尾余量」，
- *  只把入参从全局常量换成任务值；缺省调用沿用 10min，数值逐位不变。 */
+/** 无活动窗口的显式别名：语义比旧名更清楚，两个名字指向同一个数。 */
+export const COMFY_JOB_IDLE_TIMEOUT_MS = COMFY_JOB_TIMEOUT_MS;
+
+/**
+ * 单任务的**绝对上限**（缺省 25 分钟）：从提交时刻起最多允许多久，用来兜住
+ * 「持续有进度但总时长失控」的病态任务。CLI 看门狗与首帧等候的绝对上限都读
+ * 这一份，不再各自另写 `+15 分钟` 之类的常数。
+ */
+export const COMFY_JOB_ABSOLUTE_TIMEOUT_MS = 25 * 60 * 1000;
+
+/** 按任务的无活动窗口派生绝对上限：至少为绝对上限常量，且不短于窗口本身。 */
+export function comfyJobAbsoluteTimeoutMs(timeoutMs: number = COMFY_JOB_IDLE_TIMEOUT_MS): number {
+  const idle = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : COMFY_JOB_IDLE_TIMEOUT_MS;
+  return Math.max(COMFY_JOB_ABSOLUTE_TIMEOUT_MS, idle);
+}
+
+/** 首帧等候策略：固定 2s 轮询；判超时看「连续多久无活动」与「总等待绝对上限」，
+ *  不再用固定墙钟次数提前放弃。`maxAttempts` 仅作绝对上限的循环兜底。 */
 export function firstFrameWaitFor(timeoutMs: number): {
+  absoluteTimeoutMs: number;
   baseMs: number;
+  idleTimeoutMs: number;
   maxAttempts: number;
   shape: "fixed";
 } {
+  const idleTimeoutMs =
+    Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : COMFY_JOB_IDLE_TIMEOUT_MS;
+  const absoluteTimeoutMs = comfyJobAbsoluteTimeoutMs(idleTimeoutMs);
+  const pollMs = 2000;
   return {
-    baseMs: 2000,
-    maxAttempts: Math.ceil((timeoutMs + 60_000) / 2000),
+    absoluteTimeoutMs,
+    baseMs: pollMs,
+    idleTimeoutMs,
+    maxAttempts: Math.floor((absoluteTimeoutMs + pollMs - 1) / pollMs),
     shape: "fixed",
   };
 }

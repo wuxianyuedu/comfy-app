@@ -51,6 +51,7 @@ vi.mock("./film-log", () => ({ appendFilmLog }));
 vi.mock("./audio-task", () => ({ syncShotAudio: vi.fn(() => Promise.resolve()) }));
 vi.mock("./compose-film", () => ({ composeFilm: vi.fn(() => Promise.resolve()) }));
 
+import { logger } from "~/lib/core/logger";
 import { watchFilm } from "./film-watch";
 
 function shot(over: Record<string, unknown>) {
@@ -100,6 +101,44 @@ describe("watchFilm 逐镜视频失败收口", () => {
       "film-1",
       "error",
       expect.stringContaining("只补失败镜头"),
+    );
+  });
+
+  it("任务超时：镜头如实标 TIMEOUT，原因写超时，影片失败摘要写超时", async () => {
+    listByFilm.mockResolvedValue([
+      shot({ id: "row-1", shotId: "s1", status: "SUCCEEDED", progress: 100 }),
+      shot({ id: "row-2", shotId: "s2", status: "RUNNING", taskId: "task-2" }),
+    ]);
+    findProgress.mockResolvedValue([
+      { id: "task-2", status: "TIMEOUT", progress: 100, error: "生成超时", resultImages: null },
+    ]);
+
+    await watchFilm("film-1", { skipCompose: true });
+
+    expect(updateShotFromTask).toHaveBeenCalledWith(
+      "row-2",
+      expect.objectContaining({ status: "TIMEOUT" }),
+    );
+    expect(patchShotParams).toHaveBeenCalledWith(
+      "row-2",
+      expect.objectContaining({ videoError: "生成超时", videoNonRetryable: false }),
+    );
+    expect(markFilmFailed).toHaveBeenCalledWith("film-1", "1 个镜头生成超时");
+    expect(appendFilmLog).toHaveBeenCalledWith("film-1", "error", expect.stringContaining("超时"));
+  });
+
+  it("未知任务状态记 warn 并暂按排队处理，不静默吞掉", async () => {
+    listByFilm.mockResolvedValue([
+      shot({ id: "row-1", shotId: "s1", status: "QUEUED", taskId: "task-1" }),
+    ]);
+    findProgress.mockResolvedValue([
+      { id: "task-1", status: "SOMETHING_NEW", progress: 10, resultImages: null },
+    ]);
+
+    await watchFilm("film-1", { skipCompose: true });
+
+    expect(vi.mocked(logger.warn)).toHaveBeenCalledWith(
+      expect.stringContaining("未知状态「SOMETHING_NEW」"),
     );
   });
 

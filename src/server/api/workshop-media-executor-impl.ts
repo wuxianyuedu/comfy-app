@@ -248,6 +248,17 @@ async function composeBlocking(input: ComposeInput): Promise<ComposeResult> {
   }
 }
 
+/** 统一任务状态映射：超时与取消都并入 failed，未知状态按 pending 兜底。 */
+function mediaTaskStatusOf(status: string): "failed" | "pending" | "running" | "succeeded" {
+  if (status === "SUCCEEDED") {
+    return "succeeded";
+  }
+  if (status === "FAILED" || status === "TIMEOUT" || status === "CANCELLED") {
+    return "failed";
+  }
+  return status === "RUNNING" ? "running" : "pending";
+}
+
 export function createAppMediaExecutor(): WorkshopMediaExecutor & CatalogMediaMethods {
   return {
     async renderShotImage(input: RenderShotImageInput): Promise<RenderShotImageResult> {
@@ -365,14 +376,7 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor & CatalogMediaMe
           return { taskId, status: "failed", pending: false, error: "任务不存在" };
         }
         const pending = row.status === "QUEUED" || row.status === "RUNNING";
-        const status =
-          row.status === "SUCCEEDED"
-            ? "succeeded"
-            : row.status === "FAILED"
-              ? "failed"
-              : row.status === "RUNNING"
-                ? "running"
-                : "pending";
+        const status = mediaTaskStatusOf(row.status);
         const images = isUnknownArray(row.resultImages) ? row.resultImages : [];
         const first = asRecord(images[0]);
         const url = typeof first?.localPath === "string" ? first.localPath : undefined;
@@ -405,14 +409,7 @@ export function createAppMediaExecutor(): WorkshopMediaExecutor & CatalogMediaMe
       if (!row) {
         return { taskId, status: "failed", error: "任务不存在" };
       }
-      const status =
-        row.status === "SUCCEEDED"
-          ? "succeeded"
-          : row.status === "FAILED"
-            ? "failed"
-            : row.status === "RUNNING"
-              ? "running"
-              : "pending";
+      const status = mediaTaskStatusOf(row.status);
       const first = asRecord(isUnknownArray(row.resultImages) ? row.resultImages[0] : undefined);
       const url = typeof first?.localPath === "string" ? first.localPath : undefined;
       /* progress 是执行侧在写的 0–100 读数；0 视作「还没报」，不造数字。 */

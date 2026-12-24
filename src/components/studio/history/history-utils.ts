@@ -64,6 +64,14 @@ export const STATUS_STYLE: Record<string, StatusStyle> = {
     showProgress: false,
     failureSuggestion: (err) => suggestFix(err),
   },
+  TIMEOUT: {
+    label: "超时",
+    toneCls: "bg-destructive",
+    textCls: "text-danger-strong",
+    isActive: false,
+    showProgress: false,
+    failureSuggestion: (err) => suggestFix(err),
+  },
   CANCELLED: {
     label: "已取消",
     toneCls: "bg-gray-500",

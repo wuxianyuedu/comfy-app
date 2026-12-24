@@ -56,6 +56,10 @@ vi.mock("./executor-finalize", () => ({
     failCalls.push({ taskId, error });
     return Promise.resolve();
   }),
+  failTimeout: vi.fn((taskId: string, _promptId: string, error: unknown) => {
+    failCalls.push({ taskId, error });
+    return Promise.resolve();
+  }),
 }));
 vi.mock("./raw", () => ({ fetchObjectInfo: vi.fn(() => Promise.resolve(null)) }));
 

@@ -122,7 +122,11 @@ export async function synthesizeFirstFrame(opts: {
 // 同一条），所以这里与 `/api/tasks/[id]/stream` 的轮询同形。
 async function waitForImage(taskId: string, timeoutMs: number): Promise<string> {
   const wait = firstFrameWaitFor(timeoutMs);
-  for (let attempt = 0; attempt < wait.maxAttempts; attempt++) {
+  const startedAt = Date.now();
+  let lastActivityAt = startedAt;
+  let lastProgress: number | null = null;
+  let lastStatus: string | null = null;
+  for (let attempt = 0; attempt <= wait.maxAttempts; attempt++) {
     const row = await taskRepository.findExecutionProgress(taskId);
     /* 行读不到 = 这一跳的任务已被删（用户清了历史）。不静默续等：那样只会
      * 变成「首帧生成超时」，把一个明确的删除问题伪装成性能问题。 */
@@ -131,7 +135,9 @@ async function waitForImage(taskId: string, timeoutMs: number): Promise<string> 
     }
     if (isTerminalTaskStatus(row.status)) {
       if (row.status !== "SUCCEEDED") {
-        throw new Error(row.error ?? `首帧生成失败（${row.status}）`);
+        const fallback =
+          row.status === "TIMEOUT" ? "首帧生成超时" : `首帧生成失败（${row.status}）`;
+        throw new Error(row.error ?? fallback);
       }
       const outputs: Array<unknown> = Array.isArray(row.resultImages) ? row.resultImages : [];
       const first = outputs.find((im) => isRecord(im) && im.mediaType === "image");
@@ -139,6 +145,24 @@ async function waitForImage(taskId: string, timeoutMs: number): Promise<string> 
         throw new Error("首帧无图像输出");
       }
       return first.localPath;
+    }
+    /* 与 WS 执行器同一口径：进度（或排队 → 运行）发生变化才算有活动并续期；
+     * 停在同一个进度超过无活动窗口才放弃，不再按固定总墙钟提前撤单。 */
+    const now = Date.now();
+    if (row.progress !== lastProgress || row.status !== lastStatus) {
+      lastProgress = row.progress;
+      lastStatus = row.status;
+      lastActivityAt = now;
+    }
+    if (now - lastActivityAt >= wait.idleTimeoutMs) {
+      throw new Error(
+        `首帧生成超时：连续 ${Math.max(1, Math.round(wait.idleTimeoutMs / 60_000))} 分钟无进度`,
+      );
+    }
+    if (now - startedAt >= wait.absoluteTimeoutMs) {
+      throw new Error(
+        `首帧生成超时：达到等待绝对上限（约 ${Math.max(1, Math.round(wait.absoluteTimeoutMs / 60_000))} 分钟）`,
+      );
     }
     await new Promise((resolve) => setTimeout(resolve, backoffDelayMs({ ...wait, attempt })));
   }

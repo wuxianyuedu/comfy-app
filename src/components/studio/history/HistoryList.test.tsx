@@ -289,7 +289,12 @@ describe("FILTERS 的配色只给语义键", () => {
     /* 历史页应是「生成好的内容」；排队 / 进行中的任务在「队列」页看。
      * 取数口径（HISTORY_TASK_STATUSES）也只含终态，两边必须一致。 */
     expect(FILTERS.map((f) => f.key)).toEqual(["ALL", "SUCCEEDED", "FAILED", "CANCELLED"]);
-    expect(HISTORY_TASK_STATUSES.split(",")).toEqual(["SUCCEEDED", "FAILED", "CANCELLED"]);
+    expect(HISTORY_TASK_STATUSES.split(",")).toEqual([
+      "SUCCEEDED",
+      "FAILED",
+      "TIMEOUT",
+      "CANCELLED",
+    ]);
   });
 });
 

@@ -18,7 +18,7 @@
 
 /** 任务的全部终态：到达其中任一状态后，结果不再改变。 */
 /* SAFETY: 类型断言已复核 */
-export const TERMINAL_TASK_STATUSES = ["SUCCEEDED", "FAILED", "CANCELLED"] as const;
+export const TERMINAL_TASK_STATUSES = ["SUCCEEDED", "FAILED", "TIMEOUT", "CANCELLED"] as const;
 
 export type TerminalTaskStatus = (typeof TERMINAL_TASK_STATUSES)[number];
 
@@ -26,12 +26,14 @@ export type TerminalTaskStatus = (typeof TERMINAL_TASK_STATUSES)[number];
 export function isTerminalTaskStatus(
   status: string | null | undefined,
 ): status is TerminalTaskStatus {
-  return status === "SUCCEEDED" || status === "FAILED" || status === "CANCELLED";
+  return (
+    status === "SUCCEEDED" || status === "FAILED" || status === "TIMEOUT" || status === "CANCELLED"
+  );
 }
 
 /** 该状态是否「终态失败」（终态且非成功）：失败原因在这里才有意义。 */
 export function isTerminalFailureTaskStatus(status: string | null | undefined): boolean {
-  return status === "FAILED" || status === "CANCELLED";
+  return status === "FAILED" || status === "TIMEOUT" || status === "CANCELLED";
 }
 
 /** 该状态是否「还在进行中」（尚未终态）。 */
@@ -57,6 +59,7 @@ export function isTerminalTaskStreamStatus(status: unknown): boolean {
   return (
     status === "SUCCEEDED" ||
     status === "FAILED" ||
+    status === "TIMEOUT" ||
     status === "CANCELLED" ||
     status === "ERROR" ||
     status === TASK_STREAM_STATUS_NOT_FOUND
@@ -84,6 +87,7 @@ export const TASK_STATUS_LABELS = {
   RUNNING: "生成中",
   SUCCEEDED: "已完成",
   FAILED: "失败",
+  TIMEOUT: "超时",
   CANCELLED: "已取消",
 } as const satisfies Record<string, string>;
 

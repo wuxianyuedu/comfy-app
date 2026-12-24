@@ -16,6 +16,7 @@
 
 import { interrupt } from "./client";
 import { errorText } from "~/lib/error-message";
+import { isTerminalTaskStatus } from "~/lib/task-state";
 import { killProcessTree } from "~/lib/process/kill-process-tree";
 import {
   state,
@@ -61,6 +62,24 @@ async function resolveTaskRepo(): Promise<TaskRepoForEnqueue> {
 
 export function getLogs(taskId: string): Array<LogEntry> {
   return state().logs.get(taskId) ?? [];
+}
+
+/** 终态已被其它路径落库时的取消收尾：清内存记账、归还槽位、刷日志。 */
+async function releaseCancelledTerminalTask(taskId: string, promptId: string | null) {
+  log(taskId, "warn", "任务终态已落库，取消请求不再改写终态");
+  if (promptId !== null) {
+    state().promptToTask.delete(promptId);
+  }
+  const hadSlot = isDispatchedHere(taskId) || cliProcs.has(taskId);
+  if (hadSlot) {
+    releaseDispatchSlot(taskId);
+  }
+  await persistLogs(taskId);
+  /* 归还了槽位就再领一次（同一条 pull）；纯数据库行（本进程没在飞）不动槽、
+   * 也不 kick，免得白跑一次领取。 */
+  if (hadSlot) {
+    kickQueue();
+  }
 }
 
 /**
@@ -114,8 +133,7 @@ export async function cancelTask(taskId: string) {
      * 还没扫到）。任务有 promptId 时仍会调 `interrupt()` 让 ComfyUI 也丢掉它的
      * prompt；没有的话就只把数据库这一行收口。 */
 
-    const isTerminal = (st: string | null) =>
-      st === "SUCCEEDED" || st === "FAILED" || st === "CANCELLED";
+    const isTerminal = (st: string | null) => isTerminalTaskStatus(st);
 
     log(taskId, "warn", "用户取消任务");
 
@@ -125,25 +143,7 @@ export async function cancelTask(taskId: string) {
     // 悄悄覆盖掉。DB 行本就是终态时保持旧行为（仍允许改写为 CANCELLED）。
 
     if (!isTerminal(task.status) && !claimFinalize(taskId)) {
-      log(taskId, "warn", "任务终态已落库，取消请求不再改写终态");
-
-      if (task.promptId !== null) {
-        store.promptToTask.delete(task.promptId);
-      }
-
-      const hadSlot = isDispatchedHere(taskId) || cliProcs.has(taskId);
-
-      if (hadSlot) {
-        releaseDispatchSlot(taskId);
-      }
-
-      await persistLogs(taskId);
-      /* 归还了槽位就再领一次（同一条 pull）；纯数据库行（本进程没在飞）不动槽、
-       * 也不 kick，免得白跑一次领取。 */
-      if (hadSlot) {
-        kickQueue();
-      }
-
+      await releaseCancelledTerminalTask(taskId, task.promptId);
       return;
     }
 
