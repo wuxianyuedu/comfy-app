@@ -81,14 +81,20 @@ export function useAutoFillPrompts(
     inputsRef.current = inputs;
   });
   React.useEffect(() => {
-    const needsFill = shots.some((s) => !s.prompt.trim() && !editedRef.current.has(s.id));
+    const needsFill = shots.some(
+      (s) => !s.prompt.trim() && s.promptOverridden !== true && !editedRef.current.has(s.id),
+    );
     if (!needsFill) {
       return;
     }
     const { scenes, characters, styles } = inputsRef.current;
     onShotsChange((prev) =>
       prev.map((shot) => {
-        if (shot.prompt.trim() || editedRef.current.has(shot.id)) {
+        if (
+          shot.prompt.trim() ||
+          shot.promptOverridden === true ||
+          editedRef.current.has(shot.id)
+        ) {
           return shot;
         }
         const scene = findSceneById(scenes, shot.sceneId);

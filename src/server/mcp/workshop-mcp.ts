@@ -263,11 +263,11 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
     {
       title: "写入分镜",
       description:
-        "直接写入镜头数组（自动重算 prompt/negativePrompt）。高级字段：referenceRoles 逐槽职责（identity/texture/background/wardrobe/prop）；segments 选段（start/end/purpose，成片取第一段）；anchors 五锚（light/wardrobe/timeOfDay/geography/ambience，须逐字复制）；coverageFromShotId + coveragePreset 机位覆盖；screenDirection / axisSide 轴线约束。字段不自洽会记 warn 但不阻断写入。",
+        "直接写入镜头数组（prompt 默认由服务端按场景与角色重算；显式带 promptOverridden:true 且给出非空 prompt 时保留该覆盖值，negativePrompt 仍重算）。高级字段：referenceRoles 逐槽职责（identity/texture/background/wardrobe/prop）；segments 选段（start/end/purpose，成片取第一段）；anchors 五锚（light/wardrobe/timeOfDay/geography/ambience，须逐字复制）；coverageFromShotId + coveragePreset 机位覆盖；screenDirection / axisSide 轴线约束。字段不自洽会记 warn 但不阻断写入。",
       inputSchema: {
         sessionId: z.string(),
         shots: shotListInputSchema.describe(
-          "Shot 数组（整幅覆盖分镜；prompt/negativePrompt 由服务端按场景与角色重算）",
+          "Shot 数组（整幅覆盖分镜；prompt 默认由服务端按场景与角色重算，带 promptOverridden:true 时保留传入的 prompt）",
         ),
       },
     },
