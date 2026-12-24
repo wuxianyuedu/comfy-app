@@ -374,7 +374,7 @@ describe("buildExtractCharactersMessages / buildExtractShotsMessages", () => {
     expect(VALID_SHOT_TYPES).toContain("medium");
   });
 
-  it("system+user 两段式消息,超长剧本截断到 8000 字符", () => {
+  it("system+user 两段式消息，不再按 8000 字符硬切剧本（分批由上层处理）", () => {
     const long = "x".repeat(9000);
     const chars = buildExtractCharactersMessages(long);
     expect(chars).toHaveLength(2);
@@ -382,7 +382,7 @@ describe("buildExtractCharactersMessages / buildExtractShotsMessages", () => {
     expect(chars[0]?.content).toContain("temperament");
     expect(chars[0]?.content).toContain("styleTags");
     expect(chars[1]?.content).toContain("项目类型：未指定");
-    expect(chars[1]?.content.length).toBeLessThanOrEqual(8000 + 100);
+    expect(chars[1]?.content).toContain(long);
     const shots = buildExtractShotsMessages("剧本", ["小满", " ", "阿声"]);
     expect(shots[1]?.content).toContain("小满、阿声");
   });

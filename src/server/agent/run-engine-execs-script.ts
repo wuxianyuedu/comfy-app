@@ -11,8 +11,9 @@ import {
   buildExtractCharactersMessages,
   characterExtractListSchema,
   characterExtractSchema,
+  mergeExtractedCharacters,
 } from "~/lib/workshop/character-extract-prompt";
-import { workshopUid } from "~/lib/workshop/script-parser";
+import { runScriptExtraction, workshopUid } from "~/lib/workshop/script-parser";
 import { matchedCharacters } from "~/lib/workshop/script-parse";
 import {
   appendRunStep,
@@ -71,24 +72,34 @@ export async function execCharacters(
   }
   const cfg = await getLLMConfig();
   const meta = projectMeta(row);
-  const briefs = (
-    await completeLLMStructured(
-      cfg,
-      buildExtractCharactersMessages(row.scriptMarkdown, { projectType: meta.type }),
-      characterExtractListSchema,
-    )
-  ).map((item) => characterExtractSchema.parse(item));
-  const created: Array<Character> = briefs
-    .filter((c) => c.name.trim() !== "")
-    .map(({ name, ...fields }) => ({
-      id: workshopUid("char"),
-      name,
-      rev: 0,
-      ...fields,
-      positivePrompt: "",
-      negativePrompt: "",
-      params: {},
-    }));
+  const { items: extracted, plan } = await runScriptExtraction(
+    row.scriptMarkdown,
+    async (batch, batchMeta) => {
+      const items = await completeLLMStructured(
+        cfg,
+        buildExtractCharactersMessages(batch.text, {
+          partLabel: batchMeta.label,
+          previousSummary: batch.previousSummary,
+          projectType: meta.type,
+        }),
+        characterExtractListSchema,
+      );
+      return items.map((item) => characterExtractSchema.parse(item));
+    },
+  );
+  if (plan.notice !== "") {
+    logger.warn(`[run] project=${projectId} 角色提取：${plan.notice}`);
+  }
+  const briefs = mergeExtractedCharacters(extracted);
+  const created: Array<Character> = briefs.map(({ name, ...fields }) => ({
+    id: workshopUid("char"),
+    name,
+    rev: 0,
+    ...fields,
+    positivePrompt: "",
+    negativePrompt: "",
+    params: {},
+  }));
   if (created.length === 0) {
     return { ok: false, error: "未从剧本解析出角色" };
   }
@@ -98,7 +109,10 @@ export async function execCharacters(
       characters: created,
     });
   });
-  return { ok: true, summary: `已提取 ${created.length} 个角色` };
+  return {
+    ok: true,
+    summary: `已提取 ${created.length} 个角色${plan.notice === "" ? "" : `；${plan.notice}`}`,
+  };
 }
 
 /**
@@ -214,11 +228,21 @@ export async function execStoryboard(
   const knownNames = characters
     .filter((c) => typeof c.name === "string" && c.name !== "")
     .map((c) => String(c.name));
-  const messages = buildStoryboardScriptMessages(row.scriptMarkdown, knownNames, {
-    projectType: meta.type,
-    styleName: run.styleSlug || undefined,
-  });
-  const items = await completeLLMStructured(cfg, messages, storyboardShotListSchema);
+  const { items, plan } = await runScriptExtraction(row.scriptMarkdown, async (batch, batchMeta) =>
+    completeLLMStructured(
+      cfg,
+      buildStoryboardScriptMessages(batch.text, knownNames, {
+        partLabel: batchMeta.label,
+        previousSummary: batch.previousSummary,
+        projectType: meta.type,
+        styleName: run.styleSlug || undefined,
+      }),
+      storyboardShotListSchema,
+    ),
+  );
+  if (plan.notice !== "") {
+    logger.warn(`[run] project=${projectId} 分镜规划：${plan.notice}`);
+  }
   const shots: Array<Shot> = items
     .map((item) => normalizeStoryboardShot(item))
     .filter((it) => it.description !== "")
@@ -275,7 +299,7 @@ export async function execStoryboard(
   // 规划器按指纹差把分镜重新纳入（#2478 ④ 的分镜联动）。
   return {
     ok: true,
-    summary: `已规划 ${shots.length} 个镜头`,
+    summary: `已规划 ${shots.length} 个镜头${plan.notice === "" ? "" : `；${plan.notice}`}`,
     run: { ...run, storyboardScriptDigest: digest },
   };
 }

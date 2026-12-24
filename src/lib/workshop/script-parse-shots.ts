@@ -1,6 +1,7 @@
 // ── 剧本 → 场景行 / 分镜草稿 + LLM 提取通道（#6444 从 script-parse.ts 拆出）──
 // 纯函数。依赖角色侧（script-parse-characters）的 asStr 与类型契约。
 import type { LLMMessage } from "~/lib/llm/types";
+import { matchSceneHeading } from "./script-parser";
 import { matchCharacterNames } from "./script-parse-characters";
 import {
   buildStoryboardScriptMessages,
@@ -10,62 +11,8 @@ import {
 } from "./storyboard-prompt";
 import type { ParsedShotDraft, ShotEntry } from "./script-parse-characters";
 
-export type SceneHeadingInfo = {
-  /** 原始标题文本(去掉行首 markdown # 与空白),用作 Shot.sceneHeading */
-  heading: string;
-  /** 场景标记:内 / 外 / INT / EXT(已从 tail 中剥出) */
-  marker: string;
-  /** 标记之后的剩余文本,用于提取地点/时间 */
-  tail: string;
-};
-
-/**
- * 场景标题行识别,支持三类:
- *  A.「1-1 场景 外 地点(时间)」/「1-1 外 天台(黄昏)」——需含「场/场景/SCENE」或内/外标记
- *  B.「场景2 · 天台对峙」/「SCENE 12 - cafe」——需含序号或分隔符
- *  C.「第3场 天台对峙」
- * 其余普通文本行返回 null(避免「场面混乱」「12-30 两人对视」误判)。
- */
-export function matchSceneHeading(line: string): SceneHeadingInfo | null {
-  const s = line
-    .trim()
-    .replace(/^#{1,6}\s*/, "")
-    .replace(/^[-*•]\s*/, "");
-  if (!s) {
-    return null;
-  }
-
-  // A:「编号-编号」+ (场景关键词 | 内/外标记) + 尾部
-  const a =
-    /^\d{1,3}\s*[-–—.、]\s*\d{1,3}\s*(?:(?<scene>场\s*景|场|SCENE)\s*)?(?<indoor>(?:内|外|INT\.?|EXT\.?)(?=\s|[:：,.、。]|$))?\s*(?<rest>.*)$/i.exec(
-      s,
-    );
-  if (a && (a.groups?.scene !== undefined || a.groups?.indoor !== undefined)) {
-    return {
-      heading: s,
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据 / 历史行可能缺该字段，保留运行期防御守卫
-      marker: normalizeMarker(a.groups?.indoor),
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据 / 历史行可能缺该字段，保留运行期防御守卫
-      tail: (a.groups?.rest ?? "").trim(),
-    };
-  }
-  // B:「场景N」或「场景·」(必须带序号或分隔符,防误伤普通句子)
-  const b = /^(?:场\s*景|场|SCENE)\s*(?:\d{1,3}|[:：·.\-–—、])\s*(?<rest>.*)$/i.exec(s);
-  if (b) {
-    return { heading: s, marker: "", tail: (b.groups?.rest ?? "").trim() };
-  }
-  // C:「第N场/幕」
-  const c = /^第\s*\d{1,3}\s*[场幕]\s*(?<rest>.*)$/.exec(s);
-  if (c) {
-    return { heading: s, marker: "", tail: (c.groups?.rest ?? "").trim() };
-  }
-  return null;
-}
-
-function normalizeMarker(raw: string | undefined): string {
-  const m = (raw ?? "").replace(/\.$/, "").trim();
-  return /^[IE]XT?$/i.test(m) ? m.toUpperCase() : m;
-}
+/* 场景标题识别与切块已收口到 `script-parser`，这里按原路径转出。 */
+export { matchSceneHeading, type SceneHeadingInfo } from "./script-parser";
 
 const TIME_WORDS_RE =
   /(?<time>清晨|早晨|早上|上午|中午|正午|午后|下午|黄昏|傍晚|晚上|夜晚|夜里|深夜|午夜|凌晨|黎明|白天|月夜)/;

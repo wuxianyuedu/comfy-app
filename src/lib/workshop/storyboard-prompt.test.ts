@@ -155,6 +155,17 @@ describe("分镜提示词结构与动画指引", () => {
     expect(user!.content).toContain("目标总时长：30 秒");
   });
 
+  it("剧本提取不再硬切 8000 字符，并带批次范围与上一场前情摘要", () => {
+    const script = "x".repeat(9000);
+    const [, user] = buildExtractShotsMessages(script, [], {
+      partLabel: "第 6 场",
+      previousSummary: "场景5：前情收束。",
+    });
+    expect(user!.content).toContain(script);
+    expect(user!.content).toContain("本批范围：第 6 场");
+    expect(user!.content).toContain("前情摘要（上一场）：场景5：前情收束。");
+  });
+
   it("动画剧本提示词与内置技能种子都带作画术语", () => {
     const [animationSystem] = buildScriptMarkdownMessages(
       { logline: "", tone: "", type: "animation" },

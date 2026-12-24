@@ -39,8 +39,12 @@ export const STORYBOARD_SECTION_LABELS = [
   "避免",
 ] as const;
 
-/** 分镜提示词可选上下文（项目类型 / 风格 / 目标总时长）。 */
+/** 分镜提示词可选上下文（项目类型 / 风格 / 目标总时长 / 分批上下文）。 */
 export type StoryboardPromptOptions = {
+  /** 分批提取时的批次范围说明（如「第 1-2 场」）。 */
+  partLabel?: string;
+  /** 上一场两句话梗概，帮助跨批保持镜头衔接。 */
+  previousSummary?: string;
   projectType?: string;
   singleScene?: boolean;
   styleName?: string;
@@ -210,7 +214,7 @@ export function buildStoryboardSceneMessages(
   ];
 }
 
-/** 剧本全文拆镜消息：run 引擎与界面「从剧本提取」共用。 */
+/** 剧本全文拆镜消息：run 引擎与界面「从剧本提取」共用；超长剧本由 `script-parser` 按场景装批。 */
 export function buildStoryboardScriptMessages(
   script: string,
   characterNames: Array<string> = [],
@@ -223,9 +227,11 @@ export function buildStoryboardScriptMessages(
     options.styleName !== undefined && options.styleName !== ""
       ? `艺术风格：${options.styleName}`
       : "",
+    options.partLabel ? `本批范围：${options.partLabel}` : "",
+    options.previousSummary ? `前情摘要（上一场）：${options.previousSummary}` : "",
     "",
-    "剧本全文:",
-    script.slice(0, 8000),
+    options.partLabel ? "本批剧本:" : "剧本全文:",
+    script,
   ].filter((line) => line !== "");
   return [
     { role: "system", content: buildStoryboardSystemPrompt(options) },
