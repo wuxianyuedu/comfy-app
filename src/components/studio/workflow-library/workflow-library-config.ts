@@ -5,7 +5,7 @@
 
 import { matchesNeedle, normalizeNeedle } from "~/lib/list-filter";
 import { compareText } from "~/lib/ordered-set";
-import type { WorkflowIOMap } from "~/components/studio/workflow-io";
+import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io";
 import { getWorkflowType, normalizeTaskType } from "~/lib/workflow/workflow-types";
 import type { WorkflowParamMap } from "~/lib/workflow/workflow-param-map";
 

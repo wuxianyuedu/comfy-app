@@ -5,7 +5,7 @@
  * 子图包裹 widget 用 mono 字体；空值回落到「（空）」占位，仍占住 flex-1 容器。 */
 import { StringTextarea } from "../StringTextarea";
 import { IoCheckbox, type IOEditContextValue } from "./IOEditContext";
-import type { RawInputMeta } from "../workflow-types";
+import type { RawInputMeta } from "../workflow/workflow-types";
 import { Hint } from "~/components/ui/hint";
 
 /** 该 widget 槽是否按「上下堆叠」渲染成多行文本框：服务端盖的

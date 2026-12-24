@@ -5,7 +5,7 @@
 
 import { useMemo, type ReactNode } from "react";
 
-import type { EnrichedWidget } from "../workflow-io";
+import type { EnrichedWidget } from "../workflow/workflow-io";
 import { SizePresetTableModal } from "./SizePresetTableModal";
 import { SizeTableFooter, type AspectMegaGroup } from "./DimensionControlParts";
 import {

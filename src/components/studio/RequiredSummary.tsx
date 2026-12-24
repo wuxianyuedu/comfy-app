@@ -1,6 +1,6 @@
 "use client";
 import { useMemo } from "react";
-import { resolveEntryRequired, type WorkflowIOMap } from "~/components/studio/workflow-io";
+import { resolveEntryRequired, type WorkflowIOMap } from "~/components/studio/workflow/workflow-io";
 import { Hint } from "~/components/ui/hint";
 
 export const RequiredSummary = ({

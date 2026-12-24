@@ -16,7 +16,7 @@ import {
   splitWorkflowIO,
   ioLabel,
   typeDisplay,
-} from "~/components/studio/workflow-io";
+} from "~/components/studio/workflow/workflow-io";
 import { type CanvasNodeData, NODE_META } from "~/lib/project-canvas/canvas-types";
 import type { WorkflowSourceFilter, WorkflowModesState } from "./workflow-node-types";
 import { WorkflowSourceFilterChip } from "./WorkflowSourceFilterChip";

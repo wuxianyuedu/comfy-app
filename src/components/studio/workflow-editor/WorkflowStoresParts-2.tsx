@@ -1,6 +1,6 @@
 "use client";
 
-import type { WorkflowDetail } from "../workflow-types";
+import type { WorkflowDetail } from "../workflow/workflow-types";
 
 /* ─── RgthreeGroups store ───
  * 乐观 overrides（groupId → bypass）优先于 detail.groups[].bypass，直到一次成功的

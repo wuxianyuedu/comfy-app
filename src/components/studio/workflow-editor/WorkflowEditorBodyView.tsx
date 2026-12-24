@@ -5,10 +5,10 @@
 import { FullScreenLayer } from "../fullscreen/FullScreenLayer";
 import { zClass } from "~/lib/shell/overlay-z";
 import { SourceModal } from "../SourceModal";
-import type { WorkflowDetail } from "../workflow-types";
+import type { WorkflowDetail } from "../workflow/workflow-types";
 import { CanvasSettingsPanel } from "../canvas/CanvasSettingsPanel";
 import { WorkflowEditorTopBar, type WorkflowEditorTopBarProps } from "./WorkflowEditorTopbar";
-import { WorkflowIoPreviewPanel } from "../WorkflowIOPreviewPanel";
+import { WorkflowIoPreviewPanel } from "../workflow/WorkflowIOPreviewPanel";
 import { WorkflowEditorCanvas } from "./WorkflowEditorCanvas";
 import {
   CanvasHintTooltip,

@@ -14,7 +14,7 @@ vi.mock("~/lib/project-canvas/canvas-api", () => ({
 import { isPlainRecord, isRecord } from "~/lib/is-record";
 import { uploadImageFile } from "~/lib/project-canvas/canvas-api";
 import { FilePicker } from "~/components/ui/file-picker";
-import type { WorkflowIOEntry, WorkflowIOMap } from "~/components/studio/workflow-io";
+import type { WorkflowIOEntry, WorkflowIOMap } from "~/components/studio/workflow/workflow-io";
 import type { DynamicWorkflowFormProps } from "../dynamic-workflow-form-config";
 import type { DynamicWorkflowFormController, RowDragHandlers } from "./use-dynamic-workflow-form";
 

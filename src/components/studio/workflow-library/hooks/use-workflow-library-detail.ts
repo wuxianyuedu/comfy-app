@@ -7,8 +7,8 @@ import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import type { SourceModalData } from "~/components/studio/SourceModal";
-import type { WorkflowIOMap } from "~/components/studio/workflow-io";
-import type { WorkflowNote } from "~/components/studio/workflow-types";
+import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io";
+import type { WorkflowNote } from "~/components/studio/workflow/workflow-types";
 import { useTRPC } from "~/trpc/react";
 import {
   buildSourceData,

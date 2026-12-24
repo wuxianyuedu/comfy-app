@@ -2,7 +2,7 @@
 /* 分组参数控件入口（已拆分）。每组两种范式，经下拉（StyleSwitcher）切换：尺寸组 = 分别填宽高 ⇄ 比例 +
  * 清晰度；视频组 = 分别填写 ⇄ 时长 + 画质 + 比例。范式最终都经 onChange 写回底层 widget，管线不动；
  * 所选范式按工作流存 localStorage。拆件：DimensionControl / AspectMegapixelControl / VideoControl / SizePresetTableModal 等。 */
-import type { DimensionGroup, EnrichedWidget, VideoGroup } from "../workflow-io";
+import type { DimensionGroup, EnrichedWidget, VideoGroup } from "../workflow/workflow-io";
 import { DimensionControl } from "./DimensionControl";
 import { VideoControl } from "./VideoControl";
 import { SECTION_ACCENT } from "./DynamicWorkflowForm/constants";

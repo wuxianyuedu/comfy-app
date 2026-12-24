@@ -5,12 +5,12 @@
 import { Handle, Position } from "@xyflow/react";
 import { portColor, inferInputType } from "~/lib/comfyui/types";
 import { friendlyInputName } from "~/lib/comfyui/node-titles";
-import { renderWidgetValue, valueCellColor, sanitizeComboLabel } from "../workflow-utils";
+import { renderWidgetValue, valueCellColor, sanitizeComboLabel } from "../workflow/workflow-utils";
 import { IoCheckbox, type IOEditContextValue } from "./IOEditContext";
 import { StringTextarea } from "../StringTextarea";
 import { PORT_ROW_TONES, portDotGlow, resolvePortRowTone } from "./flow-focus-endpoints";
 import { NODE_PORT_FOCUS_ACTIVE_KEY, readPortFocusRole } from "./hooks/use-related-edges-highlight";
-import type { WorkflowNodeData, RawInputMeta } from "../workflow-types";
+import type { WorkflowNodeData, RawInputMeta } from "../workflow/workflow-types";
 import { Hint } from "~/components/ui/hint";
 
 type FlowNodeWidgetRowsProps = {

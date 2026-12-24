@@ -9,7 +9,7 @@
  * defaultValue / options），**落库**以模板的原始 DB 列为底稿 —— 富化字段是
  * 派生结果，原样写回会把图内读出的当前值固化进库。每次编辑即时经
  * onPatchWorkflowIO 落库，不设「保存」按钮（用户只是改个显隐 / 默认值）。 */
-import type { WorkflowIOMap } from "~/components/studio/workflow-io";
+import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io";
 import type { WorkflowIOSource } from "~/lib/workflow/workflow-io-effective";
 import { useWorkflowLibraryIoPanel } from "../hooks/use-workflow-library-io-panel";
 import {

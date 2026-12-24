@@ -1,5 +1,5 @@
 import type { CanvasNodeData } from "~/lib/project-canvas/canvas-types";
-import type { WorkflowIOMap } from "~/components/studio/workflow-io";
+import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io";
 import { isSeedLike } from "~/components/ui/seed-mode-button";
 import { isSeedMode, toComfySeedMode } from "~/lib/workflow/seed-mode";
 

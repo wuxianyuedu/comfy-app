@@ -7,8 +7,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 
-import type { EnrichedWidget, WorkflowIOMap } from "../workflow-io";
-import { inferGroups } from "../workflow-io";
+import type { EnrichedWidget, WorkflowIOMap } from "../workflow/workflow-io";
+import { inferGroups } from "../workflow/workflow-io";
 import { GroupedControls } from "./GroupedControls";
 
 afterEach(cleanup);

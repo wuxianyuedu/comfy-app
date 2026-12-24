@@ -10,7 +10,7 @@ import { Button } from "~/components/ui/button";
 import { FilePicker } from "~/components/ui/file-picker";
 
 import { WirePortRows } from "~/components/studio/workflow-form/WorkflowFormControls";
-import type { EnrichedWidget } from "~/components/studio/workflow-io";
+import type { EnrichedWidget } from "~/components/studio/workflow/workflow-io";
 import type { WorkflowIOReorderHandler } from "./dynamic-workflow-form-config";
 import type { DynamicWorkflowFormController } from "./hooks/use-dynamic-workflow-form";
 import { SectionHeader } from "./SectionHeader";

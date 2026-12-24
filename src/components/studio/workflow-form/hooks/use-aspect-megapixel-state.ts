@@ -22,7 +22,7 @@ import {
   parseRatioFromLabel,
   resolutionTierOfLabel,
   type EnrichedWidget,
-} from "../../workflow-io";
+} from "../../workflow/workflow-io";
 import { shortRatioLabel } from "~/components/ui/segment-popover";
 import { buildClarityOptions } from "../AspectMegapixelControlParts";
 import type { AspectMegaGroup } from "../DimensionControlParts";

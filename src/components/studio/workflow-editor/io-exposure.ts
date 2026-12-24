@@ -3,8 +3,8 @@
  * （`ioLabel`：作者 label → 子图内部业务名 → localized → pin 名）；③ 否则真实 pin 名。
  * 勾选时画布透传的名字**不进库**（只记身份字段），抄一份只会在口径不一致时固化成陈旧
  * 名字（`value_1`）。ISSUE #349 的「机器名让位 / 清洗」链随此删除，带 `label` 一律直读。 */
-import { ioLabel, type WorkflowIOEntry } from "~/components/studio/workflow-io";
-import { sanitizeComboLabel } from "~/components/studio/workflow-utils";
+import { ioLabel, type WorkflowIOEntry } from "~/components/studio/workflow/workflow-io";
+import { sanitizeComboLabel } from "~/components/studio/workflow/workflow-utils";
 
 /** 本地勾选态在显示名上真正携带的字段（作者的显式重命名 + 画布透传的类型，
  *  后者缺省时不该把富化类型盖掉）。 */

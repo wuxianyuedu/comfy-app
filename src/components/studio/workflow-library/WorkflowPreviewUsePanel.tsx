@@ -20,7 +20,7 @@ import {
   ioLabel,
   splitWorkflowIO,
   type WorkflowIOMap,
-} from "../workflow-io";
+} from "../workflow/workflow-io";
 import { WorkflowRunLogButton } from "./WorkflowRunLogButton";
 
 type Props = {

@@ -9,7 +9,7 @@ import type { Dispatch, SetStateAction } from "react";
 
 import type { useIOEditApi } from "../WorkflowStores";
 import type { useWorkflowSaveMutation } from "./use-workflow-save";
-import type { WorkflowDetail } from "../../workflow-types";
+import type { WorkflowDetail } from "../../workflow/workflow-types";
 
 export function useIoModesCommit(params: {
   /** 顶层 hook 调用点 detail 尚可为 null；回调只会由预览面板触发

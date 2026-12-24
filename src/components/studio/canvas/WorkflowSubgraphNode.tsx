@@ -5,8 +5,8 @@
  * SubgraphWidgetStackedString.tsx（STRING 堆叠块）；数据预处理收在下方 useMemo。 */
 import React, { useMemo, useState } from "react";
 
-import { sanitizeComboLabel, NODE_TITLE_H, hexToRgba } from "../workflow-utils";
-import type { WorkflowSubgraphData, RawInputMeta } from "../workflow-types";
+import { sanitizeComboLabel, NODE_TITLE_H, hexToRgba } from "../workflow/workflow-utils";
+import type { WorkflowSubgraphData, RawInputMeta } from "../workflow/workflow-types";
 import { FrostLayer } from "./NodeFrost";
 import { useIOEditContext } from "./IOEditContext";
 import { SubgraphEnterFooter } from "./SubgraphEnterFooter";

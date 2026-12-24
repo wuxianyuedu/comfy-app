@@ -4,7 +4,11 @@
 // 纯展示：值由外部传入，变更通过 onValueChange 上抛。compact 走画布节点的
 // 压缩尺寸，宽版走 CreatePanel / IO-edit 预览的尺寸。
 
-import { isInputFilled, numericBounds, type EnrichedWidget } from "~/components/studio/workflow-io";
+import {
+  isInputFilled,
+  numericBounds,
+  type EnrichedWidget,
+} from "~/components/studio/workflow/workflow-io";
 import {
   AutoResizeTextarea,
   isSeedLike,

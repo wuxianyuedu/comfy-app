@@ -12,7 +12,7 @@ import { TruncatedText } from "~/components/ui/truncated-text";
 import { TypeChip } from "~/components/studio/TypeChip";
 import type { AlignMultiple } from "~/lib/media/size-presets";
 
-import { typeDisplay, type EnrichedWidget } from "../workflow-io";
+import { typeDisplay, type EnrichedWidget } from "../workflow/workflow-io";
 import { RequiredChips } from "./DimensionControlParts";
 import { MegapixelStepper } from "./MegapixelStepper";
 import { PortHandle } from "./WorkflowFormControls";

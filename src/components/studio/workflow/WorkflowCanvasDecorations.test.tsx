@@ -8,13 +8,13 @@ import { cleanup, render } from "@testing-library/react";
 import { ReactFlowProvider } from "@xyflow/react";
 
 import { CANVAS_BG, CanvasGrid, GRID_FINE_FADE_ZOOM } from "./WorkflowCanvasDecorations";
-import { DEFAULT_CANVAS_SETTINGS, type CanvasSettings } from "./canvas/canvas-settings-types";
+import { DEFAULT_CANVAS_SETTINGS, type CanvasSettings } from "../canvas/canvas-settings-types";
 import {
   GRID_BASE_LAYER_ID,
   GRID_MAJOR_LAYER_ID,
   GRID_MINOR_LAYER_ID,
   gridLineColor,
-} from "./canvas/workflow-canvas-grid";
+} from "../canvas/workflow-canvas-grid";
 
 afterEach(cleanup);
 

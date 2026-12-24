@@ -20,7 +20,7 @@ import "@xyflow/react/dist/style.css";
 import { useElementBox } from "~/components/ui/use-element-box";
 import type { ElementBox } from "~/lib/dom-rect";
 
-import type { WorkflowIOMap } from "~/components/studio/workflow-io";
+import type { WorkflowIOMap } from "~/components/studio/workflow/workflow-io";
 import type { ParamEntry } from "~/lib/workflow/workflow-param-mapping";
 import type { LibraryOutputCards, LibraryParamCards } from "./workflow-library-param-cards";
 import {

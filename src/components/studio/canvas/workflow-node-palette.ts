@@ -1,7 +1,7 @@
 /* FlowNode 配色计算 —— 纯函数：节点模式（LiteGraph 0/2/4）+
  * 指定角色 → 卡片颜色。底色随主题，不再写死深色 hex。 */
-import { mixHex, lightenHex } from "../workflow-utils";
-import type { WorkflowNodeData } from "../workflow-types";
+import { mixHex, lightenHex } from "../workflow/workflow-utils";
+import type { WorkflowNodeData } from "../workflow/workflow-types";
 
 const BYPASS_COLOR = "#ec4899";
 const DISABLED_COLOR = "#6b7280";

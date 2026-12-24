@@ -7,8 +7,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import "@xyflow/react/dist/style.css";
 import { refreshCustomNodes } from "~/config/custom-nodes";
-import type { WorkflowDetail } from "../workflow-types";
-import { buildEdges } from "../workflow-utils";
+import type { WorkflowDetail } from "../workflow/workflow-types";
+import { buildEdges } from "../workflow/workflow-utils";
 import { useReactFlow } from "@xyflow/react";
 import { useMiniMapJump } from "../use-mini-map-jump";
 import { useCanvasSettings } from "../canvas/hooks/use-canvas-settings";

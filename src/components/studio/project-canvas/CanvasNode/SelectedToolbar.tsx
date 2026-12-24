@@ -8,7 +8,7 @@ import {
   splitWorkflowIO,
   typeDisplay,
   type WorkflowIOMap,
-} from "~/components/studio/workflow-io";
+} from "~/components/studio/workflow/workflow-io";
 import { Hint } from "~/components/ui/hint";
 
 /* ── 节点选中时才出现的悬浮工具条 ──

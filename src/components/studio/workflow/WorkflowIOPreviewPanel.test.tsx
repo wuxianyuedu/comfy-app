@@ -7,7 +7,7 @@ import {
   createRgthreeGroupsStore,
   createNodeJsonViewerStore,
   type WFStores,
-} from "./workflow-editor/WorkflowStores";
+} from "../workflow-editor/WorkflowStores";
 import type { WorkflowIOParam } from "./workflow-types";
 
 /** 面板入参就是本地 store 的形状（`Record<ioKey, WorkflowIOParam>`）。 */
