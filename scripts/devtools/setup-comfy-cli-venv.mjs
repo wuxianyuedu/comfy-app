@@ -91,14 +91,12 @@ function readEnvKey(file, key) {
   return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
 }
 
-/**
- * 本轮 pip 用的 PyPI 源。取值链：进程环境变量 `PIP_INDEX_URL` > `.env` 同名键 >
- * 仓内默认镜像。`source` 一起返回 —— 日志要念「用了哪个源、为什么」，
- * 失败时才能看出是不是源的问题。
+/** 本轮 pip 用的 PyPI 源。取值链：进程环境变量 `PIP_INDEX_URL` > `.env` 同名键 >
+ *  仓内默认镜像；`source` 一起返回 —— 日志与窗口要念「用了哪个源、为什么」，
+ *  慢或失败时才能看出是不是源的问题。
  *
- * @param {{ env?: Record<string, string | undefined>, envFile?: string }} [options]
- *        （`env` 缺省取 `process.env`；注入形状收窄成 string|undefined 的 Record，
- *        不绑 NodeJS.ProcessEnv —— 测试喂部分键的对象不该被 NODE_ENV 必填卡住）
+ * @param {{ env?: Record<string, string | undefined>, envFile?: string }} [options] `env` 缺省取 `process.env`；
+ *        注入形状不绑 NodeJS.ProcessEnv（测试喂部分键的对象不该被必填键卡住）
  * @returns {{ url: string, source: "环境变量" | ".env" | "仓内默认" }}
  */
 export function pipIndexUrl(options = {}) {
@@ -115,12 +113,9 @@ export function pipIndexUrl(options = {}) {
   return { url: DEFAULT_PIP_INDEX_URL, source: "仓内默认" };
 }
 
-/**
- * pip 网络调用的源参数（`-i <url>`）。本地操作（`pip show` / `-c import`）不收。
- *
- * @param {{ env?: Record<string, string | undefined>, envFile?: string }} [options] 与 {@link pipIndexUrl} 同参（测试注入用）
- * @returns {string[]}
- */
+/** pip 网络调用的源参数（`-i <url>`）；本地操作（`pip show` / `-c import`）不收。
+ * @param {{ env?: Record<string, string | undefined>, envFile?: string }} [options] 与 {@link pipIndexUrl} 同参
+ * @returns {string[]} */
 export function pipIndexArgs(options = {}) {
   return ["-i", pipIndexUrl(options).url];
 }
@@ -138,6 +133,11 @@ function writeLog(level, message) {
   } catch {
     /* 日志写入失败不影响主流程 */
   }
+}
+
+/** done 形态收口：话术各异，收尾形状同一。 @param {string} message */
+function finishReady(message) {
+  writeStatus("done", message, { done: true });
 }
 
 /** 进度快照（启动器读的是一份 JSON，不是日志）。
@@ -165,41 +165,54 @@ function writeStatus(phase, message, { done = false, failed = false } = {}) {
   }
 }
 
-/** 跑一步子进程并收 stdout/stderr（maxBuffer 给足 —— pip 的输出很容易超 1MB）。
+/** 双击窗口的进度回显：完整明细在 log/tools/comfy-cli-setup.log，窗口只念
+ *  「走到哪一步、用了多久、卡住时下一步做什么」——静默等 30 分钟和挂死长得一样。
+ *
+ * @param {string} message */
+function sayConsole(message) {
+  process.stdout.write(`[setup-comfy-cli-venv] ${message}\n`);
+}
+
+/** 跑一步子进程。**默认 stdio 直通窗口**（长耗时网络步：pip 下载进度实时可见，卡住能看出卡在哪行）；
+ *  要解析输出的本地步（`pip show` / `pip index versions`）显式传 `{ stream: false }` 走捕获档
+ *  （maxBuffer 给足 —— pip 的输出很容易超 1MB）。
  *
  * @param {string} label
  * @param {string} file
  * @param {string[]} args
  * @param {number} [timeoutMs]
+ * @param {{ stream?: boolean }} [flags]
  * @returns {{ ok: boolean, stdout: string, stderr: string }}
  */
-function runStep(label, file, args, timeoutMs = STEP_TIMEOUT_DEFAULT_MS) {
+function runStep(label, file, args, timeoutMs = STEP_TIMEOUT_DEFAULT_MS, { stream = true } = {}) {
+  const budgetSec = Math.round(timeoutMs / 1000);
+  const startedAt = Date.now();
   writeLog("STEP", label);
   writeLog("INFO", `> ${file} ${args.join(" ")}`);
+  sayConsole(`${label}：执行中（预算最长 ${budgetSec}s；明细见 log/tools/comfy-cli-setup.log）…`);
   const r = spawnSync(file, args, {
     cwd: ROOT,
-    encoding: "utf8",
+    ...(stream ? { stdio: "inherit" } : { encoding: "utf8" }),
     timeout: timeoutMs,
     windowsHide: true,
     maxBuffer: 32 * 1024 * 1024,
   });
+  const spentSec = Math.round((Date.now() - startedAt) / 1000);
   /* `spawnSync` 把 `error` 声明成 `Error`，而「超时 / 起不来」带的是 ErrnoException
    * —— 那一句 `ETIMEDOUT` 只能从 `.code` 上读到。**运行期守卫收窄**，不走类型断言
    * （`no-unsafe-type-assertion`：ErrnoException 比 Error 窄，cast 是不安全形态）。 */
   const spawnError = r.error;
-  if (
-    typeof spawnError === "object" &&
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-    spawnError !== null &&
-    "code" in spawnError &&
-    spawnError.code === "ETIMEDOUT"
-  ) {
-    writeLog("ERROR", `${label} 超时（${Math.round(timeoutMs / 1000)}s）`);
+  if (typeof spawnError === "object" && "code" in spawnError && spawnError.code === "ETIMEDOUT") {
+    writeLog("ERROR", `${label} 超时（${budgetSec}s）`);
+    sayConsole(
+      `${label}：超时（${budgetSec}s 未返回）—— 多为网络问题；可换 PyPI 源重试` +
+        `（PIP_INDEX_URL 环境变量或 .env 同名键，官方源给 https://pypi.org/simple）。`,
+    );
     return { ok: false, stdout: "", stderr: "" };
   }
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底：文档声明恒有值，起不来的子进程实测给 undefined
   const stdout = String(r.stdout ?? "");
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 同上（stderr 同形）
   const stderr = String(r.stderr ?? "");
   if (stdout.trim()) {
     writeLog("INFO", stdout.trim());
@@ -209,30 +222,23 @@ function runStep(label, file, args, timeoutMs = STEP_TIMEOUT_DEFAULT_MS) {
   }
   if (r.status !== 0) {
     writeLog("ERROR", `${label} 失败（exit=${r.status ?? "?"}）`);
+    sayConsole(
+      `${label}：失败（exit=${r.status ?? "?"}，用时 ${spentSec}s）—— 详见上方输出与日志。`,
+    );
     return { ok: false, stdout, stderr };
   }
   writeLog("OK", `${label} 完成`);
+  sayConsole(`${label}：完成（用时 ${spentSec}s）。`);
   return { ok: true, stdout, stderr };
 }
 
-function isComfyCliInstalled() {
+/** venv 里的模块可导入性探测（comfy_cli / comfy_mcp 共用一条 spawn 口径）。
+ * @param {string} moduleName */
+function canImportInVenv(moduleName) {
   if (!existsSync(VenvPy)) {
     return false;
   }
-  const r = spawnSync(VenvPy, ["-c", "import comfy_cli"], {
-    cwd: ROOT,
-    encoding: "utf8",
-    timeout: 120_000,
-    windowsHide: true,
-  });
-  return r.status === 0;
-}
-
-function isComfyMcpInstalled() {
-  if (!existsSync(VenvPy)) {
-    return false;
-  }
-  const r = spawnSync(VenvPy, ["-c", "import comfy_mcp"], {
+  const r = spawnSync(VenvPy, ["-c", `import ${moduleName}`], {
     cwd: ROOT,
     encoding: "utf8",
     timeout: 120_000,
@@ -249,7 +255,7 @@ function isComfyMcpInstalled() {
  * @returns {boolean} 结束时 comfy-mcp 是否可用
  */
 function ensureComfyMcpInstalled() {
-  if (isComfyMcpInstalled()) {
+  if (canImportInVenv("comfy_mcp")) {
     writeLog("OK", "comfy-mcp 已就绪");
     return true;
   }
@@ -284,6 +290,7 @@ function getInstalledComfyCliVersion() {
     VenvPy,
     ["-m", "pip", "show", "comfy-cli"],
     120_000,
+    { stream: false },
   );
   if (!r.ok) {
     return null;
@@ -297,6 +304,7 @@ function getLatestComfyCliVersion() {
     VenvPy,
     ["-m", "pip", "index", "versions", ...pipIndexArgs(), "comfy-cli"],
     180_000,
+    { stream: false },
   );
   if (!r.ok) {
     // 离线 / PyPI 不可达是常态而非故障：保持已安装版本，不阻断启动
@@ -352,8 +360,9 @@ function main() {
     `PyPI 源：${index.url}（出处：${index.source}；换源：PIP_INDEX_URL 环境变量或 .env 同名键，` +
       `官方源给 https://pypi.org/simple）`,
   );
+  sayConsole(`本轮 PyPI 源：${index.url}（出处：${index.source}）`);
 
-  if (existsSync(VenvPy) && isComfyCliInstalled()) {
+  if (existsSync(VenvPy) && canImportInVenv("comfy_cli")) {
     const installed = getInstalledComfyCliVersion();
     writeLog("INFO", `comfy-cli 环境已就绪：${VenvPy}（v${installed ?? "?"}）`);
     // ISSUE #4521：旧检出的 venv 里可能没有 comfy-mcp，就绪路径同样补齐
@@ -364,27 +373,21 @@ function main() {
         "OK",
         `距上次升级检查不足 ${UpgradeCheckIntervalHours}h，跳过（立即检查：加 --force）`,
       );
-      writeStatus("done", `comfy-cli 环境已就绪（v${installed ?? "?"}）`, {
-        done: true,
-      });
+      finishReady(`comfy-cli 环境已就绪（v${installed ?? "?"}）`);
       return 0;
     }
 
     const latest = getLatestComfyCliVersion();
     if (!latest) {
       writeLog("WARN", `未取到最新版本，保持已安装版本 ${installed ?? "?"}`);
-      writeStatus("done", `comfy-cli 环境已就绪（v${installed ?? "?"}）`, {
-        done: true,
-      });
+      finishReady(`comfy-cli 环境已就绪（v${installed ?? "?"}）`);
       return 0;
     }
 
     if (compareVersions(installed ?? "0", latest) >= 0) {
       writeLog("OK", `comfy-cli 已是最新版（${installed}）`);
       saveUpgradeState(installed ?? "", latest);
-      writeStatus("done", `comfy-cli 环境已就绪（v${installed}）`, {
-        done: true,
-      });
+      finishReady(`comfy-cli 环境已就绪（v${installed}）`);
       return 0;
     }
 
@@ -400,17 +403,13 @@ function main() {
       const after = getInstalledComfyCliVersion();
       writeLog("OK", `comfy-cli 升级完成：${installed} → ${after}`);
       saveUpgradeState(after ?? "", latest);
-      writeStatus("done", `comfy-cli 已升级至 v${after ?? "?"}`, {
-        done: true,
-      });
+      finishReady(`comfy-cli 已升级至 v${after ?? "?"}`);
       return 0;
     }
     // 升级失败不阻断：venv 仍在，旧版本可继续工作，下次启动再试
     writeLog("ERROR", `comfy-cli 升级失败，继续使用已安装版本 ${installed}`);
     saveUpgradeState(installed ?? "", latest);
-    writeStatus("done", `comfy-cli 升级失败，继续使用 v${installed ?? "?"}（详见日志）`, {
-      done: true,
-    });
+    finishReady(`comfy-cli 升级失败，继续使用 v${installed ?? "?"}（详见日志）`);
     return 0;
   }
 
