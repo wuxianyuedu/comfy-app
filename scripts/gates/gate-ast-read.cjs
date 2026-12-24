@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 门禁扫描面的共用「读取 + 解析」（被 scripts/check-*.cjs 调用，自己不判成败）
 /**
  * **共享解析层**：把「枚举扫描面 → 读文本 → `ts.createSourceFile`」这三步收成一份
  * 实现，判据只领解析结果、只写自己的 `visit`。

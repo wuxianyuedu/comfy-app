@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本：版本号三处同步（供 .githooks/pre-commit 的 D 组调用）
 /**
  * 三处版本号同步守卫 —— 规范见 docs/standards/launch-and-build.md §7。
  *
@@ -68,6 +67,7 @@ const SOURCES = [
   {
     label: "package.json 的 version",
     file: "package.json",
+    /** @param {string} text */
     extract: (text) => {
       const m = /^\s*"version"\s*:\s*"(?<version>[^"]*)"/m.exec(text);
       return m ? (m.groups?.version ?? null) : null;
@@ -76,6 +76,7 @@ const SOURCES = [
   {
     label: "src-tauri/tauri.conf.json 的 version",
     file: "src-tauri/tauri.conf.json",
+    /** @param {string} text */
     extract: (text) => {
       const m = /^\s*"version"\s*:\s*"(?<version>[^"]*)"/m.exec(text);
       return m ? (m.groups?.version ?? null) : null;
@@ -84,6 +85,7 @@ const SOURCES = [
   {
     label: "src-tauri/Cargo.toml 的 [package] version",
     file: "src-tauri/Cargo.toml",
+    /** @param {string} text */
     extract: (text) => {
       /* 只认 **`[package]` 段内**的那一行 —— `Cargo.toml` 后面还有
        * `[dependencies]`，而依赖行也可能是 `version = "…"`（`[dependencies.foo]`
@@ -110,12 +112,16 @@ const SOURCES = [
   },
 ];
 
+/** @param {{label:string,file:string,extract:(text:string)=>any}} src */
 function readVersion(src) {
   let text;
   try {
     text = fs.readFileSync(path.join(ROOT, src.file), "utf8");
   } catch (error) {
-    return { error: `读不到 ${src.file}（${error.code ?? error.message}）` };
+    const e = error && typeof error === "object" ? error : null;
+    const code = e && "code" in e ? String(e.code) : "";
+    const message = error instanceof Error ? error.message : String(error);
+    return { error: `读不到 ${src.file}（${code || message}）` };
   }
   const value = src.extract(text);
   if (value === null || value === undefined) {
@@ -147,11 +153,13 @@ function main() {
 
   if (reads.length === SOURCES.length) {
     const [first, ...rest] = reads;
-    for (const r of rest) {
-      if (r.value !== first.value) {
-        problems.push(
-          `版本号三处不一致：${first.label} = ${first.value}，而 ${r.label} = ${r.value}`,
-        );
+    if (first) {
+      for (const r of rest) {
+        if (r.value !== first.value) {
+          problems.push(
+            `版本号三处不一致：${first.label} = ${first.value}，而 ${r.label} = ${r.value}`,
+          );
+        }
       }
     }
   }
@@ -180,7 +188,7 @@ function main() {
   }
 
   process.stdout.write(
-    `  [ok] 版本号三处同步：${reads[0].value}（${reads.map((r) => r.label).join(" / ")}）\n`,
+    `  [ok] 版本号三处同步：${reads[0]?.value ?? "?"}（${reads.map((r) => r.label).join(" / ")}）\n`,
   );
   return 0;
 }

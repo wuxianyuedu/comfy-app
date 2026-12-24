@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 /* sequential-await: 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序 */
-// @ts-nocheck -- 自愈脚本（被 Sync-DatabaseSchema 调用）：SQLite 重建流程里的对象形状由 drizzle-kit 运行时决定，无一等类型
 // DB schema 自愈脚本（被 scripts/dev-launcher.ps1 的 Sync-DatabaseSchema 调用）。
 //
 // 背景：drizzle-kit push 在 SQLite 上对「已有表需要变更」会走「建临时表 __new_X → 拷贝
@@ -29,6 +28,7 @@ const { createClient } = require("@libsql/client");
 // 这里曾写 `spawnSync("cmd", ["/c", "pnpm", ...])` —— 那不只是「Windows 专属」，
 // 在 POSIX 上 `cmd` 根本不存在（整条自愈路径静默失效）；而 `/c` 又经 shell 语义，
 // 「命令没起来」与「push 报错退出」混在一起。判据模块是 ESM，.cjs 用动态 import()。
+/** @type {any} */
 let runPnpmSync = null;
 async function loadShell() {
   if (runPnpmSync) {
@@ -74,6 +74,7 @@ function runPush() {
   });
 }
 
+/** @param {string} out */
 async function healMissingColumn(out) {
   const colMatch = out.match(/no such column:\s*"?(?<column>[\w]+)"?/i);
   if (!colMatch) {
@@ -106,6 +107,7 @@ async function healMissingColumn(out) {
   return true;
 }
 
+/** @param {string} out */
 async function healIndexes(out) {
   // 提取 push 计划中全部 CREATE [UNIQUE] INDEX "idx" ON "tbl" (cols)，以 IF NOT EXISTS 补齐
   const re =

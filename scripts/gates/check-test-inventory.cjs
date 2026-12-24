@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:用例存量一致性(磁盘 ⇄ vitest.config.ts 的收集面,供 .githooks/pre-commit 调用)
 /**
  * 「在盘上、但一条用例都不会被收集」的测试文件，必须当场红。
  *
@@ -60,10 +59,12 @@ const EXPECTED_TIERS = 2;
  * （`tests/.setup-cleanup-probe-*.test.tsx`）正是后者，跳掉它等于判据在最该看着它的
  * 那一刻转身不看。消失容错的口径见 `gate-scan-read.cjs`。
  */
+/** @param {string} dir */
 function walk(dir) {
   return walkForScan(dir, TEST_FILE_RE, { skipHiddenDirs: true });
 }
 
+/** @param {string} p */
 function toPosix(p) {
   return p.split(path.sep).join("/");
 }
