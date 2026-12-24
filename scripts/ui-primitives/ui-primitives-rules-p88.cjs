@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- UI 基元判据的规则表分片：P88（视图层 host 元素用原生 `title=`）
 /**
  * `ui-primitives-rules.cjs` 的规则表分片 —— 单条 P88。
  *

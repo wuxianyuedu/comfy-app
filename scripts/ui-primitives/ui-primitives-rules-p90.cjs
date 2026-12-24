@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- UI 基元判据的规则表分片：P90（本仓基元组件用原生 `title=`）
 /**
  * `ui-primitives-rules.cjs` 的规则表分片 —— 单条 P90。
  *

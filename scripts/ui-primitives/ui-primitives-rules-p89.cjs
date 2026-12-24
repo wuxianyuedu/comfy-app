@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- UI 基元判据的规则表分片：P89（字面字号 text-[<数字>px]）
 /**
  * `ui-primitives-rules.cjs` 的规则表分片 —— 单条 P89（ISSUE #6110）。
  *
