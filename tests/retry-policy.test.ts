@@ -9,6 +9,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   backoffDelayMs,
+  COMFY_JOB_ABSOLUTE_TIMEOUT_MS,
+  COMFY_JOB_IDLE_TIMEOUT_MS,
   COMFY_JOB_TIMEOUT_MS,
   FIRST_FRAME_WAIT,
   firstFrameWaitFor,
@@ -42,19 +44,26 @@ describe("backoffDelayMs：既有形状（不加抖动时一字不变）", () =>
 });
 
 describe("单任务执行超时与等候包络（ISSUE #5140）", () => {
-  it("等候包络 ≥ 执行超时 + 1 分钟收尾余量，不再出现等候方先放弃", () => {
+  it("无活动窗口与绝对上限各有唯一出处，等候包络按绝对上限派生", () => {
     const envelope = FIRST_FRAME_WAIT.maxAttempts * FIRST_FRAME_WAIT.baseMs;
-    expect(envelope).toBeGreaterThanOrEqual(COMFY_JOB_TIMEOUT_MS + 60_000);
-    /* 数值锚：执行超时 10min，包络 11min（330 拍 × 2s）。 */
+    expect(envelope).toBeGreaterThanOrEqual(COMFY_JOB_ABSOLUTE_TIMEOUT_MS);
     expect(COMFY_JOB_TIMEOUT_MS).toBe(600_000);
-    expect(FIRST_FRAME_WAIT.maxAttempts).toBe(330);
+    expect(COMFY_JOB_IDLE_TIMEOUT_MS).toBe(COMFY_JOB_TIMEOUT_MS);
+    expect(COMFY_JOB_ABSOLUTE_TIMEOUT_MS).toBe(1_500_000);
+    expect(FIRST_FRAME_WAIT.idleTimeoutMs).toBe(COMFY_JOB_TIMEOUT_MS);
+    expect(FIRST_FRAME_WAIT.absoluteTimeoutMs).toBe(COMFY_JOB_ABSOLUTE_TIMEOUT_MS);
+    expect(FIRST_FRAME_WAIT.maxAttempts).toBe(750);
   });
 
-  it("按工作流超时派生包络：仍是 +1 分钟，缺省派生值与常量逐位一致（#5378）", () => {
+  it("按任务超时派生：无活动窗口跟任务值走，绝对上限不短于窗口且缺省一致", () => {
     expect(firstFrameWaitFor(COMFY_JOB_TIMEOUT_MS)).toEqual(FIRST_FRAME_WAIT);
     const custom = firstFrameWaitFor(900_000);
-    expect(custom.maxAttempts * custom.baseMs).toBeGreaterThanOrEqual(900_000 + 60_000);
-    expect(custom.maxAttempts).toBe(480);
+    expect(custom.idleTimeoutMs).toBe(900_000);
+    expect(custom.absoluteTimeoutMs).toBe(COMFY_JOB_ABSOLUTE_TIMEOUT_MS);
+    expect(custom.maxAttempts).toBe(750);
+    const longer = firstFrameWaitFor(1_800_000);
+    expect(longer.absoluteTimeoutMs).toBe(1_800_000);
+    expect(longer.maxAttempts).toBe(900);
   });
 });
 

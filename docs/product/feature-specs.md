@@ -1097,8 +1097,9 @@
   固件值优先保证改仓库 JSON 即对已存在的老行生效（#5377 的「只补缺不覆盖」仍成立）；
   ② 入队时（tRPC 生成 / 工坊成片编排）解析一次写进 `task.params.timeoutMs`，执行链不再回查模板；
   ③ 正数有限毫秒才生效，0 / 负数 / NaN / Infinity / 字符串一律回退 10min；
-  ④ `--timeout` = 任务值/1000 秒（四舍五入），comfy-cli 看门狗 = 任务值 + 15min，WS 看门狗 = 任务值
-  （活动续期语义不变），首帧包络 = 任务值 + 1min；⑤ 用户侧 UI 编辑见 FR-WF-24。
+  ④ `--timeout` = 任务值/1000 秒（四舍五入），WS 看门狗 = 无活动窗口（任务值，进度事件续期），
+  comfy-cli 看门狗 = `retry-policy` 的绝对上限；首帧等候同样按无活动窗口续期并受绝对上限约束，
+  不再使用固定墙钟；⑤ 用户侧 UI 编辑见 FR-WF-24。
 - 落点：`src/lib/workflow/workflow-timeout.ts`（唯一解析纯函数）、`builtin-workflows/registry.ts`
   的 `builtinTimeoutMsForId`、`generate.ts` 与 `workflow-run.server.ts` 的入队写值、
   `executor-dispatch.ts` / `executor-cli.ts` / `executor-ws.ts` / `firstframe.ts` 的按任务取值，
@@ -1518,6 +1519,7 @@
   影片记录「字幕未烧录」并把交付自检判失败。成片视图右栏提供「字幕」页签，可改文本 / 起止时间 /
   样式并保存，保存后「重新烧录字幕」只重跑字幕烧录段（读 `<id>.base.mp4` 底片，不重新编码镜头）。
 - 成片规格与母版档：缺省交付 16:9 1080p / 24 fps（逐镜视频模型仍按 16 fps / 49 帧生成，成片用 `fps` 滤镜做帧保持；只有显式 `interpolate` 才走 `minterpolate` 插帧）。项目级规格 `{ ratio, clarity, fps }` 存 `ProjectMeta.output` / `production.output`，CLI / MCP 的 `size` / `fps` 可覆盖；9:16 竖屏项目逐镜按竖屏出图与生成，成片不加黑边。重编码显式写 x264 预设：母版档 `-crf 17 -preset slow`、审片档 `-crf 20 -preset medium`（`src/lib/film/film-output.ts`）；镜头画幅与成片比例不一致时合成前写 warn 日志并按黑边兜底，不静默放行。
+- 超时语义：`retry-policy.ts` 只定义「无活动窗口」（缺省 10min，按工作流 `params.timeoutMs` 覆盖）与「绝对上限」（缺省 25min）两个数。WS 执行器按无活动窗口续期，CLI 看门狗读绝对上限；首帧等候每次读到进度变化就续期，连续无活动窗口或达到绝对上限才判超时并补偿撤单。执行器超时落任务终态 `TIMEOUT`，成片监看把镜头标 `TIMEOUT`、原因写超时，run 的逐镜重试摘要与失败文案也如实写「超时」；未知任务状态记一条 warn 后按排队处理，不静默吞掉。
 - 选段与时间轴：成片归一化、对白混音、字幕游标、质检期望时长与交付清单时长统一按同一「有效镜头时长」
   （有选段取 `end - start`，否则取整镜时长；源码 `src/lib/film/shot-timing.ts`），选段裁剪后不再逐镜漂移；
   选段镜头的对白音轨按原片 `[start, end]` 区间裁剪并偏移到选段起点，词级字幕同步平移并裁到选段窗口内。

@@ -19,7 +19,7 @@ import {
 } from "./task-state";
 
 describe("isTerminalTaskStatus", () => {
-  it("三个终态都算终态", () => {
+  it("四个终态都算终态", () => {
     for (const s of TERMINAL_TASK_STATUSES) {
       expect(isTerminalTaskStatus(s)).toBe(true);
     }
@@ -41,8 +41,9 @@ describe("isTerminalTaskStatus", () => {
 });
 
 describe("isTerminalFailureTaskStatus", () => {
-  it("只有 FAILED / CANCELLED 算终态失败", () => {
+  it("FAILED / TIMEOUT / CANCELLED 算终态失败", () => {
     expect(isTerminalFailureTaskStatus("FAILED")).toBe(true);
+    expect(isTerminalFailureTaskStatus("TIMEOUT")).toBe(true);
     expect(isTerminalFailureTaskStatus("CANCELLED")).toBe(true);
     expect(isTerminalFailureTaskStatus("SUCCEEDED")).toBe(false);
     expect(isTerminalFailureTaskStatus("RUNNING")).toBe(false);
@@ -87,11 +88,12 @@ describe("SSE state 帧的终态判据（#4606）", () => {
 });
 
 describe("taskStatusLabel", () => {
-  it("五个已知状态各给一句中文", () => {
+  it("六个已知状态各给一句中文", () => {
     expect(taskStatusLabel("QUEUED")).toBe("排队中");
     expect(taskStatusLabel("RUNNING")).toBe("生成中");
     expect(taskStatusLabel("SUCCEEDED")).toBe("已完成");
     expect(taskStatusLabel("FAILED")).toBe("失败");
+    expect(taskStatusLabel("TIMEOUT")).toBe("超时");
     expect(taskStatusLabel("CANCELLED")).toBe("已取消");
   });
 

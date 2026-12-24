@@ -16,7 +16,14 @@
 export type FilmStatus = "PARSING" | "GENERATING" | "COMPOSING" | "DONE" | "FAILED" | "CANCELLED";
 
 /** 单个镜头的状态。`IDLE` 与「提交前就崩的 QUEUED」都算「还没有人在跑它」。 */
-export const FILM_SHOT_STATUSES = ["IDLE", "QUEUED", "RUNNING", "SUCCEEDED", "FAILED"] as const;
+export const FILM_SHOT_STATUSES = [
+  "IDLE",
+  "QUEUED",
+  "RUNNING",
+  "SUCCEEDED",
+  "FAILED",
+  "TIMEOUT",
+] as const;
 export type ShotStatus = (typeof FILM_SHOT_STATUSES)[number];
 
 /**

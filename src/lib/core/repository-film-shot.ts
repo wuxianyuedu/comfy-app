@@ -139,14 +139,14 @@ export class FilmShotRepository {
       .where(and(eq(filmShot.filmId, filmId), inArray(filmShot.status, ["QUEUED", "RUNNING"])));
   }
 
-  /** 重跑恢复口（#4595）：把失败镜头重置回 IDLE 并摘掉旧任务挂链，让 `startFilm`
+  /** 重跑恢复口：把失败 / 超时镜头重置回 IDLE 并摘掉旧任务挂链，让 `startFilm`
    *  只重跑没完成的镜头——已 SUCCEEDED 的镜头保留视频不动。只在影片已被判
    *  FAILED 后由 startFilm 调用；在飞任务的撤单由超时/取消路径先行完成。 */
   async markFailedShotsIdle(filmId: string): Promise<void> {
     await db
       .update(filmShot)
       .set({ status: "IDLE", taskId: null, progress: 0 })
-      .where(and(eq(filmShot.filmId, filmId), eq(filmShot.status, "FAILED")));
+      .where(and(eq(filmShot.filmId, filmId), inArray(filmShot.status, ["FAILED", "TIMEOUT"])));
   }
 }
 

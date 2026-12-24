@@ -87,7 +87,7 @@ export function queueStats(buckets: QueueBuckets, now: Date): QueueStats {
     }
     if (row.status === "SUCCEEDED") {
       succeededToday += 1;
-    } else if (row.status === "FAILED") {
+    } else if (row.status === "FAILED" || row.status === "TIMEOUT") {
       failedToday += 1;
     }
   }
@@ -109,8 +109,12 @@ export function queueStatsFromCounts(
   todayCounts: Record<string, number> | null | undefined,
   fallback: QueueStats,
 ): QueueStats {
+  const failedToday =
+    todayCounts === undefined || todayCounts === null
+      ? fallback.failedToday
+      : (todayCounts.FAILED ?? 0) + (todayCounts.TIMEOUT ?? 0);
   return {
-    failedToday: todayCounts?.FAILED ?? fallback.failedToday,
+    failedToday,
     queued: statusCounts?.QUEUED ?? fallback.queued,
     running: statusCounts?.RUNNING ?? fallback.running,
     succeededToday: todayCounts?.SUCCEEDED ?? fallback.succeededToday,

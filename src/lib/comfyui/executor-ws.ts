@@ -34,7 +34,7 @@ import { probeComfyBase, resolveComfyBase, resetComfyBase, toWsBase } from "./cl
 import { comfyProtocol, type ComfyWsMessage } from "./protocol-adapter";
 import { state, log, claimSettle, CLIENT_ID, JOB_TIMEOUT_MS, WS_PATHS } from "./runner-state";
 import { WS_RECONNECT, backoffDelayMs } from "../retry-policy";
-import { complete, fail } from "./executor-finalize";
+import { complete, fail, failTimeout } from "./executor-finalize";
 import { announceToQueuedTasks, kickQueue } from "./executor-continuation";
 import {
   COMFYUI_AUTOSTART_TIMEOUT_MS,
@@ -493,8 +493,8 @@ export function armWatchdog(taskId: string, promptId: string) {
   }
   const timer = setTimeout(
     () => {
-      fireAndForget(fail(taskId, promptId, "生成超时"), (e) => {
-        logger.warn(`[comfyui] ${errorText(e, `fail(${taskId}) 超时收口异常`)}`);
+      fireAndForget(failTimeout(taskId, promptId, "生成超时"), (e) => {
+        logger.warn(`[comfyui] ${errorText(e, `failTimeout(${taskId}) 超时收口异常`)}`);
       });
     },
     s.taskTimeoutMs.get(taskId) ?? JOB_TIMEOUT_MS,

@@ -92,6 +92,7 @@ export const characterLibraryGenerationProcedures = {
       if (
         task === null ||
         task.status === "FAILED" ||
+        task.status === "TIMEOUT" ||
         task.status === "CANCELLED" ||
         (task.status === "SUCCEEDED" && task.images.length === 0)
       ) {

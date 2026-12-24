@@ -27,6 +27,7 @@ import { getOrCreate } from "~/lib/collections";
 export const STATUS_BADGE_CLASS: Record<string, string> = {
   SUCCEEDED: "bg-success/10 text-success-strong",
   FAILED: "bg-destructive/10 text-destructive",
+  TIMEOUT: "bg-destructive/10 text-destructive",
   RUNNING: "bg-info/10 text-info-strong",
   CANCELLED: "bg-warning/10 text-warning-strong",
 };
@@ -87,9 +88,15 @@ export type TaskGroup = {
   key: string;
 };
 
-/** 筛选：ALL 表示不过滤。 */
+/** 筛选：ALL 表示不过滤；失败档同时覆盖显式 TIMEOUT 终态。 */
 export function filterTasks(tasks: Array<TaskItem>, filter: FilterKey): Array<TaskItem> {
-  return filter === "ALL" ? tasks : tasks.filter((task) => task.status === filter);
+  if (filter === "ALL") {
+    return tasks;
+  }
+  if (filter === "FAILED") {
+    return tasks.filter((task) => task.status === "FAILED" || task.status === "TIMEOUT");
+  }
+  return tasks.filter((task) => task.status === filter);
 }
 
 /**
