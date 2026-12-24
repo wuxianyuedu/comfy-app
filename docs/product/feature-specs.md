@@ -450,7 +450,10 @@
 - 行为与验收：上传把本机图放进 ComfyUI 输入目录再引用
   （`prepareShotReferences`：镜头级多选优先，留空回落出场角色的定妆照）；
   失败有错误条，不静默丢图。多参考图按契约槽位逐张下发，张量图片入口由
-  执行期图增强自动补 LoadImage，不针对单个工作流做特殊处理。
+  执行期图增强自动补 LoadImage，不针对单个工作流做特殊处理。界面手动生图与自主 run
+  共用 `buildShotReferenceInput`（`src/lib/workshop/reference-roles.ts`）：参考图来源顺序、
+  逐槽职责注解与默认禁带项、角色 LoRA 同源；远端通道上限 8 张，截断时在生成面板列出
+  被忽略的参考图，超过本地 16 张槽位上限同样给出提示。
 - 落点：`src/app/api/workshop-local/prepare/route.ts`、
   `src/lib/workshop/`（shot references）、
   `src/lib/comfyui/reference-loader-augment.ts`
@@ -2712,11 +2715,16 @@
   ⑤ 自主 run 同样可达：拆镜时向模型要出场角色名，按已有角色名单匹配成 `characterIds`，
   匹配不到的名字在 run 日志点名；逐镜生图在镜头无自带参考图时按出场顺序注入各角色定妆照
   （identity 职责），镜头自带图时不抢槽位。
+  ⑥ 表演参考分图 / 视两路：生成表演参考视频时顺手抽中段代表帧写 `performanceFrameUrl`
+  （旧数据只有视频时在角色定妆照阶段补抽）；逐镜生图只把代表帧按 `performance` 职责放进参考图槽，
+  并在提示词标注「这是表演参考，只取神态与动作」，视频地址一律不进图片槽；
+  成片逐镜视频阶段才拿整段视频走 `referenceVideos` 并带同一职责标注。
 - 落点：`src/server/agent/run-engine-execs-script.ts`（自主分镜角色关联）、
   `src/lib/workshop/script-parse.ts`（角色名匹配共用规则）、
   `src/lib/workshop/acting-reference.ts` + `src/lib/workshop/reference-roles.ts`（定妆照收集与回落）、
   `src/server/agent/run-images.ts` + `src/lib/comfyui/firstframe.ts`（自主生图注入）、
-  `src/server/film/film-shot.ts` + `src/server/film/orchestrator.ts`（成片逐镜视频注入）、
+  `src/server/film/acting-reference.ts` + `src/server/film/tail-frame.ts`（表演参考视频与中段代表帧）、
+  `src/server/film/film-shot.ts` + `src/server/film/orchestrator.ts`（成片逐镜视频注入整段表演参考）、
   `src/lib/workshop/character-loras.ts`（按出场顺序收集 / 去重）、
   `src/lib/workshop/types.ts`（角色字段）、
   `src/components/workshop/CharacterDesigner.tsx` + `hooks/use-character-lora-options.ts`（绑定 UI）、
@@ -2750,6 +2758,9 @@
   最终生图请求使用覆盖后的 prompt。
   ⑪ 草图保真：草图只降清晰度（0.25M，保留正式目标画幅比例）、采样步数沿用工作流默认，
   不另换种子 / 参考图；审批界面写明清晰度与步数差异，避免「按草图批准、正式图却另一张」。
+  ⑫ 镜号统一 1 起：自主 run 拆镜与界面 planner / 剧本拆分共用同一序位（`Shot.index` 从 1 起），
+  界面、评审文本、导出与 MCP 回包一律经 `shotLabel` 取展示镜号；历史 0 号旧数据兜底为第 1 镜，
+  不再出现「镜号 0」。
 
 #### FR-QA-04 生图质量口径
 
@@ -2797,7 +2808,9 @@
 
 - 状态：ffprobe 产物闸、逐镜配音混音、TTS 任务回写、交付承诺/观感自检与词级字幕已上线（ISSUE #5214 / #5213 / #5244 / #5276 / #5277）。
 - 需求：成片可交付：能播、时长对、缺镜不可合成、有黑帧 / 静音校验；有配音的镜头对白轨按起点对齐、与 BGM 分开混，静音镜可缺席。
-- 行为与验收：① 产出文件能播，时长等于各镜之和（含转场）；
+- 行为与验收：① 产出文件能播，时长按同一条转场时间线计算——默认每镜硬切，仅成片首镜淡入、末镜淡出各 0.5 秒（整片级，不是逐镜）；
+  逐镜 `transition` 真正生效：`cut` 直接拼接、`dissolve` 相邻两镜 0.5 秒叠化（`xfade`，占下一镜开头）、`fade` 镜间插 0.4 秒黑场；
+  尾帧接力链上的镜头强制 `cut`；硬切时相邻镜头之间无淡变黑场；
   ② **缺任一镜头的 `clipUrl` 时不可进入合成**（不是合成出一部缺镜的片）；
   ③ 合成失败能定位到「哪一镜没就绪」；④ 成片有基础校验（黑帧 / 静音 / 分辨率不符）；
   ⑤ 工坊阶段⑥（客户端清单）与 `film`（服务端 MP4）**两条链路不混用**，且⑥有「去成片」的出口指引。

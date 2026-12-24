@@ -6,6 +6,7 @@ import { Icon } from "~/components/ui/icon";
 import { SelectMenu } from "~/components/ui/select-menu";
 import { FormField } from "~/components/ui/form-field";
 import type { Shot, Character, StyleRef } from "~/lib/workshop/types";
+import { shotLabel } from "~/lib/workshop/shot-label";
 import { SHOT_TYPES, SHOT_TYPE_LABELS } from "~/lib/workshop/types";
 import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
@@ -43,10 +44,11 @@ export const ShotListRow = ({
     shot.approved === false ? "已驳回" : shot.approved === true ? "已批准" : "待审";
   const approvalStatus =
     shot.approved === false ? "FAILED" : shot.approved === true ? "DONE" : "PENDING";
+  const label = shotLabel(shot.index);
   return (
     <Button
       aria-current={selected ? "true" : undefined}
-      aria-label={`选择镜头 ${String(shot.index).padStart(2, "0")} ${shot.sceneHeading || ""}`.trim()}
+      aria-label={`选择镜头 ${label.padStart(2, "0")} ${shot.sceneHeading || ""}`.trim()}
       className={[
         "flex h-auto w-full items-center justify-start gap-2 rounded-lg border px-2 py-2 text-left font-normal transition-colors",
         selected
@@ -58,11 +60,11 @@ export const ShotListRow = ({
       variant="ghost"
     >
       <span className="text-ink-muted bg-subtle text-2xs grid size-8 shrink-0 place-items-center rounded-md tabular-nums">
-        {String(shot.index).padStart(2, "0")}
+        {label.padStart(2, "0")}
       </span>
       <span className="min-w-0 flex-1">
         <span className="text-ink block truncate text-xs font-medium">
-          {shot.sceneHeading || `镜头 ${shot.index}`}
+          {shot.sceneHeading || `镜头 ${label}`}
         </span>
         <span className="text-ink-muted text-2xs block truncate">
           {SHOT_TYPE_LABELS[shot.shotType]} · {shot.prompt.trim() ? "提示词已就绪" : "提示词待生成"}
@@ -99,7 +101,7 @@ const ShotApprovalBar = ({
       {onToggleApproval !== undefined && (
         <>
           <Button
-            aria-label={`批准镜头 ${shot.index}`}
+            aria-label={`批准镜头 ${shotLabel(shot.index)}`}
             className="h-auto rounded-lg px-2 py-1"
             disabled={shot.approved === true}
             onClick={() => {
@@ -111,7 +113,7 @@ const ShotApprovalBar = ({
             批准
           </Button>
           <Button
-            aria-label={`驳回镜头 ${shot.index}`}
+            aria-label={`驳回镜头 ${shotLabel(shot.index)}`}
             className="h-auto rounded-lg px-2 py-1"
             disabled={shot.approved === false}
             onClick={() => {
@@ -170,7 +172,7 @@ export const ShotRow = ({
   return (
     <div className="border-border bg-surface rounded-xl border p-4">
       <div className="mb-2 flex items-center gap-2">
-        <IndexDot index={shot.index} />
+        <IndexDot index={shotLabel(shot.index)} />
         <span className="text-ink-muted text-xs">{shot.sceneHeading}</span>
         <ShotStatusBadge status={shot.status} />
         <ShotApprovalBar onRemove={onRemove} onToggleApproval={onToggleApproval} shot={shot} />

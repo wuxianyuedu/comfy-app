@@ -35,6 +35,7 @@ import {
   createFilmForWorkshopCompose,
   runComposeWithAudio,
 } from "./workshop-compose-helpers";
+import { normalizeTransition } from "./compose-transitions";
 
 export type {
   WorkshopComposeInput,
@@ -302,10 +303,19 @@ async function bindFilmShots(args: {
       await filmShotRepository.markFailed(row.id);
       continue;
     }
-    const audioUrl = sessionShotById.get(segment.shotId)?.audioUrl;
+    const sessionShot = sessionShotById.get(segment.shotId);
+    const audioUrl = sessionShot?.audioUrl;
+    const continuityFromShotId = sessionShot?.continuityFromShotId;
+    const patch: Record<string, unknown> = {
+      transition: normalizeTransition(segment.transition),
+    };
     if (audioUrl !== undefined && audioUrl !== "") {
-      await filmShotRepository.patchParams(row.id, { audioPath: audioUrl });
+      patch.audioPath = audioUrl;
     }
+    if (typeof continuityFromShotId === "string" && continuityFromShotId !== "") {
+      patch.continuityFromShotId = continuityFromShotId;
+    }
+    await filmShotRepository.patchParams(row.id, patch);
     await filmShotRepository.updateFromTask(row.id, {
       duration: segment.durationSec,
       progress: 100,

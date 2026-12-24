@@ -6,7 +6,9 @@ import { describe, expect, it } from "vitest";
 import {
   ACTING_CONSTRAINTS,
   needsPerformance,
+  needsPerformanceFrame,
   needsThreeView,
+  performanceFrameRefsOf,
   performancePromptOf,
   performanceRefsOf,
   portraitRefsOf,
@@ -56,20 +58,28 @@ describe("needsPerformance", () => {
   });
 });
 
-describe("performanceRefsOf", () => {
-  it("只收本镜出场角色的表演参考，去重且只认字符串", () => {
-    expect(
-      performanceRefsOf(
-        [
-          { id: "c1", performanceUrl: "a.mp4" },
-          { id: "c2", performanceUrl: "b.mp4" },
-          { id: "c3", performanceUrl: 42 },
-          null,
-        ],
-        ["c1", "c3"],
-      ),
-    ).toEqual(["a.mp4"]);
+describe("performanceRefsOf / performanceFrameRefsOf", () => {
+  it("视频地址与代表帧分开收：只收本镜出场角色、去重且只认字符串", () => {
+    const characters = [
+      { id: "c1", performanceUrl: "a.mp4", performanceFrameUrl: "a.jpg" },
+      { id: "c2", performanceUrl: "b.mp4", performanceFrameUrl: "b.jpg" },
+      { id: "c3", performanceUrl: 42, performanceFrameUrl: 7 },
+      null,
+    ];
+    expect(performanceRefsOf(characters, ["c1", "c3"])).toEqual(["a.mp4"]);
+    expect(performanceFrameRefsOf(characters, ["c1", "c3"])).toEqual(["a.jpg"]);
     expect(performanceRefsOf("x", ["c1"])).toEqual([]);
+    expect(performanceRefsOf([{ id: "c1", performanceUrl: "a.mp4" }], undefined)).toEqual([]);
+    expect(performanceFrameRefsOf("x", ["c1"])).toEqual([]);
+  });
+
+  it("needsPerformanceFrame：只有视频缺代表帧才需要修复", () => {
+    expect(needsPerformanceFrame({ performanceUrl: "a.mp4" })).toBe(true);
+    expect(needsPerformanceFrame({ performanceUrl: "a.mp4", performanceFrameUrl: "a.jpg" })).toBe(
+      false,
+    );
+    expect(needsPerformanceFrame({ performanceUrl: "", performanceFrameUrl: "" })).toBe(false);
+    expect(needsPerformanceFrame({})).toBe(false);
   });
 });
 
@@ -112,7 +122,7 @@ describe("threeViewRefsOf", () => {
 });
 
 describe("portraitRefsOf", () => {
-  it("按角色卡顺序收本镜出场角色的定妆照，地址去重且只认字符串", () => {
+  it("按出场顺序收本镜出场角色的定妆照，地址去重且只认字符串", () => {
     expect(
       portraitRefsOf(
         [
@@ -124,7 +134,7 @@ describe("portraitRefsOf", () => {
         ],
         ["c1", "c2", "c3"],
       ),
-    ).toEqual(["p2.png", "p1.png"]);
+    ).toEqual(["p1.png", "p2.png"]);
     expect(portraitRefsOf("x", ["c1"])).toEqual([]);
   });
 });

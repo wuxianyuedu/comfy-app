@@ -5,12 +5,15 @@ import {
   buildLibraryWorkflowInput,
   LOCAL_TASK_TIMEOUT_MS,
   prepareShotReferences,
+  remoteReferenceSelection,
   startLocalGenerate,
   withGenerationAttribution,
   observeTaskUntilSettled,
   type GenerateInput,
+  type RemoteReferenceSelection,
 } from "~/lib/workshop/generation-client";
-import { collectCharacterLoras } from "~/lib/workshop/character-loras";
+import { appendPromptOnce } from "~/lib/workshop/prompt-builder";
+import { buildShotReferenceInput, referenceRoleAnnotation } from "~/lib/workshop/reference-roles";
 import { describeUnmatchedInputs } from "~/lib/workshop/workflow-encapsulation";
 import { isWantedOutput } from "~/lib/workshop/output-filter";
 import type { Shot } from "~/lib/workshop/types";
@@ -18,6 +21,36 @@ import type { TestCandidate } from "../model-test-config-candidates";
 import type { Props } from "../ShotStudioParts";
 import { generateRemoteShot, resolveSeed } from "../ShotStudioParts";
 import { parseShotSize, type ShotSizeState } from "../shot-size-config";
+
+/** 参考图上传失败 / 槽位截断 / 工作流未命中端口的提示合并成一条（去重、丢弃空值）。 */
+function shotNoticeText(
+  refs: { failedCount: number; warnings: ReadonlyArray<string> },
+  extras: ReadonlyArray<string | null | undefined>,
+): string {
+  const notices = [
+    ...(refs.failedCount > 0 ? [`${refs.failedCount} 张参考图上传失败，本次生成未使用它们`] : []),
+    ...refs.warnings,
+    ...extras,
+  ].filter((part): part is string => part !== null && part !== undefined && part !== "");
+  return [...new Set(notices)].join("；");
+}
+
+/** 远端 I2I 的参考图选择与截断提示；非 I2I 不传参考图。 */
+function remoteReferencesFor(
+  shot: Shot,
+  characters: Props["characters"],
+  mode: string,
+  onNotice: Props["onNotice"],
+): RemoteReferenceSelection | null {
+  if (mode !== "I2I") {
+    return null;
+  }
+  const references = remoteReferenceSelection(shot, characters);
+  if (references.warnings.length > 0) {
+    onNotice([...new Set(references.warnings)].join("；"));
+  }
+  return references;
+}
 
 export function useShotStudioGeneration({
   characters,
@@ -117,17 +150,18 @@ export function useShotStudioGeneration({
          * 留空回落出场角色的定妆照；没连参考图口的工作流会经 unmatched 提示，
          * 上传失败只提示失败数。 */
         const refs = await prepareShotReferences(shot, characters);
-        if (refs.failedCount > 0) {
-          onNotice(`${refs.failedCount} 张参考图上传失败，本次生成未使用它们`);
-        }
+        /* 参考图注解与自主 run 同源：按上传后实际保留的槽位与职责拼接，超限如
+         * 16 张槽上限也随 warnings 一并上屏。 */
+        const referenceInput = buildShotReferenceInput(shot, characters);
+        const prompt = appendPromptOnce(shot.prompt, referenceRoleAnnotation(refs.roles, true));
         /* 没有内置模板作为回落：本地通道必须先在工作流库选好一个生图工作流
          *（封装口径只暴露 提示词 / 尺寸 / 参考图，其余走工作流默认值），否则
          * 没有可执行的图。见 generateShot 入口的门禁。 */
         /* 角色 LoRA：按出场顺序收集全部绑定（同名去重），经多槽契约口下发；
          * 工作流槽位不足时 built.warnings 说明截断。 */
-        const loras = collectCharacterLoras(characters, shot.characterIds);
+        const loras = referenceInput.loras;
         const built = await buildLibraryWorkflowInput(localWorkflowId, {
-          prompt: shot.prompt,
+          prompt,
           negativePrompt: shot.negativePrompt || undefined,
           size: sizeSpec,
           ...(loras.length > 0 ? { loras } : {}),
@@ -137,12 +171,12 @@ export function useShotStudioGeneration({
         });
         /* 没落到任何端口的口本次不生效（工作流用图内默认值）—— 静默就是
          * 「改了没反应」（规范 10 §10.3.1），走控制器提示条说清楚。 */
-        const notices = [
+        const noticeText = shotNoticeText(refs, [
           describeUnmatchedInputs(built.unmatched),
           ...(built.warnings ?? []),
-        ].filter((part): part is string => part !== null && part !== "");
-        if (notices.length > 0) {
-          onNotice(notices.join("；"));
+        ]);
+        if (noticeText !== "") {
+          onNotice(noticeText);
         }
         const input: GenerateInput = built.input;
 
@@ -153,9 +187,11 @@ export function useShotStudioGeneration({
         await runLocalTask(shot.id, taskId);
         return taskId;
       }
-      const url = await generateRemoteShot({
+      const references = remoteReferencesFor(shot, characters, modelSelection.mode, onNotice);
+      const { url } = await generateRemoteShot({
         shot,
         characters,
+        references,
         selectedCandidate,
         modelSelection,
         shotSize,

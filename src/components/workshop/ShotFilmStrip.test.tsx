@@ -34,6 +34,7 @@ describe("formatShotIndex", () => {
     expect(formatShotIndex(1)).toBe("01");
     expect(formatShotIndex(16)).toBe("16");
     expect(formatShotIndex(120)).toBe("120");
+    expect(formatShotIndex(0)).toBe("01");
   });
 });
 

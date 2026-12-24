@@ -312,6 +312,7 @@ const characterBaseSchema = z.object({
     .string()
     .optional()
     .describe("角色表演参考视频地址（开口/转头/眨眼/呼吸的短参照）；留空回落定妆照"),
+  performanceFrameUrl: z.string().optional().describe("表演参考代表帧（中段抽帧，图生图只用它）"),
   /** 角色三视图（ISSUE #6264）：从定妆照派生的正/侧/背角度锚点，镜头生图时作为额外参考图
    *  注入（大角度变化比单张正面定妆照锁得更稳）。圣经 `threeView` 锚点读此字段；
    *  没配三视图工作流或生成失败时留空，回落定妆照、不冒充已备齐。 */
@@ -406,14 +407,14 @@ const shotBaseSchema = z.object({
    *  （transform 之后）：输出类型里这个键保持可选，旧的对象字面量不破。 */
   referenceImages: stringList.transform((value) => value.slice(0, 16)).optional(),
   /** 参考图职责（ISSUE #5298）：与 referenceImages 逐槽对应；一张图只负责一件事
-   *  （identity / texture / background / wardrobe / prop）。缺省或脏值一律按 identity，
+   *  （identity / texture / background / wardrobe / prop / performance）。缺省或脏值一律按 identity，
    *  老草稿的字符串列表不破；上限仍为 16。 */
   referenceRoles: z
-    .array(z.enum(["background", "identity", "prop", "texture", "wardrobe"]))
+    .array(z.enum(["background", "identity", "performance", "prop", "texture", "wardrobe"]))
     .transform((value) => value.slice(0, 16))
     .optional()
     .describe(
-      "每张参考图的职责，与 referenceImages 逐槽对应；取值 identity/texture/background/wardrobe/prop，缺项按 identity",
+      "每张参考图的职责，与 referenceImages 逐槽对应；取值 identity/texture/background/wardrobe/prop/performance，缺项按 identity",
     ),
   // ── 视频生成计划 ──
   dialogue: z.string().optional(), // 对白 / 字幕文本
@@ -515,7 +516,6 @@ export const characterListInputSchema = z.array(characterInputSchema);
 export const shotListInputSchema = z.array(shotInputSchema);
 /** 读侧 / 持久化的角色卡数组（保留提示词，ISSUE #5536）。 */
 export const characterListSchema = z.array(characterSchema);
-
 /* ── 消费侧类型：由**读侧** schema 派生，不再另写一份声明 ─────────────────
  *
  * 两份互不引用的声明加一个字段时谁也不红，而它们喂的是同一条草稿（MCP 写入 /

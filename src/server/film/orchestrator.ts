@@ -16,6 +16,7 @@ import { logger } from "~/lib/core/logger";
 import { cancelTask } from "~/lib/comfyui/enqueue";
 import { asRecord, isRecord } from "~/lib/is-record";
 import { collectCharacterLoras } from "~/lib/workshop/character-loras";
+import { performanceRefsOf } from "~/lib/workshop/acting-reference";
 import { errorText } from "~/lib/error-message";
 
 import { appendFilmLog } from "./film-log";
@@ -58,6 +59,26 @@ function characterIdsForProductionShot(
     return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
   }
   return [];
+}
+
+type ShotCharacterFields = {
+  loras?: Array<{ name: string; strength: number }>;
+  performanceVideos?: Array<string>;
+};
+
+/** 按镜头出场角色汇总 LoRA 与表演参考视频，供 generateVideoShot 的统一下发字段。 */
+function shotCharacterFields(
+  production: ProductionRow | null,
+  shotId: StartFilmShot["shotId"],
+): ShotCharacterFields {
+  const characters = productionCharactersOf(production);
+  const ids = characterIdsForProductionShot(production, shotId);
+  const loras = collectCharacterLoras(characters, ids);
+  const performanceVideos = performanceRefsOf(characters, ids);
+  return {
+    ...(loras.length === 0 ? {} : { loras }),
+    ...(performanceVideos.length === 0 ? {} : { performanceVideos }),
+  };
 }
 
 async function loadFilmProduction(
@@ -173,17 +194,14 @@ export async function startFilm(
         userId: film.userId,
         wantLipSync,
       });
-      const loras = collectCharacterLoras(
-        productionCharactersOf(production),
-        characterIdsForProductionShot(production, shot.shotId),
-      );
+      const characterFields = shotCharacterFields(production, shot.shotId);
       const generated = await generateVideoShot(
         film.userId,
         {
           prompt: shot.prompt,
           negative: shot.negative,
           params: shotParams,
-          ...(loras.length === 0 ? {} : { loras }),
+          ...characterFields,
         },
         { projectId: film.projectId, shotId: shot.shotId },
       );

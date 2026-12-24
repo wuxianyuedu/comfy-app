@@ -138,6 +138,7 @@ async function applyCharacterCardRedo(
       next.portraits = undefined;
       next.portraitUrl = undefined;
       next.performanceUrl = undefined;
+      next.performanceFrameUrl = undefined;
       next.threeViewUrl = undefined;
       next.portraitReview = undefined;
       next.threeViewReview = undefined;
@@ -216,6 +217,7 @@ async function redoCharacterAsset(
       next.portraitUrl = undefined;
       next.portraits = undefined;
       next.performanceUrl = undefined;
+      next.performanceFrameUrl = undefined;
       next.threeViewUrl = undefined;
       next.portraitReview = undefined;
       next.threeViewReview = undefined;

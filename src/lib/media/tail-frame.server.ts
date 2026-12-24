@@ -13,8 +13,14 @@ export function tailFrameArgs(clip: string, out: string): Array<string> {
   return ["-y", "-sseof", "-0.15", "-i", clip, "-frames:v", "1", "-q:v", "2", out];
 }
 
+/** ffmpeg 抽指定时间点一帧的参数（表演参考取中段代表帧等；纯函数同判据一份）。 */
+export function midFrameArgs(clip: string, out: string, seconds: number): Array<string> {
+  const offset = Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
+  return ["-y", "-ss", String(offset), "-i", clip, "-frames:v", "1", "-q:v", "2", out];
+}
+
 /** 跑一次抽帧 ffmpeg，返回退出码；起不来（ffmpeg 不在）按失败码 -1 计。 */
-async function runTailFrameFfmpeg(args: Array<string>): Promise<number> {
+export async function runFrameFfmpeg(args: Array<string>): Promise<number> {
   const bin = process.env.FFMPEG_BIN ?? "ffmpeg";
   return new Promise((resolve) => {
     const cp = spawn(/*turbopackIgnore: true*/ bin, args, { stdio: "ignore" });
@@ -29,5 +35,5 @@ async function runTailFrameFfmpeg(args: Array<string>): Promise<number> {
 
 /** 从本地片段文件抽尾帧到 outPath；ffmpeg 失败 ⇒ false。 */
 export async function extractTailFrame(clipPath: string, outPath: string): Promise<boolean> {
-  return (await runTailFrameFfmpeg(tailFrameArgs(clipPath, outPath))) === 0;
+  return (await runFrameFfmpeg(tailFrameArgs(clipPath, outPath))) === 0;
 }

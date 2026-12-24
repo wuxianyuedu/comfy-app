@@ -22,6 +22,16 @@ export function performancePromptOf(character: Character): string {
   return [identity, ...ACTING_CONSTRAINTS].filter((part) => part !== "").join(", ");
 }
 
+/** 已有表演参考视频但缺代表帧（旧数据 / 抽帧失败的修复条件）。 */
+export function needsPerformanceFrame(character: {
+  performanceFrameUrl?: unknown;
+  performanceUrl?: unknown;
+}): boolean {
+  const video = character.performanceUrl;
+  const frame = character.performanceFrameUrl;
+  return typeof video === "string" && video !== "" && !(typeof frame === "string" && frame !== "");
+}
+
 /** 有定妆照、还没有表演参考的角色才需要生成；脏值当没有。 */
 export function needsPerformance(character: {
   performanceUrl?: unknown;
@@ -42,43 +52,50 @@ export function needsPerformance(character: {
  */
 function refsOfField(
   characters: unknown,
-  characterIds: ReadonlyArray<string>,
-  field: "performanceUrl" | "threeViewUrl" | "portraitUrl",
+  characterIds: ReadonlyArray<string> | undefined,
+  field: "performanceFrameUrl" | "performanceUrl" | "threeViewUrl" | "portraitUrl",
 ): Array<string> {
-  if (!Array.isArray(characters)) {
+  if (!Array.isArray(characters) || !Array.isArray(characterIds)) {
     return [];
   }
-  const ids = new Set(characterIds);
   const urls = new Set<string>();
-  for (const item of characters) {
-    const rec = asRecord(item);
-    if (rec === null) {
-      continue;
-    }
-    const id = rec.id;
-    if (typeof id !== "string" || !ids.has(id)) {
-      continue;
-    }
-    const url = rec[field];
-    if (typeof url === "string" && url !== "") {
-      urls.add(url);
+  const out: Array<string> = [];
+  for (const id of characterIds) {
+    for (const item of characters) {
+      const rec = asRecord(item);
+      if (rec === null || rec.id !== id) {
+        continue;
+      }
+      const url = rec[field];
+      if (typeof url === "string" && url !== "" && !urls.has(url)) {
+        urls.add(url);
+        out.push(url);
+      }
     }
   }
-  return [...urls];
+  return out;
 }
 
-/** 按角色 id 收本镜可用的表演参考地址。 */
+/** 按角色 id 收本镜可用的表演参考视频地址（视频生成阶段用整段）。 */
 export function performanceRefsOf(
   characters: unknown,
-  characterIds: ReadonlyArray<string>,
+  characterIds?: ReadonlyArray<string>,
 ): Array<string> {
   return refsOfField(characters, characterIds, "performanceUrl");
+}
+
+/** 按角色 id 收本镜可用的表演参考代表帧地址（图生图阶段用，绝不返回视频地址）。 */
+export function performanceFrameRefsOf(
+  characters: unknown,
+  characterIds?: ReadonlyArray<string>,
+): Array<string> {
+  return refsOfField(characters, characterIds, "performanceFrameUrl");
 }
 
 /** 按角色 id 收本镜可用的定妆照地址（角色一致性身份锚点）：按角色卡出场顺序去重。 */
 export function portraitRefsOf(
   characters: unknown,
-  characterIds: ReadonlyArray<string>,
+  characterIds?: ReadonlyArray<string>,
 ): Array<string> {
   return refsOfField(characters, characterIds, "portraitUrl");
 }
@@ -117,7 +134,7 @@ export function needsThreeView(character: {
 /** 按角色 id 收本镜可用的三视图地址。 */
 export function threeViewRefsOf(
   characters: unknown,
-  characterIds: ReadonlyArray<string>,
+  characterIds?: ReadonlyArray<string>,
 ): Array<string> {
   return refsOfField(characters, characterIds, "threeViewUrl");
 }

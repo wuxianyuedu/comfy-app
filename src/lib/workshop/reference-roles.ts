@@ -1,10 +1,20 @@
+import { performanceFrameRefsOf, portraitRefsOf, threeViewRefsOf } from "./acting-reference";
+import { collectCharacterLoras, type CharacterLora } from "./character-loras";
+
 /**
  * 参考图职责化（ISSUE #5298）与负向边界（ISSUE #5306）：每张参考图只负责一件事
  * （身份 / 质感 / 背景 / 服装 / 道具），并写明「不采用什么」防素材污染，
  * 借鉴 Higgsfield「一张参考一个任务」与 liblibTv 工艺手册 1.4 素材职责行。
  * 纯函数：外来职责逐项收窄，缺项回落 identity；只产出可读对照与提示词注解，不碰 IO。
  */
-export const REFERENCE_ROLES = ["background", "identity", "prop", "texture", "wardrobe"] as const;
+export const REFERENCE_ROLES = [
+  "background",
+  "identity",
+  "performance",
+  "prop",
+  "texture",
+  "wardrobe",
+] as const;
 export type ReferenceRole = (typeof REFERENCE_ROLES)[number];
 export const MAX_REFERENCE_IMAGES = 16;
 
@@ -35,7 +45,11 @@ export function referenceRoleOfRecipe(role: ReferenceRecipeRole): ReferenceRole 
 
 /** 外来职责 → 受控职责；认不出一律 identity（老草稿没有这个字段，自动归位）。 */
 export function referenceRoleOf(raw: unknown): ReferenceRole {
-  return raw === "background" || raw === "texture" || raw === "wardrobe" || raw === "prop"
+  return raw === "background" ||
+    raw === "performance" ||
+    raw === "texture" ||
+    raw === "wardrobe" ||
+    raw === "prop"
     ? raw
     : "identity";
 }
@@ -54,10 +68,32 @@ export function normalizeReferenceRoles(raw: unknown, count: number): Array<Refe
 const ROLE_AVOID: Record<ReferenceRole, string> = {
   background: "图中人物、前景物件与原有构图",
   identity: "图片背景、图中其他人物与姿态",
+  performance: "背景、机位与服装变化",
   prop: "人物、服装与背景",
   texture: "人物、场景布局与形状",
   wardrobe: "人物面部、发型与背景",
 };
+
+/** 表演参考的职责说明：图生图用代表帧、视频阶段用整段，都只取神态与动作。 */
+export const PERFORMANCE_ROLE_NOTE = "这是表演参考，只取神态与动作";
+
+const VIDEO_REFERENCE_EXT_RE = /\.(?:mp4|webm|mov|mkv|avi|m4v)(?:[?#].*)?$/i;
+
+/** 地址看起来是视频文件（图生图参考槽必须拦下，避免把整段 mp4 当图片喂）。 */
+export function isVideoReferenceUrl(url: string): boolean {
+  return VIDEO_REFERENCE_EXT_RE.test(url.trim());
+}
+
+/** 视频阶段的表演参考职责注解（图生图用 referenceRoleAnnotation；两份共用同一条说明）。 */
+export function videoPerformanceAnnotation(count: number): string {
+  const parts: Array<string> = [];
+  for (let i = 0; i < count; i += 1) {
+    parts.push(
+      `@video_${i + 1}=performance（${PERFORMANCE_ROLE_NOTE}），不采用${ROLE_AVOID.performance}`,
+    );
+  }
+  return parts.join(", ");
+}
 
 /** 某职责的禁带文案（纯查表）。 */
 export function roleAvoidOf(role: ReferenceRole): string {
@@ -78,7 +114,10 @@ export function referenceRoleAnnotation(
   }
   return roles
     .map((role, index) => {
-      const base = `@image_${index + 1}=${role}`;
+      const base =
+        role === "performance"
+          ? `@image_${index + 1}=performance（${PERFORMANCE_ROLE_NOTE}）`
+          : `@image_${index + 1}=${role}`;
       return withAvoid ? `${base}，不采用${ROLE_AVOID[role]}` : base;
     })
     .join(", ");
@@ -92,7 +131,7 @@ function appendIdentity(
   urls: ReadonlyArray<string> | undefined,
 ): void {
   for (const url of urls ?? []) {
-    if (url !== "" && result.length < MAX_REFERENCE_IMAGES) {
+    if (url !== "" && !isVideoReferenceUrl(url) && result.length < MAX_REFERENCE_IMAGES) {
       result.push({ role: "identity", url });
     }
   }
@@ -104,9 +143,9 @@ function appendShotImages(
   images: ReadonlyArray<string>,
   roles: ReadonlyArray<ReferenceRole> | undefined,
 ): void {
-  for (let i = 0; i < Math.min(images.length, MAX_REFERENCE_IMAGES - result.length); i++) {
+  for (let i = 0; i < images.length && result.length < MAX_REFERENCE_IMAGES; i++) {
     const url = images[i] ?? "";
-    if (url !== "") {
+    if (url !== "" && !isVideoReferenceUrl(url)) {
       result.push({ role: roles?.[i] ?? "identity", url });
     }
   }
@@ -122,10 +161,10 @@ export function orderedReferences(opts: {
   threeViews?: ReadonlyArray<string>;
 }): Array<OrderedReference> {
   const result: Array<OrderedReference> = [];
-  /* 表演参考维持既有口径：调用方按角色数给出，不在这里另设上限。 */
+  /* 表演参考维持既有口径：调用方给的是已抽出的代表帧（视频地址在这里也会被拦下）。 */
   for (const url of opts.performance ?? []) {
-    if (url !== "") {
-      result.push({ role: "identity", url });
+    if (url !== "" && !isVideoReferenceUrl(url)) {
+      result.push({ role: "performance", url });
     }
   }
   /* 三视图（ISSUE #6264）：表演参考之后、镜头自带图之前入槽，按 identity 职责锁角色身份。 */
@@ -138,4 +177,74 @@ export function orderedReferences(opts: {
   }
   appendShotImages(result, images, opts.shotRoles);
   return result;
+}
+
+/** 界面与自主 run 共用同一份镜头参考图输入：来源、顺序、职责注解与角色 LoRA 都从这里取。 */
+export type ShotReferenceSource = {
+  characterIds?: ReadonlyArray<string>;
+  referenceImages?: ReadonlyArray<string>;
+  referenceRoles?: unknown;
+};
+
+export type ShotReferenceInput = {
+  /** 与 `references` 逐槽对齐的提示词注解（含默认禁带项）。 */
+  annotation: string;
+  loras: Array<CharacterLora>;
+  references: Array<OrderedReference>;
+  warnings: Array<string>;
+};
+
+/**
+ * 同一镜头的参考图注入口径：表演参考 → 三视图 → 定妆照回落 / 镜头参考图逐槽职责。
+ * 界面手动生图与自主 run 都调用这里，避免两边各拼一遍导致注解或顺序漂移。
+ */
+export function buildShotReferenceInput(
+  shot: ShotReferenceSource,
+  characters: ReadonlyArray<unknown>,
+): ShotReferenceInput {
+  const characterIds = shot.characterIds ?? [];
+  const shotImages = shot.referenceImages ?? [];
+  const performance = performanceFrameRefsOf(characters, characterIds);
+  const threeViews = threeViewRefsOf(characters, characterIds);
+  const portraits = portraitRefsOf(characters, characterIds);
+  const references = orderedReferences({
+    performance,
+    portraits,
+    shotImages,
+    shotRoles: normalizeReferenceRoles(shot.referenceRoles, shotImages.length),
+    threeViews,
+  });
+  const usable = (urls: ReadonlyArray<string>) =>
+    urls.filter((url) => url !== "" && !isVideoReferenceUrl(url)).length;
+  const candidates =
+    usable(performance) +
+    usable(threeViews) +
+    (shotImages.some((url) => url !== "" && !isVideoReferenceUrl(url))
+      ? usable(shotImages)
+      : usable(portraits));
+  const warnings: Array<string> = [];
+  if (candidates > references.length) {
+    warnings.push(
+      `参考图共 ${candidates} 张，超过 ${MAX_REFERENCE_IMAGES} 张槽上限，已忽略 ${candidates - references.length} 张`,
+    );
+  }
+  return {
+    annotation: referenceRoleAnnotation(
+      references.map((reference) => reference.role),
+      true,
+    ),
+    loras: collectCharacterLoras(characters, characterIds),
+    references,
+    warnings,
+  };
+}
+
+/** 被截断参考图的可读名：URL 取末段文件名，data URL 给占位名。 */
+export function referenceLabelOf(url: string): string {
+  if (url.startsWith("data:")) {
+    return "data 图";
+  }
+  const clean = url.split(/[?#]/)[0] ?? url;
+  const tail = clean.split("/").filter(Boolean).pop();
+  return tail !== undefined && tail !== "" ? tail : url;
 }

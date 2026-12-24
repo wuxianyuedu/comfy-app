@@ -716,7 +716,7 @@ describe("pnpm check:toolchain：版本不一致时复用启动器的对齐口�
       [
         "#!/bin/sh",
         `if [ "$1" = "-v" ]; then`,
-        `  if [ -f "${marker}" ]; then printf 12.4.1; else printf 10.34.5; fi`,
+        `  if [ -f "${marker}" ]; then printf ${packageManagerVersion(ROOT)}; else printf 10.34.5; fi`,
         "  exit 0",
         "fi",
         "",

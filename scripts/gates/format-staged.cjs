@@ -37,19 +37,16 @@ function changedFaceOrExit() {
   return changed;
 }
 
+/** 暂存面（含合并态收窄）—— 唯一出处 `gate-scan-read.cjs` 的 `readCommitFace`（合并态收窄）。 */
+function stagedFace() {
+  const { readCommitFace } = require("./gate-scan-read.cjs");
+  return readCommitFace(ROOT);
+}
+
 /** 暂存改动清单(仓库根相对 POSIX 路径)。git 拿不到时返回 null —— 由调用方 fail-closed。 */
 function stagedFiles() {
-  /* `-c core.quotePath=false`:路径要原样。git 默认把含非 ASCII 字符的路径转义加引号,而本仓有 38 份文件名
-   * 带非 ASCII 的文件(全在 docs/ 下)⇒ 转义过的路径认不出来,那些文件会**不进 oxfmt**。 */
-  const res = runGateStep(
-    "git",
-    ["-c", "core.quotePath=false", "diff", "--cached", "--name-only"],
-    { cwd: ROOT, timeoutMs: 30_000 },
-  );
-  if (res.status !== 0) {
-    return null;
-  }
-  return (res.stdout || "").split(/\r?\n/).filter(Boolean).map(toPosix);
+  const face = stagedFace();
+  return face === null ? null : face.files;
 }
 
 /**
@@ -144,6 +141,7 @@ function stagedDifferingFromMergeHead() {
 module.exports = {
   mergeInProgress,
   changedFaceOrExit,
+  stagedFace,
   stagedFiles,
   unstagedOverlap,
   stagedDifferingFromMergeHead,

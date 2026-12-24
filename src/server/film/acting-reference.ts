@@ -16,6 +16,7 @@ import { isTerminalTaskStatus } from "~/lib/task-state";
 import { createWorkflowRunTask } from "~/lib/workshop/workflow-run.server";
 import { performancePromptOf } from "~/lib/workshop/acting-reference";
 import { resolveFilmFirstFrame } from "./first-frame";
+import { extractMidFrameUrl } from "./tail-frame";
 import type { Character } from "~/lib/workshop/types";
 
 /** 表演参考的默认时长/帧率：只做短参照，不追求动作完成度。 */
@@ -46,16 +47,23 @@ async function waitForActingVideo(taskId: string): Promise<string> {
   throw new Error("表演参考生成超时");
 }
 
+/** 一条表演参考的两种产物：完整视频供给视频阶段；中段代表帧供给图生图阶段。 */
+export type ActingReferenceAssets = {
+  frameUrl: string | null;
+  videoUrl: string;
+};
+
 /**
- * 生成一条角色表演参考视频。返回产物地址；任何失败都返回 null（任务已建则尽力取消），
- * 由调用方记 warn 并回落定妆照。
+ * 生成一条角色表演参考视频，并顺手抽一张中段代表帧。返回两者地址；任何视频生成失败都
+ * 返回 null（任务已建则尽力取消），由调用方记 warn 并回落定妆照。抽帧失败仍保留视频，
+ * 只是 frameUrl 为 null（图生图阶段会跳过该参考，不拿视频冒充图片）。
  */
 export async function generateActingReference(opts: {
   character: Character;
   projectId: string;
   userId: string;
   videoWorkflowId: string;
-}): Promise<string | null> {
+}): Promise<ActingReferenceAssets | null> {
   const { character, projectId, userId, videoWorkflowId } = opts;
   if (
     videoWorkflowId === "" ||
@@ -82,7 +90,9 @@ export async function generateActingReference(opts: {
       },
     });
     taskId = created.taskId;
-    return await waitForActingVideo(taskId);
+    const videoUrl = await waitForActingVideo(taskId);
+    const frameUrl = await extractMidFrameUrl(videoUrl, ACTING_REF_DURATION / 2);
+    return { frameUrl, videoUrl };
   } catch {
     /* 任务已入队却没等到产物 ⇒ 尽力取消，避免占住唯一执行槽（#4222 同形）。 */
     if (taskId !== "") {

@@ -4,6 +4,7 @@
  * 纯函数：只吐问题清单，不抛、不阻断写入；复用 segments / coverage 的既有判据。
  */
 import { normalizeSegments } from "./segments";
+import { shotLabel } from "./shot-label";
 
 export type StoryboardFieldShot = {
   coverageFromShotId?: string;
@@ -20,7 +21,7 @@ export function storyboardFieldWarnings(shots: ReadonlyArray<StoryboardFieldShot
   const position = new Map(shots.map((shot) => [shot.id, shot.index]));
 
   shots.forEach((shot) => {
-    const no = shot.index + 1;
+    const no = shotLabel(shot.index);
     /* 选段：normalizeSegments 会跳过非法项；若有项被跳过就提示是哪一镜。 */
     const rawSegments = Array.isArray(shot.segments) ? shot.segments : [];
     const valid = normalizeSegments(shot.segments);

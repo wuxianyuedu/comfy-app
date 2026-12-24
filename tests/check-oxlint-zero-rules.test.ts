@@ -10,6 +10,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  chunkPaths,
   filterStagedSourcePaths,
   needsTypeAware,
 } from "../scripts/gates/check-oxlint-zero-rules.mjs";
@@ -163,6 +164,20 @@ describe("已清零 oxlint 规则集闸（#3016）", () => {
       "src/a.tsx",
       "scripts/c.mjs",
     ]);
+  });
+
+  it("超长目标面按字符预算分批（合并态收窄）", () => {
+    expect(chunkPaths([], 10)).toEqual([[]]);
+    expect(chunkPaths(["aaaa", "bbbb", "cccc"], 11)).toEqual([["aaaa", "bbbb"], ["cccc"]]);
+    const many = Array.from({ length: 1514 }, (_, i) => `src/very/long/path/file-${i}.ts`);
+    const batches = chunkPaths(many);
+    expect(batches.length).toBeGreaterThan(1);
+    expect(batches.flat()).toEqual(many);
+    for (const batch of batches) {
+      expect(batch.join(" ").length).toBeLessThanOrEqual(
+        8000 + "src/very/long/path/file-0.ts".length,
+      );
+    }
   });
 
   it("暂存面：新增文件的排序违例必须判红（整文件扫描，ISSUE #5578）", { timeout: 120_000 }, () => {
