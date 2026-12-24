@@ -2124,6 +2124,10 @@
     "format-support.cjs": {
       "what": "check-format 的拆分实现件（扫描/暂存解析/oxfmt 收集），由 check-format.cjs 调用",
       "why": "模块件：被判据 require，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "ci-cp936-exit-support.mjs": {
+      "what": "ci-cp936-exit 的拆分实现件（参数解析/转码/输出冲刷辅助），由 ci-cp936-exit.mjs 调用",
+      "why": "模块件：被入口脚本 import，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     }
   }
 }
