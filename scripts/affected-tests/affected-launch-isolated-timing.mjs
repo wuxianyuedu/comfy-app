@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本：无类型消费方，tsc 面在 src/**
 /**
  * affected-launch-isolated-timing.mjs — 「逐份单跑取台账读数」那一档（ISSUE #3030）。
  *
@@ -89,7 +88,6 @@ export const ORPHAN_ISOLATED_FLAG_NOTE =
 export function recordBatchTiming({ readings, cwd, merge }) {
   const { written, rejected } = merge(
     cwd,
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     (readings ?? []).map((r) => ({ ...r, source: "batch" })),
   );
   const head = written

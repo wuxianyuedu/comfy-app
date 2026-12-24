@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 启动关键 chunk 分组读数（供 check-bundle-budget.cjs --summary 调用）
 /**
  * 启动关键 chunk 分组 —— ISSUE #5391「CI 性能预算读数写进摘要」那一半。
  *
