@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 声明 ⇄ 读者的判据（供 .githooks/pre-commit 的 D 组调用）
 /**
  * 「声明写得出来不算数，读的人在跑才算」这条口径的判据 —— 规范见
  * docs/standards/11-测试与可观测性.md §11.23。
@@ -79,7 +78,7 @@ function readLedger() {
   try {
     parsed = JSON.parse(fs.readFileSync(LEDGER, "utf8"));
   } catch (error) {
-    problems.push(`索引不是合法 JSON：${error.message}`);
+    problems.push(`索引不是合法 JSON：${error instanceof Error ? error.message : String(error)}`);
     return null;
   }
   const carriers = parsed?.carriers;
@@ -283,4 +282,4 @@ if (problems.length > 0) {
   process.exit(1);
 }
 
-process.stdout.write(`声明 ⇄ 读者：${carriers.length} 种声明的读者与执行者都在场\n`);
+process.stdout.write(`声明 ⇄ 读者：${carriers?.length ?? 0} 种声明的读者与执行者都在场\n`);

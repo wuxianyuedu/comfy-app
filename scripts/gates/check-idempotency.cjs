@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 幂等性机器判据（供 .githooks/pre-commit 的 AST 聚合档与 CI 调用）
 /**
  * **幂等性 · 并发安全**的机器判据 —— 规范 08 §8.9，立案现场 ISSUE #3819 / #6069。
  *
@@ -103,6 +102,7 @@ if (STAGED && !REPORT_ONLY && !UPDATE) {
 }
 
 /** 一份文件下各档条数之和。 */
+/** @param {any} buckets */
 function countOf(buckets) {
   return Object.values(buckets ?? {}).reduce((sum, list) => sum + list.length, 0);
 }
@@ -114,11 +114,14 @@ function readBaseline() {
   try {
     return JSON.parse(fs.readFileSync(BASELINE, "utf8"));
   } catch (error) {
-    console.error(`[idempotency] 基线文件损坏：${error.message}`);
+    console.error(
+      `[idempotency] 基线文件损坏：${error instanceof Error ? error.message : String(error)}`,
+    );
     process.exit(1);
   }
 }
 
+/** @param {Record<string, any>} files */
 function writeBaseline(files) {
   const total = Object.values(files).reduce((sum, buckets) => sum + countOf(buckets), 0);
   const payload = {
@@ -135,6 +138,7 @@ function writeBaseline(files) {
   fs.writeFileSync(BASELINE, `${JSON.stringify(payload, null, 2)}\n`);
 }
 
+/** @param {any} [parsed] */
 function main(parsed) {
   const files = collectFiles();
   /** @type {Record<string, Record<string, string[]>>} */
@@ -148,10 +152,12 @@ function main(parsed) {
     if (buckets.A.length > 0) {
       aHits.push(...buckets.A);
     }
+    /** @type {Record<string, string[]>} */
     const ratchet = {};
-    for (const key of ["B", "C", "D", "E"]) {
-      if (buckets[key].length > 0) {
-        ratchet[key] = buckets[key];
+    for (const key of /** @type {const} */ (["B", "C", "D", "E"])) {
+      const list = buckets[key];
+      if (list.length > 0) {
+        ratchet[key] = list;
       }
     }
     if (Object.keys(ratchet).length > 0) {
