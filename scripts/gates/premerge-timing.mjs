@@ -48,7 +48,7 @@ const LEDGER_NAME = "comfy-premerge-timing.jsonl";
 /**
  * 把一次跑的逐格读数追加进台账（best-effort：任何失败回 false，不抛）。
  *
- * @param {{at: string, ref: string, totalMs?: number, trigger?: string, entries: Array<{label: string, ms: number}>}} run
+ * @param {any} run
  *   `ref` 是这次复算对的上游（读数按「对哪个基线」才有可比性）；`entries` 来自
  *   `baseCheckMany` 的 `onTiming` + 两个脚本段的墙钟；`totalMs` 是本次复算的**总墙钟**
  *   （各格有并发，相加不是墙钟 —— 所以两格都记）；`trigger` 记这次是谁触发的
@@ -104,6 +104,9 @@ export function recordTimingLedger(run, opts = {}) {
  *
  * @param {Array<{label: string, ms: number}>} entries
  * @returns {string}
+ */
+/**
+ * @param {any} entries
  */
 export function formatTimingSummary(entries) {
   const usable = (entries ?? []).filter((e) => e?.label && Number.isFinite(e.ms) && e.ms >= 0);
