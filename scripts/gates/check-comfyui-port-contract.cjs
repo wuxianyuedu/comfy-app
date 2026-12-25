@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本：ComfyUI 端口口径一致性（供 .githooks/pre-commit 与 CI 调用）
 /**
  * ComfyUI 端口口径一致性 —— 断言用例（ISSUE #534 P1）
  * ===========================================================================
@@ -30,10 +29,13 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const ROOT = path.resolve(__dirname, "../..");
+/** @type {string[]} */
 const problems = [];
+/** @param {string} msg */
 const fail = (msg) => problems.push(msg);
 
 /** 读源码文本；不存在返回 null（用于"文件被改名/挪走"这类静默失效）。 */
+/** @param {string} rel */
 function read(rel) {
   try {
     return fs.readFileSync(path.join(ROOT, rel), "utf8");
@@ -64,8 +66,7 @@ const ENDPOINTS = "src/lib/endpoints.ts";
  * 服务端与拉起侧读取，而 app-settings.ts 顶层 import fs —— 走那条路会让设置有
  * 默认端口的页面整页 500（ISSUE #282/#317）。app-settings.ts 只**再导出**同名。 */
 const endpointsSrc = read(ENDPOINTS);
-// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-if (endpointsSrc === null || endpointsSrc === undefined) {
+if (endpointsSrc === null) {
   fail(`找不到 ${ENDPOINTS}`);
 }
 const decl =
@@ -83,12 +84,10 @@ const defaultPort = decl ? Number(decl.groups?.port) : null;
  * 需要默认端口的地方直接引 `@/lib/endpoints`；这里改成「反向」断言。 */
 const settingsPureSrc = read(SETTINGS_PURE);
 const settingsIoSrc = read(SETTINGS_IO);
-// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-if (settingsPureSrc === null || settingsPureSrc === undefined) {
+if (settingsPureSrc === null) {
   fail(`找不到 ${SETTINGS_PURE}`);
 }
-// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-if (settingsIoSrc === null || settingsIoSrc === undefined) {
+if (settingsIoSrc === null) {
   fail(`找不到 ${SETTINGS_IO}`);
 }
 for (const [file, src] of [
@@ -112,8 +111,7 @@ for (const [file, src] of [
 /* ── ② 拉起侧：spawn 参数对端口的口径 ───────────────────────────────────── */
 
 const deriveSrc = read(DERIVE);
-// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-if (deriveSrc === null || deriveSrc === undefined) {
+if (deriveSrc === null) {
   fail(`找不到 ${DERIVE}`);
 } else {
   // buildSpawnArgs 必须"只在有效端口与默认端口不同时"才补 --port。
@@ -141,8 +139,7 @@ if (deriveSrc === null || deriveSrc === undefined) {
 }
 
 const lifecycleSrc = read(LIFECYCLE);
-// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-if (lifecycleSrc === null || lifecycleSrc === undefined) {
+if (lifecycleSrc === null) {
   fail(`找不到 ${LIFECYCLE}`);
 } else if (
   !/buildSpawnArgs\(\{[\s\S]{0,400}?defaultPort:\s*COMFYUI_DEFAULT_PORT/.test(lifecycleSrc)
@@ -175,7 +172,7 @@ if (clientSources.length === 0) {
  * 拖进 fs）。断言的是「两侧取的是同一个常量」这件事本身，路径跟着唯一出口走。 */
 else if (
   !clientSources.some(({ src }) =>
-    /import\s*\{[^}]*COMFYUI_DEFAULT_PORT[^}]*\}\s*from\s*"\.\.\/endpoints"/.test(src),
+    /import\s*\{[^}]*COMFYUI_DEFAULT_PORT[^}]*\}\s*from\s*"\.\.\/endpoints"/.test(String(src)),
   )
 ) {
   fail(
@@ -185,8 +182,7 @@ else if (
 }
 
 const desktopSrc = read(DESKTOP);
-// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-if (desktopSrc === null || desktopSrc === undefined) {
+if (desktopSrc === null) {
   fail(`找不到 ${DESKTOP}`);
 }
 
@@ -202,6 +198,11 @@ if (!endpointsSrc) {
 
 /** 扫 src/**，命中裸 8188 即报。豁免：注释（解释历史/文档口径）、
  *  `COMFYUI_DEFAULT_PORT` 的定义行本身（它就是那个数字）。 */
+/**
+ * @param {string} dir
+ * @param {string[]} [out]
+ * @returns {string[]}
+ */
 function collectSourceFiles(dir, out = []) {
   for (const name of fs.readdirSync(dir)) {
     const abs = path.join(dir, name);
@@ -218,6 +219,7 @@ function collectSourceFiles(dir, out = []) {
   return out;
 }
 
+/** @type {string[]} */
 const rawPortHits = [];
 for (const abs of collectSourceFiles(path.join(ROOT, "src"))) {
   const rel = path.relative(ROOT, abs).split(path.sep).join("/");
