@@ -2502,22 +2502,47 @@ pre-commit D 组「产品版本号三处同步(D7)」每笔提交判一次（零
 
 #### 应用自更新（tauri-plugin-updater / tauri-plugin-process）
 
-> 2026 接入（ISSUE #232）：设置页「应用更新」区可检测新版本、下载安装并重启。
+> 设置页「应用更新」区可检测新版本、下载安装并重启。
 > `tauri-plugin-updater` 的检测/下载/安装命令与 `tauri-plugin-process` 的重启命令
 > 已在 `src-tauri/Cargo.toml` 注册、`src-tauri/src/lib.rs` 挂载，并在
 > `src-tauri/capabilities/remote.json` 授予远程源 `updater:default`、`process:default`。
 
-接入业务更新源需三步（否则「检测更新」只会提示未配置更新源）：
+当前更新通道已配置（`src-tauri/tauri.conf.json`）：
 
-1. 生成签名密钥对：`pnpm tauri signer generate -w ~/.tauri/comfyapp.key`
-   （私钥留作 CI 签名，公钥输出内容随 `-w` 到终端）。
-2. 把公钥填入 `src-tauri/tauri.conf.json` 的 `plugins.updater.pubkey`；
-   按更新宿主（GitHub Releases / 业务后端）填 `plugins.updater.endpoints`。
-3. 发布更新时用私钥对产物签名；`bundle.createUpdaterArtifacts` 置 `true`
-   才会让 `pnpm tauri build` 产出 `.sig` 签名与更新元数据（当前未开启，
-   因尚未配置公钥——避免无公钥时打包报错）。
+- `plugins.updater.endpoints` 指向 GitHub 镜像仓滚动 `nightly` Release 的
+  `https://github.com/wuxianyuedu/comfy-app/releases/download/nightly/latest.json`；
+- `plugins.updater.pubkey` 是发布管理员持有的 minisign 公钥（完整 base64，不是路径）；
+  `requireSignedVersion: true` 让清单版本与签名 trusted comment 里的版本绑定，防止旧包冒充新版；
+- `bundle.createUpdaterArtifacts: true` 让 `pnpm tauri build` 为 NSIS / MSI 安装包同批产出 `.sig`。
 
-> 更新产物与签名、更新服务端部署不在本仓库范围内，属发布运维配置。
+签名私钥与清单发布：
+
+- **持钥人 / 存放**：发布管理员（GitHub `wuxianyuedu/comfy-app` 仓库管理员）持有；本地标准落点
+  `~/.tauri/comfyapp.key`（私钥文件不入库、不进日志）。GitHub Actions 从仓库 secret
+  `TAURI_SIGNING_PRIVATE_KEY` 注入（有密码时同时设 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`）。
+  `.env` 对 Tauri CLI 不生效，不要把私钥写进环境文件。
+- **发布构建**：没有 secret 的构建（fork / 本地无钥匙）由 `package-desktop.yml` 的「解析更新签名私钥」步骤
+  识别，并用 `src-tauri/tauri.updater-off.conf.json` 把 `createUpdaterArtifacts` 覆盖为 `false`，
+  仍产出安装版 / 免安装版但不产 `.sig`、不上传清单；有 secret 时构建产出安装包与 `.sig`。
+- **清单生成**：`scripts/build/update-manifest.mjs` 扫描 `src-tauri/target/release/bundle/`
+  下的 `nsis/*.exe` + `.exe.sig` 与 `msi/*.msi` + `.msi.sig`，写静态 `latest.json`
+  （`windows-x86_64-nsis` / `windows-x86_64-msi` 精确键 + `windows-x86_64` 兜底键，
+  `signature` 取 `.sig` 文件内容、`url` 指向同 release 的安装包）；workflow 随后
+  `gh release upload nightly latest.json --clobber`。缺 `.sig` / 多安装包/非 HTTPS 基址一律失败，
+  不生成半份清单。本地可 `node scripts/build/update-manifest.mjs --dry-run` 自查。
+- **版本递增**：清单里的 `version` 取自 `src-tauri/tauri.conf.json`；发布新版本前按 D7 同步升
+  `package.json` / `tauri.conf.json` / `Cargo.toml` 三处版本（`Cargo.lock` 的 app 条目随 cargo 刷新）。
+  同版本只覆盖资产不会触发客户端更新（插件只认比当前更新的 SemVer）。
+- **通道未配置**：实测 `tauri-plugin-updater` 2.14.1 在 `endpoints` 为空时
+  `check()` 抛 `EmptyEndpoints`（`Updater does not have any endpoints set.`），不是返回 `null`；
+  `app-update-client.ts` 把该类错误（含公钥缺失）折成「更新通道未配置」，不显示「当前已是最新版本」。
+- **密钥轮换**：旧公钥已经嵌进已安装客户端，**不能直接换 `pubkey`**。迁移顺序：① 生成新 keypair；
+  ② 用旧私钥签一版**包含新 pubkey** 的桥接包并发布（旧客户端只认旧公钥）；③ 桥接包在用户机落地后，
+  把 CI secret 与 `tauri.conf.json` 的 `pubkey` 切到新密钥，后续发布用新私钥签；④ 旧私钥在桥接包
+  完全覆盖后退役。私钥丢失后旧客户端无法再自动更新，只能人工装新版。
+- **回滚能力边界**：锁定的 2.14.1 插件在 macOS / Linux 解包安装路径上会保留备份并在安装交换失败时恢复；
+  Windows 的 MSI / NSIS 被动安装器没有「新版本启动失败 N 次自动回退」的 API。当前回滚出口是 Release
+  保留按版本命名的旧安装包 + 手动重装；自动回滚缺口见 `docs/guides/PRODUCTION-GAPS.md` F9。
 
 ### 7.2 Turbopack「全项目追踪」告警：怎么读、怎么真修（ISSUE #489）
 

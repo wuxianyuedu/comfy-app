@@ -203,8 +203,32 @@ jobs:
         shell: bash
         run: rm -f src-tauri/.cargo/config.toml
 
+      - name: 解析更新签名私钥
+        id: updater-signing
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::未配置 TAURI_SIGNING_PRIVATE_KEY，本次关闭更新产物签名（仍打包安装版 / 免安装版）"
+          fi
+
+      # 更新签名私钥只从 GitHub Actions secret 注入，不落仓库 / 日志；缺失时用
+      # tauri.updater-off.conf.json 把 createUpdaterArtifacts 覆盖为 false，保持桌包链
+      # 绿色。配置了 secret 的发布跑会产出安装包 .sig，并在发布 nightly 后生成 latest.json。
       - name: 桌面成品构建（cnb 同款判据一字不改）
-        run: pnpm tauri build
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if ("${{ steps.updater-signing.outputs.enabled }}" -eq "true") {
+            pnpm tauri build
+          } else {
+            pnpm tauri build --config src-tauri/tauri.updater-off.conf.json
+          }
 
       # 构建期 bundle 报告（ISSUE #6251）：`pnpm build` 带 `--analyze`（Next 16.5 起
       # Turbopack 支持构建期出报告），落 `.next/diagnostics/analyze/`（index.html 是分析
@@ -270,6 +294,22 @@ jobs:
             gh release create nightly --title "每日桌面成品" \
               --notes "定时任务滚动更新，保留最新一份。安装版 = setup.exe / msi；免安装版 = *-portable.zip（解压后双击 app.exe 即用）" --prerelease
           gh release upload nightly "${installers[@]}" "$portable" --clobber
+
+      # 更新清单：客户端 plugins.updater.endpoints 指向这个 nightly Release 的 latest.json。
+      # 只有签名私钥在场、安装包 .sig 已产出时才生成并上传；清单里的 URL 指向同一 release
+      # 的安装包装配，签名内容来自 ./sig 文件（不是路径）。
+      - name: 生成并发布更新清单（latest.json）
+        if: steps.updater-signing.outputs.enabled == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_SHA: ${{ github.sha }}
+        run: |
+          node scripts/build/update-manifest.mjs \
+            --out updater/latest.json \
+            --base-url "https://github.com/${{ github.repository }}/releases/download/nightly" \
+            --notes "ComfyAPP 更新（${BUILD_SHA}）"
+          gh release upload nightly updater/latest.json --clobber
 
       # ISSUE #3607：把**同一份成品**回传到 CNB 侧的滚动 `nightly` Release —— 用户是在
       # CNB 这一侧提诉求、拿包的（本地双击 build-all.ps1 得 release 壳，希望「这步的产物

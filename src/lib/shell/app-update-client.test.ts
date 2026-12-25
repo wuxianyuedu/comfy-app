@@ -67,6 +67,19 @@ describe("checkAppUpdate", () => {
     expect(res.ok).toBe(false);
     expect(res.detail).toContain("pubkey required");
   });
+
+  it("端点为空（updater 插件报 EmptyEndpoints）时提示更新通道未配置，不冒充已是最新", async () => {
+    withShell(true);
+    vi.doMock("@tauri-apps/plugin-updater", () => ({
+      check: vi.fn().mockRejectedValue(new Error("Updater does not have any endpoints set.")),
+    }));
+    const mod = await import("./app-update-client");
+    const res = await mod.checkAppUpdate();
+    expect(res.ok).toBe(false);
+    expect(res.available).toBe(false);
+    expect(res.detail).toContain("更新通道未配置");
+    expect(res.detail).not.toContain("最新");
+  });
 });
 
 describe("downloadAndInstallUpdate", () => {

@@ -4,8 +4,10 @@
 // 视图层不得新增 IO，壳/网络调用统一进 lib 客户端）。浏览器 / dev 环境下
 // 两个插件都不存在，调用返回「不可用」，视图据此降级提示，不散落探测。
 //
-// 更新源与签名公钥在 src-tauri/tauri.conf.json 的 plugins.updater 配置；未配置
-// 端点时 check() 返回 null（视为无更新），UI 提示「未配置更新源」。
+// 更新源与签名公钥在 src-tauri/tauri.conf.json 的 plugins.updater 配置。
+// 实测 tauri-plugin-updater 2.14.1：endpoints 为空时 check() 抛 EmptyEndpoints
+// （"Updater does not have any endpoints set."），不是返回 null；本客户端把它折成
+// 明确的「更新通道未配置」，不冒充「已是最新」。
 
 import { errorText } from "~/lib/error-message";
 import { isDesktopShell } from "~/lib/shell/desktop-shell-client";
@@ -41,6 +43,22 @@ export type AppUpdateProgress = (downloaded: number, total?: number) => void;
 
 const NOT_SHELL = "当前不在桌面壳内，无法检测应用更新";
 
+/** 更新通道未配置的可读出口（不含「已是最新」：缺件时不假装能更新）。 */
+export const UPDATE_CHANNEL_UNCONFIGURED =
+  "更新通道未配置：缺少更新清单地址或签名公钥，请检查 plugins.updater 配置";
+
+/** 2.14.1 插件在端点为空 / 公钥缺失时抛出的原文（英文），归到同一个可读出口。 */
+export function isUpdateChannelUnconfiguredError(error: unknown): boolean {
+  const raw = `${errorText(error, "")} ${error instanceof Error ? (error.cause ? errorText(error.cause, "") : "") : ""}`;
+  return (
+    /does not have any endpoints set/i.test(raw) ||
+    /empty\s+endpoints/i.test(raw) ||
+    /failed to decode pubkey|pubkey (?:is )?(?:empty|missing)|public key.*(?:missing|empty)/i.test(
+      raw,
+    )
+  );
+}
+
 /**
  * 检测应用更新。仅桌面壳内可用；非壳环境或未配置更新源时返回 ok=false /
  * available=false，调用方据此给出可读提示。
@@ -71,6 +89,9 @@ export async function checkAppUpdate(): Promise<AppUpdateCheckResult> {
       },
     };
   } catch (error) {
+    if (isUpdateChannelUnconfiguredError(error)) {
+      return { ok: false, available: false, detail: UPDATE_CHANNEL_UNCONFIGURED };
+    }
     return {
       ok: false,
       available: false,
@@ -114,6 +135,9 @@ export async function downloadAndInstallUpdate(
     // 成功安装后交由调用方决定是否显式 relaunch。
     return { ok: true, triggered: true, detail: "更新已安装并重启" };
   } catch (error) {
+    if (isUpdateChannelUnconfiguredError(error)) {
+      return { ok: false, triggered: false, detail: UPDATE_CHANNEL_UNCONFIGURED };
+    }
     return {
       ok: false,
       triggered: false,

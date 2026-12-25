@@ -1,0 +1,46 @@
+/**
+ * 应用更新通道配置判据（FR-MC-04）：公钥 / HTTPS 清单地址 / 签名产物开关三者同时落地，
+ * 且生产覆盖关闭签名时仍能打包（无签名私钥的构建不把整条桌包链打死）。
+ */
+import fs from "node:fs";
+import path from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+const ROOT = path.resolve(import.meta.dirname, "..");
+
+function read(rel: string): string {
+  return fs.readFileSync(path.join(ROOT, rel), "utf8");
+}
+
+describe("应用更新通道配置", () => {
+  const confText = read("src-tauri/tauri.conf.json");
+
+  it("endpoints 为 HTTPS 清单地址；pubkey 是有效 minisign 公钥；不开明文传输", () => {
+    expect(() => {
+      JSON.parse(confText);
+    }).not.toThrow();
+    expect(confText).toContain(
+      "https://github.com/wuxianyuedu/comfy-app/releases/download/nightly/latest.json",
+    );
+    expect(confText).not.toContain('"endpoints": []');
+    const pubkey = /"pubkey":\s*"(?<key>[^"]+)"/u.exec(confText)?.groups?.key ?? "";
+    expect(pubkey).not.toBe("");
+    const decoded = Buffer.from(pubkey, "base64").toString("utf8");
+    expect(decoded).toContain("untrusted comment: minisign public key");
+    expect(decoded).not.toContain("secret key");
+    expect(confText).toContain('"requireSignedVersion": true');
+  });
+
+  it("bundle.createUpdaterArtifacts 开启；无签名私钥时 workflow 用覆盖配置关闭产签", () => {
+    expect(confText).toContain('"createUpdaterArtifacts": true');
+    expect(read("src-tauri/tauri.updater-off.conf.json")).toContain(
+      '"createUpdaterArtifacts": false',
+    );
+    const workflow = read(".github/workflows/package-desktop.yml");
+    expect(workflow).toContain("TAURI_SIGNING_PRIVATE_KEY");
+    expect(workflow).toContain("tauri.updater-off.conf.json");
+    expect(workflow).toContain("scripts/build/update-manifest.mjs");
+    expect(workflow).toContain("latest.json");
+  });
+});
