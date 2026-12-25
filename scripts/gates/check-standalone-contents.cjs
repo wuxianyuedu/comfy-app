@@ -57,7 +57,6 @@ const FORBIDDEN = [
   ["TS 增量编译缓存", /^tsconfig\.tsbuildinfo$/],
   ["Python 字节码缓存", /^__pycache__\//],
 ];
-
 /**
  * scripts/ 下允许出现在产物里的条目（**白名单**）。
  *
@@ -110,6 +109,7 @@ const ALLOWED_SCRIPTS = new Set([
   // 的 spawnExecutorHost 在 COMFY_EXECUTOR=host 灰度下起；桌面包里也要能起来。
   // 与 standalone-private-inputs.mjs 的 RUNTIME_SCRIPTS 同源，缺一份即红。
   "executor-host.mjs",
+  "launcher-core/executor-host-supervisor.mjs", // 宿主监督者（与 RUNTIME_SCRIPTS 同源）
   // 宿主的预编译运行时图 + 构建清单（3-E1，ISSUE #1169）：构建期产出、不在仓库
   // 源码里，与 RUNTIME_SCRIPTS 同源登记（漂移的两头都难查：剔除侧漏 = 产物缺件，
   // 检查侧漏 = 把合法产物判成违规）。
@@ -182,7 +182,6 @@ const ALLOWED_SCRIPTS = new Set([
   // 目录（ISSUE #3498）。standalone-runtime.mjs 经 buildStandaloneRuntimeEnv 把算出的
   // 根透传给 Next server，两侧必须指同一处。与 RUNTIME_SCRIPTS 同源，缺一份即红。
   "launcher-core/app-data-dir.mjs",
-
   // 代码成片的 Blender 固定载荷（P4-C）：与 RUNTIME_SCRIPTS 逐字同源（集合相等由
   // tests/dist-artifact-hygiene.test.ts 核对）。
   "renderer/blender/driver.py",
@@ -303,6 +302,7 @@ const REQUIRED_RUNTIME_FILES = [
  */
 const REQUIRED_HOST_FILES = [
   "scripts/executor-host.mjs", // 进程外壳（env 解析 / 心跳 / 领取节拍）
+  "scripts/launcher-core/executor-host-supervisor.mjs", // 宿主监督者（退出即重启）
   "scripts/executor-host.runtime.mjs", // 预编译运行时图（缺它 = 退回 tsx 分支 → boot FAILED）
   "scripts/executor-host.build.json", // 构建清单：inputs/externals，供门禁复算
 ];

@@ -84,6 +84,7 @@
     "check:idempotency": "node scripts/gates/check-idempotency.cjs",
     "check:freshness": "node scripts/freshness/freshness-gate.mjs --ledger",
     "check:daily-attendance": "node scripts/gates/check-daily-attendance.mjs",
+    "check:executor-host-stability": "node scripts/gates/check-executor-host-stability.mjs",
     "check:mirror-attendance": "node scripts/gates/check-mirror-attendance.mjs",
     "ga-verdict:attendance": "node scripts/ci/ci-ga-verdict-attendance.mjs",
     "check:comment-headers": "node scripts/gates/check-comment-headers.mjs",

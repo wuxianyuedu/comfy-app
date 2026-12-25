@@ -35,6 +35,10 @@ export type ReaperDeps = {
    *  （NULL 归 inline，与全 NULL 的现存行集等价、零行为变化）；executor host
    *  boot 时注入 `'host'`，只收自己那份孤儿。 */
   owner: TaskClaimMode;
+  /** RUNNING 行对账的年龄门槛（毫秒）。缺省 60s（给 ComfyUI 快速出图留确认窗口）；
+   *  执行宿主置 0：宿主重启后要立刻按 promptId 向 ComfyUI 接管在飞任务，而本进程
+   *  正在跑的 prompt 由 `promptToTask` / `cliProcs` 守卫跳过，不会被误对账。 */
+  runningStaleMs?: number;
   taskRepo: TaskRepoForReaper;
 };
 let depsOverride: Partial<ReaperDeps> = {};
@@ -125,6 +129,11 @@ export const STALE_MS = 30_000; // 过老且**无主**的 QUEUED 行才算死信
  *  finishes. */
 export const RUNNING_STALE_MS = 60_000;
 export const RUNNING_TICK_CAP = 5;
+
+/** RUNNING 对账的年龄门槛：注入优先，缺省 60s（常量仍是唯一默认值）。 */
+export function reaperRunningStaleMs(): number {
+  return depsOverride.runningStaleMs ?? RUNNING_STALE_MS;
+}
 
 /* HMR 修正：Next.js HMR 下执行器模块会被重新求值，
  *  因此只在模块作用域放一个 `let reaperHandle` 的话，每次热重载都会被重置成 null，

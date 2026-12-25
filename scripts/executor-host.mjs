@@ -348,7 +348,10 @@ async function bootRuntime() {
    * 归属条件）：不一致的表现是本进程的收口全部静默 skip 成 skipped-not-owned。 */
   graph.configureDispatch({ taskRepo: hostRepo, owner: "host" });
   // 同上：Q2 扫表与 30s 定时 sweep 都只收 host 片，绝不误杀 inline 的在飞任务。
-  graph.configureReaper({ taskRepo: hostRepo, owner: "host" });
+  /* 宿主重启后立刻对账 RUNNING 行（年龄门槛 0）：本进程正常在飞的 prompt 有
+   * promptToTask / cliProcs 守卫不会被碰，剩下的是上一个宿主退出留下的在飞任务——
+   * 按 promptId 查 ComfyUI /history 与 /queue 接管（成功恢复产物、失败落终态）。 */
+  graph.configureReaper({ taskRepo: hostRepo, owner: "host", runningStaleMs: 0 });
   graph.configureEnqueue({ taskRepo: hostRepo });
   graph.configureTraceLogPath(
     process.env.COMFYAPP_HOST_TRACE ??

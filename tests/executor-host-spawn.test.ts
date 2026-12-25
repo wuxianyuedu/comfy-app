@@ -12,6 +12,7 @@ import {
   EXECUTOR_HOST_LOG_KEEP,
   EXECUTOR_HOST_LOG_PREFIXES,
   EXECUTOR_HOST_SCRIPT,
+  EXECUTOR_HOST_SUPERVISOR_SCRIPT,
   maybeSpawnExecutorHost,
   planExecutorHostSpawn,
   SKIP_EXECUTOR_HOST_ENV,
@@ -31,6 +32,9 @@ function mkRoot({ withHost = true } = {}) {
     const script = path.join(root, EXECUTOR_HOST_SCRIPT);
     fs.mkdirSync(path.dirname(script), { recursive: true });
     fs.writeFileSync(script, "// 假入口：起进程的判据不需要它真跑\n");
+    const supervisor = path.join(root, EXECUTOR_HOST_SUPERVISOR_SCRIPT);
+    fs.mkdirSync(path.dirname(supervisor), { recursive: true });
+    fs.writeFileSync(supervisor, "// 假监督者：起进程的判据不需要它真跑\n");
   }
   return root;
 }
@@ -83,6 +87,20 @@ describe("planExecutorHostSpawn：哪些值会起宿主", () => {
         unknown: null,
         shouldSpawn: false,
       });
+    }
+  });
+
+  it("不给 key 时按调用方声明的 defaultMode 取默认（桌包传 host → 起；显式 inline / 空串仍回退）", () => {
+    expect(planExecutorHostSpawn({ env: {}, defaultMode: "host" })).toEqual({
+      mode: "host",
+      unknown: null,
+      shouldSpawn: true,
+    });
+    for (const raw of ["inline", ""]) {
+      expect(
+        planExecutorHostSpawn({ env: { COMFY_EXECUTOR: raw }, defaultMode: "host" }),
+        JSON.stringify(raw),
+      ).toEqual({ mode: "inline", unknown: null, shouldSpawn: false });
     }
   });
 
@@ -204,9 +222,11 @@ describe("maybeSpawnExecutorHost：不起 / 起不来都不抛", () => {
       }
       expect(call.command).toBe(process.execPath);
       /* 参数数组只放**写死的相对入口**，根在 cwd 里（ISSUE #3327：注入面收窄）。
-       * 断言意图不变：拼起来仍必须正好是 root 下的宿主入口。 */
-      expect(call.args).toEqual([EXECUTOR_HOST_SCRIPT]);
-      expect(path.join(call.cwd, call.args[0] ?? "")).toBe(path.join(root, EXECUTOR_HOST_SCRIPT));
+       * 四个入口统一起**监督者**（宿主退出即重启），宿主本体由它拉起。 */
+      expect(call.args).toEqual([EXECUTOR_HOST_SUPERVISOR_SCRIPT]);
+      expect(path.join(call.cwd, call.args[0] ?? "")).toBe(
+        path.join(root, EXECUTOR_HOST_SUPERVISOR_SCRIPT),
+      );
       expect(call.cwd).toBe(root);
       /* 归一化后的值必须**显式**传下去：`.env` 来源时它不在 `process.env` 里，
        * 不传就是「调用方认为 host、宿主起着骨架」的静默错配（ADR §14 D5）。 */
@@ -291,7 +311,7 @@ describe("四个启动入口都接线（回归到「没人起宿主」的那道�
     /* 桌包链的 env 复用外壳装配结果、日志落在载荷根，与两条检出路径形态不同；
      * 它的存在只需被看见，不在本判据里强行合并。 */
     expect(readScript("scripts/standalone-runtime.mjs")).toContain(
-      "spawnExecutorHost(childEnv, stamp, APP_DATA_DIR)",
+      "spawnExecutorHost(childEnv, stamp, APP_DATA_DIR, executorPlan, bootId)",
     );
   });
 

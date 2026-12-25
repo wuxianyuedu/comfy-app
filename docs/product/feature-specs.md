@@ -1432,15 +1432,22 @@
 
 #### FR-QE-02 执行器 inline / host 两档
 
-- 状态：灰度（开关默认 inline）
-- 需求：ComfyUI 执行可分两档：inline（应用进程内调度，默认）与
-  host（独立宿主进程，`COMFY_EXECUTOR=host` 开启）。
-- 行为与验收：开关只认壳进程继承的环境变量；不写开关 = inline，
-  与灰度前逐字相同；派发循环只有一个实现（`executor-dispatch.ts`），
-  不存在两条 pull；host 侧宿主是 `scripts/executor-host.mjs`。
+- 状态：已上线（桌包默认 host，inline 显式回退）
+- 需求：ComfyUI 执行可分两档：inline（应用进程内调度）与 host（独立宿主进程）；
+  桌包（`standalone-runtime.mjs`）默认 host，显式 `COMFY_EXECUTOR=inline`（或空串）
+  回退；dev 入口默认 inline，显式 `COMFY_EXECUTOR=host` 开启。
+- 行为与验收：开关只认进程环境变量（桌包含壳进程继承的环境变量；载荷无 `.env`）；
+  不设开关时桌包走 host、dev 走 inline；派发循环只有一个实现
+  （`executor-dispatch.ts`），不存在两条 pull；host 侧宿主是
+  `scripts/executor-host.mjs`，由 `scripts/launcher-core/executor-host-supervisor.mjs`
+  监督——宿主退出即按退避重启并写重启读数，新宿主 boot 后按 promptId 向 ComfyUI
+  接管在飞 `RUNNING` 任务（成功恢复产物、失败落终态、仍在跑保持 RUNNING 逐拍复核），
+  不降级回 inline；`pnpm check:executor-host-stability` 按三态出勤形状读最近 N 天
+  宿主启动与 host 片任务收口（默认 3 天；0 出勤 / 1 缺勤 / 2 未校验）。
 - 落点：`src/lib/comfyui/executor-mode.ts`、
   `src/lib/comfyui/executor-dispatch.ts`、`scripts/executor-host.mjs`、
-  `docs/guide-executor-host.md`
+  `scripts/launcher-core/executor-host-supervisor.mjs`、
+  `scripts/gates/check-executor-host-stability.mjs`、`docs/guide-executor-host.md`
 
 #### FR-QE-03 任务归属
 

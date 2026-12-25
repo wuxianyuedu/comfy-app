@@ -139,6 +139,27 @@ describe("`.env` 回读这一层只在纯 Node 侧存在，且真的回读", () 
       }),
     ).toMatchObject({ mode: "inline", unknown: null });
   });
+
+  it("桌包传 defaultMode=host：未给 key 才是 host；显式空值 / inline 仍是回退", () => {
+    const missing = path.join(ROOT, "tmp", "definitely-missing.env");
+    expect(resolveExecutorMode({ procEnv: {}, envFilePath: missing, defaultMode: "host" })).toEqual(
+      { mode: "host", unknown: null },
+    );
+    expect(
+      resolveExecutorMode({
+        procEnv: { COMFY_EXECUTOR: "" },
+        envFilePath: missing,
+        defaultMode: "host",
+      }),
+    ).toEqual({ mode: "inline", unknown: null });
+    expect(
+      resolveExecutorMode({
+        procEnv: { COMFY_EXECUTOR: "inline" },
+        envFilePath: missing,
+        defaultMode: "host",
+      }),
+    ).toEqual({ mode: "inline", unknown: null });
+  });
 });
 
 describe("两个纯 Node 宿主不许再各写一份归一化", () => {

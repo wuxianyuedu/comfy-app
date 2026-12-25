@@ -27,7 +27,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
-
 import { renderDriftReport } from "../lockfile/render-lock-diff.mjs";
 import { lockfileDrift } from "../launcher-core/worktree.mjs";
 import { formatCommandLine } from "../launcher-core/command-echo.mjs";
@@ -42,7 +41,6 @@ import { renderVerdict } from "../ci/ci-log.mjs";
 
 const HERE = import.meta.dirname;
 const ROOT = path.resolve(HERE, "..", "..");
-
 /**
  * 一条判决落在哪条流，**只在这一处决定**：红走 stderr、其余走 stdout。
  *
@@ -67,7 +65,6 @@ function emitVerdict({ before = [], after = [], ...verdict }) {
     write(line);
   }
 }
-
 /**
  * 失败路径的统一出口（ISSUE #2588）：此前四条失败路径调用一个**从未声明过**的
  * `fail()`，真跑进去时抛 `ReferenceError: fail is not defined` —— 结论方向没错
@@ -83,7 +80,6 @@ function emitVerdict({ before = [], after = [], ...verdict }) {
 function fail(message, { gate = "quality-gate", before = [], after = [] } = {}) {
   emitVerdict({ state: "red", gate, detail: message, before, after });
 }
-
 /** 门禁清单：与 quality-gate.ps1 的 $Blocks 一一对应（新增门禁两处同步）。 */
 /**
  * 一档判决的登记：屏幕上念什么（`label`）、怎么起（`args`）、要不要进 `all` 那一档
@@ -322,6 +318,13 @@ export const GATES = {
     args: ["./check-mirror-attendance.mjs"],
     run: false,
   },
+  // 执行器宿主稳定性出勤：读本机日志与 db.sqlite（最近 N 天启动 + host 片任务收口）；
+  // 不进编辑循环，三态退码 0 出勤 / 1 缺勤 / 2 未校验（不算绿）。
+  executorHostStability: {
+    label: "Executor host stability attendance (runtime host boot + task closure per day)",
+    args: ["./check-executor-host-stability.mjs"],
+    run: false,
+  },
   /**
    * 已清零 oxlint 规则集的回潮硬闸（ISSUE #3016，规范 §13.5.32 的 #2638 条目）。
    *
@@ -377,7 +380,6 @@ export const GATES = {
     run: false,
   },
 };
-
 /**
  * 命令行只有一件事可给：跑哪一档。**两种形式都认**（`--mode lint` 与 `--mode=lint`）。
  *
@@ -418,7 +420,6 @@ function parseArgs(argv) {
   }
   return out;
 }
-
 /**
  * 这一档判决的打印**只有一处出处**：`scripts/ci/ci-log.mjs` 的三态出口（ISSUE #2506）。
  *
@@ -434,7 +435,6 @@ function reportVerdict(gate, code) {
     hint: code === 0 ? "" : "先修这一档，再重跑 `pnpm check:all`（`--mode <档名>` 可以只重跑它）",
   });
 }
-
 /**
  * 依赖一致性预检（ISSUE #550）。
  *

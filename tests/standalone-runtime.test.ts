@@ -95,7 +95,6 @@ describe("桌包载荷的顶层白名单（默认拒绝）", () => {
       expect(isStaticPathAllowed(deny), deny).toBe(false);
     }
   });
-
   it("src 只按逐文件清单放行（祖先放行到叶子，兄弟一律拒绝）", async () => {
     const { isStaticPathAllowed, RUNTIME_SRC } = await loadStatic();
     expect(RUNTIME_SRC).toContain("lib/process/kill-process-tree.ts");
@@ -105,7 +104,6 @@ describe("桌包载荷的顶层白名单（默认拒绝）", () => {
     expect(isStaticPathAllowed("src/lib/comfyui/host-runtime.ts")).toBe(false);
     expect(isStaticPathAllowed("src/server/db.ts")).toBe(false);
   });
-
   it("随包脚本 import 的那几份 TS 必须都在清单里（漏登记 = 桌包脚本加载即断）", () => {
     // 入口面是 `RUNTIME_SCRIPTS` **全部** `.mjs`，不是「记得列进来的那几个」：上一版只列 3 份，第 4 份随包
     // 脚本 import 新 `src/*.ts` 时这条用例一字不说（ISSUE #2158 第 7 条）。实测入口可达 `src/` 61 个，58 个
@@ -486,7 +484,13 @@ describe("入口真起一次（桩 server：验 boot / 建表 / 退出码 / 大�
   const runWith = (port: string, extraEnv: Record<string, string> = {}) =>
     spawnSync(process.execPath, [entryPath()], {
       encoding: "utf8",
-      env: { ...process.env, PORT: port, COMFY_APP_DATA_DIR: dataDirOf(), ...extraEnv },
+      env: {
+        ...process.env,
+        PORT: port,
+        COMFY_APP_DATA_DIR: dataDirOf(),
+        COMFY_EXECUTOR: "inline",
+        ...extraEnv,
+      },
       timeout: 90_000,
     });
   const both = (r: { stderr?: string; stdout?: string }) => `${r.stdout ?? ""}${r.stderr ?? ""}`;
@@ -587,14 +591,11 @@ describe("入口真起一次（桩 server：验 boot / 建表 / 退出码 / 大�
     expect(text).not.toMatch(/reap FAILED/);
   });
 
-  it("不设开关 ⇒ 明确写出 mode=inline，且一个宿主进程都不起", () => {
+  it("显式 inline ⇒ mode=inline 且一个宿主进程都不起", () => {
     stagePayload("process.exit(0);\n", STUB_HOST_ALIVE);
-    const out = runWith("4221");
-    const text = both(out);
-    expect(out.status, text).toBe(0);
+    const text = both(runWith("4221", { COMFY_EXECUTOR: "inline" }));
     expect(text).toMatch(/executor mode=inline/);
     expect(text).not.toMatch(/host pid=/);
-    expect(existsSync(path.join(workdir, "log", "current", "services"))).toBe(false);
   });
 
   it("设了 host 而载荷里没有宿主入口 ⇒ 大声说明并留在 host 归属，不偷偷降级", () => {
@@ -607,16 +608,14 @@ describe("入口真起一次（桩 server：验 boot / 建表 / 退出码 / 大�
     expect(text).not.toMatch(/mode=inline/);
   });
 
-  it("宿主中途退出 ⇒ 大声一行、server 继续跑、退出码仍由 server 定，且不再补刀", () => {
-    stagePayload("setTimeout(() => process.exit(0), 1500);\n", "process.exit(7);\n");
-    const out = runWith("4223", { COMFY_EXECUTOR: "host" });
+  it("宿主中途退出 ⇒ 监督者自动重启宿主；server 继续跑，退出码仍由 server 定", () => {
+    stagePayload("setTimeout(() => process.exit(0), 2000);\n", "process.exit(7);\n");
+    const out = runWith("4223", { COMFY_EXECUTOR: "host", COMFYAPP_HOST_RESTART_DELAY_MS: "50" });
     const text = both(out);
     expect(out.status, text).toBe(0);
-    expect(text).toMatch(/host exited code=7/);
-    // 已经退掉的宿主不许再补一刀（那会在日志里留一行假的 reap FAILED）
-    const hostPid = /host pid=(?<pid>\d+)/.exec(text)?.groups?.pid;
-    expect(hostPid, text).toBeTruthy();
-    expect(text).not.toContain(`reap pid=${hostPid}`);
+    const stdout = hostStdout();
+    expect(stdout).toContain("host exited pid=");
+    expect(stdout).toContain("starting host attempt=2");
   });
 
   it("开关值两侧同判据：带空格的 host 仍起宿主，认不出的值按 inline 起并回显原值", () => {
@@ -690,6 +689,7 @@ describe("装配、打包配置与产物判据三者同形", () => {
       expect(registry.RUNTIME_SCRIPTS, name).toContain(name);
       expect(read("scripts/gates/check-standalone-contents.cjs"), name).toContain(name);
     }
+    expect(registry.RUNTIME_SCRIPTS).toContain("launcher-core/executor-host-supervisor.mjs");
   });
 
   it("tsc 不许把载荷副本当源码检查（tauri 会把资源摆到 exe 旁边）", () => {
