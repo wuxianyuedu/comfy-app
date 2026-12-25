@@ -180,7 +180,9 @@ function readBaseline() {
       total: typeof raw.total === "number" ? raw.total : 0,
       files:
         raw.files && typeof raw.files === "object"
-          ? /** @type {Record<string, number>} */ (raw.files)
+          ? Object.fromEntries(
+              Object.entries(raw.files).filter((entry) => typeof entry[1] === "number"),
+            )
           : {},
     };
   } catch (error) {
@@ -229,7 +231,7 @@ function main(parsed) {
   const baseline = readBaseline();
 
   if (UPDATE) {
-    if (baseline && baseline.ruleVersion === RULE_VERSION && total > baseline.total) {
+    if (baseline?.ruleVersion === RULE_VERSION && total > baseline.total) {
       console.error(
         `[void-floats] 拒绝 --update: 当前 ${total} > 基线 ${baseline.total}。棘轮只许降不许升,\n` +
           `  新增的先改用 fireAndForget(p, onError),或在评审里说明「被调方内部已 catch、\n` +
@@ -282,7 +284,7 @@ function main(parsed) {
     process.exit(1);
   }
 
-  const baselineFiles = baseline?.files ?? {};
+  const baselineFiles = baseline.files;
   const dropped = Object.entries(baselineFiles)
     .map(([rel, base]) => /** @type {[string, number, number]} */ ([rel, current[rel] ?? 0, base]))
     .filter(([, cur, base]) => cur < base);
