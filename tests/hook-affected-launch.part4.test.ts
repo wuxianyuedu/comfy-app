@@ -1,12 +1,12 @@
 /* sequential-await: 用例逐轮 await 以保持断言顺序与桩状态 */
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
 import { wideFallbackNote } from "../scripts/affected-tests/affected-tests.mjs";
-/* 「认出超时形态 + 等机器喘口气」那一层住在自己的模块里（`run-affected-tests.mjs`
- * 越过 900 行硬闸时按职责拆出，理由写在那份文件头）。用例跟着 import 走，不在这里
- * 再要一份 `run-affected-tests.mjs` 的同名出口 —— 那等于给拆出去的块留一条「搬走了
- * 但还能从老地方拿到」的假象。 */
 import {
   failureSectionOf,
   isLaunchFailureShaped,
