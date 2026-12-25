@@ -19,6 +19,7 @@ export function useFilmStudioCreate({
   frames,
   imageWorkflowId,
   launchFilm,
+  lipSyncWorkflowId,
   projectShotCount,
   script,
   size,
@@ -38,6 +39,7 @@ export function useFilmStudioCreate({
   frames: number;
   imageWorkflowId: string;
   launchFilm: (mutate: () => Promise<{ id: string }>, successText: string) => Promise<void>;
+  lipSyncWorkflowId: string;
   projectShotCount: number;
   script: string;
   size: SizeSpec;
@@ -72,6 +74,7 @@ export function useFilmStudioCreate({
           bgmLoop,
           ...(videoWorkflowId ? { videoWorkflowId } : {}),
           ...(imageWorkflowId ? { imageWorkflowId } : {}),
+          ...(lipSyncWorkflowId ? { lipSyncWorkflowId } : {}),
         }),
       "已启动一键成片，正在逐镜生成…",
     );
@@ -91,6 +94,7 @@ export function useFilmStudioCreate({
     bgmLoop,
     videoWorkflowId,
     imageWorkflowId,
+    lipSyncWorkflowId,
     launchFilm,
     toastError,
   ]);
@@ -112,6 +116,7 @@ export function useFilmStudioCreate({
           bgmLoop,
           ...(videoWorkflowId ? { videoWorkflowId } : {}),
           ...(imageWorkflowId ? { imageWorkflowId } : {}),
+          ...(lipSyncWorkflowId ? { lipSyncWorkflowId } : {}),
         }),
       "已用项目镜头启动成片，正在逐镜生成…",
     );
@@ -126,6 +131,7 @@ export function useFilmStudioCreate({
     bgmLoop,
     videoWorkflowId,
     imageWorkflowId,
+    lipSyncWorkflowId,
     launchFilm,
     toastError,
   ]);

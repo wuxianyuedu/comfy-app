@@ -13,6 +13,10 @@ import type { FilmStudioController } from "../hooks/use-film-studio";
 import type { ShotListItem } from "./film-studio-config";
 import { FilmStudioFormNotices } from "./FilmStudioFormNotices";
 import { FilmStudioBgmSection } from "./FilmStudioBgmSection";
+import {
+  FilmStudioLipSyncWorkflowField,
+  FilmStudioShotLipSyncToggle,
+} from "./FilmStudioLipSyncSection";
 
 type FilmStudioShotFieldsProps = {
   c: FilmStudioController;
@@ -49,6 +53,7 @@ export const FilmStudioShotFields = ({ c, selectedShot }: FilmStudioShotFieldsPr
           图生视频 (Wan I2V)
         </div>
       </div>
+      {isProjectSource && <FilmStudioShotLipSyncToggle c={c} selectedShot={selectedShot} />}
       {/* Transition */}
       <div>
         <span className="text-ink-faint text-2xs mb-1.5 block">转场效果</span>
@@ -159,6 +164,7 @@ export const FilmStudioShotFields = ({ c, selectedShot }: FilmStudioShotFieldsPr
           />
         )}
       </FormField>
+      <FilmStudioLipSyncWorkflowField c={c} />
       {/* Subtitle toggle */}
       <FieldLabel className="border-border bg-canvas/60 flex cursor-pointer items-center justify-between rounded-lg border px-3 py-2.5">
         <span className="text-ink-field text-sm">烧录字幕</span>

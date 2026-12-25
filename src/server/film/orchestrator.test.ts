@@ -692,7 +692,7 @@ describe("composeFilm — 部分镜头失败仍合成，但必须知情交付（
     progress: 100,
     duration: 3,
     heading: "开场",
-    params: { dialogue: "你好，世界。" },
+    params: { dialogue: "你好，世界。", videoVia: "lipSync" },
     prompt: "p",
   };
 

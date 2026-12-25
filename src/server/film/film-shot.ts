@@ -8,6 +8,8 @@
 import { TRPCError } from "@trpc/server";
 import { asRecord } from "~/lib/is-record";
 import { NATIVE_SHOT_VIDEO_SIZE } from "~/lib/film/film-size";
+import { normalizeLipSyncMode } from "~/lib/film/lip-sync";
+import { SHOT_PARAM_KEYS } from "~/lib/film/shot-params";
 import { toSizeSpec } from "~/lib/media/size-presets";
 import { coveragePromptSuffix } from "~/lib/workshop/coverage";
 import { createWorkflowRunTask } from "~/lib/workshop/workflow-run.server";
@@ -101,6 +103,42 @@ async function submitI2vTask(opts: {
     result.lipSyncFallback = opts.lipSyncFallback;
   }
   return result;
+}
+
+function resolveLipSyncPolicy(input: {
+  hasAudio: boolean;
+  params: Record<string, unknown>;
+  refs: {
+    lipSyncTemplate?: unknown;
+    lipSyncTemplateResolved?: boolean;
+  };
+  shot: { lipSync?: unknown };
+}): {
+  fallback: string | null;
+  mode: ReturnType<typeof normalizeLipSyncMode>;
+  template: unknown;
+  useLipSync: boolean;
+} {
+  const mode = normalizeLipSyncMode(input.shot.lipSync ?? input.params[SHOT_PARAM_KEYS.lipSync]);
+  const template =
+    input.refs.lipSyncTemplateResolved === true
+      ? (input.refs.lipSyncTemplate ?? null)
+      : lipSyncWorkflowTemplate();
+  const hasLipSyncWorkflow = template !== null;
+  return {
+    fallback: lipSyncFallbackNotice({
+      hasAudio: input.hasAudio,
+      hasLipSyncWorkflow,
+      mode,
+    }),
+    mode,
+    template,
+    useLipSync: shouldUseLipSyncChannel({
+      hasAudio: input.hasAudio,
+      hasLipSyncWorkflow,
+      mode,
+    }),
+  };
 }
 
 function effectiveVideoPrompt(params: Record<string, unknown>, prompt: string): string {
@@ -254,6 +292,7 @@ export async function generateVideoShot(
   shot: {
     characterIds?: ReadonlyArray<string>;
     characters?: ReadonlyArray<unknown>;
+    lipSync?: unknown;
     loras?: ReadonlyArray<CharacterLora>;
     negative?: string | null;
     params?: unknown;
@@ -268,6 +307,9 @@ export async function generateVideoShot(
     characters?: ReadonlyArray<unknown>;
     filmId?: string | null;
     filmShotId?: string | null;
+    lipSyncTemplate?: unknown;
+    /** true = lipSyncTemplate（含 null）即最终生效模板；缺省回落全局 JSON 配置。 */
+    lipSyncTemplateResolved?: boolean;
     loras?: ReadonlyArray<CharacterLora>;
     performanceVideos?: ReadonlyArray<string>;
     projectId?: string | null;
@@ -297,15 +339,15 @@ export async function generateVideoShot(
   /* 口型判据在入口算一次（ISSUE #6262）：只有确定既不接口型、又没有视频工作流时才
    * 报缺工作流——先合成首帧再发现没工作流会白烧一次出图。 */
   const audioPath = typeof params.audioPath === "string" ? params.audioPath : "";
-  const lipSyncTemplate = lipSyncWorkflowTemplate();
-  const lipSyncFallback = lipSyncFallbackNotice({
+  const lipSyncPolicy = resolveLipSyncPolicy({
     hasAudio: audioPath !== "",
-    hasLipSyncWorkflow: lipSyncTemplate !== null,
+    params,
+    refs,
+    shot,
   });
-  const useLipSync = shouldUseLipSyncChannel({
-    hasAudio: audioPath !== "",
-    hasLipSyncWorkflow: lipSyncTemplate !== null,
-  });
+  const lipSyncFallback = lipSyncPolicy.fallback;
+  const lipSyncTemplate = lipSyncPolicy.template;
+  const useLipSync = lipSyncPolicy.useLipSync;
   if (!useLipSync && !videoWorkflowId) {
     throw new TRPCError({
       code: "PRECONDITION_FAILED",

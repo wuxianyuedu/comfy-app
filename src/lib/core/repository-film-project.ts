@@ -104,6 +104,8 @@ export class FilmRepository extends DrizzleRepository<FilmProject> {
       bgmVolume?: number;
       fps: number;
       framesPerShot: number;
+      /** 影片级口型工作流 id（工作流库）；缺省回落全局配置。 */
+      lipSyncWorkflowId?: string | null;
       /** 关联的统一项目 id（proj_*）；纯文本自由建片时为空。 */
       projectId?: string | null;
       script: string;
@@ -126,6 +128,7 @@ export class FilmRepository extends DrizzleRepository<FilmProject> {
       .values({
         userId: input.userId,
         projectId: input.projectId ?? null,
+        lipSyncWorkflowId: input.lipSyncWorkflowId ?? null,
         title: input.title,
         script: input.script,
         type: input.type,

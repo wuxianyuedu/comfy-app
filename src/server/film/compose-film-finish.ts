@@ -13,6 +13,7 @@ import { filmBgmRoot, isWithinGeneratedRoot } from "~/lib/media/output-paths";
 import { isSafeBgmName } from "~/lib/film/bgm-name";
 import { normalizeBgmSettings, parseBgmRef } from "~/lib/film/bgm-library";
 import { effectiveShotDuration } from "~/lib/film/shot-timing";
+import { lipSyncCoverageOf } from "~/lib/film/lip-sync";
 import { ensureProceduralBgmFile } from "./bgm-procedural";
 import { errorText } from "~/lib/error-message";
 import { fixed } from "~/lib/number-format";
@@ -172,6 +173,7 @@ export async function verifyComposeFilm(args: {
   }
   hardIssues.push(...checkFilmQuality(probe, { height: size.height, width: size.width }));
   const shotDurations = shots.map((shot) => effectiveShotDuration(shot, film));
+  const lipSyncCoverage = lipSyncCoverageOf(shots);
   const promise = {
     expectedDuration: filmDurationOf(shotDurations, planBoundaryTransitions(shots)),
     expectAudio: hasDialogue || (film.bgmName !== null && film.bgmName !== ""),
@@ -179,6 +181,8 @@ export async function verifyComposeFilm(args: {
     hasDialogue,
     hasSubtitle: fullSrt !== "",
     height: size.height,
+    lipSyncDialogueShots: lipSyncCoverage.dialogueShots,
+    lipSyncMissedShots: lipSyncCoverage.missedShots,
     subtitleBurnError: film.subtitleBurnError ?? null,
     width: size.width,
   };
@@ -197,7 +201,7 @@ export async function verifyComposeFilm(args: {
   return {
     audit,
     error: null,
-    successLog: `成片质检通过：${probe.width}×${probe.height} · ${String(probe.duration ?? "?")}s${loudness}`,
+    successLog: `成片质检通过：${probe.width}×${probe.height} · ${String(probe.duration ?? "?")}s${loudness} · 口型覆盖 ${lipSyncCoverage.coveredShots}/${lipSyncCoverage.dialogueShots}`,
   };
 }
 

@@ -18,7 +18,7 @@ import {
   type ProductionData,
 } from "~/lib/production/production-client";
 import type { Shot } from "~/lib/workshop/types";
-import { recordCanvasShotGeneration, requestShotRedo } from "./shot-writeback";
+import { recordCanvasShotGeneration, requestShotLipSync, requestShotRedo } from "./shot-writeback";
 
 vi.mock("~/lib/production/production-client", () => ({
   fetchProduction: vi.fn(),
@@ -341,5 +341,33 @@ describe("requestShotRedo", () => {
     await requestShotRedo("proj_1", "a");
     expect(pushDraftMock).not.toHaveBeenCalled();
     expect(pushProdMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("requestShotLipSync", () => {
+  it("写回草稿与 production 镜像的 shot.lipSync，保留其它字段", async () => {
+    seedDraftWithShotA();
+    fetchProdMock.mockResolvedValue({
+      title: "T",
+      type: "",
+      tone: "",
+      logline: "",
+      scriptMarkdown: "",
+      scenes: [],
+      characters: [],
+      shots: [{ id: "a", lipSync: "auto", prompt: "p" }],
+      progress: { stage: "shots", rendered: false },
+    });
+    await requestShotLipSync("proj_1", "a", "off");
+    expect(readWorkshopDraft("proj_1").shots[0]).toMatchObject({ id: "a", lipSync: "off" });
+    expect(pushDraftMock).toHaveBeenCalledTimes(1);
+    const pushed = pushProdMock.mock.calls[0]?.[1];
+    expect(pushed?.shots).toMatchObject([{ id: "a", lipSync: "off", prompt: "p" }]);
+  });
+
+  it("空 projectId / shotId 直接返回", async () => {
+    await requestShotLipSync("", "a", "off");
+    await requestShotLipSync("proj_1", "", "off");
+    expect(fetchProdMock).not.toHaveBeenCalled();
   });
 });

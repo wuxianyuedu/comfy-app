@@ -234,11 +234,8 @@ const stringList = z
   .transform((value) => (typeof value === "string" ? [value] : value));
 
 /**
- * 可选枚举：认不出的值一律当成「没给」（见上方口径第三条）。
- *
- * `.optional()` 必须包在 `.transform()` **外面**：它决定输出侧这个键是否可选。
- * 写在里面时输出类型是「必带这个键（值可为 undefined）」，与消费侧 `motion?:`
- * 那一类声明正好反过来，派生出来的类型就会让所有字面量集体报 `TS2741`。
+ * 可选枚举：认不出的值一律当成「没给」（见上方口径第三条）。`.optional()` 必须包在
+ * `.transform()` 外面，否则输出类型会变成必带该键，所有字面量集体报 `TS2741`。
  */
 function includesEnumValue<const T extends ReadonlyArray<string>>(
   values: T,
@@ -440,6 +437,8 @@ const shotBaseSchema = z.object({
   videoVia: optionalEnum(["lipSync", "i2v"]),
   /** 有对白但没配口型工作流时的可见回落提示（ISSUE #6262）。留空 = 没有回落可报。 */
   lipSyncNotice: z.string().optional(),
+  /** 逐镜口型同步开关：auto = 有对白且配了口型工作流才走口型；on = 强制开启；off = 强制关闭。 */
+  lipSync: optionalEnum(["auto", "on", "off"]),
   /** 生成选段（ISSUE #5299）：一段生成里可保留多个可用选段，成片合成按第一段裁剪；
    *  留空 = 用整段，老数据不破。 */
   segments: z

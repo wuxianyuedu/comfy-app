@@ -51,6 +51,7 @@ vi.mock("~/trpc/vanilla", () => ({
     film: {
       list: { query: vi.fn() },
       detail: { query: vi.fn() },
+      lipSyncWorkflows: { query: vi.fn() },
       create: { mutate: vi.fn() },
       createFromProject: { mutate: vi.fn() },
       start: { mutate: vi.fn() },
@@ -86,6 +87,7 @@ const vanilla = {
   film: {
     list: { query: mockOf(vanillaApi.film.list.query) },
     detail: { query: mockOf(vanillaApi.film.detail.query) },
+    lipSyncWorkflows: { query: mockOf(vanillaApi.film.lipSyncWorkflows.query) },
     create: { mutate: mockOf(vanillaApi.film.create.mutate) },
     createFromProject: {
       mutate: mockOf(vanillaApi.film.createFromProject.mutate),
@@ -135,6 +137,9 @@ beforeEach(() => {
     ffmpegAvailable: true,
   });
   vanilla.film.detail.query.mockResolvedValue({ film: runningFilm() });
+  vanilla.film.lipSyncWorkflows.query.mockResolvedValue({
+    workflows: [{ id: "wf-lip", name: "口型工作流" }],
+  });
   vanilla.film.create.mutate.mockResolvedValue({ id: "f-1" });
   vanilla.film.createFromProject.mutate.mockResolvedValue({ id: "f-1" });
   vanilla.film.start.mutate.mockResolvedValue({ ok: true });
@@ -198,6 +203,46 @@ describe("useFilmStudio", () => {
     expect(toast.success).toHaveBeenCalledWith("已启动一键成片，正在逐镜生成…");
     // 生成中 → running 为真（决定进度条与「取消」按钮）
     expect(result.current.running).toBe(true);
+  });
+
+  it("workflow.list 返回 { workflows } 对象时仍填充视频 / 图类工作流下拉", async () => {
+    vanilla.workflow.list.query.mockResolvedValue({
+      workflows: [
+        { id: "wf-v", name: "视频工作流", typeCategory: "video" },
+        { id: "wf-i", name: "图类工作流", typeCategory: "image" },
+      ],
+    });
+    const { result } = renderHook(() => useFilmStudio());
+    await expect.poll(() => result.current.videoWorkflows.length).toBe(1);
+    expect(result.current.videoWorkflows[0]).toEqual({ id: "wf-v", name: "视频工作流" });
+    expect(result.current.imageWorkflows[0]).toEqual({ id: "wf-i", name: "图类工作流" });
+  });
+
+  it("选择口型工作流后随 create / createFromProject 下发", async () => {
+    const { result } = renderHook(() => useFilmStudio());
+    await expect.poll(() => result.current.lipSyncWorkflows.length).toBe(1);
+    act(() => {
+      result.current.setLipSyncWorkflowId("wf-lip");
+    });
+    await act(async () => {
+      await result.current.create();
+    });
+    expect(vanilla.film.create.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ lipSyncWorkflowId: "wf-lip" }),
+    );
+    getActiveIdMock.mockReturnValue("proj_9");
+    fetchProductionMock.mockResolvedValue({ shots: [{ id: "a" }] });
+    const second = renderHook(() => useFilmStudio());
+    await expect.poll(() => second.result.current.shotSource).toBe("project");
+    act(() => {
+      second.result.current.setLipSyncWorkflowId("wf-lip");
+    });
+    await act(async () => {
+      await second.result.current.createFromProject();
+    });
+    expect(vanilla.film.createFromProject.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ lipSyncWorkflowId: "wf-lip" }),
+    );
   });
 
   it("create 失败：错误走 toast，loading 收敛回 false", async () => {

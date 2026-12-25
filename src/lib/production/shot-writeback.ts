@@ -14,8 +14,10 @@
 // 单一写入者（§6.4）：只写生成态字段，编辑面（prompt/negative）仍是工坊写入面，这里不碰。
 // 放 src/lib/<domain>-client 层，视图/hook 不经手 fetch（对齐 §17 / 硬规则 10）。
 import { fetchProduction, pushProduction } from "~/lib/production/production-client";
+import type { LipSyncMode } from "~/lib/film/lip-sync";
 import {
   applyShotGeneration,
+  applyShotLipSync,
   applyShotRedo,
   type ShotGenerationPatch,
 } from "~/lib/production/sync";
@@ -105,5 +107,39 @@ export async function requestShotRedo(projectId: string, shotId: string): Promis
     await pushProduction(projectId, { ...prod, shots: patched });
   } catch {
     /* catch-ignore: 服务不可用静默：草稿已退回，工坊下次自动保存会补推 production */
+  }
+}
+
+/** 单镜口型同步开关（auto / on / off）：写回草稿 + production 两处镜像，供成片按镜消费。 */
+export async function requestShotLipSync(
+  projectId: string,
+  shotId: string,
+  mode: LipSyncMode,
+): Promise<void> {
+  if (!projectId || !shotId) {
+    return;
+  }
+  const draft = readWorkshopDraft(projectId);
+  const nextShots = applyShotLipSync(draft.shots, shotId, mode);
+  if (nextShots !== draft.shots) {
+    const nextDraft = { ...draft, shots: asShots(nextShots) };
+    writeWorkshopDraft(projectId, nextDraft);
+    fireAndForget(pushServerDraft(projectId, nextDraft), () => {
+      /* 静默：pushServerDraft 自带 catch，失败已由草稿本地缓存兜底 */
+    });
+  }
+  try {
+    const prod = await fetchProduction(projectId);
+    if (!prod) {
+      return;
+    }
+    const prodShots = Array.isArray(prod.shots) ? prod.shots : [];
+    const patched = applyShotLipSync(prodShots, shotId, mode);
+    if (patched === prodShots) {
+      return;
+    }
+    await pushProduction(projectId, { ...prod, shots: patched });
+  } catch {
+    /* catch-ignore: 服务不可用静默：草稿已更新，工坊下次自动保存会补推 production */
   }
 }

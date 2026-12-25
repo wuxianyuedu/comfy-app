@@ -1,0 +1,1 @@
+ALTER TABLE `filmProject` ADD `lipSyncWorkflowId` text;

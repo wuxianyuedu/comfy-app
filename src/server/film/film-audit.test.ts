@@ -103,6 +103,14 @@ describe("checkDeliveryPromise", () => {
     expect(result.warnings.join(" ")).toContain("带了字幕内容");
   });
 
+  it("有对白未走口型通道的镜头数进交付自检告警", () => {
+    const result = checkDeliveryPromise(
+      { duration: 20 },
+      { ...promise, lipSyncDialogueShots: 3, lipSyncMissedShots: 2 },
+    );
+    expect(result.warnings.join(" ")).toContain("2 镜有对白但未走口型通道");
+  });
+
   it("应有音轨却缺音轨是交付硬错", () => {
     const result = checkDeliveryPromise(
       { duration: 20, hasAudio: false },

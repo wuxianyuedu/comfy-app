@@ -31,6 +31,14 @@ import {
 type WorkflowOption = { id: string; name: string };
 type SkillOption = { name: string; slug: string };
 
+function workflowRowsOf(data: unknown): Array<unknown> {
+  if (Array.isArray(data)) {
+    return data;
+  }
+  const rec = isRecord(data) ? data : null;
+  return rec && Array.isArray(rec.workflows) ? rec.workflows : [];
+}
+
 function pickWorkflows(rows: Array<unknown>, category: "video" | "image"): Array<WorkflowOption> {
   const picked: Array<WorkflowOption> = [];
   for (const raw of rows) {
@@ -50,6 +58,26 @@ async function readBgmLibrarySafe(): Promise<Array<BgmTrackInfo>> {
     return await fetchBgmLibrary();
   } catch {
     /* catch-ignore: 曲库读取失败不影响成片生成，元信息降级为空列表 */
+    return [];
+  }
+}
+
+function pickLipSyncWorkflows(data: unknown): Array<WorkflowOption> {
+  const rows = workflowRowsOf(data);
+  const picked: Array<WorkflowOption> = [];
+  for (const raw of rows) {
+    if (isRecord(raw) && typeof raw.id === "string" && typeof raw.name === "string") {
+      picked.push({ id: raw.id, name: raw.name });
+    }
+  }
+  return picked;
+}
+
+async function readLipSyncWorkflowsSafe(): Promise<Array<WorkflowOption>> {
+  try {
+    return pickLipSyncWorkflows(await vanillaApi.film.lipSyncWorkflows.query());
+  } catch {
+    /* catch-ignore: 口型工作流候选读取失败不影响成片生成，降级为空列表 */
     return [];
   }
 }
@@ -81,6 +109,8 @@ export function useFilmStudioOptions() {
   const [videoWorkflowId, setVideoWorkflowId] = useState("");
   const [imageWorkflows, setImageWorkflows] = useState<Array<{ id: string; name: string }>>([]);
   const [imageWorkflowId, setImageWorkflowId] = useState("");
+  const [lipSyncWorkflows, setLipSyncWorkflows] = useState<Array<{ id: string; name: string }>>([]);
+  const [lipSyncWorkflowId, setLipSyncWorkflowId] = useState("");
   const [subtitleOn, setSubtitleOn] = useState(true);
   const [bgmName, setBgmName] = useState<string | null>(null);
   const [bgmTracks, setBgmLibrary] = useState<Array<BgmTrackInfo>>([...PRESET_TRACKS]);
@@ -101,16 +131,16 @@ export function useFilmStudioOptions() {
     const guard = beginStaleRun();
     const loadMeta = async () => {
       try {
-        const [sData, fData, wData, bgmData] = await Promise.all([
+        const [sData, fData, wData, bgmData, lipSyncData] = await Promise.all([
           vanillaApi.skill.list.query(),
           vanillaApi.film.list.query(),
           vanillaApi.workflow.list.query({}),
           readBgmLibrarySafe(),
+          readLipSyncWorkflowsSafe(),
         ]);
         /* 工作流库列表：按内容类别分栏，逐镜生成只能选视频工作流、
          * 合成首帧只能选图类工作流（内置模板已移除）。 */
-        const rawWorkflows: unknown = wData;
-        const wfRows: Array<unknown> = Array.isArray(rawWorkflows) ? rawWorkflows : [];
+        const wfRows = workflowRowsOf(wData);
         // skill.list 返回 `{...record, tags}` 行（router 的 spread 丢了索引签名），
         // 故按 record 视图读 slug/name；畸形负载直接跳过。
         const rawList: unknown = sData.skills;
@@ -118,6 +148,7 @@ export function useFilmStudioOptions() {
         guard.commit(() => {
           setVideoWorkflows(pickWorkflows(wfRows, "video"));
           setImageWorkflows(pickWorkflows(wfRows, "image"));
+          setLipSyncWorkflows(lipSyncData);
           setSkills(toSkillList(list));
           setFfmpegAvailable(!!fData.ffmpegAvailable);
           setRecent(fData.films);
@@ -169,6 +200,9 @@ export function useFilmStudioOptions() {
     imageWorkflows,
     imageWorkflowId,
     setImageWorkflowId,
+    lipSyncWorkflows,
+    lipSyncWorkflowId,
+    setLipSyncWorkflowId,
     subtitleOn,
     setSubtitleOn,
     bgmName,

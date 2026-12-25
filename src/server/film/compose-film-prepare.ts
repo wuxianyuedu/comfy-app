@@ -28,6 +28,7 @@ import type { FilmAudit } from "./film-audit";
 import { isFFmpegAvailable, runFFmpeg } from "./compose-ffmpeg";
 import { anchorIssues, continuityIssues, normalizeAnchors } from "~/lib/workshop/segments";
 import { effectiveShotDuration, selectedShotSegment } from "~/lib/film/shot-timing";
+import { lipSyncCoverageOf } from "~/lib/film/lip-sync";
 
 type ComposeFilmRow = NonNullable<Awaited<ReturnType<typeof filmRepository.findById>>>;
 type ComposeShotRow = Awaited<ReturnType<typeof filmShotRepository.listByFilm>>[number];
@@ -160,6 +161,16 @@ export async function prepareComposeContext(id: string): Promise<{
   }
   await logContinuityIssues(id, film, shots);
   await logAnchorIssues(id, shots);
+  const lipSyncCoverage = lipSyncCoverageOf(shots);
+  if (lipSyncCoverage.missedShots > 0) {
+    await appendFilmLog(id, "warn", `${lipSyncCoverage.missedShots} 镜有对白但未走口型通道`);
+  } else if (lipSyncCoverage.dialogueShots > 0) {
+    await appendFilmLog(
+      id,
+      "info",
+      `口型覆盖：${lipSyncCoverage.coveredShots}/${lipSyncCoverage.dialogueShots} 镜走口型通道`,
+    );
+  }
   /* 成片画幅：按生效的尺寸表折算像素，不沿用编译期默认快照。 */
   const sizeTable = await loadSizePresetTable();
   const size = sizeSpecDims(toSizeSpec(film.size), "video", sizeTable);

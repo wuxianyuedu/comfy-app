@@ -2,7 +2,7 @@
 import { DEFAULT_BGM_PRESET_REF, normalizeBgmSettings } from "~/lib/film/bgm-library";
 import { normalizeProjectWorkflowDefaults } from "~/lib/production/workflow-defaults";
 
-export function resolveProjectTtsWorkflowId(
+export function resolveTtsWorkflowId(
   inputTts: string | null | undefined,
   defaultsRaw: unknown,
 ): string | null {
@@ -14,7 +14,19 @@ export function resolveProjectTtsWorkflowId(
   return fromProject === "" ? null : fromProject;
 }
 
-export function resolveProjectBgm(input: {
+export function resolveLipSync(
+  inputLipSync: string | null | undefined,
+  defaultsRaw: unknown,
+): string | null {
+  const explicit = typeof inputLipSync === "string" ? inputLipSync.trim() : "";
+  if (explicit !== "") {
+    return explicit;
+  }
+  const fromProject = normalizeProjectWorkflowDefaults(defaultsRaw).lipSyncWorkflowId;
+  return fromProject === "" ? null : fromProject;
+}
+
+export function resolveBgm(input: {
   bgmFadeIn?: number;
   bgmFadeOut?: number;
   bgmLoop?: boolean;

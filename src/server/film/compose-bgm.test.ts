@@ -181,6 +181,25 @@ describe("verifyComposeFilm · 音轨与响度自检", () => {
     expect(result.successLog).toContain("响度 -15.8 LUFS");
   });
 
+  it("有对白未走口型通道的镜头：交付自检给覆盖告警与读数", async () => {
+    const result = await verifyComposeFilm({
+      film: { ...film, bgmName: null },
+      finalPath: "/tmp/out.mp4",
+      fullSrt: "",
+      hasDialogue: true,
+      id: "f-lip-coverage",
+      shots: [{ duration: 4, params: { dialogue: "你好。", videoVia: "i2v" } }],
+      size: { height: 720, width: 1280 },
+    });
+    expect(result.error).toBeNull();
+    expect(result.successLog).toContain("口型覆盖 0/1");
+    expect(appendFilmLog).toHaveBeenCalledWith(
+      "f-lip-coverage",
+      "warn",
+      expect.stringContaining("1 镜有对白但未走口型通道"),
+    );
+  });
+
   it("应有音轨却缺音轨时自检硬失败", async () => {
     probeFilmMock.mockResolvedValueOnce({
       duration: 4,

@@ -14,7 +14,6 @@ import { filmRepository, filmShotRepository } from "~/lib/core/repository";
 import { logger } from "~/lib/core/logger";
 import { cancelTask } from "~/lib/comfyui/enqueue";
 import { errorText } from "~/lib/error-message";
-import { lipSyncWorkflowTemplate } from "~/server/workshop/comfyui";
 
 import { appendFilmLog } from "./film-log";
 import { watchFilm } from "./film-watch";
@@ -77,9 +76,8 @@ export async function startFilm(
   }
 
   await appendFilmLog(id, "info", `开始逐镜生成（共 ${idleShots.length} 镜）`);
-  /* 配了口型工作流的影片才走「先等对白音轨」的前置（ISSUE #6262）：没配的影片
-   * 保持既有顺序（视频先起、TTS 后起），不为自己不消费的音频多等一轮。 */
-  const wantLipSync = lipSyncWorkflowTemplate() !== null;
+  /* 每镜是否先等对白音轨由 launchFilmShot 按该镜口型开关 + 生效口型工作流决定：
+   * 没配口型工作流 / 本镜关掉口型的镜头保持既有顺序（视频先起、TTS 后起）。 */
   const warnings = new Set<string>();
   const production = await loadFilmProduction(film.userId, film.projectId);
 
@@ -94,11 +92,11 @@ export async function startFilm(
     }
     const result = await launchFilmShot({
       filmId: id,
+      filmLipSyncWorkflowId: film.lipSyncWorkflowId,
       production,
       projectId: film.projectId,
       shot,
       userId: film.userId,
-      wantLipSync,
     });
     for (const warning of result.warnings ?? []) {
       warnings.add(warning);

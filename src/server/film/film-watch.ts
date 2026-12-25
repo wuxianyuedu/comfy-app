@@ -359,6 +359,7 @@ async function watchLoop(id: string, opts: { resumed?: boolean; skipCompose?: bo
     /* 接力链：来源镜已终态的后续 IDLE 镜头在此提交；未就绪的继续等下一拍。 */
     await scheduleReadyRelayShots({
       filmId: id,
+      filmLipSyncWorkflowId: film.lipSyncWorkflowId,
       projectId: film.projectId,
       shots,
       userId: film.userId,

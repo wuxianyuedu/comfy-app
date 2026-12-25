@@ -54,6 +54,7 @@ describe("productionShotsToShotList", () => {
         id: "b",
         prompt: "一只戴头盔的柴犬在奔跑需要很长提示词截断",
         status: "running",
+        lipSync: "off",
       },
     ]);
     expect(list).toHaveLength(2);
@@ -73,6 +74,8 @@ describe("productionShotsToShotList", () => {
     });
     expect(list[1]!.thumbnailUrl).toBeUndefined();
     expect(list[1]!.duration).toBe("—");
+    expect(list[0]!.lipSync).toBe("auto");
+    expect(list[1]!.lipSync).toBe("off");
   });
 
   it("非记录项 / 无 id 项跳过；done/failed/idle/未知状态各自映射", () => {

@@ -3,6 +3,7 @@
 // 视觉常量也可以被工具/测试直接引用。
 
 import { DEFAULT_FILM_FRAMES_PER_SHOT, DEFAULT_FILM_OUTPUT_SPEC } from "~/lib/film/film-output";
+import { normalizeLipSyncMode, type LipSyncMode } from "~/lib/film/lip-sync";
 import { FILM_COMPOSE_SIZE } from "~/lib/film/film-size";
 import { fixed } from "~/lib/number-format";
 import { isRecord } from "~/lib/is-record";
@@ -58,6 +59,8 @@ export type Film = {
 export type ShotListItem = {
   duration: string;
   id: string;
+  /** 逐镜口型同步开关（项目镜头可切；样例默认 auto）。 */
+  lipSync?: LipSyncMode;
   mode: ShotMode;
   name: string;
   selected?: boolean;
@@ -101,6 +104,7 @@ export function productionShotsToShotList(shots: Array<unknown>): Array<ShotList
     const hasImage = Boolean(raw.imageUrl);
     list.push({
       id: raw.id,
+      lipSync: normalizeLipSyncMode(raw.lipSync),
       name,
       duration,
       mode: hasImage ? "img2video" : "txt2img",
