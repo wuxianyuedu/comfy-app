@@ -7,6 +7,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { isPlainRecord } from "~/lib/is-record";
+
 const root = path.resolve(__dirname, "..");
 const nextConfig = readFileSync(path.join(root, "next.config.js"), "utf8");
 const layout = readFileSync(path.join(root, "src", "app", "layout.tsx"), "utf8");
@@ -121,5 +123,45 @@ describe("CSP 是模块级常量，不是逐请求现拼", () => {
     expect(nextConfig).toContain("frame-src 'self' http://127.0.0.1:*");
     expect(nextConfig).toContain("ipc: http://ipc.localhost");
     expect(nextConfig).toContain("frame-ancestors 'none'");
+  });
+
+  /* CSP 硬化项（security 台账 C6）：这三条都属于「加上是零风险、删掉则静默失去一层
+   * 保护」的形态，所以用形状判据钉住，而不是靠评审记得。 */
+  it("硬化指令在场（object-src / upgrade-insecure-requests / report-uri）", () => {
+    expect(nextConfig).toContain("object-src 'none'");
+    expect(nextConfig).toContain("upgrade-insecure-requests");
+    expect(nextConfig).toContain("report-uri /api/csp-report");
+  });
+
+  /* report-uri 有落点才算硬化：指向一个 404 的地址只会把违规变成噪音。
+   * 落点必须与其它写端点同一套闸（同源 + 限流），否则它自己就是新的写面。 */
+  it("report-uri 的落点是真实写端点且挂了同源闸与限流", () => {
+    const route = readFileSync(
+      path.join(root, "src", "app", "api", "csp-report", "route.ts"),
+      "utf8",
+    );
+    expect(route).toMatch(/export async function POST/);
+    expect(route).toContain("rejectCrossOriginWrite");
+    expect(route).toContain("rejectOverRateLimit");
+  });
+
+  /* 两处 CSP 各管一半（壳内是 `tauri://` 那一族、主窗走 Next 的头），但硬化指令
+   * 必须同口径 —— 只在一边加，另一半的窗口就没有这层保护。 */
+  it("壳内 CSP 与 Next 侧同口径（object-src / upgrade-insecure-requests / base-uri）", () => {
+    const parsed: unknown = JSON.parse(
+      readFileSync(path.join(root, "src-tauri", "tauri.conf.json"), "utf8"),
+    );
+    const app = isPlainRecord(parsed) ? parsed.app : undefined;
+    const security = isPlainRecord(app) ? app.security : undefined;
+    const csp = isPlainRecord(security) && typeof security.csp === "string" ? security.csp : "";
+    expect(csp, "tauri.conf.json 里读不到 app.security.csp").not.toBe("");
+    for (const directive of [
+      "object-src 'none'",
+      "upgrade-insecure-requests",
+      "base-uri 'self'",
+      "frame-ancestors 'none'",
+    ]) {
+      expect(csp).toContain(directive);
+    }
   });
 });

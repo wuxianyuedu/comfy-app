@@ -91,6 +91,18 @@ const CSP = [
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
+  // 本应用没有任何 <object> / <embed> 合法用例：一律关掉（CSP 硬化项，零风险）。
+  "object-src 'none'",
+  // 生产档把 a priori insecure 的子资源请求升级为 https。本机回环（`127.0.0.1` /
+  // `localhost`）是 potentially trustworthy origin，浏览器**不会**升级它们 ——
+  // ComfyUI 页签（`http://127.0.0.1:8188`）与事件通道（`ws://127.0.0.1:*`）不受影响；
+  // dev 档刻意不加：Turbopack HMR 的 ws 通道与调试堆栈重构都跑在明文回环上，
+  // 这一条对 dev 没有收益、只有多一个变量。
+  ...(IS_DEV ? [] : ["upgrade-insecure-requests"]),
+  // CSP 违规上报：浏览器把违规 POST 到本地端点（`src/app/api/csp-report/route.ts`，
+  // 与其它写端点一样挂同源闸 + 限流），结构化写应用日志。相对地址按**页面源**解析，
+  // 所以壳内主窗（`http://127.0.0.1:<port>`）与开发浏览器都指向同一个 Next 服务。
+  "report-uri /api/csp-report",
 ].join("; ");
 
 /** @type {import("next").NextConfig} */
