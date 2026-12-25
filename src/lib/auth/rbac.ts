@@ -126,6 +126,7 @@ const NAMESPACE_RESOURCE: Record<string, RbacResource> = {
   series: "episode",
   seriesGeneration: "episode",
   setting: "settings",
+  share: "shot",
   sidebar: "project",
   skill: "asset",
   task: "shot",

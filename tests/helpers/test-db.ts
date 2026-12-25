@@ -94,6 +94,7 @@ const TABLES = [
   "teamMember",
   "teamRoleAssignment",
   "changeRequest",
+  "shareLink",
 ];
 
 const CREATE_SQL = `CREATE TABLE IF NOT EXISTS user (
@@ -185,13 +186,12 @@ CREATE TABLE IF NOT EXISTS filmProject (
 CREATE TABLE IF NOT EXISTS filmShot (
   id TEXT PRIMARY KEY, filmId TEXT NOT NULL, shotId TEXT, "order" INTEGER NOT NULL, heading TEXT, prompt TEXT NOT NULL,
   negative TEXT, params TEXT, taskId TEXT, status TEXT NOT NULL DEFAULT 'IDLE', progress INTEGER NOT NULL DEFAULT 0,
-  videoPath TEXT, duration REAL, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
-);
+  videoPath TEXT, duration REAL, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS auditLog (
   id TEXT PRIMARY KEY, event TEXT NOT NULL, userId TEXT, ip TEXT, meta TEXT, createdAt TEXT NOT NULL, actorType TEXT, actorId TEXT, runId TEXT, action TEXT, objectType TEXT, objectId TEXT, projectId TEXT, before TEXT, after TEXT, outcome TEXT, changeRequestId TEXT
 );
 CREATE TABLE IF NOT EXISTS changeRequest (id TEXT PRIMARY KEY, userId TEXT NOT NULL, projectId TEXT NOT NULL, objectType TEXT NOT NULL DEFAULT 'project_content', objectId TEXT NOT NULL DEFAULT '', action TEXT NOT NULL DEFAULT 'update', actorType TEXT NOT NULL DEFAULT 'ai', actorId TEXT, runId TEXT, reason TEXT NOT NULL DEFAULT '', patch TEXT NOT NULL, before TEXT NOT NULL, after TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', decidedBy TEXT, decisionNote TEXT NOT NULL DEFAULT '', decidedAt TEXT, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL, FOREIGN KEY (userId) REFERENCES user(id) ON DELETE CASCADE);
-
+CREATE TABLE IF NOT EXISTS shareLink (id TEXT PRIMARY KEY, userId TEXT NOT NULL, objectType TEXT NOT NULL, objectId TEXT NOT NULL, projectId TEXT, permission TEXT NOT NULL DEFAULT 'view', recipient TEXT NOT NULL DEFAULT '', watermark INTEGER NOT NULL DEFAULT 1, expiresAt TEXT NOT NULL, revokedAt TEXT, lastAccessedAt TEXT, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL, FOREIGN KEY (userId) REFERENCES user(id) ON DELETE CASCADE);
 CREATE TABLE IF NOT EXISTS remoteModel (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, providerId TEXT, baseUrl TEXT, apiFormat TEXT, apiKey TEXT,
   kind TEXT NOT NULL DEFAULT 'chat', enabled INTEGER NOT NULL DEFAULT 1, contextWindow INTEGER,

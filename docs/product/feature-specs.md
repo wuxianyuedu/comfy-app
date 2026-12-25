@@ -3731,10 +3731,33 @@
 
 #### FR-TM-05 分享链接有效期 / 水印 / 下载权限
 
-- 状态：计划中
-- 需求：分享链接可设有效期、水印与是否允许下载。
-- 行为与验收：过期链接不可访问；水印与下载开关对同一对象在分享侧与审计侧读数一致。
-- 落点：`docs/product/team-architecture-roadmap.md` §4；实施单另立。
+- 状态：部分上线（服务端分享签发 / 列表 / 撤销、公开预览水印与干净母版下载已上线；界面入口待接）
+- 需求：分享链接可设有效期、水印与是否允许下载；能发一条带有效期与权限范围的链接，
+  预览带水印，只有被授权的人能下载干净母版。
+- 行为与验收：
+  - 分享对象：`film`（成片 `finalVideo`）、`shot`（单镜 `videoPath`）、`review_package`
+    （按项目构建评审包 zip）。评审包只支持 `download` 权限档，不提供视频预览。
+  - 权限档：`view`（只预览，强制开启水印）与 `download`（可预览 + 下载干净母版；
+    预览是否加水印可选，默认开启；母版始终不被改写）。`view` 档访问下载端点返回 403
+    `download_not_allowed`，响应不回吐母版地址。
+  - 有效期与吊销：默认 24 小时，允许 5 分钟 ~ 30 天；令牌为 HMAC-SHA256 无状态签名，
+    每次访问验签并查 `shareLink` 行确认吊销 / 过期 / 配置一致。过期或已撤销返回 410，
+    签名错误 / 配置不一致返回 403，对象缺失返回 404。
+  - 预览水印：预览档经 ffmpeg `drawtext` 烧录「仅限预览 · 被分享者标识 · 生成时间 · 有效期至 …」，
+    按对象文件 mtime / size 缓存在产物根下的 `share/<shareId>/` 目录；预览响应支持 Range。
+  - 下载：`download` 权限档才放行；视频按 Range 返回干净母版，评审包按需生成 zip；
+    响应 `Cache-Control: private, no-store`。
+  - 限流与审计：`/share/<token>`、预览、下载走既有端点限流（独立桶 `share-open` /
+    `share-preview` / `share-download`）；签发、撤销、访问成功与拒绝分别写
+    `share_created` / `share_revoked` / `share_accessed` / `share_denied`，
+    审计配置快照（`permission` / `watermark` / `recipient` / `expiresAt` / `objectType` / `objectId`）
+    与分享侧读数一致。管理面走 tRPC `share.create / list / revoke`，界面入口尚未接。
+- 落点：`src/server/db/schema-team.ts`、`drizzle/0032_share_link.sql`、`src/lib/share-token/token.ts`、
+  `watermark.ts`、`src/server/lib/share-service.ts`、`share-access.ts`、`share-target.ts`、`share-http.ts`、
+  `file-stream-response.ts`、`src/server/share/share-preview.ts`、
+  `src/server/review-package/build-review-package.ts`、`src/server/api/routers/share.ts`、
+  `src/app/share/[token]/route.ts`、`src/app/api/share/[token]/{preview,download}/route.ts`；
+  用例 `tests/share-token.test.ts`、`tests/share-links.test.ts`。
 
 #### FR-TM-06 共享存储与项目包导入导出
 
