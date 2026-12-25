@@ -175,11 +175,6 @@
       "reason": "构建产物护栏（供 CI 在 `pnpm build` 之后调用）"
     },
     {
-      "path": "scripts/gates/check-task-meta-consumer.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:`ctx.task.meta` 写下的数据**有读的人在**(供 .githooks/pre-commit 调用)"
-    },
-    {
       "path": "scripts/gates/check-test-concurrency.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本:并发档位（it.concurrent / describe.concurrent）的使用面(供 .githooks/pre-commit 调用)"
