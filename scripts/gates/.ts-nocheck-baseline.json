@@ -60,11 +60,6 @@
       "reason": "typedoc 的「跑 + 验 + 重试」唯一实现（`pnpm run docs` 与 `docs:check` 共用）"
     },
     {
-      "path": "scripts/gates/brand-soft-surface-uses.cjs",
-      "kind": "判据执行者",
-      "reason": "品牌浅底用法的判据（供 .githooks/pre-commit 调用；口径见规范 03 §3.6.5）"
-    },
-    {
       "path": "scripts/gates/check-a11y-rules.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：jsx-a11y 规则开关 ⇄ 判据的双向判据（供 .githooks/pre-commit 的 D 组调用）"
@@ -125,11 +120,6 @@
       "reason": "提交门槛脚本:跨文件重复块扫描(供 .githooks/pre-commit 与 CI 调用)"
     },
     {
-      "path": "scripts/gates/check-comfyui-port-contract.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本：ComfyUI 端口口径一致性（供 .githooks/pre-commit 与 CI 调用）"
-    },
-    {
       "path": "scripts/gates/check-comment-language.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本:注释语言棘轮(供 .githooks/pre-commit 的 D 组调用)"
@@ -153,11 +143,6 @@
       "path": "scripts/gates/check-dependency-audit.mjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：依赖漏洞扫描（供 check:all 调用，判据见下方注释）"
-    },
-    {
-      "path": "scripts/gates/check-doc-gate-refs.cjs",
-      "kind": "判据执行者",
-      "reason": "`doc:check` 的第二半判据（由 check-doc-references.cjs 调用），读同一份文档事实表"
     },
     {
       "path": "scripts/gates/check-doc-references.cjs",
@@ -218,16 +203,6 @@
       "path": "scripts/gates/check-non-null-assertions.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本:非空断言 `!` 硬闸(供 .githooks/pre-commit 与聚合档调用)"
-    },
-    {
-      "path": "scripts/gates/check-on-demand-duties.cjs",
-      "kind": "判据执行者",
-      "reason": "「不进钩子的按需档 ⇄ 执行者」的双向判据（供 .githooks/pre-commit 的 D 组调用）"
-    },
-    {
-      "path": "scripts/gates/check-overlay-z.cjs",
-      "kind": "判据执行者",
-      "reason": "浮层层级刻度棘轮（供 .githooks/pre-commit 调用）"
     },
     {
       "path": "scripts/gates/check-passive-view-io.cjs",
@@ -310,11 +285,6 @@
       "reason": "主题色扫描（供 .githooks/pre-commit 与 CI 调用）"
     },
     {
-      "path": "scripts/gates/check-title-bar-clearance.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:标题行(页签栏)让位硬规则(供 .githooks/pre-commit 与 CI 调用)"
-    },
-    {
       "path": "scripts/gates/check-ts-duplicate-keys.cjs",
       "kind": "判据执行者",
       "reason": "同一属性指定两次的判定档（供 .githooks/pre-commit 的 D 组调用）"
@@ -358,11 +328,6 @@
       "path": "scripts/gates/run-ast-gates.cjs",
       "kind": "判据执行者",
       "reason": "聚合档：一次解析、多条 AST 判据共用的宿主（供 .githooks/pre-commit 的 D 组调用）"
-    },
-    {
-      "path": "scripts/gates/selection-tone-uses.cjs",
-      "kind": "判据执行者",
-      "reason": "选中态形状的判据（供 .githooks/pre-commit 调用；口径见规范 03 §3.6.6）"
     },
     {
       "path": "scripts/gates/theme-color-exemptions.cjs",

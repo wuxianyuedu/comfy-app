@@ -100,6 +100,10 @@ const config = {
   // 这段追加只会制造一处与工作无关的稳定脏改动（每次 dev 都重写一遍，删了又回来，
   // ISSUE #3669）⇒ 明确关闭，不让 Next 碰本仓的规范文件。
   agentRules: false,
+  // 不回 `X-Powered-By: Next.js`：这行只在响应头里报框架与版本，对本应用（本地桌面壳 +
+  // 自用 dev server）没有任何用处，却是一处白送的指纹。零风险配置，形状断言见
+  // `tests/next-config-security-headers.test.ts`。
+  poweredByHeader: false,
   // Tauri 桌面壳生产链路：输出 standalone（server.js + 裁剪版 node_modules），
   // 由 scripts/build-desktop.mjs 组装进 src-tauri/static，并以 Node sidecar 运行
   output: "standalone",
