@@ -1,0 +1,387 @@
+/**
+ * FR-TM-02 服务端入口集成测试：评审包导出 / 导入意见转调既有裁决通道 / 项目包导出与导入。
+ * 走内存 SQLite 真仓储 + 临时产物根（COMFYAPP_GENERATED_ROOT），不联网、不碰真实数据。
+ */
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("~/server/db", async () => {
+  const { createTestDb } = await import("../../../../tests/helpers/test-db");
+  return { db: createTestDb() };
+});
+vi.mock("~/server/better-auth", () => ({
+  auth: { api: { getSession: vi.fn(() => null) } },
+}));
+vi.mock("~/server/agent/run-engine", () => ({
+  advanceRunLoop: vi.fn(() => undefined),
+}));
+
+import { createCallerFactory } from "~/server/api/trpc";
+import { reviewPackageRouter } from "~/server/api/routers/review-package";
+import { isPlainRecord } from "~/lib/is-record";
+import { projectRepository } from "~/lib/core/repository";
+import { productionRepository } from "~/lib/core/repository-production";
+import { generatedRoot } from "~/lib/media/output-paths";
+import { parseReviewYaml, serializeReviewYaml } from "~/lib/review-package/review-yaml";
+import { createZip, readTextEntry, readZip } from "~/lib/review-package/zip";
+import { getTestDb, seedUser } from "../../../../tests/helpers/test-db";
+import { errorEnvelope, makeCtx } from "../../../../tests/helpers/trpc";
+
+const createCaller = createCallerFactory(reviewPackageRouter);
+const USER_ID = "user-a";
+
+function recordList(value: unknown): Array<Record<string, unknown>> {
+  return Array.isArray(value) ? value.filter(isPlainRecord) : [];
+}
+
+function recordOf(value: unknown): Record<string, unknown> {
+  return isPlainRecord(value) ? value : {};
+}
+const PROJECT_ID = "proj_review_1";
+let tempRoot = "";
+let previousRoot: string | undefined;
+
+function putArtifact(relPath: string, text: string): void {
+  const abs = path.join(tempRoot, relPath);
+  mkdirSync(path.dirname(abs), { recursive: true });
+  writeFileSync(abs, text);
+}
+
+async function seedFixture(): Promise<void> {
+  seedUser(getTestDb(), { id: USER_ID, email: "a@test.dev" });
+  putArtifact("projects/proj_review_1/t/final.png", "final-bytes");
+  putArtifact("projects/proj_review_1/t/sketch.png", "sketch-bytes");
+  putArtifact("projects/proj_review_1/t/portrait.png", "portrait-bytes");
+  await projectRepository.upsertForUser(USER_ID, {
+    id: PROJECT_ID,
+    name: "测试项目",
+    nodes: [{ id: "n1", data: { imageUrl: "/api/generated/projects/proj_review_1/t/final.png" } }],
+    edges: [],
+  });
+  await productionRepository.upsertForUser(USER_ID, {
+    id: PROJECT_ID,
+    title: "雨夜",
+    scriptMarkdown: "# 第一场\n雨夜街头。",
+    shots: [
+      {
+        id: "shot-1",
+        index: 1,
+        rev: 2,
+        description: "雨夜",
+        dialogue: "你好",
+        duration: 3,
+        imageUrl: "/api/generated/projects/proj_review_1/t/final.png",
+        previewUrl: "/api/generated/projects/proj_review_1/t/sketch.png",
+      },
+      { id: "shot-2", index: 2, rev: 1, description: "空镜", dialogue: "" },
+    ],
+    characters: [
+      {
+        id: "char-1",
+        rev: 1,
+        name: "小林",
+        portraitUrl: "/api/generated/projects/proj_review_1/t/portrait.png",
+        threeViewUrl: "/api/generated/projects/proj_review_1/t/missing.png",
+      },
+    ],
+  });
+}
+
+function base64Of(zip: Uint8Array): string {
+  return Buffer.from(zip).toString("base64");
+}
+
+async function editReviewZip(
+  zipBase64: string,
+  mutate: (doc: ReturnType<typeof parseReviewYaml>) => void,
+): Promise<string> {
+  const files = await readZip(new Uint8Array(Buffer.from(zipBase64, "base64")));
+  const doc = parseReviewYaml(readTextEntry(files, "review.yaml") ?? "");
+  mutate(doc);
+  const entries = [...files.entries()].map(([entryPath, data]) =>
+    entryPath === "review.yaml"
+      ? { path: entryPath, data: new TextEncoder().encode(serializeReviewYaml(doc)) }
+      : { path: entryPath, data },
+  );
+  return base64Of(createZip(entries));
+}
+
+beforeEach(async () => {
+  previousRoot = process.env.COMFYAPP_GENERATED_ROOT;
+  tempRoot = mkdtempSync(path.join(tmpdir(), "review-pkg-"));
+  process.env.COMFYAPP_GENERATED_ROOT = tempRoot;
+  getTestDb().$reset();
+  await seedFixture();
+});
+
+afterEach(() => {
+  if (previousRoot === undefined) {
+    delete process.env.COMFYAPP_GENERATED_ROOT;
+  } else {
+    process.env.COMFYAPP_GENERATED_ROOT = previousRoot;
+  }
+  rmSync(tempRoot, { recursive: true, force: true });
+});
+
+describe("reviewPackage 路由", () => {
+  it("导出评审包：剧本 / CSV / 定稿与草图 / 定妆照 / 空 review.yaml，缺失产物单独报出", async () => {
+    const caller = createCaller(makeCtx());
+    const out = await caller.exportReviewPackage({ projectId: PROJECT_ID });
+    expect(out.fileName).toBe("review-proj_review_1.zip");
+    expect(out.mimeType).toBe("application/zip");
+    expect(out.summary).toEqual({ shots: 2, characters: 1, frames: 1 });
+    expect(out.missingAssets).toEqual(["/api/generated/projects/proj_review_1/t/missing.png"]);
+    const files = await readZip(new Uint8Array(Buffer.from(out.base64, "base64")));
+    expect([...files.keys()].sort()).toEqual([
+      "characters/char-1-portrait.png",
+      "frames/shot-01-final.png",
+      "frames/shot-01-sketch.png",
+      "review.yaml",
+      "script.md",
+      "shots.csv",
+    ]);
+    expect(new TextDecoder().decode(files.get("script.md"))).toContain("雨夜街头");
+    expect(new TextDecoder().decode(files.get("shots.csv"))).toContain("1,雨夜,你好,3");
+    const doc = parseReviewYaml(readTextEntry(files, "review.yaml") ?? "");
+    expect(doc.script.pass).toBeNull();
+    expect(doc.shots.every((shot) => shot.pass === null && shot.rating === null)).toBe(true);
+  });
+
+  it("导入意见：逐条写回既有裁决 / 评分通道，旧版指纹给提示但仍写回", async () => {
+    const caller = createCaller(makeCtx());
+    const exported = await caller.exportReviewPackage({ projectId: PROJECT_ID });
+    const edited = await editReviewZip(exported.base64, (doc) => {
+      doc.script.pass = false;
+      doc.script.note = "开场太慢";
+      doc.script.rating = 3;
+      doc.shots[0]!.pass = false;
+      doc.shots[0]!.note = "重拍雨景";
+      doc.shots[0]!.rating = 2;
+      doc.shots[1]!.pass = true;
+      doc.shots[1]!.note = "";
+      doc.shots[1]!.rating = 5;
+      doc.characters[0]!.pass = true;
+      doc.characters[0]!.note = "定妆通过";
+      doc.characters[0]!.rating = 4;
+    });
+    const result = await caller.importReviewPackage({
+      projectId: PROJECT_ID,
+      zipBase64: edited,
+    });
+    expect(result.stale).toBe(false);
+    expect(result.applied).toEqual({
+      script: true,
+      shotVerdicts: 2,
+      shotRatings: 2,
+      characterVerdicts: 1,
+    });
+    expect(result.errors).toEqual([]);
+    expect(result.notes.join("|")).toContain("剧本评分");
+    expect(result.notes.join("|")).toContain("角色 char-1 的评分");
+    const row = await productionRepository.getForUser(USER_ID, PROJECT_ID);
+    const scriptReview = recordOf(row?.scriptReview);
+    const scriptVerdict = recordOf(scriptReview.humanVerdict);
+    expect(scriptVerdict.pass).toBe(false);
+    expect(scriptVerdict.note).toBe("开场太慢");
+    const shots = recordList(row?.shots);
+    const shot1 = shots.find((shot) => shot.id === "shot-1");
+    const shot2 = shots.find((shot) => shot.id === "shot-2");
+    expect(recordOf(shot1?.humanVerdict)).toMatchObject({
+      pass: false,
+      note: "重拍雨景",
+    });
+    expect(shot1?.humanRating).toBe(2);
+    expect(recordOf(shot2?.humanVerdict).pass).toBe(true);
+    expect(shot2?.humanRating).toBe(5);
+    const characters = recordList(row?.characters);
+    expect(recordOf(characters.find((item) => item.id === "char-1")?.humanVerdict)).toMatchObject({
+      pass: true,
+      note: "定妆通过",
+    });
+
+    // 项目内容变了：同包再导入要报旧版提示，但裁决仍写回
+    await productionRepository.patchContent(USER_ID, PROJECT_ID, {
+      scriptMarkdown: "# 第二版\n改过了。",
+    });
+    const staleResult = await caller.importReviewPackage({
+      projectId: PROJECT_ID,
+      zipBase64: edited,
+    });
+    expect(staleResult.stale).toBe(true);
+    expect(staleResult.warning).toContain("旧版");
+  });
+
+  it("导入意见：未知镜头 / 角色进 errors 不吞，其余条目继续；超长备注截断并说明", async () => {
+    const caller = createCaller(makeCtx());
+    const exported = await caller.exportReviewPackage({ projectId: PROJECT_ID });
+    const edited = await editReviewZip(exported.base64, (doc) => {
+      doc.shots[0]!.pass = true;
+      doc.shots[0]!.note = "长".repeat(260);
+      doc.shots.push({
+        ...doc.shots[0]!,
+        id: "missing-shot",
+        number: 99,
+        note: "找不到",
+      });
+      doc.characters[0]!.pass = false;
+      doc.characters[0]!.note = "换人";
+      doc.characters.push({ ...doc.characters[0]!, id: "missing-char", name: "不存在" });
+    });
+    const result = await caller.importReviewPackage({ projectId: PROJECT_ID, zipBase64: edited });
+    expect(result.applied.shotVerdicts).toBe(1);
+    expect(result.applied.characterVerdicts).toBe(1);
+    expect(result.errors.map((item) => `${item.section}:${item.id}`)).toEqual([
+      "shots:missing-shot",
+      "characters:missing-char",
+    ]);
+    expect(result.notes.join("|")).toContain("超过 200 字");
+    const row = await productionRepository.getForUser(USER_ID, PROJECT_ID);
+    const shots = recordList(row?.shots);
+    const shot1Verdict = recordOf(shots.find((shot) => shot.id === "shot-1")?.humanVerdict);
+    expect(shot1Verdict.note).toHaveLength(200);
+
+    // 去掉不存在条目后其余条目照常写回
+    const fixed = await editReviewZip(exported.base64, (doc) => {
+      doc.characters[0]!.pass = true;
+      doc.characters[0]!.note = "";
+    });
+    const ok = await caller.importReviewPackage({ projectId: PROJECT_ID, zipBase64: fixed });
+    expect(ok.applied.characterVerdicts).toBe(1);
+    expect(ok.errors).toEqual([]);
+  });
+
+  it("导入拒收：缺 review.yaml / 坏 YAML / 项目不一致 / 坏 zip / 无生产数据", async () => {
+    const caller = createCaller(makeCtx());
+    const exported = await caller.exportReviewPackage({ projectId: PROJECT_ID });
+    const files = await readZip(new Uint8Array(Buffer.from(exported.base64, "base64")));
+    const withoutReview = base64Of(
+      createZip(
+        [...files.entries()]
+          .filter(([entryPath]) => entryPath !== "review.yaml")
+          .map(([entryPath, data]) => ({ path: entryPath, data })),
+      ),
+    );
+    expect(
+      (
+        await errorEnvelope(
+          caller.importReviewPackage({ projectId: PROJECT_ID, zipBase64: withoutReview }),
+        )
+      ).message,
+    ).toContain("缺少 review.yaml");
+    const badYaml = await editReviewZip(exported.base64, (doc) => {
+      doc.projectId = "proj_other";
+    });
+    expect(
+      (
+        await errorEnvelope(
+          caller.importReviewPackage({ projectId: PROJECT_ID, zipBase64: badYaml }),
+        )
+      ).message,
+    ).toContain("与当前项目不一致");
+    const broken = base64Of(
+      createZip([
+        {
+          path: "review.yaml",
+          data: new TextEncoder().encode("version: 9\n"),
+        },
+      ]),
+    );
+    expect(
+      (
+        await errorEnvelope(
+          caller.importReviewPackage({ projectId: PROJECT_ID, zipBase64: broken }),
+        )
+      ).message,
+    ).toContain("版本不受支持");
+    expect(
+      (
+        await errorEnvelope(
+          caller.importReviewPackage({ projectId: PROJECT_ID, zipBase64: "not-zip" }),
+        )
+      ).message,
+    ).toContain("ZIP");
+    expect(
+      (
+        await errorEnvelope(
+          caller.importReviewPackage({ projectId: "proj_missing", zipBase64: exported.base64 }),
+        )
+      ).code,
+    ).toBe("PRECONDITION_FAILED");
+    expect(
+      (await errorEnvelope(caller.exportReviewPackage({ projectId: "proj_missing" }))).code,
+    ).toBe("PRECONDITION_FAILED");
+  });
+
+  it("项目包导出 → 导入：新项目 id、产物改写到新目录、原项目与原产物不动", async () => {
+    const caller = createCaller(makeCtx());
+    const exported = await caller.exportProjectPackage({ projectId: PROJECT_ID });
+    expect(exported.fileName).toBe("project-proj_review_1.zip");
+    expect(exported.assets).toBe(3);
+    expect(exported.missingAssets).toEqual(["/api/generated/projects/proj_review_1/t/missing.png"]);
+    const zipFiles = await readZip(new Uint8Array(Buffer.from(exported.base64, "base64")));
+    expect([...zipFiles.keys()].sort()).toEqual([
+      "assets/001-final.png",
+      "assets/002-portrait.png",
+      "assets/004-sketch.png",
+      "manifest.json",
+      "production.json",
+      "project.json",
+    ]);
+    const imported = await caller.importProjectPackage({ zipBase64: exported.base64 });
+    expect(imported.projectId).toMatch(/^proj_[0-9a-f]{16}$/);
+    expect(imported.projectId).not.toBe(PROJECT_ID);
+    expect(imported.name).toBe("测试项目");
+    expect(imported.assetsWritten).toBe(3);
+    expect(imported.missingAssets).toEqual(["/api/generated/projects/proj_review_1/t/missing.png"]);
+    expect(imported.warnings.length).toBe(1);
+    const newProject = await projectRepository.findById(imported.projectId);
+    expect(newProject?.name).toBe("测试项目");
+    const nodes = recordList(newProject?.nodes);
+    const nodeData = recordOf(nodes[0]?.data);
+    expect(nodeData.imageUrl).toMatch(
+      new RegExp(`^/api/generated/projects/${imported.projectId}/package/001-001-final\\.png$`),
+    );
+    const newProduction = await productionRepository.getForUser(USER_ID, imported.projectId);
+    expect(newProduction?.title).toBe("雨夜");
+    const shots = recordList(newProduction?.shots);
+    expect(shots[0]?.imageUrl).toBe(
+      `/api/generated/projects/${imported.projectId}/package/001-001-final.png`,
+    );
+    const written = path.join(
+      generatedRoot(),
+      "projects",
+      imported.projectId,
+      "package",
+      "001-001-final.png",
+    );
+    expect(existsSync(written)).toBe(true);
+    expect(readFileSync(written, "utf8")).toBe("final-bytes");
+    // 原项目 / 原产物仍在
+    const original = await productionRepository.getForUser(USER_ID, PROJECT_ID);
+    const originalShots = recordList(original?.shots);
+    expect(originalShots[0]?.imageUrl).toBe("/api/generated/projects/proj_review_1/t/final.png");
+    expect(existsSync(path.join(tempRoot, "projects/proj_review_1/t/final.png"))).toBe(true);
+  });
+
+  it("项目包导入拒收坏包；项目归属别人时导出 NOT_FOUND", async () => {
+    const caller = createCaller(makeCtx());
+    expect(
+      (await errorEnvelope(caller.importProjectPackage({ zipBase64: "bad-zip" }))).message,
+    ).toContain("ZIP");
+    const emptyZip = base64Of(
+      createZip([{ path: "readme.txt", data: new TextEncoder().encode("x") }]),
+    );
+    expect(
+      (await errorEnvelope(caller.importProjectPackage({ zipBase64: emptyZip }))).message,
+    ).toContain("manifest.json");
+    seedUser(getTestDb(), { id: "user-b", email: "b@test.dev" });
+    const other = createCaller(
+      makeCtx({ user: { id: "user-b", email: "b@test.dev", name: null } }),
+    );
+    expect((await errorEnvelope(other.exportProjectPackage({ projectId: PROJECT_ID }))).code).toBe(
+      "NOT_FOUND",
+    );
+  });
+});

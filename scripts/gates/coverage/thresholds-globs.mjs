@@ -123,6 +123,14 @@ export const COVERAGE_THRESHOLDS = {
     statements: 95,
     branches: 93,
   },
+  /* 评审包 / 项目包域（FR-TM-02）：zip 读写、review.yaml、项目包清单的纯逻辑。
+   * 新增域同批登记（§12.5.3 / §18.6）；数值先按实测向下取整到 5 的倍数，只升不降。 */
+  "src/lib/review-package/**": {
+    lines: 95,
+    functions: 95,
+    statements: 95,
+    branches: 85,
+  },
   // 从「40/35/40/35」抬到实测值：仓储层（`repository-*.ts` 共 12 个模块，
   // 占本目录分母的绝对大头）此前**零覆盖**。补法不是逐个 mock，而是让测试
   // 走 `tests/helpers/test-db.ts` 的**内存 SQLite + 真 Drizzle** —— 这一层的
