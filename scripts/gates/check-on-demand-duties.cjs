@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 「不进钩子的按需档 ⇄ 执行者」的双向判据（供 .githooks/pre-commit 的 D 组调用）
 /**
  * 「**不进钩子**」的那些档，逐条答出「那谁在什么时候跑它」—— 规范见
  * docs/standards/13-提交与-code-review.md §13.5.4（与 §13.5.12 同源）。
@@ -61,7 +60,9 @@ const QUALITY_GATE = path.join(__dirname, "quality-gate.mjs");
 /** 索引行数的下限 —— 静默降级的地板（解析失灵时最容易退化成「0 行、全绿」）。 */
 const MIN_DUTIES = 5;
 
+/** @type {string[]} */
 const problems = [];
+/** @type {string[]} */
 const report = [];
 
 /* ── 读索引（判据自己不许静默降级） ─────────────────────────── */
@@ -77,7 +78,7 @@ function readLedger() {
   try {
     parsed = JSON.parse(fs.readFileSync(LEDGER, "utf8"));
   } catch (error) {
-    problems.push(`索引不是合法 JSON：${error.message}`);
+    problems.push(`索引不是合法 JSON：${error instanceof Error ? error.message : String(error)}`);
     return null;
   }
   const duties = parsed?.duties;
@@ -159,6 +160,7 @@ async function main() {
   const onDemand = onDemandLedgerKeys();
 
   /** 每类事实 → 「它还在不在」的判据。 */
+  /** @param {any} fact */
   const factExists = (fact) => {
     switch (fact?.kind) {
       case "freshness-track": {
@@ -224,6 +226,7 @@ async function main() {
 }
 
 /** 「事实键」的规范写法（`kind` + 标识），用于双向集合比较。 */
+/** @param {any} fact */
 function factKey(fact) {
   switch (fact?.kind) {
     case "freshness-track": {
