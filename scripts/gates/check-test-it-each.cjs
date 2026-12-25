@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:`it.each` 存量棘轮与新增拦截(供 .githooks/pre-commit 的 D 组调用)
 /**
  * 参数化用例：`it.for` ⇄ `it.each` 的新增拦截（**硬闸**）—— 规范见
  * docs/standards/11-测试与可观测性.md §11.15。
@@ -89,10 +88,12 @@ const SITE_RE = new RegExp(`(?<![\\w.$])(${HOSTS.join("|")})\\s*\\.\\s*each\\s*\
  * （这里曾经是自己的 `try { readdirSync } catch { return out }`，那一份把**所有**
  * 错误都吞掉 —— 读不到扫描面也算绿）。
  */
+/** @param {string} dir */
 function walk(dir) {
   return walkForScan(dir, TEST_FILE_RE);
 }
 
+/** @param {string} src @param {number} index */
 function lineOf(src, index) {
   let line = 1;
   for (let i = 0; i < index; i++) {
@@ -111,6 +112,7 @@ function lineOf(src, index) {
  * mask 之后 `from "vitest"` 会变成 `from` + 一串空格，于是每一份用例都「没导入」、
  * 判据静默返回 0 处 —— 形同不在跑（同 `check-test-waitfor.cjs` 踩过的那个坑）。
  */
+/** @param {string} raw */
 function importsVitestHosts(raw) {
   for (const m of raw.matchAll(/import\s*\{[^}]*\}\s*from\s*["'][^"']+["']/g)) {
     if (!/from\s*["']vitest["']/.test(m[0])) {
@@ -130,6 +132,7 @@ function importsVitestHosts(raw) {
  * 扫一个文件，返回它命中的站点；文件在「列目录 → 读内容」之间消失时返回 `null`。
  * @returns {{line:number,text:string}[]|null}
  */
+/** @param {string} abs */
 function scanFile(abs) {
   /* 消失 → `null` = 这一轮没读到，计数进结论行。现场（`tests/global-setup-cleanup.test.ts`
    * 造的 `.setup-cleanup-probe-*.test.tsx`）、两种消失窗口、「只降级 ENOENT」与
@@ -185,7 +188,9 @@ function main() {
       `[test-it-each] 盘点：${total} 处 / ${sites.size} 份文件。${vanishedNote(vanished)}`,
     );
     for (const [rel, list] of [...sites.entries()].sort()) {
-      console.log(`  · ${rel}: ${list.length} 处（第 ${list.map((s) => s.line).join(",")} 行）`);
+      console.log(
+        `  · ${rel}: ${list.length} 处（第 ${list.map((/** @type {any} */ s) => s.line).join(",")} 行）`,
+      );
     }
     return 0;
   }
@@ -210,7 +215,7 @@ function main() {
       console.error(
         `  · ${rel}: ${list.length} 处\n${list
           .slice(0, 8)
-          .map((s) => `      ${s.line}: ${s.text}`)
+          .map((/** @type {any} */ s) => `      ${s.line}: ${s.text}`)
           .join("\n")}`,
       );
     }
