@@ -1,3 +1,4 @@
+/* sequential-await: 对象归属链要按最具体到上层顺序回溯，后一步依赖前一步解析出的 id */
 import "server-only";
 
 import { eq, or } from "drizzle-orm";
