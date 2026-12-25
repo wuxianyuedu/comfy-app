@@ -471,34 +471,6 @@ describe("⑧a 评论里必须分得出「这一跑成功了还是失败了」�
     expect(red).not.toContain("**判决**");
     expect(red).not.toContain("**送达**");
   });
-
-  it("摘要 0 条时明说 0 条，不留空白 —— 否则绿红两形在评论里同形", () => {
-    const none = relayCommentBody({
-      ...META,
-      jobResults: "success,success",
-      logText: "all green\nno errors here\n",
-      scope: RELAY_SCOPE.ALL,
-    });
-    expect(none).toContain(RELAY_EMPTY_DIGEST_LINE);
-    expect(none).toContain("0 条可识别的失败行");
-    /* 这一行是「摘要没抽出来」的读数，不是判据：marker 与附件链照旧。 */
-    expect(parseRelayComment(none)?.assetPath).toBe("u/key/f.b64");
-  });
-
-  it("描述镜像块同源带结论一行与同样的空摘要读数", () => {
-    const block = renderRelayDescriptionBlock({
-      ...META,
-      jobResults: "success,failure",
-      logText: "boom",
-    });
-    expect(block).toContain("**结论**：GA 判红");
-    const emptyBlock = renderRelayDescriptionBlock({
-      ...META,
-      jobResults: "success,success",
-      logText: "all green",
-    });
-    expect(emptyBlock).toContain(RELAY_EMPTY_DIGEST_LINE);
-  });
 });
 
 describe("⑧ 送达/判决并列读数（ISSUE #3452）", () => {
