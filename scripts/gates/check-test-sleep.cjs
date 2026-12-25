@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:测试层裸 sleep 的用量(供 .githooks/pre-commit 的 D 组调用)
 /**
  * 测试层「赌时间」的裸 `sleep` —— 规范见 docs/standards/11-测试与可观测性.md §11.14。
  *
@@ -188,11 +187,13 @@ const SLEEP_OK_RE = /\/\/\s*sleep-ok\s*[：:]\s*(?<reason>\S.*)/;
  * `check-test-waitfor.cjs` / `check-test-it-each.cjs` / `check-annotate-consumer.cjs`
  * 逐字同形，四处私有副本的含义（改一处漏三处）由 `tests/gate-scan-read.test.ts` 收口。
  */
+/** @param {string} dir */
 function walk(dir) {
   return walkForScan(dir, TEST_FILE_RE);
 }
 
 /** 第几行（1 起）：数到某个字符偏移为止的换行数。 */
+/** @param {string} src @param {number} index */
 function lineOf(src, index) {
   let n = 1;
   for (let i = 0; i < index; i++) {
@@ -220,8 +221,8 @@ function nearbySleepOk(raw, siteIndex) {
   /* ① 行尾注释 */
   const ownLine = lines[line - 1] ?? "";
   const tail = ownLine.match(SLEEP_OK_RE);
-  if (tail) {
-    return tail.groups?.reason.trim() ?? "";
+  if (tail?.groups?.reason) {
+    return tail.groups.reason.trim();
   }
   /* ② 向上走。**能跨过「包着我的那一句的开头」** —— 站点常常长这样：
    *
@@ -239,13 +240,13 @@ function nearbySleepOk(raw, siteIndex) {
    * （`foo(` / `=> (` / `],` 这类）。遇到别的就断。
    */
   for (let i = line - 2; i >= 0 && i >= line - 8; i--) {
-    const t = lines[i].trim();
+    const t = (lines[i] ?? "").trim();
     if (!t) {
       continue;
     }
     const hit = t.match(SLEEP_OK_RE);
-    if (hit) {
-      return hit.groups?.reason.trim() ?? "";
+    if (hit?.groups?.reason) {
+      return hit.groups.reason.trim();
     }
     const isComment = t.startsWith("//") || t.startsWith("*") || t.startsWith("/*");
     /* 续行：以 \`(\` / \`,\` / \`[\` / \`{\` 收尾 —— 它不构成一条独立语句。 */
@@ -359,7 +360,9 @@ function main() {
   if (REPORT_ONLY) {
     console.log(`[test-sleep] 盘点：裸 sleep ${liveTotal} 处 / 声明豁免 ${exemptTotal} 处。`);
     for (const [rel, sites] of [...live.entries()].sort()) {
-      console.log(`  · ${rel}: ${sites.length} 处（第 ${sites.map((s) => s.line).join(",")} 行）`);
+      console.log(
+        `  · ${rel}: ${sites.length} 处（第 ${sites.map((/** @type {{line:number}} */ s) => s.line).join(",")} 行）`,
+      );
     }
     return 0;
   }
@@ -390,7 +393,7 @@ function main() {
     console.error(
       `  · ${rel}: ${sites.length} 处\n${sites
         .slice(0, 6)
-        .map((s) => `      ${s.line}: ${s.text}`)
+        .map((/** @type {{line:number,text:string}} */ s) => `      ${s.line}: ${s.text}`)
         .join("\n")}${sites.length > 6 ? `\n      …另有 ${sites.length - 6} 处` : ""}`,
     );
   }

@@ -150,11 +150,6 @@
       "reason": "提交门槛脚本:用例的环境档与「环境早退」形态(供 .githooks/pre-commit 调用)"
     },
     {
-      "path": "scripts/gates/check-test-sleep.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:测试层裸 sleep 的用量(供 .githooks/pre-commit 的 D 组调用)"
-    },
-    {
       "path": "scripts/gates/check-theme-colors.cjs",
       "kind": "判据执行者",
       "reason": "主题色扫描（供 .githooks/pre-commit 与 CI 调用）"
