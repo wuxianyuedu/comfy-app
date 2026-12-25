@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 品牌浅底用法的判据（供 .githooks/pre-commit 调用；口径见规范 03 §3.6.5）
 /**
  * 品牌浅底（`bg-primary-soft` / `bg-accent-soft`）只能当**记号**，不能当**面**。
  *
@@ -132,6 +131,7 @@ const MARK_USE_RE = new RegExp(
 );
 
 /** 相对仓库根的 POSIX 路径。 */
+/** @param {string} abs */
 function relOf(abs) {
   return path.relative(ROOT, abs).split(path.sep).join("/");
 }
@@ -161,6 +161,7 @@ function main() {
   }
 
   const files = collectFiles();
+  /** @type {string[]} */
   const items = [];
   let vanished = 0;
   let alphaHits = 0;

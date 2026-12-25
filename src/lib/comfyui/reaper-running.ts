@@ -27,9 +27,9 @@ import {
   isTaskClaimedInProcess,
   queueEntries,
   reaperOwner,
+  reaperRunningStaleMs,
   reaperState,
   resolveTaskRepo,
-  RUNNING_STALE_MS,
   RUNNING_TICK_CAP,
   type TaskRepoForReaper,
 } from "./reaper-core";
@@ -40,8 +40,9 @@ export async function reapStaleRunningTasks(): Promise<void> {
     return;
   }
   const owner = reaperOwner();
+  const staleMs = reaperRunningStaleMs();
   try {
-    const cutoff = new Date(Date.now() - RUNNING_STALE_MS);
+    const cutoff = new Date(Date.now() - staleMs);
     const stale = await taskRepository.listStaleRunning(cutoff, RUNNING_TICK_CAP, owner);
     if (stale.length === 0) {
       return;
@@ -63,7 +64,7 @@ export async function reapStaleRunningTasks(): Promise<void> {
      * 「等下一轮」的资格，否则它们会在很久以后被一次无关的登记误判。 */
     reaperState.noPromptSeen = noPromptThisRound;
     logger.warn(
-      `[comfyui] reaper(running): checked ${stale.length} stale RUNNING task(s) (older than ${RUNNING_STALE_MS / 1000}s)`,
+      `[comfyui] reaper(running): checked ${stale.length} stale RUNNING task(s) (older than ${staleMs / 1000}s)`,
     );
   } catch (error) {
     logger.warn(`[comfyui] ${sqliteAwareErrorText(error, "reapStaleRunningTasks 失败")}`);

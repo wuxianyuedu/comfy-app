@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 选中态形状的判据（供 .githooks/pre-commit 调用；口径见规范 03 §3.6.6）
 /**
  * 选中态用**框**，不用品牌色**当底**。
  *
@@ -144,6 +143,7 @@ const TONE_ALLOW = new Set([
 ]);
 
 /** 相对仓库根的 POSIX 路径。 */
+/** @param {string} abs */
 function relOf(abs) {
   return path.relative(ROOT, abs).split(path.sep).join("/");
 }
@@ -173,6 +173,7 @@ function main() {
   }
 
   const files = collectFiles();
+  /** @type {string[]} */
   const items = [];
   let vanished = 0;
 

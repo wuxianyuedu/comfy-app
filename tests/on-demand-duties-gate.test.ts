@@ -166,6 +166,14 @@ function ledgerDuties(overrides: { extra?: Array<DutyRow> } = {}): {
         executor: "pnpm check:mirror-attendance",
       },
       {
+        /* 同上：跟着真 `quality-gate.mjs` 的 `executorHostStability`（`run: false`）走。 */
+        id: "executor-host-stability",
+        name: "执行器宿主稳定性出勤",
+        notInHook: "读本地日志与任务库，回答运行期稳定性而非本次改动形态",
+        fact: { kind: "gate-not-in-all", gate: "executorHostStability" },
+        executor: "pnpm check:executor-host-stability",
+      },
+      {
         /* 同上：跟着真 `quality-gate.mjs` 的 `secretsHistory`（`run: false`）走
          * （ISSUE #5481）。全历史扫描与本次提交无关、且要外部 gitleaks 二进制。 */
         id: "secrets-history",

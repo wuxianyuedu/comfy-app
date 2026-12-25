@@ -36,13 +36,20 @@ export const EXECUTOR_ENV_KEY = "COMFY_EXECUTOR";
  * `unknown` 非 null 时表示「这是用户写下的、我们认不出的值」——判决仍然走
  * inline，但调用方必须留一行可见提示（规范硬规则 4）。
  *
+ * `raw` 为 null/undefined = 这个 key **根本没给**（不是显式空值）：按调用方
+ * 声明的 `defaultMode` 取默认。显式空串仍是「我要关掉」⇒ inline。桌包把
+ * `defaultMode` 设为 `host`，是 host 档转正后「不设开关 = host」的落点；
+ * dev / launcher 不传时默认仍是 inline（保持既有行为）。
+ *
  * @param {unknown} raw
+ * @param {{ defaultMode?: "host" | "inline" }} [options]
  * @returns {{ mode: "host" | "inline", unknown: string | null }}
  */
-export function normalizeExecutorMode(raw) {
-  const value = String(raw ?? "")
-    .trim()
-    .toLowerCase();
+export function normalizeExecutorMode(raw, { defaultMode = "inline" } = {}) {
+  if (raw === null || raw === undefined) {
+    return { mode: defaultMode === "host" ? "host" : "inline", unknown: null };
+  }
+  const value = String(raw).trim().toLowerCase();
   if (value === "host") {
     return { mode: "host", unknown: null };
   }
@@ -65,7 +72,7 @@ export function normalizeExecutorMode(raw) {
  * 给了空值」在两侧都判 inline。
  *
  * @param {{ procEnv?: Record<string, string | undefined>, envFilePath?: string }} [options]
- * @returns {string}
+ * @returns {string | null} null = key 根本没给（与显式空串区分）
  */
 export function readExecutorEnvRaw({
   procEnv = process.env,
@@ -77,21 +84,24 @@ export function readExecutorEnvRaw({
   }
   try {
     if (!fs.existsSync(envFilePath)) {
-      return "";
+      return null;
     }
-    return parseEnvFile(fs.readFileSync(envFilePath, "utf8")).get(EXECUTOR_ENV_KEY) ?? "";
+    return parseEnvFile(fs.readFileSync(envFilePath, "utf8")).get(EXECUTOR_ENV_KEY) ?? null;
   } catch {
     // 读不到 .env 不致命：按「未设」处理，与 host 侧 DATABASE_URL 那条同形。
-    return "";
+    return null;
   }
 }
 
 /**
  * 一步到位：读值 + 归一化。launcher 与 host 脚本都用它。
  *
- * @param {{ procEnv?: Record<string, string | undefined>, envFilePath?: string }} [options]
+ * @param {{ procEnv?: Record<string, string | undefined>, envFilePath?: string,
+ *           defaultMode?: "host" | "inline" }} [options]
  * @returns {{ mode: "host" | "inline", unknown: string | null }}
  */
 export function resolveExecutorMode(options = {}) {
-  return normalizeExecutorMode(readExecutorEnvRaw(options));
+  return normalizeExecutorMode(readExecutorEnvRaw(options), {
+    defaultMode: options.defaultMode ?? "inline",
+  });
 }

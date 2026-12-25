@@ -274,6 +274,14 @@ const ZERO_CONSUMER: Record<string, string> = {
     "资产的反向引用查询已落地（ISSUE #5215，供「被 N 集引用」提示），面板的引用详情还没接；接面板时删掉本登记。",
   "project.get":
     "画布加载目前从 `project.list` 的行里取 nodes/edges（`lib/project-canvas/canvas-store.ts`），这条按 id 的单读口还没有入口用它。要么把画布改成按需单读（比 list 省），要么删口。",
+  "reviewPackage.exportReviewPackage":
+    "FR-TM-02 评审包导出口已落地（服务端 tRPC），项目菜单的「导出评审包」按钮尚未接；接入口时删掉本登记。",
+  "reviewPackage.importReviewPackage":
+    "FR-TM-02 评审包导入口已落地（服务端 tRPC，逐条转调 run 既有裁决通道），项目菜单的「导入评审意见」按钮尚未接；接入口时删掉本登记。",
+  "reviewPackage.exportProjectPackage":
+    "FR-TM-02 项目打包导出口已落地（服务端 tRPC），项目菜单的「导出项目包」按钮尚未接；接入口时删掉本登记。",
+  "reviewPackage.importProjectPackage":
+    "FR-TM-02 项目包导入口已落地（服务端 tRPC，导入为新项目 id 且不改原产物），项目菜单的「导入项目包」按钮尚未接；接入口时删掉本登记。",
 };
 
 /** 登记表长度的棘轮上限（**只许降**）：变长的唯一合法路径是先记进台账 E3′。 */

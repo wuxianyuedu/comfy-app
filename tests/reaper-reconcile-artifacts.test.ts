@@ -62,7 +62,9 @@ function staleRow(id: string, promptId: string): StaleRow {
 }
 
 const listStaleUnownedQueued = vi.fn(() => Promise.resolve([]));
-const listStaleRunning = vi.fn(() => Promise.resolve([] as Array<StaleRow>));
+const listStaleRunning = vi.fn<
+  (cutoff: Date, take: number, owner?: "inline" | "host") => Promise<Array<StaleRow>>
+>(() => Promise.resolve([]));
 const finalizeFailure = vi.fn(() => Promise.resolve("written" as const));
 const finalizeFromReaper = vi.fn(() => Promise.resolve("written" as const));
 /* #4604 起的另外两条 seam：本文件的判决矩阵不经过它们，给空实现占位。 */
@@ -120,6 +122,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  configureReaper({ owner: "inline", taskRepo: reaperRepo, runningStaleMs: 60_000 });
   vi.unstubAllGlobals();
 });
 
@@ -136,6 +139,30 @@ describe("reaper 对账恢复（#4607）", () => {
     expect(completeMock).toHaveBeenCalledWith("rec-succ", "p-succ");
     /* 只写状态的那条旧路径不得再被成功判决走到。 */
     expect(finalizeFromReaper).not.toHaveBeenCalled();
+  });
+
+  it("宿主重启即时接管：host 片 runningStaleMs=0 时，新鲜 RUNNING 行也按 promptId 对账恢复", async () => {
+    configureReaper({ owner: "host", taskRepo: reaperRepo, runningStaleMs: 0 });
+    const fresh = {
+      ...staleRow("rec-host-fresh", "p-host"),
+      createdAt: new Date(Date.now() - 5000),
+    };
+    listStaleRunning.mockResolvedValueOnce([fresh]);
+    stubHistory({
+      "p-host": { status: { status_str: "success", messages: [] }, outputs: {} },
+    });
+
+    await reapStaleRunningTasks();
+
+    expect(listStaleRunning).toHaveBeenCalled();
+    const cutoffArg: unknown = listStaleRunning.mock.calls.at(-1)?.[0];
+    expect(cutoffArg).toBeInstanceOf(Date);
+    if (!(cutoffArg instanceof Date)) {
+      throw new Error("cutoff 不是 Date");
+    }
+    expect(cutoffArg.getTime()).toBeGreaterThan(Date.now() - 10_000);
+    expect(completeMock).toHaveBeenCalledTimes(1);
+    expect(completeMock).toHaveBeenCalledWith("rec-host-fresh", "p-host");
   });
 
   it("对账判 FAILED（execution_error）→ 仍走 finalizeFromReaper，不触发产物恢复", async () => {

@@ -1432,15 +1432,22 @@
 
 #### FR-QE-02 执行器 inline / host 两档
 
-- 状态：灰度（开关默认 inline）
-- 需求：ComfyUI 执行可分两档：inline（应用进程内调度，默认）与
-  host（独立宿主进程，`COMFY_EXECUTOR=host` 开启）。
-- 行为与验收：开关只认壳进程继承的环境变量；不写开关 = inline，
-  与灰度前逐字相同；派发循环只有一个实现（`executor-dispatch.ts`），
-  不存在两条 pull；host 侧宿主是 `scripts/executor-host.mjs`。
+- 状态：已上线（桌包默认 host，inline 显式回退）
+- 需求：ComfyUI 执行可分两档：inline（应用进程内调度）与 host（独立宿主进程）；
+  桌包（`standalone-runtime.mjs`）默认 host，显式 `COMFY_EXECUTOR=inline`（或空串）
+  回退；dev 入口默认 inline，显式 `COMFY_EXECUTOR=host` 开启。
+- 行为与验收：开关只认进程环境变量（桌包含壳进程继承的环境变量；载荷无 `.env`）；
+  不设开关时桌包走 host、dev 走 inline；派发循环只有一个实现
+  （`executor-dispatch.ts`），不存在两条 pull；host 侧宿主是
+  `scripts/executor-host.mjs`，由 `scripts/launcher-core/executor-host-supervisor.mjs`
+  监督——宿主退出即按退避重启并写重启读数，新宿主 boot 后按 promptId 向 ComfyUI
+  接管在飞 `RUNNING` 任务（成功恢复产物、失败落终态、仍在跑保持 RUNNING 逐拍复核），
+  不降级回 inline；`pnpm check:executor-host-stability` 按三态出勤形状读最近 N 天
+  宿主启动与 host 片任务收口（默认 3 天；0 出勤 / 1 缺勤 / 2 未校验）。
 - 落点：`src/lib/comfyui/executor-mode.ts`、
   `src/lib/comfyui/executor-dispatch.ts`、`scripts/executor-host.mjs`、
-  `docs/guide-executor-host.md`
+  `scripts/launcher-core/executor-host-supervisor.mjs`、
+  `scripts/gates/check-executor-host-stability.mjs`、`docs/guide-executor-host.md`
 
 #### FR-QE-03 任务归属
 
@@ -3633,11 +3640,24 @@
 
 #### FR-TM-02 本机形态内先行能力：评审包导出 / 导入意见、项目打包
 
-- 状态：计划中
+- 状态：部分上线（服务端评审包 / 项目包的导出与导入已上线；项目菜单的界面按钮待接）
 - 需求：不引入多用户即可在团队间交换评审意见与整个项目包。
-- 行为与验收：导出评审包含镜头 / 审批 / 批注，导入意见可回读且不覆盖原产物；
-  项目包导入导出复用既有项目 / 资产出口，不另起一套序列化；每项拆独立实施单后再改状态。
-- 落点：`docs/product/team-architecture-roadmap.md` §3（阶段 ①）；实施单另立。
+- 行为与验收：
+  - `reviewPackage.exportReviewPackage` 导出 zip：`script.md`、`shots.csv`（镜号 / 描述 / 台词 / 时长）、
+    `frames/`（逐镜定稿图与草图）、`characters/`（角色定妆照与三视图）、`review.yaml`（script / shots /
+    characters 三段，每条带 `pass` / `note` / `rating` 空表），并写入项目内容指纹（`fnv1a64:`）；读不到的
+    产物记入 `missingAssets`，不阻断其余条目。
+  - `reviewPackage.importReviewPackage` 解析 `review.yaml`（坏格式拒收，项目 id 不一致拒收），逐条转调
+    `run` 路由既有 `setHumanVerdict` / `setHumanRating` / `setScriptHumanVerdict`，不新造裁决写入口；
+    项目指纹变化时返回 `stale` 与旧版提示但仍写回；未知镜头 / 角色只进 `errors` 不中断其他条目；角色与
+    剧本评分没有既有写入通道时在 `notes` 里明说忽略，超长备注截断写回并说明。
+  - `reviewPackage.exportProjectPackage` 导出 `manifest.json` + `project.json` + `production.json` +
+    `assets/`（项目与生产数据里引用的全部产物）；`reviewPackage.importProjectPackage` 新建独立项目 id，
+    资产写到新项目目录并改写节点与 production 里的产物地址，原项目与原产物不动。
+  - 全程不引入登录、用户、角色或共享存储；`db-backup` 只做整库 / 整应用备份，不当作单项目包复用。
+- 落点：`src/lib/review-package/**`、`src/server/api/routers/review-package.ts`、`src/server/api/root.ts`；
+  用例 `src/lib/review-package/review-package.test.ts`、`src/server/api/routers/review-package.test.ts`；
+  `docs/product/team-architecture-roadmap.md` §3（阶段 ①）、`docs/product/feature-catalog.md` §2.25。
 
 #### FR-TM-03 RBAC 六角色与对象级权限
 

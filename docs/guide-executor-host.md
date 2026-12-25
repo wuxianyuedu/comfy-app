@@ -1,7 +1,10 @@
 # ComfyUI 执行器独立宿主（COMFY_EXECUTOR）使用指南
 
 > 一句话：把「驱动 ComfyUI 跑生成任务」的那条执行链从 Next 进程里搬出来，放进一个
-> 由启动编排器（`scripts/dev-launcher.mjs`）管理的独立 Node 进程（executor-host）。
+> 由启动编排器（`scripts/dev-launcher.mjs`）或桌包运行入口管理的独立 Node 进程
+> （executor-host）；宿主由 `scripts/launcher-core/executor-host-supervisor.mjs`
+> 监督，退出即重启。**桌包默认 host**，显式 `COMFY_EXECUTOR=inline` 回退；dev 默认
+> 仍是 inline。
 > 设计依据与分阶段状态见
 > [P3 §5 ADR](superpowers/specs/2026-09-26-p3-phase2-executor-host-design.md)（§13 实施增补）。
 
@@ -17,10 +20,15 @@ host 模式下任务状态全部经 SQLite 交换（进度 / 日志 / 终态由�
 ≤3s 短轮询读库），于是：
 
 1. **重启 Next 不打断生成**——任务在 host 进程里继续跑；
-2. **崩溃可恢复**——host 挂了，下次启动按 Q2 语义扫表对账收孤儿（不永久卡「生成中」）；
+2. **崩溃可恢复**——宿主退出由监督者立即重启，新宿主 boot 时按 promptId 向 ComfyUI
+   接管在飞任务、扫表对账收孤儿（不永久卡「生成中」）；
 3. 为后续把 film 等长流程编排也搬出 Next（Phase 5）打好地基。
 
 ## 怎么开（dev）
+
+> dev 入口（`dev-launcher.mjs` / `dev.mjs` / `start.mjs`）**默认仍是 inline**；
+> 桌包（`standalone-runtime.mjs`）默认 host。下面的开关在 dev 是显式启用 host，
+> 在桌包则用于显式回退 `inline`。
 
 1. 设开关（二选一，两种给法都生效）：
    - shell：`$env:COMFY_EXECUTOR = "host"`（POSIX 用 `export`）；
@@ -50,13 +58,14 @@ host 模式下任务状态全部经 SQLite 交换（进度 / 日志 / 终态由�
 > `log/current/services/executor-host.log` 有没有 `mode=runtime`。
 
 3. 确认起来了（两处证据）：
-   - launcher 控制台：`executor-host 已启动（PID …，COMFY_EXECUTOR=host 灰度中…）`；
+   - launcher 控制台：`executor-host 已启动（supervisor PID …，COMFY_EXECUTOR=host；宿主退出自动重启并接管在飞任务…）`；
    - `log/current/services/executor-host.log` 尾部：`mode=runtime` →
      `runtime inject-ok seams=…` → `runtime q2-scan hostShardQueued=…`。
 4. 正常用工坊 / 工作流库点「运行」即可；界面观感与 inline 一致（进度 / 日志 /
    产物经 DB 短轮询送达，粒度 ≤3s）。
 
-**回退**：把 `COMFY_EXECUTOR` 删掉或改回 `inline`，重启 launcher——行为与灰度前
+**回退**：dev 把 `COMFY_EXECUTOR` 删掉或改回 `inline`、桌包显式设
+`COMFY_EXECUTOR=inline`（或显式空串），重启入口——走 inline 路径，行为与转正前
 逐字相同。
 
 ## 桌面包（app.exe / 预构建壳）：宿主件已随包，standalone 入口也会起它
@@ -72,8 +81,9 @@ TS 源。于是「产物里没有 tsx、没有 TS 源」不再是障碍，也**�
 追踪恰好把 `src/**` 带进产物」那条噪声（规范 §7.2）——两条通道互不依赖，缺预编译件
 会以 `boot FAILED` 大声失败而不是静默退化。
 
-**桌包里设 `COMFY_EXECUTOR=host` 从 3-E2b 起真的会执行任务**（ISSUE #1216 收口）。
-中间那一层是 3-E2a 接通的 standalone 运行入口：`tauri.conf.json` 声明
+**桌包的默认执行形态是 host**（不设 `COMFY_EXECUTOR` 即 host，显式 `inline` 才回退），
+standalone 运行入口负责装配与拉起。中间那一层是 3-E2a 接通的 standalone 运行入口：
+`tauri.conf.json` 声明
 `bundle.resources: ["static/"]`，壳经 Node sidecar 起的不是 `server.js` 而是
 `scripts/standalone-runtime.mjs`（装配运行期 env、首启建表、带起 server，再按开关带起
 宿主；八层断点与实测见规范 §7.6）。宿主与 server 因此是**同父兄弟**——都是壳的孙子，
@@ -82,18 +92,21 @@ TS 源。于是「产物里没有 tsx、没有 TS 源」不再是障碍，也**�
 桌包侧与 dev 的三点差别：
 
 1. **开关的常规来源是壳进程继承的环境变量**。分发产物里**没有** `.env`（硬规则 17 剥掉
-   了），所以桌包的正常路径就是：系统环境变量，或
-   `$env:COMFY_EXECUTOR="host"; & "<安装目录>\ComfyAPP.exe"`。判据不另写一份：入口调的
-   还是 `resolveExecutorMode()`（ADR §14 D5 的唯一定义），`" host "` 这类值同样被归一化成
-   host。它保留的那一层「进程 env 里没有再看 `.env`」在桌包里也仍然生效——只是那份文件
-   得用户自己往安装目录放；**别把它当常规入口**，载荷里根本没有它，写进文档会让人以为
-   桌包与 dev 的给法完全同形。
+   了），所以桌包的正常路径就是：不设 = host；需要回退时设 `COMFY_EXECUTOR=inline`
+   （或 `$env:COMFY_EXECUTOR="inline"; & "<安装目录>\ComfyAPP.exe"`）。判据不另写一份：
+   入口调的还是 `resolveExecutorMode()`（ADR §14 D5 的唯一定义），`" host "` / `" inline "`
+   同样被归一化。它保留的那一层「进程 env 里没有再看 `.env`」在桌包里也仍然生效——只是
+   那份文件得用户自己往安装目录放；**别把它当常规入口**，载荷里根本没有它。
 2. **看的是入口日志，不是 launcher 控制台**（桌包没有 launcher）。壳日志里三行按顺序：
    `executor mode=host` → `host pid=… out=… err=…` → 之后 `log/current/services/` 里宿主的
    `boot pid=` / `mode=runtime` / `runtime inject-ok`。
-3. **宿主退出不会带走应用**：入口打一行 `host exited code=…`，server 继续跑，任务留在
-   队列（#1204 之后的既定语义）。**既不降级回 inline、也不自动重启**——降级会让已经写成
-   host 归属的行变成没人领的孤儿，重启会把「起不来的宿主」掩盖成「慢」。
+3. **宿主退出不会带走应用，也不会降级**：监督者在同一棵进程树里重启宿主，重启读数落在
+   `executor-host-stdout-*.log` 与 `executor-host.log`（`host exited pid=… code=…`、
+   `starting host attempt=…`）；server 继续跑。新宿主 boot 后立刻按 promptId 向 ComfyUI
+   接管在飞任务：`/history` 已成功 → 恢复产物并收口 `SUCCEEDED`；执行报错或 `/history`
+   与 `/queue` 都查不到 → `FAILED`；仍在 `/queue` → 保持 `RUNNING` 并逐拍复核。没有
+   `prompt_id` 的在飞行由连续两轮对账判 `FAILED`。**不会降级回 inline**（那会让 host 归属行
+   变成没人领的孤儿）。
 4. **真出图需要一个 comfy-cli 的 Python 解释器**（桌包不随包 Python，实测）：载荷里既没有
    Python 也没有 comfy-cli（那是百 MB 级的环境，不该随包）。落法与 ComfyUI 本体同一条形态
    ——**用户自备 + 设置页指路径**：「设置 → 创作后端 → comfy-cli 解释器」填一个装好
@@ -112,22 +125,23 @@ TS 源。于是「产物里没有 tsx、没有 TS 源」不再是障碍，也**�
 
 **没起宿主时的三种定性**（都从壳日志读，不用猜）：
 
-| 现象                                  | 判据                                        | 含义                                                                                      |
-| ------------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| 连 `executor mode=` 都没有            | 壳起的还是 `server.js`（旧载荷 / 没重编壳） | 重跑 `node scripts/build-desktop.mjs` 并 `pnpm tauri build`                               |
-| `executor mode=inline`                | 开关没传到壳进程                            | 用系统环境变量或上面那条命令式起法（载荷里没有 `.env`，那一层回读要用户自己放文件才成立） |
-| `host SKIPPED: no …executor-host.mjs` | 设了 host 而载荷缺宿主件                    | 装配被跳过或被剪枝误删（§7.4 / §7.6 的必备件判据）                                        |
+| 现象                                  | 判据                                           | 含义                                                                                      |
+| ------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| 连 `executor mode=` 都没有            | 壳起的还是 `server.js`（旧载荷 / 没重编壳）    | 重跑 `node scripts/build-desktop.mjs` 并 `pnpm tauri build`                               |
+| `executor mode=inline`                | 显式回退或壳进程继承了 `COMFY_EXECUTOR=inline` | 删除该环境变量重启即回到桌包默认 host（载荷里没有 `.env`，回读要用户自己放文件才成立）    |
+| `host SKIPPED: no …executor-host.mjs` | 载荷缺宿主入口或监督者入口                     | 装配被跳过或被剪枝误删（§7.4 / §7.6 的必备件判据）；重跑 `node scripts/build-desktop.mjs` |
 
-分发口径：桌包与 dev 一样仍是**灰度**——不写这个开关 = inline，行为与灰度前逐字相同。
+分发口径：**桌包默认 host**（未设 `COMFY_EXECUTOR` = host；`inline` / 空串为显式回退）；
+dev 入口默认仍是 inline，需显式开启 host。
 
 ## 日志与状态去哪看
 
-| 通道           | 位置                                                                  | 内容                                                                        |
-| -------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| host 编排日志  | `log/current/services/executor-host.log`                              | boot / 心跳 / `claim-dispatched` / `cancel-reaped` / boot FAILED            |
-| host pino 通道 | `log/current/services/executor-host-{stdout,stderr}-<启动时间戳>.log` | 执行链内部日志（含 reaper / 进度回写）                                      |
-| 执行 trace     | `log/current/comfyui/comfyui-trace-host.log`                          | cli 事件 / WS 事件 / history 对账（与 inline 的 trace 分文件，不互串）      |
-| 任务真相       | `db.sqlite` 的 `task` 行                                              | `claimedBy`（归属）、`status/progress/progressNode`、`logs`、`resultImages` |
+| 通道           | 位置                                                                  | 内容                                                                              |
+| -------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| host 编排日志  | `log/current/services/executor-host.log`                              | boot / 心跳 / `claim-dispatched` / `cancel-reaped` / boot FAILED / 监督者重启读数 |
+| host pino 通道 | `log/current/services/executor-host-{stdout,stderr}-<启动时间戳>.log` | 执行链内部日志（含 reaper / 进度回写）                                            |
+| 执行 trace     | `log/current/comfyui/comfyui-trace-host.log`                          | cli 事件 / WS 事件 / history 对账（与 inline 的 trace 分文件，不互串）            |
+| 任务真相       | `db.sqlite` 的 `task` 行                                              | `claimedBy`（归属）、`status/progress/progressNode`、`logs`、`resultImages`       |
 
 ## 行为语义速查
 
@@ -188,12 +202,15 @@ TS 源。于是「产物里没有 tsx、没有 TS 源」不再是障碍，也**�
   所以那一格空、但现场不缺（读数与判据见 ADR §27）。「主模型」= 从 `execPayload` 现认（库里只有它是
   执行侧一定会写的，`workflowSnapshot` 要到成功收口才落）。comfy-cli 完整原文由执行侧
   在收口时整包写一次进 `rawCli` 列，所以 host 的任务也点得开。
-- **崩溃恢复**：host 被杀 → 在飞 comfy-cli 随进程组整树回收（launcher 语义）；
-  遗留 RUNNING 行由 reaper 对账收口。reaper 的启动点是**两处显式调用**（Phase 4-A2
-  起，不再靠模块加载自启）：Next 侧 = `src/instrumentation.ts` 的 nodejs 分支，
-  host 侧 = `scripts/executor-host.mjs` 注入链之后的 `startReaper()`；起表即首扫
-  就是 Q2 对账，之后两进程各自按 30s 常驻——**RUNNING** 那条按片对账（分片判据见上），
-  **QUEUED** 那条只判无主行（见下）。
+- **崩溃恢复**：host 被杀 → 监督者（`executor-host-supervisor.mjs`）退出即重启，新宿主
+  拿到 `-rN` 的 boot id；旧宿主遗留的 `RUNNING` 行由 host 片 reaper **取消 60s 年龄门槛**
+  （`runningStaleMs: 0`）立刻按 promptId 向 ComfyUI 对账：成功走 `complete()` 恢复产物，
+  报错 / 查不到落 `FAILED`，仍在 `/queue` 则保持 `RUNNING` 逐拍复核；无 promptId 的行由
+  连续两轮对账收口。reaper 的启动点是**两处显式调用**（Phase 4-A2 起，不再靠模块加载
+  自启）：Next 侧 = `src/instrumentation.ts` 的 nodejs 分支，host 侧 =
+  `scripts/executor-host.mjs` 注入链之后的 `startReaper()`；起表即首扫就是 Q2 对账，
+  之后两进程各自按 30s 常驻——**RUNNING** 那条按片对账（分片判据见上），**QUEUED** 那条
+  只判无主行（见下）。
   **`QUEUED` 遗留行不再被判死（ISSUE #1204 收口）**：boot 顺序没变——首扫仍在
   领取循环第一拍之前发起——变的是**判据本身**：回收器只判「没有任何宿主片会领」的行
   （`claimedBy` 既不是 inline 也不是 host 的畸形值），本片内 aged 的排队行是健康的
@@ -244,17 +261,28 @@ TS 源。于是「产物里没有 tsx、没有 TS 源」不再是障碍，也**�
   dev 下这条恢复会晚到几十秒（instrumentation 懒编译，与上面同源），不是没接上。
   **为什么不干脆把监看搬进宿主**：桌包里 server 与宿主是同父兄弟，`server.on("exit")` 会把宿主那棵树
   一起收走（`scripts/standalone-runtime.mjs`；实测过：那之后紧跟一行 `reap pid=<宿主>`，三个 pid 全没），
-  搬过去买不到「Next 死了还能出片」；而宿主自己退出时
-  入口不降级也不重启，影片反而会更早停摆。这一格已在 ADR §23 判为不搬并写清重开条件。
+  搬过去买不到「Next 死了还能出片」；宿主自身退出虽会由监督者重启，但 server 退出时整棵树一起被收走，
+  影片监看跟着停摆。这一格已在 ADR §23 判为不搬并写清重开条件。
 
 - **任务跑完了却一直显示「生成中」、队列从此不往前走**（#1250）：终态那次库写失败以前只留一行 WARN，既不重试也没人接管 —— 那一行永久停在 `RUNNING`，而它还占着并发槽位（上限 1），后面的排队行就再也领不到。桌包里这族失败最常见的原因是**另一个进程的写锁**（内嵌 server 与执行宿主同开一份 WAL 库）。现在的三层就位各自都可核对：宿主 stdout 里会出现「终态…写库撞锁，按预算重试」（4 次、累计只等 280ms，只认 `SQLITE_BUSY` 那一族），穷尽时出现「本进程不再认领这一行」并紧跟一次 kick —— **归还槽位是纯内存动作，接管不依赖再写一次库**（写库正是失败的那件事），随后回收器按「本进程没有足迹 ⇒ 真孤儿」判掉这一行 —— 那句判据读的是**四样**（槽位 / comfy-cli 子进程 / `executedWorkflow` / `settled`），所以穷尽时是一次摘干净四样而不是只归还槽位；只归还槽位的版本实测过，那一行在 `RUNNING` 上停了 11 分钟、22 轮回收全打 `checked` 空转。日志里现在也能看到驱动错误码（以前只有 drizzle 的 `Failed query`，分不清是锁还是没表）—— 而且不只终态那一条：**领取、等待提示、两条回收器 sweeper、续跑 kick、七处「收口异常」**都走同一份出口（`sqliteAwareErrorText`），取不到码时明写「原因未取到」，不会给出一条看不出原因的日志（ISSUE #1262）。等锁预算的形状也订正过一次：`src/lib/sqlite-pragmas.ts` 那份四处同源的清单里只留**库级**两条，预算改由 `createClient({ timeout: 250 })` 在宿主那一侧给（开机 PRAGMA 覆盖不到池里后开的连接，实测撞锁 11ms 就抛；而 `timeout` 会等到并写成功），Next 侧刻意不设 —— 等锁是同步的，Next 还要响应界面。两处都由 `tests/sqlite-pragma-sites.test.ts` 盯着（含把这两种形状当场量出来的那两条用例）。
 
-## 已知观察项（灰度期）
+## 稳定性读数（连续 N 天出勤）
+
+`pnpm check:executor-host-stability` 按 `check:daily-attendance` 的三态形状读最近 N 天
+（默认 3 天）的宿主稳定性：扫 `log/**/executor-host.log` 的运行时 `boot` / `shutdown` /
+`boot FAILED` 行，叠加 `db.sqlite` 里 `claimedBy='host'` 任务的收口计数（成功 / 失败 /
+取消 / 超时 / 未收口）。三态退码：`0` 出勤（窗口内每天都有运行时宿主启动）、`1` 缺勤
+（日志盖满窗口但至少一天没有启动）、`2` 未校验（没有宿主日志、日志没盖满窗口、任务库
+读不到；**退 2 不算绿**）。支持 `--days N`、`--json`、`--root <检出根>`、`--db <任务库>`、
+`--from <离线快照>` 与 `--now <ISO>`。宿主退出的重启读数落在同一份日志里，事故复盘时
+先看它再看任务行的终态与错误原因。
+
+## 已知观察项（转正后）
 
 1. **ComfyUI 懒拉起**：Phase 4-B3 起，「谁去连 / 谁去拉起 ComfyUI」收在领取循环里
    （就绪门控不过时 `void connect()`，拉起动作在 `lifecycle` 里单飞），提交方不再
    直接驱动它。剩下的观察点变成：host 与 Next 两侧各自都会为自己的那片去探测端口
-   ——同机同实例下 `ensureComfyUiReady` 有单飞闩锁，灰度继续观察。
+   ——同机同实例下 `ensureComfyUiReady` 有单飞闩锁，继续观察。
 2. **`[comfy-cli 原始]` 行内中文乱码（ISSUE #1164，已修）**：根因是中文 Windows 的 ANSI
    代码页 GBK/CP936 上，Python 在非 ASCII locale 下**默认按 locale 走** —— 实测不注入任何
    编码 env 时 `sys.stdout.encoding = gbk`，回传原文按 UTF-8 强解就是乱码（真机 A/B：修前
