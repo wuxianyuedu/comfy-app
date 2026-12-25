@@ -154,7 +154,7 @@ function trackedMjsDetailed(root) {
    * 声明非空）。本文件自己就是「取不到 ≠ 没有」的执行者，这处 `??` 是那道防线。 */
   if (top.status !== 0) {
     /* 「不是 git 仓库」是合法的夹具形态；除此之外的非零退出（仓库损坏等）是真故障。 */
-    if (/not a git repository/i.test(String(top.stderr ?? ""))) {
+    if (/not a git repository/i.test(typeof top.stderr === "string" ? top.stderr : "")) {
       return { kind: "not-git-top" };
     }
     return {
@@ -162,7 +162,7 @@ function trackedMjsDetailed(root) {
       reason: `git rev-parse 退出码 ${top.status}：${firstErrLine(top.stderr)}`,
     };
   }
-  if (!String(top.stdout ?? "").trim()) {
+  if (!(typeof top.stdout === "string" ? top.stdout : "").trim()) {
     return { kind: "not-git-top" };
   }
   /* 比 realpath：Windows 上盘符大小写与 8.3 形态都会让字符串不同而目录相同。 */
@@ -194,7 +194,7 @@ function trackedMjsDetailed(root) {
   return {
     kind: "ok",
     files: new Set(
-      String(listed.stdout ?? "")
+      (typeof listed.stdout === "string" ? listed.stdout : "")
         .split("\0")
         .filter(Boolean)
         .map((f) => f.replaceAll("\\", "/")),
@@ -336,7 +336,7 @@ function runTsc() {
   }
   /* 同理：tsc 没跑起来 / 被掐断时 `stdout` / `stderr` 是 `undefined`，而这处正是要
    * 把「一行都没有」判成 `ok: false`（空输出不构成绿）的地方。 */
-  const output = `${r.stdout ?? ""}${r.stderr ?? ""}`;
+  const output = `${typeof r.stdout === "string" ? r.stdout : ""}${typeof r.stderr === "string" ? r.stderr : ""}`;
   if (!output.trim()) {
     return {
       ok: false,
