@@ -40,7 +40,7 @@ export const STORYBOARD_SECTION_LABELS = [
   "避免",
 ] as const;
 
-/** 分镜提示词可选上下文（项目类型 / 风格 / 目标总时长 / 分批上下文）。 */
+/** 分镜提示词可选上下文（项目类型 / 基调 / 风格 / 目标总时长 / 分批上下文）。 */
 export type StoryboardPromptOptions = {
   /** 分批提取时的批次范围说明（如「第 1-2 场」）。 */
   partLabel?: string;
@@ -50,6 +50,8 @@ export type StoryboardPromptOptions = {
   singleScene?: boolean;
   styleName?: string;
   targetDurationSec?: number;
+  /** 项目基调（如热血 / 日常 / 悬疑）：决定镜头语言与画面情绪。 */
+  tone?: string;
 };
 
 /** 三条通道归一后的单镜草稿（字段集固定，老字段缺失也会补齐）。 */
@@ -147,6 +149,24 @@ export function animeScriptGuidance(projectType?: string): string {
   return `动画类型专属要求：动作行写清关键动作的预备、发力与缓冲姿态；按镜头感拆分动作节拍，注明景别与运镜意图；画面质感使用作画术语（${ANIME_DRAWING_LANGUAGE_GUIDANCE}）。`;
 }
 
+function projectTypeLabel(projectType: string | undefined): string {
+  if (isProjectType(projectType)) {
+    return PROJECT_TYPE_LABELS[projectType];
+  }
+  return projectType === undefined || projectType === "" ? "未指定" : projectType;
+}
+
+function projectToneRule(options: StoryboardPromptOptions): string {
+  const tone = (options.tone ?? "").trim();
+  const typeGiven = options.projectType !== undefined && options.projectType !== "";
+  if (!typeGiven && tone === "") {
+    return "- 按项目类型与基调选择镜头语言：景别、运镜、光线与节奏要体现该类型气质。";
+  }
+  const typeText = `项目类型：${projectTypeLabel(options.projectType)}`;
+  const toneText = tone === "" ? "" : `；基调：${tone}`;
+  return `- ${typeText}${toneText}。按该类型与基调选择镜头语言（景别、运镜、光线、节奏与动作幅度都要体现）：如热血用快切 / 强运动 / 低机位 / 高反差，日常用平稳中景 / 柔和自然光 / 缓节奏，悬疑用阴影压迫构图 / 缓推 / 停顿留白；不要只复述类型标签。`;
+}
+
 /** 分镜系统提示词：统一字段、十段结构、时长约束与动画专属指引。 */
 export function buildStoryboardSystemPrompt(options: StoryboardPromptOptions = {}): string {
   const sceneRule = options.singleScene
@@ -169,6 +189,7 @@ export function buildStoryboardSystemPrompt(options: StoryboardPromptOptions = {
     `- anchors 五锚（${CONTINUITY_ANCHORS.join(" / ")}）：同一场景内相邻镜逐字沿用上一镜的五项取值，场景切换时才给新值；每个键都写非空字符串。`,
     `- ${durationRule}`,
     `- ${sceneRule}`,
+    projectToneRule(options),
     "- 全程使用中文。",
   ];
   if (options.projectType === "animation") {
@@ -180,15 +201,11 @@ export function buildStoryboardSystemPrompt(options: StoryboardPromptOptions = {
 /** 默认系统提示词（未指定项目类型时）。 */
 export const STORYBOARD_SYSTEM_PROMPT = buildStoryboardSystemPrompt();
 
-function projectTypeLabel(projectType: string | undefined): string {
-  if (isProjectType(projectType)) {
-    return PROJECT_TYPE_LABELS[projectType];
-  }
-  return projectType === undefined || projectType === "" ? "未指定" : projectType;
-}
-
 function contextLines(options: StoryboardPromptOptions): Array<string> {
-  const lines = [`项目类型：${projectTypeLabel(options.projectType)}`];
+  const lines = [
+    `项目类型：${projectTypeLabel(options.projectType)}`,
+    `项目基调：${(options.tone ?? "").trim() || "未指定"}`,
+  ];
   if (typeof options.targetDurationSec === "number" && options.targetDurationSec > 0) {
     lines.push(
       `目标总时长：${options.targetDurationSec} 秒（各镜 durationSec 之和控制在目标附近）`,

@@ -435,6 +435,7 @@ async function buildStoryboardImpl(id: string, force = false) {
         partLabel: batch.label,
         previousSummary: batch.previousSummary,
         projectType: state.meta.type,
+        tone: state.meta.tone,
       }),
     parse: parseExtractedShots,
   });

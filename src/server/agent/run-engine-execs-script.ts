@@ -14,6 +14,7 @@ import {
   mergeExtractedCharacters,
 } from "~/lib/workshop/character-extract-prompt";
 import { runScriptExtraction, workshopUid } from "~/lib/workshop/script-parser";
+import { validateScriptScenes } from "~/lib/workshop/script-quality";
 import { matchedCharacters } from "~/lib/workshop/script-parse";
 import {
   appendRunStep,
@@ -217,6 +218,10 @@ export async function execStoryboard(
   if (!row.scriptMarkdown.trim()) {
     return { ok: false, error: "剧本为空，无法规划分镜" };
   }
+  const sceneCheck = validateScriptScenes(row.scriptMarkdown);
+  if (!sceneCheck.ok) {
+    return { ok: false, error: `剧本不可拆：${sceneCheck.issues.join("；")}` };
+  }
   const cfg = await getLLMConfig();
   const meta = projectMeta(row);
   const promptMeta: PromptMeta = {
@@ -246,6 +251,7 @@ export async function execStoryboard(
         partLabel: batchMeta.label,
         previousSummary: batch.previousSummary,
         projectType: meta.type,
+        tone: meta.tone,
         styleName: run.styleSlug || undefined,
       }),
       storyboardShotListSchema,
