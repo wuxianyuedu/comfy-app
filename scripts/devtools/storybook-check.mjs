@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 故事文件的枚举来源门禁（供 .githooks/pre-commit 的 D 组调用）
 //
 // 判据内容与 `tests/storybook-cva-variant-source.test.ts` **同源**：脚本自己不做
 // 第二份实现，直接把组件源码喂给 `scripts/storybook-checks/cva-variant-source.mjs`
@@ -73,6 +72,7 @@ function parse(file) {
 }
 
 /** 故事同目录的组件源码（`badge.stories.tsx` → `badge.tsx`，再试 `.ts`）。 */
+/** @param {string} story */
 function componentSourceOf(story) {
   const base = story.replace(/\.stories\.tsx$/, "");
   for (const ext of [".tsx", ".ts"]) {
@@ -86,6 +86,7 @@ function componentSourceOf(story) {
   return null;
 }
 
+/** @param {string} p */
 const rel = (p) => path.relative(ROOT, p).split(path.sep).join("/");
 
 /**
@@ -281,7 +282,7 @@ function main() {
   for (const story of stories) {
     const storySource = parse(story);
     // ① 别从 cva 的返回值上取枚举
-    for (const hit of findCvaVariantAccess(storySource, rel(story))) {
+    for (const hit of findCvaVariantAccess(storySource)) {
       violations.push(
         `${rel(story)}:${hit.line} 从 cva 的返回值上取枚举：${hit.text}\n` +
           "    → cva() 返回的是函数，运行时没有 .variants（Storybook 加载期抛 " +
@@ -294,9 +295,9 @@ function main() {
     const declared = new Set(
       storySource.statements.flatMap((stmt) =>
         ts.isVariableStatement(stmt)
-          ? stmt.declarationList.declarations
-              .filter((d) => ts.isIdentifier(d.name))
-              .map((d) => d.name.text)
+          ? stmt.declarationList.declarations.flatMap((d) =>
+              ts.isIdentifier(d.name) ? [d.name.text] : [],
+            )
           : [],
       ),
     );
@@ -361,7 +362,6 @@ function main() {
           .sort((a, b) => a.diff - b.diff)[0];
         violations.push(
           `${rel(story)} 的 ${arrayName}（轴 \`${axis}\`）与 ${rel(component)} 的 cva 对不上${
-            // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
             described === undefined
               ? "（该文件里这一轴一处都没有）"
               : `（最接近的是 ${described.binding}${
