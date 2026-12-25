@@ -653,17 +653,14 @@ export function main(io = {}) {
         });
         return;
       }
-      /* 红步的输出**不许静默截断**：判据的输出常常几百行，
-       * 而红的那一条结论**不一定在末尾**。取法按**位置**（前 5 行 + 后 15 行），
-       * 不按词表猜「哪一行是结论」—— 本次现场的红行是一句普普通通的
-       * `[deps-freshness] 有漂移`，词表里没有它就等于没念。 */
+      /* 红步的输出**完整给出、不截断**：违规证据行可能落在输出中段（如 `H1 逻辑模块反引`
+       * 与 `断链 import` 的 `· <文件>:<行> → "<spec>"`），按头 5 + 尾 15 裁会把真凶吞进
+       * 省略区，让评论只剩「判据红：…（退出码 1 · N 行输出）」。`clipOutput` 保留
+       * `{lines, total, omitted}` 形状，`omitted` 恒 0 ⇒ 不再念「中间省略 N 行」。 */
       const picked = clipOutput(r.output);
       gateFail(r.label, picked.lines, {
         detail: `退出码 ${r.code} · ${picked.total} 行输出 · ${r.ms}ms`,
-        hint:
-          picked.omitted > 0
-            ? `上面是头 5 行 + 尾 15 行，中间省略 ${picked.omitted} 行（完整日志：${r.label}）`
-            : "",
+        hint: "",
         max: 0,
         out: say,
       });

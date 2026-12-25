@@ -15,6 +15,10 @@
  *   · `R\d+ <规则说明>` 判据证据行（如 `R5 超限文件(src/… → 912 行,阈值 900)`）：
  *     文件结构硬规则一类判据的违规明细**没有** `TSxxxx` / `· ` 前缀，只认上面几形会
  *     让「判据红：文件结构硬规则(R1-R12，R5 硬闸)」底下看不到是哪个文件、违反了哪条；
+ *   · `H1/H2 <规则说明> → <文件>（<证据>）` 硬闸反引证据行（UI/逻辑分离：
+ *     `H1 逻辑模块反引 .tsx → <file>（<specs>）`），以及 `· <文件>:<行> → "<说明符>"`
+ *     断链 import 证据行：这两类判据的违规明细既无 `TSxxxx` 也无 `R\d+` 前缀，
+ *     只认上面几形会让「违规 0 处 · 0 个文件」「断链 import(硬闸)」底下看不到真凶；
  *   · `[skip] <判据名>（这一条没判：…）`（判据没判 ⇒ 整格判红，是最常见的一种红）；
  *   · `FAIL [环境标签] <测试文件> > <套件> > <用例>` 及其后紧随的
  *     `<错误类型>: <原因>` 与 `❯ <文件>:<行>:<列>` 堆栈首帧（vitest 失败块）；
@@ -76,6 +80,25 @@ const GATE_RED_LINE = /^\[红\]\s*(?<name>.+?)（(?<detail>.+)）$/u;
 
 /** 判据证据行：`R5 超限文件(src/… → 912 行,阈值 900)` / `R2 模块文件须 kebab-case:src/…`。 */
 const RULE_EVIDENCE = /^\s*(?<code>R\d{1,2})\s+(?<msg>.+)$/u;
+
+/**
+ * UI/逻辑分离硬闸的证据行：`H1/H2 <说明> → <文件>（<反引说明符>）`。
+ *
+ * 注意该判据的 detail 是 `违规 0 处 · 0 个文件`（H1 硬闸项不计入 ratchet 计数），
+ * 光看判据红行会误以为没问题，真正点名源文件的是这些 `H1 ... → <file>（...）` 行。
+ */
+const HARD_EVIDENCE =
+  /^\s*(?<code>H[12])\s+(?<rule>.+?)\s*→\s*(?<file>[\w./\\-]+\.(?:ts|tsx|mjs|cjs|js|jsx))\s*（(?<specs>.+?)）$/u;
+
+/**
+ * 断链 import 的证据行：`· <文件>:<行> → "<说明符>"`（`check-unreachable-imports.cjs`）。
+ * 与 `GATE_SUMMARY` 的 `· <文件> <CODE>: <消息>` 不同：这里没有错误码，是行号 + 引号说明符。
+ */
+const BROKEN_IMPORT =
+  /^\s*·\s*(?<file>[\w./\\-]+\.(?:ts|tsx|mjs|cjs|js|jsx)):(?<line>\d+)\s*→\s*"(?<spec>[^"]+)"$/u;
+
+/** 同类判据证据行在摘要里最多列几条（其余折叠成一条「另有 N 条」，避免 45 条 H1 挤满上限）。 */
+const EVIDENCE_PER_KIND = 3;
 
 /** 判据没判整行：`[skip] <名字>（这一条没判：<原因>）`。 */
 const GATE_SKIP_LINE = /^\[skip\]\s*(?<name>.+?)（(?<why>.+)）$/u;
@@ -178,6 +201,28 @@ function parsePoint(raw) {
   const diag = DIAG.exec(line);
   if (diag?.groups) {
     return { ...diagFields(diag.groups), kind: "diagnostic", text: trimLine(line) };
+  }
+  const hard = HARD_EVIDENCE.exec(line);
+  if (hard?.groups) {
+    return {
+      code: gv(hard.groups, "code"),
+      col: "",
+      file: "",
+      kind: "gate-evidence",
+      line: "",
+      text: trimLine(line.trim()),
+    };
+  }
+  const broken = BROKEN_IMPORT.exec(line);
+  if (broken?.groups) {
+    return {
+      code: "断链",
+      col: "",
+      file: "",
+      kind: "gate-evidence",
+      line: "",
+      text: `${trimLine(line.trim().replace(/^\s*·\s*/u, ""))}（断链 import）`,
+    };
   }
   const summary = GATE_SUMMARY.exec(line);
   if (summary?.groups) {
@@ -290,12 +335,22 @@ export function extractFailureDigest(text) {
   }
   const items = [];
   const seen = new Set();
+  /** @type {Map<string, number>} 同类判据证据已收条数（单一判据不刷屏，免得挤掉别的失败点）。 */
+  const evidenceSeen = new Map();
   for (const point of points) {
     const key = `${point.file}|${point.line}|${point.col}|${point.code}|${point.text}`;
     if (seen.has(key)) {
       continue;
     }
     seen.add(key);
+    if (point.kind === "gate-evidence" && point.code !== "") {
+      const n = (evidenceSeen.get(point.code) ?? 0) + 1;
+      evidenceSeen.set(point.code, n);
+      if (n > EVIDENCE_PER_KIND) {
+        /* 超出同类上限的折叠进 total - items.length，由「另有 N 条」统一读数。 */
+        continue;
+      }
+    }
     if (items.length < DIGEST_MAX_ITEMS) {
       items.push(point);
     }

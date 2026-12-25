@@ -11,14 +11,15 @@ import os from "node:os";
 import path from "node:path";
 
 import { extractFailureDigest, renderFailureDigestLines } from "./ship-ga-logs-digest.mjs";
-import { shipFailureWindow } from "./ship-gh-logs-parts.mjs";
+import { SHIP_WINDOW_MAX_BYTES, shipFailureWindow } from "./ship-gh-logs-parts.mjs";
 import { ghRunHtmlUrl } from "./ship-gh-logs-url.mjs";
 
 /** 全量日志落点（系统临时目录；不进仓库）。 */
 export const GH_LOGS_DIR = path.join(os.tmpdir(), "comfy-ship-gh-logs");
 
-/** 台面上失败 step 窗口的字节预算（12 KiB）：再大就会把上面那几行读数挤出屏幕。 */
-export const SHIP_WINDOW_MAX_BYTES = 12 * 1024;
+/* `SHIP_WINDOW_MAX_BYTES` 唯一出处在 `ship-gh-logs-parts.mjs`（不截断），这里只透传，
+ * 免得两份常量漂移（§12.18）；`renderHelpers()` 与 `ship-gh-logs.mjs` 照旧拿到它。 */
+export { SHIP_WINDOW_MAX_BYTES };
 
 /** 判「内容判据」的强词：这些名字失败，说明本轮改动要过的那一格没过去。 */
 export const CONTENT_NAME = [
@@ -153,8 +154,11 @@ export function writeGhLogsFile(text, runId, dir = GH_LOGS_DIR) {
  * @returns {string[]} 行
  */
 export function renderFailureWindow(label, win) {
+  const budget = Number.isFinite(win.maxBytes)
+    ? `；上限 ${String(win.maxBytes)} 字节`
+    : "；完整输出";
   const out = [
-    `[ship]   ── ${label}失败窗口（原文 ${String(win.totalLines)} 行 / ${String(win.totalBytes)} 字节；上限 ${String(win.maxBytes)} 字节）${win.truncated ? "【已截断】" : ""} 开始 ──`,
+    `[ship]   ── ${label}失败窗口（原文 ${String(win.totalLines)} 行 / ${String(win.totalBytes)} 字节${budget}）${win.truncated ? "【已截断】" : ""} 开始 ──`,
   ];
   if (win.truncated) {
     out.push(`[ship]   [head ${String(win.headLines)} 行]`);
