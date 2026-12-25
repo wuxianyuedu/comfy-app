@@ -23,6 +23,8 @@ export type WorkshopStageViewProps = {
   characters: WorkshopPipelineController["characters"];
   clipDoneCount: WorkshopPipelineController["clipDoneCount"];
   closeScriptEditor: WorkshopPipelineController["closeScriptEditor"];
+  /** 当前项目归属集的目标时长（秒）；镜头检查器据此显示总时长偏差。 */
+  episodeTargetDurationSec: WorkshopPipelineController["episodeTargetDurationSec"];
   generateShot: WorkshopPipelineController["generateShot"];
   generating: WorkshopPipelineController["generating"];
   goToFilm: WorkshopPipelineController["goToFilm"];
@@ -59,6 +61,7 @@ export type WorkshopStageViewProps = {
 const STAGE_VIEW_KEYS = [
   "activeProjectId",
   "cancelShotTask",
+  "episodeTargetDurationSec",
   "characterExtract",
   "characterExtractActions",
   "characterPortrait",

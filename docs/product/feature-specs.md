@@ -2665,16 +2665,22 @@
 
 #### FR-SR-02 季（Season）与集（Episode）
 
-- 状态：已上线（容器层）；季号 / 集号唯一约束已上线，单集时长校验待接
+- 状态：已上线（容器层）；季号 / 集号唯一约束已上线，单集目标时长已接入分镜与逐镜生图质量校验及界面偏差读数
 - 需求：集有**季号 / 集号 / 排序 / 单集目标时长**；一集 = 一次完整创作链路 + 一部成片。
 - 行为与验收：① 列表按 (季号, 集号) 排序（`seasons`/`episodes` 查询已 `orderBy`）；
   **季号与集号的唯一约束**已加（`season_series_number_uniq` / `episode_season_number_uniq`
   两个唯一索引，服务端按「现有最大号 +1」发号，唯一索引兜住并发与显式传号撞号）；
-  ② 单集目标时长（`targetDurationSec`）字段已落，但其进入分镜阶段的总量校验**待接**——
-  质量检查函数收 `targetDurationSec`，但两个调用方都不传、集上那一列也没人读；
+  ② 单集目标时长（`targetDurationSec`）已落并接入分镜与逐镜生图阶段：分镜提示词、质量检查
+  与逐镜生图前校验读取项目归属集的目标时长，run 摘要给出「分镜总时长 / 目标时长 / 偏差」
+  读数；系列面板可编辑或清空目标时长，镜头检查器「判据提示」显示总时长偏差；量级阈值沿用
+  既有口径、不按「正好等于」阻断，目标时长不进入成片合成或 shots 表；
   ③ 集号可调整且调整后顺序与成片导出顺序一致（字段已支持）。
 - 落点（现状）：`src/server/db/schema.ts` 的 `episode`（`seasonId`/`episodeNumber`/
-  `targetDurationSec`/`status`）、`src/server/api/routers/series.ts`
+  `targetDurationSec`/`status`）、`src/server/api/routers/series.ts`、
+  `src/server/agent/review-script-target.ts`、`src/server/agent/run-engine-execs-script.ts`、
+  `src/server/agent/run-images.ts`、`src/lib/workshop/storyboard-quality.ts`、
+  `src/components/studio/project-home/SeriesOrganizerSections.tsx`、
+  `src/components/workshop/ShotJudgementSection.tsx`
 
 #### FR-SR-03 跨集资产复用（角色库 / 风格锚 / 场景库）
 

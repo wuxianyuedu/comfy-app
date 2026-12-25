@@ -11,6 +11,7 @@ import {
   previewSizeOf,
   setShotApproved,
   shotSeedOf,
+  storyboardDurationReadout,
 } from "./storyboard-quality";
 
 describe("characterIdsOf", () => {
@@ -134,6 +135,20 @@ describe("checkStoryboardQuality", () => {
       targetDurationSec: 7,
     });
     expect(issues.find((i) => i.message.includes("不在同一量级"))?.severity).toBe("warning");
+  });
+});
+
+describe("storyboardDurationReadout", () => {
+  it("目标 180 秒、总时长 60 秒时给出偏差读数；未设目标返回 null", () => {
+    const readout = storyboardDurationReadout([{ duration: 60 }], 180);
+    expect(readout).toMatchObject({
+      deviationPct: -66.7,
+      deviationSec: -120,
+      targetSec: 180,
+      totalSec: 60,
+    });
+    expect(readout?.message).toBe("分镜总时长 60s / 目标 180s（偏差 -120s，-66.7%）");
+    expect(storyboardDurationReadout([{ duration: 60 }], null)).toBeNull();
   });
 });
 

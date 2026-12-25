@@ -92,8 +92,11 @@ export type SeriesOrganizerController = {
   seriesList?: Array<Series>;
   unlinkCharacter: (episodeId: string, characterId: string) => void;
   updateCharacter: (id: string, patch: CharacterPatch) => void;
-  /** FR-SR-05：编辑集级元数据（简介 / 封面，title 已有 renameEpisode）。 */
-  updateEpisodeMeta: (id: string, patch: { coverUrl?: string | null; synopsis?: string }) => void;
+  /** FR-SR-05：编辑集级元数据（简介 / 封面 / 目标时长，title 已有 renameEpisode）。 */
+  updateEpisodeMeta: (
+    id: string,
+    patch: { coverUrl?: string | null; synopsis?: string; targetDurationSec?: number | null },
+  ) => void;
   /** 工作流模板列表（供「整季生成」选择用）。 */
   workflows?: Array<{ id: string; name: string }>;
 };

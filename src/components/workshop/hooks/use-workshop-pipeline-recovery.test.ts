@@ -21,6 +21,9 @@ vi.mock("~/lib/workshop/character-portrait-client", () => ({
   generateRemotePortrait: vi.fn(),
   importPortraitFile: vi.fn(),
 }));
+vi.mock("~/components/workshop/hooks/use-episode-target-duration", () => ({
+  useEpisodeTargetDuration: () => null,
+}));
 
 /* 生成链路整体部分 mock：保留真实导出（常量 / 类型），只换掉网络行为。
  * 组件自 #4597 起消费 observeTaskUntilSettled（内部持真 watchTask，mock 边界

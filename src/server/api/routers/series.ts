@@ -239,7 +239,7 @@ export const seriesRouter = createTRPCRouter({
         synopsis: z.string().max(4000).optional(),
         /** 集级封面（FR-SR-05 ②：封面可指定；不指定时交付清单缺省回落集行 coverUrl / 合成侧确定默认）。 */
         coverUrl: z.string().max(2000).nullable().optional(),
-        targetDurationSec: z.number().int().positive().optional(),
+        targetDurationSec: z.number().int().positive().nullable().optional(),
         /** 集级交付清单（ISSUE #5217）：外来 JSON，读侧逐字段收窄。 */
         delivery: z.unknown().optional(),
         status: z.enum(EPISODE_STATUSES).optional(),

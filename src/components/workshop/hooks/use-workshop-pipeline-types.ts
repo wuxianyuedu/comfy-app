@@ -74,6 +74,8 @@ export type WorkshopPipelineController = {
   closeScriptEditor: () => void;
   dismissNotice: () => void;
   dismissServerChanged: () => void;
+  /** 当前项目归属集的目标时长（秒）；未归入集或未设置时为 null。 */
+  episodeTargetDurationSec: number | null;
 
   // ── 动作
   generateShot: (shot: Shot) => Promise<void>;

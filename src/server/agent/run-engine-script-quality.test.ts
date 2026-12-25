@@ -41,6 +41,8 @@ import { isRecord } from "~/lib/is-record";
 import { normalizeProductionRun, type ProductionRun } from "~/lib/production/run-types";
 import { advanceRunLoop, resetRunLoopGuardsForTest } from "~/server/agent/run-engine";
 import { execStoryboard } from "~/server/agent/run-engine-execs-script";
+import { db } from "~/server/db";
+import { episode } from "~/server/db/schema";
 import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
 
 const tdb = getTestDb();
@@ -145,5 +147,44 @@ describe("run 引擎 · 剧本可拆与类型基调进分镜", () => {
     const shots = row?.shots;
     assertRecordArray(shots, "shots");
     expect(String(shots[0]?.prompt)).toContain("风格基调 | 类型：动画；基调：悬疑");
+  });
+
+  it("项目归属集设了目标时长 ⇒ 分镜提示词带目标秒数，run 摘要带时长偏差", async () => {
+    completeLLMStructured.mockResolvedValueOnce([
+      {
+        anchors: {},
+        cameraMove: "static",
+        characterNames: [],
+        description: "小满回头，雨夜霓虹映在脸上",
+        dialogue: "",
+        durationSec: 3,
+        negativeHints: [],
+        promptHints: { exposure: "", light: "", texture: "" },
+        sceneHeading: "场景1 · 天台",
+        shotType: "close",
+      },
+    ]);
+    await seed(
+      {
+        characters: [{ id: "c1" }],
+        scriptMarkdown: "## 场景1 · 天台\nΔ 小满冲上天台，回头望向雨夜。",
+      },
+      { status: "running", approvalMode: "auto", autoReview: false },
+    );
+    await db.insert(episode).values({
+      id: "ep-storyboard-target",
+      seasonId: "season-1",
+      projectId: PROJ,
+      targetDurationSec: 180,
+    });
+    const seeded = await productionRepository.getForUser(USER, PROJ);
+    if (!seeded) {
+      throw new Error("生产数据未写入");
+    }
+    const result = await execStoryboard(USER, PROJ, normalizeProductionRun(seeded.run), seeded);
+    expect(result.ok).toBe(true);
+    const promptText = JSON.stringify(completeLLMStructured.mock.calls[0]?.[1]);
+    expect(promptText).toContain("目标总时长：180 秒");
+    expect(result.summary).toContain("分镜总时长 3s / 目标 180s（偏差 -177s，-98.3%）");
   });
 });
