@@ -123,7 +123,8 @@ export function ensureStandaloneSchema({ appRoot, dbFile = standaloneDbFile(appR
   try {
     const count = () => {
       const row = db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table'").get();
-      return /** @type {{ n: number | bigint }} */ (row).n;
+      const n = row && typeof row === "object" && "n" in row ? row.n : 0;
+      return typeof n === "number" || typeof n === "bigint" ? n : 0;
     };
     const tablesBefore = Number(count());
     if (tablesBefore > 0) {
