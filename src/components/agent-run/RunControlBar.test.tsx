@@ -20,6 +20,8 @@ function controller(over: Partial<AgentRunController> = {}): AgentRunController 
     setApprovalMode: vi.fn(),
     autoReview: false,
     setAutoReview: vi.fn(),
+    budgetCap: "",
+    setBudgetCap: vi.fn(),
     start: vi.fn(() => Promise.resolve()),
     pause: vi.fn(() => Promise.resolve()),
     resume: vi.fn(() => Promise.resolve()),
@@ -159,5 +161,34 @@ describe("RunControlBarView", () => {
     );
     expect(screen.getByText("由 CLI 驱动")).toBeTruthy();
     expect(screen.getByText(/正在执行：逐镜生图（1\/3镜）/)).toBeTruthy();
+  });
+
+  it("显示花费条（已用 / 上限）；预算停点给追加预算继续与停止", () => {
+    const approve = vi.fn(() => Promise.resolve());
+    render(
+      <RunControlBarView
+        c={controller({
+          approve,
+          run: {
+            ...normalizeProductionRun(null),
+            status: "awaiting_approval",
+            awaitingReason: "预计超出花费上限：已用 90 GPU 秒",
+            spend: {
+              ...normalizeProductionRun(null).spend,
+              actualCost: 90,
+              cap: 100,
+              unit: "gpuSeconds",
+            },
+          },
+        })}
+      />,
+    );
+    expect(screen.getByText(/已用 90 GPU 秒 \/ 上限 100 GPU 秒/)).toBeTruthy();
+    expect(screen.getByText(/预计超出花费上限/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "确认，继续" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("追加预算"), { target: { value: "30" } });
+    fireEvent.click(screen.getByRole("button", { name: "追加预算继续" }));
+    expect(approve).toHaveBeenCalledWith(30);
+    expect(screen.getByRole("button", { name: "停止" })).toBeTruthy();
   });
 });

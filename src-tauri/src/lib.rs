@@ -2231,7 +2231,8 @@ fn kill_sidecar(project_root: &str, deadline: std::time::Instant) {
 ///
 /// 为什么复用脚本而不是在 Rust 里再写一套：平台判据（Windows `taskkill /T /F`
 /// 与 POSIX 进程组）只允许有一份。Rust 侧再写一遍，就是历史上「各写各的、
-/// POSIX 上退化成单杀」那条老路的翻版。
+/// POSIX 上退化成单杀」那条老路的翻版。命令构造与 `shell_launch::spawn_reaper`
+/// 共用 `shell_launch::reap_command`（硬规则 3 成文例外，规范 §3.5）。
 #[cfg(not(debug_assertions))]
 fn reap_process_tree(project_root: &str, pid: u32, deadline: std::time::Instant) {
     if pid == 0 {
@@ -2247,24 +2248,9 @@ fn reap_process_tree(project_root: &str, pid: u32, deadline: std::time::Instant)
         reap_descendants_posix(pid);
         return;
     }
-    let script = std::path::Path::new(project_root)
-        .join("scripts")
-        .join("reap-process.mjs");
-    if !script.is_file() {
-        log::warn!(
-            "[ComfyAPP] 统一回收脚本不存在（{}），本次只靠 shell 插件回收 sidecar",
-            script.display()
-        );
+    let Some(command) = shell_launch::reap_command(project_root, pid, &[], "sidecar") else {
         return;
-    }
-    let mut command = std::process::Command::new("node");
-    command.arg(&script).arg(pid.to_string()).arg("--force");
-    #[cfg(windows)]
-    {
-        // 不弹控制台窗口（POSIX 上无此常量，故走 cfg 门控而不是运行时判据）。
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-    }
+    };
     /* 预算来自退出回收的共享截止时刻（ISSUE #4219），不再各发一个 10s。 */
     let budget = deadline.saturating_duration_since(std::time::Instant::now());
     match shell_launch::run_with_budget(command, budget) {

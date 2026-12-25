@@ -47,6 +47,7 @@ async function submitI2vTask(opts: {
   lipSyncFallback: string | null;
   loras?: ReadonlyArray<CharacterLora>;
   performanceVideos?: ReadonlyArray<string>;
+  projectId?: string | null;
   referenceImages?: ReadonlyArray<string>;
   seed: number;
   shot: { negative?: string | null };
@@ -66,6 +67,7 @@ async function submitI2vTask(opts: {
     });
   }
   const { taskId, warnings } = await createWorkflowRunTask({
+    projectId: opts.projectId ?? null,
     userId: opts.userId,
     workflowId: opts.videoWorkflowId,
     values: {
@@ -278,6 +280,7 @@ async function submitVideoByChannel(opts: ShotVideoSubmissionInput): Promise<{
     lipSyncFallback: opts.lipSyncFallback,
     ...(opts.loras === undefined ? {} : { loras: opts.loras }),
     ...(opts.performanceVideos.length === 0 ? {} : { performanceVideos: opts.performanceVideos }),
+    projectId: opts.projectId,
     ...(opts.referenceImages === undefined ? {} : { referenceImages: opts.referenceImages }),
     seed: opts.seed,
     shot: opts.shot,

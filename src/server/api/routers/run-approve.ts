@@ -6,13 +6,15 @@ import { runControlDecision } from "~/lib/production/run-control";
 import { applyControlMutation, approveRunPendingIfNeeded, kickEngine } from "./run-parts";
 
 export const runApproveProcedure = {
-  /** 对某步点头放行（awaiting_approval → running）。 */
+  /** 对某步点头放行（awaiting_approval → running）。预算停点可同时追加预算额度。 */
   approve: authedProcedure
-    .input(z.object({ projectId: z.string().min(1) }))
+    .input(
+      z.object({ projectId: z.string().min(1), appendBudget: z.number().positive().optional() }),
+    )
     .mutation(async ({ ctx, input }) => {
       await approveRunPendingIfNeeded(ctx.user.id, input.projectId);
       const result = await applyControlMutation(ctx.user.id, input.projectId, (state) =>
-        runControlDecision("approve", state),
+        runControlDecision("approve", state, { appendBudget: input.appendBudget }),
       );
       if (result.wrote) {
         kickEngine(ctx.user.id, input.projectId);

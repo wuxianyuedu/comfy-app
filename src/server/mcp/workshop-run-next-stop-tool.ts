@@ -67,6 +67,18 @@ export function registerWorkshopRunToNextStopTool(
         imageWorkflowId: z.string().optional(),
         videoWorkflowId: z.string().optional(),
         autoReview: z.boolean().optional().describe("生图后是否自动评审并抽卡重出"),
+        budgetCap: z
+          .number()
+          .positive()
+          .optional()
+          .describe("花费上限（单位同 budgetUnit）；下一个付费动作将超限时停在审批停点"),
+        budgetUnit: z
+          .enum(["money", "gpuSeconds"])
+          .optional()
+          .describe("计价单位：money 按模型单价折算 / gpuSeconds 本机 GPU 秒"),
+        estimatedCost: z.number().nonnegative().optional().describe("开跑前预估合计（同单位）"),
+        unitApiPerCall: z.number().positive().optional().describe("API 每次单价（缺=没量到）"),
+        unitGpuPerSecond: z.number().positive().optional().describe("GPU 每秒单价（缺=没量到）"),
         relay: z.enum(RELAY_MODES).optional().describe("尾帧接力：auto 自动串链，off 关闭"),
         visualBible: z.string().max(8000).optional().describe("跨镜头统一的视觉圣经"),
         negativeExtra: z.string().max(4000).optional().describe("跨镜头统一的额外负面提示词"),
@@ -94,6 +106,18 @@ export function registerWorkshopRunToNextStopTool(
       const runInput: RunStartInput = {
         approvalMode: args.approvalMode,
         autoReview: args.autoReview,
+        budgetCap: args.budgetCap,
+        budgetUnit: args.budgetUnit,
+        estimatedCost: args.estimatedCost,
+        unitPrices:
+          args.unitApiPerCall === undefined && args.unitGpuPerSecond === undefined
+            ? undefined
+            : {
+                ...(args.unitApiPerCall === undefined ? {} : { apiPerCall: args.unitApiPerCall }),
+                ...(args.unitGpuPerSecond === undefined
+                  ? {}
+                  : { gpuPerSecond: args.unitGpuPerSecond }),
+              },
         relay: args.relay,
         episodeId: args.episodeId,
         goal: args.goal,

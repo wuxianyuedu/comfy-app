@@ -23,6 +23,17 @@ export type {
 } from "./run-current-step";
 export { APPROVAL_MODES, DEFAULT_PRODUCTION_RUN, normalizeProductionRun } from "./run-normalize";
 export type { ApprovalMode, ProductionRun } from "./run-normalize";
+export { normalizeClipDecisions } from "~/lib/film/clip-approval";
+export type { ClipDecision, ClipDecisionState } from "~/lib/film/clip-approval";
+export {
+  appendRunBudget,
+  createRunSpend,
+  isPaidRunAction,
+  normalizeRunSpend,
+  projectNextRunActionCost,
+  refreshRunSpend,
+} from "./run-spend";
+export type { RunSpend, RunSpendTaskRow, RunSpendUnit } from "./run-spend";
 export { DEFAULT_RUN_FILM_OPTIONS, normalizeRunSize } from "./run-film-options";
 export type { RunFilmOptions, RunFilmOptionsInput, RunSizeInput } from "./run-film-options";
 export { RELAY_MODES } from "~/lib/workshop/storyboard-continuity";
@@ -171,7 +182,11 @@ export function toRunView(production: ProductionLike | null): ProductionRunView 
 function planStatusAction(run: ProductionRun): RunAction | null {
   switch (run.status) {
     case "awaiting_approval": {
-      return { kind: "await_approval", stage: run.awaitingStage ?? run.stage };
+      return {
+        kind: "await_approval",
+        stage: run.awaitingStage ?? run.stage,
+        ...(run.awaitingReason === "" ? {} : { reason: run.awaitingReason }),
+      };
     }
     case "running": {
       return null;
@@ -279,6 +294,10 @@ function planReviewPhase(view: ProductionRunView, run: ProductionRun): RunAction
   return null;
 }
 
+function clipDecisionOf(run: ProductionRun, shotId: string): "pending" | "approved" | "rejected" {
+  return run.clipDecisions[shotId]?.decision ?? "pending";
+}
+
 function planVideoPhase(view: ProductionRunView, run: ProductionRun): RunAction | null {
   if (view.filmRendered) {
     return null;
@@ -291,6 +310,35 @@ function planVideoPhase(view: ProductionRunView, run: ProductionRun): RunAction 
     .map((shot) => shot.id);
   if (needVideo.length > 0) {
     return { kind: "render_videos", shotIds: needVideo };
+  }
+  /* 历史 run 没有片段决定快照：保持旧口径直接进合成，不让升级打断在跑任务。 */
+  if (Object.keys(run.clipDecisions).length === 0) {
+    return { kind: "render_film" };
+  }
+  const rejected = view.shots
+    .filter((shot) => clipDecisionOf(run, shot.id) === "rejected")
+    .map((shot) => shot.id);
+  if (rejected.length > 0) {
+    return { kind: "render_videos", shotIds: rejected };
+  }
+  /* 全自动档：片段审批与合成前停点按自动配置跳过（驳回仍会被上面只重出那一镜）。 */
+  if (run.approvalMode === "auto") {
+    return { kind: "render_film" };
+  }
+  const pending = view.shots.filter((shot) => clipDecisionOf(run, shot.id) === "pending");
+  if (pending.length > 0) {
+    return {
+      kind: "await_approval",
+      stage: "video",
+      reason: `还有 ${pending.length} 个片段待审批（可批准 / 驳回单镜）`,
+    };
+  }
+  if (!run.composeApproved) {
+    return {
+      kind: "await_approval",
+      stage: "render",
+      reason: "片段已全部通过，等待合成前确认",
+    };
   }
   return { kind: "render_film" };
 }
@@ -343,6 +391,13 @@ export function markActionProcessed(
         const rev = revById.get(shotId);
         if (rev !== undefined) {
           next.videoShotRev[shotId] = rev;
+        }
+        /* 被驳回重出后的镜头回到待审批；其它镜头的已批决定不动。 */
+        if (run.clipDecisions[shotId]?.decision === "rejected") {
+          next.clipDecisions = {
+            ...next.clipDecisions,
+            [shotId]: { decision: "pending", reason: "" },
+          };
         }
       }
       /* 这一镜的视频已按当前 rev 收口：重试预算清零，之后改镜头再出视频是新一轮。 */

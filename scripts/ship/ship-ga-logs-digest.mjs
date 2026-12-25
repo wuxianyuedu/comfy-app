@@ -12,6 +12,9 @@
  *     让整格退 1 时，唯一的失败行就是这种 `##[warning]`：它不带 `##[error]` 也不带
  *     `error <码>:`，只认上两形会让整份日志摘要回 0 条）；
  *   · `[红] <判据名>（退出码 …）` 与其后缩进的 `· <文件> TSxxxx`；
+ *   · `R\d+ <规则说明>` 判据证据行（如 `R5 超限文件(src/… → 912 行,阈值 900)`）：
+ *     文件结构硬规则一类判据的违规明细**没有** `TSxxxx` / `· ` 前缀，只认上面几形会
+ *     让「判据红：文件结构硬规则(R1-R12，R5 硬闸)」底下看不到是哪个文件、违反了哪条；
  *   · `[skip] <判据名>（这一条没判：…）`（判据没判 ⇒ 整格判红，是最常见的一种红）；
  *   · `FAIL [环境标签] <测试文件> > <套件> > <用例>` 及其后紧随的
  *     `<错误类型>: <原因>` 与 `❯ <文件>:<行>:<列>` 堆栈首帧（vitest 失败块）；
@@ -70,6 +73,9 @@ const GATE_RED = /\[红\]\s*(?<name>.+?)（退出码/u;
 
 /** 判据红整行（含括注里的计数读数）：`[红] <名字>（退出码 1 · 81 行输出 · 12202ms）`。 */
 const GATE_RED_LINE = /^\[红\]\s*(?<name>.+?)（(?<detail>.+)）$/u;
+
+/** 判据证据行：`R5 超限文件(src/… → 912 行,阈值 900)` / `R2 模块文件须 kebab-case:src/…`。 */
+const RULE_EVIDENCE = /^\s*(?<code>R\d{1,2})\s+(?<msg>.+)$/u;
 
 /** 判据没判整行：`[skip] <名字>（这一条没判：<原因>）`。 */
 const GATE_SKIP_LINE = /^\[skip\]\s*(?<name>.+?)（(?<why>.+)）$/u;
@@ -194,6 +200,17 @@ function parsePoint(raw) {
       kind: "gate-red",
       line: "",
       text: trimLine(`判据红：${gv(red.groups, "name").trim()}（${gv(red.groups, "detail")}）`),
+    };
+  }
+  const rule = RULE_EVIDENCE.exec(line);
+  if (rule?.groups) {
+    return {
+      code: gv(rule.groups, "code"),
+      col: "",
+      file: "",
+      kind: "gate-evidence",
+      line: "",
+      text: trimLine(line.trim()),
     };
   }
   const skip = GATE_SKIP_LINE.exec(line);

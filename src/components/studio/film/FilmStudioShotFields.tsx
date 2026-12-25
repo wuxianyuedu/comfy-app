@@ -13,6 +13,7 @@ import type { FilmStudioController } from "../hooks/use-film-studio";
 import type { ShotListItem } from "./film-studio-config";
 import { FilmStudioFormNotices } from "./FilmStudioFormNotices";
 import { FilmStudioBgmSection } from "./FilmStudioBgmSection";
+import { FilmStudioClipApproval } from "./FilmStudioClipApproval";
 import {
   FilmStudioLipSyncWorkflowField,
   FilmStudioShotLipSyncToggle,
@@ -25,6 +26,7 @@ type FilmStudioShotFieldsProps = {
 
 export const FilmStudioShotFields = ({ c, selectedShot }: FilmStudioShotFieldsProps) => {
   const isProjectSource = c.shotSource === "project" && c.projectShotCount > 0;
+  const filmShot = c.film?.shots.find((shot) => shot.shotId === selectedShot.id);
   return (
     <div className="flex flex-1 flex-col gap-4 p-4">
       <p className="text-ink-fainter bg-canvas/60 border-border text-2xs rounded-lg border px-3 py-2 leading-relaxed">
@@ -54,6 +56,7 @@ export const FilmStudioShotFields = ({ c, selectedShot }: FilmStudioShotFieldsPr
         </div>
       </div>
       {isProjectSource && <FilmStudioShotLipSyncToggle c={c} selectedShot={selectedShot} />}
+      {isProjectSource && <FilmStudioClipApproval c={c} filmShot={filmShot} />}
       {/* Transition */}
       <div>
         <span className="text-ink-faint text-2xs mb-1.5 block">转场效果</span>

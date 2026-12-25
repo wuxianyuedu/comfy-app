@@ -1,4 +1,3 @@
-// @ts-nocheck -- 与它原来所在的 `run-affected-tests.mjs` 同一条口径：提交门槛脚本、
 //                 无类型消费方，tsc 面在 src/**。这一行是**随代码搬过来的既有声明**，
 //                 不是这次放松判据 —— 丢掉它会让一整套 TS7006 当场变成「新增脚本的存量红」。
 /**
@@ -132,27 +131,39 @@ export function resolveMaxWorkers(raw, fallback) {
  * @param {(line: string) => boolean} [filterLine]
  * @returns {string}
  */
-export function filterSpawnOutput(stdout, stderr, filterLine) {
+export function filterSpawnOutput(
+  /** @type {string | Buffer | null | undefined} */ stdout,
+  /** @type {string | Buffer | null | undefined} */ stderr,
+  /** @type {((line: string) => boolean) | undefined} */ filterLine,
+) {
   if (!filterLine) {
     return `${stdout ?? ""}${stderr ?? ""}`;
   }
-  const keep = (s) =>
-    String(s ?? "")
+  const keep = (/** @type {string | Buffer | null | undefined} */ v) =>
+    String(v ?? "")
       .split("\n")
       .filter((l) => !filterLine(l))
       .join("\n");
   return `${keep(stdout)}${keep(stderr)}`;
 }
 
+/**
+ * @param {string} entry
+ * @param {string[]} args
+ * @param {{timeoutMs?: number, filterLine?: (line: string) => boolean}} [options]
+ */
 export function spawnVitest(entry, args, options = {}) {
-  const { timeoutMs, filterLine } = options;
+  const { timeoutMs, filterLine } =
+    /** @type {{timeoutMs?: number, filterLine?: (line: string) => boolean}} */ (options);
   const res =
     /** @type {{ status: number | null, signal?: string | null, stdout?: string,
      *   stderr?: string, error?: NodeJS.ErrnoException }} */ (
       spawnSync(process.execPath, [entry, ...args], {
         encoding: "utf8",
         maxBuffer: 64 * 1024 * 1024,
-        ...(Number.isFinite(timeoutMs) && timeoutMs > 0 ? { timeout: timeoutMs } : {}),
+        ...(typeof timeoutMs === "number" && Number.isFinite(timeoutMs) && timeoutMs > 0
+          ? { timeout: timeoutMs }
+          : {}),
       })
     );
   /* 噪音屏蔽（CI）：`filterLine` 给的话，把 stdout / stderr 按行过滤后再回吐；不给时逐字回吐
@@ -181,7 +192,7 @@ export function spawnVitest(entry, args, options = {}) {
     process.stdout.write(res.stdout ?? "");
     process.stderr.write(res.stderr ?? "");
   }
-  const output = filterSpawnOutput(res.stdout, res.stderr, filterLine);
+  const output = filterSpawnOutput(res.stdout ?? "", res.stderr ?? "", filterLine);
   /* `ETIMEDOUT` 是 `spawnSync` 掐断自己子进程时给出的 `error.code` —— 它是**没跑完**的
    * 证据，不是「跑起来失败」的证据，所以在这里标成 `timedOut` 而不是 `throw`
    * （真起不来的是 `ENOENT` / `EACCES` 那一族，照旧抛）。 */
@@ -203,8 +214,10 @@ export function spawnVitest(entry, args, options = {}) {
  * 单独导出成纯函数是为了让它可判：这条链路的失效模式（用例没跑）只有把
  * 「不丢不重」写成断言才拦得住，靠肉眼看 shell 的引号是拦不住的。
  */
-export function planLaunches(files, budget = SAFE_ARGV_BUDGET) {
+export function planLaunches(/** @type {string[]} */ files, budget = SAFE_ARGV_BUDGET) {
+  /** @type {string[][]} */
   const chunks = [];
+  /** @type {string[]} */
   let current = [];
   let length = 0;
   for (const file of files) {

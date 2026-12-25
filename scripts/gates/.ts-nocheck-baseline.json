@@ -10,11 +10,6 @@
       "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
     },
     {
-      "path": "scripts/affected-tests/affected-launch-spawn.mjs",
-      "kind": "判据执行者",
-      "reason": "与它原来所在的 `run-affected-tests.mjs` 同一条口径：提交门槛脚本、"
-    },
-    {
       "path": "scripts/affected-tests/run-affected-tests-parts.mjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
@@ -23,11 +18,6 @@
       "path": "scripts/affected-tests/run-affected-tests.mjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
-    },
-    {
-      "path": "scripts/affected-tests/suspended-gate-tests.mjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**（同 `run-affected-tests.mjs` 口径）。"
     },
     {
       "path": "scripts/affected-tests/vitest-projects.cjs",
@@ -98,11 +88,6 @@
       "path": "scripts/gates/check-changelog-versions.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本:待发段落的来源锚 ⇄ 条目归属(供 .githooks/pre-commit 调用)"
-    },
-    {
-      "path": "scripts/gates/check-circular-deps.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:模块循环依赖扫描(供 .githooks/pre-commit 与 CI 调用)"
     },
     {
       "path": "scripts/gates/check-click-keyboard.cjs",
@@ -190,11 +175,6 @@
       "reason": "提交门槛脚本:格式化提交必须与行为改动分离(供 pre-commit 与 CI 调用)"
     },
     {
-      "path": "scripts/gates/check-rust-function-length.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:Rust 壳函数长度扫描(供 .githooks/pre-commit 与 CI 调用)"
-    },
-    {
       "path": "scripts/gates/check-scripts-typecheck.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：脚本档（`**/*.mjs`）的 tsc 判决面棘轮（供 .githooks/pre-commit 与聚合档调用）"
@@ -225,11 +205,6 @@
       "reason": "提交门槛脚本:用例的环境档与「环境早退」形态(供 .githooks/pre-commit 调用)"
     },
     {
-      "path": "scripts/gates/check-test-it-each.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:`it.each` 存量棘轮与新增拦截(供 .githooks/pre-commit 的 D 组调用)"
-    },
-    {
       "path": "scripts/gates/check-test-single-clock.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：测试层「一个用例一把时钟」（供 .githooks/pre-commit 的 D 组调用）"
@@ -248,11 +223,6 @@
       "path": "scripts/gates/check-theme-colors.cjs",
       "kind": "判据执行者",
       "reason": "主题色扫描（供 .githooks/pre-commit 与 CI 调用）"
-    },
-    {
-      "path": "scripts/gates/check-ts-duplicate-keys.cjs",
-      "kind": "判据执行者",
-      "reason": "同一属性指定两次的判定档（供 .githooks/pre-commit 的 D 组调用）"
     },
     {
       "path": "scripts/gates/check-tsc-diagnostic-executors.cjs",
@@ -305,11 +275,6 @@
       "reason": "纯 Node 运行入口：不在 Next 的模块图上，也不经 tsx"
     },
     {
-      "path": "scripts/storybook-checks/coverage-ledger.mjs",
-      "kind": "判据执行者",
-      "reason": "纯函数台账（与 scripts/devtools/storybook-check.mjs 同款：本仓的门禁脚本"
-    },
-    {
       "path": "scripts/ui-primitives/ui-primitives-engine.cjs",
       "kind": "判据执行者",
       "reason": "UI 基元复用判据的**文本引擎**（被 check-ui-primitives.cjs require，自己不判成败）"
@@ -348,11 +313,6 @@
       "path": "scripts/gates/scripts-typecheck-gate-parts.cjs",
       "kind": "判据执行者",
       "reason": "脚本档类型检查的拆件分片：由 check-scripts-typecheck.cjs 静态 require，本身不判成败"
-    },
-    {
-      "path": "scripts/gates/ui-primitives-gate-parts.cjs",
-      "kind": "判据执行者",
-      "reason": "UI 基元判据的拆件分片：由 check-ui-primitives.cjs 静态 require，本身不判成败"
     },
     {
       "path": "scripts/gates/doc-clause-executors.cjs",

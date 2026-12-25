@@ -66,21 +66,26 @@ describe("generateVideoShot · 角色 LoRA", () => {
       taskId: "video-task",
       warnings: ["工作流只提供 1 个角色 LoRA 槽位，已按出场顺序应用前 1 个，忽略 1 个：lora-b"],
     });
-    const res = await generateVideoShot("u1", {
-      loras: LORAS,
-      negative: null,
-      params: {
-        firstFrame: "frame.png",
-        frames: 49,
-        fps: 16,
-        videoWorkflowId: "wf-v",
+    const res = await generateVideoShot(
+      "u1",
+      {
+        loras: LORAS,
+        negative: null,
+        params: {
+          firstFrame: "frame.png",
+          frames: 49,
+          fps: 16,
+          videoWorkflowId: "wf-v",
+        },
+        prompt: "海边日落",
       },
-      prompt: "海边日落",
-    });
+      { projectId: "proj-cost-ledger" },
+    );
     const input = createTask.mock.calls[0]?.[0];
     if (!isRecord(input) || !isRecord(input.values)) {
       throw new TypeError("createWorkflowRunTask 入参缺 values");
     }
+    expect(input.projectId).toBe("proj-cost-ledger");
     expect(input.values.loras).toEqual(LORAS);
     expect(res.warnings).toEqual([
       "工作流只提供 1 个角色 LoRA 槽位，已按出场顺序应用前 1 个，忽略 1 个：lora-b",

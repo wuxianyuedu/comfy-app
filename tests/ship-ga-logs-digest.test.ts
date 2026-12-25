@@ -10,7 +10,10 @@
  *   ⑤ vitest 的 `FAIL   node  <文件> > …` 带环境标签、紧随的 `AssertionError: …` 原因行
  *      与 `❯ <文件>:<行>:<列>` 堆栈首帧合并成一条失败点，点出具体文件、行号与失败原因；
  *   ⑥ 带代码位置的 GA `##[warning]` 注解也是失败点（`oxlint --deny-warnings` 让整格退 1
- *      时唯一的失败行就是它），不带位置的基础设施警告不在此列。
+ *      时唯一的失败行就是它），不带位置的基础设施警告不在此列；
+ *   ⑦ `R\d+ <规则说明>` 判据证据行（如 `R5 超限文件(src/… → 912 行,阈值 900)`）也是失败点 ——
+ *      文件结构硬规则(R1-R12，R5 硬闸) 的违规明细没有 `TSxxxx` / `· ` 前缀，只认前几形会
+ *      让「判据红」底下看不到是哪个文件、违反了哪条。
  */
 import { describe, expect, it } from "vitest";
 
@@ -223,5 +226,37 @@ describe("⑥ GA 的 `##[warning]` 注解：带代码位置的那一行是失败
     const digest = extractFailureDigest(`${TYPE_LINT_LOG}\n${TYPE_LINT_LOG}`);
     expect(digest.total).toBe(2);
     expect(digest.items).toHaveLength(1);
+  });
+});
+
+describe("⑦ R 编号判据证据行：文件结构硬规则点名违规文件与条款", () => {
+  /* 判据红「文件结构硬规则(R1-R12，R5 硬闸)」底下是
+   * `    R5 超限文件(src/… → 912 行,阈值 900)` 这类缩进证据行，旧抽取面不认它，
+   * 评论只剩两条「判据红：文件结构硬规则…」，读者看不出是哪个文件违反了哪条。 */
+  const STRUCTURE_LOG = [
+    "== run 51745995885 / job「文件结构硬规则(R1-R12，R5 硬闸)」（failure）==",
+    "[红] 文件结构硬规则(R1-R12，R5 硬闸)（退出码 1 · 8 行输出 · 681ms）",
+    "    [红] 文件结构硬规则 · R1-R12（命中 1 条）",
+    "    R5 超限文件(src/lib/core/repository.part2.test.ts → 912 行,阈值 900)。拆分(规范 §12.6 R5)",
+    "    R2 模块文件须 kebab-case:src/lib/core/FooBar.ts",
+    "    R10 注释禁止历史流水(日期 / 编号 / 批次号归 git):src/foo.ts:12 → 2026-01-01",
+  ].join("\n");
+
+  it("R5 / R2 / R10 证据行进失败点，带规则号与文件路径", () => {
+    const digest = extractFailureDigest(STRUCTURE_LOG);
+    const body = renderCommentDigest(digest);
+    expect(body).toContain("**红在哪**");
+    expect(body).toContain("判据红：文件结构硬规则(R1-R12，R5 硬闸)");
+    expect(body).toContain("R5 超限文件(src/lib/core/repository.part2.test.ts → 912 行,阈值 900)");
+    expect(body).toContain("R2 模块文件须 kebab-case:src/lib/core/FooBar.ts");
+    expect(body).toContain("R10 注释禁止历史流水");
+    expect(digest.items.some((x) => x.kind === "gate-evidence" && x.code === "R5")).toBe(true);
+  });
+
+  it("判据红行与证据行分列，不被去重吞掉", () => {
+    const digest = extractFailureDigest(STRUCTURE_LOG);
+    expect(digest.total).toBe(4);
+    expect(digest.items.filter((x) => x.kind === "gate-red").length).toBeGreaterThanOrEqual(1);
+    expect(digest.items.filter((x) => x.kind === "gate-evidence").length).toBeGreaterThanOrEqual(3);
   });
 });

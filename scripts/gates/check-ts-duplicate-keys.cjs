@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 同一属性指定两次的判定档（供 .githooks/pre-commit 的 D 组调用）
 /**
  * 「同一属性被指定两次」的判定档 —— 规范见 docs/standards/13-提交与-code-review.md §13.5.12。
  *
@@ -51,15 +50,18 @@ const { parseSources, tsOrNull, vanishedNote, visitEach } = require("./gate-ast-
 
 /* 惰性：本层的 `tsOrNull()` 不在模块顶层加载 typescript —— 「跳过」那条路径
  * 一次模块加载都不该发生（`--staged` 短路点在上面，§13.5.8.2 第一个坑）。 */
-const ts = tsOrNull();
-if (!ts) {
+const tsModule = tsOrNull();
+if (!tsModule) {
   console.warn(
     "[ts-duplicate-keys] 未找到 typescript（node_modules 未安装），跳过（tsc 步骤同样需要它）",
   );
   process.exit(0);
 }
+/** @type {typeof import("typescript")} */
+const ts = tsModule;
 
 /** 属性名的字面量形态；计算键 / 展开 / 非字面量返回 null（判不了就不算）。 */
+/** @param {any} name */
 function staticName(name) {
   if (ts.isIdentifier(name) || ts.isPrivateIdentifier(name)) {
     return name.text;
@@ -71,6 +73,7 @@ function staticName(name) {
 }
 
 /** 一个对象字面量 / JSX 属性表里，同名键出现了几次。 */
+/** @param {readonly any[]} members @param {(node:any)=>number} lineOf */
 function duplicateKeys(members, lineOf) {
   const seen = new Map();
   const found = [];
@@ -107,9 +110,11 @@ function duplicateKeys(members, lineOf) {
  * @returns {{file:string,line:number,name:string,first:number,kind:string}[]}
  */
 function scanTree(source, absPath) {
+  /** @type {any[]} */
   const out = [];
+  /** @param {import("typescript").Node} node */
   const lineOf = (node) => source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
-  visitEach(source, (node) => {
+  visitEach(source, (/** @type {any} */ node) => {
     const members = ts.isObjectLiteralExpression(node)
       ? node.properties
       : ts.isJsxAttributes(node)
@@ -125,11 +130,14 @@ function scanTree(source, absPath) {
   return out;
 }
 
+/** @param {any} [parsed] */
 function main(parsed) {
+  /** @type {any[]} */
   const findings = [];
   let scanned = 0;
 
   /** 一份文件一遍：解析由共享层给，规则（对象字面量 / JSX 属性表的重复键）在这里。 */
+  /** @param {import('typescript').SourceFile} source @param {string} absPath */
   function scanOne(source, absPath) {
     findings.push(...scanTree(source, absPath));
   }

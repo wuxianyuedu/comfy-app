@@ -194,9 +194,7 @@ export async function startRun(
     throw new Error("会话绑定的项目还没有生产数据（先在工坊产出内容再启动）");
   }
   const status = await getRunStatus(id);
-  const engineKick: EngineKick = outcome.wrote
-    ? await kickEngineIfPossible(state.projectId)
-    : "unavailable";
+  const engineKick = outcome.wrote ? await kickEngineIfPossible(state.projectId) : "unavailable";
   return {
     action: status.action,
     engineKick,
@@ -209,6 +207,7 @@ export async function startRun(
 export async function controlRun(
   id: string,
   verb: RunControlVerb,
+  opts: { appendBudget?: number } = {},
 ): Promise<{
   action: ReturnType<typeof planNextRunAction>;
   engineKick: EngineKick;
@@ -225,7 +224,7 @@ export async function controlRun(
   }
   const row = await readProductionRunRow(state.projectId);
   const current = normalizeProductionRun(row?.run);
-  const decision = runControlDecision(verb, current);
+  const decision = runControlDecision(verb, current, opts);
   if (decision.noop) {
     return {
       action: planNextRunAction(toRunView(row ?? null), decision.run),

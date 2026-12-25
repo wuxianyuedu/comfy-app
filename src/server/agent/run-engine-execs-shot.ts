@@ -4,6 +4,7 @@
 
 import { logger } from "~/lib/core/logger";
 import { productionRepository } from "~/lib/core/repository-production";
+import { sleep } from "~/lib/with-timeout";
 import {
   appendRunStep,
   REVIEW_MAX_RETRY,
@@ -275,7 +276,18 @@ export async function execFilm(
     if (!claimed) {
       return { ok: true, skipLog: true, summary: "成片合成中" };
     }
-    void import("~/server/film/compose-film").then((m) => m.composeFilm(run.videoFilmId));
+    /* 合成首查延到下一个宏任务：本拍返回后引擎要立刻回写 run（filmStartedAt 等），
+     * 同轮微任务启动 composeFilm 会撞进那条回写事务的打开窗口（事务守卫）。 */
+    void sleep(0)
+      .then(async () => {
+        const { composeFilm } = await import("~/server/film/compose-film");
+        await composeFilm(run.videoFilmId);
+      })
+      .catch((error: unknown) => {
+        logger.error(
+          `[run] project=${projectId} 启动成片合成异常：${errorMessage(error, "未知错误")}`,
+        );
+      });
     return {
       ok: true,
       summary: "已启动成片合成（复用已就绪的逐镜视频）",
