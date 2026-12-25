@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本：`@ts-nocheck` 的台账双向对账（供 .githooks/pre-commit 的 D0 调用）
 /**
  * `@ts-nocheck` 台账 ⇄ 源码事实 双向判据（规范 §13.5.14）。
  * 判四向：新增/陈旧/理由；src 零容忍；台账新增相对主干须签字；扫描根四根。
@@ -45,6 +44,7 @@ const SELF_FILES = new Set([
 ]);
 
 /** 没结论（输入读不出 / 扫描面为空）统一收在这里，收尾退 2；不能用中途 return 跳过另一扫描根。 */
+/** @type {string[]} */
 const fatal = [];
 
 /**
@@ -52,6 +52,7 @@ const fatal = [];
  * @param {string} absDir
  * @param {string[]} out
  */
+/** @param {string} absDir @param {string[]} out */
 function walk(absDir, out) {
   /* 根不在 = 这份检出不带那一侧（夹具常见）；总份数 0 由 main 统一判没结论。 */
   if (!fs.existsSync(absDir)) {
@@ -144,6 +145,7 @@ function readLedger() {
       fatal.push(`台账里 ${one.path} 出现了两次（一条豁免只该有一条记载）`);
       continue;
     }
+    /** @type {{reason:string, kind:string|undefined, movedFrom?:number, movedIssue?:string}} */
     const entry = {
       reason: typeof one.reason === "string" ? one.reason : "",
       kind: typeof one.kind === "string" ? one.kind : undefined,
@@ -198,6 +200,7 @@ function readBaselineLedger() {
  */
 function update(found, ledger, baseline = null) {
   const argv = process.argv.slice(2);
+  /** @param {string} name */
   const flag = (name) => {
     const at = argv.indexOf(name);
     if (at === -1) {
@@ -255,6 +258,7 @@ function update(found, ledger, baseline = null) {
     ...original,
     files: [...ledger.entries()]
       .map(([p, e]) => {
+        /** @type {{path:string, kind:string, reason:string, movedFrom?:number, movedIssue?:string}} */
         const row = { path: p, kind: e.kind ?? "未分类", reason: e.reason };
         if (typeof e.movedFrom === "number") {
           row.movedFrom = e.movedFrom;
@@ -281,8 +285,9 @@ function update(found, ledger, baseline = null) {
  * @returns {boolean}
  */
 /** 这棵树是否自带版控身份（与 git-dir.mjs 同一实现，结果缓存一次）。 */
+/** @type {boolean | null} */
+let gitCheckoutCache = null;
 /** @param {string} root @returns {boolean} */
-let gitCheckoutCache = /** @type {boolean | null} */ (null);
 function isGitCheckout(root) {
   if (gitCheckoutCache === null) {
     gitCheckoutCache = resolveRepoRoot(root) !== null;
@@ -290,6 +295,7 @@ function isGitCheckout(root) {
   return gitCheckoutCache;
 }
 
+/** @param {string} rel */
 function absentInTree(rel) {
   /* 夹具 / 非 git 目录没有「另一棵树」，回落老口径（照判陈旧）。 */
   if (!isGitCheckout(ROOT)) {
@@ -331,6 +337,19 @@ function absentInTree(rel) {
 }
 
 /** 打印与退码。 */
+/**
+ * @param {{
+ *   added:string[],
+ *   stale:string[],
+ *   reasonless:Array<{path:string,why:string}>,
+ *   srcHits:string[],
+ *   growth:Array<{path:string,why:string}>,
+ *   total:number
+ * }} verdict
+ * @param {number} scanned
+ * @param {number} ledgerCount
+ * @param {number|null} baselineCount
+ */
 function report(verdict, scanned, ledgerCount, baselineCount) {
   /* 陈旧那一向先在「这一轮对象树上缺席」这一格上收窄（见 `absentInTree` 的注释）。 */
   const staleByAbsence = verdict.stale.filter((p) => absentInTree(p));
