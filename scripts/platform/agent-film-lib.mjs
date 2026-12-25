@@ -329,21 +329,25 @@ export function buildControlCall(verb, opts) {
 
 /** 从 superjson 的 tRPC 回包里取 .result.data.json（无信封原样返回）。 @param {unknown} payload @returns {RunSnapshot} */
 export function parseSuperjsonEnvelope(payload) {
-  const obj =
-    typeof payload === "object" && payload !== null
-      ? /** @type {Record<string, unknown>} */ (payload)
-      : undefined;
-  // `payload` 是 fetch 回来 JSON.parse 的运行时值：缺 `result` / 缺 `data` 都正常。
-  const result = obj && "result" in obj ? obj.result : undefined;
+  if (typeof payload !== "object" || payload === null) {
+    return {};
+  }
+  const rec = /** @type {{[k:string]: unknown}} */ (/** @type {unknown} */ (payload));
+  const result = "result" in rec ? rec.result : undefined;
   const data =
-    typeof result === "object" && result !== null && "data" in result
-      ? /** @type {Record<string, unknown>} */ (result).data
+    typeof result === "object" && result !== null
+      ? /** @type {{[k:string]: unknown}} */ (/** @type {unknown} */ (result)).data
       : undefined;
   if (typeof data === "object" && data !== null && "json" in data) {
-    return /** @type {RunSnapshot} */ (/** @type {Record<string, unknown>} */ (data).json);
+    const inner = /** @type {{[k:string]: unknown}} */ (/** @type {unknown} */ (data)).json;
+    return typeof inner === "object" || inner === null
+      ? /** @type {RunSnapshot} */ (/** @type {unknown} */ (inner))
+      : {};
   }
-  // 这里刻意保留 ||：`data` 与 `payload` 都可能是假值（含空串 / 0），一律兜成空快照。
-  return /** @type {RunSnapshot} */ ((data ?? payload) || {});
+  if (typeof data === "object" && data !== null) {
+    return /** @type {RunSnapshot} */ (/** @type {unknown} */ (data));
+  }
+  return /** @type {RunSnapshot} */ (/** @type {unknown} */ (payload));
 }
 export { describeHttpFailure } from "./agent-film-http-lib.mjs";
 
@@ -363,6 +367,7 @@ export function describeConnectionFailure(url, error) {
   );
 }
 
+/** @type {Record<string, string>} */
 const ACTION_LABELS = {
   generate_script: "生成剧本",
   revise_script: "按评审意见改剧本",
@@ -388,7 +393,7 @@ function describeAction(action) {
   if (kind === "render_videos") {
     return `逐镜生视频(${action?.shotIds?.length ?? 0})`;
   }
-  return ACTION_LABELS[/** @type {keyof typeof ACTION_LABELS} */ (kind)] ?? "空闲";
+  return ACTION_LABELS[kind] ?? "空闲";
 }
 
 /** 人读一行进度文本。 @param {RunSnapshot} snapshot @returns {string} */
