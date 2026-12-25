@@ -205,7 +205,7 @@ function componentBodies(sf) {
     }
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
       const init = node.initializer;
-      if ((ts.isArrowFunction(init) || ts.isFunctionExpression(init)) && init.body) {
+      if (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) {
         take(node.name, init.body);
       }
     }
