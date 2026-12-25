@@ -28,6 +28,10 @@ function rowsOf(section: string): Array<Array<string>> {
   );
 }
 
+function cellAt(row: Array<string> | undefined, index: number): string {
+  return row?.[index] ?? "";
+}
+
 function frTm01Section(text: string): string {
   const start = text.indexOf("#### FR-TM-01");
   expect(start).toBeGreaterThanOrEqual(0);
@@ -43,19 +47,23 @@ describe("FR-TM-01 团队形态边界表", () => {
   const exits = subsection(ROADMAP, "### 3.1 阶段出口判据");
 
   it("边界表逐项区分本机不变量与团队必须改项", () => {
-    expect(new Set(rows.map((row) => row[0]))).toEqual(new Set(["不变量", "必须改"]));
-    const invariantItems = rows.filter((row) => row[0] === "不变量").map((row) => row[1]);
+    expect(new Set(rows.map((row) => cellAt(row, 0)))).toEqual(new Set(["不变量", "必须改"]));
+    const invariantItems = rows
+      .filter((row) => cellAt(row, 0) === "不变量")
+      .map((row) => cellAt(row, 1));
     for (const keyword of ["SQLite", "产物目录布局", "数据模型"]) {
       expect(invariantItems.some((item) => item.includes(keyword))).toBe(true);
     }
-    const mutableItems = rows.filter((row) => row[0] === "必须改").map((row) => row[1]);
+    const mutableItems = rows
+      .filter((row) => cellAt(row, 0) === "必须改")
+      .map((row) => cellAt(row, 1));
     for (const keyword of ["身份入口", "存储位置", "队列归属", "审批", "分享"]) {
       expect(mutableItems.some((item) => item.includes(keyword))).toBe(true);
     }
     for (const row of rows) {
       expect(row).toHaveLength(7);
-      expect(row[4].length).toBeGreaterThan(0);
-      expect(row[6].length).toBeGreaterThan(0);
+      expect(cellAt(row, 4).length).toBeGreaterThan(0);
+      expect(cellAt(row, 6).length).toBeGreaterThan(0);
     }
   });
 
@@ -70,19 +78,20 @@ describe("FR-TM-01 团队形态边界表", () => {
     ];
     for (const [fr, stage] of expected) {
       const matched = rows.filter(
-        (row) => row[5] === fr && row[4].includes(stage) && row[6].length > 0,
+        (row) =>
+          cellAt(row, 5) === fr && cellAt(row, 4).includes(stage) && cellAt(row, 6).length > 0,
       );
       expect(matched.length, `${fr} 缺阶段 ${stage} 的边界行`).toBeGreaterThan(0);
     }
   });
 
   it("身份入口写进路线并标为阶段 ② 第一项，不是回滚现有单用户路径", () => {
-    const identityRow = rows.find((row) => row[1].includes("身份入口"));
+    const identityRow = rows.find((row) => cellAt(row, 1).includes("身份入口"));
     expect(identityRow).toBeDefined();
-    expect(identityRow?.[0]).toBe("必须改");
-    expect(identityRow?.[4]).toContain("②");
-    expect(identityRow?.[3]).toContain("登录");
-    expect(identityRow?.[3]).toContain("不是回滚");
+    expect(cellAt(identityRow, 0)).toBe("必须改");
+    expect(cellAt(identityRow, 4)).toContain("②");
+    expect(cellAt(identityRow, 3)).toContain("登录");
+    expect(cellAt(identityRow, 3)).toContain("不是回滚");
     expect(identity).toContain("无登录");
     expect(identity).toContain("登录页");
     expect(identity).toContain("身份入口");
@@ -95,15 +104,15 @@ describe("FR-TM-01 团队形态边界表", () => {
     const exitRows = rowsOf(exits);
     expect(exitRows).toHaveLength(3);
     for (const stage of ["①", "②", "③"]) {
-      expect(exitRows.some((row) => row[0].includes(stage))).toBe(true);
+      expect(exitRows.some((row) => cellAt(row, 0).includes(stage))).toBe(true);
     }
-    const stage1 = exitRows.find((row) => row[0].includes("①"));
-    const stage2 = exitRows.find((row) => row[0].includes("②"));
-    const stage3 = exitRows.find((row) => row[0].includes("③"));
-    expect(stage1?.[1]).toContain("FR-TM-02");
-    expect(stage2?.[1]).toContain("身份入口");
-    expect(stage3?.[1]).toContain("真实多机环境");
-    expect(stage3?.[1]).toContain("读数");
+    const stage1 = exitRows.find((row) => cellAt(row, 0).includes("①"));
+    const stage2 = exitRows.find((row) => cellAt(row, 0).includes("②"));
+    const stage3 = exitRows.find((row) => cellAt(row, 0).includes("③"));
+    expect(cellAt(stage1, 1)).toContain("FR-TM-02");
+    expect(cellAt(stage2, 1)).toContain("身份入口");
+    expect(cellAt(stage3, 1)).toContain("真实多机环境");
+    expect(cellAt(stage3, 1)).toContain("读数");
   });
 
   it("FR-TM-01 规格条同步登记边界表、身份入口与阶段出口判据", () => {
