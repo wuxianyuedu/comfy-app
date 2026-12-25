@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:并发档位（it.concurrent / describe.concurrent）的使用面(供 .githooks/pre-commit 调用)
 /**
  * `it.concurrent` 只能用在**没有共享可变状态、且用例真的在等 I/O** 的地方 ——
  * 规范见 docs/standards/11-测试与可观测性.md §11.19。
@@ -125,6 +124,7 @@ const EXPECT_POLL_RE = /expect\s*\.\s*poll\s*\(/g;
 const ISOLATION_DECL_RE = /\/\/\s*并发档\s*[：:]\s*(?<reason>\S.*)/;
 
 /** 枚举扫描面（消失容错与「只降级 ENOENT」的口径在 `gate-scan-read.cjs`）。 */
+/** @param {string} dir */
 function walk(dir) {
   return walkForScan(dir, TEST_FILE_RE);
 }
@@ -315,6 +315,7 @@ function maskNonCode(src) {
 }
 
 /** 第几行（1 起）：数到某个字符偏移为止的换行数。 */
+/** @param {string} src @param {number} index */
 function lineOf(src, index) {
   let n = 1;
   for (let i = 0; i < index; i++) {
