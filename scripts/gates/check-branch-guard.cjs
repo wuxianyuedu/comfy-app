@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:master 分支提交守卫(供 .githooks/pre-commit 与 CI 调用)
 /**
  * master 分支提交守卫 —— 规范见 docs/standards/13-提交与-code-review.md §13.6。
  *
@@ -79,6 +78,7 @@ const { execFileSync } = require("node:child_process");
 const PROTECTED_BRANCH = "master";
 
 /** 在仓库内跑一条 git 命令;失败时回 ""(钩子在裸仓库/浅克隆里可能取不到值)。 */
+/** @param {string[]} args */
 function git(args) {
   try {
     return execFileSync("git", args, {
@@ -91,14 +91,16 @@ function git(args) {
 }
 
 /** 取 `--key value` / `--key=value` 形态的入参;缺省返回 ""。 */
+/** @param {string} key */
 function argValue(key) {
   const argv = process.argv.slice(2);
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === key) {
+    const a = argv[i] ?? "";
+    if (a === key) {
       return argv[i + 1] ?? "";
     }
-    if (argv[i].startsWith(`${key}=`)) {
-      return argv[i].slice(key.length + 1);
+    if (a.startsWith(`${key}=`)) {
+      return a.slice(key.length + 1);
     }
   }
   return "";
@@ -173,6 +175,7 @@ function evaluate() {
  *     平台允许这种 PR,它的意义是让 CI 在落后分支上重跑)→ 只有当 `origin/<目标分支>`
  *     也在本地且 HEAD 是它的祖先时才放行;否则按上面的口径阻断。
  */
+/** @param {string} targetBranch */
 function evaluatePr(targetBranch) {
   const branch = currentBranch();
   const parents = parentCount();
@@ -187,6 +190,7 @@ function evaluatePr(targetBranch) {
 }
 
 /** 把「源分支是否超出目标分支」这一步单独拆出来,便于直接断言(不需要造仓库)。 */
+/** @param {string} target @param {string | undefined} targetRef @param {{branch:string, parents:number}} ctx */
 function judgePrByAhead(target, targetRef, ctx) {
   if (!targetRef) {
     return {
@@ -221,6 +225,7 @@ function judgePrByAhead(target, targetRef, ctx) {
 }
 
 /** 阻断时打印人类可读的出口(怎么改),不只报错。 */
+/** @param {string} branch */
 function printBlockedTip(branch) {
   console.error("");
   console.error(`[branch-guard] 阻断:检测到直接向 ${branch} 分支提交(规范 13.6)。`);

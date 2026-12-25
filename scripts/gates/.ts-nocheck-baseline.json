@@ -45,11 +45,6 @@
       "reason": "提交门槛脚本：端口推导的跨语言一致性（供 .githooks/pre-commit / CI 调用）"
     },
     {
-      "path": "scripts/gates/check-branch-guard.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:master 分支提交守卫(供 .githooks/pre-commit 与 CI 调用)"
-    },
-    {
       "path": "scripts/gates/check-bundle-budget.cjs",
       "kind": "判据执行者",
       "reason": "bundle size budget（供 pnpm build 收尾与 pnpm check:bundle 调用）"
