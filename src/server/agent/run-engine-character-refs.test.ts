@@ -59,6 +59,7 @@ import { isRecord } from "~/lib/is-record";
 import { normalizeProductionRun, type ProductionRun } from "~/lib/production/run-types";
 import { advanceRunLoop, resetRunLoopGuardsForTest } from "~/server/agent/run-engine";
 import { execCharacterRefs, execCharacterThreeViews } from "~/server/agent/run-character-refs";
+import { approvePendingChangesForProject } from "~/server/lib/change-request";
 import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
 
 const tdb = getTestDb();
@@ -127,6 +128,7 @@ describe("advanceRunLoop · 自主链路出场角色与定妆照", () => {
       { status: "running", approvalMode: "stage" },
     );
     await advanceRunLoop(USER, PROJ);
+    await approvePendingChangesForProject({ userId: USER, projectId: PROJ, decidedBy: USER });
     const shots = (await readRow())?.shots;
     assertRecordArray(shots, "shots");
     expect(shots[0]?.characterIds).toEqual(["c1"]);
@@ -173,6 +175,7 @@ describe("advanceRunLoop · 自主链路出场角色与定妆照", () => {
       { status: "running", approvalMode: "stage" },
     );
     await advanceRunLoop(USER, PROJ);
+    await approvePendingChangesForProject({ userId: USER, projectId: PROJ, decidedBy: USER });
     const shots = (await readRow())?.shots;
     assertRecordArray(shots, "shots");
     expect(shots).toHaveLength(3);
