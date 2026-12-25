@@ -65,6 +65,14 @@
     ]
   },
   "notGates": {
+    "executor-host-stability-parts.mjs": {
+      "what": "check-executor-host-stability 的纯逻辑分件：日志 / 快照解析、三态判决与读数格式化",
+      "why": "模块件：被 scripts/gates/check-executor-host-stability.mjs 静态 import，自身没有命令行入口、不判退出码；拆出只为把 CLI 入口压回文件长度硬闸内。"
+    },
+    "executor-host-supervisor.mjs": {
+      "what": "执行器宿主监督者进程入口：宿主退出即按退避重启、写重启读数，宿主本体由它拉起",
+      "why": "不是判据（不判成败、无 process.exit 的判决路径；退出码只反映终止信号）；由四入口经 spawnInGroup 拉起，登记为运行期脚本（RUNTIME_SCRIPTS / REQUIRED_HOST_FILES）。"
+    },
     "ship-diff-facts.mjs": {
       "what": "ship 的 diff 现量纯函数模块：豁免增量（按族 +N/−M）、规模（文件数与增删行）、单号判定（hasIssueRef）",
       "why": "没有 process.exit、不判成败；被 scripts/ship/ship-pull-body.mjs 与 scripts/gates/check-exemption-growth.cjs 静态 import —— 两份消费一份实现（硬规则 24），是共享件不是判据。"

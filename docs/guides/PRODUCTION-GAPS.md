@@ -79,6 +79,15 @@
       没有完成态、不需要承接单 —— 触发条件到了就照它执行。原先是 `- [ ]` 勾选项,
       但它既无完成态、也无单可挂,按「未勾项都要有承接单」的口径改成说明段。
 
+- [x] **FR-QE-02 执行器 inline / host 两档（转正收口）**：桌包默认 host、显式
+      `COMFY_EXECUTOR=inline` 回退，dev 仍默认 inline；宿主由监督者
+      `scripts/launcher-core/executor-host-supervisor.mjs` 托管，退出即按退避重启并写重启
+      读数，新宿主 boot 后 host 片 reaper 取消 60s 年龄门槛、按 promptId 向 ComfyUI 接管
+      在飞 `RUNNING` 任务（成功恢复产物、失败落终态、仍在跑保持 RUNNING 逐拍复核），
+      不降级回 inline；`pnpm check:executor-host-stability` 按三态出勤形状读最近 N 天
+      宿主启动与 host 片任务收口（默认 3 天，退 2 未校验不算绿）。口径与落点见
+      `docs/guide-executor-host.md`、`docs/standards/launch-and-build.md` §7.6。
+
 ## P3 — 卫生/规范执行
 
 - [x] 文件级 `no-explicit-any` 头 59 → 0(895f99c 等)。
@@ -1765,8 +1774,6 @@
 （功能目录是状态的唯一出处，本台账不复制清单）。但**灰度项是"已在场但默认不承重"的生产级缺口**，
 所以在这里只点一句「它在哪」，不承载细节。清单以目录为准（`pnpm dev:next` 会现算）。
 
-- **FR-QE-02 执行器 inline / host 两档**（灰度，`COMFY_EXECUTOR=host`）：链路与用例都在，缺的是
-  「宿主中途退出不降级不重启」的处置 —— 承接单 [7083](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7083)。
 - 其余灰度 / 部分实现 / 计划中的需求：见 `docs/product/feature-catalog.md` §2 与 §3
   「灰度与计划中（需求侧）」那一行（本节不重抄）。
 

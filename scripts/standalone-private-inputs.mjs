@@ -105,7 +105,6 @@ export const PRIVATE_INPUTS = [
   "data/workshop-outputs",
   "data/workshop-compositions",
 ];
-
 /**
  * 这条路径**穿过**符号链接了吗（逐段判父段，不跟进去）。
  *
@@ -144,7 +143,6 @@ function traversesSymlink(base, rel) {
   }
   return false;
 }
-
 /**
  * 从某个产物目录里删除开发机私有输入。
  *
@@ -177,7 +175,6 @@ export function stripPrivateInputs(dir, onRemoved) {
   }
   return removed;
 }
-
 /* ── 开发期文件 / 内部门禁脚本：产物级白名单剔除 ──────────────────────────
  *
  * `next build` 的 file tracing 会把仓库根的**开发文件与整套 CI 门禁脚本**一起
@@ -282,6 +279,7 @@ export const RUNTIME_SCRIPTS = [
   // COMFY_EXECUTOR）时，脚本得随包带出去。清单必须与 check-standalone-contents
   // 里的 ALLOWED_SCRIPTS 同源（tests/dist-artifact-hygiene.test.ts 核对）。
   "executor-host.mjs",
+  "launcher-core/executor-host-supervisor.mjs", // 宿主监督者（退出即重启 + 重启读数）
   // 宿主的预编译运行时图与它的构建清单（3-E1，ISSUE #1169）：这两件**不是仓库源码**，
   // 而是构建期由 scripts/build/build-executor-host.mjs 写进产物的（桌包里没有 tsx，也不该
   // 依赖 src/lib/** 的 TS 源）。登记进白名单是因为它们落在 scripts/ 下——不登记就会被

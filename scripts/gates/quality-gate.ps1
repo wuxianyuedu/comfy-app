@@ -13,7 +13,7 @@ Usage:
   powershell -File scripts\gates\quality-gate.ps1 -Mode test
   powershell -File scripts\gates\quality-gate.ps1 -Mode all
 
-Mode: typecheck | lint | format | test | dependencyAudit | depsFreshness | envContract | tsNocheckLedger | storybook | bundleBudget | secretsHistory | rustCoverage | dailyAttendance | mirrorAttendance | oxlintZeroRules | premerge | depsUnused | lintRecompute | all   (default all)
+Mode: typecheck | lint | format | test | dependencyAudit | depsFreshness | envContract | tsNocheckLedger | storybook | bundleBudget | secretsHistory | rustCoverage | dailyAttendance | mirrorAttendance | executorHostStability | oxlintZeroRules | premerge | depsUnused | lintRecompute | all   (default all)
 
 Note on `premerge`: it is registered with Run=$false, i.e. NOT part of `all`.
 The platform squashes on merge (the local hook never sees that merge) and there
@@ -38,7 +38,7 @@ Extend / maintain - how to add a new gate:
     entry and it is enforced again.
 #>
 param(
-  [ValidateSet("typecheck", "lint", "format", "test", "dependencyAudit", "depsFreshness", "envContract", "tsNocheckLedger", "storybook", "bundleBudget", "secretsHistory", "rustCoverage", "dailyAttendance", "mirrorAttendance", "oxlintZeroRules", "premerge", "depsUnused", "lintRecompute", "all")]
+  [ValidateSet("typecheck", "lint", "format", "test", "dependencyAudit", "depsFreshness", "envContract", "tsNocheckLedger", "storybook", "bundleBudget", "secretsHistory", "rustCoverage", "dailyAttendance", "mirrorAttendance", "executorHostStability", "oxlintZeroRules", "premerge", "depsUnused", "lintRecompute", "all")]
   [string]$Mode = "all"
 )
 
@@ -167,6 +167,11 @@ $Blocks = @(
   # 出口：`pnpm check:mirror-attendance` / `-Mode mirrorAttendance`。
   @{ Name = "mirrorAttendance"; Label = "GitHub mirror push attendance (did the mirror cell actually push + dispatch)";
      Cmd = "node"; Args = @("scripts/gates/check-mirror-attendance.mjs"); Run = $false }
+  # 执行器宿主的稳定性出勤（最近 N 个自然日的运行时宿主启动 + host 片任务收口）。
+  # 与 quality-gate.mjs 的 GATES.executorHostStability 同批同步。Run=$false：读本地
+  # 日志与 db.sqlite、回答运行期稳定性而非本次改动形态；三态退码 0/1/2。
+  @{ Name = "executorHostStability"; Label = "Executor host stability attendance (runtime host boot + task closure per day)";
+     Cmd = "node"; Args = @("scripts/gates/check-executor-host-stability.mjs"); Run = $false }
   # 未使用依赖 / src 未引用文件 / 幽灵依赖（knip）只读盘点。与 quality-gate.mjs 的
   # GATES.depsUnused 同批同步。Run=$false：全仓扫描、首阶段只出读数不判红，
   # 不进每次提交；与 check-dead-exports 互补，不自动删除。
