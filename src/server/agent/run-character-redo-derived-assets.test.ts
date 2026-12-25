@@ -20,6 +20,7 @@ import { productionRepository } from "~/lib/core/repository-production";
 import { normalizeProductionRun } from "~/lib/production/run-types";
 import { threeViewRefsOf } from "~/lib/workshop/acting-reference";
 import { execCharacterRedo } from "~/server/agent/run-character-redo";
+import { approvePendingChangesForProject } from "~/server/lib/change-request";
 import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
 
 const tdb = getTestDb();
@@ -97,6 +98,7 @@ describe("execCharacterRedo · 视觉派生资产清理", () => {
       mode: "reextract",
     });
     expect(res.ok).toBe(true);
+    await approvePendingChangesForProject({ userId: USER, projectId: PROJ, decidedBy: USER });
     const updated = await productionRepository.getForUser(USER, PROJ);
     const first = Array.isArray(updated?.characters) ? updated.characters[0] : undefined;
     if (!isRecord(first)) {
@@ -129,6 +131,7 @@ describe("execCharacterRedo · 视觉派生资产清理", () => {
       mode: "rewrite",
     });
     expect(res.ok).toBe(true);
+    await approvePendingChangesForProject({ userId: USER, projectId: PROJ, decidedBy: USER });
     const updated = await productionRepository.getForUser(USER, PROJ);
     expect(threeViewRefsOf(updated?.characters, ["c1"])).toEqual(["/old-three-view.png"]);
     expect(res.run?.characterThreeViewsDone).toBe(true);

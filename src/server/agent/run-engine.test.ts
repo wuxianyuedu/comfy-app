@@ -110,6 +110,7 @@ import {
   type ProductionRun,
 } from "~/lib/production/run-types";
 import { advanceRunLoop, gateStageFor, resetRunLoopGuardsForTest } from "~/server/agent/run-engine";
+import { approvePendingChangesForProject, listChangeRequests } from "~/server/lib/change-request";
 import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
 
 const tdb = getTestDb();
@@ -158,6 +159,8 @@ function shotFixture(over: Record<string, unknown> = {}) {
   return { id: "a", index: 0, prompt: "p", rev: 0, characterIds: ["c1"], duration: 3, ...over };
 }
 const readRow = () => productionRepository.getForUser(USER, PROJ);
+const approveAll = () =>
+  approvePendingChangesForProject({ userId: USER, projectId: PROJ, decidedBy: USER });
 
 beforeEach(() => {
   tdb.$reset();
@@ -174,17 +177,25 @@ describe("advanceRunLoop", () => {
     expect((await readRow())!.run).toMatchObject({ status: "paused" });
   });
 
-  it("stage 模式：跑完剧本这一步就停下等点头，不越界", async () => {
+  it("stage 模式：AI 先落待批变更单，批准前旧剧本不变，批准后才生效", async () => {
     await seed({}, { status: "running", approvalMode: "stage" });
     await advanceRunLoop(USER, PROJ);
     expect(completeLLM).toHaveBeenCalledTimes(1);
-    const row = await readRow();
-    expect(row!.scriptMarkdown).toBe("# 生成的剧本");
-    expect(normalizeProductionRun(row!.run)).toMatchObject({
+    const pendingRow = await readRow();
+    expect(pendingRow!.scriptMarkdown).toBe("");
+    expect(normalizeProductionRun(pendingRow!.run)).toMatchObject({
       status: "awaiting_approval",
       awaitingStage: "script",
       stage: "script",
     });
+    const pending = await listChangeRequests({ userId: USER, projectId: PROJ });
+    expect(pending).toHaveLength(1);
+    expect(pending[0]).toMatchObject({ actorType: "ai", status: "pending" });
+    expect(JSON.parse(pending[0]!.after)).toMatchObject({ scriptMarkdown: "# 生成的剧本" });
+
+    await approveAll();
+    const row = await readRow();
+    expect(row!.scriptMarkdown).toBe("# 生成的剧本");
     // 执行日志：这一步追加了一条 generate_script 成功记录（含产出摘要）
     const steps = normalizeProductionRun(row!.run).log;
     expect(steps).toHaveLength(1);
@@ -208,11 +219,12 @@ describe("advanceRunLoop", () => {
     expect(normalizeProductionRun(row!.run)).toMatchObject({ status: "awaiting_approval" });
   });
 
-  it("角色步：completeLLMStructured 产出按统一 schema 透传写入 characters 后停在角色阶段等确认", async () => {
+  it("角色步：completeLLMStructured 产出先落变更单，批准后按统一 schema 写入 characters 并停在角色阶段", async () => {
     // oxfmt-ignore
     completeLLMStructured.mockResolvedValueOnce([{ name: "阿宁", ageGender: "女，22 岁", appearance: "银白色长发，金色瞳孔", costume: "黑风衣", personality: "冷静", temperament: "清冷", styleTags: ["厚涂"] }]);
     await seed({ scriptMarkdown: "# 剧本" }, { status: "running", approvalMode: "stage" });
     await advanceRunLoop(USER, PROJ);
+    await approveAll();
     const row = await readRow();
     const characters = row?.characters;
     assertRecordArray(characters, "characters");
@@ -230,19 +242,14 @@ describe("advanceRunLoop", () => {
             id: "c1",
             name: "阿宁",
             appearance: "旧外套",
+            // oxfmt-ignore
             costume: "",
             personality: "",
             positivePrompt: "",
             negativePrompt: "",
             params: {},
             rev: 1,
-            humanVerdict: {
-              pass: false,
-              note: "外套不对",
-              at: "t",
-              rev: 1,
-              mode: "rewrite",
-            },
+            humanVerdict: { pass: false, note: "外套不对", at: "t", rev: 1, mode: "rewrite" },
           },
         ],
         scriptMarkdown: "# 剧本",
@@ -255,6 +262,7 @@ describe("advanceRunLoop", () => {
       },
     );
     await advanceRunLoop(USER, PROJ);
+    await approveAll();
     const row = await readRow();
     const characters = row?.characters;
     assertRecordArray(characters, "characters");
@@ -279,6 +287,7 @@ describe("advanceRunLoop", () => {
             id: "c1",
             name: "阿宁",
             appearance: "旧外貌",
+            // oxfmt-ignore
             costume: "旧衣服",
             personality: "",
             positivePrompt: "",
@@ -287,13 +296,7 @@ describe("advanceRunLoop", () => {
             portraits: [{ url: "/old.png", source: "local" }],
             portraitUrl: "/old.png",
             rev: 1,
-            humanVerdict: {
-              pass: false,
-              note: "整个人重抽",
-              at: "t",
-              rev: 1,
-              mode: "reextract",
-            },
+            humanVerdict: { pass: false, note: "整个人重抽", at: "t", rev: 1, mode: "reextract" },
           },
         ],
         scriptMarkdown: "# 剧本",
@@ -306,6 +309,7 @@ describe("advanceRunLoop", () => {
       },
     );
     await advanceRunLoop(USER, PROJ);
+    await approveAll();
     const row = await readRow();
     const characters = row?.characters;
     assertRecordArray(characters, "characters");
@@ -356,6 +360,7 @@ describe("advanceRunLoop", () => {
       { status: "running", approvalMode: "stage" },
     );
     await advanceRunLoop(USER, PROJ);
+    await approveAll();
     const row = await readRow();
     const shots = row?.shots;
     assertRecordArray(shots, "shots");
@@ -476,6 +481,7 @@ describe("advanceRunLoop", () => {
     expect(completeLLM).toHaveBeenCalledTimes(1);
     resolveScript("# 生成的剧本");
     await Promise.all([first, second]);
+    await approveAll();
     const row = await readRow();
     expect(row!.scriptMarkdown).toBe("# 生成的剧本");
     expect(
@@ -602,21 +608,11 @@ describe("advanceRunLoop · 剧本评审闭环（FR-QA-07 ④ · #2478）", () =
   it("未达标 → revise_script → 复评达标：写收口快照、按 pass 收敛", async () => {
     reviewScript
       .mockResolvedValueOnce({
-        verdict: {
-          pass: false,
-          issues: ["高潮缺失"],
-          suggestion: "补对峙",
-          scoredAt: "t1",
-        },
+        verdict: { pass: false, issues: ["高潮缺失"], suggestion: "补对峙", scoredAt: "t1" },
         history: [],
       })
       .mockResolvedValueOnce({
-        verdict: {
-          pass: true,
-          issues: [],
-          suggestion: "",
-          scoredAt: "t2",
-        },
+        verdict: { pass: true, issues: [], suggestion: "", scoredAt: "t2" },
         history: [],
       });
     reviseScript.mockResolvedValue("# 改写后的剧本");
@@ -683,12 +679,7 @@ describe("advanceRunLoop · 剧本评审闭环（FR-QA-07 ④ · #2478）", () =
         history: [],
       })
       .mockResolvedValueOnce({
-        verdict: {
-          pass: true,
-          issues: [],
-          suggestion: "",
-          scoredAt: "t2",
-        },
+        verdict: { pass: true, issues: [], suggestion: "", scoredAt: "t2" },
         history: [],
       });
     completeLLMStructured.mockResolvedValueOnce([{ description: "日景街拍" }]); // plan_storyboard（新剧本；角色步因已有角色被规划器跳过）

@@ -93,10 +93,10 @@ const TABLES = [
   "generationControl",
   "teamMember",
   "teamRoleAssignment",
+  "changeRequest",
 ];
 
-const CREATE_SQL = `
-CREATE TABLE IF NOT EXISTS user (
+const CREATE_SQL = `CREATE TABLE IF NOT EXISTS user (
   id TEXT PRIMARY KEY, name TEXT, email TEXT NOT NULL UNIQUE, emailVerified INTEGER NOT NULL DEFAULT 0,
   image TEXT, password TEXT, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
 );
@@ -188,8 +188,9 @@ CREATE TABLE IF NOT EXISTS filmShot (
   videoPath TEXT, duration REAL, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS auditLog (
-  id TEXT PRIMARY KEY, event TEXT NOT NULL, userId TEXT, ip TEXT, meta TEXT, createdAt TEXT NOT NULL
+  id TEXT PRIMARY KEY, event TEXT NOT NULL, userId TEXT, ip TEXT, meta TEXT, createdAt TEXT NOT NULL, actorType TEXT, actorId TEXT, runId TEXT, action TEXT, objectType TEXT, objectId TEXT, projectId TEXT, before TEXT, after TEXT, outcome TEXT, changeRequestId TEXT
 );
+CREATE TABLE IF NOT EXISTS changeRequest (id TEXT PRIMARY KEY, userId TEXT NOT NULL, projectId TEXT NOT NULL, objectType TEXT NOT NULL DEFAULT 'project_content', objectId TEXT NOT NULL DEFAULT '', action TEXT NOT NULL DEFAULT 'update', actorType TEXT NOT NULL DEFAULT 'ai', actorId TEXT, runId TEXT, reason TEXT NOT NULL DEFAULT '', patch TEXT NOT NULL, before TEXT NOT NULL, after TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', decidedBy TEXT, decisionNote TEXT NOT NULL DEFAULT '', decidedAt TEXT, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL, FOREIGN KEY (userId) REFERENCES user(id) ON DELETE CASCADE);
 
 CREATE TABLE IF NOT EXISTS remoteModel (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, providerId TEXT, baseUrl TEXT, apiFormat TEXT, apiKey TEXT,
@@ -930,9 +931,7 @@ export type SeedRemoteModelInput = {
 };
 
 /**
- * seed 一行远端模型。`apiKey` 收**明文**、由 helper 调 `encryptLlmKey` 落库
- * —— 直接 insert 明文的测试会绕开 `LlmConfigRepository.replaceAll` 的加密语义，
- * 让「读取时解密」这条真实行为在测试里消失（假通过）。
+ * seed 一行远端模型（apiKey 收明文、由 helper 调 `encryptLlmKey` 落库，保留「读取时解密」语义）。
  */
 export function seedRemoteModel(_tdb: TestDb, input: SeedRemoteModelInput): Row {
   const id = input.id ?? `seed-rm-${++seedSeq}`;

@@ -181,7 +181,7 @@ async function dispatchAction(
       return execReviseScript(userId, projectId, run);
     }
     case "extract_characters": {
-      return execCharacters(userId, projectId, row);
+      return execCharacters(userId, projectId, run, row);
     }
     case "review_characters": {
       return execReviewCharacters(userId, projectId, run, row, action.characterIds);

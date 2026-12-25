@@ -57,6 +57,15 @@ export function preserveProgress(
   };
 }
 
+/** 生成一次新的 run 标识（纯 JS，浏览器/Node 都可用）。 */
+function newRunId(): string {
+  const c = globalThis.crypto as { randomUUID?: () => string } | undefined;
+  if (c && typeof c.randomUUID === "function") {
+    return `run_${c.randomUUID()}`;
+  }
+  return `run_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
 /** 启动裁决：清审批停点与错误、状态置 running，保留引擎进度字段。 */
 export function runStartDecision(
   current: ProductionRun,
@@ -85,6 +94,7 @@ export function runStartDecision(
     next: preserveProgress(current, {
       ...applyRunFilmOptions(current, input),
       status: "running",
+      runId: newRunId(),
       approvalMode: input.approvalMode ?? current.approvalMode,
       goal: input.goal ?? current.goal,
       imageWorkflowId: input.imageWorkflowId ?? current.imageWorkflowId,

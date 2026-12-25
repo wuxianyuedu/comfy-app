@@ -173,6 +173,27 @@ function staleSaveResponse(row: { updatedAt: Date }): Response {
   });
 }
 
+type ParsedSave = {
+  fullSnapshot: boolean;
+  ifUpdatedAt: string | null;
+  production: Record<string, unknown>;
+  project: string;
+};
+
+function parseSavePayload(body: Record<string, unknown>): ParsedSave | Response {
+  const project = typeof body.project === "string" && body.project ? body.project : null;
+  if (project === null || project === "") {
+    return NextResponse.json({ error: "project 不能为空" }, { status: 400 });
+  }
+  const production = productionFromBody(body);
+  if (!production) {
+    return NextResponse.json({ error: "production 不能为空" }, { status: 400 });
+  }
+  /* 乐观并发凭据：上次读到的 `updatedAt`（ISO 串）。缺省 = 不参与 CAS。 */
+  const ifUpdatedAt = typeof body.ifUpdatedAt === "string" ? body.ifUpdatedAt : null;
+  return { project, production, ifUpdatedAt, fullSnapshot: isFullSnapshot(production) };
+}
+
 export async function PUT(req: NextRequest) {
   const user = await requireRequestUser();
   if (!user) {
@@ -188,17 +209,11 @@ export async function PUT(req: NextRequest) {
   if (isErrorResponse(body)) {
     return body;
   }
-  const project = typeof body.project === "string" && body.project ? body.project : null;
-  if (project === null || project === "") {
-    return NextResponse.json({ error: "project 不能为空" }, { status: 400 });
+  const parsed = parseSavePayload(body);
+  if (parsed instanceof Response) {
+    return parsed;
   }
-  const production = productionFromBody(body);
-  if (!production) {
-    return NextResponse.json({ error: "production 不能为空" }, { status: 400 });
-  }
-  /* 乐观并发凭据（#5221）：上次读到的 `updatedAt`（ISO 串）。缺省 = 不参与 CAS。 */
-  const ifUpdatedAt = typeof body.ifUpdatedAt === "string" ? body.ifUpdatedAt : null;
-  const fullSnapshot = isFullSnapshot(production);
+  const { project, production, ifUpdatedAt, fullSnapshot } = parsed;
   try {
     // 读-继承-写收进 immediate 事务（ISSUE #3832）：自动保存与 run 引擎 /
     // 成片回写并发时，这个窗口内对方写入的列会被旧基准覆盖（丢失更新）。
@@ -215,7 +230,7 @@ export async function PUT(req: NextRequest) {
           (existing.updatedAt instanceof Date ? existing.updatedAt.toISOString() : "") !==
             ifUpdatedAt;
         if (stale && fullSnapshot) {
-          return { skipped: true as const, stale, row: existing };
+          return { skipped: true as const, stale, row: existing, existing };
         }
         const patch = productionPatchFrom(production, existing);
         /* 窄写入即使 `stale` 也照写（只覆盖用户改过的那几列），但把读数带出去 ——
@@ -225,7 +240,7 @@ export async function PUT(req: NextRequest) {
           { ...patch, id: project },
           tx,
         );
-        return { skipped: false as const, stale, row };
+        return { skipped: false as const, stale, row, existing };
       },
       { behavior: "immediate" },
     );
@@ -233,10 +248,35 @@ export async function PUT(req: NextRequest) {
      * 后续活动流查询可从 meta 的 project 过滤。审计失败不影响保存。
      * 跳过的写入不记 —— 那一笔没有落地。 */
     if (!outcome.skipped) {
+      const before = outcome.existing
+        ? {
+            scriptMarkdown: outcome.existing.scriptMarkdown,
+            scriptReview: outcome.existing.scriptReview,
+            characters: outcome.existing.characters,
+            shots: outcome.existing.shots,
+          }
+        : null;
+      const after = {
+        scriptMarkdown: outcome.row.scriptMarkdown,
+        scriptReview: outcome.row.scriptReview,
+        characters: outcome.row.characters,
+        shots: outcome.row.shots,
+      };
       await audit(
         "project_content_saved",
         { headers: req.headers, session: { user: { id: user.id } } },
         { project, source: env.COMFYAPP_ACTIVITY_SOURCE ?? "unknown" },
+        {
+          actorType: "human",
+          actorId: user.id,
+          action: outcome.existing ? "update" : "create",
+          objectType: "project_content",
+          objectId: project,
+          projectId: project,
+          before,
+          after,
+          outcome: "applied",
+        },
       );
     }
     if (outcome.skipped) {

@@ -109,6 +109,8 @@ export type ClassifiedProcedure = { action: RbacAction; resource: RbacResource }
 
 const NAMESPACE_RESOURCE: Record<string, RbacResource> = {
   asset: "asset",
+  audit: "project",
+  changeRequest: "project",
   characterLibrary: "asset",
   codeFilm: "shot",
   film: "shot",
