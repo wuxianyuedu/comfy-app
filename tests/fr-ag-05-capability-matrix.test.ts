@@ -1,4 +1,6 @@
 /** FR-AG-05 三入口能力矩阵的漂移守卫：文档表是唯一对照，逐行核对 run.ts procedure、CLI 解析器与 MCP 注册表。 */
+// 运行期 readdir 遍历 MCP 目录核对注册表，显式声明给「受影响用例」增量面：
+// @affected-source src/
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
