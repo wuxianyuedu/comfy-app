@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本：无类型消费方，tsc 面在 src/**
 /**
  * premerge-timing.mjs — `pnpm check:premerge` 每一跑的**本机逐格账**（ISSUE #2832）。
  *
@@ -59,7 +58,6 @@ const LEDGER_NAME = "comfy-premerge-timing.jsonl";
  */
 export function recordTimingLedger(run, opts = {}) {
   try {
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
     if (!run || !Array.isArray(run.entries) || run.entries.length === 0) {
       return false;
     }
@@ -73,7 +71,7 @@ export function recordTimingLedger(run, opts = {}) {
       ref: run.ref,
       /* 没给 / 不是有限数就不写这个键（undefined 会被 JSON.stringify 丢掉）——
        * 旧记录与「这次没量到」都不冒充一个 0。 */
-      totalMs: Number.isFinite(run.totalMs) ? Math.round(run.totalMs) : undefined,
+      totalMs: Number.isFinite(run.totalMs) ? Math.round(Number(run.totalMs)) : undefined,
       /* trigger 缺省就是 manual：不是 push 自动触发的，只可能是手工跑的，没有第三态 ——
        * 写侧落定，账自己说得清「这次是谁跑的」。 */
       trigger: typeof run.trigger === "string" && run.trigger ? run.trigger : "manual",
@@ -82,7 +80,6 @@ export function recordTimingLedger(run, opts = {}) {
       entries: run.entries
         .filter(
           (e) =>
-            // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
             e &&
             typeof e.label === "string" &&
             e.label !== "" &&
@@ -109,7 +106,6 @@ export function recordTimingLedger(run, opts = {}) {
  * @returns {string}
  */
 export function formatTimingSummary(entries) {
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const usable = (entries ?? []).filter((e) => e?.label && Number.isFinite(e.ms) && e.ms >= 0);
   if (usable.length === 0) {
     return "[premerge-timing] 这一跑没有逐格读数（快照没建 / 段全被跳过）\n";
@@ -232,6 +228,7 @@ export function formatTimingLedgerReport(runs, opts = {}) {
 }
 
 /** `--last N` / `--last=N` 两种写法都收；缺省 10。 */
+/** @param {string[]} argv */
 function lastArg(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
