@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- build-time script: runs outside the Next module graph
 /**
  * 对「已构建出来的 standalone 产物」里的执行器宿主做一次冒烟。
  *
@@ -44,6 +43,7 @@ const MANIFEST_REL = path.join("scripts", "executor-host.build.json");
 const HOST_ENTRY_REL = path.join("scripts", "executor-host.mjs");
 const BUILTIN = new Set([...builtinModules, ...builtinModules.map((m) => `node:${m}`)]);
 
+/** @param {string[]} into @param {string} message */
 function fail(into, message) {
   into.push(message);
 }
@@ -53,7 +53,9 @@ function fail(into, message) {
  * @returns {{ ok: boolean, problems: string[], detail: string[] }}
  */
 export function smokeExecutorHostArtifact(targetDir = DEFAULT_TARGET) {
+  /** @type {string[]} */
   const detail = [];
+  /** @type {string[]} */
   const problems = [];
   const hostEntry = path.join(targetDir, HOST_ENTRY_REL);
   const bundle = path.join(targetDir, BUNDLE_REL);
@@ -63,11 +65,11 @@ export function smokeExecutorHostArtifact(targetDir = DEFAULT_TARGET) {
     fail(problems, `no artifact at ${targetDir} (server.js missing) - run next build first`);
     return { ok: false, problems, detail };
   }
-  for (const [label, file] of [
+  for (const [label, file] of /** @type {[string, string][]} */ ([
     ["runtime bundle", bundle],
     ["build manifest", manifestPath],
     ["host entry", hostEntry],
-  ]) {
+  ])) {
     if (!fs.existsSync(file)) {
       fail(
         problems,
@@ -150,8 +152,7 @@ export function smokeExecutorHostArtifact(targetDir = DEFAULT_TARGET) {
       timeout: 120_000,
     });
     const log = fs.existsSync(logFile) ? fs.readFileSync(logFile, "utf8") : "";
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    const stdout = `${run.stdout ?? ""}${run.stderr ?? ""}`;
+    const stdout = `${run.stdout}${run.stderr}`;
     if (run.status !== 0) {
       fail(
         problems,

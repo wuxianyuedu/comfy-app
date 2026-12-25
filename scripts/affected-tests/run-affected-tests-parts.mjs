@@ -1,5 +1,3 @@
-// @ts-nocheck -- 提交门槛脚本：无类型消费方，tsc 面在 src/**
-
 import { excludeArgs } from "./suspended-gate-tests.mjs";
 import { patchCoverageArgs } from "./affected-patch-coverage.mjs";
 import { junitReportArgs, readRetrySuiteFailures } from "./affected-launch-junit-io.mjs";
@@ -46,7 +44,12 @@ import { resolveCiWorkers } from "../ci/ci-load.mjs";
  *
  * @param {string[]} chunk 本块的用例路径
  * @param {{entry: string, workers?: number, quiet?: boolean, junitDir?: string, chunkId?: number,
- *          spawn?: (entry: string, args: string[]) => {status: number|null, output: string}, settle?: () => Promise<{settled: boolean, load: number, waitedMs: number}>, waitBudget?: {deadline: number}, stageBudget?: {deadline: number, budgetMs: number}, onUnverified?: (files: string[]) => void, onAttempt?: (record: {outcome: string, waitedMs?: number, settled?: boolean}) => void, filterLine?: (line: string) => boolean}} deps
+ *          perFileMs?: number, exclude?: string[], readJunit?: (file: string) => string,
+ *          spawn?: (entry: string, args: string[], opts?: {timeoutMs?: number, filterLine?: (line: string) => boolean}) => {status: number|null, output: string, timedOut?: boolean},
+ *          settle?: () => Promise<{settled: boolean, load: number, waitedMs: number}>, waitBudget?: {deadline: number},
+ *          stageBudget?: {deadline: number, budgetMs: number, firstPassDeadline?: number, rerunBudgetMs?: number}, onUnverified?: (files: string[]) => void,
+ *          onAttempt?: (record: {outcome: string, waitedMs?: number, settled?: boolean}) => void,
+ *          filterLine?: (line: string) => boolean}} deps
  *   `filterLine` 是「受影响用例」门在 CI 里屏蔽良性 stderr 噪音用的（见
  *   `affected-launch-noise-reporter.mjs`）：给的话，两遍 spawn 抓到的输出在回吐前按行过它、
  *   命中即丢。本地不设 `COMFY_AFFECTED_NOISE_FILTER` 时不被传进来。
@@ -279,20 +282,26 @@ export async function runChunk(chunk, deps) {
    * 「认不出自己」走下面那条逐文件补跑，**不许**因为「不在这一遍的名单里」而消失。 */
   if (retryFiles.length < scope.files.length) {
     const measured = new Set(retryFiles);
-    verdict = {
-      ...verdict,
-      unknown: [...scope.files.filter((f) => !measured.has(f)), ...verdict.unknown],
-      kind: verdict.hardFail.length > 0 ? "hard-fail" : "unattributed",
-    };
+    const extraUnknown = scope.files.filter((f) => !measured.has(f));
+    verdict.unknown = [...extraUnknown, ...verdict.unknown];
+    if (verdict.hardFail.length === 0) {
+      verdict.kind = "unattributed";
+    }
   }
   /* 第 2 遍的读数认不出自己 ⇒ 有界逐文件补跑（这一格住 `affected-launch-per-file-rerun.mjs`：
    * 900 行硬闸的自然切面，相关记录—— 判决链、退码与话术一个字没搬）。 */
-  verdict = rerunUnknownFiles({
+  const rerun = rerunUnknownFiles({
     verdict,
     spawn,
     entry,
     stageBudget: deps.stageBudget,
   });
+  verdict.timedOut = rerun.timedOut;
+  verdict.hardFail = rerun.hardFail;
+  verdict.unknown = rerun.unknown;
+  if (rerun.kind === "hard-fail" || rerun.kind === "unattributed" || rerun.kind === "unverified") {
+    verdict.kind = rerun.kind;
+  }
 
   if (verdict.kind === "unattributed") {
     process.stderr.write(

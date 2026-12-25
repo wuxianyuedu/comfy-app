@@ -61,8 +61,16 @@ function normalizeProjectType(type: string | undefined): ProjectType {
   return type !== undefined && isProjectType(type) ? type : "short_video";
 }
 
-function metaOf(type: ProjectType, stylePrompt?: string, styleNegative?: string): PromptMeta {
+function metaOf(
+  type: ProjectType,
+  stylePrompt?: string,
+  styleNegative?: string,
+  tone?: string,
+): PromptMeta {
   const meta: PromptMeta = { type };
+  if (tone !== undefined && tone.trim() !== "") {
+    meta.tone = tone.trim();
+  }
   if (stylePrompt !== undefined) {
     meta.visualBible = stylePrompt;
   }
@@ -260,13 +268,14 @@ function offlineEntries(script: string, scenes: Array<Scene>, characterNames: Ar
 async function requestStoryboardDrafts(
   script: string,
   characterNames: Array<string>,
-  options: { projectType: ProjectType; stylePrompt?: string },
+  options: { projectType: ProjectType; stylePrompt?: string; tone?: string },
 ): Promise<Array<StoryboardShotDraft>> {
   const cfg = await getLLMConfig();
   const raw = await completeLLMStructured(
     cfg,
     buildStoryboardScriptMessages(script, characterNames, {
       projectType: options.projectType,
+      tone: options.tone,
       styleName: options.stylePrompt,
     }),
     storyboardShotListSchema,
@@ -289,6 +298,7 @@ export async function planScriptStoryboard(
     styleNegative?: string;
     stylePrompt?: string;
     title: string;
+    tone?: string;
     type?: string;
   },
 ): Promise<ScriptStoryboardPlan> {
@@ -296,12 +306,12 @@ export async function planScriptStoryboard(
   const scenes = parseIdeaToScenes(script, {
     title: input.title,
     type,
-    tone: "",
+    tone: input.tone ?? "",
     logline: "",
   });
   const characters = charactersOf(script);
   const characterNames = characters.map((character) => character.name);
-  const promptMeta = metaOf(type, input.stylePrompt, input.styleNegative);
+  const promptMeta = metaOf(type, input.stylePrompt, input.styleNegative, input.tone);
   if (script.trim() === "") {
     return { shots: [], scenes, characters, fallbackReason: null };
   }
@@ -310,6 +320,7 @@ export async function planScriptStoryboard(
     const drafts = await requestStoryboardDrafts(script, characterNames, {
       projectType: type,
       stylePrompt: input.stylePrompt,
+      tone: input.tone,
     });
     if (drafts.length === 0) {
       throw new Error("模型未返回有效分镜");

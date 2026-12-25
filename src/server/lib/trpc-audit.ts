@@ -153,6 +153,11 @@ function pathObjectId(path: string, input: Record<string, unknown>, projectId: s
   return projectId ?? path;
 }
 
+/** share / changeRequest 由各自服务写专用审计，通用中间件不再重复记 record_*。 */
+function hasServiceAudit(namespace: string): boolean {
+  return namespace === "changeRequest" || namespace === "share";
+}
+
 function classifySpecialMutation(
   path: string,
   projectId: string | null,
@@ -204,7 +209,9 @@ function classifySpecialMutation(
       };
     }
   }
-  if (namespace === "changeRequest") {
+  if (hasServiceAudit(namespace)) {
+    /* share.create / share.revoke 由分享服务写专用 share_* 审计（带权限档 / 水印 / 过期时间）；
+     * changeRequest 已有专用事件，通用中间件这里只做跳过。 */
     return {
       event: "record_updated",
       action: verb,

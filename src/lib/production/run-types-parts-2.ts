@@ -14,6 +14,8 @@ export type ProductionRunView = {
   scriptDigest: string;
   /** 剧本人工裁决（相关记录）：`digest` 快照与当前剧本指纹相等才新鲜（有效）。没裁决过 → null/缺省。 */
   scriptHumanVerdict?: HumanVerdict | null;
+  /** 剧本拆场景校验问题（非空 ⇒ 剧本不可拆，run 停在剧本阶段等修改）；正常剧本缺省。 */
+  scriptSceneIssues?: Array<string>;
   shots: Array<ShotRunView>;
   /** 有定妆照但还没有三视图的角色数（相关记录）：>0 才有「出角色三视图」这一步。 */
   threeViewPendingCount?: number;

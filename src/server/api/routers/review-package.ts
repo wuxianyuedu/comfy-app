@@ -28,16 +28,15 @@ import {
   rewriteArtifactUrls,
 } from "~/lib/review-package/review-doc";
 import { collectReviewImportPlan, parseReviewYaml } from "~/lib/review-package/review-yaml";
-import { buildReviewPackage } from "~/lib/review-package/review-package";
 import {
   projectPackageFileName,
   buildProjectPackage,
   buildImportAssetPlan,
   parseProjectPackage,
   pickProductionSnapshot,
-  reviewPackageFileName,
 } from "~/lib/review-package/project-package";
 import { readTextEntry, readZip } from "~/lib/review-package/zip";
+import { buildReviewPackageForProject } from "~/server/review-package/build-review-package";
 
 const MAX_PACKAGE_BASE64 = 100_000_000;
 
@@ -90,69 +89,22 @@ async function openZipOrThrow(base64: string): Promise<Map<string, Uint8Array>> 
   }
 }
 
-function reviewAssetUrls(shotsRaw: unknown, charactersRaw: unknown): Array<string> {
-  const shots = normalizeReviewShots(shotsRaw);
-  const characters = normalizeReviewCharacters(charactersRaw);
-  const urls: Array<string> = [];
-  for (const shot of shots) {
-    if (shot.imageUrl !== null) {
-      urls.push(shot.imageUrl);
-    }
-    if (shot.previewUrl !== null) {
-      urls.push(shot.previewUrl);
-    }
-  }
-  for (const character of characters) {
-    if (character.portraitUrl !== null) {
-      urls.push(character.portraitUrl);
-    }
-    if (character.threeViewUrl !== null) {
-      urls.push(character.threeViewUrl);
-    }
-  }
-  return [...new Set(urls)];
-}
-
 export const reviewPackageRouter = createTRPCRouter({
   /** 导出一集 / 一个项目的评审包 zip（script.md / shots.csv / frames / characters / review.yaml）。 */
   exportReviewPackage: authedProcedure
     .input(z.object({ projectId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
-      const row = await productionRepository.getForUser(ctx.user.id, input.projectId);
-      if (!row) {
+      const result = await buildReviewPackageForProject(ctx.user.id, input.projectId);
+      if (!result) {
         throw missingProductionError();
       }
-      const [projectRow, assetBytes] = await Promise.all([
-        projectRepository.findById(input.projectId),
-        readAssetMap(reviewAssetUrls(row.shots, row.characters)),
-      ]);
-      const result = buildReviewPackage({
-        assetBytes,
-        generatedAt: new Date().toISOString(),
-        projectId: input.projectId,
-        projectTitle:
-          projectRow?.userId === ctx.user.id
-            ? projectRow.name
-            : row.title === ""
-              ? input.projectId
-              : row.title,
-        scriptMarkdown: typeof row.scriptMarkdown === "string" ? row.scriptMarkdown : "",
-        shots: normalizeReviewShots(row.shots),
-        characters: normalizeReviewCharacters(row.characters),
-      });
       return {
-        fileName: reviewPackageFileName(input.projectId),
+        fileName: result.fileName,
         mimeType: "application/zip",
         base64: Buffer.from(result.zip).toString("base64"),
-        size: result.zip.length,
+        size: result.size,
         missingAssets: result.missingAssets,
-        summary: {
-          shots: result.document.shots.length,
-          characters: result.document.characters.length,
-          frames: result.document.shots.filter(
-            (shot) => shot.frame !== null || shot.sketch !== null,
-          ).length,
-        },
+        summary: result.summary,
       };
     }),
 

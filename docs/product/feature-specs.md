@@ -2761,11 +2761,15 @@
 
 #### FR-QA-01 剧本质量口径
 
-- 状态：**部分实现**——剧本评审改写闭环已在（`reviewScript` / `reviseScript`，评分维度结构 / 具象 / 基调一致 / 台词）；缺篇幅与重复判据、类型与基调进不了分镜与图像提示词、拆不出场景也不拦。
-- 需求：剧本要**能被下游自动拆出场景**，且类型 / 基调要真的进入后续提示词。
-- 行为与验收：① 生成的剧本能被拆出 `Scene[]`，拆不出即为不可用（不是警告了事）；
-  ② 改剧本的基调后重跑分镜，镜头描述随之改变（证明基调进了提示词
-  `src/lib/workshop/prompt-builder.ts`）；③ 无「长度失控 / 重复段落」的评审环节 ⇒ 本条未达标。
+- 状态：**已上线**——剧本评审闭环（`reviewScript` / `reviseScript`）与量表 `script-v2` 已落：在结构 / 具象 / 基调一致 / 台词之外新增**篇幅与节奏**（`lengthPacing`）、**重复度**（`repetition`）、**可拍性**（`filmability`）三维并作为硬维度；确定性分析（`src/lib/workshop/script-quality.ts`）先算 n-gram 段落 / 台词近重复、篇幅 / 场次 / 单场预算与拆场校验，作为评审分数上限并进入定向改写；类型 / 基调进入分镜系统消息、用户消息与逐镜提示词固定前缀；拆不出可用场景时在剧本阶段拦停并给出原因。
+- 需求：剧本要**能被下游自动拆出场景**，且类型 / 基调要真的进入后续提示词；评审要能判出篇幅失控与重复段落。
+- 行为与验收：
+  ① 生成的剧本能被拆出 `Scene[]`，拆场最小判据为「场数 >= 1 且每场有可视觉化动作描述」；
+  不满足时 `reviewScript` 判可拍性低分，run 规划器在剧本阶段返回 `awaiting_approval`（stage=`script`，原因含「剧本不可拆」），`execStoryboard` / 工坊 `buildStoryboard` 也直接拒绝，不再只等拆出 0 镜才报错；
+  ② 改剧本的类型 / 基调后重跑分镜，分镜系统消息 / 用户消息与 `buildShotPrompt` 固定前缀变化
+  （`src/lib/workshop/storyboard-prompt.ts`、`src/lib/workshop/prompt-builder.ts`；同一剧本标「热血」与「日常」产出的镜头提示词不同）；
+  ③ 一份后半段重复的剧本经 `reviewScript` 得到重复度低分（<= 2）并强制 `pass=false`，低分维度与「重复度低」缺陷进入 `reviseScript` 定向改写；篇幅失控（超长、场次过多、单场过长）同样由 `lengthPacing` 低分判出并进入改写；
+  ④ 确定性检查摘要随 `buildScriptReviewMessages` 交给模型，模型评分不得高于确定性上限；协作判据见 `src/lib/workshop/script-quality.test.ts`、`src/server/agent/review-script-quality.test.ts`、`src/server/agent/run-engine-script-quality.test.ts` 与分镜 / 提示词用例。
 
 #### FR-QA-02 角色一致性口径
 
@@ -3731,18 +3735,48 @@
 
 #### FR-TM-05 分享链接有效期 / 水印 / 下载权限
 
-- 状态：计划中
-- 需求：分享链接可设有效期、水印与是否允许下载。
-- 行为与验收：过期链接不可访问；水印与下载开关对同一对象在分享侧与审计侧读数一致。
-- 落点：`docs/product/team-architecture-roadmap.md` §4；实施单另立。
+- 状态：部分上线（服务端分享签发 / 列表 / 撤销、公开预览水印与干净母版下载已上线；界面入口待接）
+- 需求：分享链接可设有效期、水印与是否允许下载；能发一条带有效期与权限范围的链接，
+  预览带水印，只有被授权的人能下载干净母版。
+- 行为与验收：
+  - 分享对象：`film`（成片 `finalVideo`）、`shot`（单镜 `videoPath`）、`review_package`
+    （按项目构建评审包 zip）。评审包只支持 `download` 权限档，不提供视频预览。
+  - 权限档：`view`（只预览，强制开启水印）与 `download`（可预览 + 下载干净母版；
+    预览是否加水印可选，默认开启；母版始终不被改写）。`view` 档访问下载端点返回 403
+    `download_not_allowed`，响应不回吐母版地址。
+  - 有效期与吊销：默认 24 小时，允许 5 分钟 ~ 30 天；令牌为 HMAC-SHA256 无状态签名，
+    每次访问验签并查 `shareLink` 行确认吊销 / 过期 / 配置一致。过期或已撤销返回 410，
+    签名错误 / 配置不一致返回 403，对象缺失返回 404。
+  - 预览水印：预览档经 ffmpeg `drawtext` 烧录「仅限预览 · 被分享者标识 · 生成时间 · 有效期至 …」，
+    按对象文件 mtime / size 缓存在产物根下的 `share/<shareId>/` 目录；预览响应支持 Range。
+  - 下载：`download` 权限档才放行；视频按 Range 返回干净母版，评审包按需生成 zip；
+    响应 `Cache-Control: private, no-store`。
+  - 限流与审计：`/share/<token>`、预览、下载走既有端点限流（独立桶 `share-open` /
+    `share-preview` / `share-download`）；签发、撤销、访问成功与拒绝分别写
+    `share_created` / `share_revoked` / `share_accessed` / `share_denied`，
+    审计配置快照（`permission` / `watermark` / `recipient` / `expiresAt` / `objectType` / `objectId`）
+    与分享侧读数一致。管理面走 tRPC `share.create / list / revoke`，界面入口尚未接。
+- 落点：`src/server/db/schema-team.ts`、`drizzle/0032_share_link.sql`、`src/lib/share-token/token.ts`、
+  `watermark.ts`、`src/server/lib/share-service.ts`、`share-access.ts`、`share-target.ts`、`share-http.ts`、
+  `file-stream-response.ts`、`src/server/share/share-preview.ts`、
+  `src/server/review-package/build-review-package.ts`、`src/server/api/routers/share.ts`、
+  `src/app/share/[token]/route.ts`、`src/app/api/share/[token]/{preview,download}/route.ts`；
+  用例 `tests/share-token.test.ts`、`tests/share-links.test.ts`。
 
 #### FR-TM-06 共享存储与项目包导入导出
 
-- 状态：计划中
-- 需求：项目包在 NAS / 共享存储上导入导出，资产去重、备份与权限隔离。
-- 行为与验收：同一资产在不同项目包中只存一份；导出包可校验完整性；权限隔离与 FR-TM-03
-  同一判据；云同步不在本条范围内。
-- 落点：`docs/product/team-architecture-roadmap.md` §5；实施单另立。
+- 状态：计划中（阶段 ③：前置 = 阶段 ② 落地 + 真实多机环境 + host 档；规格与实施子单已定，前置未满足前不动代码）
+- 需求：项目包在 NAS / 共享存储上导入导出，资产去重、备份与权限隔离；换机器或多人协作时有共同的素材落点，同时不把云同步拉进本条。
+- 行为与验收：
+  - **存储根可配置范围（本机 / 挂载的 NAS）**：支持本机目录与操作系统已挂载的 NAS 路径（如 SMB / NFS 挂载点或 UNC 路径）；应用不内置网络协议客户端、不保存 NAS 凭据，挂载与共享权限由操作系统负责；云对象存储 / 云同步不在本条范围内。默认根仍为 `<appRoot>/generated`，解析优先级为 `COMFYAPP_GENERATED_ROOT` > `<appRoot>/data/storage.json`（`root` 与只读回退 `previousRoots`）> 默认根；`src/lib/media/output-paths.ts` 是唯一解析出口，`/api/generated/...` URL 前缀与既有布局不变。
+  - **根校验与迁移**：新根需有初始化标记文件，拒绝直接写入任意非空未标记目录；写入采用同目录临时文件 + 原子 rename；新产物只写主根，`artifactDiskPath` 在主根缺失时按 `previousRoots` 只读回退，旧产物仍可读；切换根通过 copy → 校验 → 原子切换配置 → 旧根保留只读，中断不切主根、重跑幂等。启动预检（launcher 起服务前）必须验证挂载存在、目录可读可写、支持原子 rename 与剩余空间，失败即阻断启动并给出配置回退出口，不静默回落本机；预检项同批登记 `docs/standards/launch-and-build.md`。
+  - **内容寻址与去重（CAS）**：长期素材（资产库、角色库、参考素材库、项目包导入资产）统一写入 `<storageRoot>/objects/sha256/<前两位>/<完整 sha256>`，项目 / 资产记录只持哈希引用；`asset-store.ts` 是唯一入库入口，不再双写旧的 `assets/<assetId>/` 目录，不新增第二套素材库；任务临时产物保留现有任务目录，在入库 / 导出时转 CAS。写入先写同目录临时文件再原子 rename，命中已有同哈希 blob 直接复用；删除资产不立即删共享 blob，物理清理只走显式维护性 GC（需无其他机器引用或处于单写维护模式）。
+  - **项目包导入导出**：复用 FR-TM-02 项目包结构（`manifest.json` / `project.json` / `production.json` / `assets/`）并升为 v2：清单逐项记录 `sha256` / `size`，完整性校验覆盖全部条目；导出前自检，导入逐项核对清单与哈希，缺件 / 哈希不符逐条明说并拒绝；兼容 v1 旧包（导入时现算哈希）；导入资产命中 CAS 已有 blob 时复用，原项目与原产物不被覆盖。
+  - **备份**：在现有数据库与应用数据备份之上增加 CAS 素材增量备份：备份目标维护 `backups/objects/sha256/...` 共享对象库，每次快照只复制缺失 blob 并写数据库快照、应用数据与带哈希清单的 `manifest.json`；恢复前校验数据库完整性与清单，缺失 blob 回填并校验哈希，失败保留退路；轮转只删旧快照，未被任何快照引用的 blob 延迟清理。
+  - **权限隔离粒度**：物理隔离按团队 / 工作副本单位——每个团队在共享存储上有独立存储根目录，由操作系统共享权限隔离，不共用同一根；根内应用授权以**系列（series）**为最小单位，未归属系列的独立项目按自身项目命名空间；复用 FR-TM-03 `rbac-enforce` 对象归属链与六角色矩阵、FR-TM-04 审计通道（越权写 `permission_denied`），不新增 team 表。读取 / 导出 / 分享 / 项目包导入取素材前统一过权限，不能通过 URL、哈希或项目包读取其他系列 / 团队产物。
+  - **数据库位置**：本机 SQLite 与 `data/` 仍留在各自机器，共享根只放产物与 CAS 对象（NAS 上 SQLite 锁限制由「NAS 与去重模型评估单」确认；若结论变化须先改本节）。两台机器指向同一挂载根时，项目包在另一台导入后可继续生成且相同素材不重复占空间。
+  - **实施拆分与前置**：阶段 ② 的身份入口、RBAC、审计与分享落地（含角色管理界面）、host 档落地并具备真实多机环境后，按「NAS 限制与去重模型评估」→「存储根可配置与启动预检」→「CAS 资产库与项目包去重」→「素材增量备份」→「权限隔离与多机验收」实施；子单逐项登记在路线图 §4.2 与当前工单下。最后一项取得两台真实机器的共享一致性、耗时、占用与失败重试读数后，才更新本条状态，单机模拟不算完成。
+- 落点：`docs/product/team-architecture-roadmap.md` §4.2（规格摘要与拆单）；实施落点为 `src/lib/media/output-paths.ts`、`src/lib/media/asset-store.ts`、`src/lib/review-package/project-package.ts`、`scripts/launcher-core/**`、`scripts/db/{db-backup-core,app-data-backup}.mjs`、`src/lib/auth/rbac.ts`、`src/server/lib/rbac-enforce.ts`。
 
 #### FR-TM-07 Render Farm 与 FR-QE-02 演进关系
 

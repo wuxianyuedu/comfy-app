@@ -120,6 +120,7 @@ export const ShotStudio = (props: Props) => {
     shots,
     scenes,
     characters,
+    meta,
     styles,
     modelSelection,
     onModelSelectionChange,
@@ -152,7 +153,7 @@ export const ShotStudio = (props: Props) => {
   const { busyCount, doneCount, failedCount, pending } = useShotStudioCounts(shots);
 
   // ── 自动预填：分镜输出 → 图片提示词（逻辑收在 useAutoFillPrompts）──
-  useAutoFillPrompts(shots, { scenes, characters, styles }, onShotsChange, editedRef);
+  useAutoFillPrompts(shots, { characters, meta, scenes, styles }, onShotsChange, editedRef);
 
   function patchShot(id: string, p: Partial<Shot>) {
     onShotsChange((prev) => patchShotWithOverride(prev, id, p));

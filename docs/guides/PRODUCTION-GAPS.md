@@ -1213,6 +1213,10 @@
       `changeRequest.list` / `requestContent` / `approve` / `reject`）先落服务层，审计 / 审批
       面板与界面提案入口尚未接；按 E3′「写明谁将来接它」逐条登记，`MAX_ZERO_CONSUMER`
       从 10 上调到 15。仍是明确记账的欠账，判据本身未动；面板接上后逐条撤登记并把上限降回。
+      **登记面上调（FR-TM-05）**：分享链接的 3 条服务端口（`share.create` / `list` / `revoke`）
+      先落服务层，界面尚无「生成分享链接 / 分享管理」入口；按 E3′「写明谁将来接它」逐条登记，
+      `MAX_ZERO_CONSUMER` 从 15 上调到 18。公开访问面 `/share/<token>` 与
+      `/api/share/<token>/{preview,download}` 已由 `tests/share-links.test.ts` 端到端覆盖。
 - [x] **E3‴ 客户端写的 REST 地址有 3 条真请求没有落点（实测 404，界面按空态吞掉），另有 1 条 URL 形状的假地址（本批修复 + 判据）**：
       复现口径是**实测**而不是读代码：起本机服务逐条 curl ——
       `GET /api/skills`、`GET /api/images?filename=…`、`GET /api/file/x.png` **全部 404**，

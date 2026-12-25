@@ -168,6 +168,7 @@ export const filmRouter = createTRPCRouter({
         title: z.string().min(1).max(200),
         script: z.string().min(1),
         type: z.string().min(1),
+        tone: z.string().max(200).optional(),
         styleSlug: z.string().min(1).nullable().optional(),
         /** 系列视觉圣经 / 禁止清单（ISSUE #5283）：随逐镜提示词下发，不落新列。 */
         visualBible: z.string().max(8000).optional(),
@@ -204,6 +205,7 @@ export const filmRouter = createTRPCRouter({
         title: input.title,
         script: input.script,
         type: input.type,
+        tone: input.tone,
         styleSlug: input.styleSlug,
         size: input.size ?? FILM_COMPOSE_SIZE,
         fps: input.fps,
