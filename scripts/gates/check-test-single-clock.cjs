@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本：测试层「一个用例一把时钟」（供 .githooks/pre-commit 的 D 组调用）
 /**
  * 「一个用例一把时钟」的形状判据 —— 规范见 docs/standards/11-测试与可观测性.md §11.14。
  *
@@ -99,8 +98,12 @@ const WAIT_FOR_SRC = String.raw`(?<![\w.$])await\s+waitFor\s*\(`;
  *   · `slice(a, b).matchAll(re)` 会**复制** `lastIndex` 而搜索的是切片，游标落在切片
  *     之外时恒不命中 —— 规则 B 的第一版就是这么把自己判死的（自测一格钉住）。
  */
+/** @param {string} src */
+/** @param {string} src */
 const g = (src) => new RegExp(src, "g");
 
+/** @param {string} text @param {number} index */
+/** @param {string} text @param {number} index */
 function lineOf(text, index) {
   let line = 1;
   for (let i = 0; i < index; i++) {
@@ -118,6 +121,7 @@ function lineOf(text, index) {
  * 同长度空白，里面的 `(` `)` 进不了深度（那是 `check-test-concurrency.cjs` 那份 mask 的
  * 既有语义，本判据不重实现第二份）。
  */
+/** @param {string} masked @param {number} openIndex */
 function matchParen(masked, openIndex) {
   let depth = 0;
   for (let i = openIndex; i < masked.length; i++) {
@@ -141,6 +145,8 @@ function matchParen(masked, openIndex) {
  * 只取第一段会得到一段「体里没有函数」的区间，规则在那份文件上静默不响 —— 所以第一段
  * 之后紧跟 `(` 时必须把两段并起来（自测里那格就是钉这个）。
  */
+/** @param {string} masked */
+/** @param {string} masked */
 function testBodies(masked) {
   const bodies = [];
   const re = g(IT_OPEN_SRC);
@@ -153,7 +159,7 @@ function testBodies(masked) {
     }
     let end = first;
     let after = first + 1;
-    while (after < masked.length && /\s/.test(masked[after])) {
+    while (after < masked.length && /\s/.test(masked[after] ?? "")) {
       after += 1;
     }
     if (masked[after] === "(") {
@@ -169,6 +175,8 @@ function testBodies(masked) {
 }
 
 /** 枚举 `describe(...)` 的作用域区间。 */
+/** @param {string} masked */
+/** @param {string} masked */
 function describeScopes(masked) {
   const out = [];
   const re = g(DESCRIBE_OPEN_SRC);
@@ -184,6 +192,8 @@ function describeScopes(masked) {
 }
 
 /** 包住某个下标的**最内层** describe；没有就用整个文件区间（顶层）。 */
+/** @param {any[]} scopes @param {number} index @param {number} total */
+/** @param {any[]} scopes @param {number} index @param {number} total */
 function innermostScope(scopes, index, total) {
   let best = null;
   for (const s of scopes) {
@@ -198,6 +208,8 @@ function innermostScope(scopes, index, total) {
 }
 
 /** 区间里某个模式的首个命中下标（在**切片**上找，再把偏移加回来）；没有返回 -1。 */
+/** @param {string} masked @param {{start:number,end:number}} range @param {string} src */
+/** @param {string} masked @param {{start:number,end:number}} range @param {string} src */
 function firstIn(masked, range, src) {
   const scoped = masked.slice(range.start, range.end + 1);
   const hit = new RegExp(src).exec(scoped);
@@ -205,6 +217,8 @@ function firstIn(masked, range, src) {
 }
 
 /** 区间里某个模式的全部命中下标（同上，切片法 —— 避开 `matchAll` 的游标坑）。 */
+/** @param {string} masked @param {{start:number,end:number}} range @param {string} src */
+/** @param {string} masked @param {{start:number,end:number}} range @param {string} src */
 function allIn(masked, range, src) {
   const scoped = masked.slice(range.start, range.end + 1);
   const re = g(src);
@@ -224,6 +238,8 @@ function allIn(masked, range, src) {
  * 用例**之前**的，按源文本算会把窗口收得比第一个用例还早 ⇒ 那种窗口改走 describe 归属
  * （见 scanFile 的规则 B）。少这一步，最危险的一档就永远不响。
  */
+/** @param {string} masked */
+/** @param {string} masked */
 function fakeWindows(masked) {
   const ons = allIn(masked, { start: 0, end: masked.length - 1 }, FAKE_ON_SRC);
   const offs = allIn(masked, { start: 0, end: masked.length - 1 }, FAKE_OFF_SRC);
@@ -239,6 +255,7 @@ function fakeWindows(masked) {
  * @param {string} abs
  * @param {string} raw
  */
+/** @param {string} abs @param {string} raw */
 function scanFile(abs, raw) {
   if (FIXTURE_SKIP.has(path.relative(ROOT, abs).split(path.sep).join("/"))) {
     return [];
@@ -248,15 +265,21 @@ function scanFile(abs, raw) {
   const scopes = describeScopes(masked);
   const windows = fakeWindows(masked);
   const hits = [];
+  /**
+   * @param {number} index
+   * @param {string} rule
+   * @param {string} note
+   */
   const site = (index, rule, note) => {
     const line = lineOf(masked, index);
     return {
       rule,
       line,
-      text: raw.split("\n")[line - 1].trim().slice(0, 100),
+      text: (raw.split("\n")[line - 1] ?? "").trim().slice(0, 100),
       note,
     };
   };
+  /** @param {number} index */
   const bodyOf = (index) => bodies.find((b) => index > b.start && index < b.end);
 
   /* ── 规则 A：同一用例体内，墙钟等待早于换假时钟 ── */
@@ -265,10 +288,10 @@ function scanFile(abs, raw) {
     if (fakeAt < 0) {
       continue;
     }
-    for (const [src, name] of [
+    for (const [src, name] of /** @type {[string, string][]} */ ([
       [POLL_SRC, "expect.poll"],
       [WAIT_FOR_SRC, "await waitFor"],
-    ]) {
+    ])) {
       const waitAt = firstIn(masked, body, src);
       if (waitAt < 0 || waitAt > fakeAt) {
         continue;
@@ -347,7 +370,7 @@ for (const dir of SCAN_DIRS) {
 /** 打印站点清单：一行一个站点，带 `文件:行` —— 命中多处时不靠分组标题猜归属。 */
 function printViolations() {
   for (const [rel, hits] of [...violations.entries()].sort()) {
-    for (const h of hits.sort((a, b) => a.line - b.line)) {
+    for (const h of hits.sort((/** @type {any} */ a, /** @type {any} */ b) => a.line - b.line)) {
       console.log(`  ✗ ${rel}:${h.line}（规则 ${h.rule}）${h.text}\n      ↳ ${h.note}`);
     }
   }
@@ -363,7 +386,7 @@ if (REPORT_ONLY) {
     `[single-clock] --report：扫描 ${scanned} 份用例文件，越界 ${totalHits} 处（不判失败）`,
   );
   if (vanished.length) {
-    console.log(vanishedNote(vanished));
+    console.log(vanishedNote(vanished.length));
   }
   process.exit(0);
 }
@@ -383,14 +406,14 @@ if (totalHits > 0) {
       "  给真进程留的余量，不是给慢用例兜底。",
   );
   if (vanished.length) {
-    console.error(vanishedNote(vanished));
+    console.error(vanishedNote(vanished.length));
   }
   process.exit(1);
 }
 
 console.log(`[single-clock] OK —— 扫描 ${scanned} 份用例文件：一个用例一把时钟，越界 0 处。`);
 if (vanished.length) {
-  console.log(vanishedNote(vanished));
+  console.log(vanishedNote(vanished.length));
 }
 
 module.exports = {
