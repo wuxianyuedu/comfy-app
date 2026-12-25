@@ -40,6 +40,22 @@ describe("runControlDecision", () => {
     expect(runControlDecision("approve", run("paused")).noop).toBe(true);
   });
 
+  it("approve：追加预算扩上限；合成前停点写入 composeApproved", () => {
+    const budgetRun = normalizeProductionRun({
+      status: "awaiting_approval",
+      awaitingStage: "shots",
+      awaitingReason: "预计超出花费上限",
+      spend: { actualCost: 90, cap: 100, startedAt: "t", unit: "gpuSeconds" },
+    });
+    const decision = runControlDecision("approve", budgetRun, { appendBudget: 30 });
+    expect(!decision.noop && decision.next.spend.cap).toBe(130);
+    expect(!decision.noop && decision.next.awaitingReason).toBe("");
+    expect(!decision.noop && decision.next.composeApproved).toBe(false);
+
+    const compose = runControlDecision("approve", run("awaiting_approval", "render"));
+    expect(!compose.noop && compose.next.composeApproved).toBe(true);
+  });
+
   it("cancel：非终态 → cancelled 且清 awaitingStage；done / failed / cancelled 幂等 noop", () => {
     for (const from of ["idle", "running", "awaiting_approval", "paused"]) {
       const decision = runControlDecision("cancel", run(from));
@@ -104,5 +120,28 @@ describe("runStartDecision", () => {
     expect(decision.next.videoWorkflowId).toBe("wf-vid");
     expect(decision.next.log).toEqual(current.log);
     expect(decision.next.stage).toBe(current.stage);
+  });
+
+  it("start 接受花费上限与单价，初始化记账起点并清空片段决定/合成前确认", () => {
+    const current = {
+      ...run("failed"),
+      clipDecisions: { a: { decision: "approved" as const, reason: "" } },
+      composeApproved: true,
+    };
+    const decision = runStartDecision(current, {
+      budgetCap: 100,
+      budgetUnit: "money",
+      estimatedCost: 80,
+      unitPrices: { apiPerCall: 0.5, gpuPerSecond: 0.1 },
+    });
+    expect(decision.next.clipDecisions).toEqual({});
+    expect(decision.next.composeApproved).toBe(false);
+    expect(decision.next.spend).toMatchObject({
+      cap: 100,
+      estimatedCost: 80,
+      prices: { apiPerCall: 0.5, gpuPerSecond: 0.1 },
+      unit: "money",
+    });
+    expect(decision.next.spend.startedAt).not.toBe("");
   });
 });

@@ -482,14 +482,22 @@
 
 #### FR-WP-08 AI 自主执行 run（项目主页操纵台）
 
-- 状态：灰度（Phase 6 地基）
+- 状态：已上线（自主 run 全链路；分镜致命项阻断、花费记账与超限停点、片段级审批与合成前停点）
 - 需求：项目主页提供 AI 自主成片操纵台：启动 / 暂停 / 恢复 / 审批 /
   取消，以及文本评审与单镜重生成。
-- 行为与验收：run 生命周期有服务端真值（`production.run` 列）；
+- 行为与验收：① run 生命周期有服务端真值（`production.run` 列）；
   控制面齐全（`run` router：status / start / pause / resume / approve /
-  cancel / reviewShot / reviewCharacter / regenerateShot）；界面只投影不私存。
-- 落点：`src/server/api/routers/run.ts`、
-  `src/components/studio/project-home/`
+  cancel / reviewShot / reviewCharacter / regenerateShot）；界面只投影不私存；
+  ② 分镜致命项（无分镜 / 全部镜头无角色 / 时长之和为 0 / 角色引用不可达）在逐镜生图前阻断并落可读错误；
+  ③ 片段级审批：成片镜头决定默认 pending，可逐镜批准 / 驳回并写理由，被驳回镜头只重出该镜，
+  全部批准后停在合成前独立停点；`approvalMode=auto` 可自动跳过人工停点但保留人工驳回；
+  ④ run 记账 `spend`（任务耗时归集、单价折算或本机 GPU 秒），付费动作前超上限落
+  `awaiting_approval` 并说明原因，操纵台可追加预算继续或停止；花费条与机器面状态同形。
+- 落点：`src/server/api/routers/run.ts`、`src/server/agent/run-engine.ts`、
+  `src/server/agent/run-engine-tick.ts`、`src/server/agent/run-spend.ts`、
+  `src/lib/film/clip-approval.ts`、`src/lib/production/run-spend.ts`、
+  `src/server/api/routers/film.ts`、`src/components/agent-run/RunControlBar.tsx`、
+  `src/components/studio/film/FilmStudioShotFields.tsx`、`src/components/studio/project-home/`
 
 #### FR-WP-09 剧本导入双入口
 
@@ -2804,8 +2812,10 @@
   ⑧ 镜头版本（ISSUE #5503）：可「存一版」（原因必填、版本号严格递增）、锁定定稿（锁定版不能继续派生）、
   两版结构化 diff（提示词 / 参考图 / seed / 模型 / 结果图等键路径）、回滚（复制目标快照为新版本，不抹历史）、
   分支试拍（独立 branch 栈，不污染主线）。当前落本机版本库；项目内 JSON 列迁实体属 G-PROJ。
-  ⑨ 自主链路的逐镜生图在昂贵出图前复核角色引用：镜头指向不存在的角色 ⇒ 阻断本轮生图并把 run 落 failed，
-  其余质量口径（提示词未重算 / 时长 / 台词 / 轴线）仍只记日志。
+  ⑨ 自主链路的逐镜生图在昂贵出图前复核分镜质量，判据分 `blocking` 与 `warning`：无分镜、
+  全部镜头无角色、镜头引用不存在的角色、镜头时长之和为 0 属致命项 ⇒ 阻断本轮生图并把 run
+  落 failed，错误与日志逐条列出问题；提示词与描述相同、总时长与目标不同量级、台词超语速、
+  景别同档 / 越轴等仅记 warning、不阻断；界面手动路径仍只提示，不因质量口径被拦截。
   ⑩ 提示词覆盖：AI 润色或手改写入的 `Shot.prompt` 置 `promptOverridden: true`，
   后续重算（描述 / 景别 / 角色等任何 patch）保留该 prompt、仍重算 negative / params；
   改描述 / 景别 / 出场角色时清除标记并恢复模板派生；服务端 `rebuildShotPrompts` 与 MCP
@@ -3034,14 +3044,14 @@
 
 #### FR-AG-02 自主编排含独立视频阶段与审批停点
 
-- 状态：**部分实现**——独立视频阶段与生视频后停点已上线；片段级审批停点、合成前独立停点仍待接。工作流选型决策日志与成本快照已上线
+- 状态：已上线——独立视频阶段、片段级审批停点与合成前独立停点均已落地；工作流选型决策日志与成本快照已上线
 - 需求：自主成片的计划里有**独立的视频阶段**，并在关键节点有**人工审批停点**；
   AI 能全自动执行，但**不能自己判定质量**。
 - 行为与验收：① 计划步骤里存在独立的 `render_videos`（不是合并进 `render_film` 一步触发）；
-  ② 三个停点（生图后 / 生视频后 / 合成前）状态可查，未批准**不自动进入下一阶段**；
-  现状只到「整体停一下」：`render_videos` 之后落一个阶段停点（分镜批准已在），不分片段、
-  批准后直接进合成（合成前没有独立停点），片段级批准 / 驳回字段与界面都还没有；
-  ③ 任一停点可「重出单镜」（`regenerateShot`）而不回退整条链路；
+  ② 三个停点（生图后 / 生视频后 / 合成前）各自可停：分镜批准停点、视频片段逐镜审批
+  （默认 pending，可批准 / 驳回并写驳回理由；全部通过才推进，有驳回只重出被驳回镜头并回到审批）、
+  片段全通过后停在 `render` 等一次合成前确认；`approvalMode=auto` 可自动跳过人工片段与合成前停点；
+  ③ 任一停点可「重出单镜」（`regenerateShot` / 成片 `retakeRejected`）而不回退整条链路；
   ④ 质量停点**默认停**（`approvalMode` 缺省 `stage`，不默认放行）；
   ⑤ 建片时把「用了哪个工作流、候选、来源（用户/推荐包）、帧数/fps/尺寸成本快照」写进影片日志与镜头参数，
   失败复盘可查，但不替用户改选、不内置模板；服务端入队时接不下去的参数（`unmatched`）
@@ -3049,12 +3059,16 @@
   ⑥ `render_videos` 部分镜头失败时**复用同一条影片、只重跑失败镜头**（已成功镜头保留不重出），
   每镜最多 3 次尝试（含首次）、失败后指数退避 2s → 4s 自动重试；缺工作流 id / 缺首帧 /
   工作流不存在等前置条件失败一次判失败，错误写明镜头、原因与「不会自动重试」并保留影片；
-  用满 3 次判失败并写明已达上限；失败原因落 `filmShot.params.videoError` / `videoNonRetryable`。
-- 落点（现状）：`src/lib/production/run-types.ts`（`render_videos`、`videoShotRev` 与 `videoAttempts` 快照）、
-  `src/lib/film/video-retry.ts` + `src/server/agent/run-video-retry.ts`（失败分类与重试判决）、
-  `src/server/agent/run-videos.ts`（复用影片只补失败镜头、次数与退避）、
+  用满 3 次判失败并写明已达上限；失败原因落 `filmShot.params.videoError` / `videoNonRetryable`；
+  ⑦ 片段决定随成片镜头 `params` 落 `clipDecision`（pending / approved / rejected）与
+  `clipRejectReason`，成片工作室右栏逐镜批准 / 驳回 / 只重出这一镜，run 与成片仓共用同一套判据。
+- 落点（现状）：`src/lib/production/run-types.ts`（`render_videos`、`videoShotRev` 与 `videoAttempts` 快照、片段审批与合成前规划）、
+  `src/lib/film/clip-approval.ts`、`src/lib/film/video-retry.ts` + `src/server/agent/run-video-retry.ts`（失败分类与重试判决）、
+  `src/server/agent/run-videos.ts`（复用影片只补失败镜头、次数与退避、被驳回镜头重出）、
   `src/server/agent/run-engine.ts`（`execVideos` 起片不合成、`execFilm` 对同一份影片合成）、
   `src/server/film/orchestrator.ts` / `film-watch.ts`（`skipCompose` 透传、失败原因落盘与部分失败收口）、
+  `src/server/api/routers/film.ts`（`setClipDecision` / `retakeRejected`）、
+  `src/components/studio/film/FilmStudioShotFields.tsx`（逐镜片段审批）、
   `src/server/api/routers/run.ts`（`approve` / `reviewShot` / `regenerateShot`）
 
 #### FR-AG-03 Skill 驱动的阶段策略
@@ -3160,7 +3174,7 @@
 
 #### FR-AG-06 自主成片执行前预估 + 花费上限判定
 
-- 状态：**部分实现**（预估已上线；上限判定 `runWouldExceedCap` 全仓无调用方、run 无累计花费记账）
+- 状态：已上线（预估 + run 累计花费记账 + 循环内超限停点与追加预算）
 - 需求：自主成片开跑之前能回答「这一集预计要跑多少次生成、大概多少钱」，
   并在花费将超上限时停住等审批 —— 与事后成本归集用**同一把尺**。
 - 行为与验收：① 预估走 `estimateRunCost`（`src/lib/production/cost-ledger.ts`），
@@ -3168,11 +3182,16 @@
   ② 缺单价落 `null` + `unmeasured` 原因，本机 GPU 档（`localOnly`）不编造远端价；
   ③ MCP 侧出口 `workshop_estimate_run`（`orchestrator.estimateRun`）只读、不起生成，
   按镜头数 × (1 + `REVIEW_MAX_RETRY`) 投影生图次数；
-  ④ 花费上限判定 `runWouldExceedCap` 尚无调用方（预估路径未接），
-  run 循环也没有累计花费记账 —— 这一格未达标。
-- 落点：`src/lib/production/cost-ledger.ts`、
-  `src/server/workshop/orchestrator.ts`（`estimateRun`）、
-  `src/server/mcp/workshop-mcp-parts.ts`（`workshop_estimate_run`）
+  ④ run 持有 `spend` 账本：按任务行 `claimedAt` / `createdAt → finishedAt` 归集实际 GPU 秒与
+  API 调用次数，配了单价按同一把尺折算金额、否则按本机 GPU 秒记账；缺单价落 null + 没量到；
+  ⑤ 每个付费动作前调 `runWouldExceedCap(已花, 下一动作预估, 上限)`，将超限则落
+  `awaiting_approval` 并在 `awaitingReason` 写明预计超限；操纵台花费条显示已用 / 上限，
+  可追加预算继续或停止，MCP 与 CLI 的 run JSON 状态同形带 `spend`。
+- 落点：`src/lib/production/cost-ledger.ts`、`src/lib/production/run-spend.ts`、
+  `src/server/agent/run-spend.ts`、`src/server/agent/run-engine-tick.ts`、
+  `src/server/workshop/orchestrator.ts`（`estimateRun` / `controlRun`）、
+  `src/server/mcp/workshop-mcp-parts.ts` / `workshop-run-control-tool.ts` /
+  `workshop-run-next-stop-tool.ts`、`src/components/agent-run/RunControlBar.tsx`
 
 #### FR-AL-01 资产库视图（公共 / 项目 + 目录树分类 + 大小滑块）
 

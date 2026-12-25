@@ -4,7 +4,11 @@ import { z } from "zod";
 import type { RunControlVerb } from "~/lib/production/run-control";
 
 export type WorkshopRunController = {
-  controlRun(sessionId: string, verb: RunControlVerb): Promise<unknown>;
+  controlRun(
+    sessionId: string,
+    verb: RunControlVerb,
+    opts?: { appendBudget?: number },
+  ): Promise<unknown>;
 };
 
 const json = (data: unknown) => ({
@@ -53,9 +57,23 @@ export function registerWorkshopRunControlTool(
       {
         title: item.title,
         description: item.description,
-        inputSchema: { sessionId: z.string() },
+        inputSchema: {
+          sessionId: z.string(),
+          appendBudget: z
+            .number()
+            .positive()
+            .optional()
+            .describe("approve 时追加的预算额度（单位同 run.spend.unit）；仅预算超限停点使用"),
+        },
       },
-      async (args) => json(await controller.controlRun(args.sessionId, item.verb)),
+      async (args) =>
+        json(
+          await controller.controlRun(
+            args.sessionId,
+            item.verb,
+            args.appendBudget === undefined ? undefined : { appendBudget: args.appendBudget },
+          ),
+        ),
     );
   }
 }

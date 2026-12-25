@@ -1,3 +1,4 @@
+/* sequential-await: 逐镜重置须按行顺序写回同一张表，保持状态先后可追踪 */
 /**
  * `repository-film-shot.ts` — 镜头（FilmShot）仓储（Drizzle 版）。
  *
@@ -10,6 +11,7 @@ import { db } from "~/lib/db";
 import { filmShot, parseJsonColumn, parseOptionalJsonColumn } from "~/server/db/schema";
 import type { DbExecutor } from "./repository-executor-types";
 import { eq, and, asc, inArray, isNotNull } from "drizzle-orm";
+import { clipDecisionPatch, readClipDecision, type ClipDecision } from "~/lib/film/clip-approval";
 
 export class FilmShotRepository {
   async createMany(
@@ -147,6 +149,65 @@ export class FilmShotRepository {
       .update(filmShot)
       .set({ status: "IDLE", taskId: null, progress: 0 })
       .where(and(eq(filmShot.filmId, filmId), inArray(filmShot.status, ["FAILED", "TIMEOUT"])));
+  }
+
+  /** 写入单镜片段审批决定（存 params：clipDecision / clipRejectReason）；镜头不存在返回 false。 */
+  async setClipDecision(shotId: string, decision: ClipDecision, reason = ""): Promise<boolean> {
+    const rows = await db
+      .select({ params: filmShot.params })
+      .from(filmShot)
+      .where(eq(filmShot.id, shotId))
+      .limit(1);
+    const current = rows[0]?.params;
+    if (rows.length === 0) {
+      return false;
+    }
+    const base =
+      current !== null && typeof current === "object" && !Array.isArray(current) ? current : {};
+    await db
+      .update(filmShot)
+      .set({
+        params: parseJsonColumn(
+          "filmShot.params",
+          { ...base, ...clipDecisionPatch(decision, reason) },
+          shotId,
+        ),
+      })
+      .where(eq(filmShot.id, shotId));
+    return true;
+  }
+
+  /** 只重置被驳回的片段（整片或指定镜）：回 IDLE、清任务挂链、决定回落 pending。 */
+  async resetRejectedShots(
+    filmId: string,
+    opts: { shotId?: string } = {},
+  ): Promise<Array<{ id: string; shotId: string | null }>> {
+    const rows = await db.select().from(filmShot).where(eq(filmShot.filmId, filmId));
+    const targets = rows.filter(
+      (row) =>
+        (opts.shotId === undefined || row.id === opts.shotId) &&
+        readClipDecision(row.params).decision === "rejected",
+    );
+    for (const row of targets) {
+      const base =
+        row.params !== null && typeof row.params === "object" && !Array.isArray(row.params)
+          ? row.params
+          : {};
+      await db
+        .update(filmShot)
+        .set({
+          progress: 0,
+          status: "IDLE",
+          taskId: null,
+          params: parseJsonColumn(
+            "filmShot.params",
+            { ...base, ...clipDecisionPatch("pending") },
+            row.id,
+          ),
+        })
+        .where(eq(filmShot.id, row.id));
+    }
+    return targets.map((row) => ({ id: row.id, shotId: row.shotId }));
   }
 }
 

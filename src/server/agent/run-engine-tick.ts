@@ -4,19 +4,22 @@ import { productionRepository } from "~/lib/core/repository-production";
 import { filmWaitTicksFor } from "~/lib/film/film-wait";
 import {
   appendRunStep,
+  isPaidRunAction,
   normalizeProductionRun,
   planNextRunAction,
   toRunView,
   type ProductionRun,
   type RunAction,
 } from "~/lib/production/run-types";
+import { runBudgetStopReason } from "~/lib/production/run-spend";
 import type { ProductionStage } from "~/lib/production/progress";
-import { sleep } from "~/lib/with-timeout";
 import { execVideos } from "~/server/agent/run-videos";
 import { execImages } from "~/server/agent/run-images";
+import { syncRunSpend } from "~/server/agent/run-spend";
 import { execCharacterRefs, execCharacterThreeViews } from "~/server/agent/run-character-refs";
 import { execCharacterRedo } from "~/server/agent/run-character-redo";
 import { isShotArray, type ExecResult } from "./run-engine-execs-shared";
+import { waitForAsyncStep, waitTimeoutMinutes } from "./run-engine-wait";
 import {
   execCharacters,
   execReviewCharacters,
@@ -27,7 +30,6 @@ import {
 } from "./run-engine-execs-script";
 import { execFilm, execReviewShots } from "./run-engine-execs-shot";
 
-const TICK_MS = 4000;
 const nowIso = () => new Date().toISOString();
 
 const STATIC_ACTION_LABELS: Record<string, string> = {
@@ -231,6 +233,14 @@ async function dispatchAction(
 
 function applyActionResult(run: ProductionRun, action: RunAction, res: ExecResult): ProductionRun {
   let next = res.run ?? run;
+  if (res.waiting === true) {
+    const step = next.currentStep ?? {
+      kind: action.kind,
+      label: actionLabel(action),
+      startedAt: nowIso(),
+    };
+    return { ...next, currentStep: { ...step, detail: res.summary ?? "等待生成完成" } };
+  }
   if (res.skipLog === true && action.kind === "render_film") {
     next = {
       ...next,
@@ -270,6 +280,7 @@ async function handleTerminalAction(
       ...run,
       status: "awaiting_approval",
       awaitingStage: action.stage,
+      awaitingReason: action.reason ?? "",
       currentStep: null,
     });
     return true;
@@ -291,23 +302,29 @@ async function handleTerminalAction(
   return false;
 }
 
-async function waitForFilmStep(
+async function gateBudgetBeforeAction(
   userId: string,
   projectId: string,
   run: ProductionRun,
-  state: EngineTickState,
+  action: RunAction,
 ): Promise<boolean> {
-  if (state.filmWaitTicks > state.filmWaitMaxTicks) {
-    await saveRun(userId, projectId, {
-      ...run,
-      status: "failed",
-      error: `成片等待超时（超过 ${Math.round((state.filmWaitMaxTicks * TICK_MS) / 60_000)} 分钟仍未收口）：请到成片页签看实际状态后重试`,
-    });
-    return true;
+  const reason = runBudgetStopReason(run.spend, action.kind);
+  if (reason === null) {
+    return false;
   }
-  await saveRun(userId, projectId, run);
-  await sleep(TICK_MS);
-  return false;
+  await saveRun(userId, projectId, {
+    ...appendRunStep(run, {
+      ts: nowIso(),
+      kind: "budget",
+      ok: false,
+      detail: reason,
+    }),
+    status: "awaiting_approval",
+    awaitingStage: gateStageFor(action) ?? run.stage,
+    awaitingReason: reason,
+    currentStep: null,
+  });
+  return true;
 }
 
 async function gateAfterAction(
@@ -323,6 +340,7 @@ async function gateAfterAction(
       stage,
       status: "awaiting_approval",
       awaitingStage: stage,
+      awaitingReason: "",
     });
     return;
   }
@@ -341,19 +359,28 @@ export async function runEngineTick(
   if (state.autoBudget) {
     state.filmWaitMaxTicks = filmWaitTicksFor(isShotArray(row.shots) ? row.shots.length : 0);
   }
-  const run = normalizeProductionRun(row.run);
+  const normalized = normalizeProductionRun(row.run);
   // 用户暂停 / 取消 / 待确认 / 已收尾 → 引擎让位（编辑改的内容靠 rev 在下次 resume 生效）。
-  if (run.status !== "running") {
+  if (normalized.status !== "running") {
     return "stop";
   }
+  const run = await syncRunSpend(projectId, normalized);
   const view = toRunView(row);
   const action = planNextRunAction(view, run);
   if (await handleTerminalAction(userId, projectId, run, action)) {
     return "stop";
   }
+  if (await gateBudgetBeforeAction(userId, projectId, run, action)) {
+    return "stop";
+  }
   const current = await saveActionStarted(userId, projectId, run, action);
   const res = await dispatchAction(userId, projectId, current, row, { action, view });
-  const next = applyActionResult(current, action, res);
+  let next = applyActionResult(current, action, res);
+  next = await syncRunSpend(projectId, next, {
+    /* skipLog 步（视频生成中 / 就绪快照）不计付费动作：起片那一拍已经计过一次，
+     * 就绪快照重复计数会把平均每动作成本摊薄。 */
+    actionCompleted: isPaidRunAction(action.kind) && res.skipLog !== true,
+  });
   if (!res.ok) {
     await saveRun(userId, projectId, {
       ...next,
@@ -364,11 +391,27 @@ export async function runEngineTick(
   }
   // 出片这一步不 gate：起片后睡一拍再看 rendered（合成完由 syncFilmToProject 回写）。
   if (action.kind === "render_film") {
-    state.filmWaitTicks += 1;
-    if (await waitForFilmStep(userId, projectId, next, state)) {
+    const timeout = `成片等待超时（超过 ${waitTimeoutMinutes(state.filmWaitMaxTicks)} 分钟仍未收口）：请到成片页签看实际状态后重试`;
+    if (await waitForAsyncStep(userId, projectId, next, state, timeout)) {
       return "stop";
     }
     return "wait";
+  }
+  /* 逐镜视频生成期间的等待步必须休眠并退还步数预算：否则引擎会以 DB 读取速度
+   * 空转，十几秒耗尽 MAX_TICKS 并把仍在正常生成的 run 判成步数超限。 */
+  if (res.waiting === true) {
+    const timeout = `逐镜视频等待超时（超过 ${waitTimeoutMinutes(state.filmWaitMaxTicks)} 分钟仍未收口）：请到成片页签看实际状态后重试`;
+    if (await waitForAsyncStep(userId, projectId, next, state, timeout)) {
+      return "stop";
+    }
+    return "wait";
+  }
+  /* 等待态（skipLog）不触发阶段停点；片段审批 / 合成前确认由规划器在下一拍显式
+   * 给出 await_approval，避免每 4 秒轮询都要求用户重新点头。但该步带回的 run 进展
+   * （逐镜视频就绪时的 videoShotRev / clipDecisions）必须落库，否则下一拍仍判未完成。 */
+  if (res.skipLog === true) {
+    await saveRun(userId, projectId, next);
+    return "next";
   }
   await gateAfterAction(userId, projectId, next, action);
   return "next";

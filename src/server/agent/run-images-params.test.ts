@@ -46,6 +46,7 @@ async function seedRow(
   opts: {
     characterIds?: Array<string>;
     characters?: Array<unknown>;
+    duration?: number;
     params?: Record<string, unknown>;
     previewUrl?: string;
     referenceImages?: Array<string>;
@@ -60,14 +61,15 @@ async function seedRow(
     logline: "",
     scriptMarkdown: "# 剧本",
     scenes: [],
-    characters: opts.characters ?? [],
+    characters: opts.characters ?? [{ id: "c1" }],
     shots: [
       {
         id: "a",
         index: 0,
         prompt: "原提示词",
         negativePrompt: "原负面",
-        characterIds: opts.characterIds ?? [],
+        characterIds: opts.characterIds ?? ["c1"],
+        duration: opts.duration ?? 3,
         referenceImages: opts.referenceImages ?? [],
         ...(opts.referenceRoles === undefined ? {} : { referenceRoles: opts.referenceRoles }),
         ...(opts.previewUrl === undefined ? {} : { previewUrl: opts.previewUrl }),
@@ -303,6 +305,28 @@ describe("execImages · run 成片参数", () => {
     expect(preview.seed).toBe(final.seed);
     const saved = await productionRepository.getForUser(USER, PROJ);
     expect(savedShot(saved)).toEqual({ previewUrl: "", seed: final.seed });
+  });
+
+  it("时长之和为 0 ⇒ 生图前阻断：不调用草图/正式生图，错误与日志逐条列出", async () => {
+    const row = await seedRow({ duration: 0 });
+    const run = normalizeProductionRun({ status: "running", imageWorkflowId: "wf_img" });
+    const view = toRunView(row);
+    const res = await execImages(USER, PROJ, run, row, { shotIds: ["a"], view });
+    expect(res.ok).toBe(false);
+    expect(res.error).toContain("时长之和为 0");
+    expect(synthesizeFirstFrame).not.toHaveBeenCalled();
+    expect(generateShotPreview).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("时长之和为 0"));
+  });
+
+  it("全部镜头无角色 ⇒ 阻断逐镜生图并给出原因", async () => {
+    const row = await seedRow({ characterIds: [], characters: [] });
+    const run = normalizeProductionRun({ status: "running", imageWorkflowId: "wf_img" });
+    const view = toRunView(row);
+    const res = await execImages(USER, PROJ, run, row, { shotIds: ["a"], view });
+    expect(res.ok).toBe(false);
+    expect(res.error).toContain("全部镜头都没有关联角色");
+    expect(synthesizeFirstFrame).not.toHaveBeenCalled();
   });
 });
 
