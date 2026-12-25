@@ -320,11 +320,6 @@
       "reason": "UI 基元判据的规则表分片：P1 ~ P27"
     },
     {
-      "path": "scripts/ui-primitives/ui-primitives-rules-p28-p37.cjs",
-      "kind": "判据执行者",
-      "reason": "UI 基元判据的规则表分片：P28 ~ P37"
-    },
-    {
       "path": "scripts/platform/agent-film-lib.mjs",
       "kind": "纯 Node 宿主",
       "reason": "对外 CLI 的纯逻辑层（从 agent-film.mjs 拆出）：解析 tRPC 回包（形状由服务端路由决定，字段可缺），与主文件同一条豁免"

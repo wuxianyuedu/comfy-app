@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- UI 基元判据的规则表分片：P28 ~ P37
 /** 由 ui-primitives-rules-p1-p37.cjs 合并入口转出；规则对象顺序与拆分前一致。 */
 const { stripCommentsCached, isBusySlotName } = require("./ui-primitives-engine.cjs");
 
@@ -7,7 +6,7 @@ module.exports = {
   P28: {
     label:
       "视图里自己读媒体的自然尺寸（应使用 ~/lib/media/natural-size 的 readNaturalSize / naturalAspectRatio）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       return (
         (t2.match(/\bnatural(?:Width|Height)\b/g) ?? []).length +
@@ -17,7 +16,7 @@ module.exports = {
   },
   P29: {
     label: "手拼查询串（应使用 ~/lib/query-string 的 buildQueryString / withQuery）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       const re = /(?:^|[\w./\-'"`(])[?&][A-Za-z][\w.-]*=(?:\$\{|["'`])/g;
       return (t2.match(re) ?? []).length;
@@ -26,7 +25,7 @@ module.exports = {
   P26: {
     label:
       "视图里自写「Enter 提交」键位判据（应使用 ~/components/ui/use-enter-commit 的 enterCommit）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 形态：`onKeyDown` 里判 `"Enter"`。这是「输入框回车提交」的签名。
        * ⚠️ **不看挂到 window / document 的全局快捷键**（那是 P20 的账，
@@ -38,7 +37,7 @@ module.exports = {
        * （`e.key === "Enter" || e.key === " "`）是**另一种账** ——
        * 它们要的是 `<Button>`（P1），不是「输入框回车提交」。 */
       const blocks = t2.match(/onKeyDown=\{[\s\S]{0,600}?\}\s*\}/g) ?? [];
-      return blocks.filter((b) => {
+      return blocks.filter((/** @type {string} */ b) => {
         if (!/\.key\s*===\s*"Enter"/.test(b)) {
           return false;
         }
@@ -55,21 +54,23 @@ module.exports = {
   P7: {
     label:
       "视图内自写「隐藏 <input type=file> + 手工触发」（应使用 ~/components/ui/file-picker 的 useFilePicker）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 只数**隐藏**的 input：可见 input 是另一种形态（见文件头 P7 说明）。
        * 判据要同时看到 `type="file"` 与「它被藏起来了」—— 两种常见写法是
        * 同类元素上的 `className="hidden"`，以及同文件里再写一遍
        * `className="hidden"` 的另一处；用「同一元素标签内出现两者」判定。 */
       const tags = t2.match(/<input\b[^>]*>/g) ?? [];
-      return tags.filter((tag) => /type\s*=\s*["']file["']/.test(tag) && /\bhidden\b/.test(tag))
-        .length;
+      return tags.filter(
+        (/** @type {string} */ tag) =>
+          /type\s*=\s*["']file["']/.test(tag) && /\bhidden\b/.test(tag),
+      ).length;
     },
   },
   P30: {
     label:
       "按条目渲染的列表共用一块「最近一次操作」的错误位（应使用 ~/components/ui/use-item-errors 的 useItemErrors）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* ① **错误位**：变量名带 `error` 语义的字符串 state，两种写法都要认
        *    —— 字面量初始值（`useState("")`）与可空初始值（`useState<string
@@ -144,7 +145,7 @@ module.exports = {
   },
   P31: {
     label: "自写「这一轮已作废」的守卫样板（应使用 ~/lib/stale-run 的 beginStaleRun）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* `let cancelled = false;` 这类声明：名字带作废语义。 */
       const decls = t2.match(/\blet\s+(?:[A-Za-z_$][\w$]*)\s*=\s*false\s*;/g) ?? [];
@@ -167,7 +168,7 @@ module.exports = {
   P32: {
     label:
       "手拼服务端错误信封 / 自己判它的形状（应使用 ~/lib/api-error 的 apiErrorBody / readApiError）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 写侧：`NextResponse.json({ error: errorMessage(...) })` 这类手拼
        * 的**响应信封** —— 判据要求两件事同时成立：出现了「构造响应体」的
@@ -180,7 +181,7 @@ module.exports = {
        * 与 P22 / P31 是同一条口径：判据锚在唯一的签名上。 */
       const responseBodies =
         t2.match(/NextResponse\.json\([\s\S]{0,400}?\)|JSON\.stringify\([^)]{0,200}\)/g) ?? [];
-      const write = responseBodies.filter((b) =>
+      const write = responseBodies.filter((/** @type {string} */ b) =>
         /\berror:\s*(?:errorMessage|apiErrorDetail)\s*\(/.test(b),
       ).length;
       /* 读取侧：自己判「响应体里的 error 是不是字符串」—— 收口前 bgm /
@@ -203,7 +204,7 @@ module.exports = {
   },
   P33: {
     label: "自写「时间戳 + 序号」的唯一 id（应使用 ~/lib/unique-id 的 nextId）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       let hits = 0;
       /* ① 模板串里的 `Date.now()`，且它**参与了 id 的拼装** —— 判据要求同
@@ -240,7 +241,7 @@ module.exports = {
   P34: {
     label:
       "自写「ComfyUI 报错 → 建议」的规则表（应使用 ~/lib/comfyui/error-advice 的 adviseOnError）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       const hasAdviceText = /建议[:：]/.test(t2);
       if (!hasAdviceText) {
@@ -250,13 +251,13 @@ module.exports = {
         /out of memory|OOM|cuda out|tried to allocate|checkpoint|ckpt|\.safetensors|econnrefused|econnreset|fetch failed|server_busy|prompthelperror|not installed/i;
       const literalRe = /\/(?:[^/\\\n]|\\.)*\/[gimsuy]*/g;
       const literals = t2.match(literalRe) ?? [];
-      return literals.some((re) => faultRe.test(re)) ? 1 : 0;
+      return literals.some((/** @type {string} */ re) => faultRe.test(re)) ? 1 : 0;
     },
   },
   P35: {
     label:
       "视图 / 逻辑层里亲手拼画布节点（应使用 ~/lib/project-canvas/canvas-helpers 的 placeCanvasNode）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 判据取「同一片段里同时出现 `type: "canvasNode"` 与 `position:`」——
        * 窗口取 300 字符（与 P17 的 160 字符同款：太大会把相邻的两个对象
@@ -278,7 +279,7 @@ module.exports = {
   P36: {
     label:
       "视图里手写「树的缩进档 + 子行集合容器」（应使用 ~/components/ui/tree-rows 的 TreeChildren / TreeRow）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 引导线 + 缩进同处一个 class 串 —— 即「子行集合」的形态。 */
       const railRe =
@@ -295,7 +296,7 @@ module.exports = {
   P37: {
     label:
       "视图 / 逻辑层里自写「某一条在忙」的执行态（应使用 ~/components/ui/use-item-action 的 useItemAction）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 已用出口的文件直接跳过 —— 它的忙位由 `useItemAction` 给。 */
       if (/useItemAction/.test(t2)) {
