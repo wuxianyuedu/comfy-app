@@ -270,11 +270,6 @@
       "reason": "类串丢失判据的扫描分片：由 check-cn-lost-classes.cjs 静态 require，本身不判成败"
     },
     {
-      "path": "scripts/ui-primitives/ui-primitives-engine-parts.cjs",
-      "kind": "判据执行者",
-      "reason": "UI 基元复用判据的**文本引擎**（被 check-ui-primitives.cjs require，自己不判成败）"
-    },
-    {
       "path": "scripts/gates/bundle-budget-parts.cjs",
       "kind": "判据执行者",
       "reason": "预算读数脚本的拆件分片：由 check-bundle-budget.cjs 静态 require，本身不判成败"
