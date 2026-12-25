@@ -1,8 +1,7 @@
-// @ts-nocheck -- 主题色判据的拆件分片：由 check-theme-colors.cjs 静态 require，本身不判成败
-
 const fs = require("node:fs");
 const path = require("node:path");
 
+/** @param {string} rel */
 const isTestFile = (rel) =>
   /\.test\.[cm]?[jt]sx?$/.test(rel) || rel.endsWith(".snap") || rel.includes("/__tests__/");
 
@@ -42,6 +41,7 @@ const COLOR_CONTEXT_RE = /(?:bg|text|border|fill|stroke|color|background|COLOR)[
  * 注释里写色值（如「Card #16161C / border #26262E」的设计稿说明）**不是代码**，
  * 计入扫描只会产生噪声；且注释里的 `相关记录` 是 ISSUE 号，误报概率最高。
  */
+/** @param {string} text */
 function stripComments(text) {
   let out = "";
   let i = 0;
@@ -114,6 +114,7 @@ function stripComments(text) {
  * 「这行色值是『内容自己的颜色』还是『某个表面的颜色』？」
  * 这一层只负责「这行有没有写死色值」，分堆交给 `EXEMPT_*` 清单。
  */
+/** @param {string} line */
 function colorHitsInLine(line) {
   const hits = [];
   for (const m of line.matchAll(HEX_RE)) {
@@ -142,6 +143,7 @@ function colorHitsInLine(line) {
  *   · `lines: [164]`    只豁免指定行（表外内联、比整函数豁免更精确）；
  *   · 都不给 = 整文件豁免（同 `exports: []`）。
  */
+/** @param {string} text */
 function scopeResolver(text) {
   const lines = text.split("\n");
   const scopeAtLine = Array.from({ length: lines.length }, () => null);
@@ -153,12 +155,12 @@ function scopeResolver(text) {
   const DECL_RE =
     /^\s*(?:export\s+)?(?:const|let|var|function|class)\s+(?<name>[A-Za-z_$][\w$]*)\s*[:=({<]/;
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
+    const line = lines[i] ?? "";
     const decl = line.match(DECL_RE);
     if (depth === 0 && decl) {
-      current = decl.groups?.name;
+      current = decl.groups?.name ?? null;
     }
-    scopeAtLine[i] = current;
+    scopeAtLine[i] = /** @type {any} */ (current);
     let opened = false;
     for (const ch of line) {
       if (ch === "{" || ch === "(" || ch === "[") {
@@ -321,6 +323,7 @@ const BARE_VAR_CLASS_RES = [/-\(\s*--color-[\w-]+\s*\)/];
 const FALLBACK_ON_DEFINED_RES =
   /var\(\s*(?<token>--color-[\w-]+)\s*,\s*(?:#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(|hwb\(|lab\(|lch\(|oklab\(|oklch\(|color-mix\()/g;
 
+/** @param {string} dir @param {string[]} [out] @returns {string[]} */
 function walk(dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
