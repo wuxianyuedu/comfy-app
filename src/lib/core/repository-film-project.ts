@@ -39,6 +39,8 @@ export type FilmSummary = {
   finalVideo: string | null;
   id: string;
   progress: number;
+  /** 关联的统一项目 id；界面据此挂载最新成片的片段审批。 */
+  projectId: string | null;
   shotCount: number;
   status: string;
   title: string;
@@ -53,6 +55,7 @@ export class FilmRepository extends DrizzleRepository<FilmProject> {
     const rows = await db
       .select({
         id: filmProject.id,
+        projectId: filmProject.projectId,
         title: filmProject.title,
         status: filmProject.status,
         progress: filmProject.progress,

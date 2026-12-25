@@ -328,6 +328,10 @@ async function advanceWatchdog(
 }
 
 async function watchLoop(id: string, opts: { resumed?: boolean; skipCompose?: boolean }) {
+  /* 首拍延到下一个宏任务：startFilm 会由引擎在「起片后立即回写 run」的同一轮里调用，
+   * 若监看首查在同一轮微任务链中发出，会撞进那条回写事务的打开窗口（事务守卫拒绝
+   * 外部语句）。post-start 的 run 回写结束后再开始轮询，两边的等待拍也落在各自宏任务里。 */
+  await sleep(0);
   if (opts.resumed === true) {
     /* 续跑要在行日志里留痕：否则用户看到的是「重启之后它自己动起来了」，
      * 而支持现场需要据这一行判断「是 boot 扫描接上的，还是原循环还活着」。 */

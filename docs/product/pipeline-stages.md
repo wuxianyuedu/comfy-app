@@ -21,8 +21,8 @@
 | **持久化**         | 阶段产物落本地草稿 + 服务端镜像（`FR-WP-05`），关掉应用不丢                                                                                                                                                                              |
 | **质量验收口径**   | 写成能跑命令 / 能指路径 / 能在界面上指到的形态，不写「效果好」这类不可判的词（README §5.4）                                                                                                                                              |
 
-**当前整体状态**：六阶段界面链路已上线（`FR-WP-01`），AI 侧端到端自主成片为
-**灰度**（`FR-WP-07` 服务端编排 / `FR-WP-08` 自主 run）；**「多剧集」这一层尚未结构化**
+**当前整体状态**：六阶段界面链路已上线（`FR-WP-01`），AI 侧端到端自主成片已上线
+（`FR-WP-07` 服务端编排 / `FR-WP-08` 自主 run）；**「多剧集」这一层尚未结构化**
 （见 `FR-SR`）。
 
 ---
@@ -109,7 +109,7 @@
 | **AI 的用法**    | MCP `workshop_submit_video`（`useLipSync:false` 可逐镜关掉）/ `workshop_poll_video`；自主 run 的 `render_videos` 阶段先起逐镜视频（`startFilm(..., {skipCompose:true})`，片段齐了不自动合成），有对白且配了口型工作流的镜头优先落口型任务；`render_film` 阶段再对同一份影片显式合成                                                                                                                                                                                                                                                                           |
 | **质量验收口径** | ① 首帧确实是 `Shot.imageUrl`（图生视频链路成立，不是文生视频另起一张）；② `clipStatus` 有终态且失败可单独重跑；③ 片段时长与分镜设定一致（差一个数量级 = 参数没传进工作流）；④ 成片前所有镜头的 `clipUrl` 都非空（缺一个都不该进合成）；⑤ 有对白音轨且配了口型工作流时，片段真由口型通道生成（`videoVia=lipSync`）；未配、逐镜关闭或回落时走 i2v 且给出可见提示（`lipSyncNotice`），成片日志与交付自检汇总口型覆盖；⑥ 自主 run 部分镜头失败只补失败镜头（同一条影片、已成功镜头不重出），每镜最多 3 次尝试、指数退避 2s → 4s，前置条件失败不自动重试并写明原因 |
 | **当前状态**     | 已上线（图生视频，工坊内）；自主 run 已有独立 `render_videos` 阶段与按镜头 rev 的定点重出；`render_film` 只消费已就绪的片段；口型通道已接入工坊 MCP 与自主 run（成片可按 `film.lipSyncWorkflowId` 选工作流库中含 `{{audio}}` 占位的视频工作流，缺省回落项目默认 / 全局 `lipSyncWorkflow`；逐镜 `Shot.lipSync` 支持 auto/on/off，成片视图可切；缺失或关闭时回落并留可见读数，成片日志与交付自检汇总口型覆盖）；自主 run 逐镜视频失败只补失败镜头（每镜最多 3 次、2s → 4s 指数退避，前置条件失败不自动重试并写明原因，失败记录落 `filmShot.params`）            |
-| **已知缺口**     | 片段级审批停点仍借用人工裁决快照、尚未接成独立按钮；无视频**一致性**机制（运动/光影跨镜不连续）；首尾帧跨镜接力已上线（`Shot.continuityFromShotId` 抽上镜尾帧作本镜首帧）；机位覆盖已上线（`coverageFromShotId` + `coveragePreset` 从基础动作抽末帧锚点并接机位约束）；口型配置与逐镜 `lipSync` 开关已接成片视图与成片管线（工坊阶段⑤界面仍只保留 MCP 入参开关）                                                                                                                                                                                              |
+| **已知缺口**     | 片段级审批停点已上线（成片镜头 `clipDecision` 默认待审批，可逐镜批准 / 驳回并填理由，被驳回镜头只重出该镜）；无视频**一致性**机制（运动/光影跨镜不连续）；首尾帧跨镜接力已上线（`Shot.continuityFromShotId` 抽上镜尾帧作本镜首帧）；机位覆盖已上线（`coverageFromShotId` + `coveragePreset` 从基础动作抽末帧锚点并接机位约束）；口型配置与逐镜 `lipSync` 开关已接成片视图与成片管线（工坊阶段⑤界面仍只保留 MCP 入参开关）                                                                                                                                     |
 | **代码落点**     | `src/components/workshop/VideoStudio.tsx`；合并触发 `src/server/agent/run-engine.ts`；口型通道 `src/server/workshop/comfyui.ts` + `src/server/film/lip-sync-task.ts`                                                                                                                                                                                                                                                                                                                                                                                          |
 
 ---

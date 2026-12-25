@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type * as ProductionClientModule from "~/lib/production/production-client";
 import type * as ShotWritebackModule from "~/lib/production/shot-writeback";
 import { subscribeAppEvent } from "~/lib/app-events";
@@ -42,17 +42,28 @@ vi.mock("~/lib/production/shot-writeback", async (importOriginal) => ({
   requestShotRedo: requestShotRedoMock,
 }));
 
+const filmListQuery = vi.hoisted(() =>
+  vi.fn<() => Promise<unknown>>(() => Promise.resolve({ films: [], ffmpegAvailable: false })),
+);
+const filmDetailQuery = vi.hoisted(() =>
+  vi.fn<() => Promise<unknown>>(() => Promise.resolve(null)),
+);
+const setClipDecisionMutate = vi.hoisted(() => vi.fn(() => Promise.resolve({ ok: true })));
+const retakeRejectedMutate = vi.hoisted(() =>
+  vi.fn(() => Promise.resolve({ ok: true, retaken: 1 })),
+);
+
 vi.mock("~/trpc/vanilla", () => ({
   vanillaApi: {
     skill: { list: { query: vi.fn().mockResolvedValue({ skills: [] }) } },
     film: {
       list: {
-        query: vi.fn().mockResolvedValue({ films: [], ffmpegAvailable: false }),
+        query: filmListQuery,
       },
       lipSyncWorkflows: {
         query: vi.fn().mockResolvedValue({ workflows: [{ id: "wf-lip", name: "口型工作流" }] }),
       },
-      detail: { query: vi.fn().mockResolvedValue(null) },
+      detail: { query: filmDetailQuery },
       create: { mutate: vi.fn().mockResolvedValue({ id: "f-1" }) },
       createFromProject: { mutate: vi.fn().mockResolvedValue({ id: "f-1" }) },
       start: { mutate: vi.fn().mockResolvedValue({}) },
@@ -68,6 +79,8 @@ vi.mock("~/trpc/vanilla", () => ({
       },
       saveSubtitles: { mutate: vi.fn().mockResolvedValue({ ok: true }) },
       composeSubtitles: { mutate: vi.fn().mockResolvedValue({ ok: true, error: null }) },
+      setClipDecision: { mutate: setClipDecisionMutate },
+      retakeRejected: { mutate: retakeRejectedMutate },
     },
   },
 }));
@@ -75,6 +88,10 @@ vi.mock("~/trpc/vanilla", () => ({
 beforeEach(() => {
   /* 活跃项目 id 存在 localStorage：每条用例从「没有活跃项目」开始。 */
   window.localStorage.clear();
+  filmListQuery.mockReset().mockResolvedValue({ films: [], ffmpegAvailable: false });
+  filmDetailQuery.mockReset().mockResolvedValue(null);
+  setClipDecisionMutate.mockClear();
+  retakeRejectedMutate.mockClear();
   fetchProductionMock.mockReset();
   fetchProductionMock.mockResolvedValue(null);
   requestShotRedoMock.mockReset();
@@ -276,5 +293,81 @@ describe("FilmStudio", () => {
     expect(await screen.findByLabelText("逐镜口型同步")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "关闭" }));
     expect(requestShotLipSyncMock).toHaveBeenCalledWith("proj_lip", "s1", "off");
+  });
+
+  it("项目最近成片的片段审批：可批准、看驳回理由、只重出这一镜", async () => {
+    setActive("proj_clip");
+    fetchProductionMock.mockResolvedValue({
+      shots: [{ id: "s1", status: "done", sceneHeading: "镜头甲", duration: 3 }],
+    });
+    filmListQuery.mockResolvedValue({
+      films: [
+        {
+          createdAt: new Date(),
+          finalVideo: "/f.mp4",
+          id: "f-clip",
+          projectId: "proj_clip",
+          progress: 100,
+          shotCount: 1,
+          status: "DONE",
+          title: "成片",
+        },
+      ],
+      ffmpegAvailable: true,
+    });
+    filmDetailQuery.mockResolvedValue({
+      film: {
+        bgmName: null,
+        error: null,
+        finalVideo: "/f.mp4",
+        fps: 16,
+        framesPerShot: 49,
+        id: "f-clip",
+        logs: null,
+        progress: 100,
+        script: "",
+        shots: [
+          {
+            duration: 3,
+            heading: "镜头甲",
+            id: "fs1",
+            order: 0,
+            params: { clipDecision: "rejected", clipRejectReason: "手部变形" },
+            progress: 100,
+            prompt: "p",
+            shotId: "s1",
+            status: "SUCCEEDED",
+            videoPath: "/v.mp4",
+          },
+        ],
+        size: "1280x720",
+        status: "DONE",
+        styleSlug: null,
+        subtitleOn: true,
+        title: "成片",
+        type: "short_video",
+      },
+    });
+    render(
+      <ToastProvider>
+        <FilmStudio />
+      </ToastProvider>,
+    );
+    expect(await screen.findByText("当前状态：已驳回")).toBeInTheDocument();
+    expect(screen.getByText(/驳回理由：手部变形/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "批准片段" }));
+    expect(setClipDecisionMutate).toHaveBeenCalledWith({
+      id: "f-clip",
+      shotId: "fs1",
+      decision: "approved",
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "只重出这一镜" })).not.toBeDisabled();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "只重出这一镜" }));
+    expect(retakeRejectedMutate).toHaveBeenCalledWith({
+      id: "f-clip",
+      shotId: "fs1",
+    });
   });
 });

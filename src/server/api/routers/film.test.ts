@@ -1,3 +1,4 @@
+/* sequential-await: 夹具逐镜按顺序写回状态，保持镜头顺序稳定 */
 /**
  * film.router 闸门用例（⑨ 第二刀）：归属看似齐（四个取片口走 `findByIdForUser`），但「查不到」写裸 `Error` ——
  * tRPC 归成 500，越权与不存在不同形（台账 A2/A3/A12），正常业务分支污染错误率与 Sentry；用例按应有契约写。
@@ -47,11 +48,15 @@ vi.mock("~/server/film/compose-subtitles-reburn", () => ({ composeFilmSubtitles 
 
 import { createCallerFactory } from "~/server/api/trpc";
 import { FILM_COMPOSE_SIZE } from "~/lib/film/film-size";
+import { readClipDecision } from "~/lib/film/clip-approval";
 import { filmRouter } from "~/server/api/routers/film";
 import { filmRepository, filmShotRepository } from "~/lib/core/repository";
+import { productionRepository } from "~/lib/core/repository-production";
+import { normalizeProductionRun } from "~/lib/production/run-types";
 import {
   getTestDb,
   seedFilm,
+  seedProduction,
   seedProject,
   seedUser,
   type TestDb,
@@ -390,5 +395,82 @@ describe("film.create / createFromProject · BGM 曲库参数", () => {
         lipSyncWorkflowId: "wf-lip-2",
       });
     });
+  });
+});
+
+describe("film 片段级审批", () => {
+  async function seedClipFilm(id: string, projectId: string) {
+    seedFilm(tdb, { id, userId: "user-a", projectId, status: "DONE" });
+    seedProduction(tdb, { id: projectId, userId: "user-a" });
+    await filmShotRepository.createMany(id, [
+      { order: 0, params: {}, prompt: "p1", shotId: "s1" },
+      { order: 1, params: {}, prompt: "p2", shotId: "s2" },
+      { order: 2, params: {}, prompt: "p3", shotId: "s3" },
+    ]);
+    const shots = await filmShotRepository.listByFilm(id);
+    for (const shot of shots) {
+      await filmShotRepository.updateFromTask(shot.id, {
+        duration: 3,
+        progress: 100,
+        status: "SUCCEEDED",
+        videoPath: `/clips/${shot.id}.mp4`,
+      });
+    }
+    return shots;
+  }
+
+  it("setClipDecision 写回成片镜头，并同步项目 run 的片段决定", async () => {
+    const shots = await seedClipFilm("film-clip", "proj-clip");
+    await caller().setClipDecision({
+      id: "film-clip",
+      shotId: shots[1]!.id,
+      decision: "rejected",
+      reason: "手部变形",
+    });
+    const after = await filmShotRepository.listByFilm("film-clip");
+    expect(readClipDecision(after[1]!.params)).toEqual({
+      decision: "rejected",
+      reason: "手部变形",
+    });
+    const row = await productionRepository.getForUser("user-a", "proj-clip");
+    expect(normalizeProductionRun(row?.run).clipDecisions.s2).toEqual({
+      decision: "rejected",
+      reason: "手部变形",
+    });
+  });
+
+  it("retakeRejected 只重置被驳回的那一镜，其余镜头保留并重新起片", async () => {
+    const shots = await seedClipFilm("film-retake", "proj-retake");
+    await caller().setClipDecision({
+      id: "film-retake",
+      shotId: shots[1]!.id,
+      decision: "rejected",
+      reason: "手部变形",
+    });
+    await caller().setClipDecision({
+      id: "film-retake",
+      shotId: shots[0]!.id,
+      decision: "approved",
+    });
+
+    const res = await caller().retakeRejected({ id: "film-retake", shotId: shots[1]!.id });
+
+    expect(res).toEqual({ ok: true, retaken: 1 });
+    const after = await filmShotRepository.listByFilm("film-retake");
+    expect(after.map((shot) => shot.status)).toEqual(["SUCCEEDED", "IDLE", "SUCCEEDED"]);
+    expect(readClipDecision(after[1]!.params).decision).toBe("pending");
+    expect(readClipDecision(after[0]!.params).decision).toBe("approved");
+    expect(orchestrator.startFilm).toHaveBeenCalledWith("film-retake");
+  });
+
+  it("越权 / 非驳回镜头 / 别人的影片都拒绝且不起片", async () => {
+    const shots = await seedClipFilm("film-guard", "proj-guard");
+    await expect(
+      codeOf(caller().setClipDecision({ id: "film-b", shotId: "x", decision: "approved" })),
+    ).resolves.toBe("NOT_FOUND");
+    await expect(
+      codeOf(caller().retakeRejected({ id: "film-guard", shotId: shots[0]!.id })),
+    ).resolves.toBe("PRECONDITION_FAILED");
+    expect(orchestrator.startFilm).not.toHaveBeenCalledWith("film-guard");
   });
 });
