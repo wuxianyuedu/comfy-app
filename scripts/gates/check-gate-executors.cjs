@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 判据执行者台账（供 .githooks/pre-commit 的 D 组调用）
 /**
  * 判据 ⇄ 执行者的双向判据 —— 规范见 docs/standards/13-提交与-code-review.md §13.5.12。
  *
@@ -116,16 +115,16 @@ let vanishedTests = 0;
 for (const name of names) {
   const src = fs.readFileSync(path.join(scriptsDir, relByName.get(name)), "utf8");
   const judge = hasExit(src);
-  const referenced = hasExecutor(name, executors);
+  const referenced = hasExecutor(name, /** @type {any} */ (executors));
   const registered = Object.hasOwn(ledger.onDemand, name);
 
   if (judge) {
     if (referenced && registered && onDemandByGate.has(name)) {
       /* 「登记为按需召唤」+「gate 表 run:false 那一格点的就是它」= 账实相符。
        * 它不是「有执行者」的那种负债，所以走这一支而不是下面那条报红。 */
-      report.judgeOrphaned.push(name);
+      /** @type {string[]} */ (report.judgeOrphaned).push(name);
     } else if (referenced) {
-      report.judgeWithExecutor.push(name);
+      /** @type {string[]} */ (report.judgeWithExecutor).push(name);
       // ③ 双向：有执行者却仍登记 ⇒ 台账是过期负债
       if (registered) {
         problems.push(
@@ -134,10 +133,10 @@ for (const name of names) {
         );
       }
     } else if (registered) {
-      report.judgeOrphaned.push(name);
+      /** @type {string[]} */ (report.judgeOrphaned).push(name);
     } else {
-      report.judgeOrphaned.push(name);
-      problems.push(
+      /** @type {string[]} */ (report.judgeOrphaned).push(name);
+      /** @type {string[]} */ (problems).push(
         `「${name}」是判定型（有 process.exit）却一个执行者都没有，也没登记台账 —— ` +
           `要么接进 .githooks/pre-commit，要么在 scripts/gates/.gate-executor-ledger.json ` +
           `登记「为什么不能进钩子」与「谁按需跑」（ISSUE #1451 的立案现场就是这一族）`,
@@ -146,7 +145,7 @@ for (const name of names) {
   } else {
     // ② 报告型自称「供 pre-commit 调用」⇒ 红（本次事故的直接判据）
     if (claimsPreCommit(src)) {
-      report.reportClaiming.push(name);
+      /** @type {string[]} */ (report.reportClaiming).push(name);
       problems.push(
         `「${name}」是报告型（0 处 process.exit，只出清单不判失败），` +
           `头部却自称「供 .githooks/pre-commit 调用」—— 它按定义不该有判定者，` +
@@ -180,12 +179,15 @@ problems.push(...notGateAudit.problems);
 if (UPDATE) {
   for (const name of report.judgeOrphaned) {
     if (!Object.hasOwn(ledger.onDemand, name)) {
-      ledger.onDemand[name] = { why: "（--update 后填写：为什么不能进钩子）", who: "（谁按需跑）" };
+      /** @type {any} */ (ledger.onDemand)[name] = {
+        why: "（--update 后填写：为什么不能进钩子）",
+        who: "（谁按需跑）",
+      };
     }
   }
   fs.writeFileSync(LEDGER, `${JSON.stringify(ledger, null, 2)}\n`);
   console.log(
-    `台账已补齐：${LEDGER}（onDemand ${Object.keys(ledger.onDemand).length} / entrypoints ${Object.keys(ledger.entrypoints).length} / notGates ${Object.keys(ledger.notGates).length} 一条不删）`,
+    `台账已补齐：${LEDGER}（onDemand ${Object.keys(/** @type {any} */ (ledger.onDemand)).length} / entrypoints ${Object.keys(/** @type {any} */ (ledger.entrypoints)).length} / notGates ${Object.keys(/** @type {any} */ (ledger.notGates)).length} 一条不删）`,
   );
   if (problems.length > 0) {
     console.log(`⚠️ ${problems.length} 个问题需人工处理（--update 只补待填项）：`);
@@ -205,7 +207,7 @@ if (REPORT_ONLY) {
   /* 入口这一层单独念，且**0 也要念出来**：它不是一张自动生成的清单，而是人逐条登记的；
    * 念成「0 形」就是明说「同一脚本的多形在账上还塌成一个」，静默才是这台判据自己的失效形态。 */
   console.log(
-    `  入口级登记：${Object.keys(ledger.entrypoints).length} 份脚本 / ${entryAudit.forms} 形` +
+    `  入口级登记：${Object.keys(/** @type {any} */ (ledger.entrypoints)).length} 份脚本 / ${/** @type {any} */ (entryAudit).forms} 形` +
       `（判定型判据共 ${report.judgeWithExecutor.length + report.judgeOrphaned.length} 份按名字有主 ——` +
       ` 多形而没登记的，这一行不会自动发现，见 §13.5.12 那条「不写启发式扫描器」的口径）`,
   );
@@ -239,7 +241,7 @@ if (problems.length > 0) {
 console.log(
   `判据执行者台账：${names.length} 份判据脚本 —— ` +
     `判定型有执行者 ${report.judgeWithExecutor.length}、` +
-    `按需召唤 ${Object.keys(ledger.onDemand).length}、` +
-    `入口级登记 ${Object.keys(ledger.entrypoints).length} 份 ${entryAudit.forms} 形、` +
+    `按需召唤 ${Object.keys(/** @type {any} */ (ledger.onDemand)).length}、` +
+    `入口级登记 ${Object.keys(/** @type {any} */ (ledger.entrypoints)).length} 份 ${/** @type {any} */ (entryAudit).forms} 形、` +
     `报告型自称在跑 0 ✓${vanishedNote(vanishedTests)}`,
 );
