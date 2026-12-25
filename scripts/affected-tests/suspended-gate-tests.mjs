@@ -1,4 +1,3 @@
-// @ts-nocheck -- 提交门槛脚本：无类型消费方，tsc 面在 src/**（同 `run-affected-tests.mjs` 口径）。
 /**
  * `suspended-gate-tests.mjs` —— **临时停用**的固定清单用例（ISSUE #2948）。
  *
@@ -111,8 +110,9 @@ export const SUSPENDED_GATE_TESTS = [
  * @returns {Set<string>}
  */
 export function suspendedNames(ledger = SUSPENDED_GATE_TESTS) {
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  return new Set((ledger ?? []).map((entry) => entry.test));
+  return new Set(
+    (Array.isArray(ledger) ? ledger : []).map((/** @type {any} */ entry) => entry.test),
+  );
 }
 
 /**
@@ -125,11 +125,15 @@ export function suspendedNames(ledger = SUSPENDED_GATE_TESTS) {
  * @param {ReadonlyArray<{test: string}>} [ledger]
  * @returns {{files: string[], dropped: string[]}}
  */
-export function withoutSuspended(files, ledger = SUSPENDED_GATE_TESTS) {
+export function withoutSuspended(
+  /** @type {any} */ files,
+  /** @type {any} */ ledger = SUSPENDED_GATE_TESTS,
+) {
   const skip = suspendedNames(ledger);
+  /** @type {string[]} */
   const dropped = [];
+  /** @type {string[]} */
   const kept = [];
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   for (const rel of files ?? []) {
     (skip.has(rel) ? dropped : kept).push(rel);
   }
@@ -146,14 +150,15 @@ export function withoutSuspended(files, ledger = SUSPENDED_GATE_TESTS) {
  * @param {ReadonlyArray<SuspendedTest & {executorsNow?: ReadonlyArray<string>, guardNote?: string}>} [ledger]
  * @returns {string} 末尾带换行；没有剔除项时返回空串
  */
-export function suspendedReading(dropped, ledger = SUSPENDED_GATE_TESTS) {
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
+export function suspendedReading(
+  /** @type {any} */ dropped,
+  /** @type {any} */ ledger = SUSPENDED_GATE_TESTS,
+) {
   if (!dropped || dropped.length === 0) {
     return "";
   }
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  const byTest = new Map((ledger ?? []).map((entry) => [entry.test, entry]));
-  const lines = dropped.map((rel) => {
+  const byTest = new Map((ledger ?? []).map((/** @type {any} */ entry) => [entry.test, entry]));
+  const lines = dropped.map((/** @type {any} */ rel) => {
     const one = byTest.get(rel);
     if (!one) {
       return `  · ${rel}（台账里没有这一条 —— 清单与报名对不上，先补登记）`;
@@ -189,8 +194,9 @@ export function suspendedReading(dropped, ledger = SUSPENDED_GATE_TESTS) {
  * @returns {string[]}
  */
 export function excludeArgs(exclude) {
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  return (exclude ?? []).filter(Boolean).flatMap((rel) => ["--exclude", rel]);
+  return (Array.isArray(exclude) ? exclude : [])
+    .filter(Boolean)
+    .flatMap((/** @type {any} */ rel) => ["--exclude", rel]);
 }
 
 /**
@@ -206,10 +212,9 @@ export function excludeArgs(exclude) {
  *   `fixed` 段在位置参数上裁（`files` 已剔好、`excludes` 为空）；
  *   `full` 档的清单由 vitest 自己收集 ⇒ 反过来：`files` 原样、`excludes` 是台账全集。
  */
-export function applySuspension(files, segment) {
+export function applySuspension(/** @type {any} */ files, /** @type {any} */ segment) {
   if (segment === "full") {
     const excludes = [...suspendedNames()];
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     return { files: files ?? [], excludes, reading: suspendedReading(excludes) };
   }
   const picked = withoutSuspended(files);
@@ -226,7 +231,6 @@ export function applySuspension(files, segment) {
  * @param {{reading: string}} applied `applySuspension()` 的产出
  * @returns {string}
  */
-export function suspensionLog(applied) {
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
+export function suspensionLog(/** @type {any} */ applied) {
   return applied?.reading ?? "";
 }
