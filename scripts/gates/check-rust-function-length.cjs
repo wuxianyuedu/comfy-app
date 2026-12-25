@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:Rust 壳函数长度扫描(供 .githooks/pre-commit 与 CI 调用)
 /**
  * Rust 函数长度扫描 —— 规范见 docs/standards/12-代码组织与文件结构.md §12.13。
  *
@@ -38,6 +37,7 @@ const REPORT_ONLY = ARGS.has("--report");
 /** 扫描范围: Rusta 壳源码。 */
 const SCAN_DIR = "src-tauri/src";
 const SOURCE_EXT = /\.rs$/;
+/** @param {string} rel */
 const isTestFile = (rel) => rel.includes("/tests/") || rel.endsWith("_test.rs");
 
 /** 超过这个行数的函数进「拆分候选」清单。
@@ -58,12 +58,13 @@ const DECLARATION =
  *
  *  只认 `()` `{}` `[]`;尖括号(`<` `>`)不参与配对 —— Rust 的泛型参数
  *  (`Vec<Option<T>>`) 与比较运算符都会让尖括号不配平,累计深度必然漂负。 */
+/** @param {string[]} lines */
 function bracketDepths(lines) {
   const depthAtLine = Array.from({ length: lines.length }, () => 0);
   let depth = 0;
   let inBlockComment = false;
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
+    const line = lines[i] ?? "";
     let j = 0;
     let inStr = false;
     let inChar = false;
@@ -143,6 +144,11 @@ function bracketDepths(lines) {
   return depthAtLine;
 }
 
+/**
+ * @param {string} dir
+ * @param {string[]} [out]
+ * @returns {string[]}
+ */
 function walk(dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
@@ -155,6 +161,7 @@ function walk(dir, out = []) {
   return out;
 }
 
+/** @param {string} p */
 const relOf = (p) =>
   p
     .split(path.sep)
@@ -172,7 +179,7 @@ for (const abs of walk(path.join(ROOT, SCAN_DIR))) {
   const lines = fs.readFileSync(abs, "utf8").split("\n");
   const depthAtLine = bracketDepths(lines);
   for (let i = 0; i < lines.length; i++) {
-    const m = lines[i].match(DECLARATION);
+    const m = (lines[i] ?? "").match(DECLARATION);
     if (!m) {
       continue;
     }
@@ -180,7 +187,7 @@ for (const abs of walk(path.join(ROOT, SCAN_DIR))) {
     const startDepth = depthAtLine[i - 1] ?? 0;
     let end = -1;
     for (let j = i; j < lines.length; j++) {
-      if (depthAtLine[j] <= startDepth) {
+      if ((depthAtLine[j] ?? 0) <= startDepth) {
         end = j;
         break;
       }
@@ -202,6 +209,7 @@ for (const abs of walk(path.join(ROOT, SCAN_DIR))) {
 
 longFunctions.sort((a, b) => b.lines - a.lines || a.rel.localeCompare(b.rel));
 
+/** @param {{rel:string,line:number,name:string|undefined,lines:number}} f */
 const fmt = (f) => `  · ${f.lines} 行  ${f.rel}:${f.line}  ${f.name}`;
 
 /* ── 报告 / 判定 ────────────────────────────────────────── */
