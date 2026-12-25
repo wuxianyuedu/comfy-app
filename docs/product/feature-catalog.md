@@ -212,7 +212,7 @@
 | FR-MC-01 | 工坊 MCP（工具清单见 `docs/workshop-mcp.md` / 应用内 HTTP + 开发检出 stdio·http / 回环） | 已上线（会话与界面同源；成片产物除外；应用内 `POST /api/mcp` 随应用启停、桌包可达；stdio / http 双入口仅开发检出可用，均有真实进程冒烟判据；媒体长任务提交即回 + 批量/过滤/轮询与 `workshop_run_to_next_stop`；音频面 `list_voices` / `set_shot_audio` / `upload_audio` / `set_bgm` / `set_subtitles` 与 `compose_final` 的 `audio` 参数 / `audit` 回包；视觉面 `get_image` 与 `generate_image(returnImage)` 回 MCP `image` 内容块；系列 / 集 / 系列资产 / 资产库目录面与 `create_session` / `run.start` 的 `episodeId`、会话 `visualBible` / `negativeExtra`） |
 | FR-MC-02 | comfyapp:// 深链（打开产物目录）                                                         | 已上线                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | FR-MC-03 | revealPath（系统文件管理器打开）                                                         | 已上线                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| FR-MC-04 | 应用更新端到端（检查已在役，下载安装待外部输入）                                         | 部分实现（链路已在，缺签名公钥与清单地址）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| FR-MC-04 | 应用更新端到端（检查 / 下载 / 安装 / 重启，签名清单与发布通道已配置）                    | 已上线（更新源指向 GitHub 镜像 nightly Release 的 latest.json，minisign 公钥与 requireSignedVersion、createUpdaterArtifacts 已配置；发布 workflow 产签名安装包并上传最新清单，缺签名私钥时降级为不产签；空通道显示「更新通道未配置」；自动回滚见 F9）                                                                                                                                                                                                                                                                                                           |
 | FR-MC-05 | 应用内运行反馈（打包 / 预填 Issue 正文；环境有 cnb cli 时一键提单）                      | 已上线                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 ### 2.15 系列与剧集结构（FR-SR）
@@ -415,7 +415,7 @@
 **非「已上线」的需求（与 §2 状态列同源，一处改两处一起改）**：
 
 - **灰度**：FR-CF-08 季合同拆集预览与逐集入队。
-- **部分实现**：FR-MC-04 应用更新端到端（链路已在，缺签名公钥与清单地址）；FR-QA-01 剧本
+- **部分实现**：FR-QA-01 剧本
   质量口径（评审改写闭环已在，缺篇幅 / 重复判据、类型与基调未进下游提示词）；FR-AL-04
   （资产手工上传已上线、仅公共档，按参数一键重生成待接）；FR-CF-07 渲染成本估算与排期。
 - **计划中**：FR-AG-03 Skill 驱动的阶段策略；**FR-TM-01、FR-TM-03 ~ FR-TM-07
@@ -430,6 +430,6 @@
 **实现侧已知问题（走 Issue，不占需求状态）**：不在这里抄清单——平台当前 open 的单才是
 唯一出处（`cnb issues list --repo <repo> --state open` 或 `pnpm ship --find-issues <关键词>`）。
 本轮核对状态时已读到的一批（评审异常按通过兜底、LoRA 绑定只到界面手动生图、成片视图已可入口型工作流并逐镜切换
-配置入口与开关、单集时长校验是死分支、应用更新缺密钥、
+配置入口与开关、单集时长校验是死分支、
 剧本质量口径缺口、资产生成参数重生成出口）已分别挂在对应需求的 specs 条「已知缺口」里，
 不在此处重复。新问题先立案再改（见 [README §5](README.md)）。

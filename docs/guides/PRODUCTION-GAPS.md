@@ -126,7 +126,7 @@
 ### P0 — 缺了就不算「已发布产品」（阻塞发布）
 
 > **分档（2026-10-10）：「等外部输入」四条 + 两条不同类。** 本段 6 条里
-> **P0-2 / P0-3 / P0-4 / P0-6 是真「等外部输入」** —— 代码那一侧已就位或半就位，
+> **P0-3 / P0-4 / P0-6 是真「等外部输入」**（P0-2 配置已落地，见下条）—— 代码那一侧已就位或半就位，
 > 缺的是我们拿不到的密钥、账号与证书。它们**不按「我们没开工」读**：每条都写明
 > 「等什么」与「给到之后我做什么」，拿到输入那天是**接线**、不是从零开始。
 > 另两条不同类：**P0-1（CI）** 不是缺输入，是**额度与策略**（#623 已判：出路是
@@ -138,25 +138,17 @@
 > 现按实际条目归位，D6 那条下方已注明这处修正。
 
 - [x] **P0-1 CI 流水线 —— 已闭环（ISSUE #1959）**：缺口曾经是「**免费额度用不起**」（#623 实测：`cpus: 8` 下一次 PR 近 1 核时，160 核时/月几十次 PR 就见底），而根组织后来接入了**自托管构建节点**——官方文档写明自托管 Runner 走宿主机、**不参与核时计费**，前提没了，`.cnb.yml` 随之重启（跑在标签 `win` 的 Windows 节点上）。这条路径上走过的弯路一并留档：`76275841` 曾补回过一份缩水版 `.cnb.yml`，但它**匹配不到任何事件**（顶层缺分支键与事件键，CNB 的形态是 `分支: { 事件: [流水线] }`）——构建历史里 `push` / `pull_request` 一条都没有，比删除前更彻底地静默失效，已按 ISSUE #1229 删除。**判据没撤，换了个方向**：`tests/no-platform-ci-config.test.ts` 现在守「形态 + 登记」——顶层必须是分支键 → 事件键、必须有 `runner.namespace: group` 与非空 `tags`（漏掉会静默回落到计费的平台池）、必须挂 `pull_request` 与 `push`、且 `doc-facts` 与规范锚点句必须同步跟上；该用例在提交门槛的固定清单里，每次提交都跑。**剩下的活不在仓库里**：构建机要自己维护（Node / pnpm / git 预装，配置里第一步「工具链自证」会验），以及 13.5.4 的**按需召唤**依旧要保留（它管机器判据答不了的定性）。证据：`.cnb.yml`；规范 13.5 / 13.5.3 / 13.5.4 / 13.6.1；`tests/no-platform-ci-config.test.ts`；`changelog.d/1229-remove-dead-cnb-yml.md`（那条弯路）。
-- [ ] **P0-2 自动更新：等外部输入 —— 签名密钥对 + 一个能托管更新清单的地址**。
-      **承接单**：[7084](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7084)（FR-MC-04：下载 / 安装 / 重启链路已在，只差签名公钥与清单地址）。
-      **代码那一侧已经通了**：`src/lib/shell/app-update-client.ts`
-      （`check` / `downloadAndInstall` / 重启）、设置页的「应用更新」区、
-      `capabilities/remote.json` 的 `updater:default` + `process:default` 权限
-      都在位；`tauri.conf.json` 的 `plugins.updater.endpoints: []` / `pubkey: ""`
-      / 未开 `createUpdaterArtifacts` 是**三个空格子**，不是半成品。
-      **等什么**：① **minisign 密钥对** —— 私钥由你生成并在发布机 / secret 里保管
-      （我不该也不能替你持有），公钥进 `pubkey`；② **一个 HTTPS 地址**，能托管
-      `latest.json` 与各平台安装包（静态站 / 对象存储 / Release 附件均可）。
-      **给到之后我做什么**：`launch-and-build` §7.1 下「应用自更新
-      （tauri-plugin-updater / tauri-plugin-process）」那一节的三步
-      （生成 keypair → 填 `pubkey` / `endpoints` → 发布时签名并开
-      `createUpdaterArtifacts`）**已经写好**，照它做即可，我不再抄第二份；
-      我这笔要加的是它没覆盖的两件 —— 把发布流程落成一条 `package.json` 入口
-      （签名 → 写 `latest.json`）并按 §9.5 登记跨平台动作对照表；再补一条用例钉
-      「**端点与公钥要么都空、要么都非空**」—— 今天这个组合（端点填了、公钥还空）
-      在运行期会静默变成**未验签更新**，正是「能力已开、校验全无」那一格。
-      证据：`src-tauri/tauri.conf.json`（`plugins.updater`）；`src-tauri/capabilities/remote.json`（`updater:default`）；`src/lib/shell/app-update-client.ts`；`src/app/(main)/settings/hooks/use-settings-page-app-update.ts`。
+- [x] **P0-2 自动更新 —— 配置落地（签名公钥 / HTTPS 清单地址 / 签名产物与 latest.json 发布链）**。
+      **承接单**：[7084](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7084)（FR-MC-04）。
+      仓库侧已补齐：`tauri.conf.json` 的 `plugins.updater` 指向 GitHub 镜像 nightly Release 的 `latest.json`，
+      写入 minisign 公钥并开启 `requireSignedVersion`，`bundle.createUpdaterArtifacts` 开启；
+      `scripts/build/update-manifest.mjs` 从 NSIS / MSI 及其 `.sig` 生成静态清单，`package-desktop.yml`
+      在有 `TAURI_SIGNING_PRIVATE_KEY` secret 时产签名安装包并 `gh release upload nightly latest.json --clobber`，
+      缺 secret 时用 `tauri.updater-off.conf.json` 覆盖关闭产签保持桌包构建可绿；空端点时
+      `tauri-plugin-updater` 2.14.1 抛 `EmptyEndpoints`，客户端显示「更新通道未配置」而非「已是最新」。
+      **发布管理员事项**：minisign 私钥只存 GitHub Actions secret（`TAURI_SIGNING_PRIVATE_KEY`，有密码时
+      `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`），不入库、不落日志；轮换与回滚边界见
+      `docs/standards/launch-and-build.md` §7.1「应用自更新」。自动回滚仍归 F9。
 - [ ] **P0-3 客户端崩溃上报：等外部输入 —— 一个 Sentry 项目的 DSN**。
       **承接单**：[7158](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7158)。
       **服务端已经接线**（`src/sentry.server.config.ts`，含
@@ -1632,7 +1624,7 @@
   「剥注释 + 定位到具体那一处」判，并做了七向变异实测，形状记在 §16.2.3.14。
 - [x] **F7 metadata 脚手架默认值（已判：不做 Web SEO / manifest，metadata 已保留最小三项）** —— [承接单 7187](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7187)：`src/app/layout.tsx` 根 `metadata` 已有 `title`（模板 `%s · Comfy-APP`，`settings` / `workshop` / `workspace` 三个 layout 与 `models` / `ui-kit` 两个 page 还各有自己的 `title`）、`description`、`icons`，原写「脚手架默认值」已过期；缺的只是 `openGraph` / `robots` / `manifest` / `sitemap`（`src/app` 0 命中）。结论是**不做**：本产品是 Tauri 桌面应用（`src-tauri/tauri.conf.json`，窗口标题由 `src-tauri/src/lib.rs` 设定），没有公网可索引页面 / 分享卡片 / PWA 安装面，浏览器形态仅开发态。口径与退出条件见 [overview §7.2](../product/overview.md)；证据：`src/app/layout.tsx`、`src-tauri/tauri.conf.json`、`src-tauri/src/lib.rs`。
 - [x] **F8 已上线（Onboarding —— FR-WS-14）**：`docs/product/feature-catalog.md` 的 FR-WS-14「新手引导」标「已上线」，代码在 `src/components/studio/onboarding/`；快捷键不是「仅一处命令面板」——`useHotkey` 的调用点 36 处。
-- [ ] **F9 更新无回滚** —— [承接单 7188](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7188)：通道 / 签名那半归 FR-MC-04（见 P0-2）；本单只追「回滚」——`installMode: passive` 失败 / 新版本起不来时没有回退。
+- [ ] **F9 更新无回滚** —— [承接单 7188](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7188)：通道 / 签名那半已由 FR-MC-04 承接；本单只追「回滚」——`installMode: passive` 失败 / 新版本起不来时没有回退。
 - [x] **F10 jsx-a11y 已显式启用**：判决配置 `oxlint.parity.config.mjs` 的 `plugins` 含 `jsx-a11y`，
       `src` 那一面 33 条 `jsx_a11y/*` 规则生效（`scripts/lib/oxlint-parity-ts-rules-a.mjs`）；
       规则开关 ⇄ 台账由 `scripts/gates/check-a11y-rules.cjs` 在 pre-commit 判（官方 recommended
@@ -1784,7 +1776,6 @@
 
 | 条目 | 承接单                                                        | 一句话                                                                     |
 | ---- | ------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| P0-2 | [7084](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7084) | FR-MC-04 应用更新：只差签名公钥与清单地址                                  |
 | P0-3 | [7158](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7158) | 客户端崩溃上报缺 DSN（`instrumentation-client.ts` + ErrorBoundary 真上报） |
 | P0-4 | [7162](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7162) | Sentry release / source map（含 D4 的 release/tags/离线缓冲）              |
 | P0-6 | [7163](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7163) | 代码签名 / 公证（两套外部凭据）                                            |

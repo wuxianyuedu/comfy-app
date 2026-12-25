@@ -59,4 +59,15 @@ describe("AppUpdateSection 的主操作（#5961）", () => {
     rerender(<AppUpdateSection c={controller({ installedPendingRestart: true })} />);
     expect(screen.getByRole("button", { name: "重启应用" })).toBeInTheDocument();
   });
+
+  it("更新通道未配置时把可读原因显示在分区里", () => {
+    render(
+      <AppUpdateSection
+        c={controller({
+          message: "更新通道未配置：缺少更新清单地址或签名公钥，请检查 plugins.updater 配置",
+        })}
+      />,
+    );
+    expect(screen.getByText(/更新通道未配置/)).toBeInTheDocument();
+  });
 });
