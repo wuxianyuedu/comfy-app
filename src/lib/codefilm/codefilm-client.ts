@@ -43,11 +43,27 @@ export async function renderCodeFilm(input: {
   return vanillaApi.codeFilm.render.mutate(input);
 }
 
-/** 季合同拆集预览（跨集帧时钟与引用校验），不落库。 */
-export async function previewSeason(season: unknown): Promise<{
-  episodes: Array<{ shots: number; title: string; totalFrames: number }>;
-  issues: Array<{ message: string; path: string }>;
-}> {
+/** 季合同预览里的单集问题与帧区间（界面拆集表直接消费）。 */
+export type SeasonPreviewIssue = { message: string; path: string };
+
+export type SeasonPreviewEpisode = {
+  endFrame: number;
+  episodeNumber: number;
+  issues: Array<SeasonPreviewIssue>;
+  ok: boolean;
+  shots: number;
+  startFrame: number;
+  title: string;
+  totalFrames: number;
+};
+
+export type SeasonPreviewResult = {
+  episodes: Array<SeasonPreviewEpisode>;
+  issues: Array<SeasonPreviewIssue>;
+};
+
+/** 季合同拆集预览（跨集帧时钟与引用校验），不落库；问题随预览返回。 */
+export async function previewSeason(season: unknown): Promise<SeasonPreviewResult> {
   return vanillaApi.codeFilm.seasonPreview.query(season);
 }
 

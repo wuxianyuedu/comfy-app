@@ -3897,13 +3897,19 @@
 
 #### FR-CF-08 季合同拆集与逐集入队
 
-- 状态：灰度
+- 状态：已上线
 - 需求：一份季合同拆成多集，复用既有批量入队链路，不另起一套队列。
-- 行为与验收：① `seasonPreview` 校验跨集帧时钟与引用，只预览不落库；
-  ② `renderSeason` 落 production.shots 并复用 `seriesGeneration.batchGenerateSeason`；
-  ③ 工作台暂无对应入口，该能力按 API 层灰度读，不冒充用户可见。
-- 落点：`src/lib/codefilm/season-contract.ts`、`src/server/codefilm/season-orchestrator.ts`、
-  `src/server/api/routers/code-film.ts`。
+- 行为与验收：① `seasonPreview` 校验跨集帧时钟与引用，只预览不落库，并逐集返回集号 / 标题 /
+  帧区间 / 校验问题，供工作台拆集表直接展示；② `renderSeason` 落 production.shots 并复用
+  `seriesGeneration.batchGenerateSeason`（支持可选 `episodeNumber` 只入队指定集）；
+  ③ 代码成片工作台「季」页签可选季、粘贴季合同 JSON、查看拆集预览表与逐集进度，提供每集
+  「入队」按钮与「整季一键入队」；校验不通过或未绑定项目的集禁用入队；④ 视图层不新增 IO，
+  预览 / 落库走 `codefilm-client`，选季 / 进度查询 / 入队动作都在 hooks 中消费。
+- 落点：`src/lib/codefilm/season-contract.ts`、`src/lib/codefilm/codefilm-client.ts`、
+  `src/server/codefilm/season-orchestrator.ts`、`src/server/api/routers/code-film.ts`、
+  `src/server/api/routers/series-generation.ts`、`src/components/studio/codefilm/CodeFilmWorkspace.tsx`、
+  `src/components/studio/codefilm/CodeFilmSeasonPanel.tsx`、
+  `src/components/studio/codefilm/hooks/use-codefilm-season.ts`。
 
 #### FR-CF-09 程序化配乐（L3 声音）
 
