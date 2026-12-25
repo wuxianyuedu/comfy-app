@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- UI 基元判据的**按文件豁免表**（EXEMPT_FILES）
 /**
  * `EXEMPT_FILES` —— 「哪一条判据在哪个文件上被显式放行」的清单（ISSUE #1811）。
  *
