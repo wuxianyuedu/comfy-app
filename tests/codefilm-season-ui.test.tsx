@@ -241,7 +241,8 @@ describe("FR-CF-08 工作台季页签", () => {
     fireEvent.click(getByRole("tab", { name: "季" }));
 
     expect(getAllByText(/跨集帧时钟不接续/).length).toBeGreaterThan(0);
-    expect((getByRole("button", { name: "第 2 集入队" }) as HTMLButtonElement).disabled).toBe(true);
+    const enqueueButton = getByRole("button", { name: "第 2 集入队" });
+    expect(enqueueButton.hasAttribute("disabled")).toBe(true);
   });
 });
 

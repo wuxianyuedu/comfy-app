@@ -2,7 +2,7 @@
 
 /** 代码成片工作台的写动作（新建 / 保存 / 校验 / 渲染 / 取消 / 采用 / 合成 / 快速预览）。
  * 从 `useCodeFilmWorkspace` 拆出以控制 hook 函数行数；只做 IO 调用与状态回写。 */
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 import {
   adoptCodeFilmRender,
@@ -61,6 +61,16 @@ export function useCodeFilmFilmActions(options: CodeFilmFilmActionOptions): Code
     title,
   } = options;
 
+  const watchStops = useRef<Array<() => void>>([]);
+  useEffect(
+    () => () => {
+      for (const stop of watchStops.current) {
+        stop();
+      }
+      watchStops.current = [];
+    },
+    [],
+  );
   const createFilm = useCallback(async () => {
     setBusy(true);
     setNotice(null);
@@ -127,7 +137,7 @@ export function useCodeFilmFilmActions(options: CodeFilmFilmActionOptions): Code
       setNotice(null);
       try {
         const row = await renderCodeFilmShot({ filmId: selectedId, shotId });
-        streams.watch(row.id);
+        watchStops.current.push(streams.trackRender(row.id));
         await refresh(selectedId);
       } catch (error) {
         /* catch-ignore: 失败原因已写入界面 notice，用户可见并给出修正指引 */

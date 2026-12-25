@@ -158,7 +158,7 @@ export function seasonToEpisodes(season: SeasonContract): Array<CodeFilmContract
     .map((ep) => ({
       meta: {
         ...ep.contract.meta,
-        fps: ep.contract.meta.fps ?? season.meta.fps,
+        fps: ep.contract.meta.fps,
         title: ep.title === "" ? season.meta.title : `${season.meta.title} · ${ep.title}`,
       },
       layout: season.layout,

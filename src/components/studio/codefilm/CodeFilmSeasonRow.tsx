@@ -18,8 +18,8 @@ export const CodeFilmSeasonRow = ({
   season: CodeFilmSeasonController;
 }) => {
   const episodeRow = season.episodes?.find((item) => item.episodeNumber === episode.episodeNumber);
-  const unbound =
-    season.episodes !== undefined && (episodeRow === undefined || episodeRow.projectId === null);
+  const episodeProjectId = episodeRow?.projectId ?? null;
+  const unbound = season.episodes !== undefined && episodeProjectId === null;
   const progress = season.progress?.find((item) => item.episodeNumber === episode.episodeNumber);
   const percent =
     progress !== undefined && progress.total > 0
