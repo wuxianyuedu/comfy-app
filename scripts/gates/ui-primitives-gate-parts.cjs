@@ -29,9 +29,8 @@ const BASELINE = path.join(__dirname, ".ui-primitives-baseline.json");
 /** 某文件是否被指定判据豁免。 */
 /** @param {string} id @param {string} rel */
 function isExemptFile(id, rel) {
-  return (/** @type {any} */ (EXEMPT_FILES)[id] ?? []).some((/** @type {{re: RegExp}} */ e) =>
-    e.re.test(rel),
-  );
+  const map = /** @type {Record<string, Array<{re: RegExp}>>} */ (EXEMPT_FILES);
+  return (map[id] ?? []).some((e) => e.re.test(rel));
 }
 
 /** rule id → 档位名；未登记的 id 返回 `null`（调用方据此报错）。 */
