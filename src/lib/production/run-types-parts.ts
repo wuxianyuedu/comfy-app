@@ -10,7 +10,7 @@ import type {
 export type RunAction =
   | { kind: "idle" }
   | { kind: "done" }
-  | { kind: "await_approval"; stage: ProductionStage }
+  | { kind: "await_approval"; reason?: string; stage: ProductionStage }
   | { kind: "generate_script" }
   | { kind: "review_script" }
   | { kind: "revise_script" }

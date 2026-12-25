@@ -65,7 +65,17 @@ async function seed(): Promise<void> {
     scriptMarkdown: script,
     scenes: [],
     characters: [{ id: "c1" }],
-    shots: [{ id: "a", index: 0, prompt: "p", rev: 1, imageUrl: "/x.png" }],
+    shots: [
+      {
+        id: "a",
+        index: 0,
+        prompt: "p",
+        rev: 1,
+        imageUrl: "/x.png",
+        characterIds: ["c1"],
+        duration: 3,
+      },
+    ],
     progress: { stage: "shots", rendered: true },
   });
   const row = await productionRepository.getForUser(USER, PROJ);

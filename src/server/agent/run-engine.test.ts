@@ -154,6 +154,9 @@ async function seed(
   await productionRepository.updateRun(USER, PROJ, { ...base, ...run });
 }
 
+function shotFixture(over: Record<string, unknown> = {}) {
+  return { id: "a", index: 0, prompt: "p", rev: 0, characterIds: ["c1"], duration: 3, ...over };
+}
 const readRow = () => productionRepository.getForUser(USER, PROJ);
 
 beforeEach(() => {
@@ -369,7 +372,7 @@ describe("advanceRunLoop", () => {
       {
         scriptMarkdown: "# 剧本",
         characters: [{ id: "c1" }],
-        shots: [{ id: "a", index: 0, prompt: "p", rev: 0 }],
+        shots: [shotFixture()],
         rendered: true, // 生图后规划器直接判 done（避开出片等待分支）
       },
       { status: "running", approvalMode: "auto", imageWorkflowId: "wf-img" },
@@ -402,7 +405,7 @@ describe("advanceRunLoop", () => {
       {
         scriptMarkdown: "# 剧本",
         characters: [{ id: "c1" }],
-        shots: [{ id: "a", index: 0, prompt: "p", rev: 1 }],
+        shots: [shotFixture({ rev: 1 })],
         rendered: true,
       },
       {
@@ -500,7 +503,7 @@ describe("advanceRunLoop · 自动评审", () => {
       {
         scriptMarkdown: SCRIPT,
         characters: [{ id: "c1" }],
-        shots: [{ id: "a", index: 0, prompt: "p", rev: 1, imageUrl: "/x.png" }],
+        shots: [shotFixture({ rev: 1, imageUrl: "/x.png" })],
         rendered: true,
       },
       {
@@ -532,7 +535,7 @@ describe("advanceRunLoop · 自动评审", () => {
       {
         scriptMarkdown: SCRIPT,
         characters: [{ id: "c1" }],
-        shots: [{ id: "a", index: 0, prompt: "p", rev: 1, imageUrl: "/x.png" }],
+        shots: [shotFixture({ rev: 1, imageUrl: "/x.png" })],
         rendered: true,
       },
       {
@@ -572,7 +575,7 @@ describe("advanceRunLoop · 自动评审", () => {
       {
         scriptMarkdown: SCRIPT,
         characters: [{ id: "c1" }],
-        shots: [{ id: "a", index: 0, prompt: "p", rev: 1, imageUrl: "/x.png" }],
+        shots: [shotFixture({ rev: 1, imageUrl: "/x.png" })],
         rendered: true,
       },
       {
@@ -593,7 +596,6 @@ describe("advanceRunLoop · 自动评审", () => {
     expect(run).toMatchObject({ reviewedShotRev: {}, unreviewedShotIds: ["a"] });
   });
 });
-
 describe("advanceRunLoop · 剧本评审闭环（FR-QA-07 ④ · #2478）", () => {
   const SCRIPT = "# 剧本";
 
@@ -694,7 +696,7 @@ describe("advanceRunLoop · 剧本评审闭环（FR-QA-07 ④ · #2478）", () =
       {
         scriptMarkdown: revised,
         characters: [{ id: "c1" }],
-        shots: [{ id: "old", index: 0, prompt: "旧剧本的镜", rev: 0 }],
+        shots: [shotFixture({ id: "old", prompt: "旧剧本的镜" })],
         rendered: false,
       },
       {
@@ -716,7 +718,6 @@ describe("advanceRunLoop · 剧本评审闭环（FR-QA-07 ④ · #2478）", () =
     expect(run.storyboardScriptDigest).toBe(scriptDigestOf(revised));
   });
 });
-
 describe("advanceRunLoop · 用户意图位不被引擎回写（#3893）", () => {
   /** 模拟用户在动作在飞时点 run.pause / run.cancel（直接写 run 列，同路由的无条件写）。 */
   const setUserStatus = (status: "paused" | "cancelled") => async () => {
@@ -738,7 +739,7 @@ describe("advanceRunLoop · 用户意图位不被引擎回写（#3893）", () =>
       {
         scriptMarkdown: "# 剧本",
         characters: [{ id: "c1" }],
-        shots: [{ id: "a", index: 0, prompt: "p", rev: 0 }],
+        shots: [shotFixture()],
         rendered: true, // 生图后规划器本可判 done：旧实现会把 cancelled 一路覆盖成 done
       },
       { status: "running", approvalMode: "auto", imageWorkflowId: "wf-img" },
@@ -756,7 +757,7 @@ describe("advanceRunLoop · 用户意图位不被引擎回写（#3893）", () =>
       {
         scriptMarkdown: "# 剧本",
         characters: [{ id: "c1" }],
-        shots: [{ id: "a", index: 0, prompt: "p", rev: 0 }],
+        shots: [shotFixture()],
         rendered: true,
       },
       { status: "running", approvalMode: "auto", imageWorkflowId: "wf-img" },
@@ -777,7 +778,6 @@ describe("advanceRunLoop · 用户意图位不被引擎回写（#3893）", () =>
     expect(run.error ?? null).toBeNull();
   });
 });
-
 describe("advanceRunLoop · execFilm 起片恢复（#3962）", () => {
   it("filmStartedAt 已认领但无影片实体：释放认领并失败可重试", async () => {
     const { createFilmFromProject, startFilm } = await import("~/server/film/orchestrator");
@@ -787,7 +787,7 @@ describe("advanceRunLoop · execFilm 起片恢复（#3962）", () => {
       {
         scriptMarkdown: "# 剧本",
         characters: [{ id: "c1" }],
-        shots: [{ id: "a", index: 0, prompt: "p", rev: 0, imageUrl: "/x.png" }],
+        shots: [shotFixture({ imageUrl: "/x.png" })],
         rendered: false,
       },
       {
@@ -823,7 +823,7 @@ describe("advanceRunLoop · execFilm 起片恢复（#3962）", () => {
       {
         scriptMarkdown: "# 剧本",
         characters: [{ id: "c1" }],
-        shots: [{ id: "a", index: 0, prompt: "p", rev: 0, imageUrl: "/x.png" }],
+        shots: [shotFixture({ imageUrl: "/x.png" })],
         rendered: false,
       },
       {
@@ -850,7 +850,7 @@ describe("advanceRunLoop · 逐镜视频独立阶段（ISSUE #5211）", () => {
       {
         scriptMarkdown: "# S",
         characters: [{ id: "c1" }],
-        shots: [{ id: "a", index: 0, prompt: "p", rev: 1, imageUrl: "/x.png" }],
+        shots: [shotFixture({ rev: 1, imageUrl: "/x.png" })],
         rendered: false,
       },
       { status: "running", approvalMode: "stage", stage: "shots", videoShotRev: {} },
@@ -884,7 +884,7 @@ describe("advanceRunLoop · render_film 等待挂 film 终态（#4223）", () =>
       {
         scriptMarkdown: "# 剧本",
         characters: [{ id: "c1" }],
-        shots: [{ id: "a", index: 0, prompt: "p", rev: 0, imageUrl: "/x.png" }],
+        shots: [shotFixture({ imageUrl: "/x.png" })],
         rendered: false,
       },
       {

@@ -1,9 +1,11 @@
 // ProductionRun 的默认值与未知 JSON 归一：从 run-types 拆出（守住文件长度目标值）。
 // 读取侧只做宽容回落，不抛错；写侧（runStartDecision）只管把本次入参叠上去。
 import { asRecord } from "~/lib/is-record";
+import { normalizeClipDecisions, type ClipDecisionState } from "~/lib/film/clip-approval";
 import { isProductionStage, type ProductionStage } from "~/lib/production/progress";
 import { parseRunActiveFields, parseRevMap } from "./run-current-step";
 import type { RunCurrentStep, RunLiveActivity, RunSource } from "./run-current-step";
+import { normalizeRunSpend, type RunSpend } from "./run-spend";
 import {
   DEFAULT_RUN_FILM_OPTIONS,
   normalizeRunFilmOptions,
@@ -23,6 +25,8 @@ export type ProductionRun = RunFilmOptions & {
    * 默认 false（不改既有 run 行为）；由 `run.start` 带入。
    */
   autoReview: boolean;
+  /** 停在审批停点的可读原因（预算超限 / 片段待审批 / 合成前确认）；空串 = 无额外原因。 */
+  awaitingReason: string;
   /** status=awaiting_approval 时，在等哪个阶段被确认。 */
   awaitingStage: ProductionStage | null;
   /** 角色定妆照步骤是否已尝试过（成功 / 失败都置位，避免失败时无限重出）。 */
@@ -31,6 +35,10 @@ export type ProductionRun = RunFilmOptions & {
   characterReviewAttempts: Record<string, number>;
   /** 角色三视图步骤是否已尝试过（成功 / 失败都置位，避免失败时无限重出）。 */
   characterThreeViewsDone?: boolean;
+  /** 片段级审批决定（key = 统一镜头 id 或成片镜头 id）；历史 run 缺省为空表。 */
+  clipDecisions: Record<string, ClipDecisionState>;
+  /** 合成前独立停点是否已确认（非自动档下全部片段通过后仍需一次确认）。 */
+  composeApproved: boolean;
   /** 当前正在执行的动作（running 时有值）；界面据此展示「AI 正在做什么」。 */
   currentStep: RunCurrentStep | null;
   error: string | null;
@@ -79,6 +87,8 @@ export type ProductionRun = RunFilmOptions & {
   skipCharacterRefs?: boolean;
   /** 触发来源（ui/cli/mcp）；界面据此标注「谁在操作」。 */
   source: RunSource | null;
+  /** run 累计花费账本（FR-AG-06）：任务耗时归集 + 上限判定 + 追加预算。 */
+  spend: RunSpend;
   /** 当前阶段游标（与 progress.stage 同源，run 期间由引擎推进）。 */
   stage: ProductionStage;
   status: RunStatus;
@@ -183,6 +193,10 @@ export const DEFAULT_PRODUCTION_RUN: ProductionRun = {
   stage: "script",
   goal: "",
   awaitingStage: null,
+  awaitingReason: "",
+  clipDecisions: {},
+  composeApproved: false,
+  spend: normalizeRunSpend(null),
   imageWorkflowId: "",
   videoWorkflowId: "",
   filmStartedAt: "",
@@ -236,6 +250,10 @@ export function normalizeProductionRun(raw: unknown): ProductionRun {
     stage: isProductionStage(obj.stage) ? obj.stage : "script",
     goal: stringOr(obj.goal),
     awaitingStage: isProductionStage(obj.awaitingStage) ? obj.awaitingStage : null,
+    awaitingReason: stringOr(obj.awaitingReason),
+    clipDecisions: normalizeClipDecisions(obj.clipDecisions),
+    composeApproved: obj.composeApproved === true,
+    spend: normalizeRunSpend(obj.spend),
     imageWorkflowId: stringOr(obj.imageWorkflowId),
     videoWorkflowId: stringOr(obj.videoWorkflowId),
     filmStartedAt: stringOr(obj.filmStartedAt),

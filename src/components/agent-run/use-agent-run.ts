@@ -35,9 +35,10 @@ const IDLE_POLL_MS = 5000;
 export type AgentRunController = {
   action: RunAction;
   approvalMode: ApprovalMode;
-  approve: () => Promise<void>;
+  approve: (appendBudget?: number) => Promise<void>;
   /** 生图后自动逐镜评审、不合格自动抽卡重生成（有界重试）。 */
   autoReview: boolean;
+  budgetCap: string;
   busy: boolean;
   cancel: () => Promise<void>;
   error: string;
@@ -48,6 +49,7 @@ export type AgentRunController = {
   run: ProductionRun;
   setApprovalMode: (value: ApprovalMode) => void;
   setAutoReview: (value: boolean) => void;
+  setBudgetCap: (value: string) => void;
   setGoal: (value: string) => void;
   start: () => Promise<void>;
 };
@@ -61,6 +63,7 @@ export function useAgentRun(): AgentRunController {
   const [goal, setGoal] = useState("");
   const [approvalMode, setApprovalMode] = useState<ApprovalMode>("stage");
   const [autoReview, setAutoReview] = useState(false);
+  const [budgetCap, setBudgetCap] = useState("");
 
   const apply = useCallback((snap: RunSnapshot, pid: string) => {
     setRun(snap.run);
@@ -159,6 +162,11 @@ export function useAgentRun(): AgentRunController {
     [projectId, apply, report, busyAction],
   );
 
+  const parsedBudget = Number(budgetCap);
+  const budgetCapInput =
+    budgetCap.trim() !== "" && Number.isFinite(parsedBudget) && parsedBudget > 0
+      ? parsedBudget
+      : undefined;
   return {
     projectId,
     run,
@@ -167,14 +175,25 @@ export function useAgentRun(): AgentRunController {
     error,
     goal,
     setGoal,
+    budgetCap,
+    setBudgetCap,
     approvalMode,
     setApprovalMode,
     autoReview,
     setAutoReview,
-    start: () => act((id) => startRun(id, { goal, approvalMode, autoReview, source: "ui" })),
+    start: () =>
+      act((id) =>
+        startRun(id, {
+          goal,
+          approvalMode,
+          autoReview,
+          source: "ui",
+          ...(budgetCapInput === undefined ? {} : { budgetCap: budgetCapInput }),
+        }),
+      ),
     pause: () => act(pauseRun),
     resume: () => act(resumeRun),
-    approve: () => act(approveRun),
+    approve: (appendBudget) => act((id) => approveRun(id, appendBudget)),
     cancel: () => act(cancelRun),
   };
 }

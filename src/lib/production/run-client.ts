@@ -48,11 +48,15 @@ export type StartRunInput = {
   approvalMode?: ApprovalMode;
   /** 生图后自动逐镜评审、不合格自动抽卡重生成（有界重试）。 */
   autoReview?: boolean;
+  budgetCap?: number | null;
+  budgetUnit?: "money" | "gpuSeconds";
+  estimatedCost?: number | null;
   goal?: string;
   imageWorkflowId?: string;
   relay?: RelayMode;
   /** 触发来源（界面 / CLI / MCP）；界面据此标注谁在操作。 */
   source?: RunSource;
+  unitPrices?: { apiPerCall?: number; gpuPerSecond?: number };
   videoWorkflowId?: string;
 };
 
@@ -72,8 +76,11 @@ export async function resumeRun(projectId: string): Promise<RunSnapshot> {
   return toSnapshot(res);
 }
 
-export async function approveRun(projectId: string): Promise<RunSnapshot> {
-  const res = await vanillaApi.run.approve.mutate({ projectId });
+export async function approveRun(projectId: string, appendBudget?: number): Promise<RunSnapshot> {
+  const res = await vanillaApi.run.approve.mutate({
+    projectId,
+    ...(appendBudget === undefined ? {} : { appendBudget }),
+  });
   return toSnapshot(res);
 }
 

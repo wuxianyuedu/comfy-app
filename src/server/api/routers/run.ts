@@ -35,7 +35,7 @@ import {
   reviseScript,
 } from "~/server/agent/review";
 import { kickEngine, missingProductionError, applyControlMutation } from "./run-parts";
-import { buildRunStartInput } from "./run-start-input";
+import { buildRunStartInput, runStartBudgetShape } from "./run-start-input";
 import { runScriptRevisionProcedures } from "./run-script-revisions";
 import { runCalibrationProcedure } from "./run-calibration";
 import { runVideoReviewProcedure } from "./run-video-review";
@@ -51,13 +51,8 @@ export const runRouter = createTRPCRouter({
     .query(async ({ ctx, input }) => {
       const row = await productionRepository.getForUser(ctx.user.id, input.projectId);
       if (!row) {
-        return {
-          run: normalizeProductionRun(null),
-          /* SAFETY: 类型断言已复核 */
-          action: {
-            kind: "idle",
-          } as RunAction,
-        };
+        /* SAFETY: 类型断言已复核 */
+        return { run: normalizeProductionRun(null), action: { kind: "idle" } as RunAction };
       }
       const run = normalizeProductionRun(row.run);
       return { run, action: planNextRunAction(toRunView(row), run) };
@@ -75,6 +70,7 @@ export const runRouter = createTRPCRouter({
         imageWorkflowId: z.string().optional(),
         videoWorkflowId: z.string().optional(),
         autoReview: z.boolean().optional(),
+        ...runStartBudgetShape,
         source: z.enum(RUN_SOURCES).optional(),
         /** 视觉圣经 / 禁止清单（与 film.create 同口径）：随 run 持久化并贯通到生图与成片。 */
         visualBible: z.string().max(8000).optional(),
@@ -168,12 +164,14 @@ export const runRouter = createTRPCRouter({
       }
       return { action: result.action, run: result.run };
     }),
-  /** 对某步点头放行（awaiting_approval → running）。 */
+  /** 对某步点头放行（awaiting_approval → running）。预算停点可同时追加预算额度。 */
   approve: authedProcedure
-    .input(z.object({ projectId: z.string().min(1) }))
+    .input(
+      z.object({ projectId: z.string().min(1), appendBudget: z.number().positive().optional() }),
+    )
     .mutation(async ({ ctx, input }) => {
       const result = await applyControlMutation(ctx.user.id, input.projectId, (current) =>
-        runControlDecision("approve", current),
+        runControlDecision("approve", current, { appendBudget: input.appendBudget }),
       );
       if (result.wrote) {
         kickEngine(ctx.user.id, input.projectId);

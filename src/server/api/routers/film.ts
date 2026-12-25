@@ -2,6 +2,8 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, authedProcedure } from "~/server/api/trpc";
 import { filmRepository, filmShotRepository } from "~/lib/core/repository";
+import { productionRepository } from "~/lib/core/repository-production";
+import { CLIP_DECISIONS, readClipDecision, type ClipDecisionState } from "~/lib/film/clip-approval";
 import { filmLipSyncProcedures } from "./film-lip-sync";
 import { FILM_COMPOSE_SIZE } from "~/lib/film/film-size";
 import { isSafeBgmName } from "~/lib/film/bgm-name";
@@ -355,4 +357,83 @@ export const filmRouter = createTRPCRouter({
     }),
 
   ...filmLipSyncProcedures,
+
+  /** 片段级审批：批准 / 驳回 / 重置单镜片段决定（params 同源落库）。 */
+  setClipDecision: authedProcedure
+    .input(
+      z.object({
+        id: z.string().min(1),
+        shotId: z.string().min(1),
+        decision: z.enum(CLIP_DECISIONS),
+        reason: z.string().max(500).optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const film = await filmRepository.findByIdForUser(ctx.user.id, input.id);
+      if (!film) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "成片不存在" });
+      }
+      const shots = await filmShotRepository.listByFilm(input.id);
+      if (!shots.some((shot) => shot.id === input.shotId)) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "成片里找不到这一镜片段" });
+      }
+      await filmShotRepository.setClipDecision(input.shotId, input.decision, input.reason ?? "");
+      await syncFilmClipDecisions(ctx.user.id, film.projectId, input.id);
+      return { ok: true };
+    }),
+
+  /** 只重出被驳回的片段（可指定单镜）：重置被驳回镜头并重新起片，其余镜头保留。 */
+  retakeRejected: authedProcedure
+    .input(
+      z.object({
+        id: z.string().min(1),
+        shotId: z.string().min(1).optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const film = await filmRepository.findByIdForUser(ctx.user.id, input.id);
+      if (!film) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "成片不存在" });
+      }
+      const reset = await filmShotRepository.resetRejectedShots(
+        input.id,
+        input.shotId === undefined ? {} : { shotId: input.shotId },
+      );
+      if (reset.length === 0) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: input.shotId === undefined ? "没有被驳回的片段" : "这一镜不是被驳回状态",
+        });
+      }
+      if (film.status === "GENERATING" || film.status === "COMPOSING") {
+        await filmRepository.markFailed(input.id, "被驳回片段等待重出");
+      }
+      const { startFilm } = await import("~/server/film/orchestrator");
+      await startFilm(input.id);
+      await syncFilmClipDecisions(ctx.user.id, film.projectId, input.id);
+      return { ok: true, retaken: reset.length };
+    }),
 });
+
+/** 把成片镜头的片段决定投影回关联项目的 run（key = 统一镜头 id，缺省用成片镜头 id）。 */
+async function syncFilmClipDecisions(
+  userId: string,
+  projectId: string | null,
+  filmId: string,
+): Promise<void> {
+  if (projectId === null || projectId === "") {
+    return;
+  }
+  const shots = await filmShotRepository.listByFilm(filmId);
+  const decisions: Record<string, ClipDecisionState> = {};
+  for (const shot of shots) {
+    decisions[shot.shotId ?? shot.id] = readClipDecision(shot.params);
+  }
+  await productionRepository.mutateRun(userId, projectId, (current) => ({
+    meta: undefined,
+    next: {
+      ...current,
+      clipDecisions: { ...current.clipDecisions, ...decisions },
+    },
+  }));
+}
