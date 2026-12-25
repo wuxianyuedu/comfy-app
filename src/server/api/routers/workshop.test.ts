@@ -175,12 +175,16 @@ describe("workshop router media procedures", () => {
     expect(getTaskStatus).toHaveBeenCalledWith("t-img");
   });
 
-  it("startRun delegates to app media executor", async () => {
+  it("startRun delegates to app media executor（含 skill / 画幅预算等新字段）", async () => {
     const res = await caller().startRun({
       sessionId: "s1",
       approvalMode: "auto",
       autoReview: true,
       goal: "跑到分镜",
+      relay: "off",
+      skillSlug: "anime-cel-tv",
+      budgetCap: 10,
+      unitPrices: { apiPerCall: 0.2 },
     });
     expect(res.engineKick).toBe("kicked");
     expect(startRun).toHaveBeenCalledWith({
@@ -188,6 +192,10 @@ describe("workshop router media procedures", () => {
       approvalMode: "auto",
       autoReview: true,
       goal: "跑到分镜",
+      relay: "off",
+      skillSlug: "anime-cel-tv",
+      budgetCap: 10,
+      unitPrices: { apiPerCall: 0.2 },
     });
   });
 

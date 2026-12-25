@@ -3118,22 +3118,33 @@
 #### FR-AG-04 MCP 工具面覆盖六阶段 + 一键跑完
 
 - 状态：已上线
-- 需求：六阶段各有对应 MCP 工具，并有一个**复合工具**一次调用跑完指定阶段序列；
+- 需求：六阶段各有对应 MCP 工具；自主成片可**只用 MCP** 启动并全程管理（开始 / 状态查询 /
+  有界等待 / 暂停 / 继续 / 批准 / 取消 / 重出单镜），一键运行复用既有 run 引擎；
   长片批量工具不再产生每镜两次以上的工具往返。
 - 行为与验收：① 六阶段工具齐备（`workshop_generate_image` / `workshop_submit_video`
   支持 `shotIds` 批量与 `only: "missing" | "stale"` 过滤，`workshop_poll_task` /
   `workshop_poll_video` 支持批量，逐镜返回 `{ ok, failed: [{ shotId, error }] }`）；
-  ② 复合工具 `workshop_run_to_next_stop` 薄封装应用内 `run.start`，复用既有 run 引擎
-  与 `getRunStatus` 有界轮询到 `awaiting_approval / done / failed`（含 `paused` /
-  `cancelled`）停点返回当前 run 与 action；stdio 经应用执行器启动同一份 run，
-  应用内宿主拉起引擎；返回时与界面 run 状态一致；`waitSeconds` 有界（上限 60），
-  到点未停返回 `pending: true` 可再次调用；
+  ② 自主成片起 / 管：`workshop_start_run` 薄封装应用内 `run.start`（与界面 / CLI / tRPC
+  同一份 run），入参覆盖 `approvalMode` / 图与视频工作流 / `skillSlug` / 视觉圣经 / 负向词 /
+  画幅 / 帧率 / TTS / 预算等，默认立即返回 `runId`（兼 `handle`）与当前 run，不阻塞；
+  带 `wait=true` 或 `waitSeconds`（1–60，默认 50）时复用有界轮询等到下一停点，超时回
+  `pending: true`；`approvalMode=auto` + wait 可一键跑到终态。`workshop_control_run` 的
+  `action` 覆盖 `pause | resume | approve | cancel | regenerate_shot`：前四者与 tRPC `run.*`
+  共用 `runControlDecision` 写回同一份 `production.run`，`approve` 支持 `appendBudget`；
+  `regenerate_shot` 需 `shotId` + `mode: gacha | reprompt`（可带 `newPrompt`），经应用媒体执行器
+  转调同一重出执行器。`workshop_get_run_status` 保持只读并支持 `wait` / `waitSeconds` 续等；
+  `workshop_run_to_next_stop` 与 `workshop_run_pause / resume / approve / cancel` 作为兼容入口
+  保留；stdio 经应用执行器启动同一份 run，应用内宿主拉起引擎；
   ③ `workshop_get_session` 支持 `include?: ("script" | "characters" | "scenes" | "shots")[]`
   投影（缺省只回镜头摘要：id / 序号 / 状态 / 有无图 / 有无片 / 评审结论），
   镜头支持 `shotOffset` / `shotLimit` 分页，`shotDetail: "full"` 才回镜头全文；
-  ④ 工具清单与 `SERVER_INSTRUCTIONS` **一致**（含批量、投影与 `workshop_run_to_next_stop`
-  的推荐用法）。
+  ④ 工具清单与 `SERVER_INSTRUCTIONS` **一致**（含批量、投影与 `workshop_start_run` /
+  `workshop_control_run` / `workshop_run_to_next_stop` 的推荐用法）；
+  ⑤ 回归用例：`src/server/mcp/workshop-run-tool.test.ts` 覆盖 MCP 起 run → 状态工具看到
+  running → 暂停 → 批准 → 终态 → 取消 / 重出单镜与 `wait` 续等。
 - 落点：`src/server/mcp/workshop-mcp.ts`、`src/server/mcp/workshop-mcp-parts.ts`、
+  `src/server/mcp/workshop-run-tool.ts`、`src/server/mcp/workshop-run-input.ts`、
+  `src/server/mcp/workshop-run-wait.ts`、`src/server/mcp/workshop-run-status-tool.ts`、
   `src/server/mcp/workshop-run-next-stop-tool.ts`、`src/server/mcp/workshop-session-projection.ts`、
   `src/server/mcp/workshop-media-batch.ts`、`src/server/workshop/orchestrator.ts`、
   `src/server/workshop/app-client.ts`、`src/server/api/routers/workshop.ts`
