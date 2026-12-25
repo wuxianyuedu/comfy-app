@@ -200,11 +200,6 @@
       "reason": "聚合档：一次解析、多条 AST 判据共用的宿主（供 .githooks/pre-commit 的 D 组调用）"
     },
     {
-      "path": "scripts/launcher-core/standalone-runtime-env.mjs",
-      "kind": "纯 Node 宿主",
-      "reason": "纯 Node 宿主模块（launcher-core），不进 Next 的模块图"
-    },
-    {
       "path": "scripts/standalone-runtime.mjs",
       "kind": "纯 Node 宿主",
       "reason": "纯 Node 运行入口：不在 Next 的模块图上，也不经 tsx"
