@@ -13,16 +13,18 @@ import {
 
 export type CodeFilmRenderStreams = {
   frames: Record<string, CodeFilmRenderFrame>;
-  watch: (renderId: string) => void;
+  /** 订阅一次渲染进度流；返回退订句柄（终态 / 卸载时释放）。 */
+  trackRender: (renderId: string) => () => void;
 };
 
 export function useCodeFilmRenderStreams(): CodeFilmRenderStreams {
   const [frames, setFrames] = useState<Record<string, CodeFilmRenderFrame>>({});
   const closers = useRef(new Map<string, () => void>());
 
-  const watch = useCallback((renderId: string) => {
-    if (closers.current.has(renderId)) {
-      return;
+  const trackRender = useCallback((renderId: string): (() => void) => {
+    const existing = closers.current.get(renderId);
+    if (existing !== undefined) {
+      return existing;
     }
     const close = watchCodeFilmRender(renderId, (frame) => {
       setFrames((prev) => ({ ...prev, [renderId]: frame }));
@@ -31,6 +33,7 @@ export function useCodeFilmRenderStreams(): CodeFilmRenderStreams {
       }
     });
     closers.current.set(renderId, close);
+    return close;
   }, []);
 
   useEffect(
@@ -43,5 +46,5 @@ export function useCodeFilmRenderStreams(): CodeFilmRenderStreams {
     [],
   );
 
-  return { frames, watch };
+  return { frames, trackRender };
 }

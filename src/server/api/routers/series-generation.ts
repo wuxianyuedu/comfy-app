@@ -49,6 +49,14 @@ type BatchShotEntry = {
 function isBatchShotList(v: unknown): v is Array<BatchShotEntry> {
   return Array.isArray(v) && v.every((s) => isPlainRecord(s));
 }
+/** 季 / 集里绑定到项目的镜头集合（去重、跳过未绑定项目的集）。 */
+function collectEpisodeProjectIds(eps: Array<{ projectId: string | null }>): Array<string> {
+  return [
+    ...new Set(
+      eps.map((e) => e.projectId).filter((p): p is string => typeof p === "string" && p.length > 0),
+    ),
+  ];
+}
 export const seriesGenerationRouter = createTRPCRouter({
   /**
    * 整季生成进度（FR-SR-04 ③）：按集返回 总/完成/失败/进行中/待生成 计数，
@@ -168,141 +176,175 @@ export const seriesGenerationRouter = createTRPCRouter({
    * （断点续跑，不靠记忆），只入队失败 / 未生成的镜。返回 { enqueued, skipped }。
    */
   batchGenerateSeason: authedProcedure
-    .input(z.object({ seasonId: z.string().min(1), workflowId: z.string().min(1) }))
+    .input(
+      z.object({
+        episodeNumber: z.number().int().positive().optional(),
+        seasonId: z.string().min(1),
+        workflowId: z.string().min(1),
+      }),
+    )
     .mutation(async ({ ctx, input }) => {
       await assertSeasonOwner(ctx, input.seasonId);
-      const eps = await ctx.db
-        .select({ id: episode.id, projectId: episode.projectId })
+      const allEps = await ctx.db
+        .select({
+          id: episode.id,
+          episodeNumber: episode.episodeNumber,
+          projectId: episode.projectId,
+        })
         .from(episode)
-        .where(eq(episode.seasonId, input.seasonId));
-      const projectIds = [
-        ...new Set(
-          eps
-            .map((e) => e.projectId)
-            .filter((p): p is string => typeof p === "string" && p.length > 0),
-        ),
-      ];
-      /* 幂等断点续跑（ISSUE #3833/#4001）：预读 SUCCEEDED 占用集用于保持“已完成镜头
-       * 不重排”语义；实际入队改为按镜原子 createQueuedForShotIfNoActive，与单镜生成/
-       * 原样重跑共用同一事务守卫，避免跨入口竞态重复入队。 */
-      const existing =
-        projectIds.length === 0
-          ? []
-          : await ctx.db
-              .select({ projectId: task.projectId, shotId: task.shotId, status: task.status })
-              .from(task)
-              .where(inArray(task.projectId, projectIds));
-      const succeeded = new Set<string>();
-      for (const t of existing) {
-        if (t.projectId === null || t.shotId === null) {
-          continue;
+        .where(eq(episode.seasonId, input.seasonId))
+        .orderBy(asc(episode.episodeNumber));
+      /* 单集入队复用同一批量入口：只筛目标集，其余幂等 / 原子守卫不变。 */
+      const selectedEps =
+        input.episodeNumber === undefined
+          ? allEps
+          : allEps.filter((ep) => ep.episodeNumber === input.episodeNumber);
+      const projectIds = collectEpisodeProjectIds(selectedEps);
+      const loadSucceeded = async () => {
+        const succeeded = new Set<string>();
+        if (projectIds.length === 0) {
+          return succeeded;
         }
-        if (t.status === "SUCCEEDED") {
-          succeeded.add(`${t.projectId}:${t.shotId}`);
+        /* 幂等断点续跑：预读 SUCCEEDED 占用集用于保持“已完成镜头
+         * 不重排”语义；实际入队改为按镜原子 createQueuedForShotIfNoActive，与单镜生成/
+         * 原样重跑共用同一事务守卫，避免跨入口竞态重复入队。 */
+        const existing = await ctx.db
+          .select({ projectId: task.projectId, shotId: task.shotId, status: task.status })
+          .from(task)
+          .where(inArray(task.projectId, projectIds));
+        for (const t of existing) {
+          if (t.projectId === null || t.shotId === null) {
+            continue;
+          }
+          if (t.status === "SUCCEEDED") {
+            succeeded.add(`${t.projectId}:${t.shotId}`);
+          }
         }
-      }
-      const runCtx = await prepareWorkflowRun(ctx.user.id, input.workflowId);
-      if (runCtx === null) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "工作流不存在" });
-      }
-      /* 与单发生成同一份预检（#4043）：空 rawJson 的工作流整季收下后会在执行侧
-       * 逐个失败——在入队前整批拒绝并提示重新导入。 */
-      if (!hasExecutableWorkflow(runCtx.tpl)) {
-        throw new TRPCError({
-          code: "PRECONDITION_FAILED",
-          message: "工作流没有可执行内容（rawJson 为空）：请重新导入该工作流",
-        });
-      }
-      /* 集镜头清单一趟批查（#4420）：此前每集一个 production.findFirst，集与集
+        return succeeded;
+      };
+      const succeeded = await loadSucceeded();
+      const loadRunnableWorkflow = async () => {
+        const runCtx = await prepareWorkflowRun(ctx.user.id, input.workflowId);
+        if (runCtx === null) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "工作流不存在" });
+        }
+        /* 与单发生成同一份预检：空 rawJson 的工作流整季收下后会在执行侧
+         * 逐个失败——在入队前整批拒绝并提示重新导入。 */
+        if (!hasExecutableWorkflow(runCtx.tpl)) {
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message: "工作流没有可执行内容（rawJson 为空）：请重新导入该工作流",
+          });
+        }
+        return runCtx;
+      };
+      const runCtx = await loadRunnableWorkflow();
+      /* 集镜头清单一趟批查：此前每集一个 production.findFirst，集与集
        * 之间并无顺序依赖。逐镜入队保持 `createQueuedForShotIfNoActive` 的**逐镜
        * 原子守卫**不变 —— 合并成整批事务会改变锁语义与失败粒度，刻意不做。 */
-      const prodRows =
-        projectIds.length === 0
-          ? []
-          : await ctx.db.query.production.findMany({
-              where: inArray(production.id, projectIds),
-              columns: { id: true, shots: true },
-            });
-      const shotsByProject = new Map<string, Array<BatchShotEntry>>();
-      for (const prod of prodRows) {
-        const rawShots: unknown = prod.shots;
-        shotsByProject.set(prod.id, isBatchShotList(rawShots) ? rawShots : []);
-      }
+      const loadShotsByProject = async () => {
+        const map = new Map<string, Array<BatchShotEntry>>();
+        if (projectIds.length === 0) {
+          return map;
+        }
+        const prodRows = await ctx.db.query.production.findMany({
+          where: inArray(production.id, projectIds),
+          columns: { id: true, shots: true },
+        });
+        for (const prod of prodRows) {
+          const rawShots: unknown = prod.shots;
+          map.set(prod.id, isBatchShotList(rawShots) ? rawShots : []);
+        }
+        return map;
+      };
+      const shotsByProject = await loadShotsByProject();
       const executorClaim = resolveExecutorClaim();
-      let enqueued = 0;
-      let skippedSucceeded = 0;
-      let skippedActive = 0;
-      let invalid = 0;
+
       /* 逐镜入队保持 `createQueuedForShotIfNoActive` 的**逐镜原子守卫**不变
        *（合并成整批事务会改变锁语义与失败粒度，刻意不做）。每镜先走与
        * workflow-run.server.ts 同一份封装（buildEncapsulatedInputs），把该镜
-       * 提示词 / 负向 / 尺寸 / 参考图落进 params.workflowInputs（#4735：此前
+       * 提示词 / 负向 / 尺寸 / 参考图落进 params.workflowInputs（此前
        * 整批按模板默认值执行，镜头提示词完全丢失、白烧算力）。 */
-      for (const ep of eps) {
-        if (ep.projectId === null) {
-          continue;
+      const enqueueShot = async (projectId: string, s: BatchShotEntry) => {
+        const sid = s.id;
+        if (sid === undefined || sid === "") {
+          /* 坏镜头计入 invalid，不再静默不计账：调用方对得上镜头总数。 */
+          return "invalid" as const;
         }
-        const shots = shotsByProject.get(ep.projectId) ?? [];
-        for (const s of shots) {
-          const sid = s.id;
-          if (sid === undefined || sid === "") {
-            /* 坏镜头计入 invalid，不再静默不计账（#4043）：调用方对得上镜头总数。 */
-            invalid++;
-            continue;
-          }
-          const key = `${ep.projectId}:${sid}`;
-          if (succeeded.has(key)) {
-            skippedSucceeded++;
-            continue;
-          }
-          const prompt = typeof s.prompt === "string" ? s.prompt : "";
-          const negative =
-            typeof s.negativePrompt === "string" && s.negativePrompt !== ""
-              ? s.negativePrompt
-              : undefined;
-          const shotParams = isPlainRecord(s.params) ? s.params : {};
-          /* 镜头级参考图只透传**已是 ComfyUI 输入文件名**的那些（与工坊客户端
-           * prepareShotReferences 的免上传快路同一判据）；data:/http(s) 等需上传
-           * 通道的地址服务端不处理，按「没有该参考图」处理，不静默编造落盘名。 */
-          const refs = Array.isArray(s.referenceImages)
-            ? s.referenceImages.filter(
-                (u): u is string =>
-                  typeof u === "string" && u !== "" && !/^(?:data:|https?:|\/)/.test(u),
-              )
-            : [];
-          const values: WorkshopExposedValues = {
-            prompt,
-            ...(negative === undefined ? {} : { negativePrompt: negative }),
-            /* 草稿里存的是尺寸表达（老数据可能是 "832x1216" 字符串，回读时归一）；
-             * 识别不出回落图片场景默认档 —— 与工坊单镜的 parseShotSize 同一份换算。 */
-            size: sizeSpecFromText(shotParams.size, "image"),
-            ...(refs.length > 0 ? { referenceImages: refs } : {}),
-          };
-          const params = buildWorkflowRunParams(runCtx, values);
-          const created = await taskRepository.createQueuedForShotIfNoActive({
-            userId: ctx.user.id,
-            type: runCtx.tpl.taskType,
-            prompt,
-            negativePrompt: negative ?? null,
-            params,
-            workflowName: runCtx.tpl.name,
-            projectId: ep.projectId,
-            shotId: sid,
-            referenceImages: undefined,
-            claimedBy: executorClaim,
-            execPayload: runCtx.tpl.rawJson,
-            parentId: null,
-          });
-          if (created === null) {
-            skippedActive++;
-            continue;
-          }
-          enqueued++;
+        if (succeeded.has(`${projectId}:${sid}`)) {
+          return "succeeded" as const;
         }
-      }
-      if (enqueued > 0) {
+        const prompt = typeof s.prompt === "string" ? s.prompt : "";
+        const negative =
+          typeof s.negativePrompt === "string" && s.negativePrompt !== ""
+            ? s.negativePrompt
+            : undefined;
+        const shotParams = isPlainRecord(s.params) ? s.params : {};
+        /* 镜头级参考图只透传**已是 ComfyUI 输入文件名**的那些（与工坊客户端
+         * prepareShotReferences 的免上传快路同一判据）；data:/http(s) 等需上传
+         * 通道的地址服务端不处理，按「没有该参考图」处理，不静默编造落盘名。 */
+        const refs = Array.isArray(s.referenceImages)
+          ? s.referenceImages.filter(
+              (u): u is string =>
+                typeof u === "string" && u !== "" && !/^(?:data:|https?:|\/)/.test(u),
+            )
+          : [];
+        const values: WorkshopExposedValues = {
+          prompt,
+          ...(negative === undefined ? {} : { negativePrompt: negative }),
+          /* 草稿里存的是尺寸表达（老数据可能是 "832x1216" 字符串，回读时归一）；
+           * 识别不出回落图片场景默认档 —— 与工坊单镜的 parseShotSize 同一份换算。 */
+          size: sizeSpecFromText(shotParams.size, "image"),
+          ...(refs.length > 0 ? { referenceImages: refs } : {}),
+        };
+        const params = buildWorkflowRunParams(runCtx, values);
+        const created = await taskRepository.createQueuedForShotIfNoActive({
+          userId: ctx.user.id,
+          type: runCtx.tpl.taskType,
+          prompt,
+          negativePrompt: negative ?? null,
+          params,
+          workflowName: runCtx.tpl.name,
+          projectId,
+          shotId: sid,
+          referenceImages: undefined,
+          claimedBy: executorClaim,
+          execPayload: runCtx.tpl.rawJson,
+          parentId: null,
+        });
+        return created === null ? ("active" as const) : ("enqueued" as const);
+      };
+
+      const runEnqueue = async () => {
+        let enqueued = 0;
+        let skippedSucceeded = 0;
+        let skippedActive = 0;
+        let invalid = 0;
+        for (const ep of selectedEps) {
+          if (ep.projectId === null) {
+            continue;
+          }
+          const shots = shotsByProject.get(ep.projectId) ?? [];
+          for (const s of shots) {
+            const outcome = await enqueueShot(ep.projectId, s);
+            if (outcome === "invalid") {
+              invalid++;
+            } else if (outcome === "succeeded") {
+              skippedSucceeded++;
+            } else if (outcome === "active") {
+              skippedActive++;
+            } else {
+              enqueued++;
+            }
+          }
+        }
+        return { enqueued, skippedSucceeded, skippedActive, invalid };
+      };
+
+      const counts = await runEnqueue();
+      if (counts.enqueued > 0) {
         kickQueue();
       }
-      return { enqueued, skippedSucceeded, skippedActive, invalid };
+      return counts;
     }),
 });

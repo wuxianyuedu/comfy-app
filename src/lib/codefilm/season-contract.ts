@@ -108,6 +108,46 @@ export function checkSeason(season: SeasonContract): Array<SeasonIssue> {
   return issues;
 }
 
+export type SeasonPreviewEpisode = {
+  endFrame: number;
+  episodeNumber: number;
+  issues: Array<SeasonIssue>;
+  ok: boolean;
+  shots: number;
+  startFrame: number;
+  title: string;
+  totalFrames: number;
+};
+
+export type SeasonPreview = {
+  episodes: Array<SeasonPreviewEpisode>;
+  issues: Array<SeasonIssue>;
+};
+
+/** 拆集预览的纯数据形状：逐集帧区间 + 逐集校验结果，不落库。 */
+export function previewSeasonContract(season: SeasonContract): SeasonPreview {
+  const issues = checkSeason(season);
+  const ordered = [...season.episodes].sort((a, b) => a.episodeNumber - b.episodeNumber);
+  const contracts = seasonToEpisodes(season);
+  return {
+    episodes: contracts.map((contract, index) => {
+      const slices = contract.timeline.shots;
+      const episodeIssues = issues.filter((issue) => issue.path.startsWith(`episodes[${index}]`));
+      return {
+        endFrame: slices.at(-1)?.endFrame ?? 0,
+        episodeNumber: ordered[index]?.episodeNumber ?? index + 1,
+        issues: episodeIssues,
+        ok: episodeIssues.length === 0,
+        shots: contract.shots.length,
+        startFrame: slices[0]?.startFrame ?? 0,
+        title: contract.meta.title,
+        totalFrames: contract.timeline.totalFrames,
+      };
+    }),
+    issues,
+  };
+}
+
 /** 季合同 → 逐集合同（按集号排序），把季级 layout / qaRules / fps 注入每集。
  *
  *  这正是「一 map、一 clock」在剧集级的延伸：每集合同自带完整世界，
@@ -118,8 +158,7 @@ export function seasonToEpisodes(season: SeasonContract): Array<CodeFilmContract
     .map((ep) => ({
       meta: {
         ...ep.contract.meta,
-        // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-        fps: ep.contract.meta.fps ?? season.meta.fps,
+        fps: ep.contract.meta.fps,
         title: ep.title === "" ? season.meta.title : `${season.meta.title} · ${ep.title}`,
       },
       layout: season.layout,
