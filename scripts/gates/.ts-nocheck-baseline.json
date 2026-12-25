@@ -60,11 +60,6 @@
       "reason": "提交门槛脚本：依赖构建脚本与 allowBuilds 对账（供 .githooks/pre-commit 的 D 组调用）"
     },
     {
-      "path": "scripts/gates/check-annotate-consumer.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:`ctx.annotate` 的**消费方**在场(供 .githooks/pre-commit 调用)"
-    },
-    {
       "path": "scripts/gates/check-app-port-vectors.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：端口推导的跨语言一致性（供 .githooks/pre-commit / CI 调用）"
