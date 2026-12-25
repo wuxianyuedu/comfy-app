@@ -155,7 +155,7 @@ function main(parsed) {
     /** @type {Record<string, string[]>} */
     const ratchet = {};
     for (const key of /** @type {const} */ (["B", "C", "D", "E"])) {
-      const list = buckets[key] ?? [];
+      const list = buckets[key];
       if (list.length > 0) {
         ratchet[key] = list;
       }
