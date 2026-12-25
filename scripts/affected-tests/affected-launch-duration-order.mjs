@@ -171,11 +171,18 @@ export function orderByKnownDuration(files, ledger) {
  *   调用方照旧收尾，不阻断）；`rejected` = 因量纲更弱而没覆盖的那几份（给日志点名）
  */
 export function mergeTimingLedger(root, readings) {
-  const usable = /** @type {Array<{name: string, ms: number, source?: "isolated" | "batch"}>} */ (
-    (readings ?? []).filter(
-      (r) => typeof r?.name === "string" && Number.isFinite(r.ms) && Number(r.ms) >= 0,
-    )
-  );
+  /** @type {Array<{name: string, ms: number, source?: "isolated" | "batch"}>} */
+  const usable = [];
+  for (const r of readings ?? []) {
+    if (!r || typeof r.name !== "string" || !Number.isFinite(r.ms) || Number(r.ms) < 0) {
+      continue;
+    }
+    usable.push({
+      name: r.name,
+      ms: Number(r.ms),
+      source: r.source === "isolated" ? "isolated" : "batch",
+    });
+  }
   if (usable.length === 0) {
     return { written: false, rejected: [] };
   }
