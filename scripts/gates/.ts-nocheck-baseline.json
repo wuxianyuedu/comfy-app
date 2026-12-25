@@ -165,11 +165,6 @@
       "reason": "oxfmt 格式判据(判定型;执行者 = .githooks/pre-commit 的 D0(带 --staged)、GA .github/workflows/pr-gate.yml 的两格(带 --changed 的改动面档 + 不带旗标的全量档) 与 pnpm check:all(带 --changed),盘点出口 pnpm format:report(全量档只出清单))"
     },
     {
-      "path": "scripts/gates/check-function-length.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:函数长度扫描(供 .githooks/pre-commit 与 CI 调用)"
-    },
-    {
       "path": "scripts/gates/check-gate-executors.cjs",
       "kind": "判据执行者",
       "reason": "判据执行者台账（供 .githooks/pre-commit 的 D 组调用）"
@@ -298,11 +293,6 @@
       "path": "scripts/gates/run-ast-gates.cjs",
       "kind": "判据执行者",
       "reason": "聚合档：一次解析、多条 AST 判据共用的宿主（供 .githooks/pre-commit 的 D 组调用）"
-    },
-    {
-      "path": "scripts/gates/theme-color-exemptions.cjs",
-      "kind": "判据执行者",
-      "reason": "主题色判据的**豁免声明层**(供 check-theme-colors.cjs 与用例 import)"
     },
     {
       "path": "scripts/launcher-core/standalone-runtime-env.mjs",
