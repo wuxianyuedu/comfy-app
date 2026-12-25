@@ -210,11 +210,6 @@
       "reason": "UI 基元复用判据的**文本引擎**（被 check-ui-primitives.cjs require，自己不判成败）"
     },
     {
-      "path": "scripts/ui-primitives/ui-primitives-exempt-files.cjs",
-      "kind": "判据执行者",
-      "reason": "UI 基元判据的**按文件豁免表**（EXEMPT_FILES）"
-    },
-    {
       "path": "scripts/ui-primitives/ui-primitives-scope.cjs",
       "kind": "判据执行者",
       "reason": "UI 基元判据的**扫描面与豁免层**（扫描根 / 目录与文件豁免 / 档位 / 硬闸清单）"
