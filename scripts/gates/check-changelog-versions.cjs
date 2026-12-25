@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:待发段落的来源锚 ⇄ 条目归属(供 .githooks/pre-commit 调用)
 /**
  * `check-changelog-versions.cjs` —— 「这条变更落在哪个发布版本里」有据可查
  * （规范 docs/standards/13-提交与-code-review.md §13.10.6）。
@@ -113,6 +112,7 @@ function parseSections(text) {
   const lines = text.split("\n");
   /** @type {{title: string, line: number, body: string[], isPending: boolean, hasAnchor: boolean}[]} */
   const out = [];
+  /** @type {{title: string, line: number, body: string[], isPending: boolean, hasAnchor: boolean} | null} */
   let current = null;
   let inFence = false;
   lines.forEach((line, i) => {
@@ -199,6 +199,7 @@ function issuesIn(body) {
 /* ── 锚必须在历史里解析得开 ─────────────────────────────────── */
 
 /** 这个 rev 在本仓库历史里存在吗(只读 git,零网络)。 */
+/** @param {string} rev */
 function resolves(rev) {
   try {
     execFileSync("git", ["cat-file", "-e", `${rev}^{commit}`], {
@@ -221,12 +222,12 @@ function resolves(rev) {
  */
 function anchorLineOf(section) {
   for (let i = 0; i < Math.min(6, section.body.length); i++) {
-    const line = section.body[i];
+    const line = section.body[i] ?? "";
     const m = ANCHOR_RE.exec(line);
     if (m) {
       return {
-        rev: m.groups?.rev,
-        slug: m.groups?.slug,
+        rev: m.groups?.rev ?? "",
+        slug: m.groups?.slug ?? "",
         line: section.line + 1 + i,
       };
     }
@@ -243,8 +244,9 @@ let text = null;
 try {
   text = fs.readFileSync(CHANGELOG, "utf8");
 } catch (error) {
+  const msg = error instanceof Error ? error.message : String(error);
   problems.push(
-    `读不到 CHANGELOG.md:${error.message} —— 本判据的对象就是它,读不到时判失败,` +
+    `读不到 CHANGELOG.md:${msg} —— 本判据的对象就是它,读不到时判失败,` +
       `不按「没有段落要查」放过(§11.23.3 同款)`,
   );
 }
@@ -294,13 +296,14 @@ if (text !== null) {
   }
 
   /* 锚:解析得开 + 双向归属核对。 */
+  /* 锚:解析得开 + 双向归属核对。 */
   for (const s of pending) {
     const anchor = anchorLineOf(s);
     if (!anchor) {
-      report.push(`${s.isPending ? "待发" : "?"}\t## ${s.title}\t(无锚)`);
+      report.push(`${s.isPending ? "待发" : "?"}	## ${s.title}	(无锚)`);
       continue;
     }
-    if (anchor.malformed) {
+    if ("text" in anchor) {
       problems.push(
         `第 ${anchor.line} 行的锚形状不对:\`${anchor.text}\` —— 合规写法是` +
           ` \`<!-- since: <commit> — <slug> -->\`,其中 \`<commit>\` 必须是 ` +
