@@ -15,11 +15,6 @@
       "reason": "门禁共用件：`vitest.config.ts` 的 projects 解析与 glob 引擎（被 scripts/check-*.cjs 调用，自己不判成败）"
     },
     {
-      "path": "scripts/devtools/storybook-check.mjs",
-      "kind": "判据执行者",
-      "reason": "故事文件的枚举来源门禁（供 .githooks/pre-commit 的 D 组调用）"
-    },
-    {
       "path": "scripts/docs/doc-facts.cjs",
       "kind": "纯 Node 宿主",
       "reason": "文档事实提取共享件：`await import()` 的宿主模块形状逐条是 JSON 成品，类型面在各自宿主里"
