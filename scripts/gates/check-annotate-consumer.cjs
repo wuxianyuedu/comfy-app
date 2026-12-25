@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:`ctx.annotate` 的**消费方**在场(供 .githooks/pre-commit 调用)
 /**
  * `ctx.annotate` 只有**读到它的人**在场才有意义 —— 规范见
  * docs/standards/11-测试与可观测性.md §11.21。
@@ -97,6 +96,7 @@ const ANNOTATE_SITE_RE = /(?<![\w.$])(?:\w+\s*\.\s*)?annotate\s*\(/g;
  * 刻意**不处理正则字面量**：少挖一段的代价只是漏报，而漏报是可接受的方向
  * （§11.17.4 / §11.18.3.1 同一条教训）。
  */
+/** @param {string} src */
 function maskNonCode(src) {
   const out = src.split("");
   /** @type {string[]} "tmpl" = 模板串本体；"interp" = 它里面的 `${…}` */
@@ -224,6 +224,7 @@ function maskNonCode(src) {
 }
 
 /** 枚举扫描面（两种消失窗口与「只降级 ENOENT」的口径在 `gate-scan-read.cjs`）。 */
+/** @param {string} dir */
 function walk(dir) {
   return walkForScan(dir, TEST_FILE_RE);
 }
@@ -253,7 +254,8 @@ function readLedger() {
   try {
     json = JSON.parse(fs.readFileSync(abs, "utf8"));
   } catch (error) {
-    throw new Error(`解析 ${LEDGER} 失败：${error.message}`, { cause: error });
+    const msg = error instanceof Error ? error.message : String(error);
+    throw new Error(`解析 ${LEDGER} 失败：${msg}`, { cause: error });
   }
   if (!Array.isArray(json?.consumers)) {
     throw new Error(`${LEDGER} 的 \`consumers\` 不是数组（形状不在预期内）`);
@@ -292,7 +294,8 @@ function main() {
   try {
     consumers = readLedger();
   } catch (error) {
-    console.error(`[ERROR] ${error.message}`);
+    const msg = error instanceof Error ? error.message : String(error);
+    console.error(`[ERROR] ${msg}`);
     return 1;
   }
 
