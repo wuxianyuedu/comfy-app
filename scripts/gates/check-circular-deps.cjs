@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:模块循环依赖扫描(供 .githooks/pre-commit 与 CI 调用)
 /**
  * 模块循环依赖扫描 —— 规范见 docs/standards/12-代码组织与文件结构.md §12.7。
  *
@@ -59,6 +58,11 @@ const SCAN_DIRS = ["src"];
 /** 排除:用例、声明文件。用例之间雷同是正常的,声明文件没有运行时依赖。 */
 const SKIP_RE = /\.(?:test|spec)\.(?:ts|tsx)$|\.d\.ts$/;
 
+/**
+ * @param {string} dir
+ * @param {string[]} [out]
+ * @returns {string[]}
+ */
 function walk(dir, out = []) {
   for (const name of fs.readdirSync(dir)) {
     const full = path.join(dir, name);
@@ -73,11 +77,13 @@ function walk(dir, out = []) {
   return out;
 }
 
+/** @param {string} p */
 function toPosix(p) {
   return p.split(path.sep).join("/");
 }
 
 /** 去掉注释,避免把注释里提到的 import 当成真实依赖。 */
+/** @param {string} src */
 function stripComments(src) {
   return src.replaceAll(/\/\*[\s\S]*?\*\//g, "").replaceAll(/^\s*\/\/.*$/gm, "");
 }
@@ -89,6 +95,7 @@ function stripComments(src) {
  * `x.ts` / `x.tsx` / `x/index.ts` / `x/index.tsx` 依次尝试 —— 也就是 TS 的
  * 解析顺序。解析不到(第三方包、node 内建、资源文件)返回 null。
  */
+/** @param {string} spec @param {string} fromFile */
 function resolveSpec(spec, fromFile) {
   let base;
   if (spec.startsWith("@/")) {
@@ -115,6 +122,7 @@ function resolveSpec(spec, fromFile) {
 }
 
 /** 取一个文件的静态依赖集合(import / export-from / 动态 import())。 */
+/** @param {string} file */
 function depsOf(file) {
   const src = stripComments(fs.readFileSync(file, "utf8"));
   const deps = new Set();
@@ -153,6 +161,7 @@ function buildGraph() {
  * 返回每个「成环」的分量(已排序的文件名数组)。分量大小 > 1 即环;大小 1 时
  * 只有自环(文件 import 自己)才算 —— 那也是环,而且是最容易被忽略的一种。
  */
+/** @param {Map<string, string[]>} graph */
 function findCycles(graph) {
   const index = new Map();
   const low = new Map();
@@ -167,6 +176,7 @@ function findCycles(graph) {
       continue;
     }
     // 显式栈:[节点, 下一个待访问的邻居下标]
+    /** @type {[string, number][]} */
     const work = [[start, 0]];
     index.set(start, counter);
     low.set(start, counter);
@@ -176,11 +186,17 @@ function findCycles(graph) {
 
     while (work.length) {
       const frame = work.at(-1);
+      if (!frame) {
+        break;
+      }
       const [node, i] = frame;
       const neighbors = graph.get(node) ?? [];
       if (i < neighbors.length) {
         frame[1] = i + 1;
         const next = neighbors[i];
+        if (next === undefined) {
+          continue;
+        }
         if (!index.has(next)) {
           index.set(next, counter);
           low.set(next, counter);
@@ -189,28 +205,36 @@ function findCycles(graph) {
           onStack.add(next);
           work.push([next, 0]);
         } else if (onStack.has(next)) {
-          low.set(node, Math.min(low.get(node), index.get(next)));
+          low.set(node, Math.min(low.get(node) ?? 0, index.get(next) ?? 0));
         }
         continue;
       }
       // 邻居访问完:回填 low,必要时弹分量
       work.pop();
       if (work.length) {
-        const parent = work.at(-1)[0];
-        low.set(parent, Math.min(low.get(parent), low.get(node)));
-      }
-      if (low.get(node) === index.get(node)) {
-        const comp = [];
-        let popped;
-        do {
-          popped = stack.pop();
-          onStack.delete(popped);
-          comp.push(popped);
-        } while (popped !== node);
-        const selfLoop = comp.length === 1 && (graph.get(comp[0]) ?? []).includes(comp[0]);
-        if (comp.length > 1 || selfLoop) {
-          cycles.push(comp.sort());
+        const parent = work.at(-1)?.[0];
+        if (parent !== undefined) {
+          low.set(parent, Math.min(low.get(parent) ?? 0, low.get(node) ?? 0));
         }
+      }
+      if ((low.get(node) ?? -1) !== (index.get(node) ?? -2)) {
+        continue;
+      }
+      /** @type {string[]} */
+      const comp = [];
+      let popped;
+      do {
+        popped = stack.pop();
+        if (popped === undefined) {
+          break;
+        }
+        onStack.delete(popped);
+        comp.push(popped);
+      } while (popped !== node);
+      const selfLoop =
+        comp.length === 1 && (graph.get(comp[0] ?? "") ?? []).includes(comp[0] ?? "");
+      if (comp.length > 1 || selfLoop) {
+        cycles.push(comp.sort());
       }
     }
   }
