@@ -1639,7 +1639,7 @@
       集合必须全开、每一处偏离都要在 `scripts/gates/.a11y-rule-ledger.json` 登记）。
       原证据写 `eslint.config.js:63-69` —— 该文件已删。
 - [x] **F11 800 槽路径哈希分桶碰撞（已判并给出口，承接单 7189）**：TOCTOU 那半已有兜底（`SIDECAR_PORT_ATTEMPTS = 3` 换端口重试，`src-tauri/src/lib.rs` 定义、sidecar 启动循环里换端口）；碰撞那半（`single_instance.rs` / `app-port.mjs` 的 `3200 + fnv1a32 % 800`）不改四语言推导公式，改在起服务前识别占位者并快速失败：`reconcilePort()` 主端口被 `foreign` 占用时返回 `blocked`（`launcher-core/port-collision.mjs` 定性：另一份检出的应用服务 / 另一个 Next 应用服务 / 其它程序），编排器不继续起 Next、把撞槽说明与实测空闲的 `COMFYAPP_PORT=<候选>` 出口落进 `run/launch-status.json`（启动页可见）；`pnpm dev` / `pnpm start` 直连入口起 Next 之前同样预检。判据 `tests/port-hash-collision.test.ts` / `tests/port-hash-collision-reconcile.test.ts`。
-- [ ] **F12 三半现值各不相同** —— [承接单 7190](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7190)：① perf 采集已在（`src/lib/perf/runtime-collector.ts`，原生 PerformanceObserver 采 LoAF / 长任务 / 慢交互 / 慢资源）；② `PRAGMA busy_timeout` 只在执行宿主那侧（`src/lib/comfyui/host-runtime.ts`），Next 侧**刻意**不给（口径见 `src/lib/sqlite-pragmas.ts` 文件头）；③ 事务边界 `src` 非测试 42 处。
+- [x] **F12 三半已按现值定性（perf 有等价采集 / busy_timeout 是刻意取舍 / 事务边界 32 处且不变量已机器强制）** —— [承接单 7190](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7190)。原记「无 Web Vitals；SQLite 无 busy_timeout；几乎无事务边界」三条都已失真，逐半改写：① **perf**：不引入第三方 `web-vitals` 库，采的是**等价的原生指标** —— `src/lib/perf/runtime-collector.ts` 用原生 `PerformanceObserver` 收 LoAF / 长任务 / 慢交互 / 慢资源 / 堆占用，按批 POST `/api/perf/collect` 落 `log/current/perf/runtime.jsonl`，由 `pnpm perf:report` 汇总；dev 默认开、生产默认关（`NEXT_PUBLIC_PERF_COLLECT=1` 才开）。② **busy_timeout**：**已取舍，不是缺失** —— `SQLITE_BUSY_TIMEOUT_MS = 250`（`src/lib/sqlite/sqlite-pragmas.ts`）只在执行宿主那一侧应用（`src/lib/comfyui/host-runtime.ts` 的 `PRAGMA busy_timeout`），**刻意**不进共享 PRAGMA 列表：sqlite 语句同步执行，等待会把 UI 进程的事件循环钉住整段预算（实测 2.2s 等待期间心跳 0 次），Next 侧保持 fail-fast、争用交给 `comfyui/executor-write-retry.ts` 的有界重试；判据 `tests/sqlite-pragma-sites.test.ts`。③ **事务边界**：`src` 非测试源码里 `.transaction(` 文本命中 45 处，去掉注释里提及该形态的行后代码调用 34 处，其中 2 处是 IndexedDB（`src/lib/appearance.ts`），SQLite 事务 32 处，集中在 `src/lib/core/repository-*` 与 `src/server/{film,project,workshop}/**`；「跨宏任务的语句插进开着的事务」这个真正危险的不变量已由 `src/lib/sqlite/sqlite-tx-guard.ts` 机器强制（代理层记 BEGIN/COMMIT/ROLLBACK，事务期间的越界语句直接抛可行动错误）。所以「几乎无事务边界」不再按缺口记：单语句写本身原子，新加的多语句写必须进事务并由该守卫兜底，「哪些写路径还该进事务」归逐路径评审而不是台账。
 - [x] **F13 `unknown` + `as never` 把「调用点形状错了」咽掉（本批补判据并清掉两处实例；实例已随 F13′ 收完）**：
       Prisma→Drizzle 迁移把仓储的投影参数写成 `select?: unknown`，交给 Drizzle 时
       `db.select(select as never)` —— 于是调用点留着 Prisma 的布尔投影
@@ -1803,7 +1803,6 @@
 | E1   | [7181](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7181) | `readdir` 自扫的用例不在受影响用例图上                                     |
 | F2   | [7183](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7183) | 页面级骨架只有全屏那一档                                                   |
 | F9   | [7188](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7188) | 更新无回滚（通道那半归 FR-MC-04）                                          |
-| F12  | [7190](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7190) | perf 采集已在 / busy_timeout 取舍 / 事务 42 处                             |
 | P3-2 | [7247](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7247) | tsconfig 两条关闭的严格开关缺专项评估                                      |
 
 **怎么核对这张索引仍对吗**（只在平台上读，不新写扫描器）：`pnpm dev:next` 的「开放工单」那一格列的就是
