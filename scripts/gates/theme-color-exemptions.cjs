@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 主题色判据的**豁免声明层**(供 check-theme-colors.cjs 与用例 import)
 /**
  * `check-theme-colors.cjs` 的豁免清单 —— ① 类型色例外与 ② 固定暗色清单两张表。
  *
@@ -308,6 +307,7 @@ const EXEMPT_TABLES = [
  *    叠在画布/媒体之上、必须比承载对象更暗。整条清单的权威副本是
  *    `src/app/globals.css` 的「固定暗色清单」注释块。
  */
+/** @type {string[]} */
 const EXEMPT_FIXED_DARK = [];
 
 module.exports = { EXEMPT_TABLES, EXEMPT_FIXED_DARK };

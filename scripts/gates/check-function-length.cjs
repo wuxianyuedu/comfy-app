@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:函数长度扫描(供 .githooks/pre-commit 与 CI 调用)
 /**
  * 函数长度扫描 —— 规范见 docs/standards/12-代码组织与文件结构.md §12.13 与第 19 章 §19.2。
  *
@@ -42,6 +41,7 @@ const STAGED = ARGS.has("--staged");
 const SCAN_DIR = "src";
 
 const SOURCE_EXT = /\.(?:ts|tsx)$/;
+/** @param {string} rel */
 const isTestFile = (rel) =>
   /\.test\.[cm]?[jt]sx?$/.test(rel) || rel.endsWith(".snap") || rel.includes("/__tests__/");
 
@@ -54,6 +54,7 @@ if (STAGED && !REPORT_ONLY) {
  * 增量档要扫的文件：本次暂存改动里落在扫描面（`src/**`）的源文件（不含测试）。
  * 读不到暂存清单 = 判据没跑成（fail-closed，退 2）。
  */
+/** @param {string} src */
 const stripImportsForFace = (src) => {
   const out = [];
   let inBlock = false;
@@ -82,6 +83,7 @@ const stripImportsForFace = (src) => {
 };
 
 /** 仅 import / 路径改名变化的文件不算「改动了函数」：目录搬迁不回头判存量长函数。 */
+/** @param {string} rel */
 function hasSubstantiveBodyChange(rel) {
   const status = spawnSync(
     "git",
@@ -161,7 +163,11 @@ const HINT_LINES = 300;
 const NEW_FUNCTION_LINES = 200;
 
 /** 全量档要判目标值 / 棘轮的改动面：相对合并基线的修改 + 新增 src 源文件（不含测试与 .d.ts）。 */
+/** @param {string | null} baseRef */
 function changedTargets(baseRef) {
+  if (!baseRef) {
+    return [];
+  }
   const modified = changedModifiedFiles(baseRef, [SCAN_DIR]) ?? [];
   const added = addedFiles(baseRef, [SCAN_DIR]) ?? [];
   return [...new Set([...modified, ...added])].filter(
@@ -204,6 +210,11 @@ function judgeTargetViolations(rel, baseRef, fns, out) {
   }
 }
 
+/**
+ * @param {string} dir
+ * @param {string[]} [out]
+ * @returns {string[]}
+ */
 function walk(dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
@@ -219,13 +230,16 @@ function walk(dir, out = []) {
   return out;
 }
 
+/** @param {string} p */
 const relOf = (p) =>
   p
     .split(path.sep)
     .join("/")
     .replace(`${ROOT.split(path.sep).join("/")}/`, "");
 
+/** @type {{rel:string,line:number,name:string,lines:number}[]} */
 const longFunctions = [];
+/** @type {string[]} */
 const targetItems = [];
 /* 扫描面：全量档 = src/** 全树；增量档（--staged）= 本次暂存改动里的那几份源文件；
    --report 恒走全量（人的盘点动作，要整张清单）。 */
@@ -264,6 +278,7 @@ for (const rel of sourceFiles) {
 
 longFunctions.sort((a, b) => b.lines - a.lines || a.rel.localeCompare(b.rel));
 
+/** @param {{rel:string,line:number,name:string,lines:number}} f */
 const fmt = (f) => `${f.lines} 行  ${f.rel}:${f.line}  ${f.name}`;
 
 /* ── 报告 / 判定 ────────────────────────────────────────── */
