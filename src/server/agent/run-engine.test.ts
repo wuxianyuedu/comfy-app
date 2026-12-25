@@ -137,6 +137,9 @@ async function seed(
   run: Partial<ProductionRun>,
 ) {
   const { rendered, ...rest } = content;
+  const shots = (rest.shots ?? []).map((shot) =>
+    isRecord(shot) ? { characterIds: ["c1"], duration: 3, ...shot } : shot,
+  );
   await productionRepository.upsertForUser(USER, {
     id: PROJ,
     title: "T",
@@ -146,7 +149,7 @@ async function seed(
     scriptMarkdown: rest.scriptMarkdown ?? "",
     scenes: [],
     characters: rest.characters ?? [],
-    shots: rest.shots ?? [],
+    shots,
     progress: { stage: "script", rendered: Boolean(rendered) },
   });
   const row = await productionRepository.getForUser(USER, PROJ);

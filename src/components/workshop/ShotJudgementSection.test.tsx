@@ -28,6 +28,7 @@ describe("ShotJudgementSection", () => {
   it("无判据问题时给可读说明", () => {
     const shot = makeShot({
       dialogue: "你好",
+      characterIds: ["c1"],
       duration: 3,
       prompt: "prompt A",
       description: "description A",
@@ -35,7 +36,7 @@ describe("ShotJudgementSection", () => {
     render(
       <ShotJudgementSection
         allShots={[shot]}
-        characters={[]}
+        characters={[{ id: "c1" }]}
         scenes={[{ id: "s1" }]}
         shot={shot}
       />,
