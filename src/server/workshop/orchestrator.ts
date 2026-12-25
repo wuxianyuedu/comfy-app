@@ -206,12 +206,6 @@ export async function startRun(
   };
 }
 
-/**
- * run 控制面四动词（pause / resume / approve / cancel）的 MCP 入口：转移裁决走
- * `runControlDecision`（与 tRPC `run.*` 同一出处），写回与界面操纵台同一份
- * `production.run` 列。approve / resume 转入 running 时在应用内宿主拉起引擎；
- * stdio 宿主拉不起（返回 engineKick=unavailable），由调用方改走 CLI / 界面推进。
- */
 export async function controlRun(
   id: string,
   verb: RunControlVerb,
@@ -241,6 +235,8 @@ export async function controlRun(
       wrote: false,
     };
   }
+  const mod = verb === "approve" ? await import("./change-request") : null;
+  await mod?.approveWorkshopRunPendingIfNeeded(state.projectId, current, "mcp");
   await writeProductionRun(state.projectId, decision.next);
   const action = planNextRunAction(toRunView(row ?? null), decision.next);
   const engineKick: EngineKick =
@@ -251,11 +247,8 @@ export async function controlRun(
 }
 
 /**
- * 执行前预估（只读）：按当前镜头数投影「这一集大概要跑多少次生成」，
- * 用与事后归集**同一把尺**（`estimateRunCost` 共享 `priceCounts`）折成费用。
- * 不写库、不起生成。每次生成的 GPU 秒 / API 次数由调用方给（本机 ComfyUI 档传 `localOnly`
- * ⇒ 费用如实落 null + 「本机 GPU，无按次成本」，不冒充 0 元 远端价）。
- * 生图次数含 gacha/reprompt 上界（`REVIEW_MAX_RETRY`，与自主 run 的收敛上限同口径）。
+ * 执行前预估（只读）：按当前镜头数投影本集生成次数与费用（与事后归集共用 estimateRunCost）；
+ * 生图次数含 gacha/reprompt 上界（REVIEW_MAX_RETRY）；不写库、不起生成，本机档按零按次成本如实落 null。
  */
 export async function estimateRun(
   id: string,
@@ -291,9 +284,7 @@ export async function estimateRun(
   return { estimate, imageGenerations, shotCount, videoGenerations };
 }
 
-export async function deleteSession(id: string) {
-  return repo.deleteSession(id);
-}
+export const deleteSession = (id: string) => repo.deleteSession(id);
 
 export { setMeta } from "./orchestrator-visual-bible";
 

@@ -6,7 +6,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
 
-import { normalizeFilmOutputSpec, type FilmOutputSpec } from "~/lib/film/film-output";
+import { normalizeFilmOutputSpec } from "~/lib/film/film-output";
 import { jsonEquals } from "~/lib/production/json-equals";
 import {
   normalizeProjectWorkflowDefaults,
@@ -17,33 +17,10 @@ import type { Character, Scene, Shot } from "~/lib/workshop/types";
 import { production, project, user, workflowTemplate, type Production } from "~/server/db/schema";
 import { parseJsonColumn, type JsonColumnType } from "~/server/db/json-columns";
 import { workshopDb } from "./db";
+import { auditBridgeSave, bridgeContentOf } from "./production-bridge-audit";
+import type { SessionContent, WorkshopExecutor } from "./production-bridge-types";
 
-/** 事务执行者：`workshopDb` 本体或 `workshopDb.transaction` 回调里的那条连接
- *  （都从签名派生，不手写；与 `~/lib/core/repository-executor-types` 同一形状 ——
- *  本文件服务 MCP 纯 Node 进程，不能引 `~/lib/core` 的运行时模块，故在此按
- *  同口径派生一份）。
- *
- *  必须导出：它在公开签名 `ensureProductionProject.executor` 里被引用，typedoc
- *  只收「从入口可达且带 export」的符号——不导出会让 API 文档自检报
- * 「referenced … but not included」（修法先例）。 */
-export type WorkshopExecutor =
-  | typeof workshopDb
-  | Parameters<Parameters<typeof workshopDb.transaction>[0]>[0];
-
-/** 会话里「属于界面真值」的内容面：绑定后由 production 承载。 */
-export type SessionContent = {
-  characters: Array<Character>;
-  logline: string;
-  negativeExtra: string;
-  output: FilmOutputSpec;
-  scenes: Array<Scene>;
-  scriptMarkdown: string;
-  shots: Array<Shot>;
-  title: string;
-  tone: string;
-  type: string;
-  visualBible: string;
-};
+export type { SessionContent, WorkshopExecutor } from "./production-bridge-types";
 
 // JSON 列只判「是数组」这一层（元素形状由写入端保证，读侧 draft-integrity 判；
 // 认不出就丢等于静默删数据），非数组回落 []。
@@ -243,6 +220,12 @@ export async function writeContentToProduction(
   baseline?: SessionContent,
 ): Promise<void> {
   const exec = executor ?? workshopDb;
+  const existingRows = await exec
+    .select()
+    .from(production)
+    .where(eq(production.id, projectId))
+    .limit(1);
+  const existingRow = existingRows[0];
   if (baseline === undefined) {
     const values = {
       id: projectId,
@@ -256,6 +239,12 @@ export async function writeContentToProduction(
         target: production.id,
         set: contentColumns(content, projectId),
       });
+    await auditBridgeSave({
+      after: content,
+      before: existingRow ? bridgeContentOf(existingRow) : null,
+      exec,
+      projectId,
+    });
     return;
   }
   const currentRows = await exec
@@ -274,21 +263,15 @@ export async function writeContentToProduction(
         ...contentColumns(content, projectId),
       })
       .onConflictDoNothing({ target: production.id });
+    await auditBridgeSave({
+      after: content,
+      before: null,
+      exec,
+      projectId,
+    });
     return;
   }
-  const currentContent: SessionContent = {
-    title: currentRow.title,
-    type: currentRow.type,
-    tone: currentRow.tone,
-    logline: currentRow.logline,
-    visualBible: currentRow.visualBible,
-    negativeExtra: currentRow.negativeExtra,
-    output: normalizeFilmOutputSpec(currentRow.output),
-    scriptMarkdown: currentRow.scriptMarkdown,
-    scenes: isSceneArray(currentRow.scenes) ? currentRow.scenes : [],
-    characters: isCharacterArray(currentRow.characters) ? currentRow.characters : [],
-    shots: isShotArray(currentRow.shots) ? currentRow.shots : [],
-  };
+  const currentContent: SessionContent = bridgeContentOf(currentRow);
   const patch = diffContentAgainstBaseline(baseline, content, currentContent);
   if (Object.keys(patch).length === 0) {
     return;
@@ -307,6 +290,13 @@ export async function writeContentToProduction(
     checked.output = parseJsonColumn("production.output", patch.output, projectId);
   }
   await exec.update(production).set(checked).where(eq(production.id, projectId));
+  await auditBridgeSave({
+    after: content,
+    before: currentContent,
+    patch,
+    exec,
+    projectId,
+  });
 }
 
 /** run 状态读取所需的最小列集（与 `~/lib/production/run-types` 的 `ProductionLike`

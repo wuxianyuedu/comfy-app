@@ -13,6 +13,7 @@ import type { LLMMessage } from "~/lib/llm/types";
 import { characterSchema, type Character } from "~/lib/workshop/types";
 import { buildCharacterNegative, buildCharacterPrompt } from "~/lib/workshop/prompt-builder";
 import type { Production } from "~/server/db/schema";
+import { writeAiContentPatch } from "~/server/lib/change-request";
 
 const CHARACTER_TEXT_FIELDS = [
   "name",
@@ -105,13 +106,15 @@ function buildRedoMessages(
   ];
 }
 
-async function applyCharacterCardRedo(
-  userId: string,
-  projectId: string,
-  characterId: string,
-  patchFields: Partial<Character>,
-  visualChanged: boolean,
-): Promise<void> {
+async function applyCharacterCardRedo(input: {
+  characterId: string;
+  patchFields: Partial<Character>;
+  projectId: string;
+  run: ProductionRun;
+  userId: string;
+  visualChanged: boolean;
+}): Promise<void> {
+  const { userId, projectId, run, characterId, patchFields, visualChanged } = input;
   await withProductionContentLock(projectId, async () => {
     const fresh = await productionRepository.getForUser(userId, projectId);
     if (!fresh) {
@@ -148,7 +151,13 @@ async function applyCharacterCardRedo(
     const nextList = freshList.map((item) =>
       isRecord(item) && item.id === characterId ? { ...item, ...next } : item,
     );
-    await productionRepository.patchContent(userId, projectId, { characters: nextList });
+    await writeAiContentPatch({
+      userId,
+      projectId,
+      run,
+      patch: { characters: nextList },
+      reason: "run.redo_character：AI 重做角色卡",
+    });
   });
 }
 
@@ -332,7 +341,14 @@ export async function execCharacterRedo(
     return { ok: false, error: `模型未返回可用的角色卡字段（${modeText}）` };
   }
   const visualChanged = visualFieldsChanged(action.mode, patchFields);
-  await applyCharacterCardRedo(userId, projectId, action.characterId, patchFields, visualChanged);
+  await applyCharacterCardRedo({
+    userId,
+    projectId,
+    run,
+    characterId: action.characterId,
+    patchFields,
+    visualChanged,
+  });
   return {
     ok: true,
     summary: `已${modeText}角色「${patchFields.name ?? current.name}」（rev 已自增，旧裁决失效）`,

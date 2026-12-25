@@ -266,6 +266,18 @@ export const auditLog = sqliteTable(
     userId: text("userId"),
     ip: text("ip"),
     meta: text("meta"),
+    /** FR-TM-04：结构化操作留痕（旧行这些列可为空，读侧按缺省回落）。 */
+    actorType: text("actorType"),
+    actorId: text("actorId"),
+    runId: text("runId"),
+    action: text("action"),
+    objectType: text("objectType"),
+    objectId: text("objectId"),
+    projectId: text("projectId"),
+    before: text("before"),
+    after: text("after"),
+    outcome: text("outcome"),
+    changeRequestId: text("changeRequestId"),
     createdAt: dateNotNull("createdAt")
       .notNull()
       .$defaultFn(() => new Date()),
@@ -274,5 +286,8 @@ export const auditLog = sqliteTable(
     index("audit_event_idx").on(t.event),
     index("audit_user_idx").on(t.userId),
     index("audit_created_idx").on(t.createdAt),
+    index("audit_project_idx").on(t.projectId),
+    index("audit_object_idx").on(t.objectType, t.objectId),
+    index("audit_actor_idx").on(t.actorType, t.actorId),
   ],
 );

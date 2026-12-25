@@ -65,6 +65,8 @@ export type ProductionRun = RunFilmOptions & {
   reviewedCharacterRev: Record<string, number>;
   /** 每个镜头「上次被本 run 评审通过并定稿」时的 rev 快照。当前 rev > 快照 → 该镜需（再）评审。 */
   reviewedShotRev: Record<string, number>;
+  /** 本次 run 的稳定标识（FR-TM-04）：AI 变更单与审计流水用 runId 关联到具体哪次执行。 */
+  runId: string;
   /** 已完成的剧本评审轮数（与镜头 `reviewAttempts` 同口径：达上限保留、停止返工）。 */
   scriptReviewAttempts: number;
   /**
@@ -180,6 +182,7 @@ export const DEFAULT_PRODUCTION_RUN: ProductionRun = {
   ...DEFAULT_RUN_FILM_OPTIONS,
   status: "idle",
   approvalMode: "stage",
+  runId: "",
   stage: "script",
   goal: "",
   awaitingStage: null,
@@ -233,6 +236,7 @@ export function normalizeProductionRun(raw: unknown): ProductionRun {
     ...normalizeRunFilmOptions(obj),
     status,
     approvalMode,
+    runId: stringOr(obj.runId),
     stage: isProductionStage(obj.stage) ? obj.stage : "script",
     goal: stringOr(obj.goal),
     awaitingStage: isProductionStage(obj.awaitingStage) ? obj.awaitingStage : null,

@@ -4,7 +4,6 @@ import { RBAC_ROLES, RBAC_SCOPE_TYPES } from "~/lib/auth/rbac";
 import { createTRPCRouter, authedProcedure } from "~/server/api/trpc";
 import { db } from "~/server/db";
 import { teamRoleAssignment } from "~/server/db/schema";
-import { audit } from "~/server/lib/audit";
 import { ensureTeamMember, findAssignment } from "~/server/lib/rbac-enforce";
 
 function normalizeScope(scopeType: string, scopeId: string): string {
@@ -54,39 +53,15 @@ export const rbacRouter = createTRPCRouter({
         userId: input.userId,
       });
     }
-    await audit(
-      "role_changed",
-      { headers: ctx.headers, session: { user: { id: ctx.user.id } } },
-      {
-        action: existing ? "role_updated" : "role_assigned",
-        actorId: ctx.user.id,
-        role: input.role,
-        scopeId,
-        scopeType: input.scopeType,
-        targetUserId: input.userId,
-      },
-    );
     return findAssignment(input.userId, input.scopeType, scopeId);
   }),
 
-  revokeRole: authedProcedure.input(revokeInput).mutation(async ({ ctx, input }) => {
+  revokeRole: authedProcedure.input(revokeInput).mutation(async ({ input }) => {
     const scopeId = normalizeScope(input.scopeType, input.scopeId);
     const existing = await findAssignment(input.userId, input.scopeType, scopeId);
     if (existing) {
       await db.delete(teamRoleAssignment).where(eq(teamRoleAssignment.id, existing.id));
     }
-    await audit(
-      "role_changed",
-      { headers: ctx.headers, session: { user: { id: ctx.user.id } } },
-      {
-        action: "role_revoked",
-        actorId: ctx.user.id,
-        role: existing?.role ?? "none",
-        scopeId,
-        scopeType: input.scopeType,
-        targetUserId: input.userId,
-      },
-    );
     return { removed: existing !== null };
   }),
 });

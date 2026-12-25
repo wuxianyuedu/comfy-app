@@ -1,8 +1,5 @@
-// AI 自主执行 run 的控制端点（Phase 6 地基）。run = 挂统一项目上的「AI 跑到成片」协调态（生命周期 + 审批
-// 粒度 + 每镜 rev 快照），落 `production.run` 列、由这里**单独写**（工坊自动保存不碰 run）。两视图（画布 /
-// 工坊）都是操纵台：start/pause/resume/approve/cancel + status。status 用纯规划器算下一步动作；
-// start/resume/approve 置 running 后 fire-and-forget 拉起 `advanceRunLoop`（推进到下一停点：点头/完成/
-// 失败/暂停），引擎自带兜底、不抛给调用方。
+// AI 自主执行 run 的控制端点：run 落 `production.run` 列、仅本路由写；start/pause/resume/approve/cancel
+// 与 status 共用 runControlDecision，running 后 fire-and-forget 拉起 advanceRunLoop（引擎自带兜底）。
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 
@@ -35,6 +32,7 @@ import {
   reviseScript,
 } from "~/server/agent/review";
 import { kickEngine, missingProductionError, applyControlMutation } from "./run-parts";
+import { runApproveProcedure } from "./run-approve";
 import { buildRunStartInput } from "./run-start-input";
 import { runScriptRevisionProcedures } from "./run-script-revisions";
 import { runCalibrationProcedure } from "./run-calibration";
@@ -168,20 +166,6 @@ export const runRouter = createTRPCRouter({
       }
       return { action: result.action, run: result.run };
     }),
-  /** 对某步点头放行（awaiting_approval → running）。 */
-  approve: authedProcedure
-    .input(z.object({ projectId: z.string().min(1) }))
-    .mutation(async ({ ctx, input }) => {
-      const result = await applyControlMutation(ctx.user.id, input.projectId, (current) =>
-        runControlDecision("approve", current),
-      );
-      if (result.wrote) {
-        kickEngine(ctx.user.id, input.projectId);
-      }
-      return { action: result.action, run: result.run };
-    }),
-
-  /** 取消整条自主执行。 */
   cancel: authedProcedure
     .input(z.object({ projectId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
@@ -472,4 +456,5 @@ export const runRouter = createTRPCRouter({
 
   ...runCalibrationProcedure,
   ...runVideoReviewProcedure,
+  ...runApproveProcedure,
 });

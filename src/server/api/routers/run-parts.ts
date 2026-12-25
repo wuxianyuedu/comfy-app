@@ -3,8 +3,24 @@ import { fireAndForget } from "~/lib/async/async-action";
 import { errorText } from "~/lib/error-message";
 import { logger } from "~/lib/core/logger";
 import { productionRepository } from "~/lib/core/repository-production";
-import { planNextRunAction, toRunView } from "~/lib/production/run-types";
+import { normalizeProductionRun, planNextRunAction, toRunView } from "~/lib/production/run-types";
 import type { ProductionRun, RunAction } from "~/lib/production/run-types";
+import { approvePendingChangesForProject } from "~/server/lib/change-request";
+
+/** run.approve 前置：仅在 awaiting_approval 时批准当前 run 的 pending 变更单。 */
+export async function approveRunPendingIfNeeded(userId: string, projectId: string): Promise<void> {
+  const row = await productionRepository.getForUser(userId, projectId);
+  const run = normalizeProductionRun(row?.run);
+  if (run.status !== "awaiting_approval") {
+    return;
+  }
+  await approvePendingChangesForProject({
+    userId,
+    projectId,
+    decidedBy: userId,
+    runId: run.runId.length > 0 ? run.runId : undefined,
+  });
+}
 
 /** fire-and-forget 拉起执行引擎推进 run（动态 import 解耦；引擎自带异常兜底，不外抛）。
  *  能 reject 的只剩动态 `import()` 本身（模块编译 / 加载失败）——fireAndForget 显式接住

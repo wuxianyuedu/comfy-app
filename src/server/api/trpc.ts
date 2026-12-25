@@ -16,6 +16,7 @@ import { userRepository } from "~/lib/core/repository";
 import { checkRateLimit } from "~/server/api/middleware/rate-limit";
 import { logger } from "~/server/lib/logger";
 import { enforceRbac } from "~/server/lib/rbac-enforce";
+import { auditTrpcMutation, prepareMutationAudit } from "~/server/lib/trpc-audit";
 import { createAppRuntimeLogger } from "~/lib/log/app-runtime-log";
 
 const trpcRuntimeLog = createAppRuntimeLogger("trpc");
@@ -150,6 +151,28 @@ export function resetSlowQueryBuckets(): void {
   buckets.clear();
 }
 
+async function runMutationThenAudit<T extends { ok: boolean }>(params: {
+  headers: Headers;
+  path: string;
+  prepared: { before: Record<string, unknown> | null; projectId: string | null };
+  rawInput: unknown;
+  run: () => Promise<T>;
+  userId: string;
+}): Promise<T> {
+  const result = await params.run();
+  if (result.ok) {
+    await auditTrpcMutation({
+      headers: params.headers,
+      path: params.path,
+      userId: params.userId,
+      rawInput: params.rawInput,
+      result,
+      prepared: params.prepared,
+    });
+  }
+  return result;
+}
+
 const timingMiddleware = t.middleware(async ({ next, path, type }) => {
   const start = Date.now();
   // 本地单机应用（Tauri 壳 ↔ loopback server），不注入任何人为延迟：
@@ -225,7 +248,7 @@ export const authedProcedure = t.procedure
     });
     return next({ ctx });
   })
-  .use(async ({ ctx, next, type }) => {
+  .use(async ({ ctx, getRawInput, next, path, type }) => {
     if (type !== "mutation") {
       return next({ ctx });
     }
@@ -242,7 +265,16 @@ export const authedProcedure = t.procedure
         message: "写操作过于频繁，请稍后再试",
       });
     }
-    return next({ ctx });
+    const rawInput = await getRawInput();
+    const prepared = await prepareMutationAudit(rawInput);
+    return runMutationThenAudit({
+      headers: ctx.headers,
+      path,
+      prepared,
+      rawInput,
+      run: () => next({ ctx }),
+      userId: ctx.user.id,
+    });
   });
 
 /**

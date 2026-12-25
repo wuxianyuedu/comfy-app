@@ -3684,11 +3684,28 @@
 
 #### FR-TM-04 审批权限、操作审计日志、AI 改动变更单同通道
 
-- 状态：计划中
+- 状态：部分上线（服务端审计中间件、变更单内核、AI 内容写入拦截与只读查询已上线；界面、回滚与高风险写全量强制待接）
 - 需求：审批权限与操作留痕可追溯；AI 改动变更单写进既有审计 / 历史通道，不另建日志体系。
-- 行为与验收：每次落地改动可查改了哪些对象、旧值 / 新值、runId、审批人；审计条目与
-  变更单同一出口，可一键回滚（与 G-QA-VER 联动）。
-- 落点：`docs/product/team-architecture-roadmap.md` §4；实施单另立。
+- 行为与验收：
+  - 统一审计：`auditLog` 增结构化列（`actorType` / `actorId` / `runId` / `action` /
+    `objectType` / `objectId` / `projectId` / `before` / `after` / `outcome` / `changeRequestId`），
+    旧事件与 `meta` 保持兼容。`authedProcedure` 的 mutation 中间件自动记录 actor、对象与字段级
+    before/after（RBAC、run 五动作按事件名归类）；敏感输入脱敏、长文本截断；审计写入失败不阻塞主流程。
+    production REST 保存与工坊纯 Node 桥同样落结构化审计；工坊 run 启动生成 `runId`，审批与变更单
+    审计带 `runId`。
+  - AI 内容变更单：自主 run 的剧本、角色、分镜、剧本改写与角色文本重做经 `writeAiContentPatch`
+    写入 `changeRequest`；`stage` 模式先落 `pending`，批准前 `production` 保持旧值；`run.approve`
+    （含工坊 MCP `controlRun("approve")`）批量批准当前 run 的 pending 变更并写入 production；
+    驳回不改内容。`auto` 策略自动审批，同样保留 `change_requested` + `change_approved` 两条审计。
+  - 只读与审批面：`audit.list` 可按项目 / 对象 / actor / runId / 事件筛选；`changeRequest.list /
+    requestContent / approve / reject` 提供人工提案、查询与审批入口。
+  - 尚未完成（保持部分上线）：变更单回滚接口、界面入口、删除项目 / 覆盖定稿等高风险人工写强制走
+    变更单；工坊 MCP 直接写内容目前记入审计但未经变更单审批。
+- 落点：`src/server/db/schema-llm.ts`、`schema-team.ts`、`drizzle/0031_audit_change_request.sql`、
+  `src/server/lib/audit-core.ts`、`change-request-core.ts`、`change-request.ts`、`trpc-audit.ts`、
+  `src/server/api/trpc.ts`、`src/server/api/routers/audit.ts`、`change-request.ts`、`run.ts`、
+  `src/server/workshop/change-request.ts`、`production-bridge.ts`；
+  用例 `src/server/api/routers/change-request.test.ts`、`src/server/agent/run-engine.test.ts`。
 
 #### FR-TM-05 分享链接有效期 / 水印 / 下载权限
 

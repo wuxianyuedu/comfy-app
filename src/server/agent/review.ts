@@ -36,6 +36,8 @@ import {
 } from "~/lib/production/review-rubrics";
 import { applyReprompt, applyShotRedo } from "~/lib/production/sync";
 import { withProductionContentLock } from "~/lib/production/content-write-lock";
+import type { ProductionRun } from "~/lib/production/run-types";
+import { writeAiContentPatch } from "~/server/lib/change-request";
 import {
   VERDICT_SCHEMA,
   findRecord,
@@ -238,7 +240,11 @@ export async function reviewScript(
  * `scriptReview.revisions` 留档（人可回看/接管，AI 下轮从人改的版本继续）。没评过就拒改 ——
  * 「定向」来自评审意见，凭空改会退化成整篇重生成。
  */
-export async function reviseScript(userId: string, projectId: string): Promise<string> {
+export async function reviseScript(
+  userId: string,
+  projectId: string,
+  actor?: { run: Pick<ProductionRun, "approvalMode" | "runId"> },
+): Promise<string> {
   const row = await loadRow(userId, projectId);
   if (!row.scriptMarkdown.trim()) {
     throw new TRPCError({
@@ -281,8 +287,34 @@ export async function reviseScript(userId: string, projectId: string): Promise<s
    * 留档落独立 `scriptRevision` 行，不再挤 JSON 列的 3 条上限。 */
   await withProductionContentLock(projectId, async () => {
     const fresh = await loadRow(userId, projectId);
-    await scriptRevisionRepository.migrateLegacyRevisions(userId, projectId, fresh);
     const freshState = normalizeScriptReviewState(fresh.scriptReview);
+    const nextReview = {
+      review: freshState.review,
+      history: freshState.history,
+      humanVerdict: freshState.humanVerdict,
+      revisions: [],
+      ...(freshState.invalidatedAt === undefined
+        ? {}
+        : { invalidatedAt: freshState.invalidatedAt }),
+    };
+    if (actor === undefined) {
+      await productionRepository.patchContent(userId, projectId, {
+        scriptMarkdown: md,
+        scriptReview: nextReview,
+      });
+    } else {
+      const result = await writeAiContentPatch({
+        userId,
+        projectId,
+        run: actor.run,
+        patch: { scriptMarkdown: md, scriptReview: nextReview },
+        reason: "run.revise_script：AI 按评审意见改写剧本",
+      });
+      if (result.status === "pending") {
+        return;
+      }
+    }
+    await scriptRevisionRepository.migrateLegacyRevisions(userId, projectId, fresh);
     await scriptRevisionRepository.snapshot({
       projectId,
       userId,
@@ -292,18 +324,6 @@ export async function reviseScript(userId: string, projectId: string): Promise<s
         review: freshState.review,
         history: freshState.history,
         humanVerdict: freshState.humanVerdict,
-      },
-    });
-    await productionRepository.patchContent(userId, projectId, {
-      scriptMarkdown: md,
-      scriptReview: {
-        review: freshState.review,
-        history: freshState.history,
-        humanVerdict: freshState.humanVerdict,
-        revisions: [],
-        ...(freshState.invalidatedAt === undefined
-          ? {}
-          : { invalidatedAt: freshState.invalidatedAt }),
       },
     });
   });

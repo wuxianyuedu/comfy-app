@@ -4,7 +4,6 @@
 
 import { logger } from "~/lib/core/logger";
 import { shotLabel } from "~/lib/workshop/shot-label";
-import { productionRepository } from "~/lib/core/repository-production";
 import { completeLLM, completeLLMStructured, getLLMConfig } from "~/lib/llm/server";
 import { buildScriptMarkdownMessages } from "~/lib/llm/prompts";
 import { buildShotNegative, buildShotPrompt, type PromptMeta } from "~/lib/workshop/prompt-builder";
@@ -25,6 +24,7 @@ import {
 } from "~/lib/production/run-types";
 import { reviewScoreMean } from "~/lib/production/review-types";
 import { withProductionContentLock } from "~/lib/production/content-write-lock";
+import { writeAiContentPatch } from "~/server/lib/change-request";
 import { fixed } from "~/lib/number-format";
 import { displayValue } from "~/lib/display-value";
 import { reviewContent, reviewScript, reviseScript } from "~/server/agent/review";
@@ -57,8 +57,12 @@ export async function execScript(
   /* 慢 IO 在锁外；写回内容列在 per-project 锁内串行化（ISSUE #3850），避免与
    * 其他写者（工坊保存/评审/人工裁决/生图回写等）并发覆盖整列。 */
   await withProductionContentLock(projectId, async () => {
-    await productionRepository.patchContent(userId, projectId, {
-      scriptMarkdown: md,
+    await writeAiContentPatch({
+      userId,
+      projectId,
+      run,
+      patch: { scriptMarkdown: md },
+      reason: "run.generate_script：AI 生成剧本",
     });
   });
   return { ok: true, summary: `已生成剧本（${md.length} 字）` };
@@ -67,6 +71,7 @@ export async function execScript(
 export async function execCharacters(
   userId: string,
   projectId: string,
+  run: ProductionRun,
   row: Production,
 ): Promise<ExecResult> {
   if (!row.scriptMarkdown.trim()) {
@@ -107,8 +112,12 @@ export async function execCharacters(
   }
   /* 慢 IO 在锁外；内容列写回在 per-project 锁内串行化（ISSUE #3850）。 */
   await withProductionContentLock(projectId, async () => {
-    await productionRepository.patchContent(userId, projectId, {
-      characters: created,
+    await writeAiContentPatch({
+      userId,
+      projectId,
+      run,
+      patch: { characters: created },
+      reason: "run.extract_characters：AI 提取角色卡",
     });
   });
   return {
@@ -300,7 +309,13 @@ export async function execStoryboard(
    * 指纹按本次规划所依据的剧本快照记录（与生成输入一致）。 */
   const digest = scriptDigestOf(row.scriptMarkdown);
   await withProductionContentLock(projectId, async () => {
-    await productionRepository.patchContent(userId, projectId, { shots });
+    await writeAiContentPatch({
+      userId,
+      projectId,
+      run,
+      patch: { shots },
+      reason: "run.plan_storyboard：AI 规划分镜",
+    });
   });
   // 记下「这次分镜是按哪版剧本拆的」：之后剧本变（AI 改写定稿 / 人手改）→
   // 规划器按指纹差把分镜重新纳入（#2478 ④ 的分镜联动）。
@@ -378,7 +393,7 @@ export async function execReviseScript(
 ): Promise<ExecResult> {
   let md: string;
   try {
-    md = await reviseScript(userId, projectId);
+    md = await reviseScript(userId, projectId, { run });
   } catch (error: unknown) {
     return { ok: false, error: errorMessage(error, "剧本定向改写失败") };
   }
