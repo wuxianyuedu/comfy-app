@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:CP936 字形登记判据(供 .githooks/pre-commit 的 D 组调用)
 /**
  * 判据：**会进 CI 日志的面**里，不许出现「CP936 编不出来、且没有登记替代」的字符。
  *
@@ -120,6 +119,10 @@ function collectFiles() {
  * @param {string} abs
  * @returns {Array<{line: number, ch: string}>}
  */
+/**
+ * @param {string} abs
+ * @param {(ch: string) => boolean} isBad
+ */
 function scanFile(abs, isBad) {
   const raw = readForScan(abs);
   if (raw === null) {
@@ -128,8 +131,9 @@ function scanFile(abs, isBad) {
   const hits = [];
   const lines = raw.split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {
-    for (const ch of lines[i]) {
-      if (ch.codePointAt(0) < 0x80) {
+    const line = lines[i] ?? "";
+    for (const ch of line) {
+      if ((ch.codePointAt(0) ?? 0) < 0x80) {
         continue;
       }
       if (!isBad(ch)) {
@@ -142,8 +146,9 @@ function scanFile(abs, isBad) {
 }
 
 /** 把一个字符写成「U+XXXX 字符」的样子，便于在终端里认。 */
+/** @param {string} ch */
 function label(ch) {
-  const cp = ch.codePointAt(0).toString(16).toUpperCase().padStart(4, "0");
+  const cp = (ch.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, "0");
   return `U+${cp} ${ch}`;
 }
 
@@ -153,6 +158,7 @@ async function main() {
     await import("../ci/ci-cp936-glyphs.mjs");
 
   /** 「不可编码 **且** 没登记」才算命中。 */
+  /** @param {string} ch */
   const isBad = (ch) => {
     if (GLYPH_KEPT.has(ch)) {
       return false;
@@ -167,7 +173,7 @@ async function main() {
      * 信息不丢）。逐个登记会让表随 emoji 家族一起涨 —— 而 CP936 的四字节区
      * 本来就不收这一段，于是每一个 emoji 都是「坏的」，那张表会长成一张
      * emoji 名录。口径是：**表收的是「有专门写法」的字符**，emoji 走通用兜底。 */
-    if (ch.codePointAt(0) >= 0x1_f0_00) {
+    if ((ch.codePointAt(0) ?? 0) >= 0x1_f0_00) {
       return false;
     }
     return !isCp936Encodable(ch);
