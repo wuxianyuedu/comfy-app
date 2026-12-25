@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:API 文档生成与自检(由平台侧 .cnb.yml 每日档调用,ISSUE #2231/#2537)
 /**
  * check-docs-api.cjs — API 文档（`docs/api/**`）的**生成 + 自检**判据（ISSUE #2231）。
  *
@@ -86,6 +85,7 @@ const TAG = "[docs-api]";
  * 这一格的 `[info]` 从前是裸 `console.log`，在平台日志里与「通过」同一种灰。 */
 const { gateFail, gatePass, gateSkip } = require("../ci/ci-log.mjs");
 /** 中间读数：不是判决，但也不是噪音（`[info]` 标签在色带里认得出）。 */
+/** @param {string} text */
 const info = (text) => {
   console.log(`[info] ${text}`);
 };
@@ -240,6 +240,7 @@ async function loadTypedocConfig() {
  */
 function rootNeedles(root) {
   /** 正则元字符转义（路径里的 `.` `(` 等一律按字面量匹配）。 */
+  /** @param {string} s */
   const esc = (s) => s.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
   const forms = new Set(
     [root, root.replaceAll("\\", "/"), root.replaceAll("/", "\\")].filter((v) => v !== ""),
@@ -363,6 +364,7 @@ function judgeTypedocTail(log) {
 }
 
 /** typedoc 生成失败时的取证与修法（话术与「退出码不可信」那条现场绑在一起）。 */
+/** @param {string} reason @param {string} [log] */
 function reportTypedocFailure(reason, log) {
   /* 诊断（「退出码不可信」那条注 + typedoc 自己的日志）**打在上面**，判决扫一眼就在
    * 最后一行 —— 三态出口的规矩是「一条判决一行」，而这里给读者的第一动作是「先跑一遍
