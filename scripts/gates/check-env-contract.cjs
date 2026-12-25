@@ -159,7 +159,7 @@ function nextPublicReads(source, file) {
       if (key === undefined) {
         continue;
       }
-      const index = matched.index ?? 0;
+      const index = matched.index;
       const line = source.slice(0, index).split(/\r?\n/).length;
       out.push({ file, key, line });
     }

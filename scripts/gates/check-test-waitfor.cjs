@@ -237,8 +237,10 @@ function main() {
     }
     const bad = [];
     for (const s of sites) {
-      if (s.legit) {
-        legit[/** @type {"dom"|"fake-timer"} */ (s.legit)]++;
+      if (s.legit === "dom") {
+        legit.dom++;
+      } else if (s.legit === "fake-timer") {
+        legit["fake-timer"]++;
       } else {
         bad.push(s);
       }
