@@ -12,7 +12,6 @@
 //
 // 纯逻辑（参数解析 / 调用构造 / 回包解析 / 展示与退码）拆在 agent-film-lib.mjs（同目录）；
 // 真实网络只在 main() 里发生，`--dry-run` 只打印将要发出的请求。
-// @ts-nocheck -- 对外 CLI 入口：一次跑到底的编排，读 tRPC 回包（形状由服务端路由决定）
 
 import { readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -60,6 +59,7 @@ export async function driveFilmRun(opts, deps) {
   /** 已打印过的日志时间戳，避免每次轮询重复输出。 */
   const seen = new Set();
   /** 打印 snapshot.run.log 里新增的执行日志条目（引擎每步一条；run.log 缺失时安全跳过）。 */
+  /** @param {any} snap 快照对象 */
   const flushLog = (snap) => {
     for (const step of snap?.run?.log ?? []) {
       if (!step || seen.has(step.ts)) {
@@ -191,6 +191,7 @@ export async function main(argv = process.argv.slice(2)) {
   }
 
   /** 全模式共用的一次 HTTP 调用：superjson / MCP 的体原样发出去。 */
+  /** @param {{url:string,method:string,body?:unknown}} call 请求参数 */
   const request = async (call) => {
     const res = await fetch(call.url, {
       method: call.method,
@@ -203,6 +204,7 @@ export async function main(argv = process.argv.slice(2)) {
     }
     return text ? JSON.parse(text) : null;
   };
+  /** @param {unknown} error 错误 @param {string} [label] 标签 */
   const fail = (error, label = "agent-film") => {
     process.stderr.write(`${label} 失败：${describeConnectionFailure(opts.url, error)}\n`);
     return 1;
@@ -305,6 +307,7 @@ export async function main(argv = process.argv.slice(2)) {
     );
     return 0;
   }
+  /** @param {string} line 输出行 */
   const log = (line) => process.stdout.write(`${line}\n`);
   try {
     const { snapshot, timedOut, polls } = await driveFilmRun(opts, { request, log });
