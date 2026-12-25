@@ -201,6 +201,7 @@ describe("advanceRunLoop · 自主链路出场角色与定妆照", () => {
             prompt: "霓虹下的小明与小红",
             description: "两人出场",
             characterIds: ["c1", "c2"],
+            duration: 3,
             rev: 0,
           },
         ],
@@ -229,6 +230,7 @@ describe("advanceRunLoop · 自主链路出场角色与定妆照", () => {
             prompt: "p",
             description: "d",
             characterIds: ["ghost"],
+            duration: 3,
             rev: 0,
           },
         ],
@@ -238,6 +240,36 @@ describe("advanceRunLoop · 自主链路出场角色与定妆照", () => {
     await advanceRunLoop(USER, PROJ);
     expect(synthesizeFirstFrame).not.toHaveBeenCalled();
     expect(normalizeProductionRun((await readRow())?.run).status).toBe("failed");
+  });
+
+  it("分镜时长之和为 0 ⇒ 逐镜生图在出图前阻断，run 落 failed 且日志写明原因", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    await seed(
+      {
+        scriptMarkdown: "# 剧本",
+        characters: [{ id: "c1", name: "小明" }],
+        shots: [
+          {
+            id: "a",
+            index: 0,
+            prompt: "p",
+            description: "d",
+            characterIds: ["c1"],
+            duration: 0,
+            rev: 0,
+          },
+        ],
+        rendered: true,
+      },
+      { status: "running", approvalMode: "auto", imageWorkflowId: "wf-img" },
+    );
+    await advanceRunLoop(USER, PROJ);
+    expect(synthesizeFirstFrame).not.toHaveBeenCalled();
+    const run = normalizeProductionRun((await readRow())?.run);
+    expect(run.status).toBe("failed");
+    expect(run.error).toContain("时长之和为 0");
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("时长之和为 0"));
+    warn.mockRestore();
   });
 
   it("定妆照生成失败 ⇒ logger.warn 带角色 id 与原因，run 日志保留失败行", async () => {

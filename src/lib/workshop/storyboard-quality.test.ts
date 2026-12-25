@@ -44,47 +44,96 @@ describe("checkStoryboardQuality", () => {
     expect(issues[0]?.index).toBe(1);
   });
 
-  it("只有「角色指向不到」带可阻断标记，其余问题仍只记日志", () => {
+  it("致命项带 blocking、提示项带 warning：角色引用不可达 / 时长为 0 / 提示词同描述", () => {
     const issues = checkStoryboardQuality({
       characterIds: [],
       shots: [{ characterIds: ["ghost"], description: "同一句", duration: 0, prompt: "同一句" }],
     });
     expect(issues.filter((i) => i.kind === "unknown-character")).toHaveLength(1);
-    expect(issues.filter((i) => i.kind === undefined)).toHaveLength(2);
+    expect(issues.find((i) => i.message.includes("不存在的角色 ghost"))).toMatchObject({
+      kind: "unknown-character",
+      severity: "blocking",
+    });
+    expect(issues.find((i) => i.message.includes("提示词与画面描述相同"))?.severity).toBe(
+      "warning",
+    );
+    expect(issues.find((i) => i.message.includes("时长之和为 0"))?.severity).toBe("blocking");
   });
 
-  it("台词超过语速预算时逐镜点名（ISSUE #5305），不阻断", () => {
+  it("没有分镜镜头 ⇒ 整表级 blocking，点名无分镜", () => {
+    const issues = checkStoryboardQuality({ characterIds: [], shots: [] });
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({ index: 0, severity: "blocking" });
+    expect(issues[0]?.message).toContain("没有分镜镜头");
+  });
+
+  it("全部镜头都没有关联角色 ⇒ blocking；只要有一镜带角色就不触发", () => {
+    const allEmpty = checkStoryboardQuality({
+      characterIds: ["c1"],
+      shots: [
+        { characterIds: [], duration: 3, prompt: "a" },
+        { characterIds: [], duration: 4, prompt: "b" },
+      ],
+    });
+    expect(allEmpty.find((i) => i.message.includes("全部镜头都没有关联角色"))?.severity).toBe(
+      "blocking",
+    );
+    const oneHasCharacter = checkStoryboardQuality({
+      characterIds: ["c1"],
+      shots: [
+        { characterIds: ["c1"], duration: 3, prompt: "a" },
+        { characterIds: [], duration: 4, prompt: "b" },
+      ],
+    });
+    expect(oneHasCharacter).toEqual([]);
+  });
+
+  it("台词超过语速预算时逐镜点名，仍是 warning", () => {
     const issues = checkStoryboardQuality({
-      characterIds: [],
-      shots: [{ dialogue: "一".repeat(70), duration: 10, prompt: "x" }],
+      characterIds: ["c1"],
+      shots: [{ characterIds: ["c1"], dialogue: "一".repeat(70), duration: 10, prompt: "x" }],
     });
     const text = issues.map((i) => i.message).join(" ");
     expect(text).toContain("第 1 镜");
     expect(text).toContain("超过 6 字/秒上限");
     expect(issues[0]?.index).toBe(1);
+    expect(issues[0]?.severity).toBe("warning");
   });
 
-  it("相邻镜景别同档/越轴时整表级点名（ISSUE #5308），不阻断", () => {
+  it("相邻镜景别同档/越轴时整表级点名，仍是 warning", () => {
     const issues = checkStoryboardQuality({
-      characterIds: [],
+      characterIds: ["c1"],
       shots: [
-        { axisSide: "left", duration: 3, prompt: "a", shotType: "medium" },
-        { axisSide: "right", duration: 3, prompt: "b", shotType: "medium" },
+        {
+          axisSide: "left",
+          characterIds: ["c1"],
+          duration: 3,
+          prompt: "a",
+          shotType: "medium",
+        },
+        {
+          axisSide: "right",
+          characterIds: ["c1"],
+          duration: 3,
+          prompt: "b",
+          shotType: "medium",
+        },
       ],
     });
     const text = issues.map((i) => i.message).join(" ");
     expect(text).toContain("景别同档");
     expect(text).toContain("越轴");
     expect(issues.every((i) => i.index === 0)).toBe(true);
+    expect(issues.every((i) => i.severity === "warning")).toBe(true);
   });
 
-  it("总时长与目标差一个量级时给出同量级提示", () => {
+  it("总时长与目标差一个量级时给出同量级提示，但不阻断", () => {
     const issues = checkStoryboardQuality({
-      characterIds: [],
-      shots: [{ duration: 300, prompt: "x" }],
+      characterIds: ["c1"],
+      shots: [{ characterIds: ["c1"], duration: 300, prompt: "x" }],
       targetDurationSec: 7,
     });
-    expect(issues.map((i) => i.message).join(" ")).toContain("不在同一量级");
+    expect(issues.find((i) => i.message.includes("不在同一量级"))?.severity).toBe("warning");
   });
 });
 
