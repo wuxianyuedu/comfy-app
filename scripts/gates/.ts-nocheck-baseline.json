@@ -60,11 +60,6 @@
       "reason": "提交门槛脚本:跨文件重复块扫描(供 .githooks/pre-commit 与 CI 调用)"
     },
     {
-      "path": "scripts/gates/check-comment-language.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:注释语言棘轮(供 .githooks/pre-commit 的 D 组调用)"
-    },
-    {
       "path": "scripts/gates/check-coverage-subdomain-thresholds.cjs",
       "kind": "判据执行者",
       "reason": "覆盖率门槛的**覆盖面**判据（供 .githooks/pre-commit 的 D0 与 pnpm check:all 调用）"
