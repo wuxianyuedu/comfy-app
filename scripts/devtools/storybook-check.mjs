@@ -359,7 +359,8 @@ function main() {
               diff: miss.length + ex.length,
             };
           })
-          .sort((a, b) => a.diff - b.diff)[0];
+          .sort((a, b) => a.diff - b.diff)
+          .at(0);
         violations.push(
           `${rel(story)} 的 ${arrayName}（轴 \`${axis}\`）与 ${rel(component)} 的 cva 对不上${
             described === undefined
