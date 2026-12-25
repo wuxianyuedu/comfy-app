@@ -19,7 +19,9 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 const read = (rel: string) => readFileSync(path.join(ROOT, rel), "utf8");
 
 const SPECS = read("docs/product/feature-specs.md");
-const RUN_SRC = read("src/server/api/routers/run.ts");
+const RUN_SRC = ["run.ts", "run-approve.ts"]
+  .map((file) => read(path.join("src/server/api/routers", file)))
+  .join("\n");
 const WORKSHOP_SRC = read("src/server/api/routers/workshop.ts");
 const CLI_SRC = ["agent-film-lib.mjs", "agent-film-review-lib.mjs", "agent-film-options-lib.mjs"]
   .map((file) => read(path.join("scripts/platform", file)))
