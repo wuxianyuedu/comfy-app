@@ -25,11 +25,6 @@
       "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
     },
     {
-      "path": "scripts/affected-tests/suspended-gate-tests.mjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**（同 `run-affected-tests.mjs` 口径）。"
-    },
-    {
       "path": "scripts/affected-tests/vitest-projects.cjs",
       "kind": "判据执行者",
       "reason": "门禁共用件：`vitest.config.ts` 的 projects 解析与 glob 引擎（被 scripts/check-*.cjs 调用，自己不判成败）"
