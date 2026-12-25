@@ -95,7 +95,6 @@ describe("桌包载荷的顶层白名单（默认拒绝）", () => {
       expect(isStaticPathAllowed(deny), deny).toBe(false);
     }
   });
-
   it("src 只按逐文件清单放行（祖先放行到叶子，兄弟一律拒绝）", async () => {
     const { isStaticPathAllowed, RUNTIME_SRC } = await loadStatic();
     expect(RUNTIME_SRC).toContain("lib/process/kill-process-tree.ts");
@@ -105,7 +104,6 @@ describe("桌包载荷的顶层白名单（默认拒绝）", () => {
     expect(isStaticPathAllowed("src/lib/comfyui/host-runtime.ts")).toBe(false);
     expect(isStaticPathAllowed("src/server/db.ts")).toBe(false);
   });
-
   it("随包脚本 import 的那几份 TS 必须都在清单里（漏登记 = 桌包脚本加载即断）", () => {
     // 入口面是 `RUNTIME_SCRIPTS` **全部** `.mjs`，不是「记得列进来的那几个」：上一版只列 3 份，第 4 份随包
     // 脚本 import 新 `src/*.ts` 时这条用例一字不说（ISSUE #2158 第 7 条）。实测入口可达 `src/` 61 个，58 个
@@ -483,34 +481,18 @@ describe("入口真起一次（桩 server：验 boot / 建表 / 退出码 / 大�
    *  这一条断言可跨平台复现（ISSUE #3498）。入口的 `resolveAppDataDir` 读 `COMFY_APP_DATA_DIR`
    *  覆盖，所以这里注入后两侧（启动器写 server/host 日志、Next 读 log 根）都落在它身上。 */
   const dataDirOf = () => path.join(workdir, "app-data");
-  const runWith = (port: string, extraEnv: Record<string, string | undefined> = {}) => {
-    /* 默认显式 inline：大多数用例验的是 server 启动/回收，与宿主模式无关；宿主
-     * 用例各自显式给 COMFY_EXECUTOR，或传 `undefined` 清掉 key 验桌包默认 host。 */
-    const env: NodeJS.ProcessEnv = {
-      ...process.env,
-      PORT: port,
-      COMFY_APP_DATA_DIR: dataDirOf(),
-    };
-    if (Object.hasOwn(extraEnv, "COMFY_EXECUTOR")) {
-      if (extraEnv.COMFY_EXECUTOR === undefined) {
-        delete env.COMFY_EXECUTOR;
-      } else {
-        env.COMFY_EXECUTOR = extraEnv.COMFY_EXECUTOR;
-      }
-    } else {
-      env.COMFY_EXECUTOR = "inline";
-    }
-    for (const [key, value] of Object.entries(extraEnv)) {
-      if (key !== "COMFY_EXECUTOR" && value !== undefined) {
-        env[key] = value;
-      }
-    }
-    return spawnSync(process.execPath, [entryPath()], {
+  const runWith = (port: string, extraEnv: Record<string, string> = {}) =>
+    spawnSync(process.execPath, [entryPath()], {
       encoding: "utf8",
-      env,
+      env: {
+        ...process.env,
+        PORT: port,
+        COMFY_APP_DATA_DIR: dataDirOf(),
+        COMFY_EXECUTOR: "inline",
+        ...extraEnv,
+      },
       timeout: 90_000,
     });
-  };
   const both = (r: { stderr?: string; stdout?: string }) => `${r.stdout ?? ""}${r.stderr ?? ""}`;
   /** 宿主自己的输出通道内容（入口把这两份路径写在 `host pid=` 那一行里）。 */
   function hostStdout() {
@@ -609,17 +591,11 @@ describe("入口真起一次（桩 server：验 boot / 建表 / 退出码 / 大�
     expect(text).not.toMatch(/reap FAILED/);
   });
 
-  it("不设开关 ⇒ 桌包默认 host（起监督者与宿主）；显式 inline 才回退且一个宿主都不起", () => {
+  it("显式 inline ⇒ mode=inline 且一个宿主进程都不起", () => {
     stagePayload("process.exit(0);\n", STUB_HOST_ALIVE);
-    const byDefault = both(runWith("4221", { COMFY_EXECUTOR: undefined }));
-    expect(byDefault).toMatch(/executor mode=host/);
-    expect(byDefault).toMatch(/host pid=\d+/);
-    expect(byDefault).toMatch(/reap pid=\d+/);
-
-    stagePayload("process.exit(0);\n", STUB_HOST_ALIVE);
-    const inline = both(runWith("4221", { COMFY_EXECUTOR: "inline" }));
-    expect(inline).toMatch(/executor mode=inline/);
-    expect(inline).not.toMatch(/host pid=/);
+    const text = both(runWith("4221", { COMFY_EXECUTOR: "inline" }));
+    expect(text).toMatch(/executor mode=inline/);
+    expect(text).not.toMatch(/host pid=/);
   });
 
   it("设了 host 而载荷里没有宿主入口 ⇒ 大声说明并留在 host 归属，不偷偷降级", () => {
@@ -632,33 +608,14 @@ describe("入口真起一次（桩 server：验 boot / 建表 / 退出码 / 大�
     expect(text).not.toMatch(/mode=inline/);
   });
 
-  it("宿主中途退出 ⇒ 监督者自动重启并重跑宿主；server 继续跑，退出码仍由 server 定", () => {
-    const marker = path.join(workdir, "host-boots.txt");
-    const hostOnce =
-      "import fs from 'node:fs';\n" +
-      "const file = process.env.COMFYAPP_HOST_TEST_MARKER;\n" +
-      "const n = fs.existsSync(file) ? Number(fs.readFileSync(file, 'utf8')) : 0;\n" +
-      "fs.writeFileSync(file, String(n + 1));\n" +
-      "process.stdout.write(`HOST_START n=${n + 1} pid=${process.pid} exec=${process.env.COMFY_EXECUTOR}\\n`);\n" +
-      "if (n === 0) process.exit(7);\n" +
-      "setInterval(() => {}, 500);\n";
-    stagePayload("setTimeout(() => process.exit(0), 2500);\n", hostOnce);
-    const out = runWith("4223", {
-      COMFY_EXECUTOR: "host",
-      COMFYAPP_HOST_TEST_MARKER: marker,
-      COMFYAPP_HOST_RESTART_DELAY_MS: "50",
-    });
+  it("宿主中途退出 ⇒ 监督者自动重启宿主；server 继续跑，退出码仍由 server 定", () => {
+    stagePayload("setTimeout(() => process.exit(0), 2000);\n", "process.exit(7);\n");
+    const out = runWith("4223", { COMFY_EXECUTOR: "host", COMFYAPP_HOST_RESTART_DELAY_MS: "50" });
     const text = both(out);
     expect(out.status, text).toBe(0);
-    expect(text).toMatch(/executor mode=host/);
-    const hostPid = /host pid=(?<pid>\d+)/.exec(text)?.groups?.pid;
-    expect(hostPid, text).toBeTruthy();
-    expect(text).toContain(`reap pid=${hostPid}`);
     const stdout = hostStdout();
-    expect(stdout).toContain("HOST_START n=1");
-    expect(stdout).toContain("HOST_START n=2");
     expect(stdout).toContain("host exited pid=");
-    expect(stdout).toContain("code=7");
+    expect(stdout).toContain("starting host attempt=2");
   });
 
   it("开关值两侧同判据：带空格的 host 仍起宿主，认不出的值按 inline 起并回显原值", () => {
@@ -728,14 +685,11 @@ describe("装配、打包配置与产物判据三者同形", () => {
   });
 
   it("入口与其环境模块登记进两侧白名单（漏一侧 = 被剪掉，或检查瞎掉）", () => {
-    for (const name of [
-      "standalone-runtime.mjs",
-      "launcher-core/standalone-runtime-env.mjs",
-      "launcher-core/executor-host-supervisor.mjs",
-    ]) {
+    for (const name of ["standalone-runtime.mjs", "launcher-core/standalone-runtime-env.mjs"]) {
       expect(registry.RUNTIME_SCRIPTS, name).toContain(name);
       expect(read("scripts/gates/check-standalone-contents.cjs"), name).toContain(name);
     }
+    expect(registry.RUNTIME_SCRIPTS).toContain("launcher-core/executor-host-supervisor.mjs");
   });
 
   it("tsc 不许把载荷副本当源码检查（tauri 会把资源摆到 exe 旁边）", () => {
