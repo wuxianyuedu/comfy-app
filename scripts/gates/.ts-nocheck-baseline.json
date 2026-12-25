@@ -275,11 +275,6 @@
       "reason": "纯 Node 运行入口：不在 Next 的模块图上，也不经 tsx"
     },
     {
-      "path": "scripts/storybook-checks/coverage-ledger.mjs",
-      "kind": "判据执行者",
-      "reason": "纯函数台账（与 scripts/devtools/storybook-check.mjs 同款：本仓的门禁脚本"
-    },
-    {
       "path": "scripts/ui-primitives/ui-primitives-engine.cjs",
       "kind": "判据执行者",
       "reason": "UI 基元复用判据的**文本引擎**（被 check-ui-primitives.cjs require，自己不判成败）"

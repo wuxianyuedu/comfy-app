@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 纯函数台账（与 scripts/devtools/storybook-check.mjs 同款：本仓的门禁脚本
 // 不走 tsc 的类型检查，判据由各自的契约测试守着）
 // 「哪些组件有故事」的台账（供 tests/storybook-component-coverage.test.ts 与
 // 门禁 scripts/devtools/storybook-check.mjs 共用）。
@@ -157,6 +156,7 @@ export const NO_STORY_REASON = new Map([
 export function collectStories(componentsRoot) {
   /** @type {string[]} */
   const out = [];
+  /** @param {string} dir */
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
@@ -218,6 +218,7 @@ export function componentTargetsOf(storyFile, source, repoRoot) {
 }
 
 /** 分母内的文件：`ui/` 下、不是故事、不是 `.test.*` 系列、不是 `use-*.ts`。 */
+/** @param {string} name */
 function isUiSurface(name) {
   if (name.endsWith(".stories.tsx")) {
     return false;
