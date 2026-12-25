@@ -274,6 +274,7 @@ export function useStoryboardPlanner(props: Props) {
           const full = await streamChat({
             messages: buildStoryboardMessages(scene, charNames, style?.name, {
               projectType: meta?.type,
+              tone: meta?.tone,
             }),
             /* onToken 不传即「无需逐 token 处理」（streamChat 内部 onToken?.() 调用） */
           });

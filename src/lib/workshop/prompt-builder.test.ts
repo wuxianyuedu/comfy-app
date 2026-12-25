@@ -61,4 +61,20 @@ describe("prompt-builder 视觉圣经与负面尾巴", () => {
     expect(buildCharacterNegative(character(), undefined, meta)).toContain("extra limbs");
     expect(buildShotNegative([character()], undefined, meta)).toContain("extra limbs");
   });
+
+  it("类型与基调作为固定前缀进镜头提示词：同剧本不同基调产出不同提示词", () => {
+    const shot = { description: "小满推门而入", shotType: "medium" as const };
+    const hot = buildShotPrompt(shot, scene, [character()], undefined, {
+      type: "short_video",
+      tone: "热血",
+    });
+    const daily = buildShotPrompt(shot, scene, [character()], undefined, {
+      type: "short_video",
+      tone: "日常",
+    });
+    expect(hot).not.toBe(daily);
+    expect(hot.split("\n")[0]).toBe("风格基调 | 类型：短视频；基调：热血");
+    expect(daily.split("\n")[0]).toBe("风格基调 | 类型：短视频；基调：日常");
+    expect(hot).toContain("画幅 | 按成片画幅统一");
+  });
 });

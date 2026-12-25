@@ -2761,11 +2761,15 @@
 
 #### FR-QA-01 剧本质量口径
 
-- 状态：**部分实现**——剧本评审改写闭环已在（`reviewScript` / `reviseScript`，评分维度结构 / 具象 / 基调一致 / 台词）；缺篇幅与重复判据、类型与基调进不了分镜与图像提示词、拆不出场景也不拦。
-- 需求：剧本要**能被下游自动拆出场景**，且类型 / 基调要真的进入后续提示词。
-- 行为与验收：① 生成的剧本能被拆出 `Scene[]`，拆不出即为不可用（不是警告了事）；
-  ② 改剧本的基调后重跑分镜，镜头描述随之改变（证明基调进了提示词
-  `src/lib/workshop/prompt-builder.ts`）；③ 无「长度失控 / 重复段落」的评审环节 ⇒ 本条未达标。
+- 状态：**已上线**——剧本评审闭环（`reviewScript` / `reviseScript`）与量表 `script-v2` 已落：在结构 / 具象 / 基调一致 / 台词之外新增**篇幅与节奏**（`lengthPacing`）、**重复度**（`repetition`）、**可拍性**（`filmability`）三维并作为硬维度；确定性分析（`src/lib/workshop/script-quality.ts`）先算 n-gram 段落 / 台词近重复、篇幅 / 场次 / 单场预算与拆场校验，作为评审分数上限并进入定向改写；类型 / 基调进入分镜系统消息、用户消息与逐镜提示词固定前缀；拆不出可用场景时在剧本阶段拦停并给出原因。
+- 需求：剧本要**能被下游自动拆出场景**，且类型 / 基调要真的进入后续提示词；评审要能判出篇幅失控与重复段落。
+- 行为与验收：
+  ① 生成的剧本能被拆出 `Scene[]`，拆场最小判据为「场数 >= 1 且每场有可视觉化动作描述」；
+  不满足时 `reviewScript` 判可拍性低分，run 规划器在剧本阶段返回 `awaiting_approval`（stage=`script`，原因含「剧本不可拆」），`execStoryboard` / 工坊 `buildStoryboard` 也直接拒绝，不再只等拆出 0 镜才报错；
+  ② 改剧本的类型 / 基调后重跑分镜，分镜系统消息 / 用户消息与 `buildShotPrompt` 固定前缀变化
+  （`src/lib/workshop/storyboard-prompt.ts`、`src/lib/workshop/prompt-builder.ts`；同一剧本标「热血」与「日常」产出的镜头提示词不同）；
+  ③ 一份后半段重复的剧本经 `reviewScript` 得到重复度低分（<= 2）并强制 `pass=false`，低分维度与「重复度低」缺陷进入 `reviseScript` 定向改写；篇幅失控（超长、场次过多、单场过长）同样由 `lengthPacing` 低分判出并进入改写；
+  ④ 确定性检查摘要随 `buildScriptReviewMessages` 交给模型，模型评分不得高于确定性上限；协作判据见 `src/lib/workshop/script-quality.test.ts`、`src/server/agent/review-script-quality.test.ts`、`src/server/agent/run-engine-script-quality.test.ts` 与分镜 / 提示词用例。
 
 #### FR-QA-02 角色一致性口径
 
