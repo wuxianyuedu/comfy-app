@@ -37,6 +37,8 @@ export type ShotInspectorProps = {
   channelLabel: string;
   /** 项目角色卡（判据提示的角色可达核对）。 */
   characters: unknown;
+  /** 当前项目归属集的目标时长（秒）；未设置时判据不显示时长偏差。 */
+  episodeTargetDurationSec?: number | null;
   /** 本条目的失败原因；undefined = 无错误。 */
   error: string | undefined;
   /** 本条抽卡进行中。 */
@@ -76,6 +78,7 @@ export const ShotInspector = (props: ShotInspectorProps) => {
     busyCount,
     channelLabel,
     characters,
+    episodeTargetDurationSec,
     error,
     gachaBusy,
     isLocal,
@@ -205,6 +208,7 @@ export const ShotInspector = (props: ShotInspectorProps) => {
           characters={characters}
           scenes={scenes}
           shot={shot}
+          targetDurationSec={episodeTargetDurationSec ?? null}
         />
       </Disclosure>
 

@@ -126,6 +126,7 @@ export const WorkshopStageViews = (props: WorkshopStageViewDeps) => {
     activeProjectId,
     cancelShotTask,
     characters,
+    episodeTargetDurationSec,
     closeScriptEditor,
     generateShot,
     generating,
@@ -219,6 +220,7 @@ export const WorkshopStageViews = (props: WorkshopStageViewDeps) => {
             <StageBoundary label="生图工具">
               <LazyShotStudio
                 characters={characters}
+                episodeTargetDurationSec={episodeTargetDurationSec}
                 meta={meta}
                 modelSelection={modelSelections.shot ?? { mode: "", model: "" }}
                 onCancelShot={(shot) => {

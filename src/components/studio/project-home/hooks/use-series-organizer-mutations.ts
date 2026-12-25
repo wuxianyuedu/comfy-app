@@ -180,7 +180,10 @@ export function useSeriesTreeMutations({
     renameEpisode: (id: string, title: string) => {
       updateEpisode.mutate({ id, title });
     },
-    updateEpisodeMeta: (id: string, patch: { coverUrl?: string | null; synopsis?: string }) => {
+    updateEpisodeMeta: (
+      id: string,
+      patch: { coverUrl?: string | null; synopsis?: string; targetDurationSec?: number | null },
+    ) => {
       updateEpisode.mutate({ id, ...patch });
     },
     deleteEpisode: (id: string) => {

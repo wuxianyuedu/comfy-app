@@ -197,7 +197,6 @@ describe("episode 列表 / 增改删", () => {
     expect(updated?.delivery).toMatchObject({ shotVersions: { s1: 2 }, subtitlePath: "f" });
     expect(updated?.title).toBe(ep.title);
   });
-
   it("他人季下的集 → FORBIDDEN", async () => {
     const s = await addSeries(otherCaller(), "别人的");
     const se = await addSeason(s.id, otherCaller());

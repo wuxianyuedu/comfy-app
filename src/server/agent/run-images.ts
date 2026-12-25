@@ -17,7 +17,9 @@ import {
   characterIdsOf,
   checkStoryboardQuality,
   shotSeedOf,
+  storyboardDurationReadout,
 } from "~/lib/workshop/storyboard-quality";
+import { targetDurationSecOfProject } from "./review-script-target";
 import {
   appendRunStep,
   markActionProcessed,
@@ -239,20 +241,24 @@ export async function execImages(
     return { ok: false, error: "缺少图类工作流（imageWorkflowId），无法逐镜生图" };
   }
   const shots = isShotArray(row.shots) ? row.shots : [];
+  const targetDurationSec = await targetDurationSecOfProject(projectId);
   /* 分镜质量口径：blocking 项在昂贵生图前阻断并逐条写明可行动原因，warning 项只记日志。 */
+  const shotInputs = shots.map((shot) => ({
+    axisSide: shot.axisSide,
+    characterIds: shot.characterIds,
+    description: shot.description,
+    dialogue: shot.dialogue,
+    duration: shot.duration,
+    prompt: shot.prompt,
+    screenDirection: shot.screenDirection,
+    shotType: shot.shotType,
+  }));
   const issues = checkStoryboardQuality({
     characterIds: characterIdsOf(row.characters),
-    shots: shots.map((shot) => ({
-      axisSide: shot.axisSide,
-      characterIds: shot.characterIds,
-      description: shot.description,
-      dialogue: shot.dialogue,
-      duration: shot.duration,
-      prompt: shot.prompt,
-      screenDirection: shot.screenDirection,
-      shotType: shot.shotType,
-    })),
+    shots: shotInputs,
+    targetDurationSec,
   });
+  const durationReadout = storyboardDurationReadout(shotInputs, targetDurationSec);
   if (issues.length > 0) {
     logger.warn(`分镜质量口径：${issues.map((issue) => issue.message).join("；")}`);
   }
@@ -311,7 +317,7 @@ export async function execImages(
   const doneCount = [...produced.values()].filter((p) => p.status === "done").length;
   const failedCount = want.size - doneCount;
   const skippedCount = shotIds.length - want.size;
-  const baseSummary = `逐镜生图：${doneCount} 成功${failedCount > 0 ? ` / ${failedCount} 失败` : ""}${skippedCount > 0 ? ` / ${skippedCount} 镜未批准已跳过` : ""}`;
+  const baseSummary = `逐镜生图：${doneCount} 成功${failedCount > 0 ? ` / ${failedCount} 失败` : ""}${skippedCount > 0 ? ` / ${skippedCount} 镜未批准已跳过` : ""}${durationReadout === null ? "" : `；${durationReadout.message}`}`;
   const runBase = markActionProcessed(run, view, { kind: "render_images", shotIds: [...want] });
   const runWithFailures = appendShotFailureSteps(runBase, shots, produced);
   return {

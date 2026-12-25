@@ -8,6 +8,7 @@ import { continuityIssues } from "~/lib/workshop/segments";
 import {
   characterIdsOf,
   checkStoryboardQuality,
+  storyboardDurationReadout,
   type ShotQualityInput,
 } from "~/lib/workshop/storyboard-quality";
 import type { Shot } from "~/lib/workshop/types";
@@ -22,6 +23,8 @@ export type ShotJudgementSectionProps = {
   scenes: unknown;
   /** 当前镜（只显示与它相关的问题）。 */
   shot: Shot;
+  /** 当前项目归属集的目标时长（秒）；设置后显示总时长与目标时长偏差。 */
+  targetDurationSec?: number | null;
 };
 
 /** Shot → 分镜质量判据的形状（缺字段当空，由纯函数自行跳过）。 */
@@ -43,11 +46,15 @@ export const ShotJudgementSection = ({
   characters,
   scenes,
   shot,
+  targetDurationSec = null,
 }: ShotJudgementSectionProps) => {
+  const shotInputs = allShots.map(qualityInputOf);
   const quality = checkStoryboardQuality({
     characterIds: characterIdsOf(characters),
-    shots: allShots.map(qualityInputOf),
+    shots: shotInputs,
+    targetDurationSec,
   });
+  const durationReadout = storyboardDurationReadout(shotInputs, targetDurationSec);
   const continuity = continuityIssues({
     characters,
     scenes,
@@ -63,12 +70,17 @@ export const ShotJudgementSection = ({
   /* checkStoryboardQuality 的 index 是 1 起镜号；0 是整表级，两者都与该镜相关。 */
   const currentNo = shotNumber(shot.index);
   const mine = quality.filter((issue) => issue.index === 0 || issue.index === currentNo);
-  if (mine.length === 0 && continuity.length === 0) {
+  if (mine.length === 0 && continuity.length === 0 && durationReadout === null) {
     return <p className="text-ink-muted text-2xs">当前镜未发现判据问题。</p>;
   }
 
   return (
     <div className="flex flex-col gap-1.5">
+      {durationReadout === null ? null : (
+        <Alert className="text-2xs block rounded-md px-2 py-1" variant="info">
+          {durationReadout.message}
+        </Alert>
+      )}
       {mine.map((issue, index) => (
         <Alert
           className="text-2xs block rounded-md px-2 py-1"

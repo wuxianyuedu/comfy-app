@@ -14,6 +14,9 @@ vi.mock("~/lib/workshop/character-portrait-client", () => ({
   generateRemotePortrait: vi.fn(),
   importPortraitFile: vi.fn(),
 }));
+vi.mock("~/components/workshop/hooks/use-episode-target-duration", () => ({
+  useEpisodeTargetDuration: () => null,
+}));
 
 const SCRIPT = "# 我的剧本\n场景一 小满出门";
 
