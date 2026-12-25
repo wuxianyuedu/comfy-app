@@ -9,6 +9,7 @@ import { useWorkshopBootstrapData, useWorkshopTaskRecovery } from "./use-worksho
 import { useWorkshopGeneration, type ShotProgressMap } from "./use-workshop-generation";
 import { useCharacterPortrait } from "./use-character-portrait";
 import { useWorkshopProductionSync } from "./use-workshop-production-sync";
+import { useEpisodeTargetDuration } from "./use-episode-target-duration";
 
 /* 拆件：控制器 / 抽取会话类型住 `-types`、抽取 hook 住 `-extract`。
  * 这里按原路径转出，`~/components/workshop/hooks/use-workshop-pipeline` 的导入面零改动。 */
@@ -62,6 +63,7 @@ export function useWorkshopPipeline(
     videoWorkflowId,
     workflowId,
   } = useWorkshopDraftState();
+  const episodeTargetDurationSec = useEpisodeTargetDuration(activeProjectId);
   /* 镜头进度的节流闸门（见 `~/components/ui/use-throttled-progress`）。 */
   const [rendered, setRendered] = React.useState(false);
   const [apiChannels, setApiChannels] = React.useState<ApiChannelsView | null>(null);
@@ -216,5 +218,6 @@ export function useWorkshopPipeline(
     adoptServerProduction,
     dismissServerChanged,
     activeProjectId,
+    episodeTargetDurationSec,
   };
 }

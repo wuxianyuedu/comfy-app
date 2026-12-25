@@ -25,6 +25,7 @@ export const WorkshopStageBody = ({ controller }: WorkshopStageBodyProps) => {
   const {
     /* 任务归属：这一屏的生成要落到哪个项目（镜头号在每条生成路径上现取） */
     activeProjectId,
+    episodeTargetDurationSec,
     tab,
     setTab,
     stageIndex,
@@ -184,6 +185,7 @@ export const WorkshopStageBody = ({ controller }: WorkshopStageBodyProps) => {
         characters={characters}
         clipDoneCount={clipDoneCount}
         closeScriptEditor={closeScriptEditor}
+        episodeTargetDurationSec={episodeTargetDurationSec}
         generateShot={generateShot}
         generating={generating}
         goToFilm={goToFilm}

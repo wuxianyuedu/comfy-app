@@ -45,6 +45,7 @@ const ShotInspectorPanel = ({
     busyCount: number;
     channelLabel: string;
     characters: Array<Character>;
+    episodeTargetDurationSec: number | null;
     error: string | undefined;
     gachaBusy: boolean;
     isLocal: boolean;
@@ -60,6 +61,7 @@ const ShotInspectorPanel = ({
     busyCount,
     characters,
     channelLabel,
+    episodeTargetDurationSec,
     error,
     gachaBusy,
     isLocal,
@@ -75,6 +77,7 @@ const ShotInspectorPanel = ({
       busyCount={busyCount}
       channelLabel={channelLabel}
       characters={characters}
+      episodeTargetDurationSec={episodeTargetDurationSec}
       error={error}
       gachaBusy={gachaBusy}
       isLocal={isLocal}
@@ -120,6 +123,7 @@ export const ShotStudio = (props: Props) => {
     shots,
     scenes,
     characters,
+    episodeTargetDurationSec = null,
     meta,
     styles,
     modelSelection,
@@ -262,6 +266,7 @@ export const ShotStudio = (props: Props) => {
                 busyCount,
                 characters,
                 channelLabel,
+                episodeTargetDurationSec,
                 error: errors[selectedShot.id],
                 gachaBusy: gachaAction.isBusy(selectedShot.id),
                 isLocal,

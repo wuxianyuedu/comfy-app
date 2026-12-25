@@ -128,6 +128,42 @@ export function checkStoryboardQuality(opts: {
   return issues;
 }
 
+/** 分镜总时长相对单集目标时长的偏差读数（目标未设时返回 null）。 */
+export type StoryboardDurationReadout = {
+  deviationPct: number;
+  deviationSec: number;
+  message: string;
+  targetSec: number;
+  totalSec: number;
+};
+
+function roundDuration(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+/** 目标时长与总时长的可读偏差；UI 质量面板与 run 摘要共用同一份文案。 */
+export function storyboardDurationReadout(
+  shots: ReadonlyArray<Pick<ShotQualityInput, "duration">>,
+  targetDurationSec?: number | null,
+): StoryboardDurationReadout | null {
+  if (typeof targetDurationSec !== "number" || !(targetDurationSec > 0)) {
+    return null;
+  }
+  const totalSec = roundDuration(
+    shots.reduce((sum, shot) => sum + Math.max(0, shot.duration ?? 0), 0),
+  );
+  const deviationSec = roundDuration(totalSec - targetDurationSec);
+  const deviationPct = Math.round((deviationSec / targetDurationSec) * 1000) / 10;
+  const sign = (value: number): string => (value > 0 ? "+" : "");
+  return {
+    deviationPct,
+    deviationSec,
+    message: `分镜总时长 ${totalSec}s / 目标 ${targetDurationSec}s（偏差 ${sign(deviationSec)}${deviationSec}s，${sign(deviationPct)}${deviationPct}%）`,
+    targetSec: targetDurationSec,
+    totalSec,
+  };
+}
+
 /**
  * 正式生图只消费已批准镜头。`approved === false` 才是未批准：历史镜头没有这个键，
  * 一律当已批准，避免升级后整批老分镜突然全部停住。

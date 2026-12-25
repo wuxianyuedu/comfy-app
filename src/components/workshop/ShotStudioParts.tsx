@@ -21,6 +21,8 @@ import { charactersById, findSceneById, findStyleBySlug } from "./shot-studio-he
 
 export type Props = {
   characters: Array<Character>;
+  /** 当前项目归属集的目标时长（秒）；用于判据提示里的总时长偏差读数。 */
+  episodeTargetDurationSec?: number | null;
   /** 项目元信息（类型 / 基调 / 视觉圣经 / 负面尾巴）：自动预填提示词时带入。 */
   meta?: PromptMeta;
   /** 本入口的模型选择（相关记录统一级联）：先模式（文生图 / 图像编辑…）再选模型；

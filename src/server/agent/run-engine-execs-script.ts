@@ -38,6 +38,8 @@ import {
   storyboardShotListSchema,
 } from "~/lib/workshop/storyboard-prompt";
 import { applyStoryboardContinuity } from "~/lib/workshop/storyboard-continuity";
+import { storyboardDurationReadout } from "~/lib/workshop/storyboard-quality";
+import { targetDurationSecOfProject } from "./review-script-target";
 import { characterListSchema, type Character, type Shot } from "~/lib/workshop/types";
 import type { Production } from "~/server/db/schema";
 
@@ -222,7 +224,10 @@ export async function execStoryboard(
   if (!sceneCheck.ok) {
     return { ok: false, error: `剧本不可拆：${sceneCheck.issues.join("；")}` };
   }
-  const cfg = await getLLMConfig();
+  const [cfg, targetDurationSec] = await Promise.all([
+    getLLMConfig(),
+    targetDurationSecOfProject(projectId),
+  ]);
   const meta = projectMeta(row);
   const promptMeta: PromptMeta = {
     ...meta,
@@ -253,6 +258,7 @@ export async function execStoryboard(
         projectType: meta.type,
         tone: meta.tone,
         styleName: run.styleSlug || undefined,
+        ...(targetDurationSec === null ? {} : { targetDurationSec }),
       }),
       storyboardShotListSchema,
     ),
@@ -325,9 +331,10 @@ export async function execStoryboard(
   });
   // 记下「这次分镜是按哪版剧本拆的」：之后剧本变（AI 改写定稿 / 人手改）→
   // 规划器按指纹差把分镜重新纳入（#2478 ④ 的分镜联动）。
+  const durationReadout = storyboardDurationReadout(shots, targetDurationSec);
   return {
     ok: true,
-    summary: `已规划 ${shots.length} 个镜头${plan.notice === "" ? "" : `；${plan.notice}`}`,
+    summary: `已规划 ${shots.length} 个镜头${durationReadout === null ? "" : `；${durationReadout.message}`}${plan.notice === "" ? "" : `；${plan.notice}`}`,
     run: { ...run, storyboardScriptDigest: digest },
   };
 }

@@ -19,6 +19,9 @@ vi.mock("~/lib/workshop/character-portrait-client", () => ({
   generateRemotePortrait: vi.fn(),
   importPortraitFile: vi.fn(),
 }));
+vi.mock("~/components/workshop/hooks/use-episode-target-duration", () => ({
+  useEpisodeTargetDuration: () => null,
+}));
 
 /** AI 侧写完之后的 production 行（6 场景 / 6 角色 / 19 镜的缩小版）。 */
 const AI_SCENES = [{ id: "sc1", heading: "场景1", shotCount: 1 }];
