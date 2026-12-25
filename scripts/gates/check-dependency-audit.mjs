@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本：依赖漏洞扫描（供 check:all 调用，判据见下方注释）
 /**
  * `check-dependency-audit.mjs` —— 依赖漏洞扫描门禁（ISSUE #1331）。
  *
@@ -79,7 +78,8 @@ const AS_JSON = argv.includes("--json");
  */
 const FIXTURE = (() => {
   const i = argv.indexOf("--fixture");
-  return i !== -1 && argv[i + 1] ? path.resolve(ROOT, argv[i + 1]) : null;
+  const v = i === -1 ? undefined : argv[i + 1];
+  return v ? path.resolve(ROOT, v) : null;
 })();
 
 // `--json` 是给管道读的，而 `runPnpmSync` 会把即将执行的命令行回显到**本进程的 stdout**
@@ -90,6 +90,7 @@ if (AS_JSON || FIXTURE) {
 }
 
 /** 记账键：`(包名, advisory id)`。 */
+/** @param {{ module_name?: string, id?: string | number }} advisory */
 export function advisoryKey(advisory) {
   return `${advisory.module_name}#${advisory.id}`;
 }
@@ -107,19 +108,21 @@ export function advisoryKey(advisory) {
  */
 export function collectBlocked(audit) {
   const advisories = audit?.advisories ?? {};
+  /** @type {Array<{key:string,module:string,advisoryId:string,severity:string,vulnerable:string,patched:string|null,paths:string[]}>} */
   const out = [];
   for (const raw of Object.values(advisories)) {
-    if (!BLOCKED_SEVERITIES.includes(raw?.severity)) {
+    const r = /** @type {any} */ (raw);
+    if (!BLOCKED_SEVERITIES.includes(r?.severity)) {
       continue;
     }
     out.push({
-      key: advisoryKey(raw),
-      module: raw.module_name,
-      advisoryId: String(raw.id),
-      severity: raw.severity,
-      vulnerable: raw.vulnerable_versions ?? "(未知)",
-      patched: raw.patched_versions ?? null,
-      paths: summarizePaths(raw.findings),
+      key: advisoryKey(r),
+      module: String(r.module_name ?? ""),
+      advisoryId: String(r.id ?? ""),
+      severity: String(r.severity ?? ""),
+      vulnerable: r.vulnerable_versions ?? "(未知)",
+      patched: r.patched_versions ?? null,
+      paths: summarizePaths(r.findings),
     });
   }
   // 稳定序：critical 在前、同严重级按包名 —— 输出与基线文件都不该随 registry 返回顺序漂。
@@ -128,6 +131,7 @@ export function collectBlocked(audit) {
 }
 
 /** 三级稳定序：严重级降序 → 包名升序 → advisory id 升序。 */
+/** @param {{severity:string,module:string,advisoryId:string}} a @param {{severity:string,module:string,advisoryId:string}} b */
 function compareBlocked(a, b) {
   const bySeverity =
     BLOCKED_SEVERITIES.indexOf(b.severity) - BLOCKED_SEVERITIES.indexOf(a.severity);
@@ -145,7 +149,9 @@ function compareBlocked(a, b) {
  * （实测读数，不是猜的：按 `" > "` 切会得到一整段没人看得懂的字符串）。这里按 `>` 切、
  * 丢掉那个 `.`，再用 ` > ` 拼回去，输出形态与仓库其它地方写引入链的惯例一致。
  */
+/** @param {any} findings */
 function summarizePaths(findings) {
+  /** @type {string[]} */
   const chains = [];
   for (const finding of findings ?? []) {
     for (const chain of finding?.paths ?? []) {
@@ -164,6 +170,7 @@ function summarizePaths(findings) {
   return dedupe(chains);
 }
 
+/** @template T @param {T[]} list */
 function dedupe(list) {
   return [...new Set(list)];
 }
@@ -171,8 +178,8 @@ function dedupe(list) {
 /**
  * 与基线对账。
  *
- * @param {Array<{key: string, severity: string, module: string}>} blocked 本轮命中
- * @param {{ruleVersion?: number, entries?: Array<{key: string, reason?: string}>} | null | undefined} baseline
+ * @param {Array<{key:string,module:string,advisoryId:string,severity:string,vulnerable:string,patched:string|null,paths:string[]}>} blocked 本轮命中
+ * @param {{ruleVersion?: number, entries?: Array<any>} | null | undefined} baseline
  *   `ruleVersion` 由 `main()` 自己比对（对不上就要求重记），本函数只读 `entries`，
  *   但类型上得带着它 —— 否则调用点原样传整份基线文件会被 excess-property 判成多余字段。
  */
@@ -218,7 +225,7 @@ export function runAudit({ cwd = ROOT, runner = runPnpmSync, fixtureFile = null 
     return {
       kind: "broken",
       detail: `pnpm 没起来：${result.error?.code ?? result.error ?? "无退出码"}`,
-      command: `${result.command} ${result.args.join(" ")}`,
+      command: `${result.command} ${(result.args ?? []).join(" ")}`,
     };
   }
   const text = String(result.stdout ?? "").trim();
@@ -241,6 +248,7 @@ export function runAudit({ cwd = ROOT, runner = runPnpmSync, fixtureFile = null 
   }
 }
 
+/** @param {unknown} text */
 function firstLine(text) {
   return String(text ?? "")
     .split(/\r?\n/)
@@ -255,6 +263,7 @@ function readBaseline() {
   return JSON.parse(fs.readFileSync(BASELINE_PATH, "utf8"));
 }
 
+/** @param {any[]} entries */
 function writeBaseline(entries) {
   fs.writeFileSync(
     BASELINE_PATH,
@@ -267,6 +276,7 @@ function writeBaseline(entries) {
  * 每条打：包名 + advisory id + 当前版本区间 + **有没有现成修复版**（这条决定走
  * 升级还是走 override，也决定它该不该进基线）+ 引入链示例。
  */
+/** @param {any[]} added */
 function printAdded(added) {
   console.error(
     `[dep-audit] 基线外新增 high/critical 漏洞 ${added.length} 条（规范 §13.5、ISSUE #1331）：`,
@@ -321,6 +331,7 @@ function main() {
     return 0;
   }
 
+  /** @type {any} */
   const baseline = readBaseline();
   if (baseline === null) {
     if (!UPDATE) {
@@ -386,12 +397,12 @@ function main() {
       printAdded(diff.added);
       return 1;
     }
-    const knownKeys = new Set(diff.known.map((b) => b.key));
-    const entries = baseline.entries
-      .filter((e) => knownKeys.has(e.key))
-      .map((e) => {
-        const hit = diff.known.find((b) => b.key === e.key);
-        return { ...e, severity: hit.severity, vulnerable: hit.vulnerable };
+    const knownKeys = new Set(diff.known.map((/** @type {any} */ b) => b.key));
+    const entries = /** @type {any[]} */ (baseline.entries ?? [])
+      .filter((/** @type {any} */ e) => knownKeys.has(e.key))
+      .map((/** @type {any} */ e) => {
+        const hit = diff.known.find((/** @type {any} */ b) => b.key === e.key);
+        return { ...e, severity: hit?.severity, vulnerable: hit?.vulnerable };
       });
     writeBaseline(entries);
     console.log(
