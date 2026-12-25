@@ -180,11 +180,6 @@
       "reason": "预算读数脚本的拆件分片：由 check-bundle-budget.cjs 静态 require，本身不判成败"
     },
     {
-      "path": "scripts/gates/scripts-typecheck-gate-parts.cjs",
-      "kind": "判据执行者",
-      "reason": "脚本档类型检查的拆件分片：由 check-scripts-typecheck.cjs 静态 require，本身不判成败"
-    },
-    {
       "path": "scripts/gates/doc-clause-executors.cjs",
       "kind": "判据执行者",
       "reason": "文档条款执行者判据的拆件分片：由 check-doc-references.cjs 静态 require，本身不判成败"
