@@ -130,16 +130,19 @@ export function collectBlocked(audit) {
   return out;
 }
 
-/** 三级稳定序：严重级降序 → 包名升序 → advisory id 升序。 */
-/** @param {{severity:string,module:string,advisoryId:string}} a @param {{severity:string,module:string,advisoryId:string}} b */
-function compareBlocked(a, b) {
+/**
+ * 三级稳定序：严重级降序 → 包名升序 → advisory id 升序。
+ * @param {{severity:string,module:string,advisoryId:string}} left
+ * @param {{severity:string,module:string,advisoryId:string}} right
+ */
+function compareBlocked(left, right) {
   const bySeverity =
-    BLOCKED_SEVERITIES.indexOf(b.severity) - BLOCKED_SEVERITIES.indexOf(a.severity);
+    BLOCKED_SEVERITIES.indexOf(right.severity) - BLOCKED_SEVERITIES.indexOf(left.severity);
   if (bySeverity !== 0) {
     return bySeverity;
   }
-  const byModule = a.module.localeCompare(b.module);
-  return byModule === 0 ? a.advisoryId.localeCompare(b.advisoryId) : byModule;
+  const byModule = left.module.localeCompare(right.module);
+  return byModule === 0 ? left.advisoryId.localeCompare(right.advisoryId) : byModule;
 }
 
 /**
