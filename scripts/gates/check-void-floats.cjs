@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:`void someFn(...)` 语句计数棘轮(供 .githooks/pre-commit 与 CI 调用)
 /**
  * src/lib 里 `void someAsyncFn(...)` 语句形式的**计数棘轮** —— 类型安全审查 src/lib 报告
  * H-6 条目的机器化收口。
@@ -72,8 +71,14 @@ const ts = require("typescript");
  */
 const RULE_VERSION = 1;
 
+/** @param {string} rel */
 const isTestFile = (rel) => /\.test\.[cm]?[jt]sx?$/.test(rel) || rel.includes("/__tests__/");
 
+/**
+ * @param {string} dir
+ * @param {string[]} [out]
+ * @returns {string[]}
+ */
 function collectFiles(dir, out = []) {
   const abs = path.join(ROOT, dir);
   if (!fs.existsSync(abs)) {
@@ -111,20 +116,20 @@ function collectFiles(dir, out = []) {
  */
 function countTree(sf) {
   let count = 0;
+  /** @param {import("typescript").Node} node */
   const visit = (node) => {
-    if (
-      ts.isExpressionStatement(node) &&
-      node.expression.kind === ts.SyntaxKind.VoidExpression &&
-      ts.isCallExpression(node.expression.expression)
-    ) {
-      const call = node.expression.expression;
-      // `void someFn().catch(...)`：链尾 `.catch` 是**显式**接管 rejection 的形态,
-      // 不属于「悄悄悬空」的病灶;跳过。`void someFn().finally(...)` 不接住
-      // rejection（`.finally` 只是"无论成败都跑"）,仍然计入。
-      const isCatchChain =
-        ts.isPropertyAccessExpression(call.expression) && call.expression.name.text === "catch";
-      if (!isCatchChain) {
-        count += 1;
+    if (ts.isExpressionStatement(node)) {
+      const expr = node.expression;
+      if (ts.isVoidExpression(expr) && ts.isCallExpression(expr.expression)) {
+        const call = expr.expression;
+        // `void someFn().catch(...)`：链尾 `.catch` 是**显式**接管 rejection 的形态,
+        // 不属于「悄悄悬空」的病灶;跳过。`void someFn().finally(...)` 不接住
+        // rejection（`.finally` 只是"无论成败都跑"）,仍然计入。
+        const isCatchChain =
+          ts.isPropertyAccessExpression(call.expression) && call.expression.name.text === "catch";
+        if (!isCatchChain) {
+          count += 1;
+        }
       }
     }
     ts.forEachChild(node, visit);
@@ -167,11 +172,13 @@ function readBaseline() {
   try {
     return JSON.parse(fs.readFileSync(BASELINE, "utf8"));
   } catch (error) {
-    console.error(`[void-floats] 基线文件损坏: ${error.message}`);
+    const msg = error instanceof Error ? error.message : String(error);
+    console.error(`[void-floats] 基线文件损坏: ${msg}`);
     process.exit(1);
   }
 }
 
+/** @param {Record<string, number>} files @param {number} total */
 function writeBaseline(files, total) {
   const payload = {
     generatedAt: new Date().toISOString().slice(0, 10),
@@ -183,8 +190,10 @@ function writeBaseline(files, total) {
   fs.writeFileSync(BASELINE, `${JSON.stringify(payload, null, 2)}\n`);
 }
 
+/** @param {any} [parsed] */
 function main(parsed) {
   const files = collectFiles(SCAN_DIR).sort();
+  /** @type {Record<string, number>} */
   const current = {};
   let total = 0;
   for (const rel of files) {
@@ -261,8 +270,8 @@ function main(parsed) {
     process.exit(1);
   }
 
-  const dropped = Object.entries(baseline.files)
-    .map(([rel, base]) => [rel, current[rel] ?? 0, base])
+  const dropped = Object.entries(/** @type {Record<string, number>} */ (baseline.files))
+    .map(([rel, base]) => /** @type {[string, number, number]} */ ([rel, current[rel] ?? 0, base]))
     .filter(([, cur, base]) => cur < base);
   if (dropped.length > 0) {
     const msg = `[void-floats] 检测到 ${dropped.length} 个文件下降,请收紧基线:\n  ${dropped

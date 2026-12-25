@@ -230,11 +230,6 @@
       "reason": "UI 基元复用棘轮（供 .githooks/pre-commit 调用）"
     },
     {
-      "path": "scripts/gates/check-void-floats.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:`void someFn(...)` 语句计数棘轮(供 .githooks/pre-commit 与 CI 调用)"
-    },
-    {
       "path": "scripts/gates/file-structure-rules.cjs",
       "kind": "判据执行者",
       "reason": "结构判据的**声明层**常量表(供 check-file-structure.cjs 与用例 import)"
