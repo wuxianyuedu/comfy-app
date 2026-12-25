@@ -180,6 +180,71 @@ const CODE_HINT: Record<number, string> = {
  * 说成「服务崩溃」会让人白查半小时（历史事故同源，见 `describeDownstreamExit`
  * 的注释），反过来则会把真故障说成设计内行为。
  */
+/** 壳在「自动重启耗尽」时推给主窗的事件名（Rust `SIDECAR_RESTART_EXHAUSTED_EVENT` 同一字面量）。 */
+export const SIDECAR_RESTART_EXHAUSTED_EVENT = "shell:sidecar-restart-exhausted";
+
+/** `shell:sidecar-restart-exhausted` 事件的载荷（Rust 侧 `report_sidecar_restart_exhausted` 发出）。 */
+export type SidecarRestartExhaustedNotice = {
+  attempts: number;
+  exitRecord: string;
+  lastExitCode: number | null;
+  reason: string;
+  shellLog: string;
+  totalBackoffMs: number;
+};
+
+/** 解析耗尽事件载荷；形状不对回 null（不把不可信的载荷展示给用户）。 */
+export function parseSidecarRestartExhaustedNotice(
+  payload: unknown,
+): SidecarRestartExhaustedNotice | null {
+  if (!isRecord(payload)) {
+    return null;
+  }
+  const o = payload;
+  if (
+    typeof o.attempts !== "number" ||
+    typeof o.reason !== "string" ||
+    o.reason === "" ||
+    typeof o.totalBackoffMs !== "number"
+  ) {
+    return null;
+  }
+  return {
+    attempts: o.attempts,
+    exitRecord:
+      typeof o.exitRecord === "string" && o.exitRecord !== ""
+        ? o.exitRecord
+        : "run/app-service-exit.json",
+    lastExitCode: typeof o.lastExitCode === "number" ? o.lastExitCode : null,
+    reason: o.reason,
+    shellLog:
+      typeof o.shellLog === "string" && o.shellLog !== ""
+        ? o.shellLog
+        : "log/current/shell/shell.log",
+    totalBackoffMs: o.totalBackoffMs,
+  };
+}
+
+/**
+ * 耗尽事件 → 消息中心可展示的标题与正文。
+ *
+ * 这是「服务已断」在界面上的可见出口：说清自动重启试了几次、原因是什么、
+ * 去哪里看，而不是只留一个状态栏红点。
+ */
+export function describeSidecarRestartExhausted(notice: SidecarRestartExhaustedNotice): {
+  body: string;
+  title: string;
+} {
+  return {
+    title: "应用服务已断开（自动重启失败）",
+    body:
+      `内嵌服务连续崩溃，壳已自动重启 ${notice.attempts} 次仍无法恢复，服务已断。\n` +
+      `原因：${notice.reason}\n` +
+      `排障入口：${notice.exitRecord} 与 ${notice.shellLog}（日志里 [sidecar] 行）。\n` +
+      "请关闭应用后重新启动一次；若反复出现，把上述文件与 log/nextjs/ 带上排查。",
+  };
+}
+
 export function describeAppServiceExit(record: AppServiceExitRecord): AppServiceExitNotice {
   /* 技术摘要对所有分支都一样（「这一次具体是什么结束的」与成因分档正交），
    * 因此在这里算一次、由每个分支带上，而不是让七个分支各写一遍。
@@ -223,7 +288,9 @@ export function describeAppServiceExit(record: AppServiceExitRecord): AppService
     case "sidecar": {
       return {
         why: `内嵌的本地服务已终止${record.code === null ? "" : `（退出码 ${record.code}）`}`,
-        action: "关掉应用窗口重新启动一次；若反复出现，把 log/nextjs/ 带上排查",
+        action:
+          "壳会在服务退出后自动按退避重启；若界面提示自动重启失败，看 run/app-service-exit.json " +
+          "与 log/current/shell/shell.log，再关掉应用窗口重新启动一次；若反复出现，把 log/nextjs/ 一并带上排查",
         detail,
       };
     }

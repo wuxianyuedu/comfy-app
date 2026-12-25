@@ -45,11 +45,6 @@
       "reason": "提交门槛脚本：端口推导的跨语言一致性（供 .githooks/pre-commit / CI 调用）"
     },
     {
-      "path": "scripts/gates/check-branch-guard.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:master 分支提交守卫(供 .githooks/pre-commit 与 CI 调用)"
-    },
-    {
       "path": "scripts/gates/check-bundle-budget.cjs",
       "kind": "判据执行者",
       "reason": "bundle size budget（供 pnpm build 收尾与 pnpm check:bundle 调用）"
@@ -153,11 +148,6 @@
       "path": "scripts/gates/check-test-environment.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本:用例的环境档与「环境早退」形态(供 .githooks/pre-commit 调用)"
-    },
-    {
-      "path": "scripts/gates/check-test-sleep.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:测试层裸 sleep 的用量(供 .githooks/pre-commit 的 D 组调用)"
     },
     {
       "path": "scripts/gates/check-theme-colors.cjs",
