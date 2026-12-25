@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:标题行(页签栏)让位硬规则(供 .githooks/pre-commit 与 CI 调用)
 /**
  * 标题行让位门禁 —— 规范见 docs/standards/launch-and-build.md §5 与
  * docs/standards/12-代码组织与文件结构.md(反模式表)。
@@ -98,6 +97,11 @@ const POSITIONER_OPEN = /<[A-Za-z]+Primitive\.Positioner(?:\s|>|$)/;
 /** 锚定浮层交出可用区域的那一行（`useOverlayBoundary` 的唯一消费形状）。 */
 const COLLISION_BOUNDARY = /collisionBoundary=\{boundary \?\? undefined\}/;
 
+/**
+ * @param {string} dir
+ * @param {string[]} [out]
+ * @returns {string[]}
+ */
 function walk(dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
@@ -110,6 +114,7 @@ function walk(dir, out = []) {
   return out;
 }
 
+/** @param {string} p */
 const rel = (p) => p.split(path.sep).join("/");
 
 /* --staged：扫描面就是 SCAN_DIRS，未触及即跳过（见 §13.5.8.2）。 */
@@ -208,12 +213,14 @@ for (const dir of SCAN_DIRS) {
       .filter(({ line }) => !IMPORT_LINE.test(line) && TITLE_BAR_RENDER.test(line));
     if (renderLines.length && !CHROME_Z.test(text)) {
       const at = renderLines[0];
-      problems.push(
-        `${r}:${at.i + 1} 渲染标题行但没给 chrome 档层级（标题行会被整视口遮罩压住命中测试）\n` +
-          `    → ${at.line.trim()}\n` +
-          `    改用 TITLE_BAR_CHROME_CLASS（~/lib/full-screen-layer，= relative z-chrome）；` +
-          `几何让位（top-title-bar）只保证不被盖住，不保证可点`,
-      );
+      if (at) {
+        problems.push(
+          `${r}:${at.i + 1} 渲染标题行但没给 chrome 档层级（标题行会被整视口遮罩压住命中测试）\n` +
+            `    → ${at.line.trim()}\n` +
+            `    改用 TITLE_BAR_CHROME_CLASS（~/lib/full-screen-layer，= relative z-chrome）；` +
+            `几何让位（top-title-bar）只保证不被盖住，不保证可点`,
+        );
+      }
     }
   }
 }
