@@ -56,9 +56,9 @@ describe("resolveDownloadDir：三平台各落一档", () => {
         env: {},
         windowsDownloads: null,
       }),
-    ).toEqual({ path: "C:/Users/me/Downloads" });
+    ).toEqual({ path: String.raw`C:\Users\me\Downloads` });
     expect(resolveDownloadDir({ platform: "win32", home: "C:/Users/me", env: {} })).toEqual({
-      path: "C:/Users/me/Downloads",
+      path: String.raw`C:\Users\me\Downloads`,
     });
   });
 
@@ -70,7 +70,7 @@ describe("resolveDownloadDir：三平台各落一档", () => {
         env: {},
         windowsDownloads: String.raw`%UNKNOWN_VAR%\Downloads`,
       }),
-    ).toEqual({ path: "C:/Users/me/Downloads" });
+    ).toEqual({ path: String.raw`C:\Users\me\Downloads` });
   });
 
   it("macOS 用 ~/Downloads（系统默认，浏览器同样落这里）", () => {
