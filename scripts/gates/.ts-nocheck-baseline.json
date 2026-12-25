@@ -125,11 +125,6 @@
       "reason": "提交门槛脚本：`<FormField>` 的标签 ⇄ 控件接线棘轮（供 .githooks/pre-commit 的 D 组调用）"
     },
     {
-      "path": "scripts/gates/check-format.cjs",
-      "kind": "判据执行者",
-      "reason": "oxfmt 格式判据(判定型;执行者 = .githooks/pre-commit 的 D0(带 --staged)、GA .github/workflows/pr-gate.yml 的两格(带 --changed 的改动面档 + 不带旗标的全量档) 与 pnpm check:all(带 --changed),盘点出口 pnpm format:report(全量档只出清单))"
-    },
-    {
       "path": "scripts/gates/check-gate-executors.cjs",
       "kind": "判据执行者",
       "reason": "判据执行者台账（供 .githooks/pre-commit 的 D 组调用）"
