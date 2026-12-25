@@ -1634,37 +1634,63 @@ fn drain_pipes_bounded(
     (stdout, stderr)
 }
 
-/// 调 `scripts/reap-process.mjs`（非 TS 宿主的唯一命令行回收入口）。
+/// 构造「调 `node` 跑 `scripts/reap-process.mjs`」那条命令 —— **硬规则 3 成文例外的
+/// 唯一实现**（规范 `launch-and-build.md` §3.5）。
 ///
-/// **不自己拼 `taskkill` / `kill`**：平台判据只允许有一份，在
-/// `src/lib/process/kill-process-tree.ts`（命令行入口就是 reap-process.mjs）。
-/// 这里再写一遍，就是「各写各的、POSIX 上退化成单杀」那条老路的翻版。
-fn spawn_reaper(project_root: &str, pid: u32, deadline: std::time::Instant) {
-    if project_root.is_empty() || pid == 0 {
-        return;
-    }
+/// 为什么不经 `tauri-plugin-shell`：插件管的是「**它自己拉起的**子进程」，而这里是
+/// **执行一次回收脚本** —— 真正要杀的树（`node → pnpm → next → turbopack worker`，
+/// 或 sidecar 之下的那几层）不是插件的 `CommandChild`，插件也没有「跑一个脚本并等它
+/// 结束」这个能力。硬套只能把平台判据在 Rust 里再抄一遍，而那正是硬规则 3 禁止的。
+///
+/// `extra_args` 收调用方的差异（编排器那一路要 `--detach`，sidecar 那一路不要），
+/// `role` 只进「脚本不在场」的日志文案。
+///
+/// 返回 `None` = 回收脚本不在场（standalone 分发形态没有检出目录）；由调用方按各自
+/// 出口处理（sidecar 那一路另有 POSIX 树回收兜底，见 `lib.rs::reap_process_tree`）。
+pub(crate) fn reap_command(
+    project_root: &str,
+    pid: u32,
+    extra_args: &[&str],
+    role: &str,
+) -> Option<std::process::Command> {
     let script = std::path::Path::new(project_root)
         .join("scripts")
         .join("reap-process.mjs");
     if !script.is_file() {
         log::warn!(
-            "[ComfyAPP] 统一回收脚本不存在（{}），本次只靠 shell 插件回收编排器",
+            "[ComfyAPP] 统一回收脚本不存在（{}），本次只靠 shell 插件回收{role}",
             script.display()
         );
-        return;
+        return None;
     }
     let mut command = std::process::Command::new("node");
-    command
-        .arg(&script)
-        .arg(pid.to_string())
-        .arg("--force")
-        .arg("--detach");
+    command.arg(&script).arg(pid.to_string()).arg("--force");
+    for arg in extra_args {
+        command.arg(arg);
+    }
     #[cfg(windows)]
     {
         // 不弹控制台窗口（POSIX 上无此常量，故走 cfg 门控而不是运行时判据）。
         use std::os::windows::process::CommandExt;
         command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
+    Some(command)
+}
+
+/// 调 `scripts/reap-process.mjs`（非 TS 宿主的唯一命令行回收入口）。
+///
+/// **不自己拼 `taskkill` / `kill`**：平台判据只允许有一份，在
+/// `src/lib/process/kill-process-tree.ts`（命令行入口就是 reap-process.mjs）。
+/// 这里再写一遍，就是「各写各的、POSIX 上退化成单杀」那条老路的翻版。
+/// 命令构造与 `lib.rs::reap_process_tree` 共用 `reap_command`（硬规则 3 成文例外，
+/// 规范 §3.5）。
+fn spawn_reaper(project_root: &str, pid: u32, deadline: std::time::Instant) {
+    if project_root.is_empty() || pid == 0 {
+        return;
+    }
+    let Some(command) = reap_command(project_root, pid, &["--detach"], "编排器") else {
+        return;
+    };
     /* 预算来自调用方的**共享截止时刻**（ISSUE #4219）：退出路径上两段回收串行，
      * 各自独立预算的叠加会把关窗后的假死拉长到 20s 量级。 */
     let budget = deadline.saturating_duration_since(std::time::Instant::now());
@@ -2220,6 +2246,54 @@ mod tests {
             nextjs_log_dir("/proj"),
             root.join("log").join("current").join("nextjs")
         );
+    }
+
+    /// 硬规则 3 成文例外的形状判据（规范 §3.5）：回收补刀只经 `reap_command` 这一处
+    /// 构造命令，两个调用点（编排器 / sidecar）的差异只在 `extra_args` 与日志角色上，
+    /// 平台判据不在 Rust 里各写一遍。
+    #[test]
+    fn reap_command_shapes_node_invocation() {
+        let root = std::env::temp_dir().join(format!(
+            "comfy-reap-command-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("时钟早于 1970")
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(root.join("scripts")).expect("建临时 scripts 目录");
+        std::fs::write(
+            root.join("scripts").join("reap-process.mjs"),
+            "// 测试夹具\n",
+        )
+        .expect("写回收脚本夹具");
+        let root_str = root.to_string_lossy().to_string();
+
+        let command =
+            reap_command(&root_str, 4242, &["--detach"], "编排器").expect("脚本在场应能构造命令");
+        assert_eq!(command.get_program(), "node");
+        let args: Vec<String> = command
+            .get_args()
+            .map(|arg| arg.to_string_lossy().to_string())
+            .collect();
+        assert_eq!(
+            args,
+            vec![
+                root.join("scripts")
+                    .join("reap-process.mjs")
+                    .to_string_lossy()
+                    .to_string(),
+                "4242".to_string(),
+                "--force".to_string(),
+                "--detach".to_string(),
+            ]
+        );
+
+        /* 脚本不在场（standalone 分发形态 / 目录拼错）⇒ None：由调用方按各自出口处理，
+         * 而不是在这里 panic，也不是拼一条必然失败的命令去打日志。 */
+        assert!(reap_command("no-such-checkout-root", 4242, &[], "sidecar").is_none());
+
+        std::fs::remove_dir_all(&root).ok();
     }
 
     /// #3574 的回归判据：文件被清（编排器崩溃补做 / 退出归档的 `emptyDir`）之后，

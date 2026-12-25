@@ -376,9 +376,11 @@ describe("壳自编排：回收链", () => {
     const source = stripComments(read("scripts/reap-process.mjs"));
     expect(source).toContain('"--detach"');
     expect(source).toContain("wait: !detach");
-    // 与壳侧的调用形态必须一致：壳只传 --force --detach，不再自己拼命令。
+    // 与壳侧的调用形态必须一致：壳只传 `--force` 与 `--detach`，不再自己拼命令。
+    // 两个回收调用点共用 `reap_command`（硬规则 3 成文例外，规范 §3.5），编排器那一路
+    // 经 `extra_args` 带上 `--detach`。
     const rust = stripComments(read("src-tauri/src/shell_launch.rs"));
-    expect(rust).toMatch(/arg\("--detach"\)/);
+    expect(rust).toMatch(/&\["--detach"\]/);
   });
 
   it("壳自编排时给编排器挂 KILL_ON_JOB_CLOSE job（崩溃/硬杀也不留孤儿）", () => {
@@ -459,11 +461,17 @@ describe("壳自编排：能自起的判据与真起得来", () => {
 
   it("编排脚本路径拼接只有一处（启动器已移除，壳是唯一持有者）", () => {
     const rust = stripComments(read("src-tauri/src/shell_launch.rs"));
-    const occurrences = rust.match(/join\("scripts"\)/g) ?? [];
-    // shell_launch.rs 里出现三处 join("scripts")：orchestrator_script（脚本位置）、
-    // spawn_reaper（统一回收入口）、can_self_launch 的存在性检查 —— 都是「按项目根
-    // 拼一个脚本路径」的同一件事，改动时几处一起改。数量钉住是为了让「又多抄一份
-    // 路径拼接」这件事在评审里显形（而不是悄悄多一处会漂的副本）。
+    /* 只数**生产段**（尾部 `#[cfg(test)] mod tests` 之前的源码）：文件里另有
+     * 多处 `#[cfg(test)]` 挂在单个函数上，所以切分点必须是「模块级测试块」，
+     * 而不是第一次出现该属性的位置。测试夹具里造 `root.join("scripts")` 是本地
+     * 拼路径，不该让「生产代码多抄一份脚本路径」这件事被稀释。 */
+    const production = rust.split(/\n#\[cfg\(test\)\]\nmod tests/u)[0] ?? rust;
+    const occurrences = production.match(/join\("scripts"\)/g) ?? [];
+    // 生产段出现三处 join("scripts")：orchestrator_script（编排脚本位置）、
+    // reap_command（统一回收的唯一实现，两个调用点共用）、spawn_orchestrator
+    // （找不到编排器时的报错信息）—— 都是「按项目根拼一个脚本路径」的同一件事，
+    // 改动时几处一起改。数量钉住是为了让「又多抄一份路径拼接」这件事在评审里显形
+    //（而不是悄悄多一处会漂的副本）。
     // （Job Object 已改回壳内联实现，不再有 win_job.py 那条脚本路径。）
     expect(occurrences.length).toBe(3);
   });
