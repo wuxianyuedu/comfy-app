@@ -15,6 +15,7 @@ import { z } from "zod";
 import { createCallerFactory, createTRPCRouter, authedProcedure } from "~/server/api/trpc";
 import { runRouter } from "~/server/api/routers/run";
 import { missingProductionError } from "./run-parts";
+import { applyReviewImportPlan, type ImportErrorRecord } from "./review-package-import";
 import { projectRepository } from "~/lib/core/repository";
 import { productionRepository } from "~/lib/core/repository-production";
 import { logger } from "~/lib/core/logger";
@@ -26,11 +27,7 @@ import {
   reviewProjectFingerprint,
   rewriteArtifactUrls,
 } from "~/lib/review-package/review-doc";
-import {
-  collectReviewImportPlan,
-  parseReviewYaml,
-  type ReviewImportPlan,
-} from "~/lib/review-package/review-yaml";
+import { collectReviewImportPlan, parseReviewYaml } from "~/lib/review-package/review-yaml";
 import { buildReviewPackage } from "~/lib/review-package/review-package";
 import {
   projectPackageFileName,
@@ -114,143 +111,6 @@ function reviewAssetUrls(shotsRaw: unknown, charactersRaw: unknown): Array<strin
     }
   }
   return [...new Set(urls)];
-}
-
-type ReviewRunCaller = {
-  setHumanRating: (input: {
-    projectId: string;
-    rating: number;
-    shotId: string;
-  }) => Promise<unknown>;
-  setHumanVerdict: (input: {
-    kind: "character" | "shot";
-    note: string;
-    pass: boolean;
-    projectId: string;
-    targetId: string;
-  }) => Promise<unknown>;
-  setScriptHumanVerdict: (input: {
-    note: string;
-    pass: boolean;
-    projectId: string;
-  }) => Promise<unknown>;
-};
-type ImportErrorRecord = { id: string; message: string; section: string };
-type NoteClamp = (note: string, label: string) => string;
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-function createNoteClamp(notes: Array<string>): NoteClamp {
-  return (note, label) => {
-    if (note.length <= 200) {
-      return note;
-    }
-    notes.push(`${label} 的备注超过 200 字，已截断写回`);
-    return note.slice(0, 200);
-  };
-}
-
-async function applyScriptDecision(
-  run: ReviewRunCaller,
-  projectId: string,
-  script: ReviewImportPlan["script"],
-  clampNote: NoteClamp,
-  errors: Array<ImportErrorRecord>,
-): Promise<boolean> {
-  if (script.pass === null) {
-    return false;
-  }
-  try {
-    await run.setScriptHumanVerdict({
-      projectId,
-      pass: script.pass,
-      note: clampNote(script.note, "script"),
-    });
-    return true;
-  } catch (error) {
-    const message = errorMessage(error);
-    logger.warn({ projectId, error: message }, "review_package_script_write_failed");
-    errors.push({ section: "script", id: "script", message });
-    return false;
-  }
-}
-
-async function applyShotDecisions(
-  run: ReviewRunCaller,
-  projectId: string,
-  shots: ReviewImportPlan["shots"],
-  clampNote: NoteClamp,
-  errors: Array<ImportErrorRecord>,
-): Promise<{ ratings: number; verdicts: number }> {
-  let verdicts = 0;
-  let ratings = 0;
-  for (const shot of shots) {
-    if (shot.pass !== null) {
-      try {
-        await run.setHumanVerdict({
-          projectId,
-          kind: "shot",
-          targetId: shot.id,
-          pass: shot.pass,
-          note: clampNote(shot.note, `shot:${shot.id}`),
-        });
-        verdicts += 1;
-      } catch (error) {
-        const message = errorMessage(error);
-        logger.warn(
-          { projectId, shotId: shot.id, error: message },
-          "review_package_shot_verdict_failed",
-        );
-        errors.push({ section: "shots", id: shot.id, message });
-      }
-    }
-    if (shot.rating !== null) {
-      try {
-        await run.setHumanRating({ projectId, shotId: shot.id, rating: shot.rating });
-        ratings += 1;
-      } catch (error) {
-        const message = errorMessage(error);
-        logger.warn(
-          { projectId, shotId: shot.id, error: message },
-          "review_package_shot_rating_failed",
-        );
-        errors.push({ section: "shots", id: shot.id, message });
-      }
-    }
-  }
-  return { verdicts, ratings };
-}
-
-async function applyCharacterDecisions(
-  run: ReviewRunCaller,
-  projectId: string,
-  characters: ReviewImportPlan["characters"],
-  clampNote: NoteClamp,
-  errors: Array<ImportErrorRecord>,
-): Promise<number> {
-  let verdicts = 0;
-  for (const character of characters) {
-    try {
-      await run.setHumanVerdict({
-        projectId,
-        kind: "character",
-        targetId: character.id,
-        pass: character.pass ?? true,
-        note: clampNote(character.note, `character:${character.id}`),
-      });
-      verdicts += 1;
-    } catch (error) {
-      const message = errorMessage(error);
-      logger.warn(
-        { projectId, characterId: character.id, error: message },
-        "review_package_character_verdict_failed",
-      );
-      errors.push({ section: "characters", id: character.id, message });
-    }
-  }
-  return verdicts;
 }
 
 export const reviewPackageRouter = createTRPCRouter({
@@ -338,40 +198,14 @@ export const reviewPackageRouter = createTRPCRouter({
       const notes = [...plan.notes];
       const errors: Array<ImportErrorRecord> = [];
       const run = createCallerFactory(runRouter)(ctx);
-      const clampNote = createNoteClamp(notes);
-      const script = await applyScriptDecision(
-        run,
-        input.projectId,
-        plan.script,
-        clampNote,
+      const applied = await applyReviewImportPlan({
         errors,
-      );
-      const shotApplied = await applyShotDecisions(
-        run,
-        input.projectId,
-        plan.shots,
-        clampNote,
-        errors,
-      );
-      const characterVerdicts = await applyCharacterDecisions(
-        run,
-        input.projectId,
-        plan.characters,
-        clampNote,
-        errors,
-      );
-      return {
-        applied: {
-          script,
-          shotVerdicts: shotApplied.verdicts,
-          shotRatings: shotApplied.ratings,
-          characterVerdicts,
-        },
-        stale,
-        warning,
         notes,
-        errors,
-      };
+        plan,
+        projectId: input.projectId,
+        run,
+      });
+      return { applied, stale, warning, notes, errors };
     }),
 
   /** 导出整个项目包：画布项目 + 生产数据 + 引用到的产物目录 + manifest。 */
