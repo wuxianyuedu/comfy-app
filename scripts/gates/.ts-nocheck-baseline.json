@@ -5,11 +5,6 @@
   "whyPerEntry": "每条的 reason 是**判断**，不写「历史遗留」这类占位说法（判据按 MIN_REASON_CHARS 与占位词表拦）。它与源码那一行 `// @ts-nocheck -- <原因>` 必须同源：源码那次收敛了、台账还留着旧理由，等于这张表开始说假话。",
   "files": [
     {
-      "path": "scripts/affected-tests/affected-launch-duration-order.mjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
-    },
-    {
       "path": "scripts/affected-tests/run-affected-tests.mjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
