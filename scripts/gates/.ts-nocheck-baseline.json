@@ -135,11 +135,6 @@
       "reason": "提交门槛脚本:并发档位（it.concurrent / describe.concurrent）的使用面(供 .githooks/pre-commit 调用)"
     },
     {
-      "path": "scripts/gates/check-test-environment.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:用例的环境档与「环境早退」形态(供 .githooks/pre-commit 调用)"
-    },
-    {
       "path": "scripts/gates/check-theme-colors.cjs",
       "kind": "判据执行者",
       "reason": "主题色扫描（供 .githooks/pre-commit 与 CI 调用）"

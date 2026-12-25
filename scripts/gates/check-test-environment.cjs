@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:用例的环境档与「环境早退」形态(供 .githooks/pre-commit 调用)
 /**
  * 用例跑在哪个环境，不许靠**猜** —— 规范见 docs/standards/11-测试与可观测性.md §11.17。
  *
@@ -102,6 +101,7 @@ const EARLY_RETURN_RES = [
  * **变异测试当场证明它认不出自己最想认的那个形状**。换成 `""` 占位既挡住
  * 「注释里的示例代码」，又保住这一行的可匹配性。
  */
+/** @param {string} src */
 function stripCommentsAndStrings(src) {
   let out = "";
   let i = 0;
@@ -189,11 +189,13 @@ function stripCommentsAndStrings(src) {
  * 那一刻转身不看。消失容错的口径见 `gate-scan-read.cjs`（这一度是本文件自己的一份
  * `try { readdirSync } catch { return out }` —— 那一份把**所有**错误都吞掉）。
  */
+/** @param {string} dir */
 function walk(dir) {
   return walkForScan(dir, TEST_FILE_RE, { skipHiddenDirs: true });
 }
 
 /** 用例文件里声明的环境（文件头 `// @vitest-environment <name>`）。 */
+/** @param {string} text */
 function declaredEnv(text) {
   const m = /^\/\/\s*@vitest-environment\s+(?<env>\S+)\s*$/m.exec(text);
   return m ? (m.groups?.env ?? null) : null;
@@ -213,6 +215,7 @@ function projectGlobs() {
   return loadProjects(ROOT);
 }
 
+/** @param {string} p */
 function toPosix(p) {
   return p.split(path.sep).join("/");
 }
@@ -251,7 +254,7 @@ function main() {
     const rawLines = raw.split("\n");
     for (let i = 0; i < strippedLines.length; i += 1) {
       for (const re of EARLY_RETURN_RES) {
-        if (re.test(strippedLines[i])) {
+        if (re.test(strippedLines[i] ?? "")) {
           problems.push({
             rel,
             line: i + 1,
@@ -289,7 +292,9 @@ function main() {
    * 那两种情况都**不归本判据**（②③ 都是「两个来源有没有打架」的判据，
    * 配置自己有缝时报任何一条都会把人带偏）。
    */
+  /** @param {string} rel */
   function tierOf(rel) {
+    /** @type {string[]} */
     const hits = [];
     for (const [name, g] of tiers) {
       const included = matchesAny(rel, g.include);
@@ -298,7 +303,7 @@ function main() {
         hits.push(name);
       }
     }
-    return hits.length === 1 ? hits[0] : null;
+    return hits.length === 1 ? (hits[0] ?? null) : null;
   }
 
   /* ② 目录档与文件头**互相矛盾**。
