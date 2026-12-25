@@ -3,6 +3,9 @@
     "src/components/ui/form-rhf.tsx": {
       "reason": "仅 story 与单测覆盖的旧表单桥接组件；当前无生产入口引用，保留供 storybook 覆盖与后续接线决策"
     },
+    "src/lib/auth/rbac-client.ts": {
+      "reason": "FR-TM-03 RBAC 角色管理客户端包装；服务端矩阵与角色路由已上线，角色管理界面接入前仅单测直接引用"
+    },
     "src/lib/core/config.ts": {
       "reason": "配置类型契约模块，当前仅被单测与契约用例引用；生产读取改走深路径/端点派生，保留为历史契约"
     },

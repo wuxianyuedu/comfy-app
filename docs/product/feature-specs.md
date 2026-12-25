@@ -3661,11 +3661,24 @@
 
 #### FR-TM-03 RBAC 六角色与对象级权限
 
-- 状态：计划中
-- 需求：导演 / 编剧 / 美术 / 后期 / 制片 / 观察者六角色，按项目 / 系列与对象授权。
-- 行为与验收：角色矩阵与对象级授权表在团队基础阶段单列；无角色不能读 / 写越权对象；
-  与 G-BOARD 看板只读 controller（§17）不重复实现权限。
-- 落点：`docs/product/team-architecture-roadmap.md` §4；实施单另立。
+- 状态：部分上线（服务端 RBAC 矩阵与对象级强制已上线；身份入口 / 角色管理界面待接）
+- 需求：导演 / 编剧 / 美术 / 后期 / 制片 / 观察者六角色，对项目 / 集（含系列与剧本）/ 镜头（含成片与生成）/
+  资产 / 设置五类对象有「看 / 改 / 批 / 删」矩阵，且在一处强制。
+- 行为与验收：
+  - 角色矩阵 v1 入库：`docs/product/team-architecture-roadmap.md` §4.1（导演全权；编剧改集不改镜头；
+    美术 / 后期改镜头与资产、不改剧本；制片可批项目 / 集 / 镜头 / 资产与设置、不可删设置；观察者所有对象只看）。
+  - 服务端唯一强制点：`authedProcedure` 的 RBAC 中间件（`src/server/api/trpc.ts`）调用
+    `src/server/lib/rbac-enforce.ts`；对象级归属解析（项目 / 系列 / 集 / 镜头 / 资产归属人视为导演）收在同一辅助模块，
+    授权按最具体对象 → 上层对象 → 全局匹配，跨项目授权不顶替本项目。
+  - 无角色不能读 / 写越权对象：越权一律 `FORBIDDEN` 并写 `permission_denied` 审计；授予 / 变更 / 撤销角色写
+    `role_changed` 审计（`rbac.listAssignments` / `rbac.assignRole` / `rbac.revokeRole`）。
+  - 本机单用户路径保留：没有 `teamMember` 记录时继续走旧路径，不因 RBAC 被锁死；身份入口（登录 / 会话 /
+    当前成员解析）与角色管理界面仍待接入。
+  - 与 G-BOARD 看板只读 controller（§17）不重复实现权限。
+- 落点：`src/lib/auth/rbac.ts`、`src/lib/auth/rbac-client.ts`、`src/server/lib/rbac-enforce.ts`、
+  `src/server/db/schema-team.ts`、`src/server/api/routers/rbac.ts`、`src/server/api/trpc.ts`、
+  `src/server/lib/audit.ts`；用例 `src/lib/auth/rbac.test.ts`、`src/server/api/routers/rbac.test.ts`；
+  `docs/product/team-architecture-roadmap.md` §4.1；本单实施。
 
 #### FR-TM-04 审批权限、操作审计日志、AI 改动变更单同通道
 

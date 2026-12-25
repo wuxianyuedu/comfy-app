@@ -1,8 +1,6 @@
 /**
  * tests/helpers/test-db.ts — Drizzle 内存测试库（测试基建，不触碰 src 源码）。测试经 `vi.mock("~/server/db", () => ({ db: createTestDb() }))` 换成这里建的「内存 SQLite + Drizzle」实例，repository 与 tRPC ctx 共用同一实例、src 零改动，且用真实 Drizzle API，故改写能在集成测试里真跑。
- * `:memory:` 每文件新建（建表用 CREATE_SQL，与 schema.ts 对齐），测试间 `$reset()` 清空；同步门面 `$tables` / 六个 `seed*` 仍直接打 `Database`，兼容旧同步 seed 写法。
- * 走 `sqlite-proxy` 而非 `drizzle-orm/better-sqlite3`（ISSUE #2586）：后者把事务回调交给 better-sqlite3 的 `transaction()`，它**不等 promise** —— `await db.transaction(async (tx) => …)` 会在第一个 await 之前就 COMMIT，原子性静默失效。
- * 代理层 `SQLiteRemoteSession.transaction` 是 `await transaction(tx)`，`begin`/`commit`/`rollback` 走同一回调 ⇒ 同一份生产代码在测试宿主上拿到的是**真的**事务，而不是看着正常的空壳。 @module tests/helpers/test-db — Drizzle 内存测试库（测试基建，不触碰 src 源码） */
+ * `:memory:` 每文件新建（建表用 CREATE_SQL，与 schema.ts 对齐），测试间 `$reset()` 清空；同步门面 `$tables` / 六个 `seed*` 仍直接打 `Database`，兼容旧同步 seed 写法。走 `sqlite-proxy` 而非 `drizzle-orm/better-sqlite3`（原因见仓库历史）：后者把事务回调交给 better-sqlite3 的 `transaction()`，它**不等 promise** —— `await db.transaction(async (tx) => …)` 会在第一个 await 之前就 COMMIT，原子性静默失效；代理层 `SQLiteRemoteSession.transaction` 是 `await transaction(tx)`，`begin`/`commit`/`rollback` 走同一回调 ⇒ 生产代码在测试宿主上拿到的是**真的**事务，而不是空壳。 @module tests/helpers/test-db — Drizzle 内存测试库（测试基建，不触碰 src 源码） */
 import Database from "better-sqlite3";
 import { drizzle, type RemoteCallback, type SqliteRemoteDatabase } from "drizzle-orm/sqlite-proxy";
 import * as schema from "~/server/db/schema";
@@ -12,7 +10,6 @@ import {
   setJsonColumnRowValidator,
 } from "~/lib/sqlite/sqlite-json-columns";
 import { createJsonColumnRowValidator } from "~/server/db/json-column-read";
-
 import { isRecord, isUnknownArray } from "~/lib/is-record";
 
 export type Row = Record<string, unknown>;
@@ -55,7 +52,6 @@ const jsonColumns = new Set<string>([
   "contract",
   "subtitleTrack",
 ]);
-
 const TABLES = [
   "user",
   "session",
@@ -95,6 +91,8 @@ const TABLES = [
   "episode_asset",
   "characterProfile",
   "generationControl",
+  "teamMember",
+  "teamRoleAssignment",
 ];
 
 const CREATE_SQL = `
@@ -322,6 +320,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS episode_season_number_uniq ON episode (seasonI
 -- wt_user_name_uniq 已随 #5338 移除（在线/本地允许同名，唯一性由应用层承——
 -- publishToOnline 的 keyed mutex 内 find-or-create；migration 0016 删旧索引）。
 CREATE UNIQUE INDEX IF NOT EXISTS account_provider_account_user_uniq ON account (providerId, accountId, userId);
+CREATE TABLE IF NOT EXISTS teamMember (userId TEXT PRIMARY KEY, addedBy TEXT, createdAt TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS teamRoleAssignment (id TEXT PRIMARY KEY, userId TEXT NOT NULL, role TEXT NOT NULL, scopeType TEXT NOT NULL, scopeId TEXT NOT NULL DEFAULT '', assignedBy TEXT, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL);
 `;
 
 export type TestTables = {
