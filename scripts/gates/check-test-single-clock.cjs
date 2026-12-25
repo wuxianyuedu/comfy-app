@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本：测试层「一个用例一把时钟」（供 .githooks/pre-commit 的 D 组调用）
 /**
  * 「一个用例一把时钟」的形状判据 —— 规范见 docs/standards/11-测试与可观测性.md §11.14。
  *
@@ -141,6 +140,7 @@ function matchParen(masked, openIndex) {
  * 只取第一段会得到一段「体里没有函数」的区间，规则在那份文件上静默不响 —— 所以第一段
  * 之后紧跟 `(` 时必须把两段并起来（自测里那格就是钉这个）。
  */
+/** @param {string} masked */
 function testBodies(masked) {
   const bodies = [];
   const re = g(IT_OPEN_SRC);
@@ -169,6 +169,7 @@ function testBodies(masked) {
 }
 
 /** 枚举 `describe(...)` 的作用域区间。 */
+/** @param {string} masked */
 function describeScopes(masked) {
   const out = [];
   const re = g(DESCRIBE_OPEN_SRC);
@@ -184,6 +185,7 @@ function describeScopes(masked) {
 }
 
 /** 包住某个下标的**最内层** describe；没有就用整个文件区间（顶层）。 */
+/** @param {any[]} scopes @param {number} index @param {number} total */
 function innermostScope(scopes, index, total) {
   let best = null;
   for (const s of scopes) {
@@ -198,6 +200,7 @@ function innermostScope(scopes, index, total) {
 }
 
 /** 区间里某个模式的首个命中下标（在**切片**上找，再把偏移加回来）；没有返回 -1。 */
+/** @param {string} masked @param {{start:number,end:number}} range @param {string} src */
 function firstIn(masked, range, src) {
   const scoped = masked.slice(range.start, range.end + 1);
   const hit = new RegExp(src).exec(scoped);
@@ -205,6 +208,7 @@ function firstIn(masked, range, src) {
 }
 
 /** 区间里某个模式的全部命中下标（同上，切片法 —— 避开 `matchAll` 的游标坑）。 */
+/** @param {string} masked @param {{start:number,end:number}} range @param {string} src */
 function allIn(masked, range, src) {
   const scoped = masked.slice(range.start, range.end + 1);
   const re = g(src);
@@ -224,6 +228,7 @@ function allIn(masked, range, src) {
  * 用例**之前**的，按源文本算会把窗口收得比第一个用例还早 ⇒ 那种窗口改走 describe 归属
  * （见 scanFile 的规则 B）。少这一步，最危险的一档就永远不响。
  */
+/** @param {string} masked */
 function fakeWindows(masked) {
   const ons = allIn(masked, { start: 0, end: masked.length - 1 }, FAKE_ON_SRC);
   const offs = allIn(masked, { start: 0, end: masked.length - 1 }, FAKE_OFF_SRC);
