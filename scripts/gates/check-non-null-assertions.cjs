@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:非空断言 `!` 硬闸(供 .githooks/pre-commit 与聚合档调用)
 /**
  * src 生产代码非空断言 `!` **硬闸**（须为 0）—— 类型安全审查 src/lib 报告 Low 段的**扩展**。
  *
@@ -51,6 +50,7 @@ if (STAGED && !REPORT_ONLY) {
 
 const ts = require("typescript");
 
+/** @param {string} rel */
 const isTestFile = (rel) => /\.test\.[cm]?[jt]sx?$/.test(rel) || rel.includes("/__tests__/");
 
 /* ── 已登记的合法形态（正则捕获组 / drizzle 判据构造）────────────────────
@@ -135,6 +135,11 @@ function isLegitSite(rel, node) {
 }
 
 /** 递归收集 .ts/.tsx 文件(跳过测试与 .d.ts)。 */
+/**
+ * @param {string} dir
+ * @param {string[]} [out]
+ * @returns {string[]}
+ */
 function collectFiles(dir, out = []) {
   const abs = path.join(ROOT, dir);
   if (!fs.existsSync(abs)) {
@@ -170,8 +175,14 @@ function collectFiles(dir, out = []) {
  * @param {import("typescript").SourceFile} sf
  * @returns {number}
  */
+/**
+ * @param {import("typescript").SourceFile} sf
+ * @param {string} [rel]
+ * @returns {number}
+ */
 function countTree(sf, rel = "") {
   let count = 0;
+  /** @param {import("typescript").Node} node */
   const visit = (node) => {
     if (ts.isNonNullExpression(node) && !isLegitSite(rel, node)) {
       count += 1;
@@ -210,8 +221,10 @@ function countFor(rel, parsed) {
   );
 }
 
+/** @param {any} [parsed] */
 function main(parsed) {
   const files = collectFiles(SCAN_DIR).sort();
+  /** @type {Record<string, number>} */
   const current = {};
   let total = 0;
   for (const rel of files) {
