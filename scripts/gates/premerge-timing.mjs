@@ -79,14 +79,14 @@ export function recordTimingLedger(run, opts = {}) {
        * 账上留一格 null 让下一份读账的工具当场哑掉。 */
       entries: run.entries
         .filter(
-          (e) =>
+          (/** @type {any} */ e) =>
             e &&
             typeof e.label === "string" &&
             e.label !== "" &&
             Number.isFinite(e.ms) &&
             e.ms >= 0,
         )
-        .map((e) => ({ label: String(e.label), ms: Math.round(e.ms) })),
+        .map((/** @type {any} */ e) => ({ label: String(e.label), ms: Math.round(e.ms) })),
     })}\n`;
     fs.mkdirSync(dir, { recursive: true });
     fs.appendFileSync(path.join(dir, LEDGER_NAME), line, "utf8");
@@ -109,12 +109,14 @@ export function recordTimingLedger(run, opts = {}) {
  * @param {any} entries
  */
 export function formatTimingSummary(entries) {
-  const usable = (entries ?? []).filter((e) => e?.label && Number.isFinite(e.ms) && e.ms >= 0);
+  const usable = (entries ?? []).filter(
+    (/** @type {any} */ e) => e?.label && Number.isFinite(e.ms) && e.ms >= 0,
+  );
   if (usable.length === 0) {
     return "[premerge-timing] 这一跑没有逐格读数（快照没建 / 段全被跳过）\n";
   }
-  const total = usable.reduce((a, e) => a + e.ms, 0);
-  const sorted = [...usable].sort((a, b) => b.ms - a.ms);
+  const total = usable.reduce((/** @type {number} */ a, /** @type {any} */ e) => a + e.ms, 0);
+  const sorted = [...usable].sort((/** @type {any} */ a, /** @type {any} */ b) => b.ms - a.ms);
   const snapshot = sorted.filter((e) => e.label.startsWith("快照建树"));
   const rest = sorted.filter((e) => !e.label.startsWith("快照建树"));
   const lines = [
