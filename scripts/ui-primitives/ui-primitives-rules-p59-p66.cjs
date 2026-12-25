@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- UI 基元判据的规则表分片：P59 ~ P66（事件收口 / 分页 / 节流 / 忙碌位 / 轮询 …）
 /**
  * `ui-primitives-rules.cjs` 的规则表分片（ISSUE #1811）。
  *
@@ -17,7 +16,7 @@ const { stripCommentsCached, countNestedMinMax } = require("./ui-primitives-engi
 module.exports = {
   P59: {
     label: "视图 / 逻辑 / 服务端里手写数值夹取（应使用 ~/lib/clamp 的 clamp / clampInt）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 已用出口的文件跳过（换用出口即自动合规）。 */
       if (/from "~\/lib\/clamp"/.test(t2)) {
@@ -45,7 +44,7 @@ module.exports = {
    */
   P60: {
     label: "视图 / 逻辑 / 服务端里自写大写归一（应使用 ~/lib/upper-token 的 upperToken）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 已用出口的文件跳过（换用出口即自动合规）。 */
       if (/from "~\/lib\/upper-token"/.test(t2)) {
@@ -83,7 +82,7 @@ module.exports = {
   P61: {
     label:
       "视图 / 逻辑 / 服务端里裸写应用事件（应使用 ~/lib/app-events 的 emitAppEvent / subscribeAppEvent）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 已用出口的文件跳过（换用出口即自动合规）。 */
       if (/from "~\/lib\/app-events"/.test(t2)) {
@@ -121,7 +120,7 @@ module.exports = {
   P62: {
     label:
       "视图里自写「事件值 → 值回调」的改写样板（应使用 ~/lib/form-props 的 textHandler / checkedHandler）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 已用出口的文件跳过（换用出口即自动合规）。 */
       if (/from "~\/lib\/form-props"/.test(t2)) {
@@ -165,7 +164,7 @@ module.exports = {
   P63: {
     label:
       "自写分页 / 窗口切片的算术（应使用 ~/lib/page-window 的 tailPages / tailWindow / chunkRange）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 已用出口的文件跳过（换用出口即自动合规）。 */
       if (/from "~\/lib\/page-window"/.test(t2)) {
@@ -206,7 +205,7 @@ module.exports = {
   P64: {
     label:
       "把高频进度回调直接写进 state（应使用 ~/components/ui/use-throttled-progress 的 useThrottledProgress / useThrottledProgressMap / createThrottleGate）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 已用出口的文件跳过（换用出口即自动合规）。 */
       if (/from "~\/components\/ui\/use-throttled-progress"/.test(t2)) {
@@ -243,7 +242,7 @@ module.exports = {
   P65: {
     label:
       "把一次异步动作的忙碌位复位写在成功路径上（应使用 ~/components/ui/use-busy-action 的 useBusyAction）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 已用出口的文件跳过（换用出口即自动合规）。判据认「真实 import」而不是
        * 一处固定引号 / 路径写法：单引号、多行、相对路径、或直接调用了
@@ -311,7 +310,7 @@ module.exports = {
   P66: {
     label:
       "自建「同一时刻只跑一件」的重入闸门（应使用 ~/components/ui/use-reentrancy-lock 的 useReentrancyLock / createReentrancyLock）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 已用出口的文件跳过（换用出口即自动合规）。 */
       if (/from "~\/components\/ui\/use-reentrancy-lock"/.test(t2)) {
