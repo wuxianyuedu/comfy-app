@@ -190,7 +190,13 @@ export function resolveDownloadDir(
       return { path: configured };
     }
   }
-  return { path: path.join(home, "Downloads") };
+  /* 默认目录按**注入的 platform** 的路径规则拼，而不是宿主平台的 `path.join`：
+   * 单测在 Windows 宿主上跑 darwin / linux 档时，宿主实现会把 POSIX 的 home 拼成
+   * 反斜杠路径（`\Users\me\Downloads`）。`path.win32` / `path.posix` 各自不依赖宿主。
+   * 两个 join 都不能裸传（会被 `unbound-method` 判成「方法与对象分离」），包一层。 */
+  const defaultJoin = (base: string, leaf: string): string =>
+    platform === "win32" ? path.win32.join(base, leaf) : path.posix.join(base, leaf);
+  return { path: defaultJoin(home, "Downloads") };
 }
 
 /**
