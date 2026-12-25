@@ -139,6 +139,13 @@ export const COVERAGE_THRESHOLDS = {
     statements: 95,
     branches: 85,
   },
+  /* 分享令牌域（FR-TM-05）：HMAC 令牌签发/校验与预览水印滤镜构建。 */
+  "src/lib/share-token/**": {
+    lines: 90,
+    functions: 90,
+    statements: 90,
+    branches: 80,
+  },
   // 从「40/35/40/35」抬到实测值：仓储层（`repository-*.ts` 共 12 个模块，
   // 占本目录分母的绝对大头）此前**零覆盖**。补法不是逐个 mock，而是让测试
   // 走 `tests/helpers/test-db.ts` 的**内存 SQLite + 真 Drizzle** —— 这一层的
