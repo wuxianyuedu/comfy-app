@@ -28,9 +28,11 @@ export type ShotQualityInput = {
 /** 一条可读问题：index=0 是整表级，否则是镜号（1 起）。 */
 export type StoryboardIssue = {
   index: number;
-  /** 可阻断的问题种类：自主链路在昂贵生图前据此停住；其余问题只记日志。 */
+  /** 既有的未知角色标记；阻断判定统一看 `severity`。 */
   kind?: "unknown-character";
   message: string;
+  /** 自主 run 的逐镜生图闸：blocking 停止生图并落 failed，warning 只写日志。 */
+  severity: "blocking" | "warning";
 };
 
 /** 外来 `characters`（可能是 JSON 列）里的可用 id；只认非空字符串。 */
@@ -69,6 +71,7 @@ export function checkStoryboardQuality(opts: {
           index: no,
           kind: "unknown-character",
           message: `第 ${no} 镜引用了不存在的角色 ${id}`,
+          severity: "blocking",
         });
       }
     }
@@ -78,28 +81,47 @@ export function checkStoryboardQuality(opts: {
       issues.push({
         index: no,
         message: `第 ${no} 镜提示词与画面描述相同，未体现场景/角色/风格输入`,
+        severity: "warning",
       });
     }
     /* 台词语速预算（ISSUE #5305）：形状不对（无时长/无台词）由纯函数自行跳过。 */
     for (const message of dialogueBudgetIssues(shot)) {
-      issues.push({ index: no, message: `第 ${no} 镜${message}` });
+      issues.push({ index: no, message: `第 ${no} 镜${message}`, severity: "warning" });
     }
   });
 
+  if (shots.length === 0) {
+    issues.push({
+      index: 0,
+      message: "没有分镜镜头，无法进入逐镜生图",
+      severity: "blocking",
+    });
+    return issues;
+  }
+
+  if (shots.every((shot) => (shot.characterIds ?? []).length === 0)) {
+    issues.push({
+      index: 0,
+      message: "全部镜头都没有关联角色，分镜不可用",
+      severity: "blocking",
+    });
+  }
+
   /* 景别阶梯 + 轴线（ISSUE #5308）：跨相邻镜的整体判据，一条问题记在整表级（index 0）。 */
   for (const message of shotAxisIssues(shots)) {
-    issues.push({ index: 0, message });
+    issues.push({ index: 0, message, severity: "warning" });
   }
 
   const total = shots.reduce((sum, shot) => sum + Math.max(0, shot.duration ?? 0), 0);
   if (total <= 0) {
-    issues.push({ index: 0, message: "镜头时长之和为 0，分镜不可用" });
+    issues.push({ index: 0, message: "镜头时长之和为 0，分镜不可用", severity: "blocking" });
   } else if (typeof targetDurationSec === "number" && targetDurationSec > 0) {
     const ratio = total / targetDurationSec;
     if (ratio < 0.2 || ratio > 5) {
       issues.push({
         index: 0,
         message: `镜头总时长 ${Math.round(total * 100) / 100}s 与目标 ${targetDurationSec}s 不在同一量级`,
+        severity: "warning",
       });
     }
   }

@@ -239,8 +239,7 @@ export async function execImages(
     return { ok: false, error: "缺少图类工作流（imageWorkflowId），无法逐镜生图" };
   }
   const shots = isShotArray(row.shots) ? row.shots : [];
-  /* 分镜质量口径：其余问题只记日志；「镜头指向不存在的角色」在自主链路升级为阻断——
-   * 角色引用不可达时定妆照/三视图/表演参考全取不到，再花分钟级生图只会产出无一致性保障的图。 */
+  /* 分镜质量口径：blocking 项在昂贵生图前阻断并逐条写明可行动原因，warning 项只记日志。 */
   const issues = checkStoryboardQuality({
     characterIds: characterIdsOf(row.characters),
     shots: shots.map((shot) => ({
@@ -257,11 +256,11 @@ export async function execImages(
   if (issues.length > 0) {
     logger.warn(`分镜质量口径：${issues.map((issue) => issue.message).join("；")}`);
   }
-  const unresolved = issues.filter((issue) => issue.kind === "unknown-character");
-  if (unresolved.length > 0) {
+  const blocking = issues.filter((issue) => issue.severity === "blocking");
+  if (blocking.length > 0) {
     return {
       ok: false,
-      error: `分镜角色引用不可达，停止逐镜生图：${unresolved.map((issue) => issue.message).join("；")}`,
+      error: `分镜质量判据未通过，停止逐镜生图：${blocking.map((issue) => issue.message).join("；")}`,
     };
   }
   const blocked = new Set(approvableShotIds(shots).blocked);

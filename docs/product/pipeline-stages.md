@@ -73,6 +73,11 @@
 | **已知缺口**     | 项目内镜头仍是 **JSON 列**（`production.shots` / `workshopDraft.shots`），但系列级镜头模板已实体化（`FR-SR-03` / #5215）；低草图预览与镜头级审批已上线（ISSUE #5216：`Shot.previewUrl` / `approved`，未批准不进正式生图，三条质量口径只读检查），审批 UI 按钮已落地（ISSUE #5491：镜头级批准/驳回写回 `Shot.approved`，不触发提示词重算）；按镜头建索引与跨集版本仍需项目内列迁移；**剧本改动 → 受影响镜头选择性重生成已上线**（ISSUE #6263：`script-impact` 四档影响面分析 + `orchestrator.previewScriptImpact`/`applyScriptImpact` + MCP `workshop_preview_script_impact`/`workshop_apply_script_impact`——错别字级不动任何镜、场景实质变只重规划关联镜、角色外观变只重出图、增删场景才全量；未受影响镜含已定稿绝不牵连） |
 | **代码落点**     | `src/components/workshop/use-storyboard-planner.ts`；`src/lib/workshop/types.ts`（`Shot`）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
+> 分镜质量分级（自主链路）：无分镜 / 全部镜头无关联角色 / 镜头引用不存在的角色 / 镜头时长之和为 0
+> 是致命项（`severity: "blocking"`），逐镜生图在出图前阻断并把 run 落 `failed`、逐条列出问题；
+> 提示词与画面描述相同 / 总时长量级偏差 / 台词超语速 / 景别同档与越轴为 `warning`，仅记日志；
+> 界面手动路径仍只提示，不做拦截。
+
 ---
 
 ## ④ 生图（Image）
