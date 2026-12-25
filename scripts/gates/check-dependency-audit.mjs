@@ -397,11 +397,21 @@ function main() {
       printAdded(diff.added);
       return 1;
     }
-    const knownKeys = new Set(diff.known.map((/** @type {any} */ b) => b.key));
-    const entries = /** @type {any[]} */ (baseline.entries ?? [])
-      .filter((/** @type {any} */ e) => knownKeys.has(e.key))
-      .map((/** @type {any} */ e) => {
-        const hit = diff.known.find((/** @type {any} */ b) => b.key === e.key);
+    const knownKeys = new Set(
+      diff.known.map(
+        (/** @type {{key:string, severity?:string, vulnerable?:string}} */ b) => b.key,
+      ),
+    );
+    const baselineEntries = Array.isArray(baseline.entries) ? baseline.entries : [];
+    const entries = baselineEntries
+      .filter(
+        (/** @type {{key?:string, reason?:string}} */ e) =>
+          typeof e.key === "string" && knownKeys.has(e.key),
+      )
+      .map((/** @type {{key?:string, reason?:string}} */ e) => {
+        const hit = diff.known.find(
+          (/** @type {{key:string, severity?:string, vulnerable?:string}} */ b) => b.key === e.key,
+        );
         return { ...e, severity: hit?.severity, vulnerable: hit?.vulnerable };
       });
     writeBaseline(entries);
