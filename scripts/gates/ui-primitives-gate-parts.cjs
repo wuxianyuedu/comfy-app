@@ -1,5 +1,3 @@
-// @ts-nocheck -- UI 基元判据的拆件分片：由 check-ui-primitives.cjs 静态 require，本身不判成败
-
 const fs = require("node:fs");
 const path = require("node:path");
 const {
@@ -29,11 +27,15 @@ const BASELINE = path.join(__dirname, ".ui-primitives-baseline.json");
 /* ── 扫描范围 ────────────────────────────────────────────── */
 
 /** 某文件是否被指定判据豁免。 */
+/** @param {string} id @param {string} rel */
 function isExemptFile(id, rel) {
-  return (EXEMPT_FILES[id] ?? []).some((e) => e.re.test(rel));
+  return (/** @type {any} */ (EXEMPT_FILES)[id] ?? []).some((/** @type {{re: RegExp}} */ e) =>
+    e.re.test(rel),
+  );
 }
 
 /** rule id → 档位名；未登记的 id 返回 `null`（调用方据此报错）。 */
+/** @param {string} id */
 function tierOf(id) {
   for (const [tier, ids] of Object.entries(RULE_TIER_IDS)) {
     if (ids.includes(id)) {
@@ -84,6 +86,11 @@ function tierProblems() {
   return problems;
 }
 
+/**
+ * @param {string} dir
+ * @param {string[]} [out]
+ * @returns {string[]}
+ */
 function walk(dir, out = []) {
   const abs = path.join(ROOT, dir);
   if (!fs.existsSync(abs)) {
@@ -103,9 +110,11 @@ function walk(dir, out = []) {
   return out;
 }
 
+/** @param {string} r */
 const isTest = (r) => /\.test\.[cm]?[jt]sx?$/.test(r) || r.includes("/__tests__/");
 
 /** 扫一份视图文件、按规则计数写进 files（ui/ 与 hooks/ 的豁免只对「数视图实现」的判据成立）。 */
+/** @param {string} rel @param {string} text @param {Record<string, Record<string, number>>} files */
 function collectFileRules(rel, text, files) {
   const inUi = rel.startsWith("src/components/ui/");
   const inHooks = /\/hooks\//.test(rel);
@@ -169,9 +178,12 @@ function collect() {
 }
 
 /** 棘轮口径的计数：剔掉硬闸判据（它们的判据是「必须为 0」，不进基线）。 */
+/** @param {Record<string, Record<string, number>>} map */
 function ratchetOnly(map) {
+  /** @type {Record<string, Record<string, number>>} */
   const out = {};
   for (const [rel, counts] of Object.entries(map)) {
+    /** @type {Record<string, number>} */
     const keep = {};
     for (const [id, n] of Object.entries(counts)) {
       if (!HARD_GATE_RULES.has(id)) {
@@ -186,7 +198,9 @@ function ratchetOnly(map) {
 }
 
 /** 硬闸判据的命中清单（须为空，否则阻断）。 */
+/** @param {Record<string, Record<string, number>>} map */
 function hardGateHits(map) {
+  /** @type {string[]} */
   const hits = [];
   for (const [rel, counts] of Object.entries(map)) {
     for (const id of Object.keys(counts)) {
@@ -198,6 +212,7 @@ function hardGateHits(map) {
   return hits;
 }
 
+/** @param {Record<string, Record<string, number>>} map */
 function total(map) {
   let n = 0;
   for (const v of Object.values(map)) {
@@ -208,6 +223,7 @@ function total(map) {
   return n;
 }
 
+/** @param {Record<string, Record<string, number>>} files */
 function writeBaseline(files) {
   fs.writeFileSync(
     BASELINE,
