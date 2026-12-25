@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 浮层层级刻度棘轮（供 .githooks/pre-commit 调用）
 /**
  * 浮层层级刻度护栏 —— 规范见 docs/standards/16-shadcn-ui与表单校验.md §16.2.5。
  *
@@ -84,6 +83,7 @@ const NAMED_TONES = [
  * 棘轮于是永远降不下去，而代码其实已经合规（同 `check-ui-primitives.cjs`
  * 的 stripComments 与 `check-theme-colors.cjs` 的注释剥离）。
  */
+/** @param {string} text */
 function stripComments(text) {
   let out = "";
   let i = 0;
@@ -132,19 +132,20 @@ function stripComments(text) {
   return out;
 }
 
+/** @type {Record<string, {label:string; count:(t:string)=>number}>} */
 const RULES = {
   Z1: {
     label: "行内数字 zIndex（应改走 Z.*，~/lib/shell/overlay-z）",
-    count: (t) => (stripComments(t).match(/\bzIndex:\s*\d+/g) ?? []).length,
+    count: (/** @type {string} */ t) => (stripComments(t).match(/\bzIndex:\s*\d+/g) ?? []).length,
   },
   Z2: {
     label: "任意值写法 z-[<数字>]（规范 03 §3.2 应写 z-<数字>）",
-    count: (t) => (stripComments(t).match(/\bz-\[\d+\]/g) ?? []).length,
+    count: (/** @type {string} */ t) => (stripComments(t).match(/\bz-\[\d+\]/g) ?? []).length,
   },
   Z3: {
     label:
       "刻度表之外的裸数字档 z-<数字>（应写 z-base / z-canvas-ui / z-canvas-max / z-modal / z-popup / z-toast / z-chrome）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const stripped = stripComments(t);
       let n = 0;
       for (const m of stripped.matchAll(/\bz-(?<level>\d+)\b/g)) {
@@ -159,6 +160,11 @@ const RULES = {
 
 /* ── 采集 ────────────────────────────────────────────────── */
 
+/**
+ * @param {string} dir
+ * @param {string[]} [out]
+ * @returns {string[]}
+ */
 function walk(dir, out = []) {
   const abs = path.join(ROOT, dir);
   if (!fs.existsSync(abs)) {
@@ -178,10 +184,12 @@ function walk(dir, out = []) {
   return out;
 }
 
+/** @param {string} r */
 const isTest = (r) => /\.test\.[cm]?[jt]sx?$/.test(r) || r.includes("/__tests__/");
 
 /** 收集当前各文件违规计数：rel -> { Z1?, Z2?, Z3? }。 */
 function collect() {
+  /** @type {Record<string, Record<string, number>>} */
   const files = {};
   for (const dir of SCAN_DIRS) {
     for (const rel of walk(dir)) {
@@ -198,8 +206,8 @@ function collect() {
       for (const [id, rule] of Object.entries(RULES)) {
         const n = rule.count(text);
         if (n > 0) {
-          files[rel] ??= {};
-          files[rel][id] = n;
+          const rec = (files[rel] ??= {});
+          rec[id] = n;
         }
       }
     }
@@ -207,6 +215,7 @@ function collect() {
   return files;
 }
 
+/** @param {Record<string, Record<string, number>>} map */
 function total(map) {
   let n = 0;
   for (const v of Object.values(map)) {
@@ -229,9 +238,9 @@ function main() {
   if (REPORT_ONLY) {
     for (const [id, rule] of Object.entries(RULES)) {
       const hits = Object.entries(now)
-        .filter(([, c]) => c[id])
-        .sort((a, b) => b[1][id] - a[1][id]);
-      const sum = hits.reduce((n, [, c]) => n + c[id], 0);
+        .filter(([, c]) => (c[id] ?? 0) > 0)
+        .sort((a, b) => (b[1][id] ?? 0) - (a[1][id] ?? 0));
+      const sum = hits.reduce((n, [, c]) => n + (c[id] ?? 0), 0);
       console.log(`[overlay-z] ${id} ${rule.label} —— ${sum} 处 / ${hits.length} 文件`);
       for (const [rel, c] of hits.slice(0, 15)) {
         console.log(`  · ${rel}（${c[id]} 处）`);
@@ -247,7 +256,7 @@ function main() {
   const problems = [];
   for (const [rel, counts] of Object.entries(now)) {
     for (const [id, n] of Object.entries(counts)) {
-      problems.push(`${id}（${RULES[id].label}）→ ${rel}（${n} 处）`);
+      problems.push(`${id}（${RULES[id]?.label ?? id}）→ ${rel}（${n} 处）`);
     }
   }
 
