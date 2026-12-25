@@ -152,7 +152,7 @@ export function smokeExecutorHostArtifact(targetDir = DEFAULT_TARGET) {
       timeout: 120_000,
     });
     const log = fs.existsSync(logFile) ? fs.readFileSync(logFile, "utf8") : "";
-    const stdout = `${run.stdout ?? ""}${run.stderr ?? ""}`;
+    const stdout = `${run.stdout}${run.stderr}`;
     if (run.status !== 0) {
       fail(
         problems,
