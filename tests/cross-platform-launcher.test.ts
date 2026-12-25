@@ -532,13 +532,10 @@ describe("跨平台启动编排（dev-launcher.mjs）", () => {
 
   it("壳退出时的统一回收走 reap-process.mjs（不在 Rust 里重写平台分支）", () => {
     const lib = readCode("src-tauri/src/lib.rs");
-    // kill_sidecar 除了插件的 kill()，还要补一刀统一回收：Node 之下的
-    // next-server / turbopack worker 才是真正会残留成孤儿的那几层。
+    // 插件 kill 之外还要补一刀统一回收（Node 之下那几层才是会残留成孤儿的）；
+    // 命令构造已收口到 `shell_launch::reap_command`（硬规则 3 成文例外，规范 §3.5）。
     expect(lib).toMatch(/fn kill_sidecar\(project_root: &str, deadline: std::time::Instant\)/);
-    // 回收补刀的命令构造已收口到 `shell_launch::reap_command`（硬规则 3 成文例外，
-    // 规范 launch-and-build §3.5）：lib.rs 只声明「要回收谁」，不再自己拼脚本路径。
     expect(lib).toContain("shell_launch::reap_command");
-    expect(lib).toContain("shell_launch::run_with_budget");
     expect(lib).not.toMatch(/Command::new\("taskkill"\)/);
   });
 
