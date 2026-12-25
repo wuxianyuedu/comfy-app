@@ -1,21 +1,22 @@
 #!/usr/bin/env node
-// @ts-nocheck -- UI 基元判据的规则表分片：P1 ~ P27
 /** 由 ui-primitives-rules-p1-p37.cjs 合并入口转出；规则对象顺序与拆分前一致。 */
 const { stripCommentsCached } = require("./ui-primitives-engine.cjs");
 
 module.exports = {
   P1: {
     label: "视图内手写 <button>（应使用 ~/components/ui/button 的 <Button>）",
-    count: (t) => (stripCommentsCached(t).match(/<button\b/g) ?? []).length,
+    count: (/** @type {string} */ t) => (stripCommentsCached(t).match(/<button\b/g) ?? []).length,
   },
   P2: {
     label: "视图内自建 createPortal 浮层（应使用 ui/dialog / popover / sheet）",
-    count: (t) => (stripCommentsCached(t).match(/\bcreatePortal\s*\(/g) ?? []).length,
+    count: (/** @type {string} */ t) =>
+      (stripCommentsCached(t).match(/\bcreatePortal\s*\(/g) ?? []).length,
   },
   P3: {
     label:
       "视图内自写加 spinner/pulse 动画（应使用 ui/page-loading 的 PageLoading / Spinner、ui/skeleton / ui/progress）",
-    count: (t) => (stripCommentsCached(t).match(/\banimate-(?:spin|pulse)\b/g) ?? []).length,
+    count: (/** @type {string} */ t) =>
+      (stripCommentsCached(t).match(/\banimate-(?:spin|pulse)\b/g) ?? []).length,
   },
   P9: {
     label:
@@ -29,16 +30,18 @@ module.exports = {
        （`fixed top-title-bar …`，同时被 `check-title-bar-clearance.cjs` 认），
        视图里出现它 = 这个文件在自绘浮层容器。`FullScreenLayer` 也是浮层，但它
        由基元组件承担（`ui/` 目录整体豁免），调用处不出现这次调用。 */
-    count: (t) => (stripCommentsCached(t).match(/\boverlayClass\s*\(/g) ?? []).length,
+    count: (/** @type {string} */ t) =>
+      (stripCommentsCached(t).match(/\boverlayClass\s*\(/g) ?? []).length,
   },
   P4: {
     label:
       "视图内自写 ::-webkit-scrollbar 外观（应复用 globals.css 的 .custom-scrollbar / .soft-scrollbar）",
-    count: (t) => (stripCommentsCached(t).match(/::-webkit-scrollbar/g) ?? []).length,
+    count: (/** @type {string} */ t) =>
+      (stripCommentsCached(t).match(/::-webkit-scrollbar/g) ?? []).length,
   },
   P5: {
     label: "视图内自写剪贴板写入（应使用 ~/lib/browser-io 的 copyText）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       return (
         (t2.match(/navigator\.clipboard/g) ?? []).length +
@@ -48,11 +51,12 @@ module.exports = {
   },
   P6: {
     label: "视图内自写 Blob 下载（应使用 ~/lib/browser-io 的 downloadText / downloadJson）",
-    count: (t) => (stripCommentsCached(t).match(/URL\.createObjectURL\s*\(/g) ?? []).length,
+    count: (/** @type {string} */ t) =>
+      (stripCommentsCached(t).match(/URL\.createObjectURL\s*\(/g) ?? []).length,
   },
   P8: {
     label: "视图内自写「值不存在显示 —」的判据（应使用 ~/lib/display-value 的 displayValue）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 数两种写法：① 字面量里直接写占位符；② 比较算子后面紧跟占位符。
        * 两条都要求占位符**字面出现**在代码里 —— 用了 `displayValue` 的地方
@@ -63,7 +67,7 @@ module.exports = {
   P12: {
     label:
       "视图 / 逻辑层里自写 setInterval 轮询（应使用 ~/components/ui/use-interval 的 useInterval）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       return (t2.match(/\bsetInterval\s*\(/g) ?? []).length;
     },
@@ -71,7 +75,7 @@ module.exports = {
   P11: {
     label:
       "视图内自绘可滚动浮层选项列表（应使用 ~/components/ui/option-list-popover 的 OptionListPopover）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 「手搓 chip 浮层」= 本文件里既自建 `PopoverTrigger`、又自己画 `▾`
        * 展开标记。两个条件同时成立才计 —— 见文件头 P11 说明。 */
@@ -83,7 +87,7 @@ module.exports = {
   },
   P10: {
     label: "视图内自绘折叠/展开开关（应使用 ~/components/ui/disclosure 的 Disclosure）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 两种形态：① 原生 `<details>`；② 自绘折叠开关 —— `role="button"` 配
        * `▸` / `▾` 展开标记。第二种要求**同一文件里两者同时出现**，否则会把
@@ -101,7 +105,7 @@ module.exports = {
   P13: {
     label:
       "视图 / 逻辑层里自写搜索关键字归一化（应使用 ~/lib/list-filter 的 normalizeNeedle / matchesNeedle）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 形态：`<expr>.trim().toLowerCase()`。这才是「搜索框归一化」的形状 ——
        * 单看 `.toLowerCase()` 会把内容哈希、配置解析那些也数进来（它们不是
@@ -127,7 +131,7 @@ module.exports = {
   P14: {
     label:
       "视图内自写展开集合的翻转样板（应使用 ~/components/ui/expansion-set 的 useExpansionSet）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 形态：`{ ...src, [key]: !src[key] }` —— **同一个标识符**既被展开、
        * 又是翻转的取值源。这就是「自己在维护一份展开集合」的签名。
@@ -151,7 +155,7 @@ module.exports = {
   P15: {
     label:
       "视图内自写面板加宽档与切换钮（应使用 ~/components/ui/wide-panel 的 useWidePanel / WidePanelToggle）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 形态：`<flag> ? <X>.wide : <X>.base` —— 加宽档的三元写法。
        * 单看 `useState(false)` 会把所有弹窗开关算上（见文件头 P15）。 */
@@ -161,7 +165,7 @@ module.exports = {
   P16: {
     label:
       "视图内自绘进度条填充（应使用 ~/components/ui/progress-bar 的 ProgressBar；数值走 ~/lib/progress）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 形态：`style={{ width: `${…}%` }}` —— 自己按百分比摆宽度。
        * 这是进度条填充的签名，且不会被圆角 / 背景色这类通用类误伤。 */
@@ -170,7 +174,7 @@ module.exports = {
   },
   P17: {
     label: "视图内自写键值行（应使用 ~/components/ui/key-value-rows 的 KeyValueRows）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 已经用了出口的文件**不可能**是「自己写一份」—— 它的标签 / 值节点
        * 是作为 `items` 传给 `KeyValueRows` 的，形态判据会把它们连起来误报
@@ -199,7 +203,7 @@ module.exports = {
   },
   P18: {
     label: "视图内裸写 <img> / <video>（应使用 ~/components/ui/media-thumbnail 的 MediaThumbnail）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 形态：视图里自己出现 `<img` / `<video` 标签。收口后 `MediaThumbnail`
        * 是「渲染一张可能失败的媒体图」的唯一出口，调用处不再出现这两个标签。
@@ -212,7 +216,7 @@ module.exports = {
   },
   P19: {
     label: "视图内自写媒体拖拽源（应使用 ~/components/ui/media-drag-source 的 useMediaDragSource）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 形态：手写本项目跨组件拖拽的自定义 MIME。
        * 单看 `draggable` 会把组件内拖拽（React Flow 节点、表单行）算进来。 */
@@ -221,7 +225,7 @@ module.exports = {
   },
   P20: {
     label: "视图 / 逻辑层里自写全局快捷键监听（应使用 ~/components/ui/use-hotkey 的 useHotkey）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 形态：自己往 window / document 上挂 keydown。
        * ⚠️ 单看 `metaKey` / `ctrlKey` 会漏掉「只判 ctrlKey」那两处 ——
@@ -231,7 +235,7 @@ module.exports = {
   },
   P21: {
     label: "视图内自写滚动跟随到底（应使用 ~/components/ui/use-scroll-follow 的 useScrollFollow）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 形态：`el.scrollTop = el.scrollHeight` 这个**赋值**（两侧都在）。
        * 只数「写 scrollTop」会漏掉「用别的变量名接 contentHeight 再赋」的写法；
@@ -243,7 +247,7 @@ module.exports = {
   P22: {
     label:
       "视图内自写外部目标导航（应使用 ~/lib/external-open + ~/components/ui/use-external-action）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 形态：`window.location.href = <…>` —— 把控制权交给外部程序
        * （本项目唯一实例是 `comfyapp://` 打开目录）。
@@ -255,7 +259,7 @@ module.exports = {
   },
   P23: {
     label: "视图内自写「标签 + 控件」的表单行（应使用 ~/components/ui/form-field 的 FormField）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 形态：**块级标签行** —— `<label className="block …">`（标签是独立
        * 一行、下方是控件）或 `<label htmlFor=… >`（显式关联，也是同一件事）。
@@ -280,7 +284,7 @@ module.exports = {
   },
   P24: {
     label: "视图里自写读文件（应使用 ~/lib/file-io 的 readFileAsText / readFileAsDataUrl）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 形态：FileReader 的 `readAs*` 调用，或 `await <x>.text()`。
        * 单看 `FileReader` 会漏掉 `file.text()` 那一族（它们才是多数）；
@@ -303,7 +307,7 @@ module.exports = {
   P25: {
     label:
       "自写 localStorage 存取（应使用 ~/lib/browser-storage 的 readStorageItem / readStorageJson / writeStorageItem / writeStorageJson）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       /* 形态：`localStorage.getItem(` 这类**调用**。
        * 不数 `typeof localStorage` —— 那只是它的一个前置判据，
@@ -316,12 +320,12 @@ module.exports = {
   P27: {
     label:
       "自写「try/catch + 反馈通道(errorMessage)」样板（应使用 ~/lib/async/async-action 的 runAsyncAction）",
-    count: (t) => {
+    count: (/** @type {string} */ t) => {
       const t2 = stripCommentsCached(t);
       const blocks =
         t2.match(/try\s*\{[\s\S]{0,3000}?\}\s*catch\s*(?:\([^)]*\))?\s*\{[\s\S]{0,600}?\n\s*\}/g) ??
         [];
-      return blocks.filter((b) => {
+      return blocks.filter((/** @type {string} */ b) => {
         if (!/\bawait\b/.test(b)) {
           return false;
         }

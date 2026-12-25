@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:`ctx.task.meta` 写下的数据**有读的人在**(供 .githooks/pre-commit 调用)
 /**
  * `ctx.task.meta` 写下的东西，必须有人从 JSON 报告里读 —— 规范见
  * docs/standards/11-测试与可观测性.md §11.22。
@@ -89,6 +88,7 @@ const TASK_META_SITE_RE = /(?<![\w.$])(?:\w+\s*\.\s*)?task\s*\.\s*meta\b/g;
  * 刻意**不处理正则字面量**：少挖一段的代价只是漏报，而漏报是可接受的方向
  * （§11.17.4 / §11.18.3.1 / §11.21 同一条教训）。
  */
+/** @param {string} src */
 function maskNonCode(src) {
   const out = src.split("");
   /** @type {string[]} "tmpl" = 模板串本体；"interp" = 它里面的 `${…}` */
@@ -216,6 +216,7 @@ function maskNonCode(src) {
 }
 
 /** 枚举扫描面：消失的目录/文件由 `gate-scan-read.cjs` 降级，读取侧的计数在 `main`。 */
+/** @param {string} dir */
 function walk(dir) {
   return walkForScan(dir, TEST_FILE_RE);
 }
@@ -241,7 +242,8 @@ function readLedger() {
   try {
     json = JSON.parse(fs.readFileSync(abs, "utf8"));
   } catch (error) {
-    throw new Error(`解析 ${LEDGER} 失败：${error.message}`, { cause: error });
+    const msg = error instanceof Error ? error.message : String(error);
+    throw new Error(`解析 ${LEDGER} 失败：${msg}`, { cause: error });
   }
   if (!Array.isArray(json?.consumers)) {
     throw new Error(`${LEDGER} 的 \`consumers\` 不是数组（形状不在预期内）`);
@@ -295,7 +297,8 @@ function main() {
   try {
     consumers = readLedger();
   } catch (error) {
-    console.error(`[ERROR] ${error.message}`);
+    const msg = error instanceof Error ? error.message : String(error);
+    console.error(`[ERROR] ${msg}`);
     return 1;
   }
 

@@ -45,11 +45,6 @@
       "reason": "`pnpm doc:render` 的执行者：读同一份 FACT 表（见 doc-facts.cjs 口径）"
     },
     {
-      "path": "scripts/docs/typedoc-run.mjs",
-      "kind": "纯 Node 宿主",
-      "reason": "typedoc 的「跑 + 验 + 重试」唯一实现（`pnpm run docs` 与 `docs:check` 共用）"
-    },
-    {
       "path": "scripts/gates/check-a11y-rules.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：jsx-a11y 规则开关 ⇄ 判据的双向判据（供 .githooks/pre-commit 的 D 组调用）"
@@ -150,11 +145,6 @@
       "reason": "提交门槛脚本：翻闸删掉的旗标 ⇄ 还在教人跑它们的散文（供 .githooks/pre-commit 的 D 组调用）"
     },
     {
-      "path": "scripts/gates/check-passive-view-io.cjs",
-      "kind": "判据执行者",
-      "reason": "视图层「无 IO 组件」的传参面判据（供 .githooks/pre-commit 的 D 组调用）"
-    },
-    {
       "path": "scripts/gates/check-react-updater-purity.cjs",
       "kind": "判据执行者",
       "reason": "React 函数式 setState updater 纯净性守卫(供 .githooks/pre-commit 与 CI 调用)"
@@ -178,11 +168,6 @@
       "path": "scripts/gates/check-standalone-contents.cjs",
       "kind": "判据执行者",
       "reason": "构建产物护栏（供 CI 在 `pnpm build` 之后调用）"
-    },
-    {
-      "path": "scripts/gates/check-task-meta-consumer.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:`ctx.task.meta` 写下的数据**有读的人在**(供 .githooks/pre-commit 调用)"
     },
     {
       "path": "scripts/gates/check-test-concurrency.cjs",
@@ -260,11 +245,6 @@
       "reason": "UI 基元判据的**按文件豁免表**（EXEMPT_FILES）"
     },
     {
-      "path": "scripts/ui-primitives/ui-primitives-rules-p59-p66.cjs",
-      "kind": "判据执行者",
-      "reason": "UI 基元判据的规则表分片：P59 ~ P66（事件收口 / 分页 / 节流 / 忙碌位 / 轮询 …）"
-    },
-    {
       "path": "scripts/ui-primitives/ui-primitives-scope.cjs",
       "kind": "判据执行者",
       "reason": "UI 基元判据的**扫描面与豁免层**（扫描根 / 目录与文件豁免 / 档位 / 硬闸清单）"
@@ -273,11 +253,6 @@
       "path": "scripts/gates/check-cn-lost-classes-parts.cjs",
       "kind": "判据执行者",
       "reason": "类串丢失判据的扫描分片：由 check-cn-lost-classes.cjs 静态 require，本身不判成败"
-    },
-    {
-      "path": "scripts/ui-primitives/ui-primitives-engine-parts.cjs",
-      "kind": "判据执行者",
-      "reason": "UI 基元复用判据的**文本引擎**（被 check-ui-primitives.cjs require，自己不判成败）"
     },
     {
       "path": "scripts/gates/bundle-budget-parts.cjs",
@@ -313,11 +288,6 @@
       "path": "scripts/gates/idempotency-scan-parts.cjs",
       "kind": "判据执行者",
       "reason": "幂等/并发判据的规则本体（被 check-idempotency.cjs 与它的自测调用，自己不判成败）"
-    },
-    {
-      "path": "scripts/ui-primitives/ui-primitives-rules-p1-p27.cjs",
-      "kind": "判据执行者",
-      "reason": "UI 基元判据的规则表分片：P1 ~ P27"
     },
     {
       "path": "scripts/platform/agent-film-lib.mjs",

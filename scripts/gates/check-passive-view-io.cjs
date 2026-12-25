@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 视图层「无 IO 组件」的传参面判据（供 .githooks/pre-commit 的 D 组调用）
 /**
  * **提示级 / 展示级组件的传参面**：一个自己不取数、由调用方把结论传下来的组件，
  * 不许在它内部另开一条取数通道（内部 tRPC hook / 形态钩子 / 裸请求）。
@@ -120,6 +119,7 @@ const IGNORED_CALL_PREFIX = /^(?:vi|vitest|jest|mock|cy|when|then|doMock|unmock)
  * 事件处理器、`map` 的回调都长这样）。判据要的是「组件体**执行到**这一句」，
  * 属性值里定义的箭头函数不在此列。
  */
+/** @param {import("typescript").CallExpression} node @param {import("typescript").Node | undefined} parent */
 function isFetchCall(node, parent) {
   const callee = node.expression;
   if (ts.isIdentifier(callee)) {
@@ -149,10 +149,17 @@ function isFetchCall(node, parent) {
 }
 
 /** 组件导出的判定：首字母大写的函数 / 常量，且文件带 `"use client"`。 */
+/** @param {string} name */
 const isComponentName = (name) => /^[A-Z]/.test(name);
 
+/**
+ * @param {string} dir
+ * @returns {string[]}
+ */
 function walk(dir) {
+  /** @type {string[]} */
   const out = [];
+  /** @type {fs.Dirent[]} */
   let entries;
   try {
     entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -174,22 +181,31 @@ function walk(dir) {
 }
 
 /** 组件体的语句序列：`function A(){}` / `const A = () => {}` / `const A = function(){}`。 */
+/**
+ * @param {import("typescript").SourceFile} sf
+ * @returns {{ name: string; node: import("typescript").Node }[]}
+ */
 function componentBodies(sf) {
+  /** @type {{ name: string; node: import("typescript").Node }[]} */
   const bodies = [];
+  /**
+   * @param {import("typescript").Identifier | import("typescript").BindingName} nameNode
+   * @param {import("typescript").Node} body
+   */
   const take = (nameNode, body) => {
     const name = nameNode.getText(sf);
     if (isComponentName(name)) {
       bodies.push({ name, node: body });
     }
   };
+  /** @param {import("typescript").Node} node */
   const visit = (node) => {
     if (ts.isFunctionDeclaration(node) && node.name && node.body) {
       take(node.name, node.body);
     }
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
       const init = node.initializer;
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒真，保留运行期防御判据
-      if ((ts.isArrowFunction(init) || ts.isFunctionExpression(init)) && init.body) {
+      if (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) {
         take(node.name, init.body);
       }
     }
@@ -205,6 +221,7 @@ function componentBodies(sf) {
  *  「跳过前导注释」那根正则带着块注释剥除的形状（`[\s\S]*?` 接星号斜线），会被
  *  `tests/strip-comments-single-source` 当作内联副本点名（ISSUE #2969）—— 而这里
  *  根本不是剥注释，语义不同、换不了共享件。用 prologue 判既准确又不留那根串。 */
+/** @param {import("typescript").SourceFile} sf */
 function hasUseClientDirective(sf) {
   for (const stmt of sf.statements) {
     if (!ts.isExpressionStatement(stmt) || !ts.isStringLiteral(stmt.expression)) {
@@ -223,15 +240,25 @@ function hasUseClientDirective(sf) {
  * @param {import("typescript").SourceFile} sf
  * @returns {{line:number, component:string, rule:string, detail:string}[]}
  */
+/**
+ * @param {import("typescript").SourceFile} sf
+ * @returns {{ line: number; component: string; rule: string; detail: string }[]}
+ */
 function scanTree(sf) {
   /* 没有 `"use client"` 的文件不判：那是服务端组件 / 纯逻辑件，取数在那里是定义。 */
   if (!hasUseClientDirective(sf)) {
     return [];
   }
+  /** @type {{ line: number; component: string; rule: string; detail: string }[]} */
   const sites = [];
   const bodies = componentBodies(sf);
   for (const body of bodies) {
+    /** @type {{ line: number; hit: string }[]} */
     const hits = [];
+    /**
+     * @param {import("typescript").Node} node
+     * @param {import("typescript").Node | undefined} parent
+     */
     const visit = (node, parent) => {
       if (ts.isCallExpression(node) && isFetchCall(node, parent)) {
         const at = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
@@ -250,6 +277,7 @@ function scanTree(sf) {
   return sites;
 }
 
+/** @param {string} abs */
 function scanFile(abs) {
   const src = fs.readFileSync(abs, "utf8");
   return scanTree(ts.createSourceFile(abs, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
@@ -258,6 +286,10 @@ function scanFile(abs) {
 /**
  * @param {Map<string, import("typescript").SourceFile>} [parsed]
  *   聚合档 `run-ast-gates.cjs` 注入的**共享解析结果**（键 = 绝对路径）。
+ */
+/**
+ * @param {Map<string, import("typescript").SourceFile>} [parsed]
+ * @returns {Map<string, { line: number; component: string; rule: string; detail: string }[]>}
  */
 function collect(parsed) {
   const sites = new Map();
@@ -281,6 +313,7 @@ function collect(parsed) {
   return sites;
 }
 
+/** @param {Map<string, import("typescript").SourceFile>} [parsed] */
 function main(parsed) {
   const sites = collect(parsed);
   const total = [...sites.values()].reduce((n, v) => n + v.length, 0);
@@ -345,6 +378,7 @@ function main(parsed) {
 /* 自测（`tests/passive-view-io-gate.test.ts`）钉的是**站点识别口径**。 */
 module.exports = {
   scanTree,
+  /** @param {string} name @param {string} src */
   scanSource: (name, src) =>
     scanTree(ts.createSourceFile(name, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)),
   main,
