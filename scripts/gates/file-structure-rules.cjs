@@ -54,7 +54,6 @@ const BLOCK_COMMENT_CLOSE = /\*\//;
  *   R13 根目录只许放 DOMAIN_EXEMPT 列出的顶层单例;其余模块必须有子域目录。
  *   R14 子域目录名必须在 DOMAINS 里登记 —— 与 §18.6 的覆盖率门槛同一条
  *       治理原则:「新增域」必须同时登记它的门禁,否则新目录默认零约束。
- *
  * 为什么不禁止子域再嵌套(leaf-only):`comfyui/**` 与 `workshop/**` 自有子结构
  * (执行链 / 通道)、`core/**` 的平铺是「一个仓储一个文件」的刻意形态。机器判
  * 「嵌套深度」只会逼出 admin/ 这种既说不出归属、又绕开判据的目录。
@@ -62,6 +61,7 @@ const BLOCK_COMMENT_CLOSE = /\*\//;
 const DOMAINS = [
   "agent",
   "async",
+  "auth", // RBAC 权限域（FR-TM-03）：六角色 × 对象 × 动作矩阵与 procedure 归类的纯逻辑
   "app-settings",
   /* 角色库域（ISSUE #5009）：二次元角色档案池的纯逻辑（特征标签提取、组合式
    * 角色生成器、立绘提示词）与立绘落盘。它不属于 `workshop` —— 工坊角色挂在
