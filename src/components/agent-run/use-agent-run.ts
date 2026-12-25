@@ -15,7 +15,9 @@ import {
   approveRun,
   cancelRun,
   fetchRunStatus,
+  listRunSkills,
   pauseRun,
+  type RunSkillOption,
   type RunSnapshot,
   resumeRun,
   startRun,
@@ -51,6 +53,10 @@ export type AgentRunController = {
   setAutoReview: (value: boolean) => void;
   setBudgetCap: (value: string) => void;
   setGoal: (value: string) => void;
+  setSkillSlug: (value: string) => void;
+  /** 可选 Skill 阶段策略（读 skill.list；失败空列表，不阻断启动）。 */
+  skills: Array<RunSkillOption>;
+  skillSlug: string;
   start: () => Promise<void>;
 };
 
@@ -64,6 +70,20 @@ export function useAgentRun(): AgentRunController {
   const [approvalMode, setApprovalMode] = useState<ApprovalMode>("stage");
   const [autoReview, setAutoReview] = useState(false);
   const [budgetCap, setBudgetCap] = useState("");
+  const [skills, setSkills] = useState<Array<RunSkillOption>>([]);
+  const [skillSlug, setSkillSlug] = useState("");
+
+  useEffect(() => {
+    const guard = beginStaleRun();
+    void listRunSkills().then((list) => {
+      guard.commit(() => {
+        setSkills(list);
+      });
+    });
+    return () => {
+      guard.dispose();
+    };
+  }, []);
 
   const apply = useCallback((snap: RunSnapshot, pid: string) => {
     setRun(snap.run);
@@ -181,6 +201,9 @@ export function useAgentRun(): AgentRunController {
     setApprovalMode,
     autoReview,
     setAutoReview,
+    skills,
+    skillSlug,
+    setSkillSlug,
     start: () =>
       act((id) =>
         startRun(id, {
@@ -188,6 +211,7 @@ export function useAgentRun(): AgentRunController {
           approvalMode,
           autoReview,
           source: "ui",
+          ...(skillSlug === "" ? {} : { skillSlug }),
           ...(budgetCapInput === undefined ? {} : { budgetCap: budgetCapInput }),
         }),
       ),

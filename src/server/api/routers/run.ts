@@ -75,6 +75,8 @@ export const runRouter = createTRPCRouter({
         negativeExtra: z.string().max(4000).optional(),
         /** 风格锚 slug（skill 模板）；建片时并入逐镜提示词并落影片 styleSlug。 */
         styleSlug: z.string().min(1).optional(),
+        /** Skill 策略 slug：阶段提示词 / 负向词 / 评审阈值 / 定妆照张数由该 skill 决定。 */
+        skillSlug: z.string().min(1).optional(),
         /** 成片 / 逐镜画幅（缺省项按成片默认画幅补齐）。 */
         size: z
           .object({

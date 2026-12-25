@@ -23,7 +23,7 @@ export function defaultBaseUrl(root = resolveRepoRoot()) {
  * @typedef {"auto"|"stage"|"shot"} Approval
  * @typedef {{
  *   url:string; project:string; sessionId:string; episodeId:string; idea:string; imageWorkflowId:string; videoWorkflowId:string;
- *   visualBibleFile:string; visualBible:string; negativeExtra:string; styleSlug:string; sizeRatio:string; clarity:string; fps?:number;
+ *   visualBibleFile:string; visualBible:string; negativeExtra:string; styleSlug:string; skillSlug:string; sizeRatio:string; clarity:string; fps?:number;
  *   scriptFile:string; scriptMarkdown:string;
  *   approval:Approval; autoReview:boolean; autoApprove:boolean;
  *   pause:boolean; resume:boolean; approve:boolean; cancel:boolean;
@@ -65,6 +65,7 @@ export function parseArgs(argv) {
     visualBible: "",
     negativeExtra: "",
     styleSlug: "",
+    skillSlug: "",
     sizeRatio: "",
     clarity: "",
     fps: undefined,

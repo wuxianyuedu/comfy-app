@@ -38,12 +38,14 @@ import {
   storyboardShotListSchema,
 } from "~/lib/workshop/storyboard-prompt";
 import { applyStoryboardContinuity } from "~/lib/workshop/storyboard-continuity";
+import { stagePolicyAsStyleRef } from "~/lib/production/skill-stage-policy-ref";
 import { storyboardDurationReadout } from "~/lib/workshop/storyboard-quality";
 import { targetDurationSecOfProject } from "./review-script-target";
 import { characterListSchema, type Character, type Shot } from "~/lib/workshop/types";
 import type { Production } from "~/server/db/schema";
 
 import { projectMeta, type ExecResult } from "./run-engine-execs-shared";
+import { resolveRunStagePolicy, skillPromptBlock } from "./run-skill-policy";
 
 export async function execScript(
   userId: string,
@@ -51,8 +53,9 @@ export async function execScript(
   run: ProductionRun,
   row: Production,
 ): Promise<ExecResult> {
-  const cfg = await getLLMConfig();
-  const idea = run.goal.trim() || row.title;
+  const policy = await resolveRunStagePolicy(run, "script", { projectId });
+  const cfg = await getLLMConfig(policy.model ? { model: policy.model } : undefined);
+  const idea = `${run.goal.trim() || row.title}${skillPromptBlock(policy)}`;
   const md = (await completeLLM(cfg, buildScriptMarkdownMessages(projectMeta(row), idea))).trim();
   if (!md) {
     return { ok: false, error: "模型未返回剧本内容" };
@@ -80,7 +83,8 @@ export async function execCharacters(
   if (!row.scriptMarkdown.trim()) {
     return { ok: false, error: "剧本为空，无法提取角色" };
   }
-  const cfg = await getLLMConfig();
+  const policy = await resolveRunStagePolicy(run, "character", { projectId });
+  const cfg = await getLLMConfig(policy.model ? { model: policy.model } : undefined);
   const meta = projectMeta(row);
   const { items: extracted, plan } = await runScriptExtraction(
     row.scriptMarkdown,
@@ -91,6 +95,7 @@ export async function execCharacters(
           partLabel: batchMeta.label,
           previousSummary: batch.previousSummary,
           projectType: meta.type,
+          ...(policy.promptFragment === "" ? {} : { stylePrompt: policy.promptFragment }),
         }),
         characterExtractListSchema,
       );
@@ -224,8 +229,10 @@ export async function execStoryboard(
   if (!sceneCheck.ok) {
     return { ok: false, error: `剧本不可拆：${sceneCheck.issues.join("；")}` };
   }
+  const policy = await resolveRunStagePolicy(run, "storyboard", { projectId });
+  const skillStyle = stagePolicyAsStyleRef(policy);
   const [cfg, targetDurationSec] = await Promise.all([
-    getLLMConfig(),
+    getLLMConfig(policy.model ? { model: policy.model } : undefined),
     targetDurationSecOfProject(projectId),
   ]);
   const meta = projectMeta(row);
@@ -257,7 +264,8 @@ export async function execStoryboard(
         previousSummary: batch.previousSummary,
         projectType: meta.type,
         tone: meta.tone,
-        styleName: run.styleSlug || undefined,
+        styleName: policy.skillName || run.styleSlug || undefined,
+        ...(policy.promptFragment === "" ? {} : { stylePrompt: policy.promptFragment }),
         ...(targetDurationSec === null ? {} : { targetDurationSec }),
       }),
       storyboardShotListSchema,
@@ -306,8 +314,8 @@ export async function execStoryboard(
       };
       return {
         ...base,
-        prompt: buildShotPrompt(base, undefined, linkedFull, undefined, promptMeta),
-        negativePrompt: buildShotNegative(linkedFull, undefined, promptMeta),
+        prompt: buildShotPrompt(base, undefined, linkedFull, skillStyle ?? undefined, promptMeta),
+        negativePrompt: buildShotNegative(linkedFull, skillStyle ?? undefined, promptMeta),
       };
     });
   const shots: Array<Shot> = applyStoryboardContinuity(drafted, {
@@ -357,9 +365,11 @@ export async function execReviewScript(
     return { ok: false, error: errorMessage(error, "剧本评审失败") };
   }
   const attempts = run.scriptReviewAttempts + 1;
+  const policy = await resolveRunStagePolicy(run, "review", { projectId });
+  const scoreThreshold = policy.reviewThreshold ?? SCRIPT_REVIEW_SCORE_THRESHOLD;
+  const maxRetry = policy.maxRetry ?? REVIEW_MAX_RETRY;
   const mean = reviewScoreMean(outcome.verdict);
-  const qualified =
-    outcome.verdict.pass && (mean === null || mean >= SCRIPT_REVIEW_SCORE_THRESHOLD);
+  const qualified = outcome.verdict.pass && (mean === null || mean >= scoreThreshold);
   // 「均分 X.X」是给人读的：数字精度格式化走唯一出口（P50），缺值占位走
   // displayValue（P8）—— 都是「这组判据只有一份口径」的收口。
   const meanText = mean === null ? "未评分" : `均分 ${displayValue(fixed(mean, 1))}`;
@@ -376,7 +386,7 @@ export async function execReviewScript(
       run: { ...run, ...settle },
     };
   }
-  if (attempts > REVIEW_MAX_RETRY) {
+  if (attempts > maxRetry) {
     return {
       ok: true,
       summary: `剧本评审未达标（${meanText}），已达改写上限、保留当前版本`,
@@ -385,7 +395,7 @@ export async function execReviewScript(
   }
   return {
     ok: true,
-    summary: `剧本评审未达标（${meanText}）→ 按低分维度定向改写（第 ${attempts}/${REVIEW_MAX_RETRY} 轮）`,
+    summary: `剧本评审未达标（${meanText}）→ 按低分维度定向改写（第 ${attempts}/${maxRetry} 轮）`,
     run: {
       ...run,
       scriptReviewAttempts: attempts,

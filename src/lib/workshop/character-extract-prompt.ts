@@ -77,6 +77,8 @@ export type CharacterExtractPromptOptions = {
   /** 上一场两句话梗概，帮助跨批保持人物设定连贯。 */
   previousSummary?: string;
   projectType?: string;
+  /** Skill 风格约束片段：角色外貌 / 服装 / 风格标签须体现该风格。 */
+  stylePrompt?: string;
 };
 
 /** 动画类型专属的外貌口径：与角色库特征标签提取器（发色 / 瞳色 / 发型 / 服饰）对齐。 */
@@ -116,6 +118,12 @@ export function buildCharacterExtractSystemPrompt(
   if (options.projectType === "animation") {
     lines.push("", animeCharacterAppearanceGuidance());
   }
+  if (options.stylePrompt !== undefined && options.stylePrompt.trim() !== "") {
+    lines.push(
+      "",
+      `Skill 风格约束：${options.stylePrompt.trim()}（外貌 / 服装 / 气质需体现该风格）`,
+    );
+  }
   return lines.join("\n");
 }
 
@@ -136,6 +144,9 @@ export function buildExtractCharactersMessages(
   }
   if (options.previousSummary) {
     header.push(`前情摘要（上一场）：${options.previousSummary}`);
+  }
+  if (options.stylePrompt !== undefined && options.stylePrompt.trim() !== "") {
+    header.push(`Skill 风格约束：${options.stylePrompt.trim()}`);
   }
   header.push("", options.partLabel ? "本批剧本:" : "剧本全文:");
   return [
