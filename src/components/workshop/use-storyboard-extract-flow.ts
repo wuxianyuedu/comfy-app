@@ -70,6 +70,7 @@ async function extractShotsByBatches(input: {
         partLabel: batchMeta.label,
         previousSummary: batch.previousSummary,
         projectType: input.meta?.type,
+        tone: input.meta?.tone,
         styleName: input.styleName,
       });
       input.appendLog(

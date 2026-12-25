@@ -25,16 +25,19 @@ import {
   normalizeScriptReviewState,
   reviewScoreMean,
   weakScoreEntries,
-  type ReviewMode,
   type ReviewVerdict,
 } from "~/lib/production/review-types";
 import { videoQcReadingFromReview } from "~/lib/workshop/video-qc";
+import {
+  analyzeScriptQuality,
+  mergeScriptQualityScores,
+  scriptQualitySuggestion,
+} from "~/lib/workshop/script-quality";
 import {
   applyRubricThreshold,
   renderRubricForPrompt,
   rubricFor,
 } from "~/lib/production/review-rubrics";
-import { applyReprompt, applyShotRedo } from "~/lib/production/sync";
 import { withProductionContentLock } from "~/lib/production/content-write-lock";
 import type { ProductionRun } from "~/lib/production/run-types";
 import { writeAiContentPatch } from "~/server/lib/change-request";
@@ -45,15 +48,16 @@ import {
   loadRow,
   nowIso,
   reviewContext,
-  revisePrompt,
   str,
   scoreCharacterAssetImage,
   scoreShotImage,
 } from "./review-parts";
 import { scoreShotVideo } from "./review-video";
+import { targetDurationSecOfProject } from "./review-script-target";
 
 export { reviewContent, reviewShotImage } from "./review-parts";
 export type { ReviewKind } from "./review-parts";
+export { regenerateShot } from "./review-regenerate";
 
 /** 一次剧本评审的产出：判定 + 完整分数曲线（旧→新，含本轮；FR-QA-07「每轮分数可回看」）。 */
 export type ScriptReviewOutcome = {
@@ -178,6 +182,7 @@ export async function autoselectShotImage(
  * 评审整份剧本（FR-QA-07 ② · #2477 地基）：调模型给判定 → 写回 `production.scriptReview`
  * 列（含轮次历史，`applyScriptReview`）→ 返回判定与完整分数曲线（`[...history, review]`，
  * 供 UI「每轮分数可回看」）。剧本是项目级内容，没有实体 id；路由形态见 `run.reviewScript`。
+ * 确定性质量分析先算篇幅 / 重复 / 可拍性上限，并作为评分低分项进入定向改写。
  */
 export async function reviewScript(
   userId: string,
@@ -193,6 +198,12 @@ export async function reviewScript(
 
   const cfg = await getLLMConfig({ taskType: "review" });
   const rubric = rubricFor("script", row.type);
+  const targetDurationSec = await targetDurationSecOfProject(projectId);
+  const quality = analyzeScriptQuality(row.scriptMarkdown, {
+    type: row.type,
+    tone: row.tone,
+    targetDurationSec,
+  });
   const raw = await completeLLMStructured(
     cfg,
     buildScriptReviewMessages(
@@ -200,23 +211,28 @@ export async function reviewScript(
       // 剧本本身就是评审对象：上下文里不再带剧本节选（避免同一段文本进两遍）。
       { ...reviewContext(row), scriptExcerpt: "" },
       rubric ? renderRubricForPrompt(rubric) : undefined,
+      quality.summary,
     ),
     VERDICT_SCHEMA,
   );
-  const verdict = normalizeReviewVerdict({
-    pass: raw.pass,
-    issues: raw.issues,
-    suggestion: raw.suggestion,
-    scoredAt: nowIso(),
-    ...(raw.scores ? { scores: raw.scores } : {}),
-    ...(rubric ? { rubricVersion: rubric.version } : {}),
-  });
-  if (!verdict) {
+  const modelVerdict = normalizeReviewVerdict(raw);
+  if (!modelVerdict) {
     throw new TRPCError({
       code: "UNPROCESSABLE_CONTENT",
       message: "模型评审返回缺 pass 判据（无法归一成判定）",
     });
   }
+  const verdict: ReviewVerdict = {
+    ...modelVerdict,
+    issues: [...new Set([...modelVerdict.issues, ...quality.issues])],
+    suggestion:
+      modelVerdict.suggestion.trim() === ""
+        ? scriptQualitySuggestion(quality.findings)
+        : modelVerdict.suggestion,
+    scoredAt: nowIso(),
+    scores: mergeScriptQualityScores(modelVerdict.scores, quality.findings),
+    ...(rubric ? { rubricVersion: rubric.version } : {}),
+  };
   const gated = applyRubricThreshold(verdict, rubric);
   /* 写回收进 per-project 内容写锁（ISSUE #3864）：锁内重读最新剧本评审位，
    * 叠加本轮判定——评审的模型调用（秒~分钟级）留在锁外。 */
@@ -261,6 +277,10 @@ export async function reviseScript(
   }
 
   const cfg = await getLLMConfig({ taskType: "review" });
+  const rubric = rubricFor("script", row.type);
+  const dimensionLabels = new Map(
+    (rubric?.dimensions ?? []).map((dimension) => [dimension.key, dimension.label]),
+  );
   const md = (
     await completeLLM(
       cfg,
@@ -269,7 +289,10 @@ export async function reviseScript(
         {
           issues: state.review.issues,
           suggestion: state.review.suggestion,
-          lowScores: weakScoreEntries(state.review),
+          lowScores: weakScoreEntries(state.review).map((entry) => ({
+            ...entry,
+            key: dimensionLabels.get(entry.key) ?? entry.key,
+          })),
         },
         { ...reviewContext(row), scriptExcerpt: "" },
       ),
@@ -410,52 +433,4 @@ export async function reviewShotVideo(
     await productionRepository.patchContent(userId, projectId, { shots: next });
   });
   return verdict;
-}
-
-/**
- * 评审不合格后的重生成动作（镜头）：gacha → `applyShotRedo`（保留提示词，清产物 + rev 自增换种子重出）；
- * reprompt → 未给 `newPrompt` 时先让模型据意见产出提示词，再 `applyReprompt`（换 prompt + 退回）。
- * 只写内容列；reprompt 且无新提示词、无已存判定时用当前文本 + 空意见仍产出改写（不阻断）。
- */
-export async function regenerateShot(
-  userId: string,
-  projectId: string,
-  shotId: string,
-  mode: ReviewMode,
-  newPrompt?: string,
-): Promise<void> {
-  const row = await loadRow(userId, projectId);
-  const shots = listForKind(row, "shot");
-  const rec = findRecord(shots, shotId);
-  if (!rec) {
-    throw new TRPCError({
-      code: "NOT_FOUND",
-      message: `找不到要重生成的镜头（id=${shotId}）`,
-    });
-  }
-
-  // reprompt：优先用调用方给的提示词；否则让模型据评审意见改写（慢 IO，留在锁外）。
-  const trimmedPrompt = newPrompt?.trim();
-  const finalPrompt =
-    mode === "gacha"
-      ? ""
-      : trimmedPrompt !== undefined && trimmedPrompt !== ""
-        ? trimmedPrompt
-        : await revisePrompt(row, rec);
-
-  /* 写回收进 per-project 内容写锁（ISSUE #3864）：锁内重读最新 shots 再叠
-   * 重生成动作——评审器 / 引擎 / 人工裁决的并发修改不再被旧快照覆盖。 */
-  await withProductionContentLock(projectId, async () => {
-    const fresh = await loadRow(userId, projectId);
-    const freshShots = listForKind(fresh, "shot");
-    if (mode === "gacha") {
-      await productionRepository.patchContent(userId, projectId, {
-        shots: applyShotRedo(freshShots, shotId),
-      });
-      return;
-    }
-    await productionRepository.patchContent(userId, projectId, {
-      shots: applyReprompt(freshShots, shotId, finalPrompt),
-    });
-  });
 }

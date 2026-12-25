@@ -5,11 +5,6 @@
   "whyPerEntry": "每条的 reason 是**判断**，不写「历史遗留」这类占位说法（判据按 MIN_REASON_CHARS 与占位词表拦）。它与源码那一行 `// @ts-nocheck -- <原因>` 必须同源：源码那次收敛了、台账还留着旧理由，等于这张表开始说假话。",
   "files": [
     {
-      "path": "scripts/affected-tests/affected-launch-duration-order.mjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
-    },
-    {
       "path": "scripts/affected-tests/run-affected-tests.mjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
@@ -18,11 +13,6 @@
       "path": "scripts/affected-tests/vitest-projects.cjs",
       "kind": "判据执行者",
       "reason": "门禁共用件：`vitest.config.ts` 的 projects 解析与 glob 引擎（被 scripts/check-*.cjs 调用，自己不判成败）"
-    },
-    {
-      "path": "scripts/devtools/smoke-executor-host-standalone.mjs",
-      "kind": "纯 Node 宿主",
-      "reason": "build-time script: runs outside the Next module graph"
     },
     {
       "path": "scripts/devtools/storybook-check.mjs",
@@ -208,11 +198,6 @@
       "path": "scripts/gates/run-ast-gates.cjs",
       "kind": "判据执行者",
       "reason": "聚合档：一次解析、多条 AST 判据共用的宿主（供 .githooks/pre-commit 的 D 组调用）"
-    },
-    {
-      "path": "scripts/launcher-core/standalone-runtime-env.mjs",
-      "kind": "纯 Node 宿主",
-      "reason": "纯 Node 宿主模块（launcher-core），不进 Next 的模块图"
     },
     {
       "path": "scripts/standalone-runtime.mjs",

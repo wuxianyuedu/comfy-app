@@ -225,6 +225,7 @@ export async function createFilm(input: CreateFilmInput) {
   const plan = await planScriptStoryboard(input.script, {
     title: input.title,
     type,
+    tone: input.tone,
     stylePrompt,
     styleNegative,
     relay: input.relay,
@@ -243,6 +244,7 @@ export async function createFilm(input: CreateFilmInput) {
     id: projectId,
     title: input.title,
     type,
+    ...(input.tone === undefined ? {} : { tone: input.tone }),
     scriptMarkdown: input.script,
     scenes: plan.scenes,
     characters: plan.characters,
