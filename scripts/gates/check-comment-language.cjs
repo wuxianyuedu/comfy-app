@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 注释语言判据（**硬闸**）—— 规范见 docs/standards/12-代码组织与文件结构.md §12.4.6。
+ * 注释语言判据（**硬闸**，供 .githooks/pre-commit 的 D 组调用）—— 规范见 docs/standards/12-代码组织与文件结构.md §12.4.6。
  *
  * 背景(ISSUE #678「代码中的注释尽量改成中文」):
  * 本仓库的文档、报错文案、Issue、评审结论全是中文,但源码里的注释大量是英文 ——
@@ -446,8 +446,12 @@ async function main() {
   process.exit(1);
 }
 
-main().catch((error) => {
-  const msg = error instanceof Error ? error.message : String(error);
-  console.error(`✗ 注释语言棘轮执行失败:${msg}`);
-  process.exit(1);
-});
+void (async () => {
+  try {
+    await main();
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    console.error(`✗ 注释语言棘轮执行失败:${msg}`);
+    process.exit(1);
+  }
+})();
