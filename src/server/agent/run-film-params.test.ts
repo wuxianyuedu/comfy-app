@@ -103,6 +103,18 @@ describe("execFilm / execVideos · 成片参数贯通", () => {
     expect(orchestrator.startFilm).toHaveBeenCalledWith("film-1", { skipCompose: true });
   });
 
+  it("run 选定 skillSlug 时成片风格锚优先跟随 skill（优先于 styleSlug）", async () => {
+    const withSkill = normalizeProductionRun({
+      status: "running",
+      styleSlug: "anime",
+      skillSlug: "anime-cel-tv",
+    });
+    await execFilm("u1", "p1", withSkill);
+    expect(orchestrator.createFilmFromProject).toHaveBeenCalledWith(
+      expect.objectContaining({ styleSlug: "anime-cel-tv" }),
+    );
+  });
+
   it("未指定的选项回落 undefined（建片沿用项目 / 默认档）", async () => {
     const bare = normalizeProductionRun({ status: "running" });
     await execFilm("u1", "p1", bare);

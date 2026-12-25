@@ -30,6 +30,8 @@ import { withProductionContentLock } from "~/lib/production/content-write-lock";
 import { generateShotPreview } from "~/server/film/preview";
 import type { Shot } from "~/lib/workshop/types";
 import type { Production } from "~/server/db/schema";
+import { stagePolicySize } from "~/lib/production/skill-stage-policy-ref";
+import { resolveRunStagePolicy, runRequestedSkillSlug } from "./run-skill-policy";
 
 export type ImageExecResult = {
   error?: string;
@@ -224,25 +226,14 @@ async function generateOneShotImage(
   }
 }
 
-/** 主调用点：`render_images` 动作。 */
-export async function execImages(
-  userId: string,
-  projectId: string,
-  run: ProductionRun,
+function storyboardQualityReport(
   row: Production,
-  io: {
-    onProgress?: (done: number, total: number) => Promise<void>;
-    shotIds: Array<string>;
-    view: ProductionRunView;
-  },
-): Promise<ImageExecResult> {
-  const { view, shotIds, onProgress } = io;
-  if (!run.imageWorkflowId) {
-    return { ok: false, error: "缺少图类工作流（imageWorkflowId），无法逐镜生图" };
-  }
-  const shots = isShotArray(row.shots) ? row.shots : [];
-  const targetDurationSec = await targetDurationSecOfProject(projectId);
-  /* 分镜质量口径：blocking 项在昂贵生图前阻断并逐条写明可行动原因，warning 项只记日志。 */
+  shots: Array<Shot>,
+  targetDurationSec: number | null,
+): {
+  durationReadout: ReturnType<typeof storyboardDurationReadout>;
+  error: string | null;
+} {
   const shotInputs = shots.map((shot) => ({
     axisSide: shot.axisSide,
     characterIds: shot.characterIds,
@@ -263,28 +254,93 @@ export async function execImages(
     logger.warn(`分镜质量口径：${issues.map((issue) => issue.message).join("；")}`);
   }
   const blocking = issues.filter((issue) => issue.severity === "blocking");
-  if (blocking.length > 0) {
-    return {
-      ok: false,
-      error: `分镜质量判据未通过，停止逐镜生图：${blocking.map((issue) => issue.message).join("；")}`,
-    };
-  }
+  return {
+    durationReadout,
+    error:
+      blocking.length === 0
+        ? null
+        : `分镜质量判据未通过，停止逐镜生图：${blocking.map((issue) => issue.message).join("；")}`,
+  };
+}
+
+function wantedShotIds(shots: Array<Shot>, shotIds: Array<string>): Set<string> {
   const blocked = new Set(approvableShotIds(shots).blocked);
-  const want = new Set(shotIds.filter((id) => !blocked.has(id)));
+  return new Set(shotIds.filter((id) => !blocked.has(id)));
+}
+
+function imageStageInputs(
+  run: ProductionRun,
+  row: Production,
+  skillPolicy: Awaited<ReturnType<typeof resolveRunStagePolicy>>,
+): {
+  fallbackWarning: string;
+  negativeExtra: string;
+  size: ReturnType<typeof stagePolicySize>;
+  visualBible: string;
+} {
+  const visualBible = [run.visualBible || row.visualBible || "", skillPolicy.promptFragment]
+    .filter((part) => part !== "")
+    .join(", ");
+  const negativeExtra = [run.negativeExtra || row.negativeExtra || "", skillPolicy.negativePrompt]
+    .filter((part) => part !== "")
+    .join(", ");
+  const fallbackWarning =
+    runRequestedSkillSlug(run) !== "" &&
+    skillPolicy.source === "default" &&
+    skillPolicy.fallbackReason !== ""
+      ? `Skill 策略回落：${skillPolicy.fallbackReason}`
+      : "";
+  return {
+    fallbackWarning,
+    negativeExtra,
+    size: run.size ?? stagePolicySize(skillPolicy),
+    visualBible,
+  };
+}
+
+/** 主调用点：`render_images` 动作。 */
+export async function execImages(
+  userId: string,
+  projectId: string,
+  run: ProductionRun,
+  row: Production,
+  io: {
+    onProgress?: (done: number, total: number) => Promise<void>;
+    shotIds: Array<string>;
+    view: ProductionRunView;
+  },
+): Promise<ImageExecResult> {
+  const { view, shotIds, onProgress } = io;
+  if (!run.imageWorkflowId) {
+    return { ok: false, error: "缺少图类工作流（imageWorkflowId），无法逐镜生图" };
+  }
+  const shots = isShotArray(row.shots) ? row.shots : [];
+  const targetDurationSec = await targetDurationSecOfProject(projectId);
+  /* 分镜质量口径：blocking 项在昂贵生图前阻断并逐条写明可行动原因，warning 项只记日志。 */
+  const quality = storyboardQualityReport(row, shots, targetDurationSec);
+  if (quality.error !== null) {
+    return { ok: false, error: quality.error };
+  }
+  const want = wantedShotIds(shots, shotIds);
+  const skillPolicy = await resolveRunStagePolicy(run, "shots", { projectId });
+  const stageInputs = imageStageInputs(run, row, skillPolicy);
   /* 先收集本轮产出、不落库：生图是分钟级慢 IO，必须留在内容写锁外；锁内只做「重读最新 shots → 叠加本轮产出 → 写回」。 */
   const produced = new Map<string, ShotImageOutcome>();
   const warnings = new Set<string>();
+  if (stageInputs.fallbackWarning !== "") {
+    warnings.add(stageInputs.fallbackWarning);
+  }
   let doneSoFar = 0;
   for (const shot of shots) {
     if (!want.has(shot.id)) {
       continue;
     }
     const result = await generateOneShotImage(shot, row, {
-      negativeExtra: run.negativeExtra || row.negativeExtra || "",
+      negativeExtra: stageInputs.negativeExtra,
       projectId,
-      size: run.size,
+      size: stageInputs.size,
       userId,
-      visualBible: run.visualBible || row.visualBible || "",
+      visualBible: stageInputs.visualBible,
       workflowId: run.imageWorkflowId,
     });
     produced.set(shot.id, result);
@@ -317,7 +373,7 @@ export async function execImages(
   const doneCount = [...produced.values()].filter((p) => p.status === "done").length;
   const failedCount = want.size - doneCount;
   const skippedCount = shotIds.length - want.size;
-  const baseSummary = `逐镜生图：${doneCount} 成功${failedCount > 0 ? ` / ${failedCount} 失败` : ""}${skippedCount > 0 ? ` / ${skippedCount} 镜未批准已跳过` : ""}${durationReadout === null ? "" : `；${durationReadout.message}`}`;
+  const baseSummary = `逐镜生图：${doneCount} 成功${failedCount > 0 ? ` / ${failedCount} 失败` : ""}${skippedCount > 0 ? ` / ${skippedCount} 镜未批准已跳过` : ""}${quality.durationReadout === null ? "" : `；${quality.durationReadout.message}`}`;
   const runBase = markActionProcessed(run, view, { kind: "render_images", shotIds: [...want] });
   const runWithFailures = appendShotFailureSteps(runBase, shots, produced);
   return {

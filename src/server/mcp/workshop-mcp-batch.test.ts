@@ -218,11 +218,20 @@ describe("工坊 MCP 批量与跑到下一停点复合工具", () => {
     const client = await connect(media);
     const result = await client.callTool({
       name: "workshop_run_to_next_stop",
-      arguments: { sessionId: "sess_1", approvalMode: "auto", waitSeconds: 5 },
+      arguments: {
+        sessionId: "sess_1",
+        approvalMode: "auto",
+        skillSlug: "anime-cel-tv",
+        waitSeconds: 5,
+      },
     });
     expect(result.isError, textOf(result)).toBeFalsy();
     expect(media.startRun).toHaveBeenCalledWith(
-      expect.objectContaining({ approvalMode: "auto", sessionId: "sess_1" }),
+      expect.objectContaining({
+        approvalMode: "auto",
+        sessionId: "sess_1",
+        skillSlug: "anime-cel-tv",
+      }),
     );
     expect(orchestrator.getRunStatus).toHaveBeenCalledWith("sess_1");
     const data = jsonOf(result);

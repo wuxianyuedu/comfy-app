@@ -54,11 +54,36 @@ export type StartRunInput = {
   goal?: string;
   imageWorkflowId?: string;
   relay?: RelayMode;
+  /** Skill 阶段策略 slug：阶段提示词 / 负向词 / 阈值 / 张数由该 skill 决定。 */
+  skillSlug?: string;
   /** 触发来源（界面 / CLI / MCP）；界面据此标注谁在操作。 */
   source?: RunSource;
   unitPrices?: { apiPerCall?: number; gpuPerSecond?: number };
   videoWorkflowId?: string;
 };
+
+/** 界面可选的 Skill 阶段策略项（只暴露可运行所需字段）。 */
+export type RunSkillOption = {
+  name: string;
+  slug: string;
+};
+
+/** 拉取可用 skill 列表（供 run 启动面板选择；读取失败返回空列表，不阻断启动）。 */
+export async function listRunSkills(): Promise<Array<RunSkillOption>> {
+  try {
+    const res = await vanillaApi.skill.list.query();
+    const options: Array<RunSkillOption> = [];
+    for (const skill of res.skills) {
+      if (typeof skill.slug === "string" && skill.slug.trim() !== "") {
+        options.push({ name: skill.name, slug: skill.slug });
+      }
+    }
+    return options;
+  } catch {
+    /* catch-ignore: 列表读取失败只让下拉为空，run 仍可用默认口径启动 */
+    return [];
+  }
+}
 
 /** 启动 / 重启自主执行（引擎会在服务端 fire-and-forget 推进到下一个停点）。 */
 export async function startRun(projectId: string, input: StartRunInput): Promise<RunSnapshot> {

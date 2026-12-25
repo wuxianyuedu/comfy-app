@@ -83,6 +83,11 @@ export function registerWorkshopRunToNextStopTool(
         visualBible: z.string().max(8000).optional().describe("跨镜头统一的视觉圣经"),
         negativeExtra: z.string().max(4000).optional().describe("跨镜头统一的额外负面提示词"),
         styleSlug: z.string().min(1).optional().describe("风格锚 slug"),
+        skillSlug: z
+          .string()
+          .min(1)
+          .optional()
+          .describe("Skill 阶段策略 slug（提示词 / 负向词 / 阈值 / 张数）"),
         size: z
           .object({
             ratio: z.string().min(1).optional(),
@@ -126,6 +131,7 @@ export function registerWorkshopRunToNextStopTool(
         visualBible: args.visualBible,
         negativeExtra: args.negativeExtra,
         styleSlug: args.styleSlug,
+        skillSlug: args.skillSlug,
         size: args.size,
         fps: args.fps,
         ttsWorkflowId: args.ttsWorkflowId,

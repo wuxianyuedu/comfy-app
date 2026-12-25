@@ -17,6 +17,8 @@ export type RunStartInput = RunFilmOptionsInput & {
   estimatedCost?: number | null;
   goal?: string;
   imageWorkflowId?: string;
+  /** 启动时选定的 Skill 策略 slug（阶段提示词 / 负向词 / 阈值 / 张数由 skill 决定）。 */
+  skillSlug?: string;
   source?: RunSource;
   /** 模型单价（缺项 = 没量到，不猜）。 */
   unitPrices?: CostUnitPrices;

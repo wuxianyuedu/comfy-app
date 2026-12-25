@@ -21,6 +21,10 @@ export function parseRunOptionArg(opts, arg, next) {
       opts.styleSlug = next();
       return true;
     }
+    case "--skill": {
+      opts.skillSlug = next();
+      return true;
+    }
     case "--size": {
       opts.sizeRatio = next();
       return true;
@@ -69,7 +73,7 @@ export function validateRunOptions(opts) {
 }
 
 /** run.start 请求体里的成片选项字段（未给的键不出现，保持旧请求体形状不变）。
- *  @param {{ visualBible?:string; negativeExtra?:string; styleSlug?:string; sizeRatio?:string; clarity?:string; fps?:number; scriptMarkdown?:string }} opts
+ *  @param {{ visualBible?:string; negativeExtra?:string; styleSlug?:string; skillSlug?:string; sizeRatio?:string; clarity?:string; fps?:number; scriptMarkdown?:string }} opts
  *  @returns {Record<string, unknown>} */
 export function runOptionStartFields(opts) {
   /** @type {Record<string, unknown>} */
@@ -82,6 +86,9 @@ export function runOptionStartFields(opts) {
   }
   if (opts.styleSlug) {
     fields.styleSlug = opts.styleSlug;
+  }
+  if (opts.skillSlug) {
+    fields.skillSlug = opts.skillSlug;
   }
   if (opts.sizeRatio || opts.clarity) {
     fields.size = {
