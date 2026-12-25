@@ -12,6 +12,7 @@ import { logger } from "~/server/lib/logger";
 export type AuditEvent =
   | "login_failed"
   | "role_changed"
+  | "permission_denied"
   | "post_deleted"
   | "data_exported"
   | "task_deleted"

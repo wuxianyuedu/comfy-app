@@ -123,6 +123,14 @@ export const COVERAGE_THRESHOLDS = {
     statements: 95,
     branches: 93,
   },
+  /* RBAC 权限域（FR-TM-03）：六角色 × 对象 × 动作矩阵、procedure 归类与客户端。
+   * 新增域同批登记（§12.5.3 / §18.6）；先按保守值登记，后续按实测只升不降。 */
+  "src/lib/auth/**": {
+    lines: 85,
+    functions: 85,
+    statements: 85,
+    branches: 75,
+  },
   /* 评审包 / 项目包域（FR-TM-02）：zip 读写、review.yaml、项目包清单的纯逻辑。
    * 新增域同批登记（§12.5.3 / §18.6）；数值先按实测向下取整到 5 的倍数，只升不降。 */
   "src/lib/review-package/**": {

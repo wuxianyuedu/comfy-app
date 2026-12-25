@@ -15,6 +15,7 @@ import { requireServerUser } from "~/lib/auth-server";
 import { userRepository } from "~/lib/core/repository";
 import { checkRateLimit } from "~/server/api/middleware/rate-limit";
 import { logger } from "~/server/lib/logger";
+import { enforceRbac } from "~/server/lib/rbac-enforce";
 import { createAppRuntimeLogger } from "~/lib/log/app-runtime-log";
 
 const trpcRuntimeLog = createAppRuntimeLogger("trpc");
@@ -212,6 +213,17 @@ export const authedProcedure = t.procedure
       });
     }
     return next({ ctx: { ...ctx, user } });
+  })
+  .use(async ({ ctx, getRawInput, next, path, type }) => {
+    // FR-TM-03：团队成员的 RBAC 全链路唯一强制点（无 teamMember 行时保留本机单用户路径）。
+    await enforceRbac({
+      getRawInput,
+      headers: ctx.headers,
+      path,
+      type,
+      userId: ctx.user.id,
+    });
+    return next({ ctx });
   })
   .use(async ({ ctx, next, type }) => {
     if (type !== "mutation") {
