@@ -3088,13 +3088,32 @@
 
 #### FR-AG-03 Skill 驱动的阶段策略
 
-- 状态：计划中
-- 需求：阶段的风格模板、参数与温度由 **skill** 决定，不是硬编码状态机。
-- 行为与验收：① 改一个 skill 后，自主 run 生成的提示词随之变化（可验：同一输入两次跑，
-  提示词按 skill 差异而不同）；② 新增一种风格**不改代码**（改 skill 记录即可）；
-  ③ skill 覆盖不到的阶段有明确回落（不是静默用默认值）。
-- 落点（现状）：`skill` 表 + `src/lib/workshop/prompt-builder.ts` 已支撑文本层；
-  `run-engine.ts` 的动作仍是硬编码状态机
+- 状态：已上线
+- 需求：阶段的风格提示词 / 负向词 / 参数 / 评审阈值 / 重试与候选张数 / 定妆照张数由 **skill**
+  决定；动作规划仍沿用现有 run 引擎状态机，skill 在参数层驱动各阶段执行器。
+- 行为与验收：① 同一项目选两个不同 skill 跑 run，分镜提示词与逐镜生图负向词 / 画幅随 skill
+  不同，动作序列不变（回归：`src/server/agent/run-engine-skill-policy.test.ts`）；
+  ② 内置三条动漫阶段 skill（赛璐璐 TV 动画 / 三渲二 / 竖屏漫剧）携带风格模板、负向词、
+  `reviewThreshold` / `maxRetry` / `candidateCount` / `portraitCount` 与画幅参数；新增一种风格
+  **不改代码**（用户 skill 记录或导入 `SKILL.md` 后 run 立即可选可用，界面风格库提供导入 /
+  导出入口），`run.start` / CLI `--skill` / MCP `workshop_run_to_next_stop` 贯通 `skillSlug`；
+  ③ 阶段策略解析优先级为阶段覆盖 > skill 根配置 > 项目默认；未指定 skill、skill 缺失或未覆盖
+  某阶段时 `source` / `fallbackReason` 明示回落原因，缺失 skill 写 warn 日志（生图同时进
+  warnings），不静默用默认值；
+  ④ skill 风格约束从剧本生成、角色提取、分镜规划 / 逐镜提示词、角色定妆照 / 三视图，
+  到逐镜生图与成片风格锚（`styleSlug` 优先取 `skillSlug`）全链路注入；模型选择与评审阈值 /
+  重试上限由策略覆盖（缺省仍回落既有默认）；
+  ⑤ 技能包导入导出对齐 Agent Skills 开放规范（`SKILL.md` + YAML frontmatter
+  `name` / `description` / `metadata.comfyapp` 与正文提示词），外部最简技能包也能安装；
+  安装只创建用户 skill、不覆盖已有 slug（冲突 `CONFLICT`），导出产物可再次解析。
+- 落点：`src/lib/production/skill-stage-policy.ts`（阶段策略纯函数，绑定链在 `skill-policy.ts`）、
+  `src/server/agent/run-skill-policy.ts`（run 侧加载与回落）、
+  `src/lib/skills/skills-seed-anime-stage.ts`（三条内置阶段 skill）、
+  `src/lib/skills/skill-package.ts` + `src/server/api/routers/skill.ts`（`SKILL.md` 导入导出）、
+  `src/server/agent/run-engine-execs-script.ts` / `run-images.ts` / `run-character-refs.ts` /
+  `run-engine-execs-shot.ts` / `run-film-options.ts`（阶段执行器接入）、
+  `src/components/agent-run/RunControlBarSections.tsx`（启动面板 Skill 选择）、
+  `src/components/studio/styles/`（风格库导入 / 导出）
 
 #### FR-AG-04 MCP 工具面覆盖六阶段 + 一键跑完
 
@@ -3446,8 +3465,8 @@
 - 行为与验收：① 侧栏有「风格库」入口且可点开（与资产库 / 角色库同族的全局视图）；
   ② 画风列表按名字 / 说明 / 标签模糊搜索，输入即时收窄；
   ③ 每条画风显示名字、说明与标签，可全选 / 清空，勾选数可见；
-  ④ 已有画风来自 Skill 系统（115 条 `style` 分类种子：108 条日系动漫画风细分 + 7 条原有风格模板，
-  #5097 扩充），不在本页再抄一份数据；
+  ④ 已有画风来自 Skill 系统（119 条 `style` 分类种子：108 条日系动漫画风细分 + 3 条动漫阶段策略 +
+  1 条作画术语与镜头语言 + 7 条原有风格模板），不在本页再抄一份数据；
   ⑤ 读取失败给「重试」出口（不写没有出口的「稍后重试」），载入中给与画风行同形的骨架，
   搜索无结果给「清空搜索」；画风名截断时悬停出全文，「全选 / 清空」命中区 ≥24px（#5932）。
 - 落点：`src/components/studio/NavItems.tsx`（入口）、

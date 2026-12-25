@@ -19,6 +19,7 @@ import { errorMessage, errorText } from "~/lib/error-message";
 
 import { nowIso, type ExecResult } from "./run-engine-execs-shared";
 import { filmOptionsFromRun } from "./run-film-options";
+import { resolveRunStagePolicy } from "./run-skill-policy";
 
 /** 单镜的 AI 评审结果：通过 / 不通过 / 评审本身失败（未得出结论）。 */
 type ShotVerdictOutcome =
@@ -162,6 +163,8 @@ export async function execReviewShots(
   const unreviewed = new Set(run.unreviewedShotIds);
   const reprompted = new Set(run.repromptedShotIds);
   const revById = new Map(view.shots.map((s) => [s.id, s.rev]));
+  const skillPolicy = await resolveRunStagePolicy(run, "review", { projectId });
+  const maxRetry = skillPolicy.maxRetry ?? skillPolicy.candidateCount ?? REVIEW_MAX_RETRY;
   const rerollIds: Array<string> = [];
   const repromptIds: Array<string> = [];
   let nextRun = run;
@@ -198,7 +201,7 @@ export async function execReviewShots(
       logStep(true, decision.detail);
       continue;
     }
-    if ((attempts[shotId] ?? 0) < REVIEW_MAX_RETRY) {
+    if ((attempts[shotId] ?? 0) < maxRetry) {
       attempts[shotId] = (attempts[shotId] ?? 0) + 1;
       unreviewed.delete(shotId);
       rerollIds.push(shotId);
