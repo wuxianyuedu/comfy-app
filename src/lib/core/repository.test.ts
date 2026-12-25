@@ -22,7 +22,6 @@ vi.mock("~/server/db", async () => {
 });
 import { DrizzleRepository } from "~/lib/core/repository-base";
 import { isRecord } from "~/lib/is-record";
-import type { RemoteModelAdaptersDoc } from "~/lib/workshop/remote-model-adapter";
 
 /** `NotFoundError` 从**定义处**导入而不是 `repository-base`：基类只是 import 它
  *  （没有 re-export），`TaskWithCover` 也只经 `repository-task` 可用 —— 见本文件
@@ -35,42 +34,11 @@ import { workflowModelTagRepository } from "~/lib/core/repository-model-tag";
 import { modelRepository } from "~/lib/core/repository-model";
 import { filmRepository, filmShotRepository } from "~/lib/core/repository-film";
 import { skillRepository } from "~/lib/core/repository-skill";
-import {
-  userRepository,
-  llmConfigRepository,
-  llmProviderRepository,
-  remoteModelRepository,
-  saveLlmSettings,
-  parseAdaptersDocJson,
-} from "~/lib/core/repository-user";
-import { decryptLlmKey } from "~/lib/llm/secrets";
-import type { DbExecutor } from "~/lib/core/repository-executor-types";
+import { userRepository, llmConfigRepository } from "~/lib/core/repository-user";
 import { db } from "~/lib/db";
-import { SETTINGS_DB_WRITE } from "~/lib/retry-policy";
-import { postRepository } from "~/lib/core/repository-post";
-import {
-  armStatementFailure,
-  getTestDb,
-  seedUser,
-  seedRemoteModel,
-  seedWorkflowTemplate,
-} from "../../../tests/helpers/test-db";
+import { getTestDb, seedUser, seedWorkflowTemplate } from "../../../tests/helpers/test-db";
 
 const tdb = getTestDb();
-
-/** 把 catch 到的 `unknown` 收窄成「必有 message、cause 可选」的形态：drizzle 把
- *  宿主抛出的原因挂在 `cause` 上，断言要看 message 与 cause.message 两段。 */
-function errorText(error: unknown): { cause?: { message?: string }; message: string } {
-  if (!isRecord(error)) {
-    throw new Error(`期望 Error 形态，实际收到 ${typeof error}`);
-  }
-  const message = typeof error.message === "string" ? error.message : "";
-  const cause =
-    isRecord(error.cause) && typeof error.cause.message === "string"
-      ? { message: error.cause.message }
-      : undefined;
-  return cause === undefined ? { message } : { cause, message };
-}
 
 beforeEach(() => {
   tdb.$reset();
