@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:`test.todo` 的**消费方**在场(供 .githooks/pre-commit 调用)
 /**
  * `test.todo` 只有**读到它的人**在场才有意义 —— 规范见
  * docs/standards/11-测试与可观测性.md §11.24。
@@ -84,6 +83,7 @@ const TODO_SITE_RE = /(?<![\w.$])(?:it|test|describe)\s*\.\s*todo\s*\(/g;
  * 夹具（同族先例：`tests/comment-language.test.ts` 里那份
  * `"// @vitest-environment jsdom"` 夹具字符串，把 §11.17 那轮的文件计数从 183 数成 185）。
  */
+/** @param {string} src */
 function maskNonCode(src) {
   const out = src.split("");
   /** @type {string[]} "tmpl" = 模板串本体；"interp" = 它里面的 `${…}` */
@@ -214,6 +214,7 @@ function maskNonCode(src) {
  * 枚举与读取都走 `gate-scan-read.cjs`：现场、两种消失窗口、「只降级 ENOENT」与
  * 「不许静默」的口径都在那一份里，这里不重述（同一件事曾经有四份私有实现）。
  */
+/** @param {string} dir */
 function walk(dir) {
   return walkForScan(dir, TEST_FILE_RE);
 }
@@ -241,7 +242,8 @@ function readLedger() {
   try {
     json = JSON.parse(fs.readFileSync(abs, "utf8"));
   } catch (error) {
-    throw new Error(`解析 ${LEDGER} 失败：${error.message}`, { cause: error });
+    const msg = error instanceof Error ? error.message : String(error);
+    throw new Error(`解析 ${LEDGER} 失败：${msg}`, { cause: error });
   }
   if (!Array.isArray(json?.consumers)) {
     throw new Error(`${LEDGER} 的 \`consumers\` 不是数组（形状不在预期内）`);
@@ -277,7 +279,8 @@ function main() {
   try {
     consumers = readLedger();
   } catch (error) {
-    console.error(`[ERROR] ${error.message}`);
+    const msg = error instanceof Error ? error.message : String(error);
+    console.error(`[ERROR] ${msg}`);
     return 1;
   }
 
