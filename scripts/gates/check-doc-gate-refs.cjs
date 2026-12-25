@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- `doc:check` 的第二半判据（由 check-doc-references.cjs 调用），读同一份文档事实表
 /**
  * check-doc-gate-refs.cjs — 「文档怎么引用门禁」那三条判据（由 check-doc-references.cjs 调用）
  *
@@ -59,6 +58,7 @@ function gateReferenceDocs() {
   ];
 }
 
+/** @param {string[]} problems */
 function checkGateStepIndexRefs(problems) {
   // AGENTS.md 与两份索引（docs/README.md、README.md）都带「哪条判据在哪跑」这类表述，
   // 但都不在 SCOPED_DOCS 里（AGENTS 无占位符、索引不属于 docs/standards|guides 目录扫描面），
@@ -106,6 +106,7 @@ function checkGateStepIndexRefs(problems) {
  */
 const STEP_COUNT_RE = /[0-9]+\s*步/;
 
+/** @param {string[]} problems */
 function checkGateStepCounts(problems) {
   for (const doc of gateReferenceDocs()) {
     if (!exists(doc)) {
@@ -166,6 +167,7 @@ const NON_D_GROUP_COMMANDS = new Set([
 ]);
 
 /** 钩子 D 组的命令（行首锚定 = 只认真调用，被 `# ` 注掉的行不算在场）。 */
+/** @param {string} hookText */
 function hookDGroupCommands(hookText) {
   return [...hookText.matchAll(/^ {2}run "(?:[^"]+)" (?<command>.+)$/gm)].map((m) =>
     (m.groups?.command ?? "").replaceAll(/\s+/g, " ").trim(),
@@ -175,6 +177,7 @@ function hookDGroupCommands(hookText) {
 /** §13.1 代码块里 `✅ <命令>  # 说明` 那份清单的命令部分。
  *  marker 那句「本地提交前必须通过…」本身就写在围栏**里面**，所以取 marker 之后
  * 遇到的**第一个** ``` 就是这份清单的收尾（别再往回找开围栏，那会切到散文上）。 */
+/** @param {string} docText */
 function checklistCommands(docText) {
   const start = docText.indexOf(CHECKLIST_MARKER);
   if (start === -1) {
@@ -188,10 +191,13 @@ function checklistCommands(docText) {
   return rest
     .slice(0, close)
     .split("\n")
-    .filter((l) => l.startsWith("✅ "))
-    .map((l) => l.slice(2).split(/ +# /)[0].replaceAll(/\s+/g, " ").trim());
+    .filter((/** @type {string} */ l) => l.startsWith("✅ "))
+    .map((/** @type {string} */ l) =>
+      (l.slice(2).split(/ +# /)[0] ?? "").replaceAll(/\s+/g, " ").trim(),
+    );
 }
 
+/** @param {string[]} problems */
 function checkGateChecklistMatchesHook(problems) {
   if (!exists(HOOK_PATH) || !exists(GATE_CHECKLIST_DOC)) {
     return;
