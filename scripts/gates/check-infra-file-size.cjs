@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:基础设施层文件长度硬闸(供 .githooks/pre-commit 调用)
 /**
  * 基础设施层的文件长度**硬闸**（须为 0）—— 规范见 docs/standards/12-代码组织与文件结构.md §12.6 R5 / §12.13
  *
@@ -104,6 +103,11 @@ const ROOT_CONFIG_RE = /^[A-Za-z0-9][\w.-]*\.config\.(?:ts|js|mjs|cjs)$/;
 /** 读数里的扫描面标签（两处同用一份，别各拼各的）。 */
 const SCAN_LABEL = [...SCAN_ROOTS.map((s) => `${s.dir}/**`), "根级 *.config.*"].join(" + ");
 
+/**
+ * @param {string} dir
+ * @param {string[]} [out]
+ * @returns {string[]}
+ */
 function walk(dir, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (entry.name.startsWith(".") || entry.name === "node_modules") {
@@ -120,11 +124,13 @@ function walk(dir, out = []) {
 }
 
 /** 行数口径与 R5 逐字同形：按 `utf8` 读入后数 `split("\n")`。 */
+/** @param {string} abs */
 function countLines(abs) {
   return fs.readFileSync(abs, "utf8").split("\n").length;
 }
 
 /** 仓库相对路径（正斜杠），与基线里记的键同一口径。 */
+/** @param {string} abs */
 function relOf(abs) {
   return path.relative(ROOT, abs).split(path.sep).join("/");
 }
@@ -235,6 +241,7 @@ function main() {
   /* 新代码目标值 / 存量增长棘轮（改动面）：基线取自 git 合并基线，无账本；
    * 取不到基线（非 git / 沙箱无 origin）时同 R5 一样跳过、不误伤。 */
   const sizeBase = resolveBaseRef(ROOT);
+  /** @param {string} rel */
   const acceptInfra = (rel) =>
     SCAN_ROOTS.some(({ dir, ext }) => rel.startsWith(`${dir}/`) && ext.test(rel));
   const ratchet =
