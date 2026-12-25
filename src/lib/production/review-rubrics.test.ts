@@ -103,7 +103,12 @@ describe("量表数据化与动漫专属量表", () => {
   it("其它项目类型沿用默认 shotImage-v1；量表由 JSON 加载", () => {
     expect(rubricFor("shotImage", "short_video")?.version).toBe("shotImage-v1");
     expect(rubricFor("shotImage", "animation")?.version).not.toBe("shotImage-v1");
-    expect(rubricFor("script", "animation")?.version).toBe("script-v1");
+    const script = rubricFor("script", "animation");
+    expect(script?.version).toBe("script-v2");
+    expect(script?.dimensions.map((dimension) => dimension.key)).toEqual(
+      expect.arrayContaining(["lengthPacing", "repetition", "filmability"]),
+    );
+    expect(script?.hardDimensions).toEqual(["lengthPacing", "repetition", "filmability"]);
   });
 
   it("硬维度低于阈值或缺失 → 阈值不通过；全部达标 → 通过", () => {

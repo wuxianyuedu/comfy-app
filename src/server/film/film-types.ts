@@ -75,6 +75,8 @@ export type CreateFilmInput = {
   styleSlug?: string | null;
   subtitleOn?: boolean;
   title: string;
+  /** 项目基调（如热血 / 日常 / 悬疑）：进分镜系统提示与逐镜提示词固定前缀。 */
+  tone?: string;
   /** 逐镜对白用的 T2S 工作流 id（ISSUE #5244）；不配则只出字幕不出配音。 */
   ttsWorkflowId?: string | null;
   type?: string;

@@ -12,6 +12,7 @@
 import { normalizeProductionProgress } from "~/lib/production/progress";
 import { tailWindow } from "~/lib/page-window";
 import { asRecord } from "~/lib/is-record";
+import { validateScriptScenes } from "~/lib/workshop/script-quality";
 import { RUN_SOURCES, scriptDigestOf } from "./run-current-step";
 
 export { RUN_SOURCES, scriptDigestOf };
@@ -166,6 +167,7 @@ export function toRunView(production: ProductionLike | null): ProductionRunView 
   const characterViews = collectRunViews(characters, toCharacterRunView);
   const script = typeof production?.scriptMarkdown === "string" ? production.scriptMarkdown : "";
   const scriptReviewRaw = asRecord(production?.scriptReview);
+  const scriptSceneIssues = script.trim() === "" ? [] : validateScriptScenes(script).issues;
   return {
     hasScript: script.trim().length > 0,
     scriptDigest: scriptDigestOf(script),
@@ -176,6 +178,7 @@ export function toRunView(production: ProductionLike | null): ProductionRunView 
     shots,
     filmRendered: normalizeProductionProgress(production?.progress).rendered,
     scriptHumanVerdict: normalizeHumanVerdict(scriptReviewRaw?.humanVerdict),
+    ...(scriptSceneIssues.length > 0 ? { scriptSceneIssues } : {}),
   };
 }
 
@@ -203,6 +206,14 @@ function planStatusAction(run: ProductionRun): RunAction | null {
 function planScriptPhase(view: ProductionRunView, run: ProductionRun): RunAction | null {
   if (!view.hasScript) {
     return { kind: "generate_script" };
+  }
+  const sceneIssues = view.scriptSceneIssues ?? [];
+  if (sceneIssues.length > 0) {
+    return {
+      kind: "await_approval",
+      stage: "script",
+      reason: `剧本不可拆：${sceneIssues.join("；")}`,
+    };
   }
   if (!run.autoReview) {
     return null;
