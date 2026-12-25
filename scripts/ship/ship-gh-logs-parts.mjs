@@ -1,5 +1,12 @@
-/** 台面上失败 step 窗口的字节预算（12 KiB）：再大就会把上面那几行读数挤出屏幕。 */
-export const SHIP_WINDOW_MAX_BYTES = 12 * 1024;
+/**
+ * 台面上失败 step 窗口的字节预算：**不截断**（`Infinity`）。
+ *
+ * 12 KiB 的旧预算会把失败窗口中段吞进省略区（PR 现场：heavy-gates 154 行 / 21188 字节，
+ * 省略中间 67 行，断链 import 的 `· <文件>:<行> → "<spec>"` 证据行正好在被省略那段）。
+ * 本地台面没有 CNB stage 的 102400 字节硬上限，完整输出才发现得了真凶。
+ * `shipFailureWindow` 仍保留按 `maxBytes` 截断的能力，供显式给预算的调用方使用。
+ */
+export const SHIP_WINDOW_MAX_BYTES = Number.POSITIVE_INFINITY;
 
 /** 窗口截断时保留的首 / 尾行数（尾部为主 —— 失败 step 的真因通常就在尾部）。 */
 export const SHIP_WINDOW_HEAD_LINES = 20;

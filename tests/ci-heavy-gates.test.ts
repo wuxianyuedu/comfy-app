@@ -220,9 +220,11 @@ describe("重档 —— 「没有结论」不许走成「全绿」（ISSUE #2367
     const all = lines.join("\n");
     expect(all, "头几行被省掉了").toContain("1");
     expect(all, "结论被省掉了").toContain("这一条红了");
-    /* 省略必须被读出来（ISSUE #2506：判决行走 `scripts/ci/ci-log.mjs` 之后那句话是
-     * 「上面是头 5 行 + 尾 15 行，中间省略 N 行」）—— 判的是**有那一句**，不是逐字。 */
-    expect(all, "省略了多少行要说出来").toMatch(/中间省略 \d+ 行/);
+    /* 红步输出**完整给出、不省略中段**：40 行假判据每行都在场，且不再有省略提示。 */
+    for (let i = 1; i <= 40; i += 1) {
+      expect(all, `第 ${String(i)} 行被省掉了`).toMatch(new RegExp(`^\\s*${String(i)}$`, "mu"));
+    }
+    expect(all, "不该再出现省略提示").not.toMatch(/中间省略 \d+ 行/);
   });
 });
 
@@ -331,15 +333,13 @@ describe("复合档 —— 绿步的读数也要有出口（ISSUE #2256）", () 
     expect(all).toContain("[gate-thresholds]");
   });
 
-  it("红步的转述口径：头 N 行 + 尾 M 行（两端都要，不许只取一行或只取尾部）", () => {
-    /* 这一条钉的是**形态**（源码那一侧），行为那一侧由上面那组
-     * 「红步的输出不许只念尾部」真跑一遍。两边各钉一头：
-     *   · 只取最后一行 ⇒ 判决面（「改动面来自 …」）看不见，与「只转述一行」同病；
-     *   · 只取尾部 12 行 ⇒ ISSUE #2367 的现场，红的那条连名字都没出现。 */
+  it("红步的转述口径：完整输出、不截断（中段证据行不许被吞进省略区）", () => {
+    /* 这一条钉的是**形态**（源码那一侧），行为那一侧由上面那组真跑一遍。
+     * 红判据的 H1 反引 / 断链证据行可能在输出中段，头 N + 尾 M 会把真凶吞进省略区。 */
     const src = readFileSync(path.join(ROOT, "scripts", "ci/ci-heavy-gates-output.mjs"), "utf8");
-    expect(src).toContain("HEAD_LINES");
-    expect(src).toContain("TAIL_LINES");
-    expect(src).toContain(".slice(-TAIL_LINES)");
+    expect(src).toContain("clipOutput");
+    expect(src).not.toContain("HEAD_LINES");
+    expect(src).not.toContain("TAIL_LINES");
   });
 });
 

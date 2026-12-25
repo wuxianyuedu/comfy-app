@@ -7,9 +7,10 @@
  */
 import { HEAVY_GATES } from "./ci-heavy-gates-parts.mjs";
 
-/** 红步输出的取舍口径：头 5 行 + 尾 15 行（见 `main()` 里那段理由）。 */
-const HEAD_LINES = 5;
-const TAIL_LINES = 15;
+/* 红步输出**不截断**（ISSUE 见 R5 证据行被省略区吞掉的现场）：判据的违规明细
+ * 可能落在输出中段（如 `H1 逻辑模块反引` / `断链 import 的 · <文件>:<行> → "<spec>"`），
+ * 按头 5 + 尾 15 裁会把真凶吞进省略区，让评论只剩「判据红：…（退出码 1 · N 行输出）」。
+ * 判据输出通常几十到几百行，GA job 日志与 CNB 附件都装得下，完整给出去最稳。 */
 
 /** 绿步引用判据自己的话时留多少字（一行判决要读得下去）。 */
 const CONCLUSION_MAX = 90;
@@ -49,11 +50,9 @@ export function lastLine(output) {
 }
 
 /**
- * 红步输出的取舍：头 `HEAD_LINES` 行 + 尾 `TAIL_LINES` 行，中间那段**报数不吞**。
- *
- * 按**位置**取而不是按词表猜「哪一行是结论」：本次现场的红行是一句普普通通的
- * `[deps-freshness] 有漂移`，任何词表都不会命中它，那就等于没念。判据的输出通常
- * 不到 20 行 ⇒ 一个字都不省。
+ * 红步输出**完整给出**（不再按头/尾裁掉中间）：违规证据行可能在输出任意位置，
+ * 只留首尾会把真凶吞进省略区。保留 `{lines, total, omitted}` 形状兼容调用方，
+ * `omitted` 恒 0 ⇒ `ci-heavy-gates.mjs` 不再念「中间省略 N 行」。
  *
  * @param {string | undefined} output
  * @returns {{lines: string[], total: number, omitted: number}}
@@ -63,14 +62,7 @@ export function clipOutput(output) {
     .trim()
     .split(/\r?\n/)
     .filter((line) => line.trim() !== "");
-  if (all.length <= HEAD_LINES + TAIL_LINES) {
-    return { lines: all, total: all.length, omitted: 0 };
-  }
-  return {
-    lines: [...all.slice(0, HEAD_LINES), ...all.slice(-TAIL_LINES)],
-    total: all.length,
-    omitted: all.length - HEAD_LINES - TAIL_LINES,
-  };
+  return { lines: all, total: all.length, omitted: 0 };
 }
 
 /**
