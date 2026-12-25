@@ -117,10 +117,14 @@ function scanReaddirTargets(text, tops) {
     }
   }
 
-  /** 顶层目录名字面量数组（`const SCAN_ROOTS = ["src","tests"]`）：以它为循环根的遍历算命中。 */
+  /** 顶层目录名字面量数组（`const SCAN_ROOTS = ["src","tests"]`）：以它为循环根的遍历算命中。
+   *
+   * 量词形态刻意**互斥**（CodeQL js/redos 告警 26 的现场）：旧形 `(?:"[\w.-]+"\s*,?\s*)+`
+   * 里 `,"` 可拆可吞的空白让同一输入存在指数多种切分（长 `\t"-"` 串不闭合时回溯爆开）；
+   * 现在每个重复单元必须以逗号收尾、结尾单独一个无逗号项 —— 相邻迭代消费字符互斥，无歧义切分。 */
   const arrayRoots = new Map();
   for (const am of text.matchAll(
-    /(?:const|let)\s+(?<n>\w+)\s*=\s*\[\s*(?<items>(?:"[\w.-]+"\s*,?\s*)+)\]/g,
+    /(?:const|let)[ \t]+(?<n>\w+)[ \t]*=[ \t]*\[[ \t]*(?<items>(?:"[\w.-]+"[ \t]*,[ \t]*)*"[\w.-]+"[ \t]*)\]/g,
   )) {
     const items = [...(am.groups?.items ?? "").matchAll(/"(?<w>[\w.-]+)"/g)].map(
       (x) => x.groups?.w ?? "",
