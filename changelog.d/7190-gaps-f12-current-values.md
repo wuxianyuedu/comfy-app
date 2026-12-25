@@ -1,0 +1,3 @@
+## Changed
+
+- 生产台账 F12 按现值逐半改写并出表（`docs/guides/PRODUCTION-GAPS.md`）：原记「无 Web Vitals；SQLite 无 `busy_timeout`；几乎无事务边界」三条都已失真。① perf 不引入第三方 `web-vitals` 库，采的是等价的原生指标（`src/lib/perf/runtime-collector.ts` 用 `PerformanceObserver` 收 LoAF / 长任务 / 慢交互 / 慢资源 / 堆，dev 默认开、生产默认关）；② `busy_timeout` 是**刻意取舍**——250ms 只给执行宿主（`host-runtime.ts`），Next 侧保持 fail-fast，因为同步等锁会把 UI 进程的事件循环钉住（实测 2.2s 等待期间心跳 0 次），争用交给 `executor-write-retry` 的有界重试，判据 `tests/sqlite-pragma-sites.test.ts`；③ 事务边界现值：`src` 非测试里代码调用 34 处（文本命中 45，其余是注释提及），其中 2 处是 IndexedDB、SQLite 32 处，且「跨宏任务语句插进开着的事务」已由 `sqlite-tx-guard.ts` 机器强制。台账不再按「几乎无事务边界」记账（单语句写本身原子），「哪些写路径还该进事务」归逐路径评审。
