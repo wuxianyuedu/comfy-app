@@ -145,9 +145,79 @@ export function relayVerdictLine(jobResults = "", opts = {}) {
   return `${tag}：GA ${word}（conclusion=${conclusion}${note}）`;
 }
 
-/** 「摘要 0 条」那一行：判绿跑的正常形态，但判红时也要读得出来（不许留空白）。 */
+/** 「摘要 0 条」那一行：判红但没抽到已知失败行时的读数（不许留空白）；判绿整块省略。 */
 export const RELAY_EMPTY_DIGEST_LINE =
   "**红在哪**：0 条可识别的失败行（摘要与 `--brief` 同源；要原文看完整日志）";
+
+/**
+ * 这一跑判绿吗（判绿时省略「红在哪」整块）。
+ *
+ * 结论缺席（`GA_JOB_RESULTS` 没给）时按**非绿**处理：不能把「没结论」当成绿灯
+ * 去隐藏红在哪，否则判红的 run 反而不显示失败点。判据复用 callback 那一族，不另抄词表。
+ *
+ * @param {string} [jobResults] `GA_JOB_RESULTS`（逗号分隔的 `needs.*.result`）
+ * @returns {boolean}
+ */
+function relayIsGreen(jobResults = "") {
+  const conclusion = conclusionFromJobResults(jobResults);
+  return conclusion !== "" && verdictFromConclusion(conclusion) === "success";
+}
+
+/** 搬运正文里每段 job 的头：`== run <id> / job「<name>」（<conclusion>）==`。 */
+const RELAY_JOB_HEADER = /^== run \d+ \/ job「(?<name>.+?)」（(?<conclusion>[^）]+)）==$/u;
+
+/**
+ * 从搬运日志正文里读出判红的 job 名（与「红在哪」摘要同源，都吃这份 `logText`）。
+ *
+ * 结论判定复用 `verdictFromConclusion`（`failure` 判红、`success` / `skipped` 非红），
+ * 不另抄一份结论词表。`scope=all` 时正文含 success job，这里只点名真正判红的那几格。
+ *
+ * @param {string} [logText] 搬运的日志正文
+ * @returns {string[]} 判红 job 名（去重、保序；缺席回空数组）
+ */
+export function relayFailedJobsInLog(logText = "") {
+  /** @type {string[]} */
+  const names = [];
+  for (const line of logText.split(/\r?\n/u)) {
+    const m = RELAY_JOB_HEADER.exec(line);
+    const conclusion = m?.groups?.conclusion;
+    const name = m?.groups?.name;
+    if (
+      conclusion !== undefined &&
+      name !== undefined &&
+      verdictFromConclusion(conclusion) === "failure" &&
+      !names.includes(name)
+    ) {
+      names.push(name);
+    }
+  }
+  return names;
+}
+
+/**
+ * 点名真正判红的 job 那一行（只进判红评论，判绿不出现）。
+ *
+ * @param {string[]} [failedJobs] 本次搬运里判红的 job 名
+ * @returns {string} 一行读数（缺席时回空串）
+ */
+function relayFailedJobsLine(failedJobs = []) {
+  return failedJobs.length > 0 ? `**红在哪些 job**：${failedJobs.join("、")}。` : "";
+}
+
+/**
+ * 判红评论里的「红在哪些 job + 红在哪」两段（合并成一段，判绿时整段不出现）。
+ *
+ * @param {string} redJobs 失败 job 点名那一行（缺席回空串）
+ * @param {string} digest 失败点清单（缺席回空串）
+ * @param {boolean} hasLog 本次是否搬了日志正文（没搬就不念「0 条」）
+ * @returns {string[]} 可直接展开进正文数组的行
+ */
+function redSection(redJobs, digest, hasLog) {
+  return [
+    ...(redJobs ? ["", redJobs] : []),
+    ...(digest ? ["", digest] : hasLog ? ["", RELAY_EMPTY_DIGEST_LINE] : []),
+  ];
+}
 
 /**
  * PR 描述里那块「最新镜像」：marker 起 / 闭合标记止，中间是同源附件链与人读说明。
@@ -158,7 +228,9 @@ export const RELAY_EMPTY_DIGEST_LINE =
 export function renderRelayDescriptionBlock(c) {
   const short = relayIdentitySha(c.sha).slice(0, 8) || "n/a";
   const scope = c.scope ?? RELAY_SCOPE.FAILED;
+  const green = relayIsGreen(c.jobResults ?? "");
   const digest = c.logText ? renderCommentDigest(extractFailureDigest(c.logText)) : "";
+  const redJobs = green ? "" : relayFailedJobsLine(relayFailedJobsInLog(c.logText));
   const title = scope === RELAY_SCOPE.ALL ? "### GA 日志附件（全量）" : "### GA 判红日志附件";
   return [
     relayMarkerLine(c),
@@ -166,8 +238,7 @@ export function renderRelayDescriptionBlock(c) {
     "",
     relayVerdictLine(c.jobResults ?? "", { onDemand: c.onDemand === true }),
     `run ${c.runId} · sha ${short} · ${String(c.jobs)} 个${scope === RELAY_SCOPE.ALL ? " job" : "失败 job"} · ${String(c.bytes)} 字节 gzip`,
-    ...(digest ? ["", digest] : c.logText ? ["", RELAY_EMPTY_DIGEST_LINE] : []),
-    "",
+    ...(green ? [""] : redSection(redJobs, digest, Boolean(c.logText))),
     `轻量直取：\`pnpm ship --gh-logs pr:${c.pr} --brief\` · 完整日志：${assetLink(c.fileName, c.assetPath)}`,
     "",
     RELAY_DESCRIPTION_END,
@@ -212,7 +283,9 @@ export function mergeRelayDescription(previous, block) {
 export function relayCommentBody(c) {
   const short = relayIdentitySha(c.sha).slice(0, 8) || "n/a";
   const scope = c.scope ?? RELAY_SCOPE.FAILED;
+  const green = relayIsGreen(c.jobResults ?? "");
   const digest = c.logText ? renderCommentDigest(extractFailureDigest(c.logText)) : "";
+  const redJobs = green ? "" : relayFailedJobsLine(relayFailedJobsInLog(c.logText));
   const headline =
     scope === RELAY_SCOPE.ALL
       ? `GA 日志（run ${c.runId} · sha ${short}）：${String(c.jobs)} 个 job`
@@ -221,8 +294,7 @@ export function relayCommentBody(c) {
     relayMarkerLine(c),
     headline,
     relayVerdictLine(c.jobResults ?? "", { onDemand: c.onDemand === true }),
-    ...(digest ? ["", digest] : c.logText ? ["", RELAY_EMPTY_DIGEST_LINE] : []),
-    "",
+    ...(green ? [""] : redSection(redJobs, digest, Boolean(c.logText))),
     `轻量直取：\`pnpm ship --gh-logs pr:${c.pr} --brief\` · 完整日志：[${c.fileName}](/-/files/${c.assetPath})`,
   ].join("\n");
 }
