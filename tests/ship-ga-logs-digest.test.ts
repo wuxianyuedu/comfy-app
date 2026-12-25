@@ -13,7 +13,10 @@
  *      时唯一的失败行就是它），不带位置的基础设施警告不在此列；
  *   ⑦ `R\d+ <规则说明>` 判据证据行（如 `R5 超限文件(src/… → 912 行,阈值 900)`）也是失败点 ——
  *      文件结构硬规则(R1-R12，R5 硬闸) 的违规明细没有 `TSxxxx` / `· ` 前缀，只认前几形会
- *      让「判据红」底下看不到是哪个文件、违反了哪条。
+ *      让「判据红」底下看不到是哪个文件、违反了哪条；
+ *   ⑧ `H1/H2 <说明> → <文件>（<证据>）` UI/逻辑分离硬闸证据行与
+ *      `· <文件>:<行> → "<说明符>"` 断链 import 证据行也是失败点，且同类证据按 code 限流
+ *      （不然 45 条 H1 会挤满上限，把断链与测试失败挤掉）。
  */
 import { describe, expect, it } from "vitest";
 
@@ -258,5 +261,63 @@ describe("⑦ R 编号判据证据行：文件结构硬规则点名违规文件�
     expect(digest.total).toBe(4);
     expect(digest.items.filter((x) => x.kind === "gate-red").length).toBeGreaterThanOrEqual(1);
     expect(digest.items.filter((x) => x.kind === "gate-evidence").length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("⑧ H1/H2 与断链 import 证据行：破解「违规 0 处」与「退出码 1」的空标题", () => {
+  /* 现场：UI/逻辑分离 detail 报「违规 0 处 · 0 个文件」（H1 硬闸不计入 ratchet），
+   * 断链 import(硬闸) 只报「退出码 1 · 4 行输出」。判据红标题下真正点名文件的是
+   * `H1 ... → <file>（<specs>）` 与 `· <file>:<行> → "<spec>"` 两类证据行。 */
+  const HARD_LOG = [
+    "== run 51615550740 / job「static-gates」（failure）==",
+    "[红] UI/逻辑分离（违规 0 处 · 0 个文件）",
+    "      → 判据是硬闸（无基线、无 --update）：存量已清零，新增即阻断。",
+    "    H1 逻辑模块反引 .tsx → src/components/agent-run/hooks/use-shot-review.ts（~/components/studio/panels/ToastProvider.tsx）",
+    "    H2 src/lib 内禁止 React → src/lib/foo.ts（改用 components/<feature>/hooks/）",
+    "[红] 断链 import(硬闸)（退出码 1 · 4 行输出 · 320ms）",
+    '  · src/components/workshop/ScriptRevisionPanel.tsx:9 → "~/components/studio/ToastProvider"',
+  ].join("\n");
+
+  it("H1 / H2 与断链证据行进失败点，点名源文件与说明符", () => {
+    const digest = extractFailureDigest(HARD_LOG);
+    const body = renderCommentDigest(digest);
+    expect(body).toContain("判据红：UI/逻辑分离（违规 0 处 · 0 个文件）");
+    expect(body).toContain(
+      "H1 逻辑模块反引 .tsx → src/components/agent-run/hooks/use-shot-review.ts（~/components/studio/panels/ToastProvider.tsx）",
+    );
+    expect(body).toContain("H2 src/lib 内禁止 React → src/lib/foo.ts");
+    expect(body).toContain("判据红：断链 import(硬闸)（退出码 1 · 4 行输出 · 320ms）");
+    expect(body).toContain(
+      'src/components/workshop/ScriptRevisionPanel.tsx:9 → "~/components/studio/ToastProvider"（断链 import）',
+    );
+    /* hint 行「→ 判据是硬闸…」不是证据，不进摘要。 */
+    expect(body).not.toContain("判据是硬闸");
+  });
+
+  it("同类证据按 code 限流：45 条 H1 只列 3 条，断链与其它判据不被挤掉", () => {
+    const h1s = Array.from(
+      { length: 45 },
+      (_, i) =>
+        `    H1 逻辑模块反引 .tsx → src/components/hooks/use-${String(i)}.ts（~/panels/ToastProvider.tsx）`,
+    );
+    const digest = extractFailureDigest(
+      [
+        "[红] UI/逻辑分离（违规 0 处 · 0 个文件）",
+        ...h1s,
+        "[红] 断链 import(硬闸)（退出码 1 · 4 行输出 · 320ms）",
+        '  · src/foo.ts:9 → "~/missing"',
+        "##[error]src/bar.ts(3,1): error TS2307: Cannot find module 'x'.",
+      ].join("\n"),
+    );
+    expect(digest.items.filter((x) => x.kind === "gate-evidence" && x.code === "H1")).toHaveLength(
+      3,
+    );
+    const body = renderFailureDigestLines(digest).join("\n");
+    expect(body).toContain("src/components/hooks/use-0.ts");
+    expect(body).toContain('src/foo.ts:9 → "~/missing"（断链 import）');
+    expect(body).toContain("error TS2307");
+    expect(body).toContain("另有");
+    /* total 仍是去重前的真实命中数，折叠的 42 条体现在「另有 N 条」里。 */
+    expect(digest.total).toBe(45 + 1 + 1 + 1 + 1);
   });
 });
