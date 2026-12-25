@@ -110,7 +110,9 @@ export const SUSPENDED_GATE_TESTS = [
  * @returns {Set<string>}
  */
 export function suspendedNames(ledger = SUSPENDED_GATE_TESTS) {
-  return new Set((ledger ?? []).map((entry) => entry.test));
+  return new Set(
+    (Array.isArray(ledger) ? ledger : []).map((/** @type {any} */ entry) => entry.test),
+  );
 }
 
 /**
@@ -192,7 +194,9 @@ export function suspendedReading(
  * @returns {string[]}
  */
 export function excludeArgs(exclude) {
-  return (exclude ?? []).filter(Boolean).flatMap((rel) => ["--exclude", rel]);
+  return (Array.isArray(exclude) ? exclude : [])
+    .filter(Boolean)
+    .flatMap((/** @type {any} */ rel) => ["--exclude", rel]);
 }
 
 /**
