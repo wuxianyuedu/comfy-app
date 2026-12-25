@@ -18,6 +18,12 @@ const shotRepo = vi.hoisted(() => ({
   listByFilm: vi.fn<(_filmId: string) => Promise<Array<Record<string, unknown>>>>(() =>
     Promise.resolve([]),
   ),
+  resetRejectedShots: vi.fn<
+    (
+      _filmId: string,
+      _opts?: { shotId?: string },
+    ) => Promise<Array<{ id: string; shotId: string | null }>>
+  >(() => Promise.resolve([])),
 }));
 vi.mock("~/lib/core/repository", () => ({
   filmRepository: filmRepo,
@@ -193,7 +199,12 @@ describe("execVideos · 部分失败只补失败镜头", () => {
 
     const res = await execVideos("u1", "p1", run, VIEW, ["a", "b", "c"]);
 
-    expect(res).toMatchObject({ ok: true, skipLog: true, summary: "逐镜视频生成中" });
+    expect(res).toMatchObject({
+      ok: true,
+      skipLog: true,
+      waiting: true,
+      summary: "逐镜视频生成中",
+    });
     expect(orchestrator.startFilm).not.toHaveBeenCalled();
     expect(sleepMock).not.toHaveBeenCalled();
   });
@@ -228,5 +239,87 @@ describe("execVideos · 部分失败只补失败镜头", () => {
       "film-1",
       expect.stringContaining("启动逐镜视频失败"),
     );
+  });
+});
+
+describe("execVideos · 片段级审批与只重出被驳回镜头", () => {
+  it("三镜全批：把片段决定写进 run，等待规划器推进合成前停点", async () => {
+    filmRepo.findById.mockResolvedValue({ id: "film-1", status: "GENERATING" });
+    shotRepo.listByFilm.mockResolvedValue([
+      {
+        id: "fs1",
+        order: 0,
+        params: { clipDecision: "approved" },
+        shotId: "a",
+        status: "SUCCEEDED",
+      },
+      {
+        id: "fs2",
+        order: 1,
+        params: { clipDecision: "approved" },
+        shotId: "b",
+        status: "SUCCEEDED",
+      },
+      {
+        id: "fs3",
+        order: 2,
+        params: { clipDecision: "approved" },
+        shotId: "c",
+        status: "SUCCEEDED",
+      },
+    ]);
+    const run = runWithFilm({ a: 1, b: 1, c: 1 });
+
+    const res = await execVideos("u1", "p1", run, VIEW, ["a", "b", "c"]);
+
+    expect(res.ok).toBe(true);
+    expect(res.run?.clipDecisions).toEqual({
+      a: { decision: "approved", reason: "" },
+      b: { decision: "approved", reason: "" },
+      c: { decision: "approved", reason: "" },
+    });
+    expect(orchestrator.startFilm).not.toHaveBeenCalled();
+  });
+
+  it("三镜驳回第 2 镜：只重置被驳回镜头并重起同一影片", async () => {
+    filmRepo.findById.mockResolvedValue({ id: "film-1", status: "GENERATING" });
+    shotRepo.listByFilm.mockResolvedValue([
+      {
+        id: "fs1",
+        order: 0,
+        params: { clipDecision: "approved" },
+        shotId: "a",
+        status: "SUCCEEDED",
+      },
+      {
+        id: "fs2",
+        order: 1,
+        params: { clipDecision: "rejected", clipRejectReason: "手部变形" },
+        shotId: "b",
+        status: "SUCCEEDED",
+      },
+      {
+        id: "fs3",
+        order: 2,
+        params: { clipDecision: "approved" },
+        shotId: "c",
+        status: "SUCCEEDED",
+      },
+    ]);
+    const run = runWithFilm({ a: 1, b: 1, c: 1 });
+
+    const res = await execVideos("u1", "p1", run, VIEW, ["a", "b", "c"]);
+
+    expect(res.ok).toBe(true);
+    expect(res.skipLog).toBe(true);
+    expect(res.waiting).toBe(true);
+    expect(res.summary).toContain("第 2 镜");
+    expect(filmRepo.markFailed).toHaveBeenCalledWith(
+      "film-1",
+      expect.stringContaining("被驳回片段"),
+    );
+    expect(shotRepo.resetRejectedShots).toHaveBeenCalledWith("film-1");
+    expect(orchestrator.startFilm).toHaveBeenCalledWith("film-1", { skipCompose: true });
+    expect(orchestrator.createFilmFromProject).not.toHaveBeenCalled();
   });
 });

@@ -23,8 +23,12 @@ export type FilmShot = {
   heading: string | null;
   id: string;
   order: number;
+  /** 镜头级参数（含片段审批决定 clipDecision / clipRejectReason）。 */
+  params?: unknown;
   progress: number;
   prompt: string;
+  /** 关联的统一项目镜头 id（Phase 5 回写用）；自由建片时为空。 */
+  shotId?: string | null;
   status: ShotStatus;
   videoPath: string | null;
 };

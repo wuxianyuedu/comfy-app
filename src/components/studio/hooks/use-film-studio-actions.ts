@@ -14,7 +14,9 @@ import type { SizeSpec } from "~/lib/media/size-presets";
 import { vanillaApi } from "~/trpc/vanilla";
 
 import { useToast } from "../panels/ToastProvider";
+import { useFilmStudioClipActions } from "./use-film-studio-clip-actions";
 import { useFilmStudioCreate } from "./use-film-studio-create";
+import { useFilmStudioRecentFilm } from "./use-film-studio-recent-film";
 import { FILM_POLL_MS, type Film, isFilmRunning } from "../film/film-studio-config";
 
 const FILM_STRING_FIELDS = ["id", "title", "script", "type", "size", "status"] as const;
@@ -140,6 +142,8 @@ export function useFilmStudioActions({
     }
   }, []);
 
+  useFilmStudioRecentFilm({ activeProjectId, fetchDetail });
+
   /* 「建片 → start → 拉详情」的共用尾链：create 与 createFromProject
    * 只在「用哪条 create mutation」上不同，其余（启动 + 轮询起手 + 反馈通道）一致。 */
   const launchFilm = useCallback(
@@ -232,6 +236,12 @@ export function useFilmStudioActions({
   );
 
   const running = useMemo(() => !!film && isFilmRunning(film.status), [film]);
+  const { decideClip, retakeRejectedClip } = useFilmStudioClipActions({
+    actionBusy,
+    fetchDetail,
+    film,
+    reportSuccess,
+  });
 
   /* 成片在跑时按 `FILM_POLL_MS` 轮询详情，跑完自动停 —— 「要不要轮询」由 `running`
    * 决定，不再由 `fetchDetail` 自己起停定时器。`immediate: false`：进 running 那一次
@@ -255,7 +265,9 @@ export function useFilmStudioActions({
     create,
     createFromProject,
     cancel,
+    decideClip,
     recompose,
+    retakeRejectedClip,
     uploadBgmFile,
   };
 }

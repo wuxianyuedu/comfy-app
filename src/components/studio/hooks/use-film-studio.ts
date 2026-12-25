@@ -7,6 +7,7 @@
 // 具体实现拆在同目录的 options / project / actions 三个子 hook 里，这里只做组合。
 
 import type { LipSyncMode } from "~/lib/film/lip-sync";
+import type { ClipDecision } from "~/lib/film/clip-approval";
 import type { SizeSpec } from "~/lib/media/size-presets";
 import type { BgmTrackInfo } from "~/lib/film/bgm-library";
 import type { SubtitleCue } from "~/lib/film/subtitles";
@@ -36,6 +37,8 @@ export type FilmStudioController = {
   create: () => Promise<void>;
   /** 用当前统一项目的镜头一键成片（走 film.createFromProject）。 */
   createFromProject: () => Promise<void>;
+  /** 片段级审批：批准 / 驳回 / 重置单镜片段决定。 */
+  decideClip: (filmShotId: string, decision: ClipDecision, reason?: string) => Promise<void>;
   /** ffmpeg 不可用时的降级提示（逐镜可生成，但无法拼接成片）。 */
   ffmpegAvailable: boolean;
   /* 成片状态 */
@@ -65,6 +68,8 @@ export type FilmStudioController = {
   reloadProjectShots: () => Promise<void>;
   /** 字幕校对页签：删除一条字幕。 */
   removeSubtitleItem: (index: number) => void;
+  /** 只重出被驳回的片段（可指定单镜）。 */
+  retakeRejectedClip: (filmShotId?: string) => Promise<void>;
   running: boolean;
   /** 字幕校对页签：保存条目与样式预设。 */
   saveSubtitles: () => Promise<boolean>;
@@ -179,6 +184,8 @@ export function useFilmStudio(): FilmStudioController {
     loading: actions.loading,
     create: actions.create,
     createFromProject: actions.createFromProject,
+    decideClip: actions.decideClip,
+    retakeRejectedClip: actions.retakeRejectedClip,
     redoShot: project.redoShot,
     reloadProjectShots: project.reloadProjectShots,
     cancel: actions.cancel,

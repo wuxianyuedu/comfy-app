@@ -27,8 +27,8 @@ function makeShot(patch: Partial<Shot> = {}): Shot {
 describe("ShotJudgementSection", () => {
   it("无判据问题时给可读说明", () => {
     const shot = makeShot({
-      dialogue: "你好",
       characterIds: ["c1"],
+      dialogue: "你好",
       duration: 3,
       prompt: "prompt A",
       description: "description A",
@@ -47,12 +47,20 @@ describe("ShotJudgementSection", () => {
 
   it("当前镜语速超载时给出提示", () => {
     const shot = makeShot({
+      characterIds: ["c1"],
       dialogue: "一".repeat(70),
       duration: 10,
       prompt: "prompt A",
       description: "description A",
     });
-    render(<ShotJudgementSection allShots={[shot]} characters={[]} scenes={[]} shot={shot} />);
+    render(
+      <ShotJudgementSection
+        allShots={[shot]}
+        characters={[{ id: "c1" }]}
+        scenes={[]}
+        shot={shot}
+      />,
+    );
     expect(screen.getByText(/超过 6 字\/秒上限/)).toBeTruthy();
   });
 });

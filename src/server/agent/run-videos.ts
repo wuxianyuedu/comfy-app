@@ -16,6 +16,7 @@ import {
   type ProductionRun,
   type ProductionRunView,
 } from "~/lib/production/run-types";
+import { readClipDecision, type ClipDecisionState } from "~/lib/film/clip-approval";
 import { errorMessage, errorText } from "~/lib/error-message";
 import { sleep } from "~/lib/with-timeout";
 import { filmOptionsFromRun } from "./run-film-options";
@@ -28,6 +29,8 @@ export type VideoExecResult = {
   /** 纯等待步不写执行日志，避免逐拍轮询刷屏。 */
   skipLog?: boolean;
   summary?: string;
+  /** 仍在等待片段生成（排队 / 运行 / 驳回重出）：引擎休眠后重试，不消耗执行步数。 */
+  waiting?: boolean;
   warnings?: Array<string>;
 };
 
@@ -78,7 +81,7 @@ async function retryFailedShots(
 ): Promise<VideoExecResult> {
   const decision = decideVideoRetry(shots, run.videoAttempts);
   if (decision === null) {
-    return { ok: true, skipLog: true, summary: "逐镜视频生成中" };
+    return { ok: true, skipLog: true, waiting: true, summary: "逐镜视频生成中" };
   }
   if (decision.kind === "fail") {
     return { ok: false, error: decision.error };
@@ -97,6 +100,18 @@ async function retryFailedShots(
   return startExistingFilm(run, film, decision.nextAttempts, decision.summary);
 }
 
+function clipDecisionsOf(shots: ReadonlyArray<FilmShotRow>): Record<string, ClipDecisionState> {
+  const decisions: Record<string, ClipDecisionState> = {};
+  for (const shot of shots) {
+    decisions[shot.shotId ?? shot.id] = readClipDecision(shot.params);
+  }
+  return decisions;
+}
+
+function rejectedShotsOf(shots: ReadonlyArray<FilmShotRow>): Array<FilmShotRow> {
+  return shots.filter((shot) => readClipDecision(shot.params).decision === "rejected");
+}
+
 async function resumeExistingFilm(
   run: ProductionRun,
   view: ProductionRunView,
@@ -112,17 +127,38 @@ async function resumeExistingFilm(
   }
   const shots = await filmShotRepository.listByFilm(film.id);
   if (shots.some((shot) => shot.status === "QUEUED" || shot.status === "RUNNING")) {
-    return { ok: true, skipLog: true, summary: "逐镜视频生成中" };
+    return { ok: true, skipLog: true, waiting: true, summary: "逐镜视频生成中" };
   }
   if (shots.length > 0 && shots.every((shot) => shot.status === "SUCCEEDED")) {
+    const rejected = rejectedShotsOf(shots);
+    if (rejected.length > 0) {
+      const labels = rejected.map((shot) => `第 ${shot.order + 1} 镜`).join("、");
+      if (film.status === "GENERATING" || film.status === "COMPOSING") {
+        await filmRepository.markFailed(film.id, `被驳回片段等待重出：${labels}`);
+      }
+      await filmShotRepository.resetRejectedShots(film.id);
+      const restarted = await startExistingFilm(
+        run,
+        film,
+        run.videoAttempts,
+        `被驳回片段重出：仅 ${labels}`,
+      );
+      /* 自动重出期间继续轮询，不把阶段停点误当成重出完成。 */
+      return { ...restarted, skipLog: true, waiting: true };
+    }
     return {
       ok: true,
       skipLog: true,
       summary: "逐镜视频已就绪，等待成片阶段合成",
-      run: markActionProcessed({ ...run, videoDoneAt: new Date().toISOString() }, view, {
-        kind: "render_videos",
-        shotIds,
-      }),
+      run: markActionProcessed(
+        {
+          ...run,
+          clipDecisions: clipDecisionsOf(shots),
+          videoDoneAt: new Date().toISOString(),
+        },
+        view,
+        { kind: "render_videos", shotIds },
+      ),
     };
   }
   if (shots.some((shot) => shot.status === "FAILED" || shot.status === "TIMEOUT")) {
