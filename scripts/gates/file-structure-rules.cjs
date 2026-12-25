@@ -77,9 +77,8 @@ const DOMAINS = [
   "sqlite",
   "comfyui",
   /* 应用内控制台（ISSUE #1327）：命令目录/解析、执行面、回环闸门、运行槽单例。
-   * 它是「本机命令执行」这一件事的域 —— 与 `comfyui`（ComfyUI 编排）、
-   * `process`（进程树回收地基）都不同族：那两个是执行引擎的地基，本域是
-   * **面向用户的入口**（谁点了什么、输出给谁看、什么时候回收）。 */
+   * 与 `comfyui`、`process` 不同族：那两个是执行引擎地基，本域是**面向用户的入口**
+   * （谁点了什么、输出给谁看、什么时候回收）。 */
   "console",
   "core",
   /* DOM 布局量测域（ISSUE #5131）：共享 ResizeObserver 与按批 rAF 的调度，
@@ -132,6 +131,7 @@ const DOMAINS = [
   "perf",
   "process",
   "production",
+  "review-package",
   "project-canvas",
   "shell",
   "workflow",
