@@ -3761,11 +3761,18 @@
 
 #### FR-TM-06 共享存储与项目包导入导出
 
-- 状态：计划中
-- 需求：项目包在 NAS / 共享存储上导入导出，资产去重、备份与权限隔离。
-- 行为与验收：同一资产在不同项目包中只存一份；导出包可校验完整性；权限隔离与 FR-TM-03
-  同一判据；云同步不在本条范围内。
-- 落点：`docs/product/team-architecture-roadmap.md` §5；实施单另立。
+- 状态：计划中（阶段 ③：前置 = 阶段 ② 落地 + 真实多机环境 + host 档；规格与实施子单已定，前置未满足前不动代码）
+- 需求：项目包在 NAS / 共享存储上导入导出，资产去重、备份与权限隔离；换机器或多人协作时有共同的素材落点，同时不把云同步拉进本条。
+- 行为与验收：
+  - **存储根可配置范围（本机 / 挂载的 NAS）**：支持本机目录与操作系统已挂载的 NAS 路径（如 SMB / NFS 挂载点或 UNC 路径）；应用不内置网络协议客户端、不保存 NAS 凭据，挂载与共享权限由操作系统负责；云对象存储 / 云同步不在本条范围内。默认根仍为 `<appRoot>/generated`，解析优先级为 `COMFYAPP_GENERATED_ROOT` > `<appRoot>/data/storage.json`（`root` 与只读回退 `previousRoots`）> 默认根；`src/lib/media/output-paths.ts` 是唯一解析出口，`/api/generated/...` URL 前缀与既有布局不变。
+  - **根校验与迁移**：新根需有初始化标记文件，拒绝直接写入任意非空未标记目录；写入采用同目录临时文件 + 原子 rename；新产物只写主根，`artifactDiskPath` 在主根缺失时按 `previousRoots` 只读回退，旧产物仍可读；切换根通过 copy → 校验 → 原子切换配置 → 旧根保留只读，中断不切主根、重跑幂等。启动预检（launcher 起服务前）必须验证挂载存在、目录可读可写、支持原子 rename 与剩余空间，失败即阻断启动并给出配置回退出口，不静默回落本机；预检项同批登记 `docs/standards/launch-and-build.md`。
+  - **内容寻址与去重（CAS）**：长期素材（资产库、角色库、参考素材库、项目包导入资产）统一写入 `<storageRoot>/objects/sha256/<前两位>/<完整 sha256>`，项目 / 资产记录只持哈希引用；`asset-store.ts` 是唯一入库入口，不再双写旧的 `assets/<assetId>/` 目录，不新增第二套素材库；任务临时产物保留现有任务目录，在入库 / 导出时转 CAS。写入先写同目录临时文件再原子 rename，命中已有同哈希 blob 直接复用；删除资产不立即删共享 blob，物理清理只走显式维护性 GC（需无其他机器引用或处于单写维护模式）。
+  - **项目包导入导出**：复用 FR-TM-02 项目包结构（`manifest.json` / `project.json` / `production.json` / `assets/`）并升为 v2：清单逐项记录 `sha256` / `size`，完整性校验覆盖全部条目；导出前自检，导入逐项核对清单与哈希，缺件 / 哈希不符逐条明说并拒绝；兼容 v1 旧包（导入时现算哈希）；导入资产命中 CAS 已有 blob 时复用，原项目与原产物不被覆盖。
+  - **备份**：在现有数据库与应用数据备份之上增加 CAS 素材增量备份：备份目标维护 `backups/objects/sha256/...` 共享对象库，每次快照只复制缺失 blob 并写数据库快照、应用数据与带哈希清单的 `manifest.json`；恢复前校验数据库完整性与清单，缺失 blob 回填并校验哈希，失败保留退路；轮转只删旧快照，未被任何快照引用的 blob 延迟清理。
+  - **权限隔离粒度**：物理隔离按团队 / 工作副本单位——每个团队在共享存储上有独立存储根目录，由操作系统共享权限隔离，不共用同一根；根内应用授权以**系列（series）**为最小单位，未归属系列的独立项目按自身项目命名空间；复用 FR-TM-03 `rbac-enforce` 对象归属链与六角色矩阵、FR-TM-04 审计通道（越权写 `permission_denied`），不新增 team 表。读取 / 导出 / 分享 / 项目包导入取素材前统一过权限，不能通过 URL、哈希或项目包读取其他系列 / 团队产物。
+  - **数据库位置**：本机 SQLite 与 `data/` 仍留在各自机器，共享根只放产物与 CAS 对象（NAS 上 SQLite 锁限制由「NAS 与去重模型评估单」确认；若结论变化须先改本节）。两台机器指向同一挂载根时，项目包在另一台导入后可继续生成且相同素材不重复占空间。
+  - **实施拆分与前置**：阶段 ② 的身份入口、RBAC、审计与分享落地（含角色管理界面）、host 档落地并具备真实多机环境后，按「NAS 限制与去重模型评估」→「存储根可配置与启动预检」→「CAS 资产库与项目包去重」→「素材增量备份」→「权限隔离与多机验收」实施；子单逐项登记在路线图 §4.2 与当前工单下。最后一项取得两台真实机器的共享一致性、耗时、占用与失败重试读数后，才更新本条状态，单机模拟不算完成。
+- 落点：`docs/product/team-architecture-roadmap.md` §4.2（规格摘要与拆单）；实施落点为 `src/lib/media/output-paths.ts`、`src/lib/media/asset-store.ts`、`src/lib/review-package/project-package.ts`、`scripts/launcher-core/**`、`scripts/db/{db-backup-core,app-data-backup}.mjs`、`src/lib/auth/rbac.ts`、`src/server/lib/rbac-enforce.ts`。
 
 #### FR-TM-07 Render Farm 与 FR-QE-02 演进关系
 
