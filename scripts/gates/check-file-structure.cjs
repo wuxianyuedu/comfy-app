@@ -498,7 +498,7 @@ const sizeBase = resolveBaseRef();
 if (sizeBase !== null) {
   const touched = judgeTouchedFiles({
     base: sizeBase,
-    pathspecs: ["src"],
+    pathspecs: ["src", "tests", "e2e"],
     recommended: R5_RECOMMENDED_LINES,
     shrinkStep: R5_SHRINK_STEP,
     accept: ratchetAccept,

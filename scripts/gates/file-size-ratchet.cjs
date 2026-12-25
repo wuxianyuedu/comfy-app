@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 门禁共用件：R5「改动不得增长」棘轮的纯判据 + git 读数（供 check-file-structure.cjs 调用，自己不判成败）
 /**
  * R5 收缩棘轮（ISSUE #6511 立，ISSUE #6601 改判）：900 是**硬上限**、不是目标。改动一个基线已超
  * 「推荐规模」的文件时，**不许把它改大**；往下缩是方向、不是每笔触碰强塞的工作量。
@@ -202,7 +201,8 @@ function addedFilesOverLimit(baseRef, pathspecs, limit, accept, root = process.c
     try {
       text = fs.readFileSync(path.join(root, rel), "utf8");
     } catch (error) {
-      if (error?.code === "ENOENT") {
+      const e = error && typeof error === "object" ? error : null;
+      if (e && "code" in e && e.code === "ENOENT") {
         continue;
       }
       throw error;

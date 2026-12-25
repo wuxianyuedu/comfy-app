@@ -140,11 +140,6 @@
       "reason": "覆盖率门槛的**覆盖面**判据（供 .githooks/pre-commit 的 D0 与 pnpm check:all 调用）"
     },
     {
-      "path": "scripts/gates/check-cp936-glyphs.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:CP936 字形登记判据(供 .githooks/pre-commit 的 D 组调用)"
-    },
-    {
       "path": "scripts/gates/check-dead-exports.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本:零消费导出扫描(供 .githooks/pre-commit 与 CI 调用)"
@@ -335,11 +330,6 @@
       "reason": "提交门槛脚本:类型层断言的**执行者**在场(供 .githooks/pre-commit 调用)"
     },
     {
-      "path": "scripts/gates/check-ui-customizations.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:ui/ 定制标记与台账一致性(供 .githooks/pre-commit 调用)"
-    },
-    {
       "path": "scripts/gates/check-ui-logic-separation.cjs",
       "kind": "判据执行者",
       "reason": "UI/逻辑分离判据（供 .githooks/pre-commit 调用）"
@@ -353,11 +343,6 @@
       "path": "scripts/gates/check-void-floats.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本:`void someFn(...)` 语句计数棘轮(供 .githooks/pre-commit 与 CI 调用)"
-    },
-    {
-      "path": "scripts/gates/file-size-ratchet.cjs",
-      "kind": "判据执行者",
-      "reason": "门禁共用件：R5「改动即收缩」棘轮的纯判据 + git 读数（供 check-file-structure.cjs 调用，自己不判成败）"
     },
     {
       "path": "scripts/gates/file-structure-rules.cjs",

@@ -76,6 +76,29 @@ describe("scanReaddirTargets —— readdir 目标的归属解析", () => {
     expect([...scanReaddirTargets(text, TOPS).scanned].sort()).toEqual(["src", "tests"]);
   });
 
+  it("数组形混合空白/逗号仍命中（无歧义量词改写后的功能面）", () => {
+    const text = [
+      'const SCAN_ROOTS = ["src" ,\t"tests"];',
+      "function walk(dir: string): void {",
+      "  for (const x of readdirSync(dir)) void x;",
+      "}",
+      "for (const root of SCAN_ROOTS) {",
+      "  walk(join(process.cwd(), root));",
+      "}",
+    ].join("\n");
+    expect([...scanReaddirTargets(text, TOPS).scanned].sort()).toEqual(["src", "tests"]);
+  });
+
+  it("数组正则对病理长输入线性完成（CodeQL js/redos 告警 26 的形态回归）", () => {
+    /* 旧形 `(?:"[\w.-]+"\s*,?\s*)+` 的 `,` 可吞可放的空白切分在同一输入上有指数多种走法：
+     * 一串 `\t"-"` 且无闭合 `]` 时回溯爆开（长输入实测会挂住判据）。改写后每个重复单元
+     * 必须以逗号收尾、相邻量词字符集互斥 —— 这里钉时长，防形态回潮。 */
+    const evil = `const A = ["-"${'\t"-"'.repeat(600)}\t"-"`;
+    const startedAt = Date.now();
+    expect(scanReaddirTargets(evil, TOPS).scanned.size).toBe(0);
+    expect(Date.now() - startedAt).toBeLessThan(500);
+  });
+
   it("非仓库顶层的目录名不算（`data` 之类沙盒结构）", () => {
     const text = [
       "const ROOT = process.cwd();",
