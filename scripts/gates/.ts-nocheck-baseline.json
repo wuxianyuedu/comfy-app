@@ -260,11 +260,6 @@
       "reason": "纯 Node 宿主模块（launcher-core），不进 Next 的模块图"
     },
     {
-      "path": "scripts/platform/agent-film.mjs",
-      "kind": "纯 Node 宿主",
-      "reason": "对外 CLI 入口：一次跑到底的编排，读 tRPC 回包（形状由服务端路由决定）"
-    },
-    {
       "path": "scripts/standalone-runtime.mjs",
       "kind": "纯 Node 宿主",
       "reason": "纯 Node 运行入口：不在 Next 的模块图上，也不经 tsx"
