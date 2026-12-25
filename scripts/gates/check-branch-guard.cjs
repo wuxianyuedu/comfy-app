@@ -175,7 +175,7 @@ function evaluate() {
  *     平台允许这种 PR,它的意义是让 CI 在落后分支上重跑)→ 只有当 `origin/<目标分支>`
  *     也在本地且 HEAD 是它的祖先时才放行;否则按上面的口径阻断。
  */
-/** @param {string} targetBranch */
+/** @param {string | undefined} targetBranch */
 function evaluatePr(targetBranch) {
   const branch = currentBranch();
   const parents = parentCount();
@@ -330,7 +330,7 @@ function main() {
     const pr = evaluatePr(target);
     console.log(
       `[branch-guard] v${GUARD_VERSION} PR 源分支复核:HEAD 分支 ${
-        pr.branch ?? "(detached)"
+        pr.branch || "(detached)"
       },父提交数 ${pr.parents},目标分支 ${target}`,
     );
     if (pr.blocked && manualDispatch) {
