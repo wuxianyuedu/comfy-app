@@ -60,11 +60,6 @@
       "reason": "typedoc 的「跑 + 验 + 重试」唯一实现（`pnpm run docs` 与 `docs:check` 共用）"
     },
     {
-      "path": "scripts/gates/brand-soft-surface-uses.cjs",
-      "kind": "判据执行者",
-      "reason": "品牌浅底用法的判据（供 .githooks/pre-commit 调用；口径见规范 03 §3.6.5）"
-    },
-    {
       "path": "scripts/gates/check-a11y-rules.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：jsx-a11y 规则开关 ⇄ 判据的双向判据（供 .githooks/pre-commit 的 D 组调用）"
@@ -153,11 +148,6 @@
       "path": "scripts/gates/check-dependency-audit.mjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：依赖漏洞扫描（供 check:all 调用，判据见下方注释）"
-    },
-    {
-      "path": "scripts/gates/check-doc-gate-refs.cjs",
-      "kind": "判据执行者",
-      "reason": "`doc:check` 的第二半判据（由 check-doc-references.cjs 调用），读同一份文档事实表"
     },
     {
       "path": "scripts/gates/check-doc-references.cjs",
@@ -353,11 +343,6 @@
       "path": "scripts/gates/run-ast-gates.cjs",
       "kind": "判据执行者",
       "reason": "聚合档：一次解析、多条 AST 判据共用的宿主（供 .githooks/pre-commit 的 D 组调用）"
-    },
-    {
-      "path": "scripts/gates/selection-tone-uses.cjs",
-      "kind": "判据执行者",
-      "reason": "选中态形状的判据（供 .githooks/pre-commit 调用；口径见规范 03 §3.6.6）"
     },
     {
       "path": "scripts/gates/theme-color-exemptions.cjs",
