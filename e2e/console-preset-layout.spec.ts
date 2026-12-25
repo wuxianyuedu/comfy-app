@@ -24,7 +24,7 @@ const presetList = (page: Page) =>
   page.locator('[data-view="console"]:not(.hidden) [data-testid="console-preset-list"]');
 
 test.describe("控制台 · 常用命令分组头排布 @critical", () => {
-  test("组头不被挤成竖线：宽度接近侧栏、高度在两行以内", async ({ page }) => {
+  test("组头不被挤成竖线：宽度接近侧栏、高度不失控", async ({ page }) => {
     await openConsole(page);
     const list = presetList(page);
     const listWidth = (await list.boundingBox())!.width;
@@ -44,10 +44,13 @@ test.describe("控制台 · 常用命令分组头排布 @critical", () => {
         box.width,
         `第 ${i + 1} 个组头只有 ${box.width}px 宽（列表 ${listWidth}px）—— 面板把整行吃掉了`,
       ).toBeGreaterThan(listWidth * 0.5);
-      /* 竖排时一个 4 字标题就能撑到 100px 以上；正常的「组名 + 两行说明」
-         封顶在 70px 上下。给到 80 留一点字体差异的余地，但仍能拦住竖排。 */
+      /* 竖排时一个 4 字标题就能撑到 100px 以上，且竖排必然伴生宽度塌缩 —— 那半边由
+         上面的宽度线主拦；这条高度线拦「宽度没塌但整体失控」的异形。阈值按形态现状定：
+         组名一行 + 说明小字至多三行 ≈ 85px（「AI 成片」组 60 字长说明在三字栏宽下正是三行，
+         806e10b8f 起为 84.5px），取 130 = 再高一行说明 + 富余；曾取 80 是按「说明两行」
+         校准，动作型组长说明入列后把正常换行误判成竖排（每日全量E2E 读数 84.5 / 三次重试同值）。 */
       expect(box.height, `第 ${i + 1} 个组头高 ${box.height}px —— 文字多半在按字竖排`).toBeLessThan(
-        80,
+        130,
       );
     }
   });
