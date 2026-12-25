@@ -10,11 +10,6 @@
       "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
     },
     {
-      "path": "scripts/affected-tests/affected-launch-spawn.mjs",
-      "kind": "判据执行者",
-      "reason": "与它原来所在的 `run-affected-tests.mjs` 同一条口径：提交门槛脚本、"
-    },
-    {
       "path": "scripts/affected-tests/run-affected-tests-parts.mjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：无类型消费方，tsc 面在 src/**"
