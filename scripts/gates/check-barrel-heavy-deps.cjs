@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:barrel 不得把重依赖拖进入口静态图(供 .githooks/pre-commit 调用)
 /**
  * 入口包的**重依赖静态可达性**门禁 —— 规范见
  * docs/standards/12-代码组织与文件结构.md §12.19 与 02-性能规范.md §2.9。
@@ -69,11 +68,13 @@ const ARGS = new Set(process.argv.slice(2));
 const REPORT_ONLY = ARGS.has("--report");
 const AS_JSON = ARGS.has("--json");
 
+/** @param {string} p */
 function toPosix(p) {
   return p.split(path.sep).join("/");
 }
 
 /** 去掉注释与字符串字面量里的噪声前先剥注释 —— 注释里写 `import "x"` 不构成依赖。 */
+/** @param {string} src */
 function stripComments(src) {
   return src.replaceAll(/\/\*[\s\S]*?\*\//g, "").replaceAll(/^\s*\/\/.*$/gm, "");
 }
@@ -84,6 +85,7 @@ function stripComments(src) {
  * 解析不到（第三方包 / Node 内建 / 资源文件）返回 null —— 那是**外部边**，
  * 由 `heavyDeps` 在「命中模块的 import 文本」上另判。
  */
+/** @param {string} spec @param {string} fromFile */
 function resolveSpec(spec, fromFile) {
   let base;
   if (spec.startsWith("~/")) {
@@ -110,6 +112,7 @@ function resolveSpec(spec, fromFile) {
 
 /** 一次读盘，静态边与外部依赖都从这里取（避免同一文件读两遍、两处口径漂移）。 */
 const FILE_CACHE = new Map();
+/** @param {string} absFile */
 function readSrc(absFile) {
   if (!FILE_CACHE.has(absFile)) {
     try {
@@ -125,6 +128,7 @@ function readSrc(absFile) {
  * 静态依赖：`import … from "x"` / `export … from "x"` / 裸副作用 `import "x"`。
  * **刻意不认** `import("x")`（`dynamic()` 的形态）—— 见头注「判据」一节。
  */
+/** @param {string} src */
 function staticSpecs(src) {
   const out = new Set();
   /* ⚠️ 三条口径，每条都对应一次实测或一个真后果：
@@ -150,12 +154,17 @@ function staticSpecs(src) {
 }
 
 /** 入口的静态可达闭包：{ 相对路径 -> 上一跳 }（上一跳用来打印整条链）。 */
+/** @param {string} entryRel */
 function staticClosure(entryRel) {
   const entryAbs = path.join(ROOT, entryRel);
-  const parent = new Map([[entryRel, null]]);
+  /** @type {Map<string, string | null>} */
+  const parent = new Map([[entryRel, /** @type {string | null} */ (null)]]);
   const queue = [entryAbs];
   while (queue.length > 0) {
     const cur = queue.pop();
+    if (!cur) {
+      continue;
+    }
     const curRel = toPosix(path.relative(ROOT, cur));
     for (const spec of staticSpecs(readSrc(cur))) {
       const resolved = resolveSpec(spec, cur);
@@ -170,6 +179,7 @@ function staticClosure(entryRel) {
 }
 
 /** 从闭包的 parent 表里还原「入口 → 命中模块」的整条链。 */
+/** @param {Map<string,string|null>} parent @param {string} entryRel @param {string} target */
 function chainTo(parent, entryRel, target) {
   const chain = [target];
   let cur = parent.get(target);
@@ -192,9 +202,11 @@ function chainTo(parent, entryRel, target) {
  * 依赖它」，只是**不构成**从入口到它的静态边；而本函数判断的是「命中模块自己有没有
  * 引这个重依赖」，两件事分开。
  */
+/** @param {string} modRel */
 function runtimeDepsOf(modRel) {
   const src = readSrc(path.join(ROOT, modRel));
   const out = new Set();
+  /** @param {string} spec */
   const bare = (spec) => {
     if (!spec || spec.startsWith(".") || spec.startsWith("~/") || spec.startsWith("@/")) {
       return;
@@ -222,6 +234,9 @@ function runtimeDepsOf(modRel) {
 }
 
 function loadConfig() {
+  if (!CONFIG_PATH) {
+    throw new Error("[barrel-heavy-deps] 找不到 .barrel-heavy-deps.json 配置");
+  }
   return JSON.parse(fs.readFileSync(CONFIG_PATH, "utf8"));
 }
 
@@ -315,7 +330,7 @@ function main() {
     const kind =
       f.kind === "heavy-dep-static-reachable" ? `重依赖 ${f.dep}` : "按设计必须懒加载的模块";
     console.error(`  · 入口 ${f.entry} 静态拿到 ${f.module}（${kind}）`);
-    console.error(`    链：${f.chain.join(" -> ")}`);
+    console.error(`    链：${(f.chain ?? []).join(" -> ")}`);
   }
   console.error(
     "\n修法（任选其一，按「谁更靠近入口」排）：" +

@@ -18,8 +18,11 @@
   },
   "plugins": {
     "updater": {
-      "endpoints": [],
-      "pubkey": "",
+      "endpoints": [
+        "https://github.com/wuxianyuedu/comfy-app/releases/download/nightly/latest.json"
+      ],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IERBMzBENzE3OUIxNEE4QjQKUldTMHFCU2JGOWN3MnArVjVMWHlJTWtQRFZpYTkvdVo3U1N5YTN6cU1rYXZ3dnYzb0U5VEZ1RmEK",
+      "requireSignedVersion": true,
       "windows": {
         "installMode": "passive"
       }
@@ -27,6 +30,7 @@
   },
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": true,
     "targets": ["nsis", "msi", "app", "dmg", "deb", "rpm", "appimage"],
     "externalBin": ["binaries/node"],
     "resources": ["static/"],

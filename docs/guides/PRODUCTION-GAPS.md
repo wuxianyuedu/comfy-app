@@ -126,7 +126,7 @@
 ### P0 — 缺了就不算「已发布产品」（阻塞发布）
 
 > **分档（2026-10-10）：「等外部输入」四条 + 两条不同类。** 本段 6 条里
-> **P0-2 / P0-3 / P0-4 / P0-6 是真「等外部输入」** —— 代码那一侧已就位或半就位，
+> **P0-3 / P0-4 / P0-6 是真「等外部输入」**（P0-2 配置已落地，见下条）—— 代码那一侧已就位或半就位，
 > 缺的是我们拿不到的密钥、账号与证书。它们**不按「我们没开工」读**：每条都写明
 > 「等什么」与「给到之后我做什么」，拿到输入那天是**接线**、不是从零开始。
 > 另两条不同类：**P0-1（CI）** 不是缺输入，是**额度与策略**（#623 已判：出路是
@@ -138,25 +138,17 @@
 > 现按实际条目归位，D6 那条下方已注明这处修正。
 
 - [x] **P0-1 CI 流水线 —— 已闭环（ISSUE #1959）**：缺口曾经是「**免费额度用不起**」（#623 实测：`cpus: 8` 下一次 PR 近 1 核时，160 核时/月几十次 PR 就见底），而根组织后来接入了**自托管构建节点**——官方文档写明自托管 Runner 走宿主机、**不参与核时计费**，前提没了，`.cnb.yml` 随之重启（跑在标签 `win` 的 Windows 节点上）。这条路径上走过的弯路一并留档：`76275841` 曾补回过一份缩水版 `.cnb.yml`，但它**匹配不到任何事件**（顶层缺分支键与事件键，CNB 的形态是 `分支: { 事件: [流水线] }`）——构建历史里 `push` / `pull_request` 一条都没有，比删除前更彻底地静默失效，已按 ISSUE #1229 删除。**判据没撤，换了个方向**：`tests/no-platform-ci-config.test.ts` 现在守「形态 + 登记」——顶层必须是分支键 → 事件键、必须有 `runner.namespace: group` 与非空 `tags`（漏掉会静默回落到计费的平台池）、必须挂 `pull_request` 与 `push`、且 `doc-facts` 与规范锚点句必须同步跟上；该用例在提交门槛的固定清单里，每次提交都跑。**剩下的活不在仓库里**：构建机要自己维护（Node / pnpm / git 预装，配置里第一步「工具链自证」会验），以及 13.5.4 的**按需召唤**依旧要保留（它管机器判据答不了的定性）。证据：`.cnb.yml`；规范 13.5 / 13.5.3 / 13.5.4 / 13.6.1；`tests/no-platform-ci-config.test.ts`；`changelog.d/1229-remove-dead-cnb-yml.md`（那条弯路）。
-- [ ] **P0-2 自动更新：等外部输入 —— 签名密钥对 + 一个能托管更新清单的地址**。
-      **承接单**：[7084](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7084)（FR-MC-04：下载 / 安装 / 重启链路已在，只差签名公钥与清单地址）。
-      **代码那一侧已经通了**：`src/lib/shell/app-update-client.ts`
-      （`check` / `downloadAndInstall` / 重启）、设置页的「应用更新」区、
-      `capabilities/remote.json` 的 `updater:default` + `process:default` 权限
-      都在位；`tauri.conf.json` 的 `plugins.updater.endpoints: []` / `pubkey: ""`
-      / 未开 `createUpdaterArtifacts` 是**三个空格子**，不是半成品。
-      **等什么**：① **minisign 密钥对** —— 私钥由你生成并在发布机 / secret 里保管
-      （我不该也不能替你持有），公钥进 `pubkey`；② **一个 HTTPS 地址**，能托管
-      `latest.json` 与各平台安装包（静态站 / 对象存储 / Release 附件均可）。
-      **给到之后我做什么**：`launch-and-build` §7.1 下「应用自更新
-      （tauri-plugin-updater / tauri-plugin-process）」那一节的三步
-      （生成 keypair → 填 `pubkey` / `endpoints` → 发布时签名并开
-      `createUpdaterArtifacts`）**已经写好**，照它做即可，我不再抄第二份；
-      我这笔要加的是它没覆盖的两件 —— 把发布流程落成一条 `package.json` 入口
-      （签名 → 写 `latest.json`）并按 §9.5 登记跨平台动作对照表；再补一条用例钉
-      「**端点与公钥要么都空、要么都非空**」—— 今天这个组合（端点填了、公钥还空）
-      在运行期会静默变成**未验签更新**，正是「能力已开、校验全无」那一格。
-      证据：`src-tauri/tauri.conf.json`（`plugins.updater`）；`src-tauri/capabilities/remote.json`（`updater:default`）；`src/lib/shell/app-update-client.ts`；`src/app/(main)/settings/hooks/use-settings-page-app-update.ts`。
+- [x] **P0-2 自动更新 —— 配置落地（签名公钥 / HTTPS 清单地址 / 签名产物与 latest.json 发布链）**。
+      **承接单**：[7084](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7084)（FR-MC-04）。
+      仓库侧已补齐：`tauri.conf.json` 的 `plugins.updater` 指向 GitHub 镜像 nightly Release 的 `latest.json`，
+      写入 minisign 公钥并开启 `requireSignedVersion`，`bundle.createUpdaterArtifacts` 开启；
+      `scripts/build/update-manifest.mjs` 从 NSIS / MSI 及其 `.sig` 生成静态清单，`package-desktop.yml`
+      在有 `TAURI_SIGNING_PRIVATE_KEY` secret 时产签名安装包并 `gh release upload nightly latest.json --clobber`，
+      缺 secret 时用 `tauri.updater-off.conf.json` 覆盖关闭产签保持桌包构建可绿；空端点时
+      `tauri-plugin-updater` 2.14.1 抛 `EmptyEndpoints`，客户端显示「更新通道未配置」而非「已是最新」。
+      **发布管理员事项**：minisign 私钥只存 GitHub Actions secret（`TAURI_SIGNING_PRIVATE_KEY`，有密码时
+      `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`），不入库、不落日志；轮换与回滚边界见
+      `docs/standards/launch-and-build.md` §7.1「应用自更新」。自动回滚仍归 F9。
 - [ ] **P0-3 客户端崩溃上报：等外部输入 —— 一个 Sentry 项目的 DSN**。
       **承接单**：[7158](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7158)。
       **服务端已经接线**（`src/sentry.server.config.ts`，含
@@ -631,7 +623,7 @@
 - [x] **B7 无 panic hook / 错误全 `String` 化（已修）** —— [承接单 7171](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7171)：`panic::set_hook` 1 处（`lib.rs::install_panic_hook`，`run()` 开头装）：panic 摘要直接落 `shell.log` + `shell-launch.log`，并把 `run/launch-status.json` 写成 `error` / `shellLaunchFailed` / `panic` 状态（不经过 `log::`，避免 logger 锁重入）；Tauri command 的 `Result<_, String>` 17 处 → 0 处，统一为 `shell_error::ShellCommandError { code, message }`（稳定 `shell.*` 词表 9 条，TS 侧 `src/lib/shell/shell-command-error.ts` 与 Rust 词表双向核对，启动页 `get_server_activity` 按 `shell.task_failed` 分支继续轮询）；按取舍不引入 `thiserror` / `anyhow`。**边界**：非前端 IPC 的 3 处 `Result<_, String>` 保留（`lib.rs::build_tray` 内部构建、`detached_spawn::parse_request` / `take` 的 CLI 参数解析）；启动页内联脚本只做最小 `code` 解析，不共用 TS 模块；旧壳 / 无 `code` 的纯文本错误继续走原降级路径。
 - [x] **B8 退出无二次确认（已修）** —— [承接单 7172](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7172)：结论是**只在有在跑任务时**才在退出前确认，没任务保持「关主窗即退 / 托盘退出直接退」。判据钉在 `CloseRequested`（未开 `closeKeepTray` 那支）与托盘 `"quit"` 两处，共用 `intercept_exit_for_running_tasks`：在跑任务数 > 0 时拦下退出并向主窗发 `shell:exit-confirm-requested`，前端 `ExitConfirmGuard` 回声后弹确认框（「继续运行」默认聚焦 /「仍然退出」），2 秒未回声壳自动放行退出；在跑任务数由前端按 `/api/comfy/queue` 快照上报（`report_active_tasks`）。口径见 `launch-and-build.md` §1.9；单测 `src-tauri/src/lib.rs` 的 `exit_guard_tests` + `tests/check-file-structure.test.ts` + `src/lib/shell/exit-guard*.test.ts` + `src/components/exit-confirm/ExitConfirmGuard.test.tsx`。
 - [ ] **C1 仍缺 license 挂 CI 与 third-party notices** —— [承接单 7174](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7174)：`pnpm sbom:generate` / `pnpm license:check` 已在场（`scripts/devtools/license-sbom.mjs`，用例 `tests/license-sbom.test.ts`），但只按需跑、无定时执行者，桌包也不附 third-party notices。依赖漏洞扫描 / 自动提单 / 自动升级候选都已在场（`dependabot-triage.yml` / `code-scanning-triage.yml` / `dependency-updates.yml`）。
-- [ ] **C2 `minimumReleaseAge: 0` 关闭投毒时间窗** —— [承接单 7173](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7173)：钉死项（AGENTS 硬规则 2 / 规范 §6），改它之前先读 §6 并在提交说明给理由。
+- [x] **C2 `minimumReleaseAge: 0` 已取舍，决策记录在规范 §6.2** —— [承接单 7173](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7173)：保持 `0`。理由是冻结锁文件安装的形态下，年龄门槛会连**锁定版本**一起拒装 ⇒ 升级候选 PR 的 CI 当天必红，换来的不是多一层安全而是不可控红灯。补位面与残余风险逐层写在 [launch-and-build §6.2](../standards/launch-and-build.md)：① 锁文件冻结（`--frozen-lockfile`）② 升级只经人工评审 PR（`dependency-updates.yml`，分组读 `renovate.json`、不开 automerge）③ 已知漏洞扫描（`pnpm dependencyAudit` 的「包 + advisory」棘轮、每日 Dependabot / code-scanning 巡检开单）④ 评审期可见性（`pnpm deps:diff` / `license:check` / `sbom:generate`）。**残余风险**：刚发布的投毒若正好被候选 PR 挑中且评审未识别，没有机械拦截。将来要收紧的最小路径（候选侧只挑 ≥ 门槛时长的版本 + 显式覆盖出口）也写在 §6.2。该键仍是 AGENTS 硬规则 2 的钉死项，改动前先读 §6，并在提交说明给理由。
 - [x] **C3 `.env.production` / `.env.development` 未被忽略（已修）**：`.gitignore:53-55` 现为 `.env` + `.env.*` + `!.env.example`。
 - [x] **C4 `Cargo.lock` 被忽略** → Rust 二进制依赖树不可复现。**已闭合（#4354，锁随 PR #4353 入库）**：`.gitignore` 摘掉忽略行、`src-tauri/Cargo.lock` 入库 —— shell-gate 的 `cargo test --locked`（#4317）在 fresh clone 上因此有锁可冻结；本机 cargo 1.98.0 / 1.99.1 双工具链 × 冷 `CARGO_HOME` × Linux target 实测 `--locked` 全过（#4356 为同一缺陷的重复单，已并入本条）。
 - [x] **C5 `pnpm-workspace.yaml` 无 `packages:` 字段 —— 已闭合（判定：单包仓不需要）**：该文件自 pnpm 11 起同时承担项目级配置；缺 `packages:` 时 pnpm 12 把仓库根当唯一项目（`pnpm ls -r --depth -1` 实测只列根包，`pnpm install --frozen-lockfile` 与锁文件 `importers: .` 一致），不需要为了「补字段」去动这个钉死项文件。`sharp` 那半已被 `check-allow-builds` 实扫否掉（1113 个安装条目全覆盖、`sharp@0.35.5` 无 install/postinstall 脚本）。⚠️ 该文件是 AGENTS 硬规则 2 的**钉死项**所在（`minimumReleaseAge` / `allowBuilds` / `verifyDepsBeforeRun`）—— 动它之前先读规范 §6 并在提交说明给理由。
@@ -1636,7 +1628,7 @@
   「剥注释 + 定位到具体那一处」判，并做了七向变异实测，形状记在 §16.2.3.14。
 - [x] **F7 metadata 脚手架默认值（已判：不做 Web SEO / manifest，metadata 已保留最小三项）** —— [承接单 7187](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7187)：`src/app/layout.tsx` 根 `metadata` 已有 `title`（模板 `%s · Comfy-APP`，`settings` / `workshop` / `workspace` 三个 layout 与 `models` / `ui-kit` 两个 page 还各有自己的 `title`）、`description`、`icons`，原写「脚手架默认值」已过期；缺的只是 `openGraph` / `robots` / `manifest` / `sitemap`（`src/app` 0 命中）。结论是**不做**：本产品是 Tauri 桌面应用（`src-tauri/tauri.conf.json`，窗口标题由 `src-tauri/src/lib.rs` 设定），没有公网可索引页面 / 分享卡片 / PWA 安装面，浏览器形态仅开发态。口径与退出条件见 [overview §7.2](../product/overview.md)；证据：`src/app/layout.tsx`、`src-tauri/tauri.conf.json`、`src-tauri/src/lib.rs`。
 - [x] **F8 已上线（Onboarding —— FR-WS-14）**：`docs/product/feature-catalog.md` 的 FR-WS-14「新手引导」标「已上线」，代码在 `src/components/studio/onboarding/`；快捷键不是「仅一处命令面板」——`useHotkey` 的调用点 36 处。
-- [ ] **F9 更新无回滚** —— [承接单 7188](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7188)：通道 / 签名那半归 FR-MC-04（见 P0-2）；本单只追「回滚」——`installMode: passive` 失败 / 新版本起不来时没有回退。
+- [ ] **F9 更新无回滚** —— [承接单 7188](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7188)：通道 / 签名那半已由 FR-MC-04 承接；本单只追「回滚」——`installMode: passive` 失败 / 新版本起不来时没有回退。
 - [x] **F10 jsx-a11y 已显式启用**：判决配置 `oxlint.parity.config.mjs` 的 `plugins` 含 `jsx-a11y`，
       `src` 那一面 33 条 `jsx_a11y/*` 规则生效（`scripts/lib/oxlint-parity-ts-rules-a.mjs`）；
       规则开关 ⇄ 台账由 `scripts/gates/check-a11y-rules.cjs` 在 pre-commit 判（官方 recommended
@@ -1788,7 +1780,6 @@
 
 | 条目 | 承接单                                                        | 一句话                                                                     |
 | ---- | ------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| P0-2 | [7084](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7084) | FR-MC-04 应用更新：只差签名公钥与清单地址                                  |
 | P0-3 | [7158](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7158) | 客户端崩溃上报缺 DSN（`instrumentation-client.ts` + ErrorBoundary 真上报） |
 | P0-4 | [7162](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7162) | Sentry release / source map（含 D4 的 release/tags/离线缓冲）              |
 | P0-6 | [7163](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7163) | 代码签名 / 公证（两套外部凭据）                                            |
@@ -1800,7 +1791,6 @@
 | B6   | [7170](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7170) | 跨平台出包未验证（非 Windows 从未跑过 `tauri build`）                      |
 | B8   | [7172](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7172) | 退出无二次确认                                                             |
 | C1   | [7174](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7174) | `license:check` / `sbom:generate` 无 CI 执行者 + 桌包无 notices            |
-| C2   | [7173](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7173) | `minimumReleaseAge: 0`（钉死项，缺决策记录）                               |
 | C6   | [7176](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7176) | 生产 CSP 仍 `'unsafe-inline'` + 缺硬化指令                                 |
 | D2   | [7179](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7179) | 日志级别只在启动期定一次                                                   |
 | D4   | [7162](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7162) | 同 P0-4                                                                    |

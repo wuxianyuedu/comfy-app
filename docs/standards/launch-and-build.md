@@ -2381,6 +2381,29 @@ better-sqlite3 实例），而 `$reset` / `$tables` / 六个 `seed*` 本来就�
 - 一处宿主适配层（sqlite-proxy 回调，`test-db.ts` 同形已存在于仓）。迁移另立单子跟踪
   （见 #2579 关单评论里的号）；**主干在本单只落结论，不落迁移**。
 
+### 6.2 `minimumReleaseAge: 0` 的决策记录（为什么接受「投毒时间窗」）
+
+**决策：保持 `0`**（不启用 pnpm 的最短发布年龄门槛）。本节是硬规则 2 要求的「改这个键之前必须先理解原因」的签字面：要动它，先读完本节并在提交说明里给理由。
+
+**它关掉的是什么。** pnpm 的 `minimumReleaseAge` 会拒绝安装「发布不足 N 分钟」的版本（默认 1440 = 24h）。那是对投毒包（发布后很快被拉走的恶意版本）的**唯一机械拦截**；关掉等于把这一层让给人和其他判据。
+
+**为什么还是关掉。** 本仓的安装形态是「锁文件冻结安装」（`pnpm install --frozen-lockfile`：CI、启动器补装 `pnpm deps:sync` 都是这一档），而年龄门槛对**锁定版本**同样生效：锁文件里只要有一个版本的发布时刻不到门槛，`install` 直接拒装、`node_modules` 残缺。升级候选 PR（下表第 ② 层）挑到的正是刚发布的版本，于是**升级 PR 的 CI 当天必红**、拉同一锁文件的开发机也红 —— 这条门槛在这里换来的是「不可控的当天红灯」，不是多一层安全。
+
+**谁在别处补位（四层，各自能做什么、不能做什么）。**
+
+| 层              | 在哪                                                                                                                                                                                                            | 能挡住什么                                                                    | 挡不住什么                                   |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------- |
+| ① 锁文件冻结    | `pnpm-lock.yaml` + `--frozen-lockfile`（CI / 启动器补装 / `pnpm deps:sync`）                                                                                                                                    | 装进来的版本必须先在锁文件里出现过，不会被 `^` / `~` 范围里的新发布悄悄带进来 | 锁文件本身被评审放行的恶意版本               |
+| ② 升级走评审 PR | `.github/workflows/dependency-updates.yml`（每周一次；分组口径唯一出处是 `renovate.json`，本仓不开 `automerge`）                                                                                                | 从「包发布」到「进入本仓锁文件」之间至少隔一次人工评审与一次完整门禁          | 评审看不出来的投毒（残余风险的主体就在这里） |
+| ③ 已知漏洞扫描  | `pnpm dependencyAudit`（`check-dependency-audit.mjs`，按「包 + advisory」双向棘轮）、`.github/workflows/dependabot-triage.yml`（每日把 GitHub 告警聚合成 CNB 单）、`.github/workflows/code-scanning-triage.yml` | 已被收录的 CVE / 告警会变成红灯或一张单                                       | 刚发布、还没进任何 advisory 库的投毒         |
+| ④ 评审期可见性  | `pnpm deps:diff`（锁文件差异读数）、`pnpm license:check` / `pnpm sbom:generate`（按需）                                                                                                                         | 新增包与新许可证在评审时看得见                                                | 不自动判「这个包可不可信」                   |
+
+**残余风险（已知且被接受）。** 升级候选 PR 若恰好挑中发布不足一小时的恶意版本、且评审没识别，本仓没有任何机械拦截会挡下它 —— 这扇窗是**敞开的**，承重的是第 ② 层的人。
+
+**将来要收紧时的最小路径**（不是现在做）：把值改成正数之前，先让升级候选**只挑发布 ≥ 门槛时长**的版本（在候选计算那一侧读 registry 的发布时间；`pnpm deps:triage` 是现成入口），否则每周那一跑会稳定变红；同时要给出「确实需要装刚发布版本」的显式出口（临时覆盖配置），并承认那个出口就是这扇窗的替代品。改这个键属硬规则 2 的钉死项，同批更新本节。
+
+**判据**：现状**没有机器判据**（仅评审）。`pnpm check:deps-freshness` 判的是另一件事（远端升过依赖而本地没同步），不要拿它当本节的读数。
+
 ## 7. 构建流程
 
 | 场景                                                  | 命令                                                                                                                    | 说明                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -2502,22 +2525,47 @@ pre-commit D 组「产品版本号三处同步(D7)」每笔提交判一次（零
 
 #### 应用自更新（tauri-plugin-updater / tauri-plugin-process）
 
-> 2026 接入（ISSUE #232）：设置页「应用更新」区可检测新版本、下载安装并重启。
+> 设置页「应用更新」区可检测新版本、下载安装并重启。
 > `tauri-plugin-updater` 的检测/下载/安装命令与 `tauri-plugin-process` 的重启命令
 > 已在 `src-tauri/Cargo.toml` 注册、`src-tauri/src/lib.rs` 挂载，并在
 > `src-tauri/capabilities/remote.json` 授予远程源 `updater:default`、`process:default`。
 
-接入业务更新源需三步（否则「检测更新」只会提示未配置更新源）：
+当前更新通道已配置（`src-tauri/tauri.conf.json`）：
 
-1. 生成签名密钥对：`pnpm tauri signer generate -w ~/.tauri/comfyapp.key`
-   （私钥留作 CI 签名，公钥输出内容随 `-w` 到终端）。
-2. 把公钥填入 `src-tauri/tauri.conf.json` 的 `plugins.updater.pubkey`；
-   按更新宿主（GitHub Releases / 业务后端）填 `plugins.updater.endpoints`。
-3. 发布更新时用私钥对产物签名；`bundle.createUpdaterArtifacts` 置 `true`
-   才会让 `pnpm tauri build` 产出 `.sig` 签名与更新元数据（当前未开启，
-   因尚未配置公钥——避免无公钥时打包报错）。
+- `plugins.updater.endpoints` 指向 GitHub 镜像仓滚动 `nightly` Release 的
+  `https://github.com/wuxianyuedu/comfy-app/releases/download/nightly/latest.json`；
+- `plugins.updater.pubkey` 是发布管理员持有的 minisign 公钥（完整 base64，不是路径）；
+  `requireSignedVersion: true` 让清单版本与签名 trusted comment 里的版本绑定，防止旧包冒充新版；
+- `bundle.createUpdaterArtifacts: true` 让 `pnpm tauri build` 为 NSIS / MSI 安装包同批产出 `.sig`。
 
-> 更新产物与签名、更新服务端部署不在本仓库范围内，属发布运维配置。
+签名私钥与清单发布：
+
+- **持钥人 / 存放**：发布管理员（GitHub `wuxianyuedu/comfy-app` 仓库管理员）持有；本地标准落点
+  `~/.tauri/comfyapp.key`（私钥文件不入库、不进日志）。GitHub Actions 从仓库 secret
+  `TAURI_SIGNING_PRIVATE_KEY` 注入（有密码时同时设 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`）。
+  `.env` 对 Tauri CLI 不生效，不要把私钥写进环境文件。
+- **发布构建**：没有 secret 的构建（fork / 本地无钥匙）由 `package-desktop.yml` 的「解析更新签名私钥」步骤
+  识别，并用 `src-tauri/tauri.updater-off.conf.json` 把 `createUpdaterArtifacts` 覆盖为 `false`，
+  仍产出安装版 / 免安装版但不产 `.sig`、不上传清单；有 secret 时构建产出安装包与 `.sig`。
+- **清单生成**：`scripts/build/update-manifest.mjs` 扫描 `src-tauri/target/release/bundle/`
+  下的 `nsis/*.exe` + `.exe.sig` 与 `msi/*.msi` + `.msi.sig`，写静态 `latest.json`
+  （`windows-x86_64-nsis` / `windows-x86_64-msi` 精确键 + `windows-x86_64` 兜底键，
+  `signature` 取 `.sig` 文件内容、`url` 指向同 release 的安装包）；workflow 随后
+  `gh release upload nightly latest.json --clobber`。缺 `.sig` / 多安装包/非 HTTPS 基址一律失败，
+  不生成半份清单。本地可 `node scripts/build/update-manifest.mjs --dry-run` 自查。
+- **版本递增**：清单里的 `version` 取自 `src-tauri/tauri.conf.json`；发布新版本前按 D7 同步升
+  `package.json` / `tauri.conf.json` / `Cargo.toml` 三处版本（`Cargo.lock` 的 app 条目随 cargo 刷新）。
+  同版本只覆盖资产不会触发客户端更新（插件只认比当前更新的 SemVer）。
+- **通道未配置**：实测 `tauri-plugin-updater` 2.14.1 在 `endpoints` 为空时
+  `check()` 抛 `EmptyEndpoints`（`Updater does not have any endpoints set.`），不是返回 `null`；
+  `app-update-client.ts` 把该类错误（含公钥缺失）折成「更新通道未配置」，不显示「当前已是最新版本」。
+- **密钥轮换**：旧公钥已经嵌进已安装客户端，**不能直接换 `pubkey`**。迁移顺序：① 生成新 keypair；
+  ② 用旧私钥签一版**包含新 pubkey** 的桥接包并发布（旧客户端只认旧公钥）；③ 桥接包在用户机落地后，
+  把 CI secret 与 `tauri.conf.json` 的 `pubkey` 切到新密钥，后续发布用新私钥签；④ 旧私钥在桥接包
+  完全覆盖后退役。私钥丢失后旧客户端无法再自动更新，只能人工装新版。
+- **回滚能力边界**：锁定的 2.14.1 插件在 macOS / Linux 解包安装路径上会保留备份并在安装交换失败时恢复；
+  Windows 的 MSI / NSIS 被动安装器没有「新版本启动失败 N 次自动回退」的 API。当前回滚出口是 Release
+  保留按版本命名的旧安装包 + 手动重装；自动回滚缺口见 `docs/guides/PRODUCTION-GAPS.md` F9。
 
 ### 7.2 Turbopack「全项目追踪」告警：怎么读、怎么真修（ISSUE #489）
 
