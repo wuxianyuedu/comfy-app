@@ -145,11 +145,6 @@
       "reason": "提交门槛脚本：翻闸删掉的旗标 ⇄ 还在教人跑它们的散文（供 .githooks/pre-commit 的 D 组调用）"
     },
     {
-      "path": "scripts/gates/check-passive-view-io.cjs",
-      "kind": "判据执行者",
-      "reason": "视图层「无 IO 组件」的传参面判据（供 .githooks/pre-commit 的 D 组调用）"
-    },
-    {
       "path": "scripts/gates/check-react-updater-purity.cjs",
       "kind": "判据执行者",
       "reason": "React 函数式 setState updater 纯净性守卫(供 .githooks/pre-commit 与 CI 调用)"
