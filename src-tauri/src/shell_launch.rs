@@ -1860,6 +1860,38 @@ pub fn attach_sidecar_kill_on_close_job(pid: u32) {
     }
 }
 
+/// 收掉当前 sidecar 那一棵树的 job（自动重启前用）：`spawn_sidecar` 的 leader
+/// 崩溃时，它拉起的 next-server / 执行宿主仍在旧 job 里活着——新实例换端口能起来，
+/// 但旧树会继续占内存、锁日志。终止并关闭旧 job 后，下一次 `spawn_sidecar_attempt`
+/// 会为自己的进程挂一个新 job（句柄只有这一个槽位，旧的不收就会泄漏）。
+#[cfg(windows)]
+#[allow(dead_code)]
+pub fn terminate_sidecar_job() {
+    use windows::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows::Win32::System::JobObjects::TerminateJobObject;
+    let job = {
+        let mut guard = SIDECAR_JOB_HANDLE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        std::mem::replace(&mut *guard, 0)
+    };
+    if job == 0 {
+        return;
+    }
+    unsafe {
+        let handle = HANDLE(job as *mut core::ffi::c_void);
+        if let Err(e) = TerminateJobObject(handle, 1) {
+            log::warn!("[ComfyAPP] 终止 sidecar 旧 job 失败：{e:?}");
+        }
+        let _ = CloseHandle(handle);
+    }
+}
+
+/// 非 Windows 没有 Job Object（边界同 `attach_sidecar_kill_on_close_job`）。
+#[cfg(not(windows))]
+#[allow(dead_code)]
+pub fn terminate_sidecar_job() {}
+
 /// 共同内核：给 `pid` 建一个 `KILL_ON_JOB_CLOSE | BREAKAWAY_OK` 的 job 并挂上。
 ///
 /// 成功返回**有意泄漏**的 job 句柄值（语义见 `JOB_HANDLE` 的注释：壳持有到进程

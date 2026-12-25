@@ -10,10 +10,12 @@ import { useEffect, useRef } from "react";
 
 import {
   describeAppServiceExit,
+  describeSidecarRestartExhausted,
   fetchAppServiceExit,
   fetchCurrentDisconnectExit,
   isPreviousRunExit,
 } from "~/lib/shell/app-service-exit";
+import { onSidecarRestartExhausted } from "~/lib/shell/sidecar-restart-client";
 import { isRecord } from "~/lib/is-record";
 import { fetchLoopBlockForOffline } from "~/lib/shell/app-service-loop-blocks";
 import type { DevServerState } from "~/lib/shell/dev-server-status";
@@ -208,6 +210,36 @@ export function useAppServiceMessageLog({
   useEffect(() => {
     useMessageCenterStore.getState().setCurrentRunId(currentRunId);
   }, [currentRunId]);
+
+  /* 壳的「自动重启耗尽」事件：主窗还活着时由壳直接推来，消息中心写下最终
+   * 可见出口（试了几次、原因、排障入口）。非壳环境 / 旧壳静默降级。 */
+  useEffect(() => {
+    let stopped = false;
+    let unlisten: (() => void) | null = null;
+    void onSidecarRestartExhausted((notice) => {
+      if (stopped) {
+        return;
+      }
+      const { title, body } = describeSidecarRestartExhausted(notice);
+      push({
+        kind: "offline",
+        title,
+        body,
+        runId: useMessageCenterStore.getState().currentRunId,
+        time: Date.now(),
+      });
+    }).then((fn) => {
+      if (stopped) {
+        fn();
+        return;
+      }
+      unlisten = fn;
+    });
+    return () => {
+      stopped = true;
+      unlisten?.();
+    };
+  }, []);
 
   useEffect(() => {
     const { cursor, event } = deriveAppServiceEvent(
