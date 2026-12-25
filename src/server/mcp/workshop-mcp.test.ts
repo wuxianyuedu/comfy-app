@@ -182,6 +182,8 @@ const TOOL_CALLS: Record<string, Record<string, unknown>> = {
   workshop_apply_script_impact: { ...SESSION, markdown: "# 改后的剧本" },
   workshop_estimate_run: { ...SESSION, localOnly: true },
   workshop_get_run_status: SESSION,
+  workshop_start_run: SESSION,
+  workshop_control_run: { ...SESSION, action: "pause" },
   workshop_review_script: SESSION,
   workshop_revise_script: SESSION,
   workshop_list_script_revisions: SESSION,
@@ -245,6 +247,8 @@ const TOOL_TARGETS: Record<string, string> = {
   workshop_apply_script_impact: "applyScriptImpact",
   workshop_estimate_run: "estimateRun",
   workshop_get_run_status: "getRunStatus",
+  workshop_start_run: "startRun",
+  workshop_control_run: "controlRun",
   workshop_run_pause: "controlRun",
   workshop_run_resume: "controlRun",
   workshop_run_approve: "controlRun",
@@ -336,7 +340,7 @@ describe("工坊 MCP 工具面", () => {
     const names = listed.tools.map((tool) => tool.name).sort();
     expect(names).toEqual(Object.keys(TOOL_CALLS).sort());
     /* 扫描面非空：表被清空时「两边都空」也长得像「都对上了」。 */
-    expect(names.length).toBe(59);
+    expect(names.length).toBe(61);
   });
 
   it.for(Object.keys(TOOL_CALLS).filter((t) => !MEDIA_REQUIRED_TOOLS.has(t)))(
