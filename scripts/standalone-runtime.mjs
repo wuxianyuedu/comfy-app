@@ -34,6 +34,7 @@ import { assertAbsoluteRoot, resolveSpawnTarget, spawnInGroup } from "./launcher
 import { pruneTimestampedLogs } from "./launcher-core/worktree.mjs";
 import { runStamp } from "./launcher-core/log.mjs";
 import { planExecutorHostSpawn } from "./launcher-core/executor-host-spawn.mjs";
+import { EXECUTOR_ENV_KEY } from "./launcher-core/executor-mode.mjs";
 import {
   buildStandaloneRuntimeEnv,
   ensureStandaloneSchema,
@@ -54,10 +55,16 @@ const APP_DATA_DIR = resolveAppDataDir();
 const SERVER_ENTRY = "server.js";
 const REAP_ENTRY_REL = "scripts/reap-process.mjs";
 const HOST_ENTRY_REL = "scripts/executor-host.mjs";
+const HOST_SUPERVISOR_ENTRY_REL = "scripts/launcher-core/executor-host-supervisor.mjs";
 const SERVER = resolveSpawnTarget(APP_ROOT, SERVER_ENTRY, "standalone server 入口");
 /** 执行宿主的入口（3-E2b）。与 `server.js` 不同，它是**可选**的一路：开关没设
  *  就不该有它，所以判据是「设了 host 而这份不在」才报，而不是「不在就报」。 */
 const HOST_ENTRY = resolveSpawnTarget(APP_ROOT, HOST_ENTRY_REL, "执行器宿主入口");
+const HOST_SUPERVISOR_ENTRY = resolveSpawnTarget(
+  APP_ROOT,
+  HOST_SUPERVISOR_ENTRY_REL,
+  "执行器宿主监督者入口",
+);
 
 function line(message) {
   process.stdout.write(`[standalone-runtime] ${message}\n`);
@@ -114,8 +121,7 @@ function reapTree(pid) {
     /* 预算（#4006）：reap 正常秒回；这是关停路径上的同步等待，不许无界。 */
     timeout: 10_000,
   });
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  const out = `${run.stdout ?? ""}${run.stderr ?? ""}`.trim();
+  const out = [run.stdout, run.stderr].filter(Boolean).join("").trim();
   if (run.status === 0) {
     line(`reap pid=${pid} ${out}`);
   } else {
@@ -130,10 +136,12 @@ function reapTree(pid) {
  *  壳进程继承下来的环境变量（载荷不含 `.env`，硬规则 17），不另造文件开关或库开关——
  *  多一个来源就是多一处会与人对不上的判决，而「Next 以为 host、host 跑成骨架」这类
  *  错配历史上已经吃过（executor-mode.mjs 模块头记着）。 */
-function spawnExecutorHost(childEnv, stamp, dataDir) {
-  /* 与 dev 链同一份判决（ISSUE #5207）：UI-only 检出设了 COMFYAPP_SKIP_EXECUTOR_HOST=1
-   * 时任务仍写 host 归属，但本进程不拉宿主——否则多个主控会互相误杀孤儿。 */
-  const { mode, unknown, shouldSpawn } = planExecutorHostSpawn({ env: process.env });
+function spawnExecutorHost(childEnv, stamp, dataDir, plan, bootId = stamp) {
+  /* 开关判决由调用方按桌包默认值（host）算一次并同步写进 server 的 childEnv：
+   * 两处各判一次会出现「server 写 inline 行、宿主按 host 等」的错配。
+   * 与 dev 链同一份判决：UI-only 检出设了 COMFYAPP_SKIP_EXECUTOR_HOST=1 时任务
+   * 仍写 host 归属，但本进程不拉宿主——否则多个主控会互相误杀孤儿。 */
+  const { mode, unknown, shouldSpawn } = plan;
   if (unknown !== null) {
     line(`executor mode=inline unknown=${JSON.stringify(unknown)}（只认 inline|host）`);
   }
@@ -141,11 +149,11 @@ function spawnExecutorHost(childEnv, stamp, dataDir) {
   if (!shouldSpawn) {
     return null;
   }
-  if (!existsSync(HOST_ENTRY)) {
+  if (!existsSync(HOST_ENTRY) || !existsSync(HOST_SUPERVISOR_ENTRY)) {
     // 设了开关而入口不在：行会被写成 host 归属然后安静留在队列（#1204 之后的既定
     // 形态）。**不**退回 inline——那时已经写下的归属片没人领，现场只会更难查。
     line(
-      `host SKIPPED: no ${HOST_ENTRY} in the payload; tasks will stay queued ` +
+      `host SKIPPED: no ${HOST_ENTRY} or ${HOST_SUPERVISOR_ENTRY} in the payload; tasks will stay queued ` +
         "(re-assemble with node scripts/build-desktop.mjs)",
     );
     return null;
@@ -153,13 +161,19 @@ function spawnExecutorHost(childEnv, stamp, dataDir) {
   const { stdoutFile, stderrFile } = openHostLogFiles(stamp, dataDir);
   const host = spawnInGroup({
     command: process.execPath,
-    args: [HOST_ENTRY_REL],
+    // 监督者负责宿主退出即重启与重启读数；宿主本体由它按同一份 env 拉起。
+    args: [HOST_SUPERVISOR_ENTRY_REL],
     cwd: APP_ROOT,
     // 与 server 共用同一份装配结果（绝对 `DATABASE_URL`、`SKIP_ENV_VALIDATION`、
     // 运行期密钥…）——两处各拼一遍等于给「宿主读的库不是 server 的库」留缝。
     // 只覆盖两项：归一化后的开关值（宿主自己只认 `COMFY_EXECUTOR`，不传就起骨架）
     // 与 boot id（让宿主日志与入口日志能按同一个时间戳互相 grep）。
-    env: { ...childEnv, COMFY_EXECUTOR: mode, COMFYAPP_HOST_BOOT_ID: stamp },
+    env: {
+      ...childEnv,
+      [EXECUTOR_ENV_KEY]: mode,
+      COMFYAPP_HOST_BOOT_ID: bootId,
+      COMFYAPP_HOST_PID_FILE: path.join(path.dirname(stdoutFile), "executor-host-child.pid"),
+    },
     stdoutFile,
     stderrFile,
   });
@@ -178,6 +192,10 @@ function main() {
   } catch (error) {
     fail(`cannot assemble runtime env: ${error?.message ?? error}`);
   }
+  /* 桌包默认 host（不设开关 = host）；显式 `inline` 或空串回退。判决只算一次，
+   * 归一化值同时写进 server 与宿主的 env，避免两侧归属分叉。 */
+  const executorPlan = planExecutorHostSpawn({ env: process.env, defaultMode: "host" });
+  childEnv[EXECUTOR_ENV_KEY] = executorPlan.mode;
   // 首启建表：桌包既没有 pnpm 也没有 drizzle-kit（那是构建依赖），库里一张表都没有时
   // 应用随包的 DDL（§构建期由 build-desktop.mjs 现生成，只含结构）。不先做这一步，
   // 现场是「页面 200、接口全 500」+ hint 让人去跑 `pnpm db:push`——桌面用户做不到。
@@ -207,31 +225,79 @@ function main() {
     stderrFile,
   });
   line(`boot pid=${process.pid} server=${server.pid ?? "?"} port=${port} appRoot=${APP_ROOT}`);
-  let host = spawnExecutorHost(childEnv, stamp, APP_DATA_DIR);
-  if (host) {
-    host.on("exit", (code, signal) => {
-      // **不降级、不重启**（签字口径）：降级会让已经写成 host 归属的行变成没人领的
-      // 孤儿，重启会把「起不来的宿主」掩盖成「慢」；server 继续在跑，用户仍看得见
-      // 界面与排队数，这一行与那两份日志就是出口。
-      line(
-        `host exited code=${code ?? "null"} signal=${signal ?? "null"} ` +
-          "（server 继续在跑；任务会留在队列，明细见上面 host pid= 那行给的 stderr）",
-      );
-      host = null;
-    });
-    host.on("error", (err) => {
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-      line(`host spawn error: ${err?.message ?? err}`);
-      host = null;
-    });
-  }
-
   let closing = false;
+  let hostRestartTimer = null;
+  let hostGeneration = 0;
+  const spawnHostSupervisor = () => {
+    hostGeneration += 1;
+    const bootId = hostGeneration === 1 ? stamp : `${stamp}-s${hostGeneration}`;
+    return spawnExecutorHost(childEnv, stamp, APP_DATA_DIR, executorPlan, bootId);
+  };
+  let host = spawnHostSupervisor();
+  const restartHostDelayMs = () => {
+    const parsed = Number.parseInt(process.env.COMFYAPP_HOST_RESTART_DELAY_MS ?? "", 10);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : 1000;
+  };
+  const watchHost = (child) => {
+    if (!child) {
+      return;
+    }
+    child.on("exit", (code, signal) => {
+      if (host === child) {
+        host = null;
+      }
+      if (closing) {
+        return;
+      }
+      /* 监督者本身退出（极少数：被误杀）时由入口再拉起一层；宿主本体退出由监督者
+       * 负责重启。保留「不降级」：host 归属行永远由 host 片接手，不退回 inline。 */
+      const delayMs = restartHostDelayMs();
+      /* 监督者被外部硬杀时宿主可能仍在跑：先用 PID 文件把遗留树收掉，避免
+       * 重新拉起监督者后出现两个宿主（同一 shard 只允许一个）。 */
+      const pidFile = path.join(
+        APP_DATA_DIR,
+        "log",
+        "current",
+        "services",
+        "executor-host-child.pid",
+      );
+      try {
+        const stalePid = Number.parseInt(fs.readFileSync(pidFile, "utf8").trim(), 10);
+        if (Number.isInteger(stalePid) && stalePid > 0) {
+          reapTree(stalePid);
+        }
+        fs.rmSync(pidFile, { force: true });
+      } catch {
+        /* 没有 PID 文件说明宿主已随监督者一起退出 */
+      }
+      line(
+        `host supervisor exited code=${code ?? "null"} signal=${signal ?? "null"} ` +
+          `（server 继续运行；${delayMs}ms 后重启监督者，宿主日志见上面 host pid= 那行）`,
+      );
+      hostRestartTimer = setTimeout(() => {
+        hostRestartTimer = null;
+        if (closing) {
+          return;
+        }
+        host = spawnHostSupervisor();
+        watchHost(host);
+      }, delayMs);
+    });
+    child.on("error", (err) => {
+      line(`host spawn error: ${err.message}`);
+    });
+  };
+  watchHost(host);
+
   const close = (reason, exitCode) => {
     if (closing) {
       return;
     }
     closing = true;
+    if (hostRestartTimer !== null) {
+      clearTimeout(hostRestartTimer);
+      hostRestartTimer = null;
+    }
     line(`closing (${reason})`);
     // 先收宿主再收 server：宿主是「还会往外发任务」的那一侧，先让它停，避免 server
     // 已经没了而宿主还在提交。两处都只在「还活着」时回收——child 已退出再补一刀，
@@ -247,8 +313,7 @@ function main() {
   };
 
   server.on("error", (err) => {
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    fail(`server failed to start: ${err?.message ?? err}`);
+    fail(`server failed to start: ${err.message}`);
   });
   server.on("exit", (code, signal) => {
     // server 走了这个入口就没有存在的理由：退出码原样上抛，壳据此写它的失败出口。

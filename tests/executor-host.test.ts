@@ -230,6 +230,13 @@ describe("scripts/executor-host.mjs 运行时注入链（Phase 3-B0/3-B1）", ()
     expect(row.claimedBy ?? null).toBeNull();
   }, 90_000);
 
+  it("宿主 boot 注入 host 片 reaper 并取消 RUNNING 年龄门槛（重启后立即按 promptId 接管）", () => {
+    const src = fs.readFileSync(HOST_SCRIPT, "utf8");
+    expect(src).toContain(
+      'configureReaper({ taskRepo: hostRepo, owner: "host", runningStaleMs: 0 })',
+    );
+  });
+
   it("失败路径大声死：库不可达（目录不存在）→ 注入链失败 → exit 1 + 日志行，不退化成心跳假活", async () => {
     const tmp = mkTmp();
     const logPath = path.join(tmp, "host-fail.log");

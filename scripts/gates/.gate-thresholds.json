@@ -710,6 +710,15 @@
       "kind": "threshold",
       "strictness": "larger-is-looser",
       "why": "视图热点增量档：触及组件首参对象解构属性数上限；超限应按语义分组为 actions/selection 等子对象（存量未触及不阻断）。"
+    },
+    {
+      "file": "scripts/gates/check-executor-host-stability.mjs",
+      "const": "DEFAULT_DAYS",
+      "value": 3,
+      "unit": "天",
+      "kind": "report",
+      "strictness": "n/a",
+      "why": "宿主稳定性读数的默认观察窗口（天）：只决定 check:executor-host-stability 的默认扫描窗口，不参与退码判定（0/1/2 由日志覆盖与每日 boots 判），按 report 入账；--days 可覆盖。"
     }
   ],
   "$notCovered": {

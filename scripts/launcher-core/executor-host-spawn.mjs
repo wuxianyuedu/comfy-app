@@ -47,6 +47,10 @@ import { pruneTimestampedLogs } from "./worktree.mjs";
 /** 宿主入口：相对**项目根**（不是相对本文件——宿主自己按 ROOT 锚定 CWD）。 */
 export const EXECUTOR_HOST_SCRIPT = "scripts/executor-host.mjs";
 
+/** 宿主监督者入口：退出即重启 + 重启读数；宿主本体由它拉起。四个入口起的都是
+ *  这一份，宿主中途退出（被杀 / OOM / 注入链起不来）才不会停在半路无人接。 */
+export const EXECUTOR_HOST_SUPERVISOR_SCRIPT = "scripts/launcher-core/executor-host-supervisor.mjs";
+
 /** 宿主 stdout/stderr 的按次命名前缀（保留份数由 {@link pruneTimestampedLogs} 管）。 */
 export const EXECUTOR_HOST_LOG_PREFIXES = ["executor-host-stdout-", "executor-host-stderr-"];
 
@@ -63,11 +67,11 @@ export const SKIP_EXECUTOR_HOST_ENV = "COMFYAPP_SKIP_EXECUTOR_HOST";
 
 /** 本次要起宿主的判决。抽成纯函数，好让「哪些值会起」不依赖真起一次进程。 */
 /**
- * @param {{ env?: Record<string, string | undefined> }} [options]
+ * @param {{ env?: Record<string, string | undefined>, defaultMode?: "host" | "inline" }} [options]
  * @returns {{ mode: "host" | "inline", unknown: string | null, shouldSpawn: boolean }}
  */
-export function planExecutorHostSpawn({ env = process.env } = {}) {
-  const { mode, unknown } = resolveExecutorMode({ procEnv: env });
+export function planExecutorHostSpawn({ env = process.env, defaultMode = "inline" } = {}) {
+  const { mode, unknown } = resolveExecutorMode({ procEnv: env, defaultMode });
   /* 跳过标记在场 ⇒ 判决照算（unknown 提示等语义不变），只是不起进程。 */
   if (env[SKIP_EXECUTOR_HOST_ENV] === "1") {
     return { mode, unknown, shouldSpawn: false };
@@ -92,6 +96,7 @@ export function planExecutorHostSpawn({ env = process.env } = {}) {
  *   runTimestamp: string,
  *   env?: Record<string, string | undefined>,
  *   platform?: NodeJS.Platform,
+ *   defaultMode?: "host" | "inline",
  *   logLine?: (message: string, level?: LogLevel) => void,
  * }} options
  * @returns {{ child: import("node:child_process").ChildProcess, stdoutFile: string, stderrFile: string } | null}
@@ -101,9 +106,10 @@ export function maybeSpawnExecutorHost({
   runTimestamp,
   env = process.env,
   platform = process.platform,
+  defaultMode = "inline",
   logLine = () => {},
 }) {
-  const plan = planExecutorHostSpawn({ env });
+  const plan = planExecutorHostSpawn({ env, defaultMode });
   if (plan.unknown !== null) {
     logLine(
       `${EXECUTOR_ENV_KEY}="${plan.unknown}" 不识别，按默认 inline 处理（可选：inline|host）`,
@@ -118,8 +124,14 @@ export function maybeSpawnExecutorHost({
    * `EXECUTOR_HOST_SCRIPT` 必须是根内、无父级跳转的写死相对路径。非法值显式报一批，
    * 不静默归一化、也不退回 inline。 */
   let hostScript;
+  let supervisorScript;
   try {
     hostScript = resolveSpawnTarget(root, EXECUTOR_HOST_SCRIPT, "执行器宿主入口");
+    supervisorScript = resolveSpawnTarget(
+      root,
+      EXECUTOR_HOST_SUPERVISOR_SCRIPT,
+      "执行器宿主监督者入口",
+    );
   } catch (error) {
     logLine(
       `✗ 拒绝拉起执行器宿主：${error instanceof Error ? error.message : String(error)}`,
@@ -127,13 +139,14 @@ export function maybeSpawnExecutorHost({
     );
     return null;
   }
-  if (!fs.existsSync(hostScript)) {
+  if (!fs.existsSync(hostScript) || !fs.existsSync(supervisorScript)) {
     /* 设了开关而入口不在：**不退回 inline**。退回才是更坏的一档——那时已经按
      * host 归属写下的行没有任何宿主会领，而「谁该来领」这件事就从现场消失了
      * （与 `standalone-runtime.mjs` 的同款判断一致）。 */
     logLine(
-      `✗ ${EXECUTOR_ENV_KEY}=host 但找不到 ${EXECUTOR_HOST_SCRIPT}：` +
-        "任务会按 host 归属写库、留在队列等不到人领（不退回 inline）。",
+      `✗ ${EXECUTOR_ENV_KEY}=host 但找不到 ${EXECUTOR_HOST_SCRIPT} 或 ` +
+        `${EXECUTOR_HOST_SUPERVISOR_SCRIPT}：任务会按 host 归属写库、留在队列等不到人领` +
+        "（不退回 inline）。",
       "WARN",
     );
     return null;
@@ -147,18 +160,21 @@ export function maybeSpawnExecutorHost({
   const stdoutFile = path.join(servicesDir, `executor-host-stdout-${runTimestamp}.log`);
   const stderrFile = path.join(servicesDir, `executor-host-stderr-${runTimestamp}.log`);
 
+  const nodeEnv =
+    env.NODE_ENV === "production" || env.NODE_ENV === "test" ? env.NODE_ENV : "development";
   let child;
   try {
     child = spawnInGroup({
       command: process.execPath,
       /* 参数里只放写死的相对入口，变量部分（根）留在 `cwd`：即使根被打歪，
        * 也不能把任意路径塞进命令行（ISSUE #3327）。 */
-      args: [EXECUTOR_HOST_SCRIPT],
+      args: [EXECUTOR_HOST_SUPERVISOR_SCRIPT],
       cwd: root,
       stdoutFile,
       stderrFile,
       env: {
-        .../** @type {NodeJS.ProcessEnv} */ (env),
+        ...env,
+        NODE_ENV: nodeEnv,
         /* 显式回写归一化后的值：`.env` 来源时它不在 `process.env` 里，而宿主自己
          * 只认这个 key 来决定跑骨架还是运行时链——不传会出现「调用方认为 host
          * 模式、宿主起着骨架」的静默错配（ADR §14 D5）。 */
@@ -180,8 +196,8 @@ export function maybeSpawnExecutorHost({
   }
 
   logLine(
-    `executor-host 已启动（PID ${child.pid ?? "?"}，${EXECUTOR_ENV_KEY}=host；` +
-      `host 领取 claimedBy='host' 的行）`,
+    `executor-host 已启动（supervisor PID ${child.pid ?? "?"}，${EXECUTOR_ENV_KEY}=host；` +
+      "宿主退出自动重启并接管在飞任务，host 领取 claimedBy='host' 的行）",
     "OK",
   );
   logLine(`host 输出通道：${stdoutFile} / ${stderrFile}`, "INFO");
