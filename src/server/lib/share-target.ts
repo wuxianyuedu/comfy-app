@@ -43,11 +43,13 @@ async function isFile(filePath: string): Promise<boolean> {
   }
 }
 
+const ILLEGAL_FILE_NAME_CHARS = new Set(String.raw`\/:*?"<>|`);
+
 function safeFileName(title: string, fallback: string, ext: string): string {
   const cleaned = [...title]
     .map((char) => {
       const code = char.codePointAt(0) ?? 0;
-      return code < 0x20 || String.raw`\/:*?"<>|`.includes(char) ? " " : char;
+      return code < 0x20 || ILLEGAL_FILE_NAME_CHARS.has(char) ? " " : char;
     })
     .join("")
     .trim()
