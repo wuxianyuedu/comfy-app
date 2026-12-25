@@ -3,7 +3,6 @@
 //（fetchTaskSnapshot）再决定「直接回写产物」还是「重订阅 SSE」—— SSE 对
 //「订阅前已终态」的任务只回放日志与一条 state 帧（成功终态不带产物、不发 done
 // 帧），无脑重订阅会把已成功的任务判成「连接中断」。
-
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act, cleanup } from "@testing-library/react";
 import { useWorkshopPipeline } from "~/components/workshop/hooks/use-workshop-pipeline";
@@ -24,7 +23,6 @@ vi.mock("~/lib/workshop/character-portrait-client", () => ({
 vi.mock("~/components/workshop/hooks/use-episode-target-duration", () => ({
   useEpisodeTargetDuration: () => null,
 }));
-
 /* 生成链路整体部分 mock：保留真实导出（常量 / 类型），只换掉网络行为。
  * 组件自 #4597 起消费 observeTaskUntilSettled（内部持真 watchTask，mock 边界
  * 必须钉在组件实际消费的出口上，否则真 EventSource 会在 happy-dom 里炸）。 */
@@ -119,7 +117,6 @@ afterEach(() => {
   vi.useRealTimers();
   cleanup();
 });
-
 describe("useWorkshopPipeline 刷新后失联任务恢复", () => {
   it("任务已成功：产物真值直接回写 imageUrl，不重订阅 SSE", async () => {
     const project = createProject();

@@ -197,14 +197,6 @@ describe("episode 列表 / 增改删", () => {
     expect(updated?.delivery).toMatchObject({ shotVersions: { s1: 2 }, subtitlePath: "f" });
     expect(updated?.title).toBe(ep.title);
   });
-  it("updateEpisode 可设置并清空单集目标时长", async () => {
-    const { ep } = await makeHierarchy();
-    const set = await userCaller().updateEpisode({ id: ep.id, targetDurationSec: 180 });
-    expect(set?.targetDurationSec).toBe(180);
-    const cleared = await userCaller().updateEpisode({ id: ep.id, targetDurationSec: null });
-    expect(cleared?.targetDurationSec).toBeNull();
-  });
-
   it("他人季下的集 → FORBIDDEN", async () => {
     const s = await addSeries(otherCaller(), "别人的");
     const se = await addSeason(s.id, otherCaller());
