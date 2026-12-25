@@ -165,12 +165,24 @@ function countFor(rel, parsed) {
   );
 }
 
+/** @returns {{ruleVersion?: number, total: number, files: Record<string, number>} | null} */
 function readBaseline() {
   if (!fs.existsSync(BASELINE)) {
     return null;
   }
   try {
-    return JSON.parse(fs.readFileSync(BASELINE, "utf8"));
+    const raw = JSON.parse(fs.readFileSync(BASELINE, "utf8"));
+    if (!raw || typeof raw !== "object") {
+      return null;
+    }
+    return {
+      ruleVersion: typeof raw.ruleVersion === "number" ? raw.ruleVersion : undefined,
+      total: typeof raw.total === "number" ? raw.total : 0,
+      files:
+        raw.files && typeof raw.files === "object"
+          ? /** @type {Record<string, number>} */ (raw.files)
+          : {},
+    };
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
     console.error(`[void-floats] 基线文件损坏: ${msg}`);
@@ -217,7 +229,7 @@ function main(parsed) {
   const baseline = readBaseline();
 
   if (UPDATE) {
-    if (baseline?.ruleVersion === RULE_VERSION && total > baseline.total) {
+    if (baseline && baseline.ruleVersion === RULE_VERSION && total > baseline.total) {
       console.error(
         `[void-floats] 拒绝 --update: 当前 ${total} > 基线 ${baseline.total}。棘轮只许降不许升,\n` +
           `  新增的先改用 fireAndForget(p, onError),或在评审里说明「被调方内部已 catch、\n` +
@@ -270,7 +282,8 @@ function main(parsed) {
     process.exit(1);
   }
 
-  const dropped = Object.entries(/** @type {Record<string, number>} */ (baseline.files))
+  const baselineFiles = baseline?.files ?? {};
+  const dropped = Object.entries(baselineFiles)
     .map(([rel, base]) => /** @type {[string, number, number]} */ ([rel, current[rel] ?? 0, base]))
     .filter(([, cur, base]) => cur < base);
   if (dropped.length > 0) {
