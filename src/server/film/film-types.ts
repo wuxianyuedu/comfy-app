@@ -6,6 +6,7 @@
  */
 
 import type { SelectionLog, SelectionSource } from "~/lib/production/selection-log";
+import type { LipSyncMode } from "~/lib/film/lip-sync";
 import type { RelayMode } from "~/lib/workshop/storyboard-continuity";
 
 import type { VoiceBinding } from "./voice-track";
@@ -29,6 +30,8 @@ export type FilmShotInput = {
   /** 工坊阶段④定稿的镜头图（ISSUE #5141）：进 params.firstFrame，视频首帧不再另合成。 */
   firstFrame?: string;
   heading?: string;
+  /** 逐镜口型开关（auto / on / off）；缺省 auto = 有对白且配了口型工作流才走口型。 */
+  lipSync?: LipSyncMode;
   negative?: string;
   order: number;
   prompt: string;
@@ -59,6 +62,8 @@ export type CreateFilmInput = {
   framesPerShot?: number;
   /** 文生视频镜头合成首帧用的**图类工作流 id**；镜头自带首帧时不需要。 */
   imageWorkflowId?: string | null;
+  /** 影片级口型工作流 id（工作流库）；缺省回落全局 JSON 的 lipSyncWorkflow。 */
+  lipSyncWorkflowId?: string | null;
   /** 视觉圣经的禁止项，追加到每镜负向提示词（与 FILM_NEGATIVE 基底并列）。 */
   negativeExtra?: string | null;
   /** 尾帧接力：auto 自动串同场景同角色硬切相邻镜，off 关闭。 */

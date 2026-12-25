@@ -2,6 +2,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, authedProcedure } from "~/server/api/trpc";
 import { filmRepository, filmShotRepository } from "~/lib/core/repository";
+import { filmLipSyncProcedures } from "./film-lip-sync";
 import { FILM_COMPOSE_SIZE } from "~/lib/film/film-size";
 import { isSafeBgmName } from "~/lib/film/bgm-name";
 import {
@@ -184,6 +185,8 @@ export const filmRouter = createTRPCRouter({
         imageWorkflowId: z.string().optional(),
         /** 逐镜对白 T2S 工作流 id（ISSUE #5244）；不配则只出字幕不出配音。 */
         ttsWorkflowId: z.string().optional(),
+        /** 影片级口型工作流 id（工作流库）；缺省回落全局配置。 */
+        lipSyncWorkflowId: z.string().max(100).optional(),
         /** 词级字幕开关（ISSUE #5277）；默认整句口径。 */
         wordSubtitleOn: z.boolean().optional(),
         /** 选型来源（ISSUE #5278）：用户指定 / 推荐包导入。 */
@@ -214,6 +217,7 @@ export const filmRouter = createTRPCRouter({
         videoWorkflowId: input.videoWorkflowId,
         imageWorkflowId: input.imageWorkflowId,
         ttsWorkflowId: input.ttsWorkflowId,
+        lipSyncWorkflowId: input.lipSyncWorkflowId,
         wordSubtitleOn: input.wordSubtitleOn,
         workflowSource: input.workflowSource,
       });
@@ -233,6 +237,8 @@ export const filmRouter = createTRPCRouter({
         imageWorkflowId: z.string().optional(),
         /** 逐镜对白 T2S 工作流 id（ISSUE #5244）。 */
         ttsWorkflowId: z.string().optional(),
+        /** 影片级口型工作流 id（工作流库）；缺省回落项目默认 / 全局配置。 */
+        lipSyncWorkflowId: z.string().max(100).optional(),
         /** 词级字幕开关（ISSUE #5277）。 */
         wordSubtitleOn: z.boolean().optional(),
         /** 选型来源（ISSUE #5278）。 */
@@ -347,4 +353,6 @@ export const filmRouter = createTRPCRouter({
       }
       return { ok: true };
     }),
+
+  ...filmLipSyncProcedures,
 });

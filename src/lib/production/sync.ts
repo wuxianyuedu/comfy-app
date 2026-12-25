@@ -12,6 +12,7 @@
 // Phase 3b/3c。
 
 import { isRecord } from "~/lib/is-record";
+import type { LipSyncMode } from "~/lib/film/lip-sync";
 import type { Shot } from "~/lib/workshop/types";
 import type { StrictCanvasNodeData } from "~/lib/project-canvas/canvas-types";
 
@@ -208,6 +209,27 @@ export function applyShotRedo(shots: Array<unknown>, shotId: string): Array<unkn
       clipStatus: "idle",
       rev: rev + 1,
     };
+  });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
+  return hit ? next : shots;
+}
+
+/** 单镜口型同步开关（auto / on / off）写回 `shot.lipSync`；写的是编辑面，不动产物。 */
+export function applyShotLipSync(
+  shots: Array<unknown>,
+  shotId: string,
+  mode: LipSyncMode,
+): Array<unknown> {
+  let hit = false;
+  const next = shots.map((raw) => {
+    if (!isRecord(raw) || raw.id !== shotId) {
+      return raw;
+    }
+    hit = true;
+    if (raw.lipSync === mode) {
+      return raw;
+    }
+    return { ...raw, lipSync: mode };
   });
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 控制流/类型把值收窄成恒假，保留运行期防御判据
   return hit ? next : shots;

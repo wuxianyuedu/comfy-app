@@ -287,4 +287,32 @@ describe("createFilmFromProject · 配音与 BGM 默认", () => {
     const shot = createdShotArgs()[0];
     expect(shot?.params?.ttsWorkflowId).toBe("wf-explicit");
   });
+
+  it("口型工作流取显式值优先于项目默认，并随影片落库；逐镜 lipSync 开关进镜头 params", async () => {
+    prodRepo.getForUser.mockResolvedValue({
+      ...PROD_ROW,
+      workflowDefaults: { lipSyncWorkflowId: "wf-lip-project" },
+      shots: [
+        { ...PROD_ROW.shots[0]!, id: "s1", index: 0, lipSync: "off" },
+        { ...PROD_ROW.shots[0]!, id: "s2", index: 1 },
+      ],
+    });
+    await createFilmFromProject({ userId: "u1", projectId: "p1" });
+    expect(filmRepo.create.mock.calls[0]?.[0]).toMatchObject({
+      lipSyncWorkflowId: "wf-lip-project",
+    });
+    expect(createdShotArgs()[0]?.params).toMatchObject({ lipSync: "off" });
+    expect(createdShotArgs()[1]?.params).not.toHaveProperty("lipSync");
+
+    filmRepo.create.mockClear();
+    shotRepo.createMany.mockClear();
+    await createFilmFromProject({
+      userId: "u1",
+      projectId: "p1",
+      lipSyncWorkflowId: "wf-lip-explicit",
+    });
+    expect(filmRepo.create.mock.calls[0]?.[0]).toMatchObject({
+      lipSyncWorkflowId: "wf-lip-explicit",
+    });
+  });
 });

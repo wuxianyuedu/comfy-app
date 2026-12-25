@@ -7,7 +7,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { getActiveId } from "~/lib/project-canvas/canvas-store";
 import { fetchProduction } from "~/lib/production/production-client";
-import { requestShotRedo } from "~/lib/production/shot-writeback";
+import type { LipSyncMode } from "~/lib/film/lip-sync";
+import { requestShotLipSync, requestShotRedo } from "~/lib/production/shot-writeback";
 import { beginStaleRun } from "~/lib/stale-run";
 
 import { productionShotsToShotList, type ShotListItem } from "../film/film-studio-config";
@@ -80,6 +81,18 @@ export function useFilmStudioProjectShots() {
     [activeProjectId, reloadProjectShots],
   );
 
+  /** 单镜口型同步开关：写回项目镜头，下一拍成片按该开关路由。 */
+  const setShotLipSync = useCallback(
+    async (shotId: string, mode: LipSyncMode) => {
+      if (activeProjectId === null || activeProjectId === "") {
+        return;
+      }
+      await requestShotLipSync(activeProjectId, shotId, mode);
+      await reloadProjectShots();
+    },
+    [activeProjectId, reloadProjectShots],
+  );
+
   return {
     activeProjectId,
     projectShotCount,
@@ -88,5 +101,6 @@ export function useFilmStudioProjectShots() {
     setShotSource,
     reloadProjectShots,
     redoShot,
+    setShotLipSync,
   };
 }

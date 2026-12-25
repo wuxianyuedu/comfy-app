@@ -6,6 +6,7 @@
 // 时间轴编辑（镜头列表、播放态、播放头）是纯视觉状态，按规范留在视图层。
 // 具体实现拆在同目录的 options / project / actions 三个子 hook 里，这里只做组合。
 
+import type { LipSyncMode } from "~/lib/film/lip-sync";
 import type { SizeSpec } from "~/lib/media/size-presets";
 import type { BgmTrackInfo } from "~/lib/film/bgm-library";
 import type { SubtitleCue } from "~/lib/film/subtitles";
@@ -44,6 +45,10 @@ export type FilmStudioController = {
   imageWorkflowId: string;
   /** 工作流库里可选的图类工作流（文生视频镜头合成首帧用；可选）。 */
   imageWorkflows: Array<{ id: string; name: string }>;
+  /** 影片级口型工作流（工作流库 id）；空串 = 沿用全局 JSON 配置。 */
+  lipSyncWorkflowId: string;
+  /** 工作流库里带 {{audio}} 占位的视频工作流候选。 */
+  lipSyncWorkflows: Array<{ id: string; name: string }>;
   loading: boolean;
   /** 该项目的镜头数（`production.shots.length`；无项目 / 无镜头为 0）。 */
   projectShotCount: number;
@@ -70,7 +75,10 @@ export type FilmStudioController = {
   setBgmName: (value: string | null) => void;
   setBgmVolume: (value: number) => void;
   setImageWorkflowId: (value: string) => void;
+  setLipSyncWorkflowId: (value: string) => void;
   setScript: (value: string) => void;
+  /** 单镜口型同步开关：写回项目镜头。 */
+  setShotLipSync: (shotId: string, mode: LipSyncMode) => Promise<void>;
   setShotSource: (source: FilmShotSource) => void;
   setSubtitleOn: (value: boolean) => void;
   /** 字幕校对页签：切换样式预设。 */
@@ -114,6 +122,7 @@ export function useFilmStudio(): FilmStudioController {
     fps: options.fps,
     frames: options.frames,
     imageWorkflowId: options.imageWorkflowId,
+    lipSyncWorkflowId: options.lipSyncWorkflowId,
     projectShotCount: project.projectShotCount,
     refreshBgmLibrary: options.refreshBgmLibrary,
     script: options.script,
@@ -137,12 +146,16 @@ export function useFilmStudio(): FilmStudioController {
     activeProjectId: project.activeProjectId,
     projectShotCount: project.projectShotCount,
     projectShots: project.projectShots,
+    setShotLipSync: project.setShotLipSync,
     videoWorkflows: options.videoWorkflows,
     videoWorkflowId: options.videoWorkflowId,
     setVideoWorkflowId: options.setVideoWorkflowId,
     imageWorkflows: options.imageWorkflows,
     imageWorkflowId: options.imageWorkflowId,
     setImageWorkflowId: options.setImageWorkflowId,
+    lipSyncWorkflows: options.lipSyncWorkflows,
+    lipSyncWorkflowId: options.lipSyncWorkflowId,
+    setLipSyncWorkflowId: options.setLipSyncWorkflowId,
     size: options.size,
     fps: options.fps,
     script: options.script,

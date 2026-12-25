@@ -29,6 +29,10 @@ export type DeliveryPromise = {
   hasDialogue: boolean;
   hasSubtitle: boolean;
   height: number;
+  /** 有对白的镜头总数（口型覆盖率的分母）。 */
+  lipSyncDialogueShots?: number;
+  /** 有对白但未走口型通道的镜头数（>0 时交付自检给告警读数）。 */
+  lipSyncMissedShots?: number;
   /** 最近一次字幕烧录失败原因；非空时交付自检硬失败。 */
   subtitleBurnError?: string | null;
   width: number;
@@ -79,6 +83,28 @@ export function parseAudit(stderr: string): FilmAudit {
  * 交付承诺：时长与请求同量级（允许 15% 或 2 秒的编码误差），字幕开关与实际产物一致。
  * 画幅的精确比对仍由 `checkFilmQuality` 承担，这里不重复。
  */
+function checkSubtitlePromise(
+  promise: DeliveryPromise,
+  errors: Array<string>,
+  warnings: Array<string>,
+): void {
+  if (
+    promise.subtitleBurnError !== undefined &&
+    promise.subtitleBurnError !== null &&
+    promise.subtitleBurnError !== ""
+  ) {
+    errors.push(`字幕未烧录：${promise.subtitleBurnError}`);
+    return;
+  }
+  if (promise.expectSubtitle && !promise.hasDialogue) {
+    warnings.push("开启字幕，但所有镜头都没有台词，未生成字幕");
+  } else if (promise.expectSubtitle && promise.hasDialogue && !promise.hasSubtitle) {
+    errors.push("请求开启字幕，但有台词却没有产出字幕内容");
+  } else if (promise.hasSubtitle && !promise.expectSubtitle) {
+    warnings.push("请求未开字幕，但成片带了字幕内容");
+  }
+}
+
 export function checkDeliveryPromise(
   probe: { duration: number | null; hasAudio?: boolean },
   promise: DeliveryPromise,
@@ -94,19 +120,11 @@ export function checkDeliveryPromise(
       `成片时长 ${probe.duration}s 与请求 ${promise.expectedDuration}s 不符（允许误差 ${Math.round(tolerance)}s）`,
     );
   }
-  if (
-    promise.subtitleBurnError !== undefined &&
-    promise.subtitleBurnError !== null &&
-    promise.subtitleBurnError !== ""
-  ) {
-    errors.push(`字幕未烧录：${promise.subtitleBurnError}`);
-  } else if (promise.expectSubtitle && !promise.hasDialogue) {
-    warnings.push("开启字幕，但所有镜头都没有台词，未生成字幕");
-  } else if (promise.expectSubtitle && promise.hasDialogue && !promise.hasSubtitle) {
-    errors.push("请求开启字幕，但有台词却没有产出字幕内容");
-  } else if (promise.hasSubtitle && !promise.expectSubtitle) {
-    warnings.push("请求未开字幕，但成片带了字幕内容");
+  const lipSyncMissed = promise.lipSyncMissedShots ?? 0;
+  if (lipSyncMissed > 0) {
+    warnings.push(`${lipSyncMissed} 镜有对白但未走口型通道`);
   }
+  checkSubtitlePromise(promise, errors, warnings);
   return { errors, warnings };
 }
 

@@ -70,6 +70,7 @@ type FilmStudioActionsArgs = {
   fps: number;
   frames: number;
   imageWorkflowId: string;
+  lipSyncWorkflowId: string;
   projectShotCount: number;
   refreshBgmLibrary: () => Promise<void>;
   script: string;
@@ -92,6 +93,7 @@ export function useFilmStudioActions({
   fps,
   frames,
   imageWorkflowId,
+  lipSyncWorkflowId,
   projectShotCount,
   refreshBgmLibrary,
   script,
@@ -167,6 +169,7 @@ export function useFilmStudioActions({
     frames,
     imageWorkflowId,
     launchFilm,
+    lipSyncWorkflowId,
     projectShotCount,
     script,
     size,

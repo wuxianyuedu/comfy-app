@@ -98,7 +98,14 @@ describe("startFilm · 角色 LoRA 与表演参考", () => {
           { name: "lora-b", strength: 0.4 },
         ],
       }),
-      { filmId: "f-lora", filmShotId: "fs-1", projectId: "p-lora", shotId: "shot-1" },
+      expect.objectContaining({
+        filmId: "f-lora",
+        filmShotId: "fs-1",
+        lipSyncTemplate: null,
+        lipSyncTemplateResolved: true,
+        projectId: "p-lora",
+        shotId: "shot-1",
+      }),
     );
   });
 
@@ -131,7 +138,14 @@ describe("startFilm · 角色 LoRA 与表演参考", () => {
     expect(generateVideoShotMock).toHaveBeenCalledWith(
       "u1",
       expect.objectContaining({ performanceVideos: ["/api/generated/acting.mp4"] }),
-      { filmId: "f-perf", filmShotId: "fs-1", projectId: "p-perf", shotId: "shot-1" },
+      expect.objectContaining({
+        filmId: "f-perf",
+        filmShotId: "fs-1",
+        lipSyncTemplate: null,
+        lipSyncTemplateResolved: true,
+        projectId: "p-perf",
+        shotId: "shot-1",
+      }),
     );
   });
 });

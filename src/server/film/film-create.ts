@@ -41,7 +41,7 @@ import { appendFilmLog } from "./film-log";
 import { planScriptStoryboard } from "./film-script-storyboard";
 import type { CreateFilmInput, FilmShotInput, ProjectFilmRow } from "./film-types";
 import { resolveVoice, ttsParamsOf } from "./voice-track";
-import { resolveProjectBgm, resolveProjectTtsWorkflowId } from "./film-project-audio-defaults";
+import * as audio from "./film-project-audio-defaults";
 import { resolveCreateFilmStyle, resolveProjectPromptExtras } from "./film-create-style";
 
 // production.shots 是 JSON 列（unknown）：只判「是数组」这层，元素形状由写入端
@@ -89,6 +89,7 @@ function shotParamsOf(args: PersistFilmArgs, shot: FilmShotInput): Record<string
     ...optionalParam(SHOT_PARAM_KEYS.characterIds, shot.characterIds),
     /* 场景标识：稳定首帧种子按「角色 + 场景」派生，逐镜覆盖 seed 仍优先。 */
     ...optionalParam(SHOT_PARAM_KEYS.sceneId, shot.sceneId, true),
+    ...optionalParam(SHOT_PARAM_KEYS.lipSync, shot.lipSync),
     ...optionalParam(SHOT_PARAM_KEYS.sceneHeading, shot.heading, true),
     ...optionalParam("referenceImages", shot.referenceImages),
     ...optionalParam("referenceRoles", shot.referenceRoles),
@@ -128,6 +129,7 @@ type PersistFilmArgs = {
   fps: number;
   framesPerShot: number;
   imageWorkflowId: string;
+  lipSyncWorkflowId?: string | null;
   projectId?: string | null;
   script: string;
   shotInputs: Array<FilmShotInput>;
@@ -151,6 +153,7 @@ async function persistFilmWithShots(args: PersistFilmArgs): Promise<string> {
         {
           userId: args.userId,
           projectId: args.projectId ?? null,
+          lipSyncWorkflowId: args.lipSyncWorkflowId ?? null,
           title: args.title,
           script: args.script,
           type: args.type,
@@ -264,6 +267,7 @@ export async function createFilm(input: CreateFilmInput) {
       videoWorkflowId: input.videoWorkflowId,
       imageWorkflowId: input.imageWorkflowId,
       ttsWorkflowId: input.ttsWorkflowId,
+      lipSyncWorkflowId: input.lipSyncWorkflowId,
       wordSubtitleOn: input.wordSubtitleOn,
       workflowSource: input.workflowSource,
       visualBible: input.visualBible ?? undefined,
@@ -291,6 +295,8 @@ export type CreateFilmFromProjectInput = {
   framesPerShot?: number;
   /** 文生视频镜头合成首帧用的图类工作流 id。 */
   imageWorkflowId?: string | null;
+  /** 影片级口型工作流 id（工作流库）；缺省回落项目默认 / 全局配置。 */
+  lipSyncWorkflowId?: string | null;
   /** 额外的镜头级负面清单；与项目视觉圣经的 negativeExtra 按传入优先。 */
   negativeExtra?: string;
   /** 统一项目 id（proj_*）；镜头取自该项目的 production.shots。 */
@@ -329,7 +335,7 @@ function buildProjectFilmPersistInput(
     ttsWorkflowId: string | null;
   },
 ) {
-  const bgm = resolveProjectBgm(input);
+  const bgm = audio.resolveBgm(input);
   return {
     userId: input.userId,
     projectId: input.projectId,
@@ -345,6 +351,7 @@ function buildProjectFilmPersistInput(
     videoWorkflowId: input.videoWorkflowId ?? "",
     imageWorkflowId: input.imageWorkflowId ?? "",
     ttsWorkflowId: resolved.ttsWorkflowId,
+    lipSyncWorkflowId: audio.resolveLipSync(input.lipSyncWorkflowId, row?.workflowDefaults),
     wordSubtitleOn: input.wordSubtitleOn ?? true,
     shotInputs: resolved.shotInputs.map((shot) => ({
       ...shot,
@@ -383,7 +390,7 @@ export async function createFilmFromProject(
       : resolveFilmSizeSpec(input.size);
   const fps = input.fps ?? projectOutput.fps;
   const framesPerShot = input.framesPerShot ?? DEFAULT_FILM_FRAMES_PER_SHOT;
-  const ttsWorkflowId = resolveProjectTtsWorkflowId(input.ttsWorkflowId, row?.workflowDefaults);
+  const ttsWorkflowId = audio.resolveTtsWorkflowId(input.ttsWorkflowId, row?.workflowDefaults);
 
   /* 角色声音绑定的唯一入口（ISSUE #5213）：草稿里的 characters 是外来 JSON，
    * 用**读侧** schema 收一遍再喂归一器（保留持久化的提示词；写侧 schema 会把
@@ -403,6 +410,7 @@ export async function createFilmFromProject(
       anchors: shot.anchors ?? undefined,
       characterIds,
       sceneId: shot.sceneId || undefined,
+      lipSync: shot.lipSync,
       referenceImages: shot.referenceImages,
       referenceRoles: shot.referenceRoles,
       transition: shot.transition ?? undefined,

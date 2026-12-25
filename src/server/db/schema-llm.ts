@@ -194,6 +194,8 @@ export const filmProject = sqliteTable(
     subtitleOn: integer("subtitleOn", { mode: "boolean" }).notNull().default(true),
     /** 词级字幕开关（ISSUE #5277）：打开后 SRT 按词打点，缺省仍用整句口径。 */
     wordSubtitleOn: integer("wordSubtitleOn", { mode: "boolean" }).notNull().default(false),
+    /** 项目级口型工作流（工作流库 id）：有对白镜头的口型通道优先用它，缺省回落全局配置。 */
+    lipSyncWorkflowId: text("lipSyncWorkflowId"),
     /** 独立字幕轨（校对后的条目与样式预设；NULL 表示按台词与配音词轴现场生成）。 */
     subtitleTrack: text("subtitleTrack", { mode: "json" }).$type<
       JsonColumnType<"filmProject.subtitleTrack">

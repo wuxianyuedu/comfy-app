@@ -9,6 +9,7 @@ import {
   applyReprompt,
   applyShotGeneration,
   applyShotPatches,
+  applyShotLipSync,
   applyShotRedo,
   nodeEditToShot,
   nodeGenToShot,
@@ -198,6 +199,19 @@ describe("applyShotGeneration", () => {
     const shots = [makeShot({ id: "a" })];
     const out = applyShotGeneration(shots, "missing", { status: "done" });
     expect(out).toBe(shots);
+  });
+});
+
+describe("applyShotLipSync", () => {
+  it("命中镜头写 lipSync；未命中 / 非记录项原样返回", () => {
+    const shots = [{ id: "a", lipSync: "auto" }, { id: "b" }];
+    const out = applyShotLipSync(shots, "a", "off");
+    expect(recordAt(out, 0).lipSync).toBe("off");
+    expect(out[1]).toBe(shots[1]);
+    expect(applyShotLipSync(shots, "missing", "on")).toBe(shots);
+    expect(applyShotLipSync([{ id: "a", lipSync: "off" }], "a", "off")).toEqual([
+      { id: "a", lipSync: "off" },
+    ]);
   });
 });
 

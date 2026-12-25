@@ -373,4 +373,22 @@ describe("film.create / createFromProject · BGM 曲库参数", () => {
       }),
     );
   });
+
+  describe("film.create / createFromProject · 口型工作流配置", () => {
+    it("lipSyncWorkflowId 透传给编排层（两条建片入口）", async () => {
+      await caller().create({
+        title: "T",
+        script: "S",
+        type: "short_video",
+        lipSyncWorkflowId: "wf-lip",
+      });
+      expect(orchestrator.createFilm.mock.calls[0]?.[0]).toMatchObject({
+        lipSyncWorkflowId: "wf-lip",
+      });
+      await caller().createFromProject({ projectId: "proj_lip", lipSyncWorkflowId: "wf-lip-2" });
+      expect(orchestrator.createFilmFromProject.mock.calls[0]?.[0]).toMatchObject({
+        lipSyncWorkflowId: "wf-lip-2",
+      });
+    });
+  });
 });

@@ -27,12 +27,18 @@ const fetchProductionMock = vi.hoisted(() =>
 const requestShotRedoMock = vi.hoisted(() =>
   vi.fn<(projectId: string, shotId: string) => Promise<void>>(() => Promise.resolve()),
 );
+const requestShotLipSyncMock = vi.hoisted(() =>
+  vi.fn<(projectId: string, shotId: string, mode: string) => Promise<void>>(() =>
+    Promise.resolve(),
+  ),
+);
 vi.mock("~/lib/production/production-client", async (importOriginal) => ({
   ...(await importOriginal<typeof ProductionClientModule>()),
   fetchProduction: fetchProductionMock,
 }));
 vi.mock("~/lib/production/shot-writeback", async (importOriginal) => ({
   ...(await importOriginal<typeof ShotWritebackModule>()),
+  requestShotLipSync: requestShotLipSyncMock,
   requestShotRedo: requestShotRedoMock,
 }));
 
@@ -42,6 +48,9 @@ vi.mock("~/trpc/vanilla", () => ({
     film: {
       list: {
         query: vi.fn().mockResolvedValue({ films: [], ffmpegAvailable: false }),
+      },
+      lipSyncWorkflows: {
+        query: vi.fn().mockResolvedValue({ workflows: [{ id: "wf-lip", name: "口型工作流" }] }),
       },
       detail: { query: vi.fn().mockResolvedValue(null) },
       create: { mutate: vi.fn().mockResolvedValue({ id: "f-1" }) },
@@ -70,6 +79,8 @@ beforeEach(() => {
   fetchProductionMock.mockResolvedValue(null);
   requestShotRedoMock.mockReset();
   requestShotRedoMock.mockResolvedValue();
+  requestShotLipSyncMock.mockReset();
+  requestShotLipSyncMock.mockResolvedValue();
 });
 
 afterEach(cleanup);
@@ -249,5 +260,21 @@ describe("FilmStudio", () => {
     expect(live).toHaveAttribute("aria-live", "polite");
     expect(footer?.contains(live)).toBe(true);
     expect(live).toHaveTextContent(/ComfyUI 未连接/);
+  });
+
+  it("右栏提供口型工作流下拉；项目镜头可逐镜切口型开关", async () => {
+    setActive("proj_lip");
+    fetchProductionMock.mockResolvedValue({
+      shots: [{ id: "s1", status: "done", sceneHeading: "对白镜", lipSync: "auto" }],
+    });
+    render(
+      <ToastProvider>
+        <FilmStudio />
+      </ToastProvider>,
+    );
+    expect(await screen.findByText("口型工作流（可选，工作流库）")).toBeInTheDocument();
+    expect(await screen.findByLabelText("逐镜口型同步")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "关闭" }));
+    expect(requestShotLipSyncMock).toHaveBeenCalledWith("proj_lip", "s1", "off");
   });
 });
