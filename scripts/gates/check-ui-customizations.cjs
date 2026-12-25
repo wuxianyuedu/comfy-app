@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:ui/ 定制标记与台账一致性(供 .githooks/pre-commit 调用)
 /**
  * `ui/` 定制标记 ⟺ 台账 —— 规范见 docs/standards/16-shadcn-ui与表单校验.md §16.8。
  *
@@ -104,11 +103,11 @@ function parseLedger(markdown) {
   let end = -1;
   let fenced = false;
   for (let i = 0; i < rest.length; i++) {
-    if (/^\s*```/.test(rest[i])) {
+    if (/^\s*```/.test(rest[i] ?? "")) {
       fenced = !fenced;
       continue;
     }
-    if (!fenced && SECTION_BOUNDARY_RE.test(rest[i])) {
+    if (!fenced && SECTION_BOUNDARY_RE.test(rest[i] ?? "")) {
       end = i;
       break;
     }
