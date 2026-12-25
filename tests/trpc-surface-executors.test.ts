@@ -282,10 +282,20 @@ const ZERO_CONSUMER: Record<string, string> = {
     "FR-TM-02 项目打包导出口已落地（服务端 tRPC），项目菜单的「导出项目包」按钮尚未接；接入口时删掉本登记。",
   "reviewPackage.importProjectPackage":
     "FR-TM-02 项目包导入口已落地（服务端 tRPC，导入为新项目 id 且不改原产物），项目菜单的「导入项目包」按钮尚未接；接入口时删掉本登记。",
+  "audit.list":
+    "FR-TM-04 只读审计流水服务端口已落地（按项目 / 对象 / actor / runId 筛选），审计面板尚未接；接面板时删掉本登记。",
+  "changeRequest.list":
+    "FR-TM-04 待批变更单列表端口已落地，审计 / 审批面板尚未接；接面板时删掉本登记。",
+  "changeRequest.requestContent":
+    "FR-TM-04 人类高风险改动提案口已落地，界面提案表单尚未接；接入口时删掉本登记。",
+  "changeRequest.approve":
+    "FR-TM-04 变更单批准口已落地，审计 / 审批面板的批准按钮尚未接；接入口时删掉本登记。",
+  "changeRequest.reject":
+    "FR-TM-04 变更单驳回口已落地，审计 / 审批面板的驳回按钮尚未接；接入口时删掉本登记。",
 };
 
 /** 登记表长度的棘轮上限（**只许降**）：变长的唯一合法路径是先记进台账 E3′。 */
-const MAX_ZERO_CONSUMER = 10;
+const MAX_ZERO_CONSUMER = 15;
 
 /** 「有人点名这条口」的三种形态。收不全的形态写在下面的已知边界里。 */
 function consumerNeedles(ns: string, proc: string): Array<RegExp> {

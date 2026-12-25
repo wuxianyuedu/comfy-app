@@ -17,6 +17,8 @@ vi.mock("~/server/agent/run-engine", () => ({
 
 import { createCallerFactory } from "~/server/api/trpc";
 import { appRouter } from "~/server/api/root";
+import { auditRouter } from "./audit";
+import { changeRequestRouter } from "./change-request";
 import { productionRepository } from "~/lib/core/repository-production";
 import { normalizeProductionRun } from "~/lib/production/run-types";
 import * as schema from "~/server/db/schema";
@@ -153,6 +155,27 @@ describe("FR-TM-04 AI 变更单与审计", () => {
     const auditRows = await caller.audit.list({ projectId: PROJ });
     expect(auditRows.items.some((item) => item.event === "change_rejected")).toBe(true);
     expect(auditRows.items.some((item) => item.event === "change_approved")).toBe(false);
+  });
+
+  it("人类提案 → 待批 → changeRequest.approve 生效，只读审计可查", async () => {
+    const ctx = makeCtx({ user: makeUser({ email: `${USER}@test.dev`, id: USER }) });
+    const changeCaller = createCallerFactory(changeRequestRouter)(ctx);
+    const auditCaller = createCallerFactory(auditRouter)(ctx);
+    const proposed = await changeCaller.requestContent({
+      projectId: PROJ,
+      reason: "人工覆盖分镜",
+      patch: { shots: [NEW_SHOT] },
+    });
+    expect(proposed.request.status).toBe("pending");
+    expect((await productionRepository.getForUser(USER, PROJ))?.shots).toEqual([OLD_SHOT]);
+
+    const approved = await changeCaller.approve({ id: proposed.request.id });
+    expect(approved.request.status).toBe("approved");
+    expect((await productionRepository.getForUser(USER, PROJ))?.shots).toEqual([NEW_SHOT]);
+
+    const audit = await auditCaller.list({ projectId: PROJ });
+    expect(audit.items.some((row) => row.event === "change_requested")).toBe(true);
+    expect(audit.items.some((row) => row.event === "change_approved")).toBe(true);
   });
 
   it("auto 审批策略：提案后立即生效，仍留提案与批准两条审计", async () => {

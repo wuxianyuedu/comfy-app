@@ -931,9 +931,7 @@ export type SeedRemoteModelInput = {
 };
 
 /**
- * seed 一行远端模型。`apiKey` 收**明文**、由 helper 调 `encryptLlmKey` 落库
- * —— 直接 insert 明文的测试会绕开 `LlmConfigRepository.replaceAll` 的加密语义，
- * 让「读取时解密」这条真实行为在测试里消失（假通过）。
+ * seed 一行远端模型（apiKey 收明文、由 helper 调 `encryptLlmKey` 落库，保留「读取时解密」语义）。
  */
 export function seedRemoteModel(_tdb: TestDb, input: SeedRemoteModelInput): Row {
   const id = input.id ?? `seed-rm-${++seedSeq}`;
