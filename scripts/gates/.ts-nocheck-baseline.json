@@ -215,11 +215,6 @@
       "reason": "提交门槛脚本:用例的环境档与「环境早退」形态(供 .githooks/pre-commit 调用)"
     },
     {
-      "path": "scripts/gates/check-test-it-each.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:`it.each` 存量棘轮与新增拦截(供 .githooks/pre-commit 的 D 组调用)"
-    },
-    {
       "path": "scripts/gates/check-test-single-clock.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：测试层「一个用例一把时钟」（供 .githooks/pre-commit 的 D 组调用）"
