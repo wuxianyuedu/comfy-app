@@ -100,11 +100,6 @@
       "reason": "提交门槛脚本:待发段落的来源锚 ⇄ 条目归属(供 .githooks/pre-commit 调用)"
     },
     {
-      "path": "scripts/gates/check-circular-deps.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:模块循环依赖扫描(供 .githooks/pre-commit 与 CI 调用)"
-    },
-    {
       "path": "scripts/gates/check-click-keyboard.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：非原生可交互元素上的「鼠标专属」点击拦截（供 .githooks/pre-commit 的 D 组调用）"
@@ -348,11 +343,6 @@
       "path": "scripts/gates/scripts-typecheck-gate-parts.cjs",
       "kind": "判据执行者",
       "reason": "脚本档类型检查的拆件分片：由 check-scripts-typecheck.cjs 静态 require，本身不判成败"
-    },
-    {
-      "path": "scripts/gates/ui-primitives-gate-parts.cjs",
-      "kind": "判据执行者",
-      "reason": "UI 基元判据的拆件分片：由 check-ui-primitives.cjs 静态 require，本身不判成败"
     },
     {
       "path": "scripts/gates/doc-clause-executors.cjs",
