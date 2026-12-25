@@ -135,11 +135,6 @@
       "reason": "提交门槛脚本:零消费导出扫描(供 .githooks/pre-commit 与 CI 调用)"
     },
     {
-      "path": "scripts/gates/check-declaration-readers.cjs",
-      "kind": "判据执行者",
-      "reason": "声明 ⇄ 读者的判据（供 .githooks/pre-commit 的 D 组调用）"
-    },
-    {
       "path": "scripts/gates/check-dependency-audit.mjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：依赖漏洞扫描（供 check:all 调用，判据见下方注释）"
@@ -190,19 +185,9 @@
       "reason": "提交门槛脚本：翻闸删掉的旗标 ⇄ 还在教人跑它们的散文（供 .githooks/pre-commit 的 D 组调用）"
     },
     {
-      "path": "scripts/gates/check-idempotency.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:幂等/并发判据(先探测后写·内容写入闸·自递归重试·pending门,供 .githooks/pre-commit 的 AST 聚合档调用)"
-    },
-    {
       "path": "scripts/gates/check-infra-file-size.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本:基础设施层文件长度硬闸(供 .githooks/pre-commit 调用)"
-    },
-    {
-      "path": "scripts/gates/check-non-null-assertions.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:非空断言 `!` 硬闸(供 .githooks/pre-commit 与聚合档调用)"
     },
     {
       "path": "scripts/gates/check-passive-view-io.cjs",
