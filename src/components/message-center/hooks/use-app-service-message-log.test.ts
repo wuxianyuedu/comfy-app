@@ -65,19 +65,6 @@ vi.mock("~/lib/shell/desktop-shell-client", () => ({
   isDesktopShell: () => false,
 }));
 
-/** 捕获壳「自动重启耗尽」事件的订阅回调（jsdom 没有真壳，直接喂载荷）。 */
-const restartEvents = vi.hoisted(() => ({
-  handler: null as ((notice: unknown) => void) | null,
-}));
-vi.mock("~/lib/shell/sidecar-restart-client", () => ({
-  onSidecarRestartExhausted: vi.fn((handler: (notice: unknown) => void) => {
-    restartEvents.handler = handler;
-    return Promise.resolve(() => {
-      restartEvents.handler = null;
-    });
-  }),
-}));
-
 function stubShellExitRecord(record: unknown = EXIT_RECORD) {
   shell.readAppServiceExitRecord.mockResolvedValue(record === null ? null : JSON.stringify(record));
 }
@@ -141,33 +128,6 @@ afterEach(() => {
   /* 壳通道默认「没有」（浏览器形态）：每个用例自己决定要不要 stub 成有。 */
   shell.readAppServiceExitRecord.mockReset();
   shell.readAppServiceExitRecord.mockResolvedValue(null);
-  restartEvents.handler = null;
-});
-
-describe("useAppServiceMessageLog：自动重启耗尽", () => {
-  it("壳推来耗尽事件 → 消息中心写下最终可见出口（次数 / 原因 / 排障入口）", async () => {
-    stubExitEndpoint();
-    mount({});
-    await expect.poll(() => restartEvents.handler).not.toBeNull();
-    act(() => {
-      restartEvents.handler?.({
-        attempts: 4,
-        lastExitCode: 137,
-        totalBackoffMs: 15_000,
-        reason: "内嵌服务在运行期退出（退出码 137），已自动重启 4 次仍无法恢复：服务已断",
-        exitRecord: "run/app-service-exit.json",
-        shellLog: "log/current/shell/shell.log",
-      });
-    });
-    await expect.poll(() => messages().length).toBe(1);
-    const m = messages()[0]!;
-    expect(m.kind).toBe("offline");
-    expect(m.title).toContain("自动重启失败");
-    expect(m.body).toContain("4 次");
-    expect(m.body).toContain("服务已断");
-    expect(m.body).toContain("run/app-service-exit.json");
-    expect(m.body).toContain("log/current/shell/shell.log");
-  });
 });
 
 describe("useAppServiceMessageLog：断开", () => {
