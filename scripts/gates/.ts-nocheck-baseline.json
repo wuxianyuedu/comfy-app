@@ -75,11 +75,6 @@
       "reason": "`pnpm doc:check` 的唯一实现：判的是文档里的引用 ⇄ 权威源，输入是同目录的事实表"
     },
     {
-      "path": "scripts/gates/check-docs-api.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:API 文档生成与自检(由平台侧 .cnb.yml 每日档调用,ISSUE #2231/#2537)"
-    },
-    {
       "path": "scripts/gates/check-file-structure.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本:文件命名/组织硬规则(供 .githooks/pre-commit 调用)"
