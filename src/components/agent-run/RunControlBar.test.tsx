@@ -1,5 +1,6 @@
 // RunControlBarView 各状态渲染（Phase 6 · P6-3）：纯展示，喂假 controller 断按钮/文案。
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { normalizeProductionRun, type ProductionRun } from "~/lib/production/run-types";
@@ -22,6 +23,9 @@ function controller(over: Partial<AgentRunController> = {}): AgentRunController 
     setAutoReview: vi.fn(),
     budgetCap: "",
     setBudgetCap: vi.fn(),
+    skills: [],
+    skillSlug: "",
+    setSkillSlug: vi.fn(),
     start: vi.fn(() => Promise.resolve()),
     pause: vi.fn(() => Promise.resolve()),
     resume: vi.fn(() => Promise.resolve()),
@@ -69,6 +73,28 @@ describe("RunControlBarView", () => {
     expect(screen.getByText("生图后自动评审")).toBeTruthy();
     fireEvent.click(screen.getByRole("checkbox"));
     expect(setAutoReview).toHaveBeenCalledWith(true);
+  });
+
+  it("idle → Skill 策略下拉列出可选 skill 并回抛 setSkillSlug", async () => {
+    const user = userEvent.setup();
+    const setSkillSlug = vi.fn();
+    render(
+      <RunControlBarView
+        c={controller({
+          skillSlug: "anime-cel-tv",
+          setSkillSlug,
+          skills: [
+            { name: "赛璐璐 TV 动画", slug: "anime-cel-tv" },
+            { name: "三渲二", slug: "anime-3d-cel-stage" },
+          ],
+        })}
+      />,
+    );
+    expect(screen.getByText("Skill 策略")).toBeTruthy();
+    expect(screen.getByText("赛璐璐 TV 动画")).toBeTruthy();
+    await user.click(screen.getByRole("combobox", { name: "Skill 策略" }));
+    await user.click(await screen.findByRole("option", { name: "三渲二" }));
+    expect(setSkillSlug).toHaveBeenCalledWith("anime-3d-cel-stage");
   });
 
   it("running → 暂停 / 取消，并显示下一步", () => {

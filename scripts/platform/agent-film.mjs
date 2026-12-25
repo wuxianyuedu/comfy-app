@@ -125,7 +125,8 @@ export const HELP = `用法:
   选项:
   --episode <episodeId> 把项目挂到某一集（--new 经 create_session，否则经 run.start）
   --visual-bible-file <md> 视觉圣经文件（并入逐镜提示词）  --negative-extra "…" 额外负面提示词
-  --style <slug> 风格锚  --size "16:9" --clarity 2k 画幅  --fps 24 帧率
+  --style <slug> 风格锚  --skill <slug> Skill 阶段策略（提示词 / 负向词 / 阈值 / 张数）
+  --size "16:9" --clarity 2k 画幅  --fps 24 帧率
   --script-file <md> 直接写入剧本（跳过 LLM 扩写；--idea 仍可作执行目标，上限 500 字符）
   --image-workflow <id> 逐镜生图  --video-workflow <id> 出片视频工作流
   --approval auto|stage|shot (默认 auto)  --auto-review 生图后自动评审、不合格抽卡重出

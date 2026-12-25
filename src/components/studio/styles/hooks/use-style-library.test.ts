@@ -23,12 +23,18 @@ const mocks = vi.hoisted(() => ({
   buildLibraryWorkflowInput: vi.fn(),
   cancelTask: vi.fn(),
   createMutate: vi.fn(),
+  downloadText: vi.fn(),
+  exportQuery: vi.fn(),
+  installMutate: vi.fn(),
   observeTaskUntilSettled: vi.fn(),
+  readFileAsText: vi.fn(),
   skillList: vi.fn(),
   startLocalGenerate: vi.fn(),
 }));
 
 vi.mock("~/lib/task-cancel-client", () => ({ cancelTask: mocks.cancelTask }));
+vi.mock("~/lib/browser-io", () => ({ downloadText: mocks.downloadText }));
+vi.mock("~/lib/file-io", () => ({ readFileAsText: mocks.readFileAsText }));
 vi.mock("~/lib/workshop/generation-client", () => ({
   buildLibraryWorkflowInput: mocks.buildLibraryWorkflowInput,
   startLocalGenerate: mocks.startLocalGenerate,
@@ -43,6 +49,8 @@ vi.mock("~/trpc/vanilla", () => ({
   vanillaApi: {
     skill: {
       create: { mutate: mocks.createMutate },
+      exportPackage: { query: mocks.exportQuery },
+      installPackage: { mutate: mocks.installMutate },
       list: { query: mocks.skillList },
     },
   },
@@ -178,6 +186,49 @@ describe("useStyleLibrary 新建画风（#6107）", () => {
     });
     expect(mocks.createMutate).not.toHaveBeenCalled();
     expect(result.current.createError).toContain("名字");
+  });
+});
+
+describe("useStyleLibrary 技能包导入导出", () => {
+  it("导入 SKILL.md 安装技能包，成功后选中新画风并刷新列表", async () => {
+    const { result } = renderHook(() => useStyleLibrary());
+    await expect.poll(() => result.current.styles.length).toBe(1);
+    mocks.readFileAsText.mockResolvedValue("name: 水墨动画 ink wash");
+    mocks.installMutate.mockResolvedValue({ skill: { name: "水墨动画" }, skillSlug: "ink" });
+    let ok = false;
+    await act(async () => {
+      ok = await result.current.installPackageFile(new File(["x"], "SKILL.md"));
+    });
+    expect(ok).toBe(true);
+    expect(mocks.readFileAsText).toHaveBeenCalledTimes(1);
+    expect(mocks.installMutate).toHaveBeenCalledWith({
+      markdown: "name: 水墨动画 ink wash",
+    });
+    expect(result.current.selectedSlugs).toContain("ink");
+    expect(result.current.packageNotice).toContain("水墨动画");
+  });
+
+  it("导出 SKILL.md 走 downloadText；导出或导入失败给可读提示", async () => {
+    const { result } = renderHook(() => useStyleLibrary());
+    await expect.poll(() => result.current.styles.length).toBe(1);
+    mocks.exportQuery.mockResolvedValue({ filename: "ink-SKILL.md", markdown: "mock-markdown" });
+    mocks.downloadText.mockReturnValue(true);
+    await act(async () => {
+      await result.current.exportPackage("ink");
+    });
+    expect(mocks.exportQuery).toHaveBeenCalledWith({ slug: "ink" });
+    expect(mocks.downloadText).toHaveBeenCalledWith(
+      "mock-markdown",
+      "ink-SKILL.md",
+      "text/markdown;charset=utf-8",
+    );
+    expect(result.current.packageNotice).toBe("已导出 ink-SKILL.md");
+
+    mocks.readFileAsText.mockRejectedValue(new Error("读取文件失败"));
+    await act(async () => {
+      await result.current.installPackageFile(new File(["x"], "SKILL.md"));
+    });
+    expect(result.current.packageNotice).toBe("导入失败：读取文件失败");
   });
 });
 

@@ -37,6 +37,7 @@ export function useStyleLibrary() {
   const list = useStyleLibraryList();
   const draft = useStyleLibraryDraft({
     addSelection: selection.add,
+    reload: list.reload,
     setSearch: list.setSearch,
   });
 
@@ -86,13 +87,17 @@ export function useStyleLibrary() {
     creating: draft.creating,
     draft: draft.draft,
     draftOpen: draft.draftOpen,
+    exportPackage: draft.exportPackage,
     generate: generation.generate,
     generating: generation.generating,
     generationParams: generation.generationParams,
     loadError: list.loadError,
     loading: list.loading,
     modelSelection: generation.modelSelection,
+    installPackageFile: draft.installPackageFile,
     notice: generation.notice,
+    packageBusy: draft.packageBusy,
+    packageNotice: draft.packageNotice,
     preview,
     reload: list.reload,
     results: generation.results,

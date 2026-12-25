@@ -117,6 +117,17 @@ export const RunLogList = ({ log }: { log: Array<RunStep> }) => {
   );
 };
 
+const SKILL_NONE = "__project_default__";
+
+/** Skill 选项 → 触发器显示文案（不用 Object.fromEntries 避免无类型 any）。 */
+function skillLabelsOf(skills: AgentRunController["skills"]): Record<string, string> {
+  const labels: Record<string, string> = { [SKILL_NONE]: "无（项目默认）" };
+  for (const skill of skills) {
+    labels[skill.slug] = skill.name;
+  }
+  return labels;
+}
+
 const APPROVAL_OPTIONS: Array<{ label: string; value: ApprovalMode }> = [
   { value: "stage", label: "每阶段确认" },
   { value: "shot", label: "逐镜确认" },
@@ -156,6 +167,19 @@ export const RunStartPanel = ({
           }}
           options={APPROVAL_OPTIONS.map((o) => o.value)}
           value={c.approvalMode}
+        />
+      </FieldLabel>
+      <FieldLabel className="text-2xs flex flex-col gap-1">
+        <span className="text-ink-faint">Skill 策略</span>
+        <SelectMenu
+          aria-label="Skill 策略"
+          labels={skillLabelsOf(c.skills)}
+          onChange={(v) => {
+            c.setSkillSlug(v === SKILL_NONE ? "" : v);
+          }}
+          options={[SKILL_NONE, ...c.skills.map((skill) => skill.slug)]}
+          placeholder="无（项目默认）"
+          value={c.skillSlug === "" ? SKILL_NONE : c.skillSlug}
         />
       </FieldLabel>
       <FieldLabel className="border-border bg-subtle text-ink-field flex h-9 cursor-pointer items-center gap-2 rounded-lg border px-3 text-xs">
