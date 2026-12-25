@@ -3118,6 +3118,31 @@
   ⑧「从剧本直接建片」复用同一套分镜提示词 / schema（`storyboard-prompt.ts`）：`film.create`
   先建工坊项目记录并逐镜规划（保留 `dialogue` / 角色 / 逐镜描述，不再机械轮转机位词），再走
   `createFilmFromProject` 落片；模型失败时回落离线解析（不产生模板台词）并在影片日志记 warn。
+  ⑨ 三入口能力矩阵（机器可读对照；`run.ts` procedure 为唯一能力源，用例逐行核对 CLI 解析器、
+  MCP 工具注册表与 `run.ts` procedure 是否漂移）：
+
+**三入口能力矩阵**
+
+| 能力                 | tRPC procedure        | CLI 动词              | MCP 工具                     |
+| -------------------- | --------------------- | --------------------- | ---------------------------- |
+| 状态                 | `run.status`          | `--status`            | `workshop_get_run_status`    |
+| 启动                 | `run.start`           | `--idea`              | `workshop_run_to_next_stop`  |
+| 暂停                 | `run.pause`           | `--pause`             | `workshop_run_pause`         |
+| 继续                 | `run.resume`          | `--resume`            | `workshop_run_resume`        |
+| 批准                 | `run.approve`         | `--approve`           | `workshop_run_approve`       |
+| 取消                 | `run.cancel`          | `--cancel`            | `workshop_run_cancel`        |
+| 文本评审（剧本）     | `run.reviewScript`    | `--review-script`     | `workshop_review_script`     |
+| 按评审改写剧本       | `run.reviseScript`    | `--revise-script`     | `workshop_revise_script`     |
+| 文本评审（镜头）     | `run.reviewShot`      | `--review-shot`       | `workshop_review_shot`       |
+| 视觉评审（镜头生图） | `run.reviewShotImage` | `--review-shot-image` | `workshop_review_shot_image` |
+| 文本评审（角色卡）   | `run.reviewCharacter` | `--review-character`  | `workshop_review_character`  |
+| 抽卡优选             | `run.autoselectShot`  | `--autoselect-shot`   | `workshop_autoselect_shot`   |
+| 重出单镜             | `run.regenerateShot`  | `--regenerate-shot`   | `workshop_regenerate_shot`   |
+
+> 说明：CLI 的评审 / 改写 / 重出经 `workshop.*` 薄执行器转调同一执行器并写回同一份项目；
+> 启动默认 `--idea`，也可用 `--script-file` 直写剧本起跑。矩阵校验用例：
+> `tests/fr-ag-05-capability-matrix.test.ts`。
+
 - 落点：`src/server/api/routers/run.ts`、`src/lib/production/run-control.ts`、
   `src/lib/production/run-types.ts`、`src/lib/production/run-film-options.ts`、
   `src/server/agent/run-engine.ts`、`src/server/agent/run-images.ts`、
