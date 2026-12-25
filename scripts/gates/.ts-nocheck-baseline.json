@@ -310,11 +310,6 @@
       "reason": "主题色扫描（供 .githooks/pre-commit 与 CI 调用）"
     },
     {
-      "path": "scripts/gates/check-title-bar-clearance.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:标题行(页签栏)让位硬规则(供 .githooks/pre-commit 与 CI 调用)"
-    },
-    {
       "path": "scripts/gates/check-ts-duplicate-keys.cjs",
       "kind": "判据执行者",
       "reason": "同一属性指定两次的判定档（供 .githooks/pre-commit 的 D 组调用）"
