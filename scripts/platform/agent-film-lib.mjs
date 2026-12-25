@@ -2,7 +2,6 @@
 //
 // 从 agent-film.mjs 拆出（文件长度硬闸 §12.6 R5）：纯函数零进程副作用，不发网络、
 // 不碰 process（main 在主文件），离线单测直测这里。import 的 app-port.mjs 与主文件同目录。
-// @ts-nocheck -- 对外 CLI 逻辑层：读 tRPC 回包（形状由服务端路由决定）
 
 import { resolveAppPort, resolveRepoRoot } from "../app-port.mjs";
 import { parseReviewArg, reviewActionOf } from "./agent-film-review-lib.mjs";
@@ -99,7 +98,7 @@ export function parseArgs(argv) {
     newPrompt: "",
   };
   for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
+    const a = argv[i] ?? "";
     const next = () => argv[++i] ?? "";
     switch (a) {
       case "--url": {
@@ -211,7 +210,7 @@ export const CONTROL_VERBS = /** @type {const} */ (["pause", "resume", "approve"
 /** @param {FilmCliOpts} opts @returns {"pause"|"resume"|"approve"|"cancel"|null} 命中的控制动词（多给=null，由 validateArgs 报错） */
 export function controlVerbOf(opts) {
   const given = CONTROL_VERBS.filter((v) => opts[v]);
-  return given.length === 1 ? given[0] : null;
+  return given.length === 1 ? (given[0] ?? null) : null;
 }
 /** @param {FilmCliOpts} opts @returns {string[]} 错误信息（空=通过） */
 export function validateArgs(opts) {
@@ -330,16 +329,21 @@ export function buildControlCall(verb, opts) {
 
 /** 从 superjson 的 tRPC 回包里取 .result.data.json（无信封原样返回）。 @param {unknown} payload @returns {RunSnapshot} */
 export function parseSuperjsonEnvelope(payload) {
-  const obj = typeof payload === "object" && payload !== null ? payload : undefined;
+  const obj =
+    typeof payload === "object" && payload !== null
+      ? /** @type {Record<string, unknown>} */ (payload)
+      : undefined;
   // `payload` 是 fetch 回来 JSON.parse 的运行时值：缺 `result` / 缺 `data` 都正常。
   const result = obj && "result" in obj ? obj.result : undefined;
   const data =
-    typeof result === "object" && result !== null && "data" in result ? result.data : undefined;
+    typeof result === "object" && result !== null && "data" in result
+      ? /** @type {Record<string, unknown>} */ (result).data
+      : undefined;
   if (typeof data === "object" && data !== null && "json" in data) {
-    return data.json;
+    return /** @type {RunSnapshot} */ (/** @type {Record<string, unknown>} */ (data).json);
   }
   // 这里刻意保留 ||：`data` 与 `payload` 都可能是假值（含空串 / 0），一律兜成空快照。
-  return (data ?? payload) || {};
+  return /** @type {RunSnapshot} */ ((data ?? payload) || {});
 }
 export { describeHttpFailure } from "./agent-film-http-lib.mjs";
 
@@ -359,55 +363,32 @@ export function describeConnectionFailure(url, error) {
   );
 }
 
-/** @param {RunSnapshot["action"]} action @returns {string} */
+const ACTION_LABELS = {
+  generate_script: "生成剧本",
+  revise_script: "按评审意见改剧本",
+  review_script: "评审剧本",
+  extract_characters: "提取角色",
+  redo_character: "重出角色卡",
+  render_character_refs: "渲染角色定妆参考",
+  render_character_three_views: "渲染角色三视图",
+  plan_storyboard: "规划分镜",
+  render_film: "生成视频并合成成片",
+  await_approval: "等待确认",
+  done: "已完成",
+};
+/** @param {{ kind?:string; shotIds?:string[] } | null | undefined} action @returns {string} */
 function describeAction(action) {
-  switch (action?.kind) {
-    case "generate_script": {
-      return "生成剧本";
-    }
-    case "revise_script": {
-      return "按评审意见改剧本";
-    }
-    case "review_script": {
-      return "评审剧本";
-    }
-    case "extract_characters": {
-      return "提取角色";
-    }
-    case "redo_character": {
-      return "重出角色卡";
-    }
-    case "render_character_refs": {
-      return "渲染角色定妆参考";
-    }
-    case "render_character_three_views": {
-      return "渲染角色三视图";
-    }
-    case "plan_storyboard": {
-      return "规划分镜";
-    }
-    case "render_images": {
-      return `逐镜生图(${action.shotIds?.length ?? 0})`;
-    }
-    case "review_shots": {
-      return `评审镜头(${action.shotIds?.length ?? 0})`;
-    }
-    case "render_videos": {
-      return `逐镜生视频(${action.shotIds?.length ?? 0})`;
-    }
-    case "render_film": {
-      return "生成视频并合成成片";
-    }
-    case "await_approval": {
-      return "等待确认";
-    }
-    case "done": {
-      return "已完成";
-    }
-    default: {
-      return "空闲";
-    }
+  const kind = action?.kind ?? "";
+  if (kind === "render_images") {
+    return `逐镜生图(${action?.shotIds?.length ?? 0})`;
   }
+  if (kind === "review_shots") {
+    return `评审镜头(${action?.shotIds?.length ?? 0})`;
+  }
+  if (kind === "render_videos") {
+    return `逐镜生视频(${action?.shotIds?.length ?? 0})`;
+  }
+  return ACTION_LABELS[/** @type {keyof typeof ACTION_LABELS} */ (kind)] ?? "空闲";
 }
 
 /** 人读一行进度文本。 @param {RunSnapshot} snapshot @returns {string} */
