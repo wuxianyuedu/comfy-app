@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本:测试层 waitFor / expect.poll 的边界(供 .githooks/pre-commit 的 D 组调用)
 /**
  * 测试层「等异步落定」的写法边界 —— 规范见
  * docs/standards/11-测试与可观测性.md §11.14.3。
@@ -124,10 +123,12 @@ const WINDOW_MAX = 600;
  * （这里曾经是自己的 `try { readdirSync } catch { return out }` —— 那一份把**所有**
  * 错误都吞掉，等于「读不到扫描面」也能绿；收进一处之后只有 `ENOENT` 降级）。
  */
+/** @param {string} dir */
 function walk(dir) {
   return walkForScan(dir, TEST_FILE_RE);
 }
 
+/** @param {string} src @param {number} index */
 function lineOf(src, index) {
   let line = 1;
   for (let i = 0; i < index; i++) {
@@ -147,6 +148,7 @@ function lineOf(src, index) {
  * 于是每一份用例都「没导入」，判据静默返回 0 处 —— 形同不在跑。
  * （这条是写完当场用 `--report` 数出来的：越界 0 / 正当 0，全仓一起消失。）
  */
+/** @param {string} raw */
 function importsRtlWaitFor(raw) {
   for (const m of raw.matchAll(/import\s*\{[^}]*\}\s*from\s*["'][^"']+["']/g)) {
     if (!RTL_IMPORT_RE.test(m[0])) {
@@ -164,6 +166,7 @@ function importsRtlWaitFor(raw) {
  * 扫一个文件，返回它命中的站点；文件在「列目录 → 读内容」之间消失时返回 `null`。
  * @returns {{line:number,text:string,legit:string|null,dom:boolean,fake:boolean}[]|null}
  */
+/** @param {string} abs */
 function scanFile(abs) {
   /* 消失时 `null` = 这一轮没读到；口径与两种窗口在 `gate-scan-read.cjs`。 */
   const raw = readForScan(abs);
@@ -217,6 +220,7 @@ function main() {
   /** 违规站点（既不等 DOM、也不在假定时器窗口内）。 */
   const violations = new Map();
   /** 正当形态的站点（只记账）。 */
+  /** @type {{dom:number, "fake-timer":number}} */
   const legit = { dom: 0, "fake-timer": 0 };
   /** 「列到名字、读时已没」的份数（并发用例的临时探针），必须出现在结论里。 */
   let vanished = 0;
@@ -234,7 +238,7 @@ function main() {
     const bad = [];
     for (const s of sites) {
       if (s.legit) {
-        legit[s.legit]++;
+        legit[/** @type {"dom"|"fake-timer"} */ (s.legit)]++;
       } else {
         bad.push(s);
       }
@@ -254,7 +258,9 @@ function main() {
       } 处（等 DOM ${legit.dom} + 假定时器窗口 ${legit["fake-timer"]}）。`,
     );
     for (const [rel, sites] of [...violations.entries()].sort()) {
-      console.log(`  · ${rel}: ${sites.length} 处（第 ${sites.map((s) => s.line).join(",")} 行）`);
+      console.log(
+        `  · ${rel}: ${sites.length} 处（第 ${sites.map((/** @type {any} */ s) => s.line).join(",")} 行）`,
+      );
     }
     return 0;
   }
@@ -278,7 +284,7 @@ function main() {
       console.error(
         `  · ${rel}: ${sites.length} 处\n${sites
           .slice(0, 8)
-          .map((s) => `      ${s.line}: ${s.text}`)
+          .map((/** @type {any} */ s) => `      ${s.line}: ${s.text}`)
           .join("\n")}${sites.length > 8 ? `\n      …另有 ${sites.length - 8} 处` : ""}`,
       );
     }

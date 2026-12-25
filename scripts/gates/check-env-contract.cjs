@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本：环境变量契约（供 .githooks/pre-commit 的 D0 与 pnpm check:all 调用）
 /**
  * check-env-contract.cjs —— 环境变量三面一致性判据（ISSUE #5424）。
  *
@@ -160,7 +159,6 @@ function nextPublicReads(source, file) {
       if (key === undefined) {
         continue;
       }
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       const index = matched.index ?? 0;
       const line = source.slice(0, index).split(/\r?\n/).length;
       out.push({ file, key, line });
@@ -233,6 +231,7 @@ function walkSources(dir, out = []) {
 }
 
 /** 把仓库相对路径统一成 `a/b/c`（Windows 的 `path.relative` 给反斜杠）。 */
+/** @param {string} file */
 function rel(file) {
   return path.relative(ROOT, file).replaceAll("\\", "/");
 }

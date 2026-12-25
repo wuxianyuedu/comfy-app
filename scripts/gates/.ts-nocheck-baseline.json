@@ -150,11 +150,6 @@
       "reason": "提交门槛脚本:API 文档生成与自检(由平台侧 .cnb.yml 每日档调用,ISSUE #2231/#2537)"
     },
     {
-      "path": "scripts/gates/check-env-contract.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本：环境变量契约（供 .githooks/pre-commit 的 D0 与 pnpm check:all 调用）"
-    },
-    {
       "path": "scripts/gates/check-file-structure.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本:文件命名/组织硬规则(供 .githooks/pre-commit 调用)"
@@ -183,11 +178,6 @@
       "path": "scripts/gates/check-gate-flag-claims.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：翻闸删掉的旗标 ⇄ 还在教人跑它们的散文（供 .githooks/pre-commit 的 D 组调用）"
-    },
-    {
-      "path": "scripts/gates/check-infra-file-size.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:基础设施层文件长度硬闸(供 .githooks/pre-commit 调用)"
     },
     {
       "path": "scripts/gates/check-passive-view-io.cjs",
@@ -258,11 +248,6 @@
       "path": "scripts/gates/check-test-todo.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本:`test.todo` 的**消费方**在场(供 .githooks/pre-commit 调用)"
-    },
-    {
-      "path": "scripts/gates/check-test-waitfor.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本:测试层 waitFor / expect.poll 的边界(供 .githooks/pre-commit 的 D 组调用)"
     },
     {
       "path": "scripts/gates/check-theme-colors.cjs",
