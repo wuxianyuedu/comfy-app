@@ -6,6 +6,9 @@ import "./src/env.js";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+// `withSentryConfig` 由 `@sentry/nextjs/config` 子路径导出（ESM 命名导出）；
+// 主入口 `@sentry/nextjs` 是 CJS 且不含它，ESM next.config.js 须从这里导入。
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 // ── 生产级安全响应头（OWASP 2025 A05/A08）────────────────────
 // CSP（含 nonce/strict-dynamic）由 `src/proxy.ts` 逐请求注入，构建逻辑在
@@ -344,5 +347,32 @@ const config = {
 // 与 Turbopack 不可比，已随本改动删除。快照与 JSONL 导出见 `next analyze --help`
 // （`--snapshot` 命名快照 / `analyze export` 流式导出给脚本或 AI）。
 
-export default config;
-config;
+// ── Sentry release / source map 上传（P0-4 / 台账 7162）────────────────────
+// 与 DSN / 客户端入口同口径的 no-op 纪律：**没有 SENTRY_AUTH_TOKEN 时整条上传链
+// 静默关闭**，本地开发与未配 secret 的检出照常构建、不生成也不上传 .map、不报错。
+// 有 token 时：
+//   · release 恒取 git sha（`getGitRevision()` = `git rev-parse HEAD`），**不取
+//     package.json 的 version** —— 版本号三处手工重复、无同步守卫（D7），拿它当
+//     release 会在第一次忘记升版本时把两次发布并成一条（launch-and-build §7.3）。
+//   · org / project 走 secret 环境变量（默认本仓项目），authToken 只从 env 读、不入库
+//     （硬规则 17）；带 `project:releases` 权限的 org:ci token 由 `sentry token create` 生成。
+//   · 上传后删 .map（deleteSourcemapsAfterUpload），且 standalone 产物层另有兜底删除
+//     （scripts/standalone-private-inputs.mjs），确保 .map 不随分发包出厂（§7.3）。
+const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN;
+const sentryUploadEnabled = Boolean(sentryAuthToken);
+
+export default withSentryConfig(config, {
+  org: process.env.SENTRY_ORG || "readimpact",
+  project: process.env.SENTRY_PROJECT || "comfy-app-t3",
+  authToken: sentryAuthToken,
+  /* release 取 git sha（SDK 默认 getGitRevision()）；关闭自动 create release 以免
+   * 无 token 时发请求，有 token 时才创建。 */
+  release: { create: sentryUploadEnabled },
+  /* 无 token 时不生成、不上传 .map；有 token 时上传后即删。 */
+  sourcemaps: {
+    disable: !sentryUploadEnabled,
+    deleteSourcemapsAfterUpload: true,
+  },
+  silent: true,
+  telemetry: false,
+});
