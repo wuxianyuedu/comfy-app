@@ -90,11 +90,6 @@
       "reason": "判据执行者台账的拆件分片：由 check-gate-executors.cjs 静态 require，本身不判成败"
     },
     {
-      "path": "scripts/gates/theme-colors-gate-parts.cjs",
-      "kind": "判据执行者",
-      "reason": "主题色判据的拆件分片：由 check-theme-colors.cjs 静态 require，本身不判成败"
-    },
-    {
       "path": "scripts/gates/idempotency-scan-parts.cjs",
       "kind": "判据执行者",
       "reason": "幂等/并发判据的规则本体（被 check-idempotency.cjs 与它的自测调用，自己不判成败）"
