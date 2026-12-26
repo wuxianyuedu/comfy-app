@@ -44,6 +44,7 @@ const home = vi.hoisted((): { refresh: Mock<() => Promise<void>>; value: HomeVal
 
 vi.mock("./hooks/use-project-home", () => ({ useProjectHome: () => home.value }));
 vi.mock("./SeriesOrganizer", () => ({ SeriesOrganizer: () => null }));
+vi.mock("./ProjectPackageSection", () => ({ ProjectPackageSection: () => null }));
 vi.mock("~/components/agent-run/RunControlBar", () => ({ RunControlBar: () => null }));
 
 function renderPage() {

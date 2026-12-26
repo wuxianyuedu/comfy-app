@@ -15,16 +15,6 @@
       "reason": "文档事实提取共享件：`await import()` 的宿主模块形状逐条是 JSON 成品，类型面在各自宿主里"
     },
     {
-      "path": "scripts/docs/render-doc-placeholders.cjs",
-      "kind": "纯 Node 宿主",
-      "reason": "`pnpm doc:render` 的执行者：读同一份 FACT 表（见 doc-facts.cjs 口径）"
-    },
-    {
-      "path": "scripts/gates/check-app-port-vectors.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本：端口推导的跨语言一致性（供 .githooks/pre-commit / CI 调用）"
-    },
-    {
       "path": "scripts/gates/check-click-keyboard.cjs",
       "kind": "判据执行者",
       "reason": "提交门槛脚本：非原生可交互元素上的「鼠标专属」点击拦截（供 .githooks/pre-commit 的 D 组调用）"
@@ -85,19 +75,9 @@
       "reason": "预算读数脚本的拆件分片：由 check-bundle-budget.cjs 静态 require，本身不判成败"
     },
     {
-      "path": "scripts/gates/doc-references-gate-parts.cjs",
-      "kind": "判据执行者",
-      "reason": "文档引用判据的拆件分片：由 check-doc-references.cjs 静态 require，本身不判成败"
-    },
-    {
       "path": "scripts/gates/gate-executors-parts.cjs",
       "kind": "判据执行者",
       "reason": "判据执行者台账的拆件分片：由 check-gate-executors.cjs 静态 require，本身不判成败"
-    },
-    {
-      "path": "scripts/gates/theme-colors-gate-parts.cjs",
-      "kind": "判据执行者",
-      "reason": "主题色判据的拆件分片：由 check-theme-colors.cjs 静态 require，本身不判成败"
     },
     {
       "path": "scripts/gates/idempotency-scan-parts.cjs",

@@ -3733,7 +3733,7 @@
 
 #### FR-TM-02 本机形态内先行能力：评审包导出 / 导入意见、项目打包
 
-- 状态：部分上线（服务端评审包 / 项目包的导出与导入已上线；项目菜单的界面按钮待接）
+- 状态：已上线（服务端评审包 / 项目包接口与项目主页界面入口均已上线）
 - 需求：不引入多用户即可在团队间交换评审意见与整个项目包。
 - 行为与验收：
   - `reviewPackage.exportReviewPackage` 导出 zip：`script.md`、`shots.csv`（镜号 / 描述 / 台词 / 时长）、
@@ -3747,9 +3747,18 @@
   - `reviewPackage.exportProjectPackage` 导出 `manifest.json` + `project.json` + `production.json` +
     `assets/`（项目与生产数据里引用的全部产物）；`reviewPackage.importProjectPackage` 新建独立项目 id，
     资产写到新项目目录并改写节点与 production 里的产物地址，原项目与原产物不动。
+  - 项目主页提供「评审包与项目包」界面入口（`ProjectPackageSection` + `useReviewPackageActions`）：
+    导出评审包 / 项目包触发 zip 下载并展示文件名、大小、摘要与缺失产物；导入评审意见上传 zip 后展示
+    `stale` 旧版提示、`notes` 与逐条 `errors`；导入项目包展示新项目 id、资产数量与 warnings，并广播
+    `comfyapp:canvas-store-changed` 刷新项目列表；动作进行中禁用按钮，失败落 toast 且不冒充成功。
   - 全程不引入登录、用户、角色或共享存储；`db-backup` 只做整库 / 整应用备份，不当作单项目包复用。
 - 落点：`src/lib/review-package/**`、`src/server/api/routers/review-package.ts`、`src/server/api/root.ts`；
-  用例 `src/lib/review-package/review-package.test.ts`、`src/server/api/routers/review-package.test.ts`；
+  `src/components/studio/project-home/ProjectPackageSection.tsx`、
+  `src/components/studio/project-home/hooks/use-review-package-actions.ts`、
+  `src/components/studio/project-home/ProjectHomePage.tsx`；
+  用例 `src/lib/review-package/review-package.test.ts`、`src/server/api/routers/review-package.test.ts`、
+  `src/components/studio/project-home/ProjectPackageSection.test.tsx`、
+  `src/components/studio/project-home/hooks/UseReviewPackageActions.test.tsx`；
   `docs/product/team-architecture-roadmap.md` §3（阶段 ①）、`docs/product/feature-catalog.md` §2.25。
 
 #### FR-TM-03 RBAC 六角色与对象级权限
