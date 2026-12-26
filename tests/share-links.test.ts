@@ -243,6 +243,14 @@ describe("tRPC share.create / list / revoke", () => {
         )
       ).code,
     ).toBe("NOT_FOUND");
+    const deniedAudits = (await auditRows()).filter(
+      (row) =>
+        row.event === "permission_denied" &&
+        row.objectId === "film-1" &&
+        row.userId === "user-b" &&
+        row.outcome === "denied",
+    );
+    expect(deniedAudits).toHaveLength(1);
   });
 });
 

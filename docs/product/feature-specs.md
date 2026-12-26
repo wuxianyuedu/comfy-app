@@ -3840,7 +3840,7 @@
 
 #### FR-TM-06 共享存储与项目包导入导出
 
-- 状态：计划中（阶段 ③：前置 = 阶段 ② 落地 + 真实多机环境 + host 档；规格与实施子单已定，前置未满足前不动代码）
+- 状态：计划中（阶段 ③：前置 = 阶段 ② 落地 + 真实多机环境 + host 档；系列级权限隔离代码与对象级用例已落地，但身份入口 / 角色管理界面、host 档与两台真实机器验收读数仍缺，状态保持计划中）
 - 需求：项目包在 NAS / 共享存储上导入导出，资产去重、备份与权限隔离；换机器或多人协作时有共同的素材落点，同时不把云同步拉进本条。
 - 行为与验收：
   - **存储根可配置范围（本机 / 挂载的 NAS）**：支持本机目录与操作系统已挂载的 NAS 路径（如 SMB / NFS 挂载点或 UNC 路径）；应用不内置网络协议客户端、不保存 NAS 凭据，挂载与共享权限由操作系统负责；云对象存储 / 云同步不在本条范围内。默认根仍为 `<appRoot>/generated`，解析优先级为 `COMFYAPP_GENERATED_ROOT` > `<appRoot>/data/storage.json`（`root` 与只读回退 `previousRoots`）> 默认根；`src/lib/media/output-paths.ts` 是唯一解析出口，`/api/generated/...` URL 前缀与既有布局不变。
@@ -3849,6 +3849,8 @@
   - **项目包导入导出**：复用 FR-TM-02 项目包结构（`manifest.json` / `project.json` / `production.json` / `assets/`）并升为 v2：`manifest.assets[]` 逐项记录 `sha256` / `size`，`manifest.files[]` 覆盖 `project.json` / `production.json` 等全部清单文件，完整性校验拒绝缺件、哈希 / 大小不符与未登记文件并逐条指出文件；导出前自检，导入逐项核对清单与哈希，缺件 / 哈希不符逐条明说并拒绝；兼容 v1 旧包（导入时现算哈希）；导入的每个资产先经 `asset-store.ts` 入 CAS 再建引用，命中已有 blob 复用，不复制到项目目录、不覆盖原项目与原产物。
   - **备份**：在现有数据库与应用数据备份之上增加 CAS 素材增量备份：备份目标维护 `backups/objects/sha256/...` 共享对象库，每次快照只复制缺失 blob 并写数据库快照、应用数据与带哈希清单的 `manifest.json`；恢复前校验数据库完整性与清单，缺失 blob 回填并校验哈希，失败保留退路；轮转只删旧快照，未被任何快照引用的 blob 延迟清理。
   - **权限隔离粒度**：物理隔离按团队 / 工作副本单位——每个团队在共享存储上有独立存储根目录，由操作系统共享权限隔离，不共用同一根；根内应用授权以**系列（series）**为最小单位，未归属系列的独立项目按自身项目命名空间；复用 FR-TM-03 `rbac-enforce` 对象归属链与六角色矩阵、FR-TM-04 审计通道（越权写 `permission_denied`），不新增 team 表。读取 / 导出 / 分享 / 项目包导入取素材前统一过权限，不能通过 URL、哈希或项目包读取其他系列 / 团队产物。
+  - **权限隔离实现进度（应用层）**：`src/server/lib/storage-authz.ts` 统一解析产物归属链（系列 / 季 / 集 / 项目 / 制作数据 / 资产 / 镜头 / 角色 / 任务 / 成片），复用 `rbac-enforce` 的角色决策；`/api/generated/[...path]`、评审包与项目包导出 / 导入、分享创建与分享目标解析均先校验权限，越权或跨系列引用写 `permission_denied` 审计并拒绝；无 teamMember 记录时仅对象归属人放行，跨用户读取不再走单用户直通路径。用例：`src/server/lib/storage-authz.test.ts`、`src/app/api/generated/[...path]/route.test.ts`、`src/server/api/routers/review-package.test.ts`、`tests/share-links.test.ts`。
+  - **多机验收缺口（未完成）**：本机没有真实 SMB / NFS / NAS 与 macOS 挂载环境，尚未取得两台真实机器指向同一根时的导入 / 继续生成耗时、重复素材占用差值、并发写入与断网恢复读数；也未验证 Windows SMB / Linux NFS / macOS SMB 三平台挂载能力矩阵。补齐前不得把本条标为已上线或部分实现。
   - **数据库位置**：本机 SQLite 与 `data/` 仍留在各自机器，共享根只放产物与 CAS 对象；NAS 与去重模型评估已确认（结论见 [team-architecture-roadmap.md](team-architecture-roadmap.md) §4.2.1）：SQLite / `data/` 仅限本机本地文件系统，禁止放 SMB / NFS / UNC 共享根，跨机共享只走不可变 CAS 对象与项目包。两台机器指向同一挂载根时，项目包在另一台导入后可继续生成且相同素材不重复占空间。
   - **实施拆分与前置**：阶段 ② 的身份入口、RBAC、审计与分享落地（含角色管理界面）、host 档落地并具备真实多机环境后，按「NAS 限制与去重模型评估」→「存储根可配置与启动预检」→「CAS 资产库与项目包去重」→「素材增量备份」→「权限隔离与多机验收」实施；子单逐项登记在路线图 §4.2 与当前工单下。最后一项取得两台真实机器的共享一致性、耗时、占用与失败重试读数后，才更新本条状态，单机模拟不算完成。
 - 落点：`docs/product/team-architecture-roadmap.md` §4.2（规格摘要与拆单）；实施落点为 `src/lib/media/output-paths.ts`、`src/lib/media/asset-store.ts`、`src/lib/review-package/project-package.ts`、`scripts/launcher-core/**`、`scripts/db/{db-backup-core,app-data-backup}.mjs`、`src/lib/auth/rbac.ts`、`src/server/lib/rbac-enforce.ts`。

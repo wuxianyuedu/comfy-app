@@ -28,6 +28,8 @@ vi.mock("~/server/agent/run-engine", () => ({
 }));
 
 import { createCallerFactory } from "~/server/api/trpc";
+import { db } from "~/server/db";
+import * as schema from "~/server/db/schema";
 import { reviewPackageRouter } from "~/server/api/routers/review-package";
 import { isPlainRecord } from "~/lib/is-record";
 import { projectRepository } from "~/lib/core/repository";
@@ -452,5 +454,108 @@ describe("reviewPackage 路由", () => {
     expect((await errorEnvelope(other.exportProjectPackage({ projectId: PROJECT_ID }))).code).toBe(
       "NOT_FOUND",
     );
+    const denied = await db.select().from(schema.auditLog);
+    expect(
+      denied.some(
+        (row) =>
+          row.event === "permission_denied" &&
+          row.objectId === PROJECT_ID &&
+          row.userId === "user-b" &&
+          row.actorId === "user-b",
+      ),
+    ).toBe(true);
+  });
+
+  it("系列授权成员可导出本系列项目包；无权限用户导入他人项目包被拒并写 permission_denied 审计", async () => {
+    const now = new Date();
+    seedUser(getTestDb(), { id: "user-m", email: "m@test.dev" });
+    await db.insert(schema.series).values({
+      createdAt: now,
+      id: "series-1",
+      title: "系列一",
+      updatedAt: now,
+      userId: USER_ID,
+    });
+    await db.insert(schema.season).values({
+      createdAt: now,
+      id: "season-1",
+      seasonNumber: 1,
+      seriesId: "series-1",
+      title: "第一季",
+      updatedAt: now,
+    });
+    await db.insert(schema.episode).values({
+      createdAt: now,
+      episodeNumber: 1,
+      id: "ep-1",
+      projectId: PROJECT_ID,
+      seasonId: "season-1",
+      synopsis: "",
+      title: "第一集",
+      updatedAt: now,
+    });
+    await db.insert(schema.teamMember).values({ addedBy: USER_ID, userId: "user-m" });
+    await db.insert(schema.teamRoleAssignment).values({
+      role: "producer",
+      scopeId: "series-1",
+      scopeType: "series",
+      userId: "user-m",
+    });
+    const member = createCaller(
+      makeCtx({ user: { id: "user-m", email: "m@test.dev", name: null } }),
+    );
+    const exportedByMember = await member.exportProjectPackage({ projectId: PROJECT_ID });
+    expect(exportedByMember.assets).toBe(3);
+    const exportedByOwner = await createCaller(makeCtx()).exportProjectPackage({
+      projectId: PROJECT_ID,
+    });
+    const outsider = createCaller(
+      makeCtx({ user: { id: "user-b", email: "b@test.dev", name: null } }),
+    );
+    const importedError = await errorEnvelope(
+      outsider.importProjectPackage({ zipBase64: exportedByOwner.base64 }),
+    );
+    expect(importedError.code).toBe("FORBIDDEN");
+    const auditRows = await db.select().from(schema.auditLog);
+    expect(
+      auditRows.some(
+        (row) =>
+          row.event === "permission_denied" &&
+          row.objectId === PROJECT_ID &&
+          row.userId === "user-b" &&
+          row.actorId === "user-b",
+      ),
+    ).toBe(true);
+  });
+
+  it("导出引用了其他系列独占产物的项目包：跨系列默认拒绝并写 permission_denied 审计", async () => {
+    seedUser(getTestDb(), { id: "user-b", email: "b@test.dev" });
+    const foreignHash = "b".repeat(64);
+    const foreignUrl = `/api/generated/objects/sha256/bb/${foreignHash}`;
+    await productionRepository.upsertForUser("user-b", {
+      id: "proj-b",
+      shots: [{ id: "shot-b", imageUrl: foreignUrl }],
+      title: "别的系列",
+    });
+    await projectRepository.upsertForUser(USER_ID, {
+      edges: [],
+      id: "proj-cross",
+      name: "跨系列项目",
+      nodes: [{ data: { imageUrl: foreignUrl }, id: "n1" }],
+    });
+    const caller = createCaller(makeCtx());
+    const error = await errorEnvelope(caller.exportProjectPackage({ projectId: "proj-cross" }));
+    expect(error.code).toBe("FORBIDDEN");
+    expect(error.message).toContain("跨系列");
+    const auditRows = await db.select().from(schema.auditLog);
+    expect(
+      auditRows.some(
+        (row) =>
+          row.event === "permission_denied" &&
+          row.objectId === foreignUrl &&
+          row.userId === USER_ID &&
+          row.meta.includes("cross_series"),
+      ),
+    ).toBe(true);
   });
 });

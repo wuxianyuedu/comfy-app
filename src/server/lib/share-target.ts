@@ -2,13 +2,15 @@ import "server-only";
 
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 import { productionRepository } from "~/lib/core/repository-production";
+import type { RbacRole } from "~/lib/auth/rbac";
 import { artifactDiskPath, generatedRoot, isWithinGeneratedRoot } from "~/lib/media/output-paths";
 import { isShareObjectType, type ShareObjectType } from "~/lib/share-token/token";
 import { db } from "~/server/db";
 import { filmProject, filmShot } from "~/server/db/schema";
+import { createStorageAuthzContext } from "./storage-authz";
 
 export type ShareMediaTarget =
   | { fileName: string; kind: "video"; sourcePath: string }
@@ -19,6 +21,19 @@ export type ShareResolvedTarget = {
   projectId: string | null;
   title: string;
 };
+
+export type ShareDeniedInfo = {
+  objectId: string;
+  objectType: string;
+  projectId: string | null;
+  reason: string;
+  role: RbacRole | null;
+};
+
+export type ShareTargetResolution =
+  | { info: ShareDeniedInfo; status: "denied" }
+  | { status: "not_found" }
+  | { status: "ok"; target: ShareResolvedTarget };
 
 /** 只接受产物根内的文件：`/api/generated/...` 地址，或解析后仍落在产物根内的绝对路径。 */
 export function resolveShareMediaPath(raw: string): string | null {
@@ -57,99 +72,173 @@ function safeFileName(title: string, fallback: string, ext: string): string {
   return `${cleaned === "" ? fallback : cleaned}${ext}`;
 }
 
-async function resolveFilm(userId: string, objectId: string): Promise<ShareResolvedTarget | null> {
-  const rows = await db
-    .select()
-    .from(filmProject)
-    .where(and(eq(filmProject.id, objectId), eq(filmProject.userId, userId)))
-    .limit(1);
+type AccessVerdict = { allowed: boolean; role: RbacRole | null };
+
+async function authorizeOwnedOrProject(
+  userId: string,
+  ownerUserId: string,
+  projectId: string | null,
+): Promise<AccessVerdict> {
+  if (ownerUserId === userId) {
+    return { allowed: true, role: "director" };
+  }
+  if (projectId === null || projectId === "") {
+    return { allowed: false, role: null };
+  }
+  const authorizer = await createStorageAuthzContext(userId);
+  const access = authorizer.checkProject(projectId, "view");
+  return { allowed: access.allowed, role: access.role };
+}
+
+async function resolveFilm(userId: string, objectId: string): Promise<ShareTargetResolution> {
+  const rows = await db.select().from(filmProject).where(eq(filmProject.id, objectId)).limit(1);
   const film = rows[0];
   if (!film || typeof film.finalVideo !== "string" || film.finalVideo === "") {
-    return null;
+    return { status: "not_found" };
+  }
+  const projectId = film.projectId ?? null;
+  const verdict = await authorizeOwnedOrProject(userId, film.userId, projectId);
+  if (!verdict.allowed) {
+    return {
+      info: {
+        objectId,
+        objectType: "film",
+        projectId,
+        reason: "forbidden",
+        role: verdict.role,
+      },
+      status: "denied",
+    };
   }
   const sourcePath = resolveShareMediaPath(film.finalVideo);
   if (sourcePath === null || !(await isFile(sourcePath))) {
-    return null;
+    return { status: "not_found" };
   }
   return {
-    media: {
-      fileName: safeFileName(film.title, `film-${film.id}`, ".mp4"),
-      kind: "video",
-      sourcePath,
+    status: "ok",
+    target: {
+      media: {
+        fileName: safeFileName(film.title, `film-${film.id}`, ".mp4"),
+        kind: "video",
+        sourcePath,
+      },
+      projectId,
+      title: film.title,
     },
-    projectId: film.projectId ?? null,
-    title: film.title,
   };
 }
 
-async function resolveShot(userId: string, objectId: string): Promise<ShareResolvedTarget | null> {
+async function resolveShot(userId: string, objectId: string): Promise<ShareTargetResolution> {
   const rows = await db
     .select({ film: filmProject, shot: filmShot })
     .from(filmShot)
     .innerJoin(filmProject, eq(filmShot.filmId, filmProject.id))
-    .where(and(eq(filmShot.id, objectId), eq(filmProject.userId, userId)))
+    .where(eq(filmShot.id, objectId))
     .limit(1);
   const row = rows[0];
   if (!row || typeof row.shot.videoPath !== "string" || row.shot.videoPath === "") {
-    return null;
+    return { status: "not_found" };
+  }
+  const projectId = row.film.projectId ?? null;
+  const verdict = await authorizeOwnedOrProject(userId, row.film.userId, projectId);
+  if (!verdict.allowed) {
+    return {
+      info: {
+        objectId,
+        objectType: "shot",
+        projectId,
+        reason: "forbidden",
+        role: verdict.role,
+      },
+      status: "denied",
+    };
   }
   const sourcePath = resolveShareMediaPath(row.shot.videoPath);
   if (sourcePath === null || !(await isFile(sourcePath))) {
-    return null;
+    return { status: "not_found" };
   }
   const heading = row.shot.heading ?? row.shot.prompt;
   return {
-    media: {
-      fileName: safeFileName(
-        `${row.film.title}-shot-${row.shot.order + 1}`,
-        `shot-${row.shot.id}`,
-        ".mp4",
-      ),
-      kind: "video",
-      sourcePath,
+    status: "ok",
+    target: {
+      media: {
+        fileName: safeFileName(
+          `${row.film.title}-shot-${row.shot.order + 1}`,
+          `shot-${row.shot.id}`,
+          ".mp4",
+        ),
+        kind: "video",
+        sourcePath,
+      },
+      projectId,
+      title: heading === "" ? row.film.title : `${row.film.title} · ${heading}`,
     },
-    projectId: row.film.projectId ?? null,
-    title: heading === "" ? row.film.title : `${row.film.title} · ${heading}`,
   };
 }
 
 async function resolveReviewPackage(
   userId: string,
   projectId: string,
-): Promise<ShareResolvedTarget | null> {
-  const row = await productionRepository.getForUser(userId, projectId);
+): Promise<ShareTargetResolution> {
+  const row = await productionRepository.getByProjectId(projectId);
   if (!row) {
-    return null;
+    return { status: "not_found" };
+  }
+  const verdict = await authorizeOwnedOrProject(userId, row.userId, projectId);
+  if (!verdict.allowed) {
+    return {
+      info: {
+        objectId: projectId,
+        objectType: "review_package",
+        projectId,
+        reason: "forbidden",
+        role: verdict.role,
+      },
+      status: "denied",
+    };
   }
   const title = row.title === "" ? projectId : row.title;
   return {
-    media: {
-      fileName: safeFileName(title, `review-package-${projectId}`, "-review.zip"),
-      kind: "archive",
+    status: "ok",
+    target: {
+      media: {
+        fileName: safeFileName(title, `review-package-${projectId}`, "-review.zip"),
+        kind: "archive",
+        projectId,
+      },
       projectId,
+      title,
     },
-    projectId,
-    title,
   };
 }
 
-/** 按分享对象解析归属与媒体文件（越权 / 不存在 / 文件缺失统一返回 null）。 */
+/** 按分享对象解析归属与媒体文件，并给出「不存在 / 无权限 / 成功」三态（创建分享时区分审计）。 */
+export async function resolveShareTargetDetailed(
+  userId: string,
+  objectType: string,
+  objectId: string,
+): Promise<ShareTargetResolution> {
+  if (!isShareObjectType(objectType) || objectId === "") {
+    return { status: "not_found" };
+  }
+  return resolveByType(userId, objectType, objectId);
+}
+
+/** 兼容分享访问链路：越权 / 不存在 / 文件缺失统一返回 null。 */
 export async function resolveShareTarget(
   userId: string,
   objectType: string,
   objectId: string,
 ): Promise<ShareResolvedTarget | null> {
-  if (!isShareObjectType(objectType) || objectId === "") {
-    return null;
-  }
-  return resolveByType(userId, objectType, objectId);
+  const resolved = await resolveShareTargetDetailed(userId, objectType, objectId);
+  return resolved.status === "ok" ? resolved.target : null;
 }
 
 async function resolveByType(
   userId: string,
   objectType: ShareObjectType,
   objectId: string,
-): Promise<ShareResolvedTarget | null> {
+): Promise<ShareTargetResolution> {
   switch (objectType) {
     case "film": {
       return resolveFilm(userId, objectId);
@@ -161,7 +250,7 @@ async function resolveByType(
       return resolveReviewPackage(userId, objectId);
     }
     default: {
-      return null;
+      return { status: "not_found" };
     }
   }
 }

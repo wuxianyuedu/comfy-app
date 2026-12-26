@@ -38,6 +38,12 @@ import {
 } from "~/lib/review-package/project-package";
 import { readTextEntry, readZip } from "~/lib/review-package/zip";
 import { buildReviewPackageForProject } from "~/server/review-package/build-review-package";
+import {
+  auditPermissionDenied,
+  createStorageAuthzContext,
+  enforceArtifactAccess,
+  StorageAccessDeniedError,
+} from "~/server/lib/storage-authz";
 
 const MAX_PACKAGE_BASE64 = 100_000_000;
 
@@ -95,7 +101,18 @@ export const reviewPackageRouter = createTRPCRouter({
   exportReviewPackage: authedProcedure
     .input(z.object({ projectId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
-      const result = await buildReviewPackageForProject(ctx.user.id, input.projectId);
+      let result: Awaited<ReturnType<typeof buildReviewPackageForProject>>;
+      try {
+        result = await buildReviewPackageForProject(ctx.user.id, input.projectId, {
+          auditPath: "/reviewPackage.exportReviewPackage",
+          headers: ctx.headers,
+        });
+      } catch (error) {
+        if (error instanceof StorageAccessDeniedError) {
+          throw new TRPCError({ code: "FORBIDDEN", message: "当前角色无权导出该项目" });
+        }
+        throw error;
+      }
       if (!result) {
         throw missingProductionError();
       }
@@ -166,10 +183,26 @@ export const reviewPackageRouter = createTRPCRouter({
     .input(z.object({ projectId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
       const projectRow = await projectRepository.findById(input.projectId);
-      if (!projectRow || projectRow.userId !== ctx.user.id) {
+      if (!projectRow) {
         throw new TRPCError({ code: "NOT_FOUND", message: "项目不存在" });
       }
-      const productionRow = await productionRepository.getForUser(ctx.user.id, input.projectId);
+      const authorizer = await createStorageAuthzContext(ctx.user.id);
+      const projectAccess = authorizer.checkProject(input.projectId);
+      if (!projectAccess.allowed) {
+        await auditPermissionDenied({
+          action: "view",
+          headers: ctx.headers,
+          objectId: input.projectId,
+          objectType: "project",
+          path: "/reviewPackage.exportProjectPackage",
+          projectId: input.projectId,
+          reason: projectAccess.reason,
+          role: projectAccess.role,
+          userId: ctx.user.id,
+        });
+        throw new TRPCError({ code: "NOT_FOUND", message: "项目不存在" });
+      }
+      const productionRow = await productionRepository.getByProjectId(input.projectId);
       const project = {
         name: projectRow.name,
         nodes: projectRow.nodes,
@@ -177,6 +210,26 @@ export const reviewPackageRouter = createTRPCRouter({
       };
       const production = pickProductionSnapshot(productionRow);
       const urls = collectArtifactUrls({ project, production });
+      try {
+        for (const url of urls) {
+          await enforceArtifactAccess({
+            auditPath: "/reviewPackage.exportProjectPackage",
+            authorizer,
+            headers: ctx.headers,
+            target: { projectId: input.projectId },
+            url,
+            userId: ctx.user.id,
+          });
+        }
+      } catch (error) {
+        if (error instanceof StorageAccessDeniedError) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "项目包包含当前角色无权访问的跨系列产物",
+          });
+        }
+        throw error;
+      }
       const assetBytes = await readAssetMap(urls);
       const result = buildProjectPackage({
         assetBytes,
@@ -205,6 +258,44 @@ export const reviewPackageRouter = createTRPCRouter({
         parsed = parseProjectPackage(files);
       } catch (error) {
         throw badRequest(error instanceof Error ? error.message : "项目包无法解析");
+      }
+      const authorizer = await createStorageAuthzContext(ctx.user.id);
+      const sourceAccess = authorizer.checkProject(parsed.manifest.projectId);
+      if (sourceAccess.exists && !sourceAccess.allowed) {
+        await auditPermissionDenied({
+          action: "view",
+          headers: ctx.headers,
+          objectId: parsed.manifest.projectId,
+          objectType: "project",
+          path: "/reviewPackage.importProjectPackage",
+          projectId: parsed.manifest.projectId,
+          reason: sourceAccess.reason,
+          role: sourceAccess.role,
+          userId: ctx.user.id,
+        });
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "当前角色无权导入该项目的项目包",
+        });
+      }
+      try {
+        for (const entry of parsed.manifest.assets) {
+          await enforceArtifactAccess({
+            auditPath: "/reviewPackage.importProjectPackage",
+            authorizer,
+            headers: ctx.headers,
+            url: entry.url,
+            userId: ctx.user.id,
+          });
+        }
+      } catch (error) {
+        if (error instanceof StorageAccessDeniedError) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "项目包包含当前角色无权访问的跨系列产物",
+          });
+        }
+        throw error;
       }
       const newProjectId = `proj_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
       const plan = buildImportAssetPlan({
