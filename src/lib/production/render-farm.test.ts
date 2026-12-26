@@ -146,7 +146,9 @@ describe("配额与优先级候选选择", () => {
       maxActiveTotal: 1,
       timeWindows: [{ start: "22:00", end: "06:00", maxActive: 1 }],
     });
-    expect(farmQuotaDenialReasons(candidate(), usage, policy)).toHaveLength(1);
+    expect(
+      farmQuotaDenialReasons(candidate(), usage, policy, new Date(2026, 0, 5, 12, 0)),
+    ).toHaveLength(1);
     const userPolicy = normalizeFarmQuotaPolicy({ maxActiveByUser: { u1: 1 } });
     expect(farmQuotaDenialReasons(candidate(), usage, userPolicy)[0]).toContain("用户配额已满");
     const timePolicy = normalizeFarmQuotaPolicy({
