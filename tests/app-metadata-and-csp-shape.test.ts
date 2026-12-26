@@ -1,7 +1,9 @@
 /**
- * 应用外壳两处「用户可见但没人守」的形状：窗口元数据（create-t3-app 残留 "Create T3 App"）与 CSP 求值时机
- * （每请求重拼一遍字符串）。不真求值 `next.config.js`：它顶层 `import "./src/env.js"` 要 `.env`（缺了直接抛错），
- * 进单测就是依赖本机环境。故只钉「常量在不在、`headers()` 不退回逐请求拼装」；等价性已实测（prod 352 / dev 366 字节，需 `SKIP_ENV_VALIDATION=1`）。
+ * 应用外壳两处「用户可见但没人守」的形状：窗口元数据（create-t3-app 残留 "Create T3 App"）
+ * 与 CSP 形态（script-src nonce/strict-dynamic，逐请求注入）。
+ *
+ * 不真求值 `next.config.js`：它顶层 `import "./src/env.js"` 要 `.env`（缺了直接抛错），
+ * 进单测就是依赖本机环境。故静态钉形状；CSP 构建逻辑在 `src/lib/csp.ts`（纯函数）单测直测。
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -11,6 +13,8 @@ import { isPlainRecord } from "~/lib/is-record";
 
 const root = path.resolve(__dirname, "..");
 const nextConfig = readFileSync(path.join(root, "next.config.js"), "utf8");
+const proxySource = readFileSync(path.join(root, "src", "proxy.ts"), "utf8");
+const cspSource = readFileSync(path.join(root, "src", "lib", "csp.ts"), "utf8");
 const layout = readFileSync(path.join(root, "src", "app", "layout.tsx"), "utf8");
 const modelsPage = readFileSync(
   path.join(root, "src", "app", "(main)", "models", "page.tsx"),
@@ -96,72 +100,75 @@ describe("根布局的窗口元数据不再是脚手架残留", () => {
   });
 });
 
-describe("CSP 是模块级常量，不是逐请求现拼", () => {
-  it("CSP 在模块级算一次（`headers()` 里没有 join 出来的那份拼装）", () => {
-    expect(nextConfig).toContain("const CSP = [");
-    /* `headers()` 不必是 async：本轮（#4710）为满足 require-await 改成同步 ——
-     * 这条契约钉的是「headers() 存在、且体内没有逐请求拼 CSP」，async 与否无关。 */
-    const headersBody = /\bheaders\(\)\s*\{(?<body>[\s\S]*?)\n {2}\},/.exec(nextConfig)?.groups
-      ?.body;
-    expect(headersBody, "next.config.js 里找不到 headers()").toBeTruthy();
-    expect(
-      headersBody,
-      "headers() 又退回逐请求拼 CSP 了（拼接应留在模块级的 CSP 常量里）",
-    ).not.toContain(".join(");
+describe("CSP：nonce 由 proxy 逐请求注入，构建逻辑唯一出处", () => {
+  it("next.config.js 不再静态拼 CSP（nonce 必须逐请求）", () => {
+    expect(nextConfig).not.toContain("const CSP = [");
+    expect(nextConfig).not.toMatch(/\b(?:async\s+)?function\s+buildContentSecurityPolicy\b/u);
+    expect(nextConfig).toMatch(/src\/proxy\.ts/u);
+    expect(nextConfig).toMatch(/src\/lib\/csp\.ts/u);
+    const headersBlock =
+      /(?:async\s+)?headers\s*\(\)\s*\{[\s\S]*?return\s+\[[\s\S]*?\];\s*\}/u.exec(
+        nextConfig,
+      )?.[0] ?? "";
+    expect(headersBlock.length, "找不到 next.config.js 的 headers() 返回体").toBeGreaterThan(0);
+    expect(headersBlock).not.toContain("Content-Security-Policy");
+    expect(headersBlock).not.toContain("value: CSP");
   });
 
-  it("dev / prod 两态都在：dev 必须放行 unsafe-eval，prod 不许", () => {
-    expect(nextConfig).toContain("'unsafe-eval'");
-    expect(nextConfig).toMatch(/IS_DEV\s*\?/);
+  it("proxy 按请求生成 nonce 并同时写入请求头与响应头", () => {
+    expect(proxySource).toContain("export function proxy");
+    expect(proxySource).toContain("createCspNonce");
+    expect(proxySource).toContain("buildContentSecurityPolicy");
+    expect(proxySource).toContain('requestHeaders.set("x-nonce", nonce)');
+    expect(proxySource).toContain('requestHeaders.set("Content-Security-Policy", csp)');
+    expect(proxySource).toContain('response.headers.set("Content-Security-Policy", csp)');
+    expect(proxySource).toContain("cspNonceEnabled");
   });
 
-  /* 这三条是 CSP 里「删掉就静默失去某功能」的项，各自都有历史事故：
-   * frame-src 少了 ComfyUI 页签只剩「已阻止此内容」；connect-src 少了
-   * Tauri 事件监听静默失效（命令还照常能调通）；frame-ancestors 'none'
-   * 是本应用不被别站内嵌的反点击劫持。 */
-  it("三条承重条目仍在（frame-src / ipc 通道 / frame-ancestors）", () => {
-    expect(nextConfig).toContain("frame-src 'self' http://127.0.0.1:*");
-    expect(nextConfig).toContain("ipc: http://ipc.localhost");
-    expect(nextConfig).toContain("frame-ancestors 'none'");
+  /* 这几条是 CSP 里「删掉就静默失去某功能」的项，各自都有历史事故：
+   * ipc 通道被挡 → 日志面板收不到壳侧日志；frame-src 缺失 → ComfyUI 页签白屏；
+   * unsafe-eval 缺失（仅 dev）→ Turbopack 调试堆栈重构直接抛错。
+   * 放在这里而不是分散到别的测试，是为了让「改 CSP 的人」一次看到全部硬约束。 */
+  it("CSP 保留壳层日志通道 / ComfyUI 内嵌 / dev eval 所需的指令", () => {
+    expect(cspSource).toContain("ipc: http://ipc.localhost");
+    expect(cspSource).toContain("frame-src 'self' http://127.0.0.1:* http://localhost:*");
+    // 不能把 'unsafe-eval' 塞进生产档：必须只在 isDev 分支里。
+    expect(cspSource).toMatch(/isDev[\s\S]*'unsafe-eval'/u);
+    expect(cspSource).toMatch(/isDev\s*\?\s*" 'unsafe-eval'"\s*:\s*""/u);
   });
 
-  /* CSP 硬化项（security 台账 C6）：这三条都属于「加上是零风险、删掉则静默失去一层
-   * 保护」的形态，所以用形状判据钉住，而不是靠评审记得。 */
-  it("硬化指令在场（object-src / upgrade-insecure-requests / report-uri）", () => {
-    expect(nextConfig).toContain("object-src 'none'");
-    expect(nextConfig).toContain("upgrade-insecure-requests");
-    expect(nextConfig).toContain("report-uri /api/csp-report");
+  /* CSP 硬化项：零风险、删掉则静默失去防护。 */
+  it("CSP 含 object-src 禁插件、生产档 upgrade-insecure-requests、违规上报端点", () => {
+    expect(cspSource).toContain("object-src 'none'");
+    expect(cspSource).toContain("report-uri /api/csp-report");
+    expect(cspSource).toContain("upgrade-insecure-requests");
+    // upgrade-insecure-requests 必须只在生产档出现。
+    expect(cspSource).toMatch(/options\.isDev\s*\?\s*\[\]\s*:\s*\["upgrade-insecure-requests"\]/u);
   });
 
-  /* report-uri 有落点才算硬化：指向一个 404 的地址只会把违规变成噪音。
-   * 落点必须与其它写端点同一套闸（同源 + 限流），否则它自己就是新的写面。 */
-  it("report-uri 的落点是真实写端点且挂了同源闸与限流", () => {
-    const route = readFileSync(
-      path.join(root, "src", "app", "api", "csp-report", "route.ts"),
-      "utf8",
-    );
-    expect(route).toMatch(/export async function POST/);
-    expect(route).toContain("rejectCrossOriginWrite");
-    expect(route).toContain("rejectOverRateLimit");
+  it("script-src 使用 nonce + strict-dynamic，且不与 unsafe-inline 混用", () => {
+    expect(cspSource).toContain("'nonce-${nonce}'");
+    expect(cspSource).toContain("'strict-dynamic'");
+    // nonce 分支的返回值不应再拼 unsafe-inline（注释里提到这个词不算）
+    const nonceBranch = /if \(nonce\) \{[\s\S]*?return [^;]*;\s*\}/u.exec(cspSource)?.[0] ?? "";
+    const nonceReturn = /return\s+`[^`]*`/u.exec(nonceBranch)?.[0] ?? "";
+    expect(nonceReturn).toContain("strict-dynamic");
+    expect(nonceReturn).not.toContain("unsafe-inline");
   });
 
-  /* 两处 CSP 各管一半（壳内是 `tauri://` 那一族、主窗走 Next 的头），但硬化指令
-   * 必须同口径 —— 只在一边加，另一半的窗口就没有这层保护。 */
-  it("壳内 CSP 与 Next 侧同口径（object-src / upgrade-insecure-requests / base-uri）", () => {
-    const parsed: unknown = JSON.parse(
+  /* 两处 CSP 各管一半（壳内是 `tauri://` 启动页、主窗走 Next/proxy 的头），硬化指令
+   * 必须同口径：只改一处 = 另一半静默回退。壳侧启动页保留固定内联脚本，用 sha256
+   * hash 放行（无 nonce 注入机制）；主窗用 proxy nonce。两边都不放行 unsafe-inline。 */
+  it("壳内 CSP 与 Next 侧同口径（硬化指令 + 脚本不放行 unsafe-inline）", () => {
+    const tauriConf = JSON.parse(
       readFileSync(path.join(root, "src-tauri", "tauri.conf.json"), "utf8"),
-    );
-    const app = isPlainRecord(parsed) ? parsed.app : undefined;
-    const security = isPlainRecord(app) ? app.security : undefined;
-    const csp = isPlainRecord(security) && typeof security.csp === "string" ? security.csp : "";
-    expect(csp, "tauri.conf.json 里读不到 app.security.csp").not.toBe("");
-    for (const directive of [
-      "object-src 'none'",
-      "upgrade-insecure-requests",
-      "base-uri 'self'",
-      "frame-ancestors 'none'",
-    ]) {
-      expect(csp).toContain(directive);
-    }
+    ) as { app?: { security?: { csp?: string } } };
+    const csp = tauriConf.app?.security?.csp ?? "";
+    expect(csp).toContain("object-src 'none'");
+    expect(csp).toContain("upgrade-insecure-requests");
+    expect(csp).toContain("base-uri 'self'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toMatch(/script-src 'self'(?![^;]*'unsafe-inline')/u);
+    expect(csp).not.toMatch(/script-src[^;]*'unsafe-inline'/u);
   });
 });

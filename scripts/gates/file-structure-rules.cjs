@@ -156,10 +156,9 @@ const DOMAIN_EXEMPT = new Set([
   "src/lib/error-message.ts",
   "src/lib/browser-io.ts",
   "src/lib/time-format.ts",
-  /* 壳层列宽与「左轨何时该自动收起」这笔账的唯一持有者:消费方横跨 `ui/`
-   * (导航两条宽度、窄窗判据)、工坊视图(列宽对账)与 `tests/`(漂移判据)。
-   * 放进任何一侧的子域都会让另一侧反向依赖那个域 —— 与 `endpoints.ts` /
-   * `progress.ts` 同款:「唯一持有者 + 任何域消费」的顶层单例。 */
+  "src/lib/csp.ts", // CSP nonce 构建唯一持有者（proxy+测试共用，顶层单例）
+  /* 壳层列宽与「左轨何时该自动收起」这笔账的唯一持有者:横跨 ui/、工坊与 tests/；
+   * 放进任何子域都会反向依赖 —— 与 endpoints.ts / progress.ts 同款顶层单例。 */
   "src/lib/layout-budget.ts",
   /* 两条轮询/去抖判据的本体:状态栏、首页、队列通道多见；lib 不能反向 import
    * components/**(硬规则 22)，本体在这层、hook 只做外壳。与 endpoints 同款顶层单例。 */
