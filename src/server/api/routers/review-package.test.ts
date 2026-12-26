@@ -2,7 +2,16 @@
  * FR-TM-02 服务端入口集成测试：评审包导出 / 导入意见转调既有裁决通道 / 项目包导出与导入。
  * 走内存 SQLite 真仓储 + 临时产物根（COMFYAPP_GENERATED_ROOT），不联网、不碰真实数据。
  */
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+  existsSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -38,6 +47,20 @@ function recordList(value: unknown): Array<Record<string, unknown>> {
 
 function recordOf(value: unknown): Record<string, unknown> {
   return isPlainRecord(value) ? value : {};
+}
+
+function sha256Of(text: string): string {
+  return createHash("sha256").update(text).digest("hex");
+}
+
+function casUrlOf(text: string): string {
+  const hash = sha256Of(text);
+  return `/api/generated/objects/sha256/${hash.slice(0, 2)}/${hash}`;
+}
+
+function casDiskPathOf(text: string): string {
+  const hash = sha256Of(text);
+  return path.join(generatedRoot(), "objects", "sha256", hash.slice(0, 2), hash);
 }
 const PROJECT_ID = "proj_review_1";
 let tempRoot = "";
@@ -314,7 +337,7 @@ describe("reviewPackage 路由", () => {
     ).toBe("PRECONDITION_FAILED");
   });
 
-  it("项目包导出 → 导入：新项目 id、产物改写到新目录、原项目与原产物不动", async () => {
+  it("项目包导出 → 导入：新项目 id、产物改写为 CAS 逻辑地址、原项目与原产物不动", async () => {
     const caller = createCaller(makeCtx());
     const exported = await caller.exportProjectPackage({ projectId: PROJECT_ID });
     expect(exported.fileName).toBe("project-proj_review_1.zip");
@@ -329,6 +352,8 @@ describe("reviewPackage 路由", () => {
       "production.json",
       "project.json",
     ]);
+    const manifest: unknown = JSON.parse(new TextDecoder().decode(zipFiles.get("manifest.json")));
+    expect(recordOf(manifest).version).toBe(2);
     const imported = await caller.importProjectPackage({ zipBase64: exported.base64 });
     expect(imported.projectId).toMatch(/^proj_[0-9a-f]{16}$/);
     expect(imported.projectId).not.toBe(PROJECT_ID);
@@ -340,29 +365,73 @@ describe("reviewPackage 路由", () => {
     expect(newProject?.name).toBe("测试项目");
     const nodes = recordList(newProject?.nodes);
     const nodeData = recordOf(nodes[0]?.data);
-    expect(nodeData.imageUrl).toMatch(
-      new RegExp(`^/api/generated/projects/${imported.projectId}/package/001-001-final\\.png$`),
-    );
+    expect(nodeData.imageUrl).toBe(casUrlOf("final-bytes"));
     const newProduction = await productionRepository.getForUser(USER_ID, imported.projectId);
     expect(newProduction?.title).toBe("雨夜");
     const shots = recordList(newProduction?.shots);
-    expect(shots[0]?.imageUrl).toBe(
-      `/api/generated/projects/${imported.projectId}/package/001-001-final.png`,
-    );
-    const written = path.join(
-      generatedRoot(),
-      "projects",
-      imported.projectId,
-      "package",
-      "001-001-final.png",
-    );
+    expect(shots[0]?.imageUrl).toBe(casUrlOf("final-bytes"));
+    expect(shots[0]?.previewUrl).toBe(casUrlOf("sketch-bytes"));
+    const written = casDiskPathOf("final-bytes");
     expect(existsSync(written)).toBe(true);
     expect(readFileSync(written, "utf8")).toBe("final-bytes");
+    expect(existsSync(casDiskPathOf("sketch-bytes"))).toBe(true);
+    expect(existsSync(casDiskPathOf("portrait-bytes"))).toBe(true);
+    // 不再复制到新项目目录
+    expect(existsSync(path.join(generatedRoot(), "projects", imported.projectId, "package"))).toBe(
+      false,
+    );
     // 原项目 / 原产物仍在
     const original = await productionRepository.getForUser(USER_ID, PROJECT_ID);
     const originalShots = recordList(original?.shots);
     expect(originalShots[0]?.imageUrl).toBe("/api/generated/projects/proj_review_1/t/final.png");
     expect(existsSync(path.join(tempRoot, "projects/proj_review_1/t/final.png"))).toBe(true);
+  });
+
+  it("同一份项目包导入两次：同一素材只落一份 CAS 对象，两个项目引用各自可读", async () => {
+    const caller = createCaller(makeCtx());
+    const exported = await caller.exportProjectPackage({ projectId: PROJECT_ID });
+    const first = await caller.importProjectPackage({ zipBase64: exported.base64 });
+    const second = await caller.importProjectPackage({ zipBase64: exported.base64 });
+    expect(second.projectId).not.toBe(first.projectId);
+    const firstProduction = await productionRepository.getForUser(USER_ID, first.projectId);
+    const secondProduction = await productionRepository.getForUser(USER_ID, second.projectId);
+    const firstShot = recordList(firstProduction?.shots)[0];
+    const secondShot = recordList(secondProduction?.shots)[0];
+    expect(firstShot?.imageUrl).toBe(casUrlOf("final-bytes"));
+    expect(secondShot?.imageUrl).toBe(firstShot?.imageUrl);
+    const hash = sha256Of("final-bytes");
+    const prefixDir = path.join(generatedRoot(), "objects", "sha256", hash.slice(0, 2));
+    const entries = readdirSync(prefixDir);
+    expect(entries.filter((name) => name === hash)).toHaveLength(1);
+    expect(readFileSync(casDiskPathOf("final-bytes"), "utf8")).toBe("final-bytes");
+  });
+
+  it("导入篡改 / 缺件的项目包：拒收并逐条指出文件，不写库、不删已有 CAS 对象", async () => {
+    const caller = createCaller(makeCtx());
+    const exported = await caller.exportProjectPackage({ projectId: PROJECT_ID });
+    const files = await readZip(new Uint8Array(Buffer.from(exported.base64, "base64")));
+    const tampered = new Map(files);
+    tampered.set("assets/001-final.png", new TextEncoder().encode("tamper-data"));
+    const tamperedZip = base64Of(
+      createZip([...tampered.entries()].map(([entryPath, data]) => ({ path: entryPath, data }))),
+    );
+    const tamperedError = await errorEnvelope(
+      caller.importProjectPackage({ zipBase64: tamperedZip }),
+    );
+    expect(tamperedError.code).toBe("BAD_REQUEST");
+    expect(tamperedError.message).toContain("assets/001-final.png");
+    expect(tamperedError.message).toMatch(/哈希不符|大小不符/);
+
+    const missing = new Map(files);
+    missing.delete("assets/002-portrait.png");
+    const missingZip = base64Of(
+      createZip([...missing.entries()].map(([entryPath, data]) => ({ path: entryPath, data }))),
+    );
+    const missingError = await errorEnvelope(
+      caller.importProjectPackage({ zipBase64: missingZip }),
+    );
+    expect(missingError.code).toBe("BAD_REQUEST");
+    expect(missingError.message).toContain("assets/002-portrait.png");
   });
 
   it("项目包导入拒收坏包；项目归属别人时导出 NOT_FOUND", async () => {

@@ -56,9 +56,9 @@ vi.mock("~/lib/character/character-store", async () => {
     offset += part.length;
   }
   return {
-    copyIntoCharacterStore: vi.fn((_sourceUrl: string, characterId: string) => {
-      return Promise.resolve(`/api/generated/character-library/${characterId}/out.png`);
-    }),
+    copyIntoCharacterStore: vi.fn(() =>
+      Promise.resolve(`/api/generated/objects/sha256/cc/${"c".repeat(64)}`),
+    ),
     removeCharacterStoreDir: vi.fn(() => Promise.resolve(undefined)),
     removeCharacterPortrait: vi.fn(() => Promise.resolve(undefined)),
     readArtifactBytes: vi.fn(() => Promise.resolve(flatPng)),
@@ -386,7 +386,7 @@ describe("characterLibrary.syncGeneration —— 生成对账回写", () => {
     expect(res.ready).toBe(1);
     const detail = await caller().detail({ id });
     expect(detail.status).toBe("ready");
-    expect(detail.portraitUrl).toContain("/api/generated/character-library/");
+    expect(detail.portraitUrl).toContain("/api/generated/objects/sha256/");
     expect(detail.portraits).toHaveLength(1);
   });
 
