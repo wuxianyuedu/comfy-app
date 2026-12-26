@@ -2060,7 +2060,7 @@ stream-log（`G:\runner\data\orange-ci\stream-log\cnb-<sn>-001.log`）：
 > - **跨宿主的两处保留文本副本、由用例对账**：`scripts/gates/check-app-port-vectors.cjs`
 >   是 `.cjs`（`require` 不到那份 `.ts`），`scripts/ci/ci-toolchain-selfcheck.mjs` 刻意不
 >   `import` 它（这一步要在「Node 模块链还没被证明可用」的机器上也能给出可读输出）。
->   两份副本由 `tests/ci-toolchain-selfcheck.test.ts` 逐项对账 —— **漂了就红**。
+>   两份副本由 `tests/ci-toolchain/（按 describe 组拆分的多份）` 逐项对账 —— **漂了就红**。
 > - **逻辑从配置里搬进脚本**：那一步原先是一段 ~70 行就地 PowerShell（探 Python、
 >   `winget` 当场装、打印取证），而**配置里的逻辑一条判据都测不到它**
 >   （`.cnb.yml` 只在平台上跑，本地一个执行者都没有）。现在它是
@@ -2138,7 +2138,7 @@ stream-log（`G:\runner\data\orange-ci\stream-log\cnb-<sn>-001.log`）：
 > 一件不少。教训归一行：**「判据能跑」不等于「判据问的是真机上那个问题」**。
 >
 > 判据与回归见 `launch-and-build.md` §2.1.1、
-> `tests/dev-launcher-toolchain-gate.test.ts`、`tests/ci-toolchain-selfcheck.test.ts`
+> `tests/dev-launcher-toolchain-gate.test.ts`、`tests/ci-toolchain/（按 describe 组拆分的多份）`
 > （修复前 9 条全红；探针参数那一条同样反向复算过 —— 去掉 `-v` 当场点名）。
 
 > **四处的修法都落在「候选找得到」，于是失败读数也得跟着长到那一层**（#1961 第五处）。
@@ -2218,7 +2218,7 @@ stream-log（`G:\runner\data\orange-ci\stream-log\cnb-<sn>-001.log`）：
 >   不抛）。找到谁的 `winget` 都能用：`--scope user` 装进的是**当前执行账号**的
 >   profile，与那个 `winget.exe` 属于谁无关。
 >
->   判据：`tests/ci-toolchain-selfcheck.test.ts` 直接调 `wingetCandidates()`（列目录
+>   判据：`tests/ci-toolchain/（按 describe 组拆分的多份）` 直接调 `wingetCandidates()`（列目录
 >   那一步可注入 —— 真实现读 `fs`，在 Linux 上恒空，不注入这条用例就随环境静默恒
 >   绿），三条钉住**候选里确含其他账号 profile 与反推盘符下的位置**、**别处 profile
 >   读不动时不抛**、**一个落点都不在时不编路径也不发起安装**；已用「把这两类来源
@@ -2484,7 +2484,7 @@ stream-log（`G:\runner\data\orange-ci\stream-log\cnb-<sn>-001.log`）：
 > 不解析 shebang）、`.cmd` 只有 cmd.exe 解释（实测 `EINVAL`）、唯一能用的 `.ps1`
 > 要 PowerShell 宿主。修法与回归见 `launch-and-build.md` §2.1.1：口径按**形态**问
 > （「Node 起得来哪些形态」），不按「cmd.exe 会试哪些后缀」问
-> （`tests/ci-toolchain-selfcheck.test.ts`，修复前 9 条全红）。
+> （`tests/ci-toolchain/（按 describe 组拆分的多份）`，修复前 9 条全红）。
 >
 > **这一格最该被记住的是它的代价形态**：那一步同时是「确认跑在自托管上」的唯一
 > 诊断出口，而它自己误报时**连「跑在哪台机器上」都读不到**（五个小节一个都没打）
@@ -2820,7 +2820,7 @@ POSIX **不走这条退路**：那边裸名字本来就解析得了（内核认�
 
 > ⚠️ 这个形态值得单独记一笔，因为它与「缺件报得早」是**反向的代价**：
 > 一步能在最便宜的位置报错误，也就能在最便宜的位置**误报**。而它的误报代价是整条
-> 流水线（后面 30 步全 skipped）。判据因此按**结构**判（`tests/ci-toolchain-selfcheck.test.ts`）：
+> 流水线（后面 30 步全 skipped）。判据因此按**结构**判（`tests/ci-toolchain/（按 describe 组拆分的多份）`）：
 > 两份脚本的 `run()` 都必须有这条退路、且必须限定在 `win32` 上 —— 本机构造不出
 > 「`pnpm` 只有 `.cmd` 形态」的世界，能判的只有形状。
 
@@ -3222,7 +3222,7 @@ E2E 关键流程                 562ms  ❌  [e2e] ✗ PATH 上没有可用的 P
 > （按**形状**找、不写死 revision 号），与 `installAndReverify()` 的「装完回到
 > `findPython()` 再探一遍」同一条口径：**装与判是两件事**。
 >
-> 三条都有判据（`tests/ci-toolchain-selfcheck.test.ts`），且都**反向复算过**
+> 三条都有判据（`tests/ci-toolchain/（按 describe 组拆分的多份）`），且都**反向复算过**
 > （把 bug 形态放回去，判据当场点名）。这一格的教训一句话：**「这一步报了绿」
 > 与「这一步做成了那件事」之间，差的正是这三条。**
 >
@@ -3239,7 +3239,7 @@ E2E 关键流程                 562ms  ❌  [e2e] ✗ PATH 上没有可用的 P
 > 只有真撞上「下载失败」字样时才打 —— 别的失败形态（pnpm 不可用、盘满）不需要这两条
 > 建议，凑上去只会让人往错的方向看。`浏览器安装` 那一步同批显式给
 > `PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT: "120000"`（只关「多久放弃」，**不改任何
-> 判据**）。两条判据：`tests/ci-toolchain-selfcheck.test.ts`（读数的两个方向）与
+> 判据**）。两条判据：`tests/ci-toolchain/（按 describe 组拆分的多份）`（读数的两个方向）与
 > `tests/no-platform-ci-config.test.ts`（那一步必须带这个键 —— `env` 的写法错了
 > 不会有任何解析期报错，只会在下一次下载时以同一个形态再红一次）。
 >
@@ -3315,7 +3315,7 @@ E2E 关键流程                 562ms  ❌  [e2e] ✗ PATH 上没有可用的 P
 > `playwrightDownloadRoots()` 说**这一趟起几次进程**（设了就恰好一次；没设就一条空宿主 =
 > 交给 Playwright 自己的三档），`playwrightHostsToTry()` 保留原不变量（设了就 `[configured]`、
 > 没设就 `[undefined]`，**本仓不替它挑第三方镜像**）。
-> 判据在 `tests/ci-toolchain-selfcheck.test.ts`：设了根就**恰好起一次**、且用的就是它
+> 判据在 `tests/ci-toolchain/（按 describe 组拆分的多份）`：设了根就**恰好起一次**、且用的就是它
 > （反向复算过：把循环换回「总去试」，判据当场点名）。⚠️ 只钉两个函数的返回值**不够** ——
 > 钉不住 `runPlaywrightInstall()` 怎么用它们，所以这一条判的是**真响了几次**。
 
@@ -3337,7 +3337,7 @@ E2E 关键流程                 562ms  ❌  [e2e] ✗ PATH 上没有可用的 P
 > 结论里「超时（8000ms 内没有响应）」与「`ENOTFOUND`」刻意分开：前者是「连上了但不
 > 说话」（链路慢 / 被拦），后者是「域名都解析不了」（DNS 被切）—— 处置不同。
 >
-> 判据在 `tests/ci-toolchain-selfcheck.test.ts`：每个候选出一条结论、两条分得开、
+> 判据在 `tests/ci-toolchain/（按 describe 组拆分的多份）`：每个候选出一条结论、两条分得开、
 > 探测本身出错也当成一条读数（不抛不吞）、且**装失败时它真的被打印**（不是写了没人调）。
 >
 > **这一笔不替人做「换哪个根 / 走不走内网代理」那个决定** —— 平台侧仍有一件人工动作。
@@ -3378,7 +3378,7 @@ E2E 关键流程                 562ms  ❌  [e2e] ✗ PATH 上没有可用的 P
 
 ⚠️ **它与 §13.5.3.5.1 那条「给上了就只用它」并存，不是推翻**：那条反对的是
 **盲目重试同族内置镜像**（实测 5 次全落在同一个域名上、`retryCount = 5` 的回退等于没有），
-而这一笔试的根是**量出来的**。两个分支都判（`tests/ci-toolchain-selfcheck.test.ts`）：
+而这一笔试的根是**量出来的**。两个分支都判（`tests/ci-toolchain/（按 describe 组拆分的多份）`）：
 
 - 配着的根**量得到** ⇒ 仍然只起一次、只试它（别去试那些不通的）;
 - 配着的根**量不到** ⇒ 量得到的那个接过去。这一档正对着第六跑那条读数。
@@ -3440,7 +3440,7 @@ https://playwright.download.prss.microsoft.com/dbazure/download/playwright/build
 
 留在表里的后果不止「读数里两条噪音」：`pickPlaywrightRoots()` 会把它们**当候选参与
 挑根**，于是「换一个能通的根」可能换到一个保证 400 的地址（现场 `cnb-oqf-1k51ifhis`
-那两条逐字就是 400）。判据在 `tests/ci-toolchain-selfcheck.test.ts`：候选表里不许再有
+那两条逐字就是 400）。判据在 `tests/ci-toolchain/（按 describe 组拆分的多份）`：候选表里不许再有
 那两条，正的那一条必须在，且每一条都要能拼出 `builds/cft/…` 的地址。
 
 ###### 失败话术把两件**已经做过**的事当成建议给了出来
@@ -3505,7 +3505,7 @@ central directory（只认 `0` 原样 / `8` deflate 两档、无 zip64 —— �
 这两档），并按 `external_attr` 复原权限位（headless shell 缺了它会在 POSIX 上以
 EACCES 收场，而报错指不到这一步）。
 
-判据在 `tests/ci-toolchain-selfcheck.test.ts`（7 条）。分片那一条起一个**只吐固定
+判据在 `tests/ci-toolchain/（按 describe 组拆分的多份）`（7 条）。分片那一条起一个**只吐固定
 字节数就挂起**的假链路 —— 它的形状就是现场那条：
 
 - **服务必须起在子进程里**：分片取字节走的是 `spawnSync` 起的另一个进程，而
@@ -3638,7 +3638,7 @@ Finished, code: 1, duration: 2m 12s
 
 本仓 `playwright.config.ts` 没有开 `video`（只有 `trace: "on-first-retry"`，它不需要
 ffmpeg），而 E2E 真启动的是 headless shell —— 所以 ffmpeg 不是这一档的缺件。
-回归判据在 `tests/ci-toolchain-selfcheck.test.ts`：「自取成功 + 落点复验通过 ⇒
+回归判据在 `tests/ci-toolchain/（按 describe 组拆分的多份）`：「自取成功 + 落点复验通过 ⇒
 不再交给老路」（那一跑里 `exec` 一次都不许被调到）。
 
 ⚠️ 那一行实现只有一行、没有第二段注释，理由是**硬约束**：`ci-toolchain-browser.mjs`
@@ -4440,7 +4440,7 @@ chromium-headless-shell` 很慢，需要换下载源，`ENV PLAYWRIGHT_DOWNLOAD_
    先按 §12.6 R5 拆，**不要**为了塞一句注释去动判据或抬闸。
    这条分工本身写在这里与 `ci-toolchain-browser-reach.mjs` 的头注里，足够查到。
 
-**判据**：`tests/ci-toolchain-selfcheck.test.ts` 新增「首跳重定向后面那一段卡住」一条
+**判据**：`tests/ci-toolchain/（按 describe 组拆分的多份）` 新增「首跳重定向后面那一段卡住」一条
 （夹具 `redirectStall`）—— 断言 `isReachableVerdict()` 为**假**（一个字节都没到就不许判通），
 且总耗时不超过总闸。它**刻意不断言那句话术长什么样**：同一条链路在本机走的是 `res` 的
 `error` 回调（而不是 `end`），话术随平台漂。
