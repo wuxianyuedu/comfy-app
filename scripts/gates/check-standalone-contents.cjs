@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 构建产物护栏（供 CI 在 `pnpm build` 之后调用）
 /**
  * standalone 产物内容护栏 —— 规范见 docs/standards/launch-and-build.md §7.2。
  *
@@ -30,7 +29,7 @@ const ROOT = path.resolve(__dirname, "../..");
 const STANDALONE = path.join(ROOT, ".next", "standalone");
 /** build-desktop.mjs 的组装结果（最终被编译期内嵌进 exe）。 */
 const STATIC_DIR = path.join(ROOT, "src-tauri", "static");
-const FORBIDDEN = [
+const FORBIDDEN = /** @type {[string, RegExp][]} */ ([
   ["测试文件", /(?:^|\/)src\/.*\.test\.tsx?$/],
   ["变更碎片", /(?:^|\/)changelog\.d\/.*\.md$/],
   ["文档目录", /(?:^|\/)docs\/.*\.md$/],
@@ -56,7 +55,7 @@ const FORBIDDEN = [
   ["门禁锁文件", /^pnpm-(?:lock|workspace)\.ya?ml$/],
   ["TS 增量编译缓存", /^tsconfig\.tsbuildinfo$/],
   ["Python 字节码缓存", /^__pycache__\//],
-];
+]);
 /**
  * scripts/ 下允许出现在产物里的条目（**白名单**）。
  *
@@ -274,7 +273,7 @@ const ALLOWED_SRC_FILES = [
 ];
 
 /** 该层允许的顶层条目。 */
-function allowedTopLevelFor(label) {
+function allowedTopLevelFor(/** @type {string} */ label) {
   return label === "static" ? STATIC_ALLOWED_TOPLEVEL : STANDALONE_ALLOWED_TOPLEVEL;
 }
 
@@ -332,7 +331,7 @@ const REQUIRED_PAYLOAD_FILES = [
  * 某条产物内相对路径在 `src/` 这一格里是否被允许（祖先放行、叶子逐文件判）。
  * 与剔除侧的 `RUNTIME_SRC` 同源；`rel` 形如 `src` / `src/lib` / `src/lib/…/x.ts`。
  */
-function isAllowedSrcPath(rel) {
+function isAllowedSrcPath(/** @type {string} */ rel) {
   if (rel === "src") {
     return true;
   }
@@ -356,7 +355,8 @@ function isAllowedSrcPath(rel) {
  * `followLinks=true` 只在「必须有的」反向检查里用：运行时脚本经链接可达即算在位，
  * 这份产物本来就能跑起来。
  */
-function listFiles(dir, prefix, out, followLinks, seen) {
+// oxfmt-ignore
+function listFiles(/** @type {string} */ dir, /** @type {string} */ prefix, /** @type {string[]} */ out, /** @type {boolean} */ followLinks, /** @type {Set<string>} */ seen) {
   for (const name of fs.readdirSync(dir)) {
     const abs = path.join(dir, name);
     const rel = prefix ? `${prefix}/${name}` : name;
@@ -402,7 +402,7 @@ function listFiles(dir, prefix, out, followLinks, seen) {
 }
 
 /** 外层入口：`followLinks=false` 数产物自己的真内容，`true` 数「运行时可达的」。 */
-function collectFiles(dir, followLinks) {
+function collectFiles(/** @type {string} */ dir, /** @type {boolean} */ followLinks) {
   return listFiles(dir, "", [], followLinks, new Set([dir]));
 }
 
