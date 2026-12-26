@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 纯 Node 运行入口：不在 Next 的模块图上，也不经 tsx
 /**
  * standalone 桌包的运行入口（P3 §5 · ISSUE #1216）。
  *
@@ -25,7 +24,7 @@
  *
  * 用法（由壳调用，不是人敲的命令）：PORT=<端口> node scripts/standalone-runtime.mjs
  */
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { spawnSync } from "node:child_process";
@@ -66,10 +65,12 @@ const HOST_SUPERVISOR_ENTRY = resolveSpawnTarget(
   "执行器宿主监督者入口",
 );
 
+/** @param {string} message */
 function line(message) {
   process.stdout.write(`[standalone-runtime] ${message}\n`);
 }
 
+/** @param {string} message @returns {never} */
 function fail(message) {
   process.stderr.write(`[ERROR] ${message}\n`);
   process.exit(1);
@@ -83,6 +84,10 @@ function fail(message) {
  *  `stamp` 由调用方给**一次**：server 日志、宿主日志与 `COMFYAPP_HOST_BOOT_ID` 必须
  *  是同一个值，否则「按 boot id 跨进程 grep」这条既有能力在桌包里就断了（两次
  *  `runStamp()` 跨秒就会给出不同的值，而这种错配只在日志里看得见）。 */
+/**
+ * @param {string} stamp
+ * @param {string} dataDir
+ */
 function openServerLogFiles(stamp, dataDir) {
   const dir = path.join(dataDir, "log", "current", "nextjs");
   mkdirSync(dir, { recursive: true });
@@ -97,6 +102,10 @@ function openServerLogFiles(stamp, dataDir) {
  *  + 保留 5 份）。不接进本入口的输出流：宿主是 pino 中文日志，经壳的 shell 插件再落
  *  一次会与控制台编码打架（launcher 那份注释里记的就是这个），而且它的逐 tick 输出
  *  会淹没入口自己的 boot 行。 */
+/**
+ * @param {string} stamp
+ * @param {string} dataDir
+ */
 function openHostLogFiles(stamp, dataDir) {
   const dir = path.join(dataDir, "log", "current", "services");
   mkdirSync(dir, { recursive: true });
@@ -109,6 +118,7 @@ function openHostLogFiles(stamp, dataDir) {
 
 /** 回收一棵树：走命令行入口而不是在这里拼 `taskkill` / `process.kill`（硬规则 3）。
  *  默认等待结果，`via` 落日志——「打了命令、退出 0、进程还在」是这类兜底最坏的形态。 */
+/** @param {number | undefined} pid */
 function reapTree(pid) {
   if (!pid) {
     return;
@@ -136,6 +146,13 @@ function reapTree(pid) {
  *  壳进程继承下来的环境变量（载荷不含 `.env`，硬规则 17），不另造文件开关或库开关——
  *  多一个来源就是多一处会与人对不上的判决，而「Next 以为 host、host 跑成骨架」这类
  *  错配历史上已经吃过（executor-mode.mjs 模块头记着）。 */
+/**
+ * @param {NodeJS.ProcessEnv} childEnv
+ * @param {string} stamp
+ * @param {string} dataDir
+ * @param {{mode: string, unknown: string | null, shouldSpawn: boolean}} plan
+ * @param {string} [bootId]
+ */
 function spawnExecutorHost(childEnv, stamp, dataDir, plan, bootId = stamp) {
   /* 开关判决由调用方按桌包默认值（host）算一次并同步写进 server 的 childEnv：
    * 两处各判一次会出现「server 写 inline 行、宿主按 host 等」的错配。
@@ -186,11 +203,15 @@ function main() {
     fail(`standalone payload has no server.js next to this entry: ${SERVER}`);
   }
   const port = Number.parseInt(String(process.env.PORT ?? ""), 10);
+  /** @type {NodeJS.ProcessEnv} */
   let childEnv;
   try {
-    childEnv = buildStandaloneRuntimeEnv({ appRoot: APP_ROOT, port, dataDir: APP_DATA_DIR });
+    childEnv = /** @type {NodeJS.ProcessEnv} */ (
+      buildStandaloneRuntimeEnv({ appRoot: APP_ROOT, port, dataDir: APP_DATA_DIR })
+    );
   } catch (error) {
-    fail(`cannot assemble runtime env: ${error?.message ?? error}`);
+    const msg = error instanceof Error ? error.message : String(error);
+    fail(`cannot assemble runtime env: ${msg}`);
   }
   /* 桌包默认 host（不设开关 = host）；显式 `inline` 或空串回退。判决只算一次，
    * 归一化值同时写进 server 与宿主的 env，避免两侧归属分叉。 */
@@ -208,7 +229,8 @@ function main() {
         : `schema ready tables=${schema.tablesAfter}`,
     );
   } catch (error) {
-    fail(`schema bootstrap failed: ${error?.message ?? error}`);
+    const msg = error instanceof Error ? error.message : String(error);
+    fail(`schema bootstrap failed: ${msg}`);
   }
   const stamp = runStamp();
   const { stdoutFile, stderrFile } = openServerLogFiles(stamp, APP_DATA_DIR);
@@ -226,6 +248,7 @@ function main() {
   });
   line(`boot pid=${process.pid} server=${server.pid ?? "?"} port=${port} appRoot=${APP_ROOT}`);
   let closing = false;
+  /** @type {ReturnType<typeof setTimeout> | null} */
   let hostRestartTimer = null;
   let hostGeneration = 0;
   const spawnHostSupervisor = () => {
@@ -238,57 +261,65 @@ function main() {
     const parsed = Number.parseInt(process.env.COMFYAPP_HOST_RESTART_DELAY_MS ?? "", 10);
     return Number.isFinite(parsed) && parsed >= 0 ? parsed : 1000;
   };
+  /** @param {import('node:child_process').ChildProcess | null} child */
   const watchHost = (child) => {
     if (!child) {
       return;
     }
-    child.on("exit", (code, signal) => {
-      if (host === child) {
-        host = null;
-      }
-      if (closing) {
-        return;
-      }
-      /* 监督者本身退出（极少数：被误杀）时由入口再拉起一层；宿主本体退出由监督者
-       * 负责重启。保留「不降级」：host 归属行永远由 host 片接手，不退回 inline。 */
-      const delayMs = restartHostDelayMs();
-      /* 监督者被外部硬杀时宿主可能仍在跑：先用 PID 文件把遗留树收掉，避免
-       * 重新拉起监督者后出现两个宿主（同一 shard 只允许一个）。 */
-      const pidFile = path.join(
-        APP_DATA_DIR,
-        "log",
-        "current",
-        "services",
-        "executor-host-child.pid",
-      );
-      try {
-        const stalePid = Number.parseInt(fs.readFileSync(pidFile, "utf8").trim(), 10);
-        if (Number.isInteger(stalePid) && stalePid > 0) {
-          reapTree(stalePid);
+    child.on(
+      "exit",
+      (/** @type {number | null} */ code, /** @type {NodeJS.Signals | null} */ signal) => {
+        if (host === child) {
+          host = null;
         }
-        fs.rmSync(pidFile, { force: true });
-      } catch {
-        /* 没有 PID 文件说明宿主已随监督者一起退出 */
-      }
-      line(
-        `host supervisor exited code=${code ?? "null"} signal=${signal ?? "null"} ` +
-          `（server 继续运行；${delayMs}ms 后重启监督者，宿主日志见上面 host pid= 那行）`,
-      );
-      hostRestartTimer = setTimeout(() => {
-        hostRestartTimer = null;
         if (closing) {
           return;
         }
-        host = spawnHostSupervisor();
-        watchHost(host);
-      }, delayMs);
-    });
-    child.on("error", (err) => {
+        /* 监督者本身退出（极少数：被误杀）时由入口再拉起一层；宿主本体退出由监督者
+         * 负责重启。保留「不降级」：host 归属行永远由 host 片接手，不退回 inline。 */
+        const delayMs = restartHostDelayMs();
+        /* 监督者被外部硬杀时宿主可能仍在跑：先用 PID 文件把遗留树收掉，避免
+         * 重新拉起监督者后出现两个宿主（同一 shard 只允许一个）。 */
+        const pidFile = path.join(
+          APP_DATA_DIR,
+          "log",
+          "current",
+          "services",
+          "executor-host-child.pid",
+        );
+        try {
+          const stalePid = Number.parseInt(readFileSync(pidFile, "utf8").trim(), 10);
+          if (Number.isInteger(stalePid) && stalePid > 0) {
+            reapTree(stalePid);
+          }
+          rmSync(pidFile, { force: true });
+        } catch {
+          /* 没有 PID 文件说明宿主已随监督者一起退出 */
+        }
+        line(
+          `host supervisor exited code=${code ?? "null"} signal=${signal ?? "null"} ` +
+            `（server 继续运行；${delayMs}ms 后重启监督者，宿主日志见上面 host pid= 那行）`,
+        );
+        hostRestartTimer = setTimeout(() => {
+          hostRestartTimer = null;
+          if (closing) {
+            return;
+          }
+          host = spawnHostSupervisor();
+          watchHost(host);
+        }, delayMs);
+      },
+    );
+    child.on("error", (/** @type {Error} */ err) => {
       line(`host spawn error: ${err.message}`);
     });
   };
   watchHost(host);
 
+  /**
+   * @param {string} reason
+   * @param {number} exitCode
+   */
   const close = (reason, exitCode) => {
     if (closing) {
       return;
@@ -312,13 +343,16 @@ function main() {
     process.exit(exitCode);
   };
 
-  server.on("error", (err) => {
+  server.on("error", (/** @type {Error} */ err) => {
     fail(`server failed to start: ${err.message}`);
   });
-  server.on("exit", (code, signal) => {
-    // server 走了这个入口就没有存在的理由：退出码原样上抛，壳据此写它的失败出口。
-    close(`server exited code=${code ?? "null"} signal=${signal ?? "null"}`, code ?? 1);
-  });
+  server.on(
+    "exit",
+    (/** @type {number | null} */ code, /** @type {NodeJS.Signals | null} */ signal) => {
+      // server 走了这个入口就没有存在的理由：退出码原样上抛，壳据此写它的失败出口。
+      close(`server exited code=${code ?? "null"} signal=${signal ?? "null"}`, code ?? 1);
+    },
+  );
   for (const sig of ["SIGTERM", "SIGINT", "SIGBREAK"]) {
     process.on(sig, () => {
       close(`signal ${sig}`, 0);

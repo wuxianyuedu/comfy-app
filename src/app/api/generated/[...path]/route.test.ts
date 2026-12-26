@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { Readable } from "node:stream";
+import type * as NodeFs from "node:fs";
 
 const {
   stat,
@@ -43,7 +44,10 @@ const {
   auditDeniedMock: vi.fn(),
 }));
 
-vi.mock("fs", () => ({ promises: { stat, open }, createReadStream }));
+vi.mock("fs", async (importOriginal) => {
+  const actual = await importOriginal<typeof NodeFs>();
+  return { ...actual, promises: { stat, open }, createReadStream };
+});
 vi.mock("~/server/auth/request-user", () => ({
   requireRequestUser: userMock,
 }));

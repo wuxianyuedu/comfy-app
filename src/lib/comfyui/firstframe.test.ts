@@ -10,6 +10,7 @@
  * `/api/tasks/[id]/stream` 的轮询同源。
  */
 import path from "node:path";
+import type * as NodeFs from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type ProgressRow = {
@@ -54,7 +55,10 @@ vi.mock("~/lib/workshop/workflow-run.server", () => ({
 }));
 vi.mock("~/lib/comfyui/enqueue", () => ({ cancelTask: mocks.cancelTask }));
 vi.mock("./client", () => ({ uploadImage: mocks.upload }));
-vi.mock("fs", () => ({ promises: { readFile: mocks.readFile } }));
+vi.mock("fs", async (importOriginal) => {
+  const actual = await importOriginal<typeof NodeFs>();
+  return { ...actual, promises: { readFile: mocks.readFile } };
+});
 
 import { isRecord } from "~/lib/is-record";
 import { generatedRoot } from "~/lib/media/output-paths";
