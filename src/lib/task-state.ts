@@ -41,6 +41,11 @@ export function isActiveTaskStatus(status: string | null | undefined): boolean {
   return !isTerminalTaskStatus(status);
 }
 
+/** 可单条重试的终态：服务端重试端点只认失败与超时，已取消不在此列。 */
+export function isRetryableTaskStatus(status: string | null | undefined): boolean {
+  return status === "FAILED" || status === "TIMEOUT";
+}
+
 /* ── SSE state 帧的 status 判据（#4606）────────────────────────────────
  * `/api/tasks/[id]/stream` 的 state 帧除了回放 DB 行状态（QUEUED / RUNNING /
  * SUCCEEDED / FAILED / CANCELLED），还有两个**只在帧上出现**的值：
