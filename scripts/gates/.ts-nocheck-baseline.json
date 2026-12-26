@@ -145,11 +145,6 @@
       "reason": "UI 基元复用判据的**文本引擎**（被 check-ui-primitives.cjs require，自己不判成败）"
     },
     {
-      "path": "scripts/ui-primitives/ui-primitives-scope.cjs",
-      "kind": "判据执行者",
-      "reason": "UI 基元判据的**扫描面与豁免层**（扫描根 / 目录与文件豁免 / 档位 / 硬闸清单）"
-    },
-    {
       "path": "scripts/gates/check-cn-lost-classes-parts.cjs",
       "kind": "判据执行者",
       "reason": "类串丢失判据的扫描分片：由 check-cn-lost-classes.cjs 静态 require，本身不判成败"
