@@ -36,24 +36,20 @@ export const AssetLibraryToolbar = ({
           value={c.q}
         />
       </div>
-      {c.scope === "public" ? (
-        <Button
-          disabled={c.uploading}
-          onClick={onOpenUpload}
-          size="xs"
-          type="button"
-          variant="outline"
-        >
-          <Upload className="size-4" data-icon="inline-start" />
-          {c.uploading ? "上传中…" : "上传文件"}
-        </Button>
-      ) : (
-        <span className="text-ink-fainter text-2xs">项目资产请从历史页加入</span>
-      )}
+      <Button
+        disabled={c.uploading}
+        onClick={onOpenUpload}
+        size="xs"
+        type="button"
+        variant="outline"
+      >
+        <Upload className="size-4" data-icon="inline-start" />
+        {c.uploading ? "上传中…" : "上传文件"}
+      </Button>
       {/* 拖拽区在右上角留一句提示，空态另有主按钮（同一入口）。 */}
-      {c.scope === "public" && (
-        <span className="text-ink-fainter text-2xs">也可把图片拖进本页</span>
-      )}
+      <span className="text-ink-fainter text-2xs">
+        {c.scope === "public" ? "也可把图片拖进本页" : "拖入后可选归属与所属项目"}
+      </span>
       {/* 大小滑块跟着工具栏走：它不再浮在右下角与执行总控抢位置，
           窄屏换行时仍靠 ml-auto 贴右。 */}
       {/* 「选择已加载的 N 份」而非「全选当前筛选」：c.items 是本页已加载的一份

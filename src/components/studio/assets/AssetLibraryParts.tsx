@@ -27,14 +27,12 @@ export const AssetListErrorState = ({ error, onRetry }: { error: string; onRetry
 
 /** 资产列表「无数据」那一格的两档（相关记录）：错误优先，回落到既有空态。 */
 export const AssetListStates = ({
-  canUpload,
   empty,
   error,
   onOpenHistory,
   onRetry,
   onUpload,
 }: {
-  canUpload: boolean;
   empty: { hint: string; title: string };
   error: string | null;
   onOpenHistory?: () => void;
@@ -48,12 +46,10 @@ export const AssetListStates = ({
     <EmptyState
       action={
         <div className="flex flex-wrap items-center justify-center gap-2">
-          {canUpload && (
-            <Button onClick={onUpload} size="sm" type="button">
-              <Upload className="size-4" data-icon="inline-start" />
-              上传文件
-            </Button>
-          )}
+          <Button onClick={onUpload} size="sm" type="button">
+            <Upload className="size-4" data-icon="inline-start" />
+            上传文件
+          </Button>
           {onOpenHistory !== undefined && (
             <Button onClick={onOpenHistory} size="sm" type="button" variant="outline">
               去历史页挑结果
