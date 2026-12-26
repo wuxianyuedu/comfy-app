@@ -162,6 +162,7 @@ describe("pickTitle 的接线：违规当场退 2，不往下走", () => {
   });
 
   it("带号碎片不在标题认领里 ⇒ pickTitle 当场退 2（不走到 SKIPPED 补关）", () => {
+    const ticket = 7162;
     const exitSpy = vi.spyOn(process, "exit").mockImplementation(() => {
       throw new Error("process.exit 哨兵");
     });
@@ -172,11 +173,11 @@ describe("pickTitle 的接线：违规当场退 2，不往下走", () => {
         log: (s: string) => lines.push(s),
         baseRef: null,
         explicit: "fix(sentry): release 取 git sha",
-        ticketNumbers: [7162],
+        ticketNumbers: [ticket],
       }),
     ).toThrow("process.exit 哨兵");
     expect(exitSpy).toHaveBeenCalledWith(2);
-    expect(lines.some((l) => l.includes(`#${7162}`))).toBe(true);
+    expect(lines.some((l) => l.includes(`#${ticket}`))).toBe(true);
     exitSpy.mockRestore();
   });
 
