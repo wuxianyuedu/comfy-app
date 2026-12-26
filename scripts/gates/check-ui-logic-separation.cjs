@@ -29,7 +29,7 @@ const ROOT = path.resolve(__dirname, "../..");
 
 /* ── 扫描范围 ────────────────────────────────────────────── */
 
-function walk(dir, out = []) {
+function walk(/** @type {string} */ dir, /** @type {string[]} */ out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) {
@@ -43,7 +43,7 @@ function walk(dir, out = []) {
   }
   return out;
 }
-const rel = (p) =>
+const rel = (/** @type {string} */ p) =>
   p
     .split(path.sep)
     .join("/")
@@ -62,18 +62,19 @@ const RATCHET_EXCLUDE = [
 /** 硬规则作用域：全部源码。 */
 const HARD_DIRS = ["src"];
 
-const isTest = (r) => /\.test\.[cm]?[jt]sx?$/.test(r) || r.includes("/__tests__/");
+const isTest = (/** @type {string} */ r) =>
+  /\.test\.[cm]?[jt]sx?$/.test(r) || r.includes("/__tests__/");
 
 /* ── 指标 ────────────────────────────────────────────────── */
 
 const COUNT_RULES = {
   S1: {
     label: "视图内裸 fetch()（应下沉到 lib/<domain>-api.ts 或 hooks/）",
-    count: (t) => (t.match(/\bfetch\s*\(/g) ?? []).length,
+    count: (/** @type {string} */ t) => (t.match(/\bfetch\s*\(/g) ?? []).length,
   },
   S2: {
     label: "视图内 vanillaApi.*（应经 controller hook 暴露 action）",
-    count: (t) => (t.match(/\bvanillaApi\s*\./g) ?? []).length,
+    count: (/** @type {string} */ t) => (t.match(/\bvanillaApi\s*\./g) ?? []).length,
   },
   S3: {
     label: "视图内 tRPC 取数（应经 controller hook 暴露数据）",
@@ -82,7 +83,7 @@ const COUNT_RULES = {
      * 只认旧字样的话，闸会**静默失明**（新形状 `trpc.x.y.queryOptions(...)` 一条都不计）。
      * 所以两种形状并列表述：classic 的 hook 字样 + 新集成的 options 工厂。
      * 换集成时若忘了改这里，`check-ui-logic-separation` 会一路零违规，什么都拦不住。 */
-    count: (t) =>
+    count: (/** @type {string} */ t) =>
       (
         t.match(
           /\bapi\s*\.[A-Za-z0-9_]+\s*\.[A-Za-z0-9_]+\s*\.(?:useQuery|useMutation|useInfiniteQuery|useSubscription)\b|(?<![A-Za-z0-9_])(?:queryOptions|mutationOptions|infiniteQueryOptions|subscriptionOptions|queryFilter)\s*\(/g,
@@ -94,15 +95,18 @@ const COUNT_RULES = {
 const HINT_RULES = {
   S4: {
     label: "视图内内联 async 事件处理器（多数属纯 UI 交互，人工判断是否下沉）",
-    count: (t) => (t.match(/=\s*async\s*\(/g) ?? []).length,
+    count: (/** @type {string} */ t) => (t.match(/=\s*async\s*\(/g) ?? []).length,
   },
 };
 
 /* ── 采集 ────────────────────────────────────────────────── */
 
 function collect() {
+  /** @type {Record<string, Record<string, number>>} */
   const ratchet = {}; // rel -> { S1: n, S2: n, S3: n }
+  /** @type {Record<string, Record<string, number>>} */
   const hints = {}; // rel -> { S4: n }
+  /** @type {string[]} */
   const hard = [];
 
   for (const dir of RATCHET_DIRS) {
@@ -181,7 +185,7 @@ function collect() {
   return { ratchet, hints, hard };
 }
 
-function total(map) {
+function total(/** @type {Record<string, Record<string, number>>} */ map) {
   let n = 0;
   for (const v of Object.values(map)) {
     for (const c of Object.values(v)) {
@@ -203,11 +207,14 @@ const now = collect();
 const problems = [...now.hard];
 for (const [file, counts] of Object.entries(now.ratchet)) {
   for (const [id, n] of Object.entries(counts)) {
-    problems.push(`${id}（${COUNT_RULES[id].label}）→ ${file}（${n} 处）`);
+    const rule = Object.entries(COUNT_RULES).find(([k]) => k === id)?.[1];
+    problems.push(`${id}（${rule?.label ?? id}）→ ${file}（${n} 处）`);
   }
 }
 
-const hintLines = Object.entries(now.hints).map(([r, c]) => `  ${r}（内联 async ${c.S4} 处）`);
+const hintLines = Object.entries(now.hints).map(
+  ([r, c]) => `  ${r}（内联 async ${c["S4"] ?? 0} 处）`,
+);
 
 /* 判决行只有一处出处（`scripts/ci/ci-log.mjs`，ISSUE #2506）。提示行留在判决**之前** ——
  * 它讲的是「不计入的那些」，排在红之后会被读成「也是这次要修的东西」。 */
