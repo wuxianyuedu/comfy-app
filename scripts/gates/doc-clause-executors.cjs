@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- `doc:check` 的第三条判据（由 check-doc-references.cjs 调用）：条款要么点名在盘执行者，要么标「仅评审」并进清单
 /**
  * doc-clause-executors.cjs —— 「规范里的数字条款必须有执行者」（规范 19 章 §19.2 第 5 条）。
  *
@@ -42,7 +41,7 @@ const REVIEW_MARKER = "仅评审";
 const HEADING_RE = /^#{1,6}\s+(?<text>.+)$/;
 
 /** 标题 → 节键：编号标题取编号（`### 12.18 …` → `12.18`），无编号取标题全文。 */
-function sectionKey(headingText) {
+function sectionKey(/** @type {string} */ headingText) {
   const m = /^§?(?<num>\d+(?:\.\d+)*)/.exec(headingText.trim());
   return m?.groups?.num ?? headingText.trim();
 }
@@ -56,22 +55,23 @@ function extractClauses(doc, text) {
   const out = [];
   let section = "";
   for (let i = 0; i < lines.length; i += 1) {
-    const head = HEADING_RE.exec(lines[i]);
+    const line = lines[i] ?? "";
+    const head = HEADING_RE.exec(line);
     if (head) {
       section = sectionKey(head.groups?.text ?? "");
       continue;
     }
-    const m = CLAUSE_HEAD_RE.exec(lines[i]);
+    const m = CLAUSE_HEAD_RE.exec(line);
     if (!m) {
       continue;
     }
     const para = [];
     let j = i;
-    while (j < lines.length && lines[j].trim() !== "" && !HEADING_RE.test(lines[j])) {
-      para.push(lines[j]);
+    while (j < lines.length && (lines[j] ?? "").trim() !== "" && !HEADING_RE.test(lines[j] ?? "")) {
+      para.push(lines[j] ?? "");
       j += 1;
     }
-    out.push({ doc, section, line: i + 1, kind: m.groups?.kind ?? "", text: para.join("\n") });
+    out.push({ doc, section, line: i + 1, kind: m?.groups?.kind ?? "", text: para.join("\n") });
     i = j - 1;
   }
   return out;
@@ -82,13 +82,22 @@ function extractClauses(doc, text) {
  * @param {{ sources: Array<{doc: string, text: string}>, ledger: unknown, existsFn: (rel: string) => boolean }} input
  * @returns {string[]} 问题清单（空 = 通过）
  */
-function judgeClauses({ sources, ledger, existsFn }) {
+function judgeClauses(
+  /** @type {{ sources: Array<{doc: string, text: string}>, ledger: any, existsFn: (rel: string) => boolean }} */ {
+    sources,
+    ledger,
+    existsFn,
+  },
+) {
   const problems = [];
   const clauses = Array.isArray(ledger?.clauses) ? ledger.clauses : [];
-  const key = (doc, section) => `${doc}::${section}`;
-  const ledgerByKey = new Map(clauses.map((e) => [key(e?.doc, e?.section), e]));
+  const key = (/** @type {string} */ doc, /** @type {string} */ section) => `${doc}::${section}`;
+  const ledgerByKey = new Map(
+    clauses.map((/** @type {any} */ e) => [key(String(e?.doc ?? ""), String(e?.section ?? "")), e]),
+  );
   const matched = new Set();
-  for (const src of sources) {
+  const srcs = /** @type {Array<{doc: string, text: string}>} */ (sources);
+  for (const src of srcs) {
     for (const clause of extractClauses(src.doc, src.text)) {
       const paths = [...new Set([...clause.text.matchAll(EXECUTOR_PATH_RE)].map((m) => m[0]))];
       const live = paths.filter((p) => existsFn(p));
@@ -123,7 +132,7 @@ function judgeClauses({ sources, ledger, existsFn }) {
       matched.add(k);
     }
   }
-  for (const [k, entry] of ledgerByKey) {
+  for (const [k, entry] of /** @type {Map<string, any>} */ (ledgerByKey)) {
     if (matched.has(k)) {
       continue;
     }
@@ -155,7 +164,7 @@ function judgeLedgerGrowth({ baseCount, currentCount }) {
 }
 
 /** 合并基线上那本清单的条数；取不到 / 没这份文件（本仓还没立账）⇒ null（不误伤）。 */
-function baseLedgerCount(root, baseRef) {
+function baseLedgerCount(/** @type {string} */ root, /** @type {string} */ baseRef) {
   const res = spawnSync("git", ["show", `${baseRef}:${LEDGER_REL}`], {
     cwd: root,
     encoding: "utf8",
@@ -186,6 +195,7 @@ function checkClauseExecutors(problems) {
     );
     return;
   }
+  /** @type {any} */
   let ledger;
   try {
     ledger = JSON.parse(fs.readFileSync(ledgerAbs, "utf8"));
