@@ -365,7 +365,7 @@ function main(io = {}) {
   const dropped = [];
   for (const [rel, codes] of Object.entries(baseline.files ?? {})) {
     for (const [code, base] of Object.entries(codes)) {
-      const n = cur.files?.[rel]?.[code] ?? 0;
+      const n = cur.files[rel]?.[code] ?? 0;
       if (n < base) {
         dropped.push(`  ${rel} ${code}: ${base} → ${n}`);
       }
