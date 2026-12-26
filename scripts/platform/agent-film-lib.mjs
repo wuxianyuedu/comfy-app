@@ -98,7 +98,7 @@ export function parseArgs(argv) {
     newPrompt: "",
   };
   for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
+    const a = argv[i] ?? "";
     const next = () => argv[++i] ?? "";
     switch (a) {
       case "--url": {
@@ -188,9 +188,6 @@ export function parseArgs(argv) {
         break;
       }
       default: {
-        if (a === undefined) {
-          break;
-        }
         if (parseRunOptionArg(opts, a, next) || parseReviewArg(opts, a, next)) {
           break;
         }
