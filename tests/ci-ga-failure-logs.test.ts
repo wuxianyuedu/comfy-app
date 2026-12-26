@@ -24,6 +24,7 @@ import {
   renderLogReadout,
 } from "../scripts/ci/ci-ga-failure-logs.mjs";
 import { FAILED_JOB_CONCLUSIONS } from "../scripts/ci/ci-ga-logs-relay.mjs";
+import { GA_7402_LOG } from "./helpers/ga-daily-failure-fixtures";
 
 const GH_REPO = "wuxianyuedu/comfy-app";
 const RUN_ID = "43014176820";
@@ -241,6 +242,49 @@ describe("每日档取红对齐 PR 档（API 文档自检样本）", () => {
     });
     const body = readout({ text: GA_7491_LOG });
     expect(body).toContain("失败 step：Run node scripts/gates/check-docs-api.cjs");
+  });
+});
+
+describe("每日档现场形状：噪声在前、断言在尾", () => {
+  it("关键行包含 Playwright 断言族，不含 git 分支与 DDL 列名", () => {
+    const keys = extractKeyLines(GA_7402_LOG).join("\n");
+    expect(keys).toContain("1) [chromium] › e2e/console-preset-layout.spec.ts");
+    expect(keys).toContain("Error: 第 1 个组头高 84.5px");
+    expect(keys).toContain("expect(received).toBeLessThan(expected)");
+    expect(keys).toContain("Expected: < 80");
+    expect(keys).toContain("Received:   84.5");
+    expect(keys).toContain(
+      "at /home/runner/work/comfy-app/comfy-app/e2e/console-preset-layout.spec.ts:49:74",
+    );
+    expect(keys).not.toContain("* [new branch]");
+    expect(keys).not.toContain("`error` text,");
+  });
+
+  it("超过名额的早段锚点不会挤掉尾部真实断言（从日志尾向前取）", () => {
+    const stale = Array.from(
+      { length: 20 },
+      (_, i) => `2026-12-24T22:08:00.0000000Z     Error: stale baseline ${String(i)}`,
+    );
+    const keys = extractKeyLines([...stale, GA_7402_LOG].join("\n")).join("\n");
+    expect(keys).toContain("Error: 第 1 个组头高 84.5px");
+    expect(keys).toContain("Received:   84.5");
+    expect(keys).not.toContain("Error: stale baseline 0");
+  });
+
+  it("失败窗口剥掉 env 头与下一步，关键行不把噪声写进正文", () => {
+    const win = failureLines(GA_7402_LOG);
+    const joined = win.lines.join("\n");
+    expect(joined).toContain("Error: 第 1 个组头高 84.5px");
+    expect(joined).toContain("Received:   84.5");
+    expect(joined).not.toContain("SKIP_ENV_VALIDATION");
+    expect(joined).not.toContain("dmesg");
+    expect(joined).not.toContain("* [new branch]");
+    const body = readout({ text: GA_7402_LOG });
+    const keySection = body.split("### 疑似关键行")[1]?.split("### 失败注解")[0] ?? "";
+    expect(keySection).toContain("Error: 第 1 个组头高 84.5px");
+    expect(keySection).toContain("Received:   84.5");
+    expect(keySection).not.toContain("* [new branch]");
+    expect(keySection).not.toContain("`error` text,");
   });
 });
 

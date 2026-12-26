@@ -23,137 +23,22 @@ import {
   titleKey,
 } from "../scripts/ci/ci-ga-daily-failure-issue.mjs";
 
-/** 请求的 init 只用到 `method` / `body`（其余头由实现自己加，用例不判它们）。 */
-type Init = { body?: string; method?: string };
-
-/** 假 fetch —— 与 `FetchLike` 同形：给 URL 与 init，回一个「够用的应答」。 */
-type FetchLike = (url: string, init?: Init) => Promise<ResponseLike>;
-
-/** 应答只给实现真会读的四个面：`ok` / `status` / `headers.get` / `text()`。 */
-type ResponseLike = {
-  headers: { get: (name: string) => string | null };
-  json: () => Promise<unknown>;
-  ok: boolean;
-  status: number;
-  text: () => Promise<string>;
-};
-
-/**
- * 一次应答的最小形状。`cnbCall` / `ghGet` 读的是 `res.text()` 再自行 `JSON.parse`
- * （它们要据正文判断失败类别），所以三种读法都要给：少一个就落进「读不到」分支，
- * 用例会以为实现没写。
- */
-function res(status: number, json: unknown, headers: Record<string, string> = {}): ResponseLike {
-  const text = json === null ? "" : JSON.stringify(json);
-  return {
-    headers: { get: (name: string) => headers[name.toLowerCase()] ?? null },
-    json: () => Promise.resolve(json),
-    ok: status >= 200 && status < 300,
-    status,
-    text: () => Promise.resolve(text),
-  };
-}
-
-/**
- * 读一份 JSON 正文里本文件关心的两个字符串字段（`title` / `priority` / `body`）。
- * 刻意不做类型断言：`JSON.parse` 给的是 any，逐字段按 `typeof` 收窄就没有 any 往外流。
- */
-function readFields(
-  raw: string | undefined,
-  keys: Array<string>,
-): Record<string, string | undefined> {
-  const parsed: unknown = JSON.parse(raw ?? "{}");
-  const out: Record<string, string | undefined> = {};
-  if (typeof parsed !== "object" || parsed === null) {
-    return out;
-  }
-  for (const key of keys) {
-    const value: unknown = Reflect.get(parsed, key);
-    if (typeof value === "string") {
-      out[key] = value;
-    }
-  }
-  return out;
-}
-
-const RUN_ID = "1234567890";
-const SHA = "abcdef0123456789";
-const GH_REPO = "wuxianyuedu/comfy-app";
-const SLUG = "moon-read/comfy-app-t3";
-
-/** jobs API 的应答：只给结论，不给日志（脚本也不读日志）。 */
-function jobsJson(steps: Array<{ conclusion: string; name: string; status?: string }>) {
-  return { jobs: [{ steps }] };
-}
-
-/**
- * 一路假 fetch：`gh` 是 GitHub 侧的全部应答，`cnb` 是 CNB 侧的。
- * 记下每一次调用，用例据此判「零写入」。
- */
-function fakeFetch(opts: {
-  cnb?: (method: string, path: string, init: Init) => ResponseLike;
-  gh?: (path: string) => ResponseLike;
-}) {
-  const calls: Array<string> = [];
-  const ghFetch: FetchLike = (url) => {
-    const path = new URL(url).pathname;
-    calls.push(`GH ${path}`);
-    const answer = opts.gh;
-    return Promise.resolve(answer ? answer(path) : res(500, { message: "no gh handler" }));
-  };
-  const cnbFetch: FetchLike = (url, init) => {
-    const method = (init?.method ?? "GET").toUpperCase();
-    const parsed = new URL(url);
-    const path = parsed.pathname + parsed.search;
-    calls.push(`CNB ${method} ${path}`);
-    const answer = opts.cnb;
-    return Promise.resolve(
-      answer ? answer(method, path, init ?? {}) : res(500, { message: "no cnb handler" }),
-    );
-  };
-  return { calls, ghFetch, cnbFetch };
-}
-
-/** 正常 CNB 侧：标签已在、无旧单、建单号从 3435 起、贴标签与回读都通。 */
-function cnbHappy() {
-  let created = 0;
-  return (method: string, path: string): ResponseLike => {
-    if (method === "GET" && path.startsWith(`/${SLUG}/-/labels`)) {
-      return res(200, [{ name: "提单人:ci-ga-daily" }]);
-    }
-    if (method === "GET" && path.startsWith(`/${SLUG}/-/issues`)) {
-      return res(200, []);
-    }
-    if (method === "POST" && path === `/${SLUG}/-/issues`) {
-      created += 1;
-      return res(201, { number: 3435 + created });
-    }
-    if (method === "POST" && path.endsWith("/labels")) {
-      return res(200, { ok: true });
-    }
-    if (method === "POST" && path.endsWith("/comments")) {
-      return res(200, { id: 1 });
-    }
-    return res(404, { message: `unexpected ${method} ${path}` });
-  };
-}
-
-function env(extra: Record<string, string> = {}) {
-  return {
-    GITHUB_TOKEN: "ghs_fake",
-    CNB_ISSUE_TOKEN: "cnb_fake",
-    GITHUB_REPOSITORY: GH_REPO,
-    GITHUB_RUN_ID: RUN_ID,
-    GITHUB_SHA: SHA,
-    CNB_REPO_SLUG: SLUG,
-    ...extra,
-  };
-}
-
-function logs() {
-  const lines: Array<string> = [];
-  return { lines, log: (s: string) => lines.push(s) };
-}
+import {
+  GH_REPO,
+  RUN_ID,
+  SHA,
+  SLUG,
+  cnbHappy,
+  env,
+  fakeFetch,
+  jobsJson,
+  logs,
+  readFields,
+  res,
+  type FetchLike,
+  type Init,
+  type ResponseLike,
+} from "./helpers/ga-daily-failure-fixtures";
 
 describe("failedStepsFromJobs", () => {
   it("只认 conclusion=failure 的格（skipped / success / in_progress 都不算红）", () => {

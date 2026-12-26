@@ -77,9 +77,6 @@ export function failedStepFromLog(text) {
     target = lines.length - 1;
   }
   let picked = runs[0];
-  if (!picked) {
-    return null;
-  }
   for (const run of runs) {
     if (run.index <= target) {
       picked = run;
@@ -138,9 +135,6 @@ export function gaFailureWindow(text) {
     target = lines.length - 1;
   }
   let stepStart = runStarts[0];
-  if (stepStart === undefined) {
-    return fallback;
-  }
   for (const index of runStarts) {
     if (index <= target) {
       stepStart = index;
@@ -187,8 +181,14 @@ function keyLineText(line) {
 
 /**
  * 抽关键行并保留原日志行号。判据**复用 PR 档的 `stageLogExcerpt`**（锚点优先、
- * 噪声降级）：GA 自己的 `[红]` 结论与 `##[error]` 注解会补进清单，通用注解不把
- * 其他真实错误行挤掉；git 分支输出、源码里的 `error` 字样不再命中。
+ * 噪声降级），并开启断言族强形态（`Error:` / `Expected:` / `Received:` /
+ * `expect(received)` / Playwright `1) …` 块头 / `at file:line`）。GA 自己的 `[红]`
+ * 结论与 `##[error]` 注解会补进清单，通用注解不把其他真实错误行挤掉；git 分支输出、
+ * 源码里的 `error` 字样不再命中。
+ *
+ * **从日志尾向前取**：失败块与最终断言通常在日志尾部，尾部优先能保证名额先给真正
+ * 红的那一块；文本去重后保留最靠后的同一行（重试块里的重复断言只留一份），最后按
+ * 行号升序排回阅读顺序。
  *
  * @param {string} text 已脱敏/已归一的日志正文
  * @param {number} [limit] 最多几条
@@ -197,7 +197,10 @@ function keyLineText(line) {
 export function keyLineReadout(text, limit = MAX_KEY_LINES) {
   const normalized = normalizeGaDisplayText(text);
   const lines = normalized.split("\n");
-  const excerpt = stageLogExcerpt(normalized, { maxFailureLines: limit });
+  const excerpt = stageLogExcerpt(normalized, {
+    includeAssertionAnchors: true,
+    maxFailureLines: Number.MAX_SAFE_INTEGER,
+  });
   /** @type {Map<number, {line: number, text: string}>} */
   const byLine = new Map();
   for (const item of excerpt.failure) {
@@ -216,21 +219,34 @@ export function keyLineReadout(text, limit = MAX_KEY_LINES) {
       }
     }
   });
+  /** @type {Set<string>} */
+  const seen = new Set();
+  const candidates = [...byLine.values()]
+    .sort((a, b) => b.line - a.line)
+    .filter((item) => {
+      const signature = item.text.trim();
+      if (signature === "" || seen.has(signature)) {
+        return false;
+      }
+      seen.add(signature);
+      return true;
+    });
   /** @type {Array<{line: number, text: string}>} */
-  const kept = [];
+  const selected = [];
   let bytes = 0;
-  for (const item of [...byLine.values()].sort((a, b) => a.line - b.line)) {
-    if (kept.length >= limit) {
+  for (const item of candidates) {
+    if (selected.length >= limit) {
       break;
     }
     const formatted = `L${String(item.line)} ${item.text}`;
     const cost = Buffer.byteLength(formatted, "utf8") + 1;
     if (bytes + cost > KEY_LINES_BUDGET) {
-      break;
+      continue;
     }
-    kept.push(item);
+    selected.push(item);
     bytes += cost;
   }
+  const kept = selected.sort((a, b) => a.line - b.line);
   return { anchored: excerpt.anchored, demoted: excerpt.demoted, lines: kept };
 }
 
@@ -243,4 +259,63 @@ export function keyLineReadout(text, limit = MAX_KEY_LINES) {
  */
 export function extractKeyLines(text, limit = MAX_KEY_LINES) {
   return keyLineReadout(text, limit).lines.map((item) => `L${String(item.line)} ${item.text}`);
+}
+
+/**
+ * 从日志里取正文首格要用的 30 秒简报：失败 step 命令 + 尾部块的关键行前几条。
+ * 先按全局上限拿到尾部去重后的完整清单（按行号升序），再取前 `limit` 条 ——
+ * 这样 Playwright 尾部断言块会同时给出 `Error:` / `Expected:` / `Received:`，而不是只看
+ * 最后三行（`at …` 与 `Process completed`）。
+ *
+ * @param {string} text 已脱敏/已归一的日志正文
+ * @param {number} [limit] 关键行最多几条
+ * @returns {{step: string | null, keyLines: string[], unavailable?: boolean}} 简报读数
+ */
+export function failureBrief(text, limit = 5) {
+  const step = failedStepFromLog(text);
+  const keyLines = keyLineReadout(text)
+    .lines.slice(0, limit)
+    .map((item) => `L${String(item.line)} ${item.text}`);
+  return { keyLines, step: step ? `Run ${step.command}` : null };
+}
+
+/**
+ * 用足够的反引号包住日志行：行内本身带反引号（如 `nextConfig.cacheComponents`）也不会破版。
+ *
+ * @param {string} text 单行文本
+ * @returns {string} Markdown 行内代码
+ */
+function markdownInlineCode(text) {
+  const longestRun = Array.from(text.matchAll(/`+/g), (m) => m[0].length).reduce(
+    (max, length) => Math.max(max, length),
+    0,
+  );
+  const fence = "`".repeat(longestRun + 1);
+  const pad = longestRun > 0 ? " " : "";
+  return `${fence}${pad}${text}${pad}${fence}`;
+}
+
+/**
+ * 把简报读数排成正文首格的几条 bullet（step + 关键行；取不到 / 未命中各有明示）。
+ *
+ * @param {{step: string | null, keyLines: string[], unavailable?: boolean}} brief 简报读数
+ * @returns {string[]} Markdown 行
+ */
+export function formatBriefLines(brief) {
+  /** @type {string[]} */
+  const lines = [];
+  if (brief.step) {
+    lines.push(`- 失败 step：\`${brief.step}\``);
+  }
+  if (brief.unavailable) {
+    lines.push("- 关键行：日志未取到，见下方「失败日志」读数与手工出口。");
+  } else if (brief.keyLines.length > 0) {
+    lines.push(`- 关键行（从日志尾部取前 ${String(brief.keyLines.length)} 条）：`);
+    for (const line of brief.keyLines) {
+      lines.push(`  - ${markdownInlineCode(line)}`);
+    }
+  } else {
+    lines.push("- 关键行：未自动识别到明显错误行，见下方失败窗口尾部 / 完整日志。");
+  }
+  return lines;
 }

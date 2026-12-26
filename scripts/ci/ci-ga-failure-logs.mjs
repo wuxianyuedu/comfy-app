@@ -64,6 +64,8 @@ import { PULL_BODY_LIMIT } from "../ship/ship-pull-body.mjs";
 export {
   extractKeyLines,
   failedStepFromLog,
+  failureBrief,
+  formatBriefLines,
   keyLineReadout,
   MAX_KEY_LINES,
   MAX_LINE_CHARS,
@@ -251,13 +253,13 @@ export function renderLogReadout(
       "",
       "### 怎么看（先看关键行，再看窗口尾部）",
       "",
-      "- 关键行命中门禁的 `[红]` 结论、失败锚点与 `##[error]` 注解；`失败注解` 只有 `Process completed with exit code 1` 时**真实根因通常在关键行或失败窗口里**。",
+      "- 关键行**从日志尾向前**取（失败块与最终断言通常在尾部），命中门禁的 `[红]` 结论、失败锚点与 `##[error]` 注解；`失败注解` 只有 `Process completed with exit code 1` 时**真实根因通常在关键行或失败窗口里**。",
       "- 失败窗口对准失败 step 的真实输出段（已去掉 step 的 env 头与下一步）；完整证据见附件/完整日志。",
       "",
     ];
     const keyBlock = keyLines.length
       ? [
-          "### 疑似关键行（自动提取，按出现顺序）",
+          "### 疑似关键行（自动提取，从日志尾部优先、按行号排列）",
           "",
           "```text",
           ...keyLines,
@@ -271,7 +273,7 @@ export function renderLogReadout(
             : []),
         ]
       : [
-          "### 疑似关键行（自动提取，按出现顺序）",
+          "### 疑似关键行（自动提取，从日志尾部优先、按行号排列）",
           "",
           "未自动识别到明显错误行（可直接看下方失败窗口尾部/完整日志）。",
           "",
