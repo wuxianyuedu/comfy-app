@@ -14,6 +14,7 @@ import { DocumentFrame } from "~/components/studio/shell/ViewContainer";
 import { RunControlBar } from "~/components/agent-run/RunControlBar";
 import type { WorkspaceView } from "../panels/NavItems";
 import { ProjectHomeStatus } from "./ProjectHomeStatus";
+import { ProjectPackageSection } from "./ProjectPackageSection";
 import { SeriesOrganizer } from "./SeriesOrganizer";
 import { useProjectHome } from "./hooks/use-project-home";
 
@@ -127,6 +128,9 @@ export const ProjectHomePage = ({ projectName, onNavigate, projectId }: ProjectH
           ))}
         </div>
       </section>
+
+      {/* ── 评审包 / 项目包：FR-TM-02 ───────────────────── */}
+      <ProjectPackageSection projectId={projectId} />
 
       {/* ── 系列归层：FR-SR-01/02（#2477）────────────────── */}
       <SeriesOrganizer projectId={projectId} />
