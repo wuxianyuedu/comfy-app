@@ -90,11 +90,6 @@
       "reason": "提交门槛脚本:软断言(expect.soft)的使用面(供 .githooks/pre-commit 调用)"
     },
     {
-      "path": "scripts/gates/check-standalone-contents.cjs",
-      "kind": "判据执行者",
-      "reason": "构建产物护栏（供 CI 在 `pnpm build` 之后调用）"
-    },
-    {
       "path": "scripts/gates/check-theme-colors.cjs",
       "kind": "判据执行者",
       "reason": "主题色扫描（供 .githooks/pre-commit 与 CI 调用）"
