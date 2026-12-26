@@ -26,7 +26,7 @@ export type RunAction =
   | { kind: "render_character_refs" }
   | { kind: "render_character_three_views" }
   | { kind: "plan_storyboard" }
-  | { kind: "render_images"; shotIds: Array<string> }
+  | { imageTier?: "draft" | "final"; kind: "render_images"; shotIds: Array<string> }
   | { kind: "review_shots"; shotIds: Array<string> }
   | { kind: "render_videos"; shotIds: Array<string> }
   | { kind: "render_film" };

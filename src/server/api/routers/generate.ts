@@ -59,6 +59,7 @@ export const generateRouter = createTRPCRouter({
       claimedBy: executorClaim,
       execPayload: tpl.rawJson,
       parentId: data.parentId ?? null,
+      priority: data.priority ?? 0,
     };
 
     /* 同一镜头同时至多一条进行中的生成任务（#3849/#4001，重复扣款形态）：统一走

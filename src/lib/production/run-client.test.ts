@@ -11,6 +11,7 @@ import {
   approveRun,
   autoselectShot,
   cancelRun,
+  fetchFarmStatus,
   fetchReviewCalibration,
   fetchRunStatus,
   pauseRun,
@@ -28,6 +29,7 @@ import {
   setHumanVerdict,
   setScriptHumanVerdict,
   startRun,
+  updateFarmQuota,
 } from "./run-client";
 
 vi.mock("~/trpc/vanilla", () => ({
@@ -54,6 +56,10 @@ vi.mock("~/trpc/vanilla", () => ({
       reviewCalibration: { query: vi.fn() },
       autoselectShot: { mutate: vi.fn() },
     },
+    farm: {
+      status: { query: vi.fn() },
+      setQuota: { mutate: vi.fn() },
+    },
   },
 }));
 
@@ -77,6 +83,8 @@ const setHumanRatingMutate = vi.mocked(vanillaApi.run.setHumanRating.mutate);
 const setScriptHumanVerdictMutate = vi.mocked(vanillaApi.run.setScriptHumanVerdict.mutate);
 const reviewCalibrationQuery = vi.mocked(vanillaApi.run.reviewCalibration.query);
 const autoselectShotMutate = vi.mocked(vanillaApi.run.autoselectShot.mutate);
+const farmStatusQuery = vi.mocked(vanillaApi.farm.status.query);
+const farmSetQuotaMutate = vi.mocked(vanillaApi.farm.setQuota.mutate);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -362,5 +370,17 @@ describe("人工侧 / 抽卡优选封装（FR-QA-04④ / FR-QA-07）", () => {
       taskIds: ["t1", "t2"],
     });
     expect(r.winnerTaskId).toBe("t1");
+  });
+});
+
+describe("Render Farm 客户端薄封装", () => {
+  it("fetchFarmStatus / updateFarmQuota 走 tRPC farm.*", async () => {
+    farmStatusQuery.mockResolvedValue({ nodes: [], quota: {}, ttlMs: 30_000 });
+    expect(await fetchFarmStatus()).toEqual({ nodes: [], quota: {}, ttlMs: 30_000 });
+    expect(farmStatusQuery).toHaveBeenCalledTimes(1);
+
+    farmSetQuotaMutate.mockResolvedValue({ maxActiveTotal: 2 });
+    expect(await updateFarmQuota({ maxActiveTotal: 2 })).toEqual({ maxActiveTotal: 2 });
+    expect(farmSetQuotaMutate).toHaveBeenCalledWith({ maxActiveTotal: 2 });
   });
 });

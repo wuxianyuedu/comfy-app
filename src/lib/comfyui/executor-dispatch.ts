@@ -1,11 +1,9 @@
 /**
  * `executor-dispatch.ts` — 唯一的派发循环：从库里领一行，交给 comfy-cli
  * ===========================================================================
- *
  * 为什么只有一条 pull（P3 §5 ADR §14 D1 的第二刀）
  * ------------------------------------------------
  * 这里此前有**两条**派发循环：
- *
  *   - Next 侧 `executor-scheduler.ts` 的 `processQueue()` —— 提交方把 Job
  *     `push` 进进程内存队列，再由出队 / 3s 心跳往前推；
  *   - host 侧 `scripts/executor-host.mjs` 的 `claimTickOnce()` —— 按
@@ -74,6 +72,7 @@ import {
   type TaskClaimMode,
   type TaskRepoImpl,
 } from "../core/repository-task-impl";
+import { claimNextForDispatch, type FarmDispatchExtras } from "./executor-dispatch-farm";
 
 /** 领取节拍。与 host 侧原 `CLAIM_TICK_MS` 同值（2s）：它是「安全网」的节奏，
  *  正常路径靠提交后与收口后的即时 kick，不靠等这一拍。 */
@@ -89,7 +88,8 @@ export type DispatchRepo = Pick<
   | "finalizeFailure"
   | "listActivePromptIds"
   | "listQueuedIds"
->;
+> &
+  FarmDispatchExtras;
 
 let repoOverride: DispatchRepo | null = null;
 let ownerOverride: TaskClaimMode | null = null;
@@ -389,7 +389,7 @@ async function claimAndDispatchOnceInner(options?: {
 
   let claimed: Array<string>;
   try {
-    claimed = await repo.claimNextQueued(owner, 1);
+    claimed = await claimNextForDispatch(repo, owner);
   } catch (error) {
     logger.warn(`[comfyui] ${sqliteAwareErrorText(error, "领取队列任务失败")}`);
     return null;

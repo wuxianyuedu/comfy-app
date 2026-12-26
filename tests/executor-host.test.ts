@@ -150,7 +150,9 @@ describe("scripts/executor-host.mjs 运行时注入链（Phase 3-B0/3-B1）", ()
         id TEXT PRIMARY KEY, status TEXT NOT NULL DEFAULT 'QUEUED',
         promptId TEXT, finishedAt TEXT, createdAt TEXT NOT NULL,
         workflowName TEXT, params TEXT, execPayload TEXT, claimedBy TEXT,
-        sortOrder INTEGER NOT NULL DEFAULT 0, claimedAt TEXT
+        sortOrder INTEGER NOT NULL DEFAULT 0, claimedAt TEXT,
+        userId TEXT, type TEXT NOT NULL DEFAULT 'T2I', projectId TEXT,
+        priority INTEGER NOT NULL DEFAULT 0
       )`,
     );
     /* 领取路径还会读生图暂停单行表（generationControl），缺表时 claim-tick 以
@@ -159,6 +161,18 @@ describe("scripts/executor-host.mjs 运行时注入链（Phase 3-B0/3-B1）", ()
       `CREATE TABLE generationControl (
         id TEXT PRIMARY KEY, paused INTEGER NOT NULL DEFAULT 0,
         pausedAt TEXT, updatedAt TEXT NOT NULL
+      )`,
+    );
+    db.exec(
+      `CREATE TABLE renderNode (
+        id TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', bootId TEXT NOT NULL DEFAULT '',
+        capabilities TEXT NOT NULL DEFAULT '{}', rates TEXT NOT NULL DEFAULT '{}',
+        lastSeenAt TEXT NOT NULL, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
+      )`,
+    );
+    db.exec(
+      `CREATE TABLE renderFarmConfig (
+        id TEXT PRIMARY KEY, quota TEXT NOT NULL DEFAULT '{}', updatedAt TEXT NOT NULL
       )`,
     );
     db.prepare(
@@ -236,6 +250,44 @@ describe("scripts/executor-host.mjs 运行时注入链（Phase 3-B0/3-B1）", ()
       'configureReaper({ taskRepo: hostRepo, owner: "host", runningStaleMs: 0 })',
     );
   });
+
+  it("host boot 注册节点：--once 把节点 id / 能力 / 实测速率写入 renderNode", async () => {
+    const tmp = mkTmp();
+    const logPath = path.join(tmp, "node.log");
+    const { dbPath } = mkDbWithInlineQueued(tmp);
+    const { code, stderr } = await runHostWith(
+      ["--once"],
+      {
+        COMFY_EXECUTOR: "host",
+        DATABASE_URL: `file:${dbPath}`,
+        COMFYAPP_HOST_NODE_ID: "node-alpha",
+        COMFYAPP_HOST_NODE_NAME: "节点甲",
+        COMFYAPP_HOST_CAPABILITIES: '{"gpuCount":2,"vramMb":24000,"models":["sdxl"]}',
+        COMFYAPP_HOST_RATES: '{"gpuSecondsPerImage":12,"apiCallsPerGeneration":1}',
+      },
+      logPath,
+    );
+    expect(code, `stderr: ${stderr}`).toBe(0);
+    const db = new DatabaseSync(dbPath, { readOnly: true });
+    try {
+      const row = db.prepare("SELECT * FROM renderNode WHERE id = ?").get("node-alpha") as
+        | Record<string, unknown>
+        | undefined;
+      expect(row?.name).toBe("节点甲");
+      expect(JSON.parse(String(row?.capabilities))).toMatchObject({
+        gpuCount: 2,
+        models: ["sdxl"],
+        vramMb: 24_000,
+      });
+      expect(JSON.parse(String(row?.rates))).toMatchObject({
+        apiCallsPerGeneration: 1,
+        gpuSecondsPerImage: 12,
+      });
+      expect(typeof row?.lastSeenAt).toBe("string");
+    } finally {
+      db.close();
+    }
+  }, 90_000);
 
   it("失败路径大声死：库不可达（目录不存在）→ 注入链失败 → exit 1 + 日志行，不退化成心跳假活", async () => {
     const tmp = mkTmp();
