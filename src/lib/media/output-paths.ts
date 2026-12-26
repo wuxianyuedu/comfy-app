@@ -211,10 +211,11 @@ function resolveCasDiskPath(
   root: string,
   previousRoots: ReadonlyArray<string>,
 ): string | null {
-  const primaryCas = casObjectDiskPath(sha256, root);
-  if (primaryCas === null) {
+  if (!isSha256Hex(sha256)) {
     return null;
   }
+  const relative = [sha256.slice(0, 2), sha256];
+  const primaryCas = path.join(casObjectsRoot(root), ...relative);
   if (fs.existsSync(primaryCas)) {
     return primaryCas;
   }
@@ -222,8 +223,8 @@ function resolveCasDiskPath(
     if (previous === root) {
       continue;
     }
-    const candidate = casObjectDiskPath(sha256, previous);
-    if (candidate !== null && fs.existsSync(candidate)) {
+    const candidate = path.join(casObjectsRoot(previous), ...relative);
+    if (fs.existsSync(candidate)) {
       return candidate;
     }
   }

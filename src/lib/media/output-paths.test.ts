@@ -164,9 +164,9 @@ describe("generatedRoot", () => {
         path.join(primary, "same.png"),
       );
       expect(artifactDiskPath("/api/generated/../../outside.png", primary, [previous])).toBeNull();
-      expect(
-        artifactDiskPath("/api/generated/legacy.png", primary, [path.join(appRoot, "old-root")]),
-      ).toBe(path.join(previous, "legacy.png"));
+      expect(artifactDiskPath("/api/generated/legacy.png", primary, [primary, previous])).toBe(
+        path.join(previous, "legacy.png"),
+      );
     });
   });
 
@@ -330,6 +330,33 @@ describe("artifactDiskPath —— 写侧与读侧必须落在同一个文件上"
     ).toBeNull();
     expect(artifactDiskPath("/api/generated/objects/sha256/ab", root)).toBeNull();
     expect(artifactDiskPath("/api/generated/objects/sha256/ab/../x", root)).toBeNull();
+  });
+});
+
+describe("CAS 对象的主根与 previousRoots 只读回退", () => {
+  const hash = "cd".repeat(32);
+  const url = `/api/generated/objects/sha256/cd/${hash}`;
+
+  it("主根没有时从 previousRoots 读旧 CAS 对象；主根优先；跳过重复主根", () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cas-prev-root-"));
+    try {
+      const primary = path.join(tmp, "primary");
+      const previous = path.join(tmp, "previous");
+      fs.mkdirSync(primary, { recursive: true });
+      fs.mkdirSync(path.join(previous, "objects", "sha256", "cd"), { recursive: true });
+      const oldObject = path.join(previous, "objects", "sha256", "cd", hash);
+      fs.writeFileSync(oldObject, "old-cas");
+      expect(artifactDiskPath(url, primary, [primary, previous])).toBe(oldObject);
+      expect(artifactDiskPath(url, primary, [previous])).toBe(oldObject);
+
+      const primaryObject = path.join(primary, "objects", "sha256", "cd", hash);
+      fs.mkdirSync(path.dirname(primaryObject), { recursive: true });
+      fs.writeFileSync(primaryObject, "new-cas");
+      expect(artifactDiskPath(url, primary, [previous])).toBe(primaryObject);
+      expect(artifactDiskPath(url, primary, [])).toBe(primaryObject);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
   });
 });
 
