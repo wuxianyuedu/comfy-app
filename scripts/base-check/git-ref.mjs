@@ -6,11 +6,11 @@
  *
  * 无副作用:模块加载时不跑任何 git(只算 `ROOT` / `HOOK` 两个路径常量)。
  */
-import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
 import { runGateStep } from "../launcher-core/shell.mjs";
+import { hasGitMarker } from "../lib/git-dir.mjs";
 
 /**
  * 「被复算的那份检出」= **调用时的 cwd**，不是脚本自己的位置。
@@ -107,7 +107,10 @@ function mergeBaseEntries(cwd) {
   return [...remotes, ...locals];
 }
 
-/** @param {string} cwd */
+/**
+ * @param {string} cwd
+ * @returns {{ref: string, sha: string} | null}
+ */
 function resolveMergeBaseEntry(cwd) {
   return mergeBaseEntries(cwd)[0] ?? null;
 }
@@ -253,7 +256,9 @@ export function git(args, cwd = ROOT) {
     return {
       ok: r.status === 0,
       status: r.status ?? -1,
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       stdout: String(r.stdout ?? "").trim(),
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       stderr: String(r.stderr ?? "").trim(),
     };
   } catch (error) {
@@ -273,7 +278,7 @@ export function git(args, cwd = ROOT) {
  */
 export function isGitCheckout(cwd = ROOT) {
   let dir = path.resolve(cwd);
-  while (!fs.existsSync(path.join(dir, ".git"))) {
+  while (!hasGitMarker(dir)) {
     const parent = path.dirname(dir);
     if (parent === dir) {
       return false;

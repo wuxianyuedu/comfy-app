@@ -279,7 +279,12 @@ function copyFixture(prepare?: (work: string) => void): { drop: () => void; work
   const work = join(root, "repo");
   cpSync(SHARED.dir, work, { recursive: true });
   prepare?.(work);
-  return { work, drop: () => rmSync(root, { recursive: true, force: true }) };
+  return {
+    work,
+    drop: () => {
+      rmSync(root, { recursive: true, force: true });
+    },
+  };
 }
 
 function setHead(work: string, branch: string): void {

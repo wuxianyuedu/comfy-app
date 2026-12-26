@@ -73,6 +73,17 @@ export function hasInProgressMerge(root) {
 }
 
 /**
+ * 这个目录本身有没有 `.git` 标记（目录或 worktree 的 gitfile）。
+ * 只用于向上查找检出根的轻量探测，不起 git 进程。
+ *
+ * @param {string} dir
+ * @returns {boolean}
+ */
+export function hasGitMarker(dir) {
+  return fs.existsSync(path.join(dir, ".git"));
+}
+
+/**
  * 本检出的 git 目录绝对路径；不在检出里时返回 `null`。
  *
  * 走 git 而不是自己判断「`.git` 是目录还是文件」：`rev-parse --absolute-git-dir`

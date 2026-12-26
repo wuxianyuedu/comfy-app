@@ -155,7 +155,7 @@ function runOxlint(files) {
   if (res.error) {
     throw new Error(`oxlint 起不来：${res.error.message}`);
   }
-  const text = (res.stdout ?? "").trim();
+  const text = res.stdout.trim();
   let parsed;
   try {
     parsed = JSON.parse(text);

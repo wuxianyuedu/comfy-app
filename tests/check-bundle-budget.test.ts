@@ -4,71 +4,28 @@
  * 内部 `__dirname/..` 定位产物）。口径只看 gzip 与文件数（逐文件账仅作诊断，chunk 名是内容哈希）；两条用例钉「失效也是绿」的位置。
  */
 import { execFileSync } from "node:child_process";
-import { cpSync, readdirSync, rmSync } from "node:fs";
-import { join } from "node:path";
 import { gitSandboxEnv } from "./helpers/git-sandbox-env";
-import {
-  afterAll,
-  createGateRepo,
-  defineGateRepo,
-  describe,
-  type GateRepo,
-  type GateRepoHandle,
-  type GateRepoOptions,
-  expectGateRan,
-} from "./helpers/gate-repo";
+import { afterAll, defineGateRepo, describe, expectGateRan } from "./helpers/gate-repo";
+import { sharedGateRepoTemplate } from "./helpers/shared-gate-repo-template";
 import { expectActionableRefusal } from "./helpers/ratchet-refusal";
 
 /**
  * 夹具模板只建一次：此前 30+ 条用例每条都 `git init` + 两次 `git config`
  * + `add` + `commit` + 重扫一次运行时源索引，平台实测单文件 174s。模板仍是**真 git 检出、
- * 一次 seed 提交**（`--update` 要求取得到修订号），用例只把整棵目录拷一份到自己的临时工作区
- * —— 隔离度不变，git 进程从每例 4+ 降到只建模板那一次。
+ * 一次 seed 提交**（`--update` 要求取得到修订号），用例只把整棵目录拷一份到自己的临时工作区。
  */
-function seedGit(repo: GateRepo): void {
-  repo.git("init", "-q");
-  repo.write("README.md", "seed\n");
-  repo.git("add", "-A");
-  repo.git("commit", "-qm", "seed");
-}
-
-const templateOptions: GateRepoOptions = {
-  script: "gates/check-bundle-budget.cjs",
-  dirs: [".next/static/chunks"],
-  setup: seedGit,
-};
-/**
- * 一份共享模板：两条 `defineGateRepo` 的用例工作区都是独立拷贝，模板只读；按需建，
- * 平台跳过整块时（Windows）不白起 git。
- */
-let sharedTemplate: GateRepoHandle | undefined;
-function sharedTemplateDir(): string {
-  sharedTemplate ??= createGateRepo({ ...templateOptions, workdir: "bundle-budget-main" });
-  return sharedTemplate.repo.dir;
-}
-
+const template = sharedGateRepoTemplate(
+  { script: "gates/check-bundle-budget.cjs", dirs: [".next/static/chunks"] },
+  "bundle-budget-main",
+);
 afterAll(() => {
-  sharedTemplate?.dispose();
+  template.dispose();
 });
-
-function copyTemplate(getTemplateDir: () => string): (repo: GateRepo) => void {
-  return (repo) => {
-    for (const entry of readdirSync(repo.dir)) {
-      rmSync(join(repo.dir, entry), { recursive: true, force: true });
-    }
-    cpSync(getTemplateDir(), repo.dir, { recursive: true });
-  };
-}
-
-const { test, expect } = defineGateRepo({
-  ...templateOptions,
-  setup: copyTemplate(sharedTemplateDir),
-});
-
+const { test, expect } = defineGateRepo({ ...template.options, setup: template.copyTo });
 const { test: testWithGit } = defineGateRepo({
-  ...templateOptions,
+  ...template.options,
   workdir: "bundle-budget-git",
-  setup: copyTemplate(sharedTemplateDir),
+  setup: template.copyTo,
 });
 
 /** 在临时工作区里造一个 chunk（`.js`），返回它的相对路径。 */
