@@ -1,7 +1,6 @@
-import path from "node:path";
 import type { NextRequest } from "next/server";
 
-import { generatedRoot, isWithinGeneratedRoot } from "~/lib/media/output-paths";
+import { artifactDiskPath, artifactUrl } from "~/lib/media/output-paths";
 import { serveFileResponse } from "~/server/lib/file-stream-response";
 import { requireRequestUser } from "~/server/auth/request-user";
 
@@ -22,9 +21,8 @@ export async function GET(
     return new Response("Not found", { status: 404 });
   }
 
-  const root = generatedRoot();
-  const abs = path.resolve(root, ...segments);
-  if (!isWithinGeneratedRoot(abs, root)) {
+  const abs = artifactDiskPath(artifactUrl(segments.map(encodeURIComponent)));
+  if (abs === null) {
     return new Response("Forbidden", { status: 403 });
   }
   return await serveFileResponse(req, abs, {

@@ -15,6 +15,7 @@ import path from "node:path";
 import process from "node:process";
 
 import { orchestratePnpm, packageManagerVersion, preparePnpm, probePnpm } from "./corepack.mjs";
+import { runStoragePreflight } from "./storage-preflight.mjs";
 import { checkNodeModules } from "./worktree.mjs";
 import { appRuntimeLogFileName, currentDirOf, localTimestamp } from "./log.mjs";
 
@@ -53,6 +54,25 @@ export function runToolchainGate(ctx, root = process.cwd()) {
     );
   }
   return null;
+}
+
+/** 存储根预检（产物根挂载 / 标记 / 可写 / 原子 rename / 剩余空间）。
+ *
+ *  只把结论转成启动桥段认得的形状：`error` 非空即阻断；`warning` 只念不拦。
+ *  解析与预检规则都在 `storage-root.mjs`，Next / 执行器宿主也从那份模块取根。
+ *  @param {string} [root] 应用根
+ *  @param {Record<string, string | undefined>} [env]
+ *  @returns {{ error: string | null, warning: string | null, root: string | null }} */
+export function checkStorageRoot(root = process.cwd(), env = process.env) {
+  const result = runStoragePreflight({ appRoot: root, env });
+  if (!result.ok) {
+    return { error: result.message, warning: null, root: result.root };
+  }
+  return {
+    error: null,
+    warning: result.warnings.length > 0 ? result.warnings.join("\n") : null,
+    root: result.root,
+  };
 }
 
 /** pnpm 版本一致性：不一致时尝试 corepack 对齐；失败只提示（不阻断启动）。

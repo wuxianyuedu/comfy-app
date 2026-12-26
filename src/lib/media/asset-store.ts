@@ -7,6 +7,8 @@ import "server-only";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 
+import { atomicCopyFile, atomicWriteFile } from "../../../scripts/launcher-core/storage-root.mjs";
+
 import {
   artifactDiskPath,
   artifactUrl,
@@ -59,7 +61,7 @@ export async function copyIntoAssetStore(
   const dir = assetStoreDir(assetId, root);
   await fs.mkdir(dir, { recursive: true });
   const dest = path.join(dir, path.basename(source));
-  await fs.copyFile(source, dest);
+  await atomicCopyFile(source, dest);
   return artifactUrl(["assets", assetId, path.basename(dest)]);
 }
 
@@ -85,7 +87,7 @@ export async function writeBufferIntoAssetStore(
   const dir = assetStoreDir(assetId, root);
   await fs.mkdir(dir, { recursive: true });
   const filename = `remote.${extension}`;
-  await fs.writeFile(path.join(dir, filename), buffer);
+  await atomicWriteFile(path.join(dir, filename), buffer);
   return artifactUrl(["assets", assetId, filename]);
 }
 

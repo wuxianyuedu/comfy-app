@@ -38,9 +38,11 @@
  * `executor-finalize.ts` 按它自己头部的约定**不保留任何 server-only 侧静态边**
  * （它的入口在纯 Node 宿主里加载，`server-only` 的入口是 throw）—— 给它挂声明
  * 就等于把「布局只有一处定义」重新拆成两份。 */
+import fs from "node:fs";
 import path from "node:path";
 
-import { ARTIFACT_ROOT_DIR, LEGACY_ARTIFACT_ROOT_DIRS, taskOutputSegments } from "./output-layout";
+import { resolveGeneratedStorage } from "../../../scripts/launcher-core/storage-root.mjs";
+import { LEGACY_ARTIFACT_ROOT_DIRS, taskOutputSegments } from "./output-layout";
 import type { ArtifactTaxonomy } from "./artifact-taxonomy";
 
 /* 形状（目录名 / 子层 / URL 前缀 / 相对段）在 `./output-layout.ts`，本层只做**磁盘解析**。
@@ -74,13 +76,16 @@ export {
  * URL 前缀（`ARTIFACT_URL_PREFIX`）与磁盘根**是两件事**：库里存的正是前者
  * （`TaskImage.localPath` / `Film.localPath`），所以搬根不动 URL，历史行照常读得到。 */
 export function generatedRoot(cwd: string = process.cwd()): string {
-  /* 多检出协作（ISSUE #5207）：UI-only 检出要与主控共享同一批产物，磁盘根可经
-   * COMFYAPP_GENERATED_ROOT 覆盖（绝对路径原样，相对路径按 cwd）。URL 前缀不变，
-   * 库里存的 `/api/generated/...` 历史行照常读得到。 */
-  const override = process.env.COMFYAPP_GENERATED_ROOT?.trim();
-  return override === undefined || override === ""
-    ? path.resolve(cwd, ARTIFACT_ROOT_DIR)
-    : path.resolve(cwd, override);
+  /* 存储根优先级与解析规则唯一收在 `scripts/launcher-core/storage-root.mjs`
+   * （`COMFYAPP_GENERATED_ROOT` > `<cwd>/data/storage.json` 的 `root` > 默认
+   * `<cwd>/generated`；相对路径按 cwd）。启动预检与 Next / 执行器宿主加载同一份
+   * 模块，避免编排侧与运行侧各拼一套根。URL 前缀不变，库里存的历史地址照常读得到。 */
+  return resolveGeneratedStorage(cwd, process.env).root;
+}
+
+/** 只读回退根列表（`data/storage.json` 的 `previousRoots`，已解析为绝对路径）。 */
+export function generatedPreviousRoots(cwd: string = process.cwd()): Array<string> {
+  return resolveGeneratedStorage(cwd, process.env).previousRoots;
 }
 
 /** 历史产物根：`<cwd>/public/generated`。
@@ -97,7 +102,16 @@ export function legacyGeneratedRoot(cwd: string = process.cwd()): string {
  *  `public/generatedX` 也算进来（前缀相同，并不是子路径）。
  *  第二个参数允许换一格比（素材库拿 `materials/` 当根来判同一件事），
  *  判据仍只有这一处。 */
-export function isWithinGeneratedRoot(abs: string, root: string = generatedRoot()): boolean {
+export function isWithinGeneratedRoot(abs: string, root?: string): boolean {
+  if (root !== undefined) {
+    return isWithinRoot(abs, root);
+  }
+  return [generatedRoot(), ...generatedPreviousRoots()].some((candidate) =>
+    isWithinRoot(abs, candidate),
+  );
+}
+
+function isWithinRoot(abs: string, root: string): boolean {
   return abs === root || abs.startsWith(root + path.sep);
 }
 
@@ -151,10 +165,18 @@ export function filmBgmRoot(root: string = generatedRoot()): string {
  *  `public/api/generated/…`（该目录不存在），ffmpeg 每次都报「没有这个文件」，
  *  「合成成片」对每一条镜头必败。
  *
+ *  主根 + 只读 `previousRoots`：主根里没有该文件时按顺序回退到 `previousRoots`
+ *  查已有文件（换根后历史 `/api/generated/...` 地址仍可读）；新写只使用主根。
+ *  文件在主根与回退根都不存在时返回主根路径，保持既有调用方「路径可算」的语义。
+ *
  *  百分号编码：地址由请求方/画布数据给，坏编码不是越权，但也不能顺着半截字符串
  *  去读盘 —— 判成「不是产物地址」。`path.resolve` 会把以 `/` 开头的残留段当绝对路径，
  *  那种位置一定在根外，因此同样落到 `null`。 */
-export function artifactDiskPath(url: string, root: string = generatedRoot()): string | null {
+export function artifactDiskPath(
+  url: string,
+  root: string = generatedRoot(),
+  previousRoots: ReadonlyArray<string> = generatedPreviousRoots(),
+): string | null {
   const matched = /^\/(?:api\/)?generated\/(?<matched>.+)$/.exec(url)?.groups?.matched;
   if (matched === undefined) {
     return null;
@@ -165,8 +187,24 @@ export function artifactDiskPath(url: string, root: string = generatedRoot()): s
   } catch {
     return null;
   }
-  const abs = path.resolve(root, path.normalize(decoded));
-  return isWithinGeneratedRoot(abs, root) ? abs : null;
+  const normalized = path.normalize(decoded);
+  const primary = path.resolve(root, normalized);
+  if (!isWithinRoot(primary, root)) {
+    return null;
+  }
+  if (fs.existsSync(primary)) {
+    return primary;
+  }
+  for (const previous of previousRoots) {
+    if (previous === root) {
+      continue;
+    }
+    const candidate = path.resolve(previous, normalized);
+    if (isWithinRoot(candidate, previous) && fs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  return primary;
 }
 
 /** 任务产物目录的绝对路径；当 `taskId` / `projectId` 的形状会让结果落到产物根
