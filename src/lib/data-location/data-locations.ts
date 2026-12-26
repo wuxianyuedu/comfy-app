@@ -228,8 +228,8 @@ export const DATA_LOCATIONS: Record<DataLocationId, DataLocationEntry> = {
     kind: "asset-library",
     kindLabel: "资产库",
     migration:
-      "资产文件在 generated/assets/<资产id>/ 里，库里只存路径：迁移要单独把整个 generated/ 目录拷过去（否则记录还在、文件没了）。",
-    target: "<应用根>/generated/assets/",
+      "资产文件在内容寻址对象库 generated/objects/sha256/<前两位>/<完整 sha256> 里，库里存哈希逻辑地址：迁移要单独把整个 generated/ 目录拷过去（否则记录还在、文件没了）；同一内容可被多个资产共用一份对象。",
+    target: "<应用根>/generated/objects/sha256/",
   },
   "backup-archive": {
     category: "app-data-file",
@@ -267,8 +267,8 @@ export const DATA_LOCATIONS: Record<DataLocationId, DataLocationEntry> = {
     kind: "character-library",
     kindLabel: "角色库",
     migration:
-      "角色立绘在 generated/character-library/<角色id>/ 里，库里只存路径：迁移要单独把整个 generated/ 目录拷过去（否则档案还在、图没了）。",
-    target: "<应用根>/generated/character-library/",
+      "角色立绘在内容寻址对象库 generated/objects/sha256/<前两位>/<完整 sha256> 里（与资产库共用 CAS），库里存哈希逻辑地址：迁移要单独把整个 generated/ 目录拷过去（否则档案还在、图没了）。",
+    target: "<应用根>/generated/objects/sha256/",
   },
   "llm-config": {
     category: "database",

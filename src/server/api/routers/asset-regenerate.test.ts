@@ -15,14 +15,9 @@ vi.mock("~/lib/core/logger", () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 vi.mock("~/lib/media/asset-store", () => ({
-  copyIntoAssetStore: vi.fn((_sourceUrl: string, assetId: string) => {
-    return `/api/generated/assets/${assetId}/out.png`;
-  }),
+  copyIntoAssetStore: vi.fn(() => `/api/generated/objects/sha256/aa/${"a".repeat(64)}`),
   removeAssetStoreDir: vi.fn(() => Promise.resolve(undefined)),
-  writeBufferIntoAssetStore: vi.fn(
-    (_buffer: Buffer, assetId: string, extension: string) =>
-      `/api/generated/assets/${assetId}/remote.${extension}`,
-  ),
+  writeBufferIntoAssetStore: vi.fn(() => `/api/generated/objects/sha256/bb/${"b".repeat(64)}`),
 }));
 
 import { createCallerFactory } from "~/server/api/trpc";
