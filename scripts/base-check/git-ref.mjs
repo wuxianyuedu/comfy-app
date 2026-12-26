@@ -61,8 +61,8 @@ export function resolveUpstreamRef(cwd = ROOT) {
 }
 
 /**
- * 当前分支的 `@{u}`（一条 git 进程）。解析不出（无上游配置 / 远端引用不在场）返回 null。
- * `rev-parse @{u}` 自己就会验证远端跟踪引用在不在盘，不必再起一条 `--verify`。
+ * 当前分支的 upstream shorthand 引用（一条 git 进程）。解析不出（无上游配置 / 远端引用不在场）返回 null。
+ * `rev-parse` 带 `--symbolic-full-name` 时自己就会验证远端跟踪引用在不在盘，不必再起一条 `--verify`。
  *
  * @param {string} cwd
  * @returns {string | null}
