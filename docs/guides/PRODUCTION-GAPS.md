@@ -129,7 +129,7 @@
 > **P0-3 / P0-4 / P0-6 是真「等外部输入」**（P0-2 配置已落地，见下条）—— 代码那一侧已就位或半就位，
 > 缺的是我们拿不到的密钥、账号与证书。它们**不按「我们没开工」读**：每条都写明
 > 「等什么」与「给到之后我做什么」，拿到输入那天是**接线**、不是从零开始。
-> **进展（2026-12-26）**：P0-3（DSN）、P0-4（release / source map）的外部输入均已到位并接线收口，剩 P0-2 / P0-6 与 P0-4 的 D4 半（用户上下文 / 离线缓冲）仍等输入或未做。
+> **进展（2026-12-26）**：P0-3（DSN）、P0-4（release / source map）与 D4（用户上下文补零 PII 的 `run_id` 关联；离线缓冲判为取舍、非缺口）均已收口，剩 P0-2 / P0-6 仍等外部输入。
 > 另两条不同类：**P0-1（CI）** 不是缺输入，是**额度与策略**（#623 已判：出路是
 > §13.5.4 的按需召唤 —— 不 `@` 就不花核时，且 `tests/no-platform-ci-config.test.ts`
 > 守着「不许悄悄补回一份自动触发的配置」）；**P0-5（版本化迁移）已收**（#1624）。
@@ -648,7 +648,10 @@
       而该函数在代码里根本不存在）一并纠偏。
 - [ ] **D2 日志级别不可运行时调整** —— [承接单 7179](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7179)：`LOG_LEVEL` 只在 `createPinoLogger` 构造期读一次（`src/lib/core/logger.ts`），运行期无调级别入口。
 - [x] **D3 日志不出用户机器（已取舍：隐私边界，非缺口）** —— 判定为取舍并已落规范 [07 §7.33](../standards/07-日志系统.md)：本机单用户桌面应用，日志含工作流/提示词、本机路径、密钥形状与 ComfyUI 回执，与隐私契约（硬规则 17、07 §7.18.2.1 / §7.18.8 / §7.18.9）一致，不出用户机器是期望而非遗漏。三条写入面（`src/lib/core/logger.ts`、`src/lib/log/log-file-client.ts`、`src/lib/perf/runtime-collector.ts`）全部只落本机 `log/`、无远端 transport；导出/诊断/perf 三个 POST 都指向本机回环端点并回传绝对路径，排障出口完备。唯一获批的对外通道是 Sentry 崩溃上报（P0-3 / P0-4，等 DSN，只送崩溃事件、经 `beforeSend` 脱敏）；若将来要给日志加远端上报，与 Sentry 同批、不另立第二条通道。原开放态承接单随本判定闭环。
-- [ ] **D4 Sentry 缺用户上下文 / 离线缓冲**（release / tags 已随 P0-4 收）—— [承接单 7162](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7162)：`src/sentry.edge.config.ts` 已随「无 Edge 消费者」删除（那半句无对象）；release（git sha）与 `initialScope.tags.app` 已在两端 `Sentry.init` 就位，余下用户上下文与离线缓冲未做。
+- [x] **D4 Sentry 上下文关联 —— 已收（用户上下文已补；离线缓冲已取舍，非缺口）** —— [承接单 7162](https://cnb.cool/moon-read/comfy-app-t3/-/issues/7162)（与 P0-4 同单）：`src/sentry.edge.config.ts` 已随「无 Edge 消费者」删除（那半句无对象）；release（git sha）与 `initialScope.tags.app` 已在两端 `Sentry.init` 就位。
+      **用户上下文（已补）**：本机单用户桌面应用，身份型 user（id / email / username）既是 PII 又对排障无意义，故不送；服务端 `src/sentry.server.config.ts::buildServerSentryTags` 只带零 PII 的 `run_id`（来自 launcher 透传的 `COMFYAPP_RUN_ID`，与 `log/runs/<日期>-<runId>` 及日志行前缀同源，拿不到不编值）。拿到一条 Sentry 崩溃后可按 run_id 翻回这一次启动的本机完整日志，把「远端崩溃」与「不出机器的本机日志」（D3）接起来，不新增外送数据。
+      **离线缓冲（已取舍，非缺口）**：崩溃上报是后台静默的，断网丢一条对用户体感无优化；本机 `log/` 已落盘崩溃信息（07 §7.18.2），D3 已判定排障出口完备。自建离线 transport（落盘队列 + 联网重放 + 脱敏 + 产物卫生 + 容量上限）成本与隐私风险大于收益，不做。
+      证据：`src/sentry.server.config.ts`（`buildServerSentryTags`）；`src/sentry.server.config.test.ts`；`docs/standards/07-日志系统.md` §7.33（D3）。
 - [x] **D5 `/api/health` 的 CORS `*` 与回显运维命令 —— 已收窄（ISSUE #1611 阶段三 D 段）**。
       收窄的是 `*` 这一半：跨域放行现在只给**启动页那一族源**
       （`src/lib/shell/splash-origin.ts`，`tauri://localhost` /
