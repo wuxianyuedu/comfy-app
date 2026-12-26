@@ -198,28 +198,29 @@ Next 路由只有登录与三个历史挂载点（§4.3）。
 「是否独立实体」一列是需求侧的账：**列 = 只是某张表里的 JSON 列，无法按它建索引、
 无法跨集复用、无版本**。
 
-| 层   | 实体                 | 一句话                                               | 是否独立实体（现状）                                                                                                       |
-| ---- | -------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| 作品 | **系列** Series      | 一部作品的顶层容器：多集共享角色库、风格锚、场景设定 | ✅ 有（`series` 表，`FR-SR-01` 容器层 #2477）                                                                              |
-| 作品 | **季** Season        | 系列下的一个季度                                     | ✅ 有（`season` 表，`FR-SR-02` 容器层 #2477）                                                                              |
-| 作品 | **集** Episode       | 一集 = 一次完整创作链路 + 一部可交付成片             | ✅ 有（`episode` 表，`FR-SR-02` 容器层 #2477：季号 / 集号 / 单集目标时长 / 状态，经 `projectId` 外链项目承载创作链路）     |
-| 内容 | **剧本** Script      | `scriptMarkdown` + 拆出的 `Scene[]`                  | ⚠️ 列（`production` / `workshopSession` / `workshopDraft` 的 `scriptMarkdown`）                                            |
-| 内容 | **角色** Character   | 角色卡 + 定妆照（一致性锚点）                        | ✅ 有（`character` 实体 + `episode_character` 集引用，#2508；项目级 `production.characters` JSON 仍在，与系列库双向同步）  |
-| 内容 | **分镜 / 镜头** Shot | 镜头表：景别 / 描述 / 提示词 / 运动 / 时长 / 转场    | ⚠️ 项目内仍是 JSON 列（`shots`）；系列级镜头模板已实体化（`seriesAsset` kind=shot，ISSUE #5215），成片链另有 `filmShot` 表 |
-| 素材 | **镜图** Image       | 镜头的关键帧                                         | ✅ 产物侧有 `task` / `taskImage`（含 seed、宽高）                                                                          |
-| 素材 | **镜视频** Clip      | 镜头片段                                             | ⚠️ 任务侧有 `task`，镜头侧只是 `Shot.clipUrl` 字段                                                                         |
-| 交付 | **成片** Film        | 可播放的 MP4                                         | ✅ `filmProject` / `filmShot` + 服务端 ffmpeg                                                                              |
+| 层   | 实体                 | 一句话                                               | 是否独立实体（现状）                                                                                                                                                                                 |
+| ---- | -------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 作品 | **系列** Series      | 一部作品的顶层容器：多集共享角色库、风格锚、场景设定 | ✅ 有（`series` 表，`FR-SR-01` 容器层）                                                                                                                                                              |
+| 作品 | **季** Season        | 系列下的一个季度                                     | ✅ 有（`season` 表，`FR-SR-02` 容器层）                                                                                                                                                              |
+| 作品 | **集** Episode       | 一集 = 一次完整创作链路 + 一部可交付成片             | ✅ 有（`episode` 表，`FR-SR-02` 容器层：季号 / 集号 / 单集目标时长 / 状态，经 `projectId` 外链项目承载创作链路）                                                                                     |
+| 内容 | **剧本** Script      | `scriptMarkdown` + 拆出的 `Scene[]`                  | ⚠️ 列（`production` / `workshopSession` / `workshopDraft` 的 `scriptMarkdown`）                                                                                                                      |
+| 内容 | **角色** Character   | 角色卡 + 定妆照（一致性锚点）                        | ✅ 有（`character` 实体 + `episode_character` 集引用；项目级 `production.characters` JSON 仍在，与系列库双向同步）                                                                                   |
+| 内容 | **分镜 / 镜头** Shot | 镜头表：景别 / 描述 / 提示词 / 运动 / 时长 / 转场    | ✅ 有（`shot` 独立表带 `projectId` / `episodeId` / `sceneId` 外键与 `index` / `approved` / `status` 列；项目内 JSON 双写兼容，系列级镜头模板经 `seriesAsset.shotId` 引用）；成片链另有 `filmShot` 表 |
+| 素材 | **镜图** Image       | 镜头的关键帧                                         | ✅ 产物侧有 `task` / `taskImage`（含 seed、宽高）                                                                                                                                                    |
+| 素材 | **镜视频** Clip      | 镜头片段                                             | ⚠️ 任务侧有 `task`，镜头侧只是 `Shot.clipUrl` 字段                                                                                                                                                   |
+| 交付 | **成片** Film        | 可播放的 MP4                                         | ✅ `filmProject` / `filmShot` + 服务端 ffmpeg                                                                                                                                                        |
 
-**分镜 / 风格 / 场景的系列级实体化已上线**（ISSUE #5215）：`seriesAsset` 表按风格锚 /
-场景 / 镜头模板三种 kind 存实体，集经 `episode_asset` 引用而非拷贝，带版本号与引用计数，
-反向查询可列「被哪些集引用」。项目内 `production` 的 JSON 列保留（逐项录入即可迁移）；
-成片链另有独立 `filmShot` 表。`FR-SR-03` 的角色库部分见 #2508 / #2801。
+**分镜 / 风格 / 场景实体已上线**：`seriesAsset` 表按风格锚 / 场景 / 镜头模板三种
+kind 存实体，集经 `episode_asset` 引用而非拷贝，带版本号与引用计数，反向查询可列
+「被哪些集引用」；镜头模板可直接经 `seriesAsset.shotId` 引用 `shot` 行。项目内
+`production.scenes` / `production.shots` 的条目已拆入 `scene` / `shot` 独立表，
+写路径双写 JSON 与实体行，存量项目用回填脚本校验迁移；成片链另有独立 `filmShot` 表。
 
 ## 6. 数据与账号
 
 - **数据库**：SQLite（Drizzle ORM），schema 拆件同目录（`schema*.ts`，唯一出处
-  仍是 `~/server/db/schema` 这一导出面）—— 共 **37 张表**：better-auth 4 张
-  （`user` / `session` / `account` / `verification`）+ 业务 33 张。
+  仍是 `~/server/db/schema` 这一导出面）—— 共 **39 张表**：better-auth 4 张
+  （`user` / `session` / `account` / `verification`）+ 业务 35 张。
   业务表按域分五组：
   - 任务与产物：`task` / `taskImage` / `taskLog`；
   - 工作流族：`workflowTemplate` / `workflowTemplateVersion`（历史版本）/
