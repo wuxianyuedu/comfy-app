@@ -2,7 +2,6 @@
 //
 // 从 agent-film.mjs 拆出（文件长度硬闸 §12.6 R5）：纯函数零进程副作用，不发网络、
 // 不碰 process（main 在主文件），离线单测直测这里。import 的 app-port.mjs 与主文件同目录。
-// @ts-nocheck -- 对外 CLI 逻辑层：读 tRPC 回包（形状由服务端路由决定）
 
 import { resolveAppPort, resolveRepoRoot } from "../app-port.mjs";
 import { parseReviewArg, reviewActionOf } from "./agent-film-review-lib.mjs";
@@ -99,7 +98,7 @@ export function parseArgs(argv) {
     newPrompt: "",
   };
   for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
+    const a = argv[i] ?? "";
     const next = () => argv[++i] ?? "";
     switch (a) {
       case "--url": {
@@ -189,14 +188,10 @@ export function parseArgs(argv) {
         break;
       }
       default: {
-        if (parseRunOptionArg(opts, a, next)) {
+        if (parseRunOptionArg(opts, a, next) || parseReviewArg(opts, a, next)) {
           break;
         }
-        if (parseReviewArg(opts, a, next)) {
-          break;
-        }
-        opts.unknown = opts.unknown ?? [];
-        opts.unknown.push(a);
+        (opts.unknown ??= []).push(a);
       }
     }
   }
@@ -211,7 +206,7 @@ export const CONTROL_VERBS = /** @type {const} */ (["pause", "resume", "approve"
 /** @param {FilmCliOpts} opts @returns {"pause"|"resume"|"approve"|"cancel"|null} 命中的控制动词（多给=null，由 validateArgs 报错） */
 export function controlVerbOf(opts) {
   const given = CONTROL_VERBS.filter((v) => opts[v]);
-  return given.length === 1 ? given[0] : null;
+  return given.length === 1 ? (given[0] ?? null) : null;
 }
 /** @param {FilmCliOpts} opts @returns {string[]} 错误信息（空=通过） */
 export function validateArgs(opts) {
@@ -336,7 +331,8 @@ export function parseSuperjsonEnvelope(payload) {
   const data =
     typeof result === "object" && result !== null && "data" in result ? result.data : undefined;
   if (typeof data === "object" && data !== null && "json" in data) {
-    return data.json;
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- tRPC superjson 回包边界，运行时值按快照读取
+    return /** @type {RunSnapshot} */ (data.json);
   }
   // 这里刻意保留 ||：`data` 与 `payload` 都可能是假值（含空串 / 0），一律兜成空快照。
   return (data ?? payload) || {};
@@ -359,7 +355,7 @@ export function describeConnectionFailure(url, error) {
   );
 }
 
-/** @param {RunSnapshot["action"]} action @returns {string} */
+/** @param {NonNullable<RunSnapshot>["action"]} action @returns {string} */
 function describeAction(action) {
   switch (action?.kind) {
     case "generate_script": {
