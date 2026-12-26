@@ -35,11 +35,6 @@
       "reason": "提交门槛脚本:格式化提交必须与行为改动分离(供 pre-commit 与 CI 调用)"
     },
     {
-      "path": "scripts/gates/check-scripts-typecheck.cjs",
-      "kind": "判据执行者",
-      "reason": "提交门槛脚本：脚本档（`**/*.mjs`）的 tsc 判决面棘轮（供 .githooks/pre-commit 与聚合档调用）"
-    },
-    {
       "path": "scripts/gates/check-theme-colors.cjs",
       "kind": "判据执行者",
       "reason": "主题色扫描（供 .githooks/pre-commit 与 CI 调用）"
