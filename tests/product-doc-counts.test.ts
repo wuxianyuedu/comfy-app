@@ -15,10 +15,18 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
-import { createProbeTree } from "./helpers/probe-worktree.ts";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  DOC_GATE_PROBE_SPARSE,
+  PROBE_TREE_TIMEOUT_MS,
+  createProbeTree,
+  disposeActiveProbeTrees,
+} from "./helpers/probe-worktree.ts";
 
 const ROOT = process.cwd();
+afterEach(() => {
+  disposeActiveProbeTrees();
+});
 /** 权威源：产品功能需求清单（分域总表在这里）。 */
 const CATALOG = "docs/product/feature-catalog.md";
 /** 两份索引文档：两个计数各写一次，判据逐处核对。 */
@@ -131,32 +139,36 @@ describe("两份索引文档的计数（ISSUE #3649 的落点）", () => {
 });
 
 describe("计数判据的正控（判据存在 ≠ 判据会红）", () => {
-  it("把索引文档里的数字改坏后 doc:check 当场变红并点名事实", () => {
-    // 探针要改入库文档 ⇒ 落进一次性克隆，真实工作树一次不被写（ISSUE #2665）。
-    const probe = createProbeTree(ROOT);
-    try {
-      const check = join(probe.dir, "scripts", "gates/check-doc-references.cjs");
-      const docAbs = join(probe.dir, "docs", "README.md");
-      const original = readFileSync(docAbs, "utf8");
+  it(
+    "把索引文档里的数字改坏后 doc:check 当场变红并点名事实",
+    { timeout: PROBE_TREE_TIMEOUT_MS },
+    () => {
+      // 探针要改入库文档 ⇒ 落进一次性克隆，真实工作树一次不被写。
+      const probe = createProbeTree(ROOT, { sparse: DOC_GATE_PROBE_SPARSE });
+      try {
+        const check = join(probe.dir, "scripts", "gates/check-doc-references.cjs");
+        const docAbs = join(probe.dir, "docs", "README.md");
+        const original = readFileSync(docAbs, "utf8");
 
-      // 负控：原样跑必须绿（判据在当前仓库上是通的，不是恒红）。
-      expect(runCheck(check, probe.dir).code, "原样跑 doc:check 应当通过").toBe(0);
+        // 负控：原样跑必须绿（判据在当前仓库上是通的，不是恒红）。
+        expect(runCheck(check, probe.dir).code, "原样跑 doc:check 应当通过").toBe(0);
 
-      // 正控：把两个计数都改坏（改成「现场 + 1」，不是写死某个数）⇒ 必须红。
-      const statedDomains = statedCounts(original, DOMAINS_PATTERN)[0] ?? 0;
-      const statedRequirements = statedCounts(original, REQUIREMENTS_PATTERN)[0] ?? 0;
-      const broken = original
-        .replace(`${statedDomains} 个功能域`, `${statedDomains + 1} 个功能域`)
-        .replace(`${statedRequirements} 条编号化需求`, `${statedRequirements + 1} 条编号化需求`);
-      expect(broken, "没改成 —— 文档里的计数表述变了？正控就没意义了").not.toBe(original);
-      writeFileSync(docAbs, broken, "utf8");
+        // 正控：把两个计数都改坏（改成「现场 + 1」，不是写死某个数）⇒ 必须红。
+        const statedDomains = statedCounts(original, DOMAINS_PATTERN)[0] ?? 0;
+        const statedRequirements = statedCounts(original, REQUIREMENTS_PATTERN)[0] ?? 0;
+        const broken = original
+          .replace(`${statedDomains} 个功能域`, `${statedDomains + 1} 个功能域`)
+          .replace(`${statedRequirements} 条编号化需求`, `${statedRequirements + 1} 条编号化需求`);
+        expect(broken, "没改成 —— 文档里的计数表述变了？正控就没意义了").not.toBe(original);
+        writeFileSync(docAbs, broken, "utf8");
 
-      const result = runCheck(check, probe.dir);
-      expect(result.code, "数字改坏了 doc:check 仍然放行 ⇒ 这条判据是空转的").not.toBe(0);
-      expect(result.output).toContain("product.domains.count");
-      expect(result.output).toContain("product.requirements.count");
-    } finally {
-      probe.dispose();
-    }
-  });
+        const result = runCheck(check, probe.dir);
+        expect(result.code, "数字改坏了 doc:check 仍然放行 ⇒ 这条判据是空转的").not.toBe(0);
+        expect(result.output).toContain("product.domains.count");
+        expect(result.output).toContain("product.requirements.count");
+      } finally {
+        probe.dispose();
+      }
+    },
+  );
 });

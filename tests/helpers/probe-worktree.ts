@@ -2,6 +2,11 @@
  * 探针要改真实入库文档 ⇒ 搬进一次性 `git worktree` 克隆隔离（ISSUE #2665），真实树一次不被写。vitest 按文件
  * 并行，`comment-language.test.ts` 等并发读者会读到探针中间态（#2593 只修好还原一侧）。建不出来必须抛，不许
  * 静默退回真实树；不建 node_modules junction，带依赖件先读 base-check.mjs 的「先摘 junction 再删 worktree」。
+ *
+ * 文档引用判据的探针只需要读文档、断言点名脚本/用例在盘，不必把 8 千多份文件全检到临时盘：
+ * `DOC_GATE_PROBE_SPARSE` 只物化与判据有关的目录与源文件（约 1.7 千份），显著降低单棵树成本。
+ * 探针同时登记在进程级兜底清单里：超时打断 `finally` 时 `afterEach` 可调 `disposeActiveProbeTrees()`，
+ * 进程退出也会再清一遍，避免 `%TEMP%` 留下 `doc-probe-tree-*` 与 `git worktree list` 幽灵条目。
  */
 import { execFileSync } from "node:child_process";
 import {
@@ -22,6 +27,52 @@ export type ProbeTree = {
   carried: Array<string>;
   dir: string;
   dispose: () => void;
+};
+
+/** 与「建树 + 跑判据」成本匹配的显式测试预算；超时读数与断言失败是两种形态。 */
+export const PROBE_TREE_TIMEOUT_MS = 120_000;
+
+/** 稀疏检出：整目录 + 点名文件；`ensureDirs` 只保证目录存在（存在性判据要求）。 */
+export type ProbeTreeSparse = {
+  dirs?: ReadonlyArray<string>;
+  ensureDirs?: ReadonlyArray<string>;
+  files?: ReadonlyArray<string>;
+};
+
+/**
+ * 文档引用判据探针的检出面：docs 读正文、scripts/tests/tools/src-tauri 供执行与路径存在性，
+ * 再加 `doc-facts` / 布局判据点名的 src 源文件。`src` 其余与 `changelog.d` 只留一份占位
+ * 文件满足目录存在性，不整目录检出（重目录）。
+ */
+export const DOC_GATE_PROBE_SPARSE: ProbeTreeSparse = {
+  dirs: ["docs", "scripts", "tests", "tools", "src-tauri", ".githooks"],
+  files: [
+    "src/env.js",
+    "src/lib/comfyui/reaper.ts",
+    "src/lib/db-schema-ready.ts",
+    "src/lib/endpoints.ts",
+    "src/lib/media/output-layout.ts",
+    "src/lib/media/output-paths.ts",
+    "src/lib/process/kill-process-tree.ts",
+    "src/lib/process/kill-process-tree.windows.test.ts",
+    "src/lib/retry-policy.ts",
+    "src/lib/workflow/workflow-io-types.ts",
+    "src/server/db/schema-character.ts",
+    "src/server/db/schema-common.ts",
+    "src/server/db/schema-generation-control.ts",
+    "src/server/db/schema-llm.ts",
+    "src/server/db/schema-series.ts",
+    "src/server/db/schema-workflow.ts",
+    "src/server/db/schema-workshop.ts",
+    "src/server/db/schema.ts",
+  ],
+  ensureDirs: ["changelog.d", "src/components", "src/trpc"],
+};
+
+/** 探针选项：`io` 注入落盘口；`sparse` 提供时走稀疏检出（缺省仍是全仓检出，保持通用性）。 */
+export type ProbeTreeOptions = {
+  io?: ProbeTreeIo;
+  sparse?: ProbeTreeSparse;
 };
 
 /** `git status --porcelain=v1 -z` 的一条记录。 */
@@ -71,11 +122,98 @@ function listFilesRec(dir: string): Array<string> {
   return out;
 }
 
-function git(cwd: string, args: Array<string>): string {
+function git(cwd: string, args: Array<string>, input?: string): string {
   return execFileSync("git", ["-C", cwd, ...args], {
     encoding: "utf8",
+    input,
     maxBuffer: 1 << 26,
   });
+}
+
+/** 仓库根层的已跟踪文件（不含目录树）——稀疏检出也要把根配置文件带上。 */
+function rootTrackedFiles(realRoot: string): Array<string> {
+  return git(realRoot, ["ls-tree", "-z", "HEAD"])
+    .split("\0")
+    .flatMap((entry) => {
+      const tab = entry.indexOf("\t");
+      if (tab === -1) {
+        return [];
+      }
+      const [, type] = entry.slice(0, tab).split(" ");
+      return type === "blob" ? [entry.slice(tab + 1)] : [];
+    });
+}
+
+/** 目录下第一份已跟踪文件：用它把目录物化出来，仍然是一份真实树内容而非空壳。 */
+function firstTrackedFile(realRoot: string, dir: string): string | null {
+  const first = git(realRoot, ["ls-tree", "-r", "--name-only", "-z", "HEAD", "--", dir])
+    .split("\0")
+    .find((p) => p !== "");
+  return first ?? null;
+}
+
+/**
+ * 稀疏检出只写点名路径：先 `--no-checkout` 挂登记，再写稀疏规则、最后才检出。
+ * 根级配置文件自动带上；`ensureDirs` 只被存在性判据用到，没有文件的目录补建空目录。
+ */
+function applySparseCheckout(realRoot: string, dir: string, sparse: ProbeTreeSparse): void {
+  const patterns = new Set<string>();
+  for (const folder of sparse.dirs ?? []) {
+    const rel = folder.replace(/^\/+/, "").replace(/\/+$/, "");
+    if (rel) {
+      patterns.add(`/${rel}/`);
+    }
+  }
+  for (const file of sparse.files ?? []) {
+    const rel = file.replace(/^\/+/, "");
+    if (rel) {
+      patterns.add(`/${rel}`);
+    }
+  }
+  for (const file of rootTrackedFiles(realRoot)) {
+    patterns.add(`/${file}`);
+  }
+  const ensureDirs = sparse.ensureDirs ?? [];
+  for (const folder of ensureDirs) {
+    const marker = firstTrackedFile(realRoot, folder);
+    if (marker) {
+      patterns.add(`/${marker}`);
+    }
+  }
+  git(dir, ["sparse-checkout", "init", "--no-cone"]);
+  git(dir, ["sparse-checkout", "set", ...patterns]);
+  git(dir, ["checkout"]);
+  for (const folder of ensureDirs) {
+    mkdirSync(join(dir, folder), { recursive: true });
+  }
+}
+
+/** 已建但还没 `dispose()` 的探针（按工作树目录登记）。 */
+const activeProbes = new Map<string, () => void>();
+let exitCleanupHooked = false;
+
+function installExitCleanupHook(): void {
+  if (exitCleanupHooked) {
+    return;
+  }
+  exitCleanupHooked = true;
+  process.once("exit", () => {
+    disposeActiveProbeTrees();
+  });
+}
+
+/**
+ * 兜底清掉所有未 `dispose()` 的探针：超时打断 `finally` 时由 `afterEach` / `afterAll` 调用，
+ * 进程退出时再调一次。清理失败不覆盖调用方原始错误（各条 `cleanup` 已尽力移除目录）。
+ */
+export function disposeActiveProbeTrees(): void {
+  for (const cleanup of activeProbes.values()) {
+    try {
+      cleanup();
+    } catch {
+      /* 兜底清理不抛：调用现场通常正处在超时/断言失败路径，原始错误更重要。 */
+    }
+  }
 }
 
 /**
@@ -109,14 +247,31 @@ function copyInto(treeDir: string, dst: string, src: string, io: ProbeTreeIo): v
 /**
  * 出一份一次性克隆（HEAD + 当前工作树里脏的那几份）。
  * @param realRoot 真实仓库根（绝对路径）
- * @param io 落盘注入口（见 `ProbeTreeIo`，只服务于「中途抛错要不要注销登记」）
+ * @param options `io` 落盘注入口（见 `ProbeTreeIo`，只服务于「中途抛错要不要注销登记」）；
+ *   `sparse` 提供时只检出点名路径（文档引用判据探针用它把成本降下来）
  */
-export function createProbeTree(realRoot: string, io: ProbeTreeIo = realIo): ProbeTree {
+export function createProbeTree(realRoot: string, options: ProbeTreeOptions = {}): ProbeTree {
+  const io = options.io ?? realIo;
   const parent = mkdtempSync(join(tmpdir(), "doc-probe-tree-"));
   const dir = join(parent, "tree");
+  let registered = false;
   try {
-    git(realRoot, ["worktree", "add", "--detach", dir, "HEAD"]);
+    if (options.sparse) {
+      git(realRoot, ["worktree", "add", "--detach", "--no-checkout", dir, "HEAD"]);
+      registered = true;
+      applySparseCheckout(realRoot, dir, options.sparse);
+    } else {
+      git(realRoot, ["worktree", "add", "--detach", dir, "HEAD"]);
+      registered = true;
+    }
   } catch (error) {
+    if (registered) {
+      try {
+        git(realRoot, ["worktree", "remove", "--force", dir]);
+      } catch {
+        /* 建树中途失败时注销也可能失败：先尽力摘登记，原错误仍按「不退回真实树」抛出。 */
+      }
+    }
     rmSync(parent, { recursive: true, force: true });
     throw new Error(
       `建一次性工作树克隆失败 —— 本件**不退回真实树**（那等于把隔离关掉而账面照样绿）：${String(
@@ -149,19 +304,28 @@ export function createProbeTree(realRoot: string, io: ProbeTreeIo = realIo): Pro
     rmSync(parent, { recursive: true, force: true });
     throw error;
   }
+  let disposed = false;
+  const cleanup = (): void => {
+    if (disposed) {
+      return;
+    }
+    disposed = true;
+    activeProbes.delete(dir);
+    /* 先 `worktree remove`（它负责注销 `.git/worktrees/` 那条登记），再删临时目录：
+     * 反过来的话登记会留在仓库里，指向一个已经不存在的路径。remove 失败也要把
+     * 临时目录摘掉，但不能吞掉 remove 的错 —— 所以 try/finally 而不是 try/catch。 */
+    try {
+      git(realRoot, ["worktree", "remove", "--force", dir]);
+    } finally {
+      rmSync(parent, { recursive: true, force: true });
+    }
+  };
+  activeProbes.set(dir, cleanup);
+  installExitCleanupHook();
   return {
     dir,
     carried,
-    dispose: () => {
-      /* 先 `worktree remove`（它负责注销 `.git/worktrees/` 那条登记），再删临时目录：
-       * 反过来的话登记会留在仓库里，指向一个已经不存在的路径。remove 失败也要把
-       * 临时目录摘掉，但不能吞掉 remove 的错 —— 所以 try/finally 而不是 try/catch。 */
-      try {
-        git(realRoot, ["worktree", "remove", "--force", dir]);
-      } finally {
-        rmSync(parent, { recursive: true, force: true });
-      }
-    },
+    dispose: cleanup,
   };
 }
 

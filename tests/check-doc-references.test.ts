@@ -7,9 +7,15 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { snapshotPaths } from "./helpers/probe-restore.ts";
-import { createProbeTree } from "./helpers/probe-worktree.ts";
+import {
+  DOC_GATE_PROBE_SPARSE,
+  PROBE_TREE_TIMEOUT_MS,
+  createProbeTree,
+  disposeActiveProbeTrees,
+  type ProbeTree,
+} from "./helpers/probe-worktree.ts";
 
 /** 真实仓库根 —— 只用来**核对它没被写过**，本文件一次都不往它上面写（ISSUE #2665）。 */
 const REAL_ROOT = process.cwd();
@@ -18,10 +24,17 @@ const REAL_ROOT = process.cwd();
  * 文件），十几组会把这段抬到分钟级而隔离收益为零（vitest 文件内串行）。**文件级一棵**足够 —— 要挡的是
  * **别的用例文件**同时读同一份文档。
  */
-const PROBE = createProbeTree(REAL_ROOT);
+let PROBE: ProbeTree | null = null;
 /** 本文件的「仓库根」= 那份克隆：判据、渲染件、探针写盘全部落在它里面。 */
-const REPO_ROOT = PROBE.dir;
-const CHECK = join(REPO_ROOT, "scripts", "gates/check-doc-references.cjs");
+let REPO_ROOT = "";
+let CHECK = "";
+
+beforeAll(() => {
+  const probe = createProbeTree(REAL_ROOT, { sparse: DOC_GATE_PROBE_SPARSE });
+  PROBE = probe;
+  REPO_ROOT = probe.dir;
+  CHECK = join(REPO_ROOT, "scripts", "gates/check-doc-references.cjs");
+}, PROBE_TREE_TIMEOUT_MS);
 /** 拆件后的主体分片与入口合读：源码断言与入口调用都按真实落点核验。 */
 function checkSource(): string {
   return `${readFileSync(CHECK, "utf8")}\n${readFileSync(join(REPO_ROOT, "scripts", "gates/doc-references-gate-parts.cjs"), "utf8")}`;
@@ -211,7 +224,9 @@ afterEach(() => {
 });
 
 afterAll(() => {
-  PROBE.dispose();
+  PROBE?.dispose();
+  PROBE = null;
+  disposeActiveProbeTrees();
 });
 
 /**
