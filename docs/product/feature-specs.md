@@ -3258,9 +3258,9 @@
   ③ 滑块拖到不同档位，网格列宽随之变化且刷新后保持（localStorage）；
   ± 按钮与标签同义：放大 → 大图档、缩小 → 小图档，到端档时对侧按钮禁用（#5923）；
   ④ 空库 / 分类为空给出可操作空态（#5810）：标题按当前分类如实描述（不把
-  「这个分类还没有资产」冒充全局空库）；公共档主按钮「上传文件」支持点选与
-  拖拽图片、落当前分类 / 目录，次按钮「去历史页挑结果」；项目档不提供上传，
-  写明从历史页加入。
+  「这个分类还没有资产」冒充全局空库）；公共 / 项目两档都提供「上传文件」，
+  支持点选与拖拽图片，先由上传弹窗选择归属（公共 / 项目 → 所属项目）、分类与
+  子目录再提交；次按钮「去历史页挑结果」保留。
   ⑤ 内容区用**不封顶**档（`width="full"`，#5002）：左侧目录树贴齐页面内容区左边距
   （只留统一容器的 `px-*`），不得被 1200px 居中窄栏推到中间、在宽屏留大片空白。
   ⑥ 图片缩略图点开进图片查看器；视频缩略图点开进应用内统一视频查看器
@@ -3316,18 +3316,31 @@
 
 #### FR-AL-04 按参数一键重生成与资产手工上传
 
-- 状态：**部分实现**（资产手工上传已上线，仅公共档；「用此参数生成」的预填入口尚未接）
+- 状态：已上线
 - 需求：资产库的两条补录 / 复用入口 —— 把一份资产按它随行保存的参数快照送回测试模型
-  预填再生成；以及把本机图片文件直接上传成一份资产。
-- 行为与验收：① 空态与工具栏的「上传文件」支持点选与拖拽图片，成功后进当前分类 / 目录
-  （`src/components/studio/assets/AssetLibrary.tsx`、`hooks/use-asset-library-parts.ts`）；
+  预填再生成；以及把本机图片文件直接上传成一份资产（支持公共档与项目档）。
+- 行为与验收：① 空态与工具栏的「上传文件」支持点选与拖拽图片，选中文件后由归属弹窗
+  选择公共 / 项目（项目档必选所属项目）、分类与子目录，确认后写入所选归属与目录；
+  用户当前筛选在公共 / 项目两档都可上传（`AssetUploadDialog`）；
   ② 上传只收图片、上限 20 MB、按来源键幂等（`asset.createFromUpload`，
-  `src/server/api/routers/asset-procedures-create.ts`）；项目档不提供上传，提示从历史页加入；
-  ③ 无参数快照的资产（如手工上传）详情如实显示「缺生成参数」，不编造；
-  ④ 按参数一键重生成（资产 → 测试模型预填）**尚未接**：资产详情只提供「复制参数 JSON」。
+  `src/server/api/routers/asset-procedures-create.ts`），项目档按所选 `projectId` 隔离；
+  ③ 无参数快照的资产（如手工上传）详情如实显示「缺生成参数」，不编造、也不渲染
+  重生成区；
+  ④ 有生成参数的资产详情提供「按参数重新生成」区：逐字段展示「快照里的值 → 将要使用的值」
+  （工作流、提示词、负向词、尺寸、种子等）；工作流已不存在或端口改名 / 未连线时，
+  对应字段标缺失 / 接不上并复用服务端入队同一条未匹配读数（
+  `buildEncapsulatedInputs` + `describeUnmatchedInputs`）；参考图不进静默预填、单独提示重选；
+  ⑤ 「用此参数生成」与「换种子再出一张」把服务端 `asset.regeneratePlan` 折好的预填载荷
+  交给「测试模型」既有预填通道（同款工作流预选 + 统一输入预填），换种子只替换种子值；
+  预填提醒（工作流缺失 / 未匹配字段）在测试模型页就地展示；新任务经该通道生成的参数
+  与资产快照一致（入库 → 详情点生成 → 封装/入队参数断言）。
 - 落点：`src/components/studio/assets/AssetLibrary.tsx`、
+  `src/components/studio/assets/AssetUploadDialog.tsx`、
+  `src/components/studio/assets/AssetDetailModal.tsx` + `AssetRegenerateSection.tsx`、
   `src/components/studio/assets/hooks/use-asset-library-parts.ts`、
-  `src/server/api/routers/asset-procedures-create.ts`（`createFromUpload`）
+  `src/server/api/routers/asset-procedures-regenerate.ts`（`asset.regeneratePlan`）、
+  `src/server/api/routers/asset-procedures-create.ts`（`createFromUpload`）、
+  `src/lib/workshop/asset-regenerate.ts` + `asset-regenerate-snapshot.ts`（纯计划与字段对照）
 
 #### FR-AL-05 子目录树形管理
 

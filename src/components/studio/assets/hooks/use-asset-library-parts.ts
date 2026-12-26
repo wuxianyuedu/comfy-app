@@ -2,26 +2,20 @@
 /* sequential-await: 相关记录串行逐条，桌面壳 SQLite 单写者；逐条汇总成败不能并发吞错 */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { readStorageJson, writeStorageJson } from "~/lib/browser-storage";
-import { runAsyncAction } from "~/lib/async-action";
 import { errorText } from "~/lib/error-message";
-import { readFileAsDataUrl } from "~/lib/file-io";
 import type { RouterOutputs } from "~/trpc/react";
 import { useDebouncedValue } from "~/components/ui/use-debounced-value";
-import { useBusyAction } from "~/components/ui/use-busy-action";
-import { useReentrancyLock } from "~/components/ui/use-reentrancy-lock";
-import { useToast } from "../../panels/ToastProvider";
 import { useTRPC } from "~/trpc/react";
 import { ASSET_CATEGORIES, assetCategoryLabel, isAssetSizeKey } from "../asset-categories";
 import type { AssetCategoryKey, AssetSizeKey } from "../asset-categories";
+import type { AssetRegeneratePlan } from "~/lib/workshop/asset-regenerate";
+import { useAssetDelete, type AssetBatchReport } from "./use-asset-delete";
+import { useAssetUpload, type AssetUploadOptions } from "./use-asset-upload";
 
-/** 批量动作结果条（相关记录）：逐条点名失败，与历史页 `HistoryBatchReport` 同一口径。 */
-export type AssetBatchReport = {
-  action: string;
-  failed: Array<{ id: string; message: string; name: string }>;
-  ok: number;
-};
+export type { AssetBatchReport } from "./use-asset-delete";
+export type { AssetUploadOptions } from "./use-asset-upload";
 
 /** 尺寸档的本地记忆键（v1：换档位结构时开新键）。 */
 export const SIZE_STORAGE_KEY = "comfyapp:asset-grid-size:v1";
@@ -82,6 +76,10 @@ export type AssetLibraryController = {
   /** 关键词（受控输入）。 */
   q: string;
   refresh: () => void;
+  /** 按参数重生成计划（详情弹窗展示「快照值 → 将要使用的值」与预填按钮）。 */
+  regenerateError: string | null;
+  regenerateLoading: boolean;
+  regeneratePlan: AssetRegeneratePlan | null;
   /** 待删除目标（ConfirmDialog 的 open 侧）。 */
   removeTarget: string | null;
   /** 批量删除在飞（`ConfirmDialog` `pending` / 防重入，相关记录）。 */
@@ -101,8 +99,8 @@ export type AssetLibraryController = {
   subdirPath: string | null;
   /** 切分类（同时回到该分类根目录）。 */
   switchCategory: (category: string) => void;
-  /** 上传本地图片到当前分类 / 目录（公共资产档）；项目资产走历史页入库。 */
-  uploadFiles: (files: Array<File>) => Promise<void>;
+  /** 上传本地图片：归属 / 项目 / 分类 / 子目录由上传弹窗选择，缺省沿用当前筛选。 */
+  uploadFiles: (files: Array<File>, options?: AssetUploadOptions) => Promise<void>;
   /** 上传在途（按钮禁用 / 进度文案）。 */
   uploading: boolean;
 };
@@ -115,7 +113,6 @@ export type AssetLibraryController = {
  */
 export function useAssetLibrary(): AssetLibraryController {
   const trpc = useTRPC();
-  const toast = useToast();
   const queryClient = useQueryClient();
 
   const [scope, setScope] = useState<"public" | "project">("public");
@@ -126,7 +123,6 @@ export function useAssetLibrary(): AssetLibraryController {
   const debouncedQ = useDebouncedValue(q, SEARCH_DEBOUNCE_MS);
   const [size, setSize] = useState<AssetSizeKey>(DEFAULT_SIZE);
   const [detailId, setDetailId] = useState<string | null>(null);
-  const [removeTarget, setRemoveTarget] = useState<string | null>(null);
 
   /* 尺寸档从 localStorage 恢复（SSR / 隐私模式回落默认档）。 */
   useEffect(() => {
@@ -153,117 +149,23 @@ export function useAssetLibrary(): AssetLibraryController {
     void queryClient.invalidateQueries({ queryKey: trpc.asset.list.queryKey() });
   }, [queryClient, trpc]);
 
-  const deleteMutation = useMutation(trpc.asset.delete.mutationOptions());
-  const confirmRemove = useCallback(async () => {
-    const id = removeTarget;
-    if (id === null) {
-      return;
-    }
-    setRemoveTarget(null);
-    await runAsyncAction(
-      async () => {
-        await deleteMutation.mutateAsync({ id });
-        return { ok: true as const };
-      },
-      {
-        report: (kind, detail) => (kind === "ok" ? toast.info(detail) : toast.error(detail)),
-        failureText: "删除资产失败",
-        successText: "已删除资产",
-      },
-    );
-    refresh();
-  }, [deleteMutation, refresh, removeTarget, toast]);
+  const deletion = useAssetDelete({ items: listQ.data?.items ?? [], refresh });
 
-  /* 相关记录在飞门禁 + 相关记录串行 + 逐条点名失败 + 结果条。 */
-  const removingManyAction = useBusyAction();
-  const removingManyLock = useReentrancyLock();
-  const [batchReport, setBatchReport] = useState<AssetBatchReport | null>(null);
-  const nameOf = useCallback(
-    (id: string): string => listQ.data?.items.find((item) => item.id === id)?.name ?? id,
-    [listQ.data],
-  );
-
-  const confirmRemoveMany = useCallback(
-    async (ids: ReadonlyArray<string>): Promise<void> => {
-      if (ids.length === 0 || removingManyLock.isLocked()) {
-        return;
-      }
-      if (!removingManyLock.tryEnter()) {
-        return; // 相关记录：在飞期间重入 no-op
-      }
-      try {
-        await removingManyAction.run(async () => {
-          let ok = 0;
-          const failed: AssetBatchReport["failed"] = [];
-          for (const id of ids) {
-            try {
-              await deleteMutation.mutateAsync({ id });
-              ok += 1;
-            } catch (error) {
-              failed.push({ id, message: errorText(error, "删除失败"), name: nameOf(id) });
-            }
-          }
-          refresh();
-          if (ok > 0) {
-            toast.info(`已删除 ${String(ok)} 份资产`);
-          }
-          if (failed.length > 0) {
-            toast.error(
-              `${String(failed.length)} 份资产删除失败：${failed.map((f) => `${f.name}（${f.message}）`).join("、")}`,
-            );
-          }
-          setBatchReport({ action: "删除资产", failed, ok });
-        });
-      } finally {
-        removingManyLock.exit();
-      }
-    },
-    [deleteMutation, nameOf, refresh, removingManyAction, removingManyLock, toast],
-  );
-
-  const uploadMutation = useMutation(trpc.asset.createFromUpload.mutationOptions());
-  const uploadFiles = useCallback(
-    async (files: Array<File>) => {
-      if (files.length === 0) {
-        return;
-      }
-      if (scope === "project") {
-        toast.error("项目资产请在项目内从历史页加入；公共资产可直接上传");
-        return;
-      }
-      /* 各文件互不依赖：并行上传，失败逐条收集（顺序失败不挡其余文件）。 */
-      const results = await Promise.all(
-        files.map(async (file) => {
-          try {
-            const dataUrl = await readFileAsDataUrl(file);
-            await uploadMutation.mutateAsync({
-              category,
-              dataUrl,
-              fileName: file.name,
-              scope: "public",
-              ...(subdirPath === null ? {} : { subdir: subdirPath }),
-            });
-            return null;
-          } catch (error) {
-            return `${file.name}：${errorText(error, "上传失败")}`;
-          }
-        }),
-      );
-      const ok = results.filter((failure) => failure === null).length;
-      const failures = results.filter((failure) => failure !== null);
-      refresh();
-      if (ok > 0) {
-        toast.info(`已上传 ${String(ok)} 个文件到「${assetCategoryLabel(category)}」`);
-      }
-      if (failures.length > 0) {
-        toast.error(`部分文件上传失败：${failures[0] ?? ""}`);
-      }
-    },
-    [category, refresh, scope, subdirPath, toast, uploadMutation],
-  );
+  const { uploadFiles, uploading } = useAssetUpload({
+    category,
+    refresh,
+    scope,
+    subdirPath,
+  });
 
   const detailQ = useQuery(
     trpc.asset.detail.queryOptions({ id: detailId ?? "" }, { enabled: detailId !== null }),
+  );
+  const regenerateQ = useQuery(
+    trpc.asset.regeneratePlan.queryOptions(
+      { id: detailId ?? "" },
+      { enabled: detailId !== null && detailQ.isSuccess },
+    ),
   );
 
   /* 传给 memo 卡片的回调：跨渲染稳定引用（规范 14 C7）。 */
@@ -273,13 +175,6 @@ export function useAssetLibrary(): AssetLibraryController {
   const closeDetail = useCallback(() => {
     setDetailId(null);
   }, []);
-  const openRemove = useCallback((id: string) => {
-    setRemoveTarget(id);
-  }, []);
-  const cancelRemove = useCallback(() => {
-    setRemoveTarget(null);
-  }, []);
-
   const items = useMemo(() => {
     const rows = listQ.data?.items ?? [];
     return rows.map((row) => ({ ...row, createdAt: String(row.createdAt) }));
@@ -294,7 +189,7 @@ export function useAssetLibrary(): AssetLibraryController {
     if (scope === "project") {
       return {
         title: `「${label}」分类还没有项目资产`,
-        hint: "到「历史」页把满意的生成结果加入项目资产；项目资产需要指定所属项目。",
+        hint: "直接上传图片文件并选择所属项目，或到「历史」页把满意的生成结果加入项目资产。",
       };
     }
     return {
@@ -304,29 +199,28 @@ export function useAssetLibrary(): AssetLibraryController {
   }, [category, debouncedQ, scope, subdirPath]);
 
   return {
+    ...deletion,
     category,
-    confirmRemove,
-    confirmRemoveMany,
-    batchReport,
-    removingMany: removingManyAction.busy,
-    deleting: deleteMutation.isPending,
     detail: detailQ.isSuccess ? detailQ.data : null,
     /* 详情读取失败 ≠ 不存在（相关记录 P0）：isError 时把错误文本给到视图，
        同时 refetch 期间清掉旧错误以免弹窗「停在失败」。 */
     detailError:
       detailQ.isError && !detailQ.isFetching ? errorText(detailQ.error, "读取资产详情失败") : null,
     detailLoading: detailQ.isPending,
+    regenerateError:
+      regenerateQ.isError && !regenerateQ.isFetching
+        ? errorText(regenerateQ.error, "读取重生成参数失败")
+        : null,
+    regenerateLoading: regenerateQ.isFetching,
+    regeneratePlan: regenerateQ.data ?? null,
     empty,
     loading: listQ.isPending,
     /* 相关记录：列表查询失败 ≠ 该分类还没有资产；旧版只有 detailError（弹窗用），
      * 列表 error 没出口。 */
     listError: listQ.isError ? errorText(listQ.error, "资产列表读取失败") : null,
-    removeTarget,
-    cancelRemove,
     openDetail,
     closeDetail,
     detailId,
-    openRemove,
     q,
     setQ,
     size,
@@ -354,6 +248,6 @@ export function useAssetLibrary(): AssetLibraryController {
       void detailQ.refetch();
     },
     uploadFiles,
-    uploading: uploadMutation.isPending,
+    uploading,
   };
 }

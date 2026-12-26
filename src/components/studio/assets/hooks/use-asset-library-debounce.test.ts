@@ -21,6 +21,7 @@ const trpcStub = {
     createFromUpload: { mutationOptions: () => ({ mutationKey: ["asset", "createFromUpload"] }) },
     delete: { mutationOptions: () => ({ mutationKey: ["asset", "delete"] }) },
     detail: { queryOptions: () => ({ queryKey: ["asset", "detail"] }) },
+    regeneratePlan: { queryOptions: () => ({ queryKey: ["asset", "regeneratePlan"] }) },
   },
 };
 const toast = { info: vi.fn(), error: vi.fn(), success: vi.fn() };

@@ -48,6 +48,7 @@ import type { WorkspaceView } from "../panels/NavItems";
 import { ViewTabActiveProvider } from "../panels/ViewActions";
 import { ViewOpenReport, ViewOpenedAtContext } from "../panels/ViewOpenReport";
 import { startLazyViewPrefetch } from "../shell/lazy-view-prefetch";
+import { ModelTestRetryProvider } from "../ModelTestRetryContext";
 
 /* 非活跃视图降级的判据收在 ./heavy-view（默认降级 + 显式例外）：#5196 起不再
  * 在栈里手写白名单 —— 那份名单与注册表脱钩，漏掉了后来新增的六个资源库视图。 */
@@ -335,31 +336,32 @@ const ViewPane = memo(
 );
 ViewPane.displayName = "ViewPane";
 
-export const WorkspaceViewStack = ({
-  tabs,
-  activeKey,
-  activeView,
-  recentProjects,
-  onEnterProject,
-  onExitProject,
-  onNewProject,
-  onOpenProject,
-  onOpenCanvasProject,
-  onNavigate,
-  onShowAllProjects,
-  onOpenComfyui,
-  onOpenOnboarding,
-  onOpenVideoQueue,
-  onDeleteProject,
-  settingsSection,
-  onConsumeSettingsSection,
-  onReprintToModelTest,
-  onConsumeModelTestRetry,
-  onRetryProjects,
-  pendingModelTestRetry,
-  projectsError,
-  projectsLoading,
-}: WorkspaceViewStackProps) => {
+export const WorkspaceViewStack = (props: WorkspaceViewStackProps) => {
+  const {
+    tabs,
+    activeKey,
+    activeView,
+    recentProjects,
+    onEnterProject,
+    onExitProject,
+    onNewProject,
+    onOpenProject,
+    onOpenCanvasProject,
+    onNavigate,
+    onShowAllProjects,
+    onOpenComfyui,
+    onOpenOnboarding,
+    onOpenVideoQueue,
+    onDeleteProject,
+    settingsSection,
+    onConsumeSettingsSection,
+    onReprintToModelTest,
+    onConsumeModelTestRetry,
+    onRetryProjects,
+    pendingModelTestRetry,
+    projectsError,
+    projectsLoading,
+  } = props;
   /* 当前屏「打开时刻」的记账 —— 交给 `ViewOpenReport` 在内容挂载点多读一次，由它算出「内容真的出现」减去这一步的耗时。
    * 时刻与对应视图成对存放（同一视图的两个项目页签算同一屏）；计时刻意放在
    * effect 里：渲染期调用 `performance.now()` 属 React 的不纯调用，effect 里合规。 */
@@ -424,21 +426,23 @@ export const WorkspaceViewStack = ({
   );
 
   return (
-    <AuroraBackgroundHost visible={activeView !== "home"}>
-      {tabs.map((tab) => {
-        /* 打开时刻逐页签计算：切页签时只有「刚激活」与「刚切走」两页的值会变，
-         * 其余隐藏页的 value 逐字节不变，context 不向下传播。 */
-        const openedAt = opened?.view === tab.view ? opened.at : null;
-        return (
-          <ViewPane
-            deps={deps}
-            isActive={tab.key === activeKey}
-            key={tab.key}
-            openedAt={openedAt}
-            tab={tab}
-          />
-        );
-      })}
-    </AuroraBackgroundHost>
+    <ModelTestRetryProvider onRetry={onReprintToModelTest}>
+      <AuroraBackgroundHost visible={activeView !== "home"}>
+        {tabs.map((tab) => {
+          /* 打开时刻逐页签计算：切页签时只有「刚激活」与「刚切走」两页的值会变，
+           * 其余隐藏页的 value 逐字节不变，context 不向下传播。 */
+          const openedAt = opened?.view === tab.view ? opened.at : null;
+          return (
+            <ViewPane
+              deps={deps}
+              isActive={tab.key === activeKey}
+              key={tab.key}
+              openedAt={openedAt}
+              tab={tab}
+            />
+          );
+        })}
+      </AuroraBackgroundHost>
+    </ModelTestRetryProvider>
   );
 };
