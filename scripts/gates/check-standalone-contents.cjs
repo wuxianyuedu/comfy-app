@@ -29,7 +29,7 @@ const ROOT = path.resolve(__dirname, "../..");
 const STANDALONE = path.join(ROOT, ".next", "standalone");
 /** build-desktop.mjs 的组装结果（最终被编译期内嵌进 exe）。 */
 const STATIC_DIR = path.join(ROOT, "src-tauri", "static");
-const FORBIDDEN = [
+const FORBIDDEN = /** @type {[string, RegExp][]} */ ([
   ["测试文件", /(?:^|\/)src\/.*\.test\.tsx?$/],
   ["变更碎片", /(?:^|\/)changelog\.d\/.*\.md$/],
   ["文档目录", /(?:^|\/)docs\/.*\.md$/],
@@ -55,7 +55,7 @@ const FORBIDDEN = [
   ["门禁锁文件", /^pnpm-(?:lock|workspace)\.ya?ml$/],
   ["TS 增量编译缓存", /^tsconfig\.tsbuildinfo$/],
   ["Python 字节码缓存", /^__pycache__\//],
-];
+]);
 /**
  * scripts/ 下允许出现在产物里的条目（**白名单**）。
  *
@@ -623,7 +623,7 @@ function checkDir(dir, label) {
     );
   }
   for (const [tag, re] of FORBIDDEN) {
-    const hits = files.filter((f) => /** @type {RegExp} */ (re).test(f));
+    const hits = files.filter((f) => re.test(f));
     if (hits.length > 0) {
       failed = true;
       console.error(
