@@ -81,8 +81,25 @@ export const generateInputSchema = z.object({
    *  （历史详情 / 历史卡 / 资产库）都读得到。缺省 = 普通单图。 */
   sprite: spriteSheetParamsSchema.optional(),
   referenceImages: z.array(z.string()).optional(),
-  /** 来源任务（#2483 FR-QA-09）：重绘 / 放大指回原任务，只作追溯展示。 */
+  /** 来源任务（FR-QA-09）：重绘 / 放大指回原任务，只作追溯展示。 */
   parentId: z.string().optional(),
+  /** 带修改重跑的种类（FR-QA-09）：局部重绘 / 放大；普通生成不带。 */
+  reworkKind: z.enum(["local-redraw", "upscale"]).optional(),
+  /** 已上传到 ComfyUI 输入目录的黑白蒙版文件名（局部重绘）。 */
+  mask: z.string().min(1).optional(),
+  /** 蒙版对应的归一矩形区域（0~1），随任务落库便于复现。 */
+  maskRegion: z
+    .object({
+      height: z.number(),
+      width: z.number(),
+      x: z.number(),
+      y: z.number(),
+    })
+    .optional(),
+  /** 放大倍率：2× / 4×。 */
+  upscaleFactor: z.union([z.literal(2), z.literal(4)]).optional(),
+  /** 返修源图（定稿图地址），随任务留痕用于历史对照。 */
+  sourceImage: z.string().optional(),
 });
 
 /**

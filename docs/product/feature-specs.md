@@ -1376,7 +1376,8 @@
   **生成耗时**（ISSUE #5115）。提示词这类
   长文案行定高 + 纵向滚动，完整文案始终在 DOM 里。
   弹窗内**没有编辑性入口**（#4841）：评分 / 收藏行与「放大 / 局部重绘」面板
-  已撤走（分别见 FR-QA-08 / FR-QA-09），重试走任务卡（FR-GN-05 的带参预填）。
+  已撤走（分别见 FR-QA-08 / FR-QA-09；带修改的重跑入口现位于镜头编辑器
+  「局部重绘与放大」分区），重试走任务卡（FR-GN-05 的带参预填）。
 - 落点：`src/components/studio/history/HistoryDetailModal.tsx`、
   `src/components/studio/history/history-detail-derive.ts`
 
@@ -3003,19 +3004,26 @@
 
 #### FR-QA-09 带修改的重跑（局部重绘 / 放大）
 
-- 状态：**入口已退役**（#4841：任务详情回归纯查看，蒙版重绘 / 放大重出的
-  界面入口随详情弹窗一起撤走；`task.parentId` 追溯链路与「来源任务」展示保留；
-  服务端链路（`generate.generate` + 工作流库模板）不受影响）
-- 原需求：图「方向对、局部有瑕疵」时不必整张重抽——产物 / 关键帧上可发起
-  **局部重绘（inpaint）**与**放大（upscale）**，两者都是「带修改的重跑」，
-  走既有 task 链路。
-- 现状与验收：界面入口已撤（`ImageRedrawPanel` / `MaskCanvas` /
-  `use-image-redraw(-client)` 已删）；历史详情只保留产物查看、打开目录、
-  下载工作流与参数表。历史面的重跑诉求由 FR-GN-05 的「重试 → 测试模型预填」
-  承接；`parentId` 追溯与「来源任务」展示（`ProjectOutputsMetadataSheet`）保留。
-  边界（历史口径，如实）：**不内置硬编码 inpaint / upscale 工作流模板**
-  ——工作流库是唯一模板来源（`generate.ts` 注释自证「内置模板已移除」）。
-- 落点（保留部分）：`src/server/db/schema.ts`（`task.parentId`）、
+- 状态：**已上线**（入口在镜头编辑器「局部重绘与放大」分区，以及项目设置
+  「成片规格」的「交付前放大到目标分辨率」；`task.parentId` 追溯链路保留）
+- 需求：图「方向对、局部有瑕疵」时不必整张重抽——定稿图上可发起**局部重绘
+  （inpaint）**与**放大（upscale）**，两者都是「带修改的重跑」，走既有 task 链路。
+- 现状与验收：
+  - 镜头编辑器对已有定稿图的镜头提供「局部重绘」（在图上拖框选区域 + 可选新提示词，
+    生成黑白蒙版 PNG 并上传到 ComfyUI 输入目录）与「放大 2× / 4×」；工作流只从
+    工作流库按声明模式选取（`Inpaint` / `Upscale`），不内置硬编码模板。
+  - 新任务带 `parentId` 指回原任务，局部重绘带 `mask`（已上传文件名）与
+    `maskRegion`，放大带 `upscaleFactor`；成功后新图写回镜头并把
+    `parentTaskId → taskId` 记进 `Shot.reworkHistory`，原任务行不动。
+  - 成片规格新增「交付前放大到目标分辨率」：勾选后合成阶段按 lanczos 重采样到
+    当前规格的 `W×H`，交付自检（ffprobe 质量闸）核对成片分辨率等于该目标值。
+  - 历史任务详情弹窗仍保持纯查看（重绘 / 放大入口在镜头编辑器，不在历史弹窗）。
+- 落点：`src/lib/workshop/shot-rework.ts`（模式筛选 / 蒙版矩形 / 追溯入参 / 历史）、
+  `src/components/workshop/ShotReworkSection.tsx` 与
+  `src/components/workshop/hooks/use-shot-rework.ts`（入口与上传 / 任务观察）、
+  `src/lib/film/film-output.ts` 与 `src/components/studio/project-canvas/ProjectFilmOutputSection.tsx`
+  （成片交付前放大）、`src/server/film/compose-film-prepare.ts`（lanczos 合成）、
+  `src/server/db/schema.ts`（`task.parentId`）与
   `src/components/studio/ProjectOutputsMetadataSheet.tsx`（来源任务展示）
 
 #### FR-QA-10 硬一致性门禁与角色 / 场景 / 道具圣经

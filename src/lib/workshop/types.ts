@@ -493,6 +493,31 @@ const shotBaseSchema = z.object({
   notes: z.string().optional(),
   /** 分镜专业字段（ISSUE #5507 G-QA-FIELD / #5486）：镜头焦段（mm）；缺省不参与导出核对。 */
   cameraFocalLength: z.number().optional(),
+  /** 定稿图的带修改重跑历史（FR-QA-09）：局部重绘 / 放大的新任务与原任务追溯链。新的在前。 */
+  reworkHistory: z
+    .array(
+      z.object({
+        kind: z.enum(["local-redraw", "upscale"]),
+        mask: z.string().optional(),
+        maskRegion: z
+          .object({
+            height: z.number(),
+            width: z.number(),
+            x: z.number(),
+            y: z.number(),
+          })
+          .optional(),
+        parentTaskId: z.string(),
+        prompt: z.string().optional(),
+        resultImage: z.string().optional(),
+        sourceImage: z.string().optional(),
+        taskId: z.string().optional(),
+        upscaleFactor: z.union([z.literal(2), z.literal(4)]).optional(),
+      }),
+    )
+    .transform((value) => value.slice(0, 50))
+    .optional()
+    .describe("带修改重跑历史（局部重绘 / 放大）：每项 parentTaskId 指回原任务，新的在前"),
   /** 本机视频任务 id（随草稿持久化，重挂载后恢复失联任务）；API 直连通道 remoteTaskId 不落这里。 */
   clipTaskId: z.string().optional(),
   params: z.unknown().optional().transform(paramsObject),

@@ -42,7 +42,7 @@ export async function composeFilm(
   if (prepared === null) {
     return { audit: null, status: "failed" };
   }
-  const { film, shots, size, tmpDir } = prepared;
+  const { film, shots, size, tmpDir, upscaleToTarget } = prepared;
   const cwd = process.cwd();
 
   let audit: FilmAudit | null = null;
@@ -57,6 +57,7 @@ export async function composeFilm(
       shots,
       size,
       tmpDir,
+      upscaleToTarget,
     });
     const finalPath = path.join(filmsRoot(), `${id}.mp4`);
     /* 无字幕底片保留下来：校对字幕后的重烧只重跑字幕烧录段，不重新编码镜头。 */

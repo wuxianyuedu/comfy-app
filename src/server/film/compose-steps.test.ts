@@ -112,6 +112,16 @@ describe("buildSegmentVf", () => {
     expect(vf).toContain("fade=t=in:st=0:d=0.80");
     expect(vf).toContain("fade=t=out:st=0.00:d=0.80");
   });
+  it("交付前放大启用时用 lanczos 高质量重采样到目标分辨率", () => {
+    const vf = buildSegmentVf({
+      width: 1920,
+      height: 1080,
+      fps: 24,
+      duration: 3,
+      highQualityScale: true,
+    });
+    expect(vf).toContain("scale=1920:1080:force_original_aspect_ratio=decrease:flags=lanczos");
+  });
 });
 
 describe("字幕源与整片 SRT（ISSUE #5210）", () => {
