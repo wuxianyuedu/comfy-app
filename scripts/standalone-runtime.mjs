@@ -24,7 +24,7 @@
  *
  * 用法（由壳调用，不是人敲的命令）：PORT=<端口> node scripts/standalone-runtime.mjs
  */
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { spawnSync } from "node:child_process";
@@ -288,11 +288,11 @@ function main() {
           "executor-host-child.pid",
         );
         try {
-          const stalePid = Number.parseInt(fs.readFileSync(pidFile, "utf8").trim(), 10);
+          const stalePid = Number.parseInt(readFileSync(pidFile, "utf8").trim(), 10);
           if (Number.isInteger(stalePid) && stalePid > 0) {
             reapTree(stalePid);
           }
-          fs.rmSync(pidFile, { force: true });
+          rmSync(pidFile, { force: true });
         } catch {
           /* 没有 PID 文件说明宿主已随监督者一起退出 */
         }
