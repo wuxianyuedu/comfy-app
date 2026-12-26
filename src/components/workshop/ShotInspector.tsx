@@ -24,6 +24,7 @@ import { ShotInspectorReferenceSection } from "./ShotInspectorReferenceSection";
 import { ShotReferenceRolesSection } from "./ShotReferenceRolesSection";
 import { ShotJudgementSection } from "./ShotJudgementSection";
 import { ShotInspectorGenerateSection, ShotInspectorPromptSection } from "./ShotInspectorParts";
+import { ShotReworkSection } from "./ShotReworkSection";
 import { formatShotIndex } from "./ShotFilmStrip";
 import { SHOT_STATUS_LABEL } from "./shot-status-config";
 import type { Shot } from "~/lib/workshop/types";
@@ -37,6 +38,8 @@ export type ShotInspectorProps = {
   channelLabel: string;
   /** 项目角色卡（判据提示的角色可达核对）。 */
   characters: unknown;
+  /** 当前项目归属集的目标时长（秒）；未设置时判据不显示时长偏差。 */
+  episodeTargetDurationSec?: number | null;
   /** 本条目的失败原因；undefined = 无错误。 */
   error: string | undefined;
   /** 本条抽卡进行中。 */
@@ -52,6 +55,8 @@ export type ShotInspectorProps = {
   onCoverageChange: (id: string, patch: Partial<Shot>) => void;
   onGacha: (shot: Shot, count: number) => void;
   onGenerate: (shot: Shot) => void;
+  /** 写一条用户可见提示（重绘 / 放大的未落地参数提醒）。 */
+  onNotice?: (message: string) => void;
   /** 打开既有 AI 评审 / 人工裁决弹窗。 */
   onOpenReview: (shot: Shot) => void;
   /** 提示词被手改：父层记入 editedRef 并写回镜头。 */
@@ -64,6 +69,8 @@ export type ShotInspectorProps = {
   onSegmentsChange: (id: string, segments: Array<ShotSegment>) => void;
   /** 本条目的实时进度（0~100）。 */
   progress: number;
+  /** 项目 id：局部重绘 / 放大的新任务归属。 */
+  projectId?: string;
   /** 项目场景（判据提示的连续性核对）。 */
   scenes: unknown;
   shot: Shot;
@@ -76,6 +83,7 @@ export const ShotInspector = (props: ShotInspectorProps) => {
     busyCount,
     channelLabel,
     characters,
+    episodeTargetDurationSec,
     error,
     gachaBusy,
     isLocal,
@@ -86,10 +94,12 @@ export const ShotInspector = (props: ShotInspectorProps) => {
     onGacha,
     onGenerate,
     onOpenReview,
+    onNotice,
     onPromptChange,
     onReferenceImagesChange,
     onRolesChange,
     onSegmentsChange,
+    projectId = "",
     progress,
     scenes,
     shot,
@@ -153,6 +163,13 @@ export const ShotInspector = (props: ShotInspectorProps) => {
         />
       </Disclosure>
 
+      <ShotReworkSection
+        onNotice={onNotice}
+        patchShot={onCoverageChange}
+        projectId={projectId}
+        shot={shot}
+      />
+
       <Disclosure
         className="text-ink-bright justify-between px-3 py-2 text-xs font-medium"
         marker="chevron"
@@ -205,6 +222,7 @@ export const ShotInspector = (props: ShotInspectorProps) => {
           characters={characters}
           scenes={scenes}
           shot={shot}
+          targetDurationSec={episodeTargetDurationSec ?? null}
         />
       </Disclosure>
 

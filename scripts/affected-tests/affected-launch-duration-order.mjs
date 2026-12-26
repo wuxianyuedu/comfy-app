@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本：无类型消费方，tsc 面在 src/**
 /**
  * affected-launch-duration-order.mjs — 「重块排前」的耗时台账（ISSUE #2863 的 ③）。
  *
@@ -137,7 +136,9 @@ export function readTimingLedger(root) {
  * @returns {string[]}
  */
 export function orderByKnownDuration(files, ledger) {
+  /** @type {string[]} */
   const known = [];
+  /** @type {string[]} */
   const unknown = [];
   for (const f of files) {
     (ledger.has(f) ? known : unknown).push(f);
@@ -170,9 +171,18 @@ export function orderByKnownDuration(files, ledger) {
  *   调用方照旧收尾，不阻断）；`rejected` = 因量纲更弱而没覆盖的那几份（给日志点名）
  */
 export function mergeTimingLedger(root, readings) {
-  const usable = (readings ?? []).filter(
-    (r) => r?.name && Number.isFinite(r.ms) && Number(r.ms) >= 0,
-  );
+  /** @type {Array<{name: string, ms: number, source?: "isolated" | "batch"}>} */
+  const usable = [];
+  for (const r of readings ?? []) {
+    if (!r || typeof r.name !== "string" || !Number.isFinite(r.ms) || Number(r.ms) < 0) {
+      continue;
+    }
+    usable.push({
+      name: r.name,
+      ms: Number(r.ms),
+      source: r.source === "isolated" ? "isolated" : "batch",
+    });
+  }
   if (usable.length === 0) {
     return { written: false, rejected: [] };
   }
@@ -191,7 +201,7 @@ export function mergeTimingLedger(root, readings) {
       rejected.push(r.name);
       continue;
     }
-    files[r.name] = { ms: Math.round(r.ms), source };
+    files[r.name] = { ms: Math.round(Number(r.ms)), source };
   }
   try {
     fs.writeFileSync(

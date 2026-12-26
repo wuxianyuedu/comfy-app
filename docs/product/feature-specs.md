@@ -1376,7 +1376,8 @@
   **生成耗时**（ISSUE #5115）。提示词这类
   长文案行定高 + 纵向滚动，完整文案始终在 DOM 里。
   弹窗内**没有编辑性入口**（#4841）：评分 / 收藏行与「放大 / 局部重绘」面板
-  已撤走（分别见 FR-QA-08 / FR-QA-09），重试走任务卡（FR-GN-05 的带参预填）。
+  已撤走（分别见 FR-QA-08 / FR-QA-09；带修改的重跑入口现位于镜头编辑器
+  「局部重绘与放大」分区），重试走任务卡（FR-GN-05 的带参预填）。
 - 落点：`src/components/studio/history/HistoryDetailModal.tsx`、
   `src/components/studio/history/history-detail-derive.ts`
 
@@ -2665,16 +2666,22 @@
 
 #### FR-SR-02 季（Season）与集（Episode）
 
-- 状态：已上线（容器层）；季号 / 集号唯一约束已上线，单集时长校验待接
+- 状态：已上线（容器层）；季号 / 集号唯一约束已上线，单集目标时长已接入分镜与逐镜生图质量校验及界面偏差读数
 - 需求：集有**季号 / 集号 / 排序 / 单集目标时长**；一集 = 一次完整创作链路 + 一部成片。
 - 行为与验收：① 列表按 (季号, 集号) 排序（`seasons`/`episodes` 查询已 `orderBy`）；
   **季号与集号的唯一约束**已加（`season_series_number_uniq` / `episode_season_number_uniq`
   两个唯一索引，服务端按「现有最大号 +1」发号，唯一索引兜住并发与显式传号撞号）；
-  ② 单集目标时长（`targetDurationSec`）字段已落，但其进入分镜阶段的总量校验**待接**——
-  质量检查函数收 `targetDurationSec`，但两个调用方都不传、集上那一列也没人读；
+  ② 单集目标时长（`targetDurationSec`）已落并接入分镜与逐镜生图阶段：分镜提示词、质量检查
+  与逐镜生图前校验读取项目归属集的目标时长，run 摘要给出「分镜总时长 / 目标时长 / 偏差」
+  读数；系列面板可编辑或清空目标时长，镜头检查器「判据提示」显示总时长偏差；量级阈值沿用
+  既有口径、不按「正好等于」阻断，目标时长不进入成片合成或 shots 表；
   ③ 集号可调整且调整后顺序与成片导出顺序一致（字段已支持）。
 - 落点（现状）：`src/server/db/schema.ts` 的 `episode`（`seasonId`/`episodeNumber`/
-  `targetDurationSec`/`status`）、`src/server/api/routers/series.ts`
+  `targetDurationSec`/`status`）、`src/server/api/routers/series.ts`、
+  `src/server/agent/review-script-target.ts`、`src/server/agent/run-engine-execs-script.ts`、
+  `src/server/agent/run-images.ts`、`src/lib/workshop/storyboard-quality.ts`、
+  `src/components/studio/project-home/SeriesOrganizerSections.tsx`、
+  `src/components/workshop/ShotJudgementSection.tsx`
 
 #### FR-SR-03 跨集资产复用（角色库 / 风格锚 / 场景库）
 
@@ -2761,11 +2768,15 @@
 
 #### FR-QA-01 剧本质量口径
 
-- 状态：**部分实现**——剧本评审改写闭环已在（`reviewScript` / `reviseScript`，评分维度结构 / 具象 / 基调一致 / 台词）；缺篇幅与重复判据、类型与基调进不了分镜与图像提示词、拆不出场景也不拦。
-- 需求：剧本要**能被下游自动拆出场景**，且类型 / 基调要真的进入后续提示词。
-- 行为与验收：① 生成的剧本能被拆出 `Scene[]`，拆不出即为不可用（不是警告了事）；
-  ② 改剧本的基调后重跑分镜，镜头描述随之改变（证明基调进了提示词
-  `src/lib/workshop/prompt-builder.ts`）；③ 无「长度失控 / 重复段落」的评审环节 ⇒ 本条未达标。
+- 状态：**已上线**——剧本评审闭环（`reviewScript` / `reviseScript`）与量表 `script-v2` 已落：在结构 / 具象 / 基调一致 / 台词之外新增**篇幅与节奏**（`lengthPacing`）、**重复度**（`repetition`）、**可拍性**（`filmability`）三维并作为硬维度；确定性分析（`src/lib/workshop/script-quality.ts`）先算 n-gram 段落 / 台词近重复、篇幅 / 场次 / 单场预算与拆场校验，作为评审分数上限并进入定向改写；类型 / 基调进入分镜系统消息、用户消息与逐镜提示词固定前缀；拆不出可用场景时在剧本阶段拦停并给出原因。
+- 需求：剧本要**能被下游自动拆出场景**，且类型 / 基调要真的进入后续提示词；评审要能判出篇幅失控与重复段落。
+- 行为与验收：
+  ① 生成的剧本能被拆出 `Scene[]`，拆场最小判据为「场数 >= 1 且每场有可视觉化动作描述」；
+  不满足时 `reviewScript` 判可拍性低分，run 规划器在剧本阶段返回 `awaiting_approval`（stage=`script`，原因含「剧本不可拆」），`execStoryboard` / 工坊 `buildStoryboard` 也直接拒绝，不再只等拆出 0 镜才报错；
+  ② 改剧本的类型 / 基调后重跑分镜，分镜系统消息 / 用户消息与 `buildShotPrompt` 固定前缀变化
+  （`src/lib/workshop/storyboard-prompt.ts`、`src/lib/workshop/prompt-builder.ts`；同一剧本标「热血」与「日常」产出的镜头提示词不同）；
+  ③ 一份后半段重复的剧本经 `reviewScript` 得到重复度低分（<= 2）并强制 `pass=false`，低分维度与「重复度低」缺陷进入 `reviseScript` 定向改写；篇幅失控（超长、场次过多、单场过长）同样由 `lengthPacing` 低分判出并进入改写；
+  ④ 确定性检查摘要随 `buildScriptReviewMessages` 交给模型，模型评分不得高于确定性上限；协作判据见 `src/lib/workshop/script-quality.test.ts`、`src/server/agent/review-script-quality.test.ts`、`src/server/agent/run-engine-script-quality.test.ts` 与分镜 / 提示词用例。
 
 #### FR-QA-02 角色一致性口径
 
@@ -2993,19 +3004,26 @@
 
 #### FR-QA-09 带修改的重跑（局部重绘 / 放大）
 
-- 状态：**入口已退役**（#4841：任务详情回归纯查看，蒙版重绘 / 放大重出的
-  界面入口随详情弹窗一起撤走；`task.parentId` 追溯链路与「来源任务」展示保留；
-  服务端链路（`generate.generate` + 工作流库模板）不受影响）
-- 原需求：图「方向对、局部有瑕疵」时不必整张重抽——产物 / 关键帧上可发起
-  **局部重绘（inpaint）**与**放大（upscale）**，两者都是「带修改的重跑」，
-  走既有 task 链路。
-- 现状与验收：界面入口已撤（`ImageRedrawPanel` / `MaskCanvas` /
-  `use-image-redraw(-client)` 已删）；历史详情只保留产物查看、打开目录、
-  下载工作流与参数表。历史面的重跑诉求由 FR-GN-05 的「重试 → 测试模型预填」
-  承接；`parentId` 追溯与「来源任务」展示（`ProjectOutputsMetadataSheet`）保留。
-  边界（历史口径，如实）：**不内置硬编码 inpaint / upscale 工作流模板**
-  ——工作流库是唯一模板来源（`generate.ts` 注释自证「内置模板已移除」）。
-- 落点（保留部分）：`src/server/db/schema.ts`（`task.parentId`）、
+- 状态：**已上线**（入口在镜头编辑器「局部重绘与放大」分区，以及项目设置
+  「成片规格」的「交付前放大到目标分辨率」；`task.parentId` 追溯链路保留）
+- 需求：图「方向对、局部有瑕疵」时不必整张重抽——定稿图上可发起**局部重绘
+  （inpaint）**与**放大（upscale）**，两者都是「带修改的重跑」，走既有 task 链路。
+- 现状与验收：
+  - 镜头编辑器对已有定稿图的镜头提供「局部重绘」（在图上拖框选区域 + 可选新提示词，
+    生成黑白蒙版 PNG 并上传到 ComfyUI 输入目录）与「放大 2× / 4×」；工作流只从
+    工作流库按声明模式选取（`Inpaint` / `Upscale`），不内置硬编码模板。
+  - 新任务带 `parentId` 指回原任务，局部重绘带 `mask`（已上传文件名）与
+    `maskRegion`，放大带 `upscaleFactor`；成功后新图写回镜头并把
+    `parentTaskId → taskId` 记进 `Shot.reworkHistory`，原任务行不动。
+  - 成片规格新增「交付前放大到目标分辨率」：勾选后合成阶段按 lanczos 重采样到
+    当前规格的 `W×H`，交付自检（ffprobe 质量闸）核对成片分辨率等于该目标值。
+  - 历史任务详情弹窗仍保持纯查看（重绘 / 放大入口在镜头编辑器，不在历史弹窗）。
+- 落点：`src/lib/workshop/shot-rework.ts`（模式筛选 / 蒙版矩形 / 追溯入参 / 历史）、
+  `src/components/workshop/ShotReworkSection.tsx` 与
+  `src/components/workshop/hooks/use-shot-rework.ts`（入口与上传 / 任务观察）、
+  `src/lib/film/film-output.ts` 与 `src/components/studio/project-canvas/ProjectFilmOutputSection.tsx`
+  （成片交付前放大）、`src/server/film/compose-film-prepare.ts`（lanczos 合成）、
+  `src/server/db/schema.ts`（`task.parentId`）与
   `src/components/studio/ProjectOutputsMetadataSheet.tsx`（来源任务展示）
 
 #### FR-QA-10 硬一致性门禁与角色 / 场景 / 道具圣经
@@ -3078,33 +3096,63 @@
 
 #### FR-AG-03 Skill 驱动的阶段策略
 
-- 状态：计划中
-- 需求：阶段的风格模板、参数与温度由 **skill** 决定，不是硬编码状态机。
-- 行为与验收：① 改一个 skill 后，自主 run 生成的提示词随之变化（可验：同一输入两次跑，
-  提示词按 skill 差异而不同）；② 新增一种风格**不改代码**（改 skill 记录即可）；
-  ③ skill 覆盖不到的阶段有明确回落（不是静默用默认值）。
-- 落点（现状）：`skill` 表 + `src/lib/workshop/prompt-builder.ts` 已支撑文本层；
-  `run-engine.ts` 的动作仍是硬编码状态机
+- 状态：已上线
+- 需求：阶段的风格提示词 / 负向词 / 参数 / 评审阈值 / 重试与候选张数 / 定妆照张数由 **skill**
+  决定；动作规划仍沿用现有 run 引擎状态机，skill 在参数层驱动各阶段执行器。
+- 行为与验收：① 同一项目选两个不同 skill 跑 run，分镜提示词与逐镜生图负向词 / 画幅随 skill
+  不同，动作序列不变（回归：`src/server/agent/run-engine-skill-policy.test.ts`）；
+  ② 内置三条动漫阶段 skill（赛璐璐 TV 动画 / 三渲二 / 竖屏漫剧）携带风格模板、负向词、
+  `reviewThreshold` / `maxRetry` / `candidateCount` / `portraitCount` 与画幅参数；新增一种风格
+  **不改代码**（用户 skill 记录或导入 `SKILL.md` 后 run 立即可选可用，界面风格库提供导入 /
+  导出入口），`run.start` / CLI `--skill` / MCP `workshop_run_to_next_stop` 贯通 `skillSlug`；
+  ③ 阶段策略解析优先级为阶段覆盖 > skill 根配置 > 项目默认；未指定 skill、skill 缺失或未覆盖
+  某阶段时 `source` / `fallbackReason` 明示回落原因，缺失 skill 写 warn 日志（生图同时进
+  warnings），不静默用默认值；
+  ④ skill 风格约束从剧本生成、角色提取、分镜规划 / 逐镜提示词、角色定妆照 / 三视图，
+  到逐镜生图与成片风格锚（`styleSlug` 优先取 `skillSlug`）全链路注入；模型选择与评审阈值 /
+  重试上限由策略覆盖（缺省仍回落既有默认）；
+  ⑤ 技能包导入导出对齐 Agent Skills 开放规范（`SKILL.md` + YAML frontmatter
+  `name` / `description` / `metadata.comfyapp` 与正文提示词），外部最简技能包也能安装；
+  安装只创建用户 skill、不覆盖已有 slug（冲突 `CONFLICT`），导出产物可再次解析。
+- 落点：`src/lib/production/skill-stage-policy.ts`（阶段策略纯函数，绑定链在 `skill-policy.ts`）、
+  `src/server/agent/run-skill-policy.ts`（run 侧加载与回落）、
+  `src/lib/skills/skills-seed-anime-stage.ts`（三条内置阶段 skill）、
+  `src/lib/skills/skill-package.ts` + `src/server/api/routers/skill.ts`（`SKILL.md` 导入导出）、
+  `src/server/agent/run-engine-execs-script.ts` / `run-images.ts` / `run-character-refs.ts` /
+  `run-engine-execs-shot.ts` / `run-film-options.ts`（阶段执行器接入）、
+  `src/components/agent-run/RunControlBarSections.tsx`（启动面板 Skill 选择）、
+  `src/components/studio/styles/`（风格库导入 / 导出）
 
 #### FR-AG-04 MCP 工具面覆盖六阶段 + 一键跑完
 
 - 状态：已上线
-- 需求：六阶段各有对应 MCP 工具，并有一个**复合工具**一次调用跑完指定阶段序列；
+- 需求：六阶段各有对应 MCP 工具；自主成片可**只用 MCP** 启动并全程管理（开始 / 状态查询 /
+  有界等待 / 暂停 / 继续 / 批准 / 取消 / 重出单镜），一键运行复用既有 run 引擎；
   长片批量工具不再产生每镜两次以上的工具往返。
 - 行为与验收：① 六阶段工具齐备（`workshop_generate_image` / `workshop_submit_video`
   支持 `shotIds` 批量与 `only: "missing" | "stale"` 过滤，`workshop_poll_task` /
   `workshop_poll_video` 支持批量，逐镜返回 `{ ok, failed: [{ shotId, error }] }`）；
-  ② 复合工具 `workshop_run_to_next_stop` 薄封装应用内 `run.start`，复用既有 run 引擎
-  与 `getRunStatus` 有界轮询到 `awaiting_approval / done / failed`（含 `paused` /
-  `cancelled`）停点返回当前 run 与 action；stdio 经应用执行器启动同一份 run，
-  应用内宿主拉起引擎；返回时与界面 run 状态一致；`waitSeconds` 有界（上限 60），
-  到点未停返回 `pending: true` 可再次调用；
+  ② 自主成片起 / 管：`workshop_start_run` 薄封装应用内 `run.start`（与界面 / CLI / tRPC
+  同一份 run），入参覆盖 `approvalMode` / 图与视频工作流 / `skillSlug` / 视觉圣经 / 负向词 /
+  画幅 / 帧率 / TTS / 预算等，默认立即返回 `runId`（兼 `handle`）与当前 run，不阻塞；
+  带 `wait=true` 或 `waitSeconds`（1–60，默认 50）时复用有界轮询等到下一停点，超时回
+  `pending: true`；`approvalMode=auto` + wait 可一键跑到终态。`workshop_control_run` 的
+  `action` 覆盖 `pause | resume | approve | cancel | regenerate_shot`：前四者与 tRPC `run.*`
+  共用 `runControlDecision` 写回同一份 `production.run`，`approve` 支持 `appendBudget`；
+  `regenerate_shot` 需 `shotId` + `mode: gacha | reprompt`（可带 `newPrompt`），经应用媒体执行器
+  转调同一重出执行器。`workshop_get_run_status` 保持只读并支持 `wait` / `waitSeconds` 续等；
+  `workshop_run_to_next_stop` 与 `workshop_run_pause / resume / approve / cancel` 作为兼容入口
+  保留；stdio 经应用执行器启动同一份 run，应用内宿主拉起引擎；
   ③ `workshop_get_session` 支持 `include?: ("script" | "characters" | "scenes" | "shots")[]`
   投影（缺省只回镜头摘要：id / 序号 / 状态 / 有无图 / 有无片 / 评审结论），
   镜头支持 `shotOffset` / `shotLimit` 分页，`shotDetail: "full"` 才回镜头全文；
-  ④ 工具清单与 `SERVER_INSTRUCTIONS` **一致**（含批量、投影与 `workshop_run_to_next_stop`
-  的推荐用法）。
+  ④ 工具清单与 `SERVER_INSTRUCTIONS` **一致**（含批量、投影与 `workshop_start_run` /
+  `workshop_control_run` / `workshop_run_to_next_stop` 的推荐用法）；
+  ⑤ 回归用例：`src/server/mcp/workshop-run-tool.test.ts` 覆盖 MCP 起 run → 状态工具看到
+  running → 暂停 → 批准 → 终态 → 取消 / 重出单镜与 `wait` 续等。
 - 落点：`src/server/mcp/workshop-mcp.ts`、`src/server/mcp/workshop-mcp-parts.ts`、
+  `src/server/mcp/workshop-run-tool.ts`、`src/server/mcp/workshop-run-input.ts`、
+  `src/server/mcp/workshop-run-wait.ts`、`src/server/mcp/workshop-run-status-tool.ts`、
   `src/server/mcp/workshop-run-next-stop-tool.ts`、`src/server/mcp/workshop-session-projection.ts`、
   `src/server/mcp/workshop-media-batch.ts`、`src/server/workshop/orchestrator.ts`、
   `src/server/workshop/app-client.ts`、`src/server/api/routers/workshop.ts`
@@ -3210,9 +3258,9 @@
   ③ 滑块拖到不同档位，网格列宽随之变化且刷新后保持（localStorage）；
   ± 按钮与标签同义：放大 → 大图档、缩小 → 小图档，到端档时对侧按钮禁用（#5923）；
   ④ 空库 / 分类为空给出可操作空态（#5810）：标题按当前分类如实描述（不把
-  「这个分类还没有资产」冒充全局空库）；公共档主按钮「上传文件」支持点选与
-  拖拽图片、落当前分类 / 目录，次按钮「去历史页挑结果」；项目档不提供上传，
-  写明从历史页加入。
+  「这个分类还没有资产」冒充全局空库）；公共 / 项目两档都提供「上传文件」，
+  支持点选与拖拽图片，先由上传弹窗选择归属（公共 / 项目 → 所属项目）、分类与
+  子目录再提交；次按钮「去历史页挑结果」保留。
   ⑤ 内容区用**不封顶**档（`width="full"`，#5002）：左侧目录树贴齐页面内容区左边距
   （只留统一容器的 `px-*`），不得被 1200px 居中窄栏推到中间、在宽屏留大片空白。
   ⑥ 图片缩略图点开进图片查看器；视频缩略图点开进应用内统一视频查看器
@@ -3268,18 +3316,31 @@
 
 #### FR-AL-04 按参数一键重生成与资产手工上传
 
-- 状态：**部分实现**（资产手工上传已上线，仅公共档；「用此参数生成」的预填入口尚未接）
+- 状态：已上线
 - 需求：资产库的两条补录 / 复用入口 —— 把一份资产按它随行保存的参数快照送回测试模型
-  预填再生成；以及把本机图片文件直接上传成一份资产。
-- 行为与验收：① 空态与工具栏的「上传文件」支持点选与拖拽图片，成功后进当前分类 / 目录
-  （`src/components/studio/assets/AssetLibrary.tsx`、`hooks/use-asset-library-parts.ts`）；
+  预填再生成；以及把本机图片文件直接上传成一份资产（支持公共档与项目档）。
+- 行为与验收：① 空态与工具栏的「上传文件」支持点选与拖拽图片，选中文件后由归属弹窗
+  选择公共 / 项目（项目档必选所属项目）、分类与子目录，确认后写入所选归属与目录；
+  用户当前筛选在公共 / 项目两档都可上传（`AssetUploadDialog`）；
   ② 上传只收图片、上限 20 MB、按来源键幂等（`asset.createFromUpload`，
-  `src/server/api/routers/asset-procedures-create.ts`）；项目档不提供上传，提示从历史页加入；
-  ③ 无参数快照的资产（如手工上传）详情如实显示「缺生成参数」，不编造；
-  ④ 按参数一键重生成（资产 → 测试模型预填）**尚未接**：资产详情只提供「复制参数 JSON」。
+  `src/server/api/routers/asset-procedures-create.ts`），项目档按所选 `projectId` 隔离；
+  ③ 无参数快照的资产（如手工上传）详情如实显示「缺生成参数」，不编造、也不渲染
+  重生成区；
+  ④ 有生成参数的资产详情提供「按参数重新生成」区：逐字段展示「快照里的值 → 将要使用的值」
+  （工作流、提示词、负向词、尺寸、种子等）；工作流已不存在或端口改名 / 未连线时，
+  对应字段标缺失 / 接不上并复用服务端入队同一条未匹配读数（
+  `buildEncapsulatedInputs` + `describeUnmatchedInputs`）；参考图不进静默预填、单独提示重选；
+  ⑤ 「用此参数生成」与「换种子再出一张」把服务端 `asset.regeneratePlan` 折好的预填载荷
+  交给「测试模型」既有预填通道（同款工作流预选 + 统一输入预填），换种子只替换种子值；
+  预填提醒（工作流缺失 / 未匹配字段）在测试模型页就地展示；新任务经该通道生成的参数
+  与资产快照一致（入库 → 详情点生成 → 封装/入队参数断言）。
 - 落点：`src/components/studio/assets/AssetLibrary.tsx`、
+  `src/components/studio/assets/AssetUploadDialog.tsx`、
+  `src/components/studio/assets/AssetDetailModal.tsx` + `AssetRegenerateSection.tsx`、
   `src/components/studio/assets/hooks/use-asset-library-parts.ts`、
-  `src/server/api/routers/asset-procedures-create.ts`（`createFromUpload`）
+  `src/server/api/routers/asset-procedures-regenerate.ts`（`asset.regeneratePlan`）、
+  `src/server/api/routers/asset-procedures-create.ts`（`createFromUpload`）、
+  `src/lib/workshop/asset-regenerate.ts` + `asset-regenerate-snapshot.ts`（纯计划与字段对照）
 
 #### FR-AL-05 子目录树形管理
 
@@ -3436,8 +3497,8 @@
 - 行为与验收：① 侧栏有「风格库」入口且可点开（与资产库 / 角色库同族的全局视图）；
   ② 画风列表按名字 / 说明 / 标签模糊搜索，输入即时收窄；
   ③ 每条画风显示名字、说明与标签，可全选 / 清空，勾选数可见；
-  ④ 已有画风来自 Skill 系统（115 条 `style` 分类种子：108 条日系动漫画风细分 + 7 条原有风格模板，
-  #5097 扩充），不在本页再抄一份数据；
+  ④ 已有画风来自 Skill 系统（119 条 `style` 分类种子：108 条日系动漫画风细分 + 3 条动漫阶段策略 +
+  1 条作画术语与镜头语言 + 7 条原有风格模板），不在本页再抄一份数据；
   ⑤ 读取失败给「重试」出口（不写没有出口的「稍后重试」），载入中给与画风行同形的骨架，
   搜索无结果给「清空搜索」；画风名截断时悬停出全文，「全选 / 清空」命中区 ≥24px（#5932）。
 - 落点：`src/components/studio/NavItems.tsx`（入口）、
@@ -3731,26 +3792,97 @@
 
 #### FR-TM-05 分享链接有效期 / 水印 / 下载权限
 
-- 状态：计划中
-- 需求：分享链接可设有效期、水印与是否允许下载。
-- 行为与验收：过期链接不可访问；水印与下载开关对同一对象在分享侧与审计侧读数一致。
-- 落点：`docs/product/team-architecture-roadmap.md` §4；实施单另立。
+- 状态：部分上线（服务端分享签发 / 列表 / 撤销、公开预览水印与干净母版下载已上线；界面入口待接）
+- 需求：分享链接可设有效期、水印与是否允许下载；能发一条带有效期与权限范围的链接，
+  预览带水印，只有被授权的人能下载干净母版。
+- 行为与验收：
+  - 分享对象：`film`（成片 `finalVideo`）、`shot`（单镜 `videoPath`）、`review_package`
+    （按项目构建评审包 zip）。评审包只支持 `download` 权限档，不提供视频预览。
+  - 权限档：`view`（只预览，强制开启水印）与 `download`（可预览 + 下载干净母版；
+    预览是否加水印可选，默认开启；母版始终不被改写）。`view` 档访问下载端点返回 403
+    `download_not_allowed`，响应不回吐母版地址。
+  - 有效期与吊销：默认 24 小时，允许 5 分钟 ~ 30 天；令牌为 HMAC-SHA256 无状态签名，
+    每次访问验签并查 `shareLink` 行确认吊销 / 过期 / 配置一致。过期或已撤销返回 410，
+    签名错误 / 配置不一致返回 403，对象缺失返回 404。
+  - 预览水印：预览档经 ffmpeg `drawtext` 烧录「仅限预览 · 被分享者标识 · 生成时间 · 有效期至 …」，
+    按对象文件 mtime / size 缓存在产物根下的 `share/<shareId>/` 目录；预览响应支持 Range。
+  - 下载：`download` 权限档才放行；视频按 Range 返回干净母版，评审包按需生成 zip；
+    响应 `Cache-Control: private, no-store`。
+  - 限流与审计：`/share/<token>`、预览、下载走既有端点限流（独立桶 `share-open` /
+    `share-preview` / `share-download`）；签发、撤销、访问成功与拒绝分别写
+    `share_created` / `share_revoked` / `share_accessed` / `share_denied`，
+    审计配置快照（`permission` / `watermark` / `recipient` / `expiresAt` / `objectType` / `objectId`）
+    与分享侧读数一致。管理面走 tRPC `share.create / list / revoke`，界面入口尚未接。
+- 落点：`src/server/db/schema-team.ts`、`drizzle/0032_share_link.sql`、`src/lib/share-token/token.ts`、
+  `watermark.ts`、`src/server/lib/share-service.ts`、`share-access.ts`、`share-target.ts`、`share-http.ts`、
+  `file-stream-response.ts`、`src/server/share/share-preview.ts`、
+  `src/server/review-package/build-review-package.ts`、`src/server/api/routers/share.ts`、
+  `src/app/share/[token]/route.ts`、`src/app/api/share/[token]/{preview,download}/route.ts`；
+  用例 `tests/share-token.test.ts`、`tests/share-links.test.ts`。
 
 #### FR-TM-06 共享存储与项目包导入导出
 
-- 状态：计划中
-- 需求：项目包在 NAS / 共享存储上导入导出，资产去重、备份与权限隔离。
-- 行为与验收：同一资产在不同项目包中只存一份；导出包可校验完整性；权限隔离与 FR-TM-03
-  同一判据；云同步不在本条范围内。
-- 落点：`docs/product/team-architecture-roadmap.md` §5；实施单另立。
+- 状态：计划中（阶段 ③：前置 = 阶段 ② 落地 + 真实多机环境 + host 档；规格与实施子单已定，前置未满足前不动代码）
+- 需求：项目包在 NAS / 共享存储上导入导出，资产去重、备份与权限隔离；换机器或多人协作时有共同的素材落点，同时不把云同步拉进本条。
+- 行为与验收：
+  - **存储根可配置范围（本机 / 挂载的 NAS）**：支持本机目录与操作系统已挂载的 NAS 路径（如 SMB / NFS 挂载点或 UNC 路径）；应用不内置网络协议客户端、不保存 NAS 凭据，挂载与共享权限由操作系统负责；云对象存储 / 云同步不在本条范围内。默认根仍为 `<appRoot>/generated`，解析优先级为 `COMFYAPP_GENERATED_ROOT` > `<appRoot>/data/storage.json`（`root` 与只读回退 `previousRoots`）> 默认根；`src/lib/media/output-paths.ts` 是唯一解析出口，`/api/generated/...` URL 前缀与既有布局不变。
+  - **根校验与迁移**：新根需有初始化标记文件，拒绝直接写入任意非空未标记目录；写入采用同目录临时文件 + 原子 rename；新产物只写主根，`artifactDiskPath` 在主根缺失时按 `previousRoots` 只读回退，旧产物仍可读；切换根通过 copy → 校验 → 原子切换配置 → 旧根保留只读，中断不切主根、重跑幂等。启动预检（launcher 起服务前）必须验证挂载存在、目录可读可写、支持原子 rename 与剩余空间，失败即阻断启动并给出配置回退出口，不静默回落本机；预检项同批登记 `docs/standards/launch-and-build.md`。
+  - **内容寻址与去重（CAS）**：长期素材（资产库、角色库、参考素材库、项目包导入资产）统一写入 `<storageRoot>/objects/sha256/<前两位>/<完整 sha256>`，项目 / 资产记录只持哈希引用；`asset-store.ts` 是唯一入库入口，不再双写旧的 `assets/<assetId>/` 目录，不新增第二套素材库；任务临时产物保留现有任务目录，在入库 / 导出时转 CAS。写入先写同目录临时文件再原子 rename，命中已有同哈希 blob 直接复用；删除资产不立即删共享 blob，物理清理只走显式维护性 GC（需无其他机器引用或处于单写维护模式）。
+  - **项目包导入导出**：复用 FR-TM-02 项目包结构（`manifest.json` / `project.json` / `production.json` / `assets/`）并升为 v2：清单逐项记录 `sha256` / `size`，完整性校验覆盖全部条目；导出前自检，导入逐项核对清单与哈希，缺件 / 哈希不符逐条明说并拒绝；兼容 v1 旧包（导入时现算哈希）；导入资产命中 CAS 已有 blob 时复用，原项目与原产物不被覆盖。
+  - **备份**：在现有数据库与应用数据备份之上增加 CAS 素材增量备份：备份目标维护 `backups/objects/sha256/...` 共享对象库，每次快照只复制缺失 blob 并写数据库快照、应用数据与带哈希清单的 `manifest.json`；恢复前校验数据库完整性与清单，缺失 blob 回填并校验哈希，失败保留退路；轮转只删旧快照，未被任何快照引用的 blob 延迟清理。
+  - **权限隔离粒度**：物理隔离按团队 / 工作副本单位——每个团队在共享存储上有独立存储根目录，由操作系统共享权限隔离，不共用同一根；根内应用授权以**系列（series）**为最小单位，未归属系列的独立项目按自身项目命名空间；复用 FR-TM-03 `rbac-enforce` 对象归属链与六角色矩阵、FR-TM-04 审计通道（越权写 `permission_denied`），不新增 team 表。读取 / 导出 / 分享 / 项目包导入取素材前统一过权限，不能通过 URL、哈希或项目包读取其他系列 / 团队产物。
+  - **数据库位置**：本机 SQLite 与 `data/` 仍留在各自机器，共享根只放产物与 CAS 对象（NAS 上 SQLite 锁限制由「NAS 与去重模型评估单」确认；若结论变化须先改本节）。两台机器指向同一挂载根时，项目包在另一台导入后可继续生成且相同素材不重复占空间。
+  - **实施拆分与前置**：阶段 ② 的身份入口、RBAC、审计与分享落地（含角色管理界面）、host 档落地并具备真实多机环境后，按「NAS 限制与去重模型评估」→「存储根可配置与启动预检」→「CAS 资产库与项目包去重」→「素材增量备份」→「权限隔离与多机验收」实施；子单逐项登记在路线图 §4.2 与当前工单下。最后一项取得两台真实机器的共享一致性、耗时、占用与失败重试读数后，才更新本条状态，单机模拟不算完成。
+- 落点：`docs/product/team-architecture-roadmap.md` §4.2（规格摘要与拆单）；实施落点为 `src/lib/media/output-paths.ts`、`src/lib/media/asset-store.ts`、`src/lib/review-package/project-package.ts`、`scripts/launcher-core/**`、`scripts/db/{db-backup-core,app-data-backup}.mjs`、`src/lib/auth/rbac.ts`、`src/server/lib/rbac-enforce.ts`。
 
 #### FR-TM-07 Render Farm 与 FR-QE-02 演进关系
 
-- 状态：计划中
+- 状态：部分实现（地基已落地：节点注册与心跳、任务优先级、领活配额、run 执行窗口、
+  低清→高清两档、按节点实测速率的成本估算；真实多机验收读数未取得前不转「已上线」，
+  单机模拟不算完成）
 - 需求：节点池 / 多 GPU / 优先级 / 配额 / 夜间批量 / 低清→高清 / 成本估算。
-- 行为与验收：farm 请求复用 FR-QE-02 宿主契约、不另写渲染器；节点不改项目数据模型；
-  成本估算复用 G-COST 归集口径（缺单价落「没量到」）。
-- 落点：`docs/product/team-architecture-roadmap.md` §5；实施单另立。
+- 行为与验收：
+  - **复用宿主契约，不另写调度器**：farm 只扩展 FR-QE-02 的 `task` 表与 host 领取链；
+    节点不改项目数据模型，仍按任务表 `claimedBy='host'` 领取、由同一份
+    `executor-dispatch.ts` 提交，不引入第二套队列/渲染器。
+  - **节点注册、心跳与能力**：`renderNode` 表以稳定节点 id 为主键，记录名称、
+    能力（`gpuCount` / `vramMb` / `models` / `maxConcurrency`）与实测速率
+    （`gpuSecondsPerImage` / `gpuSecondsPerVideo` / `apiCallsPerGeneration`）；宿主每次心跳
+    落一次 upsert（`lastSeenAt`），默认 30 秒未见心跳视为离线。节点能力/速率来自
+    宿主配置（`COMFYAPP_HOST_NODE_ID` / `COMFYAPP_HOST_CAPABILITIES` / `COMFYAPP_HOST_RATES`），
+    离线节点不参与在线统计但仍保留历史。
+  - **领活协议与优先级**：`task.priority` 为整数列（默认 0，越大越先领）；领取顺序
+    为 `priority DESC → sortOrder ASC → createdAt ASC → id ASC`。领取仍是一条原子
+    `UPDATE … WHERE id IN (SELECT … ORDER BY … LIMIT ?) RETURNING id`，两个宿主从
+    同一张表领取不重不漏；配额判定用纯函数在领取前过滤候选，未通过的候选留在
+    `QUEUED`（不失败、不丢弃）。
+  - **配额口径**：可由 `renderFarmConfig` 单行表配置（tRPC `farm.setQuota`）：
+    `maxActiveTotal`、`maxActiveByProject`（按项目 id）、`maxActiveByUser`（按用户 id）、
+    `timeWindows`（时段内 `maxActive`）；只统计 `RUNNING` 任务。缺项 = 不限制。
+    `src/lib/production/render-farm.ts` 纯函数先单测，仓储/派发只做取值与落用。
+  - **夜间批量执行窗口**：`run.start` 可带 `executionWindow: { start, end, days? }`
+    （本地时钟 `HH:MM`，`days` 为 0–6 的星期，支持跨午夜，`end` 开区间结束）；
+    引擎在**付费动作前**判定窗口，窗口外停在同一审批停点状态机
+    （`awaiting_approval`，原因写明窗口范围），窗口内 approve/继续可放行。
+  - **低清 → 高清**：`run.start` 可设 `draftFirst: true`。草稿档先按草图预设
+    （0.25M，保留比例）为所有镜头出低清草稿并落 `draftShotRev`；草稿齐后停在
+    `awaiting_approval(stage=shots)`，用户批准镜头（`Shot.approved=true`）并 approve run
+    后进入正式档：只对 `approved === true` 的镜头按正式画幅出高清图，未批准 / 驳回镜头
+    跳过，不重复出已批准且 rev 未变的正式图；草稿失败不覆盖已有正式图。
+  - **成本估算**：以 `cost-ledger.ts` 的 `estimateRunCost` 为唯一计价内核，按在线节点
+    实测速率加权均值标定单次 GPU 秒 / API 调用次数；缺单价 / 无实测速率时如实落
+    `null` 与 `unmeasured`（「没量到」），不冒充 0 元。读数落入 `run.farmSummary`
+    并随 run 状态返回。
+  - **验收**：① 用例证明两个宿主从同一张表领活不重不漏、高优先级先领；② 配额与
+    执行窗口纯函数及引擎停点用例；③ 低清草稿 → 批准 → 高清正式只重出批准镜头；
+    ④ 成本估算按节点速率标定并保留未量到项；⑤ 真实多机环境（节点数、并发、失败重试、
+    端到端耗时、成本）读数补齐后状态才改「已上线」。
+- 落点：`src/lib/production/render-farm.ts`、`src/lib/core/repository-render-farm.ts`、
+  `src/lib/core/repository-task-impl-queue-scan.ts`、`src/lib/comfyui/executor-dispatch.ts`、
+  `src/lib/production/run-normalize.ts`、`src/lib/production/run-types.ts`、
+  `src/server/agent/run-engine-tick.ts`、`src/server/agent/run-images.ts`、
+  `src/server/api/routers/farm.ts`、`scripts/executor-host.mjs`、`src/server/db/schema-render-farm.ts`、
+  `docs/product/team-architecture-roadmap.md` §5；真实多机验收单另立。
 
 ## 25. 代码成片（FR-CF）
 
@@ -3867,13 +3999,19 @@
 
 #### FR-CF-08 季合同拆集与逐集入队
 
-- 状态：灰度
+- 状态：已上线
 - 需求：一份季合同拆成多集，复用既有批量入队链路，不另起一套队列。
-- 行为与验收：① `seasonPreview` 校验跨集帧时钟与引用，只预览不落库；
-  ② `renderSeason` 落 production.shots 并复用 `seriesGeneration.batchGenerateSeason`；
-  ③ 工作台暂无对应入口，该能力按 API 层灰度读，不冒充用户可见。
-- 落点：`src/lib/codefilm/season-contract.ts`、`src/server/codefilm/season-orchestrator.ts`、
-  `src/server/api/routers/code-film.ts`。
+- 行为与验收：① `seasonPreview` 校验跨集帧时钟与引用，只预览不落库，并逐集返回集号 / 标题 /
+  帧区间 / 校验问题，供工作台拆集表直接展示；② `renderSeason` 落 production.shots 并复用
+  `seriesGeneration.batchGenerateSeason`（支持可选 `episodeNumber` 只入队指定集）；
+  ③ 代码成片工作台「季」页签可选季、粘贴季合同 JSON、查看拆集预览表与逐集进度，提供每集
+  「入队」按钮与「整季一键入队」；校验不通过或未绑定项目的集禁用入队；④ 视图层不新增 IO，
+  预览 / 落库走 `codefilm-client`，选季 / 进度查询 / 入队动作都在 hooks 中消费。
+- 落点：`src/lib/codefilm/season-contract.ts`、`src/lib/codefilm/codefilm-client.ts`、
+  `src/server/codefilm/season-orchestrator.ts`、`src/server/api/routers/code-film.ts`、
+  `src/server/api/routers/series-generation.ts`、`src/components/studio/codefilm/CodeFilmWorkspace.tsx`、
+  `src/components/studio/codefilm/CodeFilmSeasonPanel.tsx`、
+  `src/components/studio/codefilm/hooks/use-codefilm-season.ts`。
 
 #### FR-CF-09 程序化配乐（L3 声音）
 

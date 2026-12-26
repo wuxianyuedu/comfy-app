@@ -103,6 +103,7 @@ pnpm agent:film --project proj_... --idea "..." --image-workflow <image-wf> \
 | `--visual-bible-file`                                          | `<md 文件>`                  | 视觉圣经文件（并入逐镜提示词）                                        |
 | `--negative-extra`                                             | `"<负面清单>"`               | 额外负面提示词（并入每镜 negative）                                   |
 | `--style`                                                      | `<slug>`                     | 风格锚（skill slug）                                                  |
+| `--skill`                                                      | `<slug>`                     | Skill 阶段策略（提示词 / 负向词 / 阈值 / 候选与定妆照张数）           |
 | `--size`                                                       | `"16:9"` / `"9:16"` 等       | 画幅比例（缺省沿用项目成片规格 16:9）                                 |
 | `--clarity`                                                    | `1080p` / `1k` / `2k` 等     | 清晰度 / 像素档（缺省沿用项目规格 1080p）                             |
 | `--fps`                                                        | 正整数                       | 成片输出帧率（缺省沿用项目规格 24 fps；逐镜仍按 16 fps 生成）         |

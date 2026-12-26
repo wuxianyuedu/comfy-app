@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /* sequential-await: 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序 */
 import { localStampOf } from "../launcher-core/log.mjs";
-// @ts-nocheck -- typedoc 的「跑 + 验 + 重试」唯一实现（`pnpm run docs` 与 `docs:check` 共用）
 /**
  * typedoc-run.mjs — typedoc 的**唯一调用方式**：跑一次 → 验「这一次真的写了」 →
  * 失败重试 → 给一个「成功 / 为什么没成功」的结论。

@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 结构判据的**声明层**常量表(供 check-file-structure.cjs 与用例 import)
 /**
  * `check-file-structure.cjs` 的声明层 —— 判据引用的全部常量与清单表。
  *
@@ -36,13 +35,11 @@ const HISTORY_TAG =
 const HISTORY_TASK_DASHED = /\bT\d{1,3}-\d{1,3}\b/;
 const HISTORY_TASK_BARE = /\bT\d{1,3}\b/;
 const HISTORY_TASK_REF_CONTEXT = /反模式|§/;
-
 // 块注释的闭合标记用**正则字面量**表达,而不写字符串:源码里因此不出现连续的
 // 块注释闭合标记 —— 否则 `tests/gate-hint-targets-exist.test.ts` 的简易
 // `stripComments` 会把它当成真的闭合(它是非贪婪匹配),让后面的字符串字面量
 // 整段错位、判据面莫名其妙多出一条本来就故意不存在的路径。
 const BLOCK_COMMENT_CLOSE = /\*\//;
-
 /* ── R13/R14:src/lib 的域归属纪律(ISSUE #565 / 规范 §12.5.3) ──────────
  *
  * 背景:根目录曾长期平铺 60+ 个模块 —— 其中「log-paths.ts」与「log-ansi.ts」
@@ -132,6 +129,8 @@ const DOMAINS = [
   "process",
   "production",
   "review-package",
+  /* 分享令牌域（FR-TM-05）：HMAC 签名/校验与预览水印滤镜文本的纯逻辑；不依赖仓储。 */
+  "share-token",
   "project-canvas",
   "shell",
   "workflow",

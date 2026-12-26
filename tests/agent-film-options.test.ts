@@ -25,6 +25,8 @@ describe("agent:film 成片参数旗标", () => {
       "no neon",
       "--style",
       "anime",
+      "--skill",
+      "anime-cel-tv",
       "--size",
       "16:9",
       "--clarity",
@@ -39,6 +41,7 @@ describe("agent:film 成片参数旗标", () => {
     expect(opts.visualBibleFile).toBe("bible.md");
     expect(opts.negativeExtra).toBe("no neon");
     expect(opts.styleSlug).toBe("anime");
+    expect(opts.skillSlug).toBe("anime-cel-tv");
     expect(opts.sizeRatio).toBe("16:9");
     expect(opts.clarity).toBe("2k");
     expect(opts.fps).toBe(24);
@@ -70,6 +73,8 @@ describe("agent:film 成片参数旗标", () => {
         "no neon",
         "--style",
         "anime",
+        "--skill",
+        "anime-cel-tv",
         "--size",
         "16:9",
         "--clarity",
@@ -89,6 +94,7 @@ describe("agent:film 成片参数旗标", () => {
         visualBible: "冷蓝夜景",
         negativeExtra: "no neon",
         styleSlug: "anime",
+        skillSlug: "anime-cel-tv",
         size: { ratio: "16:9", clarity: "2k" },
         fps: 24,
         scriptMarkdown: "# 剧本",

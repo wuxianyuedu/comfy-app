@@ -1,4 +1,3 @@
-// @ts-nocheck -- 纯 Node 宿主模块（launcher-core），不进 Next 的模块图
 /**
  * 桌包 standalone 形态的运行期环境装配（P3 §5 · ISSUE #1216）。
  *
@@ -65,7 +64,7 @@ export function readOrCreateAuthSecret(appRoot) {
   try {
     raw = readFileSync(file, "utf8");
   } catch (error) {
-    if (error?.code === "ENOENT") {
+    if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") {
       // 首启：还没有密钥文件。只有这一种情况才新建。
       const secret = newAuthSecret();
       mkdirSync(path.dirname(file), { recursive: true });
@@ -73,7 +72,8 @@ export function readOrCreateAuthSecret(appRoot) {
       return secret;
     }
     // 其它读失败（权限 / 目录被删成半个）是真故障，必须报出来。
-    throw new Error(`cannot read auth secret: ${file} (${error?.message ?? error})`, {
+    const msg = error instanceof Error ? error.message : String(error);
+    throw new Error(`cannot read auth secret: ${file} (${msg})`, {
       cause: error,
     });
   }
@@ -121,8 +121,11 @@ export function ensureStandaloneSchema({ appRoot, dbFile = standaloneDbFile(appR
   const schemaFile = path.join(appRoot, "schema.sql");
   const db = new DatabaseSync(dbFile);
   try {
-    const count = () =>
-      db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table'").get().n;
+    const count = () => {
+      const row = db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table'").get();
+      const n = row && typeof row === "object" && "n" in row ? row.n : 0;
+      return typeof n === "number" || typeof n === "bigint" ? n : 0;
+    };
     const tablesBefore = Number(count());
     if (tablesBefore > 0) {
       return { applied: false, tablesBefore, tablesAfter: tablesBefore };

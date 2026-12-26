@@ -8,7 +8,7 @@
  * 类里留签名与委托（同 `repository-task-reads` 那一刀）。
  */
 
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 
 import { clamp } from "~/lib/clamp";
 import { task, parseJsonColumn, parseOptionalJsonColumn, type Task } from "~/server/db/schema";
@@ -20,7 +20,7 @@ import { firstRowRequired } from "./repository-row";
 export type TaskWrites = ReturnType<typeof createTaskWritesSection>;
 
 /** 建行两件的段工厂。 */
-export function createTaskWritesSection(db: TaskRepoDb) {
+function createTaskCreateSection(db: TaskRepoDb) {
   return {
     async createQueued(input: {
       /** 执行归属（P3 §5 ADR §6）：提交侧按 `resolveExecutorClaim()` 显式传
@@ -34,6 +34,7 @@ export function createTaskWritesSection(db: TaskRepoDb) {
       params: unknown;
       /** 来源任务（#2483 FR-QA-09）：重绘 / 放大指回原任务，只作追溯。 */
       parentId?: string | null;
+      priority?: number;
       projectId?: string | null;
       prompt: string;
       referenceImages?: unknown;
@@ -72,6 +73,7 @@ export function createTaskWritesSection(db: TaskRepoDb) {
             input.userId,
           ),
           parentId: input.parentId ?? null,
+          priority: input.priority ?? 0,
           status: "QUEUED",
         })
         .returning();
@@ -90,6 +92,7 @@ export function createTaskWritesSection(db: TaskRepoDb) {
       negativePrompt?: string | null;
       params: unknown;
       parentId?: string | null;
+      priority?: number;
       projectId: string;
       prompt: string;
       referenceImages?: unknown;
@@ -144,6 +147,7 @@ export function createTaskWritesSection(db: TaskRepoDb) {
                 input.userId,
               ),
               parentId: input.parentId ?? null,
+              priority: input.priority ?? 0,
               status: "QUEUED",
             })
             .returning();
@@ -152,7 +156,57 @@ export function createTaskWritesSection(db: TaskRepoDb) {
         { behavior: "immediate" },
       );
     },
+  };
+}
 
+type QueuedOrderRow = { id: string; sortOrder: number };
+
+function targetSortOrder(
+  rows: ReadonlyArray<QueuedOrderRow>,
+  movedRow: QueuedOrderRow,
+  desired: number,
+): { kind: "set"; sortOrder: number } | { kind: "reseat" } {
+  const without = rows.filter((row) => row.id !== movedRow.id);
+  const prev = without[desired - 1];
+  const next = without[desired];
+  if (!prev && !next) {
+    return { kind: "set", sortOrder: movedRow.sortOrder };
+  }
+  if (!prev) {
+    return { kind: "set", sortOrder: (next?.sortOrder ?? movedRow.sortOrder) - 1 };
+  }
+  if (!next) {
+    return { kind: "set", sortOrder: prev.sortOrder + 1 };
+  }
+  const gap = next.sortOrder - prev.sortOrder;
+  const proposed = gap > 1 ? prev.sortOrder + 1 : prev.sortOrder + gap / 2;
+  if (proposed > prev.sortOrder && proposed < next.sortOrder) {
+    return { kind: "set", sortOrder: proposed };
+  }
+  return { kind: "reseat" };
+}
+
+async function reseatQueuedRows(
+  db: TaskRepoDb,
+  userId: string,
+  reordered: ReadonlyArray<QueuedOrderRow>,
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    for (let i = 0; i < reordered.length; i += 1) {
+      const item = reordered[i];
+      if (!item) {
+        continue;
+      }
+      await tx
+        .update(task)
+        .set({ sortOrder: i + 1 })
+        .where(and(eq(task.id, item.id), eq(task.userId, userId), eq(task.status, "QUEUED")));
+    }
+  });
+}
+
+function createTaskReorderSection(db: TaskRepoDb) {
+  return {
     /**
      * 重排排队任务：默认提前到队首；传 targetPosition（1-based）时移动到指定位置。
      * 只改 sortOrder，不动 createdAt。守卫只认 userId + QUEUED。
@@ -166,13 +220,10 @@ export function createTaskWritesSection(db: TaskRepoDb) {
         .select({ id: task.id, sortOrder: task.sortOrder })
         .from(task)
         .where(and(eq(task.userId, userId), eq(task.status, "QUEUED")))
-        .orderBy(asc(task.sortOrder), asc(task.createdAt), asc(task.id));
+        .orderBy(desc(task.priority), asc(task.sortOrder), asc(task.createdAt), asc(task.id));
       const fromIndex = rows.findIndex((row) => row.id === id);
-      if (fromIndex === -1) {
-        return "not-queued";
-      }
       const movedRow = rows[fromIndex];
-      if (!movedRow) {
+      if (fromIndex === -1 || !movedRow) {
         return "not-queued";
       }
       const desired =
@@ -180,55 +231,31 @@ export function createTaskWritesSection(db: TaskRepoDb) {
       if (fromIndex === desired) {
         return "already-first";
       }
-
-      const without = rows.filter((row) => row.id !== id);
-      const prev = without[desired - 1];
-      const next = without[desired];
-      let nextSortOrder: number;
-      if (!prev && next) {
-        nextSortOrder = next.sortOrder - 1;
-      } else if (prev && !next) {
-        nextSortOrder = prev.sortOrder + 1;
-      } else if (prev && next) {
-        nextSortOrder =
-          next.sortOrder - prev.sortOrder > 1
-            ? prev.sortOrder + 1
-            : prev.sortOrder + (next.sortOrder - prev.sortOrder) / 2;
-        if (!(nextSortOrder > prev.sortOrder && nextSortOrder < next.sortOrder)) {
-          // 间隙不足时整体重排，保持目标相对顺序。
-          const reordered = [...without];
-          reordered.splice(desired, 0, movedRow);
-          await db.transaction(async (tx) => {
-            for (let i = 0; i < reordered.length; i += 1) {
-              const item = reordered[i];
-              if (!item) {
-                continue;
-              }
-              await tx
-                .update(task)
-                .set({ sortOrder: i + 1 })
-                .where(
-                  and(eq(task.id, item.id), eq(task.userId, userId), eq(task.status, "QUEUED")),
-                );
-            }
-          });
-          const stillQueued = await db
-            .select({ id: task.id })
-            .from(task)
-            .where(and(eq(task.id, id), eq(task.userId, userId), eq(task.status, "QUEUED")))
-            .limit(1);
-          return stillQueued.length > 0 ? "moved" : "not-queued";
-        }
-      } else {
-        nextSortOrder = movedRow.sortOrder;
+      const target = targetSortOrder(rows, movedRow, desired);
+      if (target.kind === "reseat") {
+        const reordered = rows.filter((row) => row.id !== id);
+        reordered.splice(desired, 0, movedRow);
+        await reseatQueuedRows(db, userId, reordered);
+        const stillQueued = await db
+          .select({ id: task.id })
+          .from(task)
+          .where(and(eq(task.id, id), eq(task.userId, userId), eq(task.status, "QUEUED")))
+          .limit(1);
+        return stillQueued.length > 0 ? "moved" : "not-queued";
       }
-
       const updated = await db
         .update(task)
-        .set({ sortOrder: nextSortOrder })
+        .set({ sortOrder: target.sortOrder })
         .where(and(eq(task.id, id), eq(task.userId, userId), eq(task.status, "QUEUED")))
         .returning({ id: task.id });
       return updated.length > 0 ? "moved" : "not-queued";
     },
+  };
+}
+
+export function createTaskWritesSection(db: TaskRepoDb) {
+  return {
+    ...createTaskCreateSection(db),
+    ...createTaskReorderSection(db),
   };
 }

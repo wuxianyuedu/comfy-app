@@ -6,7 +6,7 @@ export function filmOptionsFromRun(run: ProductionRun) {
   return {
     visualBible: run.visualBible || undefined,
     negativeExtra: run.negativeExtra || undefined,
-    styleSlug: run.styleSlug || undefined,
+    styleSlug: run.skillSlug || run.styleSlug || undefined,
     size: run.size ?? undefined,
     fps: run.fps > 0 ? run.fps : undefined,
     ttsWorkflowId: run.ttsWorkflowId || undefined,

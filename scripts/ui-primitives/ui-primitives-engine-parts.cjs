@@ -1,5 +1,3 @@
-// @ts-nocheck -- UI 基元复用判据的**文本引擎**（被 check-ui-primitives.cjs require，自己不判成败）
-
 /**
  * 文本引擎：从源码里「剥注释」「按平衡扫描读 JSX 开标签」「把属性段解析成属性」。
  *
@@ -38,6 +36,7 @@
  * 字符串/模板字面量**不**剥离：`"<button"` 出现在字面量里同样是「自己实现
  * 一份」的信号，保守计上更安全（NUL 哨兵那类反例见规范 §12.11）。
  */
+/** @param {string} text */
 function stripComments(text) {
   let out = "";
   let i = 0;
@@ -104,6 +103,7 @@ function stripComments(text) {
  * 的同族 palette 判据共用一份 allow，别另立 p79-allow 造成"一次标允许 ·
  * 二次标漏掉"的分裂）。
  */
+/** @param {string} text */
 function stripP71AllowBlocks(text) {
   const lines = text.split("\n");
   const out = [];
@@ -139,6 +139,7 @@ function stripP71AllowBlocks(text) {
  * 深层的由它自己的那一处负责数 —— 这样 `Math.round(Math.min(max,
  * Math.max(min, n)))` 只计 1 次（夹取），不重复计。
  */
+/** @param {string} text */
 function countNestedMinMax(text) {
   let n = 0;
   const re = /\bMath\.(?<kind>max|min)\s*\(/g;
@@ -185,6 +186,7 @@ function countNestedMinMax(text) {
 const JSX_NAME_CHAR = /[A-Za-z0-9_$:.-]/;
 
 /** 从 `start`（引号起点）跳到字符串结束后的下标；处理转义与模板串 `${…}` 插值。 */
+/** @param {string} src @param {number} start */
 function skipJsxString(src, start) {
   const q = src[start];
   let i = start + 1;
@@ -225,6 +227,7 @@ function skipJsxString(src, start) {
  *  与 scanJsxAttrs 的区别：本函数**只**吃一层 `{…}`、不把 `>` 当终点 ——
  *  属性值 `onClick={() => a > b}` 里那个 `>` 属于表达式内部，标签的收尾
  *  `>` 在其后。内部字符串照样跳（`title={"a}b"}` 里的 `}` 不参与配对）。 */
+/** @param {string} src @param {number} start */
 function skipJsxBraceExpr(src, start) {
   let i = start;
   let depth = 0;
@@ -252,12 +255,13 @@ function skipJsxBraceExpr(src, start) {
  *  · value  —— `name=…`（值可能是引号串 / `{…}` 表达式 / 裸标记）；
  *  · bare   —— 只有名字（如 `disabled` / `accessibleName`）。
  *  按整名匹配，`-` `.` `$` `:` 都是名字字符，所以 `data-title` 不会命中 `title`。 */
+/** @param {string} attrs */
 function parseJsxProps(attrs) {
   const props = [];
   let i = 0;
   const n = attrs.length;
   while (i < n) {
-    const c = attrs[i];
+    const c = attrs[i] ?? "";
     if (/\s|\//.test(c)) {
       i++;
       continue;
@@ -278,12 +282,12 @@ function parseJsxProps(attrs) {
       continue;
     }
     let j = i;
-    while (j < n && JSX_NAME_CHAR.test(attrs[j])) {
+    while (j < n && JSX_NAME_CHAR.test(attrs[j] ?? "")) {
       j++;
     }
     const name = attrs.slice(i, j);
     let k = j;
-    while (k < n && /\s/.test(attrs[k])) {
+    while (k < n && /\s/.test(attrs[k] ?? "")) {
       k++;
     }
     if (attrs[k] !== "=") {
@@ -292,10 +296,10 @@ function parseJsxProps(attrs) {
       continue;
     }
     k++;
-    while (k < n && /\s/.test(attrs[k])) {
+    while (k < n && /\s/.test(attrs[k] ?? "")) {
       k++;
     }
-    const vc = attrs[k];
+    const vc = attrs[k] ?? "";
     if (vc === '"' || vc === "'" || vc === "`") {
       const after = skipJsxString(`${attrs}>`, k);
       props.push({ name, kind: "value", raw: attrs.slice(k, after) });
@@ -306,7 +310,7 @@ function parseJsxProps(attrs) {
       i = after;
     } else {
       let m = k;
-      while (m < n && !/[\s{("'`]/.test(attrs[m])) {
+      while (m < n && !/[\s{("'`]/.test(attrs[m] ?? "")) {
         m++;
       }
       props.push({ name, kind: "value", raw: attrs.slice(k, m) });
@@ -317,6 +321,7 @@ function parseJsxProps(attrs) {
 }
 
 /** P37 的「忙碌位」名字判据：按变量名区分「忙碌位」与「选中位」（与 P30 同款）。 */
+/** @param {string} name */
 function isBusySlotName(name) {
   return /[Bb]usy/.test(name) || /^\w*[Rr]etry\w*Id$/.test(name);
 }

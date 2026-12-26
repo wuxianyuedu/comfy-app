@@ -1,7 +1,6 @@
 /**
  * 历史详情弹窗的提示词展示格（ISSUE #4665）：提示词这类长文案在参数表里
- * 定高 + 纵向滚动查看，不再把弹窗内容无限拉长。工坊参数（契约口 prompt）
- * 与工作流参数（pin 名 prompt / positive_prompt）两条来路都要命中。
+ * 定高 + 纵向滚动查看，不再把弹窗内容无限拉长；工坊参数与工作流参数两条来路都要命中。
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
@@ -44,6 +43,7 @@ const TASK_DETAIL_BASE: TaskDetail = {
   parentId: null,
   status: "SUCCEEDED",
   sortOrder: 0,
+  priority: 0,
   promptId: null,
   progress: 0,
   resultImages: null,

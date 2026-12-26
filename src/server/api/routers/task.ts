@@ -397,6 +397,7 @@ export const taskRouter = createTRPCRouter({
       shotId: task.shotId ?? null,
       referenceImages: task.referenceImages ?? undefined,
       parentId: task.id,
+      priority: task.priority,
     });
     await taskRepository.markRetriedForUser(ctx.user.id, task.id, created.id);
     return { ok: true, newTaskId: created.id };

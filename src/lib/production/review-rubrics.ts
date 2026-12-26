@@ -11,7 +11,7 @@ import { z } from "zod";
 import characterPortraitRubric from "./review-rubrics/characterPortrait-v1.json";
 import characterRubric from "./review-rubrics/character-v1.json";
 import characterThreeViewRubric from "./review-rubrics/characterThreeView-v1.json";
-import scriptRubric from "./review-rubrics/script-v1.json";
+import scriptRubric from "./review-rubrics/script-v2.json";
 import shotRubric from "./review-rubrics/shot-v1.json";
 import shotImageAnimeRubric from "./review-rubrics/shotImage-anime-v1.json";
 import shotImageRubric from "./review-rubrics/shotImage-v1.json";
@@ -96,7 +96,7 @@ function loadRubric(raw: unknown, fileName: string): ReviewRubric {
 
 /** 全部量表（按登记顺序；默认量表在前，动画等类型专属量表在后）。 */
 export const REVIEW_RUBRIC_VARIANTS: ReadonlyArray<ReviewRubric> = [
-  loadRubric(scriptRubric, "script-v1.json"),
+  loadRubric(scriptRubric, "script-v2.json"),
   loadRubric(characterRubric, "character-v1.json"),
   loadRubric(characterPortraitRubric, "characterPortrait-v1.json"),
   loadRubric(characterThreeViewRubric, "characterThreeView-v1.json"),

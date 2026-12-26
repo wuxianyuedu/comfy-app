@@ -2,6 +2,7 @@ import { ANIME_DRAWING_LANGUAGE_GUIDANCE } from "~/lib/workshop/anime-guidance";
 import { STORYBOARD_SECTION_LABELS } from "./storyboard-prompt";
 import {
   CAMERA_MOVE_LABELS,
+  PROJECT_TYPE_LABELS,
   normalizeCameraMove,
   type Character,
   type ProjectMeta,
@@ -190,6 +191,17 @@ function shotSound(shot: ShotPromptInput): string {
     : "环境音；对白已写入 params.dialogue";
 }
 
+/** 项目类型与基调的固定前缀：进图像 / 视频提示词，保证同剧本不同基调产出不同提示词。 */
+function shotGenrePrefix(meta?: PromptMeta): string {
+  const typeLabel = meta?.type === undefined ? "" : PROJECT_TYPE_LABELS[meta.type];
+  const tone = (meta?.tone ?? "").trim();
+  const bits = [
+    typeLabel === "" ? "" : `类型：${typeLabel}`,
+    tone === "" ? "" : `基调：${tone}`,
+  ].filter((bit) => bit !== "");
+  return bits.length === 0 ? "" : `风格基调 | ${bits.join("；")}`;
+}
+
 export function buildShotPrompt(
   shot: ShotPromptInput,
   scene: Scene | undefined,
@@ -221,7 +233,7 @@ export function buildShotPrompt(
     soundLabel,
     avoidLabel,
   ] = STORYBOARD_SECTION_LABELS;
-  return [
+  const sections = [
     `${widthLabel} | 按成片画幅统一`,
     `${refLabel} | ${shotReferences(characters, scene).join(" ") || "无"}`,
     `${positionLabel} | ${shotKw || "按画面主体居中构图"}`,
@@ -233,6 +245,8 @@ export function buildShotPrompt(
     `${soundLabel} | ${shotSound(shot)}`,
     `${avoidLabel} | ${negative || "无"}`,
   ].join("\n");
+  const genrePrefix = shotGenrePrefix(meta);
+  return genrePrefix === "" ? sections : `${genrePrefix}\n${sections}`;
 }
 
 export function buildShotNegative(

@@ -63,4 +63,23 @@ describe("ShotJudgementSection", () => {
     );
     expect(screen.getByText(/超过 6 字\/秒上限/)).toBeTruthy();
   });
+
+  it("设了目标时长时显示分镜总时长与偏差读数", () => {
+    const shot = makeShot({
+      characterIds: ["c1"],
+      duration: 60,
+      prompt: "prompt A",
+      description: "description A",
+    });
+    render(
+      <ShotJudgementSection
+        allShots={[shot]}
+        characters={[{ id: "c1" }]}
+        scenes={[{ id: "s1" }]}
+        shot={shot}
+        targetDurationSec={180}
+      />,
+    );
+    expect(screen.getByText("分镜总时长 60s / 目标 180s（偏差 -120s，-66.7%）")).toBeTruthy();
+  });
 });

@@ -11,13 +11,14 @@ import { productionRepository } from "~/lib/core/repository-production";
 import { synthesizeFirstFrame } from "~/lib/comfyui/firstframe";
 import { errorText } from "~/lib/error-message";
 import type { SizeSpec } from "~/lib/media/size-presets";
-import { planShotImage } from "~/lib/workshop/shot-media-plan";
 import {
   approvableShotIds,
   characterIdsOf,
   checkStoryboardQuality,
   shotSeedOf,
+  storyboardDurationReadout,
 } from "~/lib/workshop/storyboard-quality";
+import { targetDurationSecOfProject } from "./review-script-target";
 import {
   appendRunStep,
   markActionProcessed,
@@ -28,6 +29,14 @@ import { withProductionContentLock } from "~/lib/production/content-write-lock";
 import { generateShotPreview } from "~/server/film/preview";
 import type { Shot } from "~/lib/workshop/types";
 import type { Production } from "~/server/db/schema";
+import { stagePolicySize } from "~/lib/production/skill-stage-policy-ref";
+import { resolveRunStagePolicy, runRequestedSkillSlug } from "./run-skill-policy";
+import { generateOneShotDraft } from "./run-image-draft";
+import {
+  buildShotRenderPlan,
+  type ShotImageOutcome,
+  type ShotRenderPlan,
+} from "./run-shot-render-plan";
 
 export type ImageExecResult = {
   error?: string;
@@ -61,50 +70,6 @@ function summarizeWarnings(
     return { summary: baseSummary };
   }
   return { summary: `${baseSummary}；${list.join("；")}`, warnings: list };
-}
-
-type ShotImageOutcome = {
-  clearPreview?: boolean;
-  error?: string;
-  imageUrl?: string;
-  previewUrl?: string;
-  seed?: number;
-  status: "done" | "failed";
-  warnings?: Array<string>;
-};
-
-type ShotRenderPlan = {
-  loras: ReturnType<typeof planShotImage>["loras"];
-  negative: string;
-  prompt: string;
-  referenceImages: Array<string>;
-  seed: number;
-  size: SizeSpec;
-  warnings: Array<string>;
-};
-
-/** 草图与正式图共用同一份组装结果（与 MCP / 界面共享 `planShotImage` 纯口径）。 */
-function buildShotRenderPlan(
-  shot: Shot,
-  row: Production,
-  opts: { negativeExtra: string; size: SizeSpec | null; visualBible: string },
-): ShotRenderPlan {
-  const characters = Array.isArray(row.characters) ? row.characters : [];
-  const plan = planShotImage(
-    shot,
-    characters,
-    { negativeExtra: opts.negativeExtra, visualBible: opts.visualBible },
-    ...(opts.size === null ? [] : [{ size: opts.size }]),
-  );
-  return {
-    loras: plan.loras,
-    negative: plan.negative ?? "",
-    prompt: plan.prompt,
-    referenceImages: plan.referenceImages,
-    seed: plan.seed,
-    size: plan.size,
-    warnings: plan.warnings,
-  };
 }
 
 async function previewForShot(
@@ -222,6 +187,78 @@ async function generateOneShotImage(
   }
 }
 
+function storyboardQualityReport(
+  row: Production,
+  shots: Array<Shot>,
+  targetDurationSec: number | null,
+): {
+  durationReadout: ReturnType<typeof storyboardDurationReadout>;
+  error: string | null;
+} {
+  const shotInputs = shots.map((shot) => ({
+    axisSide: shot.axisSide,
+    characterIds: shot.characterIds,
+    description: shot.description,
+    dialogue: shot.dialogue,
+    duration: shot.duration,
+    prompt: shot.prompt,
+    screenDirection: shot.screenDirection,
+    shotType: shot.shotType,
+  }));
+  const issues = checkStoryboardQuality({
+    characterIds: characterIdsOf(row.characters),
+    shots: shotInputs,
+    targetDurationSec,
+  });
+  const durationReadout = storyboardDurationReadout(shotInputs, targetDurationSec);
+  if (issues.length > 0) {
+    logger.warn(`分镜质量口径：${issues.map((issue) => issue.message).join("；")}`);
+  }
+  const blocking = issues.filter((issue) => issue.severity === "blocking");
+  return {
+    durationReadout,
+    error:
+      blocking.length === 0
+        ? null
+        : `分镜质量判据未通过，停止逐镜生图：${blocking.map((issue) => issue.message).join("；")}`,
+  };
+}
+
+function wantedShotIds(shots: Array<Shot>, shotIds: Array<string>): Set<string> {
+  const blocked = new Set(approvableShotIds(shots).blocked);
+  return new Set(shotIds.filter((id) => !blocked.has(id)));
+}
+
+function imageStageInputs(
+  run: ProductionRun,
+  row: Production,
+  skillPolicy: Awaited<ReturnType<typeof resolveRunStagePolicy>>,
+): {
+  fallbackWarning: string;
+  negativeExtra: string;
+  size: ReturnType<typeof stagePolicySize>;
+  visualBible: string;
+} {
+  const visualBible = [run.visualBible || row.visualBible || "", skillPolicy.promptFragment]
+    .filter((part) => part !== "")
+    .join(", ");
+  const negativeExtra = [run.negativeExtra || row.negativeExtra || "", skillPolicy.negativePrompt]
+    .filter((part) => part !== "")
+    .join(", ");
+  const fallbackWarning =
+    runRequestedSkillSlug(run) !== "" &&
+    skillPolicy.source === "default" &&
+    skillPolicy.fallbackReason !== ""
+      ? `Skill 策略回落：${skillPolicy.fallbackReason}`
+      : "";
+  return {
+    fallbackWarning,
+    negativeExtra,
+    size: run.size ?? stagePolicySize(skillPolicy),
+    visualBible,
+  };
+}
+
 /** 主调用点：`render_images` 动作。 */
 export async function execImages(
   userId: string,
@@ -229,58 +266,50 @@ export async function execImages(
   run: ProductionRun,
   row: Production,
   io: {
+    imageTier?: "draft" | "final";
     onProgress?: (done: number, total: number) => Promise<void>;
     shotIds: Array<string>;
     view: ProductionRunView;
   },
 ): Promise<ImageExecResult> {
   const { view, shotIds, onProgress } = io;
+  const imageTier = io.imageTier ?? "final";
   if (!run.imageWorkflowId) {
     return { ok: false, error: "缺少图类工作流（imageWorkflowId），无法逐镜生图" };
   }
   const shots = isShotArray(row.shots) ? row.shots : [];
+  const targetDurationSec = await targetDurationSecOfProject(projectId);
   /* 分镜质量口径：blocking 项在昂贵生图前阻断并逐条写明可行动原因，warning 项只记日志。 */
-  const issues = checkStoryboardQuality({
-    characterIds: characterIdsOf(row.characters),
-    shots: shots.map((shot) => ({
-      axisSide: shot.axisSide,
-      characterIds: shot.characterIds,
-      description: shot.description,
-      dialogue: shot.dialogue,
-      duration: shot.duration,
-      prompt: shot.prompt,
-      screenDirection: shot.screenDirection,
-      shotType: shot.shotType,
-    })),
-  });
-  if (issues.length > 0) {
-    logger.warn(`分镜质量口径：${issues.map((issue) => issue.message).join("；")}`);
+  const quality = storyboardQualityReport(row, shots, targetDurationSec);
+  if (quality.error !== null) {
+    return { ok: false, error: quality.error };
   }
-  const blocking = issues.filter((issue) => issue.severity === "blocking");
-  if (blocking.length > 0) {
-    return {
-      ok: false,
-      error: `分镜质量判据未通过，停止逐镜生图：${blocking.map((issue) => issue.message).join("；")}`,
-    };
-  }
-  const blocked = new Set(approvableShotIds(shots).blocked);
-  const want = new Set(shotIds.filter((id) => !blocked.has(id)));
+  const want = wantedShotIds(shots, shotIds);
+  const skillPolicy = await resolveRunStagePolicy(run, "shots", { projectId });
+  const stageInputs = imageStageInputs(run, row, skillPolicy);
   /* 先收集本轮产出、不落库：生图是分钟级慢 IO，必须留在内容写锁外；锁内只做「重读最新 shots → 叠加本轮产出 → 写回」。 */
   const produced = new Map<string, ShotImageOutcome>();
   const warnings = new Set<string>();
+  if (stageInputs.fallbackWarning !== "") {
+    warnings.add(stageInputs.fallbackWarning);
+  }
   let doneSoFar = 0;
   for (const shot of shots) {
     if (!want.has(shot.id)) {
       continue;
     }
-    const result = await generateOneShotImage(shot, row, {
-      negativeExtra: run.negativeExtra || row.negativeExtra || "",
+    const renderOpts = {
+      negativeExtra: stageInputs.negativeExtra,
       projectId,
-      size: run.size,
+      size: stageInputs.size,
       userId,
-      visualBible: run.visualBible || row.visualBible || "",
+      visualBible: stageInputs.visualBible,
       workflowId: run.imageWorkflowId,
-    });
+    };
+    const result =
+      imageTier === "draft"
+        ? await generateOneShotDraft(shot, row, renderOpts)
+        : await generateOneShotImage(shot, row, renderOpts);
     produced.set(shot.id, result);
     collectWarnings(warnings, result.warnings);
 
@@ -311,8 +340,13 @@ export async function execImages(
   const doneCount = [...produced.values()].filter((p) => p.status === "done").length;
   const failedCount = want.size - doneCount;
   const skippedCount = shotIds.length - want.size;
-  const baseSummary = `逐镜生图：${doneCount} 成功${failedCount > 0 ? ` / ${failedCount} 失败` : ""}${skippedCount > 0 ? ` / ${skippedCount} 镜未批准已跳过` : ""}`;
-  const runBase = markActionProcessed(run, view, { kind: "render_images", shotIds: [...want] });
+  const tierLabel = imageTier === "draft" ? "低清草稿" : "逐镜生图";
+  const baseSummary = `${tierLabel}：${doneCount} 成功${failedCount > 0 ? ` / ${failedCount} 失败` : ""}${skippedCount > 0 ? ` / ${skippedCount} 镜未批准已跳过` : ""}${quality.durationReadout === null ? "" : `；${quality.durationReadout.message}`}`;
+  const runBase = markActionProcessed(run, view, {
+    imageTier,
+    kind: "render_images",
+    shotIds: [...want],
+  });
   const runWithFailures = appendShotFailureSteps(runBase, shots, produced);
   return {
     ok: true,

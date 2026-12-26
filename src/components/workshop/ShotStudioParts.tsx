@@ -9,6 +9,7 @@ import {
   appendPromptOnce,
   buildShotNegative,
   buildShotPrompt,
+  type PromptMeta,
 } from "~/lib/workshop/prompt-builder";
 import { apiGenerateImage, remoteReferenceSelection } from "~/lib/workshop/generation-client";
 import type { RemoteReferenceSelection } from "~/lib/workshop/generation-client";
@@ -20,6 +21,10 @@ import { charactersById, findSceneById, findStyleBySlug } from "./shot-studio-he
 
 export type Props = {
   characters: Array<Character>;
+  /** 当前项目归属集的目标时长（秒）；用于判据提示里的总时长偏差读数。 */
+  episodeTargetDurationSec?: number | null;
+  /** 项目元信息（类型 / 基调 / 视觉圣经 / 负面尾巴）：自动预填提示词时带入。 */
+  meta?: PromptMeta;
   /** 本入口的模型选择（相关记录统一级联）：先模式（文生图 / 图像编辑…）再选模型；
    *  候选含本地工作流（`wf::<id>`）与远端 API 模型，生成时按此分流两条通道。 */
   modelSelection: ModelSelection;
@@ -77,7 +82,12 @@ export function resolveSeed(raw: string): number {
  *  否则父级每次重渲染都跑一遍 O(N) 扫描。 */
 export function useAutoFillPrompts(
   shots: Array<Shot>,
-  inputs: { characters: Array<Character>; scenes: Array<Scene>; styles: Array<StyleRef> },
+  inputs: {
+    characters: Array<Character>;
+    meta?: PromptMeta;
+    scenes: Array<Scene>;
+    styles: Array<StyleRef>;
+  },
   onShotsChange: React.Dispatch<React.SetStateAction<Array<Shot>>>,
   editedRef: React.RefObject<Set<string>>,
 ): void {
@@ -92,7 +102,7 @@ export function useAutoFillPrompts(
     if (!needsFill) {
       return;
     }
-    const { scenes, characters, styles } = inputsRef.current;
+    const { scenes, characters, styles, meta } = inputsRef.current;
     onShotsChange((prev) =>
       prev.map((shot) => {
         if (
@@ -107,8 +117,8 @@ export function useAutoFillPrompts(
         const style = findStyleBySlug(styles, shot.skillSlug);
         return {
           ...shot,
-          prompt: buildShotPrompt(shot, scene, chars, style),
-          negativePrompt: shot.negativePrompt || buildShotNegative(chars, style),
+          prompt: buildShotPrompt(shot, scene, chars, style, meta),
+          negativePrompt: shot.negativePrompt || buildShotNegative(chars, style, meta),
         };
       }),
     );

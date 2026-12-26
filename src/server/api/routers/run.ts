@@ -16,6 +16,7 @@ import {
   type RunAction,
 } from "~/lib/production/run-types";
 import { runControlDecision, runStartDecision } from "~/lib/production/run-control";
+import { executionWindowInputSchema } from "~/lib/production/render-farm";
 import {
   applyHumanCharacterVerdict,
   applyHumanRating,
@@ -68,6 +69,8 @@ export const runRouter = createTRPCRouter({
         imageWorkflowId: z.string().optional(),
         videoWorkflowId: z.string().optional(),
         autoReview: z.boolean().optional(),
+        draftFirst: z.boolean().optional(),
+        executionWindow: executionWindowInputSchema.nullable().optional(),
         ...runStartBudgetShape,
         source: z.enum(RUN_SOURCES).optional(),
         /** 视觉圣经 / 禁止清单（与 film.create 同口径）：随 run 持久化并贯通到生图与成片。 */
@@ -75,6 +78,8 @@ export const runRouter = createTRPCRouter({
         negativeExtra: z.string().max(4000).optional(),
         /** 风格锚 slug（skill 模板）；建片时并入逐镜提示词并落影片 styleSlug。 */
         styleSlug: z.string().min(1).optional(),
+        /** Skill 策略 slug：阶段提示词 / 负向词 / 评审阈值 / 定妆照张数由该 skill 决定。 */
+        skillSlug: z.string().min(1).optional(),
         /** 成片 / 逐镜画幅（缺省项按成片默认画幅补齐）。 */
         size: z
           .object({

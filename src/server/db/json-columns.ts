@@ -19,6 +19,7 @@ export const filmOutputSchema = z.object({
   clarity: z.string().optional(),
   fps: z.number().optional(),
   ratio: z.string().optional(),
+  upscaleToTarget: z.boolean().optional(),
 });
 export const filmSubtitleTrackSchema = z.object({
   items: z.array(
@@ -58,6 +59,9 @@ export const JSON_COLUMN_SCHEMAS = {
   "production.workflowDefaults": projectWorkflowDefaultsSchema,
   "project.edges": jsonArraySchema,
   "project.nodes": jsonArraySchema,
+  "renderFarmConfig.quota": jsonRecordSchema,
+  "renderNode.capabilities": jsonRecordSchema,
+  "renderNode.rates": jsonRecordSchema,
   "remoteModel.capabilities": jsonStringArraySchema,
   "remoteModel.inputTypes": jsonStringArraySchema,
   "remoteModel.outputTypes": jsonStringArraySchema,

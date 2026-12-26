@@ -29,6 +29,8 @@ import { asRecord } from "~/lib/is-record";
 import { productionRepository } from "~/lib/core/repository-production";
 import { normalizeProductionRun, toRunView } from "~/lib/production/run-types";
 import { execImages } from "~/server/agent/run-images";
+import { db } from "~/server/db";
+import { episode } from "~/server/db/schema";
 import { getTestDb, seedUser } from "../../../tests/helpers/test-db";
 
 const tdb = getTestDb();
@@ -327,6 +329,21 @@ describe("execImages · run 成片参数", () => {
     expect(res.ok).toBe(false);
     expect(res.error).toContain("全部镜头都没有关联角色");
     expect(synthesizeFirstFrame).not.toHaveBeenCalled();
+  });
+
+  it("项目归属集设了目标时长 ⇒ 质量检查与 run 摘要都给出偏差读数", async () => {
+    const row = await seedRow({ duration: 60 });
+    await db.insert(episode).values({
+      id: "ep-target",
+      seasonId: "season-1",
+      projectId: PROJ,
+      targetDurationSec: 180,
+    });
+    const run = normalizeProductionRun({ status: "running", imageWorkflowId: "wf_img" });
+    const view = toRunView(row);
+    const res = await execImages(USER, PROJ, run, row, { shotIds: ["a"], view });
+    expect(res.ok).toBe(true);
+    expect(res.summary).toContain("分镜总时长 60s / 目标 180s（偏差 -120s，-66.7%）");
   });
 });
 

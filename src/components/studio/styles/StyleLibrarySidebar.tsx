@@ -3,10 +3,11 @@
 // 风格库左栏（从 StyleLibrary 抽出的纯展示组件）：搜索 + 新建入口 + 多选计数 +
 // 新建表单 + 加载 / 错误 / 空态 / 画风列表。状态与回调整理在 controller 里。
 
-import { Plus, Search } from "lucide-react";
+import { Plus, Search, Upload } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { EmptyState } from "~/components/ui/empty-state";
+import { FilePickerButton } from "~/components/ui/file-picker";
 import { Input } from "~/components/ui/input";
 import { EMBEDDED_SCROLL_MAX_HEIGHT } from "~/components/ui/overlay-max-height";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -56,7 +57,23 @@ export const StyleLibrarySidebar = ({
         >
           <Plus className="size-4" data-icon="inline-start" />
         </Button>
+        <FilePickerButton
+          accept=".md,text/markdown"
+          aria-label="导入 SKILL.md"
+          disabled={c.packageBusy}
+          inputProps={{ "aria-label": "选择技能包文件" }}
+          onPick={(file) => {
+            void c.installPackageFile(file);
+          }}
+          size="icon"
+          variant="outline"
+        >
+          <Upload className="size-4" data-icon="inline-start" />
+        </FilePickerButton>
       </div>
+      {c.packageNotice !== "" && (
+        <p className="text-ink-muted text-2xs mt-1.5">{c.packageNotice}</p>
+      )}
 
       <div className="text-ink-muted my-2 flex items-center justify-between text-xs">
         <span>
@@ -81,6 +98,18 @@ export const StyleLibrarySidebar = ({
           >
             清空
           </Button>
+          {c.selectedSlugs.length === 1 && (
+            <Button
+              disabled={c.packageBusy}
+              onClick={() => {
+                void c.exportPackage(c.selectedSlugs[0] ?? "");
+              }}
+              size="xs"
+              variant="ghost"
+            >
+              导出 SKILL.md
+            </Button>
+          )}
         </span>
       </div>
 

@@ -1,0 +1,415 @@
+/**
+ * FR-TM-05 分享链接：有效期 / 吊销 / 预览水印 / 干净母版下载权限 / 访问审计的端到端契约。
+ * 公开访问走 `/share/<token>` 与 `/api/share/<token>/*`，管理走 tRPC `share.create/list/revoke`。
+ */
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+import { eq } from "drizzle-orm";
+import { NextRequest } from "next/server";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("~/server/db", async () => {
+  const { dbMockBoundary } = await import("./helpers/wire-mock-boundary");
+  return dbMockBoundary();
+});
+vi.mock("~/server/better-auth", async () => {
+  const { sessionMockBoundary } = await import("./helpers/wire-mock-boundary");
+  return sessionMockBoundary();
+});
+vi.mock("~/lib/core/logger", async (importOriginal) => {
+  const { loggerMockBoundary } = await import("./helpers/wire-mock-boundary");
+  return loggerMockBoundary(await importOriginal<Record<string, unknown>>());
+});
+vi.mock("~/server/film/compose-ffmpeg", () => ({
+  isFFmpegAvailable: vi.fn(() => Promise.resolve(true)),
+  runFFmpeg: vi.fn(),
+}));
+
+import { GET as openShare } from "~/app/share/[token]/route";
+import { GET as downloadShare } from "~/app/api/share/[token]/download/route";
+import { GET as previewShare } from "~/app/api/share/[token]/preview/route";
+import { db } from "~/server/db";
+import * as schema from "~/server/db/schema";
+import { createCallerFactory } from "~/server/api/trpc";
+import { shareRouter } from "~/server/api/routers/share";
+import { runFFmpeg as runFFmpegMock } from "~/server/film/compose-ffmpeg";
+import { getTestDb, seedFilm, seedProduction, seedUser } from "./helpers/test-db";
+import { errorEnvelope, makeCtx, makeUser } from "./helpers/trpc";
+
+const createCaller = createCallerFactory(shareRouter);
+const tdb = getTestDb();
+const MASTER = Buffer.from("MASTER-VIDEO-BYTES-0123456789");
+const SHOT_BYTES = Buffer.from("SHOT-VIDEO-BYTES");
+let root = "";
+let previousRoot: string | undefined;
+const watermarkState = { text: "" };
+
+function first<T>(value: T | undefined, label: string): T {
+  if (value === undefined) {
+    throw new Error(`缺少${label}`);
+  }
+  return value;
+}
+
+function tokenOf(input: { token: string }): string {
+  return input.token;
+}
+
+async function openRoute(token: string): Promise<Response> {
+  return await openShare(new NextRequest(`http://localhost/share/${encodeURIComponent(token)}`), {
+    params: Promise.resolve({ token }),
+  });
+}
+
+async function previewRoute(
+  token: string,
+  headers: Record<string, string> = {},
+): Promise<Response> {
+  return await previewShare(
+    new NextRequest(`http://localhost/api/share/${encodeURIComponent(token)}/preview`, { headers }),
+    { params: Promise.resolve({ token }) },
+  );
+}
+
+async function downloadRoute(
+  token: string,
+  headers: Record<string, string> = {},
+): Promise<Response> {
+  return await downloadShare(
+    new NextRequest(`http://localhost/api/share/${encodeURIComponent(token)}/download`, {
+      headers,
+    }),
+    { params: Promise.resolve({ token }) },
+  );
+}
+
+async function auditRows(): Promise<Array<typeof schema.auditLog.$inferSelect>> {
+  return db.select().from(schema.auditLog);
+}
+
+beforeAll(async () => {
+  root = await mkdtemp(path.join(tmpdir(), "comfy-share-"));
+  previousRoot = process.env.COMFYAPP_GENERATED_ROOT;
+  process.env.COMFYAPP_GENERATED_ROOT = root;
+  await mkdir(path.join(root, "films"), { recursive: true });
+  await writeFile(path.join(root, "films", "film-1.mp4"), MASTER);
+  await writeFile(path.join(root, "films", "shot-1.mp4"), SHOT_BYTES);
+  vi.mocked(runFFmpegMock).mockImplementation(async (args: Array<string>) => {
+    const source = first(args[args.indexOf("-i") + 1], "ffmpeg 输入");
+    const target = first(args.at(-1), "ffmpeg 输出");
+    const filter = first(args[args.indexOf("-vf") + 1], "ffmpeg 滤镜");
+    const match = /textfile='(?<path>[^']+)'/u.exec(filter);
+    const textPath = match?.groups?.path?.replaceAll(String.raw`\:`, ":");
+    if (textPath !== undefined) {
+      watermarkState.text = await readFile(textPath, "utf8");
+    }
+    await copyFile(source, target);
+    return { code: 0, stderr: "" };
+  });
+});
+
+afterAll(async () => {
+  if (previousRoot === undefined) {
+    delete process.env.COMFYAPP_GENERATED_ROOT;
+  } else {
+    process.env.COMFYAPP_GENERATED_ROOT = previousRoot;
+  }
+  await rm(root, { force: true, recursive: true });
+});
+
+beforeEach(async () => {
+  tdb.$reset();
+  watermarkState.text = "";
+  vi.mocked(runFFmpegMock).mockClear();
+  seedUser(tdb, { email: "a@test.dev", id: "user-a" });
+  seedUser(tdb, { email: "b@test.dev", id: "user-b" });
+  const now = new Date();
+  seedProduction(tdb, { id: "proj-1", name: "评审项目", userId: "user-a" });
+  seedFilm(tdb, {
+    finalVideo: "/api/generated/films/film-1.mp4",
+    id: "film-1",
+    projectId: "proj-1",
+    title: "成片 A",
+    userId: "user-a",
+  });
+  await db.insert(schema.filmShot).values({
+    createdAt: now,
+    filmId: "film-1",
+    heading: "镜头一",
+    id: "shot-1",
+    order: 0,
+    prompt: "prompt",
+    updatedAt: now,
+    videoPath: "/api/generated/films/shot-1.mp4",
+  });
+});
+
+describe("tRPC share.create / list / revoke", () => {
+  it("签发后打开路由 302 跳预览，列表带 active 状态且不回吐令牌", async () => {
+    const created = await createCaller(makeCtx()).create({
+      objectId: "film-1",
+      objectType: "film",
+      permission: "view",
+      recipient: " 张三 ",
+    });
+    expect(created.permission).toBe("view");
+    expect(created.watermark).toBe(true);
+    expect(created.recipient).toBe("张三");
+    expect(created.path).toBe(`/share/${encodeURIComponent(created.token)}`);
+
+    const listed = await createCaller(makeCtx()).list();
+    const row = first(
+      listed.items.find((item) => item.id === created.id),
+      "分享列表行",
+    );
+    expect(row.status).toBe("active");
+    expect("token" in row).toBe(false);
+
+    const res = await openRoute(tokenOf(created));
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe(
+      `http://localhost/api/share/${encodeURIComponent(created.token)}/preview`,
+    );
+    const accesses = (await auditRows()).filter((item) => item.event === "share_accessed");
+    expect(accesses).toHaveLength(1);
+    expect(accesses[0]?.action).toBe("open");
+  });
+
+  it("配置校验与对象归属：只看档禁关水印、TTL 越界、评审包不能只看、他人成片 404", async () => {
+    const caller = createCaller(makeCtx());
+    expect(
+      (
+        await errorEnvelope(
+          caller.create({
+            objectId: "film-1",
+            objectType: "film",
+            permission: "view",
+            recipient: "张三",
+            watermark: false,
+          }),
+        )
+      ).message,
+    ).toContain("水印");
+    expect(
+      (
+        await errorEnvelope(
+          caller.create({
+            expiresInSeconds: 60,
+            objectId: "film-1",
+            objectType: "film",
+            permission: "view",
+            recipient: "张三",
+          }),
+        )
+      ).code,
+    ).toBe("BAD_REQUEST");
+    expect(
+      (
+        await errorEnvelope(
+          caller.create({
+            objectId: "proj-1",
+            objectType: "review_package",
+            permission: "view",
+            recipient: "张三",
+          }),
+        )
+      ).message,
+    ).toContain("评审包");
+    expect(
+      (
+        await errorEnvelope(
+          caller.create({
+            objectId: "film-1",
+            objectType: "film",
+            permission: "view",
+            recipient: "张三",
+          }),
+        )
+      ).code,
+    ).toBe("OK");
+
+    const other = createCaller(makeCtx({ user: makeUser({ id: "user-b", email: "b@test.dev" }) }));
+    expect(
+      (
+        await errorEnvelope(
+          other.create({
+            objectId: "film-1",
+            objectType: "film",
+            permission: "view",
+            recipient: "越权",
+          }),
+        )
+      ).code,
+    ).toBe("NOT_FOUND");
+  });
+});
+
+describe("预览水印与下载权限", () => {
+  it("只看档：预览烧入被分享者水印并可播放，下载母版被拒且写 share_denied 审计", async () => {
+    const created = await createCaller(makeCtx()).create({
+      objectId: "film-1",
+      objectType: "film",
+      permission: "view",
+      recipient: "张三",
+    });
+    const preview = await previewRoute(created.token);
+    expect(preview.status).toBe(200);
+    expect(preview.headers.get("content-type")).toBe("video/mp4");
+    expect(preview.headers.get("cache-control")).toBe("private, no-store");
+    expect(preview.headers.get("content-disposition")).toContain("inline");
+    expect(Buffer.from(await preview.arrayBuffer())).toEqual(MASTER);
+    expect(watermarkState.text).toContain("仅限预览");
+    expect(watermarkState.text).toContain("张三");
+    expect(watermarkState.text).toContain("有效期至");
+    const ffmpegCall = vi.mocked(runFFmpegMock).mock.calls[0];
+    expect(String(ffmpegCall?.[0]?.[ffmpegCall[0].indexOf("-vf") + 1])).toContain("drawtext=");
+
+    const download = await downloadRoute(created.token);
+    expect(download.status).toBe(403);
+    expect(await download.json()).toMatchObject({ reason: "download_not_allowed" });
+    expect(await readFile(path.join(root, "films", "film-1.mp4"))).toEqual(MASTER);
+
+    const audits = await auditRows();
+    const denied = audits.find(
+      (item) => item.event === "share_denied" && item.action === "download",
+    );
+    expect(denied?.outcome).toBe("download_not_allowed");
+    expect(denied?.userId).toBe("user-a");
+    const accessed = audits.find(
+      (item) => item.event === "share_accessed" && item.action === "preview",
+    );
+    expect(JSON.parse(accessed?.after ?? "{}")).toEqual({
+      expiresAt: created.expiresAt,
+      objectId: "film-1",
+      objectType: "film",
+      permission: "view",
+      recipient: "张三",
+      watermark: true,
+    });
+  });
+
+  it("下载档：下载拿到干净母版，预览默认仍带水印、可显式关闭", async () => {
+    const caller = createCaller(makeCtx());
+    const created = await caller.create({
+      objectId: "shot-1",
+      objectType: "shot",
+      permission: "download",
+      recipient: "李四",
+    });
+    const download = await downloadRoute(created.token);
+    expect(download.status).toBe(200);
+    expect(download.headers.get("content-disposition")).toContain("attachment");
+    expect(download.headers.get("cache-control")).toBe("private, no-store");
+    expect(Buffer.from(await download.arrayBuffer())).toEqual(SHOT_BYTES);
+
+    const preview = await previewRoute(created.token);
+    expect(preview.status).toBe(200);
+    expect(vi.mocked(runFFmpegMock)).toHaveBeenCalledTimes(1);
+    expect(watermarkState.text).toContain("李四");
+
+    const clean = await caller.create({
+      objectId: "film-1",
+      objectType: "film",
+      permission: "download",
+      recipient: "王五",
+      watermark: false,
+    });
+    vi.mocked(runFFmpegMock).mockClear();
+    const cleanPreview = await previewRoute(clean.token);
+    expect(cleanPreview.status).toBe(200);
+    expect(Buffer.from(await cleanPreview.arrayBuffer())).toEqual(MASTER);
+    expect(vi.mocked(runFFmpegMock)).not.toHaveBeenCalled();
+  });
+
+  it("下载支持 Range 分段返回", async () => {
+    const created = await createCaller(makeCtx()).create({
+      objectId: "film-1",
+      objectType: "film",
+      permission: "download",
+      recipient: "李四",
+    });
+    const res = await downloadRoute(created.token, { range: "bytes=0-5" });
+    expect(res.status).toBe(206);
+    expect(res.headers.get("content-range")).toBe(`bytes 0-5/${MASTER.length}`);
+    expect(Buffer.from(await res.arrayBuffer())).toEqual(MASTER.subarray(0, 6));
+  });
+
+  it("评审包只能以下载档分享，打开链接自动转下载并返回 zip", async () => {
+    const created = await createCaller(makeCtx()).create({
+      objectId: "proj-1",
+      objectType: "review_package",
+      permission: "download",
+      recipient: "团队",
+    });
+    const open = await openRoute(created.token);
+    expect(open.status).toBe(302);
+    expect(open.headers.get("location")).toBe(
+      `http://localhost/api/share/${encodeURIComponent(created.token)}/download`,
+    );
+    const download = await downloadRoute(created.token);
+    expect(download.status).toBe(200);
+    expect(download.headers.get("content-type")).toBe("application/zip");
+    expect(download.headers.get("content-disposition")).toContain("attachment");
+    const bytes = new Uint8Array(await download.arrayBuffer());
+    expect(String.fromCharCode(bytes[0] ?? 0, bytes[1] ?? 1)).toBe("PK");
+  });
+});
+
+describe("有效期与吊销", () => {
+  it("过期令牌返回 410 expired 并写拒绝审计", async () => {
+    const created = await createCaller(makeCtx()).create({
+      objectId: "film-1",
+      objectType: "film",
+      permission: "view",
+      recipient: "张三",
+    });
+    await db
+      .update(schema.shareLink)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(schema.shareLink.id, created.id));
+
+    const res = await openRoute(created.token);
+    expect(res.status).toBe(410);
+    expect(await res.json()).toMatchObject({ reason: "expired" });
+    const denied = (await auditRows()).find((item) => item.event === "share_denied");
+    expect(denied?.outcome).toBe("expired");
+  });
+
+  it("撤销后立即失效，重复撤销幂等且列表状态为 revoked", async () => {
+    const caller = createCaller(makeCtx());
+    const created = await caller.create({
+      objectId: "film-1",
+      objectType: "film",
+      permission: "view",
+      recipient: "张三",
+    });
+    const revoked = await caller.revoke({ id: created.id });
+    expect(revoked).toEqual({ alreadyRevoked: false, revoked: true });
+    const again = await caller.revoke({ id: created.id });
+    expect(again).toEqual({ alreadyRevoked: true, revoked: false });
+    const listed = await caller.list();
+    expect(listed.items.find((item) => item.id === created.id)?.status).toBe("revoked");
+    const res = await openRoute(created.token);
+    expect(res.status).toBe(410);
+    expect(await res.json()).toMatchObject({ reason: "revoked" });
+    expect((await auditRows()).filter((item) => item.event === "share_revoked")).toHaveLength(1);
+  });
+
+  it("非法令牌返回 403，不存在对象返回 404", async () => {
+    const bad = await openRoute("not-a-real-token");
+    expect(bad.status).toBe(403);
+    expect(await bad.json()).toMatchObject({ reason: "malformed" });
+    expect(
+      await errorEnvelope(
+        createCaller(makeCtx()).create({
+          objectId: "film-404",
+          objectType: "film",
+          permission: "view",
+          recipient: "张三",
+        }),
+      ),
+    ).toMatchObject({ code: "NOT_FOUND" });
+  });
+});

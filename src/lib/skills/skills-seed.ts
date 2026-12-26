@@ -14,6 +14,7 @@
 import type { SkillSeed } from "~/lib/core/repository-skill";
 
 import { skillsSeedAnimeManga } from "./skills-seed-anime-manga";
+import { skillsSeedAnimeStage } from "./skills-seed-anime-stage";
 import { skillsSeedAnimeStudio } from "./skills-seed-anime-studio";
 import { skillsSeedAnimeWorld } from "./skills-seed-anime-world";
 import {
@@ -22,12 +23,13 @@ import {
 } from "../workshop/anime-guidance";
 
 /** 内置技能种子：108 条日系动漫画风细分（按工作室 / 题材 / 漫画流派拆文件）
- *  + 1 条动漫作画术语与镜头语言 + 原有 12 条代表模板。新增画风只加一条数据；
- *  仓储 `ensureBuiltIns` 按 slug 补缺。 */
+ *  + 1 条动漫作画术语与镜头语言 + 3 条动漫阶段策略（赛璐璐 TV 动画 / 三渲二 / 竖屏漫剧）
+ *  + 原有 12 条代表模板。新增画风只加一条数据；仓储 `ensureBuiltIns` 按 slug 补缺。 */
 export const BUILTIN_SKILLS: Array<SkillSeed> = [
   ...skillsSeedAnimeStudio,
   ...skillsSeedAnimeWorld,
   ...skillsSeedAnimeManga,
+  ...skillsSeedAnimeStage,
   {
     category: "style",
     defaultParams: {

@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- UI 基元判据的**扫描面与豁免层**（扫描根 / 目录与文件豁免 / 档位 / 硬闸清单）
 /**
  * `check-ui-primitives.cjs` 的扫描面与豁免层（ISSUE #1811 拆 R5 超限文件）。
  *

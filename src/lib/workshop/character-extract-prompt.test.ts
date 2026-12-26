@@ -70,6 +70,14 @@ describe("角色提取 schema 与提示词单一出处", () => {
     expect(user?.content).toContain(script);
   });
 
+  it("Skill 风格约束片段同时进系统提示词与用户消息", () => {
+    const [system, user] = buildExtractCharactersMessages("场景内容", {
+      stylePrompt: "classic TV cel animation",
+    });
+    expect(system?.content).toContain("Skill 风格约束：classic TV cel animation");
+    expect(user?.content).toContain("Skill 风格约束：classic TV cel animation");
+  });
+
   it("分批提示词带批次范围与上一场前情摘要", () => {
     const [, user] = buildExtractCharactersMessages("第一场内容", {
       partLabel: "第 2 场",

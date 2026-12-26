@@ -9,6 +9,8 @@
  * `useAssetFolders`，列表 / 详情 / 删除在 `useAssetLibrary`，本文件只做
  * 组合与弹层编排（规范 17 §17.2 第④层，不出现取数与业务规则）。
  */
+import { useState } from "react";
+
 import { DocumentFrame } from "~/components/studio/shell/ViewContainer";
 import { pageHeaderTitle } from "~/components/studio/panels/NavItems";
 import { AuroraBackdrop } from "~/components/ui/aurora-background";
@@ -22,20 +24,31 @@ import { AssetLibrarySidebar } from "./AssetLibrarySidebar";
 import { AssetLibraryToolbar } from "./AssetLibraryToolbar";
 import { AssetLibraryDialogs } from "./AssetLibraryDialogs";
 import { AssetLibraryFolderDialogs } from "./AssetLibraryFolderDialogs";
+import { AssetUploadDialog } from "./AssetUploadDialog";
 import { useAssetBatchActions } from "./hooks/use-asset-batch-actions";
 import { useAssetFolders } from "./hooks/use-asset-folders";
 import { useAssetLibrary, assetGridStyle } from "./hooks/use-asset-library";
 import { useAssetLibraryViewState } from "./hooks/use-asset-library-view-state";
 import { useAssetSelection } from "./hooks/use-asset-selection";
 import { AssetListStates } from "./AssetLibraryParts";
+import type { AssetRegeneratePrefill } from "~/lib/workshop/asset-regenerate";
+import { useModelTestRetryPrefill } from "~/components/studio/ModelTestRetryContext";
 
 export type AssetLibraryProps = {
   /** 空态次入口：去历史页挑结果（由视图栈接线）。 */
   onOpenHistory?: () => void;
+  /** 详情「用此参数生成 / 换种子再出一张」→ 工作区测试模型预填通道。 */
+  onRegenerateToModelTest?: (payload: AssetRegeneratePrefill) => void;
 };
 
-export const AssetLibrary = ({ onOpenHistory }: AssetLibraryProps = {}) => {
+export const AssetLibrary = ({
+  onOpenHistory,
+  onRegenerateToModelTest,
+}: AssetLibraryProps = {}) => {
   const c = useAssetLibrary();
+  const workspaceRetry = useModelTestRetryPrefill();
+  const regenerateToModelTest = onRegenerateToModelTest ?? workspaceRetry ?? undefined;
+  const [uploadQueue, setUploadQueue] = useState<Array<File>>([]);
   const folders = useAssetFolders({ category: c.category, q: c.q, scope: c.scope });
   /* 选择集跨搜索保留；只有完整列表（无关键词 / 无子目录）才按现存行剔除失效 id。 */
   const selection = useAssetSelection(
@@ -45,12 +58,14 @@ export const AssetLibrary = ({ onOpenHistory }: AssetLibraryProps = {}) => {
   );
   const batchActions = useAssetBatchActions(selection);
   const view = useAssetLibraryViewState({ controller: c, folders, selection });
-  /* 空态 / 工具栏的「上传文件」入口：选图读成 data URL 后进当前分类目录。 */
+  /* 空态 / 工具栏的「上传文件」入口：先选文件，再由归属弹窗选公共 / 项目与分类。 */
   const uploadPicker = useFilePicker({
     accept: "image/*",
     multiple: true,
     onPick: (_file, files) => {
-      void c.uploadFiles([...files]);
+      if (files.length > 0) {
+        setUploadQueue([...files]);
+      }
     },
   });
 
@@ -79,16 +94,14 @@ export const AssetLibrary = ({ onOpenHistory }: AssetLibraryProps = {}) => {
         <section
           className="min-w-0 flex-1"
           onDragOver={(event) => {
-            if (c.scope === "public") {
-              event.preventDefault();
-            }
+            event.preventDefault();
           }}
           onDrop={(event) => {
-            if (c.scope !== "public") {
-              return;
-            }
             event.preventDefault();
-            void c.uploadFiles([...event.dataTransfer.files]);
+            const files = [...event.dataTransfer.files];
+            if (files.length > 0) {
+              setUploadQueue(files);
+            }
           }}
         >
           <AssetLibraryToolbar
@@ -125,7 +138,6 @@ export const AssetLibrary = ({ onOpenHistory }: AssetLibraryProps = {}) => {
             </div>
           ) : c.items.length === 0 ? (
             <AssetListStates
-              canUpload={c.scope === "public"}
               empty={c.empty}
               error={c.listError}
               onOpenHistory={onOpenHistory}
@@ -159,9 +171,31 @@ export const AssetLibrary = ({ onOpenHistory }: AssetLibraryProps = {}) => {
         controller={c}
         onBatchDeleteClose={view.closeBatchDelete}
         onBatchDeleteConfirm={view.confirmBatchDelete}
+        onRegenerateToModelTest={(payload) => {
+          c.closeDetail();
+          regenerateToModelTest?.(payload);
+        }}
         removeTargetAsset={view.removeTargetAsset}
         selectedCount={selection.selectedCount}
       />
+
+      {uploadQueue.length > 0 && (
+        <AssetUploadDialog
+          category={c.category}
+          files={uploadQueue}
+          key={uploadQueue.map((file) => `${file.name}:${String(file.size)}`).join("|")}
+          onClose={() => {
+            setUploadQueue([]);
+          }}
+          onConfirm={async (options) => {
+            await c.uploadFiles(uploadQueue, options);
+            setUploadQueue([]);
+          }}
+          scope={c.scope}
+          subdir={c.subdirPath}
+          uploading={c.uploading}
+        />
+      )}
 
       <AssetLibraryFolderDialogs
         controller={c}

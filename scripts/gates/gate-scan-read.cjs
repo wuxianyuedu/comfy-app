@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 门禁扫描面的共用读取与枚举（被 scripts/check-*.cjs 调用，自己不判成败）
 /**
  * **所有会枚举工作区的门禁判据共用这一份读取**，别各自再写一遍
  * `walk()` + 裸 `fs.readFileSync(abs)`。
@@ -105,7 +104,7 @@ function readForScan(abs) {
     return fs.readFileSync(abs, "utf8");
   } catch (error) {
     /* 消失不是判据要判的形态：一个已经不存在的文件里没有站点可言。 */
-    if (error?.code === "ENOENT") {
+    if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") {
       return null;
     }
     throw error;
@@ -125,7 +124,7 @@ function readBytesForScan(abs) {
   try {
     return fs.readFileSync(abs);
   } catch (error) {
-    if (error?.code === "ENOENT") {
+    if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") {
       return null;
     }
     throw error;
@@ -146,7 +145,7 @@ function readdirForScan(dir) {
   try {
     return fs.readdirSync(dir, { withFileTypes: true });
   } catch (error) {
-    if (error?.code === "ENOENT") {
+    if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") {
       return null;
     }
     throw error;
@@ -169,9 +168,15 @@ function readdirForScan(dir) {
  *   「正在被并发跑」的那一刻恰好不再检查它们，那正是本层要治的问题本身。
  * @returns {string[]}
  */
+/**
+ * @param {string} dir
+ * @param {RegExp} fileRe
+ * @param {{skipDirs?: Set<string>, skipHiddenDirs?: boolean}} [opts]
+ */
 function walkForScan(dir, fileRe, opts = {}) {
   const skipDirs = opts.skipDirs ?? DEFAULT_SKIP_DIRS;
   const skipHiddenDirs = opts.skipHiddenDirs === true;
+  /** @type {string[]} */
   const out = [];
 
   const entries = readdirForScan(dir);
@@ -196,6 +201,7 @@ function walkForScan(dir, fileRe, opts = {}) {
   return out;
 
   /** 递归那一层：每支自己判「列不到就跳过」。 */
+  /** @param {string} current @param {string[]} sink */
   function walkInto(current, sink) {
     const list = readdirForScan(current);
     if (list === null) {
@@ -421,7 +427,7 @@ function isUnderAny(rel, roots) {
  * @param {string[]} options.roots 目录根清单（相对仓库根的 POSIX 路径）
  * @param {string} options.tag 输出前缀，如 `"[ui-primitives]"`
  * @param {string} [options.root] 仓库根，默认 `process.cwd()`
- * @param {string} [options.what] 「扫描面」的名字，用于跳过话术
+ * @param {string} [options.what] 扫描面的名字，用于跳过话术
  * @returns {boolean} 是否被跳过（`true` 表示进程已退出，调用方不必再做事）
  */
 function skipUnlessStagedTouches({ roots, tag, root = process.cwd(), what = "扫描面" }) {
@@ -444,6 +450,7 @@ function skipUnlessStagedTouches({ roots, tag, root = process.cwd(), what = "扫
 }
 
 /** 拆件分片不是可执行入口：按同目录引用它的入口脚本归属基线写入者。 */
+/** @param {string} file @param {string[]} allFiles @param {string} rootDir */
 function entryOwnerOf(file, allFiles, rootDir) {
   const base = file.split("/").pop() ?? "";
   const partRe = /-parts(?:-\d+)?\.(?:cjs|mjs)$/;
@@ -453,7 +460,7 @@ function entryOwnerOf(file, allFiles, rootDir) {
   const dirRel = file.replace(/\/[^/]+$/, "");
   return (
     allFiles.find(
-      (f) =>
+      /** @param {string} f */ (f) =>
         f !== file &&
         !partRe.test(f) &&
         f.replace(/\/[^/]+$/, "") === dirRel &&

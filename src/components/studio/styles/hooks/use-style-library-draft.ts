@@ -5,27 +5,30 @@
 
 import { useCallback, useState } from "react";
 
+import { downloadText } from "~/lib/browser-io";
+import { errorText } from "~/lib/error-message";
+import { readFileAsText } from "~/lib/file-io";
 import { vanillaApi } from "~/trpc/vanilla";
 
 import { deriveStyleSlug } from "../style-draft";
 import type { NewStyleDraft } from "./use-style-library-parts";
 import { EMPTY_DRAFT } from "./use-style-library-parts";
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 export function useStyleLibraryDraft({
   addSelection,
+  reload,
   setSearch,
 }: {
   addSelection: (slug: string) => void;
+  reload: () => void;
   setSearch: (value: string) => void;
 }) {
   const [draftOpen, setDraftOpen] = useState(false);
   const [draft, setDraft] = useState<NewStyleDraft>(EMPTY_DRAFT);
   const [createError, setCreateError] = useState("");
   const [creating, setCreating] = useState(false);
+  const [packageBusy, setPackageBusy] = useState(false);
+  const [packageNotice, setPackageNotice] = useState("");
 
   const createStyle = useCallback(async (): Promise<boolean> => {
     const name = draft.name.trim();
@@ -63,12 +66,64 @@ export function useStyleLibraryDraft({
       addSelection(slug);
       return true;
     } catch (error) {
-      setCreateError(errorMessage(error));
+      setCreateError(errorText(error, "新建画风失败"));
       return false;
     } finally {
       setCreating(false);
     }
   }, [addSelection, draft, setSearch]);
 
-  return { createError, createStyle, creating, draft, draftOpen, setDraft, setDraftOpen };
+  /** 导入外部 Agent Skills 技能包（SKILL.md 文本）：落成用户 skill 并刷新列表。 */
+  const installPackageFile = useCallback(
+    async (file: File): Promise<boolean> => {
+      setPackageBusy(true);
+      setPackageNotice("");
+      try {
+        const markdown = await readFileAsText(file);
+        const res = await vanillaApi.skill.installPackage.mutate({ markdown });
+        setSearch("");
+        addSelection(res.skillSlug);
+        reload();
+        setPackageNotice(`已安装技能包：${res.skill.name}`);
+        return true;
+      } catch (error) {
+        setPackageNotice(errorText(error, "导入失败"));
+        return false;
+      } finally {
+        setPackageBusy(false);
+      }
+    },
+    [addSelection, reload, setSearch],
+  );
+
+  /** 导出 skill 为 SKILL.md 并触发浏览器下载。 */
+  const exportPackage = useCallback(async (slug: string): Promise<boolean> => {
+    setPackageBusy(true);
+    setPackageNotice("");
+    try {
+      const res = await vanillaApi.skill.exportPackage.query({ slug });
+      const ok = downloadText(res.markdown, res.filename, "text/markdown;charset=utf-8");
+      setPackageNotice(ok ? `已导出 ${res.filename}` : "导出失败：当前环境不支持下载");
+      return ok;
+    } catch (error) {
+      setPackageNotice(errorText(error, "导出失败"));
+      return false;
+    } finally {
+      setPackageBusy(false);
+    }
+  }, []);
+
+  return {
+    createError,
+    createStyle,
+    creating,
+    draft,
+    draftOpen,
+    exportPackage,
+    installPackageFile,
+    packageBusy,
+    packageNotice,
+    setDraft,
+    setDraftOpen,
+  };
 }

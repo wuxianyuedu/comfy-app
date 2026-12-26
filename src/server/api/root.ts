@@ -23,6 +23,8 @@ import { reviewPackageRouter } from "~/server/api/routers/review-package";
 import { rbacRouter } from "~/server/api/routers/rbac";
 import { auditRouter } from "~/server/api/routers/audit";
 import { changeRequestRouter } from "~/server/api/routers/change-request";
+import { shareRouter } from "~/server/api/routers/share";
+import { farmRouter } from "~/server/api/routers/farm";
 
 /**
  * 服务端主路由：`/api/routers` 新增路由须在此手工登记，登记即欠「执行者」（测试能真调用，E3 照出
@@ -54,6 +56,8 @@ export const appRouter = createTRPCRouter({
   rbac: rbacRouter,
   audit: auditRouter,
   changeRequest: changeRequestRouter,
+  share: shareRouter,
+  farm: farmRouter,
 });
 
 // 对外导出 API 的类型定义

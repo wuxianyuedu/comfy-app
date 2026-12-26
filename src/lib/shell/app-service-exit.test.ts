@@ -6,10 +6,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   describeAppServiceExit,
+  describeSidecarRestartExhausted,
   isCurrentDisconnectExit,
   isPreviousRunExit,
   parseAppServiceExitRaw,
   parseAppServiceExitRecord,
+  parseSidecarRestartExhaustedNotice,
   summarizeAppServiceExit,
   type AppServiceExitRecord,
 } from "./app-service-exit";
@@ -225,5 +227,44 @@ describe("parseAppServiceExitRaw（壳回的是文件原文）", () => {
     for (const bad of [null, "", "   ", "{", "[]", "42"]) {
       expect(parseAppServiceExitRaw(bad)).toBeNull();
     }
+  });
+});
+
+describe("自动重启耗尽事件（界面上的最终可见出口）", () => {
+  it("解析壳的耗尽载荷；缺关键字段一律回 null（不可信载荷不上屏）", () => {
+    const notice = parseSidecarRestartExhaustedNotice({
+      attempts: 4,
+      lastExitCode: 137,
+      totalBackoffMs: 15_000,
+      reason: "内嵌服务在运行期退出（退出码 137），已自动重启 4 次…",
+      exitRecord: "run/app-service-exit.json",
+      shellLog: "log/current/shell/shell.log",
+    });
+    expect(notice).toMatchObject({ attempts: 4, lastExitCode: 137, totalBackoffMs: 15_000 });
+    for (const bad of [null, "x", {}, { attempts: 1, reason: "" }, { reason: "x" }]) {
+      expect(parseSidecarRestartExhaustedNotice(bad)).toBeNull();
+    }
+  });
+
+  it("文案说清试了几次、原因与两个排障入口（「服务已断，原因见 …」）", () => {
+    const notice = parseSidecarRestartExhaustedNotice({
+      attempts: 4,
+      lastExitCode: null,
+      totalBackoffMs: 15_000,
+      reason: "内嵌服务在运行期退出（未拿到退出码）",
+    });
+    expect(notice).not.toBeNull();
+    const { title, body } = describeSidecarRestartExhausted(notice!);
+    expect(title).toContain("应用服务已断开");
+    expect(body).toContain("4 次");
+    expect(body).toContain("服务已断");
+    expect(body).toContain("run/app-service-exit.json");
+    expect(body).toContain("log/current/shell/shell.log");
+  });
+
+  it("sidecar 档的动作指向自动重启与排障入口（不再只说「重新启动一次」）", () => {
+    const notice = describeAppServiceExit(rec({ kind: "sidecar", code: 137 }));
+    expect(notice.action).toContain("自动");
+    expect(notice.action).toContain("app-service-exit.json");
   });
 });

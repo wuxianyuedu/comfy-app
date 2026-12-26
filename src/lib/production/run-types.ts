@@ -12,6 +12,7 @@
 import { normalizeProductionProgress } from "~/lib/production/progress";
 import { tailWindow } from "~/lib/page-window";
 import { asRecord } from "~/lib/is-record";
+import { validateScriptScenes } from "~/lib/workshop/script-quality";
 import { RUN_SOURCES, scriptDigestOf } from "./run-current-step";
 
 export { RUN_SOURCES, scriptDigestOf };
@@ -39,7 +40,6 @@ export type { RunFilmOptions, RunFilmOptionsInput, RunSizeInput } from "./run-fi
 export { RELAY_MODES } from "~/lib/workshop/storyboard-continuity";
 export type { RelayMode } from "~/lib/workshop/storyboard-continuity";
 import type { ProductionRun } from "./run-normalize";
-import { approvableShotIds } from "~/lib/workshop/storyboard-quality";
 import {
   normalizeHumanRating,
   normalizeHumanVerdict,
@@ -56,6 +56,7 @@ import type {
 import { RUN_LOG_LIMIT, REVIEW_MAX_RETRY } from "./run-types-parts";
 import type { ProductionRunView } from "./run-types-parts-2";
 import { planCharacterPhase } from "./run-character-plan";
+import { planImagePhase } from "./run-image-plan";
 
 export type { ProductionRunView };
 
@@ -89,8 +90,9 @@ function toShotRunView(item: unknown): ShotRunView | null {
   }
   return {
     id: rec.id,
-    /* 镜头级审批：只认显式 false，缺省的历史镜头当已批准。 */
-    ...(rec.approved === false ? { approved: false } : {}),
+    /* 镜头级审批：显式 true/false 都保留；缺省的历史镜头由 approvableShotIds 当已批准，
+     * 低清→高清正式档则只认显式 approved===true。 */
+    ...(typeof rec.approved === "boolean" ? { approved: rec.approved } : {}),
     rev: readRev(rec.rev),
     hasImage: Boolean(rec.imageUrl),
     hasClip: Boolean(rec.clipUrl),
@@ -166,6 +168,7 @@ export function toRunView(production: ProductionLike | null): ProductionRunView 
   const characterViews = collectRunViews(characters, toCharacterRunView);
   const script = typeof production?.scriptMarkdown === "string" ? production.scriptMarkdown : "";
   const scriptReviewRaw = asRecord(production?.scriptReview);
+  const scriptSceneIssues = script.trim() === "" ? [] : validateScriptScenes(script).issues;
   return {
     hasScript: script.trim().length > 0,
     scriptDigest: scriptDigestOf(script),
@@ -176,6 +179,7 @@ export function toRunView(production: ProductionLike | null): ProductionRunView 
     shots,
     filmRendered: normalizeProductionProgress(production?.progress).rendered,
     scriptHumanVerdict: normalizeHumanVerdict(scriptReviewRaw?.humanVerdict),
+    ...(scriptSceneIssues.length > 0 ? { scriptSceneIssues } : {}),
   };
 }
 
@@ -204,6 +208,14 @@ function planScriptPhase(view: ProductionRunView, run: ProductionRun): RunAction
   if (!view.hasScript) {
     return { kind: "generate_script" };
   }
+  const sceneIssues = view.scriptSceneIssues ?? [];
+  if (sceneIssues.length > 0) {
+    return {
+      kind: "await_approval",
+      stage: "script",
+      reason: `剧本不可拆：${sceneIssues.join("；")}`,
+    };
+  }
   if (!run.autoReview) {
     return null;
   }
@@ -224,26 +236,6 @@ function planStoryboardPhase(view: ProductionRunView, run: ProductionRun): RunAc
   }
   if (run.autoReview && run.storyboardScriptDigest !== view.scriptDigest) {
     return { kind: "plan_storyboard" };
-  }
-  return null;
-}
-
-function needsImage(shot: ShotRunView, run: ProductionRun): boolean {
-  if (!shot.hasImage) {
-    return true;
-  }
-  const done = run.processedShotRev[shot.id];
-  return done !== undefined && done < shot.rev;
-}
-
-function planImagePhase(view: ProductionRunView, run: ProductionRun): RunAction | null {
-  const pendingShots = view.shots.filter((shot) => needsImage(shot, run));
-  const approval = approvableShotIds(pendingShots);
-  if (approval.ids.length > 0) {
-    return { kind: "render_images", shotIds: approval.ids };
-  }
-  if (approval.blocked.length > 0) {
-    return { kind: "await_approval", stage: "storyboard" };
   }
   return null;
 }
@@ -380,6 +372,7 @@ export function markActionProcessed(
 ): ProductionRun {
   const next: ProductionRun = {
     ...run,
+    draftShotRev: { ...run.draftShotRev },
     processedShotRev: { ...run.processedShotRev },
     videoAttempts: { ...run.videoAttempts },
     videoShotRev: { ...run.videoShotRev },
@@ -409,6 +402,17 @@ export function markActionProcessed(
     }
     case "render_images": {
       const revById = new Map(view.shots.map((s) => [s.id, s.rev]));
+      if (action.imageTier === "draft") {
+        for (const shotId of action.shotIds) {
+          const rev = revById.get(shotId);
+          if (rev !== undefined) {
+            next.draftShotRev[shotId] = rev;
+          }
+        }
+        /* 新草稿出来后需要重新批准，避免改镜头后跳过审批直接进正式档。 */
+        next.draftApproved = false;
+        return next;
+      }
       for (const shotId of action.shotIds) {
         const rev = revById.get(shotId);
         if (rev !== undefined) {

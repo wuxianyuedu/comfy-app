@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- `pnpm doc:check` 的唯一实现：判的是文档里的引用 ⇄ 权威源，输入是同目录的事实表
 /**
  * check-doc-references.cjs — 文档引用一致性校验（pnpm doc:check）
  *
@@ -219,6 +218,7 @@ function isRuntimeProductPath(p) {
 }
 
 /** 把一段反引号内容或链接 URL 判成「仓库相对路径」→ 返回规范化后的相对路径；不是则返回 null。 */
+/** @param {string} raw */
 function looksLikeRepoPath(raw) {
   const p = raw.trim();
   if (!p) {
@@ -272,7 +272,7 @@ function checkAgentsMdPaths() {
       candidates.push({ raw: (m.groups?.target ?? "").split("#")[0], source: "md-link" });
     }
     for (const c of candidates) {
-      const p = looksLikeRepoPath(c.raw);
+      const p = looksLikeRepoPath(c.raw ?? "");
       if (!p) {
         continue;
       }
@@ -311,6 +311,7 @@ function checkAgentsMdSectionAnchors() {
   // 已报告过的 (path + §num) 组合，避免窗口重叠导致重复计数
   const reported = new Set();
   const targetCache = new Map();
+  /** @param {string} rel */
   const readTarget = (rel) => {
     if (targetCache.has(rel)) {
       return targetCache.get(rel);

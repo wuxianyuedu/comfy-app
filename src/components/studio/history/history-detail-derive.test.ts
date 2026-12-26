@@ -1,6 +1,5 @@
 // 历史详情弹窗的派生规则单测：纯函数，无需 render、无需网络。
 // 这些规则原先内联在 JSX 的 IIFE 里，改一行没人知道有没有回归。
-//
 // 本次整理的三条口径都压在这里：**按来源分块**（工坊 / 工作流）、
 // **参数名走工作流 IO 的作者标签**、**不再有独立提示词块与生成参数卡**。
 
@@ -43,6 +42,7 @@ const TASK_DETAIL_BASE: TaskDetail = {
   parentId: null,
   status: "SUCCEEDED",
   sortOrder: 0,
+  priority: 0,
   promptId: null,
   progress: 0,
   resultImages: null,

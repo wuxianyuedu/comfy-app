@@ -51,6 +51,36 @@ static SIDECAR: Mutex<Option<tauri_plugin_shell::process::CommandChild>> = Mutex
 #[cfg(not(debug_assertions))]
 static SIDECAR_TERMINATED: AtomicBool = AtomicBool::new(false);
 
+/// 运行期重拉的通知通道（唯一接收方是 `supervise_sidecar` 监督线程）。每次
+/// `CommandEvent::Terminated` 把退出码送到这里；启动期尚未挂监督线程时通道为空，
+/// 那时由 `spawn_sidecar` 自己的启动重试循环消费 `SIDECAR_TERMINATED`。
+/// 退出通知的形态：`(代次, 退出码)`。别名收住签名，免得 clippy 判类型过繁。
+#[cfg(not(debug_assertions))]
+type SidecarExitSignal = (u32, Option<i32>);
+#[cfg(not(debug_assertions))]
+type SidecarExitSender = std::sync::mpsc::Sender<SidecarExitSignal>;
+#[cfg(not(debug_assertions))]
+type SidecarExitReceiver = std::sync::mpsc::Receiver<SidecarExitSignal>;
+
+#[cfg(not(debug_assertions))]
+static SIDECAR_EXIT_TX: Mutex<Option<SidecarExitSender>> = Mutex::new(None);
+
+/// 每次 `spawn_sidecar_attempt` 递增一代：退出通知带着所属代次，监督线程只认
+/// 当前那一代 —— 上一次失败重试迟到的 `Terminated` 通知不会把刚起来的新实例
+/// 误判成崩溃（误判会白白重启一个健康服务）。
+#[cfg(not(debug_assertions))]
+static SIDECAR_GENERATION: AtomicU32 = AtomicU32::new(0);
+
+/// 壳正在退出：`kill_sidecar` 先置位再杀进程，监督线程看到它就不再重拉
+/// （否则关窗时的正常 `Terminated` 会被误当成崩溃、把服务重新拉起来）。
+#[cfg(not(debug_assertions))]
+static SIDECAR_SHUTTING_DOWN: AtomicBool = AtomicBool::new(false);
+
+/// 自动重启耗尽后推给主窗的事件名；与 `src/lib/shell/app-service-exit.ts` 的
+/// `SIDECAR_RESTART_EXHAUSTED_EVENT` 同一字面量（跨语言只能各写一次，靠契约用例钉住）。
+#[cfg_attr(debug_assertions, allow(dead_code))]
+const SIDECAR_RESTART_EXHAUSTED_EVENT: &str = "shell:sidecar-restart-exhausted";
+
 /// 应用级状态：由 launcher 通过环境变量传入项目根目录，
 /// 启动页调用 get_launch_status / navigate_to_app 时使用。
 struct AppState {
@@ -1724,6 +1754,87 @@ fn sidecar_died_within(grace: Duration) -> bool {
     true
 }
 
+/// 运行期崩溃后的自动重启上限：连续 4 次（每次退避 1s / 2s / 4s / 8s）都救不回来
+/// 就停止重拉并进入终端态（写结束记录 + 启动页失败态 + 通知主窗）。健康存活超过
+/// [`SIDECAR_RESTART_STABLE_MS`] 才把失败计数清零 —— 起来就又崩的循环不能无限重拉。
+#[cfg_attr(debug_assertions, allow(dead_code))]
+const SIDECAR_RESTART_ATTEMPTS: u32 = 4;
+#[cfg_attr(debug_assertions, allow(dead_code))]
+const SIDECAR_RESTART_BACKOFF_BASE_MS: u64 = 1_000;
+#[cfg_attr(debug_assertions, allow(dead_code))]
+const SIDECAR_RESTART_BACKOFF_MAX_MS: u64 = 8_000;
+#[cfg_attr(debug_assertions, allow(dead_code))]
+const SIDECAR_RESTART_STABLE_MS: u64 = 60_000;
+
+/// 一次运行期重启的计划：第几次（1 起算）与拉起前要等的退避毫秒。
+#[cfg_attr(debug_assertions, allow(dead_code))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct SidecarRestartStep {
+    attempt: u32,
+    backoff_ms: u64,
+}
+
+#[cfg_attr(debug_assertions, allow(dead_code))]
+fn sidecar_restart_backoff_ms(attempt_index: u32) -> u64 {
+    let mut ms = SIDECAR_RESTART_BACKOFF_BASE_MS;
+    for _ in 0..attempt_index {
+        ms = ms.saturating_mul(2).min(SIDECAR_RESTART_BACKOFF_MAX_MS);
+    }
+    ms.min(SIDECAR_RESTART_BACKOFF_MAX_MS)
+}
+
+/// 已连续尝试 `consecutive` 次之后的下一步；到上限回 `None`（终端态）。
+#[cfg_attr(debug_assertions, allow(dead_code))]
+fn sidecar_restart_step(consecutive: u32) -> Option<SidecarRestartStep> {
+    if consecutive >= SIDECAR_RESTART_ATTEMPTS {
+        return None;
+    }
+    Some(SidecarRestartStep {
+        attempt: consecutive + 1,
+        backoff_ms: sidecar_restart_backoff_ms(consecutive),
+    })
+}
+
+#[cfg_attr(debug_assertions, allow(dead_code))]
+fn sidecar_restart_total_backoff_ms(attempts: u32) -> u64 {
+    (0..attempts).map(sidecar_restart_backoff_ms).sum()
+}
+
+/// 健康存活超过该窗口才清零失败计数（纯函数，供单测钉住「不无限重拉」的判据）。
+#[cfg_attr(debug_assertions, allow(dead_code))]
+fn sidecar_restart_failures_after_healthy(failures: u32, healthy_ms: u64) -> u32 {
+    if healthy_ms >= SIDECAR_RESTART_STABLE_MS {
+        0
+    } else {
+        failures
+    }
+}
+
+/// 自动重启时的启动页可见读数（`run/launch-status.json` 的 message）。
+#[cfg_attr(debug_assertions, allow(dead_code))]
+fn sidecar_restart_status_text(attempt: u32, total: u32, backoff_ms: u64) -> String {
+    format!(
+        "内嵌服务已退出，正在第 {attempt}/{total} 次自动重启（等待 {:.1} 秒）…",
+        backoff_ms as f64 / 1000.0
+    )
+}
+
+/// 重试耗尽后的终端态原因：写进 `run/app-service-exit.json` 的 `reason`，同时随事件
+/// 推给主窗。措辞只陈述已发生的事实，并点名排障入口。
+#[cfg_attr(debug_assertions, allow(dead_code))]
+fn sidecar_terminal_reason(code: Option<i32>, attempts: u32, total_backoff_ms: u64) -> String {
+    let code_part = match code {
+        Some(c) => format!("退出码 {c}"),
+        None => "未拿到退出码".to_string(),
+    };
+    format!(
+        "内嵌服务（standalone server）在运行期退出（{code_part}），已自动重启 {attempts} 次\
+         （累计退避 {} 秒）仍无法恢复：服务已断，已停止自动重启。原因见 run/app-service-exit.json \
+         与 log/current/shell/shell.log（上方 [sidecar] 日志）",
+        total_backoff_ms / 1000
+    )
+}
+
 /// 生产模式：以 Node sidecar 启动 Next standalone server，端口就绪后主窗口跳转。
 ///
 /// 进程经 **tauri-plugin-shell** 拉起（而不是 `std::process::Command`）：
@@ -1893,6 +2004,13 @@ fn spawn_sidecar(
             if let Some(state) = app.try_state::<AppState>() {
                 state.set_app_url(app_url);
             }
+            // 启动成功只是第一步：挂上运行期监督线程，之后它再退出就按退避重拉。
+            arm_sidecar_supervisor(
+                app.clone(),
+                payload,
+                port,
+                project_root_for_exit.to_string(),
+            );
             return Ok(());
         }
         shell_launch::write_idle_status(
@@ -1910,8 +2028,16 @@ fn spawn_sidecar(
         );
     }
     log::error!(
-        "[ComfyAPP] sidecar 连续 {SIDECAR_PORT_ATTEMPTS} 次拉起后立即退出：维持单次失败的原有行为\
-     （不挂死、不另立失败出口），原因见 run/app-service-exit.json 与上方 [sidecar] 日志"
+        "[ComfyAPP] sidecar 连续 {SIDECAR_PORT_ATTEMPTS} 次拉起后立即退出：进入可见失败态\
+     （启动页面板给出原因与排障入口），原因见 run/app-service-exit.json 与上方 [sidecar] 日志"
+    );
+    shell_launch::mark_launch_failed(
+        project_root_for_exit,
+        &format!(
+            "内嵌服务（standalone server）连续 {SIDECAR_PORT_ATTEMPTS} 次拉起后立即退出，未能启动。\n\
+             服务已不可用：原因见 run/app-service-exit.json 与 log/current/shell/shell.log\
+             （上方 [sidecar] 日志）。"
+        ),
     );
 
     // 注意：不再在此直接导航「应用」窗口。启动页（splash）会自行探测 sidecar 端口，
@@ -1970,6 +2096,7 @@ fn spawn_sidecar_attempt(
     // 事件循环里还要写「应用服务结束原因」，因此再取一份 project_root（外层那个
     // 后面还要用）；move 闭包按值捕获，与 tauri 的 'static 要求一致。
     let exit_root = project_root_for_exit.to_string();
+    let generation = SIDECAR_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
     tauri::async_runtime::spawn(async move {
         while let Some(event) = rx.recv().await {
             match event {
@@ -1998,12 +2125,276 @@ fn spawn_sidecar_attempt(
                     tauri::async_runtime::spawn_blocking(move || {
                         shell_launch::write_sidecar_exit_record(&exit_root, code, &reason);
                     });
+                    /* 运行期监督线程在等这一声（启动期它还没挂上，发送方为空）：
+                     * 退出码随通知带过去，终端态记录要用它说清「这一次是什么结束的」。 */
+                    if let Ok(sender) = SIDECAR_EXIT_TX.lock() {
+                        if let Some(tx) = sender.as_ref() {
+                            let _ = tx.send((generation, code));
+                        }
+                    }
                 }
                 _ => {}
             }
         }
     });
     Ok(())
+}
+
+/// 一次运行期重启编排的结局。
+#[cfg(not(debug_assertions))]
+enum SidecarRestartOutcome {
+    Recovered { port: u16 },
+    GiveUp,
+    Shutdown,
+}
+
+/// 挂上运行期监督：首次启动成功后调用一次（`spawn_sidecar` 是唯一的调用方）。
+#[cfg(not(debug_assertions))]
+fn arm_sidecar_supervisor(
+    app: tauri::AppHandle,
+    payload: StandalonePayload,
+    port: u16,
+    project_root: String,
+) {
+    let (tx, rx) = std::sync::mpsc::channel::<SidecarExitSignal>();
+    *SIDECAR_EXIT_TX
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(tx);
+    let spawned = std::thread::Builder::new()
+        .name("comfyapp-sidecar-supervisor".to_string())
+        .spawn(move || supervise_sidecar(app, payload, port, project_root, rx));
+    if let Err(e) = spawned {
+        log::warn!(
+            "[ComfyAPP] 无法启动 sidecar 监督线程（{e}）：运行期崩溃不会自动重启，\
+             但仍按原样落盘结束记录"
+        );
+    }
+}
+
+/// 运行期监督主循环：等一次退出 → 按退避重拉 → 恢复后导航主窗；耗尽则进入终端态。
+#[cfg(not(debug_assertions))]
+fn supervise_sidecar(
+    app: tauri::AppHandle,
+    payload: StandalonePayload,
+    initial_port: u16,
+    project_root: String,
+    rx: SidecarExitReceiver,
+) {
+    let mut port = initial_port;
+    let mut current_gen = SIDECAR_GENERATION.load(Ordering::SeqCst);
+    let mut failures: u32 = 0;
+    let mut last_healthy_at: Option<std::time::Instant> = Some(std::time::Instant::now());
+    let mut pending: Option<Option<i32>> = if SIDECAR_TERMINATED.load(Ordering::Relaxed) {
+        Some(None)
+    } else {
+        None
+    };
+    loop {
+        let Some(code) = next_sidecar_exit(&rx, current_gen, &mut pending) else {
+            return;
+        };
+        if SIDECAR_SHUTTING_DOWN.load(Ordering::Relaxed) {
+            return;
+        }
+        if let Some(at) = last_healthy_at.take() {
+            failures =
+                sidecar_restart_failures_after_healthy(failures, at.elapsed().as_millis() as u64);
+        }
+        log::error!(
+            "[ComfyAPP] sidecar 运行期退出（{:?}，端口 {}）：进入自动重启编排（连续失败 {} 次，最多 {} 次，指数退避）",
+            code,
+            port,
+            failures,
+            SIDECAR_RESTART_ATTEMPTS
+        );
+        match restart_sidecar_after_exit(&app, &payload, &project_root, &rx, &mut failures, code) {
+            SidecarRestartOutcome::Recovered { port: next_port } => {
+                port = next_port;
+                current_gen = SIDECAR_GENERATION.load(Ordering::SeqCst);
+                let app_url = format!("http://127.0.0.1:{port}/");
+                if let Some(state) = app.try_state::<AppState>() {
+                    state.set_app_url(app_url.clone());
+                }
+                log::info!(
+                    "[ComfyAPP] sidecar 自动重启成功（端口 {}），主窗将导航到新地址",
+                    port
+                );
+                last_healthy_at = Some(std::time::Instant::now());
+                navigate_to_restarted_sidecar(&app, &app_url);
+                drain_sidecar_notifications(&rx);
+                if SIDECAR_TERMINATED.load(Ordering::Relaxed) {
+                    pending = Some(None);
+                }
+            }
+            SidecarRestartOutcome::GiveUp => return,
+            SidecarRestartOutcome::Shutdown => return,
+        }
+    }
+}
+
+/// 等当前代次的一次退出通知（旧代次迟到的通知忽略）；通道断开回 `None`。
+#[cfg(not(debug_assertions))]
+fn next_sidecar_exit(
+    rx: &SidecarExitReceiver,
+    current_gen: u32,
+    pending: &mut Option<Option<i32>>,
+) -> Option<Option<i32>> {
+    if let Some(code) = pending.take() {
+        return Some(code);
+    }
+    loop {
+        match rx.recv() {
+            Ok((generation, code)) if generation == current_gen => return Some(code),
+            Ok(_) => continue,
+            Err(_) => return None,
+        }
+    }
+}
+
+/// 崩溃后的一次完整重拉：按指数退避逐次拉起（每次换空闲端口，避开旧树仍占着的
+/// 端口），直到一次尝试挺过 grace。耗尽由 `sidecar_restart_step` 判，调用方进终端态。
+#[cfg(not(debug_assertions))]
+fn restart_sidecar_after_exit(
+    app: &tauri::AppHandle,
+    payload: &StandalonePayload,
+    project_root: &str,
+    rx: &SidecarExitReceiver,
+    failures: &mut u32,
+    code: Option<i32>,
+) -> SidecarRestartOutcome {
+    loop {
+        if SIDECAR_SHUTTING_DOWN.load(Ordering::Relaxed) {
+            return SidecarRestartOutcome::Shutdown;
+        }
+        let Some(step) = sidecar_restart_step(*failures) else {
+            let total = sidecar_restart_total_backoff_ms(*failures);
+            report_sidecar_restart_exhausted(app, project_root, code, *failures, total);
+            return SidecarRestartOutcome::GiveUp;
+        };
+        let status =
+            sidecar_restart_status_text(step.attempt, SIDECAR_RESTART_ATTEMPTS, step.backoff_ms);
+        shell_launch::write_idle_status(project_root, "shell-prepare", &status, None);
+        log::warn!(
+            "[ComfyAPP] sidecar 自动重启第 {}/{} 次：等待 {}ms 后拉起",
+            step.attempt,
+            SIDECAR_RESTART_ATTEMPTS,
+            step.backoff_ms
+        );
+        if !sidecar_wait_unless_shutdown(Duration::from_millis(step.backoff_ms)) {
+            return SidecarRestartOutcome::Shutdown;
+        }
+        release_dead_sidecar(project_root);
+        *failures += 1;
+        SIDECAR_TERMINATED.store(false, Ordering::Relaxed);
+        drain_sidecar_notifications(rx);
+        let port = pick_free_port();
+        match spawn_sidecar_attempt(app, payload, port, project_root) {
+            Ok(()) => {
+                if sidecar_died_within(SIDECAR_START_GRACE) {
+                    log::warn!(
+                        "[ComfyAPP] sidecar 第 {}/{} 次自动重启拉起后立即退出（端口 {}），继续退避",
+                        step.attempt,
+                        SIDECAR_RESTART_ATTEMPTS,
+                        port
+                    );
+                    drain_sidecar_notifications(rx);
+                    continue;
+                }
+                return SidecarRestartOutcome::Recovered { port };
+            }
+            Err(e) => {
+                log::warn!(
+                    "[ComfyAPP] sidecar 第 {}/{} 次自动重启拉起失败：{e}",
+                    step.attempt,
+                    SIDECAR_RESTART_ATTEMPTS
+                );
+                drain_sidecar_notifications(rx);
+            }
+        }
+    }
+}
+
+/// 退避等待，但每 50ms 看一次退出标记：关窗时不必等满一个退避周期。
+#[cfg(not(debug_assertions))]
+fn sidecar_wait_unless_shutdown(total: Duration) -> bool {
+    let end = std::time::Instant::now() + total;
+    loop {
+        if SIDECAR_SHUTTING_DOWN.load(Ordering::Relaxed) {
+            return false;
+        }
+        if std::time::Instant::now() >= end {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+#[cfg(not(debug_assertions))]
+fn drain_sidecar_notifications(rx: &SidecarExitReceiver) {
+    while rx.try_recv().is_ok() {}
+}
+
+/// 把死掉的那一代从槽位摘掉，并收掉它留在旧 job 里的子孙进程：新实例换端口，
+/// 但旧树（next-server / 执行宿主）若还活着会继续占内存与日志句柄。
+#[cfg(not(debug_assertions))]
+fn release_dead_sidecar(project_root: &str) {
+    let dead = SIDECAR
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .take();
+    if let Some(child) = dead {
+        let pid = child.pid();
+        shell_launch::terminate_sidecar_job();
+        reap_process_tree(
+            project_root,
+            pid,
+            std::time::Instant::now() + Duration::from_secs(10),
+        );
+    }
+}
+
+/// 重拉成功后把主窗带回应用：交接后已显示的窗口走现成的重导航循环；仍在启动页
+/// （主窗隐藏）走启动页不可用同款的「等就绪再导航并交接」。
+#[cfg(not(debug_assertions))]
+fn navigate_to_restarted_sidecar(app: &tauri::AppHandle, url: &str) {
+    let main_visible = app
+        .get_webview_window("main")
+        .map(|win| win.is_visible().unwrap_or(false))
+        .unwrap_or(false);
+    if main_visible {
+        match url.parse::<tauri::Url>() {
+            Ok(parsed) => spawn_renavigate(app.clone(), parsed, false),
+            Err(e) => log::warn!("[ComfyAPP] 重拉后的应用地址非法 {url}：{e}"),
+        }
+    } else {
+        navigate_when_ready(app.clone(), url.to_string());
+    }
+}
+
+/// 重试耗尽的终端态：结束记录落盘（界面读它拿原因）+ 启动页失败态 + 主窗事件。
+#[cfg(not(debug_assertions))]
+fn report_sidecar_restart_exhausted(
+    app: &tauri::AppHandle,
+    project_root: &str,
+    code: Option<i32>,
+    attempts: u32,
+    total_backoff_ms: u64,
+) {
+    let reason = sidecar_terminal_reason(code, attempts, total_backoff_ms);
+    log::error!("[ComfyAPP] {reason}");
+    shell_launch::write_sidecar_exit_record(project_root, code, &reason);
+    shell_launch::mark_launch_failed(project_root, &reason);
+    let payload = serde_json::json!({
+        "attempts": attempts,
+        "lastExitCode": code,
+        "totalBackoffMs": total_backoff_ms,
+        "reason": reason,
+        "exitRecord": "run/app-service-exit.json",
+        "shellLog": "log/current/shell/shell.log",
+    });
+    if let Err(e) = app.emit(SIDECAR_RESTART_EXHAUSTED_EVENT, payload) {
+        log::warn!("[ComfyAPP] 推送自动重启耗尽事件失败：{e:?}");
+    }
 }
 
 /// 启动页兜底：老版本 app.exe 编译时 src-tauri/static 里还没有 splash.html，
@@ -2213,6 +2604,9 @@ fn watch_main_first_paint(handle: tauri::AppHandle, mut stub_visible: bool) {
 /// 而不是在 Rust 里再写一遍平台分支。
 #[cfg(not(debug_assertions))]
 fn kill_sidecar(project_root: &str, deadline: std::time::Instant) {
+    // 先告诉监督线程「这次退出是壳自己要关」：否则它看见 Terminated 会把正常关窗
+    // 当成崩溃、在退出过程中把服务重新拉起来（那会留下孤儿与锁住的日志句柄）。
+    SIDECAR_SHUTTING_DOWN.store(true, Ordering::Relaxed);
     let child = SIDECAR
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -4615,6 +5009,196 @@ mod standalone_payload_tests {
             conf.contains(r#""externalBin":["binaries/node"]"#),
             "sidecar 的声明处只此一份，判据与 scripts/build-desktop.mjs 的 sidecarFileName 同源"
         );
+    }
+}
+
+/// 运行期 sidecar 自动重启的判据（退避 / 耗尽终端态 / 可见出口）。
+///
+/// 判据落在两处：纯函数直接断言取值（退避序列、上限、终端文案与可见读数），
+/// 以及源码形态断言（监督线程在首次启动成功后才挂上、`Terminated` 通知监督线程、
+/// 终端态同时落盘结束记录 / 写启动页失败态 / 推主窗事件）。
+#[cfg(test)]
+mod sidecar_restart_tests {
+    use super::*;
+
+    fn fn_body(marker: &str) -> String {
+        let src = include_str!("lib.rs");
+        let start = src
+            .find(marker)
+            .unwrap_or_else(|| panic!("找不到 {marker}"));
+        let rest = &src[start..];
+        rest[..rest.find("\n}\n").unwrap()].to_string()
+    }
+
+    #[test]
+    fn restart_backs_off_exponentially_and_stops_at_the_cap() {
+        let steps: Vec<Option<SidecarRestartStep>> = (0..=SIDECAR_RESTART_ATTEMPTS)
+            .map(sidecar_restart_step)
+            .collect();
+        assert_eq!(
+            steps[0],
+            Some(SidecarRestartStep {
+                attempt: 1,
+                backoff_ms: 1_000
+            })
+        );
+        assert_eq!(
+            steps[1],
+            Some(SidecarRestartStep {
+                attempt: 2,
+                backoff_ms: 2_000
+            })
+        );
+        assert_eq!(
+            steps[2],
+            Some(SidecarRestartStep {
+                attempt: 3,
+                backoff_ms: 4_000
+            })
+        );
+        assert_eq!(
+            steps[3],
+            Some(SidecarRestartStep {
+                attempt: 4,
+                backoff_ms: 8_000
+            })
+        );
+        assert_eq!(steps[4], None, "到达上限必须返回 None（进入终端态）");
+        assert_eq!(
+            sidecar_restart_total_backoff_ms(SIDECAR_RESTART_ATTEMPTS),
+            15_000
+        );
+        assert!(
+            sidecar_restart_backoff_ms(99) <= SIDECAR_RESTART_BACKOFF_MAX_MS,
+            "退避必须封顶"
+        );
+    }
+
+    #[test]
+    fn failure_counter_resets_only_after_stable_uptime() {
+        assert_eq!(
+            sidecar_restart_failures_after_healthy(4, SIDECAR_RESTART_STABLE_MS - 1),
+            4,
+            "起来就崩的循环不许清零，否则会无限重拉"
+        );
+        assert_eq!(
+            sidecar_restart_failures_after_healthy(4, SIDECAR_RESTART_STABLE_MS),
+            0
+        );
+    }
+
+    #[test]
+    fn terminal_reason_states_the_outage_and_points_to_diagnostics() {
+        let reason = sidecar_terminal_reason(Some(137), SIDECAR_RESTART_ATTEMPTS, 15_000);
+        for needle in [
+            "137",
+            "4 次",
+            "15 秒",
+            "服务已断",
+            "run/app-service-exit.json",
+            "log/current/shell/shell.log",
+        ] {
+            assert!(reason.contains(needle), "终端文案缺 {needle}：{reason}");
+        }
+        let unknown = sidecar_terminal_reason(None, SIDECAR_RESTART_ATTEMPTS, 15_000);
+        assert!(unknown.contains("未拿到退出码"), "{unknown}");
+    }
+
+    #[test]
+    fn restart_status_text_exposes_attempt_and_wait() {
+        let status = sidecar_restart_status_text(2, SIDECAR_RESTART_ATTEMPTS, 2_000);
+        assert!(status.contains("2/4"), "{status}");
+        assert!(status.contains("2.0 秒"), "{status}");
+    }
+
+    #[test]
+    fn terminated_notifies_the_supervisor_with_its_generation() {
+        let src = include_str!("lib.rs");
+        let terminated = src
+            .split("CommandEvent::Terminated(payload) => {")
+            .nth(1)
+            .expect("找不到 Terminated 分支");
+        let branch = terminated.split("\n                }").next().unwrap_or("");
+        assert!(
+            branch.contains("write_sidecar_exit_record"),
+            "Terminated 仍要落盘结束记录：{branch}"
+        );
+        assert!(
+            branch.contains("SIDECAR_EXIT_TX.lock()")
+                && branch.contains(".send((generation, code))"),
+            "Terminated 必须把（代次, 退出码）通知监督线程：{branch}"
+        );
+    }
+
+    #[test]
+    fn startup_arms_supervision_only_after_the_grace_passes() {
+        let spawn = fn_body("fn spawn_sidecar(");
+        let arm = spawn
+            .find("arm_sidecar_supervisor")
+            .expect("spawn_sidecar 必须在启动成功后挂上监督线程");
+        let grace = spawn
+            .find("sidecar_died_within(SIDECAR_START_GRACE)")
+            .expect("找不到启动 grace 判据");
+        assert!(
+            grace < arm,
+            "监督线程只能在挺过启动 grace 之后挂上（否则启动期换端口重试会与运行期重拉打架）"
+        );
+        let arm_body = fn_body("fn arm_sidecar_supervisor");
+        assert!(arm_body.contains("SIDECAR_EXIT_TX"));
+        let sup = fn_body("fn supervise_sidecar");
+        assert!(
+            sup.contains("restart_sidecar_after_exit")
+                && sup.contains("navigate_to_restarted_sidecar"),
+            "监督循环必须重拉并在恢复后把主窗带回新地址：{sup}"
+        );
+        let retry = fn_body("fn restart_sidecar_after_exit");
+        assert!(
+            retry.contains("sidecar_restart_step"),
+            "上限/退避必须由判据给出"
+        );
+        assert!(
+            retry.contains("pick_free_port"),
+            "重拉换端口，避开旧树仍占着的端口"
+        );
+        assert!(
+            retry.contains("release_dead_sidecar") && retry.contains("spawn_sidecar_attempt"),
+            "重拉经现有单次拉起入口，并先清掉旧句柄/旧 job"
+        );
+        assert!(
+            retry.contains("report_sidecar_restart_exhausted"),
+            "耗尽后必须进入终端态出口"
+        );
+    }
+
+    #[test]
+    fn terminal_state_writes_record_marks_splash_and_notifies_ui() {
+        let report = fn_body("fn report_sidecar_restart_exhausted");
+        assert!(report.contains("write_sidecar_exit_record"), "{report}");
+        assert!(report.contains("mark_launch_failed"), "{report}");
+        assert!(
+            report.contains("app.emit(SIDECAR_RESTART_EXHAUSTED_EVENT"),
+            "{report}"
+        );
+        assert!(report.contains("run/app-service-exit.json"), "{report}");
+        assert!(report.contains("log/current/shell/shell.log"), "{report}");
+        // 用户可见出口的事件名与前端常量同一字面量（跨语言各写一次，契约靠这条钉住）。
+        assert_eq!(
+            SIDECAR_RESTART_EXHAUSTED_EVENT,
+            "shell:sidecar-restart-exhausted"
+        );
+    }
+
+    #[test]
+    fn shutdown_blocks_supervisor_restarts() {
+        let kill = fn_body("fn kill_sidecar");
+        assert!(
+            kill.contains("SIDECAR_SHUTTING_DOWN.store(true"),
+            "kill_sidecar 必须先置位退出标记，避免监督线程把正常关窗当成崩溃重拉：{kill}"
+        );
+        let wait = fn_body("fn sidecar_wait_unless_shutdown");
+        assert!(wait.contains("SIDECAR_SHUTTING_DOWN.load"));
+        let retry = fn_body("fn restart_sidecar_after_exit");
+        assert!(retry.contains("SIDECAR_SHUTTING_DOWN.load"));
     }
 }
 

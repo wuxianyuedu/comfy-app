@@ -21,6 +21,7 @@ import { registerMediaTools } from "./workshop-media-tools";
 import { registerTaskTools } from "./workshop-task-tools";
 import { registerComfyWorkflowTool } from "./workshop-comfy-workflow-tool";
 import { registerWorkshopRunToNextStopTool } from "./workshop-run-next-stop-tool";
+import { registerWorkshopRunTool } from "./workshop-run-tool";
 import { registerGetSessionTool } from "./workshop-session-tool";
 import { registerReviewTools } from "./workshop-review-tools";
 import { registerCatalogTools } from "./workshop-catalog-tools";
@@ -263,6 +264,7 @@ export function buildWorkshopMcpServer(opts: WorkshopMcpServerOptions = {}): Mcp
   }
   registerRunAnalysisTools(server, json);
   registerWorkshopRunToNextStopTool(server, orchestrator, media);
+  registerWorkshopRunTool(server, orchestrator, media);
   server.registerTool(
     "workshop_set_storyboard",
     {

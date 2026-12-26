@@ -136,6 +136,7 @@ export { removeTempDirQuietly } from "./base-check-parts.mjs";
 export { baseCheck, baseCheckMany };
 
 export {
+  chooseAttribution,
   git,
   isGitCheckout,
   resolveAttributionRef,
@@ -181,6 +182,25 @@ export { didNotRunSide } from "../base-check/verdict.mjs";
  * 第二次越过 900 行硬闸）。re-export 保留：tests 与碎片里引用的名字不变。 */
 export { nextStepsMany, summarizeRows } from "../base-check/merge-state-report.mjs";
 
+/**
+ * `--merge-state` 与 `--merge-into` 旗标用法校验（纯函数，便于不起子进程钉死话术）。
+ *
+ * @param {{isBatch: boolean, mergeState: boolean, mergeInto: string | null}} input
+ * @returns {string | null} 错误话术；`null` 表示用法合法。
+ */
+export function modeFlagError({ isBatch, mergeState, mergeInto }) {
+  if (mergeState && isBatch) {
+    return "--merge-state 只接单命令档；--base 那一批已经是合并语义，不需要它";
+  }
+  if (mergeInto !== null && !mergeState) {
+    return "--merge-into 要跟 --merge-state 一起用（它只回答「合并态那棵树红不红」）";
+  }
+  if (mergeState && mergeInto === "") {
+    return "--merge-into 后面要带一个 ref（例：--merge-into origin/master）";
+  }
+  return null;
+}
+
 /** @param {string[]} argv */
 function main(argv) {
   /* `--merge-into <ref>` 是**值旗标**：它的值要从 argv 里摘出来，不能混进 args
@@ -210,6 +230,16 @@ function main(argv) {
   const flags = new Set(cleaned.filter((a) => a.startsWith("--")));
   const JSON_OUT = flags.has("--json");
 
+  const isBatch = flags.has("--base");
+  /* `--merge-state`：只接**单命令档**（被拦下时复算那一条）。
+   * `--base` 那一批问的是「并进去会不会红」，它的对象本来就是合并语义 ——
+   * 把两档混在一条命令上只会让「哪一档在判哪棵树」说不清。
+   * 旗标用法校验放在 git 探测之前：写错旗标不该还去起一条 git 进程。 */
+  const flagError = modeFlagError({ isBatch, mergeState: flags.has("--merge-state"), mergeInto });
+  if (flagError) {
+    fail(flagError);
+    return 1;
+  }
   if (!isGitCheckout()) {
     fail("当前目录不是 git 检出 —— 没有「上游基线」可复算");
     return 1;
@@ -226,44 +256,32 @@ function main(argv) {
    * 连**基线引用**都是两个问题：这一档要「并进去会不会红」⇒ 只认主干；
    * 事后那一档要「这红是不是本来就有的」⇒ 也优先主干，只有当主干与 HEAD 同义时
    * 才退回 `@{u}` 那套候选（理由与实测见 `resolveAttributionRef`）。 */
-  const isBatch = flags.has("--base");
-  /* `--merge-state`（ISSUE #3043）：只接**单命令档**（被拦下时复算那一条）。
-   * `--base` 那一批问的是「并进去会不会红」，它的对象本来就是合并语义 ——
-   * 把两档混在一条命令上只会让「哪一档在判哪棵树」说不清。 */
-  if (flags.has("--merge-state") && isBatch) {
-    fail("--merge-state 只接单命令档；--base 那一批已经是合并语义，不需要它");
-    return 1;
-  }
-  if (mergeInto !== null && !flags.has("--merge-state")) {
-    fail("--merge-into 要跟 --merge-state 一起用（它只回答「合并态那棵树红不红」）");
-    return 1;
-  }
-  if (flags.has("--merge-state") && mergeInto === "") {
-    fail("--merge-into 后面要带一个 ref（例：--merge-into origin/master）");
-    return 1;
-  }
+  const mergeStateMode = flags.has("--merge-state");
   /** 事后复算（单命令档）那条给 `{ref, why}`：基线该取主干还是 `@{u}` 是有条件的，
    *  而**选了哪一条**必须说出口 —— 不然一份写着 `origin/<自己的分支>` 的报告读起来
-   *  像「与主干比过」，实际是拿自己跟自己比（ISSUE #1913 的那次误判就是这么来的）。 */
-  const attribution = isBatch ? null : resolveAttributionRef();
-  const ref = isBatch ? resolveMergeBaseRef() : (attribution?.ref ?? null);
-  if (!ref) {
-    fail(
-      isBatch
-        ? "取不到要并进去的那条（各 remote 的 master / 本地 master）—— 先 `git fetch` 再复算"
-        : "取不到上游 master 引用 —— 先 `git fetch`（或确认克隆带了远端分支）再复算",
-    );
+   *  像「与主干比过」，实际是拿自己跟自己比。
+   *  `--merge-state` 在本检出全绿时只量「分支 ⊕ 目标」那棵树，不需要基线归因；
+   *  只有回落到五态归因（本检出不绿）时才在 evaluateMergeState 里补解析，省掉
+   *  每次合并态复算白起的几条 git 进程。 */
+  const attribution = isBatch || mergeStateMode ? null : resolveAttributionRef();
+  const ref = isBatch ? resolveMergeBaseRef() : mergeStateMode ? null : (attribution?.ref ?? null);
+  if (!isBatch && !mergeStateMode && !ref) {
+    fail("取不到上游 master 引用 —— 先 `git fetch`（或确认克隆带了远端分支）再复算");
+    return 1;
+  }
+  if (isBatch && !ref) {
+    fail("取不到要并进去的那条（各 remote 的 master / 本地 master）—— 先 `git fetch` 再复算");
     return 1;
   }
   if (attribution?.why) {
     process.stdout.write(`[base-check] ${attribution.why}\n`);
   }
-  const base = isBatch ? resolveMergeBatch(args) : null;
+  const base = isBatch ? resolveMergeBatch(args, undefined, ref) : null;
   if (base && !base.ok) {
     fail(base.error);
     return 1;
   }
-  if (base) {
+  if (base && ref) {
     return baseCheckMany({
       commands: base.commands,
       ref,

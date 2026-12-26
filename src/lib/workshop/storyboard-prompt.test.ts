@@ -10,6 +10,7 @@ import type { Character, Scene, Shot } from "./types";
 import { buildShotPrompt } from "./prompt-builder";
 import { buildExtractShotsMessages, parseExtractedShots } from "./script-parse";
 import {
+  buildStoryboardScriptMessages,
   buildStoryboardSystemPrompt,
   normalizeStoryboardShot,
   parseStoryboardShots,
@@ -66,6 +67,19 @@ const DRAFT_PAYLOAD = JSON.stringify([
     negativeHints: ["多余手指"],
   },
 ]);
+
+describe("Skill 风格约束进入分镜提示词", () => {
+  it("系统提示词与批次用户消息都带 Skill 风格约束", () => {
+    const system = buildStoryboardSystemPrompt({ stylePrompt: "3D cel-shaded anime" });
+    expect(system).toContain("Skill 风格约束：3D cel-shaded anime");
+    const messages = buildStoryboardScriptMessages("## 场景1 · 天台\nΔ 小满回头。", [], {
+      partLabel: "第 1 场",
+      stylePrompt: "3D cel-shaded anime",
+    });
+    const user = messages.find((message) => message.role === "user");
+    expect(user?.content).toContain("Skill 风格约束：3D cel-shaded anime");
+  });
+});
 
 describe("分镜三条通道共用同一套字段", () => {
   it("同一份 JSON 经界面拆镜 / 剧本提取 / 结构化 schema 解析后字段集合一致", () => {
@@ -163,15 +177,29 @@ describe("分镜提示词结构与动画指引", () => {
     expect(user!.content).toContain("小满");
   });
 
-  it("剧本提取消息也带统一字段、目标总时长与动画指引", () => {
+  it("剧本提取消息也带统一字段、目标总时长、基调与动画指引", () => {
     const [system, user] = buildExtractShotsMessages("剧本正文", ["小满"], {
       projectType: "animation",
+      tone: "悬疑",
       targetDurationSec: 30,
     });
     expect(system!.content).toContain("cameraMove");
     expect(system!.content).toContain("赛璐璐");
     expect(system!.content).toContain("十段结构");
+    expect(system!.content).toContain("项目类型：动画；基调：悬疑");
+    expect(system!.content).toContain("镜头语言");
+    expect(user!.content).toContain("项目基调：悬疑");
     expect(user!.content).toContain("目标总时长：30 秒");
+  });
+
+  it("同一剧本不同基调的分镜系统提示词不同，且含类型/基调选择镜头语言要求", () => {
+    const hot = buildStoryboardSystemPrompt({ projectType: "short_video", tone: "热血" });
+    const daily = buildStoryboardSystemPrompt({ projectType: "short_video", tone: "日常" });
+    expect(hot).not.toBe(daily);
+    expect(hot).toContain("热血");
+    expect(daily).toContain("日常");
+    expect(hot).toContain("快切");
+    expect(daily).toContain("平稳中景");
   });
 
   it("剧本提取不再硬切 8000 字符，并带批次范围与上一场前情摘要", () => {
@@ -200,7 +228,7 @@ describe("分镜提示词结构与动画指引", () => {
     expect(BUILTIN_SKILLS.some((seed) => seed.slug === "anime-drawing-language")).toBe(true);
   });
 
-  it("镜头提示词按十段顺序拼装，动画项目出现运镜、质感与视觉圣经", () => {
+  it("镜头提示词按固定前缀 + 十段顺序拼装，动画项目出现运镜、质感与视觉圣经", () => {
     const shot: Pick<Shot, "description" | "shotType"> & {
       cameraMove: "dolly";
       dialogue: string;
@@ -216,10 +244,14 @@ describe("分镜提示词结构与动画指引", () => {
     };
     const prompt = buildShotPrompt(shot, SCENE, [CHARACTER], undefined, {
       type: "animation",
+      tone: "悬疑",
       visualBible: "统一暖色调胶片",
     });
     const lines = prompt.split("\n");
-    expect(lines.map((line) => line.split(" | ")[0])).toEqual([...STORYBOARD_SECTION_LABELS]);
+    expect(lines[0]).toBe("风格基调 | 类型：动画；基调：悬疑");
+    expect(lines.slice(1).map((line) => line.split(" | ")[0])).toEqual([
+      ...STORYBOARD_SECTION_LABELS,
+    ]);
     expect(prompt).toContain("推拉移");
     expect(prompt).toContain("赛璐璐");
     expect(prompt).toContain("小满");

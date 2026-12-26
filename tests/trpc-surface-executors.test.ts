@@ -292,10 +292,16 @@ const ZERO_CONSUMER: Record<string, string> = {
     "FR-TM-04 变更单批准口已落地，审计 / 审批面板的批准按钮尚未接；接入口时删掉本登记。",
   "changeRequest.reject":
     "FR-TM-04 变更单驳回口已落地，审计 / 审批面板的驳回按钮尚未接；接入口时删掉本登记。",
+  "share.create":
+    "FR-TM-05 分享链接签发口已落地（服务端 tRPC），成片 / 单镜 / 评审包的「生成分享链接」入口尚未接；接入口时删掉本登记。",
+  "share.list":
+    "FR-TM-05 分享链接列表口已落地（含有效期 / 吊销状态），分享管理面板尚未接；接面板时删掉本登记。",
+  "share.revoke":
+    "FR-TM-05 分享链接撤销口已落地，分享管理面板的「撤回链接」按钮尚未接；接入口时删掉本登记。",
 };
 
 /** 登记表长度的棘轮上限（**只许降**）：变长的唯一合法路径是先记进台账 E3′。 */
-const MAX_ZERO_CONSUMER = 15;
+const MAX_ZERO_CONSUMER = 18;
 
 /** 「有人点名这条口」的三种形态。收不全的形态写在下面的已知边界里。 */
 function consumerNeedles(ns: string, proc: string): Array<RegExp> {

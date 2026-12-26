@@ -1,6 +1,4 @@
-/**
- * tests/helpers/test-db.ts — Drizzle 内存测试库（测试基建，不触碰 src 源码）。测试经 `vi.mock("~/server/db", () => ({ db: createTestDb() }))` 换成这里建的「内存 SQLite + Drizzle」实例，repository 与 tRPC ctx 共用同一实例、src 零改动，且用真实 Drizzle API，故改写能在集成测试里真跑。
- * `:memory:` 每文件新建（建表用 CREATE_SQL，与 schema.ts 对齐），测试间 `$reset()` 清空；同步门面 `$tables` / 六个 `seed*` 仍直接打 `Database`，兼容旧同步 seed 写法。走 `sqlite-proxy` 而非 `drizzle-orm/better-sqlite3`（原因见仓库历史）：后者把事务回调交给 better-sqlite3 的 `transaction()`，它**不等 promise** —— `await db.transaction(async (tx) => …)` 会在第一个 await 之前就 COMMIT，原子性静默失效；代理层 `SQLiteRemoteSession.transaction` 是 `await transaction(tx)`，`begin`/`commit`/`rollback` 走同一回调 ⇒ 生产代码在测试宿主上拿到的是**真的**事务，而不是空壳。 @module tests/helpers/test-db — Drizzle 内存测试库（测试基建，不触碰 src 源码） */
+/** tests/helpers/test-db.ts — Drizzle 内存测试库（测试基建，不触碰 src 源码）。测试经 `vi.mock("~/server/db", () => ({ db: createTestDb() }))` 换成这里建的「内存 SQLite + Drizzle」实例，repository 与 tRPC ctx 共用同一实例、src 零改动，且用真实 Drizzle API，故改写能在集成测试里真跑。 `:memory:` 每文件新建（建表用 CREATE_SQL，与 schema.ts 对齐），测试间 `$reset()` 清空；同步门面 `$tables` / 六个 `seed*` 仍直接打 `Database`，兼容旧同步 seed 写法。走 `sqlite-proxy` 而非 `drizzle-orm/better-sqlite3`（原因见仓库历史）：后者把事务回调交给 better-sqlite3 的 `transaction()`，它**不等 promise** —— `await db.transaction(async (tx) => …)` 会在第一个 await 之前就 COMMIT，原子性静默失效；代理层 `SQLiteRemoteSession.transaction` 是 `await transaction(tx)`，`begin`/`commit`/`rollback` 走同一回调 ⇒ 生产代码在测试宿主上拿到的是**真的**事务，而不是空壳。 @module tests/helpers/test-db — Drizzle 内存测试库（测试基建，不触碰 src 源码） */
 import Database from "better-sqlite3";
 import { drizzle, type RemoteCallback, type SqliteRemoteDatabase } from "drizzle-orm/sqlite-proxy";
 import * as schema from "~/server/db/schema";
@@ -51,6 +49,8 @@ const jsonColumns = new Set<string>([
   "reasoningParamMapping",
   "contract",
   "subtitleTrack",
+  "rates",
+  "quota",
 ]);
 const TABLES = [
   "user",
@@ -94,8 +94,10 @@ const TABLES = [
   "teamMember",
   "teamRoleAssignment",
   "changeRequest",
+  "shareLink",
+  "renderNode",
+  "renderFarmConfig",
 ];
-
 const CREATE_SQL = `CREATE TABLE IF NOT EXISTS user (
   id TEXT PRIMARY KEY, name TEXT, email TEXT NOT NULL UNIQUE, emailVerified INTEGER NOT NULL DEFAULT 0,
   image TEXT, password TEXT, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
@@ -135,7 +137,7 @@ CREATE TABLE IF NOT EXISTS favorite (
 CREATE TABLE IF NOT EXISTS task (
   id TEXT PRIMARY KEY, userId TEXT NOT NULL, type TEXT NOT NULL, prompt TEXT NOT NULL, negativePrompt TEXT,
   params TEXT NOT NULL, workflowName TEXT NOT NULL, workflowSnapshot TEXT, projectId TEXT, shotId TEXT, referenceImages TEXT,
-  status TEXT NOT NULL DEFAULT 'QUEUED', sortOrder INTEGER NOT NULL DEFAULT 0, parentId TEXT, promptId TEXT, progress INTEGER NOT NULL DEFAULT 0, resultImages TEXT,
+  status TEXT NOT NULL DEFAULT 'QUEUED', sortOrder INTEGER NOT NULL DEFAULT 0, priority INTEGER NOT NULL DEFAULT 0, parentId TEXT, promptId TEXT, progress INTEGER NOT NULL DEFAULT 0, resultImages TEXT,
   logs TEXT, error TEXT, validationErrors TEXT, createdAt TEXT NOT NULL, finishedAt TEXT, claimedBy TEXT, execPayload TEXT, progressNode TEXT, claimedAt TEXT, rawCli TEXT
 );
 CREATE TABLE IF NOT EXISTS taskImage (
@@ -185,13 +187,12 @@ CREATE TABLE IF NOT EXISTS filmProject (
 CREATE TABLE IF NOT EXISTS filmShot (
   id TEXT PRIMARY KEY, filmId TEXT NOT NULL, shotId TEXT, "order" INTEGER NOT NULL, heading TEXT, prompt TEXT NOT NULL,
   negative TEXT, params TEXT, taskId TEXT, status TEXT NOT NULL DEFAULT 'IDLE', progress INTEGER NOT NULL DEFAULT 0,
-  videoPath TEXT, duration REAL, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
-);
+  videoPath TEXT, duration REAL, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS auditLog (
   id TEXT PRIMARY KEY, event TEXT NOT NULL, userId TEXT, ip TEXT, meta TEXT, createdAt TEXT NOT NULL, actorType TEXT, actorId TEXT, runId TEXT, action TEXT, objectType TEXT, objectId TEXT, projectId TEXT, before TEXT, after TEXT, outcome TEXT, changeRequestId TEXT
 );
 CREATE TABLE IF NOT EXISTS changeRequest (id TEXT PRIMARY KEY, userId TEXT NOT NULL, projectId TEXT NOT NULL, objectType TEXT NOT NULL DEFAULT 'project_content', objectId TEXT NOT NULL DEFAULT '', action TEXT NOT NULL DEFAULT 'update', actorType TEXT NOT NULL DEFAULT 'ai', actorId TEXT, runId TEXT, reason TEXT NOT NULL DEFAULT '', patch TEXT NOT NULL, before TEXT NOT NULL, after TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', decidedBy TEXT, decisionNote TEXT NOT NULL DEFAULT '', decidedAt TEXT, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL, FOREIGN KEY (userId) REFERENCES user(id) ON DELETE CASCADE);
-
+CREATE TABLE IF NOT EXISTS shareLink (id TEXT PRIMARY KEY, userId TEXT NOT NULL, objectType TEXT NOT NULL, objectId TEXT NOT NULL, projectId TEXT, permission TEXT NOT NULL DEFAULT 'view', recipient TEXT NOT NULL DEFAULT '', watermark INTEGER NOT NULL DEFAULT 1, expiresAt TEXT NOT NULL, revokedAt TEXT, lastAccessedAt TEXT, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL, FOREIGN KEY (userId) REFERENCES user(id) ON DELETE CASCADE);
 CREATE TABLE IF NOT EXISTS remoteModel (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, providerId TEXT, baseUrl TEXT, apiFormat TEXT, apiKey TEXT,
   kind TEXT NOT NULL DEFAULT 'chat', enabled INTEGER NOT NULL DEFAULT 1, contextWindow INTEGER,
@@ -233,7 +234,6 @@ CREATE TABLE IF NOT EXISTS production (
   scenes TEXT NOT NULL DEFAULT '[]', characters TEXT NOT NULL DEFAULT '[]', shots TEXT NOT NULL DEFAULT '[]',
   progress TEXT NOT NULL DEFAULT '{}', run TEXT NOT NULL DEFAULT '{}', scriptReview TEXT NOT NULL DEFAULT '{}', workflowDefaults TEXT NOT NULL DEFAULT '{}', output TEXT NOT NULL DEFAULT '{}', createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
 );
-
 CREATE TABLE IF NOT EXISTS scriptRevision (
   id TEXT PRIMARY KEY, projectId TEXT NOT NULL, userId TEXT NOT NULL, at TEXT NOT NULL,
   reason TEXT NOT NULL, markdown TEXT NOT NULL, reviewSnapshot TEXT NOT NULL DEFAULT '{}',
@@ -322,7 +322,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS episode_season_number_uniq ON episode (seasonI
 -- publishToOnline 的 keyed mutex 内 find-or-create；migration 0016 删旧索引）。
 CREATE UNIQUE INDEX IF NOT EXISTS account_provider_account_user_uniq ON account (providerId, accountId, userId);
 CREATE TABLE IF NOT EXISTS teamMember (userId TEXT PRIMARY KEY, addedBy TEXT, createdAt TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS teamRoleAssignment (id TEXT PRIMARY KEY, userId TEXT NOT NULL, role TEXT NOT NULL, scopeType TEXT NOT NULL, scopeId TEXT NOT NULL DEFAULT '', assignedBy TEXT, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS teamRoleAssignment (id TEXT PRIMARY KEY, userId TEXT NOT NULL, role TEXT NOT NULL, scopeType TEXT NOT NULL, scopeId TEXT NOT NULL DEFAULT '', assignedBy TEXT, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL); CREATE TABLE IF NOT EXISTS renderNode (id TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', bootId TEXT NOT NULL DEFAULT '', capabilities TEXT NOT NULL DEFAULT '{}', rates TEXT NOT NULL DEFAULT '{}', lastSeenAt TEXT NOT NULL, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL); CREATE TABLE IF NOT EXISTS renderFarmConfig (id TEXT PRIMARY KEY, quota TEXT NOT NULL DEFAULT '{}', updatedAt TEXT NOT NULL);
 `;
 
 export type TestTables = {

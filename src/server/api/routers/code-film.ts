@@ -29,9 +29,8 @@ import { taskRepository } from "~/lib/core/repository-task";
 import { compileContract } from "~/lib/codefilm/contract-compiler.server";
 import { runCodeFilm } from "~/server/codefilm/orchestrator";
 import {
-  checkSeason,
+  previewSeasonContract,
   seasonContractSchema,
-  seasonToEpisodes,
   type SeasonContract,
 } from "~/lib/codefilm/season-contract";
 import { renderSeason } from "~/server/codefilm/season-orchestrator";
@@ -213,26 +212,11 @@ export const codeFilmRouter = createTRPCRouter({
       });
     }),
 
-  /** P2′：季合同拆集预览（跨集帧时钟 / 引用校验），不落库。 */
+  /** P2′：季合同拆集预览（跨集帧时钟 / 引用校验），不落库。
+   *  预览把每集的问题回给界面（不直接抛错）：拆集表要展示逐集校验结果，
+   *  真正拒绝入队发生在 renderSeason。 */
   seasonPreview: authedProcedure.input(z.unknown()).query(({ input }) => {
-    const season = parseSeason(input);
-    const issues = checkSeason(season);
-    if (issues.length > 0) {
-      throw new TRPCError({
-        code: "BAD_REQUEST",
-        message: `季合同未通过静态 QA：${issues
-          .map((issue) => `${issue.path}: ${issue.message}`)
-          .join("; ")}`,
-      });
-    }
-    return {
-      episodes: seasonToEpisodes(season).map((contract) => ({
-        title: contract.meta.title,
-        shots: contract.shots.length,
-        totalFrames: contract.timeline.totalFrames,
-      })),
-      issues,
-    };
+    return previewSeasonContract(parseSeason(input));
   }),
 
   /** P2′：季合同逐集落 production.shots；入队复用现成 seriesGeneration.batchGenerateSeason。 */

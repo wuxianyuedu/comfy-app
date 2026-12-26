@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- oxfmt 格式判据(判定型;执行者 = .githooks/pre-commit 的 D0(带 --staged)、GA .github/workflows/pr-gate.yml 的两格(带 --changed 的改动面档 + 不带旗标的全量档) 与 pnpm check:all(带 --changed),盘点出口 pnpm format:report(全量档只出清单))
 /**
  * oxfmt 格式判据（**硬闸**）—— 规范见 docs/standards/13-提交与-code-review.md §13.5.1。
  * （格式化器 prettier → oxfmt 的迁移见 ISSUE #2541；下文「prettier 时代」字样是历史叙述，
@@ -202,6 +201,10 @@ const {
 
 const { changedFaceOrExit, stagedFace, unstagedOverlap } = staged;
 
+/**
+ * @param {string[]} current
+ * @param {string} scope
+ */
 function judge(current, scope) {
   if (current.length) {
     gateFail("oxfmt 格式", current, {
@@ -278,6 +281,7 @@ function main() {
     const entry = resolveOxfmtEntry();
     if (!entry) {
       entryMissing();
+      return;
     }
     judge(collectUnformattedFiles(entry, hits), "暂存面");
     return;
@@ -304,6 +308,7 @@ function main() {
     const entry = resolveOxfmtEntry();
     if (!entry) {
       entryMissing();
+      return;
     }
     /* 改动面 = 已提交区间 ∪ 本地暂存 / 未暂存 / 未跟踪（ISSUE #5628）：提交前的
      * `format:check` 与 `check:all` 也要有对象；平台侧工作区干净时与旧口径逐字相同。
@@ -315,6 +320,7 @@ function main() {
   const entry = resolveOxfmtEntry();
   if (!entry) {
     entryMissing();
+    return;
   }
   console.log("[format] 运行 oxfmt --check（无缓存档，全量约 2s）…");
   const current = collectUnformatted(entry);

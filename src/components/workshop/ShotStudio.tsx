@@ -38,6 +38,7 @@ const ShotInspectorPanel = ({
     gachaShot: (shot: Shot, count: number) => Promise<void>;
     generateShot: (shot: Shot) => Promise<string | null>;
     onCancelShot: (shot: Shot) => void;
+    onNotice: (message: string) => void;
     patchShot: (id: string, patch: Partial<Shot>) => void;
     setReviewShotId: (id: string | null) => void;
   };
@@ -45,26 +46,31 @@ const ShotInspectorPanel = ({
     busyCount: number;
     channelLabel: string;
     characters: Array<Character>;
+    episodeTargetDurationSec: number | null;
     error: string | undefined;
     gachaBusy: boolean;
     isLocal: boolean;
     modelReady: boolean;
     progress: number;
+    projectId: string;
     scenes: Array<Scene>;
     selectedShot: Shot;
     shots: Array<Shot>;
   };
 }) => {
-  const { editedRef, gachaShot, generateShot, onCancelShot, patchShot, setReviewShotId } = actions;
+  const { editedRef, gachaShot, generateShot, onCancelShot, onNotice, patchShot, setReviewShotId } =
+    actions;
   const {
     busyCount,
     characters,
     channelLabel,
+    episodeTargetDurationSec,
     error,
     gachaBusy,
     isLocal,
     modelReady,
     progress,
+    projectId,
     scenes,
     selectedShot,
     shots,
@@ -75,6 +81,7 @@ const ShotInspectorPanel = ({
       busyCount={busyCount}
       channelLabel={channelLabel}
       characters={characters}
+      episodeTargetDurationSec={episodeTargetDurationSec}
       error={error}
       gachaBusy={gachaBusy}
       isLocal={isLocal}
@@ -92,6 +99,7 @@ const ShotInspectorPanel = ({
       onGenerate={(s) => {
         void generateShot(s);
       }}
+      onNotice={onNotice}
       onOpenReview={(s) => {
         setReviewShotId(s.id);
       }}
@@ -109,6 +117,7 @@ const ShotInspectorPanel = ({
         patchShot(id, { segments });
       }}
       progress={progress}
+      projectId={projectId}
       scenes={scenes}
       shot={selectedShot}
     />
@@ -120,6 +129,8 @@ export const ShotStudio = (props: Props) => {
     shots,
     scenes,
     characters,
+    episodeTargetDurationSec = null,
+    meta,
     styles,
     modelSelection,
     onModelSelectionChange,
@@ -152,7 +163,7 @@ export const ShotStudio = (props: Props) => {
   const { busyCount, doneCount, failedCount, pending } = useShotStudioCounts(shots);
 
   // ── 自动预填：分镜输出 → 图片提示词（逻辑收在 useAutoFillPrompts）──
-  useAutoFillPrompts(shots, { scenes, characters, styles }, onShotsChange, editedRef);
+  useAutoFillPrompts(shots, { characters, meta, scenes, styles }, onShotsChange, editedRef);
 
   function patchShot(id: string, p: Partial<Shot>) {
     onShotsChange((prev) => patchShotWithOverride(prev, id, p));
@@ -254,6 +265,7 @@ export const ShotStudio = (props: Props) => {
                 gachaShot,
                 generateShot,
                 onCancelShot,
+                onNotice,
                 patchShot,
                 setReviewShotId,
               }}
@@ -261,11 +273,13 @@ export const ShotStudio = (props: Props) => {
                 busyCount,
                 characters,
                 channelLabel,
+                episodeTargetDurationSec,
                 error: errors[selectedShot.id],
                 gachaBusy: gachaAction.isBusy(selectedShot.id),
                 isLocal,
                 modelReady: selectedCandidate !== null,
                 progress: progress[selectedShot.id] ?? 0,
+                projectId,
                 scenes,
                 selectedShot,
                 shots,
