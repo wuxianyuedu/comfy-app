@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本：`<FormField>` 的标签 ⇄ 控件接线棘轮（供 .githooks/pre-commit 的 D 组调用）
 /**
  * `FormField` 的 `htmlFor` ⇄ 控件 `id` 接线 —— 规范见
  * docs/standards/16-shadcn-ui与表单校验.md §16.2.4.26。
@@ -91,7 +90,8 @@ const FIXTURE_SKIP = new Set(["tests/form-field-wiring-gate.test.ts"]);
 /** 目标组件名。 */
 const TARGET = "FormField";
 
-function walk(dir) {
+function walk(/** @type {string} */ dir) {
+  /** @type {string[]} */
   const out = [];
   let entries;
   try {
@@ -123,7 +123,7 @@ function walk(dir) {
  *
  * @returns {{line:number,label:string,tag:string}[]}
  */
-function scanSource(fileName, src) {
+function scanSource(/** @type {string} */ fileName, /** @type {string} */ src) {
   return scanTree(
     ts.createSourceFile(fileName, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX),
   );
@@ -136,45 +136,52 @@ function scanSource(fileName, src) {
  * @param {import("typescript").SourceFile} sf
  * @returns {{line:number,label:string,tag:string}[]}
  */
-function scanTree(sf) {
+function scanTree(/** @type {import("typescript").SourceFile} */ sf) {
+  /** @type {{line:number,label:string,tag:string}[]} */
   const sites = [];
-  const visit = (node) => {
+  const visit = (/** @type {import("typescript").Node} */ node) => {
     if (
       ts.isJsxElement(node) &&
       ts.isIdentifier(node.openingElement.tagName) &&
       node.openingElement.tagName.text === TARGET
     ) {
       const attrs = node.openingElement.attributes.properties;
-      const labelAttr = attrs.find((a) => ts.isJsxAttribute(a) && a.name.text === "label");
+      const labelAttr = attrs.find(
+        (a) => ts.isJsxAttribute(a) && ts.isIdentifier(a.name) && a.name.text === "label",
+      );
       // `label` 不给、或给成 `null`（`FormField` 只在 `label != null` 时渲染标签行）
       // ⇒ 没有箭头可悬空，不是站点。
-      const init = labelAttr?.initializer;
+      const init = labelAttr && ts.isJsxAttribute(labelAttr) ? labelAttr.initializer : undefined;
       /* `label={null}` / `label={undefined}` 也不渲染标签行 —— 属性的
        * `initializer` 是 `JsxExpression`，字面量在它的 `.expression` 里。 */
       const bound = init && ts.isJsxExpression(init) ? init.expression : init;
       const literalNull =
-        Boolean(bound) &&
+        bound !== undefined &&
         (bound.kind === ts.SyntaxKind.NullKeyword ||
           (ts.isIdentifier(bound) && bound.text === "undefined"));
       const labeled = Boolean(init) && !literalNull;
-      if (labeled) {
+      if (labeled && labelAttr && ts.isJsxAttribute(labelAttr) && labelAttr.initializer) {
         const kids = node.children.filter((c) => !(ts.isJsxText(c) && c.text.trim() === ""));
+        const firstKid = kids[0];
         const wired =
           kids.length === 1 &&
-          ts.isJsxExpression(kids[0]) &&
-          kids[0].expression &&
-          (ts.isArrowFunction(kids[0].expression) || ts.isFunctionExpression(kids[0].expression));
+          firstKid !== undefined &&
+          ts.isJsxExpression(firstKid) &&
+          firstKid.expression !== undefined &&
+          (ts.isArrowFunction(firstKid.expression) || ts.isFunctionExpression(firstKid.expression));
         if (!wired) {
           const pos = sf.getLineAndCharacterOfPosition(node.getStart(sf));
           /* 取第一个「开标签」的可读名字：`JsxElement` 与 `JsxSelfClosingElement`
            * 都有 `openingElement`，`JsxExpression` 没有 —— 先判类型再取。 */
           const first = kids.find((c) => ts.isJsxElement(c) || ts.isJsxSelfClosingElement(c));
           let tag = "";
-          if (first?.openingElement) {
+          if (first && ts.isJsxElement(first)) {
             tag = first.openingElement.tagName.getText(sf);
-          } else if (kids[0] && ts.isJsxExpression(kids[0]) && kids[0].expression) {
-            const expr = kids[0];
-            tag = `{${expr.expression.getText(sf).split("\n")[0].slice(0, 24)}}`;
+          } else if (first && ts.isJsxSelfClosingElement(first)) {
+            tag = first.tagName.getText(sf);
+          } else if (firstKid && ts.isJsxExpression(firstKid) && firstKid.expression) {
+            const expr = firstKid.expression;
+            tag = `{${(expr.getText(sf).split("\n")[0] ?? "").slice(0, 24)}}`;
           }
           sites.push({
             line: pos.line + 1,
@@ -190,7 +197,7 @@ function scanTree(sf) {
   return sites;
 }
 
-function scanFile(abs) {
+function scanFile(/** @type {string} */ abs) {
   return scanSource(abs, fs.readFileSync(abs, "utf8"));
 }
 
@@ -228,7 +235,9 @@ function readBaseline() {
   }
 }
 
-function main(parsed) {
+function main(
+  /** @type {Map<string, import("typescript").SourceFile> | undefined} */ parsed = undefined,
+) {
   const sites = collect(parsed);
   const total = [...sites.values()].reduce((n, v) => n + v.length, 0);
 
@@ -244,6 +253,7 @@ function main(parsed) {
       }
       return 1;
     }
+    /** @type {Record<string, number>} */
     const files = {};
     for (const [rel, list] of [...sites.entries()].sort()) {
       files[rel] = list.length;
@@ -258,7 +268,10 @@ function main(parsed) {
     for (const [rel, list] of [...sites.entries()].sort()) {
       console.log(
         `  · ${rel}: ${list.length} 处\n${list
-          .map((s) => `      ${s.line}: label=${s.label} 控件=${s.tag}`)
+          .map(
+            (/** @type {{line:number,label:string,tag:string}} */ s) =>
+              `      ${s.line}: label=${s.label} 控件=${s.tag}`,
+          )
           .join("\n")}`,
       );
     }
@@ -296,7 +309,10 @@ function main(parsed) {
       console.error(
         `  · ${rel}: ${list.length} 处（基线 ${was}）${mark}\n${list
           .slice(0, 8)
-          .map((s) => `      ${s.line}: label=${s.label} 控件=${s.tag}`)
+          .map(
+            (/** @type {{line:number,label:string,tag:string}} */ s) =>
+              `      ${s.line}: label=${s.label} 控件=${s.tag}`,
+          )
           .join("\n")}`,
       );
     }
