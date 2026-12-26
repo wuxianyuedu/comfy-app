@@ -18,8 +18,8 @@
 | **GA 托管 runner**（镜像仓的 workflow）   | `.github/workflows/pr-gate.yml` 等 | 门禁本体（四格判据）+ 判红日志 relay + 结论回调 | 不写 CNB 判决：只把结论「送」回来，折成什么退码是 CNB 的事 |
 | **本地（你的检出）**                      | `scripts/ship/**`                  | 读平台读数、取日志、重派、合并                  | 不判红也不判绿：只有「读到什么」与「没读到」               |
 
-> 自托管 Windows 节点**已退出 PR 路径**：主列 #3478 迁平台池、判决回调 #3529 迁平台池、派发口 #3504 迁平台池。
-> `.cnb.yml` 顶注里那段自托管形态（无 Docker、PowerShell 5.1、`runner.cpus` 无效）是历史形态的读法，PR 这一路上已无对象。
+> 自托管 Windows 节点在临时档驻留期间承接 PR 路径上的质量门禁与镜像同步（2026-12-27 起，§13.5.40）；
+> GA 派发口与判决回调仍留在平台池。`.cnb.yml` 顶注里那段自托管形态（无 Docker、PowerShell 5.1、`runner.cpus` 无效）在临时档驻留期间重新现役。
 
 ---
 
@@ -32,9 +32,9 @@ flowchart TD
   EV --> P1
   EV --> P2
 
-  subgraph CNB["CNB 平台池 · 两条流水线（并行，各一把锁）"]
+  subgraph CNB["CNB 自托管 win（临时档 · §13.5.40）· 两条流水线（并行，各一把锁）"]
     P1["① 质量门禁<br/>stages: GA 回调结论回读<br/>endStages: PR 失败立案"]
-    P2["② GitHub 镜像同步（平台池）<br/>stages: GitHub 镜像同步<br/>ci-github-mirror-push.mjs"]
+    P2["② GitHub 镜像同步（自托管临时）<br/>stages: GitHub 镜像同步<br/>ci-github-mirror-push.mjs"]
   end
 
   P2 -->|"推 refs + repository_dispatch<br/>payload: pr_number / head_sha / pr_title / base_sha"| GA
@@ -67,7 +67,7 @@ flowchart TD
 **图里那三条 CNB 流水线的角色不同，别混**：
 
 - ① `质量门禁` 是**合并闸**：它只有一格（读 GA 结论），外加一个「红也要跑」的立案格；
-- ② `GitHub 镜像同步（平台池）` 是**派发器**：它红了不等于判据红，而是「GA 那一跑根本没起来」；
+- ② `GitHub 镜像同步（自托管临时）` 是**派发器**：它红了不等于判据红，而是「GA 那一跑根本没起来」；
 - ③ `api_trigger_ga_verdict` 是**判决载体**：它自己不算任何东西，只把 GA 送来的 `verdict` 折成三态退码，其终态才是回读格要读的那一行。
 
 ---
