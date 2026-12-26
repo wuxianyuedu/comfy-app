@@ -403,9 +403,10 @@ function baselineOwners() {
     for (const m of src.matchAll(
       /(?:const|let|var)\s+(?<name>[A-Za-z0-9_$]+)\s*=\s*path\.join\((?<args>[^;]{0,300}?)\)/g,
     )) {
-      const name = baseName(m.groups?.args ?? "");
-      if (m.groups?.name && name) {
-        declared.set(m.groups?.name, name);
+      const groups = m.groups;
+      const name = baseName(groups?.args ?? "");
+      if (groups?.name && name) {
+        declared.set(groups.name, name);
       }
     }
     /* 真被当写入目标的变量名。 */
