@@ -132,14 +132,26 @@ export function buildRuntimeSourceIndex(scriptsDir: string, srcDir: string): Run
  * stderr，是因为 vitest worker 里 `process.stderr` 跨访问不是同一对象、spy 拦不到
  * （实测）——测试按返回值断言，不依赖那个不可靠的观察点。
  */
+/**
+ * 默认索引只建一次：`scripts/` + `src/` 的递归扫描对同一进程内的每次
+ * `createGateRepo` 结果不变，逐例重扫是纯浪费（40 个用例的判据自测被拖出预算）。
+ * 索引是只读的 Map/Set，用例改的是临时工作区里的文件，不影响它。
+ */
+let defaultRuntimeSourceIndex: RuntimeSourceIndex | undefined;
+
+function getDefaultRuntimeSourceIndex(): RuntimeSourceIndex {
+  defaultRuntimeSourceIndex ??= buildRuntimeSourceIndex(
+    path.join(REPO_ROOT, "scripts"),
+    path.join(REPO_ROOT, "src"),
+  );
+  return defaultRuntimeSourceIndex;
+}
+
 export function copyGateDeps(
   destScriptAbs: string,
   place?: (destAbs: string, sourceAbs: string) => void,
   extraSeeds: Array<string> = [],
-  index: RuntimeSourceIndex = buildRuntimeSourceIndex(
-    path.join(REPO_ROOT, "scripts"),
-    path.join(REPO_ROOT, "src"),
-  ),
+  index: RuntimeSourceIndex = getDefaultRuntimeSourceIndex(),
 ): Array<string> {
   const destDir = path.dirname(destScriptAbs);
   const { sources: sourceByBasename, ambiguous: ambiguousTsBasenames } = index;
@@ -549,9 +561,7 @@ export function createGateRepo(options: GateRepoOptions): GateRepoHandle {
         stdio: ["ignore", "pipe", "pipe"],
         env: callEnv,
       });
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       const stdout = res.stdout ?? "";
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       const stderr = res.stderr ?? "";
       const both = `${stdout}${stderr}`;
       const status = typeof res.status === "number" ? res.status : null;

@@ -194,9 +194,11 @@ export const PLATFORM_ONLY_IN_BASE = {
  *
  * @param {string[]} input 用户显式点名的命令（为空 ⇒ 用上面算出来的那一批）
  * @param {string} [hookPath]
+ * @param {string | null} [resolvedRef] 调用方**已经解析好**的基线引用（`--base` 那条路上一开头就
+ *   解析过了）；给了就不再为 chainedSteps 白起一条 git 进程去重复解析同一件事。
  * @returns {{ok: true, commands: Array<{argv: string[], label: string, baseSide?: boolean}>} | {ok: false, error: string}}
  */
-export function resolveMergeBatch(input = [], hookPath = HOOK) {
+export function resolveMergeBatch(input = [], hookPath = HOOK, resolvedRef = null) {
   if (input.length > 0) {
     const one = resolveGateCommand(input, hookPath);
     if (!one.ok) {
@@ -241,12 +243,10 @@ export function resolveMergeBatch(input = [], hookPath = HOOK) {
   /* **第二个来源**：挂在 `--base` 这批里、但不在钩子步骤上的判据（见
    * `scripts/base-check/chained-steps.mjs` 的头注释 —— 那一族天然进不了钩子的理由、
    * 两条口径与事实来源都写在那里，不在本文件里复述，免得两处各说一遍）。 */
+  const resolveBaseRef = resolvedRef === null ? resolveMergeBaseRef : () => resolvedRef;
   return {
     ok: true,
-    commands: [
-      ...commands,
-      ...chainedSteps({ root: ROOT, resolveBaseRef: resolveMergeBaseRef, git }),
-    ],
+    commands: [...commands, ...chainedSteps({ root: ROOT, resolveBaseRef, git })],
   };
 }
 
@@ -567,7 +567,6 @@ export function commandTargetState(argv, cwd) {
  */
 function resolveGateInvocation(argv) {
   const [cmd, ...rest] = argv;
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
   if (cmd === undefined) {
     return null;
   }

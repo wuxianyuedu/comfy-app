@@ -10,6 +10,12 @@
  * （`oxlint.parity.config.mjs`，与 `pnpm run lint:oxlint` 逐字同一条）真跑一次
  * oxlint → 断言每条目标规则都命中；同时放一份**干净样本**做反向对照
  * （闸若空转/过宽，干净样本也会红，或违例样本一条都不红，两种都要被看出来）。
+ *
+ * 冷启动约束：直接让 oxlint 加载完整判决配置（7 个 jsPlugins + 875 条规则）单次就要
+ * 十几秒（平台更慢）。本脚本的样本全部落在**原生插件**规则上，所以落一份从判决
+ * 配置派生的临时配置：只剥掉 `jsPlugins` 与它们名下的规则键，原生规则、文件类档位
+ * override 与 `options` 原样保留。这样仍然由同一份判决配置决定「这些规则开没开」，
+ * 但单次 oxlint 从十几秒降到 1 秒级。
  * 另有一格按 message 对拍：判决配置 `options.reportUnusedDisableDirectives` 报出的
  * 死 disable 诊断没有 code 字段，用「造死豁免 / 删掉死豁免」一对样本判它真在工作。
  *
@@ -112,14 +118,14 @@ const UNUSED_DISABLE_MESSAGE = "Unused oxlint-disable directive";
  * checkJs 判决面里），它不许反过来把 Node 全局判出来 —— 关停要真的生效。 */
 const NO_UNDEF_SRC = "export const home = process.env.HOME;\n";
 
-/** 临时配置文件名前缀（落仓库根：jsPlugins 按配置所在目录解析；`finally` 清理）。
+/** 临时配置文件名前缀（落仓库根：基配置按相对路径解析；`finally` 清理）。
  * `tests/scripts-typecheck-ratchet.test.ts` 的「同跑兄弟件」口径从本文件源码取它 ——
  * 并发块里这份临时配置正合法地躺在根上，不许被它的 strays 判据当成残留。 */
 const SABOTAGE_FILE_PREFIX = "oxlint.canary-sabotage-";
 
 let SABOTAGE = "";
-/** `--sabotage` 用的临时配置路径（落在仓库根：jsPlugins 按配置所在目录解析）。 */
-let SABOTAGE_CONFIG = "";
+/** 这一趟用的派生配置路径（落在仓库根：import 判决配置按相对路径解析）。 */
+let OXLINT_CONFIG_FOR_RUN = "";
 /**
  * 这一趟起了几次 oxlint —— **打出来**，由用例钉住次数（拆回去会多付一次冷启动）。
  */
@@ -142,14 +148,13 @@ function runOxlint(files) {
   OXLINT_CALLS += 1;
   const res = runGateStep(
     process.execPath,
-    [OXLINT_BIN, "--config", SABOTAGE_CONFIG || OXLINT_CONFIG, "--format", "json", ...files],
+    [OXLINT_BIN, "--config", OXLINT_CONFIG_FOR_RUN || OXLINT_CONFIG, "--format", "json", ...files],
     // canary 是逐规则对拍（秒级）给 120s；JSON 从 stdout 解析，回显不得掺入。
     { cwd: ROOT, timeoutMs: 120_000, maxBuffer: 64 * 1024 * 1024, echo: false },
   );
   if (res.error) {
     throw new Error(`oxlint 起不来：${res.error.message}`);
   }
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
   const text = (res.stdout ?? "").trim();
   let parsed;
   try {
@@ -182,6 +187,39 @@ function normalizeRule(code) {
   return plugin === "eslint" ? rule : `${plugin}/${rule}`;
 }
 
+/**
+ * 写一份从判决配置派生的「无 jsPlugins」临时配置：原生插件规则、文件类 override、
+ * 选项全部照搬；只剥掉 jsPlugins 与它们名下的规则键（canary 样本不测 jsPlugin 规则）。
+ * `offRule` 非空时追加一条 `off` override，供 `--sabotage` 自测口使用。
+ *
+ * @param {string} file 临时配置文件绝对路径
+ * @param {string} offRule
+ */
+function writeDerivedConfig(file, offRule) {
+  const sabotageLine = offRule
+    ? `const OFF = ${JSON.stringify(offRule)};\n` +
+      'const withSabotage = [...overrides, { files: ["tests/lint-canary-*/**", "scripts/lint-canary-*/**"], rules: { [OFF]: "off" } }];\n'
+    : "const withSabotage = overrides;\n";
+  fs.writeFileSync(
+    file,
+    [
+      'import base from "./oxlint.parity.config.mjs";',
+      "const drop = new Set((base.jsPlugins ?? []).map((plugin) => plugin.name));",
+      "const keep = (rules) =>",
+      "  Object.fromEntries(",
+      '    Object.entries(rules ?? {}).filter(([key]) => !key.includes("/") || !drop.has(key.split("/")[0])),',
+      "  );",
+      "const overrides = base.overrides",
+      "  .map((entry) => ({ ...entry, rules: keep(entry.rules) }))",
+      "  .filter((entry) => Object.keys(entry.rules).length > 0);",
+      sabotageLine,
+      "export default { ...base, jsPlugins: [], rules: keep(base.rules), overrides: withSabotage };",
+      "",
+    ].join("\n"),
+    "utf8",
+  );
+}
+
 function main() {
   if (!fs.existsSync(OXLINT_BIN)) {
     console.error("[lint-canary] 拿不到 oxlint 入口 ⇒ 这一格没有结论（退 2）");
@@ -198,23 +236,9 @@ function main() {
   const misses = [];
 
   try {
-    if (SABOTAGE) {
-      /* CLI 的 `-A <rule>` 在本仓的判决配置上实测**不生效**（配置里显式写死
-       * severity 时 CLI allow 覆盖不过去）。改用临时配置：在仓库根 import 基准
-       * 配置、追加一条关掉目标规则的 override —— 落点必须是仓库根，否则
-       * `jsPlugins` 的包名从配置文件所在目录解析不到。跑完 `finally` 里删掉。 */
-      SABOTAGE_CONFIG = path.join(ROOT, `${SABOTAGE_FILE_PREFIX}${stamp}.mjs`);
-      fs.writeFileSync(
-        SABOTAGE_CONFIG,
-        [
-          'import base from "./oxlint.parity.config.mjs";',
-          `const OFF = ${JSON.stringify(SABOTAGE)};`,
-          'export default { ...base, overrides: [...base.overrides, { files: ["tests/lint-canary-*/**", "scripts/lint-canary-*/**"], rules: { [OFF]: "off" } }] };',
-          "",
-        ].join("\n"),
-        "utf8",
-      );
-    }
+    /* 落派生配置（落点必须是仓库根，import 相对路径才解析得到判决配置）。 */
+    OXLINT_CONFIG_FOR_RUN = path.join(ROOT, `${SABOTAGE_FILE_PREFIX}${stamp}.mjs`);
+    writeDerivedConfig(OXLINT_CONFIG_FOR_RUN, SABOTAGE);
     const inTs = TS_SAMPLES.find((s) => s.rule === SABOTAGE);
     const inScripts = SCRIPTS_SAMPLES.find((s) => s.rule === SABOTAGE);
     const firstTs = /** @type {(typeof TS_SAMPLES)[number]} */ (TS_SAMPLES[0]);
@@ -333,11 +357,11 @@ function main() {
     );
     return 0;
   } finally {
-    if (SABOTAGE_CONFIG) {
+    if (OXLINT_CONFIG_FOR_RUN) {
       try {
-        fs.rmSync(SABOTAGE_CONFIG, { force: true });
+        fs.rmSync(OXLINT_CONFIG_FOR_RUN, { force: true });
       } catch {
-        console.warn(`[lint-canary] ⚠ 临时配置没删掉：${SABOTAGE_CONFIG}`);
+        console.warn(`[lint-canary] ⚠ 临时配置没删掉：${OXLINT_CONFIG_FOR_RUN}`);
       }
     }
     for (const dir of dirs) {

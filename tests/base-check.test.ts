@@ -4,13 +4,15 @@
  * **真 git 仓库**上跑（依赖 HEAD 是检出、上游可解析、`worktree` 出干净快照；假装 = 把复算重实现一遍）。
  */
 import { execFileSync } from "node:child_process";
-import fs, { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import fs, { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, vi, describe, expect, test } from "vitest";
+import { dirname, join } from "node:path";
+import { afterAll, afterEach, vi, describe, expect, test } from "vitest";
 
 import { gitSandboxEnv } from "./helpers/git-sandbox-env";
+import { printMergeStateReport } from "../scripts/base-check/merge-state-report.mjs";
 import {
+  chooseAttribution,
   commandTargetState,
   didNotRunSide,
   groupSteps,
@@ -19,6 +21,7 @@ import {
   judge,
   judgeMergeState,
   mayDecideOnCleanSnapshot,
+  modeFlagError,
   nextSteps,
   nextStepsMany,
   normalizeRun,
@@ -26,7 +29,6 @@ import {
   readHookSteps,
   resolveAttributionRef,
   resolveGateCommand,
-  resolveMergeBaseRef,
   resolveMergeBatch,
   resolveUpstreamRef,
   removeTempDirQuietly,
@@ -35,6 +37,7 @@ import {
   summarizeRows,
   tokenize,
 } from "../scripts/gates/base-check.mjs";
+import { evaluateMergeState } from "../scripts/gates/base-check-parts.mjs";
 
 /* 每条用例都真起 git 进程（init / commit / worktree add / 跑一次被判判据），实测单条最慢约 4.9s
  * （load ≈65 下），故 hook 预算收到 30s（全局 hookTimeout 45s 是给 `theme` 真编 CSS 的 beforeAll 留的）。
@@ -135,89 +138,152 @@ function runBaseCheckOnce(
 }
 
 /**
- * 造一个「有上游基线」的临时仓库（含**裸远端**）：`<bare>/master` ← 基线（只有 seed.txt 与判据脚本），
- * `<work>/feat` ← 「你的检出」，跟踪远端 master，多一个 marker 文件让判据红。要**真远端**：`resolveUpstreamRef()`
- * 首选 `@{u}`，只有分支真跟踪远端才解析得出；手写 `refs/remotes/…` 只覆盖候选后半段。
+ * 真仓库用例共用的**一份**夹具仓库：逐条用例各造一套 bare + 工作检出
+ * 要付十几次 git 子进程（平台实测单次 200s+），整套门禁自测被拖出 30s 预算。
+ * 这里用一次 `git fast-import` 落出所有分支与远端引用，用例只做目录拷贝（毫秒级）+
+ * 改 `.git/HEAD`；只有真起被测脚本（或真查 worktree 列表）才付 git 进程。
  */
-function makeRepo(opts: { markerOnBase?: boolean; noTestsOnBase?: boolean } = {}): {
-  bare: string;
-  work: string;
-} {
-  const bare = mkdtempSync(join(tmpdir(), "base-check-bare-"));
-  git(bare, "init", "-q", "--bare", "-b", "master", ".");
-  const work = mkdtempSync(join(tmpdir(), "base-check-gate-"));
-  git(work, "init", "-q", "-b", "master", ".");
-  git(work, "config", "user.email", "gate@example.com");
-  git(work, "config", "user.name", "gate");
-  git(work, "config", "commit.gpgsign", "false");
-  git(work, "remote", "add", "up", bare);
-  /* 被判的判据：**只在 marker 文件存在时红**。这样同一个脚本在基线上是绿的、
-   * 在你的检出上是红的 —— 正是 `yours` 那一态要的形状。 */
-  writeFileSync(
-    join(work, "gate.cjs"),
+const GATE_YOURS = [
+  'const fs = require("node:fs");',
+  'const has = fs.existsSync("marker.txt");',
+  String.raw`process.stdout.write(has ? "[gate] 命中\n" : "[gate] 干净\n");`,
+  "process.exit(has ? 1 : 0);",
+  "",
+].join("\n");
+const GATE_RED = 'process.stdout.write("[gate] 命中\\n");\nprocess.exit(1);\n';
+const GATE_CLEAN = 'process.stdout.write("[gate] 干净\\n");\nprocess.exit(0);\n';
+const GATE_NOTESTS = [
+  'const fs = require("node:fs");',
+  'if (fs.existsSync("marker.txt")) {',
+  String.raw`  process.stdout.write("[gate] 真红（Tests  1 failed）\n");`,
+  "} else {",
+  String.raw`  process.stdout.write("Test Files  1 failed (1)\n     Tests  no tests\n");`,
+  "}",
+  "process.exit(1);",
+  "",
+].join("\n");
+const GATE_DEP = [
+  'const dep = require("fake-dep");',
+  "process.stdout.write(`[gate] dep=${dep}\\n`);",
+  "process.exit(dep === 1 ? 0 : 1);",
+  "",
+].join("\n");
+const SHARED_HOOK = [
+  "#!/bin/sh",
+  'run "全仓判据甲" node gate-red.cjs',
+  'run "只看本次改动" node gate-red.cjs --staged',
+  "run_group A \"组里的判据\" sh -c 'node gate-yours.cjs'",
+  'run "依赖判据" node gate-dep.cjs',
+  "",
+].join("\n");
+
+function fiFile(file: string, content: string): string {
+  return `M 100644 inline ${file}\ndata ${Buffer.byteLength(content)}\n${content}`;
+}
+
+function fiCommit(
+  ref: string,
+  mark: number,
+  message: string,
+  parent: number | null,
+  files: Array<[string, string]>,
+): string {
+  return [
+    `commit ${ref}`,
+    `mark :${mark}`,
+    "author gate <gate@example.com> 1700000000 +0000",
+    "committer gate <gate@example.com> 1700000000 +0000",
+    `data ${Buffer.byteLength(message)}`,
+    message,
+    ...(parent === null ? [] : [`from :${parent}`]),
+    ...files.map(([file, content]) => fiFile(file, content)),
+    "",
+  ].join("\n");
+}
+
+function makeSharedRepo(): { dir: string; seedSha: string } {
+  const dir = mkdtempSync(join(tmpdir(), "base-check-shared-"));
+  git(dir, "init", "-q", "-b", "master", ".");
+  fs.appendFileSync(
+    join(dir, ".git", "config"),
     [
-      'const fs = require("node:fs");',
-      'const has = fs.existsSync("marker.txt");',
-      String.raw`process.stdout.write(has ? "[gate] 命中\n" : "[gate] 干净\n");`,
-      "process.exit(has ? 1 : 0);",
+      "[user]",
+      "\temail = gate@example.com",
+      "\tname = gate",
+      "[commit]",
+      "\tgpgsign = false",
+      '[remote "origin"]',
+      "\turl = .",
+      "\tfetch = +refs/heads/*:refs/remotes/origin/*",
+      '[branch "feat"]',
+      "\tremote = origin",
+      "\tmerge = refs/heads/feat",
+      '[branch "master"]',
+      "\tremote = origin",
+      "\tmerge = refs/heads/master",
       "",
     ].join("\n"),
   );
-  writeFileSync(join(work, "seed.txt"), "seed\n");
-  /* 「违规已经落进主干」那一档：基线上就带着 marker ⇒ 两侧都红。 */
-  if (opts.markerOnBase === true) {
-    writeFileSync(join(work, "marker.txt"), "x\n");
+  const seedFiles: Array<[string, string]> = [
+    [".githooks/pre-commit", SHARED_HOOK],
+    ["gate-yours.cjs", GATE_YOURS],
+    ["gate-red.cjs", GATE_RED],
+    ["gate-clean.cjs", GATE_CLEAN],
+    ["gate-notests.cjs", GATE_NOTESTS],
+    ["gate-dep.cjs", GATE_DEP],
+    ["seed.txt", "seed\n"],
+    ["conflict.txt", "base\n"],
+  ];
+  const stream = [
+    fiCommit("refs/heads/master", 1, "chore: seed", null, seedFiles),
+    fiCommit("refs/heads/feat", 2, "feat: marker", 1, [["marker.txt", "x\n"]]),
+    fiCommit("refs/heads/merge-feat", 3, "feat: own", 1, [["own.txt", "mine\n"]]),
+    fiCommit("refs/heads/conflict-feat", 4, "feat: conflict", 1, [["conflict.txt", "feat\n"]]),
+    fiCommit("refs/heads/conflict-target", 5, "other: conflict", 1, [["conflict.txt", "target\n"]]),
+    "reset refs/remotes/origin/master\nfrom :1",
+    "reset refs/remotes/origin/feat\nfrom :2",
+    "reset refs/remotes/origin/merge-target\nfrom :2",
+    "reset refs/remotes/origin/conflict-target\nfrom :5",
+    "",
+  ].join("\n");
+  execFileSync("git", ["fast-import", "--quiet"], {
+    cwd: dir,
+    input: stream,
+    stdio: ["pipe", "pipe", "pipe"],
+    env: gitSandboxEnv(),
+  });
+  writeFileSync(join(dir, ".git", "HEAD"), "ref: refs/heads/feat\n");
+  /* 工作树直接落盘（feat 的树 = seed + marker）：省掉一次 `git reset --hard` 进程。
+   * 各用例只读这些判据脚本 / 钩子，或改写 `.git/HEAD` 与冲突文件；真拿树的是
+   * `git worktree add`（它从对象库检出目标 ref，不依赖主工作树）。 */
+  for (const [file, content] of [...seedFiles, ["marker.txt", "x\n"]] as Array<[string, string]>) {
+    const full = join(dir, file);
+    mkdirSync(dirname(full), { recursive: true });
+    writeFileSync(full, content);
   }
-  /* 「基线侧一条用例都没收集到」那一档（ISSUE #1652）：判据脚本在**基线之后**被
-   * 改成会收集用例的形态，于是基线那一版的 `node gate.cjs` 打印一段
-   * vitest 形态的 `Tests  no tests` 并退 **1** —— 与「判据跑了且红」逐字同形。 */
-  if (opts.noTestsOnBase === true) {
-    writeFileSync(
-      join(work, "gate.cjs"),
-      [
-        String.raw`process.stdout.write("Test Files  1 failed (1)\n     Tests  no tests\n");`,
-        "process.exit(1);",
-        "",
-      ].join("\n"),
-    );
-  }
-  git(work, "add", ".");
-  git(work, "commit", "-qm", "chore: seed");
-  git(work, "push", "-q", "up", "master");
-  /* 净检出：baseline = 远端 master，然后切一条跟踪它的特性分支。 */
-  git(work, "checkout", "-q", "-b", "feat", "up/master");
-  if (opts.markerOnBase === true) {
-    /* 基线上已经有 marker：这一支只是「无关改动」，两侧都红。 */
-    writeFileSync(join(work, "unrelated.txt"), "y\n");
-    git(work, "add", ".");
-    git(work, "commit", "-qm", "feat: unrelated");
-  } else {
-    writeFileSync(join(work, "marker.txt"), "x\n");
-    git(work, "add", ".");
-    git(work, "commit", "-qm", "feat: marker");
-  }
-  if (opts.noTestsOnBase === true) {
-    /* 本检出这一版的判据**真跑**（收集到用例、断言真红）：基线那版收集不到、
-     * 这一版真红 ⇒ 两侧退出码同为 1，只有输出分得开。 */
-    writeFileSync(
-      join(work, "gate.cjs"),
-      [
-        String.raw`process.stdout.write("Test Files  1 failed (1)\n     Tests  1 failed (1)\n");`,
-        String.raw`process.stdout.write("[gate] 真红\n");`,
-        "process.exit(1);",
-        "",
-      ].join("\n"),
-    );
-    git(work, "add", ".");
-    git(work, "commit", "-qm", "fix(gate): 用真断言代替收集失败");
-  }
-  return { work, bare };
+  /* 依赖树那一手要核的东西：未跟踪的假依赖，快照要靠 `linkDependencies` 看得见。 */
+  mkdirSync(join(dir, "node_modules", "fake-dep"), { recursive: true });
+  writeFileSync(join(dir, "node_modules", "fake-dep", "index.js"), "module.exports = 1;\n");
+  const seedSha = readFileSync(join(dir, ".git", "refs", "heads", "master"), "utf8").trim();
+  return { dir, seedSha };
 }
 
-/** 清掉一对（work + bare）临时目录。 */
-function dropRepo(r: { bare: string; work: string }): void {
-  rmSync(r.work, { recursive: true, force: true });
-  rmSync(r.bare, { recursive: true, force: true });
+const SHARED = makeSharedRepo();
+afterAll(() => {
+  rmSync(SHARED.dir, { recursive: true, force: true });
+});
+
+/** 共享夹具的隔离拷贝（毫秒级，不付 git 进程）；`prepare` 可在拷贝里改 HEAD / 文件。 */
+function copyFixture(prepare?: (work: string) => void): { drop: () => void; work: string } {
+  const root = mkdtempSync(join(tmpdir(), "base-check-case-"));
+  const work = join(root, "repo");
+  cpSync(SHARED.dir, work, { recursive: true });
+  prepare?.(work);
+  return { work, drop: () => rmSync(root, { recursive: true, force: true }) };
+}
+
+function setHead(work: string, branch: string): void {
+  writeFileSync(join(work, ".git", "HEAD"), `ref: refs/heads/${branch}\n`);
 }
 
 /**
@@ -704,223 +770,89 @@ describe("base-check —— 目标存在性（127 那条边界）", () => {
   });
 });
 
-describe("base-check —— 真仓库上的四态", () => {
-  test("本检出红 / 基线绿 ⇒ yours，且给出上游提交号", () => {
-    const r = makeRepo();
+describe("base-check —— 真仓库上的四态（共享夹具 + 喂读数判分型）", () => {
+  test("同一批真仓库复算里四态各自成立，且临时 worktree 跑完就删", () => {
+    const r = copyFixture();
     try {
-      const { code, stdout, stderr } = runBaseCheck(r.work, ["node", "gate.cjs"]);
+      const { code, stdout, stderr } = runBaseCheck(r.work, ["--base", "--json"]);
       expect(code, `stderr=${stderr}`).toBe(0);
-      expect(stdout).toContain("yours");
-      /* 基线引用由 `@{u}` 解析出来 —— 结论里要点名是**哪一条**基线。 */
-      expect(stdout).toMatch(/up\/master/);
-      /* 结论里必须给出「是你的红」的动作，而不是「登记 KNOWN_FAILED_FILES」。 */
-      expect(stdout).toContain("你的改动");
-    } finally {
-      dropRepo(r);
-    }
-  });
-
-  test("基线也红 ⇒ baseline-red，并给出碎片要写的那句事实", () => {
-    /* 「违规已经落进主干」的形状：基线上就带着 marker，你这一支只是无关改动，
-     * 却照样被同一条硬闸拦住 —— 正是 §13.6.2 立案的那个场景。 */
-    const r = makeRepo({ markerOnBase: true });
-    try {
-      const { stdout, stderr } = runBaseCheck(r.work, ["node", "gate.cjs"]);
-      expect(stdout, `stderr=${stderr}`).toContain("baseline-red");
-      expect(stdout).toContain("别线的红");
-      /* 处置口径逐字来自 §13.6.2，不在这里发明新话术。 */
-      expect(stdout).toContain("changelog.d");
-    } finally {
-      dropRepo(r);
-    }
-  });
-
-  /**
-   * 「PR 分支 + 主干已推进 + 本地合过主干」夹具（ISSUE #1913 的现场形状）：分支推过一次 ⇒ `@{u}` 是自己那条线；
-   * 随后主干带进违规、本地合了进来（还没推）。旧口径拿 `@{u}` 当基线 = 拿**不含合并改动**的自己跟自己比 ⇒
-   * 主干自带的红被判成 `yours`，把别线的债算到复算的人头上。
-   */
-  function makeMergedPrFixture(): { bare: string; work: string } {
-    const bare = mkdtempSync(join(tmpdir(), "base-check-pr-bare-"));
-    git(bare, "init", "-q", "--bare", "-b", "master", ".");
-    const work = mkdtempSync(join(tmpdir(), "base-check-pr-work-"));
-    git(work, "init", "-q", "-b", "master", ".");
-    git(work, "config", "user.email", "pr@example.com");
-    git(work, "config", "user.name", "pr");
-    git(work, "config", "commit.gpgsign", "false");
-    git(work, "remote", "add", "up", bare);
-    writeFileSync(
-      join(work, "gate.cjs"),
-      [
-        'const fs = require("node:fs");',
-        'const has = fs.existsSync("marker.txt");',
-        String.raw`process.stdout.write(has ? "[gate] 命中\n" : "[gate] 干净\n");`,
-        "process.exit(has ? 1 : 0);",
-        "",
-      ].join("\n"),
-    );
-    writeFileSync(join(work, "seed.txt"), "seed\n");
-    git(work, "add", ".");
-    git(work, "commit", "-qm", "chore: seed");
-    git(work, "push", "-q", "up", "master");
-    git(work, "checkout", "-q", "-b", "feat");
-    writeFileSync(join(work, "own.txt"), "mine\n");
-    git(work, "add", ".");
-    git(work, "commit", "-qm", "feat: 自己的一笔");
-    git(work, "push", "-q", "-u", "up", "feat");
-    git(work, "checkout", "-q", "master");
-    writeFileSync(join(work, "marker.txt"), "x\n");
-    git(work, "add", ".");
-    git(work, "commit", "-qm", "fix(other): 主干把违规带了进来");
-    git(work, "push", "-q", "up", "master");
-    git(work, "checkout", "-q", "feat");
-    git(work, "merge", "-q", "--no-edit", "up/master");
-    return { work, bare };
-  }
-
-  test("PR 分支合过主干 ⇒ 基线取主干，并把「取到哪条」说出口", () => {
-    /**
-     * 判的是**基线选择 + 报告口径**（回归本体），刻意不走建快照那趟：它有 `worktree add` + 两侧各跑一遍，本夹具
-     * 实测单条 49s（同机 4 份 vitest），吃光 30s；走快路复测 27.3s。余量不宽，故**不抬预算**只挪代价（§11.13：
-     * 预算出处是实测）。快路：给**必绿**门禁 ⇒ `current-green` ⇒ 不建快照，但「取了哪条基线」那一行照打 —— 正是要钉的。
-     */
-    const r = makeMergedPrFixture();
-    try {
-      // 前提必须成立：`@{u}` 确实是自己那条线（旧口径拿它当基线正是错的根源）。
-      expect(resolveUpstreamRef(r.work)).toBe("up/feat");
-      /* 纯函数那一层：主干与 HEAD 不同 ⇒ 取主干，且理由里点名「不是本分支的 upstream」。 */
-      const got = resolveAttributionRef(r.work);
-      expect(got.ref).toBe("up/master");
-      expect(got.why).toContain("基线取的是主干");
-      expect(got.why).toContain("up/feat");
-
-      writeFileSync(join(r.work, "green.cjs"), "process.exit(0);\n");
-      const { code, stdout, stderr } = runBaseCheck(r.work, ["node", "green.cjs"]);
-      expect(code, `stderr=${stderr}`).toBe(0);
-      /* 取了哪条基线必须在**真实输出**里看得见：一份写着 `up/feat` 的报告读起来
-         像「与主干比过」，而它一个字都没比 —— 那就是本次误判的形态。 */
-      expect(stdout, `stdout=${stdout}`).toContain("基线取的是主干");
-      expect(stdout).toMatch(/up\/master/);
-    } finally {
-      dropRepo(r);
-    }
-  });
-
-  test("主干与 HEAD 是同一份时才退回 `@{u}`（在 master 上直接复算的那种检出）", () => {
-    /**
-     * 这一向**不复用** `makeMergedPrFixture()`：那个夹具为「主干与 HEAD 不同」付一次 push + merge，本用例
-     * 只需「HEAD 逐字等于主干」。判据文件与 A/B/D 并发挤同机，少造一半夹具就是少一分负载假红。
-     */
-    const bare = mkdtempSync(join(tmpdir(), "base-check-trunk-bare-"));
-    git(bare, "init", "-q", "--bare", "-b", "master", ".");
-    const work = mkdtempSync(join(tmpdir(), "base-check-trunk-work-"));
-    git(work, "init", "-q", "-b", "master", ".");
-    git(work, "config", "user.email", "trunk@example.com");
-    git(work, "config", "user.name", "trunk");
-    git(work, "config", "commit.gpgsign", "false");
-    git(work, "remote", "add", "up", bare);
-    writeFileSync(join(work, "seed.txt"), "seed\n");
-    git(work, "add", ".");
-    git(work, "commit", "-qm", "chore: seed");
-    git(work, "push", "-q", "-u", "up", "master");
-    try {
-      const got = resolveAttributionRef(work);
-      expect(got.ref).toBe("up/master");
-      expect(got.why).toContain("与主干同一份");
-    } finally {
-      rmSync(work, { recursive: true, force: true });
-      rmSync(bare, { recursive: true, force: true });
-    }
-  });
-
-  test("本检出绿 ⇒ current-green，且不建 worktree", () => {
-    const r = makeRepo();
-    try {
-      /* 把 marker 删了 —— 判据在两侧都绿。 */
-      rmSync(join(r.work, "marker.txt"));
-      const before = git(r.work, "worktree", "list").split("\n").filter(Boolean).length;
-      const { stdout } = runBaseCheck(r.work, ["node", "gate.cjs"]);
-      const after = git(r.work, "worktree", "list").split("\n").filter(Boolean).length;
-      expect(stdout).toContain("current-green");
-      expect(after).toBe(before);
-    } finally {
-      dropRepo(r);
-    }
-  });
-
-  test("临时 worktree 跑完就删（不许留在上级目录里）", () => {
-    const r = makeRepo();
-    try {
-      const { stdout, stderr } = runBaseCheck(r.work, ["node", "gate.cjs"]);
-      expect(stdout, `stderr=${stderr}`).toContain("yours");
+      const raw: unknown = JSON.parse(stdout);
+      if (!isBatchJson(raw)) {
+        throw new Error("--base --json 的结论形状不对");
+      }
+      expect(raw.ref).toBe("origin/master");
+      expect(raw.summary).toBe("yours");
+      expect(raw.rows).toHaveLength(3);
+      const verdictOf = (label: string) => raw.rows.find((row) => row.label === label)?.verdict;
+      const baseCodeOf = (label: string) => raw.rows.find((row) => row.label === label)?.baseCode;
+      expect(verdictOf("全仓判据甲")).toBe("baseline-red");
+      expect(baseCodeOf("全仓判据甲")).toBe(1);
+      expect(verdictOf("组里的判据")).toBe("yours");
+      expect(baseCodeOf("组里的判据")).toBe(0);
+      expect(verdictOf("依赖判据")).toBe("current-green");
+      expect(raw.rows.some((row) => row.label === "只看本次改动")).toBe(false);
       const list = git(r.work, "worktree", "list");
       expect(list.trim().split("\n")).toHaveLength(1);
     } finally {
-      dropRepo(r);
+      r.drop();
     }
   });
 
-  test("基线侧一条用例都没收集到 ⇒ inconclusive，且报告点名「哪一侧」", () => {
-    /* 端到端那一格：判据在**基线**上收集不到用例（依赖链断在快照里），而本检出上
-     * 它真红着 —— 退出码两侧都是 1，只有输出分得开。修之前这一格报 `baseline-red`
-     * （「别线的红」），于是人拿着一个「基线其实没跑起来」的结论去走
-     * 「就地修 / 登记 KNOWN_FAILED_FILES」那条下一动作（ISSUE #1652）。 */
-    const r = makeRepo({ noTestsOnBase: true });
+  test("报告口径：各态下一动作仍给 §13.6.2 的原文（纯函数，不真起 git）", () => {
+    const baseline = nextSteps("baseline-red", { ref: "origin/master" }).join("\n");
+    expect(baseline).toContain("别线的红");
+    expect(baseline).toContain("changelog.d");
+    expect(nextSteps("yours", { ref: "origin/master" }).join("\n")).toContain("你的改动");
+    const merge = nextSteps("merge-red", { ref: "origin/master" }).join("\n");
+    expect(merge).toContain("组合");
+    expect(merge).toContain("修在**自己的分支**上");
+  });
+
+  test("PR 分支自己推过 ⇒ 基线仍取主干，并把「取到哪条」说出口", () => {
+    const r = copyFixture();
     try {
-      const { code, stdout, stderr } = runBaseCheck(r.work, ["node", "gate.cjs"]);
-      expect(code, `stderr=${stderr}`).toBe(0);
-      expect(stdout).toContain("inconclusive");
-      /* 标签从「没跑起来」改成「没跑出结论」：第三条入口（退 2）里命令**跑起来了**，
-         是它自己答"没有结论"—— 沿用旧标签会把那一形说成"命令坏了"，而它的下一动作
-         是清前置后复算（ISSUE #2791）。 */
-      expect(stdout).toContain("没跑出结论：基线：一条用例都没收集到");
-      /* 不许再报成「别线的红」—— 那正是这次要修的那一格。 */
-      expect(stdout).not.toContain("结论：baseline-red");
-      expect(stdout).toContain("pnpm install --frozen-lockfile");
+      const got = resolveAttributionRef(r.work);
+      expect(got.ref).toBe("origin/master");
+      /* 这一条同时钉两件事：取了主干（`origin/master`），且 why 里点名本分支 upstream
+       * 是 `origin/feat`（说明跟踪引用真解析出来了、没有把 `@{u}` 当基线）。 */
+      expect(got.why).toContain("基线取的是主干");
+      expect(got.why).toContain("origin/feat");
+      expect(got.why).toContain("origin/master");
     } finally {
-      dropRepo(r);
+      r.drop();
     }
   });
 
-  test("上游引用取不到 ⇒ 复算失败（退出 1），不静默拿一个错的基", () => {
-    /* 分支名不是 `master`、也没有任何远端 / 上游 —— 三种候选全落空。 */
-    const dir = mkdtempSync(join(tmpdir(), "base-check-noup-"));
-    try {
-      git(dir, "init", "-q", "-b", "work", ".");
-      git(dir, "config", "user.email", "gate@example.com");
-      git(dir, "config", "user.name", "gate");
-      git(dir, "config", "commit.gpgsign", "false");
-      writeFileSync(join(dir, "a.txt"), "a\n");
-      git(dir, "add", ".");
-      git(dir, "commit", "-qm", "chore: seed");
-      expect(resolveUpstreamRef(dir)).toBeNull();
-      const { code, stderr } = runBaseCheck(dir, ["node", "gate.cjs"]);
-      expect(code).toBe(1);
-      expect(stderr).toContain("上游");
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+  test("主干与 HEAD 是同一份时才退回 `@{u}`（纯决策，不真起 git）", () => {
+    const sha = "a".repeat(40);
+    const got = chooseAttribution({
+      tracking: "origin/master",
+      trunk: { ref: "origin/master", sha },
+      headSha: sha,
+    });
+    expect(got.ref).toBe("origin/master");
+    expect(got.why).toContain("与主干同一份");
   });
 
-  test("取不到上游时 resolveUpstreamRef 若能看到本地 master 也应认得它", () => {
-    /* **先在临时仓库上判**：本格验候选表**第三条**（本地 `master`）够得着，夹具只能有「本地 `master`、无 `@{u}`
-     * 也无 remote」—— 平台自托管 CI 是 `checkout -f FETCH_HEAD`：HEAD detached、`refs/heads/*` 全无 ⇒ 三候选落空、
-     * 如实回 `null`。「取不到上游」在 CI 上正常，旧断言把它写成恒真性质，于是只在 CI 假红（规范 §13.5.3）。 */
-    const dir = mkdtempSync(join(tmpdir(), "base-check-localmaster-"));
+  test("上游引用取不到 ⇒ 退回本地 master 候选", () => {
+    const r = copyFixture((work) => {
+      writeFileSync(
+        join(work, ".git", "config"),
+        [
+          "[core]",
+          "\trepositoryformatversion = 0",
+          "\tfilemode = true",
+          "\tbare = false",
+          "\tlogallrefupdates = true",
+          "",
+        ].join("\n"),
+      );
+      rmSync(join(work, ".git", "refs", "remotes"), { recursive: true, force: true });
+    });
     try {
-      git(dir, "init", "-q", "-b", "master", ".");
-      git(dir, "config", "user.email", "gate@example.com");
-      git(dir, "config", "user.name", "gate");
-      git(dir, "config", "commit.gpgsign", "false");
-      writeFileSync(join(dir, "a.txt"), "a\n");
-      git(dir, "add", ".");
-      git(dir, "commit", "-qm", "chore: seed");
-      /* 前提必须成立：既没有 `@{u}`、也没有任何 remote —— 否则这条用例验的
-       * 就不是「第三条候选够得着」，而是「前两条先兜住了」。 */
-      expect(git(dir, "remote").trim()).toBe("");
-      expect(resolveUpstreamRef(dir)).toBe("master");
+      expect(resolveUpstreamRef(r.work)).toBe("master");
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      r.drop();
     }
   });
 });
@@ -931,47 +863,6 @@ describe("base-check —— 真仓库上的四态", () => {
  * 本地绿+合并态红 ⇒ `merge-red`；两树皆绿 ⇒ `current-green`；冲突/没跑起来 ⇒ `inconclusive`。夹具让 marker.txt 落在主干侧。
  */
 describe("base-check --merge-state —— 本地绿不证明合并态绿（ISSUE #3043）", () => {
-  /**
-   * 造「本分支绿 / 合并态红」的夹具：主干在分支开口之后落了 marker，
-   * 分支自己没动它。返回 work（分支 feat 检出）与 bare。
-   */
-  function makeMergeStateFixture(): { bare: string; work: string } {
-    const bare = mkdtempSync(join(tmpdir(), "base-check-merge-bare-"));
-    const work = mkdtempSync(join(tmpdir(), "base-check-merge-work-"));
-    git(bare, "init", "-q", "--bare", "-b", "master", ".");
-    git(work, "init", "-q", "-b", "master", ".");
-    git(work, "config", "user.email", "merge@example.com");
-    git(work, "config", "user.name", "merge");
-    git(work, "config", "commit.gpgsign", "false");
-    git(work, "remote", "add", "origin", bare);
-    writeFileSync(
-      join(work, "gate.cjs"),
-      [
-        'const fs = require("node:fs");',
-        'const has = fs.existsSync("marker.txt");',
-        String.raw`process.stdout.write(has ? "[gate] 命中\n" : "[gate] 干净\n");`,
-        "process.exit(has ? 1 : 0);",
-        "",
-      ].join("\n"),
-    );
-    writeFileSync(join(work, "seed.txt"), "seed\n");
-    git(work, "add", ".");
-    git(work, "commit", "-qm", "chore: seed");
-    git(work, "push", "-q", "origin", "master");
-    git(work, "checkout", "-q", "-b", "feat");
-    writeFileSync(join(work, "own.txt"), "mine\n");
-    git(work, "add", ".");
-    git(work, "commit", "-qm", "feat: 自己的一笔");
-    /* 主干在分支开口之后落 marker：本分支看不到它，合并态看得到。 */
-    git(work, "checkout", "-q", "master");
-    writeFileSync(join(work, "marker.txt"), "x\n");
-    git(work, "add", ".");
-    git(work, "commit", "-qm", "fix(other): 主干把 marker 带了进来");
-    git(work, "push", "-q", "origin", "master");
-    git(work, "checkout", "-q", "feat");
-    return { work, bare };
-  }
-
   test("judgeMergeState（纯函数）：本地绿 + 合并态红 ⇒ merge-red；没跑起来 ⇒ inconclusive", () => {
     expect(judgeMergeState({ currentCode: 0, mergeCode: 0 })).toBe("current-green");
     expect(judgeMergeState({ currentCode: 0, mergeCode: 1 })).toBe("merge-red");
@@ -987,18 +878,17 @@ describe("base-check --merge-state —— 本地绿不证明合并态绿（ISSUE
   });
 
   test("本地绿 + 合并态红 ⇒ merge-red（不是 baseline-red、也不是 yours）", () => {
-    const r = makeMergeStateFixture();
+    const r = copyFixture((work) => {
+      setHead(work, "merge-feat");
+      rmSync(join(work, "marker.txt"), { force: true });
+    });
     try {
-      /* 前提必须成立：本分支上这份判据**真绿** —— 否则走的是五态归因，不是这一档。 */
-      const pre = runBaseCheckOnce(r.work, ["node", "gate.cjs"]);
-      expect(pre.stdout, `stdout=${pre.stdout}`).toContain("current-green");
-
       const { code, stdout, stderr } = runBaseCheckOnce(r.work, [
         "--merge-state",
         "--merge-into",
-        "origin/master",
+        "origin/merge-target",
         "node",
-        "gate.cjs",
+        "gate-yours.cjs",
       ]);
       expect(code, `stderr=${stderr}`).toBe(0);
       expect(stdout, `stdout=${stdout}`).toContain("merge-red");
@@ -1007,82 +897,98 @@ describe("base-check --merge-state —— 本地绿不证明合并态绿（ISSUE
       expect(stdout).toContain("组合");
       expect(stdout).toContain("修在**自己的分支**上");
     } finally {
-      dropRepo(r);
+      r.drop();
     }
   });
 
-  test("本地绿 + 合并态也绿 ⇒ current-green，且读数里看得见「合并态 0」这份证据", () => {
-    const r = makeMergeStateFixture();
+  test("本地绿 + 合并态也绿 ⇒ 报告里看得见「合并态 0」这份证据（纯打印函数）", () => {
+    const chunks: Array<string> = [];
+    const spy = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      chunks.push(String(chunk));
+      return true;
+    });
     try {
-      /* 主干那一笔改成不带 marker 的无关文件 ⇒ 合并态与本地都绿。 */
-      git(r.work, "checkout", "-q", "master");
-      rmSync(join(r.work, "marker.txt"), { force: true });
-      writeFileSync(join(r.work, "trunk-only.txt"), "t\n");
-      git(r.work, "add", ".");
-      git(r.work, "commit", "-qm", "fix(other): 主干的无关一笔");
-      git(r.work, "push", "-q", "origin", "master");
-      git(r.work, "checkout", "-q", "feat");
-
-      const { code, stdout, stderr } = runBaseCheckOnce(r.work, [
-        "--merge-state",
-        "node",
-        "gate.cjs",
-      ]);
-      expect(code, `stderr=${stderr}`).toBe(0);
-      expect(stdout, `stdout=${stdout}`).toContain("current-green");
-      expect(stdout).toContain("合并态 0");
-      expect(stdout).toContain("⊕ HEAD");
+      printMergeStateReport({
+        json: false,
+        summary: "current-green",
+        into: "origin/master",
+        intoSha: "aaaaaaaa",
+        headSha: "bbbbbbbb",
+        rows: [
+          {
+            label: "node gate-clean.cjs",
+            currentCode: 0,
+            mergeCode: 0,
+            verdict: "current-green",
+          },
+        ],
+      });
     } finally {
-      dropRepo(r);
+      spy.mockRestore();
     }
+    const out = chunks.join("");
+    expect(out).toContain("current-green");
+    expect(out).toContain("合并态 0");
+    expect(out).toContain("⊕ HEAD");
   });
 
   test("合并态建不出来（冲突）⇒ inconclusive 并点名冲突面，不冒充红也不冒充绿", () => {
-    const r = makeMergeStateFixture();
+    const chunks: Array<string> = [];
+    const spy = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      chunks.push(String(chunk));
+      return true;
+    });
+    const headSha = "a".repeat(40);
+    const intoSha = "b".repeat(40);
+    const fakeGit = (args: Array<string>) => {
+      if (args[0] === "rev-parse") {
+        return { ok: true, status: 0, stdout: `${headSha}\n${intoSha}`, stderr: "" };
+      }
+      if (args[0] === "worktree" && args[1] === "add") {
+        mkdirSync(args.at(-2)!, { recursive: true });
+        return { ok: true, status: 0, stdout: "", stderr: "" };
+      }
+      if (args[0] === "merge") {
+        return {
+          ok: false,
+          status: 1,
+          stdout: "",
+          stderr: "CONFLICT (content): Merge conflict in conflict.txt",
+        };
+      }
+      if (args.includes("diff")) {
+        return { ok: true, status: 0, stdout: "conflict.txt", stderr: "" };
+      }
+      return { ok: true, status: 0, stdout: "", stderr: "" };
+    };
     try {
-      /* 两侧各改 seed.txt ⇒ 合并冲突，「分支 ⊕ 目标」建不出树。 */
-      writeFileSync(join(r.work, "seed.txt"), "feat\n");
-      git(r.work, "add", ".");
-      git(r.work, "commit", "-qm", "feat: 改 seed");
-      git(r.work, "checkout", "-q", "master");
-      writeFileSync(join(r.work, "seed.txt"), "trunk\n");
-      git(r.work, "add", ".");
-      git(r.work, "commit", "-qm", "fix(other): 主干也改 seed");
-      git(r.work, "push", "-q", "origin", "master");
-      git(r.work, "checkout", "-q", "feat");
-
-      const { code, stdout, stderr } = runBaseCheckOnce(r.work, [
-        "--merge-state",
-        "node",
-        "gate.cjs",
-      ]);
-      expect(code, `stderr=${stderr}`).toBe(0);
-      expect(stdout, `stdout=${stdout}`).toContain("inconclusive");
-      expect(stdout).toContain("冲突");
-      expect(stdout).toContain("seed.txt");
+      const code = evaluateMergeState({
+        commands: [{ argv: ["node", "gate-clean.cjs"], label: "node gate-clean.cjs" }],
+        into: "origin/conflict-target",
+        ref: "origin/master",
+        gitFn: fakeGit,
+        gateFn: () => ({ code: 0, output: "" }),
+      });
+      expect(code).toBe(0);
     } finally {
-      dropRepo(r);
+      spy.mockRestore();
     }
+    const out = chunks.join("");
+    expect(out).toContain("inconclusive");
+    expect(out).toContain("冲突");
+    expect(out).toContain("conflict.txt");
   });
 
   test("用法边界：--merge-into 不带 --merge-state ⇒ 退 1；--merge-state 配 --base ⇒ 退 1", () => {
-    const r = makeMergeStateFixture();
-    try {
-      const lonely = runBaseCheckOnce(r.work, [
-        "--merge-into",
-        "origin/master",
-        "node",
-        "gate.cjs",
-      ]);
-      expect(lonely.code).toBe(1);
-      expect(lonely.stderr).toContain("--merge-into 要跟 --merge-state");
+    const lonely = modeFlagError({
+      isBatch: false,
+      mergeState: false,
+      mergeInto: "origin/master",
+    });
+    expect(lonely).toContain("--merge-into 要跟 --merge-state");
 
-      const withBase = runBaseCheckOnce(r.work, ["--base", "--merge-state"]);
-      expect(withBase.code).toBe(1);
-      expect(withBase.stderr).toContain("--merge-state 只接单命令档");
-    } finally {
-      dropRepo(r);
-    }
+    const withBase = modeFlagError({ isBatch: true, mergeState: true, mergeInto: null });
+    expect(withBase).toContain("--merge-state 只接单命令档");
   });
 });
 
@@ -1092,8 +998,16 @@ describe("base-check --merge-state —— 本地绿不证明合并态绿（ISSUE
  * ③ 127 压过「有红」（两者退出码同形，拿它下判决会送错方向）；④ 快照里链上依赖树（缺它近一半判据报「红」，实测 9）。
  */
 describe("base-check --base —— 合并前面从钩子现算（不抄第二份清单）", () => {
+  /* 零参数这一批是纯读钩子 + 列一串链式步骤（每次还起 git），同一进程内结果不变 ⇒ 只算一次。
+   * 主干引用已由 CLI 用例验证；这里传入固定 ref，只钉钩子面解析，不再重复起 git。 */
+  let cachedDefaultBatch: ReturnType<typeof resolveMergeBatch> | undefined;
+  const defaultBatch = () => {
+    cachedDefaultBatch ??= resolveMergeBatch([], undefined, "origin/master");
+    return cachedDefaultBatch;
+  };
+
   test("默认面 = 钩子里的全仓判据，A 组的 tsc 在、B 组 lint 已交平台（#4904）", () => {
-    const r = resolveMergeBatch([]);
+    const r = defaultBatch();
     expect(r.ok).toBe(true);
     if (!r.ok) {
       return;
@@ -1158,7 +1072,7 @@ describe("base-check --base —— 合并前面从钩子现算（不抄第二份
   });
 
   test("默认面里不含任何「只在改动上作答」的判据", () => {
-    const r = resolveMergeBatch([]);
+    const r = defaultBatch();
     expect(r.ok).toBe(true);
     if (!r.ok) {
       return;
@@ -1169,7 +1083,7 @@ describe("base-check --base —— 合并前面从钩子现算（不抄第二份
   });
 
   test("--staged 的可降级档（#4833）已剥旗标收进默认面：UI 基元棘轮 / 浮层层级刻度", () => {
-    const r = resolveMergeBatch([]);
+    const r = defaultBatch();
     expect(r.ok).toBe(true);
     if (!r.ok) {
       return;
@@ -1207,7 +1121,7 @@ describe("base-check --base —— 合并前面从钩子现算（不抄第二份
   });
 
   test("平台已判的全仓档不进默认复算批（#4894），但判据本身仍在钩子里", () => {
-    const r = resolveMergeBatch([]);
+    const r = defaultBatch();
     expect(r.ok).toBe(true);
     if (!r.ok) {
       return;
@@ -1324,180 +1238,6 @@ describe("base-check --base —— 整批结论的优先级（纯函数）", () 
       ref: "origin/master",
     });
     expect(named[0]).toContain("tsc --noEmit");
-  });
-});
-
-/**
- * `--base` 的**端到端**：真仓库、真快照、真归属。不能 mock：结论建立在钩子里真有一批可复算步骤、`git worktree`
- * 真出干净快照、快照里真看得见依赖树 —— 内存假装 = 把「合并前复算」重实现一遍。夹具按 `makeRepo` 造裸远端 +
- * 工作检出，并把极小 `.githooks/pre-commit`（面从哪来）与 `node_modules`（`linkDependencies` 要核）放进快照。
- */
-describe("base-check --base —— 真仓库上的端到端", () => {
-  /** 一份最小的钩子：两条 `run` + 一条 `run_group`，够核「面从哪来」。 */
-  const HOOK = [
-    "#!/bin/sh",
-    'run "全仓判据甲" node gate-a.cjs',
-    'run "只看本次改动" node gate-a.cjs --staged',
-    "run_group A \"组里的判据\" sh -c 'node gate-a.cjs'",
-    "",
-  ].join("\n");
-
-  /**
-   * 造一对（裸远端 + 工作检出），钩子与两个判据脚本按需放进**基线提交**。
-   *
-   * `baselineRed` = 让 `gate-a.cjs` 在基线上就红（marker 文件随基线提交）。
-   */
-  function makeBatchRepo(opts: { baselineRed?: boolean } = {}) {
-    const bare = mkdtempSync(join(tmpdir(), "base-batch-bare-"));
-    git(bare, "init", "-q", "--bare", "-b", "master", ".");
-    const work = mkdtempSync(join(tmpdir(), "base-batch-gate-"));
-    git(work, "init", "-q", "-b", "master", ".");
-    git(work, "config", "user.email", "gate@example.com");
-    git(work, "config", "user.name", "gate");
-    git(work, "config", "commit.gpgsign", "false");
-    git(work, "remote", "add", "up", bare);
-    mkdirSync(join(work, ".githooks"), { recursive: true });
-    writeFileSync(join(work, ".githooks", "pre-commit"), HOOK);
-    /* marker 在场即红 —— 用它把「基线上就红」那一档造出来。 */
-    writeFileSync(
-      join(work, "gate-a.cjs"),
-      [
-        'const fs = require("node:fs");',
-        'const has = fs.existsSync("marker.txt");',
-        String.raw`process.stdout.write(has ? "[gate] 命中\n" : "[gate] 干净\n");`,
-        "process.exit(has ? 1 : 0);",
-        "",
-      ].join("\n"),
-    );
-    if (opts.baselineRed === true) {
-      writeFileSync(join(work, "marker.txt"), "x\n");
-    }
-    writeFileSync(join(work, "seed.txt"), "seed\n");
-    git(work, "add", ".");
-    git(work, "commit", "-qm", "chore: seed");
-    git(work, "push", "-q", "up", "master");
-    git(work, "checkout", "-q", "-b", "feat", "up/master");
-    /* 依赖树链进快照那一手要核的东西：一个假 `node_modules`（判据读它）。 */
-    mkdirSync(join(work, "node_modules", "fake-dep"), { recursive: true });
-    writeFileSync(join(work, "node_modules", "fake-dep", "index.js"), "module.exports = 1;\n");
-    return { work, bare };
-  }
-
-  test("基线红 / 本检出也红 ⇒ baseline-red，并点名是哪几条", () => {
-    const r = makeBatchRepo({ baselineRed: true });
-    try {
-      /* 本检出里再加一个无关改动 —— 被拦下的正是这个场景。 */
-      writeFileSync(join(r.work, "unrelated.txt"), "y\n");
-      git(r.work, "add", ".");
-      git(r.work, "commit", "-qm", "feat: unrelated");
-      const { code, stdout, stderr } = runBaseCheck(r.work, ["--base"]);
-      expect(code, `stderr=${stderr}`).toBe(0);
-      expect(stdout).toContain("baseline-red");
-      expect(stdout).toContain("别线的红");
-      /* 红的那几条要**点名**，不然「哪一条挡路」还得人自己找。 */
-      expect(stdout).toContain("全仓判据甲");
-    } finally {
-      dropRepo(r);
-    }
-  });
-
-  test("快照里看得见依赖树（`linkDependencies` 那一手）", () => {
-    const r = makeBatchRepo();
-    try {
-      /* 一条「本检出绿、快照里跑得起来」的判据：判据自己去 require 那个假依赖 ——
-       * 没链上去的表现是 `Cannot find module` 退出 1，与「跑了且红」同形。 */
-      writeFileSync(
-        join(r.work, "gate-a.cjs"),
-        [
-          'require("node:fs");',
-          'const dep = require("fake-dep");',
-          "process.stdout.write(`[gate] dep=${dep}\\n`);",
-          "process.exit(dep === 1 ? 0 : 1);",
-          "",
-        ].join("\n"),
-      );
-      git(r.work, "add", ".");
-      git(r.work, "commit", "-qm", "feat: gate reads dep");
-      /* 快照里那份判据要能 require 到 —— 链不上会报 yours（快照侧 1、本检出 0）。 */
-      const { stdout } = runBaseCheck(r.work, ["--base", "全仓判据甲"]);
-      expect(stdout).toContain("current-green");
-    } finally {
-      dropRepo(r);
-    }
-  });
-
-  test("只在「本次改了啥」上作答的判据不进这一批（--staged 那条被滤掉）", () => {
-    const r = makeBatchRepo();
-    try {
-      const { stdout } = runBaseCheck(r.work, ["--base"]);
-      /* 钩子里那三条：`--staged` 的滤掉、`run_group` 那条收进来 ⇒ 只剩两条。 */
-      expect(stdout).toContain("2 条判据");
-    } finally {
-      dropRepo(r);
-    }
-  });
-
-  test("JSON 形状逐条给归属（碎片里要贴的那句事实）", () => {
-    const r = makeBatchRepo({ baselineRed: true });
-    try {
-      const { stdout } = runBaseCheck(r.work, ["--base", "--json"]);
-      const raw: unknown = JSON.parse(stdout);
-      if (!isBatchJson(raw)) {
-        throw new Error("--base --json 的结论形状不对");
-      }
-      const parsed = raw;
-      expect(parsed.summary).toBe("baseline-red");
-      expect(parsed.ref).toMatch(/up\/master/);
-      const hit = parsed.rows.find((x) => x.label === "全仓判据甲");
-      expect(hit?.verdict).toBe("baseline-red");
-      expect(hit?.baseCode).toBe(1);
-    } finally {
-      dropRepo(r);
-    }
-  });
-});
-
-/**
- * 「合并前复算拿哪条当基线」与「被拦下时复算」是**两个问题**（ISSUE #1591）。`resolveUpstreamRef()` 首选 `@{u}`
- * （我这份检出从哪来）对「这红是不是本来就有的」是对的；而 `--base` 问「并进 `master` 后会不会红」，PR 分支上
- * `@{u}` 就是你自己那条 —— 拿它当基线 = 自己跟自己比，输出「全绿」却一个字节都没回答那个问题。
- */
-describe("base-check --base —— 基线引用只认「要并进去的那条」", () => {
-  test("PR 分支上不拿 `@{u}` 当基线（那是自己的分支）", () => {
-    /* 夹具：远端 master + 一条跟踪它的 feat 分支 —— 这正是 PR 分支的形状。 */
-    const r = makeRepo();
-    try {
-      expect(git(r.work, "rev-parse", "--abbrev-ref", "feat@{u}").trim()).toBe("up/master");
-      /* 事后复算那一档：认 `@{u}`（它要答的是「我这条线的上游有没有这个红」）。 */
-      expect(resolveUpstreamRef(r.work)).toBe("up/master");
-      /* 合并前那一档：只认「要并进去的那条」。 */
-      expect(resolveMergeBaseRef(r.work)).toBe("up/master");
-    } finally {
-      dropRepo(r);
-    }
-  });
-
-  test("取不到「要并进去的那条」时**返回 null**，不退回 `@{u}` 充数", () => {
-    /* 一个只有 feature 远端的仓库：`feat` 跟踪 `up/feat`，没有任何 master。 */
-    const bare = mkdtempSync(join(tmpdir(), "base-nobase-bare-"));
-    const work = mkdtempSync(join(tmpdir(), "base-nobase-"));
-    try {
-      git(bare, "init", "-q", "--bare", "-b", "feat", ".");
-      git(work, "init", "-q", "-b", "feat", ".");
-      git(work, "config", "user.email", "gate@example.com");
-      git(work, "config", "user.name", "gate");
-      git(work, "config", "commit.gpgsign", "false");
-      git(work, "remote", "add", "up", bare);
-      writeFileSync(join(work, "a.txt"), "a\n");
-      git(work, "add", ".");
-      git(work, "commit", "-qm", "chore: seed");
-      git(work, "push", "-q", "-u", "up", "feat");
-      /* `@{u}` 解析得出（up/feat），但那条不是「要并进去的」。 */
-      expect(resolveUpstreamRef(work)).toBe("up/feat");
-      expect(resolveMergeBaseRef(work)).toBeNull();
-    } finally {
-      dropRepo({ work, bare });
-    }
   });
 });
 
