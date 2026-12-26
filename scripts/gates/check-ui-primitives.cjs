@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- UI 基元复用棘轮（供 .githooks/pre-commit 调用）
 /**
  * UI 基元复用护栏 —— 规范见 docs/standards/16-shadcn-ui与表单校验.md §16.2.3。
  *
@@ -404,18 +403,12 @@ function main() {
        * 拒绝；旧基线里没有这条规则、after 是这次新登记的起点，视作
        * 「判据引入」，允许通过。P71 / P76 / P78 三条棘轮的引入都要走这条路径
        * （此前用总数一把梭会把正当的规则引入误判成放宽）。 */
-      const prevByRule = {};
-      for (const counts of Object.values(baseFiles ?? {})) {
-        for (const [id, n] of Object.entries(counts)) {
-          prevByRule[id] = (prevByRule[id] ?? 0) + n;
-        }
-      }
-      const nowByRule = {};
-      for (const counts of Object.values(ratchetOnly(now))) {
-        for (const [id, n] of Object.entries(counts)) {
-          nowByRule[id] = (nowByRule[id] ?? 0) + n;
-        }
-      }
+      const prevByRule = /** @type {Record<string, number>} */ ({});
+      // oxfmt-ignore
+      Object.values(baseFiles ?? {}).forEach((counts) => { for (const [id, n] of Object.entries(counts && typeof counts === "object" ? counts : {})) { prevByRule[id] = (prevByRule[id] ?? 0) + Number(n); } });
+      const nowByRule = /** @type {Record<string, number>} */ ({});
+      // oxfmt-ignore
+      Object.values(ratchetOnly(now)).forEach((counts) => { for (const [id, n] of Object.entries(counts && typeof counts === "object" ? counts : {})) { nowByRule[id] = (nowByRule[id] ?? 0) + Number(n); } });
       const regressions = [];
       for (const [id, afterN] of Object.entries(nowByRule)) {
         const beforeN = prevByRule[id];
@@ -468,7 +461,9 @@ function main() {
      * 档位口径见文件头「分层」一节。 */
     for (const tier of TIER_ORDER) {
       const ids = Object.keys(RULES).filter((id) => tierOf(id) === tier);
-      console.log(`[ui-primitives] ── ${tier}（${RULE_TIER_LABEL[tier]}）· ${ids.length} 条 ──`);
+      console.log(
+        `[ui-primitives] ── ${tier}（${/** @type {Record<string, string>} */ (RULE_TIER_LABEL)[tier] ?? tier}）· ${ids.length} 条 ──`,
+      );
       for (const id of ids) {
         const rule = RULES[id];
         const hits = Object.entries(now)
@@ -484,7 +479,7 @@ function main() {
         }
       }
     }
-    const ukSum = unknownRows.reduce((n, [, c]) => n + c, 0);
+    const ukSum = unknownRows.reduce((n, [, c]) => n + Number(c), 0);
     console.log(
       `[ui-primitives] P82-unknown 展开 props 里可能带 title（人工抽查，不计违规）—— ${ukSum} 处 / ${unknownRows.length} 文件`,
     );
@@ -527,7 +522,9 @@ function main() {
     }
   }
   for (const [rel, b] of Object.entries(baseFiles)) {
-    const cur = now[rel];
+    const cur = /** @type {Record<string, Record<string, number>>} */ (
+      /** @type {unknown} */ (now)
+    )[rel];
     for (const [id, n] of Object.entries(b)) {
       if (cur?.[id] === undefined) {
         dropped.push(`${id} ${n} → 0：${rel}`);
