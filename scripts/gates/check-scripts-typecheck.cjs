@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- 提交门槛脚本：脚本档（`**/*.mjs`）的 tsc 判决面棘轮（供 .githooks/pre-commit 与聚合档调用）
 /**
  * `check-scripts-typecheck.cjs` —— **`scripts/**` 里那份「从没被 import 的脚本」的类型层执行者**
  * （ISSUE #2524 / 规范 `docs/standards/13-提交与-code-review.md` §13.5.14）。
@@ -141,17 +140,18 @@ function main(io = {}) {
   try {
     ts = require("typescript");
   } catch (error) {
-    console.error(
-      `${TAG} ✗ 取不到 typescript（判决面对账要用它自己的 glob 引擎）：${error.message}`,
-    );
+    const msg = error instanceof Error ? error.message : String(error);
+    console.error(`${TAG} ✗ 取不到 typescript（判决面对账要用它自己的 glob 引擎）：${msg}`);
     return 2;
   }
 
   const cfg = configFace(ts);
   if (!cfg.ok) {
-    console.error(`${TAG} ✗ ${cfg.reason}`);
+    const reason = "reason" in cfg ? cfg.reason : "configFace 失败";
+    console.error(`${TAG} ✗ ${reason}`);
     return 2;
   }
+  const cfgOk = /** @type {{ok:true,mjs:string[],excludes:string[]}} */ (cfg);
   /* 面记的是「**这份提交**里有多少脚本」，所以比对前先按入库清单求交
    * （ISSUE #2681：`configFace` 走磁盘 glob，平台上落进工作区的构建产物会把它顶大 1 份，
    * 而红只给「212 vs 210」两个数 —— 那份多出来的东西谁都没提交过，也就没人能据此行动）。
@@ -168,11 +168,11 @@ function main(io = {}) {
     return 2;
   }
   const { face, untracked, filtered } = splitTrackedFace(
-    cfg.mjs,
+    cfgOk.mjs,
     tracked.kind === "ok" ? tracked.files : null,
   );
   console.log(
-    `${TAG} 判决面：${CONFIG_REL} 展开 ${cfg.mjs.length} 份 .mjs（入库的 ${face.length} 份；脚本档全量，不是可达闭包）`,
+    `${TAG} 判决面：${CONFIG_REL} 展开 ${cfgOk.mjs.length} 份 .mjs（入库的 ${face.length} 份；脚本档全量，不是可达闭包）`,
   );
   if (!filtered) {
     /* 只有「这一棵树的 git 顶层不是它自己」才走到这里 —— 临时夹具那一档的形状。
@@ -188,12 +188,13 @@ function main(io = {}) {
 
   const ran = noRun ? { ok: true, code: 0, output: "" } : run();
   if (!ran.ok) {
-    console.error(`${TAG} ✗ ${ran.reason}`);
+    const reason = "reason" in ran ? ran.reason : "tsc 失败";
+    console.error(`${TAG} ✗ ${reason}`);
     return 2;
   }
   const parsed = noRun
-    ? { diags: [], listed: cfg.mjs.map((f) => path.join(ROOT, f)), unparsed: 0 }
-    : parseOutput(ran.output);
+    ? { diags: [], listed: cfgOk.mjs.map((f) => path.join(ROOT, f)), unparsed: 0 }
+    : parseOutput("output" in ran ? ran.output : "");
   const { diags, listed } = parsed;
   if (!listed.length) {
     console.error(
@@ -202,7 +203,7 @@ function main(io = {}) {
     return 2;
   }
 
-  const problems = faceProblems(cfg, { listed }, face);
+  const problems = faceProblems(cfgOk, { listed }, face);
   if (problems.length) {
     console.error(`${TAG} ✗ 判决面不自证：\n  ${problems.join("\n  ")}`);
     return 1;
@@ -215,6 +216,7 @@ function main(io = {}) {
   /* 未入库那份的报错**不并进账**（否则一份没人提交的产物能凭空地涨棘轮），但念出来：
    * 「不判它」与「看不见它」是两句话 —— 后者会让下一次同类污染再次无名。 */
   const untrackedSet = new Set(untracked);
+  /** @param {string} f */
   const toRel = (f) => (path.isAbsolute(f) ? path.relative(ROOT, f).replaceAll("\\", "/") : f);
   const judged = diags.filter((d) => !untrackedSet.has(toRel(d.rel)));
   if (judged.length !== diags.length) {
@@ -363,7 +365,6 @@ function main(io = {}) {
   const dropped = [];
   for (const [rel, codes] of Object.entries(baseline.files ?? {})) {
     for (const [code, base] of Object.entries(codes)) {
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       const n = cur.files?.[rel]?.[code] ?? 0;
       if (n < base) {
         dropped.push(`  ${rel} ${code}: ${base} → ${n}`);
