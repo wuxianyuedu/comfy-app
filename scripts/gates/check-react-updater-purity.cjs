@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- React 函数式 setState updater 纯净性守卫(供 .githooks/pre-commit 与 CI 调用)
 /**
  * React 函数式 updater 纯净性护栏 —— ISSUE #141
  *
@@ -47,6 +46,7 @@ if (process.argv.includes("--staged") && !process.argv.slice(2).some((a) => !a.s
 // 复用 TypeScript 编译器 API(与 pre-commit 第 2 步 pnpm exec tsc 同源,纯 JS、
 // 无原生构建,凡能跑 tsc 的环境必可用)。node_modules 缺席(从未 pnpm install)
 // 时降级为「跳过并提示」——此时 tsc 步骤本身也会失败,不应在这里二次阻塞。
+/** @type {any} */
 let ts = null;
 try {
   ts = require("typescript");
@@ -62,7 +62,7 @@ const ROOT = path.resolve(__dirname, "../..");
 /* ── 判定:调用是不是「React/zustand 状态 setter」 ── */
 // setTimeout/setInterval/setImmediate 是定时器,不是 state setter,必须排除
 const NOT_SETTER = new Set(["setTimeout", "setInterval", "setImmediate", "setTimeoutUnref"]);
-const isStateSetter = (callee) => {
+const isStateSetter = (/** @type {any} */ callee) => {
   if (ts.isIdentifier(callee)) {
     return /^set[A-Z]/.test(callee.text) && !NOT_SETTER.has(callee.text);
   }
@@ -93,8 +93,13 @@ const isStateSetter = (callee) => {
  * @param {import("typescript").NodeArray<import("typescript").Statement>} statements
  * @returns {string[]}
  */
-function bareCallProblems(sf, rel, callee, statements) {
-  const problems = [];
+function bareCallProblems(
+  /** @type {any} */ sf,
+  /** @type {string} */ rel,
+  /** @type {any} */ callee,
+  /** @type {any[]} */ statements,
+) {
+  const problems = /** @type {string[]} */ ([]);
   for (const stmt of statements) {
     if (!ts.isExpressionStatement(stmt) || !ts.isCallExpression(stmt.expression)) {
       continue;
@@ -108,9 +113,9 @@ function bareCallProblems(sf, rel, callee, statements) {
   return problems;
 }
 
-function scanTree(sf, rel) {
-  const problems = [];
-  const visit = (node) => {
+function scanTree(/** @type {any} */ sf, /** @type {string} */ rel) {
+  const problems = /** @type {string[]} */ ([]);
+  const visit = (/** @type {any} */ node) => {
     if (ts.isCallExpression(node)) {
       const callee = node.expression;
       if (isStateSetter(callee)) {
@@ -138,7 +143,7 @@ function scanTree(sf, rel) {
  *   传了就复用，不再逐文件 `createSourceFile` —— 只共享解析产物，不共享遍历/判定。
  *   不传 = 老路径（自己解析），行为一字不变。
  */
-function collect(parsed) {
+function collect(/** @type {Map<string, any> | undefined} */ parsed) {
   const problems = [];
   // 扫描根既支持相对仓库根(默认 src/),也支持绝对路径(测试把 fixtures 放 tmp)。
   const absBase = path.isAbsolute(SCAN_DIR) ? SCAN_DIR : path.join(ROOT, SCAN_DIR);
@@ -167,7 +172,11 @@ function collect(parsed) {
 }
 
 /* 只收集 .ts/.tsx 源文件,跳过 .test. 与 .d.ts */
-function walk(absDir, relDir, out = []) {
+function walk(
+  /** @type {string} */ absDir,
+  /** @type {string} */ relDir,
+  /** @type {string[]} */ out = [],
+) {
   if (!fs.existsSync(absDir)) {
     return out;
   }
@@ -190,7 +199,7 @@ function walk(absDir, relDir, out = []) {
 }
 
 /* ── 主流程 ── */
-function main(parsed) {
+function main(/** @type {Map<string, any> | undefined} */ parsed = undefined) {
   const problems = collect(parsed);
   if (problems.length) {
     console.error(
