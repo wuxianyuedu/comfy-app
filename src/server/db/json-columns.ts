@@ -19,6 +19,7 @@ export const filmOutputSchema = z.object({
   clarity: z.string().optional(),
   fps: z.number().optional(),
   ratio: z.string().optional(),
+  upscaleToTarget: z.boolean().optional(),
 });
 export const filmSubtitleTrackSchema = z.object({
   items: z.array(

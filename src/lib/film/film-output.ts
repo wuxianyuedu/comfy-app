@@ -15,11 +15,13 @@ import {
 } from "~/lib/media/size-presets";
 import { asRecord } from "~/lib/is-record";
 
-/** 成片交付规格（项目级）：比例预设 label / 清晰度标签（含 1080p）/ 输出帧率。 */
+/** 成片交付规格（项目级）：比例预设 label / 清晰度标签（含 1080p）/ 输出帧率；
+ *  `upscaleToTarget` 为真时合成阶段按 lanczos 放大到目标分辨率并纳入交付自检。 */
 export type FilmOutputSpec = {
   clarity: string;
   fps: number;
   ratio: string;
+  upscaleToTarget?: boolean;
 };
 
 /** 缺省成片母版规格：16:9 / 1080p / 24 fps。 */
@@ -140,6 +142,7 @@ export function normalizeFilmOutputSpec(raw: unknown): FilmOutputSpec {
     clarity: normalizeClarity(rec.clarity),
     fps: normalizeFps(rec.fps),
     ratio: normalizeRatio(rec.ratio),
+    ...(rec.upscaleToTarget === true ? { upscaleToTarget: true } : {}),
   };
 }
 
@@ -188,6 +191,7 @@ export function mergeFilmOutputSpec(
     clarity: patch.clarity ?? current.clarity,
     fps: patch.fps ?? current.fps,
     ratio: patch.ratio ?? current.ratio,
+    upscaleToTarget: patch.upscaleToTarget ?? current.upscaleToTarget,
   });
 }
 
