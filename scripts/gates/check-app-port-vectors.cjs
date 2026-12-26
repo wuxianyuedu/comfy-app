@@ -129,11 +129,13 @@ function probeCommand(/** @type {string} */ cmd, /** @type {string[]} */ args) {
     execFileSync(cmd, args, { stdio: "pipe", timeout: PROBE_TIMEOUT_MS });
     return "ok";
   } catch (error) {
-    const err = /** @type {any} */ (error);
+    const err =
+      error && typeof error === "object" ? /** @type {Record<string, unknown>} */ (error) : {};
     if (isTimeoutLike(err)) {
       return "timeout";
     }
-    if (err && (err.code === NOT_FOUND || err.code === NO_EXEC)) {
+    const code = typeof err.code === "string" ? err.code : "";
+    if (code === NOT_FOUND || code === NO_EXEC) {
       return "missing";
     }
     return "present-but-nonzero";
@@ -208,12 +210,15 @@ function measurePythonOnce(/** @type {string} */ pyChecker) {
     if (isTimeoutLike(error)) {
       return { state: "timeout", python, problems: [] };
     }
-    const err = /** @type {any} */ (error);
+    const err =
+      error && typeof error === "object" ? /** @type {Record<string, unknown>} */ (error) : {};
+    const stdout = typeof err.stdout === "string" ? err.stdout : "";
+    const message = typeof err.message === "string" ? err.message : "";
     return {
       state: "answered",
       python,
       // 这里刻意保留 ||：子进程失败时 stdout 可能是空串，空串要走 message 回退。
-      problems: [`Python 侧自检失败：${(err.stdout || err.message || "").toString().trim()}`],
+      problems: [`Python 侧自检失败：${(stdout || message || String(error)).toString().trim()}`],
     };
   }
 }
@@ -457,8 +462,10 @@ function report() {
 if (require.main === module) {
   main().catch(
     /** @param {unknown} error */ (error) => {
-      const err = /** @type {any} */ (error);
-      console.error(`[app-port-vectors] 检查脚本异常：${err?.message ?? String(error)}`);
+      const err =
+        error && typeof error === "object" ? /** @type {Record<string, unknown>} */ (error) : {};
+      const message = typeof err.message === "string" ? err.message : String(error);
+      console.error(`[app-port-vectors] 检查脚本异常：${message}`);
       // `process.exitCode` 而不是 `process.exit`：后者会截断尚未 flush 的 stdout（`no-process-exit`）。
       process.exitCode = 1;
     },
