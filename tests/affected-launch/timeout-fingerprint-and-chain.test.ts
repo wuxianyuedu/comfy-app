@@ -252,10 +252,11 @@ describe("受影响用例的启动器 —— 整条判决链（超时 ⇒ 等待
     expect(first?.args.join(" ")).toContain("--maxWorkers=");
     expect(first?.args.join(" ")).not.toContain("--no-file-parallelism");
     expect(second?.args).toContain("--no-file-parallelism");
-    // 两次的清单必须是同一份（「重测」不是「换一批」）。
-    const rest = (second?.args ?? []).slice(
-      (second?.args ?? []).indexOf("--no-file-parallelism") + 1,
-    );
+    // 两次的清单必须是同一份（「重测」不是「换一批」）。只比**文件清单**：
+    // `runChunk` 会按环境注入自己的开关（PR 档带 `--coverage` 等），那些不是清单的一部分。
+    const rest = (second?.args ?? [])
+      .slice((second?.args ?? []).indexOf("--no-file-parallelism") + 1)
+      .filter((arg) => !arg.startsWith("--"));
     expect(rest).toEqual(CHUNK);
   });
 
