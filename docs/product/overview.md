@@ -236,7 +236,8 @@ kind 存实体，集经 `episode_asset` 引用而非拷贝，带版本号与引�
 - **产物落盘**：任务产物一律
   `generated/<媒体类型>/<模型名>/<模式码>/<taskId>/`（三级分类，projectId 不进
   路径，项目归属只留在 `task.projectId`），成片 `generated/films/<id>.mp4`，
-  资产 `generated/assets/<assetId>`（#4868，入库时从任务产物复制）；
+  资产与角色立绘写入内容寻址对象库 `generated/objects/sha256/<前两位>/<完整 sha256>`
+  （FR-TM-06，入库时从任务产物复制，同内容只落一份对象）；旧落点路径仍可读；
   读取经 `/api/generated/...`。路径规则唯一出处
   `src/lib/media/output-paths.ts` 与 `output-layout.ts`。
 - **账号**：邮箱密码（最少 12 位）+ GitHub OAuth（桌包内不可用）；会话落

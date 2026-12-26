@@ -1,16 +1,36 @@
 /**
- * 项目包（FR-TM-02）：`manifest.json` + `project.json`（画布节点 / 边）+ `production.json`
- * （剧本 / 角色 / 镜头 / 进度）+ `assets/`（对象里引用的全部 `/api/generated/...` 产物）。
- * 纯函数：产物字节由调用方注入；本层不碰磁盘，也不做数据库写入。
+ * 项目包（FR-TM-02 / FR-TM-06）：`manifest.json` + `project.json`（画布节点 / 边）+
+ * `production.json`（剧本 / 角色 / 镜头 / 进度）+ `assets/`（对象里引用的全部
+ * `/api/generated/...` 产物）。v2 为每个资产记录 `sha256` / `size`，并把
+ * `project.json` / `production.json` 纳入 `manifest.files` 完整性校验；v1 旧包
+ * 导入时现算哈希。纯函数：产物字节由调用方注入；本层不碰磁盘，也不做数据库写入。
  */
+import "server-only";
+
+import { sha256HexBytes } from "~/lib/media/content-hash";
+import { casArtifactUrl, isSha256Hex } from "~/lib/media/output-layout";
 import { asRecord, isRecord } from "~/lib/is-record";
-import { PROJECTS_SUBDIR, artifactUrl } from "~/lib/media/output-layout";
 import { lastSegments } from "~/lib/path-display";
 import { collectArtifactUrls, imageExtensionOf, safeFilePart } from "./review-doc";
+import {
+  PROJECT_PACKAGE_FORMAT,
+  PROJECT_PACKAGE_VERSION,
+  parseManifestAssets,
+  verifyV2Integrity,
+} from "./project-package-manifest";
+import type {
+  ProjectPackageAssetEntry,
+  ProjectPackageFileEntry,
+  ProjectPackageManifest,
+} from "./project-package-manifest";
 import { createZip, textEntry, isSafeZipPath, type ZipEntry } from "./zip";
 
-export const PROJECT_PACKAGE_FORMAT = "comfy-app-project-package";
-export const PROJECT_PACKAGE_VERSION = 1;
+export { PROJECT_PACKAGE_FORMAT, PROJECT_PACKAGE_VERSION } from "./project-package-manifest";
+export type {
+  ProjectPackageAssetEntry,
+  ProjectPackageFileEntry,
+  ProjectPackageManifest,
+} from "./project-package-manifest";
 
 export type ProjectPackageProject = {
   edges: unknown;
@@ -33,16 +53,6 @@ export type ProjectPackageProduction = {
   workflowDefaults?: unknown;
 };
 
-export type ProjectPackageManifest = {
-  assets: Array<{ path: string; url: string }>;
-  exportedAt: string;
-  format: typeof PROJECT_PACKAGE_FORMAT;
-  missingAssets: Array<string>;
-  projectId: string;
-  projectName: string;
-  version: number;
-};
-
 export type ProjectPackageResult = {
   manifest: ProjectPackageManifest;
   missingAssets: Array<string>;
@@ -54,6 +64,14 @@ export type ParsedProjectPackage = {
   manifest: ProjectPackageManifest;
   production: ProjectPackageProduction;
   project: ProjectPackageProject;
+};
+
+export type ProjectPackageImportAsset = {
+  newUrl: string;
+  oldUrl: string;
+  path: string;
+  sha256: string;
+  size: number;
 };
 
 const PRODUCTION_KEYS: ReadonlyArray<keyof ProjectPackageProduction> = [
@@ -122,7 +140,7 @@ export function buildProjectPackage(input: {
   });
   const used = new Set<string>(["manifest.json", "project.json", "production.json"]);
   const entries: Array<ZipEntry> = [];
-  const assets: Array<{ path: string; url: string }> = [];
+  const assets: Array<ProjectPackageAssetEntry> = [];
   const missingAssets: Array<string> = [];
   urls.forEach((url, index) => {
     const bytes = input.assetBytes.get(url);
@@ -141,8 +159,32 @@ export function buildProjectPackage(input: {
     }
     used.add(candidate);
     entries.push({ path: candidate, data: bytes });
-    assets.push({ url, path: candidate });
+    assets.push({
+      url,
+      path: candidate,
+      sha256: sha256HexBytes(bytes),
+      size: bytes.byteLength,
+    });
   });
+  const projectEntry = textEntry(
+    "project.json",
+    `${JSON.stringify(
+      { name: input.project.name, nodes: input.project.nodes, edges: input.project.edges },
+      null,
+      2,
+    )}\n`,
+  );
+  const productionEntry = textEntry(
+    "production.json",
+    `${JSON.stringify(input.production, null, 2)}\n`,
+  );
+  const manifestFiles: Array<ProjectPackageFileEntry> = [projectEntry, productionEntry].map(
+    (entry) => ({
+      path: entry.path,
+      sha256: sha256HexBytes(entry.data),
+      size: entry.data.byteLength,
+    }),
+  );
   const manifest: ProjectPackageManifest = {
     format: PROJECT_PACKAGE_FORMAT,
     version: PROJECT_PACKAGE_VERSION,
@@ -150,20 +192,16 @@ export function buildProjectPackage(input: {
     projectName: input.project.name,
     exportedAt: input.exportedAt,
     assets,
+    files: manifestFiles,
     missingAssets,
   };
-  entries.push(
-    textEntry("manifest.json", `${JSON.stringify(manifest, null, 2)}\n`),
-    textEntry(
-      "project.json",
-      `${JSON.stringify(
-        { name: input.project.name, nodes: input.project.nodes, edges: input.project.edges },
-        null,
-        2,
-      )}\n`,
-    ),
-    textEntry("production.json", `${JSON.stringify(input.production, null, 2)}\n`),
-  );
+  const manifestEntry = textEntry("manifest.json", `${JSON.stringify(manifest, null, 2)}\n`);
+  entries.push(manifestEntry, projectEntry, productionEntry);
+  const selfCheckFiles = new Map(entries.map((entry) => [entry.path, entry.data]));
+  const selfCheckIssues = verifyV2Integrity(manifest, selfCheckFiles);
+  if (selfCheckIssues.length > 0) {
+    throw new Error(`项目包导出前自检失败：${selfCheckIssues.join("；")}`);
+  }
   const zip = createZip(entries, new Date(input.exportedAt));
   return { manifest, missingAssets, zip };
 }
@@ -214,43 +252,16 @@ function parseMissingAssets(value: unknown): Array<string> {
     : [];
 }
 
-function parseManifestAssets(
-  rawAssets: unknown,
-  files: Map<string, Uint8Array>,
-): { assets: Map<string, Uint8Array>; entries: Array<{ path: string; url: string }> } {
-  const list = Array.isArray(rawAssets) ? rawAssets : [];
-  const assets = new Map<string, Uint8Array>();
-  const entries: Array<{ path: string; url: string }> = [];
-  for (const raw of list) {
-    const rec = asRecord(raw);
-    if (
-      rec === null ||
-      typeof rec.path !== "string" ||
-      typeof rec.url !== "string" ||
-      !isSafeZipPath(rec.path) ||
-      !rec.path.startsWith("assets/")
-    ) {
-      throw new Error("项目包 manifest.assets 条目不合法");
-    }
-    const data = files.get(rec.path);
-    if (data === undefined) {
-      throw new Error(`项目包缺少清单里登记的资产：${rec.path}`);
-    }
-    entries.push({ path: rec.path, url: rec.url });
-    assets.set(rec.path, data);
-  }
-  return { assets, entries };
-}
-
-/** 读回项目包并校验结构（manifest 版本 / 资产路径 / 缺失文件一律报错）。 */
+/** 读回项目包并校验结构（v2 哈希 / 大小 / 缺件 / 未登记文件一律明说并拒绝；v1 现算哈希）。 */
 export function parseProjectPackage(files: Map<string, Uint8Array>): ParsedProjectPackage {
   const decoder = new TextDecoder();
   const manifestRaw = parseJsonEntry(files, decoder, "manifest.json");
   if (manifestRaw.format !== PROJECT_PACKAGE_FORMAT) {
     throw new Error("不是 comfy-app 项目包（manifest.format 不匹配）");
   }
-  if (manifestRaw.version !== PROJECT_PACKAGE_VERSION) {
-    throw new Error(`项目包版本不受支持：${String(manifestRaw.version)}`);
+  const version = manifestRaw.version;
+  if (version !== 1 && version !== PROJECT_PACKAGE_VERSION) {
+    throw new Error(`项目包版本不受支持：${String(version)}`);
   }
   const projectId = requireString(
     manifestRaw.projectId,
@@ -260,42 +271,46 @@ export function parseProjectPackage(files: Map<string, Uint8Array>): ParsedProje
     manifestRaw.projectName,
     "项目包 manifest 缺少 projectId 或 projectName",
   );
-  const { assets, entries } = parseManifestAssets(manifestRaw.assets, files);
+  const parsedAssets = parseManifestAssets({ files, manifestRaw, version });
   const projectRaw = parseJsonEntry(files, decoder, "project.json");
   const name = requireNonEmptyString(projectRaw.name, "项目包 project.json 缺少项目名");
   const production = pickProductionSnapshot(parseJsonEntry(files, decoder, "production.json"));
   return {
     manifest: {
       format: PROJECT_PACKAGE_FORMAT,
-      version: PROJECT_PACKAGE_VERSION,
+      version,
       projectId,
       projectName,
       exportedAt: typeof manifestRaw.exportedAt === "string" ? manifestRaw.exportedAt : "",
-      assets: entries,
+      assets: parsedAssets.entries,
+      files: parsedAssets.fileEntries,
       missingAssets: parseMissingAssets(manifestRaw.missingAssets),
     },
     project: { name, nodes: projectRaw.nodes, edges: projectRaw.edges },
     production,
-    assets,
+    assets: parsedAssets.assets,
   };
 }
 
-/** 从导入清单算出「旧地址 → 新项目产物地址」的改写表（资产写到新项目目录，不覆盖原产物）。 */
+/** 从导入清单算出「旧地址 → CAS 逻辑地址」的改写表（按内容哈希去重，不再复制到项目目录）。 */
 export function buildImportAssetPlan(input: {
-  assets: ReadonlyArray<{ path: string; url: string }>;
-  newProjectId: string;
-}): Array<{ newFileName: string; newUrl: string; oldUrl: string; path: string }> {
-  return input.assets.map((asset, index) => {
+  assets: ReadonlyArray<ProjectPackageAssetEntry>;
+  newProjectId?: string;
+}): Array<ProjectPackageImportAsset> {
+  return input.assets.map((asset) => {
     const segment = lastSegments(asset.path, 1);
     if (!isSafeZipPath(asset.path) || segment === "" || segment.includes("..")) {
       throw new Error(`项目包资产路径不合法：${asset.path}`);
     }
-    const fileName = `${String(index + 1).padStart(3, "0")}-${safeAssetFile(segment, "asset.bin")}`;
+    if (!isSha256Hex(asset.sha256) || !Number.isSafeInteger(asset.size) || asset.size < 0) {
+      throw new Error(`项目包资产缺少合法的 sha256 / size：${asset.path}`);
+    }
     return {
       oldUrl: asset.url,
       path: asset.path,
-      newFileName: fileName,
-      newUrl: artifactUrl([PROJECTS_SUBDIR, input.newProjectId, "package", fileName]),
+      sha256: asset.sha256,
+      size: asset.size,
+      newUrl: casArtifactUrl(asset.sha256),
     };
   });
 }

@@ -181,6 +181,80 @@ export function contentTypeForPath(p: string): string {
   return "application/octet-stream";
 }
 
+function matchesBytes(head: Uint8Array, offset: number, expected: ReadonlyArray<number>): boolean {
+  if (head.length < offset + expected.length) {
+    return false;
+  }
+  return expected.every((byte, index) => head[offset + index] === byte);
+}
+
+function asciiAt(head: Uint8Array, offset: number, text: string): boolean {
+  return matchesBytes(
+    head,
+    offset,
+    [...text].map((char) => char.charCodeAt(0)),
+  );
+}
+
+function asciiBytes(text: string): ReadonlyArray<number> {
+  return [...text].map((char) => char.charCodeAt(0));
+}
+
+const SIMPLE_SIGNATURES: ReadonlyArray<{
+  magic: ReadonlyArray<number>;
+  mime: string;
+}> = [
+  { magic: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], mime: "image/png" },
+  { magic: [0xff, 0xd8, 0xff], mime: "image/jpeg" },
+  { magic: asciiBytes("GIF87a"), mime: "image/gif" },
+  { magic: asciiBytes("GIF89a"), mime: "image/gif" },
+  { magic: asciiBytes("BM"), mime: "image/bmp" },
+  { magic: asciiBytes("OggS"), mime: "audio/ogg" },
+  { magic: asciiBytes("fLaC"), mime: "audio/flac" },
+  { magic: asciiBytes("ID3"), mime: "audio/mpeg" },
+  { magic: [0xff, 0xfb], mime: "audio/mpeg" },
+  { magic: [0x1a, 0x45, 0xdf, 0xa3], mime: "video/webm" },
+];
+
+const RIFF_TYPES: ReadonlyArray<{ brand: string; mime: string }> = [
+  { brand: "WEBP", mime: "image/webp" },
+  { brand: "WAVE", mime: "audio/wav" },
+];
+
+const FTYP_BRANDS: ReadonlyArray<{ brand: string; mime: string }> = [
+  { brand: "avif", mime: "image/avif" },
+  { brand: "avis", mime: "image/avif" },
+  { brand: "qt  ", mime: "video/quicktime" },
+  { brand: "M4A ", mime: "audio/mp4" },
+];
+
+function sniffRiffType(head: Uint8Array): string | null {
+  if (!asciiAt(head, 0, "RIFF")) {
+    return null;
+  }
+  return RIFF_TYPES.find((entry) => asciiAt(head, 8, entry.brand))?.mime ?? null;
+}
+
+function sniffFtypType(head: Uint8Array): string | null {
+  if (!asciiAt(head, 4, "ftyp")) {
+    return null;
+  }
+  return FTYP_BRANDS.find((entry) => asciiAt(head, 8, entry.brand))?.mime ?? "video/mp4";
+}
+
+/**
+ * 无扩展名的 CAS 对象按文件头判媒体类型（FR-TM-06）：对象路径只有 64 位 hex，
+ * 浏览器 `<img>` / `<video>` 需要正确的 `Content-Type`。认不出来返回 `null`，
+ * 由调用方决定 `application/octet-stream` 兜底（不是「当 png 看」）。
+ */
+export function sniffContentType(head: Uint8Array): string | null {
+  const simple = SIMPLE_SIGNATURES.find((entry) => matchesBytes(head, 0, entry.magic));
+  if (simple !== undefined) {
+    return simple.mime;
+  }
+  return sniffRiffType(head) ?? sniffFtypType(head);
+}
+
 /**
  * 从文件名 / 路径取**去后缀的文件名**（基名）；取不到后缀时原样返回。
  *

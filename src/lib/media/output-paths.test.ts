@@ -23,7 +23,10 @@ import {
   artifactDirDisplay,
   artifactDiskPath,
   artifactUrl,
+  casArtifactUrl,
+  casObjectDiskPath,
   generatedRoot,
+  isSha256Hex,
   filmBgmRoot,
   filmsRoot,
   isWithinGeneratedRoot,
@@ -219,6 +222,40 @@ describe("artifactDiskPath —— 写侧与读侧必须落在同一个文件上"
 
   it("同级 generatedX 不算根内：判据带 path.sep 边界", () => {
     expect(artifactDiskPath("/api/generated../x", root)).toBeNull();
+  });
+
+  it("CAS 逻辑地址解析到 objects/sha256/<前两位>/<完整 sha256>", () => {
+    const hash = "ab".repeat(32);
+    const url = `/api/generated/objects/sha256/ab/${hash}`;
+    expect(artifactDiskPath(url, root)).toBe(path.join(root, "objects", "sha256", "ab", hash));
+  });
+
+  it("非规范 CAS 形状（非 64 位小写 hex / 前缀不符 / 段数不对 / 穿越）→ null", () => {
+    expect(
+      artifactDiskPath(`/api/generated/objects/sha256/ab/${"AB".repeat(32)}`, root),
+    ).toBeNull();
+    expect(
+      artifactDiskPath(`/api/generated/objects/sha256/cd/${"ab".repeat(32)}`, root),
+    ).toBeNull();
+    expect(artifactDiskPath("/api/generated/objects/sha256/ab", root)).toBeNull();
+    expect(artifactDiskPath("/api/generated/objects/sha256/ab/../x", root)).toBeNull();
+  });
+});
+
+describe("CAS 地址与磁盘路径唯一出口", () => {
+  const hash = "0123456789abcdef".repeat(4);
+
+  it("casArtifactUrl 拼出规范逻辑地址；非法哈希抛错", () => {
+    expect(casArtifactUrl(hash)).toBe(`/api/generated/objects/sha256/01/${hash}`);
+    expect(() => casArtifactUrl("AB".repeat(32))).toThrow("哈希不合法");
+    expect(() => casArtifactUrl("short")).toThrow("哈希不合法");
+  });
+
+  it("casObjectDiskPath 与地址同源；非法哈希返回 null", () => {
+    expect(casObjectDiskPath(hash, ROOT)).toBe(path.join(ROOT, "objects", "sha256", "01", hash));
+    expect(casObjectDiskPath("short", ROOT)).toBeNull();
+    expect(isSha256Hex(hash)).toBe(true);
+    expect(isSha256Hex(hash.toUpperCase())).toBe(false);
   });
 });
 

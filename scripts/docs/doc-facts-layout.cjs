@@ -39,12 +39,22 @@ function extractArtifactLayout() {
       "无法从 src/lib/media/output-layout.ts 的 taskOutputSegments 提取目录首段（布局形态变了？）",
     );
   }
-  /* 固定子层：`output-paths.ts` 里每个 `path.join(root, "<name>")` 就是一层。 */
+  /* 固定子层：`output-paths.ts` 里每个 `path.join(root, "<name>" | CONST)` 就是一层。
+   * 常量名回 `output-layout.ts` 的 `export const NAME = "value"` 解析（如 CAS 对象库的
+   * `CAS_OBJECTS_SUBDIR`），避免布局常量与文档判据各维护一份字面量。 */
   const paths = readText("src/lib/media/output-paths.ts");
+  const layoutConsts = new Map(
+    [
+      ...layout.matchAll(/export\s+const\s+(?<name>[A-Z][A-Z0-9_]*)\s*=\s*"(?<value>[a-z0-9-]+)"/g),
+    ].map((m) => [m.groups?.name ?? "", m.groups?.value ?? ""]),
+  );
   const sublayers = [
     ...new Set(
-      [...paths.matchAll(/path\.join\(root,\s*"(?<name>[a-z][a-z0-9-]*)"/g)].map(
-        (m) => m.groups?.name ?? "",
+      [...paths.matchAll(/path\.join\(root,\s*(?<token>"[a-z][a-z0-9-]*"|[A-Z][A-Z0-9_]*)/g)].map(
+        (m) => {
+          const token = m.groups?.token ?? "";
+          return token.startsWith('"') ? token.slice(1, -1) : (layoutConsts.get(token) ?? "");
+        },
       ),
     ),
   ].filter((n) => n !== "");

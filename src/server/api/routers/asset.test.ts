@@ -16,17 +16,14 @@ vi.mock("~/lib/core/logger", () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 vi.mock("~/lib/media/asset-store", () => ({
-  copyIntoAssetStore: vi.fn((sourceUrl: string, assetId: string) => {
+  copyIntoAssetStore: vi.fn((sourceUrl: string) => {
     if (sourceUrl.includes("missing")) {
       return null;
     }
-    return `/api/generated/assets/${assetId}/out.png`;
+    return `/api/generated/objects/sha256/aa/${"a".repeat(64)}`;
   }),
   removeAssetStoreDir: vi.fn(() => Promise.resolve(undefined)),
-  writeBufferIntoAssetStore: vi.fn(
-    (_buffer: Buffer, assetId: string, extension: string) =>
-      `/api/generated/assets/${assetId}/remote.${extension}`,
-  ),
+  writeBufferIntoAssetStore: vi.fn(() => `/api/generated/objects/sha256/bb/${"b".repeat(64)}`),
 }));
 vi.mock("~/lib/network/outbound-url-core", () => ({
   safeFetch: vi.fn(() =>
@@ -83,7 +80,8 @@ describe("asset.createFromTask —— 入库契约", () => {
     expect(res.created).toBe(2);
     const list = await caller().list({ scope: "public", category: "reference" });
     expect(list.items).toHaveLength(2);
-    expect(list.items[0]?.localPath).toMatch(/^\/api\/generated\/assets\//);
+    expect(list.items[0]?.localPath).toMatch(/^\/api\/generated\/objects\/sha256\//);
+    expect(list.items[0]?.mediaType).toBe("image");
     expect(list.items[0]?.name).toContain("霓虹雨夜的赛博朋克街景");
     expect(list.items[0]?.hasParams).toBe(true);
     /* 两张产物时名称带序号（· 1 / · 2） */
@@ -206,7 +204,7 @@ describe("asset.createFromTask —— 入库契约", () => {
   });
 });
 
-it("插行失败时事务回滚库行，且已复制的文件目录被清理（#6062）", async () => {
+it("插行失败时事务回滚库行，不清理共享 CAS blob", async () => {
   seedTask(tdb, {
     id: "task-rollback",
     userId: "user-a",
@@ -229,7 +227,7 @@ it("插行失败时事务回滚库行，且已复制的文件目录被清理（#
   expect(tdb.$tables.users.length).toBeGreaterThan(0); // 库还在（事务没把整库回滚）
   const assetRows = tdb.$sqlTrace.filter((sql) => /insert into "asset"/i.test(sql));
   expect(assetRows.length).toBeGreaterThan(0); // 确实走到插行那一步
-  expect(removeAssetStoreDir).toHaveBeenCalled();
+  expect(removeAssetStoreDir).not.toHaveBeenCalled();
 });
 
 describe("asset.createFromTask —— 同目录去重（ISSUE #4937）", () => {
@@ -362,12 +360,12 @@ describe("asset.delete —— 清理", () => {
     await caller().createFromTask({ taskId: "task-u", scope: "public", category: "reference" });
   });
 
-  it("删除库行并清理资产文件目录；别人的资产删不到", async () => {
+  it("删除只删库行逻辑引用，不物理删共享 CAS blob；别人的资产删不到", async () => {
     const list = await caller().list({});
     const id = list.items[0]?.id ?? "";
     const res = await caller().delete({ id });
     expect(res.ok).toBe(true);
-    expect(removeAssetStoreDir).toHaveBeenCalledWith(id);
+    expect(removeAssetStoreDir).not.toHaveBeenCalled();
     const after = await caller().list({});
     expect(after.items).toHaveLength(0);
     await expect(caller().detail({ id })).rejects.toMatchObject({ code: "NOT_FOUND" });
@@ -534,7 +532,7 @@ describe("asset.createFromUrl —— 远端结果入库", () => {
     const rows = await caller().list({ scope: "public", category: "character" });
     expect(rows.items).toHaveLength(1);
     expect(rows.items[0]?.prompt).toBe("银发蓝瞳少女脸部特写");
-    expect(rows.items[0]?.localPath).toMatch(/\/api\/generated\/assets\//);
+    expect(rows.items[0]?.localPath).toMatch(/\/api\/generated\/objects\/sha256\//);
   });
 
   it("同一张远端图重复点击只落一行一份文件（#6063）", async () => {

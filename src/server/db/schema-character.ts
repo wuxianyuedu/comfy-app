@@ -45,7 +45,7 @@ export const characterProfile = sqliteTable(
       .notNull()
       .default(sql`'[]'`)
       .$type<JsonColumnType<"characterProfile.tags">>(),
-    /** 主立绘地址（`/api/generated/character-library/<id>/<文件名>`）。 */
+    /** 主立绘地址（CAS 逻辑地址 `/api/generated/objects/sha256/<前两位>/<完整 sha256>`）。 */
     portraitUrl: text("portraitUrl"),
     /** 候选立绘（JSON 数组，同工坊定妆照口径：一次生成不满意可累积多张再挑）。 */
     portraits: text("portraits", { mode: "json" })

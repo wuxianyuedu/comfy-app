@@ -179,6 +179,14 @@ describe("其余落点 = <任务 id>/… （executor-finalize 的默认形状）
     expect(await isForeignOwnedArtifact(["deleted-task", "out.png"], "user-a")).toBe(false);
   });
 
+  it("CAS objects 前缀不当作任务 id 查表，直接判 false（共享内容无可判归属）", async () => {
+    const { film, task } = countLookups();
+    const hash = "ab".repeat(32);
+    expect(await isForeignOwnedArtifact(["objects", "sha256", "ab", hash], "user-a")).toBe(false);
+    expect(film.mock.calls.length).toBe(0);
+    expect(task.mock.calls.length).toBe(0);
+  });
+
   it("空路径片段 → false，不去查任何表", async () => {
     const { film, task } = countLookups();
     expect(await isForeignOwnedArtifact([], "user-a")).toBe(false);
