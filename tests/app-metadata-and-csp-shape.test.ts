@@ -9,8 +9,6 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { isPlainRecord } from "~/lib/is-record";
-
 const root = path.resolve(__dirname, "..");
 const nextConfig = readFileSync(path.join(root, "next.config.js"), "utf8");
 const proxySource = readFileSync(path.join(root, "src", "proxy.ts"), "utf8");

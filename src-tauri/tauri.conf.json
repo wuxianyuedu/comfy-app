@@ -13,7 +13,7 @@
     "withGlobalTauri": true,
     "windows": [],
     "security": {
-      "csp": "default-src 'self'; script-src 'self' 'sha256-602UWf1pj3oVTkEZtswqCOATVUJqHgTT1blvsM2I328='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:* tauri://localhost https://tauri.localhost https:; frame-src 'self' http://127.0.0.1:* http://localhost:*; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
+      "csp": "default-src 'self'; script-src 'self' 'sha256-602UWf1pj3oVTkEZtswqCOATVUJqHgTT1blvsM2I328='; script-src-attr 'unsafe-hashes' 'sha256-KhwPkK2mKVscJ2qkP3gfh7WsBZwJi7Hkr/UuvY77H3c=' 'sha256-MQ3Mptca4HS70ATJRFRtgjQhX/gI5LTUltMufZiYHVg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:* tauri://localhost https://tauri.localhost https:; frame-src 'self' http://127.0.0.1:* http://localhost:*; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
     }
   },
   "plugins": {
