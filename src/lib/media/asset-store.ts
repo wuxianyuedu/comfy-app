@@ -220,9 +220,9 @@ export async function writeBufferIntoAssetStore(
  * 逻辑删除不再清理共享 blob：同一 CAS 对象可能被多个资产 / 角色 / 项目包引用。
  * 物理清理只走显式维护性 GC（确认无其他机器引用或处于单写维护模式）。
  */
-export function removeAssetStoreDir(
+export async function removeAssetStoreDir(
   _assetId?: string,
   _root: string = generatedRoot(),
 ): Promise<void> {
-  return Promise.resolve();
+  await Promise.resolve();
 }

@@ -13,8 +13,8 @@ export function sha256HexBytes(bytes: Uint8Array): string {
 }
 
 /** 磁盘文件的整文件 SHA-256（流式读取，不把大视频整份读进内存）。 */
-export function sha256FileHex(filePath: string): Promise<string> {
-  return new Promise((resolve, reject) => {
+export async function sha256FileHex(filePath: string): Promise<string> {
+  return await new Promise((resolve, reject) => {
     const hash = createHash("sha256");
     const stream = createReadStream(filePath);
     stream.on("data", (chunk) => {

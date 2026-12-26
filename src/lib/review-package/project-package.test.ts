@@ -68,14 +68,13 @@ function downgradeToV1(files: Map<string, Uint8Array>): Map<string, Uint8Array> 
   }
   manifest.version = 1;
   delete manifest.files;
-  manifest.assets = Array.isArray(manifest.assets)
-    ? manifest.assets.map((asset) => {
-        if (!isPlainRecord(asset)) {
-          return asset;
-        }
-        return { path: asset.path, url: asset.url };
-      })
-    : [];
+  const assets: Array<unknown> = Array.isArray(manifest.assets) ? manifest.assets : [];
+  manifest.assets = assets.map((asset) => {
+    if (!isPlainRecord(asset)) {
+      return asset;
+    }
+    return { path: asset.path, url: asset.url };
+  });
   files.set("manifest.json", enc.encode(JSON.stringify(manifest)));
   return files;
 }
@@ -171,7 +170,8 @@ describe("项目包 v2", () => {
     if (!isPlainRecord(manifest) || !Array.isArray(manifest.assets)) {
       throw new Error("测试夹具 manifest 不是对象");
     }
-    const first = manifest.assets[0];
+    const assets: Array<unknown> = manifest.assets;
+    const first = assets[0];
     if (!isPlainRecord(first)) {
       throw new Error("测试夹具资产不是对象");
     }
