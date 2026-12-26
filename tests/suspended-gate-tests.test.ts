@@ -17,13 +17,35 @@ import {
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
+/** 过滤/读数语义用**注入台账**，不依赖线上是否还有停用项（恢复三条后线上为空）。 */
+const SAMPLE_LEDGER = [
+  {
+    test: "tests/base-check.test.ts",
+    issue: 2948,
+    dueIssue: 7148,
+    dueBy: "2026-03-31",
+    why: "样本条目：记录停用原因的最小正文 text",
+    executorsNow: [],
+    guardNote: "样本条目：判据本体仍在门禁里真跑，停的是这条自检",
+    resume: "样本条目：等代价降下来再恢复",
+  },
+  {
+    test: "tests/check-bundle-budget.test.ts",
+    issue: 2948,
+    dueIssue: 7148,
+    dueBy: "2026-03-31",
+    why: "样本条目：记录停用原因的最小正文 text",
+    executorsNow: [],
+    guardNote: "样本条目：判据本体仍在门禁里真跑，停的是这条自检",
+    resume: "样本条目：等代价降下来再恢复",
+  },
+];
+
 describe("停用台账的形状", () => {
   it("名单是封闭的那一份：加一条要人来签字", () => {
-    expect([...suspendedNames()].sort()).toEqual([
-      "tests/base-check.test.ts",
-      "tests/check-bundle-budget.test.ts",
-      "tests/eslint-gate-canary.test.ts",
-    ]);
+    // 三条停用用例已恢复（各自降到 30s 内），当前台账必须为空；
+    // 再停用需要连同这条断言一起改，强制有人签字。
+    expect([...suspendedNames()].sort()).toEqual([]);
   });
 
   it("每一条都还在固定清单里（停用不是删除 —— 删了就没有执行者了）", () => {
@@ -102,7 +124,7 @@ describe("过滤语义", () => {
       "tests/b.test.ts",
       "tests/check-bundle-budget.test.ts",
     ];
-    const got = withoutSuspended(files);
+    const got = withoutSuspended(files, SAMPLE_LEDGER);
     expect(got.files).toEqual(["tests/a.test.ts", "tests/b.test.ts"]);
     expect(got.dropped).toEqual(["tests/base-check.test.ts", "tests/check-bundle-budget.test.ts"]);
   });
@@ -114,7 +136,7 @@ describe("过滤语义", () => {
   });
 
   it("读数逐条点名，并照实说「自动执行者：无」（不许写成「本地还在跑」）", () => {
-    const text = suspendedReading(["tests/base-check.test.ts"]);
+    const text = suspendedReading(["tests/base-check.test.ts"], SAMPLE_LEDGER);
     expect(text).toContain("tests/base-check.test.ts");
     expect(text).toContain("ISSUE #2948");
     expect(text).toContain("自动执行者：**无**");
