@@ -609,6 +609,82 @@ describe("main：该写就写", () => {
     expect(calls.some((c) => /POST .*\/issues\/3400\/comments$/.test(c))).toBe(true);
   });
 
+  it("重复红追加的评论与首条正文同等丰度（run/sha/红格/关键行/窗口/根因/出口）", async () => {
+    /** @type {string[]} */
+    const commentBodies: Array<string> = [];
+    const sample = [
+      "2026-12-25T22:12:33.3914581Z ##[group]Run node scripts/gates/check-docs-api.cjs",
+      "2026-12-25T22:12:33.3943864Z   SKIP_ENV_VALIDATION: 1",
+      "2026-12-25T22:12:33.3946118Z ##[endgroup]",
+      "2026-12-25T22:12:50.2699123Z [红] API 文档生成与自检 · docs/api/**（typedoc 的日志里读不到这一格的结论）",
+      "2026-12-25T22:12:50.2699941Z     typedoc 报了 0 errors / 10 warnings",
+      "2026-12-25T22:12:50.2756202Z ##[error]Process completed with exit code 1.",
+      '2026-12-25T22:12:50.2797964Z ##[group]Run echo "== dmesg =="',
+      "2026-12-25T22:12:50.2831466Z ##[endgroup]",
+    ].join("\n");
+    const { ghFetch, cnbFetch } = fakeFetch({
+      gh: () =>
+        res(
+          200,
+          jobsJson([{ name: "API 文档生成与自检（cnb 同款判据一字不改）", conclusion: "failure" }]),
+        ),
+      cnb: (method, path, init) => {
+        if (method === "GET" && path.startsWith(`/${SLUG}/-/labels`)) {
+          return res(200, [{ name: "提单人:ci-ga-daily" }]);
+        }
+        if (method === "GET" && path.includes("/comments")) {
+          return res(
+            200,
+            commentBodies.map((body, i) => ({ id: i + 1, body })),
+          );
+        }
+        if (method === "POST" && path.endsWith("/comments")) {
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
+          commentBodies.push(readFields(init?.body, ["body"]).body ?? "");
+          return res(200, { id: 9 });
+        }
+        if (method === "GET" && path.startsWith(`/${SLUG}/-/issues`)) {
+          return res(200, [
+            {
+              labels: [],
+              number: 3400,
+              title: `ci(ga-daily): run 1 · sha 11111111 · ${titleKey("API 文档生成与自检（cnb 同款判据一字不改）")}`,
+            },
+          ]);
+        }
+        return res(404, { message: `${method} ${path}` });
+      },
+    });
+    const { log } = logs();
+    const code = await main({
+      argv: [],
+      env: env(),
+      ghFetch,
+      cnbFetch,
+      log,
+      logReading: {
+        ghRepo: GH_REPO,
+        jobs: [{ conclusion: "failure", id: 9, name: "daily" }],
+        ok: true,
+        runId: RUN_ID,
+        text: sample,
+      },
+    });
+    expect(code).toBe(CODE.DONE);
+    expect(commentBodies).toHaveLength(1);
+    const body = commentBodies[0] ?? "";
+    expect(body).toContain(`run ${RUN_ID}`);
+    expect(body).toContain(`sha \`${SHA}\``);
+    expect(body).toContain("红格：**「API 文档生成与自检（cnb 同款判据一字不改）」**");
+    expect(body).toContain("失败 step：Run node scripts/gates/check-docs-api.cjs");
+    expect(body).toContain("[红] API 文档生成与自检");
+    expect(body).toContain("##[error]Process completed with exit code 1.");
+    expect(body).toContain("失败窗口");
+    expect(body).toContain("完整日志");
+    expect(body).toContain("根因：**未判定**");
+    expect(body).toContain(`gh run view ${RUN_ID} --repo ${GH_REPO} --log-failed`);
+  });
+
   it("--dry-run ⇒ 只打印计划，一条都不写", async () => {
     const { calls, ghFetch, cnbFetch } = fakeFetch({
       gh: () => res(200, jobsJson([{ name: "全量E2E", conclusion: "failure" }])),

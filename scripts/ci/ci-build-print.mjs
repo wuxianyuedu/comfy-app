@@ -28,7 +28,7 @@
  * 消费方仍从 `ci-build-readout.mjs` 导入（那一份按既有写法转发），消费口一字不改。
  */
 import { downstreamSkipped, progressReadout } from "./ci-build-classify.mjs";
-import { stripAnsi } from "./ci-ga-daily-bundle-escalation.mjs";
+import { stripAnsi } from "./ci-ansi.mjs";
 
 /** 诊断摘要里单行的最大字符数：避免超长行把终端刷屏（保留行号与可读前缀）。 */
 const MAX_LINE_CHARS = 4000;
@@ -65,6 +65,9 @@ const FAILURE_ANCHORS = [
   /^\s*[×✗]\s/,
   /^\s*Failed Tests\b/,
   /\[ELIFECYCLE\]/,
+  /* GA 每日档的门禁自己会用 `[红] …` 写结论；它是失败方**为失败而写**的锚点，
+   * 不是普通日志里碰巧出现的 `error` 字样。 */
+  /^\s*\[红\]/,
 ];
 
 /** 一行像不像「失败证据」。只做**认出**，不解释它为什么失败。 */
@@ -77,6 +80,18 @@ const FAILURE_MARKERS = [
   /\bTests\s+\d+\s+failed\b/,
   /\[ELIFECYCLE\]/,
   /\bError:\s/,
+  /##\[error\]/,
+  /\bProcess completed with exit code [1-9]\b/,
+  /\berror TS\d+\b/,
+  /\bERR_PNPM\b/,
+  /\bERR_MODULE_NOT_FOUND\b/,
+  /\bCannot find module\b/,
+  /\bBuild error occurred\b/,
+  /\bFailed to compile\b/,
+  /\b(?:Type|Reference|Syntax)Error\b/,
+  /\bCaused by:\s/,
+  /\bpanic\b/,
+  /Traceback \(most recent call last\)/,
 ];
 
 /**
