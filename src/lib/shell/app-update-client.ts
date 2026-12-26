@@ -108,7 +108,9 @@ async function prepareAppUpdateRollback(
   targetVersion: string,
   previousVersion: string,
 ): Promise<{ detail: string; ok: boolean }> {
-  if (!isDesktopShell()) return { ok: false, detail: NOT_SHELL };
+  if (!isDesktopShell()) {
+    return { ok: false, detail: NOT_SHELL };
+  }
   try {
     const { invoke } = await import("@tauri-apps/api/core");
     await invoke("prepare_app_update", { targetVersion, previousVersion });
@@ -123,7 +125,9 @@ async function prepareAppUpdateRollback(
  * 非桌面壳 / 命令不可用时静默忽略。
  */
 export async function markAppUpdateHealthy(): Promise<void> {
-  if (!isDesktopShell()) return;
+  if (!isDesktopShell()) {
+    return;
+  }
   try {
     const { invoke } = await import("@tauri-apps/api/core");
     await invoke("mark_app_update_healthy");
