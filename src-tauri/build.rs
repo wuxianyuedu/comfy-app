@@ -84,6 +84,10 @@ fn main() {
             // 按钮走自己的两个命令，不把 core:window 的整面命令授权给启动页。
             "win_close",
             "win_minimize",
+            // 更新回滚：安装前记录回滚点、启动健康确认、状态读取。
+            "prepare_app_update",
+            "mark_app_update_healthy",
+            "get_app_update_rollback_state",
             "navigate_to_app",
             "open_comfyui_window",
             "activate_main_window",

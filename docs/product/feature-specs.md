@@ -2600,7 +2600,7 @@
   ④ 空端点时 2.14.1 插件抛 `EmptyEndpoints`，客户端显示「更新通道未配置」而非「已是最新版本」；
   ⑤ 发布管理员持 minisign 私钥（本地标准落点 `~/.tauri/comfyapp.key`，只进 GitHub Actions secret，
   不入库 / 不落日志）；轮换需用旧私钥签一版带新公钥的桥接包后再切新密钥；
-  ⑥ 自动回滚（启动失败 N 次自动回退）不在本条，见 `docs/guides/PRODUCTION-GAPS.md` F9。
+  ⑥ 自动回滚：安装更新前备份当前可执行文件并记录 pending；新版本启动后由前端健康标记清除 pending，连续启动未达健康阈值时自动回退到备份版本（Windows 桌面壳）；安装失败清除 pending。
 - 落点：`src/lib/shell/app-update-client.ts`、`src-tauri/tauri.conf.json`、
   `src-tauri/tauri.updater-off.conf.json`、`scripts/build/update-manifest.mjs`、
   `.github/workflows/package-desktop.yml`、`docs/guides/PRODUCTION-GAPS.md`（P0-2 / F9）

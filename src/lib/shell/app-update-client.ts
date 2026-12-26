@@ -101,6 +101,42 @@ export async function checkAppUpdate(): Promise<AppUpdateCheckResult> {
 }
 
 /**
+ * 安装更新前记录回滚点（备份当前可执行文件 + 写 pending 状态）。
+ * 失败不阻断更新，但返回可读原因供调用方记录。
+ */
+async function prepareAppUpdateRollback(
+  targetVersion: string,
+  previousVersion: string,
+): Promise<{ detail: string; ok: boolean }> {
+  if (!isDesktopShell()) {
+    return { ok: false, detail: NOT_SHELL };
+  }
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke("prepare_app_update", { targetVersion, previousVersion });
+    return { ok: true, detail: "已记录更新回滚点" };
+  } catch (error) {
+    return { ok: false, detail: errorText(error, "记录更新回滚点失败") };
+  }
+}
+
+/**
+ * 应用启动健康后调用：清除更新回滚 pending 状态（避免下次误判为失败启动）。
+ * 非桌面壳 / 命令不可用时静默忽略。
+ */
+export async function markAppUpdateHealthy(): Promise<void> {
+  if (!isDesktopShell()) {
+    return;
+  }
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke("mark_app_update_healthy");
+  } catch {
+    /* catch-ignore: 健康标记仅清理更新回滚状态，旧壳或开发态无该命令时不应阻断启动 */
+  }
+}
+
+/**
  * 下载并安装应用更新，成功后重启应用使新版本生效。
  * reportProgress 用于视图层展示进度条。Windows 端 install 完成后应用会自行退出，
  * 因而本方法返回即表示已触发安装（不再等待应用事实退出）。
@@ -117,6 +153,8 @@ export async function downloadAndInstallUpdate(
     if (!update) {
       return { ok: false, triggered: false, detail: "未发现可用更新" };
     }
+    // 安装前先记录回滚点（备份当前可执行文件）。失败不阻断安装，但会在 detail 里暴露。
+    const rollback = await prepareAppUpdateRollback(update.version, update.currentVersion);
     let downloaded = 0;
     let total: number | undefined;
     await update.downloadAndInstall(
@@ -133,11 +171,14 @@ export async function downloadAndInstallUpdate(
     );
     // Windows 下 install 成功后会退出应用；走到这里说明未自动重启（非 Windows），
     // 成功安装后交由调用方决定是否显式 relaunch。
-    return { ok: true, triggered: true, detail: "更新已安装并重启" };
+    const suffix = rollback.ok ? "" : `（回滚点未记录：${rollback.detail}）`;
+    return { ok: true, triggered: true, detail: `更新已安装并重启${suffix}` };
   } catch (error) {
     if (isUpdateChannelUnconfiguredError(error)) {
       return { ok: false, triggered: false, detail: UPDATE_CHANNEL_UNCONFIGURED };
     }
+    // 安装失败：旧版本仍在，清除 pending 回滚状态（best-effort）。
+    await markAppUpdateHealthy();
     return {
       ok: false,
       triggered: false,

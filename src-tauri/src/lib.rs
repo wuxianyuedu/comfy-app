@@ -25,6 +25,7 @@ mod single_instance;
 // 调用点因此不用分叉。
 mod shell_error;
 mod shell_launch;
+mod updater_rollback;
 use shell_error::ShellCommandError;
 
 /// 生产模式 sidecar（Next standalone server）句柄，应用退出时回收。
@@ -1728,6 +1729,28 @@ fn win_close(app_handle: tauri::AppHandle) -> Result<(), ShellCommandError> {
     win.close().map_err(|e| {
         ShellCommandError::window_operation_failed(format!("关闭启动页窗口失败: {:?}", e))
     })
+}
+
+/// 更新安装前记录回滚点：备份当前可执行文件 + 写 pending 状态。
+#[tauri::command]
+fn prepare_app_update(
+    app_handle: tauri::AppHandle,
+    target_version: String,
+    previous_version: String,
+) -> Result<updater_rollback::RollbackState, String> {
+    updater_rollback::prepare_update(&app_handle, target_version, previous_version)
+}
+
+/// 前端确认本次启动健康后调用：清除更新回滚 pending 状态。
+#[tauri::command]
+fn mark_app_update_healthy(app_handle: tauri::AppHandle) -> Result<(), String> {
+    updater_rollback::mark_healthy(&app_handle)
+}
+
+/// 读取更新回滚状态（设置页/诊断用）。
+#[tauri::command]
+fn get_app_update_rollback_state(app_handle: tauri::AppHandle) -> updater_rollback::RollbackState {
+    updater_rollback::load_state(&app_handle)
 }
 
 /// 最小化窗口（默认启动页）。语义与 `win_close` 成对，见其说明。
@@ -3744,6 +3767,9 @@ pub fn run() {
             set_splash_compact,
             win_close,
             win_minimize,
+            prepare_app_update,
+            mark_app_update_healthy,
+            get_app_update_rollback_state,
             open_comfyui_window,
             activate_main_window,
             should_activate_on_launch,
@@ -3810,6 +3836,23 @@ struct SetupParts {
 /// 线程（#4416）：setup 在事件循环线程上执行，同步重活期间启动页的 IPC
 /// 轮询被同一阻塞消耗。
 fn startup_setup(app: &mut tauri::App, parts: &SetupParts) {
+    // 更新回滚（F9/7188）：新版本连续启动失败 N 次时，恢复上一个可执行文件并退出。
+    let current_version = app.package_info().version.to_string();
+    let rollback_state = updater_rollback::mark_boot_started(app.handle(), &current_version);
+    if updater_rollback::should_rollback(&rollback_state, &current_version) {
+        match updater_rollback::try_rollback(app.handle(), &current_version) {
+            Ok(true) => {
+                log::warn!("[ComfyAPP] updater rollback triggered, exiting current process");
+                app.handle().exit(0);
+                return;
+            }
+            Ok(false) => {}
+            Err(e) => {
+                log::error!("[ComfyAPP] updater rollback failed: {e}");
+            }
+        }
+    }
+
     // 模式在 `run()` 里就定了（必须早于启动页存在），但那一刻 **log 插件还没装上**：
     // 插件是 Builder 链上 `.plugin(log_plugin)` 之后才生效的，`setup` 是最早的
     // 安全点。这一行是「本次启动按哪种形态跑」在日志里唯一的落点，别删。
