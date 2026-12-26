@@ -2543,8 +2543,21 @@ pre-commit D 组「产品版本号三处同步(D7)」每笔提交判一次（零
 
 > 设置页「应用更新」区可检测新版本、下载安装并重启。
 > `tauri-plugin-updater` 的检测/下载/安装命令与 `tauri-plugin-process` 的重启命令
-> 已在 `src-tauri/Cargo.toml` 注册、`src-tauri/src/lib.rs` 挂载，并在
-> `src-tauri/capabilities/remote.json` 授予远程源 `updater:default`、`process:default`。
+> 已在 `src-tauri/Cargo.toml` 注册、`src-tauri/src/lib.rs` 挂载。
+>
+> 主窗的远程源 capability 不写死端口通配：`src-tauri/capabilities/remote.json` 是一份
+> **惰性模板**（`local: false`、`remote.urls: []`，静态加载时自身不授予任何来源）；
+> 壳在主导航到实际应用 URL 之前（`remote_capability_url` / `register_remote_capability`，
+> 接入 `navigate_to_app`、`navigate_when_ready`、`spawn_renavigate` 三条入口）用 Tauri 2
+> 动态 ACL（`Manager::add_capability`）把模板的 `remote.urls` 填成解析后的**精确
+> origin**（如 `http://127.0.0.1:43851/`，只放宽该 origin 下的路径）。这样应用自身运行期
+> 端口能调 IPC，而其他回环端口（含 ComfyUI iframe）或其他主机都匹配不上；standalone
+> 重启换端口时导航前会为新 origin 补注册。**边界**：运行期 ACL 没有移除接口，sidecar
+> 重启换端口后旧的单一精确 origin 会在本次进程生命周期内保留授权，进程退出即消失。
+> 远程源只授最小权限：`updater:allow-check`、`updater:allow-download-and-install`、
+> `process:allow-restart`（对应 `src/lib/shell/app-update-client.ts` 的 `check` /
+> `downloadAndInstall` / `relaunch`），不再使用 `updater:default` / `process:default`
+> 整包（不开放 updater 分步 download/install 与 process exit）。
 
 当前更新通道已配置（`src-tauri/tauri.conf.json`）：
 
