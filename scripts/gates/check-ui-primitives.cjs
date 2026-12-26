@@ -408,7 +408,7 @@ function main() {
       Object.values(baseFiles ?? {}).forEach((counts) => { for (const [id, n] of Object.entries(counts && typeof counts === "object" ? counts : {})) { prevByRule[id] = (prevByRule[id] ?? 0) + Number(n); } });
       const nowByRule = /** @type {Record<string, number>} */ ({});
       // oxfmt-ignore
-      Object.values(ratchetOnly(now)).forEach((counts) => { for (const [id, n] of Object.entries(counts && typeof counts === "object" ? counts : {})) { nowByRule[id] = (nowByRule[id] ?? 0) + Number(n); } });
+      Object.values(ratchetOnly(now)).forEach((counts) => { for (const [id, n] of Object.entries(typeof counts === "object" && counts ? counts : {})) { nowByRule[id] = (nowByRule[id] ?? 0) + Number(n); } });
       const regressions = [];
       for (const [id, afterN] of Object.entries(nowByRule)) {
         const beforeN = prevByRule[id];
